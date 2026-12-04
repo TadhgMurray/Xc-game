@@ -48,10 +48,15 @@ Each course has its own elevation profile, named sections, terrain, width, weath
 | A | Auto-pace |
 | ← / → | Move across the course (get out of a box) |
 | 1–6 | Sim speed 1× to 32× |
-| C | Cycle the camera |
+| V | Switch between the broadcast side view and the camera behind you |
+| C | Follow another runner |
 | P / Esc | Pause |
 
 The console has the same controls as buttons, so it works on touch screens.
+
+**Two cameras.** The side view is a broadcast-style 2.5D shot that scrolls along the course. The camera behind (*Behind* button, or V) sits over your shoulder and looks down the course: the course map's bends, elevation from the profile (slightly exaggerated), section scenery, tape, km markers, crowds, hay bales, water, the Moesgaard roof and the bridges. Your choice is remembered.
+
+The simulation advances in equal sub-steps every frame, at any speed, so the motion stays smooth at 32×.
 
 ## How the simulation works
 
@@ -82,7 +87,7 @@ js/util.js                 RNG, formatting, DOM and colour helpers
 js/data/                   courses, divisions, team and name pools
 js/sim/athlete.js          ratings → physiology
 js/sim/race.js             the race engine and team scoring
-js/render/                 broadcast-style 2.5D scene, runner figures, maps and profiles
+js/render/                 side-view scene, chase camera (chase.js), runner figures, maps and profiles
 js/game/                   training, schedules, fields, career and manager logic
 js/ui/                     screens: quick race, race HUD, results, career, manager
 ```

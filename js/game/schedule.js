@@ -40,13 +40,13 @@ export function seasonSchedule(tier, region, season = 1, { teamMode = false } = 
       T(3),
       M(4, { key: 'invite', name: 'Zimmer Invitational', course: 'zimmer', nTeams: 22, lvl: 4, big: true }),
       T(5),
-      M(6, { key: 'prenats', name: 'Pre-Nationals', course: 'lavern', nTeams: 30, lvl: 5, big: true }),
+      M(6, { key: 'prenats', name: 'Pre-Nationals', course: 'lavern', nTeams: 24, lvl: 5, big: true }),
       T(7),
       M(8, { key: 'conf', name: 'Conference championship', course: home, nTeams: 10, lvl: 2, champ: 'Conference' }),
       T(9),
       M(10, { key: 'regional', name: `${region} regional`, course: home, nTeams: 24, lvl: 4, champ: 'Regional', qualify: { indiv: 25, teams: 2 } }),
       T(11),
-      M(12, { key: 'nationals', name: 'NCAA Championships', course: 'lavern', nTeams: 31, lvl: 7, champ: 'NCAA', needs: 'regional', champDist: true }),
+      M(12, { key: 'nationals', name: 'NCAA Championships', course: 'lavern', nTeams: 24, lvl: 7, champ: 'NCAA', needs: 'regional', champDist: true }),
     ];
   }
   const worlds = season % 2 ? 'bathurst' : 'moesgaard';

@@ -184,3 +184,105 @@ export function roundRect(ctx, x, y, w, h, r) {
   ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
   ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
 }
+
+// Runner seen from behind, for the chase camera. x, y = point on the ground between
+// the feet; s = pixels per metre. Drawn in metres with y pointing down.
+export function drawRunnerBack(ctx, x, y, s, phase, look, kit, o = {}) {
+  const k = (look.height || 1.75) / 1.75;
+  const px = s * k;
+  if (px < 9) {
+    // far away: a few strokes are enough
+    const bob = Math.abs(Math.cos(phase)) * 0.03;
+    ctx.fillStyle = kit.shorts; ctx.fillRect(x - 0.14 * px, y - (0.98 + bob) * px, 0.28 * px, 0.2 * px);
+    ctx.fillStyle = kit.primary; ctx.fillRect(x - 0.17 * px, y - (1.45 + bob) * px, 0.34 * px, 0.5 * px);
+    ctx.fillStyle = look.skin;
+    ctx.fillRect(x - 0.12 * px, y - (0.8 + bob) * px, 0.08 * px, (0.8 - Math.max(0, Math.sin(phase)) * 0.35) * px);
+    ctx.fillRect(x + 0.04 * px, y - (0.8 + bob) * px, 0.08 * px, (0.8 - Math.max(0, -Math.sin(phase)) * 0.35) * px);
+    ctx.fillStyle = look.hair; ctx.fillRect(x - 0.1 * px, y - (1.72 + bob) * px, 0.2 * px, 0.22 * px);
+    return;
+  }
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(px, px);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const sn = Math.sin(phase), cs = Math.cos(phase);
+  const bob = -Math.abs(cs) * 0.035 + (o.bonk ? 0.02 : 0);
+  const sway = sn * 0.022;
+  const hipY = -0.9 + bob;
+  const lift = (v) => Math.pow(Math.max(0, v), 1.25);
+  const sole = shade(kit.shorts === '#ffffff' ? '#dddddd' : '#f1f1ec', 0);
+  const line = (x1, y1, x2, y2, w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
+  // legs: the swinging leg folds up behind, so its foot rises towards the camera
+  const leg = (side, L) => {
+    const hx = side * 0.075 + sway, kneeY = hipY + 0.44 * (1 - 0.3 * L), kx = side * 0.085 + sway * 0.6;
+    const fy = kneeY + 0.44 * (1 - 0.82 * L), fx = side * 0.08 + sway * 0.3 - side * L * 0.02;
+    line(hx, hipY + 0.06, kx, kneeY, 0.13, look.skin);
+    line(kx, kneeY, fx, fy - 0.08, 0.1, look.skin);
+    line(fx, fy - 0.1, fx, fy - 0.04, 0.095, look.sock || '#ffffff');
+    // shoe: heel counter, and the sole when the foot is up
+    ctx.fillStyle = look.shoe || '#ff5a36';
+    ctx.beginPath(); ctx.ellipse(fx, fy - 0.025, 0.06, 0.045, 0, 0, Math.PI * 2); ctx.fill();
+    if (L > 0.25) { ctx.fillStyle = sole; ctx.beginPath(); ctx.ellipse(fx, fy + 0.005, 0.055, 0.022 + L * 0.03, 0, 0, Math.PI * 2); ctx.fill(); }
+  };
+  const lL = lift(sn), lR = lift(-sn);
+  // draw the grounded leg first so the lifted foot sits on top
+  if (lL > lR) { leg(1, lR); leg(-1, lL); } else { leg(-1, lL); leg(1, lR); }
+  // arms: elbows swing back and up out of the silhouette, opposite to the legs
+  const sh = -1.38 + bob;
+  const arm = (side, back) => {
+    const ex = side * (0.27 + back * 0.02) + sway, ey = sh + 0.27 - back * 0.1;
+    const hx = side * (0.17 - back * 0.03) + sway, hy = ey + 0.13 - back * 0.05;
+    line(side * 0.19 + sway, sh + 0.03, ex, ey, 0.085, look.skin);
+    line(ex, ey, hx, hy, 0.075, look.skin);
+    if (o.gloves) { ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(hx, hy, 0.045, 0, Math.PI * 2); ctx.fill(); }
+  };
+  arm(-1, Math.max(0, -sn)); arm(1, Math.max(0, sn));
+  // shorts
+  ctx.fillStyle = kit.shorts;
+  ctx.beginPath();
+  ctx.moveTo(-0.16 + sway, hipY - 0.05); ctx.lineTo(0.16 + sway, hipY - 0.05);
+  ctx.lineTo(0.17 + sway, hipY + 0.17); ctx.lineTo(0.015 + sway, hipY + 0.15); ctx.lineTo(-0.015 + sway, hipY + 0.15); ctx.lineTo(-0.17 + sway, hipY + 0.17);
+  ctx.closePath(); ctx.fill();
+  // singlet (the back of it)
+  const torso = new Path2D();
+  torso.moveTo(-0.2 + sway, sh); torso.lineTo(0.2 + sway, sh);
+  torso.lineTo(0.165 + sway, hipY - 0.02); torso.lineTo(-0.165 + sway, hipY - 0.02); torso.closePath();
+  ctx.fillStyle = kit.primary; ctx.fill(torso);
+  ctx.save(); ctx.clip(torso); ctx.fillStyle = kit.secondary;
+  const top = sh, h = hipY - sh;
+  switch (kit.style) {
+    case 'sash': ctx.beginPath(); ctx.moveTo(-0.22 + sway, top); ctx.lineTo(-0.1 + sway, top); ctx.lineTo(0.24 + sway, top + h * 0.85); ctx.lineTo(0.24 + sway, top + h); ctx.lineTo(0.12 + sway, top + h); ctx.closePath(); ctx.fill(); break;
+    case 'stripe': ctx.fillRect(-0.045 + sway, top, 0.09, h); break;
+    case 'band': ctx.fillRect(-0.3 + sway, top + h * 0.3, 0.6, h * 0.18); break;
+    case 'yoke': ctx.fillRect(-0.3 + sway, top, 0.6, h * 0.24); break;
+    default: ctx.fillRect(-0.3 + sway, hipY - 0.07, 0.6, 0.04);
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(-0.3 + sway, top + h * 0.55, 0.6, h * 0.45);
+  ctx.restore();
+  // shoulders and neck
+  ctx.fillStyle = look.skin;
+  ctx.beginPath(); ctx.ellipse(-0.17 + sway, sh + 0.02, 0.06, 0.035, 0, 0, Math.PI * 2); ctx.ellipse(0.17 + sway, sh + 0.02, 0.06, 0.035, 0, 0, Math.PI * 2); ctx.fill();
+  if (o.bib) { ctx.fillStyle = '#f7f7f4'; ctx.fillRect(-0.09 + sway, sh + 0.13, 0.18, 0.12); ctx.fillStyle = '#222'; ctx.fillRect(-0.06 + sway, sh + 0.165, 0.12, 0.05); }
+  const hx = sway * 0.6, hy = -1.6 + bob, r = 0.105;
+  line(hx, sh + 0.02, hx, hy + 0.06, 0.09, shade(look.skin, -0.08));
+  // head from behind: mostly hair
+  const hair = look.hair, st = look.hairStyle;
+  ctx.fillStyle = look.skin;
+  ctx.beginPath(); ctx.ellipse(hx - r * 0.98, hy + r * 0.1, r * 0.2, r * 0.3, 0, 0, Math.PI * 2); ctx.ellipse(hx + r * 0.98, hy + r * 0.1, r * 0.2, r * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(hx, hy, r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = hair;
+  if (st === 'buzz') { ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.arc(hx, hy - r * 0.03, r * 0.99, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+  else if (st === 'cap') {
+    ctx.beginPath(); ctx.arc(hx, hy + r * 0.25, r * 0.9, 0, Math.PI); ctx.fill();
+    ctx.fillStyle = kit.secondary; ctx.beginPath(); ctx.arc(hx, hy + r * 0.05, r * 1.04, Math.PI, Math.PI * 2); ctx.lineTo(hx + r * 1.04, hy + r * 0.2); ctx.lineTo(hx - r * 1.04, hy + r * 0.2); ctx.fill();
+    ctx.fillStyle = shade(kit.secondary, -0.3); ctx.fillRect(hx - r * 0.3, hy + r * 0.12, r * 0.6, r * 0.14);
+  } else {
+    ctx.beginPath(); ctx.arc(hx, hy - r * 0.04, r * (st === 'curly' ? 1.12 : 1.04), 0, Math.PI * 2); ctx.fill();
+    if (st === 'curly') for (let i = 0; i < 7; i++) { const a = Math.PI * (0.95 + i * 0.18); ctx.beginPath(); ctx.arc(hx + Math.cos(a) * r, hy + Math.sin(a) * r, r * 0.35, 0, Math.PI * 2); ctx.fill(); }
+  }
+  const swing = Math.sin(phase * 2) * 0.03;
+  if (st === 'pony') { ctx.beginPath(); ctx.ellipse(hx + swing, hy + r * 1.35, r * 0.32, r * 0.9, swing * 3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = kit.secondary; ctx.fillRect(hx - r * 0.2 + swing * 0.3, hy + r * 0.45, r * 0.4, r * 0.16); }
+  if (st === 'braid') for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.ellipse(hx + swing * (i / 4), hy + r * (0.9 + i * 0.42), r * 0.22, r * 0.26, 0, 0, Math.PI * 2); ctx.fill(); }
+  if (st === 'bun') { ctx.beginPath(); ctx.arc(hx, hy - r * 0.55, r * 0.5, 0, Math.PI * 2); ctx.fill(); }
+  if (st === 'long') { ctx.beginPath(); ctx.moveTo(hx - r * 0.95, hy); ctx.lineTo(hx + r * 0.95, hy); ctx.lineTo(hx + r * 0.85 + swing, hy + r * 2.0); ctx.lineTo(hx - r * 0.85 + swing, hy + r * 2.0); ctx.fill(); }
+  ctx.restore();
+}

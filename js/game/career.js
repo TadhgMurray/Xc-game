@@ -108,6 +108,9 @@ export function advanceWeek(c) {
   const raceWeek = e.type === 'meet' && !meetSkipped(c, e);
   const a = c.ath;
   const tier = c.tier;
+  // whether you can race this week is decided before the week's training (which counts injuries down or adds one)
+  c.weekInjured = a.injury > 0;
+  c.peak = Math.max(c.peak || 0, Math.round(ovr(a.a)));
   const r = trainWeek(a, { focus: c.plan.focus, miles: c.plan.miles, tier, rng, raceWeek });
   const report = { gains: r.gains, injured: r.injured, events: [] };
   if (r.injured) note(c, `Injured: ${rng.pick(['a strained calf', 'shin splints', 'a sore Achilles', 'a tight hamstring', 'a stress reaction in the foot'])}. Out ${r.injured} week${r.injured > 1 ? 's' : ''}.`, 'bad');
@@ -148,8 +151,9 @@ export function buildMeet(c, meet) {
   const mates = c.mates.filter((m) => !m.injury).sort((x, y) => ovr(y.a) - ovr(x.a)).slice(0, n);
   const include = [];
   const me = c.ath;
+  const out = c.weekInjured ?? me.injury > 0;
   const extra = { me: { freshness: freshness(me), dayForm: dayFormRoll(rng, me) + (me.morale - 0.6) * 0.01 } };
-  include.push({ team, athletes: me.injury ? mates : [me, ...mates], extra: { [me.id]: extra.me } });
+  include.push({ team, athletes: out ? mates : [me, ...mates], extra: { [me.id]: extra.me } });
   // rivals show up at the big ones
   if ((meet.big || meet.champ || meet.key === 'invite') && c.tier !== 'pro') {
     for (const rv of c.rivals) {
@@ -168,7 +172,7 @@ export function buildMeet(c, meet) {
   }
   const nTeams = Math.max(1, meet.nTeams - include.length);
   const field = makeField(rng, { divKey, nTeams, level, region: c.tier === 'hs' && !meet.big && meet.key !== 'nationals' ? c.region : null, include, clubs: meet.clubs, exclude: include.map((x) => x.team.id).concat(c.tier === 'pro' ? ['nUSA'] : []) });
-  const race = new Race({ course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: me.injury ? [] : [me.id], scoring: scoringFor(c.tier), meetName: meet.name });
+  const race = new Race({ course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: out ? [] : [me.id], scoring: scoringFor(c.tier), meetName: meet.name });
   return race;
 }
 
@@ -234,12 +238,14 @@ export function seasonSummary(c) {
 }
 
 export function endSeason(c) {
+  // a decision still pending from an earlier call (e.g. after a reload): don't grow everyone a second time
+  if (c.phase) return c.phase;
   const rng = new RNG(c.seed + c.season * 7919);
   offseasonGrowth(c.ath, rng);
   for (const rv of c.rivals) offseasonGrowth(rv.ath, rng);
-  if (c.tier === 'hs' && c.year === 4) return 'recruit';
-  if (c.tier === 'college' && c.year === 4) return 'pro-decision';
-  if (c.tier === 'pro' && c.ath.age >= 36) return 'retire';
+  if (c.tier === 'hs' && c.year === 4) return (c.phase = 'recruit');
+  if (c.tier === 'college' && c.year === 4) return (c.phase = 'pro-decision');
+  if (c.tier === 'pro' && c.ath.age >= 36) return (c.phase = 'retire');
   c.year++; c.season++;
   // roster turnover
   for (const m of c.mates) { offseasonGrowth(m, rng); m.yr = (m.yr || 1) + 1; }
@@ -253,10 +259,12 @@ export function endSeason(c) {
 
 function startSeason(c) {
   c.wi = 0;
+  c.phase = null;
+  c.weekInjured = null;
   c.qual = {};
   c.sched = seasonSchedule(c.tier, c.tier === 'college' ? c.team.region : c.region, c.season);
   c.plan.miles = clamp(c.plan.miles, MILES[c.tier].min, MILES[c.tier].max);
-  note(c, `Season ${c.season} begins. ${classLabel(c)} at ${c.tier === 'pro' ? myTeamForRace(c).name : c.team.name}.`, 'good');
+  note(c, `Season ${c.season} begins. ${classLabel(c)} at ${c.team.name}.`, 'good');
   saveCareer(c);
 }
 

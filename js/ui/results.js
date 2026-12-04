@@ -27,8 +27,8 @@ export function raceReport(race, myTeam) {
     if (kp.length) {
       const first = kp[0], best = Math.min(...kp);
       s += `, after going through 1K in ${ordinal(first)}`;
-      if (P.place < kp[kp.length - 1]) s += ` and passing ${kp[kp.length - 1] - P.place} runners after the last marker`;
-      else if (P.place > kp[kp.length - 1]) s += `, but you lost ${P.place - kp[kp.length - 1]} places in the run-in`;
+      if (P.place < kp[kp.length - 1]) { const n = kp[kp.length - 1] - P.place; s += ` and passing ${n} runner${n === 1 ? '' : 's'} after the last marker`; }
+      else if (P.place > kp[kp.length - 1]) { const n = P.place - kp[kp.length - 1]; s += `, but you lost ${n} place${n === 1 ? '' : 's'} in the run-in`; }
       if (best < P.place - 3) s += `. You were as high as ${ordinal(best)} at one point`;
     }
     const sp = P.splits.map((t, i) => t - (i ? P.splits[i - 1] : 0));
@@ -38,7 +38,7 @@ export function raceReport(race, myTeam) {
   const teams = race.teamScores();
   if (teams.length >= 2) {
     const a = teams[0], b = teams[1], T = race.teams[a.teamId];
-    out.push(`${T.name} won the team title with ${a.score} points, ${b.score - a.score === 0 ? 'on the sixth-runner tiebreak' : `${b.score - a.score} clear of ${race.teams[b.teamId].name}`}. Their 1–5 spread was ${a.spread != null ? fmtTime(a.spread, 0) : '—'}.`);
+    out.push(`${T.name} won the team title with ${a.score} points, ${b.score - a.score === 0 ? `on the ${ordinal((race.scoring?.scorers || 5) + 1)}-runner tiebreak` : `${b.score - a.score} clear of ${race.teams[b.teamId].name}`}. Their 1–5 spread was ${a.spread != null ? fmtTime(a.spread, 0) : '—'}.`);
     if (myTeam && a.teamId !== myTeam) { const m = teams.find((x) => x.teamId === myTeam); if (m) out.push(`${race.teams[myTeam].name} placed ${ordinal(m.place)} with ${m.score} points.`); }
   }
   return out;

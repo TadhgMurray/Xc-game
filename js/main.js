@@ -14,11 +14,18 @@ const app = {
     for (const s of $$('.screen')) s.classList.toggle('on', s.id === 'scr-' + name);
     if (name !== 'title') attract.stop();
   },
-  page(html) {
+  // Render a page. Re-rendering the same view (same key) keeps the scroll position
+  // and keyboard focus, so changing a setting doesn't throw you back to the top.
+  page(html, key = null) {
     const p = $('#scr-page');
+    const same = key != null && key === this.pageKey && p.classList.contains('on');
+    const top = p.scrollTop;
+    const fsel = same ? focusSelector(document.activeElement, p) : null;
     p.innerHTML = html;
+    this.pageKey = key;
     this.show('page');
-    p.scrollTop = 0;
+    p.scrollTop = same ? top : 0;
+    if (fsel) { try { p.querySelector(fsel)?.focus({ preventScroll: true }); } catch { /* selector from odd ids */ } }
   },
   home() { this.show('title'); renderMenu(); attract.start(); },
   modal(html) {
@@ -33,6 +40,13 @@ const app = {
   },
 };
 window.harrier = app;
+
+function focusSelector(el, root) {
+  if (!el || el === root || !root.contains(el)) return null;
+  if (el.id) return '#' + CSS.escape(el.id);
+  for (const at of el.attributes) if (at.name.startsWith('data-')) return `${el.tagName.toLowerCase()}[${at.name}="${CSS.escape(at.value)}"]`;
+  return null;
+}
 
 function renderMenu() {
   const cont = hasCareer() ? { k: 'career', t: 'Continue career', s: 'Pick up where you left off' } : hasDynasty() ? { k: 'manager', t: 'Continue programme', s: 'Back to the team' } : null;
@@ -65,8 +79,8 @@ const attract = {
     const loop = (now) => {
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
       if (this.race) {
-        this.acc = (this.acc || 0) + dt * 1.5;
-        while (this.acc > 0.1) { this.race.step(0.1); this.acc -= 0.1; }
+        const simDt = dt * 1.5, n = Math.max(1, Math.ceil(simDt / 0.1));
+        for (let i = 0; i < n; i++) this.race.step(simDt / n);
         this.scene.timeScale = 1.5;
         this.scene.frame(dt);
         this.age += dt;

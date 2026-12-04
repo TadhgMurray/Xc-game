@@ -62,7 +62,7 @@ export function quickRace(app, preset = {}) {
           </div>
         </div>
         <div class="btn-row"><button class="btn go" id="q-go" style="font-size:22px;min-height:54px;padding:10px 30px">To the start line</button><span class="muted" id="q-sum"></span></div>
-      </div></div>`);
+      </div></div>`, 'quick');
     paintCourseThumbs();
     const c = courseById(st.course), D = raceDistance(c, st.div);
     $('#q-sum').textContent = `${c.name} · ${DIVISIONS[st.div].label} · ${(D / 1000).toFixed(D % 1000 ? 2 : 0)}K · ${fields.find((f) => f.k === st.field).n} teams`;
@@ -136,7 +136,7 @@ export function atlas(app, sel = 'vcp') {
         </div>
         <div><span class="label">Elevation, one lap</span><div style="background:var(--turf);border-radius:10px;height:190px;position:relative;padding:0"><canvas id="a-prof" style="position:absolute;inset:8px 12px;width:calc(100% - 24px);height:calc(100% - 16px)"></canvas></div></div>
         <div><span class="label">All courses</span>${courseCards(sel)}</div>
-      </div></div>`);
+      </div></div>`, 'atlas');
     requestAnimationFrame(() => {
       drawMap($('#a-map'), c, { thick: true, labels: true, casing: 'rgba(255,255,255,0.6)', labelHalo: 'rgba(255,255,255,0.9)' });
       drawProfile($('#a-prof'), { course: c, labels: true, axis: true, surface: true, bg: '#0f3d2e' });

@@ -6,6 +6,7 @@
 import { clamp, lerp, mix, shade, rgba, hashStr, RNG, fmtTime, luminance } from '../util.js';
 import { computePose, drawRunnerFigure, drawSpectator, kitFor, roundRect } from './runner.js';
 import { shortName } from '../sim/athlete.js';
+import { ChaseView } from './chase.js';
 
 const TAU = Math.PI * 2;
 const H1 = (i, salt) => {
@@ -28,6 +29,7 @@ export class Scene {
     this.timeScale = 1;
     this.insetBottom = 0;
     this.labels = 'auto';
+    this.view = 'side'; // or 'chase': behind the followed runner
   }
 
   setRace(race) {
@@ -40,6 +42,7 @@ export class Scene {
     this.camS = (race.player || race.runners[0]).s;
     this.camElev = this.track.elevAt(Math.max(0, this.camS));
     this.parts = [];
+    this.chase = null;
     this.resize(true);
   }
 
@@ -81,7 +84,7 @@ export class Scene {
     const gr = document.createElement('canvas'); gr.width = gr.height = 160;
     const gc = gr.getContext('2d'); const id = gc.createImageData(160, 160);
     const R = new RNG(this.seed);
-    for (let i = 0; i < id.data.length; i += 4) { const n = R.next() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = n; id.data[i + 3] = 18; }
+    for (let i = 0; i < id.data.length; i += 4) { const n = R.next() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = n; id.data[i + 3] = 12; }
     gc.putImageData(id, 0, 0);
     this.grain = this.ctx.createPattern(gr, 'repeat');
     // rain
@@ -380,8 +383,19 @@ export class Scene {
   frame(dt) {
     if (!this.race) return;
     this.time += dt;
+    this.frameNo = (this.frameNo || 0) + 1;
     const { ctx, W, H, dpr, track, theme } = this;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (this.view === 'chase') {
+      this.chase ||= new ChaseView(this);
+      this.ppm ||= this.basePpm;
+      this.chase.frame(ctx, dt);
+      this.drawWeather(ctx, dt);
+      this.drawLabels(ctx, this.chase.s0 ?? 0, this.chase.s1 ?? 0, dt);
+      ctx.drawImage(this.vignette, 0, 0, W, H);
+      ctx.fillStyle = this.grain; ctx.fillRect(0, 0, W, H);
+      return;
+    }
     // camera
     const f = this.follow || this.race.player || this.race.leader;
     this.zoom += (this.zoomTarget - this.zoom) * Math.min(1, dt * 2.5);
@@ -418,12 +432,10 @@ export class Scene {
     this.drawForeground(ctx, s0, s1);
     this.updateParticles(ctx, dt);
     this.drawWeather(ctx, dt);
-    this.drawLabels(ctx, s0, s1);
+    this.drawLabels(ctx, s0, s1, dt);
     // finish
     ctx.drawImage(this.vignette, 0, 0, W, H);
-    ctx.globalCompositeOperation = 'overlay';
     ctx.fillStyle = this.grain; ctx.fillRect(0, 0, W, H);
-    ctx.globalCompositeOperation = 'source-over';
   }
 
   sx(s) { return this.W / 2 + (s - this.camS) * this.ppm; }
@@ -818,13 +830,17 @@ export class Scene {
 
   drawRunners(ctx, s0, s1, dt) {
     const race = this.race, ppm = this.ppm, tr = this.track;
+    // a displayed lane that eases toward the simulated one, so jostling in the pack
+    // reads as drifting rather than shaking
+    const ease = Math.min(1, dt * 7);
+    for (const r of race.runners) r.vl = r.vl == null || Math.abs(r.vl - r.l) > 3 ? r.l : r.vl + (r.l - r.vl) * ease;
     const vis = race.runners.filter((r) => r.s > s0 - 2 && r.s < s1 + 2);
-    vis.sort((a, b) => b.l - a.l);
+    vis.sort((a, b) => b.vl - a.vl);
     const shadowA = this.course.weather === 'clear' ? 0.26 : 0.12;
     const gloves = this.cold;
     const rate = Math.min(this.timeScale, 2.5);
     for (const r of vis) {
-      const x = this.sx(r.s), sc = this.depthScale(this.vd(r.s, r.l)), y = this.ly(r.s, r.l);
+      const x = this.sx(r.s), sc = this.depthScale(this.vd(r.s, r.vl)), y = this.ly(r.s, r.vl);
       const kpx = ppm * sc;
       const intensity = r.ph ? r.vEq / r.ph.cs : 1;
       const walk = r.done && r.v < 2.6;
@@ -862,9 +878,9 @@ export class Scene {
   emit(kind, r, n) {
     if (this.parts.length > 400) return;
     for (let i = 0; i < n; i++) {
-      if (kind === 'mud') this.parts.push({ k: kind, s: r.s - 0.2, l: r.l, h: 0.05, vs: -1 - Math.random() * 2, vl: (Math.random() - 0.5) * 0.6, vh: 1.2 + Math.random() * 1.6, life: 0.6, c: Math.random() < 0.5 ? '#3e2b1d' : '#5a4330', r: 0.04 + Math.random() * 0.04 });
-      else if (kind === 'splash') this.parts.push({ k: kind, s: r.s, l: r.l, h: 0.05, vs: (Math.random() - 0.3) * 2, vl: (Math.random() - 0.5), vh: 1.5 + Math.random() * 2, life: 0.5, c: 'rgba(200,210,215,0.8)', r: 0.035 });
-      else if (kind === 'breath') this.parts.push({ k: kind, s: r.s + 0.25, l: r.l, h: r.ath.look.height - 0.12, vs: r.v * 0.6, vl: 0, vh: 0.15, life: 1.0, c: 'rgba(255,255,255,', r: 0.06 });
+      if (kind === 'mud') this.parts.push({ k: kind, s: r.s - 0.2, l: r.vl, h: 0.05, vs: -1 - Math.random() * 2, vl: (Math.random() - 0.5) * 0.6, vh: 1.2 + Math.random() * 1.6, life: 0.6, c: Math.random() < 0.5 ? '#3e2b1d' : '#5a4330', r: 0.04 + Math.random() * 0.04 });
+      else if (kind === 'splash') this.parts.push({ k: kind, s: r.s, l: r.vl, h: 0.05, vs: (Math.random() - 0.3) * 2, vl: (Math.random() - 0.5), vh: 1.5 + Math.random() * 2, life: 0.5, c: 'rgba(200,210,215,0.8)', r: 0.035 });
+      else if (kind === 'breath') this.parts.push({ k: kind, s: r.s + 0.25, l: r.vl, h: r.ath.look.height - 0.12, vs: r.v * 0.6, vl: 0, vh: 0.15, life: 1.0, c: 'rgba(255,255,255,', r: 0.06 });
     }
   }
 
@@ -981,7 +997,7 @@ export class Scene {
     }
   }
 
-  drawLabels(ctx, s0, s1) {
+  drawLabels(ctx, s0, s1, dt = 0.016) {
     const race = this.race;
     const show = [];
     const leader = race.order.find((r) => !r.done);
@@ -995,12 +1011,19 @@ export class Scene {
     const fs = clamp(Math.round(this.ppm * 0.48), 11, 15);
     ctx.font = `700 ${fs}px "Barlow Condensed", sans-serif`;
     const placed = [];
+    show.sort((a, b) => (a[1] === 'player' ? -1 : 0) - (b[1] === 'player' ? -1 : 0) || a[0].idx - b[0].idx);
+    const ease = Math.min(1, dt * 9);
     for (const [r, kind] of show) {
       const name = (kind === 'lead' && r === leader ? '1st · ' : r.done ? r.place + ' · ' : r.curPlace + ' · ') + shortName(r.ath).toUpperCase();
       const tw = ctx.measureText(name).width + 12, th = fs + 8;
       let x = r._sx, y = r._sy - th / 2 - 4;
       for (const p of placed) if (Math.abs(p[0] - x) < (tw + p[2]) / 2 && Math.abs(p[1] - y) < th) y = p[1] - th - 2;
       placed.push([x, y, tw]);
+      // stacked labels glide to their slot instead of hopping between slots
+      const off = y - r._sy;
+      r._lo = r._lo == null || r._lseen !== this.frameNo - 1 ? off : r._lo + (off - r._lo) * ease;
+      r._lseen = this.frameNo;
+      y = r._sy + r._lo;
       const bg = kind === 'player' ? '#e2231a' : kind === 'team' ? (r.team?.colors[0] || '#222') : 'rgba(255,255,255,0.92)';
       const fg = kind === 'lead' ? '#111' : kind === 'team' ? (luminance(bg) > 0.6 ? '#111' : '#fff') : '#fff';
       ctx.fillStyle = bg; roundRect(ctx, x - tw / 2, y - th / 2, tw, th, 3); ctx.fill();

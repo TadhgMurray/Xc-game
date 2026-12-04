@@ -12,7 +12,14 @@ import { showResults } from './results.js';
 import { computePose, drawRunnerFigure, kitFor } from '../render/runner.js';
 
 export const hasCareer = () => !!K.loadCareer();
-export function careerEntry(app) { const c = K.loadCareer(); if (!c) return create(app); if (c.wi >= c.sched.length) return seasonEnd(app, c); hub(app, c); }
+export function careerEntry(app) {
+  const c = K.loadCareer(); if (!c) return create(app);
+  if (c.phase === 'recruit') return recruiting(app, c);
+  if (c.phase === 'pro-decision') return proDecision(app, c);
+  if (c.phase === 'retire') return summary(app, c);
+  if (c.wi >= c.sched.length) return seasonEnd(app, c);
+  hub(app, c);
+}
 
 const SKINS = ['#f6d7bd', '#f1c9a5', '#e5b48f', '#d19a6e', '#b57a50', '#8d5a3b', '#6b4029', '#4a2c1d'];
 const HAIRS = ['#151515', '#2e211a', '#6b4428', '#a06a3a', '#d4a55a', '#e6c88a', '#7a2e1d'];
@@ -88,7 +95,7 @@ function create(app) {
             <button class="btn go" id="c-go" style="font-size:22px;min-height:54px">Start freshman year</button>
           </div>
         </div>
-      </div></div>`);
+      </div></div>`, 'career-create');
     animateRunner($('#c-prev'), () => ({ look: st.look }), teamOf);
   };
   render();
@@ -151,7 +158,7 @@ export function hub(app, c, flash) {
     </div></div>
     <div class="page"><div class="page-in hub">
       <div style="display:grid;gap:22px;align-content:start">
-        ${flash ? `<div class="panel" style="border-color:var(--ink)"><h3>${esc(flash.title)}</h3><div class="log">${flash.lines.map((l) => `<p class="${l.k || ''}">${esc(l.t)}</p>`).join('')}</div></div>` : ''}
+        ${flash ? `<div class="panel" id="flash" style="border-color:var(--ink);scroll-margin-top:12px"><h3>${esc(flash.title)}</h3><div class="log">${flash.lines.map((l) => `<p class="${l.k || ''}">${esc(l.t)}</p>`).join('')}</div></div>` : ''}
         <div class="week-card">
           <div class="when">Week ${e.week}${raceWeek ? ' · race week' : ''}</div>
           ${raceWeek ? `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)} · ${meet.nTeams} teams · ${course.temp}°C, ${course.weather}${meet.champ ? ' · <span class="tag red">Championship</span>' : ''}</p>`
@@ -191,7 +198,8 @@ export function hub(app, c, flash) {
         <div class="panel"><h3>Trophy case</h3>${c.trophies.length ? `<div class="chips">${c.trophies.map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place === 3 ? 'b' : ''}"><i></i>${esc(t.label)} · S${t.s}</span>`).join('')}</div>` : '<p class="muted">Empty, for now.</p>'}</div>
         <div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button></div>
       </div>
-    </div></div>`);
+    </div></div>`, 'career-hub');
+  if (flash) $('#flash')?.scrollIntoView({ block: 'nearest' });
   const page = $('#scr-page');
   page.oninput = (ev) => {
     if (ev.target.id !== 'miles') return;
@@ -311,11 +319,13 @@ function proDecision(app, c) {
 }
 
 function summary(app, c) {
+  K.deleteCareer(); // the career is over; the summary below is its last screen
+  const peak = Math.max(c.peak || 0, ovr(roundA(c.ath)));
   const h = c.history.filter((x) => x.place);
   const wins = h.filter((x) => x.place === 1).length;
   const titles = c.trophies.filter((t) => t.place === 1);
   app.page(`
-    <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">Career complete</span></div><h2>${esc(fullName(c.ath))}</h2><p class="lead">${c.season} seasons · ${h.length} races · ${wins} wins · ${titles.length} titles · peak ${ovr(roundA(c.ath))} OVR</p></div></div>
+    <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">Career complete</span></div><h2>${esc(fullName(c.ath))}</h2><p class="lead">${c.season} seasons · ${h.length} races · ${wins} wins · ${titles.length} titles · peak ${peak} OVR</p></div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:24px">
       <div class="chips">${c.trophies.map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place === 3 ? 'b' : ''}"><i></i>${esc(t.label)} · S${t.s}</span>`).join('') || '<span class="muted">No podiums at championships, but you ran every step.</span>'}</div>
       <div class="tbl-wrap"><table class="res"><thead><tr><th>Season</th><th>Level</th><th>Meet</th><th class="r">Place</th><th class="r">Time</th></tr></thead><tbody>

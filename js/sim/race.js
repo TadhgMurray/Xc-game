@@ -386,7 +386,7 @@ export class Race {
         const q = o[j];
         if (q.done) continue;
         const ds = Math.abs(q.s - r.s), dl = r.l - q.l;
-        if (ds < 0.7 && Math.abs(dl) < 0.55) r.l += Math.sign(dl || (r.idx - q.idx)) * (0.55 - Math.abs(dl)) * 0.25;
+        if (ds < 0.7 && Math.abs(dl) < 0.55) r.l += Math.sign(dl || (r.idx - q.idx)) * (0.55 - Math.abs(dl)) * Math.min(1, dt * 2.5);
       }
       const dl = r.lt - r.l;
       r.l += clamp(dl, -1.0 * dt, 1.0 * dt);
@@ -462,7 +462,12 @@ export class Race {
     if (!L || first) return;
     if (this.t > 20) {
       if (this.leaderId !== L.ath.id) {
-        if (this.leaderId && this.t - (this._leadT || 0) > 6) this.log(`${shortName(L.ath)} takes the lead on ${this.track.sectionAt(L.s).name}.`, 'lead', L);
+        // only call a change that sticks, and never the same runner twice running (leaders flicker in a pack)
+        if (this.leaderId && L.ath.id !== this._saidLead && this.t - (this._leadT || 0) > 6 && this.t - (this._saidT || -99) > 15) {
+          this.log(`${shortName(L.ath)} takes the lead on ${this.track.sectionAt(L.s).name}.`, 'lead', L);
+          this._saidLead = L.ath.id; this._saidT = this.t;
+        }
+        if (!this.leaderId) this._saidLead = L.ath.id;
         this.leaderId = L.ath.id; this._leadT = this.t;
       }
     }

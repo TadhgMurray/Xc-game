@@ -179,13 +179,13 @@ export function recordMeet(d, race, meet) {
     const k = `${meet.course}:${race.D}`;
     const prev = a.best?.[k];
     (a.best ||= {});
-    if (!prev || x.time < prev) { a.best[k] = x.time; if (prev) lines.push({ t: `${fullName(a)}: course PR, ${fmtTime(x.time)}.`, k: 'good' }); }
+    if (x.r.time && (!prev || x.r.time < prev)) { a.best[k] = x.r.time; if (prev) lines.push({ t: `${fullName(a)}: course PR, ${fmtTime(x.r.time)}.`, k: 'good' }); }
     a.fatigue = clamp(a.fatigue + 0.12, 0, 1.6);
     a.a.iq = clamp(a.a.iq + 0.3 * clamp((a.pot + 4 - a.a.iq) / 25, 0, 1), 1, 99);
     const exp = 1 + race.runners.filter((r) => ovr(r.ath.a) > ovr(a.a)).length;
     a.morale = clamp((a.morale ?? 0.6) + clamp((exp - x.place) / Math.max(5, exp), -0.5, 0.5) * 0.15, 0.1, 1);
   }
-  if (ours[0]) lines.push({ t: `First across for you: ${fullName(ours[0].r.ath)}, ${ordinal(ours[0].place)} in ${fmtTime(ours[0].time)}.` });
+  if (ours[0]) lines.push({ t: `First across for you: ${fullName(ours[0].r.ath)}, ${ordinal(ours[0].place)} in ${fmtTime(ours[0].r.time)}.` });
   if (meet.champ) {
     if (mine && mine.place === 1) { d.trophies.push({ s: d.season, label: `${meet.name}`, place: 1 }); note(d, `${meet.name}: TEAM CHAMPIONS.`, 'good'); }
     else if (mine && mine.place <= 3) d.trophies.push({ s: d.season, label: `${meet.name}`, place: mine.place });

@@ -291,6 +291,12 @@ table.res td.pl { font: 800 18px/1 var(--cond); width: 44px; }
   .grid2, .grid3, .form-grid { grid-template-columns: minmax(0, 1fr); }
   .res-hero { grid-template-columns: minmax(0, 1fr); }
   .hud-top .dist { display: none; }
+  .hud-top { flex-wrap: wrap; row-gap: 4px; padding: 8px 10px; gap: 6px; }
+  .hud-top .clock { margin-right: auto; }
+  .hud-where { order: 9; flex-basis: 100%; }
+  .hud-where .c { font-size: 13px; }
+  .hud-where .s { font-size: 24px; }
+  .hud-top .iconbtn { padding: 0 10px; font-size: 15px; }
   .gauge-row { grid-template-columns: 3.8em minmax(0, 1fr) 3.6em; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

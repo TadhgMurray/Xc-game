@@ -47,7 +47,7 @@ function setup(app) {
         </div>
         <div style="border-radius:10px;overflow:hidden;height:340px;position:relative;background:${team.colors[0]}"><canvas id="m-prev" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
           <div style="position:absolute;left:18px;top:16px;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.4)"><div style="font:800 40px/1 var(--cond)">${esc(team.name)}</div><div style="opacity:.85">${isHS ? esc(st.region) + ' · ' : ''}${esc(DIVISIONS[isHS ? (st.sex === 'F' ? 'hsG' : 'hsB') : st.sex === 'F' ? 'colW' : 'colM'].label)}</div></div></div>
-      </div></div></div>`);
+      </div></div></div>`, 'mgr-setup');
     const look = { skin: '#b57a50', hair: '#2e211a', hairStyle: st.sex === 'F' ? 'pony' : 'short', height: st.sex === 'F' ? 1.66 : 1.78, shoe: '#ffffff', sock: '#ffffff' };
     animateRunner($('#m-prev'), () => ({ look }), () => team, team.colors[0]);
   };
@@ -87,9 +87,10 @@ function hub(app, d, flash) {
     </div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:22px">
       <div class="seg" id="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-tab="${k}" class="${TAB === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-      ${flash ? `<div class="panel" style="border-color:var(--ink)"><h3>${esc(flash.title)}</h3><div class="log">${flash.lines.map((l) => `<p class="${l.k || ''}">${esc(l.t)}</p>`).join('')}</div></div>` : ''}
+      ${flash ? `<div class="panel" id="flash" style="border-color:var(--ink);scroll-margin-top:12px"><h3>${esc(flash.title)}</h3><div class="log">${flash.lines.map((l) => `<p class="${l.k || ''}">${esc(l.t)}</p>`).join('')}</div></div>` : ''}
       <div id="tab-body">${TAB === 'week' ? weekTab(d, e, raceWeek, skipped) : TAB === 'roster' ? rosterTab(d) : TAB === 'schedule' ? schedTab(d) : TAB === 'poll' ? pollTab(d) : historyTab(d)}</div>
-    </div></div>`);
+    </div></div>`, 'mgr-hub');
+  if (flash) $('#flash')?.scrollIntoView({ block: 'nearest' });
   const page = $('#scr-page');
   page.oninput = (ev) => {
     if (ev.target.id === 'miles') { d.plan.miles = +ev.target.value; $('#mi-v').textContent = d.plan.miles + ' mi'; $('#risk').textContent = riskLine(d); }
@@ -123,7 +124,27 @@ function hub(app, d, flash) {
       return hub(app, d, { title: 'Week done', lines: weekLines(rep) });
     }
     if (act === 'watch' || act === 'sim') {
-      if (d.lineup.filter((id) => !D.byId(d, id)?.injury).length < 5) return app.toast('You need at least five healthy runners in the lineup to score.');
+      if (d.lineup.filter((id) => !D.byId(d, id)?.injury).length < 5) {
+        const fit = d.roster.filter((x) => !x.injury).length;
+        if (fit >= 5) return app.toast('Fewer than five healthy runners in your seven. Swap healthy runners in on the Roster tab.');
+        // not enough healthy runners on the whole roster: race who you have, or sit the meet out
+        const m = app.modal(`<h3>Only ${fit} healthy runner${fit === 1 ? '' : 's'}</h3><p>A team needs five finishers to score. ${fit ? 'You can still send who you have and race for individual places, or' : 'You can'} skip this meet and train through the week.</p>
+          <div class="btn-row">${fit ? '<button class="btn go" data-x="race">Race them anyway</button>' : ''}<button class="btn ${fit ? '' : 'go'}" data-x="skip">Skip the meet</button></div>`);
+        m.onclick = (e2) => {
+          const x = e2.target.closest('[data-x]')?.dataset.x; if (!x) return;
+          app.closeModal();
+          if (x === 'race') return runMeet(act);
+          const rep = D.advanceWeek(d);
+          D.note(d, `Skipped the ${meet.name}: not enough healthy runners.`, 'bad');
+          const st = D.nextWeek(d); D.saveDynasty(d);
+          if (st === 'season-end') return seasonEnd(app, d);
+          hub(app, d, { title: `${meet.name} skipped`, lines: weekLines(rep) });
+        };
+        return;
+      }
+      return runMeet(act);
+    }
+    function runMeet(act) {
       const rep = D.advanceWeek(d);
       const race = D.buildMeet(d, meet);
       const after = () => {
@@ -135,7 +156,6 @@ function hub(app, d, flash) {
       };
       if (act === 'watch') runRace(app, { race, mode: 'manager', myTeam: d.team.id, onDone: after, continueLabel: 'Back to the programme', onQuit: () => { race.simulateToEnd(0.25); after(); } });
       else { race.simulateToEnd(0.25); showResults(app, race, { mode: 'manager', myTeam: d.team.id, onContinue: after, continueLabel: 'Back to the programme' }); }
-      return;
     }
     if (act === 'quit') {
       const m = app.modal(`<h3>Resign from ${esc(d.team.name)}?</h3><p>This deletes the programme save. It cannot be undone.</p><div class="btn-row"><button class="btn go" data-x="yes">Resign</button><button class="btn" data-x="no">Stay on</button></div>`);
@@ -229,7 +249,7 @@ function pollTab(d) {
 
 function historyTab(d) {
   return `<div class="grid2" style="align-items:start">
-    <div class="panel"><h3>Trophy case</h3>${d.trophies.length ? `<div class="chips">${d.trophies.map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place === 3 ? 'b' : ''}"><i></i>${esc(t.place === 1 && !t.indiv ? t.label + ' champions' : t.place > 1 ? ordinal(t.place) + ', ' + t.label : t.label)} · S${t.s}</span>`).join('')}</div>` : '<p class="muted">Nothing yet.</p>'}</div>
+    <div class="panel"><h3>Trophy case</h3>${d.trophies.length ? `<div class="chips">${d.trophies.map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place === 3 ? 'b' : ''}"><i></i>${esc(t.place === 1 && !t.indiv ? 'Team champions, ' + t.label : t.place > 1 ? ordinal(t.place) + ', ' + t.label : t.label)} · S${t.s}</span>`).join('')}</div>` : '<p class="muted">Nothing yet.</p>'}</div>
     <div class="panel"><h3>Seasons</h3>${(d.hist || []).length ? d.hist.map((h) => `<p style="margin:0 0 8px"><b>Season ${h.s}</b> · final rank ${h.rank ? ordinal(h.rank) : 'unranked'} · ${h.met ? '<span class="tag green">Goal met</span>' : '<span class="tag">Goal missed</span>'}<br><span class="muted" style="font-size:14px">${h.rows.map((r) => `${esc(r.meet)} ${r.place ? ordinal(r.place) : '—'}`).join(' · ')}</span></p>`).join('') : '<p class="muted">Your first season is under way.</p>'}</div>
   </div><div class="btn-row" style="margin-top:20px"><button class="btn small ghost" data-act="quit">Resign</button></div>`;
 }
@@ -272,7 +292,7 @@ function recruiting(app, d, grads) {
           <td style="white-space:nowrap"><button class="btn small" data-scout="${p.id}" ${p.scouted || d.points <= 0 ? 'disabled' : ''}>Scout</button>${isC ? ` <button class="btn small" data-visit="${p.id}" ${d.points <= 0 ? 'disabled' : ''}>Visit</button>` : ''} <button class="btn small ${p.offered ? 'dark' : ''}" data-offer="${p.id}">${p.offered ? (isC ? 'Offered' : 'Keeping') : isC ? 'Offer' : 'Keep'}</button></td></tr>`).join('')}
       </tbody></table></div>
       <div class="btn-row"><button class="btn go" id="sign" style="font-size:20px">${isC ? 'Signing day' : 'Finalise the roster'}</button></div>
-    </div></div>`);
+    </div></div>`, 'mgr-recruit');
   const page = $('#scr-page');
   page.onchange = page.oninput = null;
   page.onclick = (e) => {

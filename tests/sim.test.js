@@ -80,3 +80,31 @@ test('a manager season, then graduation and recruiting', () => {
   assert.ok(d.roster.length >= 9);
   assert.equal(d.wi, 0);
 });
+
+test('career: injury is judged at the start of race week, and season-end growth happens once', () => {
+  const c = K.newCareer({ first: 'Test', last: 'Runner', sex: 'M', region: 'West', school: HS_TEAMS.West[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack' });
+  while (K.current(c).type !== 'meet') { K.advanceWeek(c); K.nextWeek(c); }
+  c.ath.injury = 1;
+  K.advanceWeek(c); // training heals the last week
+  assert.equal(c.ath.injury, 0);
+  const r = K.buildMeet(c, K.current(c).meet);
+  assert.ok(!r.runners.some((x) => x.ath.id === 'me'), 'an injured runner watches');
+  c.year = 4; c.wi = c.sched.length;
+  assert.equal(K.endSeason(c), 'recruit');
+  const age = c.ath.age, end = c.ath.a.end;
+  assert.equal(K.endSeason(c), 'recruit', 'a reload asks again');
+  assert.equal(c.ath.age, age, 'no second birthday');
+  assert.equal(c.ath.a.end, end, 'no second dose of off-season growth');
+});
+
+test('manager: meet times and course bests are recorded', () => {
+  const d = M.newDynasty({ tier: 'hs', sex: 'F', team: HS_TEAMS.West[0], build: 'contender', coach: 'T' });
+  while (M.current(d).type !== 'meet' || M.meetSkipped(d, M.current(d))) { M.advanceWeek(d); M.nextWeek(d); }
+  const e = M.current(d);
+  M.advanceWeek(d);
+  const r = M.buildMeet(d, e.meet); r.simulateToEnd(0.25);
+  const lines = M.recordMeet(d, r, e.meet);
+  assert.ok(!lines.some((l) => /—/.test(l.t)), 'no missing times in the summary');
+  const a = M.byId(d, d.lineup[0]);
+  assert.ok(Object.values(a.best || {}).every((t) => t > 0) && Object.keys(a.best || {}).length === 1);
+});

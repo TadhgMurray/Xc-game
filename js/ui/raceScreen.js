@@ -1,7 +1,7 @@
 // The race view: canvas scene + broadcast HUD + controls for the player,
 // coaching calls for the manager, or a plain broadcast to watch.
 
-import { $, $$, esc, clamp, fmtTime, fmtPace, ordinal, rgba } from '../util.js';
+import { $, $$, esc, clamp, fmtTime, fmtPace, ordinal, rgba, store } from '../util.js';
 import { Scene } from '../render/scene.js';
 import { drawProfile, drawMap } from '../render/overview.js';
 import { shortName, fullName } from '../sim/athlete.js';
@@ -25,6 +25,7 @@ export function runRace(app, opts) {
         </div>
         <div class="clock num" id="h-clock">0:00</div>
         <div class="dist"><b id="h-rem"></b>km to go</div>
+        <button class="iconbtn" id="h-view" title="Switch camera (V)">Behind</button>
         <button class="iconbtn" id="h-board" title="Leaderboard">Board</button>
         <button class="iconbtn" id="h-pause" title="Pause (P)">Pause</button>
       </div>
@@ -47,6 +48,13 @@ export function runRace(app, opts) {
   const cv = $('.race-cv', root);
   const scene = new Scene(cv);
   scene.setRace(race);
+  const setView = (v) => {
+    scene.view = v;
+    store.set('harrier.view', v);
+    $('#h-view', root).textContent = v === 'chase' ? 'Side view' : 'Behind';
+    $('#h-view', root).classList.toggle('on', v === 'chase');
+  };
+  setView(store.get('harrier.view') === 'chase' ? 'chase' : 'side');
   if (mode === 'manager' && myTeam) {
     scene.highlightTeam = myTeam;
     const mine = race.runners.filter((r) => r.teamId === myTeam).sort((a, b) => b.ath.a.end - a.ath.a.end);
@@ -83,6 +91,7 @@ export function runRace(app, opts) {
       case 'ArrowRight': if (down && P) { P.lt = P.l + 0.8; P.passT = 2; } e.preventDefault(); break;
       case 'KeyP': case 'Escape': if (down) togglePause(); break;
       case 'KeyC': if (down) cycleCam(1); break;
+      case 'KeyV': if (down) setView(scene.view === 'chase' ? 'side' : 'chase'); break;
       default:
         if (down && /^Digit[1-6]$/.test(e.code)) setSpeed(SPEEDS[+e.code.slice(5) - 1]);
     }
@@ -90,17 +99,18 @@ export function runRace(app, opts) {
   window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', onKey);
 
-  root.addEventListener('pointerdown', (e) => {
+  // assigned, not added: #scr-race outlives each race, so listeners must not pile up
+  root.onpointerdown = (e) => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;
     if (a === 'up') hold(() => effortBy(0.005));
     if (a === 'down') hold(() => effortBy(-0.005));
     if (a === 'surge' && ctrl) { touch(); ctrl.surge = true; b.setPointerCapture?.(e.pointerId); }
-  });
+  };
   const up = (e) => { release(); if (ctrl && ctrl.surge && e.type !== 'pointerleave') ctrl.surge = false; };
-  root.addEventListener('pointerup', up);
-  root.addEventListener('pointercancel', up);
-  root.addEventListener('click', (e) => {
+  root.onpointerup = up;
+  root.onpointercancel = up;
+  root.onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.sp) setSpeed(+b.dataset.sp);
     if (b.dataset.act === 'follow' && ctrl) { touch(); ctrl.follow = !ctrl.follow; ctrl.auto = false; }
@@ -109,6 +119,7 @@ export function runRace(app, opts) {
     if (b.dataset.act === 'right' && P) { P.lt = P.l + 0.8; P.passT = 2; }
     if (b.dataset.cam) cycleCam(b.dataset.cam === 'prev' ? -1 : b.dataset.cam === 'leader' ? 0 : 1);
     if (b.id === 'h-pause') togglePause();
+    if (b.id === 'h-view') setView(scene.view === 'chase' ? 'side' : 'chase');
     if (b.id === 'h-board') $('#board', root).classList.toggle('hidden-sm');
     if (b.dataset.t) { state.tab = b.dataset.t; $$('.board .tabs button', root).forEach((x) => x.classList.toggle('on', x === b)); state.boardT = 0; }
     if (b.dataset.order) {
@@ -118,7 +129,7 @@ export function runRace(app, opts) {
     }
     const tr = e.target.closest('.trow');
     if (tr && !b.dataset.order) { scene.follow = race.runners.find((x) => x.ath.id === tr.dataset.rid); }
-  });
+  };
   if (window.innerWidth < 760) $('#board', root).classList.add('hidden-sm');
 
   function cycleCam(dir) {
@@ -187,6 +198,7 @@ export function runRace(app, opts) {
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('keyup', onKey);
     window.removeEventListener('resize', onResize);
+    root.onpointerdown = root.onpointerup = root.onpointercancel = root.onclick = null;
     release();
   }
   const onResize = () => scene.resize();
@@ -310,10 +322,11 @@ export function runRace(app, opts) {
     if (!state.paused && !race.done) {
       const focus = scene.follow || P;
       if (focus && !state.autoSlowed && !focus.done && race.D - focus.s < 320 && state.speed > 2 && !(state.userSpeedAt > 0 && race.t - state.userSpeedAt < 20)) { state.autoSlowed = true; setSpeed(2, false); }
-      state.acc += dt * state.speed;
-      let n = 0;
-      while (state.acc >= 0.1 && n++ < 60) { race.step(0.1); state.acc -= 0.1; if (race.done) break; }
-      if (state.acc > 1) state.acc = 0;
+      // advance exactly the sim time this frame represents, in even sub-steps,
+      // so motion is smooth at every speed (fixed 0.1 s steps made it stutter)
+      const simDt = dt * state.speed;
+      const n = Math.max(1, Math.ceil(simDt / 0.1));
+      for (let i = 0; i < n && !race.done; i++) race.step(simDt / n);
     }
     scene.timeScale = state.paused ? 0 : state.speed;
     scene.frame(state.paused ? 0 : dt);
@@ -360,6 +373,7 @@ function keysHelp() {
     <kbd>F</kbd><span>Follow the runner ahead and sit in their draft (3% cheaper).</span>
     <kbd>A</kbd><span>Auto-pace to your plan; step in whenever you like.</span>
     <kbd>← →</kbd><span>Change your line. On narrow trails you can get boxed in.</span>
+    <kbd>V</kbd><span>Switch between the broadcast side view and the camera behind you.</span>
     <kbd>1–6</kbd><span>Broadcast speed, 1× to 32×. <kbd>P</kbd> pauses.</span>
   </div>`;
 }
