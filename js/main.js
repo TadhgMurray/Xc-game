@@ -1,0 +1,117 @@
+// Boot, title screen with a live attract-mode race, and simple screen routing.
+
+import { $, $$, esc, RNG, store } from './util.js';
+import { COURSES, raceDistance } from './data/courses.js';
+import { Race } from './sim/race.js';
+import { Scene } from './render/scene.js';
+import { makeField, scoringFor } from './game/fields.js';
+import { quickRace, atlas } from './ui/quick.js';
+import { careerEntry, hasCareer } from './ui/career.js';
+import { managerEntry, hasDynasty } from './ui/manager.js';
+
+const app = {
+  show(name) {
+    for (const s of $$('.screen')) s.classList.toggle('on', s.id === 'scr-' + name);
+    if (name !== 'title') attract.stop();
+  },
+  page(html) {
+    const p = $('#scr-page');
+    p.innerHTML = html;
+    this.show('page');
+    p.scrollTop = 0;
+  },
+  home() { this.show('title'); renderMenu(); attract.start(); },
+  modal(html) {
+    const m = $('#modal'); m.innerHTML = `<div class="card" role="dialog" aria-modal="true">${html}</div>`; m.hidden = false;
+    m.onclick = (e) => { if (e.target === m) app.closeModal(); };
+    return m;
+  },
+  closeModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; },
+  toast(msg, ms = 2600) {
+    const t = $('#toast'); t.textContent = msg; t.hidden = false;
+    clearTimeout(this._tt); this._tt = setTimeout(() => (t.hidden = true), ms);
+  },
+};
+window.harrier = app;
+
+function renderMenu() {
+  const cont = hasCareer() ? { k: 'career', t: 'Continue career', s: 'Pick up where you left off' } : hasDynasty() ? { k: 'manager', t: 'Continue programme', s: 'Back to the team' } : null;
+  $('#menu').innerHTML = `
+    ${cont ? `<button class="bib cont" data-go="${cont.k}"><span class="lbl" style="font-size:24px">${cont.t}</span><span class="sub">${cont.s}</span><span class="pins"><i></i><i></i></span></button>` : ''}
+    <button class="bib red" data-go="career"><span class="no">1</span><span class="lbl">Career</span><span class="sub">Freshman year to the world championships</span><span class="pins"><i></i><i></i></span></button>
+    <button class="bib" data-go="manager"><span class="no">2</span><span class="lbl">Team manager</span><span class="sub">Lineups, training, recruiting, titles</span><span class="pins"><i></i><i></i></span></button>
+    <button class="bib" data-go="quick"><span class="no">3</span><span class="lbl">Quick race</span><span class="sub">Any course, any field</span><span class="pins"><i></i><i></i></span></button>
+    <button class="bib" data-go="atlas"><span class="no">4</span><span class="lbl">Course atlas</span><span class="sub">13 courses, mapped and profiled</span><span class="pins"><i></i><i></i></span></button>`;
+}
+$('#menu').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-go]'); if (!b) return;
+  const go = b.dataset.go;
+  if (go === 'quick') quickRace(app);
+  if (go === 'atlas') atlas(app);
+  if (go === 'career') careerEntry(app);
+  if (go === 'manager') managerEntry(app);
+});
+
+// --- attract mode: a real race, simulated live behind the menu --------------
+const attract = {
+  raf: 0, scene: null, race: null, t0: 0, idx: Math.floor(Math.random() * COURSES.length),
+  start() {
+    if (this.raf) return;
+    const cv = $('#attract');
+    if (!this.scene) this.scene = new Scene(cv);
+    this.scene.insetBottom = window.innerWidth < 760 ? window.innerHeight * 0.42 : window.innerHeight * 0.3;
+    this.next();
+    let last = performance.now();
+    const loop = (now) => {
+      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      if (this.race) {
+        this.acc = (this.acc || 0) + dt * 1.5;
+        while (this.acc > 0.1) { this.race.step(0.1); this.acc -= 0.1; }
+        this.scene.timeScale = 1.5;
+        this.scene.frame(dt);
+        this.age += dt;
+        if (this.age > 24 || this.race.done) this.next();
+        const L = this.scene.follow;
+        if (L) $('#attract-cap').textContent = `${this.race.course.name}, ${this.race.course.place} · ${this.race.track.sectionAt(Math.max(0, L.s)).name}`;
+      }
+      this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+    this.onResize = () => this.scene && this.scene.resize();
+    window.addEventListener('resize', this.onResize);
+  },
+  next() {
+    const rng = new RNG();
+    const course = COURSES[this.idx++ % COURSES.length];
+    const divKey = rng.pick(['proM', 'proW', 'colM', 'colW', 'hsB', 'hsG']);
+    const tier = divKey.startsWith('pro') ? 'pro' : divKey.startsWith('col') ? 'college' : 'hs';
+    const field = makeField(rng, { divKey, nTeams: tier === 'pro' ? 10 : 12 });
+    const D = raceDistance(course, divKey);
+    const race = new Race({ course, divKey, distance: D, entrants: field.entrants, teams: field.teams, scoring: scoringFor(tier) });
+    // jump into the race at an interesting moment: the start of a named hill or a random point
+    const hills = race.track.sections.filter((s) => s.start > 300 && s.start < D - 600 && race.track.grade[Math.floor((s.start + s.end) / 2)] > 0.02);
+    const target = hills.length && rng.chance(0.7) ? rng.pick(hills).start - 120 : rng.range(250, D * 0.8);
+    while (race.order[0].s < target && !race.done) race.step(0.5);
+    this.race = race; this.age = 0;
+    this.scene.setRace(race);
+    const pack = race.order.slice(0, 12);
+    this.scene.follow = pack[Math.min(pack.length - 1, rng.int(0, 4))];
+    this.scene.zoomTarget = this.scene.zoom = 1;
+  },
+  stop() {
+    cancelAnimationFrame(this.raf); this.raf = 0;
+    if (this.onResize) window.removeEventListener('resize', this.onResize);
+  },
+};
+
+// hot-reload snapshot of saved games (the host may keep it across reloads)
+try {
+  const hot = window.claude?.hot;
+  if (hot?.snapshot) hot.snapshot(() => ({ career: store.get('harrier.career'), dynasty: store.get('harrier.dynasty') }));
+  const boot = (data = {}) => {
+    if (data.career && !store.get('harrier.career')) store.set('harrier.career', data.career);
+    if (data.dynasty && !store.get('harrier.dynasty')) store.set('harrier.dynasty', data.dynasty);
+    app.home();
+  };
+  hot?.ready ? hot.ready(boot) : boot(hot?.data ?? {});
+} catch (e) { console.error(e); app.home(); }

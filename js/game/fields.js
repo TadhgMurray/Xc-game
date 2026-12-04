@@ -1,0 +1,50 @@
+// Generating fields of teams and athletes for a meet.
+
+import { RNG, clamp } from '../util.js';
+import { makeAthlete } from '../sim/athlete.js';
+import { HS_TEAMS, COLLEGES, NATIONS, PRO_CLUBS } from '../data/names.js';
+import { DIVISIONS } from '../data/courses.js';
+
+export const BASE_LEVEL = { hs: 50, college: 69, pro: 84 };
+
+export function teamFromTuple(t, idPrefix = 't') {
+  return { id: idPrefix + t[1], name: t[0], short: t[1], colors: [t[2], t[3]] };
+}
+
+export function teamPool(tier, region) {
+  if (tier === 'hs') {
+    const regions = region && HS_TEAMS[region] ? [region] : Object.keys(HS_TEAMS);
+    return regions.flatMap((r) => HS_TEAMS[r].map((t) => ({ ...teamFromTuple(t, 'h'), region: r })));
+  }
+  if (tier === 'college') return COLLEGES.map((c) => ({ ...teamFromTuple(c, 'c'), prestige: c[4], region: c[5] }));
+  return Object.entries(NATIONS).map(([k, n]) => ({ id: 'n' + k, name: n.name, short: k, colors: [n.colors[0], n.colors[2] === n.colors[0] ? n.colors[1] : n.colors[1]], nation: k }));
+}
+
+const NATION_STRENGTH = { KEN: 6, ETH: 6, UGA: 4, ERI: 2, USA: 0, GBR: -1, ESP: -2, FRA: -2, AUS: -3, JPN: -2, CAN: -4, NOR: -3, BRN: -1, IRL: -4 };
+
+// Build a field. Returns { teams: {id: team}, entrants: [{ath, teamId}] }
+export function makeField(rng, { divKey, nTeams = 12, perTeam, level, region, include = [], exclude = [] }) {
+  const div = DIVISIONS[divKey];
+  const tier = div.tier;
+  const base = level ?? BASE_LEVEL[tier];
+  perTeam = perTeam ?? (tier === 'pro' ? 6 : 7);
+  let pool = teamPool(tier, region).filter((t) => !exclude.includes(t.id));
+  if (pool.length < nTeams) pool = teamPool(tier).filter((t) => !exclude.includes(t.id));
+  rng.shuffle(pool);
+  const teams = {}, entrants = [];
+  for (const t of pool.slice(0, nTeams)) {
+    teams[t.id] = t;
+    const tStrength = tier === 'pro' ? (NATION_STRENGTH[t.nation] ?? -3) + rng.normal(0, 1.5) : tier === 'college' ? (t.prestige - 75) * 0.25 + rng.normal(0, 3) : rng.normal(0, 4.5);
+    for (let k = 0; k < perTeam; k++) {
+      const depth = -k * (tier === 'pro' ? 1.1 : 1.6);
+      const lvl = clamp(base + tStrength + depth + rng.normal(0, 4), 25, 97);
+      const nation = tier === 'pro' ? t.nation : null;
+      const ath = makeAthlete(rng, { sex: div.sex, level: lvl, nation, age: tier === 'hs' ? rng.int(14, 18) : tier === 'college' ? rng.int(18, 22) : rng.int(21, 33) });
+      entrants.push({ ath, teamId: t.id });
+    }
+  }
+  for (const inc of include) { teams[inc.team.id] = inc.team; for (const ath of inc.athletes) entrants.push({ ath, teamId: inc.team.id, ...(inc.extra?.[ath.id] || {}) }); }
+  return { teams, entrants };
+}
+
+export function scoringFor(tier) { return tier === 'pro' ? { scorers: 4, max: 6 } : { scorers: 5, max: 7 }; }

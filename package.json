@@ -1,0 +1,11 @@
+{
+  "name": "harrier",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Harrier: a cross country running game. Career, team manager and single races on famous courses.",
+  "scripts": {
+    "start": "npx --yes http-server -c-1 -p 8080 .",
+    "test": "node tests/sim.test.js"
+  }
+}

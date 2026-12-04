@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harrier</title>
+<meta name="description" content="Harrier: a cross country running game. Race the famous courses, build a career from high school to the world championships, or coach a team.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <section class="screen on" id="scr-title" aria-label="Title">
+    <canvas class="attract" id="attract"></canvas>
+    <div class="title-wrap">
+      <div class="title-copy">
+        <h1 class="wordmark">Harrier</h1>
+        <p class="title-sub" id="attract-cap">Cross country on the courses that made the sport.</p>
+      </div>
+      <nav class="bibs" id="menu" aria-label="Main menu"></nav>
+    </div>
+  </section>
+  <section class="screen sheet" id="scr-page" aria-live="polite"></section>
+  <section class="screen" id="scr-race" aria-label="Race"></section>
+  <div id="modal" class="modal" hidden></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+</div>
+<noscript><p style="color:#fff;padding:24px">Harrier needs JavaScript to run.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
