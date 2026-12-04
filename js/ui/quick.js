@@ -23,6 +23,17 @@ export function paintCourseThumbs(root = document) {
   requestAnimationFrame(() => $$('canvas[data-map]', root).forEach((cv) => drawMap(cv, courseById(cv.dataset.map), { casing: 'rgba(255,255,255,0.55)' })));
 }
 
+// Quick race is race day only: no training, no form, everyone fit and rested. Who you are
+// is a level and a strength; the rest is tactics.
+const STRENGTHS = {
+  allround: { label: 'All-rounder', sub: 'No weaknesses, no tricks', mod: {} },
+  kicker: { label: 'Kicker', sub: 'Sit in, then fly over the last 400 m', mod: { kck: 12, spd: 6, end: -2, hil: -3 } },
+  grinder: { label: 'Grinder', sub: 'Big engine; make it hard from a long way out', mod: { end: 3, con: 4, kck: -8, spd: -5 } },
+  climber: { label: 'Climber', sub: 'Attack the hills, hang on elsewhere', mod: { hil: 14, kck: -5, spd: -3 } },
+  mudder: { label: 'Mudder', sub: 'The worse the ground, the better', mod: { mud: 15, hil: 3, kck: -5, spd: -4 } },
+};
+const GOAL = { varsity: 0.25, star: 0.08, phenom: 0 };
+
 const LEVELS = [
   { k: 'varsity', label: 'Varsity', off: 0, sub: 'A solid scorer' },
   { k: 'star', label: 'Star', off: 9, sub: 'Top-ten material' },
@@ -36,7 +47,7 @@ const FIELDS = {
 
 export function quickRace(app, preset = {}) {
   const saved = store.get('harrier.quick', {});
-  const st = { course: preset.course || saved.course || 'vcp', div: saved.div || 'hsB', field: saved.field || 'inv', role: saved.role || 'race', level: saved.level || 'star', tactic: saved.tactic || 'pack', name: saved.name || 'Jordan Reyes' };
+  const st = { course: preset.course || saved.course || 'vcp', div: saved.div || 'hsB', field: saved.field || 'inv', role: saved.role || 'race', level: saved.level || 'star', str: STRENGTHS[saved.str] ? saved.str : 'allround', name: saved.name || 'Jordan Reyes' };
   const render = () => {
     const tier = DIVISIONS[st.div].tier;
     const fields = FIELDS[tier];
@@ -45,7 +56,7 @@ export function quickRace(app, preset = {}) {
       <div class="band"><div class="band-in">
         <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button></div>
         <h2>Quick race</h2>
-        <p class="lead">Pick a course and a field. Race it yourself, or sit back and watch the broadcast.</p>
+        <p class="lead">Race day only: no training, no form. Everyone toes the line fit and rested, so it comes down to tactics: when you move, who you follow, where you hide from the wind, and whether you have anything left for the last 400 m.</p>
       </div></div>
       <div class="page"><div class="page-in" style="display:grid;gap:30px">
         <div><span class="label">Course</span>${courseCards(st.course)}</div>
@@ -58,7 +69,7 @@ export function quickRace(app, preset = {}) {
           <div style="display:grid;gap:18px;align-content:start;${st.role === 'watch' ? 'opacity:.4;pointer-events:none' : ''}">
             <div><label class="label" for="q-name">Runner name</label><input type="text" id="q-name" value="${esc(st.name)}" maxlength="28" autocomplete="off"></div>
             <div><span class="label">Level</span><div class="seg" data-k="level">${LEVELS.map((l) => `<button data-v="${l.k}" class="${st.level === l.k ? 'on' : ''}">${l.label}</button>`).join('')}</div></div>
-            <div><span class="label">Racing style</span><div class="chips" data-k="tactic">${Object.entries(TACTICS).map(([k, t]) => `<button class="chip ${st.tactic === k ? 'on' : ''}" data-v="${k}" title="${esc(t.tip)}">${t.label}</button>`).join('')}</div></div>
+            <div><span class="label">Your strength</span><div class="chips" data-k="str">${Object.entries(STRENGTHS).map(([k, t]) => `<button class="chip ${st.str === k ? 'on' : ''}" data-v="${k}" title="${esc(t.sub)}">${t.label}</button>`).join('')}</div><div class="muted" style="font-size:14px;margin-top:6px">${esc(STRENGTHS[st.str].sub)}</div></div>
           </div>
         </div>
         <div class="btn-row"><button class="btn go" id="q-go" style="font-size:22px;min-height:54px;padding:10px 30px">To the start line</button><span class="muted" id="q-sum"></span></div>
@@ -88,8 +99,12 @@ export function quickRace(app, preset = {}) {
     if (st.role === 'race') {
       const lv = LEVELS.find((l) => l.k === st.level);
       const [first, ...rest] = st.name.split(' ');
-      const me = makeAthlete(rng, { sex: div.sex, level: base + lv.off, tactic: st.tactic, first, last: rest.join(' ') || 'Runner', nation: tier === 'pro' ? 'USA' : null });
-      me.a.end = Math.round(clamp(base + lv.off, 20, 99));
+      const me = makeAthlete(rng, { sex: div.sex, level: base + lv.off, tactic: 'pack', first, last: rest.join(' ') || 'Runner', nation: tier === 'pro' ? 'USA' : null });
+      // a fair runner for the level: ratings set, not rolled, then the chosen strength
+      const L = base + lv.off;
+      Object.assign(me.a, { end: L, spd: L - 3, hil: L - 3, mud: L - 4, kck: L - 3, iq: L - 2, con: L });
+      for (const [k, d] of Object.entries(STRENGTHS[st.str].mod)) me.a[k] += d;
+      for (const k of Object.keys(me.a)) me.a[k] = Math.round(clamp(me.a[k], 20, 99));
       const team = { id: 'tYOU', name: tier === 'pro' ? 'Harrier International' : 'Harrier Track Club', short: 'HTC', colors: ['#e2231a', '#ffffff'], kitStyle: 'sash' };
       const mates = [];
       for (let k = 0; k < (tier === 'pro' ? 5 : 6); k++) mates.push(makeAthlete(rng, { sex: div.sex, level: base + 1 - k * 1.5, nation: tier === 'pro' ? 'USA' : null }));
@@ -97,7 +112,9 @@ export function quickRace(app, preset = {}) {
       playerIds.push(me.id);
     }
     const field = makeField(rng, { divKey: st.div, nTeams: f.n - include.length, include });
-    const race = new Race({ course, divKey: st.div, distance: raceDistance(course, st.div), entrants: field.entrants, teams: field.teams, playerIds, scoring: scoringFor(tier), meetName: `${course.name} ${f.label}` });
+    const n = field.entrants.length;
+    const goal = st.role === 'race' ? Math.max(1, Math.ceil(n * GOAL[st.level])) : null;
+    const race = new Race({ course, divKey: st.div, distance: raceDistance(course, st.div), entrants: field.entrants, teams: field.teams, playerIds, scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, goal });
     runRace(app, { race, mode: st.role === 'race' ? 'player' : 'watch', onDone: () => quickRace(app, { course: st.course }), continueLabel: 'Back to setup', onQuit: () => quickRace(app, { course: st.course }) });
   }
 }
@@ -111,7 +128,7 @@ export function atlas(app, sel = 'vcp') {
       <div class="band"><div class="band-in">
         <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button></div>
         <h2>Course atlas</h2>
-        <p class="lead">Thirteen courses, from New York's Flats to the mills of Lombardy. Profiles are stylised from the real venues.</p>
+        <p class="lead">Thirteen courses, from New York's Flats to the mills of Lombardy. Nine are traced from OpenStreetMap paths with real terrain heights; the race routes on them are reconstructions. The other four are drawn from descriptions.</p>
       </div></div>
       <div class="page"><div class="page-in" style="display:grid;gap:30px">
         <div class="grid2" style="align-items:start">
@@ -122,6 +139,7 @@ export function atlas(app, sel = 'vcp') {
             <div class="muted" style="font-size:18px">${esc(c.place)}</div>
             <p style="font-size:17px">${esc(c.blurb)}</p>
             <p class="muted" style="font-size:15px">Known for: ${esc(c.meets)}</p>
+            <p class="muted" style="font-size:13px">${c.source ? `Map: © ${esc(c.source.map)} contributors · Elevation: ${esc(c.source.elev)} via OpenTopoData · Route reconstructed` : 'Layout approximated from race descriptions'}</p>
             <div class="meters" style="grid-template-columns:repeat(4,minmax(0,1fr))">
               <div class="meter"><span class="label">Lap</span><div class="v">${(c.lap / 1000).toFixed(2)} km</div></div>
               <div class="meter"><span class="label">Climb</span><div class="v">${st.gain} m</div></div>

@@ -213,7 +213,7 @@ table.res td.pl { font: 800 18px/1 var(--cond); width: 44px; }
 .assist .chip.on { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; background: var(--chalk); }
 [data-assist=hints] .gauge .sus, [data-assist=none] .gauge .sus, [data-assist=hints] [data-act=auto], [data-assist=none] [data-act=auto] { display: none; }
 .keys kbd { font: 700 14px var(--cond); background: var(--chalk); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 2px 7px; white-space: nowrap; }
-.countdown { font: 800 clamp(90px, 18vw, 200px)/1 var(--cond); color: #fff; text-shadow: 0 4px 30px rgba(0, 0, 0, .5); pointer-events: none; }
+.countdown { font: 800 clamp(90px, 18vw, 200px)/1 var(--cond); color: #fff; text-shadow: 0 4px 30px rgba(0, 0, 0, .5); pointer-events: none; transform: translateY(calc(var(--console-h, 0px) * -0.5 - 8vh)); } /* centred on the race, above the console and the commentary */
 
 /* ---------- results ---------- */
 .res-hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 20px 28px; align-items: end; }
@@ -290,7 +290,6 @@ table.res td.pl { font: 800 18px/1 var(--cond); width: 44px; }
   .bibs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bib .no { font-size: 36px; }
   .board { width: auto; left: 12px; right: 12px; top: auto; bottom: calc(var(--console-h, 150px) + 8px); max-height: 38vh; overflow-y: auto; }
-  .board.hidden-sm { display: none; }
   .ticker { max-width: calc(100vw - 24px); }
   .ticker div:not(:last-child) { display: none; }
   .console { grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 10px; }
@@ -322,4 +321,43 @@ table.roster td.stars { font-size: 13px; }
 @media (max-width: 560px) {
   .assist { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .assist .lbl { grid-column: 1 / -1; }
+}
+
+/* race-day briefing and rival readouts */
+.brief { display: grid; gap: 10px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--chalk); font-size: 15px; }
+.brief .label { display: block; margin-bottom: 2px; }
+.brief .rv { line-height: 1.35; }
+#c-status .riv.good { color: #9be7c3; }
+#c-status .riv.bad { color: #ffb4a0; }
+
+/* The board button hides and shows the board at any size (it is hidden to start on phones). */
+.board.hidden-sm { display: none; }
+/* Phones: status chips stay on one scrolling row, so the console keeps one height and the
+   scene above it doesn't jump each time a chip appears or goes. */
+@media (max-width: 760px), (max-height: 520px) {
+  .status { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-height: 23px; -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); mask-image: linear-gradient(to right, #000 88%, transparent); }
+  .status::-webkit-scrollbar { display: none; }
+  .status span { white-space: nowrap; flex: none; }
+}
+/* Phones held sideways: a slim console so the race gets most of the screen. */
+@media (max-height: 520px) {
+  .console { grid-template-columns: auto minmax(0, 1.3fr) minmax(0, 1fr); gap: 4px 12px; padding: 6px 10px; }
+  .console .prof-box { grid-column: auto; order: 0; }
+  .console .prof { height: 36px; }
+  .prof-box .lbl { font-size: 12px; }
+  .mini { display: none; }
+  .pl-place b { font-size: 38px; }
+  .ctrls { gap: 5px; }
+  .cbtn { min-height: 34px; padding: 4px 9px; font-size: 14px; }
+  .cbtn kbd { display: none; }
+  .speed .cbtn { min-height: 30px; min-width: 32px; padding: 3px 5px; font-size: 13px; }
+  .gauge, .tank { height: 12px; }
+  .gauge-row { font-size: 12px; grid-template-columns: 3.8em minmax(0, 1fr) 3.4em; }
+  .gauge-row .v { font-size: 15px; }
+  .hud-top { padding: 6px 10px; }
+  .hud-where .n { display: none; }
+  .hud-where .s { font-size: 22px; }
+  .ticker div { font-size: 13px; padding: 3px 8px; }
+  .ticker div:not(:last-child) { display: none; }
+  .board { width: auto; left: auto; right: 12px; top: 56px; bottom: calc(var(--console-h, 120px) + 8px); max-height: none; overflow-y: auto; }
 }

@@ -24,17 +24,19 @@ export function ensureTrainingState(a, tier) {
   if (a.morale == null) a.morale = 0.6;
 }
 
-export function injuryRisk(a, miles, focus, tier) {
+// riskMul scales the result: a college coach's approach and the sports-medicine staff change it
+export function injuryRisk(a, miles, focus, tier, riskMul = 1) {
   const avg = a.miHist.slice(-3).reduce((s, x) => s + x, 0) / Math.min(3, a.miHist.length || 1);
   const ramp = miles / Math.max(5, avg);
   const loadN = (miles / MILES[tier].ref) * FOCUS[focus].k;
   const fat = clamp(a.fatigue * 0.55 + loadN * 0.42, 0, 1.6);
   const dur = (a.a.con - 50) * 0.0004;
-  return clamp(0.006 + 0.09 * Math.max(0, fat - 0.82) + 0.1 * Math.max(0, ramp - 1.12) - dur, 0.002, 0.5);
+  return clamp((0.006 + 0.09 * Math.max(0, fat - 0.82) + 0.1 * Math.max(0, ramp - 1.12) - dur) * riskMul, 0.002, 0.5);
 }
 
 // Apply one week. Returns a list of {k, d} attribute gains and an injury if one happened.
-export function trainWeek(a, { focus, miles, tier, rng, raceWeek = false, devMul = 1 }) {
+// `bias` multiplies the gain in single ratings (a coach's philosophy), `riskMul` the injury risk.
+export function trainWeek(a, { focus, miles, tier, rng, raceWeek = false, devMul = 1, bias = null, riskMul = 1 }) {
   ensureTrainingState(a, tier);
   const out = { gains: {}, injured: 0, risk: 0 };
   if (a.injury > 0) {
@@ -48,7 +50,7 @@ export function trainWeek(a, { focus, miles, tier, rng, raceWeek = false, devMul
   const F = FOCUS[focus];
   const ref = MILES[tier].ref;
   const loadN = (miles / ref) * F.k;
-  out.risk = injuryRisk(a, miles, focus, tier);
+  out.risk = injuryRisk(a, miles, focus, tier, riskMul);
   a.fatigue = clamp(a.fatigue * 0.55 + loadN * 0.42, 0, 1.6);
   a.fitness = clamp(a.fitness + (Math.min(1.25, loadN * 0.9) - a.fitness) * 0.22, 0, 1.3);
   // development: faster when young and far from ceiling; mileage feeds the engine every week
@@ -56,7 +58,7 @@ export function trainWeek(a, { focus, miles, tier, rng, raceWeek = false, devMul
   const room = (k) => clamp((a.pot + (k === 'end' ? 0 : 4) - a.a[k]) / 30, 0, 1);
   const add = (k, d) => {
     if (d <= 0) return;
-    const g = d * ageK * room(k) * devMul * (0.8 + rng.next() * 0.4);
+    const g = d * ageK * room(k) * devMul * (bias?.[k] ?? 1) * (0.8 + rng.next() * 0.4);
     a.a[k] = clamp(a.a[k] + g, 1, 99);
     out.gains[k] = (out.gains[k] || 0) + g;
   };
@@ -91,3 +93,12 @@ export function offseasonGrowth(a, rng) {
 }
 
 export function roundAttrs(a) { const o = {}; for (const [k, v] of Object.entries(a.a)) o[k] = Math.round(v); return o; }
+
+// How race day will feel, from freshness(): a word for the number.
+export function formLabel(f) {
+  if (f >= 0.018) return { label: 'Peaking', tone: 'good' };
+  if (f >= 0.008) return { label: 'Sharp', tone: 'good' };
+  if (f >= -0.004) return { label: 'Ready', tone: '' };
+  if (f >= -0.016) return { label: 'Heavy legs', tone: 'bad' };
+  return { label: 'Flat', tone: 'bad' };
+}

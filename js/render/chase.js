@@ -71,6 +71,10 @@ export class ChaseView {
 
   lapPos(s) { return ((this.sc.track.offset + s) % this.lap + this.lap) % this.lap; }
   at(s) {
+    // behind the start line the course continues straight back along the start direction:
+    // the lap wraps onto the finish straight there, which can meet the start at a right
+    // angle and put the camera off to the side before the gun
+    if (s < 0) { const a = this.at(0); return { ...a, x: a.x + a.tx * s, y: a.y + a.ty * s, k: 0 }; }
     const p = this.lapPos(s), i = Math.floor(p), j = (i + 1) % this.lap, f = p - i;
     const { X, Y, TX, TY } = this;
     let tx = TX[i] + (TX[j] - TX[i]) * f, ty = TY[i] + (TY[j] - TY[i]) * f; const L = Math.hypot(tx, ty) || 1;
@@ -87,7 +91,7 @@ export class ChaseView {
     return [a.x + a.ty * off, a.y - a.tx * off];
   }
   z(s) { const tr = this.sc.track; return tr.elevAt(clamp(s, 0, tr.D)) * EX; }
-  hw(s) { const tr = this.sc.track; return s > tr.D + 2 ? 3.5 : tr.widthAt(clamp(s, 0, tr.D)) / 2; }
+  hw(s) { const tr = this.sc.track; return s > tr.D + 2 ? (tr.chute || 10) / 2 : tr.widthAt(clamp(s, 0, tr.D)) / 2; }
 
   // ---------------------------------------------------------------- camera
   setCamera(dt) {
@@ -96,17 +100,19 @@ export class ChaseView {
     if (!f) return null;
     const cs = f.s - BACK;
     const hwF = this.hw(f.s);
-    const latT = clamp((f.vl ?? f.l) - hwF, -hwF, hwF) * 0.9;
+    const latT = clamp((f.vl ?? f.l) - hwF, -hwF, hwF);
     const jump = this.lastF !== f || this.cs == null || Math.abs(cs - this.cs) > 40;
     this.lastF = f; this.cs = cs;
-    if (jump) this.lat = latT; else this.lat += (latT - this.lat) * Math.min(1, dt * 3);
+    if (jump) this.lat = latT; else this.lat += (latT - this.lat) * Math.min(1, dt * 3 * Math.min(sc.timeScale || 1, 4));
     const c = this.at(cs);
     const [cx, cy] = this.side(c, this.lat);
     const look = this.at(f.s + 12);
-    const [lx, ly] = this.side(look, this.lat * 0.6);
+    const [lx, ly] = this.side(look, this.lat);
     const camZ = Math.max(this.z(cs), this.z(f.s) - 0.4) + UP;
     const lz = this.z(f.s + 12) + 0.85;
-    const yawT = Math.atan2(ly - cy, lx - cx);
+    const fa = this.at(f.s), [fx, fy] = this.side(fa, this.lat);
+    const toF = Math.atan2(fy - cy, fx - cx), toLook = Math.atan2(ly - cy, lx - cx);
+    const yawT = toF + clamp(angDiff(toLook, toF), -0.22, 0.22);
     const pitchT = Math.atan2(camZ - lz, Math.hypot(lx - cx, ly - cy));
     if (jump || this.yaw == null) { this.yaw = yawT; this.pitch = pitchT; }
     else { this.yaw += angDiff(yawT, this.yaw) * Math.min(1, dt * 5); this.pitch += (pitchT - this.pitch) * Math.min(1, dt * 4); }
@@ -213,14 +219,15 @@ export class ChaseView {
     // Each sample's line is the lowest of its centre and edges on screen, so a wide course seen
     // off-centre on a bend doesn't clip the near ground on the camera's side.
     const edge = (q, off, h = 0) => [...this.side(q.a, off), q.z + h];
-    const clip = new Float32Array(S.length);
+    const clip = new Float32Array(S.length), low = new Float32Array(S.length);
     let m = H;
     for (let j = 0; j < S.length; j++) {
       clip[j] = m;
       const q = S[j];
-      if (!q.c) continue;
+      if (!q.c) { low[j] = H; continue; }
       let y = q.c.y;
-      for (const off of [-q.hw, q.hw]) { const p = this.proj(...edge(q, off)); y = p ? Math.max(y, p.y) : H; }
+      for (const off of [-q.hw - 2, q.hw + 2]) { const p = this.proj(...edge(q, off)); y = p ? Math.max(y, p.y) : H; }
+      low[j] = y;
       m = Math.min(m, y);
     }
     const roofs = tr.features.filter((x) => x.type === 'roof'), bridges = tr.features.filter((x) => x.type === 'bridge'), waters = tr.features.filter((x) => x.type === 'water');
@@ -278,6 +285,30 @@ export class ChaseView {
       });
     }
 
+    // 2b. realistic style: grass blades and clods fixed to the ground near the camera
+    if (sc.gfx === 'real') {
+      ctx.lineCap = 'round';
+      for (let m = Math.ceil(cs + 1.5); m < cs + 32; m++) {
+        const a = this.at(m), z = this.z(m), hw = this.hw(m), i = tr.idx(clamp(m, 0, D));
+        const onT = m > D ? 'grass' : tr.terr[i];
+        for (let j = 0; j < 9; j++) {
+          const u = H1(m * 9 + j, 71), off = (u * 2 - 1) * (hw + 5), on = Math.abs(off) < hw;
+          const t = on ? onT : 'grass';
+          const [x, y] = this.side(a, off), p = this.proj(x, y, z);
+          if (!p || p.k < 6) continue;
+          const h2 = H1(m * 9 + j, 72);
+          if (t === 'grass' || t === 'woods') {
+            const base = on ? th.grass : th.rough, L = (0.05 + h2 * 0.07) * p.k, lean = (H1(m * 9 + j, 73) - 0.5) * L * 0.8;
+            ctx.strokeStyle = h2 < 0.5 ? shade(base, -0.3) : mix(base, '#f1edc0', 0.25); ctx.lineWidth = Math.max(1, 0.012 * p.k);
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + lean, p.y - L); ctx.moveTo(p.x + 0.02 * p.k, p.y); ctx.lineTo(p.x + lean * 0.4 + 0.03 * p.k, p.y - L * 0.8); ctx.stroke();
+          } else {
+            const base = t === 'mud' ? mix(th.dirt, '#2e2016', 0.4) : th.dirt, r = (0.02 + h2 * 0.04) * p.k;
+            ctx.fillStyle = h2 < 0.5 ? shade(base, -0.3) : mix(base, '#fff2d6', 0.25);
+            ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      }
+    }
     // 3. scenery and runners, far to near, each clipped by the ground in front of it
     const items = [];
     const pc = this.lapPos(cs);
@@ -313,7 +344,7 @@ export class ChaseView {
     const rate = Math.min(sc.timeScale, 2.5);
     for (const it of items) {
       const j = sIdx(it.s);
-      const cy = Math.min(clip[j], S[j].c ? S[j].c.y + 2 : H);
+      const cy = Math.min(clip[j], low[j] + 2);
       const draw = () => this.item(ctx, it, dt, rate, fog);
       if (cy >= H) draw(); else { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, cy); ctx.clip(); draw(); ctx.restore(); }
     }
@@ -335,7 +366,7 @@ export class ChaseView {
         ctx.globalAlpha = 1;
         return;
       }
-      case 'fan': { const p = pt(it.side * (hw + it.off)); if (p && p.k > 1.2) drawSpectator(ctx, p.x, p.y, p.k, sc.fan(it.m), sc.time); return; }
+      case 'fan': { const p = pt(it.side * (hw + it.off)); if (p && p.k > 1.2 && p.d > 3) drawSpectator(ctx, p.x, p.y, p.k, sc.fan(it.m), sc.time); return; }
       case 'stake': {
         const p = pt(it.side * hw); if (!p || p.k < 1.5) return;
         ctx.fillStyle = '#efeae0'; ctx.fillRect(p.x - 0.025 * p.k, p.y - 0.9 * p.k, Math.max(1, 0.05 * p.k), 0.9 * p.k);
@@ -343,7 +374,7 @@ export class ChaseView {
         return;
       }
       case 'km': {
-        const p = pt(-(hw + 0.6)); if (!p || p.k < 2) return;
+        const p = pt(-(hw + 0.6)); if (!p || p.k < 2 || p.d < 3) return;
         ctx.fillStyle = '#d8d4c8'; ctx.fillRect(p.x - 0.04 * p.k, p.y - 1.6 * p.k, 0.08 * p.k, 1.6 * p.k);
         ctx.fillStyle = '#111'; ctx.fillRect(p.x - 0.5 * p.k, p.y - 2.3 * p.k, 1.0 * p.k, 0.7 * p.k);
         ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.max(6, 0.5 * p.k)}px "Barlow Condensed", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -393,22 +424,42 @@ export class ChaseView {
         const walk = r.done && r.v < 2.6;
         const cad = walk ? 0.9 : 0.55 + r.v * 0.18;
         if (r.v > 0.05) r.phase += dt * cad * TAU * rate;
-        const base = pt(off, 0);
-        if (base && p.k > 3) {
-          ctx.fillStyle = 'rgba(15,20,10,0.22)'; ctx.beginPath(); ctx.ellipse(base.x, base.y, 0.32 * p.k, 0.07 * p.k, 0, 0, TAU); ctx.fill();
-          if (r.isPlayer || (sc.highlightTeam && r.teamId === sc.highlightTeam)) {
-            ctx.strokeStyle = r.isPlayer ? '#e2231a' : 'rgba(255,255,255,0.85)'; ctx.lineWidth = Math.max(1.5, 0.05 * p.k);
-            ctx.beginPath(); ctx.ellipse(base.x, base.y, 0.42 * p.k, 0.1 * p.k, 0, 0, TAU); ctx.stroke();
-          }
-        }
         if (p.x < -p.k || p.x > sc.W + p.k) return;
         // runners right in front of the lens would block the view: fade them out
         const F = this.focusP, focus = r === this.lastF || r.isPlayer;
         const covers = F && !focus && p.d < F.d - 0.3 && Math.abs(p.x - F.x) < (p.k + F.k) * 0.32;
         if (!focus && p.d < 2.6) return; // right against the lens
-        if (covers) { const a = clamp((p.d - 3.5) / (F.d - 3.5), 0, 1); if (a < 0.08) return; ctx.globalAlpha = a * a * 0.85; }
-        else ctx.globalAlpha = 1 - clamp(p.d / 600, 0, 1) * 0.5;
-        drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look, kitFor(r.team), { gloves: sc.cold, bonk: r.bonk && !r.done, bib: r.isPlayer });
+        const fade = covers ? clamp((p.d - 3.5) / (F.d - 3.5), 0, 1) : 1;
+        if (fade < 0.08) return;
+        // shadow and ring only for a runner who is drawn (they were left on the ground alone)
+        const base = pt(off, 0);
+        if (base && p.k > 3) {
+          ctx.globalAlpha = fade;
+          ctx.fillStyle = 'rgba(15,20,10,0.22)'; ctx.beginPath(); ctx.ellipse(base.x, base.y, 0.32 * p.k, 0.07 * p.k, 0, 0, TAU); ctx.fill();
+          if (r.isPlayer || (sc.highlightTeam && r.teamId === sc.highlightTeam)) {
+            ctx.strokeStyle = r.isPlayer ? '#e2231a' : 'rgba(255,255,255,0.85)'; ctx.lineWidth = Math.max(1.5, 0.05 * p.k);
+            ctx.beginPath(); ctx.ellipse(base.x, base.y, 0.42 * p.k, 0.1 * p.k, 0, 0, TAU); ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        }
+        const opts = { gloves: sc.cold, bonk: r.bonk && !r.done, bib: r.isPlayer };
+        if (covers) {
+          // fade the whole figure as one layer: faded shape by shape, every limb showed
+          // through the body behind it as a grey box
+          const a = fade;
+          const dpr = sc.dpr || 1, bw = p.k * 1.1, bh = p.k * 2.25, foot = p.k * 0.12;
+          const g = (this.ghost ||= document.createElement('canvas'));
+          const gw = Math.ceil(bw * dpr), gh = Math.ceil(bh * dpr);
+          if (g.width < gw || g.height < gh) { g.width = Math.max(g.width, gw); g.height = Math.max(g.height, gh); }
+          const gx = g.getContext('2d');
+          gx.setTransform(1, 0, 0, 1, 0, 0); gx.clearRect(0, 0, gw, gh); gx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          drawRunnerBack(gx, bw / 2, bh - foot, p.k, r.phase, r.ath.look, kitFor(r.team), opts);
+          ctx.globalAlpha = a * a * 0.85;
+          ctx.drawImage(g, 0, 0, gw, gh, p.x - bw / 2, p.y - (bh - foot), bw, bh);
+        } else {
+          ctx.globalAlpha = 1 - clamp(p.d / 600, 0, 1) * 0.5;
+          drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look, kitFor(r.team), opts);
+        }
         ctx.globalAlpha = 1;
         r._sx = p.x; r._sy = p.y - ((r.ath.look.height || 1.75) + 0.2) * p.k;
         return;

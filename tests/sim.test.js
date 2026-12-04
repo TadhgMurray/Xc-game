@@ -108,3 +108,6 @@ test('manager: meet times and course bests are recorded', () => {
   const a = M.byId(d, d.lineup[0]);
   assert.ok(Object.values(a.best || {}).every((t) => t > 0) && Object.keys(a.best || {}).length === 1);
 });
+
+// career mode: recruiting, college seasons, transfers and old saves
+await import('./career.test.js');

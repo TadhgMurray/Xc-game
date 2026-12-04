@@ -1,0 +1,127 @@
+/* Career mode: form guide, recruiting board, programme cards, depth chart, off-season.
+   Built on the tokens and components in style.css (panels, tags, buttons, the meet-program look). */
+
+/* ---------- form guide (week card) ---------- */
+.formbox { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 18px; align-items: start; border: 1px solid var(--line); border-left: 5px solid var(--mute); border-radius: 8px; padding: 12px 14px; margin: 0 0 16px; background: var(--chalk); }
+.formbox.good { border-left-color: var(--turf); }
+.formbox.bad { border-left-color: var(--flag); }
+.fb-num { display: grid; justify-items: start; gap: 4px; min-width: 7.5em; }
+.fb-num .label { margin: 0; }
+.fb-num b { font: 800 40px/.9 var(--cond); letter-spacing: -0.02em; }
+.fb-txt p { margin: 0 0 4px; font-size: 15px; line-height: 1.4; }
+.fb-txt p:last-child { margin-bottom: 0; }
+.selline { margin: 10px 0 0; padding: 8px 12px; border-radius: 6px; background: #eef5f1; font-size: 15px; }
+.selline.out { background: #fdecea; }
+.coachplan { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; border: 1px dashed var(--turf); border-radius: 8px; padding: 10px 12px; margin: 0 0 14px; }
+.coachplan.on { border-style: solid; background: #eef5f1; }
+.coachplan > span { display: grid; gap: 2px; font-size: 15px; }
+.coachplan small { font-size: 13px; }
+.coachplan > span > .tag { justify-self: start; }
+
+/* ---------- form chart ---------- */
+.fc-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.fc-h h3 { margin-bottom: 8px; }
+.legend { font-size: 13px; color: var(--mute); display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-left: 4px; }
+.legend .lf { background: var(--turf); } .legend .lg { background: var(--flag); } .legend .lr { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); border: 1px solid var(--ink); }
+.formchart { width: 100%; height: 96px; display: block; background: var(--chalk); border-radius: 6px; }
+.formchart path { fill: none; stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.formchart .fit { stroke: var(--turf); }
+.formchart .fat { stroke: var(--flag); stroke-dasharray: 5 3; }
+.formchart .mid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.formchart .race { fill: var(--gold); stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.fc-note { font-size: 14px; margin: 8px 0 0; }
+
+/* ---------- recruiting summary (hub) ---------- */
+.rstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
+.rstats div { background: var(--chalk); border-radius: 6px; padding: 8px 10px; }
+.rstats b { display: block; font: 800 28px/1 var(--cond); }
+.rstats span { font-size: 13px; color: var(--mute); }
+.badge { display: inline-block; background: var(--flag); color: #fff; border-radius: 999px; padding: 2px 8px; font: 700 13px/1.2 var(--text); margin-left: 6px; }
+.btn.dark .badge { background: var(--gold); color: var(--ink); }
+
+/* ---------- inbox ---------- */
+.inbox { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.msg { display: grid; grid-template-columns: 6px minmax(0, 1fr); gap: 10px; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); }
+.msg .cl { border-radius: 3px; align-self: stretch; }
+.msg-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.msg-h b { font: 700 17px/1.15 var(--cond); }
+.msg p { margin: 2px 0; font-size: 14px; line-height: 1.4; }
+.msg .when { font-size: 12px; }
+.msg.new .msg-h b::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--flag); margin-right: 6px; vertical-align: 1px; }
+.msg.k-offer .tag { background: var(--turf); color: #fff; }
+
+/* ---------- recruiting board ---------- */
+.rgrid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.rcol { display: grid; gap: 22px; align-content: start; }
+.rcol section { display: grid; gap: 12px; }
+.sec-h { font-size: 26px; font-weight: 800; }
+.sec-h .muted { font-weight: 600; }
+.rprof { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0 0 8px; }
+.rprof b { font: 800 28px/1 var(--cond); }
+.big-stars { font-size: 22px; }
+
+/* a programme card */
+.pcard { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 14px; border: 2px solid var(--line); border-radius: 8px; padding: 14px 16px 14px 14px; background: #fff; }
+.pcard .cl { border-radius: 3px; align-self: stretch; }
+.pc-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
+.pc-h h4 { font-size: 26px; font-weight: 800; margin-right: auto; }
+.facts { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 5px 12px; margin: 0; font-size: 15px; line-height: 1.35; }
+.facts dt { color: var(--mute); font-weight: 600; font-size: 14px; }
+.facts dd { margin: 0; }
+.pc-act { margin-top: 12px; }
+.roster-peek { margin-top: 10px; font-size: 14px; }
+.roster-peek summary { cursor: pointer; font-weight: 600; }
+.roster-peek ol { margin: 6px 0 0; padding-left: 1.6em; columns: 2; column-gap: 24px; }
+.roster-peek li { break-inside: avoid; }
+.roster-peek li span { display: inline-block; min-width: 0; }
+.roster-peek li b { font: 700 15px var(--cond); margin-left: 6px; }
+.roster-peek li.me { color: var(--flag); font-weight: 700; }
+
+/* programmes watching you */
+.watch { display: grid; gap: 2px; }
+.wrow { display: grid; grid-template-columns: 14px minmax(0, 1fr) minmax(60px, 120px) auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.wrow .swatch { margin: 0; }
+.wn { display: grid; line-height: 1.2; }
+.wn small { font-size: 13px; }
+.ibar { height: 8px; border-radius: 4px; background: var(--chalk); overflow: hidden; }
+.ibar i { display: block; height: 100%; background: var(--flag); }
+.wv { font: 700 15px var(--cond); min-width: 4em; text-align: right; }
+
+/* ---------- college: programme panel, depth chart, poll ---------- */
+.pmeta { margin: 0; font-size: 15px; }
+.depth { list-style: none; margin: 0; padding: 0; }
+.depth li { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) 10px 2.2em; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.depth li .dn { font: 800 18px/1 var(--cond); color: var(--mute); }
+.depth li .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.depth li b { font: 700 18px/1 var(--cond); text-align: right; }
+.depth li.me { background: #fdecea; font-weight: 600; }
+.depth li.me .dn { color: var(--flag); }
+.depth li.cut { border-bottom: 2px solid var(--ink); }
+.depth .fd { width: 10px; height: 10px; border-radius: 50%; background: var(--silver); }
+.depth .fd.good { background: var(--turf); } .depth .fd.bad { background: var(--flag); }
+.depth.poll li { grid-template-columns: 2.2em minmax(0, 1fr) 0 0; }
+
+/* ---------- off-season ---------- */
+.choice2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.choice { border: 2px solid var(--line); border-radius: 10px; padding: 18px 20px; display: grid; gap: 8px; align-content: start; }
+.choice h3 { font-size: 30px; font-weight: 800; }
+.choice p { margin: 0; }
+.choice .btn { justify-self: start; margin-top: 6px; }
+
+@media (max-width: 1000px) {
+  .rgrid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .choice2 { grid-template-columns: minmax(0, 1fr); }
+  .formbox { grid-template-columns: minmax(0, 1fr); }
+  .fb-num { grid-template-columns: auto auto auto; align-items: center; gap: 10px; }
+  .fb-num b { font-size: 34px; }
+  .facts { grid-template-columns: minmax(0, 1fr); gap: 0 0; }
+  .facts dt { margin-top: 6px; }
+  .pc-h h4 { font-size: 23px; flex-basis: 100%; }
+  .roster-peek ol { columns: 1; }
+  .wrow { grid-template-columns: 14px minmax(0, 1fr) auto; }
+  .wrow .ibar { grid-column: 2 / -1; grid-row: 2; }
+  .pcard { padding: 12px 12px 12px 10px; gap: 10px; }
+}

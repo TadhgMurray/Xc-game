@@ -1,4 +1,5 @@
 import { courseById } from '../data/courses.js';
+import { CONFERENCES, programById } from './programs.js';
 
 // Season calendars for each level. Meets reference real venues; meet names are generic.
 
@@ -65,3 +66,44 @@ export function seasonSchedule(tier, region, season = 1, { teamMode = false } = 
 }
 
 function courseName(id) { return courseById(id).name; }
+
+// --- career college seasons ----------------------------------------------------
+// A college runner's calendar: a home opener, a regional invitational, the two big
+// midseason meets (Madison and the pre-nationals at Terre Haute), then conference,
+// regionals and the national championship. Meet names are invented.
+const EARLY = {
+  Northeast: { course: 'vcp', name: 'Bronx Collegiate Invitational' },
+  West: { course: 'mtsac', name: 'Walnut Hills College Challenge' },
+  Northwest: { course: 'glendoveer', name: 'Rose City Invitational' },
+  Midwest: { course: 'lavern', name: 'Wabash Valley Opener' },
+  South: { course: 'holmdel', name: 'Blue Hills Invitational' },
+};
+export const DRIFT = 0.15; // field level gained per week of a college season
+const REGIONAL_COURSE = { Northeast: 'franklin', West: 'balboa', Northwest: 'glendoveer', Midwest: 'zimmer', South: 'holmdel' };
+
+export function collegeCareerSchedule(prog, season) {
+  const T = (week) => ({ week, type: 'train' });
+  const M = (week, meet) => ({ week, type: 'meet', meet });
+  const conf = CONFERENCES[prog.conf];
+  const members = conf.members.map((s) => programById('c' + s)).filter(Boolean);
+  const host = members[season % members.length];
+  const early = EARLY[prog.region] || EARLY.Northeast;
+  // teams get fitter through the autumn, as yours does: fields are a little stronger every week
+  const L = (week, x) => +(x + (week - 1) * DRIFT).toFixed(2);
+  return [
+    T(1),
+    M(2, { key: 'opener', name: `${prog.name} Opener`, course: prog.home, nTeams: 5, lvl: L(2, -1), open: true, pool: 'region', region: prog.region }),
+    T(3),
+    M(4, { key: 'early', name: early.name, course: early.course, nTeams: 14, lvl: L(4, 0), open: true, pool: 'region', region: prog.region }),
+    T(5),
+    M(6, { key: 'invite', name: 'Four Lakes Invitational', course: 'zimmer', nTeams: 22, lvl: L(6, 2), big: true }),
+    T(7),
+    M(8, { key: 'prenats', name: 'Terre Haute Pre-Nationals', course: 'lavern', nTeams: 20, lvl: L(8, 2), big: true }),
+    T(9),
+    M(10, { key: 'conf', name: `${conf.short} Championship`, course: host.home, nTeams: members.length, lvl: L(10, 0.5), champ: 'Conference', pool: 'conf', host: host.name }),
+    T(11),
+    M(12, { key: 'regional', name: `${prog.region} Regional`, course: REGIONAL_COURSE[prog.region] || 'franklin', nTeams: 14, lvl: L(12, 1), champ: 'Regional', pool: 'region', region: prog.region, champDist: true, qualify: { indiv: 4, teams: 2, atLarge: 10 } }),
+    T(13),
+    M(14, { key: 'nationals', name: 'NCAA Championships', course: 'lavern', nTeams: 16, lvl: L(14, 2), champ: 'NCAA', needs: 'regional', champDist: true, pool: 'best' }),
+  ];
+}

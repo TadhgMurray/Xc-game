@@ -15,6 +15,46 @@ export function kitFor(team) {
     shorts: team.shorts || shade(team.colors[0], -0.45),
   });
 }
+// A limb segment that tapers from w0 to w1, with rounded ends so joints read as joints.
+// `bulge` swells the middle (a calf, a thigh). Works in either y-up or y-down space.
+export function limb(ctx, x0, y0, x1, y1, w0, w1, col, bulge = 0) {
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1e-6, nx = -dy / L, ny = dx / L;
+  const h0 = w0 / 2, h1 = w1 / 2, hm = (h0 + h1) / 2 + bulge;
+  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(x0 + nx * h0, y0 + ny * h0);
+  ctx.quadraticCurveTo(mx + nx * hm * 1.06, my + ny * hm * 1.06, x1 + nx * h1, y1 + ny * h1);
+  ctx.arc(x1, y1, h1, Math.atan2(ny, nx), Math.atan2(-ny, -nx), dx * ny - dy * nx > 0);
+  ctx.quadraticCurveTo(mx - nx * hm * 1.06, my - ny * hm * 1.06, x0 - nx * h0, y0 - ny * h0);
+  ctx.arc(x0, y0, h0, Math.atan2(-ny, -nx), Math.atan2(ny, nx), dx * ny - dy * nx > 0);
+  ctx.closePath(); ctx.fill();
+}
+
+// A running shoe seen from the side: ankle (ax, ay) to toe (fx, fy). Local space is y-up
+// with the runner facing +x, so the top of the shoe is always on the (-uy, ux) side.
+function shoe(ctx, ax, ay, fx, fy, k, col, soleCol) {
+  const dx = fx - ax, dy = fy - ay, L = Math.hypot(dx, dy) || 1e-6, ux = dx / L, uy = dy / L;
+  const nx = -uy, ny = ux;
+  const P = (a, b) => [ax + ux * a + nx * b, ay + uy * a + ny * b];
+  const t = 0.045 * k, toe = L * 0.98, heel = -0.045 * k;
+  // the upper: a heel counter behind the ankle, a low toe box
+  const up = [P(heel, -t * 0.7), P(toe * 0.8, -t * 0.75), P(toe, -t * 0.45), P(toe * 0.97, -t * 0.05), P(toe * 0.6, t * 0.45), P(0.01 * k, t * 1.0), P(heel * 1.05, t * 0.55)];
+  ctx.fillStyle = col; ctx.beginPath(); up.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.fill();
+  // midsole: thick under the heel, thinner under the toe, with a little toe spring
+  const ms = [P(heel * 1.1, -t * 0.55), P(toe * 0.85, -t * 0.62), P(toe * 1.02, -t * 0.4), P(toe * 0.98, -t * 1.0), P(toe * 0.55, -t * 1.25), P(heel * 0.6, -t * 1.45), P(heel * 1.15, -t * 1.2)];
+  ctx.fillStyle = soleCol; ctx.beginPath(); ms.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.fill();
+}
+
+// A quad with square ends (shorts legs: round caps made them read as balls).
+function quad(ctx, x0, y0, x1, y1, w0, w1, col) {
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1e-6, nx = -dy / L, ny = dx / L;
+  ctx.fillStyle = col; ctx.beginPath();
+  ctx.moveTo(x0 + nx * w0 / 2, y0 + ny * w0 / 2); ctx.lineTo(x1 + nx * w1 / 2, y1 + ny * w1 / 2);
+  ctx.lineTo(x1 - nx * w1 / 2, y1 - ny * w1 / 2); ctx.lineTo(x0 - nx * w0 / 2, y0 - ny * w0 / 2);
+  ctx.closePath(); ctx.fill();
+}
+
 function hashCode(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return h; }
 
 // pose in metres relative to the ground point under the hip
@@ -65,20 +105,29 @@ export function drawRunnerFigure(ctx, pose, look, kit, opts = {}) {
   const leg = (L, far) => {
     const sk = far ? skinFar : skin;
     const shortsC = far ? shade(kit.shorts, -0.2) : kit.shorts;
-    seg(L.kx * 0.2, hipY + L.ky * 0.2, L.kx, hipY + L.ky, 0.135 * k, sk); // starts inside the shorts, so no bump above the waist
-    ctx.lineCap = 'butt'; // a square hem: round caps made the shorts look like two balls
-    seg(0, hipY + 0.01, L.kx * 0.4, hipY + L.ky * 0.4, 0.165 * k, shortsC);
-    ctx.lineCap = 'round';
-    seg(L.kx, hipY + L.ky, L.ax, hipY + L.ay, 0.095 * k, sk);
-    const sxk = L.kx + (L.ax - L.kx) * 0.78, syk = L.ky + (L.ay - L.ky) * 0.78;
-    seg(sxk, hipY + syk, L.ax, hipY + L.ay, 0.1 * k, far ? shade(look.sock, -0.2) : look.sock);
-    seg(L.ax, hipY + L.ay, L.fx, hipY + L.fy, 0.085 * k, far ? shade(look.shoe, -0.25) : look.shoe);
+    const Kx = L.kx, Ky = hipY + L.ky, Ax = L.ax, Ay = hipY + L.ay;
+    // thigh, from inside the shorts to the knee: thick at the top, a little swell
+    limb(ctx, L.kx * 0.15, hipY + L.ky * 0.15, Kx, Ky, 0.15 * k, 0.095 * k, sk, 0.006 * k);
+    // shin: the calf swells behind the upper third, the ankle is slim
+    const cx = Kx + (Ax - Kx) * 0.35, cy = Ky + (Ay - Ky) * 0.35;
+    limb(ctx, Kx, Ky, cx, cy, 0.095 * k, 0.1 * k, sk, 0.006 * k);
+    limb(ctx, cx, cy, Ax, Ay, 0.1 * k, 0.058 * k, sk);
+    // sock
+    const sx0 = Kx + (Ax - Kx) * 0.84, sy0 = Ky + (Ay - Ky) * 0.84;
+    limb(ctx, sx0, sy0, Ax, Ay, 0.066 * k, 0.062 * k, far ? shade(look.sock, -0.2) : look.sock);
+    shoe(ctx, Ax, Ay, L.fx, hipY + L.fy, k, far ? shade(look.shoe, -0.25) : look.shoe, far ? '#c9c6bd' : '#f4f2ea');
+    // shorts leg: wide at the seat, a square hem across the thigh
+    const hx = L.kx * 0.4, hy = hipY + L.ky * 0.4;
+    quad(ctx, -L.kx * 0.05, hipY + 0.02 - L.ky * 0.05, hx, hy, 0.215 * k, 0.165 * k, shortsC);
   };
   const arm = (A, far) => {
     const sk = far ? skinFar : skin;
-    seg(shoulder.x, shoulder.y, shoulder.x + A.ex, shoulder.y + A.ey, 0.085 * k, sk);
-    seg(shoulder.x + A.ex, shoulder.y + A.ey, shoulder.x + A.hx, shoulder.y + A.hy, 0.072 * k, sk);
-    if (opts.gloves) seg(shoulder.x + A.hx * 0.92, shoulder.y + A.hy * 0.92, shoulder.x + A.hx, shoulder.y + A.hy, 0.085 * k, far ? '#2a2a2a' : '#3b3b3b');
+    const Ex = shoulder.x + A.ex, Ey = shoulder.y + A.ey, Hx = shoulder.x + A.hx, Hy = shoulder.y + A.hy;
+    limb(ctx, shoulder.x, shoulder.y, Ex, Ey, 0.09 * k, 0.065 * k, sk, 0.004 * k);
+    limb(ctx, Ex, Ey, Hx, Hy, 0.065 * k, 0.05 * k, sk);
+    // a loose fist
+    ctx.fillStyle = opts.gloves ? (far ? '#2a2a2a' : '#3b3b3b') : sk;
+    ctx.beginPath(); ctx.ellipse(Hx + (Hx - Ex) * 0.12, Hy + (Hy - Ey) * 0.12, 0.042 * k, 0.034 * k, Math.atan2(Hy - Ey, Hx - Ex), 0, TAU); ctx.fill();
     // singlet strap / short sleeve at shoulder
     seg(shoulder.x, shoulder.y, shoulder.x + A.ex * 0.18, shoulder.y + A.ey * 0.18, 0.1 * k, far ? shade(kit.primary, -0.25) : kit.primary);
   };
@@ -112,9 +161,11 @@ export function drawRunnerFigure(ctx, pose, look, kit, opts = {}) {
     ctx.save(); ctx.translate(bx, by); ctx.rotate(-pose.lean); ctx.fillRect(-0.025, -0.08, 0.05, 0.16); ctx.restore();
   }
   ctx.restore();
-  // shorts waist
+  // shorts seat: a rounded block, not an egg
   ctx.fillStyle = kit.shorts;
-  ctx.beginPath(); ctx.ellipse(0, hipY - 0.02, 0.12 * k, 0.07 * k, -pose.lean, 0, TAU); ctx.fill();
+  ctx.save(); ctx.translate(0, hipY - 0.01); ctx.rotate(-pose.lean);
+  roundRect(ctx, -0.115 * k, -0.07 * k, 0.23 * k, 0.12 * k, 0.04 * k); ctx.fill();
+  ctx.restore();
   // near leg
   leg(legs[0], false);
   // neck + head
@@ -228,14 +279,16 @@ export function drawRunnerBack(ctx, x, y, s, phase, look, kit, o = {}) {
     const fy = kneeY + 0.45 * (1 - 1.5 * L), fx = side * (0.08 - L * 0.025) + sway * 0.3;
     return { hx, kneeY, kx, fx, fy, L };
   };
-  const thigh = (g) => line(g.hx, hipY + 0.06, g.kx, g.kneeY, 0.135, look.skin);
+  const thigh = (g) => limb(ctx, g.hx, hipY + 0.06, g.kx, g.kneeY, 0.155, 0.1, look.skin, 0.008);
   const lower = (g) => {
     const { kx, kneeY, fx, fy, L } = g;
     const ay = fy - 0.085 * (1 - L); // ankle: above the shoe when planted, at the heel when kicked up
-    line(kx, kneeY, fx, ay, 0.105 - L * 0.01, look.skin);
+    const cy = kneeY + (ay - kneeY) * 0.35, cxx = kx + (fx - kx) * 0.35;
+    limb(ctx, kx, kneeY, cxx, cy, 0.1, 0.112, look.skin, 0.006); // the calf, from behind
+    limb(ctx, cxx, cy, fx, ay, 0.112, 0.062, look.skin);
     const dx = fx - kx, dy = ay - kneeY, dl = Math.hypot(dx, dy) || 1;
     const sk = 0.045; // sock: a short band at the ankle, along the shin
-    line(fx - (dx / dl) * sk, ay - (dy / dl) * sk, fx, ay, 0.1, look.sock || '#ffffff');
+    limb(ctx, fx - (dx / dl) * sk, ay - (dy / dl) * sk, fx, ay, 0.07, 0.068, look.sock || '#ffffff');
     if (L < 0.35) {
       // heel counter of a planted (or just-lifting) shoe
       ctx.fillStyle = look.shoe || '#ff5a36';
@@ -243,12 +296,18 @@ export function drawRunnerBack(ctx, x, y, s, phase, look, kit, o = {}) {
       if (L > 0.12) { ctx.fillStyle = sole; ctx.beginPath(); ctx.ellipse(fx, fy - 0.01, 0.052, 0.018, 0, 0, Math.PI * 2); ctx.fill(); }
     } else {
       // sole towards the camera: heel at the ankle, toes hanging below it
-      const h = 0.06 + (L - 0.35) * 0.09;
-      ctx.fillStyle = look.shoe || '#ff5a36';
-      ctx.beginPath(); ctx.ellipse(fx, ay + h * 0.55, 0.06, h, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = sole;
-      ctx.beginPath(); ctx.ellipse(fx, ay + h * 0.55, 0.046, h * 0.82, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(fx - 0.035, ay + h * 0.45, 0.07, 0.012);
+      const h = 0.11 + (L - 0.35) * 0.14, y0 = ay - 0.01;
+      const solePath = (s) => {
+        ctx.beginPath();
+        ctx.moveTo(fx, y0 - 0.008 * s);
+        ctx.bezierCurveTo(fx + 0.05 * s, y0, fx + 0.036 * s, y0 + h * 0.45, fx + 0.06 * s, y0 + h * 0.8);
+        ctx.bezierCurveTo(fx + 0.07 * s, y0 + h * 1.08, fx - 0.07 * s, y0 + h * 1.08, fx - 0.056 * s, y0 + h * 0.8);
+        ctx.bezierCurveTo(fx - 0.034 * s, y0 + h * 0.45, fx - 0.05 * s, y0, fx, y0 - 0.008 * s);
+      };
+      solePath(1.12); ctx.fillStyle = sole; ctx.fill(); // the midsole edge
+      solePath(0.92); ctx.fillStyle = shade(look.shoe || '#ff5a36', -0.35); ctx.fill(); // outsole rubber
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; // tread
+      for (let i = 0; i < 4; i++) ctx.fillRect(fx - 0.03, y0 + h * (0.5 + i * 0.12), 0.06, 0.008);
     }
   };
   const gL = geo(-1, lift(sn)), gR = geo(1, lift(-sn));
@@ -260,9 +319,9 @@ export function drawRunnerBack(ctx, x, y, s, phase, look, kit, o = {}) {
   const arm = (side, back) => {
     const ex = side * (0.27 + back * 0.02) + sway, ey = sh + 0.27 - back * 0.1;
     const hx = side * (0.17 - back * 0.03) + sway, hy = ey + 0.13 - back * 0.05;
-    line(side * 0.19 + sway, sh + 0.03, ex, ey, 0.085, look.skin);
-    line(ex, ey, hx, hy, 0.075, look.skin);
-    if (o.gloves) { ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(hx, hy, 0.045, 0, Math.PI * 2); ctx.fill(); }
+    limb(ctx, side * 0.19 + sway, sh + 0.03, ex, ey, 0.095, 0.068, look.skin, 0.004);
+    limb(ctx, ex, ey, hx, hy, 0.068, 0.052, look.skin);
+    ctx.fillStyle = o.gloves ? '#222' : look.skin; ctx.beginPath(); ctx.arc(hx, hy, 0.042, 0, Math.PI * 2); ctx.fill();
   };
   arm(-1, Math.max(0, -sn)); arm(1, Math.max(0, sn));
   // shorts

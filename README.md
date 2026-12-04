@@ -16,8 +16,13 @@ Then open http://localhost:8080. Any static file server works (`python3 -m http.
 - Fitness and fatigue follow an impulse-response model.
 - Injury risk rises when you train tired or jump your mileage.
 - Championships qualify you for the next round: conference, state, regional, then nationals.
-- Recruiting offers come in senior year, depending on your results.
-- College runs four seasons, ending at the NCAA meet. After that, turn pro (or not) and race the senior circuit: Cinque Mulini, Edinburgh, Parliament Hill, national trials and the World Championships.
+- The weekly hub shows your race-day form for the plan you've chosen (fitness against fatigue, and what it's worth in seconds over the next race), with a 16-week form chart.
+- **Recruiting.** From sophomore year college coaches start watching, based on your big-meet results and your best course-adjusted 5K. Their letters, calls and offers arrive in an inbox. Offers show the scholarship (full, partial or none), the coach and their training philosophy, the conference, the home course and where you'd sit on the roster. Strong juniors get early offers.
+- **Visits and signing day.** As a senior you get five official visits, where you see the exact roster you'd join and a coach may improve the offer. Commit, decommit, then sign on signing day. A weak career still gets walk-on tryouts.
+- **College.** Four seasons of eligibility in one of four conferences, with 8K and 10K races for men and 6K for women. The schedule runs from a home opener through the Four Lakes and Pre-Nationals invitationals to conference, regionals and the NCAA meet. Teams qualify from regionals or through at-large bids from a moving national poll, and individuals can qualify alone.
+- The coach picks the travelling seven on rating and form, so fitness decides whether you race the big meets. Your coach's philosophy changes your training, injury risk and morale. You can redshirt once, and with no scholarship you work a campus job.
+- **Transfer portal.** Between seasons, stay or enter the portal. Transferring changes your coach, teammates, conference and home meets.
+- After college, turn pro (or not) and race the senior circuit: Cinque Mulini, Edinburgh, Parliament Hill, national trials and the World Championships.
 - Three rivals grow up alongside you and keep turning up at the big meets. Head-to-head records are kept.
 
 **Team manager.** Take over a high school or college programme as a rebuild, contender or powerhouse.
@@ -28,9 +33,9 @@ Then open http://localhost:8080. Any static file server works (`python3 -m http.
 - Seniors graduate every year. In college you scout and recruit, spending points on visits and offers, and not every recruit says yes. In high school, you pick freshmen at tryouts.
 - The athletic director sets a goal each season based on preseason rank, and prestige moves with your results.
 
-**Quick race.** Any course, any division, three ability levels. You are one runner in a full field.
+**Quick race.** Any course, any division, three ability levels. This mode is about tactics, not training: there is no fitness or form, and everyone starts fresh. You pick what kind of runner you are (all-rounder, kicker, grinder, climber or mudder), and the briefing gives you a goal place, the wind and the three rivals to watch, with their strengths and how they like to race. Wind matters: a headwind costs more on open ground, and tucking in behind someone saves most of it. When you surge, rivals decide whether to go with you, based on how close they are, how they race and how much they have left. The HUD shows who's near you and whether they look easy, are working, are hurting or have blown up.
 
-**Course atlas.** Maps, elevation profiles and notes for all 13 courses.
+**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 13 courses.
 
 ## Courses
 
@@ -38,7 +43,9 @@ Van Cortlandt Park · Mt. SAC (Walnut) · Franklin Park · Holmdel Park · Balbo
 
 Each course has its own elevation profile, named sections, terrain, width, weather and obstacles: hay bales, the Moesgaard roof and water, and the Bathurst hay and water. Each also has its own scenery and the landmarks you'd know it by: the Van Cortlandt House beside the Flats, the stadiums at Mt. SAC and Franklin Park, the California Tower over Balboa Park, the London skyline from Parliament Hill, Arthur's Seat above Holyrood, the Moesgaard manor, the Mount Panorama pit buildings and the mills and church at San Vittore Olona. Landmarks keep their place on the map, so they come into view as the course turns towards them.
 
-Layouts are approximations of the real courses, built from public descriptions. They are not surveyed, and the landmark positions are approximate too.
+Nine courses are traced on real map data: Van Cortlandt Park, Mt. SAC, Franklin Park, Holmdel Park, Glendoveer, LaVern Gibson, Thomas Zimmer, Parliament Hill and Holyrood Park. Their maps follow the park paths, tracks and mown lanes in OpenStreetMap, or cross open grass where the race does. Their profiles are sampled every 20 m along the traced route from a terrain model and lightly smoothed. The US courses use USGS NED 10 m, and Parliament Hill and Holyrood use EU-DEM 25 m. Landmarks on these courses sit at their real positions. The route a race takes through a park is reconstructed from course descriptions and the mapped paths, so a meet's exact turns can differ. These courses carry a `source` field in `js/data/courses.js`. Balboa Park, Moesgaard, Mount Panorama and Cinque Mulini are still approximations built from public descriptions, because their race routes are laid out across open fields that the map doesn't show. Their layouts aren't surveyed, and their landmark positions are approximate.
+
+Course maps traced on OpenStreetMap data © OpenStreetMap contributors (ODbL). Elevation from the USGS National Elevation Dataset (10 m) and EU-DEM (25 m), served by OpenTopoData. The atlas shows each course's sources.
 
 ## Racing
 
@@ -51,6 +58,7 @@ Layouts are approximations of the real courses, built from public descriptions. 
 | ← / → (hold) | Steer across the course: take the inside of bends, get out of a box |
 | 1–6 | Sim speed 1× to 32× |
 | V | Switch between the broadcast side view and the camera behind you |
+| G | Switch between cartoon and realistic graphics |
 | C | Follow another runner |
 | P / Esc | Pause |
 
@@ -68,6 +76,10 @@ The console has the same controls as buttons, so it works on touch screens.
 
 **Two cameras.** The side view is a broadcast-style 2.5D shot that scrolls along the course. The camera behind (*Behind* button, or V) sits over your shoulder and looks down the course: the course map's bends, elevation from the profile (slightly exaggerated), section scenery, tape, km markers, crowds, hay bales, water, the Moesgaard roof and the bridges. Your choice is remembered.
 
+**Two graphics styles.** *Cartoon* is flat colour and clean shapes. *Realistic* lights everything from the sun's side: trees built from leaf clusters, textured grass, mud and dirt, shaded clouds, haze over distant scenery and a filmic colour grade. It is drawn, not photographic. Switch on the start screen, in the pause menu or with G.
+
+On phones the console stays one height so the picture doesn't jump, the side view zooms in when the phone is upright, and a phone held sideways gets a slim console.
+
 The simulation advances in equal sub-steps every frame, at any speed, so the motion stays smooth at 32×.
 
 ## How the simulation works
@@ -80,6 +92,8 @@ Each runner has ratings (Madden-style, 0–99): endurance, speed, hills, terrain
 - **Sustainable effort** comes from integrating the course cost over the rest of the race. Auto-pace and the AI use it to pick a pace that empties the tank right at the line.
 - **AI tactics** (front-runner, pack, even pace, sit-and-kick) decide when they spend W′.
 - **Pack running.** Drafting saves about 3%. Narrow sections cause blocking, and runners need to find a gap to pass.
+- **Wind.** Each venue has a typical wind, randomised per race. Its effect depends on how exposed each section is: full on open grass, a quarter of it in the woods. Sitting in behind someone saves about three quarters of the extra cost.
+- **Covering moves.** A surge (relative to a runner's recent effort, so a downhill doesn't count) makes nearby rivals decide whether to go with it.
 - **Team scoring** is standard XC: the top five score and the 6th and 7th displace. The 6th runner breaks ties. Pro meets score four of six.
 
 ## Tests
@@ -88,21 +102,23 @@ Each runner has ratings (Madden-style, 0–99): endurance, speed, hills, terrain
 npm test
 ```
 
-Headless checks of every course, believable winning times, the scoring rules, a full career season and a full manager season with recruiting.
+Headless checks of every course, believable winning times, the scoring rules, a full career season, a full manager season with recruiting, and the college career: offers, visits, signing day, a college season, redshirting, transfers and old saves loading.
 
 ## Layout
 
 ```
-index.html, css/style.css
+index.html, css/style.css, css/career.css
 js/main.js                 boot, title screen with a live attract-mode race
 js/util.js                 RNG, formatting, DOM and colour helpers
 js/data/                   courses, divisions, team and name pools
 js/sim/athlete.js          ratings → physiology
 js/sim/race.js             the race engine and team scoring
 js/sim/plan.js             the course plan on the ground: smoothed map, tangents, curvature
-js/render/                 side-view scene, chase camera (chase.js), landmarks, runner figures, maps and profiles
-js/game/                   training, schedules, fields, career and manager logic
-js/ui/                     screens: quick race, race HUD, results, career, manager
+js/render/                 side-view scene, chase camera (chase.js), landmarks, runner figures, maps and profiles,
+                           realistic-style lighting and textures (realism.js)
+js/game/                   training, schedules, fields, career and manager logic, college programmes
+                           and conferences (programs.js), recruiting and transfers (recruiting.js)
+js/ui/                     screens: quick race, race HUD, results, career, recruiting, manager
 ```
 
 Saves are kept in the browser's localStorage.

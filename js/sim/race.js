@@ -156,7 +156,34 @@ export class Track {
     return this.sections[i + 1] || null;
   }
   lapPos(s) { return (this.offset + clamp(s, 0, this.D)) % this.lap; }
+  // Wind: a headwind costs the runner at the front more, and makes a draft worth more.
+  // head[i] is the headwind (m/s, negative for a tailwind) along the course at i.
+  setWind(plan, wind) {
+    const N = this.D + 2;
+    this.wind = wind;
+    this.head = new Float32Array(N);
+    this.draftK = new Float32Array(N).fill(1 - 0.75 * AIR);
+    if (!wind || wind.speed < 0.2) return;
+    const wx = Math.cos(wind.to), wy = Math.sin(wind.to), v = 5;
+    for (let i = 0; i < N; i++) {
+      const p = (this.offset + i) % this.lap | 0, tx = plan.TX[p], ty = plan.TY[p], L = Math.hypot(tx, ty) || 1;
+      const expo = (EXPOSURE[this.terr[i]] ?? 0.8) * (this.width[i] > 12 ? 1 : 0.85);
+      const h = clamp((-(wx * tx + wy * ty) / L) * wind.speed * expo, -v * 0.6, v);
+      this.head[i] = h;
+      const q = ((v + h) / v) ** 2, solo = 1 + AIR * (q - 1);
+      this.tcost[i] *= solo;
+      this.draftK[i] = (solo - 0.75 * AIR * q) / solo;
+    }
+    for (let i = 1; i < N; i++) this.E[i] = this.E[i - 1] + this.costRef(i - 1);
+  }
 }
+
+// How exposed each surface is to the wind: open grass takes all of it, a wooded trail
+// almost none. (Wide courses are more exposed than narrow lanes between hedges.)
+const EXPOSURE = { grass: 1, paved: 1, sand: 1, gravel: 0.85, mud: 0.9, dirt: 0.7, woods: 0.25 };
+// typical race-day wind at each venue, m/s
+export const VENUE_WIND = { vcp: 3, mtsac: 2, franklin: 3, holmdel: 2, balboa: 3, glendoveer: 2, lavern: 5, zimmer: 4, parliament: 5, holyrood: 6, moesgaard: 5, bathurst: 3, cinque: 0.8 };
+const AIR = 0.035; // share of running cost that is air resistance at race pace, still air
 
 function boxBlur(a, r) {
   const n = a.length, out = new Float32Array(n);
@@ -176,6 +203,9 @@ function boxBlur(a, r) {
 export class Race {
   constructor(cfg) {
     const { course, divKey, distance, entrants, teams, seed = (Math.random() * 1e9) | 0, scoring, playerIds = [], meetName = '' } = cfg;
+    // cfg.raceDay: everyone fit and rested, no good or bad days (quick race: it's down to tactics)
+    // cfg.goal: the place the player is aiming for
+    this.goal = cfg.goal || null;
     this.cfg = cfg;
     this.course = course;
     this.divKey = divKey;
@@ -190,6 +220,9 @@ export class Race {
     // where the course goes on the ground: bends make the inside line shorter
     this.plan = buildPlan(course, this.track);
     this.track.setBends(this.plan);
+    // race-day wind: the venue's usual strength, varied, from any direction
+    this.wind = cfg.wind || { speed: (VENUE_WIND[course.id] ?? 2) * this.rng.range(0.4, 1.35), to: this.rng.range(0, Math.PI * 2) };
+    this.track.setWind(this.plan, this.wind);
     this.t = 0;
     this.done = false;
     this.events = [];
@@ -209,7 +242,7 @@ export class Race {
 
   makeRunner(e, i) {
     const ath = e.ath;
-    const ph = physiology(ath, { dayForm: e.dayForm ?? dayFormRoll(this.rng, ath), freshness: e.freshness || 0 });
+    const ph = this.cfg.raceDay ? physiology(ath) : physiology(ath, { dayForm: e.dayForm ?? dayFormRoll(this.rng, ath), freshness: e.freshness || 0 });
     const isPlayer = this.playerIds.has(ath.id);
     return {
       ath, teamId: e.teamId, team: this.teams[e.teamId], ph, idx: i,
@@ -320,6 +353,8 @@ export class Race {
           }
         }
       }
+      // a move from just ahead: go with it, or let it go
+      tgt = this.cover(r, tgt, dRem);
       // strong climbers press on the hills
       const g = this.track.grade[this.track.idx(r.s)];
       if (g > 0.03 && ph.hill > 62 && r.w > ph.dprime * (0.3 + 0.4 * (r.s / this.D))) tgt *= 1 + (ph.hill - 62) * 0.0012; // only with reserve to spare
@@ -327,6 +362,42 @@ export class Race {
     }
     r.noise = clamp(r.noise * 0.9 + this.rng.normal(0, ph.noise * 0.35), -ph.noise, ph.noise);
     r.target = tgt * (1 + r.noise);
+  }
+
+  // Someone just ahead surges. Pack runners and front-runners usually go with it if they
+  // have the reserve; even-pacers and kickers mostly let it go. Racecraft decides how
+  // sharply they notice. Each runner decides once per move.
+  cover(r, tgt, dRem) {
+    const ph = r.ph;
+    if (r.cover) {
+      const o = r.cover.who, gap = o.s - r.s;
+      if (this.t > r.cover.until || o.done || gap < 0.6 || gap > 30 || r.w < ph.dprime * 0.12) r.cover = null;
+      else return Math.max(tgt, Math.min(ph.vmax, o.v * this.track.cost(r.s, ph) * (gap > 3 ? 1.035 : 1.0)));
+    }
+    if (r.s < 300 || dRem < 650) return tgt;
+    const i = this.order.indexOf(r);
+    for (let j = i - 1; j >= 0; j--) {
+      const o = this.order[j], ds = o.s - r.s;
+      if (ds > 25) break;
+      if (ds < 2 || o.done || !(o.vEq > (o.es || o.vEq) * 1.05 && o.v > r.v * 1.03)) continue;
+      if (r.coverSeen === o.ath.id && this.t - r.coverT < 40) break;
+      r.coverSeen = o.ath.id; r.coverT = this.t;
+      const style = { pack: 0.75, front: 0.85, even: 0.15, kick: dRem < 1600 ? 0.6 : 0.3 }[r.tactic] ?? 0.5;
+      const p = style * clamp((r.w / ph.dprime) * 1.4, 0, 1) * (0.55 + 0.6 * (r.ath.a.iq || 50) / 100);
+      const go = this.rng.chance(p);
+      if (go) r.cover = { who: o, until: this.t + 35 };
+      if (o.isPlayer) { const m = (this.moveLog ||= { t: this.t, yes: [], no: 0 }); go ? m.yes.push(r) : m.no++; }
+      break;
+    }
+    return r.cover ? this.cover(r, tgt, dRem) : tgt;
+  }
+
+  // what a rival looks like from a few metres away
+  condition(r) {
+    if (r.done) return { label: 'Finished', k: '' };
+    if (r.bonk) return { label: 'Blown up', k: 'bad' };
+    const f = r.w / r.ph.dprime;
+    return f > 0.65 ? { label: 'Looks easy', k: 'good' } : f > 0.35 ? { label: 'Working', k: '' } : { label: 'Hurting', k: 'bad' };
   }
 
   playerTarget(r) {
@@ -393,7 +464,7 @@ export class Race {
       else if (r.w <= 0) tgt = Math.min(tgt, cs * 0.97); // on fumes in the home straight
       const acc = r.vEq < cs * 0.8 ? 2.2 : 0.7;
       r.vEq += clamp(tgt - r.vEq, -0.9 * dt, acc * dt);
-      const c = tr.cost(Math.max(0, r.s), r.ph) * (draft ? 0.972 : 1);
+      const c = tr.cost(Math.max(0, r.s), r.ph) * (draft ? tr.draftK[tr.idx(Math.max(0, r.s))] : 1);
       let v = r.vEq / c;
       r.blocked = false;
       const steering = r.isPlayer && !r.ctrl.auto; // the player picks their own way round
@@ -414,6 +485,8 @@ export class Race {
         }
       } else if (r.bonk && r.w > r.ph.dprime * 0.35) r.bonk = false;
       r.draft = draft;
+      // effort, smoothed over a few seconds: a jump above it is a surge (not just a downhill)
+      r.es = (r.es ?? r.vEq) + (r.vEq - (r.es ?? r.vEq)) * Math.min(1, dt / 6);
       r.v = v;
       // lateral. Lanes are measured from the left tape, but when the course widens or
       // narrows both tapes move: shift everyone by half the change so they keep their
@@ -517,6 +590,7 @@ export class Race {
   onFinish(r) {
     if (r.place === 1) this.log(`${shortName(r.ath)} wins in ${fmtTime(r.time)}.`, 'win', r);
     else if (r.isPlayer) this.log(`You cross the line ${ordinal(r.place)} in ${fmtTime(r.time)}.`, 'player', r);
+    if (r.isPlayer && this.goal) this.log(r.place <= this.goal ? `Goal met: top ${this.goal}.` : `Goal missed: you needed top ${this.goal}.`, 'player', r);
   }
 
   // --- broadcast commentary ---------------------------------------------
@@ -557,6 +631,17 @@ export class Race {
         this.log(`You: ${ordinal(P.curPlace)} at ${k}K, ${gap < 0.5 ? 'with the leaders' : '+' + gap.toFixed(1) + 's'}.`, 'player', P);
       }
       this.nextKm += 1000;
+    }
+    const m = this.moveLog;
+    if (m && this.t - m.t > 2.5) {
+      this.moveLog = null;
+      const P = this.player;
+      // one call per move: stragglers deciding later don't get their own line
+      if (P && !P.done && this.t - (this.moveSaid ?? -99) > 30) {
+        this.moveSaid = this.t;
+        if (m.yes.length) this.log(`${m.yes.slice(0, 2).map((x) => shortName(x.ath)).join(' and ')}${m.yes.length > 2 ? ` and ${m.yes.length - 2} more` : ''} ${m.yes.length > 1 ? 'go' : 'goes'} with you.`, 'player', P);
+        else if (m.no) this.log('Nobody goes with you. You have a gap.', 'player', P);
+      }
     }
     for (let i = 0; i < Math.min(8, this.order.length); i++) {
       const r = this.order[i];

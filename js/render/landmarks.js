@@ -34,12 +34,38 @@ export const LANDMARKS = {
   // Arthur's Seat and the Salisbury Crags above Holyrood Park: the lion's head summit,
   // the long back, and the cliff band of the crags
   arthur: { w: 1900, h: 200, draw(ctx, x, y, k, C) {
-    hill(ctx, x, y, k, [[-950, 0], [-760, 40], [-520, 95], [-360, 128], [-250, 168], [-170, 192], [-110, 184], [-40, 150], [80, 132], [260, 112], [420, 82], [560, 70], [700, 40], [950, 0]], C('#6f7656'));
-    // Salisbury Crags: a cliff face along the lower western shoulder
-    poly(ctx, x, y, k, [[260, 104], [560, 66], [600, 40], [560, 30], [300, 70]], C('#8c7d68'));
-    poly(ctx, x, y, k, [[-210, 176], [-170, 192], [-120, 186], [-150, 158]], C('#857a66'));
-    // gorse and scree streaks
-    for (const [a, b, c] of [[-520, 70, 90], [-340, 100, 60], [-60, 110, 70], [120, 95, 80]]) poly(ctx, x, y, k, [[a, b], [a + c, b + 10], [a + c, b - 12], [a, b - 20]], C('#5b6248'));
+    const P = [[-950, 0], [-760, 40], [-520, 95], [-360, 128], [-250, 168], [-170, 192], [-110, 184], [-40, 150], [80, 132], [260, 112], [420, 82], [560, 70], [700, 40], [950, 0]];
+    hill(ctx, x, y, k, P, C('#6f7656'));
+    // the height of the skyline at a: things sit on the hill, not float in front of it
+    const hy = (a) => { for (let i = 1; i < P.length; i++) if (a <= P[i][0]) { const [a0, b0] = P[i - 1], [a1, b1] = P[i]; return b0 + ((b1 - b0) * (a - a0)) / (a1 - a0); } return 0; };
+    // gorse: dark rounded clumps scattered down the slopes, denser near the top
+    let s = 11; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const gorse = C('#646b4e'), gorse2 = C('#686f52');
+    for (let i = 0; i < 160; i++) {
+      const a = -760 + rnd() * 1420, top = hy(a), d = 5 + Math.pow(rnd(), 1.6) * top * 0.8;
+      if (top - d < 4) continue;
+      ctx.fillStyle = rnd() < 0.5 ? gorse : gorse2;
+      ctx.beginPath(); ctx.ellipse(x + a * k, y - (top - d) * k, (3 + rnd() * 8) * k, (1.5 + rnd() * 2.5) * k, 0, 0, TAU); ctx.fill();
+    }
+    // Salisbury Crags: a cliff band just under the skyline on the western shoulder, with
+    // scree fanning out below it
+    const face = C('#8a7d69'), cleft = C('#5f574b'), scree = C('#7d7663');
+    const band = (a0, a1, h0, h1) => {
+      const top = [], bot = [];
+      for (let a = a0; a <= a1; a += 10) { const t = (a - a0) / (a1 - a0), h = h0 + (h1 - h0) * t * (1 - t) * 4; top.push([a, hy(a) - 3]); bot.push([a, hy(a) - 3 - h]); }
+      ctx.fillStyle = scree; ctx.beginPath();
+      bot.forEach(([a, b], i) => { const X = x + a * k, Y = y - (b - 2) * k; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+      for (let i = bot.length - 1; i >= 0; i--) { const [a, b] = bot[i]; ctx.lineTo(x + (a + 6) * k, y - Math.max(2, b * 0.55) * k); }
+      ctx.globalAlpha = 0.45; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = face; ctx.beginPath();
+      top.forEach(([a, b], i) => { const X = x + a * k, Y = y - b * k; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+      for (let i = bot.length - 1; i >= 0; i--) ctx.lineTo(x + bot[i][0] * k, y - bot[i][1] * k);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = cleft; ctx.lineWidth = Math.max(0.6, 1.6 * k);
+      for (let i = 1; i < top.length - 1; i++) { if (rnd() < 0.35) continue; const [a, b] = top[i]; ctx.beginPath(); ctx.moveTo(x + a * k, y - b * k); ctx.lineTo(x + (a + rnd() * 4) * k, y - bot[i][1] * k); ctx.stroke(); }
+    };
+    band(250, 590, 10, 24);
+    band(-205, -125, 6, 12);
   } },
   // the view south from Parliament Hill: the City towers, the Shard, St Paul's, the BT Tower
   london: { w: 3600, h: 310, draw(ctx, x, y, k, C) {

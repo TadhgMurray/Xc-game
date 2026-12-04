@@ -32,7 +32,7 @@ export const HS_TEAMS = {
 
 // Fictional college programmes. prestige 1–100
 export const COLLEGES = [
-  ['Cascade State', 'CSU', '#14532d', '#facc15', 92, 'Northwest'], ['Badger Ridge', 'BRU', '#a3171d', '#ffffff', 90, 'Midwest'], ['Pacific Tech', 'PTU', '#1e3a8a', '#fbbf24', 86, 'West'], ['Northern Arizona Highlands', 'NAH', '#1e40af', '#facc15', 94, 'West'],
+  ['Cascade State', 'CSU', '#14532d', '#facc15', 92, 'Northwest'], ['Badger Ridge', 'BRU', '#a3171d', '#ffffff', 90, 'Midwest'], ['Pacific Tech', 'PTU', '#1e3a8a', '#fbbf24', 86, 'West'], ['Mesa Alta', 'MAU', '#7c2d12', '#fde68a', 94, 'West'],
   ['Bluegrass A&M', 'BGA', '#1d4ed8', '#f5f5f5', 78, 'South'], ['Appalachian Valley', 'AVU', '#111827', '#fbbf24', 75, 'South'], ['Great Lakes', 'GLU', '#0f766e', '#ffffff', 80, 'Midwest'], ['Old Colony', 'OCU', '#7f1d1d', '#e5e5e5', 82, 'Northeast'],
   ['Saint Columba', 'SCU', '#065f46', '#fef08a', 70, 'Northeast'], ['Rio Grande', 'RGU', '#9a3412', '#fef3c7', 72, 'South'], ['Tidewater', 'TWU', '#0c4a6e', '#bae6fd', 66, 'South'], ['High Plains', 'HPU', '#78350f', '#fde68a', 74, 'Midwest'],
   ['Wasatch', 'WSU', '#b91c1c', '#ffffff', 88, 'West'], ['Ozark State', 'OZK', '#4c1d95', '#f5f3ff', 64, 'South'], ['Ivy Chapel', 'ICU', '#7c2d12', '#ffffff', 77, 'Northeast'], ['Sound College', 'SND', '#1f2937', '#22d3ee', 68, 'Northwest'],

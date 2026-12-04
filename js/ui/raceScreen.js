@@ -75,6 +75,7 @@ export function runRace(app, opts) {
   const ctrl = P?.ctrl;
   const touch = () => { if (ctrl) ctrl.touched = true; };
   const effortBy = (d) => { if (!ctrl) return; touch(); ctrl.auto = false; ctrl.follow = false; ctrl.effort = clamp(ctrl.effort + d, 0.7, 1.4); };
+  const setGfx = (g) => { scene.setGfx(g); $$('[data-gfx]', root).forEach((x) => x.classList.toggle('on', x.dataset.gfx === scene.gfx)); };
   // steering: hold a direction to drift across the course, let go to hold that line
   const steer = (dir) => { if (!ctrl) return; touch(); ctrl.steer = dir; if (!dir && P) P.lt = P.l; };
   // assists: full (pacing arrow, hints, auto-pace), hints (no arrow or auto-pace), or none
@@ -101,6 +102,7 @@ export function runRace(app, opts) {
       case 'KeyP': case 'Escape': if (down) togglePause(); break;
       case 'KeyC': if (down) cycleCam(1); break;
       case 'KeyV': if (down) setView(scene.view === 'chase' ? 'side' : 'chase'); break;
+      case 'KeyG': if (down) setGfx(scene.gfx === 'real' ? 'cartoon' : 'real'); break;
       default:
         if (down && /^Digit[1-6]$/.test(e.code)) setSpeed(SPEEDS[+e.code.slice(5) - 1]);
     }
@@ -125,6 +127,7 @@ export function runRace(app, opts) {
     if (b.dataset.sp) setSpeed(+b.dataset.sp);
     if (b.dataset.act === 'follow' && ctrl) { touch(); ctrl.follow = !ctrl.follow; ctrl.auto = false; }
     if (b.dataset.act === 'auto' && ctrl && assist === 'full') { touch(); ctrl.auto = !ctrl.auto; ctrl.follow = false; }
+    if (b.dataset.gfx) setGfx(b.dataset.gfx);
     if (b.dataset.assist) {
       assist = b.dataset.assist; store.set('harrier.assist', assist); applyAssist();
       $$('[data-assist]', root).forEach((x) => x.classList.toggle('on', x === b));
@@ -142,7 +145,7 @@ export function runRace(app, opts) {
     const tr = e.target.closest('.trow');
     if (tr && !b.dataset.order) { scene.follow = race.runners.find((x) => x.ath.id === tr.dataset.rid); }
   };
-  if (window.innerWidth < 760) $('#board', root).classList.add('hidden-sm');
+  if (window.innerWidth < 760 || window.innerHeight < 520) $('#board', root).classList.add('hidden-sm');
 
   function cycleCam(dir) {
     if (dir === 0) { scene.follow = race.order.find((r) => !r.done) || race.order[0]; return; }
@@ -164,7 +167,7 @@ export function runRace(app, opts) {
     state.paused = !state.paused;
     $('#h-pause', root).textContent = state.paused ? 'Play' : 'Pause';
     if (state.paused) {
-      const ov = overlay(`<div class="card"><h3>Paused</h3>${mode === 'player' ? keysHelp() : '<p>The race is stopped where it is.</p>'}
+      const ov = overlay(`<div class="card"><h3>Paused</h3>${mode === 'player' ? keysHelp() : '<p>The race is stopped where it is.</p>'}${gfxPicker(scene.gfx)}
         <div class="btn-row"><button class="btn go" data-o="resume">Resume</button><button class="btn" data-o="sim">Sim to finish</button><button class="btn ghost" data-o="quit">Leave race</button></div></div>`);
       ov.onclick = (e) => {
         const o = e.target.closest('[data-o]')?.dataset.o; if (!o) return;
@@ -179,7 +182,9 @@ export function runRace(app, opts) {
     const intro = overlay(`<div class="card">
       <h3>${esc(race.course.name)}</h3>
       <p class="muted" style="margin:2px 0 12px">${esc(race.course.place)} · ${esc(race.div.label)} · ${(race.D / 1000).toFixed(race.D % 1000 ? 2 : 0)}K · ${race.runners.length} starters · ${race.course.temp}°C, ${race.course.weather}</p>
+      ${mode === 'player' && race.cfg.raceDay ? briefing(race) : ''}
       ${mode === 'player' ? keysHelp() + assistPicker(assist) : mode === 'manager' ? '<p>Watch your seven. Tap a name to follow them. <b>Push</b> asks for more for the next 75 seconds, <b>Settle</b> asks them to ease off and save it.</p>' : ''}
+      ${gfxPicker(scene.gfx)}
       <div class="btn-row"><button class="btn go" data-o="go">To the line</button>${mode !== 'player' ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`);
     intro.onclick = (e) => {
       const o = e.target.closest('[data-o]')?.dataset.o; if (!o) return;
@@ -274,7 +279,7 @@ export function runRace(app, opts) {
     else {
       if (P.s < 150 && !P.ctrl.touched) st.push('<span class="kick">Start: everyone sprints for position</span>');
       if (assist === 'full' && race.kickFeasible(P) && race.D - P.s < 900) st.push('<span class="kick">Kick now: you have enough left</span>');
-      if (assist !== 'none' && P.vEq > cs * 1.002) { const sec = P.w / (P.vEq - cs); st.push(`<span class="${sec < 40 ? 'warn' : ''}">Empty in ${Math.round(sec * P.v)} m</span>`); }
+      if (assist !== 'none' && P.vEq > cs * 1.002) { const sec = P.w / (P.vEq - cs), m = Math.round(sec * P.v), left = race.D - P.s; st.push(m >= left ? '<span>Reserve lasts to the finish</span>' : `<span class="${sec < 40 ? 'warn' : ''}">Empty in ${m} m</span>`); }
       else if (g < 0.98 && !P.bonk) st.push('<span>Recovering</span>');
       if (P.draft) st.push('<span>Drafting −3%</span>');
       if (P.blocked) st.push('<span class="warn">Boxed in: move left or right</span>');
@@ -283,6 +288,12 @@ export function runRace(app, opts) {
         const bend = race.track.bendAhead[race.track.idx(P.s)];
         if (Math.abs(bend) > 0.006) st.push(`<span>${bend > 0 ? 'Left' : 'Right'} bend: the inside is shorter</span>`);
       }
+      // the wind where you are, and the rivals around you
+      const h = race.track.head[race.track.idx(P.s)];
+      if (h > 1.2) st.push(`<span class="${P.draft ? '' : 'warn'}">Headwind${P.draft ? ': tucked in' : assist !== 'none' ? ': tuck in behind someone' : ''}</span>`);
+      else if (h < -1.2) st.push('<span>Tailwind</span>');
+      const near = rivalsNear(race, P);
+      for (const [o, gap] of near) { const c = race.condition(o); st.push(`<span class="riv ${c.k}">${gap > 0 ? '▲' : '▼'} ${esc(shortName(o.ath))} ${Math.abs(gap).toFixed(0)} m · ${c.label}</span>`); }
       if (P.ctrl.auto) st.push('<span>Auto-pace</span>');
       if (P.ctrl.follow) st.push('<span>Following</span>');
     }
@@ -382,6 +393,37 @@ function playerCtrls() {
   </div>`;
 }
 
+// the nearest rival ahead (within 40 m) and behind (within 20 m), not counting teammates
+function rivalsNear(race, P) {
+  const o = race.order, i = o.indexOf(P), out = [];
+  for (let j = i - 1; j >= 0; j--) { const q = o[j], g = q.s - P.s; if (g > 40) break; if (!q.done && q.teamId !== P.teamId && g > 1) { out.push([q, g]); break; } }
+  for (let j = i + 1; j < o.length; j++) { const q = o[j], g = q.s - P.s; if (g < -20) break; if (q.teamId !== P.teamId && g < -1) { out.push([q, g]); break; } }
+  return out;
+}
+
+// Race-day briefing: the goal, the wind, and who to watch
+function briefing(race) {
+  const P = race.player, tr = race.track;
+  const rivals = race.runners.filter((r) => r.teamId !== P.teamId).sort((a, b) => b.ph.cs - a.ph.cs).slice(0, 3);
+  const best = (a) => { const x = [['hil', 'climber'], ['mud', 'mudder'], ['kck', 'kicker'], ['spd', 'surger']].sort((p, q) => a[q[0]] - a[p[0]])[0]; return a[x[0]] > a.end - 2 ? x[1] : 'all-rounder'; };
+  const style = { front: 'goes from the front', pack: 'runs in the pack and covers moves', even: 'runs even pace', kick: 'sits and kicks' };
+  // where the wind is in your face, by section
+  const secs = tr.sections.map((x) => { let h = 0, n = 0; for (let i = x.start; i < x.end; i += 5) { h += tr.head[i]; n++; } return { name: x.name, h: h / Math.max(1, n), len: x.end - x.start }; }).filter((x) => x.len > 150);
+  const seen = new Set(), into = secs.filter((x) => x.h > 1 && !seen.has(x.name) && seen.add(x.name)).sort((a, b) => b.h - a.h).slice(0, 2);
+  const w = race.wind.speed;
+  const windTxt = w < 1.5 ? 'Barely a breath of wind. Drafting is worth the usual 3%.' : `Wind ${w.toFixed(0)} m/s${into.length ? `, in your face on ${into.map((x) => esc(x.name)).join(' and ')}` : ''}. Leading into it is expensive; tucked in behind someone it costs far less.`;
+  return `<div class="brief">
+    ${race.goal ? `<div><span class="label">Goal</span><b>${race.goal === 1 ? 'Win it' : `Top ${race.goal}`}</b> of ${race.runners.length}</div>` : ''}
+    <div><span class="label">Conditions</span>${windTxt}</div>
+    <div><span class="label">Watch for</span>${rivals.map((r) => `<div class="rv"><b>${esc(shortName(r.ath))}</b> <span class="muted">${esc(r.team?.short || '')}</span>: ${best(r.ath.a)}, ${style[r.tactic] || 'runs their own race'}</div>`).join('')}</div>
+  </div>`;
+}
+
+function gfxPicker(cur) {
+  const o = [['cartoon', 'Cartoon', 'Flat colour, clean shapes'], ['real', 'Realistic', 'Light, texture, haze and a filmic grade']];
+  return `<div class="assist"><span class="lbl">Graphics</span>${o.map(([k, n, d]) => `<button class="chip ${k === cur ? 'on' : ''}" data-gfx="${k}" title="${d}">${n}<small>${d}</small></button>`).join('')}</div>`;
+}
+
 function assistPicker(cur) {
   const o = [['full', 'Full', 'Pacing arrow, kick call and auto-pace'], ['hints', 'Hints', 'Warnings only; you judge the pace'], ['none', 'None', 'Just the gauge and your legs']];
   return `<div class="assist"><span class="lbl">Assists</span>${o.map(([k, n, d]) => `<button class="chip ${k === cur ? 'on' : ''}" data-assist="${k}" title="${d}">${n}<small>${d}</small></button>`).join('')}</div>`;
@@ -395,7 +437,7 @@ function keysHelp() {
     <kbd>A</kbd><span>Auto-pace to your plan (full assists only); step in whenever you like.</span>
     <kbd>← →</kbd><span>Hold to steer. Take the inside of bends to run fewer metres; on narrow trails you can get boxed in.</span>
     <kbd>!</kbd><span>Run the tank dry before the last 150 m and you blow up: you slow right down, and every blow-up costs you for the rest of the race.</span>
-    <kbd>V</kbd><span>Switch between the broadcast side view and the camera behind you.</span>
+    <kbd>V</kbd><span>Switch between the broadcast side view and the camera behind you. <kbd>G</kbd> switches cartoon and realistic graphics.</span>
     <kbd>1–6</kbd><span>Broadcast speed, 1× to 32×. <kbd>P</kbd> pauses.</span>
   </div>`;
 }

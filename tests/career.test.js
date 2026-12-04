@@ -1,0 +1,240 @@
+// Career mode: recruiting, signing, college seasons, the transfer portal and old saves.
+// Imported by sim.test.js (so `npm test` runs it); also runs on its own with node.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+globalThis.localStorage ??= { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } };
+
+const K = await import('../js/game/career.js');
+const R = await import('../js/game/recruiting.js');
+const { programById, PROGRAMS } = await import('../js/game/programs.js');
+const { seasonSchedule } = await import('../js/game/schedule.js');
+const { HS_TEAMS } = await import('../js/data/names.js');
+
+const DT = 0.6; // coarse steps keep the suite quick
+const make = (o = {}) => K.newCareer({ first: 'Test', last: 'Runner', sex: 'M', region: 'Midwest', school: HS_TEAMS.Midwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', ...o });
+
+function playSeason(c) {
+  let st = 'ok';
+  while (st === 'ok') {
+    const e = K.current(c);
+    K.advanceWeek(c);
+    if (e.type === 'meet' && !K.meetSkipped(c, e)) { const r = K.buildMeet(c, e.meet); r.simulateToEnd(DT); K.recordMeet(c, r, e.meet); }
+    st = K.nextWeek(c);
+  }
+  return st;
+}
+
+// a senior with a given level of ability and a given set of results
+function senior(level, results) {
+  const c = make();
+  for (const k of Object.keys(c.ath.a)) c.ath.a[k] = level;
+  c.year = 4;
+  for (const [key, place, time] of results) c.history.push({ s: c.season, tier: 'hs', year: 4, week: 9, meet: key, key, course: 'lavern', dist: 5000, of: 150, place, time });
+  return c;
+}
+
+test('recruiting: offers scale with results', () => {
+  const star = senior(76, [['state', 1, 880], ['regional', 2, 890], ['nationals', 4, 900], ['big', 2, 895]]);
+  const mid = senior(60, [['state', 14, 960], ['big', 20, 975]]);
+  const weak = senior(44, [['state', 120, 1150]]);
+  assert.ok(R.recruitScore(star) > R.recruitScore(mid) && R.recruitScore(mid) > R.recruitScore(weak));
+  // a season of interest building, then signing day
+  for (const c of [star, mid, weak]) { for (let w = 0; w < 8; w++) R.recruitWeek(c); R.signingDay(c); }
+  const real = (c) => R.signingOptions(c).filter((o) => !o.walkOn);
+  const full = (c) => real(c).filter((o) => o.schol === 'full').length;
+  assert.ok(real(star).length >= 8, `a star gets many offers (${real(star).length})`);
+  assert.ok(real(star).length > real(mid).length, 'more offers for better results');
+  assert.ok(full(star) > full(mid), 'and more full scholarships');
+  assert.ok(real(weak).length <= 1, `a weak senior gets few or none (${real(weak).length})`);
+  const wk = R.signingOptions(weak);
+  assert.ok(wk.length >= 2 && wk.some((o) => o.walkOn), 'but always has a walk-on option');
+  assert.ok(Math.max(...real(star).map((o) => programById(o.pid).prestige)) > Math.max(0, ...real(mid).map((o) => programById(o.pid).prestige)), 'the best programmes want the star');
+  assert.ok(star.recruit.inbox.some((m) => m.kind === 'letter') && star.recruit.inbox.some((m) => m.kind === 'offer'), 'letters and offers land in the inbox');
+});
+
+test('recruiting: official visits, commitment and signing', () => {
+  const c = senior(70, [['state', 3, 900], ['regional', 6, 905]]);
+  for (let w = 0; w < 8; w++) R.recruitWeek(c);
+  const offered = Object.keys(c.recruit.offers);
+  assert.ok(offered.length > 0, 'a good senior has offers during the season');
+  const pid = offered[0];
+  const card0 = R.programCard(c, pid);
+  assert.equal(card0.roster, null, 'the roster is hidden before a visit');
+  const left = c.recruit.visitsLeft;
+  const rep = R.takeVisit(c, pid);
+  assert.ok(rep && rep.spot >= 1, 'the visit reports where you would sit on the roster');
+  assert.equal(c.recruit.visitsLeft, left - 1);
+  assert.equal(R.takeVisit(c, pid), null, 'one official visit per school');
+  const card = R.programCard(c, pid);
+  assert.ok(card.roster.length >= 10 && card.visit);
+  assert.ok(R.commit(c, pid));
+  assert.equal(c.recruit.committed, pid);
+  // signing day at the end of senior year
+  c.wi = c.sched.length;
+  assert.equal(K.endSeason(c), 'recruit');
+  const opts = K.collegeOffers(c);
+  assert.equal(opts[0].progId, pid, 'the commitment comes first on signing day');
+  K.goToCollege(c, opts[0]);
+  assert.equal(c.tier, 'college');
+  assert.equal(c.prog, pid);
+  assert.equal(c.team.id, pid);
+  assert.equal(c.phase, null);
+  assert.equal(c.mates.length, 13);
+  assert.equal(c.recruit.signed, pid);
+  // the roster you saw on the visit is the one you join
+  assert.deepEqual(c.mates.map((m) => m.last).sort(), card.roster.map((m) => m.last).sort());
+  const meets = c.sched.filter((e) => e.type === 'meet').map((e) => e.meet);
+  assert.ok(meets.some((m) => m.key === 'conf' && m.champ) && meets.some((m) => m.key === 'regional' && m.qualify) && meets.some((m) => m.key === 'nationals' && m.course === 'lavern' && m.needs === 'regional'));
+  assert.ok(meets.some((m) => m.course === 'zimmer' && m.big));
+  assert.equal(c.rivals.filter((rv) => rv.team.id === pid).length, 0, 'rivals are never your teammates');
+});
+
+test('a senior high school season, signing day and a full college season simulate', () => {
+  const c = make({ sex: 'F', talent: 'phenom' });
+  c.year = 4; c.ath.a.end += 12;
+  assert.equal(playSeason(c), 'season-end');
+  assert.equal(K.endSeason(c), 'recruit');
+  const opts = K.collegeOffers(c);
+  assert.ok(opts.length >= 1);
+  K.goToCollege(c, opts[0]);
+  assert.equal(c.sched.length, 14);
+  assert.ok(K.mySpot(c) >= 1);
+  assert.ok(K.collegePoll(c).length === PROGRAMS.length);
+  assert.equal(playSeason(c), 'season-end');
+  const rows = K.seasonSummary(c);
+  assert.ok(rows.length >= 6, `college meets recorded (${rows.length})`);
+  for (const h of rows) assert.ok(h.place ? h.time > 0 : ['injured', 'not-selected', 'redshirt'].includes(h.why), JSON.stringify(h));
+  const w6k = rows.find((h) => h.place && h.key === 'conf');
+  if (w6k) assert.equal(w6k.dist, 6000, 'college women race 6K');
+  assert.ok(c.formHist.length > 0 && c.formHist.every((f) => Number.isFinite(f.f)), 'form is tracked every week');
+  assert.ok(rows.filter((h) => h.place).every((h) => h.form != null), 'race-day form is recorded with each result');
+  assert.equal(K.endSeason(c), 'offseason');
+  assert.equal(K.classLabel(c).startsWith('Sophomore'), true);
+  assert.ok(K.stayInSchool(c));
+  assert.equal(c.phase, null);
+  assert.equal(c.wi, 0);
+});
+
+test('college: redshirting keeps a year of eligibility', () => {
+  const c = make();
+  c.year = 4; c.wi = c.sched.length;
+  K.endSeason(c);
+  K.goToCollege(c, K.collegeOffers(c)[0]);
+  assert.ok(K.canRedshirt(c));
+  assert.ok(K.redshirt(c));
+  const e = c.sched.find((x) => x.type === 'meet' && !x.meet.open).meet;
+  assert.equal(K.squadFor(c, e).runs, false, 'redshirts sit out the varsity meets');
+  const o = c.sched.find((x) => x.type === 'meet' && x.meet.open).meet;
+  assert.ok(K.squadFor(c, o).unattached, 'and race the open meets unattached');
+  c.wi = c.sched.length;
+  assert.equal(K.endSeason(c), 'offseason');
+  assert.equal(c.colSeasons, 0);
+  assert.match(K.classLabel(c), /^Redshirt freshman/);
+});
+
+test('the transfer portal moves you to a new programme', () => {
+  const c = make({ region: 'West', school: HS_TEAMS.West[0] });
+  c.year = 4; c.wi = c.sched.length;
+  K.endSeason(c);
+  const low = [...PROGRAMS].sort((a, b) => a.prestige - b.prestige)[0];
+  K.goToCollege(c, { progId: low.id, schol: 'partial' });
+  for (const k of Object.keys(c.ath.a)) c.ath.a[k] = 80; // a breakout season
+  c.history.push({ s: c.season, tier: 'college', year: 1, key: 'nationals', meet: 'NCAA Championships', course: 'lavern', dist: 10000, place: 6, time: 1750, of: 200 });
+  c.wi = c.sched.length;
+  assert.equal(K.endSeason(c), 'offseason');
+  const portal = K.enterPortal(c);
+  assert.equal(c.phase, 'portal');
+  assert.ok(portal.offers.length >= 3, 'other programmes want a breakout runner');
+  assert.ok(!portal.offers.some((o) => o.pid === low.id));
+  const target = portal.offers.map((o) => programById(o.pid)).find((p) => p.region !== low.region && p.phil !== low.phil) || programById(portal.offers[0].pid);
+  const oldMates = c.mates.map((m) => m.last).join();
+  assert.ok(K.transferTo(c, target.id));
+  assert.equal(c.prog, target.id);
+  assert.equal(c.team.name, target.name);
+  assert.equal(c.phase, null);
+  assert.equal(c.transfers, 1);
+  assert.notEqual(c.mates.map((m) => m.last).join(), oldMates, 'new teammates');
+  assert.equal(c.sched.find((e) => e.type === 'meet').meet.course, target.home, 'the home opener is at the new school');
+  assert.equal(c.colSeasons, 1, 'eligibility carries over');
+  // the season after a transfer plays normally
+  const e = c.sched.find((x) => x.type === 'meet');
+  c.wi = c.sched.indexOf(e);
+  K.advanceWeek(c);
+  const r = K.buildMeet(c, e.meet); r.simulateToEnd(DT);
+  K.recordMeet(c, r, e.meet);
+  assert.ok(r.teams[target.id], 'racing for the new team');
+});
+
+test('old saves load: missing fields are filled in and nothing crashes', () => {
+  // a high school save from before recruiting existed
+  const hs = make();
+  for (const k of ['recruit', 'formHist', 'news']) delete hs[k];
+  hs.v = 1; hs.year = 3; hs.wi = 3;
+  localStorage.setItem('harrier.career', JSON.stringify(hs));
+  const a = K.loadCareer();
+  assert.ok(a.recruit && a.recruit.visitsLeft === R.VISITS && Array.isArray(a.formHist));
+  assert.equal(a.v, 2);
+  K.advanceWeek(a); K.nextWeek(a);
+
+  // a college save in the old shape: team carries the scholarship label, old 12-week schedule
+  const col = make();
+  const t = ['Cascade State', 'CSU', '#14532d', '#facc15', 92, 'Northwest'];
+  Object.assign(col, { tier: 'college', year: 2, season: 6, wi: 0, phase: null, team: { id: 'cCSU', name: t[0], short: t[1], colors: [t[2], t[3]], prestige: t[4], region: t[5], scholarship: 'Full scholarship', kitStyle: 'stripe' } });
+  col.sched = seasonSchedule('college', 'Northwest', 6);
+  col.plan = { focus: 'base', miles: 65 };
+  for (const k of ['recruit', 'formHist', 'news', 'prog', 'schol', 'colSeasons', 'col']) delete col[k];
+  col.v = 1;
+  localStorage.setItem('harrier.career', JSON.stringify(col));
+  const b = K.loadCareer();
+  assert.equal(b.prog, 'cCSU');
+  assert.equal(b.schol, 'full');
+  assert.equal(b.colSeasons, 1);
+  assert.match(K.classLabel(b), /^Sophomore/);
+  // its old-format meets still race
+  const meets = b.sched.filter((e) => e.type === 'meet');
+  for (const e of [meets[0], meets.find((x) => x.meet.key === 'conf'), meets.find((x) => x.meet.key === 'regional')]) {
+    b.wi = b.sched.indexOf(e);
+    K.advanceWeek(b);
+    const r = K.buildMeet(b, e.meet); r.simulateToEnd(DT);
+    K.recordMeet(b, r, e.meet);
+  }
+  b.wi = b.sched.length; b.colSeasons = 3;
+  assert.equal(K.endSeason(b), 'pro-decision');
+  K.turnPro(b);
+  assert.equal(b.tier, 'pro');
+
+  // an old save waiting on signing day
+  const sd = make();
+  delete sd.recruit; sd.year = 4; sd.wi = sd.sched.length; sd.phase = 'recruit';
+  for (const k of Object.keys(sd.ath.a)) sd.ath.a[k] = 66;
+  localStorage.setItem('harrier.career', JSON.stringify(sd));
+  const s = K.loadCareer();
+  const offers = K.collegeOffers(s);
+  assert.ok(offers.length >= 1 && offers.every((o) => o.name && o.scholarship));
+  K.goToCollege(s, offers[0]);
+  assert.equal(s.tier, 'college');
+
+  // junk never throws
+  localStorage.setItem('harrier.career', JSON.stringify({ hello: 1 }));
+  assert.equal(K.loadCareer(), null);
+  localStorage.setItem('harrier.career', '{not json');
+  assert.equal(K.loadCareer(), null);
+  localStorage.removeItem('harrier.career');
+});
+
+test('fitness shows up on race day', () => {
+  const c = make();
+  while (K.current(c).type !== 'meet') { K.advanceWeek(c); K.nextWeek(c); }
+  const fresh = K.projectForm(c);
+  c.ath.fatigue = 1.4; c.ath.fitness = 0.3;
+  const tired = K.projectForm(c);
+  assert.ok(fresh.f > tired.f, 'a tired, unfit runner races worse');
+  assert.notEqual(fresh.label, tired.label);
+  const e = K.current(c);
+  K.advanceWeek(c);
+  const r = K.buildMeet(c, e.meet); r.simulateToEnd(DT);
+  const out = K.recordMeet(c, r, e.meet);
+  assert.ok(out.form && Number.isFinite(out.form.sec), 'the result says what form was worth');
+  assert.ok(out.lines.some((l) => /Race-day form/.test(l)));
+});

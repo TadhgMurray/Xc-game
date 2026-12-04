@@ -3,7 +3,8 @@
 // on the course runs into the screen. Far scenery is parallax tiles; everything
 // on the course (trees, fans, tape, features) is world-locked and seeded per metre.
 
-import { clamp, lerp, mix, shade, rgba, hashStr, RNG, fmtTime, luminance } from '../util.js';
+import { clamp, lerp, mix, shade, rgba, hashStr, RNG, fmtTime, luminance, store } from '../util.js';
+import { GRADE, lightSprite, lightClouds, soften, groundTile, lightLeak, realTree } from './realism.js';
 import { computePose, drawRunnerFigure, drawSpectator, kitFor, roundRect } from './runner.js';
 import { shortName } from '../sim/athlete.js';
 import { ChaseView } from './chase.js';
@@ -31,6 +32,16 @@ export class Scene {
     this.insetBottom = 0;
     this.labels = 'auto';
     this.view = 'side'; // or 'chase': behind the followed runner
+    this.gfx = store.get('harrier.gfx') === 'real' ? 'real' : 'cartoon';
+    this.cv.style.filter = this.gfx === 'real' ? GRADE : '';
+  }
+
+  // graphics style: 'cartoon' (flat colour) or 'real' (light, texture, haze, a filmic grade)
+  setGfx(g) {
+    this.gfx = g === 'real' ? 'real' : 'cartoon';
+    store.set('harrier.gfx', this.gfx);
+    this.cv.style.filter = this.gfx === 'real' ? GRADE : '';
+    if (this.course) { this.buildLayers(); this.chase = null; }
   }
 
   setRace(race) {
@@ -53,7 +64,8 @@ export class Scene {
     if (!force && W === this.W && H === this.H && dpr === this.dpr) return;
     this.W = W; this.H = H; this.dpr = dpr;
     this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(H * dpr);
-    this.basePpm = clamp(Math.min(W / 42, H / 20), 9, 34);
+    // a phone held upright shows less of the course, closer: 42 m across was ants on a 390 px screen
+    this.basePpm = clamp(Math.min(W / (W < H ? 24 : 42), H / 20), 9, 34);
     if (this.course) this.buildLayers();
   }
 
@@ -75,6 +87,14 @@ export class Scene {
       for (let i = 0; i < 6; i++) this.sprites[k].push(this.makeTree(k, new RNG(this.seed + i * 17), Math.round(ppm * 13 * dpr)));
     }
     this.treeKinds = [...kinds];
+    this.tex = null;
+    if (this.gfx === 'real') {
+      lightClouds(this.cloudTile);
+      this.backTile = soften(this.backTile, 1.4 * dpr, theme.sky[1], 0.1);
+      this.farTreeTile = soften(this.farTreeTile, 0.7 * dpr);
+      const pat = (kind, base, sd) => { const p = this.ctx.createPattern(groundTile(kind, base, sd), 'repeat'); return p; };
+      this.tex = { rough: pat('grass', theme.rough, 3), grass: pat('grass', theme.grass, 5), mud: pat('mud', theme.dirt, 7), dirt: pat('dirt', theme.dirt, 9) };
+    }
     // vignette + grain
     const v = document.createElement('canvas'); v.width = Math.round(W * dpr / 2); v.height = Math.round(H * dpr / 2);
     const vc = v.getContext('2d');
@@ -308,7 +328,16 @@ export class Scene {
         for (let px = -20; px < w + 20; px += R.range(6, 12)) {
           const r = R.range(0.16, 0.34) * h * (layer ? 0.9 : 1);
           const tc = k === 'autumn' ? mix(R.pick(AUTUMN), haze, fog) : mix(baseCol, haze, fog + R.range(-0.06, 0.06));
-          x.fillStyle = tc; x.beginPath(); x.arc(px, yb - h * 0.25 - r * 0.2 + Math.sin(px / 90) * h * 0.08, r, 0, TAU); x.fill();
+          const cy = yb - h * 0.25 - r * 0.2 + Math.sin(px / 90) * h * 0.08;
+          if (this.gfx !== 'real') { x.fillStyle = tc; x.beginPath(); x.arc(px, cy, r, 0, TAU); x.fill(); continue; }
+          // realistic: a crown of small leaf clumps, lit on top and on the sun's side, dark
+          // underneath, with a ragged edge instead of a clean circle (they read as balls)
+          for (let i = 0; i < 46; i++) {
+            const a = R.range(0, TAU), d = Math.sqrt(R.next()) * r, qx = px + Math.cos(a) * d * 1.15, qy = cy + Math.sin(a) * d * 0.9;
+            const t = clamp(0.5 - Math.sin(a) * (d / r) * 0.45 + Math.cos(a) * (d / r) * this.sunDir * 0.2 + R.range(-0.2, 0.2), 0, 1);
+            x.fillStyle = shade(tc, -0.22 + t * 0.3);
+            x.beginPath(); x.ellipse(qx, qy, r * R.range(0.12, 0.22), r * R.range(0.1, 0.17), R.range(0, Math.PI), 0, TAU); x.fill();
+          }
         }
         if (k === 'palm' || k === 'eucalyptus') {
           x.strokeStyle = col; x.lineWidth = 1.2;
@@ -319,7 +348,14 @@ export class Scene {
     return c;
   }
 
+  // trees: the realistic style builds them from leaf clusters (or lights the cartoon ones)
   makeTree(kind, R, hPx) {
+    if (this.gfx !== 'real') return this.makeTreeCartoon(kind, R, hPx);
+    const c = realTree(kind, R, hPx, this.sunDir, AUTUMN);
+    return c ? lightSprite(c, this.sunDir, R.int ? R.int(0, 1e6) : 1, { speckle: 0 }) : lightSprite(this.makeTreeCartoon(kind, R, hPx), this.sunDir, 3, { speckle: 0 });
+  }
+
+  makeTreeCartoon(kind, R, hPx) {
     const wPx = Math.round(hPx * (kind === 'poplar' ? 0.35 : kind === 'conifer' ? 0.5 : 0.85));
     const c = document.createElement('canvas'); c.width = wPx; c.height = hPx;
     const x = c.getContext('2d');
@@ -401,6 +437,7 @@ export class Scene {
       this.ppm ||= this.basePpm;
       this.chase.frame(ctx, dt);
       this.drawWeather(ctx, dt);
+      if (this.gfx === 'real') lightLeak(ctx, W, H, this.theme.sun[0] * W);
       this.drawLabels(ctx, this.chase.s0 ?? 0, this.chase.s1 ?? 0, dt);
       ctx.drawImage(this.vignette, 0, 0, W, H);
       ctx.fillStyle = this.grain; ctx.fillRect(0, 0, W, H);
@@ -442,6 +479,7 @@ export class Scene {
     this.drawForeground(ctx, s0, s1);
     this.updateParticles(ctx, dt);
     this.drawWeather(ctx, dt);
+    if (this.gfx === 'real') lightLeak(ctx, W, H, this.theme.sun[0] * W);
     this.drawLabels(ctx, s0, s1, dt);
     // finish
     ctx.drawImage(this.vignette, 0, 0, W, H);
@@ -497,6 +535,11 @@ export class Scene {
     ctx.beginPath(); ctx.moveTo(0, H);
     for (let s = s0; s <= s1 + step; s += step) ctx.lineTo(this.sx(s), topY(s));
     ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    if (this.tex) {
+      // texture fixed to the ground, so it scrolls with the course
+      this.tex.rough.setTransform(new DOMMatrix().translate(-((this.camS * this.ppm) % 192), 0).scale(clamp(this.ppm / 24, 0.6, 1.4)));
+      ctx.save(); ctx.clip(); ctx.globalAlpha = 1; ctx.fillStyle = this.tex.rough; ctx.fillRect(0, this.farTreeBase, W, H); ctx.restore();
+    }
     // distance haze that follows the land
     const hz = topDepth * this.dpm * 0.35;
     ctx.fillStyle = rgba(theme.sky[1], 0.32);
@@ -680,6 +723,28 @@ export class Scene {
       const x0 = this.sx(s) - 0.5, x1 = this.sx(s + step) + 0.5;
       ctx.beginPath();
       ctx.moveTo(x0, this.gy(s)); ctx.lineTo(x0, this.ly(s, w)); ctx.lineTo(x1, this.ly(s + step, w2)); ctx.lineTo(x1, this.gy(s + step)); ctx.fill();
+    }
+    if (this.tex) {
+      // texture over the course surface, by terrain, in one clip per surface run
+      const sc = clamp(this.ppm / 24, 0.6, 1.4), M = new DOMMatrix().translate(-((this.camS * this.ppm) % 192), 0).scale(sc);
+      for (const p of Object.values(this.tex)) p.setTransform(M);
+      let run = null;
+      const flush = (end) => {
+        if (!run) return;
+        const t = run.t, p = t === 'mud' ? this.tex.mud : t === 'grass' ? this.tex.grass : t === 'woods' || t === 'dirt' || t === 'gravel' || t === 'sand' ? this.tex.dirt : null;
+        if (p) {
+          ctx.save(); ctx.beginPath();
+          for (let s = run.s; s <= end; s += 2) ctx.lineTo(this.sx(s), this.gy(s));
+          for (let s = end; s >= run.s; s -= 2) ctx.lineTo(this.sx(s), this.ly(s, tr.widthAt(clamp(s, 0, D))));
+          ctx.closePath(); ctx.clip(); ctx.globalAlpha = 0.9; ctx.fillStyle = p; ctx.fillRect(this.sx(run.s), 0, this.sx(end) - this.sx(run.s) + 1, this.H); ctx.restore();
+        }
+        run = null;
+      };
+      for (let s = a; s <= b; s++) {
+        const t = tr.terr[tr.idx(clamp(s, 0, D))];
+        if (!run || run.t !== t) { flush(s); run = { t, s }; }
+      }
+      flush(b);
     }
     // detail: mud ruts and puddles, leaf litter, chalk lines
     for (let m = a; m < b; m++) {
@@ -1034,7 +1099,7 @@ export class Scene {
   drawLabels(ctx, s0, s1, dt = 0.016) {
     const race = this.race;
     const show = [];
-    const leader = race.order.find((r) => !r.done);
+    const leader = race.order.some((r) => r.done) ? null : race.order[0];
     for (const r of race.runners) {
       if (r._sx == null || r.s < s0 || r.s > s1) continue;
       if (r.isPlayer) show.push([r, 'player']);
