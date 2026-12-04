@@ -1,0 +1,134 @@
+// Landmarks: the things you'd recognise from each venue, drawn as distant silhouettes.
+// Each course lists them in its data with a place on the course map, so they sit in the
+// right direction in the camera behind the runner and pass by in the broadcast view.
+//
+// A landmark's `at` is in course-map units (the 0–100 drawing in courses.js), or it is
+// `dir` (compass degrees, 0 = north/up the map) and `dist` (metres) from the map centre.
+// `base` is the ground height under it in metres.
+//
+// Draw functions work in metres about the landmark's base centre (y up) and take k, the
+// pixels per metre at that distance, and C, which hazes a colour for the distance.
+
+const TAU = Math.PI * 2;
+
+function poly(ctx, x, y, k, pts, col) {
+  ctx.fillStyle = col; ctx.beginPath();
+  pts.forEach(([a, b], i) => (i ? ctx.lineTo(x + a * k, y - b * k) : ctx.moveTo(x + a * k, y - b * k)));
+  ctx.closePath(); ctx.fill();
+}
+const rect = (ctx, x, y, k, x0, y0, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x + x0 * k, y - (y0 + h) * k, w * k, h * k); };
+
+// a smooth hill profile through (x, h) points
+function hill(ctx, x, y, k, pts, col) {
+  ctx.fillStyle = col; ctx.beginPath();
+  ctx.moveTo(x + pts[0][0] * k, y);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [a, b] = pts[i], [c, d] = pts[i + 1];
+    ctx.quadraticCurveTo(x + a * k, y - b * k, x + ((a + c) / 2) * k, y - ((b + d) / 2) * k);
+  }
+  const [la, lb] = pts[pts.length - 1];
+  ctx.lineTo(x + la * k, y - lb * k); ctx.lineTo(x + la * k, y); ctx.closePath(); ctx.fill();
+}
+
+export const LANDMARKS = {
+  // Arthur's Seat and the Salisbury Crags above Holyrood Park: the lion's head summit,
+  // the long back, and the cliff band of the crags
+  arthur: { w: 1900, h: 200, draw(ctx, x, y, k, C) {
+    hill(ctx, x, y, k, [[-950, 0], [-760, 40], [-520, 95], [-360, 128], [-250, 168], [-170, 192], [-110, 184], [-40, 150], [80, 132], [260, 112], [420, 82], [560, 70], [700, 40], [950, 0]], C('#6f7656'));
+    // Salisbury Crags: a cliff face along the lower western shoulder
+    poly(ctx, x, y, k, [[260, 104], [560, 66], [600, 40], [560, 30], [300, 70]], C('#8c7d68'));
+    poly(ctx, x, y, k, [[-210, 176], [-170, 192], [-120, 186], [-150, 158]], C('#857a66'));
+    // gorse and scree streaks
+    for (const [a, b, c] of [[-520, 70, 90], [-340, 100, 60], [-60, 110, 70], [120, 95, 80]]) poly(ctx, x, y, k, [[a, b], [a + c, b + 10], [a + c, b - 12], [a, b - 20]], C('#5b6248'));
+  } },
+  // the view south from Parliament Hill: the City towers, the Shard, St Paul's, the BT Tower
+  london: { w: 3600, h: 310, draw(ctx, x, y, k, C) {
+    const low = C('#5f676e'), mid = C('#4b535b'), dark = C('#3f464e');
+    // low rooftops across the whole view
+    let s = 7;
+    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let a = -1800; a < 1700;) { const w = 40 + rnd() * 110, h = 18 + rnd() * 30; rect(ctx, x, y, k, a, 0, w, h, low); a += w; }
+    // BT Tower, west
+    rect(ctx, x, y, k, -1500, 0, 16, 150, mid); rect(ctx, x, y, k, -1506, 150, 28, 14, dark); rect(ctx, x, y, k, -1500, 164, 16, 14, mid);
+    // St Paul's dome and lantern
+    rect(ctx, x, y, k, 160, 0, 110, 50, mid);
+    ctx.fillStyle = mid; ctx.beginPath(); ctx.ellipse(x + 215 * k, y - 62 * k, 38 * k, 36 * k, 0, Math.PI, TAU); ctx.fill();
+    rect(ctx, x, y, k, 207, 92, 16, 18, mid); rect(ctx, x, y, k, 212, 110, 6, 10, mid);
+    // the City cluster
+    for (const [a, w, h] of [[500, 50, 180], [560, 45, 230], [615, 55, 278], [680, 40, 200], [730, 60, 160], [800, 45, 225], [860, 50, 140]]) rect(ctx, x, y, k, a, 0, w, h, dark);
+    // the Gherkin
+    ctx.fillStyle = mid; ctx.beginPath(); ctx.ellipse(x + 950 * k, y - 85 * k, 28 * k, 95 * k, 0, 0, TAU); ctx.fill();
+    // the Shard, south of the river
+    poly(ctx, x, y, k, [[1150, 0], [1235, 0], [1198, 310], [1190, 310]], C('#56636e'));
+    // cranes
+    ctx.strokeStyle = dark; ctx.lineWidth = Math.max(1, 3 * k);
+    for (const a of [-700, 360, 1450]) { ctx.beginPath(); ctx.moveTo(x + a * k, y); ctx.lineTo(x + a * k, y - 120 * k); ctx.moveTo(x + (a - 25) * k, y - 118 * k); ctx.lineTo(x + (a + 70) * k, y - 118 * k); ctx.stroke(); }
+  } },
+  // a stadium: grandstand, roof and light towers (Hilmer Lodge, White Stadium)
+  stadium: { w: 200, h: 40, draw(ctx, x, y, k, C) {
+    poly(ctx, x, y, k, [[-100, 0], [100, 0], [90, 14], [-90, 14]], C('#a59a88'));
+    poly(ctx, x, y, k, [[-70, 14], [70, 14], [60, 24], [-60, 24]], C('#8a8476'));
+    rect(ctx, x, y, k, -64, 24, 128, 3, C('#d7d4cc'));
+    for (let a = -88; a < 90; a += 12) rect(ctx, x, y, k, a, 2, 7, 9, C('#7b7366'));
+    for (const a of [-96, 96]) { rect(ctx, x, y, k, a - 1, 0, 2, 38, C('#62666a')); rect(ctx, x, y, k, a - 6, 36, 12, 6, C('#e9e7df')); }
+  } },
+  // the California Tower and the museum wings in Balboa Park
+  ctower: { w: 160, h: 62, draw(ctx, x, y, k, C) {
+    const wall = C('#e7dcc6'), roof = C('#b98c4e');
+    rect(ctx, x, y, k, -70, 0, 50, 16, wall); rect(ctx, x, y, k, 20, 0, 60, 14, wall);
+    rect(ctx, x, y, k, -12, 0, 24, 40, wall); rect(ctx, x, y, k, -9, 40, 18, 9, wall); rect(ctx, x, y, k, -6, 49, 12, 5, wall);
+    ctx.fillStyle = C('#3f7fa7'); ctx.beginPath(); ctx.ellipse(x, y - 54 * k, 6 * k, 6 * k, 0, Math.PI, TAU); ctx.fill();
+    rect(ctx, x, y, k, -0.6, 59, 1.2, 4, roof);
+    for (const a of [-7, -1, 5]) rect(ctx, x, y, k, a, 42, 2, 4, C('#3c3a35'));
+    ctx.fillStyle = C('#3f7fa7'); ctx.beginPath(); ctx.ellipse(x - 42 * k, y - 16 * k, 10 * k, 8 * k, 0, Math.PI, TAU); ctx.fill();
+    poly(ctx, x, y, k, [[18, 14], [82, 14], [76, 19], [24, 19]], roof);
+  } },
+  // a two-storey Georgian stone house with a hipped roof (Van Cortlandt House, Moesgaard manor)
+  house: { w: 30, h: 15, draw(ctx, x, y, k, C, o = {}) {
+    rect(ctx, x, y, k, -14, 0, 28, 9, C(o.wall || '#a39279'));
+    poly(ctx, x, y, k, [[-15, 9], [15, 9], [10, 14], [-10, 14]], C(o.roof || '#4c4a4c'));
+    for (const a of [-11, -6, 3, 8]) for (const b of [1.5, 5.5]) rect(ctx, x, y, k, a, b, 2, 2.4, C('#3b3631'));
+    rect(ctx, x, y, k, -1.2, 0, 2.4, 3.6, C('#3b3631'));
+    for (const a of [-8, 8]) rect(ctx, x, y, k, a - 0.8, 12, 1.6, 4, C(o.wall || '#a39279'));
+  } },
+  // a red barn and silo
+  barn: { w: 40, h: 18, draw(ctx, x, y, k, C) {
+    rect(ctx, x, y, k, -12, 0, 22, 8, C('#9b3b2c'));
+    poly(ctx, x, y, k, [[-13, 8], [11, 8], [8, 12.5], [-1, 14.5], [-10, 12.5]], C('#5a3d33'));
+    rect(ctx, x, y, k, -3, 0, 6, 5.5, C('#6e2a20'));
+    rect(ctx, x, y, k, 13, 0, 5, 17, C('#b8b3a8'));
+    ctx.fillStyle = C('#8e8a82'); ctx.beginPath(); ctx.ellipse(x + 15.5 * k, y - 17 * k, 2.5 * k, 2 * k, 0, Math.PI, TAU); ctx.fill();
+  } },
+  // the Mount Panorama pit complex: pit garages, the race control tower and the grandstand
+  pits: { w: 260, h: 30, draw(ctx, x, y, k, C) {
+    rect(ctx, x, y, k, -130, 0, 200, 9, C('#d9d6cf'));
+    for (let a = -126; a < 68; a += 9) rect(ctx, x, y, k, a, 0, 7, 5.5, C('#4d5157'));
+    rect(ctx, x, y, k, -130, 9, 200, 1.5, C('#2f6fb3'));
+    rect(ctx, x, y, k, 72, 0, 16, 26, C('#c9c6bf')); rect(ctx, x, y, k, 70, 22, 20, 4, C('#3e4a55'));
+    poly(ctx, x, y, k, [[92, 0], [132, 0], [132, 12], [92, 20]], C('#a5a19a'));
+    rect(ctx, x, y, k, 90, 20, 44, 1.5, C('#e8e6e0'));
+  } },
+  // a village church with a campanile (San Vittore Olona)
+  church: { w: 40, h: 42, draw(ctx, x, y, k, C) {
+    rect(ctx, x, y, k, -16, 0, 22, 12, C('#c8ab8a'));
+    poly(ctx, x, y, k, [[-17, 12], [7, 12], [-5, 18]], C('#9a5a3e'));
+    rect(ctx, x, y, k, 8, 0, 7, 34, C('#b9977a'));
+    rect(ctx, x, y, k, 9.5, 27, 1.6, 4, C('#4a3e35')); rect(ctx, x, y, k, 12, 27, 1.6, 4, C('#4a3e35'));
+    poly(ctx, x, y, k, [[7.5, 34], [15.5, 34], [11.5, 41]], C('#9a5a3e'));
+    rect(ctx, x, y, k, 11.2, 41, 0.6, 3, C('#4a3e35'));
+  } },
+};
+
+// Map units and directions to world metres, given the plan's metres-per-map-unit.
+export function placeLandmarks(course, plan) {
+  const k = plan.mk || 1;
+  return (course.landmarks || []).filter((lm) => LANDMARKS[lm.kind]).map((lm) => {
+    let x, y;
+    if (lm.at) { x = lm.at[0] * k; y = -lm.at[1] * k; }
+    else { const b = (lm.dir * Math.PI) / 180; x = 50 * k + Math.sin(b) * lm.dist; y = -50 * k + Math.cos(b) * lm.dist; }
+    // the nearest point of the lap, for the broadcast view
+    let best = Infinity, p = 0;
+    for (let i = 0; i < plan.lap; i += 4) { const d = (plan.X[i] - x) ** 2 + (plan.Y[i] - y) ** 2; if (d < best) { best = d; p = i; } }
+    return { ...lm, x, y, p, dist: Math.sqrt(best), def: LANDMARKS[lm.kind] };
+  });
+}

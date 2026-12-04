@@ -74,7 +74,16 @@ export function runRace(app, opts) {
   // --- input -------------------------------------------------------------
   const ctrl = P?.ctrl;
   const touch = () => { if (ctrl) ctrl.touched = true; };
-  const effortBy = (d) => { if (!ctrl) return; touch(); ctrl.auto = false; ctrl.follow = false; ctrl.effort = clamp(ctrl.effort + d, 0.8, 1.3); };
+  const effortBy = (d) => { if (!ctrl) return; touch(); ctrl.auto = false; ctrl.follow = false; ctrl.effort = clamp(ctrl.effort + d, 0.7, 1.4); };
+  // steering: hold a direction to drift across the course, let go to hold that line
+  const steer = (dir) => { if (!ctrl) return; touch(); ctrl.steer = dir; if (!dir && P) P.lt = P.l; };
+  // assists: full (pacing arrow, hints, auto-pace), hints (no arrow or auto-pace), or none
+  let assist = store.get('harrier.assist') || 'full';
+  const applyAssist = () => {
+    root.dataset.assist = assist;
+    if (ctrl && assist !== 'full') ctrl.auto = false;
+  };
+  applyAssist();
   let holdTimer = null;
   const hold = (fn) => { fn(); clearInterval(holdTimer); holdTimer = setInterval(fn, 90); };
   const release = () => { clearInterval(holdTimer); holdTimer = null; };
@@ -86,9 +95,9 @@ export function runRace(app, opts) {
       case 'ArrowDown': case 'KeyS': if (down) effortBy(-0.005); e.preventDefault(); break;
       case 'Space': if (ctrl) { touch(); ctrl.surge = down; } e.preventDefault(); break;
       case 'KeyF': if (down && ctrl) { touch(); ctrl.follow = !ctrl.follow; ctrl.auto = false; } break;
-      case 'KeyA': if (down && ctrl) { touch(); ctrl.auto = !ctrl.auto; ctrl.follow = false; } break;
-      case 'ArrowLeft': if (down && P) { P.lt = P.l - 0.8; P.passT = 2; } e.preventDefault(); break;
-      case 'ArrowRight': if (down && P) { P.lt = P.l + 0.8; P.passT = 2; } e.preventDefault(); break;
+      case 'KeyA': if (down && ctrl && assist === 'full') { touch(); ctrl.auto = !ctrl.auto; ctrl.follow = false; } break;
+      case 'ArrowLeft': if (down) steer(-1); else if (ctrl?.steer === -1) steer(0); e.preventDefault(); break;
+      case 'ArrowRight': if (down) steer(1); else if (ctrl?.steer === 1) steer(0); e.preventDefault(); break;
       case 'KeyP': case 'Escape': if (down) togglePause(); break;
       case 'KeyC': if (down) cycleCam(1); break;
       case 'KeyV': if (down) setView(scene.view === 'chase' ? 'side' : 'chase'); break;
@@ -106,17 +115,20 @@ export function runRace(app, opts) {
     if (a === 'up') hold(() => effortBy(0.005));
     if (a === 'down') hold(() => effortBy(-0.005));
     if (a === 'surge' && ctrl) { touch(); ctrl.surge = true; b.setPointerCapture?.(e.pointerId); }
+    if (a === 'left' || a === 'right') { steer(a === 'left' ? -1 : 1); b.setPointerCapture?.(e.pointerId); }
   };
-  const up = (e) => { release(); if (ctrl && ctrl.surge && e.type !== 'pointerleave') ctrl.surge = false; };
+  const up = (e) => { release(); if (ctrl && ctrl.surge && e.type !== 'pointerleave') ctrl.surge = false; if (ctrl?.steer && e.type !== 'pointerleave') steer(0); };
   root.onpointerup = up;
   root.onpointercancel = up;
   root.onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.sp) setSpeed(+b.dataset.sp);
     if (b.dataset.act === 'follow' && ctrl) { touch(); ctrl.follow = !ctrl.follow; ctrl.auto = false; }
-    if (b.dataset.act === 'auto' && ctrl) { touch(); ctrl.auto = !ctrl.auto; ctrl.follow = false; }
-    if (b.dataset.act === 'left' && P) { P.lt = P.l - 0.8; P.passT = 2; }
-    if (b.dataset.act === 'right' && P) { P.lt = P.l + 0.8; P.passT = 2; }
+    if (b.dataset.act === 'auto' && ctrl && assist === 'full') { touch(); ctrl.auto = !ctrl.auto; ctrl.follow = false; }
+    if (b.dataset.assist) {
+      assist = b.dataset.assist; store.set('harrier.assist', assist); applyAssist();
+      $$('[data-assist]', root).forEach((x) => x.classList.toggle('on', x === b));
+    }
     if (b.dataset.cam) cycleCam(b.dataset.cam === 'prev' ? -1 : b.dataset.cam === 'leader' ? 0 : 1);
     if (b.id === 'h-pause') togglePause();
     if (b.id === 'h-view') setView(scene.view === 'chase' ? 'side' : 'chase');
@@ -167,7 +179,7 @@ export function runRace(app, opts) {
     const intro = overlay(`<div class="card">
       <h3>${esc(race.course.name)}</h3>
       <p class="muted" style="margin:2px 0 12px">${esc(race.course.place)} · ${esc(race.div.label)} · ${(race.D / 1000).toFixed(race.D % 1000 ? 2 : 0)}K · ${race.runners.length} starters · ${race.course.temp}°C, ${race.course.weather}</p>
-      ${mode === 'player' ? keysHelp() : mode === 'manager' ? '<p>Watch your seven. Tap a name to follow them. <b>Push</b> asks for more for the next 75 seconds, <b>Settle</b> asks them to ease off and save it.</p>' : ''}
+      ${mode === 'player' ? keysHelp() + assistPicker(assist) : mode === 'manager' ? '<p>Watch your seven. Tap a name to follow them. <b>Push</b> asks for more for the next 75 seconds, <b>Settle</b> asks them to ease off and save it.</p>' : ''}
       <div class="btn-row"><button class="btn go" data-o="go">To the line</button>${mode !== 'player' ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`);
     intro.onclick = (e) => {
       const o = e.target.closest('[data-o]')?.dataset.o; if (!o) return;
@@ -248,7 +260,7 @@ export function runRace(app, opts) {
     const cs = race.csNow(P);
     const sus = race.sustainable(P) / cs;
     const eff = (P.ctrl.surge ? P.ph.vmax : P.ctrl.auto || P.ctrl.follow || (!P.ctrl.touched && P.s < 150) ? P.target : cs * P.ctrl.effort) / cs;
-    const pos = (e) => clamp((e - 0.85) / 0.45, 0, 1) * 100 + '%';
+    const pos = (e) => clamp((e - 0.7) / 0.7, 0, 1) * 100 + '%';
     $('.gauge .mk', root).style.left = pos(eff);
     $('.gauge .sus', root).style.left = pos(sus);
     $('#c-eff', root).textContent = Math.round(eff * 100) + '%';
@@ -261,12 +273,16 @@ export function runRace(app, opts) {
     if (P.done) st.push(`<span>Finished ${ordinal(P.place)} · ${fmtTime(P.time)}</span>`);
     else {
       if (P.s < 150 && !P.ctrl.touched) st.push('<span class="kick">Start: everyone sprints for position</span>');
-      if (race.kickFeasible(P) && race.D - P.s < 900) st.push('<span class="kick">Kick now: you have enough left</span>');
-      if (P.vEq > cs * 1.002 && !P.done) { const sec = P.w / (P.vEq - cs); st.push(`<span class="${sec < 40 ? 'warn' : ''}">Empty in ${Math.round(sec * P.v)} m</span>`); }
-      else if (g < 0.98) st.push('<span>Recovering</span>');
+      if (assist === 'full' && race.kickFeasible(P) && race.D - P.s < 900) st.push('<span class="kick">Kick now: you have enough left</span>');
+      if (assist !== 'none' && P.vEq > cs * 1.002) { const sec = P.w / (P.vEq - cs); st.push(`<span class="${sec < 40 ? 'warn' : ''}">Empty in ${Math.round(sec * P.v)} m</span>`); }
+      else if (g < 0.98 && !P.bonk) st.push('<span>Recovering</span>');
       if (P.draft) st.push('<span>Drafting −3%</span>');
       if (P.blocked) st.push('<span class="warn">Boxed in: move left or right</span>');
-      if (P.bonk) st.push('<span class="warn">Legs gone</span>');
+      if (P.bonk) st.push('<span class="warn">Blown up: ease off until your reserve comes back</span>');
+      if (assist !== 'none' && P.s > 200) {
+        const bend = race.track.bendAhead[race.track.idx(P.s)];
+        if (Math.abs(bend) > 0.006) st.push(`<span>${bend > 0 ? 'Left' : 'Right'} bend: the inside is shorter</span>`);
+      }
       if (P.ctrl.auto) st.push('<span>Auto-pace</span>');
       if (P.ctrl.follow) st.push('<span>Following</span>');
     }
@@ -366,13 +382,19 @@ function playerCtrls() {
   </div>`;
 }
 
+function assistPicker(cur) {
+  const o = [['full', 'Full', 'Pacing arrow, kick call and auto-pace'], ['hints', 'Hints', 'Warnings only; you judge the pace'], ['none', 'None', 'Just the gauge and your legs']];
+  return `<div class="assist"><span class="lbl">Assists</span>${o.map(([k, n, d]) => `<button class="chip ${k === cur ? 'on' : ''}" data-assist="${k}" title="${d}">${n}<small>${d}</small></button>`).join('')}</div>`;
+}
+
 function keysHelp() {
   return `<div class="keys">
-    <kbd>↑ ↓</kbd><span>Push or ease your effort. Keep the white marker near the green arrow and you will empty the tank right at the line.</span>
+    <kbd>↑ ↓</kbd><span>Push or ease your effort. With full assists, keep the white marker near the green arrow and you empty the tank right at the line.</span>
     <kbd>Space</kbd><span>Hold to surge: a break, a hill attack or the kick. Burns your reserve fast.</span>
     <kbd>F</kbd><span>Follow the runner ahead and sit in their draft (3% cheaper).</span>
-    <kbd>A</kbd><span>Auto-pace to your plan; step in whenever you like.</span>
-    <kbd>← →</kbd><span>Change your line. On narrow trails you can get boxed in.</span>
+    <kbd>A</kbd><span>Auto-pace to your plan (full assists only); step in whenever you like.</span>
+    <kbd>← →</kbd><span>Hold to steer. Take the inside of bends to run fewer metres; on narrow trails you can get boxed in.</span>
+    <kbd>!</kbd><span>Run the tank dry before the last 150 m and you blow up: you slow right down, and every blow-up costs you for the rest of the race.</span>
     <kbd>V</kbd><span>Switch between the broadcast side view and the camera behind you.</span>
     <kbd>1–6</kbd><span>Broadcast speed, 1× to 32×. <kbd>P</kbd> pauses.</span>
   </div>`;

@@ -34,6 +34,13 @@ export function computePose(phase, o) {
     return { kx, ky, ax, ay, fx: ax + Math.sin(fa) * 0.24 * k, fy: ay - Math.cos(fa) * 0.24 * k, drop: -ay };
   });
   const hipY = Math.max(legs[0].drop, legs[1].drop) + 0.07 + (o.walk ? 0 : 0.03 * Math.max(0, Math.sin(2 * phase)));
+  // feet never go through the ground: a foot that would is laid along it, toe down
+  const fl = 0.24 * k, floor = -hipY + 0.02;
+  for (const L of legs) {
+    if (L.fy >= floor) continue;
+    const dy = clamp(floor - L.ay, -fl, fl), dir = Math.sign(L.fx - L.ax) || 1;
+    L.fx = L.ax + dir * Math.sqrt(Math.max(0, fl * fl - dy * dy)); L.fy = L.ay + dy;
+  }
   const lean = o.lean;
   const sx = Math.sin(lean) * torso, sy = Math.cos(lean) * torso;
   const armAmp = (0.55 + sprint * 0.7) * o.arm * (o.bonk ? 1.35 : 1) * (o.walk ? 0.4 : 1);
@@ -58,8 +65,10 @@ export function drawRunnerFigure(ctx, pose, look, kit, opts = {}) {
   const leg = (L, far) => {
     const sk = far ? skinFar : skin;
     const shortsC = far ? shade(kit.shorts, -0.2) : kit.shorts;
-    seg(0, hipY, L.kx, hipY + L.ky, 0.135 * k, sk);
-    seg(0, hipY, L.kx * 0.42, hipY + L.ky * 0.42, 0.16 * k, shortsC);
+    seg(L.kx * 0.2, hipY + L.ky * 0.2, L.kx, hipY + L.ky, 0.135 * k, sk); // starts inside the shorts, so no bump above the waist
+    ctx.lineCap = 'butt'; // a square hem: round caps made the shorts look like two balls
+    seg(0, hipY + 0.01, L.kx * 0.4, hipY + L.ky * 0.4, 0.165 * k, shortsC);
+    ctx.lineCap = 'round';
     seg(L.kx, hipY + L.ky, L.ax, hipY + L.ay, 0.095 * k, sk);
     const sxk = L.kx + (L.ax - L.kx) * 0.78, syk = L.ky + (L.ay - L.ky) * 0.78;
     seg(sxk, hipY + syk, L.ax, hipY + L.ay, 0.1 * k, far ? shade(look.sock, -0.2) : look.sock);
@@ -211,21 +220,41 @@ export function drawRunnerBack(ctx, x, y, s, phase, look, kit, o = {}) {
   const lift = (v) => Math.pow(Math.max(0, v), 1.25);
   const sole = shade(kit.shorts === '#ffffff' ? '#dddddd' : '#f1f1ec', 0);
   const line = (x1, y1, x2, y2, w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
-  // legs: the swinging leg folds up behind, so its foot rises towards the camera
-  const leg = (side, L) => {
-    const hx = side * 0.075 + sway, kneeY = hipY + 0.44 * (1 - 0.3 * L), kx = side * 0.085 + sway * 0.6;
-    const fy = kneeY + 0.44 * (1 - 0.82 * L), fx = side * 0.08 + sway * 0.3 - side * L * 0.02;
-    line(hx, hipY + 0.06, kx, kneeY, 0.13, look.skin);
-    line(kx, kneeY, fx, fy - 0.08, 0.1, look.skin);
-    line(fx, fy - 0.1, fx, fy - 0.04, 0.095, look.sock || '#ffffff');
-    // shoe: heel counter, and the sole when the foot is up
-    ctx.fillStyle = look.shoe || '#ff5a36';
-    ctx.beginPath(); ctx.ellipse(fx, fy - 0.025, 0.06, 0.045, 0, 0, Math.PI * 2); ctx.fill();
-    if (L > 0.25) { ctx.fillStyle = sole; ctx.beginPath(); ctx.ellipse(fx, fy + 0.005, 0.055, 0.022 + L * 0.03, 0, 0, Math.PI * 2); ctx.fill(); }
+  // legs, seen from behind. The stance leg is long and nearly straight. The swing leg's
+  // knee drives forward (away from us, so it reads higher) while the heel kicks up
+  // behind, towards the camera: the shin points up from the knee and the sole faces us.
+  const geo = (side, L) => {
+    const hx = side * 0.075 + sway, kneeY = hipY + 0.43 * (1 - 0.32 * L), kx = side * 0.082 + sway * 0.6;
+    const fy = kneeY + 0.45 * (1 - 1.5 * L), fx = side * (0.08 - L * 0.025) + sway * 0.3;
+    return { hx, kneeY, kx, fx, fy, L };
   };
-  const lL = lift(sn), lR = lift(-sn);
-  // draw the grounded leg first so the lifted foot sits on top
-  if (lL > lR) { leg(1, lR); leg(-1, lL); } else { leg(-1, lL); leg(1, lR); }
+  const thigh = (g) => line(g.hx, hipY + 0.06, g.kx, g.kneeY, 0.135, look.skin);
+  const lower = (g) => {
+    const { kx, kneeY, fx, fy, L } = g;
+    const ay = fy - 0.085 * (1 - L); // ankle: above the shoe when planted, at the heel when kicked up
+    line(kx, kneeY, fx, ay, 0.105 - L * 0.01, look.skin);
+    const dx = fx - kx, dy = ay - kneeY, dl = Math.hypot(dx, dy) || 1;
+    const sk = 0.045; // sock: a short band at the ankle, along the shin
+    line(fx - (dx / dl) * sk, ay - (dy / dl) * sk, fx, ay, 0.1, look.sock || '#ffffff');
+    if (L < 0.35) {
+      // heel counter of a planted (or just-lifting) shoe
+      ctx.fillStyle = look.shoe || '#ff5a36';
+      ctx.beginPath(); ctx.ellipse(fx, fy - 0.025, 0.062, 0.046, 0, 0, Math.PI * 2); ctx.fill();
+      if (L > 0.12) { ctx.fillStyle = sole; ctx.beginPath(); ctx.ellipse(fx, fy - 0.01, 0.052, 0.018, 0, 0, Math.PI * 2); ctx.fill(); }
+    } else {
+      // sole towards the camera: heel at the ankle, toes hanging below it
+      const h = 0.06 + (L - 0.35) * 0.09;
+      ctx.fillStyle = look.shoe || '#ff5a36';
+      ctx.beginPath(); ctx.ellipse(fx, ay + h * 0.55, 0.06, h, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = sole;
+      ctx.beginPath(); ctx.ellipse(fx, ay + h * 0.55, 0.046, h * 0.82, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(fx - 0.035, ay + h * 0.45, 0.07, 0.012);
+    }
+  };
+  const gL = geo(-1, lift(sn)), gR = geo(1, lift(-sn));
+  const up = gL.L > gR.L ? gL : gR, down = up === gL ? gR : gL;
+  thigh(down); lower(down); thigh(up);
+  if (up.L < 0.3) lower(up);
   // arms: elbows swing back and up out of the silhouette, opposite to the legs
   const sh = -1.38 + bob;
   const arm = (side, back) => {
@@ -242,6 +271,7 @@ export function drawRunnerBack(ctx, x, y, s, phase, look, kit, o = {}) {
   ctx.moveTo(-0.16 + sway, hipY - 0.05); ctx.lineTo(0.16 + sway, hipY - 0.05);
   ctx.lineTo(0.17 + sway, hipY + 0.17); ctx.lineTo(0.015 + sway, hipY + 0.15); ctx.lineTo(-0.015 + sway, hipY + 0.15); ctx.lineTo(-0.17 + sway, hipY + 0.17);
   ctx.closePath(); ctx.fill();
+  if (up.L >= 0.3) lower(up); // the kicked-up heel is nearer the camera than the shorts
   // singlet (the back of it)
   const torso = new Path2D();
   torso.moveTo(-0.2 + sway, sh); torso.lineTo(0.2 + sway, sh);

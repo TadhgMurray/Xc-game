@@ -7,6 +7,7 @@ import { clamp, lerp, mix, shade, rgba, hashStr, RNG, fmtTime, luminance } from 
 import { computePose, drawRunnerFigure, drawSpectator, kitFor, roundRect } from './runner.js';
 import { shortName } from '../sim/athlete.js';
 import { ChaseView } from './chase.js';
+import { placeLandmarks } from './landmarks.js';
 
 const TAU = Math.PI * 2;
 const H1 = (i, salt) => {
@@ -386,6 +387,15 @@ export class Scene {
     this.frameNo = (this.frameNo || 0) + 1;
     const { ctx, W, H, dpr, track, theme } = this;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // a displayed lane that eases toward the simulated one (both cameras use it), so
+    // jostling in the pack reads as drifting rather than shaking. It never snaps
+    // mid-race: a big gap closes quickly but visibly.
+    const ease = Math.min(1, dt * 7);
+    for (const r of this.race.runners) {
+      if (r.vl == null || this.race.t < 0.05) { r.vl = r.l; continue; }
+      const d = r.l - r.vl;
+      r.vl += Math.abs(d) > 1.5 ? Math.sign(d) * Math.max(Math.abs(d) * ease, Math.min(Math.abs(d), 9 * dt)) : d * ease;
+    }
     if (this.view === 'chase') {
       this.chase ||= new ChaseView(this);
       this.ppm ||= this.basePpm;
@@ -467,11 +477,13 @@ export class Scene {
     const bxo = -((this.camS * this.ppm * 0.05) % bw);
     const by = this.horizonY - bh + (H - this.insetBottom) * 0.06 + lift;
     for (let x = bxo - bw; x < W; x += bw) ctx.drawImage(this.backTile, x, by, bw, bh);
+    this.drawLandmarks(ctx, this.horizonY + (H - this.insetBottom) * 0.06 + lift * 1.3 - (this.farTreeTile.height / this.dpr) * 0.45, false);
     const fw = this.farTreeTile.width / this.dpr, fh = this.farTreeTile.height / this.dpr;
     const fxo = -((this.camS * this.ppm * 0.22) % fw);
     this.farTreeBase = this.horizonY + (H - this.insetBottom) * 0.06 + lift * 1.3;
     this.topDepth = Math.max(10, (this.baseY - this.farTreeBase) / this.dpm);
     for (let x = fxo - fw; x < W; x += fw) ctx.drawImage(this.farTreeTile, x, this.farTreeBase - fh, fw, fh);
+    this.drawLandmarks(ctx, this.farTreeBase, true);
   }
 
   drawGround(ctx, s0, s1) {
@@ -516,6 +528,27 @@ export class Scene {
   }
 
   inWoods(s) { const t = this.track.terr[this.track.idx(s)]; return t === 'woods'; }
+
+  // landmarks slide past slowly, near the stretch of course closest to them
+  // far ones sit behind the distant tree line, near ones (beside the course) in front of it
+  drawLandmarks(ctx, baseY, near) {
+    const plan = this.race.plan; if (!plan) return;
+    this.lms ||= placeLandmarks(this.course, plan);
+    const { W, H } = this, Hv = H - this.insetBottom, tr = this.track, lap = tr.lap;
+    const haze = this.theme.sky[1], fog = this.course.weather === 'fog';
+    for (const lm of [...this.lms].sort((a, b) => b.dist - a.dist)) {
+      if (near !== lm.dist < 400) continue;
+      // this landmark's nearest race position, on the lap the camera is on
+      let s = lm.p - tr.offset; s += Math.round((this.camS - s) / lap) * lap;
+      // low buildings get a minimum height so they show over the tree line
+      const k = Math.max(Hv * 0.0022 * clamp(500 / Math.max(1, lm.dist), 0.3, 1.2) * Math.sqrt(lm.zoom || 1), (Hv * 0.085) / lm.def.h);
+      const x = W * 0.5 + (s - this.camS) * this.ppm * 0.06;
+      const half = (lm.def.w / 2) * k;
+      if (x + half < 0 || x - half > W) continue;
+      const t = fog ? 0.65 : clamp(0.15 + lm.dist / 14000, 0.15, 0.5);
+      lm.def.draw(ctx, x, baseY, k, (c) => mix(c, haze, t), lm);
+    }
+  }
 
   drawBackObjects(ctx, s0, s1) {
     const tr = this.track, th = this.theme, ppm = this.ppm, D = tr.D;
@@ -705,10 +738,12 @@ export class Scene {
     }
     if (s1 > D - 30) {
       const w = tr.widthAt(D);
-      ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = Math.max(2, ppm * 0.12);
+      // timing mat just before the line, then the painted line itself. Seen from the side a
+      // line across the course stands upright on screen, so both stay thin.
+      ctx.fillStyle = 'rgba(30,30,30,0.35)';
+      ctx.beginPath(); ctx.moveTo(this.sx(D - 0.2), this.gy(D)); ctx.lineTo(this.sx(D - 0.2), this.ly(D, w)); ctx.lineTo(this.sx(D - 0.7), this.ly(D, w)); ctx.lineTo(this.sx(D - 0.7), this.gy(D)); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = Math.max(2, ppm * 0.1);
       ctx.beginPath(); ctx.moveTo(this.sx(D), this.gy(D)); ctx.lineTo(this.sx(D), this.ly(D, w)); ctx.stroke();
-      ctx.fillStyle = 'rgba(20,20,20,0.85)';
-      ctx.beginPath(); ctx.moveTo(this.sx(D - 0.4), this.gy(D)); ctx.lineTo(this.sx(D - 0.4), this.ly(D, w)); ctx.lineTo(this.sx(D - 1.6), this.ly(D, w)); ctx.lineTo(this.sx(D - 1.6), this.gy(D)); ctx.fill();
     }
   }
 
@@ -803,7 +838,7 @@ export class Scene {
     // finish gantry
     const D = tr.D;
     if (s1 > D - 40 && s0 < D + 20) {
-      const w = Math.min(tr.widthAt(D), 14);
+      const w = tr.widthAt(D); // the chute
       const xf = this.sx(D), yFront = this.gy(D), yBack = this.ly(D, w + 0.5);
       const hgt = 4.2 * ppm;
       if (layer === 'back') {
@@ -812,7 +847,7 @@ export class Scene {
         ctx.beginPath(); ctx.moveTo(xf - 0.45 * ppm, yBack - hgt); ctx.lineTo(xf - 0.45 * ppm, yFront + 0.5 * this.dpm - hgt); ctx.lineTo(xf + 0.45 * ppm, yFront + 0.5 * this.dpm - hgt - 0.9 * ppm); ctx.lineTo(xf + 0.45 * ppm, yBack - hgt - 0.9 * ppm); ctx.fill();
         // chute fencing beyond the line
         ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = Math.max(1, ppm * 0.04);
-        for (const l of [0.6, 4.5]) { ctx.beginPath(); ctx.moveTo(this.sx(D + 1), this.ly(D, l) - 0.8 * ppm); ctx.lineTo(this.sx(D + 30), this.ly(D, l) - 0.8 * ppm); ctx.stroke(); }
+        for (const l of [w * 0.35, w * 0.7]) { ctx.beginPath(); ctx.moveTo(this.sx(D + 1), this.ly(D, l) - 0.8 * ppm); ctx.lineTo(this.sx(D + 30), this.ly(D, l) - 0.8 * ppm); ctx.stroke(); }
       } else {
         ctx.fillStyle = '#e2231a'; ctx.fillRect(xf - 0.35 * ppm, yFront + 0.5 * this.dpm - hgt, 0.7 * ppm, hgt);
         ctx.fillStyle = '#9e140e'; ctx.fillRect(xf + 0.12 * ppm, yFront + 0.5 * this.dpm - hgt, 0.23 * ppm, hgt);
@@ -830,17 +865,16 @@ export class Scene {
 
   drawRunners(ctx, s0, s1, dt) {
     const race = this.race, ppm = this.ppm, tr = this.track;
-    // a displayed lane that eases toward the simulated one, so jostling in the pack
-    // reads as drifting rather than shaking
-    const ease = Math.min(1, dt * 7);
-    for (const r of race.runners) r.vl = r.vl == null || Math.abs(r.vl - r.l) > 3 ? r.l : r.vl + (r.l - r.vl) * ease;
     const vis = race.runners.filter((r) => r.s > s0 - 2 && r.s < s1 + 2);
-    vis.sort((a, b) => b.vl - a.vl);
+    // depth from the near tape. Runners run left to right across the screen, so their
+    // left-hand side is the far side: lane 0 (the left tape) is drawn at the back.
+    for (const r of vis) r.dep = Math.max(0, tr.widthAt(r.s) - r.vl);
+    vis.sort((a, b) => b.dep - a.dep);
     const shadowA = this.course.weather === 'clear' ? 0.26 : 0.12;
     const gloves = this.cold;
     const rate = Math.min(this.timeScale, 2.5);
     for (const r of vis) {
-      const x = this.sx(r.s), sc = this.depthScale(this.vd(r.s, r.vl)), y = this.ly(r.s, r.vl);
+      const x = this.sx(r.s), sc = this.depthScale(this.vd(r.s, r.dep)), y = this.ly(r.s, r.dep);
       const kpx = ppm * sc;
       const intensity = r.ph ? r.vEq / r.ph.cs : 1;
       const walk = r.done && r.v < 2.6;
@@ -878,9 +912,9 @@ export class Scene {
   emit(kind, r, n) {
     if (this.parts.length > 400) return;
     for (let i = 0; i < n; i++) {
-      if (kind === 'mud') this.parts.push({ k: kind, s: r.s - 0.2, l: r.vl, h: 0.05, vs: -1 - Math.random() * 2, vl: (Math.random() - 0.5) * 0.6, vh: 1.2 + Math.random() * 1.6, life: 0.6, c: Math.random() < 0.5 ? '#3e2b1d' : '#5a4330', r: 0.04 + Math.random() * 0.04 });
-      else if (kind === 'splash') this.parts.push({ k: kind, s: r.s, l: r.vl, h: 0.05, vs: (Math.random() - 0.3) * 2, vl: (Math.random() - 0.5), vh: 1.5 + Math.random() * 2, life: 0.5, c: 'rgba(200,210,215,0.8)', r: 0.035 });
-      else if (kind === 'breath') this.parts.push({ k: kind, s: r.s + 0.25, l: r.vl, h: r.ath.look.height - 0.12, vs: r.v * 0.6, vl: 0, vh: 0.15, life: 1.0, c: 'rgba(255,255,255,', r: 0.06 });
+      if (kind === 'mud') this.parts.push({ k: kind, s: r.s - 0.2, l: r.dep, h: 0.05, vs: -1 - Math.random() * 2, vl: (Math.random() - 0.5) * 0.6, vh: 1.2 + Math.random() * 1.6, life: 0.6, c: Math.random() < 0.5 ? '#3e2b1d' : '#5a4330', r: 0.04 + Math.random() * 0.04 });
+      else if (kind === 'splash') this.parts.push({ k: kind, s: r.s, l: r.dep, h: 0.05, vs: (Math.random() - 0.3) * 2, vl: (Math.random() - 0.5), vh: 1.5 + Math.random() * 2, life: 0.5, c: 'rgba(200,210,215,0.8)', r: 0.035 });
+      else if (kind === 'breath') this.parts.push({ k: kind, s: r.s + 0.25, l: r.dep, h: r.ath.look.height - 0.12, vs: r.v * 0.6, vl: 0, vh: 0.15, life: 1.0, c: 'rgba(255,255,255,', r: 0.06 });
     }
   }
 

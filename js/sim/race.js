@@ -6,6 +6,7 @@
 import { TERRAIN, DIVISIONS } from '../data/courses.js';
 import { clamp, lerp, RNG, smooth, ordinal, fmtTime } from '../util.js';
 import { physiology, dayFormRoll, shortName } from './athlete.js';
+import { buildPlan } from './plan.js';
 
 export function gradeFactor(g, upK, downK) {
   if (g >= 0) return 1 + g * upK;
@@ -58,13 +59,23 @@ export class Track {
     }
     // smooth elevation and width
     this.elev = boxBlur(raw, 14);
-    const w = boxBlur(wRaw, 8);
+    const w = boxBlur(wRaw, 20); // courses funnel over ~40 m, not in a stride
     const sw = Math.max(startWidth, w[0]);
     for (let i = 0; i < Math.min(N, 520); i++) {
       const t = smooth(i / 520);
       w[i] = Math.max(w[i], lerp(sw, w[i], t));
     }
+    // the finish funnels into a chute about 10 m wide over the last 200 m, like a real XC finish
+    const chute = 10;
+    for (let i = Math.max(0, this.D - 200); i < N; i++) {
+      const t = smooth(clamp((i - (this.D - 200)) / 170, 0, 1));
+      w[i] = lerp(w[i], Math.min(w[i], chute), t);
+    }
+    this.chute = chute;
     this.width = w;
+    // narrowest point in the next 45 m: runners start funnelling in before a narrowing
+    this.wAhead = new Float32Array(N);
+    for (let i = 0; i < N; i++) { let m = w[i]; for (let j = 1; j <= 45 && i + j < N; j++) m = Math.min(m, w[i + j]); this.wAhead[i] = m; }
     this.grade = new Float32Array(N);
     for (let i = 0; i < N; i++) {
       const a = this.elev[Math.max(0, i - 6)], b = this.elev[Math.min(N - 1, i + 6)];
@@ -116,7 +127,25 @@ export class Track {
     const i = clamp(Math.floor(s), 0, this.D), f = clamp(s - i, 0, 1);
     return lerp(this.elev[i], this.elev[Math.min(i + 1, this.D + 1)], f);
   }
-  widthAt(s) { return this.width[this.idx(s)]; }
+  widthAt(s) {
+    const i = clamp(Math.floor(s), 0, this.D), f = clamp(s - i, 0, 1);
+    return lerp(this.width[i], this.width[Math.min(i + 1, this.D + 1)], f);
+  }
+  aheadWidth(s) { return this.wAhead[this.idx(s)]; }
+  // signed curvature per race metre (left bends positive), and the average over the next
+  // 40 m: what a runner looking ahead for the inside line sees coming
+  setBends(plan) {
+    const N = this.D + 2;
+    this.curv = new Float32Array(N); this.bendAhead = new Float32Array(N);
+    for (let i = 0; i < N; i++) this.curv[i] = plan.K[(this.offset + i) % this.lap | 0];
+    let sum = 0;
+    for (let i = N - 1; i >= 0; i--) { sum += this.curv[i]; if (i + 40 < N) sum -= this.curv[i + 40]; this.bendAhead[i] = sum / 40; }
+  }
+  // how much ground a metre along the centre line covers for someone `off` metres to its
+  // right: less on the inside of a bend, more on the outside
+  // (Damped and capped: on a wide field nobody runs the very edge, and the tapes are set
+  // so a tight line is worth seconds, not minutes.)
+  lineFactor(s, off) { return clamp(1 + this.curv[this.idx(s)] * clamp(off, -8, 8) * 0.6, 0.88, 1.12); }
   sectionAt(s) {
     for (const x of this.sections) if (s >= x.start && s < x.end) return x;
     return this.sections[this.sections.length - 1];
@@ -158,6 +187,9 @@ export class Race {
     const n = entrants.length;
     this.track = new Track(course, distance, { startWidth: clamp(16 + n * 0.32, 24, 90) });
     this.D = this.track.D;
+    // where the course goes on the ground: bends make the inside line shorter
+    this.plan = buildPlan(course, this.track);
+    this.track.setBends(this.plan);
     this.t = 0;
     this.done = false;
     this.events = [];
@@ -235,7 +267,9 @@ export class Race {
   get leader() { return this.order.find((r) => !r.done || r.place === 1) || this.order[0]; }
 
   // --- pacing helpers ----------------------------------------------------
-  csNow(r) { return r.ph.cs * (1 - r.ph.drift * (this.t / 60)); }
+  // critical speed now: it drifts down through a race, and every time you empty the tank
+  // you lose a little of it for good (that is what going into the red costs)
+  csNow(r) { return r.ph.cs * (1 - r.ph.drift * (this.t / 60)) * (1 - (r.csPen || 0)); }
   remE(r) {
     const i = this.track.idx(Math.max(0, r.s));
     return Math.max(1, this.track.E[this.D] - this.track.E[i]);
@@ -263,7 +297,7 @@ export class Race {
       tgt = ph.vmax;
     } else {
       switch (r.tactic) {
-        case 'front': tgt = sus * (r.s < this.D * 0.6 ? 1.03 : 1.0); break;
+        case 'front': tgt = sus * (r.s < this.D * 0.6 ? 1.012 : 1.0); break;
         case 'kick': tgt = sus * 0.975; break;
         case 'even': tgt = sus; break;
         default: {
@@ -271,7 +305,7 @@ export class Race {
           const ahead = this.groupAhead(r, 9);
           if (ahead) {
             const need = ahead.v * this.track.cost(r.s, ph) * 1.006;
-            if (need < sus * 1.055) tgt = Math.max(need, sus * 0.97);
+            if (need < sus * 1.03) tgt = Math.max(need, sus * 0.97);
           }
         }
       }
@@ -282,13 +316,13 @@ export class Race {
           const gap = L.s - r.s;
           if (gap > 0 && gap < 25) {
             const need = L.v * this.track.cost(r.s, ph) * (gap > 2.5 ? 1.03 : 1.0);
-            if (need < sus * 1.06) tgt = need;
+            if (need < sus * 1.035) tgt = need;
           }
         }
       }
       // strong climbers press on the hills
       const g = this.track.grade[this.track.idx(r.s)];
-      if (g > 0.03 && ph.hill > 62) tgt *= 1 + (ph.hill - 62) * 0.0012;
+      if (g > 0.03 && ph.hill > 62 && r.w > ph.dprime * (0.3 + 0.4 * (r.s / this.D))) tgt *= 1 + (ph.hill - 62) * 0.0012; // only with reserve to spare
       if (r.order && this.t < r.order.until) tgt *= r.order.type === 'push' ? 1.04 : r.order.type === 'settle' ? 0.965 : 1;
     }
     r.noise = clamp(r.noise * 0.9 + this.rng.normal(0, ph.noise * 0.35), -ph.noise, ph.noise);
@@ -300,7 +334,8 @@ export class Race {
     if (!c.touched) {
       if (r.s < 150) return cs * r.ph.startBoost;
       c.touched = true;
-      c.effort = clamp(Math.round((this.sustainable(r) / cs) * 0.995 * 200) / 200, 0.85, 1.25);
+      // a sensible, slightly safe default: getting the most out of the race is up to you
+      c.effort = clamp(Math.round((this.sustainable(r) / cs) * 0.975 * 200) / 200, 0.8, 1.25);
     }
     if (c.surge) return r.ph.vmax;
     if (c.auto) { this.decide(r); return r.target; }
@@ -353,47 +388,76 @@ export class Race {
       else { r.decideIn -= dt; if (r.decideIn <= 0) { r.decideIn = 0.45; this.decide(r); } }
       const cs = this.csNow(r);
       let tgt = Math.min(r.target, r.ph.vmax);
-      if (r.w <= 0) tgt = Math.min(tgt, cs * 0.97);
+      // blown up: the legs go, and they only come back once the tank has refilled a third
+      if (r.bonk) tgt = Math.min(tgt, cs * (0.8 + 0.14 * clamp(r.w / (r.ph.dprime * 0.35), 0, 1)));
+      else if (r.w <= 0) tgt = Math.min(tgt, cs * 0.97); // on fumes in the home straight
       const acc = r.vEq < cs * 0.8 ? 2.2 : 0.7;
       r.vEq += clamp(tgt - r.vEq, -0.9 * dt, acc * dt);
       const c = tr.cost(Math.max(0, r.s), r.ph) * (draft ? 0.972 : 1);
       let v = r.vEq / c;
       r.blocked = false;
+      const steering = r.isPlayer && !r.ctrl.auto; // the player picks their own way round
       if (front && v > front.v) {
         // try to go round; if there's no room, you're stuck at their pace
-        if (r.passT <= 0) this.choosePass(r, o, i, w);
+        if (r.passT <= 0 && !steering) this.choosePass(r, o, i, w);
         if (fds < 0.85) { v = Math.max(Math.min(v, front.v), v * 0.86); r.blocked = true; }
       }
       // energy is spent on the effort actually run, not the effort intended
       const ex = v * c - cs;
       if (ex > 0) r.w -= ex * dt * (D - r.s < 650 ? r.ph.kickEff : 1);
       else r.w = Math.min(r.ph.dprime, r.w - ex * 0.55 * dt);
-      if (r.w <= 0) { r.w = 0; r.bonk = true; }
-      else if (r.bonk && r.w > r.ph.dprime * 0.2) r.bonk = false;
+      if (r.w <= 0) {
+        r.w = 0;
+        if (!r.bonk && D - r.s > 150) {
+          r.bonk = true; r.csPen = Math.min(0.1, (r.csPen || 0) + 0.02); r.bonks = (r.bonks || 0) + 1;
+          if (r.isPlayer) this.log(r.bonks > 1 ? `You've blown up again. Each one costs you for the rest of the race.` : `You've blown up. Ease off and let the reserve come back.`, 'player', r);
+        }
+      } else if (r.bonk && r.w > r.ph.dprime * 0.35) r.bonk = false;
       r.draft = draft;
       r.v = v;
-      // lateral
+      // lateral. Lanes are measured from the left tape, but when the course widens or
+      // narrows both tapes move: shift everyone by half the change so they keep their
+      // place relative to the middle instead of being dragged with the left tape.
+      if (r.wPrev != null && w !== r.wPrev) { const sh = (w - r.wPrev) / 2; r.l += sh; r.lt += sh; }
+      r.wPrev = w;
+      const wa = Math.min(w, tr.aheadWidth(r.s));
+      const lo = (w - wa) / 2 + 0.35, hi = Math.max(lo, (w + wa) / 2 - 0.35);
       r.passT -= dt;
-      if (r.passT <= 0) {
+      if (steering) {
+        if (r.ctrl.steer) r.lt = r.l + r.ctrl.steer * 1.4;
+      } else if (r.passT <= 0) {
         r.laneBias = clamp(r.laneBias + this.rng.normal(0, 0.02), 0, 1);
-        const span = Math.min(w - 0.8, lerp(w - 0.8, 2.5 + w * 0.22, smooth(clamp(r.s / 700, 0, 1))));
-        r.lt = 0.45 + r.laneBias * Math.max(0, span);
-        if (D - r.s < 120) r.lt = clamp(r.lt, 0.5, Math.min(w - 0.5, 6));
+        const span = Math.min(wa - 0.8, lerp(wa - 0.8, 2.5 + wa * 0.22, smooth(clamp(r.s / 700, 0, 1))));
+        r.lt = lo + 0.1 + r.laneBias * Math.max(0, span);
+        // the inside line: a bend coming up pulls runners towards its inside, the sharper
+        // the bend and the better their racecraft, the more
+        const bend = tr.bendAhead[tr.idx(r.s)];
+        if (Math.abs(bend) > 0.003 && r.s > 200) {
+          const inside = bend > 0 ? lo + 0.3 : hi - 0.3;
+          r.lt = lerp(r.lt, inside, clamp((Math.abs(bend) - 0.003) * 90, 0, 1) * (0.25 + 0.55 * (r.ath.a.iq || 50) / 100));
+        }
       }
-      // separation
+      r.lt = clamp(r.lt, lo, hi);
+      // lateral motion has momentum: steering toward the chosen line and shoulder-to-shoulder
+      // pushes both set a wanted sideways speed, and the runner eases into it, so a crowded
+      // pack drifts instead of shaking
+      let push = 0;
       for (let j = Math.max(0, i - 4); j < Math.min(o.length, i + 5); j++) {
         if (j === i) continue;
         const q = o[j];
         if (q.done) continue;
         const ds = Math.abs(q.s - r.s), dl = r.l - q.l;
-        if (ds < 0.7 && Math.abs(dl) < 0.55) r.l += Math.sign(dl || (r.idx - q.idx)) * (0.55 - Math.abs(dl)) * Math.min(1, dt * 2.5);
+        if (ds < 0.75 && Math.abs(dl) < 0.6) push += Math.sign(dl || (r.idx - q.idx)) * (0.6 - Math.abs(dl)) * 2.2;
       }
-      const dl = r.lt - r.l;
-      r.l += clamp(dl, -1.0 * dt, 1.0 * dt);
-      r.l = clamp(r.l, 0.35, Math.max(0.36, w - 0.35));
+      const latV = r.l < lo || r.l > hi ? 2.2 : 1.0; // hurry in when the course is closing
+      const want = clamp((r.lt - r.l) * 1.5, -latV, latV) + clamp(push, -1.2, 1.2);
+      r.lv = (r.lv || 0) + clamp(want - (r.lv || 0), -3.5 * dt, 3.5 * dt);
+      r.l += r.lv * dt;
+      const lc = clamp(r.l, 0.35, Math.max(0.36, w - 0.35));
+      if (lc !== r.l) { r.l = lc; r.lv = 0; }
       // advance
       const prev = r.s;
-      r.s += v * dt;
+      r.s += (v * dt) / tr.lineFactor(r.s, r.l - w / 2); // the inside of a bend is shorter
       const pk = Math.floor(Math.max(0, r.s) / 5);
       if (pk < this.passT.length && this.passT[pk] < 0) this.passT[pk] = this.t;
       // obstacles: hop
@@ -496,7 +560,7 @@ export class Race {
     }
     for (let i = 0; i < Math.min(8, this.order.length); i++) {
       const r = this.order[i];
-      if (r.bonk && !r.bonkLogged && r.s > 600 && this.D - r.s > 800 && !r.done) { r.bonkLogged = true; this.log(`${shortName(r.ath)} is paying for the early pace.`, 'bonk', r); }
+      if (r.bonk && !r.isPlayer && !r.bonkLogged && r.s > 600 && this.D - r.s > 800 && !r.done) { r.bonkLogged = true; this.log(`${shortName(r.ath)} is paying for the early pace.`, 'bonk', r); }
     }
   }
 

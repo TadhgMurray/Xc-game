@@ -8,7 +8,8 @@
 // road-racing games did it.
 
 import { clamp, mix, shade, RNG } from '../util.js';
-import { coursePath, pointAt } from './overview.js';
+import { buildPlan, angDiff } from '../sim/plan.js';
+import { placeLandmarks } from './landmarks.js';
 import { drawRunnerBack, drawSpectator, kitFor } from './runner.js';
 
 const TAU = Math.PI * 2;
@@ -19,9 +20,7 @@ const H1 = (i, salt) => {
   x = Math.imul(x ^ (x >>> 13), 1274126177); x ^= x >>> 16;
   return (x >>> 0) / 4294967296;
 };
-const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a' };
-const AMP = { woods: 3.6, dirt: 2.4, mud: 2.6, gravel: 2, sand: 1.5, grass: 0, paved: 0 };
 
 export class ChaseView {
   constructor(scene) { this.sc = scene; this.ready = false; }
@@ -29,40 +28,9 @@ export class ChaseView {
   // ---------------------------------------------------------------- geometry
   build() {
     const sc = this.sc, tr = sc.track, course = sc.course, lap = tr.lap;
-    const n = Math.ceil(lap) + 1;
-    const path = coursePath(course);
-    const k = lap / path.len;
-    const bx = new Float32Array(n), by = new Float32Array(n);
-    for (let p = 0; p < n; p++) { const [mx, my] = pointAt(path, (p % lap) / lap); bx[p] = mx * k; by[p] = -my * k; }
-    // widest the course gets at each lap position (the start funnel included)
-    const hwL = new Float32Array(n), terrL = new Array(n), ampRaw = new Float32Array(n);
-    for (let p = 0; p < n; p++) {
-      const sx = course.s.find((x) => p >= x[0] && p < x[1]) || course.s[course.s.length - 1];
-      hwL[p] = sx[4] / 2; terrL[p] = sx[3];
-      ampRaw[p] = sx[4] < 12 ? (AMP[sx[3]] ?? 1) || (sx[3] === 'grass' ? 1.3 : 0) : 0;
-    }
-    for (let i = 0; i <= tr.D; i++) { const p = (tr.offset + i) % lap | 0; hwL[p] = Math.max(hwL[p], tr.width[i] / 2); }
-    for (const f of course.features || []) if (f.type === 'bridge') for (let p = Math.floor(f.at - f.len); p < f.at + f.len; p++) ampRaw[((p % lap) + lap) % lap | 0] = 0;
-    // blur the bend amplitude so trails ease in and out of their wiggles
-    const amp = new Float32Array(n), R = 30;
-    for (let p = 0; p < n; p++) { let s = 0; for (let j = -R; j <= R; j++) s += ampRaw[(((p + j) % lap) + lap) % lap | 0]; amp[p] = s / (R * 2 + 1); }
-    const rng = new RNG(sc.seed + 5);
-    const ph1 = rng.range(0, TAU), ph2 = rng.range(0, TAU);
-    const X = new Float32Array(n), Y = new Float32Array(n);
-    const wrap = (p) => (((p % lap) + lap) % lap) | 0;
-    for (let p = 0; p < n; p++) {
-      const a = wrap(p - 4), b = wrap(p + 4);
-      let tx = bx[b] - bx[a], ty = by[b] - by[a]; const L = Math.hypot(tx, ty) || 1; tx /= L; ty /= L;
-      const off = amp[p] * (0.62 * Math.sin(p / 26 + ph1) + 0.38 * Math.sin(p / 11.5 + ph2));
-      X[p] = bx[p] + ty * off; Y[p] = by[p] - tx * off;
-    }
-    const TX = new Float32Array(n), TY = new Float32Array(n);
-    for (let p = 0; p < n; p++) {
-      const a = wrap(p - 3), b = wrap(p + 3);
-      let tx = X[b] - X[a], ty = Y[b] - Y[a]; const L = Math.hypot(tx, ty) || 1;
-      TX[p] = tx / L; TY[p] = ty / L;
-    }
-    Object.assign(this, { lap, n, X, Y, TX, TY, hwL, terrL });
+    Object.assign(this, sc.race.plan || buildPlan(course, tr));
+    const { X, Y, TX, TY, hwL, terrL } = this;
+    this.lms = placeLandmarks(course, this);
     // a coarse grid of the course so scenery never lands on it
     const cell = 25, grid = new Map();
     const key = (cx, cy) => cx * 100003 + cy;
@@ -106,7 +74,17 @@ export class ChaseView {
     const p = this.lapPos(s), i = Math.floor(p), j = (i + 1) % this.lap, f = p - i;
     const { X, Y, TX, TY } = this;
     let tx = TX[i] + (TX[j] - TX[i]) * f, ty = TY[i] + (TY[j] - TY[i]) * f; const L = Math.hypot(tx, ty) || 1;
-    return { x: X[i] + (X[j] - X[i]) * f, y: Y[i] + (Y[j] - Y[i]) * f, tx: tx / L, ty: ty / L };
+    return { x: X[i] + (X[j] - X[i]) * f, y: Y[i] + (Y[j] - Y[i]) * f, tx: tx / L, ty: ty / L, k: this.K[i] + (this.K[j] - this.K[i]) * f };
+  }
+  // world point at a lateral offset (metres right of the centre line). On the inside of a
+  // bend tighter than the course is wide, offsets are squeezed smoothly short of the
+  // bend's centre, so the inside tape never folds back and runners keep their order.
+  side(a, off) {
+    if (off * a.k < 0) {
+      const lim = 0.75 / Math.abs(a.k), u = Math.abs(off), knee = lim * 0.5;
+      if (u > knee) off = Math.sign(off) * (knee + (lim - knee) * Math.tanh((u - knee) / (lim - knee)));
+    }
+    return [a.x + a.ty * off, a.y - a.tx * off];
   }
   z(s) { const tr = this.sc.track; return tr.elevAt(clamp(s, 0, tr.D)) * EX; }
   hw(s) { const tr = this.sc.track; return s > tr.D + 2 ? 3.5 : tr.widthAt(clamp(s, 0, tr.D)) / 2; }
@@ -123,9 +101,9 @@ export class ChaseView {
     this.lastF = f; this.cs = cs;
     if (jump) this.lat = latT; else this.lat += (latT - this.lat) * Math.min(1, dt * 3);
     const c = this.at(cs);
-    const cx = c.x + c.ty * this.lat, cy = c.y - c.tx * this.lat;
+    const [cx, cy] = this.side(c, this.lat);
     const look = this.at(f.s + 12);
-    const lx = look.x + look.ty * this.lat * 0.6, ly = look.y - look.tx * this.lat * 0.6;
+    const [lx, ly] = this.side(look, this.lat * 0.6);
     const camZ = Math.max(this.z(cs), this.z(f.s) - 0.4) + UP;
     const lz = this.z(f.s + 12) + 0.85;
     const yawT = Math.atan2(ly - cy, lx - cx);
@@ -202,6 +180,22 @@ export class ChaseView {
     const gnd = ctx.createLinearGradient(0, horizon, 0, H);
     gnd.addColorStop(0, fog(th.rough, fogD)); gnd.addColorStop(0.25, fog(th.rough, fogD * 0.35)); gnd.addColorStop(1, shade(th.rough, -0.08));
     ctx.fillStyle = gnd; ctx.fillRect(0, Math.max(0, horizon), W, H);
+    // landmarks: far silhouettes that stay where they are on the map as you turn
+    const lmFog = sc.course.weather === 'fog';
+    const lmp = [];
+    for (const lm of this.lms) {
+      const p = this.proj(lm.x, lm.y, (lm.base ?? tr.minE) * EX);
+      if (!p || p.d < 40) continue;
+      const half = (lm.def.w / 2) * p.k * (lm.zoom || 1);
+      if (p.x + half < 0 || p.x - half > W) continue;
+      lmp.push([p, lm]);
+    }
+    lmp.sort((a, b) => b[0].d - a[0].d);
+    for (const [p, lm] of lmp) {
+      const t = lmFog ? clamp(0.5 + p.d / 1200, 0, 0.85) : clamp(0.12 + p.d / 14000, 0, 0.5);
+      // far landmarks are drawn a little larger than life (a long lens), so they read on screen
+      lm.def.draw(ctx, p.x, p.y, p.k * (lm.zoom || 1), (c) => mix(c, haze, t), lm);
+    }
 
     // samples along the course ahead
     const cs = this.cs, D = tr.D;
@@ -218,7 +212,7 @@ export class ChaseView {
     // crest clipping: ground beyond a crest is hidden below the line the nearer ground reaches.
     // Each sample's line is the lowest of its centre and edges on screen, so a wide course seen
     // off-centre on a bend doesn't clip the near ground on the camera's side.
-    const edge = (q, off, h = 0) => [q.a.x + q.a.ty * off, q.a.y - q.a.tx * off, q.z + h];
+    const edge = (q, off, h = 0) => [...this.side(q.a, off), q.z + h];
     const clip = new Float32Array(S.length);
     let m = H;
     for (let j = 0; j < S.length; j++) {
@@ -308,6 +302,13 @@ export class ChaseView {
     if (D > cs && D < sMax) items.push({ s: D, k: 'finish' });
     for (const r of race.runners) { r._sx = null; if (r.s > cs + 0.8 && r.s < sMax) items.push({ s: r.s, k: 'runner', r }); }
     items.sort((a, b) => b.s - a.s);
+    // where the runner we follow sits on screen: anyone between them and the lens who
+    // covers them fades out
+    {
+      const fa = this.at(f.s), hwF = this.hw(f.s), [fx, fy] = this.side(fa, clamp((f.vl ?? f.l) - hwF, -hwF, hwF));
+      const fp = this.proj(fx, fy, this.z(f.s));
+      this.focusP = fp ? { x: fp.x, y: fp.y, k: fp.k, d: fp.d } : null;
+    }
     const sIdx = (s) => { let lo = 0, hi = S.length - 1; while (hi - lo > 1) { const md = (lo + hi) >> 1; if (S[md].s <= s) lo = md; else hi = md; } return lo; };
     const rate = Math.min(sc.timeScale, 2.5);
     for (const it of items) {
@@ -323,7 +324,7 @@ export class ChaseView {
   item(ctx, it, dt, rate, fog) {
     const sc = this.sc, tr = sc.track;
     const q = { a: this.at(it.s), z: this.z(it.s) }, hw = this.hw(it.s);
-    const pt = (off, h = 0) => this.proj(q.a.x + q.a.ty * off, q.a.y - q.a.tx * off, q.z + h);
+    const pt = (off, h = 0) => { const [x, y] = this.side(q.a, off); return this.proj(x, y, q.z + h); };
     switch (it.k) {
       case 'tree': {
         const t = it.t, p = this.proj(t.x, t.y, t.z); if (!p) return;
@@ -351,7 +352,7 @@ export class ChaseView {
       }
       case 'hay': {
         const s1 = it.s + 0.6, q2 = { a: this.at(s1), z: this.z(s1) }, h2 = this.hw(s1);
-        const e = (Q, off, h) => [Q.a.x + Q.a.ty * off, Q.a.y - Q.a.tx * off, Q.z + h];
+        const e = (Q, off, h) => [...this.side(Q.a, off), Q.z + h];
         this.poly(ctx, [e(q2, -h2, 0.5), e(q2, h2, 0.5), e(q, hw, 0.5), e(q, -hw, 0.5)], '#e0c06a');
         this.poly(ctx, [e(q, -hw, 0), e(q, hw, 0), e(q, hw, 0.5), e(q, -hw, 0.5)], '#c49a3f');
         const a = pt(-hw, 0.25), b = pt(hw, 0.25);
@@ -362,7 +363,7 @@ export class ChaseView {
         // an old stone mill beside the course
         const side = H1(Math.round(it.s), 9) < 0.5 ? -1 : 1, off = side * (hw + 5);
         const A = { a: this.at(it.s - 8), z: this.z(it.s - 8) }, B = { a: this.at(it.s + 8), z: this.z(it.s + 8) };
-        const e = (Q, o, h) => [Q.a.x + Q.a.ty * o, Q.a.y - Q.a.tx * o, Q.z + h];
+        const e = (Q, o, h) => [...this.side(Q.a, o), Q.z + h];
         const far = off + side * 9;
         this.poly(ctx, [e(A, off, -0.3), e(B, off, -0.3), e(B, off, 7), e(A, off, 7)], fog('#b9a58a', this.proj(...e(A, off, 0))?.d || 50));
         this.poly(ctx, [e(A, off, 7), e(B, off, 7), e(B, (off + far) / 2, 10.5), e(A, (off + far) / 2, 10.5)], fog('#9a4b31', 60));
@@ -402,7 +403,10 @@ export class ChaseView {
         }
         if (p.x < -p.k || p.x > sc.W + p.k) return;
         // runners right in front of the lens would block the view: fade them out
-        if (!r.isPlayer && p.d < 6.5 && r !== sc.follow) { if (p.d < 3.6) return; ctx.globalAlpha = ((p.d - 3.6) / 2.9) ** 2 * 0.9; }
+        const F = this.focusP, focus = r === this.lastF || r.isPlayer;
+        const covers = F && !focus && p.d < F.d - 0.3 && Math.abs(p.x - F.x) < (p.k + F.k) * 0.32;
+        if (!focus && p.d < 2.6) return; // right against the lens
+        if (covers) { const a = clamp((p.d - 3.5) / (F.d - 3.5), 0, 1); if (a < 0.08) return; ctx.globalAlpha = a * a * 0.85; }
         else ctx.globalAlpha = 1 - clamp(p.d / 600, 0, 1) * 0.5;
         drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look, kitFor(r.team), { gloves: sc.cold, bonk: r.bonk && !r.done, bib: r.isPlayer });
         ctx.globalAlpha = 1;
