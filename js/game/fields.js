@@ -23,18 +23,20 @@ export function teamPool(tier, region) {
 const NATION_STRENGTH = { KEN: 6, ETH: 6, UGA: 4, ERI: 2, USA: 0, GBR: -1, ESP: -2, FRA: -2, AUS: -3, JPN: -2, CAN: -4, NOR: -3, BRN: -1, IRL: -4 };
 
 // Build a field. Returns { teams: {id: team}, entrants: [{ath, teamId}] }
-export function makeField(rng, { divKey, nTeams = 12, perTeam, level, region, include = [], exclude = [] }) {
+export function makeField(rng, { divKey, nTeams = 12, perTeam, level, region, include = [], exclude = [], clubs = false, strength = null, best = false }) {
   const div = DIVISIONS[divKey];
   const tier = div.tier;
   const base = level ?? BASE_LEVEL[tier];
   perTeam = perTeam ?? (tier === 'pro' ? 6 : 7);
-  let pool = teamPool(tier, region).filter((t) => !exclude.includes(t.id));
-  if (pool.length < nTeams) pool = teamPool(tier).filter((t) => !exclude.includes(t.id));
+  const clubPool = () => PRO_CLUBS.map((t) => ({ ...teamFromTuple(t, 'p'), nation: 'USA' }));
+  let pool = (clubs ? clubPool() : teamPool(tier, region)).filter((t) => !exclude.includes(t.id));
+  if (!clubs && pool.length < nTeams) pool = teamPool(tier).filter((t) => !exclude.includes(t.id));
   rng.shuffle(pool);
+  if (strength && best) pool.sort((a, b) => (strength[b.id] ?? -99) - (strength[a.id] ?? -99));
   const teams = {}, entrants = [];
   for (const t of pool.slice(0, nTeams)) {
     teams[t.id] = t;
-    const tStrength = tier === 'pro' ? (NATION_STRENGTH[t.nation] ?? -3) + rng.normal(0, 1.5) : tier === 'college' ? (t.prestige - 75) * 0.25 + rng.normal(0, 3) : rng.normal(0, 4.5);
+    const tStrength = strength && strength[t.id] != null ? strength[t.id] + rng.normal(0, 1) : clubs ? rng.normal(-1, 2) : tier === 'pro' ? (NATION_STRENGTH[t.nation] ?? -3) + rng.normal(0, 1.5) : tier === 'college' ? (t.prestige - 75) * 0.25 + rng.normal(0, 3) : rng.normal(0, 4.5);
     for (let k = 0; k < perTeam; k++) {
       const depth = -k * (tier === 'pro' ? 1.1 : 1.6);
       const lvl = clamp(base + tStrength + depth + rng.normal(0, 4), 25, 97);

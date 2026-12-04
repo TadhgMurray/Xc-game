@@ -28,7 +28,6 @@ export class Scene {
     this.timeScale = 1;
     this.insetBottom = 0;
     this.labels = 'auto';
-    (window._scenes ||= []).push(this);
   }
 
   setRace(race) {

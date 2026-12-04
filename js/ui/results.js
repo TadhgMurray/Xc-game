@@ -15,7 +15,7 @@ export function raceReport(race, myTeam) {
   const wireToWire = !leads.some((e) => e.who !== W.ath.id) && W.kmPlace.every((p) => p === 1);
   let p1 = `${fullName(W.ath)}${W.team ? ` (${W.team.name})` : ''} won in ${fmtTime(W.time)} ${how}.`;
   if (wireToWire) p1 += ' They led from the gun and nobody got close enough to ask a question.';
-  else if (lastLead) p1 += ` The decisive move came at ${fmtTime(lastLead.t, 0)}: ${lastLead.text.replace(/\.$/, '').replace(shortName(W.ath), 'they')}.`;
+  else if (lastLead) p1 += ` The decisive move came at ${fmtTime(lastLead.t, 0)}, when they took the lead ${lastLead.text.replace(/\.$/, '').replace(/^.*? takes the lead /, '')}.`;
   else if (W.kmPlace.length && W.kmPlace[W.kmPlace.length - 1] > 1) p1 += ` They were ${ordinal(W.kmPlace[W.kmPlace.length - 1])} at the last kilometre marker and closed it down late.`;
   out.push(p1);
   const faders = race.events.filter((e) => e.type === 'bonk').slice(0, 2).map((e) => race.runners.find((r) => r.ath.id === e.who)).filter(Boolean);
@@ -95,6 +95,7 @@ export function showResults(app, race, { mode, myTeam, onContinue, continueLabel
       </tbody></table></div></div>
       <div class="btn-row"><button class="btn go" id="res-go2">${esc(continueLabel || 'Continue')}</button></div>
     </div></div>`);
+  const pg = $('#scr-page'); pg.onclick = pg.onchange = pg.oninput = null;
   const go = () => (onContinue ? onContinue(race) : app.home());
   $('#res-go').onclick = go; $('#res-go2').onclick = go;
   drawSplits($('#splits'), focus, W);

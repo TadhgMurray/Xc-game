@@ -190,14 +190,14 @@ table.res td.pl { font: 800 18px/1 var(--cond); width: 44px; }
 .mini { width: 128px; height: 112px; display: block; }
 .speed { display: flex; gap: 4px; flex-wrap: wrap; }
 .speed .cbtn { min-width: 38px; min-height: 34px; padding: 4px 7px; font-size: 14px; }
-.team-list { display: grid; gap: 4px; max-height: 128px; overflow-y: auto; }
-.trow { display: grid; grid-template-columns: 30px minmax(0, 1fr) 60px auto; gap: 8px; align-items: center; font-size: 14px; padding: 2px 4px; border-radius: 4px; cursor: pointer; }
+.team-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 10px; max-height: 136px; overflow-y: auto; }
+.trow { display: grid; grid-template-columns: 24px minmax(0, 1fr) 40px auto; gap: 6px; align-items: center; font-size: 14px; padding: 1px 4px; border-radius: 4px; cursor: pointer; }
 .trow.on { background: rgba(255, 255, 255, .14); }
 .trow .p { font: 800 17px/1 var(--cond); text-align: right; }
 .trow .tk { height: 6px; background: rgba(255, 255, 255, .15); border-radius: 3px; overflow: hidden; }
 .trow .tk i { display: block; height: 100%; background: #9be7c3; }
 .trow .ob { display: flex; gap: 3px; }
-.trow .ob button { appearance: none; border: 1px solid rgba(255, 255, 255, .3); background: transparent; color: #fff; font: 700 13px var(--cond); border-radius: 4px; padding: 3px 6px; cursor: pointer; min-height: 28px; }
+.trow .ob button { appearance: none; border: 1px solid rgba(255, 255, 255, .3); background: transparent; color: #fff; font: 700 13px var(--cond); border-radius: 4px; padding: 2px 6px; cursor: pointer; min-height: 30px; }
 .trow .ob button.on { background: #fff; color: var(--ink); }
 .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(4, 18, 13, .55); z-index: 5; padding: 16px; }
 .overlay .card { background: var(--paper); color: var(--ink); border-radius: 10px; padding: 24px 26px; max-width: 520px; width: 100%; }
@@ -235,12 +235,12 @@ table.res td.pl { font: 800 18px/1 var(--cond); width: 44px; }
 .week-card { border: 2px solid var(--ink); border-radius: 10px; padding: 18px 20px; }
 .week-card .when { font: 700 15px var(--cond); color: var(--mute); }
 .week-card h3 { font-size: 34px; font-weight: 800; }
-.meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr)); gap: 12px; margin: 14px 0; }
+.meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.6em, 1fr)); gap: 12px; margin: 14px 0; }
 .meter .label { margin-bottom: 4px; }
 .meter .bar { height: 10px; border-radius: 5px; background: var(--chalk); overflow: hidden; }
 .meter .bar i { display: block; height: 100%; background: var(--turf); }
 .meter .bar.warn i { background: var(--flag); }
-.meter .v { font: 700 22px/1 var(--cond); margin-top: 4px; }
+.meter .v { font: 700 22px/1 var(--cond); margin-top: 4px; white-space: nowrap; }
 .plan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .plan { appearance: none; text-align: left; border: 2px solid var(--line); background: #fff; border-radius: 8px; padding: 10px 12px; cursor: pointer; font: inherit; color: var(--ink); min-height: 74px; }
 .plan b { font: 700 19px/1.1 var(--cond); display: block; }
@@ -294,3 +294,13 @@ table.res td.pl { font: 800 18px/1 var(--cond); width: 44px; }
   .gauge-row { grid-template-columns: 3.8em minmax(0, 1fr) 3.6em; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---- manager roster ---- */
+.linkish { appearance: none; border: 0; background: none; padding: 0; font: 600 15px var(--text); color: var(--ink); cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.linkish:hover { text-decoration-color: var(--ink); }
+table.roster select { font: 500 14px var(--text); padding: 4px 6px; min-height: 32px; border: 1px solid var(--line); border-radius: 5px; background: #fff; color: var(--ink); }
+table.roster input[type=checkbox], table.roster input[type=radio] { width: 20px; height: 20px; accent-color: var(--turf); }
+table.roster td.stars { font-size: 13px; }
+.btn[disabled] { opacity: .4; cursor: default; }
+#modal .card { max-width: min(640px, 94vw); }
+.band .tag { color: var(--ink); }
