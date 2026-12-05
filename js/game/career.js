@@ -16,6 +16,7 @@ import * as T from './track.js';
 import { ratingOf, ratingLines, rateHistory } from './bests.js';
 import * as RV from './rivals.js';
 import { partHonours, honourText } from './awards.js';
+import { markNew as markTour } from './tutorial.js';
 
 export { recruitScore } from './recruiting.js';
 
@@ -76,6 +77,7 @@ export function newCareer(o) {
   // rivals who grow up alongside you: one in your league, two more from your region, two from elsewhere
   RV.fillCast(c, rng);
   note(c, `Welcome to ${school.name}. Your coach wants to see what you can do.`, 'good');
+  markTour(c); // a brand new career gets the training tour
   saveCareer(c);
   return c;
 }

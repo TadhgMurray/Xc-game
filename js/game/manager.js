@@ -13,6 +13,7 @@ import { trainWeek, ensureTrainingState, freshness, offseasonGrowth, MILES, inju
 import { ratingOf } from './bests.js';
 import { rate, usualDay } from '../sim/rating.js';
 import * as CO from './coaching.js'; // training groups, team workouts, buy-in, talks
+import { markNew as markTour } from './tutorial.js';
 
 const KEY = 'harrier.dynasty';
 export const loadDynasty = () => { const d = store.get(KEY); return d ? CO.ensureCoaching(migrateDynasty(d)) : null; };
@@ -127,6 +128,7 @@ export function newDynasty({ tier, sex, region, team, build, coach }) {
   CO.ensureCoaching(d); d.auto = true;
   startSeason(d, rng);
   note(d, `${d.coach} takes over at ${t.name}. ${BUILDS[build].sub}.`, 'good');
+  markTour(d); // a brand new programme gets the training tour
   saveDynasty(d);
   return d;
 }

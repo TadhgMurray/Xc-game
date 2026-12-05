@@ -132,3 +132,5 @@ await import('./events.test.js');
 await import('./training.test.js');
 // rivals, head-to-head records and season honours in the career
 await import('./rivals.test.js');
+// the training tour for new players: who gets it, and its state on the save
+await import('./tutorial.test.js');
