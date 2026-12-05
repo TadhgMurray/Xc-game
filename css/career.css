@@ -125,3 +125,11 @@
   .wrow .ibar { grid-column: 2 / -1; grid-row: 2; }
   .pcard { padding: 12px 12px 12px 10px; gap: 10px; }
 }
+
+/* rivals and head-to-head (js/ui/rivals.js) */
+.rv-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.rv-row .swatch { width: 8px; height: 100%; min-height: 36px; margin: 0; }
+.rv-main { min-width: 0; overflow-wrap: anywhere; }
+.rv-main small { display: block; font-size: 14px; line-height: 1.35; margin-top: 2px; }
+.rv-rec { font: 700 22px var(--cond); white-space: nowrap; }
+table.h2h td small { font-size: 13px; }

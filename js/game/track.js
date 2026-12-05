@@ -24,6 +24,7 @@ import { ratingOf, ratingLines } from './bests.js';
 import * as I from './indoor.js';
 import { localIndoor } from '../data/indoor.js';
 import * as CR from './careerRelay.js';
+import * as RV from './rivals.js';
 
 export { eventName };
 export const fmtMark = (t) => fmtTime(t, 2);
@@ -296,30 +297,27 @@ export function nextEvent(c, meet) {
 function rivalTeam(c, rv) {
   if (c.tier !== 'pro') return rv.team;
   if (rv.team?.nation && rv.team.nation !== 'USA') return rv.team;
+  if (rv.team?.id?.startsWith('p') && rv.team.id !== c.team.id) return rv.team; // a US rival's club
   const clubs = PRO_CLUBS.map((t) => teamFromTuple(t, 'p')).filter((t) => t.id !== c.team.id);
   return clubs[hashStr(rv.ath.id) % clubs.length];
 }
 // a rival's best event, from their ratings (cheap: no time trial): speed makes an 800
-// runner, a good hurdler with an engine a steepler
-function rivalEvent(c, ath) {
+// runner, a good hurdler with an engine a steepler (indoors: the nearest indoor event)
+export function rivalEvent(c, ath, indoor = false) {
+  if (indoor) { const ev = rivalEvent(c, ath), m = evMetres(ev); return I.indoorEvents(c).reduce((a, b) => (Math.abs(evMetres(b) - m) < Math.abs(evMetres(a) - m) ? b : a)); }
   const lean = (ath.a.spd + ath.a.kck) / 2 - ath.a.end;
   if (lean > 4) return 800;
   if (hurdling(ath) >= 64 && lean < -2) return c.tier === 'hs' ? SC2000 : SC3000;
   if (c.tier === 'hs') return lean > -5 ? 1600 : 3200;
   return lean > -3 ? 1500 : lean < -9 ? 10000 : 5000;
 }
-// rivals turn up at the big meets and championships, each in one of your events
+// rivals turn up where they would really race (see rivals.js), each in one of your events
 function rivalsAt(c, meet, ev, events) {
-  if (!(meet.big || meet.champ)) return [];
   const out = [];
-  for (const rv of c.rivals) {
+  for (const rv of RV.attending(c, meet)) {
     const team = rivalTeam(c, rv);
     if (!team || team.id === c.team.id) continue;
-    if (c.tier === 'hs' && meet.local && rv.team.region !== c.region) continue;
-    if (c.tier === 'college' && meet.pool === 'conf' && rv.team.conf !== c.team.conf) continue;
-    if (c.tier === 'college' && meet.pool === 'region' && ncaaRegion(rv.team.region) !== ncaaRegion(c.team.region)) continue;
-    if (c.tier === 'pro' && meet.clubs && team.nation && team.nation !== 'USA') continue;
-    const best = runAs(rivalEvent(c, rv.ath), meetEvents(meet, c.sex));
+    const best = runAs(rivalEvent(c, rv.ath, !!meet.indoor), meetEvents(meet, c.sex));
     const pick = events.includes(best) ? best : events[0];
     if (pick === ev) out.push({ ath: rv.ath, team });
   }
@@ -350,7 +348,7 @@ export function buildTrackRace(c, meet, ev) {
   const need = Math.max(2, fieldSize(meet, ev) - have);
   // generate a pool of runners and take the best of it: a seeded section, or a final's qualifiers
   const nT = meet.teams || need;
-  const opts = { divKey, nTeams: nT, perTeam: Math.max(1, Math.ceil((need * (meet.depth || 1)) / nT)), level: BASE_LEVEL[tier] + meet.lvl, clubs: !!meet.clubs, exclude: [c.team.id, ...include.map((x) => x.team.id)] };
+  const opts = { divKey, nTeams: nT, perTeam: Math.max(1, Math.ceil((need * (meet.depth || 1)) / nT)), level: BASE_LEVEL[tier] + meet.lvl, clubs: !!meet.clubs, exclude: meet.clubs ? [c.team.id] : [c.team.id, ...include.map((x) => x.team.id)] }; // only four clubs: a rival's club still fields others
   if (tier === 'hs' && meet.local) opts.region = c.region;
   if (tier === 'college') {
     const prog = K.program(c);
@@ -367,7 +365,7 @@ export function buildTrackRace(c, meet, ev) {
   const entrants = [], teams = {};
   for (const inc of include) { teams[inc.team.id] = inc.team; for (const ath of inc.athletes) entrants.push({ ath, teamId: inc.team.id, ...(inc.extra?.[ath.id] || {}) }); }
   for (const e of picked) { teams[e.teamId] = f.teams[e.teamId]; entrants.push(e); }
-  return new Race({ course: venueCourse(meet), divKey, distance: ev, entrants, teams, playerIds: runs ? [me.id] : [], scoring: scoringFor(tier), meetName: meet.name });
+  return RV.tagRace(c, new Race({ course: venueCourse(meet), divKey, distance: ev, entrants, teams, playerIds: runs ? [me.id] : [], scoring: scoringFor(tier), meetName: meet.name }));
 }
 
 // Your school's relay at the end of the meet: you on your leg, after your own races (which
@@ -441,13 +439,7 @@ export function recordTrackRace(c, race, meet, ev) {
     c.ath.fatigue = clamp(c.ath.fatigue + 0.08, 0, 1.6);
     // every steeple teaches you something about barriers and the water
     if (isSteeple(ev)) { const h = hurdling(c.ath); c.ath.hrd = Math.round(clamp(h + 2 * (1 - h / 100), 1, 95) * 10) / 10; }
-    for (const rv of c.rivals) {
-      const Rr = race.runners.find((r) => r.ath.id === rv.ath.id);
-      if (!Rr || !Rr.time) continue;
-      const h = (c.h2h[rv.ath.id] ||= { w: 0, l: 0 });
-      if (P.place < Rr.place) { h.w++; out.lines.push(`You beat your rival ${fullName(rv.ath)} (${ordinal(Rr.place)}). Head to head: ${h.w}–${h.l}.`); }
-      else { h.l++; out.lines.push(`${fullName(rv.ath)} beat you, finishing ${ordinal(Rr.place)}. Head to head: ${h.w}–${h.l}.`); }
-    }
+    out.lines.push(...RV.afterRace(c, race, meet, ev)); // rivals and the head-to-head
     if (meet.champ && P.place <= 3) c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: P.place, label: P.place === 1 ? `${meet.champ} champion, ${eventName(ev)}` : `${ordinal(P.place)} in the ${eventName(ev)}, ${meet.name}` });
     else if ((meet.key === 'tncaa' || meet.key === 'incaa') && P.place <= 8) c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: 4, label: `All-American, ${eventName(ev)}` });
     if (P.place === 1 && meet.champ) K.note(c, `${meet.name}: ${meet.champ.toLowerCase()} champion in the ${eventName(ev)}.`, 'good');

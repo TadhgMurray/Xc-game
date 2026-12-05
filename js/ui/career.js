@@ -20,6 +20,7 @@ import { showResults } from './results.js';
 import { bestsPanel } from './bests.js';
 import { computePose, drawRunnerFigure, kitFor } from '../render/runner.js';
 import * as TR from './training.js';
+import { rivalsPanel, rivalsHere, partHonoursPanel, honoursPanel, rivalsPage, h2hTable } from './rivals.js';
 
 export const hasCareer = () => !!K.loadCareer();
 export function careerEntry(app) {
@@ -194,6 +195,7 @@ export function hub(app, c, flash) {
       : skipped ? `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0" class="muted">${trk ? 'You did not qualify in your events. A quiet week of training while others race.' : c.tier === 'college' ? 'Neither you nor the team qualified. A quiet week of training while others race.' : 'You did not qualify. A quiet week of training while others race.'}</p>`
         : `<h3>${trk && c.wi < 2 ? 'Winter training' : 'Training week'}</h3><p style="margin:4px 0 0" class="muted">${nextMeetLine(c)}</p>`}
           ${sq && !trk ? selectionLine(c, sq, meet) : ''}
+          ${raceWeek ? rivalsHere(c, meet) : ''}
           ${raceWeek && (trk ? tRuns : sq?.runs) ? hurtLine(c, meet) : ''}
           <div class="meters">
             ${meter('Fitness', a.fitness, 1.1)}
@@ -236,11 +238,12 @@ export function hub(app, c, flash) {
       return `<li class="${x.week === e.week ? 'now' : x.week < e.week ? 'done' : ''}"><span class="wk">W${x.week}</span><span class="t">${esc(x.meet.name)}<small>${esc(courseById(x.meet.course).name)}${x.meet.needs ? ' · qualifier needed' : ''}</small></span><span class="rs">${res ? (res.place ? ordinal(res.place) + ' · ' + fmtTime(res.time, 0) : WHY_SHORT[res.why] || 'DNS') : sk ? 'DNQ' : ''}</span></li>`;
     }).join('')}</ul></div>`}
         ${prog && !trk ? pollPanel(c) : ''}
-        <div class="panel"><h3>Rivals</h3>${c.rivals.length ? '' : '<p class="muted">No rivals on file.</p>'}${c.rivals.map((rv) => { const h = c.h2h[rv.ath.id] || { w: 0, l: 0 }; const com = c.tier === 'hs' && rv.commit ? programById(rv.commit) : null; return `<div style="display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)"><span class="swatch" style="height:28px;width:8px;background:${rv.team.colors[0]}"></span><span><b>${esc(fullName(rv.ath))}</b><br><span class="muted" style="font-size:14px">${esc(rv.team.name)}${com ? ` · committed to ${esc(com.name)}` : ''}</span></span><span class="tag">${ovr(roundA(rv.ath))} OVR</span><span class="num" style="font:700 18px var(--cond)">${h.w}–${h.l}</span></div>`; }).join('')}</div>
+        ${rivalsPanel(c)}
         ${bestsPanel(c)}
         ${trackRecordsPanel(c)}
         <div class="panel"><h3>Course records</h3>${prs.length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>Course</th><th class="r">Dist</th><th class="r">Best</th></tr></thead><tbody>${prs.map((p) => `<tr><td>${esc(p.c.name)}</td><td class="r">${(p.d / 1000).toFixed(p.d % 1000 ? 2 : 0)}K</td><td class="r"><b>${fmtTime(p.time)}</b></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No races yet.</p>'}</div>
         <div class="panel"><h3>Trophy case</h3>${c.trophies.length ? `<div class="chips">${c.trophies.map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place >= 3 ? 'b' : ''}"><i></i>${esc(t.label)} · S${t.s}</span>`).join('')}</div>` : '<p class="muted">Empty, for now.</p>'}</div>
+        ${honoursPanel(c)}
         <div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button></div>
       </div>
     </div></div>`, 'career-hub');
@@ -266,6 +269,7 @@ export function hub(app, c, flash) {
     if (b.dataset.rehab) { K.setRehab(c, b.dataset.rehab); return hub(app, c); }
     const act = b.dataset.act;
     if (act === 'back-early') return backEarly(app, c);
+    if (act === 'h2h') return rivalsPage(app, c, () => hub(app, c));
     if (act === 'recruit') return recruitingBoard(app, c, { back: () => hub(app, c) });
     if (act === 't-race' || act === 't-sim') return trackMeet(app, c, meet, act === 't-race');
     if (act === 't-rest') {
@@ -313,7 +317,7 @@ export function hub(app, c, flash) {
         const P = race.runners.find((x) => x.ath.id === 'me');
         const tl = c.tier === 'college' && !P ? race.teamScores().find((t) => t.teamId === c.team.id) : null;
         const wl = P ? TR.warmLine(c, race.D, (f, d) => K.formSeconds(f, d, c.sex, c.tier)) : null;
-        const lines = [...(P ? [{ t: `${ordinal(P.place)} of ${race.runners.length} in ${fmtTime(P.time)}.`, k: P.place <= 3 ? 'good' : '' }] : tl ? [{ t: `${c.team.name} placed ${ordinal(tl.place)} of ${race.teamScores().length} teams.` }] : []), ...out.lines.map((t) => ({ t, k: /^Race-day form/.test(t) ? (out.form?.sec >= 0 ? 'good' : 'bad') : /qualified|at-large/i.test(t) && !/^Not/.test(t) ? 'good' : '' })), ...(wl ? [wl] : []), ...[TR.peakLine(c, meet)].filter(Boolean), ...gainLines(rep), ...TR.reportLines(c, rep)];
+        const lines = [...(P ? [{ t: `${ordinal(P.place)} of ${race.runners.length} in ${fmtTime(P.time)}.`, k: P.place <= 3 ? 'good' : '' }] : tl ? [{ t: `${c.team.name} placed ${ordinal(tl.place)} of ${race.teamScores().length} teams.` }] : []), ...out.lines.map((t) => ({ t, k: /^Race-day form/.test(t) ? (out.form?.sec >= 0 ? 'good' : 'bad') : /qualified|at-large/i.test(t) && !/^Not/.test(t) || /^You beat/.test(t) ? 'good' : '' })), ...(wl ? [wl] : []), ...[TR.peakLine(c, meet)].filter(Boolean), ...gainLines(rep), ...TR.reportLines(c, rep)];
         const st = K.nextWeek(c); K.saveCareer(c);
         lines.push(...newsLines(c.news));
         if (st === 'season-end') return seasonEnd(app, c, { title: meet.name, lines });
@@ -599,6 +603,7 @@ function seasonEnd(app, c, flash) {
         ${rows.map((h) => `<tr><td class="opt">${h.week}</td><td>${esc(h.meet)}</td><td>${esc(courseById(h.course).name)}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : WHY_SHORT[h.why] || 'DNS'}</td><td class="r">${h.time ? fmtTime(h.time) : '—'}</td><td class="r opt">${h.form != null ? sgn(h.form) : '—'}${h.hurt ? ` <small class="muted" title="Raced hurt: ${(h.hurt * 100).toFixed(1)}% off your speed">hurt</small>` : ''}</td><td class="r">${h.teamPlace ? ordinal(h.teamPlace) : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No races this season.</td></tr>'}
       </tbody></table></div>`}
       <p>${seasonLine(c)}</p>
+      ${partHonoursPanel(c, c.season, trk ? (indoor ? 'indoor' : 'outdoor') : 'xc')}
       ${bestsPanel(c, { season: true })}
       ${bodySeasonPanel(c, K.bodyHistory(c, { s: c.season, part: c.part || 'xc' }), trk ? 'Injuries and niggles this track season' : 'Injuries and niggles this season')}
       ${trk ? trackRecordsPanel(c) : ''}
@@ -650,8 +655,10 @@ function summary(app, c) {
     <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">Career complete</span></div><h2>${esc(fullName(c.ath))}</h2><p class="lead">${c.season} seasons · ${h.length} races · ${wins} wins · ${titles.length} titles · peak ${peak} OVR</p></div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:24px">
       <div class="chips">${c.trophies.map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place >= 3 ? 'b' : ''}"><i></i>${esc(t.label)} · S${t.s}</span>`).join('') || '<span class="muted">No podiums at championships, but you ran every step.</span>'}</div>
+      ${honoursPanel(c)}
       ${bestsPanel(c, { all: true })}
       ${trackRecordsPanel(c, { all: true })}
+      <div class="panel"><h3>Head to head</h3>${h2hTable(c)}</div>
       ${bodySeasonPanel(c, K.bodyHistory(c).filter((h) => h.kind === 'injury'), 'Injury history', { career: true })}
       <div class="tbl-wrap"><table class="res"><thead><tr><th>Season</th><th>Level</th><th>Meet</th><th>Race</th><th class="r">Place</th><th class="r">Time</th></tr></thead><tbody>
         ${c.history.map((x) => `<tr><td>${x.s}</td><td>${{ hs: 'High school', college: 'College', pro: 'Senior' }[x.tier]}</td><td>${esc(x.meet)}</td><td>${x.track ? `${esc(eventName(x.event))} (track)` : x.dist ? `${(x.dist / 1000).toFixed(x.dist % 1000 ? 1 : 0)}K XC` : ''}</td><td class="r">${x.place ? ordinal(x.place) + ' / ' + x.of : 'DNS'}</td><td class="r">${x.time ? fmtTime(x.time, x.track ? 2 : 1) : '—'}</td></tr>`).join('')}

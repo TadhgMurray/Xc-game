@@ -130,3 +130,5 @@ await import('./weather.test.js');
 await import('./events.test.js');
 // training weeks, workouts, the season plan and team coaching
 await import('./training.test.js');
+// rivals, head-to-head records and season honours in the career
+await import('./rivals.test.js');

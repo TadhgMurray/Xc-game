@@ -14,6 +14,8 @@ import { PROGRAMS, programsFor, programById, programTeam, confMembers, regionPre
 import * as R from './recruiting.js';
 import * as T from './track.js';
 import { ratingOf, ratingLines, rateHistory } from './bests.js';
+import * as RV from './rivals.js';
+import { partHonours, honourText } from './awards.js';
 
 export { recruitScore } from './recruiting.js';
 
@@ -66,22 +68,13 @@ export function newCareer(o) {
     plan: { focus: 'base', miles: MILES.hs.def },
     sched: seasonSchedule('hs', o.region, 1),
     results: {}, qual: {}, prs: {}, history: [], trophies: [], log: [], h2h: {},
-    rivals: [], formHist: [], news: [],
+    rivals: [], exRivals: [], formHist: [], news: [],
   };
   R.ensureRecruit(c);
   c.mates = makeMates(rng, c, 9);
   W.ensurePlan(c, { auto: true }); W.ensureWk(c); W.applyAuto(c);
-  // three rivals from elsewhere who grow up alongside you
-  const otherRegions = Object.keys(HS_TEAMS);
-  for (let i = 0; i < 3; i++) {
-    const reg = i === 0 ? o.region : rng.pick(otherRegions);
-    const sch = rng.pick(HS_TEAMS[reg].filter((t) => t[0] !== o.school[0]));
-    const r = makeAthlete(rng, { sex: o.sex, level: T.lvl + rng.range(-2, 4), age: 14 });
-    r.pot = Math.round(clamp(ath.pot + rng.range(-5, 4), 70, 98));
-    r.rival = true;
-    ensureTrainingState(r, 'hs');
-    c.rivals.push({ ath: r, team: { ...teamFromTuple(sch, 'h'), region: reg } });
-  }
+  // rivals who grow up alongside you: one in your league, two more from your region, two from elsewhere
+  RV.fillCast(c, rng);
   note(c, `Welcome to ${school.name}. Your coach wants to see what you can do.`, 'good');
   saveCareer(c);
   return c;
@@ -128,6 +121,7 @@ export function migrateCareer(c) {
     if (c.tier === 'college' && (!c.col || c.col.season !== c.season)) c.col = { season: c.season, str: seasonStrengths(c.seed, c.season, c.sex), adj: {} };
     if (!Array.isArray(c.sched) || !c.sched.length) c.sched = c.tier === 'college' ? collegeCareerSchedule(programById(c.prog), c.season, c.sex) : seasonSchedule(c.tier, c.region, c.season);
     if (c.wi > c.sched.length) c.wi = c.sched.length;
+    RV.ensureRivals(c); // saves from before the cast of rivals: rivals are made on load
     c.v = 2;
   } catch (e) { console.error('career migration', e); }
   return c;
@@ -320,7 +314,7 @@ export function nextWeek(c) {
   c.news = c.tier === 'hs' ? R.recruitWeek(c, entry) : [];
   if (e?.type === 'meet') raceLoad(c, e);
   c.wi++;
-  if (c.wi >= c.sched.length) return 'season-end';
+  if (c.wi >= c.sched.length) { endPart(c); return 'season-end'; }
   autoPlan(c);
   return 'ok';
 }
@@ -712,23 +706,6 @@ export function buildMeet(c, meet) {
     include.push({ team, athletes: sq.athletes });
     include.push({ team: UNATTACHED, athletes: [me], extra: { [me.id]: extra.me } });
   } else include.push({ team, athletes: sq.athletes, extra: { [me.id]: extra.me } });
-  // rivals show up at the big ones
-  if ((meet.big || meet.champ || meet.key === 'invite') && c.tier !== 'pro') {
-    for (const rv of c.rivals) {
-      if (meet.key === 'conf' && (c.tier === 'college' ? rv.team.conf !== c.team.conf : rv.team.region !== c.team.region)) continue;
-      if (meet.key === 'regional' && c.tier === 'college' && rv.team.region !== c.team.region) continue;
-      if (rv.team.id === team.id) continue;
-      if (include.some((x) => x.team.id === rv.team.id)) { include.find((x) => x.team.id === rv.team.id).athletes.push(rv.ath); continue; }
-      const mm = [];
-      for (let k = 0; k < 6; k++) mm.push(makeAthlete(rng, { sex: c.sex, level: level - 1 - k * 1.5, age: rv.ath.age }));
-      include.push({ team: rv.team, athletes: [rv.ath, ...mm] });
-    }
-  }
-  if (c.tier === 'pro') for (const rv of c.rivals) {
-    if (meet.clubs) continue;
-    const ex = include.find((x) => x.team.id === rv.team.id);
-    if (ex) ex.athletes.push(rv.ath); else include.push({ team: rv.team, athletes: [rv.ath, ...[0, 1, 2, 3, 4].map((k) => makeAthlete(rng, { sex: c.sex, level: level - k * 1.5, nation: rv.team.nation || null }))] });
-  }
   const opts = {};
   const prog = program(c);
   if (prog && meet.pool) {
@@ -737,11 +714,13 @@ export function buildMeet(c, meet) {
     if (meet.pool === 'region') Object.assign(opts, regionPrefer(meet.region || prog.region, c.sex));
     if (meet.pool === 'best') { const poll = collegePoll(c); opts.strength = Object.fromEntries(poll.map((r) => [r.id, r.pts])); opts.best = true; }
   } else if (prog) opts.strength = ensureCol(c).str;
-  const realTeams = include.filter((x) => x.team.id !== 'open').length;
+  // rivals turn up where they would really race, with their teams (see rivals.js)
+  RV.includeXC(c, meet, include, rng, { divKey, level, strength: opts.strength || null, myTeam: team });
+  const realTeams = include.filter((x) => x.team.id !== 'open' && !x.indiv).length; // a rival who qualified alone runs as an individual
   const nTeams = Math.max(1, meet.nTeams - realTeams);
   const field = makeField(rng, { divKey, nTeams, level, region: c.tier === 'hs' && !meet.big && meet.key !== 'nationals' ? c.region : null, include, clubs: meet.clubs, exclude: include.map((x) => x.team.id).concat(c.tier === 'pro' ? ['nUSA'] : []), ...opts });
   const race = new Race({ course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: out ? [] : [me.id], scoring: scoringFor(c.tier), meetName: meet.name, forecast: meetForecastFor(c, meet) || undefined });
-  return W.applyWarmup(c, applyRaceHurt(c, race));
+  return W.applyWarmup(c, applyRaceHurt(c, RV.tagRace(c, race)));
 }
 
 const WHY_LINE = {
@@ -760,6 +739,7 @@ export function recordMeet(c, race, meet) {
   const tRes = teams.find((t) => t.teamId === myT);
   const entry = { s: c.season, tier: c.tier, year: c.year, week: current(c).week, meet: meet.name, key: meet.key, course: meet.course, dist: race.D, of: res.length, teamPlace: tRes?.place ?? null, teamScore: tRes?.score ?? null, teams: teams.length, win: res[0]?.r.time ?? null };
   const out = { lines: [] };
+  const rvLines = RV.afterRace(c, race, meet); // rivals and the head-to-head
   if (P) {
     entry.place = P.place; entry.time = P.time;
     entry.rating = ratingOf(race, P); // performance rating (js/sim/rating.js)
@@ -797,14 +777,7 @@ export function recordMeet(c, race, meet) {
     c.ath.morale = clamp(c.ath.morale + delta * 0.18, 0.1, 1);
     c.ath.a.iq = clamp(c.ath.a.iq + 0.35 * clamp((c.ath.pot + 4 - c.ath.a.iq) / 25, 0, 1), 1, 99);
     c.ath.fatigue = clamp(c.ath.fatigue + 0.12, 0, 1.6);
-    // rivals
-    for (const rv of c.rivals) {
-      const Rr = race.runners.find((r) => r.ath.id === rv.ath.id);
-      if (!Rr) continue;
-      const h = (c.h2h[rv.ath.id] ||= { w: 0, l: 0 });
-      if (P.place < Rr.place) { h.w++; out.lines.push(`You beat your rival ${fullName(rv.ath)} (${ordinal(Rr.place)}). Head to head: ${h.w}–${h.l}.`); }
-      else { h.l++; out.lines.push(`${fullName(rv.ath)} beat you, finishing ${ordinal(Rr.place)}. Head to head: ${h.w}–${h.l}.`); }
-    }
+    out.lines.push(...rvLines);
     // championships
     if (meet.champ) {
       const label = `${meet.champ} champion`;
@@ -862,6 +835,14 @@ function expectedPlace(c, race) {
 }
 
 // --- seasons -----------------------------------------------------------------
+// The end of a season part (cross country, indoors, outdoors): the honours, in the diary,
+// and the rivals' marks from the races you didn't see.
+function endPart(c) {
+  RV.endPart(c);
+  const part = c.part !== 'track' ? 'xc' : T.isIndoorSeason(c) ? 'indoor' : 'outdoor';
+  const hon = partHonours(c, c.season, part);
+  if (hon.length) note(c, `Honours: ${hon.map((h) => honourText(h)).join('; ')}.`, 'good');
+}
 export function seasonSummary(c) {
   // the cross country season, or (once it has started) the track season
   const rows = c.history.filter((h) => h.s === c.season && !!h.track === (c.part === 'track') && (!h.track || !!h.indoor === T.isIndoorSeason(c)));
@@ -876,15 +857,17 @@ export function endSeason(c) {
   c.ath.injury = 0; // the summer heals
   summerBody(c);
   for (const rv of c.rivals) offseasonGrowth(rv.ath, rng);
-  c.news = [];
-  if (c.tier === 'hs' && c.year === 3) c.news = R.earlyOffers(c);
-  if (c.tier === 'hs' && c.year >= 4) { c.news = R.signingDay(c); return (c.phase = 'recruit'); }
+  const rvNews = RV.yearEnd(c, rng); // rivals stay near your level; some stop
+  c.news = [...rvNews];
+  if (c.tier === 'hs' && c.year === 3) c.news.push(...R.earlyOffers(c));
+  if (c.tier === 'hs' && c.year >= 4) { c.news.push(...R.signingDay(c)); return (c.phase = 'recruit'); }
   if (c.tier === 'college') {
     if (!c.redshirt) c.colSeasons = (c.colSeasons ?? c.year - 1) + 1;
     if (c.colSeasons >= 4) return (c.phase = 'pro-decision');
   }
   if (c.tier === 'pro' && c.ath.age >= 36) return (c.phase = 'retire');
   c.year++; c.season++;
+  c.news.push(...RV.fillNews(c, RV.fillCast(c, rng)));
   // roster turnover
   for (const m of c.mates) { offseasonGrowth(m, rng); m.yr = (m.yr || 1) + 1; }
   if (c.tier !== 'pro') {
@@ -957,14 +940,10 @@ export function goToCollege(c, offer) {
   c.plan.miles = rampTo(c.ath, MILES.college.def, MILES.college);
   const rec = R.ensureRecruit(c);
   rec.signed = p.id; rec.committed = p.id;
-  for (const rv of c.rivals) {
-    let rp = programById(rv.commit);
-    if (!rp || rp.id === p.id) rp = rng.pick(programsFor(c.sex).filter((x) => x.id !== p.id));
-    rv.commit = rp.id;
-    rv.team = programTeam(rp, c.sex);
-  }
+  const rvNews = RV.toCollege(c, p); // where your high school rivals went, and new ones
   note(c, `You signed with ${p.name}. ${offer?.walkOn ? 'A walk-on spot: earn your place.' : scholLabel(sch) + '.'}`, 'good');
   startSeason(c);
+  for (const t of rvNews) note(c, t);
 }
 
 // --- between college seasons: stay, or enter the transfer portal -----------------
@@ -1018,10 +997,10 @@ export function turnPro(c) {
   c.team = teamFromTuple(club, 'p');
   c.mates = makeMates(rng, c, 7);
   c.plan.miles = MILES.pro.def;
-  c.rivals.forEach((rv, i) => { if (i > 0) { rv.ath.nation = ['KEN', 'ETH', 'GBR'][i - 1]; } });
-  for (const rv of c.rivals) rv.team = rv.ath.nation && rv.ath.nation !== 'USA' ? { id: 'n' + rv.ath.nation, name: { KEN: 'Kenya', ETH: 'Ethiopia', GBR: 'Great Britain' }[rv.ath.nation], short: rv.ath.nation, colors: { KEN: ['#c8102e', '#111111'], ETH: ['#078930', '#fcdd09'], GBR: ['#012169', '#ffffff'] }[rv.ath.nation], nation: rv.ath.nation } : myTeamForRace(c);
+  const rvNews = RV.toPro(c); // some college rivals stop; runners from abroad join the cast
   note(c, `You signed a professional contract with ${c.team.name}.`, 'good');
   startSeason(c);
+  for (const t of rvNews) note(c, t);
 }
 
 export function proOffer(c) {
