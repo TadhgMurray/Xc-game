@@ -117,3 +117,5 @@ await import('./career.test.js');
 await import('./track.test.js');
 // track relays: winning times, exchanges and leg splits
 await import('./relay.test.js');
+// track events: the 800 in lanes, the mile, the steeplechase
+await import('./events.test.js');

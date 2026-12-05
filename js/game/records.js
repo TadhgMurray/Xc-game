@@ -4,7 +4,7 @@
 // Kept in localStorage through `store`; no DOM access, so the tests can import it.
 
 import { store, fmtTime } from '../util.js';
-import { DIVISIONS, COURSES, TRACKS, courseById, eventName, raceDistance, xcDist } from '../data/courses.js';
+import { DIVISIONS, COURSES, TRACKS, TRACK_EVENTS, courseById, eventName, raceDistance, xcDist } from '../data/courses.js';
 import { fullName } from '../sim/athlete.js';
 
 const KEY = 'harrier.records';
@@ -38,6 +38,7 @@ export const REAL_RECORDS = [
   { venue: 'stanford', div: 'colW', D: 10000, t: 31 * 60 + 18.07, who: 'Lisa Koll (Iowa State)', what: 'Collegiate record, Stanford Invitational 2010' },
   { venue: 'louis2', div: 'proM', D: 1500, t: 3 * 60 + 26.69, who: 'Asbel Kiprop (Kenya)', what: 'Herculis 2015. Jakob Ingebrigtsen came within 0.04 s of it here in 2024 (3:26.73).' },
   { venue: 'louis2', div: 'proW', D: 1500, t: 3 * 60 + 50.07, who: 'Genzebe Dibaba (Ethiopia)', what: 'World record, Herculis 2015' },
+  { venue: 'louis2', div: 'proW', D: 3001, t: 8 * 60 + 44.32, who: 'Beatrice Chepkoech (Kenya)', what: 'World record, Herculis 2018 (20 July), more than eight seconds under the old record' },
   { venue: 'louis2', div: 'proM', D: 5000, t: 12 * 60 + 35.36, who: 'Joshua Cheptegei (Uganda)', what: 'World record, Herculis 2020' },
   { venue: 'bislett', div: 'proM', D: 1500, t: 3 * 60 + 27.95, who: 'Jakob Ingebrigtsen (Norway)', what: 'European record, Bislett Games 2023. The Dream Mile record is Hicham El Guerrouj\'s 3:44.90 (1997).' },
   { venue: 'bislett', div: 'proW', D: 5000, t: 14 * 60 + 11.15, who: 'Tirunesh Dibaba (Ethiopia)', what: 'World record, Bislett Games 2008' },
@@ -90,7 +91,7 @@ export function recordRace(race, { mode, myTeam = null, now = new Date(), ...opt
   const res = race.results().filter((x) => x.r.time != null && isFinite(x.r.time));
   if (!res.length) return out;
   const book = loadBook();
-  const trk = !!race.course.track, D = race.D, div = race.divKey;
+  const trk = !!race.course.track, D = trk ? race.ev ?? race.D : race.D, div = race.divKey;
   const venue = venueOf(race.course);
   if (venue.startsWith('v:')) book.venues[venue] = { name: race.course.name, place: race.course.place || '', track: trk };
   const ctx = contextOf(race, mode, opts);
@@ -161,7 +162,7 @@ export function distancesFor(venue, div, book = loadBook()) {
   const c = courseById(venue);
   const set = new Set();
   if (c && !c.track) set.add(raceDistance(c, div));
-  if (c?.track) { const tier = DIVISIONS[div].tier; for (const d of { hs: [1600, 3200], college: [1500, 5000, 10000], pro: [1500, 5000, 10000] }[tier]) set.add(d); }
+  if (c?.track) { const tier = DIVISIONS[div].tier; for (const d of TRACK_EVENTS[tier]) set.add(d); }
   for (const k of Object.keys(book.marks)) { const [v, d, D] = k.split('|'); if (v === venue && d === div) set.add(+D); }
   return [...set].sort((a, b) => a - b);
 }

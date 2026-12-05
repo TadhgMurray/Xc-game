@@ -4,12 +4,14 @@ import { $, esc, fmtTime, ordinal, clamp, fmtPace } from '../util.js';
 import { eventName, xcDist } from '../data/courses.js';
 
 // words for a split: laps on the track, kilometres on the country
-const unit = (race) => (race.course.track ? { one: 'lap', mark: 'bell', first: 'the first lap', title: 'Lap splits', tick: (i) => `L${i + 1}`, none: 'No full laps.' } : { one: 'kilometre', mark: 'last kilometre marker', first: '1K', title: 'Kilometre splits', tick: (i) => `${i + 1}K`, none: 'No full kilometres.' });
-export const distLabel = (race) => (race.relay ? race.relay.name : race.course.track ? eventName(race.D) : xcDist(race.D));
+// (a steeplechase can start a few metres short of the line: that sliver isn't a lap)
+const unit = (race) => (race.course.track ? { one: 'lap', mark: 'bell', first: 'the first lap', title: 'Lap splits', tick: (i) => `L${i + 1}`, none: 'No full laps.', drop: race.splitAt?.[0] < 150 ? 1 : 0 } : { one: 'kilometre', mark: 'last kilometre marker', first: '1K', title: 'Kilometre splits', tick: (i) => `${i + 1}K`, none: 'No full kilometres.' });
+export const distLabel = (race) => (race.relay ? race.relay.name : race.course.track ? eventName(race.ev ?? race.D) : xcDist(race.D));
 import { fullName, shortName } from '../sim/athlete.js';
 import { recordRace } from '../game/records.js';
 import { photoGroup, drawPhotoFinish } from '../render/photofinish.js';
 import { showRelayResults } from './relayResults.js';
+import { evMetres } from '../data/events.js';
 
 export function raceReport(race, myTeam) {
   const res = race.results();
@@ -41,8 +43,11 @@ export function raceReport(race, myTeam) {
       if (best < P.place - 3) s += `. You were as high as ${ordinal(best)} at one point`;
     }
     const sp = P.splits.map((t, i) => t - (i ? P.splits[i - 1] : 0));
+    if (U.drop) sp.shift();
     if (sp.length >= 2) { const f = sp[0], l = sp[sp.length - 1]; s += trk ? `. First lap ${f.toFixed(1)}, last lap ${l.toFixed(1)}` : `. First kilometre ${fmtTime(f, 0)}, last full kilometre ${fmtTime(l, 0)}`; if (l < f) s += ', a negative split'; }
     out.push(s + '.');
+    // a steeplechase: what the barriers and the water cost, against the winner
+    if (race.steeple && P.jumps) out.push(`Over the ${P.jumps.n} jumps you lost about ${P.jumps.lost.toFixed(1)} s${P !== W && W.jumps ? `; ${shortName(W.ath)} lost ${W.jumps.lost.toFixed(1)} s` : ''}.`);
   }
   const teams = race.teamScores();
   if (teams.length >= 2) {
@@ -68,7 +73,7 @@ export function showResults(app, race, { mode, myTeam, onContinue, continueLabel
   const W = res[0]?.r;
   const teams = race.teamScores();
   const pu = race.course.country === 'USA' ? 'mi' : 'km';
-  const paceOf = (t) => (race.course.track ? `${((400 * t) / race.D).toFixed(1)}/lap` : fmtPace(race.D / t, pu));
+  const paceOf = (t) => (race.course.track ? `${(((race.lapReal || 400) * t) / evMetres(race.ev ?? race.D)).toFixed(1)}/lap` : fmtPace(race.D / t, pu));
   const focus = P || (myTeam ? res.find((x) => x.r.teamId === myTeam)?.r : null) || W;
   const hero = P ? `
     <div class="res-hero">
@@ -126,7 +131,7 @@ export function showResults(app, race, { mode, myTeam, onContinue, continueLabel
 }
 
 function drawSplits(box, a, b, U) {
-  const split = (r) => r.splits.map((t, i) => t - (i ? r.splits[i - 1] : 0));
+  const split = (r) => r.splits.map((t, i) => t - (i ? r.splits[i - 1] : 0)).slice(U.drop || 0);
   const A = split(a), B = split(b);
   const draw = () => {
     const Wd = box.clientWidth, H = box.clientHeight;

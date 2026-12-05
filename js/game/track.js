@@ -5,12 +5,17 @@
 // the NCAA First Round, the NCAA championships at Hayward; pros: Payton Jordan, the Diamond
 // League and the NYC Grand Prix, the US championships, and the final in Zurich).
 // You pick one event or a double; personal records and season bests are kept per event.
+// Each meet holds the events it really holds (the 2000 m steeple and the 5000 only at high
+// school nationals, the Bowerman Mile at the Pre and the Dream Mile at Bislett); where your
+// event isn't on the programme you run the nearest one (a 1600 runner runs the mile).
 
 import { RNG, clamp, fmtTime, ordinal, hashStr } from '../util.js';
 import { dayFormRoll, fullName } from '../sim/athlete.js';
 import { courseById, TRACK_EVENTS, eventName } from '../data/courses.js';
 import { PRO_CLUBS } from '../data/names.js';
 import { Race } from '../sim/race.js';
+import { runAs, isSteeple, evMetres, MILE, TWO_MILE, SC2000, SC3000 } from '../data/events.js';
+import { eventFit, specialize, hurdling } from '../sim/trackEvents.js';
 import { makeField, BASE_LEVEL, scoringFor, teamPool, teamFromTuple } from './fields.js';
 import { PROGRAMS, programsFor, confMembers, conferenceOf } from './programs.js';
 import { freshness, formLabel } from './training.js';
@@ -38,11 +43,16 @@ export const ncaaRegion = (r) => (WEST.includes(r) ? 'West' : 'East');
 
 // Qualifying standards, in seconds. A time this fast gets you through without the place.
 export const STANDARDS = {
-  state: { hsB: { 1600: 266, 3200: 578 }, hsG: { 1600: 312, 3200: 672 } }, // 4:26 / 9:38, 5:12 / 11:12
-  nats: { hsB: { 1600: 256, 3200: 556 }, hsG: { 1600: 298, 3200: 645 } }, // 4:16 / 9:16, 4:58 / 10:45
-  ncaa: { colM: { 1500: 225, 5000: 845, 10000: 1770 }, colW: { 1500: 260, 5000: 975, 10000: 2030 } }, // about 48th on a First Round list: 3:45 / 14:05 / 29:30, 4:20 / 16:15 / 33:50
-  pro: { proM: { 1500: 216, 5000: 810, 10000: 1690 }, proW: { 1500: 250, 5000: 930, 10000: 1950 } }, // a national-class mark
+  state: { hsB: { 800: 116, 1600: 266, 3200: 578, 5000: 920, [SC2000]: 365 }, hsG: { 800: 136, 1600: 312, 3200: 672, 5000: 1070, [SC2000]: 430 } }, // 1:56 / 4:26 / 9:38, 2:16 / 5:12 / 11:12
+  nats: { hsB: { 800: 113, 1600: 256, 3200: 556, [MILE]: 257.5, [TWO_MILE]: 560, 5000: 890, [SC2000]: 355 }, hsG: { 800: 131, 1600: 298, 3200: 645, [MILE]: 300, [TWO_MILE]: 650, 5000: 1035, [SC2000]: 410 } }, // 1:53 / 4:16 / 9:16, 2:11 / 4:58 / 10:45
+  ncaa: { colM: { 800: 108.5, 1500: 225, [SC3000]: 530, 5000: 845, 10000: 1770 }, colW: { 800: 126, 1500: 260, [SC3000]: 605, 5000: 975, 10000: 2030 } }, // about 48th on a First Round list: 1:48.5 / 3:45 / 8:50 / 14:05 / 29:30, 2:06 / 4:20 / 10:05 / 16:15 / 33:50
+  pro: { proM: { 800: 106, 1500: 216, [MILE]: 233, 3000: 465, [SC3000]: 510, 5000: 810, 10000: 1690 }, proW: { 800: 122, 1500: 250, [MILE]: 270, 3000: 530, [SC3000]: 580, 5000: 930, 10000: 1950 } }, // a national-class mark
 };
+// The events you can pick in the career (the mile, two mile and the pros' mile come from
+// these: you run them where a meet holds them instead).
+export const CAREER_EVENTS = { hs: [800, 1600, 3200, 5000, SC2000], college: [800, 1500, SC3000, 5000, 10000], pro: [800, 1500, 3000, SC3000, 5000, 10000] };
+// the events a meet holds, for your sex (null: an old save's meet, which holds them all)
+export const meetEvents = (meet, sex) => (!meet?.events ? null : Array.isArray(meet.events) ? meet.events : meet.events[sex] || meet.events.M || null);
 const STD_LABEL = { state: 'state', nats: 'nationals', ncaa: 'NCAA First Round', pro: 'national-class' };
 const REF_STD = { hs: 'state', college: 'ncaa', pro: 'pro' };
 
@@ -53,7 +63,9 @@ const UNATTACHED = { id: 'open', name: 'Unattached', short: 'UNA', colors: ['#6b
 export function ensureTrack(c) {
   const t = c.track && typeof c.track === 'object' ? c.track : (c.track = {});
   if (!t.prs || typeof t.prs !== 'object') t.prs = {};
-  const evs = TRACK_EVENTS[c.tier] || TRACK_EVENTS.hs;
+  const evs = CAREER_EVENTS[c.tier] || CAREER_EVENTS.hs;
+  // hurdling, for the steeplechase: saves from before it get the rating their ratings imply
+  if (c.ath && typeof c.ath.hrd !== 'number') c.ath.hrd = hurdling(c.ath);
   t.events = [...new Set((Array.isArray(t.events) ? t.events : []).map(Number).filter((e) => evs.includes(e)))].slice(0, 2);
   if (!t.events.length) { t.events = suggestEvents(c); t.chosen = false; }
   if (t.cur && typeof t.cur !== 'object') t.cur = null;
@@ -62,7 +74,7 @@ export function ensureTrack(c) {
   return t;
 }
 export const inTrack = (c) => c.part === 'track';
-export const eventsFor = (c) => TRACK_EVENTS[c.tier] || TRACK_EVENTS.hs;
+export const eventsFor = (c) => CAREER_EVENTS[c.tier] || CAREER_EVENTS.hs;
 
 export function setEvents(c, evs) {
   const t = ensureTrack(c);
@@ -93,12 +105,29 @@ export function eventOutlook(c, ath = c.ath) {
   const std = STANDARDS[REF_STD[c.tier]][divKey];
   return eventsFor(c).map((ev) => { const t = estimate(c, ev, ath); return { ev, t, std: std[ev], ratio: t / std[ev] }; }).sort((a, b) => a.ratio - b.ratio);
 }
+// What a pick means over the season, in a line (or '')
+export function eventNote(c, ev) {
+  const nats = c.tier === 'hs' && (ev === 5000 || ev === SC2000) ? ' Only nationals holds it; until then you run the 3200.' : '';
+  if (isSteeple(ev)) return `Hurdling ${Math.round(hurdling(c.ath))}/99: every steeple you run makes you smoother over the barriers and the water.${nats}`;
+  if (nats) return nats.trim();
+  if (c.tier === 'hs' && ev === 1600) return 'The mile at nationals.';
+  if (c.tier === 'hs' && ev === 3200) return 'The two mile at nationals.';
+  if (c.tier === 'pro' && ev === 1500 && c.sex === 'M') return 'The Bowerman Mile at the Pre and the Dream Mile at Bislett.';
+  if (c.tier === 'pro' && ev === 3000) return 'Held at the NYC Grand Prix and Herculis; the 5000 everywhere else.';
+  return '';
+}
 export function suggestEvents(c, ath = c.ath) {
   try { return [eventOutlook(c, ath)[0].ev]; } catch { return [eventsFor(c)[0]]; }
 }
 
 // --- the calendar ---------------------------------------------------------------------
 const T = (week) => ({ week, type: 'train' });
+// What each meet holds. High school meets run the 800, 1600 and 3200; outdoor nationals
+// (Nike Outdoor Nationals at Hayward) the 800, mile, two mile, 5000 and 2000 m steeple.
+// College meets run the 800, 1500, steeple, 5000 and 10,000 (not the 10,000 at a home
+// opener). The pros' Diamond League meets each hold their own programme.
+const HS_EV = [800, 1600, 3200], NATS_EV = [800, MILE, TWO_MILE, 5000, SC2000];
+const COL_EV = [800, 1500, SC3000, 5000, 10000], OPEN_EV = [800, 1500, SC3000, 5000];
 const M = (week, meet) => ({ week, type: 'meet', meet: { track: true, double: false, depth: 1, ...meet } });
 
 export function trackSchedule(c) {
@@ -112,19 +141,19 @@ export function trackSchedule(c) {
     const state = HS_STATE[reg];
     return [
       T(1), T(2),
-      M(3, { key: 'topen', name: `${c.team.name} Spring Opener`, course: home, venue: { name: `${c.team.name} track`, place: reg }, n: 10, teams: 3, lvl: -2, local: true, double: true }),
-      M(4, { key: 'tinvite', name: `${host.name} Invitational`, course: home, venue: { name: `${host.name} track`, place: reg }, n: 14, teams: 11, lvl: 1, local: true, double: true }),
+      M(3, { key: 'topen', name: `${c.team.name} Spring Opener`, course: home, venue: { name: `${c.team.name} track`, place: reg }, n: 10, teams: 3, lvl: -2, local: true, double: true, events: HS_EV }),
+      M(4, { key: 'tinvite', name: `${host.name} Invitational`, course: home, venue: { name: `${host.name} track`, place: reg }, n: 14, teams: 11, lvl: 1, local: true, double: true, events: HS_EV }),
       T(5),
       // the national distance meet: the best high school runners in the country fly in
-      M(6, { key: 'tarcadia', name: 'Arcadia Invitational', course: 'arcadia', n: 16, teams: 40, lvl: 8, big: true }),
+      M(6, { key: 'tarcadia', name: 'Arcadia Invitational', course: 'arcadia', n: 16, teams: 40, lvl: 8, big: true, events: HS_EV }),
       T(7),
-      M(8, { key: 'trelays', name: bigName, course: bigId, n: 16, teams: 40, lvl: 8, big: true }),
+      M(8, { key: 'trelays', name: bigName, course: bigId, n: 16, teams: 40, lvl: 8, big: true, events: HS_EV }),
       T(9),
-      M(10, { key: 'tconf', name: 'League championship', course: home, venue: { name: `${host2.name} track`, place: reg }, n: 12, teams: 8, lvl: 1, local: true, double: true, champ: 'League' }),
-      M(11, { key: 'tsect', name: `${reg} sectional`, course: home, venue: { name: `${host2.name} track`, place: reg }, n: 14, teams: 11, lvl: 4, depth: 2, local: true, double: true, champ: 'Sectional', qualify: { top: 4, std: 'state' } }),
-      M(12, { key: 'tstate', name: 'State championship', course: state || home, venue: state ? null : { name: 'State meet stadium', place: reg }, n: 14, teams: 11, lvl: 9, depth: 3, local: true, double: true, champ: 'State', needs: 'tsect', qualify: { top: 3, std: 'nats' } }),
+      M(10, { key: 'tconf', name: 'League championship', course: home, venue: { name: `${host2.name} track`, place: reg }, n: 12, teams: 8, lvl: 1, local: true, double: true, champ: 'League', events: HS_EV }),
+      M(11, { key: 'tsect', name: `${reg} sectional`, course: home, venue: { name: `${host2.name} track`, place: reg }, n: 14, teams: 11, lvl: 4, depth: 2, local: true, double: true, champ: 'Sectional', qualify: { top: 4, std: 'state' }, events: HS_EV }),
+      M(12, { key: 'tstate', name: 'State championship', course: state || home, venue: state ? null : { name: 'State meet stadium', place: reg }, n: 14, teams: 11, lvl: 9, depth: 3, local: true, double: true, champ: 'State', needs: 'tsect', qualify: { top: 3, std: 'nats' }, events: HS_EV }),
       T(13),
-      M(14, { key: 'tnats', name: 'Outdoor Nationals', course: 'hayward', n: 16, teams: 40, lvl: 16, depth: 2, champ: 'National', needs: 'tstate' }),
+      M(14, { key: 'tnats', name: 'Outdoor Nationals', course: 'hayward', n: 16, teams: 40, lvl: 16, depth: 2, champ: 'National', needs: 'tstate', events: NATS_EV }),
     ];
   }
   if (c.tier === 'college') {
@@ -138,40 +167,41 @@ export function trackSchedule(c) {
     const host = PROGRAMS.find((p) => p.id === hostId) || prog;
     const hostVenue = host.short === 'ORE' ? null : { name: `${host.name} track`, place: host.region };
     const R = ncaaRegion(prog.region);
-    const final = { 1500: 12, 5000: 16, 10000: 24 };
+    const final = { 800: 8, 1500: 12, [SC3000]: 12, 5000: 16, 10000: 24 };
     const [earlyId, earlyName] = COL_EARLY(prog.region);
     const [lateId, lateName, lateKey] = COL_LATE(prog.region);
     return [
       T(1), T(2),
-      M(3, { key: 'topen', name: `${prog.name} Spring Opener`, course: home, venue: atHayward ? null : { name: `${prog.name} track`, place: prog.region }, n: 14, teams: 10, lvl: -1, open: true, double: true, pool: 'home' }),
+      M(3, { key: 'topen', name: `${prog.name} Spring Opener`, course: home, venue: atHayward ? null : { name: `${prog.name} track`, place: prog.region }, n: 14, teams: 10, lvl: -1, open: true, double: true, pool: 'home', events: OPEN_EV }),
       T(4),
-      M(5, { key: 'trelays', name: earlyName, course: earlyId, n: 16, teams: 20, lvl: 4, open: true, big: true }),
+      M(5, { key: 'trelays', name: earlyName, course: earlyId, n: 16, teams: 20, lvl: 4, open: true, big: true, events: COL_EV }),
       T(6),
-      M(7, { key: lateKey, name: lateName, course: lateId, n: 16, teams: 20, lvl: 5, open: true, big: true }),
+      M(7, { key: lateKey, name: lateName, course: lateId, n: 16, teams: 20, lvl: 5, open: true, big: true, events: COL_EV }),
       // the fast distance meet: seeded heats on a cool evening, where the season's marks are run
-      M(8, { key: 'tpj', name: 'Payton Jordan Invitational', course: 'stanford', n: 16, teams: 20, lvl: 6, open: true, big: true }),
+      M(8, { key: 'tpj', name: 'Payton Jordan Invitational', course: 'stanford', n: 16, teams: 20, lvl: 6, open: true, big: true, events: COL_EV }),
       T(9),
-      M(10, { key: 'tconf', name: `${conf?.short || 'Conference'} Outdoor Championships`, course: host.short === 'ORE' ? 'hayward' : homeTrack(host.region), venue: hostVenue, n: 14, teams: 12, lvl: 4, depth: 2, double: true, champ: 'Conference', pool: 'conf' }),
+      M(10, { key: 'tconf', name: `${conf?.short || 'Conference'} Outdoor Championships`, course: host.short === 'ORE' ? 'hayward' : homeTrack(host.region), venue: hostVenue, n: 14, teams: 12, lvl: 4, depth: 2, double: true, champ: 'Conference', pool: 'conf', events: COL_EV }),
       T(11),
-      M(12, { key: 'tregional', name: `NCAA ${R} First Round`, course: R === 'West' ? 'hilmer' : 'drake', n: final, teams: 24, lvl: 6, depth: 2, double: true, champ: 'Regional', needs: 'tlist', pool: 'region', qualify: { top: { 1500: 3, 5000: 6, 10000: 12 } } }),
+      M(12, { key: 'tregional', name: `NCAA ${R} First Round`, course: R === 'West' ? 'hilmer' : 'drake', n: final, teams: 24, lvl: 6, depth: 2, double: true, champ: 'Regional', needs: 'tlist', pool: 'region', qualify: { top: { 800: 3, 1500: 3, [SC3000]: 4, 5000: 6, 10000: 12 } }, events: COL_EV }),
       T(13),
-      M(14, { key: 'tncaa', name: 'NCAA Outdoor Championships', course: 'hayward', n: final, teams: 24, lvl: 9, depth: 2, double: true, champ: 'NCAA', needs: 'tregional', pool: 'best' }),
+      M(14, { key: 'tncaa', name: 'NCAA Outdoor Championships', course: 'hayward', n: final, teams: 24, lvl: 9, depth: 2, double: true, champ: 'NCAA', needs: 'tregional', pool: 'best', events: COL_EV }),
     ];
   }
   return [
     T(1),
-    M(2, { key: 'tpj', name: 'Payton Jordan Invitational', course: 'stanford', n: 16, teams: 4, lvl: 0, clubs: true }),
+    M(2, { key: 'tpj', name: 'Payton Jordan Invitational', course: 'stanford', n: 16, teams: 4, lvl: 0, clubs: true, events: COL_EV }),
     T(3),
-    M(4, { key: 'tpre', name: 'Prefontaine Classic', course: 'hayward', n: 14, teams: 14, lvl: 1, depth: 2, big: true, intl: true }),
-    M(5, { key: 'tbislett', name: 'Bislett Games', course: 'bislett', n: 14, teams: 14, lvl: 1, depth: 2, big: true, intl: true }),
+    // the Pre's men run the Bowerman Mile and Bislett's the Dream Mile; the women a 1500
+    M(4, { key: 'tpre', name: 'Prefontaine Classic', course: 'hayward', n: 14, teams: 14, lvl: 1, depth: 2, big: true, intl: true, events: { M: [800, MILE, SC3000, 5000], F: [800, 1500, SC3000, 5000] } }),
+    M(5, { key: 'tbislett', name: 'Bislett Games', course: 'bislett', n: 14, teams: 14, lvl: 1, depth: 2, big: true, intl: true, events: { M: [800, MILE, SC3000, 5000], F: [800, 1500, SC3000, 5000] } }),
     T(6),
-    M(7, { key: 'tnyc', name: 'NYC Grand Prix', course: 'icahn', n: 14, teams: 12, lvl: 0, depth: 2, big: true, intl: true }),
+    M(7, { key: 'tnyc', name: 'NYC Grand Prix', course: 'icahn', n: 14, teams: 12, lvl: 0, depth: 2, big: true, intl: true, events: [800, 1500, 3000, SC3000, 5000] }),
     T(8),
-    M(9, { key: 'tusa', name: 'US Championships', course: 'drake', n: 14, teams: 3, lvl: 2, depth: 2, clubs: true, champ: 'National', qualify: { top: 3 } }),
+    M(9, { key: 'tusa', name: 'US Championships', course: 'drake', n: 14, teams: 3, lvl: 2, depth: 2, clubs: true, champ: 'National', qualify: { top: 3 }, events: COL_EV }),
     T(10),
-    M(11, { key: 'tmonaco', name: 'Herculis', course: 'louis2', n: 14, teams: 14, lvl: 2, depth: 2, big: true, intl: true }),
+    M(11, { key: 'tmonaco', name: 'Herculis', course: 'louis2', n: 14, teams: 14, lvl: 2, depth: 2, big: true, intl: true, events: [800, 1500, 3000, SC3000, 5000] }),
     T(12),
-    M(13, { key: 'tzurich', name: 'Weltklasse Zürich', course: 'letzigrund', n: 12, teams: 12, lvl: 2, depth: 2, big: true, intl: true, champ: 'Diamond League' }),
+    M(13, { key: 'tzurich', name: 'Weltklasse Zürich', course: 'letzigrund', n: 12, teams: 12, lvl: 2, depth: 2, big: true, intl: true, champ: 'Diamond League', events: [800, 1500, SC3000, 5000] }),
   ];
 }
 
@@ -182,7 +212,7 @@ export function venueCourse(meet) {
   return { ...base, name: meet.venue.name, place: meet.venue.place || base.place, blurb: '', meets: '', stands: meet.local ? [[315.6, 400, 12, 5, 'bleach']] : (base.stands || []).slice(0, 1), theme: { ...base.theme, crowd: Math.min(0.7, base.theme?.crowd ?? 0.7) } };
 }
 export const venueName = (meet) => meet.venue?.name || courseById(meet.course)?.name || '';
-const fieldSize = (meet, ev) => (typeof meet.n === 'object' ? meet.n[ev] ?? 14 : ev >= 10000 ? Math.min(24, Math.round(meet.n * 1.5)) : meet.n);
+const fieldSize = (meet, ev) => (typeof meet.n === 'object' ? meet.n[ev] ?? 14 : ev === 800 ? Math.min(8, meet.n) : isSteeple(ev) ? Math.min(14, meet.n) : ev >= 10000 ? Math.min(24, Math.round(meet.n * 1.5)) : meet.n);
 
 export function canStartTrack(c) { return c.part !== 'track' && !c.phase && c.wi >= (c.sched?.length ?? 0); }
 
@@ -211,11 +241,15 @@ export function trackEntry(c, meet, { injured = c.weekInjured ?? c.ath.injury > 
   const t = ensureTrack(c);
   if (injured) return { runs: false, why: c.weekOut === 'resting' ? 'resting' : 'injured', events: [] };
   if (c.tier === 'college' && c.redshirt && !meet.open) return { runs: false, why: 'redshirt', events: [] };
+  // your events as this meet holds them (qualifying goes by the event you chose)
   let evs = [...t.events];
   if (meet.needs) evs = evs.filter((ev) => c.qual[meet.needs + ':' + ev]);
-  if (!meet.double) evs = evs.slice(0, 1);
-  if (!evs.length) return { runs: false, why: 'dnq', events: [] };
-  return { runs: true, events: evs.sort(evOrder), unattached: c.tier === 'college' && !!c.redshirt };
+  const offered = meetEvents(meet, c.sex), from = {};
+  let run = [];
+  for (const ev of evs) { const x = runAs(ev, offered); if (x == null) continue; if (!from[x]) run.push(x); (from[x] ||= []).push(ev); }
+  if (!meet.double) run = run.slice(0, 1);
+  if (!run.length) return { runs: false, why: evs.length ? 'none' : 'dnq', events: [] };
+  return { runs: true, events: run.sort(evOrder), from, unattached: c.tier === 'college' && !!c.redshirt };
 }
 
 export function meetInProgress(c, meet = K.current(c)?.meet) {
@@ -226,7 +260,7 @@ export function beginMeet(c, meet) {
   const t = ensureTrack(c);
   const en = trackEntry(c, meet);
   const rng = new RNG(c.seed + c.season * 1013 + c.wi * 37 + 11);
-  t.cur = { s: c.season, wi: c.wi, key: meet.key, events: en.events, why: en.why || null, unattached: !!en.unattached, done: {}, dayForm: dayFormRoll(rng, c.ath) + ((c.ath.morale ?? 0.6) - 0.6) * 0.01 };
+  t.cur = { s: c.season, wi: c.wi, key: meet.key, events: en.events, from: en.from || null, why: en.why || null, unattached: !!en.unattached, done: {}, dayForm: dayFormRoll(rng, c.ath) + ((c.ath.morale ?? 0.6) - 0.6) * 0.01 };
   return t.cur;
 }
 // the next race you have at this meet, or null when you're done (or not racing)
@@ -242,9 +276,12 @@ function rivalTeam(c, rv) {
   const clubs = PRO_CLUBS.map((t) => teamFromTuple(t, 'p')).filter((t) => t.id !== c.team.id);
   return clubs[hashStr(rv.ath.id) % clubs.length];
 }
-// a rival's best event, from their ratings (cheap: no time trial)
+// a rival's best event, from their ratings (cheap: no time trial): speed makes an 800
+// runner, a good hurdler with an engine a steepler
 function rivalEvent(c, ath) {
   const lean = (ath.a.spd + ath.a.kck) / 2 - ath.a.end;
+  if (lean > 4) return 800;
+  if (hurdling(ath) >= 64 && lean < -2) return c.tier === 'hs' ? SC2000 : SC3000;
   if (c.tier === 'hs') return lean > -5 ? 1600 : 3200;
   return lean > -3 ? 1500 : lean < -9 ? 10000 : 5000;
 }
@@ -259,7 +296,7 @@ function rivalsAt(c, meet, ev, events) {
     if (c.tier === 'college' && meet.pool === 'conf' && rv.team.conf !== c.team.conf) continue;
     if (c.tier === 'college' && meet.pool === 'region' && ncaaRegion(rv.team.region) !== ncaaRegion(c.team.region)) continue;
     if (c.tier === 'pro' && meet.clubs && team.nation && team.nation !== 'USA') continue;
-    const best = rivalEvent(c, rv.ath);
+    const best = runAs(rivalEvent(c, rv.ath), meetEvents(meet, c.sex));
     const pick = events.includes(best) ? best : events[0];
     if (pick === ev) out.push({ ath: rv.ath, team });
   }
@@ -300,7 +337,9 @@ export function buildTrackRace(c, meet, ev) {
     if (meet.pool === 'best') opts.best = !!opts.strength;
   }
   const f = makeField(rng, opts);
-  const picked = f.entrants.map((e) => ({ e, k: e.ath.a.end + rng.normal(0, 1.5) })).sort((a, b) => b.k - a.k).slice(0, need).map((x) => x.e);
+  // the event's specialists: speed for an 800, hurdling for a steeple
+  const picked = f.entrants.map((e) => ({ e, k: eventFit(e.ath, ev) + rng.normal(0, 1.5) })).sort((a, b) => b.k - a.k).slice(0, need).map((x) => x.e);
+  for (const e of picked) specialize(e.ath, ev, rng, tier);
   const entrants = [], teams = {};
   for (const inc of include) { teams[inc.team.id] = inc.team; for (const ath of inc.athletes) entrants.push({ ath, teamId: inc.team.id, ...(inc.extra?.[ath.id] || {}) }); }
   for (const e of picked) { teams[e.teamId] = f.teams[e.teamId]; entrants.push(e); }
@@ -320,16 +359,17 @@ const WHY_LINE = {
   resting: 'You sat the meet out, resting a niggle.',
   redshirt: 'Redshirt year: you trained through the championship meets.',
   dnq: 'You did not qualify in your events.',
+  none: 'This meet doesn\'t hold your event.',
 };
 
 export function recordTrackRace(c, race, meet, ev) {
   const t = ensureTrack(c);
   const cur = meetInProgress(c, meet) || beginMeet(c, meet);
-  ev = ev ?? race.D;
+  ev = ev ?? race.ev ?? race.D;
   const P = race.runners.find((r) => r.ath.id === 'me');
   const res = race.results();
   const wk = K.current(c)?.week ?? 0;
-  const entry = { s: c.season, tier: c.tier, year: c.year, week: wk, meet: meet.name, key: meet.key, course: meet.course, venue: venueName(meet), dist: race.D, event: ev, track: true, of: res.length, win: res[0]?.r.time ?? null, teamPlace: null, teams: 0 };
+  const entry = { s: c.season, tier: c.tier, year: c.year, week: wk, meet: meet.name, key: meet.key, course: meet.course, venue: venueName(meet), dist: Math.round(evMetres(ev)), event: ev, track: true, of: res.length, win: res[0]?.r.time ?? null, teamPlace: null, teams: 0 };
   const out = { lines: [], ev };
   if (P && P.time) {
     entry.place = P.place; entry.time = P.time;
@@ -359,6 +399,8 @@ export function recordTrackRace(c, race, meet, ev) {
     c.ath.morale = clamp(c.ath.morale + clamp((exp - P.place) / Math.max(4, exp), -0.6, 0.6) * 0.15, 0.1, 1);
     c.ath.a.iq = clamp(c.ath.a.iq + 0.2 * clamp((c.ath.pot + 4 - c.ath.a.iq) / 25, 0, 1), 1, 99);
     c.ath.fatigue = clamp(c.ath.fatigue + 0.08, 0, 1.6);
+    // every steeple teaches you something about barriers and the water
+    if (isSteeple(ev)) { const h = hurdling(c.ath); c.ath.hrd = Math.round(clamp(h + 2 * (1 - h / 100), 1, 95) * 10) / 10; }
     for (const rv of c.rivals) {
       const Rr = race.runners.find((r) => r.ath.id === rv.ath.id);
       if (!Rr || !Rr.time) continue;
@@ -417,10 +459,12 @@ export function finishTrackMeet(c, meet) {
     const nextM = c.sched.find((x) => x.type === 'meet' && x.meet.needs === meet.key)?.meet;
     for (const ev of cur.events) {
       const d = cur.done[ev];
-      const top = typeof meet.qualify.top === 'object' ? meet.qualify.top[ev] : meet.qualify.top;
+      const top = (typeof meet.qualify.top === 'object' ? meet.qualify.top[ev] : meet.qualify.top) ?? 3;
       const std = meet.qualify.std ? STANDARDS[meet.qualify.std]?.[divKey]?.[ev] : null;
       const how = d?.place && d.place <= top ? 'place' : d?.time && std && d.time <= std ? 'time' : null;
-      c.qual[`${meet.key}:${ev}`] = !!how; c.qual[`${meet.key}:${ev}How`] = how;
+      // qualifying counts for the event you chose: a 5000 runner who ran the 3200 at state
+      // runs the 5000 at nationals
+      for (const ch of new Set([ev, ...(cur.from?.[ev] || [])])) { c.qual[`${meet.key}:${ch}`] = !!how; c.qual[`${meet.key}:${ch}How`] = how; }
       any ||= !!how;
       if (!d?.place) continue;
       if (nextM) out.lines.push(how === 'place' ? `${eventName(ev)}: ${ordinal(d.place)}, in the top ${top}. You're through to the ${nextM.name}.` : how === 'time' ? `${eventName(ev)}: ${ordinal(d.place)}, but ${fmtMark(d.time)} beats the ${STD_LABEL[meet.qualify.std]} standard (${fmtMark(std)}). You're through to the ${nextM.name}.` : `${eventName(ev)}: ${ordinal(d.place)}. Not enough for the ${nextM.name} (top ${top}${std ? ` or ${fmtMark(std)}` : ''}).`);

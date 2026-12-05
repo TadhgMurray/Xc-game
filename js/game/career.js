@@ -727,7 +727,7 @@ const WHY_LINE = {
 };
 
 export function recordMeet(c, race, meet) {
-  if (meet.track) { const out = T.recordTrackRace(c, race, meet, race.D); out.lines.push(...T.finishTrackMeet(c, meet).lines); return out; }
+  if (meet.track) { const out = T.recordTrackRace(c, race, meet, race.ev ?? race.D); out.lines.push(...T.finishTrackMeet(c, meet).lines); return out; }
   const P = race.runners.find((r) => r.ath.id === 'me');
   const res = race.results();
   const teams = race.teamScores();
