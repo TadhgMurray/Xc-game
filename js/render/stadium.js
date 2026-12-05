@@ -6,11 +6,13 @@
 //   open    uncovered tiered seating
 //   bleach  low aluminium bleachers
 //   berm    a grass bank with people sitting on it
+//   arena   indoor seating: steep rows close to the rail under the roof
 // Anywhere without a stand there is a fence, with the venue's backdrop beyond. Every track
 // has the padded wall with ad boards round the outside of the apron; `theme.lights` adds
 // floodlight masts and `theme.board` puts the scoreboard at that lap position.
 
 import { RNG, mix, shade, fmtTime } from '../util.js';
+import { ovalOf, lapOf, acrossOn } from '../data/oval.js';
 
 export const LAP = 400;
 const TAU = Math.PI * 2;
@@ -20,18 +22,20 @@ export const ADS = ['#1d3f8a', '#c8102e', '#f2f2f2', '#14532d', '#111111', '#f2c
 
 export const standKind = (st) => (st ? st[4] || (st[3] >= 16 ? 'grand' : 'open') : 'none');
 export function standAt(course, p) {
-  p = ((p % LAP) + LAP) % LAP;
+  const L = lapOf(course);
+  p = ((p % L) + L) % L;
   return (course.stands || []).find(([p0, p1]) => p >= p0 && p < p1) || null;
 }
 // The point across the infield from lap position p, seen from the side camera: the far
 // straight runs the other way, so it is the mirror image (home 315.6–400 faces back 200–115.6).
-export const across = (p) => (((515.6 - p) % LAP) + LAP) % LAP;
+// An indoor oval passes its course for its own bends and straights.
+export const across = (p, course) => (course?.oval ? acrossOn(ovalOf(course), p) : (((515.6 - p) % LAP) + LAP) % LAP);
 
-// Floodlight masts and the scoreboard, by lap position.
+// Floodlight masts and the scoreboard, by lap position. Indoors the lights are in the roof.
 export function trackProps(course) {
-  const th = course.theme || {}, out = [];
-  if (th.lights) for (const p of [8, 108, 208, 308]) out.push({ k: 'mast', p });
-  out.push({ k: 'board', p: th.board ?? 258 });
+  const th = course.theme || {}, out = [], f = lapOf(course) / LAP;
+  if (th.lights && !course.indoor) for (const p of [8, 108, 208, 308]) out.push({ k: 'mast', p: p * f });
+  out.push({ k: 'board', p: th.board ?? 258 * f });
   return out;
 }
 
@@ -111,6 +115,17 @@ export function makeStandTile(canvasFn, w, h, kind, theme, seed) {
       }
       break;
     }
+    case 'arena': {
+      // indoor seating: steep rows right down to the rail, a balcony front halfway up, and
+      // the dark back wall of the hall above the last row
+      const top = h * 0.14;
+      x.fillStyle = '#23262c'; x.fillRect(0, top - 6, w, h - top + 6);
+      crowdRows(top, h - wallH, 0.86, false, '#3c3f47');
+      x.fillStyle = '#5a5e66'; x.fillRect(0, top + (h - top) * 0.46, w, 4); // the balcony front
+      x.fillStyle = '#8b9098'; x.fillRect(0, top - 6, w, 2); // the rail along the top
+      for (let sx = 90; sx < w; sx += 260) { x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(sx, top, 10, h - top - wallH); } // aisles
+      break;
+    }
     default: {
       // no stand: a chain-link fence along the back of the apron
       const top = h - wallH - h * 0.12;
@@ -158,7 +173,7 @@ export function drawBoard(ctx, x0, y0, x1, y1, legY, info, col) {
 // What the scoreboard shows: the race clock, and laps to go for the leader.
 export function boardInfo(race) {
   const L = race.leader || race.runners?.[0];
-  const left = L ? Math.max(0, Math.ceil((race.D - L.s) / LAP - 1e-6)) : 0;
+  const left = L ? Math.max(0, Math.ceil((race.D - L.s) / lapOf(race.course) - 1e-6)) : 0;
   return { clock: fmtTime(race.t, 0), line: race.done ? 'FINAL' : left <= 1 ? (left ? 'BELL' : 'FINISH') : `${left} LAPS` };
 }
 
@@ -180,4 +195,42 @@ export function makeChasePatterns() {
       }
     }),
   };
+}
+
+// ------------------------------------------------------------------ indoors
+// The roof of an indoor arena seen across the infield from the side camera: the dark
+// underside of the roof, a barrel vault's ribs or a flat roof's beams, steel trusses
+// running the length of the hall and banks of lights hanging from them. It scrolls with
+// the camera at `scroll` px; `y1` is where the far stand's back wall meets the roof.
+export function drawArenaRoof(ctx, W, y1, scroll, roof = 'flat') {
+  const g = ctx.createLinearGradient(0, 0, 0, y1);
+  g.addColorStop(0, '#101216'); g.addColorStop(1, '#2a2d33');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, y1 + 2);
+  const span = 150, x0 = -((scroll % span) + span) % span - span;
+  // ribs or beams across the roof
+  ctx.strokeStyle = '#3a3e46'; ctx.lineWidth = 3;
+  for (let x = x0; x < W + span; x += span) {
+    ctx.beginPath();
+    if (roof === 'barrel') { ctx.moveTo(x - 30, y1); ctx.quadraticCurveTo(x + 10, y1 * 0.25, x + 60, 0); }
+    else { ctx.moveTo(x, y1 * 0.9); ctx.lineTo(x + 40, 0); }
+    ctx.stroke();
+  }
+  // two trusses along the hall: top and bottom chords with a zigzag web
+  for (const [ty, th] of [[y1 * 0.22, Math.max(6, y1 * 0.06)], [y1 * 0.55, Math.max(8, y1 * 0.08)]]) {
+    ctx.strokeStyle = '#555a63'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, ty); ctx.lineTo(W, ty); ctx.moveTo(0, ty + th); ctx.lineTo(W, ty + th); ctx.stroke();
+    ctx.lineWidth = 1; ctx.beginPath();
+    const st = th * 1.2, xs = -((scroll * 1.0) % (2 * st)) - 2 * st;
+    for (let x = xs; x < W + st; x += 2 * st) { ctx.moveTo(x, ty + th); ctx.lineTo(x + st, ty); ctx.lineTo(x + 2 * st, ty + th); }
+    ctx.stroke();
+    // lights hung under the truss: a housing and a bright face, with a soft glow below
+    for (let x = x0 + span / 2; x < W + span; x += span) {
+      const lw = Math.max(14, th * 2.4), lh = Math.max(4, th * 0.55), ly = ty + th + 3;
+      const glow = ctx.createRadialGradient(x, ly + lh, 1, x, ly + lh, lw * 2.2);
+      glow.addColorStop(0, 'rgba(255,248,224,0.35)'); glow.addColorStop(1, 'rgba(255,248,224,0)');
+      ctx.fillStyle = glow; ctx.fillRect(x - lw * 2.2, ly, lw * 4.4, lw * 2.4);
+      ctx.fillStyle = '#4a4e56'; ctx.fillRect(x - lw / 2, ly, lw, lh);
+      ctx.fillStyle = '#fff8e0'; ctx.fillRect(x - lw / 2 + 2, ly + lh - 2, lw - 4, 2);
+    }
+  }
 }

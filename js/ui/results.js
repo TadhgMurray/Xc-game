@@ -78,7 +78,7 @@ export function showResults(app, race, { mode, myTeam, onContinue, continueLabel
   const W = res[0]?.r;
   const teams = race.teamScores();
   const pu = race.course.country === 'USA' ? 'mi' : 'km';
-  const paceOf = (t) => (race.course.track ? `${((400 * t) / race.D).toFixed(1)}/lap` : fmtPace(race.D / t, pu));
+  const paceOf = (t) => (race.course.track ? `${(((race.course.lap || 400) * t) / race.D).toFixed(1)}/lap` : fmtPace(race.D / t, pu));
   const focus = P || (myTeam ? res.find((x) => x.r.teamId === myTeam)?.r : null) || W;
   // performance ratings: every finisher's time with the course and the day taken out
   let rr = null; try { rr = race._ratings || (race._ratings = rateRace(race)); } catch (e) { console.warn('ratings', e); }

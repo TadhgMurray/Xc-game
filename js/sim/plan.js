@@ -8,6 +8,7 @@
 
 import { clamp, RNG, hashStr } from '../util.js';
 import { coursePath, pointAt } from '../render/overview.js';
+import { ovalOf, ovalPoint } from '../data/oval.js';
 
 const TAU = Math.PI * 2;
 const AMP = { woods: 3.6, dirt: 2.4, mud: 2.6, gravel: 2, sand: 1.5, grass: 0, paved: 0, track: 0 };
@@ -65,6 +66,11 @@ export function buildPlan(course, tr) {
       rx[p] = (bx[j] + (bx[q] - bx[j]) * f) * (lap / Ltot); ry[p] = (by[j] + (by[q] - by[j]) * f) * (lap / Ltot);
     }
     bx = rx; by = ry;
+  }
+  // an indoor oval is laid out exactly: straights and bends of its own measure
+  if (course.oval) {
+    const g = ovalOf(course), O = { r: g.R, cx0: -g.str / 2, cx1: g.str / 2, cy: 0, bend: g.bend, str: g.str, lap: g.lap };
+    for (let p = 0; p < n; p++) { const [x, y] = ovalPoint(O, p); bx[p] = x; by[p] = -y; }
   }
   for (const f of course.features || []) if (f.type === 'bridge') for (let p = Math.floor(f.at - f.len); p < f.at + f.len; p++) ampRaw[((p % lap) + lap) % lap | 0] = 0;
   // blur the bend amplitude so trails ease in and out of their wiggles

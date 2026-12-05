@@ -28,6 +28,7 @@ import { Track, gradeFactor } from './race.js';
 import { buildPlan } from './plan.js';
 import { physiology } from './athlete.js';
 import { courseById, DIVISIONS, eventName } from '../data/courses.js';
+import { altitudeCS } from '../data/oval.js';
 import { clamp, lerp, smooth, fmtTime } from '../util.js';
 
 // a race starts warm above this; below it, temperature costs nothing (as in Track)
@@ -109,7 +110,24 @@ function work(p, x, { noGrade, noMud, noObst, noLine, noGround, mud = null, heat
   for (let i = 0; i < p.D; i++) {
     E += (noGrade ? 1 : gradeFactor(p.g[i], upK, downK)) * (noGround ? g0 : p.ground[i]) * (noMud ? 1 : 1 + M[i] * mudK) * (noObst ? 1 : p.obst[i]) * (noLine ? 1 : p.line[i]) * (wind ? wind[i] : 1);
   }
-  return E * heat;
+  return E * heat * venueOf(p);
+}
+
+// Indoors the race costs more than the metres show: tight turns, crowded racing on a 200 m
+// lap and, at Albuquerque, thin air. The factor is what the engine measures for the same
+// fields against a 400 m track (banked about 1.1% slower, flat about 1.7%; altitude costs
+// more the longer the race), so an indoor time rates like the outdoor time it equals.
+const ALT_W = [[1609, 0.06], [3000, 0.38], [5000, 0.54]];
+function venueOf(p) {
+  if (p.venue != null) return p.venue;
+  const c = p.course;
+  p.venue = 1;
+  if (!c.indoor) return 1;
+  const raw = work(p, refX()) / (stdPerM(p.D) * p.D);
+  const D = p.D, i = ALT_W.findIndex(([d]) => d >= D);
+  const w = i === 0 ? ALT_W[0][1] : i < 0 ? ALT_W[ALT_W.length - 1][1] : lerp(ALT_W[i - 1][1], ALT_W[i][1], (D - ALT_W[i - 1][0]) / (ALT_W[i][0] - ALT_W[i - 1][0]));
+  const T = 1 + ((c.oval?.bank ?? 0) >= 5 ? 0.011 : 0.017) + (1 - altitudeCS(c.alt)) * w;
+  return (p.venue = T / raw);
 }
 
 // the standard track's work per metre (the kerb line on the bends included)

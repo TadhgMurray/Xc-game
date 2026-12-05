@@ -167,10 +167,10 @@ test('track: a pro summer season, and the generic meet calls work on a track', (
 });
 
 test('track: the big meets are in their real stadiums', () => {
-  assert.equal(TRACKS.length, 11);
+  assert.equal(TRACKS.filter((t) => !t.indoor).length, 11);
   for (const t of TRACKS) {
     assert.ok(t.track && courseById(t.id) === t, `${t.id} is a track and its id is its own`);
-    assert.ok(t.stands.every((s) => s.length === 5 && s[0] < s[1] && s[0] >= 0 && s[1] <= 400 && ['grand', 'open', 'bleach', 'berm'].includes(s[4])), `${t.id} stands`);
+    assert.ok(t.stands.every((s) => s.length === 5 && s[0] < s[1] && s[0] >= 0 && s[1] <= (t.lap || 400) && ['grand', 'open', 'bleach', 'berm', 'arena'].includes(s[4])), `${t.id} stands`);
   }
   // high school: Arcadia for everyone, the Penn Relays in the Northeast
   const ne = make({ region: 'Northeast', school: HS_TEAMS.Northeast[0] });

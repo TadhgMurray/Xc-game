@@ -119,3 +119,5 @@ await import('./track.test.js');
 await import('./relay.test.js');
 // course ratings and performance ratings
 await import('./rating.test.js');
+// the winter indoor season: 200 m ovals, venues, relays on six lanes, the career season
+await import('./indoor.test.js');

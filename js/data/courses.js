@@ -3,6 +3,8 @@
 // Races longer than a lap run extra laps; shorter ones start part-way round so
 // every race finishes in the same chute.
 
+import { INDOOR_TRACKS, INDOOR_NAMES } from './indoor.js';
+
 export const TERRAIN = {
   grass: { label: 'Grass', cost: 1.0, mudBase: 0.35 },
   dirt: { label: 'Dirt trail', cost: 0.99, mudBase: 0.5 },
@@ -267,7 +269,7 @@ export function xcDist(D) {
   if (Math.abs(mi - r) < 0.001) return `${r} mi`;
   return `${(D / 1000).toFixed(2)} km`;
 }
-export const eventName = (d) => ({ 1500: '1500 m', 1600: '1600 m', 3000: '3000 m', 3200: '3200 m', 5000: '5000 m', 10000: '10,000 m' }[d] || `${d} m`);
+export const eventName = (d) => ({ 1500: '1500 m', 1600: '1600 m', 3000: '3000 m', 3200: '3200 m', 5000: '5000 m', 10000: '10,000 m' }[d] || INDOOR_NAMES[d] || `${d} m`);
 
 // The stadiums. stands: [p0, p1, depth, height, kind] in lap metres (0 is the finish, at the
 // end of the home straight, 315.6–400; turn one 0–115.6, back straight 115.6–200, turn two
@@ -375,6 +377,9 @@ export const TRACKS = [
     theme: { sky: ['#7fa5cf', '#e6e0d0'], sun: [0.4, 0.28, '#fff1d0'], backdrop: 'citysmall', back: '#98a296', trees: 'poplar', grass: '#4f8a3c', rough: '#4a7f37', dirt: '#6d5846', crowd: 2.2, lights: true, board: 258 },
   },
 ];
+
+// the indoor 200 m venues (indoor.js) are tracks too
+TRACKS.push(...INDOOR_TRACKS);
 
 export const courseById = (id) => COURSES.find((c) => c.id === id) || TRACKS.find((c) => c.id === id);
 

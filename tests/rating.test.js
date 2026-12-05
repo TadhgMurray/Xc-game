@@ -27,7 +27,11 @@ test('ratings: course factors come from the cost model and make sense', () => {
   const k = (id) => RT.courseRating(id, 5000).k;
   // a track is the reference; the Belgrade lawns are fast; Van Cortlandt's hills and the
   // English National's mud are not
-  for (const t of TRACKS) assert.ok(Math.abs(RT.courseRating(t, 5000).k - 1) < 0.005, t.id);
+  for (const t of TRACKS.filter((t) => !t.indoor)) assert.ok(Math.abs(RT.courseRating(t, 5000).k - 1) < 0.005, t.id);
+  // indoors is slower: about 1% on a banked 200 m, more at Albuquerque's altitude, more the longer the race
+  const ki = (id, D) => RT.courseRating(id, D).k;
+  assert.ok(ki('armory', 3000) > 1.008 && ki('armory', 3000) < 1.015);
+  assert.ok(ki('abq', 5000) > ki('abq', 1609) + 0.01 && ki('abq', 5000) > ki('armory', 5000) + 0.01);
   assert.ok(k('balboa') < k('vcp') && k('lavern') < k('holmdel'));
   assert.ok(k('parliament') > 1.08 && k('moesgaard') > 1.1);
   assert.ok(k('belgrade') < 1.01);

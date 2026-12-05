@@ -9,6 +9,10 @@
 // runs the first bend in lanes; the DMR and 4×1600 start on a waterfall line. Outgoing
 // runners on the later exchanges line up across the zone in the order their teams come
 // through, the leaders on the inside.
+//
+// Indoors, on a 200 m oval with six lanes: the 4×400 is a three-turn stagger too (the
+// first lap and the first bend of the second lap in lanes, then the break), and the 4×800
+// and the DMR start on a waterfall line. The lane widths are the track's own.
 
 import { Race } from './race.js';
 import { physiology, dayFormRoll, makeAthlete, shortName } from './athlete.js';
@@ -17,6 +21,7 @@ import { clamp, fmtTime, ordinal, RNG } from '../util.js';
 const fmtFin = (t) => fmtTime(Math.ceil(t * 100 - 1e-6) / 100, 2);
 import { DIVISIONS } from '../data/courses.js';
 import { makeField, BASE_LEVEL } from '../game/fields.js';
+import { ovalOf } from '../data/oval.js';
 
 export const RELAYS = {
   '4x400': { key: '4x400', name: '4×400 m', short: '4×400', legs: [400, 400, 400, 400], lanesTo: 515.6 }, // in lanes through leg 1 and the first bend of leg 2
@@ -25,6 +30,17 @@ export const RELAYS = {
   '4x1600': { key: '4x1600', name: '4×1600 m', short: '4×1600', legs: [1600, 1600, 1600, 1600], lanesTo: 0 },
 };
 export const RELAY_EVENTS = { hs: ['4x400', '4x800', '4x1600'], college: ['4x400', '4x800', 'dmr'], pro: ['4x400', '4x800', 'dmr'] };
+// indoors: high schools run the 4×800, DMR and 4×400 (as at New Balance Nationals); the
+// NCAA championships hold the DMR and the 4×400
+export const INDOOR_RELAY_EVENTS = { hs: ['4x400', '4x800', 'dmr'], college: ['4x400', 'dmr'], pro: ['4x400', '4x800', 'dmr'] };
+export const relayEventsFor = (tier, course) => (course?.indoor ? INDOOR_RELAY_EVENTS : RELAY_EVENTS)[tier];
+// how far a relay runs in lanes on this track: outdoors as RELAYS says, indoors the 4×400
+// alone, through three turns (a lap and a bend)
+export function lanesToOn(k, course) {
+  if (!course?.oval) return RELAYS[k].lanesTo;
+  const g = ovalOf(course);
+  return k === '4x400' ? g.lap + g.bend : 0;
+}
 export const isRelay = (k) => !!RELAYS[k];
 export const relayName = (k) => RELAYS[k]?.name || k;
 export const relayShort = (k) => RELAYS[k]?.short || k;
@@ -130,10 +146,13 @@ export function makeRelayRace({ course, divKey, relay, nTeams, level, mates = le
 // Quick race: the field's strength over the level's base (the relay times in the README are
 // for the championship field), and how many teams run in the section.
 export const RELAY_FIELDS = { dual: { lvl: 0, lanes: 4, open: 4 }, inv: { lvl: 3, lanes: 8, open: 10 }, champ: { lvl: 6, lanes: 8, open: 12 } };
-export const relayTeamCount = (k, field) => (RELAYS[k].lanesTo ? RELAY_FIELDS[field]?.lanes : RELAY_FIELDS[field]?.open) || 8;
+export const relayTeamCount = (k, field, course = null) => {
+  const n = (lanesToOn(k, course) ? RELAY_FIELDS[field]?.lanes : RELAY_FIELDS[field]?.open) || 8;
+  return course?.oval ? Math.min(n, lanesToOn(k, course) ? ovalOf(course).lanes : 8) : n; // six lanes indoors
+};
 const GOAL_BY = { varsity: (n) => Math.ceil(n / 2), star: () => 3, phenom: () => 1 };
 export function quickRelay({ course, divKey, relay, field = 'inv', me = null, team = null, leg = 0, goalBy = 'star', meetName = '', seed = (Math.random() * 1e9) | 0 }) {
-  const tier = DIVISIONS[divKey].tier, n = relayTeamCount(relay, field);
+  const tier = DIVISIONS[divKey].tier, n = relayTeamCount(relay, field, course);
   const level = BASE_LEVEL[tier] + (RELAY_FIELDS[field]?.lvl ?? 3);
   // your teammates are a team at your level: halfway between you and the field, a little better
   const mates = me ? level + 1 + 0.5 * (me.a.end - level) : level;
@@ -156,11 +175,12 @@ export class RelayRace extends Race {
   // ahead to make up the extra ground it covers on the bends (the engine's bend geometry).
   geo() {
     if (this._geo) return this._geo;
-    const R = this.relay, tr = this.track, w = tr.widthAt(0), B = R.lanesTo;
+    const R = this.relay, tr = this.track, w = tr.widthAt(0), B = lanesToOn(R.key, this.course);
+    const g = ovalOf(this.course), LANE = g.laneW;
     const off = (j) => LANE * (j + 0.5) - w / 2;
     const ground = (a, b, o) => { let g = 0; for (let s = a; s < b; s += 0.25) g += 0.25 * tr.lineFactor(s, o); return g; };
     const march = (from, o, need) => { let s = from, g = 0; while (g < need) { g += 0.25 * tr.lineFactor(s, o); s += 0.25; } return s; };
-    const lanes = B ? 8 : 0, st = [], ex1 = [];
+    const lanes = B ? g.lanes : 0, st = [], ex1 = [];
     const ref = B ? ground(0, B, off(0)) : 0, ref1 = B ? ground(0, Math.min(B, R.legs[0]), off(0)) : 0;
     for (let j = 0; j < lanes; j++) {
       const total = ground(0, B, off(j));
@@ -168,10 +188,10 @@ export class RelayRace extends Race {
       ex1[j] = B > R.legs[0] ? (j ? march(st[j], off(j), ref1) : R.legs[0]) : R.legs[0];
     }
     // lane draw: the middle lanes first (seeded lanes 4, 5, 3, 6, then the outside)
-    const pref = [3, 4, 2, 5, 1, 6, 0, 7];
+    const pref = [3, 4, 2, 5, 1, 6, 0, 7].filter((j) => j < (lanes || 8)); // six lanes indoors: 4, 5, 3, 6, 2, 1
     const order = this.rng.shuffle([...Array(this.cfg.entrants.length).keys()]);
     const laneOf = [];
-    order.forEach((i, k) => (laneOf[i] = pref[k % 8]));
+    order.forEach((i, k) => (laneOf[i] = pref[k % pref.length]));
     return (this._geo = { lanes, st, ex1, laneOf, off, B, laneC: (j) => LANE * (j + 0.5) });
   }
 
@@ -337,7 +357,7 @@ export class RelayRace extends Race {
     const spent = { fig: true, state: 'spent', ath: r.ath, ph: r.ph, team: r.team, teamId: r.teamId, s: r.s, l: r.l, vl: r.l, v: r.v, vEq: r.vEq, phase: r.phase, done: true, isPlayer: false, bonk: false, idx: r.idx, ttl: 3.5 };
     // the first team through an exchange leads there, unless the exchange is still staggered in lanes
     const cum = R.legs.slice(0, F.k).reduce((x, l) => x + l.dist, 0), said = (this._exSaid ||= new Set());
-    const leader = !said.has(F.k) && cum >= (R.lanesTo || 0); said.add(F.k);
+    const leader = !said.has(F.k) && cum >= (this.geo().B || 0); said.add(F.k);
     const wasMine = this.isMine(r);
     const out = F.ath, vOut = F.v * (crowd > 1 ? 0.92 : 1);
     this.takeLeg(r, F.k);
@@ -468,8 +488,8 @@ export class RelayRace extends Race {
     if (!f?.relay) return null;
     const R = f.relay, n = R.legs.length, L = R.legs[R.k];
     if (f.done) return { sec: 'Finished', next: `${f.team?.name || ''} · ${fmtFin(f.time)}` };
-    const laps = Math.round(L.dist / 400);
-    const lapIn = Math.min(laps, Math.floor(Math.max(0, f.s - L.start) / 400) + 1);
+    const lp = this.course.lap || 400, laps = Math.round(L.dist / lp);
+    const lapIn = Math.min(laps, Math.floor(Math.max(0, f.s - L.start) / lp) + 1);
     const sec = `Leg ${R.k + 1} of ${n} · ${L.dist} m${laps > 1 ? ` · lap ${lapIn} of ${laps}` : ''}`;
     // running clocks are cut to the tenth (so 119.96 shows as 1:59.9, not 1:60.0)
     const clk = (x) => { x = Math.floor(x * 10) / 10; return x < 60 ? x.toFixed(1) : fmtTime(x, 1); };
