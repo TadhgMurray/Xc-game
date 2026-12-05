@@ -100,11 +100,11 @@ test('the newer courses are calibrated to real winning times', () => {
   near(champWinner('crystal', 'hsB', null, 63), 14 * 60 + 30, 0.04, 'Crystal Springs boys 2.95 mi (about 14:30 for a top state field)');
 });
 
-// The traced Lehigh, Itálica and Elgoibar loops (and the Abbotstown one) turn where their paths
+// The traced Lehigh, Itálica and Elgoibar loops (and the Abbotstown and Gans Creek ones) turn where their paths
 // do: no bend so tight that the course's edges fold back on themselves or jump from one metre
 // to the next, which would make runners there skip across the screen.
 test('the re-traced courses have no folds or jumps in their plans', () => {
-  for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown']) {
+  for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown', 'ganscreek']) {
     const course = courseById(id), div = id === 'lehigh' ? 'colM' : 'proM';
     const f = makeField(new RNG(3), { divKey: div, nTeams: 5, level: 60 });
     const P = new Race({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('pro'), seed: 1, weather: false }).plan;
