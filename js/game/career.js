@@ -14,6 +14,7 @@ import { PROGRAMS, programsFor, programById, programTeam, confMembers, regionPre
 import * as R from './recruiting.js';
 import * as T from './track.js';
 import { ratingOf, ratingLines, rateHistory } from './bests.js';
+import { markNew as markTour } from './tutorial.js';
 
 export { recruitScore } from './recruiting.js';
 
@@ -83,6 +84,7 @@ export function newCareer(o) {
     c.rivals.push({ ath: r, team: { ...teamFromTuple(sch, 'h'), region: reg } });
   }
   note(c, `Welcome to ${school.name}. Your coach wants to see what you can do.`, 'good');
+  markTour(c); // a brand new career gets the training tour
   saveCareer(c);
   return c;
 }

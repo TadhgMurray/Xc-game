@@ -15,6 +15,7 @@ import { animateRunner, fcText, fcMore } from './career.js';
 import * as TR from './training.js';
 import * as CO from '../game/coaching.js';
 import * as W from '../game/workouts.js';
+import * as TUT from './tutorial.js';
 
 const { ovr, fullName, shortName } = D;
 export const hasDynasty = () => !!D.loadDynasty();
@@ -175,6 +176,7 @@ function hub(app, d, flash) {
       m.onclick = (e2) => { const x = e2.target.closest('[data-x]')?.dataset.x; if (!x) return; app.closeModal(); if (x === 'yes') { D.deleteDynasty(); app.home(); } };
     }
   };
+  TUT.onHub(app, d, 'manager', save); // the training tour: starts on a brand new programme
 }
 
 function riskLine(d) { const r = D.weekRisk(d); return `Average injury risk per runner: ${r < 0.02 ? 'low' : r < 0.06 ? 'moderate' : r < 0.12 ? 'high' : 'very high'} (${(r * 100).toFixed(1)}%). Individual loads are set on the roster.`; }
@@ -210,6 +212,7 @@ function weekTab(d, e, raceWeek, skipped) {
   const avgFresh = seven.length ? seven.reduce((s, a) => s + freshness(a), 0) / seven.length : 0;
   return `<div class="hub">
     <div class="week-card">
+      ${TUT.link('manager')}
       <div class="when">Week ${e.week}${raceWeek ? ' · meet' : ''}</div>
       ${raceWeek ? `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)} · ${meet.nTeams} teams · ${fcText(D.meetForecastFor(d, meet), course)}${meet.champ ? ' · <span class="tag red">Championship</span>' : ''}${meet.qualify ? ` · top ${meet.qualify.teams} teams advance` : ''}</p>${fcMore(D.meetForecastFor(d, meet), course)}`
       : skipped ? `<h3>${esc(meet.name)}</h3><p class="muted" style="margin:4px 0 0">The team did not qualify. Train, and build for next year.</p>` : `<h3>Training week</h3><p class="muted" style="margin:4px 0 0">${nextLine(d)}</p>`}

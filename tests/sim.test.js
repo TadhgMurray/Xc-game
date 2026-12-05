@@ -128,3 +128,5 @@ await import('./weather.test.js');
 await import('./events.test.js');
 // training weeks, workouts, the season plan and team coaching
 await import('./training.test.js');
+// the training tour for new players: who gets it, and its state on the save
+await import('./tutorial.test.js');

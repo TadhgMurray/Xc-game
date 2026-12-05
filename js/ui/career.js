@@ -17,6 +17,7 @@ import { showResults } from './results.js';
 import { bestsPanel } from './bests.js';
 import { computePose, drawRunnerFigure, kitFor } from '../render/runner.js';
 import * as TR from './training.js';
+import * as TUT from './tutorial.js';
 
 export const hasCareer = () => !!K.loadCareer();
 export function careerEntry(app) {
@@ -185,6 +186,7 @@ export function hub(app, c, flash) {
       <div style="display:grid;gap:22px;align-content:start">
         ${flash ? `<div class="panel" id="flash" style="border-color:var(--ink);scroll-margin-top:12px"><h3>${esc(flash.title)}</h3><div class="log">${flash.lines.map((l) => `<p class="${l.k || ''}">${esc(l.t)}</p>`).join('')}</div></div>` : ''}
         <div class="week-card">
+          ${TUT.link('career')}
           <div class="when">Week ${e.week}${raceWeek ? ' · race week' : ''}</div>
           ${trk && raceWeek ? trackMeetHead(c, meet, ten, going)
       : raceWeek ? `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)} · ${meet.nTeams} teams · ${fcText(K.meetForecastFor(c, meet), course)}${meet.champ ? ' · <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? ` · <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''}</p>${fcMore(K.meetForecastFor(c, meet), course)}`
@@ -335,6 +337,7 @@ export function hub(app, c, flash) {
       m.onclick = (e2) => { const x = e2.target.closest('[data-x]')?.dataset.x; if (!x) return; app.closeModal(); if (x === 'yes') { if (c.tier === 'pro') summary(app, c); else { K.deleteCareer(); app.home(); } } };
     }
   };
+  TUT.onHub(app, c, 'career', save); // the training tour: starts on a brand new career
 }
 
 const WHY_SHORT = { injured: 'Injured', resting: 'Rested', 'not-selected': 'Not picked', redshirt: 'Redshirt' };
