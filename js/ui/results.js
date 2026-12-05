@@ -1,6 +1,6 @@
 // Results sheet: the finish, the podium, team scores, splits and a written race report.
 
-import { $, esc, fmtTime, ordinal, clamp, fmtPace } from '../util.js';
+import { $, esc, fmtTime, ordinal, clamp, fmtPace, store } from '../util.js';
 import { eventName, xcDist } from '../data/courses.js';
 
 // words for a split: laps on the track, kilometres on the country
@@ -10,6 +10,8 @@ import { fullName, shortName } from '../sim/athlete.js';
 import { recordRace } from '../game/records.js';
 import { photoGroup, drawPhotoFinish } from '../render/photofinish.js';
 import { showRelayResults } from './relayResults.js';
+import { rateRace, courseLine, courseParts, dayParts, flatText } from '../sim/rating.js';
+import { bestNote } from '../game/bests.js';
 
 export function raceReport(race, myTeam) {
   const res = race.results();
@@ -53,6 +55,14 @@ export function raceReport(race, myTeam) {
   return out;
 }
 
+// The course and the day, as the ratings see them, in a line or two.
+function rateNote(race, rr) {
+  const parts = courseParts(rr.course).slice(0, 3), day = dayParts(rr.cond, rr.day);
+  const course = race.course.track ? 'Course: a 400 m track.' : `Course: ${esc(courseLine(rr.course))} against a flat track${parts.length ? ` (${esc(parts.join(', '))})` : ''}.`;
+  const today = day.length ? `Today: ${esc(day.join(', '))}.` : 'Today: cool and still, no adjustment.';
+  return `${course} ${today} Ratings take both out, so a race here compares with any other.`;
+}
+
 // what the photo decided, in a line
 function photoCaption(g) {
   const [a, b] = g;
@@ -70,10 +80,14 @@ export function showResults(app, race, { mode, myTeam, onContinue, continueLabel
   const pu = race.course.country === 'USA' ? 'mi' : 'km';
   const paceOf = (t) => (race.course.track ? `${((400 * t) / race.D).toFixed(1)}/lap` : fmtPace(race.D / t, pu));
   const focus = P || (myTeam ? res.find((x) => x.r.teamId === myTeam)?.r : null) || W;
+  // performance ratings: every finisher's time with the course and the day taken out
+  let rr = null; try { rr = race._ratings || (race._ratings = rateRace(race)); } catch (e) { console.warn('ratings', e); }
+  const rtOf = (r) => rr?.by.get(r.ath.id) || null;
+  const myRt = P ? rtOf(P) : null;
   const hero = P ? `
     <div class="res-hero">
       <div class="place">${P.place}<sup>${ordinal(P.place).replace(/\d+/, '')}</sup></div>
-      <div><div class="time">${fmtTime(P.time)}</div><div class="muted">${P.place === 1 ? 'Winner' : `+${fmtTime(P.time - W.time)} to ${esc(shortName(W.ath))}`} · ${paceOf(P.time)} average</div></div>
+      <div><div class="time">${fmtTime(P.time)}</div><div class="muted">${P.place === 1 ? 'Winner' : `+${fmtTime(P.time - W.time)} to ${esc(shortName(W.ath))}`} · ${paceOf(P.time)} average</div>${myRt ? `<div class="res-rating"><b class="num">${myRt.pts}</b> rating · worth ${esc(flatText(myRt))} on a flat track</div>` : ''}</div>
       <div class="btn-row"><button class="btn go" id="res-go">${esc(continueLabel || 'Continue')}</button></div>
     </div>` : myTeam && teams.length ? (() => { const m = teams.find((x) => x.teamId === myTeam); return `
     <div class="res-hero">
@@ -88,6 +102,8 @@ export function showResults(app, race, { mode, myTeam, onContinue, continueLabel
     </div>`;
   const report = raceReport(race, myTeam);
   let recs = []; try { recs = recordRace(race, { mode, myTeam }).lines; } catch (e) { console.warn('records', e); }
+  // a career: this rating against the season's and the career's best (the race isn't in the save yet)
+  if (myRt && !race.cfg.raceDay && P.ath.id === 'me') { const c = store.get('harrier.career'); if (c?.history) { const b = bestNote(c, myRt.pts); recs.unshift({ k: b.k, t: `Rating ${myRt.pts}. ${b.t}` }); } }
   const showTeams = teams.length >= 2 && !race.course.track;
   const photo = photoGroup(race);
   app.page(`
@@ -95,6 +111,7 @@ export function showResults(app, race, { mode, myTeam, onContinue, continueLabel
       <div class="crumbs"><span class="tag">${esc(race.div.short)} · ${distLabel(race)}</span><span style="opacity:.8">${esc(race.course.place)} · ${race.course.temp}°C · ${esc(race.course.weather)}</span></div>
       <h2>${esc(race.meetName || race.course.name)}</h2>
       <p class="lead">${esc(race.course.name)} · ${res.length} finishers</p>
+      ${rr ? `<p class="rate-note">${rateNote(race, rr)}</p>` : ''}
     </div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:34px">
       ${hero}
@@ -113,8 +130,8 @@ export function showResults(app, race, { mode, myTeam, onContinue, continueLabel
       ${showTeams ? `<div><h3 style="font-size:26px;margin-bottom:10px">Team scores</h3><div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Team</th><th class="r">Pts</th><th>Scorers</th><th class="opt">Displacers</th><th class="r opt">1–5 spread</th></tr></thead><tbody>
         ${teams.map((t) => { const T = race.teams[t.teamId]; return `<tr class="${t.teamId === (myTeam || P?.teamId) ? 'me' : ''}"><td class="pl">${t.place}</td><td><span class="swatch" style="background:${T.colors[0]}"></span>${esc(T.name)}</td><td class="r"><b>${t.score}</b></td><td class="num sc">${t.runners.slice(0, race.scoring.scorers).map((x) => x.place).join(' · ')}</td><td class="num muted opt">${t.runners.slice(race.scoring.scorers).map((x) => `(${x.place})`).join(' ')}</td><td class="r opt">${t.spread != null ? fmtTime(t.spread, 0) : '—'}</td></tr>`; }).join('')}
       </tbody></table></div></div>` : ''}
-      <div><h3 style="font-size:26px;margin-bottom:10px">Full results</h3><div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Athlete</th><th>Team</th><th class="r">Time</th><th class="r">Gap</th><th class="r opt">${race.course.track ? 'Lap avg' : `Pace/${pu}`}</th></tr></thead><tbody>
-        ${res.map((x) => `<tr class="${x.r.isPlayer ? 'me' : myTeam && x.r.teamId === myTeam ? 'mine' : ''}"><td class="pl">${x.place}</td><td>${esc(fullName(x.r.ath))}</td><td><span class="swatch" style="background:${x.r.team?.colors[0] || '#888'}"></span>${esc(x.r.team?.name || '')}</td><td class="r">${fmtTime(x.r.time)}</td><td class="r muted">${x.place === 1 ? '' : '+' + fmtTime(x.r.time - W.time)}</td><td class="r muted opt">${paceOf(x.r.time).split('/')[0]}</td></tr>`).join('')}
+      <div><h3 style="font-size:26px;margin-bottom:10px">Full results</h3><div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Athlete</th><th>Team</th><th class="r">Time</th><th class="r">Gap</th>${rr ? '<th class="r" title="Performance rating: the time with the course and the day taken out (World Athletics points for the flat-track 5000 m it is worth)">Rating</th>' : ''}<th class="r opt">${race.course.track ? 'Lap avg' : `Pace/${pu}`}</th></tr></thead><tbody>
+        ${res.map((x) => `<tr class="${x.r.isPlayer ? 'me' : myTeam && x.r.teamId === myTeam ? 'mine' : ''}"><td class="pl">${x.place}</td><td>${esc(fullName(x.r.ath))}</td><td><span class="swatch" style="background:${x.r.team?.colors[0] || '#888'}"></span>${esc(x.r.team?.name || '')}</td><td class="r">${fmtTime(x.r.time)}</td><td class="r muted">${x.place === 1 ? '' : '+' + fmtTime(x.r.time - W.time)}</td>${rr ? ((rt) => `<td class="r" title="${rt ? esc(`Worth ${flatText(rt)} on a flat track`) : ''}">${rt ? rt.pts : '—'}</td>`)(rtOf(x.r)) : ''}<td class="r muted opt">${paceOf(x.r.time).split('/')[0]}</td></tr>`).join('')}
       </tbody></table></div></div>
       <div class="btn-row"><button class="btn go" id="res-go2">${esc(continueLabel || 'Continue')}</button></div>
     </div></div>`);

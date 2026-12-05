@@ -6,9 +6,11 @@
 import { store, fmtTime } from '../util.js';
 import { DIVISIONS, COURSES, TRACKS, courseById, eventName, raceDistance, xcDist } from '../data/courses.js';
 import { fullName } from '../sim/athlete.js';
+import { rateRace, rate, usualDay } from '../sim/rating.js';
 
 const KEY = 'harrier.records';
 const TOP = 10;
+const TOP_RATED = 25; // the all-time list by rating, across every course and track
 const MODE_LABEL = { quick: 'Quick race', career: 'Career', manager: 'Team manager' };
 export const modeLabel = (m) => MODE_LABEL[m] || '';
 const TIER_LABEL = { hs: 'High school', college: 'College', pro: 'Pro' };
@@ -46,14 +48,46 @@ export const REAL_RECORDS = [
 export const realRecord = (venue, div, D) => REAL_RECORDS.find((r) => r.venue === venue && r.div === div && r.D === D) || null;
 
 // --- the book -------------------------------------------------------------------------
-const empty = () => ({ v: 1, marks: {}, meets: {}, pbs: {}, venues: {} });
+const empty = () => ({ v: 1, rv: 1, marks: {}, meets: {}, pbs: {}, venues: {}, rated: {} });
 export function loadBook() {
   const b = store.get(KEY, null);
   if (!b || typeof b !== 'object' || b.v !== 1) return empty();
-  for (const k of ['marks', 'meets', 'pbs', 'venues']) if (!b[k] || typeof b[k] !== 'object') b[k] = {};
+  for (const k of ['marks', 'meets', 'pbs', 'venues', 'rated']) if (!b[k] || typeof b[k] !== 'object') b[k] = {};
+  if (!b.rv) { rateBook(b); saveBook(b); } // books from before performance ratings
   return b;
 }
 const saveBook = (b) => store.set(KEY, b);
+
+// the course a venue stands for (a career's local track runs on a standard oval)
+const venueCourse = (venue, book) => courseById(venue) || (book.venues[venue]?.track ? courseById('drake') : null);
+// Rate the marks in a book from before ratings, on each course's usual day (the wind and
+// temperature of those races weren't kept), and build the all-time list by rating.
+function rateBook(b) {
+  b.rv = 1;
+  for (const [k, list] of Object.entries(b.marks)) {
+    const [venue, div, D] = k.split('|');
+    const course = venueCourse(venue, b);
+    if (!course || !DIVISIONS[div] || !Array.isArray(list)) continue;
+    for (const e of list) {
+      if (e.r != null || !(e.t > 0)) continue;
+      try {
+        const rt = rate(e.t, { course, D: +D, sex: DIVISIONS[div].sex, day: usualDay(course) });
+        if (!rt) continue;
+        e.r = rt.pts;
+        addRated(b, div, { ...e, venue, vn: venueName(venue, b), D: +D, trk: !!course.track, f: rt.flat, ev: rt.ev, est: 1 });
+      } catch (err) { console.warn('rating book', err); }
+    }
+  }
+}
+const venueName = (venue, b) => courseById(venue)?.name || b.venues[venue]?.name || venue;
+// keep the best TOP_RATED by rating for a division (one row per race and runner)
+function addRated(b, div, row) {
+  const list = Array.isArray(b.rated[div]) ? b.rated[div] : [];
+  if (list.some((x) => x.t === row.t && x.n === row.n && x.d === row.d && x.venue === row.venue)) return list;
+  list.push(row);
+  list.sort((a, c) => c.r - a.r || a.t - c.t);
+  return (b.rated[div] = list.slice(0, TOP_RATED));
+}
 export function clearBook() { store.del(KEY); }
 
 const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -96,7 +130,9 @@ export function recordRace(race, { mode, myTeam = null, now = new Date(), ...opt
   const ctx = contextOf(race, mode, opts);
   const date = isoDate(now);
   const mine = (r) => r.isPlayer || (ctx.m === 'manager' && myTeam && r.teamId === myTeam);
-  const entry = (r, place) => ({ t: +r.time.toFixed(2), n: fullName(r.ath), tm: r.team?.name || '', d: date, m: ctx.m, mt: race.meetName || '', y: ctx.season, pl: place, me: mine(r) ? 1 : 0 });
+  let rr = null; try { rr = race._ratings || (race._ratings = rateRace(race)); } catch (e) { console.warn('ratings', e); }
+  const rtOf = (r) => rr?.by.get(r.ath.id) || null;
+  const entry = (r, place) => ({ t: +r.time.toFixed(2), n: fullName(r.ath), tm: r.team?.name || '', d: date, m: ctx.m, mt: race.meetName || '', y: ctx.season, pl: place, me: mine(r) ? 1 : 0, ...(rtOf(r) ? { r: rtOf(r).pts } : {}) });
   const fm = (t) => fmtMark(t, trk);
   const where = race.course.name;
   const dl = distText(D, trk);
@@ -121,6 +157,20 @@ export function recordRace(race, { mode, myTeam = null, now = new Date(), ...opt
   if (prev && P && P.time != null) {
     const k = merged.findIndex((e) => e.me && e.t === +P.time.toFixed(2) && e.d === date && e.mt === (race.meetName || ''));
     if (k > 0) out.lines.push({ k: 'good', t: `Your ${fm(P.time)} is No. ${k + 1} on the all-time list for ${where} (${DIVISIONS[div].short} ${dl}).` });
+  }
+
+  // the all-time list by rating, across courses and tracks
+  if (rr) {
+    const vn = where;
+    const before = (book.rated[div] || [])[0] || null;
+    for (const x of res.slice(0, TOP_RATED)) {
+      const rt = rtOf(x.r);
+      if (rt) addRated(book, div, { ...entry(x.r, x.place), venue, vn, D: Math.round(D), trk, f: rt.flat, ev: rt.ev });
+    }
+    const top = book.rated[div][0];
+    if (before && top && top.r > before.r && top.d === date && top.mt === (race.meetName || '') && top.t === +W.time.toFixed(2)) {
+      out.lines.push({ k: 'good', t: `The best ${DIVISIONS[div].short} performance in your records book by rating: ${who(W)}, ${top.r} (${fm(W.time)} at ${where}, worth ${fmtTime(top.f, top.ev < 3000 ? 1 : 0)} for ${eventName(top.ev)} on a flat track). The old best was ${before.r}, ${before.n} at ${before.vn}.` });
+    }
   }
 
   // meet records
@@ -148,6 +198,15 @@ export function recordRace(race, { mode, myTeam = null, now = new Date(), ...opt
       out.lines.push(pp ? { k: 'good', t: `PB! ${fm(P.time)} for ${thing}, ${(pp.t - P.time).toFixed(1)} s faster than your old best (${fm(pp.t)}).` }
         : { k: 'good', t: `PB: ${fm(P.time)} is your first time on record for ${thing}.` });
     } else out.lines.push({ k: '', t: `Your PB for ${thing} stays at ${fm(pp.t)}, ${(P.time - pp.t).toFixed(1)} s quicker than today.` });
+    // best rating, across every course and track (a career's season and career bests are in its save)
+    const rt = rtOf(P);
+    if (rt && ctx.m !== 'career') {
+      const pb = o.best;
+      if (!pb || rt.pts > pb.r) {
+        o.best = { r: rt.pts, t: +P.time.toFixed(2), d: date, mt: race.meetName || '', venue, vn: where, D: Math.round(D), trk, f: rt.flat, ev: rt.ev };
+        out.lines.push(pb ? { k: 'good', t: `Your best rating yet: ${rt.pts}, up from ${pb.r} (${pb.vn} ${distText(pb.D, pb.trk)}).` } : { k: '', t: `Rating ${rt.pts}: your first rated race in the book.` });
+      } else out.lines.push({ k: '', t: `Your best rating stays at ${pb.r}, from ${pb.vn} ${distText(pb.D, pb.trk)}${pb.mt ? ` (${pb.mt})` : ''}.` });
+    }
   }
   saveBook(book);
   return out;
@@ -155,6 +214,8 @@ export function recordRace(race, { mode, myTeam = null, now = new Date(), ...opt
 
 // --- reading the book for the records page ----------------------------------------------
 export const topList = (venue, div, D, book = loadBook()) => book.marks[markKey(venue, div, D)] || [];
+// the all-time list by rating for a division, across every course and track
+export const ratedList = (div, book = loadBook()) => book.rated[div] || [];
 
 // the distances run at a venue for a division: the default one first, then any others in the book
 export function distancesFor(venue, div, book = loadBook()) {

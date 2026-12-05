@@ -13,6 +13,7 @@ import { programById, conferenceOf, PHILOSOPHY, CULTURE, trainingMods, scholLabe
 import { recruitingBoard, offseasonScreen, inboxHtml } from './recruiting.js';
 import { runRace } from './raceScreen.js';
 import { showResults } from './results.js';
+import { bestsPanel } from './bests.js';
 import { computePose, drawRunnerFigure, kitFor } from '../render/runner.js';
 
 export const hasCareer = () => !!K.loadCareer();
@@ -228,6 +229,7 @@ export function hub(app, c, flash) {
     }).join('')}</ul></div>`}
         ${prog && !trk ? pollPanel(c) : ''}
         <div class="panel"><h3>Rivals</h3>${c.rivals.length ? '' : '<p class="muted">No rivals on file.</p>'}${c.rivals.map((rv) => { const h = c.h2h[rv.ath.id] || { w: 0, l: 0 }; const com = c.tier === 'hs' && rv.commit ? programById(rv.commit) : null; return `<div style="display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)"><span class="swatch" style="height:28px;width:8px;background:${rv.team.colors[0]}"></span><span><b>${esc(fullName(rv.ath))}</b><br><span class="muted" style="font-size:14px">${esc(rv.team.name)}${com ? ` · committed to ${esc(com.name)}` : ''}</span></span><span class="tag">${ovr(roundA(rv.ath))} OVR</span><span class="num" style="font:700 18px var(--cond)">${h.w}–${h.l}</span></div>`; }).join('')}</div>
+        ${bestsPanel(c)}
         ${trackRecordsPanel(c)}
         <div class="panel"><h3>Course records</h3>${prs.length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>Course</th><th class="r">Dist</th><th class="r">Best</th></tr></thead><tbody>${prs.map((p) => `<tr><td>${esc(p.c.name)}</td><td class="r">${(p.d / 1000).toFixed(p.d % 1000 ? 2 : 0)}K</td><td class="r"><b>${fmtTime(p.time)}</b></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No races yet.</p>'}</div>
         <div class="panel"><h3>Trophy case</h3>${c.trophies.length ? `<div class="chips">${c.trophies.map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place >= 3 ? 'b' : ''}"><i></i>${esc(t.label)} · S${t.s}</span>`).join('')}</div>` : '<p class="muted">Empty, for now.</p>'}</div>
@@ -584,6 +586,7 @@ function seasonEnd(app, c, flash) {
         ${rows.map((h) => `<tr><td>${h.week}</td><td>${esc(h.meet)}</td><td>${esc(courseById(h.course).name)}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : WHY_SHORT[h.why] || 'DNS'}</td><td class="r">${h.time ? fmtTime(h.time) : '—'}</td><td class="r">${h.form != null ? sgn(h.form) : '—'}${h.hurt ? ` <small class="muted" title="Raced hurt: ${(h.hurt * 100).toFixed(1)}% off your speed">hurt</small>` : ''}</td><td class="r">${h.teamPlace ? ordinal(h.teamPlace) : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No races this season.</td></tr>'}
       </tbody></table></div>`}
       <p>${seasonLine(c)}</p>
+      ${bestsPanel(c, { season: true })}
       ${bodySeasonPanel(c, K.bodyHistory(c, { s: c.season, part: c.part || 'xc' }), trk ? 'Injuries and niggles this track season' : 'Injuries and niggles this season')}
       ${trk ? trackRecordsPanel(c) : ''}
       <div class="btn-row">${toTrack ? `<button class="btn go" id="s-track" style="font-size:20px">On to the track season</button><button class="btn" id="s-next">Skip track: ${esc(nextLabel.toLowerCase())}</button>` : `<button class="btn go" id="s-next" style="font-size:20px">${nextLabel}</button>`}</div>
@@ -633,6 +636,7 @@ function summary(app, c) {
     <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">Career complete</span></div><h2>${esc(fullName(c.ath))}</h2><p class="lead">${c.season} seasons · ${h.length} races · ${wins} wins · ${titles.length} titles · peak ${peak} OVR</p></div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:24px">
       <div class="chips">${c.trophies.map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place >= 3 ? 'b' : ''}"><i></i>${esc(t.label)} · S${t.s}</span>`).join('') || '<span class="muted">No podiums at championships, but you ran every step.</span>'}</div>
+      ${bestsPanel(c, { all: true })}
       ${trackRecordsPanel(c, { all: true })}
       ${bodySeasonPanel(c, K.bodyHistory(c).filter((h) => h.kind === 'injury'), 'Injury history', { career: true })}
       <div class="tbl-wrap"><table class="res"><thead><tr><th>Season</th><th>Level</th><th>Meet</th><th>Race</th><th class="r">Place</th><th class="r">Time</th></tr></thead><tbody>

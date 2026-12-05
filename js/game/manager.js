@@ -10,6 +10,8 @@ import { makeField, scoringFor, teamFromTuple, BASE_LEVEL } from './fields.js';
 import { seasonSchedule } from './schedule.js';
 import { programById, conferenceOf, confMembers, regionPrefer, isLocal, currentId } from './programs.js';
 import { trainWeek, ensureTrainingState, freshness, offseasonGrowth, MILES, injuryRisk } from './training.js';
+import { ratingOf } from './bests.js';
+import { rate, usualDay } from '../sim/rating.js';
 
 const KEY = 'harrier.dynasty';
 export const loadDynasty = () => { const d = store.get(KEY); return d ? migrateDynasty(d) : null; };
@@ -66,6 +68,19 @@ function collegeSchedOpts(d) {
 
 // Saves from before the real programmes: the fictional college becomes a real one
 // (see LEGACY_IDS), and the league is rebuilt around it. Never throws.
+// A runner's best performance rating. Saves from before ratings kept only course bests:
+// rate those on each course's usual day.
+export function bestRating(d, a) {
+  if (a.bestRt) return a.bestRt;
+  let best = null;
+  for (const [k, t] of Object.entries(a.best || {})) {
+    const [cid, D] = k.split(':'), course = courseById(cid);
+    if (!course) continue;
+    try { const rt = rate(t, { course, D: +D, sex: d.sex === 'F' ? 'F' : 'M', day: usualDay(course) }); if (rt && (!best || rt.pts > best.pts)) best = { pts: rt.pts, flat: rt.flat, ev: rt.ev, course: cid }; } catch (e) { console.warn('rating', e); }
+  }
+  return best;
+}
+
 export function migrateDynasty(d) {
   if (!d || typeof d !== 'object' || !d.team || !Array.isArray(d.roster)) return null;
   try {
@@ -224,6 +239,8 @@ export function recordMeet(d, race, meet) {
   for (const x of ours) {
     const a = byId(d, x.r.ath.id); if (!a) continue;
     const k = `${meet.course}:${race.D}`;
+    const rt = ratingOf(race, x.r); // best performance rating, across courses (js/sim/rating.js)
+    if (rt && (!a.bestRt || rt.pts > a.bestRt.pts)) a.bestRt = { pts: rt.pts, flat: rt.flat, ev: rt.ev, meet: meet.name, course: meet.course, s: d.season };
     const prev = a.best?.[k];
     (a.best ||= {});
     if (x.r.time && (!prev || x.r.time < prev)) { a.best[k] = x.r.time; if (prev) lines.push({ t: `${fullName(a)}: course PR, ${fmtTime(x.r.time)}.`, k: 'good' }); }

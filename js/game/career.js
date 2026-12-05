@@ -12,6 +12,7 @@ import * as B from './training.js'; // the body: niggles, injuries and rehab
 import { PROGRAMS, programsFor, programById, programTeam, confMembers, regionPrefer, upgradeCareerIds, trainingMods, coachPlan, CULTURE, distanceFromHome, programRoster, programFreshmen, seasonStrengths, rosterStrength, scholLabel } from './programs.js';
 import * as R from './recruiting.js';
 import * as T from './track.js';
+import { ratingOf, ratingLines, rateHistory } from './bests.js';
 
 export { recruitScore } from './recruiting.js';
 
@@ -105,6 +106,7 @@ export function migrateCareer(c) {
     c.rivals = c.rivals.filter((rv) => rv && rv.ath && rv.team);
     R.ensureRecruit(c);
     T.ensureTrack(c); // saves from before the track season have none
+    rateHistory(c.history, c.sex); // saves from before performance ratings
     // ids of the fictional schools of earlier versions become real programmes
     if (upgradeCareerIds(c) && c.tier === 'college' && c.prog && Array.isArray(c.sched) && c.sched.some((e) => e.meet?.pool)) c.sched = collegeCareerSchedule(programById(c.prog), c.season, c.sex);
     if (c.tier === 'college') {
@@ -737,6 +739,7 @@ export function recordMeet(c, race, meet) {
   const out = { lines: [] };
   if (P) {
     entry.place = P.place; entry.time = P.time;
+    entry.rating = ratingOf(race, P); // performance rating (js/sim/rating.js)
     if (P.falls) entry.fell = P.falls;
     if (c.raceHurt && c.raceHurt.s === c.season && c.raceHurt.wi === c.wi) {
       const sec = formSeconds(c.raceHurt.pen, race.D, c.sex, c.tier);
@@ -751,6 +754,7 @@ export function recordMeet(c, race, meet) {
     const prKey = `${meet.course}:${race.D}`;
     const prev = c.prs[prKey];
     if (!prev || P.time < prev.time) { c.prs[prKey] = { time: P.time, s: c.season, meet: meet.name }; if (prev) { out.lines.push(`Course PR at ${courseById(meet.course).name}: ${fmtTime(P.time)}, ${fmtTime(prev.time - P.time)} faster than before.`); out.pr = true; } }
+    out.lines.push(...ratingLines(c, entry));
     // race-day form and what it was worth
     if (c.raceForm) {
       const f = c.raceForm.f, L = formLabel(f), sec = formSeconds(f, race.D, c.sex, c.tier);

@@ -442,3 +442,13 @@ table.res td.when { white-space: nowrap; font-size: 14px; }
 .photo-finish canvas { width: 100%; height: 220px; display: block; border-radius: 6px; background: #222; }
 .photo-finish p { margin: 6px 0 0; font-size: 14px; }
 @media (max-width: 560px) { .photo-finish canvas { height: 180px; } }
+
+/* performance and course ratings */
+.band p.rate-note { margin: 8px 0 0; color: rgba(255, 255, 255, .72); font-size: 15px; max-width: 80ch; }
+.res-rating { margin-top: 6px; font-size: 16px; }
+.res-rating b { font: 700 24px/1 var(--cond); margin-right: 2px; }
+.ccard .stats .crate { color: var(--mute); font-weight: 500; }
+.ccard .stats .crate b { color: var(--ink); }
+.rate-parts { font-size: 14px; margin: 6px 0 12px; }
+.rate-parts b { font-weight: 600; }
+.bests .bnum { font: 700 20px var(--cond); color: var(--ink); }

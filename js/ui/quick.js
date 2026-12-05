@@ -8,14 +8,19 @@ import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
 import { drawMap, drawProfile } from '../render/overview.js';
 import { runRace } from './raceScreen.js';
 import { RELAYS, RELAY_EVENTS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay } from '../sim/relay.js';
+import { courseRating, courseParts, secText, REF5K } from '../sim/rating.js';
+import { fmtTime } from '../util.js';
 
-export function courseCards(sel) {
+// the course rating on a card: seconds per 5 km against a flat track, at the division's distance
+const cardRating = (c, divKey) => { try { return courseRating(c, raceDistance(c, divKey)); } catch (e) { console.warn('course rating', e); return null; } };
+export function courseCards(sel, divKey = 'hsB') {
   return `<div class="courses">${COURSES.map((c) => {
-    const st = courseStats(c);
+    const st = courseStats(c), cr = cardRating(c, divKey);
     return `<button class="ccard ${c.id === sel ? 'on' : ''}" data-course="${c.id}">
       <div class="thumb" style="background:${c.theme.grass}"><canvas data-map="${c.id}"></canvas></div>
       <div class="meta"><h4>${esc(c.name)}</h4><div class="where">${esc(c.place)}</div>
-      <div class="stats"><span><b>${st.perKm}</b> m climb/km</span><span><b>${Math.round(c.mud * 10)}</b>/10 mud</span><span><b>${c.temp}°</b>C</span></div></div>
+      <div class="stats"><span><b>${st.perKm}</b> m climb/km</span><span><b>${Math.round(c.mud * 10)}</b>/10 mud</span><span><b>${c.temp}°</b>C</span></div>
+      ${cr ? `<div class="stats"><span class="crate" title="Course rating: how much slower than a flat track, for a 15:00 5K runner"><b>${secText(cr.sec5k)}</b> per 5K vs a track</span></div>` : ''}</div>
     </button>`;
   }).join('')}</div>`;
 }
@@ -81,7 +86,7 @@ export function quickRace(app, preset = {}) {
       </div></div>
       <div class="page"><div class="page-in" style="display:grid;gap:30px">
         <div><div class="seg" data-k="kind" style="margin-bottom:14px"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div>
-          <span class="label">${trk ? 'Stadium' : 'Course'}</span>${trk ? trackCards(st.track) : courseCards(st.course)}</div>
+          <span class="label">${trk ? 'Stadium' : 'Course'}</span>${trk ? trackCards(st.track) : courseCards(st.course, st.div)}</div>
         <div class="grid2">
           <div style="display:grid;gap:18px;align-content:start">
             <div><span class="label">Division</span><div class="seg" data-k="div">${Object.entries(DIVISIONS).map(([k, d]) => `<button data-v="${k}" class="${st.div === k ? 'on' : ''}">${esc(d.short)}</button>`).join('')}</div></div>
@@ -186,6 +191,9 @@ export function quickRace(app, preset = {}) {
 export function atlas(app, sel = 'vcp') {
   const render = () => {
     const c = courseById(sel), st = courseStats(c);
+    // the course rating at each division's distance
+    const rates = [['hsB', 'High school'], ['colW', 'College women'], ['colM', 'College men'], ['proM', 'Senior']].map(([k, l]) => ({ l, D: raceDistance(c, k), ...courseRating(c, raceDistance(c, k)) })).filter((x, i, a) => a.findIndex((y) => y.D === x.D) === i);
+    const cr = rates[0];
     const surf = {};
     for (const s of c.s) surf[s[3]] = (surf[s[3]] || 0) + (s[1] - s[0]);
     app.page(`
@@ -207,9 +215,11 @@ export function atlas(app, sel = 'vcp') {
             <div class="meters" style="grid-template-columns:repeat(4,minmax(0,1fr))">
               <div class="meter"><span class="label">Lap</span><div class="v">${(c.lap / 1000).toFixed(2)} km</div></div>
               <div class="meter"><span class="label">Climb</span><div class="v">${st.gain} m</div></div>
-              <div class="meter"><span class="label">Toughness</span><div class="v">${st.difficulty}/10</div></div>
+              <div class="meter" title="How much slower than a flat 400 m track, for a 15:00 5K runner"><span class="label">Rating</span><div class="v">${secText(cr.sec5k)}<small style="font-size:14px"> /5K</small></div></div>
               <div class="meter"><span class="label">Race day</span><div class="v">${c.temp}°C</div></div>
             </div>
+            <p class="rate-parts"><b>${secText(cr.sec5k)} per 5 km against a flat track</b> (${cr.pct >= 0 ? '+' : '−'}${Math.abs(cr.pct).toFixed(1)}%): a ${fmtTime(REF5K, 0)} 5000 m runner on a track runs about ${fmtTime(REF5K + cr.sec5k, 0)} for 5 km here at the same effort. ${courseParts(cr).length ? `Where it goes: ${esc(courseParts(cr).join(', '))}.` : ''} Heat and wind on the day come on top.</p>
+            <p class="rate-parts muted">${rates.map((x) => `${esc(x.l)} ${esc(xcDist(x.D))}: ${secText(x.sec5k)}`).join(' · ')}</p>
             <span class="label">Surface</span>
             <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;margin-bottom:6px">${Object.entries(surf).map(([k, v]) => `<i style="flex:${v};background:${{ grass: '#6f9a45', dirt: '#b38a5c', woods: '#556b3a', mud: '#5b4330', paved: '#8a8a8a', gravel: '#a39a8a', sand: '#d8c39a' }[k]}"></i>`).join('')}</div>
             <div class="muted" style="font-size:14px">${Object.entries(surf).map(([k, v]) => `${TERRAIN[k].label} ${Math.round((v / c.lap) * 100)}%`).join(' · ')}</div>

@@ -48,9 +48,9 @@ Then open http://localhost:8080. Any static file server works (`python3 -m http.
 
 **Sound.** The crowd, rain, wind and footsteps that change with the ground, plus the gun, the bell and the finish beep, all made in the browser with no audio files. The speaker button or M mutes it.
 
-**Records book.** Every race you finish in any mode goes in: course records and an all-time top 10 per course or stadium, division and distance, meet records, your personal bests, the real-world mark where it's known and your career's championship history. The results page says when you've set one.
+**Records book.** Every race you finish in any mode goes in: course records and an all-time top 10 per course or stadium, division and distance, meet records, your personal bests, the real-world mark where it's known and your career's championship history. The results page says when you've set one. There is also an all-time list by performance rating for each division, across every course and track (see *Course and performance ratings* below).
 
-**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 17 courses.
+**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 17 courses, with each course's rating and where its time goes.
 
 ## Courses
 
@@ -88,6 +88,27 @@ The NCAA final is the deepest field of the year, so it is drawn three levels str
 The three world championships can be checked against their results: Aarhus 2019 was won in 31:40 and 36:14, Bathurst 2023 in 29:17 and 33:48, and Belgrade 2024 in 28:09 and 31:05 (an unusually small gap between the men and women, so the simulation is a little fast for the men there and slow for the women). The NCAA meets at Apalachee in 2021 were won in 28:33.1 and 19:25.4, and at Stillwater in 2022 in 28:43.6 and 19:27.7, so the simulated men's 10K runs about 1.5% slow and the women's 6K is about right; one field strength can't fit both, because the model's 10K is a little slower relative to the 6K than real racing. The other courses were tuned to typical winning times at their big meets, and the track to typical NCAA and professional winning times. The simulated track times are within about 3% of those.
 
 Women's critical speed is 12% below men's of the same rating, about 13.5% more time per km, which is the gap seen at every level. Cross-country ground costs 1.5% more than a measured road even on good grass, and rough courses (Moesgaard's tussocks) add more. On the track, short events lean on the anaerobic tank more than long ones, so a pure endurance runner has a smaller tank there.
+
+## Course and performance ratings
+
+Times on different courses, and on different days, can't be compared: 16:30 at Van Cortlandt is a better run than 16:30 at Balboa Park. Ratings take the course and the day out, so you can tell your actual best race. They are worked out in `js/sim/rating.js` from the race engine's own cost model, not typed in.
+
+**Course rating.** A reference runner (one who runs 15:00 for 5000 m on a track) runs the course metre by metre at an even effort, paying what the engine charges for grade, the surface, the course's usual mud, hay bales and water, and gaining what the engine gives on the inside of the bends. The same runner runs a flat 400 m track at the same effort. The difference is the course rating, shown as seconds per 5 km against a flat track: Van Cortlandt is about +40 s per 5 km (hills +18 s, mud +15 s, grass and trail +9 s), LaVern Gibson +14 s, Balboa Park +2 s, Parliament Hill +1:43 (nearly all of it mud), Moesgaard +2:12, and Belgrade's firm lawns −9 s. It is in the quick race course picker, the atlas (with the parts and the rating at each division's distance), the pre-race card and the results page. Heat isn't part of a course's rating: it belongs to the day.
+
+**The day.** Heat above 18 °C, the wind (the share a runner pays over a race, sitting in a pack about half the time) and ground heavier or firmer than the course's usual are a separate adjustment, measured the same way: "Today: 26°C +29 s, wind 4.2 m/s +3 s".
+
+**Performance rating.** For every finisher, the time, the course and the day give the ability that would run it, on the same critical-speed model every runner in a race uses. That ability gives the time the run was worth on a flat track ("worth 14:52 for 5000 m on a flat track"; 10,000 m for cross country races of 7.5 km and up, and the race's own event on the track), and the rating:
+
+- The rating is **World Athletics scoring-table points for the men's 5000 m**, applied to the flat-track 5000 m the run was worth: points = 0.002778 × (1440 − t)², with t in seconds. These are the coefficients of the 2025 WA tables (1000 points is 14:00.02, 1200 is 13:02.75).
+- A woman's performance is put on the men's scale with the game's own 12% sex gap first (the man of the same ability), so a rating means the same level for anyone. On the real WA tables women score more than that at lower levels (an 18:25 woman and a 15:03 man both get 800), so a woman's Harrier rating is lower than her real WA points for the same time.
+- What the numbers mean (men's 5000 m / women's): 1200 is 13:03 / 14:50, world class. 1000 is 14:00 / 15:55, a runner in an NCAA final. 800 is 15:03 / 17:07, a state champion. 600 is 16:15 / 18:28, a good varsity runner. 400 is 17:40 / 20:05, and 200 is 19:32 / 22:12.
+- Track races are rated the same way, so a 4:13 1600 (854) and a 12:16 at Van Cortlandt (832) can be compared. A 1600 or 1500 is converted with the runner's own model, so a kicker's track rating can sit a little above their cross country one, as it would for a real miler.
+
+**It holds up.** The same field, raced at Van Cortlandt, on flat courses and on the track at every distance, rates within about 15 points (5 s per 5 km) course to course and event to event, for men and women, at high school, college and pro level. The engine's runners don't run even efforts (they go with the start, cover moves and kick), and over longer races that costs more than the even-effort model expects, about 0.09% per km on the track beyond 5 km and 0.23% per km over the country beyond 5.6 km; the ratings correct for that. One runner's rating still moves from race to race with tactics, falls, and whether the course suits them: a climber rates higher on hills.
+
+**Where you see it.** The results page has a rating column for every runner, your rating and flat-track time under your time, the course and the day in the header, and your season and career bests (or, in quick race, your best rating in the records book). The career hub has a *Best performances* panel with season and career bests by rating; the season review and the career summary list them too. The records book has an all-time list by rating per division. Recruiting shows your best high school rating, and in team manager each runner's card shows their best rating.
+
+Results from before ratings (career saves, records books, team manager course bests) are rated when they load, on each course's usual day, because the wind and temperature of those races weren't kept. They are marked ≈ in the career panel.
 
 ## Racing
 
@@ -160,7 +181,7 @@ Each runner has ratings (Madden-style, 0–99): endurance, speed, hills, terrain
 npm test
 ```
 
-Headless checks of every course, believable winning times (cross country and track), the scoring rules, a full career season, a full manager season with recruiting, and the college career: offers, visits, signing day, a college season, redshirting, transfers and old saves loading, the track season (full high school, college and pro track seasons, doubles, PRs and season bests, qualifying by place and by standard, track PRs in recruiting, and saves from before the track season or taken mid-meet), and that every college programme has a real conference and region and that every conference championship has enough teams.
+Headless checks of every course, believable winning times (cross country and track), the scoring rules, a full career season, a full manager season with recruiting, and the college career: offers, visits, signing day, a college season, redshirting, transfers and old saves loading, the track season (full high school, college and pro track seasons, doubles, PRs and season bests, qualifying by place and by standard, track PRs in recruiting, and saves from before the track season or taken mid-meet), and that every college programme has a real conference and region and that every conference championship has enough teams. The rating tests race one field at Van Cortlandt, LaVern Gibson and on the track (and a college field as men and as women, at Apalachee, over 1500 m and 10,000 m) and check that the ratings agree, plus the course factors, the points scale, the day's conditions, and old career saves and records books getting ratings.
 
 ## Layout
 
@@ -172,11 +193,12 @@ js/data/                   courses, divisions, team and name pools
 js/sim/athlete.js          ratings → physiology
 js/sim/race.js             the race engine and team scoring
 js/sim/plan.js             the course plan on the ground: smoothed map, tangents, curvature
+js/sim/rating.js           course ratings, the day's conditions and performance ratings
 js/render/                 side-view scene, chase camera (chase.js), landmarks, runner figures, maps and profiles,
                            realistic-style lighting and textures (realism.js)
 js/game/                   training, schedules, fields, career and manager logic, college programmes
                            and conferences (programs.js), recruiting and transfers (recruiting.js),
-                           the career track season (track.js)
+                           the career track season (track.js), ratings on career results (bests.js)
 js/ui/                     screens: quick race, race HUD, results, career, recruiting, manager
 ```
 

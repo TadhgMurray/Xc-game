@@ -50,11 +50,12 @@ function pcard(c, pid, { schol, walkOn = false, actions = '', spotOf = null, sea
 
 function profileHtml(c) {
   const s = R.recruitScore(c), b = R.best5k(c);
+  const br = c.history.filter((h) => h.tier === 'hs' && h.place && h.rating).sort((x, y) => y.rating.pts - x.rating.pts)[0]; // best performance rating (js/sim/rating.js)
   const big = (h) => (h.track ? ['tstate', 'tnats', 'trelays', 'tarcadia', 'tsect'] : ['state', 'regional', 'nationals', 'big']).includes(h.key);
   const hs = c.history.filter((h) => h.tier === 'hs' && h.place && big(h)).sort((x, y) => y.s - x.s || x.place - y.place).slice(0, 6);
   const tprs = R.trackPRs(c);
   return `<div class="panel"><h3>What coaches see</h3>
-    <div class="rprof"><div><span class="label">Recruit rating</span><span class="stars big-stars">${stars(R.recruitStars(s))}</span></div><div><span class="label">Score</span><b class="num">${s}</b></div><div><span class="label">Best 5K (course-adjusted)</span><b class="num">${b ? fmtTime(b.time, 0) : '—'}</b></div><div><span class="label">Official visits left</span><b class="num">${R.ensureRecruit(c).visitsLeft}</b></div>${tprs.map((p) => `<div><span class="label">${eventName(p.ev)} PR (track)</span><b class="num">${fmtTime(p.time, 2)}</b></div>`).join('')}</div>
+    <div class="rprof"><div><span class="label">Recruit rating</span><span class="stars big-stars">${stars(R.recruitStars(s))}</span></div><div><span class="label">Score</span><b class="num">${s}</b></div><div><span class="label">Best 5K (course-adjusted)</span><b class="num">${b ? fmtTime(b.time, 0) : '—'}</b></div><div title="${br ? esc(`${br.meet}: worth ${fmtTime(br.rating.flat, br.rating.ev < 3000 ? 1 : 0)} for ${eventName(br.rating.ev)} on a flat track`) : ''}"><span class="label">Best rating</span><b class="num">${br ? br.rating.pts : '—'}</b></div><div><span class="label">Official visits left</span><b class="num">${R.ensureRecruit(c).visitsLeft}</b></div>${tprs.map((p) => `<div><span class="label">${eventName(p.ev)} PR (track)</span><b class="num">${fmtTime(p.time, 2)}</b></div>`).join('')}</div>
     ${hs.length ? `<ul class="sched">${hs.map((h) => `<li><span class="wk">S${h.s}</span><span class="t">${esc(h.meet)}<small>${h.track ? `${esc(eventName(h.event))} · ${esc(h.venue || courseById(h.course).name)}` : esc(courseById(h.course).name)}</small></span><span class="rs">${ordinal(h.place)} · ${fmtTime(h.time, h.track ? 2 : 0)}</span></li>`).join('')}</ul>` : '<p class="muted" style="margin:10px 0 0">No big-meet results yet. State, regionals, the big invitationals and the spring track championships are where coaches look.</p>'}
   </div>`;
 }

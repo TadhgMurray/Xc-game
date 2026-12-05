@@ -15,6 +15,7 @@ import { makeField, BASE_LEVEL, scoringFor, teamPool, teamFromTuple } from './fi
 import { PROGRAMS, programsFor, confMembers, conferenceOf } from './programs.js';
 import { freshness, formLabel } from './training.js';
 import * as K from './career.js';
+import { ratingOf, ratingLines } from './bests.js';
 
 export { eventName };
 export const fmtMark = (t) => fmtTime(t, 2);
@@ -333,6 +334,7 @@ export function recordTrackRace(c, race, meet, ev) {
   const out = { lines: [], ev };
   if (P && P.time) {
     entry.place = P.place; entry.time = P.time;
+    entry.rating = ratingOf(race, P); // performance rating (js/sim/rating.js)
     if (cur.unattached) entry.unattached = true;
     const k = cur.events.indexOf(ev);
     if (k > 0) { entry.double = true; out.lines.push(`Second race of your double: tired legs cost you about 1%.`); }
@@ -345,6 +347,7 @@ export function recordTrackRace(c, race, meet, ev) {
       out.lines.push(prev ? `PR! ${fmtMark(P.time)} in the ${eventName(ev)}, ${(prev.time - P.time).toFixed(2)} s faster than your old best.` : `Your first ${eventName(ev)} on the books: ${fmtMark(P.time)}.`);
     } else if (sb && P.time < sb.time) { entry.sb = true; out.sb = true; out.lines.push(`Season best in the ${eventName(ev)}: ${fmtMark(P.time)}. Your PR is ${fmtMark(prev.time)}.`); }
     else if (!sb) { entry.sb = true; out.sb = true; }
+    out.lines.push(...ratingLines(c, entry));
     // race-day form and what it was worth
     if (c.raceForm) {
       const f = c.raceForm.f, L = formLabel(f), sec = K.formSeconds(f, race.D, c.sex, c.tier);

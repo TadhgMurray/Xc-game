@@ -117,3 +117,5 @@ await import('./career.test.js');
 await import('./track.test.js');
 // track relays: winning times, exchanges and leg splits
 await import('./relay.test.js');
+// course ratings and performance ratings
+await import('./rating.test.js');

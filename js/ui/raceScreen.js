@@ -6,6 +6,7 @@ import { Scene } from '../render/scene.js';
 import { drawProfile, drawMap } from '../render/overview.js';
 import { shortName, fullName } from '../sim/athlete.js';
 import { showResults, distLabel } from './results.js';
+import { courseRating, courseParts, conditions, raceDay, dayParts, secText } from '../sim/rating.js';
 import { sound } from '../audio.js';
 
 const SPEEDS = [1, 2, 4, 8, 16, 32];
@@ -300,6 +301,7 @@ export function runRace(app, opts) {
     const intro = overlay(`<div class="card">
       <h3>${esc(race.course.name)}</h3>
       <p class="muted" style="margin:2px 0 12px">${esc(race.course.place)} · ${esc(race.div.label)} · ${distLabel(race)} · ${race.runners.length} starters · ${race.course.temp}°C, ${race.course.weather}</p>
+      ${courseNote(race)}
       ${mode === 'player' && race.cfg.raceDay ? briefing(race) : ''}
       ${mode === 'player' ? keysHelp() + assistPicker(assist) : mode === 'manager' ? '<p>Watch your seven. Tap a name to follow them. <b>Push</b> asks for more for the next 75 seconds, <b>Settle</b> asks them to ease off and save it.</p>' : ''}
       ${gfxPicker(scene.gfx)}${sound.panel()}
@@ -579,6 +581,17 @@ function briefing(race) {
     <div><span class="label">Conditions</span>${windTxt}</div>
     <div><span class="label">Watch for</span>${rivals.map((r) => `<div class="rv"><b>${esc(shortName(r.ath))}</b> <span class="muted">${esc(r.team?.short || '')}</span>: ${best(r.ath.a)}, ${style[r.tactic] || 'runs their own race'}</div>`).join('')}</div>
   </div>`;
+}
+
+// The course rating and the day before the gun: what this course and these conditions do
+// to a time (js/sim/rating.js)
+function courseNote(race) {
+  if (race.relay || race.course.track) return '';
+  try {
+    const cr = courseRating(race.course, race.D), parts = courseParts(cr).slice(0, 3);
+    const day = dayParts(conditions(race.course, race.D, raceDay(race)), raceDay(race));
+    return `<p class="muted" style="margin:-6px 0 12px;font-size:15px">Course rating <b style="color:var(--ink)">${secText(cr.sec5k)} per 5 km</b> against a flat track${parts.length ? ` (${esc(parts.join(', '))})` : ''}.${day.length ? ` Today: ${esc(day.join(', '))}.` : ''}</p>`;
+  } catch (e) { console.warn('course rating', e); return ''; }
 }
 
 function gfxPicker(cur) {
