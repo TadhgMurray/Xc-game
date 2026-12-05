@@ -5,6 +5,7 @@
 
 import { store, fmtTime } from '../util.js';
 import { DIVISIONS, COURSES, TRACKS, courseById, eventName, raceDistance, xcDist } from '../data/courses.js';
+import { INDOOR_EVENTS } from '../data/indoor.js';
 import { fullName } from '../sim/athlete.js';
 
 const KEY = 'harrier.records';
@@ -42,6 +43,19 @@ export const REAL_RECORDS = [
   { venue: 'bislett', div: 'proM', D: 1500, t: 3 * 60 + 27.95, who: 'Jakob Ingebrigtsen (Norway)', what: 'European record, Bislett Games 2023. The Dream Mile record is Hicham El Guerrouj\'s 3:44.90 (1997).' },
   { venue: 'bislett', div: 'proW', D: 5000, t: 14 * 60 + 11.15, who: 'Tirunesh Dibaba (Ethiopia)', what: 'World record, Bislett Games 2008' },
   { venue: 'letzigrund', div: 'proM', D: 5000, t: 12 * 60 + 41.86, who: 'Haile Gebrselassie (Ethiopia)', what: 'World record, Weltklasse Zürich 1997, in the old Letzigrund (rebuilt in 2007)' },
+  // indoors (1609 is the mile, 3219 the two mile)
+  { venue: 'armory', div: 'proM', D: 1609, t: 3 * 60 + 46.63, who: 'Yared Nuguse (USA)', what: 'World indoor record, Wanamaker Mile, Millrose Games 2025' },
+  { venue: 'armory', div: 'proM', D: 3000, t: 7 * 60 + 22.91, who: 'Grant Fisher (USA)', what: 'World indoor record, Millrose Games 2025' },
+  { venue: 'armory', div: 'proM', D: 3219, t: 8 * 60 + 0.67, who: 'Josh Kerr (Great Britain)', what: 'World best, Millrose Games 2024' },
+  { venue: 'armory', div: 'proW', D: 1609, t: 4 * 60 + 16.41, who: 'Elle St. Pierre (USA)', what: 'Wanamaker Mile record, Millrose Games 2024' },
+  { venue: 'bu', div: 'proM', D: 5000, t: 12 * 60 + 44.09, who: 'Grant Fisher (USA)', what: 'World indoor record, David Hemery Valentine Invitational 2025' },
+  { venue: 'bu', div: 'hsB', D: 1609, t: 3 * 60 + 56.66, who: 'Owen Powell', what: 'National high school indoor record, Terrier DMR Challenge' },
+  { venue: 'tyson', div: 'colM', D: 1609, t: 3 * 60 + 58.94, who: 'Carter Cutting (BYU)', what: 'Winning time, 2026 NCAA Indoor Championships' },
+  { venue: 'tyson', div: 'colW', D: 1609, t: 4 * 60 + 40.06, who: 'Wilma Nielsen (Oregon)', what: 'Winning time, 2026 NCAA Indoor Championships' },
+  { venue: 'tyson', div: 'colM', D: 5000, t: 13 * 60 + 36.58, who: 'Habtom Samuel (New Mexico)', what: 'Winning time, 2026 NCAA Indoor Championships' },
+  { venue: 'tyson', div: 'colW', D: 5000, t: 15 * 60 + 0.12, who: 'Jane Hedengren (BYU)', what: 'Winning time, 2026 NCAA Indoor Championships' },
+  { venue: 'abq', div: 'proM', D: 3000, t: 7 * 60 + 55.76, who: 'Yared Nuguse (USA)', what: 'Winning time, 2024 US Indoor Championships' },
+  { venue: 'abq', div: 'proW', D: 3000, t: 8 * 60 + 54.4, who: 'Elle St. Pierre (USA)', what: 'Winning time, 2024 US Indoor Championships' },
 ];
 export const realRecord = (venue, div, D) => REAL_RECORDS.find((r) => r.venue === venue && r.div === div && r.D === D) || null;
 
@@ -161,7 +175,7 @@ export function distancesFor(venue, div, book = loadBook()) {
   const c = courseById(venue);
   const set = new Set();
   if (c && !c.track) set.add(raceDistance(c, div));
-  if (c?.track) { const tier = DIVISIONS[div].tier; for (const d of { hs: [1600, 3200], college: [1500, 5000, 10000], pro: [1500, 5000, 10000] }[tier]) set.add(d); }
+  if (c?.track) { const tier = DIVISIONS[div].tier; for (const d of c.indoor ? INDOOR_EVENTS[tier] : { hs: [1600, 3200], college: [1500, 5000, 10000], pro: [1500, 5000, 10000] }[tier]) set.add(d); }
   for (const k of Object.keys(book.marks)) { const [v, d, D] = k.split('|'); if (v === venue && d === div) set.add(+D); }
   return [...set].sort((a, b) => a - b);
 }

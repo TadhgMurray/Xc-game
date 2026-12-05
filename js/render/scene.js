@@ -9,7 +9,8 @@ import { computePose, drawRunnerFigure, drawSpectator, kitFor, roundRect, fallAm
 import { shortName } from '../sim/athlete.js';
 import { ChaseView } from './chase.js';
 import { placeLandmarks } from './landmarks.js';
-import { standAt, standKind, across, trackProps, makeStandTile, drawMast, drawBoard, boardInfo } from './stadium.js';
+import { standAt, standKind, across, trackProps, makeStandTile, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
+import { ovalOf, bankLift, bendAmount } from '../data/oval.js';
 
 const TAU = Math.PI * 2;
 const H1 = (i, salt) => {
@@ -52,6 +53,7 @@ export class Scene {
     this.cold = this.course.temp <= 7;
     this.wet = this.course.weather === 'rain' || this.course.weather === 'drizzle';
     this.hays = this.track.features.filter((f) => f.type === 'hay');
+    this.geom = this.course.track ? ovalOf(this.course) : null; // lanes, and the bank on an indoor oval
     this.camS = (race.player || race.runners[0]).s;
     this.camElev = this.track.elevAt(Math.max(0, this.camS));
     this.parts = [];
@@ -582,7 +584,7 @@ export class Scene {
       this.ppm ||= this.basePpm;
       this.chase.frame(ctx, dt);
       this.drawWeather(ctx, dt);
-      if (this.gfx === 'real') lightLeak(ctx, W, H, this.theme.sun[0] * W);
+      if (this.gfx === 'real' && !this.course.indoor) lightLeak(ctx, W, H, this.theme.sun[0] * W);
       this.drawLabels(ctx, this.chase.s0 ?? 0, this.chase.s1 ?? 0, dt);
       ctx.drawImage(this.vignette, 0, 0, W, H);
       ctx.fillStyle = this.grain; ctx.fillRect(0, 0, W, H);
@@ -625,7 +627,7 @@ export class Scene {
     this.drawForeground(ctx, s0, s1);
     this.updateParticles(ctx, dt);
     this.drawWeather(ctx, dt);
-    if (this.gfx === 'real') lightLeak(ctx, W, H, this.theme.sun[0] * W);
+    if (this.gfx === 'real' && !this.course.indoor) lightLeak(ctx, W, H, this.theme.sun[0] * W);
     this.drawLabels(ctx, s0, s1, dt);
     // finish
     ctx.drawImage(this.vignette, 0, 0, W, H);
@@ -640,11 +642,16 @@ export class Scene {
     if (w <= lim) return l;
     return l <= w ? (l * lim) / w : lim + (l - w) * 0.5;
   }
-  ly(s, l) { return this.gy(s) - this.vd(s, l) * this.dpm; }
+  ly(s, l) { return this.gy(s) - this.vd(s, l) * this.dpm - (this.geom?.bank ? this.bankY(s, l) : 0); }
+  // on a banked bend the track rises to the outside: lanes further out sit higher on screen
+  // (drawn a little steeper than life so the bank reads at side-on scale)
+  lapAt(s) { const L = this.geom.lap; return (((this.track.offset + s) % L) + L) % L; }
+  bankY(s, l) { return l > this.track.widthAt(clamp(s, 0, this.track.D)) + 2 ? 0 : bankLift(this.geom, this.lapAt(s), l) * this.ppm * 1.1; }
   depthScale(l) { return clamp(1 - l * 0.009, 0.6, 1.12); }
 
   drawSky(ctx) {
     const { W, H, theme } = this;
+    if (this.course.indoor) return this.drawArena(ctx);
     ctx.fillStyle = this.skyGrad; ctx.fillRect(0, 0, W, H);
     const [sxp, syp, sc] = theme.sun;
     const sunX = W * sxp, sunY = H * syp;
@@ -664,7 +671,7 @@ export class Scene {
       const Hv = H - this.insetBottom, w = this.track.widthAt(clamp(this.camS, 0, this.track.D));
       this.farTreeBase = Math.max(Hv * 0.3, this.gy(this.camS) - (w + 16) * this.dpm);
       this.topDepth = (this.baseY - this.farTreeBase) / this.dpm;
-      const lp = (((this.track.offset + this.camS) % 400) + 400) % 400, opp = across(lp);
+      const LP = this.geom.lap, lp = (((this.track.offset + this.camS) % LP) + LP) % LP, opp = across(lp, this.course);
       const st = standAt(this.course, opp), kind = standKind(st), ease = Math.min(1, (this.dtLast || 0.016) * 2);
       // blend from one kind of stand to the next as the far side changes
       this.kindW ||= {};
@@ -677,7 +684,7 @@ export class Scene {
       // floodlight masts and the scoreboard stand behind the stands, across the infield
       const haze = this.theme.sky[1];
       for (const pr of this.props) {
-        let dx = (((opp - pr.p) % 400) + 600) % 400 - 200;
+        const dx = (((opp - pr.p) % LP) + LP * 1.5) % LP - LP / 2;
         const x = W / 2 + dx * this.ppm * 0.3;
         if (x < -W * 0.2 || x > W * 1.2) continue;
         if (pr.k === 'mast') drawMast(ctx, x, this.farTreeBase, Math.min(this.farTreeBase - 12, Math.max(sh * 1.5, Hv * 0.2)), mix('#6b737c', haze, 0.3), mix('#f6f3df', haze, 0.15));
@@ -692,7 +699,7 @@ export class Scene {
       ctx.globalAlpha = 1;
       // the scoreboard stands on the infield, in front of the far side
       for (const pr of this.props) if (pr.k === 'board') {
-        const dx = (((opp - pr.p) % 400) + 600) % 400 - 200, x = W / 2 + dx * this.ppm * 0.3;
+        const dx = (((opp - pr.p) % LP) + LP * 1.5) % LP - LP / 2, x = W / 2 + dx * this.ppm * 0.3;
         if (x < -W * 0.2 || x > W * 1.2) continue;
         const bwid = Math.min(W * 0.13, 150), bhgt = bwid * 0.42, y1 = this.farTreeBase - Math.min(sh * 0.45, bhgt * 0.8);
         drawBoard(ctx, x - bwid / 2, y1 - bhgt, x + bwid / 2, y1, this.farTreeBase + 4, boardInfo(this.race), { frame: mix('#3a4048', haze, 0.2) });
@@ -709,6 +716,38 @@ export class Scene {
     this.topDepth = Math.max(10, (this.baseY - this.farTreeBase) / this.dpm);
     for (let x = fxo - fw; x < W; x += fw) ctx.drawImage(this.farTreeTile, x, this.farTreeBase - fh, fw, fh);
     this.drawLandmarks(ctx, this.farTreeBase, true);
+  }
+
+  // Indoors, seen from the side: across the infield the far stand climbs steeply to the
+  // roof, with its trusses and lights overhead and the scoreboard hung from them.
+  drawArena(ctx) {
+    const { W, H } = this, Hv = H - this.insetBottom, w = this.track.widthAt(clamp(this.camS, 0, this.track.D));
+    this.farTreeBase = Math.max(Hv * 0.34, this.gy(this.camS) - (w + 16) * this.dpm);
+    this.topDepth = (this.baseY - this.farTreeBase) / this.dpm;
+    const LP = this.geom.lap, lp = (((this.track.offset + this.camS) % LP) + LP) % LP, opp = across(lp, this.course);
+    const st = standAt(this.course, opp), kind = standKind(st), ease = Math.min(1, (this.dtLast || 0.016) * 2);
+    this.kindW ||= {};
+    for (const k of Object.keys(this.standTiles)) this.kindW[k] = (this.kindW[k] ?? (k === kind ? 1 : 0)) + ((k === kind ? 1 : 0) - (this.kindW[k] ?? 0)) * ease;
+    const tileH = this.standTiles.none.height / this.dpr, sh = tileH * 1.25;
+    const roofY = Math.max(Hv * 0.08, this.farTreeBase - sh);
+    drawArenaRoof(ctx, W, roofY + 4, this.camS * this.ppm * 0.12, this.theme.roof);
+    // the hall's back wall where there is no stand, then the stands over it
+    ctx.fillStyle = '#2a2d33'; ctx.fillRect(0, roofY, W, this.farTreeBase - roofY + 2);
+    for (const [k, wgt] of Object.entries(this.kindW)) {
+      if (wgt < 0.01) continue;
+      const tile = this.standTiles[k], sw = tile.width / this.dpr, hk = k === 'arena' ? this.farTreeBase - roofY : tileH * (k === 'none' ? 0.55 : 0.8);
+      const sxo = -((this.camS * this.ppm * 0.3) % sw);
+      ctx.globalAlpha = wgt;
+      for (let x = sxo - sw; x < W; x += sw) ctx.drawImage(tile, x, this.farTreeBase + 2 - hk, sw, hk);
+    }
+    ctx.globalAlpha = 1;
+    for (const pr of this.props) if (pr.k === 'board') {
+      const dx = (((opp - pr.p) % LP) + LP * 1.5) % LP - LP / 2, x = W / 2 + dx * this.ppm * 0.3;
+      if (x < -W * 0.2 || x > W * 1.2) continue;
+      const bwid = Math.min(W * 0.16, 170), bhgt = bwid * 0.42, y0 = roofY + (this.farTreeBase - roofY) * 0.12;
+      ctx.strokeStyle = '#555a63'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - bwid * 0.3, roofY * 0.6); ctx.lineTo(x - bwid * 0.3, y0); ctx.moveTo(x + bwid * 0.3, roofY * 0.6); ctx.lineTo(x + bwid * 0.3, y0); ctx.stroke();
+      drawBoard(ctx, x - bwid / 2, y0, x + bwid / 2, y0 + bhgt, y0 + bhgt, boardInfo(this.race), { frame: '#30343a' });
+    }
   }
 
   drawGround(ctx, s0, s1) {
@@ -977,8 +1016,8 @@ export class Scene {
     }
     // the track: white lane lines (lane 1's inside line doubles as the kerb)
     if (this.course.track) {
-      const w = tr.widthAt(clamp(a, 0, D)), lw = w / 8;
-      for (let k = 0; k <= 8; k++) {
+      const w = tr.widthAt(clamp(a, 0, D)), nl = this.geom.lanes, lw = w / nl;
+      for (let k = 0; k <= nl; k++) {
         ctx.strokeStyle = k === 0 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.75)'; ctx.lineWidth = Math.max(1, ppm * (k === 0 ? 0.1 : 0.05));
         ctx.beginPath();
         for (let s2 = a; s2 <= b; s2 += 2) { const y = this.ly(s2, k * lw); s2 === a ? ctx.moveTo(this.sx(s2), y) : ctx.lineTo(this.sx(s2), y); }
@@ -994,7 +1033,7 @@ export class Scene {
         for (let k = 0; k <= 4; k++) { const y = this.ly(a, f0 + (k * (f1 - f0)) / 4); ctx.beginPath(); ctx.moveTo(x0s, y); ctx.lineTo(x1s, y); ctx.stroke(); }
         // the steeplechase water jump and a few infield markings, so the grass isn't a void
         ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-        for (let s2 = Math.floor(a / 50) * 50; s2 < b; s2 += 50) {
+        for (let s2 = Math.floor(a / 50) * 50; s2 < b && !this.course.indoor; s2 += 50) {
           const y = this.ly(s2, w + (td - w) * 0.45);
           ctx.beginPath(); ctx.moveTo(this.sx(s2), y); ctx.lineTo(this.sx(s2 + 18), y); ctx.stroke();
         }
@@ -1081,7 +1120,8 @@ export class Scene {
     if (this.course.track) {
       const off = tr.offset || 0;
       ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = Math.max(2, ppm * 0.1);
-      for (let s = Math.ceil((s0 - 2 + off) / 400) * 400 - off; s <= s1 + 2; s += 400) {
+      const L = this.geom.lap;
+      for (let s = Math.ceil((s0 - 2 + off) / L) * L - off; s <= s1 + 2; s += L) {
         if (s < 1 || s > D - 1) continue;
         const w = tr.widthAt(s);
         ctx.beginPath(); ctx.moveTo(this.sx(s), this.gy(s)); ctx.lineTo(this.sx(s), this.ly(s, w)); ctx.stroke();

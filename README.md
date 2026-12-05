@@ -30,6 +30,11 @@ Then open http://localhost:8080. Any static file server works (`python3 -m http.
   - Pros: the Payton Jordan Invitational, the Prefontaine Classic at Hayward, the Bislett Games in Oslo, the NYC Grand Prix at Icahn Stadium, the US Championships, where the top three make the national team, Herculis at Monaco's Stade Louis II, and Weltklasse Zürich at the Letzigrund as the Diamond League final.
   - Personal records and season bests are kept for every event, with the track results history, in the hub, the season summary and the career summary. Fields are 12–16 runners (20–24 in a 10,000), one per school or club, and there's no team score.
   - High school track PRs and track championship results count in recruiting: coaches mention your 1600 or 3200 in their letters and offers, and the recruiting board shows your track PRs and big track results. Signing day comes at the end of senior year, after the track season.
+- **Indoor season, only some places.** Where winter track is a real season, the end of cross country offers a 10-week indoor season on 200 m tracks before the outdoor one, which then follows straight on with no break. Elsewhere it's the winter break as before, and indoors can always be skipped. The rule is in `js/game/indoor.js`:
+  - High school: Northeast and Midwest schools only. You race the mile and two mile: an opener at a local fieldhouse, the Millrose Games high school mile at the Armory (Northeast, invitation only: a PR under the state standard or a state medal gets you in) or a big invitational (Midwest), league, the state indoor meet on a banked track, then New Balance Nationals Indoor at The TRACK at New Balance for the top three at state or anyone under the nationals standard.
+  - College: every programme except those in the Pac-12, the one conference in the game with no indoor championship (`NO_INDOOR_CONFS`). You race the mile, 3000 and 5000: a flat home fieldhouse, the Tyson Invitational, BU's David Hemery Valentine Invitational, the conference indoor meet, then the NCAA Indoor Championships at the Randal Tyson Track Center in Fayetteville. The NCAA field comes from the national list, about 16 in the 3000 and 5000 and 10 in the mile, and the hub shows where your season best sits on it. Top eight is an All-American.
+  - Pros, all optional: the New Balance Indoor Grand Prix, the Millrose Games (with the two mile), the Valentine Invitational at BU and the US Indoor Championships, where the top two make the World Indoor team.
+  - Indoor PRs and results are kept apart from outdoor ones (the mile is not a 1600). Indoor meets count in recruiting and for pro contracts.
 - Three rivals grow up alongside you and keep turning up at the big meets, cross country and track. Head-to-head records are kept.
 
 **Team manager.** Take over a high school or college programme as a rebuild, contender or powerhouse.
@@ -44,7 +49,34 @@ Then open http://localhost:8080. Any static file server works (`python3 -m http.
 
 **Track.** Quick race has a second tab for the track, with eleven stadiums: Hayward Field (Eugene), Drake Stadium (Des Moines), Hilmer Lodge Stadium (Walnut), Franklin Field (Philadelphia, the Penn Relays), Mike A. Myers Stadium (Austin, the Texas Relays), Cobb Track & Angell Field (Stanford, the Payton Jordan Invitational), Arcadia High School (the Arcadia Invitational), Icahn Stadium (New York, the NYC Grand Prix), Bislett Stadium (Oslo), Stade Louis II (Monaco) and the Letzigrund (Zurich). Each has its own stands (covered grandstands, open tiers, bleachers or a grass bank, with open ends where the real stadium has them), track colour, weather and scenery. High schoolers run the 1600 m and 3200 m, and college and pro runners run the 1500 m, 5000 m and 10,000 m. It's one runner per school or club and there's no team score. The 1500 starts on the waterfall line at the 100 m mark and the 5000 at the 200 m mark. After the break everyone cuts in to lane one, and a lane out costs you about 7 m a lap on the bends. The HUD counts laps, gives your last lap split and pace per lap, and the bell rings for the last lap.
 
+**Indoors.** Five indoor venues sit on the same tab, each a banked six-lane 200 m oval under a roof:
+- **The Armory**, Washington Heights, New York: on the third floor of the Fort Washington Avenue Armory, home of the Millrose Games since 2012.
+- **BU Track & Tennis Center**, Boston: opened in 2002. 52 men broke four minutes for the mile there on one day in February 2023, and Grant Fisher ran the 12:44.09 indoor 5000 world record there in 2025.
+- **Randal Tyson Track Center**, Fayetteville: Arkansas's arena, opened in 2000 and the most frequent host of the NCAA Indoor Championships.
+- **Albuquerque Convention Center**: a portable track with 12° banking and 42-inch lanes, about 1,510 m up. It hosted the US Indoor Championships ten times between 2010 and 2024.
+- **The TRACK at New Balance**, Brighton, Boston: hydraulically banked, home of New Balance Nationals Indoor.
+
+High schoolers run the mile and two mile, and college and pro runners the mile, 3000 and 5000.
+
+A 200 m lap is two 35 m straights and two tight bends, so:
+- Running a lane out costs more per lap than outdoors.
+- Runners hold their place round the bends and pass on the straights.
+- The bank gives back most of what the tight turn costs.
+
+A flat, unbanked 200 m track (the local fieldhouses in the career) is slower again. Albuquerque's thin air lowers critical speed by about 2.4% per 1,000 m above 300 m, which a bigger anaerobic tank only partly makes up: a mile there is a little slower and a 5000 well slower.
+
+The arena has a roof of trusses, rows of lights, close stands and no sky. In the camera behind, the track tilts up on the bends. In the side view the near straight runs past, and the bank rises at each end of it. Lane lines, the lap counter, the splits (every 200 m) and the bell all follow the 200 m lap. A mile's first split comes at 209 m.
+
+Assumed rather than checked:
+- The bank angles are World Athletics' standard 10° (Albuquerque's 12° is from the city), and Tyson's six lanes are assumed.
+- Track colours are not claimed to be the real ones.
+- The US Indoor Championships are always held at Albuquerque in the game. The 2025 and 2026 meets were really at Ocean Breeze on Staten Island.
+- The state indoor meets and local fieldhouses are generic.
+- Midwest high schools are treated as having a winter track season, although that varies by state.
+
 **Relays.** The track tab also has relays: the 4×400, 4×800 and distance medley (1200, 400, 800, 1600) for college and pro teams, and the 4×400, 4×800 and 4×1600 for high schools. Pick which leg you run, or watch. The 4×400 runs its first leg and the first bend of the second in lanes and the 4×800 its first bend; the stagger comes from the same bend geometry as the rest of the track. The next runner waits in the 20 m zone and judges when to go, so a good exchange costs a few hundredths and a bad one most of a second, and about one race in eight has a dropped baton. The results show every team's legs, with the fastest split on each leg starred. Simulated championship winners: college men 4×400 3:03, DMR 9:30; women 3:29 and 11:01; high school boys 4×800 7:50.
+
+Indoors the relays are the 4×400 and DMR for college teams, plus the 4×800 for high schools and pros. With six lanes there are at most six teams, and the 4×400 leadoff runs its first three turns in lanes (the 3-turn stagger) before cutting in. The 4×800 and DMR start on a waterfall line. Indoor relays are quick races only; the career indoor season has no relays.
 
 **Sound.** The crowd, rain, wind and footsteps that change with the ground, plus the gun, the bell and the finish beep, all made in the browser with no audio files. The speaker button or M mutes it.
 
@@ -86,6 +118,24 @@ Winning times are calibrated against real races. An average-strength field at a 
 The NCAA final is the deepest field of the year, so it is drawn three levels stronger than the other big college meets. Fields are narrower than they were: a championship field is mostly runners close to the winner's level, so the gaps behind the winner (about 40 s to 10th and a minute and a half to 50th in a college 8K) match real results.
 
 The three world championships can be checked against their results: Aarhus 2019 was won in 31:40 and 36:14, Bathurst 2023 in 29:17 and 33:48, and Belgrade 2024 in 28:09 and 31:05 (an unusually small gap between the men and women, so the simulation is a little fast for the men there and slow for the women). The NCAA meets at Apalachee in 2021 were won in 28:33.1 and 19:25.4, and at Stillwater in 2022 in 28:43.6 and 19:27.7, so the simulated men's 10K runs about 1.5% slow and the women's 6K is about right; one field strength can't fit both, because the model's 10K is a little slower relative to the 6K than real racing. The other courses were tuned to typical winning times at their big meets, and the track to typical NCAA and professional winning times. The simulated track times are within about 3% of those.
+
+Indoors, the same fields in calm air (simulated winners):
+
+| Race | Outdoor 400 m | Banked 200 m | Flat 200 m | Albuquerque (1,510 m, banked) |
+| --- | --- | --- | --- | --- |
+| Pro men, mile | 3:47.5 | 3:50.7 (+1.4%) | 3:52.9 (+2.4%) | 3:51.4 (+1.7%) |
+| Pro men, 3000 | 7:49.5 | 7:55.1 (+1.2%) | 7:57.7 (+1.8%) | 7:59.5 (+2.1%) |
+| Pro men, 5000 | 13:27.7 | 13:35.7 (+1.0%) | 13:41.2 (+1.7%) | 13:48.2 (+2.5%) |
+| College men, mile | 3:57.1 | 4:00.6 (+1.5%) | 4:02.2 (+2.1%) | 4:00.0 (+1.2%) |
+| College men, 5000 | 13:51.2 | 14:00.0 (+1.1%) | 14:05.4 (+1.7%) | 14:14.0 (+2.7%) |
+| High school boys, two mile | 9:21.6 | 9:27.6 (+1.1%) | 9:31.7 (+1.8%) | 9:33.0 (+2.0%) |
+| Pro women, 5000 | 15:21.7 | 15:30.6 (+1.0%) | 15:36.0 (+1.6%) | 15:49.1 (+3.0%) |
+
+Real indoor marks sit about 1–2% behind outdoor ones: the world records are 3:46.63 against 3:43.13 for the mile, 7:22.91 against 7:17.55 for the 3000, and 12:44.09 against 12:35.36 for the 5000. NCAA conversions from flat tracks add a further 0.4–0.6%. In 2026 the NCAA indoor mile was won in 3:58.94 and the 5000 in 13:36.58, both at Tyson. The records book holds the real marks at each indoor venue:
+- At the Armory: Yared Nuguse's 3:46.63 and Grant Fisher's 7:22.91 world indoor records, Josh Kerr's 8:00.67 two-mile world best and Elle St. Pierre's 4:16.41 Wanamaker Mile.
+- At BU: Fisher's 12:44.09 and Owen Powell's 3:56.66 national high school indoor mile record.
+- At Tyson: the 2026 NCAA winners.
+- At Albuquerque: the 2024 US Indoor 3000 winners.
 
 Women's critical speed is 12% below men's of the same rating, about 13.5% more time per km, which is the gap seen at every level. Cross-country ground costs 1.5% more than a measured road even on good grass, and rough courses (Moesgaard's tussocks) add more. On the track, short events lean on the anaerobic tank more than long ones, so a pure endurance runner has a smaller tank there.
 
@@ -160,7 +210,7 @@ Each runner has ratings (Madden-style, 0–99): endurance, speed, hills, terrain
 npm test
 ```
 
-Headless checks of every course, believable winning times (cross country and track), the scoring rules, a full career season, a full manager season with recruiting, and the college career: offers, visits, signing day, a college season, redshirting, transfers and old saves loading, the track season (full high school, college and pro track seasons, doubles, PRs and season bests, qualifying by place and by standard, track PRs in recruiting, and saves from before the track season or taken mid-meet), and that every college programme has a real conference and region and that every conference championship has enough teams.
+Headless checks of every course, believable winning times (cross country and track), the scoring rules, a full career season, a full manager season with recruiting, and the college career: offers, visits, signing day, a college season, redshirting, transfers and old saves loading, the track season (full high school, college and pro track seasons, doubles, PRs and season bests, qualifying by place and by standard, track PRs in recruiting, and saves from before the track season or taken mid-meet), the indoor season (`tests/indoor.test.js`: the 200 m oval and its lap splits, indoor against outdoor times and the altitude cost, indoor relays and their lanes, the indoor records, who gets an indoor season, a full high school indoor season into the outdoor one, the college and pro schedules, and old saves), and that every college programme has a real conference and region and that every conference championship has enough teams.
 
 ## Layout
 
@@ -168,7 +218,8 @@ Headless checks of every course, believable winning times (cross country and tra
 index.html, css/style.css, css/career.css
 js/main.js                 boot, title screen with a live attract-mode race
 js/util.js                 RNG, formatting, DOM and colour helpers
-js/data/                   courses, divisions, team and name pools
+js/data/                   courses, divisions, team and name pools; the indoor venues and events (indoor.js);
+                           track geometry for 400 m and 200 m ovals, turn and altitude costs (oval.js)
 js/sim/athlete.js          ratings → physiology
 js/sim/race.js             the race engine and team scoring
 js/sim/plan.js             the course plan on the ground: smoothed map, tangents, curvature
@@ -176,7 +227,7 @@ js/render/                 side-view scene, chase camera (chase.js), landmarks, 
                            realistic-style lighting and textures (realism.js)
 js/game/                   training, schedules, fields, career and manager logic, college programmes
                            and conferences (programs.js), recruiting and transfers (recruiting.js),
-                           the career track season (track.js)
+                           the career track season (track.js), who races indoors and the indoor schedule (indoor.js)
 js/ui/                     screens: quick race, race HUD, results, career, recruiting, manager
 ```
 

@@ -2,6 +2,7 @@
 
 import { clamp, mix } from '../util.js';
 import { TERRAIN } from '../data/courses.js';
+import { ovalOf, mapOval, ovalPoint, trackWidth, ovalSections } from '../data/oval.js';
 
 const TAU = Math.PI * 2;
 
@@ -121,26 +122,23 @@ const OPEN = '#f2e7a6', FOREST = '#cfe3b4', THICK = '#9fc98a', WATER = '#8fc6e6'
 // the end of the home straight (bottom right); the race runs anticlockwise from there:
 // turn one, back straight (top), turn two, home straight. `off` is metres-in-map-units
 // outward from the measured line. Returns [x, y, nx, ny] with the outward normal.
-const OV = { k: 48.08 / 84.39, r: 20.96, cx0: 25.96, cx1: 74.04, cy: 50, bend: 115.61, str: 84.39 };
-export function ovalAt(pos, off = 0) {
-  const p = ((pos % 400) + 400) % 400, R = OV.r + off;
-  if (p < OV.bend) { const t = Math.PI / 2 - Math.PI * (p / OV.bend); return [OV.cx1 + Math.cos(t) * R, OV.cy + Math.sin(t) * R, Math.cos(t), Math.sin(t)]; }
-  if (p < 200) { const t = (p - OV.bend) / OV.str; return [OV.cx1 - (OV.cx1 - OV.cx0) * t, OV.cy - R, 0, -1]; }
-  if (p < 200 + OV.bend) { const t = -Math.PI / 2 - Math.PI * ((p - 200) / OV.bend); return [OV.cx0 + Math.cos(t) * R, OV.cy + Math.sin(t) * R, Math.cos(t), Math.sin(t)]; }
-  const t = (p - 200 - OV.bend) / OV.str; return [OV.cx0 + (OV.cx1 - OV.cx0) * t, OV.cy + R, 0, 1];
-}
+// A 200 m indoor oval is drawn the same way at its own scale (see data/oval.js).
+const OV = mapOval(ovalOf(null));
+export const ovalAt = (pos, off = 0, ov = OV) => ovalPoint(ov, pos, off);
 
 // A stadium from above: the oval in its surface colour with lane lines, the infield, and
 // the stands from course.stands ([p0, p1, depth, height] in lap metres). Framed on the oval,
 // with the stands running off the edges of a small canvas.
 function paintStadium(ctx, W, H, course, opts) {
-  const mini = !!opts.race, k = OV.k, inner = -0.3 * k, outer = inner + 9.76 * k, apron = outer + 2.2 * k;
+  const g = ovalOf(course), OV = mapOval(g), tw = trackWidth(g), L = g.lap;
+  const ovalAt = (pos, off) => ovalPoint(OV, pos, off);
+  const mini = !!opts.race, k = OV.k, inner = -0.3 * k, outer = inner + tw * k, apron = outer + 2.2 * k;
   const m = mini ? 1.5 : 6;
   const bx0 = OV.cx0 - OV.r - apron - m, bx1 = OV.cx1 + OV.r + apron + m, by0 = OV.cy - OV.r - apron - m, by1 = OV.cy + OV.r + apron + m;
   const pad = mini ? 2 : 0, sc = Math.min((W - pad * 2) / (bx1 - bx0), (H - pad * 2) / (by1 - by0));
   const ox = W / 2 - ((bx0 + bx1) / 2) * sc, oy = H / 2 - ((by0 + by1) / 2) * sc;
   const P = (p) => [ox + p[0] * sc, oy + p[1] * sc];
-  const ring = (off) => { ctx.beginPath(); for (let i = 0; i < 200; i++) { const [x, y] = P(ovalAt(i * 2, off)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); };
+  const ring = (off) => { ctx.beginPath(); for (let i = 0; i < 200; i++) { const [x, y] = P(ovalAt((i * L) / 200, off)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); };
   const band = (p0, p1, o0, o1) => {
     const n = Math.max(2, Math.ceil((p1 - p0) / 4)); ctx.beginPath();
     for (let i = 0; i <= n; i++) { const [x, y] = P(ovalAt(p0 + ((p1 - p0) * i) / n, o0)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
@@ -168,15 +166,15 @@ function paintStadium(ctx, W, H, course, opts) {
     for (let x = OV.cx0 - OV.r, i = 0; x < OV.cx1 + OV.r; x += 6, i++) if (i % 2) { const [a] = P([x, 0]); ctx.fillRect(a, 0, 6 * sc, H); }
     ctx.restore();
   }
-  // lane lines: all eight lanes when there is room, else just the edges
-  const laneW = 1.22 * k * sc;
+  // lane lines: every lane when there is room, else just the edges
+  const laneW = g.laneW * k * sc;
   ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = mini ? 0.7 : 1;
   ring(inner); ctx.stroke(); ring(outer); ctx.stroke();
-  if (laneW >= 1 && !mini) { ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = clamp(laneW * 0.35, 0.5, 0.8); for (let i = 1; i < 8; i++) { ring(inner + i * 1.22 * k); ctx.stroke(); } }
+  if (laneW >= 1 && !mini) { ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = clamp(laneW * 0.35, 0.5, 0.8); for (let i = 1; i < g.lanes; i++) { ring(inner + i * g.laneW * k); ctx.stroke(); } }
   // the finish line
   const [fx0, fy0] = P(ovalAt(0, inner)), [fx1, fy1] = P(ovalAt(0, outer));
   ctx.strokeStyle = '#fff'; ctx.lineWidth = mini ? 1.4 : 2; ctx.beginPath(); ctx.moveTo(fx0, fy0); ctx.lineTo(fx1, fy1); ctx.stroke();
-  return { P, at: (pos, l = 0.6) => P(ovalAt(pos, inner + clamp(l, 0, 9.76) * k)) };
+  return { P, at: (pos, l = 0.6) => P(ovalAt(pos, inner + clamp(l, 0, tw) * k)) };
 }
 
 // The static part of a map: ground, vegetation, contours, the course and its symbols.
@@ -511,8 +509,8 @@ export function drawLapStrip(cv, opts) {
     ctx.fillStyle = '#fff'; ctx.fillText(pill.txt, px + pill.tw / 2 + 4, 1 + ah / 2 + 1);
   }
   // row 2: the oval unrolled from the finish line, bends shaded, with the field on it
-  const by = ah + 13, bh = clamp(Math.round(H * 0.12), 6, 9), X = (p) => (p / 400) * W;
-  const parts = [[0, 115.6, 'Turn one', 0.17], [115.6, 200, 'Back straight', 0.1], [200, 315.6, 'Turn two', 0.17], [315.6, 400, 'Home straight', 0.1]];
+  const g = ovalOf(race.course), by = ah + 13, bh = clamp(Math.round(H * 0.12), 6, 9), X = (p) => (p / g.lap) * W;
+  const parts = ovalSections(g).map(([a, b, name], i) => [a, b, name, i % 2 ? 0.1 : 0.17]);
   for (const [a, b, , al] of parts) { ctx.fillStyle = `rgba(255,255,255,${al})`; ctx.fillRect(X(a) + 1, by, X(b) - X(a) - 2, bh); }
   ctx.fillStyle = '#fff'; ctx.fillRect(0, by - 3, 2, bh + 6); ctx.fillRect(W - 2, by - 3, 2, bh + 6);
   const ly = by + bh + 9;

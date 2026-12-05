@@ -61,6 +61,11 @@ const TRACK_PTS = {
   trelays: (p) => (p <= 3 ? 2 : p <= 8 ? 1 : 0),
   tarcadia: (p) => (p <= 3 ? 2 : p <= 8 ? 1 : 0),
   tconf: (p) => (p === 1 ? 0.5 : 0),
+  // the winter indoor season (see indoor.js)
+  inbni: MEET_PTS.nationals,
+  istate: (p) => (p <= 3 ? 3 : p <= 8 ? 1.25 : 0.5),
+  imillrose: (p) => (p <= 3 ? 2 : p <= 8 ? 1 : 0),
+  iconf: (p) => (p === 1 ? 0.5 : 0),
 };
 const ptsFor = (h) => (h.track ? TRACK_PTS[h.key] : MEET_PTS[h.key]);
 const YEAR_W = { 1: 0.25, 2: 0.5, 3: 0.85, 4: 1 };
@@ -83,6 +88,8 @@ const TRACK_STEPS = {
   M: { 1600: [[252, 4], [260, 3], [268, 2], [278, 1], [292, 0.5]], 3200: [[548, 4], [566, 3], [584, 2], [606, 1], [636, 0.5]] },
   F: { 1600: [[292, 4], [302, 3], [312, 2], [324, 1], [340, 0.5]], 3200: [[630, 4], [652, 3], [674, 2], [700, 1], [735, 0.5]] },
 };
+// indoors: the mile and two mile are a little longer, and a 200 m track a little slower
+for (const s of Object.values(TRACK_STEPS)) { s[1609] = s[1600].map(([t, p]) => [Math.round(t * 1.016), p]); s[3219] = s[3200].map(([t, p]) => [Math.round(t * 1.016), p]); }
 export function trackPRs(c) {
   return Object.entries(c.track?.prs || {}).filter(([, v]) => v && v.tier === 'hs' && v.time).map(([ev, v]) => ({ ev: +ev, ...v })).sort((a, b) => a.ev - b.ev);
 }
@@ -117,7 +124,7 @@ function interestTarget(c, p, s) {
 function schol(m) { return m >= 9 ? 'full' : m >= 4 ? 'partial' : 'none'; }
 
 function notable(h) {
-  if (h?.track) return !!h.place && (h.key === 'tnats' || (h.key === 'tstate' && h.place <= 6) || ((h.key === 'trelays' || h.key === 'tarcadia') && h.place <= 5));
+  if (h?.track) return !!h.place && (h.key === 'tnats' || h.key === 'inbni' || ((h.key === 'tstate' || h.key === 'istate') && h.place <= 6) || ((h.key === 'trelays' || h.key === 'tarcadia' || h.key === 'imillrose') && h.place <= 5));
   return h && h.place && ((h.key === 'nationals') || (h.key === 'regional' && h.place <= 15) || (h.key === 'state' && h.place <= 10) || (h.key === 'big' && h.place <= 10));
 }
 
@@ -333,7 +340,7 @@ function collegeBonus(c) {
     conf: (p) => (p <= 3 ? 2 : p <= 10 ? 0.8 : 0), invite: (p) => (p <= 20 ? 1.5 : 0), prenats: (p) => (p <= 20 ? 1.5 : 0),
   };
   // track: an NCAA final (top eight is All-American), the First Round, a conference title
-  const tpts = { tncaa: (p) => (p <= 8 ? 4 : 2), tregional: (p) => (p <= 12 ? 1 : 0), tconf: (p) => (p <= 3 ? 1 : 0) };
+  const tpts = { tncaa: (p) => (p <= 8 ? 4 : 2), tregional: (p) => (p <= 12 ? 1 : 0), tconf: (p) => (p <= 3 ? 1 : 0), incaa: (p) => (p <= 8 ? 3 : 1.5), iconf: (p) => (p <= 3 ? 0.75 : 0) };
   for (const h of c.history) {
     const f = h.track ? tpts[h.key] : pts[h.key];
     if (h.tier === 'college' && h.place && f && h.s >= c.season - 2) s += f(h.place);

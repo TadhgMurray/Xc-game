@@ -331,7 +331,7 @@ const sgn = (f) => (Math.abs(f) < 0.0005 ? '±' : f > 0 ? '+' : '−') + Math.ab
 const newsLines = (news) => (news || []).map((t) => ({ t, k: /offered|committed|qualif/i.test(t) ? 'good' : '' }));
 
 function meetDist(c, meet) {
-  if (meet.track) return T.nextEvent(c, meet) ?? T.ensureTrack(c).events[0];
+  if (meet.track) return T.nextEvent(c, meet) ?? T.seasonEvents(c)[0];
   const divKey = K.divFor(c.tier, c.sex);
   return meet.champDist && c.sex === 'M' ? 10000 : raceDistance(courseById(meet.course), divKey);
 }
@@ -574,10 +574,10 @@ function bodySeasonPanel(c, list, title, { career = false } = {}) {
 // ---------------------------------------------------------------- season transitions
 function seasonEnd(app, c, flash) {
   const rows = K.seasonSummary(c);
-  const trk = T.inTrack(c), toTrack = T.canStartTrack(c);
+  const trk = T.inTrack(c), toTrack = T.canStartTrack(c), toIndoor = T.canStartIndoor(c), indoor = T.isIndoorSeason(c);
   const nextLabel = c.tier === 'hs' && c.year === 4 ? 'Signing day' : c.tier === 'college' && (c.colSeasons ?? 0) + (c.redshirt ? 0 : 1) >= 4 ? 'What comes next' : 'Into the off-season';
   app.page(`
-    <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">${esc(K.classLabel(c))}</span></div><h2>${trk ? `Track season ${c.season} in the books` : toTrack ? 'Cross country season over' : `Season ${c.season} in the books`}</h2><p class="lead">${esc(c.team.name)} · ${esc(fullName(c.ath))}${toTrack ? ' · Next: a winter break, then the spring track season.' : ''}</p></div></div>
+    <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">${esc(K.classLabel(c))}</span></div><h2>${indoor ? 'Indoor season over' : trk ? `Track season ${c.season} in the books` : toTrack ? 'Cross country season over' : `Season ${c.season} in the books`}</h2><p class="lead">${esc(c.team.name)} · ${esc(fullName(c.ath))}${toIndoor ? ' · Next: the winter indoor season, or a winter break and then the spring track season.' : indoor ? ' · Next: the outdoor track season.' : toTrack ? ' · Next: a winter break, then the spring track season.' : ''}</p></div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:24px">
       ${flash ? `<div class="panel"><h3>${esc(flash.title)}</h3><div class="log">${flash.lines.map((l) => `<p class="${l.k || ''}">${esc(l.t)}</p>`).join('')}</div></div>` : ''}
       ${trk ? trackTable(rows) : `<div class="tbl-wrap"><table class="res"><thead><tr><th>Wk</th><th>Meet</th><th>Course</th><th class="r">Place</th><th class="r">Time</th><th class="r">Form</th><th class="r">Team</th></tr></thead><tbody>
@@ -586,9 +586,10 @@ function seasonEnd(app, c, flash) {
       <p>${seasonLine(c)}</p>
       ${bodySeasonPanel(c, K.bodyHistory(c, { s: c.season, part: c.part || 'xc' }), trk ? 'Injuries and niggles this track season' : 'Injuries and niggles this season')}
       ${trk ? trackRecordsPanel(c) : ''}
-      <div class="btn-row">${toTrack ? `<button class="btn go" id="s-track" style="font-size:20px">On to the track season</button><button class="btn" id="s-next">Skip track: ${esc(nextLabel.toLowerCase())}</button>` : `<button class="btn go" id="s-next" style="font-size:20px">${nextLabel}</button>`}</div>
+      <div class="btn-row">${toIndoor ? '<button class="btn go" id="s-indoor" style="font-size:20px">Indoor season</button>' : ''}${toTrack ? `<button class="btn ${toIndoor ? '' : 'go'}" id="s-track" style="font-size:20px">${toIndoor ? 'Skip indoors: outdoor track' : indoor ? 'On to the outdoor season' : 'On to the track season'}</button><button class="btn" id="s-next">Skip track: ${esc(nextLabel.toLowerCase())}</button>` : `<button class="btn go" id="s-next" style="font-size:20px">${nextLabel}</button>`}</div>
     </div></div>`);
-  if (toTrack) $('#s-track').onclick = () => eventPicker(app, c, { onDone: () => hub(app, c, { title: 'The track season', lines: [{ t: `Winter break is over. ${T.ensureTrack(c).events.map(eventName).join(' and ')} it is.`, k: 'good' }, { t: 'Same weekly training as the autumn. Track sessions (race-pace reps, 200s, strides) build speed and kick.' }] }) });
+  if (toTrack) $('#s-track').onclick = () => eventPicker(app, c, { indoor: false, onDone: () => hub(app, c, { title: 'The track season', lines: [{ t: `${indoor ? 'Back outdoors' : 'Winter break is over'}. ${T.seasonEvents(c).map(eventName).join(' and ')} it is.`, k: 'good' }, { t: 'Same weekly training as the autumn. Track sessions (race-pace reps, 200s, strides) build speed and kick.' }] }) });
+  if (toIndoor) $('#s-indoor').onclick = () => eventPicker(app, c, { indoor: true, onDone: () => hub(app, c, { title: 'The indoor season', lines: [{ t: `Two weeks off, then indoors on 200 m tracks. ${T.seasonEvents(c).map(eventName).join(' and ')} it is.`, k: 'good' }, { t: 'Eight laps to the mile: tight turns, and passing is done on the straights.' }] }) });
   $('#s-next').onclick = () => {
     const before = roundA(c.ath);
     const st = K.endSeason(c);
@@ -645,27 +646,27 @@ function summary(app, c) {
 
 // ---------------------------------------------------------------- the track season
 const markT = (t) => fmtTime(t, 2);
-const WHY_TRACK = { injured: 'Injured', resting: 'Rested', redshirt: 'Redshirt', dnq: 'DNQ' };
+const WHY_TRACK = { injured: 'Injured', resting: 'Rested', redshirt: 'Redshirt', dnq: 'DNQ', notinvited: 'Not invited' };
 
 // the race-week heading on the hub: the meet, your events, where you are in a double
 function trackMeetHead(c, meet, en, going) {
   const course = T.venueCourse(meet);
   const done = going ? going.events.filter((ev) => going.done[ev]) : [];
   const evs = going ? going.events : en.events;
-  const line = !evs.length ? (en.why === 'injured' || en.why === 'resting' ? (K.outThisWeek(c) === 'resting' ? `Resting your ${siteName(c.ath, c.ath.body?.modeSite)}: you will miss this one.` : 'Injured: you will miss this one.') : en.why === 'redshirt' ? 'Redshirt year: you sit out the championship meets.' : 'You did not qualify in your events for this meet.')
+  const line = !evs.length ? (en.why === 'injured' || en.why === 'resting' ? (K.outThisWeek(c) === 'resting' ? `Resting your ${siteName(c.ath, c.ath.body?.modeSite)}: you will miss this one.` : 'Injured: you will miss this one.') : en.why === 'redshirt' ? 'Redshirt year: you sit out the championship meets.' : en.why === 'notinvited' ? 'Invitation only, and you are not on the list: a fast PR or a state medal gets you in.' : 'You did not qualify in your events for this meet.')
     : going && done.length ? `${done.map((ev) => { const d = going.done[ev]; return `${eventName(ev)} done: ${d.place ? `${ordinal(d.place)} in ${markT(d.time)}` : 'DNS'}`; }).join('; ')}. Next: the ${eventName(T.nextEvent(c, meet))}.`
-      : evs.length > 1 ? `You're doubling: the ${evs.map(eventName).join(', then the ')}. The second race costs about 1%.` : `You race the ${eventName(evs[0])}${T.ensureTrack(c).events.length > 1 && !meet.double ? ' (no doubling at this meet)' : ''}.`;
+      : evs.length > 1 ? `You're doubling: the ${evs.map(eventName).join(', then the ')}. The second race costs about 1%.` : `You race the ${eventName(evs[0])}${T.seasonEvents(c).length > 1 && !meet.double ? ' (no doubling at this meet)' : ''}.`;
   return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)} · ${course.temp}°C, ${esc(course.weather)}${meet.champ ? ' · <span class="tag red">Championship</span>' : meet.big ? ' · <span class="tag">Invitational</span>' : ''}${meet.needs ? ' · <span class="tag">Qualifiers only</span>' : ''}</p>
     <p class="selline ${evs.length ? '' : 'out'}">${esc(line)}</p>`;
 }
 
 function eventsPanel(c) {
-  const t = T.ensureTrack(c);
+  const t = { events: T.seasonEvents(c) }, ind = T.isIndoorSeason(c);
   const st = T.listStatus(c);
   return `<div class="panel"><div class="fc-h"><h3>Your events</h3><button class="btn small" data-act="t-events">Change</button></div>
     <p style="margin:0">${t.events.map((ev, i) => `<b>${esc(eventName(ev))}</b>${i === 0 && t.events.length > 1 ? ' <span class="muted">(main event)</span>' : ''}`).join(' + ')}</p>
     <p class="muted" style="font-size:14px;margin:6px 0 0">${t.events.length > 1 ? 'You double where the meet allows it, and run your main event where it does not.' : 'One event. Add a second to double at the meets that allow it.'}</p>
-    ${st.length ? `<span class="label" style="margin-top:10px">NCAA First Round list (${esc(T.ncaaRegion(c.team.region))})</span><ul class="sched">${st.map((x) => `<li><span class="wk">${esc(eventName(x.ev).replace(' m', ''))}</span><span class="t">${x.sb ? `SB ${markT(x.sb)}` : 'No mark yet'}<small>Standard ${markT(x.std)}</small></span><span class="rs">${x.on ? `<span class="tag green">~${ordinal(x.rank)}</span>` : x.sb ? (x.rank <= 150 ? `~${ordinal(x.rank)}` : 'Not close') : ''}</span></li>`).join('')}</ul><p class="muted" style="font-size:13px;margin:6px 0 0">The top 48 on the list (a season best under the standard) go to the First Round; the top 12 there make the final at Hayward.</p>` : ''}
+    ${st.length ? `<span class="label" style="margin-top:10px">${ind ? 'NCAA Indoor list' : `NCAA First Round list (${esc(T.ncaaRegion(c.team.region))})`}</span><ul class="sched">${st.map((x) => `<li><span class="wk">${esc(eventName(x.ev).replace(' m', ''))}</span><span class="t">${x.sb ? `SB ${markT(x.sb)}` : 'No mark yet'}<small>Standard ${markT(x.std)}</small></span><span class="rs">${x.on ? `<span class="tag green">~${ordinal(x.rank)}</span>` : x.sb ? (x.rank <= 150 ? `~${ordinal(x.rank)}` : 'Not close') : ''}</span></li>`).join('')}</ul><p class="muted" style="font-size:13px;margin:6px 0 0">${ind ? 'The top 16 in the country (a season best under the standard) go to the NCAA Indoor Championships at Fayetteville.' : 'The top 48 on the list (a season best under the standard) go to the First Round; the top 12 there make the final at Hayward.'}</p>` : ''}
   </div>`;
 }
 
@@ -697,18 +698,25 @@ function trackTable(rows) {
   </tbody></table></div>`;
 }
 
+// what the indoor season holds, for the event picker
+function indoorLead(c) {
+  if (c.tier === 'hs') return `Winter track on 200 m indoor ovals: a fieldhouse opener, ${c.region === 'Northeast' ? 'the high school mile at the Millrose Games in the Armory' : 'an indoor invitational'}, league, the state indoor meet, then New Balance Nationals Indoor in Boston. Mile and two mile.`;
+  if (c.tier === 'college') return 'Two weeks off, then 200 m indoor tracks: an opener, the Tyson Invitational at Arkansas, the Valentine Invitational on BU\'s fast banked track, conference, then the NCAA Indoor Championships at Fayetteville for the top 16 in each event. Mile, 3000 and 5000.';
+  return 'Optional indoor meets before the outdoor season: the New Balance Indoor Grand Prix and the Millrose Games, the Valentine Invitational at BU, then the US Indoor Championships, where the top two make the team for the World Indoors.';
+}
+
 // Pick one event, or two to double. Before the season (a page) or during it (a modal).
-function eventPicker(app, c, { modal = false, onDone }) {
+function eventPicker(app, c, { modal = false, onDone, indoor = T.isIndoorSeason(c) }) {
   const t = T.ensureTrack(c);
-  const outlook = T.eventOutlook(c);
+  const outlook = T.eventOutlook(c, c.ath, indoor);
   const best = outlook[0].ev;
-  let pick = t.chosen || modal ? [...t.events] : [best];
-  const stdName = { hs: 'state standard', college: 'NCAA First Round standard', pro: 'national-class mark' }[c.tier];
+  let pick = modal ? [...T.seasonEvents(c)] : !indoor && t.chosen ? [...t.events] : [best];
+  const stdName = (indoor ? { hs: 'state indoor standard', college: 'NCAA Indoor standard', pro: 'national-class mark' } : { hs: 'state standard', college: 'NCAA First Round standard', pro: 'national-class mark' })[c.tier];
   const body = () => `
     <p>Pick your main event, and a second one if you want to double. ${c.tier === 'hs' ? 'High schoolers can double at most meets, but the big invitational and nationals are one event.' : c.tier === 'college' ? 'Doubles are allowed at the opener, conference and the NCAA rounds; the relays meets are one event.' : 'Pros run one event per meet.'}</p>
     <div class="plan-grid">${outlook.map((o) => { const i = pick.indexOf(o.ev); return `<button class="plan ${i >= 0 ? 'on' : ''}" data-ev="${o.ev}"><b>${esc(eventName(o.ev))}${i === 0 ? ' · main' : i === 1 ? ' · double' : ''}</b><span>Time trial today: ${markT(o.t)}<br>${o.ratio <= 1 ? 'Under' : `${((o.ratio - 1) * 100).toFixed(1)}% off`} the ${stdName} (${markT(o.std)})${o.ev === best ? '<br><b style="font:inherit;color:var(--turf)">Coach\'s pick: your best event</b>' : ''}</span></button>`; }).join('')}</div>
     <p class="muted" style="font-size:14px">Tap a chosen event to drop it; the first one you pick is your main event. Time trials are run alone on a calm day: races are faster, with a pack to sit in and race-day form.</p>`;
-  const done = () => { if (!modal) T.startTrack(c, pick); else { T.setEvents(c, pick); K.saveCareer(c); } onDone?.(); };
+  const done = () => { if (!modal) (indoor ? T.startIndoor : T.startTrack)(c, pick); else { T.setEvents(c, pick); K.saveCareer(c); } onDone?.(); };
   if (modal) {
     const html = () => `<h3>Your events</h3>${body()}<div class="btn-row"><button class="btn go" data-ok="1">Save</button><button class="btn" data-no="1">Cancel</button></div>`;
     const m = app.modal(html());
@@ -724,11 +732,11 @@ function eventPicker(app, c, { modal = false, onDone }) {
   }
   const page = () => {
     app.page(`
-      <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">${esc(K.classLabel(c))}</span><span style="opacity:.85">${esc(fullName(c.ath))} · ${esc(c.team.name)}</span></div><h2>The track season</h2>
-        <p class="lead">A winter break, then the spring outdoor season: invitationals, the big relays meet, then the championship path${c.tier === 'hs' ? ': league, sectional, state and outdoor nationals at Hayward' : c.tier === 'college' ? ': conference, the NCAA First Round and the NCAA championships at Hayward' : ': Mt. SAC, Drake, the Prefontaine Classic and the US championships'}.</p></div></div>
+      <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">${esc(K.classLabel(c))}</span><span style="opacity:.85">${esc(fullName(c.ath))} · ${esc(c.team.name)}</span></div><h2>${indoor ? 'The indoor season' : 'The track season'}</h2>
+        <p class="lead">${indoor ? indoorLead(c) : T.isIndoorSeason(c) ? 'Straight on from indoors to the spring outdoor season:' : 'A winter break, then the spring outdoor season:'}${indoor ? '' : ` invitationals, the big relays meet, then the championship path${c.tier === 'hs' ? ': league, sectional, state and outdoor nationals at Hayward' : c.tier === 'college' ? ': conference, the NCAA First Round and the NCAA championships at Hayward' : ': Mt. SAC, Drake, the Prefontaine Classic and the US championships'}.`}</p></div></div>
       <div class="page"><div class="page-in" style="display:grid;gap:18px">
         ${body()}
-        <div class="btn-row"><button class="btn go" data-ok="1" style="font-size:20px">Start the track season</button></div>
+        <div class="btn-row"><button class="btn go" data-ok="1" style="font-size:20px">${indoor ? 'Start the indoor season' : 'Start the track season'}</button></div>
       </div></div>`, 'career-track');
   };
   const toggle = (ev) => {

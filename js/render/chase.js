@@ -12,6 +12,7 @@ import { buildPlan, angDiff } from '../sim/plan.js';
 import { placeLandmarks } from './landmarks.js';
 import { ADS, standAt, standKind, trackProps, makeChasePatterns, drawMast, drawBoard, boardInfo } from './stadium.js';
 import { drawRunnerBack, drawSpectatorFront, kitFor, fallAmount } from './runner.js';
+import { ovalOf, bankLift } from '../data/oval.js';
 
 const TAU = Math.PI * 2;
 const EX = 1.8; // vertical exaggeration
@@ -33,6 +34,9 @@ export class ChaseView {
   build() {
     const sc = this.sc, tr = sc.track, course = sc.course, lap = tr.lap;
     Object.assign(this, sc.race.plan || buildPlan(course, tr));
+    this.geom = course.track ? ovalOf(course) : null;
+    this.indoor = !!course.indoor;
+    if (this.indoor) this.hall = this.buildHall();
     const { X, Y, TX, TY, hwL, terrL } = this;
     this.lms = placeLandmarks(course, this);
     // a coarse grid of the course so scenery never lands on it
@@ -72,7 +76,7 @@ export class ChaseView {
     for (let p = 0; p < lap; p += 3) {
       const t = terrL[p], woods = t === 'woods', trail = !woods && hwL[p] < 6;
       for (const side of [-1, 1]) {
-        if (sc.course.track && (side < 0 || inBowl(p))) continue; // the infield, the stands
+        if (sc.course.track && (side < 0 || inBowl(p) || course.indoor)) continue; // the infield, the stands, a roof
         const tries = sc.course.track ? [[0.12, 40, 40]] : woods ? [[0.82, 0.8, 5], [0.7, 7, 24]] : trail ? [[0.3, 3, 18]] : [[sparse, 8, 42]];
         tries.forEach(([pr, d0, dr], ti) => {
           const salt = 40 + ti * 7 + (side > 0 ? 3 : 0);
@@ -124,6 +128,64 @@ export class ChaseView {
     return [a.x + a.ty * off, a.y - a.tx * off];
   }
   z(s) { const tr = this.sc.track; return tr.elevAt(clamp(s, 0, tr.D)) * EX; }
+  // the height of a banked bend above the kerb, `off` metres right of the centre line
+  // (the kerb is on the left), exaggerated like the hills
+  bank(s, off) { const g = this.geom; return g?.bank ? bankLift(g, this.lapPos(s), off + this.hw(s)) * EX : 0; }
+
+  // An indoor hall: a box round the oval just outside the stands, with its roof above.
+  buildHall() {
+    const { X, Y } = this, g = this.geom, lap = this.lap;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let p = 0; p < lap; p++) { x0 = Math.min(x0, X[p]); x1 = Math.max(x1, X[p]); y0 = Math.min(y0, Y[p]); y1 = Math.max(y1, Y[p]); }
+    const dep = Math.max(6, ...(this.sc.course.stands || []).map((st) => st[2]));
+    const m = g.lanes * g.laneW / 2 + 3.5 + dep + 1.5;
+    const ht = Math.max(14, ...(this.sc.course.stands || []).map((st) => st[3] + 6)) * EX * 0.75;
+    return { x0: x0 - m, x1: x1 + m, y0: y0 - m, y1: y1 + m, h: ht, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, long: x1 - x0 > y1 - y0 };
+  }
+  // the hall seen from the camera: walls, the underside of the roof, the trusses across it
+  // and the banks of lights hung from them, in place of the sky
+  drawHall(ctx, W, horizon, fog) {
+    const hl = this.hall, z0 = this.cam.z - 2.35, H = hl.h;
+    // ceiling above the horizon, the floor below
+    const g = ctx.createLinearGradient(0, 0, 0, Math.max(1, horizon));
+    g.addColorStop(0, '#121418'); g.addColorStop(1, '#2b2e35');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, Math.max(0, horizon + 2));
+    const seg = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n]);
+    const corners = [[hl.x0, hl.y0], [hl.x1, hl.y0], [hl.x1, hl.y1], [hl.x0, hl.y1]];
+    // the walls, in strips so the near plane clips them cleanly
+    for (let w = 0; w < 4; w++) {
+      const pts = seg(corners[w], corners[(w + 1) % 4], 12);
+      for (let i = 0; i < 12; i++) {
+        const [a, b] = [pts[i], pts[i + 1]];
+        this.poly(ctx, [[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z0 + H], [a[0], a[1], z0 + H]], i % 2 ? '#2f3239' : '#2c2f36');
+      }
+    }
+    // trusses across the short way of the hall every 9 m, and lights hanging under them
+    const along = hl.long ? [hl.x0, hl.x1] : [hl.y0, hl.y1];
+    ctx.lineCap = 'butt';
+    for (let u = along[0] + 6; u < along[1] - 3; u += 9) {
+      const A = hl.long ? [u, hl.y0] : [hl.x0, u], B = hl.long ? [u, hl.y1] : [hl.x1, u];
+      const P = seg(A, B, 10);
+      for (const [zz, lw] of [[H - 0.3, 0.25], [H - 2.0, 0.18]]) {
+        for (let i = 0; i < 10; i++) {
+          const p1 = this.proj(P[i][0], P[i][1], z0 + zz), p2 = this.proj(P[i + 1][0], P[i + 1][1], z0 + zz);
+          if (!p1 || !p2) continue;
+          ctx.strokeStyle = fog('#5b606a', p1.d * 0.3); ctx.lineWidth = Math.max(1, lw * p1.k);
+          ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        }
+      }
+      for (let i = 1; i < 10; i += 2) {
+        const p = this.proj(P[i][0], P[i][1], z0 + H - 2.6);
+        if (!p || p.k < 0.4) continue;
+        const lw = 1.6 * p.k, lh = Math.max(1.5, 0.4 * p.k);
+        const gl = ctx.createRadialGradient(p.x, p.y + lh, 1, p.x, p.y + lh, lw * 1.6);
+        gl.addColorStop(0, 'rgba(255,248,224,0.4)'); gl.addColorStop(1, 'rgba(255,248,224,0)');
+        ctx.fillStyle = gl; ctx.fillRect(p.x - lw * 1.6, p.y - lw * 0.4, lw * 3.2, lw * 2.4);
+        ctx.fillStyle = '#4a4e56'; ctx.fillRect(p.x - lw / 2, p.y, lw, lh);
+        ctx.fillStyle = '#fff8e0'; ctx.fillRect(p.x - lw / 2, p.y + lh * 0.6, lw, lh * 0.4);
+      }
+    }
+  }
   hw(s) { const tr = this.sc.track; return s > tr.D + 2 ? (tr.chute || 10) / 2 : tr.widthAt(clamp(s, 0, tr.D)) / 2; }
 
   // ---------------------------------------------------------------- camera
@@ -143,7 +205,7 @@ export class ChaseView {
     const [cx, cy] = this.side(c, this.lat);
     const look = this.at(f.s + 12);
     const [lx, ly] = this.side(look, this.lat);
-    const camZ = Math.max(this.z(cs), this.z(f.s) - 0.4) + UP;
+    const camZ = Math.max(this.z(cs), this.z(f.s) - 0.4) + UP + this.bank(cs, this.lat) * 0.8;
     const lzFlat = camZ - UP + 0.85, lz = lzFlat + (this.z(f.s + 12) + 0.85 - lzFlat) * PITCH_FOLLOW;
     const fa = this.at(f.s), [fx, fy] = this.side(fa, this.lat);
     const toF = Math.atan2(fy - cy, fx - cx), toLook = Math.atan2(ly - cy, lx - cx);
@@ -202,7 +264,13 @@ export class ChaseView {
     const fogD = this.sc.course.weather === 'fog' ? 140 : this.sc.course.weather === 'rain' ? 320 : 560;
     const fog = (col, d) => mix(col, haze, clamp(d / fogD, 0, 1) * 0.82);
 
-    // sky, sun, clouds, distant land
+    // sky, sun, clouds, distant land (indoors: the hall)
+    if (this.indoor) {
+      const gnd = ctx.createLinearGradient(0, horizon, 0, H);
+      gnd.addColorStop(0, '#30333a'); gnd.addColorStop(1, shade(th.rough, -0.08));
+      ctx.fillStyle = gnd; ctx.fillRect(0, Math.max(0, horizon), W, H);
+      this.drawHall(ctx, W, horizon, (c) => c);
+    } else {
     const sky = ctx.createLinearGradient(0, horizon - Hv * 0.6, 0, horizon);
     sky.addColorStop(0, th.sky[0]); sky.addColorStop(1, th.sky[1]);
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, Math.max(0, horizon + 2));
@@ -242,6 +310,7 @@ export class ChaseView {
       // far landmarks are drawn a little larger than life (a long lens), so they read on screen
       lm.def.draw(ctx, p.x, p.y, p.k * (lm.zoom || 1), (c) => mix(c, haze, t), lm);
     }
+    }
 
     // samples along the course ahead
     const cs = this.cs, D = tr.D;
@@ -258,7 +327,7 @@ export class ChaseView {
     // crest clipping: ground beyond a crest is hidden below the line the nearer ground reaches.
     // Each sample's line is the lowest of its centre and edges on screen, so a wide course seen
     // off-centre on a bend doesn't clip the near ground on the camera's side.
-    const edge = (q, off, h = 0) => [...this.side(q.a, off), q.z + h];
+    const edge = (q, off, h = 0) => [...this.side(q.a, off), q.z + h + this.bank(q.s ?? 0, off)];
     const clip = new Float32Array(S.length), low = new Float32Array(S.length);
     let m = H;
     for (let j = 0; j < S.length; j++) {
@@ -283,7 +352,7 @@ export class ChaseView {
     const trk = !!sc.course.track;
     for (let j = S.length - 2; j >= 0; j--) {
       const a = S[j], b = S[j + 1], d = (a.c || b.c || { d: 1 }).d;
-      const woods = a.terr === 'woods', vw = woods ? 34 : 70;
+      const woods = a.terr === 'woods', vw = woods ? 34 : this.indoor ? 8 : 70;
       let col = woods ? mix(th.rough, '#2c3a22', 0.45) : th.rough;
       if (!woods && Math.floor(a.s / 12) % 2) col = shade(col, 0.035);
       const dA = drop(a.s), dB = drop(b.s);
@@ -337,6 +406,13 @@ export class ChaseView {
           quad(o0 + 0.6, 0.7, o0 + dep, ht, this.bleachFill);
           quad(o0 + dep - 0.2, ht + 0.9, o0 + dep, ht + 1.05, fog('#c3c8cd', d));
           haze(o0 + 0.6, 0.7, o0 + dep, ht);
+        } else if (kind === 'arena') {
+          // steep seats from the rail up to the hall's back wall
+          const [, , dep, ht] = st;
+          quad(o0 + 0.3, 1.0, o0 + dep, ht, fog('#3a3d45', d));
+          quad(o0 + 0.3, 1.0, o0 + dep, ht, this.crowdFill);
+          quad(o0 + dep * 0.5, ht * 0.5, o0 + dep * 0.5, ht * 0.5 + 0.35, fog('#5a5e66', d)); // the balcony front
+          quad(o0 + dep, ht, o0 + dep, ht + 3, fog('#2a2d33', d));
         } else {
           const [, , dep, ht] = st;
           quad(o0 + 0.5, 1.0, o0 + dep, ht, this.crowdFill);
@@ -391,8 +467,9 @@ export class ChaseView {
         }
         if (trk) {
           // lane lines; lane 1's inside line is the kerb
-          for (let k = 0; k <= 8; k++) {
-            const off = -a.hw + (k * 2 * a.hw) / 8, offB = -b.hw + (k * 2 * b.hw) / 8;
+          const nl = this.geom.lanes;
+          for (let k = 0; k <= nl; k++) {
+            const off = -a.hw + (k * 2 * a.hw) / nl, offB = -b.hw + (k * 2 * b.hw) / nl;
             const p1 = this.proj(...edge(a, off, 0.03)), p2 = this.proj(...edge(b, offB, 0.03));
             if (!p1 || !p2) continue;
             ctx.strokeStyle = fog(k === 0 ? '#ffffff' : '#f1eee8', d); ctx.lineWidth = Math.max(0.7, (k === 0 ? 0.1 : 0.05) * p1.k);
@@ -627,7 +704,7 @@ export class ChaseView {
   // just past it and the photo-finish camera on its mast outside.
   trackFinish(ctx, s, fog) {
     const sc = this.sc, q = { a: this.at(s), z: this.z(s) }, hw = this.hw(s - 0.5);
-    const pt = (Q, off, h) => { const [x, y] = this.side(Q.a, off); return this.proj(x, y, Q.z + h); };
+    const pt = (Q, off, h) => { const [x, y] = this.side(Q.a, off); return this.proj(x, y, Q.z + h + this.bank(s, off)); };
     // posts at both ends of the line
     for (const off of [-(hw + 0.25), hw + 0.25]) {
       const b = pt(q, off, 0), t = pt(q, off, 1.2); if (!b || !t) continue;
@@ -667,7 +744,7 @@ export class ChaseView {
   item(ctx, it, dt, rate, fog) {
     const sc = this.sc, tr = sc.track;
     const q = { a: this.at(it.s), z: this.z(it.s) }, hw = this.hw(it.s);
-    const pt = (off, h = 0) => { const [x, y] = this.side(q.a, off); return this.proj(x, y, q.z + h); };
+    const pt = (off, h = 0) => { const [x, y] = this.side(q.a, off); return this.proj(x, y, q.z + h + this.bank(it.s, off)); };
     switch (it.k) {
       case 'mast': case 'board': {
         // floodlight masts and the scoreboard stand behind the stands (or the fence)
@@ -676,6 +753,13 @@ export class ChaseView {
         const haze = sc.theme.sky[1], fd = clamp(p.d / 500, 0, 0.55);
         if (it.k === 'mast') { drawMast(ctx, p.x, p.y, Math.max(top + 14, 32) * p.k, mix('#6b737c', haze, fd), mix('#f6f3df', haze, fd * 0.5)); return; }
         // the scoreboard stands on the infield, facing the home straight
+        if (this.indoor) {
+          // indoors it hangs from the roof over the middle of the infield
+          const q3 = pt(-(hw + this.geom.R), this.hall.h * 0.62); if (!q3) return;
+          const w = 7 * q3.k, h = 3 * q3.k;
+          drawBoard(ctx, q3.x - w / 2, q3.y - h, q3.x + w / 2, q3.y, q3.y, boardInfo(sc.race), { frame: '#30343a' });
+          return;
+        }
         const q2 = pt(-(hw + 18)); if (!q2) return;
         const w = 11 * q2.k, h = 4.6 * q2.k, y1 = q2.y - 3.2 * q2.k;
         drawBoard(ctx, q2.x - w / 2, y1 - h, q2.x + w / 2, y1, q2.y, boardInfo(sc.race), { frame: mix('#3a4048', haze, fd) });

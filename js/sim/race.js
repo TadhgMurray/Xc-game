@@ -7,6 +7,7 @@ import { TERRAIN, DIVISIONS, eventName, xcDist } from '../data/courses.js';
 import { clamp, lerp, RNG, smooth, ordinal, fmtTime } from '../util.js';
 import { physiology, dayFormRoll, shortName } from './athlete.js';
 import { buildPlan } from './plan.js';
+import { ovalOf, turnCost, altitudeCS, altitudeReserve } from '../data/oval.js';
 
 export function gradeFactor(g, upK, downK) {
   if (g >= 0) return 1 + g * upK;
@@ -62,6 +63,7 @@ export class Track {
       // of the field rather than slowing everyone
       this.mudness[i] = Math.max(0, this.mudness[i] - this.churnCap[i] * 0.45);
       this.tcost[i] = T.cost * (T.track ? 1 : XC_BASE) * (course.rough || 1); // rough: tussocks and plough
+      if (course.oval) this.tcost[i] *= turnCost(ovalOf(course), p); // a 200 m oval's tight turns
     }
     // smooth elevation and width
     this.elev = boxBlur(raw, 14);
@@ -246,7 +248,7 @@ export class Race {
     this.plan = buildPlan(course, this.track);
     this.track.setBends(this.plan);
     // race-day wind: the venue's usual strength, varied, from any direction
-    this.wind = cfg.wind || { speed: (VENUE_WIND[course.id] ?? 2) * this.rng.range(0.4, 1.35), to: this.rng.range(0, Math.PI * 2) };
+    this.wind = cfg.wind || (course.indoor ? { speed: 0, to: 0 } : null) || { speed: (VENUE_WIND[course.id] ?? 2) * this.rng.range(0.4, 1.35), to: this.rng.range(0, Math.PI * 2) };
     this.track.setWind(this.plan, this.wind);
     this.t = 0;
     this.done = false;
@@ -260,14 +262,16 @@ export class Race {
     this.lastLeaderSection = -1;
     // split points: every kilometre, or on a track every time the runners cross the line
     // (a 1500 starts 100 m round, so its first split is at 300 m)
-    const U = course.track ? 400 : 1000, first = course.track ? U - (this.track.offset % U) : U;
+    const U = course.track ? course.lap : 1000;
+    let first = course.track ? U - (this.track.offset % U) : U;
+    if (first < U * 0.25) first += U; // a mile starts 9 m behind the line: its first split is at 409 m (209 m indoors)
     this.splitAt = []; for (let x = first; x <= this.D + 0.01; x += U) this.splitAt.push(x);
     this.nextSplit = 0;
     this.bellRung = false;
     this.kmPlaces = {};
     this.placeStamp = 0;
     this.gridStart();
-    this.log(course.track ? `${course.name}. ${this.div.label}, ${eventName(this.D)}, ${((q) => `${Math.floor(q)}${['', '¼', '½', '¾'][Math.round((q % 1) * 4) % 4]}`)(this.D / 400)} laps. ${n} starters.` : `${course.name}. ${this.div.label}, ${xcDist(this.D)}. ${n} starters.`, 'info');
+    this.log(course.track ? `${course.name}. ${this.div.label}, ${eventName(this.D)}, ${((q) => `${Math.floor(q)}${['', '¼', '½', '¾'][Math.round((q % 1) * 4) % 4]}`)(this.D / course.lap)} laps. ${n} starters.` : `${course.name}. ${this.div.label}, ${xcDist(this.D)}. ${n} starters.`, 'info');
   }
 
   makeRunner(e, i) {
@@ -276,6 +280,7 @@ export class Race {
     // on the track the anaerobic reserve buys an elite miler less than the model gives it
     // (calibrated so 1500 m winners land near real times; high schoolers are unchanged)
     if (this.course.track) ph.dprime *= clamp(1 - (ath.a.end - 62) * 0.005, 0.85, 1);
+    if (this.course.alt) { ph.cs *= altitudeCS(this.course.alt); ph.dprime *= altitudeReserve(this.course.alt); } // thin air: less aerobic power at altitude
     const isPlayer = this.playerIds.has(ath.id);
     return {
       ath, teamId: e.teamId, team: this.teams[e.teamId], ph, idx: i,
@@ -654,6 +659,8 @@ export class Race {
   }
 
   choosePass(r, o, i, w) {
+    // on a 200 m oval's tight turn, going round costs metres and the bank pushes you back in: most wait for the straight
+    if (this.course.oval && Math.abs(this.track.curv[this.track.idx(r.s)]) > 0.03 && this.rng.chance(0.75)) { r.passT = 0.5; return; }
     const free = (cand) => {
       if (cand < 0.35 || cand > w - 0.35) return false;
       for (let j = Math.max(0, i - 6); j < Math.min(o.length, i + 4); j++) {
@@ -781,10 +788,10 @@ export class Race {
       }
     }
     const trk = this.course.track;
-    if (trk && !this.bellRung && L.s >= this.D - 380) { this.bellRung = true; this.log(`The bell: one lap to go, ${shortName(L.ath)} leads.`, 'split', L); }
+    if (trk && !this.bellRung && L.s >= this.D - this.course.lap * 0.95) { this.bellRung = true; this.log(`The bell: one lap to go, ${shortName(L.ath)} leads.`, 'split', L); }
     if (this.nextSplit < this.splitAt.length && L.s >= this.splitAt[this.nextSplit] && this.splitAt[this.nextSplit] < this.D) {
       // a 1500 or 5000 starts part-way round, so its splits are called by distance, not lap number
-      const k = this.nextSplit + 1, nLaps = this.splitAt.length, at = Math.round(this.splitAt[this.nextSplit]), partial = this.splitAt[0] < 399;
+      const k = this.nextSplit + 1, nLaps = this.splitAt.length, at = Math.round(this.splitAt[this.nextSplit]), partial = Math.abs(this.splitAt[0] - (trk ? this.course.lap : 1000)) > 1;
       let lab = trk ? (partial ? `${at} m` : `Lap ${k} of ${nLaps}`) : `${k} km`;
       if (this.relay) {
         // a relay is called by leg: "Leg 2 done", or "Leg 3, 400 m" part-way through a long leg
@@ -800,7 +807,7 @@ export class Race {
       if (st && callLap) {
         const v = Math.max(1, L.v), sec = this.order[1], lead = sec ? (L.s - sec.s) / v : 0;
         const pack = this.order.filter((r) => !r.done && (L.s - r.s) / v < 2).length;
-        const how = lead >= 2 ? `leads by ${Math.round(lead)} s` : pack >= 4 ? `leads a pack of ${pack}` : pack === 3 ? `leads, three together` : `leads, ${shortName(sec.ath)} on ${L.ath.sex === 'F' ? 'her' : 'his'} shoulder`;
+        const how = lead >= 2 ? `leads by ${Math.round(lead)} s` : pack >= 4 ? `leads a pack of ${pack}` : pack === 3 ? `leads, three together` : sec ? `leads, ${shortName(sec.ath)} on ${L.ath.sex === 'F' ? 'her' : 'his'} shoulder` : 'runs alone';
         const bell = trk && k === nLaps - 1;
         if (bell) this.bellRung = true;
         this.log(trk ? `${bell ? 'The bell' : lab}: ${shortName(L.ath)} ${how}, ${fmtTime(st, 0)} (${(st - prev).toFixed(1)} for ${lapWord}).` : `${lab} in ${fmtTime(st, 0)}: ${shortName(L.ath)} ${how}${k > 1 ? ` (last km ${fmtTime(st - prev, 0)})` : ''}.`, 'split', L);

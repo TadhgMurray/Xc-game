@@ -117,3 +117,5 @@ await import('./career.test.js');
 await import('./track.test.js');
 // track relays: winning times, exchanges and leg splits
 await import('./relay.test.js');
+// the winter indoor season: 200 m ovals, venues, relays on six lanes, the career season
+await import('./indoor.test.js');

@@ -358,7 +358,7 @@ export function runRace(app, opts) {
       const N = race.splitAt.length, done = race.splitAt.filter((x) => x <= s + 0.01).length, left = N - done;
       el.sec.textContent = focus.done ? 'Finished' : left <= 1 ? 'Bell lap' : `Lap ${done + 1} of ${N}`;
       const sp = focus.splits, last = sp.length ? sp[sp.length - 1] - (sp.length > 1 ? sp[sp.length - 2] : 0) : null;
-      const part = sp.length === 1 && race.splitAt[0] < 399 ? `first ${Math.round(race.splitAt[0])} m` : 'last lap';
+      const part = sp.length === 1 && race.splitAt[0] < (race.course.lap || 400) - 1 ? `first ${Math.round(race.splitAt[0])} m` : 'last lap';
       el.next.textContent = fin || `${sec.name}${last != null ? ` · ${part} ${last.toFixed(1)}` : ''}`;
       el.rem.textContent = focus.done ? '0' : String(left);
       // relays: the leg, who has the baton and the team's splits
@@ -373,7 +373,7 @@ export function runRace(app, opts) {
     el.clock.textContent = fmtTime(race.t, 0);
     const pf = state.spectating && P ? P : focus; // once you're home, the big number is yours
     el.place.textContent = pf.done ? pf.place : pf.curPlace;
-    const pace = (v) => (race.course.track ? `${(400 / Math.max(0.5, v)).toFixed(1)} /lap` : fmtPace(v, unit));
+    const pace = (v) => (race.course.track ? `${((race.course.lap || 400) / Math.max(0.5, v)).toFixed(1)} /lap` : fmtPace(v, unit));
     el.pace.textContent = focus.done ? `${shortName(focus.ath)} · ${fmtTime(focus.time)}` : `${focus.isPlayer ? 'Pace' : shortName(focus.ath)} ${pace(focus.v)}`;
     const ch = el.console.offsetHeight;
     if (ch !== state.ch) { state.ch = ch; document.documentElement.style.setProperty('--console-h', ch + 'px'); }
@@ -573,12 +573,27 @@ function briefing(race) {
   const secs = tr.sections.map((x) => { let h = 0, n = 0; for (let i = x.start; i < x.end; i += 5) { h += tr.head[i]; n++; } return { name: x.name, h: h / Math.max(1, n), len: x.end - x.start }; }).filter((x) => x.len > 150);
   const seen = new Set(), into = secs.filter((x) => x.h > 1 && !seen.has(x.name) && seen.add(x.name)).sort((a, b) => b.h - a.h).slice(0, 2);
   const w = race.wind.speed;
+  const indoor = race.course.indoor ? indoorNote(race.course) : '';
+  if (indoor) return `<div class="brief">
+    ${race.goal ? `<div><span class="label">Goal</span><b>${race.goal === 1 ? 'Win it' : `Top ${race.goal}`}</b> of ${race.runners.length}</div>` : ''}
+    <div><span class="label">Conditions</span>${indoor}</div>
+    <div><span class="label">Watch for</span>${rivals.map((r) => `<div class="rv"><b>${esc(shortName(r.ath))}</b> <span class="muted">${esc(r.team?.short || '')}</span>: ${best(r.ath.a)}, ${style[r.tactic] || 'runs their own race'}</div>`).join('')}</div>
+  </div>`;
   const windTxt = w < 1.5 ? 'Barely a breath of wind. Drafting is worth the usual 3%.' : `Wind ${w.toFixed(0)} m/s${into.length ? `, in your face on ${into.map((x) => esc(x.name)).join(' and ')}` : ''}. Leading into it is expensive; tucked in behind someone it costs far less.`;
   return `<div class="brief">
     ${race.goal ? `<div><span class="label">Goal</span><b>${race.goal === 1 ? 'Win it' : `Top ${race.goal}`}</b> of ${race.runners.length}</div>` : ''}
     <div><span class="label">Conditions</span>${windTxt}</div>
     <div><span class="label">Watch for</span>${rivals.map((r) => `<div class="rv"><b>${esc(shortName(r.ath))}</b> <span class="muted">${esc(r.team?.short || '')}</span>: ${best(r.ath.a)}, ${style[r.tactic] || 'runs their own race'}</div>`).join('')}</div>
   </div>`;
+}
+
+// what a 200 m indoor oval means for the race, in plain words
+function indoorNote(c) {
+  const g = c.oval, laps = c.lap;
+  const t = [`Indoors, no wind. A ${laps} m lap with tight ${g.bank ? `turns banked at ${g.bank}°` : 'flat turns'} and ${g.lanes || 6} lanes.`];
+  t.push(g.bank ? 'The bank lets you hold your speed round the turns, but passing on them is hard: move on the straights.' : 'Flat turns this tight slow everyone down; the inside lane saves the most ground, and passing on the turns is hard.');
+  if ((c.alt || 0) > 1000) t.push(`At ${c.alt.toLocaleString('en-US')} m the air is thin: the longer the race, the more it costs.`);
+  return t.join(' ');
 }
 
 function gfxPicker(cur) {

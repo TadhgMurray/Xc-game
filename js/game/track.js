@@ -15,6 +15,8 @@ import { makeField, BASE_LEVEL, scoringFor, teamPool, teamFromTuple } from './fi
 import { PROGRAMS, programsFor, confMembers, conferenceOf } from './programs.js';
 import { freshness, formLabel } from './training.js';
 import * as K from './career.js';
+import * as I from './indoor.js';
+import { localIndoor } from '../data/indoor.js';
 
 export { eventName };
 export const fmtMark = (t) => fmtTime(t, 2);
@@ -55,20 +57,25 @@ export function ensureTrack(c) {
   if (!t.prs || typeof t.prs !== 'object') t.prs = {};
   const evs = TRACK_EVENTS[c.tier] || TRACK_EVENTS.hs;
   t.events = [...new Set((Array.isArray(t.events) ? t.events : []).map(Number).filter((e) => evs.includes(e)))].slice(0, 2);
-  if (!t.events.length) { t.events = suggestEvents(c); t.chosen = false; }
+  if (!t.events.length) { t.events = suggestEvents(c, c.ath, false); t.chosen = false; }
+  I.ensureIndoor(c, t); // the winter indoor season: its own events (see indoor.js)
   if (t.cur && typeof t.cur !== 'object') t.cur = null;
   if (c.part === 'track' && !(c.sched || []).some((e) => e.type === 'meet' && e.meet?.track)) c.part = 'xc';
   if (c.part !== 'track') c.part = 'xc';
   return t;
 }
 export const inTrack = (c) => c.part === 'track';
-export const eventsFor = (c) => TRACK_EVENTS[c.tier] || TRACK_EVENTS.hs;
+export const eventsFor = (c, indoor = I.isIndoor(c)) => (indoor ? I.indoorEvents(c) : TRACK_EVENTS[c.tier] || TRACK_EVENTS.hs);
+export const isIndoorSeason = I.isIndoor;
+// the events you race this season (indoors and outdoors are chosen separately)
+export const seasonEvents = (c, t = ensureTrack(c)) => (I.isIndoor(c) ? t.ievents : t.events);
 
 export function setEvents(c, evs) {
   const t = ensureTrack(c);
   const ok = [...new Set((evs || []).map(Number).filter((e) => eventsFor(c).includes(e)))].slice(0, 2);
-  if (ok.length) { t.events = ok; t.chosen = true; }
-  return t.events;
+  if (ok.length && I.isIndoor(c)) t.ievents = ok;
+  else if (ok.length) { t.events = ok; t.chosen = true; }
+  return seasonEvents(c, t);
 }
 
 // --- what you're built for ------------------------------------------------------------
@@ -88,13 +95,13 @@ export function estimate(c, ev, ath = c.ath) {
 }
 
 // How close each event is to the level's reference standard; the best one first.
-export function eventOutlook(c, ath = c.ath) {
+export function eventOutlook(c, ath = c.ath, indoor = I.isIndoor(c)) {
   const divKey = K.divFor(c.tier, c.sex);
-  const std = STANDARDS[REF_STD[c.tier]][divKey];
-  return eventsFor(c).map((ev) => { const t = estimate(c, ev, ath); return { ev, t, std: std[ev], ratio: t / std[ev] }; }).sort((a, b) => a.ratio - b.ratio);
+  const std = indoor ? (ev) => I.indoorStd(c, ev) : (ev) => STANDARDS[REF_STD[c.tier]][divKey][ev];
+  return eventsFor(c, indoor).map((ev) => { const t = estimate(c, ev, ath); return { ev, t, std: std(ev), ratio: t / std(ev) }; }).sort((a, b) => a.ratio - b.ratio);
 }
-export function suggestEvents(c, ath = c.ath) {
-  try { return [eventOutlook(c, ath)[0].ev]; } catch { return [eventsFor(c)[0]]; }
+export function suggestEvents(c, ath = c.ath, indoor = I.isIndoor(c)) {
+  try { return [eventOutlook(c, ath, indoor)[0].ev]; } catch { return [eventsFor(c, indoor)[0]]; }
 }
 
 // --- the calendar ---------------------------------------------------------------------
@@ -179,27 +186,33 @@ export function trackSchedule(c) {
 export function venueCourse(meet) {
   const base = courseById(meet.course) || courseById('drake');
   if (!meet.venue) return base;
+  if (base.indoor) return localIndoor(base, { name: meet.venue.name, place: meet.venue.place, banked: !!meet.banked }); // a fieldhouse
   return { ...base, name: meet.venue.name, place: meet.venue.place || base.place, blurb: '', meets: '', stands: meet.local ? [[315.6, 400, 12, 5, 'bleach']] : (base.stands || []).slice(0, 1), theme: { ...base.theme, crowd: Math.min(0.7, base.theme?.crowd ?? 0.7) } };
 }
 export const venueName = (meet) => meet.venue?.name || courseById(meet.course)?.name || '';
 const fieldSize = (meet, ev) => (typeof meet.n === 'object' ? meet.n[ev] ?? 14 : ev >= 10000 ? Math.min(24, Math.round(meet.n * 1.5)) : meet.n);
 
-export function canStartTrack(c) { return c.part !== 'track' && !c.phase && c.wi >= (c.sched?.length ?? 0); }
+export function canStartTrack(c) { return (c.part !== 'track' || I.indoorDone(c)) && !c.phase && c.wi >= (c.sched?.length ?? 0); }
+// End of cross country, where there is one: the winter indoor season (see indoor.js)
+export const canStartIndoor = I.canStartIndoor;
+export const startIndoor = (c, events) => I.startIndoor(c, events, { ensureTrack, suggest: (cc) => suggestEvents(cc, cc.ath, true) });
 
 // End of the cross country season: a winter break, then the track season.
 export function startTrack(c, events) {
   if (!canStartTrack(c)) return false;
   const t = ensureTrack(c);
+  const fromIndoor = I.isIndoor(c); // straight on from the indoor season: no break
+  t.season = 'outdoor'; t.cur = null;
   setEvents(c, events || (t.chosen ? t.events : suggestEvents(c)));
   c.part = 'track'; c.wi = 0; c.qual = {}; c.weekInjured = null; t.cur = null;
   const a = c.ath;
   a.injury = Math.max(0, (a.injury || 0) - 4);
   a.fatigue = Math.min(a.fatigue ?? 0.2, 0.3);
-  a.fitness = clamp((a.fitness ?? 0.5) * 0.92, 0.3, 1.3);
+  a.fitness = clamp((a.fitness ?? 0.5) * (fromIndoor ? 1 : 0.92), 0.3, 1.3);
   a.morale = clamp((a.morale ?? 0.6) + 0.04, 0, 1);
   for (const m of [...c.mates, ...c.rivals.map((rv) => rv.ath)]) { m.injury = Math.max(0, (m.injury || 0) - 4); m.fatigue = Math.min(m.fatigue ?? 0.2, 0.3); }
   c.sched = trackSchedule(c);
-  K.note(c, `Winter break, then the track season. Your event${t.events.length > 1 ? 's' : ''}: ${t.events.map(eventName).join(' and ')}.`, 'good');
+  K.note(c, `${fromIndoor ? 'Indoors done: on to the outdoor season' : 'Winter break, then the track season'}. Your event${t.events.length > 1 ? 's' : ''}: ${t.events.map(eventName).join(' and ')}.`, 'good');
   K.saveCareer(c);
   return true;
 }
@@ -211,7 +224,9 @@ export function trackEntry(c, meet, { injured = c.weekInjured ?? c.ath.injury > 
   const t = ensureTrack(c);
   if (injured) return { runs: false, why: c.weekOut === 'resting' ? 'resting' : 'injured', events: [] };
   if (c.tier === 'college' && c.redshirt && !meet.open) return { runs: false, why: 'redshirt', events: [] };
-  let evs = [...t.events];
+  if (meet.invite && !I.invited(c)) return { runs: false, why: 'notinvited', events: [] };
+  let evs = [...seasonEvents(c, t)];
+  if (meet.offer) evs = [...new Set(evs.map((ev) => I.offered(meet, ev)))]; // the meet's nearest event (a 1500 for a mile)
   if (meet.needs) evs = evs.filter((ev) => c.qual[meet.needs + ':' + ev]);
   if (!meet.double) evs = evs.slice(0, 1);
   if (!evs.length) return { runs: false, why: 'dnq', events: [] };
@@ -269,7 +284,7 @@ function rivalsAt(c, meet, ev, events) {
 // The race for one event at a meet.
 export function buildTrackRace(c, meet, ev) {
   const cur = meetInProgress(c, meet) || beginMeet(c, meet);
-  const evs = cur.events.length ? cur.events : ensureTrack(c).events.slice(0, 1);
+  const evs = cur.events.length ? cur.events : seasonEvents(c).slice(0, 1);
   ev = ev ?? evs.find((e) => !cur.done[e]) ?? evs[0];
   const runs = cur.events.includes(ev);
   const k = cur.events.indexOf(ev);
@@ -308,9 +323,9 @@ export function buildTrackRace(c, meet, ev) {
 }
 
 // --- records -------------------------------------------------------------------------------
-export function seasonBest(c, ev, s = c.season, { before = Infinity } = {}) {
+export function seasonBest(c, ev, s = c.season, { before = Infinity, indoor = I.isIndoor(c) } = {}) {
   let best = null;
-  c.history.forEach((h, i) => { if (i < before && h.track && h.event === ev && h.s === s && h.time && (!best || h.time < best.time)) best = h; });
+  c.history.forEach((h, i) => { if (i < before && h.track && !!h.indoor === indoor && h.event === ev && h.s === s && h.time && (!best || h.time < best.time)) best = h; });
   return best;
 }
 export const trackRating = (a) => 0.55 * a.end + 0.2 * a.spd + 0.15 * a.kck + 0.06 * a.iq + 0.04 * a.con;
@@ -320,6 +335,7 @@ const WHY_LINE = {
   resting: 'You sat the meet out, resting a niggle.',
   redshirt: 'Redshirt year: you trained through the championship meets.',
   dnq: 'You did not qualify in your events.',
+  notinvited: 'The race is invitation only, and you were not on the list: a fast PR or a state medal gets you in.',
 };
 
 export function recordTrackRace(c, race, meet, ev) {
@@ -329,7 +345,7 @@ export function recordTrackRace(c, race, meet, ev) {
   const P = race.runners.find((r) => r.ath.id === 'me');
   const res = race.results();
   const wk = K.current(c)?.week ?? 0;
-  const entry = { s: c.season, tier: c.tier, year: c.year, week: wk, meet: meet.name, key: meet.key, course: meet.course, venue: venueName(meet), dist: race.D, event: ev, track: true, of: res.length, win: res[0]?.r.time ?? null, teamPlace: null, teams: 0 };
+  const entry = { s: c.season, tier: c.tier, year: c.year, week: wk, meet: meet.name, key: meet.key, course: meet.course, venue: venueName(meet), dist: race.D, event: ev, track: true, ...(meet.indoor ? { indoor: true } : {}), of: res.length, win: res[0]?.r.time ?? null, teamPlace: null, teams: 0 };
   const out = { lines: [], ev };
   if (P && P.time) {
     entry.place = P.place; entry.time = P.time;
@@ -367,7 +383,7 @@ export function recordTrackRace(c, race, meet, ev) {
       else { h.l++; out.lines.push(`${fullName(rv.ath)} beat you, finishing ${ordinal(Rr.place)}. Head to head: ${h.w}–${h.l}.`); }
     }
     if (meet.champ && P.place <= 3) c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: P.place, label: P.place === 1 ? `${meet.champ} champion, ${eventName(ev)}` : `${ordinal(P.place)} in the ${eventName(ev)}, ${meet.name}` });
-    else if (meet.key === 'tncaa' && P.place <= 8) c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: 4, label: `All-American, ${eventName(ev)}` });
+    else if ((meet.key === 'tncaa' || meet.key === 'incaa') && P.place <= 8) c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: 4, label: `All-American, ${eventName(ev)}` });
     if (P.place === 1 && meet.champ) K.note(c, `${meet.name}: ${meet.champ.toLowerCase()} champion in the ${eventName(ev)}.`, 'good');
     K.note(c, `${meet.name}, ${eventName(ev)}: ${ordinal(P.place)} of ${res.length} in ${fmtMark(P.time)}${entry.pr ? ' (PR)' : ''}.`, P.place <= 3 || entry.pr ? 'good' : '');
   } else {
@@ -382,23 +398,24 @@ export function recordTrackRace(c, race, meet, ev) {
 // NCAA: the First Round takes the top 48 on each region's list, which a season best
 // under the standard gets you onto. Roughly where a time sits on that list (each 1.2%
 // slower is about 2.7 times further down):
-export function listRank(time, std) { return clamp(Math.round(48 * Math.exp((time - std) / (std * 0.012))), 1, 999); }
+export function listRank(time, std, n = 48) { return clamp(Math.round(n * Math.exp((time - std) / (std * 0.012))), 1, 999); }
+const LIST = (c) => (I.isIndoor(c) ? { S: I.INDOOR_STANDARDS.ncaa, key: 'ilist', n: 16, name: 'NCAA Indoor', where: 'national' } : { S: STANDARDS.ncaa, key: 'tlist', n: 48, name: 'First Round', where: ncaaRegion(c.team.region) });
 function updateList(c) {
-  const divKey = K.divFor(c.tier, c.sex), lines = [];
+  const divKey = K.divFor(c.tier, c.sex), lines = [], L = LIST(c);
   let any = false;
   for (const ev of eventsFor(c)) {
-    const sb = seasonBest(c, ev), std = STANDARDS.ncaa[divKey]?.[ev];
+    const sb = seasonBest(c, ev), std = L.S[divKey]?.[ev];
     const on = !!(sb && std && sb.time <= std);
-    if (on && !c.qual['tlist:' + ev]) lines.push(`Your ${fmtMark(sb.time)} ${eventName(ev)} is under the First Round standard (${fmtMark(std)}): about ${ordinal(listRank(sb.time, std))} on the ${ncaaRegion(c.team.region)} list, and the top 48 go.`);
-    c.qual['tlist:' + ev] = on; any ||= on;
+    if (on && !c.qual[L.key + ':' + ev]) lines.push(`Your ${fmtMark(sb.time)} ${eventName(ev)} is under the ${L.name} standard (${fmtMark(std)}): about ${ordinal(listRank(sb.time, std, L.n))} on the ${L.where} list, and the top ${L.n} go.`);
+    c.qual[L.key + ':' + ev] = on; any ||= on;
   }
-  c.qual.tlist = any;
+  c.qual[L.key] = any;
   return lines;
 }
 export function listStatus(c) {
   if (c.tier !== 'college') return [];
-  const divKey = K.divFor(c.tier, c.sex);
-  return eventsFor(c).map((ev) => { const sb = seasonBest(c, ev), std = STANDARDS.ncaa[divKey][ev]; return { ev, sb: sb?.time ?? null, std, on: !!(sb && sb.time <= std), rank: sb ? listRank(sb.time, std) : null }; });
+  const divKey = K.divFor(c.tier, c.sex), L = LIST(c);
+  return eventsFor(c).map((ev) => { const sb = seasonBest(c, ev), std = L.S[divKey][ev]; return { ev, sb: sb?.time ?? null, std, on: !!(sb && sb.time <= std), rank: sb ? listRank(sb.time, std, L.n) : null }; });
 }
 
 // After the last race of a meet: qualifying, the meet summary, the diary.
@@ -409,7 +426,8 @@ export function finishTrackMeet(c, meet) {
   const out = { lines: [] };
   const wk = K.current(c)?.week ?? 0;
   if (!cur.events.length) {
-    c.history.push({ s: c.season, tier: c.tier, year: c.year, week: wk, meet: meet.name, key: meet.key, course: meet.course, venue: venueName(meet), dist: t.events[0], event: t.events[0], track: true, place: null, why: cur.why || 'injured', of: 0 });
+    const ev0 = seasonEvents(c, t)[0];
+    c.history.push({ s: c.season, tier: c.tier, year: c.year, week: wk, meet: meet.name, key: meet.key, course: meet.course, venue: venueName(meet), dist: ev0, event: ev0, track: true, ...(meet.indoor ? { indoor: true } : {}), place: null, why: cur.why || 'injured', of: 0 });
     out.lines.push(WHY_LINE[cur.why] || WHY_LINE.injured);
   }
   if (meet.qualify) {
@@ -418,23 +436,28 @@ export function finishTrackMeet(c, meet) {
     for (const ev of cur.events) {
       const d = cur.done[ev];
       const top = typeof meet.qualify.top === 'object' ? meet.qualify.top[ev] : meet.qualify.top;
-      const std = meet.qualify.std ? STANDARDS[meet.qualify.std]?.[divKey]?.[ev] : null;
+      const std = meet.qualify.std ? (meet.indoor ? I.INDOOR_STANDARDS : STANDARDS)[meet.qualify.std]?.[divKey]?.[ev] : null;
       const how = d?.place && d.place <= top ? 'place' : d?.time && std && d.time <= std ? 'time' : null;
       c.qual[`${meet.key}:${ev}`] = !!how; c.qual[`${meet.key}:${ev}How`] = how;
       any ||= !!how;
       if (!d?.place) continue;
-      if (nextM) out.lines.push(how === 'place' ? `${eventName(ev)}: ${ordinal(d.place)}, in the top ${top}. You're through to the ${nextM.name}.` : how === 'time' ? `${eventName(ev)}: ${ordinal(d.place)}, but ${fmtMark(d.time)} beats the ${STD_LABEL[meet.qualify.std]} standard (${fmtMark(std)}). You're through to the ${nextM.name}.` : `${eventName(ev)}: ${ordinal(d.place)}. Not enough for the ${nextM.name} (top ${top}${std ? ` or ${fmtMark(std)}` : ''}).`);
+      if (nextM) out.lines.push(how === 'place' ? `${eventName(ev)}: ${ordinal(d.place)}, in the top ${top}. You're through to the ${nextM.name}.` : how === 'time' ? `${eventName(ev)}: ${ordinal(d.place)}, but ${fmtMark(d.time)} beats the ${(meet.indoor ? I.INDOOR_STD_LABEL : STD_LABEL)[meet.qualify.std]} standard (${fmtMark(std)}). You're through to the ${nextM.name}.` : `${eventName(ev)}: ${ordinal(d.place)}. Not enough for the ${nextM.name} (top ${top}${std ? ` or ${fmtMark(std)}` : ''}).`);
       else if (meet.key === 'tusa' && how) {
         out.lines.push(`Top three at the US Championships: you made the national team in the ${eventName(ev)}.`);
         c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: 1, label: `US team, ${eventName(ev)}` });
         K.note(c, `You made the US team in the ${eventName(ev)}.`, 'good');
+      } else if (meet.key === 'iusa' && how) {
+        out.lines.push(`Top two at the US Indoor Championships: you made the team for the World Indoors in the ${eventName(ev)}.`);
+        c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: 1, label: `US team for the World Indoors, ${eventName(ev)}` });
+        K.note(c, `You made the US team for the World Indoors in the ${eventName(ev)}.`, 'good');
       }
     }
     c.qual[meet.key] = any;
   }
-  if (c.tier === 'college' && !['tregional', 'tncaa'].includes(meet.key)) {
+  if (c.tier === 'college' && !['tregional', 'tncaa', 'incaa'].includes(meet.key)) {
     out.lines.push(...updateList(c));
     if (meet.key === 'tconf' && !c.qual.tlist) out.lines.push('No season best under the First Round standard: the season ends at conference.');
+    if (meet.key === 'iconf' && !c.qual.ilist) out.lines.push('No season best under the NCAA Indoor standard: the indoor season ends at conference.');
   }
   // the meet's line on the schedule (and what college coaches read)
   const raced = cur.events.map((ev) => ({ ev, ...cur.done[ev] })).filter((x) => x.place);
@@ -465,7 +488,7 @@ export function simMeet(c, meet, dt = 0.4) {
 // One row per event you've raced (or chosen): PR, this season's best and how many races.
 export function records(c) {
   const t = ensureTrack(c);
-  const evs = new Set([...Object.keys(t.prs).map(Number), ...(c.part === 'track' ? t.events : [])]);
+  const evs = new Set([...Object.keys(t.prs).map(Number), ...(c.part === 'track' ? seasonEvents(c, t) : [])]);
   return [...evs].sort((a, b) => a - b).map((ev) => ({ ev, pr: t.prs[ev] || null, sb: seasonBest(c, ev)?.time ?? null, n: c.history.filter((h) => h.track && h.event === ev && h.time).length }));
 }
 export const trackHistory = (c) => c.history.filter((h) => h.track);

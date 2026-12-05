@@ -837,7 +837,7 @@ function expectedPlace(c, race) {
 // --- seasons -----------------------------------------------------------------
 export function seasonSummary(c) {
   // the cross country season, or (once it has started) the track season
-  const rows = c.history.filter((h) => h.s === c.season && !!h.track === (c.part === 'track'));
+  const rows = c.history.filter((h) => h.s === c.season && !!h.track === (c.part === 'track') && (!h.track || !!h.indoor === T.isIndoorSeason(c)));
   return rows;
 }
 
