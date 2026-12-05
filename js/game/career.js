@@ -4,7 +4,7 @@ import { RNG, clamp, store, fmtTime, ordinal } from '../util.js';
 import { makeAthlete, ovr, physiology, dayFormRoll, fullName, shortName } from '../sim/athlete.js';
 import { COURSES, courseById, raceDistance, DIVISIONS, courseStats } from '../data/courses.js';
 import { HS_TEAMS, PRO_CLUBS } from '../data/names.js';
-import { Race } from '../sim/race.js';
+import { Race, meetForecast } from '../sim/race.js';
 import { makeField, BASE_LEVEL, scoringFor, teamFromTuple } from './fields.js';
 import { seasonSchedule, collegeCareerSchedule, DRIFT } from './schedule.js';
 import { trainWeek, freshness, offseasonGrowth, MILES, ensureTrainingState, FOCUS, formLabel } from './training.js';
@@ -670,6 +670,9 @@ export function squadFor(c, meet, { injured = c.weekInjured ?? c.ath.injury > 0,
   return { runs: false, why: 'not-selected', athletes: top7.map((x) => x.ath) };
 }
 
+// the forecast for a cross country meet, the same in the preview and on race day
+export const meetForecastFor = (c, meet) => (meet && !meet.track ? meetForecast(courseById(meet.course), c.seed + c.season * 7919, `${meet.key}:${meet.name}`) : null);
+
 export function buildMeet(c, meet) {
   if (meet.track) return applyRaceHurt(c, T.buildTrackRace(c, meet)); // a track meet: your next event (see track.js for doubles)
   const rng = new RNG(c.seed + c.season * 1009 + c.wi * 31 + 7);
@@ -717,7 +720,7 @@ export function buildMeet(c, meet) {
   const realTeams = include.filter((x) => x.team.id !== 'open').length;
   const nTeams = Math.max(1, meet.nTeams - realTeams);
   const field = makeField(rng, { divKey, nTeams, level, region: c.tier === 'hs' && !meet.big && meet.key !== 'nationals' ? c.region : null, include, clubs: meet.clubs, exclude: include.map((x) => x.team.id).concat(c.tier === 'pro' ? ['nUSA'] : []), ...opts });
-  const race = new Race({ course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: out ? [] : [me.id], scoring: scoringFor(c.tier), meetName: meet.name });
+  const race = new Race({ course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: out ? [] : [me.id], scoring: scoringFor(c.tier), meetName: meet.name, forecast: meetForecastFor(c, meet) || undefined });
   return applyRaceHurt(c, race);
 }
 

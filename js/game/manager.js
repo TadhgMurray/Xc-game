@@ -3,7 +3,7 @@
 
 import { RNG, clamp, store, fmtTime, ordinal } from '../util.js';
 import { makeAthlete, ovr, dayFormRoll, fullName, shortName } from '../sim/athlete.js';
-import { Race } from '../sim/race.js';
+import { Race, meetForecast } from '../sim/race.js';
 import { courseById, raceDistance } from '../data/courses.js';
 import { HS_TEAMS, COLLEGES } from '../data/names.js';
 import { makeField, scoringFor, teamFromTuple, BASE_LEVEL } from './fields.js';
@@ -197,6 +197,9 @@ export function advanceWeek(d) {
 export function nextWeek(d) { d.wi++; return d.wi >= d.sched.length ? 'season-end' : 'ok'; }
 
 // --- meets ---------------------------------------------------------------------
+// the forecast for a meet, the same in the week's preview and on race day
+export const meetForecastFor = (d, meet) => (meet ? meetForecast(courseById(meet.course), d.seed + d.season * 7919, `${meet.key}:${meet.name}`) : null);
+
 export function buildMeet(d, meet) {
   const rng = new RNG(d.seed + d.season * 1013 + d.wi * 37 + 3);
   const divKey = divOf(d);
@@ -223,7 +226,7 @@ export function buildMeet(d, meet) {
     divKey, nTeams: Math.max(1, nTeams), level, region: local ? d.region : null, strength: d.strength, best,
     include: [{ team: d.team, athletes: seven, extra }], exclude: [d.team.id], ...opts,
   });
-  return new Race({ course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: [], scoring: scoringFor(d.tier), meetName: meet.name });
+  return new Race({ course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: [], scoring: scoringFor(d.tier), meetName: meet.name, forecast: meetForecastFor(d, meet) || undefined });
 }
 
 export function recordMeet(d, race, meet) {

@@ -63,11 +63,11 @@ test('ratings: the points scale is the World Athletics men\'s 5000 m table', () 
 });
 
 // one field, raced over several courses and on the track: each runner's ratings should agree
-function raceAll(divKey, ents, teams, runs) {
+function raceAll(divKey, ents, teams, runs, { weather = false } = {}) {
   const per = {};
   for (const [course, D, seed] of runs) {
     const tier = divKey.startsWith('hs') ? 'hs' : divKey.startsWith('col') ? 'college' : 'pro';
-    const r = new Race({ course: courseById(course), divKey, distance: D, entrants: ents, teams, scoring: scoringFor(tier), seed, raceDay: true });
+    const r = new Race({ course: courseById(course), divKey, distance: D, entrants: ents, teams, scoring: scoringFor(tier), seed, raceDay: true, ...(weather ? {} : { weather: false }) });
     r.simulateToEnd(0.3);
     const rr = RT.rateRace(r);
     const key = `${course}:${D}`;
@@ -90,6 +90,10 @@ test('ratings: the same runner rates the same at Van Cortlandt, on a flat course
   // and runner by runner, the times differ by a minute but the ratings don't
   const diffs = ids.map((id) => Math.abs(vcp[id] - flat[id]));
   assert.ok(mean(diffs) < 25, `mean runner difference ${mean(diffs)}`);
+  // with live weather (rain, wind swinging mid-race) the ratings still agree, a little more loosely
+  const perW = raceAll('hsB', field.entrants, field.teams, [['vcp', 4023, 1], ['vcp', 4023, 2], ['lavern', 5000, 1], ['lavern', 5000, 2]], { weather: true });
+  const bW = bias(avgOf(perW, 'vcp:4023'), avgOf(perW, 'lavern:5000'));
+  assert.ok(Math.abs(bW) < 35, `with weather, VCP vs LaVern ${bW}`);
   // the ratings still spread the field out (they aren't flattening everyone)
   const pts = ids.map((id) => flat[id]);
   assert.ok(Math.max(...pts) - Math.min(...pts) > 150);

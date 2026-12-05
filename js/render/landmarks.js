@@ -248,6 +248,32 @@ export const LANDMARKS = {
     for (let h = 4; h < 88; h += 3.8) rect(ctx, x, y, k, 8, h, 32, 0.35, frame);
     rect(ctx, x, y, k, 10, 88, 28, 2.5, frame);
   } },
+  // two round water tanks on the hillside above Crystal Springs, Belmont
+  tanks: { w: 50, h: 14, draw(ctx, x, y, k, C) {
+    for (const [a, r, h] of [[-12, 9, 10], [11, 8, 9]]) {
+      rect(ctx, x, y, k, a - r, 0, 2 * r, h, C('#b9b6a9'));
+      ctx.fillStyle = C('#9d9a8e'); ctx.beginPath(); ctx.ellipse(x + a * k, y - h * k, r * k, 1.6 * k, 0, Math.PI, TAU); ctx.fill();
+      rect(ctx, x, y, k, a - r, h * 0.55, 2 * r, 0.6, C('#8f8c80'));
+    }
+    rect(ctx, x, y, k, -26, 0, 52, 1.2, C('#8a7d5e'));
+  } },
+  // the Roman amphitheatre at Italica: the long, low oval of stone tiers, broken in places,
+  // with the arched entrances along the outer wall
+  amphi: { w: 160, h: 20, draw(ctx, x, y, k, C) {
+    hill(ctx, x, y, k, [[-80, 0], [-70, 9], [-50, 15], [-20, 17], [20, 17], [50, 14], [70, 8], [80, 0]], C('#b79f7a'));
+    rect(ctx, x, y, k, -62, 3, 124, 7, C('#c8b08a'));
+    for (let a = -58; a < 58; a += 9) { ctx.fillStyle = C('#6f5d47'); ctx.beginPath(); ctx.ellipse(x + a * k, y - 6 * k, 2.4 * k, 3.2 * k, 0, 0, TAU); ctx.fill(); }
+    poly(ctx, x, y, k, [[-24, 17], [-14, 17], [-17, 20], [-22, 20]], C('#a58e6a'));
+    poly(ctx, x, y, k, [[30, 16], [40, 15], [37, 18]], C('#a58e6a'));
+  } },
+  // the National Aquatic Centre beside the Sport Ireland Campus: a long, low hall with a wave roof
+  aquatic: { w: 150, h: 22, draw(ctx, x, y, k, C) {
+    rect(ctx, x, y, k, -75, 0, 150, 12, C('#c9ccc8'));
+    ctx.fillStyle = C('#6f8fa6'); ctx.beginPath(); ctx.moveTo(x - 77 * k, y - 12 * k);
+    for (let a = -77; a <= 77; a += 7) ctx.lineTo(x + a * k, y - (12 + 6 + 4 * Math.sin((a + 77) / 25)) * k);
+    ctx.lineTo(x + 77 * k, y - 12 * k); ctx.closePath(); ctx.fill();
+    for (let a = -70; a < 70; a += 6) rect(ctx, x, y, k, a, 2, 4, 7, C('#7e98a6'));
+  } },
 };
 
 // Map units and directions to world metres, given the plan's metres-per-map-unit.

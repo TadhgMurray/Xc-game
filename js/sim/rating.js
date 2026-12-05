@@ -154,29 +154,52 @@ function windOf(p, course, wind) {
   return w;
 }
 
+// A wind that changed during the race (weather.js): each metre gets the wind that was
+// blowing when the field got there. winds: [{ f, speed, to }] by the leader's fraction run.
+function windSeq(p, course, winds) {
+  const arrs = winds.map((w) => windOf(p, course, w));
+  if (arrs.every((a) => !a)) return null;
+  const out = new Float32Array(p.D);
+  for (let i = 0, j = 0; i < p.D; i++) {
+    while (j + 1 < winds.length && winds[j + 1].f <= i / p.D) j++;
+    out[i] = arrs[j] ? arrs[j][i] : 1;
+  }
+  return out;
+}
+
 // What the day was like in a race, read from its own track and wind: temperature, the
 // ground at the gun (if it isn't the course's usual), the wind.
 export function raceDay(race) {
   const tr = race.track, p = profile(race.course, race.D);
   const mud0 = tr.mud0 || tr.mudness;
+  const A = race.weather?.acc?.t > 0 ? race.weather.acc : null, wet = A ? A.wet / A.t : 0;
   let mud = new Float32Array(p.D), usual = true;
   for (let i = 0; i < p.D; i++) {
-    mud[i] = Math.min(1, mud0[i] + tr.churnCap[i] * 0.45);
+    // weather.js: rain over the race soaks the ground; rate on its average wetness
+    mud[i] = clamp(Math.min(1, mud0[i] + tr.churnCap[i] * Math.min(1, 0.45 * (wet > 0 ? (1 + 0.8 * wet) * (1 + 1.5 * wet) : 1))) + (A && tr.soak ? tr.soak[i] * wet : 0), 0, 1.25); // as Track.churn and Track.mudAt
     if (Math.abs(mud[i] - p.mud[i]) > 1e-3) usual = false;
   }
-  const temp = tr.heat > 1 ? COOL + (tr.heat - 1) / 0.004 : Math.min(COOL, race.course.temp ?? COOL);
-  return { temp: Math.round(temp * 10) / 10, mud: usual ? null : mud, wind: race.wind && race.wind.speed >= 0.2 ? { speed: race.wind.speed, to: race.wind.to } : null };
+  const heat = A ? A.heat / A.t : tr.heat;
+  const temp = heat > 1 ? COOL + (heat - 1) / 0.004 : Math.min(COOL, race.course.temp ?? COOL);
+  const wx = A ? +(A.wx / A.t).toFixed(4) : 1; // the running cost of rain or snow falling
+  // the wind through the race, where it changed
+  const winds = [];
+  for (const h of race.weather?.hist || []) {
+    const l = winds[winds.length - 1];
+    if (!l || Math.abs(h.wind - l.speed) > 0.15 || Math.abs(h.to - l.to) > 0.08) winds.push({ f: h.f, speed: +h.wind.toFixed(2), to: +h.to.toFixed(3) });
+  }
+  return { temp: Math.round(temp * 10) / 10, mud: usual ? null : mud, wind: race.wind && race.wind.speed >= 0.2 ? { speed: race.wind.speed, to: race.wind.to } : null, ...(wx > 1.0005 ? { wx } : {}), ...(winds.length > 1 ? { winds } : {}) };
 }
 // a day as the course usually has it: its own temperature, its usual ground, no wind known
 export const usualDay = (course) => ({ temp: course.temp ?? COOL, mud: null, wind: null });
 
 // Work over the race at each tabulated ability, on the usual day and on this day.
 function table(p, course, day) {
-  const key = day ? `${day.temp}|${day.wind ? day.wind.speed.toFixed(2) + ',' + day.wind.to.toFixed(3) : '-'}|${day.mud ? 'm' + day.mud.reduce((s, v) => s + v, 0).toFixed(2) : '-'}` : 'base';
+  const key = day ? `${day.winds ? day.winds.map((w) => `${w.f.toFixed(2)}:${w.speed},${w.to}`).join(';') : ''}|${day.wx || 1}|${day.temp}|${day.wind ? day.wind.speed.toFixed(2) + ',' + day.wind.to.toFixed(3) : '-'}|${day.mud ? 'm' + day.mud.reduce((s, v) => s + v, 0).toFixed(2) : '-'}` : 'base';
   if (p.tabs.has(key)) return p.tabs.get(key);
-  const wind = day ? windOf(p, course, day.wind) : null;
-  const t = { base: XS.map((x) => work(p, x)), day: null, wind, heat: day ? heatOf(day.temp) : 1 };
-  t.day = day ? XS.map((x) => work(p, x, { mud: day.mud, heat: t.heat, wind })) : t.base;
+  const wind = day ? (day.winds ? windSeq(p, course, day.winds) : windOf(p, course, day.wind)) : null;
+  const t = { base: XS.map((x) => work(p, x)), day: null, wind, heat: day ? heatOf(day.temp) : 1, wx: day?.wx || 1 };
+  t.day = day ? XS.map((x) => work(p, x, { mud: day.mud, heat: t.heat * t.wx, wind })) : t.base;
   if (p.tabs.size > 40) p.tabs.clear();
   p.tabs.set(key, t);
   return t;
@@ -217,6 +240,7 @@ export function conditions(course, D, day) {
   const E0 = interp(t.base, x);
   const parts = {
     heat: t.heat - 1,
+    rain: t.wx - 1,
     wind: t.wind ? work(p, x, { wind: t.wind }) / E0 - 1 : 0,
     mud: day?.mud ? work(p, x, { mud: day.mud }) / E0 - 1 : 0,
   };
@@ -301,6 +325,7 @@ export function dayParts(cond, day) {
   const bits = [], s = (v) => Math.round(v * REF5K);
   if (s(cond.parts.heat) >= 1) bits.push(`${Math.round(day.temp)}°C ${secText(s(cond.parts.heat))}`);
   if (Math.abs(s(cond.parts.wind)) >= 1) bits.push(`wind ${day.wind ? day.wind.speed.toFixed(1) + ' m/s ' : ''}${secText(s(cond.parts.wind))}`);
+  if (s(cond.parts.rain || 0) >= 1) bits.push(`rain falling ${secText(s(cond.parts.rain))}`);
   if (Math.abs(s(cond.parts.mud)) >= 1) bits.push(`${cond.parts.mud > 0 ? 'heavier' : 'firmer'} ground than usual ${secText(s(cond.parts.mud))}`);
   return bits;
 }

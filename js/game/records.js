@@ -58,8 +58,17 @@ export const REAL_RECORDS = [
   { venue: 'tyson', div: 'colW', D: 5000, t: 15 * 60 + 0.12, who: 'Jane Hedengren (BYU)', what: 'Winning time, 2026 NCAA Indoor Championships' },
   { venue: 'abq', div: 'proM', D: 3000, t: 7 * 60 + 55.76, who: 'Yared Nuguse (USA)', what: 'Winning time, 2024 US Indoor Championships' },
   { venue: 'abq', div: 'proW', D: 3000, t: 8 * 60 + 54.4, who: 'Elle St. Pierre (USA)', what: 'Winning time, 2024 US Indoor Championships' },
+  { venue: 'ganscreek', div: 'colM', D: 10000, t: 28 * 60 + 33.9, who: 'Habtom Samuel (New Mexico)', what: 'Winning time, 2025 NCAA Championships' },
+  { venue: 'ganscreek', div: 'colW', D: 6000, t: 18 * 60 + 25.4, who: 'Doris Lemngole (Alabama)', what: 'Winning time, 2025 NCAA Championships, reported as a course record' },
+  { venue: 'lehigh', div: 'colM', D: 8000, t: 23 * 60 + 2.4, who: 'Parker Wolfe (North Carolina)', what: 'Course record, Paul Short Run 2022' },
+  { venue: 'lehigh', div: 'colW', D: 6000, t: 19 * 60 + 23.8, who: 'Chloe Thomas (UConn)', what: 'Paul Short Run record, 2024' },
+  { venue: 'abbotstown', div: 'proM', D: 10000, t: 30 * 60 + 15, who: 'Jakob Ingebrigtsen (Norway)', what: 'Winning time, 2021 European Championships' },
+  { venue: 'abbotstown', div: 'proW', D: 8000, t: 26 * 60 + 34, who: 'Karoline Bjerkeli Grøvdal (Norway)', what: 'Winning time, 2021 European Championships' },
+  { venue: 'italica', div: 'proM', D: 9550, t: 27 * 60 + 36, who: 'Rodrigue Kwizera (Burundi)', what: 'Winning time, Cross de Itálica 2026, his third win there' },
+  { venue: 'elgoibar', div: 'proM', D: 9707, t: 29 * 60 + 33, who: 'Berihu Aregawi (Ethiopia)', what: 'Winning time, Cross de Elgoibar 2026' },
+  { venue: 'elgoibar', div: 'proW', D: 7620, t: 25 * 60 + 23, who: 'Winfred Yavi (Bahrain)', what: 'Winning time, Cross de Elgoibar 2026' },
 ];
-export const realRecord = (venue, div, D) => REAL_RECORDS.find((r) => r.venue === venue && r.div === div && r.D === D) || null;
+export const realRecord =(venue, div, D) => REAL_RECORDS.find((r) => r.venue === venue && r.div === div && r.D === D) || null;
 
 // --- the book -------------------------------------------------------------------------
 const empty = () => ({ v: 1, rv: 1, marks: {}, meets: {}, pbs: {}, venues: {}, rated: {} });

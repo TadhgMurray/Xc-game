@@ -66,7 +66,7 @@ export function showRelayResults(app, race, { onContinue, continueLabel } = {}) 
   }).join('');
   app.page(`
     <div class="band"><div class="band-in">
-      <div class="crumbs"><span class="tag">${esc(race.div.short)} · ${esc(R.name)}</span><span style="opacity:.8">${esc(race.course.place)} · ${race.course.temp}°C · ${esc(race.course.weather)}</span></div>
+      <div class="crumbs"><span class="tag">${esc(race.div.short)} · ${esc(R.name)}</span><span style="opacity:.8">${esc(race.course.place)} · ${race.weather ? esc(race.weather.summary()) : `${race.course.temp}°C · ${esc(race.course.weather)}`}</span></div>
       <h2>${esc(race.meetName || race.course.name)}</h2>
       <p class="lead">${esc(race.course.name)} · ${res.length} teams · legs of ${R.legs.join(', ')} m</p>
     </div></div>
