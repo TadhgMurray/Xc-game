@@ -306,7 +306,7 @@ export function runRace(app, opts) {
       <p class="muted" style="margin:2px 0 12px">${esc(race.course.place)} · ${esc(race.div.label)} · ${distLabel(race)} · ${race.runners.length} starters · ${race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`}</p>
       ${race.forecast ? forecastBlock(race) : ''}
       ${courseNote(race)}
-      ${mode === 'player' && race.cfg.raceDay ? briefing(race) : ''}
+      ${mode === 'player' && race.cfg.raceDay ? briefing(race) : mode === 'player' && race.watch && race.player ? watchBrief(race) : ''}
       ${mode === 'player' ? keysHelp() + assistPicker(assist) : mode === 'manager' ? '<p>Watch your seven. Tap a name to follow them. <b>Push</b> asks for more for the next 75 seconds, <b>Settle</b> asks them to ease off and save it.</p>' : ''}
       ${gfxPicker(scene.gfx)}${sound.panel()}
       <div class="btn-row"><button class="btn go" data-o="go">To the line</button>${mode !== 'player' ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`);
@@ -591,12 +591,22 @@ function forecastBlock(race) {
   return `<div class="forecast"><span class="label">Forecast</span>${rest.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`;
 }
 
+const best = (a) => { const x = [['hil', 'climber'], ['mud', 'mudder'], ['kck', 'kicker'], ['spd', 'surger']].sort((p, q) => a[q[0]] - a[p[0]])[0]; return a[x[0]] > a.end - 2 ? x[1] : 'all-rounder'; };
+const style = { front: 'goes from the front', pack: 'runs in the pack and covers moves', even: 'runs even pace', kick: 'sits and kicks' };
+
+// Career race preview: your rivals in the field with your record against each (race.watch,
+// from js/game/rivals.js), then the strongest of the rest
+function watchBrief(race) {
+  const P = race.player, ids = new Map(race.watch.map((x) => [x.id, x]));
+  const riv = race.runners.filter((r) => ids.has(r.ath.id));
+  const rest = race.runners.filter((r) => r.teamId !== P.teamId && r !== P && !ids.has(r.ath.id)).sort((a, b) => b.ph.cs - a.ph.cs).slice(0, Math.max(1, 4 - riv.length));
+  return `<div class="brief"><div><span class="label">Watch for</span>${riv.map((r) => { const x = ids.get(r.ath.id); return `<div class="rv"><b>${esc(shortName(r.ath))}</b> <span class="muted">${esc(r.team?.short || '')}</span> <span class="tag red">Rival${x.w + x.l ? ` · you're ${x.w}–${x.l}` : ' · first meeting'}</span> ${esc(x.style)}.${x.last ? ` <span class="muted">Last time: ${esc(x.last)}.</span>` : ''}</div>`; }).join('')}${rest.map((r) => `<div class="rv"><b>${esc(shortName(r.ath))}</b> <span class="muted">${esc(r.team?.short || '')}</span>: ${best(r.ath.a)}, ${style[r.tactic] || 'runs their own race'}</div>`).join('')}</div></div>`;
+}
+
 // Race-day briefing: the goal, the wind, and who to watch
 function briefing(race) {
   const P = race.player, tr = race.track;
   const rivals = race.runners.filter((r) => r.teamId !== P.teamId).sort((a, b) => b.ph.cs - a.ph.cs).slice(0, 3);
-  const best = (a) => { const x = [['hil', 'climber'], ['mud', 'mudder'], ['kck', 'kicker'], ['spd', 'surger']].sort((p, q) => a[q[0]] - a[p[0]])[0]; return a[x[0]] > a.end - 2 ? x[1] : 'all-rounder'; };
-  const style = { front: 'goes from the front', pack: 'runs in the pack and covers moves', even: 'runs even pace', kick: 'sits and kicks' };
   // where the wind is in your face, by section
   const secs = tr.sections.map((x) => { let h = 0, n = 0; for (let i = x.start; i < x.end; i += 5) { h += tr.head[i]; n++; } return { name: x.name, h: h / Math.max(1, n), len: x.end - x.start }; }).filter((x) => x.len > 150);
   const seen = new Set(), into = secs.filter((x) => x.h > 1 && !seen.has(x.name) && seen.add(x.name)).sort((a, b) => b.h - a.h).slice(0, 2);
