@@ -261,8 +261,8 @@ export const sound = {
       if (Math.random() < 0.35) glide(b.g.gain, (0.45 + Math.random() * 0.55) * (k === 2 ? 0.6 + roar : 1), 0.25);
       glide(b.bp.frequency, b.f * (1 + roar * 0.35), 0.5);
     }
-    const w = race.course.weather;
-    glide(B.rainG.gain, w === 'rain' ? 0.5 : w === 'drizzle' ? 0.25 : 0, 1);
+    const w = race.course.weather, wx = race.weather?.state();
+    glide(B.rainG.gain, wx ? (wx.snowing && wx.kind === 'snow' ? 0 : clamp(wx.rain * 0.9, 0, 0.6)) : w === 'rain' ? 0.5 : w === 'drizzle' ? 0.25 : 0, 1);
     const ws = race.wind?.speed || 0, wl = clamp((ws - 3) / 4, 0, 1);
     if (Math.random() < 0.08) sess.gust = 0.55 + Math.random() * 0.75;
     glide(B.windG.gain, wl * 0.9 * sess.gust * (1 + clamp(tr.head?.[i] ?? 0, 0, 4) * 0.1), 0.7);

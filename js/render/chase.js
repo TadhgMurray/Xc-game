@@ -199,7 +199,8 @@ export class ChaseView {
     this.cy_ = Math.cos(this.yaw); this.sy_ = Math.sin(this.yaw); this.cp_ = Math.cos(this.pitch); this.sp_ = Math.sin(this.pitch);
     const horizon = this.cyS - this.F * Math.tan(this.pitch);
     const haze = th.sky[1];
-    const fogD = this.sc.course.weather === 'fog' ? 140 : this.sc.course.weather === 'rain' ? 320 : 560;
+    const wxs = sc.race.weather?.state(); // live weather (weather.js), if this race has it
+    const fogD = wxs ? Math.max(140, 560 - 420 * wxs.fog - 240 * clamp(wxs.rain / 0.6, 0, 1)) : this.sc.course.weather === 'fog' ? 140 : this.sc.course.weather === 'rain' ? 320 : 560;
     const fog = (col, d) => mix(col, haze, clamp(d / fogD, 0, 1) * 0.82);
 
     // sky, sun, clouds, distant land
@@ -208,7 +209,7 @@ export class ChaseView {
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, Math.max(0, horizon + 2));
     const hfov = Math.atan(W / 2 / this.F);
     const sunAz = th.sun[0] * TAU, dA = angDiff(sunAz, this.yaw);
-    if (Math.abs(dA) < hfov * 1.4 && sc.course.weather !== 'fog') {
+    if (Math.abs(dA) < hfov * 1.4 && (wxs ? wxs.fog < 0.4 && wxs.dark < 0.25 : sc.course.weather !== 'fog')) {
       const sx = this.cx - Math.tan(clamp(dA, -1.2, 1.2)) * this.F, sy = horizon - (0.75 - th.sun[1]) * Hv * 0.5;
       const g = ctx.createRadialGradient(sx, sy, 2, sx, sy, Hv * 0.45);
       g.addColorStop(0, 'rgba(255,250,230,0.75)'); g.addColorStop(0.15, 'rgba(255,246,220,0.25)'); g.addColorStop(1, 'rgba(255,246,220,0)');
@@ -227,7 +228,7 @@ export class ChaseView {
     gnd.addColorStop(0, fog(th.rough, fogD)); gnd.addColorStop(0.25, fog(th.rough, fogD * 0.35)); gnd.addColorStop(1, shade(th.rough, -0.08));
     ctx.fillStyle = gnd; ctx.fillRect(0, Math.max(0, horizon), W, H);
     // landmarks: far silhouettes that stay where they are on the map as you turn
-    const lmFog = sc.course.weather === 'fog';
+    const lmFog = wxs ? wxs.fog > 0.4 : sc.course.weather === 'fog';
     const lmp = [];
     for (const lm of this.lms) {
       const p = this.proj(lm.x, lm.y, (lm.base ?? tr.minE) * EX);
@@ -251,7 +252,7 @@ export class ChaseView {
       const a = this.at(s), z = this.z(s), hw = this.hw(s);
       const i = tr.idx(clamp(s, 0, D));
       const c = this.proj(a.x, a.y, z);
-      S.push({ s, a, z, hw, terr: s > D ? 'grass' : tr.terr[i], mud: tr.mudness[i], g: tr.grade[i], c });
+      S.push({ s, a, z, hw, terr: s > D ? 'grass' : tr.terr[i], mud: tr.mudAt(i), g: tr.grade[i], c });
       const ds = s - cs;
       s += ds < 18 ? 1.5 : ds < 60 ? 3 : ds < 160 ? 6 : 10;
     }
@@ -374,6 +375,19 @@ export class ChaseView {
         if (a.terr === 'grass' && a.hw < 9 && a.mud > 0.15) {
           const wv = Math.min(a.hw * 0.55, 2.2);
           this.poly(ctx, [edge(a, -wv, 0.03), edge(b, -wv, 0.03), edge(b, wv, 0.03), edge(a, wv, 0.03)], fog(mix(col, th.dirt, clamp(a.mud, 0, 0.8)), d));
+        }
+        if (wxs && a.terr !== 'track') {
+          // puddles on the soft ground as it fills, and snow lying
+          const wet = Math.max(0, wxs.wet) + wxs.rain * 0.25, k = Math.floor(a.s / 2), soak = tr.soak[tr.idx(clamp(a.s, 0, D))];
+          if (wet > 0.06 && soak >= 0.3 && H1(k, 211) < wet * soak * 0.45 && b.s - a.s < 4) {
+            const off = (H1(k, 213) * 2 - 1) * a.hw * 0.7, r = 0.4 + H1(k, 215) * 0.6;
+            this.poly(ctx, [edge(a, off - r, 0.035), edge(b, off - r * 0.8, 0.035), edge(b, off + r * 0.8, 0.035), edge(a, off + r, 0.035)], fog(mix('#56626c', th.sky[1], 0.45), d));
+          }
+          if (wxs.snow > 0.03) {
+            ctx.globalAlpha = clamp(wxs.snow * 0.75, 0, 0.75);
+            this.poly(ctx, [edge(a, -a.hw, 0.03), edge(b, -b.hw, 0.03), edge(b, b.hw, 0.03), edge(a, a.hw, 0.03)], fog('#f4f6fa', d));
+            ctx.globalAlpha = 1;
+          }
         }
         if (inF(waters, a.s + 0.01)) this.poly(ctx, [edge(a, -a.hw, 0.04), edge(b, -b.hw, 0.04), edge(b, b.hw, 0.04), edge(a, a.hw, 0.04)], fog(Math.floor(a.s) % 3 ? '#6c7f86' : '#8ea3a8', d));
         if ((a.s <= 0 && b.s > 0) || (a.s <= D && b.s > D)) {

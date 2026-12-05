@@ -4,9 +4,10 @@
 // Narrow sections physically box runners in, so position matters.
 
 import { TERRAIN, DIVISIONS, eventName, xcDist } from '../data/courses.js';
-import { clamp, lerp, RNG, smooth, ordinal, fmtTime } from '../util.js';
+import { clamp, lerp, RNG, smooth, ordinal, fmtTime, hashStr } from '../util.js';
 import { physiology, dayFormRoll, shortName } from './athlete.js';
 import { buildPlan } from './plan.js';
+import { LiveWeather, makeForecast } from './weather.js';
 
 export function gradeFactor(g, upK, downK) {
   if (g >= 0) return 1 + g * upK;
@@ -45,6 +46,9 @@ export class Track {
     this.churnCap = new Float32Array(N); // how much worse the ground here can get as the field cuts it up
     this.tcost = new Float32Array(N);
     this.terr = new Array(N);
+    // weather.js: how much a wetter day softens each metre, how wet the ground is against an
+    // ordinary day here, and the cost of rain or snow itself (all neutral until the weather says)
+    this.soak = new Float32Array(N); this.wet = 0; this.wxK = 1;
     const rain = course.weather === 'rain' || course.weather === 'drizzle' ? 0.12 : 0;
     for (let i = 0; i < N; i++) {
       const p = (this.offset + i) % lap;
@@ -62,6 +66,7 @@ export class Track {
       // of the field rather than slowing everyone
       this.mudness[i] = Math.max(0, this.mudness[i] - this.churnCap[i] * 0.45);
       this.tcost[i] = T.cost * (T.track ? 1 : XC_BASE) * (course.rough || 1); // rough: tussocks and plough
+      this.soak[i] = T.mudBase > 0 && !T.track ? Math.min(1, T.mudBase * 1.2) : 0;
     }
     // smooth elevation and width
     this.elev = boxBlur(raw, 14);
@@ -122,13 +127,17 @@ export class Track {
     this.minE = lo; this.maxE = hi;
   }
   idx(s) { return clamp(Math.floor(s), 0, this.D + 1); }
+  // the going underfoot: the course's mud, what the field has churned, and today's rain
+  mudAt(i) { return this.wet ? clamp(this.mudness[i] + this.soak[i] * this.wet, 0, 1.25) : this.mudness[i]; }
   costRef(i) {
-    return gradeFactor(this.grade[i], 3.2, 2.2) * this.tcost[i] * (1 + this.mudness[i] * 0.13) * this.heat * this.obst[i];
+    return gradeFactor(this.grade[i], 3.2, 2.2) * this.tcost[i] * (1 + this.mudAt(i) * 0.13) * this.heat * this.obst[i] * this.wxK;
   }
   cost(s, ph) {
     const i = this.idx(s);
-    return gradeFactor(this.grade[i], ph.upK, ph.downK) * this.tcost[i] * (1 + this.mudness[i] * ph.mudK) * this.heat * this.obst[i];
+    return gradeFactor(this.grade[i], ph.upK, ph.downK) * this.tcost[i] * (1 + this.mudAt(i) * ph.mudK) * this.heat * this.obst[i] * this.wxK;
   }
+  // the pacing integral, after the weather changes the going
+  refreshE() { for (let i = 1; i < this.E.length; i++) this.E[i] = this.E[i - 1] + this.costRef(i - 1); }
   elevAt(s) {
     const i = clamp(Math.floor(s), 0, this.D), f = clamp(s - i, 0, 1);
     return lerp(this.elev[i], this.elev[Math.min(i + 1, this.D + 1)], f);
@@ -170,8 +179,9 @@ export class Track {
     const N = this.mudness.length, lap = Math.round(this.lap);
     for (let m = Math.max(0, Math.floor(a) + 1), e = Math.min(this.D, Math.floor(b)); m <= e; m++) {
       if (!this.churnCap[m]) continue;
-      const p = (this.offset + m) % lap, n = ++this.passes[p], x = 1 - Math.exp(-n / 300);
-      for (let i = (((p - this.offset) % lap) + lap) % lap; i < N; i += lap) this.mudness[i] = Math.min(1, this.mud0[i] + this.churnCap[i] * x);
+      const p = (this.offset + m) % lap, n = ++this.passes[p], x = 1 - Math.exp((-n / 300) * (this.wet > 0 ? 1 + 1.5 * Math.min(1, this.wet) : 1)); // rain makes it go faster
+      const cw = this.wet > 0 ? 1 + 0.8 * this.wet : 1; // and deeper
+      for (let i = (((p - this.offset) % lap) + lap) % lap; i < N; i += lap) this.mudness[i] = Math.min(1, this.mud0[i] + this.churnCap[i] * x * cw);
     }
   }
   // Wind: a headwind costs the runner at the front more, and makes a draft worth more.
@@ -179,9 +189,11 @@ export class Track {
   setWind(plan, wind) {
     const N = this.D + 2;
     this.wind = wind;
+    // the wind can change mid-race (weather.js): always start again from the still-air costs
+    if (!this.tcost0) this.tcost0 = Float32Array.from(this.tcost); else this.tcost.set(this.tcost0);
     this.head = new Float32Array(N);
     this.draftK = new Float32Array(N).fill(1 - 0.75 * AIR);
-    if (!wind || wind.speed < 0.2) return;
+    if (!wind || wind.speed < 0.2) { this.refreshE(); return; }
     const wx = Math.cos(wind.to), wy = Math.sin(wind.to), v = 5;
     for (let i = 0; i < N; i++) {
       const p = (this.offset + i) % this.lap | 0, tx = plan.TX[p], ty = plan.TY[p], L = Math.hypot(tx, ty) || 1;
@@ -189,10 +201,10 @@ export class Track {
       const h = clamp((-(wx * tx + wy * ty) / L) * wind.speed * expo, -v * 0.6, v);
       this.head[i] = h;
       const q = ((v + h) / v) ** 2, solo = 1 + AIR * (q - 1);
-      this.tcost[i] *= solo;
+      this.tcost[i] = this.tcost0[i] * solo;
       this.draftK[i] = (solo - 0.75 * AIR * q) / solo;
     }
-    for (let i = 1; i < N; i++) this.E[i] = this.E[i - 1] + this.costRef(i - 1);
+    this.refreshE();
   }
 }
 
@@ -200,7 +212,13 @@ export class Track {
 // almost none. (Wide courses are more exposed than narrow lanes between hedges.)
 const EXPOSURE = { grass: 1, paved: 1, sand: 1, gravel: 0.85, mud: 0.9, dirt: 0.7, woods: 0.25, track: 0.6 }; // stands shelter a track
 // typical race-day wind at each venue, m/s
-export const VENUE_WIND = { vcp: 3, mtsac: 2, franklin: 3, holmdel: 2, balboa: 3, glendoveer: 2, lavern: 5, zimmer: 4, parliament: 5, holyrood: 6, moesgaard: 5, bathurst: 3, cinque: 0.8, apalachee: 2.5, osu: 6, khp: 3.5, belgrade: 2.5, hayward: 2, drake: 5, hilmer: 2, franklinfield: 3, myers: 3.5, stanford: 2, arcadia: 1.5, icahn: 4, bislett: 2, louis2: 1.5, letzigrund: 1.5 };
+export const VENUE_WIND = { vcp: 3, mtsac: 2, franklin: 3, holmdel: 2, balboa: 3, glendoveer: 2, lavern: 5, zimmer: 4, parliament: 5, holyrood: 6, moesgaard: 5, bathurst: 3, cinque: 0.8, apalachee: 2.5, osu: 6, khp: 3.5, belgrade: 2.5, crystal: 3, lehigh: 3, ganscreek: 4, abbotstown: 5, italica: 2, elgoibar: 1.5, hayward: 2, drake: 5, hilmer: 2, franklinfield: 3, myers: 3.5, stanford: 2, arcadia: 1.5, icahn: 4, bislett: 2, louis2: 1.5, letzigrund: 1.5 };
+// A meet's forecast before the race exists (the career and team-manager previews): seeded by
+// the save and the meet, so the preview and the race agree. Cross country only.
+export function meetForecast(course, seed, key = '') {
+  if (!course || course.track) return null;
+  return makeForecast(course, new RNG((seed + hashStr(String(key))) >>> 0), { typicalWind: VENUE_WIND[course.id] ?? 2 });
+}
 const AIR = 0.035; // share of running cost that is air resistance at race pace, still air
 // cross country is slower than the track before any hill or mud: uneven grass, footing,
 // turns. Calibrated so championship winners land near real winning times.
@@ -248,6 +266,15 @@ export class Race {
     // race-day wind: the venue's usual strength, varied, from any direction
     this.wind = cfg.wind || { speed: (VENUE_WIND[course.id] ?? 2) * this.rng.range(0.4, 1.35), to: this.rng.range(0, Math.PI * 2) };
     this.track.setWind(this.plan, this.wind);
+    // race-day weather that can change during the race (cross country only). cfg.forecast: a
+    // forecast made earlier (the career meet preview); cfg.weather === false keeps it fixed.
+    // It rolls from its own stream, so the rest of the race's randomness is unchanged.
+    if (!course.track && cfg.weather !== false) {
+      const wrng = new RNG((seed ^ 0x5bd1e995) >>> 0);
+      this.forecast = cfg.forecast || makeForecast(course, wrng, { wind: this.wind, typicalWind: VENUE_WIND[course.id] ?? 2 });
+      if (cfg.forecast) this.wind = { ...cfg.forecast.wind };
+      this.weather = new LiveWeather(this, this.forecast, wrng);
+    }
     this.t = 0;
     this.done = false;
     this.events = [];
@@ -469,6 +496,7 @@ export class Race {
   // --- simulation step ---------------------------------------------------
   step(dt) {
     if (this.done) return;
+    this.weather?.step(dt);
     const tr = this.track, D = this.D;
     // keep runners ordered by distance (insertion sort: nearly sorted)
     const o = this.order;
@@ -591,7 +619,7 @@ export class Race {
         const ix = tr.idx(Math.max(0, r.s));
         let k = FALL_RATE * contact + PILE_RATE * pile;
         if (r.s < 300) k *= 4; // the start crush
-        k *= 1 + 1.6 * tr.mudness[ix];
+        k *= 1 + 1.6 * tr.mudAt(ix);
         if (tr.grade[ix] < -0.04) k *= 1.6; // downhill, feet everywhere
         if (tr.obst[ix] > 1.05) k *= 2.2; // hay bales, water
         if (this.course.track) k *= 0.6;

@@ -2,7 +2,7 @@
 
 import { $, $$, esc, clamp, fmtTime, ordinal, RNG } from '../util.js';
 import { ATTRS, TACTICS, ovr, fullName, shortName } from '../sim/athlete.js';
-import { courseById, DIVISIONS, raceDistance, eventName } from '../data/courses.js';
+import { courseById, DIVISIONS, raceDistance, eventName, xcDist } from '../data/courses.js';
 import { HS_TEAMS } from '../data/names.js';
 import { FOCUS, MILES, freshness, formLabel, SITES, INJURIES, REHAB, CAUSES, NIGGLE_WORD, REST_FIT, CROSS_KEEP, niggleLevel, siteName, topCauses, worstNiggle, injuryFor, injuryName, injuryChances, totalChance } from '../game/training.js';
 import { REGIONS } from '../game/schedule.js';
@@ -12,6 +12,7 @@ import * as T from '../game/track.js';
 import { programById, conferenceOf, PHILOSOPHY, CULTURE, trainingMods, scholLabel } from '../game/programs.js';
 import { recruitingBoard, offseasonScreen, inboxHtml } from './recruiting.js';
 import { runRace } from './raceScreen.js';
+import { forecastShort, forecastLines } from '../sim/weather.js';
 import { showResults } from './results.js';
 import { computePose, drawRunnerFigure, kitFor } from '../render/runner.js';
 
@@ -180,7 +181,7 @@ export function hub(app, c, flash) {
         <div class="week-card">
           <div class="when">Week ${e.week}${raceWeek ? ' · race week' : ''}</div>
           ${trk && raceWeek ? trackMeetHead(c, meet, ten, going)
-      : raceWeek ? `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)} · ${meet.nTeams} teams · ${course.temp}°C, ${course.weather}${meet.champ ? ' · <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? ` · <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''}</p>`
+      : raceWeek ? `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)} · ${meet.nTeams} teams · ${fcText(K.meetForecastFor(c, meet), course)}${meet.champ ? ' · <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? ` · <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''}</p>${fcMore(K.meetForecastFor(c, meet), course)}`
       : skipped ? `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0" class="muted">${trk ? 'You did not qualify in your events. A quiet week of training while others race.' : c.tier === 'college' ? 'Neither you nor the team qualified. A quiet week of training while others race.' : 'You did not qualify. A quiet week of training while others race.'}</p>`
         : `<h3>${trk && c.wi < 2 ? 'Winter training' : 'Training week'}</h3><p style="margin:4px 0 0" class="muted">${nextMeetLine(c)}</p>`}
           ${sq && !trk ? selectionLine(c, sq, meet) : ''}
@@ -351,7 +352,7 @@ function formGuide(c, e, raceWeek) {
   return `<div class="formbox ${pf.tone}">
     <div class="fb-num"><span class="label">${raceWeek ? 'Race-day form' : 'Form right now'}</span><b class="num">${sgn(pf.f)}</b><span class="tag ${tone}">${pf.label}</span></div>
     <div class="fb-txt">
-      <p>${raceWeek ? `Worth about <b>${Math.abs(sec)} s</b> ${sec >= 0 ? 'in your favour' : 'against you'} over ${e.meet.track ? `the ${esc(eventName(d))}` : `${d / 1000}K`}. ` : ''}After this week's training: fitness <b>${pct(pf.fit, 1.1)}</b>, fatigue <b>${pct(pf.fat, 1.4)}</b>.</p>
+      <p>${raceWeek ? `Worth about <b>${Math.abs(sec)} s</b> ${sec >= 0 ? 'in your favour' : 'against you'} over ${e.meet.track ? `the ${esc(eventName(d))}` : xcDist(d)}. ` : ''}After this week's training: fitness <b>${pct(pf.fit, 1.1)}</b>, fatigue <b>${pct(pf.fat, 1.4)}</b>.</p>
       ${last ? `<p class="muted">At the ${esc(last.meet)} (S${last.s} W${last.w}) you raced at ${sgn(last.f)}: fitness ${pct(last.fit, 1.1)} → ${pct(pf.fit, 1.1)}, fatigue ${pct(last.fat, 1.4)} → ${pct(pf.fat, 1.4)}.</p>` : ''}
       <p class="muted">${tip}</p>
     </div>
@@ -646,6 +647,10 @@ function summary(app, c) {
 // ---------------------------------------------------------------- the track season
 const markT = (t) => fmtTime(t, 2);
 const WHY_TRACK = { injured: 'Injured', resting: 'Rested', redshirt: 'Redshirt', dnq: 'DNQ' };
+
+// the meet preview's forecast: one line, then the odds of a change
+export const fcText = (fc, course) => (fc ? esc(forecastShort(fc)) : `${course.temp}°C, ${esc(course.weather)}`);
+export const fcMore = (fc, course) => (fc ? `<div class="mp-fc muted">${forecastLines(fc, course).slice(1).map(esc).join(' ')}</div>` : '');
 
 // the race-week heading on the hub: the meet, your events, where you are in a double
 function trackMeetHead(c, meet, en, going) {

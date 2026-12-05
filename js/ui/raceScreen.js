@@ -7,6 +7,7 @@ import { drawProfile, drawMap } from '../render/overview.js';
 import { shortName, fullName } from '../sim/athlete.js';
 import { showResults, distLabel } from './results.js';
 import { sound } from '../audio.js';
+import { forecastLines, forecastShort } from '../sim/weather.js';
 
 const SPEEDS = [1, 2, 4, 8, 16, 32];
 
@@ -37,6 +38,7 @@ export function runRace(app, opts) {
           <div class="c">${esc(race.meetName || race.course.name)} · ${esc(race.div.short)} ${distLabel(race)}</div>
           <div class="s" id="h-sec"></div>
           <div class="n" id="h-next"></div>
+          ${race.weather ? '<div class="wx" id="h-wx"></div>' : ''}
         </div>
         <div class="clock num" id="h-clock">0:00</div>
         <div class="dist"><b id="h-rem"></b><span id="h-remu">${race.course.track ? 'laps to go' : 'km to go'}</span></div>
@@ -299,7 +301,8 @@ export function runRace(app, opts) {
   function startSequence() {
     const intro = overlay(`<div class="card">
       <h3>${esc(race.course.name)}</h3>
-      <p class="muted" style="margin:2px 0 12px">${esc(race.course.place)} · ${esc(race.div.label)} · ${distLabel(race)} · ${race.runners.length} starters · ${race.course.temp}°C, ${race.course.weather}</p>
+      <p class="muted" style="margin:2px 0 12px">${esc(race.course.place)} · ${esc(race.div.label)} · ${distLabel(race)} · ${race.runners.length} starters · ${race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`}</p>
+      ${race.forecast ? forecastBlock(race) : ''}
       ${mode === 'player' && race.cfg.raceDay ? briefing(race) : ''}
       ${mode === 'player' ? keysHelp() + assistPicker(assist) : mode === 'manager' ? '<p>Watch your seven. Tap a name to follow them. <b>Push</b> asks for more for the next 75 seconds, <b>Settle</b> asks them to ease off and save it.</p>' : ''}
       ${gfxPicker(scene.gfx)}${sound.panel()}
@@ -346,8 +349,19 @@ export function runRace(app, opts) {
   const el = {
     sec: $('#h-sec', root), next: $('#h-next', root), clock: $('#h-clock', root), rem: $('#h-rem', root),
     place: $('#c-place', root), pace: $('#c-pace', root), rows: $('#board-rows', root), tick: $('#ticker', root),
-    prof: $('#prof', root), mini: $('#mini', root), console: $('#console', root),
+    prof: $('#prof', root), mini: $('#mini', root), console: $('#console', root), wx: $('#h-wx', root),
   };
+  // the weather chip under the section name: flashes when the weather changes
+  function wxChip() {
+    const c = race.weather.chip();
+    if (c.text === state.wxText) return;
+    const sky = (t) => (t || '').split(' · ')[0];
+    const changed = state.wxText != null && sky(c.text) !== sky(state.wxText);
+    state.wxText = c.text;
+    el.wx.textContent = c.text;
+    el.wx.className = `wx${c.wet ? ' wet' : ''}${c.cold ? ' cold' : ''}`;
+    if (changed) { el.wx.classList.remove('flash'); void el.wx.offsetWidth; el.wx.classList.add('flash'); }
+  }
   function hud(dt) {
     const focus = scene.follow || P || race.order[0];
     const s = clamp(focus.s, 0, race.D);
@@ -383,6 +397,7 @@ export function runRace(app, opts) {
     if (state.boardT <= 0) {
       state.boardT = 0.25;
       board();
+      if (el.wx) wxChip();
       if (mode === 'manager') teamList();
       if (state.spectating) spectateHud();
       drawProfile(el.prof, { track: race.track, race, focus, highlightTeam: myTeam, labels: el.prof.clientWidth > 420 });
@@ -561,6 +576,12 @@ function rivalsNear(race, P) {
   for (let j = i - 1; j >= 0; j--) { const q = o[j], g = q.s - P.s; if (g > 40) break; if (!q.done && q.teamId !== P.teamId && g > 1) { out.push([q, g]); break; } }
   for (let j = i + 1; j < o.length; j++) { const q = o[j], g = q.s - P.s; if (g < -20) break; if (q.teamId !== P.teamId && g < -1) { out.push([q, g]); break; } }
   return out;
+}
+
+// The forecast before the gun: the ground, and the honest odds of a change
+function forecastBlock(race) {
+  const [, ...rest] = forecastLines(race.forecast, race.course);
+  return `<div class="forecast"><span class="label">Forecast</span>${rest.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`;
 }
 
 // Race-day briefing: the goal, the wind, and who to watch

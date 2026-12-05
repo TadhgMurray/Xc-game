@@ -442,3 +442,18 @@ table.res td.when { white-space: nowrap; font-size: 14px; }
 .photo-finish canvas { width: 100%; height: 220px; display: block; border-radius: 6px; background: #222; }
 .photo-finish p { margin: 6px 0 0; font-size: 14px; }
 @media (max-width: 560px) { .photo-finish canvas { height: 180px; } }
+
+/* weather: the HUD chip, the forecast card and the ticker lines */
+.hud-where .wx { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 10px; background: rgba(0, 0, 0, .35); font: 600 13px/1.3 var(--text); opacity: .9; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.hud-where .wx.wet { background: rgba(40, 80, 130, .6); }
+.hud-where .wx.cold { box-shadow: inset 0 0 0 1px rgba(200, 225, 255, .7); }
+.hud-where .wx.flash { animation: wxflash 1.6s ease-out; }
+@keyframes wxflash { 0%, 30% { background: rgba(120, 180, 255, .95); color: #08213d; } }
+.ticker div.weather { border-left-color: #6fb2ff; }
+.forecast { margin: -4px 0 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--chalk); font-size: 14px; line-height: 1.4; }
+.forecast .label { display: block; margin-bottom: 2px; }
+.mp-fc { margin-top: 6px; font-size: 14px; line-height: 1.4; }
+@media (max-width: 760px) {
+  .hud-where .wx { font-size: 12px; margin-top: 2px; }
+  .forecast { font-size: 13px; padding: 8px 10px; }
+}

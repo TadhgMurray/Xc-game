@@ -192,7 +192,7 @@ export function atlas(app, sel = 'vcp') {
       <div class="band"><div class="band-in">
         <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button></div>
         <h2>Course atlas</h2>
-        <p class="lead">${COURSES.length} courses, from New York's Flats to the mills of Lombardy and the banks of the Danube. ${COURSES.filter((k) => k.source).length} are traced from OpenStreetMap paths with real terrain heights; the race routes on them are reconstructions. The other ${COURSES.filter((k) => !k.source).length} are drawn from descriptions.</p>
+        <p class="lead">${COURSES.length} courses, from New York's Flats to the mills of Lombardy and the banks of the Danube. ${COURSES.filter((k) => k.source && !k.source.approx).length} are traced from OpenStreetMap paths with real terrain heights; the race routes on them are reconstructions. ${COURSES.filter((k) => k.source?.approx).length} more are laid out by hand on the map of the real venue, with real heights. The other ${COURSES.filter((k) => !k.source).length} are drawn from descriptions.</p>
       </div></div>
       <div class="page"><div class="page-in" style="display:grid;gap:30px">
         <div class="grid2" style="align-items:start">
@@ -203,7 +203,7 @@ export function atlas(app, sel = 'vcp') {
             <div class="muted" style="font-size:18px">${esc(c.place)}</div>
             <p style="font-size:17px">${esc(c.blurb)}</p>
             <p class="muted" style="font-size:15px">Known for: ${esc(c.meets)}</p>
-            <p class="muted" style="font-size:13px">${c.source ? `Map: © ${esc(c.source.map)} contributors · Elevation: ${esc(c.source.elev)} via OpenTopoData · Route reconstructed` : 'Layout approximated from race descriptions'}</p>
+            <p class="muted" style="font-size:13px">${c.source ? `Map: © ${esc(c.source.map)} contributors · Elevation: ${esc(c.source.elev)} via OpenTopoData · ${c.source.approx ? 'Loop laid out by hand on the venue, not the exact race route' : 'Route reconstructed'}` : 'Layout approximated from race descriptions'}</p>
             <div class="meters" style="grid-template-columns:repeat(4,minmax(0,1fr))">
               <div class="meter"><span class="label">Lap</span><div class="v">${(c.lap / 1000).toFixed(2)} km</div></div>
               <div class="meter"><span class="label">Climb</span><div class="v">${st.gain} m</div></div>

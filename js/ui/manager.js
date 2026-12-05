@@ -11,7 +11,7 @@ import { REGIONS } from '../game/schedule.js';
 import * as D from '../game/manager.js';
 import { runRace } from './raceScreen.js';
 import { showResults } from './results.js';
-import { animateRunner } from './career.js';
+import { animateRunner, fcText, fcMore } from './career.js';
 
 const { ovr, fullName, shortName } = D;
 export const hasDynasty = () => !!D.loadDynasty();
@@ -185,7 +185,7 @@ function weekTab(d, e, raceWeek, skipped) {
   return `<div class="hub">
     <div class="week-card">
       <div class="when">Week ${e.week}${raceWeek ? ' · meet' : ''}</div>
-      ${raceWeek ? `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)} · ${meet.nTeams} teams · ${course.temp}°C, ${course.weather}${meet.champ ? ' · <span class="tag red">Championship</span>' : ''}${meet.qualify ? ` · top ${meet.qualify.teams} teams advance` : ''}</p>`
+      ${raceWeek ? `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)} · ${meet.nTeams} teams · ${fcText(D.meetForecastFor(d, meet), course)}${meet.champ ? ' · <span class="tag red">Championship</span>' : ''}${meet.qualify ? ` · top ${meet.qualify.teams} teams advance` : ''}</p>${fcMore(D.meetForecastFor(d, meet), course)}`
       : skipped ? `<h3>${esc(meet.name)}</h3><p class="muted" style="margin:4px 0 0">The team did not qualify. Train, and build for next year.</p>` : `<h3>Training week</h3><p class="muted" style="margin:4px 0 0">${nextLine(d)}</p>`}
       <span class="label" style="margin-top:16px">Team focus</span>
       <div class="plan-grid">${Object.entries(FOCUS).map(([k, f]) => `<button class="plan ${d.plan.focus === k ? 'on' : ''}" data-focus="${k}"><b>${f.label}</b><span>${f.sub}</span></button>`).join('')}</div>

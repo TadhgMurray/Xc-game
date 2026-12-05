@@ -23,7 +23,7 @@ function race(courseId, divKey, seed = 1) {
 
 test('every course runs to completion for its divisions', () => {
   for (const c of COURSES) {
-    const r = race(c.id, c.id === 'parliament' || c.id === 'bathurst' || c.id === 'cinque' || c.id === 'holyrood' || c.id === 'moesgaard' ? 'proM' : 'hsB');
+    const r = race(c.id, ['parliament', 'bathurst', 'cinque', 'holyrood', 'moesgaard', 'abbotstown', 'italica', 'elgoibar'].includes(c.id) ? 'proM' : 'hsB');
     assert.ok(r.done, c.id);
     assert.equal(r.results().length, r.runners.length);
   }
@@ -117,3 +117,6 @@ await import('./career.test.js');
 await import('./track.test.js');
 // track relays: winning times, exchanges and leg splits
 await import('./relay.test.js');
+// course data and calibration of the newer courses; race-day weather
+await import('./courses.test.js');
+await import('./weather.test.js');

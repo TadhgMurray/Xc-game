@@ -119,8 +119,10 @@ export class Scene {
     this.grain = this.ctx.createPattern(gr, 'repeat');
     // rain
     this.rain = [];
-    const nRain = this.course.weather === 'rain' ? 220 : this.course.weather === 'drizzle' ? 90 : 0;
+    const nRain = this.race?.weather ? 320 : this.course.weather === 'rain' ? 220 : this.course.weather === 'drizzle' ? 90 : 0;
     for (let i = 0; i < nRain; i++) this.rain.push({ x: Math.random() * W, y: Math.random() * H, l: 10 + Math.random() * 16, v: 700 + Math.random() * 400 });
+    this.flakes = [];
+    if (this.race?.weather) for (let i = 0; i < 260; i++) this.flakes.push({ x: Math.random() * W, y: Math.random() * H, r: 1.4 + Math.random() * 2.4, v: 40 + Math.random() * 60, p: Math.random() * TAU });
   }
 
   canvas(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * this.dpr)); c.height = Math.max(1, Math.round(h * this.dpr)); const x = c.getContext('2d'); x.scale(this.dpr, this.dpr); return [c, x]; }
@@ -618,6 +620,7 @@ export class Scene {
     this.drawGround(ctx, s0, s1);
     this.drawBackObjects(ctx, s0, s1);
     this.drawCourse(ctx, s0, s1);
+    this.drawWet(ctx, s0, s1);
     this.drawFeatures(ctx, s0, s1, 'back');
     this.drawRunners(ctx, s0, s1, dt);
     this.drawFrontTape(ctx, s0, s1);
@@ -648,7 +651,7 @@ export class Scene {
     ctx.fillStyle = this.skyGrad; ctx.fillRect(0, 0, W, H);
     const [sxp, syp, sc] = theme.sun;
     const sunX = W * sxp, sunY = H * syp;
-    const overcast = this.course.weather !== 'clear';
+    const overcast = this.course.weather !== 'clear' || (this.race.weather?.state().dark ?? 0) > 0.12;
     const g = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, H * (overcast ? 0.7 : 0.5));
     g.addColorStop(0, rgba(sc, overcast ? 0.45 : 0.9)); g.addColorStop(0.15, rgba(sc, overcast ? 0.2 : 0.35)); g.addColorStop(1, rgba(sc, 0));
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -925,7 +928,7 @@ export class Scene {
       case 'track': c = this.course.surface || '#b5523b'; break;
       default: c = th.grass;
     }
-    const mud = tr.mudness[i];
+    const mud = tr.mudAt(i);
     if (t === 'grass' && mud > 0.15) c = mix(c, '#5a4330', mud * 0.5);
     const g = tr.grade[i] * 1.6 * -this.sunDir;
     return shade(c, clamp(g, -0.16, 0.16));
@@ -1010,7 +1013,7 @@ export class Scene {
     // detail: mud ruts and puddles, leaf litter, chalk lines
     for (let m = a; m < b; m++) {
       const i = tr.idx(clamp(m, 0, D)), w = tr.widthAt(clamp(m, 0, D));
-      const mud = tr.mudness[i];
+      const mud = tr.mudAt(i);
       const t = tr.terr[i];
       if (mud > 0.4) {
         // ruts: broken, wandering tracks spread over the width, not ruled parallel lines
@@ -1319,7 +1322,7 @@ export class Scene {
       if (!r.done && Math.abs(x - this.W / 2) < this.W * 0.6) {
         const i = tr.idx(clamp(r.s, 0, tr.D));
         const foot = Math.sin(r.phase) > 0.95 || Math.sin(r.phase + Math.PI) > 0.95;
-        if (foot && tr.mudness[i] > 0.45 && Math.random() < 0.35 * this.timeScale ** -0.3) this.emit('mud', r, 2);
+        if (foot && tr.mudAt(i) > 0.45 && Math.random() < 0.35 * this.timeScale ** -0.3) this.emit('mud', r, 2);
         if (tr.obst[i] > 1.1 && tr.obst[i] < 1.3 && foot && Math.random() < 0.5) this.emit('splash', r, 3);
         if (this.cold && Math.random() < dt * 1.2) this.emit('breath', r, 1);
       }
@@ -1452,31 +1455,92 @@ export class Scene {
     }
   }
 
+  // Rain, snow, fog and the light. With live weather (weather.js) everything follows the race's
+  // weather now; without it (track races), the venue's usual sky.
   drawWeather(ctx, dt) {
     const { W, H } = this;
-    const wx = this.course.weather;
-    if (this.rain.length) {
-      ctx.strokeStyle = wx === 'rain' ? 'rgba(210,220,230,0.38)' : 'rgba(210,220,230,0.25)'; ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (const d of this.rain) {
-        d.y += d.v * dt; d.x -= d.v * 0.18 * dt;
-        if (d.y > H) { d.y = -20; d.x = Math.random() * (W + 100); }
-        if (d.x < -20) d.x = W + 10;
-        ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + d.l * 0.18, d.y - d.l);
-      }
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(60,70,80,0.08)'; ctx.fillRect(0, 0, W, H);
-    }
-    if (wx === 'fog') {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
+    const wx = this.course.weather, st = this.race.weather?.state();
+    // a darker sky under heavy cloud and rain
+    const dark = st ? st.dark : wx === 'rain' || wx === 'drizzle' ? 0.2 : 0;
+    if (dark > 0.02) { ctx.fillStyle = `rgba(36,44,54,${(dark * 0.42).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
+    const fog = st ? st.fog : wx === 'fog' ? 1 : 0;
+    if (fog > 0.02) {
+      const g = ctx.createLinearGradient(0, 0, 0, H), c = (a) => `rgba(225,225,218,${(a * fog).toFixed(3)})`;
       if (this.view === 'chase') {
         // behind the runners, fog belongs in the distance: thick at the horizon, none on the nearest runners
-        g.addColorStop(0, 'rgba(225,225,218,0.3)'); g.addColorStop(0.36, 'rgba(225,225,218,0.38)'); g.addColorStop(0.62, 'rgba(225,225,218,0.04)'); g.addColorStop(1, 'rgba(225,225,218,0)');
-      } else { g.addColorStop(0, 'rgba(225,225,218,0.25)'); g.addColorStop(0.42, 'rgba(225,225,218,0.42)'); g.addColorStop(1, 'rgba(225,225,218,0.06)'); }
+        g.addColorStop(0, c(0.3)); g.addColorStop(0.36, c(0.38)); g.addColorStop(0.62, c(0.04)); g.addColorStop(1, c(0));
+      } else { g.addColorStop(0, c(0.25)); g.addColorStop(0.42, c(0.42)); g.addColorStop(1, c(0.06)); }
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     }
-    if (this.theme.heat) {
+    // rain: as many streaks as it's raining, slanting with the wind; sleet is half rain
+    const rain = st ? (st.kind === 'snow' ? 0 : st.kind === 'sleet' ? st.rain * 0.5 : st.rain) : wx === 'rain' ? 0.55 : wx === 'drizzle' ? 0.22 : 0;
+    const n = Math.min(this.rain.length, Math.round(rain * 420));
+    if (n > 0) {
+      const slant = 0.1 + clamp((st ? st.wind.speed : 3) / 8, 0, 1) * 0.35;
+      ctx.strokeStyle = `rgba(210,220,230,${(0.2 + clamp(rain, 0, 1) * 0.3).toFixed(3)})`; ctx.lineWidth = rain > 0.55 ? 1.4 : 1;
+      ctx.beginPath();
+      for (let k = 0; k < n; k++) {
+        const d = this.rain[k];
+        d.y += d.v * dt; d.x -= d.v * slant * dt;
+        if (d.y > H) { d.y = -20; d.x = Math.random() * (W + 100); }
+        if (d.x < -20) d.x = W + 10;
+        ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + d.l * slant, d.y - d.l);
+      }
+      ctx.stroke();
+      if (!st) { ctx.fillStyle = 'rgba(60,70,80,0.08)'; ctx.fillRect(0, 0, W, H); }
+    }
+    // snow and sleet: flakes drifting on the wind
+    if (st?.snowing && this.flakes?.length) {
+      const nf = Math.min(this.flakes.length, Math.round(st.rain * (st.kind === 'snow' ? 380 : 160)));
+      ctx.fillStyle = 'rgba(250,252,255,0.85)';
+      ctx.beginPath();
+      for (let k = 0; k < nf; k++) {
+        const f = this.flakes[k];
+        f.y += f.v * dt; f.x += (Math.sin(this.time * 1.3 + f.p) * 14 - st.wind.speed * 7) * dt;
+        if (f.y > H) { f.y = -6; f.x = Math.random() * W; }
+        if (f.x < -6) f.x = W + 4; else if (f.x > W + 6) f.x = -4;
+        ctx.moveTo(f.x + f.r, f.y); ctx.arc(f.x, f.y, f.r, 0, TAU);
+      }
+      ctx.fill();
+    }
+    if (this.theme.heat && (!st || st.rain < 0.1)) {
       ctx.fillStyle = 'rgba(255,200,120,0.06)'; ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  // The ground in the weather (side view): puddles on the soft stretches as they fill, a wet
+  // shine on the course, and snow lying on the grass.
+  drawWet(ctx, s0, s1) {
+    const st = this.race.weather?.state();
+    if (!st) return;
+    const tr = this.track, D = tr.D;
+    const wet = Math.max(0, st.wet) + st.rain * 0.25;
+    if (wet > 0.06) {
+      // a sheen on the course
+      ctx.fillStyle = `rgba(205,218,232,${(clamp(wet, 0, 1) * 0.07).toFixed(3)})`;
+      ctx.beginPath();
+      for (let s = s0; s <= s1; s += 4) ctx.lineTo(this.sx(s), this.gy(s));
+      for (let s = s1; s >= s0; s -= 4) ctx.lineTo(this.sx(s), this.ly(s, tr.widthAt(clamp(s, 0, D))));
+      ctx.closePath(); ctx.fill();
+      // puddles: fixed spots on the soft ground that fill as it gets wetter
+      const sky = this.theme.sky[1];
+      for (let m = Math.floor(s0 / 3) * 3; m < s1; m += 3) {
+        const i = tr.idx(clamp(m, 0, D)), soak = tr.soak[i];
+        if (soak < 0.3 || H1(m, 201) > wet * soak * 0.45) continue;
+        const w = tr.widthAt(clamp(m, 0, D)), l = (0.1 + H1(m, 203) * 0.8) * w;
+        const x = this.sx(m + H1(m, 209) * 2), y = this.ly(m, l);
+        const rx = (0.7 + H1(m, 205) * 1.5) * this.ppm, ry = Math.max(1, (0.3 + H1(m, 207) * 0.5) * this.dpm);
+        ctx.fillStyle = 'rgba(70,78,86,0.5)'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = rgba(sky, 0.45); ctx.beginPath(); ctx.ellipse(x - rx * 0.15, y - ry * 0.1, rx * 0.6, ry * 0.45, 0, 0, TAU); ctx.fill();
+      }
+    }
+    if (st.snow > 0.03) {
+      // snow lying on the course and the grass in front of it
+      ctx.fillStyle = `rgba(244,247,252,${clamp(st.snow * 0.7, 0, 0.7).toFixed(3)})`;
+      ctx.beginPath();
+      for (let s = s0; s <= s1; s += 4) ctx.lineTo(this.sx(s), this.ly(s, tr.widthAt(clamp(s, 0, D))));
+      ctx.lineTo(this.W + 10, this.H); ctx.lineTo(-10, this.H);
+      ctx.closePath(); ctx.fill();
     }
   }
 
