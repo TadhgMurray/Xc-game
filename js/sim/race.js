@@ -9,7 +9,7 @@ import { physiology, dayFormRoll, shortName } from './athlete.js';
 import { buildPlan } from './plan.js';
 import { ovalOf, turnCost, altitudeCS, altitudeReserve } from '../data/oval.js';
 import { LiveWeather, makeForecast } from './weather.js';
-import { eventPlan, setupEvent, steepleStep, laneGrid, laneStep, pace800, eventPhysiology, introLine, steepleCommentary, realAt } from './trackEvents.js';
+import { eventPlan, setupEvent, steepleStep, laneGrid, laneStep, pace800, isShortEv, eventPhysiology, introLine, steepleCommentary, realAt } from './trackEvents.js';
 
 export function gradeFactor(g, upK, downK) {
   if (g >= 0) return 1 + g * upK;
@@ -435,7 +435,7 @@ export class Race {
       if (g > 0.03 && ph.hill > 62 && r.w > ph.dprime * (0.3 + 0.4 * (r.s / this.D))) tgt *= 1 + (ph.hill - 62) * 0.0012; // only with reserve to spare
       if (r.order && this.t < r.order.until) tgt *= r.order.type === 'push' ? 1.04 : r.order.type === 'settle' ? 0.965 : 1;
     }
-    if (this.ev === 800) tgt = pace800(this, r, tgt);
+    if (isShortEv(this.ev)) tgt = pace800(this, r, tgt);
     r.noise = clamp(r.noise * 0.9 + this.rng.normal(0, ph.noise * 0.35), -ph.noise, ph.noise);
     r.target = tgt * (1 + r.noise);
   }
@@ -476,16 +476,16 @@ export class Race {
     return f > 0.65 ? { label: 'Looks easy', k: 'good' } : f > 0.35 ? { label: 'Working', k: '' } : { label: 'Hurting', k: 'bad' };
   }
 
-  // the effort dial is a % of critical speed; in an 800, which is all above it, a % of the
-  // even pace for the race from a full tank (as on a relay's 800 leg)
+  // the effort dial is a % of critical speed; in an 800 or 1000, which are all above it, a %
+  // of the even pace for the race from a full tank (as on a relay's 800 leg)
   effortRef(r) {
-    if (this.ev !== 800) return this.csNow(r);
+    if (!isShortEv(this.ev)) return this.csNow(r);
     return (r.ref800 ||= Math.min(r.ph.vmax, r.ph.cs / Math.max(0.02, 1 - r.ph.dprime / Math.max(1, this.track.E[this.track.idx(this.D)]))));
   }
   playerTarget(r) {
     const c = r.ctrl, cs = this.csNow(r), ref = this.effortRef(r);
     if (!c.touched) {
-      if (r.s < 150) return this.ev === 800 ? pace800(this, r, cs) : cs * r.ph.startBoost;
+      if (r.s < 150) return isShortEv(this.ev) ? pace800(this, r, cs) : cs * r.ph.startBoost;
       c.touched = true;
       // a sensible, slightly safe default: getting the most out of the race is up to you
       c.effort = clamp(Math.round((this.sustainable(r) / ref) * 0.975 * 200) / 200, 0.8, 1.25);

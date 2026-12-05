@@ -63,7 +63,9 @@ export function raceReport(race, myTeam) {
 // The course and the day, as the ratings see them, in a line or two.
 function rateNote(race, rr) {
   const parts = courseParts(rr.course).slice(0, 3), day = dayParts(rr.cond, rr.day);
-  const course = race.course.track ? 'Course: a 400 m track.' : `Course: ${esc(courseLine(rr.course))} against a flat track${parts.length ? ` (${esc(parts.join(', '))})` : ''}.`;
+  const C = race.course;
+  const course = C.track && C.indoor ? `Course: a ${C.oval?.bank ? 'banked' : 'flat'} ${C.lap} m track indoors${C.alt > 300 ? `, ${Math.round(C.alt / 10) * 10} m up` : ''}, ${esc(courseLine(rr.course))} against a 400 m track outdoors.`
+    : C.track ? 'Course: a 400 m track.' : `Course: ${esc(courseLine(rr.course))} against a flat track${parts.length ? ` (${esc(parts.join(', '))})` : ''}.`;
   const today = day.length ? `Today: ${esc(day.join(', '))}.` : 'Today: cool and still, no adjustment.';
   return `${course} ${today} Ratings take both out, so a race here compares with any other.`;
 }

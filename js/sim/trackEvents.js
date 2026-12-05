@@ -12,6 +12,7 @@
 import { EVENTS, isSteeple, evMetres, barrierHeight } from '../data/events.js';
 import { clamp, smooth, hashStr } from '../util.js';
 import { shortName } from './athlete.js';
+import { ovalOf } from '../data/oval.js';
 
 // Which side of the second bend the water jump is on. Inside is the modern standard
 // (Hayward Field's is inside); Franklin Field's corner pit is taken to be outside.
@@ -254,23 +255,23 @@ export function introLine(race) {
   const S = race.steeple, lap = race.track.lap;
   const laps = Math.floor(race.track.D / lap), part = Math.round(realAt(race, race.track.D - laps * lap)); // the part-lap from the start
   if (S) return `${race.course.name}. ${race.div.label}, ${EVENTS[race.ev].name}: ${S.barriers} barriers and ${S.water} water jumps over ${laps} laps and ${part} m. The water jump is ${S.out ? 'outside' : 'inside'} the second bend, so a lap is ${S.L.toFixed(0)} m. ${race.runners.length} starters.`;
-  if (race.evt?.lanes) return `${race.course.name}. ${race.div.label}, 800 m: two laps, in lanes round the first bend, then break. ${race.runners.length} starters.`;
+  if (race.evt?.lanes) return `${race.course.name}. ${race.div.label}, 800 m: ${lap === 400 ? 'two' : Math.round(800 / lap)} laps, in lanes round the first bend, then break. ${race.runners.length} starters.`;
+  if (race.ev === 1000) return `${race.course.name}. ${race.div.label}, 1000 m: ${Math.round(1000 / lap)} laps from a waterfall start. ${race.runners.length} starters.`;
   return null;
 }
 
 // --- the 800 m ---------------------------------------------------------------------------
-// One bend in lanes. Each lane starts far enough ahead to make up the extra ground it
+// One bend in lanes (indoors, on a 200 m oval, that is the first 65 m). Each lane starts far enough ahead to make up the extra ground it
 // covers on the bend (the engine's own bend geometry), and everyone may cut in at the
 // break line at the end of the bend.
-const LANE = 1.22;
 function setupLanes(race) {
-  const tr = race.track;
+  const tr = race.track, g = ovalOf(race.course), LANE = g.laneW;
   const bend = tr.sections.find((x) => /turn|bend/i.test(x.name) && x.end > 5);
   const B = bend ? bend.end : 115.6;
   const off = (j) => LANE * (j + 0.5) - tr.widthAt(0) / 2;
   const ground = (a, b, o) => { let g = 0; for (let s = a; s < b; s += 0.25) g += 0.25 * tr.lineFactor(s, o); return g; };
   const march = (o, need) => { let s = 0, g = 0; while (g < need) { g += 0.25 * tr.lineFactor(s, o); s += 0.25; } return s; };
-  const nl = Math.max(1, Math.min(8, Math.floor(tr.widthAt(0) / LANE)));
+  const nl = Math.max(1, Math.min(g.lanes, Math.floor(tr.widthAt(0) / LANE + 0.01)));
   const ref = ground(0, B, off(0)), st = [];
   for (let j = 0; j < nl; j++) st[j] = j ? march(off(j), ground(0, B, off(j)) - ref) : 0;
   race.lanes = { B, st, n: nl, laneC: (j) => LANE * (j + 0.5) };
@@ -301,18 +302,25 @@ export function laneStep(race, r) {
 
 // An 800 is run well above critical speed from the gun: out hard for position and the
 // break, a little easier down the back straight, settle on the second lap, and the kick
-// from 200-300 m out. Front-runners go harder early and fade; kickers wait.
+// from 200-300 m out. Front-runners go harder early and fade; kickers wait. The indoor
+// 1000 m is raced the same way from a waterfall start, a little less hard over the first
+// 200 (there is no break to get to) and with a longer run for home.
+export const isShortEv = (ev) => ev === 800 || ev === 1000;
+const SHORT = {
+  800: { out: { front: 1.17, kick: 1.1, x: 1.14 }, kick: { front: 200, kick: 280, x: 240 } },
+  1000: { out: { front: 1.12, kick: 1.05, x: 1.08 }, kick: { front: 230, kick: 320, x: 270 } },
+};
 export function pace800(race, r, tgt) {
-  const ph = r.ph, dRem = race.D - r.s, cs = race.csNow(r);
+  const ph = r.ph, dRem = race.D - r.s, cs = race.csNow(r), P = SHORT[race.ev] || SHORT[800];
   // the even pace that empties the tank at the line
   const sus = Math.min(ph.vmax, cs / Math.max(0.02, 1 - r.w / race.remE(r)));
-  const kickAt = r.tactic === 'kick' ? 280 : r.tactic === 'front' ? 200 : 240;
+  const kickAt = P.kick[r.tactic] ?? P.kick.x;
   // the last 200-300 m: everything that's left. Nobody really speeds up at the end of an
   // 800; whoever slows down least wins it, unless they've saved enough for a true kick.
   if (dRem < kickAt) return Math.min(ph.vmax, sus * 1.01, race.effortRef(r) * (r.tactic === 'kick' ? 1.02 : 0.99));
   // out hard for position and the break, then the back straight, then the second lap
-  if (r.s < 200) return Math.min(ph.vmax, sus * (r.tactic === 'front' ? 1.17 : r.tactic === 'kick' ? 1.1 : 1.14));
-  const k = r.s < 400 ? 1 : 0.99;
+  if (r.s < 200) return Math.min(ph.vmax, sus * (P.out[r.tactic] ?? P.out.x));
+  const k = r.s < race.D / 2 ? 1 : 0.99;
   // hang on to the group ahead: an 800 is a race of position
   const ahead = race.groupAhead(r, 6);
   const base = sus * k * (r.tactic === 'front' ? 1.01 : r.tactic === 'kick' ? 0.985 : 1);
@@ -322,14 +330,18 @@ export function pace800(race, r, tgt) {
 
 // the 800's tank. The model's track calibration is built for the 1500 and up; over two
 // laps it gives everyone below world class a little too much reserve (calibrated so 800 m
-// winners land near real times at every level).
+// winners land near real times at every level). The 1000 sits between: calibrated so the
+// same field runs it about 1.31 times its 800 time, as the world's best do (2:11.96 and
+// 1:40.91 outdoors).
 export function eventPhysiology(race, ph, ath) {
-  if (race.ev === 800) {
-    ph.dprime *= EV800.base * (ath.sex === 'F' ? EV800.f : 1);
-    ph.vmax *= EV800.vmax; // the first 200 of an 800 is close to a sprint
+  const E = race.ev === 800 ? EV800 : race.ev === 1000 ? EV1000 : null;
+  if (E) {
+    ph.dprime *= E.base * (ath.sex === 'F' ? E.f : 1);
+    ph.vmax *= E.vmax; // the first 200 of an 800 is close to a sprint
   }
 }
 export const EV800 = { base: 0.77, f: 1.09, vmax: 1.08 };
+export const EV1000 = { base: 0.85, f: 1.09, vmax: 1.04 };
 
 // --- fields: specialists ---------------------------------------------------------------
 // How well suited a runner is to an event, from their ratings: 800 runners need speed and

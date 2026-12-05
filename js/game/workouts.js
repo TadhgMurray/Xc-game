@@ -115,7 +115,7 @@ const REPS = {
   fast: { n: 10, d: 400, rest: 60, at: 3000 },
   cruise: { n: 4, d: MI, rest: 60, thr: true },
 };
-const RACEPACE = { 800: { n: 6, d: 200, rest: 120 }, 1500: { n: 6, d: 400, rest: 120 }, 1600: { n: 6, d: 400, rest: 120 }, 3200: { n: 5, d: 800, rest: 120 }, 5000: { n: 5, d: 1000, rest: 120 }, 10000: { n: 4, d: 2000, rest: 90 } };
+const RACEPACE = { 800: { n: 6, d: 200, rest: 120 }, 1000: { n: 6, d: 300, rest: 120 }, 1500: { n: 6, d: 400, rest: 120 }, 1600: { n: 6, d: 400, rest: 120 }, 3200: { n: 5, d: 800, rest: 120 }, 1609: { n: 6, d: 400, rest: 120 }, 3000: { n: 5, d: 800, rest: 120 }, 3219: { n: 5, d: 800, rest: 120 }, 5000: { n: 5, d: 1000, rest: 120 }, 10000: { n: 4, d: 2000, rest: 90 } };
 export const racepaceSpec = (ev) => RACEPACE[ev] || RACEPACE[5000];
 const THR = 0.965; // threshold pace: about 96.5% of critical speed (roughly one-hour race pace)
 const TAU = 330; // seconds for D′ to win back about two thirds of what it lost, jogging

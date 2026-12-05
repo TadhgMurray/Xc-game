@@ -10,7 +10,7 @@ export const peakLine = W.peakLine; // the race-flash review after the race you 
 
 const ATTR = Object.fromEntries(ATTRS.map((x) => [x.k, x.label]));
 const KEY_DAYS = { 1: 'k1', 3: 'k2', 6: 'long' };
-const evOf = (c) => (c.part === 'track' ? c.track?.events?.[0] : null);
+const evOf = (c) => (c.part === 'track' ? (c.track?.season === 'indoor' ? c.track?.ievents : c.track?.events)?.[0] : null);
 const PRESET_SHORT = { base: 'Base', threshold: 'Threshold', intervals: '5K pace', hills: 'Hills', speed: 'Speed', terrain: 'Trails', track: 'Track', recovery: 'Recovery' };
 
 // --- the season plan -----------------------------------------------------------------------

@@ -37,12 +37,13 @@ export function noIndoorWhy(c) {
 
 // Qualifying marks, in seconds. Indoor tracks run about 1% slower than outdoors, and the
 // NCAA takes only the top 16 in each event, so its list is harder to get onto than the
-// outdoor First Round's top 48 per region.
+// outdoor First Round's top 48 per region. A 1600 is the mile less 0.6%, a 3200 the two
+// mile less 0.6%, and a 1000 about 1.31 times an 800.
 export const INDOOR_STANDARDS = {
-  state: { hsB: { [MILE]: 270, [TWO_MILE]: 587 }, hsG: { [MILE]: 317, [TWO_MILE]: 683 } }, // 4:30 / 9:47, 5:17 / 11:23
-  nats: { hsB: { [MILE]: 260, [TWO_MILE]: 565 }, hsG: { [MILE]: 303, [TWO_MILE]: 655 } }, // 4:20 / 9:25, 5:03 / 10:55
-  ncaa: { colM: { [MILE]: 243, 3000: 490, 5000: 845 }, colW: { [MILE]: 281, 3000: 561, 5000: 975 } }, // about 16th on the national list
-  pro: { proM: { [MILE]: 236, 3000: 470, 5000: 818 }, proW: { [MILE]: 273, 3000: 535, 5000: 940 } }, // a national-class mark
+  state: { hsB: { 800: 118, 1000: 156, 1600: 268, [MILE]: 270, 3200: 583, [TWO_MILE]: 587 }, hsG: { 800: 138, 1000: 182, 1600: 315, [MILE]: 317, 3200: 679, [TWO_MILE]: 683 } }, // 4:30 / 9:47, 5:17 / 11:23
+  nats: { hsB: { 800: 115, 1000: 151, 1600: 258, [MILE]: 260, 3200: 561, [TWO_MILE]: 565 }, hsG: { 800: 133, 1000: 175, 1600: 301, [MILE]: 303, 3200: 651, [TWO_MILE]: 655 } }, // 4:20 / 9:25, 5:03 / 10:55
+  ncaa: { colM: { 800: 109.5, [MILE]: 243, 3000: 490, 5000: 845 }, colW: { 800: 127.5, [MILE]: 281, 3000: 561, 5000: 975 } }, // about 16th on the national list
+  pro: { proM: { 800: 107, [MILE]: 236, 3000: 470, 5000: 818 }, proW: { 800: 123, [MILE]: 273, 3000: 535, 5000: 940 } }, // a national-class mark
 };
 export const INDOOR_STD_LABEL = { state: 'state indoor', nats: 'New Balance Nationals', ncaa: 'NCAA Indoor', pro: 'national-class' };
 export const indoorStd = (c, ev) => INDOOR_STANDARDS[{ hs: 'state', college: 'ncaa', pro: 'pro' }[c.tier]]?.[K.divFor(c.tier, c.sex)]?.[ev];
@@ -50,6 +51,11 @@ export const indoorStd = (c, ev) => INDOOR_STANDARDS[{ hs: 'state', college: 'nc
 // --- the calendar ----------------------------------------------------------------------
 const T = (week) => ({ week, type: 'train' });
 const M = (week, meet) => ({ week, type: 'meet', meet: { track: true, indoor: true, double: false, depth: 1, ...meet } });
+// What each meet holds (`offer`; a meet without one holds every event you can pick). High
+// school meets near home run the 800, 1000, 1600 and 3200; the Millrose Games put a high
+// school mile on the card, and New Balance Nationals Indoor runs the 800, the mile and the
+// two mile. `relays`: the relays a meet holds, which your school runs (see careerRelay.js).
+const HS_LOCAL = [800, 1000, 1600, 3200], HS_NATS = [800, MILE, TWO_MILE];
 
 export function indoorSchedule(c) {
   if (c.tier === 'hs') {
@@ -60,17 +66,17 @@ export function indoorSchedule(c) {
     const ne = reg === 'Northeast';
     return [
       T(1),
-      M(2, { key: 'iopen', name: `${c.team.name} Winter Opener`, ...local(`${host.name} fieldhouse`), n: 10, teams: 4, lvl: -2, double: true }),
+      M(2, { key: 'iopen', name: `${c.team.name} Winter Opener`, ...local(`${host.name} fieldhouse`), offer: HS_LOCAL, n: 10, teams: 4, lvl: -2, double: true }),
       T(3),
       // the Millrose Games put a high school mile on the Armory's card every year
       ne ? M(4, { key: 'imillrose', name: 'Millrose Games', course: 'armory', offer: [MILE], n: 12, teams: 30, lvl: 9, big: true, invite: true })
-        : M(4, { key: 'iinvite', name: `${host.name} Indoor Invitational`, ...local(`${host.name} fieldhouse`), n: 14, teams: 11, lvl: 2, double: true }),
+        : M(4, { key: 'iinvite', name: `${host.name} Indoor Invitational`, ...local(`${host.name} fieldhouse`), offer: HS_LOCAL, n: 14, teams: 11, lvl: 2, double: true }),
       T(5),
-      M(6, { key: 'iconf', name: 'League indoor championship', ...local(`${host.name} fieldhouse`), n: 12, teams: 8, lvl: 1, double: true, champ: 'League' }),
+      M(6, { key: 'iconf', name: 'League indoor championship', ...local(`${host.name} fieldhouse`), offer: HS_LOCAL, n: 12, teams: 8, lvl: 1, double: true, champ: 'League' }),
       T(7),
-      M(8, { key: 'istate', name: 'State indoor championship', ...local('State indoor meet'), banked: true, n: 14, teams: 11, lvl: 8, depth: 3, double: true, champ: 'State', qualify: { top: 3, std: 'nats' } }),
+      M(8, { key: 'istate', name: 'State indoor championship', ...local('State indoor meet'), banked: true, offer: HS_LOCAL, n: 14, teams: 11, lvl: 8, depth: 3, double: true, champ: 'State', qualify: { top: 3, std: 'nats' }, relays: ['4x800'], relayLvl: 1 }),
       T(9),
-      M(10, { key: 'inbni', name: 'New Balance Nationals Indoor', course: 'tracknb', n: 16, teams: 40, lvl: 16, depth: 2, champ: 'National', needs: 'istate' }),
+      M(10, { key: 'inbni', name: 'New Balance Nationals Indoor', course: 'tracknb', offer: HS_NATS, n: 16, teams: 40, lvl: 16, depth: 2, champ: 'National', needs: 'istate', relays: ['dmr', '4x800'], relayLvl: 4 }),
     ];
   }
   if (c.tier === 'college') {
@@ -87,10 +93,10 @@ export function indoorSchedule(c) {
       // BU's fast banked track in mid-February: where the season's marks are run
       M(6, { key: 'ivalentine', name: 'David Hemery Valentine Invitational', course: 'bu', n: 16, teams: 24, lvl: 6, open: true, big: true }),
       T(7),
-      M(8, { key: 'iconf', name: `${conf?.short || 'Conference'} Indoor Championships`, course: 'tyson', venue: { name: `${host.name} indoor track`, place: host.region }, local: true, banked: true, n: 14, teams: 12, lvl: 4, depth: 2, double: true, champ: 'Conference', pool: 'conf' }),
+      M(8, { key: 'iconf', name: `${conf?.short || 'Conference'} Indoor Championships`, course: 'tyson', venue: { name: `${host.name} indoor track`, place: host.region }, local: true, banked: true, n: 14, teams: 12, lvl: 4, depth: 2, double: true, champ: 'Conference', pool: 'conf', relays: ['dmr', '4x800'], relayLvl: 2 }),
       T(9),
       // the top 16 on the national list in each event; the mile has a final of 10
-      M(10, { key: 'incaa', name: 'NCAA Indoor Championships', course: 'tyson', n: { [MILE]: 10, 3000: 16, 5000: 16 }, teams: 24, lvl: 9, depth: 2, double: true, champ: 'NCAA', needs: 'ilist', pool: 'best' }),
+      M(10, { key: 'incaa', name: 'NCAA Indoor Championships', course: 'tyson', n: { 800: 8, [MILE]: 10, 3000: 16, 5000: 16 }, teams: 24, lvl: 9, depth: 2, double: true, champ: 'NCAA', needs: 'ilist', pool: 'best', relays: ['dmr'], relayLvl: 5 }),
     ];
   }
   return [
@@ -119,6 +125,30 @@ export function invited(c) {
 
 // a meet's version of your event: the nearest distance it holds
 export const offered = (meet, ev) => (meet.offer ? meet.offer.reduce((a, b) => (Math.abs(b - ev) < Math.abs(a - ev) ? b : a)) : ev);
+
+// What you'd run at each meet of the season for an event, in a line for the event picker:
+// "1600 m at the opener, the invitational, league and state; the mile at Millrose (invitation
+// only) and nationals".
+const SHORT = { iopen: 'the opener', iinvite: 'the invitational', imillrose: 'Millrose', istate: 'state', inbni: 'nationals', ityson: 'Tyson', ivalentine: 'BU', incaa: 'the NCAA meet', inbgp: 'the Grand Prix', iusa: 'the US champs' };
+const and = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+export function meetEventsLine(c, ev, sched = indoorSchedule(c)) {
+  const by = new Map();
+  for (const e of sched) {
+    if (e.type !== 'meet') continue;
+    const m = e.meet, x = offered(m, ev);
+    const nm = (m.key === 'iconf' ? (c.tier === 'hs' ? 'league' : 'conference') : SHORT[m.key] || m.name) + (m.invite ? ' (invitation only)' : '');
+    (by.get(x) || by.set(x, []).get(x)).push(nm);
+  }
+  if (by.size === 1 && by.has(ev)) return 'Every meet holds it.';
+  return [...by].map(([x, ms]) => `${x === MILE ? 'the mile' : x === TWO_MILE ? 'the two mile' : `${x === 1500 ? '1500' : x} m`} at ${and(ms)}`).join('; ').replace(/^./, (ch) => ch.toUpperCase()) + '.';
+}
+// the relays your level runs indoors, and where, in a line
+export function relaysLine(c, sched = indoorSchedule(c)) {
+  const ms = sched.filter((e) => e.type === 'meet' && e.meet.relays?.length).map((e) => e.meet);
+  if (!ms.length) return '';
+  const nm = { dmr: 'distance medley', '4x800': '4×800' };
+  return `Relays: ${ms.map((m) => `${and(m.relays.map((k) => nm[k] || k))} at ${m.key === 'iconf' ? (c.tier === 'hs' ? 'league' : 'conference') : SHORT[m.key] || m.name}`).join('; ')}. If you're one of your school's best four, you run a leg after your own events.`;
+}
 
 // --- in and out of the season -----------------------------------------------------------
 export function canStartIndoor(c) { return c.part !== 'track' && !c.phase && c.wi >= (c.sched?.length ?? 0) && hasIndoor(c); }
@@ -150,7 +180,7 @@ export function ensureIndoor(c, t) {
   if (t.season !== 'indoor' && t.season !== 'outdoor') t.season = 'outdoor';
   const evs = indoorEvents(c);
   t.ievents = [...new Set((Array.isArray(t.ievents) ? t.ievents : []).map(Number).filter((e) => evs.includes(e)))].slice(0, 2);
-  if (!t.ievents.length) t.ievents = [evs[0]];
+  if (!t.ievents.length) t.ievents = [evs.includes(MILE) ? MILE : evs[0]];
   if (t.season === 'indoor' && !(c.sched || []).some((e) => e.meet?.indoor)) t.season = 'outdoor';
   return t;
 }

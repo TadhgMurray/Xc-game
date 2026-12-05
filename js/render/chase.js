@@ -12,13 +12,16 @@ import { buildPlan, angDiff } from '../sim/plan.js';
 import { placeLandmarks } from './landmarks.js';
 import { ADS, standAt, standKind, trackProps, makeChasePatterns, drawMast, drawBoard, boardInfo } from './stadium.js';
 import { drawRunnerBack, drawSpectatorFront, kitFor, fallAmount } from './runner.js';
-import { ovalOf, bankLift } from '../data/oval.js';
+import { ovalOf, bankLift, bendAmount } from '../data/oval.js';
 import { chaseGround, chaseItems, chaseBarrier, standPush, runnerShift, jumpPose, hurdleAmount } from './steeple.js';
 
 const TAU = Math.PI * 2;
 const EX = 1.8; // vertical exaggeration
 const PITCH_FOLLOW = 0.35; // how much the camera tilts with the slope ahead (1 = fully, which flattens hills)
 const BACK = 7.5, UP = 2.35, NEAR = 0.35;
+// On a banked bend the camera rolls with the track, by this share of the bank as drawn (the
+// bank is exaggerated like the hills), so the bend still looks banked and the hall tilts.
+const ROLL_FOLLOW = 0.35;
 // course marking: rope on thin stakes every STAKE metres, sagging between them
 const ROPE = '#f1eee6', STAKE = 6, ROPE_NEAR = 158;
 const H1 = (i, salt) => {
@@ -150,7 +153,7 @@ export class ChaseView {
     // ceiling above the horizon, the floor below
     const g = ctx.createLinearGradient(0, 0, 0, Math.max(1, horizon));
     g.addColorStop(0, '#121418'); g.addColorStop(1, '#2b2e35');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, Math.max(0, horizon + 2));
+    ctx.fillStyle = g; ctx.fillRect(-W * 0.3, -W * 0.3, W * 1.6, Math.max(0, horizon + 2 + W * 0.3)); // past the edges, for a rolled camera
     const seg = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n]);
     const corners = [[hl.x0, hl.y0], [hl.x1, hl.y0], [hl.x1, hl.y1], [hl.x0, hl.y1]];
     // the walls, in strips so the near plane clips them cleanly
@@ -219,6 +222,10 @@ export class ChaseView {
       const off = angDiff(this.yaw, toF), lim = 0.24;
       if (Math.abs(off) > lim) this.yaw = toF + Math.sign(off) * lim;
     }
+    // roll with the bank: smoothly into and out of each bend
+    const g = this.geom;
+    const rollT = g?.bank ? ROLL_FOLLOW * Math.atan(EX * Math.tan((g.bank * Math.PI) / 180)) * (bendAmount(g, this.lapPos(cs)) + bendAmount(g, this.lapPos(f.s))) / 2 : 0;
+    if (jump || this.roll == null) this.roll = rollT; else this.roll += (rollT - this.roll) * ease(2.2);
     this.cam = { x: cx, y: cy, z: camZ };
     return f;
   }
@@ -261,6 +268,9 @@ export class ChaseView {
     this.cx = W / 2; this.cyS = Hv * 0.44;
     this.cy_ = Math.cos(this.yaw); this.sy_ = Math.sin(this.yaw); this.cp_ = Math.cos(this.pitch); this.sp_ = Math.sin(this.pitch);
     const horizon = this.cyS - this.F * Math.tan(this.pitch);
+    // a roll of the camera turns the whole picture about the centre of view
+    const rolled = Math.abs(this.roll || 0) > 1e-4;
+    if (rolled) { ctx.save(); ctx.translate(this.cx, this.cyS); ctx.rotate(this.roll); ctx.translate(-this.cx, -this.cyS); }
     const haze = th.sky[1];
     const wxs = sc.race.weather?.state(); // live weather (weather.js), if this race has it
     const fogD = wxs ? Math.max(140, 560 - 420 * wxs.fog - 240 * clamp(wxs.rain / 0.6, 0, 1)) : this.sc.course.weather === 'fog' ? 140 : this.sc.course.weather === 'rain' ? 320 : 560;
@@ -270,7 +280,7 @@ export class ChaseView {
     if (this.indoor) {
       const gnd = ctx.createLinearGradient(0, horizon, 0, H);
       gnd.addColorStop(0, '#30333a'); gnd.addColorStop(1, shade(th.rough, -0.08));
-      ctx.fillStyle = gnd; ctx.fillRect(0, Math.max(0, horizon), W, H);
+      ctx.fillStyle = gnd; ctx.fillRect(-W * 0.3, Math.max(-H * 0.3, horizon), W * 1.6, H * 1.6);
       this.drawHall(ctx, W, horizon, (c) => c);
     } else {
     const sky = ctx.createLinearGradient(0, horizon - Hv * 0.6, 0, horizon);
@@ -438,7 +448,7 @@ export class ChaseView {
     const withClip = (j, fn) => {
       const cy = clip[j];
       if (cy >= H) return fn();
-      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, cy); ctx.clip(); fn(); ctx.restore();
+      ctx.save(); ctx.beginPath(); ctx.rect(-W, -H, 3 * W, cy + H); ctx.clip(); fn(); ctx.restore();
     };
     for (let j = S.length - 2; j >= 0; j--) {
       const a = S[j], b = S[j + 1];
@@ -603,9 +613,15 @@ export class ChaseView {
       const j = sIdx(it.clipS ?? it.s);
       const cy = Math.min(clip[j], low[j] + 2);
       const draw = () => this.item(ctx, it, dt, rate, fog);
-      if (cy >= H) draw(); else { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, cy); ctx.clip(); draw(); ctx.restore(); }
+      if (cy >= H) draw(); else { ctx.save(); ctx.beginPath(); ctx.rect(-W, -H, 3 * W, cy + H); ctx.clip(); draw(); ctx.restore(); }
     }
     ctx.globalAlpha = 1;
+    if (rolled) {
+      ctx.restore();
+      // the name labels are drawn upright, over the rolled picture
+      const c = Math.cos(this.roll), s = Math.sin(this.roll);
+      for (const r of [...race.runners, ...(race.figures || [])]) if (r._sx != null) { const x = r._sx - this.cx, y = r._sy - this.cyS; r._sx = this.cx + x * c - y * s; r._sy = this.cyS + x * s + y * c; }
+    }
     this.s0 = cs; this.s1 = sMax;
   }
 

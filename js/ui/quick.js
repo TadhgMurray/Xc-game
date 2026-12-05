@@ -10,8 +10,9 @@ import { runRace } from './raceScreen.js';
 import { RELAYS, RELAY_EVENTS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, relayEventsFor } from '../sim/relay.js';
 import { courseRating, courseParts, secText, REF5K } from '../sim/rating.js';
 import { fmtTime } from '../util.js';
-import { INDOOR_EVENTS } from '../data/indoor.js';
+import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
+import { ovalOf } from '../data/oval.js';
 import { eventFit, specialize } from '../sim/trackEvents.js';
 
 // the course rating on a card: seconds per 5 km against a flat track, at the division's distance
@@ -63,8 +64,9 @@ const TRACK_FIELDS = {
   college: [{ k: 'dual', label: 'Dual meet', n: 8, lvl: 2 }, { k: 'inv', label: 'Invitational', n: 14, lvl: 7 }, { k: 'champ', label: 'NCAA final', n: 16, lvl: 13 }],
   pro: [{ k: 'dual', label: 'Grand prix', n: 10, lvl: 0 }, { k: 'inv', label: 'Diamond League', n: 14, lvl: 2 }, { k: 'champ', label: 'World final', n: 16, lvl: 3 }],
 };
-// an 800 is run in lanes, eight at most; a steeple field stays small enough to see the barriers
-const trackN = (f, D) => (D === 800 ? Math.min(f.n, 8) : isSteeple(D) ? Math.min(f.n, 14) : D >= 10000 ? Math.round(f.n * 1.5) : f.n);
+// an 800 is run in lanes, eight at most (six indoors); a 1000 is ten at most; a steeple
+// field stays small enough to see the barriers
+const trackN = (f, D, c) => (D === 800 ? Math.min(f.n, c?.oval ? ovalOf(c).lanes : 8) : D === 1000 ? Math.min(f.n, 10) : isSteeple(D) ? Math.min(f.n, 14) : D >= 10000 ? Math.round(f.n * 1.5) : f.n);
 // indoor championships have their own names
 const INDOOR_CHAMP = { hs: 'Indoor nationals', college: 'NCAA Indoors', pro: 'US Indoors' }, INDOOR_INV = { hs: 'Invitational', college: 'Invitational', pro: 'Indoor Tour' };
 const fieldsFor = (tier, trk, course) => (trk ? TRACK_FIELDS[tier].map((f) => (!course?.indoor || f.k === 'dual' ? f : { ...f, label: (f.k === 'champ' ? INDOOR_CHAMP : INDOOR_INV)[tier] })) : FIELDS[tier]);
@@ -81,8 +83,8 @@ export function quickRace(app, preset = {}) {
   const render = () => {
     const tier = DIVISIONS[st.div].tier, trk = st.kind === 'track';
     const tc = courseById(st.track), fields = fieldsFor(tier, trk, tc);
-    const evs = tc?.indoor ? INDOOR_EVENTS[tier] : TRACK_EVENTS[tier], rels = relayEventsFor(tier, tc);
-    if (!evs.includes(+st.ev[tier]) && !rels.includes(st.ev[tier])) st.ev[tier] = evs[evs.length > 2 ? 1 : 0];
+    const evs = tc?.indoor ? INDOOR_QUICK[tier] : TRACK_EVENTS[tier], rels = relayEventsFor(tier, tc);
+    if (!evs.includes(+st.ev[tier]) && !rels.includes(st.ev[tier])) st.ev[tier] = tc?.indoor && evs.includes(1609) ? 1609 : evs[evs.length > 2 ? 1 : 0];
     const rel = trk && isRelay(st.ev[tier]) ? RELAYS[st.ev[tier]] : null; // a relay: one team per school, you run one leg
     if (rel && !(+st.leg < rel.legs.length)) st.leg = rel.legs.length - 1;
     if (!fields.find((f) => f.k === st.field)) st.field = 'inv';
@@ -121,7 +123,7 @@ export function quickRace(app, preset = {}) {
       $('#q-sum').textContent = `${c.name} · ${DIVISIONS[st.div].label} ${rel.name} · ${relayTeamCount(rel.key, st.field, c)} teams`;
     } else if (trk) {
       const c = courseById(st.track), D = +st.ev[tier];
-      $('#q-sum').textContent = `${c.name} · ${DIVISIONS[st.div].label} ${eventName(D)} · ${trackN(f, D)} runners`;
+      $('#q-sum').textContent = `${c.name} · ${DIVISIONS[st.div].label} ${eventName(D)} · ${trackN(f, D, c)} runners`;
     } else {
       const c = courseById(st.course), D = raceDistance(c, st.div);
       $('#q-sum').textContent = `${c.name} · ${DIVISIONS[st.div].label} · ${xcDist(D)} · ${f.n} teams`;
@@ -172,7 +174,7 @@ export function quickRace(app, preset = {}) {
       include.push({ team, athletes: [me, ...mates] });
       playerIds.push(me.id);
     }
-    const field = trk ? trackField(rng, D, tier, { divKey: st.div, nTeams: trackN(f, D) - include.length, perTeam: 1, level: base + bump, include })
+    const field = trk ? trackField(rng, D, tier, { divKey: st.div, nTeams: trackN(f, D, course) - include.length, perTeam: 1, level: base + bump, include })
       : makeField(rng, { divKey: st.div, nTeams: f.n - include.length, level: base + bump, include });
     const n = field.entrants.length;
     const goal = st.role === 'race' ? Math.max(1, Math.ceil(n * GOAL[st.level])) : null;
