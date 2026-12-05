@@ -1,8 +1,9 @@
 // Career mode: the spring track season. After each cross country season and a winter
-// break comes an outdoor track season: early invitationals, a big relays meet at one of
-// the three stadiums, conference, then the championship path (high school: sectional,
-// state, outdoor nationals; college: conference, the NCAA First Round, the NCAA
-// championships at Hayward; pros: the summer circuit and the US championships).
+// break comes an outdoor track season: early invitationals, the big meets in real stadiums
+// (Arcadia, the Penn, Texas, Mt. SAC and Drake Relays, Payton Jordan), conference, then the
+// championship path (high school: sectional, state, outdoor nationals; college: conference,
+// the NCAA First Round, the NCAA championships at Hayward; pros: Payton Jordan, the Diamond
+// League and the NYC Grand Prix, the US championships, and the final in Zurich).
 // You pick one event or a double; personal records and season bests are kept per event.
 
 import { RNG, clamp, fmtTime, ordinal, hashStr } from '../util.js';
@@ -20,9 +21,14 @@ export const fmtMark = (t) => fmtTime(t, 2);
 
 // a 400 m oval near home: local meets run on the nearest stadium's layout, renamed
 // (high school regions and NCAA regions both appear here)
-const HOME_TRACK = { West: 'hilmer', Mountain: 'hilmer', Northwest: 'hayward' };
+const HOME_TRACK = { West: 'hilmer', Mountain: 'hilmer', Northwest: 'hayward', Northeast: 'franklinfield', 'Mid-Atlantic': 'franklinfield', South: 'myers', 'South Central': 'myers', Southeast: 'myers' };
 const homeTrack = (region) => HOME_TRACK[region] || 'drake';
-const HS_BIG = { West: ['hilmer', 'Mt. SAC Relays'], Northwest: ['hayward', 'Hayward Field Invitational'], Midwest: ['drake', 'Drake Relays'], Northeast: ['drake', 'Drake Relays'] };
+const HS_BIG = { West: ['hilmer', 'Mt. SAC Relays'], Northwest: ['hayward', 'Hayward Field Invitational'], Midwest: ['drake', 'Drake Relays'], Northeast: ['franklinfield', 'Penn Relays'] };
+// College relays: early in the season the western schools go to Mt. SAC and the rest to
+// Austin; on the last weekend of April the East goes to the Penn Relays and the rest to
+// Drake (the two are run on the same weekend).
+const COL_EARLY = (r) => (['West', 'Mountain', 'Northwest'].includes(r) ? ['hilmer', 'Mt. SAC Relays'] : ['myers', 'Texas Relays']);
+const COL_LATE = (r) => (['Northeast', 'Mid-Atlantic', 'Southeast', 'South'].includes(r) ? ['franklinfield', 'Penn Relays', 'tpenn'] : ['drake', 'Drake Relays', 'tdrake']);
 // Iowa's state meet is at Drake, Oregon's at Hayward, and the Southern California finals at Mt. SAC
 const HS_STATE = { West: 'hilmer', Northwest: 'hayward', Midwest: 'drake' };
 // The NCAA outdoor First Round is split East and West (the Big 12, Mountain and Pacific
@@ -107,16 +113,18 @@ export function trackSchedule(c) {
     return [
       T(1), T(2),
       M(3, { key: 'topen', name: `${c.team.name} Spring Opener`, course: home, venue: { name: `${c.team.name} track`, place: reg }, n: 10, teams: 3, lvl: -2, local: true, double: true }),
-      T(4),
-      M(5, { key: 'tinvite', name: `${host.name} Invitational`, course: home, venue: { name: `${host.name} track`, place: reg }, n: 14, teams: 11, lvl: 1, local: true, double: true }),
-      T(6),
-      M(7, { key: 'trelays', name: bigName, course: bigId, n: 16, teams: 40, lvl: 8, big: true }),
-      T(8),
-      M(9, { key: 'tconf', name: 'League championship', course: home, venue: { name: `${host2.name} track`, place: reg }, n: 12, teams: 8, lvl: 1, local: true, double: true, champ: 'League' }),
-      M(10, { key: 'tsect', name: `${reg} sectional`, course: home, venue: { name: `${host2.name} track`, place: reg }, n: 14, teams: 11, lvl: 4, depth: 2, local: true, double: true, champ: 'Sectional', qualify: { top: 4, std: 'state' } }),
-      M(11, { key: 'tstate', name: 'State championship', course: state || 'drake', venue: state ? null : { name: 'State meet stadium', place: reg }, n: 14, teams: 11, lvl: 9, depth: 3, local: true, double: true, champ: 'State', needs: 'tsect', qualify: { top: 3, std: 'nats' } }),
-      T(12),
-      M(13, { key: 'tnats', name: 'Outdoor Nationals', course: 'hayward', n: 16, teams: 40, lvl: 16, depth: 2, champ: 'National', needs: 'tstate' }),
+      M(4, { key: 'tinvite', name: `${host.name} Invitational`, course: home, venue: { name: `${host.name} track`, place: reg }, n: 14, teams: 11, lvl: 1, local: true, double: true }),
+      T(5),
+      // the national distance meet: the best high school runners in the country fly in
+      M(6, { key: 'tarcadia', name: 'Arcadia Invitational', course: 'arcadia', n: 16, teams: 40, lvl: 8, big: true }),
+      T(7),
+      M(8, { key: 'trelays', name: bigName, course: bigId, n: 16, teams: 40, lvl: 8, big: true }),
+      T(9),
+      M(10, { key: 'tconf', name: 'League championship', course: home, venue: { name: `${host2.name} track`, place: reg }, n: 12, teams: 8, lvl: 1, local: true, double: true, champ: 'League' }),
+      M(11, { key: 'tsect', name: `${reg} sectional`, course: home, venue: { name: `${host2.name} track`, place: reg }, n: 14, teams: 11, lvl: 4, depth: 2, local: true, double: true, champ: 'Sectional', qualify: { top: 4, std: 'state' } }),
+      M(12, { key: 'tstate', name: 'State championship', course: state || home, venue: state ? null : { name: 'State meet stadium', place: reg }, n: 14, teams: 11, lvl: 9, depth: 3, local: true, double: true, champ: 'State', needs: 'tsect', qualify: { top: 3, std: 'nats' } }),
+      T(13),
+      M(14, { key: 'tnats', name: 'Outdoor Nationals', course: 'hayward', n: 16, teams: 40, lvl: 16, depth: 2, champ: 'National', needs: 'tstate' }),
     ];
   }
   if (c.tier === 'college') {
@@ -131,30 +139,39 @@ export function trackSchedule(c) {
     const hostVenue = host.short === 'ORE' ? null : { name: `${host.name} track`, place: host.region };
     const R = ncaaRegion(prog.region);
     const final = { 1500: 12, 5000: 16, 10000: 24 };
+    const [earlyId, earlyName] = COL_EARLY(prog.region);
+    const [lateId, lateName, lateKey] = COL_LATE(prog.region);
     return [
       T(1), T(2),
       M(3, { key: 'topen', name: `${prog.name} Spring Opener`, course: home, venue: atHayward ? null : { name: `${prog.name} track`, place: prog.region }, n: 14, teams: 10, lvl: -1, open: true, double: true, pool: 'home' }),
       T(4),
-      M(5, { key: 'trelays', name: 'Mt. SAC Relays', course: 'hilmer', n: 16, teams: 20, lvl: 4, open: true, big: true }),
+      M(5, { key: 'trelays', name: earlyName, course: earlyId, n: 16, teams: 20, lvl: 4, open: true, big: true }),
       T(6),
-      M(7, { key: 'tdrake', name: 'Drake Relays', course: 'drake', n: 16, teams: 20, lvl: 5, open: true, big: true }),
-      T(8),
-      M(9, { key: 'tconf', name: `${conf?.short || 'Conference'} Outdoor Championships`, course: host.short === 'ORE' ? 'hayward' : homeTrack(host.region), venue: hostVenue, n: 14, teams: 12, lvl: 4, depth: 2, double: true, champ: 'Conference', pool: 'conf' }),
-      T(10),
-      M(11, { key: 'tregional', name: `NCAA ${R} First Round`, course: R === 'West' ? 'hilmer' : 'drake', n: final, teams: 24, lvl: 6, depth: 2, double: true, champ: 'Regional', needs: 'tlist', pool: 'region', qualify: { top: { 1500: 3, 5000: 6, 10000: 12 } } }),
-      T(12),
-      M(13, { key: 'tncaa', name: 'NCAA Outdoor Championships', course: 'hayward', n: final, teams: 24, lvl: 9, depth: 2, double: true, champ: 'NCAA', needs: 'tregional', pool: 'best' }),
+      M(7, { key: lateKey, name: lateName, course: lateId, n: 16, teams: 20, lvl: 5, open: true, big: true }),
+      // the fast distance meet: seeded heats on a cool evening, where the season's marks are run
+      M(8, { key: 'tpj', name: 'Payton Jordan Invitational', course: 'stanford', n: 16, teams: 20, lvl: 6, open: true, big: true }),
+      T(9),
+      M(10, { key: 'tconf', name: `${conf?.short || 'Conference'} Outdoor Championships`, course: host.short === 'ORE' ? 'hayward' : homeTrack(host.region), venue: hostVenue, n: 14, teams: 12, lvl: 4, depth: 2, double: true, champ: 'Conference', pool: 'conf' }),
+      T(11),
+      M(12, { key: 'tregional', name: `NCAA ${R} First Round`, course: R === 'West' ? 'hilmer' : 'drake', n: final, teams: 24, lvl: 6, depth: 2, double: true, champ: 'Regional', needs: 'tlist', pool: 'region', qualify: { top: { 1500: 3, 5000: 6, 10000: 12 } } }),
+      T(13),
+      M(14, { key: 'tncaa', name: 'NCAA Outdoor Championships', course: 'hayward', n: final, teams: 24, lvl: 9, depth: 2, double: true, champ: 'NCAA', needs: 'tregional', pool: 'best' }),
     ];
   }
   return [
     T(1),
-    M(2, { key: 'tmtsac', name: 'Mt. SAC Relays', course: 'hilmer', n: 14, teams: 3, lvl: 0, clubs: true }),
+    M(2, { key: 'tpj', name: 'Payton Jordan Invitational', course: 'stanford', n: 16, teams: 4, lvl: 0, clubs: true }),
     T(3),
-    M(4, { key: 'tdrake', name: 'Drake Relays', course: 'drake', n: 14, teams: 3, lvl: 1, clubs: true }),
-    T(5),
-    M(6, { key: 'tpre', name: 'Prefontaine Classic', course: 'hayward', n: 14, teams: 14, lvl: 1, depth: 2, big: true, intl: true }),
-    T(7),
-    M(8, { key: 'tusa', name: 'US Championships', course: 'drake', n: 14, teams: 3, lvl: 2, depth: 2, clubs: true, champ: 'National', qualify: { top: 3 } }),
+    M(4, { key: 'tpre', name: 'Prefontaine Classic', course: 'hayward', n: 14, teams: 14, lvl: 1, depth: 2, big: true, intl: true }),
+    M(5, { key: 'tbislett', name: 'Bislett Games', course: 'bislett', n: 14, teams: 14, lvl: 1, depth: 2, big: true, intl: true }),
+    T(6),
+    M(7, { key: 'tnyc', name: 'NYC Grand Prix', course: 'icahn', n: 14, teams: 12, lvl: 0, depth: 2, big: true, intl: true }),
+    T(8),
+    M(9, { key: 'tusa', name: 'US Championships', course: 'drake', n: 14, teams: 3, lvl: 2, depth: 2, clubs: true, champ: 'National', qualify: { top: 3 } }),
+    T(10),
+    M(11, { key: 'tmonaco', name: 'Herculis', course: 'louis2', n: 14, teams: 14, lvl: 2, depth: 2, big: true, intl: true }),
+    T(12),
+    M(13, { key: 'tzurich', name: 'Weltklasse Zürich', course: 'letzigrund', n: 12, teams: 12, lvl: 2, depth: 2, big: true, intl: true, champ: 'Diamond League' }),
   ];
 }
 
@@ -162,7 +179,7 @@ export function trackSchedule(c) {
 export function venueCourse(meet) {
   const base = courseById(meet.course) || courseById('drake');
   if (!meet.venue) return base;
-  return { ...base, name: meet.venue.name, place: meet.venue.place || base.place, blurb: '', meets: '', stands: (base.stands || []).slice(0, 1), theme: { ...base.theme, crowd: Math.min(0.7, base.theme?.crowd ?? 0.7) } };
+  return { ...base, name: meet.venue.name, place: meet.venue.place || base.place, blurb: '', meets: '', stands: meet.local ? [[315.6, 400, 12, 5, 'bleach']] : (base.stands || []).slice(0, 1), theme: { ...base.theme, crowd: Math.min(0.7, base.theme?.crowd ?? 0.7) } };
 }
 export const venueName = (meet) => meet.venue?.name || courseById(meet.course)?.name || '';
 const fieldSize = (meet, ev) => (typeof meet.n === 'object' ? meet.n[ev] ?? 14 : ev >= 10000 ? Math.min(24, Math.round(meet.n * 1.5)) : meet.n);

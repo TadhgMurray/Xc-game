@@ -59,6 +59,7 @@ const TRACK_PTS = {
   tstate: (p) => (p <= 3 ? 3.5 : p <= 8 ? 1.5 : 0.5),
   tsect: (p) => (p <= 2 ? 0.75 : 0),
   trelays: (p) => (p <= 3 ? 2 : p <= 8 ? 1 : 0),
+  tarcadia: (p) => (p <= 3 ? 2 : p <= 8 ? 1 : 0),
   tconf: (p) => (p === 1 ? 0.5 : 0),
 };
 const ptsFor = (h) => (h.track ? TRACK_PTS[h.key] : MEET_PTS[h.key]);
@@ -116,7 +117,7 @@ function interestTarget(c, p, s) {
 function schol(m) { return m >= 9 ? 'full' : m >= 4 ? 'partial' : 'none'; }
 
 function notable(h) {
-  if (h?.track) return !!h.place && (h.key === 'tnats' || (h.key === 'tstate' && h.place <= 6) || (h.key === 'trelays' && h.place <= 5));
+  if (h?.track) return !!h.place && (h.key === 'tnats' || (h.key === 'tstate' && h.place <= 6) || ((h.key === 'trelays' || h.key === 'tarcadia') && h.place <= 5));
   return h && h.place && ((h.key === 'nationals') || (h.key === 'regional' && h.place <= 15) || (h.key === 'state' && h.place <= 10) || (h.key === 'big' && h.place <= 10));
 }
 

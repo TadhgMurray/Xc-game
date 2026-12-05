@@ -50,7 +50,7 @@ function pcard(c, pid, { schol, walkOn = false, actions = '', spotOf = null, sea
 
 function profileHtml(c) {
   const s = R.recruitScore(c), b = R.best5k(c);
-  const big = (h) => (h.track ? ['tstate', 'tnats', 'trelays', 'tsect'] : ['state', 'regional', 'nationals', 'big']).includes(h.key);
+  const big = (h) => (h.track ? ['tstate', 'tnats', 'trelays', 'tarcadia', 'tsect'] : ['state', 'regional', 'nationals', 'big']).includes(h.key);
   const hs = c.history.filter((h) => h.tier === 'hs' && h.place && big(h)).sort((x, y) => y.s - x.s || x.place - y.place).slice(0, 6);
   const tprs = R.trackPRs(c);
   return `<div class="panel"><h3>What coaches see</h3>

@@ -9,7 +9,7 @@ const K = await import('../js/game/career.js');
 const T = await import('../js/game/track.js');
 const R = await import('../js/game/recruiting.js');
 const { HS_TEAMS } = await import('../js/data/names.js');
-const { TRACK_EVENTS, courseById } = await import('../js/data/courses.js');
+const { TRACK_EVENTS, TRACKS, courseById } = await import('../js/data/courses.js');
 
 const DT = 0.6;
 const make = (o = {}) => K.newCareer({ first: 'Test', last: 'Runner', sex: 'M', region: 'Midwest', school: HS_TEAMS.Midwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', ...o });
@@ -116,7 +116,9 @@ test('track: a college season, the NCAA list, First Round and final', () => {
   const meets = c.sched.filter((e) => e.type === 'meet').map((e) => e.meet);
   assert.ok(meets.length >= 6 && meets.length <= 8);
   assert.ok(meets.some((m) => m.key === 'tregional' && m.needs === 'tlist') && meets.some((m) => m.key === 'tncaa' && m.course === 'hayward' && m.needs === 'tregional'));
-  assert.ok(meets.some((m) => m.name === 'Mt. SAC Relays') && meets.some((m) => m.name === 'Drake Relays'));
+  // an early relays meet (Texas or Mt. SAC), a late one (Penn or Drake, the same weekend) and Payton Jordan
+  assert.ok(meets.some((m) => ['Texas Relays', 'Mt. SAC Relays'].includes(m.name)) && meets.some((m) => ['Penn Relays', 'Drake Relays'].includes(m.name)));
+  assert.ok(meets.some((m) => m.key === 'tpj' && m.course === 'stanford'));
   const { st } = playTrack(c);
   assert.equal(st, 'season-end');
   const rows = K.seasonSummary(c);
@@ -162,6 +164,29 @@ test('track: a pro summer season, and the generic meet calls work on a track', (
   assert.ok(rows.length >= 4 && rows.filter((h) => h.place).length >= 1, 'four meets on the summer circuit');
   assert.equal(K.endSeason(c), 'next');
   assert.equal(c.year, 2);
+});
+
+test('track: the big meets are in their real stadiums', () => {
+  assert.equal(TRACKS.length, 11);
+  for (const t of TRACKS) {
+    assert.ok(t.track && courseById(t.id) === t, `${t.id} is a track and its id is its own`);
+    assert.ok(t.stands.every((s) => s.length === 5 && s[0] < s[1] && s[0] >= 0 && s[1] <= 400 && ['grand', 'open', 'bleach', 'berm'].includes(s[4])), `${t.id} stands`);
+  }
+  // high school: Arcadia for everyone, the Penn Relays in the Northeast
+  const ne = make({ region: 'Northeast', school: HS_TEAMS.Northeast[0] });
+  ne.wi = ne.sched.length; T.startTrack(ne, [3200]);
+  const hs = ne.sched.filter((e) => e.type === 'meet').map((e) => e.meet);
+  assert.ok(hs.some((m) => m.key === 'tarcadia' && m.course === 'arcadia') && hs.some((m) => m.key === 'trelays' && m.name === 'Penn Relays' && m.course === 'franklinfield'));
+  assert.ok(hs.every((m) => courseById(m.course)?.track));
+  // pros: Payton Jordan, the NYC Grand Prix, Bislett, Monaco and Zurich
+  const c = make();
+  c.year = 4; c.wi = c.sched.length; K.endSeason(c);
+  K.goToCollege(c, K.collegeOffers(c)[0]);
+  c.wi = c.sched.length; c.colSeasons = 3; K.endSeason(c);
+  K.turnPro(c);
+  c.wi = c.sched.length; T.startTrack(c, [5000]);
+  const pro = c.sched.filter((e) => e.type === 'meet').map((e) => e.meet.course);
+  for (const id of ['stanford', 'icahn', 'bislett', 'louis2', 'letzigrund']) assert.ok(pro.includes(id), id);
 });
 
 test('track: fields are the right size and doubles cost a little', () => {

@@ -9,6 +9,7 @@ import { computePose, drawRunnerFigure, drawSpectator, kitFor, roundRect, fallAm
 import { shortName } from '../sim/athlete.js';
 import { ChaseView } from './chase.js';
 import { placeLandmarks } from './landmarks.js';
+import { standAt, standKind, across, trackProps, makeStandTile, drawMast, drawBoard, boardInfo } from './stadium.js';
 
 const TAU = Math.PI * 2;
 const H1 = (i, salt) => {
@@ -75,7 +76,14 @@ export class Scene {
     this.skyFor = -1;
     const tileW = 2200;
     this.backTile = this.makeBackdrop(tileW, Math.round(H * 0.34), this.course.track && theme.backdrop === 'stadium' ? 'rolling' : theme.backdrop);
-    this.standTile = this.course.track ? this.makeBackdrop(tileW, Math.round(H * 0.24), 'stadium') : null;
+    // a track: one tile per kind of stand the venue has, and a fence where it has none
+    this.standTiles = null;
+    if (this.course.track) {
+      this.standTiles = {};
+      const kinds = new Set(['none', ...(this.course.stands || []).map(standKind)]);
+      [...kinds].forEach((k, i) => { this.standTiles[k] = makeStandTile((w, h) => this.canvas(w, h), tileW, Math.round(H * 0.24), k, theme, this.seed + 101 + i); });
+      this.props = trackProps(this.course);
+    }
     this.cloudTile = this.makeClouds(tileW, Math.round(H * 0.4));
     this.farTreeTile = this.makeFarTrees(tileW, Math.round(H * 0.12));
     // tree sprites
@@ -592,7 +600,7 @@ export class Scene {
     const s0 = this.camS - half - 4, s1 = this.camS + half + 4;
     let lo = Infinity, hi = -Infinity;
     for (let s = s0; s <= s1; s += 4) { const e = track.elevAt(clamp(s, 0, track.D)); lo = Math.min(lo, e); hi = Math.max(hi, e); }
-    const exT = clamp((H * 0.3) / ((hi - lo) * ppm + 1), 0.6, 1.6);
+    const exT = clamp((H * 0.42) / ((hi - lo) * ppm + 1), 1.0, 2.6); // hills are exaggerated, so they read as hills
     this.ex += (exT - this.ex) * Math.min(1, dt * 2);
     this.camElev += (track.elevAt(clamp(this.camS, 0, track.D)) - this.camElev) * Math.min(1, dt * 4);
     const Hv = H - this.insetBottom;
@@ -655,21 +663,38 @@ export class Scene {
       const Hv = H - this.insetBottom, w = this.track.widthAt(clamp(this.camS, 0, this.track.D));
       this.farTreeBase = Math.max(Hv * 0.3, this.gy(this.camS) - (w + 16) * this.dpm);
       this.topDepth = (this.baseY - this.farTreeBase) / this.dpm;
-      const lp = (((this.track.offset + this.camS) % 400) + 400) % 400, opp = (lp + 200) % 400;
-      const st = (this.course.stands || []).find(([p0, p1]) => opp >= p0 && opp < p1);
-      const kT = st ? 1 : 0;
-      this.standK = this.standK == null ? kT : this.standK + (kT - this.standK) * Math.min(1, (this.dtLast || 0.016) * 2);
-      this.standH = (this.standH ?? (st ? st[3] : 16)) + ((st ? st[3] : this.standH ?? 16) - (this.standH ?? 16)) * Math.min(1, (this.dtLast || 0.016) * 2);
-      if (this.standK < 0.99) {
-        const bxo = -((this.camS * this.ppm * 0.05) % bw);
-        for (let x = bxo - bw; x < W; x += bw) ctx.drawImage(this.backTile, x, this.farTreeBase + 2 - bh, bw, bh);
+      const lp = (((this.track.offset + this.camS) % 400) + 400) % 400, opp = across(lp);
+      const st = standAt(this.course, opp), kind = standKind(st), ease = Math.min(1, (this.dtLast || 0.016) * 2);
+      // blend from one kind of stand to the next as the far side changes
+      this.kindW ||= {};
+      for (const k of Object.keys(this.standTiles)) this.kindW[k] = (this.kindW[k] ?? (k === kind ? 1 : 0)) + ((k === kind ? 1 : 0) - (this.kindW[k] ?? 0)) * ease;
+      const hT = st ? st[3] : 10;
+      this.standH = (this.standH ?? hT) + (hT - (this.standH ?? hT)) * ease;
+      const bxo = -((this.camS * this.ppm * 0.05) % bw);
+      for (let x = bxo - bw; x < W; x += bw) ctx.drawImage(this.backTile, x, this.farTreeBase + 2 - bh, bw, bh);
+      const tileH = this.standTiles.none.height / this.dpr, sh = tileH * clamp(this.standH / 22, 0.55, 1) * 0.78;
+      // floodlight masts and the scoreboard stand behind the stands, across the infield
+      const haze = this.theme.sky[1];
+      for (const pr of this.props) {
+        let dx = (((opp - pr.p) % 400) + 600) % 400 - 200;
+        const x = W / 2 + dx * this.ppm * 0.3;
+        if (x < -W * 0.2 || x > W * 1.2) continue;
+        if (pr.k === 'mast') drawMast(ctx, x, this.farTreeBase, Math.min(this.farTreeBase - 12, Math.max(sh * 1.5, Hv * 0.2)), mix('#6b737c', haze, 0.3), mix('#f6f3df', haze, 0.15));
       }
-      if (this.standK > 0.01) {
-        const sw = this.standTile.width / this.dpr, sh = (this.standTile.height / this.dpr) * clamp(this.standH / 22, 0.55, 1.1);
+      for (const [k, wgt] of Object.entries(this.kindW)) {
+        if (wgt < 0.01) continue;
+        const tile = this.standTiles[k], sw = tile.width / this.dpr, hk = k === 'grand' || k === 'open' ? sh : tileH * (k === 'none' ? 0.7 : 0.8);
         const sxo = -((this.camS * this.ppm * 0.3) % sw);
-        ctx.globalAlpha = this.standK;
-        for (let x = sxo - sw; x < W; x += sw) ctx.drawImage(this.standTile, x, this.farTreeBase + 2 - sh, sw, sh);
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = wgt;
+        for (let x = sxo - sw; x < W; x += sw) ctx.drawImage(tile, x, this.farTreeBase + 2 - hk, sw, hk);
+      }
+      ctx.globalAlpha = 1;
+      // the scoreboard stands on the infield, in front of the far side
+      for (const pr of this.props) if (pr.k === 'board') {
+        const dx = (((opp - pr.p) % 400) + 600) % 400 - 200, x = W / 2 + dx * this.ppm * 0.3;
+        if (x < -W * 0.2 || x > W * 1.2) continue;
+        const bwid = Math.min(W * 0.13, 150), bhgt = bwid * 0.42, y1 = this.farTreeBase - Math.min(sh * 0.45, bhgt * 0.8);
+        drawBoard(ctx, x - bwid / 2, y1 - bhgt, x + bwid / 2, y1, this.farTreeBase + 4, boardInfo(this.race), { frame: mix('#3a4048', haze, 0.2) });
       }
       return;
     }
@@ -863,10 +888,10 @@ export class Scene {
     ctx.strokeStyle = back ? 'rgba(245,242,232,0.8)' : 'rgba(250,248,240,0.95)';
     ctx.beginPath();
     let started = false;
-    for (let s = first; s <= s1 + post; s += post / 2) {
+    for (let s = first; s <= s1 + post; s += post / 4) {
       const d = depthFn(s);
       if (d == null) { started = false; continue; }
-      const y = this.ly(s, d) - 0.85 * ppm * this.depthScale(d) + (Math.abs(((s - first) / post) % 1 - 0.5) < 0.01 ? 0.08 * ppm : 0);
+      const u = (((s - first) / post) % 1 + 1) % 1, y = this.ly(s, d) - (0.86 - 0.09 * Math.sin(Math.PI * u)) * ppm * this.depthScale(d);
       if (!started) { ctx.moveTo(this.sx(s), y); started = true; } else ctx.lineTo(this.sx(s), y);
     }
     ctx.stroke();
@@ -1265,10 +1290,11 @@ export class Scene {
       const kpx = ppm * sc;
       const intensity = r.ph ? r.vEq / r.ph.cs : 1;
       const walk = r.done && r.v < 2.6;
-      const cad = walk ? 0.9 : 0.55 + r.v * 0.18;
+      const gr = tr.grade[tr.idx(clamp(r.s, 0, tr.D))];
+      const cad = walk ? 0.9 : 0.55 + r.v * 0.18 + clamp(gr, 0, 0.2) * 1.6;
       if (r.v > 0.05 || !race.t) r.phase += dt * cad * TAU * rate * (r.v > 0.05 ? 1 : 0);
       const g = tr.grade[tr.idx(clamp(r.s, 0, tr.D))];
-      const lean = walk ? 0.03 : 0.12 + clamp(g * 1.5, -0.08, 0.2) + (intensity > 1.2 ? 0.05 : 0) - (r.bonk ? 0.05 : 0);
+      const lean = walk ? 0.03 : 0.12 + clamp(g * 2.6, -0.12, 0.34) + (intensity > 1.2 ? 0.05 : 0) - (r.bonk ? 0.05 : 0);
       let hop = 0;
       for (const hb of this.hays) { const d = r.s - (hb.at - 1.2); if (d > 0 && d < 2.4) hop = Math.sin((d / 2.4) * Math.PI) * 0.5; }
       // shadow

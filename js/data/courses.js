@@ -269,6 +269,11 @@ export function xcDist(D) {
 }
 export const eventName = (d) => ({ 1500: '1500 m', 1600: '1600 m', 3000: '3000 m', 3200: '3200 m', 5000: '5000 m', 10000: '10,000 m' }[d] || `${d} m`);
 
+// The stadiums. stands: [p0, p1, depth, height, kind] in lap metres (0 is the finish, at the
+// end of the home straight, 315.6–400; turn one 0–115.6, back straight 115.6–200, turn two
+// 200–315.6), depth and height in metres; kind is 'grand' (a covered grandstand), 'open'
+// (uncovered tiers), 'bleach' (low aluminium bleachers) or 'berm' (a grass bank). Gaps are
+// open ends. theme.lights: floodlight masts; theme.board: the scoreboard's lap position.
 export const TRACKS = [
   {
     id: 'hayward', name: 'Hayward Field', place: 'Eugene, Oregon', country: 'USA', region: 'Northwest', track: true, surface: '#a8452f',
@@ -276,8 +281,8 @@ export const TRACKS = [
     meets: 'NCAA outdoor championships · US trials · Prefontaine Classic',
     lap: 400, mud: 0, temp: 17, weather: 'clear',
     elev: [[0, 130], [400, 130]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
-    stands: [[315.6, 400, 30, 22], [115.6, 200, 22, 16], [0, 115.6, 18, 12], [200, 315.6, 18, 12]],
-    theme: { sky: ['#8fb1cf', '#e3e6df'], sun: [0.35, 0.3, '#fff3d6'], backdrop: 'stadium', back: '#8e9a8a', trees: 'conifer', grass: '#4f8a3c', rough: '#4a7f37', dirt: '#6d5846', crowd: 2.2 },
+    stands: [[315.6, 400, 30, 22, 'grand'], [0, 115.6, 18, 13, 'grand'], [115.6, 200, 22, 16, 'grand'], [200, 315.6, 18, 13, 'grand']],
+    theme: { sky: ['#8fb1cf', '#e3e6df'], sun: [0.35, 0.3, '#fff3d6'], backdrop: 'stadium', back: '#8e9a8a', trees: 'conifer', grass: '#4f8a3c', rough: '#4a7f37', dirt: '#6d5846', crowd: 2.2, board: 258 },
   },
   {
     id: 'drake', name: 'Drake Stadium', place: 'Des Moines, Iowa', country: 'USA', region: 'Midwest', track: true, surface: '#2f5c9e',
@@ -285,8 +290,8 @@ export const TRACKS = [
     meets: 'Drake Relays · NCAA and US championships',
     lap: 400, mud: 0, temp: 14, weather: 'overcast',
     elev: [[0, 250], [400, 250]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
-    stands: [[315.6, 400, 24, 16], [115.6, 200, 24, 16]],
-    theme: { sky: ['#9aa6b2', '#d9d8d0'], sun: [0.6, 0.3, '#ece6d6'], backdrop: 'stadium', back: '#9aa394', trees: 'poplar', grass: '#5d8a3e', rough: '#557f38', dirt: '#6d5846', crowd: 1.6 },
+    stands: [[315.6, 400, 26, 16, 'open'], [115.6, 200, 26, 16, 'open']],
+    theme: { sky: ['#9aa6b2', '#d9d8d0'], sun: [0.6, 0.3, '#ece6d6'], backdrop: 'stadium', back: '#9aa394', trees: 'poplar', grass: '#5d8a3e', rough: '#557f38', dirt: '#6d5846', crowd: 1.6, lights: true, board: 58 },
   },
   {
     id: 'hilmer', name: 'Hilmer Lodge Stadium', place: 'Walnut, California', country: 'USA', region: 'West', track: true, surface: '#b5523b',
@@ -294,8 +299,80 @@ export const TRACKS = [
     meets: 'Mt. SAC Relays · CIF Southern Section finals',
     lap: 400, mud: 0, temp: 22, weather: 'clear',
     elev: [[0, 205], [400, 205]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
-    stands: [[315.6, 400, 20, 14]],
-    theme: { sky: ['#8fb7d9', '#f0e6cf'], sun: [0.3, 0.35, '#fff0c8'], backdrop: 'rolling', back: '#b7a77a', trees: 'eucalyptus', grass: '#6b8a3e', rough: '#8f8550', dirt: '#8b6b44', crowd: 1.4, heat: true },
+    stands: [[315.6, 400, 20, 14, 'grand'], [115.6, 200, 16, 6, 'berm']],
+    theme: { sky: ['#8fb7d9', '#f0e6cf'], sun: [0.3, 0.35, '#fff0c8'], backdrop: 'rolling', back: '#b7a77a', trees: 'eucalyptus', grass: '#6b8a3e', rough: '#8f8550', dirt: '#8b6b44', crowd: 1.4, heat: true, lights: true, board: 258 },
+  },
+  {
+    id: 'franklinfield', name: 'Franklin Field', place: 'Philadelphia, Pennsylvania', country: 'USA', region: 'Northeast', track: true, surface: '#a84a35',
+    blurb: 'Penn\'s brick horseshoe, the first double-decked stadium in America. The Penn Relays have run here since 1895, high schools and colleges from morning to night.',
+    meets: 'Penn Relays · Penn home meets',
+    lap: 400, mud: 0, temp: 15, weather: 'overcast',
+    elev: [[0, 12], [400, 12]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
+    stands: [[315.6, 400, 40, 26, 'open'], [0, 115.6, 36, 24, 'open'], [115.6, 200, 40, 26, 'open']],
+    theme: { sky: ['#8c9cb0', '#d8d6cc'], sun: [0.6, 0.28, '#efe8d8'], backdrop: 'city', back: '#9aa3ab', trees: 'poplar', grass: '#5f8a3f', rough: '#567f38', dirt: '#6d5846', crowd: 2.2, board: 258 },
+  },
+  {
+    id: 'myers', name: 'Mike A. Myers Stadium', place: 'Austin, Texas', country: 'USA', region: 'South', track: true, surface: '#b04a34',
+    blurb: 'The Longhorns\' 20,000-seat track stadium. The Texas Relays bring high schools, colleges and pros to Austin every spring, and it is usually warm.',
+    meets: 'Texas Relays · UIL state championships',
+    lap: 400, mud: 0, temp: 24, weather: 'clear',
+    elev: [[0, 178], [400, 178]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
+    stands: [[315.6, 400, 30, 18, 'open'], [115.6, 200, 22, 12, 'open']],
+    theme: { sky: ['#6fa2d8', '#efe4cc'], sun: [0.4, 0.24, '#fff3d4'], backdrop: 'citysmall', back: '#a9a68c', trees: 'poplar', grass: '#6a8c3c', rough: '#7c8546', dirt: '#8a6a44', crowd: 1.4, heat: true, lights: true, board: 58 },
+  },
+  {
+    id: 'stanford', name: 'Cobb Track & Angell Field', place: 'Stanford, California', country: 'USA', region: 'West', track: true, surface: '#b5503a',
+    blurb: 'A small stadium on the Stanford campus, its seats along one straight. The Payton Jordan Invitational runs its fast 5000 and 10,000 heats here into the evening, where Chris Solinsky broke 27 minutes in 2010.',
+    meets: 'Payton Jordan Invitational · Stanford Invitational',
+    lap: 400, mud: 0, temp: 15, weather: 'clear',
+    elev: [[0, 20], [400, 20]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
+    stands: [[318, 356, 12, 6, 'open'], [360, 398, 12, 6, 'open']],
+    theme: { sky: ['#7faad6', '#f0e2c6'], sun: [0.25, 0.4, '#ffe9c0'], backdrop: 'rolling', back: '#a7a27c', trees: 'eucalyptus', grass: '#5f8a3c', rough: '#7d8a4a', dirt: '#86684a', crowd: 0.8, board: 58 },
+  },
+  {
+    id: 'arcadia', name: 'Arcadia High School', place: 'Arcadia, California', country: 'USA', region: 'West', track: true, surface: '#a9533d',
+    blurb: 'A high school stadium under the San Gabriel Mountains. The Arcadia Invitational\'s invitational 3200 is where the country\'s best high school distance runners come to run fast.',
+    meets: 'Arcadia Invitational',
+    lap: 400, mud: 0, temp: 17, weather: 'clear',
+    elev: [[0, 125], [400, 125]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
+    stands: [[315.6, 400, 14, 7, 'bleach'], [130, 186, 10, 5, 'bleach']],
+    theme: { sky: ['#7aa8d8', '#f2e4c8'], sun: [0.3, 0.36, '#ffeec4'], backdrop: 'mountains', back: '#9a9478', trees: 'palm', grass: '#6b8c3e', rough: '#868048', dirt: '#8b6b44', crowd: 1.2, lights: true, board: 258 },
+  },
+  {
+    id: 'icahn', name: 'Icahn Stadium', place: 'Randalls Island, New York', country: 'USA', region: 'Northeast', track: true, surface: '#b1452f',
+    blurb: 'A 5,000-seat stadium on Randalls Island in the East River, with a roof over its grandstand and the Manhattan skyline across the water. Home of the NYC Grand Prix.',
+    meets: 'NYC Grand Prix · New York high school and college meets',
+    lap: 400, mud: 0, temp: 24, weather: 'clear',
+    elev: [[0, 3], [400, 3]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
+    stands: [[315.6, 400, 20, 12, 'grand']],
+    theme: { sky: ['#6f9fd3', '#ece2cc'], sun: [0.7, 0.26, '#fff2d2'], backdrop: 'city', back: '#9aa7b4', trees: 'poplar', grass: '#5d8a3e', rough: '#557f38', dirt: '#6d5846', crowd: 1.0, heat: true, lights: true, board: 58 },
+  },
+  {
+    id: 'bislett', name: 'Bislett Stadium', place: 'Oslo, Norway', country: 'NOR', region: 'Europe', track: true, surface: '#b2513a',
+    blurb: 'Oslo\'s tight, steep bowl, rebuilt in 2005 where the old Bislett saw dozens of world records. Home of the Bislett Games and the Dream Mile.',
+    meets: 'Bislett Games · the Dream Mile',
+    lap: 400, mud: 0, temp: 15, weather: 'overcast',
+    elev: [[0, 47], [400, 47]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
+    stands: [[315.6, 400, 26, 18, 'grand'], [0, 115.6, 16, 11, 'open'], [115.6, 200, 26, 18, 'grand'], [200, 315.6, 16, 11, 'open']],
+    theme: { sky: ['#8c9cae', '#dcd9cf'], sun: [0.65, 0.22, '#f2ecdc'], backdrop: 'citysmall', back: '#9ea39c', trees: 'poplar', grass: '#4f8a3c', rough: '#4a7f37', dirt: '#6d5846', crowd: 2.2, board: 258 },
+  },
+  {
+    id: 'louis2', name: 'Stade Louis II', place: 'Fontvieille, Monaco', country: 'MON', region: 'Europe', track: true, surface: '#c0563a',
+    blurb: 'Monaco\'s stadium, built on top of a car park, with its row of arches at one end and the hills behind. Herculis is a warm summer night, and its 1500s and 5000s have set world records.',
+    meets: 'Herculis (Diamond League)',
+    lap: 400, mud: 0, temp: 25, weather: 'clear',
+    elev: [[0, 15], [400, 15]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
+    stands: [[315.6, 400, 28, 20, 'grand'], [0, 115.6, 18, 12, 'open'], [115.6, 200, 24, 16, 'open'], [200, 315.6, 20, 16, 'open']],
+    theme: { sky: ['#4f8fd6', '#f2e6cc'], sun: [0.3, 0.3, '#fff4d8'], backdrop: 'mountains', back: '#a49a82', trees: 'palm', grass: '#4f8a3c', rough: '#6f8040', dirt: '#8b6b44', crowd: 1.8, heat: true, board: 58 },
+  },
+  {
+    id: 'letzigrund', name: 'Letzigrund', place: 'Zurich, Switzerland', country: 'SUI', region: 'Europe', track: true, surface: '#a94431',
+    blurb: 'Zurich\'s stadium under one ring of roof, rebuilt in 2007. Weltklasse Zürich fills it at the end of every summer, and in some years it is the Diamond League final.',
+    meets: 'Weltklasse Zürich · Diamond League final',
+    lap: 400, mud: 0, temp: 20, weather: 'clear',
+    elev: [[0, 412], [400, 412]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
+    stands: [[315.6, 400, 32, 22, 'grand'], [0, 115.6, 20, 14, 'grand'], [115.6, 200, 24, 17, 'grand'], [200, 315.6, 20, 14, 'grand']],
+    theme: { sky: ['#7fa5cf', '#e6e0d0'], sun: [0.4, 0.28, '#fff1d0'], backdrop: 'citysmall', back: '#98a296', trees: 'poplar', grass: '#4f8a3c', rough: '#4a7f37', dirt: '#6d5846', crowd: 2.2, lights: true, board: 258 },
   },
 ];
 

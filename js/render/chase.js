@@ -10,11 +10,15 @@
 import { clamp, mix, shade, rgba, RNG, fmtTime } from '../util.js';
 import { buildPlan, angDiff } from '../sim/plan.js';
 import { placeLandmarks } from './landmarks.js';
+import { ADS, standAt, standKind, trackProps, makeChasePatterns, drawMast, drawBoard, boardInfo } from './stadium.js';
 import { drawRunnerBack, drawSpectatorFront, kitFor, fallAmount } from './runner.js';
 
 const TAU = Math.PI * 2;
-const EX = 1.35; // vertical exaggeration
+const EX = 1.8; // vertical exaggeration
+const PITCH_FOLLOW = 0.35; // how much the camera tilts with the slope ahead (1 = fully, which flattens hills)
 const BACK = 7.5, UP = 2.35, NEAR = 0.35;
+// course marking: rope on thin stakes every STAKE metres, sagging between them
+const ROPE = '#f1eee6', STAKE = 6, ROPE_NEAR = 158;
 const H1 = (i, salt) => {
   let x = (Math.imul(i | 0, 374761393) + Math.imul(salt, 668265263)) | 0;
   x = Math.imul(x ^ (x >>> 13), 1274126177); x ^= x >>> 16;
@@ -92,6 +96,8 @@ export class ChaseView {
         x.fillStyle = ['#f1c9a5', '#d19a6e', '#8d5a3b', '#5a3624'][Math.floor(R.next() * 4)]; x.fillRect(xx + 0.3, y - 1.2, 1.4, 1.2);
       }
       this.crowdPat = c;
+      this.pats = makeChasePatterns();
+      this.props = trackProps(course);
     }
     this.ready = true;
   }
@@ -136,7 +142,7 @@ export class ChaseView {
     const look = this.at(f.s + 12);
     const [lx, ly] = this.side(look, this.lat);
     const camZ = Math.max(this.z(cs), this.z(f.s) - 0.4) + UP;
-    const lz = this.z(f.s + 12) + 0.85;
+    const lzFlat = camZ - UP + 0.85, lz = lzFlat + (this.z(f.s + 12) + 0.85 - lzFlat) * PITCH_FOLLOW;
     const fa = this.at(f.s), [fx, fy] = this.side(fa, this.lat);
     const toF = Math.atan2(fy - cy, fx - cx), toLook = Math.atan2(ly - cy, lx - cx);
     const yawT = toF + clamp(angDiff(toLook, toF), -0.22, 0.22);
@@ -298,15 +304,48 @@ export class ChaseView {
       if (trk) {
         // the outer apron, then grandstands along the outside where the venue has them
         this.poly(ctx, [edge(a, a.hw, 0.01), edge(b, b.hw, 0.01), edge(b, b.hw + 3, 0.01), edge(a, a.hw + 3, 0.01)], fog(shade(sc.course.surface, -0.08), d));
-        const lp = this.lapPos(a.s), st = (sc.course.stands || []).find(([p0, p1]) => lp >= p0 && lp < p1);
-        if (st) {
-          const [, , dep, ht] = st, o0 = a.hw + 3.5;
-          this.poly(ctx, [edge(a, o0, 0), edge(b, o0, 0), edge(b, o0, 1.2), edge(a, o0, 1.2)], fog('#d9dcdf', d));
-          if (!this.crowdFill) this.crowdFill = ctx.createPattern(this.crowdPat, 'repeat');
-          this.poly(ctx, [edge(a, o0, 1.2), edge(b, o0, 1.2), edge(b, o0 + dep, ht), edge(a, o0 + dep, ht)], this.crowdFill);
-          if (d > 60) this.poly(ctx, [edge(a, o0, 1.2), edge(b, o0, 1.2), edge(b, o0 + dep, ht), edge(a, o0 + dep, ht)], rgba(th.sky[1], clamp((d - 60) / 400, 0, 0.6)));
-          this.poly(ctx, [edge(a, o0 + dep - 4, ht + 5), edge(b, o0 + dep - 4, ht + 5), edge(b, o0 + dep + 1, ht + 5.6), edge(a, o0 + dep + 1, ht + 5.6)], fog('#e4e7ea', d));
+        const lp = this.lapPos(a.s), st = standAt(sc.course, lp), kind = standKind(st), o0 = a.hw + 3.5;
+        // a strip between two (offset, height) lines along this segment
+        const quad = (o1, h1, o2, h2, col) => this.poly(ctx, [edge(a, o1, h1), edge(b, o1, h1), edge(b, o2, h2), edge(a, o2, h2)], col);
+        const haze = (o1, h1, o2, h2) => { if (d > 60) quad(o1, h1, o2, h2, rgba(th.sky[1], clamp((d - 60) / 400, 0, 0.6))); };
+        if (!this.crowdFill) {
+          this.crowdFill = ctx.createPattern(this.crowdPat, 'repeat');
+          this.bleachFill = ctx.createPattern(this.pats.bleach, 'repeat');
+          this.bermFill = ctx.createPattern(this.pats.berm, 'repeat');
         }
+        if (kind === 'none') {
+          // a chain-link fence behind the wall, and whatever the venue has beyond it
+          quad(o0 + 1.5, 0, o0 + 1.5, 2.3, rgba('#46505a', 0.28));
+          quad(o0 + 1.5, 2.25, o0 + 1.5, 2.4, fog('#6c757e', d));
+        } else if (kind === 'berm') {
+          // a grass bank with people sat on it
+          const [, , dep, ht] = st;
+          quad(o0 + 0.5, 0, o0 + dep, ht, fog(shade(th.grass, -0.06), d));
+          quad(o0 + 0.5, 0, o0 + dep, ht, this.bermFill);
+          haze(o0 + 0.5, 0, o0 + dep, ht);
+        } else if (kind === 'bleach') {
+          // low aluminium bleachers on an open frame
+          const [, , dep, ht] = st;
+          quad(o0 + dep, 0, o0 + dep, ht + 1, fog('#6d757d', d));
+          quad(o0 + 0.6, 0.7, o0 + dep, ht, this.bleachFill);
+          quad(o0 + dep - 0.2, ht + 0.9, o0 + dep, ht + 1.05, fog('#c3c8cd', d));
+          haze(o0 + 0.6, 0.7, o0 + dep, ht);
+        } else {
+          const [, , dep, ht] = st;
+          quad(o0 + 0.5, 1.0, o0 + dep, ht, this.crowdFill);
+          haze(o0 + 0.5, 1.0, o0 + dep, ht);
+          if (kind === 'grand') {
+            // a back wall and a cantilevered roof over most of the seats, shade under it
+            quad(o0 + dep, ht, o0 + dep, ht + 4.6, fog('#3f4750', d));
+            quad(o0 + dep * 0.3, ht + 4.4, o0 + dep + 1, ht + 5.2, fog('#cfd4d9', d));
+            quad(o0 + dep * 0.3, ht + 4.4, o0 + dep * 0.3, ht + 4.9, fog('#eef0f2', d));
+          } else {
+            quad(o0 + dep, ht, o0 + dep, ht + 1.1, fog('#b9bfc5', d)); // the rail along the top
+          }
+        }
+        // the padded wall with ad boards, all the way round
+        quad(o0, 0, o0, 1.0, fog(ADS[Math.floor(lp / 9) % ADS.length], d));
+        quad(o0, 0.95, o0, 1.05, fog('#f4f4f2', d));
       }
     }
     // 2. the course itself, far to near, clipped at crests
@@ -377,11 +416,11 @@ export class ChaseView {
           }
           return;
         }
-        for (const side of [-1, 1]) {
+        // far off, the rope along the edges is a hairline; nearer it is drawn with the runners
+        if (a.s > cs + ROPE_NEAR) for (const side of [-1, 1]) {
           const p1 = this.proj(...edge(a, side * a.hw, 0.8)), p2 = this.proj(...edge(b, side * b.hw, 0.8));
           if (!p1 || !p2) continue;
-          ctx.strokeStyle = Math.floor(a.s / 3) % 2 ? fog('#e8e2d6', d) : fog('#d23a2c', d);
-          ctx.lineWidth = Math.max(1, 0.045 * p1.k);
+          ctx.strokeStyle = fog(ROPE, d); ctx.lineWidth = 1;
           ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
         }
       });
@@ -423,13 +462,19 @@ export class ChaseView {
         items.push({ s, t, k: 'tree' });
       }
     }
+    if (trk) for (const pr of this.props) {
+      let ds = pr.p - pc; ds = ((ds % this.lap) + this.lap) % this.lap;
+      for (const s of [cs + ds, cs + ds - this.lap]) if (s > cs + 3 && s < sMax) items.push({ s, k: pr.k, p: pr.p });
+    }
     for (let mm = Math.ceil(cs + 2); mm < Math.min(sMax, cs + 160); mm++) {
       if (mm > D + 40) break;
       const sC = clamp(mm, 0, D), i = tr.idx(sC);
       const dens = th.crowd * 0.24 * (mm < 150 || D - mm < 350 ? 3 : 1) * (tr.grade[i] > 0.04 ? 2.2 : 1) * (tr.terr[i] === 'woods' ? 0.35 : 1);
       if (trk) continue;
       if (H1(mm, 21) < dens && !inF(bridges, mm, 4)) items.push({ s: mm + H1(mm, 23), k: 'fan', m: mm, side: H1(mm, 31) < 0.5 ? -1 : 1, off: 0.9 + H1(mm, 22) * 2.4 });
-      if (mm % 10 === 0 && mm < D && !inF(bridges, mm, 1)) { items.push({ s: mm, k: 'stake', side: -1 }); items.push({ s: mm, k: 'stake', side: 1 }); }
+      if (mm % STAKE === 0 && mm < D && !inF(bridges, mm, 1)) { items.push({ s: mm, k: 'stake', side: -1 }); items.push({ s: mm, k: 'stake', side: 1 }); }
+      // the rope in 2 m lengths, sorted with the runners so it passes behind and in front of them properly
+      if (mm % 2 === 0 && mm < D - 2 && mm < cs + ROPE_NEAR && !inF(bridges, mm, 1) && !inF(bridges, mm + 2, 1)) { items.push({ s: mm, k: 'rope', side: -1 }); items.push({ s: mm, k: 'rope', side: 1 }); }
       if (mm % 1000 === 0 && mm > 0 && mm < D) items.push({ s: mm, k: 'km', n: mm / 1000 });
     }
     for (const x of tr.features) {
@@ -617,6 +662,18 @@ export class ChaseView {
     const q = { a: this.at(it.s), z: this.z(it.s) }, hw = this.hw(it.s);
     const pt = (off, h = 0) => { const [x, y] = this.side(q.a, off); return this.proj(x, y, q.z + h); };
     switch (it.k) {
+      case 'mast': case 'board': {
+        // floodlight masts and the scoreboard stand behind the stands (or the fence)
+        const st = standAt(sc.course, it.p), back = hw + 3.5 + (st ? st[2] + 3 : 6), top = st ? st[3] + (standKind(st) === 'grand' ? 6 : 2) : 2.5;
+        const p = pt(back); if (!p || p.k < 0.05) return;
+        const haze = sc.theme.sky[1], fd = clamp(p.d / 500, 0, 0.55);
+        if (it.k === 'mast') { drawMast(ctx, p.x, p.y, Math.max(top + 14, 32) * p.k, mix('#6b737c', haze, fd), mix('#f6f3df', haze, fd * 0.5)); return; }
+        // the scoreboard stands on the infield, facing the home straight
+        const q2 = pt(-(hw + 18)); if (!q2) return;
+        const w = 11 * q2.k, h = 4.6 * q2.k, y1 = q2.y - 3.2 * q2.k;
+        drawBoard(ctx, q2.x - w / 2, y1 - h, q2.x + w / 2, y1, q2.y, boardInfo(sc.race), { frame: mix('#3a4048', haze, fd) });
+        return;
+      }
       case 'tree': {
         const t = it.t, p = this.proj(t.x, t.y, t.z); if (!p) return;
         const spr = this.spr[t.kind][t.v], h = t.h * p.k, w = (h * spr.width) / spr.height;
@@ -633,9 +690,30 @@ export class ChaseView {
         return;
       }
       case 'stake': {
+        // a thin fibreglass stake, a little taller than the rope, with a flag on some
         const p = pt(it.side * hw); if (!p || p.k < 1.5) return;
-        ctx.fillStyle = '#efeae0'; ctx.fillRect(p.x - 0.025 * p.k, p.y - 0.9 * p.k, Math.max(1, 0.05 * p.k), 0.9 * p.k);
-        ctx.fillStyle = it.s % 20 ? '#d23a2c' : '#f2c230'; ctx.fillRect(p.x - 0.025 * p.k, p.y - 0.9 * p.k, Math.max(1, 0.05 * p.k), 0.16 * p.k);
+        const w = clamp(0.028 * p.k, 1, 5), d = p.d;
+        ctx.fillStyle = fog('#ece8de', d); ctx.fillRect(p.x - w / 2, p.y - 0.95 * p.k, w, 0.95 * p.k);
+        if (H1(it.s, 61) < 0.35) {
+          const t = p.y - 0.95 * p.k, fw = 0.26 * p.k * -it.side, wave = Math.sin(sc.time * 5 + it.s) * 0.03 * p.k;
+          ctx.fillStyle = fog(H1(it.s, 62) < 0.5 ? '#e2231a' : '#f5c400', d);
+          ctx.beginPath(); ctx.moveTo(p.x, t); ctx.lineTo(p.x + fw, t + 0.08 * p.k + wave); ctx.lineTo(p.x, t + 0.18 * p.k); ctx.fill();
+        }
+        return;
+      }
+      case 'rope': {
+        ctx.beginPath();
+        let n = 0, k0 = 0, d0 = 0;
+        for (let t = 0; t <= 2.001; t += 0.5) {
+          const s = it.s + t, Q = { a: this.at(s), z: this.z(s) }, u = (((s % STAKE) + STAKE) % STAKE) / STAKE;
+          const [x, y] = this.side(Q.a, it.side * this.hw(s));
+          const p = this.proj(x, y, Q.z + 0.86 - 0.09 * Math.sin(Math.PI * u));
+          if (!p) { n = 0; continue; }
+          if (n++) ctx.lineTo(p.x, p.y); else { ctx.moveTo(p.x, p.y); k0 = p.k; d0 = p.d; }
+        }
+        if (n < 2) return;
+        ctx.strokeStyle = fog(ROPE, d0); ctx.lineWidth = clamp(0.016 * k0, 1, 2.4);
+        ctx.stroke();
         return;
       }
       case 'km': {

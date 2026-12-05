@@ -13,7 +13,7 @@ const MODE_LABEL = { quick: 'Quick race', career: 'Career', manager: 'Team manag
 export const modeLabel = (m) => MODE_LABEL[m] || '';
 const TIER_LABEL = { hs: 'High school', college: 'College', pro: 'Pro' };
 // career meets that are championships (cross country and track)
-const CHAMP_KEYS = new Set(['conf', 'state', 'regional', 'nationals', 'trials', 'worlds', 'tconf', 'tsect', 'tstate', 'tnats', 'tregional', 'tncaa', 'tusa']);
+const CHAMP_KEYS = new Set(['conf', 'state', 'regional', 'nationals', 'trials', 'worlds', 'tconf', 'tsect', 'tstate', 'tnats', 'tregional', 'tncaa', 'tusa', 'tzurich']);
 
 // Real-world marks for context. Only ones with a known source; anything uncertain is left out.
 export const REAL_RECORDS = [
@@ -33,6 +33,15 @@ export const REAL_RECORDS = [
   { venue: 'hayward', div: 'proW', D: 1500, t: 3 * 60 + 48.68, who: 'Faith Kipyegon (Kenya)', what: 'World record, Prefontaine Classic 2025' },
   { venue: 'hayward', div: 'proW', D: 5000, t: 13 * 60 + 58.06, who: 'Beatrice Chebet (Kenya)', what: 'World record, Prefontaine Classic 2025' },
   { venue: 'hayward', div: 'proW', D: 10000, t: 28 * 60 + 54.14, who: 'Beatrice Chebet (Kenya)', what: 'World record, Prefontaine Classic 2024' },
+  { venue: 'stanford', div: 'proM', D: 10000, t: 26 * 60 + 59.6, who: 'Chris Solinsky (USA)', what: 'American record in his 10,000 debut, Payton Jordan Invitational 2010; the first non-African under 27 minutes' },
+  { venue: 'stanford', div: 'proW', D: 10000, t: 30 * 60 + 19.38, who: 'Werknesh Kidane (Ethiopia)', what: 'Payton Jordan 2005, then a US all-comers record' },
+  { venue: 'stanford', div: 'colW', D: 10000, t: 31 * 60 + 18.07, who: 'Lisa Koll (Iowa State)', what: 'Collegiate record, Stanford Invitational 2010' },
+  { venue: 'louis2', div: 'proM', D: 1500, t: 3 * 60 + 26.69, who: 'Asbel Kiprop (Kenya)', what: 'Herculis 2015. Jakob Ingebrigtsen came within 0.04 s of it here in 2024 (3:26.73).' },
+  { venue: 'louis2', div: 'proW', D: 1500, t: 3 * 60 + 50.07, who: 'Genzebe Dibaba (Ethiopia)', what: 'World record, Herculis 2015' },
+  { venue: 'louis2', div: 'proM', D: 5000, t: 12 * 60 + 35.36, who: 'Joshua Cheptegei (Uganda)', what: 'World record, Herculis 2020' },
+  { venue: 'bislett', div: 'proM', D: 1500, t: 3 * 60 + 27.95, who: 'Jakob Ingebrigtsen (Norway)', what: 'European record, Bislett Games 2023. The Dream Mile record is Hicham El Guerrouj\'s 3:44.90 (1997).' },
+  { venue: 'bislett', div: 'proW', D: 5000, t: 14 * 60 + 11.15, who: 'Tirunesh Dibaba (Ethiopia)', what: 'World record, Bislett Games 2008' },
+  { venue: 'letzigrund', div: 'proM', D: 5000, t: 12 * 60 + 41.86, who: 'Haile Gebrselassie (Ethiopia)', what: 'World record, Weltklasse Zürich 1997, in the old Letzigrund (rebuilt in 2007)' },
 ];
 export const realRecord = (venue, div, D) => REAL_RECORDS.find((r) => r.venue === venue && r.div === div && r.D === D) || null;
 

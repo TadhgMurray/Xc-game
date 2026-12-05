@@ -10,6 +10,20 @@ import { sound } from '../audio.js';
 
 const SPEEDS = [1, 2, 4, 8, 16, 32];
 
+// The climb or descent you're on: how steep, and how far to the top or bottom.
+function hillAhead(tr, s) {
+  if (tr.D < 1 || s > tr.D - 15) return null;
+  const e = (x) => tr.elevAt(Math.min(tr.D, Math.max(0, x)));
+  const g = (e(s + 25) - e(s - 5)) / 30;
+  if (Math.abs(g) < 0.03) return null;
+  const up = g > 0;
+  let end = s + 25;
+  while (end < tr.D && end - s < 2000 && ((e(end + 20) - e(end)) / 20) * (up ? 1 : -1) > 0.012) end += 10;
+  const rise = Math.abs(e(end) - e(s)), dist = Math.round((end - s) / 10) * 10;
+  const pct = Math.round(Math.abs(g) * 100);
+  return { up, text: up ? `Climbing ${pct}% · ${Math.round(rise)} m up to the top in ${dist} m` : `Downhill ${pct}% · ${Math.round(rise)} m down in ${dist} m` };
+}
+
 export function runRace(app, opts) {
   const { race, mode = 'player', myTeam = null } = opts;
   const root = $('#scr-race');
@@ -413,6 +427,7 @@ export function runRace(app, opts) {
         st.push('<span class="kick">Close finish: tap Dip a stride from the line</span>');
       if (assist !== 'none' && P.vEq > cs * 1.002) { const sec = P.w / (P.vEq - cs), m = Math.round(sec * P.v), left = race.legEnd(P) - P.s; st.push(m >= left ? `<span>Reserve lasts to the ${race.relay && P.relay?.k < race.relay.legs.length - 1 ? 'exchange' : 'finish'}</span>` : `<span class="${sec < 40 ? 'warn' : ''}">Reserve empty in ${m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m'} at this effort</span>`); }
       else if (g < 0.98 && !P.bonk) st.push('<span>Below threshold: reserve refilling</span>');
+      { const h = hillAhead(race.track, P.s); if (h) st.unshift(`<span class="${h.up ? 'hill' : 'hill down'}">${h.text}</span>`); }
       if (P.draft) st.push('<span>Drafting: 3% easier</span>');
       if (P.blocked) st.push('<span class="warn">Boxed in: move left or right</span>');
       if (P.bonk) st.push('<span class="warn">Blown up: ease off until your reserve comes back</span>');

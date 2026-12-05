@@ -179,9 +179,11 @@ table.res td.pl { font: 800 18px/1 var(--cond); width: 44px; }
 .cbtn.on { background: #fff; color: var(--ink); }
 .cbtn.surge { background: var(--flag); border-color: var(--flag); }
 .cbtn.surge.on { background: #fff; color: var(--flag); }
-.status { display: flex; flex-wrap: wrap; gap: 6px; min-height: 22px; }
+.status { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; min-height: 22px; max-height: 50px; overflow: hidden; } /* two rows at most, so the console never grows */
 .status span { font: 700 13px/1 var(--cond); padding: 4px 8px; border-radius: 3px; background: rgba(255, 255, 255, .14); letter-spacing: .02em; }
 .status span.kick { background: var(--gold); color: #111; }
+.status span.hill { background: #6b4a2b; color: #fff; }
+.status span.hill.down { background: #2f5d6b; }
 .status span.warn { background: var(--flag); }
 .prof-box { display: grid; gap: 4px; align-content: center; }
 .prof-box .lbl { font: 600 14px/1.1 var(--text); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
