@@ -134,3 +134,5 @@ await import('./training.test.js');
 await import('./rivals.test.js');
 // the training tour for new players: who gets it, and its state on the save
 await import('./tutorial.test.js');
+// coach mode: a group of athletes, trust, reputation and the coach's save
+await import('./coach.test.js');

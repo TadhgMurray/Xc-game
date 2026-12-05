@@ -56,7 +56,7 @@ export function runRace(app, opts) {
       <div class="ticker" id="ticker"></div>
       <div class="console" id="console">
         <div class="pl-place"><b id="c-place">—</b><span id="c-of">of ${race.runners.length}</span></div>
-        ${mode === 'player' ? playerCtrls() : mode === 'manager' ? `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">Your runners · tap a name to follow, call orders as they pass</div><div class="team-list" id="team-list"></div></div>` : watchCtrls(race, myTeam)}
+        ${mode === 'player' ? playerCtrls() : mode === 'coach' ? `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">Call from the side · <b id="calls-left"></b></div><div class="team-list" id="team-list"></div></div>` : mode === 'manager' ? `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">Your runners · tap a name to follow, call orders as they pass</div><div class="team-list" id="team-list"></div></div>` : watchCtrls(race, myTeam)}
         <div class="prof-box">
           <div class="lbl"><span id="c-pace"></span><span class="speed" id="speed">${SPEEDS.map((s) => `<button class="cbtn" data-sp="${s}">${s}×</button>`).join('')}</span></div>
           <canvas class="prof" id="prof"></canvas>
@@ -81,6 +81,9 @@ export function runRace(app, opts) {
     const mine = race.runners.filter((r) => r.teamId === myTeam).sort((a, b) => b.ath.a.end - a.ath.a.end);
     scene.follow = mine[0] || null;
   }
+  // coach mode: your athlete is followed and outlined; you can call out a couple of times (opts.coach)
+  const coachR = mode === 'coach' ? race.runners.find((r) => r.ath.id === opts.coach?.id) || null : null;
+  if (coachR) { scene.follow = coachR; scene.highlightTeam = coachR.teamId; }
   const state = { cam: mode === 'watch' ? 'dir' : null, camT: 0, pickT: 0, spectating: mode === 'watch', speed: opts.speed || (mode === 'player' ? 2 : 4), paused: true, acc: 0, lastEv: 0, raf: 0, ended: false, autoSlowed: false, boardT: 0, tab: 'ind', playerDoneShown: false };
   let lastFrame = performance.now();
 
@@ -165,7 +168,8 @@ export function runRace(app, opts) {
     if (b.dataset.t) { state.tab = b.dataset.t; $$('.board .tabs button', root).forEach((x) => x.classList.toggle('on', x === b)); state.boardT = 0; }
     if (b.dataset.order) {
       const r = race.runners.find((x) => x.ath.id === b.dataset.rid);
-      if (r) r.order = { type: b.dataset.order, until: race.t + 75 };
+      if (mode === 'coach') opts.coach?.call?.(b.dataset.order); // the coach module decides whether they listen
+      else if (r) r.order = { type: b.dataset.order, until: race.t + 75 };
       state.boardT = 0;
     }
     const tr = e.target.closest('.trow');
@@ -307,7 +311,7 @@ export function runRace(app, opts) {
       ${race.forecast ? forecastBlock(race) : ''}
       ${courseNote(race)}
       ${mode === 'player' && race.cfg.raceDay ? briefing(race) : mode === 'player' && race.watch && race.player ? watchBrief(race) : ''}
-      ${mode === 'player' ? keysHelp() + assistPicker(assist) : mode === 'manager' ? '<p>Watch your seven. Tap a name to follow them. <b>Push</b> asks for more for the next 75 seconds, <b>Settle</b> asks them to ease off and save it.</p>' : ''}
+      ${mode === 'player' ? keysHelp() + assistPicker(assist) : mode === 'manager' ? '<p>Watch your seven. Tap a name to follow them. <b>Push</b> asks for more for the next 75 seconds, <b>Settle</b> asks them to ease off and save it.</p>' : mode === 'coach' ? `<p>${esc(opts.coach?.intro || '')}</p>` : ''}
       ${gfxPicker(scene.gfx)}${sound.panel()}
       <div class="btn-row"><button class="btn go" data-o="go">To the line</button>${mode !== 'player' ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`);
     intro.onclick = (e) => {
@@ -334,7 +338,7 @@ export function runRace(app, opts) {
     if (state.ended) return;
     state.ended = true;
     cleanup();
-    showResults(app, race, { mode, myTeam, onContinue: opts.onDone, continueLabel: opts.continueLabel });
+    showResults(app, race, { mode, myTeam, focusId: coachR?.ath.id, onContinue: opts.onDone, continueLabel: opts.continueLabel });
   }
   function cleanup() {
     cancelAnimationFrame(state.raf);
@@ -401,7 +405,7 @@ export function runRace(app, opts) {
       state.boardT = 0.25;
       board();
       if (el.wx) wxChip();
-      if (mode === 'manager') teamList();
+      if (mode === 'manager' || mode === 'coach') teamList();
       if (state.spectating) spectateHud();
       drawProfile(el.prof, { track: race.track, race, focus, highlightTeam: myTeam, labels: el.prof.clientWidth > 420 });
       if (el.mini.offsetParent) drawMap(el.mini, race.course, { race, highlightTeam: myTeam });
@@ -507,12 +511,27 @@ export function runRace(app, opts) {
   }
   function teamList() {
     const tl = $('#team-list', root); if (!tl) return;
-    const mine = race.order.filter((r) => r.teamId === myTeam);
+    const mine = coachR ? [coachR] : race.order.filter((r) => r.teamId === myTeam);
+    const left = coachR ? opts.coach.left() : 1;
+    if (coachR) { const cl = $('#calls-left', root); if (cl) cl.textContent = left ? `${left} call${left > 1 ? 's' : ''} left` : 'no calls left'; }
+    // update rows in place when the same runners are listed, so a button isn't replaced mid-tap
+    const rows = [...tl.children];
+    if (rows.length === mine.length && mine.every((r, k) => rows[k].dataset.rid === r.ath.id && !r.done && !rows[k].querySelector('small'))) {
+      mine.forEach((r, k) => {
+        const row = rows[k], o = r.order && race.t < r.order.until ? r.order.type : '';
+        row.classList.toggle('on', scene.follow === r);
+        row.querySelector('.p').textContent = race.order.indexOf(r) + 1;
+        row.querySelector('.tk i').style.width = `${(r.w / r.ph.dprime) * 100}%`;
+        for (const bt of row.querySelectorAll('[data-order]')) { bt.classList.toggle('on', o === bt.dataset.order); bt.disabled = !left; }
+      });
+      return;
+    }
     tl.innerHTML = mine.map((r) => {
       const i = race.order.indexOf(r);
       const o = r.order && race.t < r.order.until ? r.order.type : '';
+      const dis = left ? '' : ' disabled';
       return `<div class="trow ${scene.follow === r ? 'on' : ''}" data-rid="${r.ath.id}"><span class="p">${r.done ? r.place : i + 1}</span><span class="nm">${esc(shortName(r.ath))}</span><span class="tk"><i style="width:${(r.w / r.ph.dprime) * 100}%"></i></span>
-        <span class="ob">${r.done ? `<small>${fmtTime(r.time)}</small>` : `<button data-order="push" data-rid="${r.ath.id}" class="${o === 'push' ? 'on' : ''}">Push</button><button data-order="settle" data-rid="${r.ath.id}" class="${o === 'settle' ? 'on' : ''}">Settle</button>`}</span></div>`;
+        <span class="ob">${r.done ? `<small>${fmtTime(r.time)}</small>` : `<button data-order="push" data-rid="${r.ath.id}" class="${o === 'push' ? 'on' : ''}"${dis}>Push</button><button data-order="settle" data-rid="${r.ath.id}" class="${o === 'settle' ? 'on' : ''}"${dis}>Settle</button>`}</span></div>`;
     }).join('');
   }
 

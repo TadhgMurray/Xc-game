@@ -12,7 +12,7 @@ import { rateRace, rate, usualDay } from '../sim/rating.js';
 const KEY = 'harrier.records';
 const TOP = 10;
 const TOP_RATED = 25; // the all-time list by rating, across every course and track
-const MODE_LABEL = { quick: 'Quick race', career: 'Career', manager: 'Team manager' };
+const MODE_LABEL = { quick: 'Quick race', career: 'Career', manager: 'Team manager', coach: 'Coach' };
 export const modeLabel = (m) => MODE_LABEL[m] || '';
 const TIER_LABEL = { hs: 'High school', college: 'College', pro: 'Pro' };
 // career meets that are championships (cross country and track)
@@ -127,7 +127,7 @@ export const distText = (D, track) => (track ? eventName(D) : xcDist(Math.round(
 const isoDate = (d) => { const x = d instanceof Date ? d : new Date(); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 
 function contextOf(race, mode, opts) {
-  const m = mode === 'manager' ? 'manager' : race.cfg?.raceDay ? 'quick' : 'career';
+  const m = mode === 'manager' ? 'manager' : mode === 'coach' ? 'coach' : race.cfg?.raceDay ? 'quick' : 'career';
   let season = '', career = null;
   if (m === 'career') {
     career = opts.career !== undefined ? opts.career : store.get('harrier.career');
@@ -153,7 +153,7 @@ export function recordRace(race, { mode, myTeam = null, now = new Date(), ...opt
   if (venue.startsWith('v:')) book.venues[venue] = { name: race.course.name, place: race.course.place || '', track: trk };
   const ctx = contextOf(race, mode, opts);
   const date = isoDate(now);
-  const mine = (r) => r.isPlayer || (ctx.m === 'manager' && myTeam && r.teamId === myTeam);
+  const mine = (r) => r.isPlayer || (ctx.m === 'manager' && myTeam && r.teamId === myTeam) || (ctx.m === 'coach' && r.ath.id === 'me');
   let rr = null; try { rr = race._ratings || (race._ratings = rateRace(race)); } catch (e) { console.warn('ratings', e); }
   const rtOf = (r) => rr?.by.get(r.ath.id) || null;
   const entry = (r, place) => ({ t: +r.time.toFixed(2), n: fullName(r.ath), tm: r.team?.name || '', d: date, m: ctx.m, mt: race.meetName || '', y: ctx.season, pl: place, me: mine(r) ? 1 : 0, ...(rtOf(r) ? { r: rtOf(r).pts } : {}) });
