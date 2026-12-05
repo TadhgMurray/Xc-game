@@ -9,6 +9,9 @@ import { REGIONS } from '../game/schedule.js';
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
 import * as T from '../game/track.js';
+import * as I from '../game/indoor.js';
+import { isRelayKey, relayLine } from '../game/careerRelay.js';
+import { evShort } from '../data/events.js';
 import { programById, conferenceOf, PHILOSOPHY, CULTURE, trainingMods, scholLabel } from '../game/programs.js';
 import { recruitingBoard, offseasonScreen, inboxHtml } from './recruiting.js';
 import { runRace } from './raceScreen.js';
@@ -670,10 +673,12 @@ export const fcMore = (fc, course) => (fc ? `<div class="mp-fc muted">${forecast
 function trackMeetHead(c, meet, en, going) {
   const course = T.venueCourse(meet);
   const done = going ? going.events.filter((ev) => going.done[ev]) : [];
-  const evs = going ? going.events : en.events;
+  const evs = (going ? going.events : en.events).filter((ev) => !isRelayKey(ev));
+  const relay = going ? going.relay : en.relay;
+  const rel = relay && !(going && going.done[relay.key]) ? ` Then the relays: you run ${relayLine(relay)}.` : '';
   const line = !evs.length ? (en.why === 'injured' || en.why === 'resting' ? (K.outThisWeek(c) === 'resting' ? `Resting your ${siteName(c.ath, c.ath.body?.modeSite)}: you will miss this one.` : 'Injured: you will miss this one.') : en.why === 'redshirt' ? 'Redshirt year: you sit out the championship meets.' : en.why === 'notinvited' ? 'Invitation only, and you are not on the list: a fast PR or a state medal gets you in.' : 'You did not qualify in your events for this meet.')
-    : going && done.length ? `${done.map((ev) => { const d = going.done[ev]; return `${eventName(ev)} done: ${d.place ? `${ordinal(d.place)} in ${markT(d.time)}` : 'DNS'}`; }).join('; ')}. Next: the ${eventName(T.nextEvent(c, meet))}.`
-      : evs.length > 1 ? `You're doubling: the ${evs.map(eventName).join(', then the ')}. The second race costs about 1%.` : `You race the ${eventName(evs[0])}${T.seasonEvents(c).length > 1 && !meet.double ? ' (no doubling at this meet)' : ''}.`;
+    : going && done.length ? `${done.map((ev) => { const d = going.done[ev]; return `${evShort(ev)} done: ${d.place ? `${ordinal(d.place)} in ${markT(d.time)}` : 'DNS'}`; }).join('; ')}. Next: ${isRelayKey(T.nextEvent(c, meet)) ? relayLine(relay) : `the ${eventName(T.nextEvent(c, meet))}`}.`
+      : (evs.length > 1 ? `You're doubling: the ${evs.map(eventName).join(', then the ')}. The second race costs about 1%.` : `You race the ${eventName(evs[0])}${T.seasonEvents(c).length > 1 && !meet.double ? ' (no doubling at this meet)' : ''}.`) + rel;
   return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)} · ${course.temp}°C, ${esc(course.weather)}${meet.champ ? ' · <span class="tag red">Championship</span>' : meet.big ? ' · <span class="tag">Invitational</span>' : ''}${meet.needs ? ' · <span class="tag">Qualifiers only</span>' : ''}</p>
     <p class="selline ${evs.length ? '' : 'out'}">${esc(line)}</p>`;
 }
@@ -692,9 +697,9 @@ function trackSchedPanel(c, e) {
   return `<div class="panel"><h3>Track schedule</h3><ul class="sched">${c.sched.filter((x) => x.type === 'meet').map((x) => {
     const res = c.results[c.season + ':' + x.meet.key];
     const sk = K.meetSkipped(c, x) && x.week <= e.week;
-    const rs = res ? (res.events?.length ? res.events.map((r) => (r.place ? `${ordinal(r.place)} ${eventName(r.ev).replace(' m', '')}${r.pr ? ' PR' : ''}` : WHY_TRACK[res.why] || 'DNS')).join('<br>') : WHY_TRACK[res.why] || 'DNS') : sk ? 'DNQ' : '';
+    const rs = res ? (res.events?.length ? res.events.map((r) => (r.place ? `${ordinal(r.place)} ${evShort(r.ev).replace(' m', '')}${r.pr ? ' PR' : ''}` : WHY_TRACK[res.why] || 'DNS')).join('<br>') : WHY_TRACK[res.why] || 'DNS') : sk ? 'DNQ' : '';
     const q = x.meet.qualify ? T.eventsFor(c).filter((ev) => c.qual[x.meet.key + ':' + ev]).map((ev) => eventName(ev).replace(' m', '')) : [];
-    return `<li class="${x.week === e.week ? 'now' : x.week < e.week ? 'done' : ''}"><span class="wk">W${x.week}</span><span class="t">${esc(x.meet.name)}<small>${esc(T.venueName(x.meet))}${x.meet.needs ? ' · qualifiers' : ''}${x.meet.double ? ' · doubles' : ''}${q.length ? ` · <b>Q ${esc(q.join(', '))}</b>` : ''}</small></span><span class="rs">${rs}</span></li>`;
+    return `<li class="${x.week === e.week ? 'now' : x.week < e.week ? 'done' : ''}"><span class="wk">W${x.week}</span><span class="t">${esc(x.meet.name)}<small>${esc(T.venueName(x.meet))}${x.meet.needs ? ' · qualifiers' : ''}${x.meet.double ? ' · doubles' : ''}${x.meet.relays?.length ? ` · ${esc(x.meet.relays.map(evShort).join(', '))}` : ''}${q.length ? ` · <b>Q ${esc(q.join(', '))}</b>` : ''}</small></span><span class="rs">${rs}</span></li>`;
   }).join('')}</ul></div>`;
 }
 
@@ -706,21 +711,21 @@ function trackRecordsPanel(c, { all = false } = {}) {
   const lvl = { hs: 'HS', college: 'College', pro: 'Pro' };
   return `<div class="panel"><h3>Track records</h3>
     ${rows.length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>Event</th><th class="r">PR</th>${all ? '<th class="r">Races</th>' : '<th class="r">Season best</th>'}<th>Set at</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(eventName(r.ev))}</td><td class="r"><b>${r.pr ? markT(r.pr.time) : '—'}</b></td><td class="r">${all ? r.n : r.sb ? markT(r.sb) : '—'}</td><td>${r.pr ? `<small>${esc(r.pr.meet)}, ${lvl[r.pr.tier] || ''} S${r.pr.s}</small>` : '<small class="muted">no race yet</small>'}</td></tr>`).join('')}</tbody></table></div>` : ''}
-    ${hist.length ? `<details class="roster-peek" ${all ? 'open' : ''}><summary>Track results (${hist.length})</summary><ul class="sched">${hist.slice(all ? 0 : -8).reverse().map((h) => `<li><span class="wk">S${h.s}</span><span class="t">${esc(h.meet)}<small>${esc(eventName(h.event))} · ${esc(h.venue || '')}</small></span><span class="rs">${ordinal(h.place)} · ${markT(h.time)}${h.pr ? ' <span class="tag green">PR</span>' : ''}</span></li>`).join('')}</ul></details>` : ''}
+    ${hist.length ? `<details class="roster-peek" ${all ? 'open' : ''}><summary>Track results (${hist.length})</summary><ul class="sched">${hist.slice(all ? 0 : -8).reverse().map((h) => `<li><span class="wk">S${h.s}</span><span class="t">${esc(h.meet)}<small>${esc(eventName(h.event))} · ${esc(h.venue || '')}</small></span><span class="rs">${ordinal(h.place)} · ${markT(h.time)}${h.pr ? ' <span class="tag green">PR</span>' : ''}${h.relay && h.split ? `<br><small>leg ${markT(h.split)}</small>` : ''}</span></li>`).join('')}</ul></details>` : ''}
   </div>`;
 }
 
 function trackTable(rows) {
   return `<div class="tbl-wrap"><table class="res"><thead><tr><th class="opt">Wk</th><th>Meet</th><th>Event</th><th class="r">Place</th><th class="r">Time</th><th class="r opt">Form</th></tr></thead><tbody>
-    ${rows.map((h) => `<tr><td class="opt">${h.week}</td><td>${esc(h.meet)}<br><small class="muted">${esc(h.venue || '')}</small></td><td class="nw">${esc(eventName(h.event))}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : WHY_TRACK[h.why] || 'DNS'}</td><td class="r">${h.time ? `${markT(h.time)}${h.pr ? ' <span class="tag green">PR</span>' : h.sb ? ' <span class="tag">SB</span>' : ''}` : '—'}</td><td class="r opt">${h.form != null ? sgn(h.form) : '—'}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No races this season.</td></tr>'}
+    ${rows.map((h) => `<tr><td class="opt">${h.week}</td><td>${esc(h.meet)}<br><small class="muted">${esc(h.venue || '')}</small></td><td class="nw">${esc(eventName(h.event))}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : WHY_TRACK[h.why] || 'DNS'}</td><td class="r">${h.time ? `${markT(h.time)}${h.pr ? ' <span class="tag green">PR</span>' : h.sb ? ' <span class="tag">SB</span>' : ''}${h.relay && h.split ? `<br><small class="muted">your leg ${markT(h.split)}</small>` : ''}` : '—'}</td><td class="r opt">${h.form != null ? sgn(h.form) : '—'}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No races this season.</td></tr>'}
   </tbody></table></div>`;
 }
 
 // what the indoor season holds, for the event picker
 function indoorLead(c) {
-  if (c.tier === 'hs') return `Winter track on 200 m indoor ovals: a fieldhouse opener, ${c.region === 'Northeast' ? 'the high school mile at the Millrose Games in the Armory' : 'an indoor invitational'}, league, the state indoor meet, then New Balance Nationals Indoor in Boston. Mile and two mile.`;
-  if (c.tier === 'college') return 'Two weeks off, then 200 m indoor tracks: an opener, the Tyson Invitational at Arkansas, the Valentine Invitational on BU\'s fast banked track, conference, then the NCAA Indoor Championships at Fayetteville for the top 16 in each event. Mile, 3000 and 5000.';
-  return 'Optional indoor meets before the outdoor season: the New Balance Indoor Grand Prix and the Millrose Games, the Valentine Invitational at BU, then the US Indoor Championships, where the top two make the team for the World Indoors.';
+  if (c.tier === 'hs') return `Winter track on 200 m indoor ovals: a fieldhouse opener, ${c.region === 'Northeast' ? 'the high school mile at the Millrose Games in the Armory' : 'an indoor invitational'}, league, the state indoor meet, then New Balance Nationals Indoor in Boston. Pick from the 800, 1000, mile and two mile: meets near home run the 1600 and 3200 instead, and nationals the 800, mile and two mile.`;
+  if (c.tier === 'college') return 'Two weeks off, then 200 m indoor tracks: an opener, the Tyson Invitational at Arkansas, the Valentine Invitational on BU\'s fast banked track, conference, then the NCAA Indoor Championships at Fayetteville for the top 16 in each event. The 800, mile, 3000 and 5000.';
+  return 'Optional indoor meets before the outdoor season: the New Balance Indoor Grand Prix and the Millrose Games, the Valentine Invitational at BU, then the US Indoor Championships, where the top two make the team for the World Indoors. The mile (a 1500 at the US championships) and the 3000.';
 }
 
 // Pick one event, or two to double. Before the season (a page) or during it (a modal).
@@ -732,7 +737,8 @@ function eventPicker(app, c, { modal = false, onDone, indoor = T.isIndoorSeason(
   const stdName = (indoor ? { hs: 'state indoor standard', college: 'NCAA Indoor standard', pro: 'national-class mark' } : { hs: 'state standard', college: 'NCAA First Round standard', pro: 'national-class mark' })[c.tier];
   const body = () => `
     <p>Pick your main event, and a second one if you want to double. ${c.tier === 'hs' ? 'High schoolers can double at most meets, but the big invitational and nationals are one event.' : c.tier === 'college' ? 'Doubles are allowed at the opener, conference and the NCAA rounds; the relays meets are one event.' : 'Pros run one event per meet.'}</p>
-    <div class="plan-grid">${outlook.map((o) => { const i = pick.indexOf(o.ev); return `<button class="plan ${i >= 0 ? 'on' : ''}" data-ev="${o.ev}"><b>${esc(eventName(o.ev))}${i === 0 ? ' · main' : i === 1 ? ' · double' : ''}</b><span>Time trial today: ${markT(o.t)}<br>${o.ratio <= 1 ? 'Under' : `${((o.ratio - 1) * 100).toFixed(1)}% off`} the ${stdName} (${markT(o.std)})${o.ev === best ? '<br><b style="font:inherit;color:var(--turf)">Coach\'s pick: your best event</b>' : ''}${T.eventNote(c, o.ev) ? `<br><small>${esc(T.eventNote(c, o.ev))}</small>` : ''}</span></button>`; }).join('')}</div>
+    <div class="plan-grid">${outlook.map((o) => { const i = pick.indexOf(o.ev); return `<button class="plan ${i >= 0 ? 'on' : ''}" data-ev="${o.ev}"><b>${esc(eventName(o.ev))}${i === 0 ? ' · main' : i === 1 ? ' · double' : ''}</b><span>Time trial today: ${markT(o.t)}<br>${o.ratio <= 1 ? 'Under' : `${((o.ratio - 1) * 100).toFixed(1)}% off`} the ${stdName} (${markT(o.std)})${o.ev === best ? '<br><b style="font:inherit;color:var(--turf)">Coach\'s pick: your best event</b>' : ''}${T.eventNote(c, o.ev, indoor) ? `<br><small>${esc(T.eventNote(c, o.ev, indoor))}</small>` : ''}</span></button>`; }).join('')}</div>
+    ${indoor && I.relaysLine(c) ? `<p class="muted" style="font-size:14px;margin:0">${esc(I.relaysLine(c))}</p>` : ''}
     <p class="muted" style="font-size:14px">Tap a chosen event to drop it; the first one you pick is your main event. Time trials are run alone on a calm day: races are faster, with a pack to sit in and race-day form.</p>`;
   const done = () => { if (!modal) (indoor ? T.startIndoor : T.startTrack)(c, pick); else { T.setEvents(c, pick); K.saveCareer(c); } onDone?.(); };
   if (modal) {
@@ -789,15 +795,17 @@ function trackMeet(app, c, meet, live) {
     if (ev == null) return finish();
     const cur = T.meetInProgress(c, meet);
     const nx = cur.events[cur.events.indexOf(ev) + 1];
-    const race = K.applyRaceHurt(c, T.buildTrackRace(c, meet, ev));
+    const relay = isRelayKey(ev);
+    const race = relay ? T.buildTrackRace(c, meet, ev) : K.applyRaceHurt(c, T.buildTrackRace(c, meet, ev));
     const hurt = c.raceHurt;
-    const label = nx ? `On to the ${eventName(nx)}` : 'Back to training';
+    const label = nx ? (isRelayKey(nx) ? `On to the ${evShort(nx)}` : `On to the ${eventName(nx)}`) : 'Back to training';
     const after = () => {
       const out = T.recordTrackRace(c, race, meet, ev);
       const P = race.runners.find((x) => x.ath.id === 'me');
-      if (P?.time) lines.push({ t: `${eventName(ev)}: ${ordinal(P.place)} of ${race.runners.length} in ${markT(P.time)}.`, k: P.place <= 3 || out.pr ? 'good' : '' });
-      if (P?.time && hurt) lines.push({ t: `Racing on ${hurt.why.join(' and ')} cost you about ${K.formSeconds(hurt.pen, race.D, c.sex, c.tier)} s.`, k: 'bad' });
-      lines.push(...out.lines.map((t) => ({ t, k: /^PR|^Season best|^You beat/.test(t) ? 'good' : /^Race-day form/.test(t) ? (out.form?.sec >= 0 ? 'good' : 'bad') : '' })));
+      if (P?.time && !relay) lines.push({ t: `${eventName(ev)}: ${ordinal(P.place)} of ${race.runners.length} in ${markT(P.time)}.`, k: P.place <= 3 || out.pr ? 'good' : '' });
+      if (relay && hurt) lines.push({ t: `Racing on ${hurt.why.join(' and ')} slowed your leg by about ${(hurt.pen * 100).toFixed(1)}%.`, k: 'bad' });
+      if (P?.time && hurt && !relay) lines.push({ t: `Racing on ${hurt.why.join(' and ')} cost you about ${K.formSeconds(hurt.pen, race.D, c.sex, c.tier)} s.`, k: 'bad' });
+      lines.push(...out.lines.map((t) => ({ t, k: /^PR|^Season best|^You beat|fastest split on that leg/.test(t) ? 'good' : /^Race-day form/.test(t) ? (out.form?.sec >= 0 ? 'good' : 'bad') : '' })));
       if (T.nextEvent(c, meet) != null) return between();
       finish();
     };
@@ -810,9 +818,11 @@ function trackMeet(app, c, meet, live) {
   };
   // between the two races of a double
   const between = () => {
-    const ev = T.nextEvent(c, meet);
+    const ev = T.nextEvent(c, meet), cur = T.meetInProgress(c, meet);
+    const head = isRelayKey(ev) ? `Next: the ${evShort(ev)}` : `Next: the ${eventName(ev)}`;
+    const lead = isRelayKey(ev) ? `The relays close the meet. You run ${relayLine(cur?.relay)} for ${c.team.name}; your teammates run the other legs. Your race earlier costs about 1%.` : 'The second race of your double. Tired legs cost about 1%, so plan to be patient.';
     app.page(`
-      <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">${esc(meet.name)}</span></div><h2>Next: the ${esc(eventName(ev))}</h2><p class="lead">The second race of your double. Tired legs cost about 1%, so plan to be patient.</p></div></div>
+      <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">${esc(meet.name)}</span></div><h2>${esc(head)}</h2><p class="lead">${esc(lead)}</p></div></div>
       <div class="page"><div class="page-in" style="display:grid;gap:18px">
         <div class="panel"><h3>So far</h3><div class="log">${lines.map((l) => `<p class="${l.k || ''}">${esc(l.t)}</p>`).join('')}</div></div>
         <div class="btn-row"><button class="btn go" data-x="race" style="font-size:20px">Race it</button><button class="btn" data-x="sim">Simulate it</button></div>

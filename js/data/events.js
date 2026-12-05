@@ -11,6 +11,7 @@ export const MILE = 1609, TWO_MILE = 3219, SC2000 = 2001, SC3000 = 3001;
 // fourth, and none on the part-lap from the start).
 export const EVENTS = {
   800: { name: '800 m', short: '800 m', m: 800 },
+  1000: { name: '1000 m', short: '1000 m', m: 1000 }, // an indoor event: five laps of a 200 m oval
   1500: { name: '1500 m', short: '1500 m', m: 1500 },
   1600: { name: '1600 m', short: '1600 m', m: 1600 },
   [MILE]: { name: 'Mile', short: 'Mile', m: 1609.344 },
@@ -25,14 +26,17 @@ export const EVENTS = {
 
 export const evMetres = (ev) => EVENTS[ev]?.m ?? +ev;
 export const isSteeple = (ev) => !!EVENTS[ev]?.steeple;
-export const evShort = (ev) => EVENTS[ev]?.short ?? String(ev);
+// relays in a career's results (the race engine's own table is in sim/relay.js): [name, short]
+export const RELAY_NAMES = { dmr: ['Distance medley relay', 'DMR'], '4x800': ['4×800 m relay', '4×800'], '4x400': ['4×400 m relay', '4×400'], '4x1600': ['4×1600 m relay', '4×1600'] };
+export const evShort = (ev) => EVENTS[ev]?.short ?? RELAY_NAMES[ev]?.[1] ?? String(ev);
 // barrier heights: 914 mm for men, 762 mm for women (and for the 2000 m girls' race)
 export const barrierHeight = (sex) => (sex === 'F' ? 0.762 : 0.914);
 
 // When a meet doesn't hold your event, the nearest one it does: a 1600 runner runs the
 // mile at nationals, a steepler runs the 3200 at a meet without a steeple.
 export const NEAREST = {
-  800: [],
+  800: [1000],
+  1000: [800, MILE, 1600, 1500],
   1500: [MILE, 1600],
   1600: [MILE, 1500],
   [MILE]: [1500, 1600],

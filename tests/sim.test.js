@@ -121,6 +121,8 @@ await import('./relay.test.js');
 await import('./rating.test.js');
 // the winter indoor season: 200 m ovals, venues, relays on six lanes, the career season
 await import('./indoor.test.js');
+// the indoor 1000 m, the career's indoor event lists, and relay legs at indoor championships
+await import('./indoorEvents.test.js');
 // course data and calibration of the newer courses; race-day weather
 await import('./courses.test.js');
 await import('./weather.test.js');

@@ -294,8 +294,10 @@ export const equivEvent = (D, track) => (track ? Math.round(D) : D >= 7500 ? 100
 const STEEPLE_K = { M: 1.069, F: 1.058 };
 // The 800 is run in lanes, with a fast first lap and a fade: the same field runs it slower
 // than the even-effort model says, so an 800 time is scaled before it is rated (measured
-// in the engine against the same fields' 1500 m ratings).
+// in the engine against the same fields' 1500 m ratings). The indoor 1000 is raced the same
+// way, and scaled the same way (measured against the same fields' 800 and mile ratings).
 const K800 = { M: 1.085, F: 1.048 };
+const K1000 = { M: 1.054, F: 1.028 };
 export function rate(time, { course, D, sex = 'M', day = undefined, ev: evCode = undefined } = {}) {
   if (typeof course === 'string') course = courseById(course);
   if (!course || !(time > 0) || !isFinite(time) || !(D > 0)) return null;
@@ -304,8 +306,8 @@ export function rate(time, { course, D, sex = 'M', day = undefined, ev: evCode =
     const K = STEEPLE_K[sex === 'F' ? 'F' : 'M'], r = rate(time / K, { course, D: evMetres(sc), sex, day, ev: 0 });
     return r && { ...r, flat: +(r.flat * K).toFixed(1), ev: sc };
   }
-  if (course.track && Math.round(D) === 800 && evCode !== 0) {
-    const K = K800[sex === 'F' ? 'F' : 'M'], r = rate(time / K, { course, D, sex, day, ev: 0 });
+  if (course.track && (Math.round(D) === 800 || Math.round(D) === 1000) && evCode !== 0) {
+    const K = (Math.round(D) === 800 ? K800 : K1000)[sex === 'F' ? 'F' : 'M'], r = rate(time / K, { course, D, sex, day, ev: 0 });
     return r && { ...r, flat: +(r.flat * K).toFixed(1) };
   }
   const p = profile(course, D), t = table(p, course, day === undefined ? usualDay(course) : day);

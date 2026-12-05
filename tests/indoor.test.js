@@ -107,7 +107,7 @@ test('indoor: relays on six lanes', () => {
   assert.equal(lanesToOn('4x400', courseById('hayward')), 515.6, 'outdoors unchanged');
   assert.equal(relayTeamCount('4x400', 'champ', arm), 6);
   assert.equal(relayTeamCount('4x400', 'champ', courseById('hayward')), 8);
-  assert.deepEqual(relayEventsFor('college', arm), ['4x400', 'dmr']);
+  assert.deepEqual(relayEventsFor('college', arm), ['4x400', '4x800', 'dmr']);
   const r = makeRelayRace({ course: arm, divKey: 'colM', relay: '4x400', nTeams: 6, level: BASE_LEVEL.college + 6, seed: 2 });
   const G = r.geo();
   assert.equal(G.lanes, 6);
@@ -179,11 +179,12 @@ test('indoor: a high school winter season, then outdoors', () => {
   assert.equal(st, 'season-end');
   assert.ok(raced >= 3);
   const rows = K.seasonSummary(c);
-  assert.ok(rows.length >= raced && rows.every((h) => h.track && h.indoor && [MILE, TWO_MILE].includes(h.event)), 'the summary is the indoor season');
+  assert.ok(rows.length >= raced && rows.every((h) => h.track && h.indoor && (h.relay ? ['4x800', 'dmr'].includes(h.event) : [MILE, TWO_MILE, 1600, 3200].includes(h.event))), 'the summary is the indoor season');
+  assert.ok(rows.filter((h) => ['iopen', 'iconf', 'istate'].includes(h.key) && !h.relay).every((h) => [1600, 3200].includes(h.event)), 'meets near home run the 1600 and 3200');
   assert.ok(rows.filter((h) => h.key === 'imillrose').every((h) => h.event === MILE), 'Millrose is a mile');
-  for (const h of rows) if (h.place) assert.ok(h.time > 230 && h.time < 760, JSON.stringify(h));
-  const sb = T.seasonBest(c, MILE);
-  assert.ok(sb && sb.indoor && c.track.prs[MILE]);
+  for (const h of rows) if (h.place && !h.relay) assert.ok(h.time > 230 && h.time < 760, JSON.stringify(h));
+  const sb = T.seasonBest(c, MILE) || T.seasonBest(c, 1600); // the 1600 near home, the mile at nationals
+  assert.ok(sb && sb.indoor && c.track.prs[sb.event]);
   // then the outdoor season, with its own events and season bests
   assert.ok(T.canStartTrack(c));
   assert.ok(T.startTrack(c, [1600]));
@@ -195,7 +196,7 @@ test('indoor: a high school winter season, then outdoors', () => {
   play(c);
   assert.equal(K.endSeason(c), 'next');
   assert.equal(c.part, 'xc');
-  assert.ok(c.track.prs[MILE] && c.track.prs[1600], 'PRs from both seasons carry over');
+  assert.ok(c.track.prs[sb.event] && c.track.prs[1600], 'PRs from both seasons carry over');
 });
 
 test('indoor: college list and the pros\' events', () => {

@@ -31,8 +31,8 @@ export const RELAYS = {
 };
 export const RELAY_EVENTS = { hs: ['4x400', '4x800', '4x1600'], college: ['4x400', '4x800', 'dmr'], pro: ['4x400', '4x800', 'dmr'] };
 // indoors: high schools run the 4×800, DMR and 4×400 (as at New Balance Nationals); the
-// NCAA championships hold the DMR and the 4×400
-export const INDOOR_RELAY_EVENTS = { hs: ['4x400', '4x800', 'dmr'], college: ['4x400', 'dmr'], pro: ['4x400', '4x800', 'dmr'] };
+// NCAA championships hold the DMR and the 4×400, and conference meets often a 4×800 too
+export const INDOOR_RELAY_EVENTS = { hs: ['4x400', '4x800', 'dmr'], college: ['4x400', '4x800', 'dmr'], pro: ['4x400', '4x800', 'dmr'] };
 export const relayEventsFor = (tier, course) => (course?.indoor ? INDOOR_RELAY_EVENTS : RELAY_EVENTS)[tier];
 // how far a relay runs in lanes on this track: outdoors as RELAYS says, indoors the 4×400
 // alone, through three turns (a lap and a bend)

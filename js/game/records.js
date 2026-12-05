@@ -5,7 +5,7 @@
 
 import { store, fmtTime } from '../util.js';
 import { DIVISIONS, COURSES, TRACKS, TRACK_EVENTS, courseById, eventName, raceDistance, xcDist } from '../data/courses.js';
-import { INDOOR_EVENTS } from '../data/indoor.js';
+import { INDOOR_QUICK } from '../data/indoor.js';
 import { fullName } from '../sim/athlete.js';
 import { rateRace, rate, usualDay } from '../sim/rating.js';
 
@@ -246,7 +246,7 @@ export function distancesFor(venue, div, book = loadBook()) {
   const c = courseById(venue);
   const set = new Set();
   if (c && !c.track) set.add(raceDistance(c, div));
-  if (c?.track) { const tier = DIVISIONS[div].tier; for (const d of (c.indoor ? INDOOR_EVENTS : TRACK_EVENTS)[tier]) set.add(d); }
+  if (c?.track) { const tier = DIVISIONS[div].tier; for (const d of (c.indoor ? INDOOR_QUICK : TRACK_EVENTS)[tier]) set.add(d); }
   for (const k of Object.keys(book.marks)) { const [v, d, D] = k.split('|'); if (v === venue && d === div) set.add(+D); }
   return [...set].sort((a, b) => a - b);
 }

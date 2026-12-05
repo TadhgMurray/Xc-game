@@ -93,12 +93,15 @@ export function localIndoor(base, { name, place, banked = false } = {}) {
   return c;
 }
 
-// Indoor events by level. High school winter seasons run the mile and the two mile (the
-// 1600 and 3200 in some states); colleges the mile, 3000 and 5000 (the NCAA's events); the
-// professional circuit the mile, 3000 and 5000, with a two mile at some meets. A meet's
-// `offer` list maps your events onto the ones it actually holds (the US championships run
-// a 1500 and a 3000).
+// Indoor events by level, for the career's winter season (what you can pick; each meet's
+// `offer` list maps them onto what it actually holds, see game/indoor.js). High schoolers
+// pick the 800, the 1000, the mile (run as a 1600 where a meet holds that instead) and the
+// two mile (or 3200); colleges the 800, mile, 3000 and 5000; the professional circuit the
+// mile (a 1500 at the US championships) and the 3000. The 1000 m is an indoor event: five
+// laps of a 200 m oval from a waterfall start.
 export const MILE = 1609, TWO_MILE = 3219;
-export const INDOOR_EVENTS = { hs: [MILE, TWO_MILE], college: [MILE, 3000, 5000], pro: [MILE, 3000, 5000] };
+export const INDOOR_EVENTS = { hs: [800, 1000, MILE, TWO_MILE], college: [800, MILE, 3000, 5000], pro: [MILE, 3000] };
+// what quick race offers on an indoor track
+export const INDOOR_QUICK = { hs: [800, 1000, 1600, MILE, 3200, TWO_MILE], college: [800, 1000, MILE, 3000, 5000], pro: [800, 1000, 1500, MILE, 3000, 5000] };
 export const INDOOR_NAMES = { 1609: 'Mile', 3219: 'Two mile' };
 export const isIndoorCourse = (c) => !!c?.indoor;

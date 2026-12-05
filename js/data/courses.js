@@ -4,7 +4,7 @@
 // every race finishes in the same chute.
 
 import { INDOOR_TRACKS, INDOOR_NAMES } from './indoor.js';
-import { EVENTS } from './events.js';
+import { EVENTS, RELAY_NAMES } from './events.js';
 
 export const TERRAIN = {
   grass: { label: 'Grass', cost: 1.0, mudBase: 0.35 },
@@ -351,7 +351,7 @@ export function xcDist(D) {
   if (Math.abs(mi - r) < 0.001) return `${r} mi`;
   return `${(D / 1000).toFixed(2)} km`;
 }
-export const eventName = (d) => EVENTS[d]?.name || INDOOR_NAMES[d] || `${d} m`;
+export const eventName = (d) => EVENTS[d]?.name || INDOOR_NAMES[d] || RELAY_NAMES[d]?.[0] || `${d} m`;
 
 // The stadiums. stands: [p0, p1, depth, height, kind] in lap metres (0 is the finish, at the
 // end of the home straight, 315.6–400; turn one 0–115.6, back straight 115.6–200, turn two

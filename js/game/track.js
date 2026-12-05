@@ -23,6 +23,7 @@ import * as K from './career.js';
 import { ratingOf, ratingLines } from './bests.js';
 import * as I from './indoor.js';
 import { localIndoor } from '../data/indoor.js';
+import * as CR from './careerRelay.js';
 
 export { eventName };
 export const fmtMark = (t) => fmtTime(t, 2);
@@ -114,7 +115,8 @@ export function eventOutlook(c, ath = c.ath, indoor = I.isIndoor(c)) {
   return eventsFor(c, indoor).map((ev) => { const t = estimate(c, ev, ath); return { ev, t, std: std(ev), ratio: t / std(ev) }; }).sort((a, b) => a.ratio - b.ratio);
 }
 // What a pick means over the season, in a line (or '')
-export function eventNote(c, ev) {
+export function eventNote(c, ev, indoor = I.isIndoor(c)) {
+  if (indoor) return I.meetEventsLine(c, ev);
   const nats = c.tier === 'hs' && (ev === 5000 || ev === SC2000) ? ' Only nationals holds it; until then you run the 3200.' : '';
   if (isSteeple(ev)) return `Hurdling ${Math.round(hurdling(c.ath))}/99: every steeple you run makes you smoother over the barriers and the water.${nats}`;
   if (nats) return nats.trim();
@@ -221,7 +223,9 @@ export function venueCourse(meet) {
   return { ...base, name: meet.venue.name, place: meet.venue.place || base.place, blurb: '', meets: '', stands: meet.local ? [[315.6, 400, 12, 5, 'bleach']] : (base.stands || []).slice(0, 1), theme: { ...base.theme, crowd: Math.min(0.7, base.theme?.crowd ?? 0.7) } };
 }
 export const venueName = (meet) => meet.venue?.name || courseById(meet.course)?.name || '';
-const fieldSize = (meet, ev) => (typeof meet.n === 'object' ? meet.n[ev] ?? 14 : ev === 800 ? Math.min(8, meet.n) : isSteeple(ev) ? Math.min(14, meet.n) : ev >= 10000 ? Math.min(24, Math.round(meet.n * 1.5)) : meet.n);
+const fieldSize0 = (meet, ev) => (typeof meet.n === 'object' ? meet.n[ev] ?? 14 : ev === 800 ? Math.min(8, meet.n) : isSteeple(ev) ? Math.min(14, meet.n) : ev >= 10000 ? Math.min(24, Math.round(meet.n * 1.5)) : meet.n);
+// indoors an 800 is one to a lane on six lanes, and a 1000 ten at most
+const fieldSize = (meet, ev) => (meet.indoor && ev === 800 ? Math.min(6, fieldSize0(meet, ev)) : meet.indoor && ev === 1000 ? Math.min(10, fieldSize0(meet, ev)) : fieldSize0(meet, ev));
 
 export function canStartTrack(c) { return (c.part !== 'track' || I.indoorDone(c)) && !c.phase && c.wi >= (c.sched?.length ?? 0); }
 // End of cross country, where there is one: the winter indoor season (see indoor.js)
@@ -256,16 +260,19 @@ export function trackEntry(c, meet, { injured = c.weekInjured ?? c.ath.injury > 
   if (injured) return { runs: false, why: c.weekOut === 'resting' ? 'resting' : 'injured', events: [] };
   if (c.tier === 'college' && c.redshirt && !meet.open) return { runs: false, why: 'redshirt', events: [] };
   if (meet.invite && !I.invited(c)) return { runs: false, why: 'notinvited', events: [] };
-  // your events as this meet holds them (qualifying goes by the event you chose)
+  // your events as this meet holds them (qualifying goes by the event you chose): an indoor
+  // meet's nearest event (a 1500 for a mile, a 1600 for a mile), or the nearest outdoors
   let evs = [...seasonEvents(c, t)];
-  if (meet.offer) evs = [...new Set(evs.map((ev) => I.offered(meet, ev)))]; // an indoor meet's nearest event (a 1500 for a mile)
   if (meet.needs) evs = evs.filter((ev) => c.qual[meet.needs + ':' + ev]);
   const offered = meetEvents(meet, c.sex), from = {};
   let run = [];
-  for (const ev of evs) { const x = runAs(ev, offered); if (x == null) continue; if (!from[x]) run.push(x); (from[x] ||= []).push(ev); }
+  for (const ev of evs) { const x = runAs(meet.offer ? I.offered(meet, ev) : ev, offered); if (x == null) continue; if (!from[x]) run.push(x); (from[x] ||= []).push(ev); }
   if (!meet.double) run = run.slice(0, 1);
   if (!run.length) return { runs: false, why: evs.length ? 'none' : 'dnq', events: [] };
-  return { runs: true, events: run.sort(evOrder), from, unattached: c.tier === 'college' && !!c.redshirt };
+  const unattached = c.tier === 'college' && !!c.redshirt;
+  // a relay to close the meet, if your school runs one and you're in its four (indoors)
+  const relay = unattached ? null : CR.pickRelay(c, meet, seasonEvents(c, t)[0]);
+  return { runs: true, events: run.sort(evOrder), from, unattached, relay };
 }
 
 export function meetInProgress(c, meet = K.current(c)?.meet) {
@@ -276,7 +283,7 @@ export function beginMeet(c, meet) {
   const t = ensureTrack(c);
   const en = trackEntry(c, meet);
   const rng = new RNG(c.seed + c.season * 1013 + c.wi * 37 + 11);
-  t.cur = { s: c.season, wi: c.wi, key: meet.key, events: en.events, from: en.from || null, why: en.why || null, unattached: !!en.unattached, done: {}, dayForm: dayFormRoll(rng, c.ath) + ((c.ath.morale ?? 0.6) - 0.6) * 0.01 };
+  t.cur = { s: c.season, wi: c.wi, key: meet.key, events: en.relay ? [...en.events, en.relay.key] : en.events, from: en.from || null, why: en.why || null, unattached: !!en.unattached, relay: en.relay || null, done: {}, dayForm: dayFormRoll(rng, c.ath) + ((c.ath.morale ?? 0.6) - 0.6) * 0.01 };
   return t.cur;
 }
 // the next race you have at this meet, or null when you're done (or not racing)
@@ -324,6 +331,7 @@ export function buildTrackRace(c, meet, ev) {
   const cur = meetInProgress(c, meet) || beginMeet(c, meet);
   const evs = cur.events.length ? cur.events : seasonEvents(c).slice(0, 1);
   ev = ev ?? evs.find((e) => !cur.done[e]) ?? evs[0];
+  if (CR.isRelayKey(ev) && cur.relay?.key === ev) return buildRelay(c, meet, cur);
   const runs = cur.events.includes(ev);
   const k = cur.events.indexOf(ev);
   const rng = new RNG(c.seed + c.season * 1009 + c.wi * 31 + 7 + ev);
@@ -362,6 +370,18 @@ export function buildTrackRace(c, meet, ev) {
   return new Race({ course: venueCourse(meet), divKey, distance: ev, entrants, teams, playerIds: runs ? [me.id] : [], scoring: scoringFor(tier), meetName: meet.name });
 }
 
+// Your school's relay at the end of the meet: you on your leg, after your own races (which
+// cost about 1%, as the second race of a double does), on your form, hurt or not.
+function buildRelay(c, meet, cur) {
+  const k = cur.events.indexOf(cur.relay.key), h = K.hurtPenalty(c);
+  const f = freshness(c.ath) - (k > 0 ? DOUBLE_COST : 0);
+  const form = f + cur.dayForm - (h?.pen || 0);
+  c.raceForm = { f, fit: c.ath.fitness, fat: c.ath.fatigue };
+  c.raceHurt = h ? { pen: h.pen, why: h.why, s: c.season, wi: c.wi } : null;
+  c.raceWhy = null;
+  return CR.buildCareerRelay(c, meet, cur.relay, { course: venueCourse(meet), divKey: K.divFor(c.tier, c.sex), seed: c.seed + c.season * 1019 + c.wi * 29 + 13, form });
+}
+
 // --- records -------------------------------------------------------------------------------
 export function seasonBest(c, ev, s = c.season, { before = Infinity, indoor = I.isIndoor(c) } = {}) {
   let best = null;
@@ -382,6 +402,7 @@ const WHY_LINE = {
 export function recordTrackRace(c, race, meet, ev) {
   const t = ensureTrack(c);
   const cur = meetInProgress(c, meet) || beginMeet(c, meet);
+  if (race.relay) return recordRelay(c, race, meet, cur);
   ev = ev ?? race.ev ?? race.D;
   const P = race.runners.find((r) => r.ath.id === 'me');
   const res = race.results();
@@ -440,6 +461,25 @@ export function recordTrackRace(c, race, meet, ev) {
   return out;
 }
 
+// A relay: the team's place and time and your split go in the history (and the season
+// summary), not in your PRs, season bests or qualifying.
+function recordRelay(c, race, meet, cur) {
+  const pick = cur.relay, key = pick.key;
+  const rr = CR.relayRecord(c, race, pick);
+  const wk = K.current(c)?.week ?? 0;
+  const entry = { s: c.season, tier: c.tier, year: c.year, week: wk, meet: meet.name, key: meet.key, course: meet.course, venue: venueName(meet), dist: rr.legDist || 0, event: key, relay: key, leg: pick.leg, track: true, ...(meet.indoor ? { indoor: true } : {}), of: rr.of || race.runners.length, win: rr.win ?? null, teamPlace: null, teams: 0, place: rr.place ?? null, time: rr.time ?? null, split: rr.split ?? null };
+  if (!rr.place) entry.why = 'injured';
+  else {
+    c.ath.fatigue = clamp(c.ath.fatigue + 0.04, 0, 1.6);
+    if (meet.champ && rr.place <= 3) c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: rr.place, label: rr.place === 1 ? `${meet.champ} champions, ${CR.relayName(key)}` : `${ordinal(rr.place)} in the ${CR.relayName(key)}, ${meet.name}` });
+    K.note(c, `${meet.name}, ${CR.relayShort(key)}: ${c.team.name} ${ordinal(rr.place)} of ${rr.of} in ${fmtMark(rr.time)}. Your leg: ${fmtMark(rr.split)}.`, rr.place <= 3 ? 'good' : '');
+  }
+  c.history.push(entry);
+  cur.done[key] = { place: entry.place, time: entry.time, of: entry.of, relay: true };
+  K.saveCareer(c);
+  return { lines: rr.lines, ev: key, relay: true };
+}
+
 // NCAA: the First Round takes the top 48 on each region's list, which a season best
 // under the standard gets you onto. Roughly where a time sits on that list (each 1.2%
 // slower is about 2.7 times further down):
@@ -471,14 +511,14 @@ export function finishTrackMeet(c, meet) {
   const out = { lines: [] };
   const wk = K.current(c)?.week ?? 0;
   if (!cur.events.length) {
-    const ev0 = seasonEvents(c, t)[0];
+    const ev0 = meet.offer ? I.offered(meet, seasonEvents(c, t)[0]) : seasonEvents(c, t)[0]; // as this meet holds it
     c.history.push({ s: c.season, tier: c.tier, year: c.year, week: wk, meet: meet.name, key: meet.key, course: meet.course, venue: venueName(meet), dist: ev0, event: ev0, track: true, ...(meet.indoor ? { indoor: true } : {}), place: null, why: cur.why || 'injured', of: 0 });
     out.lines.push(WHY_LINE[cur.why] || WHY_LINE.injured);
   }
   if (meet.qualify) {
     let any = false;
     const nextM = c.sched.find((x) => x.type === 'meet' && x.meet.needs === meet.key)?.meet;
-    for (const ev of cur.events) {
+    for (const ev of cur.events.filter((x) => !CR.isRelayKey(x))) {
       const d = cur.done[ev];
       const top = (typeof meet.qualify.top === 'object' ? meet.qualify.top[ev] : meet.qualify.top) ?? 3;
       const std = meet.qualify.std ? (meet.indoor ? I.INDOOR_STANDARDS : STANDARDS)[meet.qualify.std]?.[divKey]?.[ev] : null;
@@ -507,7 +547,7 @@ export function finishTrackMeet(c, meet) {
     if (meet.key === 'iconf' && !c.qual.ilist) out.lines.push('No season best under the NCAA Indoor standard: the indoor season ends at conference.');
   }
   // the meet's line on the schedule (and what college coaches read)
-  const raced = cur.events.map((ev) => ({ ev, ...cur.done[ev] })).filter((x) => x.place);
+  const raced = cur.events.filter((ev) => !CR.isRelayKey(ev)).map((ev) => ({ ev, ...cur.done[ev] })).filter((x) => x.place);
   const best = [...raced].sort((a, b) => a.place - b.place)[0];
   const row = best ? c.history.filter((h) => h.track && h.s === c.season && h.key === meet.key && h.event === best.ev).pop() : null;
   c.results[c.season + ':' + meet.key] = row ? { ...row, events: cur.events.map((ev) => ({ ev, ...cur.done[ev] })) } : { s: c.season, tier: c.tier, year: c.year, week: wk, meet: meet.name, key: meet.key, track: true, place: null, why: cur.why || 'injured', events: [] };
