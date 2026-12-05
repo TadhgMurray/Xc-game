@@ -594,7 +594,8 @@ export class Scene {
     const ppm = (this.ppm = this.basePpm * this.zoom);
     const dpm = (this.dpm = ppm * (this.course.track ? 0.3 : 0.42)); // a flatter look across a flat track
     const tgt = this.fixedS != null ? this.fixedS : f ? f.s + (W * 0.12) / ppm : 0;
-    const k = Math.min(1, dt * (Math.abs(tgt - this.camS) > 120 ? 30 : 5));
+    // the camera eases in race time, so at 16x it trails the runner by the same metres as at 1x
+    const k = 1 - Math.exp(-dt * (Math.abs(tgt - this.camS) > 120 ? 30 : 5) * Math.max(1, this.timeScale));
     this.camS += (tgt - this.camS) * k;
     const half = W / 2 / ppm;
     const s0 = this.camS - half - 4, s1 = this.camS + half + 4;
@@ -602,7 +603,7 @@ export class Scene {
     for (let s = s0; s <= s1; s += 4) { const e = track.elevAt(clamp(s, 0, track.D)); lo = Math.min(lo, e); hi = Math.max(hi, e); }
     const exT = clamp((H * 0.42) / ((hi - lo) * ppm + 1), 1.0, 2.6); // hills are exaggerated, so they read as hills
     this.ex += (exT - this.ex) * Math.min(1, dt * 2);
-    this.camElev += (track.elevAt(clamp(this.camS, 0, track.D)) - this.camElev) * Math.min(1, dt * 4);
+    this.camElev += (track.elevAt(clamp(this.camS, 0, track.D)) - this.camElev) * (1 - Math.exp(-dt * 4 * Math.max(1, this.timeScale)));
     const Hv = H - this.insetBottom;
     this.baseY = Hv * (this.course.track ? 0.9 : 0.84);
     this.horizonY = Hv * 0.37;

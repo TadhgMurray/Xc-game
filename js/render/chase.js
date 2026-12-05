@@ -136,7 +136,9 @@ export class ChaseView {
     const latT = clamp((f.vl ?? f.l) - hwF, -hwF, hwF);
     const jump = this.lastF !== f || this.cs == null || Math.abs(cs - this.cs) > 40;
     this.lastF = f; this.cs = cs;
-    if (jump) this.lat = latT; else this.lat += (latT - this.lat) * Math.min(1, dt * 3 * Math.min(sc.timeScale || 1, 4));
+    // smoothing runs in race time, so the camera keeps up at 8x or 32x just as it does at 1x
+    const ease = (rate) => 1 - Math.exp(-dt * rate * Math.max(1, sc.timeScale || 1));
+    if (jump) this.lat = latT; else this.lat += (latT - this.lat) * ease(3);
     const c = this.at(cs);
     const [cx, cy] = this.side(c, this.lat);
     const look = this.at(f.s + 12);
@@ -148,7 +150,12 @@ export class ChaseView {
     const yawT = toF + clamp(angDiff(toLook, toF), -0.22, 0.22);
     const pitchT = Math.atan2(camZ - lz, Math.hypot(lx - cx, ly - cy));
     if (jump || this.yaw == null) { this.yaw = yawT; this.pitch = pitchT; }
-    else { this.yaw += angDiff(yawT, this.yaw) * Math.min(1, dt * 5); this.pitch += (pitchT - this.pitch) * Math.min(1, dt * 4); }
+    else {
+      this.yaw += angDiff(yawT, this.yaw) * ease(5); this.pitch += (pitchT - this.pitch) * ease(4);
+      // never let the runner we follow swing out of shot on a bend
+      const off = angDiff(this.yaw, toF), lim = 0.24;
+      if (Math.abs(off) > lim) this.yaw = toF + Math.sign(off) * lim;
+    }
     this.cam = { x: cx, y: cy, z: camZ };
     return f;
   }
