@@ -488,3 +488,5 @@ table.res td.when { white-space: nowrap; font-size: 14px; }
 @media (hover: none) and (pointer: coarse) { .cbtn kbd { display: none; } }
 table.res td.nw { white-space: nowrap; }
 @media (max-width: 560px) { table.res td .tag { padding: 1px 4px; font-size: 10px; } }
+/* Phones: results tables a size smaller, so a time with its PR tag fits beside the event and place. */
+@media (max-width: 560px) { table.res { font-size: 14px; } table.res td small { font-size: 12px; } }
