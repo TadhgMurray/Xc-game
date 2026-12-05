@@ -14,16 +14,16 @@ Then open http://localhost:8080. Any static file server works (`python3 -m http.
 
 **Career.** Create a runner: name, look, school, talent and type (all-rounder, grinder, climber, kicker, mudder). Each week you choose a training focus and mileage, then race the meets on your schedule.
 - Fitness and fatigue follow an impulse-response model.
-- Injury risk rises when you train tired or jump your mileage.
+- **Niggles and injuries.** Six sites (Achilles, shin, knee, hamstring, foot, hip) build up niggles from mileage jumps, training tired, hills, speed work, spikes, hard or downhill courses and falls, and settle with easy weeks. The hub's Body panel shows each one and why. A niggle that flares asks you to rest, cross-train or train through it, and an injury only comes from a site that has already warned you. Injuries are real ones with realistic time out: shin splints, Achilles tendinopathy, plantar fasciitis, ITB syndrome, hamstring and hip flexor strains, ankle sprains from falls, and 6–10 week stress fractures when the load is high and you're worn down. Rehab is rest, cross-training or physio, which heals faster but costs money as a pro. Come back early and the risk of breaking down again is higher. Racing on a niggle, or in your first races back, costs a little speed, and the results say how much.
 - Championships qualify you for the next round: conference, state, regional, then nationals.
 - The weekly hub shows your race-day form for the plan you've chosen (fitness against fatigue, and what it's worth in seconds over the next race), with a 16-week form chart.
 - **Recruiting.** From sophomore year college coaches start watching, based on your big-meet results and your best course-adjusted 5K. Their letters, calls and offers arrive in an inbox. Offers show the scholarship (full, partial or none; Ivy League schools give no athletic scholarships, so they offer need-based aid instead), the coach and their training philosophy, the conference, the home course and where you'd sit on the roster. Strong juniors get early offers.
 - **Visits and signing day.** As a senior you get five official visits, where you see the exact roster you'd join and a coach may improve the offer. Commit, decommit, then sign on signing day. A weak career still gets walk-on tryouts.
-- **College.** Four seasons of eligibility at one of 66 real NCAA Division I programmes, with 8K and 10K races for men and 6K for women. The schedule runs from a home opener through the Four Lakes and Pre-Nationals invitationals to your conference championship, your NCAA region's regional and the NCAA meet. Teams qualify from regionals or through at-large bids from a moving national poll, and individuals can qualify alone.
+- **College.** Four seasons of eligibility at one of 66 real NCAA Division I programmes, with 8K and 10K races for men and 6K for women. The schedule runs from a home opener through the Four Lakes and Pre-Nationals invitationals to your conference championship, your NCAA region's regional and the NCAA meet. The NCAA championships move between LaVern Gibson in Terre Haute, Apalachee Regional Park in Tallahassee and the OSU course in Stillwater, and pre-nationals are run on that year's NCAA course. Teams qualify from regionals or through at-large bids from a moving national poll, and individuals can qualify alone.
 - **Programmes.** The schools, their colours, their 2026 conferences (Big Ten, Big 12, SEC, ACC, Big East, Ivy League, Big Sky, Pac-12, Mountain West and American) and their NCAA regions (Northeast, Mid-Atlantic, Southeast, South, Great Lakes, Midwest, South Central, Mountain and West) are real. Each school has a men's and a women's strength based on recent results, so NC State's women are a power and their men are good, and West Virginia, Utah and Oregon State have women's teams only. The programmes that live at altitude (Northern Arizona, BYU, Colorado, Air Force, New Mexico, Wyoming and others) give your endurance gains an altitude bonus. Coaches, their training philosophies and every athlete are invented. High school teams are fictional.
 - The coach picks the travelling seven on rating and form, so fitness decides whether you race the big meets. Your coach's philosophy changes your training, injury risk and morale. You can redshirt once, and with no scholarship you work a campus job.
 - **Transfer portal.** Between seasons, stay or enter the portal. Transferring changes your coach, teammates, conference and home meets.
-- After college, turn pro (or not) and race the senior circuit: Cinque Mulini, Edinburgh, Parliament Hill, national trials and the World Championships.
+- After college, turn pro (or not) and race the senior circuit: Cinque Mulini, Edinburgh, Parliament Hill, national trials and the World Championships, which rotate between Belgrade, Bathurst and Aarhus.
 - **Track season.** After every cross country season comes a winter break and a spring outdoor track season, on the same weekly training (with a *Track sessions* focus: race-pace reps, 200s and strides for speed and kick). Pick a main event and, if you like, a second one to double: 1600 m and 3200 m in high school, 1500 m, 5000 m and 10,000 m in college and as a pro. Each meet is raced live or simulated, one event after the other; the second race of a double costs about 1%. A save taken between the two races picks up where it left off. Track season is optional: you can skip straight to the off-season.
   - High school: a home opener, a local invitational, the big relays meet (Mt. SAC Relays at Hilmer Lodge Stadium, the Drake Relays, or Hayward Field), league, sectional, state, and Outdoor Nationals at Hayward. The top four at the sectional (or anyone under the state standard) go to state, and the top three at state (or under the nationals standard) go to nationals. Most meets allow a double; the relays meet and nationals are one event.
   - College: a home opener, the Mt. SAC Relays, the Drake Relays, the conference championships, the NCAA East or West First Round and the NCAA Outdoor Championships at Hayward. A season best under the First Round standard puts you on the regional list (the hub shows roughly where you rank), and the top 3 in a 1500 heat, 6 in a 5000 heat or 12 in the 10,000 at the First Round make the final. Top eight at the final is an All-American, and that helps a pro contract too.
@@ -44,35 +44,48 @@ Then open http://localhost:8080. Any static file server works (`python3 -m http.
 
 **Track.** Quick race has a second tab for the track: Hayward Field, Drake Stadium or Hilmer Lodge Stadium. High schoolers run the 1600 m and 3200 m, and college and pro runners run the 1500 m, 5000 m and 10,000 m. It's one runner per school or club and there's no team score. The 1500 starts on the waterfall line at the 100 m mark and the 5000 at the 200 m mark. After the break everyone cuts in to lane one, and a lane out costs you about 7 m a lap on the bends. The HUD counts laps, gives your last lap split and pace per lap, and the bell rings for the last lap.
 
-**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 13 courses.
+**Relays.** The track tab also has relays: the 4×400, 4×800 and distance medley (1200, 400, 800, 1600) for college and pro teams, and the 4×400, 4×800 and 4×1600 for high schools. Pick which leg you run, or watch. The 4×400 runs its first leg and the first bend of the second in lanes and the 4×800 its first bend; the stagger comes from the same bend geometry as the rest of the track. The next runner waits in the 20 m zone and judges when to go, so a good exchange costs a few hundredths and a bad one most of a second, and about one race in eight has a dropped baton. The results show every team's legs, with the fastest split on each leg starred. Simulated championship winners: college men 4×400 3:03, DMR 9:30; women 3:29 and 11:01; high school boys 4×800 7:50.
+
+**Sound.** The crowd, rain, wind and footsteps that change with the ground, plus the gun, the bell and the finish beep, all made in the browser with no audio files. The speaker button or M mutes it.
+
+**Records book.** Every race you finish in any mode goes in: course records and an all-time top 10 per course or stadium, division and distance, meet records, your personal bests, the real-world mark where it's known and your career's championship history. The results page says when you've set one.
+
+**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 17 courses.
 
 ## Courses
 
-Van Cortlandt Park · Mt. SAC (Walnut) · Franklin Park · Holmdel Park · Balboa Park · Glendoveer · LaVern Gibson (Terre Haute) · Thomas Zimmer (Madison) · Parliament Hill · Holyrood Park · Moesgaard (Aarhus 2019) · Mount Panorama (Bathurst 2023) · Cinque Mulini.
+Van Cortlandt Park · Mt. SAC (Walnut) · Franklin Park · Holmdel Park · Balboa Park · Glendoveer · LaVern Gibson (Terre Haute) · Thomas Zimmer (Madison) · Parliament Hill · Holyrood Park · Moesgaard (Aarhus 2019) · Mount Panorama (Bathurst 2023) · Cinque Mulini · Apalachee Regional Park (Tallahassee) · Greiner Family OSU Course (Stillwater) · Kentucky Horse Park (Lexington) · Friendship Park (Belgrade 2024).
 
-Each course has its own elevation profile, named sections, terrain, width, weather and obstacles: hay bales, the Moesgaard roof and water, and the Bathurst hay and water. Each also has its own scenery and the landmarks you'd know it by: the Van Cortlandt House beside the Flats, the stadiums at Mt. SAC and Franklin Park, the California Tower over Balboa Park, the London skyline from Parliament Hill, Arthur's Seat above Holyrood, the Moesgaard manor, the Mount Panorama pit buildings and the mills and church at San Vittore Olona. Landmarks keep their place on the map, so they come into view as the course turns towards them.
+Each course has its own elevation profile, named sections, terrain, width, weather and obstacles: hay bales, the Moesgaard roof and water, the Bathurst hay and water, and the Belgrade hay maze. Each also has its own scenery and the landmarks you'd know it by: the Van Cortlandt House beside the Flats, the stadiums at Mt. SAC and Franklin Park, the California Tower over Balboa Park, the London skyline from Parliament Hill, Arthur's Seat above Holyrood, the Moesgaard manor, the Mount Panorama pit buildings, the mills and church at San Vittore Olona, Boone Pickens Stadium beyond the Stillwater course, the Kentucky Horse Park barns and the Man o' War statue, and the Ušće towers over Friendship Park. Landmarks keep their place on the map, so they come into view as the course turns towards them.
 
-Nine courses are traced on real map data: Van Cortlandt Park, Mt. SAC, Franklin Park, Holmdel Park, Glendoveer, LaVern Gibson, Thomas Zimmer, Parliament Hill and Holyrood Park. Their maps follow the park paths, tracks and mown lanes in OpenStreetMap, or cross open grass where the race does. Their profiles are sampled every 20 m along the traced route from a terrain model and lightly smoothed. The US courses use USGS NED 10 m, and Parliament Hill and Holyrood use EU-DEM 25 m. Landmarks on these courses sit at their real positions. The route a race takes through a park is reconstructed from course descriptions and the mapped paths, so a meet's exact turns can differ. These courses carry a `source` field in `js/data/courses.js`. Balboa Park, Moesgaard, Mount Panorama and Cinque Mulini are still approximations built from public descriptions, because their race routes are laid out across open fields that the map doesn't show. Their layouts aren't surveyed, and their landmark positions are approximate.
+Eleven courses are traced on real map data: Van Cortlandt Park, Mt. SAC, Franklin Park, Holmdel Park, Glendoveer, LaVern Gibson, Thomas Zimmer, Parliament Hill, Holyrood Park, Apalachee Regional Park and the OSU course. Their maps follow the park paths, tracks and mown lanes in OpenStreetMap, or cross open grass where the race does. Their profiles are sampled every 20 m along the traced route from a terrain model and lightly smoothed. The US courses use USGS NED 10 m, and Parliament Hill and Holyrood use EU-DEM 25 m. Landmarks on these courses sit at their real positions. The route a race takes through a park is reconstructed from course descriptions and the mapped paths, so a meet's exact turns can differ. These courses carry a `source` field in `js/data/courses.js`. Balboa Park, Moesgaard, Mount Panorama, Cinque Mulini, Kentucky Horse Park and Friendship Park are still approximations built from public descriptions, because their race routes are laid out across open fields that the map doesn't show. Their layouts aren't surveyed, and their landmark positions are approximate. Kentucky Horse Park and Friendship Park take their heights from NED and EU-DEM along the approximate route, inside the park boundary from OpenStreetMap; Friendship Park's arch bridges are short paved rises, and its start and finish straights outside the lap aren't modelled.
 
-Course maps traced on OpenStreetMap data © OpenStreetMap contributors (ODbL). Elevation from the USGS National Elevation Dataset (10 m) and EU-DEM (25 m), served by OpenTopoData. The atlas shows each course's sources.
+Course maps traced on OpenStreetMap data © OpenStreetMap contributors (ODbL). Elevation from the USGS National Elevation Dataset (10 m) and EU-DEM (25 m), served by OpenTopoData. The Apalachee and Stillwater routes follow the course maps in the NCAA championship meet manuals, and section names come from those manuals and race coverage where known. The atlas shows each course's sources.
 
 ## Distances and times
 
-The distances are the real ones. High school races are 5K, except at Van Cortlandt Park, where they're 2.5 miles (4.02 km), and Mt. SAC, where the course is 2.93 miles. College men run 8K and college women 6K, NCAA nationals are 10K and 6K, and the pros run 10K, except at Parliament Hill, where the English National is 12K for men and 8K for women. Moesgaard and Bathurst use their championship distances: 10.24 km for Aarhus 2019 and 10 km for Bathurst 2023.
+The distances are the real ones. High school races are 5K, except at Van Cortlandt Park, where they're 2.5 miles (4.02 km), and Mt. SAC, where the course is 2.93 miles. College men run 8K and college women 6K, NCAA nationals are 10K and 6K, and the pros run 10K, except at Parliament Hill, where the English National is 12K for men and 8K for women. Moesgaard and Bathurst use their championship distances: 10.24 km for Aarhus 2019 and 10 km for Bathurst 2023. Belgrade is 10 km on the 2 km lap of the 2024 world championships, and the NCAA courses at Apalachee and Stillwater are 10K and 6K at nationals, like Terre Haute.
 
 Winning times are calibrated against real races. An average-strength field at a championship should land close to real results:
 
 | Race | Simulated winner, men / women |
 | --- | --- |
-| Van Cortlandt HS, 2.5 mi | 12:15 / 14:02 |
-| Mt. SAC HS, 2.93 mi | 14:27 / 16:32 |
-| LaVern Gibson, NCAA 8K / 6K (men run 10K at nationals: about 28:25) | 23:11 / 19:32 |
-| Aarhus 2019, 10.24 km | 31:36 / 35:57 |
-| Bathurst 2023, 10 km | 29:03 / 33:05 |
-| Track, college 1500 / 5000 / 10,000 | 3:35 / 13:35 / 27:52 · 4:11 / 15:34 / 31:55 |
-| Track, pro 1500 / 5000 / 10,000 | 3:31 / 13:27 / 27:37 · 4:03 / 15:15 / 31:31 |
+| Van Cortlandt HS, 2.5 mi | 12:16 / 14:01 |
+| Mt. SAC HS, 2.93 mi | 14:35 / 16:39 |
+| LaVern Gibson, college 8K / 6K (a regional-strength field) | 23:21 / 19:43 |
+| LaVern Gibson, NCAA final 10K / 6K | 29:02 / 19:21 |
+| Apalachee, NCAA final 10K / 6K | 29:08 / 19:28 |
+| Stillwater (OSU), NCAA final 10K / 6K | 29:04 / 19:38 |
+| Aarhus 2019, 10.24 km | 31:41 / 36:06 |
+| Bathurst 2023, 10 km | 29:12 / 33:18 |
+| Belgrade 2024, 10 km | 27:36 / 31:25 |
+| Track, high school 1600 / 3200 | 4:13 / 9:12 · 4:54 / 10:35 |
+| Track, college 1500 / 5000 / 10,000 | 3:33 / 13:38 / 28:07 · 4:12 / 15:54 / 32:43 |
+| Track, pro 1500 / 5000 / 10,000 | 3:26 / 13:19 / 27:38 · 4:00 / 15:14 / 31:26 |
 
-The two world championships can be checked against their results: Aarhus 2019 was won in 31:40 and 36:14, and Bathurst 2023 in 29:17 and 33:48. The other courses were tuned to typical winning times at their big meets, and the track to typical NCAA and professional winning times. The simulated track times are within about 3% of those.
+The NCAA final is the deepest field of the year, so it is drawn three levels stronger than the other big college meets. Fields are narrower than they were: a championship field is mostly runners close to the winner's level, so the gaps behind the winner (about 40 s to 10th and a minute and a half to 50th in a college 8K) match real results.
+
+The three world championships can be checked against their results: Aarhus 2019 was won in 31:40 and 36:14, Bathurst 2023 in 29:17 and 33:48, and Belgrade 2024 in 28:09 and 31:05 (an unusually small gap between the men and women, so the simulation is a little fast for the men there and slow for the women). The NCAA meets at Apalachee in 2021 were won in 28:33.1 and 19:25.4, and at Stillwater in 2022 in 28:43.6 and 19:27.7, so the simulated men's 10K runs about 1.5% slow and the women's 6K is about right; one field strength can't fit both, because the model's 10K is a little slower relative to the 6K than real racing. The other courses were tuned to typical winning times at their big meets, and the track to typical NCAA and professional winning times. The simulated track times are within about 3% of those.
 
 Women's critical speed is 12% below men's of the same rating, about 13.5% more time per km, which is the gap seen at every level. Cross-country ground costs 1.5% more than a measured road even on good grass, and rough courses (Moesgaard's tussocks) add more. On the track, short events lean on the anaerobic tank more than long ones, so a pure endurance runner has a smaller tank there.
 
@@ -82,6 +95,7 @@ Women's critical speed is 12% below men's of the same rating, about 13.5% more t
 | --- | --- |
 | ↑ / ↓ or W / S | Effort up / down |
 | Space (hold) | Surge |
+| D (or Space in the last 25 m) | Dip at the line |
 | F | Follow the runner ahead |
 | A | Auto-pace |
 | ← / → (hold) | Steer across the course: take the inside of bends, get out of a box |
@@ -89,6 +103,7 @@ Women's critical speed is 12% below men's of the same rating, about 13.5% more t
 | V | Switch between the broadcast side view and the camera behind you |
 | G | Switch between cartoon and realistic graphics |
 | C | Follow another runner |
+| M | Sound on / off |
 | P / Esc | Pause |
 
 The console has the same controls as buttons, so it works on touch screens.
@@ -98,6 +113,12 @@ The console has the same controls as buttons, so it works on touch screens.
 **You can run a bad race.** The effort dial goes from 70% to 140% of your critical speed, and nothing paces you unless you turn on auto-pace. Run the tank dry before the last 150 m and you blow up: you slow to 80–94% of your critical speed until the reserve is a third full again, and each blow-up costs you 2% for the rest of the race. Go out too hard and you can lead at 1K and finish 40th.
 
 **Falls.** Packs jostle. Rubbing shoulders, clipping the heels of the runner in front, or steering into someone carries a small chance of going down. The chance is higher in the start crush, in mud, on downhills and at hay bales and water, and when you've blown up. Good racecraft lowers it. A fall costs about 3–6 seconds and a little of your reserve, and a runner down in front of you can take you with them. Expect about one fall in an 84-runner high school race and a handful in a 200-runner championship. Falls are rare on the track. The HUD warns you when it's getting physical (on Hints and Full assists). In the career a bad fall can cost you a week with a twisted ankle.
+
+**Commentary.** The race feed calls what matters: the leaders reaching a section that changes the race (a climb, a descent, mud, the woods, a narrowing, hay or water), each kilometre or lap with the gap and the shape of the pack, a new leader only once they've held it, runners making real ground, falls, and where you are at each split.
+
+**Dips and photo finishes.** A race is timed when the torso crosses the line, so leaning in the last stride is worth a few hundredths. In the last 25 m the Surge button becomes **Dip** (or press D or Space): dip a stride out (about 1–1.5 m) and your chest gets there first; dip too early and you run the last metres off balance, too late and you're still upright at the line. The results page tells you which. The AI dips when someone is on its shoulder, the better racers at the right moment, and once in a while a desperate runner dives across the line and goes down. When a podium place or yours is decided by under a tenth, the results show the photo finish: a line-scan picture where each runner appears at the instant their torso crossed, with the time scale in hundredths.
+
+**Mud that gets worse.** Every runner who crosses soft ground cuts it up a little more. On a wet course the back of the field runs on heavier ground than the leaders, and on a lapped course like Cinque Mulini the second and third time round is slower than the first. The commentary says when a section has gone. The courses are calibrated to real races, which were run on churned ground, so the ground starts a little firmer and the average cost is unchanged.
 
 **Assists** (chosen on the start screen, remembered):
 

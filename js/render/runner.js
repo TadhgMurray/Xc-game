@@ -185,6 +185,15 @@ export function drawRunnerFigure(ctx, pose, look, kit, opts = {}) {
   drawHead(ctx, hx, hy, 0.105 * k, look, kit, opts);
   // near arm
   arm(arms[1], false);
+  // a relay baton in the near hand (opts.baton is its colour)
+  if (opts.baton) {
+    const A = arms[1], Ex = shoulder.x + A.ex, Ey = shoulder.y + A.ey, Hx = shoulder.x + A.hx, Hy = shoulder.y + A.hy;
+    const L = Math.hypot(Hx - Ex, Hy - Ey) || 1, ux = (Hx - Ex) / L, uy = (Hy - Ey) / L, px = -uy, py = ux;
+    const cx = Hx + ux * 0.03 * k, cy = Hy + uy * 0.03 * k;
+    ctx.lineCap = 'butt';
+    seg(cx - px * 0.1 * k, cy - py * 0.1 * k, cx + px * 0.19 * k, cy + py * 0.19 * k, 0.042 * k, opts.baton);
+    ctx.lineCap = 'round';
+  }
 }
 
 function drawHead(ctx, x, y, r, look, kit, opts) {
@@ -581,5 +590,12 @@ export function drawRunnerBack(ctx, x, y, s, phase, look, kit, o = {}) {
   if (st === 'pony') { ctx.beginPath(); ctx.ellipse(hx + swing, hy + ry * 1.25, rx * 0.32, ry * 0.8, swing * 3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = kit.secondary; ctx.fillRect(hx - rx * 0.2 + swing * 0.3, hy + ry * 0.4, rx * 0.4, ry * 0.15); }
   if (st === 'braid') for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.ellipse(hx + swing * (i / 4), hy + ry * (0.8 + i * 0.37), rx * 0.22, ry * 0.23, 0, 0, Math.PI * 2); ctx.fill(); }
   if (st === 'bun') { ctx.beginPath(); ctx.arc(hx, hy - ry * 0.5, rx * 0.5, 0, Math.PI * 2); ctx.fill(); }
+  // a relay baton in the right hand, swinging by the hip (o.baton is its colour)
+  if (o.baton) {
+    const back = Math.max(0, sn), bx = 0.205 + sway + back * 0.02, by = sh + 0.43 - back * 0.16;
+    ctx.lineCap = 'butt'; ctx.strokeStyle = o.baton; ctx.lineWidth = 0.05;
+    ctx.beginPath(); ctx.moveTo(bx - 0.01, by - 0.08); ctx.lineTo(bx + 0.025, by + 0.1); ctx.stroke();
+    ctx.fillStyle = look.skin; ctx.beginPath(); ctx.arc(bx, by - 0.01, 0.04, 0, Math.PI * 2); ctx.fill(); // the fist round it
+  }
   ctx.restore();
 }

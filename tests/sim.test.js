@@ -115,3 +115,5 @@ test('manager: meet times and course bests are recorded', () => {
 // career mode: recruiting, college seasons, transfers and old saves; then the track season
 await import('./career.test.js');
 await import('./track.test.js');
+// track relays: winning times, exchanges and leg splits
+await import('./relay.test.js');

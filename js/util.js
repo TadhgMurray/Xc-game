@@ -36,6 +36,8 @@ export const hashStr = (s) => { let h = 2166136261; for (const c of s) { h ^= c.
 export function fmtTime(sec, dec = 1) {
   if (sec == null || !isFinite(sec)) return '—';
   const neg = sec < 0; sec = Math.abs(sec);
+  // round once, up front, so 3:59.97 to tenths reads 4:00.0 rather than 3:60.0
+  const q = 10 ** dec; sec = dec ? Math.round(sec * q) / q : Math.floor(sec);
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
   const s = sec % 60;

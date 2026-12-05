@@ -84,7 +84,7 @@ export const COURSES = [
     id: 'glendoveer', name: 'Glendoveer', place: 'Portland, Oregon', country: 'USA', region: 'Northwest',
     blurb: 'Gently rolling on paper, savage in December. Rain, standing water, bogs churned to soup and hay bales to hurdle under the Douglas firs.',
     meets: 'National high school team championships · Northwest regionals',
-    lap: 5000, mud: 0.75, temp: 6, weather: 'rain',
+    lap: 5000, mud: 0.22, temp: 6, weather: 'rain',
     elev: [[0, 99], [147, 99], [252, 94], [336, 92], [420, 92], [504, 95], [567, 96], [651, 95], [798, 92], [945, 93], [1071, 96], [1113, 96], [1197, 95], [1282, 94], [1345, 94], [1450, 98], [1513, 99], [1576, 101], [1660, 98], [1807, 99], [1933, 94], [2080, 89], [2122, 88], [2248, 87], [2332, 85], [2479, 84], [2521, 84], [2626, 85], [2689, 87], [2773, 86], [2815, 86], [2962, 85], [3046, 83], [3193, 81], [3361, 83], [3466, 91], [3613, 99], [3718, 102], [3803, 104], [3950, 104], [4076, 105], [4181, 103], [4286, 103], [4349, 102], [4475, 103], [4538, 103], [4685, 105], [4769, 105], [4874, 104], [4916, 103], [4958, 100], [5000, 99]],
     s: [[0, 430, 'Start Straight', 'grass', 55], [430, 1560, 'Fairway Loop', 'grass', 10], [1560, 2300, 'Nature Trail', 'woods', 4], [2300, 3250, 'Under the Firs', 'woods', 4], [3250, 4610, 'East Woods', 'woods', 4], [4610, 5000, 'Finish Straight', 'mud', 20]],
     features: [{ at: 880, type: 'hay' }, { at: 1205, type: 'hay' }, { at: 4690, type: 'hay' }],
@@ -173,13 +173,63 @@ export const COURSES = [
     id: 'cinque', name: 'Cinque Mulini', place: 'San Vittore Olona, Italy', country: 'ITA', region: 'Europe',
     blurb: 'One of the oldest races in the sport, run since 1933 through the yards and buildings of the old mills on the Olona. Mist, mud and cobbles.',
     meets: 'Campaccio-season classic · World Athletics cross country tour',
-    lap: 2500, mud: 0.45, temp: 4, weather: 'fog',
+    lap: 2500, rough: 1.04, mud: 0.45, temp: 4, weather: 'fog', // rough: mill yards, cobbles and ploughed field
     elev: [[0, 192], [400, 193], [520, 190], [700, 191], [1300, 195], [1500, 193], [2000, 196], [2200, 192], [2500, 192]],
     s: [[0, 400, 'Village Start', 'grass', 30], [400, 700, 'The First Mill', 'paved', 4], [700, 1300, 'Olona Meadows', 'grass', 8], [1300, 1500, 'Mill Yard', 'paved', 4], [1500, 2000, 'Poplar Field', 'mud', 8], [2000, 2200, 'The Last Mill', 'paved', 4], [2200, 2500, 'Finish Meadow', 'grass', 20]],
     features: [{ at: 560, type: 'mill' }, { at: 1400, type: 'mill' }, { at: 2100, type: 'mill' }],
     landmarks: [{ kind: 'church', dir: 10, dist: 650, base: 192 }],
     map: [[12, 70], [30, 62], [44, 66], [60, 56], [78, 52], [86, 36], [70, 24], [50, 28], [36, 20], [20, 30], [24, 48], [12, 62]],
     theme: { sky: ['#a9aea8', '#d6d4cb'], sun: [0.5, 0.3, '#f0eee4'], backdrop: 'farms', back: '#a7aba1', trees: 'poplar', grass: '#6b8442', rough: '#5c733b', dirt: '#6d5846', crowd: 0.9, breath: true },
+  },
+  {
+    id: 'apalachee', name: 'Apalachee Regional Park', place: 'Tallahassee, Florida', country: 'USA', region: 'South',
+    blurb: 'Mown grass over Florida sand, between the pinewoods and the swamp. Fast for most of a lap, then the long drag up from the swamp edge to the start field, and the air is rarely cool.',
+    meets: 'NCAA Division I championships 2021 · Florida high school state finals',
+    lap: 2950, rough: 1.01, mud: 0.1, temp: 20, weather: 'clear', // rough: sandy grass
+    elev: [[0, 23], [60, 21], [120, 20], [221, 24], [361, 26], [441, 25], [562, 24], [642, 23], [783, 25], [823, 25], [903, 22], [983, 21], [1064, 21], [1184, 21], [1284, 20], [1405, 23], [1485, 22], [1626, 16], [1706, 14], [1746, 15], [1806, 16], [1927, 18], [2007, 19], [2107, 16], [2167, 15], [2207, 15], [2248, 18], [2348, 26], [2388, 28], [2448, 29], [2529, 29], [2649, 26], [2689, 26], [2830, 27], [2950, 23]],
+    s: [[0, 340, 'Pavilion Straight', 'grass', 14], [340, 610, 'Corbin Turn', 'grass', 10], [610, 1240, 'East Meadow', 'grass', 10], [1240, 1410, 'Back Through the Pines', 'grass', 8], [1410, 1880, 'Swamp Edge', 'woods', 8], [1880, 2330, 'North Field', 'grass', 12], [2330, 2540, 'West Turn', 'grass', 14], [2540, 2950, 'Start Field', 'grass', 30]],
+    features: [],
+    landmarks: [],
+    map: [[37.8, 60.9], [40.2, 61.8], [43.7, 63.1], [47.3, 64.4], [50.8, 65.7], [54.4, 66.9], [58.1, 67], [61.5, 65.5], [63.5, 62.6], [63.7, 58.9], [64.2, 55.2], [66.4, 52.6], [70.1, 51.9], [73.8, 51.5], [77.6, 51.4], [81.4, 51.3], [85.2, 51.2], [89, 51.1], [92.7, 51], [96, 49.5], [95.8, 45.9], [92.5, 44.3], [88.8, 43.3], [85.2, 42.3], [81.4, 42.1], [77.8, 41.3], [74.6, 39.3], [71.7, 37], [69.8, 38.8], [71.2, 42.3], [71.6, 46], [69.2, 48.4], [65.5, 49.2], [61.8, 48.6], [58.1, 49.4], [54.5, 50.5], [50.8, 51.3], [47.1, 51.4], [43.6, 50.1], [40.7, 47.7], [38.4, 44.7], [36.1, 41.7], [33, 39.5], [30, 37.3], [26.4, 36.3], [22.6, 36.1], [18.9, 35.7], [15.5, 33.9], [12, 33], [8.5, 34.3], [6.4, 37.4], [4.6, 40.6], [4.2, 44.4], [4.1, 48.1], [4, 51.9], [4.3, 55.6], [7.9, 56.4], [11.6, 57], [15.3, 57.7], [19.1, 58.3], [22.8, 59], [26.5, 59.6], [30.3, 60.1], [34, 60.6], [37.8, 60.9]],
+    source: { map: 'OpenStreetMap', elev: 'USGS NED 10 m' },
+    theme: { sky: ['#4f8fd6', '#f1e7cf'], sun: [0.3, 0.2, '#fff6dc'], backdrop: 'pines', back: '#6f7f5e', trees: 'conifer', grass: '#7f9a4c', rough: '#9a9457', dirt: '#c9ae80', crowd: 1, heat: true },
+  },
+  {
+    id: 'osu', name: 'Greiner Family OSU Course', place: 'Stillwater, Oklahoma', country: 'USA', region: 'Midwest',
+    blurb: 'Built in 2019 for championships: a long straight out of the start, a loop round the prairie pond, then hairpin after hairpin diving in and out of the creek woods. Coaches called it the hardest NCAA course in years.',
+    meets: 'NCAA Division I championships 2020 (run in March 2021) and 2022 · NCAA Midwest regional · Cowboy Jamboree',
+    lap: 5000, mud: 0.15, temp: 5, weather: 'clear',
+    elev: [[0, 299], [100, 299], [200, 298], [260, 297], [360, 294], [480, 291], [520, 290], [660, 291], [760, 291], [860, 293], [920, 293], [1040, 292], [1120, 290], [1240, 289], [1360, 291], [1440, 292], [1520, 293], [1620, 292], [1700, 292], [1840, 294], [1880, 294], [1920, 294], [2040, 296], [2100, 296], [2180, 295], [2280, 292], [2320, 290], [2400, 283], [2440, 284], [2500, 290], [2560, 290], [2620, 284], [2660, 283], [2700, 287], [2740, 289], [2820, 292], [2900, 293], [2960, 292], [3040, 289], [3140, 285], [3200, 284], [3280, 284], [3320, 282], [3380, 281], [3460, 283], [3540, 291], [3580, 292], [3700, 291], [3740, 289], [3800, 283], [3860, 281], [3900, 281], [3940, 282], [4020, 288], [4060, 289], [4140, 288], [4180, 286], [4220, 283], [4260, 283], [4340, 289], [4380, 290], [4440, 291], [4580, 288], [4620, 289], [4740, 296], [4800, 298], [4880, 300], [5000, 299]],
+    s: [[0, 260, 'Start Hill', 'grass', 40], [260, 710, 'The Long Straight', 'grass', 16], [710, 1650, 'West Prairie Loop', 'grass', 10], [1650, 1990, 'Pond Bends', 'grass', 10], [1990, 2960, 'Middle Hairpin', 'woods', 8], [2960, 3430, 'North Woods', 'woods', 8], [3430, 3930, 'East Hairpin', 'woods', 8], [3930, 4230, 'East Loop', 'grass', 9], [4230, 4590, 'East Fence Line', 'grass', 10], [4590, 5000, 'Home Stretch', 'grass', 22]],
+    features: [],
+    landmarks: [{ kind: 'pickens', at: [151, 172], base: 273 }],
+    map: [[55.5, 94.4], [56.1, 93], [55.7, 88.5], [55.3, 84], [54.9, 79.6], [54.5, 75.1], [54.1, 70.6], [53.8, 66.1], [53.5, 61.6], [53.2, 57.1], [52.9, 52.6], [52.6, 48.1], [52.2, 43.6], [51.8, 39.1], [51.1, 34.7], [50.8, 30.2], [48.8, 30.1], [45.1, 32], [40.7, 30.9], [36.8, 28.7], [32.5, 27.2], [28.1, 26.5], [23.6, 27], [19.2, 28], [15.3, 30.3], [11.3, 32.2], [7.7, 30.3], [7.6, 25.8], [7.6, 21.3], [7.5, 16.8], [7.5, 12.3], [7.4, 7.8], [9.8, 4.4], [14.3, 4.3], [18.8, 4.3], [23.1, 5.7], [27.1, 7.8], [30.1, 11], [31.8, 15.1], [35.1, 18], [39.5, 18], [42.2, 14.7], [42.7, 10.3], [44.8, 6.5], [48.8, 4.4], [53.1, 4], [56.8, 6.5], [58.3, 10.6], [59.2, 15], [60.8, 19.2], [63, 23.2], [64.5, 27.4], [64.7, 31.8], [63.3, 36.1], [62.7, 40.6], [62.9, 45], [66.7, 46.8], [68, 42.7], [67.7, 38.2], [67.6, 33.7], [67.4, 29.2], [66.9, 24.7], [66.4, 20.2], [65.9, 15.8], [65.6, 11.3], [67, 7.1], [70.8, 8.4], [74.9, 10.1], [79.4, 10.3], [83, 12.4], [83.2, 16.9], [81.9, 21], [78.2, 23.5], [76.2, 27.4], [74.9, 31.7], [74, 36.1], [74.4, 40.4], [76.3, 44.5], [77.4, 48.8], [79.1, 52.6], [83.2, 52.1], [83.8, 47.8], [82.8, 43.4], [81.8, 39], [81.3, 34.5], [83.6, 30.9], [87.4, 28.5], [91.1, 29.7], [92, 34.1], [91.7, 38.6], [91.6, 43.1], [91.8, 47.6], [91.8, 52.1], [91.5, 56.5], [90.7, 60.8], [91.3, 65.3], [91.6, 69.7], [91.7, 74.2], [91.7, 78.7], [91.8, 83.2], [92.6, 87.7], [91.4, 91.9], [87, 92.8], [82.5, 93], [77.9, 93], [73.4, 93.1], [68.9, 93.4], [64.5, 94.3], [60.1, 95.2], [55.6, 96], [55.5, 94.4]],
+    source: { map: 'OpenStreetMap', elev: 'USGS NED 10 m' },
+    theme: { sky: ['#5b93d6', '#efe3c8'], sun: [0.7, 0.24, '#fff3d4'], backdrop: 'prairie', back: '#9c9070', trees: 'bare', grass: '#8f9655', rough: '#a3895a', dirt: '#9c5d3d', crowd: 1 },
+  },
+  {
+    id: 'khp', name: 'Kentucky Horse Park', place: 'Lexington, Kentucky', country: 'USA', region: 'South',
+    blurb: 'Bluegrass pasture between white plank fences, past the barns and round the steeplechase ground, with a long climb out of the infield to the finish.',
+    meets: 'Kentucky high school state championships',
+    lap: 2830, mud: 0.3, temp: 11, weather: 'overcast',
+    elev: [[0, 284], [140, 279], [279, 274], [339, 273], [498, 279], [658, 278], [777, 281], [937, 277], [1096, 277], [1256, 270], [1355, 270], [1495, 277], [1694, 271], [1774, 271], [1873, 268], [2033, 267], [2093, 268], [2212, 274], [2352, 278], [2491, 279], [2591, 281], [2690, 282], [2830, 284]],
+    s: [[0, 350, 'Start Field', 'grass', 45], [350, 1070, 'Along the Plank Fences', 'grass', 12], [1070, 1300, 'Cigar Lane Turn', 'grass', 10], [1300, 1640, 'Barn Field', 'grass', 10], [1640, 1940, 'Steeplechase Ground', 'grass', 12], [1940, 2180, 'Infield Loop', 'grass', 10], [2180, 2700, 'The Big Hill', 'grass', 10], [2700, 2830, 'Home Straight', 'grass', 22]],
+    features: [],
+    landmarks: [{ kind: 'horsebarn', at: [-26, 81], base: 267 }, { kind: 'manowar', at: [-24, 129], base: 260 }],
+    map: [[96, 56.1], [93.7, 52.4], [91.3, 48.7], [88.5, 45.7], [84.3, 44.5], [80.1, 43.3], [75.8, 42.1], [71.6, 41], [67.4, 39.6], [63.4, 37.9], [59.3, 36.2], [55.3, 34.5], [51.2, 32.8], [47.2, 31.1], [43.2, 29.3], [39.2, 27.5], [35.2, 25.7], [31.2, 23.9], [27.1, 22.1], [23.1, 20.3], [19, 18.8], [14.9, 17.3], [10.8, 15.8], [6.7, 14.2], [4.5, 16], [4, 20.4], [4.8, 24.3], [7.5, 27.8], [10.2, 31.2], [13.6, 33.6], [17.9, 34.4], [22.2, 35.2], [26.6, 36], [30.7, 37.1], [33.8, 40.1], [36.9, 43.2], [40, 46.4], [42.8, 49.7], [45.6, 53.1], [48.5, 56.4], [51.3, 59.8], [49, 63.5], [46.7, 67.2], [44, 70.6], [40.9, 73.7], [37.8, 76.8], [40, 80], [43, 83.2], [46.2, 85.8], [50.6, 85.2], [54.9, 84.7], [59.3, 84.1], [63.6, 83.6], [68, 83], [71.6, 80.6], [75, 77.9], [78.4, 75.1], [81.7, 72.2], [83.8, 68.5], [86, 64.7], [89.3, 61.8], [92.6, 59], [96, 56.1]],
+    theme: { sky: ['#7f9cbf', '#ddd8c8'], sun: [0.62, 0.26, '#f4ecd8'], backdrop: 'bluegrass', back: '#7f9476', trees: 'autumn', grass: '#5e8f3f', rough: '#4f7d37', dirt: '#7a5b40', crowd: 0.9, leaves: true },
+  },
+  {
+    id: 'belgrade', name: 'Friendship Park', place: 'Belgrade, Serbia', country: 'SRB', region: 'Europe',
+    blurb: 'The 2024 world championships ran laps of the lawns where the Sava meets the Danube: two arch bridges, a hay-bale maze, a hurdle, sandy park paths and a hot spring afternoon.',
+    meets: 'World Cross Country Championships 2024 · European Cross Country Championships 2013',
+    lap: 1887, rough: 0.98, mud: 0.1, temp: 24, weather: 'clear', // rough under 1: flat, firm, fast lawns and paths (2024 winning times)
+    elev: [[0, 78], [120, 78], [201, 79], [301, 78], [381, 78], [462, 78], [522, 78], [562, 77], [602, 75], [642, 74], [723, 76], [823, 76], [903, 78], [944, 79], [984, 78], [1004, 80], [1044, 78], [1204, 76], [1245, 76], [1305, 77], [1445, 79], [1486, 79], [1506, 81], [1526, 79], [1546, 78], [1606, 78], [1726, 78], [1887, 78]],
+    s: [[0, 240, 'Bridge Side', 'grass', 14], [240, 450, 'West Turn', 'grass', 10], [450, 830, 'Riverside Lawn', 'grass', 10], [830, 950, 'North Turn', 'grass', 10], [950, 990, 'Friendship Lawn', 'grass', 10], [990, 1030, 'First Arch Bridge', 'paved', 4], [1030, 1240, 'Friendship Lawn', 'grass', 10], [1240, 1380, 'Hay Maze', 'grass', 6], [1380, 1490, 'Park Paths', 'dirt', 6], [1490, 1530, 'Second Arch Bridge', 'paved', 4], [1530, 1600, 'Park Paths', 'dirt', 6], [1600, 1887, 'Home Lawn', 'grass', 16]],
+    features: [{ at: 1270, type: 'hay' }, { at: 1300, type: 'hay' }, { at: 1325, type: 'hay' }, { at: 1355, type: 'hay' }, { at: 1730, type: 'hay' }],
+    landmarks: [{ kind: 'usce', at: [53, 148], base: 75 }],
+    map: [[58.7, 91.1], [49.4, 86.3], [40.1, 81.6], [30.8, 76.9], [21.7, 71.8], [12.8, 66.3], [4.9, 59.6], [4, 51.9], [10.7, 43.9], [19.8, 39], [24.6, 32.8], [19.3, 23.8], [21.1, 15.4], [28.4, 9.1], [38.9, 9.7], [49.2, 10.7], [59.1, 14.1], [68.9, 12.7], [78.6, 8.9], [89, 9.8], [96, 14.7], [94.2, 23.4], [86.5, 30.5], [77.7, 35.9], [68.2, 40.3], [60.8, 33.5], [53, 29.1], [44.1, 34.5], [36.6, 41.7], [43, 46.7], [50.6, 51.1], [41.1, 55.5], [38.6, 60.3], [47.5, 65.8], [55.7, 64.4], [63.4, 59], [72, 65], [80.9, 70.3], [84.7, 74.6], [75.1, 78.6], [66.3, 83.9], [58.7, 91.1]],
+    theme: { sky: ['#5c95d6', '#efe4cc'], sun: [0.4, 0.2, '#fff4d6'], backdrop: 'belgrade', back: '#9aa3a2', trees: 'poplar', grass: '#729646', rough: '#5f803c', dirt: '#b39a74', crowd: 1, heat: true },
   },
 ];
 
@@ -210,6 +260,13 @@ export const TRACK_EVENTS = {
   college: [1500, 5000, 10000],
   pro: [1500, 5000, 10000],
 };
+// A cross country distance as people say it: 5K, 8K, 10K, 2.5 mi at Van Cortlandt, 10.24 km at Aarhus
+export function xcDist(D) {
+  if (D % 1000 === 0) return `${D / 1000}K`;
+  const mi = D / 1609.344, r = Math.round(mi * 100) / 100;
+  if (Math.abs(mi - r) < 0.001) return `${r} mi`;
+  return `${(D / 1000).toFixed(2)} km`;
+}
 export const eventName = (d) => ({ 1500: '1500 m', 1600: '1600 m', 3000: '3000 m', 3200: '3200 m', 5000: '5000 m', 10000: '10,000 m' }[d] || `${d} m`);
 
 export const TRACKS = [

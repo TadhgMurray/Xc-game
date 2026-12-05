@@ -3,7 +3,7 @@
 // Hills, mud, heat and drafting change the metabolic cost of a given speed.
 // Narrow sections physically box runners in, so position matters.
 
-import { TERRAIN, DIVISIONS, eventName } from '../data/courses.js';
+import { TERRAIN, DIVISIONS, eventName, xcDist } from '../data/courses.js';
 import { clamp, lerp, RNG, smooth, ordinal, fmtTime } from '../util.js';
 import { physiology, dayFormRoll, shortName } from './athlete.js';
 import { buildPlan } from './plan.js';
@@ -42,6 +42,7 @@ export class Track {
     this.sec = new Uint8Array(N);
     const wRaw = new Float32Array(N);
     this.mudness = new Float32Array(N);
+    this.churnCap = new Float32Array(N); // how much worse the ground here can get as the field cuts it up
     this.tcost = new Float32Array(N);
     this.terr = new Array(N);
     const rain = course.weather === 'rain' || course.weather === 'drizzle' ? 0.12 : 0;
@@ -55,6 +56,11 @@ export class Track {
       this.terr[i] = sx[3];
       wRaw[i] = sx[4];
       this.mudness[i] = clamp(course.mud * T.mudBase + (T.mudBase > 0 ? rain : 0), 0, 1);
+      this.churnCap[i] = T.mudBase > 0 && !T.track ? clamp((course.mud + rain) * 0.6, 0, 0.45) * Math.min(1, T.mudBase * 2) : 0;
+      // the course is calibrated to real races, which were run on ground the field cut up:
+      // start it a little firmer, so churning shifts the cost onto later laps and the back
+      // of the field rather than slowing everyone
+      this.mudness[i] = Math.max(0, this.mudness[i] - this.churnCap[i] * 0.45);
       this.tcost[i] = T.cost * (T.track ? 1 : XC_BASE) * (course.rough || 1); // rough: tussocks and plough
     }
     // smooth elevation and width
@@ -156,6 +162,18 @@ export class Track {
     return this.sections[i + 1] || null;
   }
   lapPos(s) { return (this.offset + clamp(s, 0, this.D)) % this.lap; }
+  // Evolving mud: every runner who crosses a metre of soft ground cuts it up a little more,
+  // and it saturates after a few hundred pairs of spikes. On a lapped course the same ground
+  // comes round again, so later laps run heavier than the first.
+  churn(a, b) {
+    if (!this.mud0) { this.mud0 = Float32Array.from(this.mudness); this.passes = new Float32Array(Math.ceil(this.lap) + 1); }
+    const N = this.mudness.length, lap = Math.round(this.lap);
+    for (let m = Math.max(0, Math.floor(a) + 1), e = Math.min(this.D, Math.floor(b)); m <= e; m++) {
+      if (!this.churnCap[m]) continue;
+      const p = (this.offset + m) % lap, n = ++this.passes[p], x = 1 - Math.exp(-n / 300);
+      for (let i = (((p - this.offset) % lap) + lap) % lap; i < N; i += lap) this.mudness[i] = Math.min(1, this.mud0[i] + this.churnCap[i] * x);
+    }
+  }
   // Wind: a headwind costs the runner at the front more, and makes a draft worth more.
   // head[i] is the headwind (m/s, negative for a tailwind) along the course at i.
   setWind(plan, wind) {
@@ -182,7 +200,7 @@ export class Track {
 // almost none. (Wide courses are more exposed than narrow lanes between hedges.)
 const EXPOSURE = { grass: 1, paved: 1, sand: 1, gravel: 0.85, mud: 0.9, dirt: 0.7, woods: 0.25, track: 0.6 }; // stands shelter a track
 // typical race-day wind at each venue, m/s
-export const VENUE_WIND = { vcp: 3, mtsac: 2, franklin: 3, holmdel: 2, balboa: 3, glendoveer: 2, lavern: 5, zimmer: 4, parliament: 5, holyrood: 6, moesgaard: 5, bathurst: 3, cinque: 0.8, hayward: 2, drake: 5, hilmer: 2 };
+export const VENUE_WIND = { vcp: 3, mtsac: 2, franklin: 3, holmdel: 2, balboa: 3, glendoveer: 2, lavern: 5, zimmer: 4, parliament: 5, holyrood: 6, moesgaard: 5, bathurst: 3, cinque: 0.8, apalachee: 2.5, osu: 6, khp: 3.5, belgrade: 2.5, hayward: 2, drake: 5, hilmer: 2 };
 const AIR = 0.035; // share of running cost that is air resistance at race pace, still air
 // cross country is slower than the track before any hill or mud: uneven grass, footing,
 // turns. Calibrated so championship winners land near real winning times.
@@ -249,7 +267,7 @@ export class Race {
     this.kmPlaces = {};
     this.placeStamp = 0;
     this.gridStart();
-    this.log(course.track ? `${course.name}. ${this.div.label}, ${eventName(this.D)}: ${Math.round(this.D / 400 * 4) / 4} laps. ${n} starters.` : `${course.name}. ${this.div.label}, ${(this.D / 1000).toFixed(this.D % 1000 ? 2 : 0)}K. ${n} starters.`, 'info');
+    this.log(course.track ? `${course.name}. ${this.div.label}, ${eventName(this.D)}, ${((q) => `${Math.floor(q)}${['', '¼', '½', '¾'][Math.round((q % 1) * 4) % 4]}`)(this.D / 400)} laps. ${n} starters.` : `${course.name}. ${this.div.label}, ${xcDist(this.D)}. ${n} starters.`, 'info');
   }
 
   makeRunner(e, i) {
@@ -318,9 +336,14 @@ export class Race {
   // critical speed now: it drifts down through a race, and every time you empty the tank
   // you lose a little of it for good (that is what going into the red costs)
   csNow(r) { return r.ph.cs * (1 - r.ph.drift * (this.t / 60)) * (1 - (r.csPen || 0)); }
+  // Relay hooks (RelayRace in relay.js overrides these): where this runner's own race
+  // starts and ends. In an individual race that is the gun and the finish line; on a
+  // relay leg it is the leg's exchange zones, so pacing, the kick and blow-ups follow the leg.
+  legStart(r) { return 0; }
+  legEnd(r) { return this.D; }
   remE(r) {
     const i = this.track.idx(Math.max(0, r.s));
-    return Math.max(1, this.track.E[this.D] - this.track.E[i]);
+    return Math.max(1, this.track.E[this.track.idx(this.legEnd(r))] - this.track.E[i]);
   }
   sustainable(r) {
     const cs = this.csNow(r), re = this.remE(r);
@@ -335,10 +358,10 @@ export class Race {
   decide(r) {
     const cs = this.csNow(r);
     const sus = this.sustainable(r);
-    const dRem = this.D - r.s;
+    const dRem = this.legEnd(r) - r.s; // relay hook: to the end of the leg
     const ph = r.ph;
     let tgt;
-    if (r.s < 180 + ph.startBoost * 40) {
+    if (r.s - this.legStart(r) < 180 + ph.startBoost * 40) {
       const t = r.tactic === 'front' ? 1.05 : r.tactic === 'kick' ? 0.97 : 1;
       tgt = cs * ph.startBoost * t;
     } else if (this.kickFeasible(r) && dRem < 900) {
@@ -389,7 +412,7 @@ export class Race {
       if (this.t > r.cover.until || o.done || gap < 0.6 || gap > 30 || r.w < ph.dprime * 0.12) r.cover = null;
       else return Math.max(tgt, Math.min(ph.vmax, o.v * this.track.cost(r.s, ph) * (gap > 3 ? 1.035 : 1.0)));
     }
-    if (r.s < 300 || dRem < 650) return tgt;
+    if (r.s - this.legStart(r) < 300 || dRem < 650) return tgt;
     const i = this.order.indexOf(r);
     for (let j = i - 1; j >= 0; j--) {
       const o = this.order[j], ds = o.s - r.s;
@@ -477,7 +500,7 @@ export class Race {
       // blown up: the legs go, and they only come back once the tank has refilled a third
       if (r.bonk) tgt = Math.min(tgt, cs * (0.8 + 0.14 * clamp(r.w / (r.ph.dprime * 0.35), 0, 1)));
       else if (r.w <= 0) tgt = Math.min(tgt, cs * 0.97); // on fumes in the home straight
-      const acc = r.vEq < cs * 0.8 ? 2.2 : 0.7;
+      const acc = (r.vEq < cs * 0.8 ? 2.2 : 0.7) * (r.accK || 1); // relay hook: accK, a sprinter's quicker pick-up
       r.vEq += clamp(tgt - r.vEq, -0.9 * dt, acc * dt);
       const c = tr.cost(Math.max(0, r.s), r.ph) * (draft ? tr.draftK[tr.idx(Math.max(0, r.s))] : 1);
       let v = r.vEq / c;
@@ -501,11 +524,11 @@ export class Race {
       }
       // energy is spent on the effort actually run, not the effort intended
       const ex = v * c - cs;
-      if (ex > 0) r.w -= ex * dt * (D - r.s < 650 ? r.ph.kickEff : 1);
+      if (ex > 0) r.w -= ex * dt * (this.legEnd(r) - r.s < 650 ? r.ph.kickEff : 1);
       else r.w = Math.min(r.ph.dprime, r.w - ex * 0.55 * dt);
       if (r.w <= 0) {
         r.w = 0;
-        if (!r.bonk && D - r.s > 150) {
+        if (!r.bonk && this.legEnd(r) - r.s > 150) {
           r.bonk = true; r.csPen = Math.min(0.1, (r.csPen || 0) + 0.02); r.bonks = (r.bonks || 0) + 1;
           if (r.isPlayer) this.log(r.bonks > 1 ? `You've blown up again. Each one costs you for the rest of the race.` : `You've blown up. Ease off and let the reserve come back.`, 'player', r);
         }
@@ -582,9 +605,21 @@ export class Race {
       r.l += r.lv * dt;
       const lc = clamp(r.l, 0.35, Math.max(0.36, w - 0.35));
       if (lc !== r.l) { r.l = lc; r.lv = 0; }
+      // the dip: in a close finish, throw the chest at the line. Too early and you run the
+      // last metres off balance; too late and you're still upright when the torso crosses.
+      const leanPrev = r.lean || 0;
+      if (D - r.s < 9) {
+        this.dipCheck(r);
+        if (r.dipAt != null && r.s >= r.dipAt) {
+          const u = clamp((r.s - r.dipAt) / 0.7, 0, 1), skill = (r.ath.a.iq || 50) / 100;
+          r.lean = (r.dive ? 0.75 : 0.3 + 0.12 * skill) * smooth(u);
+          if (r.s - r.dipAt > 1.6) v *= 0.86;
+        }
+      }
       // advance
       const prev = r.s;
       r.s += (v * dt) / tr.lineFactor(r.s, r.l - w / 2); // the inside of a bend is shorter
+      tr.churn(prev, r.s);
       const pk = Math.floor(Math.max(0, r.s) / 5);
       if (pk < this.passT.length && this.passT[pk] < 0) this.passT[pk] = this.t;
       // obstacles: hop
@@ -595,9 +630,13 @@ export class Race {
         r.splits.push(this.t - (r.s - at) / Math.max(0.1, v));
         r.kmPlace.push(i + 1);
       }
-      if (r.s >= D) {
+      if (r.s + (r.lean || 0) >= D) {
+        // the torso decides it: time when chest (feet plus lean) reaches the line
         r.done = true;
-        r.time = this.t + (D - prev) / Math.max(0.1, v);
+        const a0 = prev + leanPrev, a1 = r.s + (r.lean || 0);
+        r.time = this.t + clamp((D - a0) / Math.max(0.01, a1 - a0), 0, 1) * dt;
+        r.finL = r.l;
+        if (r.dive) r.fall = { t0: r.time, dur: 2.6, side: this.rng.next() < 0.5 ? -1 : 1 };
         r.s = D + 0.01;
         r.lt = 2 + this.rng.next() * 3;
         this.finishers.push(r);
@@ -654,10 +693,62 @@ export class Race {
     } else r.v = 0;
   }
 
+  // Decide whether, and where, to dip. AI runners dip only when someone is close enough to
+  // matter, and how well they time it is racecraft. The player dips with the surge button.
+  dipCheck(r) {
+    if (r.dipAt != null || r.done) return;
+    const D = this.D;
+    if (r.isPlayer) {
+      if (r.ctrl?.dip) { r.dipAt = r.s; r.ctrl.dip = false; r.dipLate = D - r.s; }
+      return;
+    }
+    if (D - r.s > 4) return;
+    let best = 9;
+    for (const q of this.runners) if (q !== r && (!q.done || this.t - q.time < 0.4)) best = Math.min(best, Math.abs((q.done ? D : q.s) - r.s));
+    if (best > 1.6) return;
+    const skill = (r.ath.a.iq || 50) / 100;
+    r.dipAt = Math.max(r.s, D - clamp(1.3 + this.rng.normal(0, 1.1 * (1.1 - skill)), 0.2, 4));
+    if (best < 0.5 && this.rng.next() < 0.05 + (r.tactic === 'kick' ? 0.04 : 0)) {
+      r.dive = true;
+      if (r.curPlace <= 8 || (this.player && Math.abs(this.player.s - r.s) < 5)) this.log(`${shortName(r.ath)} dives for the line!`, 'move', r);
+    }
+  }
+
   onFinish(r) {
     if (r.place === 1) this.log(`${shortName(r.ath)} wins in ${fmtTime(r.time)}.`, 'win', r);
+    const ahead = this.finishers.find((f) => f.place === r.place - 1);
+    if (ahead && r.time - ahead.time < 0.1 && (r.place <= 3 || r.isPlayer || ahead.isPlayer)) {
+      r.photo = ahead.photo = true;
+      this.log(`Photo finish for ${ordinal(ahead.place)}: ${shortName(ahead.ath)} by ${Math.max(0.01, r.time - ahead.time).toFixed(2)} s from ${shortName(r.ath)}.`, 'split', ahead);
+    }
     else if (r.isPlayer) this.log(`You cross the line ${ordinal(r.place)} in ${fmtTime(r.time)}.`, 'player', r);
+    if (r.isPlayer && r.dipLate != null) this.log(r.dipLate > 3 ? 'You dipped too early and ran the last metres off balance.' : r.dipLate < 0.6 ? 'Late dip: you were still upright at the line.' : 'Good dip, chest first across the line.', 'player', r);
     if (r.isPlayer && this.goal) this.log(r.place <= this.goal ? `Goal met: top ${this.goal}.` : `Goal missed: you needed top ${this.goal}.`, 'player', r);
+  }
+
+  // What a section asks of the runners, in a line, or null when there's nothing to say.
+  sectionLine(sec) {
+    const tr = this.track, a = Math.max(0, sec.start), b = Math.min(this.D, sec.end), len = b - a;
+    if (len < 120) return null;
+    let up = 0, down = 0, wMin = Infinity;
+    for (let i = a + 1; i <= b; i++) { const d = tr.elev[i] - tr.elev[i - 1]; if (d > 0) up += d; else down -= d; wMin = Math.min(wMin, tr.width[i]); }
+    const wPrev = tr.width[Math.max(0, a - 30)];
+    const obst = tr.features.filter((f) => f.at >= a && f.at < b).map((f) => f.type);
+    const name = sec.name, len100 = Math.round(len / 50) * 50;
+    const bits = [];
+    if (up >= 12 && up > down * 1.5) bits.push(`${Math.round(up)} m of climbing in ${len100} m`);
+    else if (down >= 12 && down > up * 1.5) bits.push(`${Math.round(down)} m downhill over ${len100} m`);
+    else if (up >= 12) bits.push(`up ${Math.round(up)} m and down ${Math.round(down)} m`);
+    if (sec.terrain === 'mud') bits.push(`${len100} m of mud`);
+    else if (sec.terrain === 'woods') bits.push('into the trees');
+    else if (sec.terrain === 'paved') bits.push('onto the hard road');
+    if (wMin <= 4.5 && wPrev > wMin + 3) bits.push(`down to ${Math.round(wMin)} m wide, hard to pass`);
+    if (obst.includes('hay')) bits.push('hay bales to jump');
+    if (obst.includes('water')) bits.push('a water crossing');
+    if (obst.includes('roof')) bits.push('up over the museum roof');
+    if (obst.includes('mill')) bits.push('through the mill');
+    if (!bits.length) return null;
+    return `Leaders into ${name}: ${bits.slice(0, 2).join(', ')}.`;
   }
 
   // --- broadcast commentary ---------------------------------------------
@@ -667,37 +758,74 @@ export class Race {
     if (!L || first) return;
     if (this.t > 20) {
       if (this.leaderId !== L.ath.id) {
-        // only call a change that sticks, and never the same runner twice running (leaders flicker in a pack)
-        if (this.leaderId && L.ath.id !== this._saidLead && this.t - (this._leadT || 0) > 6 && this.t - (this._saidT || -99) > 15) {
-          this.log(`${shortName(L.ath)} takes the lead on ${this.track.sectionAt(L.s).name}.`, 'lead', L);
-          this._saidLead = L.ath.id; this._saidT = this.t;
-        }
         if (!this.leaderId) this._saidLead = L.ath.id;
         this.leaderId = L.ath.id; this._leadT = this.t;
+      }
+      // call a new leader only once it sticks: 8 s in front with daylight behind (leaders flicker in a pack)
+      const margin = this.order[1] ? (L.s - this.order[1].s) / Math.max(1, L.v) : 9;
+      if (L.ath.id !== this._saidLead && this.t - this._leadT > 8 && margin > 1 && this.t - (this._saidT || -99) > 30) {
+        this.log(`${shortName(L.ath)} takes the lead on ${this.track.sectionAt(L.s).name}, ${margin >= 2 ? `${Math.round(margin)} s clear` : 'a second clear'}.`, 'lead', L);
+        this._saidLead = L.ath.id; this._saidT = this.t;
       }
     }
     const sec = this.track.sectionAt(L.s);
     if (sec.start !== this.lastLeaderSection && L.s > 50) {
       this.lastLeaderSection = sec.start;
-      if (sec.end - sec.start > 150) this.log(`Leaders into ${sec.name}.`, 'section');
+      const line = this.course.track ? null : this.sectionLine(sec);
+      if (line) this.log(line, 'section');
+      // the second time round, say if the field has cut this stretch up
+      const i0 = this.track.idx(L.s + 5), tr = this.track;
+      if (tr.mud0 && tr.mudness[i0] - tr.mud0[i0] > 0.1 && (this._cutUp ||= new Set()).size < 2 && !this._cutUp.has(sec.name)) {
+        this._cutUp.add(sec.name);
+        this.log(`${sec.name} is cut up now${tr.mudness[i0] > 0.5 ? ', ankle-deep where the field has been through' : ''}: heavier going than the first time round.`, 'section');
+      }
     }
     const trk = this.course.track;
-    if (trk && !this.bellRung && L.s >= this.D - 400) { this.bellRung = true; this.log(`The bell: one lap to go, ${shortName(L.ath)} leads.`, 'split', L); }
+    if (trk && !this.bellRung && L.s >= this.D - 380) { this.bellRung = true; this.log(`The bell: one lap to go, ${shortName(L.ath)} leads.`, 'split', L); }
     if (this.nextSplit < this.splitAt.length && L.s >= this.splitAt[this.nextSplit] && this.splitAt[this.nextSplit] < this.D) {
-      const k = this.nextSplit + 1, lab = trk ? `Lap ${k}` : `${k}K`;
+      // a 1500 or 5000 starts part-way round, so its splits are called by distance, not lap number
+      const k = this.nextSplit + 1, nLaps = this.splitAt.length, at = Math.round(this.splitAt[this.nextSplit]), partial = this.splitAt[0] < 399;
+      let lab = trk ? (partial ? `${at} m` : `Lap ${k} of ${nLaps}`) : `${k} km`;
+      if (this.relay) {
+        // a relay is called by leg: "Leg 2 done", or "Leg 3, 400 m" part-way through a long leg
+        let c = 0, li = 0; while (li < this.relay.legs.length - 1 && at > c + this.relay.legs[li]) c += this.relay.legs[li++];
+        const within = at - c;
+        lab = within >= this.relay.legs[li] ? `Leg ${li + 1} done` : `Leg ${li + 1}, ${within} m`;
+      }
+      const lapWord = trk && partial && k === 1 ? `the first ${at} m` : 'the lap';
       const st = L.splits[k - 1];
       const prev = k > 1 ? L.splits[k - 2] : 0;
-      if (st) this.log(trk ? `${lab}: ${shortName(L.ath)} leads, ${fmtTime(st, 0)} (${(st - prev).toFixed(1)}).` : `${lab}: ${shortName(L.ath)} leads in ${fmtTime(st, 0)} (${fmtTime(st - prev, 0)} split).`, 'split', L);
-      // movers
-      for (const r of this.runners) {
-        const kp = r.kmPlace;
-        if (kp.length >= 2 && kp[kp.length - 1] <= 12 && kp[kp.length - 2] - kp[kp.length - 1] >= 6)
-          this.log(`${shortName(r.ath)} is on the move: up ${kp[kp.length - 2] - kp[kp.length - 1]} places to ${ordinal(kp[kp.length - 1])}.`, 'move', r);
+      // on the track, call every lap of a mile; in longer races about six times, plus the last laps
+      const callLap = !trk || nLaps <= 5 || k % Math.ceil(nLaps / 6) === 0 || k >= nLaps - 2;
+      if (st && callLap) {
+        const v = Math.max(1, L.v), sec = this.order[1], lead = sec ? (L.s - sec.s) / v : 0;
+        const pack = this.order.filter((r) => !r.done && (L.s - r.s) / v < 2).length;
+        const how = lead >= 2 ? `leads by ${Math.round(lead)} s` : pack >= 4 ? `leads a pack of ${pack}` : pack === 3 ? `leads, three together` : `leads, ${shortName(sec.ath)} on ${L.ath.sex === 'F' ? 'her' : 'his'} shoulder`;
+        const bell = trk && k === nLaps - 1;
+        if (bell) this.bellRung = true;
+        this.log(trk ? `${bell ? 'The bell' : lab}: ${shortName(L.ath)} ${how}, ${fmtTime(st, 0)} (${(st - prev).toFixed(1)} for ${lapWord}).` : `${lab} in ${fmtTime(st, 0)}: ${shortName(L.ath)} ${how}${k > 1 ? ` (last km ${fmtTime(st - prev, 0)})` : ''}.`, 'split', L);
+      }
+      // movers over the previous split, which the front of the race has all passed: places
+      // alone mean little in a pack, so they must have gained real time on the lead as well
+      const j = k - 2;
+      if (j >= 1) {
+        const best = (q) => Math.min(...this.runners.filter((x) => x.splits.length > q).map((x) => x.splits[q]));
+        const b0 = best(j - 1), b1 = best(j);
+        const movers = [];
+        for (const r of this.runners) {
+          const kp = r.kmPlace;
+          if (kp.length <= j || r.splits.length <= j) continue;
+          const up = kp[j - 1] - kp[j], gain = r.splits[j - 1] - b0 - (r.splits[j] - b1);
+          if (kp[j] <= 12 && up >= 5 && gain >= 2.5) movers.push({ r, up, gain, at: kp[j] });
+        }
+        movers.sort((a, b) => b.gain - a.gain);
+        for (const m of movers.slice(0, 2))
+          this.log(`${shortName(m.r.ath)} is moving up: ${m.up} places to ${ordinal(m.at)}, ${Math.round(m.gain)} s closer to the lead ${trk ? `on lap ${j + 1}` : `between ${j} and ${j + 1} km`}.`, 'move', m.r);
       }
       const P = this.player;
       if (P && !P.done && P.splits[k - 1]) {
         const gap = P.splits[k - 1] - st;
-        this.log(`You: ${ordinal(P.curPlace)} at ${trk ? lab.toLowerCase() : lab}, ${gap < 0.5 ? 'with the leaders' : '+' + gap.toFixed(1) + 's'}${trk && P.splits[k - 1] ? ` (${(P.splits[k - 1] - (k > 1 ? P.splits[k - 2] : 0)).toFixed(1)})` : ''}.`, 'player', P);
+        this.log(`${trk && !partial && !this.relay ? `Lap ${k}` : lab}: you're ${ordinal(P.curPlace)}, ${gap < 0.5 ? 'with the leaders' : `${gap < 10 ? gap.toFixed(1) : Math.round(gap)} s behind the leader`}${trk ? ` (${(P.splits[k - 1] - (k > 1 ? P.splits[k - 2] : 0)).toFixed(1)} lap)` : ''}.`, 'player', P);
       }
       this.nextSplit++;
     }

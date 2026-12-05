@@ -42,12 +42,12 @@ export function makeField(rng, { divKey, nTeams = 12, perTeam, level, region, in
   const teams = {}, entrants = [];
   for (const t of pool.slice(0, nTeams)) {
     teams[t.id] = t;
-    const tStrength = strength && strength[t.id] != null ? strength[t.id] + rng.normal(0, 1) : clubs ? rng.normal(-1, 2) : tier === 'pro' ? (NATION_STRENGTH[t.nation] ?? -3) + rng.normal(0, 1.5) : tier === 'college' ? (t.prestige - 75) * 0.25 + rng.normal(0, 3) : rng.normal(0, 4.5);
+    const tStrength = strength && strength[t.id] != null ? strength[t.id] + rng.normal(0, 1) : clubs ? rng.normal(-1, 2) : tier === 'pro' ? (NATION_STRENGTH[t.nation] ?? -3) + rng.normal(0, 1.5) : tier === 'college' ? (t.prestige - 75) * 0.12 + rng.normal(0, 1.8) : rng.normal(0, 3.5);
     for (let k = 0; k < perTeam; k++) {
-      const depth = -k * (tier === 'pro' ? 1.1 : 1.6);
-      const lvl = clamp(base + tStrength + depth + rng.normal(0, 4), 25, 97);
+      const depth = -k * (tier === 'pro' ? 1.1 : tier === 'college' ? 0.9 : 1.15);
+      const lvl = clamp(base + tStrength + depth + rng.normal(0, tier === 'college' ? 2 : 2.6), 25, 97);
       const nation = tier === 'pro' ? t.nation : null;
-      const ath = makeAthlete(rng, { sex: div.sex, level: lvl, nation, age: tier === 'hs' ? rng.int(14, 18) : tier === 'college' ? rng.int(18, 22) : rng.int(21, 33) });
+      const ath = makeAthlete(rng, { sex: div.sex, level: lvl, spread: 6, nation, age: tier === 'hs' ? rng.int(14, 18) : tier === 'college' ? rng.int(18, 22) : rng.int(21, 33) });
       entrants.push({ ath, teamId: t.id });
     }
   }

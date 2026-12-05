@@ -183,6 +183,71 @@ export const LANDMARKS = {
     poly(ctx, x, y, k, [[7.5, 34], [15.5, 34], [11.5, 41]], C('#9a5a3e'));
     rect(ctx, x, y, k, 11.2, 41, 0.6, 3, C('#4a3e35'));
   } },
+  // Boone Pickens Stadium, Stillwater: the brick bowl with the tall west-side tower of suites
+  // and press box, its glass bands and the orange trim
+  pickens: { w: 260, h: 52, draw(ctx, x, y, k, C) {
+    const brick = C('#8e4f3c'), brick2 = C('#7a4334'), glass = C('#4c5b68'), orange = C('#e07a2a'), steel = C('#b9b6ae');
+    // the far stands: a low rim either side
+    poly(ctx, x, y, k, [[-130, 0], [130, 0], [124, 16], [-124, 16]], brick2);
+    for (let a = -120; a < 120; a += 9) rect(ctx, x, y, k, a, 4, 5, 8, C('#6c3d30'));
+    rect(ctx, x, y, k, -124, 16, 248, 1.4, steel);
+    // the west tower: brick base, three glass bands, the press box and a flat roof
+    rect(ctx, x, y, k, -78, 0, 156, 30, brick);
+    for (const h of [10, 18, 26]) rect(ctx, x, y, k, -74, h, 148, 3.4, glass);
+    for (let a = -72; a < 74; a += 12) rect(ctx, x, y, k, a, 0, 2.2, 30, brick2);
+    rect(ctx, x, y, k, -60, 30, 120, 12, brick);
+    rect(ctx, x, y, k, -56, 33, 112, 6, glass);
+    rect(ctx, x, y, k, -62, 42, 124, 2, orange);
+    rect(ctx, x, y, k, -64, 44, 128, 2.5, steel);
+    // corner towers and light banks on the roof
+    for (const a of [-82, 74]) { rect(ctx, x, y, k, a, 0, 8, 38, brick2); poly(ctx, x, y, k, [[a - 1, 38], [a + 9, 38], [a + 4, 43]], C('#5a5048')); }
+    for (const a of [-40, 0, 40]) { rect(ctx, x, y, k, a - 0.5, 46.5, 1, 3, C('#62666a')); rect(ctx, x, y, k, a - 6, 49, 12, 3, C('#e9e7df')); }
+  } },
+  // a Kentucky Horse Park barn: long white walls, a green roof and cupolas, and a white plank
+  // fence along the paddock in front
+  horsebarn: { w: 90, h: 16, draw(ctx, x, y, k, C) {
+    const wall = C('#ece8df'), roof = C('#2f5b43'), trim = C('#c9c3b6'), door = C('#5c4a3a');
+    rect(ctx, x, y, k, -40, 0, 80, 7, wall);
+    poly(ctx, x, y, k, [[-43, 7], [43, 7], [37, 12], [-37, 12]], roof);
+    for (let a = -36; a < 36; a += 8) rect(ctx, x, y, k, a, 0, 3.2, 4.6, door);
+    for (const a of [-24, 0, 24]) {
+      rect(ctx, x, y, k, a - 2, 12, 4, 2.4, wall);
+      poly(ctx, x, y, k, [[a - 2.8, 14.4], [a + 2.8, 14.4], [a, 16.6]], roof);
+      rect(ctx, x, y, k, a - 0.15, 16.6, 0.3, 1.2, trim);
+    }
+    // plank fence: posts and three rails
+    const fence = C('#f6f4ee');
+    for (let a = -45; a <= 45; a += 3) rect(ctx, x, y, k, a, 0, 0.25, 1.4, fence);
+    for (const h of [0.35, 0.75, 1.15]) rect(ctx, x, y, k, -45, h, 90.3, 0.16, fence);
+  } },
+  // the Man o' War memorial: the bronze horse on its stone plinth
+  manowar: { w: 14, h: 7, draw(ctx, x, y, k, C) {
+    const stone = C('#c9c4b8'), bronze = C('#4f3b2c');
+    rect(ctx, x, y, k, -6, 0, 12, 1, stone); rect(ctx, x, y, k, -4.5, 1, 9, 2.4, stone);
+    // body, neck and head, legs, tail: a horse standing to the left
+    ctx.fillStyle = bronze; ctx.beginPath(); ctx.ellipse(x, y - 4.9 * k, 2.3 * k, 0.9 * k, 0, 0, TAU); ctx.fill();
+    poly(ctx, x, y, k, [[-1.6, 5.2], [-2.4, 6.9], [-3.4, 6.7], [-2.6, 6.3], [-2.0, 5.0]], bronze);
+    for (const a of [-1.7, -1.1, 1.1, 1.7]) rect(ctx, x, y, k, a - 0.17, 3.4, 0.34, 1.6, bronze);
+    poly(ctx, x, y, k, [[2.2, 5.3], [2.9, 4.3], [2.7, 3.9], [2.0, 5.0]], bronze);
+  } },
+  // the Usce towers across the road from Friendship Park: two glass office towers, the
+  // older one with its antenna mast, and the shopping centre at their feet
+  usce: { w: 170, h: 141, draw(ctx, x, y, k, C) {
+    const glass = C('#4d6274'), glass2 = C('#5d7486'), frame = C('#a9b2b8'), mall = C('#c9c4ba');
+    rect(ctx, x, y, k, -85, 0, 170, 14, mall);
+    rect(ctx, x, y, k, -85, 12, 170, 2, C('#8f8a80'));
+    // Usce Tower 1, with the mast on top
+    rect(ctx, x, y, k, -48, 0, 34, 95, glass);
+    rect(ctx, x, y, k, -48, 0, 4, 95, glass2);
+    for (let h = 4; h < 95; h += 3.8) rect(ctx, x, y, k, -48, h, 34, 0.35, frame);
+    rect(ctx, x, y, k, -46, 95, 30, 3, frame);
+    rect(ctx, x, y, k, -32, 98, 1.6, 43, C('#7d858b'));
+    // Usce Tower 2
+    rect(ctx, x, y, k, 8, 0, 32, 88, glass2);
+    rect(ctx, x, y, k, 36, 0, 4, 88, glass);
+    for (let h = 4; h < 88; h += 3.8) rect(ctx, x, y, k, 8, h, 32, 0.35, frame);
+    rect(ctx, x, y, k, 10, 88, 28, 2.5, frame);
+  } },
 };
 
 // Map units and directions to world metres, given the plan's metres-per-map-unit.

@@ -2,12 +2,13 @@
 
 import { RNG, clamp, store, fmtTime, ordinal } from '../util.js';
 import { makeAthlete, ovr, physiology, dayFormRoll, fullName, shortName } from '../sim/athlete.js';
-import { COURSES, courseById, raceDistance, DIVISIONS } from '../data/courses.js';
+import { COURSES, courseById, raceDistance, DIVISIONS, courseStats } from '../data/courses.js';
 import { HS_TEAMS, PRO_CLUBS } from '../data/names.js';
 import { Race } from '../sim/race.js';
 import { makeField, BASE_LEVEL, scoringFor, teamFromTuple } from './fields.js';
 import { seasonSchedule, collegeCareerSchedule, DRIFT } from './schedule.js';
 import { trainWeek, freshness, offseasonGrowth, MILES, ensureTrainingState, FOCUS, formLabel } from './training.js';
+import * as B from './training.js'; // the body: niggles, injuries and rehab
 import { PROGRAMS, programsFor, programById, programTeam, confMembers, regionPrefer, upgradeCareerIds, trainingMods, coachPlan, CULTURE, distanceFromHome, programRoster, programFreshmen, seasonStrengths, rosterStrength, scholLabel } from './programs.js';
 import * as R from './recruiting.js';
 import * as T from './track.js';
@@ -54,6 +55,7 @@ export function newCareer(o) {
   ath.pot = Math.round(rng.range(T.pot[0], T.pot[1]));
   Object.assign(ath.look, o.look || {});
   ensureTrainingState(ath, 'hs');
+  B.ensureBody(ath).part = 'xc';
   const school = { ...teamFromTuple(o.school, 'h'), region: o.region, kitStyle: 'sash' };
   const c = {
     v: 2, seed, ath, sex: o.sex, region: o.region, archetype: o.archetype, talent: o.talent,
@@ -95,6 +97,9 @@ export function migrateCareer(c) {
     if (!FOCUS[c.plan.focus]) c.plan.focus = 'base';
     if (!c.region || !HS_TEAMS[c.region]) c.region = c.team?.region && HS_TEAMS[c.team.region] ? c.team.region : 'Northeast';
     ensureTrainingState(c.ath, c.tier);
+    c.ath.injury = Math.max(0, Math.round(+c.ath.injury || 0));
+    B.ensureBody(c.ath); // saves from before niggles: an injury was only a number of weeks
+    if (c.ath.body.part == null) c.ath.body.part = c.part || 'xc';
     for (const m of c.mates) ensureTrainingState(m, c.tier);
     for (const rv of c.rivals) if (rv?.ath) ensureTrainingState(rv.ath, c.tier);
     c.rivals = c.rivals.filter((rv) => rv && rv.ath && rv.team);
@@ -156,7 +161,7 @@ export function projectForm(c) {
   if (a.injury > 0) return null;
   const p = program(c);
   const mods = p ? trainingMods(p, { redshirt: c.redshirt }) : {};
-  trainWeek(a, { focus: c.plan.focus, miles: c.plan.miles, tier: c.tier, rng: new RNG(1), raceWeek: e?.type === 'meet', bias: mods.bias, riskMul: 0 });
+  trainWeek(a, { focus: c.plan.focus, miles: c.plan.miles, tier: c.tier, rng: new RNG(1), raceWeek: e?.type === 'meet', bias: mods.bias, riskMul: 0, mode: trainMode(c) });
   return formNow(a);
 }
 
@@ -246,14 +251,24 @@ export function advanceWeek(c) {
   const tier = c.tier;
   const prog = program(c);
   const mods = prog ? trainingMods(prog, { redshirt: c.redshirt }) : {};
+  syncBody(c);
   // whether you can race this week is decided before the week's training (which counts injuries down or adds one)
-  c.weekInjured = a.injury > 0;
+  c.weekOut = outThisWeek(c);
+  c.weekInjured = !!c.weekOut;
   c.peak = Math.max(c.peak || 0, Math.round(ovr(a.a)));
   const before = { fit: a.fitness, fat: a.fatigue };
   const cp = prog ? coachPlanFor(c) : null;
-  const r = trainWeek(a, { focus: c.plan.focus, miles: c.plan.miles, tier, rng, raceWeek, bias: mods.bias, riskMul: mods.riskMul, devMul: mods.devMul ?? 1 });
-  const report = { gains: r.gains, injured: r.injured, events: [], fit: [before.fit, a.fitness], fat: [before.fat, a.fatigue] };
-  if (r.injured) note(c, `Injured: ${rng.pick(['a strained calf', 'shin splints', 'a sore Achilles', 'a tight hamstring', 'a stress reaction in the foot'])}. Out ${r.injured} week${r.injured > 1 ? 's' : ''}.`, 'bad');
+  const report = { gains: {}, injured: 0, events: [], body: [] };
+  if (a.injury > 0) rehab(c, report);
+  else {
+    // the week's load on each site is judged on the mileage and fatigue you bring into it
+    const mode = trainMode(c);
+    const inputs = B.bodyInputs(a, { miles: c.plan.miles, focus: c.plan.focus, tier, raceWeek });
+    const r = trainWeek(a, { focus: c.plan.focus, miles: c.plan.miles, tier, rng, raceWeek, bias: mods.bias, riskMul: mods.riskMul, devMul: mods.devMul ?? 1, mode });
+    report.gains = r.gains;
+    bodyWeek(c, inputs, rng, report);
+  }
+  report.fit = [before.fit, a.fitness]; report.fat = [before.fat, a.fatigue];
   for (const ev of EVENTS) {
     if (ev.tiers && !ev.tiers.includes(tier)) continue;
     if (ev.need && !ev.need(a)) continue;
@@ -281,9 +296,347 @@ export function nextWeek(c) {
   const e = current(c);
   const entry = e?.type === 'meet' ? c.results[c.season + ':' + e.meet.key] : null;
   c.news = c.tier === 'hs' ? R.recruitWeek(c, entry) : [];
+  if (e?.type === 'meet') raceLoad(c, e);
   c.wi++;
   if (c.wi >= c.sched.length) return 'season-end';
   return 'ok';
+}
+
+// --- the body: niggles, injuries and rehab ------------------------------------------
+// The model is in training.js (sites, load, injury types and durations); this is the career's
+// side of it: the coach, your choices, races and the diary. `ath.injury` stays the number of
+// weeks out, as before, so everything that reads it keeps working.
+
+// How a college coach's philosophy shows on the body: where the load lands (`siteMul`) and extra
+// recovery each week (`rec`). Their overall injury risk, and the facilities, scale it all.
+export const PHIL_NIGGLE = {
+  mileage: { siteMul: { shin: 1.2, foot: 1.2, hip: 1.1 }, rec: 0, line: 'Big weeks load shins and feet.' },
+  speed: { siteMul: { hamstring: 1.25, achilles: 1.15 }, rec: 0.05, line: 'Fast sessions load hamstrings and Achilles.' },
+  strength: { siteMul: { achilles: 1.2, knee: 1.15 }, rec: 0, line: 'Hill circuits load Achilles and knees.' },
+  balanced: { siteMul: {}, rec: 0.05, line: 'A mix of sessions spreads the load around.' },
+  development: { siteMul: {}, rec: 0.2, line: 'Careful progressions and easy days: niggles settle faster.' },
+};
+export function bodyMods(c) {
+  const p = program(c);
+  const mods = p ? trainingMods(p, { redshirt: c.redshirt }) : {};
+  const ph = p ? PHIL_NIGGLE[p.phil] || PHIL_NIGGLE.balanced : null;
+  return { mul: (mods.riskMul ?? 1) * B.durability(c.ath), siteMul: ph?.siteMul || {}, rec: ph?.rec || 0, line: ph?.line || null };
+}
+
+// Out this week? 'injured', 'resting' (a niggle), or null.
+export function outThisWeek(c) {
+  if (c.ath.injury > 0) return 'injured';
+  return c.ath.body?.mode === 'rest' ? 'resting' : null;
+}
+export const trainMode = (c) => (c.ath.body?.mode === 'rest' ? 'rest' : c.ath.body?.mode === 'cross' ? 'cross' : 'run');
+const partOf = (c) => c.part || 'xc';
+
+// Keep the body in step with `ath.injury`, which other code (the summer, the winter break,
+// older saves) sets directly.
+export function syncBody(c) {
+  const a = c.ath, b = B.ensureBody(a);
+  if (b.part == null) b.part = partOf(c);
+  if (b.part !== partOf(c)) {
+    // the winter break between cross country and track: most of it settles
+    b.part = partOf(c);
+    for (const s of Object.keys(b.load)) b.load[s] *= 0.4;
+    B.recoverBody(a, 0);
+    b.flare = null; b.asked = {}; b.back = null; b.mode = 'train'; b.modeSite = null;
+  }
+  if (b.inj) {
+    if (!(a.injury > 0)) endInjury(c, { quiet: true });
+    else if (Math.ceil(b.inj.left - 1e-6) !== a.injury) b.inj.left = a.injury;
+  }
+  return b;
+}
+
+// The ground and the hills: how much a course loads knees (downhill) and shins and feet (hard).
+export function courseGround(course) {
+  if (!course || course.track || !course.elev) return { downhill: 0, hard: 0 };
+  const st = courseStats(course);
+  let firm = 0;
+  for (const s of course.s || []) if (['paved', 'gravel', 'dirt'].includes(s[3])) firm += s[1] - s[0];
+  const downhill = clamp((st.perKm - 8) / 10, 0, 2);
+  const hard = clamp(1 - (course.mud ?? 0.3) * 2.5, 0, 1) * (0.6 + 0.4 * clamp(firm / course.lap, 0, 1));
+  return { downhill: +downhill.toFixed(2), hard: +hard.toFixed(2) };
+}
+
+// A week's load and recovery on athlete `a` (c.ath, or a copy for a forecast).
+function weekLoad(c, a, inputs, rng) {
+  const b = B.ensureBody(a), m = bodyMods(c);
+  const start = { ...b.load };
+  const mode = b.mode, ms = b.modeSite;
+  const skip = {}, extra = {};
+  if (mode === 'rest') { for (const s of Object.keys(B.SITES)) skip[s] = 0; extra.all = 1.0; if (ms) extra[ms] = 0.5; }
+  if (mode === 'cross') { for (const s of Object.keys(B.SITES)) skip[s] = s === ms ? 0 : 0.3; if (ms) extra[ms] = 0.4; }
+  B.applyLoad(a, inputs, { mul: m.mul, siteMul: m.siteMul, skip, rng });
+  B.recoverBody(a, B.weeklyRecovery(a, { focus: c.plan.focus, miles: c.plan.miles, tier: c.tier }) + m.rec, extra);
+  const bk = b.back;
+  const fragile = bk && bk.site && bk.s === c.season && bk.part === partOf(c) && c.wi - bk.wi <= 6 ? bk : null;
+  return { start, fragile, ch: B.injuryChances(a, { start, mode, modeSite: ms, fragile }) };
+}
+
+// After a training week: load, recovery, and whether a flaring site gives way.
+function bodyWeek(c, inputs, rng, report) {
+  const a = c.ath, b = a.body;
+  const { ch, fragile } = weekLoad(c, a, inputs, rng);
+  for (const s of Object.keys(ch).sort((x, y) => b.load[y] - b.load[x])) {
+    if (!rng.chance(ch[s])) continue;
+    const re = fragile?.site === s;
+    const type = B.injuryType(a, s, rng);
+    const inj = injure(c, type, rng, { site: s, sev: clamp((b.load[s] - 3) / 2.5, 0, 1) + (re ? 0.2 : 0), cause: re ? 'early' : B.topCauses(a, s, 1)[0] || null, re });
+    report.injured = inj.total; report.injury = inj;
+    report.body.push({ t: `Injured: ${injuryLine(c, inj)}. Out about ${inj.total} week${inj.total > 1 ? 's' : ''}. Pick a rehab plan.`, k: 'bad' });
+    return;
+  }
+  settle(c, report);
+  checkFlare(c, report);
+}
+
+// One injured week under the rehab plan you chose.
+function rehab(c, report) {
+  const a = c.ath, b = a.body, inj = b.inj;
+  const plan = B.REHAB[inj.plan] ? inj.plan : 'rest';
+  if (plan === 'physio') {
+    const cost = physioCost(c);
+    a.morale = clamp(a.morale - cost.morale, 0, 1);
+    a.fatigue = clamp(a.fatigue + cost.fat, 0, 1.6);
+    if (cost.cash) b.spent = (b.spent || 0) + cost.cash;
+  }
+  inj.plans = { ...(inj.plans || {}), [plan]: (inj.plans?.[plan] || 0) + 1 };
+  B.rehabWeek(a, { tier: c.tier, miles: c.plan.miles });
+  const label = B.INJURIES[inj.type].label;
+  if (a.injury <= 0) { endInjury(c); report.healed = true; report.body.push({ t: `${label}: healed. Back running next week. Build back up gradually.`, k: 'good' }); }
+  else report.body.push({ t: `${label}: a week of ${B.REHAB[plan].doing}. About ${a.injury} week${a.injury > 1 ? 's' : ''} to go.` });
+}
+
+function injuryLine(c, inj) {
+  const where = inj.site ? B.siteName(c.ath, inj.site) : '';
+  return `${B.injuryName(inj.type)}${where ? ` (${where})` : ''}${inj.re ? ', again' : ''}${inj.cause ? `, from ${B.CAUSES[inj.cause] || inj.cause}` : ''}`;
+}
+
+// Start an injury of `type`. Returns it.
+export function injure(c, type, rng, { site = B.INJURIES[type]?.site ?? null, sev = 0.5, cause = null, re = false } = {}) {
+  const a = c.ath, b = B.ensureBody(a);
+  if (!B.INJURIES[type]) type = 'knock';
+  if (type === 'ankle') b.ankleSide = rng.chance(0.5) ? 'left' : 'right';
+  let weeks = B.injuryWeeks(type, sev, rng);
+  if (re) weeks = Math.min(B.INJURIES[type].max, weeks + 1); // it goes again, and takes a little longer
+  const side = site === 'ankle' ? b.ankleSide : site ? b.side[site] || 'left' : null;
+  const inj = { id: `${c.season}.${partOf(c)}.${c.wi}.${type}`, type, site, side, left: weeks, total: weeks, done: 0, plan: 'rest', chosen: false, cause, re, s: c.season };
+  b.inj = inj; a.injury = weeks;
+  b.flare = null; b.mode = 'train'; b.modeSite = null;
+  if (B.SITES[site]) b.asked[site] = B.NIGGLE_MAX;
+  b.hist.push({ id: inj.id, kind: 'injury', s: c.season, part: partOf(c), tier: c.tier, w: current(c)?.week ?? 0, type, site, side, weeks, cause, re, out: null, plans: null, early: 0 });
+  if (b.hist.length > 80) b.hist.splice(0, b.hist.length - 80);
+  note(c, `Injured: ${injuryLine(c, inj)}. Out about ${weeks} week${weeks > 1 ? 's' : ''}.`, 'bad');
+  return inj;
+}
+
+// The injury is over: healed, or you came back `early` weeks before it was.
+function endInjury(c, { quiet = false, early = 0 } = {}) {
+  const a = c.ath, b = a.body, inj = b.inj;
+  if (!inj) return;
+  const h = b.hist.find((x) => x.id === inj.id);
+  if (h) { h.out = inj.done || 0; h.plans = inj.plans || null; h.early = early; }
+  const site = inj.site;
+  b.inj = null; a.injury = 0;
+  if (quiet) return;
+  b.back = { site, type: inj.type, early, s: c.season, part: partOf(c), wi: c.wi };
+  // the rehab included a return to running: the comeback isn't judged as a jump from zero
+  const floor = Math.round(c.plan.miles * 0.75);
+  a.miHist = (a.miHist || []).map((x) => Math.max(x, floor));
+  const label = B.injuryName(inj.type);
+  if (B.SITES[site]) {
+    b.load[site] = Math.max(b.load[site], early ? Math.min(4.5, 2.5 + 0.6 * early) : 1.5);
+    if (early) { (b.cause[site] ||= {}).early = 1; b.asked[site] = B.niggleLevel(b.load[site]); }
+    else delete b.asked[site];
+  }
+  if (early) note(c, `Back running ${early} week${early > 1 ? 's' : ''} early from ${label}. The ${site ? B.siteName(a, site) : 'injury'} is not healed: it can go again, and the first races back are slower.`, 'bad');
+  else note(c, `Back running after ${label}. Build back up gradually: the first races back are a little slower.`, 'good');
+}
+
+// Sites that have calmed down: forget the old warnings, and go back to full training.
+function settle(c, report) {
+  const a = c.ath, b = a.body;
+  for (const s of Object.keys(B.SITES)) if (b.load[s] < 2) delete b.asked[s];
+  if (b.flare && b.load[b.flare.site] < 3) b.flare = null;
+  if (b.modeSite && b.load[b.modeSite] < 1) {
+    if (b.mode !== 'train') {
+      const t = `Your ${B.siteName(a, b.modeSite)} has settled. Back to full training.`;
+      note(c, t, 'good'); report?.body.push({ t, k: 'good' });
+    }
+    b.mode = 'train'; b.modeSite = null;
+  }
+}
+
+// A site reaching 3 (or getting worse after you chose to train through it) asks for a decision.
+function checkFlare(c, report) {
+  const a = c.ath, b = a.body;
+  if (a.injury > 0) return;
+  let worst = null;
+  for (const s of Object.keys(B.SITES)) {
+    const L = B.niggleLevel(b.load[s]);
+    if (L < 3 || L <= (b.asked[s] || 0) || (b.mode !== 'train' && s === b.modeSite)) continue;
+    if (!worst || b.load[s] > b.load[worst]) worst = s;
+  }
+  if (!worst) return;
+  const L = B.niggleLevel(b.load[worst]);
+  const why = B.topCauses(a, worst, 2).map((k) => B.CAUSES[k] || k);
+  b.asked[worst] = L;
+  // still waiting on your decision about this one: it just got worse
+  const open = b.flare?.site === worst ? [...b.hist].reverse().find((x) => x.kind === 'niggle' && x.site === worst && x.choice == null) : null;
+  b.flare = { site: worst, level: L, s: c.season, wi: c.wi };
+  if (open) {
+    open.level = L; open.why = why;
+    const t = `Your ${B.siteName(a, worst)} got worse: ${L} of 5 now.`;
+    note(c, t, 'bad'); report?.body.push({ t, k: 'bad' });
+    return;
+  }
+  b.hist.push({ kind: 'niggle', s: c.season, part: partOf(c), tier: c.tier, w: current(c)?.week ?? 0, site: worst, side: b.side[worst] || 'left', level: L, why, choice: null });
+  if (b.hist.length > 80) b.hist.splice(0, b.hist.length - 80);
+  const t = `Your ${B.siteName(a, worst)} is ${B.NIGGLE_WORD[L]}: ${L} of 5${why.length ? `, from ${why.join(' and ')}` : ''}. Rest it, cross-train or train through it?`;
+  note(c, t, 'bad');
+  report?.body.push({ t, k: 'bad' });
+}
+
+// After a meet: the races you ran load the body (spikes, downhills, hard ground, back-to-back weeks, falls).
+function raceLoad(c, e) {
+  const a = c.ath, b = B.ensureBody(a);
+  const trk = partOf(c) === 'track';
+  const rows = c.history.filter((h) => h.s === c.season && h.key === e.meet.key && h.week === e.week && h.place && !!h.track === trk);
+  if (!rows.length) return;
+  const prev = c.history.some((h) => h.s === c.season && h.place && !!h.track === trk && h.week === e.week - 1);
+  const m = bodyMods(c);
+  const ground = trk ? {} : courseGround(courseById(e.meet.course));
+  const rng = new RNG(c.seed + c.season * 53 + c.wi * 3);
+  rows.forEach((h, i) => B.applyLoad(a, B.raceInputs({ track: trk, event: h.event || h.dist, ...ground, falls: h.fell || 0, b2b: prev || i > 0 }), { mul: m.mul, siteMul: m.siteMul, rng }));
+  checkFlare(c);
+  b.lastRace = { s: c.season, w: e.week };
+}
+
+// The summer heals (nearly) everything.
+function summerBody(c) {
+  const a = c.ath, b = B.ensureBody(a);
+  if (b.inj) endInjury(c, { quiet: true });
+  for (const s of Object.keys(b.load)) b.load[s] *= 0.2;
+  B.recoverBody(a, 0);
+  b.flare = null; b.asked = {}; b.back = null; b.mode = 'train'; b.modeSite = null; b.part = 'xc';
+}
+
+// --- your choices --------------------------------------------------------------
+// A sore site: 'rest' it (no running, lose fitness, sit out races, clears fastest), 'cross'-train
+// (keep about 70% of the aerobic work, heals slower) or 'train' through it (full training, risk).
+export function setNiggleMode(c, mode, site) {
+  if (!['train', 'cross', 'rest'].includes(mode)) return false;
+  const a = c.ath, b = B.ensureBody(a);
+  if (a.injury > 0) return false;
+  site = site || b.flare?.site || b.modeSite || B.worstNiggle(a)?.site;
+  if (!B.SITES[site]) { if (mode !== 'train') return false; b.mode = 'train'; b.modeSite = null; b.flare = null; saveCareer(c); return true; }
+  const h = b.flare?.site === site ? [...b.hist].reverse().find((x) => x.kind === 'niggle' && x.site === site && x.choice == null) : null;
+  if (h) h.choice = mode;
+  b.mode = mode;
+  b.modeSite = mode === 'train' && b.load[site] < 2 ? null : site;
+  b.asked[site] = Math.max(b.asked[site] || 0, B.niggleLevel(b.load[site]));
+  b.flare = null;
+  const nm = B.siteName(a, site);
+  note(c, mode === 'rest' ? `Resting your ${nm} until it settles.` : mode === 'cross' ? `Cross-training (pool and bike) while your ${nm} settles.` : `Training through your ${nm}.`, mode === 'train' ? 'bad' : '');
+  saveCareer(c);
+  return true;
+}
+
+// Injured: pick the rehab plan ('rest', 'cross' or 'physio'). It can change any week.
+export function setRehab(c, plan) {
+  const b = B.ensureBody(c.ath);
+  if (!b.inj || !B.REHAB[plan]) return false;
+  b.inj.plan = plan; b.inj.chosen = true;
+  saveCareer(c);
+  return true;
+}
+
+// Come back before it has healed. Returns the weeks early.
+export function returnEarly(c) {
+  const a = c.ath, b = B.ensureBody(a);
+  if (!b.inj || !(a.injury > 0)) return 0;
+  const early = a.injury;
+  endInjury(c, { early });
+  saveCareer(c);
+  return early;
+}
+
+// What the physio costs: a week's campus-job (or part-time job) pay before you turn pro, money after.
+export function physioCost(c) {
+  if (c.tier === 'pro') {
+    const sp = proOffer(c).sponsored;
+    return { text: sp ? '$450 a week, half of it covered by your club' : '$450 a week out of your own pocket', cash: sp ? 225 : 450, morale: sp ? 0.01 : 0.04, fat: 0 };
+  }
+  return { text: c.tier === 'college' ? 'a week of campus-job pay each week: extra shifts at the dining hall to cover it (a little tired, a little fed up)' : 'a week of your part-time job pay each week: extra shifts to cover it (a little tired, a little fed up)', cash: 0, morale: 0.03, fat: 0.04 };
+}
+
+// --- racing hurt -------------------------------------------------------------------
+// A small cut to your critical speed when you race on a sore site, or in the first races back.
+export function hurtPenalty(c) {
+  const a = c.ath, b = a.body;
+  if (!b || a.injury > 0) return null;
+  let pen = 0;
+  const why = [];
+  const w = B.worstNiggle(a);
+  if (w && w.level >= 2) { pen += 0.003 * (w.level - 1); why.push(`a ${B.NIGGLE_WORD[w.level]} ${B.siteName(a, w.site)} (${w.level} of 5)`); }
+  const bk = b.back;
+  if (bk && bk.s === c.season && bk.part === partOf(c) && c.wi - bk.wi <= 2) {
+    pen += 0.004 + 0.003 * Math.min(3, bk.early || 0);
+    const L = B.injuryName(bk.type);
+    why.push(bk.early ? `${L} you came back from ${bk.early} week${bk.early > 1 ? 's' : ''} early` : `legs just back from ${L}`);
+  }
+  pen = Math.min(0.015, pen);
+  return pen > 0 ? { pen: +pen.toFixed(4), why } : null;
+}
+export function applyRaceHurt(c, race) {
+  const P = race?.runners?.find((r) => r.isPlayer && r.ath.id === 'me');
+  c.raceHurt = null;
+  if (!P) return race;
+  const h = hurtPenalty(c);
+  if (!h) return race;
+  P.csPen = (P.csPen || 0) + h.pen;
+  c.raceHurt = { pen: h.pen, why: h.why, s: c.season, wi: c.wi };
+  race.log(`${shortName(c.ath)} is racing on ${h.why.join(' and ')}: about ${(h.pen * 100).toFixed(1)}% off their speed.`, 'info');
+  return race;
+}
+
+// This week's chance of an injury on the current plan, and the site to watch. `mode` tries a
+// niggle choice ('train', 'cross', 'rest') for the flaring site without making it.
+export function weekRisk(c, plan = c.plan, { mode = null } = {}) {
+  if (c.ath.injury > 0) return null;
+  const a = JSON.parse(JSON.stringify(c.ath));
+  const b = B.ensureBody(a);
+  if (mode) { b.mode = mode; if (mode !== 'train') b.modeSite = b.flare?.site || b.modeSite || B.worstNiggle(a)?.site || null; }
+  const e = current(c);
+  const raceWeek = e?.type === 'meet' && !meetSkipped(c, e);
+  const inputs = B.bodyInputs(a, { miles: plan.miles, focus: plan.focus, tier: c.tier, raceWeek });
+  const { start, ch } = weekLoad({ ...c, plan }, a, inputs, null);
+  const p = B.totalChance(ch);
+  let up = null;
+  for (const s of Object.keys(B.SITES)) { const d = b.load[s] - start[s]; if (d > 0.05 && (!up || d > up.d)) up = { site: s, d, to: b.load[s] }; }
+  const top = Object.keys(ch).sort((x, y) => ch[y] - ch[x])[0] || null;
+  return { p, site: top, up: up ? { ...up, name: B.siteName(a, up.site), why: B.topCauses(a, up.site, 1).map((k) => B.CAUSES[k])[0] || null } : null };
+}
+
+// About how many weeks of resting or cross-training (on the current plan) until a site settles.
+export function settleWeeks(c, mode, site) {
+  const a = JSON.parse(JSON.stringify(c.ath));
+  const b = B.ensureBody(a);
+  b.mode = mode; b.modeSite = site;
+  for (let w = 1; w <= 12; w++) {
+    weekLoad(c, a, mode === 'rest' ? {} : B.bodyInputs(a, { miles: c.plan.miles, focus: c.plan.focus, tier: c.tier }), null);
+    if (b.load[site] < 1) return w;
+  }
+  return 12;
+}
+
+// Injuries and flares, for the season summary (`s`, `part`) or the whole career.
+export function bodyHistory(c, { s = null, part = null } = {}) {
+  const b = B.ensureBody(c.ath);
+  return b.hist.filter((h) => (s == null || h.s === s) && (part == null || (h.part || 'xc') === part));
 }
 
 // --- meets -------------------------------------------------------------------
@@ -295,19 +648,20 @@ export function myTeamForRace(c, meet) {
 const UNATTACHED = { id: 'open', name: 'Unattached', short: 'UNA', colors: ['#6b7280', '#e5e7eb'], kitStyle: 'band' };
 
 // Who runs for you at this meet, and whether you do.
-export function squadFor(c, meet, { injured = c.weekInjured ?? c.ath.injury > 0 } = {}) {
+// `why`: 'injured', or 'resting' a niggle (see outThisWeek)
+export function squadFor(c, meet, { injured = c.weekInjured ?? c.ath.injury > 0, why = c.weekOut || 'injured' } = {}) {
   const me = c.ath;
   if (c.tier !== 'college') {
     const n = c.tier === 'pro' ? 5 : 6;
     const mates = c.mates.filter((m) => !m.injury).sort((x, y) => ovr(y.a) - ovr(x.a)).slice(0, n);
-    return injured ? { runs: false, why: 'injured', athletes: mates } : { runs: true, athletes: [me, ...mates] };
+    return injured ? { runs: false, why, athletes: mates } : { runs: true, athletes: [me, ...mates] };
   }
   const chart = depthChart(c).filter((x) => !(x.me && injured));
   const mates = chart.filter((x) => !x.me).map((x) => x.ath);
   const top7 = chart.slice(0, 7);
   // qualified for nationals on your own: you go, the team stays home
-  if (meet.needs && c.qual[meet.needs + 'How'] === 'indiv') return injured ? { runs: false, why: 'injured', athletes: [] } : { runs: true, athletes: [me], indiv: true };
-  if (injured) return { runs: false, why: 'injured', athletes: mates.slice(0, 7) };
+  if (meet.needs && c.qual[meet.needs + 'How'] === 'indiv') return injured ? { runs: false, why, athletes: [] } : { runs: true, athletes: [me], indiv: true };
+  if (injured) return { runs: false, why, athletes: mates.slice(0, 7) };
   if (c.redshirt) return meet.open ? { runs: true, unattached: true, athletes: mates.slice(0, 7) } : { runs: false, why: 'redshirt', athletes: mates.slice(0, 7) };
   if (top7.some((x) => x.me)) return { runs: true, athletes: top7.map((x) => x.ath) };
   if (meet.open) return { runs: true, athletes: [...top7.map((x) => x.ath), me] };
@@ -315,7 +669,7 @@ export function squadFor(c, meet, { injured = c.weekInjured ?? c.ath.injury > 0 
 }
 
 export function buildMeet(c, meet) {
-  if (meet.track) return T.buildTrackRace(c, meet); // a track meet: your next event (see track.js for doubles)
+  if (meet.track) return applyRaceHurt(c, T.buildTrackRace(c, meet)); // a track meet: your next event (see track.js for doubles)
   const rng = new RNG(c.seed + c.season * 1009 + c.wi * 31 + 7);
   const divKey = divFor(c.tier, c.sex);
   const course = courseById(meet.course);
@@ -362,11 +716,12 @@ export function buildMeet(c, meet) {
   const nTeams = Math.max(1, meet.nTeams - realTeams);
   const field = makeField(rng, { divKey, nTeams, level, region: c.tier === 'hs' && !meet.big && meet.key !== 'nationals' ? c.region : null, include, clubs: meet.clubs, exclude: include.map((x) => x.team.id).concat(c.tier === 'pro' ? ['nUSA'] : []), ...opts });
   const race = new Race({ course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: out ? [] : [me.id], scoring: scoringFor(c.tier), meetName: meet.name });
-  return race;
+  return applyRaceHurt(c, race);
 }
 
 const WHY_LINE = {
   injured: 'You watched from the side with an injury.',
+  resting: 'You rested a niggle and watched from the side.',
   redshirt: 'Redshirt year: you watched the team race and trained through.',
   'not-selected': 'Coach left you off the travel squad. You were not in the top seven.',
 };
@@ -383,10 +738,14 @@ export function recordMeet(c, race, meet) {
   if (P) {
     entry.place = P.place; entry.time = P.time;
     if (P.falls) entry.fell = P.falls;
+    if (c.raceHurt && c.raceHurt.s === c.season && c.raceHurt.wi === c.wi) {
+      const sec = formSeconds(c.raceHurt.pen, race.D, c.sex, c.tier);
+      entry.hurt = +c.raceHurt.pen.toFixed(4);
+      out.lines.push(`Racing on ${c.raceHurt.why.join(' and ')} cost you about ${sec} s.`);
+    }
     if (P.hurt && !c.ath.injury) {
-      c.ath.injury = 1;
-      out.lines.push(`You went down hard and twisted an ankle. Out a week.`);
-      note(c, 'Fell in a race and twisted an ankle. Out a week.', 'bad');
+      const inj = injure(c, 'ankle', new RNG(c.seed + c.season * 131 + c.wi * 17), { cause: 'fall' });
+      out.lines.push(`You went down hard and sprained your ${B.siteName(c.ath, 'ankle')}. Out about ${inj.total} week${inj.total > 1 ? 's' : ''}: pick a rehab plan in the hub.`);
     } else if (P.falls) out.lines.push(`You went down ${P.falls > 1 ? `${P.falls} times` : 'once'} and got back up. Grazed, nothing worse.`);
     if (c.raceWhy === 'unattached') entry.unattached = true;
     const prKey = `${meet.course}:${race.D}`;
@@ -488,6 +847,7 @@ export function endSeason(c) {
   const rng = new RNG(c.seed + c.season * 7919);
   offseasonGrowth(c.ath, rng);
   c.ath.injury = 0; // the summer heals
+  summerBody(c);
   for (const rv of c.rivals) offseasonGrowth(rv.ath, rng);
   c.news = [];
   if (c.tier === 'hs' && c.year === 3) c.news = R.earlyOffers(c);
@@ -526,6 +886,9 @@ function startSeason(c) {
   c.sched = c.tier === 'college' && program(c) ? collegeCareerSchedule(program(c), c.season, c.sex) : seasonSchedule(c.tier, c.tier === 'college' ? c.team.region : c.region, c.season);
   if (c.tier === 'college') ensureCol(c);
   c.plan.miles = clamp(c.plan.miles, MILES[c.tier].min, MILES[c.tier].max);
+  // the summer builds you up to the season's starting mileage (so it doesn't count as a jump)
+  c.ath.miHist = [c.plan.miles, c.plan.miles, c.plan.miles];
+  c.weekOut = null;
   note(c, `Season ${c.season} begins. ${classLabel(c)} at ${c.team.name}.`, 'good');
   saveCareer(c);
 }

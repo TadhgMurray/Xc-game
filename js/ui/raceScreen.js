@@ -6,6 +6,7 @@ import { Scene } from '../render/scene.js';
 import { drawProfile, drawMap } from '../render/overview.js';
 import { shortName, fullName } from '../sim/athlete.js';
 import { showResults, distLabel } from './results.js';
+import { sound } from '../audio.js';
 
 const SPEEDS = [1, 2, 4, 8, 16, 32];
 
@@ -28,9 +29,10 @@ export function runRace(app, opts) {
         <button class="iconbtn" id="h-view" title="Switch camera (V)">Behind</button>
         <button class="iconbtn" id="h-board" title="Leaderboard">Board</button>
         <button class="iconbtn" id="h-pause" title="Pause (P)">Pause</button>
+        ${sound.button()}
       </div>
       <div class="board" id="board">
-        <div class="tabs"><button class="on" data-t="ind">Individuals</button>${Object.keys(race.teams).length > 1 && !race.course.track ? '<button data-t="team">Teams</button>' : ''}</div>
+        <div class="tabs"><button class="on" data-t="ind">${race.relay ? 'Teams' : 'Individuals'}</button>${Object.keys(race.teams).length > 1 && !race.course.track ? '<button data-t="team">Teams</button>' : ''}</div>
         <div class="rows" id="board-rows"></div>
       </div>
       <div class="ticker" id="ticker"></div>
@@ -48,6 +50,7 @@ export function runRace(app, opts) {
   const cv = $('.race-cv', root);
   const scene = new Scene(cv);
   scene.setRace(race);
+  sound.begin(race);
   const setView = (v) => {
     scene.view = v;
     store.set('harrier.view', v);
@@ -88,13 +91,16 @@ export function runRace(app, opts) {
   let holdTimer = null;
   const hold = (fn) => { fn(); clearInterval(holdTimer); holdTimer = setInterval(fn, 90); };
   const release = () => { clearInterval(holdTimer); holdTimer = null; };
+  // in the last few metres the surge button is the dip: lean the chest at the line
+  const tryDip = () => { const P = race.player; if (ctrl && P && !P.done && race.D - P.s < 8 && P.dipAt == null) ctrl.dip = true; };
   const onKey = (e) => {
     if (e.repeat && !['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) return;
     const down = e.type === 'keydown';
     switch (e.code) {
       case 'ArrowUp': case 'KeyW': if (down) effortBy(0.005); e.preventDefault(); break;
       case 'ArrowDown': case 'KeyS': if (down) effortBy(-0.005); e.preventDefault(); break;
-      case 'Space': if (ctrl) { touch(); ctrl.surge = down; } e.preventDefault(); break;
+      case 'Space': if (ctrl) { touch(); ctrl.surge = down; if (down) tryDip(); } e.preventDefault(); break;
+      case 'KeyD': if (down) tryDip(); break;
       case 'KeyF': if (down && ctrl) { touch(); ctrl.follow = !ctrl.follow; ctrl.auto = false; } break;
       case 'KeyA': if (down && ctrl && assist === 'full') { touch(); ctrl.auto = !ctrl.auto; ctrl.follow = false; } break;
       case 'ArrowLeft': if (down) steer(-1); else if (ctrl?.steer === -1) steer(0); e.preventDefault(); break;
@@ -103,6 +109,7 @@ export function runRace(app, opts) {
       case 'KeyC': if (down) { cycleCam(1); if (state.spectating) setCam('manual', true); } break;
       case 'KeyV': if (down) setView(scene.view === 'chase' ? 'side' : 'chase'); break;
       case 'KeyG': if (down) setGfx(scene.gfx === 'real' ? 'cartoon' : 'real'); break;
+      case 'KeyM': if (down) sound.toggle(); break;
       default:
         if (down && /^Digit[1-6]$/.test(e.code)) setSpeed(SPEEDS[+e.code.slice(5) - 1]);
     }
@@ -116,7 +123,7 @@ export function runRace(app, opts) {
     const a = b.dataset.act;
     if (a === 'up') hold(() => effortBy(0.005));
     if (a === 'down') hold(() => effortBy(-0.005));
-    if (a === 'surge' && ctrl) { touch(); ctrl.surge = true; b.setPointerCapture?.(e.pointerId); }
+    if (a === 'surge' && ctrl) { touch(); ctrl.surge = true; tryDip(); b.setPointerCapture?.(e.pointerId); }
     if (a === 'left' || a === 'right') { steer(a === 'left' ? -1 : 1); b.setPointerCapture?.(e.pointerId); }
   };
   const up = (e) => { release(); if (ctrl && ctrl.surge && e.type !== 'pointerleave') ctrl.surge = false; if (ctrl?.steer && e.type !== 'pointerleave') steer(0); };
@@ -264,7 +271,7 @@ export function runRace(app, opts) {
     state.paused = !state.paused;
     $('#h-pause', root).textContent = state.paused ? 'Play' : 'Pause';
     if (state.paused) {
-      const ov = overlay(`<div class="card"><h3>Paused</h3>${mode === 'player' ? keysHelp() : '<p>The race is stopped where it is.</p>'}${gfxPicker(scene.gfx)}
+      const ov = overlay(`<div class="card"><h3>Paused</h3>${mode === 'player' ? keysHelp() : '<p>The race is stopped where it is.</p>'}${gfxPicker(scene.gfx)}${sound.panel()}
         <div class="btn-row"><button class="btn go" data-o="resume">Resume</button><button class="btn" data-o="sim">Sim to finish</button><button class="btn ghost" data-o="quit">Leave race</button></div></div>`);
       ov.onclick = (e) => {
         const o = e.target.closest('[data-o]')?.dataset.o; if (!o) return;
@@ -281,7 +288,7 @@ export function runRace(app, opts) {
       <p class="muted" style="margin:2px 0 12px">${esc(race.course.place)} · ${esc(race.div.label)} · ${distLabel(race)} · ${race.runners.length} starters · ${race.course.temp}°C, ${race.course.weather}</p>
       ${mode === 'player' && race.cfg.raceDay ? briefing(race) : ''}
       ${mode === 'player' ? keysHelp() + assistPicker(assist) : mode === 'manager' ? '<p>Watch your seven. Tap a name to follow them. <b>Push</b> asks for more for the next 75 seconds, <b>Settle</b> asks them to ease off and save it.</p>' : ''}
-      ${gfxPicker(scene.gfx)}
+      ${gfxPicker(scene.gfx)}${sound.panel()}
       <div class="btn-row"><button class="btn go" data-o="go">To the line</button>${mode !== 'player' ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`);
     intro.onclick = (e) => {
       const o = e.target.closest('[data-o]')?.dataset.o; if (!o) return;
@@ -311,6 +318,7 @@ export function runRace(app, opts) {
   }
   function cleanup() {
     cancelAnimationFrame(state.raf);
+    sound.end();
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('keyup', onKey);
     window.removeEventListener('resize', onResize);
@@ -339,6 +347,9 @@ export function runRace(app, opts) {
       const part = sp.length === 1 && race.splitAt[0] < 399 ? `first ${Math.round(race.splitAt[0])} m` : 'last lap';
       el.next.textContent = fin || `${sec.name}${last != null ? ` · ${part} ${last.toFixed(1)}` : ''}`;
       el.rem.textContent = focus.done ? '0' : String(left);
+      // relays: the leg, who has the baton and the team's splits
+      const rh = race.relayHud?.(focus);
+      if (rh) { el.sec.textContent = rh.sec; el.next.textContent = rh.next; }
     } else {
       el.sec.textContent = sec.name;
       const nx = race.track.nextSection(s);
@@ -375,8 +386,9 @@ export function runRace(app, opts) {
   }
   function playerHud() {
     const cs = race.csNow(P);
-    const sus = race.sustainable(P) / cs;
-    const eff = (P.ctrl.surge ? P.ph.vmax : P.ctrl.auto || P.ctrl.follow || (!P.ctrl.touched && P.s < 150) ? P.target : cs * P.ctrl.effort) / cs;
+    const ref = race.effortRef ? race.effortRef(P) : cs; // a relay's 400 or 800 leg: % of the leg's even pace
+    const sus = race.sustainable(P) / ref;
+    const eff = (P.ctrl.surge ? P.ph.vmax : P.ctrl.auto || P.ctrl.follow || (!P.ctrl.touched && P.s < 150) ? P.target : ref * P.ctrl.effort) / ref;
     const pos = (e) => clamp((e - 0.7) / 0.7, 0, 1) * 100 + '%';
     $('.gauge .mk', root).style.left = pos(eff);
     $('.gauge .sus', root).style.left = pos(sus);
@@ -387,16 +399,21 @@ export function runRace(app, opts) {
     tank.classList.toggle('low', g < 0.35); tank.classList.toggle('empty', g < 0.08);
     $('#c-gas', root).textContent = Math.round(g * 100) + '%';
     const st = [];
+    const rs = race.relayStatus?.(P); // relays: whose leg it is
     if (P.done) st.push(`<span>Finished ${ordinal(P.place)} · ${fmtTime(P.time)}</span>`);
+    else if (rs?.teammate) st.push(`<span class="${rs.cls}">${esc(rs.text)}</span>`);
     else {
       state.contact = (state.contact || 0) * 0.85 + (P.contact || 0) * 0.15;
       if (P.fall) st.push('<span class="warn">Down! Getting back up</span>');
       else if (assist !== 'none' && state.contact > 0.12) st.push('<span class="warn">Elbows out: you could go down. Find some room</span>');
       if (P.s < 150 && !P.ctrl.touched) st.push('<span class="kick">Start: everyone sprints for position</span>');
-      if (assist === 'full' && race.kickFeasible(P) && race.D - P.s < 900) st.push('<span class="kick">Kick now: you have enough left</span>');
-      if (assist !== 'none' && P.vEq > cs * 1.002) { const sec = P.w / (P.vEq - cs), m = Math.round(sec * P.v), left = race.D - P.s; st.push(m >= left ? '<span>Reserve lasts to the finish</span>' : `<span class="${sec < 40 ? 'warn' : ''}">Empty in ${m} m</span>`); }
-      else if (g < 0.98 && !P.bonk) st.push('<span>Recovering</span>');
-      if (P.draft) st.push('<span>Drafting −3%</span>');
+      if (rs) st.push(`<span class="${rs.cls}">${esc(rs.text)}</span>`);
+      if (assist === 'full' && race.kickFeasible(P) && race.legEnd(P) - P.s < 900) st.push('<span class="kick">Kick now: you have enough left</span>');
+      if (assist !== 'none' && race.D - P.s < 30 && P.dipAt == null && race.runners.some((q) => q !== P && Math.abs(q.s - P.s) < 2.5))
+        st.push('<span class="kick">Close finish: tap Dip a stride from the line</span>');
+      if (assist !== 'none' && P.vEq > cs * 1.002) { const sec = P.w / (P.vEq - cs), m = Math.round(sec * P.v), left = race.legEnd(P) - P.s; st.push(m >= left ? `<span>Reserve lasts to the ${race.relay && P.relay?.k < race.relay.legs.length - 1 ? 'exchange' : 'finish'}</span>` : `<span class="${sec < 40 ? 'warn' : ''}">Reserve empty in ${m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m'} at this effort</span>`); }
+      else if (g < 0.98 && !P.bonk) st.push('<span>Below threshold: reserve refilling</span>');
+      if (P.draft) st.push('<span>Drafting: 3% easier</span>');
       if (P.blocked) st.push('<span class="warn">Boxed in: move left or right</span>');
       if (P.bonk) st.push('<span class="warn">Blown up: ease off until your reserve comes back</span>');
       if (assist !== 'none' && P.s > 200) {
@@ -415,7 +432,11 @@ export function runRace(app, opts) {
     $('#c-status', root).innerHTML = st.join('');
     $$('[data-act=follow]', root).forEach((b) => b.classList.toggle('on', !!P.ctrl.follow));
     $$('[data-act=auto]', root).forEach((b) => b.classList.toggle('on', !!P.ctrl.auto));
-    $$('[data-act=surge]', root).forEach((b) => b.classList.toggle('on', !!P.ctrl.surge));
+    $$('[data-act=surge]', root).forEach((b) => {
+      b.classList.toggle('on', !!P.ctrl.surge);
+      const dipNow = !P.done && race.D - P.s < 25 && P.dipAt == null;
+      if (b.dataset.dip !== String(dipNow)) { b.dataset.dip = dipNow; b.firstChild.textContent = dipNow ? 'Dip' : 'Surge'; }
+    });
   }
   function board() {
     if (state.tab === 'team') {
@@ -474,6 +495,7 @@ export function runRace(app, opts) {
     scene.timeScale = state.paused ? 0 : state.speed;
     scene.frame(state.paused ? 0 : dt);
     hud(dt);
+    sound.update({ race, focus: scene.follow || P || race.order[0], P, speed: state.speed, paused: state.paused && race.t > 0, view: scene.view, dt });
     if (P && P.done && !state.playerDoneShown) {
       state.playerDoneShown = true;
       const ov = overlay(`<div class="card"><h3>${ordinal(P.place)} · ${fmtTime(P.time)}</h3><p>${P.place === 1 ? 'You won it.' : `${fmtTime(P.time - race.results()[0].r.time)} behind the winner.`} ${race.runners.length - race.finishers.length} still out on the course.</p>

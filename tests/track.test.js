@@ -110,7 +110,7 @@ test('track: a college season, the NCAA list, First Round and final', () => {
   c.year = 4; c.wi = c.sched.length;
   K.endSeason(c);
   K.goToCollege(c, K.collegeOffers(c)[0]);
-  boost(c, 30);
+  boost(c, 36); // strong enough to run under the standard even when races go tactical
   c.wi = c.sched.length;
   assert.ok(T.startTrack(c, [5000, 10000]));
   const meets = c.sched.filter((e) => e.type === 'meet').map((e) => e.meet);
@@ -128,10 +128,10 @@ test('track: a college season, the NCAA list, First Round and final', () => {
   assert.equal(!!c.qual.tlist, onList);
   const ran = (k) => rows.some((h) => h.key === k && h.place);
   assert.ok(!ran('tregional') || onList, 'First Round only from the list');
-  assert.ok(ran('tregional') || !onList || rows.some((h) => h.key === 'tregional' && h.why === 'injured'), 'on the list: you race the First Round');
+  assert.ok(ran('tregional') || !onList || rows.some((h) => h.key === 'tregional' && ['injured', 'resting'].includes(h.why)), 'on the list: you race the First Round');
   assert.ok(!ran('tncaa') || c.qual.tregional, 'the final only for First Round qualifiers');
   for (const h of rows.filter((x) => x.key === 'tncaa' && x.place)) assert.ok(c.qual['tregional:' + h.event], 'and only in the events that got through');
-  if (!rows.some((h) => h.why === 'injured')) assert.ok(onList, 'a runner this good makes the list');
+  if (!rows.some((h) => ['injured', 'resting'].includes(h.why))) assert.ok(onList, 'a runner this good makes the list');
   assert.equal(K.endSeason(c), 'offseason');
   assert.ok(K.stayInSchool(c));
   assert.equal(c.part, 'xc');

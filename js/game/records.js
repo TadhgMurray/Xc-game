@@ -1,0 +1,201 @@
+// The records book: course records, the all-time top 10 per course (or track venue),
+// division and distance, meet records and personal bests, built from every race you
+// finish in any mode. Championship history is read from the career save, not copied.
+// Kept in localStorage through `store`; no DOM access, so the tests can import it.
+
+import { store, fmtTime } from '../util.js';
+import { DIVISIONS, COURSES, TRACKS, courseById, eventName, raceDistance, xcDist } from '../data/courses.js';
+import { fullName } from '../sim/athlete.js';
+
+const KEY = 'harrier.records';
+const TOP = 10;
+const MODE_LABEL = { quick: 'Quick race', career: 'Career', manager: 'Team manager' };
+export const modeLabel = (m) => MODE_LABEL[m] || '';
+const TIER_LABEL = { hs: 'High school', college: 'College', pro: 'Pro' };
+// career meets that are championships (cross country and track)
+const CHAMP_KEYS = new Set(['conf', 'state', 'regional', 'nationals', 'trials', 'worlds', 'tconf', 'tsect', 'tstate', 'tnats', 'tregional', 'tncaa', 'tusa']);
+
+// Real-world marks for context. Only ones with a known source; anything uncertain is left out.
+export const REAL_RECORDS = [
+  { venue: 'lavern', div: 'colM', D: 10000, t: 28 * 60 + 27.7, who: 'Elsingi Kipruto (Louisville)', what: 'Course record, 2026 NCAA Championships. The old record was Sam Chelanga (Liberty), 28:41.3 in 2009.' },
+  { venue: 'lavern', div: 'colW', D: 6000, t: 18 * 60 + 44.3, who: 'Hannah Gapes (NC State)', what: 'Course record, 2026 NCAA Championships' },
+  { venue: 'mtsac', div: 'hsB', D: 4715, t: 14 * 60 + 23, who: 'Austin Tamagno (Brea Olinda)', what: 'Course record on the traditional layout, 2014. The course changed in 2024.' },
+  { venue: 'moesgaard', div: 'proM', D: 10240, t: 31 * 60 + 40, who: 'Joshua Cheptegei (Uganda)', what: 'Winning time, 2019 World Cross Country Championships' },
+  { venue: 'moesgaard', div: 'proW', D: 10240, t: 36 * 60 + 14, who: 'Hellen Obiri (Kenya)', what: 'Winning time, 2019 World Cross Country Championships' },
+  { venue: 'bathurst', div: 'proM', D: 10000, t: 29 * 60 + 17, who: 'Jacob Kiplimo (Uganda)', what: 'Winning time, 2023 World Cross Country Championships' },
+  { venue: 'bathurst', div: 'proW', D: 10000, t: 33 * 60 + 48, who: 'Beatrice Chebet (Kenya)', what: 'Winning time, 2023 World Cross Country Championships' },
+  { venue: 'belgrade', div: 'proM', D: 10000, t: 28 * 60 + 9, who: 'Jacob Kiplimo (Uganda)', what: 'Winning time, 2024 World Cross Country Championships' },
+  { venue: 'belgrade', div: 'proW', D: 10000, t: 31 * 60 + 5, who: 'Beatrice Chebet (Kenya)', what: 'Winning time, 2024 World Cross Country Championships' },
+  { venue: 'apalachee', div: 'colM', D: 10000, t: 28 * 60 + 33.1, who: 'Conner Mantz (BYU)', what: 'Winning time, 2021 NCAA Championships' },
+  { venue: 'apalachee', div: 'colW', D: 6000, t: 19 * 60 + 25.4, who: 'Whittni Orton (BYU)', what: 'Winning time, 2021 NCAA Championships' },
+  { venue: 'osu', div: 'colM', D: 10000, t: 28 * 60 + 43.6, who: 'Charles Hicks (Stanford)', what: 'Course record, 2022 NCAA Championships' },
+  { venue: 'osu', div: 'colW', D: 6000, t: 19 * 60 + 27.7, who: 'Katelyn Tuohy (NC State)', what: 'Winning time, 2022 NCAA Championships' },
+  { venue: 'hayward', div: 'proW', D: 1500, t: 3 * 60 + 48.68, who: 'Faith Kipyegon (Kenya)', what: 'World record, Prefontaine Classic 2025' },
+  { venue: 'hayward', div: 'proW', D: 5000, t: 13 * 60 + 58.06, who: 'Beatrice Chebet (Kenya)', what: 'World record, Prefontaine Classic 2025' },
+  { venue: 'hayward', div: 'proW', D: 10000, t: 28 * 60 + 54.14, who: 'Beatrice Chebet (Kenya)', what: 'World record, Prefontaine Classic 2024' },
+];
+export const realRecord = (venue, div, D) => REAL_RECORDS.find((r) => r.venue === venue && r.div === div && r.D === D) || null;
+
+// --- the book -------------------------------------------------------------------------
+const empty = () => ({ v: 1, marks: {}, meets: {}, pbs: {}, venues: {} });
+export function loadBook() {
+  const b = store.get(KEY, null);
+  if (!b || typeof b !== 'object' || b.v !== 1) return empty();
+  for (const k of ['marks', 'meets', 'pbs', 'venues']) if (!b[k] || typeof b[k] !== 'object') b[k] = {};
+  return b;
+}
+const saveBook = (b) => store.set(KEY, b);
+export function clearBook() { store.del(KEY); }
+
+const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// a venue is the course id, or for a career's local track (a renamed stadium) its own name
+export function venueOf(course) {
+  const base = courseById(course.id);
+  return base && base.name === course.name ? course.id : 'v:' + slug(course.name);
+}
+export const markKey = (venue, div, D) => `${venue}|${div}|${Math.round(D)}`;
+const pbKeyOf = (venue, div, D, track) => (track ? `trk|${div}|${Math.round(D)}` : markKey(venue, div, D));
+export const fmtMark = (t, track) => fmtTime(t, track ? 2 : 1);
+export const distText = (D, track) => (track ? eventName(D) : xcDist(Math.round(D)));
+const isoDate = (d) => { const x = d instanceof Date ? d : new Date(); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+
+function contextOf(race, mode, opts) {
+  const m = mode === 'manager' ? 'manager' : race.cfg?.raceDay ? 'quick' : 'career';
+  let season = '', career = null;
+  if (m === 'career') {
+    career = opts.career !== undefined ? opts.career : store.get('harrier.career');
+    if (career && career.ath) season = `${TIER_LABEL[career.tier] || ''} year ${career.year || 1}`.trim();
+  } else if (m === 'manager') {
+    const d = opts.dynasty !== undefined ? opts.dynasty : store.get('harrier.dynasty');
+    if (d && d.season) season = `Season ${d.season}`;
+  }
+  return { m, season, career };
+}
+
+// Record a finished race. Returns lines for the results screen: [{ t, k }], k = 'good' | ''.
+// Safe to call more than once for the same race.
+export function recordRace(race, { mode, myTeam = null, now = new Date(), ...opts } = {}) {
+  if (race._records) return race._records;
+  const out = { lines: [] };
+  race._records = out;
+  const res = race.results().filter((x) => x.r.time != null && isFinite(x.r.time));
+  if (!res.length) return out;
+  const book = loadBook();
+  const trk = !!race.course.track, D = race.D, div = race.divKey;
+  const venue = venueOf(race.course);
+  if (venue.startsWith('v:')) book.venues[venue] = { name: race.course.name, place: race.course.place || '', track: trk };
+  const ctx = contextOf(race, mode, opts);
+  const date = isoDate(now);
+  const mine = (r) => r.isPlayer || (ctx.m === 'manager' && myTeam && r.teamId === myTeam);
+  const entry = (r, place) => ({ t: +r.time.toFixed(2), n: fullName(r.ath), tm: r.team?.name || '', d: date, m: ctx.m, mt: race.meetName || '', y: ctx.season, pl: place, me: mine(r) ? 1 : 0 });
+  const fm = (t) => fmtMark(t, trk);
+  const where = race.course.name;
+  const dl = distText(D, trk);
+  const W = res[0].r, P = race.player;
+  const who = (r) => (r.isPlayer ? 'You' : fullName(r.ath));
+
+  // course / venue records and the all-time top 10
+  const ck = markKey(venue, div, D);
+  const list = Array.isArray(book.marks[ck]) ? book.marks[ck] : [];
+  const prev = list[0] || null;
+  const fresh = res.slice(0, TOP).map((x) => entry(x.r, x.place));
+  const merged = [...list, ...fresh].sort((a, b) => a.t - b.t).slice(0, TOP);
+  book.marks[ck] = merged;
+  const label = trk ? 'Stadium record' : 'Course record';
+  if (prev && W.time < prev.t - 0.005) {
+    out.lines.push({ k: 'good', t: `${label}! ${who(W)} ran ${fm(W.time)} for the ${DIVISIONS[div].short} ${dl} at ${where}, ${(prev.t - W.time).toFixed(1)} s under the old mark (${prev.n}, ${fm(prev.t)}).` });
+    out.record = true;
+  } else if (!prev) {
+    out.lines.push({ k: '', t: `First ${DIVISIONS[div].short} ${dl} in your records book at ${where}: ${who(W) === 'You' ? 'your' : `${fullName(W.ath)}'s`} ${fm(W.time)} is the ${label.toLowerCase()}.` });
+    out.record = true;
+  }
+  if (prev && P && P.time != null) {
+    const k = merged.findIndex((e) => e.me && e.t === +P.time.toFixed(2) && e.d === date && e.mt === (race.meetName || ''));
+    if (k > 0) out.lines.push({ k: 'good', t: `Your ${fm(P.time)} is No. ${k + 1} on the all-time list for ${where} (${DIVISIONS[div].short} ${dl}).` });
+  }
+
+  // meet records
+  if (race.meetName) {
+    const mk = `${race.meetName}|${venue}|${div}|${Math.round(D)}`;
+    const pm = book.meets[mk];
+    if (!pm || W.time < pm.t - 0.005) {
+      book.meets[mk] = { ...entry(W, 1), venue, div, D: Math.round(D), meet: race.meetName };
+      if (pm) { out.lines.push({ k: 'good', t: `Meet record at the ${race.meetName}: ${who(W)}, ${fm(W.time)}. The old record was ${fm(pm.t)} by ${pm.n}.` }); out.meetRecord = true; }
+    }
+  }
+
+  // personal bests: the quick-race runner by name, each career athlete by save
+  if (P && P.time != null) {
+    const name = fullName(P.ath);
+    const owner = ctx.m === 'career' ? `c:${ctx.career?.seed ?? 'career'}` : `q:${slug(name)}:${DIVISIONS[div].sex}`;
+    const o = (book.pbs[owner] ||= { name, kind: ctx.m === 'career' ? 'career' : 'quick', sex: DIVISIONS[div].sex, rows: {} });
+    o.name = name;
+    const pk = pbKeyOf(venue, div, D, trk);
+    const pp = o.rows[pk];
+    const thing = trk ? `the ${eventName(D)}` : `${where} (${dl})`;
+    if (!pp || P.time < pp.t - 0.005) {
+      o.rows[pk] = { t: +P.time.toFixed(2), d: date, mt: race.meetName || '', y: ctx.season, venue, vn: where, pl: P.place, div, D: Math.round(D) };
+      out.pb = true;
+      out.lines.push(pp ? { k: 'good', t: `PB! ${fm(P.time)} for ${thing}, ${(pp.t - P.time).toFixed(1)} s faster than your old best (${fm(pp.t)}).` }
+        : { k: 'good', t: `PB: ${fm(P.time)} is your first time on record for ${thing}.` });
+    } else out.lines.push({ k: '', t: `Your PB for ${thing} stays at ${fm(pp.t)}, ${(P.time - pp.t).toFixed(1)} s quicker than today.` });
+  }
+  saveBook(book);
+  return out;
+}
+
+// --- reading the book for the records page ----------------------------------------------
+export const topList = (venue, div, D, book = loadBook()) => book.marks[markKey(venue, div, D)] || [];
+
+// the distances run at a venue for a division: the default one first, then any others in the book
+export function distancesFor(venue, div, book = loadBook()) {
+  const c = courseById(venue);
+  const set = new Set();
+  if (c && !c.track) set.add(raceDistance(c, div));
+  if (c?.track) { const tier = DIVISIONS[div].tier; for (const d of { hs: [1600, 3200], college: [1500, 5000, 10000], pro: [1500, 5000, 10000] }[tier]) set.add(d); }
+  for (const k of Object.keys(book.marks)) { const [v, d, D] = k.split('|'); if (v === venue && d === div) set.add(+D); }
+  return [...set].sort((a, b) => a - b);
+}
+
+export function meetRecords(venue, div, D, book = loadBook()) {
+  return Object.values(book.meets).filter((m) => m.venue === venue && m.div === div && m.D === Math.round(D)).sort((a, b) => a.t - b.t);
+}
+
+// venues for the picker: every course and stadium, plus local tracks a career has raced on
+export function venueList(book = loadBook()) {
+  return {
+    xc: COURSES.map((c) => ({ id: c.id, name: c.name })),
+    track: [...TRACKS.map((c) => ({ id: c.id, name: c.name })), ...Object.entries(book.venues).filter(([, v]) => v.track).map(([id, v]) => ({ id, name: v.name }))],
+  };
+}
+
+// PBs for one venue, division and distance from everyone in the book, with the current
+// career's own PRs (kept in the career save) merged in.
+export function pbsFor(venue, div, D, { track = false, career = store.get('harrier.career'), book = loadBook() } = {}) {
+  const pk = pbKeyOf(venue, div, D, track), sex = DIVISIONS[div].sex;
+  const rows = [];
+  for (const [owner, o] of Object.entries(book.pbs)) {
+    const r = o.rows?.[pk];
+    if (r) rows.push({ owner, name: o.name, kind: o.kind, ...r });
+  }
+  if (career && career.ath && career.sex === sex) {
+    const owner = `c:${career.seed ?? 'career'}`;
+    const pr = track ? career.track?.prs?.[D] : career.prs?.[`${venue}:${Math.round(D)}`];
+    if (pr && pr.time && (!pr.tier || pr.tier === DIVISIONS[div].tier)) {
+      const have = rows.find((r) => r.owner === owner);
+      const row = { owner, name: fullName(career.ath), kind: 'career', t: pr.time, d: '', mt: pr.meet || '', y: `Season ${pr.s ?? ''}`.trim(), vn: pr.venue || '' };
+      if (!have) rows.push(row);
+      else if (pr.time < have.t - 0.005) Object.assign(have, row);
+    }
+  }
+  return rows.sort((a, b) => a.t - b.t);
+}
+
+// Championship results from the current career's history (cross country and track).
+export function championshipHistory(career = store.get('harrier.career')) {
+  if (!career || !Array.isArray(career.history)) return [];
+  return career.history.filter((h) => h && CHAMP_KEYS.has(h.key) && h.place)
+    .map((h) => ({ season: h.s, tier: h.tier, year: h.year, label: `${TIER_LABEL[h.tier] || ''} year ${h.year || 1}`.trim(), meet: h.meet, place: h.place, of: h.of, time: h.time, track: !!h.track, event: h.event, course: h.venue || courseById(h.course)?.name || '', teamPlace: h.teamPlace }))
+    .sort((a, b) => b.season - a.season || (a.track ? 1 : 0) - (b.track ? 1 : 0));
+}
+export const careerName = (career = store.get('harrier.career')) => (career?.ath ? fullName(career.ath) : null);

@@ -1,12 +1,15 @@
 // Results sheet: the finish, the podium, team scores, splits and a written race report.
 
 import { $, esc, fmtTime, ordinal, clamp, fmtPace } from '../util.js';
-import { eventName } from '../data/courses.js';
+import { eventName, xcDist } from '../data/courses.js';
 
 // words for a split: laps on the track, kilometres on the country
 const unit = (race) => (race.course.track ? { one: 'lap', mark: 'bell', first: 'the first lap', title: 'Lap splits', tick: (i) => `L${i + 1}`, none: 'No full laps.' } : { one: 'kilometre', mark: 'last kilometre marker', first: '1K', title: 'Kilometre splits', tick: (i) => `${i + 1}K`, none: 'No full kilometres.' });
-export const distLabel = (race) => (race.course.track ? eventName(race.D) : `${(race.D / 1000).toFixed(race.D % 1000 ? 2 : 0)}K`);
+export const distLabel = (race) => (race.relay ? race.relay.name : race.course.track ? eventName(race.D) : xcDist(race.D));
 import { fullName, shortName } from '../sim/athlete.js';
+import { recordRace } from '../game/records.js';
+import { photoGroup, drawPhotoFinish } from '../render/photofinish.js';
+import { showRelayResults } from './relayResults.js';
 
 export function raceReport(race, myTeam) {
   const res = race.results();
@@ -50,7 +53,16 @@ export function raceReport(race, myTeam) {
   return out;
 }
 
+// what the photo decided, in a line
+function photoCaption(g) {
+  const [a, b] = g;
+  const d = b.time - a.time, by = d < 0.005 ? 'by a thousandth' : `by ${d.toFixed(2)} s`;
+  const how = (r) => (r.dive ? 'dived' : r.dipAt != null ? 'dipped' : 'stayed upright');
+  return `${shortName(a.ath)} takes ${ordinal(a.place)} ${by} from ${shortName(b.ath)}. ${shortName(a.ath)} ${how(a)}; ${shortName(b.ath)} ${how(b)}.`;
+}
+
 export function showResults(app, race, { mode, myTeam, onContinue, continueLabel } = {}) {
+  if (race.relay) return showRelayResults(app, race, { onContinue, continueLabel }); // relays: team times and leg splits
   const res = race.results();
   const P = race.player;
   const W = res[0]?.r;
@@ -75,7 +87,9 @@ export function showResults(app, race, { mode, myTeam, onContinue, continueLabel
       <div class="btn-row"><button class="btn go" id="res-go">${esc(continueLabel || 'Continue')}</button></div>
     </div>`;
   const report = raceReport(race, myTeam);
+  let recs = []; try { recs = recordRace(race, { mode, myTeam }).lines; } catch (e) { console.warn('records', e); }
   const showTeams = teams.length >= 2 && !race.course.track;
+  const photo = photoGroup(race);
   app.page(`
     <div class="band"><div class="band-in">
       <div class="crumbs"><span class="tag">${esc(race.div.short)} · ${distLabel(race)}</span><span style="opacity:.8">${esc(race.course.place)} · ${race.course.temp}°C · ${esc(race.course.weather)}</span></div>
@@ -84,6 +98,8 @@ export function showResults(app, race, { mode, myTeam, onContinue, continueLabel
     </div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:34px">
       ${hero}
+      ${photo ? `<div class="photo-finish"><h3 style="font-size:26px;margin-bottom:10px">Photo finish</h3><canvas id="photo"></canvas><p class="muted">${esc(photoCaption(photo))}</p></div>` : ''}
+      ${recs.length ? `<div class="rec-lines">${recs.map((x) => `<p class="${x.k === 'good' ? 'good' : ''}">${esc(x.t)}</p>`).join('')}</div>` : ''}
       <div class="grid2">
         <div><h3 style="font-size:26px;margin-bottom:10px">Race report</h3><div class="report">${report.map((p) => `<p>${esc(p)}</p>`).join('')}</div></div>
         <div>
@@ -106,6 +122,7 @@ export function showResults(app, race, { mode, myTeam, onContinue, continueLabel
   const go = () => (onContinue ? onContinue(race) : app.home());
   $('#res-go').onclick = go; $('#res-go2').onclick = go;
   drawSplits($('#splits'), focus, W, unit(race));
+  if (photo) drawPhotoFinish($('#photo'), race, photo);
 }
 
 function drawSplits(box, a, b, U) {

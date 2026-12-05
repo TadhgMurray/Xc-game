@@ -1,12 +1,13 @@
 // Quick race setup and the course atlas.
 
 import { $, $$, esc, RNG, store, clamp } from '../util.js';
-import { COURSES, TRACKS, TRACK_EVENTS, eventName, DIVISIONS, courseById, courseStats, raceDistance, TERRAIN } from '../data/courses.js';
+import { COURSES, TRACKS, TRACK_EVENTS, eventName, xcDist, DIVISIONS, courseById, courseStats, raceDistance, TERRAIN } from '../data/courses.js';
 import { makeAthlete, TACTICS, ATTRS } from '../sim/athlete.js';
 import { Race } from '../sim/race.js';
 import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
 import { drawMap, drawProfile } from '../render/overview.js';
 import { runRace } from './raceScreen.js';
+import { RELAYS, RELAY_EVENTS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay } from '../sim/relay.js';
 
 export function courseCards(sel) {
   return `<div class="courses">${COURSES.map((c) => {
@@ -49,15 +50,16 @@ const LEVELS = [
 ];
 // On the track it is one runner per school or club, and no team score.
 const TRACK_FIELDS = {
-  hs: [{ k: 'dual', label: 'Dual meet', n: 8 }, { k: 'inv', label: 'Invitational', n: 12 }, { k: 'champ', label: 'State final', n: 14 }],
-  college: [{ k: 'dual', label: 'Dual meet', n: 8 }, { k: 'inv', label: 'Invitational', n: 14 }, { k: 'champ', label: 'NCAA final', n: 16 }],
-  pro: [{ k: 'dual', label: 'Grand prix', n: 10 }, { k: 'inv', label: 'Diamond League', n: 14 }, { k: 'champ', label: 'World final', n: 16 }],
+  hs: [{ k: 'dual', label: 'Dual meet', n: 8, lvl: 2 }, { k: 'inv', label: 'Invitational', n: 12, lvl: 8 }, { k: 'champ', label: 'State final', n: 14, lvl: 17 }],
+  college: [{ k: 'dual', label: 'Dual meet', n: 8, lvl: 2 }, { k: 'inv', label: 'Invitational', n: 14, lvl: 7 }, { k: 'champ', label: 'NCAA final', n: 16, lvl: 13 }],
+  pro: [{ k: 'dual', label: 'Grand prix', n: 10, lvl: 0 }, { k: 'inv', label: 'Diamond League', n: 14, lvl: 2 }, { k: 'champ', label: 'World final', n: 16, lvl: 3 }],
 };
 const trackN = (f, D) => (D >= 10000 ? Math.round(f.n * 1.5) : f.n);
 const FIELDS = {
-  hs: [{ k: 'dual', label: 'Dual meet', n: 2 }, { k: 'inv', label: 'Invitational', n: 12 }, { k: 'champ', label: 'Championship', n: 22 }],
-  college: [{ k: 'dual', label: 'Dual meet', n: 2 }, { k: 'inv', label: 'Invitational', n: 14 }, { k: 'champ', label: 'Nationals', n: 30 }],
-  pro: [{ k: 'dual', label: 'Grand prix', n: 4 }, { k: 'inv', label: 'Area champs', n: 8 }, { k: 'champ', label: 'World champs', n: 14 }],
+  // lvl: how much stronger than an ordinary field; a championship draws the best
+  hs: [{ k: 'dual', label: 'Dual meet', n: 2, lvl: 0 }, { k: 'inv', label: 'Invitational', n: 12, lvl: 4 }, { k: 'champ', label: 'Championship', n: 22, lvl: 13 }],
+  college: [{ k: 'dual', label: 'Dual meet', n: 2, lvl: 0 }, { k: 'inv', label: 'Invitational', n: 14, lvl: 3 }, { k: 'champ', label: 'Nationals', n: 30, lvl: 10 }],
+  pro: [{ k: 'dual', label: 'Grand prix', n: 4, lvl: 0 }, { k: 'inv', label: 'Area champs', n: 8, lvl: 1 }, { k: 'champ', label: 'World champs', n: 14, lvl: 4 }],
 };
 
 export function quickRace(app, preset = {}) {
@@ -67,7 +69,9 @@ export function quickRace(app, preset = {}) {
     const tier = DIVISIONS[st.div].tier, trk = st.kind === 'track';
     const fields = (trk ? TRACK_FIELDS : FIELDS)[tier];
     const evs = TRACK_EVENTS[tier];
-    if (!evs.includes(+st.ev[tier])) st.ev[tier] = evs[evs.length > 2 ? 1 : 0];
+    if (!evs.includes(+st.ev[tier]) && !RELAY_EVENTS[tier].includes(st.ev[tier])) st.ev[tier] = evs[evs.length > 2 ? 1 : 0];
+    const rel = trk && isRelay(st.ev[tier]) ? RELAYS[st.ev[tier]] : null; // a relay: one team per school, you run one leg
+    if (rel && !(+st.leg < rel.legs.length)) st.leg = rel.legs.length - 1;
     if (!fields.find((f) => f.k === st.field)) st.field = 'inv';
     app.page(`
       <div class="band"><div class="band-in">
@@ -82,10 +86,12 @@ export function quickRace(app, preset = {}) {
           <div style="display:grid;gap:18px;align-content:start">
             <div><span class="label">Division</span><div class="seg" data-k="div">${Object.entries(DIVISIONS).map(([k, d]) => `<button data-v="${k}" class="${st.div === k ? 'on' : ''}">${esc(d.short)}</button>`).join('')}</div></div>
             ${trk ? `<div><span class="label">Event</span><div class="seg" data-k="event">${evs.map((d) => `<button data-v="${d}" class="${+st.ev[tier] === d ? 'on' : ''}">${eventName(d)}</button>`).join('')}</div></div>` : ''}
+            ${trk ? `<div><span class="label">Relays</span><div class="seg" data-k="event">${RELAY_EVENTS[tier].map((k) => `<button data-v="${k}" class="${st.ev[tier] === k ? 'on' : ''}">${relayShort(k)}</button>`).join('')}</div></div>` : ''}
             <div><span class="label">Field</span><div class="seg" data-k="field">${fields.map((f) => `<button data-v="${f.k}" class="${st.field === f.k ? 'on' : ''}">${esc(f.label)}</button>`).join('')}</div></div>
             <div><span class="label">You</span><div class="seg" data-k="role"><button data-v="race" class="${st.role === 'race' ? 'on' : ''}">Race it</button><button data-v="watch" class="${st.role === 'watch' ? 'on' : ''}">Watch it</button></div></div>
           </div>
           <div style="display:grid;gap:18px;align-content:start;${st.role === 'watch' ? 'opacity:.4;pointer-events:none' : ''}">
+            ${rel ? `<div><span class="label">Your leg</span><div class="seg" data-k="leg">${rel.legs.map((d, k) => `<button data-v="${k}" class="${+st.leg === k ? 'on' : ''}">Leg ${k + 1} · ${d} m</button>`).join('')}</div><div class="muted" style="font-size:14px;margin-top:6px">AI teammates run the other legs.</div></div>` : ''}
             <div><label class="label" for="q-name">Runner name</label><input type="text" id="q-name" value="${esc(st.name)}" maxlength="28" autocomplete="off"></div>
             <div><span class="label">Level</span><div class="seg" data-k="level">${LEVELS.map((l) => `<button data-v="${l.k}" class="${st.level === l.k ? 'on' : ''}">${l.label}</button>`).join('')}</div></div>
             <div><span class="label">Your strength</span><div class="chips" data-k="str">${Object.entries(STRENGTHS).map(([k, t]) => `<button class="chip ${st.str === k ? 'on' : ''}" data-v="${k}" title="${esc(t.sub)}">${t.label}</button>`).join('')}</div><div class="muted" style="font-size:14px;margin-top:6px">${esc(STRENGTHS[st.str].sub)}</div></div>
@@ -95,12 +101,15 @@ export function quickRace(app, preset = {}) {
       </div></div>`, 'quick');
     paintCourseThumbs();
     const f = fields.find((x) => x.k === st.field);
-    if (trk) {
+    if (rel) {
+      const c = courseById(st.track);
+      $('#q-sum').textContent = `${c.name} · ${DIVISIONS[st.div].label} ${rel.name} · ${relayTeamCount(rel.key, st.field)} teams`;
+    } else if (trk) {
       const c = courseById(st.track), D = +st.ev[tier];
       $('#q-sum').textContent = `${c.name} · ${DIVISIONS[st.div].label} ${eventName(D)} · ${trackN(f, D)} runners`;
     } else {
       const c = courseById(st.course), D = raceDistance(c, st.div);
-      $('#q-sum').textContent = `${c.name} · ${DIVISIONS[st.div].label} · ${(D / 1000).toFixed(D % 1000 ? 2 : 0)}K · ${f.n} teams`;
+      $('#q-sum').textContent = `${c.name} · ${DIVISIONS[st.div].label} · ${xcDist(D)} · ${f.n} teams`;
     }
   };
   render();
@@ -113,7 +122,7 @@ export function quickRace(app, preset = {}) {
     const grp = b.closest('[data-k]');
     if (grp && b.dataset.v) {
       st.name = $('#q-name')?.value || st.name;
-      if (grp.dataset.k === 'event') st.ev[DIVISIONS[st.div].tier] = +b.dataset.v;
+      if (grp.dataset.k === 'event') st.ev[DIVISIONS[st.div].tier] = isRelay(b.dataset.v) ? b.dataset.v : +b.dataset.v;
       else st[grp.dataset.k] = b.dataset.v;
       render(); return;
     }
@@ -123,34 +132,54 @@ export function quickRace(app, preset = {}) {
     const rng = new RNG();
     const div = DIVISIONS[st.div], tier = div.tier;
     const trk = st.kind === 'track';
+    if (trk && isRelay(st.ev[tier])) return startRelay(rng, div, tier);
     const course = courseById(trk ? st.track : st.course);
     const f = (trk ? TRACK_FIELDS : FIELDS)[tier].find((x) => x.k === st.field);
     const D = trk ? +st.ev[tier] : raceDistance(course, st.div);
     const base = BASE_LEVEL[tier];
+    // the player's level is relative to the field they're in
+    const bump = f.lvl || 0;
     const include = [];
     const playerIds = [];
     if (st.role === 'race') {
       const lv = LEVELS.find((l) => l.k === st.level);
       const [first, ...rest] = st.name.split(' ');
-      const me = makeAthlete(rng, { sex: div.sex, level: base + lv.off, tactic: 'pack', first, last: rest.join(' ') || 'Runner', nation: tier === 'pro' ? 'USA' : null });
+      const me = makeAthlete(rng, { sex: div.sex, level: base + bump + lv.off, tactic: 'pack', first, last: rest.join(' ') || 'Runner', nation: tier === 'pro' ? 'USA' : null });
       // a fair runner for the level: ratings set, not rolled, then the chosen strength
-      const L = base + lv.off;
+      const L = base + bump + lv.off;
       Object.assign(me.a, { end: L, spd: L - 3, hil: L - 3, mud: L - 4, kck: L - 3, iq: L - 2, con: L });
       for (const [k, d] of Object.entries(STRENGTHS[st.str].mod)) me.a[k] += d;
       for (const k of Object.keys(me.a)) me.a[k] = Math.round(clamp(me.a[k], 20, 99));
       const team = { id: 'tYOU', name: tier === 'pro' ? 'Harrier International' : 'Harrier Track Club', short: 'HTC', colors: ['#e2231a', '#ffffff'], kitStyle: 'sash' };
       const mates = [];
-      for (let k = 0; k < (trk ? 0 : tier === 'pro' ? 5 : 6); k++) mates.push(makeAthlete(rng, { sex: div.sex, level: base + 1 - k * 1.5, nation: tier === 'pro' ? 'USA' : null }));
+      for (let k = 0; k < (trk ? 0 : tier === 'pro' ? 5 : 6); k++) mates.push(makeAthlete(rng, { sex: div.sex, level: base + bump + 1 - k * 1.5, nation: tier === 'pro' ? 'USA' : null }));
       include.push({ team, athletes: [me, ...mates] });
       playerIds.push(me.id);
     }
-    const field = trk ? makeField(rng, { divKey: st.div, nTeams: trackN(f, D) - include.length, perTeam: 1, level: base + (st.field === 'champ' ? 6 : st.field === 'inv' ? 3 : 0), include })
-      : makeField(rng, { divKey: st.div, nTeams: f.n - include.length, include });
+    const field = trk ? makeField(rng, { divKey: st.div, nTeams: trackN(f, D) - include.length, perTeam: 1, level: base + bump, include })
+      : makeField(rng, { divKey: st.div, nTeams: f.n - include.length, level: base + bump, include });
     const n = field.entrants.length;
     const goal = st.role === 'race' ? Math.max(1, Math.ceil(n * GOAL[st.level])) : null;
     const race = new Race({ course, divKey: st.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds, scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, goal });
     const back = () => quickRace(app, trk ? { track: st.track } : { course: st.course });
     runRace(app, { race, mode: st.role === 'race' ? 'player' : 'watch', onDone: back, continueLabel: 'Back to setup', onQuit: back });
+  }
+  // a relay: one team per school or club; you run the leg you picked, AI teammates the rest
+  function startRelay(rng, div, tier) {
+    const course = courseById(st.track), key = st.ev[tier];
+    let me = null;
+    if (st.role === 'race') {
+      const lv = LEVELS.find((l) => l.k === st.level), L = BASE_LEVEL[tier] + RELAY_FIELDS[st.field].lvl + lv.off;
+      const [first, ...rest] = st.name.split(' ');
+      me = makeAthlete(rng, { sex: div.sex, level: L, tactic: 'pack', first, last: rest.join(' ') || 'Runner', nation: tier === 'pro' ? 'USA' : null });
+      Object.assign(me.a, { end: L, spd: L - 3, hil: L - 3, mud: L - 4, kck: L - 3, iq: L - 2, con: L });
+      for (const [k, d] of Object.entries(STRENGTHS[st.str].mod)) me.a[k] += d;
+      for (const k of Object.keys(me.a)) me.a[k] = Math.round(clamp(me.a[k], 20, 99));
+    }
+    const team = { id: 'tYOU', name: tier === 'pro' ? 'Harrier International' : 'Harrier Track Club', short: 'HTC', colors: ['#e2231a', '#ffffff'], kitStyle: 'sash' };
+    const race = quickRelay({ course, divKey: st.div, relay: key, field: st.field, me, team, leg: +st.leg || 0, goalBy: st.level, meetName: `${course.name} ${(TRACK_FIELDS[tier].find((x) => x.k === st.field) || {}).label || ''}`.trim() });
+    const back = () => quickRace(app, { track: st.track });
+    runRace(app, { race, mode: me ? 'player' : 'watch', onDone: back, continueLabel: 'Back to setup', onQuit: back });
   }
 }
 
@@ -163,7 +192,7 @@ export function atlas(app, sel = 'vcp') {
       <div class="band"><div class="band-in">
         <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button></div>
         <h2>Course atlas</h2>
-        <p class="lead">Thirteen courses, from New York's Flats to the mills of Lombardy. Nine are traced from OpenStreetMap paths with real terrain heights; the race routes on them are reconstructions. The other four are drawn from descriptions.</p>
+        <p class="lead">${COURSES.length} courses, from New York's Flats to the mills of Lombardy and the banks of the Danube. ${COURSES.filter((k) => k.source).length} are traced from OpenStreetMap paths with real terrain heights; the race routes on them are reconstructions. The other ${COURSES.filter((k) => !k.source).length} are drawn from descriptions.</p>
       </div></div>
       <div class="page"><div class="page-in" style="display:grid;gap:30px">
         <div class="grid2" style="align-items:start">

@@ -192,7 +192,7 @@ const evOrder = (a, b) => (b >= 10000) - (a >= 10000) || a - b; // the 10,000 is
 
 export function trackEntry(c, meet, { injured = c.weekInjured ?? c.ath.injury > 0 } = {}) {
   const t = ensureTrack(c);
-  if (injured) return { runs: false, why: 'injured', events: [] };
+  if (injured) return { runs: false, why: c.weekOut === 'resting' ? 'resting' : 'injured', events: [] };
   if (c.tier === 'college' && c.redshirt && !meet.open) return { runs: false, why: 'redshirt', events: [] };
   let evs = [...t.events];
   if (meet.needs) evs = evs.filter((ev) => c.qual[meet.needs + ':' + ev]);
@@ -300,6 +300,7 @@ export const trackRating = (a) => 0.55 * a.end + 0.2 * a.spd + 0.15 * a.kck + 0.
 
 const WHY_LINE = {
   injured: 'You missed the meet with an injury.',
+  resting: 'You sat the meet out, resting a niggle.',
   redshirt: 'Redshirt year: you trained through the championship meets.',
   dnq: 'You did not qualify in your events.',
 };

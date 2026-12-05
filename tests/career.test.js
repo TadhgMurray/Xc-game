@@ -108,7 +108,7 @@ test('a senior high school season, signing day and a full college season simulat
   assert.equal(playSeason(c), 'season-end');
   const rows = K.seasonSummary(c);
   assert.ok(rows.length >= 6, `college meets recorded (${rows.length})`);
-  for (const h of rows) assert.ok(h.place ? h.time > 0 : ['injured', 'not-selected', 'redshirt'].includes(h.why), JSON.stringify(h));
+  for (const h of rows) assert.ok(h.place ? h.time > 0 : ['injured', 'resting', 'not-selected', 'redshirt'].includes(h.why), JSON.stringify(h));
   const w6k = rows.find((h) => h.place && h.key === 'conf');
   if (w6k) assert.equal(w6k.dist, 6000, 'college women race 6K');
   assert.ok(c.formHist.length > 0 && c.formHist.every((f) => Number.isFinite(f.f)), 'form is tracked every week');
@@ -360,4 +360,209 @@ test('an old team-manager save with a fictional college loads as a real programm
   const r = M.buildMeet(b, e.meet); r.simulateToEnd(0.6);
   assert.deepEqual(Object.keys(r.teams).sort(), confMembers(programById('cNAU'), 'F').sort(), 'the conference meet is the Big Sky');
   localStorage.removeItem('harrier.dynasty');
+});
+
+// --- the body: niggles that build up, injuries, rehab -------------------------------------
+const B = await import('../js/game/training.js');
+const { courseById } = await import('../js/data/courses.js');
+const loads = (c) => ({ ...c.ath.body.load });
+// a week of training without the race (the body only; quick)
+function trainOnly(c, n = 1) { for (let i = 0; i < n; i++) { K.advanceWeek(c); c.wi = Math.min(c.wi + 1, c.sched.length - 1); } }
+
+test('body: niggles build up from mileage jumps and intensity, and warn before they injure', () => {
+  // a sensible plan stays quiet
+  const calm = make();
+  trainOnly(calm, 6);
+  assert.ok(Object.values(loads(calm)).every((v) => v < 3), `steady mileage keeps every site below 3: ${JSON.stringify(loads(calm))}`);
+  assert.equal(calm.ath.injury, 0);
+  // jumping from 35 to 60 miles of intervals: the shin goes first
+  const c = make();
+  c.plan.miles = 60; c.plan.focus = 'intervals';
+  K.advanceWeek(c);
+  const b = c.ath.body;
+  assert.ok(b.load.shin > 2, `a big jump makes the shin sore (${b.load.shin.toFixed(2)})`);
+  assert.ok(B.topCauses(c.ath, 'shin').includes('ramp'), 'and says why: jumping your mileage');
+  assert.ok(b.load.hamstring > calm.ath.body.load.hamstring, 'fast intervals load the hamstrings');
+  // keep going, ignoring it: a flare (a decision) always comes before the injury
+  let flareAt = null, injAt = null;
+  for (let w = 1; w < 10 && injAt == null; w++) {
+    if (b.flare && flareAt == null) flareAt = w;
+    if (b.flare) K.setNiggleMode(c, 'train');
+    K.advanceWeek(c); c.wi++;
+    if (c.ath.injury > 0) injAt = w;
+  }
+  assert.ok(flareAt != null, 'the niggle flared');
+  assert.ok(injAt != null && injAt >= flareAt, `training through it ends in an injury, after the warning (flare raised before week ${flareAt}, injury in week ${injAt})`);
+  const inj = b.inj;
+  const I = B.INJURIES[inj.type];
+  assert.ok(inj.total >= I.min && inj.total <= I.max, `${inj.type}: ${inj.total} weeks is within ${I.min}-${I.max}`);
+  assert.ok(b.hist.some((h) => h.kind === 'niggle' && h.choice === 'train') && b.hist.some((h) => h.kind === 'injury'), 'history keeps the flare, the choice and the injury');
+});
+
+test('body: racing loads it too: downhills, hard ground, spikes and back-to-back weeks', () => {
+  const g = (id) => K.courseGround(courseById(id));
+  assert.ok(g('mtsac').hard > g('glendoveer').hard + 0.4, 'dry Mt. SAC is harder ground than muddy Glendoveer');
+  assert.ok(g('moesgaard').downhill > g('lavern').downhill, 'Moesgaard has more downhill than LaVern Gibson');
+  const down = B.raceInputs({ downhill: g('moesgaard').downhill }), flat = B.raceInputs({ downhill: g('lavern').downhill });
+  const sum = (x) => Object.values(x || {}).reduce((s, v) => s + v, 0);
+  assert.ok(sum(down.knee) > sum(flat.knee), 'downhills load the knee (ITB)');
+  assert.ok(sum(B.raceInputs({ hard: 1 }).shin) > sum(B.raceInputs({ hard: 0 }).shin), 'hard ground loads the shins');
+  assert.ok(sum(B.raceInputs({ track: true, event: 1500 }).achilles) > sum(B.raceInputs({}).achilles), 'spikes load the Achilles');
+  assert.ok(sum(B.raceInputs({ b2b: true }).shin) > sum(B.raceInputs({}).shin), 'back-to-back races add more');
+  assert.ok(B.raceInputs({ falls: 1 }).hip?.fall > 0, 'a fall bangs up the hip');
+  // through the career: a race week leaves more on the body than a training week
+  const c = make();
+  while (K.current(c).type !== 'meet') { K.advanceWeek(c); K.nextWeek(c); }
+  const e = K.current(c);
+  K.advanceWeek(c);
+  const before = Object.values(loads(c)).reduce((s, v) => s + v, 0);
+  const r = K.buildMeet(c, e.meet); r.simulateToEnd(DT); K.recordMeet(c, r, e.meet);
+  K.nextWeek(c);
+  assert.ok(Object.values(loads(c)).reduce((s, v) => s + v, 0) > before + 0.5, 'the race added load');
+});
+
+test('body: the coach\'s philosophy changes how fast niggles build', () => {
+  const at = (phil) => {
+    const c = make();
+    c.year = 4; c.wi = c.sched.length; K.endSeason(c);
+    const p = PROGRAMS.find((x) => x.phil === phil && !x.altitude && hasTeam(x, 'M'));
+    K.goToCollege(c, { progId: p.id, schol: 'full' });
+    c.plan.miles = 95; c.plan.focus = 'base';
+    trainOnly(c, 3);
+    return Object.values(loads(c)).reduce((s, v) => s + v, 0);
+  };
+  const big = at('mileage'), careful = at('development');
+  assert.ok(big > careful * 1.3, `same plan, more load under a high-mileage coach (${big.toFixed(1)}) than a patient one (${careful.toFixed(1)})`);
+  assert.ok(K.PHIL_NIGGLE.mileage.siteMul.shin > 1 && K.PHIL_NIGGLE.development.rec > 0);
+});
+
+test('body: rest clears a niggle and costs fitness; cross-training keeps more of it', () => {
+  const flare = () => {
+    const c = make();
+    c.ath.fitness = 0.8;
+    c.ath.body.load.shin = 3.4; c.ath.body.side.shin = 'left'; c.ath.body.flare = { site: 'shin', level: 3 }; c.ath.body.asked.shin = 3;
+    return c;
+  };
+  const rest = flare(), cross = flare(), through = flare();
+  K.setNiggleMode(rest, 'rest'); K.setNiggleMode(cross, 'cross'); K.setNiggleMode(through, 'train');
+  assert.equal(K.outThisWeek(rest), 'resting', 'resting means sitting out the meet');
+  assert.equal(K.outThisWeek(cross), null, 'you can race while cross-training');
+  let restWeeks = 0, crossWeeks = 0;
+  for (let w = 0; w < 8; w++) {
+    if (rest.ath.body.mode === 'rest') { restWeeks++; trainOnly(rest); }
+    if (cross.ath.body.mode === 'cross') { crossWeeks++; trainOnly(cross); }
+  }
+  assert.equal(rest.ath.body.mode, 'train', 'rest ends once it has settled');
+  assert.ok(rest.ath.body.load.shin < 1 && cross.ath.body.load.shin < 1, 'both clear it');
+  assert.ok(restWeeks < crossWeeks, `rest clears it faster (${restWeeks} wk) than cross-training (${crossWeeks} wk)`);
+  // a week of each, from the same start: rest loses more fitness than cross-training
+  const r1 = flare(), c1 = flare();
+  K.setNiggleMode(r1, 'rest'); K.setNiggleMode(c1, 'cross');
+  K.advanceWeek(r1); K.advanceWeek(c1);
+  assert.ok(c1.ath.fitness > r1.ath.fitness, `cross-training keeps more fitness (${c1.ath.fitness.toFixed(3)} vs ${r1.ath.fitness.toFixed(3)})`);
+  // training through it: racing on it is slower
+  const h = K.hurtPenalty(through);
+  assert.ok(h && h.pen > 0 && /shin/.test(h.why[0]), 'racing on a sore shin costs speed, and says so');
+  while (K.current(through).type !== 'meet') { through.wi++; }
+  through.weekInjured = false; through.weekOut = null;
+  const r = K.buildMeet(through, K.current(through).meet);
+  assert.ok(r.player.csPen >= h.pen - 1e-9, 'the race gets the CS penalty');
+  assert.ok(r.events.some((ev) => /racing on a sore left shin/.test(ev.text)), 'and the race log says why');
+});
+
+test('body: injury types and their time out', () => {
+  const spec = { shin: [1, 3], achilles: [2, 6], plantar: [2, 6], itb: [1, 4], hamstring: [1, 3], stress: [6, 10], ankle: [1, 3] };
+  for (const [type, [lo, hi]] of Object.entries(spec)) {
+    assert.deepEqual([B.INJURIES[type].min, B.INJURIES[type].max], [lo, hi], type);
+    const seen = new Set();
+    for (let s = 1; s < 300; s++) { const w = B.injuryWeeks(type, (s % 11) / 10, new RNG(s)); assert.ok(w >= lo && w <= hi, `${type} ${w}`); seen.add(w); }
+    assert.ok(seen.has(lo) && seen.has(hi), `${type} spans its whole range`);
+  }
+  assert.ok(B.injuryWeeks('achilles', 1, new RNG(3)) > B.injuryWeeks('achilles', 0, new RNG(3)), 'a worse niggle is a longer injury');
+  // each site turns into its own injury; only bones crack, and only when loaded up and tired
+  const a = make().ath;
+  for (const [site, type] of [['achilles', 'achilles'], ['knee', 'itb'], ['hamstring', 'hamstring']]) assert.equal(B.injuryType(a, site, new RNG(1)), type);
+  const tired = make().ath;
+  for (const s of Object.keys(tired.body.load)) tired.body.load[s] = 3;
+  tired.fatigue = 1.4; tired.fitness = 0.3;
+  let stress = 0, calm = 0;
+  for (let s = 0; s < 400; s++) { if (B.injuryType(tired, 'shin', new RNG(s)) === 'stress') stress++; if (B.injuryType(a, 'shin', new RNG(s)) === 'stress') calm++; }
+  assert.ok(stress > 100 && calm < 25, `stress fractures come from high load and low freshness (${stress}/400 vs ${calm}/400)`);
+  // rehab: the physio gets you back sooner, cross-training later
+  const back = (plan) => {
+    const c = make();
+    c.seed = 42; c.ath.morale = 0.6; c.ath.fitness = 0.7;
+    K.injure(c, 'achilles', new RNG(2), { site: 'achilles', sev: 1 });
+    K.setRehab(c, plan);
+    let w = 0; while (c.ath.injury > 0 && w < 20) { trainOnly(c); w++; }
+    return { w, c };
+  };
+  const rest = back('rest'), physio = back('physio'), cross = back('cross');
+  assert.equal(rest.w, 6, 'six weeks of rest for a bad Achilles');
+  assert.ok(physio.w < rest.w && cross.w > rest.w, `physio ${physio.w}, rest ${rest.w}, cross ${cross.w}`);
+  assert.ok(physio.c.ath.morale < rest.c.ath.morale, 'the physio costs campus-job (or part-time job) pay');
+  assert.ok(cross.c.ath.fitness > rest.c.ath.fitness, 'cross-training keeps fitness');
+  assert.equal(rest.c.ath.body.hist.at(-1).out, 6);
+  // a fall: an ankle sprain, 1-3 weeks
+  const f = make();
+  const inj = K.injure(f, 'ankle', new RNG(9), { cause: 'fall' });
+  assert.ok(inj.total >= 1 && inj.total <= 3 && f.ath.injury === inj.total && /ankle/.test(B.siteName(f.ath, 'ankle')));
+});
+
+test('body: coming back too early re-injures, and the first races back are slower', () => {
+  let early = 0, healed = 0;
+  for (let s = 0; s < 30; s++) {
+    for (const go of ['early', 'healed']) {
+      const c = make(); c.seed = 500 + s;
+      K.injure(c, 'shin', new RNG(s), { site: 'shin', sev: 1 });
+      K.setRehab(c, 'rest');
+      if (go === 'early') { assert.ok(K.returnEarly(c) >= 2); assert.ok(c.ath.body.load.shin >= 2.5, 'the shin is still sore'); assert.ok(K.hurtPenalty(c).pen >= 0.01, 'and racing on it now costs over 1%'); }
+      else while (c.ath.injury > 0) trainOnly(c);
+      for (let w = 0; w < 5; w++) { trainOnly(c); if (c.ath.injury > 0) { if (go === 'early') early++; else healed++; break; } if (c.ath.body.flare) K.setNiggleMode(c, 'train'); }
+    }
+  }
+  assert.ok(early > healed + 8, `coming back early goes again far more often (${early}/30 vs ${healed}/30)`);
+  const c = make();
+  K.injure(c, 'hamstring', new RNG(1), { site: 'hamstring' });
+  while (c.ath.injury > 0) trainOnly(c);
+  const h = K.hurtPenalty(c);
+  assert.ok(h && /just back from hamstring strain/.test(h.why.join(' ')), 'the first races back carry a small penalty');
+});
+
+test('body: old saves with injury as a number of weeks migrate', () => {
+  const c = make();
+  const old = JSON.parse(JSON.stringify(c));
+  delete old.ath.body;
+  old.ath.injury = 3;
+  localStorage.setItem('harrier.career', JSON.stringify(old));
+  const m = K.loadCareer();
+  assert.equal(m.ath.injury, 3, 'still out three weeks');
+  assert.equal(m.ath.body.inj.type, 'knock');
+  assert.equal(m.ath.body.inj.left, 3);
+  assert.deepEqual(Object.keys(m.ath.body.load).sort(), Object.keys(B.SITES).sort());
+  assert.equal(K.outThisWeek(m), 'injured');
+  trainOnly(m, 3);
+  assert.equal(m.ath.injury, 0, 'heals on schedule');
+  assert.equal(m.ath.body.inj, null);
+  // a healthy old save, and a mangled one
+  const ok = JSON.parse(JSON.stringify(c)); delete ok.ath.body; ok.ath.injury = 0;
+  const okm = K.migrateCareer(ok);
+  assert.equal(okm.ath.body.inj, null);
+  assert.ok(Object.values(okm.ath.body.load).every((v) => v === 0));
+  const bad = JSON.parse(JSON.stringify(c)); bad.ath.body = { load: { shin: 'x', foot: null }, hist: 'nope', inj: 7, mode: 'sprint' }; bad.ath.injury = '2';
+  const bm = K.migrateCareer(bad);
+  assert.equal(bm.ath.injury, 2);
+  assert.equal(bm.ath.body.load.shin, 0);
+  assert.equal(bm.ath.body.mode, 'train');
+  assert.ok(Array.isArray(bm.ath.body.hist));
+  assert.equal(bm.ath.body.inj.left, 2);
+  trainOnly(bm, 2);
+  assert.equal(bm.ath.injury, 0);
+  // tests and other code still set ath.injury directly: the body keeps up
+  const d = make();
+  K.injure(d, 'itb', new RNG(4), { site: 'knee' });
+  d.ath.injury = 0;
+  K.syncBody(d);
+  assert.equal(d.ath.body.inj, null);
+  localStorage.removeItem('harrier.career');
 });

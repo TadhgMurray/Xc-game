@@ -3,7 +3,7 @@
 
 import { $, $$, esc, clamp, fmtTime, ordinal } from '../util.js';
 import { ATTRS, TACTICS } from '../sim/athlete.js';
-import { courseById, DIVISIONS } from '../data/courses.js';
+import { courseById, DIVISIONS, xcDist } from '../data/courses.js';
 import { HS_TEAMS, COLLEGES } from '../data/names.js';
 import { CONFERENCES } from '../game/programs.js';
 import { FOCUS, MILES, freshness } from '../game/training.js';
@@ -224,7 +224,7 @@ function rosterTab(d) {
 
 function athleteCard(app, d, id) {
   const a = D.byId(d, id); if (!a) return;
-  const best = Object.entries(a.best || {}).map(([k, t]) => { const [c, dist] = k.split(':'); return `${courseById(c).name} ${(dist / 1000).toFixed(dist % 1000 ? 2 : 0)}K: <b>${fmtTime(t)}</b>`; });
+  const best = Object.entries(a.best || {}).map(([k, t]) => { const [c, dist] = k.split(':'); return `${courseById(c).name} ${xcDist(+dist)}: <b>${fmtTime(t)}</b>`; });
   const m = app.modal(`<div style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:start">
     <div style="height:190px;border-radius:8px;overflow:hidden;position:relative"><canvas id="ac" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
     <div><h3 style="margin:0">${esc(fullName(a))}</h3><p class="muted" style="margin:2px 0 10px">${D.yrLabel(a.yr)} · age ${a.age} · OVR ${ovr(a.a)} · <span class="stars">${stars(D.potStars(a.scout ?? a.pot, d.tier))}</span></p>

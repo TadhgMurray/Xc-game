@@ -10,7 +10,7 @@ import { clamp, RNG, hashStr } from '../util.js';
 import { coursePath, pointAt } from '../render/overview.js';
 
 const TAU = Math.PI * 2;
-const AMP = { woods: 3.6, dirt: 2.4, mud: 2.6, gravel: 2, sand: 1.5, grass: 0, paved: 0 };
+const AMP = { woods: 3.6, dirt: 2.4, mud: 2.6, gravel: 2, sand: 1.5, grass: 0, paved: 0, track: 0 };
 export const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 
 export function buildPlan(course, tr) {
@@ -72,12 +72,14 @@ export function buildPlan(course, tr) {
   for (let p = 0; p < n; p++) { let s = 0; for (let j = -R; j <= R; j++) s += ampRaw[(((p + j) % lap) + lap) % lap | 0]; amp[p] = s / (R * 2 + 1); }
   const rng = new RNG(sc.seed + 5);
   const ph1 = rng.range(0, TAU), ph2 = rng.range(0, TAU);
+  // whole numbers of waves per lap, so the wiggle meets itself where the lap wraps
+  const w1 = Math.max(1, Math.round(lap / (26 * TAU))) * TAU / lap, w2 = Math.max(1, Math.round(lap / (11.5 * TAU))) * TAU / lap;
   const X = new Float32Array(n), Y = new Float32Array(n);
   const wrap = (p) => (((p % lap) + lap) % lap) | 0;
   for (let p = 0; p < n; p++) {
     const a = wrap(p - 4), b = wrap(p + 4);
     let tx = bx[b] - bx[a], ty = by[b] - by[a]; const L = Math.hypot(tx, ty) || 1; tx /= L; ty /= L;
-    const off = amp[p] * (0.62 * Math.sin(p / 26 + ph1) + 0.38 * Math.sin(p / 11.5 + ph2));
+    const off = course.track ? 0 : amp[p] * (0.62 * Math.sin(p * w1 + ph1) + 0.38 * Math.sin(p * w2 + ph2));
     X[p] = bx[p] + ty * off; Y[p] = by[p] - tx * off;
   }
   // direction along the course, over a long enough span that the tapes 25 m out

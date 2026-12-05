@@ -315,6 +315,103 @@ export class Scene {
         for (let i = 0; i < 40; i++) { const px = R.range(0, w), ph2 = R.range(0.3, 0.55) * h; wrap(() => { x.fillStyle = mix('#6b6a5a', haze, 0.5); x.beginPath(); x.ellipse(px, h - ph2 / 2, 5, ph2 / 2, 0, 0, TAU); x.fill(); }); }
         break;
       }
+      case 'pines': {
+        // north Florida pine flatwoods: tall bare trunks with tufted crowns, saw palmetto below
+        ridge(far, h * 0.92, h * 0.05, 0.2, this.seed);
+        const trunk = mix(shade(th.back, -0.3), haze, 0.35), crown = mix(shade(th.back, -0.12), haze, 0.3), crown2 = mix(shade(th.back, -0.22), haze, 0.3);
+        for (let i = 0; i < 170; i++) {
+          const px = R.range(0, w), tall = R.range(0.38, 0.78) * h, cw = R.range(7, 16), lean = R.range(-3, 3);
+          const tufts = [0, 1, 2, 3].map(() => [R.range(-cw * 0.7, cw * 0.7), R.range(-3, 7), cw * R.range(0.3, 0.55), R.range(2.5, 5), R.chance(0.5)]);
+          wrap(() => {
+            x.strokeStyle = trunk; x.lineWidth = 1.4; x.beginPath(); x.moveTo(px, h); x.lineTo(px + lean, h - tall); x.stroke();
+            for (const [dx, dy, rx, ry, dk] of tufts) { x.fillStyle = dk ? crown2 : crown; x.beginPath(); x.ellipse(px + lean + dx, h - tall + dy, rx, ry, 0, 0, TAU); x.fill(); }
+          });
+        }
+        x.fillStyle = mix(shade(th.back, -0.18), haze, 0.15);
+        for (let px = -6; px < w + 6; px += 5) { const hh = R.range(0.05, 0.12) * h; x.beginPath(); x.ellipse(px, h, 6, hh, 0, Math.PI, TAU); x.fill(); }
+        break;
+      }
+      case 'prairie': {
+        // Oklahoma: a flat horizon, post-oak woods along the creeks, red cedars, the town's
+        // water tower and a grain elevator, and tallgrass gone rust-red in November
+        ridge(far, h * 0.93, h * 0.05, 0.15, this.seed);
+        const oak = mix(shade(th.back, -0.25), haze, 0.4), cedar = mix('#3d553a', haze, 0.4), base = h * 0.92;
+        for (let i = 0; i < 80; i++) {
+          const px = R.range(0, w), r = R.range(4, 11), lumps = [0, 1, 2].map(() => [R.range(-r, r), R.range(-2, 1), r * R.range(0.6, 1)]);
+          wrap(() => { x.fillStyle = oak; for (const [dx, dy, rr] of lumps) { x.beginPath(); x.arc(px + dx, base + dy, rr, Math.PI, TAU); x.fill(); } });
+        }
+        for (let i = 0; i < 50; i++) { const px = R.range(0, w), ch = R.range(7, 15); wrap(() => { x.fillStyle = cedar; x.beginPath(); x.moveTo(px - 3, base + 1); x.lineTo(px, base - ch); x.lineTo(px + 3, base + 1); x.fill(); }); }
+        const tc = mix('#dcd8cf', haze, 0.45), wt = w * 0.62;
+        x.strokeStyle = tc; x.lineWidth = 1.5;
+        for (const d of [-10, -3, 3, 10]) { x.beginPath(); x.moveTo(wt + d, base); x.lineTo(wt + d * 0.5, h * 0.5); x.stroke(); }
+        x.fillStyle = tc; x.fillRect(wt - 1.5, h * 0.5, 3, base - h * 0.5);
+        x.beginPath(); x.ellipse(wt, h * 0.44, 17, 10, 0, 0, TAU); x.fill();
+        x.fillStyle = mix('#e07a2a', haze, 0.45); x.fillRect(wt - 15, h * 0.43, 30, 3);
+        const ge = w * 0.2, gc = mix('#c9c3b5', haze, 0.45);
+        x.fillStyle = gc; for (let j = 0; j < 4; j++) x.fillRect(ge + j * 9, h * 0.6, 8, base - h * 0.6);
+        x.fillRect(ge + 12, h * 0.5, 12, h * 0.1);
+        x.strokeStyle = mix('#a8653f', haze, 0.25); x.lineWidth = 1;
+        for (let px = 0; px < w; px += 2.2) { const gh = R.range(3, 10); x.beginPath(); x.moveTo(px, h); x.lineTo(px + R.range(-2, 2), h - gh); x.stroke(); }
+        break;
+      }
+      case 'bluegrass': {
+        // the Kentucky Bluegrass: rolling paddocks fenced with white planks, dark barns and
+        // horses grazing
+        ridge(far, h * 0.72, h * 0.3, 0.2, this.seed);
+        const p2 = ridge(mid, h * 0.9, h * 0.28, 0.2, this.seed + 1);
+        this.dotTrees(x, w, h, shade(mid, -0.12), R, 0.86);
+        const yAt = (px) => { const f = clamp(px / w, 0, 1) * (p2.length - 1), i = Math.min(p2.length - 2, Math.floor(f)); return p2[i][1] + (p2[i + 1][1] - p2[i][1]) * (f - i); };
+        const fence = mix('#f6f4ee', haze, 0.3);
+        for (const dy of [h * 0.04, h * 0.14]) {
+          x.strokeStyle = fence; x.lineWidth = 1;
+          for (const r of [0, 2.2, 4.4]) { x.beginPath(); for (let px = 0; px <= w; px += 8) { const yy = yAt(px) + dy + r; px ? x.lineTo(px, yy) : x.moveTo(px, yy); } x.stroke(); }
+          x.fillStyle = fence; for (let px = 0; px <= w; px += 14) x.fillRect(px, yAt(px) + dy - 1, 1.2, 7);
+        }
+        for (let i = 0; i < 7; i++) {
+          const bw = R.range(36, 70), bx = R.range(0, w - bw - 4), bh = R.range(10, 15), by = yAt(bx + bw / 2) + R.range(3, 7);
+          x.fillStyle = mix('#2b2927', haze, 0.4); x.fillRect(bx, by - bh, bw, bh);
+          x.fillStyle = mix('#8d8a84', haze, 0.4); x.beginPath(); x.moveTo(bx - 3, by - bh); x.lineTo(bx + bw / 2, by - bh - 8); x.lineTo(bx + bw + 3, by - bh); x.fill();
+          x.fillStyle = fence; x.fillRect(bx + bw / 2 - 2, by - bh - 12, 4, 4);
+        }
+        const coats = ['#5a3a26', '#3a2a20', '#7a4a2a', '#2a2422'];
+        for (let i = 0; i < 18; i++) {
+          const px = R.range(10, w - 10), py = Math.min(h - 2, yAt(px) + R.range(h * 0.08, h * 0.22)), dir = R.chance(0.5) ? 1 : -1;
+          x.fillStyle = mix(coats[i % 4], haze, 0.3);
+          x.beginPath(); x.ellipse(px, py - 4, 4.2, 1.8, 0, 0, TAU); x.fill();
+          for (const lx of [-3, -1.8, 1.8, 3]) x.fillRect(px + lx - 0.4, py - 3, 0.8, 3);
+          x.beginPath(); x.moveTo(px + dir * 3, py - 5); x.lineTo(px + dir * 6, py - 1.5); x.lineTo(px + dir * 6.8, py - 2.5); x.lineTo(px + dir * 4.5, py - 5.8); x.fill(); // grazing: head down
+        }
+        break;
+      }
+      case 'belgrade': {
+        // across the Sava from Usce: the old town on its ridge, Kalemegdan's walls, the
+        // Victor on his column, the cathedral spire, and the Belgrade Waterfront tower upriver
+        ridge(far, h * 0.66, h * 0.14, 0.15, this.seed);
+        const town = mix(far, mid, 0.45), stone = mix('#b5a68a', haze, 0.4);
+        let px = 0;
+        while (px < w) { const bw = R.range(14, 40), bh = R.range(0.22, 0.42) * h; x.fillStyle = town; x.fillRect(px, h * 0.84 - bh, bw - 1.5, bh); x.fillStyle = mix('#a86a4a', haze, 0.5); x.fillRect(px, h * 0.84 - bh - 2, bw - 1.5, 2); px += bw + R.range(0, 4); }
+        // Kalemegdan: a long wall with bastions and crenellations above the river
+        const k0 = w * 0.12, k1 = w * 0.42, ky = h * 0.62;
+        x.fillStyle = stone; x.fillRect(k0, ky, k1 - k0, h * 0.84 - ky);
+        for (let bx = k0; bx < k1; bx += 60) { x.fillRect(bx, ky - 10, 26, 12); }
+        for (let bx = k0; bx < k1; bx += 6) x.fillRect(bx, ky - 3, 3, 3);
+        x.fillStyle = mix(stone, '#000', 0.12); for (let bx = k0 + 10; bx < k1; bx += 60) x.fillRect(bx, ky + 8, 2, 10);
+        // the Victor on his column
+        const vx = w * 0.36; x.fillStyle = mid; x.fillRect(vx - 2, h * 0.28, 4, ky - h * 0.28); x.fillRect(vx - 5, ky - 6, 10, 6);
+        x.fillRect(vx - 1.5, h * 0.22, 3, h * 0.06); x.beginPath(); x.arc(vx, h * 0.215, 2, 0, TAU); x.fill();
+        // the cathedral: nave and green spire
+        const cx = w * 0.52; x.fillStyle = mix('#d8cfbf', haze, 0.4); x.fillRect(cx - 18, h * 0.5, 36, h * 0.34); x.fillRect(cx - 5, h * 0.3, 10, h * 0.2);
+        x.fillStyle = mix('#4e7a62', haze, 0.4); x.beginPath(); x.moveTo(cx - 6, h * 0.3); x.lineTo(cx, h * 0.12); x.lineTo(cx + 6, h * 0.3); x.fill();
+        // Belgrade Waterfront tower: slim, glass, twisting to its top
+        const tx = w * 0.8; x.fillStyle = mix('#7d93a4', haze, 0.35);
+        x.beginPath(); x.moveTo(tx - 12, h * 0.84); x.lineTo(tx - 8, h * 0.04); x.lineTo(tx + 6, h * 0.02); x.lineTo(tx + 12, h * 0.84); x.fill();
+        x.fillStyle = mix('#a9bccb', haze, 0.35); x.beginPath(); x.moveTo(tx + 2, h * 0.84); x.lineTo(tx + 1, h * 0.03); x.lineTo(tx + 6, h * 0.02); x.lineTo(tx + 12, h * 0.84); x.fill();
+        // the river
+        x.fillStyle = mix('#6e8c95', haze, 0.3); x.fillRect(0, h * 0.84, w, h * 0.16);
+        x.strokeStyle = rgba('#ffffff', 0.22); x.lineWidth = 1;
+        for (let i = 0; i < 70; i++) { const yy = h * 0.86 + R.next() * h * 0.13, xx = R.next() * w; x.beginPath(); x.moveTo(xx, yy); x.lineTo(xx + R.range(8, 30), yy); x.stroke(); }
+        break;
+      }
       default: ridge(far, h * 0.8, h * 0.3, 0.4, this.seed);
     }
     // atmospheric haze toward the bottom
@@ -683,6 +780,7 @@ export class Scene {
     const crowd = th.crowd;
     for (let m = Math.floor(s0) - 2; m < s1 + 2 && !this.course.track; m++) { // a track's crowd is in the stands
       if (m < -30 || m > D + 40) continue;
+      if (this.onBridge(m, 3)) continue; // the parkway is below
       const sc = clamp(m, 0, D);
       const g = tr.grade[tr.idx(sc)];
       let dens = this.course.track ? crowd * 0.3 : crowd * 0.22 * (m < 150 || D - m < 350 ? 3 : 1) * (g > 0.04 ? 2.2 : 1) * (this.inWoods(sc) ? 0.35 : 1);
@@ -707,7 +805,8 @@ export class Scene {
       }
     }
     // back tape
-    this.drawTape(ctx, s0, s1, (s) => tr.widthAt(clamp(s, 0, D)), true);
+    this.drawTape(ctx, s0, s1, (s) => (this.onBridge(s, 2) ? null : tr.widthAt(clamp(s, 0, D))), true);
+    for (const f of tr.features) if (f.type === 'bridge' && f.at + f.len / 2 > s0 && f.at - f.len / 2 < s1) this.drawRailing(ctx, f, (s) => tr.widthAt(clamp(s, 0, D)) + 0.15, 0);
     // km markers
     for (let k = 1000; k < D && !this.course.track; k += 1000) {
       if (k < s0 - 5 || k > s1 + 5) continue;
@@ -730,6 +829,29 @@ export class Scene {
       umbrella: this.wet && H1(m, 30) < 0.35 ? ['#1d3557', '#e63946', '#2a9d8f', '#f1faee', '#111'][Math.floor(H1(m, 33) * 5)] : null,
       cheer: H1(m, 34), seed: m,
     };
+  }
+
+  onBridge(s, pad = 0) {
+    for (const f of this.track.features) if (f.type === 'bridge' && Math.abs(s - f.at) < f.len / 2 + pad) return true;
+    return false;
+  }
+
+  // a bridge railing: steel posts every 2.5 m, a top rail and a mid rail, standing on the
+  // deck edge at depth d(s) (or on the parapet, lifted by `lift` metres)
+  drawRailing(ctx, f, depthFn, lift, ht = 1.1) {
+    const ppm = this.ppm, a = f.at - f.len / 2, b = f.at + f.len / 2;
+    const at = (s, h) => { const d = depthFn(s), k = this.depthScale(d) * ppm; return [this.sx(s), this.ly(s, d) - (lift + h) * k, k]; };
+    ctx.strokeStyle = '#34403b';
+    for (let s = a; s <= b + 0.01; s += 2.5) {
+      const [x, y0, k] = at(s, 0), [, y1] = at(s, ht);
+      ctx.lineWidth = Math.max(1, 0.07 * k); ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke();
+    }
+    for (const [h, w] of lift ? [[ht, 0.08], [ht * 0.5, 0.045]] : [[ht, 0.08], [ht * 0.55, 0.045], [0.12, 0.04]]) {
+      ctx.lineWidth = Math.max(1, w * this.depthScale(depthFn(f.at)) * ppm);
+      ctx.beginPath();
+      for (let s = a; s <= b + 0.01; s += 1) { const [x, y] = at(Math.min(s, b), h); if (s === a) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
   }
 
   drawTape(ctx, s0, s1, depthFn, back) {
@@ -922,10 +1044,22 @@ export class Scene {
       const w = tr.widthAt(D);
       // timing mat just before the line, then the painted line itself. Seen from the side a
       // line across the course stands upright on screen, so both stay thin.
-      ctx.fillStyle = 'rgba(30,30,30,0.35)';
-      ctx.beginPath(); ctx.moveTo(this.sx(D - 0.2), this.gy(D)); ctx.lineTo(this.sx(D - 0.2), this.ly(D, w)); ctx.lineTo(this.sx(D - 0.7), this.ly(D, w)); ctx.lineTo(this.sx(D - 0.7), this.gy(D)); ctx.fill();
+      if (!this.course.track) {
+        ctx.fillStyle = 'rgba(30,30,30,0.35)';
+        ctx.beginPath(); ctx.moveTo(this.sx(D - 0.2), this.gy(D)); ctx.lineTo(this.sx(D - 0.2), this.ly(D, w)); ctx.lineTo(this.sx(D - 0.7), this.ly(D, w)); ctx.lineTo(this.sx(D - 0.7), this.gy(D)); ctx.fill();
+      }
       ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = Math.max(2, ppm * 0.1);
       ctx.beginPath(); ctx.moveTo(this.sx(D), this.gy(D)); ctx.lineTo(this.sx(D), this.ly(D, w)); ctx.stroke();
+    }
+    // on a track the runners cross the same finish line every lap
+    if (this.course.track) {
+      const off = tr.offset || 0;
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = Math.max(2, ppm * 0.1);
+      for (let s = Math.ceil((s0 - 2 + off) / 400) * 400 - off; s <= s1 + 2; s += 400) {
+        if (s < 1 || s > D - 1) continue;
+        const w = tr.widthAt(s);
+        ctx.beginPath(); ctx.moveTo(this.sx(s), this.gy(s)); ctx.lineTo(this.sx(s), this.ly(s, w)); ctx.stroke();
+      }
     }
   }
 
@@ -1021,7 +1155,8 @@ export class Scene {
           ctx.strokeStyle = 'rgba(40,35,30,0.3)'; ctx.lineWidth = 1;
           for (let yy = y + 0.5 * ppm; yy < H; yy += 0.5 * ppm) { ctx.beginPath(); ctx.moveTo(dir > 0 ? x : x - bw, yy); ctx.lineTo(dir > 0 ? x + bw : x, yy); ctx.stroke(); }
         }
-        // stone parapet
+        // stone parapet with a railing on it
+        this.drawRailing(ctx, f, () => -0.05, 0.75, 0.45);
         ctx.fillStyle = '#8e8676';
         ctx.beginPath(); ctx.moveTo(this.sx(a), this.gy(a) + 0.15 * ppm); for (let s = a; s <= b; s += 2) ctx.lineTo(this.sx(s), this.gy(s) - 0.75 * ppm); ctx.lineTo(this.sx(b), this.gy(b) + 0.15 * ppm); for (let s = b; s >= a; s -= 2) ctx.lineTo(this.sx(s), this.gy(s) + 0.6 * ppm); ctx.fill();
         ctx.strokeStyle = 'rgba(40,35,30,0.35)'; ctx.lineWidth = 1;
@@ -1091,7 +1226,7 @@ export class Scene {
 
   drawRunners(ctx, s0, s1, dt) {
     const race = this.race, ppm = this.ppm, tr = this.track;
-    const vis = race.runners.filter((r) => r.s > s0 - 2 && r.s < s1 + 2);
+    const vis = race.runners.concat(race.figures || []).filter((r) => r.s > s0 - 2 && r.s < s1 + 2); // relays: + runners waiting in the exchange zone
     // depth from the near tape. Runners run left to right across the screen, so their
     // left-hand side is the far side: lane 0 (the left tape) is drawn at the back.
     for (const r of vis) r.dep = Math.max(0, tr.widthAt(r.s) - r.vl);
@@ -1149,7 +1284,8 @@ export class Scene {
       ctx.translate(x + down * 0.35 * kpx, y - hop * kpx);
       ctx.scale(kpx, -kpx);
       if (down) { ctx.translate(0, -0.06 * down); ctx.rotate(-down * 1.45); } // face first, then up through a kneel
-      drawRunnerFigure(ctx, pose, r.ath.look, kitFor(r.team), { gloves, phase: r.phase, noBib: kpx < 14 });
+      else if (r.lean) { const lk = r.done ? clamp(1 - (race.t - r.time) / 0.6, 0, 1) : 1; if (lk > 0) ctx.rotate(-r.lean * 0.95 * lk); } // the dip: chest at the line
+      drawRunnerFigure(ctx, pose, r.ath.look, kitFor(r.team), { gloves, phase: r.phase, noBib: kpx < 14, baton: r.baton });
       ctx.restore();
       r._sx = x; r._sy = y - ((r.ath.look.height + 0.25) * (1 - down * 0.75) + hop) * kpx;
       // particles
@@ -1235,7 +1371,7 @@ export class Scene {
     for (let m = Math.floor(s0 / 5) * 5; m < s1 + 5; m += 5) {
       const sc = clamp(m, 0, D);
       const hot = m < 120 || D - m < 260 || tr.grade[tr.idx(sc)] > 0.05;
-      if (!this.course.track && !this.inWoods(sc) && hot && H1(m, 98) < 0.32 * this.theme.crowd) items.push({ k: 'fan', s: m + H1(m, 99) * 5, d: -1.6 - H1(m, 100) * 1.6, sp: this.fan(m + 5000) });
+      if (!this.course.track && !this.inWoods(sc) && !this.onBridge(m, 4) && hot && H1(m, 98) < 0.32 * this.theme.crowd) items.push({ k: 'fan', s: m + H1(m, 99) * 5, d: -1.6 - H1(m, 100) * 1.6, sp: this.fan(m + 5000) });
     }
     items.sort((a, b) => b.d - a.d);
     for (const it of items) {

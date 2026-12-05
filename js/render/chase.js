@@ -336,6 +336,14 @@ export class ChaseView {
           this.poly(ctx, [edge(q, -hw, 0.05), edge(q2, -hw, 0.05), edge(q2, hw, 0.05), edge(q, hw, 0.05)], '#f4f1e8');
         }
         if (trk) {
+          // the finish line comes round every lap
+          const pa = this.lapPos(a.s), sx = a.s + (pa < 1e-6 ? 0 : this.lap - pa);
+          if (sx >= a.s && sx < b.s && sx > 1 && sx < D - 1) {
+            const q = { a: this.at(sx), z: this.z(sx) }, q2 = { a: this.at(sx + 0.25), z: this.z(sx) }, hw = this.hw(sx);
+            this.poly(ctx, [edge(q, -hw, 0.05), edge(q2, -hw, 0.05), edge(q2, hw, 0.05), edge(q, hw, 0.05)], fog('#f4f1e8', d));
+          }
+        }
+        if (trk) {
           // lane lines; lane 1's inside line is the kerb
           for (let k = 0; k <= 8; k++) {
             const off = -a.hw + (k * 2 * a.hw) / 8, offB = -b.hw + (k * 2 * b.hw) / 8;
@@ -433,6 +441,7 @@ export class ChaseView {
     }
     if (D > cs && D < sMax) items.push({ s: D, k: 'finish' });
     for (const r of race.runners) { r._sx = null; if (r.s > cs + 0.8 && r.s < sMax) items.push({ s: r.s, k: 'runner', r }); }
+    for (const r of race.figures || []) if (r.s > cs + 0.8 && r.s < sMax) items.push({ s: r.s, k: 'runner', r }); // relays: runners in the exchange zone
     items.sort((a, b) => b.s - a.s);
     // where the runner we follow sits on screen: anyone between them and the lens who
     // covers them fades out
@@ -685,7 +694,7 @@ export class ChaseView {
           }
           ctx.globalAlpha = 1;
         }
-        const opts = { gloves: sc.cold, bonk: r.bonk && !r.done, bib: r.isPlayer };
+        const opts = { gloves: sc.cold, bonk: r.bonk && !r.done, bib: r.isPlayer, baton: r.baton };
         const down = fallAmount(r, sc.race.t);
         ctx.save();
         if (down) { ctx.translate(p.x, p.y); ctx.rotate(r.fall.side * down * 0.35); ctx.scale(1 + down * 0.15, 1 - down * 0.7); ctx.translate(-p.x, -p.y); }
