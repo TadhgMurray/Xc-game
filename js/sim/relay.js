@@ -15,7 +15,7 @@
 // and the DMR start on a waterfall line. The lane widths are the track's own.
 
 import { Race } from './race.js';
-import { physiology, dayFormRoll, makeAthlete, shortName } from './athlete.js';
+import { physiology, trackPhysiology, dayFormRoll, makeAthlete, shortName } from './athlete.js';
 import { clamp, fmtTime, ordinal, RNG } from '../util.js';
 // finish times rounded up to the hundredth, as photo-finish timing does
 const fmtFin = (t) => fmtTime(Math.ceil(t * 100 - 1e-6) / 100, 2);
@@ -68,7 +68,7 @@ function legK(dist, end) { // [tank, speed]
   const top = d > 800 ? C.wTop * Math.max(0, end - 82) : 0; // the very best milers' edge is aerobic
   return [clamp(1 - C['w' + d] * (end - 62) - top, 0.6, 1.1), C['v' + d]];
 }
-export function legPhysiology(ath, dist, { dayForm = 0, freshness = 0 } = {}) {
+export function legPhysiology(ath, dist, { dayForm = 0, freshness = 0 } = {}, div = null) {
   const ph = physiology(ath, { dayForm, freshness });
   const a = ath.a;
   if (dist <= 400) {
@@ -80,7 +80,7 @@ export function legPhysiology(ath, dist, { dayForm = 0, freshness = 0 } = {}) {
     return ph;
   }
   // as in an open track race: the anaerobic reserve buys an elite runner less (race.js makeRunner)
-  ph.dprime *= clamp(1 - (a.end - 62) * 0.005, 0.85, 1);
+  trackPhysiology(ph, ath, div);
   const [kw, kv] = legK(dist, a.end);
   ph.dprime *= kw; ph.cs *= kv; ph.vmax *= kv;
   return ph;
@@ -207,7 +207,7 @@ export class RelayRace extends Race {
       legs: legs.map((ath, k) => {
         const dist = R.legs[k];
         const end = k === R.legs.length - 1 ? this.D : k === 0 && lane != null ? G.ex1[lane] : R.legs.slice(0, k + 1).reduce((a, b) => a + b, 0);
-        const ph = legPhysiology(ath, dist, this.cfg.raceDay ? {} : { dayForm: e.dayForm ?? dayFormRoll(this.rng, ath), freshness: e.freshness || 0 });
+        const ph = legPhysiology(ath, dist, this.cfg.raceDay ? {} : { dayForm: e.dayForm ?? dayFormRoll(this.rng, ath), freshness: e.freshness || 0 }, this.div);
         const L = { ath, dist, start, end, ph };
         start = end;
         return L;

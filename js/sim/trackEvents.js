@@ -189,7 +189,8 @@ export function steepleStep(race, r, v, dt) {
   if (!r.jmp && d <= pre && d > -0.1) {
     const hrd = hurdling(r.ath), tired = clamp(1 - r.w / r.ph.dprime, 0, 1);
     // a woman's barrier is 762 mm to a man's 914: lower for her height, so a little cheaper
-    const skill = clamp(1 + (60 - hrd) * 0.012, 0.55, 1.6) * (r.ath.sex === 'F' ? JUMP.f : 1);
+    // (not for the pro women, whose own track calibration says what it costs: DIVISIONS)
+    const skill = clamp(1 + (60 - hrd) * 0.012, 0.55, 1.6) * (r.ath.sex === 'F' ? race.div.track?.jump ?? JUMP.f : 1);
     const blind = r.blindJump ? (J.water ? 1.25 : 1.4) : 1;
     let loss = (J.water ? JUMP.water : JUMP.barrier) * skill * (1 + 0.55 * tired * tired + (r.bonk ? 0.25 : 0)) * blind;
     loss *= clamp(1 + race.rng.normal(0, 0.12), 0.75, 1.5);

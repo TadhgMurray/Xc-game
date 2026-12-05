@@ -5,7 +5,7 @@
 
 import { TERRAIN, DIVISIONS, eventName, xcDist } from '../data/courses.js';
 import { clamp, lerp, RNG, smooth, ordinal, fmtTime, hashStr } from '../util.js';
-import { physiology, dayFormRoll, shortName } from './athlete.js';
+import { physiology, trackPhysiology, dayFormRoll, shortName } from './athlete.js';
 import { buildPlan } from './plan.js';
 import { ovalOf, turnCost, altitudeCS, altitudeReserve } from '../data/oval.js';
 import { LiveWeather, makeForecast } from './weather.js';
@@ -307,9 +307,7 @@ export class Race {
   makeRunner(e, i) {
     const ath = e.ath;
     const ph = this.cfg.raceDay ? physiology(ath) : physiology(ath, { dayForm: e.dayForm ?? dayFormRoll(this.rng, ath), freshness: e.freshness || 0 });
-    // on the track the anaerobic reserve buys an elite miler less than the model gives it
-    // (calibrated so 1500 m winners land near real times; high schoolers are unchanged)
-    if (this.course.track) ph.dprime *= clamp(1 - (ath.a.end - 62) * 0.005, 0.85, 1);
+    if (this.course.track) trackPhysiology(ph, ath, this.div); // an elite miler's tank; the pro women
     if (this.course.alt) { ph.cs *= altitudeCS(this.course.alt); ph.dprime *= altitudeReserve(this.course.alt); } // thin air: less aerobic power at altitude
     if (this.evt) eventPhysiology(this, ph, ath);
     const isPlayer = this.playerIds.has(ath.id);

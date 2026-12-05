@@ -136,3 +136,7 @@ await import('./rivals.test.js');
 await import('./tutorial.test.js');
 // coach mode: a group of athletes, trust, reputation and the coach's save
 await import('./coach.test.js');
+// the pro women's track calibration
+await import('./calibration.test.js');
+// venue names, the season's best result, landmark heights
+await import('./polish.test.js');

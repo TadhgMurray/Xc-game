@@ -18,6 +18,7 @@ import { runRace } from './raceScreen.js';
 import { forecastShort, forecastLines } from '../sim/weather.js';
 import { showResults } from './results.js';
 import { bestsPanel } from './bests.js';
+import { bestResult } from '../game/bests.js';
 import { computePose, drawRunnerFigure, kitFor } from '../render/runner.js';
 import * as TR from './training.js';
 import { rivalsPanel, rivalsHere, partHonoursPanel, honoursPanel, rivalsPage, h2hTable } from './rivals.js';
@@ -630,8 +631,8 @@ function seasonEnd(app, c, flash) {
 function seasonLine(c) {
   const t = c.trophies.filter((x) => x.s === c.season);
   if (t.length) return `Silverware this season: ${t.map((x) => x.label).join('; ')}.`;
-  const best = K.seasonSummary(c).filter((h) => h.place).sort((x, y) => x.place / x.of - y.place / y.of)[0];
-  return best ? `Best result: ${ordinal(best.place)}${best.track ? ` in the ${eventName(best.event)}` : ''} at the ${best.meet}.` : 'A season spent mostly on the sidelines.';
+  const best = bestResult(K.seasonSummary(c));
+  return best ? `Best result: ${ordinal(best.place)}${best.track ? ` in the ${eventName(best.event)}` : ''} at the ${best.meet}${best.rating ? `, rated ${best.rating.pts}` : ''}.` : 'A season spent mostly on the sidelines.';
 }
 
 function signingDay(app, c) {

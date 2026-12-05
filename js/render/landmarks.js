@@ -4,7 +4,8 @@
 //
 // A landmark's `at` is in course-map units (the 0–100 drawing in courses.js), or it is
 // `dir` (compass degrees, 0 = north/up the map) and `dist` (metres) from the map centre.
-// `base` is the ground height under it in metres.
+// `base` is the ground height under it in metres. `open` marks a far one seen across open
+// ground, with no tree line in front of it in the broadcast view.
 //
 // Draw functions work in metres about the landmark's base centre (y up) and take k, the
 // pixels per metre at that distance, and C, which hazes a colour for the distance.
@@ -266,13 +267,15 @@ export const LANDMARKS = {
     poly(ctx, x, y, k, [[-24, 17], [-14, 17], [-17, 20], [-22, 20]], C('#a58e6a'));
     poly(ctx, x, y, k, [[30, 16], [40, 15], [37, 18]], C('#a58e6a'));
   } },
-  // the National Aquatic Centre beside the Sport Ireland Campus: a long, low hall with a wave roof
+  // the National Aquatic Centre beside the Sport Ireland Campus: a long, low glass hall under
+  // a pale wave roof (dark glass, so it reads against a grey sky)
   aquatic: { w: 150, h: 22, draw(ctx, x, y, k, C) {
-    rect(ctx, x, y, k, -75, 0, 150, 12, C('#c9ccc8'));
-    ctx.fillStyle = C('#6f8fa6'); ctx.beginPath(); ctx.moveTo(x - 77 * k, y - 12 * k);
-    for (let a = -77; a <= 77; a += 7) ctx.lineTo(x + a * k, y - (12 + 6 + 4 * Math.sin((a + 77) / 25)) * k);
-    ctx.lineTo(x + 77 * k, y - 12 * k); ctx.closePath(); ctx.fill();
-    for (let a = -70; a < 70; a += 6) rect(ctx, x, y, k, a, 2, 4, 7, C('#7e98a6'));
+    rect(ctx, x, y, k, -75, 0, 150, 12, C('#4f6470'));
+    for (let a = -72; a < 72; a += 6) rect(ctx, x, y, k, a, 0, 0.8, 12, C('#8ea3ae'));
+    rect(ctx, x, y, k, -76, 11, 152, 1.6, C('#e6eaea'));
+    ctx.fillStyle = C('#b8c8d2'); ctx.beginPath(); ctx.moveTo(x - 77 * k, y - 12.6 * k);
+    for (let a = -77; a <= 77; a += 3) ctx.lineTo(x + a * k, y - (12.6 + 5 + 4 * Math.sin((a + 77) / 25)) * k);
+    ctx.lineTo(x + 77 * k, y - 12.6 * k); ctx.closePath(); ctx.fill();
   } },
 };
 

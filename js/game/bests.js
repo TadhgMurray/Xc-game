@@ -37,7 +37,7 @@ export function rateHistory(history, sex) {
     try {
       const course = courseById(h.course) || (h.track ? courseById('drake') : null);
       if (!course) continue;
-      const rt = rate(h.time, { course, D: h.dist, ev: h.event, sex: sex === 'F' ? 'F' : 'M', day: usualDay(course) });
+      const rt = rate(h.time, { course, D: h.dist, ev: h.event, sex: sex === 'F' ? 'F' : 'M', day: usualDay(course), div: h.tier === 'pro' ? (sex === 'F' ? 'proW' : 'proM') : null });
       if (rt) { h.rating = compact(rt, true); n++; }
     } catch (e) { console.warn('rating history', e); }
   }
@@ -80,3 +80,12 @@ export function bestNote(c, pts, season = c.season, self = null) {
 
 export const ptsText = (rt) => (rt ? String(rt.pts) : '—');
 export const fmtFlat = (rt) => (rt ? `${fmtTime(rt.flat, rt.ev < 3000 ? 1 : 0)} for ${eventName(rt.ev)}` : '');
+
+// A season's best result: the best run by performance rating, which weighs the level of the
+// meet (12th at state beats 4th at a small opener), then the place against the field size
+// for results without a rating.
+export function bestResult(rows) {
+  const done = (rows || []).filter((h) => h && h.place);
+  const pts = (h) => h.rating?.pts ?? -1;
+  return done.sort((x, y) => pts(y) - pts(x) || x.place / x.of - y.place / y.of)[0] || null;
+}

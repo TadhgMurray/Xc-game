@@ -93,6 +93,17 @@ export function physiology(ath, { dayForm = 0, freshness = 0 } = {}) {
   };
 }
 
+// On the track the anaerobic reserve buys an elite miler less than the model gives it
+// (calibrated so 1500 m winners land near real times; high schoolers are unchanged). A
+// division can carry its own track calibration (`track` in DIVISIONS: the pro women).
+// Used by Race, relay legs and the ratings, so a time rates the same wherever it is run.
+export function trackPhysiology(ph, ath, div) {
+  ph.dprime *= clamp(1 - (ath.a.end - 62) * 0.005, 0.85, 1);
+  const T = div?.track;
+  if (T) { ph.cs *= T.cs; ph.dprime *= T.dprime; }
+  return ph;
+}
+
 export function dayFormRoll(rng, ath) {
   const sd = (2.2 - 0.016 * ath.a.con) / 100;
   return clamp(rng.normal(0, sd), -0.05, 0.04);

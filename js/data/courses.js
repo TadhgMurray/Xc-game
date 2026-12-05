@@ -143,7 +143,7 @@ export const COURSES = [
     elev: [[0, 40], [75, 40], [151, 39], [189, 41], [283, 47], [377, 47], [415, 49], [453, 53], [491, 58], [547, 67], [604, 78], [642, 84], [679, 87], [755, 83], [811, 80], [887, 69], [925, 66], [1000, 64], [1113, 66], [1151, 65], [1264, 54], [1340, 45], [1377, 42], [1491, 40], [1566, 40], [1679, 37], [1755, 38], [1887, 42], [1925, 42], [2000, 40]],
     s: [[0, 240, 'Start Meadow', 'grass', 45], [240, 470, 'Haggis Knowe', 'grass', 6], [470, 910, 'Under the Crags', 'grass', 6], [910, 1430, 'Hunter\'s Bog', 'mud', 7], [1430, 2000, 'Lochside', 'grass', 14]],
     features: [],
-    landmarks: [{ kind: 'arthur', at: [102, 158], base: 211 }],
+    landmarks: [{ kind: 'arthur', at: [102, 158], base: 59 }],
     map: [[10.6, 20.5], [18.3, 21.2], [26, 21.8], [33.6, 22.6], [41.3, 23.9], [48.9, 25.3], [56.3, 27.3], [63.4, 30.3], [70.5, 33.3], [76.9, 36.5], [71.4, 41.9], [65.5, 46.6], [58, 48.1], [50.4, 49.6], [44.9, 54.3], [40.2, 60.5], [35.6, 66.6], [36.8, 74.2], [38.1, 81.7], [42.1, 87.6], [48.4, 92], [54.7, 96], [61.6, 92.5], [68.5, 89], [71.8, 82.2], [75, 75.2], [78.2, 68.3], [81.7, 61.4], [85.2, 54.6], [87.6, 47.3], [89.3, 39.9], [90.9, 32.4], [92.5, 24.9], [92.6, 18.1], [85.6, 14.8], [78.6, 11.6], [71.4, 9], [63.8, 7.6], [56.2, 6.3], [48.6, 4.9], [41, 4], [33.2, 4.3], [25.5, 4.6], [17.9, 5.4], [11.1, 8.9], [7.4, 13.5], [10.6, 20.5]],
     source: { map: 'OpenStreetMap', elev: 'EU-DEM 25 m' },
     theme: { sky: ['#6e9cd0', '#e8dcc6'], sun: [0.2, 0.42, '#fff0cc'], backdrop: 'crag', back: '#8f8778', trees: 'bare', grass: '#6c8344', rough: '#5c6f3c', dirt: '#6b5440', crowd: 0.8, breath: true },
@@ -281,7 +281,7 @@ export const COURSES = [
     elev: [[0, 72], [200, 72], [380, 74], [520, 74], [660, 73], [820, 71], [900, 71], [1020, 73], [1140, 69], [1220, 68], [1280, 68], [1400, 71], [1560, 68], [1680, 67], [1760, 68], [1880, 74], [1940, 75], [2000, 75], [2120, 72]],
     s: [[0, 400, 'Arena Straight', 'grass', 14], [400, 660, 'The Bank', 'grass', 8], [660, 880, 'East Turn', 'mud', 8], [880, 1510, 'South Field', 'grass', 8], [1510, 1850, 'Bottom Corner', 'mud', 8], [1850, 2120, 'Home Straight', 'grass', 14]],
     features: [],
-    landmarks: [{ kind: 'aquatic', at: [-47, -2], base: 73, name: 'National Aquatic Centre' }],
+    landmarks: [{ kind: 'aquatic', at: [-47, -2], base: 73, name: 'National Aquatic Centre', open: true }],
     map: [[27.2, 34.8], [32.2, 34.1], [37.2, 33.4], [42.2, 32.7], [47.2, 32], [52.3, 31.3], [57.3, 30.6], [62.3, 29.9], [67.3, 29.2], [72.2, 29.3], [76.8, 31.4], [81.4, 33.6], [85.9, 35.8], [90.5, 38], [95.1, 40.1], [96, 44.2], [95.3, 49.2], [94.5, 54.2], [93.8, 59.2], [93, 64.2], [88.9, 65.8], [83.9, 66.7], [78.9, 67.5], [73.9, 68.3], [68.9, 69.2], [63.9, 70], [58.9, 70.8], [54, 70.3], [49.4, 68.3], [44.7, 66.4], [40, 64.4], [35.3, 62.5], [30.7, 60.5], [26, 59.7], [21.6, 62], [17.1, 64.4], [12.6, 66.8], [8.6, 68], [7.1, 63.2], [5.5, 58.4], [4, 53.7], [7.2, 50.3], [11.2, 47.2], [15.2, 44.1], [19.2, 41], [23.2, 37.9], [27.2, 34.8]],
     source: { map: 'OpenStreetMap', elev: 'EU-DEM 25 m', approx: true },
     theme: { sky: ['#7d8892', '#c6c7bf'], sun: [0.45, 0.3, '#e6e4dc'], backdrop: 'citysmall', back: '#8d969b', trees: 'bare', grass: '#5c7d3a', rough: '#4b6a33', dirt: '#5a4430', crowd: 1, breath: true },
@@ -465,13 +465,22 @@ TRACKS.push(...INDOOR_TRACKS);
 
 export const courseById = (id) => COURSES.find((c) => c.id === id) || TRACKS.find((c) => c.id === id);
 
+// `track`: the pro women's own track calibration (trackPhysiology in js/sim/athlete.js).
+// Women's critical speed is 12% below men's, which fits college, high school and World
+// Cross Country results (women 13-16% slower). At the top of the sport the gap on the track
+// is narrower (Diamond League winners about 12%, the world records 10-11%), and with the
+// one gap the pro women ran their flat track events 3-5% slower than the Diamond League.
+// On the track a pro woman runs 5.2% above her rating's critical speed with 14% less tank,
+// calibrated so Diamond League winners land near real times. The ratings use it too. Her
+// steeple barriers cost what a man's do (`jump`, against 0.85 for other women): the real
+// steeple is about 7% slower than the flat 3000 for elite women and men alike.
 export const DIVISIONS = {
   hsB: { label: 'High school boys', short: 'HS Boys', sex: 'M', dist: 5000, tier: 'hs', key: 'hs' },
   hsG: { label: 'High school girls', short: 'HS Girls', sex: 'F', dist: 5000, tier: 'hs', key: 'hs' },
   colM: { label: 'College men', short: 'NCAA Men', sex: 'M', dist: 8000, tier: 'college', key: 'colM' },
   colW: { label: 'College women', short: 'NCAA Women', sex: 'F', dist: 6000, tier: 'college', key: 'colW' },
   proM: { label: 'Senior men', short: 'Senior Men', sex: 'M', dist: 10000, tier: 'pro', key: 'proM' },
-  proW: { label: 'Senior women', short: 'Senior Women', sex: 'F', dist: 10000, tier: 'pro', key: 'proW' },
+  proW: { label: 'Senior women', short: 'Senior Women', sex: 'F', dist: 10000, tier: 'pro', key: 'proW', track: { cs: 1.052, dprime: 0.86, jump: 1 } },
 };
 
 export function raceDistance(course, divKey, override) {

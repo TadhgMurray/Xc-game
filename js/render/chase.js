@@ -319,8 +319,14 @@ export class ChaseView {
     lmp.sort((a, b) => b[0].d - a[0].d);
     for (const [p, lm] of lmp) {
       const t = lmFog ? clamp(0.5 + p.d / 1200, 0, 0.85) : clamp(0.12 + p.d / 14000, 0, 0.5);
-      // far landmarks are drawn a little larger than life (a long lens), so they read on screen
+      // far landmarks are drawn a little larger than life (a long lens), so they read on screen.
+      // A low one is stretched as the ground is (heights here are stretched by EX): unstretched,
+      // it would sink behind the stretched slopes in front of it, where in life it shows over
+      // them. A tall one already stands clear of them, so it keeps nearer its own shape.
+      const v = 1 + (EX - 1) * Math.min(1, 40 / lm.def.h);
+      ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1, v); ctx.translate(-p.x, -p.y);
       lm.def.draw(ctx, p.x, p.y, p.k * (lm.zoom || 1), (c) => mix(c, haze, t), lm);
+      ctx.restore();
     }
     }
 

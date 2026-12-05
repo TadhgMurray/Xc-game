@@ -26,7 +26,7 @@
 
 import { Track, gradeFactor } from './race.js';
 import { buildPlan } from './plan.js';
-import { physiology } from './athlete.js';
+import { physiology, trackPhysiology } from './athlete.js';
 import { courseById, DIVISIONS, eventName } from '../data/courses.js';
 import { altitudeCS } from '../data/oval.js';
 import { isSteeple, evMetres } from '../data/events.js';
@@ -252,10 +252,10 @@ export function conditions(course, D, day) {
 // Even-effort time for a runner of ability x over E equivalent metres. Critical speed
 // drifts down through a race (ph.drift per minute), and the anaerobic tank W′ pays for
 // the rest: E − W′ = cs (T − drift T² / 120).
-export function modelTime(x, sex, E, track = false, D = E) {
-  const ph = physiology(refAth(x, sex));
-  let W = ph.dprime;
-  if (track) W *= clamp(1 - (x - 62) * 0.005, 0.85, 1); // as Race.makeRunner does on a track
+export function modelTime(x, sex, E, track = false, D = E, div = null) {
+  const ath = refAth(x, sex), ph = physiology(ath);
+  if (track) trackPhysiology(ph, ath, div); // as Race.makeRunner does on a track
+  const W = ph.dprime;
   const cs = ph.cs, a = (cs * ph.drift) / 120, rhs = Math.max(1, E - W);
   const disc = cs * cs - 4 * a * rhs;
   const T = disc > 0 && a > 0 ? (cs - Math.sqrt(disc)) / (2 * a) : rhs / cs;
@@ -263,17 +263,17 @@ export function modelTime(x, sex, E, track = false, D = E) {
 }
 
 // the ability that runs time T, with E(x) the work over the race for ability x
-function abilityFor(T, sex, E, track, D) {
+function abilityFor(T, sex, E, track, D, div = null) {
   const Ef = typeof E === 'function' ? E : () => E;
   let lo = -150, hi = 250;
   for (let it = 0; it < 50; it++) {
     const m = (lo + hi) / 2;
-    if (modelTime(m, sex, Ef(m), track, D) > T) lo = m; else hi = m;
+    if (modelTime(m, sex, Ef(m), track, D, div) > T) lo = m; else hi = m;
   }
   return (lo + hi) / 2;
 }
 
-export const flatTrackTime = (x, sex, D) => modelTime(x, sex, stdPerM(D) * D, true, D);
+export const flatTrackTime = (x, sex, D, div = null) => modelTime(x, sex, stdPerM(D) * D, true, D, div);
 export const waPoints = (t5) => Math.round(WA_A * Math.max(0, WA_B - t5) ** 2);
 // the flat-track 5000 m (men's) a number of points is worth
 export const pointsTo5k = (pts) => WA_B - Math.sqrt(Math.max(0, pts) / WA_A);
@@ -298,25 +298,26 @@ const STEEPLE_K = { M: 1.069, F: 1.058 };
 // way, and scaled the same way (measured against the same fields' 800 and mile ratings).
 const K800 = { M: 1.085, F: 1.048 };
 const K1000 = { M: 1.054, F: 1.028 };
-export function rate(time, { course, D, sex = 'M', day = undefined, ev: evCode = undefined } = {}) {
+export function rate(time, { course, D, sex = 'M', day = undefined, ev: evCode = undefined, div: divKey = null } = {}) {
   if (typeof course === 'string') course = courseById(course);
+  const div = DIVISIONS[divKey] || null; // a division's own track calibration (the pro women)
   if (!course || !(time > 0) || !isFinite(time) || !(D > 0)) return null;
   const sc = course.track && isSteeple(evCode ?? D) ? (evCode ?? D) : null;
   if (sc) {
-    const K = STEEPLE_K[sex === 'F' ? 'F' : 'M'], r = rate(time / K, { course, D: evMetres(sc), sex, day, ev: 0 });
+    const K = STEEPLE_K[sex === 'F' ? 'F' : 'M'], r = rate(time / K, { course, D: evMetres(sc), sex, day, ev: 0, div: divKey });
     return r && { ...r, flat: +(r.flat * K).toFixed(1), ev: sc };
   }
   if (course.track && (Math.round(D) === 800 || Math.round(D) === 1000) && evCode !== 0) {
-    const K = (Math.round(D) === 800 ? K800 : K1000)[sex === 'F' ? 'F' : 'M'], r = rate(time / K, { course, D, sex, day, ev: 0 });
+    const K = (Math.round(D) === 800 ? K800 : K1000)[sex === 'F' ? 'F' : 'M'], r = rate(time / K, { course, D, sex, day, ev: 0, div: divKey });
     return r && { ...r, flat: +(r.flat * K).toFixed(1) };
   }
   const p = profile(course, D), t = table(p, course, day === undefined ? usualDay(course) : day);
   const trk = !!course.track;
-  const x = abilityFor(time, sex, (m) => interp(t.day, m), trk, p.D);
-  const t5 = flatTrackTime(x, sex, 5000);
+  const x = abilityFor(time, sex, (m) => interp(t.day, m), trk, p.D, div);
+  const t5 = flatTrackTime(x, sex, 5000, div);
   const t5m = sex === 'F' ? flatTrackTime(x, 'M', 5000) : t5;
   const ev = equivEvent(p.D, trk);
-  const flat = ev === 5000 ? t5 : flatTrackTime(x, sex, ev);
+  const flat = ev === 5000 ? t5 : flatTrackTime(x, sex, ev, div);
   const E0 = interp(t.base, x);
   return { pts: waPoints(t5m), t5: +t5.toFixed(1), flat: +flat.toFixed(1), ev, k: +(E0 / (stdPerM(p.D) * p.D)).toFixed(4), day: +(interp(t.day, x) / E0).toFixed(4) };
 }
@@ -327,7 +328,7 @@ export function rateRace(race) {
   const sex = race.div?.sex || DIVISIONS[race.divKey]?.sex || 'M';
   const day = raceDay(race);
   const by = new Map();
-  for (const r of race.finishers) if (r.time) by.set(r.ath.id, rate(r.time, { course: race.course, D: race.ev ?? race.D, sex: r.ath.sex || sex, day }));
+  for (const r of race.finishers) if (r.time) by.set(r.ath.id, rate(r.time, { course: race.course, D: race.ev ?? race.D, sex: r.ath.sex || sex, day, div: race.divKey }));
   return { course: courseRating(race.course, race.D), cond: conditions(race.course, race.D, day), day, by, sex };
 }
 

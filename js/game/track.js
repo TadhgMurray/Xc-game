@@ -39,7 +39,8 @@ const HS_BIG = { West: ['hilmer', 'Mt. SAC Relays'], Northwest: ['hayward', 'Hay
 // Drake (the two are run on the same weekend).
 const COL_EARLY = (r) => (['West', 'Mountain', 'Northwest'].includes(r) ? ['hilmer', 'Mt. SAC Relays'] : ['myers', 'Texas Relays']);
 const COL_LATE = (r) => (['Northeast', 'Mid-Atlantic', 'Southeast', 'South'].includes(r) ? ['franklinfield', 'Penn Relays', 'tpenn'] : ['drake', 'Drake Relays', 'tdrake']);
-// Iowa's state meet is at Drake, Oregon's at Hayward, and the Southern California finals at Mt. SAC
+// Iowa's state meet is at Drake, Oregon's at Hayward, and the Southern California finals at
+// Mt. SAC. The Northeast's has no one stadium, so it is the state university's track.
 const HS_STATE = { West: 'hilmer', Northwest: 'hayward', Midwest: 'drake' };
 // The NCAA outdoor First Round is split East and West (the Big 12, Mountain and Pacific
 // schools go West; the Big Ten, SEC, ACC, Big East and the Ivies go East).
@@ -97,7 +98,7 @@ export function setEvents(c, evs) {
 // A solo time trial on a calm day, paced to empty the tank at the line. Cached per ratings.
 const EST = new Map();
 export function estimate(c, ev, ath = c.ath) {
-  const key = `${c.sex}:${ev}:${Object.values(ath.a).map((v) => v.toFixed(1)).join(',')}`;
+  const key = `${c.sex}:${c.tier}:${ev}:${Object.values(ath.a).map((v) => v.toFixed(1)).join(',')}`;
   if (EST.has(key)) return EST.get(key);
   const divKey = K.divFor(c.tier, c.sex);
   const me = { ...ath, id: 'tt', a: { ...ath.a }, tactic: 'even' };
@@ -162,7 +163,7 @@ export function trackSchedule(c) {
       T(9),
       M(10, { key: 'tconf', name: 'League championship', course: home, venue: { name: `${host2.name} track`, place: reg }, n: 12, teams: 8, lvl: 1, local: true, double: true, champ: 'League', events: HS_EV }),
       M(11, { key: 'tsect', name: `${reg} sectional`, course: home, venue: { name: `${host2.name} track`, place: reg }, n: 14, teams: 11, lvl: 4, depth: 2, local: true, double: true, champ: 'Sectional', qualify: { top: 4, std: 'state' }, events: HS_EV }),
-      M(12, { key: 'tstate', name: 'State championship', course: state || home, venue: state ? null : { name: 'State meet stadium', place: reg }, n: 14, teams: 11, lvl: 9, depth: 3, local: true, double: true, champ: 'State', needs: 'tsect', qualify: { top: 3, std: 'nats' }, events: HS_EV }),
+      M(12, { key: 'tstate', name: 'State championship', course: state || home, venue: state ? null : { name: 'State university track', place: reg }, n: 14, teams: 11, lvl: 9, depth: 3, local: true, double: true, champ: 'State', needs: 'tsect', qualify: { top: 3, std: 'nats' }, events: HS_EV }),
       T(13),
       M(14, { key: 'tnats', name: 'Outdoor Nationals', course: 'hayward', n: 16, teams: 40, lvl: 16, depth: 2, champ: 'National', needs: 'tstate', events: NATS_EV }),
     ];
