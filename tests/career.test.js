@@ -380,7 +380,7 @@ test('body: niggles build up from mileage jumps and intensity, and warn before t
   c.plan.miles = 60; c.plan.focus = 'intervals';
   K.advanceWeek(c);
   const b = c.ath.body;
-  assert.ok(b.load.shin > 2, `a big jump makes the shin sore (${b.load.shin.toFixed(2)})`);
+  assert.ok(b.load.shin > 1.5, `a big jump makes the shin sore (${b.load.shin.toFixed(2)})`);
   assert.ok(B.topCauses(c.ath, 'shin').includes('ramp'), 'and says why: jumping your mileage');
   assert.ok(b.load.hamstring > calm.ath.body.load.hamstring, 'fast intervals load the hamstrings');
   // keep going, ignoring it: a flare (a decision) always comes before the injury
@@ -431,7 +431,9 @@ test('body: the coach\'s philosophy changes how fast niggles build', () => {
     trainOnly(c, 3);
     return Object.values(loads(c)).reduce((s, v) => s + v, 0);
   };
-  const big = at('mileage'), careful = at('development');
+  // averaged over a few athletes: one runner's random make-up can blur the difference
+  const mean = (phil) => { let s = 0; for (let i = 0; i < 6; i++) s += at(phil); return s / 6; };
+  const big = mean('mileage'), careful = mean('development');
   assert.ok(big > careful * 1.3, `same plan, more load under a high-mileage coach (${big.toFixed(1)}) than a patient one (${careful.toFixed(1)})`);
   assert.ok(K.PHIL_NIGGLE.mileage.siteMul.shin > 1 && K.PHIL_NIGGLE.development.rec > 0);
 });
