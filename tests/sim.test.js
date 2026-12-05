@@ -128,3 +128,5 @@ await import('./weather.test.js');
 await import('./events.test.js');
 // training weeks, workouts, the season plan and team coaching
 await import('./training.test.js');
+// coach mode: a group of athletes, trust, reputation and the coach's save
+await import('./coach.test.js');

@@ -8,6 +8,7 @@ import { makeField, scoringFor } from './game/fields.js';
 import { quickRace, atlas } from './ui/quick.js';
 import { careerEntry, hasCareer } from './ui/career.js';
 import { managerEntry, hasDynasty } from './ui/manager.js';
+import { coachEntry, hasCoach } from './ui/coach.js';
 import { recordsPage } from './ui/records.js';
 
 const app = {
@@ -50,14 +51,15 @@ function focusSelector(el, root) {
 }
 
 function renderMenu() {
-  const cont = hasCareer() ? { k: 'career', t: 'Continue career', s: 'Pick up where you left off' } : hasDynasty() ? { k: 'manager', t: 'Continue programme', s: 'Back to the team' } : null;
+  const cont = hasCareer() ? { k: 'career', t: 'Continue career', s: 'Pick up where you left off' } : hasDynasty() ? { k: 'manager', t: 'Continue programme', s: 'Back to the team' } : hasCoach() ? { k: 'coach', t: 'Continue coaching', s: 'Back to your runners' } : null;
   $('#menu').innerHTML = `
     ${cont ? `<button class="bib cont" data-go="${cont.k}"><span class="lbl" style="font-size:24px">${cont.t}</span><span class="sub">${cont.s}</span><span class="pins"><i></i><i></i></span></button>` : ''}
     <button class="bib red" data-go="career"><span class="no">1</span><span class="lbl">Career</span><span class="sub">Freshman year to the world championships</span><span class="pins"><i></i><i></i></span></button>
-    <button class="bib" data-go="manager"><span class="no">2</span><span class="lbl">Team manager</span><span class="sub">Lineups, training, recruiting, titles</span><span class="pins"><i></i><i></i></span></button>
-    <button class="bib" data-go="quick"><span class="no">3</span><span class="lbl">Quick race</span><span class="sub">Any course, any field</span><span class="pins"><i></i><i></i></span></button>
-    <button class="bib" data-go="atlas"><span class="no">4</span><span class="lbl">Course atlas</span><span class="sub">${COURSES.length} courses, mapped and profiled</span><span class="pins"><i></i><i></i></span></button>
-    <button class="bib slim" data-go="records"><span class="lbl">Records</span><span class="sub">Course records, top 10s and your PBs</span></button>`;
+    <button class="bib" data-go="coach"><span class="no">2</span><span class="lbl">Coach</span><span class="sub">Your own runners, freshman to pro</span><span class="pins"><i></i><i></i></span></button>
+    <button class="bib" data-go="manager"><span class="no">3</span><span class="lbl">Team manager</span><span class="sub">Lineups, training, recruiting, titles</span><span class="pins"><i></i><i></i></span></button>
+    <button class="bib" data-go="quick"><span class="no">4</span><span class="lbl">Quick race</span><span class="sub">Any course, any field</span><span class="pins"><i></i><i></i></span></button>
+    <button class="bib slim half" data-go="atlas"><span class="lbl">Course atlas</span><span class="sub">${COURSES.length} courses, mapped</span></button>
+    <button class="bib slim half" data-go="records"><span class="lbl">Records</span><span class="sub">Top 10s and PBs</span></button>`;
 }
 $('#menu').addEventListener('click', (e) => {
   const b = e.target.closest('[data-go]'); if (!b) return;
@@ -66,6 +68,7 @@ $('#menu').addEventListener('click', (e) => {
   if (go === 'atlas') atlas(app);
   if (go === 'career') careerEntry(app);
   if (go === 'manager') managerEntry(app);
+  if (go === 'coach') coachEntry(app);
   if (go === 'records') recordsPage(app);
 });
 
@@ -124,10 +127,11 @@ const attract = {
 // hot-reload snapshot of saved games (the host may keep it across reloads)
 try {
   const hot = window.claude?.hot;
-  if (hot?.snapshot) hot.snapshot(() => ({ career: store.get('harrier.career'), dynasty: store.get('harrier.dynasty') }));
+  if (hot?.snapshot) hot.snapshot(() => ({ career: store.get('harrier.career'), dynasty: store.get('harrier.dynasty'), coach: store.get('harrier.coach') }));
   const boot = (data = {}) => {
     if (data.career && !store.get('harrier.career')) store.set('harrier.career', data.career);
     if (data.dynasty && !store.get('harrier.dynasty')) store.set('harrier.dynasty', data.dynasty);
+    if (data.coach && !store.get('harrier.coach')) store.set('harrier.coach', data.coach);
     app.home();
   };
   hot?.ready ? hot.ready(boot) : boot(hot?.data ?? {});

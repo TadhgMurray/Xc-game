@@ -1,0 +1,78 @@
+/* Coach mode: prospect cards, the athlete tabs and card, reputation, race-day plans.
+   Built on style.css, career.css and training.css (panels, meters, plans, the week editor). */
+
+/* ---------- title: two half-width slim bibs (atlas and records) on one row ---------- */
+.bib.slim.half { grid-column: auto; flex-direction: column; align-items: flex-start; gap: 2px; }
+
+/* ---------- prospects ---------- */
+.kc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.kc-card { display: grid; gap: 10px; align-content: start; border: 2px solid var(--line); border-radius: 10px; padding: 16px; background: #fff; }
+.kc-h { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.kc-h .swatch { width: 10px; height: 38px; margin: 0; border-radius: 3px; }
+.kc-h b { display: block; font: 800 24px/1.05 var(--cond); }
+.kc-h small { display: block; color: var(--mute); font-size: 14px; }
+.kc-tags { gap: 6px; }
+.kc-line { font-size: 14px; margin: 0; }
+.kc-traits { margin: 0; padding-left: 1.2em; font-size: 15px; line-height: 1.45; }
+
+/* ---------- reputation ---------- */
+.ch-rep { margin: 0 0 12px; }
+.ch-rep-h { display: flex; justify-content: space-between; align-items: baseline; }
+.ch-rep-h b { font: 800 30px/1 var(--cond); }
+.ch-repbar { position: relative; height: 12px; border-radius: 6px; background: var(--chalk); overflow: hidden; margin: 4px 0 6px; }
+.ch-repbar i { position: absolute; inset: 0 auto 0 0; background: var(--flag); border-radius: 6px; }
+.ch-repbar b { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); opacity: .45; }
+.ch-rep p { margin: 0; font-size: 14px; }
+
+/* ---------- the group ---------- */
+.kc-group { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.kc-group button { appearance: none; width: 100%; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left; border: 2px solid var(--line); border-radius: 8px; background: #fff; padding: 8px 10px; cursor: pointer; font: inherit; color: var(--ink); }
+.kc-group li.on button { border-color: var(--ink); }
+.kc-group .swatch { width: 8px; height: 30px; margin: 0; }
+.kc-group b { display: block; font: 700 18px/1.1 var(--cond); }
+.kc-group small { display: block; color: var(--mute); font-size: 13px; line-height: 1.3; }
+.kc-group em { color: var(--flag); font-style: normal; font-weight: 600; }
+.kc-tr { font: 800 22px/1 var(--cond); font-variant-numeric: tabular-nums; }
+
+.kc-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.kc-tabs button { appearance: none; flex: 1 0 auto; min-width: 7.5em; max-width: 14em; text-align: left; border: 2px solid var(--line); border-radius: 8px; background: #fff; padding: 6px 10px; cursor: pointer; font: inherit; color: var(--ink); }
+.kc-tabs button.on { border-color: var(--ink); background: var(--ink); color: #fff; }
+.kc-tabs b { display: block; font: 700 18px/1.1 var(--cond); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kc-tabs small { display: block; font-size: 12px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- the athlete's card ---------- */
+.kc-ath-h { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; margin-bottom: 8px; }
+.kc-ath-h h3 { overflow-wrap: anywhere; }
+.kc-ovr { width: 64px; height: 64px; font-size: 34px; }
+.kc-trust { font-size: 14px; margin: -4px 0 12px; }
+.kc-meet { border: 2px solid var(--flag); border-radius: 8px; padding: 10px 12px; margin: 8px 0 14px; display: grid; gap: 4px; justify-items: start; }
+.kc-meet.off { border-color: var(--line); background: var(--chalk); }
+.kc-meet .label { margin: 0; }
+.kc-meet h4 { font-size: 26px; font-weight: 800; }
+.kc-meet p { margin: 0; font-size: 15px; }
+.kc-events { margin: 0 0 14px; }
+.kc-events .chip { min-height: 36px; padding: 4px 12px; font-size: 14px; }
+.kc-form { font-size: 15px; margin: 0 0 14px; padding: 8px 12px; border-left: 4px solid var(--mute); background: var(--chalk); border-radius: 4px; }
+.kc-form.good { border-left-color: var(--turf); }
+.kc-form.bad { border-left-color: var(--flag); }
+.kc-run { display: grid; gap: 10px; }
+.kc-run .selline { margin: 0; }
+.kc-skip { min-height: 28px; padding: 2px 8px; font-size: 14px; margin-left: 6px; vertical-align: 1px; }
+
+/* ---------- race day ---------- */
+.kc-plans { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.kc-offers { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.kc-offers .plan { min-height: 0; }
+
+@media (max-width: 560px) {
+  .kc-grid { grid-template-columns: minmax(0, 1fr); }
+  .kc-ath-h h3 { font-size: 28px; }
+  .kc-ovr { width: 52px; height: 52px; font-size: 28px; }
+  .kc-plans { grid-template-columns: minmax(0, 1fr); }
+  .kc-plans .plan { min-height: 0; }
+  .kc-tabs button { min-width: 6.5em; }
+}
+/* phones held sideways: the slim bibs keep their subtitles off like the others */
+@media (max-height: 520px) and (min-width: 561px) {
+  .bib.slim.half { padding: 8px 14px; }
+}

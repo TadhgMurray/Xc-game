@@ -19,7 +19,8 @@ export { recruitScore } from './recruiting.js';
 
 const KEY = 'harrier.career';
 export const loadCareer = () => { const c = store.get(KEY); return c ? migrateCareer(c) : null; };
-export const saveCareer = (c) => store.set(KEY, c);
+// a coached athlete (coach mode) is a career inside the coach's save, which saves it (js/game/coach.js)
+export const saveCareer = (c) => (c?.coached ? false : store.set(KEY, c));
 export const deleteCareer = () => store.del(KEY);
 
 export const ARCHETYPES = {
@@ -47,7 +48,7 @@ export function classLabel(c) {
 }
 
 export function newCareer(o) {
-  const seed = (Math.random() * 1e9) | 0;
+  const seed = o.seed ?? (Math.random() * 1e9) | 0;
   const rng = new RNG(seed);
   const T = TALENT[o.talent];
   const ath = makeAthlete(rng, { sex: o.sex, level: T.lvl, tactic: o.tactic, first: o.first, last: o.last, age: 14 });
@@ -67,6 +68,7 @@ export function newCareer(o) {
     sched: seasonSchedule('hs', o.region, 1),
     results: {}, qual: {}, prs: {}, history: [], trophies: [], log: [], h2h: {},
     rivals: [], formHist: [], news: [],
+    ...(o.coached ? { coached: true } : {}),
   };
   R.ensureRecruit(c);
   c.mates = makeMates(rng, c, 9);
@@ -148,7 +150,9 @@ function makeMates(rng, c, n) {
 export function note(c, text, kind = '') { c.log.unshift({ s: c.season, w: c.sched[c.wi]?.week ?? 0, text, kind }); c.log = c.log.slice(0, 60); }
 
 export const current = (c) => c.sched[c.wi];
-export function meetSkipped(c, e) { return e.type === 'meet' && e.meet.needs && !c.qual[e.meet.needs]; }
+export function meetSkipped(c, e) { return e.type === 'meet' && ((e.meet.needs && !c.qual[e.meet.needs]) || !!c.skip?.[skipKey(c, e)]); }
+// a meet a coach has chosen to skip (coach mode): its week is an ordinary training week
+export const skipKey = (c, e) => `${c.season}:${c.part === 'track' ? c.track?.season || 'outdoor' : 'xc'}:${e.meet.key}`;
 export const program = (c) => (c.tier === 'college' ? programById(c.prog) : null);
 
 export function flat5k(ath) {
@@ -343,7 +347,7 @@ export function bodyMods(c) {
   const p = program(c);
   const mods = p ? trainingMods(p, { redshirt: c.redshirt }) : {};
   const ph = p ? PHIL_NIGGLE[p.phil] || PHIL_NIGGLE.balanced : null;
-  return { mul: (mods.riskMul ?? 1) * B.durability(c.ath), siteMul: ph?.siteMul || {}, rec: ph?.rec || 0, line: ph?.line || null };
+  return { mul: (mods.riskMul ?? 1) * B.durability(c.ath) * (c.fragile ?? 1), siteMul: ph?.siteMul || {}, rec: ph?.rec || 0, line: ph?.line || null };
 }
 
 // Out this week? 'injured', 'resting' (a niggle), or null.
