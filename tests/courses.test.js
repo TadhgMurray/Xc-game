@@ -54,8 +54,8 @@ test('the newer courses: real distances, sources and records', () => {
   assert.equal(D('abbotstown', 'proM'), 10000); assert.equal(D('abbotstown', 'proW'), 8000);
   assert.equal(D('italica', 'proM'), 9550); assert.equal(D('italica', 'proW'), 9550);
   assert.equal(D('elgoibar', 'proM'), 9707); assert.equal(D('elgoibar', 'proW'), 7620);
-  for (const id of ['crystal', 'ganscreek']) assert.ok(courseById(id).source && !courseById(id).source.approx, `${id} is traced`);
-  for (const id of ['lehigh', 'abbotstown', 'italica', 'elgoibar']) assert.ok(courseById(id).source?.approx, `${id} is marked as a hand-laid loop`);
+  for (const id of ['crystal', 'ganscreek', 'lehigh', 'italica', 'elgoibar']) assert.ok(courseById(id).source && !courseById(id).source.approx, `${id} is traced`);
+  for (const id of ['abbotstown']) assert.ok(courseById(id).source?.approx, `${id} is marked as a hand-laid loop`);
   // every real-world mark is on a course and distance the game races
   for (const r of REAL_RECORDS) {
     const c = courseById(r.venue);
@@ -98,4 +98,36 @@ test('the newer courses are calibrated to real winning times', () => {
   near(champWinner('italica', 'proM', null, 88), 27 * 60 + 36, 0.03, 'Itálica men 9.55 km (27:36 in 2026)');
   near(champWinner('elgoibar', 'proM', null, 88), 29 * 60 + 33, 0.03, 'Elgoibar men 9.707 km (29:33 in 2026)');
   near(champWinner('crystal', 'hsB', null, 63), 14 * 60 + 30, 0.04, 'Crystal Springs boys 2.95 mi (about 14:30 for a top state field)');
+});
+
+// The traced Lehigh, Itálica and Elgoibar loops (and the Abbotstown one) turn where their paths
+// do: no bend so tight that the course's edges fold back on themselves or jump from one metre
+// to the next, which would make runners there skip across the screen.
+test('the re-traced courses have no folds or jumps in their plans', () => {
+  for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown']) {
+    const course = courseById(id), div = id === 'lehigh' ? 'colM' : 'proM';
+    const f = makeField(new RNG(3), { divKey: div, nTeams: 5, level: 60 });
+    const P = new Race({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('pro'), seed: 1, weather: false }).plan;
+    let kmax = 0;
+    for (let p = 0; p < P.lap; p++) {
+      kmax = Math.max(kmax, Math.abs(P.K[p]));
+      const q = (p + 1) % P.lap;
+      // the centre line advances a metre at a time
+      const step = Math.hypot(P.X[q] - P.X[p], P.Y[q] - P.Y[p]);
+      assert.ok(step > 0.5 && step < 1.6, `${id} centre line step ${step.toFixed(2)} m at ${p}`);
+      // the edges, squeezed on the inside of a bend as the chase camera does, keep moving forward
+      for (const s of [-1, 1]) {
+        const at = (i) => {
+          let off = s * P.hwL[p];
+          const k = P.K[i];
+          if (off * k < 0) { const lim = 0.75 / Math.abs(k), u = Math.abs(off), knee = lim * 0.5; if (u > knee) off = Math.sign(off) * (knee + (lim - knee) * Math.tanh((u - knee) / (lim - knee))); }
+          return [P.X[i] + P.TY[i] * off, P.Y[i] - P.TX[i] * off];
+        };
+        const a = at(p), b = at(q), dx = b[0] - a[0], dy = b[1] - a[1];
+        assert.ok(Math.hypot(dx, dy) < 2.5, `${id} edge jumps ${Math.hypot(dx, dy).toFixed(2)} m at ${p}`);
+        assert.ok(dx * P.TX[p] + dy * P.TY[p] > -0.01, `${id} edge folds back at ${p}`);
+      }
+    }
+    assert.ok(1 / kmax > 6, `${id} tightest bend ${(1 / kmax).toFixed(1)} m`);
+  }
 });

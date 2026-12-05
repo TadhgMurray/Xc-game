@@ -224,7 +224,7 @@ export function atlas(app, sel = 'vcp') {
       <div class="band"><div class="band-in">
         <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button></div>
         <h2>Course atlas</h2>
-        <p class="lead">${COURSES.length} courses, from New York's Flats to the mills of Lombardy and the banks of the Danube. ${COURSES.filter((k) => k.source && !k.source.approx).length} are traced from OpenStreetMap paths with real terrain heights; the race routes on them are reconstructions. ${COURSES.filter((k) => k.source?.approx).length} more are laid out by hand on the map of the real venue, with real heights. The other ${COURSES.filter((k) => !k.source).length} are drawn from descriptions.</p>
+        <p class="lead">${COURSES.length} courses, from New York's Flats to the mills of Lombardy and the banks of the Danube. ${COURSES.filter((k) => k.source && !k.source.approx).length} are traced from OpenStreetMap paths with real terrain heights; the race routes on them are reconstructions. ${((n) => `${n} more ${n === 1 ? 'is' : 'are'}`)(COURSES.filter((k) => k.source?.approx).length)} laid out by hand on the map of the real venue, with real heights. The other ${COURSES.filter((k) => !k.source).length} are drawn from descriptions.</p>
       </div></div>
       <div class="page"><div class="page-in" style="display:grid;gap:30px">
         <div class="grid2" style="align-items:start">
