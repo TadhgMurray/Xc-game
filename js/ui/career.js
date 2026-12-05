@@ -651,7 +651,7 @@ function summary(app, c) {
 
 // ---------------------------------------------------------------- the track season
 const markT = (t) => fmtTime(t, 2);
-const WHY_TRACK = { injured: 'Injured', resting: 'Rested', redshirt: 'Redshirt', dnq: 'DNQ', notinvited: 'Not invited' };
+const WHY_TRACK = { injured: 'Injured', resting: 'Rested', redshirt: 'Redshirt', dnq: 'DNQ', notinvited: 'Not invited', none: 'Not held' };
 
 // the meet preview's forecast: one line, then the odds of a change
 export const fcText = (fc, course) => (fc ? esc(forecastShort(fc)) : `${course.temp}°C, ${esc(course.weather)}`);
@@ -723,7 +723,7 @@ function eventPicker(app, c, { modal = false, onDone, indoor = T.isIndoorSeason(
   const stdName = (indoor ? { hs: 'state indoor standard', college: 'NCAA Indoor standard', pro: 'national-class mark' } : { hs: 'state standard', college: 'NCAA First Round standard', pro: 'national-class mark' })[c.tier];
   const body = () => `
     <p>Pick your main event, and a second one if you want to double. ${c.tier === 'hs' ? 'High schoolers can double at most meets, but the big invitational and nationals are one event.' : c.tier === 'college' ? 'Doubles are allowed at the opener, conference and the NCAA rounds; the relays meets are one event.' : 'Pros run one event per meet.'}</p>
-    <div class="plan-grid">${outlook.map((o) => { const i = pick.indexOf(o.ev); return `<button class="plan ${i >= 0 ? 'on' : ''}" data-ev="${o.ev}"><b>${esc(eventName(o.ev))}${i === 0 ? ' · main' : i === 1 ? ' · double' : ''}</b><span>Time trial today: ${markT(o.t)}<br>${o.ratio <= 1 ? 'Under' : `${((o.ratio - 1) * 100).toFixed(1)}% off`} the ${stdName} (${markT(o.std)})${o.ev === best ? '<br><b style="font:inherit;color:var(--turf)">Coach\'s pick: your best event</b>' : ''}</span></button>`; }).join('')}</div>
+    <div class="plan-grid">${outlook.map((o) => { const i = pick.indexOf(o.ev); return `<button class="plan ${i >= 0 ? 'on' : ''}" data-ev="${o.ev}"><b>${esc(eventName(o.ev))}${i === 0 ? ' · main' : i === 1 ? ' · double' : ''}</b><span>Time trial today: ${markT(o.t)}<br>${o.ratio <= 1 ? 'Under' : `${((o.ratio - 1) * 100).toFixed(1)}% off`} the ${stdName} (${markT(o.std)})${o.ev === best ? '<br><b style="font:inherit;color:var(--turf)">Coach\'s pick: your best event</b>' : ''}${T.eventNote(c, o.ev) ? `<br><small>${esc(T.eventNote(c, o.ev))}</small>` : ''}</span></button>`; }).join('')}</div>
     <p class="muted" style="font-size:14px">Tap a chosen event to drop it; the first one you pick is your main event. Time trials are run alone on a calm day: races are faster, with a pack to sit in and race-day form.</p>`;
   const done = () => { if (!modal) (indoor ? T.startIndoor : T.startTrack)(c, pick); else { T.setEvents(c, pick); K.saveCareer(c); } onDone?.(); };
   if (modal) {

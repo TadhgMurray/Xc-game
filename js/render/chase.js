@@ -13,6 +13,7 @@ import { placeLandmarks } from './landmarks.js';
 import { ADS, standAt, standKind, trackProps, makeChasePatterns, drawMast, drawBoard, boardInfo } from './stadium.js';
 import { drawRunnerBack, drawSpectatorFront, kitFor, fallAmount } from './runner.js';
 import { ovalOf, bankLift } from '../data/oval.js';
+import { chaseGround, chaseItems, chaseBarrier, standPush, runnerShift, jumpPose, hurdleAmount } from './steeple.js';
 
 const TAU = Math.PI * 2;
 const EX = 1.8; // vertical exaggeration
@@ -195,7 +196,7 @@ export class ChaseView {
     if (!f) return null;
     const cs = f.s - BACK;
     const hwF = this.hw(f.s);
-    const latT = clamp((f.vl ?? f.l) - hwF, -hwF, hwF);
+    const latT = clamp((f.vl ?? f.l) - hwF, -hwF, hwF) + (race.steeple ? runnerShift(race, f.s, false) : 0);
     const jump = this.lastF !== f || this.cs == null || Math.abs(cs - this.cs) > 40;
     this.lastF = f; this.cs = cs;
     // smoothing runs in race time, so the camera keeps up at 8x or 32x just as it does at 1x
@@ -380,10 +381,11 @@ export class ChaseView {
       }
       if (trk) {
         // the outer apron, then grandstands along the outside where the venue has them
-        this.poly(ctx, [edge(a, a.hw, 0.01), edge(b, b.hw, 0.01), edge(b, b.hw + 3, 0.01), edge(a, a.hw + 3, 0.01)], fog(shade(sc.course.surface, -0.08), d));
+        const pA = race.steeple ? standPush(this, a.s) : 0, pB = race.steeple ? standPush(this, b.s) : 0; // room for an outside water jump
+        this.poly(ctx, [edge(a, a.hw, 0.01), edge(b, b.hw, 0.01), edge(b, b.hw + 3 + pB, 0.01), edge(a, a.hw + 3 + pA, 0.01)], fog(shade(sc.course.surface, -0.08), d));
         const lp = this.lapPos(a.s), st = standAt(sc.course, lp), kind = standKind(st), o0 = a.hw + 3.5;
         // a strip between two (offset, height) lines along this segment
-        const quad = (o1, h1, o2, h2, col) => this.poly(ctx, [edge(a, o1, h1), edge(b, o1, h1), edge(b, o2, h2), edge(a, o2, h2)], col);
+        const quad = (o1, h1, o2, h2, col) => this.poly(ctx, [edge(a, o1 + pA, h1), edge(b, o1 + pB, h1), edge(b, o2 + pB, h2), edge(a, o2 + pA, h2)], col);
         const haze = (o1, h1, o2, h2) => { if (d > 60) quad(o1, h1, o2, h2, rgba(th.sky[1], clamp((d - 60) / 400, 0, 0.6))); };
         if (!this.crowdFill) {
           this.crowdFill = ctx.createPattern(this.crowdPat, 'repeat');
@@ -489,6 +491,7 @@ export class ChaseView {
             ctx.strokeStyle = fog(k === 0 ? '#ffffff' : '#f1eee8', d); ctx.lineWidth = Math.max(0.7, (k === 0 ? 0.1 : 0.05) * p1.k);
             ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
           }
+          if (race.steeple) chaseGround(this, ctx, a, b, d, edge, fog); // the water jump and its path
           return;
         }
         // tape along both edges, or railings on a bridge
@@ -582,6 +585,7 @@ export class ChaseView {
       if (x.type === 'hay') { if (x.at + 0.3 > cs + 0.8 && x.at < sMax) items.push({ s: x.at + 0.3, clipS: x.at - 0.3, k: 'hay', f: x }); continue; }
       if (x.at > cs && x.at < sMax) items.push({ s: x.at, k: x.type, f: x });
     }
+    if (race.steeple) items.push(...chaseItems(this, cs, sMax));
     if (D > cs && D < sMax) items.push({ s: D, k: 'finish' });
     for (const r of race.runners) { r._sx = null; if (r.s > cs + 0.8 && r.s < sMax) items.push({ s: r.s, k: 'runner', r }); }
     for (const r of race.figures || []) if (r.s > cs + 0.8 && r.s < sMax) items.push({ s: r.s, k: 'runner', r }); // relays: runners in the exchange zone
@@ -589,7 +593,7 @@ export class ChaseView {
     // where the runner we follow sits on screen: anyone between them and the lens who
     // covers them fades out
     {
-      const fa = this.at(f.s), hwF = this.hw(f.s), [fx, fy] = this.side(fa, clamp((f.vl ?? f.l) - hwF, -hwF, hwF));
+      const fa = this.at(f.s), hwF = this.hw(f.s), [fx, fy] = this.side(fa, clamp((f.vl ?? f.l) - hwF, -hwF, hwF) + (race.steeple ? runnerShift(race, f.s, false) : 0));
       const fp = this.proj(fx, fy, this.z(f.s));
       this.focusP = fp ? { x: fp.x, y: fp.y, k: fp.k, d: fp.d } : null;
     }
@@ -762,7 +766,7 @@ export class ChaseView {
     switch (it.k) {
       case 'mast': case 'board': {
         // floodlight masts and the scoreboard stand behind the stands (or the fence)
-        const st = standAt(sc.course, it.p), back = hw + 3.5 + (st ? st[2] + 3 : 6), top = st ? st[3] + (standKind(st) === 'grand' ? 6 : 2) : 2.5;
+        const st = standAt(sc.course, it.p), back = hw + 3.5 + (st ? st[2] + 3 : 6) + (sc.race.steeple ? standPush(this, it.s) : 0), top = st ? st[3] + (standKind(st) === 'grand' ? 6 : 2) : 2.5;
         const p = pt(back); if (!p || p.k < 0.05) return;
         const haze = sc.theme.sky[1], fd = clamp(p.d / 500, 0, 0.55);
         if (it.k === 'mast') { drawMast(ctx, p.x, p.y, Math.max(top + 14, 32) * p.k, mix('#6b737c', haze, fd), mix('#f6f3df', haze, fd * 0.5)); return; }
@@ -830,6 +834,7 @@ export class ChaseView {
         return;
       }
       case 'hay': return this.hay(ctx, it.f.at, fog);
+      case 'steeple': return chaseBarrier(this, ctx, it, fog);
       case 'mill': return this.mill(ctx, it.f, fog);
       case 'finish': {
         if (sc.course.track) return this.trackFinish(ctx, it.s, fog);
@@ -845,9 +850,11 @@ export class ChaseView {
       }
       case 'runner': {
         const r = it.r, rhw = this.hw(r.s);
-        const off = clamp((r.vl ?? r.l) - rhw, -rhw, rhw);
+        const off = clamp((r.vl ?? r.l) - rhw, -rhw, rhw) + (sc.race.steeple ? runnerShift(sc.race, r.s, false) : 0);
         let hop = 0;
         for (const hb of sc.hays) { const d = r.s - (hb.at - 1.2); if (d > 0 && d < 2.4) hop = Math.sin((d / 2.4) * Math.PI) * 0.5; }
+        const jp = sc.race.steeple ? jumpPose(sc.race, r) : null; // a barrier, or the water jump
+        if (jp) hop = Math.max(-0.15, jp.h);
         const p = pt(off, hop); if (!p) return;
         const walk = r.done && r.v < 2.6;
         const cad = walk ? 0.9 : 0.55 + r.v * 0.18;
@@ -877,7 +884,7 @@ export class ChaseView {
           }
           ctx.globalAlpha = 1;
         }
-        const opts = { gloves: sc.cold, bonk: r.bonk && !r.done, bib: r.isPlayer, baton: r.baton };
+        const opts = { gloves: sc.cold, bonk: r.bonk && !r.done, bib: r.isPlayer, baton: r.baton, hurdle: hurdleAmount(jp) };
         const down = fallAmount(r, sc.race.t);
         ctx.save();
         if (down) { ctx.translate(p.x, p.y); ctx.rotate(r.fall.side * down * 0.35); ctx.scale(1 + down * 0.15, 1 - down * 0.7); ctx.translate(-p.x, -p.y); }

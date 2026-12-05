@@ -7,6 +7,7 @@ import { drawProfile, drawMap } from '../render/overview.js';
 import { shortName, fullName } from '../sim/athlete.js';
 import { showResults, distLabel } from './results.js';
 import { courseRating, courseParts, conditions, raceDay, dayParts, secText } from '../sim/rating.js';
+import { steepleCue, realAt } from '../sim/trackEvents.js';
 import { sound } from '../audio.js';
 import { forecastLines, forecastShort } from '../sim/weather.js';
 
@@ -374,7 +375,7 @@ export function runRace(app, opts) {
       const N = race.splitAt.length, done = race.splitAt.filter((x) => x <= s + 0.01).length, left = N - done;
       el.sec.textContent = focus.done ? 'Finished' : left <= 1 ? 'Bell lap' : `Lap ${done + 1} of ${N}`;
       const sp = focus.splits, last = sp.length ? sp[sp.length - 1] - (sp.length > 1 ? sp[sp.length - 2] : 0) : null;
-      const part = sp.length === 1 && race.splitAt[0] < (race.course.lap || 400) - 1 ? `first ${Math.round(race.splitAt[0])} m` : 'last lap';
+      const part = sp.length === 1 && race.splitAt[0] < (race.course.lap || 400) - 1 ? `first ${Math.round(realAt(race, race.splitAt[0]))} m` : 'last lap';
       el.next.textContent = fin || `${sec.name}${last != null ? ` · ${part} ${last.toFixed(1)}` : ''}`;
       el.rem.textContent = focus.done ? '0' : String(left);
       // relays: the leg, who has the baton and the team's splits
@@ -389,7 +390,7 @@ export function runRace(app, opts) {
     el.clock.textContent = fmtTime(race.t, 0);
     const pf = state.spectating && P ? P : focus; // once you're home, the big number is yours
     el.place.textContent = pf.done ? pf.place : pf.curPlace;
-    const pace = (v) => (race.course.track ? `${((race.course.lap || 400) / Math.max(0.5, v)).toFixed(1)} /lap` : fmtPace(v, unit));
+    const pace = (v) => (race.course.track ? `${((race.lapReal || race.course.lap || 400) / Math.max(0.5, v)).toFixed(1)} /lap` : fmtPace(v, unit));
     el.pace.textContent = focus.done ? `${shortName(focus.ath)} · ${fmtTime(focus.time)}` : `${focus.isPlayer ? 'Pace' : shortName(focus.ath)} ${pace(focus.v)}`;
     const ch = el.console.offsetHeight;
     if (ch !== state.ch) { state.ch = ch; document.documentElement.style.setProperty('--console-h', ch + 'px'); }
@@ -445,6 +446,7 @@ export function runRace(app, opts) {
       if (assist !== 'none' && P.vEq > cs * 1.002) { const sec = P.w / (P.vEq - cs), m = Math.round(sec * P.v), left = race.legEnd(P) - P.s; st.push(m >= left ? `<span>Reserve lasts to the ${race.relay && P.relay?.k < race.relay.legs.length - 1 ? 'exchange' : 'finish'}</span>` : `<span class="${sec < 40 ? 'warn' : ''}">Reserve empty in ${m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m'} at this effort</span>`); }
       else if (g < 0.98 && !P.bonk) st.push('<span>Below threshold: reserve refilling</span>');
       { const h = hillAhead(race.track, P.s); if (h) st.unshift(`<span class="${h.up ? 'hill' : 'hill down'}">${h.text}</span>`); }
+      { const j = steepleCue(race, P, assist); if (j) st.unshift(`<span class="${j.cls}">${esc(j.text)}</span>`); } // steeplechase: the next barrier
       if (P.draft) st.push('<span>Drafting: 3% easier</span>');
       if (P.blocked) st.push('<span class="warn">Boxed in: move left or right</span>');
       if (P.bonk) st.push('<span class="warn">Blown up: ease off until your reserve comes back</span>');

@@ -185,6 +185,7 @@ table.res td.pl { font: 800 18px/1 var(--cond); width: 44px; }
 .status span.hill { background: #6b4a2b; color: #fff; }
 .status span.hill.down { background: #2f5d6b; }
 .status span.warn { background: var(--flag); }
+.status span.jump { background: #1f4d63; }
 .prof-box { display: grid; gap: 4px; align-content: center; }
 .prof-box .lbl { font: 600 14px/1.1 var(--text); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .prof-box .lbl > span:first-child { opacity: .85; }

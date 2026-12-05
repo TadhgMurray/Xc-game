@@ -37,7 +37,7 @@ export function rateHistory(history, sex) {
     try {
       const course = courseById(h.course) || (h.track ? courseById('drake') : null);
       if (!course) continue;
-      const rt = rate(h.time, { course, D: h.dist, sex: sex === 'F' ? 'F' : 'M', day: usualDay(course) });
+      const rt = rate(h.time, { course, D: h.dist, ev: h.event, sex: sex === 'F' ? 'F' : 'M', day: usualDay(course) });
       if (rt) { h.rating = compact(rt, true); n++; }
     } catch (e) { console.warn('rating history', e); }
   }

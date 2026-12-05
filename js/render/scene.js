@@ -8,6 +8,7 @@ import { GRADE, lightSprite, lightClouds, soften, groundTile, lightLeak, realTre
 import { computePose, drawRunnerFigure, drawSpectator, kitFor, roundRect, fallAmount } from './runner.js';
 import { shortName } from '../sim/athlete.js';
 import { ChaseView } from './chase.js';
+import { sideGround, sideItems, runnerShift, jumpPose, jumpLegs, splashFx } from './steeple.js';
 import { placeLandmarks } from './landmarks.js';
 import { standAt, standKind, across, trackProps, makeStandTile, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
 import { ovalOf, bankLift, bendAmount } from '../data/oval.js';
@@ -1048,6 +1049,7 @@ export class Scene {
         ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x1, y1 - hh); ctx.lineTo(x0, y0 - hh); ctx.closePath(); ctx.fill();
         ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x0 + (x1 - x0) * 0.2, (y0 + y1) / 2 - hh * 0.6, (x1 - x0) * 0.5, hh * 0.2);
       }
+      if (this.race.steeple) sideGround(this, ctx, s0, s1); // the water jump and the path to it
     }
     // detail: mud ruts and puddles, leaf litter, chalk lines
     for (let m = a; m < b; m++) {
@@ -1298,7 +1300,7 @@ export class Scene {
     const vis = race.runners.concat(race.figures || []).filter((r) => r.s > s0 - 2 && r.s < s1 + 2); // relays: + runners waiting in the exchange zone
     // depth from the near tape. Runners run left to right across the screen, so their
     // left-hand side is the far side: lane 0 (the left tape) is drawn at the back.
-    for (const r of vis) r.dep = Math.max(0, tr.widthAt(r.s) - r.vl);
+    for (const r of vis) r.dep = Math.max(0, tr.widthAt(r.s) - r.vl) - (race.steeple ? runnerShift(race, r.s, true) : 0); // off to the water jump
     vis.sort((a, b) => b.dep - a.dep);
     const shadowA = this.course.weather === 'clear' ? 0.26 : 0.12;
     const gloves = this.cold;
@@ -1310,9 +1312,11 @@ export class Scene {
       const w = tr.widthAt(f.at);
       for (let l = w - 1.1, i = 0; l > -0.5; l -= 1.22, i++) bales.push({ s: f.at + (H1(i, 152 + f.at) - 0.5) * 0.25, dep: l, k: Math.round(l * 7 + f.at) });
     }
+    if (race.steeple) bales.push(...sideItems(this, s0, s1)); // steeplechase barriers, sorted the same way
     bales.sort((a, b) => b.dep - a.dep);
     let bi = 0;
     const bale = (b) => {
+      if (b.draw) return b.draw(ctx);
       const sc = this.depthScale(this.vd(b.s, b.dep)) * ppm, x0 = this.sx(b.s - 0.3), x1 = this.sx(b.s + 0.3), y = this.ly(b.s, b.dep), hh = 0.45 * sc;
       const yB = this.ly(b.s, b.dep + 0.95); // the far end of the bale
       ctx.fillStyle = 'rgba(30,25,10,0.28)'; // shadow on the ground, thrown away from the sun
@@ -1341,6 +1345,8 @@ export class Scene {
       const lean = walk ? 0.03 : 0.12 + clamp(g * 2.6, -0.12, 0.34) + (intensity > 1.2 ? 0.05 : 0) - (r.bonk ? 0.05 : 0);
       let hop = 0;
       for (const hb of this.hays) { const d = r.s - (hb.at - 1.2); if (d > 0 && d < 2.4) hop = Math.sin((d / 2.4) * Math.PI) * 0.5; }
+      const jp = race.steeple ? jumpPose(race, r) : null; // over a barrier, or into the water
+      if (jp) { hop = jp.h; splashFx(this, r, jp); }
       // shadow
       ctx.fillStyle = `rgba(15,20,10,${shadowA})`;
       ctx.beginPath(); ctx.ellipse(x - this.sunDir * 0.35 * kpx, y, 0.42 * kpx, 0.09 * kpx, 0, 0, TAU); ctx.fill();
@@ -1348,7 +1354,7 @@ export class Scene {
         ctx.strokeStyle = r.isPlayer ? '#e2231a' : 'rgba(255,255,255,0.85)'; ctx.lineWidth = Math.max(1.5, kpx * 0.05);
         ctx.beginPath(); ctx.ellipse(x, y, 0.5 * kpx, 0.13 * kpx, 0, 0, TAU); ctx.stroke();
       }
-      const pose = computePose(r.phase, { height: r.ath.look.height, gait: r.ath.look.gait, arm: r.ath.look.arm, intensity, lean, bonk: r.bonk && !r.done, walk });
+      const pose = jumpLegs(computePose(r.phase, { height: r.ath.look.height, gait: r.ath.look.gait, arm: r.ath.look.arm, intensity, lean, bonk: r.bonk && !r.done, walk }), jp);
       const down = fallAmount(r, race.t);
       ctx.save();
       ctx.translate(x + down * 0.35 * kpx, y - hop * kpx);

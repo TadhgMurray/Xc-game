@@ -84,7 +84,7 @@ test('indoor: a race on 200 m laps', () => {
   const m = new Race({ course, divKey: 'proM', distance: MILE, entrants: f.entrants, teams: f.teams, scoring: scoringFor('pro'), raceDay: true, seed: 4 });
   assert.equal(m.splitAt.length, 8);
   assert.ok(Math.abs(m.splitAt[0] - 209) < 1e-6);
-  assert.equal(eventName(MILE), 'Mile'); assert.equal(eventName(TWO_MILE), 'Two mile');
+  assert.equal(eventName(MILE), 'Mile'); assert.equal(eventName(TWO_MILE), '2 mile');
 });
 
 test('indoor: believable times; banked tracks are a little slower than outdoors, flat and high ones slower still', () => {

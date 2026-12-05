@@ -124,3 +124,5 @@ await import('./indoor.test.js');
 // course data and calibration of the newer courses; race-day weather
 await import('./courses.test.js');
 await import('./weather.test.js');
+// track events: the 800 in lanes, the mile, the steeplechase
+await import('./events.test.js');

@@ -4,6 +4,7 @@
 // every race finishes in the same chute.
 
 import { INDOOR_TRACKS, INDOOR_NAMES } from './indoor.js';
+import { EVENTS } from './events.js';
 
 export const TERRAIN = {
   grass: { label: 'Grass', cost: 1.0, mudBase: 0.35 },
@@ -335,10 +336,13 @@ const OVAL = ovalMap();
 const trackSections = (lane) => [[0, 115.6, 'Turn one', 'track', lane], [115.6, 200, 'Back straight', 'track', lane], [200, 315.6, 'Turn two', 'track', lane], [315.6, 400, 'Home straight', 'track', lane]];
 
 // Track events: which distances each division races, and the track field size.
+// (Event codes are in events.js: 1609 is the mile, 3219 the two mile, 2001 and 3001 the
+// 2000 m and 3000 m steeplechases.) High schoolers race the mile, two mile, 5000 and
+// 2000 m steeple at nationals; the 800 and the steeple are run at every level above.
 export const TRACK_EVENTS = {
-  hs: [1600, 3200],
-  college: [1500, 5000, 10000],
-  pro: [1500, 5000, 10000],
+  hs: [800, 1600, 3200, 1609, 3219, 5000, 2001],
+  college: [800, 1500, 3001, 5000, 10000],
+  pro: [800, 1500, 1609, 3000, 3001, 5000, 10000],
 };
 // A cross country distance as people say it: 5K, 8K, 10K, 2.5 mi at Van Cortlandt, 10.24 km at Aarhus
 export function xcDist(D) {
@@ -347,7 +351,7 @@ export function xcDist(D) {
   if (Math.abs(mi - r) < 0.001) return `${r} mi`;
   return `${(D / 1000).toFixed(2)} km`;
 }
-export const eventName = (d) => ({ 1500: '1500 m', 1600: '1600 m', 3000: '3000 m', 3200: '3200 m', 5000: '5000 m', 10000: '10,000 m' }[d] || INDOOR_NAMES[d] || `${d} m`);
+export const eventName = (d) => EVENTS[d]?.name || INDOOR_NAMES[d] || `${d} m`;
 
 // The stadiums. stands: [p0, p1, depth, height, kind] in lap metres (0 is the finish, at the
 // end of the home straight, 315.6–400; turn one 0–115.6, back straight 115.6–200, turn two

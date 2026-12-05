@@ -165,3 +165,18 @@ test('ratings: the records book keeps an all-time list by rating, and old books 
   assert.equal(Rec.ratedList('hsB', b)[0].n, 'Old Timer');
   localStorage.removeItem('harrier.records');
 });
+
+test('ratings: a steeplechase and an 800 rate against the flat events fairly', () => {
+  // the same ability: a steeple about 6.9% (men) / 5.8% (women) slower than a flat 3000
+  for (const [sex, k] of [['M', 1.069], ['F', 1.058]]) {
+    const flat = RT.rate(480, { course: 'hayward', D: 3000, sex }), sc = RT.rate(480 * k, { course: 'hayward', D: 3001, sex });
+    assert.ok(Math.abs(flat.pts - sc.pts) <= 2, `${sex}: ${flat.pts} vs ${sc.pts}`);
+    assert.equal(sc.ev, 3001);
+    assert.match(RT.flatText(sc), /steeplechase/);
+  }
+  // a career entry stores the steeple as 3000 m run with event 3001: rated as a steeple
+  assert.equal(RT.rate(513, { course: 'hayward', D: 3000, ev: 3001 }).ev, 3001);
+  // an 800 isn't rated as if run at even effort
+  const a = RT.rate(106, { course: 'hayward', D: 800 }), b = RT.rate(106 / 1.085, { course: 'hayward', D: 800, ev: 0 });
+  assert.ok(Math.abs(a.pts - b.pts) <= 2);
+});

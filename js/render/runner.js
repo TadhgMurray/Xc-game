@@ -480,6 +480,13 @@ export function drawRunnerBack(ctx, x, y, s, phase, look, kit, o = {}) {
     }
   };
   const gL = geo(-1, lift(sn)), gR = geo(1, lift(-sn));
+  if (o.hurdle) {
+    // over a steeplechase barrier: the lead leg reaches away from us, the trail leg's knee
+    // comes round and out to the side with the foot tucked up behind it
+    const b = o.hurdle;
+    Object.assign(gL, geo(-1, gL.L + (0.85 - gL.L) * b));
+    gR.kx += 0.22 * b; gR.kneeY -= 0.26 * b; gR.fx += 0.3 * b; gR.fy = gR.fy + (gR.kneeY + 0.06 - gR.fy) * b; gR.L = Math.max(gR.L, 0.4 * b);
+  }
   const up = gL.L > gR.L ? gL : gR, down = up === gL ? gR : gL;
   thigh(down); lower(down); thigh(up);
   if (up.L < 0.3) lower(up);

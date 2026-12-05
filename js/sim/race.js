@@ -9,6 +9,7 @@ import { physiology, dayFormRoll, shortName } from './athlete.js';
 import { buildPlan } from './plan.js';
 import { ovalOf, turnCost, altitudeCS, altitudeReserve } from '../data/oval.js';
 import { LiveWeather, makeForecast } from './weather.js';
+import { eventPlan, setupEvent, steepleStep, laneGrid, laneStep, pace800, eventPhysiology, introLine, steepleCommentary, realAt } from './trackEvents.js';
 
 export function gradeFactor(g, upK, downK) {
   if (g >= 0) return 1 + g * upK;
@@ -162,7 +163,7 @@ export class Track {
   // right: less on the inside of a bend, more on the outside
   // (Damped and capped: on a wide field nobody runs the very edge, and the tapes are set
   // so a tight line is worth seconds, not minutes.)
-  lineFactor(s, off) { return clamp(1 + this.curv[this.idx(s)] * clamp(off, -8, 8) * 0.6, 0.88, 1.12); }
+  lineFactor(s, off) { if (this.detour?.[this.idx(s)]) return this.detour[this.idx(s)]; return clamp(1 + this.curv[this.idx(s)] * clamp(off, -8, 8) * 0.6, 0.88, 1.12); }
   sectionAt(s) {
     for (const x of this.sections) if (s >= x.start && s < x.end) return x;
     return this.sections[this.sections.length - 1];
@@ -260,7 +261,8 @@ export class Race {
     this.scoring = scoring || { scorers: 5, max: 7 };
     this.rng = new RNG(seed);
     const n = entrants.length;
-    this.track = new Track(course, distance, { startWidth: course.track ? course.s[0][4] : clamp(16 + n * 0.32, 24, 90) }); // a track start is a waterfall across the lanes
+    const evPlan = eventPlan(course, distance, { relay: !!cfg.relay }); // the 800's lanes, the mile's fraction, the steeple
+    this.track = new Track(course, evPlan ? evPlan.D : distance, { startWidth: course.track ? course.s[0][4] : clamp(16 + n * 0.32, 24, 90) }); // a track start is a waterfall across the lanes
     this.D = this.track.D;
     // where the course goes on the ground: bends make the inside line shorter
     this.plan = buildPlan(course, this.track);
@@ -268,6 +270,7 @@ export class Race {
     // race-day wind: the venue's usual strength, varied, from any direction
     this.wind = cfg.wind || (course.indoor ? { speed: 0, to: 0 } : null) || { speed: (VENUE_WIND[course.id] ?? 2) * this.rng.range(0.4, 1.35), to: this.rng.range(0, Math.PI * 2) };
     this.track.setWind(this.plan, this.wind);
+    if (evPlan) setupEvent(this, evPlan);
     // race-day weather that can change during the race (cross country only). cfg.forecast: a
     // forecast made earlier (the career meet preview); cfg.weather === false keeps it fixed.
     // It rolls from its own stream, so the rest of the race's randomness is unchanged.
@@ -298,7 +301,7 @@ export class Race {
     this.kmPlaces = {};
     this.placeStamp = 0;
     this.gridStart();
-    this.log(course.track ? `${course.name}. ${this.div.label}, ${eventName(this.D)}, ${((q) => `${Math.floor(q)}${['', '¼', '½', '¾'][Math.round((q % 1) * 4) % 4]}`)(this.D / course.lap)} laps. ${n} starters.` : `${course.name}. ${this.div.label}, ${xcDist(this.D)}. ${n} starters.`, 'info');
+    this.log(introLine(this) || (course.track ? `${course.name}. ${this.div.label}, ${eventName(this.D)}, ${((q) => `${Math.floor(q)}${['', '¼', '½', '¾'][Math.round((q % 1) * 4) % 4]}`)(this.D / course.lap)} laps. ${n} starters.` : `${course.name}. ${this.div.label}, ${xcDist(this.D)}. ${n} starters.`), 'info');
   }
 
   makeRunner(e, i) {
@@ -308,6 +311,7 @@ export class Race {
     // (calibrated so 1500 m winners land near real times; high schoolers are unchanged)
     if (this.course.track) ph.dprime *= clamp(1 - (ath.a.end - 62) * 0.005, 0.85, 1);
     if (this.course.alt) { ph.cs *= altitudeCS(this.course.alt); ph.dprime *= altitudeReserve(this.course.alt); } // thin air: less aerobic power at altitude
+    if (this.evt) eventPhysiology(this, ph, ath);
     const isPlayer = this.playerIds.has(ath.id);
     return {
       ath, teamId: e.teamId, team: this.teams[e.teamId], ph, idx: i,
@@ -326,6 +330,7 @@ export class Race {
   }
 
   gridStart() {
+    if (this.lanes && laneGrid(this)) return; // the 800: a one-bend stagger
     // team boxes across the start line, rows staggered behind
     const groups = {};
     for (const r of this.runners) (groups[r.teamId] ||= []).push(r);
@@ -430,6 +435,7 @@ export class Race {
       if (g > 0.03 && ph.hill > 62 && r.w > ph.dprime * (0.3 + 0.4 * (r.s / this.D))) tgt *= 1 + (ph.hill - 62) * 0.0012; // only with reserve to spare
       if (r.order && this.t < r.order.until) tgt *= r.order.type === 'push' ? 1.04 : r.order.type === 'settle' ? 0.965 : 1;
     }
+    if (this.ev === 800) tgt = pace800(this, r, tgt);
     r.noise = clamp(r.noise * 0.9 + this.rng.normal(0, ph.noise * 0.35), -ph.noise, ph.noise);
     r.target = tgt * (1 + r.noise);
   }
@@ -470,13 +476,19 @@ export class Race {
     return f > 0.65 ? { label: 'Looks easy', k: 'good' } : f > 0.35 ? { label: 'Working', k: '' } : { label: 'Hurting', k: 'bad' };
   }
 
+  // the effort dial is a % of critical speed; in an 800, which is all above it, a % of the
+  // even pace for the race from a full tank (as on a relay's 800 leg)
+  effortRef(r) {
+    if (this.ev !== 800) return this.csNow(r);
+    return (r.ref800 ||= Math.min(r.ph.vmax, r.ph.cs / Math.max(0.02, 1 - r.ph.dprime / Math.max(1, this.track.E[this.track.idx(this.D)]))));
+  }
   playerTarget(r) {
-    const c = r.ctrl, cs = this.csNow(r);
+    const c = r.ctrl, cs = this.csNow(r), ref = this.effortRef(r);
     if (!c.touched) {
-      if (r.s < 150) return cs * r.ph.startBoost;
+      if (r.s < 150) return this.ev === 800 ? pace800(this, r, cs) : cs * r.ph.startBoost;
       c.touched = true;
       // a sensible, slightly safe default: getting the most out of the race is up to you
-      c.effort = clamp(Math.round((this.sustainable(r) / cs) * 0.975 * 200) / 200, 0.8, 1.25);
+      c.effort = clamp(Math.round((this.sustainable(r) / ref) * 0.975 * 200) / 200, 0.8, 1.25);
     }
     if (c.surge) return r.ph.vmax;
     if (c.auto) { this.decide(r); return r.target; }
@@ -484,7 +496,7 @@ export class Race {
       const ahead = this.groupAhead(r, 12);
       if (ahead) return Math.min(r.ph.vmax, ahead.v * this.track.cost(r.s, r.ph) * 1.008);
     }
-    return cs * c.effort;
+    return ref * c.effort;
   }
 
   groupAhead(r, within) {
@@ -649,6 +661,8 @@ export class Race {
           if (r.s - r.dipAt > 1.6) v *= 0.86;
         }
       }
+      if (this.lanes) laneStep(this, r);
+      if (this.steeple) v = steepleStep(this, r, v, dt); // barriers and the water jump
       // advance
       const prev = r.s;
       r.s += (v * dt) / tr.lineFactor(r.s, r.l - w / 2); // the inside of a bend is shorter
@@ -667,7 +681,7 @@ export class Race {
         // the torso decides it: time when chest (feet plus lean) reaches the line
         r.done = true;
         const a0 = prev + leanPrev, a1 = r.s + (r.lean || 0);
-        r.time = this.t + clamp((D - a0) / Math.max(0.01, a1 - a0), 0, 1) * dt;
+        r.time = this.t + clamp((D - a0) / Math.max(0.01, a1 - a0), 0, 1) * dt + (this.extraD || 0) / Math.max(1, v); // the mile's last 0.344 m
         r.finL = r.l;
         if (r.dive) r.fall = { t0: r.time, dur: 2.6, side: this.rng.next() < 0.5 ? -1 : 1 };
         r.s = D + 0.01;
@@ -706,17 +720,20 @@ export class Race {
     } else r.passT = 0.4;
   }
 
-  fallDown(r) {
+  fallDown(r, why = null) {
     const hard = this.rng.next();
     r.fall = { t0: this.t, dur: 1.6 + hard * 2.2, side: this.rng.next() < 0.5 ? -1 : 1 };
     r.fallT0 = this.t;
     r.falls = (r.falls || 0) + 1;
-    (r.fallAt ||= []).push(Math.round(r.s));
+    (r.fallAt ||= []).push(Math.round(realAt(this, r.s)));
     if (hard > 0.88) r.hurt = (r.hurt || 0) + 1; // a bad one: a twisted ankle, a spiked shin
     r.w = Math.max(0, r.w - r.ph.dprime * 0.04); // the scramble to get back costs something
     r.lv = 0; r.lt = r.l;
     const where = this.track.sectionAt(Math.max(0, r.s)).name;
-    if (r.isPlayer) this.log(`You're down${r.s < 300 ? ' in the start scrum' : ''}! Tangled up on ${where}.`, 'player', r);
+    if (why) { // a steeplechase barrier or the water jump
+      if (r.isPlayer) this.log(why === 'water' ? `You're down in the water jump! Up, and back after them.` : `You clipped the barrier and went down!`, 'player', r);
+      else if (r.curPlace <= 12 || (this.player && !this.player.done && Math.abs(r.s - this.player.s) < 30)) this.log(why === 'water' ? `${shortName(r.ath)} goes down in the water jump!` : `${shortName(r.ath)} clips the barrier and goes down!`, 'move', r);
+    } else if (r.isPlayer) this.log(`You're down${r.s < 300 ? ' in the start scrum' : ''}! Tangled up on ${where}.`, 'player', r);
     else if (r.curPlace <= 12 || (this.player && !this.player.done && Math.abs(r.s - this.player.s) < 30)) this.log(`${shortName(r.ath)} goes down on ${where}!`, 'move', r);
   }
 
@@ -819,7 +836,7 @@ export class Race {
     if (trk && !this.bellRung && L.s >= this.D - this.course.lap * 0.95) { this.bellRung = true; this.log(`The bell: one lap to go, ${shortName(L.ath)} leads.`, 'split', L); }
     if (this.nextSplit < this.splitAt.length && L.s >= this.splitAt[this.nextSplit] && this.splitAt[this.nextSplit] < this.D) {
       // a 1500 or 5000 starts part-way round, so its splits are called by distance, not lap number
-      const k = this.nextSplit + 1, nLaps = this.splitAt.length, at = Math.round(this.splitAt[this.nextSplit]), partial = Math.abs(this.splitAt[0] - (trk ? this.course.lap : 1000)) > 1;
+      const k = this.nextSplit + 1, nLaps = this.splitAt.length, at = Math.round(realAt(this, this.splitAt[this.nextSplit])), partial = Math.abs(this.splitAt[0] - (trk ? this.course.lap : 1000)) > 1;
       let lab = trk ? (partial ? `${at} m` : `Lap ${k} of ${nLaps}`) : `${k} km`;
       if (this.relay) {
         // a relay is called by leg: "Leg 2 done", or "Leg 3, 400 m" part-way through a long leg
@@ -879,6 +896,7 @@ export class Race {
       const r = this.order[i];
       if (r.bonk && !r.isPlayer && !r.bonkLogged && r.s > 600 && this.D - r.s > 800 && !r.done) { r.bonkLogged = true; this.log(`${shortName(r.ath)} is paying for the early pace.`, 'bonk', r); }
     }
+    if (this.steeple) steepleCommentary(this);
   }
 
   // --- results -----------------------------------------------------------

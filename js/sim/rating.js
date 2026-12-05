@@ -29,6 +29,7 @@ import { buildPlan } from './plan.js';
 import { physiology } from './athlete.js';
 import { courseById, DIVISIONS, eventName } from '../data/courses.js';
 import { altitudeCS } from '../data/oval.js';
+import { isSteeple, evMetres } from '../data/events.js';
 import { clamp, lerp, smooth, fmtTime } from '../util.js';
 
 // a race starts warm above this; below it, temperature costs nothing (as in Track)
@@ -287,9 +288,26 @@ export const equivEvent = (D, track) => (track ? Math.round(D) : D >= 7500 ? 100
 // pts: the rating; t5: the flat-track 5000 m it is worth (the runner's own sex); flat: the
 // flat-track time for event `ev`; k: the course factor and day: the conditions factor,
 // both at this runner's ability.
-export function rate(time, { course, D, sex = 'M', day = undefined } = {}) {
+// A steeplechase is a flat race plus the barriers: the same field runs it about 6.9% slower
+// than a flat race of the same distance (men; 5.8% for women, over their lower barriers),
+// measured in the engine and close to the real world records (7:52 against 7:20 for men).
+const STEEPLE_K = { M: 1.069, F: 1.058 };
+// The 800 is run in lanes, with a fast first lap and a fade: the same field runs it slower
+// than the even-effort model says, so an 800 time is scaled before it is rated (measured
+// in the engine against the same fields' 1500 m ratings).
+const K800 = { M: 1.085, F: 1.048 };
+export function rate(time, { course, D, sex = 'M', day = undefined, ev: evCode = undefined } = {}) {
   if (typeof course === 'string') course = courseById(course);
   if (!course || !(time > 0) || !isFinite(time) || !(D > 0)) return null;
+  const sc = course.track && isSteeple(evCode ?? D) ? (evCode ?? D) : null;
+  if (sc) {
+    const K = STEEPLE_K[sex === 'F' ? 'F' : 'M'], r = rate(time / K, { course, D: evMetres(sc), sex, day, ev: 0 });
+    return r && { ...r, flat: +(r.flat * K).toFixed(1), ev: sc };
+  }
+  if (course.track && Math.round(D) === 800 && evCode !== 0) {
+    const K = K800[sex === 'F' ? 'F' : 'M'], r = rate(time / K, { course, D, sex, day, ev: 0 });
+    return r && { ...r, flat: +(r.flat * K).toFixed(1) };
+  }
   const p = profile(course, D), t = table(p, course, day === undefined ? usualDay(course) : day);
   const trk = !!course.track;
   const x = abilityFor(time, sex, (m) => interp(t.day, m), trk, p.D);
@@ -307,7 +325,7 @@ export function rateRace(race) {
   const sex = race.div?.sex || DIVISIONS[race.divKey]?.sex || 'M';
   const day = raceDay(race);
   const by = new Map();
-  for (const r of race.finishers) if (r.time) by.set(r.ath.id, rate(r.time, { course: race.course, D: race.D, sex: r.ath.sex || sex, day }));
+  for (const r of race.finishers) if (r.time) by.set(r.ath.id, rate(r.time, { course: race.course, D: race.ev ?? race.D, sex: r.ath.sex || sex, day }));
   return { course: courseRating(race.course, race.D), cond: conditions(race.course, race.D, day), day, by, sex };
 }
 
