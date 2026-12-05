@@ -416,6 +416,24 @@ export function runRace(app, opts) {
       setTimeout(() => d.remove(), 9000);
     }
   }
+  // The start scramble is over once you take over, at 150 m (where your own start sprint
+  // ends), after 15 s, or once you've had a second of clear running after the first 5 s.
+  function startOver(P) {
+    if (state.startOver) return true;
+    const t = race.t;
+    const crowd = race.runners.some((q) => q !== P && !q.done && Math.abs(q.s - P.s) < 2.5 && Math.abs(q.l - P.l) < 1);
+    if (crowd || P.fall || t < 5) state.roomT = null;
+    else if (state.roomT == null) state.roomT = t;
+    return (state.startOver = t > 15 || (state.roomT != null && t - state.roomT >= 1));
+  }
+  // A status that is still true but has said its piece: shown for `secs` of race time, then
+  // hidden until it stops being true.
+  function lasting(key, on, secs) {
+    const L = (state.lasting ||= {});
+    if (!on) { delete L[key]; return false; }
+    L[key] ??= race.t;
+    return race.t - L[key] < secs;
+  }
   function playerHud() {
     const cs = race.csNow(P);
     const ref = race.effortRef ? race.effortRef(P) : cs; // a relay's 400 or 800 leg: % of the leg's even pace
@@ -438,19 +456,22 @@ export function runRace(app, opts) {
       state.contact = (state.contact || 0) * 0.85 + (P.contact || 0) * 0.15;
       if (P.fall) st.push('<span class="warn">Down! Getting back up</span>');
       else if (assist !== 'none' && state.contact > 0.12) st.push('<span class="warn">Elbows out: you could go down. Find some room</span>');
-      if (P.s < 150 && !P.ctrl.touched) st.push('<span class="kick">Start: everyone sprints for position</span>');
+      const autoStart = !P.ctrl.touched && P.s < 150; // the automatic start sprint, until you take over
+      if (autoStart && !startOver(P)) st.push('<span class="kick">Start: everyone sprints for position</span>');
       if (rs) st.push(`<span class="${rs.cls}">${esc(rs.text)}</span>`);
-      if (assist === 'full' && race.kickFeasible(P) && race.legEnd(P) - P.s < 900) st.push('<span class="kick">Kick now: you have enough left</span>');
+      if (assist === 'full' && race.kickFeasible(P) && race.legEnd(P) - P.s < 900 && !P.ctrl.surge) st.push('<span class="kick">Kick now: you have enough left</span>');
       if (assist !== 'none' && race.D - P.s < 30 && P.dipAt == null && race.runners.some((q) => q !== P && Math.abs(q.s - P.s) < 2.5))
         st.push('<span class="kick">Close finish: tap Dip a stride from the line</span>');
-      if (assist !== 'none' && P.vEq > cs * 1.002) { const sec = P.w / (P.vEq - cs), m = Math.round(sec * P.v), left = race.legEnd(P) - P.s; st.push(m >= left ? `<span>Reserve lasts to the ${race.relay && P.relay?.k < race.relay.legs.length - 1 ? 'exchange' : 'finish'}</span>` : `<span class="${sec < 40 ? 'warn' : ''}">Reserve empty in ${m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m'} at this effort</span>`); }
-      else if (g < 0.98 && !P.bonk) st.push('<span>Below threshold: reserve refilling</span>');
+      if (autoStart) { /* the start sprint eases off by itself at 150 m: no reserve forecast yet */ }
+      else if (assist !== 'none' && P.vEq > cs * 1.002) { const sec = P.w / (P.vEq - cs), m = Math.round(sec * P.v), left = race.legEnd(P) - P.s; st.push(m >= left ? `<span>Reserve lasts to the ${race.relay && P.relay?.k < race.relay.legs.length - 1 ? 'exchange' : 'finish'}</span>` : `<span class="${sec < 40 ? 'warn' : ''}">Reserve empty in ${m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m'} at this effort</span>`); }
+      else if (lasting('refill', g < 0.98 && !P.bonk, 20)) st.push('<span>Below threshold: reserve refilling</span>');
       { const h = hillAhead(race.track, P.s); if (h) st.unshift(`<span class="${h.up ? 'hill' : 'hill down'}">${h.text}</span>`); }
       { const j = steepleCue(race, P, assist); if (j) st.unshift(`<span class="${j.cls}">${esc(j.text)}</span>`); } // steeplechase: the next barrier
       if (P.draft) st.push('<span>Drafting: 3% easier</span>');
       if (P.blocked) st.push('<span class="warn">Boxed in: move left or right</span>');
       if (P.bonk) st.push('<span class="warn">Blown up: ease off until your reserve comes back</span>');
-      if (assist !== 'none' && P.s > 200) {
+      // on a track every bend is the same, so the reminder stops after the first two laps
+      if (assist !== 'none' && P.s > 200 && !(race.course.track && P.s > 2 * race.course.lap)) {
         const bend = race.track.bendAhead[race.track.idx(P.s)];
         if (Math.abs(bend) > 0.006) st.push(`<span>${bend > 0 ? 'Left' : 'Right'} bend: the inside is shorter</span>`);
       }

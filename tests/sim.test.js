@@ -128,3 +128,7 @@ await import('./weather.test.js');
 await import('./events.test.js');
 // training weeks, workouts, the season plan and team coaching
 await import('./training.test.js');
+// the pro women's track calibration
+await import('./calibration.test.js');
+// venue names, the season's best result, landmark heights
+await import('./polish.test.js');

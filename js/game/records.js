@@ -95,7 +95,7 @@ function rateBook(b) {
     for (const e of list) {
       if (e.r != null || !(e.t > 0)) continue;
       try {
-        const rt = rate(e.t, { course, D: +D, sex: DIVISIONS[div].sex, day: usualDay(course) });
+        const rt = rate(e.t, { course, D: +D, sex: DIVISIONS[div].sex, day: usualDay(course), div });
         if (!rt) continue;
         e.r = rt.pts;
         addRated(b, div, { ...e, venue, vn: venueName(venue, b), D: +D, trk: !!course.track, f: rt.flat, ev: rt.ev, est: 1 });

@@ -6,6 +6,7 @@ import { ovr, fullName } from '../sim/athlete.js';
 import { courseById, eventName } from '../data/courses.js';
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
+import { bestResult } from '../game/bests.js';
 import { programById, programRoster, projectedSpot, scholLabel, PHILOSOPHY, CULTURE, conferenceOf, distanceFromHome, prestigeOf } from '../game/programs.js';
 
 const stars = (n, of = 5) => '★'.repeat(n) + '☆'.repeat(of - n);
@@ -134,7 +135,7 @@ export function offseasonScreen(app, c, { onDone }) {
   const portal = c.phase === 'portal' ? c.portal : null;
   const terms = spot <= 5 ? 'Your coach would take you back on the same terms.' : `You're #${spot} on the roster: if you leave and come back, your scholarship ${c.schol === 'none' ? 'stays at zero' : 'may go to someone else'}.`;
   const prevRows = c.history.filter((h) => h.s === c.season - 1 && h.tier === 'college');
-  const best = prevRows.filter((h) => h.place).sort((x, y) => x.place / x.of - y.place / y.of)[0];
+  const best = bestResult(prevRows);
   app.page(`
     <div class="band"><div class="band-in">
       <div class="crumbs"><span class="tag">${portal ? 'Transfer portal' : 'Off-season'}</span><span style="opacity:.85">${esc(fullName(c.ath))} · ${esc(c.team.name)}</span></div>

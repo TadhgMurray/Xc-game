@@ -143,7 +143,7 @@ export const COURSES = [
     elev: [[0, 40], [75, 40], [151, 39], [189, 41], [283, 47], [377, 47], [415, 49], [453, 53], [491, 58], [547, 67], [604, 78], [642, 84], [679, 87], [755, 83], [811, 80], [887, 69], [925, 66], [1000, 64], [1113, 66], [1151, 65], [1264, 54], [1340, 45], [1377, 42], [1491, 40], [1566, 40], [1679, 37], [1755, 38], [1887, 42], [1925, 42], [2000, 40]],
     s: [[0, 240, 'Start Meadow', 'grass', 45], [240, 470, 'Haggis Knowe', 'grass', 6], [470, 910, 'Under the Crags', 'grass', 6], [910, 1430, 'Hunter\'s Bog', 'mud', 7], [1430, 2000, 'Lochside', 'grass', 14]],
     features: [],
-    landmarks: [{ kind: 'arthur', at: [102, 158], base: 211 }],
+    landmarks: [{ kind: 'arthur', at: [102, 158], base: 59 }],
     map: [[10.6, 20.5], [18.3, 21.2], [26, 21.8], [33.6, 22.6], [41.3, 23.9], [48.9, 25.3], [56.3, 27.3], [63.4, 30.3], [70.5, 33.3], [76.9, 36.5], [71.4, 41.9], [65.5, 46.6], [58, 48.1], [50.4, 49.6], [44.9, 54.3], [40.2, 60.5], [35.6, 66.6], [36.8, 74.2], [38.1, 81.7], [42.1, 87.6], [48.4, 92], [54.7, 96], [61.6, 92.5], [68.5, 89], [71.8, 82.2], [75, 75.2], [78.2, 68.3], [81.7, 61.4], [85.2, 54.6], [87.6, 47.3], [89.3, 39.9], [90.9, 32.4], [92.5, 24.9], [92.6, 18.1], [85.6, 14.8], [78.6, 11.6], [71.4, 9], [63.8, 7.6], [56.2, 6.3], [48.6, 4.9], [41, 4], [33.2, 4.3], [25.5, 4.6], [17.9, 5.4], [11.1, 8.9], [7.4, 13.5], [10.6, 20.5]],
     source: { map: 'OpenStreetMap', elev: 'EU-DEM 25 m' },
     theme: { sky: ['#6e9cd0', '#e8dcc6'], sun: [0.2, 0.42, '#fff0cc'], backdrop: 'crag', back: '#8f8778', trees: 'bare', grass: '#6c8344', rough: '#5c6f3c', dirt: '#6b5440', crowd: 0.8, breath: true },
@@ -281,7 +281,7 @@ export const COURSES = [
     elev: [[0, 72], [200, 72], [380, 74], [520, 74], [660, 73], [820, 71], [900, 71], [1020, 73], [1140, 69], [1220, 68], [1280, 68], [1400, 71], [1560, 68], [1680, 67], [1760, 68], [1880, 74], [1940, 75], [2000, 75], [2120, 72]],
     s: [[0, 400, 'Arena Straight', 'grass', 14], [400, 660, 'The Bank', 'grass', 8], [660, 880, 'East Turn', 'mud', 8], [880, 1510, 'South Field', 'grass', 8], [1510, 1850, 'Bottom Corner', 'mud', 8], [1850, 2120, 'Home Straight', 'grass', 14]],
     features: [],
-    landmarks: [{ kind: 'aquatic', at: [-47, -2], base: 73 }],
+    landmarks: [{ kind: 'aquatic', at: [-47, -2], base: 73, open: true }],
     map: [[27.2, 34.8], [32.2, 34.1], [37.2, 33.4], [42.2, 32.7], [47.2, 32], [52.3, 31.3], [57.3, 30.6], [62.3, 29.9], [67.3, 29.2], [72.2, 29.3], [76.8, 31.4], [81.4, 33.6], [85.9, 35.8], [90.5, 38], [95.1, 40.1], [96, 44.2], [95.3, 49.2], [94.5, 54.2], [93.8, 59.2], [93, 64.2], [88.9, 65.8], [83.9, 66.7], [78.9, 67.5], [73.9, 68.3], [68.9, 69.2], [63.9, 70], [58.9, 70.8], [54, 70.3], [49.4, 68.3], [44.7, 66.4], [40, 64.4], [35.3, 62.5], [30.7, 60.5], [26, 59.7], [21.6, 62], [17.1, 64.4], [12.6, 66.8], [8.6, 68], [7.1, 63.2], [5.5, 58.4], [4, 53.7], [7.2, 50.3], [11.2, 47.2], [15.2, 44.1], [19.2, 41], [23.2, 37.9], [27.2, 34.8]],
     source: { map: 'OpenStreetMap', elev: 'EU-DEM 25 m', approx: true },
     theme: { sky: ['#7d8892', '#c6c7bf'], sun: [0.45, 0.3, '#e6e4dc'], backdrop: 'citysmall', back: '#8d969b', trees: 'bare', grass: '#5c7d3a', rough: '#4b6a33', dirt: '#5a4430', crowd: 1, breath: true },
@@ -294,7 +294,7 @@ export const COURSES = [
     elev: [[0, 25], [60, 26], [161, 25], [301, 29], [382, 31], [422, 31], [543, 30], [583, 30], [663, 29], [764, 26], [824, 22], [945, 13], [1045, 13], [1166, 11], [1226, 13], [1367, 22], [1447, 25], [1568, 24], [1688, 25], [1789, 24], [1829, 25], [1889, 25], [1990, 27], [2070, 25]],
     s: [[0, 400, 'Below the Wall', 'grass', 14], [400, 760, 'Lake Side', 'grass', 8], [760, 1100, 'Round the Amphitheatre', 'grass', 8], [1100, 1460, 'North Gate', 'dirt', 8], [1460, 1900, 'Olive Field', 'grass', 8], [1900, 2070, 'Home Straight', 'grass', 14]],
     features: [],
-    landmarks: [{ kind: 'amphi', at: [60, 42], base: 18 }],
+    landmarks: [{ kind: 'amphi', at: [64, 41], base: 18 }],
     map: [[46.5, 59.4], [39.8, 60.4], [33.1, 61.4], [26.4, 62.4], [19.7, 63.4], [13.7, 63.4], [12, 56.9], [10.3, 50.4], [8.5, 43.9], [9.4, 38.2], [14.6, 33.9], [19.8, 29.5], [25, 25.2], [29.9, 20.6], [34.7, 15.8], [39.5, 11.1], [44.2, 6.3], [50, 4], [56.8, 4], [63.6, 4], [70.4, 4], [75.1, 7.8], [78.8, 13.4], [82.5, 19], [85.9, 24.8], [87.8, 31.3], [89.6, 37.7], [91.5, 44.2], [91.1, 50.7], [89.7, 57.3], [88.2, 63.9], [86.7, 70.4], [84.5, 76.5], [79.3, 80.8], [74, 85.1], [68.8, 89.3], [63.6, 93.6], [58.2, 96], [52.5, 92.4], [46.7, 88.8], [41, 85.2], [35.3, 81.7], [35.9, 76.6], [39.5, 70.9], [43, 65.1], [46.5, 59.4]],
     source: { map: 'OpenStreetMap', elev: 'EU-DEM 25 m', approx: true },
     theme: { sky: ['#5c95d6', '#f1e6cc'], sun: [0.35, 0.22, '#fff4d6'], backdrop: 'farms', back: '#a89f80', trees: 'conifer', grass: '#7f9a4c', rough: '#9a9457', dirt: '#b9946a', crowd: 1 },
@@ -465,13 +465,22 @@ TRACKS.push(...INDOOR_TRACKS);
 
 export const courseById = (id) => COURSES.find((c) => c.id === id) || TRACKS.find((c) => c.id === id);
 
+// `track`: the pro women's own track calibration (trackPhysiology in js/sim/athlete.js).
+// Women's critical speed is 12% below men's, which fits college, high school and World
+// Cross Country results (women 13-16% slower). At the top of the sport the gap on the track
+// is narrower (Diamond League winners about 12%, the world records 10-11%), and with the
+// one gap the pro women ran their flat track events 3-5% slower than the Diamond League.
+// On the track a pro woman runs 5.2% above her rating's critical speed with 14% less tank,
+// calibrated so Diamond League winners land near real times. The ratings use it too. Her
+// steeple barriers cost what a man's do (`jump`, against 0.85 for other women): the real
+// steeple is about 7% slower than the flat 3000 for elite women and men alike.
 export const DIVISIONS = {
   hsB: { label: 'High school boys', short: 'HS Boys', sex: 'M', dist: 5000, tier: 'hs', key: 'hs' },
   hsG: { label: 'High school girls', short: 'HS Girls', sex: 'F', dist: 5000, tier: 'hs', key: 'hs' },
   colM: { label: 'College men', short: 'NCAA Men', sex: 'M', dist: 8000, tier: 'college', key: 'colM' },
   colW: { label: 'College women', short: 'NCAA Women', sex: 'F', dist: 6000, tier: 'college', key: 'colW' },
   proM: { label: 'Senior men', short: 'Senior Men', sex: 'M', dist: 10000, tier: 'pro', key: 'proM' },
-  proW: { label: 'Senior women', short: 'Senior Women', sex: 'F', dist: 10000, tier: 'pro', key: 'proW' },
+  proW: { label: 'Senior women', short: 'Senior Women', sex: 'F', dist: 10000, tier: 'pro', key: 'proW', track: { cs: 1.052, dprime: 0.86, jump: 1 } },
 };
 
 export function raceDistance(course, divKey, override) {

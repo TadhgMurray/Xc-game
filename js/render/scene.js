@@ -803,14 +803,15 @@ export class Scene {
   inWoods(s) { const t = this.track.terr[this.track.idx(s)]; return t === 'woods'; }
 
   // landmarks slide past slowly, near the stretch of course closest to them
-  // far ones sit behind the distant tree line, near ones (beside the course) in front of it
+  // far ones sit behind the distant tree line, near ones (beside the course, or across open
+  // ground: `open` in the course data) in front of it
   drawLandmarks(ctx, baseY, near) {
     const plan = this.race.plan; if (!plan) return;
     this.lms ||= placeLandmarks(this.course, plan);
     const { W, H } = this, Hv = H - this.insetBottom, tr = this.track, lap = tr.lap;
     const haze = this.theme.sky[1], fog = this.course.weather === 'fog';
     for (const lm of [...this.lms].sort((a, b) => b.dist - a.dist)) {
-      if (near !== lm.dist < 400) continue;
+      if (near !== (lm.dist < 400 || !!lm.open)) continue;
       // this landmark's nearest race position, on the lap the camera is on
       let s = lm.p - tr.offset; s += Math.round((this.camS - s) / lap) * lap;
       // low buildings get a minimum height so they show over the tree line

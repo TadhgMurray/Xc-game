@@ -68,7 +68,7 @@ export function indoorSchedule(c) {
       T(5),
       M(6, { key: 'iconf', name: 'League indoor championship', ...local(`${host.name} fieldhouse`), n: 12, teams: 8, lvl: 1, double: true, champ: 'League' }),
       T(7),
-      M(8, { key: 'istate', name: 'State indoor championship', ...local('State indoor meet'), banked: true, n: 14, teams: 11, lvl: 8, depth: 3, double: true, champ: 'State', qualify: { top: 3, std: 'nats' } }),
+      M(8, { key: 'istate', name: 'State indoor championship', ...local('State university fieldhouse'), banked: true, n: 14, teams: 11, lvl: 8, depth: 3, double: true, champ: 'State', qualify: { top: 3, std: 'nats' } }),
       T(9),
       M(10, { key: 'inbni', name: 'New Balance Nationals Indoor', course: 'tracknb', n: 16, teams: 40, lvl: 16, depth: 2, champ: 'National', needs: 'istate' }),
     ];
