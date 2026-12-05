@@ -9,6 +9,7 @@ import { makeField, BASE_LEVEL, scoringFor, teamFromTuple } from './fields.js';
 import { seasonSchedule, collegeCareerSchedule, DRIFT } from './schedule.js';
 import { trainWeek, freshness, offseasonGrowth, MILES, ensureTrainingState, FOCUS, formLabel } from './training.js';
 import * as B from './training.js'; // the body: niggles, injuries and rehab
+import * as W from './workouts.js'; // weeks of real sessions, workouts and the season plan
 import { PROGRAMS, programsFor, programById, programTeam, confMembers, regionPrefer, upgradeCareerIds, trainingMods, coachPlan, CULTURE, distanceFromHome, programRoster, programFreshmen, seasonStrengths, rosterStrength, scholLabel } from './programs.js';
 import * as R from './recruiting.js';
 import * as T from './track.js';
@@ -68,6 +69,7 @@ export function newCareer(o) {
   };
   R.ensureRecruit(c);
   c.mates = makeMates(rng, c, 9);
+  W.ensurePlan(c, { auto: true }); W.ensureWk(c); W.applyAuto(c);
   // three rivals from elsewhere who grow up alongside you
   const otherRegions = Object.keys(HS_TEAMS);
   for (let i = 0; i < 3; i++) {
@@ -95,6 +97,7 @@ export function migrateCareer(c) {
     for (const k of ['history', 'trophies', 'log', 'rivals', 'mates', 'formHist', 'news']) if (!Array.isArray(c[k])) c[k] = [];
     if (!c.plan) c.plan = { focus: 'base', miles: MILES[c.tier].def };
     if (!FOCUS[c.plan.focus]) c.plan.focus = 'base';
+    W.ensurePlan(c); W.ensureWk(c); // saves from before workouts: the plan stays as it was
     if (!c.region || !HS_TEAMS[c.region]) c.region = c.team?.region && HS_TEAMS[c.team.region] ? c.team.region : 'Northeast';
     ensureTrainingState(c.ath, c.tier);
     c.ath.injury = Math.max(0, Math.round(+c.ath.injury || 0));
@@ -161,9 +164,23 @@ export function projectForm(c) {
   if (a.injury > 0) return null;
   const p = program(c);
   const mods = p ? trainingMods(p, { redshirt: c.redshirt }) : {};
-  trainWeek(a, { focus: c.plan.focus, miles: c.plan.miles, tier: c.tier, rng: new RNG(1), raceWeek: e?.type === 'meet', bias: mods.bias, riskMul: 0, mode: trainMode(c) });
+  const wk = thisWeek(c);
+  trainWeek(a, { focus: c.plan.focus, miles: wk.miles, tier: c.tier, rng: new RNG(1), week: wk, bias: mods.bias, riskMul: 0, mode: trainMode(c) });
+  W.sharpenWeek(a, trainMode(c) === 'run' ? wk : null);
   return formNow(a);
 }
+
+// This week's sessions from a plan: the preset, your swaps, race day and this week's decision.
+export function thisWeek(c, plan = c.plan) {
+  const e = current(c);
+  const raceWeek = !!e && e.type === 'meet' && !meetSkipped(c, e);
+  const wk = W.buildWeek(plan, { raceWeek, through: !!plan.through && !e?.meet?.champ });
+  if (plan !== c.plan) return wk;
+  W.weekDecision(c, wk);
+  return W.decidedWeek(c, wk);
+}
+// Follow the coach's plan this week, if you've chosen to (`plan.auto`).
+export function autoPlan(c) { return W.applyAuto(c, program(c) ? coachPlanFor(c) : null); }
 
 // seconds a form number is worth over a race of this length, roughly
 export function formSeconds(f, dist, sex, tier) {
@@ -263,11 +280,14 @@ export function advanceWeek(c) {
   else {
     // the week's load on each site is judged on the mileage and fatigue you bring into it
     const mode = trainMode(c);
-    const inputs = B.bodyInputs(a, { miles: c.plan.miles, focus: c.plan.focus, tier, raceWeek });
-    const r = trainWeek(a, { focus: c.plan.focus, miles: c.plan.miles, tier, rng, raceWeek, bias: mods.bias, riskMul: mods.riskMul, devMul: mods.devMul ?? 1, mode });
-    report.gains = r.gains;
+    const wk = thisWeek(c);
+    const inputs = B.bodyInputs(a, { miles: wk.miles, focus: c.plan.focus, tier, week: wk });
+    const r = trainWeek(a, { focus: c.plan.focus, miles: wk.miles, tier, rng, week: wk, bias: mods.bias, riskMul: mods.riskMul, devMul: mods.devMul ?? 1, mode });
+    report.gains = r.gains; report.src = r.src;
     bodyWeek(c, inputs, rng, report);
+    W.careerWeek(c, { week: wk, train: r, rng, report, mode: mode === 'run' ? 'train' : mode });
   }
+  if (a.injury > 0 && !report.workouts) W.careerWeek(c, { week: thisWeek(c), train: null, rng, report, mode: 'rest' });
   report.fit = [before.fit, a.fitness]; report.fat = [before.fat, a.fatigue];
   for (const ev of EVENTS) {
     if (ev.tiers && !ev.tiers.includes(tier)) continue;
@@ -299,6 +319,7 @@ export function nextWeek(c) {
   if (e?.type === 'meet') raceLoad(c, e);
   c.wi++;
   if (c.wi >= c.sched.length) return 'season-end';
+  autoPlan(c);
   return 'ok';
 }
 
@@ -370,7 +391,7 @@ function weekLoad(c, a, inputs, rng) {
   if (mode === 'rest') { for (const s of Object.keys(B.SITES)) skip[s] = 0; extra.all = 1.0; if (ms) extra[ms] = 0.5; }
   if (mode === 'cross') { for (const s of Object.keys(B.SITES)) skip[s] = s === ms ? 0 : 0.3; if (ms) extra[ms] = 0.4; }
   B.applyLoad(a, inputs, { mul: m.mul, siteMul: m.siteMul, skip, rng });
-  B.recoverBody(a, B.weeklyRecovery(a, { focus: c.plan.focus, miles: c.plan.miles, tier: c.tier }) + m.rec, extra);
+  B.recoverBody(a, B.weeklyRecovery(a, { focus: c.plan.focus, miles: c.plan.miles, tier: c.tier, week: thisWeek(c) }) + m.rec, extra);
   const bk = b.back;
   const fragile = bk && bk.site && bk.s === c.season && bk.part === partOf(c) && c.wi - bk.wi <= 6 ? bk : null;
   return { start, fragile, ch: B.injuryChances(a, { start, mode, modeSite: ms, fragile }) };
@@ -610,9 +631,8 @@ export function weekRisk(c, plan = c.plan, { mode = null } = {}) {
   const a = JSON.parse(JSON.stringify(c.ath));
   const b = B.ensureBody(a);
   if (mode) { b.mode = mode; if (mode !== 'train') b.modeSite = b.flare?.site || b.modeSite || B.worstNiggle(a)?.site || null; }
-  const e = current(c);
-  const raceWeek = e?.type === 'meet' && !meetSkipped(c, e);
-  const inputs = B.bodyInputs(a, { miles: plan.miles, focus: plan.focus, tier: c.tier, raceWeek });
+  const wk = thisWeek(c, plan);
+  const inputs = B.bodyInputs(a, { miles: wk.miles, focus: plan.focus, tier: c.tier, week: wk });
   const { start, ch } = weekLoad({ ...c, plan }, a, inputs, null);
   const p = B.totalChance(ch);
   let up = null;
@@ -627,7 +647,7 @@ export function settleWeeks(c, mode, site) {
   const b = B.ensureBody(a);
   b.mode = mode; b.modeSite = site;
   for (let w = 1; w <= 12; w++) {
-    weekLoad(c, a, mode === 'rest' ? {} : B.bodyInputs(a, { miles: c.plan.miles, focus: c.plan.focus, tier: c.tier }), null);
+    weekLoad(c, a, mode === 'rest' ? {} : B.bodyInputs(a, { miles: c.plan.miles, focus: c.plan.focus, tier: c.tier, week: W.buildWeek(c.plan) }), null);
     if (b.load[site] < 1) return w;
   }
   return 12;
@@ -669,7 +689,7 @@ export function squadFor(c, meet, { injured = c.weekInjured ?? c.ath.injury > 0,
 }
 
 export function buildMeet(c, meet) {
-  if (meet.track) return applyRaceHurt(c, T.buildTrackRace(c, meet)); // a track meet: your next event (see track.js for doubles)
+  if (meet.track) return W.applyWarmup(c, applyRaceHurt(c, T.buildTrackRace(c, meet))); // a track meet: your next event (see track.js for doubles)
   const rng = new RNG(c.seed + c.season * 1009 + c.wi * 31 + 7);
   const divKey = divFor(c.tier, c.sex);
   const course = courseById(meet.course);
@@ -716,7 +736,7 @@ export function buildMeet(c, meet) {
   const nTeams = Math.max(1, meet.nTeams - realTeams);
   const field = makeField(rng, { divKey, nTeams, level, region: c.tier === 'hs' && !meet.big && meet.key !== 'nationals' ? c.region : null, include, clubs: meet.clubs, exclude: include.map((x) => x.team.id).concat(c.tier === 'pro' ? ['nUSA'] : []), ...opts });
   const race = new Race({ course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: out ? [] : [me.id], scoring: scoringFor(c.tier), meetName: meet.name });
-  return applyRaceHurt(c, race);
+  return W.applyWarmup(c, applyRaceHurt(c, race));
 }
 
 const WHY_LINE = {
@@ -885,6 +905,7 @@ function startSeason(c) {
   c.portal = null;
   c.sched = c.tier === 'college' && program(c) ? collegeCareerSchedule(program(c), c.season, c.sex) : seasonSchedule(c.tier, c.tier === 'college' ? c.team.region : c.region, c.season);
   if (c.tier === 'college') ensureCol(c);
+  if (c.plan.auto) { c.ath.miHist = [1, 2, 3].map(() => W.baseMiles(c)); autoPlan(c); }
   c.plan.miles = clamp(c.plan.miles, MILES[c.tier].min, MILES[c.tier].max);
   // the summer builds you up to the season's starting mileage (so it doesn't count as a jump)
   c.ath.miHist = [c.plan.miles, c.plan.miles, c.plan.miles];

@@ -40,9 +40,12 @@ export function injuryRisk(a, miles, focus, tier, riskMul = 1) {
 // `mode` (the career runner's niggle choice): 'run' as normal, 'cross' (pool and bike: about 70%
 // of the aerobic gains, little of the rest) or 'rest' (no running). A runner with a `body`
 // (the career player) gets injuries from the niggle model below, not from the weekly roll.
-export function trainWeek(a, { focus, miles, tier, rng, raceWeek = false, devMul = 1, bias = null, riskMul = 1, mode = 'run' }) {
+// `week` (from workouts.js): a week built from real sessions. Its `k` replaces the focus's
+// intensity and its `parts` ({ src, focus, w }) the focus's gains; `out.src` says which session
+// each gain came from.
+export function trainWeek(a, { focus, miles, tier, rng, raceWeek = false, devMul = 1, bias = null, riskMul = 1, mode = 'run', week = null }) {
   ensureTrainingState(a, tier);
-  const out = { gains: {}, injured: 0, risk: 0 };
+  const out = { gains: {}, src: {}, injured: 0, risk: 0 };
   if (a.injury > 0 && !a.body) {
     a.injury--;
     a.fitness = clamp(a.fitness - 0.06, 0, 1.3);
@@ -57,10 +60,10 @@ export function trainWeek(a, { focus, miles, tier, rng, raceWeek = false, devMul
     return out;
   }
   if (raceWeek) miles = Math.round(miles * 0.8);
-  const F = FOCUS[focus];
+  const F = FOCUS[focus] || FOCUS.base;
   const ref = MILES[tier].ref;
   const cross = mode === 'cross';
-  const loadN = (miles / ref) * F.k * (cross ? CROSS_KEEP : 1);
+  const loadN = (miles / ref) * (week?.k ?? F.k) * (cross ? CROSS_KEEP : 1);
   out.risk = a.body ? 0 : injuryRisk(a, miles, focus, tier, riskMul);
   a.fatigue = clamp(a.fatigue * 0.55 + loadN * 0.42, 0, 1.6);
   // cross-training: the same aerobic stimulus, about 70% as effective at building fitness
@@ -69,15 +72,18 @@ export function trainWeek(a, { focus, miles, tier, rng, raceWeek = false, devMul
   // development: faster when young and far from ceiling; mileage feeds the engine every week
   const ageK = a.age <= 17 ? 1.25 : a.age <= 21 ? 1.0 : a.age <= 27 ? 0.7 : a.age <= 31 ? 0.35 : 0.1;
   const room = (k) => clamp((a.pot + (k === 'end' ? 0 : 4) - a.a[k]) / 30, 0, 1);
-  const add = (k, d) => {
+  const add = (k, d, src) => {
     if (d <= 0) return;
     const g = d * ageK * room(k) * devMul * (bias?.[k] ?? 1) * (0.8 + rng.next() * 0.4);
     a.a[k] = clamp(a.a[k] + g, 1, 99);
     out.gains[k] = (out.gains[k] || 0) + g;
+    const o = (out.src[src] ||= {}); o[k] = (o[k] || 0) + g;
   };
   // cross-training keeps most of the engine, little of the speed, hill or footing work
-  add('end', 0.14 * Math.min(1.4, miles / ref) * (cross ? CROSS_KEEP : 1));
-  for (const [k, d] of Object.entries(F.gain)) add(k, d * Math.min(1.3, loadN + 0.2) * (cross ? (k === 'end' ? 1 : 0.3) : 1));
+  add('end', 0.14 * Math.min(1.4, miles / ref) * (cross ? CROSS_KEEP : 1), 'miles');
+  for (const p of week?.parts ?? [{ src: focus, focus, w: 1 }]) {
+    for (const [k, d] of Object.entries((FOCUS[p.focus] || FOCUS.base).gain)) add(k, d * p.w * Math.min(1.3, loadN + 0.2) * (cross ? (k === 'end' ? 1 : 0.3) : 1), p.src);
+  }
   if (!a.body && rng.chance(out.risk)) {
     out.injured = rng.int(1, 4);
     a.injury = out.injured;
@@ -87,9 +93,11 @@ export function trainWeek(a, { focus, miles, tier, rng, raceWeek = false, devMul
   return out;
 }
 
-// race-day modifier from freshness and morale: roughly −4% … +3%
+// race-day modifier from freshness and morale: roughly −4% … +3%. `sharp` (race-pace work in
+// the last few weeks) adds a little, and `stale` (too many weeks of it in a row) takes some away:
+// see workouts.js. Runners who never get them (the manager's, team-mates) are unaffected.
 export function freshness(a) {
-  return clamp((a.fitness * 0.9 - a.fatigue * 0.7) * 0.045 + ((a.morale ?? 0.6) - 0.6) * 0.02, -0.045, 0.03);
+  return clamp((a.fitness * 0.9 - a.fatigue * 0.7) * 0.045 + ((a.morale ?? 0.6) - 0.6) * 0.02 + (a.sharp || 0) * 0.004 - (a.stale || 0) * 0.006, -0.045, 0.03);
 }
 
 // Natural year-on-year development (maturity), applied in the off-season.
@@ -222,20 +230,24 @@ export function worstNiggle(a) {
 }
 
 // This week's training load on each site: { site: { cause: amount } }. Judged before the week
-// (on the mileage history and fatigue you bring into it).
-export function bodyInputs(a, { miles, focus, tier, raceWeek = false }) {
+// (on the mileage history and fatigue you bring into it). With a `week` of sessions, each hard
+// session puts its share (`w`) of its focus's load on the sites; `vol` scales the mileage load
+// (doubles spread it over more, shorter runs).
+export function bodyInputs(a, { miles, focus, tier, raceWeek = false, week = null }) {
   if (raceWeek) miles = Math.round(miles * 0.8);
   const F = FOCUS[focus] || FOCUS.base;
-  const loadN = (miles / MILES[tier].ref) * F.k;
+  const loadN = (miles / MILES[tier].ref) * (week?.k ?? F.k);
   const h = (a.miHist || []).slice(-3);
   const avg = h.length ? h.reduce((s, x) => s + x, 0) / h.length : miles;
   const ramp = miles / Math.max(5, avg);
   const out = {};
   const add = (map, k, cause) => { if (!(k > 0)) return; for (const [s, w] of Object.entries(map)) { const o = (out[s] ||= {}); o[cause] = (o[cause] || 0) + w * k; } };
-  add(VOL, Math.max(0, loadN - 0.8) * 1.1, 'volume');
-  add(RAMP, clamp(ramp - 1.15, 0, 0.5) * 3, 'ramp');
+  const vol = week?.vol ?? 1;
+  add(VOL, Math.max(0, loadN - 0.8) * 1.1 * vol, 'volume');
+  add(RAMP, clamp(ramp - 1.15, 0, 0.5) * 3 * vol, 'ramp');
   add(TIRED, Math.max(0, (a.fatigue ?? 0.2) - 1.0) * 1.6, 'tired');
-  if (FOCUS_SITES[focus]) add(FOCUS_SITES[focus], Math.min(1.3, loadN + 0.2), focus);
+  if (week) { for (const p of week.parts) if (FOCUS_SITES[p.focus]) add(FOCUS_SITES[p.focus], Math.min(1.3, loadN + 0.2) * p.w, p.focus); }
+  else if (FOCUS_SITES[focus]) add(FOCUS_SITES[focus], Math.min(1.3, loadN + 0.2), focus);
   return out;
 }
 
@@ -273,9 +285,9 @@ export function applyLoad(a, inputs, { mul = 1, siteMul = {}, skip = {}, rng = n
 
 // How much a week takes away from every site: more in an easy or recovery week, more again
 // under a patient coach. `extra` adds to single sites (rest, cross-training).
-export function weeklyRecovery(a, { focus, miles, tier }) {
-  const loadN = ((miles / MILES[tier].ref) * (FOCUS[focus] || FOCUS.base).k);
-  return 0.38 + (focus === 'recovery' ? 0.5 : 0) + Math.max(0, 0.9 - loadN) * 0.5 + ((a.fatigue ?? 0.2) < 0.5 ? 0.15 : 0);
+export function weeklyRecovery(a, { focus, miles, tier, week = null }) {
+  const loadN = ((miles / MILES[tier].ref) * (week?.k ?? (FOCUS[focus] || FOCUS.base).k));
+  return 0.38 + ((week?.focus ?? focus) === 'recovery' ? 0.5 : 0) + Math.max(0, 0.9 - loadN) * 0.5 + ((a.fatigue ?? 0.2) < 0.5 ? 0.15 : 0);
 }
 export function recoverBody(a, amount, extra = {}) {
   const b = ensureBody(a);

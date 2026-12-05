@@ -12,7 +12,13 @@ Then open http://localhost:8080. Any static file server works (`python3 -m http.
 
 ## Modes
 
-**Career.** Create a runner: name, look, school, talent and type (all-rounder, grinder, climber, kicker, mudder). Each week you choose a training focus and mileage, then race the meets on your schedule.
+**Career.** Create a runner: name, look, school, talent and type (all-rounder, grinder, climber, kicker, mudder). Each week you plan your training, then race the meets on your schedule.
+- **The training week.** Each week is seven real days: easy runs on Monday, Wednesday and Saturday, strides on Friday, key sessions on Tuesday and Thursday, and the long run on Sunday. Pick a preset week (base, threshold, intervals, hills, speed, terrain, track or recovery), then swap either session or the long run. The sessions are tempo runs, cruise intervals, 6 × 1 km at 5K pace, fast 400s, hill repeats, fartlek, race-pace reps, long runs, trail runs and progression runs. Set the mileage and turn on doubles (the same miles in more, shorter runs, which is easier on shins and feet). In a race week Saturday is the race, Friday is a jog and Thursday goes light. The week's miles drop by a fifth unless you train through it. Each session shows what it builds and what it loads.
+- **Coach's plan.** By default your coach writes the week. You can take it over at any time and hand it back with one tap. In college the plan comes from your college coach's philosophy.
+- **The season plan.** You peak for one championship (the last one you're sure of running, or the one you pick). The weeks count down to it: base (mileage, hills and fartlek), build (threshold and 5K-pace work), sharpen (race-pace work, a little less volume) and taper (less mileage, short and sharp). Race-pace work makes you sharper for race day. Too many weeks of it in a row leave you stale, and an easier week clears that. After the target race you're told whether the peak landed and, if it didn't, why: too much fatigue, stale legs or not sharp enough.
+- **Workout results.** The key sessions are run against targets set from your coach's read of your fitness. They come back with rep splits, how they felt, and the 5K shape they show. Tired legs fade on the last reps, and a fresh runner hits the targets with room to spare. A team-mate in about your shape runs the session with you, and now and then you hear what a rival ran.
+- **Decisions.** Some weeks bring one choice, with a default so it never holds you up. You might run with the top group or stick to your paces, do both sessions on heavy legs or ease off, join a team-mate for a trail long run, go to homecoming, follow the coach's suggestion, or (as a pro) go to altitude in Flagstaff. On race day you pick a warm-up: a long one pays off in the cold and a short one in the heat.
+- **Progress you can see.** The hub shows fitness and fatigue, the last 12 weeks of mileage by phase, your 5K shape from workouts with an estimate for your event, and where this season's rating gains came from (mileage, which sessions, races). After each week every gain is shown with the session that made it.
 - Fitness and fatigue follow an impulse-response model.
 - **Niggles and injuries.** Six sites (Achilles, shin, knee, hamstring, foot, hip) build up niggles from mileage jumps, training tired, hills, speed work, spikes, hard or downhill courses and falls, and settle with easy weeks. The hub's Body panel shows each one and why. A niggle that flares asks you to rest, cross-train or train through it, and an injury only comes from a site that has already warned you. Injuries are real ones with realistic time out: shin splints, Achilles tendinopathy, plantar fasciitis, ITB syndrome, hamstring and hip flexor strains, ankle sprains from falls, and 6–10 week stress fractures when the load is high and you're worn down. Rehab is rest, cross-training or physio, which heals faster but costs money as a pro. Come back early and the risk of breaking down again is higher. Racing on a niggle, or in your first races back, costs a little speed, and the results say how much.
 - Championships qualify you for the next round: conference, state, regional, then nationals.
@@ -34,7 +40,12 @@ Then open http://localhost:8080. Any static file server works (`python3 -m http.
 
 **Team manager.** Take over a high school or college programme as a rebuild, contender or powerhouse.
 - Set the racing seven, each runner's racing style and training load, and a pack leader for the pack runners to follow.
-- Write the team's weekly training.
+- **Training groups.** The racing seven train as the varsity group and everyone else as the JV, each on its own week of sessions (the same presets and swaps as the career). The coach's plan can write both, following the phases toward the championship you're peaking for and backing a tired group off. Each runner's load (easy, normal or push) scales their week.
+- **Team workouts.** Each group's Tuesday session is run by everyone in it. The workout sheet shows each runner's average rep against the target, how it felt, whether they faded, and the 5K shape it shows, with the change since last time. The week's report says who was flying and who couldn't hold the pace.
+- **Personalities and buy-in.** Every runner is a team leader, racer, grinder, worrier, freelancer or steady. Buy-in (shown as a bar) scales how much a runner gets out of training. Racers lose it when they're left out of the seven, grinders when the mileage drops, and freelancers run their easy days too fast until they buy in. One runner can be your project: more of your attention, more development and more buy-in.
+- **Warnings before injuries.** A runner on a heavy load may report a sore shin, Achilles, calf, hamstring, foot or hip. Ease their load and it settles. Keep training and an injury is two and a half times as likely.
+- **Team talk.** Before a championship, pick a talk: calm and clear, fired up, or no pressure. It changes race-day form by personality: worriers like calm, racers like fired up, freshmen like no pressure.
+- **Walk-ons.** Walk-ons are keen, and about a quarter are late bloomers with more room to grow than their ratings suggest.
 - Coach the race live: tap a runner to follow them, and tell them to *Push* or *Settle*. Or simulate it.
 - Teams qualify through state and regional meets (or at-large bids from the national poll in college). College teams race their real conference championship and their NCAA region's regional.
 - Seniors graduate every year. In college you scout and recruit, spending points on visits and offers, and not every recruit says yes. In high school, you pick freshmen at tryouts.
@@ -160,12 +171,12 @@ Each runner has ratings (Madden-style, 0–99): endurance, speed, hills, terrain
 npm test
 ```
 
-Headless checks of every course, believable winning times (cross country and track), the scoring rules, a full career season, a full manager season with recruiting, and the college career: offers, visits, signing day, a college season, redshirting, transfers and old saves loading, the track season (full high school, college and pro track seasons, doubles, PRs and season bests, qualifying by place and by standard, track PRs in recruiting, and saves from before the track season or taken mid-meet), and that every college programme has a real conference and region and that every conference championship has enough teams.
+Headless checks of every course, believable winning times (cross country and track), the scoring rules, a full career season, a full manager season with recruiting, and the college career: offers, visits, signing day, a college season, redshirting, transfers and old saves loading, the track season (full high school, college and pro track seasons, doubles, PRs and season bests, qualifying by place and by standard, track PRs in recruiting, and saves from before the track season or taken mid-meet), that every college programme has a real conference and region and that every conference championship has enough teams, and the training model: preset weeks and swaps, workout results (fresh runners hit targets, tired ones fade), sharpening and staleness, the season phases and peaking, the coach's plan, weekly decisions, race-day warm-ups, realistic gains over a season, and team coaching (old saves, training groups, team workouts, buy-in, sore runners, team talks and walk-ons).
 
 ## Layout
 
 ```
-index.html, css/style.css, css/career.css
+index.html, css/style.css, css/career.css, css/training.css
 js/main.js                 boot, title screen with a live attract-mode race
 js/util.js                 RNG, formatting, DOM and colour helpers
 js/data/                   courses, divisions, team and name pools
@@ -176,8 +187,10 @@ js/render/                 side-view scene, chase camera (chase.js), landmarks, 
                            realistic-style lighting and textures (realism.js)
 js/game/                   training, schedules, fields, career and manager logic, college programmes
                            and conferences (programs.js), recruiting and transfers (recruiting.js),
-                           the career track season (track.js)
-js/ui/                     screens: quick race, race HUD, results, career, recruiting, manager
+                           the career track season (track.js), training weeks, workouts and the season
+                           plan (workouts.js), training groups, buy-in and team talks (coaching.js)
+js/ui/                     screens: quick race, race HUD, results, career, recruiting, manager,
+                           and the training week, workout and progress panels shared by both (training.js)
 ```
 
 Saves are kept in the browser's localStorage. Saves from versions with the old fictional colleges still load: each fictional school becomes a similar real programme (`LEGACY_IDS` in `js/game/programs.js`).

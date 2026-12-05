@@ -14,6 +14,7 @@ import { recruitingBoard, offseasonScreen, inboxHtml } from './recruiting.js';
 import { runRace } from './raceScreen.js';
 import { showResults } from './results.js';
 import { computePose, drawRunnerFigure, kitFor } from '../render/runner.js';
+import * as TR from './training.js';
 
 export const hasCareer = () => !!K.loadCareer();
 export function careerEntry(app) {
@@ -140,6 +141,7 @@ function meter(label, v, max = 1, warn = false, txt) {
 }
 
 export function hub(app, c, flash) {
+  K.autoPlan(c);
   const a = c.ath, e = K.current(c);
   const skipped = K.meetSkipped(c, e);
   const raceWeek = e.type === 'meet' && !skipped;
@@ -165,6 +167,9 @@ export function hub(app, c, flash) {
   const ten = trk && raceWeek ? T.trackEntry(c, meet, { injured: !!outWhy }) : null;
   const going = T.meetInProgress(c, meet);
   const tRuns = going ? T.nextEvent(c, meet) != null : ten?.runs;
+  const wk = K.thisWeek(c);
+  const temp = raceWeek ? (trk ? T.venueCourse(meet) : course)?.temp ?? 12 : null;
+  const iRace = raceWeek && !outWhy && (trk ? tRuns : sq?.runs);
   app.page(`
     <div class="band"><div class="band-in" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end">
       <div>
@@ -195,13 +200,10 @@ export function hub(app, c, flash) {
           ${rehabCard(c)}${niggleCard(c)}
           <div id="formbox">${formGuide(c, e, raceWeek)}</div>
           ${cp ? `<div class="coachplan ${onPlan ? 'on' : ''}"><span>Coach ${esc(prog.coach.split(' ')[1])}'s plan: <b>${esc(FOCUS[cp.focus].label)} · ${cp.miles} mi</b>${onPlan ? ' <span class="tag green">Following</span>' : ''}<small class="muted">${onPlan ? 'Sticking to the plan keeps the coach on your side (morale).' : `${esc(PHILOSOPHY[prog.phil].label)}: ${esc(PHILOSOPHY[prog.phil].sub)}`}</small></span>${onPlan ? '' : '<button class="btn small" data-act="coach">Use this plan</button>'}</div>` : ''}
-          <span class="label">This week's focus</span>
-          <div class="plan-grid">${Object.entries(FOCUS).map(([k, f]) => `<button class="plan ${c.plan.focus === k ? 'on' : ''}" data-focus="${k}"><b>${f.label}</b><span>${f.sub}</span></button>`).join('')}</div>
-          <div style="margin-top:14px">
-            <label class="label" for="miles">Weekly mileage: <b style="color:var(--ink);font:700 20px var(--cond)" id="mi-v">${c.plan.miles} mi</b>${raceWeek ? ' (cut by a fifth for race week)' : ''}</label>
-            <input type="range" id="miles" min="${M.min}" max="${M.max}" step="5" value="${c.plan.miles}">
-            <div class="muted" style="font-size:14px" id="risk">${riskLine(c, risk)}</div>
-          </div>
+          ${TR.decisionCard(c, wk)}
+          ${iRace ? TR.warmupCard(c, temp) : ''}
+          ${TR.planCard(c, wk, { raceWeek, champ: !!meet?.champ, injured: a.injury > 0, collegeCoach: cp ? { why: `Coach ${prog.coach.split(' ')[1]}'s plan. ${PHILOSOPHY[prog.phil].label}: ${PHILOSOPHY[prog.phil].sub}` } : null })}
+          <div class="muted" style="font-size:14px" id="risk">${riskLine(c, risk)}</div>
           ${pending ? `<p class="selline out" style="margin-top:14px">${pending === 'rehab' ? 'Pick a rehab plan above before the week starts.' : `Decide what to do about your ${esc(siteName(a, body.flare.site))} above before the week starts.`}</p>` : ''}
           <div class="btn-row ${pending ? 'pending' : ''}" style="margin-top:16px">
             ${trk && raceWeek ? (tRuns ? `<button class="btn go" data-act="t-race" style="font-size:20px">${going ? `Race the ${esc(eventName(T.nextEvent(c, meet)))}` : 'Race it'}</button><button class="btn" data-act="t-sim">${(going ? 1 : ten.events.length) > 1 ? 'Simulate both races' : 'Simulate the race'}</button>` : `<button class="btn dark" data-act="t-rest">${a.injury ? 'Rest up (injured)' : outWhy === 'resting' ? `Rest up (resting your ${esc(siteName(a, body.modeSite))})` : 'Train through the meet'}</button>`)
@@ -215,6 +217,8 @@ export function hub(app, c, flash) {
       <div style="display:grid;gap:22px;align-content:start">
         ${bodyPanel(c)}
         ${formChart(c)}
+        ${TR.workoutPanel(c)}
+        ${TR.progressPanel(c)}
         ${trk ? eventsPanel(c) : ''}
         ${c.tier === 'hs' ? recruitPanel(c) : ''}
         ${prog ? programPanel(c, prog) : ''}
@@ -237,18 +241,21 @@ export function hub(app, c, flash) {
   if (flash) $('#flash')?.scrollIntoView({ block: 'nearest' });
   if (pending) $$('.btn-row.pending button[data-act]').forEach((b) => { b.disabled = true; b.title = 'Decide about the injury or niggle first'; });
   const page = $('#scr-page');
+  const save = () => K.saveCareer(c);
+  const rer = () => hub(app, c);
+  const ctx = TR.careerCtx(c, { autoFn: () => K.autoPlan(c) });
   page.oninput = (ev) => {
     if (ev.target.id !== 'miles') return;
-    c.plan.miles = +ev.target.value;
+    c.plan.miles = +ev.target.value; c.plan.auto = false;
     $('#mi-v').textContent = c.plan.miles + ' mi';
     $('#risk').textContent = riskLine(c, K.weekRisk(c));
     $('#formbox').innerHTML = formGuide(c, e, raceWeek);
   };
-  page.onchange = (ev) => { if (ev.target.id === 'miles') { K.saveCareer(c); if (cp) hub(app, c); } };
+  page.onchange = (ev) => { if (ev.target.id === 'miles') { K.saveCareer(c); hub(app, c); } else if (TR.onChange(ctx, ev.target, { save })) hub(app, c); };
   page.onclick = (ev) => {
     const b = ev.target.closest('button'); if (!b) return;
     if (b.dataset.nav === 'home') return app.home();
-    if (b.dataset.focus) { c.plan.focus = b.dataset.focus; K.saveCareer(c); return hub(app, c); }
+    if (TR.onClick(app, ctx, b, rer, { save })) return;
     if (b.dataset.niggle) { K.setNiggleMode(c, b.dataset.niggle); return hub(app, c); }
     if (b.dataset.rehab) { K.setRehab(c, b.dataset.rehab); return hub(app, c); }
     const act = b.dataset.act;
@@ -265,7 +272,7 @@ export function hub(app, c, flash) {
       return hub(app, c, { title: meet.name, lines });
     }
     if (act === 't-events') return eventPicker(app, c, { modal: true, onDone: () => hub(app, c) });
-    if (act === 'coach') { c.plan.focus = cp.focus; c.plan.miles = clamp(cp.miles, M.min, M.max); K.saveCareer(c); return hub(app, c); }
+    if (act === 'coach') { c.plan.auto = true; K.autoPlan(c); K.saveCareer(c); return hub(app, c); }
     if (act === 'redshirt' || act === 'unredshirt') {
       if (act === 'unredshirt') { K.redshirt(c, false); return hub(app, c); }
       const m = app.modal(`<h3>Redshirt this season?</h3><p>You train with the team all season but only race the open meets, unattached. The year does not count against your four years of eligibility, and the extra development time helps (+12% training gains).</p><p class="muted">You can change your mind until you race a varsity meet. Only one redshirt per career.</p><div class="btn-row"><button class="btn go" data-y="1">Redshirt</button><button class="btn" data-n="1">Keep racing</button></div>`);
@@ -275,9 +282,10 @@ export function hub(app, c, flash) {
     if (act === 'train' || act === 'train-to') {
       const f0 = { fit: a.fitness, fat: a.fatigue };
       const gains = {}, lines = [], news = [];
-      let weeks = 0, st = 'ok', injured = 0, healed = false;
+      let weeks = 0, st = 'ok', injured = 0, healed = false, wlines = [], lastSrc = null;
       do {
         const rep = K.advanceWeek(c); weeks++;
+        wlines = TR.reportLines(c, rep); lastSrc = rep.src;
         for (const [k, v] of Object.entries(rep.gains)) gains[k] = (gains[k] || 0) + v;
         for (const t of rep.events) lines.push({ t });
         lines.push(...(rep.body || []));
@@ -287,7 +295,7 @@ export function hub(app, c, flash) {
         news.push(...(c.news || []));
       } while (act === 'train-to' && st === 'ok' && !injured && !healed && !c.ath.body?.flare && K.current(c).type !== 'meet');
       K.saveCareer(c);
-      const out = [...gainLines({ gains, injured: 0, events: [] }), { t: `Fitness ${pct(f0.fit, 1.1)} → ${pct(a.fitness, 1.1)}, fatigue ${pct(f0.fat, 1.4)} → ${pct(a.fatigue, 1.4)}.`, k: a.fitness >= f0.fit ? 'good' : '' }, ...lines, ...newsLines(news)];
+      const out = [...wlines, ...gainLines({ gains, injured: 0, events: [], src: weeks === 1 ? lastSrc : null }), { t: `Fitness ${pct(f0.fit, 1.1)} → ${pct(a.fitness, 1.1)}, fatigue ${pct(f0.fat, 1.4)} → ${pct(a.fatigue, 1.4)}.`, k: a.fitness >= f0.fit ? 'good' : '' }, ...lines, ...newsLines(news)];
       if (st === 'season-end') return seasonEnd(app, c, { title: 'Season over', lines: out });
       return hub(app, c, { title: weeks > 1 ? `${weeks} weeks of training` : 'Week done', lines: out });
     }
@@ -298,7 +306,8 @@ export function hub(app, c, flash) {
         const out = K.recordMeet(c, race, meet);
         const P = race.runners.find((x) => x.ath.id === 'me');
         const tl = c.tier === 'college' && !P ? race.teamScores().find((t) => t.teamId === c.team.id) : null;
-        const lines = [...(P ? [{ t: `${ordinal(P.place)} of ${race.runners.length} in ${fmtTime(P.time)}.`, k: P.place <= 3 ? 'good' : '' }] : tl ? [{ t: `${c.team.name} placed ${ordinal(tl.place)} of ${race.teamScores().length} teams.` }] : []), ...out.lines.map((t) => ({ t, k: /^Race-day form/.test(t) ? (out.form?.sec >= 0 ? 'good' : 'bad') : /qualified|at-large/i.test(t) && !/^Not/.test(t) ? 'good' : '' })), ...gainLines(rep)];
+        const wl = P ? TR.warmLine(c, race.D, (f, d) => K.formSeconds(f, d, c.sex, c.tier)) : null;
+        const lines = [...(P ? [{ t: `${ordinal(P.place)} of ${race.runners.length} in ${fmtTime(P.time)}.`, k: P.place <= 3 ? 'good' : '' }] : tl ? [{ t: `${c.team.name} placed ${ordinal(tl.place)} of ${race.teamScores().length} teams.` }] : []), ...out.lines.map((t) => ({ t, k: /^Race-day form/.test(t) ? (out.form?.sec >= 0 ? 'good' : 'bad') : /qualified|at-large/i.test(t) && !/^Not/.test(t) ? 'good' : '' })), ...(wl ? [wl] : []), ...[TR.peakLine(c, meet)].filter(Boolean), ...gainLines(rep), ...TR.reportLines(c, rep)];
         const st = K.nextWeek(c); K.saveCareer(c);
         lines.push(...newsLines(c.news));
         if (st === 'season-end') return seasonEnd(app, c, { title: meet.name, lines });
@@ -442,8 +451,8 @@ function nextMeetLine(c) {
 }
 function gainLines(rep) {
   const lines = [];
-  const g = Object.entries(rep.gains).filter(([, v]) => v >= 0.05).sort((x, y) => y[1] - x[1]);
-  if (g.length) lines.push({ t: 'Training gains: ' + g.map(([k, v]) => `${ATTRS.find((x) => x.k === k).label} +${v.toFixed(1)}`).join(', ') + '.', k: 'good' });
+  const gt = TR.gainText(rep);
+  if (gt) lines.push({ t: gt, k: 'good' });
   if (rep.injured && !rep.injury) lines.push({ t: `Injured for ${rep.injured} week${rep.injured > 1 ? 's' : ''}.`, k: 'bad' });
   for (const l of rep.body || []) lines.push(l);
   for (const t of rep.events) lines.push({ t });

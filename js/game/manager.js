@@ -10,9 +10,10 @@ import { makeField, scoringFor, teamFromTuple, BASE_LEVEL } from './fields.js';
 import { seasonSchedule } from './schedule.js';
 import { programById, conferenceOf, confMembers, regionPrefer, isLocal, currentId } from './programs.js';
 import { trainWeek, ensureTrainingState, freshness, offseasonGrowth, MILES, injuryRisk } from './training.js';
+import * as CO from './coaching.js'; // training groups, team workouts, buy-in, talks
 
 const KEY = 'harrier.dynasty';
-export const loadDynasty = () => { const d = store.get(KEY); return d ? migrateDynasty(d) : null; };
+export const loadDynasty = () => { const d = store.get(KEY); return d ? CO.ensureCoaching(migrateDynasty(d)) : null; };
 export const saveDynasty = (d) => store.set(KEY, d);
 export const deleteDynasty = () => store.del(KEY);
 
@@ -108,6 +109,7 @@ export function newDynasty({ tier, sex, region, team, build, coach }) {
   const pool = leaguePool(rng, d);
   d.lbase = {};
   for (const p of pool) if (p.id !== t.id) { d.strength[p.id] = +p.s.toFixed(2); d.lbase[p.id] = d.tier === 'college' ? +(p.s * 0.7).toFixed(2) : 0; }
+  CO.ensureCoaching(d); d.auto = true;
   startSeason(d, rng);
   note(d, `${d.coach} takes over at ${t.name}. ${BUILDS[build].sub}.`, 'good');
   saveDynasty(d);
@@ -119,6 +121,7 @@ function startSeason(d, rng) {
   const prog = d.tier === 'college' ? programById(d.team.id) : null;
   d.sched = seasonSchedule(d.tier, d.region, d.season, prog ? collegeSchedOpts(d) : { teamMode: true });
   autoLineup(d);
+  CO.ensureCoaching(d); CO.applyTeamAuto(d);
   const rk = poll(d).findIndex((x) => x.id === d.team.id) + 1;
   d.preRank = rk;
   const champ = d.tier === 'hs' ? 'State championship' : 'NCAA Championships';
@@ -151,7 +154,7 @@ export function teamName(d, id) {
 }
 
 export function weekRisk(d) {
-  return d.roster.map((a) => injuryRisk(a, d.plan.miles * LOADS[a.load || 'normal'].k, d.plan.focus, d.tier)).reduce((s, x) => s + x, 0) / d.roster.length;
+  return d.roster.map((a) => { const p = CO.planOf(d, CO.groupOf(d, a)) || d.plan; return injuryRisk(a, p.miles * LOADS[a.load || 'normal'].k, p.focus, d.tier) * (a.sore && a.load !== 'easy' ? 2.5 : 1); }).reduce((s, x) => s + x, 0) / d.roster.length;
 }
 
 // --- the week ----------------------------------------------------------------
@@ -159,15 +162,22 @@ export function advanceWeek(d) {
   const rng = new RNG(d.seed + d.season * 211 + d.wi * 13);
   const e = current(d);
   const raceWeek = e.type === 'meet' && !meetSkipped(d, e);
-  const rep = { injuries: [], risers: [], returns: [] };
+  const rep = { injuries: [], risers: [], returns: [], sore: [], settled: [], freelance: [] };
+  const weeks = {};
+  CO.ensureCoaching(d);
   for (const a of d.roster) {
     const was = a.injury;
     const before = ovr(a.a);
-    const r = trainWeek(a, { focus: d.plan.focus, miles: Math.round(d.plan.miles * LOADS[a.load || 'normal'].k), tier: d.tier, rng, raceWeek });
-    if (r.injured) { rep.injuries.push(a); note(d, `${fullName(a)} is injured (${rng.pick(['calf', 'shin', 'Achilles', 'hamstring', 'foot', 'hip'])}), out ${r.injured} wk.`, 'bad'); }
+    const sore = a.sore;
+    // each runner trains on their group's week (varsity or JV), scaled by their load
+    const { r, wk, g } = CO.runnerWeek(d, a, { rng, raceWeek, rep });
+    weeks[g] ||= wk;
+    if (r.injured) { rep.injuries.push(a); note(d, `${fullName(a)} is injured (${sore || rng.pick(['calf', 'shin', 'Achilles', 'hamstring', 'foot', 'hip'])}), out ${r.injured} wk.`, 'bad'); }
     if (was && !a.injury) rep.returns.push(a);
     if (ovr(a.a) > before) rep.risers.push(a);
   }
+  rep.tw = CO.teamWorkouts(d, rng, weeks);
+  for (const a of rep.sore) note(d, `${fullName(a)} has a sore ${a.sore}. Ease off, or keep training and risk it.`, 'bad');
   // the rest of the league moves too
   for (const id of Object.keys(d.strength)) d.strength[id] = +(d.strength[id] + rng.normal(0.08, 0.12)).toFixed(2);
   // an injured runner falls out of the seven automatically
@@ -179,7 +189,7 @@ export function advanceWeek(d) {
   }
   return rep;
 }
-export function nextWeek(d) { d.wi++; return d.wi >= d.sched.length ? 'season-end' : 'ok'; }
+export function nextWeek(d) { d.wi++; if (d.wi >= d.sched.length) return 'season-end'; CO.applyTeamAuto(d); return 'ok'; }
 
 // --- meets ---------------------------------------------------------------------
 export function buildMeet(d, meet) {
@@ -191,7 +201,7 @@ export function buildMeet(d, meet) {
   const seven = d.lineup.map((id) => byId(d, id)).filter((a) => a && !a.injury);
   const extra = {};
   for (const a of seven) {
-    extra[a.id] = { freshness: freshness(a), dayForm: dayFormRoll(rng, a) + ((a.morale ?? 0.6) - 0.6) * 0.01 };
+    extra[a.id] = { freshness: freshness(a), dayForm: dayFormRoll(rng, a) + ((a.morale ?? 0.6) - 0.6) * 0.01 + CO.talkFx(d, a) };
     if (d.packLeader && a.id !== d.packLeader && a.tactic === 'pack') extra[a.id].packLeader = d.packLeader;
   }
   const local = d.tier === 'hs' && !meet.big && meet.key !== 'nationals';
@@ -271,7 +281,8 @@ export function beginOffseason(d) {
   else d.prestige = clamp(Math.round(d.prestige + (rev.met ? 3 : -2)), 30, 99);
   const grads = d.roster.filter((a) => a.yr >= 4);
   d.roster = d.roster.filter((a) => a.yr < 4);
-  for (const a of d.roster) { offseasonGrowth(a, rng); a.yr++; a.injury = 0; }
+  for (const a of d.roster) { offseasonGrowth(a, rng); a.yr++; a.injury = 0; a.sore = null; a.sharp = 0; a.stale = 0; a.sharpRun = 0; }
+  if (d.project && !d.roster.some((a) => a.id === d.project)) d.project = null;
   // league churn: everyone regresses toward their programme's level a little
   for (const id of Object.keys(d.strength)) { const b = d.lbase?.[id] ?? 0; d.strength[id] = +(b + (d.strength[id] - 0.9 - b) * 0.65 + rng.normal(0, 1.8)).toFixed(2); }
   d.phase = 'recruit';
@@ -328,7 +339,7 @@ export function signingDay(d) {
   // walk-ons fill the gaps
   const off = (d.tier === 'college' ? (d.prestige - 75) * 0.25 : 0) - 5;
   const walk = [];
-  while (d.roster.length < 9) { const a = freshAthlete(rng, d, 1, off); d.roster.push(a); walk.push(a); }
+  while (d.roster.length < 9) { const a = CO.walkOn(freshAthlete(rng, d, 1, off), rng); d.roster.push(a); walk.push(a); }
   d.prospects = null;
   d.season++;
   startSeason(d, rng);
