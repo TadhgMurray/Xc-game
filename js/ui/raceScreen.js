@@ -390,7 +390,7 @@ export function runRace(app, opts) {
     el.clock.textContent = fmtTime(race.t, 0);
     const pf = state.spectating && P ? P : focus; // once you're home, the big number is yours
     el.place.textContent = pf.done ? pf.place : pf.curPlace;
-    const pace = (v) => (race.course.track ? `${((race.lapReal || race.course.lap || 400) / Math.max(0.5, v)).toFixed(1)} /lap` : fmtPace(v, unit));
+    const pace = (v) => (v < 0.5 ? '–' : race.course.track ? `${((race.lapReal || race.course.lap || 400) / Math.max(0.5, v)).toFixed(1)} /lap` : fmtPace(v, unit));
     el.pace.textContent = focus.done ? `${shortName(focus.ath)} · ${fmtTime(focus.time)}` : `${focus.isPlayer ? 'Pace' : shortName(focus.ath)} ${pace(focus.v)}`;
     const ch = el.console.offsetHeight;
     if (ch !== state.ch) { state.ch = ch; document.documentElement.style.setProperty('--console-h', ch + 'px'); }
@@ -483,7 +483,10 @@ export function runRace(app, opts) {
     }
     const rows = [];
     const W0 = race.finishers.length ? race.results()[0].r : null;
+    const shown = new Set();
     const add = (r, i) => {
+      if (shown.has(r)) return; // a team-mate right beside you is listed once
+      shown.add(r);
       const cls = r.isPlayer ? 'me' : myTeam && r.teamId === myTeam ? 'mine' : '';
       const g = r.done ? (i === 0 ? fmtTime(r.time) : '+' + fmtTime(r.time - W0.time)) : i === 0 ? fmtTime(race.t, 0) : '+' + race.gapAt(r).toFixed(1);
       rows.push(`<div class="brow ${cls}"><span class="p">${i + 1}</span><span class="sw" style="background:${r.team?.colors[0] || '#888'}"></span><span class="nm">${esc(shortName(r.ath))}<small>${esc(r.team?.short || '')}</small></span><span class="g">${g}</span></div>`);

@@ -54,11 +54,16 @@ test('track: a full high school track season after cross country', () => {
     assert.equal(c.track.prs[ev].time, best, `PR for the ${ev}`);
     assert.equal(T.seasonBest(c, ev).time, best);
   }
-  assert.ok(T.records(c).length === 2);
+  // the 1600 and 3200, plus the mile or 2 mile if a meet that holds those (nationals) was reached
+  const recs = T.records(c).map((r) => r.ev);
+  assert.ok(recs.includes(1600) && recs.includes(3200) && recs.every((e) => [1600, 3200, 1609, 3219].includes(e)), JSON.stringify(recs));
   // qualifying: state only in events that came through the sectional
+  // (a runner who qualified can still miss it hurt: the summary then says why)
+  const missed = rows.some((h) => h.key === 'tstate' && !h.place && h.why);
   for (const ev of [1600, 3200]) {
-    const ran = rows.some((h) => h.key === 'tstate' && h.event === ev);
-    assert.equal(ran, !!c.qual['tsect:' + ev], `state in the ${ev} only if qualified`);
+    const ran = rows.some((h) => h.key === 'tstate' && h.event === ev && h.place);
+    if (ran) assert.ok(c.qual['tsect:' + ev], `state in the ${ev} only if qualified`);
+    else assert.ok(!c.qual['tsect:' + ev] || missed, `qualified for state in the ${ev} but missed it with no reason`);
   }
   // the school year ends after the track season
   assert.equal(K.endSeason(c), 'next');

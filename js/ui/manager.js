@@ -199,6 +199,7 @@ function weekLines(rep, d) {
   if (rep.risers.length) L.push({ t: `Improving: ${rep.risers.slice(0, 6).map(shortName).join(', ')}${rep.risers.length > 6 ? ` and ${rep.risers.length - 6} more` : ''}.`, k: 'good' });
   for (const a of rep.injuries) L.push({ t: `${fullName(a)} picked up an injury, out ${a.injury} week${a.injury > 1 ? 's' : ''}.`, k: 'bad' });
   for (const a of rep.returns) L.push({ t: `${fullName(a)} is back in full training.`, k: 'good' });
+  if (!L.length) L.push({ t: 'A quiet week: everyone got the work in and nobody picked anything up.' });
   return L;
 }
 

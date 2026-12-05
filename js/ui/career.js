@@ -592,8 +592,8 @@ function seasonEnd(app, c, flash) {
     <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">${esc(K.classLabel(c))}</span></div><h2>${indoor ? 'Indoor season over' : trk ? `Track season ${c.season} in the books` : toTrack ? 'Cross country season over' : `Season ${c.season} in the books`}</h2><p class="lead">${esc(c.team.name)} · ${esc(fullName(c.ath))}${toIndoor ? ' · Next: the winter indoor season, or a winter break and then the spring track season.' : indoor ? ' · Next: the outdoor track season.' : toTrack ? ' · Next: a winter break, then the spring track season.' : ''}</p></div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:24px">
       ${flash ? `<div class="panel"><h3>${esc(flash.title)}</h3><div class="log">${flash.lines.map((l) => `<p class="${l.k || ''}">${esc(l.t)}</p>`).join('')}</div></div>` : ''}
-      ${trk ? trackTable(rows) : `<div class="tbl-wrap"><table class="res"><thead><tr><th>Wk</th><th>Meet</th><th>Course</th><th class="r">Place</th><th class="r">Time</th><th class="r">Form</th><th class="r">Team</th></tr></thead><tbody>
-        ${rows.map((h) => `<tr><td>${h.week}</td><td>${esc(h.meet)}</td><td>${esc(courseById(h.course).name)}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : WHY_SHORT[h.why] || 'DNS'}</td><td class="r">${h.time ? fmtTime(h.time) : '—'}</td><td class="r">${h.form != null ? sgn(h.form) : '—'}${h.hurt ? ` <small class="muted" title="Raced hurt: ${(h.hurt * 100).toFixed(1)}% off your speed">hurt</small>` : ''}</td><td class="r">${h.teamPlace ? ordinal(h.teamPlace) : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No races this season.</td></tr>'}
+      ${trk ? trackTable(rows) : `<div class="tbl-wrap"><table class="res"><thead><tr><th class="opt">Wk</th><th>Meet</th><th>Course</th><th class="r">Place</th><th class="r">Time</th><th class="r opt">Form</th><th class="r">Team</th></tr></thead><tbody>
+        ${rows.map((h) => `<tr><td class="opt">${h.week}</td><td>${esc(h.meet)}</td><td>${esc(courseById(h.course).name)}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : WHY_SHORT[h.why] || 'DNS'}</td><td class="r">${h.time ? fmtTime(h.time) : '—'}</td><td class="r opt">${h.form != null ? sgn(h.form) : '—'}${h.hurt ? ` <small class="muted" title="Raced hurt: ${(h.hurt * 100).toFixed(1)}% off your speed">hurt</small>` : ''}</td><td class="r">${h.teamPlace ? ordinal(h.teamPlace) : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No races this season.</td></tr>'}
       </tbody></table></div>`}
       <p>${seasonLine(c)}</p>
       ${bestsPanel(c, { season: true })}
@@ -711,8 +711,8 @@ function trackRecordsPanel(c, { all = false } = {}) {
 }
 
 function trackTable(rows) {
-  return `<div class="tbl-wrap"><table class="res"><thead><tr><th>Wk</th><th>Meet</th><th>Event</th><th class="r">Place</th><th class="r">Time</th><th class="r">Form</th></tr></thead><tbody>
-    ${rows.map((h) => `<tr><td>${h.week}</td><td>${esc(h.meet)}<br><small class="muted">${esc(h.venue || '')}</small></td><td>${esc(eventName(h.event))}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : WHY_TRACK[h.why] || 'DNS'}</td><td class="r">${h.time ? `${markT(h.time)}${h.pr ? ' <span class="tag green">PR</span>' : h.sb ? ' <span class="tag">SB</span>' : ''}` : '—'}</td><td class="r">${h.form != null ? sgn(h.form) : '—'}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No races this season.</td></tr>'}
+  return `<div class="tbl-wrap"><table class="res"><thead><tr><th class="opt">Wk</th><th>Meet</th><th>Event</th><th class="r">Place</th><th class="r">Time</th><th class="r opt">Form</th></tr></thead><tbody>
+    ${rows.map((h) => `<tr><td class="opt">${h.week}</td><td>${esc(h.meet)}<br><small class="muted">${esc(h.venue || '')}</small></td><td class="nw">${esc(eventName(h.event))}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : WHY_TRACK[h.why] || 'DNS'}</td><td class="r">${h.time ? `${markT(h.time)}${h.pr ? ' <span class="tag green">PR</span>' : h.sb ? ' <span class="tag">SB</span>' : ''}` : '—'}</td><td class="r opt">${h.form != null ? sgn(h.form) : '—'}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No races this season.</td></tr>'}
   </tbody></table></div>`;
 }
 
