@@ -97,6 +97,8 @@ The console has the same controls as buttons, so it works on touch screens.
 
 **You can run a bad race.** The effort dial goes from 70% to 140% of your critical speed, and nothing paces you unless you turn on auto-pace. Run the tank dry before the last 150 m and you blow up: you slow to 80–94% of your critical speed until the reserve is a third full again, and each blow-up costs you 2% for the rest of the race. Go out too hard and you can lead at 1K and finish 40th.
 
+**Falls.** Packs jostle. Rubbing shoulders, clipping the heels of the runner in front, or steering into someone carries a small chance of going down. The chance is higher in the start crush, in mud, on downhills and at hay bales and water, and when you've blown up. Good racecraft lowers it. A fall costs about 3–6 seconds and a little of your reserve, and a runner down in front of you can take you with them. Expect about one fall in an 84-runner high school race and a handful in a 200-runner championship. Falls are rare on the track. The HUD warns you when it's getting physical (on Hints and Full assists). In the career a bad fall can cost you a week with a twisted ankle.
+
 **Assists** (chosen on the start screen, remembered):
 
 - **Full**: the green pacing arrow, the "kick now" call and auto-pace.

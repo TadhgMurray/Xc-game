@@ -5,7 +5,7 @@
 
 import { clamp, lerp, mix, shade, rgba, hashStr, RNG, fmtTime, luminance, store } from '../util.js';
 import { GRADE, lightSprite, lightClouds, soften, groundTile, lightLeak, realTree } from './realism.js';
-import { computePose, drawRunnerFigure, drawSpectator, kitFor, roundRect } from './runner.js';
+import { computePose, drawRunnerFigure, drawSpectator, kitFor, roundRect, fallAmount } from './runner.js';
 import { shortName } from '../sim/athlete.js';
 import { ChaseView } from './chase.js';
 import { placeLandmarks } from './landmarks.js';
@@ -65,7 +65,7 @@ export class Scene {
     this.W = W; this.H = H; this.dpr = dpr;
     this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(H * dpr);
     // a phone held upright shows less of the course, closer: 42 m across was ants on a 390 px screen
-    this.basePpm = clamp(Math.min(W / (W < H ? 24 : 42), H / 20), 9, 34);
+    this.basePpm = this.course?.track ? clamp(Math.min(W / (W < H ? 15 : 26), H / 13), 12, 52) : clamp(Math.min(W / (W < H ? 19 : 33), H / 17), 10, 42);
     if (this.course) this.buildLayers();
   }
 
@@ -74,7 +74,8 @@ export class Scene {
     const { W, H, dpr, theme } = this;
     this.skyFor = -1;
     const tileW = 2200;
-    this.backTile = this.makeBackdrop(tileW, Math.round(H * (this.course.track && theme.backdrop === 'stadium' ? 0.55 : 0.34)));
+    this.backTile = this.makeBackdrop(tileW, Math.round(H * 0.34), this.course.track && theme.backdrop === 'stadium' ? 'rolling' : theme.backdrop);
+    this.standTile = this.course.track ? this.makeBackdrop(tileW, Math.round(H * 0.24), 'stadium') : null;
     this.cloudTile = this.makeClouds(tileW, Math.round(H * 0.4));
     this.farTreeTile = this.makeFarTrees(tileW, Math.round(H * 0.12));
     // tree sprites
@@ -150,7 +151,7 @@ export class Scene {
     return c;
   }
 
-  makeBackdrop(w, h) {
+  makeBackdrop(w, h, kind = this.theme.backdrop) {
     const [c, x] = this.canvas(w, h);
     const R = new RNG(this.seed + 11);
     const th = this.theme, haze = th.sky[1];
@@ -185,7 +186,7 @@ export class Scene {
         px += bw + R.range(0, 6);
       }
     };
-    switch (th.backdrop) {
+    switch (kind) {
       case 'stadium': {
         ridge(far, h * 0.85, h * 0.12, 0.2, this.seed);
         this.dotTrees(x, w, h, mid, R, 0.9);
@@ -453,6 +454,7 @@ export class Scene {
 
   // ---------------------------------------------------------------- frame
   frame(dt) {
+    this.dtLast = dt;
     if (!this.race) return;
     this.time += dt;
     this.frameNo = (this.frameNo || 0) + 1;
@@ -466,6 +468,9 @@ export class Scene {
       if (r.vl == null || this.race.t < 0.05) { r.vl = r.l; continue; }
       const d = r.l - r.vl;
       r.vl += Math.abs(d) > 1.5 ? Math.sign(d) * Math.max(Math.abs(d) * ease, Math.min(Math.abs(d), 9 * dt)) : d * ease;
+      // never draw anyone outside the tapes, however the easing lags a narrowing trail
+      const wv = track.widthAt(clamp(r.s, 0, track.D));
+      r.vl = clamp(r.vl, Math.min(0.2, wv / 2), Math.max(wv - 0.2, wv / 2));
     }
     if (this.view === 'chase') {
       this.chase ||= new ChaseView(this);
@@ -482,7 +487,7 @@ export class Scene {
     const f = this.follow || this.race.player || this.race.leader;
     this.zoom += (this.zoomTarget - this.zoom) * Math.min(1, dt * 2.5);
     const ppm = (this.ppm = this.basePpm * this.zoom);
-    const dpm = (this.dpm = ppm * 0.42);
+    const dpm = (this.dpm = ppm * (this.course.track ? 0.3 : 0.42)); // a flatter look across a flat track
     const tgt = this.fixedS != null ? this.fixedS : f ? f.s + (W * 0.12) / ppm : 0;
     const k = Math.min(1, dt * (Math.abs(tgt - this.camS) > 120 ? 30 : 5));
     this.camS += (tgt - this.camS) * k;
@@ -494,7 +499,7 @@ export class Scene {
     this.ex += (exT - this.ex) * Math.min(1, dt * 2);
     this.camElev += (track.elevAt(clamp(this.camS, 0, track.D)) - this.camElev) * Math.min(1, dt * 4);
     const Hv = H - this.insetBottom;
-    this.baseY = Hv * 0.84;
+    this.baseY = Hv * (this.course.track ? 0.9 : 0.84);
     this.horizonY = Hv * 0.37;
     if (this.skyFor !== Hv) {
       this.skyFor = Hv;
@@ -547,13 +552,28 @@ export class Scene {
     for (let x = cxo - tw; x < W; x += tw) ctx.drawImage(this.cloudTile, x, 0, tw, this.cloudTile.height / this.dpr);
     const lift = clamp((this.camElev - this.track.minE) * this.ppm * this.ex * 0.08, 0, (H - this.insetBottom) * 0.05);
     const bw = this.backTile.width / this.dpr, bh = this.backTile.height / this.dpr;
-    if (this.course.track && this.theme.backdrop === 'stadium') {
-      // a stadium: the stand rises straight up from just behind the advertising boards
-      const w = this.track.widthAt(clamp(this.camS, 0, this.track.D));
-      this.farTreeBase = this.gy(this.camS) - (w + 4.5) * this.dpm;
-      this.topDepth = w + 4.5;
-      const bxs = -((this.camS * this.ppm * 0.35) % bw);
-      for (let x = bxs - bw; x < W; x += bw) ctx.drawImage(this.backTile, x, this.farTreeBase + 2 - bh, bw, bh);
+    if (this.course.track) {
+      // the camera is in the stand on the outside, looking across the track and the infield
+      // to the far side of the oval: a stand there if the venue has one, open ground if not
+      const Hv = H - this.insetBottom, w = this.track.widthAt(clamp(this.camS, 0, this.track.D));
+      this.farTreeBase = Math.max(Hv * 0.3, this.gy(this.camS) - (w + 16) * this.dpm);
+      this.topDepth = (this.baseY - this.farTreeBase) / this.dpm;
+      const lp = (((this.track.offset + this.camS) % 400) + 400) % 400, opp = (lp + 200) % 400;
+      const st = (this.course.stands || []).find(([p0, p1]) => opp >= p0 && opp < p1);
+      const kT = st ? 1 : 0;
+      this.standK = this.standK == null ? kT : this.standK + (kT - this.standK) * Math.min(1, (this.dtLast || 0.016) * 2);
+      this.standH = (this.standH ?? (st ? st[3] : 16)) + ((st ? st[3] : this.standH ?? 16) - (this.standH ?? 16)) * Math.min(1, (this.dtLast || 0.016) * 2);
+      if (this.standK < 0.99) {
+        const bxo = -((this.camS * this.ppm * 0.05) % bw);
+        for (let x = bxo - bw; x < W; x += bw) ctx.drawImage(this.backTile, x, this.farTreeBase + 2 - bh, bw, bh);
+      }
+      if (this.standK > 0.01) {
+        const sw = this.standTile.width / this.dpr, sh = (this.standTile.height / this.dpr) * clamp(this.standH / 22, 0.55, 1.1);
+        const sxo = -((this.camS * this.ppm * 0.3) % sw);
+        ctx.globalAlpha = this.standK;
+        for (let x = sxo - sw; x < W; x += sw) ctx.drawImage(this.standTile, x, this.farTreeBase + 2 - sh, sw, sh);
+        ctx.globalAlpha = 1;
+      }
       return;
     }
     const bxo = -((this.camS * this.ppm * 0.05) % bw);
@@ -653,6 +673,11 @@ export class Scene {
       const kinds = this.treeKinds;
       const kind = kinds[Math.floor(H1(m, 15) * kinds.length)];
       items.push({ type: 'tree', s: m + H1(m, 13) * 3, d: depth, h: (woods ? 13 : 8) + H1(m, 14) * 7, v: Math.floor(H1(m, 16) * 6), kind });
+      // in the woods, more rows of trunks going back to the tree line, so it reads as a forest
+      if (woods) for (let row = 0; row < 2; row++) {
+        const d2 = w + 6 + row * 7 + H1(m * 3 + row, 18) * 6;
+        if (H1(m * 3 + row, 17) < 0.75 && this.vd(sc, d2) <= topDepth + 6) items.push({ type: 'tree', s: m + 1 + H1(m * 3 + row, 19) * 2, d: d2, h: 14 + H1(m * 3 + row, 20) * 8, v: Math.floor(H1(m * 3 + row, 21) * 6), kind });
+      }
     }
     // spectators
     const crowd = th.crowd;
@@ -717,12 +742,16 @@ export class Scene {
     ctx.beginPath();
     let started = false;
     for (let s = first; s <= s1 + post; s += post / 2) {
-      const d = depthFn(s); const y = this.ly(s, d) - 0.85 * ppm * this.depthScale(d) + (Math.abs(((s - first) / post) % 1 - 0.5) < 0.01 ? 0.08 * ppm : 0);
+      const d = depthFn(s);
+      if (d == null) { started = false; continue; }
+      const y = this.ly(s, d) - 0.85 * ppm * this.depthScale(d) + (Math.abs(((s - first) / post) % 1 - 0.5) < 0.01 ? 0.08 * ppm : 0);
       if (!started) { ctx.moveTo(this.sx(s), y); started = true; } else ctx.lineTo(this.sx(s), y);
     }
     ctx.stroke();
     for (let s = first; s <= s1 + post; s += post) {
-      const d = depthFn(s), sc = this.depthScale(d) * ppm, x = this.sx(s), y = this.ly(s, d);
+      const d = depthFn(s);
+      if (d == null) continue;
+      const sc = this.depthScale(d) * ppm, x = this.sx(s), y = this.ly(s, d);
       ctx.fillStyle = '#efece2'; ctx.fillRect(x - 0.03 * sc, y - 0.95 * sc, 0.06 * sc, 0.95 * sc);
       const fi = Math.round(s / post);
       if (H1(fi, back ? 51 : 52) < 0.45) {
@@ -765,6 +794,12 @@ export class Scene {
       const w = tr.widthAt(clamp(s, 0, D)), w2 = tr.widthAt(clamp(s + step, 0, D));
       let c = this.surfaceColor(i);
       if (tr.terr[i] === 'grass' && Math.floor(s / 5) % 2) c = shade(c, 0.045);
+      // feather a change of surface over a few metres rather than a ruled edge
+      for (let k = 1; k <= 3; k++) {
+        const jb = tr.idx(clamp(s - k, 0, D)), jf = tr.idx(clamp(s + k, 0, D));
+        const j = tr.terr[jb] !== tr.terr[i] ? jb : tr.terr[jf] !== tr.terr[i] ? jf : -1;
+        if (j >= 0) { c = mix(c, this.surfaceColor(j), 0.5 * (1 - (k - 0.5) / 3.5)); break; }
+      }
       ctx.fillStyle = c;
       const x0 = this.sx(s) - 0.5, x1 = this.sx(s + step) + 0.5;
       ctx.beginPath();
@@ -801,10 +836,24 @@ export class Scene {
         for (let s2 = a; s2 <= b; s2 += 2) { const y = this.ly(s2, k * lw); s2 === a ? ctx.moveTo(this.sx(s2), y) : ctx.lineTo(this.sx(s2), y); }
         ctx.stroke();
       }
-      // a row of advertising boards along the outside of the apron, in front of the stands
-      const bd = w + 2.6, cols = ['#14243b', '#f4f1ea', '#b3202a', '#14243b', '#1d5f3a'];
+      // across the infield: the far side of the oval, then the boards in front of the far stand
+      const td = this.topDepth, x0s = this.sx(a), x1s = this.sx(b);
+      if (td - w > 6) {
+        const f0 = td - 3.6, f1 = td - 1.0;
+        ctx.fillStyle = shade(this.course.surface, -0.05);
+        ctx.fillRect(x0s, this.ly(a, f1), x1s - x0s, this.ly(a, f0) - this.ly(a, f1));
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1;
+        for (let k = 0; k <= 4; k++) { const y = this.ly(a, f0 + (k * (f1 - f0)) / 4); ctx.beginPath(); ctx.moveTo(x0s, y); ctx.lineTo(x1s, y); ctx.stroke(); }
+        // the steeplechase water jump and a few infield markings, so the grass isn't a void
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        for (let s2 = Math.floor(a / 50) * 50; s2 < b; s2 += 50) {
+          const y = this.ly(s2, w + (td - w) * 0.45);
+          ctx.beginPath(); ctx.moveTo(this.sx(s2), y); ctx.lineTo(this.sx(s2 + 18), y); ctx.stroke();
+        }
+      }
+      const bd = td - 0.6, cols = ['#14243b', '#f4f1ea', '#b3202a', '#14243b', '#1d5f3a'];
       for (let s2 = Math.floor(a / 6) * 6; s2 < b; s2 += 6) {
-        const x0 = this.sx(s2), x1 = this.sx(s2 + 5.9), y0 = this.ly(s2, bd), y1 = this.ly(s2 + 5.9, bd), hh = 0.9 * ppm * this.depthScale(bd);
+        const x0 = this.sx(s2), x1 = this.sx(s2 + 5.9), y0 = this.ly(s2, bd), y1 = this.ly(s2 + 5.9, bd), hh = 0.9 * ppm * this.depthScale(bd) * 0.4;
         ctx.fillStyle = cols[Math.floor(H1(s2, 81) * cols.length)];
         ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x1, y1 - hh); ctx.lineTo(x0, y0 - hh); ctx.closePath(); ctx.fill();
         ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x0 + (x1 - x0) * 0.2, (y0 + y1) / 2 - hh * 0.6, (x1 - x0) * 0.5, hh * 0.2);
@@ -816,11 +865,15 @@ export class Scene {
       const mud = tr.mudness[i];
       const t = tr.terr[i];
       if (mud > 0.4) {
-        for (let r = 0; r < 3; r++) {
-          const l = 0.8 + r * 1.3 + Math.sin(m * 0.05 + r) * 0.3;
-          if (l > w - 0.3) continue;
-          ctx.strokeStyle = rgba('#2e2016', 0.25 * mud); ctx.lineWidth = Math.max(1, ppm * 0.12);
-          ctx.beginPath(); ctx.moveTo(this.sx(m), this.ly(m, l)); ctx.lineTo(this.sx(m + 1), this.ly(m + 1, l)); ctx.stroke();
+        // ruts: broken, wandering tracks spread over the width, not ruled parallel lines
+        const nR = Math.max(2, Math.round(w / 1.8));
+        for (let r = 0; r < nR; r++) {
+          if (H1(Math.floor(m / 3) * 7 + r, 58) < 0.35) continue;
+          const lr = (k) => ((r + 0.5) / nR) * w + Math.sin(k * 0.09 + r * 2.1) * 0.45 + Math.sin(k * 0.031 + r) * 0.3;
+          const l0 = lr(m), l1 = lr(m + 1);
+          if (l0 > w - 0.3 || l0 < 0.3) continue;
+          ctx.strokeStyle = rgba('#2e2016', (0.12 + 0.18 * H1(Math.floor(m / 4) + r * 31, 59)) * mud); ctx.lineWidth = Math.max(1, ppm * (0.07 + 0.08 * H1(Math.floor(m / 5) + r, 60)));
+          ctx.beginPath(); ctx.moveTo(this.sx(m), this.ly(m, l0)); ctx.lineTo(this.sx(m + 1), this.ly(m + 1, l1)); ctx.stroke();
         }
         if (H1(m, 61) < 0.07 * mud + (this.wet ? 0.05 : 0)) {
           const l = H1(m, 62) * (w - 1) + 0.5, x = this.sx(m), y = this.ly(m, l), rw = (0.6 + H1(m, 63) * 1.2) * ppm, rh = Math.max(2, rw * 0.13);
@@ -863,7 +916,7 @@ export class Scene {
       ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = Math.max(2, ppm * 0.1);
       ctx.beginPath(); ctx.moveTo(this.sx(0), this.gy(0)); ctx.lineTo(this.sx(0), this.ly(0, w)); ctx.stroke();
       ctx.lineWidth = Math.max(1, ppm * 0.05); ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-      for (let l = 4; l < w; l += 4) { ctx.beginPath(); ctx.moveTo(this.sx(0), this.ly(0, l)); ctx.lineTo(this.sx(-8), this.ly(-8, l)); ctx.stroke(); }
+      if (!this.course.track) for (let l = 4; l < w; l += 4) { ctx.beginPath(); ctx.moveTo(this.sx(0), this.ly(0, l)); ctx.lineTo(this.sx(-8), this.ly(-8, l)); ctx.stroke(); }
     }
     if (s1 > D - 30) {
       const w = tr.widthAt(D);
@@ -881,7 +934,7 @@ export class Scene {
     for (const f of tr.features) {
       const len = f.len || 0;
       if (f.at + len + 20 < s0 || f.at - 20 > s1) continue;
-      if (f.type === 'hay' && layer === 'back') {
+      if (f.type === 'hay' && layer === 'never') {
         const w = tr.widthAt(f.at);
         for (let l = w - 0.6; l > 0; l -= 1.25) {
           const x = this.sx(f.at), y = this.ly(f.at, l), sc = this.depthScale(l) * ppm;
@@ -893,14 +946,23 @@ export class Scene {
         }
       }
       if (f.type === 'water' && layer === 'back') {
-        ctx.fillStyle = 'rgba(70,62,48,0.85)';
         const a = f.at, b = f.at + len;
+        // muddy banks first, a little wider than the water
+        ctx.fillStyle = rgba(mix(this.theme.dirt, '#2e2016', 0.4), 0.8);
+        ctx.beginPath(); ctx.moveTo(this.sx(a - 1.2), this.gy(a - 1.2));
+        for (let s = a - 1.2; s <= b + 1.2; s += 1) ctx.lineTo(this.sx(s), this.ly(s, tr.widthAt(clamp(s, 0, tr.D))));
+        ctx.lineTo(this.sx(b + 1.2), this.gy(b + 1.2)); ctx.closePath(); ctx.fill();
+        const wg = ctx.createLinearGradient(0, this.ly(a, tr.widthAt(a)), 0, this.gy(a));
+        wg.addColorStop(0, mix(this.theme.sky[1], '#9cc0cc', 0.45)); wg.addColorStop(0.45, mix('#6f97a6', this.theme.sky[1], 0.2)); wg.addColorStop(1, '#2f4b57');
+        ctx.fillStyle = wg;
         ctx.beginPath(); ctx.moveTo(this.sx(a), this.gy(a) - 2);
         for (let s = a; s <= b; s += 1) ctx.lineTo(this.sx(s), this.ly(s, tr.widthAt(s) - 0.2));
         for (let s = b; s >= a; s -= 1) ctx.lineTo(this.sx(s), this.gy(s) - 2);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(200,210,215,0.35)'; ctx.lineWidth = 1;
-        for (let k = 0; k < 14; k++) { const s = a + H1(k, 81) * len, l = H1(k, 82) * tr.widthAt(s); const x = this.sx(s), y = this.ly(s, l); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (0.5 + Math.sin(this.time * 2 + k) * 0.3) * ppm, y); ctx.stroke(); }
+        ctx.strokeStyle = 'rgba(230,238,242,0.55)'; ctx.lineWidth = Math.max(1, ppm * 0.04);
+        for (let k = 0; k < 22; k++) { const s = a + H1(k, 81) * len, l = H1(k, 82) * tr.widthAt(s); const x = this.sx(s), y = this.ly(s, l); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (0.5 + Math.sin(this.time * 2 + k) * 0.3) * ppm, y); ctx.stroke(); }
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        for (let k = 0; k < 7; k++) { const l = (0.1 + 0.8 * H1(k, 83)) * tr.widthAt(a), x = this.sx(a + ((H1(k, 84) * len + this.time * 0.6) % len)), y = this.ly(a, l); ctx.fillRect(x, y, Math.min(this.sx(b) - x, (1.5 + H1(k, 85) * 3) * ppm), Math.max(1, ppm * 0.06)); }
       }
       if (f.type === 'mill') {
         const a = f.at - 7, b = f.at + 7;
@@ -921,6 +983,12 @@ export class Scene {
           for (const ps of [a, f.at, b]) { ctx.fillStyle = '#cdb994'; ctx.fillRect(this.sx(ps) - 0.25 * ppm, y0, 0.5 * ppm, this.gy(ps) - y0); ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(this.sx(ps) + 0.05 * ppm, y0, 0.2 * ppm, this.gy(ps) - y0); }
           // waterwheel below the bank
           const wx = this.sx(b + 3), wy = this.gy(b + 3) + 1.4 * ppm, wr = 1.8 * ppm;
+          ctx.fillStyle = '#8e8676'; ctx.fillRect(this.sx(b + 0.4), this.gy(b + 3) + 0.2 * ppm, 5.2 * ppm, 3.6 * ppm);
+          const mg = ctx.createLinearGradient(0, wy - wr * 0.2, 0, wy + wr * 1.3);
+          mg.addColorStop(0, '#5f7c88'); mg.addColorStop(1, '#2c3d45');
+          ctx.fillStyle = mg; ctx.fillRect(this.sx(b + 0.8), wy - wr * 0.1, 4.4 * ppm, wr * 1.4);
+          ctx.strokeStyle = 'rgba(235,242,245,0.6)'; ctx.lineWidth = 1;
+          for (let k = 0; k < 5; k++) { const yy = wy + wr * (0.05 + k * 0.22), xo = ((this.time * 30 + k * 23) % (4 * ppm)); ctx.beginPath(); ctx.moveTo(this.sx(b + 0.8) + xo, yy); ctx.lineTo(this.sx(b + 0.8) + xo + 0.6 * ppm, yy); ctx.stroke(); }
           ctx.strokeStyle = '#4a3828'; ctx.lineWidth = Math.max(2, ppm * 0.15);
           ctx.beginPath(); ctx.arc(wx, wy, wr, 0, TAU); ctx.stroke();
           for (let k = 0; k < 8; k++) { const ang = this.time * 0.8 + k * TAU / 8; ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + Math.cos(ang) * wr * 1.12, wy + Math.sin(ang) * wr * 1.12); ctx.stroke(); }
@@ -935,8 +1003,24 @@ export class Scene {
         ctx.fillStyle = '#4b5158'; ctx.fillRect(this.sx(a), gyMid, (b - a) * ppm, H);
         ctx.fillStyle = '#2f3338'; ctx.fillRect(this.sx(a), gyMid + 2.2 * ppm, (b - a) * ppm, H);
         ctx.fillStyle = '#e8d36a'; for (let s = a; s < b; s += 4) ctx.fillRect(this.sx(s), gyMid + 3.6 * ppm, 1.5 * ppm, 0.12 * ppm);
-        for (let k = 0; k < 4; k++) { const cx = this.sx(a) + (((this.time * (k % 2 ? 90 : -70) + k * 400) % ((b - a) * ppm)) + (b - a) * ppm) % ((b - a) * ppm); ctx.fillStyle = ['#b23a3a', '#d8d8d8', '#2b5a8a', '#222'][k]; roundRect(ctx, cx, gyMid + (k % 2 ? 2.7 : 4.1) * ppm, 2.2 * ppm, 0.8 * ppm, 0.2 * ppm); ctx.fill(); }
+        for (let k = 0; k < 4; k++) {
+          const span = (b - a + 10) * ppm, cx = this.sx(a - 5) + (((this.time * (k % 2 ? 1 : -1) * (6 + k) * ppm + k * span * 0.27) % span) + span) % span;
+          const cy = gyMid + (k % 2 ? 3.1 : 4.6) * ppm, L = 4.2 * ppm, Hc = 0.7 * ppm, col = ['#b23a3a', '#d8d8d8', '#2b5a8a', '#3a3a3a'][k];
+          ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(cx + 0.1 * ppm, cy - 0.05 * ppm, L, 0.15 * ppm);
+          ctx.fillStyle = col; roundRect(ctx, cx, cy - Hc, L, Hc * 0.75, 0.18 * ppm); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(cx + L * 0.22, cy - Hc); ctx.lineTo(cx + L * 0.32, cy - Hc * 1.65); ctx.lineTo(cx + L * 0.7, cy - Hc * 1.65); ctx.lineTo(cx + L * 0.82, cy - Hc); ctx.fill();
+          ctx.fillStyle = 'rgba(170,200,220,0.75)'; ctx.beginPath(); ctx.moveTo(cx + L * 0.28, cy - Hc * 1.02); ctx.lineTo(cx + L * 0.35, cy - Hc * 1.55); ctx.lineTo(cx + L * 0.67, cy - Hc * 1.55); ctx.lineTo(cx + L * 0.76, cy - Hc * 1.02); ctx.fill();
+          ctx.fillStyle = '#151515'; for (const wx of [0.2, 0.8]) { ctx.beginPath(); ctx.arc(cx + L * wx, cy - 0.22 * ppm, 0.3 * ppm, 0, TAU); ctx.fill(); }
+        }
         ctx.restore();
+        // abutments: stone walls the deck sits on, with the bank sloping down beside them
+        for (const [e, dir] of [[a, 1], [b, -1]]) {
+          const x = this.sx(e), y = this.gy(e) + 0.6 * ppm, bw = 1.6 * ppm;
+          ctx.fillStyle = '#7d7566'; ctx.fillRect(dir > 0 ? x : x - bw, y, bw, H - y);
+          ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(dir > 0 ? x + bw * 0.7 : x - bw, y, bw * 0.3, H - y);
+          ctx.strokeStyle = 'rgba(40,35,30,0.3)'; ctx.lineWidth = 1;
+          for (let yy = y + 0.5 * ppm; yy < H; yy += 0.5 * ppm) { ctx.beginPath(); ctx.moveTo(dir > 0 ? x : x - bw, yy); ctx.lineTo(dir > 0 ? x + bw : x, yy); ctx.stroke(); }
+        }
         // stone parapet
         ctx.fillStyle = '#8e8676';
         ctx.beginPath(); ctx.moveTo(this.sx(a), this.gy(a) + 0.15 * ppm); for (let s = a; s <= b; s += 2) ctx.lineTo(this.sx(s), this.gy(s) - 0.75 * ppm); ctx.lineTo(this.sx(b), this.gy(b) + 0.15 * ppm); for (let s = b; s >= a; s -= 2) ctx.lineTo(this.sx(s), this.gy(s) + 0.6 * ppm); ctx.fill();
@@ -970,24 +1054,37 @@ export class Scene {
       const w = tr.widthAt(D); // the chute
       const xf = this.sx(D), yFront = this.gy(D), yBack = this.ly(D, w + 0.5);
       const hgt = 4.2 * ppm;
-      if (layer === 'back') {
-        ctx.fillStyle = '#b81b14'; ctx.fillRect(xf - 0.35 * ppm, yBack - hgt, 0.7 * ppm, hgt);
+      if (layer === 'back' && !this.course.track) {
+        const yN = yFront + 0.5 * this.dpm, bw = 1.1 * ppm;
+        // far leg: a fat inflatable column, shaded on the side away from the sun
+        ctx.fillStyle = '#a3160f'; roundRect(ctx, xf - 0.4 * ppm, yBack - hgt, 0.8 * ppm, hgt, 0.35 * ppm); ctx.fill();
+        // the banner, from the top of the far leg to the top of the near one
         ctx.fillStyle = '#e2231a';
-        ctx.beginPath(); ctx.moveTo(xf - 0.45 * ppm, yBack - hgt); ctx.lineTo(xf - 0.45 * ppm, yFront + 0.5 * this.dpm - hgt); ctx.lineTo(xf + 0.45 * ppm, yFront + 0.5 * this.dpm - hgt - 0.9 * ppm); ctx.lineTo(xf + 0.45 * ppm, yBack - hgt - 0.9 * ppm); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(xf - bw / 2, yBack - hgt - 0.2 * ppm); ctx.lineTo(xf + bw / 2, yBack - hgt - 0.2 * ppm); ctx.lineTo(xf + bw / 2, yN - hgt + 0.2 * ppm); ctx.lineTo(xf - bw / 2, yN - hgt + 0.2 * ppm); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(xf + bw * 0.25, yBack - hgt - 0.2 * ppm, bw * 0.25, yN - yBack + 0.4 * ppm);
+        ctx.fillStyle = '#fff'; ctx.fillRect(xf - bw / 2, yBack - hgt - 0.2 * ppm, bw, 0.12 * ppm); ctx.fillRect(xf - bw / 2, yN - hgt + 0.08 * ppm, bw, 0.12 * ppm);
+        if (yN - yBack > 2.2 * ppm) {
+          ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(0.62 * ppm)}px "Barlow Condensed", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.save(); ctx.translate(xf, (yBack + yN) / 2 - hgt); ctx.rotate(-Math.PI / 2); ctx.fillText('FINISH', 0, 0); ctx.restore();
+        }
         // chute fencing beyond the line
         ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = Math.max(1, ppm * 0.04);
         for (const l of [w * 0.35, w * 0.7]) { ctx.beginPath(); ctx.moveTo(this.sx(D + 1), this.ly(D, l) - 0.8 * ppm); ctx.lineTo(this.sx(D + 30), this.ly(D, l) - 0.8 * ppm); ctx.stroke(); }
-      } else {
-        ctx.fillStyle = '#e2231a'; ctx.fillRect(xf - 0.35 * ppm, yFront + 0.5 * this.dpm - hgt, 0.7 * ppm, hgt);
-        ctx.fillStyle = '#9e140e'; ctx.fillRect(xf + 0.12 * ppm, yFront + 0.5 * this.dpm - hgt, 0.23 * ppm, hgt);
-        // race clock on the near post
-        const t = this.race.finishers[0] ? this.race.finishers[0].time + (this.race.t - this.race.finishers[0].time) : this.race.t;
-        const cw = 2.4 * ppm, ch = 0.75 * ppm, cx = xf - cw - 0.5 * ppm, cy = yFront - 3.3 * ppm;
+      } else if (layer !== 'back') {
+        const yN = yFront + 0.5 * this.dpm;
+        if (!this.course.track) {
+          // near leg
+          ctx.fillStyle = '#e2231a'; roundRect(ctx, xf - 0.42 * ppm, yN - hgt, 0.84 * ppm, hgt, 0.38 * ppm); ctx.fill();
+          ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(xf + 0.1 * ppm, yN - hgt + 0.4 * ppm, 0.3 * ppm, hgt - 0.6 * ppm);
+          ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(xf, yN, 0.7 * ppm, 0.14 * ppm, 0, 0, TAU); ctx.fill();
+        }
+        // the race clock on its own stand just past the line, nearest the camera
+        const cw = 2.2 * ppm, ch = 0.72 * ppm, sx2 = this.sx(D + 3), yG = this.ly(D + 3, -1.2), cx = sx2 - cw / 2, cy = yG - 2.3 * ppm;
+        ctx.fillStyle = '#2b2b2b'; ctx.fillRect(sx2 - 0.06 * ppm, cy + ch, 0.12 * ppm, yG - cy - ch);
+        ctx.fillRect(sx2 - 0.45 * ppm, yG - 0.06 * ppm, 0.9 * ppm, 0.1 * ppm);
         ctx.fillStyle = '#111'; roundRect(ctx, cx, cy, cw, ch, 0.08 * ppm); ctx.fill();
-        ctx.fillStyle = '#ffd34d'; ctx.font = `700 ${Math.round(0.56 * ppm)}px "Barlow Condensed", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffd34d'; ctx.font = `700 ${Math.round(0.54 * ppm)}px "Barlow Condensed", monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(fmtTime(this.race.t, 0), cx + cw / 2, cy + ch / 2 + 1);
-        ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(0.5 * ppm)}px "Barlow Condensed", sans-serif`;
-        ctx.save(); ctx.translate(xf, yFront + 0.5 * this.dpm - hgt * 0.5); ctx.rotate(-Math.PI / 2); ctx.fillText('FINISH', 0, 0); ctx.restore();
       }
     }
   }
@@ -1002,7 +1099,33 @@ export class Scene {
     const shadowA = this.course.weather === 'clear' ? 0.26 : 0.12;
     const gloves = this.cold;
     const rate = Math.min(this.timeScale, 2.5);
+    // hay bales across the course, sorted in with the runners so whoever is in front is in front
+    const bales = [];
+    for (const f of tr.features) {
+      if (f.type !== 'hay' || f.at < s0 - 3 || f.at > s1 + 3) continue;
+      const w = tr.widthAt(f.at);
+      for (let l = w - 1.1, i = 0; l > -0.5; l -= 1.22, i++) bales.push({ s: f.at + (H1(i, 152 + f.at) - 0.5) * 0.25, dep: l, k: Math.round(l * 7 + f.at) });
+    }
+    bales.sort((a, b) => b.dep - a.dep);
+    let bi = 0;
+    const bale = (b) => {
+      const sc = this.depthScale(this.vd(b.s, b.dep)) * ppm, x0 = this.sx(b.s - 0.3), x1 = this.sx(b.s + 0.3), y = this.ly(b.s, b.dep), hh = 0.45 * sc;
+      const yB = this.ly(b.s, b.dep + 0.95); // the far end of the bale
+      ctx.fillStyle = 'rgba(30,25,10,0.28)'; // shadow on the ground, thrown away from the sun
+      ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.lineTo(x1 - this.sunDir * hh * 0.9, yB + 1); ctx.lineTo(x0 - this.sunDir * hh * 0.9, yB + 1); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#d8b75a'; // top
+      ctx.beginPath(); ctx.moveTo(x0, y - hh); ctx.lineTo(x1, y - hh); ctx.lineTo(x1, yB - hh); ctx.lineTo(x0, yB - hh); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#b8923a'; ctx.fillRect(x0, y - hh, x1 - x0, hh); // the cut end facing the camera
+      ctx.strokeStyle = 'rgba(120,85,30,0.55)'; ctx.lineWidth = Math.max(1, sc * 0.02);
+      for (let k = 1; k < 5; k++) { const xx = x0 + ((x1 - x0) * k) / 5 + (H1(b.k * 5 + k, 151) - 0.5) * 2; ctx.beginPath(); ctx.moveTo(xx, y - hh); ctx.lineTo(xx + 1, y); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(70,50,20,0.7)'; // baling twine
+      for (const t of [0.3, 0.7]) { ctx.beginPath(); ctx.moveTo(x0, y - hh * t); ctx.lineTo(x1, y - hh * t); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(255,240,190,0.35)'; ctx.fillRect(x0, y - hh, x1 - x0, Math.max(1, hh * 0.08));
+      ctx.fillStyle = 'rgba(90,65,20,0.45)'; ctx.fillRect(x0, yB - hh - 1, x1 - x0, Math.max(1, hh * 0.1)); // far edge of the top
+      ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(this.sunDir < 0 ? x1 - (x1 - x0) * 0.3 : x0, yB - hh, (x1 - x0) * 0.3, y - yB); // the side in shade
+    };
     for (const r of vis) {
+      while (bi < bales.length && bales[bi].dep > r.dep) bale(bales[bi++]);
       const x = this.sx(r.s), sc = this.depthScale(this.vd(r.s, r.dep)), y = this.ly(r.s, r.dep);
       const kpx = ppm * sc;
       const intensity = r.ph ? r.vEq / r.ph.cs : 1;
@@ -1021,12 +1144,14 @@ export class Scene {
         ctx.beginPath(); ctx.ellipse(x, y, 0.5 * kpx, 0.13 * kpx, 0, 0, TAU); ctx.stroke();
       }
       const pose = computePose(r.phase, { height: r.ath.look.height, gait: r.ath.look.gait, arm: r.ath.look.arm, intensity, lean, bonk: r.bonk && !r.done, walk });
+      const down = fallAmount(r, race.t);
       ctx.save();
-      ctx.translate(x, y - hop * kpx);
+      ctx.translate(x + down * 0.35 * kpx, y - hop * kpx);
       ctx.scale(kpx, -kpx);
+      if (down) { ctx.translate(0, -0.06 * down); ctx.rotate(-down * 1.45); } // face first, then up through a kneel
       drawRunnerFigure(ctx, pose, r.ath.look, kitFor(r.team), { gloves, phase: r.phase, noBib: kpx < 14 });
       ctx.restore();
-      r._sx = x; r._sy = y - (r.ath.look.height + 0.25 + hop) * kpx;
+      r._sx = x; r._sy = y - ((r.ath.look.height + 0.25) * (1 - down * 0.75) + hop) * kpx;
       // particles
       if (!r.done && Math.abs(x - this.W / 2) < this.W * 0.6) {
         const i = tr.idx(clamp(r.s, 0, tr.D));
@@ -1036,6 +1161,7 @@ export class Scene {
         if (this.cold && Math.random() < dt * 1.2) this.emit('breath', r, 1);
       }
     }
+    while (bi < bales.length) bale(bales[bi++]);
   }
 
   emit(kind, r, n) {
@@ -1076,13 +1202,13 @@ export class Scene {
     // the front verge: drawn as a soft bank of grass below the course edge
     const tr = this.track, ppm = this.ppm;
     const bridge = tr.features.filter((f) => f.type === 'bridge');
-    const onBridge = (s) => bridge.some((f) => Math.abs(s - f.at) < f.len / 2);
+    const onBridge = (s) => bridge.some((f) => Math.abs(s - f.at) < f.len / 2 + 2);
     ctx.fillStyle = rgba(shade(this.theme.rough, -0.35), 0.35);
     ctx.beginPath();
     for (let s = s0; s <= s1; s += 2) ctx.lineTo(this.sx(s), this.gy(s) + 0.15 * ppm);
     for (let s = s1; s >= s0; s -= 2) ctx.lineTo(this.sx(s), this.gy(s) + 0.5 * ppm);
     ctx.fill();
-    this.drawTape(ctx, s0, s1, (s) => (onBridge(s) ? -50 : -0.25), false);
+    this.drawTape(ctx, s0, s1, (s) => (onBridge(s) ? null : -0.25), false);
   }
 
   drawForeground(ctx, s0, s1) {
@@ -1090,7 +1216,9 @@ export class Scene {
     // grass tufts along the near edge
     ctx.strokeStyle = shade(this.theme.rough, -0.2); ctx.lineWidth = Math.max(1, ppm * 0.05);
     ctx.beginPath();
+    const bridges = tr.features.filter((f) => f.type === 'bridge');
     for (let m = Math.floor(s0); m < s1; m++) {
+      if (bridges.some((f) => Math.abs(m - f.at) < f.len / 2 + 1)) continue; // nothing grows on the parapet
       for (let j = 0; j < 2; j++) {
         const d = -0.8 - H1(m * 2 + j, 91) * 2.5;
         const x = this.sx(m + H1(m * 2 + j, 92)), y = this.ly(m, d), hh = (0.15 + H1(m, 93 + j) * 0.25) * ppm;
@@ -1102,7 +1230,7 @@ export class Scene {
     const items = [];
     for (let m = Math.floor(s0 / 9) * 9 - 18; m < s1 + 18; m += 9) {
       const sc = clamp(m, 0, D);
-      if (this.inWoods(sc) && H1(m, 95) < 0.3) items.push({ k: 'trunk', s: m + H1(m, 96) * 9, d: -3 - H1(m, 97) * 3 });
+      if (this.inWoods(sc) && H1(m, 95) < 0.2) items.push({ k: 'trunk', s: m + H1(m, 96) * 9, d: -3 - H1(m, 97) * 3 });
     }
     for (let m = Math.floor(s0 / 5) * 5; m < s1 + 5; m += 5) {
       const sc = clamp(m, 0, D);
@@ -1113,11 +1241,28 @@ export class Scene {
     for (const it of items) {
       const x = this.sx(it.s), y = this.ly(it.s, it.d), sc = this.depthScale(it.d) * ppm;
       if (it.k === 'trunk') {
-        const w = (0.7 + H1(Math.round(it.s), 101) * 0.5) * sc;
+        const n = Math.round(it.s), w = (0.5 + H1(n, 101) * 0.35) * sc, wt = w * 0.62, lean = (H1(n, 102) - 0.5) * 0.25 * sc;
         const g = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
-        g.addColorStop(0, '#1e1a14'); g.addColorStop(this.sunDir < 0 ? 0.3 : 0.7, '#3b3226'); g.addColorStop(1, '#16130f');
-        ctx.fillStyle = g; ctx.fillRect(x - w / 2, 0, w, y);
-        ctx.fillStyle = 'rgba(10,15,8,0.55)'; ctx.beginPath(); ctx.ellipse(x, 0, 4 * sc, 1.6 * sc, 0, 0, TAU); ctx.fill();
+        g.addColorStop(0, '#1e1a14'); g.addColorStop(this.sunDir < 0 ? 0.3 : 0.7, '#4a3f30'); g.addColorStop(1, '#16130f');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(x - w * 0.95, y); ctx.quadraticCurveTo(x - w * 0.5, y - 0.15 * sc, x - w / 2, y - 0.6 * sc); // root flare
+        ctx.lineTo(x - wt / 2 + lean, 0); ctx.lineTo(x + wt / 2 + lean, 0);
+        ctx.lineTo(x + w / 2, y - 0.6 * sc); ctx.quadraticCurveTo(x + w * 0.5, y - 0.15 * sc, x + w * 0.95, y);
+        ctx.closePath(); ctx.fill();
+        // bark: a few dark vertical fissures
+        ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = Math.max(1, w * 0.05);
+        for (let k = 0; k < 4; k++) {
+          const fx = (H1(n * 4 + k, 103) - 0.5) * 0.7, y0 = y * H1(n * 4 + k, 104), len = y * (0.15 + H1(n * 4 + k, 105) * 0.25);
+          ctx.beginPath(); ctx.moveTo(x + fx * w + lean * (1 - y0 / y), y0); ctx.lineTo(x + fx * w * 0.9 + lean * (1 - (y0 + len) / y), Math.min(y - 2, y0 + len)); ctx.stroke();
+        }
+        // a branch forking off near the top of the frame
+        if (H1(n, 106) < 0.6) {
+          const by = y * (0.12 + H1(n, 107) * 0.2), dir = H1(n, 108) < 0.5 ? -1 : 1;
+          ctx.strokeStyle = '#231d16'; ctx.lineWidth = wt * 0.35; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(x + lean * (1 - by / y), by); ctx.quadraticCurveTo(x + dir * w * 1.2, by - 0.6 * sc, x + dir * w * 2.4, 0); ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(10,15,8,0.35)'; ctx.beginPath(); ctx.ellipse(x, y, w * 1.4, 0.12 * sc, 0, 0, TAU); ctx.fill();
       } else {
         ctx.save(); ctx.globalAlpha = 0.95;
         drawSpectator(ctx, x, y, sc, { ...it.sp, coat: shade(it.sp.coat, -0.35), pants: '#15171b', skin: shade(it.sp.skin, -0.3) }, this.time);
@@ -1125,13 +1270,22 @@ export class Scene {
       }
     }
     // canopy overhead in the woods
+    const leaf = this.theme.leaves ? '#5a4a22' : '#1f3320', leaf2 = this.theme.leaves ? '#8a6a2c' : '#2f4a2a';
+    const top = this.H * 0.2, ramp = 25;
     for (const sec of tr.sections) {
-      if (sec.terrain !== 'woods' || sec.end < s0 - 30 || sec.start > s1 + 30) continue;
-      const lo = this.sx(Math.max(s0 - 10, sec.start - 10)), hi = this.sx(Math.min(s1 + 10, sec.end + 10));
-      const g = ctx.createLinearGradient(0, 0, 0, this.H * 0.28);
-      const leaf = this.theme.leaves ? '#5a4a22' : '#1f3320';
-      g.addColorStop(0, rgba(leaf, 0.85)); g.addColorStop(1, rgba(leaf, 0));
-      ctx.fillStyle = g; ctx.fillRect(lo, 0, hi - lo, this.H * 0.28);
+      if (sec.terrain !== 'woods' || sec.end + ramp < s0 - 10 || sec.start - ramp > s1 + 10) continue;
+      const a = Math.max(Math.floor(s0) - 8, sec.start - ramp), b = Math.min(Math.ceil(s1) + 8, sec.end + ramp);
+      for (let m = Math.floor(a); m < b; m++) {
+        const k = clamp(Math.min(m - (sec.start - ramp), sec.end + ramp - m) / ramp, 0, 1);
+        if (k <= 0) continue;
+        for (let j = 0; j < 2; j++) {
+          const u = H1(m * 2 + j, 141), x = this.sx(m + u), r = (0.9 + H1(m * 2 + j, 142) * 1.6) * ppm * k;
+          const y = -r * 0.3 + (top * 0.15 + H1(m * 2 + j, 143) * top * 0.55) * k;
+          ctx.fillStyle = rgba(H1(m * 2 + j, 144) < 0.3 ? leaf2 : leaf, 0.82);
+          ctx.beginPath(); ctx.ellipse(x, y, r * 1.3, r, 0, 0, TAU); ctx.fill();
+        }
+        if (k > 0.5 && H1(m, 145) < 0.4) { ctx.fillStyle = rgba(leaf, 0.82); ctx.fillRect(this.sx(m), 0, this.sx(m + 1) - this.sx(m) + 1, top * 0.25 * k); }
+      }
     }
   }
 
@@ -1152,7 +1306,10 @@ export class Scene {
     }
     if (wx === 'fog') {
       const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, 'rgba(225,225,218,0.25)'); g.addColorStop(0.42, 'rgba(225,225,218,0.42)'); g.addColorStop(1, 'rgba(225,225,218,0.06)');
+      if (this.view === 'chase') {
+        // behind the runners, fog belongs in the distance: thick at the horizon, none on the nearest runners
+        g.addColorStop(0, 'rgba(225,225,218,0.3)'); g.addColorStop(0.36, 'rgba(225,225,218,0.38)'); g.addColorStop(0.62, 'rgba(225,225,218,0.04)'); g.addColorStop(1, 'rgba(225,225,218,0)');
+      } else { g.addColorStop(0, 'rgba(225,225,218,0.25)'); g.addColorStop(0.42, 'rgba(225,225,218,0.42)'); g.addColorStop(1, 'rgba(225,225,218,0.06)'); }
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     }
     if (this.theme.heat) {
@@ -1189,9 +1346,12 @@ export class Scene {
       y = r._sy + r._lo;
       const bg = kind === 'player' ? '#e2231a' : kind === 'team' ? (r.team?.colors[0] || '#222') : 'rgba(255,255,255,0.92)';
       const fg = kind === 'lead' ? '#111' : kind === 'team' ? (luminance(bg) > 0.6 ? '#111' : '#fff') : '#fff';
-      ctx.fillStyle = bg; roundRect(ctx, x - tw / 2, y - th / 2, tw, th, 3); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(x - 4, y + th / 2); ctx.lineTo(x + 4, y + th / 2); ctx.lineTo(x, y + th / 2 + 5); ctx.fill();
-      ctx.fillStyle = fg; ctx.fillText(name, x, y + 1);
+      // keep the tag on screen; the pointer still points at the runner
+      const bx = clamp(x, tw / 2 + 4, this.W - tw / 2 - 4), px = clamp(x, bx - tw / 2 + 6, bx + tw / 2 - 6);
+      y = Math.max(y, th / 2 + 4);
+      ctx.fillStyle = bg; roundRect(ctx, bx - tw / 2, y - th / 2, tw, th, 3); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(px - 4, y + th / 2); ctx.lineTo(px + 4, y + th / 2); ctx.lineTo(px, y + th / 2 + 5); ctx.fill();
+      ctx.fillStyle = fg; ctx.fillText(name, bx, y + 1);
     }
   }
 }

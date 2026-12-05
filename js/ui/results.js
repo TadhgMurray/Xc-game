@@ -29,6 +29,7 @@ export function raceReport(race, myTeam) {
   if (P) {
     const kp = P.kmPlace;
     let s = `You finished ${ordinal(P.place)} of ${res.length} in ${fmtTime(P.time)}`;
+    if (P.falls) s = `You went down ${P.falls > 1 ? `${P.falls} times` : `at ${P.fallAt[0] < 300 ? 'the start' : trk ? `${P.fallAt[0]} m` : `${(P.fallAt[0] / 1000).toFixed(1)} km`}`}. ` + s;
     if (kp.length) {
       const first = kp[0], best = Math.min(...kp);
       s += `, after going through ${U.first} in ${ordinal(first)}`;
@@ -93,11 +94,11 @@ export function showResults(app, race, { mode, myTeam, onContinue, continueLabel
           <div class="splits-fig" id="splits"></div>
         </div>
       </div>
-      ${showTeams ? `<div><h3 style="font-size:26px;margin-bottom:10px">Team scores</h3><div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Team</th><th class="r">Pts</th><th>Scorers</th><th>Displacers</th><th class="r">1–5 spread</th></tr></thead><tbody>
-        ${teams.map((t) => { const T = race.teams[t.teamId]; return `<tr class="${t.teamId === (myTeam || P?.teamId) ? 'me' : ''}"><td class="pl">${t.place}</td><td><span class="swatch" style="background:${T.colors[0]}"></span>${esc(T.name)}</td><td class="r"><b>${t.score}</b></td><td class="num">${t.runners.slice(0, race.scoring.scorers).map((x) => x.place).join(' · ')}</td><td class="num muted">${t.runners.slice(race.scoring.scorers).map((x) => `(${x.place})`).join(' ')}</td><td class="r">${t.spread != null ? fmtTime(t.spread, 0) : '—'}</td></tr>`; }).join('')}
+      ${showTeams ? `<div><h3 style="font-size:26px;margin-bottom:10px">Team scores</h3><div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Team</th><th class="r">Pts</th><th>Scorers</th><th class="opt">Displacers</th><th class="r opt">1–5 spread</th></tr></thead><tbody>
+        ${teams.map((t) => { const T = race.teams[t.teamId]; return `<tr class="${t.teamId === (myTeam || P?.teamId) ? 'me' : ''}"><td class="pl">${t.place}</td><td><span class="swatch" style="background:${T.colors[0]}"></span>${esc(T.name)}</td><td class="r"><b>${t.score}</b></td><td class="num sc">${t.runners.slice(0, race.scoring.scorers).map((x) => x.place).join(' · ')}</td><td class="num muted opt">${t.runners.slice(race.scoring.scorers).map((x) => `(${x.place})`).join(' ')}</td><td class="r opt">${t.spread != null ? fmtTime(t.spread, 0) : '—'}</td></tr>`; }).join('')}
       </tbody></table></div></div>` : ''}
-      <div><h3 style="font-size:26px;margin-bottom:10px">Full results</h3><div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Athlete</th><th>Team</th><th class="r">Time</th><th class="r">Gap</th><th class="r">${race.course.track ? 'Lap avg' : `Pace/${pu}`}</th></tr></thead><tbody>
-        ${res.map((x) => `<tr class="${x.r.isPlayer ? 'me' : myTeam && x.r.teamId === myTeam ? 'mine' : ''}"><td class="pl">${x.place}</td><td>${esc(fullName(x.r.ath))}</td><td><span class="swatch" style="background:${x.r.team?.colors[0] || '#888'}"></span>${esc(x.r.team?.name || '')}</td><td class="r">${fmtTime(x.r.time)}</td><td class="r muted">${x.place === 1 ? '' : '+' + fmtTime(x.r.time - W.time)}</td><td class="r muted">${paceOf(x.r.time).split('/')[0]}</td></tr>`).join('')}
+      <div><h3 style="font-size:26px;margin-bottom:10px">Full results</h3><div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Athlete</th><th>Team</th><th class="r">Time</th><th class="r">Gap</th><th class="r opt">${race.course.track ? 'Lap avg' : `Pace/${pu}`}</th></tr></thead><tbody>
+        ${res.map((x) => `<tr class="${x.r.isPlayer ? 'me' : myTeam && x.r.teamId === myTeam ? 'mine' : ''}"><td class="pl">${x.place}</td><td>${esc(fullName(x.r.ath))}</td><td><span class="swatch" style="background:${x.r.team?.colors[0] || '#888'}"></span>${esc(x.r.team?.name || '')}</td><td class="r">${fmtTime(x.r.time)}</td><td class="r muted">${x.place === 1 ? '' : '+' + fmtTime(x.r.time - W.time)}</td><td class="r muted opt">${paceOf(x.r.time).split('/')[0]}</td></tr>`).join('')}
       </tbody></table></div></div>
       <div class="btn-row"><button class="btn go" id="res-go2">${esc(continueLabel || 'Continue')}</button></div>
     </div></div>`);

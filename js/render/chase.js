@@ -7,10 +7,10 @@
 // as strips. Anything beyond a crest is clipped at the crest line, the way old
 // road-racing games did it.
 
-import { clamp, mix, shade, rgba, RNG } from '../util.js';
+import { clamp, mix, shade, rgba, RNG, fmtTime } from '../util.js';
 import { buildPlan, angDiff } from '../sim/plan.js';
 import { placeLandmarks } from './landmarks.js';
-import { drawRunnerBack, drawSpectator, kitFor } from './runner.js';
+import { drawRunnerBack, drawSpectatorFront, kitFor, fallAmount } from './runner.js';
 
 const TAU = Math.PI * 2;
 const EX = 1.35; // vertical exaggeration
@@ -43,6 +43,16 @@ export class ChaseView {
       }
       return true;
     };
+    // mills stand on the right of the course where there's room, else on the left
+    this.millSide = new Map();
+    const millAt = [];
+    for (const f of tr.features) if (f.type === 'mill') {
+      const p = Math.round(((tr.offset + f.at) % lap + lap) % lap);
+      const ok = (side) => [0, 6, 12].every((o) => { const q = (p + o) % lap, d = hwL[q] + 10; return clear(X[q] + TY[q] * side * d, Y[q] - TX[q] * side * d, 4); });
+      const side = ok(1) || !ok(-1) ? 1 : -1, q = (p + 2) % lap, d = hwL[q] + 10;
+      this.millSide.set(f, side);
+      millAt.push([X[q] + TY[q] * side * d, Y[q] - TX[q] * side * d]);
+    }
     // trees, bucketed by lap position
     const th = sc.theme;
     const kinds = sc.treeKinds;
@@ -51,10 +61,14 @@ export class ChaseView {
     this.buckets = Array.from({ length: Math.ceil(lap / 8) + 1 }, () => []);
     const elevLap = (p) => tr.elev[clamp(Math.round(((p - tr.offset) % lap + lap) % lap), 0, tr.D)];
     const sparse = th.trees === 'bare' || th.trees === 'poplar' || th.trees === 'palm' ? 0.08 : 0.13;
+    // a stadium bowl: no trees inside it. Where the outside of the track has stands (and
+    // for a little way either side of them) there is nothing but the stands.
+    const stands = course.stands || [];
+    const inBowl = (p) => stands.some(([p0, p1]) => { for (const q of [p, p + lap, p - lap]) if (q >= p0 - 30 && q < p1 + 30) return true; return false; });
     for (let p = 0; p < lap; p += 3) {
       const t = terrL[p], woods = t === 'woods', trail = !woods && hwL[p] < 6;
       for (const side of [-1, 1]) {
-        if (sc.course.track && side < 0) continue; // the infield
+        if (sc.course.track && (side < 0 || inBowl(p))) continue; // the infield, the stands
         const tries = sc.course.track ? [[0.12, 40, 40]] : woods ? [[0.82, 0.8, 5], [0.7, 7, 24]] : trail ? [[0.3, 3, 18]] : [[sparse, 8, 42]];
         tries.forEach(([pr, d0, dr], ti) => {
           const salt = 40 + ti * 7 + (side > 0 ? 3 : 0);
@@ -62,7 +76,7 @@ export class ChaseView {
           const dist = hwL[p] + d0 + H1(p, salt + 1) * dr;
           const along = (H1(p, salt + 2) - 0.5) * 3;
           const x = X[p] + TY[p] * side * dist + TX[p] * along, y = Y[p] - TX[p] * side * dist + TY[p] * along;
-          if (!clear(x, y, 1.2)) return;
+          if (!clear(x, y, 1.2) || millAt.some(([mx, my]) => Math.hypot(x - mx, y - my) < 13)) return;
           this.buckets[Math.floor(p / 8)].push({ p, x, y, z: elevLap(p) * EX, h: (woods ? 13 : 8.5) + H1(p, salt + 3) * 7, kind: kinds[Math.floor(H1(p, salt + 4) * kinds.length)], v: Math.floor(H1(p, salt + 5) * 6) });
         });
       }
@@ -247,6 +261,10 @@ export class ChaseView {
     // bridges are centred on `at`; roofs and water start there (as in the sim and the side view)
     const span = (x) => (x.type === 'bridge' ? [x.at - (x.len || 20) / 2, x.at + (x.len || 20) / 2] : [x.at, x.at + (x.len || 15)]);
     const inF = (list, s, pad = 0) => list.some((x) => { const [a, b] = span(x); return s >= a - pad && s <= b + pad; });
+    // under a bridge the ground falls away to the road it crosses: how far below the deck
+    // the ground is at s, and where that road runs
+    const drop = (s) => { for (const x of bridges) { const [a, b] = span(x); if (s > a && s < b) { const u = clamp(Math.min(s - a, b - s) / 11, 0, 1); return 6.5 * u * u * (3 - 2 * u); } } return 0; };
+    const roadAt = (s) => bridges.some((x) => Math.abs(s - x.at) < 12);
 
     // 1. verges, far to near
     const trk = !!sc.course.track;
@@ -255,11 +273,28 @@ export class ChaseView {
       const woods = a.terr === 'woods', vw = woods ? 34 : 70;
       let col = woods ? mix(th.rough, '#2c3a22', 0.45) : th.rough;
       if (!woods && Math.floor(a.s / 12) % 2) col = shade(col, 0.035);
-      if (inF(bridges, a.s)) col = '#4d5552';
+      const dA = drop(a.s), dB = drop(b.s);
+      if (dA || dB) col = roadAt(a.s) && roadAt(b.s) ? '#5a5e60' : shade(mix(th.rough, '#3c4a2c', 0.3), -0.1);
       if (inF(roofs, a.s, -6)) col = '#3d4b52';
       col = shade(col, clamp(a.g * 1.6, -0.12, 0.12));
       if (trk) col = th.grass;
-      this.poly(ctx, [edge(a, -a.hw - vw), edge(b, -b.hw - vw), edge(b, b.hw + vw), edge(a, a.hw + vw)], fog(col, d));
+      this.poly(ctx, [edge(a, -a.hw - vw, -dA), edge(b, -b.hw - vw, -dB), edge(b, b.hw + vw, -dB), edge(a, a.hw + vw, -dA)], fog(col, d));
+      if (dA || dB) {
+        // the road below: lane lines running out to either side, then the bridge deck's
+        // concrete edge
+        for (const x of bridges) for (const [o, c, dash] of [[-8, '#e8e6dc', 1], [-4, '#e8e6dc', 1], [-0.25, '#e2b331', 0], [0.25, '#e2b331', 0], [4, '#e8e6dc', 1], [8, '#e8e6dc', 1]]) {
+          const sm = x.at + o; if (!(sm >= a.s && sm < b.s)) continue;
+          const q = { a: this.at(sm), z: this.z(sm) - drop(sm) }, hwm = this.hw(sm);
+          ctx.strokeStyle = fog(c, d); ctx.lineWidth = Math.max(0.6, 0.14 * this.F / Math.max(1, d));
+          ctx.beginPath();
+          for (const side of [-1, 1]) for (let u = hwm + 1; u < hwm + vw; u += dash ? 9 : 40) {
+            const p1 = this.proj(...edge(q, side * u)), p2 = this.proj(...edge(q, side * Math.min(u + (dash ? 3 : 40), hwm + vw)));
+            if (p1 && p2) { ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); }
+          }
+          ctx.stroke();
+        }
+        for (const side of [-1, 1]) this.poly(ctx, [edge(a, side * a.hw, 0), edge(b, side * b.hw, 0), edge(b, side * b.hw, -1.1), edge(a, side * a.hw, -1.1)], fog('#a7a69e', d));
+      }
       if (trk) {
         // the outer apron, then grandstands along the outside where the venue has them
         this.poly(ctx, [edge(a, a.hw, 0.01), edge(b, b.hw, 0.01), edge(b, b.hw + 3, 0.01), edge(a, a.hw + 3, 0.01)], fog(shade(sc.course.surface, -0.08), d));
@@ -313,13 +348,33 @@ export class ChaseView {
         }
         // tape along both edges, or railings on a bridge
         const bridge = inF(bridges, a.s);
+        if (bridge) {
+          // a concrete kerb, posts every 2.5 m, a top rail and a mid rail
+          for (const side of [-1, 1]) {
+            this.poly(ctx, [edge(a, side * a.hw, 0), edge(b, side * b.hw, 0), edge(b, side * b.hw, 0.22), edge(a, side * a.hw, 0.22)], fog('#b5b3aa', d));
+            const rail = fog('#33403b', d);
+            for (let ps = Math.ceil(a.s / 2.5) * 2.5; ps < b.s; ps += 2.5) {
+              const q = { a: this.at(ps), z: this.z(ps) }, hwp = this.hw(ps);
+              const p1 = this.proj(...edge(q, side * hwp, 0.2)), p2 = this.proj(...edge(q, side * hwp, 1.12));
+              if (!p1 || !p2) continue;
+              ctx.strokeStyle = rail; ctx.lineWidth = Math.max(1, 0.06 * p1.k);
+              ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+            }
+            for (const [hh, w] of [[1.1, 0.07], [0.62, 0.035]]) {
+              const p1 = this.proj(...edge(a, side * a.hw, hh)), p2 = this.proj(...edge(b, side * b.hw, hh));
+              if (!p1 || !p2) continue;
+              ctx.strokeStyle = rail; ctx.lineWidth = Math.max(1, w * p1.k);
+              ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+            }
+          }
+          return;
+        }
         for (const side of [-1, 1]) {
-          const p1 = this.proj(...edge(a, side * a.hw, bridge ? 1.05 : 0.8)), p2 = this.proj(...edge(b, side * b.hw, bridge ? 1.05 : 0.8));
+          const p1 = this.proj(...edge(a, side * a.hw, 0.8)), p2 = this.proj(...edge(b, side * b.hw, 0.8));
           if (!p1 || !p2) continue;
-          ctx.strokeStyle = bridge ? fog('#2f3a36', d) : Math.floor(a.s / 3) % 2 ? fog('#e8e2d6', d) : fog('#d23a2c', d);
-          ctx.lineWidth = Math.max(1, (bridge ? 0.09 : 0.045) * p1.k);
+          ctx.strokeStyle = Math.floor(a.s / 3) % 2 ? fog('#e8e2d6', d) : fog('#d23a2c', d);
+          ctx.lineWidth = Math.max(1, 0.045 * p1.k);
           ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
-          if (bridge) this.poly(ctx, [edge(a, side * a.hw, 0), edge(b, side * b.hw, 0), edge(b, side * b.hw, 1.05), edge(a, side * a.hw, 1.05)], 'rgba(40,50,48,0.35)');
         }
       });
     }
@@ -366,10 +421,16 @@ export class ChaseView {
       const dens = th.crowd * 0.24 * (mm < 150 || D - mm < 350 ? 3 : 1) * (tr.grade[i] > 0.04 ? 2.2 : 1) * (tr.terr[i] === 'woods' ? 0.35 : 1);
       if (trk) continue;
       if (H1(mm, 21) < dens && !inF(bridges, mm, 4)) items.push({ s: mm + H1(mm, 23), k: 'fan', m: mm, side: H1(mm, 31) < 0.5 ? -1 : 1, off: 0.9 + H1(mm, 22) * 2.4 });
-      if (mm % 10 === 0 && mm < D) { items.push({ s: mm, k: 'stake', side: -1 }); items.push({ s: mm, k: 'stake', side: 1 }); }
+      if (mm % 10 === 0 && mm < D && !inF(bridges, mm, 1)) { items.push({ s: mm, k: 'stake', side: -1 }); items.push({ s: mm, k: 'stake', side: 1 }); }
       if (mm % 1000 === 0 && mm > 0 && mm < D) items.push({ s: mm, k: 'km', n: mm / 1000 });
     }
-    for (const x of tr.features) if (x.at > cs && x.at < sMax) items.push({ s: x.at, k: x.type, f: x });
+    for (const x of tr.features) {
+      // a mill stays while the camera passes it, and is sorted by its far end; a row of
+      // bales by its far face, so a runner going over it is drawn on top of it
+      if (x.type === 'mill') { if (x.at + 14 > cs + 1 && x.at - 10 < sMax) items.push({ s: Math.max(cs + 1, x.at + 9.5), clipS: x.at - 6, k: 'mill', f: x }); continue; }
+      if (x.type === 'hay') { if (x.at + 0.3 > cs + 0.8 && x.at < sMax) items.push({ s: x.at + 0.3, clipS: x.at - 0.3, k: 'hay', f: x }); continue; }
+      if (x.at > cs && x.at < sMax) items.push({ s: x.at, k: x.type, f: x });
+    }
     if (D > cs && D < sMax) items.push({ s: D, k: 'finish' });
     for (const r of race.runners) { r._sx = null; if (r.s > cs + 0.8 && r.s < sMax) items.push({ s: r.s, k: 'runner', r }); }
     items.sort((a, b) => b.s - a.s);
@@ -383,13 +444,163 @@ export class ChaseView {
     const sIdx = (s) => { let lo = 0, hi = S.length - 1; while (hi - lo > 1) { const md = (lo + hi) >> 1; if (S[md].s <= s) lo = md; else hi = md; } return lo; };
     const rate = Math.min(sc.timeScale, 2.5);
     for (const it of items) {
-      const j = sIdx(it.s);
+      const j = sIdx(it.clipS ?? it.s);
       const cy = Math.min(clip[j], low[j] + 2);
       const draw = () => this.item(ctx, it, dt, rate, fog);
       if (cy >= H) draw(); else { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, cy); ctx.clip(); draw(); ctx.restore(); }
     }
     ctx.globalAlpha = 1;
     this.s0 = cs; this.s1 = sMax;
+  }
+
+  // A row of small square straw bales across the course: 0.5 m high, 0.56 m deep, about
+  // a metre long, with straw texture, twine and shading.
+  hay(ctx, at, fog) {
+    const d0 = at - 0.28, d1 = at + 0.28, H = 0.5;
+    const A = { a: this.at(d0), z: this.z(d0) }, B = { a: this.at(d1), z: this.z(d1) }, hw = this.hw(at);
+    const e = (Q, off, h) => [...this.side(Q.a, off), Q.z + h];
+    const pc = this.proj(...e(A, this.lat, 0)); if (!pc) return;
+    const dist = pc.d;
+    const n = Math.max(1, Math.round((2 * hw) / 1.05)), bl = (2 * hw) / n;
+    const cTop = fog('#e4c672', dist), cFront = fog('#c9a24c', dist), cSide = fog('#a8843c', dist);
+    const light = rgba('#f6e3a0', 0.75), dark = rgba('#7d5e22', 0.55);
+    const mid = (i) => -hw + (i + 0.5) * bl;
+    const order = [...Array(n).keys()].sort((i, j) => Math.abs(mid(j) - this.lat) - Math.abs(mid(i) - this.lat));
+    for (const i of order) {
+      const u0 = -hw + i * bl + 0.05, u1 = u0 + bl - 0.1;
+      if (this.lat < u0) this.poly(ctx, [e(A, u0, 0), e(B, u0, 0), e(B, u0, H), e(A, u0, H)], cSide);
+      if (this.lat > u1) this.poly(ctx, [e(A, u1, 0), e(B, u1, 0), e(B, u1, H), e(A, u1, H)], cSide);
+      this.poly(ctx, [e(A, u0, H), e(A, u1, H), e(B, u1, H), e(B, u0, H)], cTop);
+      if (!this.poly(ctx, [e(A, u0, 0), e(A, u1, 0), e(A, u1, H), e(A, u0, H)], cFront)) continue;
+      const P = [e(A, u0, 0), e(A, u1, 0), e(A, u0, H), e(A, u1, H), e(B, u0, H), e(B, u1, H)].map((w) => this.proj(...w));
+      if (P.some((q) => !q)) continue;
+      const [f00, f10, f01, f11, b01, b11] = P;
+      const wpx = Math.abs(f10.x - f00.x);
+      if (wpx < 10) continue;
+      // bilinear points on the front face (u along the bale, v up) and the top (v back)
+      const fr = (u, v) => [f00.x + (f10.x - f00.x) * u + (f01.x - f00.x) * v + (f00.x - f10.x - f01.x + f11.x) * u * v, f00.y + (f10.y - f00.y) * u + (f01.y - f00.y) * v + (f00.y - f10.y - f01.y + f11.y) * u * v];
+      const tp = (u, v) => [f01.x + (f11.x - f01.x) * u + (b01.x - f01.x) * v + (f01.x - f11.x - b01.x + b11.x) * u * v, f01.y + (f11.y - f01.y) * u + (b01.y - f01.y) * v + (f01.y - f11.y - b01.y + b11.y) * u * v];
+      // the bottom in shadow, a soft light along the top edge
+      ctx.fillStyle = 'rgba(40,28,8,0.22)'; ctx.beginPath(); for (const [u, v] of [[0, 0], [1, 0], [1, 0.22], [0, 0.22]]) ctx.lineTo(...fr(u, v)); ctx.fill();
+      ctx.fillStyle = 'rgba(255,240,190,0.22)'; ctx.beginPath(); for (const [u, v] of [[0, 0.9], [1, 0.9], [1, 1], [0, 1]]) ctx.lineTo(...fr(u, v)); ctx.fill();
+      // straw: short strands lying along the bale
+      const N = clamp(Math.round(wpx / 5), 6, 30), lw = Math.max(0.6, wpx * 0.006);
+      for (const [col, salt] of [[dark, 0], [light, 1]]) {
+        ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
+        for (let k = 0; k < N; k++) {
+          const u = H1(i * 61 + k, 90 + salt) * 0.92, v = 0.06 + H1(i * 61 + k, 92 + salt) * 0.88, du = 0.05 + H1(i * 61 + k, 94 + salt) * 0.1, dv = (H1(i * 61 + k, 96 + salt) - 0.5) * 0.12;
+          ctx.moveTo(...fr(u, v)); ctx.lineTo(...fr(Math.min(1, u + du), clamp(v + dv, 0, 1)));
+          if (k % 2 === 0) { const tu = H1(k + i * 7, 98 + salt) * 0.9, tv = H1(k + i * 7, 99 + salt); ctx.moveTo(...tp(tu, tv)); ctx.lineTo(...tp(Math.min(1, tu + du), clamp(tv + dv, 0, 1))); }
+        }
+        ctx.stroke();
+      }
+      // two strands of twine round the bale
+      ctx.strokeStyle = 'rgba(95,66,24,0.75)'; ctx.lineWidth = Math.max(0.8, wpx * 0.012); ctx.beginPath();
+      for (const u of [0.26, 0.74]) { ctx.moveTo(...fr(u, 0)); ctx.lineTo(...fr(u, 1)); ctx.lineTo(...tp(u, 1)); }
+      ctx.stroke();
+    }
+  }
+
+  // An old mill beside the course: plastered walls on a stone base, a tiled roof, and a
+  // water wheel turning in its race. It always stands on the same side, square to the
+  // course, close enough to pass under its eaves.
+  mill(ctx, f, fog) {
+    const side = this.millSide?.get(f) ?? 1;
+    const s0 = f.at + 2, c = this.at(s0), z0 = this.z(s0) - 0.3, o0 = this.hw(s0) + 5.5;
+    const L = 15, Wd = 9, Hw = 6.5, Hr = 9.6;
+    const P = (u, v, h) => [c.x + c.tx * u + c.ty * side * (o0 + v), c.y + c.ty * u - c.tx * side * (o0 + v), z0 + h];
+    const dx = this.cam.x - c.x, dy = this.cam.y - c.y;
+    const cu = dx * c.tx + dy * c.ty, cv = (dx * c.ty - dy * c.tx) * side - o0, ch = this.cam.z - z0;
+    const pd = this.proj(...P(0, 0, 3)), d = pd ? pd.d : 12;
+    const wall = fog('#d3c09f', d), wallS = fog('#b7a383', d), stone = fog('#9c8a70', d), roof = fog('#9a4b31', d), roofD = fog('#7c3a26', d), win = fog('#3a3530', d), frame = fog('#ece4d2', d);
+    const quad = (pts, col) => this.poly(ctx, pts.map((q) => P(...q)), col);
+    const endFace = (u) => {
+      quad([[u, 0, 0], [u, Wd, 0], [u, Wd, Hw], [u, 0, Hw]], wallS);
+      quad([[u, 0, 0], [u, Wd, 0], [u, Wd, 1.1], [u, 0, 1.1]], fog('#8a7a62', d));
+      quad([[u, 0, Hw], [u, Wd, Hw], [u, Wd / 2, Hr]], wallS);
+      quad([[u, 3.3, 0], [u, 5.1, 0], [u, 5.1, 2.5], [u, 3.3, 2.5]], win);
+      quad([[u, 3.7, 3.8], [u, 5.0, 3.8], [u, 5.0, 5.2], [u, 3.7, 5.2]], win);
+    };
+    if (cu < -L / 2) endFace(-L / 2);
+    if (cu > L / 2) endFace(L / 2);
+    if (cv < 0) {
+      // the long wall facing the course
+      quad([[-L / 2, 0, 0], [L / 2, 0, 0], [L / 2, 0, Hw], [-L / 2, 0, Hw]], wall);
+      quad([[-L / 2, 0, 0], [L / 2, 0, 0], [L / 2, 0, 1.2], [-L / 2, 0, 1.2]], stone);
+      for (const u of [-6, -3, 0]) {
+        quad([[u - 0.1, -0.02, 3.5], [u + 1.3, -0.02, 3.5], [u + 1.3, -0.02, 5.3], [u - 0.1, -0.02, 5.3]], frame);
+        quad([[u, -0.03, 3.6], [u + 1.2, -0.03, 3.6], [u + 1.2, -0.03, 5.2], [u, -0.03, 5.2]], win);
+      }
+      quad([[-4.6, -0.03, 0], [-3.2, -0.03, 0], [-3.2, -0.03, 2.4], [-4.6, -0.03, 2.4]], fog('#5b4632', d));
+      quad([[-1.5, -0.03, 1.5], [-0.3, -0.03, 1.5], [-0.3, -0.03, 2.7], [-1.5, -0.03, 2.7]], win);
+      // the mill race and the wheel
+      quad([[2, -1.6, 0.03], [7.5, -1.6, 0.03], [7.5, 0, 0.03], [2, 0, 0.03]], fog('#3f504e', d));
+      const hub = [4.7, -0.7, 2.0], R0 = 2.15, rot = this.sc.time * 0.7;
+      const rim = [];
+      for (let k = 0; k <= 24; k++) { const a = (k / 24) * TAU; rim.push(this.proj(...P(hub[0] + Math.cos(a) * R0, hub[1], hub[2] + Math.sin(a) * R0))); }
+      const ph = this.proj(...P(...hub));
+      if (ph && rim.every(Boolean)) {
+        const kk = ph.k, wc = fog('#4b3b2b', d);
+        ctx.strokeStyle = wc; ctx.lineWidth = Math.max(1, 0.16 * kk);
+        ctx.beginPath(); rim.forEach((q, k) => (k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.stroke();
+        ctx.lineWidth = Math.max(1, 0.08 * kk); ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const a = rot + (k / 8) * TAU, q = this.proj(...P(hub[0] + Math.cos(a) * R0, hub[1], hub[2] + Math.sin(a) * R0)), q2 = this.proj(...P(hub[0] + Math.cos(a) * (R0 + 0.35), hub[1], hub[2] + Math.sin(a) * (R0 + 0.35)));
+          if (q) { ctx.moveTo(ph.x, ph.y); ctx.lineTo(q.x, q.y); }
+          if (q && q2) { ctx.moveTo(q.x, q.y); ctx.lineTo(q2.x, q2.y); }
+        }
+        ctx.stroke();
+        ctx.fillStyle = wc; ctx.beginPath(); ctx.arc(ph.x, ph.y, Math.max(1, 0.18 * kk), 0, TAU); ctx.fill();
+      }
+    }
+    // the roof slope towards the course, with rows of tiles and the eave's shadow
+    if (ch > Hw + (cv * (Hr - Hw)) / (Wd / 2)) {
+      quad([[-L / 2 - 0.4, -0.5, Hw - 0.35], [L / 2 + 0.4, -0.5, Hw - 0.35], [L / 2 + 0.4, Wd / 2, Hr], [-L / 2 - 0.4, Wd / 2, Hr]], roof);
+      for (const t of [0.25, 0.5, 0.75]) quad([[-L / 2 - 0.4, -0.5 + t * (Wd / 2 + 0.5), Hw - 0.35 + t * (Hr - Hw + 0.35)], [L / 2 + 0.4, -0.5 + t * (Wd / 2 + 0.5), Hw - 0.35 + t * (Hr - Hw + 0.35)], [L / 2 + 0.4, -0.5 + t * (Wd / 2 + 0.5) + 0.12, Hw - 0.35 + t * (Hr - Hw + 0.35) + 0.09], [-L / 2 - 0.4, -0.5 + t * (Wd / 2 + 0.5) + 0.12, Hw - 0.35 + t * (Hr - Hw + 0.35) + 0.09]], roofD);
+    } else if (cv < 0) {
+      quad([[-L / 2 - 0.4, -0.5, Hw - 0.35], [L / 2 + 0.4, -0.5, Hw - 0.35], [L / 2 + 0.4, 0, Hw], [-L / 2 - 0.4, 0, Hw]], roofD);
+    }
+  }
+
+  // The finish on a track: the line across every lane, the race clock on the infield
+  // just past it and the photo-finish camera on its mast outside.
+  trackFinish(ctx, s, fog) {
+    const sc = this.sc, q = { a: this.at(s), z: this.z(s) }, hw = this.hw(s - 0.5);
+    const pt = (Q, off, h) => { const [x, y] = this.side(Q.a, off); return this.proj(x, y, Q.z + h); };
+    // posts at both ends of the line
+    for (const off of [-(hw + 0.25), hw + 0.25]) {
+      const b = pt(q, off, 0), t = pt(q, off, 1.2); if (!b || !t) continue;
+      ctx.strokeStyle = '#f4f2ea'; ctx.lineWidth = Math.max(1.5, 0.08 * b.k); ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(t.x, t.y); ctx.stroke();
+      ctx.strokeStyle = '#1b1b1b'; ctx.beginPath(); ctx.moveTo(b.x + (t.x - b.x) * 0.66, b.y + (t.y - b.y) * 0.66); ctx.lineTo(t.x, t.y); ctx.stroke();
+    }
+    // the photo-finish mast on the outside, its camera looking along the line
+    {
+      const b = pt(q, hw + 2.6, 0), t = pt(q, hw + 2.6, 5.2);
+      if (b && t) {
+        const d = b.d;
+        ctx.strokeStyle = fog('#6a6f74', d); ctx.lineWidth = Math.max(1.5, 0.12 * b.k); ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(t.x, t.y); ctx.stroke();
+        ctx.fillStyle = fog('#2a2d31', d); ctx.fillRect(t.x - 0.32 * t.k, t.y - 0.25 * t.k, 0.64 * t.k, 0.42 * t.k);
+        ctx.fillStyle = fog('#111', d); ctx.beginPath(); ctx.arc(t.x - 0.36 * t.k, t.y - 0.04 * t.k, Math.max(1, 0.1 * t.k), 0, TAU); ctx.fill();
+      }
+    }
+    // the race clock on the infield, a couple of metres past the line, facing the runners
+    {
+      const Q = { a: this.at(s + 2), z: this.z(s + 2) }, off = -(this.hw(s + 2) + 1.6);
+      const b0 = pt(Q, off - 0.5, 0), b1 = pt(Q, off + 0.5, 0), tl = pt(Q, off - 0.85, 2.75), br = pt(Q, off + 0.85, 1.9);
+      if (!b0 || !b1 || !tl || !br) return;
+      const d = b0.d, k = b0.k;
+      ctx.strokeStyle = fog('#3b3f44', d); ctx.lineWidth = Math.max(1, 0.09 * k);
+      ctx.beginPath(); ctx.moveTo(b0.x, b0.y); ctx.lineTo(b0.x, br.y); ctx.moveTo(b1.x, b1.y); ctx.lineTo(b1.x, br.y); ctx.stroke();
+      const w = br.x - tl.x, h = br.y - tl.y;
+      ctx.fillStyle = fog('#16181b', d); ctx.fillRect(tl.x, tl.y, w, h);
+      ctx.strokeStyle = fog('#565b61', d); ctx.lineWidth = Math.max(1, 0.05 * k); ctx.strokeRect(tl.x, tl.y, w, h);
+      if (h > 5) {
+        const t = sc.race.t; // the clock runs on after the winner, as real ones do
+        ctx.fillStyle = '#ffcf3a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `700 ${Math.max(5, h * 0.62)}px "Barlow Condensed", monospace`;
+        ctx.fillText(fmtTime(Math.max(0, t), 1), tl.x + w / 2, tl.y + h * 0.54, w * 0.9);
+      }
+    }
   }
 
   item(ctx, it, dt, rate, fog) {
@@ -406,7 +617,12 @@ export class ChaseView {
         ctx.globalAlpha = 1;
         return;
       }
-      case 'fan': { const p = pt(it.side * (hw + it.off)); if (p && p.k > 1.2 && p.d > 3) drawSpectator(ctx, p.x, p.y, p.k, sc.fan(it.m), sc.time); return; }
+      case 'fan': {
+        // the nearest fans are skipped: right beside the lens they'd fill half the screen
+        const p = pt(it.side * (hw + it.off)); if (!p || p.k < 1.2 || p.d < 5.5 || p.x < -p.k || p.x > sc.W + p.k) return;
+        drawSpectatorFront(ctx, p.x, p.y, p.k, sc.fan(it.m), sc.time, { cold: sc.cold });
+        return;
+      }
       case 'stake': {
         const p = pt(it.side * hw); if (!p || p.k < 1.5) return;
         ctx.fillStyle = '#efeae0'; ctx.fillRect(p.x - 0.025 * p.k, p.y - 0.9 * p.k, Math.max(1, 0.05 * p.k), 0.9 * p.k);
@@ -421,30 +637,10 @@ export class ChaseView {
         ctx.fillText(`${it.n} KM`, p.x, p.y - 1.95 * p.k);
         return;
       }
-      case 'hay': {
-        const s1 = it.s + 0.6, q2 = { a: this.at(s1), z: this.z(s1) }, h2 = this.hw(s1);
-        const e = (Q, off, h) => [...this.side(Q.a, off), Q.z + h];
-        this.poly(ctx, [e(q2, -h2, 0.5), e(q2, h2, 0.5), e(q, hw, 0.5), e(q, -hw, 0.5)], '#e0c06a');
-        this.poly(ctx, [e(q, -hw, 0), e(q, hw, 0), e(q, hw, 0.5), e(q, -hw, 0.5)], '#c49a3f');
-        const a = pt(-hw, 0.25), b = pt(hw, 0.25);
-        if (a && b) { ctx.strokeStyle = 'rgba(120,85,30,0.5)'; ctx.lineWidth = Math.max(1, 0.03 * a.k); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
-        return;
-      }
-      case 'mill': {
-        // an old stone mill beside the course
-        const side = H1(Math.round(it.s), 9) < 0.5 ? -1 : 1, off = side * (hw + 5);
-        const A = { a: this.at(it.s - 8), z: this.z(it.s - 8) }, B = { a: this.at(it.s + 8), z: this.z(it.s + 8) };
-        const e = (Q, o, h) => [...this.side(Q.a, o), Q.z + h];
-        const far = off + side * 9;
-        this.poly(ctx, [e(A, off, -0.3), e(B, off, -0.3), e(B, off, 7), e(A, off, 7)], fog('#b9a58a', this.proj(...e(A, off, 0))?.d || 50));
-        this.poly(ctx, [e(A, off, 7), e(B, off, 7), e(B, (off + far) / 2, 10.5), e(A, (off + far) / 2, 10.5)], fog('#9a4b31', 60));
-        for (let w = -6; w <= 6; w += 4) {
-          const Q = { a: this.at(it.s + w), z: this.z(it.s + w) }, Q2 = { a: this.at(it.s + w + 1.4), z: this.z(it.s + w + 1.4) };
-          this.poly(ctx, [e(Q, off - side * 0.05, 3.5), e(Q2, off - side * 0.05, 3.5), e(Q2, off - side * 0.05, 5.2), e(Q, off - side * 0.05, 5.2)], '#3a3530');
-        }
-        return;
-      }
+      case 'hay': return this.hay(ctx, it.f.at, fog);
+      case 'mill': return this.mill(ctx, it.f, fog);
       case 'finish': {
+        if (sc.course.track) return this.trackFinish(ctx, it.s, fog);
         const L = pt(-(hw + 0.4)), R = pt(hw + 0.4), Lt = pt(-(hw + 0.4), 4.3), Rt = pt(hw + 0.4, 4.3), Lb = pt(-(hw + 0.4), 3.3), Rb = pt(hw + 0.4, 3.3);
         if (!L || !R || !Lt || !Rt) return;
         ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = Math.max(2, 0.25 * L.k);
@@ -465,14 +661,21 @@ export class ChaseView {
         const cad = walk ? 0.9 : 0.55 + r.v * 0.18;
         if (r.v > 0.05) r.phase += dt * cad * TAU * rate;
         if (p.x < -p.k || p.x > sc.W + p.k) return;
-        // runners right in front of the lens would block the view: fade them out
+        // a nearer runner who hides the one we follow on screen fades, but stays solid
+        // enough to read (never below 0.55); nobody else fades
         const F = this.focusP, focus = r === this.lastF || r.isPlayer;
-        const covers = F && !focus && p.d < F.d - 0.3 && Math.abs(p.x - F.x) < (p.k + F.k) * 0.32;
         if (!focus && p.d < 2.6) return; // right against the lens
-        const fade = covers ? clamp((p.d - 3.5) / (F.d - 3.5), 0, 1) : 1;
-        if (fade < 0.08) return;
+        let fade = 1;
+        if (F && !focus && p.d < F.d - 0.3) {
+          const ox = Math.min(p.x + 0.24 * p.k, F.x + 0.24 * F.k) - Math.max(p.x - 0.24 * p.k, F.x - 0.24 * F.k);
+          const oy = Math.min(p.y, F.y) - Math.max(p.y - 1.8 * p.k, F.y - 1.8 * F.k);
+          const cover = ox > 0 && oy > 0 ? (ox * oy) / (0.48 * 1.8 * F.k * F.k) : 0;
+          fade = 1 - 0.45 * clamp((cover - 0.12) / 0.45, 0, 1);
+        }
+        const covers = fade < 0.995;
         // shadow and ring only for a runner who is drawn (they were left on the ground alone)
-        const base = pt(off, 0);
+        const onBale = sc.hays.some((hb) => Math.abs(r.s - hb.at) < 0.3);
+        const base = pt(off, onBale ? 0.5 : 0);
         if (base && p.k > 3) {
           ctx.globalAlpha = fade;
           ctx.fillStyle = 'rgba(15,20,10,0.22)'; ctx.beginPath(); ctx.ellipse(base.x, base.y, 0.32 * p.k, 0.07 * p.k, 0, 0, TAU); ctx.fill();
@@ -483,6 +686,9 @@ export class ChaseView {
           ctx.globalAlpha = 1;
         }
         const opts = { gloves: sc.cold, bonk: r.bonk && !r.done, bib: r.isPlayer };
+        const down = fallAmount(r, sc.race.t);
+        ctx.save();
+        if (down) { ctx.translate(p.x, p.y); ctx.rotate(r.fall.side * down * 0.35); ctx.scale(1 + down * 0.15, 1 - down * 0.7); ctx.translate(-p.x, -p.y); }
         if (covers) {
           // fade the whole figure as one layer: faded shape by shape, every limb showed
           // through the body behind it as a grey box
@@ -494,14 +700,15 @@ export class ChaseView {
           const gx = g.getContext('2d');
           gx.setTransform(1, 0, 0, 1, 0, 0); gx.clearRect(0, 0, gw, gh); gx.setTransform(dpr, 0, 0, dpr, 0, 0);
           drawRunnerBack(gx, bw / 2, bh - foot, p.k, r.phase, r.ath.look, kitFor(r.team), opts);
-          ctx.globalAlpha = a * a * 0.85;
+          ctx.globalAlpha = a;
           ctx.drawImage(g, 0, 0, gw, gh, p.x - bw / 2, p.y - (bh - foot), bw, bh);
         } else {
-          ctx.globalAlpha = 1 - clamp(p.d / 600, 0, 1) * 0.5;
+          ctx.globalAlpha = 1 - clamp((p.d - 20) / 600, 0, 1) * 0.5; // no haze on the near pack
           drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look, kitFor(r.team), opts);
         }
+        ctx.restore();
         ctx.globalAlpha = 1;
-        r._sx = p.x; r._sy = p.y - ((r.ath.look.height || 1.75) + 0.2) * p.k;
+        r._sx = p.x; r._sy = p.y - ((r.ath.look.height || 1.75) + 0.2) * (1 - down * 0.7) * p.k;
         return;
       }
       default:

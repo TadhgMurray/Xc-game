@@ -290,8 +290,10 @@ export function runRace(app, opts) {
       const ov = overlay(`<div class="countdown">3</div>`); ov.style.background = 'transparent';
       const t = setInterval(() => {
         state.countdown--;
-        if (state.countdown <= 0) { clearInterval(t); closeOverlay(); state.countdown = 0; state.paused = false; $('#h-pause', root).textContent = 'Pause'; }
-        else $('.countdown', root).textContent = state.countdown;
+        const cd = $('.countdown', root);
+        if (!cd) { clearInterval(t); state.countdown = 0; return; } // the race was ended under the countdown
+        if (state.countdown <= 0) { clearInterval(t); closeOverlay(); state.countdown = 0; state.paused = false; const hp = $('#h-pause', root); if (hp) hp.textContent = 'Pause'; }
+        else cd.textContent = state.countdown;
       }, 650);
     };
   }
@@ -387,6 +389,9 @@ export function runRace(app, opts) {
     const st = [];
     if (P.done) st.push(`<span>Finished ${ordinal(P.place)} · ${fmtTime(P.time)}</span>`);
     else {
+      state.contact = (state.contact || 0) * 0.85 + (P.contact || 0) * 0.15;
+      if (P.fall) st.push('<span class="warn">Down! Getting back up</span>');
+      else if (assist !== 'none' && state.contact > 0.12) st.push('<span class="warn">Elbows out: you could go down. Find some room</span>');
       if (P.s < 150 && !P.ctrl.touched) st.push('<span class="kick">Start: everyone sprints for position</span>');
       if (assist === 'full' && race.kickFeasible(P) && race.D - P.s < 900) st.push('<span class="kick">Kick now: you have enough left</span>');
       if (assist !== 'none' && P.vEq > cs * 1.002) { const sec = P.w / (P.vEq - cs), m = Math.round(sec * P.v), left = race.D - P.s; st.push(m >= left ? '<span>Reserve lasts to the finish</span>' : `<span class="${sec < 40 ? 'warn' : ''}">Empty in ${m} m</span>`); }

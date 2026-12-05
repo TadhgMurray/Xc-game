@@ -321,6 +321,10 @@ table.roster td.stars { font-size: 13px; }
 @media (max-width: 560px) {
   .assist { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .assist .lbl { grid-column: 1 / -1; }
+  /* results tables: drop the secondary columns and keep scorer lists on one line */
+  table.res .opt { display: none; }
+  table.res th, table.res td { padding-left: 5px; padding-right: 5px; }
+  table.res td.sc { white-space: nowrap; font-size: 14px; }
 }
 
 /* race-day briefing and rival readouts */
@@ -332,12 +336,25 @@ table.roster td.stars { font-size: 13px; }
 
 /* The board button hides and shows the board at any size (it is hidden to start on phones). */
 .board.hidden-sm { display: none; }
-/* Phones: status chips stay on one scrolling row, so the console keeps one height and the
-   scene above it doesn't jump each time a chip appears or goes. */
-@media (max-width: 760px), (max-height: 520px) {
-  .status { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-height: 23px; -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); mask-image: linear-gradient(to right, #000 88%, transparent); }
+/* Phones: status chips wrap onto at most two lines and always keep two lines' room, so the
+   console keeps one height and the scene above it doesn't jump as chips come and go.
+   The course minimap tucks in under the place number, where the console has room. */
+@media (max-width: 760px) {
+  .status { flex-wrap: wrap; align-content: flex-start; gap: 4px 5px; height: 46px; min-height: 0; overflow: hidden; }
+  .status span { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .console .pl-place { grid-column: 1; grid-row: 1; align-self: end; }
+  .console .ctrls { grid-column: 2; grid-row: 1 / span 2; }
+  .console .mini { display: block; grid-column: 1; grid-row: 2; width: 68px; height: 68px; align-self: start; justify-self: center; }
+  .console .prof-box { grid-row: 3; }
+  .console .prof { height: 52px; }
+}
+/* Phones held sideways: the chips stay on one row that scrolls, and no minimap. */
+@media (max-height: 520px) {
+  .status { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; height: auto; min-height: 23px; -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); mask-image: linear-gradient(to right, #000 88%, transparent); }
   .status::-webkit-scrollbar { display: none; }
-  .status span { white-space: nowrap; flex: none; }
+  .status span { white-space: nowrap; flex: none; max-width: none; }
+  .console .mini { display: none; }
+  .console .ctrls, .console .pl-place, .console .prof-box { grid-row: auto; grid-column: auto; }
 }
 /* Phones held sideways: a slim console so the race gets most of the screen. */
 @media (max-height: 520px) {

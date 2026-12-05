@@ -127,12 +127,52 @@ export const LANDMARKS = {
   } },
   // the Mount Panorama pit complex: pit garages, the race control tower and the grandstand
   pits: { w: 260, h: 30, draw(ctx, x, y, k, C) {
+    const fine = k > 0.9; // close enough for windows, door slats and lettering
+    // the pit building: a row of garages, a glazed first floor, a sponsor fascia and a roof
     rect(ctx, x, y, k, -130, 0, 200, 9, C('#d9d6cf'));
-    for (let a = -126; a < 68; a += 9) rect(ctx, x, y, k, a, 0, 7, 5.5, C('#4d5157'));
-    rect(ctx, x, y, k, -130, 9, 200, 1.5, C('#2f6fb3'));
-    rect(ctx, x, y, k, 72, 0, 16, 26, C('#c9c6bf')); rect(ctx, x, y, k, 70, 22, 20, 4, C('#3e4a55'));
+    rect(ctx, x, y, k, -130, 6, 200, 2.5, C('#56697a'));
+    if (fine) for (let a = -130; a <= 70; a += 3) rect(ctx, x, y, k, a - 0.1, 6, 0.2, 2.5, C('#c9ccce'));
+    rect(ctx, x, y, k, -130, 5.6, 200, 0.4, C('#b9b6ae'));
+    for (let a = -126, i = 0; a < 68; a += 9, i++) {
+      const open = i % 5 === 2;
+      rect(ctx, x, y, k, a - 0.3, 0, 7.6, 5.4, C('#7d8288'));
+      rect(ctx, x, y, k, a, 0, 7, 5.1, C(open ? '#2a2d32' : '#a3a8ad'));
+      if (fine && !open) for (let h = 0.45; h < 5.1; h += 0.45) rect(ctx, x, y, k, a, h, 7, 0.08, C('#878c92'));
+      if (fine && open) rect(ctx, x, y, k, a + 2, 0, 3, 1.1, C('#c8102e'));
+    }
+    rect(ctx, x, y, k, -130, 8.5, 200, 2.3, C('#2f6fb3'));
+    for (let a = -122; a < 66; a += 32) { rect(ctx, x, y, k, a, 8.8, 14, 1.7, C('#f4f2ec')); rect(ctx, x, y, k, a + 14, 8.8, 3, 1.7, C('#e2231a')); }
+    if (k * 1.3 > 6) {
+      ctx.fillStyle = C('#1d2b3a'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `800 ${1.35 * k}px "Barlow Condensed", sans-serif`;
+      for (let a = -122; a < 66; a += 32) ctx.fillText('PANORAMA', x + (a + 7) * k, y - 9.65 * k, 13 * k);
+    }
+    rect(ctx, x, y, k, -131.5, 10.8, 203, 0.9, C('#8a8f95'));
+    rect(ctx, x, y, k, -131.5, 10.8, 203, 0.25, C('#5e6369'));
+    // pit wall along the front
+    rect(ctx, x, y, k, -134, 0, 208, 1.0, C('#eeece6'));
+    if (fine) for (let a = -130; a < 70; a += 12) rect(ctx, x, y, k, a, 0.25, 6, 0.55, C(a % 24 ? '#2f6fb3' : '#e2231a'));
+    // race control tower: a glazed floor on each level, a control room on top
+    rect(ctx, x, y, k, 72, 0, 16, 22, C('#c9c6bf'));
+    rect(ctx, x, y, k, 86, 0, 2, 22, C('#aeaba4'));
+    for (let h = 3; h < 20; h += 4) {
+      rect(ctx, x, y, k, 73, h, 14, 1.8, C('#5b6f80'));
+      if (fine) for (let a = 75; a < 87; a += 2.5) rect(ctx, x, y, k, a, h, 0.2, 1.8, C('#c9c6bf'));
+    }
+    rect(ctx, x, y, k, 71, 22, 18, 3.4, C('#3e5a70'));
+    if (fine) for (let a = 72.5; a < 89; a += 2) rect(ctx, x, y, k, a, 22, 0.2, 3.4, C('#9fb1bf'));
+    rect(ctx, x, y, k, 69.5, 25.4, 21, 1.1, C('#3e4a55'));
+    rect(ctx, x, y, k, 79.6, 26.5, 0.4, 3.5, C('#3e4a55'));
+    // the grandstand: tiers of seats under a cantilevered roof
     poly(ctx, x, y, k, [[92, 0], [132, 0], [132, 12], [92, 20]], C('#a5a19a'));
-    rect(ctx, x, y, k, 90, 20, 44, 1.5, C('#e8e6e0'));
+    poly(ctx, x, y, k, [[93, 1.5], [131, 1.5], [131, 11.2], [93, 17.5]], C('#6c7178'));
+    for (let t = 1; t < 9; t++) { const h = 1.5 + t * 1.9, a1 = Math.min(131, 93 + ((17.5 - h) / 6.3) * 38); if (a1 > 94) rect(ctx, x, y, k, 93, h - 0.3, a1 - 93, 0.3, C('#8e939a')); }
+    if (fine) {
+      let sd = 3; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+      const shirts = ['#e8e4da', '#2f5c9e', '#c8102e', '#f2c230', '#1d6b3c', '#3b3b3b'];
+      for (let i = 0; i < 140; i++) { const a = 94 + rnd() * 36, top = 17.5 - ((a - 93) / 38) * 6.3, h = 2 + rnd() * (top - 3); ctx.fillStyle = C(shirts[Math.floor(rnd() * shirts.length)]); ctx.fillRect(x + a * k, y - h * k, Math.max(1, 0.5 * k), Math.max(1, 0.6 * k)); }
+    }
+    for (const a of [93, 112, 131]) rect(ctx, x, y, k, a - 0.3, 0, 0.6, a === 93 ? 20 : a === 112 ? 16 : 12, C('#8d8a84'));
+    poly(ctx, x, y, k, [[89, 20], [134, 11.6], [134, 12.6], [89, 21.5]], C('#e8e6e0'));
   } },
   // a village church with a campanile (San Vittore Olona)
   church: { w: 40, h: 42, draw(ctx, x, y, k, C) {

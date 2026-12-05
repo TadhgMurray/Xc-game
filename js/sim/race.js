@@ -183,10 +183,14 @@ export class Track {
 const EXPOSURE = { grass: 1, paved: 1, sand: 1, gravel: 0.85, mud: 0.9, dirt: 0.7, woods: 0.25, track: 0.6 }; // stands shelter a track
 // typical race-day wind at each venue, m/s
 export const VENUE_WIND = { vcp: 3, mtsac: 2, franklin: 3, holmdel: 2, balboa: 3, glendoveer: 2, lavern: 5, zimmer: 4, parliament: 5, holyrood: 6, moesgaard: 5, bathurst: 3, cinque: 0.8, hayward: 2, drake: 5, hilmer: 2 };
-const AIR = 0.035;
+const AIR = 0.035; // share of running cost that is air resistance at race pace, still air
 // cross country is slower than the track before any hill or mud: uneven grass, footing,
 // turns. Calibrated so championship winners land near real winning times.
-const XC_BASE = 1.015; // share of running cost that is air resistance at race pace, still air
+const XC_BASE = 1.015;
+// Falls. Every shoulder-to-shoulder contact and every clipped heel carries a small chance
+// of going down, per second of contact. Calibrated so a big championship field loses a
+// few runners, mostly in the start crush, and a quiet track race almost never does.
+const FALL_RATE = 0.0004, PILE_RATE = 0.9; // per second of full contact; per second right behind a runner who is down
 
 function boxBlur(a, r) {
   const n = a.length, out = new Float32Array(n);
@@ -484,6 +488,17 @@ export class Race {
         if (r.passT <= 0 && !steering) this.choosePass(r, o, i, w);
         if (fds < 0.85) { v = Math.max(Math.min(v, front.v), v * 0.86); r.blocked = true; }
       }
+      if (r.fall) {
+        const ft = this.t - r.fall.t0, up = r.fall.dur * 0.72;
+        if (ft < r.fall.dur) {
+          v = ft < up ? Math.max(0, (r.v || 0) - 10 * dt) : Math.min(v, ((ft - up) / (r.fall.dur - up)) * cs * 0.55);
+          r.vEq = Math.min(r.vEq, cs * 0.55);
+          r.blocked = false;
+        } else {
+          r.fall = null;
+          if (r.isPlayer) this.log(`Back up. That cost you about ${Math.round(this.t - r.fallT0 + 1.5)} seconds.`, 'player', r);
+        }
+      }
       // energy is spent on the effort actually run, not the effort intended
       const ex = v * c - cs;
       if (ex > 0) r.w -= ex * dt * (D - r.s < 650 ? r.ph.kickEff : 1);
@@ -529,13 +544,37 @@ export class Race {
       // lateral motion has momentum: steering toward the chosen line and shoulder-to-shoulder
       // pushes both set a wanted sideways speed, and the runner eases into it, so a crowded
       // pack drifts instead of shaking
-      let push = 0;
+      let push = 0, contact = 0, pile = 0;
       for (let j = Math.max(0, i - 4); j < Math.min(o.length, i + 5); j++) {
         if (j === i) continue;
         const q = o[j];
         if (q.done) continue;
-        const ds = Math.abs(q.s - r.s), dl = r.l - q.l;
-        if (ds < 0.75 && Math.abs(dl) < 0.6) push += Math.sign(dl || (r.idx - q.idx)) * (0.6 - Math.abs(dl)) * 2.2;
+        const ds = Math.abs(q.s - r.s), dl = r.l - q.l, adl = Math.abs(dl);
+        if (ds < 0.75 && adl < 0.6) {
+          push += Math.sign(dl || (r.idx - q.idx)) * (0.6 - adl) * 2.2;
+          // elbows: worse when you steer into them
+          const into = r.ctrl?.steer && Math.sign(r.ctrl.steer) === -Math.sign(dl) ? 2.5 : 1;
+          if (ds < 0.45 && adl < 0.42) contact += ((0.42 - adl) / 0.42) * (1 - ds / 0.45) * into; // actually touching
+        }
+        // on their heels and closing, or a runner down right in front of you
+        if (q.s > r.s && adl < 0.5) {
+          if (q.fall && q.s - r.s < 1.4) pile += (1 - (q.s - r.s) / 1.4) * (1 - adl / 0.5);
+          else if (q.s - r.s < 0.4 && adl < 0.3 && r.v > (q.v || 0) + 0.2) contact += 1.2 * (1 - adl / 0.3);
+        }
+      }
+      r.contact = contact;
+      if (r.fall) { push = 0; r.lv = 0; r.lt = r.l; }
+      else if ((contact > 0 || pile > 0) && r.s > 3 && D - r.s > 2) {
+        const ix = tr.idx(Math.max(0, r.s));
+        let k = FALL_RATE * contact + PILE_RATE * pile;
+        if (r.s < 300) k *= 4; // the start crush
+        k *= 1 + 1.6 * tr.mudness[ix];
+        if (tr.grade[ix] < -0.04) k *= 1.6; // downhill, feet everywhere
+        if (tr.obst[ix] > 1.05) k *= 2.2; // hay bales, water
+        if (this.course.track) k *= 0.6;
+        k *= clamp(1.45 - (r.ath.a.iq || 50) / 100, 0.5, 1.2); // racecraft: knowing where your feet go
+        if (r.bonk) k *= 1.5;
+        if (this.rng.next() < k * dt) this.fallDown(r);
       }
       const latV = r.l < lo || r.l > hi ? 2.2 : 1.0; // hurry in when the course is closing
       const want = clamp((r.lt - r.l) * 1.5, -latV, latV) + clamp(push, -1.2, 1.2);
@@ -591,6 +630,20 @@ export class Race {
       r.lt = fl && fr ? (this.rng.chance(0.5) ? left : right) : fl ? left : right;
       r.passT = 1.4;
     } else r.passT = 0.4;
+  }
+
+  fallDown(r) {
+    const hard = this.rng.next();
+    r.fall = { t0: this.t, dur: 1.6 + hard * 2.2, side: this.rng.next() < 0.5 ? -1 : 1 };
+    r.fallT0 = this.t;
+    r.falls = (r.falls || 0) + 1;
+    (r.fallAt ||= []).push(Math.round(r.s));
+    if (hard > 0.88) r.hurt = (r.hurt || 0) + 1; // a bad one: a twisted ankle, a spiked shin
+    r.w = Math.max(0, r.w - r.ph.dprime * 0.04); // the scramble to get back costs something
+    r.lv = 0; r.lt = r.l;
+    const where = this.track.sectionAt(Math.max(0, r.s)).name;
+    if (r.isPlayer) this.log(`You're down${r.s < 300 ? ' in the start scrum' : ''}! Tangled up on ${where}.`, 'player', r);
+    else if (r.curPlace <= 12 || (this.player && !this.player.done && Math.abs(r.s - this.player.s) < 30)) this.log(`${shortName(r.ath)} goes down on ${where}!`, 'move', r);
   }
 
   coast(r, dt) {

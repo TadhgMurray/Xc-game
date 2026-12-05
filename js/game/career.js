@@ -382,6 +382,12 @@ export function recordMeet(c, race, meet) {
   const out = { lines: [] };
   if (P) {
     entry.place = P.place; entry.time = P.time;
+    if (P.falls) entry.fell = P.falls;
+    if (P.hurt && !c.ath.injury) {
+      c.ath.injury = 1;
+      out.lines.push(`You went down hard and twisted an ankle. Out a week.`);
+      note(c, 'Fell in a race and twisted an ankle. Out a week.', 'bad');
+    } else if (P.falls) out.lines.push(`You went down ${P.falls > 1 ? `${P.falls} times` : 'once'} and got back up. Grazed, nothing worse.`);
     if (c.raceWhy === 'unattached') entry.unattached = true;
     const prKey = `${meet.course}:${race.D}`;
     const prev = c.prs[prKey];
