@@ -5,6 +5,7 @@ import { $, $$, esc, clamp, fmtTime, ordinal } from '../util.js';
 import { ATTRS, TACTICS } from '../sim/athlete.js';
 import { courseById, DIVISIONS } from '../data/courses.js';
 import { HS_TEAMS, COLLEGES } from '../data/names.js';
+import { CONFERENCES } from '../game/programs.js';
 import { FOCUS, MILES, freshness } from '../game/training.js';
 import { REGIONS } from '../game/schedule.js';
 import * as D from '../game/manager.js';
@@ -21,9 +22,12 @@ const sw = (t, h = 22) => `<span class="swatch" style="width:8px;height:${h}px;b
 
 // ---------------------------------------------------------------- setup
 function setup(app) {
-  const st = { tier: 'hs', sex: 'M', region: 'Northeast', school: 0, college: 6, build: 'contender', coach: 'Coach Reyes' };
+  const st = { tier: 'hs', sex: 'M', region: 'Northeast', school: 0, college: Math.max(0, COLLEGES.findIndex((c) => c[0] === 'Michigan')), build: 'contender', coach: 'Coach Reyes' };
+  // a college's prestige for the chosen side (0: no team, e.g. West Virginia men)
+  const cPr = (c) => c[st.sex === 'F' ? 5 : 4];
   const render = () => {
     const isHS = st.tier === 'hs';
+    if (!cPr(COLLEGES[st.college])) st.college = Math.max(0, COLLEGES.findIndex((c) => c[0] === 'Michigan'));
     const pickT = isHS ? HS_TEAMS[st.region][st.school] : COLLEGES[st.college];
     const team = { name: pickT[0], short: pickT[1], colors: [pickT[2], pickT[3]], kitStyle: isHS ? 'sash' : 'stripe' };
     app.page(`
@@ -40,13 +44,13 @@ function setup(app) {
             <div class="full"><label class="label" for="m-coach">Your name</label><input type="text" id="m-coach" value="${esc(st.coach)}" maxlength="24"></div>
             ${isHS ? `<div class="full"><span class="label">Region</span><div class="seg" data-k="region">${Object.keys(REGIONS).map((r) => `<button data-v="${r}" class="${st.region === r ? 'on' : ''}">${r}</button>`).join('')}</div></div>
               <div class="full"><label class="label" for="m-school">School</label><select id="m-school">${HS_TEAMS[st.region].map((s, i) => `<option value="${i}" ${i === st.school ? 'selected' : ''}>${esc(s[0])}</option>`).join('')}</select></div>`
-      : `<div class="full"><label class="label" for="m-col">University</label><select id="m-col">${COLLEGES.map((c, i) => [c, i]).sort((a, b) => b[0][4] - a[0][4]).map(([c, i]) => `<option value="${i}" ${i === st.college ? 'selected' : ''}>${esc(c[0])} · ${c[5]} · prestige ${c[4]}</option>`).join('')}</select></div>`}
+      : `<div class="full"><label class="label" for="m-col">University</label><select id="m-col">${COLLEGES.map((c, i) => [c, i]).filter(([c]) => cPr(c) > 0).sort((a, b) => cPr(b[0]) - cPr(a[0])).map(([c, i]) => `<option value="${i}" ${i === st.college ? 'selected' : ''}>${esc(c[0])} · ${esc(CONFERENCES[c[7]].short)} · ${esc(c[6])} · prestige ${cPr(c)}</option>`).join('')}</select></div>`}
           </div>
           <div><span class="label">State of the programme</span><div class="plan-grid">${Object.entries(D.BUILDS).map(([k, b]) => `<button class="plan ${st.build === k ? 'on' : ''}" data-build="${k}"><b>${b.label}</b><span>${b.sub}</span></button>`).join('')}</div></div>
           <button class="btn go" id="m-go" style="font-size:22px;min-height:54px;justify-self:start">Take the job</button>
         </div>
         <div style="border-radius:10px;overflow:hidden;height:340px;position:relative;background:${team.colors[0]}"><canvas id="m-prev" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
-          <div style="position:absolute;left:18px;top:16px;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.4)"><div style="font:800 40px/1 var(--cond)">${esc(team.name)}</div><div style="opacity:.85">${isHS ? esc(st.region) + ' · ' : ''}${esc(DIVISIONS[isHS ? (st.sex === 'F' ? 'hsG' : 'hsB') : st.sex === 'F' ? 'colW' : 'colM'].label)}</div></div></div>
+          <div style="position:absolute;left:18px;top:16px;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.4)"><div style="font:800 40px/1 var(--cond)">${esc(team.name)}</div><div style="opacity:.85">${isHS ? esc(st.region) + ' · ' : esc(CONFERENCES[pickT[7]].short) + ' · '}${esc(DIVISIONS[isHS ? (st.sex === 'F' ? 'hsG' : 'hsB') : st.sex === 'F' ? 'colW' : 'colM'].label)}</div></div></div>
       </div></div></div>`, 'mgr-setup');
     const look = { skin: '#b57a50', hair: '#2e211a', hairStyle: st.sex === 'F' ? 'pony' : 'short', height: st.sex === 'F' ? 1.66 : 1.78, shoe: '#ffffff', sock: '#ffffff' };
     animateRunner($('#m-prev'), () => ({ look }), () => team, team.colors[0]);

@@ -1,7 +1,7 @@
 // Quick race setup and the course atlas.
 
 import { $, $$, esc, RNG, store, clamp } from '../util.js';
-import { COURSES, DIVISIONS, courseById, courseStats, raceDistance, TERRAIN } from '../data/courses.js';
+import { COURSES, TRACKS, TRACK_EVENTS, eventName, DIVISIONS, courseById, courseStats, raceDistance, TERRAIN } from '../data/courses.js';
 import { makeAthlete, TACTICS, ATTRS } from '../sim/athlete.js';
 import { Race } from '../sim/race.js';
 import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
@@ -17,6 +17,14 @@ export function courseCards(sel) {
       <div class="stats"><span><b>${st.perKm}</b> m climb/km</span><span><b>${Math.round(c.mud * 10)}</b>/10 mud</span><span><b>${c.temp}°</b>C</span></div></div>
     </button>`;
   }).join('')}</div>`;
+}
+
+export function trackCards(sel) {
+  return `<div class="courses">${TRACKS.map((c) => `<button class="ccard ${c.id === sel ? 'on' : ''}" data-track="${c.id}">
+      <div class="thumb" style="background:${c.theme.grass}"><canvas data-map="${c.id}"></canvas></div>
+      <div class="meta"><h4>${esc(c.name)}</h4><div class="where">${esc(c.place)}</div>
+      <div class="stats"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;background:${c.surface}"></i> 400 m oval</span><span><b>${c.temp}°</b>C</span></div></div>
+    </button>`).join('')}</div>`;
 }
 
 export function paintCourseThumbs(root = document) {
@@ -39,6 +47,13 @@ const LEVELS = [
   { k: 'star', label: 'Star', off: 9, sub: 'Top-ten material' },
   { k: 'phenom', label: 'Phenom', off: 18, sub: 'Expected to win' },
 ];
+// On the track it is one runner per school or club, and no team score.
+const TRACK_FIELDS = {
+  hs: [{ k: 'dual', label: 'Dual meet', n: 8 }, { k: 'inv', label: 'Invitational', n: 12 }, { k: 'champ', label: 'State final', n: 14 }],
+  college: [{ k: 'dual', label: 'Dual meet', n: 8 }, { k: 'inv', label: 'Invitational', n: 14 }, { k: 'champ', label: 'NCAA final', n: 16 }],
+  pro: [{ k: 'dual', label: 'Grand prix', n: 10 }, { k: 'inv', label: 'Diamond League', n: 14 }, { k: 'champ', label: 'World final', n: 16 }],
+};
+const trackN = (f, D) => (D >= 10000 ? Math.round(f.n * 1.5) : f.n);
 const FIELDS = {
   hs: [{ k: 'dual', label: 'Dual meet', n: 2 }, { k: 'inv', label: 'Invitational', n: 12 }, { k: 'champ', label: 'Championship', n: 22 }],
   college: [{ k: 'dual', label: 'Dual meet', n: 2 }, { k: 'inv', label: 'Invitational', n: 14 }, { k: 'champ', label: 'Nationals', n: 30 }],
@@ -47,10 +62,12 @@ const FIELDS = {
 
 export function quickRace(app, preset = {}) {
   const saved = store.get('harrier.quick', {});
-  const st = { course: preset.course || saved.course || 'vcp', div: saved.div || 'hsB', field: saved.field || 'inv', role: saved.role || 'race', level: saved.level || 'star', str: STRENGTHS[saved.str] ? saved.str : 'allround', name: saved.name || 'Jordan Reyes' };
+  const st = { kind: preset.course ? 'xc' : preset.track ? 'track' : saved.kind || 'xc', track: preset.track || saved.track || 'hayward', ev: saved.ev || {}, course: preset.course || saved.course || 'vcp', div: saved.div || 'hsB', field: saved.field || 'inv', role: saved.role || 'race', level: saved.level || 'star', str: STRENGTHS[saved.str] ? saved.str : 'allround', name: saved.name || 'Jordan Reyes' };
   const render = () => {
-    const tier = DIVISIONS[st.div].tier;
-    const fields = FIELDS[tier];
+    const tier = DIVISIONS[st.div].tier, trk = st.kind === 'track';
+    const fields = (trk ? TRACK_FIELDS : FIELDS)[tier];
+    const evs = TRACK_EVENTS[tier];
+    if (!evs.includes(+st.ev[tier])) st.ev[tier] = evs[evs.length > 2 ? 1 : 0];
     if (!fields.find((f) => f.k === st.field)) st.field = 'inv';
     app.page(`
       <div class="band"><div class="band-in">
@@ -59,10 +76,12 @@ export function quickRace(app, preset = {}) {
         <p class="lead">Race day only: no training, no form. Everyone toes the line fit and rested, so it comes down to tactics: when you move, who you follow, where you hide from the wind, and whether you have anything left for the last 400 m.</p>
       </div></div>
       <div class="page"><div class="page-in" style="display:grid;gap:30px">
-        <div><span class="label">Course</span>${courseCards(st.course)}</div>
+        <div><div class="seg" data-k="kind" style="margin-bottom:14px"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div>
+          <span class="label">${trk ? 'Stadium' : 'Course'}</span>${trk ? trackCards(st.track) : courseCards(st.course)}</div>
         <div class="grid2">
           <div style="display:grid;gap:18px;align-content:start">
             <div><span class="label">Division</span><div class="seg" data-k="div">${Object.entries(DIVISIONS).map(([k, d]) => `<button data-v="${k}" class="${st.div === k ? 'on' : ''}">${esc(d.short)}</button>`).join('')}</div></div>
+            ${trk ? `<div><span class="label">Event</span><div class="seg" data-k="event">${evs.map((d) => `<button data-v="${d}" class="${+st.ev[tier] === d ? 'on' : ''}">${eventName(d)}</button>`).join('')}</div></div>` : ''}
             <div><span class="label">Field</span><div class="seg" data-k="field">${fields.map((f) => `<button data-v="${f.k}" class="${st.field === f.k ? 'on' : ''}">${esc(f.label)}</button>`).join('')}</div></div>
             <div><span class="label">You</span><div class="seg" data-k="role"><button data-v="race" class="${st.role === 'race' ? 'on' : ''}">Race it</button><button data-v="watch" class="${st.role === 'watch' ? 'on' : ''}">Watch it</button></div></div>
           </div>
@@ -75,8 +94,14 @@ export function quickRace(app, preset = {}) {
         <div class="btn-row"><button class="btn go" id="q-go" style="font-size:22px;min-height:54px;padding:10px 30px">To the start line</button><span class="muted" id="q-sum"></span></div>
       </div></div>`, 'quick');
     paintCourseThumbs();
-    const c = courseById(st.course), D = raceDistance(c, st.div);
-    $('#q-sum').textContent = `${c.name} · ${DIVISIONS[st.div].label} · ${(D / 1000).toFixed(D % 1000 ? 2 : 0)}K · ${fields.find((f) => f.k === st.field).n} teams`;
+    const f = fields.find((x) => x.k === st.field);
+    if (trk) {
+      const c = courseById(st.track), D = +st.ev[tier];
+      $('#q-sum').textContent = `${c.name} · ${DIVISIONS[st.div].label} ${eventName(D)} · ${trackN(f, D)} runners`;
+    } else {
+      const c = courseById(st.course), D = raceDistance(c, st.div);
+      $('#q-sum').textContent = `${c.name} · ${DIVISIONS[st.div].label} · ${(D / 1000).toFixed(D % 1000 ? 2 : 0)}K · ${f.n} teams`;
+    }
   };
   render();
   const page = $('#scr-page');
@@ -84,15 +109,23 @@ export function quickRace(app, preset = {}) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.nav === 'home') return app.home();
     if (b.dataset.course) { st.course = b.dataset.course; render(); return; }
+    if (b.dataset.track) { st.track = b.dataset.track; render(); return; }
     const grp = b.closest('[data-k]');
-    if (grp && b.dataset.v) { st.name = $('#q-name')?.value || st.name; st[grp.dataset.k] = b.dataset.v; render(); return; }
+    if (grp && b.dataset.v) {
+      st.name = $('#q-name')?.value || st.name;
+      if (grp.dataset.k === 'event') st.ev[DIVISIONS[st.div].tier] = +b.dataset.v;
+      else st[grp.dataset.k] = b.dataset.v;
+      render(); return;
+    }
     if (b.id === 'q-go') { st.name = $('#q-name')?.value.trim() || 'Jordan Reyes'; store.set('harrier.quick', st); start(); }
   };
   function start() {
     const rng = new RNG();
     const div = DIVISIONS[st.div], tier = div.tier;
-    const course = courseById(st.course);
-    const f = FIELDS[tier].find((x) => x.k === st.field);
+    const trk = st.kind === 'track';
+    const course = courseById(trk ? st.track : st.course);
+    const f = (trk ? TRACK_FIELDS : FIELDS)[tier].find((x) => x.k === st.field);
+    const D = trk ? +st.ev[tier] : raceDistance(course, st.div);
     const base = BASE_LEVEL[tier];
     const include = [];
     const playerIds = [];
@@ -107,15 +140,17 @@ export function quickRace(app, preset = {}) {
       for (const k of Object.keys(me.a)) me.a[k] = Math.round(clamp(me.a[k], 20, 99));
       const team = { id: 'tYOU', name: tier === 'pro' ? 'Harrier International' : 'Harrier Track Club', short: 'HTC', colors: ['#e2231a', '#ffffff'], kitStyle: 'sash' };
       const mates = [];
-      for (let k = 0; k < (tier === 'pro' ? 5 : 6); k++) mates.push(makeAthlete(rng, { sex: div.sex, level: base + 1 - k * 1.5, nation: tier === 'pro' ? 'USA' : null }));
+      for (let k = 0; k < (trk ? 0 : tier === 'pro' ? 5 : 6); k++) mates.push(makeAthlete(rng, { sex: div.sex, level: base + 1 - k * 1.5, nation: tier === 'pro' ? 'USA' : null }));
       include.push({ team, athletes: [me, ...mates] });
       playerIds.push(me.id);
     }
-    const field = makeField(rng, { divKey: st.div, nTeams: f.n - include.length, include });
+    const field = trk ? makeField(rng, { divKey: st.div, nTeams: trackN(f, D) - include.length, perTeam: 1, level: base + (st.field === 'champ' ? 6 : st.field === 'inv' ? 3 : 0), include })
+      : makeField(rng, { divKey: st.div, nTeams: f.n - include.length, include });
     const n = field.entrants.length;
     const goal = st.role === 'race' ? Math.max(1, Math.ceil(n * GOAL[st.level])) : null;
-    const race = new Race({ course, divKey: st.div, distance: raceDistance(course, st.div), entrants: field.entrants, teams: field.teams, playerIds, scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, goal });
-    runRace(app, { race, mode: st.role === 'race' ? 'player' : 'watch', onDone: () => quickRace(app, { course: st.course }), continueLabel: 'Back to setup', onQuit: () => quickRace(app, { course: st.course }) });
+    const race = new Race({ course, divKey: st.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds, scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, goal });
+    const back = () => quickRace(app, trk ? { track: st.track } : { course: st.course });
+    runRace(app, { race, mode: st.role === 'race' ? 'player' : 'watch', onDone: back, continueLabel: 'Back to setup', onQuit: back });
   }
 }
 

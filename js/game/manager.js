@@ -8,10 +8,11 @@ import { courseById, raceDistance } from '../data/courses.js';
 import { HS_TEAMS, COLLEGES } from '../data/names.js';
 import { makeField, scoringFor, teamFromTuple, BASE_LEVEL } from './fields.js';
 import { seasonSchedule } from './schedule.js';
+import { programById, conferenceOf, confMembers, regionPrefer, isLocal, currentId } from './programs.js';
 import { trainWeek, ensureTrainingState, freshness, offseasonGrowth, MILES, injuryRisk } from './training.js';
 
 const KEY = 'harrier.dynasty';
-export const loadDynasty = () => store.get(KEY);
+export const loadDynasty = () => { const d = store.get(KEY); return d ? migrateDynasty(d) : null; };
 export const saveDynasty = (d) => store.set(KEY, d);
 export const deleteDynasty = () => store.del(KEY);
 
@@ -51,10 +52,48 @@ function freshAthlete(rng, d, yr, off) {
   return a;
 }
 
+// A college team's tuple from COLLEGES as a team: prestige for the men's or the women's side.
+export const collegeTeam = (team, sex) => ({ ...teamFromTuple(team, 'c'), prestige: team[sex === 'F' ? 5 : 4] || Math.max(team[4], team[5]), region: team[6], conf: team[7], kitStyle: 'stripe' });
+const leaguePool = (rng, d) => (d.tier === 'hs' ? Object.entries(HS_TEAMS).flatMap(([r, ts]) => ts.map((x) => ({ id: 'h' + x[1], s: rng.normal(r === d.region ? 0 : 0.5, 4.2) })))
+  : COLLEGES.filter((x) => x[d.sex === 'F' ? 5 : 4] > 0).map((x) => ({ id: 'c' + x[1], s: (x[d.sex === 'F' ? 5 : 4] - 75) * 0.25 + rng.normal(0, 1.4) })));
+
+// the real conference and region sizes, for the season calendar
+function collegeSchedOpts(d) {
+  const prog = programById(d.team.id);
+  const { prefer, near } = regionPrefer(d.region, d.sex);
+  return { teamMode: true, conf: conferenceOf(prog), confTeams: confMembers(prog, d.sex).length, regionTeams: new Set([...prefer, ...near, d.team.id]).size };
+}
+
+// Saves from before the real programmes: the fictional college becomes a real one
+// (see LEGACY_IDS), and the league is rebuilt around it. Never throws.
+export function migrateDynasty(d) {
+  if (!d || typeof d !== 'object' || !d.team || !Array.isArray(d.roster)) return null;
+  try {
+    if (d.tier !== 'college') return d;
+    const id = currentId(d.team.id);
+    const tuple = COLLEGES.find((x) => 'c' + x[1] === id);
+    if (!tuple) return d;
+    const stale = id !== d.team.id || d.region !== tuple[6] || Object.keys(d.strength || {}).some((k) => !COLLEGES.some((x) => 'c' + x[1] === k));
+    if (!stale) return d;
+    d.team = collegeTeam(tuple, d.sex);
+    d.region = tuple[6];
+    const rng = new RNG(d.seed + 99);
+    const old = {};
+    for (const [k, v] of Object.entries(d.strength || {})) old[currentId(k)] = v;
+    d.strength = {}; d.lbase = {};
+    for (const p of leaguePool(rng, d)) if (p.id !== d.team.id) { d.strength[p.id] = +(old[p.id] ?? p.s).toFixed(2); d.lbase[p.id] = +(p.s * 0.7).toFixed(2); }
+    d.form = {};
+    const wi = d.wi;
+    if (Array.isArray(d.sched)) { d.sched = seasonSchedule('college', d.region, d.season, collegeSchedOpts(d)); d.wi = Math.min(wi, d.sched.length); }
+    saveDynasty(d);
+  } catch (e) { console.error('dynasty migration', e); }
+  return d;
+}
+
 export function newDynasty({ tier, sex, region, team, build, coach }) {
   const seed = (Math.random() * 1e9) | 0;
   const rng = new RNG(seed);
-  const t = tier === 'hs' ? { ...teamFromTuple(team, 'h'), region, kitStyle: 'sash' } : { ...teamFromTuple(team, 'c'), prestige: team[4], region: team[5], kitStyle: 'stripe' };
+  const t = tier === 'hs' ? { ...teamFromTuple(team, 'h'), region, kitStyle: 'sash' } : collegeTeam(team, sex);
   const off = tier === 'hs' ? BUILDS[build].off : (t.prestige - 75) * 0.25 + BUILDS[build].off * 0.5;
   const d = {
     v: 1, seed, tier, sex, region: tier === 'hs' ? region : t.region, team: t, coach: coach || 'Coach', build,
@@ -66,8 +105,7 @@ export function newDynasty({ tier, sex, region, team, build, coach }) {
   const n = ROSTER_MAX[tier] - 1;
   for (let i = 0; i < n; i++) d.roster.push(freshAthlete(rng, d, (i % 4) + 1, off));
   // the league: every other programme gets a persistent strength
-  const pool = tier === 'hs' ? Object.entries(HS_TEAMS).flatMap(([r, ts]) => ts.map((x) => ({ id: 'h' + x[1], s: rng.normal(r === d.region ? 0 : 0.5, 4.2) })))
-    : COLLEGES.map((x) => ({ id: 'c' + x[1], s: (x[4] - 75) * 0.25 + rng.normal(0, 2) }));
+  const pool = leaguePool(rng, d);
   d.lbase = {};
   for (const p of pool) if (p.id !== t.id) { d.strength[p.id] = +p.s.toFixed(2); d.lbase[p.id] = d.tier === 'college' ? +(p.s * 0.7).toFixed(2) : 0; }
   startSeason(d, rng);
@@ -78,7 +116,8 @@ export function newDynasty({ tier, sex, region, team, build, coach }) {
 
 function startSeason(d, rng) {
   d.wi = 0; d.qual = {}; d.phase = 'season'; d.form = {};
-  d.sched = seasonSchedule(d.tier, d.region, d.season, { teamMode: true });
+  const prog = d.tier === 'college' ? programById(d.team.id) : null;
+  d.sched = seasonSchedule(d.tier, d.region, d.season, prog ? collegeSchedOpts(d) : { teamMode: true });
   autoLineup(d);
   const rk = poll(d).findIndex((x) => x.id === d.team.id) + 1;
   d.preRank = rk;
@@ -107,7 +146,7 @@ export function poll(d) {
 export function teamName(d, id) {
   if (id === d.team.id) return d.team;
   if (d.tier === 'hs') { for (const [r, ts] of Object.entries(HS_TEAMS)) { const t = ts.find((x) => 'h' + x[1] === id); if (t) return { ...teamFromTuple(t, 'h'), region: r }; } }
-  const c = COLLEGES.find((x) => 'c' + x[1] === id);
+  const c = COLLEGES.find((x) => 'c' + x[1] === currentId(id));
   return c ? teamFromTuple(c, 'c') : { id, name: id, colors: ['#888', '#fff'] };
 }
 
@@ -157,9 +196,17 @@ export function buildMeet(d, meet) {
   }
   const local = d.tier === 'hs' && !meet.big && meet.key !== 'nationals';
   const best = !!meet.champ && (meet.key === 'nationals' || meet.key === 'state' || meet.key === 'regional');
+  // college: the conference meet is the real conference, and regionals draw on the NCAA region first
+  const prog = d.tier === 'college' ? programById(d.team.id) : null;
+  const opts = {};
+  let nTeams = (local ? Math.min(meet.nTeams, 12) : meet.nTeams) - 1;
+  if (prog && meet.key === 'conf') { opts.only = confMembers(prog, d.sex).filter((id) => id !== d.team.id); nTeams = opts.only.length; }
+  if (prog && (meet.key === 'regional' || meet.key === 'dual')) Object.assign(opts, regionPrefer(d.region, d.sex));
+  // a regional is the region and its neighbours, nobody from across the country
+  if (prog && meet.key === 'regional') nTeams = Math.min(nTeams, opts.prefer.filter((id) => id !== d.team.id).length + opts.near.length);
   const field = makeField(rng, {
-    divKey, nTeams: Math.max(1, (local ? Math.min(meet.nTeams, 12) : meet.nTeams) - 1), level, region: local ? d.region : null, strength: d.strength, best,
-    include: [{ team: d.team, athletes: seven, extra }], exclude: [d.team.id],
+    divKey, nTeams: Math.max(1, nTeams), level, region: local ? d.region : null, strength: d.strength, best,
+    include: [{ team: d.team, athletes: seven, extra }], exclude: [d.team.id], ...opts,
   });
   return new Race({ course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: [], scoring: scoringFor(d.tier), meetName: meet.name });
 }
@@ -249,7 +296,7 @@ function makeProspects(d, rng) {
     p.scouted = false;
     p.from = d.tier === 'college' ? rng.pick(Object.keys(HS_TEAMS)) : d.region;
     const prestigeGap = (d.prestige - 60 - (ovr(p.a) - BASE_LEVEL[d.tier]) * 3) / 40;
-    p.interest = d.tier === 'hs' ? 1 : clamp(0.45 + prestigeGap + (p.from === d.region ? 0.12 : 0) + rng.normal(0, 0.12), 0.05, 0.95);
+    p.interest = d.tier === 'hs' ? 1 : clamp(0.45 + prestigeGap + (isLocal(p.from, d.region) ? 0.12 : 0) + rng.normal(0, 0.12), 0.05, 0.95);
     p.offered = false;
     out.push(p);
   }

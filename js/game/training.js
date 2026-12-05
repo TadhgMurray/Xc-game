@@ -11,6 +11,7 @@ export const FOCUS = {
   hills: { label: 'Hill repeats', sub: 'Strength on the climbs', k: 1.2, gain: { hil: 0.42, spd: 0.08 } },
   speed: { label: 'Speed & strides', sub: 'Kick, turnover, form', k: 0.95, gain: { kck: 0.38, spd: 0.18 } },
   terrain: { label: 'Trails & grass', sub: 'Footing in the rough', k: 1.05, gain: { mud: 0.42, hil: 0.1 } },
+  track: { label: 'Track sessions', sub: 'Race-pace reps, 200s, strides', k: 1.15, gain: { spd: 0.22, kck: 0.2, end: 0.12, iq: 0.04 } },
   recovery: { label: 'Recovery week', sub: 'Shed fatigue, stay sharp', k: 0.5, gain: {} },
 };
 

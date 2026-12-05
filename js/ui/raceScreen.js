@@ -5,7 +5,7 @@ import { $, $$, esc, clamp, fmtTime, fmtPace, ordinal, rgba, store } from '../ut
 import { Scene } from '../render/scene.js';
 import { drawProfile, drawMap } from '../render/overview.js';
 import { shortName, fullName } from '../sim/athlete.js';
-import { showResults } from './results.js';
+import { showResults, distLabel } from './results.js';
 
 const SPEEDS = [1, 2, 4, 8, 16, 32];
 
@@ -19,24 +19,24 @@ export function runRace(app, opts) {
     <div class="hud">
       <div class="hud-top">
         <div class="hud-where">
-          <div class="c">${esc(race.meetName || race.course.name)} · ${esc(race.div.short)} ${(race.D / 1000).toFixed(race.D % 1000 ? 2 : 0)}K</div>
+          <div class="c">${esc(race.meetName || race.course.name)} · ${esc(race.div.short)} ${distLabel(race)}</div>
           <div class="s" id="h-sec"></div>
           <div class="n" id="h-next"></div>
         </div>
         <div class="clock num" id="h-clock">0:00</div>
-        <div class="dist"><b id="h-rem"></b>km to go</div>
+        <div class="dist"><b id="h-rem"></b><span id="h-remu">${race.course.track ? 'laps to go' : 'km to go'}</span></div>
         <button class="iconbtn" id="h-view" title="Switch camera (V)">Behind</button>
         <button class="iconbtn" id="h-board" title="Leaderboard">Board</button>
         <button class="iconbtn" id="h-pause" title="Pause (P)">Pause</button>
       </div>
       <div class="board" id="board">
-        <div class="tabs"><button class="on" data-t="ind">Individuals</button>${Object.keys(race.teams).length > 1 ? '<button data-t="team">Teams</button>' : ''}</div>
+        <div class="tabs"><button class="on" data-t="ind">Individuals</button>${Object.keys(race.teams).length > 1 && !race.course.track ? '<button data-t="team">Teams</button>' : ''}</div>
         <div class="rows" id="board-rows"></div>
       </div>
       <div class="ticker" id="ticker"></div>
       <div class="console" id="console">
         <div class="pl-place"><b id="c-place">—</b><span id="c-of">of ${race.runners.length}</span></div>
-        ${mode === 'player' ? playerCtrls() : mode === 'manager' ? `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">Your runners · tap a name to follow, call orders as they pass</div><div class="team-list" id="team-list"></div></div>` : `<div class="ctrls"><div class="status" id="c-status"></div><div class="btns"><button class="cbtn" data-cam="leader">Follow leader</button><button class="cbtn" data-cam="next">Next runner</button><button class="cbtn" data-cam="prev">Previous</button></div></div>`}
+        ${mode === 'player' ? playerCtrls() : mode === 'manager' ? `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">Your runners · tap a name to follow, call orders as they pass</div><div class="team-list" id="team-list"></div></div>` : watchCtrls(race, myTeam)}
         <div class="prof-box">
           <div class="lbl"><span id="c-pace"></span><span class="speed" id="speed">${SPEEDS.map((s) => `<button class="cbtn" data-sp="${s}">${s}×</button>`).join('')}</span></div>
           <canvas class="prof" id="prof"></canvas>
@@ -60,7 +60,7 @@ export function runRace(app, opts) {
     const mine = race.runners.filter((r) => r.teamId === myTeam).sort((a, b) => b.ath.a.end - a.ath.a.end);
     scene.follow = mine[0] || null;
   }
-  const state = { speed: opts.speed || (mode === 'player' ? 2 : 8), paused: true, acc: 0, lastEv: 0, raf: 0, ended: false, autoSlowed: false, boardT: 0, tab: 'ind', playerDoneShown: false };
+  const state = { cam: mode === 'watch' ? 'dir' : null, camT: 0, pickT: 0, spectating: mode === 'watch', speed: opts.speed || (mode === 'player' ? 2 : 4), paused: true, acc: 0, lastEv: 0, raf: 0, ended: false, autoSlowed: false, boardT: 0, tab: 'ind', playerDoneShown: false };
   let lastFrame = performance.now();
 
   const setSpeed = (s, user = true) => {
@@ -100,7 +100,7 @@ export function runRace(app, opts) {
       case 'ArrowLeft': if (down) steer(-1); else if (ctrl?.steer === -1) steer(0); e.preventDefault(); break;
       case 'ArrowRight': if (down) steer(1); else if (ctrl?.steer === 1) steer(0); e.preventDefault(); break;
       case 'KeyP': case 'Escape': if (down) togglePause(); break;
-      case 'KeyC': if (down) cycleCam(1); break;
+      case 'KeyC': if (down) { cycleCam(1); if (state.spectating) setCam('manual', true); } break;
       case 'KeyV': if (down) setView(scene.view === 'chase' ? 'side' : 'chase'); break;
       case 'KeyG': if (down) setGfx(scene.gfx === 'real' ? 'cartoon' : 'real'); break;
       default:
@@ -132,8 +132,9 @@ export function runRace(app, opts) {
       assist = b.dataset.assist; store.set('harrier.assist', assist); applyAssist();
       $$('[data-assist]', root).forEach((x) => x.classList.toggle('on', x === b));
     }
-    if (b.dataset.cam) cycleCam(b.dataset.cam === 'prev' ? -1 : b.dataset.cam === 'leader' ? 0 : 1);
+    if (b.dataset.cam) setCam(b.dataset.cam);
     if (b.id === 'h-pause') togglePause();
+    if (b.dataset.o2 === 'res') finishNow();
     if (b.id === 'h-view') setView(scene.view === 'chase' ? 'side' : 'chase');
     if (b.id === 'h-board') $('#board', root).classList.toggle('hidden-sm');
     if (b.dataset.t) { state.tab = b.dataset.t; $$('.board .tabs button', root).forEach((x) => x.classList.toggle('on', x === b)); state.boardT = 0; }
@@ -143,7 +144,9 @@ export function runRace(app, opts) {
       state.boardT = 0;
     }
     const tr = e.target.closest('.trow');
-    if (tr && !b.dataset.order) { scene.follow = race.runners.find((x) => x.ath.id === tr.dataset.rid); }
+    if (tr && !b.dataset.order) { scene.follow = race.runners.find((x) => x.ath.id === tr.dataset.rid); if (state.spectating) setCam('manual', true); }
+    const fr = e.target.closest('[data-frid]');
+    if (fr && state.spectating) { const r = race.runners.find((x) => x.ath.id === fr.dataset.frid); if (r && !r.done) { scene.follow = r; setCam('manual', true); } }
   };
   if (window.innerWidth < 760 || window.innerHeight < 520) $('#board', root).classList.add('hidden-sm');
 
@@ -154,6 +157,100 @@ export function runRace(app, opts) {
     const i = list.indexOf(cur);
     scene.follow = list[clamp(i + dir, 0, list.length - 1)];
   }
+
+  // --- spectating ---------------------------------------------------------
+  // A director picks who to watch: a fight for places, someone closing on the line, your
+  // own team. Or park the camera on the finish line and watch them come in.
+  const mineId = myTeam || P?.teamId || null;
+  const hasMine = mineId && race.runners.filter((r) => r.teamId === mineId).length > 1;
+  function setCam(c, keep = false) {
+    if (c === 'next' || c === 'prev') { cycleCam(c === 'prev' ? -1 : 1); c = 'manual'; keep = true; }
+    if (c === 'team') {
+      const mine = race.order.filter((r) => r.teamId === mineId && !r.done);
+      if (mine.length) { const i = mine.indexOf(scene.follow); scene.follow = mine[(i + 1) % mine.length]; }
+      keep = true;
+    }
+    if (c === 'leader') { scene.follow = race.order.find((r) => !r.done) || race.order[0]; keep = true; }
+    const wasFinish = state.cam === 'finish';
+    state.cam = c; state.camT = race.t; state.pickT = 0;
+    if (c === 'finish') {
+      if (!wasFinish) state.viewBefore = scene.view;
+      if (scene.view === 'chase') setView('side');
+      scene.fixedS = race.D - 4;
+    } else {
+      scene.fixedS = null;
+      if (wasFinish && state.viewBefore === 'chase') setView('chase');
+    }
+    if (c === 'dir' && !keep) directorTick(true);
+    $$('[data-cam]', root).forEach((b) => b.classList.toggle('on', b.dataset.cam === c));
+    state.boardT = 0;
+  }
+  function battleGap(r) {
+    const i = race.order.indexOf(r), a = race.order[i - 1], b = race.order[i + 1];
+    return Math.min(a && !a.done ? a.s - r.s : 99, b && !b.done ? r.s - b.s : 99);
+  }
+  function directorPick() {
+    let best = null, bs = -1e9;
+    race.order.forEach((r, i) => {
+      if (r.done) return;
+      const g = battleGap(r), toGo = race.D - r.s;
+      let sc = g < 4 ? (4 - g) * 1.2 : 0;
+      sc += toGo < 300 ? 4 : toGo < 800 ? 1.5 : 0;
+      if (hasMine && r.teamId === mineId) sc += 2.5;
+      if (i < 3) sc += 1.5;
+      if (r === scene.follow) sc += 1.5; // don't flick between near-equals
+      sc -= toGo / 1500;
+      if (sc > bs) { bs = sc; best = r; }
+    });
+    return best;
+  }
+  function directorTick(force = false) {
+    const f = scene.follow;
+    const finished = f && f.done && race.t - f.time > 2.5; // let them cross the line first
+    if (!force && f && !finished && race.t - state.camT < 14 * Math.max(1, state.speed / 2)) return;
+    const pick = directorPick();
+    if (pick && pick !== f) { scene.follow = pick; state.camT = race.t; }
+  }
+  function camReason(r) {
+    if (!r) return '';
+    if (state.cam === 'finish') return r.done ? 'Finish line' : `Finish line · next in: <b>${esc(shortName(r.ath))}</b>, ${Math.round(race.D - r.s)} m out`;
+    const place = r.done ? r.place : r.curPlace, g = battleGap(r), toGo = race.D - r.s;
+    const why = r.done ? `finished ${ordinal(r.place)}, ${fmtTime(r.time)}`
+      : g < 3 ? `fighting for ${ordinal(place)}` : toGo < 300 ? `${ordinal(place)}, closing on the line` : place === 1 ? 'leading' : ordinal(place);
+    const tag = state.cam === 'dir' ? 'Director' : state.cam === 'team' ? 'Your team' : state.cam === 'leader' ? 'Leader' : 'Following';
+    return `<span class="tag">${tag}</span> <b>${esc(shortName(r.ath))}</b> <small>${esc(r.team?.short || '')}</small> · ${why}`;
+  }
+  function spectateHud() {
+    const now = $('#w-now', root), feed = $('#w-feed', root), tm = $('#w-teams', root);
+    if (state.cam === 'finish') {
+      const next = race.order.find((r) => !r.done);
+      if (next) scene.follow = next;
+    }
+    if (now) now.innerHTML = camReason(scene.follow);
+    if (feed) {
+      const last = race.finishers.slice(-4).reverse();
+      const W0 = race.finishers[0];
+      feed.innerHTML = last.length ? last.map((r) => `<div class="fr ${r.isPlayer ? 'me' : hasMine && r.teamId === mineId ? 'mine' : ''}"><span class="p">${r.place}</span><span class="sw" style="background:${r.team?.colors[0] || '#888'}"></span><span class="nm">${esc(shortName(r.ath))} <small>${esc(r.team?.short || '')}</small></span><span class="t">${r === W0 ? fmtTime(r.time) : '+' + fmtTime(r.time - W0.time)}</span></div>`).join('')
+        : `<div class="fr gap">Nobody home yet</div>`;
+    }
+    if (tm) {
+      const sc = race.course.track ? [] : race.teamScores(true);
+      const live = race.order.filter((r) => !r.done).length;
+      const k = sc.findIndex((x) => x.teamId === mineId);
+      tm.innerHTML = sc.slice(0, 3).map((x, i) => `<span class="${x.teamId === mineId ? 'me' : ''}"><b>${i + 1}</b> ${esc(race.teams[x.teamId].short)} ${x.score}</span>`).join('')
+        + (k > 2 ? `<span class="me"><b>${k + 1}</b> ${esc(race.teams[mineId].short)} ${sc[k].score}</span>` : '')
+        + `<span class="muted">${race.finishers.length} in · ${live} out</span>`;
+    }
+  }
+  function spectate() {
+    // swap the effort controls for the spectator console
+    state.spectating = true;
+    const c = $('.console .ctrls', root);
+    if (c) c.outerHTML = watchCtrls(race, myTeam || P?.teamId);
+    setSpeed(4);
+    setCam('dir');
+  }
+  if (mode === 'watch') queueMicrotask(() => setCam('dir'));
 
   // --- overlays ----------------------------------------------------------
   function overlay(html) {
@@ -181,7 +278,7 @@ export function runRace(app, opts) {
   function startSequence() {
     const intro = overlay(`<div class="card">
       <h3>${esc(race.course.name)}</h3>
-      <p class="muted" style="margin:2px 0 12px">${esc(race.course.place)} · ${esc(race.div.label)} · ${(race.D / 1000).toFixed(race.D % 1000 ? 2 : 0)}K · ${race.runners.length} starters · ${race.course.temp}°C, ${race.course.weather}</p>
+      <p class="muted" style="margin:2px 0 12px">${esc(race.course.place)} · ${esc(race.div.label)} · ${distLabel(race)} · ${race.runners.length} starters · ${race.course.temp}°C, ${race.course.weather}</p>
       ${mode === 'player' && race.cfg.raceDay ? briefing(race) : ''}
       ${mode === 'player' ? keysHelp() + assistPicker(assist) : mode === 'manager' ? '<p>Watch your seven. Tap a name to follow them. <b>Push</b> asks for more for the next 75 seconds, <b>Settle</b> asks them to ease off and save it.</p>' : ''}
       ${gfxPicker(scene.gfx)}
@@ -231,23 +328,36 @@ export function runRace(app, opts) {
     const focus = scene.follow || P || race.order[0];
     const s = clamp(focus.s, 0, race.D);
     const sec = race.track.sectionAt(s);
-    el.sec.textContent = sec.name;
-    const nx = race.track.nextSection(s);
-    el.next.textContent = focus.done ? (focus.isPlayer ? 'Finished' : `${shortName(focus.ath)} finished ${ordinal(focus.place)}`) : nx ? `Next: ${nx.name} in ${Math.round(nx.start - s)} m` : `Finish in ${Math.round(race.D - s)} m`;
+    const fin = focus.done ? (focus.isPlayer ? 'Finished' : `${shortName(focus.ath)} finished ${ordinal(focus.place)}`) : null;
+    if (race.course.track) {
+      // laps, not sections: "Lap 3 of 4", the last lap's split, the bell
+      const N = race.splitAt.length, done = race.splitAt.filter((x) => x <= s + 0.01).length, left = N - done;
+      el.sec.textContent = focus.done ? 'Finished' : left <= 1 ? 'Bell lap' : `Lap ${done + 1} of ${N}`;
+      const sp = focus.splits, last = sp.length ? sp[sp.length - 1] - (sp.length > 1 ? sp[sp.length - 2] : 0) : null;
+      const part = sp.length === 1 && race.splitAt[0] < 399 ? `first ${Math.round(race.splitAt[0])} m` : 'last lap';
+      el.next.textContent = fin || `${sec.name}${last != null ? ` · ${part} ${last.toFixed(1)}` : ''}`;
+      el.rem.textContent = focus.done ? '0' : String(left);
+    } else {
+      el.sec.textContent = sec.name;
+      const nx = race.track.nextSection(s);
+      el.next.textContent = fin || (nx ? `Next: ${nx.name} in ${Math.round(nx.start - s)} m` : `Finish in ${Math.round(race.D - s)} m`);
+      el.rem.textContent = ((race.D - s) / 1000).toFixed(2);
+    }
     el.clock.textContent = fmtTime(race.t, 0);
-    el.rem.textContent = ((race.D - s) / 1000).toFixed(2);
-    el.place.textContent = focus.done ? focus.place : focus.curPlace;
-    el.pace.textContent = focus.done ? `${shortName(focus.ath)} · ${fmtTime(focus.time)}` : `${focus.isPlayer ? 'Pace' : shortName(focus.ath)} ${fmtPace(focus.v, unit)}`;
+    const pf = state.spectating && P ? P : focus; // once you're home, the big number is yours
+    el.place.textContent = pf.done ? pf.place : pf.curPlace;
+    const pace = (v) => (race.course.track ? `${(400 / Math.max(0.5, v)).toFixed(1)} /lap` : fmtPace(v, unit));
+    el.pace.textContent = focus.done ? `${shortName(focus.ath)} · ${fmtTime(focus.time)}` : `${focus.isPlayer ? 'Pace' : shortName(focus.ath)} ${pace(focus.v)}`;
     const ch = el.console.offsetHeight;
     if (ch !== state.ch) { state.ch = ch; document.documentElement.style.setProperty('--console-h', ch + 'px'); }
     scene.insetBottom = ch;
-    if (mode === 'player' && P) playerHud();
+    if (mode === 'player' && P && !state.spectating) playerHud();
     state.boardT -= dt;
     if (state.boardT <= 0) {
       state.boardT = 0.25;
       board();
       if (mode === 'manager') teamList();
-      if (mode === 'watch') { const st = $('#c-status', root); if (st) st.innerHTML = focus.done ? '' : `<span>${esc(fullName(focus.ath))}</span><span>${esc(focus.team?.name || '')}</span>${focus.draft ? '<span>Drafting</span>' : ''}${focus.bonk ? '<span class="warn">Fading</span>' : ''}`; }
+      if (state.spectating) spectateHud();
       drawProfile(el.prof, { track: race.track, race, focus, highlightTeam: myTeam, labels: el.prof.clientWidth > 420 });
       if (el.mini.offsetParent) drawMap(el.mini, race.course, { race, highlightTeam: myTeam });
     }
@@ -347,8 +457,9 @@ export function runRace(app, opts) {
   function frame(now) {
     const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
     if (!state.paused && !race.done) {
+      if (state.spectating && state.cam === 'dir') { state.pickT -= dt; if (state.pickT <= 0) { state.pickT = 0.5; directorTick(); } }
       const focus = scene.follow || P;
-      if (focus && !state.autoSlowed && !focus.done && race.D - focus.s < 320 && state.speed > 2 && !(state.userSpeedAt > 0 && race.t - state.userSpeedAt < 20)) { state.autoSlowed = true; setSpeed(2, false); }
+      if (focus && !state.spectating && !state.autoSlowed && !focus.done && race.D - focus.s < 320 && state.speed > 2 && !(state.userSpeedAt > 0 && race.t - state.userSpeedAt < 20)) { state.autoSlowed = true; setSpeed(2, false); }
       // advance exactly the sim time this frame represents, in even sub-steps,
       // so motion is smooth at every speed (fixed 0.1 s steps made it stutter)
       const simDt = dt * state.speed;
@@ -366,7 +477,7 @@ export function runRace(app, opts) {
       ov.onclick = (e) => {
         const o = e.target.closest('[data-o]')?.dataset.o;
         if (o === 'res') finishNow();
-        if (o === 'watch') { closeOverlay(); setSpeed(16); scene.follow = race.order.find((r) => !r.done) || null; }
+        if (o === 'watch') { closeOverlay(); spectate(); }
       };
     }
     if (race.done && !state.ended) { if (!state.doneAt) state.doneAt = now; if (now - state.doneAt > 1800) { end(); return; } }
@@ -375,6 +486,15 @@ export function runRace(app, opts) {
   state.raf = requestAnimationFrame(frame);
   startSequence();
   return { scene, cleanup };
+}
+
+function watchCtrls(race, mine) {
+  const team = mine && race.runners.filter((r) => r.teamId === mine).length > 1;
+  return `<div class="ctrls watch">
+    <div class="w-now" id="w-now"></div>
+    <div class="btns"><button class="cbtn on" data-cam="dir" title="Picks the best fight on the course">Director</button><button class="cbtn" data-cam="finish" title="Park the camera on the line">Finish line</button><button class="cbtn" data-cam="leader">Leader</button>${team ? '<button class="cbtn" data-cam="team" title="Cycle through your team">Your team</button>' : ''}<button class="cbtn" data-cam="prev" title="Runner ahead">◀</button><button class="cbtn" data-cam="next" title="Runner behind (C)">▶</button><button class="cbtn" data-o2="res">Results</button></div>
+    <div class="w-row"><div class="w-feed" id="w-feed"></div><div class="w-teams" id="w-teams"></div></div>
+  </div>`;
 }
 
 function playerCtrls() {

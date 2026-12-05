@@ -361,3 +361,26 @@ table.roster td.stars { font-size: 13px; }
   .ticker div:not(:last-child) { display: none; }
   .board { width: auto; left: auto; right: 12px; top: 56px; bottom: calc(var(--console-h, 120px) + 8px); max-height: none; overflow-y: auto; }
 }
+
+/* spectator console */
+.ctrls.watch { gap: 7px; }
+.w-now { font: 600 15px/1.25 var(--cond); min-height: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-now .tag { font: 700 11px/1 var(--cond); text-transform: uppercase; letter-spacing: .08em; padding: 3px 6px; border-radius: 3px; background: var(--gold); color: #111; vertical-align: 2px; }
+.w-now small, .w-feed small { opacity: .6; }
+.ctrls.watch .cbtn.on { background: #fff; color: #111; }
+.w-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 10px; align-items: start; }
+.w-feed { display: grid; gap: 2px; font: 600 13px/1.2 var(--cond); }
+.w-feed .fr { display: grid; grid-template-columns: 26px 6px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 2px 4px; border-radius: 3px; }
+.w-feed .fr:first-child { background: rgba(255, 255, 255, .1); }
+.w-feed .fr.me { background: var(--flag); }
+.w-feed .fr.mine { box-shadow: inset 3px 0 0 var(--gold); }
+.w-feed .fr .p { text-align: right; font-weight: 800; }
+.w-feed .fr .sw { height: 12px; border-radius: 1px; }
+.w-feed .fr .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-feed .fr.gap { display: block; opacity: .6; }
+.w-teams { display: flex; flex-wrap: wrap; gap: 4px 10px; font: 600 13px/1.3 var(--cond); }
+.w-teams span.me { color: var(--gold); }
+@media (max-width: 760px) {
+  .w-row { grid-template-columns: 1fr; }
+  .w-feed .fr:nth-child(n+3) { display: none; }
+}

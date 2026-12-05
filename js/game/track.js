@@ -1,0 +1,453 @@
+// Career mode: the spring track season. After each cross country season and a winter
+// break comes an outdoor track season: early invitationals, a big relays meet at one of
+// the three stadiums, conference, then the championship path (high school: sectional,
+// state, outdoor nationals; college: conference, the NCAA First Round, the NCAA
+// championships at Hayward; pros: the summer circuit and the US championships).
+// You pick one event or a double; personal records and season bests are kept per event.
+
+import { RNG, clamp, fmtTime, ordinal, hashStr } from '../util.js';
+import { dayFormRoll, fullName } from '../sim/athlete.js';
+import { courseById, TRACK_EVENTS, eventName } from '../data/courses.js';
+import { PRO_CLUBS } from '../data/names.js';
+import { Race } from '../sim/race.js';
+import { makeField, BASE_LEVEL, scoringFor, teamPool, teamFromTuple } from './fields.js';
+import { PROGRAMS, programsFor, confMembers, conferenceOf } from './programs.js';
+import { freshness, formLabel } from './training.js';
+import * as K from './career.js';
+
+export { eventName };
+export const fmtMark = (t) => fmtTime(t, 2);
+
+// a 400 m oval near home: local meets run on the nearest stadium's layout, renamed
+// (high school regions and NCAA regions both appear here)
+const HOME_TRACK = { West: 'hilmer', Mountain: 'hilmer', Northwest: 'hayward' };
+const homeTrack = (region) => HOME_TRACK[region] || 'drake';
+const HS_BIG = { West: ['hilmer', 'Mt. SAC Relays'], Northwest: ['hayward', 'Hayward Field Invitational'], Midwest: ['drake', 'Drake Relays'], Northeast: ['drake', 'Drake Relays'] };
+// Iowa's state meet is at Drake, Oregon's at Hayward, and the Southern California finals at Mt. SAC
+const HS_STATE = { West: 'hilmer', Northwest: 'hayward', Midwest: 'drake' };
+// The NCAA outdoor First Round is split East and West (the Big 12, Mountain and Pacific
+// schools go West; the Big Ten, SEC, ACC, Big East and the Ivies go East).
+const WEST = ['West', 'Mountain', 'South Central', 'Northwest'];
+export const ncaaRegion = (r) => (WEST.includes(r) ? 'West' : 'East');
+
+// Qualifying standards, in seconds. A time this fast gets you through without the place.
+export const STANDARDS = {
+  state: { hsB: { 1600: 266, 3200: 578 }, hsG: { 1600: 312, 3200: 672 } }, // 4:26 / 9:38, 5:12 / 11:12
+  nats: { hsB: { 1600: 256, 3200: 556 }, hsG: { 1600: 298, 3200: 645 } }, // 4:16 / 9:16, 4:58 / 10:45
+  ncaa: { colM: { 1500: 225, 5000: 845, 10000: 1770 }, colW: { 1500: 260, 5000: 975, 10000: 2030 } }, // about 48th on a First Round list: 3:45 / 14:05 / 29:30, 4:20 / 16:15 / 33:50
+  pro: { proM: { 1500: 216, 5000: 810, 10000: 1690 }, proW: { 1500: 250, 5000: 930, 10000: 1950 } }, // a national-class mark
+};
+const STD_LABEL = { state: 'state', nats: 'nationals', ncaa: 'NCAA First Round', pro: 'national-class' };
+const REF_STD = { hs: 'state', college: 'ncaa', pro: 'pro' };
+
+const DOUBLE_COST = 0.01; // the second race of a double, on the same day or the same weekend
+const UNATTACHED = { id: 'open', name: 'Unattached', short: 'UNA', colors: ['#6b7280', '#e5e7eb'], kitStyle: 'band' };
+
+// --- state ------------------------------------------------------------------------
+export function ensureTrack(c) {
+  const t = c.track && typeof c.track === 'object' ? c.track : (c.track = {});
+  if (!t.prs || typeof t.prs !== 'object') t.prs = {};
+  const evs = TRACK_EVENTS[c.tier] || TRACK_EVENTS.hs;
+  t.events = [...new Set((Array.isArray(t.events) ? t.events : []).map(Number).filter((e) => evs.includes(e)))].slice(0, 2);
+  if (!t.events.length) { t.events = suggestEvents(c); t.chosen = false; }
+  if (t.cur && typeof t.cur !== 'object') t.cur = null;
+  if (c.part === 'track' && !(c.sched || []).some((e) => e.type === 'meet' && e.meet?.track)) c.part = 'xc';
+  if (c.part !== 'track') c.part = 'xc';
+  return t;
+}
+export const inTrack = (c) => c.part === 'track';
+export const eventsFor = (c) => TRACK_EVENTS[c.tier] || TRACK_EVENTS.hs;
+
+export function setEvents(c, evs) {
+  const t = ensureTrack(c);
+  const ok = [...new Set((evs || []).map(Number).filter((e) => eventsFor(c).includes(e)))].slice(0, 2);
+  if (ok.length) { t.events = ok; t.chosen = true; }
+  return t.events;
+}
+
+// --- what you're built for ------------------------------------------------------------
+// A solo time trial on a calm day, paced to empty the tank at the line. Cached per ratings.
+const EST = new Map();
+export function estimate(c, ev, ath = c.ath) {
+  const key = `${c.sex}:${ev}:${Object.values(ath.a).map((v) => v.toFixed(1)).join(',')}`;
+  if (EST.has(key)) return EST.get(key);
+  const divKey = K.divFor(c.tier, c.sex);
+  const me = { ...ath, id: 'tt', a: { ...ath.a }, tactic: 'even' };
+  const r = new Race({ course: { ...courseById('drake'), temp: 14 }, divKey, distance: ev, entrants: [{ ath: me, teamId: 'x' }], teams: { x: { id: 'x', name: 'x', short: 'x', colors: ['#000', '#fff'] } }, seed: 7, raceDay: true, wind: { speed: 0, to: 0 } });
+  r.simulateToEnd(0.5);
+  const t = r.results()[0]?.r.time ?? null;
+  if (EST.size > 200) EST.clear();
+  EST.set(key, t);
+  return t;
+}
+
+// How close each event is to the level's reference standard; the best one first.
+export function eventOutlook(c, ath = c.ath) {
+  const divKey = K.divFor(c.tier, c.sex);
+  const std = STANDARDS[REF_STD[c.tier]][divKey];
+  return eventsFor(c).map((ev) => { const t = estimate(c, ev, ath); return { ev, t, std: std[ev], ratio: t / std[ev] }; }).sort((a, b) => a.ratio - b.ratio);
+}
+export function suggestEvents(c, ath = c.ath) {
+  try { return [eventOutlook(c, ath)[0].ev]; } catch { return [eventsFor(c)[0]]; }
+}
+
+// --- the calendar ---------------------------------------------------------------------
+const T = (week) => ({ week, type: 'train' });
+const M = (week, meet) => ({ week, type: 'meet', meet: { track: true, double: false, depth: 1, ...meet } });
+
+export function trackSchedule(c) {
+  if (c.tier === 'hs') {
+    const reg = c.region || 'Northeast';
+    const home = homeTrack(reg);
+    const others = teamPool('hs', reg).filter((t) => t.name !== c.team.name);
+    const host = others[(hashStr(c.seed + ':' + c.season) % Math.max(1, others.length))] || { name: 'County' };
+    const host2 = others[((hashStr(c.seed + ':sect:' + c.season) % Math.max(1, others.length)))] || host;
+    const [bigId, bigName] = HS_BIG[reg] || HS_BIG.Midwest;
+    const state = HS_STATE[reg];
+    return [
+      T(1), T(2),
+      M(3, { key: 'topen', name: `${c.team.name} Spring Opener`, course: home, venue: { name: `${c.team.name} track`, place: reg }, n: 10, teams: 3, lvl: -2, local: true, double: true }),
+      T(4),
+      M(5, { key: 'tinvite', name: `${host.name} Invitational`, course: home, venue: { name: `${host.name} track`, place: reg }, n: 14, teams: 11, lvl: 1, local: true, double: true }),
+      T(6),
+      M(7, { key: 'trelays', name: bigName, course: bigId, n: 16, teams: 40, lvl: 8, big: true }),
+      T(8),
+      M(9, { key: 'tconf', name: 'League championship', course: home, venue: { name: `${host2.name} track`, place: reg }, n: 12, teams: 8, lvl: 1, local: true, double: true, champ: 'League' }),
+      M(10, { key: 'tsect', name: `${reg} sectional`, course: home, venue: { name: `${host2.name} track`, place: reg }, n: 14, teams: 11, lvl: 4, depth: 2, local: true, double: true, champ: 'Sectional', qualify: { top: 4, std: 'state' } }),
+      M(11, { key: 'tstate', name: 'State championship', course: state || 'drake', venue: state ? null : { name: 'State meet stadium', place: reg }, n: 14, teams: 11, lvl: 9, depth: 3, local: true, double: true, champ: 'State', needs: 'tsect', qualify: { top: 3, std: 'nats' } }),
+      T(12),
+      M(13, { key: 'tnats', name: 'Outdoor Nationals', course: 'hayward', n: 16, teams: 40, lvl: 16, depth: 2, champ: 'National', needs: 'tstate' }),
+    ];
+  }
+  if (c.tier === 'college') {
+    const prog = K.program(c) || PROGRAMS[0];
+    // Oregon's home track is Hayward Field itself
+    const atHayward = prog.short === 'ORE';
+    const home = atHayward ? 'hayward' : homeTrack(prog.region);
+    const conf = conferenceOf(prog);
+    const members = confMembers(prog, c.sex);
+    const hostId = members[c.season % Math.max(1, members.length)];
+    const host = PROGRAMS.find((p) => p.id === hostId) || prog;
+    const hostVenue = host.short === 'ORE' ? null : { name: `${host.name} track`, place: host.region };
+    const R = ncaaRegion(prog.region);
+    const final = { 1500: 12, 5000: 16, 10000: 24 };
+    return [
+      T(1), T(2),
+      M(3, { key: 'topen', name: `${prog.name} Spring Opener`, course: home, venue: atHayward ? null : { name: `${prog.name} track`, place: prog.region }, n: 14, teams: 10, lvl: -1, open: true, double: true, pool: 'home' }),
+      T(4),
+      M(5, { key: 'trelays', name: 'Mt. SAC Relays', course: 'hilmer', n: 16, teams: 20, lvl: 4, open: true, big: true }),
+      T(6),
+      M(7, { key: 'tdrake', name: 'Drake Relays', course: 'drake', n: 16, teams: 20, lvl: 5, open: true, big: true }),
+      T(8),
+      M(9, { key: 'tconf', name: `${conf?.short || 'Conference'} Outdoor Championships`, course: host.short === 'ORE' ? 'hayward' : homeTrack(host.region), venue: hostVenue, n: 14, teams: 12, lvl: 4, depth: 2, double: true, champ: 'Conference', pool: 'conf' }),
+      T(10),
+      M(11, { key: 'tregional', name: `NCAA ${R} First Round`, course: R === 'West' ? 'hilmer' : 'drake', n: final, teams: 24, lvl: 6, depth: 2, double: true, champ: 'Regional', needs: 'tlist', pool: 'region', qualify: { top: { 1500: 3, 5000: 6, 10000: 12 } } }),
+      T(12),
+      M(13, { key: 'tncaa', name: 'NCAA Outdoor Championships', course: 'hayward', n: final, teams: 24, lvl: 9, depth: 2, double: true, champ: 'NCAA', needs: 'tregional', pool: 'best' }),
+    ];
+  }
+  return [
+    T(1),
+    M(2, { key: 'tmtsac', name: 'Mt. SAC Relays', course: 'hilmer', n: 14, teams: 3, lvl: 0, clubs: true }),
+    T(3),
+    M(4, { key: 'tdrake', name: 'Drake Relays', course: 'drake', n: 14, teams: 3, lvl: 1, clubs: true }),
+    T(5),
+    M(6, { key: 'tpre', name: 'Prefontaine Classic', course: 'hayward', n: 14, teams: 14, lvl: 1, depth: 2, big: true, intl: true }),
+    T(7),
+    M(8, { key: 'tusa', name: 'US Championships', course: 'drake', n: 14, teams: 3, lvl: 2, depth: 2, clubs: true, champ: 'National', qualify: { top: 3 } }),
+  ];
+}
+
+// the stadium a meet is run in: the real one, or a local track on its layout
+export function venueCourse(meet) {
+  const base = courseById(meet.course) || courseById('drake');
+  if (!meet.venue) return base;
+  return { ...base, name: meet.venue.name, place: meet.venue.place || base.place, blurb: '', meets: '', stands: (base.stands || []).slice(0, 1), theme: { ...base.theme, crowd: Math.min(0.7, base.theme?.crowd ?? 0.7) } };
+}
+export const venueName = (meet) => meet.venue?.name || courseById(meet.course)?.name || '';
+const fieldSize = (meet, ev) => (typeof meet.n === 'object' ? meet.n[ev] ?? 14 : ev >= 10000 ? Math.min(24, Math.round(meet.n * 1.5)) : meet.n);
+
+export function canStartTrack(c) { return c.part !== 'track' && !c.phase && c.wi >= (c.sched?.length ?? 0); }
+
+// End of the cross country season: a winter break, then the track season.
+export function startTrack(c, events) {
+  if (!canStartTrack(c)) return false;
+  const t = ensureTrack(c);
+  setEvents(c, events || (t.chosen ? t.events : suggestEvents(c)));
+  c.part = 'track'; c.wi = 0; c.qual = {}; c.weekInjured = null; t.cur = null;
+  const a = c.ath;
+  a.injury = Math.max(0, (a.injury || 0) - 4);
+  a.fatigue = Math.min(a.fatigue ?? 0.2, 0.3);
+  a.fitness = clamp((a.fitness ?? 0.5) * 0.92, 0.3, 1.3);
+  a.morale = clamp((a.morale ?? 0.6) + 0.04, 0, 1);
+  for (const m of [...c.mates, ...c.rivals.map((rv) => rv.ath)]) { m.injury = Math.max(0, (m.injury || 0) - 4); m.fatigue = Math.min(m.fatigue ?? 0.2, 0.3); }
+  c.sched = trackSchedule(c);
+  K.note(c, `Winter break, then the track season. Your event${t.events.length > 1 ? 's' : ''}: ${t.events.map(eventName).join(' and ')}.`, 'good');
+  K.saveCareer(c);
+  return true;
+}
+
+// --- who races what -----------------------------------------------------------------------
+const evOrder = (a, b) => (b >= 10000) - (a >= 10000) || a - b; // the 10,000 is run on the first day
+
+export function trackEntry(c, meet, { injured = c.weekInjured ?? c.ath.injury > 0 } = {}) {
+  const t = ensureTrack(c);
+  if (injured) return { runs: false, why: 'injured', events: [] };
+  if (c.tier === 'college' && c.redshirt && !meet.open) return { runs: false, why: 'redshirt', events: [] };
+  let evs = [...t.events];
+  if (meet.needs) evs = evs.filter((ev) => c.qual[meet.needs + ':' + ev]);
+  if (!meet.double) evs = evs.slice(0, 1);
+  if (!evs.length) return { runs: false, why: 'dnq', events: [] };
+  return { runs: true, events: evs.sort(evOrder), unattached: c.tier === 'college' && !!c.redshirt };
+}
+
+export function meetInProgress(c, meet = K.current(c)?.meet) {
+  const cur = c.track?.cur;
+  return cur && meet && c.part === 'track' && cur.s === c.season && cur.wi === c.wi && cur.key === meet.key ? cur : null;
+}
+export function beginMeet(c, meet) {
+  const t = ensureTrack(c);
+  const en = trackEntry(c, meet);
+  const rng = new RNG(c.seed + c.season * 1013 + c.wi * 37 + 11);
+  t.cur = { s: c.season, wi: c.wi, key: meet.key, events: en.events, why: en.why || null, unattached: !!en.unattached, done: {}, dayForm: dayFormRoll(rng, c.ath) + ((c.ath.morale ?? 0.6) - 0.6) * 0.01 };
+  return t.cur;
+}
+// the next race you have at this meet, or null when you're done (or not racing)
+export function nextEvent(c, meet) {
+  const cur = meetInProgress(c, meet);
+  if (!cur) return trackEntry(c, meet).events[0] ?? null;
+  return cur.events.find((ev) => !cur.done[ev]) ?? null;
+}
+
+function rivalTeam(c, rv) {
+  if (c.tier !== 'pro') return rv.team;
+  if (rv.team?.nation && rv.team.nation !== 'USA') return rv.team;
+  const clubs = PRO_CLUBS.map((t) => teamFromTuple(t, 'p')).filter((t) => t.id !== c.team.id);
+  return clubs[hashStr(rv.ath.id) % clubs.length];
+}
+// a rival's best event, from their ratings (cheap: no time trial)
+function rivalEvent(c, ath) {
+  const lean = (ath.a.spd + ath.a.kck) / 2 - ath.a.end;
+  if (c.tier === 'hs') return lean > -5 ? 1600 : 3200;
+  return lean > -3 ? 1500 : lean < -9 ? 10000 : 5000;
+}
+// rivals turn up at the big meets and championships, each in one of your events
+function rivalsAt(c, meet, ev, events) {
+  if (!(meet.big || meet.champ)) return [];
+  const out = [];
+  for (const rv of c.rivals) {
+    const team = rivalTeam(c, rv);
+    if (!team || team.id === c.team.id) continue;
+    if (c.tier === 'hs' && meet.local && rv.team.region !== c.region) continue;
+    if (c.tier === 'college' && meet.pool === 'conf' && rv.team.conf !== c.team.conf) continue;
+    if (c.tier === 'college' && meet.pool === 'region' && ncaaRegion(rv.team.region) !== ncaaRegion(c.team.region)) continue;
+    if (c.tier === 'pro' && meet.clubs && team.nation && team.nation !== 'USA') continue;
+    const best = rivalEvent(c, rv.ath);
+    const pick = events.includes(best) ? best : events[0];
+    if (pick === ev) out.push({ ath: rv.ath, team });
+  }
+  return out;
+}
+
+// The race for one event at a meet.
+export function buildTrackRace(c, meet, ev) {
+  const cur = meetInProgress(c, meet) || beginMeet(c, meet);
+  const evs = cur.events.length ? cur.events : ensureTrack(c).events.slice(0, 1);
+  ev = ev ?? evs.find((e) => !cur.done[e]) ?? evs[0];
+  const runs = cur.events.includes(ev);
+  const k = cur.events.indexOf(ev);
+  const rng = new RNG(c.seed + c.season * 1009 + c.wi * 31 + 7 + ev);
+  const tier = c.tier, divKey = K.divFor(tier, c.sex);
+  const me = c.ath;
+  const team = cur.unattached ? UNATTACHED : c.team;
+  const mine = { freshness: freshness(me) - (k > 0 ? DOUBLE_COST : 0), dayForm: cur.dayForm };
+  c.raceForm = runs ? { f: mine.freshness, fit: me.fitness, fat: me.fatigue } : null;
+  c.raceWhy = runs ? (cur.unattached ? 'unattached' : null) : cur.why;
+  const include = runs ? [{ team, athletes: [me], extra: { [me.id]: mine } }] : [];
+  for (const rv of rivalsAt(c, meet, ev, evs)) {
+    const ex = include.find((x) => x.team.id === rv.team.id);
+    if (ex) ex.athletes.push(rv.ath); else include.push({ team: rv.team, athletes: [rv.ath] });
+  }
+  const have = include.reduce((s, x) => s + x.athletes.length, 0);
+  const need = Math.max(2, fieldSize(meet, ev) - have);
+  // generate a pool of runners and take the best of it: a seeded section, or a final's qualifiers
+  const nT = meet.teams || need;
+  const opts = { divKey, nTeams: nT, perTeam: Math.max(1, Math.ceil((need * (meet.depth || 1)) / nT)), level: BASE_LEVEL[tier] + meet.lvl, clubs: !!meet.clubs, exclude: [c.team.id, ...include.map((x) => x.team.id)] };
+  if (tier === 'hs' && meet.local) opts.region = c.region;
+  if (tier === 'college') {
+    const prog = K.program(c);
+    if (c.col?.str) opts.strength = c.col.str;
+    if (prog && meet.pool === 'conf') opts.only = confMembers(prog, c.sex);
+    if (prog && meet.pool === 'region') opts.prefer = programsFor(c.sex).filter((p) => ncaaRegion(p.region) === ncaaRegion(prog.region)).map((p) => p.id);
+    if (prog && meet.pool === 'home') opts.prefer = programsFor(c.sex).filter((p) => p.region === prog.region).map((p) => p.id);
+    if (meet.pool === 'best') opts.best = !!opts.strength;
+  }
+  const f = makeField(rng, opts);
+  const picked = f.entrants.map((e) => ({ e, k: e.ath.a.end + rng.normal(0, 1.5) })).sort((a, b) => b.k - a.k).slice(0, need).map((x) => x.e);
+  const entrants = [], teams = {};
+  for (const inc of include) { teams[inc.team.id] = inc.team; for (const ath of inc.athletes) entrants.push({ ath, teamId: inc.team.id, ...(inc.extra?.[ath.id] || {}) }); }
+  for (const e of picked) { teams[e.teamId] = f.teams[e.teamId]; entrants.push(e); }
+  return new Race({ course: venueCourse(meet), divKey, distance: ev, entrants, teams, playerIds: runs ? [me.id] : [], scoring: scoringFor(tier), meetName: meet.name });
+}
+
+// --- records -------------------------------------------------------------------------------
+export function seasonBest(c, ev, s = c.season, { before = Infinity } = {}) {
+  let best = null;
+  c.history.forEach((h, i) => { if (i < before && h.track && h.event === ev && h.s === s && h.time && (!best || h.time < best.time)) best = h; });
+  return best;
+}
+export const trackRating = (a) => 0.55 * a.end + 0.2 * a.spd + 0.15 * a.kck + 0.06 * a.iq + 0.04 * a.con;
+
+const WHY_LINE = {
+  injured: 'You missed the meet with an injury.',
+  redshirt: 'Redshirt year: you trained through the championship meets.',
+  dnq: 'You did not qualify in your events.',
+};
+
+export function recordTrackRace(c, race, meet, ev) {
+  const t = ensureTrack(c);
+  const cur = meetInProgress(c, meet) || beginMeet(c, meet);
+  ev = ev ?? race.D;
+  const P = race.runners.find((r) => r.ath.id === 'me');
+  const res = race.results();
+  const wk = K.current(c)?.week ?? 0;
+  const entry = { s: c.season, tier: c.tier, year: c.year, week: wk, meet: meet.name, key: meet.key, course: meet.course, venue: venueName(meet), dist: race.D, event: ev, track: true, of: res.length, win: res[0]?.r.time ?? null, teamPlace: null, teams: 0 };
+  const out = { lines: [], ev };
+  if (P && P.time) {
+    entry.place = P.place; entry.time = P.time;
+    if (cur.unattached) entry.unattached = true;
+    const k = cur.events.indexOf(ev);
+    if (k > 0) { entry.double = true; out.lines.push(`Second race of your double: tired legs cost you about 1%.`); }
+    // personal record and season best
+    const prev = t.prs[ev];
+    const sb = seasonBest(c, ev);
+    if (!prev || P.time < prev.time) {
+      t.prs[ev] = { time: P.time, s: c.season, tier: c.tier, year: c.year, meet: meet.name, venue: venueName(meet) };
+      entry.pr = true; out.pr = true;
+      out.lines.push(prev ? `PR! ${fmtMark(P.time)} in the ${eventName(ev)}, ${(prev.time - P.time).toFixed(2)} s faster than your old best.` : `Your first ${eventName(ev)} on the books: ${fmtMark(P.time)}.`);
+    } else if (sb && P.time < sb.time) { entry.sb = true; out.sb = true; out.lines.push(`Season best in the ${eventName(ev)}: ${fmtMark(P.time)}. Your PR is ${fmtMark(prev.time)}.`); }
+    else if (!sb) { entry.sb = true; out.sb = true; }
+    // race-day form and what it was worth
+    if (c.raceForm) {
+      const f = c.raceForm.f, L = formLabel(f), sec = K.formSeconds(f, race.D, c.sex, c.tier);
+      entry.form = +f.toFixed(4);
+      out.form = { f, label: L.label, sec };
+      out.lines.push(`Race-day form: ${f >= 0 ? '+' : ''}${(f * 100).toFixed(1)}% (${L.label}), worth about ${Math.abs(sec)} s ${sec >= 0 ? 'in your favour' : 'against you'}.`);
+      c.lastRaceForm = { ...c.raceForm, s: c.season, w: wk, meet: `${meet.name} ${eventName(ev)}`, t: 1 };
+    }
+    // morale against what the start list said
+    const mine = trackRating(c.ath.a);
+    const exp = 1 + race.runners.filter((r) => r.ath.id !== 'me' && trackRating(r.ath.a) > mine).length;
+    c.ath.morale = clamp(c.ath.morale + clamp((exp - P.place) / Math.max(4, exp), -0.6, 0.6) * 0.15, 0.1, 1);
+    c.ath.a.iq = clamp(c.ath.a.iq + 0.2 * clamp((c.ath.pot + 4 - c.ath.a.iq) / 25, 0, 1), 1, 99);
+    c.ath.fatigue = clamp(c.ath.fatigue + 0.08, 0, 1.6);
+    for (const rv of c.rivals) {
+      const Rr = race.runners.find((r) => r.ath.id === rv.ath.id);
+      if (!Rr || !Rr.time) continue;
+      const h = (c.h2h[rv.ath.id] ||= { w: 0, l: 0 });
+      if (P.place < Rr.place) { h.w++; out.lines.push(`You beat your rival ${fullName(rv.ath)} (${ordinal(Rr.place)}). Head to head: ${h.w}–${h.l}.`); }
+      else { h.l++; out.lines.push(`${fullName(rv.ath)} beat you, finishing ${ordinal(Rr.place)}. Head to head: ${h.w}–${h.l}.`); }
+    }
+    if (meet.champ && P.place <= 3) c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: P.place, label: P.place === 1 ? `${meet.champ} champion, ${eventName(ev)}` : `${ordinal(P.place)} in the ${eventName(ev)}, ${meet.name}` });
+    else if (meet.key === 'tncaa' && P.place <= 8) c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: 4, label: `All-American, ${eventName(ev)}` });
+    if (P.place === 1 && meet.champ) K.note(c, `${meet.name}: ${meet.champ.toLowerCase()} champion in the ${eventName(ev)}.`, 'good');
+    K.note(c, `${meet.name}, ${eventName(ev)}: ${ordinal(P.place)} of ${res.length} in ${fmtMark(P.time)}${entry.pr ? ' (PR)' : ''}.`, P.place <= 3 || entry.pr ? 'good' : '');
+  } else {
+    entry.place = null; entry.why = cur.why || 'injured';
+  }
+  c.history.push(entry);
+  cur.done[ev] = { place: entry.place ?? null, time: entry.time ?? null, of: entry.of, pr: !!entry.pr };
+  K.saveCareer(c);
+  return out;
+}
+
+// NCAA: the First Round takes the top 48 on each region's list, which a season best
+// under the standard gets you onto. Roughly where a time sits on that list (each 1.2%
+// slower is about 2.7 times further down):
+export function listRank(time, std) { return clamp(Math.round(48 * Math.exp((time - std) / (std * 0.012))), 1, 999); }
+function updateList(c) {
+  const divKey = K.divFor(c.tier, c.sex), lines = [];
+  let any = false;
+  for (const ev of eventsFor(c)) {
+    const sb = seasonBest(c, ev), std = STANDARDS.ncaa[divKey]?.[ev];
+    const on = !!(sb && std && sb.time <= std);
+    if (on && !c.qual['tlist:' + ev]) lines.push(`Your ${fmtMark(sb.time)} ${eventName(ev)} is under the First Round standard (${fmtMark(std)}): about ${ordinal(listRank(sb.time, std))} on the ${ncaaRegion(c.team.region)} list, and the top 48 go.`);
+    c.qual['tlist:' + ev] = on; any ||= on;
+  }
+  c.qual.tlist = any;
+  return lines;
+}
+export function listStatus(c) {
+  if (c.tier !== 'college') return [];
+  const divKey = K.divFor(c.tier, c.sex);
+  return eventsFor(c).map((ev) => { const sb = seasonBest(c, ev), std = STANDARDS.ncaa[divKey][ev]; return { ev, sb: sb?.time ?? null, std, on: !!(sb && sb.time <= std), rank: sb ? listRank(sb.time, std) : null }; });
+}
+
+// After the last race of a meet: qualifying, the meet summary, the diary.
+export function finishTrackMeet(c, meet) {
+  const t = ensureTrack(c);
+  const cur = meetInProgress(c, meet) || beginMeet(c, meet);
+  const divKey = K.divFor(c.tier, c.sex);
+  const out = { lines: [] };
+  const wk = K.current(c)?.week ?? 0;
+  if (!cur.events.length) {
+    c.history.push({ s: c.season, tier: c.tier, year: c.year, week: wk, meet: meet.name, key: meet.key, course: meet.course, venue: venueName(meet), dist: t.events[0], event: t.events[0], track: true, place: null, why: cur.why || 'injured', of: 0 });
+    out.lines.push(WHY_LINE[cur.why] || WHY_LINE.injured);
+  }
+  if (meet.qualify) {
+    let any = false;
+    const nextM = c.sched.find((x) => x.type === 'meet' && x.meet.needs === meet.key)?.meet;
+    for (const ev of cur.events) {
+      const d = cur.done[ev];
+      const top = typeof meet.qualify.top === 'object' ? meet.qualify.top[ev] : meet.qualify.top;
+      const std = meet.qualify.std ? STANDARDS[meet.qualify.std]?.[divKey]?.[ev] : null;
+      const how = d?.place && d.place <= top ? 'place' : d?.time && std && d.time <= std ? 'time' : null;
+      c.qual[`${meet.key}:${ev}`] = !!how; c.qual[`${meet.key}:${ev}How`] = how;
+      any ||= !!how;
+      if (!d?.place) continue;
+      if (nextM) out.lines.push(how === 'place' ? `${eventName(ev)}: ${ordinal(d.place)}, in the top ${top}. You're through to the ${nextM.name}.` : how === 'time' ? `${eventName(ev)}: ${ordinal(d.place)}, but ${fmtMark(d.time)} beats the ${STD_LABEL[meet.qualify.std]} standard (${fmtMark(std)}). You're through to the ${nextM.name}.` : `${eventName(ev)}: ${ordinal(d.place)}. Not enough for the ${nextM.name} (top ${top}${std ? ` or ${fmtMark(std)}` : ''}).`);
+      else if (meet.key === 'tusa' && how) {
+        out.lines.push(`Top three at the US Championships: you made the national team in the ${eventName(ev)}.`);
+        c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: 1, label: `US team, ${eventName(ev)}` });
+        K.note(c, `You made the US team in the ${eventName(ev)}.`, 'good');
+      }
+    }
+    c.qual[meet.key] = any;
+  }
+  if (c.tier === 'college' && !['tregional', 'tncaa'].includes(meet.key)) {
+    out.lines.push(...updateList(c));
+    if (meet.key === 'tconf' && !c.qual.tlist) out.lines.push('No season best under the First Round standard: the season ends at conference.');
+  }
+  // the meet's line on the schedule (and what college coaches read)
+  const raced = cur.events.map((ev) => ({ ev, ...cur.done[ev] })).filter((x) => x.place);
+  const best = [...raced].sort((a, b) => a.place - b.place)[0];
+  const row = best ? c.history.filter((h) => h.track && h.s === c.season && h.key === meet.key && h.event === best.ev).pop() : null;
+  c.results[c.season + ':' + meet.key] = row ? { ...row, events: cur.events.map((ev) => ({ ev, ...cur.done[ev] })) } : { s: c.season, tier: c.tier, year: c.year, week: wk, meet: meet.name, key: meet.key, track: true, place: null, why: cur.why || 'injured', events: [] };
+  t.cur = null;
+  K.saveCareer(c);
+  return out;
+}
+
+// Convenience: race (simulate) every event you have at this meet and close it out.
+export function simMeet(c, meet, dt = 0.4) {
+  if (!meetInProgress(c, meet)) beginMeet(c, meet);
+  const lines = [];
+  let ev;
+  while ((ev = nextEvent(c, meet)) != null) {
+    const r = buildTrackRace(c, meet, ev);
+    if (r.player) r.player.ctrl.auto = true;
+    r.simulateToEnd(dt);
+    lines.push(...recordTrackRace(c, r, meet, ev).lines);
+  }
+  lines.push(...finishTrackMeet(c, meet).lines);
+  return lines;
+}
+
+// --- summaries for the UI and recruiting ------------------------------------------------------
+// One row per event you've raced (or chosen): PR, this season's best and how many races.
+export function records(c) {
+  const t = ensureTrack(c);
+  const evs = new Set([...Object.keys(t.prs).map(Number), ...(c.part === 'track' ? t.events : [])]);
+  return [...evs].sort((a, b) => a - b).map((ev) => ({ ev, pr: t.prs[ev] || null, sb: seasonBest(c, ev)?.time ?? null, n: c.history.filter((h) => h.track && h.event === ev && h.time).length }));
+}
+export const trackHistory = (c) => c.history.filter((h) => h.track);

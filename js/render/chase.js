@@ -7,7 +7,7 @@
 // as strips. Anything beyond a crest is clipped at the crest line, the way old
 // road-racing games did it.
 
-import { clamp, mix, shade, RNG } from '../util.js';
+import { clamp, mix, shade, rgba, RNG } from '../util.js';
 import { buildPlan, angDiff } from '../sim/plan.js';
 import { placeLandmarks } from './landmarks.js';
 import { drawRunnerBack, drawSpectator, kitFor } from './runner.js';
@@ -54,7 +54,8 @@ export class ChaseView {
     for (let p = 0; p < lap; p += 3) {
       const t = terrL[p], woods = t === 'woods', trail = !woods && hwL[p] < 6;
       for (const side of [-1, 1]) {
-        const tries = woods ? [[0.82, 0.8, 5], [0.7, 7, 24]] : trail ? [[0.3, 3, 18]] : [[sparse, 8, 42]];
+        if (sc.course.track && side < 0) continue; // the infield
+        const tries = sc.course.track ? [[0.12, 40, 40]] : woods ? [[0.82, 0.8, 5], [0.7, 7, 24]] : trail ? [[0.3, 3, 18]] : [[sparse, 8, 42]];
         tries.forEach(([pr, d0, dr], ti) => {
           const salt = 40 + ti * 7 + (side > 0 ? 3 : 0);
           if (H1(p, salt) > pr) return;
@@ -65,6 +66,18 @@ export class ChaseView {
           this.buckets[Math.floor(p / 8)].push({ p, x, y, z: elevLap(p) * EX, h: (woods ? 13 : 8.5) + H1(p, salt + 3) * 7, kind: kinds[Math.floor(H1(p, salt + 4) * kinds.length)], v: Math.floor(H1(p, salt + 5) * 6) });
         });
       }
+    }
+    if (sc.course.track) {
+      const c = document.createElement('canvas'); c.width = 96; c.height = 48; const x = c.getContext('2d');
+      x.fillStyle = '#4a525c'; x.fillRect(0, 0, 96, 48);
+      const shirts = ['#e8e4da', '#2f5c9e', '#c8102e', '#f2c230', '#1d6b3c', '#ffffff', '#3b3b3b', '#d97a2b', '#7b4fa0'];
+      const R = new RNG(sc.seed + 77);
+      for (let y = 3; y < 48; y += 4) for (let xx = R.range(0, 3); xx < 96; xx += R.range(2.4, 3.6)) {
+        if (R.next() < 0.1) continue;
+        x.fillStyle = shirts[Math.floor(R.next() * shirts.length)]; x.fillRect(xx, y, 2, 2);
+        x.fillStyle = ['#f1c9a5', '#d19a6e', '#8d5a3b', '#5a3624'][Math.floor(R.next() * 4)]; x.fillRect(xx + 0.3, y - 1.2, 1.4, 1.2);
+      }
+      this.crowdPat = c;
     }
     this.ready = true;
   }
@@ -236,6 +249,7 @@ export class ChaseView {
     const inF = (list, s, pad = 0) => list.some((x) => { const [a, b] = span(x); return s >= a - pad && s <= b + pad; });
 
     // 1. verges, far to near
+    const trk = !!sc.course.track;
     for (let j = S.length - 2; j >= 0; j--) {
       const a = S[j], b = S[j + 1], d = (a.c || b.c || { d: 1 }).d;
       const woods = a.terr === 'woods', vw = woods ? 34 : 70;
@@ -244,7 +258,21 @@ export class ChaseView {
       if (inF(bridges, a.s)) col = '#4d5552';
       if (inF(roofs, a.s, -6)) col = '#3d4b52';
       col = shade(col, clamp(a.g * 1.6, -0.12, 0.12));
+      if (trk) col = th.grass;
       this.poly(ctx, [edge(a, -a.hw - vw), edge(b, -b.hw - vw), edge(b, b.hw + vw), edge(a, a.hw + vw)], fog(col, d));
+      if (trk) {
+        // the outer apron, then grandstands along the outside where the venue has them
+        this.poly(ctx, [edge(a, a.hw, 0.01), edge(b, b.hw, 0.01), edge(b, b.hw + 3, 0.01), edge(a, a.hw + 3, 0.01)], fog(shade(sc.course.surface, -0.08), d));
+        const lp = this.lapPos(a.s), st = (sc.course.stands || []).find(([p0, p1]) => lp >= p0 && lp < p1);
+        if (st) {
+          const [, , dep, ht] = st, o0 = a.hw + 3.5;
+          this.poly(ctx, [edge(a, o0, 0), edge(b, o0, 0), edge(b, o0, 1.2), edge(a, o0, 1.2)], fog('#d9dcdf', d));
+          if (!this.crowdFill) this.crowdFill = ctx.createPattern(this.crowdPat, 'repeat');
+          this.poly(ctx, [edge(a, o0, 1.2), edge(b, o0, 1.2), edge(b, o0 + dep, ht), edge(a, o0 + dep, ht)], this.crowdFill);
+          if (d > 60) this.poly(ctx, [edge(a, o0, 1.2), edge(b, o0, 1.2), edge(b, o0 + dep, ht), edge(a, o0 + dep, ht)], rgba(th.sky[1], clamp((d - 60) / 400, 0, 0.6)));
+          this.poly(ctx, [edge(a, o0 + dep - 4, ht + 5), edge(b, o0 + dep - 4, ht + 5), edge(b, o0 + dep + 1, ht + 5.6), edge(a, o0 + dep + 1, ht + 5.6)], fog('#e4e7ea', d));
+        }
+      }
     }
     // 2. the course itself, far to near, clipped at crests
     const withClip = (j, fn) => {
@@ -257,8 +285,8 @@ export class ChaseView {
       if (!a.c && !b.c && a.s > cs + 2) continue;
       const d = (a.c || b.c || { d: 1 }).d;
       withClip(j, () => {
-        let col = SURF[a.terr] || (a.terr === 'grass' ? mix(th.grass, '#d9cf9a', 0.12) : a.terr === 'mud' ? mix(th.dirt, '#3e2b1d', 0.5) : th.dirt);
-        if (Math.floor(a.s / 4) % 2) col = shade(col, -0.035);
+        let col = a.terr === 'track' ? sc.course.surface : SURF[a.terr] || (a.terr === 'grass' ? mix(th.grass, '#d9cf9a', 0.12) : a.terr === 'mud' ? mix(th.dirt, '#3e2b1d', 0.5) : th.dirt);
+        if (a.terr !== 'track' && Math.floor(a.s / 4) % 2) col = shade(col, -0.035);
         col = shade(col, clamp(a.g * 1.6, -0.12, 0.12));
         this.poly(ctx, [edge(a, -a.hw, 0.02), edge(b, -b.hw, 0.02), edge(b, b.hw, 0.02), edge(a, a.hw, 0.02)], fog(col, d));
         // trampled line through the grass, wetter where the course is muddy
@@ -271,6 +299,17 @@ export class ChaseView {
           const s0 = a.s <= 0 && b.s > 0 ? 0 : D, q = { a: this.at(s0), z: this.z(s0) }, q2 = { a: this.at(s0 + 0.25), z: this.z(s0) };
           const hw = this.hw(s0 - 0.5);
           this.poly(ctx, [edge(q, -hw, 0.05), edge(q2, -hw, 0.05), edge(q2, hw, 0.05), edge(q, hw, 0.05)], '#f4f1e8');
+        }
+        if (trk) {
+          // lane lines; lane 1's inside line is the kerb
+          for (let k = 0; k <= 8; k++) {
+            const off = -a.hw + (k * 2 * a.hw) / 8, offB = -b.hw + (k * 2 * b.hw) / 8;
+            const p1 = this.proj(...edge(a, off, 0.03)), p2 = this.proj(...edge(b, offB, 0.03));
+            if (!p1 || !p2) continue;
+            ctx.strokeStyle = fog(k === 0 ? '#ffffff' : '#f1eee8', d); ctx.lineWidth = Math.max(0.7, (k === 0 ? 0.1 : 0.05) * p1.k);
+            ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+          }
+          return;
         }
         // tape along both edges, or railings on a bridge
         const bridge = inF(bridges, a.s);
@@ -286,7 +325,7 @@ export class ChaseView {
     }
 
     // 2b. realistic style: grass blades and clods fixed to the ground near the camera
-    if (sc.gfx === 'real') {
+    if (sc.gfx === 'real' && !trk) {
       ctx.lineCap = 'round';
       for (let m = Math.ceil(cs + 1.5); m < cs + 32; m++) {
         const a = this.at(m), z = this.z(m), hw = this.hw(m), i = tr.idx(clamp(m, 0, D));
@@ -325,6 +364,7 @@ export class ChaseView {
       if (mm > D + 40) break;
       const sC = clamp(mm, 0, D), i = tr.idx(sC);
       const dens = th.crowd * 0.24 * (mm < 150 || D - mm < 350 ? 3 : 1) * (tr.grade[i] > 0.04 ? 2.2 : 1) * (tr.terr[i] === 'woods' ? 0.35 : 1);
+      if (trk) continue;
       if (H1(mm, 21) < dens && !inF(bridges, mm, 4)) items.push({ s: mm + H1(mm, 23), k: 'fan', m: mm, side: H1(mm, 31) < 0.5 ? -1 : 1, off: 0.9 + H1(mm, 22) * 2.4 });
       if (mm % 10 === 0 && mm < D) { items.push({ s: mm, k: 'stake', side: -1 }); items.push({ s: mm, k: 'stake', side: 1 }); }
       if (mm % 1000 === 0 && mm > 0 && mm < D) items.push({ s: mm, k: 'km', n: mm / 1000 });

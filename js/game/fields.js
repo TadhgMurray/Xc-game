@@ -11,12 +11,13 @@ export function teamFromTuple(t, idPrefix = 't') {
   return { id: idPrefix + t[1], name: t[0], short: t[1], colors: [t[2], t[3]] };
 }
 
-export function teamPool(tier, region) {
+// `sex` limits the college pool to schools with a team of that sex.
+export function teamPool(tier, region, sex) {
   if (tier === 'hs') {
     const regions = region && HS_TEAMS[region] ? [region] : Object.keys(HS_TEAMS);
     return regions.flatMap((r) => HS_TEAMS[r].map((t) => ({ ...teamFromTuple(t, 'h'), region: r })));
   }
-  if (tier === 'college') return COLLEGES.map((c) => ({ ...teamFromTuple(c, 'c'), prestige: c[4], region: c[5] }));
+  if (tier === 'college') return COLLEGES.filter((c) => !sex || c[sex === 'F' ? 5 : 4] > 0).map((c) => ({ ...teamFromTuple(c, 'c'), prestige: sex === 'F' ? c[5] : sex === 'M' ? c[4] : Math.max(c[4], c[5]), region: c[6], conf: c[7] }));
   return Object.entries(NATIONS).map(([k, n]) => ({ id: 'n' + k, name: n.name, short: k, colors: [n.colors[0], n.colors[2] === n.colors[0] ? n.colors[1] : n.colors[1]], nation: k }));
 }
 
@@ -24,19 +25,20 @@ const NATION_STRENGTH = { KEN: 6, ETH: 6, UGA: 4, ERI: 2, USA: 0, GBR: -1, ESP: 
 
 // Build a field. Returns { teams: {id: team}, entrants: [{ath, teamId}] }
 // `only` restricts the pool to these team ids (a conference meet); `prefer` puts
-// these first (a regional meet), topping up from everyone else if they run out.
-export function makeField(rng, { divKey, nTeams = 12, perTeam, level, region, include = [], exclude = [], clubs = false, strength = null, best = false, only = null, prefer = null }) {
+// these first (a regional meet), then `near` (neighbouring regions), topping up from everyone else.
+export function makeField(rng, { divKey, nTeams = 12, perTeam, level, region, include = [], exclude = [], clubs = false, strength = null, best = false, only = null, prefer = null, near = null }) {
   const div = DIVISIONS[divKey];
   const tier = div.tier;
   const base = level ?? BASE_LEVEL[tier];
   perTeam = perTeam ?? (tier === 'pro' ? 6 : 7);
   const clubPool = () => PRO_CLUBS.map((t) => ({ ...teamFromTuple(t, 'p'), nation: 'USA' }));
-  let pool = (clubs ? clubPool() : teamPool(tier, region)).filter((t) => !exclude.includes(t.id));
-  if (only) pool = (clubs ? clubPool() : teamPool(tier)).filter((t) => only.includes(t.id) && !exclude.includes(t.id));
-  else if (!clubs && pool.length < nTeams) pool = teamPool(tier).filter((t) => !exclude.includes(t.id));
+  let pool = (clubs ? clubPool() : teamPool(tier, region, div.sex)).filter((t) => !exclude.includes(t.id));
+  if (only) pool = (clubs ? clubPool() : teamPool(tier, null, div.sex)).filter((t) => only.includes(t.id) && !exclude.includes(t.id));
+  else if (!clubs && pool.length < nTeams) pool = teamPool(tier, null, div.sex).filter((t) => !exclude.includes(t.id));
   rng.shuffle(pool);
-  if (prefer) pool.sort((a, b) => (prefer.includes(b.id) ? 1 : 0) - (prefer.includes(a.id) ? 1 : 0));
-  if (strength && best) pool.sort((a, b) => (strength[b.id] ?? -99) - (strength[a.id] ?? -99));
+  const rank = (t) => (prefer?.includes(t.id) ? 0 : near?.includes(t.id) ? 1 : 2);
+  if (prefer || near) pool.sort((a, b) => rank(a) - rank(b));
+  if (strength && best) pool.sort((a, b) => rank(a) - rank(b) || (strength[b.id] ?? -99) - (strength[a.id] ?? -99));
   const teams = {}, entrants = [];
   for (const t of pool.slice(0, nTeams)) {
     teams[t.id] = t;

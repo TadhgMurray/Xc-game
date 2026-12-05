@@ -74,7 +74,7 @@ export class Scene {
     const { W, H, dpr, theme } = this;
     this.skyFor = -1;
     const tileW = 2200;
-    this.backTile = this.makeBackdrop(tileW, Math.round(H * 0.34));
+    this.backTile = this.makeBackdrop(tileW, Math.round(H * (this.course.track && theme.backdrop === 'stadium' ? 0.55 : 0.34)));
     this.cloudTile = this.makeClouds(tileW, Math.round(H * 0.4));
     this.farTreeTile = this.makeFarTrees(tileW, Math.round(H * 0.12));
     // tree sprites
@@ -186,6 +186,41 @@ export class Scene {
       }
     };
     switch (th.backdrop) {
+      case 'stadium': {
+        ridge(far, h * 0.85, h * 0.12, 0.2, this.seed);
+        this.dotTrees(x, w, h, mid, R, 0.9);
+        const top = h * 0.22, seat = mix('#5b6470', haze, 0.1), roof = mix('#d9dde2', haze, 0.1);
+        x.fillStyle = mix('#3f4750', haze, 0.08); x.fillRect(0, top, w, h - top); // the stand's back wall
+        // crowd: tiers of seats packed with heads and shirts, darker in the shade under the roof
+        const shirts = ['#e8e4da', '#2f5c9e', '#c8102e', '#f2c230', '#1d6b3c', '#ffffff', '#3b3b3b', '#d97a2b', '#7b4fa0', '#5fa8d3'];
+        const skin = ['#f1c9a5', '#d19a6e', '#8d5a3b', '#5a3624'];
+        const rows = Math.max(14, Math.floor((h - top) / 7)), rh = (h - top - 6) / rows;
+        for (let row = 0; row < rows; row++) {
+          const y = top + 6 + row * rh, f = row / rows, shadeK = f < 0.3 ? 0.4 - f : 0.08;
+          x.fillStyle = mix(seat, '#000', shadeK); x.fillRect(0, y + rh * 0.55, w, rh * 0.45);
+          if (row % 9 === 8) { x.fillStyle = mix('#8a939c', '#000', shadeK); x.fillRect(0, y + rh * 0.4, w, rh * 0.6); continue; } // a walkway
+          const sz = rh * 0.42;
+          for (let px = R.range(0, 3); px < w; px += sz * R.range(1.25, 1.6)) {
+            if (R.next() < 0.1) continue; // empty seats
+            x.fillStyle = mix(mix(shirts[Math.floor(R.next() * shirts.length)], haze, 0.08), '#000', shadeK);
+            x.fillRect(px, y + rh * 0.25, sz, rh * 0.5);
+            x.fillStyle = mix(skin[Math.floor(R.next() * 4)], '#000', shadeK);
+            x.fillRect(px + sz * 0.15, y, sz * 0.7, rh * 0.28);
+          }
+        }
+        // stairways up through the stand
+        x.fillStyle = mix('#a2a9b0', '#000', 0.1);
+        for (let sx2 = 60; sx2 < w; sx2 += 180) x.fillRect(sx2, top + 6, 5, h - top - 6);
+        // roof canopy and its shadow
+        x.fillStyle = roof; x.fillRect(0, top - 8, w, 8);
+        x.fillStyle = 'rgba(0,0,0,0.2)'; x.fillRect(0, top, w, (h - top) * 0.22);
+        // floodlight towers
+        for (const fx of [w * 0.12, w * 0.46, w * 0.8]) {
+          x.fillStyle = mix('#6b737c', haze, 0.3); x.fillRect(fx - 1.5, h * 0.02, 3, top);
+          x.fillStyle = mix('#e9ecef', haze, 0.2); x.fillRect(fx - 14, h * 0.02 - 8, 28, 10);
+        }
+        break;
+      }
       case 'city':
         ridge(far, h * 0.75, h * 0.25, 0.3, this.seed);
         buildings(mix(far, th.back, 0.4), 0, 0.15, 0.42, { windows: false });
@@ -448,7 +483,7 @@ export class Scene {
     this.zoom += (this.zoomTarget - this.zoom) * Math.min(1, dt * 2.5);
     const ppm = (this.ppm = this.basePpm * this.zoom);
     const dpm = (this.dpm = ppm * 0.42);
-    const tgt = f ? f.s + (W * 0.12) / ppm : 0;
+    const tgt = this.fixedS != null ? this.fixedS : f ? f.s + (W * 0.12) / ppm : 0;
     const k = Math.min(1, dt * (Math.abs(tgt - this.camS) > 120 ? 30 : 5));
     this.camS += (tgt - this.camS) * k;
     const half = W / 2 / ppm;
@@ -512,6 +547,15 @@ export class Scene {
     for (let x = cxo - tw; x < W; x += tw) ctx.drawImage(this.cloudTile, x, 0, tw, this.cloudTile.height / this.dpr);
     const lift = clamp((this.camElev - this.track.minE) * this.ppm * this.ex * 0.08, 0, (H - this.insetBottom) * 0.05);
     const bw = this.backTile.width / this.dpr, bh = this.backTile.height / this.dpr;
+    if (this.course.track && this.theme.backdrop === 'stadium') {
+      // a stadium: the stand rises straight up from just behind the advertising boards
+      const w = this.track.widthAt(clamp(this.camS, 0, this.track.D));
+      this.farTreeBase = this.gy(this.camS) - (w + 4.5) * this.dpm;
+      this.topDepth = w + 4.5;
+      const bxs = -((this.camS * this.ppm * 0.35) % bw);
+      for (let x = bxs - bw; x < W; x += bw) ctx.drawImage(this.backTile, x, this.farTreeBase + 2 - bh, bw, bh);
+      return;
+    }
     const bxo = -((this.camS * this.ppm * 0.05) % bw);
     const by = this.horizonY - bh + (H - this.insetBottom) * 0.06 + lift;
     for (let x = bxo - bw; x < W; x += bw) ctx.drawImage(this.backTile, x, by, bw, bh);
@@ -598,13 +642,13 @@ export class Scene {
     const items = [];
     const topDepth = this.topDepth;
     // trees
-    for (let m = Math.floor(s0 / 3) * 3 - 30; m < s1 + 10; m += 3) {
+    for (let m = Math.floor(s0 / 3) * 3 - 30; m < s1 + 10 && !this.course.track; m += 3) {
       const sc = clamp(m, 0, D);
       const woods = this.inWoods(sc);
       const dens = woods ? 0.95 : th.trees === 'bare' || th.trees === 'poplar' ? 0.3 : 0.26;
       if (H1(m, 11) > dens) continue;
       const w = tr.widthAt(sc);
-      const depth = woods ? w + 1.2 + H1(m, 12) * 4 : w + 3 + H1(m, 12) * 10;
+      const depth = woods ? w + 1.2 + H1(m, 12) * 4 : this.course.track ? w + 14 + H1(m, 12) * 10 : w + 3 + H1(m, 12) * 10;
       if (this.vd(sc, depth) > topDepth + 6) continue;
       const kinds = this.treeKinds;
       const kind = kinds[Math.floor(H1(m, 15) * kinds.length)];
@@ -612,11 +656,11 @@ export class Scene {
     }
     // spectators
     const crowd = th.crowd;
-    for (let m = Math.floor(s0) - 2; m < s1 + 2; m++) {
+    for (let m = Math.floor(s0) - 2; m < s1 + 2 && !this.course.track; m++) { // a track's crowd is in the stands
       if (m < -30 || m > D + 40) continue;
       const sc = clamp(m, 0, D);
       const g = tr.grade[tr.idx(sc)];
-      let dens = crowd * 0.22 * (m < 150 || D - m < 350 ? 3 : 1) * (g > 0.04 ? 2.2 : 1) * (this.inWoods(sc) ? 0.35 : 1);
+      let dens = this.course.track ? crowd * 0.3 : crowd * 0.22 * (m < 150 || D - m < 350 ? 3 : 1) * (g > 0.04 ? 2.2 : 1) * (this.inWoods(sc) ? 0.35 : 1);
       if (H1(m, 21) > dens) continue;
       const w = tr.widthAt(sc);
       const depth = w + 0.8 + H1(m, 22) * 2.4;
@@ -640,7 +684,7 @@ export class Scene {
     // back tape
     this.drawTape(ctx, s0, s1, (s) => tr.widthAt(clamp(s, 0, D)), true);
     // km markers
-    for (let k = 1000; k < D; k += 1000) {
+    for (let k = 1000; k < D && !this.course.track; k += 1000) {
       if (k < s0 - 5 || k > s1 + 5) continue;
       const w = tr.widthAt(k); const x = this.sx(k), y = this.ly(k, w + 0.4), sc = this.depthScale(this.vd(k, w)) * ppm;
       ctx.fillStyle = '#d8d4c8'; ctx.fillRect(x - 0.04 * sc, y - 1.5 * sc, 0.08 * sc, 1.5 * sc);
@@ -664,6 +708,7 @@ export class Scene {
   }
 
   drawTape(ctx, s0, s1, depthFn, back) {
+    if (this.course.track) return; // a track has kerbs and lane lines, not tape
     const ppm = this.ppm;
     const post = 7;
     const first = Math.floor(s0 / post) * post;
@@ -700,6 +745,7 @@ export class Scene {
       case 'paved': c = this.course.id === 'cinque' ? '#9b9184' : '#7f7d78'; break;
       case 'gravel': c = '#a39a8a'; break;
       case 'sand': c = '#d8c39a'; break;
+      case 'track': c = this.course.surface || '#b5523b'; break;
       default: c = th.grass;
     }
     const mud = tr.mudness[i];
@@ -745,6 +791,24 @@ export class Scene {
         if (!run || run.t !== t) { flush(s); run = { t, s }; }
       }
       flush(b);
+    }
+    // the track: white lane lines (lane 1's inside line doubles as the kerb)
+    if (this.course.track) {
+      const w = tr.widthAt(clamp(a, 0, D)), lw = w / 8;
+      for (let k = 0; k <= 8; k++) {
+        ctx.strokeStyle = k === 0 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.75)'; ctx.lineWidth = Math.max(1, ppm * (k === 0 ? 0.1 : 0.05));
+        ctx.beginPath();
+        for (let s2 = a; s2 <= b; s2 += 2) { const y = this.ly(s2, k * lw); s2 === a ? ctx.moveTo(this.sx(s2), y) : ctx.lineTo(this.sx(s2), y); }
+        ctx.stroke();
+      }
+      // a row of advertising boards along the outside of the apron, in front of the stands
+      const bd = w + 2.6, cols = ['#14243b', '#f4f1ea', '#b3202a', '#14243b', '#1d5f3a'];
+      for (let s2 = Math.floor(a / 6) * 6; s2 < b; s2 += 6) {
+        const x0 = this.sx(s2), x1 = this.sx(s2 + 5.9), y0 = this.ly(s2, bd), y1 = this.ly(s2 + 5.9, bd), hh = 0.9 * ppm * this.depthScale(bd);
+        ctx.fillStyle = cols[Math.floor(H1(s2, 81) * cols.length)];
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x1, y1 - hh); ctx.lineTo(x0, y0 - hh); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x0 + (x1 - x0) * 0.2, (y0 + y1) / 2 - hh * 0.6, (x1 - x0) * 0.5, hh * 0.2);
+      }
     }
     // detail: mud ruts and puddles, leaf litter, chalk lines
     for (let m = a; m < b; m++) {
@@ -1043,7 +1107,7 @@ export class Scene {
     for (let m = Math.floor(s0 / 5) * 5; m < s1 + 5; m += 5) {
       const sc = clamp(m, 0, D);
       const hot = m < 120 || D - m < 260 || tr.grade[tr.idx(sc)] > 0.05;
-      if (!this.inWoods(sc) && hot && H1(m, 98) < 0.32 * this.theme.crowd) items.push({ k: 'fan', s: m + H1(m, 99) * 5, d: -1.6 - H1(m, 100) * 1.6, sp: this.fan(m + 5000) });
+      if (!this.course.track && !this.inWoods(sc) && hot && H1(m, 98) < 0.32 * this.theme.crowd) items.push({ k: 'fan', s: m + H1(m, 99) * 5, d: -1.6 - H1(m, 100) * 1.6, sp: this.fan(m + 5000) });
     }
     items.sort((a, b) => b.d - a.d);
     for (const it of items) {

@@ -7,9 +7,13 @@ globalThis.localStorage ??= { s: {}, getItem(k) { return this.s[k] ?? null; }, s
 
 const K = await import('../js/game/career.js');
 const R = await import('../js/game/recruiting.js');
-const { programById, PROGRAMS } = await import('../js/game/programs.js');
-const { seasonSchedule } = await import('../js/game/schedule.js');
-const { HS_TEAMS } = await import('../js/data/names.js');
+const { programById, PROGRAMS, programsFor, CONFERENCES, NCAA_REGIONS, confMembers, LEGACY_IDS, hasTeam, regionPrefer } = await import('../js/game/programs.js');
+const { makeField } = await import('../js/game/fields.js');
+const { RNG } = await import('../js/util.js');
+const M = await import('../js/game/manager.js');
+const SCHED = await import('../js/game/schedule.js');
+const { seasonSchedule } = SCHED;
+const { HS_TEAMS, COLLEGES } = await import('../js/data/names.js');
 
 const DT = 0.6; // coarse steps keep the suite quick
 const make = (o = {}) => K.newCareer({ first: 'Test', last: 'Runner', sex: 'M', region: 'Midwest', school: HS_TEAMS.Midwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', ...o });
@@ -100,7 +104,7 @@ test('a senior high school season, signing day and a full college season simulat
   K.goToCollege(c, opts[0]);
   assert.equal(c.sched.length, 14);
   assert.ok(K.mySpot(c) >= 1);
-  assert.ok(K.collegePoll(c).length === PROGRAMS.length);
+  assert.ok(K.collegePoll(c).length === programsFor('F').length);
   assert.equal(playSeason(c), 'season-end');
   const rows = K.seasonSummary(c);
   assert.ok(rows.length >= 6, `college meets recorded (${rows.length})`);
@@ -179,6 +183,7 @@ test('old saves load: missing fields are filled in and nothing crashes', () => {
 
   // a college save in the old shape: team carries the scholarship label, old 12-week schedule
   const col = make();
+  // (Cascade State was one of the fictional schools of earlier versions: it maps to Oregon)
   const t = ['Cascade State', 'CSU', '#14532d', '#facc15', 92, 'Northwest'];
   Object.assign(col, { tier: 'college', year: 2, season: 6, wi: 0, phase: null, team: { id: 'cCSU', name: t[0], short: t[1], colors: [t[2], t[3]], prestige: t[4], region: t[5], scholarship: 'Full scholarship', kitStyle: 'stripe' } });
   col.sched = seasonSchedule('college', 'Northwest', 6);
@@ -187,7 +192,9 @@ test('old saves load: missing fields are filled in and nothing crashes', () => {
   col.v = 1;
   localStorage.setItem('harrier.career', JSON.stringify(col));
   const b = K.loadCareer();
-  assert.equal(b.prog, 'cCSU');
+  assert.equal(b.prog, 'cORE');
+  assert.equal(b.team.name, 'Oregon');
+  assert.equal(b.team.conf, 'b1g');
   assert.equal(b.schol, 'full');
   assert.equal(b.colSeasons, 1);
   assert.match(K.classLabel(b), /^Sophomore/);
@@ -203,6 +210,31 @@ test('old saves load: missing fields are filled in and nothing crashes', () => {
   assert.equal(K.endSeason(b), 'pro-decision');
   K.turnPro(b);
   assert.equal(b.tier, 'pro');
+
+  // a save from the college-programme version, mid-season at a fictional school
+  const v2 = make();
+  v2.year = 4; v2.wi = v2.sched.length; K.endSeason(v2);
+  K.goToCollege(v2, K.collegeOffers(v2)[0]);
+  Object.assign(v2, { prog: 'cMAU', wi: 4, team: { ...v2.team, id: 'cMAU', name: 'Mesa Alta', short: 'MAU', region: 'West', conf: 'desert' } });
+  v2.col.str = { cMAU: 2, cCSU: 1 };
+  v2.recruit.offers = { cMAU: { schol: 'full' }, cWSU: { schol: 'partial' } };
+  v2.recruit.committed = v2.recruit.signed = 'cMAU';
+  v2.rivals[0].team = { id: 'cCSU', name: 'Cascade State', short: 'CSU', colors: ['#14532d', '#facc15'], region: 'Northwest', conf: 'cascadia' };
+  for (const e of v2.sched) if (e.meet?.pool === 'region') e.meet.region = 'West';
+  localStorage.setItem('harrier.career', JSON.stringify(v2));
+  const g = K.loadCareer();
+  assert.equal(g.prog, 'cNAU');
+  assert.equal(g.team.name, 'Northern Arizona');
+  assert.equal(g.recruit.committed, 'cNAU');
+  assert.deepEqual(Object.keys(g.recruit.offers).sort(), ['cBYU', 'cNAU']);
+  assert.equal(g.rivals[0].team.name, 'Oregon');
+  assert.equal(g.wi, 4);
+  assert.ok(g.sched.filter((e) => e.meet?.pool === 'region').every((e) => e.meet.region === 'Mountain'), 'the calendar is rebuilt for the real programme');
+  assert.ok(g.sched.some((e) => e.meet?.name === 'Big Sky Championship'));
+  assert.ok(K.collegePoll(g).some((r) => r.me && Number.isFinite(r.pts)));
+  const ge = g.sched.find((x) => x.type === 'meet' && x.meet.key === 'conf');
+  g.wi = g.sched.indexOf(ge); K.advanceWeek(g);
+  const gr = K.buildMeet(g, ge.meet); gr.simulateToEnd(DT); K.recordMeet(g, gr, ge.meet);
 
   // an old save waiting on signing day
   const sd = make();
@@ -237,4 +269,95 @@ test('fitness shows up on race day', () => {
   const out = K.recordMeet(c, r, e.meet);
   assert.ok(out.form && Number.isFinite(out.form.sec), 'the result says what form was worth');
   assert.ok(out.lines.some((l) => /Race-day form/.test(l)));
+});
+
+test('college programmes are real: every school has a real conference and NCAA region', () => {
+  assert.ok(COLLEGES.length >= 40 && COLLEGES.length <= 70, `${COLLEGES.length} programmes`);
+  const shorts = new Set(), names = new Set();
+  for (const t of COLLEGES) {
+    const [name, short, c1, c2, prM, prF, region, conf] = t;
+    assert.ok(!shorts.has(short) && !names.has(name), `unique: ${name}`);
+    shorts.add(short); names.add(name);
+    assert.match(c1, /^#[0-9a-f]{6}$/i); assert.match(c2, /^#[0-9a-f]{6}$/i);
+    assert.ok(NCAA_REGIONS.includes(region), `${name}: region ${region}`);
+    assert.ok(CONFERENCES[conf], `${name}: conference ${conf}`);
+    assert.ok(prM > 0 || prF > 0, `${name} has a team`);
+    for (const pr of [prM, prF]) assert.ok(pr === 0 || (pr >= 55 && pr <= 99), `${name}: prestige ${pr}`);
+    assert.ok(!LEGACY_IDS['c' + short], `${short} does not collide with an old fictional id`);
+  }
+  assert.ok(!names.has('Mesa Alta') && !names.has('Cascade State'), 'the fictional schools are gone');
+  for (const r of NCAA_REGIONS) assert.ok(PROGRAMS.some((p) => p.region === r), `someone in the ${r} region`);
+  for (const [k, conf] of Object.entries(CONFERENCES)) assert.ok(conf.members.length >= 5, `${k} has members`);
+  // every old fictional id maps to a real programme with men's and women's teams
+  for (const [old, id] of Object.entries(LEGACY_IDS)) { const p = programById(id); assert.ok(p && hasTeam(p, 'M') && hasTeam(p, 'F'), old); assert.equal(programById(old), p); }
+  // the altitude programmes
+  for (const s of ['NAU', 'BYU', 'COLO', 'AFA', 'UNM', 'UTAH', 'CLST', 'MTST', 'WYO']) assert.ok(programById('c' + s).altitude, s);
+  assert.ok(!programById('cSTAN').altitude);
+  // strength reflects real results, separately for men and women
+  const pr = (s, sex) => programById('c' + s).pr[sex];
+  assert.ok(pr('NAU', 'M') >= 90 && pr('BYU', 'M') >= 90 && pr('NCST', 'F') >= 90 && pr('WVU', 'F') >= 90);
+  assert.ok(pr('NCST', 'F') > pr('NCST', 'M') && pr('NAU', 'M') > pr('NAU', 'F'));
+  assert.equal(pr('WVU', 'M'), 0, 'West Virginia has no men\'s team');
+});
+
+test('conference meets have enough teams, for men and for women', () => {
+  for (const sex of ['M', 'F']) {
+    for (const [k, conf] of Object.entries(CONFERENCES)) {
+      const p = programById('c' + conf.members[0]);
+      const ids = confMembers(p, sex);
+      assert.ok(ids.length >= 5, `${k} ${sex}: ${ids.length} teams`);
+      // the field a conference championship draws is exactly the conference
+      const f = makeField(new RNG(3), { divKey: sex === 'F' ? 'colW' : 'colM', nTeams: ids.length, only: ids, perTeam: 7 });
+      assert.deepEqual(Object.keys(f.teams).sort(), [...ids].sort());
+    }
+    // and every programme's career calendar has a real conference meet and regional
+    for (const p of programsFor(sex)) {
+      const { collegeCareerSchedule } = SCHED;
+      const sched = collegeCareerSchedule(p, 3, sex).filter((e) => e.type === 'meet').map((e) => e.meet);
+      const conf = sched.find((m) => m.key === 'conf');
+      assert.ok(conf.nTeams >= 5 && programsFor(sex).some((q) => q.name === conf.host && q.conf === p.conf), `${p.name}: ${conf.name}`);
+      assert.equal(sched.find((m) => m.key === 'regional').name, `${p.region} Regional`);
+    }
+  }
+  // regionals fill from the region first, then its neighbours
+  const { prefer, near } = regionPrefer('Southeast', 'M');
+  const f = makeField(new RNG(5), { divKey: 'colM', nTeams: 14, prefer, near });
+  const ids = Object.keys(f.teams);
+  assert.ok(prefer.every((id) => ids.includes(id)), 'the whole region runs');
+  assert.ok(ids.every((id) => prefer.includes(id) || near.includes(id)), 'topped up from next door');
+  // a men's race never has a women-only programme in it
+  for (let s = 1; s < 6; s++) assert.ok(!Object.keys(makeField(new RNG(s), { divKey: 'colM', nTeams: 40 }).teams).some((id) => ['cWVU', 'cUTAH', 'cORST'].includes(id)));
+});
+
+test('men and women see their own programmes', () => {
+  const m = make({ sex: 'M' }), w = make({ sex: 'F' });
+  for (const c of [m, w]) { c.year = 4; c.wi = c.sched.length; K.endSeason(c); K.goToCollege(c, K.collegeOffers(c)[0]); }
+  assert.ok(!K.collegePoll(m).some((r) => r.id === 'cWVU'));
+  assert.ok(K.collegePoll(w).some((r) => r.id === 'cWVU'));
+  assert.ok(hasTeam(programById(m.prog), 'M'));
+  assert.ok(m.rivals.every((rv) => hasTeam(programById(rv.team.id), 'M')), 'rivals go to schools with a men\'s team');
+});
+
+test('an old team-manager save with a fictional college loads as a real programme', () => {
+  const d = M.newDynasty({ tier: 'college', sex: 'F', team: COLLEGES.find((x) => x[1] === 'WICH'), build: 'contender', coach: 'T' });
+  // make it look like an old save at Mesa Alta
+  d.team = { id: 'cMAU', name: 'Mesa Alta', short: 'MAU', colors: ['#7c2d12', '#fde68a'], prestige: 94, region: 'West', kitStyle: 'stripe' };
+  d.region = 'West';
+  d.strength = { cCSU: 3, cBRU: 2.5, cFRU: 1 };
+  d.wi = 3;
+  localStorage.setItem('harrier.dynasty', JSON.stringify(d));
+  const b = M.loadDynasty();
+  assert.equal(b.team.id, 'cNAU');
+  assert.equal(b.team.name, 'Northern Arizona');
+  assert.equal(b.region, 'Mountain');
+  assert.equal(b.wi, 3);
+  assert.equal(b.strength.cORE, 3, 'old league strengths carry over to the mapped programmes');
+  assert.ok(Object.keys(b.strength).every((id) => programById(id) && hasTeam(programById(id), 'F')));
+  assert.ok(M.teamName(b, 'cCSU').name === 'Oregon');
+  const conf = b.sched.find((e) => e.type === 'meet' && e.meet.key === 'conf').meet;
+  assert.equal(conf.name, 'Big Sky Championship');
+  const e = b.sched.find((x) => x.type === 'meet' && x.meet.key === 'conf');
+  const r = M.buildMeet(b, e.meet); r.simulateToEnd(0.6);
+  assert.deepEqual(Object.keys(r.teams).sort(), confMembers(programById('cNAU'), 'F').sort(), 'the conference meet is the Big Sky');
+  localStorage.removeItem('harrier.dynasty');
 });

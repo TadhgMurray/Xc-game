@@ -3,13 +3,13 @@
 
 import { $, esc, clamp, fmtTime, ordinal } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
-import { courseById } from '../data/courses.js';
+import { courseById, eventName } from '../data/courses.js';
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
-import { programById, programRoster, projectedSpot, scholLabel, PHILOSOPHY, CULTURE, conferenceOf, distanceFromHome } from '../game/programs.js';
+import { programById, programRoster, projectedSpot, scholLabel, PHILOSOPHY, CULTURE, conferenceOf, distanceFromHome, prestigeOf } from '../game/programs.js';
 
 const stars = (n, of = 5) => '★'.repeat(n) + '☆'.repeat(of - n);
-const SCHOL_TAG = { full: 'green', partial: '', none: 'red' };
+const SCHOL_TAG = { full: 'green', partial: '', none: 'red', need: '' };
 const KIND = { letter: 'Letter', offer: 'Offer', visit: 'Visit', call: 'Call', commit: 'Commitment', news: 'News' };
 
 export function inboxHtml(c, n = 40) {
@@ -30,9 +30,9 @@ function pcard(c, pid, { schol, walkOn = false, actions = '', spotOf = null, sea
   const visited = !!v.visit;
   const facts = [
     ['Conference', esc(v.conf.name)],
-    ['Programme', `${stars(clamp(Math.round((p.prestige - 55) / 8), 1, 5))} · ${ordinal(v.rank)} in the preseason poll`],
+    ['Programme', `${stars(clamp(Math.round((v.prestige - 55) / 8), 1, 5))} · ${ordinal(v.rank)} in the preseason poll`],
     ['Coach', `${esc(p.coach)} · <b>${esc(v.phil.label)}</b><br><span class="muted">${esc(v.phil.sub)}</span>`],
-    ['Where', `${esc(p.region)} · ${esc(v.dist.label)} · home course ${esc(v.home.name)}`],
+    ['Where', `${esc(p.region)} region · ${esc(v.dist.label)} · home course ${esc(v.home.name)}`],
     ['Roster', visited || spotOf != null ? `You'd be <b>#${spot} of ${v.of}</b>. ${spot <= 7 ? 'A varsity runner.' : 'Outside the top seven for now.'}` : `${esc(v.depth)}. <span class="muted">A visit tells you exactly.</span>`],
   ];
   if (visited) facts.push(['Team', `${esc(v.culture.label)}: ${esc(v.culture.sub)} · facilities ${stars(p.facilities, 3)}${p.altitude ? ' · trains at altitude' : ''}`]);
@@ -50,17 +50,19 @@ function pcard(c, pid, { schol, walkOn = false, actions = '', spotOf = null, sea
 
 function profileHtml(c) {
   const s = R.recruitScore(c), b = R.best5k(c);
-  const hs = c.history.filter((h) => h.tier === 'hs' && h.place && ['state', 'regional', 'nationals', 'big'].includes(h.key)).sort((x, y) => y.s - x.s || x.place - y.place).slice(0, 5);
+  const big = (h) => (h.track ? ['tstate', 'tnats', 'trelays', 'tsect'] : ['state', 'regional', 'nationals', 'big']).includes(h.key);
+  const hs = c.history.filter((h) => h.tier === 'hs' && h.place && big(h)).sort((x, y) => y.s - x.s || x.place - y.place).slice(0, 6);
+  const tprs = R.trackPRs(c);
   return `<div class="panel"><h3>What coaches see</h3>
-    <div class="rprof"><div><span class="label">Recruit rating</span><span class="stars big-stars">${stars(R.recruitStars(s))}</span></div><div><span class="label">Score</span><b class="num">${s}</b></div><div><span class="label">Best 5K (course-adjusted)</span><b class="num">${b ? fmtTime(b.time, 0) : '—'}</b></div><div><span class="label">Official visits left</span><b class="num">${R.ensureRecruit(c).visitsLeft}</b></div></div>
-    ${hs.length ? `<ul class="sched">${hs.map((h) => `<li><span class="wk">S${h.s}</span><span class="t">${esc(h.meet)}<small>${esc(courseById(h.course).name)}</small></span><span class="rs">${ordinal(h.place)} · ${fmtTime(h.time, 0)}</span></li>`).join('')}</ul>` : '<p class="muted" style="margin:10px 0 0">No big-meet results yet. State, regionals and the big invitationals are where coaches look.</p>'}
+    <div class="rprof"><div><span class="label">Recruit rating</span><span class="stars big-stars">${stars(R.recruitStars(s))}</span></div><div><span class="label">Score</span><b class="num">${s}</b></div><div><span class="label">Best 5K (course-adjusted)</span><b class="num">${b ? fmtTime(b.time, 0) : '—'}</b></div><div><span class="label">Official visits left</span><b class="num">${R.ensureRecruit(c).visitsLeft}</b></div>${tprs.map((p) => `<div><span class="label">${eventName(p.ev)} PR (track)</span><b class="num">${fmtTime(p.time, 2)}</b></div>`).join('')}</div>
+    ${hs.length ? `<ul class="sched">${hs.map((h) => `<li><span class="wk">S${h.s}</span><span class="t">${esc(h.meet)}<small>${h.track ? `${esc(eventName(h.event))} · ${esc(h.venue || courseById(h.course).name)}` : esc(courseById(h.course).name)}</small></span><span class="rs">${ordinal(h.place)} · ${fmtTime(h.time, h.track ? 2 : 0)}</span></li>`).join('')}</ul>` : '<p class="muted" style="margin:10px 0 0">No big-meet results yet. State, regionals, the big invitationals and the spring track championships are where coaches look.</p>'}
   </div>`;
 }
 
 // The recruiting board. `signing` shows signing day; `back` returns to the hub.
 export function recruitingBoard(app, c, { signing = false, back, onSign } = {}) {
   const r = R.ensureRecruit(c);
-  const opts = signing ? R.signingOptions(c) : Object.entries(r.offers).map(([pid, o]) => ({ pid, schol: o.schol })).sort((a, b) => (b.pid === r.committed) - (a.pid === r.committed) || programById(b.pid).prestige - programById(a.pid).prestige);
+  const opts = signing ? R.signingOptions(c) : Object.entries(r.offers).map(([pid, o]) => ({ pid, schol: o.schol })).sort((a, b) => (b.pid === r.committed) - (a.pid === r.committed) || prestigeOf(programById(b.pid), c.sex) - prestigeOf(programById(a.pid), c.sex));
   const watching = Object.entries(r.interest).filter(([pid, v]) => v >= 20 && !r.offers[pid] && programById(pid)).sort((a, b) => b[1] - a[1]);
   const committed = r.committed ? programById(r.committed) : null;
   const actFor = (o) => {
@@ -136,7 +138,7 @@ export function offseasonScreen(app, c, { onDone }) {
     <div class="band"><div class="band-in">
       <div class="crumbs"><span class="tag">${portal ? 'Transfer portal' : 'Off-season'}</span><span style="opacity:.85">${esc(fullName(c.ath))} · ${esc(c.team.name)}</span></div>
       <h2>${portal ? 'In the transfer portal' : 'Stay or go?'}</h2>
-      <p class="lead">${portal ? `${portal.offers.length ? `${portal.offers.length} programme${portal.offers.length > 1 ? 's want' : ' wants'} you.` : 'Nobody has called yet.'} Moving changes your coach, your teammates and your home meets. ${portal.back === c.schol ? `${p.name} would still take you back.` : `${p.name} would take you back with ${scholLabel(portal.back).toLowerCase()}.`}` : `${left} year${left === 1 ? '' : 's'} of eligibility left. ${best ? `Best result last season: ${ordinal(best.place)} at the ${best.meet}.` : ''}`}</p>
+      <p class="lead">${portal ? `${portal.offers.length ? `${portal.offers.length} programme${portal.offers.length > 1 ? 's want' : ' wants'} you.` : 'Nobody has called yet.'} Moving changes your coach, your teammates and your home meets. ${portal.back === c.schol ? `${p.name} would still take you back.` : `${p.name} would take you back with ${scholLabel(portal.back).toLowerCase()}.`}` : `${left} year${left === 1 ? '' : 's'} of eligibility left. ${best ? `Best result last season: ${ordinal(best.place)}${best.track ? ` in the ${eventName(best.event)}` : ''} at the ${best.meet}.` : ''}`}</p>
     </div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:22px">
       ${!portal && c.news?.length ? `<div class="panel"><h3>Over the summer</h3><div class="log">${c.news.map((t) => `<p>${esc(t)}</p>`).join('')}</div></div>` : ''}

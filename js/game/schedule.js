@@ -1,5 +1,5 @@
 import { courseById } from '../data/courses.js';
-import { CONFERENCES, programById } from './programs.js';
+import { CONFERENCES, programById, hasTeam, confMeetName } from './programs.js';
 
 // Season calendars for each level. Meets reference real venues; meet names are generic.
 
@@ -9,11 +9,12 @@ export const REGIONS = {
   Northwest: { label: 'Northwest', courses: ['glendoveer'], invite: 'glendoveer', big: 'mtsac', conf: 'glendoveer', state: 'glendoveer', regional: 'glendoveer' },
   Midwest: { label: 'Midwest', courses: ['zimmer', 'lavern'], invite: 'zimmer', big: 'lavern', conf: 'zimmer', state: 'lavern', regional: 'zimmer' },
 };
-const COLLEGE_HOME = { Northeast: 'vcp', West: 'balboa', Northwest: 'glendoveer', Midwest: 'zimmer', South: 'holmdel' };
+// college home courses by NCAA region (team manager)
+const COLLEGE_HOME = { Northeast: 'vcp', 'Mid-Atlantic': 'holmdel', Southeast: 'franklin', South: 'holmdel', 'Great Lakes': 'lavern', Midwest: 'zimmer', 'South Central': 'lavern', Mountain: 'mtsac', West: 'glendoveer' };
 
 const BIG_NAME = { vcp: 'Van Cortlandt Invitational', mtsac: 'Mt. SAC Invitational', lavern: 'Terre Haute Invitational', franklin: 'Franklin Park Classic' };
 
-export function seasonSchedule(tier, region, season = 1, { teamMode = false } = {}) {
+export function seasonSchedule(tier, region, season = 1, { teamMode = false, conf = null, confTeams = 10, regionTeams = 24 } = {}) {
   const T = (week) => ({ week, type: 'train' });
   const M = (week, meet) => ({ week, type: 'meet', meet });
   if (tier === 'hs') {
@@ -43,9 +44,9 @@ export function seasonSchedule(tier, region, season = 1, { teamMode = false } = 
       T(5),
       M(6, { key: 'prenats', name: 'Pre-Nationals', course: 'lavern', nTeams: 24, lvl: 5, big: true }),
       T(7),
-      M(8, { key: 'conf', name: 'Conference championship', course: home, nTeams: 10, lvl: 2, champ: 'Conference' }),
+      M(8, { key: 'conf', name: conf ? confMeetName(conf) : 'Conference championship', course: home, nTeams: confTeams, lvl: 2, champ: 'Conference' }),
       T(9),
-      M(10, { key: 'regional', name: `${region} regional`, course: home, nTeams: 24, lvl: 4, champ: 'Regional', qualify: { indiv: 25, teams: 2 } }),
+      M(10, { key: 'regional', name: `${region} Regional`, course: home, nTeams: Math.min(24, regionTeams), lvl: 4, champ: 'Regional', qualify: { indiv: 25, teams: 2 } }),
       T(11),
       M(12, { key: 'nationals', name: 'NCAA Championships', course: 'lavern', nTeams: 24, lvl: 7, champ: 'NCAA', needs: 'regional', champDist: true }),
     ];
@@ -71,21 +72,27 @@ function courseName(id) { return courseById(id).name; }
 // A college runner's calendar: a home opener, a regional invitational, the two big
 // midseason meets (Madison and the pre-nationals at Terre Haute), then conference,
 // regionals and the national championship. Meet names are invented.
+// keyed by NCAA region
 const EARLY = {
   Northeast: { course: 'vcp', name: 'Bronx Collegiate Invitational' },
-  West: { course: 'mtsac', name: 'Walnut Hills College Challenge' },
-  Northwest: { course: 'glendoveer', name: 'Rose City Invitational' },
-  Midwest: { course: 'lavern', name: 'Wabash Valley Opener' },
+  'Mid-Atlantic': { course: 'holmdel', name: 'Garden State Collegiate Invitational' },
+  Southeast: { course: 'franklin', name: 'Piedmont Challenge' },
   South: { course: 'holmdel', name: 'Blue Hills Invitational' },
+  'Great Lakes': { course: 'lavern', name: 'Wabash Valley Opener' },
+  Midwest: { course: 'zimmer', name: 'Prairie Collegiate Open' },
+  'South Central': { course: 'lavern', name: 'Red River Invitational' },
+  Mountain: { course: 'mtsac', name: 'High Country Challenge' },
+  West: { course: 'glendoveer', name: 'Rose City Invitational' },
 };
 export const DRIFT = 0.15; // field level gained per week of a college season
-const REGIONAL_COURSE = { Northeast: 'franklin', West: 'balboa', Northwest: 'glendoveer', Midwest: 'zimmer', South: 'holmdel' };
+const REGIONAL_COURSE = { Northeast: 'franklin', 'Mid-Atlantic': 'holmdel', Southeast: 'franklin', South: 'holmdel', 'Great Lakes': 'lavern', Midwest: 'zimmer', 'South Central': 'lavern', Mountain: 'mtsac', West: 'glendoveer' };
 
-export function collegeCareerSchedule(prog, season) {
+export function collegeCareerSchedule(prog, season, sex = null) {
   const T = (week) => ({ week, type: 'train' });
   const M = (week, meet) => ({ week, type: 'meet', meet });
   const conf = CONFERENCES[prog.conf];
-  const members = conf.members.map((s) => programById('c' + s)).filter(Boolean);
+  // the conference's teams of your sex (West Virginia, Utah and Oregon State have no men's team)
+  const members = conf.members.map((s) => programById('c' + s)).filter((p) => p && hasTeam(p, sex));
   const host = members[season % members.length];
   const early = EARLY[prog.region] || EARLY.Northeast;
   // teams get fitter through the autumn, as yours does: fields are a little stronger every week
@@ -100,7 +107,7 @@ export function collegeCareerSchedule(prog, season) {
     T(7),
     M(8, { key: 'prenats', name: 'Terre Haute Pre-Nationals', course: 'lavern', nTeams: 20, lvl: L(8, 2), big: true }),
     T(9),
-    M(10, { key: 'conf', name: `${conf.short} Championship`, course: host.home, nTeams: members.length, lvl: L(10, 0.5), champ: 'Conference', pool: 'conf', host: host.name }),
+    M(10, { key: 'conf', name: confMeetName(conf), course: host.home, nTeams: members.length, lvl: L(10, 0.5), champ: 'Conference', pool: 'conf', host: host.name }),
     T(11),
     M(12, { key: 'regional', name: `${prog.region} Regional`, course: REGIONAL_COURSE[prog.region] || 'franklin', nTeams: 14, lvl: L(12, 1), champ: 'Regional', pool: 'region', region: prog.region, champDist: true, qualify: { indiv: 4, teams: 2, atLarge: 10 } }),
     T(13),

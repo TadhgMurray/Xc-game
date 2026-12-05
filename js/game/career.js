@@ -3,13 +3,14 @@
 import { RNG, clamp, store, fmtTime, ordinal } from '../util.js';
 import { makeAthlete, ovr, physiology, dayFormRoll, fullName, shortName } from '../sim/athlete.js';
 import { COURSES, courseById, raceDistance, DIVISIONS } from '../data/courses.js';
-import { HS_TEAMS, COLLEGES, PRO_CLUBS } from '../data/names.js';
+import { HS_TEAMS, PRO_CLUBS } from '../data/names.js';
 import { Race } from '../sim/race.js';
 import { makeField, BASE_LEVEL, scoringFor, teamFromTuple } from './fields.js';
 import { seasonSchedule, collegeCareerSchedule, DRIFT } from './schedule.js';
 import { trainWeek, freshness, offseasonGrowth, MILES, ensureTrainingState, FOCUS, formLabel } from './training.js';
-import { PROGRAMS, programById, programTeam, confMembers, trainingMods, coachPlan, CULTURE, distanceFromHome, programRoster, programFreshmen, seasonStrengths, rosterStrength, scholLabel } from './programs.js';
+import { PROGRAMS, programsFor, programById, programTeam, confMembers, regionPrefer, upgradeCareerIds, trainingMods, coachPlan, CULTURE, distanceFromHome, programRoster, programFreshmen, seasonStrengths, rosterStrength, scholLabel } from './programs.js';
 import * as R from './recruiting.js';
+import * as T from './track.js';
 
 export { recruitScore } from './recruiting.js';
 
@@ -56,7 +57,7 @@ export function newCareer(o) {
   const school = { ...teamFromTuple(o.school, 'h'), region: o.region, kitStyle: 'sash' };
   const c = {
     v: 2, seed, ath, sex: o.sex, region: o.region, archetype: o.archetype, talent: o.talent,
-    tier: 'hs', year: 1, season: 1, wi: 0,
+    tier: 'hs', year: 1, season: 1, wi: 0, part: 'xc',
     team: school, mates: [],
     plan: { focus: 'base', miles: MILES.hs.def },
     sched: seasonSchedule('hs', o.region, 1),
@@ -98,21 +99,24 @@ export function migrateCareer(c) {
     for (const rv of c.rivals) if (rv?.ath) ensureTrainingState(rv.ath, c.tier);
     c.rivals = c.rivals.filter((rv) => rv && rv.ath && rv.team);
     R.ensureRecruit(c);
+    T.ensureTrack(c); // saves from before the track season have none
+    // ids of the fictional schools of earlier versions become real programmes
+    if (upgradeCareerIds(c) && c.tier === 'college' && c.prog && Array.isArray(c.sched) && c.sched.some((e) => e.meet?.pool)) c.sched = collegeCareerSchedule(programById(c.prog), c.season, c.sex);
     if (c.tier === 'college') {
       if (!c.prog || !programById(c.prog)) {
         const p = programById(c.team?.id) || PROGRAMS.find((x) => x.name === c.team?.name) || PROGRAMS[PROGRAMS.length - 1];
         c.prog = p.id;
         const old = c.team || {};
-        c.team = { ...programTeam(p), kitStyle: 'stripe' };
+        c.team = { ...programTeam(p, c.sex), kitStyle: 'stripe' };
         if (!c.schol) c.schol = /^Full/.test(old.scholarship || '') ? 'full' : /^Partial/.test(old.scholarship || '') ? 'partial' : 'none';
       }
       if (!c.schol) c.schol = 'partial';
       if (c.colSeasons == null) c.colSeasons = Math.max(0, Math.min(3, c.year - 1));
       if (c.colStart == null) c.colStart = c.season;
-      for (const rv of c.rivals) if (rv.team && rv.team.conf == null) { const p = programById(rv.team.id); if (p) rv.team = programTeam(p); }
+      for (const rv of c.rivals) if (rv.team && rv.team.conf == null) { const p = programById(rv.team.id); if (p) rv.team = programTeam(p, c.sex); }
     }
-    if (c.tier === 'college' && (!c.col || c.col.season !== c.season)) c.col = { season: c.season, str: seasonStrengths(c.seed, c.season), adj: {} };
-    if (!Array.isArray(c.sched) || !c.sched.length) c.sched = c.tier === 'college' ? collegeCareerSchedule(programById(c.prog), c.season) : seasonSchedule(c.tier, c.region, c.season);
+    if (c.tier === 'college' && (!c.col || c.col.season !== c.season)) c.col = { season: c.season, str: seasonStrengths(c.seed, c.season, c.sex), adj: {} };
+    if (!Array.isArray(c.sched) || !c.sched.length) c.sched = c.tier === 'college' ? collegeCareerSchedule(programById(c.prog), c.season, c.sex) : seasonSchedule(c.tier, c.region, c.season);
     if (c.wi > c.sched.length) c.wi = c.sched.length;
     c.v = 2;
   } catch (e) { console.error('career migration', e); }
@@ -174,7 +178,7 @@ export function depthChart(c) {
 export function mySpot(c) { const i = depthChart(c).findIndex((x) => x.me); return i < 0 ? null : i + 1; }
 
 export function canRedshirt(c) {
-  if (c.tier !== 'college' || c.rsUsed || c.redshirt || (c.colSeasons ?? 0) >= 3) return false;
+  if (c.tier !== 'college' || c.rsUsed || c.redshirt || (c.colSeasons ?? 0) >= 3 || c.part === 'track') return false;
   return !c.history.some((h) => h.s === c.season && h.place && h.key !== 'opener' && h.key !== 'early');
 }
 export function redshirt(c, on = true) {
@@ -197,13 +201,15 @@ export function coachPlanFor(c) {
   const plan = coachPlan(p, c.sex, e, nx?.type === 'meet' && nx.meet.champ);
   // a good coach builds a new runner's mileage up gradually
   if (plan.focus !== 'recovery') plan.miles = rampTo(c.ath, plan.miles, MILES.college);
+  // on the track, hill and trail days become track sessions
+  if (c.part === 'track' && ['hills', 'terrain'].includes(plan.focus)) plan.focus = 'track';
   return plan;
 }
 
 // The season's programme strengths, plus `base`: what a typical roster at your
 // programme is worth, so your team is ranked by how much better (or worse) it is.
 function ensureCol(c) {
-  if (!c.col || c.col.season !== c.season) c.col = { season: c.season, str: seasonStrengths(c.seed, c.season), adj: {} };
+  if (!c.col || c.col.season !== c.season) c.col = { season: c.season, str: seasonStrengths(c.seed, c.season, c.sex), adj: {} };
   const p = program(c);
   if (p && (c.col.base == null || c.col.baseFor !== p.id)) { c.col.base = rosterStrength(programRoster(c.seed, p, c.sex, c.season)); c.col.baseFor = p.id; }
   return c.col;
@@ -213,7 +219,7 @@ export function collegePoll(c) {
   const wk = c.phase ? 1 : c.sched[Math.min(c.wi, c.sched.length - 1)]?.week ?? 1;
   const grown = (wk - 1) * DRIFT;
   const mine = col.str[c.prog] + rosterStrength([...(c.ath.injury || c.redshirt ? [] : [c.ath]), ...c.mates]) - (col.base ?? 0) - grown;
-  const rows = PROGRAMS.map((p) => ({ id: p.id, name: p.name, colors: p.colors, me: p.id === c.prog, pts: (p.id === c.prog ? mine : col.str[p.id]) + (col.adj[p.id] || 0) }));
+  const rows = programsFor(c.sex).map((p) => ({ id: p.id, name: p.name, colors: p.colors, me: p.id === c.prog, pts: (p.id === c.prog ? mine : col.str[p.id]) + (col.adj[p.id] || 0) }));
   rows.sort((a, b) => b.pts - a.pts);
   rows.forEach((r, i) => (r.rank = i + 1));
   return rows;
@@ -261,7 +267,7 @@ export function advanceWeek(c) {
     if (cp && cp.focus === c.plan.focus && Math.abs(cp.miles - c.plan.miles) <= 5) { a.morale += 0.012; report.coach = true; }
   }
   a.fatigue = clamp(a.fatigue, 0, 1.6); a.fitness = clamp(a.fitness, 0, 1.3); a.morale = clamp(a.morale, 0, 1);
-  c.formHist.push({ s: c.season, w: e.week, fit: +a.fitness.toFixed(3), fat: +a.fatigue.toFixed(3), f: +freshness(a).toFixed(4) });
+  c.formHist.push({ s: c.season, w: e.week, ...(c.part === 'track' ? { t: 1 } : {}), fit: +a.fitness.toFixed(3), fat: +a.fatigue.toFixed(3), f: +freshness(a).toFixed(4) });
   if (c.formHist.length > 16) c.formHist.shift();
   // everyone else trains too
   const foci = ['base', 'threshold', 'intervals', 'hills', 'base', 'speed', 'terrain'];
@@ -309,6 +315,7 @@ export function squadFor(c, meet, { injured = c.weekInjured ?? c.ath.injury > 0 
 }
 
 export function buildMeet(c, meet) {
+  if (meet.track) return T.buildTrackRace(c, meet); // a track meet: your next event (see track.js for doubles)
   const rng = new RNG(c.seed + c.season * 1009 + c.wi * 31 + 7);
   const divKey = divFor(c.tier, c.sex);
   const course = courseById(meet.course);
@@ -347,8 +354,8 @@ export function buildMeet(c, meet) {
   const prog = program(c);
   if (prog && meet.pool) {
     opts.strength = ensureCol(c).str;
-    if (meet.pool === 'conf') opts.only = confMembers(prog);
-    if (meet.pool === 'region') opts.prefer = PROGRAMS.filter((p) => p.region === (meet.region || prog.region)).map((p) => p.id);
+    if (meet.pool === 'conf') opts.only = confMembers(prog, c.sex);
+    if (meet.pool === 'region') Object.assign(opts, regionPrefer(meet.region || prog.region, c.sex));
     if (meet.pool === 'best') { const poll = collegePoll(c); opts.strength = Object.fromEntries(poll.map((r) => [r.id, r.pts])); opts.best = true; }
   } else if (prog) opts.strength = ensureCol(c).str;
   const realTeams = include.filter((x) => x.team.id !== 'open').length;
@@ -365,6 +372,7 @@ const WHY_LINE = {
 };
 
 export function recordMeet(c, race, meet) {
+  if (meet.track) { const out = T.recordTrackRace(c, race, meet, race.D); out.lines.push(...T.finishTrackMeet(c, meet).lines); return out; }
   const P = race.runners.find((r) => r.ath.id === 'me');
   const res = race.results();
   const teams = race.teamScores();
@@ -463,7 +471,8 @@ function expectedPlace(c, race) {
 
 // --- seasons -----------------------------------------------------------------
 export function seasonSummary(c) {
-  const rows = c.history.filter((h) => h.s === c.season);
+  // the cross country season, or (once it has started) the track season
+  const rows = c.history.filter((h) => h.s === c.season && !!h.track === (c.part === 'track'));
   return rows;
 }
 
@@ -493,7 +502,7 @@ export function endSeason(c) {
   }
   if (c.tier === 'college') {
     c.redshirt = false;
-    c.col = { season: c.season, str: seasonStrengths(c.seed, c.season), adj: {} };
+    c.col = { season: c.season, str: seasonStrengths(c.seed, c.season, c.sex), adj: {} };
     recenterRoster(c);
     return (c.phase = 'offseason');
   }
@@ -502,12 +511,13 @@ export function endSeason(c) {
 }
 
 function startSeason(c) {
+  c.part = 'xc';
   c.wi = 0;
   c.phase = null;
   c.weekInjured = null;
   c.qual = {};
   c.portal = null;
-  c.sched = c.tier === 'college' && program(c) ? collegeCareerSchedule(program(c), c.season) : seasonSchedule(c.tier, c.tier === 'college' ? c.team.region : c.region, c.season);
+  c.sched = c.tier === 'college' && program(c) ? collegeCareerSchedule(program(c), c.season, c.sex) : seasonSchedule(c.tier, c.tier === 'college' ? c.team.region : c.region, c.season);
   if (c.tier === 'college') ensureCol(c);
   c.plan.miles = clamp(c.plan.miles, MILES[c.tier].min, MILES[c.tier].max);
   note(c, `Season ${c.season} begins. ${classLabel(c)} at ${c.team.name}.`, 'good');
@@ -528,16 +538,16 @@ function recenterRoster(c) {
 // Offers you can sign (kept for older callers): programme teams with a scholarship label.
 export function collegeOffers(c) {
   if (c.tier === 'hs' && c.year >= 4) R.signingDay(c);
-  return R.signingOptions(c).map((o) => ({ ...programTeam(programById(o.pid)), progId: o.pid, schol: o.schol, walkOn: o.walkOn, scholarship: o.walkOn ? 'Walk-on tryout' : scholLabel(o.schol) }));
+  return R.signingOptions(c).map((o) => ({ ...programTeam(programById(o.pid), c.sex), progId: o.pid, schol: o.schol, walkOn: o.walkOn, scholarship: o.walkOn ? 'Walk-on tryout' : scholLabel(o.schol) }));
 }
 
 function joinProgram(c, p, schol) {
   c.prog = p.id;
-  c.team = { ...programTeam(p), kitStyle: 'stripe' };
+  c.team = { ...programTeam(p, c.sex), kitStyle: 'stripe' };
   c.schol = schol;
   c.mates = programRoster(c.seed, p, c.sex, c.season);
   c.colStart = c.season;
-  c.col = { season: c.season, str: seasonStrengths(c.seed, c.season), adj: {} };
+  c.col = { season: c.season, str: seasonStrengths(c.seed, c.season, c.sex), adj: {} };
 }
 
 export function goToCollege(c, offer) {
@@ -552,9 +562,9 @@ export function goToCollege(c, offer) {
   rec.signed = p.id; rec.committed = p.id;
   for (const rv of c.rivals) {
     let rp = programById(rv.commit);
-    if (!rp || rp.id === p.id) rp = rng.pick(PROGRAMS.filter((x) => x.id !== p.id));
+    if (!rp || rp.id === p.id) rp = rng.pick(programsFor(c.sex).filter((x) => x.id !== p.id));
     rv.commit = rp.id;
-    rv.team = programTeam(rp);
+    rv.team = programTeam(rp, c.sex);
   }
   note(c, `You signed with ${p.name}. ${offer?.walkOn ? 'A walk-on spot: earn your place.' : scholLabel(sch) + '.'}`, 'good');
   startSeason(c);
@@ -571,7 +581,7 @@ export function enterPortal(c) {
   if (c.phase !== 'offseason') return null;
   const spot = 1 + c.mates.filter((m) => ovr(m.a) > ovr(c.ath.a)).length;
   // your coach takes you back with your scholarship only if you were a key runner
-  const back = spot <= 5 ? c.schol : c.schol === 'full' ? 'partial' : 'none';
+  const back = spot <= 5 || c.schol === 'need' ? c.schol : c.schol === 'full' ? 'partial' : 'none';
   c.portal = { offers: R.portalOffers(c), back, spot };
   c.phase = 'portal';
   note(c, 'You entered the transfer portal.', '');
@@ -587,7 +597,7 @@ export function transferTo(c, pid) {
   const from = c.team.name;
   joinProgram(c, p, o.schol);
   c.transfers = (c.transfers || 0) + 1;
-  for (const rv of c.rivals) if (rv.team.id === p.id) { const alt = PROGRAMS.find((x) => x.id !== p.id && x.region === rv.team.region) || PROGRAMS.find((x) => x.id !== p.id); rv.team = programTeam(alt); rv.commit = alt.id; }
+  for (const rv of c.rivals) if (rv.team.id === p.id) { const alt = programsFor(c.sex).find((x) => x.id !== p.id && x.region === rv.team.region) || programsFor(c.sex).find((x) => x.id !== p.id); rv.team = programTeam(alt, c.sex); rv.commit = alt.id; }
   note(c, `Transferred from ${from} to ${p.name}. ${scholLabel(o.schol)}.`, 'good');
   startSeason(c);
   return true;
@@ -621,5 +631,8 @@ export function proOffer(c) {
   const o = ovr(c.ath.a);
   const ncaa = c.history.filter((h) => h.tier === 'college' && h.key === 'nationals' && h.place);
   const best = ncaa.length ? Math.min(...ncaa.map((h) => h.place)) : 99;
-  return { sponsored: o >= 74 || best <= 15, best, o };
+  // an NCAA track final counts too: a top-eight finish is an All-American
+  const tf = c.history.filter((h) => h.tier === 'college' && h.key === 'tncaa' && h.place);
+  const trackBest = tf.length ? Math.min(...tf.map((h) => h.place)) : 99;
+  return { sponsored: o >= 74 || best <= 15 || trackBest <= 8, best, trackBest, o };
 }

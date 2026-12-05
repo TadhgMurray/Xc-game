@@ -1,22 +1,27 @@
 // Results sheet: the finish, the podium, team scores, splits and a written race report.
 
 import { $, esc, fmtTime, ordinal, clamp, fmtPace } from '../util.js';
+import { eventName } from '../data/courses.js';
+
+// words for a split: laps on the track, kilometres on the country
+const unit = (race) => (race.course.track ? { one: 'lap', mark: 'bell', first: 'the first lap', title: 'Lap splits', tick: (i) => `L${i + 1}`, none: 'No full laps.' } : { one: 'kilometre', mark: 'last kilometre marker', first: '1K', title: 'Kilometre splits', tick: (i) => `${i + 1}K`, none: 'No full kilometres.' });
+export const distLabel = (race) => (race.course.track ? eventName(race.D) : `${(race.D / 1000).toFixed(race.D % 1000 ? 2 : 0)}K`);
 import { fullName, shortName } from '../sim/athlete.js';
 
 export function raceReport(race, myTeam) {
   const res = race.results();
   if (!res.length) return [];
   const W = res[0].r, second = res[1]?.r;
-  const out = [];
+  const out = [], U = unit(race), trk = race.course.track;
   const margin = second ? second.time - W.time : 0;
-  const how = margin < 1 ? 'in a sprint to the line' : margin < 4 ? `by ${margin.toFixed(1)} seconds` : margin < 15 ? `by ${margin.toFixed(1)} seconds, clear in the final kilometre` : `by ${Math.round(margin)} seconds, alone for the last stretch`;
+  const how = margin < 1 ? 'in a sprint to the line' : margin < 4 ? `by ${margin.toFixed(1)} seconds` : margin < 15 ? `by ${margin.toFixed(1)} seconds, clear in the final ${U.one}` : `by ${Math.round(margin)} seconds, alone for the last stretch`;
   const leads = race.events.filter((e) => e.type === 'lead');
   const lastLead = [...leads].reverse().find((e) => e.who === W.ath.id);
   const wireToWire = !leads.some((e) => e.who !== W.ath.id) && W.kmPlace.every((p) => p === 1);
   let p1 = `${fullName(W.ath)}${W.team ? ` (${W.team.name})` : ''} won in ${fmtTime(W.time)} ${how}.`;
   if (wireToWire) p1 += ' They led from the gun and nobody got close enough to ask a question.';
   else if (lastLead) p1 += ` The decisive move came at ${fmtTime(lastLead.t, 0)}, when they took the lead ${lastLead.text.replace(/\.$/, '').replace(/^.*? takes the lead /, '')}.`;
-  else if (W.kmPlace.length && W.kmPlace[W.kmPlace.length - 1] > 1) p1 += ` They were ${ordinal(W.kmPlace[W.kmPlace.length - 1])} at the last kilometre marker and closed it down late.`;
+  else if (W.kmPlace.length && W.kmPlace[W.kmPlace.length - 1] > 1) p1 += ` They were ${ordinal(W.kmPlace[W.kmPlace.length - 1])} at the ${trk ? 'last lap split' : 'last kilometre marker'} and closed it down late.`;
   out.push(p1);
   const faders = race.events.filter((e) => e.type === 'bonk').slice(0, 2).map((e) => race.runners.find((r) => r.ath.id === e.who)).filter(Boolean);
   if (faders.length) out.push(`${faders.map((r) => `${shortName(r.ath)} (${ordinal(r.place)})`).join(' and ')} went with the early pace and paid for it in the second half.`);
@@ -26,13 +31,13 @@ export function raceReport(race, myTeam) {
     let s = `You finished ${ordinal(P.place)} of ${res.length} in ${fmtTime(P.time)}`;
     if (kp.length) {
       const first = kp[0], best = Math.min(...kp);
-      s += `, after going through 1K in ${ordinal(first)}`;
-      if (P.place < kp[kp.length - 1]) { const n = kp[kp.length - 1] - P.place; s += ` and passing ${n} runner${n === 1 ? '' : 's'} after the last marker`; }
+      s += `, after going through ${U.first} in ${ordinal(first)}`;
+      if (P.place < kp[kp.length - 1]) { const n = kp[kp.length - 1] - P.place; s += ` and passing ${n} runner${n === 1 ? '' : 's'} after the ${trk ? 'last lap split' : 'last marker'}`; }
       else if (P.place > kp[kp.length - 1]) { const n = P.place - kp[kp.length - 1]; s += `, but you lost ${n} place${n === 1 ? '' : 's'} in the run-in`; }
       if (best < P.place - 3) s += `. You were as high as ${ordinal(best)} at one point`;
     }
     const sp = P.splits.map((t, i) => t - (i ? P.splits[i - 1] : 0));
-    if (sp.length >= 2) { const f = sp[0], l = sp[sp.length - 1]; s += `. First kilometre ${fmtTime(f, 0)}, last full kilometre ${fmtTime(l, 0)}`; if (l < f) s += ', a negative split'; }
+    if (sp.length >= 2) { const f = sp[0], l = sp[sp.length - 1]; s += trk ? `. First lap ${f.toFixed(1)}, last lap ${l.toFixed(1)}` : `. First kilometre ${fmtTime(f, 0)}, last full kilometre ${fmtTime(l, 0)}`; if (l < f) s += ', a negative split'; }
     out.push(s + '.');
   }
   const teams = race.teamScores();
@@ -49,12 +54,13 @@ export function showResults(app, race, { mode, myTeam, onContinue, continueLabel
   const P = race.player;
   const W = res[0]?.r;
   const teams = race.teamScores();
-  const unit = race.course.country === 'USA' ? 'mi' : 'km';
+  const pu = race.course.country === 'USA' ? 'mi' : 'km';
+  const paceOf = (t) => (race.course.track ? `${((400 * t) / race.D).toFixed(1)}/lap` : fmtPace(race.D / t, pu));
   const focus = P || (myTeam ? res.find((x) => x.r.teamId === myTeam)?.r : null) || W;
   const hero = P ? `
     <div class="res-hero">
       <div class="place">${P.place}<sup>${ordinal(P.place).replace(/\d+/, '')}</sup></div>
-      <div><div class="time">${fmtTime(P.time)}</div><div class="muted">${P.place === 1 ? 'Winner' : `+${fmtTime(P.time - W.time)} to ${esc(shortName(W.ath))}`} · ${fmtPace(race.D / P.time, unit)} average</div></div>
+      <div><div class="time">${fmtTime(P.time)}</div><div class="muted">${P.place === 1 ? 'Winner' : `+${fmtTime(P.time - W.time)} to ${esc(shortName(W.ath))}`} · ${paceOf(P.time)} average</div></div>
       <div class="btn-row"><button class="btn go" id="res-go">${esc(continueLabel || 'Continue')}</button></div>
     </div>` : myTeam && teams.length ? (() => { const m = teams.find((x) => x.teamId === myTeam); return `
     <div class="res-hero">
@@ -68,10 +74,10 @@ export function showResults(app, race, { mode, myTeam, onContinue, continueLabel
       <div class="btn-row"><button class="btn go" id="res-go">${esc(continueLabel || 'Continue')}</button></div>
     </div>`;
   const report = raceReport(race, myTeam);
-  const showTeams = teams.length >= 2;
+  const showTeams = teams.length >= 2 && !race.course.track;
   app.page(`
     <div class="band"><div class="band-in">
-      <div class="crumbs"><span class="tag">${esc(race.div.short)} · ${(race.D / 1000).toFixed(race.D % 1000 ? 2 : 0)}K</span><span style="opacity:.8">${esc(race.course.place)} · ${race.course.temp}°C · ${esc(race.course.weather)}</span></div>
+      <div class="crumbs"><span class="tag">${esc(race.div.short)} · ${distLabel(race)}</span><span style="opacity:.8">${esc(race.course.place)} · ${race.course.temp}°C · ${esc(race.course.weather)}</span></div>
       <h2>${esc(race.meetName || race.course.name)}</h2>
       <p class="lead">${esc(race.course.name)} · ${res.length} finishers</p>
     </div></div>
@@ -82,7 +88,7 @@ export function showResults(app, race, { mode, myTeam, onContinue, continueLabel
         <div>
           <h3 style="font-size:26px;margin-bottom:10px">Podium</h3>
           <div class="podium">${res.slice(0, 3).map((x) => `<div class="pd"><b>${esc(fullName(x.r.ath))}</b><span class="muted">${esc(x.r.team?.name || '')}</span><div class="num" style="font:700 22px var(--cond)">${fmtTime(x.r.time)}</div></div>`).join('')}</div>
-          <h3 style="font-size:26px;margin:22px 0 4px">Kilometre splits</h3>
+          <h3 style="font-size:26px;margin:22px 0 4px">${unit(race).title}</h3>
           <p class="muted" style="margin:0 0 6px;font-size:14px"><span class="swatch" style="background:var(--flag)"></span>${esc(P ? 'You' : shortName(focus.ath))} <span class="swatch" style="background:var(--ink);margin-left:10px"></span>${esc(shortName(W.ath))} (winner)</p>
           <div class="splits-fig" id="splits"></div>
         </div>
@@ -90,35 +96,35 @@ export function showResults(app, race, { mode, myTeam, onContinue, continueLabel
       ${showTeams ? `<div><h3 style="font-size:26px;margin-bottom:10px">Team scores</h3><div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Team</th><th class="r">Pts</th><th>Scorers</th><th>Displacers</th><th class="r">1–5 spread</th></tr></thead><tbody>
         ${teams.map((t) => { const T = race.teams[t.teamId]; return `<tr class="${t.teamId === (myTeam || P?.teamId) ? 'me' : ''}"><td class="pl">${t.place}</td><td><span class="swatch" style="background:${T.colors[0]}"></span>${esc(T.name)}</td><td class="r"><b>${t.score}</b></td><td class="num">${t.runners.slice(0, race.scoring.scorers).map((x) => x.place).join(' · ')}</td><td class="num muted">${t.runners.slice(race.scoring.scorers).map((x) => `(${x.place})`).join(' ')}</td><td class="r">${t.spread != null ? fmtTime(t.spread, 0) : '—'}</td></tr>`; }).join('')}
       </tbody></table></div></div>` : ''}
-      <div><h3 style="font-size:26px;margin-bottom:10px">Full results</h3><div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Athlete</th><th>Team</th><th class="r">Time</th><th class="r">Gap</th><th class="r">Pace/${unit}</th></tr></thead><tbody>
-        ${res.map((x) => `<tr class="${x.r.isPlayer ? 'me' : myTeam && x.r.teamId === myTeam ? 'mine' : ''}"><td class="pl">${x.place}</td><td>${esc(fullName(x.r.ath))}</td><td><span class="swatch" style="background:${x.r.team?.colors[0] || '#888'}"></span>${esc(x.r.team?.name || '')}</td><td class="r">${fmtTime(x.r.time)}</td><td class="r muted">${x.place === 1 ? '' : '+' + fmtTime(x.r.time - W.time)}</td><td class="r muted">${fmtPace(race.D / x.r.time, unit).split('/')[0]}</td></tr>`).join('')}
+      <div><h3 style="font-size:26px;margin-bottom:10px">Full results</h3><div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Athlete</th><th>Team</th><th class="r">Time</th><th class="r">Gap</th><th class="r">${race.course.track ? 'Lap avg' : `Pace/${pu}`}</th></tr></thead><tbody>
+        ${res.map((x) => `<tr class="${x.r.isPlayer ? 'me' : myTeam && x.r.teamId === myTeam ? 'mine' : ''}"><td class="pl">${x.place}</td><td>${esc(fullName(x.r.ath))}</td><td><span class="swatch" style="background:${x.r.team?.colors[0] || '#888'}"></span>${esc(x.r.team?.name || '')}</td><td class="r">${fmtTime(x.r.time)}</td><td class="r muted">${x.place === 1 ? '' : '+' + fmtTime(x.r.time - W.time)}</td><td class="r muted">${paceOf(x.r.time).split('/')[0]}</td></tr>`).join('')}
       </tbody></table></div></div>
       <div class="btn-row"><button class="btn go" id="res-go2">${esc(continueLabel || 'Continue')}</button></div>
     </div></div>`);
   const pg = $('#scr-page'); pg.onclick = pg.onchange = pg.oninput = null;
   const go = () => (onContinue ? onContinue(race) : app.home());
   $('#res-go').onclick = go; $('#res-go2').onclick = go;
-  drawSplits($('#splits'), focus, W);
+  drawSplits($('#splits'), focus, W, unit(race));
 }
 
-function drawSplits(box, a, b) {
+function drawSplits(box, a, b, U) {
   const split = (r) => r.splits.map((t, i) => t - (i ? r.splits[i - 1] : 0));
   const A = split(a), B = split(b);
   const draw = () => {
     const Wd = box.clientWidth, H = box.clientHeight;
-    if (!A.length && !B.length) { box.innerHTML = '<p class="muted">No full kilometres.</p>'; return; }
+    if (!A.length && !B.length) { box.innerHTML = `<p class="muted">${U.none}</p>`; return; }
     const all = [...A, ...B];
-    const lo = Math.floor(Math.min(...all) / 5) * 5 - 5, hi = Math.ceil(Math.max(...all) / 5) * 5 + 5;
+    const g = U.one === 'lap' ? 1 : 5, lo = Math.floor(Math.min(...all) / g) * g - g, hi = Math.ceil(Math.max(...all) / g) * g + g;
     const n = Math.max(A.length, B.length);
     const ml = 46, mr = 12, mt = 10, mb = 26;
     const X = (i) => ml + (n === 1 ? (Wd - ml - mr) / 2 : (i / (n - 1)) * (Wd - ml - mr));
     const Y = (v) => mt + ((v - lo) / (hi - lo)) * (H - mt - mb);
-    const ticks = []; const stp = (hi - lo) > 40 ? 10 : 5;
+    const ticks = []; const stp = U.one === 'lap' ? ((hi - lo) > 12 ? 2 : 1) : (hi - lo) > 40 ? 10 : 5;
     for (let v = lo; v <= hi; v += stp) ticks.push(v);
     const line = (arr, c, w) => `<polyline fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" points="${arr.map((v, i) => `${X(i)},${Y(v)}`).join(' ')}"/>` + arr.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="${c}"/>`).join('');
     box.innerHTML = `<svg viewBox="0 0 ${Wd} ${H}">
-      ${ticks.map((v) => `<line x1="${ml}" x2="${Wd - mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e5e7e3"/><text x="${ml - 8}" y="${Y(v) + 4}" text-anchor="end">${fmtTime(v, 0)}</text>`).join('')}
-      ${Array.from({ length: n }, (_, i) => (Wd < 520 && i % 2) ? '' : `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${i + 1}K</text>`).join('')}
+      ${ticks.map((v) => `<line x1="${ml}" x2="${Wd - mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e5e7e3"/><text x="${ml - 8}" y="${Y(v) + 4}" text-anchor="end">${U.one === 'lap' ? v.toFixed(0) : fmtTime(v, 0)}</text>`).join('')}
+      ${Array.from({ length: n }, (_, i) => (Wd < 520 && i % 2) ? '' : `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${U.tick(i)}</text>`).join('')}
       ${a !== b ? line(B, '#121411', 2) : ''}${line(A, '#e2231a', 3)}
       <text x="${ml + 4}" y="${mt + 12}" style="font-size:11px">faster ↑</text>
     </svg>`;

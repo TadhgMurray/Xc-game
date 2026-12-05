@@ -1,4 +1,5 @@
-// Name pools and fictional programmes. Every athlete, school and club is invented.
+// Name pools and programmes. Every athlete, coach, high school and club is invented;
+// the college programmes are real schools (see COLLEGES).
 
 export const FIRST_M = ['Aiden', 'Liam', 'Noah', 'Mateo', 'Owen', 'Caleb', 'Ethan', 'Isaac', 'Jonah', 'Luca', 'Miles', 'Rowan', 'Silas', 'Theo', 'Wes', 'Eli', 'Gavin', 'Hugo', 'Jude', 'Kai', 'Leo', 'Marcus', 'Nico', 'Oscar', 'Reid', 'Sam', 'Tomas', 'Victor', 'Wyatt', 'Zach', 'Adrian', 'Brady', 'Colin', 'Dante', 'Emmett', 'Finn', 'Grant', 'Hayes', 'Ivan', 'Jalen', 'Kieran', 'Lucas', 'Malik', 'Nate', 'Parker', 'Quinn', 'Rafael', 'Shane', 'Tristan', 'Andre', 'Ben', 'Cole', 'Diego', 'Evan', 'Felix', 'Gabe', 'Henry', 'Jack', 'Kofi', 'Logan', 'Max', 'Omar', 'Pablo', 'Ryan', 'Sean', 'Tyler', 'Will', 'Xavier', 'Yusuf'];
 export const FIRST_F = ['Ava', 'Maya', 'Nora', 'Isla', 'Clara', 'Elena', 'Grace', 'Hazel', 'Ivy', 'June', 'Kate', 'Lena', 'Mia', 'Naomi', 'Olive', 'Piper', 'Quinn', 'Rosa', 'Sadie', 'Tess', 'Uma', 'Vera', 'Willa', 'Zoe', 'Abby', 'Bella', 'Cora', 'Daisy', 'Emma', 'Fiona', 'Gemma', 'Hana', 'Iris', 'Jade', 'Keira', 'Lucy', 'Mara', 'Nina', 'Opal', 'Paige', 'Riley', 'Sofia', 'Talia', 'Valeria', 'Wren', 'Ximena', 'Yara', 'Amara', 'Brynn', 'Celia', 'Dana', 'Erin', 'Faith', 'Greta', 'Holly', 'Ines', 'Josie', 'Kenna', 'Laila', 'Megan', 'Nell', 'Orla', 'Ruby', 'Sasha', 'Tara'];
@@ -30,14 +31,88 @@ export const HS_TEAMS = {
   Midwest: [['Prairie View', 'PRVW', '#92400e', '#fef3c7'], ['Lakeshore', 'LKSH', '#1d4ed8', '#ffffff'], ['St. Ignatius North', 'IGNA', '#7f1d1d', '#facc15'], ['Cedar Rapids West', 'CEDR', '#14532d', '#f0fdf4'], ['Three Rivers', 'THRV', '#1e1b4b', '#e0e7ff'], ['Oak Creek', 'OAKC', '#3f3f46', '#f59e0b'], ['Maple Heights', 'MAPL', '#b91c1c', '#fef2f2'], ['Northfield', 'NFLD', '#0f172a', '#93c5fd'], ['Harvest Hills', 'HARV', '#a16207', '#422006'], ['Kettle Moraine', 'KETL', '#166534', '#fde68a'], ['Saint Paul Academy', 'STPA', '#4c1d95', '#fef08a'], ['Great Plains', 'GRPL', '#78350f', '#ffffff']],
 };
 
-// Fictional college programmes. prestige 1–100
+// Real NCAA Division I cross country programmes (2026 season). Names and school
+// colours only: no logos or nicknames. Coaches and athletes are invented.
+// [name, short, colour1, colour2, men's prestige, women's prestige, NCAA region, conference]
+// Prestige is 1–100 and follows recent results; 0 means the school has no team
+// of that sex (West Virginia, Utah and Oregon State run women's cross country only).
 export const COLLEGES = [
-  ['Cascade State', 'CSU', '#14532d', '#facc15', 92, 'Northwest'], ['Badger Ridge', 'BRU', '#a3171d', '#ffffff', 90, 'Midwest'], ['Pacific Tech', 'PTU', '#1e3a8a', '#fbbf24', 86, 'West'], ['Mesa Alta', 'MAU', '#7c2d12', '#fde68a', 94, 'West'],
-  ['Bluegrass A&M', 'BGA', '#1d4ed8', '#f5f5f5', 78, 'South'], ['Appalachian Valley', 'AVU', '#111827', '#fbbf24', 75, 'South'], ['Great Lakes', 'GLU', '#0f766e', '#ffffff', 80, 'Midwest'], ['Old Colony', 'OCU', '#7f1d1d', '#e5e5e5', 82, 'Northeast'],
-  ['Saint Columba', 'SCU', '#065f46', '#fef08a', 70, 'Northeast'], ['Rio Grande', 'RGU', '#9a3412', '#fef3c7', 72, 'South'], ['Tidewater', 'TWU', '#0c4a6e', '#bae6fd', 66, 'South'], ['High Plains', 'HPU', '#78350f', '#fde68a', 74, 'Midwest'],
-  ['Wasatch', 'WSU', '#b91c1c', '#ffffff', 88, 'West'], ['Ozark State', 'OZK', '#4c1d95', '#f5f3ff', 64, 'South'], ['Ivy Chapel', 'ICU', '#7c2d12', '#ffffff', 77, 'Northeast'], ['Sound College', 'SND', '#1f2937', '#22d3ee', 68, 'Northwest'],
-  ['Copper Basin', 'CBU', '#b45309', '#1c1917', 71, 'West'], ['Lake Superior Tech', 'LST', '#1e3a8a', '#d4d4d8', 62, 'Midwest'], ['Shenandoah', 'SHN', '#166534', '#fafaf9', 69, 'South'], ['Bay State', 'BSU', '#be123c', '#fff1f2', 73, 'Northeast'],
-  ['Front Range', 'FRU', '#0f172a', '#f59e0b', 85, 'West'], ['Cumberland', 'CMB', '#831843', '#fbcfe8', 60, 'South'], ['Driftless', 'DRF', '#3f6212', '#ecfccb', 67, 'Midwest'], ['Palouse', 'PAL', '#7f1d1d', '#d6d3d1', 76, 'Northwest'],
+  // Big Ten
+  ['Oregon', 'ORE', '#154733', '#fee123', 85, 89, 'West', 'b1g'],
+  ['Washington', 'UW', '#4b2e83', '#b7a57a', 85, 85, 'West', 'b1g'],
+  ['Wisconsin', 'WIS', '#c5050c', '#ffffff', 87, 84, 'Great Lakes', 'b1g'],
+  ['Michigan', 'MICH', '#00274c', '#ffcb05', 82, 81, 'Great Lakes', 'b1g'],
+  ['Michigan State', 'MSU', '#18453b', '#ffffff', 81, 82, 'Great Lakes', 'b1g'],
+  ['Indiana', 'IND', '#990000', '#eeedeb', 75, 76, 'Great Lakes', 'b1g'],
+  ['Iowa', 'IOWA', '#000000', '#ffcd00', 72, 72, 'Midwest', 'b1g'],
+  ['Minnesota', 'MINN', '#7a0019', '#ffcc33', 78, 80, 'Midwest', 'b1g'],
+  ['Penn State', 'PSU', '#041e42', '#ffffff', 81, 83, 'Mid-Atlantic', 'b1g'],
+  // Big 12
+  ['BYU', 'BYU', '#002e5d', '#ffffff', 95, 96, 'Mountain', 'big12'],
+  ['Oklahoma State', 'OKST', '#ff7300', '#000000', 94, 88, 'Midwest', 'big12'],
+  ['Iowa State', 'ISU', '#c8102e', '#f1be48', 91, 86, 'Midwest', 'big12'],
+  ['Colorado', 'COLO', '#000000', '#cfb87c', 91, 86, 'Mountain', 'big12'],
+  ['Utah', 'UTAH', '#cc0000', '#ffffff', 0, 85, 'Mountain', 'big12'],
+  ['West Virginia', 'WVU', '#002855', '#eaaa00', 0, 93, 'Mid-Atlantic', 'big12'],
+  ['Texas Tech', 'TTU', '#cc0000', '#000000', 78, 76, 'Mountain', 'big12'],
+  ['Arizona State', 'ASU', '#8c1d40', '#ffc627', 72, 75, 'West', 'big12'],
+  // SEC
+  ['Arkansas', 'ARK', '#9d2235', '#ffffff', 89, 87, 'South Central', 'sec'],
+  ['Alabama', 'ALA', '#9e1b32', '#ffffff', 90, 95, 'South', 'sec'],
+  ['Ole Miss', 'MISS', '#14213d', '#ce1126', 86, 80, 'South', 'sec'],
+  ['Texas', 'TEX', '#bf5700', '#ffffff', 80, 80, 'South Central', 'sec'],
+  ['Texas A&M', 'TAMU', '#500000', '#ffffff', 80, 85, 'South Central', 'sec'],
+  ['Florida', 'FLA', '#0021a5', '#fa4616', 78, 87, 'South', 'sec'],
+  ['Tennessee', 'TENN', '#ff8200', '#ffffff', 77, 85, 'South', 'sec'],
+  // ACC
+  ['Notre Dame', 'ND', '#0c2340', '#c99700', 88, 90, 'Great Lakes', 'acc'],
+  ['Syracuse', 'SYR', '#f76900', '#000e54', 87, 78, 'Northeast', 'acc'],
+  ['Stanford', 'STAN', '#8c1515', '#ffffff', 84, 90, 'West', 'acc'],
+  ['NC State', 'NCST', '#cc0000', '#ffffff', 82, 95, 'Southeast', 'acc'],
+  ['Wake Forest', 'WAKE', '#000000', '#9e7e38', 85, 78, 'Southeast', 'acc'],
+  ['Virginia', 'UVA', '#232d4b', '#f84c1e', 84, 83, 'Southeast', 'acc'],
+  ['Louisville', 'LOU', '#ad0000', '#000000', 85, 81, 'Southeast', 'acc'],
+  ['North Carolina', 'UNC', '#7bafd4', '#13294b', 79, 85, 'Southeast', 'acc'],
+  ['Duke', 'DUKE', '#003087', '#ffffff', 77, 80, 'Southeast', 'acc'],
+  ['Florida State', 'FSU', '#782f40', '#ceb888', 76, 82, 'South', 'acc'],
+  // Big East
+  ['Georgetown', 'GTWN', '#041e42', '#8d817b', 86, 87, 'Mid-Atlantic', 'bigeast'],
+  ['Villanova', 'NOVA', '#00205b', '#13b5ea', 83, 84, 'Mid-Atlantic', 'bigeast'],
+  ['Providence', 'PROV', '#000000', '#ffffff', 81, 84, 'Northeast', 'bigeast'],
+  ['Butler', 'BUT', '#13294b', '#ffffff', 82, 78, 'Great Lakes', 'bigeast'],
+  ['UConn', 'UCON', '#000e2f', '#ffffff', 76, 75, 'Northeast', 'bigeast'],
+  // Ivy League
+  ['Harvard', 'HARV', '#a51c30', '#ffffff', 86, 81, 'Northeast', 'ivy'],
+  ['Princeton', 'PRIN', '#e77500', '#121212', 85, 82, 'Mid-Atlantic', 'ivy'],
+  ['Cornell', 'COR', '#b31b1b', '#ffffff', 81, 77, 'Northeast', 'ivy'],
+  ['Yale', 'YALE', '#00356b', '#ffffff', 80, 76, 'Northeast', 'ivy'],
+  ['Columbia', 'CLMB', '#b9d9eb', '#1d4f91', 75, 77, 'Northeast', 'ivy'],
+  ['Penn', 'PENN', '#011f5b', '#990000', 74, 74, 'Mid-Atlantic', 'ivy'],
+  // Big Sky
+  ['Northern Arizona', 'NAU', '#003466', '#ffd200', 93, 88, 'Mountain', 'bigsky'],
+  ['Montana State', 'MTST', '#003875', '#f1c400', 81, 80, 'Mountain', 'bigsky'],
+  ['Weber State', 'WEB', '#492365', '#ffffff', 81, 81, 'Mountain', 'bigsky'],
+  ['Northern Colorado', 'UNCO', '#013c65', '#f6b000', 70, 73, 'Mountain', 'bigsky'],
+  ['Montana', 'MONT', '#70002e', '#999999', 70, 70, 'Mountain', 'bigsky'],
+  // Pac-12
+  ['Colorado State', 'CLST', '#1e4d2b', '#c8c372', 81, 79, 'Mountain', 'pac12'],
+  ['Gonzaga', 'GONZ', '#041e42', '#c8102e', 81, 76, 'West', 'pac12'],
+  ['Utah State', 'USU', '#0f2439', '#8a8d8f', 78, 79, 'Mountain', 'pac12'],
+  ['Boise State', 'BOIS', '#0033a0', '#d64309', 77, 84, 'West', 'pac12'],
+  ['Washington State', 'WAST', '#981e32', '#5e6a71', 76, 83, 'West', 'pac12'],
+  ['Oregon State', 'ORST', '#dc4405', '#000000', 0, 78, 'West', 'pac12'],
+  // Mountain West
+  ['New Mexico', 'UNM', '#ba0c2f', '#a7a8aa', 96, 92, 'Mountain', 'mw'],
+  ['Air Force', 'AFA', '#003087', '#8a8d8f', 82, 80, 'Mountain', 'mw'],
+  ['Wyoming', 'WYO', '#492f24', '#ffc425', 80, 74, 'Mountain', 'mw'],
+  ['UTEP', 'UTEP', '#041e42', '#ff8200', 76, 70, 'Mountain', 'mw'],
+  ['UC Davis', 'UCD', '#022851', '#ffbf00', 70, 72, 'West', 'mw'],
+  // American
+  ['Tulsa', 'TLSA', '#002d72', '#c8102e', 84, 76, 'Midwest', 'american'],
+  ['Tulane', 'TULN', '#006747', '#418fde', 82, 80, 'South Central', 'american'],
+  ['Rice', 'RICE', '#00205b', '#c1c6c8', 73, 73, 'South Central', 'american'],
+  ['Wichita State', 'WICH', '#000000', '#ffc217', 72, 72, 'Midwest', 'american'],
+  ['UTSA', 'UTSA', '#0c2340', '#f15a22', 70, 70, 'South Central', 'american'],
 ];
 
 export const PRO_CLUBS = [

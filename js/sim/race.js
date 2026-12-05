@@ -3,7 +3,7 @@
 // Hills, mud, heat and drafting change the metabolic cost of a given speed.
 // Narrow sections physically box runners in, so position matters.
 
-import { TERRAIN, DIVISIONS } from '../data/courses.js';
+import { TERRAIN, DIVISIONS, eventName } from '../data/courses.js';
 import { clamp, lerp, RNG, smooth, ordinal, fmtTime } from '../util.js';
 import { physiology, dayFormRoll, shortName } from './athlete.js';
 import { buildPlan } from './plan.js';
@@ -55,7 +55,7 @@ export class Track {
       this.terr[i] = sx[3];
       wRaw[i] = sx[4];
       this.mudness[i] = clamp(course.mud * T.mudBase + (T.mudBase > 0 ? rain : 0), 0, 1);
-      this.tcost[i] = T.cost;
+      this.tcost[i] = T.cost * (T.track ? 1 : XC_BASE) * (course.rough || 1); // rough: tussocks and plough
     }
     // smooth elevation and width
     this.elev = boxBlur(raw, 14);
@@ -180,10 +180,13 @@ export class Track {
 
 // How exposed each surface is to the wind: open grass takes all of it, a wooded trail
 // almost none. (Wide courses are more exposed than narrow lanes between hedges.)
-const EXPOSURE = { grass: 1, paved: 1, sand: 1, gravel: 0.85, mud: 0.9, dirt: 0.7, woods: 0.25 };
+const EXPOSURE = { grass: 1, paved: 1, sand: 1, gravel: 0.85, mud: 0.9, dirt: 0.7, woods: 0.25, track: 0.6 }; // stands shelter a track
 // typical race-day wind at each venue, m/s
-export const VENUE_WIND = { vcp: 3, mtsac: 2, franklin: 3, holmdel: 2, balboa: 3, glendoveer: 2, lavern: 5, zimmer: 4, parliament: 5, holyrood: 6, moesgaard: 5, bathurst: 3, cinque: 0.8 };
-const AIR = 0.035; // share of running cost that is air resistance at race pace, still air
+export const VENUE_WIND = { vcp: 3, mtsac: 2, franklin: 3, holmdel: 2, balboa: 3, glendoveer: 2, lavern: 5, zimmer: 4, parliament: 5, holyrood: 6, moesgaard: 5, bathurst: 3, cinque: 0.8, hayward: 2, drake: 5, hilmer: 2 };
+const AIR = 0.035;
+// cross country is slower than the track before any hill or mud: uneven grass, footing,
+// turns. Calibrated so championship winners land near real winning times.
+const XC_BASE = 1.015; // share of running cost that is air resistance at race pace, still air
 
 function boxBlur(a, r) {
   const n = a.length, out = new Float32Array(n);
@@ -215,7 +218,7 @@ export class Race {
     this.scoring = scoring || { scorers: 5, max: 7 };
     this.rng = new RNG(seed);
     const n = entrants.length;
-    this.track = new Track(course, distance, { startWidth: clamp(16 + n * 0.32, 24, 90) });
+    this.track = new Track(course, distance, { startWidth: course.track ? course.s[0][4] : clamp(16 + n * 0.32, 24, 90) }); // a track start is a waterfall across the lanes
     this.D = this.track.D;
     // where the course goes on the ground: bends make the inside line shorter
     this.plan = buildPlan(course, this.track);
@@ -233,16 +236,24 @@ export class Race {
     this.passT = new Float32Array(Math.ceil(this.D / 5) + 3).fill(-1);
     this.leaderId = null;
     this.lastLeaderSection = -1;
-    this.nextKm = 1000;
+    // split points: every kilometre, or on a track every time the runners cross the line
+    // (a 1500 starts 100 m round, so its first split is at 300 m)
+    const U = course.track ? 400 : 1000, first = course.track ? U - (this.track.offset % U) : U;
+    this.splitAt = []; for (let x = first; x <= this.D + 0.01; x += U) this.splitAt.push(x);
+    this.nextSplit = 0;
+    this.bellRung = false;
     this.kmPlaces = {};
     this.placeStamp = 0;
     this.gridStart();
-    this.log(`${course.name}. ${this.div.label}, ${(this.D / 1000).toFixed(this.D % 1000 ? 2 : 0)}K. ${n} starters.`, 'info');
+    this.log(course.track ? `${course.name}. ${this.div.label}, ${eventName(this.D)}: ${Math.round(this.D / 400 * 4) / 4} laps. ${n} starters.` : `${course.name}. ${this.div.label}, ${(this.D / 1000).toFixed(this.D % 1000 ? 2 : 0)}K. ${n} starters.`, 'info');
   }
 
   makeRunner(e, i) {
     const ath = e.ath;
     const ph = this.cfg.raceDay ? physiology(ath) : physiology(ath, { dayForm: e.dayForm ?? dayFormRoll(this.rng, ath), freshness: e.freshness || 0 });
+    // on the track the anaerobic reserve buys an elite miler less than the model gives it
+    // (calibrated so 1500 m winners land near real times; high schoolers are unchanged)
+    if (this.course.track) ph.dprime *= clamp(1 - (ath.a.end - 62) * 0.005, 0.85, 1);
     const isPlayer = this.playerIds.has(ath.id);
     return {
       ath, teamId: e.teamId, team: this.teams[e.teamId], ph, idx: i,
@@ -498,9 +509,13 @@ export class Race {
       r.passT -= dt;
       if (steering) {
         if (r.ctrl.steer) r.lt = r.l + r.ctrl.steer * 1.4;
+        else if (this.course.track && r.s > 60) r.lt = Math.max(lo + 0.4, r.lt - 0.35 * dt); // drift in to the kerb
       } else if (r.passT <= 0) {
         r.laneBias = clamp(r.laneBias + this.rng.normal(0, 0.02), 0, 1);
-        const span = Math.min(wa - 0.8, lerp(wa - 0.8, 2.5 + wa * 0.22, smooth(clamp(r.s / 700, 0, 1))));
+        // on the track everyone cuts in to lane one after the break and stays within a lane
+        // or so of the kerb: running wide on the bends costs metres
+        const span = this.course.track ? Math.min(wa - 0.8, lerp(wa - 0.8, 1.5, smooth(clamp((r.s - 20) / 110, 0, 1))))
+          : Math.min(wa - 0.8, lerp(wa - 0.8, 2.5 + wa * 0.22, smooth(clamp(r.s / 700, 0, 1))));
         r.lt = lo + 0.1 + r.laneBias * Math.max(0, span);
         // the inside line: a bend coming up pulls runners towards its inside, the sharper
         // the bend and the better their racecraft, the more
@@ -536,10 +551,9 @@ export class Race {
       // obstacles: hop
       r.hop = tr.obst[tr.idx(r.s)] > 1.3 ? 1 : 0;
       // splits
-      const k = Math.floor(r.s / 1000);
-      if (k >= 1 && r.splits.length < k && k * 1000 <= D) {
-        const tk = this.t + ((k * 1000 - prev) / Math.max(0.1, v));
-        r.splits.push(tk);
+      while (r.splits.length < this.splitAt.length && r.s >= this.splitAt[r.splits.length]) {
+        const at = this.splitAt[r.splits.length];
+        r.splits.push(this.t - (r.s - at) / Math.max(0.1, v));
         r.kmPlace.push(i + 1);
       }
       if (r.s >= D) {
@@ -614,11 +628,13 @@ export class Race {
       this.lastLeaderSection = sec.start;
       if (sec.end - sec.start > 150) this.log(`Leaders into ${sec.name}.`, 'section');
     }
-    if (L.s >= this.nextKm && this.nextKm < this.D) {
-      const k = this.nextKm / 1000;
+    const trk = this.course.track;
+    if (trk && !this.bellRung && L.s >= this.D - 400) { this.bellRung = true; this.log(`The bell: one lap to go, ${shortName(L.ath)} leads.`, 'split', L); }
+    if (this.nextSplit < this.splitAt.length && L.s >= this.splitAt[this.nextSplit] && this.splitAt[this.nextSplit] < this.D) {
+      const k = this.nextSplit + 1, lab = trk ? `Lap ${k}` : `${k}K`;
       const st = L.splits[k - 1];
       const prev = k > 1 ? L.splits[k - 2] : 0;
-      if (st) this.log(`${k}K: ${shortName(L.ath)} leads in ${fmtTime(st, 0)} (${fmtTime(st - prev, 0)} split).`, 'split', L);
+      if (st) this.log(trk ? `${lab}: ${shortName(L.ath)} leads, ${fmtTime(st, 0)} (${(st - prev).toFixed(1)}).` : `${lab}: ${shortName(L.ath)} leads in ${fmtTime(st, 0)} (${fmtTime(st - prev, 0)} split).`, 'split', L);
       // movers
       for (const r of this.runners) {
         const kp = r.kmPlace;
@@ -628,9 +644,9 @@ export class Race {
       const P = this.player;
       if (P && !P.done && P.splits[k - 1]) {
         const gap = P.splits[k - 1] - st;
-        this.log(`You: ${ordinal(P.curPlace)} at ${k}K, ${gap < 0.5 ? 'with the leaders' : '+' + gap.toFixed(1) + 's'}.`, 'player', P);
+        this.log(`You: ${ordinal(P.curPlace)} at ${trk ? lab.toLowerCase() : lab}, ${gap < 0.5 ? 'with the leaders' : '+' + gap.toFixed(1) + 's'}${trk && P.splits[k - 1] ? ` (${(P.splits[k - 1] - (k > 1 ? P.splits[k - 2] : 0)).toFixed(1)})` : ''}.`, 'player', P);
       }
-      this.nextKm += 1000;
+      this.nextSplit++;
     }
     const m = this.moveLog;
     if (m && this.t - m.t > 2.5) {

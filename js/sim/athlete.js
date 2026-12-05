@@ -75,7 +75,7 @@ export function makeAthlete(rng, { sex = 'M', level = 55, spread = 9, nation = n
 // Ratings -> physiology. Speeds in m/s, W' in metres.
 export function physiology(ath, { dayForm = 0, freshness = 0 } = {}) {
   const a = ath.a;
-  const sexK = ath.sex === 'F' ? 0.895 : 1;
+  const sexK = ath.sex === 'F' ? 0.88 : 1; // about 13.5% slower per km, the gap at every level
   const cs = (3.45 + 0.026 * a.end) * sexK * (1 + dayForm + freshness);
   const dprime = (100 + 2.0 * a.spd) * (ath.sex === 'F' ? 0.9 : 1);
   return {

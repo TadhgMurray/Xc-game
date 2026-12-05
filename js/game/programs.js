@@ -1,6 +1,7 @@
 // College programmes for career mode: conferences, coaches and their training
 // philosophies, team culture, facilities, rosters, and the season's national poll.
-// Every school, coach and conference here is invented.
+// The schools, conferences and regions are real (2026 season); coaches, their
+// philosophies and every athlete are invented.
 
 import { RNG, clamp, hashStr } from '../util.js';
 import { COLLEGES, FIRST_M, FIRST_F, LAST } from '../data/names.js';
@@ -30,21 +31,51 @@ export const CULTURE = {
   driven: { label: 'Driven', sub: 'Quietly obsessed with nationals.', morale: 0.004, dev: 1.03 },
 };
 
+// Real conferences for the 2026 season, after realignment. `members` are the
+// programme shorts from COLLEGES; `meet` names the championship where it isn't
+// just "<short> Championship".
 export const CONFERENCES = {
-  cascadia: { name: 'Cascadia Conference', short: 'Cascadia', members: ['CSU', 'PTU', 'WSU', 'SND', 'PAL', 'CBU'] },
-  desert: { name: 'High Desert Conference', short: 'High Desert', members: ['MAU', 'FRU', 'HPU', 'RGU', 'OZK'] },
-  lakes: { name: 'Prairie Lakes Conference', short: 'Prairie Lakes', members: ['BRU', 'GLU', 'LST', 'DRF', 'BGA', 'CMB'] },
-  seaboard: { name: 'Seaboard Conference', short: 'Seaboard', members: ['OCU', 'SCU', 'ICU', 'BSU', 'TWU', 'AVU', 'SHN'] },
+  b1g: { name: 'Big Ten Conference', short: 'Big Ten' },
+  big12: { name: 'Big 12 Conference', short: 'Big 12' },
+  sec: { name: 'Southeastern Conference', short: 'SEC' },
+  acc: { name: 'Atlantic Coast Conference', short: 'ACC' },
+  bigeast: { name: 'Big East Conference', short: 'Big East' },
+  ivy: { name: 'Ivy League', short: 'Ivy League', meet: 'Ivy League Heptagonals' },
+  bigsky: { name: 'Big Sky Conference', short: 'Big Sky' },
+  pac12: { name: 'Pac-12 Conference', short: 'Pac-12' },
+  mw: { name: 'Mountain West Conference', short: 'Mountain West' },
+  american: { name: 'American Conference', short: 'American' },
 };
-const CONF_OF = {};
-for (const [k, c] of Object.entries(CONFERENCES)) for (const m of c.members) CONF_OF[m] = k;
+for (const c of Object.values(CONFERENCES)) c.members = COLLEGES.filter((t) => CONFERENCES[t[7]] === c).map((t) => t[1]);
+export const confMeetName = (conf) => conf.meet || `${conf.short} Championship`;
 
-const HOME_COURSES = { Northeast: ['vcp', 'franklin'], West: ['balboa', 'mtsac'], Northwest: ['glendoveer'], Midwest: ['zimmer', 'lavern'], South: ['holmdel', 'franklin'] };
-const ALTITUDE = ['MAU', 'FRU', 'WSU', 'HPU'];
-const NEAR = { Northeast: ['Midwest', 'South'], West: ['Northwest'], Northwest: ['West'], Midwest: ['Northeast', 'South'], South: ['Northeast', 'Midwest'] };
+// The nine NCAA Division I cross country regions, and the ones next door (used to
+// fill out a regional field).
+export const NCAA_REGIONS = ['Northeast', 'Mid-Atlantic', 'Southeast', 'South', 'Great Lakes', 'Midwest', 'South Central', 'Mountain', 'West'];
+const NEAR = {
+  Northeast: ['Mid-Atlantic', 'Great Lakes'], 'Mid-Atlantic': ['Northeast', 'Southeast'], Southeast: ['Mid-Atlantic', 'South'], South: ['Southeast', 'South Central'],
+  'Great Lakes': ['Midwest', 'Mid-Atlantic'], Midwest: ['Great Lakes', 'South Central'], 'South Central': ['Midwest', 'South'], Mountain: ['West', 'South Central'], West: ['Mountain'],
+};
+// The game's high school regions, seen from the college map: close to home, a day's drive.
+const HS_NEAR = {
+  Northeast: { close: ['Northeast', 'Mid-Atlantic'], drive: ['Southeast', 'Great Lakes'] },
+  West: { close: ['West'], drive: ['Mountain'] },
+  Northwest: { close: ['West'], drive: ['Mountain'] },
+  Midwest: { close: ['Midwest', 'Great Lakes'], drive: ['South Central', 'Mid-Atlantic', 'South'] },
+};
+export const isLocal = (hsRegion, region) => (HS_NEAR[hsRegion]?.close || [hsRegion]).includes(region);
+
+// Home courses stay mapped to the game's courses by region.
+const HOME_COURSES = {
+  Northeast: ['vcp', 'franklin'], 'Mid-Atlantic': ['holmdel', 'vcp'], Southeast: ['franklin', 'holmdel'], South: ['holmdel', 'franklin'],
+  'Great Lakes': ['lavern', 'zimmer'], Midwest: ['zimmer', 'lavern'], 'South Central': ['lavern', 'mtsac'], Mountain: ['mtsac', 'balboa'], West: ['glendoveer', 'balboa', 'mtsac'],
+};
+// programmes that live and train at altitude (roughly 4,300 ft and up)
+const ALTITUDE = ['NAU', 'AFA', 'WYO', 'COLO', 'UNM', 'CLST', 'BYU', 'UTAH', 'MTST', 'UNCO', 'USU', 'WEB'];
 
 function build(t, i) {
-  const [name, short, c1, c2, prestige, region] = t;
+  const [name, short, c1, c2, prM, prF, region, conf] = t;
+  const prestige = Math.max(prM, prF);
   const rng = new RNG(hashStr('programme:' + short));
   const philKeys = Object.keys(PHILOSOPHY);
   // the very best programmes lean to volume or balance; small ones are more varied
@@ -54,8 +85,8 @@ function build(t, i) {
   const homes = HOME_COURSES[region] || ['franklin'];
   const facilities = clamp(Math.round((prestige - 58) / 13 + rng.range(-0.6, 0.6)), 1, 3);
   return {
-    id: 'c' + short, name, short, colors: [c1, c2], prestige, region,
-    conf: CONF_OF[short] || 'seaboard', coach, phil,
+    id: 'c' + short, name, short, colors: [c1, c2], prestige, pr: { M: prM, F: prF }, region,
+    conf, coach, phil,
     culture: rng.pick(Object.keys(CULTURE)), facilities, altitude: ALTITUDE.includes(short),
     home: homes[i % homes.length],
   };
@@ -63,19 +94,70 @@ function build(t, i) {
 
 export const PROGRAMS = COLLEGES.map(build);
 const BY_ID = Object.fromEntries(PROGRAMS.map((p) => [p.id, p]));
-export const programById = (id) => BY_ID[id] || null;
+
+// The fictional schools of earlier versions, mapped to a real programme like them,
+// so old saves still load.
+export const LEGACY_IDS = {
+  cCSU: 'cORE', cBRU: 'cWIS', cPTU: 'cSTAN', cMAU: 'cNAU', cBGA: 'cLOU', cAVU: 'cUNC', cGLU: 'cMICH', cOCU: 'cHARV',
+  cSCU: 'cPROV', cRGU: 'cUTEP', cTWU: 'cDUKE', cHPU: 'cWICH', cWSU: 'cBYU', cOZK: 'cARK', cICU: 'cYALE', cSND: 'cGONZ',
+  cCBU: 'cASU', cLST: 'cMINN', cSHN: 'cUVA', cBSU: 'cUCON', cFRU: 'cCOLO', cCMB: 'cTENN', cDRF: 'cIOWA', cPAL: 'cWAST',
+};
+export const programById = (id) => BY_ID[id] || BY_ID[LEGACY_IDS[id]] || null;
+export const currentId = (id) => (BY_ID[id] ? id : LEGACY_IDS[id] || id);
 export const conferenceOf = (p) => CONFERENCES[p.conf];
-export const confMembers = (p) => conferenceOf(p).members.map((s) => 'c' + s);
+
+// Prestige for the men's or the women's team (0: the school has no team of that sex).
+export const prestigeOf = (p, sex) => (sex ? p.pr[sex] : p.prestige) || 0;
+export const hasTeam = (p, sex) => !sex || prestigeOf(p, sex) > 0;
+export const programsFor = (sex) => PROGRAMS.filter((p) => hasTeam(p, sex));
+export const confMembers = (p, sex) => conferenceOf(p).members.map((s) => BY_ID['c' + s]).filter((q) => q && hasTeam(q, sex)).map((q) => q.id);
+// A regional field: the region's programmes first, then its neighbours'.
+export function regionPrefer(region, sex) {
+  const ids = (rs) => programsFor(sex).filter((p) => rs.includes(p.region)).map((p) => p.id);
+  return { prefer: ids([region]), near: ids(NEAR[region] || []) };
+}
 
 // the object a race and the UI use for a team
-export function programTeam(p) {
-  return { id: p.id, name: p.name, short: p.short, colors: [...p.colors], prestige: p.prestige, region: p.region, conf: p.conf };
+export function programTeam(p, sex) {
+  return { id: p.id, name: p.name, short: p.short, colors: [...p.colors], prestige: prestigeOf(p, sex) || p.prestige, region: p.region, conf: p.conf };
 }
 
 export function distanceFromHome(homeRegion, p) {
-  if (homeRegion === p.region) return { k: 'close', label: 'Close to home', morale: 0.004 };
-  if ((NEAR[homeRegion] || []).includes(p.region)) return { k: 'drive', label: "A day's drive", morale: 0 };
+  const h = HS_NEAR[homeRegion];
+  if (isLocal(homeRegion, p.region)) return { k: 'close', label: 'Close to home', morale: 0.004 };
+  if (h && h.drive.includes(p.region)) return { k: 'drive', label: "A day's drive", morale: 0 };
   return { k: 'far', label: 'Across the country', morale: -0.004 };
+}
+
+// Bring a career save's programme ids up to date (the fictional schools of earlier
+// versions become the real programmes in LEGACY_IDS). Returns true if anything changed.
+export function upgradeCareerIds(c) {
+  let changed = false;
+  const m = (id) => { const n = currentId(id); if (n !== id) changed = true; return n; };
+  const r = c.recruit;
+  if (r && typeof r === 'object') {
+    for (const k of ['interest', 'offers', 'visits', 'letters']) {
+      if (!r[k] || typeof r[k] !== 'object') continue;
+      const out = {};
+      for (const [id, v] of Object.entries(r[k])) { const n = m(id); if (!(n in out) || (k === 'interest' && v > out[n])) out[n] = v; }
+      r[k] = out;
+    }
+    if (r.committed) r.committed = m(r.committed);
+    if (r.signed) r.signed = m(r.signed);
+    if (Array.isArray(r.inbox)) for (const e of r.inbox) if (e && e.pid) e.pid = m(e.pid);
+  }
+  for (const rv of Array.isArray(c.rivals) ? c.rivals : []) {
+    if (rv?.commit) rv.commit = m(rv.commit);
+    if (rv?.team && LEGACY_IDS[rv.team.id]) { rv.team = programTeam(BY_ID[LEGACY_IDS[rv.team.id]], c.sex); changed = true; }
+  }
+  if (c.prog && LEGACY_IDS[c.prog]) {
+    const p = BY_ID[LEGACY_IDS[c.prog]];
+    c.prog = p.id;
+    c.team = { ...programTeam(p, c.sex), kitStyle: c.team?.kitStyle || 'stripe' };
+    changed = true;
+  }
+  if (c.col && (!c.col.str || Object.keys(c.col.str).some((id) => !BY_ID[id]))) { c.col = null; changed = true; }
+  return changed;
 }
 
 // risk and gain modifiers for training under this programme
@@ -98,14 +180,16 @@ export function coachPlan(p, sex, e, nextChamp) {
   return { focus, miles };
 }
 
-const SCHOL = { full: 'Full scholarship', partial: 'Partial scholarship', none: 'No scholarship' };
+const SCHOL = { full: 'Full scholarship', partial: 'Partial scholarship', none: 'No scholarship', need: 'Need-based aid (Ivy League: no athletic scholarships)' };
 export const scholLabel = (k) => SCHOL[k] || SCHOL.none;
+// What a programme can actually offer: Ivy League schools give no athletic scholarships
+export const scholFor = (p, k) => (p && p.conf === 'ivy' ? 'need' : k);
 
 // A programme's roster as it would be in a given season. Deterministic, so the
 // roster you saw on your visit is the one you join.
 export function programRoster(seed, p, sex, season, n = 13) {
   const rng = new RNG((seed ^ hashStr(p.id + ':' + season)) >>> 0);
-  const base = programLevel(p);
+  const base = programLevel(p, sex);
   const out = [];
   for (let i = 0; i < n; i++) {
     const yr = (i % 4) + 1;
@@ -118,13 +202,13 @@ export function programRoster(seed, p, sex, season, n = 13) {
   return out;
 }
 
-export const programLevel = (p) => BASE_LEVEL.college - 1 + (p.prestige - 75) * 0.25;
+export const programLevel = (p, sex) => BASE_LEVEL.college - 1 + (prestigeOf(p, sex) - 75) * 0.25;
 
 // incoming freshmen for a programme, after its seniors graduate
 export function programFreshmen(rng, p, sex, n) {
   const out = [];
   for (let i = 0; i < n; i++) {
-    const m = makeAthlete(rng, { sex, level: programLevel(p) - 3.6 + rng.normal(0, 2.6), age: 18 });
+    const m = makeAthlete(rng, { sex, level: programLevel(p, sex) - 3.6 + rng.normal(0, 2.6), age: 18 });
     m.yr = 1;
     ensureTrainingState(m, 'college');
     out.push(m);
@@ -140,10 +224,11 @@ export function projectedSpot(ath, roster) {
 
 // Season strength for every programme (fixed for the season, so results line up
 // with the poll) and the national poll built from it.
-export function seasonStrengths(seed, season) {
-  const rng = new RNG((seed + season * 313) >>> 0);
+// (The men's and the women's poll are separate; with no sex, every programme is ranked on its best team.)
+export function seasonStrengths(seed, season, sex) {
+  const rng = new RNG((seed + season * 313 + (sex === 'F' ? 7919 : 0)) >>> 0);
   const out = {};
-  for (const p of PROGRAMS) out[p.id] = (p.prestige - 75) * 0.25 + rng.normal(0, 1.6);
+  for (const p of programsFor(sex)) out[p.id] = (prestigeOf(p, sex) - 75) * 0.25 + rng.normal(0, 1);
   return out;
 }
 

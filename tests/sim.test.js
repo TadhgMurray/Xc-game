@@ -30,8 +30,11 @@ test('every course runs to completion for its divisions', () => {
 });
 
 test('winning times are in a believable range', () => {
+  // Van Cortlandt high school races are 2.5 miles (Manhattan Invitational winners run 12:10-13:00)
   const hs = race('vcp', 'hsB', 3).results()[0].r.time;
-  assert.ok(hs > 14 * 60 && hs < 17.5 * 60, `HS 5K at VCP: ${hs}`);
+  assert.ok(hs > 11.5 * 60 && hs < 14 * 60, `HS 2.5 mi at VCP: ${hs}`);
+  const hs5 = race('lavern', 'hsB', 3).results()[0].r.time;
+  assert.ok(hs5 > 14.5 * 60 && hs5 < 17.5 * 60, `HS 5K at LaVern: ${hs5}`);
   const col = race('lavern', 'colM', 4).results()[0].r.time;
   assert.ok(col > 22 * 60 && col < 25.5 * 60, `college 8K: ${col}`);
 });
@@ -109,5 +112,6 @@ test('manager: meet times and course bests are recorded', () => {
   assert.ok(Object.values(a.best || {}).every((t) => t > 0) && Object.keys(a.best || {}).length === 1);
 });
 
-// career mode: recruiting, college seasons, transfers and old saves
+// career mode: recruiting, college seasons, transfers and old saves; then the track season
 await import('./career.test.js');
+await import('./track.test.js');

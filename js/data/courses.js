@@ -11,6 +11,7 @@ export const TERRAIN = {
   paved: { label: 'Paved', cost: 0.97, mudBase: 0.0 },
   gravel: { label: 'Gravel', cost: 1.0, mudBase: 0.1 },
   sand: { label: 'Sand', cost: 1.1, mudBase: 0.0 },
+  track: { label: 'Track', cost: 1.05, mudBase: 0.0, track: true }, // calibrated to real winning times (see README)
 };
 
 // s: [start, end, name, terrain, width(m)]
@@ -19,7 +20,7 @@ export const COURSES = [
     id: 'vcp', name: 'Van Cortlandt Park', place: 'The Bronx, New York', country: 'USA', region: 'Northeast',
     blurb: 'The oldest cross country course in America. A mile of open Flats, then the Cow Path, the bridge over the parkway and the Back Hills, where Cemetery Hill waits.',
     meets: 'Manhattan Invitational · NYC city championships · Ivy League heps',
-    lap: 5000, mud: 0.25, temp: 12, weather: 'clear',
+    lap: 5000, dist: { hs: 4023 }, mud: 0.25, temp: 12, weather: 'clear', // high school races here are 2.5 miles
     elev: [[0, 10], [121, 12], [202, 13], [242, 13], [363, 10], [423, 9], [464, 9], [585, 9], [625, 8], [665, 8], [706, 8], [806, 8], [907, 8], [988, 9], [1089, 10], [1169, 13], [1270, 16], [1391, 21], [1452, 20], [1593, 15], [1653, 15], [1694, 17], [1774, 24], [1835, 28], [1935, 36], [1996, 37], [2117, 35], [2258, 39], [2298, 41], [2379, 49], [2419, 52], [2480, 53], [2601, 57], [2661, 57], [2742, 59], [2843, 53], [2944, 47], [3044, 44], [3105, 38], [3266, 28], [3367, 31], [3448, 30], [3508, 31], [3609, 34], [3690, 32], [3770, 24], [3891, 23], [3972, 27], [4073, 38], [4194, 41], [4274, 37], [4355, 31], [4476, 18], [4536, 11], [4577, 8], [4698, 7], [4738, 7], [4819, 8], [4919, 9], [5000, 10]],
     s: [[0, 830, 'The Flats', 'grass', 55], [830, 1270, 'Cow Path', 'dirt', 4], [1270, 1390, 'The Bridge', 'paved', 3.5], [1390, 2460, 'Back Hills', 'woods', 4], [2460, 3870, 'Back Hills descent', 'woods', 4], [3870, 4000, 'The Bridge', 'paved', 3.5], [4000, 4360, 'Cemetery Hill', 'woods', 3.5], [4360, 4590, 'Down to the Flats', 'dirt', 4.5], [4590, 5000, 'The Flats', 'grass', 30]],
     features: [{ at: 1330, type: 'bridge', len: 70 }, { at: 3935, type: 'bridge', len: 70 }],
@@ -83,7 +84,7 @@ export const COURSES = [
     id: 'glendoveer', name: 'Glendoveer', place: 'Portland, Oregon', country: 'USA', region: 'Northwest',
     blurb: 'Gently rolling on paper, savage in December. Rain, standing water, bogs churned to soup and hay bales to hurdle under the Douglas firs.',
     meets: 'National high school team championships · Northwest regionals',
-    lap: 5000, mud: 0.9, temp: 6, weather: 'rain',
+    lap: 5000, mud: 0.75, temp: 6, weather: 'rain',
     elev: [[0, 99], [147, 99], [252, 94], [336, 92], [420, 92], [504, 95], [567, 96], [651, 95], [798, 92], [945, 93], [1071, 96], [1113, 96], [1197, 95], [1282, 94], [1345, 94], [1450, 98], [1513, 99], [1576, 101], [1660, 98], [1807, 99], [1933, 94], [2080, 89], [2122, 88], [2248, 87], [2332, 85], [2479, 84], [2521, 84], [2626, 85], [2689, 87], [2773, 86], [2815, 86], [2962, 85], [3046, 83], [3193, 81], [3361, 83], [3466, 91], [3613, 99], [3718, 102], [3803, 104], [3950, 104], [4076, 105], [4181, 103], [4286, 103], [4349, 102], [4475, 103], [4538, 103], [4685, 105], [4769, 105], [4874, 104], [4916, 103], [4958, 100], [5000, 99]],
     s: [[0, 430, 'Start Straight', 'grass', 55], [430, 1560, 'Fairway Loop', 'grass', 10], [1560, 2300, 'Nature Trail', 'woods', 4], [2300, 3250, 'Under the Firs', 'woods', 4], [3250, 4610, 'East Woods', 'woods', 4], [4610, 5000, 'Finish Straight', 'mud', 20]],
     features: [{ at: 880, type: 'hay' }, { at: 1205, type: 'hay' }, { at: 4690, type: 'hay' }],
@@ -148,8 +149,8 @@ export const COURSES = [
     id: 'moesgaard', name: 'Moesgaard', place: 'Aarhus, Denmark', country: 'DEN', region: 'Europe',
     blurb: 'The 2019 world championships ran up and over the museum\'s grass roof, then down through forest mud and a deep pit by the coast.',
     meets: 'World Cross Country Championships 2019',
-    lap: 2000, mud: 0.8, temp: 7, weather: 'overcast',
-    elev: [[0, 40], [300, 42], [480, 56], [620, 66], [660, 66], [800, 44], [1200, 36], [1450, 34], [1700, 40], [2000, 40]],
+    lap: 2000, dist: { proM: 10240, proW: 10240 }, rough: 1.035, mud: 0.9, temp: 7, weather: 'overcast',
+    elev: [[0, 40], [200, 38], [300, 42], [480, 58], [620, 68], [660, 68], [800, 44], [950, 50], [1050, 40], [1200, 34], [1300, 41], [1380, 34], [1450, 32], [1600, 43], [1700, 45], [1850, 38], [2000, 40]],
     s: [[0, 300, 'Start Field', 'grass', 45], [300, 660, 'The Museum Roof', 'grass', 9], [660, 800, 'Off the Roof', 'grass', 8], [800, 1200, 'Forest Trail', 'woods', 5], [1200, 1450, 'The Mud Pit', 'mud', 7], [1450, 1700, 'Coastal Meadow', 'grass', 10], [1700, 2000, 'Finish Straight', 'grass', 16]],
     features: [{ at: 300, type: 'roof', len: 500 }, { at: 1320, type: 'water', len: 20 }],
     landmarks: [{ kind: 'house', at: [98, 42], base: 45, wall: '#e6dfd2', roof: '#3a3a3a' }],
@@ -182,7 +183,66 @@ export const COURSES = [
   },
 ];
 
-export const courseById = (id) => COURSES.find((c) => c.id === id);
+// ---- tracks ---------------------------------------------------------------
+// A standard 400 m outdoor track: two 84.39 m straights and two bends of 36.5 m radius
+// (lane 1 measured 0.3 m out), eight 1.22 m lanes. Runners go anticlockwise. Lap
+// position 0 is the finish line, at the end of the home straight, so a 1600 or 10,000
+// starts on the line, a 1500 starts 100 m round (the back straight) and a 5000 at the
+// 200 m start, as on a real track.
+function ovalMap() {
+  const st = 84.39, R = 36.8, pts = [];
+  const push = (x, y) => pts.push([x, y]);
+  // anticlockwise from the finish (the right end of the home straight), y up
+  for (let i = 0; i <= 12; i++) { const a = -Math.PI / 2 + (i / 12) * Math.PI; push(st / 2 + Math.cos(a) * R, R + Math.sin(a) * R); }
+  for (let i = 1; i < 6; i++) push(st / 2 - (i / 6) * st, 2 * R);
+  for (let i = 0; i <= 12; i++) { const a = Math.PI / 2 + (i / 12) * Math.PI; push(-st / 2 + Math.cos(a) * R, R + Math.sin(a) * R); }
+  for (let i = 1; i < 6; i++) push(-st / 2 + (i / 6) * st, 0);
+  // into map units (0-100, y down), centred
+  const k = 90 / (st + 2 * R);
+  return pts.map(([x, y]) => [+(50 + x * k).toFixed(2), +(50 + (R - y) * k).toFixed(2)]);
+}
+const OVAL = ovalMap();
+const trackSections = (lane) => [[0, 115.6, 'Turn one', 'track', lane], [115.6, 200, 'Back straight', 'track', lane], [200, 315.6, 'Turn two', 'track', lane], [315.6, 400, 'Home straight', 'track', lane]];
+
+// Track events: which distances each division races, and the track field size.
+export const TRACK_EVENTS = {
+  hs: [1600, 3200],
+  college: [1500, 5000, 10000],
+  pro: [1500, 5000, 10000],
+};
+export const eventName = (d) => ({ 1500: '1500 m', 1600: '1600 m', 3000: '3000 m', 3200: '3200 m', 5000: '5000 m', 10000: '10,000 m' }[d] || `${d} m`);
+
+export const TRACKS = [
+  {
+    id: 'hayward', name: 'Hayward Field', place: 'Eugene, Oregon', country: 'USA', region: 'Northwest', track: true, surface: '#a8452f',
+    blurb: 'TrackTown. The rebuilt stadium wraps the oval in a single sweep of stands, and the crowd knows a distance race when it sees one.',
+    meets: 'NCAA outdoor championships · US trials · Prefontaine Classic',
+    lap: 400, mud: 0, temp: 17, weather: 'clear',
+    elev: [[0, 130], [400, 130]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
+    stands: [[315.6, 400, 30, 22], [115.6, 200, 22, 16], [0, 115.6, 18, 12], [200, 315.6, 18, 12]],
+    theme: { sky: ['#8fb1cf', '#e3e6df'], sun: [0.35, 0.3, '#fff3d6'], backdrop: 'stadium', back: '#8e9a8a', trees: 'conifer', grass: '#4f8a3c', rough: '#4a7f37', dirt: '#6d5846', crowd: 2.2 },
+  },
+  {
+    id: 'drake', name: 'Drake Stadium', place: 'Des Moines, Iowa', country: 'USA', region: 'Midwest', track: true, surface: '#2f5c9e',
+    blurb: 'The blue oval. The Drake Relays have run here since 1910, and the wind off the plains has an opinion on every lap.',
+    meets: 'Drake Relays · NCAA and US championships',
+    lap: 400, mud: 0, temp: 14, weather: 'overcast',
+    elev: [[0, 250], [400, 250]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
+    stands: [[315.6, 400, 24, 16], [115.6, 200, 24, 16]],
+    theme: { sky: ['#9aa6b2', '#d9d8d0'], sun: [0.6, 0.3, '#ece6d6'], backdrop: 'stadium', back: '#9aa394', trees: 'poplar', grass: '#5d8a3e', rough: '#557f38', dirt: '#6d5846', crowd: 1.6 },
+  },
+  {
+    id: 'hilmer', name: 'Hilmer Lodge Stadium', place: 'Walnut, California', country: 'USA', region: 'West', track: true, surface: '#b5523b',
+    blurb: 'Mt. SAC\'s stadium under the brown hills: the Relays bring fast heats, warm evenings and a crowd up on the bank.',
+    meets: 'Mt. SAC Relays · CIF Southern Section finals',
+    lap: 400, mud: 0, temp: 22, weather: 'clear',
+    elev: [[0, 205], [400, 205]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
+    stands: [[315.6, 400, 20, 14]],
+    theme: { sky: ['#8fb7d9', '#f0e6cf'], sun: [0.3, 0.35, '#fff0c8'], backdrop: 'rolling', back: '#b7a77a', trees: 'eucalyptus', grass: '#6b8a3e', rough: '#8f8550', dirt: '#8b6b44', crowd: 1.4, heat: true },
+  },
+];
+
+export const courseById = (id) => COURSES.find((c) => c.id === id) || TRACKS.find((c) => c.id === id);
 
 export const DIVISIONS = {
   hsB: { label: 'High school boys', short: 'HS Boys', sex: 'M', dist: 5000, tier: 'hs', key: 'hs' },

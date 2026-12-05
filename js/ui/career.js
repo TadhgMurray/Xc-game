@@ -2,12 +2,13 @@
 
 import { $, $$, esc, clamp, fmtTime, ordinal, RNG } from '../util.js';
 import { ATTRS, TACTICS, ovr, fullName, shortName } from '../sim/athlete.js';
-import { courseById, DIVISIONS, raceDistance } from '../data/courses.js';
+import { courseById, DIVISIONS, raceDistance, eventName } from '../data/courses.js';
 import { HS_TEAMS } from '../data/names.js';
 import { FOCUS, MILES, injuryRisk, freshness, formLabel } from '../game/training.js';
 import { REGIONS } from '../game/schedule.js';
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
+import * as T from '../game/track.js';
 import { programById, conferenceOf, PHILOSOPHY, CULTURE, trainingMods, scholLabel } from '../game/programs.js';
 import { recruitingBoard, offseasonScreen, inboxHtml } from './recruiting.js';
 import { runRace } from './raceScreen.js';
@@ -156,12 +157,16 @@ export function hub(app, c, flash) {
   const onPlan = cp && cp.focus === c.plan.focus && Math.abs(cp.miles - c.plan.miles) <= 5;
   const prs = Object.entries(c.prs).map(([k, v]) => { const [cid, d] = k.split(':'); return { c: courseById(cid), d: +d, ...v }; }).sort((x, y) => x.d - y.d || x.time - y.time);
   const nextMeet = c.sched.slice(c.wi + 1).find((x) => x.type === 'meet' && !K.meetSkipped(c, x));
+  const trk = T.inTrack(c);
+  const ten = trk && raceWeek ? T.trackEntry(c, meet, { injured: a.injury > 0 }) : null;
+  const going = T.meetInProgress(c, meet);
+  const tRuns = going ? T.nextEvent(c, meet) != null : ten?.runs;
   app.page(`
     <div class="band"><div class="band-in" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end">
       <div>
         <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">${esc(K.classLabel(c))}</span><span style="opacity:.85">${esc(c.team.name)} · ${esc(DIVISIONS[divKey].label)}${prog ? ` · ${esc(conferenceOf(prog).name)}` : ''}</span></div>
         <h2>${esc(fullName(a))}</h2>
-        <p class="lead">Season ${c.season} · Week ${e.week} of ${c.sched[c.sched.length - 1].week} · Age ${a.age} · Flat 5K in about ${fmtTime(K.flat5k(a), 0)}</p>
+        <p class="lead">Season ${c.season}${trk ? ' · Track' : ''} · Week ${e.week} of ${c.sched[c.sched.length - 1].week} · Age ${a.age} · Flat 5K in about ${fmtTime(K.flat5k(a), 0)}</p>
       </div>
       <div class="ovr" style="background:#fff;color:var(--ink);width:84px;height:84px;font-size:46px">${ovr(roundA(a))}<small style="color:var(--mute)">OVR</small></div>
     </div></div>
@@ -170,10 +175,11 @@ export function hub(app, c, flash) {
         ${flash ? `<div class="panel" id="flash" style="border-color:var(--ink);scroll-margin-top:12px"><h3>${esc(flash.title)}</h3><div class="log">${flash.lines.map((l) => `<p class="${l.k || ''}">${esc(l.t)}</p>`).join('')}</div></div>` : ''}
         <div class="week-card">
           <div class="when">Week ${e.week}${raceWeek ? ' · race week' : ''}</div>
-          ${raceWeek ? `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)} · ${meet.nTeams} teams · ${course.temp}°C, ${course.weather}${meet.champ ? ' · <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? ` · <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''}</p>`
-      : skipped ? `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0" class="muted">${c.tier === 'college' ? 'Neither you nor the team qualified. A quiet week of training while others race.' : 'You did not qualify. A quiet week of training while others race.'}</p>`
-        : `<h3>Training week</h3><p style="margin:4px 0 0" class="muted">${nextMeetLine(c)}</p>`}
-          ${sq ? selectionLine(c, sq, meet) : ''}
+          ${trk && raceWeek ? trackMeetHead(c, meet, ten, going)
+      : raceWeek ? `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)} · ${meet.nTeams} teams · ${course.temp}°C, ${course.weather}${meet.champ ? ' · <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? ` · <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''}</p>`
+      : skipped ? `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0" class="muted">${trk ? 'You did not qualify in your events. A quiet week of training while others race.' : c.tier === 'college' ? 'Neither you nor the team qualified. A quiet week of training while others race.' : 'You did not qualify. A quiet week of training while others race.'}</p>`
+        : `<h3>${trk && c.wi < 2 ? 'Winter training' : 'Training week'}</h3><p style="margin:4px 0 0" class="muted">${nextMeetLine(c)}</p>`}
+          ${sq && !trk ? selectionLine(c, sq, meet) : ''}
           <div class="meters">
             ${meter('Fitness', a.fitness, 1.1)}
             ${meter('Fatigue', a.fatigue, 1.4, a.fatigue > 0.9)}
@@ -191,7 +197,8 @@ export function hub(app, c, flash) {
             <div class="muted" style="font-size:14px" id="risk">${riskLine(risk)}</div>
           </div>
           <div class="btn-row" style="margin-top:16px">
-            ${raceWeek && sq?.runs ? `<button class="btn go" data-act="race" style="font-size:20px">Race it</button><button class="btn" data-act="sim">Simulate the race</button>`
+            ${trk && raceWeek ? (tRuns ? `<button class="btn go" data-act="t-race" style="font-size:20px">${going ? `Race the ${esc(eventName(T.nextEvent(c, meet)))}` : 'Race it'}</button><button class="btn" data-act="t-sim">${(going ? 1 : ten.events.length) > 1 ? 'Simulate both races' : 'Simulate the race'}</button>` : `<button class="btn dark" data-act="t-rest">${a.injury ? 'Rest up (injured)' : 'Train through the meet'}</button>`)
+      : raceWeek && sq?.runs ? `<button class="btn go" data-act="race" style="font-size:20px">Race it</button><button class="btn" data-act="sim">Simulate the race</button>`
       : raceWeek ? `<button class="btn dark" data-act="sim">${a.injury ? 'Watch from the side (injured)' : 'Watch the team race'}</button>`
         : `<button class="btn dark" data-act="train" style="font-size:20px">Train this week</button>${nextMeet && nextMeet.week > e.week + 1 ? `<button class="btn" data-act="train-to">Train to week ${nextMeet.week}</button>` : ''}`}
           </div>
@@ -200,20 +207,22 @@ export function hub(app, c, flash) {
       </div>
       <div style="display:grid;gap:22px;align-content:start">
         ${formChart(c)}
+        ${trk ? eventsPanel(c) : ''}
         ${c.tier === 'hs' ? recruitPanel(c) : ''}
         ${prog ? programPanel(c, prog) : ''}
         <div class="panel"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h3>Ratings</h3><span class="stars" title="Potential">${stars(potStars(a))}</span></div>
           <div class="ratings">${ATTRS.map((x) => `<div class="rating" title="${esc(x.tip)}"><span>${x.label}</span><span class="bar"><i style="width:${r(x.k)}%"></i></span><span class="v">${r(x.k)}</span></div>`).join('')}</div>
           <p class="muted" style="font-size:14px;margin:10px 0 0">Racing style: ${TACTICS[a.tactic].label} · <button class="btn small ghost" data-act="tactic" style="min-height:30px;padding:2px 10px">Change</button></p></div>
-        <div class="panel"><h3>Schedule</h3><ul class="sched">${c.sched.filter((x) => x.type === 'meet').map((x) => {
+        ${trk ? trackSchedPanel(c, e) : `<div class="panel"><h3>Schedule</h3><ul class="sched">${c.sched.filter((x) => x.type === 'meet').map((x) => {
       const res = c.results[c.season + ':' + x.meet.key];
       const sk = K.meetSkipped(c, x) && x.week <= e.week;
       return `<li class="${x.week === e.week ? 'now' : x.week < e.week ? 'done' : ''}"><span class="wk">W${x.week}</span><span class="t">${esc(x.meet.name)}<small>${esc(courseById(x.meet.course).name)}${x.meet.needs ? ' · qualifier needed' : ''}</small></span><span class="rs">${res ? (res.place ? ordinal(res.place) + ' · ' + fmtTime(res.time, 0) : WHY_SHORT[res.why] || 'DNS') : sk ? 'DNQ' : ''}</span></li>`;
-    }).join('')}</ul></div>
-        ${prog ? pollPanel(c) : ''}
+    }).join('')}</ul></div>`}
+        ${prog && !trk ? pollPanel(c) : ''}
         <div class="panel"><h3>Rivals</h3>${c.rivals.length ? '' : '<p class="muted">No rivals on file.</p>'}${c.rivals.map((rv) => { const h = c.h2h[rv.ath.id] || { w: 0, l: 0 }; const com = c.tier === 'hs' && rv.commit ? programById(rv.commit) : null; return `<div style="display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)"><span class="swatch" style="height:28px;width:8px;background:${rv.team.colors[0]}"></span><span><b>${esc(fullName(rv.ath))}</b><br><span class="muted" style="font-size:14px">${esc(rv.team.name)}${com ? ` · committed to ${esc(com.name)}` : ''}</span></span><span class="tag">${ovr(roundA(rv.ath))} OVR</span><span class="num" style="font:700 18px var(--cond)">${h.w}–${h.l}</span></div>`; }).join('')}</div>
+        ${trackRecordsPanel(c)}
         <div class="panel"><h3>Course records</h3>${prs.length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>Course</th><th class="r">Dist</th><th class="r">Best</th></tr></thead><tbody>${prs.map((p) => `<tr><td>${esc(p.c.name)}</td><td class="r">${(p.d / 1000).toFixed(p.d % 1000 ? 2 : 0)}K</td><td class="r"><b>${fmtTime(p.time)}</b></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No races yet.</p>'}</div>
-        <div class="panel"><h3>Trophy case</h3>${c.trophies.length ? `<div class="chips">${c.trophies.map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place === 3 ? 'b' : ''}"><i></i>${esc(t.label)} · S${t.s}</span>`).join('')}</div>` : '<p class="muted">Empty, for now.</p>'}</div>
+        <div class="panel"><h3>Trophy case</h3>${c.trophies.length ? `<div class="chips">${c.trophies.map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place >= 3 ? 'b' : ''}"><i></i>${esc(t.label)} · S${t.s}</span>`).join('')}</div>` : '<p class="muted">Empty, for now.</p>'}</div>
         <div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button></div>
       </div>
     </div></div>`, 'career-hub');
@@ -233,6 +242,17 @@ export function hub(app, c, flash) {
     if (b.dataset.focus) { c.plan.focus = b.dataset.focus; K.saveCareer(c); return hub(app, c); }
     const act = b.dataset.act;
     if (act === 'recruit') return recruitingBoard(app, c, { back: () => hub(app, c) });
+    if (act === 't-race' || act === 't-sim') return trackMeet(app, c, meet, act === 't-race');
+    if (act === 't-rest') {
+      const rep = K.advanceWeek(c);
+      T.beginMeet(c, meet);
+      const out = T.finishTrackMeet(c, meet);
+      const st = K.nextWeek(c); K.saveCareer(c);
+      const lines = [...out.lines.map((t) => ({ t })), ...gainLines(rep), ...newsLines(c.news)];
+      if (st === 'season-end') return seasonEnd(app, c, { title: meet.name, lines });
+      return hub(app, c, { title: meet.name, lines });
+    }
+    if (act === 't-events') return eventPicker(app, c, { modal: true, onDone: () => hub(app, c) });
     if (act === 'coach') { c.plan.focus = cp.focus; c.plan.miles = clamp(cp.miles, M.min, M.max); K.saveCareer(c); return hub(app, c); }
     if (act === 'redshirt' || act === 'unredshirt') {
       if (act === 'unredshirt') { K.redshirt(c, false); return hub(app, c); }
@@ -297,6 +317,7 @@ const sgn = (f) => (Math.abs(f) < 0.0005 ? '±' : f > 0 ? '+' : '−') + Math.ab
 const newsLines = (news) => (news || []).map((t) => ({ t, k: /offered|committed|qualif/i.test(t) ? 'good' : '' }));
 
 function meetDist(c, meet) {
+  if (meet.track) return T.nextEvent(c, meet) ?? T.ensureTrack(c).events[0];
   const divKey = K.divFor(c.tier, c.sex);
   return meet.champDist && c.sex === 'M' ? 10000 : raceDistance(courseById(meet.course), divKey);
 }
@@ -316,7 +337,7 @@ function formGuide(c, e, raceWeek) {
   return `<div class="formbox ${pf.tone}">
     <div class="fb-num"><span class="label">${raceWeek ? 'Race-day form' : 'Form right now'}</span><b class="num">${sgn(pf.f)}</b><span class="tag ${tone}">${pf.label}</span></div>
     <div class="fb-txt">
-      <p>${raceWeek ? `Worth about <b>${Math.abs(sec)} s</b> ${sec >= 0 ? 'in your favour' : 'against you'} over ${d / 1000}K. ` : ''}After this week's training: fitness <b>${pct(pf.fit, 1.1)}</b>, fatigue <b>${pct(pf.fat, 1.4)}</b>.</p>
+      <p>${raceWeek ? `Worth about <b>${Math.abs(sec)} s</b> ${sec >= 0 ? 'in your favour' : 'against you'} over ${e.meet.track ? `the ${esc(eventName(d))}` : `${d / 1000}K`}. ` : ''}After this week's training: fitness <b>${pct(pf.fit, 1.1)}</b>, fatigue <b>${pct(pf.fat, 1.4)}</b>.</p>
       ${last ? `<p class="muted">At the ${esc(last.meet)} (S${last.s} W${last.w}) you raced at ${sgn(last.f)}: fitness ${pct(last.fit, 1.1)} → ${pct(pf.fit, 1.1)}, fatigue ${pct(last.fat, 1.4)} → ${pct(pf.fat, 1.4)}.</p>` : ''}
       <p class="muted">${tip}</p>
     </div>
@@ -329,7 +350,7 @@ function formChart(c) {
   if (h.length < 2) return `<div class="panel"><h3>Form</h3><p class="muted">Train a couple of weeks to see your fitness and fatigue trend here.</p></div>`;
   const W = 320, H = 96, n = h.length, x = (i) => 6 + (i * (W - 12)) / (n - 1), y = (v) => H - 8 - clamp(v, 0, 1) * (H - 16);
   const line = (k, max) => h.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[k] / max).toFixed(1)}`).join('');
-  const races = h.map((p, i) => ({ i, r: c.history.find((q) => q.s === p.s && q.week === p.w && q.place) })).filter((q) => q.r);
+  const races = h.map((p, i) => ({ i, r: c.history.find((q) => q.s === p.s && q.week === p.w && !!q.track === !!p.t && q.place) })).filter((q) => q.r);
   const last = h[n - 1], first = h[0];
   return `<div class="panel"><div class="fc-h"><h3>Form</h3><span class="legend"><i class="lf"></i>Fitness <i class="lg"></i>Fatigue <i class="lr"></i>Race</span></div>
     <svg class="formchart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Fitness and fatigue over the last ${n} weeks">
@@ -376,6 +397,7 @@ function programPanel(c, p) {
   return `<div class="panel"><div class="fc-h"><h3>${esc(p.name)}</h3><span class="tag">${ordinal(K.pollRank(c))} nationally</span></div>
     <p class="pmeta">Coach ${esc(p.coach)} · <b>${esc(ph.label)}</b> · ${esc(cu.label)} team · ${esc(scholLabel(c.schol))}${c.transfers ? ` · transfer` : ''}</p>
     <p class="muted" style="font-size:14px;margin:4px 0 10px">${esc(ph.detail)}</p>
+    ${T.inTrack(c) ? '<p class="muted" style="font-size:14px;margin:0">Track season: everyone races their own events. The depth chart below is for cross country.</p>' : ''}
     <span class="label">Depth chart (ratings and current form)</span>
     <ol class="depth">${show.filter(Boolean).map((x) => { const i = rows.indexOf(x); return `<li class="${x.me ? 'me' : ''} ${i === 6 ? 'cut' : ''}"><span class="dn">${x.out || i + 1}</span><span class="nm">${esc(fullName(x.ath))}${x.me ? ' (you)' : ` <small class="muted">${['', 'Fr', 'So', 'Jr', 'Sr'][Math.min(4, x.ath.yr || 1)]}</small>`}</span><span class="fd ${formLabel(freshness(x.ath)).tone}" title="Form ${sgn(freshness(x.ath))}"></span><b>${ovr(x.ath.a)}</b></li>`; }).join('')}</ol>
     <p class="muted" style="font-size:13px;margin:6px 0 0">The line marks the travelling seven for varsity meets.</p>
@@ -396,7 +418,7 @@ const roundA = (ath) => Object.fromEntries(Object.entries(ath.a).map(([k, v]) =>
 function riskLine(r) { const lvl = r < 0.02 ? 'Low' : r < 0.06 ? 'Moderate' : r < 0.12 ? 'High' : 'Very high'; return `Injury risk this week: ${lvl} (${(r * 100).toFixed(1)}%). Jumping mileage fast or training tired raises it.`; }
 function nextMeetLine(c) {
   const nx = c.sched.slice(c.wi + 1).find((x) => x.type === 'meet' && !K.meetSkipped(c, x));
-  return nx ? `Next meet: ${nx.meet.name} at ${courseById(nx.meet.course).name}, week ${nx.week}.` : 'No more meets this season.';
+  return nx ? `Next meet: ${nx.meet.name} at ${nx.meet.track ? T.venueName(nx.meet) : courseById(nx.meet.course).name}, week ${nx.week}.` : 'No more meets this season.';
 }
 function gainLines(rep) {
   const lines = [];
@@ -410,16 +432,20 @@ function gainLines(rep) {
 // ---------------------------------------------------------------- season transitions
 function seasonEnd(app, c, flash) {
   const rows = K.seasonSummary(c);
+  const trk = T.inTrack(c), toTrack = T.canStartTrack(c);
+  const nextLabel = c.tier === 'hs' && c.year === 4 ? 'Signing day' : c.tier === 'college' && (c.colSeasons ?? 0) + (c.redshirt ? 0 : 1) >= 4 ? 'What comes next' : 'Into the off-season';
   app.page(`
-    <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">${esc(K.classLabel(c))}</span></div><h2>Season ${c.season} in the books</h2><p class="lead">${esc(c.team.name)} · ${esc(fullName(c.ath))}</p></div></div>
+    <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">${esc(K.classLabel(c))}</span></div><h2>${trk ? `Track season ${c.season} in the books` : toTrack ? 'Cross country season over' : `Season ${c.season} in the books`}</h2><p class="lead">${esc(c.team.name)} · ${esc(fullName(c.ath))}${toTrack ? ' · Next: a winter break, then the spring track season.' : ''}</p></div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:24px">
       ${flash ? `<div class="panel"><h3>${esc(flash.title)}</h3><div class="log">${flash.lines.map((l) => `<p class="${l.k || ''}">${esc(l.t)}</p>`).join('')}</div></div>` : ''}
-      <div class="tbl-wrap"><table class="res"><thead><tr><th>Wk</th><th>Meet</th><th>Course</th><th class="r">Place</th><th class="r">Time</th><th class="r">Form</th><th class="r">Team</th></tr></thead><tbody>
+      ${trk ? trackTable(rows) : `<div class="tbl-wrap"><table class="res"><thead><tr><th>Wk</th><th>Meet</th><th>Course</th><th class="r">Place</th><th class="r">Time</th><th class="r">Form</th><th class="r">Team</th></tr></thead><tbody>
         ${rows.map((h) => `<tr><td>${h.week}</td><td>${esc(h.meet)}</td><td>${esc(courseById(h.course).name)}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : WHY_SHORT[h.why] || 'DNS'}</td><td class="r">${h.time ? fmtTime(h.time) : '—'}</td><td class="r">${h.form != null ? sgn(h.form) : '—'}</td><td class="r">${h.teamPlace ? ordinal(h.teamPlace) : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No races this season.</td></tr>'}
-      </tbody></table></div>
+      </tbody></table></div>`}
       <p>${seasonLine(c)}</p>
-      <div class="btn-row"><button class="btn go" id="s-next" style="font-size:20px">${c.tier === 'hs' && c.year === 4 ? 'Signing day' : c.tier === 'college' && (c.colSeasons ?? 0) + (c.redshirt ? 0 : 1) >= 4 ? 'What comes next' : 'Into the off-season'}</button></div>
+      ${trk ? trackRecordsPanel(c) : ''}
+      <div class="btn-row">${toTrack ? `<button class="btn go" id="s-track" style="font-size:20px">On to the track season</button><button class="btn" id="s-next">Skip track: ${esc(nextLabel.toLowerCase())}</button>` : `<button class="btn go" id="s-next" style="font-size:20px">${nextLabel}</button>`}</div>
     </div></div>`);
+  if (toTrack) $('#s-track').onclick = () => eventPicker(app, c, { onDone: () => hub(app, c, { title: 'The track season', lines: [{ t: `Winter break is over. ${T.ensureTrack(c).events.map(eventName).join(' and ')} it is.`, k: 'good' }, { t: 'Same weekly training as the autumn. Track sessions (race-pace reps, 200s, strides) build speed and kick.' }] }) });
   $('#s-next').onclick = () => {
     const before = roundA(c.ath);
     const st = K.endSeason(c);
@@ -437,7 +463,7 @@ function seasonLine(c) {
   const t = c.trophies.filter((x) => x.s === c.season);
   if (t.length) return `Silverware this season: ${t.map((x) => x.label).join('; ')}.`;
   const best = K.seasonSummary(c).filter((h) => h.place).sort((x, y) => x.place / x.of - y.place / y.of)[0];
-  return best ? `Best result: ${ordinal(best.place)} at the ${best.meet}.` : 'A season spent mostly on the sidelines.';
+  return best ? `Best result: ${ordinal(best.place)}${best.track ? ` in the ${eventName(best.event)}` : ''} at the ${best.meet}.` : 'A season spent mostly on the sidelines.';
 }
 
 function signingDay(app, c) {
@@ -463,11 +489,163 @@ function summary(app, c) {
   app.page(`
     <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">Career complete</span></div><h2>${esc(fullName(c.ath))}</h2><p class="lead">${c.season} seasons · ${h.length} races · ${wins} wins · ${titles.length} titles · peak ${peak} OVR</p></div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:24px">
-      <div class="chips">${c.trophies.map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place === 3 ? 'b' : ''}"><i></i>${esc(t.label)} · S${t.s}</span>`).join('') || '<span class="muted">No podiums at championships, but you ran every step.</span>'}</div>
-      <div class="tbl-wrap"><table class="res"><thead><tr><th>Season</th><th>Level</th><th>Meet</th><th class="r">Place</th><th class="r">Time</th></tr></thead><tbody>
-        ${c.history.map((x) => `<tr><td>${x.s}</td><td>${{ hs: 'High school', college: 'College', pro: 'Senior' }[x.tier]}</td><td>${esc(x.meet)}</td><td class="r">${x.place ? ordinal(x.place) + ' / ' + x.of : 'DNS'}</td><td class="r">${x.time ? fmtTime(x.time) : '—'}</td></tr>`).join('')}
+      <div class="chips">${c.trophies.map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place >= 3 ? 'b' : ''}"><i></i>${esc(t.label)} · S${t.s}</span>`).join('') || '<span class="muted">No podiums at championships, but you ran every step.</span>'}</div>
+      ${trackRecordsPanel(c, { all: true })}
+      <div class="tbl-wrap"><table class="res"><thead><tr><th>Season</th><th>Level</th><th>Meet</th><th>Race</th><th class="r">Place</th><th class="r">Time</th></tr></thead><tbody>
+        ${c.history.map((x) => `<tr><td>${x.s}</td><td>${{ hs: 'High school', college: 'College', pro: 'Senior' }[x.tier]}</td><td>${esc(x.meet)}</td><td>${x.track ? `${esc(eventName(x.event))} (track)` : x.dist ? `${(x.dist / 1000).toFixed(x.dist % 1000 ? 1 : 0)}K XC` : ''}</td><td class="r">${x.place ? ordinal(x.place) + ' / ' + x.of : 'DNS'}</td><td class="r">${x.time ? fmtTime(x.time, x.track ? 2 : 1) : '—'}</td></tr>`).join('')}
       </tbody></table></div>
       <div class="btn-row"><button class="btn go" data-x="new">Start a new career</button><button class="btn" data-x="menu">Menu</button></div>
     </div></div>`);
   $('#scr-page').onclick = (e) => { const x = e.target.closest('[data-x]')?.dataset.x; if (!x) return; K.deleteCareer(); if (x === 'new') create(app); else app.home(); };
+}
+
+// ---------------------------------------------------------------- the track season
+const markT = (t) => fmtTime(t, 2);
+const WHY_TRACK = { injured: 'Injured', redshirt: 'Redshirt', dnq: 'DNQ' };
+
+// the race-week heading on the hub: the meet, your events, where you are in a double
+function trackMeetHead(c, meet, en, going) {
+  const course = T.venueCourse(meet);
+  const done = going ? going.events.filter((ev) => going.done[ev]) : [];
+  const evs = going ? going.events : en.events;
+  const line = !evs.length ? (en.why === 'injured' ? 'Injured: you will miss this one.' : en.why === 'redshirt' ? 'Redshirt year: you sit out the championship meets.' : 'You did not qualify in your events for this meet.')
+    : going && done.length ? `${done.map((ev) => { const d = going.done[ev]; return `${eventName(ev)} done: ${d.place ? `${ordinal(d.place)} in ${markT(d.time)}` : 'DNS'}`; }).join('; ')}. Next: the ${eventName(T.nextEvent(c, meet))}.`
+      : evs.length > 1 ? `You're doubling: the ${evs.map(eventName).join(', then the ')}. The second race costs about 1%.` : `You race the ${eventName(evs[0])}${T.ensureTrack(c).events.length > 1 && !meet.double ? ' (no doubling at this meet)' : ''}.`;
+  return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)} · ${course.temp}°C, ${esc(course.weather)}${meet.champ ? ' · <span class="tag red">Championship</span>' : meet.big ? ' · <span class="tag">Invitational</span>' : ''}${meet.needs ? ' · <span class="tag">Qualifiers only</span>' : ''}</p>
+    <p class="selline ${evs.length ? '' : 'out'}">${esc(line)}</p>`;
+}
+
+function eventsPanel(c) {
+  const t = T.ensureTrack(c);
+  const st = T.listStatus(c);
+  return `<div class="panel"><div class="fc-h"><h3>Your events</h3><button class="btn small" data-act="t-events">Change</button></div>
+    <p style="margin:0">${t.events.map((ev, i) => `<b>${esc(eventName(ev))}</b>${i === 0 && t.events.length > 1 ? ' <span class="muted">(main event)</span>' : ''}`).join(' + ')}</p>
+    <p class="muted" style="font-size:14px;margin:6px 0 0">${t.events.length > 1 ? 'You double where the meet allows it, and run your main event where it does not.' : 'One event. Add a second to double at the meets that allow it.'}</p>
+    ${st.length ? `<span class="label" style="margin-top:10px">NCAA First Round list (${esc(T.ncaaRegion(c.team.region))})</span><ul class="sched">${st.map((x) => `<li><span class="wk">${esc(eventName(x.ev).replace(' m', ''))}</span><span class="t">${x.sb ? `SB ${markT(x.sb)}` : 'No mark yet'}<small>Standard ${markT(x.std)}</small></span><span class="rs">${x.on ? `<span class="tag green">~${ordinal(x.rank)}</span>` : x.sb ? (x.rank <= 150 ? `~${ordinal(x.rank)}` : 'Not close') : ''}</span></li>`).join('')}</ul><p class="muted" style="font-size:13px;margin:6px 0 0">The top 48 on the list (a season best under the standard) go to the First Round; the top 12 there make the final at Hayward.</p>` : ''}
+  </div>`;
+}
+
+function trackSchedPanel(c, e) {
+  return `<div class="panel"><h3>Track schedule</h3><ul class="sched">${c.sched.filter((x) => x.type === 'meet').map((x) => {
+    const res = c.results[c.season + ':' + x.meet.key];
+    const sk = K.meetSkipped(c, x) && x.week <= e.week;
+    const rs = res ? (res.events?.length ? res.events.map((r) => (r.place ? `${ordinal(r.place)} ${eventName(r.ev).replace(' m', '')}${r.pr ? ' PR' : ''}` : WHY_TRACK[res.why] || 'DNS')).join('<br>') : WHY_TRACK[res.why] || 'DNS') : sk ? 'DNQ' : '';
+    const q = x.meet.qualify ? T.eventsFor(c).filter((ev) => c.qual[x.meet.key + ':' + ev]).map((ev) => eventName(ev).replace(' m', '')) : [];
+    return `<li class="${x.week === e.week ? 'now' : x.week < e.week ? 'done' : ''}"><span class="wk">W${x.week}</span><span class="t">${esc(x.meet.name)}<small>${esc(T.venueName(x.meet))}${x.meet.needs ? ' · qualifiers' : ''}${x.meet.double ? ' · doubles' : ''}${q.length ? ` · <b>Q ${esc(q.join(', '))}</b>` : ''}</small></span><span class="rs">${rs}</span></li>`;
+  }).join('')}</ul></div>`;
+}
+
+// PRs and season bests by event, and the recent track races
+function trackRecordsPanel(c, { all = false } = {}) {
+  const rows = T.records(c);
+  const hist = T.trackHistory(c).filter((h) => h.place);
+  if (!rows.length && !hist.length) return '';
+  const lvl = { hs: 'HS', college: 'College', pro: 'Pro' };
+  return `<div class="panel"><h3>Track records</h3>
+    ${rows.length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>Event</th><th class="r">PR</th>${all ? '<th class="r">Races</th>' : '<th class="r">Season best</th>'}<th>Set at</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(eventName(r.ev))}</td><td class="r"><b>${r.pr ? markT(r.pr.time) : '—'}</b></td><td class="r">${all ? r.n : r.sb ? markT(r.sb) : '—'}</td><td>${r.pr ? `<small>${esc(r.pr.meet)}, ${lvl[r.pr.tier] || ''} S${r.pr.s}</small>` : '<small class="muted">no race yet</small>'}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${hist.length ? `<details class="roster-peek" ${all ? 'open' : ''}><summary>Track results (${hist.length})</summary><ul class="sched">${hist.slice(all ? 0 : -8).reverse().map((h) => `<li><span class="wk">S${h.s}</span><span class="t">${esc(h.meet)}<small>${esc(eventName(h.event))} · ${esc(h.venue || '')}</small></span><span class="rs">${ordinal(h.place)} · ${markT(h.time)}${h.pr ? ' <span class="tag green">PR</span>' : ''}</span></li>`).join('')}</ul></details>` : ''}
+  </div>`;
+}
+
+function trackTable(rows) {
+  return `<div class="tbl-wrap"><table class="res"><thead><tr><th>Wk</th><th>Meet</th><th>Event</th><th class="r">Place</th><th class="r">Time</th><th class="r">Form</th></tr></thead><tbody>
+    ${rows.map((h) => `<tr><td>${h.week}</td><td>${esc(h.meet)}<br><small class="muted">${esc(h.venue || '')}</small></td><td>${esc(eventName(h.event))}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : WHY_TRACK[h.why] || 'DNS'}</td><td class="r">${h.time ? `${markT(h.time)}${h.pr ? ' <span class="tag green">PR</span>' : h.sb ? ' <span class="tag">SB</span>' : ''}` : '—'}</td><td class="r">${h.form != null ? sgn(h.form) : '—'}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No races this season.</td></tr>'}
+  </tbody></table></div>`;
+}
+
+// Pick one event, or two to double. Before the season (a page) or during it (a modal).
+function eventPicker(app, c, { modal = false, onDone }) {
+  const t = T.ensureTrack(c);
+  const outlook = T.eventOutlook(c);
+  const best = outlook[0].ev;
+  let pick = t.chosen || modal ? [...t.events] : [best];
+  const stdName = { hs: 'state standard', college: 'NCAA First Round standard', pro: 'national-class mark' }[c.tier];
+  const body = () => `
+    <p>Pick your main event, and a second one if you want to double. ${c.tier === 'hs' ? 'High schoolers can double at most meets, but the big invitational and nationals are one event.' : c.tier === 'college' ? 'Doubles are allowed at the opener, conference and the NCAA rounds; the relays meets are one event.' : 'Pros run one event per meet.'}</p>
+    <div class="plan-grid">${outlook.map((o) => { const i = pick.indexOf(o.ev); return `<button class="plan ${i >= 0 ? 'on' : ''}" data-ev="${o.ev}"><b>${esc(eventName(o.ev))}${i === 0 ? ' · main' : i === 1 ? ' · double' : ''}</b><span>Time trial today: ${markT(o.t)}<br>${o.ratio <= 1 ? 'Under' : `${((o.ratio - 1) * 100).toFixed(1)}% off`} the ${stdName} (${markT(o.std)})${o.ev === best ? '<br><b style="font:inherit;color:var(--turf)">Coach\'s pick: your best event</b>' : ''}</span></button>`; }).join('')}</div>
+    <p class="muted" style="font-size:14px">Tap a chosen event to drop it; the first one you pick is your main event. Time trials are run alone on a calm day: races are faster, with a pack to sit in and race-day form.</p>`;
+  const done = () => { if (!modal) T.startTrack(c, pick); else { T.setEvents(c, pick); K.saveCareer(c); } onDone?.(); };
+  if (modal) {
+    const html = () => `<h3>Your events</h3>${body()}<div class="btn-row"><button class="btn go" data-ok="1">Save</button><button class="btn" data-no="1">Cancel</button></div>`;
+    const m = app.modal(html());
+    const render = () => { m.querySelector('.card').innerHTML = html(); };
+    m.onclick = (e) => {
+      const b = e.target.closest('button');
+      if (e.target === m || b?.dataset.no) { app.closeModal(); return; }
+      if (!b) return;
+      if (b.dataset.ok) { app.closeModal(); return done(); }
+      if (b.dataset.ev) { toggle(+b.dataset.ev); render(); }
+    };
+    return;
+  }
+  const page = () => {
+    app.page(`
+      <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">${esc(K.classLabel(c))}</span><span style="opacity:.85">${esc(fullName(c.ath))} · ${esc(c.team.name)}</span></div><h2>The track season</h2>
+        <p class="lead">A winter break, then the spring outdoor season: invitationals, the big relays meet, then the championship path${c.tier === 'hs' ? ': league, sectional, state and outdoor nationals at Hayward' : c.tier === 'college' ? ': conference, the NCAA First Round and the NCAA championships at Hayward' : ': Mt. SAC, Drake, the Prefontaine Classic and the US championships'}.</p></div></div>
+      <div class="page"><div class="page-in" style="display:grid;gap:18px">
+        ${body()}
+        <div class="btn-row"><button class="btn go" data-ok="1" style="font-size:20px">Start the track season</button></div>
+      </div></div>`, 'career-track');
+  };
+  const toggle = (ev) => {
+    const i = pick.indexOf(ev);
+    if (i >= 0) { if (pick.length > 1) pick.splice(i, 1); }
+    else if (pick.length < 2) pick.push(ev);
+    else pick = [pick[0], ev];
+  };
+  page();
+  $('#scr-page').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.ok) return done();
+    if (b.dataset.ev) { toggle(+b.dataset.ev); page(); }
+  };
+}
+
+// Race (or simulate) your events at a track meet, one after the other, then close it out.
+function trackMeet(app, c, meet, live) {
+  const lines = [];
+  if (!T.meetInProgress(c, meet)) { const rep = K.advanceWeek(c); T.beginMeet(c, meet); K.saveCareer(c); lines.push(...gainLines(rep)); }
+  const myTeam = () => (T.meetInProgress(c, meet)?.unattached ? 'open' : c.team.id);
+  const finish = () => {
+    const out = T.finishTrackMeet(c, meet);
+    lines.push(...out.lines.map((t) => ({ t, k: /through to|national team|First Round standard/.test(t) ? 'good' : /^No season best|Not enough/.test(t) ? 'bad' : '' })));
+    const st = K.nextWeek(c); K.saveCareer(c);
+    lines.push(...newsLines(c.news));
+    if (st === 'season-end') return seasonEnd(app, c, { title: meet.name, lines });
+    hub(app, c, { title: meet.name, lines });
+  };
+  const run = (live) => {
+    const ev = T.nextEvent(c, meet);
+    if (ev == null) return finish();
+    const cur = T.meetInProgress(c, meet);
+    const nx = cur.events[cur.events.indexOf(ev) + 1];
+    const race = T.buildTrackRace(c, meet, ev);
+    const label = nx ? `On to the ${eventName(nx)}` : 'Back to training';
+    const after = () => {
+      const out = T.recordTrackRace(c, race, meet, ev);
+      const P = race.runners.find((x) => x.ath.id === 'me');
+      if (P?.time) lines.push({ t: `${eventName(ev)}: ${ordinal(P.place)} of ${race.runners.length} in ${markT(P.time)}.`, k: P.place <= 3 || out.pr ? 'good' : '' });
+      lines.push(...out.lines.map((t) => ({ t, k: /^PR|^Season best|^You beat/.test(t) ? 'good' : /^Race-day form/.test(t) ? (out.form?.sec >= 0 ? 'good' : 'bad') : '' })));
+      if (T.nextEvent(c, meet) != null) return between();
+      finish();
+    };
+    if (live && race.player) runRace(app, { race, mode: 'player', myTeam: myTeam(), onDone: after, continueLabel: label, onQuit: () => { race.simulateToEnd(0.25); after(); } });
+    else {
+      if (race.player) race.player.ctrl.auto = true;
+      race.simulateToEnd(0.25);
+      showResults(app, race, { mode: 'player', myTeam: myTeam(), onContinue: after, continueLabel: label });
+    }
+  };
+  // between the two races of a double
+  const between = () => {
+    const ev = T.nextEvent(c, meet);
+    app.page(`
+      <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">${esc(meet.name)}</span></div><h2>Next: the ${esc(eventName(ev))}</h2><p class="lead">The second race of your double. Tired legs cost about 1%, so plan to be patient.</p></div></div>
+      <div class="page"><div class="page-in" style="display:grid;gap:18px">
+        <div class="panel"><h3>So far</h3><div class="log">${lines.map((l) => `<p class="${l.k || ''}">${esc(l.t)}</p>`).join('')}</div></div>
+        <div class="btn-row"><button class="btn go" data-x="race" style="font-size:20px">Race it</button><button class="btn" data-x="sim">Simulate it</button></div>
+      </div></div>`, 'career-double');
+    $('#scr-page').onclick = (e) => { const x = e.target.closest('[data-x]')?.dataset.x; if (x) run(x === 'race'); };
+  };
+  run(live);
 }
