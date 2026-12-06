@@ -140,3 +140,5 @@ await import('./coach.test.js');
 await import('./calibration.test.js');
 // venue names, the season's best result, landmark heights
 await import('./polish.test.js');
+// the cross country side view's scenery: sky, furniture and crowd placement
+await import('./sideScenery.test.js');

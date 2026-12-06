@@ -12,6 +12,7 @@ import { sideGround, sideItems, runnerShift, jumpPose, jumpLegs, splashFx } from
 import { placeLandmarks } from './landmarks.js';
 import { standAt, standKind, across, trackProps, makeStandTile, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
 import { ovalOf, bankLift, bendAmount } from '../data/oval.js';
+import { buildSide, drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, sideTreeList, sideCrowd, sideFurniture, sideCourseItems, sideNear } from './sideScenery.js';
 
 const TAU = Math.PI * 2;
 const H1 = (i, salt) => {
@@ -107,6 +108,7 @@ export class Scene {
       const pat = (kind, base, sd) => { const p = this.ctx.createPattern(groundTile(kind, base, sd), 'repeat'); return p; };
       if (!this.course.indoor) this.tex = { rough: pat('grass', theme.rough, 3), grass: pat('grass', theme.grass, 5), mud: pat('mud', theme.dirt, 7), dirt: pat('dirt', theme.dirt, 9) };
     }
+    buildSide(this); // cross country, side view: sky, tree lines, field, crowd, furniture (sideScenery.js)
     // vignette + grain
     const v = document.createElement('canvas'); v.width = Math.round(W * dpr / 2); v.height = Math.round(H * dpr / 2);
     const vc = v.getContext('2d');
@@ -623,6 +625,7 @@ export class Scene {
     this.drawGround(ctx, s0, s1);
     this.drawBackObjects(ctx, s0, s1);
     this.drawCourse(ctx, s0, s1);
+    if (this.side) sideShadows(this, ctx, s0, s1);
     this.drawWet(ctx, s0, s1);
     this.drawFeatures(ctx, s0, s1, 'back');
     this.drawRunners(ctx, s0, s1, dt);
@@ -664,9 +667,9 @@ export class Scene {
     g.addColorStop(0, rgba(sc, overcast ? 0.45 : 0.9)); g.addColorStop(0.15, rgba(sc, overcast ? 0.2 : 0.35)); g.addColorStop(1, rgba(sc, 0));
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     if (!overcast) { ctx.fillStyle = rgba('#fffdf4', 0.95); ctx.beginPath(); ctx.arc(sunX, sunY, H * 0.03, 0, TAU); ctx.fill(); }
-    const tw = this.cloudTile.width / this.dpr;
+    const clouds = this.side?.clouds || this.cloudTile, tw = clouds.width / this.dpr;
     const cxo = -((this.camS * this.ppm * 0.02 + this.time * 4) % tw);
-    for (let x = cxo - tw; x < W; x += tw) ctx.drawImage(this.cloudTile, x, 0, tw, this.cloudTile.height / this.dpr);
+    for (let x = cxo - tw; x < W; x += tw) ctx.drawImage(clouds, x, 0, tw, clouds.height / this.dpr);
     const lift = clamp((this.camElev - this.track.minE) * this.ppm * this.ex * 0.08, 0, (H - this.insetBottom) * 0.05);
     const bw = this.backTile.width / this.dpr, bh = this.backTile.height / this.dpr;
     if (this.course.track) {
@@ -714,11 +717,12 @@ export class Scene {
     const by = this.horizonY - bh + (H - this.insetBottom) * 0.06 + lift;
     for (let x = bxo - bw; x < W; x += bw) ctx.drawImage(this.backTile, x, by, bw, bh);
     this.drawLandmarks(ctx, this.horizonY + (H - this.insetBottom) * 0.06 + lift * 1.3 - (this.farTreeTile.height / this.dpr) * 0.45, false);
-    const fw = this.farTreeTile.width / this.dpr, fh = this.farTreeTile.height / this.dpr;
+    const farT = this.side?.far || this.farTreeTile, fw = farT.width / this.dpr, fh = farT.height / this.dpr;
     const fxo = -((this.camS * this.ppm * 0.22) % fw);
     this.farTreeBase = this.horizonY + (H - this.insetBottom) * 0.06 + lift * 1.3;
     this.topDepth = Math.max(10, (this.baseY - this.farTreeBase) / this.dpm);
-    for (let x = fxo - fw; x < W; x += fw) ctx.drawImage(this.farTreeTile, x, this.farTreeBase - fh, fw, fh);
+    for (let x = fxo - fw; x < W; x += fw) ctx.drawImage(farT, x, this.farTreeBase - fh, fw, fh);
+    if (this.side) drawSideMid(this, ctx); // a nearer tree line, then tents and buses at the field's edge
     this.drawLandmarks(ctx, this.farTreeBase, true);
   }
 
@@ -770,6 +774,7 @@ export class Scene {
       this.tex.rough.setTransform(new DOMMatrix().translate(-((this.camS * this.ppm) % 192), 0).scale(clamp(this.ppm / 24, 0.6, 1.4)));
       ctx.save(); ctx.clip(); ctx.globalAlpha = 1; ctx.fillStyle = this.tex.rough; ctx.fillRect(0, this.farTreeBase, W, H); ctx.restore();
     }
+    if (this.side) sideField(this, ctx, s0, s1); // patches, mown stripes, fallen leaves
     // distance haze that follows the land
     const hz = topDepth * this.dpm * 0.35;
     ctx.fillStyle = rgba(theme.sky[1], 0.32);
@@ -829,7 +834,8 @@ export class Scene {
     const items = [];
     const topDepth = this.topDepth;
     // trees
-    for (let m = Math.floor(s0 / 3) * 3 - 30; m < s1 + 10 && !this.course.track; m += 3) {
+    if (this.side) { items.push(...sideTreeList(this, s0, s1)); sideCrowd(this, s0, s1, items); sideFurniture(this, s0, s1, items); }
+    for (let m = Math.floor(s0 / 3) * 3 - 30; m < s1 + 10 && !this.course.track && !this.side; m += 3) {
       const sc = clamp(m, 0, D);
       const woods = this.inWoods(sc);
       const dens = woods ? 0.95 : th.trees === 'bare' || th.trees === 'poplar' ? 0.3 : 0.26;
@@ -848,7 +854,7 @@ export class Scene {
     }
     // spectators
     const crowd = th.crowd;
-    for (let m = Math.floor(s0) - 2; m < s1 + 2 && !this.course.track; m++) { // a track's crowd is in the stands
+    for (let m = Math.floor(s0) - 2; m < s1 + 2 && !this.course.track && !this.side; m++) { // a track's crowd is in the stands
       if (m < -30 || m > D + 40) continue;
       if (this.onBridge(m, 3)) continue; // the parkway is below
       const sc = clamp(m, 0, D);
@@ -863,8 +869,9 @@ export class Scene {
     items.sort((a, b) => b.d - a.d);
     for (const it of items) {
       const x = this.sx(it.s), y = this.ly(it.s, it.d), dsc = this.depthScale(this.vd(it.s, it.d));
-      if (it.type === 'tree') {
-        const spr = this.sprites[it.kind][it.v];
+      if (it.draw) { if (x > -this.W * 0.3 && x < this.W * 1.3) it.draw(this, ctx, x, y, dsc, it); }
+      else if (it.type === 'tree') {
+        const spr = it.spr || this.sprites[it.kind][it.v];
         const hpx = it.h * ppm * dsc, wpx = hpx * spr.width / spr.height;
         if (x + wpx < 0 || x - wpx > this.W) continue;
         ctx.fillStyle = 'rgba(20,25,15,0.12)';
@@ -878,7 +885,7 @@ export class Scene {
     this.drawTape(ctx, s0, s1, (s) => (this.onBridge(s, 2) ? null : tr.widthAt(clamp(s, 0, D))), true);
     for (const f of tr.features) if (f.type === 'bridge' && f.at + f.len / 2 > s0 && f.at - f.len / 2 < s1) this.drawRailing(ctx, f, (s) => tr.widthAt(clamp(s, 0, D)) + 0.15, 0);
     // km markers
-    for (let k = 1000; k < D && !this.course.track; k += 1000) {
+    for (let k = 1000; k < D && !this.course.track && !this.side; k += 1000) {
       if (k < s0 - 5 || k > s1 + 5) continue;
       const w = tr.widthAt(k); const x = this.sx(k), y = this.ly(k, w + 0.4), sc = this.depthScale(this.vd(k, w)) * ppm;
       ctx.fillStyle = '#d8d4c8'; ctx.fillRect(x - 0.04 * sc, y - 1.5 * sc, 0.08 * sc, 1.5 * sc);
@@ -1019,6 +1026,7 @@ export class Scene {
       }
       flush(b);
     }
+    if (this.side) sideCourse(this, ctx, a, b); // the running line: trampled, worn, muddy
     // the track: white lane lines (lane 1's inside line doubles as the kerb)
     if (this.course.track) {
       const w = tr.widthAt(clamp(a, 0, D)), nl = this.geom.lanes, lw = w / nl;
@@ -1070,9 +1078,12 @@ export class Scene {
         }
         if (H1(m, 61) < 0.07 * mud + (this.wet ? 0.05 : 0)) {
           const l = H1(m, 62) * (w - 1) + 0.5, x = this.sx(m), y = this.ly(m, l), rw = (0.6 + H1(m, 63) * 1.2) * ppm, rh = Math.max(2, rw * 0.13);
-          ctx.fillStyle = rgba('#3b2a1c', 0.55); ctx.beginPath(); ctx.ellipse(x, y + 1, rw * 1.06, rh * 1.25, 0, 0, TAU); ctx.fill();
-          ctx.fillStyle = rgba(mix(th.sky[1], th.sky[0], 0.4), 0.75); ctx.beginPath(); ctx.ellipse(x, y, rw, rh, 0, 0, TAU); ctx.fill();
-          ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - rw * 0.5, y - rh * 0.2); ctx.lineTo(x + rw * 0.1, y - rh * 0.2); ctx.stroke();
+          if (this.side) drawPuddle(this, ctx, x, y, rw, rh * 1.2, m + 7, this.race.weather?.state().rain ?? (this.wet ? 0.3 : 0));
+          else {
+            ctx.fillStyle = rgba('#3b2a1c', 0.55); ctx.beginPath(); ctx.ellipse(x, y + 1, rw * 1.06, rh * 1.25, 0, 0, TAU); ctx.fill();
+            ctx.fillStyle = rgba(mix(th.sky[1], th.sky[0], 0.4), 0.75); ctx.beginPath(); ctx.ellipse(x, y, rw, rh, 0, 0, TAU); ctx.fill();
+            ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - rw * 0.5, y - rh * 0.2); ctx.lineTo(x + rw * 0.1, y - rh * 0.2); ctx.stroke();
+          }
         }
       }
       if ((t === 'woods' || th.leaves) && H1(m, 64) < (t === 'woods' ? 0.9 : 0.25)) {
@@ -1314,6 +1325,7 @@ export class Scene {
       for (let l = w - 1.1, i = 0; l > -0.5; l -= 1.22, i++) bales.push({ s: f.at + (H1(i, 152 + f.at) - 0.5) * 0.25, dep: l, k: Math.round(l * 7 + f.at) });
     }
     if (race.steeple) bales.push(...sideItems(this, s0, s1)); // steeplechase barriers, sorted the same way
+    if (this.side) bales.push(...sideCourseItems(this, s0, s1)); // the team flags behind the start boxes
     bales.sort((a, b) => b.dep - a.dep);
     let bi = 0;
     const bale = (b) => {
@@ -1426,6 +1438,7 @@ export class Scene {
 
   drawForeground(ctx, s0, s1) {
     const tr = this.track, ppm = this.ppm, D = tr.D;
+    if (this.side) sideNear(this, ctx, s0, s1);
     // grass tufts along the near edge
     ctx.strokeStyle = shade(this.theme.rough, -0.2); ctx.lineWidth = Math.max(1, ppm * 0.05);
     ctx.beginPath();
@@ -1482,11 +1495,12 @@ export class Scene {
         ctx.restore();
       }
     }
+    if (this.side) sideCanopy(this, ctx, s0, s1); // leaves (or bare branches) overhead in the woods
     // canopy overhead in the woods
     const leaf = this.theme.leaves ? '#5a4a22' : '#1f3320', leaf2 = this.theme.leaves ? '#8a6a2c' : '#2f4a2a';
     const top = this.H * 0.2, ramp = 25;
     for (const sec of tr.sections) {
-      if (sec.terrain !== 'woods' || sec.end + ramp < s0 - 10 || sec.start - ramp > s1 + 10) continue;
+      if (this.side || sec.terrain !== 'woods' || sec.end + ramp < s0 - 10 || sec.start - ramp > s1 + 10) continue;
       const a = Math.max(Math.floor(s0) - 8, sec.start - ramp), b = Math.min(Math.ceil(s1) + 8, sec.end + ramp);
       for (let m = Math.floor(a); m < b; m++) {
         const k = clamp(Math.min(m - (sec.start - ramp), sec.end + ramp - m) / ramp, 0, 1);
@@ -1577,6 +1591,7 @@ export class Scene {
         const w = tr.widthAt(clamp(m, 0, D)), l = (0.1 + H1(m, 203) * 0.8) * w;
         const x = this.sx(m + H1(m, 209) * 2), y = this.ly(m, l);
         const rx = (0.7 + H1(m, 205) * 1.5) * this.ppm, ry = Math.max(1, (0.3 + H1(m, 207) * 0.5) * this.dpm);
+        if (this.side) { drawPuddle(this, ctx, x, y, rx * 0.85, ry, m, st.rain); continue; }
         ctx.fillStyle = 'rgba(70,78,86,0.5)'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, TAU); ctx.fill();
         ctx.fillStyle = rgba(sky, 0.45); ctx.beginPath(); ctx.ellipse(x - rx * 0.15, y - ry * 0.1, rx * 0.6, ry * 0.45, 0, 0, TAU); ctx.fill();
       }

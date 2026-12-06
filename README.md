@@ -246,7 +246,7 @@ Status lines go once they've said their piece: the start hint once the scramble 
 
 **Racing line.** Bends are measured from the course map. Running the inside of a bend covers fewer metres and running wide covers more, up to 12% on a tight turn. The AI cuts to the inside, and better racecraft cuts it tighter. Your line is yours: hold ← or → to move, let go to hold that line.
 
-**Two cameras.** The side view is a broadcast-style 2.5D shot that scrolls along the course. The camera behind (*Behind* button, or V) sits over your shoulder and looks down the course: the course map's bends, elevation from the profile (slightly exaggerated), section scenery, tape, km markers, crowds, hay bales, water, the Moesgaard roof and the bridges. Your choice is remembered.
+**Two cameras.** The side view is a broadcast-style 2.5D shot that scrolls along the course. At a cross country race it shows race day: tree lines in layers fading into the haze, clouds that match the forecast, team tents in team colours and parked buses at the far edge of the field, banners on the tape near the start and finish, distance boards (miles in the US), the start boxes and the starter's stand. The grass is patchy and mown in stripes, the running line is trampled pale and worn to earth on the climbs, and in the wet it churns to dark mud with footprints, shine and puddles. Leaves lie under autumn trees, the woods have a canopy overhead, and the crowd stands several deep at the start, the finish and on the climbs and cheers as the runners come by. The camera behind (*Behind* button, or V) sits over your shoulder and looks down the course: the course map's bends, elevation from the profile (slightly exaggerated), section scenery, tape, km markers, crowds, hay bales, water, the Moesgaard roof and the bridges. Your choice is remembered.
 
 **Course marking and hills.** Cross country courses are marked the way real ones are: white rope on thin stakes every few metres, sagging between them, with flags on some stakes. Behind your shoulder the rope is drawn in depth order with the runners, so it passes behind and in front of them. Hills are exaggerated in both views so a climb looks like one. The camera behind doesn't tilt to match the slope, so a hill rises in front of you, and runners lean into climbs with quicker, shorter steps. The console shows the hill you're on: how steep it is, and how far it is to the top or bottom.
 
@@ -298,6 +298,8 @@ js/sim/trackEvents.js      track event rules: the 800's lanes and pacing, the st
                            water jump, the detour off the oval, hurdling), event specialists
 js/data/events.js          the track events: distances, steeplechase barrier counts, nearest events
 js/render/                 side-view scene, chase camera (chase.js), landmarks, runner figures, maps and profiles,
+                           cross country side-view scenery: sky, tree lines, field, running line and mud,
+                           crowd and race-day furniture (sideScenery.js),
                            steeplechase barriers and water jump (steeple.js),
                            realistic-style lighting and textures (realism.js)
 js/game/                   training, schedules, fields, career and manager logic, college programmes
