@@ -8,11 +8,12 @@ import { GRADE, lightSprite, lightClouds, soften, groundTile, lightLeak, realTre
 import { computePose, drawRunnerFigure, drawSpectator, kitFor, roundRect, fallAmount } from './runner.js';
 import { shortName } from '../sim/athlete.js';
 import { ChaseView } from './chase.js';
-import { sideGround, sideItems, runnerShift, jumpPose, jumpLegs, splashFx } from './steeple.js';
+import { sideItems, runnerShift, jumpPose, jumpLegs, splashFx } from './steeple.js';
 import { placeLandmarks } from './landmarks.js';
 import { standAt, standKind, across, trackProps, makeStandTile, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
 import { ovalOf, bankLift, bendAmount } from '../data/oval.js';
 import { buildSide, drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, sideTreeList, sideCrowd, sideFurniture, sideCourseItems, sideNear } from './sideScenery.js';
+import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
 
 const TAU = Math.PI * 2;
 const H1 = (i, salt) => {
@@ -85,7 +86,7 @@ export class Scene {
     if (this.course.track) {
       this.standTiles = {};
       const kinds = new Set(['none', ...(this.course.stands || []).map(standKind)]);
-      [...kinds].forEach((k, i) => { this.standTiles[k] = makeStandTile((w, h) => this.canvas(w, h), tileW, Math.round(H * 0.24), k, theme, this.seed + 101 + i); });
+      [...kinds].forEach((k, i) => { this.standTiles[k] = makeStandTile((w, h) => this.canvas(w, h), tileW, Math.round(H * 0.24), k, theme, this.seed + 101 + i, { course: this.course, pxm: this.basePpm * 0.3 }); });
       this.props = trackProps(this.course);
     }
     this.cloudTile = this.makeClouds(tileW, Math.round(H * 0.4));
@@ -702,6 +703,9 @@ export class Scene {
         const sxo = -((this.camS * this.ppm * 0.3) % sw);
         ctx.globalAlpha = wgt;
         for (let x = sxo - sw; x < W; x += sw) ctx.drawImage(tile, x, this.farTreeBase + 2 - hk, sw, hk);
+        // the stand across is fuller near the finish: empty seats laid over the crowd elsewhere
+        const thin = Math.min(0.95, thinAt(this.course, opp) * 1.6);
+        if (tile.thin && thin > 0.04) { ctx.globalAlpha = wgt * thin; for (let x = sxo - sw; x < W; x += sw) ctx.drawImage(tile.thin, x, this.farTreeBase + 2 - hk, sw, hk); }
       }
       ctx.globalAlpha = 1;
       // the scoreboard stands on the infield, in front of the far side
@@ -747,6 +751,8 @@ export class Scene {
       const sxo = -((this.camS * this.ppm * 0.3) % sw);
       ctx.globalAlpha = wgt;
       for (let x = sxo - sw; x < W; x += sw) ctx.drawImage(tile, x, this.farTreeBase + 2 - hk, sw, hk);
+      const thin = Math.min(0.95, thinAt(this.course, opp) * 1.6);
+      if (tile.thin && thin > 0.04) { ctx.globalAlpha = wgt * thin; for (let x = sxo - sw; x < W; x += sw) ctx.drawImage(tile.thin, x, this.farTreeBase + 2 - hk, sw, hk); }
     }
     ctx.globalAlpha = 1;
     for (const pr of this.props) if (pr.k === 'board') {
@@ -759,6 +765,7 @@ export class Scene {
   }
 
   drawGround(ctx, s0, s1) {
+    if (this.course.track) return sideTrackGround(this, ctx, s0, s1); // the infield and the apron (trackScenery.js)
     const { W, H, theme } = this;
     const step = 6 / this.ppm * 4;
     const topDepth = this.topDepth;
@@ -1027,39 +1034,9 @@ export class Scene {
       flush(b);
     }
     if (this.side) sideCourse(this, ctx, a, b); // the running line: trampled, worn, muddy
-    // the track: white lane lines (lane 1's inside line doubles as the kerb)
-    if (this.course.track) {
-      const w = tr.widthAt(clamp(a, 0, D)), nl = this.geom.lanes, lw = w / nl;
-      for (let k = 0; k <= nl; k++) {
-        ctx.strokeStyle = k === 0 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.75)'; ctx.lineWidth = Math.max(1, ppm * (k === 0 ? 0.1 : 0.05));
-        ctx.beginPath();
-        for (let s2 = a; s2 <= b; s2 += 2) { const y = this.ly(s2, k * lw); s2 === a ? ctx.moveTo(this.sx(s2), y) : ctx.lineTo(this.sx(s2), y); }
-        ctx.stroke();
-      }
-      // across the infield: the far side of the oval, then the boards in front of the far stand
-      const td = this.topDepth, x0s = this.sx(a), x1s = this.sx(b);
-      if (td - w > 6) {
-        const f0 = td - 3.6, f1 = td - 1.0;
-        ctx.fillStyle = shade(this.course.surface, -0.05);
-        ctx.fillRect(x0s, this.ly(a, f1), x1s - x0s, this.ly(a, f0) - this.ly(a, f1));
-        ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1;
-        for (let k = 0; k <= 4; k++) { const y = this.ly(a, f0 + (k * (f1 - f0)) / 4); ctx.beginPath(); ctx.moveTo(x0s, y); ctx.lineTo(x1s, y); ctx.stroke(); }
-        // the steeplechase water jump and a few infield markings, so the grass isn't a void
-        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-        for (let s2 = Math.floor(a / 50) * 50; s2 < b && !this.course.indoor; s2 += 50) {
-          const y = this.ly(s2, w + (td - w) * 0.45);
-          ctx.beginPath(); ctx.moveTo(this.sx(s2), y); ctx.lineTo(this.sx(s2 + 18), y); ctx.stroke();
-        }
-      }
-      const bd = td - 0.6, cols = ['#14243b', '#f4f1ea', '#b3202a', '#14243b', '#1d5f3a'];
-      for (let s2 = Math.floor(a / 6) * 6; s2 < b; s2 += 6) {
-        const x0 = this.sx(s2), x1 = this.sx(s2 + 5.9), y0 = this.ly(s2, bd), y1 = this.ly(s2 + 5.9, bd), hh = 0.9 * ppm * this.depthScale(bd) * 0.4;
-        ctx.fillStyle = cols[Math.floor(H1(s2, 81) * cols.length)];
-        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x1, y1 - hh); ctx.lineTo(x0, y0 - hh); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x0 + (x1 - x0) * 0.2, (y0 + y1) / 2 - hh * 0.6, (x1 - x0) * 0.5, hh * 0.2);
-      }
-      if (this.race.steeple) sideGround(this, ctx, s0, s1); // the water jump and the path to it
-    }
+    // the track: its grain and wear, lane lines and the kerb, the painted marks, the infield
+    // with its field-event areas, and the far side of the oval (trackScenery.js)
+    if (this.course.track) sideTrack(this, ctx, a, b, s0, s1);
     // detail: mud ruts and puddles, leaf litter, chalk lines
     for (let m = a; m < b; m++) {
       const i = tr.idx(clamp(m, 0, D)), w = tr.widthAt(clamp(m, 0, D));
@@ -1443,7 +1420,7 @@ export class Scene {
     ctx.strokeStyle = shade(this.theme.rough, -0.2); ctx.lineWidth = Math.max(1, ppm * 0.05);
     ctx.beginPath();
     const bridges = tr.features.filter((f) => f.type === 'bridge');
-    for (let m = Math.floor(s0); m < s1; m++) {
+    for (let m = Math.floor(s0); m < s1 && !this.course.indoor; m++) { // no grass indoors
       if (bridges.some((f) => Math.abs(m - f.at) < f.len / 2 + 1)) continue; // nothing grows on the parapet
       for (let j = 0; j < 2; j++) {
         const d = -0.8 - H1(m * 2 + j, 91) * 2.5;

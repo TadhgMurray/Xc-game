@@ -10,11 +10,12 @@
 import { clamp, mix, shade, rgba, RNG, fmtTime } from '../util.js';
 import { buildPlan, angDiff } from '../sim/plan.js';
 import { placeLandmarks } from './landmarks.js';
-import { ADS, standAt, standKind, trackProps, makeChasePatterns, drawMast, drawBoard, boardInfo } from './stadium.js';
+import { standAt, standKind, trackProps, drawMast, drawBoard, boardInfo } from './stadium.js';
 import { drawRunnerBack, drawSpectatorFront, kitFor, fallAmount } from './runner.js';
 import { ovalOf, bankLift, bendAmount } from '../data/oval.js';
 import { chaseGround, chaseItems, chaseBarrier, standPush, runnerShift, jumpPose, hurdleAmount } from './steeple.js';
 import { ChaseScenery } from './chaseScenery.js';
+import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems, drawInfieldItem, hallBanners, lampGlow } from './trackScenery.js';
 
 const TAU = Math.PI * 2;
 const EX = 1.8; // vertical exaggeration
@@ -96,20 +97,8 @@ export class ChaseView {
         });
       }
     }
-    if (sc.course.track) {
-      const c = document.createElement('canvas'); c.width = 96; c.height = 48; const x = c.getContext('2d');
-      x.fillStyle = '#4a525c'; x.fillRect(0, 0, 96, 48);
-      const shirts = ['#e8e4da', '#2f5c9e', '#c8102e', '#f2c230', '#1d6b3c', '#ffffff', '#3b3b3b', '#d97a2b', '#7b4fa0'];
-      const R = new RNG(sc.seed + 77);
-      for (let y = 3; y < 48; y += 4) for (let xx = R.range(0, 3); xx < 96; xx += R.range(2.4, 3.6)) {
-        if (R.next() < 0.1) continue;
-        x.fillStyle = shirts[Math.floor(R.next() * shirts.length)]; x.fillRect(xx, y, 2, 2);
-        x.fillStyle = ['#f1c9a5', '#d19a6e', '#8d5a3b', '#5a3624'][Math.floor(R.next() * 4)]; x.fillRect(xx + 0.3, y - 1.2, 1.4, 1.2);
-      }
-      this.crowdPat = c;
-      this.pats = makeChasePatterns();
-      this.props = trackProps(course);
-    }
+    // a track's stands are textured from trackScenery.js; masts and the scoreboard stand round it
+    if (sc.course.track) this.props = trackProps(course);
     this.ready = true;
   }
 
@@ -167,6 +156,7 @@ export class ChaseView {
         this.poly(ctx, [[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z0 + H], [a[0], a[1], z0 + H]], i % 2 ? '#2f3239' : '#2c2f36');
       }
     }
+    hallBanners(this, ctx, z0); // banners hung along the walls (trackScenery.js)
     // trusses across the short way of the hall every 9 m, and lights hanging under them
     const along = hl.long ? [hl.x0, hl.x1] : [hl.y0, hl.y1];
     ctx.lineCap = 'butt';
@@ -181,13 +171,11 @@ export class ChaseView {
           ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
         }
       }
-      for (let i = 1; i < 10; i += 2) {
+      for (let i = 1; i < 10; i++) {
         const p = this.proj(P[i][0], P[i][1], z0 + H - 2.6);
         if (!p || p.k < 0.4) continue;
         const lw = 1.6 * p.k, lh = Math.max(1.5, 0.4 * p.k);
-        const gl = ctx.createRadialGradient(p.x, p.y + lh, 1, p.x, p.y + lh, lw * 1.6);
-        gl.addColorStop(0, 'rgba(255,248,224,0.4)'); gl.addColorStop(1, 'rgba(255,248,224,0)');
-        ctx.fillStyle = gl; ctx.fillRect(p.x - lw * 1.6, p.y - lw * 0.4, lw * 3.2, lw * 2.4);
+        ctx.drawImage(lampGlow(), p.x - lw * 1.6, p.y + lh - lw * 0.8, lw * 3.2, lw * 2.4);
         ctx.fillStyle = '#4a4e56'; ctx.fillRect(p.x - lw / 2, p.y, lw, lh);
         ctx.fillStyle = '#fff8e0'; ctx.fillRect(p.x - lw / 2, p.y + lh * 0.6, lw, lh * 0.4);
       }
@@ -404,61 +392,11 @@ export class ChaseView {
         }
         for (const side of [-1, 1]) this.poly(ctx, [edge(a, side * a.hw, 0), edge(b, side * b.hw, 0), edge(b, side * b.hw, -1.1), edge(a, side * a.hw, -1.1)], fog('#a7a69e', d));
       }
-      if (trk) {
-        // the outer apron, then grandstands along the outside where the venue has them
-        const pA = race.steeple ? standPush(this, a.s) : 0, pB = race.steeple ? standPush(this, b.s) : 0; // room for an outside water jump
-        this.poly(ctx, [edge(a, a.hw, 0.01), edge(b, b.hw, 0.01), edge(b, b.hw + 3 + pB, 0.01), edge(a, a.hw + 3 + pA, 0.01)], fog(shade(sc.course.surface, -0.08), d));
-        const lp = this.lapPos(a.s), st = standAt(sc.course, lp), kind = standKind(st), o0 = a.hw + 3.5;
-        // a strip between two (offset, height) lines along this segment
-        const quad = (o1, h1, o2, h2, col) => this.poly(ctx, [edge(a, o1 + pA, h1), edge(b, o1 + pB, h1), edge(b, o2 + pB, h2), edge(a, o2 + pA, h2)], col);
-        const haze = (o1, h1, o2, h2) => { if (d > 60) quad(o1, h1, o2, h2, rgba(th.sky[1], clamp((d - 60) / 400, 0, 0.6))); };
-        if (!this.crowdFill) {
-          this.crowdFill = ctx.createPattern(this.crowdPat, 'repeat');
-          this.bleachFill = ctx.createPattern(this.pats.bleach, 'repeat');
-          this.bermFill = ctx.createPattern(this.pats.berm, 'repeat');
-        }
-        if (kind === 'none') {
-          // a chain-link fence behind the wall, and whatever the venue has beyond it
-          quad(o0 + 1.5, 0, o0 + 1.5, 2.3, rgba('#46505a', 0.28));
-          quad(o0 + 1.5, 2.25, o0 + 1.5, 2.4, fog('#6c757e', d));
-        } else if (kind === 'berm') {
-          // a grass bank with people sat on it
-          const [, , dep, ht] = st;
-          quad(o0 + 0.5, 0, o0 + dep, ht, fog(shade(th.grass, -0.06), d));
-          quad(o0 + 0.5, 0, o0 + dep, ht, this.bermFill);
-          haze(o0 + 0.5, 0, o0 + dep, ht);
-        } else if (kind === 'bleach') {
-          // low aluminium bleachers on an open frame
-          const [, , dep, ht] = st;
-          quad(o0 + dep, 0, o0 + dep, ht + 1, fog('#6d757d', d));
-          quad(o0 + 0.6, 0.7, o0 + dep, ht, this.bleachFill);
-          quad(o0 + dep - 0.2, ht + 0.9, o0 + dep, ht + 1.05, fog('#c3c8cd', d));
-          haze(o0 + 0.6, 0.7, o0 + dep, ht);
-        } else if (kind === 'arena') {
-          // steep seats from the rail up to the hall's back wall
-          const [, , dep, ht] = st;
-          quad(o0 + 0.3, 1.0, o0 + dep, ht, fog('#3a3d45', d));
-          quad(o0 + 0.3, 1.0, o0 + dep, ht, this.crowdFill);
-          quad(o0 + dep * 0.5, ht * 0.5, o0 + dep * 0.5, ht * 0.5 + 0.35, fog('#5a5e66', d)); // the balcony front
-          quad(o0 + dep, ht, o0 + dep, ht + 3, fog('#2a2d33', d));
-        } else {
-          const [, , dep, ht] = st;
-          quad(o0 + 0.5, 1.0, o0 + dep, ht, this.crowdFill);
-          haze(o0 + 0.5, 1.0, o0 + dep, ht);
-          if (kind === 'grand') {
-            // a back wall and a cantilevered roof over most of the seats, shade under it
-            quad(o0 + dep, ht, o0 + dep, ht + 4.6, fog('#3f4750', d));
-            quad(o0 + dep * 0.3, ht + 4.4, o0 + dep + 1, ht + 5.2, fog('#cfd4d9', d));
-            quad(o0 + dep * 0.3, ht + 4.4, o0 + dep * 0.3, ht + 4.9, fog('#eef0f2', d));
-          } else {
-            quad(o0 + dep, ht, o0 + dep, ht + 1.1, fog('#b9bfc5', d)); // the rail along the top
-          }
-        }
-        // the padded wall with ad boards, all the way round
-        quad(o0, 0, o0, 1.0, fog(ADS[Math.floor(lp / 9) % ADS.length], d));
-        quad(o0, 0.95, o0, 1.05, fog('#f4f4f2', d));
-      }
+      // the outer apron, then the stands (or a fence) and the ad boards (trackScenery.js)
+      if (trk) chaseTrackside(this, ctx, a, b, d, edge, fog);
     }
+    // the infield: mown stripes and the field-event areas; indoors the arena floor
+    if (trk) chaseInfield(this, ctx, fog, horizon);
     // 2. the course itself, far to near, clipped at crests
     const withClip = (j, fn) => {
       const cy = clip[j];
@@ -509,15 +447,8 @@ export class ChaseView {
           }
         }
         if (trk) {
-          // lane lines; lane 1's inside line is the kerb
-          const nl = this.geom.lanes;
-          for (let k = 0; k <= nl; k++) {
-            const off = -a.hw + (k * 2 * a.hw) / nl, offB = -b.hw + (k * 2 * b.hw) / nl;
-            const p1 = this.proj(...edge(a, off, 0.03)), p2 = this.proj(...edge(b, offB, 0.03));
-            if (!p1 || !p2) continue;
-            ctx.strokeStyle = fog(k === 0 ? '#ffffff' : '#f1eee8', d); ctx.lineWidth = Math.max(0.7, (k === 0 ? 0.1 : 0.05) * p1.k);
-            ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
-          }
+          // lane one's wear, the painted marks and lane numbers, the lane lines and the kerb (trackScenery.js)
+          chaseLanes(this, ctx, a, b, d, edge, fog);
           if (race.steeple) chaseGround(this, ctx, a, b, d, edge, fog); // the water jump and its path
           return;
         }
@@ -555,6 +486,7 @@ export class ChaseView {
     }
 
     if (this.scn) this.scn.endLayer(ctx, edge);
+    if (trk) chaseTrackGrain(this, ctx, cs); // the rubber grain close to the camera (trackScenery.js)
     // 2b. grass blades and clods fixed to the ground near the camera
     const sIdx = (s) => { let lo = 0, hi = S.length - 1; while (hi - lo > 1) { const md = (lo + hi) >> 1; if (S[md].s <= s) lo = md; else hi = md; } return lo; };
     if (this.scn) this.scn.tufts(ctx, (s) => clip[sIdx(s)]);
@@ -597,6 +529,7 @@ export class ChaseView {
       let ds = pr.p - pc; ds = ((ds % this.lap) + this.lap) % this.lap;
       for (const s of [cs + ds, cs + ds - this.lap]) if (s > cs + 3 && s < sMax) items.push({ s, k: pr.k, p: pr.p });
     }
+    if (trk) items.push(...chaseInfieldItems(this, cs, sMax)); // the discus cage
     for (let mm = Math.ceil(cs + 2); mm < Math.min(sMax, cs + 160); mm++) {
       if (mm > D + 40) break;
       const sC = clamp(mm, 0, D), i = tr.idx(sC);
@@ -634,7 +567,7 @@ export class ChaseView {
       const j = sIdx(it.clipS ?? it.s);
       const cy = Math.min(clip[j], low[j] + 2);
       const draw = () => this.item(ctx, it, dt, rate, fog);
-      if (cy >= H) draw(); else { ctx.save(); ctx.beginPath(); ctx.rect(-W, -H, 3 * W, cy + H); ctx.clip(); draw(); ctx.restore(); }
+      if (cy >= H || it.noClip) draw(); else { ctx.save(); ctx.beginPath(); ctx.rect(-W, -H, 3 * W, cy + H); ctx.clip(); draw(); ctx.restore(); }
     }
     ctx.globalAlpha = 1;
     if (rolled) {
@@ -875,6 +808,7 @@ export class ChaseView {
       case 'hay': return this.hay(ctx, it.f.at, fog);
       case 'scn': return it.draw(ctx, fog);
       case 'steeple': return chaseBarrier(this, ctx, it, fog);
+      case 'cage': case 'wbar': return drawInfieldItem(this, ctx, fog, it);
       case 'mill': return this.mill(ctx, it.f, fog);
       case 'finish': {
         if (sc.course.track) return this.trackFinish(ctx, it.s, fog);

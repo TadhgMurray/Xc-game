@@ -144,3 +144,5 @@ await import('./polish.test.js');
 await import('./sideScenery.test.js');
 // the behind view's race-day scenery: tents and vehicles clear of the course, the same every time
 await import('./chaseScenery.test.js');
+// the stadiums' scenery: marks on the oval, crowds, seat colours, the water jump
+await import('./trackScenery.test.js');

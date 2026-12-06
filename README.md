@@ -252,6 +252,8 @@ Status lines go once they've said their piece: the start hint once the scramble 
 
 **Stadiums.** Every track has its real layout of stands round the oval: covered grandstands with a roof, open tiers, aluminium bleachers or a grass bank, with a fence where there's nothing. A padded wall of ad boards runs all the way round the outside. Venues with lights have floodlight masts, and the scoreboard on the infield shows the race clock and the laps to go. From the side you see whatever is across the infield, so the stands change as you go round.
 
+The stands are drawn as seating: rows of seats in each venue's colours (a look for each stadium, not a record of its real seats), stairs between the sections, a concourse and tunnel mouths in the big stands, and the roof's shadow over the top rows. The crowd is fullest along the home straight and thins out round the far side, and a small meet has more empty seats. The boards carry made-up wordmarks. The track has a fine rubber grain, a worn lane one, lane numbers past the finish, the raised kerb, and a simplified marking plan: the staggered 400 m and 200 m starts, the 800 m break line and the relay zones. The infield is mown in stripes and has the field event areas: long jump runways and pits, the high jump fan, the javelin runway, the pole vault and the throwing circles with the discus cage. Where the venue has a steeplechase water jump it is there in every race, inside or outside the oval. Indoors the arena is dark beyond the lit track: steel trusses with rows of lamps, banners on the walls, seats rising close to the track, and pole vault, long jump and sprint runways on the infield floor. Everything is drawn from fixed seeds and cached, so nothing flickers from frame to frame.
+
 **Two graphics styles.** *Cartoon* is flat colour and clean shapes. *Realistic* lights everything from the sun's side: trees built from leaf clusters, textured grass, mud and dirt, shaded clouds, haze over distant scenery and a filmic colour grade. It is drawn, not photographic. Switch on the start screen, in the pause menu or with G.
 
 On phones the console stays one height so the picture doesn't jump, the side view zooms in when the phone is upright, and a phone held sideways gets a slim console.
@@ -301,7 +303,8 @@ js/render/                 side-view scene, chase camera (chase.js), landmarks, 
                            cross country side-view scenery: sky, tree lines, field, running line and mud,
                            crowd and race-day furniture (sideScenery.js),
                            the behind view's cross country ground, sky and race-day scenery (chaseScenery.js),
-                           steeplechase barriers and water jump (steeple.js),
+                           steeplechase barriers and water jump (steeple.js), stadium stands, ad boards,
+                           track markings and infield in both views (trackScenery.js),
                            realistic-style lighting and textures (realism.js)
 js/game/                   training, schedules, fields, career and manager logic, college programmes
                            and conferences (programs.js), recruiting and transfers (recruiting.js),
