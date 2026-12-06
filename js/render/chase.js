@@ -14,6 +14,7 @@ import { ADS, standAt, standKind, trackProps, makeChasePatterns, drawMast, drawB
 import { drawRunnerBack, drawSpectatorFront, kitFor, fallAmount } from './runner.js';
 import { ovalOf, bankLift, bendAmount } from '../data/oval.js';
 import { chaseGround, chaseItems, chaseBarrier, standPush, runnerShift, jumpPose, hurdleAmount } from './steeple.js';
+import { ChaseScenery } from './chaseScenery.js';
 
 const TAU = Math.PI * 2;
 const EX = 1.8; // vertical exaggeration
@@ -43,6 +44,7 @@ export class ChaseView {
     if (this.indoor) this.hall = this.buildHall();
     const { X, Y, TX, TY, hwL, terrL } = this;
     this.lms = placeLandmarks(course, this);
+    this.scn = course.track ? null : new ChaseScenery(this); // cross country: ground, sky and race-day scenery
     // a coarse grid of the course so scenery never lands on it
     const cell = 25, grid = new Map();
     const key = (cx, cy) => cx * 100003 + cy;
@@ -69,7 +71,8 @@ export class ChaseView {
     const th = sc.theme;
     const kinds = sc.treeKinds;
     this.spr = {};
-    for (const kd of kinds) { this.spr[kd] = []; for (let i = 0; i < 6; i++) this.spr[kd].push(sc.makeTree(kd, new RNG(sc.seed + i * 17), 360)); }
+    if (this.scn) this.spr = this.scn.treeSprites(kinds);
+    else for (const kd of kinds) { this.spr[kd] = []; for (let i = 0; i < 6; i++) this.spr[kd].push(sc.makeTree(kd, new RNG(sc.seed + i * 17), 360)); }
     this.buckets = Array.from({ length: Math.ceil(lap / 8) + 1 }, () => []);
     const elevLap = (p) => tr.elev[clamp(Math.round(((p - tr.offset) % lap + lap) % lap), 0, tr.D)];
     const sparse = th.trees === 'bare' || th.trees === 'poplar' || th.trees === 'palm' ? 0.08 : 0.13;
@@ -89,7 +92,7 @@ export class ChaseView {
           const along = (H1(p, salt + 2) - 0.5) * 3;
           const x = X[p] + TY[p] * side * dist + TX[p] * along, y = Y[p] - TX[p] * side * dist + TY[p] * along;
           if (!clear(x, y, 1.2) || millAt.some(([mx, my]) => Math.hypot(x - mx, y - my) < 13)) return;
-          this.buckets[Math.floor(p / 8)].push({ p, x, y, z: elevLap(p) * EX, h: (woods ? 13 : 8.5) + H1(p, salt + 3) * 7, kind: kinds[Math.floor(H1(p, salt + 4) * kinds.length)], v: Math.floor(H1(p, salt + 5) * 6) });
+          this.buckets[Math.floor(p / 8)].push({ p, x, y, z: elevLap(p) * EX, h: (this.scn ? (woods ? 10.5 : 7.5) + H1(p, salt + 3) * 6 : (woods ? 13 : 8.5) + H1(p, salt + 3) * 7), kind: kinds[Math.floor(H1(p, salt + 4) * kinds.length)], v: Math.floor(H1(p, salt + 5) * 6) });
         });
       }
     }
@@ -275,6 +278,7 @@ export class ChaseView {
     const wxs = sc.race.weather?.state(); // live weather (weather.js), if this race has it
     const fogD = wxs ? Math.max(140, 560 - 420 * wxs.fog - 240 * clamp(wxs.rain / 0.6, 0, 1)) : this.sc.course.weather === 'fog' ? 140 : this.sc.course.weather === 'rain' ? 320 : 560;
     const fog = (col, d) => mix(col, haze, clamp(d / fogD, 0, 1) * 0.82);
+    if (this.scn) this.scn.wxs = wxs;
 
     // sky, sun, clouds, distant land (indoors: the hall)
     if (this.indoor) {
@@ -283,9 +287,12 @@ export class ChaseView {
       ctx.fillStyle = gnd; ctx.fillRect(-W * 0.3, Math.max(-H * 0.3, horizon), W * 1.6, H * 1.6);
       this.drawHall(ctx, W, horizon, (c) => c);
     } else {
-    const sky = ctx.createLinearGradient(0, horizon - Hv * 0.6, 0, horizon);
-    sky.addColorStop(0, th.sky[0]); sky.addColorStop(1, th.sky[1]);
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, Math.max(0, horizon + 2));
+    if (this.scn) this.scn.sky(ctx, W, Hv, horizon, wxs);
+    else {
+      const sky = ctx.createLinearGradient(0, horizon - Hv * 0.6, 0, horizon);
+      sky.addColorStop(0, th.sky[0]); sky.addColorStop(1, th.sky[1]);
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, W, Math.max(0, horizon + 2));
+    }
     const hfov = Math.atan(W / 2 / this.F);
     const sunAz = th.sun[0] * TAU, dA = angDiff(sunAz, this.yaw);
     if (Math.abs(dA) < hfov * 1.4 && (wxs ? wxs.fog < 0.4 && wxs.dark < 0.25 : sc.course.weather !== 'fog')) {
@@ -300,9 +307,9 @@ export class ChaseView {
       let x0 = -((this.yaw * this.F * par + drift) % tw); if (x0 > 0) x0 -= tw;
       for (let x = x0; x < W; x += tw) ctx.drawImage(img, x, bottom - thh, tw, thh);
     };
-    tile(sc.cloudTile, 0.5, horizon - Hv * 0.05, sc.time * 5);
+    if (!this.scn) tile(sc.cloudTile, 0.5, horizon - Hv * 0.05, sc.time * 5);
     tile(sc.backTile, 0.85, horizon + 4);
-    tile(sc.farTreeTile, 0.95, horizon + 3);
+    if (this.scn) this.scn.treeLines(ctx, W, Hv, horizon); else tile(sc.farTreeTile, 0.95, horizon + 3);
     const gnd = ctx.createLinearGradient(0, horizon, 0, H);
     gnd.addColorStop(0, fog(th.rough, fogD)); gnd.addColorStop(0.25, fog(th.rough, fogD * 0.35)); gnd.addColorStop(1, shade(th.rough, -0.08));
     ctx.fillStyle = gnd; ctx.fillRect(0, Math.max(0, horizon), W, H);
@@ -368,17 +375,19 @@ export class ChaseView {
 
     // 1. verges, far to near
     const trk = !!sc.course.track;
+    if (this.scn) this.scn.beginLayer(W, Hv, sc.dpr || 1);
     for (let j = S.length - 2; j >= 0; j--) {
       const a = S[j], b = S[j + 1], d = (a.c || b.c || { d: 1 }).d;
       const woods = a.terr === 'woods', vw = woods ? 34 : this.indoor ? 8 : 70;
       let col = woods ? mix(th.rough, '#2c3a22', 0.45) : th.rough;
-      if (!woods && Math.floor(a.s / 12) % 2) col = shade(col, 0.035);
+      if (!woods && !this.scn && Math.floor(a.s / 12) % 2) col = shade(col, 0.035);
       const dA = drop(a.s), dB = drop(b.s);
       if (dA || dB) col = roadAt(a.s) && roadAt(b.s) ? '#5a5e60' : shade(mix(th.rough, '#3c4a2c', 0.3), -0.1);
       if (inF(roofs, a.s, -6)) col = '#3d4b52';
       col = shade(col, clamp(a.g * 1.6, -0.12, 0.12));
       if (trk) col = th.grass;
       this.poly(ctx, [edge(a, -a.hw - vw, -dA), edge(b, -b.hw - vw, -dB), edge(b, b.hw + vw, -dB), edge(a, a.hw + vw, -dA)], fog(col, d));
+      if (this.scn) this.scn.verge(ctx, a, b, d, col, fog, edge, { woods, vw, dA, dB, special: !!(dA || dB) || inF(roofs, a.s, -6) });
       if (dA || dB) {
         // the road below: lane lines running out to either side, then the bridge deck's
         // concrete edge
@@ -462,18 +471,20 @@ export class ChaseView {
       const d = (a.c || b.c || { d: 1 }).d;
       withClip(j, () => {
         let col = a.terr === 'track' ? sc.course.surface : SURF[a.terr] || (a.terr === 'grass' ? mix(th.grass, '#d9cf9a', 0.12) : a.terr === 'mud' ? mix(th.dirt, '#3e2b1d', 0.5) : th.dirt);
-        if (a.terr !== 'track' && Math.floor(a.s / 4) % 2) col = shade(col, -0.035);
+        if (this.scn) col = this.scn.courseColor(a, col);
+        else if (a.terr !== 'track' && Math.floor(a.s / 4) % 2) col = shade(col, -0.035);
         col = shade(col, clamp(a.g * 1.6, -0.12, 0.12));
         this.poly(ctx, [edge(a, -a.hw, 0.02), edge(b, -b.hw, 0.02), edge(b, b.hw, 0.02), edge(a, a.hw, 0.02)], fog(col, d));
+        if (this.scn) this.scn.course(ctx, a, b, d, col, fog, edge);
         // trampled line through the grass, wetter where the course is muddy
-        if (a.terr === 'grass' && a.hw < 9 && a.mud > 0.15) {
+        else if (a.terr === 'grass' && a.hw < 9 && a.mud > 0.15) {
           const wv = Math.min(a.hw * 0.55, 2.2);
           this.poly(ctx, [edge(a, -wv, 0.03), edge(b, -wv, 0.03), edge(b, wv, 0.03), edge(a, wv, 0.03)], fog(mix(col, th.dirt, clamp(a.mud, 0, 0.8)), d));
         }
         if (wxs && a.terr !== 'track') {
           // puddles on the soft ground as it fills, and snow lying
           const wet = Math.max(0, wxs.wet) + wxs.rain * 0.25, k = Math.floor(a.s / 2), soak = tr.soak[tr.idx(clamp(a.s, 0, D))];
-          if (wet > 0.06 && soak >= 0.3 && H1(k, 211) < wet * soak * 0.45 && b.s - a.s < 4) {
+          if (!this.scn && wet > 0.06 && soak >= 0.3 && H1(k, 211) < wet * soak * 0.45 && b.s - a.s < 4) {
             const off = (H1(k, 213) * 2 - 1) * a.hw * 0.7, r = 0.4 + H1(k, 215) * 0.6;
             this.poly(ctx, [edge(a, off - r, 0.035), edge(b, off - r * 0.8, 0.035), edge(b, off + r * 0.8, 0.035), edge(a, off + r, 0.035)], fog(mix('#56626c', th.sky[1], 0.45), d));
           }
@@ -543,8 +554,11 @@ export class ChaseView {
       });
     }
 
-    // 2b. realistic style: grass blades and clods fixed to the ground near the camera
-    if (sc.gfx === 'real' && !trk) {
+    if (this.scn) this.scn.endLayer(ctx, edge);
+    // 2b. grass blades and clods fixed to the ground near the camera
+    const sIdx = (s) => { let lo = 0, hi = S.length - 1; while (hi - lo > 1) { const md = (lo + hi) >> 1; if (S[md].s <= s) lo = md; else hi = md; } return lo; };
+    if (this.scn) this.scn.tufts(ctx, (s) => clip[sIdx(s)]);
+    else if (sc.gfx === 'real' && !trk) {
       ctx.lineCap = 'round';
       for (let m = Math.ceil(cs + 1.5); m < cs + 32; m++) {
         const a = this.at(m), z = this.z(m), hw = this.hw(m), i = tr.idx(clamp(m, 0, D));
@@ -589,9 +603,10 @@ export class ChaseView {
       const dens = th.crowd * 0.24 * (mm < 150 || D - mm < 350 ? 3 : 1) * (tr.grade[i] > 0.04 ? 2.2 : 1) * (tr.terr[i] === 'woods' ? 0.35 : 1);
       if (trk) continue;
       if (H1(mm, 21) < dens && !inF(bridges, mm, 4)) items.push({ s: mm + H1(mm, 23), k: 'fan', m: mm, side: H1(mm, 31) < 0.5 ? -1 : 1, off: 0.9 + H1(mm, 22) * 2.4 });
-      if (mm % STAKE === 0 && mm < D && !inF(bridges, mm, 1)) { items.push({ s: mm, k: 'stake', side: -1 }); items.push({ s: mm, k: 'stake', side: 1 }); }
+      const ropeTo = this.scn ? this.scn.barrierFrom() : D; // barriers along the run-in instead
+      if (mm % STAKE === 0 && mm < ropeTo && !inF(bridges, mm, 1)) { items.push({ s: mm, k: 'stake', side: -1 }); items.push({ s: mm, k: 'stake', side: 1 }); }
       // the rope in 2 m lengths, sorted with the runners so it passes behind and in front of them properly
-      if (mm % 2 === 0 && mm < D - 2 && mm < cs + ROPE_NEAR && !inF(bridges, mm, 1) && !inF(bridges, mm + 2, 1)) { items.push({ s: mm, k: 'rope', side: -1 }); items.push({ s: mm, k: 'rope', side: 1 }); }
+      if (mm % 2 === 0 && mm < Math.min(D, ropeTo) - 2 && mm < cs + ROPE_NEAR && !inF(bridges, mm, 1) && !inF(bridges, mm + 2, 1)) { items.push({ s: mm, k: 'rope', side: -1 }); items.push({ s: mm, k: 'rope', side: 1 }); }
       if (mm % 1000 === 0 && mm > 0 && mm < D) items.push({ s: mm, k: 'km', n: mm / 1000 });
     }
     for (const x of tr.features) {
@@ -602,6 +617,7 @@ export class ChaseView {
       if (x.at > cs && x.at < sMax) items.push({ s: x.at, k: x.type, f: x });
     }
     if (race.steeple) items.push(...chaseItems(this, cs, sMax));
+    if (this.scn) this.scn.items(items, cs, sMax); // tents, buses, deeper crowds, barriers
     if (D > cs && D < sMax) items.push({ s: D, k: 'finish' });
     for (const r of race.runners) { r._sx = null; if (r.s > cs + 0.8 && r.s < sMax) items.push({ s: r.s, k: 'runner', r }); }
     for (const r of race.figures || []) if (r.s > cs + 0.8 && r.s < sMax) items.push({ s: r.s, k: 'runner', r }); // relays: runners in the exchange zone
@@ -613,7 +629,6 @@ export class ChaseView {
       const fp = this.proj(fx, fy, this.z(f.s));
       this.focusP = fp ? { x: fp.x, y: fp.y, k: fp.k, d: fp.d } : null;
     }
-    const sIdx = (s) => { let lo = 0, hi = S.length - 1; while (hi - lo > 1) { const md = (lo + hi) >> 1; if (S[md].s <= s) lo = md; else hi = md; } return lo; };
     const rate = Math.min(sc.timeScale, 2.5);
     for (const it of items) {
       const j = sIdx(it.clipS ?? it.s);
@@ -807,6 +822,7 @@ export class ChaseView {
       }
       case 'tree': {
         const t = it.t, p = this.proj(t.x, t.y, t.z); if (!p) return;
+        if (this.scn) return this.scn.drawTree(ctx, t, p, this.spr[t.kind][t.v]);
         const spr = this.spr[t.kind][t.v], h = t.h * p.k, w = (h * spr.width) / spr.height;
         if (p.x + w < 0 || p.x - w > sc.W || h < 2) return;
         ctx.globalAlpha = 1 - clamp(p.d / 600, 0, 1) * 0.6;
@@ -827,7 +843,7 @@ export class ChaseView {
         ctx.fillStyle = fog('#ece8de', d); ctx.fillRect(p.x - w / 2, p.y - 0.95 * p.k, w, 0.95 * p.k);
         if (H1(it.s, 61) < 0.35) {
           const t = p.y - 0.95 * p.k, fw = 0.26 * p.k * -it.side, wave = Math.sin(sc.time * 5 + it.s) * 0.03 * p.k;
-          ctx.fillStyle = fog(H1(it.s, 62) < 0.5 ? '#e2231a' : '#f5c400', d);
+          ctx.fillStyle = fog(this.scn ? ['#e2231a', '#f5c400', '#1f5fbf', '#f4f4f0', '#e2231a'][Math.floor(H1(it.s, 62) * 5)] : H1(it.s, 62) < 0.5 ? '#e2231a' : '#f5c400', d);
           ctx.beginPath(); ctx.moveTo(p.x, t); ctx.lineTo(p.x + fw, t + 0.08 * p.k + wave); ctx.lineTo(p.x, t + 0.18 * p.k); ctx.fill();
         }
         return;
@@ -849,6 +865,7 @@ export class ChaseView {
       }
       case 'km': {
         const p = pt(-(hw + 0.6)); if (!p || p.k < 2 || p.d < 3) return;
+        if (this.scn) return this.scn.kmBoard(ctx, p, it.n, 'KM');
         ctx.fillStyle = '#d8d4c8'; ctx.fillRect(p.x - 0.04 * p.k, p.y - 1.6 * p.k, 0.08 * p.k, 1.6 * p.k);
         ctx.fillStyle = '#111'; ctx.fillRect(p.x - 0.5 * p.k, p.y - 2.3 * p.k, 1.0 * p.k, 0.7 * p.k);
         ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.max(6, 0.5 * p.k)}px "Barlow Condensed", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -856,10 +873,12 @@ export class ChaseView {
         return;
       }
       case 'hay': return this.hay(ctx, it.f.at, fog);
+      case 'scn': return it.draw(ctx, fog);
       case 'steeple': return chaseBarrier(this, ctx, it, fog);
       case 'mill': return this.mill(ctx, it.f, fog);
       case 'finish': {
         if (sc.course.track) return this.trackFinish(ctx, it.s, fog);
+        if (this.scn) return this.scn.arch(ctx, it.s, 'FINISH', '#c8102e', fog);
         const L = pt(-(hw + 0.4)), R = pt(hw + 0.4), Lt = pt(-(hw + 0.4), 4.3), Rt = pt(hw + 0.4, 4.3), Lb = pt(-(hw + 0.4), 3.3), Rb = pt(hw + 0.4, 3.3);
         if (!L || !R || !Lt || !Rt) return;
         ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = Math.max(2, 0.25 * L.k);

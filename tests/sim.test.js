@@ -140,3 +140,5 @@ await import('./coach.test.js');
 await import('./calibration.test.js');
 // venue names, the season's best result, landmark heights
 await import('./polish.test.js');
+// the behind view's race-day scenery: tents and vehicles clear of the course, the same every time
+await import('./chaseScenery.test.js');
