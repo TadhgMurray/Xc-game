@@ -142,3 +142,5 @@ await import('./calibration.test.js');
 await import('./polish.test.js');
 // the cross country side view's scenery: sky, furniture and crowd placement
 await import('./sideScenery.test.js');
+// the behind view's race-day scenery: tents and vehicles clear of the course, the same every time
+await import('./chaseScenery.test.js');
