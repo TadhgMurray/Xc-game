@@ -140,3 +140,5 @@ await import('./coach.test.js');
 await import('./calibration.test.js');
 // venue names, the season's best result, landmark heights
 await import('./polish.test.js');
+// the stadiums' scenery: marks on the oval, crowds, seat colours, the water jump
+await import('./trackScenery.test.js');
