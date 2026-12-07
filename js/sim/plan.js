@@ -29,10 +29,31 @@ export const angDiff = (a, b) =>
 
 /**
  * A box blur round the loop: entry p of the result is the mean of src over p - r(p) .. p + r(p).
+ * Uses a Float64 prefix sum over three copies of the lap so arbitrary radii are O(1) per point.
  * @param {ArrayLike<number>} src @param {number} len @param {number} lap @param {(p: number) => number} r
  */
 function loopBlur(src, len, lap, r) {
   const out = new Float32Array(len);
+  const lapI = lap | 0;
+  if (lapI > 0 && lapI === lap) {
+    const pref = new Float64Array(lapI * 3 + 1);
+    let acc = 0;
+    for (let i = 0; i < lapI; i++) { acc += src[i]; pref[i + 1] = acc; }
+    for (let i = 0; i < lapI; i++) { acc += src[i]; pref[lapI + i + 1] = acc; }
+    for (let i = 0; i < lapI; i++) { acc += src[i]; pref[2 * lapI + i + 1] = acc; }
+    for (let p = 0; p < len; p++) {
+      const rp = r(p);
+      if (rp < lapI) {
+        const base = (p % lapI) + lapI;
+        out[p] = (pref[base + rp + 1] - pref[base - rp]) / (2 * rp + 1);
+      } else {
+        let s = 0;
+        for (let j = -rp; j <= rp; j++) s += src[(((p + j) % lap) + lap) % lap];
+        out[p] = s / (2 * rp + 1);
+      }
+    }
+    return out;
+  }
   for (let p = 0; p < len; p++) {
     const rp = r(p);
     let s = 0;
@@ -45,12 +66,18 @@ function loopBlur(src, len, lap, r) {
 /** @param {number} lap */
 const wrapper = (lap) => /** @param {number} p */ (p) => (((p % lap) + lap) % lap) | 0;
 
+/** @type {Map<string, Plan>} */
+const PLAN_CACHE = new Map();
+
 /**
  * @param {Course} course
  * @param {{ lap: number, D: number, offset: number, width: ArrayLike<number> }} tr
  * @returns {Plan}
  */
 export function buildPlan(course, tr) {
+  const key = `${course.id}:${tr.D}:${tr.lap}:${Math.round(tr.width[0] * 100)}`;
+  const hit = PLAN_CACHE.get(key);
+  if (hit) return hit;
   const lap = tr.lap, n = Math.ceil(lap) + 1, wrap = wrapper(lap);
   const path = coursePath(course);
   const mk = lap / path.len;
@@ -77,7 +104,10 @@ export function buildPlan(course, tr) {
     const a = wrap(p - 5), b = wrap(p + 5);
     Kr[p] = angDiff(Math.atan2(TY[b], TX[b]), Math.atan2(TY[a], TX[a])) / 10;
   }
-  return { lap, n, X, Y, TX, TY, K: loopBlur(Kr, n, lap, () => 8), hwL, terrL, mk };
+  const plan = { lap, n, X, Y, TX, TY, K: loopBlur(Kr, n, lap, () => 8), hwL, terrL, mk };
+  if (PLAN_CACHE.size > 128) PLAN_CACHE.clear();
+  PLAN_CACHE.set(key, plan);
+  return plan;
 }
 
 /**
@@ -90,8 +120,11 @@ function widths(course, tr, n) {
   const wrap = wrapper(tr.lap), hwL = new Float32Array(n), ampRaw = new Float32Array(n);
   /** @type {Terrain[]} */
   const terrL = new Array(n);
+  const secs = course.s, nSec = secs.length;
+  let si = 0;
   for (let p = 0; p < n; p++) {
-    const sx = course.s.find((x) => p >= x[0] && p < x[1]) ?? course.s[course.s.length - 1];
+    while (si < nSec - 1 && p >= secs[si][1]) si++;
+    const sx = p >= secs[si][0] && p < secs[si][1] ? secs[si] : secs[nSec - 1];
     hwL[p] = sx[4] / 2; terrL[p] = sx[3];
     ampRaw[p] = sx[4] < 12 ? AMP[sx[3]] : 0;
   }

@@ -22,21 +22,66 @@
 // up to `maxDir` connections instead of `maxRoom`, and its presence list goes out at most once
 // a second, however often it changes.
 
+import fs from 'node:fs';
+import path from 'node:path';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { accountApi } from './accounts.mjs';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png',
+  '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.xml': 'application/xml', '.txt': 'text/plain; charset=utf-8',
+};
 
-export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir = 500, dirEveryMs = 1000, maxMsg = 64 * 1024, origins = null, data = null, authPerMin = 10, trustProxy = false, log = () => {} } = {}) {
+function makeStatic(dir) {
+  const root = path.resolve(dir);
+  const cache = new Map();
+  return (req, res) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+    const rawPath = new URL(req.url, 'http://x').pathname;
+    const rel = rawPath === '/' ? 'index.html' : rawPath.replace(/^\/+/, '');
+    const abs = path.resolve(root, rel);
+    if (!abs.startsWith(root + path.sep) && abs !== root) return false;
+    const ae = String(req.headers['accept-encoding'] || '');
+    const enc = ae.includes('br') && fs.existsSync(abs + '.br') ? 'br' : ae.includes('gzip') && fs.existsSync(abs + '.gz') ? 'gzip' : '';
+    const file = enc ? abs + (enc === 'br' ? '.br' : '.gz') : abs;
+    if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return false;
+    let entry = cache.get(file);
+    if (!entry) {
+      const buf = fs.readFileSync(file);
+      const etag = '"' + crypto.createHash('sha1').update(buf).digest('base64url').slice(0, 16) + '"';
+      entry = { buf, etag };
+      if (cache.size > 512) cache.clear();
+      cache.set(file, entry);
+    }
+    const ext = path.extname(abs);
+    const head = {
+      'content-type': MIME[ext] || 'application/octet-stream',
+      'cache-control': ext === '.html' ? 'public, max-age=300' : 'public, max-age=86400',
+      etag: entry.etag,
+      vary: 'Accept-Encoding',
+      ...(enc ? { 'content-encoding': enc } : {}),
+    };
+    if (req.headers['if-none-match'] === entry.etag) { res.writeHead(304, head); res.end(); return true; }
+    res.writeHead(200, head);
+    res.end(req.method === 'HEAD' ? undefined : entry.buf);
+    return true;
+  };
+}
+
+export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir = 500, dirEveryMs = 1000, maxMsg = 64 * 1024, origins = null, data = null, staticDir = null, authPerMin = 10, trustProxy = false, log = () => {} } = {}) {
   const rooms = new Map(); // room -> Set of clients
   const all = new Set(); // every open connection
   let nextId = 1;
 
   const api = data ? accountApi({ dir: data, origins, authPerMin, trustProxy, log }) : null;
+  const serveStatic = staticDir ? makeStatic(staticDir) : null;
   const server = http.createServer((req, res) => {
     if (api && api(req, res)) return;
+    if (serveStatic && serveStatic(req, res)) return;
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
     res.end('Harrier relay. Connect with a WebSocket.\n');
   });
@@ -96,12 +141,21 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir
       else return kill(c, 1002);
       if (c.frag.reduce((s, x) => s + x.length, 0) > maxMsg) return kill(c, 1009);
       if (!fin) continue;
-      const msg = Buffer.concat(c.frag); c.frag = null;
+      const msg = c.frag.length === 1 ? c.frag[0] : Buffer.concat(c.frag); c.frag = null;
       if (c.fragOp === 1) onText(c, msg.toString('utf8'));
+      else if (c.fragOp === 2) onBinary(c, msg);
     }
   }
 
   // --- rooms -----------------------------------------------------------------------------
+  function onBinary(c, msg) {
+    const now = Date.now();
+    c.tokens = Math.min(200, c.tokens + ((now - c.last) / 1000) * 60); c.last = now;
+    if (c.tokens < 1 || !c.room) return;
+    c.tokens--;
+    const out = frame(2, msg);
+    for (const o of rooms.get(c.room) || []) if (o !== c && !o.dead && !o.socket.destroyed) o.socket.write(out);
+  }
   function onText(c, text) {
     // a fair share each: about 60 messages a second, in bursts of up to 200
     const now = Date.now();
@@ -174,6 +228,6 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = +(process.env.PORT || process.argv[2] || 8787);
   const origins = process.env.ORIGINS ? process.env.ORIGINS.split(',').map((s) => s.trim()).filter(Boolean) : null;
-  const data = process.env.DATA || null, trustProxy = !!process.env.TRUST_PROXY;
-  startRelay({ port, origins, data, trustProxy, log: (...a) => console.log(new Date().toISOString(), ...a) }).then(({ port: p }) => console.log(`Harrier relay listening on port ${p}${data ? `, accounts in ${data}` : ''}`));
+  const data = process.env.DATA || null, staticDir = process.env.STATIC || null, trustProxy = !!process.env.TRUST_PROXY;
+  startRelay({ port, origins, data, staticDir, trustProxy, log: (...a) => console.log(new Date().toISOString(), ...a) }).then(({ port: p }) => console.log(`Harrier relay listening on port ${p}${data ? `, accounts in ${data}` : ''}${staticDir ? `, static ${staticDir}` : ''}`));
 }

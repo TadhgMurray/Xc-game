@@ -67,37 +67,27 @@ function boxBlur(a, r) {
   return out;
 }
 
+const EXP_300 = new Float64Array(2048);
+for (let i = 0; i < 2048; i++) EXP_300[i] = 1 - Math.exp(-i / 300);
+
+/** @typedef {{ sec: Uint8Array, terr: Terrain[], mudness: Float32Array, churnCap: Float32Array, tcost: Float32Array,
+ *   soak: Float32Array, elev: Float32Array, width: Float32Array, wAhead: Float32Array, grade: Float32Array,
+ *   obst: Float32Array, features: Feature[], sections: SectionRun[], minE: number, maxE: number, hasChurn: boolean }} TrackBase */
+/** @type {Map<string, TrackBase>} */
+const TRACK_CACHE = new Map();
+
 export class Track {
   /** @param {Course} course @param {number} D race distance @param {{ startWidth?: number }} o */
   constructor(course, D, { startWidth = 40 } = {}) {
     this.course = course;
     this.D = Math.round(D);
+    this.D1 = this.D + 1;
     this.lap = course.lap;
+    this.lapI = Math.round(this.lap);
     this.offset = (this.lap - (this.D % this.lap)) % this.lap;
     const N = this.D + 2;
-    this.sec = new Uint8Array(N);
-    /** @type {Terrain[]} */
-    this.terr = new Array(N);
-    this.mudness = new Float32Array(N);
-    this.churnCap = new Float32Array(N); // how much worse the ground here can get as the field cuts it up
-    this.tcost = new Float32Array(N);
-    // weather.js: how much a wetter day softens each metre, how wet the ground is against an
-    // ordinary day here, and the cost of rain or snow itself (all neutral until the weather says)
-    this.soak = new Float32Array(N); this.wet = 0; this.wxK = 1;
-    const { elev, width } = this.ground(N);
-    this.elev = boxBlur(elev, 14);
     this.chute = 10; // the finish funnels into a chute about 10 m wide over the last 200 m
-    this.width = this.funnel(boxBlur(width, 20), startWidth); // courses funnel over ~40 m, not in a stride
-    // narrowest point in the next 45 m: runners start funnelling in before a narrowing
-    this.wAhead = new Float32Array(N);
-    for (let i = 0; i < N; i++) { let m = this.width[i]; for (let j = 1; j <= 45 && i + j < N; j++) m = Math.min(m,
-        this.width[i + j]); this.wAhead[i] = m; }
-    this.grade = new Float32Array(N);
-    for (let i = 0; i < N; i++) this.grade[i] =
-        clamp((this.elev[Math.min(N - 1, i + 6)] - this.elev[Math.max(0, i - 6)]) / 12, -0.3, 0.3);
-    this.obst = new Float32Array(N).fill(1);
-    /** @type {Feature[]} obstacles and features in race metres */
-    this.features = this.placeFeatures(N);
+    this.wet = 0; this.wxK = 1;
     this.heat = course.temp > 18 ? 1 + (course.temp - 18) * 0.004 : 1;
     /** @type {Float32Array|null} */
     this.detour = null; // a steeple's water-jump detour: what a metre of the oval is worth there
@@ -108,12 +98,73 @@ export class Track {
     /** @type {Float32Array|null} */ this.tcost0 = null;
     /** @type {Float32Array|null} */ this.mud0 = null;
     /** @type {Float32Array|null} */ this.passes = null;
+
+    const key = `${course.id}:${this.D}:${Math.round(startWidth * 100)}`;
+    let base = TRACK_CACHE.get(key);
+    if (!base) {
+      this.sec = new Uint8Array(N);
+      /** @type {Terrain[]} */
+      this.terr = new Array(N);
+      this.mudness = new Float32Array(N);
+      this.churnCap = new Float32Array(N);
+      this.tcost = new Float32Array(N);
+      this.soak = new Float32Array(N);
+      const { elev, width } = this.ground(N);
+      this.elev = boxBlur(elev, 14);
+      this.width = this.funnel(boxBlur(width, 20), startWidth);
+      this.wAhead = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        let m = this.width[i];
+        const end = i + 45 < N ? i + 45 : N - 1;
+        for (let j = i + 1; j <= end; j++) if (this.width[j] < m) m = this.width[j];
+        this.wAhead[i] = m;
+      }
+      this.grade = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        this.grade[i] = clamp((this.elev[i + 6 < N ? i + 6 : N - 1] - this.elev[i > 6 ? i - 6 : 0]) / 12, -0.3, 0.3);
+      }
+      this.obst = new Float32Array(N).fill(1);
+      /** @type {Feature[]} obstacles and features in race metres */
+      this.features = this.placeFeatures(N);
+      this.sections = this.sectionRuns(N);
+      let minE = Infinity, maxE = -Infinity;
+      for (let i = 0; i < N; i++) {
+        const e = this.elev[i];
+        if (e < minE) minE = e;
+        if (e > maxE) maxE = e;
+      }
+      this.minE = minE; this.maxE = maxE;
+      let hasChurn = false;
+      for (let i = 0; i < N; i++) if (this.churnCap[i] > 0) { hasChurn = true; break; }
+      base = {
+        sec: this.sec, terr: this.terr, mudness: Float32Array.from(this.mudness), churnCap: this.churnCap,
+        tcost: Float32Array.from(this.tcost), soak: this.soak, elev: this.elev, width: this.width,
+        wAhead: this.wAhead, grade: this.grade, obst: this.obst, features: this.features, sections: this.sections,
+        minE, maxE, hasChurn,
+      };
+      if (TRACK_CACHE.size > 128) TRACK_CACHE.clear();
+      TRACK_CACHE.set(key, base);
+    } else {
+      this.sec = base.sec;
+      this.terr = base.terr;
+      this.mudness = Float32Array.from(base.mudness);
+      this.churnCap = base.churnCap;
+      this.tcost = Float32Array.from(base.tcost);
+      this.soak = base.soak;
+      this.elev = base.elev;
+      this.width = base.width;
+      this.wAhead = base.wAhead;
+      this.grade = base.grade;
+      this.obst = base.obst;
+      this.features = base.features;
+      this.sections = base.sections;
+      this.minE = base.minE;
+      this.maxE = base.maxE;
+    }
     // equivalent-distance integral for a reference runner (used for AI pacing)
     this.E = new Float32Array(N);
     this.refreshE();
-    this.sections = this.sectionRuns(N);
-    this.minE = Math.min(...this.elev); this.maxE = Math.max(...this.elev);
-    this.lines = initLines(this.churnCap, this.lap); // mud lines: strips across the course that churn on their own
+    this.lines = base.hasChurn ? initLines(this.churnCap, this.lap) : null;
   }
   /**
    * Each metre's ground from the course's sections: the going, how far it can churn, its cost;
@@ -124,6 +175,7 @@ export class Track {
     const course = this.course, lap = this.lap;
     const elev = new Float32Array(N), width = new Float32Array(N);
     const rain = course.weather === 'rain' || course.weather === 'drizzle' ? 0.12 : 0;
+    const ov = course.oval ? ovalOf(course) : null;
     for (let i = 0; i < N; i++) {
       const p = (this.offset + i) % lap, k = sectionAtLap(course, p), sx = course.s[k], T = TERRAIN[sx[3]];
       elev[i] = elevAtLap(course, p);
@@ -136,7 +188,7 @@ export class Track {
       // of the field rather than slowing everyone
       this.mudness[i] = Math.max(0, this.mudness[i] - this.churnCap[i] * 0.45);
       this.tcost[i] = T.cost * (T.track ? 1 : XC_BASE) * (course.rough ?? 1); // rough: tussocks and plough
-      if (course.oval) this.tcost[i] *= turnCost(ovalOf(course), p); // a 200 m oval's tight turns
+      if (ov) this.tcost[i] *= turnCost(ov, p); // a 200 m oval's tight turns
       this.soak[i] = soft ? Math.min(1, T.mudBase * 1.2) : 0;
     }
     return { elev, width };
@@ -183,9 +235,14 @@ export class Track {
     return runs.filter((x) => x.start < this.D);
   }
   /** @param {number} s */
-  idx(s) { return clamp(Math.floor(s), 0, this.D + 1); }
+  idx(s) { return s <= 0 ? 0 : s >= this.D1 ? this.D1 : s | 0; }
   /** The going underfoot: the course's mud, what the field has churned, and today's rain. @param {number} i */
-  mudAt(i) { return this.wet ? clamp(this.mudness[i] + this.soak[i] * this.wet, 0, 1.25) : this.mudness[i]; }
+  mudAt(i) {
+    const m = this.mudness[i];
+    if (!this.wet) return m;
+    const v = m + this.soak[i] * this.wet;
+    return v < 0 ? 0 : v > 1.25 ? 1.25 : v;
+  }
   /**
    * For drawing: { o, rut, firm }, where the churned line runs and the going on it and beside
    * it, or null where the ground has no strips (then mudAt is the going everywhere).
@@ -194,44 +251,81 @@ export class Track {
   goingAt(i) { return going(this, i); }
   /** @param {number} i */
   costRef(i) {
-    return gradeFactor(this.grade[i], 3.2, 2.2) * this.tcost[i] * (1 + this.mudAt(i) * 0.13) * this.heat * this.obst[i]
-      * this.wxK;
+    const g = this.grade[i];
+    let gf;
+    if (g >= 0) gf = 1 + g * 3.2;
+    else {
+      const ge = g < -0.08 ? -0.08 - (g + 0.08) * 0.6 : g;
+      gf = 1 + ge * 2.2;
+      if (gf < 0.84) gf = 0.84;
+    }
+    return gf * this.tcost[i] * (1 + this.mudAt(i) * 0.13) * this.heat * this.obst[i] * this.wxK;
   }
   /**
    * What a metre costs this runner, o metres right of the middle (the mud lines), against flat grass.
    * @param {number} s @param {Physiology} ph @param {number} [o]
    */
   cost(s, ph, o) {
-    const i = this.idx(s), mud = o == null || !this.lines ? this.mudAt(i) : mudAtO(this, i, o);
-    return gradeFactor(this.grade[i], ph.upK, ph.downK) * this.tcost[i] * (1 + mud * ph.mudK) * this.heat * this.obst[i]
-      * this.wxK;
+    const i = s <= 0 ? 0 : s >= this.D1 ? this.D1 : s | 0;
+    const mud = o == null || !this.lines ? this.mudAt(i) : mudAtO(this, i, o);
+    const g = this.grade[i];
+    let gf;
+    if (g >= 0) gf = 1 + g * ph.upK;
+    else {
+      const ge = g < -0.08 ? -0.08 - (g + 0.08) * 0.6 : g;
+      gf = 1 + ge * ph.downK;
+      if (gf < 0.84) gf = 0.84;
+    }
+    return gf * this.tcost[i] * (1 + mud * ph.mudK) * this.heat * this.obst[i] * this.wxK;
   }
   /** The pacing integral, after the weather changes the going. */
-  refreshE() { for (let i = 1; i < this.E.length; i++) this.E[i] = this.E[i - 1] + this.costRef(i - 1); }
+  refreshE() {
+    const E = this.E, n = E.length, grade = this.grade, tcost = this.tcost, obst = this.obst;
+    const mudness = this.mudness, soak = this.soak, wet = this.wet, hw = this.heat * this.wxK;
+    for (let i = 1; i < n; i++) {
+      const k = i - 1, g = grade[k];
+      let gf;
+      if (g >= 0) gf = 1 + g * 3.2;
+      else {
+        const ge = g < -0.08 ? -0.08 - (g + 0.08) * 0.6 : g;
+        gf = 1 + ge * 2.2;
+        if (gf < 0.84) gf = 0.84;
+      }
+      let m = mudness[k];
+      if (wet) { m += soak[k] * wet; if (m < 0) m = 0; else if (m > 1.25) m = 1.25; }
+      E[i] = E[k] + gf * tcost[k] * (1 + m * 0.13) * obst[k] * hw;
+    }
+  }
   /** @param {ArrayLike<number>} a @param {number} s */
   lerpAt(a, s) {
-    const i = clamp(Math.floor(s), 0, this.D), f = clamp(s - i, 0, 1);
-    return lerp(a[i], a[Math.min(i + 1, this.D + 1)], f);
+    const D = this.D;
+    if (s <= 0) return a[0];
+    if (s >= D) {
+      const f = s - D;
+      return f >= 1 ? a[this.D1] : a[D] + (a[this.D1] - a[D]) * f;
+    }
+    const i = s | 0;
+    return a[i] + (a[i + 1] - a[i]) * (s - i);
   }
   /** @param {number} s */
   elevAt(s) { return this.lerpAt(this.elev, s); }
   /** @param {number} s */
   widthAt(s) { return this.lerpAt(this.width, s); }
   /** @param {number} s */
-  aheadWidth(s) { return this.wAhead[this.idx(s)]; }
+  aheadWidth(s) { return this.wAhead[s <= 0 ? 0 : s >= this.D1 ? this.D1 : s | 0]; }
   /**
    * Signed curvature per race metre (left bends positive), and the average over the next
    * 40 m: what a runner looking ahead for the inside line sees coming.
    * @param {Plan} plan
    */
   setBends(plan) {
-    const N = this.D + 2;
-    for (let i = 0; i < N; i++) this.curv[i] = plan.K[(this.offset + i) % this.lap | 0];
+    const N = this.D + 2, lap = this.lap, off = this.offset, K = plan.K, curv = this.curv, bendAhead = this.bendAhead;
+    for (let i = 0; i < N; i++) curv[i] = K[(off + i) % lap | 0];
     let sum = 0;
     for (let i = N - 1; i >= 0; i--) {
-      sum += this.curv[i];
-      if (i + 40 < N) sum -= this.curv[i + 40];
-      this.bendAhead[i] = sum / 40;
+      sum += curv[i];
+      if (i + 40 < N) sum -= curv[i + 40];
+      bendAhead[i] = sum / 40;
     }
   }
   /**
@@ -241,13 +335,18 @@ export class Track {
    * @param {number} s @param {number} off
    */
   lineFactor(s, off) {
-    const i = this.idx(s), d = this.detour?.[i];
-    if (d) return d;
-    return clamp(1 + this.curv[i] * clamp(off, -8, 8) * 0.6, 0.88, 1.12);
+    const i = s <= 0 ? 0 : s >= this.D1 ? this.D1 : s | 0;
+    if (this.detour) { const d = this.detour[i]; if (d) return d; }
+    const co = off < -8 ? -8 : off > 8 ? 8 : off;
+    const v = 1 + this.curv[i] * co * 0.6;
+    return v < 0.88 ? 0.88 : v > 1.12 ? 1.12 : v;
   }
   /** @param {number} s */
-  sectionAt(s) { return this.sections.find((x) => s >= x.start && s < x.end) ??
-      this.sections[this.sections.length - 1]; }
+  sectionAt(s) {
+    const secs = this.sections;
+    for (let i = 0; i < secs.length; i++) if (s >= secs[i].start && s < secs[i].end) return secs[i];
+    return secs[secs.length - 1];
+  }
   /** @param {number} s */
   nextSection(s) { return this.sections[this.sections.indexOf(this.sectionAt(s)) + 1] ?? null; }
   /** @param {number} s */
@@ -259,18 +358,25 @@ export class Track {
    * @param {number} a from @param {number} b to @param {number} [o] metres right of the middle
    */
   churn(a, b, o) {
+    const m0 = Math.max(0, Math.floor(a) + 1), e = Math.min(this.D, Math.floor(b));
+    if (m0 > e) return;
     const mud0 = (this.mud0 ??= Float32Array.from(this.mudness));
     const passes = (this.passes ??= new Float32Array(Math.ceil(this.lap) + 1));
-    const N = this.mudness.length, lap = Math.round(this.lap), wet = this.wet;
-    for (let m = Math.max(0, Math.floor(a) + 1), e = Math.min(this.D, Math.floor(b)); m <= e; m++) {
-      if (!this.churnCap[m]) continue;
+    const N = this.mudness.length, lap = this.lapI, wet = this.wet;
+    const rk = wet > 0 ? 1 + 1.5 * Math.min(1, wet) : 1;
+    const cw = wet > 0 ? 1 + 0.8 * wet : 1;
+    const dry = wet <= 0;
+    const churnCap = this.churnCap, mudness = this.mudness, off = this.offset, lines = this.lines;
+    for (let m = m0; m <= e; m++) {
+      if (!churnCap[m]) continue;
       // rain makes it go faster
-      const p = (this.offset + m) % lap, n = ++passes[p], x =
-          1 - Math.exp((-n / 300) * (wet > 0 ? 1 + 1.5 * Math.min(1, wet) : 1));
-      const cw = wet > 0 ? 1 + 0.8 * wet : 1; // and deeper
-      for (let i = (((p - this.offset) % lap) + lap) % lap; i < N; i += lap) this.mudness[i] = Math.min(1,
-          mud0[i] + this.churnCap[i] * x * cw);
-      if (this.lines && o != null) churnStrip(this, this.lines, m, o);
+      const p = (off + m) % lap, n = ++passes[p];
+      const x = dry && n < 2048 ? EXP_300[n] : 1 - Math.exp((-n / 300) * rk);
+      for (let i = (((p - off) % lap) + lap) % lap; i < N; i += lap) {
+        const v = mud0[i] + churnCap[i] * x * cw;
+        mudness[i] = v < 1 ? v : 1;
+      }
+      if (lines && o != null) churnStrip(this, lines, m, o);
     }
   }
   /**
@@ -286,14 +392,18 @@ export class Track {
     this.head.fill(0); this.draftK.fill(1 - 0.75 * AIR);
     if (wind && wind.speed >= 0.2) {
       const wx = Math.cos(wind.to), wy = Math.sin(wind.to), v = 5;
-      for (let i = 0; i < this.D + 2; i++) {
-        const p = (this.offset + i) % this.lap | 0, tx = plan.TX[p], ty = plan.TY[p], L = Math.hypot(tx, ty) || 1;
-        const expo = EXPOSURE[this.terr[i]] * (this.width[i] > 12 ? 1 : 0.85);
-        const h = clamp((-(wx * tx + wy * ty) / L) * wind.speed * expo, -v * 0.6, v);
-        this.head[i] = h;
+      const N = this.D + 2, lap = this.lap, off = this.offset;
+      const TX = plan.TX, TY = plan.TY, terr = this.terr, width = this.width;
+      const head = this.head, tcost = this.tcost, draftK = this.draftK, ws = wind.speed;
+      for (let i = 0; i < N; i++) {
+        const p = (off + i) % lap | 0, tx = TX[p], ty = TY[p], L = Math.hypot(tx, ty) || 1;
+        const expo = EXPOSURE[terr[i]] * (width[i] > 12 ? 1 : 0.85);
+        let h = (-(wx * tx + wy * ty) / L) * ws * expo;
+        if (h < -v * 0.6) h = -v * 0.6; else if (h > v) h = v;
+        head[i] = h;
         const q = ((v + h) / v) ** 2, solo = 1 + AIR * (q - 1);
-        this.tcost[i] = t0[i] * solo;
-        this.draftK[i] = (solo - 0.75 * AIR * q) / solo;
+        tcost[i] = t0[i] * solo;
+        draftK[i] = (solo - 0.75 * AIR * q) / solo;
       }
     }
     this.refreshE();

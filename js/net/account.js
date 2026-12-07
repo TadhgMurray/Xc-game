@@ -96,6 +96,8 @@ async function claudeApis() {
 /** @returns {{ base: string, token: string, uid: string, user: string } | null} */
 const saved = () => { const a = store.get(KEY); return a && typeof a === 'object' && typeof a.token === 'string' ? a : null; };
 
+/** @type {Map<string, { etag: string, data: Doc }>} */
+const GET_CACHE = new Map();
 /** A call to the relay's account server, signed in as this device's account.
  * @param {{ base: string }} b @param {string} method @param {string} path @param {unknown} [body]
  * @returns {Promise<Doc>} */
@@ -103,11 +105,25 @@ export async function api(b, method, path, body) {
   const a = saved();
   const headers = /** @type {Record<string, string>} */ ({ 'content-type': 'application/json' });
   if (a?.base === b.base) headers.authorization = 'Bearer ' + a.token;
+  const key = method === 'GET' ? `${b.base}${path}|${a?.uid ?? ''}` : '';
+  const hit = key ? GET_CACHE.get(key) : null;
+  if (hit) headers['if-none-match'] = hit.etag;
   const r = await fetch(b.base + 'api/' + path, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+  if (r.status === 304 && hit) return hit.data;
   /** @type {Doc | null} */
   let j = null; try { j = await r.json(); } catch { /* empty */ }
   if (!r.ok) throw new HttpError(typeof j?.error === 'string' ? j.error : `Error ${r.status}`, r.status);
-  return j ?? {};
+  const out = j ?? {};
+  if (key) {
+    const etag = r.headers.get('etag');
+    if (etag) {
+      if (GET_CACHE.size > 64) GET_CACHE.delete(GET_CACHE.keys().next().value ?? '');
+      GET_CACHE.set(key, { etag, data: out });
+    }
+  } else if (method !== 'GET') {
+    GET_CACHE.clear();
+  }
+  return out;
 }
 /** @param {unknown} x @returns {x is Doc} */
 export const isDoc = (x) => !!x && typeof x === 'object';

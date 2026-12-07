@@ -34,6 +34,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 
 const USER_RE = /^[a-z0-9_-]{3,20}$/;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -52,11 +53,22 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
   fs.mkdirSync(path.join(dir, 'leagues'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'teams'), { recursive: true });
   const file = (...p) => path.join(dir, ...p);
-  const read = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+  const docCache = new Map();
+  const read = (f, d) => {
+    if (docCache.has(f)) return docCache.get(f);
+    try {
+      const val = JSON.parse(fs.readFileSync(f, 'utf8'));
+      if (docCache.size > 512) docCache.delete(docCache.keys().next().value);
+      docCache.set(f, val);
+      return val;
+    } catch { return d; }
+  };
   const write = (f, obj) => {
     const tmp = `${f}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(obj));
     fs.renameSync(tmp, f);
+    if (docCache.size > 512) docCache.delete(docCache.keys().next().value);
+    docCache.set(f, obj);
   };
   const users = read(file('users.json'), { byName: {}, users: {} });
   const tokens = read(file('tokens.json'), {});
@@ -217,10 +229,16 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
     const url = new URL(req.url, 'http://x');
     if (!url.pathname.startsWith('/api/')) return false;
     const origin = req.headers.origin;
-    const head = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', vary: 'Origin' };
+    const head = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', vary: 'Origin, Accept-Encoding' };
     if (origin) {
       if (origins && !origins.includes(origin)) { res.writeHead(403, head); res.end('{"error":"Origin not allowed."}'); return true; }
-      Object.assign(head, { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS', 'access-control-max-age': '600' });
+      Object.assign(head, {
+        'access-control-allow-origin': origin,
+        'access-control-allow-headers': 'content-type, authorization, if-none-match',
+        'access-control-expose-headers': 'etag',
+        'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
+        'access-control-max-age': '600',
+      });
     }
     if (req.method === 'OPTIONS') { res.writeHead(204, head); res.end(); return true; }
     const ip = (trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '?';
@@ -236,8 +254,20 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
           out = !body || typeof body !== 'object' ? [400, { error: 'Bad JSON.' }] : await route(req, url, body, ip);
         }
       } catch (e) { log('api error', e.message); out = [500, { error: 'Something went wrong.' }]; }
+      const raw = Buffer.from(JSON.stringify(out[1]));
+      if (req.method === 'GET' && out[0] === 200) {
+        const etag = '"' + crypto.createHash('sha1').update(raw).digest('base64url').slice(0, 16) + '"';
+        head.etag = etag;
+        if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); res.end(); return; }
+      }
+      const ae = String(req.headers['accept-encoding'] || '');
+      let payload = raw;
+      if (raw.length >= 256) {
+        if (ae.includes('br')) { payload = zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } }); head['content-encoding'] = 'br'; }
+        else if (ae.includes('gzip')) { payload = zlib.gzipSync(raw, { level: 6 }); head['content-encoding'] = 'gzip'; }
+      }
       res.writeHead(out[0], head);
-      res.end(JSON.stringify(out[1]));
+      res.end(payload);
     });
     return true;
   };

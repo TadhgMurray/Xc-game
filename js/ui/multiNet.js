@@ -4,7 +4,10 @@
 import { esc, clamp, lerp, fmtTime, ordinal } from '../util.js';
 import { shortName } from '../sim/athlete.js';
 import { or } from './pageKit.js';
-import { encodeSnap, decodeSnap, encodeInput, applyInput, readFlags, finOf, PER } from '../net/protocol.js';
+import {
+  createSnapState, decodeSnapDelta, encodeInput, applyInput, readFlags, finOf, PER,
+  LOCKSTEP_DT, raceChecksum, encodeLockstepFrame, decodeLockstepFrame,
+} from '../net/protocol.js';
 
 /**
  * The parts of a runner and a race these hooks read and move (js/sim/race.js).
@@ -37,7 +40,7 @@ import { encodeSnap, decodeSnap, encodeInput, applyInput, readFlags, finOf, PER 
 /** @param {{ pname?: string, ath: { first: string, last: string, mono?: boolean } }} r */
 export const nameOf = (r) => or(r.pname, shortName(r.ath));
 
-const SNAP_MS = 100, INPUT_MS = 100, DELAY = 0.22; // guests show the race this far (wall seconds) behind the host
+const SNAP_MS = 200, INPUT_MS = 100, DELAY = 0.25; // guests show the race this far (wall seconds) behind the host
 // Waits on the race screen, each with a way out:
 // AUTO_GO_S: the host's start sheet goes to the line by itself after this long, so nobody waits
 //   on a host who has wandered off. START_SLOW_MS / START_GIVEUP_MS: a guest who has had no word
@@ -140,14 +143,47 @@ data-o="leave">Leave the race</button></div></div>`);
   };
 }
 
-// -- the host: run the race, send it out, take the guests' controls
-/** @typedef {{ seq: WeakMap<RaceEvent, number>, nextSeq: number, acc: number, q: number, fast: boolean }} Out */
+// -- the host: run the race in deterministic fixed steps, broadcast tiny lockstep frames (~55 B/s)
+/** @typedef {import('../net/protocol.js').LockChange} LockChange */
+/** @typedef {{ acc: number, simAcc: number, tick: number, q: number, fast: boolean,
+ *   lastCtrl: Map<number, string>, changes: LockChange[] }} Out */
+/** @param {Runner} r */
+function packCtrl(r) {
+  const c = r.ctrl;
+  const sw = (c.surge ? 1 : 0) | (c.follow ? 2 : 0) | (c.auto ? 4 : 0) | (c.touched ? 8 : 0) | (c.dip ? 16 : 0);
+  const effort = c.dialSet ? Math.round((c.effort ?? 1) * 1000) : -1;
+  const steer = Math.sign(c.steer ?? 0);
+  return { effort, sw, steer, key: `${effort}|${sw}|${steer}` };
+}
+/** @param {Net} N @param {Out} out @param {number} wallDt */
+function hostStepLockstep(N, out, wallDt) {
+  const { race } = N, st = A(N).state;
+  if (st.paused || st.countdown || race.done) return;
+  out.simAcc += wallDt * st.speed;
+  let steps = 0;
+  while (out.simAcc >= LOCKSTEP_DT && !over(race) && steps < 20) {
+    out.simAcc -= LOCKSTEP_DT;
+    out.tick++;
+    steps++;
+    for (let i = 0; i < race.humans.length; i++) {
+      const r = race.humans[i], cur = packCtrl(r);
+      if (out.lastCtrl.get(r.idx) !== cur.key) {
+        out.lastCtrl.set(r.idx, cur.key);
+        out.changes.push({ tick: out.tick, idx: r.idx, effort: cur.effort, sw: cur.sw, steer: cur.steer });
+      }
+    }
+    race.step(LOCKSTEP_DT);
+  }
+  // Keep a rolling 25-tick window of human control changes for packet-loss resilience
+  const minTick = out.tick - 25;
+  while (out.changes.length && out.changes[0].tick < minTick) out.changes.shift();
+}
 /** @param {Net} N */
 function attachHost(N) {
   const { race, S, me, rid, H } = N, api = A(N);
   const byPid = new Map(race.humans.map((r) => [r.pid, r]));
   /** @type {Out} */
-  const out = { seq: new WeakMap(), nextSeq: 1, acc: 0, q: 0, fast: false };
+  const out = { acc: 0, simAcc: 0, tick: 0, q: 0, fast: false, lastCtrl: new Map(), changes: [] };
   N.offs.push(S.on('input', /** @param {string} pid @param {import('../net/protocol.js').Input} inp */ (pid, inp) => {
     const r = byPid.get(pid); if (r && r !== me && inp.rid === rid) applyInput(race, r, inp);
   }));
@@ -160,6 +196,7 @@ function attachHost(N) {
     const r = byPid.get(pid); if (r && !r.done) race.log(`${nameOf(r)} is back.`, 'net', r);
   }));
   let rafAt = performance.now(), bgAt = rafAt, goLeft = AUTO_GO_S;
+  H.advance = (dt) => { hostStepLockstep(N, out, dt); };
   H.frame = (dt) => { rafAt = performance.now(); hostSend(N, out, dt); };
   // the browser has stopped drawing frames (the tab is in the background): run the race here
   N.timers.push(every(() => {
@@ -167,10 +204,7 @@ function attachHost(N) {
     const st = api.state;
     if (now - rafAt < 400 || st.ended) return;
     const wall = Math.min(2, (now - from) / 1000);
-    if (!st.paused && !race.done) {
-      const simDt = wall * st.speed, n = Math.max(1, Math.ceil(simDt / 0.1));
-      for (let i = 0; i < n && !over(race); i++) race.step(simDt / n);
-    }
+    hostStepLockstep(N, out, wall);
     hostSend(N, out, wall);
     if (over(race)) api.end();
   }, BG_MS));
@@ -205,21 +239,15 @@ function hostSend(N, out, dt) {
   if (st.speed !== want) api.setSpeed(want, false);
   if (out.acc < SNAP_MS) return;
   out.acc = 0; out.q++;
-  const ev = race.events.slice(-6).map((e) => {
-    if (!out.seq.has(e)) out.seq.set(e, out.nextSeq++);
-    return [out.seq.get(e), Math.round(e.t * 1000), e.type, e.who ?? '', e.text];
-  });
-  const fin = out.q % 5 === 0 ? finOf(race) : finOf({ finishers: race.finishers.filter((r) => r.time > race.t - 4) });
   const cd = st.countdown ?? 0, sp = st.paused || st.countdown ? 0 : st.speed;
-  // encodeSnap's options are typed by their defaults (fin = null, ev = [])
-  S.sendSnap(encodeSnap(race, /** @type {never} */ ({ rid, q: out.q, cd, sp, fin, ev })));
+  S.sendSnap(encodeLockstepFrame({ rid, tick: out.tick, cd, sp, ck: raceChecksum(race), changes: out.changes }));
   if (out.q % 10 === 0) { // the countdown sets it back
     const pb = find(api, '#h-pause'); if (pb && pb.textContent !== 'Leave') pb.textContent = 'Leave';
   }
 }
 
 
-// -- a guest: the host's race as it arrives, a little behind, smoothed
+// -- a guest: runs deterministic lockstep locally (with delta-snapshot fallback)
 /**
  * @typedef {{ t: number, q: number, rid: number, cd: number, sp: number, at: number, r: number[],
  *   f?: number[] | null, ev: { seq: number, t: number, text: string, type: string, who: string }[],
@@ -227,7 +255,9 @@ function hostSend(N, out, dt) {
  * @typedef {{ time: number, place: number }} Fin
  * @typedef {{ buf: Snap[], fin: Map<number, Fin>, lastQ: number, playT: number | null, started: boolean,
  *   inAcc: number, inQuiet: number, inRepeat: number, lastInput: string, applied: number | null, effortSet: boolean,
- *   dipSends: number, lastSeq: number, passK: Int32Array, gone: boolean, t0: number, snapAt: number }} Guest
+ *   dipSends: number, lastSeq: number, passK: Int32Array, gone: boolean, t0: number, snapAt: number,
+ *   snap: import('../net/protocol.js').SnapState, lockTick: number, hostTick: number, hostCd: number, hostSp: number,
+ *   lockAcc: number, lockChanges: Map<number, LockChange[]> }} Guest
  */
 /** @param {Net} N */
 function attachGuest(N) {
@@ -235,7 +265,9 @@ function attachGuest(N) {
   /** @type {Guest} */
   const G = { buf: [], fin: new Map(), lastQ: -1, playT: null, started: false, inAcc: 0, inQuiet: 0, inRepeat: 0,
     lastInput: '', applied: null, effortSet: false, dipSends: 0, lastSeq: 0,
-    passK: new Int32Array(race.runners.length).fill(-1), gone: false, t0: performance.now(), snapAt: 0 };
+    passK: new Int32Array(race.runners.length).fill(-1), gone: false, t0: performance.now(), snapAt: 0,
+    snap: createSnapState(race.runners.length), lockTick: 0, hostTick: -1, hostCd: 0, hostSp: 0,
+    lockAcc: 0, lockChanges: new Map() };
   st.paused = true;
   N.offs.push(S.on('snap', /** @param {unknown} m */ (m) => { onSnap(N, G, m); }));
   // the result: every time and place, once the host has it
@@ -283,7 +315,23 @@ function setFin(G, f) {
 
 /** @param {Net} N @param {Guest} G @param {unknown} m */
 function onSnap(N, G, m) {
-  const { race, me } = N, s = /** @type {Snap | null} */ (decodeSnap(m, race.runners.length));
+  const { race, me } = N;
+  const lf = decodeLockstepFrame(m, race.runners.length);
+  if (lf) {
+    if (lf.rid !== N.rid) return;
+    G.snapAt = performance.now();
+    if (lf.tick > G.hostTick) G.hostTick = lf.tick;
+    G.hostCd = lf.cd; G.hostSp = lf.sp;
+    for (let i = 0; i < lf.changes.length; i++) {
+      const ch = lf.changes[i];
+      if (ch.tick <= G.lockTick) continue;
+      let list = G.lockChanges.get(ch.tick);
+      if (!list) G.lockChanges.set(ch.tick, (list = []));
+      if (!list.some((x) => x.idx === ch.idx)) list.push(ch);
+    }
+    return;
+  }
+  const s = /** @type {Snap | null} */ (decodeSnapDelta(m, race.runners.length, G.snap));
   if (s?.rid !== N.rid || s.q <= G.lastQ) return;
   G.lastQ = s.q; s.at = G.snapAt = performance.now();
   G.buf.push(s); if (G.buf.length > 40) G.buf.shift();
@@ -336,6 +384,39 @@ Here\'s how it stood.', true);
 function advance(N, G, dt) {
   if (G.gone) return;
   sendInput(N, G, dt);
+  if (G.hostTick >= 0) {
+    const api = A(N), { race } = N, rate = G.hostSp;
+    start(N, G, /** @type {Snap} */ ({ cd: G.hostCd, t: G.hostTick * LOCKSTEP_DT }));
+    if (rate && rate !== api.state.speed) api.setSpeed(rate, false);
+    if (G.started && !over(race)) {
+      const behind = G.hostTick - G.lockTick;
+      const catchup = behind > 6 ? 1.5 : 1;
+      G.lockAcc += dt * (rate || 2) * catchup;
+      let steps = 0;
+      while (G.lockAcc >= LOCKSTEP_DT && G.lockTick < G.hostTick && !over(race) && steps < 20) {
+        G.lockAcc -= LOCKSTEP_DT;
+        G.lockTick++;
+        steps++;
+        const chs = G.lockChanges.get(G.lockTick);
+        if (chs) {
+          G.lockChanges.delete(G.lockTick);
+          for (let i = 0; i < chs.length; i++) {
+            const ch = chs[i], r = race.runners[ch.idx];
+            if (!r?.ctrl) continue;
+            applyInput(race, r, {
+              rid: N.rid,
+              effort: ch.effort >= 0 ? ch.effort / 1000 : null,
+              surge: !!(ch.sw & 1), follow: !!(ch.sw & 2), auto: !!(ch.sw & 4),
+              touched: !!(ch.sw & 8), dip: !!(ch.sw & 16), steer: ch.steer,
+            });
+          }
+        }
+        race.step(LOCKSTEP_DT);
+      }
+      if (G.lockTick >= G.hostTick && G.lockAcc > LOCKSTEP_DT) G.lockAcc = LOCKSTEP_DT;
+    }
+    return;
+  }
   const { buf } = G, L = buf.at(-1);
   if (!L) return;
   const api = A(N), rate = L.sp;

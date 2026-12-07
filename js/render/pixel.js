@@ -94,6 +94,16 @@ export class Quantizer {
   /** @param {RGB[]} pal */
   constructor(pal) {
     this.pal = pal;
+    const n = pal.length;
+    this.palR = new Uint8Array(n);
+    this.palG = new Uint8Array(n);
+    this.palB = new Uint8Array(n);
+    this.palHex = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+      const q = pal[i];
+      this.palR[i] = q[0]; this.palG[i] = q[1]; this.palB[i] = q[2];
+      this.palHex[i] = (q[0] << 16) | (q[1] << 8) | q[2];
+    }
     this.lut = new Int32Array(1 << 18).fill(-1);
     this.keepBits = new Uint8Array(1 << 21);
   }
@@ -105,9 +115,11 @@ export class Quantizer {
    */
   nearest(r, g, b) {
     let best = -2, bd = 9 * 34 * 34;
-    for (const q of this.pal) {
-      const d = dist2([r, g, b], q);
-      if (d < bd) { bd = d; best = (q[0] << 16) | (q[1] << 8) | q[2]; }
+    const pR = this.palR, pG = this.palG, pB = this.palB, pH = this.palHex, n = pR.length;
+    for (let i = 0; i < n; i++) {
+      const dr = r - pR[i], dg = g - pG[i], db = b - pB[i];
+      const d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+      if (d < bd) { bd = d; best = pH[i]; }
     }
     return best;
   }
@@ -146,20 +158,27 @@ export class Quantizer {
  */
 export function modeDown(src, w, h, ss, cover) {
   const W = w * ss, out = new Uint32Array(w * h), cols = new Uint32Array(ss * ss), cnt = new Uint8Array(ss * ss);
-  for (let b = 0; b < w * h; b++) {
-    const px = b % w, py = (b - px) / w;
-    let n = 0, k = 0;
-    for (let t = 0; t < ss * ss; t++) {
-      const v = src[(py * ss + Math.floor(t / ss)) * W + px * ss + (t % ss)];
-      if (v >>> 24 < 128) continue;
-      n++;
-      const o = (v | 0xff000000) >>> 0, f = cols.subarray(0, k).indexOf(o);
-      if (f >= 0) cnt[f]++; else { cols[k] = o; cnt[k++] = 1; }
+  for (let py = 0, b = 0; py < h; py++) {
+    const row0 = py * ss * W;
+    for (let px = 0; px < w; px++, b++) {
+      let n = 0, k = 0;
+      const col0 = row0 + px * ss;
+      for (let dy = 0, row = col0; dy < ss; dy++, row += W) {
+        for (let dx = 0; dx < ss; dx++) {
+          const v = src[row + dx];
+          if (v >>> 24 < 128) continue;
+          n++;
+          const o = (v | 0xff000000) >>> 0;
+          let f = -1;
+          for (let j = 0; j < k; j++) if (cols[j] === o) { f = j; break; }
+          if (f >= 0) cnt[f]++; else { cols[k] = o; cnt[k++] = 1; }
+        }
+      }
+      if (n < cover) continue;
+      let bi = 0;
+      for (let f = 1; f < k; f++) if (cnt[f] > cnt[bi]) bi = f;
+      out[b] = cols[bi];
     }
-    if (n < cover) continue;
-    let bi = 0;
-    for (let f = 1; f < k; f++) if (cnt[f] > cnt[bi]) bi = f;
-    out[b] = cols[bi];
   }
   return out;
 }

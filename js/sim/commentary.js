@@ -279,8 +279,11 @@ const BONK_WORDS = ['is paying for the early pace', 'is going backwards now', 'h
 
 /** One step's commentary, from the gun until the leader finishes. @param {Race} race */
 export function commentary(race) {
-  const L = race.order.find((r) => !r.done);
-  if (!L || race.finishers.length) return;
+  if (race.finishers.length) return;
+  const ord = race.order;
+  let L = null;
+  for (let i = 0; i < ord.length; i++) if (!ord[i].done) { L = ord[i]; break; }
+  if (!L) return;
   if (race.t > 20) leadCall(race, L);
   sectionCall(race, L);
   if (race.course.track && !race.bellRung && L.s >= race.D - race.course.lap * 0.95) {
@@ -289,7 +292,9 @@ export function commentary(race) {
   }
   splitCall(race, L);
   moveCalls(race);
-  for (const r of race.order.slice(0, 8)) {
+  const topN = ord.length < 8 ? ord.length : 8;
+  for (let i = 0; i < topN; i++) {
+    const r = ord[i];
     if (!r.bonk || r.isPlayer || r.bonkLogged || r.s <= 600 || race.D - r.s <= 800 || r.done) continue;
     r.bonkLogged = true;
     race.log(`${shortName(r.ath)} ${BONK_WORDS[(race.talk.bonkN = race.talk.bonkN + 1) % 3]}.`, 'bonk', r);

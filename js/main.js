@@ -1,26 +1,12 @@
 // Boot, title screen with a live attract-mode race, and simple screen routing.
 
 import { $, $$, esc, RNG, store, clamp } from './util.js';
-import { COURSES, raceDistance } from './data/courses.js';
-import { Race } from './sim/race.js';
-import { Scene } from './render/scene.js';
-import { makeField, scoringFor } from './game/fields.js';
-import { quickRace, atlas } from './ui/quick.js';
-import { careerEntry, hasCareer } from './ui/career.js';
-import { managerEntry, hasDynasty } from './ui/manager.js';
-import { coachEntry, hasCoach } from './ui/coach.js';
-import { recordsPage } from './ui/records.js';
-import { multiEntry, joinFromLink } from './ui/lobby.js';
-import { whoStrip, onWho, autoSync } from './ui/profile.js';
-import { sharedEntry } from './ui/mpCareer.js';
-import { hasShared } from './game/mpCareer.js';
-import { setCareerOwner } from './game/profiles.js';
-import './ui/leagueLive.js'; // league friends at the same meet: race it live
-import { openReport, flushReports } from './ui/report.js';
-import './ui/look.js'; // pixel runners on the career hub and profile
 
 /** an element the page always has @param {string} sel */
 const el = (sel) => /** @type {HTMLElement} */ ($(sel));
+/** @type {Promise<typeof import('./ui/profile.js')> | null} */
+let profP = null;
+const loadProfile = () => (profP ??= import('./ui/profile.js'));
 
 const app = {
   /** @type {string | null} */ pageKey: null,
@@ -44,7 +30,12 @@ const app = {
     if (fsel) { try { /** @type {HTMLElement | null} */ (p.querySelector(fsel))?.focus({ preventScroll: true });
       } catch { /* selector from odd ids */ } }
   },
-  home() { setCareerOwner(null); this.show('title'); renderMenu(); attract.start(); autoSync(); flushReports(); },
+  home() {
+    this.show('title'); renderMenu(); attract.start();
+    import('./game/profiles.js').then((m) => m.setCareerOwner(null)).catch(() => {});
+    loadProfile().then((m) => { m.autoSync(); }).catch(() => {});
+    if (store.get('harrier.reports')) import('./ui/report.js').then((m) => m.flushReports()).catch(() => {});
+  },
   /** @param {string} html */
   modal(html) {
     const m = el('#modal'); m.innerHTML = `<div class="card" role="dialog" aria-modal="true">${html}</div>`;
@@ -67,18 +58,20 @@ function focusSelector(el, root) {
   if (!el || el === root || !root.contains(el)) return null;
   if (el.id) return '#' + CSS.escape(el.id);
   const at = [...el.attributes].find((a) => a.name.startsWith('data-'));
-  return at ? `${el.tagName.toLowerCase()}[${at.name}="${CSS.escape(at.value)}"]` : null;
+  return at ? `${el.tagName.toLowerCase()}[${at.name}="${CSS.escape(el.value)}"]` : null;
 }
 
 /** the saved games to go on with, most important first */
 const CONTINUE = [
-  { has: hasCareer, k: 'career', t: 'Continue career' }, { has: hasDynasty, k: 'manager', t: 'Continue programme' },
-  { has: hasCoach, k: 'coach', t: 'Continue coaching' }, { has: hasShared, k: 'shared', t: 'Continue shared career' },
+  { has: () => !!store.get('harrier.career'), k: 'career', t: 'Continue career' },
+  { has: () => !!store.get('harrier.dynasty'), k: 'manager', t: 'Continue programme' },
+  { has: () => !!store.get('harrier.coach'), k: 'coach', t: 'Continue coaching' },
+  { has: () => !!store.get('harrier.shared'), k: 'shared', t: 'Continue shared career' },
 ];
 const MENU = [
   ['career', 'Career', 'High school to the pros'], ['coach', 'Coach', 'Your own runners'],
   ['manager', 'Team manager', 'Lineups, training, recruiting'], ['quick', 'Quick race', 'Any course, any field'],
-  ['multi', 'Race friends', 'One screen or online'], ['atlas', 'Course atlas', `${COURSES.length} courses, mapped`],
+  ['multi', 'Race friends', 'One screen or online'], ['atlas', 'Course atlas', 'Real XC & track courses, mapped'],
   ['records', 'Records', 'Top 10s and PBs'],
 ];
 /** a menu button @param {string} k @param {string} t @param {string} sub @param {string} [cls] */
@@ -86,17 +79,27 @@ const bib = (k, t, sub, cls = 'bib') =>
   `<button class="${cls}" data-go="${k}"><span class="lbl">${t}</span><span class="sub">${sub}</span></button>`;
 function renderMenu() {
   const cont = CONTINUE.find((c) => c.has());
-  try { el('#who').innerHTML = whoStrip(); } catch (e) { console.warn('profiles', e); }
+  loadProfile().then((m) => { try { el('#who').innerHTML = m.whoStrip(); } catch (e) { console.warn('profiles', e); } }).catch(() => {});
   el('#menu').innerHTML = `
     ${cont ? bib(cont.k, cont.t, '', 'bib cont') : ''}
     ${MENU.map(([k, t, sub]) => bib(k, t, sub)).join('\n    ')}
     <button class="report-link" data-go="report">Report a problem</button>`;
 }
+/** Lazy-load side-effect UI modules once needed (pixel portraits and live league races). */
+let extrasP = /** @type {Promise<unknown> | null} */ (null);
+const loadExtras = () => (extrasP ??= Promise.all([import('./ui/look.js'), import('./ui/leagueLive.js')]).catch(() => {}));
+
 /** @type {Record<string, (a: typeof app) => void>} */
 const GO = {
-  quick: quickRace, atlas, multi: multiEntry, career: careerEntry, manager: managerEntry, coach: coachEntry,
-  records: recordsPage, shared: sharedEntry,
-  report: () => openReport({ screen: 'title', course: attract.race?.course.id }),
+  quick: (a) => { import('./ui/quick.js').then((m) => m.quickRace(a)).catch(console.error); },
+  atlas: (a) => { import('./ui/quick.js').then((m) => m.atlas(a)).catch(console.error); },
+  multi: (a) => { import('./ui/lobby.js').then((m) => m.multiEntry(a)).catch(console.error); },
+  career: (a) => { loadExtras().then(() => import('./ui/career.js')).then((m) => m.careerEntry(a)).catch(console.error); },
+  manager: (a) => { loadExtras().then(() => import('./ui/manager.js')).then((m) => m.managerEntry(a)).catch(console.error); },
+  coach: (a) => { loadExtras().then(() => import('./ui/coach.js')).then((m) => m.coachEntry(a)).catch(console.error); },
+  records: (a) => { import('./ui/records.js').then((m) => m.recordsPage(a)).catch(console.error); },
+  shared: (a) => { loadExtras().then(() => import('./ui/mpCareer.js')).then((m) => m.sharedEntry(a)).catch(console.error); },
+  report: () => { import('./ui/report.js').then((m) => m.openReport({ screen: 'title', course: attract.race?.course.id })).catch(console.error); },
 };
 el('#menu').addEventListener('click', (e) => {
   const b = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-go]'));
@@ -105,7 +108,7 @@ el('#menu').addEventListener('click', (e) => {
 });
 el('#who').addEventListener('click', (e) => {
   const b = /** @type {Element} */ (e.target).closest('button');
-  if (b) onWho(app, b, () => renderMenu());
+  if (b) { loadExtras(); loadProfile().then((m) => m.onWho(app, b, () => renderMenu())).catch(console.error); }
 });
 
 // --- attract mode: a real race, simulated live behind the menu --------------
@@ -113,10 +116,24 @@ el('#who').addEventListener('click', (e) => {
 const TIER_OF = { proM: 'pro', proW: 'pro', colM: 'college', colW: 'college', hsB: 'hs', hsG: 'hs' };
 /** @type {import('./sim/types.js').DivKey[]} */
 const DIV_KEYS = ['proM', 'proW', 'colM', 'colW', 'hsB', 'hsG'];
+/** @typedef {import('./render/scene.js').Scene} Scene */
+/** @typedef {import('./sim/race.js').Race} Race */
+/** @type {Promise<{ Scene: typeof import('./render/scene.js').Scene, Race: typeof import('./sim/race.js').Race,
+ *   makeField: typeof import('./game/fields.js').makeField, scoringFor: typeof import('./game/fields.js').scoringFor,
+ *   COURSES: typeof import('./data/courses.js').COURSES, raceDistance: typeof import('./data/courses.js').raceDistance }> | null} */
+let attractModsP = null;
+const loadAttractMods = () => (attractModsP ??= Promise.all([
+  import('./render/scene.js'), import('./sim/race.js'), import('./game/fields.js'), import('./data/courses.js'),
+]).then(([s, r, f, c]) => ({
+  Scene: s.Scene, Race: r.Race, makeField: f.makeField, scoringFor: f.scoringFor,
+  COURSES: c.COURSES, raceDistance: c.raceDistance,
+})));
+
 const attract = {
-  raf: 0, t0: 0, idx: Math.floor(Math.random() * COURSES.length), age: 0, fade: 0, cap: '', later: false,
+  raf: 0, t0: 0, idx: Math.floor(Math.random() * 100), age: 0, fade: 0, cap: '', later: false,
   /** @type {Scene | null} */ scene: null,
   /** @type {Race | null} */ race: null,
+  /** @type {Awaited<ReturnType<typeof loadAttractMods>> | null} */ mods: null,
   /** @type {ResizeObserver | null} */ ro: null,
   /** @type {HTMLCanvasElement | null} */ snap: null,
   /** @type {(() => void) | null} */ onResize: null,
@@ -125,14 +142,18 @@ const attract = {
     // the first time, once the menu is on screen: getting a race to its first picture takes
     // most of a second on a phone, and the menu needn't wait for it
     const scene = this.scene;
-    if (!scene) {
+    if (!scene || !this.mods) {
       if (this.later) return;
       this.later = true;
-      requestAnimationFrame(() => setTimeout(() => {
-        this.later = false;
-        if (!el('#scr-title').classList.contains('on')) return; // gone from the title meanwhile
-        this.scene = new Scene(/** @type {HTMLCanvasElement} */ (el('#attract')));
-        this.start();
+      requestAnimationFrame(() => setTimeout(async () => {
+        try {
+          const mods = await loadAttractMods();
+          this.mods = mods;
+          this.later = false;
+          if (!el('#scr-title').classList.contains('on')) return; // gone from the title meanwhile
+          this.scene = new mods.Scene(/** @type {HTMLCanvasElement} */ (el('#attract')));
+          this.start();
+        } catch (e) { this.later = false; console.error(e); }
       }, 0));
       return;
     }
@@ -200,6 +221,8 @@ const attract = {
   },
   /** @param {Scene} scene */
   next(scene) {
+    if (!this.mods) return;
+    const { Race, makeField, scoringFor, COURSES, raceDistance } = this.mods;
     this.hold(scene.cv);
     const rng = new RNG(), course = COURSES[this.idx++ % COURSES.length];
     const divKey = rng.pick(DIV_KEYS), tier = TIER_OF[divKey];
@@ -242,9 +265,10 @@ try {
     for (const k of SAVES) if (data[k] && !store.get(`harrier.${k}`)) store.set(`harrier.${k}`, data[k]);
     app.home();
     // a team career invitation: ?team=CODE
-    const team = new URLSearchParams(location.search).get('team');
+    const params = new URLSearchParams(location.search);
+    const team = params.get('team');
     if (team) import('./ui/teamCareer.js').then((m) => m.teamInvite(app, team)).catch((e) => console.error(e));
-    joinFromLink(app); // an invite link: straight into that race
+    if (params.has('join')) import('./ui/lobby.js').then((m) => m.joinFromLink(app)).catch((e) => console.error(e));
   };
   if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});
 } catch (e) { console.error(e); app.home(); }

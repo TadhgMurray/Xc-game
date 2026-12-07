@@ -107,6 +107,29 @@ function listeners() {
 }
 
 // --- a WebSocket relay (server/relay.mjs) -------------------------------------------------
+const BIN_TOPICS = ['snap', 'input', 'lobby', 'hello', 'bye'];
+/** @param {string} topic @param {Msg} data */
+function packBin(topic, data) {
+  const tid = BIN_TOPICS.indexOf(topic);
+  const bin = /** @type {Uint8Array} */ (data._bin);
+  const from = typeof data.from === 'string' ? data.from : '';
+  if (tid < 0 || from.length > 64) return null;
+  const out = new Uint8Array(2 + from.length + bin.length);
+  out[0] = tid; out[1] = from.length;
+  for (let i = 0; i < from.length; i++) out[2 + i] = from.charCodeAt(i) & 0x7f;
+  out.set(bin, 2 + from.length);
+  return out;
+}
+/** @param {ArrayBuffer} buf */
+function unpackBin(buf) {
+  const u = new Uint8Array(buf);
+  if (u.length < 3) return null;
+  const topic = BIN_TOPICS[u[0]], flen = u[1];
+  if (!topic || 2 + flen > u.length) return null;
+  let from = '';
+  for (let i = 0; i < flen; i++) from += String.fromCharCode(u[2 + i]);
+  return { topic, data: { v: 1, from, _bin: u.subarray(2 + flen) } };
+}
 /** @param {string} url @returns {Transport} */
 export function wsTransport(url) {
   return {
@@ -120,7 +143,14 @@ export function wsTransport(url) {
       /** @type {Chan} */
       const chan = {
         kind: 'ws',
-        emit: (topic, data) => send({ t: 'msg', topic, data }),
+        emit: (topic, data) => {
+          if (ws?.readyState !== 1) return;
+          if (isMsg(data) && data._bin instanceof Uint8Array) {
+            const frame = packBin(topic, data);
+            if (frame) { ws.send(frame); return; }
+          }
+          ws.send(JSON.stringify({ t: 'msg', topic, data }));
+        },
         on: L.on,
         presence: (state) => { mine = state; send({ t: 'presence', data: state }); },
         onPeers: L.onPeers,
@@ -139,9 +169,14 @@ export function wsTransport(url) {
         }
       };
       const connect = () => {
-        try { ws = new WebSocket(url); } catch (e) { reject(e); return; }
+        try { ws = new WebSocket(url); ws.binaryType = 'arraybuffer'; } catch (e) { reject(e); return; }
         ws.onopen = () => { tries = 0; send({ t: 'join', room: 'harrier-' + code }); if (mine) send({ t: 'presence', data: mine }); };
         ws.onmessage = (e) => {
+          if (e.data instanceof ArrayBuffer) {
+            const u = unpackBin(e.data);
+            if (u) L.hear(u.topic, u.data);
+            return;
+          }
           /** @type {unknown} */
           let m; try { m = JSON.parse(String(e.data)); } catch { return; }
           if (isMsg(m)) take(m);

@@ -166,8 +166,21 @@ export class Race {
     /** @type {Map<Runner, { t: number, yes: Runner[], no: number }>} who went with the player's moves */
     this.moveLogs = new Map();
     this.talk = talkState();
+    this._pendingFin = 0;
+    this._lo = 0;
+    this._hi = 0;
+    /** @type {Map<string, Runner>} */
+    this._byId = new Map();
     this.runners = entrants.map((e, i) => this.makeRunner(e, i));
+    for (let i = 0; i < this.runners.length; i++) this._byId.set(this.runners[i].ath.id, this.runners[i]);
     this.order = [...this.runners];
+    const rn = this.runners.length;
+    this._soaS = new Float64Array(rn);
+    this._soaL = new Float64Array(rn);
+    this._soaV = new Float64Array(rn);
+    this._soaDone = new Uint8Array(rn);
+    this._soaFall = new Uint8Array(rn);
+    this._soaIdx = new Int32Array(rn);
     this.passT = new Float32Array(Math.ceil(this.D / 5) + 3).fill(-1);
     this.splitAt = splitPoints(course, this.track);
     this.bellRung = false;
@@ -227,6 +240,10 @@ export class Race {
       ctrl: isPlayer ? { auto: false, effort: 1.0, surge: false, follow: false } : null,
       order: null, packLeader: e.packLeader ?? null,
       curPlace: i + 1, contact: 0, lean: 0,
+      es: undefined, wPrev: undefined, mudO: null, cover: null, coverSeen: undefined, coverT: undefined,
+      fall: null, fallT0: undefined, falls: undefined, fallAt: undefined, hurt: undefined,
+      csPen: undefined, bonks: undefined, dipAt: undefined, dipLate: undefined, dive: undefined,
+      finL: undefined, photo: undefined, moveSaid: undefined, ref800: undefined, accK: undefined,
     };
   }
 
@@ -343,7 +360,7 @@ export class Race {
   }
   /** Pack running with a teammate. @param {Runner} r @param {number} tgt @param {number} sus */
   packWith(r, tgt, sus) {
-    const L = r.packLeader ? this.runners.find((x) => x.ath.id === r.packLeader) : null;
+    const L = r.packLeader ? (this._byId.get(r.packLeader) ?? null) : null;
     const gap = L && !L.done ? L.s - r.s : -1;
     if (!L || gap <= 0 || gap >= 25) return tgt;
     const need = L.v * this.track.cost(r.s, r.ph) * (gap > 2.5 ? 1.03 : 1.0);
@@ -363,7 +380,8 @@ export class Race {
     const o = this.moveAhead(r);
     if (!o) return tgt;
     r.coverSeen = o.ath.id; r.coverT = this.t;
-    const style = { pack: 0.75, front: 0.85, even: 0.15, kick: dRem < 1600 ? 0.6 : 0.3 }[r.tactic];
+    const tac = r.tactic;
+    const style = tac === 'pack' ? 0.75 : tac === 'front' ? 0.85 : tac === 'even' ? 0.15 : (dRem < 1600 ? 0.6 : 0.3);
     const keen = clamp((r.w / r.ph.dprime) * 1.4, 0, 1);
     const go = this.rng.chance(style * keen * (0.55 + 0.6 * (r.ath.a.iq || 50) / 100));
     if (go) r.cover = { who: o, until: this.t + 35 };
@@ -384,10 +402,13 @@ export class Race {
   }
   /** The nearest runner a few metres ahead who has just surged, unless already seen. @param {Runner} r */
   moveAhead(r) {
-    for (let j = this.order.indexOf(r) - 1; j >= 0; j--) {
-      const o = this.order[j], ds = o.s - r.s;
+    const ord = this.order, cp = r.curPlace - 1;
+    let j = (cp >= 0 && ord[cp] === r ? cp : ord.indexOf(r)) - 1;
+    const rs = r.s, rv = r.v * 1.03;
+    for (; j >= 0; j--) {
+      const o = ord[j], ds = o.s - rs;
       if (ds > 25) return null;
-      if (ds < 2 || o.done || !(o.vEq > (o.es ?? o.vEq) * 1.05 && o.v > r.v * 1.03)) continue;
+      if (ds < 2 || o.done || !(o.vEq > (o.es ?? o.vEq) * 1.05 && o.v > rv)) continue;
       return r.coverSeen === o.ath.id && this.t - (r.coverT ?? 0) < 40 ? null : o;
     }
     return null;
@@ -441,8 +462,11 @@ export class Race {
 
   /** @param {Runner} r @param {number} within */
   groupAhead(r, within) {
-    for (let j = this.order.indexOf(r) - 1; j >= 0; j--) {
-      const o = this.order[j], ds = o.s - r.s;
+    const ord = this.order, cp = r.curPlace - 1;
+    let j = (cp >= 0 && ord[cp] === r ? cp : ord.indexOf(r)) - 1;
+    const rs = r.s;
+    for (; j >= 0; j--) {
+      const o = ord[j], ds = o.s - rs;
       if (ds > within) break;
       if (ds > 0.8 && !o.done) return o;
     }
@@ -455,22 +479,38 @@ export class Race {
     if (this.done) return;
     this.weather?.step(dt);
     // keep runners ordered by distance (insertion sort: nearly sorted)
-    const o = this.order;
-    for (let i = 1; i < o.length; i++) {
-      const x = o[i]; let j = i - 1;
-      while (j >= 0 && o[j].s < x.s) { o[j + 1] = o[j]; j--; }
+    const o = this.order, n = o.length;
+    for (let i = 1; i < n; i++) {
+      const x = o[i], xs = x.s; let j = i - 1;
+      while (j >= 0 && o[j].s < xs) { o[j + 1] = o[j]; j--; }
       o[j + 1] = x;
     }
-    for (let i = 0; i < o.length; i++) {
+    const soaS = this._soaS, soaL = this._soaL, soaV = this._soaV;
+    const soaDone = this._soaDone, soaFall = this._soaFall, soaIdx = this._soaIdx;
+    for (let i = 0; i < n; i++) {
       const r = o[i];
-      if (r.done) this.coast(r, dt);
-      else this.stepRunner(r, i, dt);
+      soaS[i] = r.s; soaL[i] = r.l; soaV[i] = r.v;
+      soaDone[i] = r.done ? 1 : 0; soaFall[i] = r.fall ? 1 : 0; soaIdx[i] = r.idx;
+    }
+    for (let i = 0; i < n; i++) {
+      const r = o[i];
+      if (r.done) {
+        this.coast(r, dt);
+        soaS[i] = r.s; soaL[i] = r.l; soaV[i] = r.v;
+      } else {
+        this.stepRunner(r, i, dt);
+        soaS[i] = r.s; soaL[i] = r.l; soaV[i] = r.v;
+        soaDone[i] = r.done ? 1 : 0; soaFall[i] = r.fall ? 1 : 0;
+      }
     }
     this.t += dt;
     // settle finish order by exact time
-    const pending = this.finishers.filter((f) => !f.place).sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
-    let p = this.finishers.length - pending.length;
-    for (const f of pending) { f.place = ++p; this.onFinish(f); }
+    if (this._pendingFin > 0) {
+      const pending = this.finishers.filter((f) => !f.place).sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
+      let p = this.finishers.length - pending.length;
+      for (const f of pending) { f.place = ++p; this.onFinish(f); }
+      this._pendingFin = 0;
+    }
     commentary(this);
     if (this.finishers.length === this.runners.length) { this.done = true; this.onDone?.(); }
   }
@@ -478,34 +518,48 @@ export class Race {
   /** One runner's step. @param {Runner} r @param {number} i place in the order @param {number} dt */
   stepRunner(r, i, dt) {
     const tr = this.track;
+    const soaS = this._soaS, soaL = this._soaL, soaV = this._soaV, soaDone = this._soaDone;
     r.curPlace = i + 1;
-    const w = tr.widthAt(r.s);
-    const { front, fds, draft } = this.neighbours(r, i);
+    const rs = r.s, rl = r.l;
+    const w = tr.widthAt(rs);
+    // SoA neighbor scan: unboxed TypedArrays in L1 cache
+    let frontV = -1, fds = 9, draft = false;
+    for (let j = i - 1; j >= 0; j--) {
+      const ds = soaS[j] - rs;
+      if (ds > 3) break;
+      if (soaDone[j]) continue;
+      const ql = soaL[j];
+      const dl = ql > rl ? ql - rl : rl - ql;
+      if (dl < 0.58 && ds < 1.05 && ds < fds) { frontV = soaV[j]; fds = ds; }
+      if (dl < 0.9 && ds > 0.4 && ds < 2.8) draft = true;
+    }
     const cs = this.accelerate(r, dt);
-    const c = tr.cost(Math.max(0, r.s), r.ph, r.l - w / 2) * (draft ? tr.draftK[tr.idx(Math.max(0, r.s))] : 1);
+    const sPos = rs > 0 ? rs : 0;
+    const c = tr.cost(sPos, r.ph, rl - w * 0.5) * (draft ? tr.draftK[tr.idx(sPos)] : 1);
     let v = r.vEq / c;
     r.blocked = false;
     const steering = r.isPlayer && !r.ctrl?.auto; // the player picks their own way round
-    if (front && v > front.v) {
+    if (frontV >= 0 && v > frontV) {
       // try to go round; if there's no room, you're stuck at their pace
       if (r.passT <= 0 && !steering) this.choosePass(r, i, w);
-      if (fds < 0.85) { v = Math.max(Math.min(v, front.v), v * 0.86); r.blocked = true; }
+      if (fds < 0.85) { v = Math.max(Math.min(v, frontV), v * 0.86); r.blocked = true; }
     }
     if (r.fall) v = this.getUp(r, v, cs, dt);
     // energy is spent on the effort actually run, not the effort intended
     this.spend(r, v * c - cs, dt);
     r.draft = draft;
     // effort, smoothed over a few seconds: a jump above it is a surge (not just a downhill)
-    r.es = (r.es ?? r.vEq) + (r.vEq - (r.es ?? r.vEq)) * Math.min(1, dt / 6);
+    const es0 = r.es ?? r.vEq;
+    r.es = es0 + (r.vEq - es0) * (dt / 6 < 1 ? dt / 6 : 1);
     r.v = v;
-    const bounds = this.chooseLine(r, w, dt, steering);
-    this.jostle(r, i, w, dt, bounds);
+    this.chooseLine(r, w, dt, steering);
+    this.jostle(r, i, w, dt, this._lo, this._hi);
     const leanPrev = r.lean;
     if (this.D - r.s < 9) v = this.dip(r, v);
     if (this.lanes) laneStep(this, r);
     if (this.steeple) v = steepleStep(this, r, v, dt); // barriers and the water jump
     // advance: the inside of a bend is shorter
-    const prev = r.s, off = r.l - w / 2;
+    const prev = r.s, off = r.l - w * 0.5;
     r.s += (v * dt) / tr.lineFactor(r.s, off);
     tr.churn(prev, r.s, off);
     this.checkpoints(r, i, v);
@@ -520,12 +574,13 @@ export class Race {
     if (r.isPlayer) r.target = this.playerTarget(r);
     else { r.decideIn -= dt; if (r.decideIn <= 0) { r.decideIn = 0.45; this.decide(r); } }
     const cs = this.csNow(r);
-    let tgt = Math.min(r.target, r.ph.vmax);
+    let tgt = r.target < r.ph.vmax ? r.target : r.ph.vmax;
     // blown up: the legs go, and they only come back once the tank has refilled a third
     if (r.bonk) tgt = Math.min(tgt, cs * (0.8 + 0.14 * clamp(r.w / (r.ph.dprime * 0.35), 0, 1)));
     else if (r.w <= 0) tgt = Math.min(tgt, cs * 0.97); // on fumes in the home straight
     const acc = (r.vEq < cs * 0.8 ? 2.2 : 0.7) * (r.accK ?? 1); // relay hook: accK, a sprinter's quicker pick-up
-    r.vEq += clamp(tgt - r.vEq, -0.9 * dt, acc * dt);
+    const diff = tgt - r.vEq, lo = -0.9 * dt, hi = acc * dt;
+    r.vEq += diff < lo ? lo : diff > hi ? hi : diff;
     return cs;
   }
   /** Who is right in front (and blocking), and whether there's a draft. @param {Runner} r @param {number} i */
@@ -562,7 +617,7 @@ export class Race {
    */
   spend(r, ex, dt) {
     if (ex > 0) r.w -= ex * dt * (this.legEnd(r) - r.s < 650 ? r.ph.kickEff : 1);
-    else r.w = Math.min(r.ph.dprime, r.w - ex * 0.55 * dt);
+    else { const nw = r.w - ex * 0.55 * dt; r.w = nw < r.ph.dprime ? nw : r.ph.dprime; }
     if (r.w > 0) {
       if (r.bonk && r.w > r.ph.dprime * 0.35) r.bonk = false;
       return;
@@ -579,21 +634,22 @@ export class Race {
    * when the course widens or narrows both tapes move: shift everyone by half the change so
    * they keep their place relative to the middle.
    * @param {Runner} r @param {number} w @param {number} dt @param {boolean} steering
-   * @returns {[number, number]} the room there is, left and right
    */
   chooseLine(r, w, dt, steering) {
-    if (r.wPrev != null && w !== r.wPrev) { const sh = (w - r.wPrev) / 2; r.l += sh; r.lt += sh; }
+    if (r.wPrev != null && w !== r.wPrev) { const sh = (w - r.wPrev) * 0.5; r.l += sh; r.lt += sh; }
     r.wPrev = w;
-    const wa = Math.min(w, this.track.aheadWidth(r.s));
-    const lo = (w - wa) / 2 + 0.35, hi = Math.max(lo, (w + wa) / 2 - 0.35);
+    const wa0 = this.track.aheadWidth(r.s);
+    const wa = w < wa0 ? w : wa0;
+    const lo = (w - wa) * 0.5 + 0.35, hi0 = (w + wa) * 0.5 - 0.35, hi = hi0 > lo ? hi0 : lo;
     r.passT -= dt;
     const steer = r.ctrl?.steer;
     if (steering && steer) r.lt = r.l + steer * 1.4;
     // drift in to the kerb
     else if (steering) { if (this.course.track && r.s > 60) r.lt = Math.max(lo + 0.4, r.lt - 0.35 * dt); }
     else if (r.passT <= 0) this.aiLine(r, w, wa, lo, hi);
-    r.lt = clamp(r.lt, lo, hi);
-    return [lo, hi];
+    r.lt = r.lt < lo ? lo : r.lt > hi ? hi : r.lt;
+    this._lo = lo;
+    this._hi = hi;
   }
   /**
    * An AI runner's line: a lane of their own in the field, the inside of a bend coming up.
@@ -605,35 +661,60 @@ export class Race {
     // or so of the kerb: running wide on the bends costs metres
     const span = this.course.track ? Math.min(wa - 0.8, lerp(wa - 0.8, 1.5, smooth(clamp((r.s - 20) / 110, 0, 1))))
       : Math.min(wa - 0.8, lerp(wa - 0.8, 2.5 + wa * 0.22, smooth(clamp(r.s / 700, 0, 1))));
-    r.lt = lo + 0.1 + r.laneBias * Math.max(0, span);
+    r.lt = lo + 0.1 + r.laneBias * (span > 0 ? span : 0);
     // the inside line: a bend coming up pulls runners towards its inside, the sharper the
     // bend and the better their racecraft, the more
     const bend = this.track.bendAhead[this.track.idx(r.s)];
-    if (Math.abs(bend) <= 0.003 || r.s <= 200) return;
+    const ab = bend < 0 ? -bend : bend;
+    if (ab <= 0.003 || r.s <= 200) return;
     r.lt = lerp(r.lt, bend > 0 ? lo + 0.3 : hi - 0.3,
-        clamp((Math.abs(bend) - 0.003) * 90, 0, 1) * (0.25 + 0.55 * (r.ath.a.iq || 50) / 100));
-    if (r.mudO != null) r.lt = lerp(r.lt, w / 2 + r.mudO, 0.85); // mud lines: the firmer outside
+        clamp((ab - 0.003) * 90, 0, 1) * (0.25 + 0.55 * (r.ath.a.iq || 50) / 100));
+    if (r.mudO != null) r.lt = lerp(r.lt, w * 0.5 + r.mudO, 0.85); // mud lines: the firmer outside
   }
 
   /**
    * Shoulders and heels. Lateral motion has momentum: steering toward the chosen line and
    * shoulder-to-shoulder pushes both set a wanted sideways speed, and the runner eases into
    * it, so a crowded pack drifts instead of shaking. Contact can bring a runner down.
-   * @param {Runner} r @param {number} i @param {number} w @param {number} dt @param {[number, number]} bounds
+   * @param {Runner} r @param {number} i @param {number} w @param {number} dt @param {number} lo @param {number} hi
    */
-  jostle(r, i, w, dt, [lo, hi]) {
-    const { contact, pile, ...C } = this.contacts(r, i);
-    let push = C.push;
+  jostle(r, i, w, dt, lo, hi) {
+    const soaS = this._soaS, soaL = this._soaL, soaV = this._soaV;
+    const soaDone = this._soaDone, soaFall = this._soaFall, soaIdx = this._soaIdx;
+    const n = soaS.length, steer = r.ctrl?.steer ?? 0;
+    const rs = r.s, rl = r.l, rv = r.v, ridx = r.idx;
+    let push = 0, contact = 0, pile = 0;
+    const j0 = i > 4 ? i - 4 : 0, j1 = i + 5 < n ? i + 5 : n;
+    for (let j = j0; j < j1; j++) {
+      if (j === i || soaDone[j]) continue;
+      const ahead = soaS[j] - rs, ds = ahead < 0 ? -ahead : ahead;
+      const dl = rl - soaL[j], adl = dl < 0 ? -dl : dl;
+      if (ds < 0.75 && adl < 0.6) {
+        const sgn = dl !== 0 ? (dl > 0 ? 1 : -1) : (ridx > soaIdx[j] ? 1 : ridx < soaIdx[j] ? -1 : 0);
+        push += sgn * (0.6 - adl) * 2.2;
+        const into = steer && (steer > 0 ? 1 : -1) === -(dl > 0 ? 1 : dl < 0 ? -1 : 0) ? 2.5 : 1;
+        if (ds < 0.45 && adl < 0.42) contact += ((0.42 - adl) / 0.42) * (1 - ds / 0.45) * into;
+      }
+      if (ahead > 0 && adl < 0.5) {
+        if (soaFall[j] && ahead < 1.4) pile += (1 - ahead / 1.4) * (1 - adl / 0.5);
+        else if (ahead < 0.4 && adl < 0.3 && rv > soaV[j] + 0.2) contact += 1.2 * (1 - adl / 0.3);
+      }
+    }
     r.contact = contact;
     if (r.fall) { push = 0; r.lv = 0; r.lt = r.l; }
-    else if ((contact > 0 || pile > 0) && r.s > 3 && this.D - r.s > 2) {
+    else if ((contact > 0 || pile > 0) && rs > 3 && this.D - rs > 2) {
       if (this.rng.next() < this.fallRisk(r, contact, pile, w) * dt) this.fallDown(r);
     }
-    const latV = r.l < lo || r.l > hi ? 2.2 : 1.0; // hurry in when the course is closing
-    const want = clamp((r.lt - r.l) * 1.5, -latV, latV) + clamp(push, -1.2, 1.2);
-    r.lv += clamp(want - r.lv, -3.5 * dt, 3.5 * dt);
-    r.l += r.lv * dt;
-    const lc = clamp(r.l, 0.35, Math.max(0.36, w - 0.35));
+    const latV = rl < lo || rl > hi ? 2.2 : 1.0; // hurry in when the course is closing
+    let w1 = (r.lt - rl) * 1.5;
+    if (w1 < -latV) w1 = -latV; else if (w1 > latV) w1 = latV;
+    if (push < -1.2) push = -1.2; else if (push > 1.2) push = 1.2;
+    const want = w1 + push;
+    const dv = want - r.lv, maxDv = 3.5 * dt;
+    r.lv += dv < -maxDv ? -maxDv : dv > maxDv ? maxDv : dv;
+    r.l = rl + r.lv * dt;
+    const maxL = w - 0.35 > 0.36 ? w - 0.35 : 0.36;
+    const lc = r.l < 0.35 ? 0.35 : r.l > maxL ? maxL : r.l;
     if (lc !== r.l) { r.l = lc; r.lv = 0; }
   }
   /** Who's touching this runner, and who's down right in front. @param {Runner} r @param {number} i */
@@ -713,6 +794,7 @@ export class Race {
     r.s = D + 0.01;
     r.lt = 2 + this.rng.next() * 3;
     this.finishers.push(r);
+    this._pendingFin++;
   }
 
   /** Go round the runner in front, if there's room. @param {Runner} r @param {number} i @param {number} w */

@@ -19,7 +19,7 @@
 //          'host' (the HostSession this game is now) when it is this one's turn
 //   both:  'peers' (presence list)
 
-import { PROTO, TOPICS, cleanPlayer, cleanLobby, cleanSetup, cleanName, cleanChat, decodeInput, okPid, MAX_ONLINE, CHAT_KEEP }
+import { PROTO, TOPICS, cleanPlayer, cleanLobby, cleanSetup, cleanName, cleanChat, decodeInput, okPid, MAX_ONLINE, CHAT_KEEP, bytesToB64 }
   from './protocol.js';
 
 /** @typedef {import('./protocol.js').Msg} Msg */
@@ -198,7 +198,7 @@ export class HostSession extends Session {
       }
       // nobody waits on a host who has wandered off from the results
       if (this.lobby.ph === 'done' && now - (this.doneAt ?? now) > RESULTS_MS) this.reopen();
-      this.broadcast();
+      this.broadcast(false);
       this.emit('tick');
     });
     this.lastSaid = /** @type {Map<string, string>} */ (new Map());
@@ -217,7 +217,7 @@ export class HostSession extends Session {
     const had = this.players.get(p.pid), now = this.now(), racing = this.lobby.ph === 'race';
     if (had) this.measure(had, d, now);
     // a newcomer while a race is on waits for the next one; a full room turns them away
-    else if (this.players.size >= MAX_ONLINE || racing) return;
+    else if (this.players.size >= MAX_ONLINE || racing) { if (racing) this._needFull = true; return; }
     // names and kits are fixed once the race is on
     if (had && racing) { had.seen = now; this.back(p.pid); return; }
     const entry = had ? Object.assign(had, p, { seen: now }) : { ...p, seen: now };
@@ -296,8 +296,13 @@ export class HostSession extends Session {
     return [...this.players.values()].map(({ seen, grace: _g, rtt, sayI: _i, sayAt: _a, ping: _p, ...p }) =>
       (p.pid === this.pid ? p : { ...p, ping: now - seen > QUIET_MS ? -1 : Math.round(rtt ?? 0) }));
   }
-  broadcast() {
+  broadcast(full = true) {
     const L = this.lobby;
+    if (!full && !this._needFull && L.ph === 'race' && !this.movedTo && this.n % 5 !== 0) {
+      this.send(T.lobby, { n: ++this.n, t: this.now(), k: 1 });
+      return;
+    }
+    this._needFull = false;
     this.send(T.lobby, {
       code: this.code, n: ++this.n, t: this.now(), ph: L.ph, setup: L.setup, rid: L.rid, ck: L.ck ?? 0, pl: this.list(),
       live: this.liveCount(), ...(L.res ? { res: L.res } : {}), ...(L.name ? { name: L.name } : {}),
@@ -357,8 +362,14 @@ export class HostSession extends Session {
     this.gone.clear();
     this.changed();
   }
-  /** @param {object} snap */
-  sendSnap(snap) { this.send(T.snap, snap); }
+  /** @param {object | Uint8Array} snap */
+  sendSnap(snap) {
+    if (snap instanceof Uint8Array) {
+      this.send(T.snap, this.chan.kind === 'ws' ? { _bin: snap } : { b: bytesToB64(snap) });
+    } else {
+      this.send(T.snap, snap);
+    }
+  }
   // what the list of open races shows (js/net/directory.js)
   listing() {
     const s = this.lobby.setup;
@@ -449,6 +460,13 @@ export class GuestSession extends Session {
     // a lobby older than the last one heard (they can arrive out of order) changes nothing
     const n = typeof d.n === 'number' && Number.isInteger(d.n) ? d.n : null;
     if (d.from === this.hostPid && n != null && n <= this.lastN) { this.hostSeen = this.now(); return; }
+    if (d.from === this.hostPid && d.k === 1 && this.lobby) {
+      const now = this.now();
+      this.hostSeen = now;
+      if (n != null) this.lastN = n;
+      if (typeof d.t === 'number' && isFinite(d.t)) { this.lastT = d.t; this.lastAt = now; }
+      return;
+    }
     const L = cleanLobby(d, this.kits, this.ok);
     if (L) this.takeLobby(d, L, n ?? -1);
   }
@@ -474,6 +492,12 @@ export class GuestSession extends Session {
   hello() {
     const now = this.now(), P = this.pending, say = P && P.k++ < 6 ? { i: P.i, t: P.t } : null;
     if (P && !say) this.pending = null;
+    if (this.lobby?.ph === 'race' && this.hostPid && !say) {
+      this.send(T.hello, {
+        to: this.hostPid, ...(this.lastT != null ? { e: this.lastT, ed: now - this.lastAt } : {}),
+      });
+      return;
+    }
     const me = this.me;
     this.send(T.hello, {
       name: me.name, kit: me.kit, level: me.level, str: me.str, ready: me.ready, ...(me.prof ? { prof: me.prof } : {}),

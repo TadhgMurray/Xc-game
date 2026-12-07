@@ -47,12 +47,15 @@ export class PxBatch {
   }
   /** @param {CanvasRenderingContext2D} ctx @param {number} a art pixels per unit of ctx's transform */
   draw(ctx, a) {
+    const invA = 1 / a;
     for (const [col, r] of this.m) {
+      const len = r.length;
+      if (!len) continue;
       ctx.fillStyle = col; ctx.beginPath();
-      for (let i = 0; i < r.length; i += 4) ctx.rect(r[i] / a, r[i + 1] / a, r[i + 2] / a, r[i + 3] / a);
+      for (let i = 0; i < len; i += 4) ctx.rect(r[i] * invA, r[i + 1] * invA, r[i + 2] * invA, r[i + 3] * invA);
       ctx.fill();
+      r.length = 0;
     }
-    this.m.clear();
   }
 }
 

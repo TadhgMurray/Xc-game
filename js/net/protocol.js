@@ -238,6 +238,368 @@ export function decodeSnap(m, n) {
   };
 }
 
+// --- compact binary dead-reckoning delta snapshots (100x less bandwidth) -----------------
+// Keeps exact quantized state on host and guest; predicts s_pred = s_prev + round(v_prev * dt / 1000)
+// and transmits only runners whose residual exceeds a small deadband (plus a rotating self-heal
+// sweep so lost frames recover automatically).
+const SNAP_MAGIC = 0x53; // 'S'
+const ENC = typeof TextEncoder === 'function' ? new TextEncoder() : null;
+const DEC = typeof TextDecoder === 'function' ? new TextDecoder() : null;
+
+/** @typedef {{ t: number, s: Int32Array, l: Int32Array, v: Int32Array, w: Uint8Array, f: Uint16Array,
+ *   sweep: number, hasInit: boolean, lastH: string }} SnapState */
+/** @param {number} n @returns {SnapState} */
+export function createSnapState(n) {
+  return {
+    t: 0, s: new Int32Array(n), l: new Int32Array(n), v: new Int32Array(n),
+    w: new Uint8Array(n), f: new Uint16Array(n), sweep: 0, hasInit: false, lastH: '',
+  };
+}
+
+/** @param {Uint8Array} bytes */
+export function bytesToB64(bytes) {
+  if (typeof Buffer !== 'undefined') return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s);
+}
+/** @param {string} s */
+export function b64ToBytes(s) {
+  if (typeof Buffer !== 'undefined') return new Uint8Array(Buffer.from(s, 'base64'));
+  const bin = atob(s), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+class BinWriter {
+  constructor(cap = 256) { this.b = new Uint8Array(cap); this.o = 0; }
+  /** @param {number} need */
+  grow(need) {
+    if (this.o + need <= this.b.length) return;
+    let cap = this.b.length;
+    while (cap < this.o + need) cap <<= 1;
+    const nb = new Uint8Array(cap); nb.set(this.b); this.b = nb;
+  }
+  /** @param {number} v */
+  u8(v) { this.grow(1); this.b[this.o++] = v & 0xff; }
+  /** Unsigned LEB128 varint (up to 32-bit unsigned) @param {number} v */
+  uv(v) {
+    let x = v >>> 0;
+    this.grow(5);
+    while (x >= 0x80) { this.b[this.o++] = (x & 0x7f) | 0x80; x >>>= 7; }
+    this.b[this.o++] = x;
+  }
+  /** Signed zigzag varint @param {number} v */
+  sv(v) { const n = v | 0; this.uv(((n << 1) ^ (n >> 31)) >>> 0); }
+  /** @param {string} s */
+  str(s) {
+    const bytes = ENC ? ENC.encode(s) : new Uint8Array([...s].map((c) => c.charCodeAt(0) & 0x7f));
+    this.uv(bytes.length);
+    this.grow(bytes.length);
+    this.b.set(bytes, this.o); this.o += bytes.length;
+  }
+  finish() { return this.b.subarray(0, this.o); }
+}
+
+class BinReader {
+  /** @param {Uint8Array} b */
+  constructor(b) { this.b = b; this.o = 0; this.bad = false; }
+  u8() { if (this.o >= this.b.length) { this.bad = true; return 0; } return this.b[this.o++]; }
+  uv() {
+    let x = 0, shift = 0;
+    while (this.o < this.b.length && shift < 35) {
+      const byte = this.b[this.o++];
+      x |= (byte & 0x7f) << shift;
+      if (!(byte & 0x80)) return x >>> 0;
+      shift += 7;
+    }
+    this.bad = true; return 0;
+  }
+  sv() { const u = this.uv(); return (u >>> 1) ^ -(u & 1); }
+  str(maxLen = 256) {
+    const len = this.uv();
+    if (len > maxLen || this.o + len > this.b.length) { this.bad = true; return ''; }
+    const slice = this.b.subarray(this.o, this.o + len);
+    this.o += len;
+    return DEC ? DEC.decode(slice) : String.fromCharCode(...slice);
+  }
+}
+
+/**
+ * Encode a compact binary delta (or keyframe) snapshot using dead-reckoning against `st`.
+ * @param {{ runners: NetRunner[], humans: NetRunner[], t: number }} race
+ * @param {{ rid: number, q: number, cd?: number, sp?: number, fin?: number[] | null, ev?: unknown[], keyframe?: boolean }} o
+ * @param {SnapState} st
+ * @returns {Uint8Array}
+ */
+export function encodeSnapDelta(race, { rid, q, cd = 0, sp = 0, fin = null, ev = [], keyframe = false }, st) {
+  const n = race.runners.length, tMs = Math.round(race.t * 1000);
+  const full = keyframe || !st.hasInit || tMs < st.t;
+  const h = race.humans.flatMap((x) => {
+    const c = x.ctrl ?? {};
+    return [x.idx, Math.round((c.effort ?? 1) * 1000), Math.round((x.target ?? 0) * 100), switches(c),
+      Math.round((x.contact ?? 0) * 100), x.bonks ?? 0];
+  });
+  const hKey = h.join(',');
+  const sendH = full || hKey !== st.lastH;
+  if (sendH) st.lastH = hKey;
+  const hasFin = !!(fin && fin.length);
+  const hasEv = !!(ev && ev.length);
+  const hdr = (full ? 1 : 0) | (sendH ? 2 : 0) | (hasFin ? 4 : 0) | (hasEv ? 8 : 0);
+
+  const W = new BinWriter(full ? n * 8 + 64 : 128);
+  W.u8(SNAP_MAGIC); W.u8(hdr);
+  W.uv(rid); W.uv(q); W.uv(tMs); W.u8(cd); W.uv(Math.round(sp * 100));
+
+  const F_VIS = F.done | F.bonk | F.fall | F.right | 0xff00; // flags that actually affect rendering of AI runners
+  if (full) {
+    let ps = 0, pl = 0, pv = 0;
+    for (let i = 0; i < n; i++) {
+      const x = race.runners[i];
+      const cs = Math.round(x.s * 100), cl = Math.round(x.l * 100), cv = Math.round((x.v || 0) * 100);
+      const cw = Math.round(clamp(x.w / x.ph.dprime, 0, 1) * 255);
+      const cf = x.ctrl ? runnerFlags(x) : (runnerFlags(x) & F_VIS);
+      W.sv(cs - ps); W.sv(cl - pl); W.sv(cv - pv); W.u8(cw); W.uv(cf);
+      ps = cs; pl = cl; pv = cv;
+      st.s[i] = cs; st.l[i] = cl; st.v[i] = cv; st.w[i] = cw; st.f[i] = cf;
+    }
+    st.hasInit = true;
+  } else {
+    const dtMs = tMs - st.t;
+    const sweepIdx = n > 0 ? st.sweep % n : -1;
+    st.sweep = (st.sweep + 1) % Math.max(1, n);
+    // Reserve count byte/varint by collecting indices first
+    const chIdx = [];
+    const chMask = [];
+    const chVals = [];
+    const aiTick = (q & 1) === 0;
+    for (let i = 0; i < n; i++) {
+      const x = race.runners[i];
+      const cs = Math.round(x.s * 100), cl = Math.round(x.l * 100), cv = Math.round((x.v || 0) * 100);
+      const cw = Math.round(clamp(x.w / x.ph.dprime, 0, 1) * 255);
+      const isHum = !!x.ctrl;
+      const cf = isHum ? runnerFlags(x) : (runnerFlags(x) & F_VIS);
+      const predS = st.s[i] + Math.round((st.v[i] * dtMs) / 1000);
+      const ds = cs - predS, dl = cl - st.l[i], dv = cv - st.v[i], dw = cw - st.w[i], df = cf !== st.f[i];
+      let mask = 0;
+      if (isHum || aiTick || df) {
+        const force = i === sweepIdx;
+        const tS = isHum ? 4 : 25, tL = isHum ? 3 : 25, tV = isHum ? 4 : 25, tW = isHum ? 2 : 16;
+        if (Math.abs(ds) > tS || (force && Math.abs(ds) > 5)) mask |= 1;
+        if (Math.abs(dl) > tL || (force && Math.abs(dl) > 5)) mask |= 2;
+        if (Math.abs(dv) > tV || (force && Math.abs(dv) > 5)) mask |= 4;
+        if (Math.abs(dw) > tW || (force && Math.abs(dw) > 5)) mask |= 8;
+        if (df) mask |= 16;
+      }
+      // Keep encoder state locked to exactly what decoder will reconstruct
+      st.s[i] = mask & 1 ? cs : predS;
+      if (mask & 2) st.l[i] = cl;
+      if (mask & 4) st.v[i] = cv;
+      if (mask & 8) st.w[i] = cw;
+      if (mask & 16) st.f[i] = cf;
+      if (mask) {
+        chIdx.push(i); chMask.push(mask);
+        chVals.push(ds, dl, dv, dw, cf);
+      }
+    }
+    W.uv(chIdx.length);
+    let prevI = 0;
+    for (let k = 0; k < chIdx.length; k++) {
+      const idx = chIdx[k], mask = chMask[k], base = k * 5;
+      W.uv(idx - prevI); prevI = idx;
+      W.u8(mask);
+      if (mask & 1) W.sv(chVals[base]);
+      if (mask & 2) W.sv(chVals[base + 1]);
+      if (mask & 4) W.sv(chVals[base + 2]);
+      if (mask & 8) W.sv(chVals[base + 3]);
+      if (mask & 16) W.uv(chVals[base + 4]);
+    }
+  }
+  st.t = tMs;
+
+  if (sendH) {
+    W.uv(h.length / HPER);
+    for (let i = 0; i < h.length; i += HPER) {
+      W.uv(h[i]); W.uv(h[i + 1]); W.uv(h[i + 2]); W.u8(h[i + 3]); W.uv(h[i + 4]); W.uv(h[i + 5]);
+    }
+  }
+  if (hasFin && fin) {
+    W.uv(fin.length / 3);
+    for (let i = 0; i < fin.length; i += 3) { W.uv(fin[i]); W.uv(fin[i + 1]); W.uv(fin[i + 2]); }
+  }
+  if (hasEv) {
+    const evs = ev.slice(0, 12);
+    W.uv(evs.length);
+    for (const e of evs) {
+      const a = /** @type {[number, number, string, string, string]} */ (e);
+      W.uv(a[0]); W.uv(a[1]); W.str(String(a[2] ?? '')); W.str(String(a[3] ?? '')); W.str(String(a[4] ?? ''));
+    }
+  }
+  return W.finish();
+}
+
+/**
+ * Decode a binary delta (or keyframe) snapshot into the same structure as decodeSnap().
+ * @param {unknown} m @param {number} n @param {SnapState} st
+ */
+export function decodeSnapDelta(m, n, st) {
+  /** @type {Uint8Array | null} */
+  let bytes = null;
+  if (m instanceof Uint8Array) bytes = m;
+  else if (isMsg(m) && m._bin instanceof Uint8Array) bytes = m._bin;
+  else if (isMsg(m) && m.v === PROTO && typeof m.b === 'string') {
+    try { bytes = b64ToBytes(m.b); } catch { return null; }
+  } else {
+    return decodeSnap(m, n);
+  }
+  if (!bytes || bytes.length < 7 || bytes[0] !== SNAP_MAGIC) return null;
+  const R = new BinReader(bytes);
+  R.u8(); // magic
+  const hdr = R.u8();
+  const full = !!(hdr & 1), hasH = !!(hdr & 2), hasFin = !!(hdr & 4), hasEv = !!(hdr & 8);
+  const rid = int(R.uv(), 0, 1e9), q = R.uv(), tMs = num(R.uv(), 0, 1e8, -1);
+  const cd = int(R.u8(), 0, 9), sp = num(R.uv() / 100, 0, 64);
+  if (R.bad || tMs < 0) return null;
+
+  if (full) {
+    let ps = 0, pl = 0, pv = 0;
+    for (let i = 0; i < n; i++) {
+      ps += R.sv(); pl += R.sv(); pv += R.sv();
+      const cw = R.u8(), cf = R.uv();
+      if (R.bad) return null;
+      st.s[i] = clamp(ps, -5000, 6e6); st.l[i] = clamp(pl, 0, 20000);
+      st.v[i] = clamp(pv, 0, 2000); st.w[i] = cw; st.f[i] = cf & 0xffff;
+    }
+    st.hasInit = true;
+  } else {
+    if (!st.hasInit) return null;
+    const dtMs = Math.max(0, tMs - st.t);
+    for (let i = 0; i < n; i++) st.s[i] = clamp(st.s[i] + Math.round((st.v[i] * dtMs) / 1000), -5000, 6e6);
+    const count = R.uv();
+    if (R.bad || count > n) return null;
+    let idx = 0;
+    for (let k = 0; k < count; k++) {
+      idx += R.uv();
+      const mask = R.u8();
+      if (R.bad || idx < 0 || idx >= n) return null;
+      if (mask & 1) st.s[idx] = clamp(st.s[idx] + R.sv(), -5000, 6e6);
+      if (mask & 2) st.l[idx] = clamp(st.l[idx] + R.sv(), 0, 20000);
+      if (mask & 4) st.v[idx] = clamp(st.v[idx] + R.sv(), 0, 2000);
+      if (mask & 8) st.w[idx] = clamp(st.w[idx] + R.sv(), 0, 255);
+      if (mask & 16) st.f[idx] = R.uv() & 0xffff;
+      if (R.bad) return null;
+    }
+  }
+  st.t = tMs;
+
+  const r = new Float64Array(n * PER);
+  for (let i = 0; i < n; i++) {
+    const k = i * PER;
+    r[k] = st.s[i] / 100; r[k + 1] = st.l[i] / 100; r[k + 2] = st.v[i] / 100;
+    r[k + 3] = st.w[i] / 255; r[k + 4] = st.f[i];
+  }
+
+  const h = [];
+  if (hasH) {
+    const hn = R.uv();
+    if (R.bad || hn > n) return null;
+    for (let i = 0; i < hn; i++) {
+      const idx = R.uv(), eff = R.uv(), tgt = R.uv(), fl = R.u8(), con = R.uv(), bnk = R.uv();
+      if (R.bad) return null;
+      if (idx < n) h.push({
+        idx, effort: num(eff, 700, 1400, 1000) / 1000, target: num(tgt, 0, 2000) / 100,
+        auto: !!(fl & 1), follow: !!(fl & 2), surge: !!(fl & 4), touched: !!(fl & 8),
+        contact: num(con, 0, 1000) / 100, bonks: int(bnk, 0, 99),
+      });
+    }
+  }
+  /** @type {number[] | null} */
+  let f = null;
+  if (hasFin) {
+    const fn = R.uv();
+    if (R.bad || fn > n) return null;
+    f = [];
+    for (let i = 0; i < fn; i++) {
+      const idx = R.uv(), tm = R.uv(), pl = R.uv();
+      if (R.bad) return null;
+      if (idx < n && tm > 0 && tm < 1e8 && pl >= 1 && pl <= n) f.push(idx, tm, pl);
+    }
+  }
+  const ev = [];
+  if (hasEv) {
+    const en = R.uv();
+    if (R.bad || en > 12) return null;
+    for (let i = 0; i < en; i++) {
+      const seq = R.uv(), tm = R.uv(), type = R.str(16), who = R.str(16), text = R.str(260);
+      if (R.bad) return null;
+      ev.push(...cleanEvent([seq, tm, type, who, text]));
+    }
+  }
+  return { rid, q, t: tMs / 1000, cd, sp, r, h, f, ev };
+}
+
+// --- deterministic lockstep frames (~400x less bandwidth than JSON snapshots) ------------
+// Host and guests run the exact same deterministic Race.step(LOCKSTEP_DT) locally; the host
+// broadcasts only the current tick number, a 16-bit position checksum, and any changed human
+// controls (~10-14 bytes per frame @ 5 Hz = ~55-70 B/s).
+export const LOCKSTEP_DT = 0.1;
+export const LOCKSTEP_MAGIC = 0x4c; // 'L'
+
+/** Lightweight 16-bit deterministic checksum of runner positions. @param {{ runners: { s: number }[] }} race */
+export function raceChecksum(race) {
+  const rs = race.runners, n = rs.length;
+  if (!n) return 0;
+  const a = Math.round(rs[0].s * 10), b = Math.round(rs[n >> 1].s * 10), c = Math.round(rs[n - 1].s * 10);
+  return ((a * 31) ^ (b * 17) ^ c) & 0xffff;
+}
+
+/** @typedef {{ tick: number, idx: number, effort: number, sw: number, steer: number }} LockChange */
+/**
+ * Encode a compact binary lockstep frame.
+ * @param {{ rid: number, tick: number, cd?: number, sp?: number, ck?: number, changes?: LockChange[] }} o
+ * @returns {Uint8Array}
+ */
+export function encodeLockstepFrame({ rid, tick, cd = 0, sp = 0, ck = 0, changes = [] }) {
+  const W = new BinWriter(32 + changes.length * 8);
+  W.u8(LOCKSTEP_MAGIC); W.u8(cd & 0xff);
+  W.uv(rid); W.uv(tick); W.uv(Math.round(sp * 100)); W.uv(ck & 0xffff);
+  W.uv(changes.length);
+  for (let i = 0; i < changes.length; i++) {
+    const ch = changes[i];
+    W.uv(ch.tick); W.uv(ch.idx); W.sv(ch.effort); W.u8(ch.sw & 0x1f); W.u8((Math.sign(ch.steer) + 1) & 3);
+  }
+  return W.finish();
+}
+
+/**
+ * Decode a binary lockstep frame, or null if not a lockstep frame / malformed.
+ * @param {unknown} m @param {number} n
+ */
+export function decodeLockstepFrame(m, n) {
+  /** @type {Uint8Array | null} */
+  let bytes = null;
+  if (m instanceof Uint8Array) bytes = m;
+  else if (isMsg(m) && m._bin instanceof Uint8Array) bytes = m._bin;
+  else if (isMsg(m) && m.v === PROTO && typeof m.b === 'string') {
+    try { bytes = b64ToBytes(m.b); } catch { return null; }
+  }
+  if (!bytes || bytes.length < 7 || bytes[0] !== LOCKSTEP_MAGIC) return null;
+  const R = new BinReader(bytes);
+  R.u8(); // magic
+  const cd = int(R.u8(), 0, 9);
+  const rid = int(R.uv(), 0, 1e9), tick = R.uv(), sp = num(R.uv() / 100, 0, 64), ck = R.uv() & 0xffff;
+  const count = R.uv();
+  if (R.bad || count > 256) return null;
+  /** @type {LockChange[]} */
+  const changes = [];
+  for (let i = 0; i < count; i++) {
+    const ct = R.uv(), idx = R.uv(), eff = R.sv(), sw = R.u8() & 0x1f, st = (R.u8() & 3) - 1;
+    if (R.bad) return null;
+    if (idx < n) changes.push({ tick: ct, idx, effort: eff >= 0 ? int(eff, 700, 1400, 1000) : -1, sw, steer: st === 1 || st === -1 ? st : 0 });
+  }
+  return { rid, tick, cd, sp, ck, changes };
+}
+
 // --- controls: guest to host ------------------------------------------------------------
 // e: the effort dial x1000, or -1 while the guest has left it where the race set it
 // b: surge 1, follow 2, auto 4, touched 8, dip 16; st: steering -1, 0 or 1
