@@ -17,6 +17,7 @@ import { ovalOf, acrossOn } from '../data/oval.js';
 import { eventPlan, detourDepth } from '../sim/trackEvents.js';
 import { SC3000 } from '../data/events.js';
 import { sideGround, standPush } from './steeple.js';
+import { sideBankFace, sideBankShade, sideFarTrack, sideFarBoards } from './bank.js';
 
 const TAU = Math.PI * 2;
 const H1 = (i, salt) => {
@@ -225,8 +226,8 @@ function sideLayout(course) {
     items.push({ k: 'straight', p0: L - s - 14, p1: L + 6, fr0: 0.36, fr1: 0.7, lanes: 6 }); // the sprint straightaway
     items.push({ k: 'runway', p0: b + 2, p1: b + s + 8, fr: 0.16, w: 1.22, mat: 5 }); // pole vault, its mat in the bend
     items.push({ k: 'runway', p0: L - s - 4, p1: L - 8, fr: 0.12, w: 1.22, pit: 7, boards: [9, 1] }); // long jump
-    items.push({ k: 'fan', p: b / 2, fr: 0.5, r: 11, rf: 0.5 });
-    items.push({ k: 'mat', p: b / 2 - 2, fr: 0.5, l: 3, wf: 0.3, col: MAT_BLUE, bar: true });
+    items.push({ k: 'fan', p: b / 2, fr: 0.5, r: 9, rf: 0.4 });
+    items.push({ k: 'mat', p: b / 2 - 2, fr: 0.5, l: 5, wf: 0.13, col: MAT_BLUE, bar: true }); // about 5 m by 4 m
     items.push({ k: 'circle', p: b + s + b / 2, fr: 0.55, board: true }); // shot put
     items.push({ k: 'sector', p: b + s + b / 2, fr: 0.55, len: 12 });
   }
@@ -301,6 +302,7 @@ export function sideTrackGround(sc, ctx, s0, s1) {
   for (let s = s1 + 2; s >= s0; s -= 2) ctx.lineTo(sc.sx(s), sc.ly(s, -1.6));
   ctx.fill();
   const yA = sc.gy(sc.camS) + 1.6 * sc.dpm;
+  if (sc.geom?.bank) sideBankFace(sc, ctx, s0, s1, yA); // a near bend's outer face (bank.js)
   if (indoor) { ctx.fillStyle = '#26292f'; ctx.fillRect(0, yA, W, H - yA); }
   else { ctx.fillStyle = shade(theme.rough, -0.1); ctx.fillRect(0, yA, W, H - yA); }
   ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillRect(0, yA - 1, W, Math.max(1, ppm * 0.04));
@@ -327,6 +329,7 @@ export function sideTrack(sc, ctx, a, b, s0, s1) {
     C.grain.setTransform(new DOMMatrix().translate(-((sc.camS * ppm) % 128), sc.gy(sc.camS)).scale(clamp(ppm / 40, 0.5, 1.5), clamp(ppm / 40, 0.5, 1.5) * 0.45));
     ctx.imageSmoothingEnabled = false; band(0, w, C.grain); ctx.imageSmoothingEnabled = true;
   }
+  if (g.bank) sideBankShade(sc, ctx, a, b, w);
   // lane lines, crisp; the inside one is the kerb, raised and white with its shadow
   for (let k = 0; k < nl; k++) {
     ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = Math.max(1, ppm * 0.035);
@@ -376,6 +379,14 @@ function sideInfield(sc, ctx, C, a, b, w) {
   const y = (s, fr) => sc.ly(s, dOf(fr));
   const sOf = (p) => { const s = p - off; return s + Math.ceil((a - 60 - s) / L) * L; };
   const rect = (s0, s1, d0, d1, col) => { ctx.fillStyle = col; const x0 = sc.sx(s0), x1 = sc.sx(s1); ctx.fillRect(Math.min(x0, x1), sc.ly(s0, d1), Math.abs(x1 - x0), sc.ly(s0, d0) - sc.ly(s0, d1)); };
+  // indoors the straightaway and runways are laid on the arena floor: a little of the floor's
+  // dimness over them and a dark seam round them, so they sit in it rather than float on it
+  const laid = (s0, s1, d0, d1) => {
+    if (!indoor) return;
+    const x0 = Math.min(sc.sx(s0), sc.sx(s1)), x1 = Math.max(sc.sx(s0), sc.sx(s1)), y0 = sc.ly(s0, d1), y1 = sc.ly(s0, d0);
+    ctx.fillStyle = 'rgba(40,44,52,0.16)'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.strokeStyle = 'rgba(10,12,16,0.4)'; ctx.lineWidth = 1; ctx.strokeRect(x0 - 0.5, y0 - 0.5, x1 - x0 + 1, y1 - y0 + 1);
+  };
   const lineAt = (s, d0, d1, col, lwid = 1) => { ctx.strokeStyle = col; ctx.lineWidth = lwid; ctx.beginPath(); ctx.moveTo(sc.sx(s), sc.ly(s, d0)); ctx.lineTo(sc.sx(s), sc.ly(s, d1)); ctx.stroke(); };
   const each = (fn) => {
     for (const it of C.items) {
@@ -394,7 +405,7 @@ function sideInfield(sc, ctx, C, a, b, w) {
         const len = it.p1 - it.p0, sA = s, sB = s + len;
         if (!vis(sA, sB)) continue;
         const d0 = dOf(Math.min(F(it.fr0), F(it.fr1))), d1 = dOf(Math.max(F(it.fr0), F(it.fr1)));
-        rect(sA, sB, d0, d1, surf);
+        rect(sA, sB, d0, d1, surf); laid(sA, sB, d0, d1);
         for (let k = 0; k <= it.lanes; k++) { const dd = d0 + ((d1 - d0) * k) / it.lanes; ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(sc.sx(sA), sc.ly(sA, dd) - 0.5, sc.sx(sB) - sc.sx(sA), 1); }
         lineAt(sA + 4, d0, d1, 'rgba(255,255,255,0.9)', 2); lineAt(sB - 6, d0, d1, 'rgba(255,255,255,0.9)', 2);
       }
@@ -407,13 +418,14 @@ function sideInfield(sc, ctx, C, a, b, w) {
         const sB = s + dir * Math.abs(it.p1 - it.p0), fr = F(it.fr), d = dOf(fr), half = (it.w * 0.5) / 1;
         const end = it.pit || it.mat || (it.arc ? 1 : 0);
         if (!vis(s, sB + dir * end)) continue;
-        rect(Math.min(s, sB), Math.max(s, sB), d - half, d + half, it.arc ? mix(surf, '#c9c2b4', 0.15) : surf);
+        rect(Math.min(s, sB), Math.max(s, sB), d - half, d + half, it.arc ? mix(surf, '#c9c2b4', 0.15) : surf); laid(s, sB, d - half, d + half);
         ctx.fillStyle = 'rgba(255,255,255,0.75)';
         for (const e of [-half, half]) ctx.fillRect(Math.min(sc.sx(s), sc.sx(sB)), sc.ly(s, d + e) - 0.5, Math.abs(sc.sx(sB) - sc.sx(s)), 1);
         if (it.pit) {
           const s2 = sB + dir * it.pit;
           rect(Math.min(sB, s2), Math.max(sB, s2), d - 1.5, d + 1.5, shade(SAND, -0.15));
           rect(Math.min(sB, s2) + 0.15, Math.max(sB, s2) - 0.15, d - 1.35, d + 1.35, SAND);
+          laid(Math.min(sB, s2), Math.max(sB, s2), d - 1.5, d + 1.5);
           ctx.fillStyle = 'rgba(120,96,60,0.35)';
           for (let k = 0; k < 6; k++) { const ss = Math.min(sB, s2) + 1 + H1(k, 41) * (it.pit - 2); ctx.fillRect(sc.sx(ss), sc.ly(ss, d - 1 + H1(k, 42) * 2), ppm * 0.35, 1.5); }
           for (const bd of it.boards || []) lineAt(sB - dir * bd, d - half, d + half, '#ffffff', Math.max(2, ppm * 0.12));
@@ -440,12 +452,14 @@ function sideInfield(sc, ctx, C, a, b, w) {
       if (it.k === 'fan') {
         if (!vis(s - it.r, s + it.r)) continue;
         ctx.fillStyle = surf; ctx.beginPath(); ctx.ellipse(sc.sx(s), sc.ly(s, d), it.r * ppm, it.rf * inW * sc.dpm, 0, 0, TAU); ctx.fill();
+        if (indoor) { ctx.fillStyle = 'rgba(40,44,52,0.16)'; ctx.fill(); } // laid on the arena floor, as the runways are
         ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1; ctx.stroke();
       } else if (it.k === 'mat') {
         if (!vis(s - 4, s + 4)) continue;
         const dd = it.wf * inW, hpx = 0.7 * ppm * sc.depthScale(sc.vd(s, d));
         ctx.fillStyle = shade(it.col, -0.3); ctx.fillRect(sc.sx(s - it.l / 2), sc.ly(s, d + dd) - hpx, it.l * ppm, sc.ly(s, d - dd) - sc.ly(s, d + dd) + 0);
-        ctx.fillStyle = it.col; ctx.fillRect(sc.sx(s - it.l / 2), sc.ly(s, d + dd) - hpx, it.l * ppm, sc.ly(s, d - dd) - sc.ly(s, d + dd) - hpx * 0.5);
+        ctx.fillStyle = indoor ? mix(it.col, '#ffffff', 0.2) : it.col; ctx.fillRect(sc.sx(s - it.l / 2), sc.ly(s, d + dd) - hpx, it.l * ppm, sc.ly(s, d - dd) - sc.ly(s, d + dd) - hpx * 0.5);
+        if (indoor) { ctx.strokeStyle = 'rgba(10,12,16,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(sc.sx(s - it.l / 2) - 0.5, sc.ly(s, d + dd) - hpx - 0.5, it.l * ppm + 1, sc.ly(s, d - dd) - sc.ly(s, d + dd) + 1); } // a lighter top, so it stands off the fan
         if (it.bar) {
           const hb = 2.0 * ppm * sc.depthScale(sc.vd(s, d)), xb = sc.sx(s - it.l / 2 - 0.3);
           ctx.fillStyle = '#e8e8e2'; ctx.fillRect(xb - 1, sc.ly(s, d + dd + 0.3) - hb, 2, hb); ctx.fillRect(xb - 1, sc.ly(s, d - dd - 0.3) - hb, 2, hb);
@@ -508,12 +522,15 @@ function sideInfield(sc, ctx, C, a, b, w) {
   });
   // the far side of the oval: its lanes, its kerb on the infield side
   const x0s = sc.sx(a), x1s = sc.sx(b);
+  if (g.bank) sideFarTrack(sc, ctx, a, b, f0, f1, surf); // rising on its bends (bank.js)
+  else {
   ctx.fillStyle = shade(surf, -0.06);
   ctx.fillRect(x0s, sc.ly(a, f1), x1s - x0s, sc.ly(a, f0) - sc.ly(a, f1));
   ctx.fillStyle = rgba(shade(surf, -0.4), 0.15); ctx.fillRect(x0s, sc.ly(a, f0 + 0.45), x1s - x0s, sc.ly(a, f0) - sc.ly(a, f0 + 0.45));
   ctx.fillStyle = 'rgba(255,255,255,0.6)';
   for (let k = 1; k <= 4; k++) { const yy = sc.ly(a, f0 + (k * (f1 - f0)) / 5); ctx.fillRect(x0s, yy - 0.5, x1s - x0s, 1); }
   ctx.fillStyle = '#f4f4f0'; ctx.fillRect(x0s, sc.ly(a, f0) - 1, x1s - x0s, 2);
+  }
   // the boards in front of the far stand, with their wordmarks
   const bd = td - 0.6, hh = 0.9 * ppm * sc.depthScale(bd) * 0.4, yb = sc.ly(a, bd);
   // (40 m of them, laid out at 8 px a metre and stretched to the width they are drawn at,
@@ -526,6 +543,7 @@ function sideInfield(sc, ctx, C, a, b, w) {
     C.ads = { cv, h: Math.round(hh), ppm: Math.round(ppm) };
   }
   const tw = 40 * ppm, aw = C.ads.cv.width, ax = -((a * ppm) % tw + tw) % tw;
+  if (g.bank) return sideFarBoards(sc, ctx, a, b, bd, C.ads.cv, tw, ax, hh);
   for (let x = sc.sx(a) + ax - tw; x < x1s + tw; x += tw) ctx.drawImage(C.ads.cv, 0, 0, aw, C.ads.cv.height, x, yb - hh, tw, hh);
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x0s, yb, x1s - x0s, Math.max(1, hh * 0.12));
 }

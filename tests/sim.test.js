@@ -146,3 +146,5 @@ await import('./sideScenery.test.js');
 await import('./chaseScenery.test.js');
 // the stadiums' scenery: marks on the oval, crowds, seat colours, the water jump
 await import('./trackScenery.test.js');
+// banked indoor ovals as drawn: level straights, smooth easements, the outside raised in both cameras
+await import('./bank.test.js');

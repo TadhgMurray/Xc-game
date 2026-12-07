@@ -43,7 +43,8 @@ export function ovalSections(g) {
 export const acrossOn = (g, p) => (((g.bend + g.lap - p) % g.lap) + g.lap) % g.lap;
 
 // How far into a bend lap position p is: 0 on a straight, 1 in a bend, easing over a few
-// metres either side of where the bend starts, the way a bank rises out of the straight.
+// metres either side of where the bend starts (what the turn costs a runner; the bank as
+// drawn is bankAmount below).
 export function bendAmount(g, p) {
   const L = g.lap; p = ((p % L) + L) % L;
   const ramp = 6;
@@ -52,10 +53,25 @@ export function bendAmount(g, p) {
   const t = Math.min(1, Math.max(0, (d + ramp) / (2 * ramp)));
   return t * t * (3 - 2 * t);
 }
-// Height of the track surface above the kerb at `fromKerb` metres out, on a banked bend.
+// How far up its bank the track is at lap position p, for drawing: 0 on the straights, 1
+// through the middle of each bend. The bank rises over the first BANK_EASE metres of the bend
+// and falls over its last ones (the transition curve, a spiral easement), on a curve with no
+// kink in its slope or its bend, so the surface never shows a crease. The straights, and so
+// the finish line at the end of the home straight, stay flat.
+export const BANK_EASE = 14;
+export function bankAmount(g, p) {
+  if (!g.bank) return 0;
+  const L = g.lap; p = ((p % L) + L) % L;
+  const into = (a, b) => Math.min(p - a, b - p); // positive inside [a, b]
+  const d = Math.max(into(0, g.bend), into(g.bend + g.str, 2 * g.bend + g.str));
+  const t = Math.min(1, Math.max(0, d / Math.min(BANK_EASE, g.bend / 2)));
+  return t * t * t * (t * (t * 6 - 15) + 10);
+}
+// Height of the track surface above the kerb at `fromKerb` metres out, on a banked bend
+// (beyond the outside lane it stays at the height of the outer edge).
 export function bankLift(g, p, fromKerb) {
   if (!g.bank) return 0;
-  const k = bendAmount(g, p);
+  const k = bankAmount(g, p);
   if (!k) return 0;
   return Math.min(Math.max(0, fromKerb), g.lanes * g.laneW) * Math.tan((g.bank * Math.PI) / 180) * k;
 }

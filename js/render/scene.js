@@ -11,11 +11,12 @@ import { ChaseView } from './chase.js';
 import { sideItems, runnerShift, jumpPose, jumpLegs, splashFx } from './steeple.js';
 import { placeLandmarks } from './landmarks.js';
 import { standAt, standKind, across, trackProps, makeStandTile, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
-import { ovalOf, bankLift, bendAmount } from '../data/oval.js';
+import { ovalOf, bankLift, acrossOn, trackWidth } from '../data/oval.js';
 import { buildSide, drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, sideTreeList, sideCrowd, sideFurniture, sideCourseItems, sideNear } from './sideScenery.js';
 import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
 
 const TAU = Math.PI * 2;
+const BANK_SIDE = 0.7; // how much of a bank's true height the side view draws (see bankY)
 const H1 = (i, salt) => {
   let x = (Math.imul(i | 0, 374761393) + Math.imul(salt, 668265263)) | 0;
   x = Math.imul(x ^ (x >>> 13), 1274126177); x ^= x >>> 16;
@@ -651,10 +652,21 @@ export class Scene {
     return l <= w ? (l * lim) / w : lim + (l - w) * 0.5;
   }
   ly(s, l) { return this.gy(s) - this.vd(s, l) * this.dpm - (this.geom?.bank ? this.bankY(s, l) : 0); }
-  // on a banked bend the track rises to the outside: lanes further out sit higher on screen
-  // (drawn a little steeper than life so the bank reads at side-on scale)
+  // On a banked bend the track rises to the outside. The camera is outside the near track, so
+  // its outer edge (depth 0, nearest) lifts towards the camera and the kerb stays on the floor
+  // with the infield: the surface tilts away, and its outer face shows as a wall below it. The
+  // far side of the oval, across the infield, tilts towards the camera: its outer edge (the
+  // top of its band) rises, so a far bend reads as a raised band. This camera looks down at
+  // a shallow angle (depth is drawn at 0.3 of height), from which a bank at its true height
+  // would squash the near lanes to a sliver, so heights are drawn at BANK_SIDE of life.
   lapAt(s) { const L = this.geom.lap; return (((this.track.offset + s) % L) + L) % L; }
-  bankY(s, l) { return l > this.track.widthAt(clamp(s, 0, this.track.D)) + 2 ? 0 : bankLift(this.geom, this.lapAt(s), l) * this.ppm * 1.1; }
+  bankY(s, l) {
+    const g = this.geom, w = this.track.widthAt(clamp(s, 0, this.track.D));
+    if (l <= w) return bankLift(g, this.lapAt(s), w - l) * this.ppm * BANK_SIDE;
+    const f0 = this.topDepth - 3.6, f1 = this.topDepth - 1.0; // the far side's band (trackScenery.js)
+    if (!(f0 > w + 2) || l < f0) return 0;
+    return bankLift(g, acrossOn(g, this.lapAt(s)), ((l - f0) / (f1 - f0)) * trackWidth(g)) * this.ppm * BANK_SIDE * 0.75; // smaller, across the infield
+  }
   depthScale(l) { return clamp(1 - l * 0.009, 0.6, 1.12); }
 
   drawSky(ctx) {
@@ -879,7 +891,13 @@ export class Scene {
       if (it.draw) { if (x > -this.W * 0.3 && x < this.W * 1.3) it.draw(this, ctx, x, y, dsc, it); }
       else if (it.type === 'tree') {
         const spr = it.spr || this.sprites[it.kind][it.v];
-        const hpx = it.h * ppm * dsc, wpx = hpx * spr.width / spr.height;
+        // in the open a tree is never taller than the picture above its foot: cut off by the
+        // top of the frame, tall palms and eucalyptus left only their trunks standing there
+        // like towers (the title screen's picture is shorter still). The woods keep their
+        // canopy overhead.
+        let hpx = it.h * ppm * dsc;
+        if (!it.woods) hpx = Math.min(hpx, Math.max(ppm * 4, y - (this.H - this.insetBottom) * 0.03));
+        const wpx = hpx * spr.width / spr.height;
         if (x + wpx < 0 || x - wpx > this.W) continue;
         ctx.fillStyle = 'rgba(20,25,15,0.12)';
         ctx.beginPath(); ctx.ellipse(x - this.sunDir * hpx * 0.1, y, wpx * 0.3, Math.max(2, wpx * 0.04), 0, 0, TAU); ctx.fill();
@@ -1009,7 +1027,8 @@ export class Scene {
       ctx.fillStyle = c;
       const x0 = this.sx(s) - 0.5, x1 = this.sx(s + step) + 0.5;
       ctx.beginPath();
-      ctx.moveTo(x0, this.gy(s)); ctx.lineTo(x0, this.ly(s, w)); ctx.lineTo(x1, this.ly(s + step, w2)); ctx.lineTo(x1, this.gy(s + step)); ctx.fill();
+      const n0 = this.geom?.bank ? this.ly(s, 0) : this.gy(s), n1 = this.geom?.bank ? this.ly(s + step, 0) : this.gy(s + step); // a banked bend's near edge is raised
+      ctx.moveTo(x0, n0); ctx.lineTo(x0, this.ly(s, w)); ctx.lineTo(x1, this.ly(s + step, w2)); ctx.lineTo(x1, n1); ctx.fill();
     }
     if (this.tex) {
       // texture over the course surface, by terrain, in one clip per surface run

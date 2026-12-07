@@ -12,7 +12,7 @@ import { buildPlan, angDiff } from '../sim/plan.js';
 import { placeLandmarks } from './landmarks.js';
 import { standAt, standKind, trackProps, drawMast, drawBoard, boardInfo } from './stadium.js';
 import { drawRunnerBack, drawSpectatorFront, kitFor, fallAmount } from './runner.js';
-import { ovalOf, bankLift, bendAmount } from '../data/oval.js';
+import { ovalOf, bankLift, bankAmount } from '../data/oval.js';
 import { chaseGround, chaseItems, chaseBarrier, standPush, runnerShift, jumpPose, hurdleAmount } from './steeple.js';
 import { ChaseScenery } from './chaseScenery.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems, drawInfieldItem, hallBanners, lampGlow } from './trackScenery.js';
@@ -127,6 +127,19 @@ export class ChaseView {
   // the height of a banked bend above the kerb, `off` metres right of the centre line
   // (the kerb is on the left), exaggerated like the hills
   bank(s, off) { const g = this.geom; return g?.bank ? bankLift(g, this.lapPos(s), off + this.hw(s)) * EX : 0; }
+  // how far (radians, on screen) a figure standing at `off` on sample q leans in on a banked
+  // bend, standing square to the surface as drawn rather than upright; 0 elsewhere
+  bankLean(s, q, off, h, p) {
+    const g = this.geom;
+    if (!g?.bank || !p) return 0;
+    const k = bankAmount(g, this.lapPos(s));
+    if (k < 0.01) return 0;
+    const ph = Math.atan(EX * Math.tan((g.bank * Math.PI) / 180) * k), z0 = q.z + h + this.bank(s, off);
+    const [x0, y0] = this.side(q.a, off), [x1, y1] = this.side(q.a, off - Math.sin(ph));
+    const up = this.proj(x0, y0, z0 + 1), sq = this.proj(x1, y1, z0 + Math.cos(ph));
+    if (!up || !sq) return 0;
+    return Math.atan2(sq.x - p.x, p.y - sq.y) - Math.atan2(up.x - p.x, p.y - up.y);
+  }
 
   // An indoor hall: a box round the oval just outside the stands, with its roof above.
   buildHall() {
@@ -215,7 +228,7 @@ export class ChaseView {
     }
     // roll with the bank: smoothly into and out of each bend
     const g = this.geom;
-    const rollT = g?.bank ? ROLL_FOLLOW * Math.atan(EX * Math.tan((g.bank * Math.PI) / 180)) * (bendAmount(g, this.lapPos(cs)) + bendAmount(g, this.lapPos(f.s))) / 2 : 0;
+    const rollT = g?.bank ? ROLL_FOLLOW * Math.atan(EX * Math.tan((g.bank * Math.PI) / 180)) * (bankAmount(g, this.lapPos(cs)) + bankAmount(g, this.lapPos(f.s))) / 2 : 0;
     if (jump || this.roll == null) this.roll = rollT; else this.roll += (rollT - this.roll) * ease(2.2);
     this.cam = { x: cx, y: cy, z: camZ };
     return f;
@@ -319,7 +332,13 @@ export class ChaseView {
       // it would sink behind the stretched slopes in front of it, where in life it shows over
       // them. A tall one already stands clear of them, so it keeps nearer its own shape.
       const v = 1 + (EX - 1) * Math.min(1, 40 / lm.def.h);
-      ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1, v); ctx.translate(-p.x, -p.y);
+      // a building is drawn as a flat silhouette, which only works while it is small in the
+      // view: close by (the amphitheatre beside the Italica course) it would fill the sky as a
+      // flat wedge, so it fades out as it grows past most of the screen's width. Hills and
+      // skylines (tall, and meant to fill the view) don't.
+      const span = (lm.def.w * p.k * (lm.zoom || 1)) / W, show = lm.def.h >= 150 ? 1 : clamp((1.2 - span) / 0.5, 0, 1);
+      if (!show) continue;
+      ctx.save(); ctx.globalAlpha = show; ctx.translate(p.x, p.y); ctx.scale(1, v); ctx.translate(-p.x, -p.y);
       lm.def.draw(ctx, p.x, p.y, p.k * (lm.zoom || 1), (c) => mix(c, haze, t), lm);
       ctx.restore();
     }
@@ -335,7 +354,10 @@ export class ChaseView {
       const c = this.proj(a.x, a.y, z);
       S.push({ s, a, z, hw, terr: s > D ? 'grass' : tr.terr[i], mud: tr.mudAt(i), g: tr.grade[i], c });
       const ds = s - cs;
-      s += ds < 18 ? 1.5 : ds < 60 ? 3 : ds < 160 ? 6 : 10;
+      let step = ds < 18 ? 1.5 : ds < 60 ? 3 : ds < 160 ? 6 : 10;
+      // where a bank rises or falls, sample closely enough that the surface curves smoothly
+      if (this.geom?.bank && ds < 110) { const k = bankAmount(this.geom, this.lapPos(s)); if (k > 0 && k < 1) step = Math.min(step, Math.max(2, ds / 20)); }
+      s += step;
     }
     // crest clipping: ground beyond a crest is hidden below the line the nearer ground reaches.
     // Each sample's line is the lowest of its centre and edges on screen, so a wide course seen
@@ -862,6 +884,9 @@ export class ChaseView {
         const opts = { gloves: sc.cold, bonk: r.bonk && !r.done, bib: r.isPlayer, baton: r.baton, hurdle: hurdleAmount(jp) };
         const down = fallAmount(r, sc.race.t);
         ctx.save();
+        // on a banked bend a runner stands square to the slope, leaning in towards the kerb
+        const lean = this.bankLean(it.s, q, off, hop, p);
+        if (lean) { ctx.translate(p.x, p.y); ctx.rotate(lean); ctx.translate(-p.x, -p.y); }
         if (down) { ctx.translate(p.x, p.y); ctx.rotate(r.fall.side * down * 0.35); ctx.scale(1 + down * 0.15, 1 - down * 0.7); ctx.translate(-p.x, -p.y); }
         if (covers) {
           // fade the whole figure as one layer: faded shape by shape, every limb showed
