@@ -9,58 +9,87 @@ import { PRO_CLUBS } from '../data/names.js';
 import { evMetres, isSteeple } from '../data/events.js';
 import { randomLook } from './athlete.js';
 
+/** @typedef {import('../data/stars.js').Star} Star */
+/** @typedef {import('../data/stars.js').StarKind} StarKind */
+/** @typedef {import('./types.js').Athlete} Athlete */
+/** @typedef {import('./types.js').Ratings} Ratings */
+
+/** @type {(keyof Ratings)[]} */
 const KEYS = ['end', 'spd', 'hil', 'mud', 'kck', 'iq', 'con'];
 const DARK = ['#6b4029', '#4a2c1d', '#5a3624', '#7a4a30'];
-const MEDIUM = ['#d19a6e', '#b57a50', '#8d5a3b'];
 const LIGHT = ['#f1c9a5', '#e5b48f', '#f6d7bd', '#d19a6e'];
-const SKIN = { d: DARK, m: MEDIUM };
+const SKIN = { d: DARK, m: ['#d19a6e', '#b57a50', '#8d5a3b'] };
 
-const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
+/** @param {string} s */
+const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  .replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
+/** @param {string} first @param {string} last */
 export const starId = (first, last) => 's-' + slug(first + ' ' + last);
 
 // A US runner races for one of the pro clubs, the same one every time.
-export const starClub = (first, last) => 'p' + PRO_CLUBS[hashStr(starId(first, last)) % PRO_CLUBS.length][1];
+/** @param {string} first @param {string} last */
+export const starClub = (first, last) => {
+  const clubs = /** @type {[string, string][]} */ (PRO_CLUBS);
+  return 'p' + clubs[hashStr(starId(first, last)) % clubs.length][1];
+};
 
-// Whether a runner of this kind races this event (null: cross country or the roads).
+/** @type {[number, StarKind[]][]} the kinds that race up to each distance */
+const FITS = [[1000, ['800']], [1700, ['800', 'mid']], [3300, ['mid', 'long']], [5000, ['mid', 'long', 'xc']],
+    [Infinity, ['long', 'xc', 'road']]];
+/**
+ * Whether a runner of this kind races this event (null: cross country or the roads).
+ * @param {StarKind} kind @param {number|null} ev
+ */
 export function starFits(kind, ev) {
   if (ev == null) return kind === 'xc' || kind === 'long' || kind === 'road';
   if (isSteeple(ev)) return kind === 'steeple';
   const m = evMetres(ev);
-  if (m <= 1000) return kind === '800';
-  if (m <= 1700) return kind === '800' || kind === 'mid';
-  if (m <= 5000) return kind === 'mid' || kind === 'long' || (m > 3300 && kind === 'xc');
-  return kind === 'long' || kind === 'xc' || kind === 'road';
+  return (FITS.find(([up]) => m <= up) ?? FITS[FITS.length - 1])[1].includes(kind);
 }
 
-// The stars who could run for this team: a national team (id 'n' + nation) or a US club.
+/**
+ * The stars who could run for this team: a national team (id 'n' + nation) or a US club.
+ * @param {{ id: string }} team @param {string} sex @param {number|null} ev
+ */
 export function starsFor(team, sex, ev = null) {
   return STARS.filter(([f, l, nation, s, , kind]) => s === sex && starFits(kind, ev)
     && (team.id === 'n' + nation || (nation === 'USA' && team.id === starClub(f, l))));
 }
 
+/** @param {Star} star @returns {Athlete & { past?: number }} */
 export function makeStar([first, last, nation, sex, level, kind, past = 0, skin = null]) {
   const id = starId(first, last), h = hashStr(id);
-  const rng = new RNG(h);
   const off = STAR_KINDS[kind];
-  const a = Object.fromEntries(KEYS.map((k, i) => [k, clamp(Math.round(level + off[i]), 20, 99)]));
-  const look = randomLook(rng, sex, nation);
-  const pal = SKIN[skin] || (['KEN', 'ETH', 'UGA', 'ERI'].includes(nation) ? null : LIGHT);
+  const a = /** @type {Ratings} */ (
+    Object.fromEntries(KEYS.map((k, i) => [k, clamp(Math.round(level + off[i]), 20, 99)])));
+  const look = randomLook(new RNG(h), sex, nation);
+  const african = ['KEN', 'ETH', 'UGA', 'ERI'].includes(nation);
+  let pal = african ? null : LIGHT;
+  if (skin) pal = SKIN[skin];
   if (pal) look.skin = pal[h % pal.length];
   if (pal === DARK) look.hair = '#151515';
+  /** @type {Record<StarKind, import('./types.js').Tactic>} */
+  const tactic = { 800: 'kick', mid: 'kick', road: 'even', long: 'pack', xc: 'pack', steeple: 'pack' };
   return {
     id, first, last, sex, nation, age: 24 + (h % 9),
     a, pot: clamp(level + 2, 20, 99),
-    tactic: kind === '800' || kind === 'mid' ? 'kick' : kind === 'road' ? 'even' : h % 3 ? 'pack' : 'front',
+    tactic: tactic[kind] === 'pack' && !(h % 3) ? 'front' : tactic[kind],
     look, fitness: 0.5, fatigue: 0.2, injury: 0,
     star: kind, ...(past ? { past: 1 } : {}), ...(kind === 'steeple' ? { hrd: 86 } : {}),
   };
 }
 
-// Stars to put in a team's generated squad: up to `max` of those who could run, each racing
-// on the day with a chance (less for a runner from an earlier era). `seed` comes from the
-// field, so the same field gets the same stars. Skips anyone already in `book`.
+/**
+ * Stars to put in a team's generated squad: up to `max` of those who could run, each racing
+ * on the day with a chance (less for a runner from an earlier era). `seed` comes from the
+ * field, so the same field gets the same stars. Skips anyone already in `book`.
+ * @param {{ id: string }} team @param {string} sex @param {number|null} ev @param {number} max @param {number} seed
+ * @param {import('./naming.js').NameBook|null} book
+ */
+// eslint-disable-next-line max-params -- the call shape game/fields.js uses
 export function pickStars(team, sex, ev, max, seed, book = null) {
   const rng = new RNG(seed);
+  /** @type {ReturnType<typeof makeStar>[]} */
   const out = [];
   for (const s of rng.shuffle(starsFor(team, sex, ev))) {
     if (out.length >= max) break;

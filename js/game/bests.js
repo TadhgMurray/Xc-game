@@ -1,91 +1,141 @@
-// Performance ratings on a career's results: the rating stored with each history entry,
-// season and career bests by rating, and ratings for results saved before there were any.
-// The model itself is in js/sim/rating.js.
+// Performance ratings on a career's results: the rating kept with each history entry, season and
+// career bests, and ratings for results saved before there were any. The model is js/sim/rating.js.
 
 import { rate, rateRace, usualDay, flatText } from '../sim/rating.js';
 import { courseById, eventName, xcDist } from '../data/courses.js';
 import { fmtTime } from '../util.js';
 
-// what a history entry keeps: points, the flat-track 5000 m, the equivalent event and
-// time, the course factor and the day's conditions factor. est: conditions not known
-// (a result from before ratings, rated on the course's usual day).
-export function compact(rt, est = false) {
+/** @typedef {import('./f2types.js').Rating} Rating */
+/** @typedef {import('./f2types.js').HistoryEntry} HistoryEntry */
+/** @typedef {HistoryEntry & { place: number, rating: Rating }} RatedEntry */
+/** @typedef {{ history?: HistoryEntry[], season: number }} RatedCareer */
+
+/**
+ * What a history entry keeps of a rating. est: rated on the course's usual day (conditions not kept).
+ * @param {Rating | null | undefined} rt
+ * @param {boolean} [est]
+ * @returns {Rating | null}
+ */
+function compact(rt, est = false) {
   if (!rt) return null;
-  const o = { pts: rt.pts, t5: rt.t5, flat: rt.flat, ev: rt.ev, k: rt.k, day: rt.day };
-  if (est) o.est = 1;
-  return o;
+  const { pts, t5, flat, ev, k, day } = rt;
+  return est ? { pts, t5, flat, ev, k, day, est: 1 } : { pts, t5, flat, ev, k, day };
 }
 
-// the rating of one runner in a finished race (ratings for the whole field are worked out
-// once per race and kept on it)
+/**
+ * One runner's rating in a finished race (the field's ratings are worked out once and kept on it).
+ * @param {import('./f2types.js').Race} race
+ * @param {import('./f2types.js').Runner} runner
+ * @returns {Rating | null}
+ */
 export function ratingOf(race, runner) {
-  if (!race || !runner || !runner.time) return null;
+  if (!runner.time) return null;
   try {
     if (!race._ratings && race.done) race._ratings = rateRace(race);
-    const rr = race._ratings || rateRace(race);
-    return compact(rr?.by.get(runner.ath.id));
+    return compact((race._ratings ?? rateRace(race))?.by.get(runner.ath.id));
   } catch (e) { console.warn('rating', e); return null; }
 }
 
-// Saves from before ratings: rate every finished result on the course's usual day (the
-// wind and the day's temperature weren't kept). Never throws.
+/** @type {Record<'M' | 'F', import('../sim/types.js').DivKey>} */
+const PRO_DIV = { M: 'proM', F: 'proW' };
+/**
+ * Saves from before ratings: rate each finished result on the course's usual day. Never throws.
+ * @param {HistoryEntry[]} history
+ * @param {'M' | 'F'} sex
+ * @returns {number} how many were rated
+ */
 export function rateHistory(history, sex) {
-  if (!Array.isArray(history)) return 0;
   let n = 0;
   for (const h of history) {
-    if (!h || h.rating || !(h.time > 0) || !h.dist) continue;
+    const time = h.time ?? 0;
+    if (h.rating || !(time > 0) || !h.dist) continue;
     try {
-      const course = courseById(h.course) || (h.track ? courseById('drake') : null);
+      const course = courseById(h.course) ?? (h.track ? courseById('drake') : null);
       if (!course) continue;
-      const rt = rate(h.time, { course, D: h.dist, ev: h.event, sex: sex === 'F' ? 'F' : 'M', day: usualDay(course), div: h.tier === 'pro' ? (sex === 'F' ? 'proW' : 'proM') : null });
+      const div = h.tier === 'pro' ? PRO_DIV[sex] : null;
+      // a relay's key rates as its leg distance, as no event code does
+      const ev = typeof h.event === 'number' ? h.event : undefined;
+      const rt = rate(time, { course, D: h.dist, ev, sex, day: usualDay(course), div });
       if (rt) { h.rating = compact(rt, true); n++; }
     } catch (e) { console.warn('rating history', e); }
   }
   return n;
 }
 
-// where a result was run, in words: "Holmdel Park 5K" or "Hayward Field 1500 m"
+/**
+ * Where a result was run: "Holmdel Park 5K" or "Hayward Field 1500 m".
+ * @param {HistoryEntry} h
+ */
 export function whereText(h) {
-  const venue = h.venue || courseById(h.course)?.name || '';
-  return `${venue} ${h.track ? eventName(h.event || h.dist) : xcDist(Math.round(h.dist))}`.trim();
+  const venue = h.venue ?? courseById(h.course)?.name ?? '';
+  return `${venue} ${h.track ? eventName(h.event) : xcDist(Math.round(h.dist))}`.trim();
 }
 
-// The best rated results: this season's best, the career best and the top `n`.
+/**
+ * @param {RatedCareer} c
+ * @returns {RatedEntry[]}
+ */
+const rated = (c) => /** @type {RatedEntry[]} */ ((c.history ?? []).filter((h) => h.place && h.rating));
+/** @param {RatedEntry} a @param {RatedEntry} b */
+const byPts = (a, b) => b.rating.pts - a.rating.pts || a.s - b.s;
+
+/**
+ * The best rated results: this season's, the career's and the top `n`.
+ * @param {RatedCareer} c
+ * @param {number} [n]
+ */
 export function bests(c, n = 5) {
-  const rated = (c?.history || []).filter((h) => h && h.place && h.rating && h.rating.pts != null);
-  const by = (a, b) => b.rating.pts - a.rating.pts || a.s - b.s;
-  const all = [...rated].sort(by);
-  const season = rated.filter((h) => h.s === c.season).sort(by)[0] || null;
-  return { career: all[0] || null, season, top: all.slice(0, n), count: rated.length };
+  const all = rated(c).sort(byPts);
+  return { career: all[0] ?? null, season: all.find((h) => h.s === c.season) ?? null, top: all.slice(0, n),
+    count: all.length };
 }
 
-// Lines for the results of a race just recorded: the rating, what it's worth, and whether
-// it's a season or career best. `entry` is already in c.history or about to be.
+/**
+ * Result lines for a race just recorded: the rating, its worth, and whether it's a best.
+ * @param {RatedCareer} c
+ * @param {HistoryEntry} entry already in c.history or about to be
+ * @returns {string[]}
+ */
 export function ratingLines(c, entry) {
-  const rt = entry?.rating;
+  const rt = entry.rating;
   if (!rt) return [];
-  return [`Rating ${rt.pts}: worth ${flatText(rt)} on a flat track. ${bestNote(c, rt.pts, entry.s ?? c.season, entry).t}`.trim()];
+  return [`Rating ${rt.pts}: worth ${flatText(rt)} on a flat track. ${bestNote(c, rt.pts, entry.s, entry).t}`.trim()];
 }
 
-// How a rating sits against the rest of a career: { t, k } with k 'good' for a best.
+/**
+ * How a rating sits against the rest of a career; k 'good' for a best.
+ * @param {RatedCareer} c
+ * @param {number} pts
+ * @param {number} [season]
+ * @param {HistoryEntry | null} [self]
+ * @returns {{ t: string, k: '' | 'good' }}
+ */
 export function bestNote(c, pts, season = c.season, self = null) {
-  const others = (c?.history || []).filter((h) => h && h !== self && h.place && h.rating);
-  const best = others.reduce((m, h) => Math.max(m, h.rating.pts), -1);
-  const sBest = others.filter((h) => h.s === season).reduce((m, h) => Math.max(m, h.rating.pts), -1);
+  const others = rated(c).filter((h) => h !== self);
   if (!others.length) return { t: 'Your first rated race.', k: '' };
+  /** @param {RatedEntry[]} l */
+  const top = (l) => l.reduce((m, h) => Math.max(m, h.rating.pts), -1);
+  const best = top(others), sBest = top(others.filter((h) => h.s === season));
   if (pts > best) return { t: `A career-best rating, up from ${best}.`, k: 'good' };
-  if (pts > sBest) return { t: sBest >= 0 ? `Season best rating, up from ${sBest}.` : `First rated race this season.`, k: sBest >= 0 ? 'good' : '' };
-  return { t: `Season best ${sBest}, career best ${best}.`, k: '' };
+  if (pts <= sBest) return { t: `Season best ${sBest}, career best ${best}.`, k: '' };
+  return sBest >= 0 ? { t: `Season best rating, up from ${sBest}.`, k: 'good' }
+    : { t: 'First rated race this season.', k: '' };
 }
 
-export const ptsText = (rt) => (rt ? String(rt.pts) : '—');
+/** @param {Rating | null | undefined} rt */
 export const fmtFlat = (rt) => (rt ? `${fmtTime(rt.flat, rt.ev < 3000 ? 1 : 0)} for ${eventName(rt.ev)}` : '');
 
-// A season's best result: the best run by performance rating, which weighs the level of the
-// meet (12th at state beats 4th at a small opener), then the place against the field size
-// for results without a rating.
+/**
+ * A season's best result: by rating (which weighs the level of the meet), then by place against
+ * the field for results without one.
+ * @template {{ place?: number | null, of: number, rating?: Rating | null }} T
+ * @param {T[]} rows
+ * @returns {T | null}
+ */
 export function bestResult(rows) {
-  const done = (rows || []).filter((h) => h && h.place);
+  /** @param {T} h */
   const pts = (h) => h.rating?.pts ?? -1;
-  return done.sort((x, y) => pts(y) - pts(x) || x.place / x.of - y.place / y.of)[0] || null;
+  /** @param {T} h */
+  const frac = (h) => (h.place ?? 0) / h.of;
+  return rows.filter((h) => h.place).sort((x, y) => pts(y) - pts(x) || frac(x) - frac(y))[0] ?? null;
 }

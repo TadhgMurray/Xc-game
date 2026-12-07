@@ -81,7 +81,7 @@ test('behind view: ground patches by the camera stay below the horizon', () => {
     if (!B) continue;
     for (const r of [0.5, 1.5, 4, 8]) {
       const ctx = recorder();
-      scn.blob(ctx, B, 0, 0, r, Math.round(s * 100) + off);
+      scn.blob(ctx, B, [0, 0, r], Math.round(s * 100) + off);
       if (!ctx.pts.length) continue;
       drawn++;
       for (const [, y] of ctx.pts) assert.ok(y > horizon, `patch r ${r} at ${s.toFixed(2)} m, ${off} m across, reaches y ${Math.round(y)} above the horizon ${Math.round(horizon)}`);

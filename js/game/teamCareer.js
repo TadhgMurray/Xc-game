@@ -46,170 +46,332 @@
 //
 // No DOM here, so the tests can import it.
 
-import { RNG, store, clamp, hashStr, ordinal, fmtTime } from '../util.js';
-import { makeAthlete, ovr, fullName } from '../sim/athlete.js';
+
+import { RNG, store, hashStr } from '../util.js';
+import { rec, at, cleanText, hex, num, int, ATTR, tacticOf, cleanLook, okCode } from './netCheck.js';
+import { makeAthlete, ovr } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
-import { courseById, raceDistance, DIVISIONS } from '../data/courses.js';
+import { DIVISIONS } from '../data/courses.js';
 import { HS_TEAMS } from '../data/names.js';
-import { Race, meetForecast } from '../sim/race.js';
-import { makeField, BASE_LEVEL, scoringFor, teamFromTuple } from './fields.js';
+import { BASE_LEVEL, teamFromTuple } from './fields.js';
 import { seasonSchedule, collegeCareerSchedule } from './schedule.js';
 import { freshness, ensureTrainingState } from './training.js';
-import { PROGRAMS, programById, programTeam, confMembers, regionPrefer, seasonStrengths, programRoster, hasTeam } from './programs.js';
+import { PROGRAMS, programById, programTeam, programRoster, hasTeam } from './programs.js';
 import * as K from './career.js';
-import * as R from './recruiting.js';
 import * as T from './track.js';
 import * as I from './indoor.js';
 import * as CR from './careerRelay.js';
 import * as RV from './rivals.js';
 import { INDOOR_EVENTS } from '../data/indoor.js';
-import { runAs, MILE } from '../data/events.js';
+export * from './teamRace.js';
+export * from './teamSheets.js';
+import { cleanSheet, sheetKey, allSheets } from './teamSheets.js';
+
+// --- the save and what is shared -------------------------------------------------------------------
+// localStorage (harrier.teams) and the rows on the backend: field names are the save format.
+/**
+ * @typedef {import('./career.js').Career} Career
+ * @typedef {import('./career.js').Athlete} Athlete
+ * @typedef {import('./career.js').Tier} Tier
+ * @typedef {import('./career.js').Sex} Sex
+ * @typedef {import('./career.js').Attrs} Attrs
+ * @typedef {import('./career.js').Team} Team
+ * @typedef {import('./career.js').Meet} Meet
+ * @typedef {import('./career.js').SchedEntry} SchedEntry
+ * @typedef {import('./career.js').QualHow} QualHow
+ * @typedef {import('./career.js').TeamLink} TeamLink
+ * @typedef {{kind:'daily', at:number} | {kind:'manual'}} DeadlineRule `at`: minutes after midnight UTC
+ * @typedef {{from:number, indoor:boolean}} TrackSeasons track seasons from season `from`
+ * @typedef {'xc'|'indoor'|'outdoor'} TeamPart
+ * @typedef {number|string} EvKey an event in metres, or a relay's key
+ * @typedef {{v:1, code:string, name:string, region:string, school:number, seed:number, created:number,
+ *   rule:DeadlineRule, college:string|null, go:Record<number, number>, tk?:TrackSeasons}} TeamDef
+ *   `go`: when the creator moved each step on
+ * @typedef {{region:string, college:string, tk?:TrackSeasons}} Cal the calendar a member's career keeps
+ * @typedef {TeamDef|Cal} CalDef what the calendar is worked out from
+ * @typedef {{season:number, wi:number, tier:Tier, part:TeamPart}} StepPos
+ */
+/**
+ * A member's rival, as an entry carries them.
+ * @typedef {{id:string, first:string, last:string, age:number, nation?:string, a:Attrs, tactic:string,
+ *   look:Record<string, unknown>, hrd?:number, team:Team, ev?:EvKey, usa?:1, ind?:1}} RivalEntry
+ * A member's runner as the team sees it. Newer fields (older games drop them): te/ti the outdoor
+ * and indoor events, rs redshirting, inv invited to an invitation-only race, sb this track season's
+ * bests, hrd hurdling, rv the rivals at the meet, tr the races at a track meet (tu: unattached);
+ * set with a meet's inputs: k the member's race of the meet, fr the events it stands for, un unattached.
+ * @typedef {{v:1, first:string, last:string, sex:Sex, age:number, tier:Tier, a:Attrs, tactic:string,
+ *   look:Record<string, unknown>, form:number, out:0|1, inj:number, ovr:number, g:number, s:number, cls:string,
+ *   over:0|1, te:number[], ti:number[], rs?:1, inv?:1, sb?:Record<number, number>, hrd?:number,
+ *   rv?:RivalEntry[], tr?:EvKey[], tu?:1, k?:number, fr?:number[], un?:1}} Entry
+ */
+/**
+ * A race's inputs: cross country (v1, one per meet and division) or a track event or relay (v2).
+ * @typedef {{g:number, div:import('../sim/types.js').DivKey, seed:number, ents:Record<string, Entry>, players:string[], live:boolean,
+ *   at:number, by:string}} InputsBase
+ * @typedef {InputsBase & ({v:1, ev?:undefined, legs?:undefined} | {v:2, ev:EvKey, legs?:string[]})} Inputs
+ * @typedef {{t:number[], p:number[], tp:number, ts:number, nt:number, of:number,
+ *   m:Record<string, [number, number]>, q:Record<string, QualHow>, meet?:string}} Results
+ *   t, p: every runner's time (1/100 s) and place; m: each member's [place, time]; q: who got through
+ * @typedef {Inputs & Results} Sheet a race that has been run
+ * @typedef {{v:1, ver:number, joined:number, from:number, owner:string|null, ath:Entry|null,
+ *   ents:Record<number, Entry>, set:Record<number, number>, sheets:Record<string, Sheet>, rec:number,
+ *   left?:boolean, team?:TeamDef}} Row one per member, shared
+ * @typedef {{code:string, uid:string, owner:string, def:TeamDef, c:Career, row:Row, rows:Record<string, Row>,
+ *   at:number, dirty:boolean, name?:string}} TeamRec one of this device's teams (`name` once loaded)
+ * @typedef {{g:number, open:number, due:number, set:string[], waiting:string[]}} Clock
+ */
 
 export const KEY = 'harrier.teams';
 export const MAX_TEAMS = 4, MAX_MEMBERS = 12;
 // what this game knows: 2 is track seasons, rivals, redshirts and per-event sheets
-export const VER = 2;
+const VER = 2;
 const KEEP_SET = 60, KEEP_ENTS = 4, KEEP_SHEETS = 16, KEEP_GO = 20;
 const SHEET_BYTES = 120000, MAX_SHEETS = 60; // a row's sheets: the newest, up to this size
-export const MIN_OPEN = 3 * 3600e3; // a deadline never closes a week that opened less than this before it
+const MIN_OPEN = 3 * 3600e3; // a deadline never closes a week that opened less than this before it
 const DAY = 864e5;
+/** @type {Record<string, (string|number)[][]>} */
+const HS = HS_TEAMS;
+export const DIVS = DIVISIONS;
+/** @param {unknown} d @returns {d is import('../sim/types.js').DivKey} */
+export const isDiv = (d) => typeof d === 'string' && Object.hasOwn(DIVS, d);
 
-// --- small checks for anything read from the network ----------------------------------------------
-const cleanText = (s, d = '', n = 40) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f<>&\x22\x27\x60\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, n) || d;
-const hex = (s, d) => (typeof s === 'string' && /^#[0-9a-f]{3,8}$/i.test(s) ? s : d);
-const num = (x, lo, hi, d) => (typeof x === 'number' && isFinite(x) ? clamp(x, lo, hi) : d);
-const int = (x, lo, hi, d) => { const v = num(x, lo, hi, NaN); return isFinite(v) ? Math.round(v) : d; };
+// --- small checks for anything read from the network (netCheck.js) -----------------------------
+/** @param {unknown} u @returns {u is string} */
 export const okUid = (u) => typeof u === 'string' && /^[A-Za-z0-9_:.~@+-]{2,120}$/.test(u);
-const ATTR = ['end', 'spd', 'hil', 'mud', 'kck', 'iq', 'con'];
-const TACTIC = ['front', 'pack', 'even', 'kick'];
-const STYLES = ['short', 'buzz', 'curly', 'cap', 'long', 'pony', 'bun', 'braid'];
-const DIVS = ['hsG', 'hsB', 'colW', 'colM', 'proW', 'proM'];
-const numKeys = (o) => Object.keys(o || {}).map(Number).filter((k) => Number.isInteger(k) && k >= 0);
+/** @param {unknown} o */
+export const numKeys = (o) => Object.keys(rec(o) ?? {}).map(Number).filter((k) => Number.isInteger(k) && k >= 0);
 // keep the newest n entries of a map keyed by step
-const newest = (o, n) => Object.fromEntries(numKeys(o).sort((a, b) => b - a).slice(0, n).map((k) => [k, o[k]]));
+/** @template V @param {Record<number, V>} o @param {number} n @returns {Record<number, V>} */
+export const newest = (o, n) => Object.fromEntries(numKeys(o).sort((a, b) => b - a).slice(0, n).map((k) => [k, o[k]]));
 
 // --- codes ------------------------------------------------------------------------------------------
-const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-export const makeTeamCode = (rand = Math.random) => Array.from({ length: 6 }, () => CODE_CHARS[Math.floor(rand() * CODE_CHARS.length)]).join('');
-export const okCode = (s) => typeof s === 'string' && /^[A-Z0-9]{6}$/.test(s);
-export function cleanTeamCode(s) { const c = String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1'); return okCode(c) ? c : null; }
+export { makeCode as makeTeamCode, cleanCode as cleanTeamCode } from './netCheck.js';
 // the athlete id a member's runner has in every team race
+/** @param {string} uid */
 export const memberId = (uid) => 'tm' + hashStr(String(uid)).toString(36);
 
 // --- the team ---------------------------------------------------------------------------------------
-// rule: { kind: 'daily', at: minutes after midnight UTC } or { kind: 'manual' }
 // `track`: indoor and outdoor seasons from the first season (indoor only where there is one)
-export function newTeamDef({ code, name, region, school = 0, rule, seed = (Math.random() * 1e9) | 0, now = Date.now(), track = false, indoor = true }) {
-  return cleanDef({ v: 1, code, name, region, school, seed, created: now, rule, college: null, go: {}, ...(track ? { tk: { from: 1, indoor } } : {}) }, code);
+/**
+ * @param {{code:string, name:string, region:string, school?:number, rule:DeadlineRule, seed?:number, now?:number,
+ *   track?:boolean, indoor?:boolean}} o
+ */
+export function newTeamDef({
+  code, name, region, school = 0, rule, seed = (Math.random() * 1e9) | 0, now = Date.now(), track = false,
+  indoor = true,
+}) {
+  const tk = track ? { tk: { from: 1, indoor } } : {};
+  return cleanDef({ v: 1, code, name, region, school, seed, created: now, rule, college: null, go: {}, ...tk }, code);
 }
-export function cleanDef(d, code) {
-  if (!d || typeof d !== 'object' || d.code !== code || !okCode(code)) return null;
-  const region = HS_TEAMS[d.region] ? d.region : null;
+/** @param {unknown} x @param {string} code @returns {TeamDef|null} */
+function cleanDef(x, code) {
+  const d = rec(x);
+  if (d?.code !== code || !okCode(code)) return null;
+  const region = typeof d.region === 'string' && Object.hasOwn(HS, d.region) ? d.region : null;
   if (!region) return null;
-  const rule = d.rule?.kind === 'manual' ? { kind: 'manual' } : { kind: 'daily', at: int(d.rule?.at, 0, 1439, 20 * 60) };
-  const go = {};
-  for (const k of numKeys(d.go)) { const t = num(d.go[k], 0, 1e14, NaN); if (isFinite(t)) go[k] = t; }
-  const p = programById(d.college);
+  const p = K.progById(typeof d.college === 'string' ? d.college : null);
+  const tk = rec(d.tk);
   return {
-    v: 1, code, name: cleanText(d.name, 'Team'), region, school: int(d.school, 0, HS_TEAMS[region].length - 1, 0),
-    seed: int(d.seed, 0, 2 ** 31 - 1, 1), created: num(d.created, 0, 1e14, 0), rule,
-    college: p && hasTeam(p, 'M') && hasTeam(p, 'F') ? p.id : null, go: newest(go, KEEP_GO),
-    ...(d.tk && typeof d.tk === 'object' ? { tk: { from: int(d.tk.from, 1, 99, 1), indoor: !!d.tk.indoor } } : {}),
+    v: 1, code, name: cleanText(d.name, 'Team'), region, school: int(d.school, 0, HS[region].length - 1, 0),
+    seed: int(d.seed, 0, 2 ** 31 - 1, 1), created: num(d.created, 0, 1e14, 0), rule: cleanRule(d.rule),
+    college: p && bothTeams(p) ? p.id : null, go: cleanGo(d.go),
+    ...(tk ? { tk: { from: int(tk.from, 1, 99, 1), indoor: !!tk.indoor } } : {}),
   };
 }
-export const schoolOf = (def) => HS_TEAMS[def.region][def.school];
-export const tierOf = (season) => (season <= 4 ? 'hs' : season <= 8 ? 'college' : 'pro');
+/** @param {unknown} x @returns {DeadlineRule} */
+function cleanRule(x) {
+  const r = rec(x);
+  return r?.kind === 'manual' ? { kind: 'manual' } : { kind: 'daily', at: int(r?.at, 0, 1439, 20 * 60) };
+}
+/** @param {unknown} x @returns {Record<number, number>} */
+function cleanGo(x) {
+  /** @type {Record<number, number>} */
+  const go = {};
+  for (const k of numKeys(x)) { const t = num(rec(x)?.[k], 0, 1e14, NaN); if (isFinite(t)) go[k] = t; }
+  return newest(go, KEEP_GO);
+}
+/** @param {import('./career.js').Program} p a programme with a men's and a women's team */
+const bothTeams = (p) => hasTeam(p, 'M') && hasTeam(p, 'F');
+/** @param {TeamDef} def */
+export const schoolOf = (def) => HS[def.region][def.school];
+/** @param {number} season @returns {Tier} */
+export function tierOf(season) {
+  if (season <= 4) return 'hs';
+  return season <= 8 ? 'college' : 'pro';
+}
 // programmes the team can go to: those with a men's and a women's team
-export const collegeChoices = () => PROGRAMS.filter((p) => hasTeam(p, 'M') && hasTeam(p, 'F'));
-const NEAR_NCAA = { Northeast: ['Northeast', 'Mid-Atlantic'], West: ['West', 'Mountain'], Northwest: ['West', 'Mountain'], Midwest: ['Midwest', 'Great Lakes'] };
-export function defaultCollege(def) {
-  const all = collegeChoices(), near = all.filter((p) => (NEAR_NCAA[def.region] || []).includes(p.region));
+export const collegeChoices = () => PROGRAMS.filter(bothTeams);
+/** @type {Partial<Record<string, string[]>>} */
+const NEAR_NCAA = {
+  Northeast: ['Northeast', 'Mid-Atlantic'], West: ['West', 'Mountain'], Northwest: ['West', 'Mountain'],
+  Midwest: ['Midwest', 'Great Lakes'],
+};
+/** @param {TeamDef} def */
+function defaultCollege(def) {
+  const all = collegeChoices(), near = all.filter((p) => (NEAR_NCAA[def.region] ?? []).includes(p.region));
   const list = near.length ? near : all;
   return list[hashStr(def.code + ':' + def.seed) % list.length].id;
 }
-export const collegeOf = (def) => def.college || defaultCollege(def);
+// (a member's calendar always has its college)
+/** @param {CalDef} def @returns {string} */
+export const collegeOf = (def) => def.college ?? defaultCollege(/** @type {TeamDef} */ (def));
+/** the team's college programme (the default one if none was picked) @param {TeamDef} def */
+export const collegeProg = (def) => {
+  const p = programById(collegeOf(def));
+  if (!p) throw new Error(`no programme ${collegeOf(def)}`);
+  return p;
+};
 // the creator can pick the college until the last week of senior year opens
-export const canPickCollege = (def, g) => { const p = stepPos(def, g); return p.season < 4 || (p.season === 4 && p.wi < LEN.hs - 1); };
+/** @param {TeamDef} def @param {number} g */
+export const canPickCollege = (def, g) => {
+  const p = stepPos(def, g);
+  return p.season < 4 || (p.season === 4 && p.wi < LEN.hs - 1);
+};
 
 // The team's calendar. Each season is its cross country part, then (with track) an indoor part
 // where the school, college or the pros have one and an outdoor part. Parts have fixed lengths.
-const LEN = { hs: seasonSchedule('hs', 'West', 1).length, college: collegeCareerSchedule(PROGRAMS[0], 1, 'F').length, pro: seasonSchedule('pro', 'West', 1).length };
+const LEN = {
+  hs: seasonSchedule('hs', 'West', 1).length,
+  college: collegeCareerSchedule(PROGRAMS[0], 1, 'F').length,
+  pro: seasonSchedule('pro', 'West', 1).length,
+};
+/** @type {Partial<Record<string, number>>} */
 const PLEN = {};
-const partLen = (tier, part) => (part === 'xc' ? LEN[tier] : (PLEN[tier + part] ??= teamSchedule({ region: 'Northeast', school: 0, seed: 1, college: PROGRAMS[0].id, code: 'AAAAAA', name: 'x' }, tier === 'hs' ? 1 : tier === 'college' ? 5 : 9, 'F', part).length));
+const FIRST = { hs: 1, college: 5, pro: 9 }; // each level's first season
+/** @type {TeamDef} a team for the track calendars' lengths */
+const ANY_TEAM = {
+  v: 1, region: 'Northeast', school: 0, seed: 1, college: PROGRAMS[0].id, code: 'AAAAAA', name: 'x', created: 0,
+  rule: { kind: 'manual' }, go: {},
+};
+/** @param {Tier} tier @param {TeamPart} part */
+const partLen = (tier, part) => (part === 'xc' ? LEN[tier]
+  : (PLEN[tier + part] ??= teamSchedule(ANY_TEAM, FIRST[tier], 'F', part).length));
 // does the team's level have an indoor season (the rule in indoor.js)
-export function teamHasIndoor(def, tier) {
+/** @param {CalDef} def @param {Tier} tier */
+function teamHasIndoor(def, tier) {
   if (tier === 'hs') return I.INDOOR_HS_REGIONS.includes(def.region);
-  if (tier === 'college') return !I.NO_INDOOR_CONFS.includes(programById(collegeOf(def))?.conf);
+  if (tier === 'college') return !I.NO_INDOOR_CONFS.includes(K.progById(collegeOf(def))?.conf ?? '');
   return true;
 }
-export const trackOn = (def, season) => !!def?.tk && season >= def.tk.from;
+/** @param {CalDef|null} def @param {number} season @returns {TeamPart[]} */
 export function partsOf(def, season) {
-  if (!trackOn(def, season)) return ['xc'];
+  if (!def?.tk || season < def.tk.from) return ['xc'];
   return def.tk.indoor && teamHasIndoor(def, tierOf(season)) ? ['xc', 'indoor', 'outdoor'] : ['xc', 'outdoor'];
 }
+/** @param {CalDef|null} def @param {number} s */
 const seasonLen = (def, s) => partsOf(def, s).reduce((n, p) => n + partLen(tierOf(s), p), 0);
-// a fake career for the track schedules, the same for every member (they use the school and the seed)
+// a stand-in career for the track schedules, the same for every member (they use the school and the seed)
+/** @param {TeamDef} def @param {number} season @param {Sex} sex */
 function calCareer(def, season, sex) {
   const tier = tierOf(season);
-  return { tier, sex, season, region: def.region, seed: def.seed, team: teamFor(def, tier, sex), prog: tier === 'college' ? collegeOf(def) : null, ath: null, mates: [], rivals: [], history: [], qual: {} };
+  return {
+    tier, sex, season, region: def.region, seed: def.seed, team: teamFor(def, tier, sex),
+    prog: tier === 'college' ? collegeOf(def) : null, ath: null, mates: [], rivals: [], history: [], qual: {},
+  };
 }
+/** @param {TeamDef} def @param {number} season @param {Sex} sex @param {TeamPart} [part] @returns {SchedEntry[]} */
 export function teamSchedule(def, season, sex, part = 'xc') {
+  switch (part) {
+    case 'indoor': return I.indoorSchedule(calCareer(def, season, sex));
+    case 'outdoor': return T.trackSchedule(calCareer(def, season, sex));
+    case 'xc': break;
+  }
   const t = tierOf(season);
-  if (part === 'indoor') return I.indoorSchedule(calCareer(def, season, sex));
-  if (part === 'outdoor') return T.trackSchedule(calCareer(def, season, sex));
-  if (t === 'hs') return seasonSchedule('hs', def.region, season);
-  if (t === 'college') return collegeCareerSchedule(programById(collegeOf(def)), season, sex);
-  return seasonSchedule('pro', def.region, season);
+  if (t === 'college') return collegeCareerSchedule(collegeProg(def), season, sex);
+  return seasonSchedule(t, def.region, season);
 }
 // step -> { season, wi, tier, part }
+/** @param {CalDef} def @param {number} g @returns {StepPos} */
 export function stepPos(def, g) {
   let s = 1;
   g = Math.max(0, g | 0);
   while (g >= seasonLen(def, s) && s < 60) { g -= seasonLen(def, s); s++; }
-  for (const part of partsOf(def, s)) { const n = partLen(tierOf(s), part); if (g < n) return { season: s, wi: g, tier: tierOf(s), part }; g -= n; }
+  for (const part of partsOf(def, s)) {
+    const n = partLen(tierOf(s), part);
+    if (g < n) return { season: s, wi: g, tier: tierOf(s), part };
+    g -= n;
+  }
   return { season: s, wi: g, tier: tierOf(s), part: 'xc' };
 }
 // (season, week index, part) -> step. Without a team (`def`), the cross-country-only calendar.
+/** @param {number} season @param {number} wi @param {TeamPart} [part] @param {CalDef|null} [def] */
 export function stepOf(season, wi, part = 'xc', def = null) {
   let g = 0;
   for (let s = 1; s < season; s++) g += seasonLen(def, s);
   for (const p of partsOf(def, season)) { if (p === part) break; g += partLen(tierOf(season), p); }
   return g + wi;
 }
-export const partOfCareer = (c) => (c.part === 'track' ? (c.track?.season === 'indoor' ? 'indoor' : 'outdoor') : 'xc');
+/** @param {Career} c @returns {TeamPart} */
+function partOfCareer(c) {
+  if (c.part !== 'track') return 'xc';
+  return c.track?.season === 'indoor' ? 'indoor' : 'outdoor';
+}
 // the calendar a member's career keeps (the bits of the team that shape it)
-export const calOf = (def) => ({ region: def.region, college: collegeOf(def), ...(def.tk ? { tk: { ...def.tk } } : {}) });
-export const careerStep = (c, def = c.mp?.cal) => stepOf(c.season, c.wi, partOfCareer(c), def || null);
+/** @param {TeamDef} def @returns {Cal} */
+export const calOf = (def) => ({
+  region: def.region, college: collegeOf(def), ...(def.tk ? { tk: { ...def.tk } } : {}),
+});
+/** @param {Career} c @returns {TeamLink|null} the career's link to its team */
+export const linkOf = (c) => (c.mp && 'team' in c.mp ? c.mp : null);
+/** @param {Career} c @returns {TeamLink} */
+export function mpOf(c) {
+  const mp = linkOf(c);
+  if (!mp) throw new Error('not a team career');
+  return mp;
+}
+/** @param {Career} c @param {CalDef|null} [def] */
+export const careerStep = (c, def = linkOf(c)?.cal) => stepOf(c.season, c.wi, partOfCareer(c), def ?? null);
+/** @param {Tier} tier @param {Sex} sex */
 export const divOf = (tier, sex) => K.divFor(tier, sex);
-export const meetAt = (def, g, sex) => { const p = stepPos(def, g); const e = teamSchedule(def, p.season, sex, p.part)[p.wi]; return e?.type === 'meet' ? e.meet : null; };
+/** @param {TeamDef} def @param {number} g @param {Sex} sex @returns {Meet|null} */
+export function meetAt(def, g, sex) {
+  const p = stepPos(def, g);
+  const e = teamSchedule(def, p.season, sex, p.part).at(p.wi);
+  return e?.type === 'meet' ? e.meet : null;
+}
+/** @type {Record<TeamPart, string>} */
 export const PART_NAME = { xc: 'Cross country', indoor: 'Indoor track', outdoor: 'Outdoor track' };
 
 // the team as it races: the school, the college, or the club (and the national team at pro meets
 // that aren't for clubs, as the career has it)
-export const clubOf = (def) => { const s = schoolOf(def); return { id: 'k' + def.code, name: def.name, short: def.name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'CLB', colors: [s[2], s[3]], kitStyle: 'band' }; };
+/** @param {TeamDef} def @returns {Team} */
+export function clubOf(def) {
+  const s = schoolOf(def);
+  const short = def.name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'CLB';
+  return { id: 'k' + def.code, name: def.name, short, colors: [String(s[2]), String(s[3])], kitStyle: 'band' };
+}
+/** @param {TeamDef} def @param {Tier} tier @param {Sex} sex @param {Meet|null} [meet] @returns {Team} */
 export function teamFor(def, tier, sex, meet = null) {
   if (tier === 'hs') return { ...teamFromTuple(schoolOf(def), 'h'), region: def.region, kitStyle: 'sash' };
-  if (tier === 'college') return { ...programTeam(programById(collegeOf(def)), sex), kitStyle: 'stripe' };
-  if (meet && !meet.clubs) return { id: 'tME', name: 'United States', short: 'USA', colors: ['#0a3161', '#ffffff'], kitStyle: 'band' };
+  if (tier === 'college') return { ...programTeam(collegeProg(def), sex), kitStyle: 'stripe' };
+  if (meet && !meet.clubs) return { ...K.USA_TEAM };
   return clubOf(def);
 }
 // the computer's runners on the team, the same on every device
+/** @param {TeamDef} def @param {Sex} sex @param {number} season @returns {Athlete[]} */
 export function teamMates(def, sex, season) {
   const tier = tierOf(season);
-  let out;
-  if (tier === 'college') out = programRoster(def.seed, programById(collegeOf(def)), sex, season, 11);
-  else {
-    const rng = new RNG((def.seed ^ hashStr(`mates:${sex}:${season}`)) >>> 0), book = new NameBook();
-    const base = tier === 'hs' ? BASE_LEVEL.hs - 2 : BASE_LEVEL.pro - 3;
-    out = [];
-    for (let i = 0; i < 9; i++) {
-      const m = makeAthlete(rng, { sex, level: base - i * 1.2 + rng.normal(0, 3), age: tier === 'hs' ? 14 + (i % 4) : 23 + (i % 8), nation: tier === 'pro' ? 'USA' : null, region: def.region, tier, book });
-      m.yr = (i % 4) + 1;
-      ensureTrainingState(m, tier);
-      out.push(m);
-    }
-  }
+  const out = tier === 'college'
+    ? programRoster(def.seed, collegeProg(def), sex, season, 11)
+    : schoolMates(def, sex, season, tier);
   out.forEach((m, i) => { m.id = `tx${sex}${season}n${i}`; });
+  return out;
+}
+/** @param {TeamDef} def @param {Sex} sex @param {number} season @param {Tier} tier */
+function schoolMates(def, sex, season, tier) {
+  const rng = new RNG((def.seed ^ hashStr(`mates:${sex}:${season}`)) >>> 0), book = new NameBook();
+  const base = tier === 'hs' ? BASE_LEVEL.hs - 2 : BASE_LEVEL.pro - 3;
+  /** @type {Athlete[]} */
+  const out = [];
+  for (let i = 0; i < 9; i++) {
+    const age = tier === 'hs' ? 14 + (i % 4) : 23 + (i % 8), nation = tier === 'pro' ? 'USA' : null;
+    const level = base - i * 1.2 + rng.normal(0, 3);
+    const made = makeAthlete(rng, { sex, level, age, nation, region: def.region, tier, book });
+    const m = /** @type {Athlete} */ (/** @type {unknown} */ (made));
+    m.yr = (i % 4) + 1;
+    ensureTrainingState(m, tier);
+    out.push(m);
+  }
   return out;
 }
 
@@ -217,109 +379,247 @@ export function teamMates(def, sex, season) {
 // `out`: not racing this week (injured, or resting a niggle). After the week is set, that was
 // decided at the start of the week (c.weekOut).
 // `rivals`: the week's rivals at its meet go with it (a week just set, see noteSet).
-// Newer fields (older games leave them out, and drop them when they clean an entry): te/ti the
-// outdoor and indoor events picked, rs redshirting, inv invited to an invitation-only race,
-// sb this track season's bests (for the NCAA lists), hrd hurdling, rv the rivals at the meet,
-// tr the races entered at a track meet (tu: unattached).
+/** @param {Career} c @param {number} g @param {{afterSet?:boolean, rivals?:boolean}} [o] @returns {Entry} */
 export function entryOf(c, g, { afterSet = false, rivals = false } = {}) {
-  const a = c.ath, t = c.track || {};
-  const e = K.current(c), meet = rivals && e?.type === 'meet' ? e.meet : null;
-  const sb = {};
-  if (c.tier === 'college' && c.part === 'track') for (const ev of T.eventsFor(c)) { const b = T.seasonBest(c, ev)?.time; if (b) sb[ev] = +b.toFixed(2); }
-  // at a track meet, once the week is set: the races the member's own career enters them in
-  const tm = afterSet && e?.type === 'meet' && e.meet.track && !c.over ? e.meet : null;
-  let tr = null;
-  if (tm) { try { const en = T.trackEntry(c, tm); tr = en.runs ? { evs: [...en.events, ...(en.relay ? [en.relay.key] : [])], un: !!en.unattached } : { evs: [] }; } catch (err) { console.warn('track entry', err); } }
-  let rv = [];
-  try { rv = meet ? (meet.track ? T.rivalsAtMeet(c, meet) : RV.xcRivals(c, meet)).slice(0, 4).map(rivalOut) : []; } catch (err) { console.warn('rivals', err); }
+  const a = c.ath;
+  const out = (afterSet ? c.weekOut : K.outThisWeek(c)) ? 1 : 0;
   return {
-    v: 1, first: a.first, last: a.last, sex: c.sex, age: a.age, tier: c.tier,
-    a: Object.fromEntries(ATTR.map((k) => [k, +(+a.a[k]).toFixed(2)])), tactic: a.tactic, look: a.look,
-    form: +freshness(a).toFixed(4), out: (afterSet ? c.weekOut : K.outThisWeek(c)) ? 1 : 0, inj: Math.max(0, a.injury | 0),
+    v: 1, first: a.first, last: a.last, sex: c.sex, age: a.age, tier: c.tier, a: attrsOf(a.a), tactic: a.tactic,
+    look: a.look, form: +freshness(a).toFixed(4), out, inj: Math.max(0, a.injury | 0),
     ovr: Math.round(ovr(a.a)), g, s: c.season, cls: K.classLabel(c), over: c.over ? 1 : 0,
-    te: [...(t.events || [])], ti: [...(t.ievents || [])], ...(c.redshirt ? { rs: 1 } : {}), ...(c.tier === 'hs' && I.invited(c) ? { inv: 1 } : {}),
-    ...(Object.keys(sb).length ? { sb } : {}), ...(typeof a.hrd === 'number' ? { hrd: +a.hrd.toFixed(1) } : {}), ...(rv.length ? { rv } : {}),
-    ...(tr ? { tr: tr.evs, ...(tr.un ? { tu: 1 } : {}) } : {}),
+    te: [...(c.track?.events ?? [])], ti: [...(c.track?.ievents ?? [])], ...entryExtras(c, afterSet, rivals),
   };
 }
+/** @param {Attrs} a @returns {Attrs} */
+const attrsOf = (a) => /** @type {Attrs} */ (Object.fromEntries(ATTR.map((k) => [k, +(+a[k]).toFixed(2)])));
+/** @param {Career} c @param {boolean} afterSet @param {boolean} rivals @returns {Partial<Entry>} */
+function entryExtras(c, afterSet, rivals) {
+  const a = c.ath, { sb, tr, rv } = meetBits(c, afterSet, rivals);
+  /** @type {Partial<Entry>} */
+  const out = {};
+  if (c.redshirt) out.rs = 1;
+  if (c.tier === 'hs' && I.invited(c)) out.inv = 1;
+  if (Object.keys(sb).length) out.sb = sb;
+  if (typeof a.hrd === 'number') out.hrd = +a.hrd.toFixed(1);
+  if (rv.length) out.rv = rv;
+  if (tr) { out.tr = tr.evs; if (tr.un) out.tu = 1; }
+  return out;
+}
+/** @param {Career} c @param {boolean} afterSet @param {boolean} rivals */
+function meetBits(c, afterSet, rivals) {
+  const e = K.current(c), meet = e?.type === 'meet' ? e.meet : null;
+  const sb = c.tier === 'college' && c.part === 'track' ? trackBests(c) : {};
+  // at a track meet, once the week is set: the races the member's own career enters them in
+  const tr = afterSet && meet?.track && !c.over ? trackRacesOf(c, meet) : null;
+  const rv = rivals && meet ? meetRivals(c, meet) : [];
+  return { sb, tr, rv };
+}
+// this track season's bests, for the NCAA lists
+/** @param {Career} c */
+function trackBests(c) {
+  /** @type {Record<number, number>} */
+  const sb = {};
+  for (const ev of T.eventsFor(c)) { const b = T.seasonBest(c, ev)?.time; if (b) sb[ev] = +b.toFixed(2); }
+  return sb;
+}
+/** @param {Career} c @param {Meet} tm @returns {{evs:EvKey[], un?:boolean}|null} */
+function trackRacesOf(c, tm) {
+  try {
+    const en = T.trackEntry(c, tm);
+    return en.runs ? { evs: [...en.events, ...(en.relay ? [en.relay.key] : [])], un: !!en.unattached } : { evs: [] };
+  } catch (err) { console.warn('track entry', err); return null; }
+}
+/** @param {Career} c @param {Meet} meet @returns {RivalEntry[]} */
+function meetRivals(c, meet) {
+  try {
+    return (meet.track ? T.rivalsAtMeet(c, meet) : RV.xcRivals(c, meet)).slice(0, 4).map(rivalOut);
+  } catch (err) { console.warn('rivals', err); return []; }
+}
 const EVS_ALL = new Set([...Object.values(T.CAREER_EVENTS).flat(), ...Object.values(INDOOR_EVENTS).flat()]);
-const cleanEvs = (x) => (Array.isArray(x) ? [...new Set(x.map(Number).filter((ev) => EVS_ALL.has(ev)))].slice(0, 2) : []);
-const okId = (s) => typeof s === 'string' && /^[A-Za-z0-9_:-]{1,40}$/.test(s);
-const cleanLook = (L, sex) => { L = L && typeof L === 'object' ? L : {}; return { skin: hex(L.skin, '#d19a6e'), hair: hex(L.hair, '#2e211a'), hairStyle: STYLES.includes(L.hairStyle) ? L.hairStyle : sex === 'F' ? 'pony' : 'short', height: num(L.height, 1.5, 2.0, 1.72), shoe: hex(L.shoe, '#f2f2f2'), sock: hex(L.sock, '#ffffff'), gait: num(L.gait, 0.9, 1.1, 1), arm: num(L.arm, 0.85, 1.15, 1) }; };
-const cleanAttrs = (x) => { const a = {}; for (const k of ATTR) { const v = num(x?.[k], 15, 99, NaN); if (!isFinite(v)) return null; a[k] = +v.toFixed(2); } return a; };
+/** @param {unknown} x @returns {number[]} */
+export const cleanEvs = (x) => (Array.isArray(x)
+  ? [...new Set(x.map(Number).filter((ev) => EVS_ALL.has(ev)))].slice(0, 2) : []);
+/** @param {unknown} x @returns {EvKey|null} */
+export function cleanEvKey(x) {
+  if (CR.isRelayKey(x)) return x;
+  return EVS_ALL.has(Number(x)) ? Number(x) : null;
+}
+/** @param {unknown} s @returns {s is string} */
+export const okId = (s) => typeof s === 'string' && /^[A-Za-z0-9_:-]{1,40}$/.test(s);
+/** @param {unknown} x @returns {Attrs|null} */
+function cleanAttrs(x) {
+  /** @type {Partial<Attrs>} */
+  const a = {};
+  for (const k of ATTR) {
+    const v = num(rec(x)?.[k], 15, 99, NaN);
+    if (!isFinite(v)) return null;
+    a[k] = +v.toFixed(2);
+  }
+  return /** @type {Attrs} */ (a);
+}
+/** @param {unknown} x */
+const nation3 = (x) => (typeof x === 'string' && /^[A-Z]{3}$/.test(x) ? x : null);
+
+/**
+ * @typedef {{id:string, first:string, last:string, age:number, nation?:string|null, a:Attrs, tactic:string,
+ *   look:Record<string, unknown>, hrd?:number}} RivalAth
+ */
 // a rival as an entry carries them: who they are, their team, and (track) their event
+/** @param {{ath:RivalAth, team?:Team|null, ev?:EvKey, usa?:boolean, ind?:boolean}} x @returns {RivalEntry} */
 function rivalOut(x) {
-  const a = x.ath, tm = x.team || {};
+  const a = x.ath, tm = x.team ?? /** @type {Team} */ ({});
   return {
-    id: a.id, first: a.first, last: a.last, age: a.age, ...(a.nation ? { nation: a.nation } : {}), a: Object.fromEntries(ATTR.map((k) => [k, +(+a.a[k]).toFixed(2)])), tactic: a.tactic, look: a.look, ...(typeof a.hrd === 'number' ? { hrd: +a.hrd.toFixed(1) } : {}),
-    team: { id: tm.id, name: tm.name, short: tm.short, colors: tm.colors, ...(tm.region ? { region: tm.region } : {}), ...(tm.nation ? { nation: tm.nation } : {}), ...(tm.kitStyle ? { kitStyle: tm.kitStyle } : {}) },
+    id: a.id, first: a.first, last: a.last, age: a.age, ...(a.nation ? { nation: a.nation } : {}), a: attrsOf(a.a),
+    tactic: a.tactic, look: a.look, ...(typeof a.hrd === 'number' ? { hrd: +a.hrd.toFixed(1) } : {}),
+    team: {
+      id: tm.id, name: tm.name, short: tm.short, colors: tm.colors, ...(tm.region ? { region: tm.region } : {}),
+      ...(tm.nation ? { nation: tm.nation } : {}), ...(tm.kitStyle ? { kitStyle: tm.kitStyle } : {}),
+    },
     ...(x.ev ? { ev: x.ev } : {}), ...(x.usa ? { usa: 1 } : {}), ...(x.ind ? { ind: 1 } : {}),
   };
 }
-function cleanRival(r, sex) {
-  if (!r || typeof r !== 'object' || !okId(r.id) || !r.team || !okId(r.team.id)) return null;
-  const a = cleanAttrs(r.a); if (!a) return null;
-  const tm = r.team, cols = Array.isArray(tm.colors) ? tm.colors : [];
+/** @param {unknown} x @param {Sex} sex @returns {RivalEntry|null} */
+function cleanRival(x, sex) {
+  const r = rec(x), tm = rec(r?.team);
+  if (!r || !okId(r.id) || !tm || !okId(tm.id)) return null;
+  const a = cleanAttrs(r.a);
+  if (!a) return null;
+  const nation = nation3(r.nation), ev = Number(r.ev);
   return {
-    id: r.id, first: cleanText(r.first, 'Runner', 16), last: cleanText(r.last, 'Runner', 18), age: int(r.age, 13, 45, 16), ...(typeof r.nation === 'string' && /^[A-Z]{3}$/.test(r.nation) ? { nation: r.nation } : {}),
-    a, tactic: TACTIC.includes(r.tactic) ? r.tactic : 'pack', look: cleanLook(r.look, sex), ...(r.hrd != null ? { hrd: num(r.hrd, 1, 99, 50) } : {}),
-    team: { id: tm.id, name: cleanText(tm.name, 'Team'), short: cleanText(tm.short, 'TM', 5), colors: [hex(cols[0], '#555555'), hex(cols[1], '#ffffff')], ...(typeof tm.region === 'string' ? { region: cleanText(tm.region, '', 20) } : {}), ...(typeof tm.nation === 'string' && /^[A-Z]{3}$/.test(tm.nation) ? { nation: tm.nation } : {}), ...(['sash', 'stripe', 'band', 'plain'].includes(tm.kitStyle) ? { kitStyle: tm.kitStyle } : {}) },
-    ...(EVS_ALL.has(+r.ev) ? { ev: +r.ev } : {}), ...(r.usa ? { usa: 1 } : {}), ...(r.ind ? { ind: 1 } : {}),
+    id: r.id, first: cleanText(r.first, 'Runner', 16), last: cleanText(r.last, 'Runner', 18),
+    age: int(r.age, 13, 45, 16),
+    ...(nation ? { nation } : {}), a, tactic: tacticOf(r.tactic), look: cleanLook(r.look, sex),
+    ...(r.hrd != null ? { hrd: num(r.hrd, 1, 99, 50) } : {}), team: cleanRivalTeam(tm.id, tm),
+    ...(EVS_ALL.has(ev) ? { ev } : {}), ...(r.usa ? { usa: 1 } : {}), ...(r.ind ? { ind: 1 } : {}),
   };
 }
-const rivalAthlete = (r, sex) => ({ id: r.id, first: r.first, last: r.last, sex, age: r.age, nation: r.nation || null, a: { ...r.a }, pot: r.a.end, tactic: r.tactic, look: { ...r.look }, ...(r.hrd != null ? { hrd: r.hrd } : {}), fitness: 0.5, fatigue: 0.2, injury: 0, rival: true });
-export function cleanEntry(e) {
-  if (!e || typeof e !== 'object' || e.v !== 1 || !e.a || typeof e.a !== 'object') return null;
-  const sex = e.sex === 'F' ? 'F' : e.sex === 'M' ? 'M' : null;
+const KITS = ['sash', 'stripe', 'band', 'plain'];
+/** @param {string} id @param {Record<string, unknown>} tm @returns {Team} */
+function cleanRivalTeam(id, tm) {
+  const cols = Array.isArray(tm.colors) ? tm.colors : [], nation = nation3(tm.nation);
+  const kit = typeof tm.kitStyle === 'string' && KITS.includes(tm.kitStyle)
+    ? /** @type {Team['kitStyle']} */ (tm.kitStyle) : null;
+  return {
+    id, name: cleanText(tm.name, 'Team'), short: cleanText(tm.short, 'TM', 5),
+    colors: [hex(cols[0], '#555555'), hex(cols[1], '#ffffff')],
+    ...(typeof tm.region === 'string' ? { region: cleanText(tm.region, '', 20) } : {}), ...(nation ? { nation } : {}),
+    ...(kit ? { kitStyle: kit } : {}),
+  };
+}
+// a runner in a team race, made from what the team knows of them (the race reads these fields)
+/** @param {object} x @returns {Athlete} */
+export const raceAth = (x) => /** @type {Athlete} */ (/** @type {unknown} */ (x));
+/** @param {RivalEntry} r @param {Sex} sex */
+export const rivalAthlete = (r, sex) => raceAth({
+  id: r.id, first: r.first, last: r.last, sex, age: r.age, nation: r.nation ?? null, a: { ...r.a }, pot: r.a.end,
+  tactic: r.tactic, look: { ...r.look }, ...(r.hrd != null ? { hrd: r.hrd } : {}), fitness: 0.5, fatigue: 0.2,
+  injury: 0,
+  rival: true,
+});
+/** @param {unknown} x @returns {Entry|null} */
+export function cleanEntry(x) {
+  const e = rec(x);
+  if (e?.v !== 1 || !rec(e.a)) return null;
+  const sex = e.sex === 'F' || e.sex === 'M' ? e.sex : null;
   if (!sex) return null;
   const a = cleanAttrs(e.a);
   if (!a) return null;
-  const rv = (Array.isArray(e.rv) ? e.rv.slice(0, 6) : []).map((r) => cleanRival(r, sex)).filter(Boolean);
-  const sb = {};
-  for (const [k, v] of Object.entries(e.sb && typeof e.sb === 'object' ? e.sb : {}).slice(0, 10)) { const t = num(v, 60, 4000, NaN); if (EVS_ALL.has(+k) && isFinite(t)) sb[+k] = t; }
+  const tier = e.tier === 'college' || e.tier === 'pro' ? e.tier : 'hs';
   return {
-    v: 1, first: cleanText(e.first, 'Runner', 16), last: cleanText(e.last, 'Runner', 18), sex, age: int(e.age, 13, 45, 15),
-    tier: ['hs', 'college', 'pro'].includes(e.tier) ? e.tier : 'hs', a, tactic: TACTIC.includes(e.tactic) ? e.tactic : 'pack',
-    look: cleanLook(e.look, sex),
-    form: num(e.form, -0.1, 0.1, 0), out: e.out ? 1 : 0, inj: int(e.inj, 0, 60, 0), ovr: int(e.ovr, 1, 99, 50), g: int(e.g, 0, 5000, 0), s: int(e.s, 1, 99, 1),
-    cls: cleanText(e.cls, '', 30), over: e.over ? 1 : 0,
-    te: cleanEvs(e.te), ti: cleanEvs(e.ti), ...(e.rs ? { rs: 1 } : {}), ...(e.inv ? { inv: 1 } : {}), ...(Object.keys(sb).length ? { sb } : {}),
-    ...(e.hrd != null ? { hrd: num(e.hrd, 1, 99, 50) } : {}), ...(rv.length ? { rv } : {}),
-    ...(Array.isArray(e.tr) ? { tr: [...new Set(e.tr.map((x) => (CR.isRelayKey(x) ? x : EVS_ALL.has(+x) ? +x : null)).filter((x) => x != null))].slice(0, 4) } : {}), ...(e.tu ? { tu: 1 } : {}),
-    // set when a meet's inputs are made: the member's race of the meet (0 first), the events they
-    // picked that it stands for, unattached (a redshirt at an open meet)
-    ...(e.k != null ? { k: int(e.k, 0, 4, 0) } : {}), ...(Array.isArray(e.fr) ? { fr: cleanEvs(e.fr) } : {}), ...(e.un ? { un: 1 } : {}),
+    v: 1, first: cleanText(e.first, 'Runner', 16), last: cleanText(e.last, 'Runner', 18), sex,
+    age: int(e.age, 13, 45, 15),
+    tier, a, tactic: tacticOf(e.tactic), look: cleanLook(e.look, sex), form: num(e.form, -0.1, 0.1, 0),
+    out: e.out ? 1 : 0,
+    inj: int(e.inj, 0, 60, 0), ovr: int(e.ovr, 1, 99, 50), g: int(e.g, 0, 5000, 0), s: int(e.s, 1, 99, 1),
+    cls: cleanText(e.cls, '', 30), over: e.over ? 1 : 0, te: cleanEvs(e.te), ti: cleanEvs(e.ti), ...cleanExtras(e, sex),
   };
 }
-export function memberAthlete(e, uid, tier) {
-  return { id: memberId(uid), first: e.first, last: e.last, sex: e.sex, age: e.age, nation: tier === 'pro' ? 'USA' : null, a: { ...e.a }, pot: e.a.end, tactic: e.tactic, look: { ...e.look }, ...(e.hrd != null ? { hrd: e.hrd } : {}), fitness: 0.5, fatigue: 0.2, injury: 0, tm: uid };
+/** @param {Record<string, unknown>} e @param {Sex} sex @returns {Partial<Entry>} */
+function cleanExtras(e, sex) {
+  const rv = (Array.isArray(e.rv) ? e.rv.slice(0, 6) : []).map((r) => cleanRival(r, sex)).filter((r) => r !== null);
+  const sb = cleanBests(e.sb);
+  /** @type {Partial<Entry>} */
+  const out = {};
+  if (e.rs) out.rs = 1;
+  if (e.inv) out.inv = 1;
+  if (Object.keys(sb).length) out.sb = sb;
+  if (e.hrd != null) out.hrd = num(e.hrd, 1, 99, 50);
+  if (rv.length) out.rv = rv;
+  if (Array.isArray(e.tr)) out.tr = [...new Set(e.tr.map(cleanEvKey).filter((ev) => ev != null))].slice(0, 4);
+  if (e.tu) out.tu = 1;
+  // set when a meet's inputs are made: the member's race of the meet (0 first), the events they
+  // picked that it stands for, unattached (a redshirt at an open meet)
+  if (e.k != null) out.k = int(e.k, 0, 4, 0);
+  if (Array.isArray(e.fr)) out.fr = cleanEvs(e.fr);
+  if (e.un) out.un = 1;
+  return out;
 }
+/** @param {unknown} x @returns {Record<number, number>} */
+function cleanBests(x) {
+  /** @type {Record<number, number>} */
+  const sb = {};
+  for (const [k, v] of Object.entries(rec(x) ?? {}).slice(0, 10)) {
+    const t = num(v, 60, 4000, NaN);
+    if (EVS_ALL.has(+k) && isFinite(t)) sb[+k] = t;
+  }
+  return sb;
+}
+/** @param {Entry} e @param {string} uid @param {Tier} tier */
+export const memberAthlete = (e, uid, tier) => raceAth({
+  id: memberId(uid), first: e.first, last: e.last, sex: e.sex, age: e.age, nation: tier === 'pro' ? 'USA' : null,
+  a: { ...e.a },
+  pot: e.a.end, tactic: e.tactic, look: { ...e.look }, ...(e.hrd != null ? { hrd: e.hrd } : {}), fitness: 0.5,
+  fatigue: 0.2,
+  injury: 0, tm: uid,
+});
 // the runner a row stood for at step g: the entry from that week, or the newest one before it
+/** @param {Row|null|undefined} row @param {number} g @returns {Entry|null} */
 export function entryFor(row, g) {
   if (!row) return null;
-  if (row.ents[g]) return row.ents[g];
+  const now = at(row.ents, g);
+  if (now) return now;
+  /** @type {Entry|null} */
   let best = null;
   for (const k of numKeys(row.ents)) if (k < g && (!best || k > best.g)) best = row.ents[k];
   if (row.ath && row.ath.g <= g && (!best || row.ath.g >= best.g)) best = row.ath;
-  return best || row.ath || null;
+  return best ?? row.ath;
 }
 
 // --- rows -----------------------------------------------------------------------------------------
-export function cleanRow(r, code) {
-  if (!r || typeof r !== 'object') return null;
+/** @param {unknown} x @param {string} code @returns {Row|null} */
+export function cleanRow(x, code) {
+  const r = rec(x);
+  if (!r) return null;
   // ver: the game the member last played on (1: before track seasons, which didn't say)
-  const out = { v: 1, ver: int(r.ver, 1, 99, 1), joined: num(r.joined, 0, 1e14, 0), from: int(r.from, 0, 5000, 0), owner: okUid(r.owner) ? r.owner : null, ath: cleanEntry(r.ath), ents: {}, set: {}, sheets: {}, rec: int(r.rec, -1, 5000, -1), left: !!r.left };
-  for (const k of numKeys(r.ents).sort((a, b) => b - a).slice(0, KEEP_ENTS)) { const e = cleanEntry(r.ents[k]); if (e) out.ents[k] = { ...e, g: k }; }
-  for (const k of numKeys(r.set).sort((a, b) => b - a).slice(0, KEEP_SET)) { const t = num(r.set[k], 0, 1e14, NaN); if (isFinite(t)) out.set[k] = t; }
-  const sk = Object.keys(r.sheets && typeof r.sheets === 'object' ? r.sheets : {}).slice(0, MAX_SHEETS + 20);
-  for (const k of sk) { const s = cleanSheet(r.sheets[k]); if (s && k === sheetKey(s.g, s.div, s.ev)) out.sheets[k] = s; }
-  if (r.team) { const d = cleanDef(r.team, code); if (d) out.team = d; }
+  /** @type {Row} */
+  const out = {
+    v: 1, ver: int(r.ver, 1, 99, 1), joined: num(r.joined, 0, 1e14, 0), from: int(r.from, 0, 5000, 0),
+    owner: okUid(r.owner) ? r.owner : null, ath: cleanEntry(r.ath), ents: {}, set: {}, sheets: {},
+    rec: int(r.rec, -1, 5000, -1),
+    left: !!r.left,
+  };
+  const ents = rec(r.ents) ?? {}, set = rec(r.set) ?? {}, sheets = rec(r.sheets) ?? {};
+  for (const k of numKeys(ents).sort((a, b) => b - a).slice(0, KEEP_ENTS)) {
+    const e = cleanEntry(ents[k]);
+    if (e) out.ents[k] = { ...e, g: k };
+  }
+  for (const k of numKeys(set).sort((a, b) => b - a).slice(0, KEEP_SET)) {
+    const t = num(set[k], 0, 1e14, NaN);
+    if (isFinite(t)) out.set[k] = t;
+  }
+  for (const k of Object.keys(sheets).slice(0, MAX_SHEETS + 20)) {
+    const s = cleanSheet(sheets[k]);
+    if (s && k === sheetKey(s.g, s.div, s.ev)) out.sheets[k] = s;
+  }
+  const d = r.team ? cleanDef(r.team, code) : null;
+  if (d) out.team = d;
   return out;
 }
 // what a device publishes for itself: the newest sheets, as many as fit (a track meet has one per
 // event, so a count alone could crowd out a meet a friend who was away still needs)
+/** @param {Row} row @returns {Row} */
 export function trimRow(row) {
-  const all = Object.values(row.sheets || {}).sort((a, b) => b.g - a.g || b.at - a.at);
+  const all = Object.values(row.sheets).sort((a, b) => b.g - a.g || b.at - a.at);
   const keep = [];
   let bytes = 0;
   for (const s of all) {
@@ -327,45 +627,66 @@ export function trimRow(row) {
     if (keep.length >= MAX_SHEETS || (keep.length >= KEEP_SHEETS && bytes + n > SHEET_BYTES)) break;
     keep.push(s); bytes += n;
   }
-  return { ...row, ver: VER, ents: newest(row.ents, KEEP_ENTS), set: newest(row.set, KEEP_SET), sheets: Object.fromEntries(keep.map((s) => [sheetKey(s.g, s.div, s.ev), s])) };
+  const sheets = Object.fromEntries(keep.map((s) => [sheetKey(s.g, s.div, s.ev), s]));
+  return { ...row, ver: VER, ents: newest(row.ents, KEEP_ENTS), set: newest(row.set, KEEP_SET), sheets };
 }
 
 // --- the clock -----------------------------------------------------------------------------------------
 // The deadline for a week that opened at `open`: the first daily cutoff at least MIN_OPEN later.
+/** @param {TeamDef} def @param {number} open */
 export function deadline(def, open) {
   if (def.rule.kind !== 'daily') return Infinity;
-  const at = def.rule.at * 60000, from = open + MIN_OPEN;
-  let t = Math.floor(from / DAY) * DAY + at;
+  const from = open + MIN_OPEN;
+  let t = Math.floor(from / DAY) * DAY + def.rule.at * 60000;
   while (t < from) t += DAY;
   return t;
 }
-const lastCutoff = (def, before) => { if (def.rule.kind !== 'daily') return null; let t = Math.floor(before / DAY) * DAY + def.rule.at * 60000; while (t > before) t -= DAY; return t; };
-// Where the team is: { g: the open step, open, due (its deadline), set: [uids], waiting: [uids] }.
+/** @param {TeamDef} def @param {number} before */
+function lastCutoff(def, before) {
+  if (def.rule.kind !== 'daily') return null;
+  let t = Math.floor(before / DAY) * DAY + def.rule.at * 60000;
+  while (t > before) t -= DAY;
+  return t;
+}
+// Where the team is: the open step, when it opened, its deadline, who has set it and who it waits for.
 // `rows`: { uid: row } (cleaned), `sheets`: the canonical sheets, for when a meet's race was run.
+/**
+ * @param {TeamDef} def @param {Record<string, Row|null>} rows @param {number} [now]
+ * @param {Record<string, Sheet>|null} [sheets] @returns {Clock}
+ */
 export function clock(def, rows, now = Date.now(), sheets = null) {
-  const live = Object.entries(rows).filter(([, r]) => r && !r.left);
+  const live = /** @type {[string, Row][]} */ (Object.entries(rows).filter(([, r]) => r && !r.left));
   let maxSet = -1;
   for (const [, r] of live) for (const k of numKeys(r.set)) if (k > maxSet) maxSet = k;
   // the members a week waits for: everyone responsible for it (from the step they joined at) still running
+  /** @param {number} g */
   const counted = (g) => live.filter(([, r]) => r.from <= g && !(r.ath?.over));
-  const allSetAt = (g) => { const m = counted(g); if (!m.length) return Infinity; let t = 0; for (const [, r] of m) { if (r.set[g] == null) return Infinity; t = Math.max(t, r.set[g]); } return t; };
-  const raced = (g) => { let t = 0; if (sheets) for (const s of Object.values(sheets)) if (s.g === g) t = Math.max(t, s.at); return t; };
+  /** @param {number} g */
+  const allSetAt = (g) => {
+    const m = counted(g);
+    if (!m.length) return Infinity;
+    let t = 0;
+    for (const [, r] of m) { const s = at(r.set, g); if (s == null) return Infinity; t = Math.max(t, s); }
+    return t;
+  };
+  /** @param {number} g */
+  const raced = (g) => Math.max(0, ...Object.values(sheets ?? {}).filter((s) => s.g === g).map((s) => s.at));
   // when the newest step anyone has set opened: when the step before it closed
-  let g = Math.max(0, maxSet), open;
-  if (g === 0) open = def.created;
-  else {
-    const prev = g - 1, firstSet = Math.min(...live.map(([, r]) => r.set[g] ?? Infinity));
+  let g = Math.max(0, maxSet), open = def.created;
+  if (g > 0) {
+    const prev = g - 1, firstSet = Math.min(...live.map(([, r]) => at(r.set, g) ?? Infinity));
     const all = allSetAt(prev);
-    open = isFinite(all) ? all : def.go[prev] ?? lastCutoff(def, firstSet) ?? firstSet;
+    open = isFinite(all) ? all : at(def.go, prev) ?? lastCutoff(def, firstSet) ?? firstSet;
     if (!isFinite(open)) open = firstSet;
     open = Math.min(Math.max(open, raced(prev)), firstSet);
   }
   for (let n = 0; n < 2000; n++) {
     const due = deadline(def, open);
-    const close = Math.min(allSetAt(g), def.go[g] ?? Infinity, due);
+    const close = Math.min(allSetAt(g), at(def.go, g) ?? Infinity, due);
     if (close > now) {
       const m = counted(g);
-      return { g, open, due, set: m.filter(([, r]) => r.set[g] != null).map(([u]) => u), waiting: m.filter(([, r]) => r.set[g] == null).map(([u]) => u) };
+      const set = m.filter(([, r]) => at(r.set, g) != null).map(([u]) => u);
+      return { g, open, due, set, waiting: m.filter(([, r]) => at(r.set, g) == null).map(([u]) => u) };
     }
     open = Math.max(close, raced(g));
     g++;
@@ -373,616 +694,150 @@ export function clock(def, rows, now = Date.now(), sheets = null) {
   return { g, open, due: Infinity, set: [], waiting: [] };
 }
 
-// --- sheets: a meet's race and its results --------------------------------------------------------------
-// Cross country: one per meet and division, `g|div` (v1, which an older game reads). Track: one
-// per meet, division and event, `g|div|ev` (v2; an older game drops them), `ev` an event in
-// metres or a relay's key. A relay's sheet also says who ran each leg (`legs`).
-export const sheetKey = (g, div, ev) => (ev != null && ev !== '' ? `${g}|${div}|${ev}` : `${g}|${div}`);
-const cleanEvKey = (x) => (CR.isRelayKey(x) ? x : EVS_ALL.has(+x) ? +x : null);
-export function cleanSheet(s) {
-  if (!s || typeof s !== 'object' || (s.v !== 1 && s.v !== 2) || !DIVS.includes(s.div)) return null;
-  const ev = s.v === 2 ? cleanEvKey(s.ev) : null;
-  if (s.v === 2 && ev == null) return null;
-  const g = int(s.g, 0, 5000, -1); if (g < 0) return null;
-  const ents = {};
-  for (const [u, e] of Object.entries(s.ents && typeof s.ents === 'object' ? s.ents : {}).slice(0, MAX_MEMBERS * 2)) { const c = okUid(u) && cleanEntry(e); if (c && c.sex === DIVISIONS[s.div].sex) ents[u] = c; }
-  const n = Array.isArray(s.t) ? s.t.length : 0;
-  if (n < 2 || n > 400 || !Array.isArray(s.p) || s.p.length !== n) return null;
-  const t = s.t.map((x) => int(x, 0, 2e6, 0)), p = s.p.map((x) => int(x, 0, 400, 0));
-  const players = (Array.isArray(s.players) ? s.players : []).filter((u) => okUid(u) && ents[u]).slice(0, MAX_MEMBERS);
-  const m = {};
-  for (const u of Object.keys(ents)) { const x = s.m?.[u]; if (Array.isArray(x)) m[u] = [int(x[0], 0, 400, 0), int(x[1], 0, 2e6, 0)]; }
-  const q = {};
-  for (const u of Object.keys(ents)) { const x = s.q?.[u]; if (['team', 'atlarge', 'indiv'].includes(x)) q[u] = x; }
-  const relay = CR.isRelayKey(ev);
-  const legs = relay && Array.isArray(s.legs) && s.legs.length === 4 && s.legs.every(okId) ? [...s.legs] : null;
-  if (relay && !legs) return null;
-  return {
-    v: s.v, g, div: s.div, ...(s.v === 2 ? { ev } : {}), ...(legs ? { legs } : {}), seed: int(s.seed, 0, 2 ** 32 - 1, 1), ents, players, live: !!s.live, at: num(s.at, 0, 1e14, 0), by: okUid(s.by) ? s.by : '',
-    t, p, tp: int(s.tp, 0, 400, 0), ts: int(s.ts, 0, 5000, 0), nt: int(s.nt, 0, 400, 0), of: n, m, q, ...(s.meet ? { meet: cleanText(s.meet, '', 60) } : {}),
-  };
-}
-// One sheet per meet, division and event: a live race first, then the earliest, then by who ran it.
-export function allSheets(rows) {
-  const out = {};
-  const better = (a, b) => (a.live !== b.live ? a.live : a.at !== b.at ? a.at < b.at : a.by < b.by);
-  for (const r of Object.values(rows)) for (const s of Object.values(r?.sheets || {})) { const k = sheetKey(s.g, s.div, s.ev); if (!out[k] || better(s, out[k])) out[k] = s; }
-  return out;
-}
-
-// --- who races --------------------------------------------------------------------------------------------
-// Did this member get through the round a meet needs (from that round's sheet)?
-function qualified(def, sheets, uid, season, key, div, sex) {
-  const sched = teamSchedule(def, season, sex);
-  const wi = sched.findIndex((e) => e.type === 'meet' && e.meet.key === key);
-  if (wi < 0) return false;
-  return !!sheets[sheetKey(stepOf(season, wi, 'xc', def), div)]?.q?.[uid];
-}
-// The members in a division's cross country race at step g, as entries. A member who hasn't set
-// the week races as they last were; an old injury counts down. A redshirt runs open meets only,
-// unattached.
-export function raceEntries(def, rows, g, div, sheets = allSheets(rows)) {
-  const sex = DIVISIONS[div].sex, pos = stepPos(def, g), meet = meetAt(def, g, sex);
-  if (!meet || meet.track || divOf(pos.tier, sex) !== div) return null;
-  const ents = {};
-  for (const [uid, r] of Object.entries(rows)) {
-    if (!r || r.left || r.from > g) continue;
-    const e = entryFor(r, g);
-    if (!e || e.sex !== sex || e.over) continue;
-    if (meet.needs && !qualified(def, sheets, uid, pos.season, meet.needs, div, sex)) continue;
-    const rs = pos.tier === 'college' && e.rs;
-    if (rs && !meet.open) continue;
-    ents[uid] = { ...(e.g === g ? e : { ...e, g, out: e.inj - (g - e.g) > 0 ? 1 : 0 }), ...(rs ? { un: 1 } : {}) };
-  }
-  return ents;
-}
-// At a track meet, each member runs the races they were entered in when they set the week (`tr`,
-// worked out by their own career: their events, a round they got through, a relay). A member who
-// didn't set the week isn't entered.
-const trackPlan = (r, g, sex) => { const e = r && !r.left && r.from <= g ? r.ents[g] : null; return e && e.sex === sex && !e.over && !e.out && e.tr?.length ? e : null; };
-const isRelay = (ev) => CR.isRelayKey(ev);
-const relayLast = (a, b) => (isRelay(a) - isRelay(b)) || (isRelay(a) ? String(a).localeCompare(String(b)) : (b >= 10000) - (a >= 10000) || a - b);
-// the races a division has at a track meet: every event anyone runs, then the relays
-export function trackRaces(def, rows, g, div) {
-  const sex = DIVISIONS[div].sex, meet = meetAt(def, g, sex);
-  if (!meet?.track || divOf(stepPos(def, g).tier, sex) !== div) return [];
-  const evs = new Set();
-  for (const r of Object.values(rows)) for (const ev of trackPlan(r, g, sex)?.tr || []) evs.add(ev);
-  return [...evs].sort(relayLast);
-}
-// the races one member has at a track meet
-export const memberRaces = (def, rows, g, div, uid) => trackRaces(def, rows, g, div).filter((ev) => trackEntries(def, rows, g, div, ev)?.ents[uid]);
-// The members in one event (or relay) at a track meet. A relay's four: the members picked for
-// it (the best four), then the computer's teammates, in the order the coach would run them.
-export function trackEntries(def, rows, g, div, ev) {
-  const sex = DIVISIONS[div].sex, pos = stepPos(def, g), meet = meetAt(def, g, sex);
-  if (!meet?.track || divOf(pos.tier, sex) !== div) return null;
-  const ents = {};
-  for (const [uid, r] of Object.entries(rows)) {
-    const e = trackPlan(r, g, sex);
-    if (!e || !e.tr.includes(ev)) continue;
-    const evs = e.tr.filter((x) => !isRelay(x));
-    ents[uid] = { ...e, k: isRelay(ev) ? Math.min(4, evs.length) : evs.indexOf(ev), ...(e.tu && !isRelay(ev) ? { un: 1 } : {}) };
-  }
-  if (!isRelay(ev)) return { ents };
-  const uids = Object.keys(ents).sort((a, b) => ents[b].ovr - ents[a].ovr || (a < b ? -1 : 1)).slice(0, 4);
-  for (const u of Object.keys(ents)) if (!uids.includes(u)) delete ents[u];
-  const mine = uids.map((u) => memberAthlete(ents[u], u, pos.tier));
-  const mates = teamMates(def, sex, pos.season).sort((a, b) => T.trackRating(b.a) - T.trackRating(a.a) || (a.id < b.id ? -1 : 1)).slice(0, 4 - mine.length);
-  const order = CR.relayOrder([...mine, ...mates], ev) || [...mine, ...mates];
-  return { ents, legs: order.map((a) => a.id) };
-}
-export function newInputs(def, rows, g, div, { ev = null, by = '', live = false, players = [], now = Date.now(), sheets } = {}) {
-  const tr = ev != null ? trackEntries(def, rows, g, div, ev) : null;
-  const ents = ev != null ? tr?.ents : raceEntries(def, rows, g, div, sheets);
-  if (!ents) return null;
-  const relay = isRelay(ev);
-  return {
-    v: ev != null ? 2 : 1, g, div, ...(ev != null ? { ev } : {}), ...(relay ? { legs: tr.legs } : {}),
-    seed: (def.seed ^ hashStr(`${def.code}:${g}:${div}${ev != null ? ':' + ev : ''}`)) >>> 0, ents,
-    players: relay ? [] : players.filter((u) => ents[u] && !ents[u].out), live: relay ? false : live, at: now, by,
-  };
-}
-
-// --- the race -------------------------------------------------------------------------------------------
-const UNATTACHED = { id: 'open', name: 'Unattached', short: 'UNA', colors: ['#6b7280', '#e5e7eb'], kitStyle: 'band' };
-// Built from the inputs alone, so every device builds the same one. The team's members run
-// (unless out), the computer's teammates make the team up to seven (six as pros), and each
-// member's rivals come with them.
-export function buildTeamRace(def, inp) {
-  const pos = stepPos(def, inp.g), div = inp.div, sex = DIVISIONS[div].sex, tier = pos.tier;
-  if (divOf(tier, sex) !== div) return null;
-  const meet = meetAt(def, inp.g, sex);
-  if (!meet || !!meet.track !== (inp.ev != null)) return null;
-  if (meet.track) return buildTrackRace(def, inp, pos, meet);
-  const course = courseById(meet.course);
-  const dist = meet.champDist && sex === 'M' ? 10000 : raceDistance(course, div);
-  const level = BASE_LEVEL[tier] + meet.lvl;
-  const team = teamFor(def, tier, sex, meet);
-  const uids = Object.keys(inp.ents).filter((u) => !inp.ents[u].out).sort();
-  const onTeam = uids.filter((u) => !inp.ents[u].un), una = uids.filter((u) => inp.ents[u].un);
-  const athletes = onTeam.map((u) => memberAthlete(inp.ents[u], u, tier));
-  const extra = Object.fromEntries(uids.map((u) => [memberId(u), { freshness: inp.ents[u].form }]));
-  const n = tier === 'pro' ? 6 : 7;
-  const fill = teamMates(def, sex, pos.season).sort((a, b) => ovr(b.a) - ovr(a.a)).slice(0, Math.max(0, n - athletes.length));
-  const include = [{ team, athletes: [...athletes, ...fill], extra }];
-  if (una.length) include.push({ team: UNATTACHED, athletes: una.map((u) => memberAthlete(inp.ents[u], u, tier)), extra, indiv: true });
-  const opts = {};
-  const p = tier === 'college' ? programById(collegeOf(def)) : null;
-  if (p) {
-    opts.strength = seasonStrengths(def.seed, pos.season, sex);
-    if (meet.pool === 'conf') opts.only = confMembers(p, sex);
-    if (meet.pool === 'region') Object.assign(opts, regionPrefer(meet.region || p.region, sex));
-    if (meet.pool === 'best') opts.best = true;
-  }
-  const rng = new RNG((def.seed + pos.season * 1009 + pos.wi * 31 + (sex === 'F' ? 7 : 11)) >>> 0);
-  // the rivals (only when someone brought some, so an older sheet's race builds as it did)
-  const rivals = [];
-  const seen = new Set([...uids.map(memberId), ...fill.map((a) => a.id)]);
-  for (const u of uids) for (const r of inp.ents[u].rv || []) if (r.ev == null && !seen.has(r.id) && r.team.id !== team.id && r.team.id !== UNATTACHED.id) { seen.add(r.id); rivals.push(r); }
-  if (rivals.length) {
-    const rr = new RNG((inp.seed ^ 0x2c1b3c6d) >>> 0);
-    for (const r of rivals) {
-      const ath = rivalAthlete(r, sex);
-      if (r.usa) { include[0].athletes.push(ath); continue; }
-      const ex = include.find((x) => x.team.id === r.team.id);
-      if (ex) { ex.athletes.push(ath); continue; }
-      if (r.ind) { include.push({ team: r.team, athletes: [ath], indiv: true }); continue; }
-      const avoid = [ath, ...include.flatMap((x) => x.athletes)];
-      let mates = [];
-      try { mates = makeField(rr, { divKey: div, nTeams: 1, perTeam: n - 1, level, only: [r.team.id], clubs: !!meet.clubs, strength: opts.strength || null, avoid }).entrants.map((e) => e.ath); } catch { mates = []; }
-      const book = new NameBook([...avoid, ...mates]);
-      for (let k = mates.length; k < n - 1; k++) mates.push(makeAthlete(rr, { sex, level: level - 1 - k * 1.5, age: ath.age, nation: ath.nation && ath.nation !== 'USA' ? ath.nation : null, region: r.team.region, tier, book }));
-      include.push({ team: r.team, athletes: [ath, ...mates] });
-    }
-  }
-  const nInc = include.filter((x) => !x.indiv).length;
-  const field = makeField(rng, { divKey: div, nTeams: Math.max(1, meet.nTeams - nInc), level, region: tier === 'hs' && !meet.big && meet.key !== 'nationals' ? def.region : null, include, clubs: meet.clubs, exclude: [...new Set([team.id, ...include.map((x) => x.team.id), ...(tier === 'pro' ? ['nUSA'] : [])])], ...opts });
-  const race = new Race({ course, divKey: div, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: (inp.players || []).filter((u) => uids.includes(u)).map(memberId), scoring: scoringFor(tier), meetName: meet.name, forecast: meetForecast(course, def.seed + pos.season * 7919, `${meet.key}:${meet.name}`), seed: inp.seed });
-  race.teamMeet = { code: def.code, g: inp.g, div, teamId: team.id };
-  return race;
-}
-// One event at a track meet, or a relay (nobody at the controls: the computer runs the legs).
-function buildTrackRace(def, inp, pos, meet) {
-  const div = inp.div, sex = DIVISIONS[div].sex, tier = pos.tier, ev = inp.ev;
-  const team = teamFor(def, tier, sex);
-  const uids = Object.keys(inp.ents).filter((u) => !inp.ents[u].out).sort();
-  const course = T.venueCourse(meet);
-  if (isRelay(ev)) {
-    if (!inp.legs) return null;
-    const mine = uids.map((u) => memberAthlete(inp.ents[u], u, tier)), mates = teamMates(def, sex, pos.season);
-    const pseudo = { tier, sex, team, ath: mine[0] || mates[0], mates: [...mine, ...mates] };
-    const race = CR.buildCareerRelay(pseudo, meet, { key: ev, leg: -1, mates: inp.legs }, { course, divKey: div, seed: inp.seed, asIs: mine.map((a) => a.id), players: [] });
-    race.teamMeet = { code: def.code, g: inp.g, div, ev, teamId: team.id };
-    return race;
-  }
-  const held = T.meetEvents(meet, sex);
-  if (held && !held.includes(ev)) return null;
-  const include = [];
-  const add = (tm, ath, extra) => { let x = include.find((i) => i.team.id === tm.id); if (!x) include.push((x = { team: tm, athletes: [], extra: {} })); x.athletes.push(ath); if (extra) x.extra[ath.id] = extra; };
-  for (const u of uids) { const e = inp.ents[u]; add(e.un ? UNATTACHED : team, memberAthlete(e, u, tier), { freshness: e.form - (e.k > 0 ? 0.01 : 0) }); }
-  const seen = new Set(uids.map(memberId));
-  for (const u of uids) for (const r of inp.ents[u].rv || []) if (r.ev === ev && !seen.has(r.id) && r.team.id !== team.id) { seen.add(r.id); add(r.team, rivalAthlete(r, sex)); }
-  const p = tier === 'college' ? programById(collegeOf(def)) : null;
-  const rng = new RNG((inp.seed ^ 0x5bd1e995) >>> 0);
-  const { entrants, teams } = T.trackEntrants(rng, { tier, sex, meet, ev, include, myTeam: team, region: def.region, prog: p, strength: p ? seasonStrengths(def.seed, pos.season, sex) : null });
-  const race = new Race({ course, divKey: div, distance: ev, entrants, teams, playerIds: (inp.players || []).filter((u) => uids.includes(u)).map(memberId), scoring: scoringFor(tier), meetName: meet.name, seed: inp.seed });
-  race.teamMeet = { code: def.code, g: inp.g, div, ev, teamId: team.id };
-  return race;
-}
-// the computer runs everyone
-export function simulate(def, inp) {
-  const race = buildTeamRace(def, inp);
-  if (!race) return null;
-  for (const r of race.humans || []) r.ctrl.auto = true;
-  race.simulateToEnd(0.25);
-  return race;
-}
-// who got through to the next round: the team, an at-large place, or on their own
-function qualifyOutcome(race, meet, teamId, ents) {
-  const q = meet.qualify; if (!q || meet.track) return {};
-  const teams = race.teamScores(), mine = teams.find((t) => t.teamId === teamId);
-  const atLarge = q.atLarge ? q.teams + 4 : q.teams; // college: the next few teams get at-large bids (the career uses its poll)
-  const teamQ = mine && mine.place <= q.teams ? 'team' : mine && q.atLarge && mine.place <= atLarge ? 'atlarge' : null;
-  const inTeams = new Set(teams.filter((t) => t.place <= atLarge).map((t) => t.teamId));
-  const res = race.results(), out = {};
-  for (const u of Object.keys(ents)) {
-    if (teamQ && !ents[u].un) { out[u] = teamQ; continue; }
-    const R = race.runners.find((r) => r.ath.id === memberId(u));
-    if (!R || !R.time) continue;
-    const ahead = q.atLarge ? res.filter((x) => x.place < R.place && !inTeams.has(x.r.teamId)).length : R.place - 1;
-    if (ahead < q.indiv) out[u] = 'indiv';
-  }
-  return out;
-}
-// The sheet for a race that has been run (live or simulated).
-export function sheetFrom(def, inp, race) {
-  const sex = DIVISIONS[inp.div].sex, meet = meetAt(def, inp.g, sex);
-  const teamId = race.teamMeet?.teamId;
-  const relay = isRelay(inp.ev);
-  const teams = relay ? [] : race.teamScores(), tRes = teams.find((t) => t.teamId === teamId);
-  const m = {};
-  for (const u of Object.keys(inp.ents)) { const R = race.runners.find((r) => (relay ? r.teamId === teamId : r.ath.id === memberId(u) || r.ath.tm === u)); if (R?.time) m[u] = [R.place, Math.round(R.time * 100)]; }
-  return cleanSheet({
-    ...inp, t: race.runners.map((r) => (r.time ? Math.round(r.time * 100) : 0)), p: race.runners.map((r) => r.place || 0),
-    tp: tRes?.place ?? 0, ts: tRes?.score ?? 0, nt: teams.length, m, q: qualifyOutcome(race, meet, teamId, inp.ents), meet: meet.name,
-  });
-}
-// A sheet back into a race with its results, for a career to record. Null if it doesn't fit.
-// (A relay is run again: every device runs it the same way.)
-export function raceFromSheet(def, sheet) {
-  if (isRelay(sheet.ev)) { const r = simulate(def, sheet); return r && r.runners.length === sheet.t.length ? r : null; }
-  const race = buildTeamRace(def, sheet);
-  if (!race || race.runners.length !== sheet.t.length) return null;
-  race.finishers = [];
-  race.runners.forEach((r, i) => { if (sheet.t[i] > 0 && sheet.p[i] > 0) { r.done = true; r.time = sheet.t[i] / 100; r.place = sheet.p[i]; r.s = race.D; race.finishers.push(r); } });
-  race.finishers.sort((a, b) => a.place - b.place);
-  race.t = race.finishers.length ? race.finishers[race.finishers.length - 1].time : 0;
-  race.done = true;
-  return race;
-}
-
-// --- a member's career ---------------------------------------------------------------------------------------
-// c.mp: { id, team: code, rec: last step recorded, set: last step whose week was set }
-export function startCareer(def, o, { uid, g = 0, now = Date.now() }) {
-  const c = K.newCareer({ ...o, region: def.region, school: schoolOf(def), seed: o.seed ?? ((def.seed ^ hashStr(String(uid))) >>> 0), mp: { id: 'T' + def.code, team: def.code, rec: -1, set: -1, cal: calOf(def), fseed: def.seed } });
-  c.profile = o.prof || null;
-  c.mates = teamMates(def, c.sex, 1);
-  // joining later: the runner trains the weeks the team has already had, on the coach's plan
-  const lines = [];
-  for (let n = 0; n < 1000 && careerStep(c) < g && !c.over; n++) {
-    c.plan.auto = true; K.autoPlan(c);
-    K.advanceWeek(c);
-    const k = careerStep(c);
-    if (K.nextWeek(c) === 'season-end') lines.push(...partBreak(c, def, k));
-    c.mp.rec = c.mp.set = k;
-  }
-  c.log = c.log.filter((l) => l.s === c.season).slice(0, 8);
-  if (g > 0) K.note(c, `Joined ${def.name} at ${c.team.name}.`, 'good');
-  c.joinedAt = now;
-  return c;
-}
-// After the last week of a part of the season: the next part (indoor or outdoor track, on the
-// team's calendar), or the summer.
-export function partBreak(c, def, k) {
-  c.mp.cal = calOf(def);
-  const next = stepPos(def, k + 1);
-  if (next.season !== c.season || next.part === 'xc') return seasonBreak(c, def);
-  const ok = next.part === 'indoor' ? T.startIndoor(c) : T.startTrack(c);
-  if (!ok) { // the career's own rule said no (it shouldn't): start the part anyway
-    const t = T.ensureTrack(c);
-    t.season = next.part; t.cur = null; c.part = 'track'; c.qual = {}; c.weekInjured = null;
-  }
-  c.sched = teamSchedule(def, c.season, c.sex, next.part);
-  c.wi = 0;
-  K.autoPlan(c);
-  K.saveCareer(c);
-  return [`${PART_NAME[next.part]} starts.`];
-}
-// After the last week of a season: the summer, and the team moves up together.
-export function seasonBreak(c, def) {
-  const lines = [];
-  // a redshirt's extra year doesn't hold the team back: it turns pro together after four seasons
-  if (c.tier === 'college' && tierOf(c.season + 1) === 'pro') { c.redshirt = false; c.colSeasons = Math.max(c.colSeasons ?? 0, 3); }
-  const st = K.endSeason(c);
-  if (st === 'recruit') {
-    const pid = collegeOf(def), offer = R.signingOptions(c).find((o) => o.pid === pid);
-    K.goToCollege(c, { progId: pid, schol: offer?.schol || 'none', walkOn: !offer });
-    lines.push(`The team goes to ${programById(pid).name} together.`);
-  } else if (st === 'offseason' || st === 'portal') K.stayInSchool(c);
-  else if (st === 'pro-decision') { K.turnPro(c); lines.push(`The team turns pro together, as ${def.name}.`); }
-  else if (st === 'retire') { c.over = true; lines.push('Time to retire.'); }
-  if (!c.over) {
-    if (c.tier === 'pro') c.team = clubOf(def);
-    c.mates = teamMates(def, c.sex, c.season);
-  }
-  K.saveCareer(c);
-  return lines;
-}
-// Check a sheet against this member's runner: the same runner, near the ratings they had.
-export function sheetFits(c, sheet, uid) {
-  const e = sheet.ents[uid];
-  if (!e) return false;
-  if (e.first !== c.ath.first || e.last !== c.ath.last || e.sex !== c.sex || !!e.out !== !!c.weekOut) return false;
-  return ATTR.every((k) => Math.abs(e.a[k] - c.ath.a[k]) <= 5);
-}
-// Record a meet from its sheet in this member's career. Returns { lines, local }: `local` when the
-// sheet didn't fit and the meet was run again on this device with this runner as they are.
-export function recordSheet(c, def, sheet, uid, { now = Date.now() } = {}) {
-  const meet = K.current(c).meet;
-  let race = null, local = false, used = sheet;
-  const mustRun = !c.weekOut;
-  if (sheet && (sheetFits(c, sheet, uid) || (!sheet.ents[uid] && !mustRun))) race = raceFromSheet(def, sheet);
-  if (!race) {
-    // run it here, with this runner as they are now
-    const inp = sheet ? { ...sheet, ents: { ...sheet.ents, [uid]: entryOf(c, careerStep(c), { afterSet: true }) }, live: false } : null;
-    if (inp) { race = simulate(def, inp); used = race && sheetFrom(def, inp, race); local = true; }
-  }
-  if (!race) return { lines: ['The meet could not be run.'], local: true, sheet: null };
-  for (const r of race.runners) if (r.ath.id === memberId(uid)) { r.ath.id = 'me'; r.isPlayer = true; }
-  const P = race.runners.find((r) => r.ath.id === 'me');
-  const e = used?.ents?.[uid];
-  c.raceForm = P && e ? { f: e.form, fit: c.ath.fitness, fat: c.ath.fatigue } : null;
-  c.raceWhy = P ? (e?.un ? 'unattached' : null) : c.weekOut || (c.ath.injury > 0 ? 'injured' : c.redshirt && c.tier === 'college' ? 'redshirt' : 'resting');
-  const out = K.recordMeet(c, race, meet);
-  // who got through comes from the team's sheet, not this device's own reckoning
-  if (meet.qualify && used) {
-    const how = used.q?.[uid] || null;
-    c.qual[meet.key] = !!how; c.qual[meet.key + 'How'] = how;
-    const nextM = c.sched.find((x) => x.type === 'meet' && x.meet.needs === meet.key);
-    out.lines = out.lines.filter((t) => !/qualif|At-large/.test(t));
-    if (nextM) out.lines.push(how === 'team' ? `The team qualified for the ${nextM.meet.name}.` : how === 'atlarge' ? `At-large bid for the ${nextM.meet.name}.` : how === 'indiv' ? `You qualified for the ${nextM.meet.name} on your own.` : `Not enough to qualify for the ${nextM.meet.name}.`);
-  }
-  const lines = [];
-  if (P?.time) lines.push(`${ordinal(P.place)} of ${race.runners.length} in ${fmtTime(P.time)}.`);
-  // teammates who are friends
-  for (const R of race.runners) {
-    if (!R.ath.tm || R === P || !R.time || !P?.time) continue;
-    const gap = Math.abs(R.time - P.time);
-    lines.push(P.place < R.place ? `Ahead of ${fullName(R.ath)} by ${gap.toFixed(1)} s.` : `${fullName(R.ath)} was ${gap.toFixed(1)} s ahead.`);
-  }
-  const tRes = race.teamScores().find((t) => t.teamId === race.teamMeet.teamId);
-  if (tRes) lines.push(`The team was ${ordinal(tRes.place)} of ${race.teamScores().length} with ${tRes.score} points.`);
-  if (local) lines.push('The result sent for this meet didn\'t match your runner, so it was run on this device.');
-  lines.push(...out.lines);
-  void now;
-  return { lines, local, race, sheet: used };
-}
-
-// Record a track meet from its sheets (one per race this member had there) in this member's
-// career: each event, the relay, then what the meet meant (rounds, the NCAA lists). A sheet that
-// doesn't fit is run again here, as for cross country.
-export function recordTrackMeet(c, def, sheets, uid, { g = careerStep(c) } = {}) {
-  const meet = K.current(c).meet;
-  const cur = T.beginMeet(c, meet);
-  const races = [], lines = [];
-  let local = false;
-  const evs = sheets.map((s) => s.ev);
-  if (evs.length) {
-    const relay = sheets.find((s) => CR.isRelayKey(s.ev));
-    cur.events = evs; cur.why = null;
-    cur.unattached = !!sheets.find((s) => !CR.isRelayKey(s.ev))?.ents[uid]?.un;
-    cur.relay = relay ? { key: relay.ev, leg: Math.max(0, relay.legs.indexOf(memberId(uid))), mates: relay.legs } : null;
-    cur.from = cur.from || {};
-  } else if (!cur.why) { cur.events = []; cur.why = 'notset'; }
-  for (const sheet of sheets) {
-    let race = null, used = sheet;
-    if (sheetFits(c, sheet, uid)) race = raceFromSheet(def, sheet);
-    if (!race) {
-      const inp = { ...sheet, ents: { ...sheet.ents, [uid]: { ...entryOf(c, g, { afterSet: true }), ...pick(sheet.ents[uid], ['k', 'un']) } }, live: false };
-      race = simulate(def, inp); used = race && sheetFrom(def, inp, race); local = true;
-    }
-    if (!race) continue;
-    for (const r of race.runners) if (r.ath.id === memberId(uid)) { r.ath.id = 'me'; r.isPlayer = true; }
-    const e = used?.ents?.[uid];
-    c.raceForm = e && !CR.isRelayKey(sheet.ev) ? { f: e.form - (e.k > 0 ? 0.01 : 0), fit: c.ath.fitness, fat: c.ath.fatigue } : null;
-    c.raceWhy = cur.unattached && !CR.isRelayKey(sheet.ev) ? 'unattached' : null;
-    const out = T.recordTrackRace(c, race, meet, sheet.ev);
-    lines.push(...(out?.lines || []));
-    races.push({ ev: sheet.ev, race, sheet: used });
-  }
-  const fin = T.finishTrackMeet(c, meet);
-  lines.push(...(fin?.lines || []));
-  if (local) lines.push('A result sent for this meet didn\'t match your runner, so that race was run on this device.');
-  return { lines, local, races, race: races[0]?.race || null, sheet: races[0]?.sheet || null };
-}
-const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o?.[k] != null).map((k) => [k, o[k]]));
-
-// The member's career, brought up to the team's open step. Weeks the member didn't set are set
-// by the computer; meets are recorded from their sheets. Stops at a meet with no sheet yet
-// (`need`: someone has to race it or simulate it).
-// A track meet needs a sheet for each race this member has there (from `rows`; without them,
-// the sheets that have this member in them).
-export function catchUp(c, def, { g, sheets, uid, rows = null, now = Date.now() }) {
-  const lines = [], auto = [];
-  let need = null;
-  for (let n = 0; n < 2000 && !c.over; n++) {
-    const k = careerStep(c);
-    if (k >= g) break;
-    if (c.mp.set < k) {
-      if (c.plan.auto) K.autoPlan(c);
-      K.advanceWeek(c);
-      c.mp.set = k;
-      auto.push(k);
-    }
-    const e = K.current(c);
-    if (e.type === 'meet' && e.meet.track) {
-      const div = divOf(c.tier, c.sex);
-      const evs = rows ? memberRaces(def, rows, k, div, uid) : Object.values(sheets).filter((s) => s.g === k && s.div === div && s.ev != null && s.ents[uid]).map((s) => s.ev).sort(relayLast);
-      const miss = evs.find((ev) => !sheets[sheetKey(k, div, ev)]);
-      if (miss != null) { need = { g: k, div, ev: miss, meet: e.meet }; break; }
-      if (evs.length || !K.meetSkipped(c, e)) {
-        const r = recordTrackMeet(c, def, evs.map((ev) => sheets[sheetKey(k, div, ev)]), uid, { g: k });
-        lines.push({ g: k, title: e.meet.name, lines: r.lines, race: r.race, races: r.races, local: r.local, sheet: r.sheet });
-      }
-    } else if (e.type === 'meet' && !K.meetSkipped(c, e)) {
-      const sheet = sheets[sheetKey(k, divOf(c.tier, c.sex))];
-      if (!sheet) { need = { g: k, div: divOf(c.tier, c.sex), meet: e.meet }; break; }
-      const r = recordSheet(c, def, sheet, uid, { now });
-      lines.push({ g: k, title: e.meet.name, lines: r.lines, race: r.race, local: r.local, sheet: r.sheet });
-    }
-    const st = K.nextWeek(c);
-    c.mp.rec = k;
-    if (st === 'season-end') { const nx = stepPos(def, k + 1), b = partBreak(c, def, k); if (b.length) lines.push({ g: k, title: nx.season === c.season && nx.part !== 'xc' ? PART_NAME[nx.part] : 'The summer', lines: b }); }
-  }
-  K.saveCareer(c);
-  return { lines, auto, need };
-}
-// The member sets their week: the week's training happens now, and the runner as they come out
-// of it is what races on Saturday.
-export function setWeek(c, g) {
-  if (careerStep(c) !== g || c.mp.set >= g || c.over) return null;
-  const rep = K.advanceWeek(c);
-  c.mp.set = g;
-  K.saveCareer(c);
-  return rep;
-}
-
-// --- the team page ---------------------------------------------------------------------------------------
-// The team's meets in a season, with each division's team result (cross country), or each
-// member's races (track: `races`, [{ uid, ev, place, time, of }]).
-export function seasonResults(def, sheets, season) {
-  const out = [];
-  const byStep = {};
-  for (const s of Object.values(sheets)) if (s.ev != null) (byStep[`${s.g}|${s.div}`] ||= []).push(s);
-  for (const sex of ['F', 'M']) {
-    const div = divOf(tierOf(season), sex);
-    for (const part of partsOf(def, season)) {
-      teamSchedule(def, season, sex, part).forEach((e, wi) => {
-        if (e.type !== 'meet') return;
-        const g = stepOf(season, wi, part, def);
-        let row = out.find((x) => x.g === g);
-        if (!row) { row = { g, part, week: e.week, name: e.meet.name, course: e.meet.course, champ: !!e.meet.champ, needs: e.meet.needs || null, divs: {} }; out.push(row); }
-        if (part === 'xc') { const s = sheets[sheetKey(g, div)]; if (s) row.divs[div] = { tp: s.tp, nt: s.nt, ts: s.ts, of: s.of, live: s.live, m: s.m }; return; }
-        const list = (byStep[`${g}|${div}`] || []).sort((a, b) => relayLast(a.ev, b.ev));
-        const races = [];
-        for (const s of list) for (const [uid, [place, cs]] of Object.entries(s.m)) races.push({ uid, ev: s.ev, place, time: cs / 100, of: s.of, live: s.live });
-        if (list.length) row.divs[div] = { races, live: list.some((s) => s.live) };
-      });
-    }
-  }
-  return out.sort((a, b) => a.g - b.g);
-}
-// Each member's season: results, best place, and how often they beat a teammate who is a friend.
-export function standings(def, sheets, rows, season) {
-  const list = Object.entries(rows).filter(([, r]) => r && !r.left).map(([uid, r]) => ({ uid, e: r.ath, races: 0, best: 0, sum: 0, w: 0, l: 0, res: [] }));
-  const by = new Map(list.map((x) => [x.uid, x]));
-  for (const s of Object.values(sheets).sort((a, b) => a.g - b.g)) {
-    if (s.ev != null || stepPos(def, s.g).season !== season) continue; // cross country
-    const ids = Object.keys(s.m).filter((u) => by.has(u));
-    for (const u of ids) {
-      const x = by.get(u), [pl, cs] = s.m[u];
-      x.races++; x.sum += pl; x.best = x.best ? Math.min(x.best, pl) : pl;
-      x.res.push({ g: s.g, meet: s.meet || '', place: pl, of: s.of, time: cs / 100, live: s.live });
-      for (const v of ids) if (v !== u) { if (pl < s.m[v][0]) x.w++; else x.l++; }
-    }
-  }
-  return list.sort((a, b) => b.w - a.w || a.l - b.l || (a.races ? a.sum / a.races : 999) - (b.races ? b.sum / b.races : 999) || (b.e?.ovr || 0) - (a.e?.ovr || 0));
-}
-
 // --- this device's teams -----------------------------------------------------------------------------------
 // { list: [{ code, uid, owner, def, c, row, rows, at }] }: `row` is this member's own row as
 // published, `rows` the last copy of everyone's.
+/** @type {{list:TeamRec[]}|null} */
 let cur = null;
 export function loadTeams() {
   if (cur) return cur;
-  const s = store.get(KEY);
+  const s = rec(store.get(KEY));
+  /** @type {TeamRec[]} */
   const list = [];
-  for (const T of Array.isArray(s?.list) ? s.list : []) {
-    if (!T || !okCode(T.code) || !okUid(T.uid)) continue;
-    const def = cleanDef(T.def, T.code);
-    const c = K.migrateCareer(T.c);
-    if (!def || !c) continue;
-    c.mp = { id: 'T' + T.code, team: T.code, rec: int(c.mp?.rec, -1, 5000, -1), set: int(c.mp?.set, -1, 5000, -1), cal: calOf(def), fseed: def.seed };
-    c.ath.id = 'me';
-    const row = cleanRow(T.row, T.code) || { v: 1, joined: 0, from: 0, owner: T.owner, ath: null, ents: {}, set: {}, sheets: {}, rec: -1 };
-    const rows = {};
-    for (const [u, r] of Object.entries(T.rows || {})) { const x = okUid(u) && cleanRow(r, T.code); if (x) rows[u] = x; }
-    list.push({ code: T.code, uid: T.uid, owner: okUid(T.owner) ? T.owner : T.uid, def, c, row, rows, at: num(T.at, 0, 1e14, 0), dirty: !!T.dirty, name: def.name });
+  for (const x of Array.isArray(s?.list) ? s.list : []) {
+    const t = loadTeam(x);
+    if (t) list.push(t);
   }
   cur = { list };
   return cur;
 }
-export function saveTeams(s = cur) { if (!s) return false; cur = s; return store.set(KEY, { list: s.list.map(({ name, ...T }) => T) }); }
-export const forgetTeams = () => { cur = null; };
-export const teamByCode = (code) => loadTeams().list.find((T) => T.code === code) || null;
-export const teamOfCareer = (c) => loadTeams().list.find((T) => T.c === c) || null;
-export function addTeam(T) { const s = loadTeams(); s.list = s.list.filter((x) => x.code !== T.code); s.list.push(T); saveTeams(s); return T; }
+/** @param {unknown} x @returns {TeamRec|null} */
+function loadTeam(x) {
+  const t = rec(x);
+  if (!t || !okCode(t.code) || !okUid(t.uid)) return null;
+  const code = t.code, def = cleanDef(t.def, code);
+  const c = K.migrateCareer(t.c);
+  if (!def || !c) return null;
+  const mp = rec(c.mp);
+  c.mp = {
+    id: 'T' + code, team: code, rec: int(mp?.rec, -1, 5000, -1), set: int(mp?.set, -1, 5000, -1), cal: calOf(def),
+    fseed: def.seed,
+  };
+  c.ath.id = 'me';
+  const owner = okUid(t.owner) ? t.owner : t.uid;
+  const row = cleanRow(t.row, code)
+    ?? { v: 1, ver: 1, joined: 0, from: 0, owner, ath: null, ents: {}, set: {}, sheets: {}, rec: -1 };
+  /** @type {Record<string, Row>} */
+  const rows = {};
+  for (const [u, r] of Object.entries(rec(t.rows) ?? {})) {
+    const y = okUid(u) ? cleanRow(r, code) : null;
+    if (y) rows[u] = y;
+  }
+  return { code, uid: t.uid, owner, def, c, row, rows, at: num(t.at, 0, 1e14, 0), dirty: !!t.dirty, name: def.name };
+}
+export function saveTeams(s = cur) {
+  if (!s) return false;
+  cur = s;
+  return store.set(KEY, { list: s.list.map(({ name, ...t }) => (void name, t)) });
+}
+/** @param {string} code */
+export const teamByCode = (code) => loadTeams().list.find((t) => t.code === code) ?? null;
+/** @param {Career} c */
+export const teamOfCareer = (c) => loadTeams().list.find((t) => t.c === c) ?? null;
+/** @param {TeamRec} tm */
+export function addTeam(tm) {
+  const s = loadTeams();
+  s.list = s.list.filter((x) => x.code !== tm.code);
+  s.list.push(tm);
+  saveTeams(s);
+  return tm;
+}
+/** @param {string} code */
 export function dropTeam(code) { const s = loadTeams(); s.list = s.list.filter((x) => x.code !== code); saveTeams(s); }
 // when one of these careers saves itself, the teams save is written
-K.setSharedSave((c) => (c?.mp?.team && cur && cur.list.some((T) => T.c === c) ? saveTeams(cur) : false));
+K.setSharedSave((c) => (linkOf(c) && cur?.list.some((t) => t.c === c) ? saveTeams(cur) : false));
 
 // Everyone's rows as this device knows them: the last copy fetched, with its own row as it is now.
-export function rowsOf(T) { return { ...T.rows, [T.uid]: T.row }; }
+/** @param {TeamRec} tm @returns {Record<string, Row>} */
+export const rowsOf = (tm) => ({ ...tm.rows, [tm.uid]: tm.row });
 // The team def to go by: the creator's row, or the copy kept from before.
 // (the same team: its seed and start can't change)
-export function defOf(T) { const d = T.rows[T.owner]?.team; return d && d.seed === T.def.seed && d.created === T.def.created ? d : T.def; }
+/** @param {TeamRec} tm @returns {TeamDef} */
+export function defOf(tm) {
+  const d = at(tm.rows, tm.owner)?.team;
+  return d?.seed === tm.def.seed && d.created === tm.def.created ? d : tm.def;
+}
 // A new team or a new member: their own row.
-export function newRow(T, { now = Date.now(), from = 0 } = {}) {
-  return { v: 1, ver: VER, joined: now, from, owner: T.owner, ath: entryOf(T.c, careerStep(T.c)), ents: {}, set: {}, sheets: {}, rec: T.c.mp.rec, ...(T.uid === T.owner ? { team: T.def } : {}) };
+/** @param {Pick<TeamRec, 'uid'|'owner'|'def'|'c'>} tm @param {{now?:number, from?:number}} [o] @returns {Row} */
+export function newRow(tm, { now = Date.now(), from = 0 } = {}) {
+  return {
+    v: 1, ver: VER, joined: now, from, owner: tm.owner, ath: entryOf(tm.c, careerStep(tm.c)), ents: {}, set: {},
+    sheets: {},
+    rec: mpOf(tm.c).rec, ...(tm.uid === tm.owner ? { team: tm.def } : {}),
+  };
 }
 // Bring this member's own row up to date with their career (after setting a week or a meet).
-export function refreshRow(T) {
-  T.row.ath = entryOf(T.c, careerStep(T.c), { afterSet: T.c.mp.set >= careerStep(T.c) });
-  T.row.rec = T.c.mp.rec;
-  if (T.uid === T.owner) T.row.team = T.def;
-  T.row = trimRow(T.row);
-  T.dirty = true;
-  return T.row;
+/** @param {TeamRec} tm */
+export function refreshRow(tm) {
+  const g = careerStep(tm.c);
+  const mp = mpOf(tm.c);
+  tm.row.ath = entryOf(tm.c, g, { afterSet: mp.set >= g });
+  tm.row.rec = mp.rec;
+  if (tm.uid === tm.owner) tm.row.team = tm.def;
+  tm.row = trimRow(tm.row);
+  tm.dirty = true;
+  return tm.row;
 }
 // The creator moves the week on now.
-export function goNow(T, g, now = Date.now()) {
-  if (T.uid !== T.owner) return false;
-  T.def.go = newest({ ...T.def.go, [g]: now }, KEEP_GO);
-  refreshRow(T);
+/** @param {TeamRec} tm @param {number} g @param {number} [now] */
+export function goNow(tm, g, now = Date.now()) {
+  if (tm.uid !== tm.owner) return false;
+  tm.def.go = newest({ ...tm.def.go, [g]: now }, KEEP_GO);
+  refreshRow(tm);
   return true;
 }
 // Mark the week set, in the row.
-export function noteSet(T, g, now = Date.now()) {
-  T.row.set = { ...T.row.set, [g]: now };
-  T.row.ents = { ...T.row.ents, [g]: entryOf(T.c, g, { afterSet: true, rivals: true }) };
-  refreshRow(T);
+/** @param {TeamRec} tm @param {number} g @param {number} [now] */
+export function noteSet(tm, g, now = Date.now()) {
+  tm.row.set = { ...tm.row.set, [g]: now };
+  tm.row.ents = { ...tm.row.ents, [g]: entryOf(tm.c, g, { afterSet: true, rivals: true }) };
+  refreshRow(tm);
 }
-export function addSheet(T, sheet) {
+/** @param {TeamRec} tm @param {Sheet|null} sheet */
+export function addSheet(tm, sheet) {
   if (!sheet) return;
-  T.row.sheets = { ...T.row.sheets, [sheetKey(sheet.g, sheet.div, sheet.ev)]: sheet };
-  refreshRow(T);
+  tm.row.sheets = { ...tm.row.sheets, [sheetKey(sheet.g, sheet.div, sheet.ev)]: sheet };
+  refreshRow(tm);
 }
 // The creator picks the team's college (while they still can).
-export function pickCollege(T, pid, g) {
-  const p = programById(pid);
-  if (T.uid !== T.owner || !p || !hasTeam(p, 'M') || !hasTeam(p, 'F') || !canPickCollege(T.def, g)) return false;
-  T.def.college = p.id;
-  refreshRow(T);
+/** @param {TeamRec} tm @param {string} pid @param {number} g */
+export function pickCollege(tm, pid, g) {
+  const p = K.progById(pid);
+  if (tm.uid !== tm.owner || !p || !bothTeams(p) || !canPickCollege(tm.def, g)) return false;
+  tm.def.college = p.id;
+  refreshRow(tm);
   return true;
 }
 // Track seasons. The creator turns them on (or off) from the next season, once every member's
 // game knows them. `old`: members on an older game, who need to reload first.
-export function oldMembers(rows) { return Object.entries(rows).filter(([, r]) => r && !r.left && (r.ver || 1) < 2).map(([u]) => u); }
-export function setTrack(T, on, g, { indoor = true } = {}) {
-  if (T.uid !== T.owner) return false;
-  const rows = rowsOf(T);
-  if (on && oldMembers(rows).length) return false;
-  const from = stepPos(T.def, g).season + 1;
-  if (on) T.def.tk = { from: T.def.tk && T.def.tk.from <= stepPos(T.def, g).season ? T.def.tk.from : from, indoor };
-  else if (T.def.tk) { if (T.def.tk.from <= stepPos(T.def, g).season) return false; delete T.def.tk; }
-  refreshRow(T);
+/** @param {Record<string, Row|null>} rows */
+export const oldMembers = (rows) => Object.entries(rows).filter(([, r]) => r && !r.left && r.ver < 2).map(([u]) => u);
+/** @param {TeamRec} tm @param {boolean} on @param {number} g @param {{indoor?:boolean}} [o] */
+export function setTrack(tm, on, g, { indoor = true } = {}) {
+  if (tm.uid !== tm.owner) return false;
+  if (on && oldMembers(rowsOf(tm)).length) return false;
+  const now = stepPos(tm.def, g).season, tk = tm.def.tk;
+  if (on) tm.def.tk = { from: tk && tk.from <= now ? tk.from : now + 1, indoor };
+  else if (tk) { if (tk.from <= now) return false; delete tm.def.tk; }
+  refreshRow(tm);
   return true;
 }
 // Where this member and the team are: the clock, the canonical sheets, the def.
-export function teamState(T, now = Date.now()) {
-  const def = defOf(T), rows = rowsOf(T), sheets = allSheets(rows);
-  if (T.c?.mp) T.c.mp.cal = calOf(def);
+/** @param {TeamRec} tm @param {number} [now] */
+export function teamState(tm, now = Date.now()) {
+  const def = defOf(tm), rows = rowsOf(tm), sheets = allSheets(rows);
+  const mp = linkOf(tm.c);
+  if (mp) mp.cal = calOf(def);
   const clk = clock(def, rows, now, sheets);
   return { def, rows, sheets, clk };
-}
-
-// --- a live race: the inputs go from the host's game to the others' ------------------------------------
-// The host sends the race's inputs (not the field: each game builds that itself) in pieces on the
-// race room's 'field' topic. Guests check them as they would a sheet.
-export function cleanInputs(x) {
-  if (!x || typeof x !== 'object' || (x.v !== 1 && x.v !== 2) || !DIVS.includes(x.div)) return null;
-  const ev = x.v === 2 ? cleanEvKey(x.ev) : null;
-  if (x.v === 2 && (ev == null || CR.isRelayKey(ev))) return null; // relays aren't raced live
-  const g = int(x.g, 0, 5000, -1); if (g < 0) return null;
-  const ents = {};
-  for (const [u, e] of Object.entries(x.ents && typeof x.ents === 'object' ? x.ents : {}).slice(0, MAX_MEMBERS * 2)) { const c = okUid(u) && cleanEntry(e); if (c && c.sex === DIVISIONS[x.div].sex) ents[u] = c; }
-  const players = (Array.isArray(x.players) ? x.players : []).filter((u) => okUid(u) && ents[u] && !ents[u].out).slice(0, MAX_MEMBERS);
-  return { v: x.v, g, div: x.div, ...(ev != null ? { ev } : {}), seed: int(x.seed, 0, 2 ** 32 - 1, 1), ents, players, live: !!x.live, at: num(x.at, 0, 1e14, 0), by: okUid(x.by) ? x.by : '' };
-}
-const CHUNK = 12000;
-export function sendChunks(S, topic, obj) {
-  const s = JSON.stringify(obj), n = Math.ceil(s.length / CHUNK), id = (Math.random() * 1e9) | 0;
-  for (let i = 0; i < n; i++) S.send(topic, { id, i, n, d: s.slice(i * CHUNK, (i + 1) * CHUNK) });
-}
-// fn(object) once every piece of one message from the host has arrived
-export function hearChunks(S, topic, fn) {
-  const parts = new Map();
-  S.hear(topic, (m) => {
-    if (m.from !== S.hostPid || !Number.isInteger(m.id) || !Number.isInteger(m.i) || !Number.isInteger(m.n) || m.n > 64 || m.i < 0 || m.i >= m.n || typeof m.d !== 'string' || m.d.length > CHUNK) return;
-    const p = parts.get(m.id) || { n: m.n, got: new Array(m.n) };
-    if (p.n !== m.n) return;
-    parts.set(m.id, p); p.got[m.i] = m.d;
-    if (p.got.filter((x) => x != null).length === p.n) { parts.delete(m.id); try { fn(JSON.parse(p.got.join(''))); } catch { /* a bad message */ } }
-  });
 }

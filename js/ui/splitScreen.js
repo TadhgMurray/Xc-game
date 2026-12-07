@@ -11,10 +11,15 @@
 // be, so two views together draw about as many as one full screen; the other styles draw at a
 // share of the device's resolution (RES).
 
-import { $, $$, esc, store, ordinal, fmtTime } from '../util.js';
+import { esc, store, ordinal, fmtTime } from '../util.js';
+import { $, $opt, $canvas } from './screenTypes.js';
 import { Scene } from '../render/scene.js';
 import { drawMap } from '../render/overview.js';
 import { shortName } from '../sim/athlete.js';
+
+/** @typedef {import('./screenTypes.js').Race} Race */
+/** @typedef {import('./screenTypes.js').Runner} Runner */
+/** @typedef {import('./raceScreen.js').ViewKind} View */
 
 // By the number of views (Scene opts): the share of the device's resolution drawn at (res, not
 // the pixel style); how far ahead the behind view draws the course (reach, metres: a quarter
@@ -22,101 +27,131 @@ import { shortName } from '../sim/athlete.js';
 // a view takes); and how much closer the side view is (near: fewer metres of course to draw,
 // and bigger runners in a small view).
 const RES = [1, 1, 0.85, 0.75, 0.75], REACH = [0, 0, 0, 230, 230], NEAR = [0, 0, 0, 1.3, 1.3];
-const LABEL = { chase: 'Behind', side: 'Side' };
 
 // The screens split screen is the first choice on: a laptop, a TV, a tablet held sideways.
 // On a phone, even held sideways, the shared view is.
+/** @param {number} w @param {number} h */
 export const splitFits = (w, h) => w >= 900 && h >= 480;
 
-// Columns and rows for n views in a w x h area: two side by side or one above the other,
-// whichever makes views nearer the shape of a TV picture; three or four in quarters.
+/**
+ * Columns and rows for n views in a w x h area: two side by side or one above the other,
+ * whichever makes views nearer the shape of a TV picture; three or four in quarters.
+ * @param {number} n @param {number} w @param {number} h
+ */
 export function splitGrid(n, w, h) {
   if (n > 2) return { cols: 2, rows: 2 };
+  /** @param {number} a */
   const off = (a) => Math.abs(Math.log(Math.max(1e-3, a) / 1.5));
   return off(w / 2 / h) <= off(w / (h / 2)) ? { cols: 2, rows: 1 } : { cols: 1, rows: 2 };
 }
 
-// Who a player's view follows: them, and once they've been home a few seconds, whichever of the
-// others still running is furthest on, so they can watch a friend come in
+/**
+ * Who a player's view follows: them, and once they've been home a few seconds, whichever of the
+ * others still running is furthest on, so they can watch a friend come in.
+ * @param {{ t: number }} race @param {Runner[]} locals @param {Runner} P
+ */
 export function viewTarget(race, locals, P) {
-  if (!P.done || race.t - P.time < 4) return P;
+  if (!P.done || race.t - (P.time ?? 0) < 4) return P;
   const run = locals.filter((q) => !q.done);
   return run.length ? run.reduce((a, b) => (b.s > a.s ? b : a)) : P;
 }
 
-// api: what runRace hands the hooks (race, root, scene); panel(P, i): a player's console panel
-// (multi.js); touch: the panels are on the sides of the screen, so a view only has a name bar
-export function splitScreen(api, locals, { panel, touch = false }) {
-  const { race, root, scene: main } = api, n = locals.length;
-  const nameOf = (r) => r.pname || shortName(r.ath);
-  const shared = { tick: 0 };
-  const picks = store.get('harrier.splitViews') || [];
-  const box = document.createElement('div');
+/** @param {Runner} r */
+const nameOf = (r) => r.pname ?? shortName(r.ath);
+
+/** the 4th quarter with three players: the course map and the standings @param {HTMLElement} cell @param {Race} race */
+function info(cell, race) {
+  const cv = $canvas('.sv-map', cell);
+  if (cv.clientWidth > 20 && cv.clientHeight > 20) drawMap(cv, race.course, { race });
+  /** @type {Runner[]} */
+  const list = race.standings();
+  const W0 = race.finishers.length ? race.results()[0].r : null;
+  /** @param {Runner} r @param {number} i */
+  const row = (r, i) => {
+    let g = i === 0 ? fmtTime(race.t, 0) : '+' + race.gapAt(r).toFixed(1);
+    if (r.done) g = i === 0 ? fmtTime(r.time) : '+' + fmtTime((r.time ?? 0) - (W0?.time ?? 0));
+    const me = r.isPlayer;
+    return `<div class="brow ${me ? 'me' : ''}" style="${me ? `--tag:${r.tag}` : ''}"><span class="p">${i + 1}</span><span class="sw" style="background:${me ? r.tag : r.team?.colors[0] ?? '#888'}"></span><span class="nm">${esc(me ? nameOf(r) : shortName(r.ath))}<small>${esc(r.team?.short ?? '')}</small></span><span class="g">${g}</span></div>`;
+  };
+  $('.sv-rows', cell).innerHTML = list.map((r, i) => (i < 5 || r.isPlayer ? row(r, i) : '')).join('');
+}
+
+/** the views, each with its player's panel @param {Runner[]} locals @param {(P: Runner, i: number) => string} panel @param {boolean} touch */
+function splitBox(locals, panel, touch) {
+  const box = document.createElement('div'), n = locals.length;
   box.className = `split n${n}`;
   box.innerHTML = locals.map((P, i) => `<div class="sv" data-pi="${i}" style="--tag:${P.tag}"><canvas class="sv-cv"></canvas>
       <div class="sv-foot">${touch ? `<div class="sv-who"><b class="mp-tag">P${i + 1}</b><span class="sv-place num"></span></div>` : panel(P, i)}
       <button class="cbtn sv-view" data-sview="${i}" title="This view: from behind or from the side"></button></div></div>`).join('')
     + (n === 3 ? '<div class="sv sv-info"><canvas class="sv-map"></canvas><div class="sv-rows"></div></div>' : '');
+  return box;
+}
+
+/** the grid for the space there is, under the top bar @param {HTMLElement} box @param {HTMLElement} root @param {string} th @param {number} n */
+function gridOn(box, root, th, n) {
+  if (box.style.top !== th) { box.style.top = th; root.style.setProperty('--split-top', th); }
+  const g = splitGrid(n, box.clientWidth || window.innerWidth, box.clientHeight || window.innerHeight);
+  box.classList.toggle('c2', g.cols === 2); box.classList.toggle('r2', g.rows === 2);
+}
+
+/**
+ * @param {{ race: Race, root: HTMLElement, scene: Scene }} api
+
+ what runRace hands the hooks
+ * @param {Runner[]} locals the players on this screen
+ * @param {{ panel: (P: Runner, i: number) => string, touch?: boolean }} o panel: a player's console panel (multi.js);
+ *   touch: the panels are on the sides of the screen, so a view only has a name bar
+ */
+export function splitScreen({ race, root, scene: main }, locals, { panel, touch = false }) {
+  const n = locals.length;
+  const shared = { tick: 0 };
+  /** @type {unknown[]} */
+  const picks = store.get('harrier.splitViews') ?? [];
+  const box = splitBox(locals, panel, touch);
   root.insertBefore(box, $('.hud', root));
   root.classList.add('mp-split');
-  $('#board', root)?.classList.add('hidden-sm'); // over a view: the Board button brings it up
+  $opt('#board', root)?.classList.add('hidden-sm'); // over a view: the Board button brings it up
   // the clock and the race's name are a bar across the top; with keys and a mouse the console
   // goes, and its speed buttons join the bar (on a touch screen the console stays between the
   // players' buttons, as it is with the shared view)
-  const top = $('.hud-top', root), speed = $('#speed', root), speedHome = speed?.parentElement;
+  const top = $('.hud-top', root), speed = $opt('#speed', root), speedHome = speed?.parentElement;
   if (!touch && speed) top.insertBefore(speed, $('#h-board', root));
   const artW = () => root.clientWidth || window.innerWidth;
+  const grid = () => gridOn(box, root, top.offsetHeight + 'px', n);
+  grid(); // before the views are made: they take their size from their cell
+  const opts = { shared, artW, res: RES[n], reach: REACH[n] || undefined, near: NEAR[n] || undefined };
   const views = locals.map((P, i) => {
-    const cell = $(`.sv[data-pi="${i}"]`, box);
-    return { P, i, cell, foot: $('.sv-foot', cell), btn: $('.sv-view', cell), sc: null };
+    const cell = $(`.sv[data-pi="${i}"]`, box), pick = picks[i];
+    /** @type {Scene & { hideBottom?: number }} */
+    const sc = new Scene($canvas('canvas', cell), opts);
+    sc.setRace(race);
+    sc.view = pick === 'side' || pick === 'chase' ? pick : main.view;
+    sc.follow = P; sc.zoom = sc.zoomTarget = main.zoomTarget;
+    return { P, cell, foot: $('.sv-foot', cell), btn: $('.sv-view', cell), sc };
   });
-  let t = 0, on = true;
-
-  // the grid for the space there is, then each view's size and what its panel covers
-  function layout() {
-    const th = top.offsetHeight + 'px';
-    if (box.style.top !== th) { box.style.top = th; root.style.setProperty('--split-top', th); }
-    const g = splitGrid(n, box.clientWidth || window.innerWidth, box.clientHeight || window.innerHeight);
-    box.classList.toggle('c2', g.cols === 2); box.classList.toggle('r2', g.rows === 2);
+  const infoCell = $opt('.sv-info', box);
+  let t = 0;
+  // the grid again, then each view's size and what its panel covers
+  const layout = () => {
+    grid();
     for (const v of views) {
-      if (!v.sc) {
-        v.sc = new Scene($('canvas', v.cell), { shared, artW, res: RES[n], reach: REACH[n] || undefined, near: NEAR[n] || undefined });
-        v.sc.setRace(race);
-        v.sc.view = picks[v.i] === 'side' || picks[v.i] === 'chase' ? picks[v.i] : main.view;
-        v.sc.follow = v.P;
-        v.sc.zoom = v.sc.zoomTarget = main.zoomTarget;
-      } else v.sc.resize();
+      v.sc.resize();
       const fh = touch ? 0 : v.foot.offsetHeight; // (on a touch screen it's a small tag in the corner)
       v.sc.insetBottom = fh; v.sc.hideBottom = fh; // the panel is opaque: no need to draw under it
     }
-  }
+  };
   layout();
-  const label = () => { for (const v of views) { const k = LABEL[v.sc.view] || 'Behind'; if (v.btn.textContent !== k) v.btn.textContent = k; } };
-  label();
-  const remember = () => store.set('harrier.splitViews', views.map((v) => v.sc.view));
-  const setView = (v, view) => { v.sc.view = view; }; // what a view needs is made when it's first drawn
 
-  // the 4th quarter with three players: the course map and the standings
-  function info() {
-    const cell = $('.sv-info', box); if (!cell) return;
-    const cv = $('.sv-map', cell);
-    if (cv.clientWidth > 20 && cv.clientHeight > 20) drawMap(cv, race.course, { race });
-    const list = race.standings(), W0 = race.finishers.length ? race.results()[0].r : null, rows = [];
-    const row = (r, i) => {
-      const g = r.done ? (i === 0 ? fmtTime(r.time) : '+' + fmtTime(r.time - W0.time)) : i === 0 ? fmtTime(race.t, 0) : '+' + race.gapAt(r).toFixed(1);
-      rows.push(`<div class="brow ${r.isPlayer ? 'me' : ''}" style="${r.isPlayer ? `--tag:${r.tag}` : ''}"><span class="p">${i + 1}</span><span class="sw" style="background:${r.isPlayer ? r.tag : r.team?.colors[0] || '#888'}"></span><span class="nm">${esc(r.isPlayer ? nameOf(r) : shortName(r.ath))}<small>${esc(r.team?.short || '')}</small></span><span class="g">${g}</span></div>`);
-    };
-    const top = Math.min(5, list.length);
-    for (let i = 0; i < top; i++) row(list[i], i);
-    list.forEach((r, i) => { if (i >= top && r.isPlayer) row(r, i); });
-    $('.sv-rows', cell).innerHTML = rows.join('');
-  }
+  const label = () => views.forEach((v) => { const k = v.sc.view === 'side' ? 'Side' : 'Behind'; if (v.btn.textContent !== k) v.btn.textContent = k; });
+  label();
+
+  // what a view needs is made when it's first drawn
+  const remember = () => { store.set('harrier.splitViews', views.map((v) => v.sc.view)); label(); };
 
   return {
-    views,
-    // the race, a view at a time; with the split gone (watching the rest), the one picture
+    // the race, a view at a time
+    /** @param {number} dt */
     draw(dt) {
-      if (!on) return main.frame(dt);
       shared.tick++;
       for (const v of views) {
         const sc = v.sc;
@@ -127,37 +162,34 @@ export function splitScreen(api, locals, { panel, touch = false }) {
       }
     },
     // the first frame's pictures, a piece a call, view by view
-    warmUp() {
-      if (!on) return main.warmUp();
-      for (const v of views) if (!v.sc.warmUp()) return false;
-      return true;
-    },
+    warmUp: () => views.every((v) => v.sc.warmUp()),
+    /** @param {number} dt */
     hud(dt) {
-      if (!on) return;
       t -= dt;
       if (t > 0) return;
       t = 0.25;
       layout(); // a panel that grew, a turned tablet
       label();
-      if (touch) for (const v of views) { const e = $('.sv-place', v.cell), P = v.P, s = ordinal(P.done ? P.place : P.curPlace); if (e.textContent !== s) e.textContent = s; }
       for (const v of views) {
-        const f = v.sc.follow, away = f && f !== v.P;
+        const P = v.P, e = $('.sv-place', v.cell), s = ordinal(P.done ? P.place : P.curPlace);
+        if (touch && e.textContent !== s) e.textContent = s;
+        const f = v.sc.follow, away = f && f !== P;
         v.cell.classList.toggle('watching', !!away);
         v.cell.dataset.watch = away ? `Watching ${nameOf(f)}` : '';
       }
-      info();
+      if (infoCell) info(infoCell, race);
     },
+    /** @param {number} i */
     toggle(i) {
-      const v = views[i]; if (!v) return;
-      setView(v, v.sc.view === 'chase' ? 'side' : 'chase');
-      remember(); label();
+      const sc = views.at(i)?.sc; if (!sc) return;
+      sc.view = sc.view === 'chase' ? 'side' : 'chase';
+      remember();
     },
     // V (or the camera button): every view
-    setAll(view) { if (!on) return; for (const v of views) setView(v, view); remember(); label(); },
-    resize() { if (on) layout(); },
+    /** @param {View} view */
+    setAll(view) { for (const v of views) v.sc.view = view; remember(); },
+    resize: layout,
     remove() {
-      if (!on) return;
-      on = false;
       box.remove();
       if (speed && speedHome && speed.parentElement !== speedHome) speedHome.appendChild(speed);
       root.classList.remove('mp-split');

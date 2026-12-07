@@ -1,99 +1,158 @@
 // Course map and elevation profile, for the race HUD and the course atlas.
 
 import { clamp, mix } from '../util.js';
-import { TERRAIN } from '../data/courses.js';
 import { ovalOf, mapOval, ovalPoint, trackWidth, ovalSections } from '../data/oval.js';
+
+/** @typedef {number[]} Pt  [x, y] */
+/** @typedef {{ pts: Pt[], cum: number[], len: number }} Path */
+/** @typedef {{ n: number, x0: number, y0: number, x1: number, y1: number, z: number[] }} Grid */
+/** @typedef {{ at?: number[], dir: number, dist: number, name?: string, kind: string }} Mark */
+/**
+ * @typedef {object} MapCourse
+ * @property {string} id
+ * @property {number} lap
+ * @property {number[][]} map  points in map units (0-100)
+ * @property {number[][]} elev  [lap metres, height] keypoints
+ * @property {Array<[number, number, string, string, number]>} s  sections: start, end, name, terrain, width
+ * @property {boolean} [track]
+ * @property {{ type: string, at: number, len?: number }[]} [features]
+ * @property {Mark[]} [landmarks]
+ * @property {Grid} [grid]
+ * @property {number[][]} [stands]  [p0, p1, depth, height] in lap metres
+ * @property {{ grass?: string }} [theme]
+ * @property {string} [surface]
+ * @property {import('../sim/types.js').Course['oval']} [oval]
+ */
+/** @typedef {import('../sim/race.js').Race} Race */
+/** @typedef {Race['runners'][number]} Runner */
+/**
+ * @typedef {object} MapOpts
+ * @property {Race} [race]  draws the minimap with the field on it
+ * @property {boolean} [labels]  the atlas: section names, landmarks, km markers
+ * @property {unknown} [highlightTeam]
+ * @property {string} [labelHalo]
+ * @property {string} [labelInk]
+ * @property {string} [casing]  accepted, not used
+ * @property {boolean} [thick]  accepted, not used
+ */
+/** @typedef {{ P: (p: Pt) => Pt, at?: (pos: number, lane?: number) => Pt }} Placer */
+/** @typedef {CanvasRenderingContext2D} Ctx */
 
 const TAU = Math.PI * 2;
 
+/** size the backing store to the canvas box (at most 2x) @param {HTMLCanvasElement} cv */
 export function setupCanvas(cv) {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const W = cv.clientWidth, H = cv.clientHeight;
-  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-  const ctx = cv.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight;
+  const w = Math.round(W * dpr), h = Math.round(H * dpr);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const ctx = /** @type {Ctx} */ (cv.getContext('2d'));
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   return { ctx, W, H };
 }
 
+/** a Catmull-Rom curve through the points, with its running length @param {Pt[]} pts @param {number} [seg] */
 export function smoothPath(pts, seg = 10) {
-  const out = [];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
-    for (let k = 0; k < seg; k++) {
-      const t = k / seg, t2 = t * t, t3 = t2 * t;
-      out.push([0, 1].map((d) => 0.5 * (2 * p1[d] + (-p0[d] + p2[d]) * t + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2 + (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * t3)));
-    }
+  /** @type {Pt[]} */ const out = [];
+  const n = pts.length;
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n - 1, i + 2)];
+    /** @param {number} d @param {number} t */
+    const c = (d, t) => 0.5 * (2 * p1[d] + (-p0[d] + p2[d]) * t + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * (t * t)
+      + (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * (t * t * t));
+    for (let k = 0; k < seg; k++) out.push([c(0, k / seg), c(1, k / seg)]);
   }
-  out.push(pts[pts.length - 1]);
+  out.push(pts[n - 1]);
   const cum = [0];
-  for (let i = 1; i < out.length; i++) cum.push(cum[i - 1] + Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1]));
+  for (let i = 1; i < out.length; i++) cum.push(cum[i - 1] + Math.hypot(out[i][0] - out[i - 1][0],
+    out[i][1] - out[i - 1][1]));
   return { pts: out, cum, len: cum[cum.length - 1] };
 }
 
+/** the point a fraction of the way along a path @param {Path} path @param {number} frac @returns {Pt} */
 export function pointAt(path, frac) {
-  const d = clamp(frac, 0, 1) * path.len;
-  let lo = 0, hi = path.cum.length - 1;
-  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (path.cum[m] < d) lo = m; else hi = m; }
-  const t = (d - path.cum[lo]) / ((path.cum[hi] - path.cum[lo]) || 1);
-  return [path.pts[lo][0] + (path.pts[hi][0] - path.pts[lo][0]) * t, path.pts[lo][1] + (path.pts[hi][1] - path.pts[lo][1]) * t];
+  const d = clamp(frac, 0, 1) * path.len, { cum, pts } = path;
+  let lo = 0, hi = cum.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] < d) lo = m; else hi = m; }
+  const t = (d - cum[lo]) / ((cum[hi] - cum[lo]) || 1);
+  return [pts[lo][0] + (pts[hi][0] - pts[lo][0]) * t, pts[lo][1] + (pts[hi][1] - pts[lo][1]) * t];
 }
 
+/** @type {WeakMap<object, Path>} */
 const pathCache = new WeakMap();
+/** the course line, smoothed (cached) @param {{ map: number[][] }} course */
 export function coursePath(course) {
-  if (!pathCache.has(course)) pathCache.set(course, smoothPath(course.map));
-  return pathCache.get(course);
+  let p = pathCache.get(course);
+  if (!p) pathCache.set(course, (p = smoothPath(course.map)));
+  return p;
 }
 
-const SURF = { grass: '#6f9a45', dirt: '#b38a5c', woods: '#556b3a', mud: '#5b4330', paved: '#8a8a8a', gravel: '#a39a8a', sand: '#d8c39a' };
+/** @type {Record<string, string | undefined>} */
+const SURF = { grass: '#6f9a45', dirt: '#b38a5c', woods: '#556b3a', mud: '#5b4330', paved: '#8a8a8a', gravel: '#a39a8a',
+  sand: '#d8c39a' };
 
-// elevation at a lap distance, from the course's keypoints
-function elevAt(course, s) {
-  const e = course.elev;
-  for (let k = 0; k < e.length - 1; k++) if (s >= e[k][0] && s <= e[k + 1][0]) { const t = (s - e[k][0]) / ((e[k + 1][0] - e[k][0]) || 1); const u = t * t * (3 - 2 * t); return e[k][1] + (e[k + 1][1] - e[k][1]) * (t * 0.35 + u * 0.65); }
-  return e[e.length - 1][1];
+/** height at s from [s, m] keypoints, eased between them @param {number[][]} e @param {number} s */
+function elevAt(e, s) {
+  const k = e.findIndex((p, i) => i < e.length - 1 && s >= p[0] && s <= e[i + 1][0]);
+  if (k < 0) return e[e.length - 1][1];
+  const t = (s - e[k][0]) / ((e[k + 1][0] - e[k][0]) || 1), u = t * t * (3 - 2 * t);
+  return e[k][1] + (e[k + 1][1] - e[k][1]) * (t * 0.35 + u * 0.65);
 }
-const terrAt = (course, s) => (course.s.find((x) => s >= x[0] && s < x[1]) || course.s[course.s.length - 1])[3];
 
-// A height field over the map for contours and hill shading. Where a course carries a
-// real elevation grid (course.grid: { n, x0, y0, x1, y1, z: [...] } in map units) that is
-// used; otherwise heights spread out from the course line itself (inverse distance).
-// The field covers whatever part of the map the canvas shows (dom: [x0, y0, x1, y1] in map
-// units), so wide thumbnails get terrain right to their edges rather than a square of it.
+/** bilinear sample of a w x h grid @param {ArrayLike<number>} z @param {number} w @param {number} h @param {number} u
+ * @param {number} v */
+function bilerp(z, w, h, u, v) {
+  u = clamp(u, 0, w - 1.001); v = clamp(v, 0, h - 1.001);
+  const iu = Math.floor(u), iv = Math.floor(v), fu = u - iu, fv = v - iv;
+  /** @param {number} a @param {number} b */
+  const Z = (a, b) => z[b * w + a];
+  return (Z(iu, iv) * (1 - fu) + Z(iu + 1, iv) * fu) * (1 - fv) + (Z(iu, iv + 1) * (1 - fu) + Z(iu + 1,
+    iv + 1) * fu) * fv;
+}
+
+/** a course's real elevation grid as a height function @param {Grid} g */
+const gridHeight = (g) => /** @param {number} x @param {number} y */ (x, y) =>
+  bilerp(g.z, g.n, g.n, ((x - g.x0) / (g.x1 - g.x0)) * (g.n - 1), ((y - g.y0) / (g.y1 - g.y0)) * (g.n - 1));
+
+/** heights spread out from the course line (inverse distance) @param {MapCourse} course */
+function spreadHeight(course) {
+  const path = coursePath(course), /** @type {number[][]} */ smp = [];
+  for (let k = 0; k < 160; k++) { const f = k / 160, [x, y] = pointAt(path, f); smp.push([x, y, elevAt(course.elev,
+    f * course.lap)]); }
+  const lo = Math.min(...smp.map((q) => q[2]));
+  return /** @param {number} x @param {number} y */ (x, y) => {
+    let ws = 0, zs = 0, dmin = Infinity;
+    for (const q of smp) { const d2 = (q[0] - x) ** 2 + (q[1] - y) ** 2 + 4, w = 1 / (d2 * d2); ws += w;
+      zs += w * q[2]; dmin = Math.min(dmin, d2); }
+    // far from the course, settle towards the lowest ground rather than inventing hills
+    const far = clamp((Math.sqrt(dmin) - 10) / 30, 0, 1);
+    return (zs / ws) * (1 - far * 0.6) + lo * far * 0.6;
+  };
+}
+
+/** @typedef {{ z: Float32Array, lo: number, hi: number, x0: number, x1: number, y0: number, y1: number, GX: number, GY:
+ * number }} Field */
+// A height field over the part of the map the canvas shows (dom: [x0, y0, x1, y1] in map units), for
+// contours and hill shading: from the course's real elevation grid where it has one (course.grid,
+// in map units), else spread out from the course line, so wide thumbnails get terrain to their edges.
+/** @type {WeakMap<object, Map<string, Field>>} */
 const fieldCache = new WeakMap();
-function heightField(course, dom = [-8, -8, 108, 108]) {
-  const [x0, y0, x1, y1] = [Math.floor(dom[0]), Math.floor(dom[1]), Math.ceil(dom[2]), Math.ceil(dom[3])], key = `${x0},${y0},${x1},${y1}`;
-  let per = fieldCache.get(course); if (!per) fieldCache.set(course, (per = new Map()));
-  if (per.has(key)) return per.get(key);
-  const path = coursePath(course);
-  const GX = clamp(Math.round((56 * (x1 - x0)) / 116), 24, 160), GY = clamp(Math.round((56 * (y1 - y0)) / 116), 24, 160);
-  const z = new Float32Array(GX * GY);
-  const g = course.grid;
-  if (g && g.z && g.n) {
-    for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
-      const x = x0 + ((x1 - x0) * i) / (GX - 1), y = y0 + ((y1 - y0) * j) / (GY - 1);
-      const u = clamp(((x - g.x0) / (g.x1 - g.x0)) * (g.n - 1), 0, g.n - 1.001), v = clamp(((y - g.y0) / (g.y1 - g.y0)) * (g.n - 1), 0, g.n - 1.001);
-      const iu = Math.floor(u), iv = Math.floor(v), fu = u - iu, fv = v - iv, Z = (a, b) => g.z[b * g.n + a];
-      z[j * GX + i] = (Z(iu, iv) * (1 - fu) + Z(iu + 1, iv) * fu) * (1 - fv) + (Z(iu, iv + 1) * (1 - fu) + Z(iu + 1, iv + 1) * fu) * fv;
-    }
-  } else {
-    const smp = [];
-    for (let k = 0; k < 160; k++) { const f = k / 160, [x, y] = pointAt(path, f); smp.push([x, y, elevAt(course, f * course.lap)]); }
-    let lo = Infinity; for (const q of smp) lo = Math.min(lo, q[2]);
-    for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
-      const x = x0 + ((x1 - x0) * i) / (GX - 1), y = y0 + ((y1 - y0) * j) / (GY - 1);
-      let ws = 0, zs = 0, dmin = Infinity;
-      for (const q of smp) { const d2 = (q[0] - x) ** 2 + (q[1] - y) ** 2 + 4; const w = 1 / (d2 * d2); ws += w; zs += w * q[2]; dmin = Math.min(dmin, d2); }
-      // far from the course, settle towards the lowest ground rather than inventing hills
-      const far = clamp((Math.sqrt(dmin) - 10) / 30, 0, 1);
-      z[j * GX + i] = (zs / ws) * (1 - far * 0.6) + lo * far * 0.6;
-    }
-  }
+/** @param {MapCourse} course @param {number[]} dom */
+function heightField(course, dom) {
+  const x0 = Math.floor(dom[0]), y0 = Math.floor(dom[1]), x1 = Math.ceil(dom[2]), y1 = Math.ceil(dom[3]);
+  const key = `${x0},${y0},${x1},${y1}`;
+  let per = fieldCache.get(course);
+  if (!per) fieldCache.set(course, (per = new Map()));
+  const hit = per.get(key);
+  if (hit) return hit;
+  const GX = clamp(Math.round((56 * (x1 - x0)) / 116), 24, 160), GY = clamp(Math.round((56 * (y1 - y0)) / 116), 24,
+    160);
+  const height = course.grid ? gridHeight(course.grid) : spreadHeight(course), z = new Float32Array(GX * GY);
   // the lowest and highest ground near the course (not the far corners of a wide canvas)
   let lo = Infinity, hi = -Infinity;
   for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
-    const x = x0 + ((x1 - x0) * i) / (GX - 1), y = y0 + ((y1 - y0) * j) / (GY - 1);
-    if (x < -8 || x > 108 || y < -8 || y > 108) continue;
-    lo = Math.min(lo, z[j * GX + i]); hi = Math.max(hi, z[j * GX + i]);
+    const x = x0 + ((x1 - x0) * i) / (GX - 1), y = y0 + ((y1 - y0) * j) / (GY - 1), o = j * GX + i;
+    z[o] = height(x, y);
+    if (x >= -8 && x <= 108 && y >= -8 && y <= 108) { lo = Math.min(lo, z[o]); hi = Math.max(hi, z[o]); }
   }
   if (!(hi >= lo)) for (const v of z) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
   const out = { z, lo, hi, x0, x1, y0, y1, GX, GY };
@@ -101,310 +160,470 @@ function heightField(course, dom = [-8, -8, 108, 108]) {
   return out;
 }
 
-// marching squares: line segments where the field crosses level c
+const EDGES = [[0, 1], [1, 2], [3, 2], [0, 3]];
+/** marching squares: segments where the field crosses level c @param {Field} F @param {number} c @param {(a: Pt, b: Pt)
+ * => void} emit */
 function contour(F, c, emit) {
   const { z, GX, GY } = F;
   for (let j = 0; j < GY - 1; j++) for (let i = 0; i < GX - 1; i++) {
-    const a = z[j * GX + i], b = z[j * GX + i + 1], d = z[(j + 1) * GX + i], e = z[(j + 1) * GX + i + 1];
-    const pts = [];
-    const edge = (p, q, x0, y0, x1, y1) => { if ((p < c) !== (q < c)) { const t = (c - p) / (q - p); pts.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]); } };
-    edge(a, b, i, j, i + 1, j); edge(b, e, i + 1, j, i + 1, j + 1); edge(d, e, i, j + 1, i + 1, j + 1); edge(a, d, i, j, i, j + 1);
+    const v = [z[j * GX + i], z[j * GX + i + 1], z[(j + 1) * GX + i + 1], z[(j + 1) * GX + i]];
+    const at = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], pts = [];
+    for (const [p, q] of EDGES) {
+      if ((v[p] < c) === (v[q] < c)) continue;
+      const t = (c - v[p]) / (v[q] - v[p]);
+      pts.push([at[p][0] + (at[q][0] - at[p][0]) * t, at[p][1] + (at[q][1] - at[p][1]) * t]);
+    }
     if (pts.length >= 2) emit(pts[0], pts[1]);
     if (pts.length === 4) emit(pts[2], pts[3]);
   }
 }
+
+/** begin a path through points 0..n @param {Ctx} ctx @param {number} n @param {(i: number) => Pt} f */
+function trace(ctx, n, f) {
+  ctx.beginPath();
+  for (let i = 0; i <= n; i++) { const [x, y] = f(i); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+}
+/** a filled-and-edged circle @param {Ctx} ctx @param {number} x @param {number} y @param {number} r */
+function dot(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); }
 
 const OPEN = '#f2e7a6', FOREST = '#cfe3b4', THICK = '#9fc98a', WATER = '#8fc6e6', MAG = '#c2186b';
 
 // --- the stadium, for track venues ---------------------------------------------------
 // The oval in map units (course.map): straights 48.08 long, bends of radius 20.96 about
 // (25.96, 50) and (74.04, 50), so 1 m = 0.5697 units. Lap position 0 is the finish line at
-// the end of the home straight (bottom right); the race runs anticlockwise from there:
-// turn one, back straight (top), turn two, home straight. `off` is metres-in-map-units
-// outward from the measured line. Returns [x, y, nx, ny] with the outward normal.
-// A 200 m indoor oval is drawn the same way at its own scale (see data/oval.js).
+// the end of the home straight (bottom right); the race runs anticlockwise from there.
+// `off` is metres-in-map-units outward from the measured line. Returns [x, y, nx, ny].
 const OV = mapOval(ovalOf(null));
+/** @param {number} pos @param {number} [off] @param {ReturnType<typeof mapOval>} [ov] */
 export const ovalAt = (pos, off = 0, ov = OV) => ovalPoint(ov, pos, off);
 
-// A stadium from above: the oval in its surface colour with lane lines, the infield, and
-// the stands from course.stands ([p0, p1, depth, height] in lap metres). Framed on the oval,
-// with the stands running off the edges of a small canvas.
-function paintStadium(ctx, W, H, course, opts) {
-  const g = ovalOf(course), OV = mapOval(g), tw = trackWidth(g), L = g.lap;
-  const ovalAt = (pos, off) => ovalPoint(OV, pos, off);
-  const mini = !!opts.race, k = OV.k, inner = -0.3 * k, outer = inner + tw * k, apron = outer + 2.2 * k;
-  const m = mini ? 1.5 : 6;
-  const bx0 = OV.cx0 - OV.r - apron - m, bx1 = OV.cx1 + OV.r + apron + m, by0 = OV.cy - OV.r - apron - m, by1 = OV.cy + OV.r + apron + m;
-  const pad = mini ? 2 : 0, sc = Math.min((W - pad * 2) / (bx1 - bx0), (H - pad * 2) / (by1 - by0));
+// A stadium from above: the oval in its surface colour with lane lines, the infield, and the
+// stands, framed on the oval with the stands running off the edges of a small canvas.
+/** @param {Ctx} ctx @param {number} W @param {number} H @param {MapCourse} course @param {boolean} mini @returns
+ * {Placer} */
+function paintStadium(ctx, W, H, course, mini) {
+  const g = ovalOf(course), O = mapOval(g), tw = trackWidth(g), L = g.lap, k = O.k;
+  const inner = -0.3 * k, outer = inner + tw * k, apron = outer + 2.2 * k, m = mini ? 1.5 : 6, pad = mini ? 2 : 0;
+  const bx0 = O.cx0 - O.r - apron - m, bx1 = O.cx1 + O.r + apron + m, by0 = O.cy - O.r - apron - m,
+    by1 = O.cy + O.r + apron + m;
+  const sc = Math.min((W - pad * 2) / (bx1 - bx0), (H - pad * 2) / (by1 - by0));
   const ox = W / 2 - ((bx0 + bx1) / 2) * sc, oy = H / 2 - ((by0 + by1) / 2) * sc;
+  /** @param {Pt} p @returns {Pt} */
   const P = (p) => [ox + p[0] * sc, oy + p[1] * sc];
-  const ring = (off) => { ctx.beginPath(); for (let i = 0; i < 200; i++) { const [x, y] = P(ovalAt((i * L) / 200, off)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); };
-  const band = (p0, p1, o0, o1) => {
-    const n = Math.max(2, Math.ceil((p1 - p0) / 4)); ctx.beginPath();
-    for (let i = 0; i <= n; i++) { const [x, y] = P(ovalAt(p0 + ((p1 - p0) * i) / n, o0)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-    for (let i = n; i >= 0; i--) { const [x, y] = P(ovalAt(p0 + ((p1 - p0) * i) / n, o1)); ctx.lineTo(x, y); }
-    ctx.closePath();
-  };
-  const grass = course.theme?.grass || '#4f8a3c';
+  /** @param {number} pos @param {number} off */
+  const on = (pos, off) => P(ovalPoint(O, pos, off));
+  /** @param {number} off */
+  const ring = (off) => { trace(ctx, 199, (i) => on((i * L) / 200, off)); ctx.closePath(); };
+  const grass = course.theme?.grass ?? '#4f8a3c';
   if (!mini) { ctx.fillStyle = mix(grass, '#d9d6cb', 0.72); ctx.fillRect(0, 0, W, H); }
-  // stands: concrete tiers, darker the higher they rise, with a line per few rows and a roof edge
-  for (const [p0, p1, depth, height] of course.stands || []) {
-    const o0 = apron + 1.5 * k, o1 = o0 + depth * k;
-    band(p0, p1, o0, o1); ctx.fillStyle = mix('#8b9098', '#4d535c', clamp((height - 10) / 14, 0, 1)); ctx.fill();
-    if (!mini) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 0.8;
-      for (let d = 3; d < depth - 1; d += 3) { band(p0 + 0.01, p1 - 0.01, o0 + d * k, o0 + d * k); ctx.stroke(); }
-      ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1.2; band(p0, p1, o0, o1); ctx.stroke();
-    }
+  paintStands(ctx, course.stands ?? [], [on, apron + 1.5 * k, k], mini);
+  // apron, track, infield (mown in stripes on the big map)
+  if (!mini) {
+    ring(apron); ctx.fillStyle = '#e7e4da'; ctx.fill();
   }
-  // apron, track, infield
-  if (!mini) { ring(apron); ctx.fillStyle = '#e7e4da'; ctx.fill(); }
-  ring(outer); ctx.fillStyle = course.surface || '#a8452f'; ctx.fill();
+  ring(outer); ctx.fillStyle = course.surface ?? '#a8452f'; ctx.fill();
   ring(inner); ctx.fillStyle = grass; ctx.fill();
   if (!mini) {
     ctx.save(); ring(inner); ctx.clip(); ctx.fillStyle = 'rgba(255,255,255,0.07)';
-    for (let x = OV.cx0 - OV.r, i = 0; x < OV.cx1 + OV.r; x += 6, i++) if (i % 2) { const [a] = P([x, 0]); ctx.fillRect(a, 0, 6 * sc, H); }
+    for (let x = O.cx0 - O.r, i = 0; x < O.cx1 + O.r; x += 6, i++) if (i % 2) ctx.fillRect(P([x, 0])[0], 0, 6 * sc, H);
     ctx.restore();
   }
-  // lane lines: every lane when there is room, else just the edges
-  const laneW = g.laneW * k * sc;
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = mini ? 0.7 : 1;
-  ring(inner); ctx.stroke(); ring(outer); ctx.stroke();
-  if (laneW >= 1 && !mini) { ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = clamp(laneW * 0.35, 0.5, 0.8); for (let i = 1; i < g.lanes; i++) { ring(inner + i * g.laneW * k); ctx.stroke(); } }
-  // the finish line
-  const [fx0, fy0] = P(ovalAt(0, inner)), [fx1, fy1] = P(ovalAt(0, outer));
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = mini ? 1.4 : 2; ctx.beginPath(); ctx.moveTo(fx0, fy0); ctx.lineTo(fx1, fy1); ctx.stroke();
-  return { P, at: (pos, l = 0.6) => P(ovalAt(pos, inner + clamp(l, 0, tw) * k)) };
+  laneLines(ctx, ring, [inner, outer, g.laneW * k], [g.lanes, sc, mini ? 1 : 0]);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = mini ? 1.4 : 2; trace(ctx, 1, (i) => on(0, i ? outer : inner));
+    ctx.stroke();
+  return { P, at: (pos, l = 0.6) => on(pos, inner + clamp(l, 0, tw) * k) };
 }
 
-// The static part of a map: ground, vegetation, contours, the course and its symbols.
-function paintBase(ctx, W, H, course, opts) {
-  if (course.track) return paintStadium(ctx, W, H, course, opts);
-  const path = coursePath(course), full = !!opts.labels, mini = !!opts.race;
-  const pad = mini ? 6 : 10, sc = Math.min((W - pad * 2) / 100, (H - pad * 2) / 100);
-  const ox = (W - sc * 100) / 2, oy = (H - sc * 100) / 2;
-  const P = (p) => [ox + p[0] * sc, oy + p[1] * sc];
-  const at = (s) => P(pointAt(path, (((s % course.lap) + course.lap) % course.lap) / course.lap));
-  const line = (s0, s1, n = 40) => { ctx.beginPath(); for (let k = 0; k <= n; k++) { const [x, y] = at(s0 + ((s1 - s0) * k) / n); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } };
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  if (!mini) {
-    // ground: runnable forest, with open land and thicker wood along the course
-    ctx.fillStyle = FOREST; ctx.fillRect(0, 0, W, H);
-    for (const x of course.s) {
-      const t = x[3], open = t === 'grass' || t === 'sand' || t === 'paved' || (t === 'mud' && x[4] > 6);
-      ctx.strokeStyle = open ? OPEN : t === 'woods' ? THICK : '#e4e7b0';
-      ctx.lineWidth = (open ? Math.max(14, x[4] * 0.9) : 9) * sc * (full ? 1 : 1.2);
-      line(x[0], x[1]); ctx.stroke();
-    }
-    for (const f of course.features || []) if (f.type === 'water') { const [x, y] = at(f.at + (f.len || 15) / 2); ctx.fillStyle = WATER; ctx.beginPath(); ctx.ellipse(x, y, 3.2 * sc, 2.2 * sc, 0, 0, TAU); ctx.fill(); }
-    // hill shading and contours
-    const F = heightField(course, [-ox / sc - 2, -oy / sc - 2, (W - ox) / sc + 2, (H - oy) / sc + 2]), range = F.hi - F.lo, { GX, GY } = F;
-    if (range > 2) {
-      const cw = F.x1 - F.x0, ch = F.y1 - F.y0, toX = (i) => ox + (F.x0 + (cw * i) / (GX - 1)) * sc, toY = (j) => oy + (F.y0 + (ch * j) / (GY - 1)) * sc;
-      // hill shading at twice the field's resolution (bilinear heights), light from the
-      // north-west; flat ground is left untouched and shadows stay light and warm
-      const K = 2, SX = (GX - 1) * K + 1, SY = (GY - 1) * K + 1;
-      const shade = document.createElement('canvas'); shade.width = SX; shade.height = SY;
-      const sx = shade.getContext('2d'), img = sx.createImageData(SX, SY);
-      const mpu = course.lap / coursePath(course).len, cx = (cw / (SX - 1)) * mpu, cy = (ch / (SY - 1)) * mpu, ex = clamp(40 / range, 3, 12);
-      const zb = (u, v) => {
-        u = clamp(u / K, 0, GX - 1.001); v = clamp(v / K, 0, GY - 1.001);
-        const iu = Math.floor(u), iv = Math.floor(v), fu = u - iu, fv = v - iv, Z = (a, b) => F.z[b * GX + a];
-        return (Z(iu, iv) * (1 - fu) + Z(iu + 1, iv) * fu) * (1 - fv) + (Z(iu, iv + 1) * (1 - fu) + Z(iu + 1, iv + 1) * fu) * fv;
-      };
-      for (let j = 0; j < SY; j++) for (let i = 0; i < SX; i++) {
-        const dx = ((zb(i + 1, j) - zb(i - 1, j)) / (2 * cx)) * ex, dy = ((zb(i, j + 1) - zb(i, j - 1)) / (2 * cy)) * ex;
-        const lit = clamp((dx * 0.7 + dy * 0.7 + 1) / Math.sqrt(dx * dx + dy * dy + 1) - 1, -0.45, 0.4);
-        const o = (j * SX + i) * 4;
-        if (lit > 0) { img.data[o] = 255; img.data[o + 1] = 252; img.data[o + 2] = 238; img.data[o + 3] = lit * (full ? 150 : 120); }
-        else { img.data[o] = 96; img.data[o + 1] = 92; img.data[o + 2] = 52; img.data[o + 3] = -lit * (full ? 95 : 75); }
-      }
-      sx.putImageData(img, 0, 0);
-      ctx.imageSmoothingEnabled = true; ctx.drawImage(shade, toX(0), toY(0), toX(GX - 1) - toX(0), toY(GY - 1) - toY(0));
-      const step = [1, 2, 2.5, 5, 10, 20, 25, 50].find((v) => range / v <= (full ? 9 : 6)) || 50;
-      for (let c = Math.ceil(F.lo / step) * step, n = 0; c <= F.hi; c += step, n++) {
-        const index = Math.round(c / step) % 5 === 0;
-        ctx.strokeStyle = 'rgba(176,104,48,' + (index ? 0.75 : 0.5) + ')'; ctx.lineWidth = (index ? 1.4 : 0.8) * (full ? 1 : 0.8);
-        ctx.beginPath();
-        contour(F, c, (a, b) => { ctx.moveTo(toX(a[0]), toY(a[1])); ctx.lineTo(toX(b[0]), toY(b[1])); });
-        ctx.stroke();
-      }
-    }
+// lane lines: every lane when there is room, else just the edges
+/** @param {Ctx} ctx @param {(off: number) => void} ring @param {number[]} offs inner, outer, lane width
+ *  @param {number[]} k lanes, pixels per map unit, 1 on the minimap */
+function laneLines(ctx, ring, [inner, outer, lw], [lanes, sc, mini]) {
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = mini ? 0.7 : 1;
+  ring(inner); ctx.stroke(); ring(outer); ctx.stroke();
+  if (lw * sc < 1 || mini) return;
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = clamp(lw * sc * 0.35, 0.5, 0.8);
+  for (let i = 1; i < lanes; i++) { ring(inner + i * lw); ctx.stroke(); }
+}
+
+// stands: concrete tiers, darker the higher they rise, with a line per few rows and a roof edge
+/** @param {Ctx} ctx @param {number[][]} stands @param {[(pos: number, off: number) => Pt, number, number]} frame
+ *  placer, first row's offset, map units a metre @param {boolean} mini */
+function paintStands(ctx, stands, [on, o0, k], mini) {
+  /** @param {number} p0 @param {number} p1 @param {number} a @param {number} b */
+  const band = (p0, p1, a, b) => {
+    const n = Math.max(2, Math.ceil((p1 - p0) / 4));
+    trace(ctx, 2 * n + 1, (i) => (i <= n ? on(p0 + ((p1 - p0) * i) / n, a) : on(p0 + ((p1 - p0) * (2 * n + 1 - i)) / n,
+      b)));
+    ctx.closePath();
+  };
+  for (const [p0, p1, depth, height] of stands) {
+    const o1 = o0 + depth * k;
+    band(p0, p1, o0, o1); ctx.fillStyle = mix('#8b9098', '#4d535c', clamp((height - 10) / 14, 0, 1)); ctx.fill();
+    if (mini) continue;
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 0.8;
+    for (let d = 3; d < depth - 1; d += 3) { band(p0 + 0.01, p1 - 0.01, o0 + d * k, o0 + d * k); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1.2; band(p0, p1, o0, o1); ctx.stroke();
   }
-  // the course: a magenta overprint, as on an orienteering map
-  const thick = full ? 3.2 : mini ? 2.6 : 2.4;
+}
+
+/**
+ * What the cross-country map painters share.
+ * @typedef {object} Sheet
+ * @property {Ctx} ctx
+ * @property {number} W
+ * @property {number} H
+ * @property {MapCourse} course
+ * @property {Path} path
+ * @property {number} sc  pixels per map unit
+ * @property {number} ox
+ * @property {number} oy
+ * @property {(p: Pt) => Pt} P
+ * @property {(s: number) => Pt} at  the point at a lap distance
+ * @property {(s0: number, s1: number, n?: number) => void} line  a path along the course
+ * @property {boolean} full  the atlas
+ * @property {boolean} mini  the race minimap
+ * @property {number} thick  the course line's width
+ * @property {number[][]} boxes  placed symbols and labels, for labels to keep clear of
+ */
+
+// ground: runnable forest, with open land and thicker wood along the course, and water
+/** @param {Sheet} m */
+function paintGround({ ctx, W, H, course, sc, at, line, full }) {
+  ctx.fillStyle = FOREST; ctx.fillRect(0, 0, W, H);
+  for (const x of course.s) {
+    const t = x[3], open = t === 'grass' || t === 'sand' || t === 'paved' || (t === 'mud' && x[4] > 6);
+    let col = t === 'woods' ? THICK : '#e4e7b0';
+    if (open) col = OPEN;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = (open ? Math.max(14, x[4] * 0.9) : 9) * sc * (full ? 1 : 1.2);
+    line(x[0], x[1]); ctx.stroke();
+  }
+  for (const f of course.features ?? []) {
+    if (f.type !== 'water') continue;
+    const [x, y] = at(f.at + (f.len ?? 15) / 2);
+    ctx.fillStyle = WATER; ctx.beginPath(); ctx.ellipse(x, y, 3.2 * sc, 2.2 * sc, 0, 0, TAU); ctx.fill();
+  }
+}
+
+// hill shading at twice the field's resolution, light from the north-west (flat ground untouched,
+// shadows light and warm), and contours with every fifth one an index line
+/** @param {Sheet} m */
+function paintHills({ ctx, W, H, course, path, sc, ox, oy, full }) {
+  const F = heightField(course, [-ox / sc - 2, -oy / sc - 2, (W - ox) / sc + 2, (H - oy) / sc + 2]),
+    range = F.hi - F.lo;
+  if (!(range > 2)) return;
+  const { GX, GY } = F, cw = F.x1 - F.x0, ch = F.y1 - F.y0;
+  /** @param {number} i */
+  const toX = (i) => ox + (F.x0 + (cw * i) / (GX - 1)) * sc;
+  /** @param {number} j */
+  const toY = (j) => oy + (F.y0 + (ch * j) / (GY - 1)) * sc;
+  const K = 2, SX = (GX - 1) * K + 1, SY = (GY - 1) * K + 1, shade = document.createElement('canvas');
+  shade.width = SX; shade.height = SY;
+  const sx = /** @type {Ctx} */ (shade.getContext('2d')), img = sx.createImageData(SX, SY), px = img.data;
+  const mpu = course.lap / path.len, cx = (cw / (SX - 1)) * mpu, cy = (ch / (SY - 1)) * mpu, ex = clamp(40 / range, 3,
+    12);
+  /** @param {number} u @param {number} v */
+  const zb = (u, v) => bilerp(F.z, GX, GY, u / K, v / K);
+  for (let j = 0; j < SY; j++) for (let i = 0; i < SX; i++) {
+    const dx = ((zb(i + 1, j) - zb(i - 1, j)) / (2 * cx)) * ex, dy = ((zb(i, j + 1) - zb(i, j - 1)) / (2 * cy)) * ex;
+    const lit = clamp((dx * 0.7 + dy * 0.7 + 1) / Math.sqrt(dx * dx + dy * dy + 1) - 1, -0.45, 0.4),
+      o = (j * SX + i) * 4;
+    px.set(lit > 0 ? [255, 252, 238, lit * (full ? 150 : 120)] : [96, 92, 52, -lit * (full ? 95 : 75)], o);
+  }
+  sx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(shade, toX(0), toY(0), toX(GX - 1) - toX(0), toY(GY - 1) - toY(0));
+  const step = [1, 2, 2.5, 5, 10, 20, 25, 50].find((v) => range / v <= (full ? 9 : 6)) ?? 50;
+  for (let c = Math.ceil(F.lo / step) * step; c <= F.hi; c += step) {
+    const index = Math.round(c / step) % 5 === 0;
+    ctx.strokeStyle = `rgba(176,104,48,${index ? 0.75 : 0.5})`; ctx.lineWidth = (index ? 1.4 : 0.8) * (full ? 1 : 0.8);
+    ctx.beginPath();
+    contour(F, c, (a, b) => { ctx.moveTo(toX(a[0]), toY(a[1])); ctx.lineTo(toX(b[0]), toY(b[1])); });
+    ctx.stroke();
+  }
+}
+
+// the course: a magenta overprint as on an orienteering map, with bridges, section nodes (atlas)
+// and direction arrows
+/** @param {Sheet} m */
+function paintRoute(m) {
+  const { ctx, course, line, mini, thick } = m;
   ctx.strokeStyle = mini ? 'rgba(0,0,0,0.45)' : 'rgba(255,255,255,0.9)'; ctx.lineWidth = thick + (mini ? 2.5 : 3);
   line(0, course.lap, 220); ctx.stroke();
   for (const x of course.s) {
-    ctx.strokeStyle = mini ? (SURF[x[3]] || '#9ab') : MAG; ctx.lineWidth = thick;
+    ctx.strokeStyle = mini ? (SURF[x[3]] ?? '#9ab') : MAG; ctx.lineWidth = thick;
     if (!mini && (x[3] === 'paved' || x[3] === 'gravel')) ctx.setLineDash([thick * 1.6, thick * 1.1]);
     line(x[0], x[1]); ctx.stroke(); ctx.setLineDash([]);
   }
-  // bridges
-  for (const f of course.features || []) if (f.type === 'bridge' && !mini) {
-    const a = f.at - (f.len || 20) / 2, b = f.at + (f.len || 20) / 2;
-    const [x0, y0] = at(a), [x1, y1] = at(b), L = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L, ny = (x1 - x0) / L, o = thick + 2.5;
+  if (mini) return;
+  paintBridges(m);
+  paintArrows(m);
+}
+
+/** bridges: a pair of rails either side of the line @param {Sheet} m */
+function paintBridges({ ctx, course, at, thick }) {
+  for (const f of course.features ?? []) {
+    if (f.type !== 'bridge') continue;
+    const h = (f.len ?? 20) / 2, [x0, y0] = at(f.at - h), [x1, y1] = at(f.at + h);
+    const L = Math.hypot(x1 - x0, y1 - y0) || 1, o = thick + 2.5, nx = (-(y1 - y0) / L) * o, ny = ((x1 - x0) / L) * o;
     ctx.strokeStyle = '#222'; ctx.lineWidth = 1.4;
-    for (const sgn of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x0 + nx * o * sgn, y0 + ny * o * sgn); ctx.lineTo(x1 + nx * o * sgn, y1 + ny * o * sgn); ctx.stroke(); }
+    for (const g of [-1, 1]) { trace(ctx, 1, (i) => (i ? [x1 + nx * g, y1 + ny * g] : [x0 + nx * g, y0 + ny * g]));
+      ctx.stroke(); }
   }
+}
+
+/** @param {Sheet} m */
+function paintArrows({ ctx, course, at, full, thick }) {
   // section boundaries (atlas): small nodes on the line, not white ticks that read as gaps
   if (full) {
     for (const x of course.s) {
       if (x[0] <= 0) continue;
       const [bx, by] = at(x[0]);
       ctx.fillStyle = MAG; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.3;
-      ctx.beginPath(); ctx.arc(bx, by, thick * 0.6 + 1.2, 0, TAU); ctx.fill(); ctx.stroke();
+      dot(ctx, bx, by, thick * 0.6 + 1.2); ctx.fill(); ctx.stroke();
     }
   }
   // direction arrows: solid magenta heads with a fine white edge, so they read as arrows
-  if (!mini) {
-    const n = full ? 9 : 5;
-    for (let k = 0; k < n; k++) {
-      const s = ((k + 0.5) / n) * course.lap, [x, y] = at(s), [x2, y2] = at(s + 6), a = Math.atan2(y2 - y, x2 - x), r = full ? 7.5 : 5;
-      const tip = [x + Math.cos(a) * r, y + Math.sin(a) * r];
-      ctx.fillStyle = MAG; ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 1.1;
-      ctx.beginPath(); ctx.moveTo(tip[0], tip[1]);
-      ctx.lineTo(x - Math.cos(a - 0.62) * r * 0.9, y - Math.sin(a - 0.62) * r * 0.9);
-      ctx.lineTo(x - Math.cos(a) * r * 0.35, y - Math.sin(a) * r * 0.35);
-      ctx.lineTo(x - Math.cos(a + 0.62) * r * 0.9, y - Math.sin(a + 0.62) * r * 0.9);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
+  const n = full ? 9 : 5, r = full ? 7.5 : 5;
+  for (let k = 0; k < n; k++) {
+    const s = ((k + 0.5) / n) * course.lap, [x, y] = at(s), [x2, y2] = at(s + 6), a = Math.atan2(y2 - y, x2 - x);
+    /** @param {number} da @param {number} d */
+    const pt = (da, d) => [x + Math.cos(a + da) * d, y + Math.sin(a + da) * d];
+    ctx.fillStyle = MAG; ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 1.1;
+    trace(ctx, 3, (i) => [pt(0, r), pt(-0.62, -r * 0.9), pt(0, -r * 0.35), pt(0.62, -r * 0.9)][i]);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
   }
-  // km markers on the atlas
-  const boxes = [];
+}
+
+// km markers (atlas), the start (a triangle pointing the way) and finish (a double circle)
+/** @param {Sheet} m */
+function paintMarks({ ctx, course, at, full, mini, boxes }) {
   if (full) {
     ctx.font = '700 10px Barlow, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (let k = 1000; k < course.lap - 150; k += 1000) {
       const [x, y] = at(k);
-      ctx.fillStyle = '#fff'; ctx.strokeStyle = MAG; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, 8, 0, TAU); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = MAG; ctx.fillText(k / 1000 + 'K', x, y + 0.5);
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = MAG; ctx.lineWidth = 1.6; dot(ctx, x, y, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = MAG; ctx.fillText(`${k / 1000}K`, x, y + 0.5);
       boxes.push([x - 9, y - 9, x + 9, y + 9]);
     }
   }
-  // start (triangle, pointing the way) and finish (double circle)
-  const [sx0, sy0] = at(0), [sx1, sy1] = at(12), a = Math.atan2(sy1 - sy0, sx1 - sx0), r = full ? 9 : mini ? 5 : 6.5;
+  const [sx0, sy0] = at(0), [sx1, sy1] = at(12), a = Math.atan2(sy1 - sy0, sx1 - sx0);
+  const r = [6.5, 5, 9][full ? 2 : Number(mini)];
   ctx.strokeStyle = mini ? '#fff' : MAG; ctx.lineWidth = full ? 2.2 : 1.8;
-  ctx.beginPath(); for (let k = 0; k < 3; k++) { const t = a + (k * TAU) / 3; const px = sx0 + Math.cos(t) * r, py = sy0 + Math.sin(t) * r; k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.closePath(); ctx.stroke();
-  if (!mini) for (const rr of [r * 0.55, r * 0.85]) { ctx.beginPath(); ctx.arc(sx0, sy0, rr, 0, TAU); ctx.stroke(); }
+  trace(ctx, 2, (k) => [sx0 + Math.cos(a + (k * TAU) / 3) * r, sy0 + Math.sin(a + (k * TAU) / 3) * r]);
+  ctx.closePath(); ctx.stroke();
+  if (!mini) for (const rr of [r * 0.55, r * 0.85]) { dot(ctx, sx0, sy0, rr); ctx.stroke(); }
   boxes.push([sx0 - r, sy0 - r, sx0 + r, sy0 + r]);
-  if (full) {
-    const route = [];
-    for (let k = 0, n = Math.ceil(path.len * 1.2); k <= n; k++) route.push(at((k / n) * course.lap));
-    const clear = thick / 2 + 2.5;
-    const hitsRoute = (b) => route.some(([x, y]) => x > b[0] - clear && x < b[2] + clear && y > b[1] - clear && y < b[3] + clear);
-    const hitsBox = (b) => boxes.some((o) => !(b[2] < o[0] || b[0] > o[2] || b[3] < o[1] || b[1] > o[3]));
-    const inside = (b) => b[0] >= 2 && b[2] <= W - 2 && b[1] >= 2 && b[3] <= H - 2;
-    // landmarks
-    ctx.font = 'italic 600 11px Barlow, sans-serif'; ctx.textBaseline = 'middle';
-    const kmu = course.lap / path.len;
-    for (const lm of course.landmarks || []) {
-      let mx, my;
-      if (lm.at) [mx, my] = lm.at; else { const b = (lm.dir * Math.PI) / 180; mx = 50 + (Math.sin(b) * lm.dist) / kmu; my = 50 - (Math.cos(b) * lm.dist) / kmu; }
-      const NAMES = { house: 'Manor house', stadium: 'Stadium', ctower: 'California Tower', london: 'City of London', arthur: "Arthur's Seat", barn: 'Farm', pits: 'Pit buildings', church: 'Church' };
-      const name = lm.name || NAMES[lm.kind] || lm.kind;
-      let [x, y] = P([mx, my]), off = false;
-      if (x < 8 || x > W - 8 || y < 8 || y > H - 8) { off = true; x = clamp(x, 14, W - 14); y = clamp(y, 14, H - 14); }
-      ctx.fillStyle = '#3b3b3b';
-      if (off) { const ang = Math.atan2(P([mx, my])[1] - y, P([mx, my])[0] - x); ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-4, -5); ctx.lineTo(-4, 5); ctx.fill(); ctx.restore(); }
-      else ctx.fillRect(x - 3.5, y - 3.5, 7, 7);
-      // beside the symbol, on whichever side (or above, below) is clear
-      const tw = ctx.measureText(name).width, right = x <= W * 0.6;
-      const spots = [[right ? x + 9 : x - 9 - tw, y], [right ? x - 9 - tw : x + 9, y], [x - tw / 2, y - 13], [x - tw / 2, y + 13]].map(([tx, ty]) => ({ tx, ty, box: [tx - 2, ty - 8, tx + tw + 2, ty + 8] }));
-      const sp = spots.find((o) => inside(o.box) && !hitsBox(o.box) && !hitsRoute(o.box)) || spots.find((o) => inside(o.box) && !hitsBox(o.box)) || spots[0];
-      ctx.textAlign = 'left'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.strokeText(name, sp.tx, sp.ty); ctx.fillStyle = '#333'; ctx.fillText(name, sp.tx, sp.ty);
-      boxes.push(sp.box, [x - 5, y - 5, x + 5, y + 5]);
-    }
-    // section names: try spots along the section and outward from the line on either side,
-    // nearest first, and take the first that clears the route and every label already placed;
-    // a name pushed well away from its section gets a leader line back to it
-    ctx.font = '600 12px Barlow, sans-serif';
-    const seen = new Set();
-    for (const x of course.s) {
-      if (seen.has(x[2])) continue;
-      const tw = ctx.measureText(x[2]).width, len = x[1] - x[0];
-      const cands = [];
-      for (const d of [9, 14, 20, 28, 38, 50]) for (const f of [0.5, 0.35, 0.65, 0.2, 0.8]) for (const sgn of [1, -1]) {
-        const s = x[0] + len * f, [cx, cy] = at(s), [qx, qy] = at(s + Math.min(8, len * 0.1));
-        const L = Math.hypot(qx - cx, qy - cy) || 1, nx = (-(qy - cy) / L) * sgn, ny = ((qx - cx) / L) * sgn;
-        const px = cx + nx * d, py = cy + ny * d;
-        // anchor the label's near edge at the offset point, on the side the normal points to
-        const bx = Math.abs(nx) < 0.35 ? px - tw / 2 : nx > 0 ? px : px - tw;
-        const by = Math.abs(nx) < 0.35 ? py + ny * 7 : py;
-        cands.push({ d, cx, cy, bx, by, box: [bx - 2, by - 8, bx + tw + 2, by + 8] });
-      }
-      const pick = cands.find((c) => inside(c.box) && !hitsBox(c.box) && !hitsRoute(c.box)) || cands.find((c) => c.d <= 14 && inside(c.box) && !hitsBox(c.box));
-      if (!pick) continue;
-      boxes.push(pick.box); seen.add(x[2]);
-      if (pick.d > 20) {
-        const ex = clamp(pick.cx, pick.box[0], pick.box[2]), ey = clamp(pick.cy, pick.box[1] + 3, pick.box[3] - 3), dl = Math.hypot(ex - pick.cx, ey - pick.cy) || 1;
-        ctx.strokeStyle = 'rgba(40,40,40,0.55)'; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(pick.cx + ((ex - pick.cx) / dl) * (thick / 2 + 2), pick.cy + ((ey - pick.cy) / dl) * (thick / 2 + 2)); ctx.lineTo(ex, ey); ctx.stroke();
-      }
-      ctx.textAlign = 'left'; ctx.lineWidth = 4; ctx.strokeStyle = opts.labelHalo || 'rgba(255,255,255,0.92)'; ctx.strokeText(x[2], pick.bx, pick.by);
-      ctx.fillStyle = opts.labelInk || '#1a1a1a'; ctx.fillText(x[2], pick.bx, pick.by);
-    }
-  }
-  return P;
 }
 
+/** @type {Record<string, string | undefined>} */
+const LM_NAMES = { house: 'Manor house', stadium: 'Stadium', ctower: 'California Tower', london: 'City of London',
+  arthur: "Arthur's Seat", barn: 'Farm', pits: 'Pit buildings', church: 'Church' };
+
+/** label placement tests against the route, the labels so far and the canvas edge @param {Sheet} m */
+function clearance({ W, H, course, path, at, thick, boxes }) {
+  const /** @type {Pt[]} */ route = [], n = Math.ceil(path.len * 1.2), clear = thick / 2 + 2.5;
+  for (let k = 0; k <= n; k++) route.push(at((k / n) * course.lap));
+  /** @param {number[]} b */
+  const ok = (b) => b[0] >= 2 && b[2] <= W - 2 && b[1] >= 2 && b[3] <= H - 2
+    && !boxes.some((o) => !(b[2] < o[0] || b[0] > o[2] || b[3] < o[1] || b[1] > o[3]));
+  /** @param {number[]} b */
+  const free = (b) => ok(b) && !route.some(([x,
+    y]) => x > b[0] - clear && x < b[2] + clear && y > b[1] - clear && y < b[3] + clear);
+  return { ok, free };
+}
+
+/** text with a halo @param {Ctx} ctx @param {string} text @param {number} x @param {number} y
+ *  @param {[string, string, number]} ink fill, halo, halo width */
+function halo(ctx, text, x, y, [fill, edge, w]) {
+  ctx.textAlign = 'left'; ctx.lineWidth = w; ctx.strokeStyle = edge; ctx.strokeText(text, x, y);
+  ctx.fillStyle = fill; ctx.fillText(text, x, y);
+}
+
+// landmarks (atlas): a square, or an arrow at the edge pointing off the map, named on a clear side
+/** @param {Sheet} m */
+function paintLandmarks(m) {
+  const { ctx, W, H, course, path, P, boxes } = m, { ok, free } = clearance(m), kmu = course.lap / path.len;
+  ctx.font = 'italic 600 11px Barlow, sans-serif'; ctx.textBaseline = 'middle';
+  for (const lm of course.landmarks ?? []) {
+    const b = (lm.dir * Math.PI) / 180, [mx, my] = lm.at ?? [50 + (Math.sin(b) * lm.dist) / kmu,
+      50 - (Math.cos(b) * lm.dist) / kmu];
+    const name = lm.name ?? LM_NAMES[lm.kind] ?? lm.kind, [x, y] = lmSymbol(ctx, P([mx, my]), W, H);
+    const tw = ctx.measureText(name).width, right = x <= W * 0.6;
+    const spots = [[right ? x + 9 : x - 9 - tw, y], [right ? x - 9 - tw : x + 9, y], [x - tw / 2, y - 13], [x - tw / 2,
+      y + 13]]
+      .map(([tx, ty]) => ({ tx, ty, box: [tx - 2, ty - 8, tx + tw + 2, ty + 8] }));
+    const sp = spots.find((o) => free(o.box)) ?? spots.find((o) => ok(o.box)) ?? spots[0];
+    halo(ctx, name, sp.tx, sp.ty, ['#333', 'rgba(255,255,255,0.85)', 3]);
+    boxes.push(sp.box, [x - 5, y - 5, x + 5, y + 5]);
+  }
+}
+
+/** a landmark's square, or an arrow at the edge pointing off the map; returns where it went
+ *  @param {Ctx} ctx @param {Pt} p @param {number} W @param {number} H @returns {Pt} */
+function lmSymbol(ctx, [px, py], W, H) {
+  ctx.fillStyle = '#3b3b3b';
+  if (px >= 8 && px <= W - 8 && py >= 8 && py <= H - 8) { ctx.fillRect(px - 3.5, py - 3.5, 7, 7); return [px, py]; }
+  const x = clamp(px, 14, W - 14), y = clamp(py, 14, H - 14);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(py - y, px - x));
+  trace(ctx, 2, (i) => [[7, 0], [-4, -5], [-4, 5]][i]); ctx.fill(); ctx.restore();
+  return [x, y];
+}
+
+/** places for a section's name along it and out from the line on either side, nearest first
+ *  @param {(s: number) => Pt} at @param {number} s0 @param {number} len @param {number} tw */
+function nameSpots(at, s0, len, tw) {
+  const cands = [];
+  for (const d of [9, 14, 20, 28, 38, 50]) for (const f of [0.5, 0.35, 0.65, 0.2, 0.8]) for (const sgn of [1, -1]) {
+    const s = s0 + len * f, [cx, cy] = at(s), [qx, qy] = at(s + Math.min(8, len * 0.1));
+    const L = Math.hypot(qx - cx, qy - cy) || 1, nx = (-(qy - cy) / L) * sgn, ny = ((qx - cx) / L) * sgn;
+    const px = cx + nx * d, py = cy + ny * d, mid = Math.abs(nx) < 0.35;
+    // anchor the label's near edge at the offset point, on the side the normal points to
+    let bx = nx > 0 ? px : px - tw;
+    if (mid) bx = px - tw / 2;
+    const by = mid ? py + ny * 7 : py;
+    cands.push({ d, cx, cy, bx, by, box: [bx - 2, by - 8, bx + tw + 2, by + 8] });
+  }
+  return cands;
+}
+
+// section names (atlas): try spots along the section and outward from the line on either side, nearest
+// first, and take the first clear of the route and every label placed; a name pushed well away from its
+// section gets a leader line back to it
+/** @param {Sheet} m @param {MapOpts} opts */
+function paintSectionNames(m, opts) {
+  const { ctx, course, at, thick, boxes } = m, { ok, free } = clearance(m), seen = new Set();
+  ctx.font = '600 12px Barlow, sans-serif';
+  for (const [s0, s1, name] of course.s) {
+    if (seen.has(name)) continue;
+    const cands = nameSpots(at, s0, s1 - s0, ctx.measureText(name).width);
+    const pick = cands.find((c) => free(c.box)) ?? cands.find((c) => c.d <= 14 && ok(c.box));
+    if (!pick) continue;
+    boxes.push(pick.box); seen.add(name);
+    const { cx, cy, box } = pick;
+    if (pick.d > 20) {
+      const ex = clamp(cx, box[0], box[2]), ey = clamp(cy, box[1] + 3, box[3] - 3), dl = (Math.hypot(ex - cx,
+        ey - cy) || 1) / (thick / 2 + 2);
+      ctx.strokeStyle = 'rgba(40,40,40,0.55)'; ctx.lineWidth = 1;
+      trace(ctx, 1, (i) => (i ? [ex, ey] : [cx + (ex - cx) / dl, cy + (ey - cy) / dl])); ctx.stroke();
+    }
+    halo(ctx, name, pick.bx, pick.by, [opts.labelInk ?? '#1a1a1a', opts.labelHalo ?? 'rgba(255,255,255,0.92)', 4]);
+  }
+}
+
+// The static part of a map: ground, vegetation, contours, the course and its symbols.
+/** @param {Ctx} ctx @param {number} W @param {number} H @param {MapCourse} course @param {MapOpts} opts @returns
+ * {Placer} */
+function paintBase(ctx, W, H, course, opts) {
+  const full = !!opts.labels, mini = !!opts.race;
+  if (course.track) return paintStadium(ctx, W, H, course, mini);
+  const path = coursePath(course), pad = mini ? 6 : 10, sc = Math.min((W - pad * 2) / 100, (H - pad * 2) / 100);
+  const ox = (W - sc * 100) / 2, oy = (H - sc * 100) / 2, L = course.lap;
+  /** @param {Pt} p @returns {Pt} */
+  const P = (p) => [ox + p[0] * sc, oy + p[1] * sc];
+  /** @param {number} s */
+  const at = (s) => P(pointAt(path, (((s % L) + L) % L) / L));
+  /** @type {Sheet} */
+  const m = { ctx, W, H, course, path, sc, ox, oy, P, at, full, mini, thick: [2.4, 2.6, 3.2][full ? 2 : Number(mini)],
+    boxes: [],
+    line: (s0, s1, n = 40) => trace(ctx, n, (k) => at(s0 + ((s1 - s0) * k) / n)) };
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (!mini) { paintGround(m); paintHills(m); }
+  paintRoute(m); paintMarks(m);
+  if (full) { paintLandmarks(m); paintSectionNames(m, opts); }
+  return { P };
+}
+
+/** @type {WeakMap<HTMLCanvasElement, Placer & { key: string, c: HTMLCanvasElement }>} */
+const bases = new WeakMap();
+
 // Map: the course on an orienteering-style map; with a race, runners as dots on top.
-export function drawMap(cv, course, opts = {}) {
-  const { ctx, W, H } = setupCanvas(cv);
-  const dpr = cv.width / Math.max(1, W);
+/** @param {Element | null} el @param {unknown} courseIn @param {MapOpts} [opts] */
+export function drawMap(el, courseIn, opts = {}) {
+  const cv = /** @type {HTMLCanvasElement} */ (el), course = /** @type {MapCourse} */ (courseIn);
+  const { ctx, W, H } = setupCanvas(cv), dpr = cv.width / Math.max(1, W);
   const key = `${course.id}|${W}|${H}|${dpr}|${!!opts.labels}|${!!opts.race}|${course.map.length}`;
-  if (!cv._base || cv._base.key !== key) {
+  let base = bases.get(cv);
+  if (base?.key !== key) {
     const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
-    const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const b = paintBase(x, W, H, course, opts);
-    cv._base = typeof b === 'function' ? { key, c, P: b } : { key, c, ...b };
+    const x = /** @type {Ctx} */ (c.getContext('2d')); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bases.set(cv, (base = { key, c, ...paintBase(x, W, H, course, opts) }));
   }
   ctx.clearRect(0, 0, W, H);
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(cv._base.c, 0, 0); ctx.restore();
-  const P = cv._base.P, path = coursePath(course);
-  if (opts.race) {
-    const race = opts.race, tr = race.track, u = W < 100 ? 0.75 : 1;
-    // on a track, runners sit in their lanes on the drawn oval
-    const pos = cv._base.at ? (r) => cv._base.at(tr.lapPos(Math.max(0, r.s)), r.l) : (r) => P(pointAt(path, tr.lapPos(Math.max(0, r.s)) / course.lap));
-    for (const r of race.runners) {
-      if (r.done || r.s < 0 || r.isPlayer) continue;
-      const [x, y] = pos(r);
-      ctx.fillStyle = r.team?.colors[0] || '#fff';
-      ctx.beginPath(); ctx.arc(x, y, (opts.highlightTeam && r.teamId === opts.highlightTeam ? 3.4 : 2.2) * u, 0, TAU); ctx.fill();
-    }
-    const L = race.order.find((r) => !r.done);
-    if (L) { const [x, y] = pos(L); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * u; ctx.beginPath(); ctx.arc(x, y, 5 * u, 0, TAU); ctx.stroke(); }
-    for (const pl of race.humans || [race.player]) if (pl && !pl.done) { const [x, y] = pos(pl); ctx.fillStyle = pl.tag || '#e2231a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * u; ctx.beginPath(); ctx.arc(x, y, 5 * u, 0, TAU); ctx.fill(); ctx.stroke(); }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(base.c, 0, 0); ctx.restore();
+  const race = opts.race;
+  if (!race) return;
+  const { P, at } = base, path = coursePath(course), tr = race.track, u = W < 100 ? 0.75 : 1;
+  // on a track, runners sit in their lanes on the drawn oval
+  /** @param {Runner} r */
+  const pos = (r) => (at ? at(tr.lapPos(Math.max(0, r.s)), r.l) : P(pointAt(path, tr.lapPos(Math.max(0,
+    r.s)) / course.lap)));
+  mapField(ctx, race, pos, opts.highlightTeam, u);
+}
+
+/** the field as dots, the leader ringed, the humans in their colours
+ *  @param {Ctx} ctx @param {Race} race @param {(r: Runner) => Pt} pos @param {unknown} mine @param {number} u */
+function mapField(ctx, race, pos, mine, u) {
+  for (const r of race.runners) {
+    if (r.done || r.s < 0 || r.isPlayer) continue;
+    const [x, y] = pos(r);
+    ctx.fillStyle = r.team?.colors[0] ?? '#fff';
+    dot(ctx, x, y, (mine && r.teamId === mine ? 3.4 : 2.2) * u); ctx.fill();
   }
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * u;
+  const L = race.order.find((r) => !r.done);
+  if (L) { const [x, y] = pos(L); dot(ctx, x, y, 5 * u); ctx.stroke(); }
+  for (const pl of race.humans) {
+    if (pl.done) continue;
+    const [x, y] = pos(pl);
+    ctx.fillStyle = pl.tag ?? '#e2231a'; dot(ctx, x, y, 5 * u); ctx.fill(); ctx.stroke();
+  }
+}
+
+/**
+ * @typedef {object} ProfileOpts
+ * @property {import('../sim/race.js').Track} [track]  the race's own course, laps and all
+ * @property {Race} [race]
+ * @property {unknown} [course]  one lap, for the atlas
+ * @property {Runner | null} [focus]
+ * @property {unknown} [highlightTeam]
+ * @property {boolean} [labels]  section names
+ * @property {boolean} [axis]  metre and km axes
+ * @property {boolean} [surface]  the fill coloured by surface
+ * @property {string} [bg]
+ * @property {string} [ink]
+ * @property {string} [mute]
+ * @property {string} [labelInk]
+ */
+/** @typedef {{ start: number, end: number, name: string }} Span */
+
+/** the profile's distance, heights, surfaces and sections @param {ProfileOpts} opts */
+function profileOf({ track, course: c }) {
+  if (track) return { D: track.D, elev: (/** @type {number} */ s) => track.elevAt(s),
+    terr: (/** @type {number} */ s) => track.terr[track.idx(s)], secs: /** @type {Span[]} */ (track.sections) };
+  const course = /** @type {MapCourse} */ (c);
+  return { D: course.lap, elev: (/** @type {number} */ s) => elevAt(course.elev, s),
+    terr: (/** @type {number} */ s) => course.s.find((x) => s >= x[0] && s < x[1])?.[3] ?? 'grass',
+    secs: course.s.map((x) => ({ start: x[0], end: x[1], name: x[2] })) };
 }
 
 // Elevation profile across the whole race (or one lap for the atlas). On a track there is
 // nothing to profile, so the race console gets the lap strip instead.
-export function drawProfile(cv, opts) {
-  if (opts.race?.course?.track) return drawLapStrip(cv, opts);
-  const { ctx, W, H } = setupCanvas(cv);
+/** @param {Element | null} el @param {ProfileOpts} opts */
+export function drawProfile(el, opts) {
+  if (opts.race?.course.track) { drawLapStrip(el, opts); return; }
+  const cv = /** @type {HTMLCanvasElement} */ (el), { ctx, W, H } = setupCanvas(cv);
   ctx.clearRect(0, 0, W, H);
-  const { track, race, course } = opts;
-  const ink = opts.ink || '#fff', mute = opts.mute || 'rgba(255,255,255,0.55)';
-  const top = opts.labels ? 22 : 6, bottom = opts.axis ? 18 : 4, strip = opts.axis ? 8 : 6;
-  let elev, terr, D;
-  if (track) { D = track.D; elev = (s) => track.elevAt(s); terr = (s) => track.terr[track.idx(s)]; }
-  else {
-    D = course.lap;
-    const e = course.elev;
-    elev = (s) => { for (let k = 0; k < e.length - 1; k++) if (s >= e[k][0] && s <= e[k + 1][0]) { const t = (s - e[k][0]) / (e[k + 1][0] - e[k][0]); const u = t * t * (3 - 2 * t); return e[k][1] + (e[k + 1][1] - e[k][1]) * (t * 0.35 + u * 0.65); } return e[e.length - 1][1]; };
-    terr = (s) => { for (const x of course.s) if (s >= x[0] && s < x[1]) return x[3]; return 'grass'; };
-  }
-  let lo = Infinity, hi = -Infinity;
-  for (let s = 0; s <= D; s += 10) { const v = elev(s); lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  // at least 15 m of height, so a flat course is a low band rather than a hairline
-  const span = Math.max(hi - lo, 15); lo -= (span - (hi - lo)) * 0.4;
-  // metre axis on the left when asked for
+  const { D, elev, terr, secs } = profileOf(opts), ink = opts.ink ?? '#fff',
+    mute = opts.mute ?? 'rgba(255,255,255,0.55)';
+  const [bottom, strip] = opts.axis ? [18, 8] : [4, 6], top = opts.labels ? 22 : 6, bg = opts.bg ?? '#0c241a';
+  const { lo, span, yTicks } = heights(elev, D);
   ctx.font = '600 11px Barlow, sans-serif';
-  const yStep = [1, 2, 5, 10, 20, 25, 50, 100].find((v) => span / v <= 4) || 100;
-  const yTicks = []; for (let v = Math.ceil(lo / yStep) * yStep; v <= lo + span + 0.01; v += yStep) yTicks.push(v);
   const ml = opts.axis ? Math.ceil(Math.max(20, ...yTicks.map((v) => ctx.measureText(`${v} m`).width))) + 8 : 0;
   const base = H - bottom - strip;
-  const X = (s) => ml + (s / D) * (W - ml), Y = (e) => top + (base - top) * (1 - (e - lo) / span);
+  /** @param {number} s */
+  const X = (s) => ml + (s / D) * (W - ml);
+  /** @param {number} e */
+  const Y = (e) => top + (base - top) * (1 - (e - lo) / span);
   if (opts.axis) {
     ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     for (const v of yTicks) {
@@ -413,121 +632,228 @@ export function drawProfile(cv, opts) {
       ctx.fillStyle = mute; ctx.fillText(`${v} m`, ml - 6, y);
     }
   }
-  // fill by surface down to a strip along the bottom that always shows the ground underfoot
+  profileFill(ctx, { D, elev, terr, X, Y, base, strip, ml, W, bg, ink, surface: !!opts.surface });
+  ctx.fillStyle = mute;
+  kmTicks(ctx, X, [D, W, H, bottom], !!opts.axis);
+  if (opts.labels) profileLabels(ctx, secs, [X, top, base], [opts.labelInk, ink]);
+  if (opts.race) profileField(ctx, opts.race, opts, [X, Y, D]);
+}
+
+/**
+ * @typedef {object} ProfileFrame
+ * @property {number} D
+ * @property {(s: number) => number} elev
+ * @property {(s: number) => string} terr
+ * @property {(s: number) => number} X
+ * @property {(e: number) => number} Y
+ * @property {number} base  the bottom of the profile, where the surface strip starts
+ * @property {number} strip
+ * @property {number} ml  the axis margin
+ * @property {number} W
+ * @property {string} bg
+ * @property {string} ink  the line
+ * @property {boolean} surface  colour the fill by surface
+ */
+/** @param {Ctx} ctx @param {ProfileFrame} f */
+function profileFill(ctx, { D, elev, terr, X, Y, base, strip, ml, W, bg, ink, surface }) {
+  // fill by surface down to a strip along the bottom that always shows the ground underfoot;
+  // without surface colours, one translucent shape (overlapping slivers would stripe it)
   const step = Math.max(2, D / (W - ml));
-  if (!opts.surface) {
-    // one translucent shape (overlapping slivers would stripe it)
+  if (!surface) {
     ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.beginPath(); ctx.moveTo(X(0), base);
     for (let s = 0; s <= D; s += step) ctx.lineTo(X(s), Y(elev(s)));
     ctx.lineTo(X(D), Y(elev(D))); ctx.lineTo(X(D), base); ctx.closePath(); ctx.fill();
   }
   for (let s = 0; s < D; s += step) {
-    const col = SURF[terr(s)] || '#888', x0 = X(s), w = X(s + step) - x0 + 0.6;
-    if (opts.surface) { ctx.fillStyle = mix(col, opts.bg || '#0c241a', 0.15); ctx.fillRect(x0, Y(elev(s)), w, base - Y(elev(s))); }
-    ctx.fillStyle = opts.surface ? col : mix(col, opts.bg || '#0c241a', 0.2);
+    const col = SURF[terr(s)] ?? '#888', x0 = X(s), w = X(s + step) - x0 + 0.6;
+    if (surface) { ctx.fillStyle = mix(col, bg, 0.15); ctx.fillRect(x0, Y(elev(s)), w, base - Y(elev(s))); }
+    ctx.fillStyle = surface ? col : mix(col, bg, 0.2);
     ctx.fillRect(x0, base, w, strip);
   }
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(ml, base, W - ml, 1);
   ctx.strokeStyle = ink; ctx.lineWidth = 1.5; ctx.lineJoin = 'round';
-  ctx.beginPath(); for (let s = 0; s <= D; s += step) { const y = Y(elev(s)); s ? ctx.lineTo(X(s), y) : ctx.moveTo(X(s), y); } ctx.stroke();
-  // km ticks
-  ctx.fillStyle = mute; ctx.font = '600 11px Barlow, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.beginPath();
+  for (let s = 0; s <= D; s += step) { const y = Y(elev(s)); if (s) ctx.lineTo(X(s), y); else ctx.moveTo(X(s), y); }
+  ctx.stroke();
+}
+
+/** the height range to draw, at least 15 m so a flat course is a low band rather than a hairline,
+ *  and the metre ticks on it @param {(s: number) => number} elev @param {number} D */
+function heights(elev, D) {
+  let lo = Infinity, hi = -Infinity;
+  for (let s = 0; s <= D; s += 10) { const v = elev(s); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const span = Math.max(hi - lo, 15);
+  lo -= (span - (hi - lo)) * 0.4;
+  const yStep = [1, 2, 5, 10, 20, 25, 50, 100].find((v) => span / v <= 4) ?? 100, yTicks = [];
+  for (let v = Math.ceil(lo / yStep) * yStep; v <= lo + span + 0.01; v += yStep) yTicks.push(v);
+  return { lo, span, yTicks };
+}
+
+/** km ticks along the bottom, numbered with the axis (every other one on a narrow canvas)
+  * @param {Ctx} ctx @param {(s: number) => number} X @param {number[]} size D, W, H, bottom margin @param {boolean}
+  * axis */
+function kmTicks(ctx, X, [D, W, H, bottom], axis) {
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   for (let k = 1000; k < D; k += 1000) {
     ctx.fillRect(X(k), H - bottom, 1, 4);
-    if (opts.axis && (W > 360 || (k / 1000) % 2 === 0)) ctx.fillText(`${k / 1000}K`, X(k), H - 3);
-  }
-  if (opts.labels) {
-    ctx.font = '600 12px Barlow, sans-serif'; ctx.textAlign = 'left';
-    const secs = track ? track.sections : course.s.map((x) => ({ start: x[0], end: x[1], name: x[2] }));
-    let lastX = -999;
-    for (const s of secs) {
-      const x = X(s.start);
-      ctx.fillStyle = 'rgba(255,255,255,0.25)'; if (!opts.labelInk) ctx.fillRect(x, top - 4, 1, base - top + 4);
-      const tw = ctx.measureText(s.name).width;
-      if (x - lastX > 8 && X(s.end) - x > Math.min(tw, 60)) { ctx.fillStyle = opts.labelInk || ink; ctx.fillText(s.name, x + 3, 14); lastX = x + tw + 6; }
-    }
-  }
-  if (race) {
-    const tr = race.track;
-    for (const r of race.runners) {
-      if (r.done || r.isPlayer || r.s < 0) continue;
-      ctx.fillStyle = opts.highlightTeam && r.teamId === opts.highlightTeam ? (r.team?.colors[0] || '#fff') : 'rgba(255,255,255,0.75)';
-      ctx.fillRect(X(r.s) - 0.5, Y(tr.elevAt(r.s)) - 5, 1.5, 4);
-    }
-    const P = race.player || opts.focus;
-    if (P) {
-      const x = X(clamp(P.s, 0, D)), y = Y(tr.elevAt(clamp(P.s, 0, D)));
-      ctx.fillStyle = '#e2231a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(x, y - 3); ctx.lineTo(x - 5, y - 12); ctx.lineTo(x + 5, y - 12); ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
+    if (axis && (W > 360 || (k / 1000) % 2 === 0)) ctx.fillText(`${k / 1000}K`, X(k), H - 3);
   }
 }
+
+/** section starts and names along the top
+ *  @param {Ctx} ctx @param {Span[]} secs @param {[(s: number) => number, number, number]} frame
+ *  @param {[string | undefined, string]} inks */
+function profileLabels(ctx, secs, [X, top, base], [labelInk, ink]) {
+  ctx.font = '600 12px Barlow, sans-serif'; ctx.textAlign = 'left';
+  let lastX = -999;
+  for (const s of secs) {
+    const x = X(s.start), tw = ctx.measureText(s.name).width;
+    ctx.fillStyle = 'rgba(255,255,255,0.25)'; if (!labelInk) ctx.fillRect(x, top - 4, 1, base - top + 4);
+    if (x - lastX > 8 && X(s.end) - x > Math.min(tw, 60)) { ctx.fillStyle = labelInk ?? ink; ctx.fillText(s.name,
+      x + 3, 14); lastX = x + tw + 6; }
+  }
+}
+
+/** the field as ticks on the line, the focus runner as a red marker
+  * @param {Ctx} ctx @param {Race} race @param {ProfileOpts} opts @param {[(s: number) => number, (e: number) => number,
+  * number]} frame */
+function profileField(ctx, race, opts, [X, Y, D]) {
+  const tr = race.track;
+  for (const r of race.runners) {
+    if (r.done || r.isPlayer || r.s < 0) continue;
+    const mine = opts.highlightTeam && r.teamId === opts.highlightTeam;
+    ctx.fillStyle = mine ? (r.team?.colors[0] ?? '#fff') : 'rgba(255,255,255,0.75)';
+    ctx.fillRect(X(r.s) - 0.5, Y(tr.elevAt(r.s)) - 5, 1.5, 4);
+  }
+  const P = race.player ?? opts.focus;
+  if (P) { const y = Y(tr.elevAt(clamp(P.s, 0, D))); pointer(ctx, X(clamp(P.s, 0, D)), [y - 3, y - 12]); }
+}
+/** a red marker pointing down, tip to top @param {Ctx} ctx @param {number} x @param {number[]} ys */
+function pointer(ctx, x, [y, top]) {
+  ctx.fillStyle = '#e2231a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+  trace(ctx, 2, (i) => [[x, y], [x - 5, top], [x + 5, top]][i]); ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+
+const COND = '"Barlow Condensed", "Arial Narrow", sans-serif';
 
 // The track console: one segment per lap (the first may be a part lap, as in a 1500 m) with
 // the focus runner's lap times and the lap they're on lit and timed live; below it, the oval
 // unrolled from the finish line with the whole field on it.
-export function drawLapStrip(cv, opts) {
-  const { ctx, W, H } = setupCanvas(cv);
+/** @param {Element | null} el @param {ProfileOpts} opts */
+export function drawLapStrip(el, opts) {
+  const cv = /** @type {HTMLCanvasElement} */ (el), { ctx, W, H } = setupCanvas(cv);
   ctx.clearRect(0, 0, W, H);
-  const { race } = opts, tr = race.track, D = race.D, F = opts.focus || race.player || race.order[0];
-  const COND = '"Barlow Condensed", "Arial Narrow", sans-serif';
-  // laps as [start, end, index into race.splitAt, or -1 for a closing part lap]
-  const laps = []; let prev = 0;
-  race.splitAt.forEach((x, i) => { if (x > prev + 0.5) laps.push([prev, x, i]); prev = x; });
-  if (D > prev + 0.5) laps.push([prev, D, -1]);
-  const sp = F?.splits || [];
-  const fs = clamp(F ? F.s : 0, 0, D), cur = !F || F.done ? -1 : laps.findIndex((l) => fs < l[1] - 0.01);
-  // row 1: the laps
-  const ah = clamp(Math.round(H * 0.38), 16, 28), gap = laps.length > 16 ? 1 : 2;
-  const lx = (s) => (s / D) * (W + gap);
+  const race = /** @type {Race} */ (opts.race), F = opts.focus ?? race.player ?? race.order[0];
+  const ah = clamp(Math.round(H * 0.38), 16, 28);
+  lapRow(ctx, race, F, [W, ah]);
+  ovalRow(ctx, race, F, opts, [W, H, ah]);
+}
+
+/** the laps as [start, end] with the focus runner's times at each, if run
+ *  @param {Race} race @param {Runner | undefined} F */
+function lapsOf(race, F) {
+  /** @type {(number | undefined)[]} */
+  const sp = F?.splits ?? [];
+  /** @type {{ a: number, b: number, start?: number, end?: number | null }[]} */
+  const laps = [];
+  let prev = 0, si = -1; // si: the lap's index into race.splitAt, or -1 for a closing part lap
+  /** @param {number} b @param {number} k */
+  const add = (b, k) => {
+    const start = laps.length ? sp[si] : 0; // sp[-1] is undefined: the lap before was a part lap
+    laps.push({ a: prev, b, start, end: k < 0 && F?.done ? F.time : sp[k] }); si = k;
+  };
+  race.splitAt.forEach((x, i) => { if (x > prev + 0.5) add(x, i); prev = x; });
+  if (race.D > prev + 0.5) add(race.D, -1);
+  return laps;
+}
+
+/** the text in a lap's box: its time, the live clock, or its name
+  * @param {{ start?: number, end?: number | null }} lap @param {string} name @param {number | null} now the race clock, on the
+  * lap being run */
+function lapText({ start, end }, name, now) {
+  if (end != null && start != null) return (end - start).toFixed(1);
+  if (now == null) return name;
+  return start != null ? (now - start).toFixed(1) : '';
+}
+
+/** a lap's box: filled once run, the current one with its progress and an edge, else outlined
+ *  @param {Ctx} ctx @param {(inset: number) => void} box @param {boolean} done @param {(() => void) | null} progress */
+function lapBox(ctx, box, done, progress) {
+  if (done) { ctx.fillStyle = 'rgba(255,255,255,0.2)'; box(0); ctx.fill(); return; }
+  if (!progress) { ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1; box(0.5); ctx.stroke(); return; }
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; box(0); ctx.fill();
+  ctx.save(); ctx.clip(); ctx.fillStyle = 'rgba(226,35,26,0.6)'; progress(); ctx.restore();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; box(0); ctx.stroke();
+}
+
+/** a lap's time or name in its box; the current lap's, when it doesn't fit, comes back for a pill
+ *  @param {Ctx} ctx @param {string} txt @param {number[]} at x, width, height @param {boolean[]} state lit, current */
+function lapLabel(ctx, txt, [x0, w, ah], [lit, isCur]) {
+  const tw = ctx.measureText(txt).width;
+  if (isCur && txt && tw > w - 4) return { x: x0 + w / 2, txt, tw, font: ctx.font };
+  if (txt && tw <= w - 4) { ctx.fillStyle = lit ? '#fff' : 'rgba(255,255,255,0.5)'; ctx.fillText(txt, x0 + w / 2,
+    1 + ah / 2 + 1); }
+  return null;
+}
+
+/** the laps, timed: done ones with their time, the current one filling up and clocked
+ *  @param {Ctx} ctx @param {Race} race @param {Runner | undefined} F @param {number[]} size */
+function lapRow(ctx, race, F, [W, ah]) {
+  const D = race.D, laps = lapsOf(race, F), fs = clamp(F ? F.s : 0, 0, D);
+  const cur = !F || F.done ? -1 : laps.findIndex((l) => fs < l.b - 0.01), gap = laps.length > 16 ? 1 : 2, y0 = 1;
+  const fonts = ah >= 22 ? ['600 12', '700 15'] : ['600 11', '700 13']; // plain, lit
+  /** @param {number} x @param {number} w @param {number} [i] */
+  const box = (x, w, i = 0) => { ctx.beginPath(); ctx.roundRect(x + i, y0 + i, w - 2 * i, ah - 2 * i, 3); };
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  /** @type {{ x: number, txt: string, tw: number, font: string } | null} */
   let pill = null;
-  laps.forEach(([a, b, si], i) => {
-    const x0 = lx(a), w = Math.max(1, lx(b) - x0 - gap), y0 = 1;
-    const endT = si >= 0 ? sp[si] : F?.done ? F.time : undefined;
-    const startT = i === 0 ? 0 : laps[i - 1][2] >= 0 ? sp[laps[i - 1][2]] : undefined;
-    const done = endT != null && startT != null, isCur = i === cur, last = i === laps.length - 1;
-    if (done) { ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.beginPath(); ctx.roundRect(x0, y0, w, ah, 3); ctx.fill(); }
-    else if (isCur) {
-      ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.roundRect(x0, y0, w, ah, 3); ctx.fill();
-      ctx.save(); ctx.clip(); ctx.fillStyle = 'rgba(226,35,26,0.6)'; ctx.fillRect(x0, y0, w * clamp((fs - a) / (b - a), 0, 1), ah); ctx.restore();
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(x0, y0, w, ah, 3); ctx.stroke();
-    } else { ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x0 + 0.5, y0 + 0.5, w - 1, ah - 1, 3); ctx.stroke(); }
-    let txt, col;
-    if (done) { txt = (endT - startT).toFixed(1); col = '#fff'; ctx.font = `700 ${ah >= 22 ? 15 : 13}px ${COND}`; }
-    else if (isCur) { txt = startT != null ? (race.t - startT).toFixed(1) : ''; col = '#fff'; ctx.font = `700 ${ah >= 22 ? 15 : 13}px ${COND}`; }
-    else { txt = last ? 'Bell' : `L${i + 1}`; col = 'rgba(255,255,255,0.5)'; ctx.font = `600 ${ah >= 22 ? 12 : 11}px ${COND}`; }
-    const tw = ctx.measureText(txt).width;
-    if (isCur && txt && tw > w - 4) pill = { x: x0 + w / 2, txt, tw, font: ctx.font };
-    else if (txt && tw <= w - 4) { ctx.fillStyle = col; ctx.fillText(txt, x0 + w / 2, y0 + ah / 2 + 1); }
-  });
-  if (pill) {
-    // the lap being run always shows its clock, even when its segment is too narrow
-    const px = clamp(pill.x - pill.tw / 2 - 4, 0, W - pill.tw - 8);
-    ctx.font = pill.font; ctx.fillStyle = '#e2231a'; ctx.beginPath(); ctx.roundRect(px, 1, pill.tw + 8, ah, 3); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.fillText(pill.txt, px + pill.tw / 2 + 4, 1 + ah / 2 + 1);
+  for (const [i, lap] of laps.entries()) {
+    const { a, b } = lap, x0 = (a / D) * (W + gap), w = Math.max(1, (b / D) * (W + gap) - x0 - gap), isCur = i === cur;
+    const done = lap.end != null && lap.start != null, lit = done || isCur;
+    const txt = lapText(lap, i === laps.length - 1 ? 'Bell' : `L${i + 1}`, isCur ? race.t : null);
+    lapBox(ctx, (k) => box(x0, w, k), done, isCur ? () => ctx.fillRect(x0, y0, w * clamp((fs - a) / (b - a), 0, 1),
+      ah) : null);
+    ctx.font = `${fonts[Number(lit)]}px ${COND}`;
+    pill = lapLabel(ctx, txt, [x0, w, ah], [lit, isCur]) ?? pill;
   }
-  // row 2: the oval unrolled from the finish line, bends shaded, with the field on it
-  const g = ovalOf(race.course), by = ah + 13, bh = clamp(Math.round(H * 0.12), 6, 9), X = (p) => (p / g.lap) * W;
-  const parts = ovalSections(g).map(([a, b, name], i) => [a, b, name, i % 2 ? 0.1 : 0.17]);
-  for (const [a, b, , al] of parts) { ctx.fillStyle = `rgba(255,255,255,${al})`; ctx.fillRect(X(a) + 1, by, X(b) - X(a) - 2, bh); }
+  if (!pill) return;
+  // the lap being run always shows its clock, even when its segment is too narrow
+  const { x, txt, tw } = pill, px = clamp(x - tw / 2 - 4, 0, W - tw - 8);
+  ctx.font = pill.font; ctx.fillStyle = '#e2231a'; box(px, tw + 8); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillText(txt, px + tw / 2 + 4, 1 + ah / 2 + 1);
+}
+
+/** the oval unrolled from the finish line, bends shaded, with the field on it
+  * @param {Ctx} ctx @param {Race} race @param {Runner | undefined} F @param {ProfileOpts} opts @param {number[]} size
+  * */
+function ovalRow(ctx, race, F, opts, [W, H, ah]) {
+  const g = ovalOf(race.course), by = ah + 13, bh = clamp(Math.round(H * 0.12), 6, 9), ly = by + bh + 9;
+  /** @param {number} p */
+  const X = (p) => (p / g.lap) * W;
+  ovalSections(g).forEach(([a, b], i) => { ctx.fillStyle = `rgba(255,255,255,${i % 2 ? 0.1 : 0.17})`;
+    ctx.fillRect(X(a) + 1, by, X(b) - X(a) - 2, bh); });
   ctx.fillStyle = '#fff'; ctx.fillRect(0, by - 3, 2, bh + 6); ctx.fillRect(W - 2, by - 3, 2, bh + 6);
-  const ly = by + bh + 9;
   if (ly + 5 <= H) {
     ctx.font = `600 11px ${COND}`; ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.textAlign = 'center';
-    for (const [a, b, name] of parts) ctx.fillText(W < 300 ? name.replace(' straight', '') : name, (X(a) + X(b)) / 2, ly);
+    for (const [a, b, name] of ovalSections(g)) ctx.fillText(W < 300 ? name.replace(' straight', '') : name,
+      (X(a) + X(b)) / 2, ly);
   }
-  const y = by + bh / 2, lead = race.order.find((r) => !r.done);
+  const y = by + bh / 2;
+  stripField(ctx, race, F, opts.highlightTeam, (r) => [X(race.track.lapPos(Math.max(0, r.s))), y]);
+}
+
+/** the field on the unrolled oval: dots, the leader ringed, the focus runner marked
+  * @param {Ctx} ctx @param {Race} race @param {Runner | undefined} F @param {unknown} team @param {(r: Runner) => Pt}
+  * at */
+function stripField(ctx, race, F, team, at) {
+  const lead = race.order.find((r) => !r.done);
   for (const r of race.runners) {
     if (r.done || r.s < 0 || r === F) continue;
-    const mine = opts.highlightTeam && r.teamId === opts.highlightTeam;
-    ctx.fillStyle = mine ? (r.team?.colors[0] || '#fff') : 'rgba(255,255,255,0.8)';
-    ctx.beginPath(); ctx.arc(X(tr.lapPos(r.s)), y, mine ? 3.2 : 2.4, 0, TAU); ctx.fill();
+    const mine = team && r.teamId === team, [x, y] = at(r);
+    ctx.fillStyle = mine ? (r.team?.colors[0] ?? '#fff') : 'rgba(255,255,255,0.8)';
+    dot(ctx, x, y, mine ? 3.2 : 2.4); ctx.fill();
   }
-  if (lead && lead !== F) { ctx.strokeStyle = '#f5c400'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X(tr.lapPos(lead.s)), y, 4.5, 0, TAU); ctx.stroke(); }
-  if (F && !F.done) {
-    const x = X(tr.lapPos(Math.max(0, F.s)));
-    ctx.fillStyle = '#e2231a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(x, y + 1); ctx.lineTo(x - 5, y - 9); ctx.lineTo(x + 5, y - 9); ctx.closePath(); ctx.fill(); ctx.stroke();
-  }
+  if (lead && lead !== F) { ctx.strokeStyle = '#f5c400'; ctx.lineWidth = 1.5; const [lx, ly] = at(lead); dot(ctx, lx,
+    ly, 4.5); ctx.stroke(); }
+  if (F && !F.done) { const [x, y] = at(F); pointer(ctx, x, [y + 1, y - 9]); }
 }

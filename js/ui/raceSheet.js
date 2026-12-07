@@ -1,0 +1,261 @@
+// The race screen's markup (raceScreen.js): the HUD and its consoles, the start sheet with
+// the briefing, the pause sheet, and the card when you're over the line.
+
+import { esc, fmtTime, ordinal } from '../util.js';
+import { teamScores } from './screenTypes.js';
+import { shortName } from '../sim/athlete.js';
+import { distLabel } from './results.js';
+import { factsRow } from './facts.js';
+import { courseRating, courseParts, conditions, raceDay, dayParts, secText } from '../sim/rating.js';
+import { sound } from '../audio.js';
+import { forecastLines, forecastShort } from '../sim/weather.js';
+import { courseLook } from './look.js';
+
+/** @typedef {import('./screenTypes.js').Race} Race */
+/** @typedef {import('./screenTypes.js').Runner} Runner */
+
+export const SPEEDS = [1, 2, 4, 8, 16, 32];
+
+/** @param {Race} race @param {string} unit @param {string} ctrls the console's controls */
+export function raceHtml(race, unit, ctrls) {
+  /** @type {string} */
+  const meet = race.meetName;
+  return `
+    <canvas class="race-cv"></canvas>
+    <div class="hud">
+      <div class="hud-top">
+        <div class="hud-where">
+          <div class="c"><b>${esc(meet || race.course.name)}</b>&ensp;${esc(race.div.short)} ${distLabel(race)}</div>
+          <div class="s" id="h-sec"></div>
+          <div class="n" id="h-next"></div>
+          ${race.weather ? '<div class="wx" id="h-wx"></div>' : ''}
+        </div>
+        <div class="timer"><div class="clock num" id="h-clock">0:00</div>
+        <div class="dist"><b id="h-rem"></b><span id="h-remu">${race.course.track ? 'laps to go' : unit + ' to go'}</span></div></div>
+        <button class="iconbtn" id="h-view" title="Switch camera (V)">Behind</button>
+        <button class="iconbtn" id="h-board" title="Leaderboard">Board</button>
+        <button class="iconbtn" id="h-pause" title="Pause (P)">Pause</button>
+        ${sound.button()}
+      </div>
+      <div class="board" id="board">
+        <div class="tabs"><button class="on" data-t="ind">${race.relay ? 'Teams' : 'Individuals'}</button>${Object.keys(race.teams).length > 1 && !race.course.track ? '<button data-t="team">Teams</button>' : ''}</div>
+        <div class="rows" id="board-rows"></div>
+      </div>
+      <div class="ticker" id="ticker"></div>
+      <div class="console" id="console">
+        <div class="pl-place"><b id="c-place">—</b><span id="c-of">of ${race.runners.length}</span></div>
+        ${ctrls}
+        <div class="prof-box">
+          <div class="lbl"><span id="c-pace"></span><span class="speed" id="speed">${SPEEDS.map((s) => `<button class="cbtn" data-sp="${s}">${s}×</button>`).join('')}</span></div>
+          <canvas class="prof" id="prof"></canvas>
+        </div>
+        <canvas class="mini" id="mini"></canvas>
+      </div>
+    </div>`;
+}
+
+/** a coach's or a manager's console @param {string} label */
+export const teamCtrls = (label) => `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">${label}</div><div class="team-list" id="team-list"></div></div>`;
+
+/**
+ * The leaderboard: the first eight, then you and your team-mates further back; or the team scores.
+ * @param {Race} race @param {boolean} teams @param {string | null | undefined} mine your team
+ * @param {string | null} myTeam the team you manage
+ */
+export function boardHtml(race, teams, mine, myTeam) {
+  if (teams) {
+    return teamScores(race, true).slice(0, 12).map((x, i) => {
+      const t = race.teams[x.teamId];
+      return `<div class="brow ${x.teamId === mine ? 'me' : ''}"><span class="p">${i + 1}</span><span class="sw" style="background:${t.colors[0]}"></span><span class="nm">${esc(t.name)}</span><span class="g">${x.score}</span></div>`;
+    }).join('') || '<div class="brow gap">No team scores yet</div>';
+  }
+  /** @type {string[]} */
+  const rows = [];
+  const W0 = race.finishers.length ? race.results()[0].r : null, shown = new Set();
+  /** @param {Runner} r @param {number} i */
+  const add = (r, i) => {
+    if (shown.has(r)) return; // a team-mate right beside you is listed once
+    shown.add(r);
+    let cls = myTeam && r.teamId === myTeam ? 'mine' : '';
+    if (r.isPlayer) cls = 'me';
+    rows.push(`<div class="brow ${cls}"><span class="p">${i + 1}</span><span class="sw" style="background:${r.team?.colors[0] ?? '#888'}"></span><span class="nm">${esc(shortName(r.ath))}<small>${esc(r.team?.short ?? '')}</small></span><span class="g">${gap(race, r, i, W0)}</span></div>`);
+  };
+  const list = race.standings(), n = Math.min(8, list.length);
+  for (let i = 0; i < n; i++) add(list[i], i);
+  /** @type {[Runner, number][]} */
+  const extra = list.map((/** @type {Runner} */ r, /** @type {number} */ i) => [r, i]);
+  const more = extra.filter(([r, i]) => i >= n && (!!r.isPlayer || (!!myTeam && r.teamId === myTeam)));
+  if (!more.length) return rows.join('');
+  rows.push('<div class="brow gap">· · ·</div>');
+  for (const [r, i] of more.slice(0, 7)) {
+    if (r.isPlayer && i > n) add(list[i - 1], i - 1);
+    add(r, i);
+    if (r.isPlayer && i + 1 < list.length) add(list[i + 1], i + 1);
+  }
+  return rows.join('');
+}
+/** the clock by the leader, a gap by the rest @param {Race} race @param {Runner} r @param {number} i @param {Runner | null} W0 */
+function gap(race, r, i, W0) {
+  if (i === 0) return r.done ? fmtTime(r.time) : fmtTime(race.t, 0);
+  return r.done ? '+' + fmtTime((r.time ?? 0) - (W0?.time ?? 0)) : '+' + race.gapAt(r).toFixed(1);
+}
+
+/** @param {Race} race @param {string | null | undefined} mine */
+export function watchCtrls(race, mine) {
+  const team = mine && race.runners.filter((/** @type {Runner} */ r) => r.teamId === mine).length > 1;
+  return `<div class="ctrls watch">
+    <div class="w-now" id="w-now"></div>
+    <div class="btns"><button class="cbtn on" data-cam="dir" title="Best fight on the course">Director</button><button class="cbtn" data-cam="finish" >Finish line</button><button class="cbtn" data-cam="leader">Leader</button>${team ? '<button class="cbtn" data-cam="team" >Your team</button>' : ''}<button class="cbtn" data-cam="prev" title="Runner ahead">◀</button><button class="cbtn" data-cam="next" title="Runner behind (C)">▶</button><button class="cbtn" data-o2="res">Results</button></div>
+    <div class="w-row"><div class="w-feed" id="w-feed"></div><div class="w-teams" id="w-teams"></div></div>
+  </div>`;
+}
+
+export function playerCtrls() {
+  return `<div class="ctrls">
+    <div class="gauge-row"><span>Effort</span><div class="gauge" title="Your effort"><div class="sus"></div><div class="mk"></div></div><span class="v" id="c-eff">100%</span></div>
+    <div class="gauge-row"><span>Reserve</span><div class="tank" title="Reserve"><i></i></div><span class="v" id="c-gas">100%</span></div>
+    <div class="btns">
+      <button class="cbtn" data-act="down" aria-label="Ease off">− Ease<kbd>↓</kbd></button>
+      <button class="cbtn" data-act="up" aria-label="Push harder">+ Push<kbd>↑</kbd></button>
+      <button class="cbtn surge" data-act="surge">Surge<kbd>Space</kbd></button>
+      <button class="cbtn" data-act="follow">Follow<kbd>F</kbd></button>
+      <button class="cbtn" data-act="auto">Auto<kbd>A</kbd></button>
+      <button class="cbtn" data-act="left" aria-label="Move out">◀</button><button class="cbtn" data-act="right" aria-label="Move in">▶</button>
+    </div>
+    <div class="status" id="c-status"></div>
+  </div>`;
+}
+
+export function keysHelp() {
+  return `<div class="keys">
+    <kbd>↑ ↓</kbd><span>Push or ease off</span>
+    <kbd>Space</kbd><span>Surge</span>
+    <kbd>F</kbd><span>Tuck in</span>
+    <kbd>A</kbd><span>Auto-pace</span>
+    <kbd>← →</kbd><span>Steer</span>
+    
+    <kbd>V</kbd><span>Camera</span><kbd>G</kbd><span>Graphics</span>
+    <kbd>1–6</kbd><span>Speed</span><kbd>P</kbd><span>Pause</span>
+  </div>`;
+}
+
+/** @param {string} lbl @param {string} attr @param {string[][]} o @param {string} cur */
+const chips = (lbl, attr, o, cur) => `<div class="assist"><span class="lbl">${lbl}</span>${o.map(([k, n, d]) => `<button class="chip ${k === cur ? 'on' : ''}" data-${attr}="${k}" title="${d}">${n}<small>${d}</small></button>`).join('')}</div>`;
+/** @param {string} cur */
+export const gfxPicker = (cur) => chips('Graphics', 'gfx', [['pixel', 'Pixel', 'Pixel art'], ['real', 'Realistic', 'Light and haze'], ['cartoon', 'Cartoon', 'Flat colour']], cur);
+/** @param {string} cur */
+const assistPicker = (cur) => chips('Assists', 'assist', [['full', 'Full', 'Pace arrow, auto-pace'], ['hints', 'Hints', 'Warnings only'], ['none', 'None', 'Gauge only']], cur);
+
+/** @param {Race} race @param {Runner} P */
+export const doneHtml = (race, P) => `<div class="card done"><h3><span class="lcd">${ordinal(P.place)}</span> <span class="lcd">${fmtTime(P.time)}</span></h3><p>${P.place === 1 ? 'You won.' : `${fmtTime((P.time ?? 0) - (race.results()[0].r.time ?? 0))} behind the winner.`} ${race.runners.length - race.finishers.length} still running.</p>
+        <div class="btn-row"><button class="btn go" data-o="res">See results</button><button class="btn" data-o="watch">Watch the rest</button></div></div>`;
+
+/** @param {Race} race @param {string} controls the controls section, for a player @param {string} style the graphics */
+export const pauseHtml = (race, controls, style) => `<div class="card sheetc"><div class="st-head"><h3>Paused</h3>${factsRow([['Clock', fmtTime(race.t, 0)], ['Race', `${race.div.short} ${distLabel(race)}`], ['Where', race.course.name]])}</div>
+        <div class="st-body">${controls}<div class="st-sec"><h4>Settings</h4>${gfxPicker(style)}${sound.panel()}</div></div>
+        <div class="st-foot"><button class="btn go" data-o="resume">Resume</button><button class="btn" data-o="sim">Sim to finish</button><button class="btn ghost" data-o="quit">Leave race</button><button class="report-link" data-o="report">Report a problem</button></div></div>`;
+
+/**
+ * The start sheet: the race in a header strip, what to know on the left, how to run it on the right.
+ * @param {Race} race @param {{ brief: string, how: string, assist: string | null, style: string, sim: boolean }} o
+ * assist: the assist picker's choice, for a player
+ */
+export function startHtml(race, { brief, how, assist, style, sim }) {
+  const note = courseNote(race);
+  return `<div class="card sheetc">
+      <div class="st-head" style="${courseLook(race.course)}"><h3>${esc(race.course.name)}</h3>
+        ${factsRow([['Where', race.course.place], ['Race', `${race.div.label}, ${distLabel(race)}`], ['Starters', race.runners.length], ['Weather', race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`]])}</div>
+      <div class="st-body">
+        <div>${brief}${race.forecast || note ? `<div class="st-sec"><h4>Course</h4>${race.forecast ? forecastBlock(race.forecast) : ''}${note}</div>` : ''}</div>
+        <div>${how}<div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${gfxPicker(style)}${sound.panel()}</div></div>
+      </div>
+      <div class="st-foot"><button class="btn go" data-o="go">To the line</button>${sim ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`;
+}
+
+// The forecast before the gun: the ground, and the honest odds of a change
+/** @param {import('../sim/types.js').Forecast} fc */
+function forecastBlock(fc) {
+  const [, ...rest] = forecastLines(fc);
+  return `<div class="forecast">${rest.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`;
+}
+
+/** @param {Record<string, number>} a */
+const best = (a) => {
+  const x = [['hil', 'climber'], ['mud', 'mudder'], ['kck', 'kicker'], ['spd', 'surger']].sort((p, q) => a[q[0]] - a[p[0]])[0];
+  return a[x[0]] > a.end - 2 ? x[1] : 'all-rounder';
+};
+/** @type {Partial<Record<string, string>>} */
+const STYLE = { front: 'front-runner', pack: 'pack runner', even: 'even pace', kick: 'sits in' };
+/** @param {Runner} r */
+const rivalRow = (r) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short ?? '')}</td><td>${best(r.ath.a)}, ${STYLE[r.tactic] ?? 'own race'}</td></tr>`;
+
+// Career race preview: your rivals in the field with your record against each (race.watch,
+// from js/game/rivals.js), then the strongest of the rest
+/** @param {Race} race @param {Runner} P the player */
+export function watchBrief(race, P) {
+  const ids = new Map((race.watch ?? []).map((x) => [x.id, x]));
+  const riv = race.runners.filter((/** @type {Runner} */ r) => ids.has(r.ath.id));
+  const rest = race.runners.filter((/** @type {Runner} */ r) => r.teamId !== P.teamId && r !== P && !ids.has(r.ath.id))
+    .sort((/** @type {Runner} */ a, /** @type {Runner} */ b) => b.ph.cs - a.ph.cs).slice(0, Math.max(1, 4 - riv.length));
+  /** @param {Runner} r */
+  const row = (r) => {
+    const x = ids.get(r.ath.id);
+    if (!x) return '';
+    return `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short ?? '')}</td><td><span class="tag red">${x.w + x.l ? `${x.w}–${x.l}` : 'Rival'}</span> ${esc(x.style)}${x.last ? `<small>${esc(x.last)}</small>` : ''}</td></tr>`;
+  };
+  return `<div class="st-sec brief"><h4>Watch for</h4><table class="startlist"><tbody>${riv.map(row).join('')}${rest.map(rivalRow).join('')}</tbody></table></div>`;
+}
+
+// Race-day briefing: the goal, the wind, and who to watch
+/** @param {Race} race */
+export function briefing(race) {
+  const P = race.player, tr = race.track;
+  if (!P) throw new Error('raceSheet: a briefing with no player');
+  // the strongest on other teams; in a small online race all in one kit, the strongest others
+  const others = race.runners.filter((/** @type {Runner} */ r) => r !== P), away = others.filter((/** @type {Runner} */ r) => r.teamId !== P.teamId);
+  const rivals = (away.length ? away : others).sort((/** @type {Runner} */ a, /** @type {Runner} */ b) => b.ph.cs - a.ph.cs).slice(0, 3);
+  if (race.course.indoor) return briefHtml(race, indoorNote(race.course), rivals);
+  // where the wind is in your face, by section
+  const head = /** @type {Float32Array} */ (tr.head);
+  const secs = tr.sections.map((/** @type {{ name: string, start: number, end: number }} */ x) => {
+    let h = 0, n = 0;
+    for (let i = x.start; i < x.end; i += 5) { h += head[i]; n++; }
+    return { name: x.name, h: h / Math.max(1, n), len: x.end - x.start };
+  }).filter((/** @type {{ len: number }} */ x) => x.len > 150);
+  /** @type {{ name: string, h: number }[]} */
+  const into = [];
+  for (const x of secs) if (x.h > 1 && !into.some((y) => y.name === x.name)) into.push(x);
+  into.sort((a, b) => b.h - a.h);
+  const w = race.wind.speed, names = into.slice(0, 2).map((x) => esc(x.name.replace(/^The /, 'the ')));
+  const windTxt = w < 1.5 ? 'Hardly any.' : `${w.toFixed(0)} m/s${names.length ? `, into your face on ${names.join(' and ')}` : ''}.`;
+  return briefHtml(race, windTxt, rivals);
+}
+/** @param {Race} race @param {string} cond @param {Runner[]} rivals */
+function briefHtml(race, cond, rivals) {
+  return `${race.goal ? `<div class="st-sec brief"><h4>Goal</h4><div class="goal"><b>${race.goal === 1 ? 'Win' : `Top ${race.goal}`}</b><span>of ${race.runners.length}</span></div></div>` : ''}
+    <div class="st-sec brief"><h4>${race.course.indoor ? 'Track' : 'Wind'}</h4><div>${cond}</div></div>
+    ${rivals.length ? `<div class="st-sec brief"><h4>Watch for</h4><table class="startlist"><tbody>${rivals.map(rivalRow).join('')}</tbody></table></div>` : ''}`;
+}
+
+// The course rating and the day before the gun: what this course and these conditions do
+// to a time (js/sim/rating.js)
+/** @param {Race} race */
+function courseNote(race) {
+  if (race.relay || race.course.track) return '';
+  try {
+    const cr = courseRating(race.course, race.D), parts = courseParts(cr).slice(0, 3);
+    const day = dayParts(conditions(race.course, race.D, raceDay(race)), raceDay(race));
+    return `<p class="muted" style="margin:6px 0 10px;font-size:15px"><b style="color:var(--ink)">${secText(cr.sec5k)} per 5 km</b> slower than a track${parts.length ? `, ${esc(parts.join(', '))}` : ''}.${day.length ? ` Today ${esc(day.join(', '))}.` : ''}</p>`;
+  } catch (e) { console.warn('course rating', e); return ''; }
+}
+
+// what a 200 m indoor oval means for the race, in plain words
+/** @param {import('../sim/types.js').Course} c */
+function indoorNote(c) {
+  const g = c.oval;
+  if (!g) throw new Error('raceSheet: an indoor track with no oval');
+  const t = [`${c.lap} m, ${g.lanes ?? 6} lanes, ${g.bank ? `banked ${g.bank}°` : 'flat'}.`];
+  t.push('Most passing happens on the straights.');
+  if ((c.alt ?? 0) > 1000) t.push(`Altitude ${c.alt?.toLocaleString('en-US')} m.`);
+  return t.join(' ');
+}

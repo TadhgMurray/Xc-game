@@ -1,16 +1,33 @@
-// Coaching the team (manager mode): training groups, the coach's plan, team workouts,
-// personalities and buy-in, sore runners, team talks and a development project.
-//
-// Two groups train on their own weeks: the varsity (the racing seven) and everyone else (JV).
-// Each runner's load (easy, normal, push) scales their miles, as before. Runners have a
-// personality and a buy-in: bought-in runners get more out of training (up to +15%), and
-// lose it when the plan doesn't suit them or they're left out.
+// Coaching the team (manager mode): two training groups on their own weeks (the varsity, the racing
+// seven, and the JV), the coach's plan, team workouts, personalities and buy-in, sore runners,
+// team talks and a development project. Bought-in runners get up to +15% from training.
 
-import { RNG, clamp, hashStr, fmtTime } from '../util.js';
-import { fullName } from '../sim/athlete.js';
+import { clamp, hashStr, fmtTime } from '../util.js';
 import { FOCUS, MILES, freshness, trainWeek } from './training.js';
 import * as W from './workouts.js';
 
+/** @typedef {'leader' | 'racer' | 'grinder' | 'worrier' | 'free' | 'steady'} Pers */
+/** @typedef {'v' | 'jv'} Group */
+/** @typedef {'calm' | 'fired' | 'fun'} TalkKey */
+/**
+ * A runner on the team, as far as coaching reads it.
+ * @typedef {import('./manager.js').Member} TeamRunner
+ * @typedef {import('./career.js').Plan & { swaps: Partial<Record<string, string>>, doubles: boolean, through: boolean }} Plan
+ * @typedef {{ key: string, line: string, target: number | null, rows: WorkoutRow[] }} GroupSheet
+ * @typedef {{ id: string, avg: number, target: number | null, feel: unknown, fs: string, tone: string,
+ *   faded: number, shape: number | null, trend: number | null }} WorkoutRow
+ */
+/**
+ * @typedef {import('./manager.js').Dynasty} Team the team save
+ * @typedef {{ settled: TeamRunner[], freelance: TeamRunner[], sore: TeamRunner[] }} WeekReport
+ * @typedef {import('../util.js').RNG} RNG
+ * @typedef {{ avg: number, target?: number, feel: unknown, tone: string, faded?: number, shape?: number,
+ *   trend?: number, used: number }} WorkoutResult
+ */
+/** @type {Record<string, { key?: boolean, label: string }>} */
+const SESSIONS = W.SESSIONS;
+
+/** @type {Record<Pers, { label: string, sub: string, base: number, many: string }>} */
 export const PERS = {
   leader: { label: 'Team leader', sub: 'Others follow them', base: 0.8, many: 'team leaders' },
   racer: { label: 'Racer', sub: 'Hates missing the seven', base: 0.6, many: 'racers' },
@@ -19,140 +36,244 @@ export const PERS = {
   free: { label: 'Freelancer', sub: 'Runs easy days too hard', base: 0.45, many: 'freelancers' },
   steady: { label: 'Steady', sub: 'No drama', base: 0.6, many: 'steady runners' },
 };
+/** @type {Pers[]} */
 const PERS_POOL = ['steady', 'steady', 'racer', 'grinder', 'worrier', 'free', 'leader', 'racer', 'steady', 'grinder'];
 
 // Team talks before a championship: what each runner gets on the day (a fraction of speed)
+/** @param {Partial<Record<Pers, number>>} by @param {number} other @returns {(a: TeamRunner) => number} */
+const byPers = (by, other) => (a) => by[a.pers] ?? other;
+const funFx = byPers({ worrier: 0.004, racer: -0.003 }, 0.001);
+/** @type {Record<TalkKey, { label: string, sub: string, fx: (a: TeamRunner) => number }>} */
 export const TALKS = {
-  calm: { label: 'Calm and clear', sub: 'Settles worriers', fx: (a) => (a.pers === 'worrier' ? 0.006 : a.pers === 'racer' ? 0 : 0.002) },
-  fired: { label: 'Fired up', sub: 'Racers love it, worriers don\'t', fx: (a) => (a.pers === 'racer' ? 0.008 : a.pers === 'leader' ? 0.004 : a.pers === 'worrier' ? -0.008 : a.pers === 'free' ? 0.003 : 0.002) },
-  fun: { label: 'No pressure', sub: 'Good for freshmen', fx: (a) => (a.pers === 'worrier' ? 0.004 : a.yr === 1 ? 0.004 : a.pers === 'racer' ? -0.003 : 0.001) },
+  calm: { label: 'Calm and clear', sub: 'Settles worriers', fx: byPers({ worrier: 0.006, racer: 0 }, 0.002) },
+  fired: { label: 'Fired up', sub: 'Racers love it, worriers don\'t',
+    fx: byPers({ racer: 0.008, leader: 0.004, worrier: -0.008, free: 0.003 }, 0.002) },
+  fun: { label: 'No pressure', sub: 'Good for freshmen', fx: (a) => (a.yr === 1 ? 0.004 : funFx(a)) },
 };
 
-export const buyMul = (a) => 0.85 + 0.3 * clamp(a.buy ?? 0.6, 0, 1);
-const PROJECT_MUL = 1.3;
+/** @param {TeamRunner} a */
+export const buyMul = (a) => 0.85 + 0.3 * clamp(a.buy, 0, 1);
 
+/** @param {TeamRunner} a */
 export function ensureRunner(a) {
-  if (!PERS[a.pers]) a.pers = PERS_POOL[hashStr(String(a.id || a.first + a.last)) % PERS_POOL.length];
+  if (!(a.pers in PERS)) a.pers = PERS_POOL[hashStr(a.id || a.first + a.last) % PERS_POOL.length];
   if (!(a.buy >= 0)) a.buy = PERS[a.pers].base;
-  if (a.sore && typeof a.sore !== 'string') a.sore = null;
+  if (typeof a.sore !== 'string') a.sore = null;
   if (!(a.est > 0)) a.est = Math.round(W.shape5k(a));
   return a;
 }
-// Old saves: one team plan becomes the varsity's, and the JV starts on the same.
+/** @param {string} focus @param {number} miles @returns {Plan} */
+const newPlan = (focus, miles) => ({ focus, miles, swaps: {}, doubles: false, through: false });
+/**
+ * Old saves: one team plan becomes the varsity's, and the JV starts on the same.
+ * @param {Team} d
+ */
 export function ensureCoaching(d) {
-  if (!d || typeof d !== 'object' || !Array.isArray(d.roster)) return d;
-  if (!d.plan || !FOCUS[d.plan.focus]) d.plan = { focus: 'base', miles: MILES[d.tier]?.def ?? 35 };
-  for (const p of [d.plan, d.jv || (d.jv = { focus: d.plan.focus, miles: Math.round((d.plan.miles * 0.85) / 5) * 5 })]) {
-    if (!FOCUS[p.focus]) p.focus = 'base';
-    if (!p.swaps || typeof p.swaps !== 'object') p.swaps = {};
+  if (!Array.isArray(d.roster)) return d;
+  const old = /** @type {Partial<Team>} */ (d);
+  if (!old.plan || !(old.plan.focus in FOCUS)) d.plan = newPlan('base', MILES[d.tier].def);
+  old.jv ??= newPlan(d.plan.focus, Math.round((d.plan.miles * 0.85) / 5) * 5);
+  for (const p of [d.plan, d.jv]) {
+    if (!(p.focus in FOCUS)) p.focus = 'base';
+    if (typeof p.swaps !== 'object') p.swaps = {};
     p.doubles = !!p.doubles; p.through = !!p.through;
   }
-  if (d.auto == null) d.auto = false;
+  d.auto = !!d.auto;
   if (d.project && !d.roster.some((a) => a.id === d.project)) d.project = null;
-  if (!d.tw || typeof d.tw !== 'object') d.tw = null;
+  if (typeof d.tw !== 'object') d.tw = null;
   for (const a of d.roster) ensureRunner(a);
   return d;
 }
+/** @param {Team} d @param {TeamRunner} a @returns {Group} */
 export const groupOf = (d, a) => (d.lineup.includes(a.id) ? 'v' : 'jv');
+/** @param {Team} d @param {Group} g */
 export const planOf = (d, g) => (g === 'v' ? d.plan : d.jv);
 
-// The coach's plan for each group, by phase towards the championship you're peaking for.
-const PHASE_PLAN = { base: ['base', 'hills'], build: ['threshold', 'intervals'], sharpen: ['intervals'], taper: ['speed'], hold: ['intervals', 'threshold'] };
-// on the track (indoors and out) the sharp end is track sessions, as in the career
-const TRACK_PLAN = { base: ['base', 'threshold'], build: ['track', 'intervals'], sharpen: ['track'], taper: ['track'], hold: ['track', 'threshold'] };
+// The coach's plan for each group, by phase towards the championship being peaked for; on the
+// track the sharp end is track sessions, as in the career.
+/** @typedef {'base' | 'build' | 'sharpen' | 'taper' | 'hold'} Phase */
+/** @type {Record<Phase, string[]>} */
+const PHASE_PLAN = { base: ['base', 'hills'], build: ['threshold', 'intervals'], sharpen: ['intervals'],
+  taper: ['speed'], hold: ['intervals', 'threshold'] };
+/** @type {Record<Phase, string[]>} */
+const TRACK_PLAN = { base: ['base', 'threshold'], build: ['track', 'intervals'], sharpen: ['track'], taper: ['track'],
+  hold: ['track', 'threshold'] };
+/** @type {Record<Phase, number>} */
 const PHASE_MILES = { base: 1, build: 1, sharpen: 0.85, taper: 0.65, hold: 0.8 };
-export function teamPhase(d) { const e = d.sched?.[d.wi]; return e ? W.phaseAt(d, e.week) : 'base'; }
-export function teamCoach(d, g) {
-  const e = d.sched?.[d.wi]; if (!e) return null;
+/** @param {Team} d @returns {Phase} */
+export function teamPhase(d) { const e = d.sched.at(d.wi); return e ? W.phaseAt(d, e.week) : 'base'; }
+/** @param {Team} d @param {Group} g @returns {Plan | null} */
+function teamCoach(d, g) {
+  const e = d.sched.at(d.wi);
+  if (!e) return null;
   const M = MILES[d.tier], ph = teamPhase(d);
   const opts = (d.part === 'indoor' || d.part === 'outdoor' ? TRACK_PLAN : PHASE_PLAN)[ph];
-  let focus = g === 'jv' && ph !== 'base' ? (e.week % 2 ? 'base' : 'threshold') : opts[(e.week + 1) % opts.length];
-  const miles = Math.round((M.def * (g === 'jv' ? 0.85 : PHASE_MILES[ph])) / 5) * 5;
   const group = d.roster.filter((a) => groupOf(d, a) === g && !a.injury);
   const tired = group.length ? group.reduce((s, a) => s + a.fatigue, 0) / group.length : 0;
+  let focus = opts[(e.week + 1) % opts.length];
+  if (g === 'jv' && ph !== 'base') focus = e.week % 2 ? 'base' : 'threshold';
   if (tired > 1.1) focus = 'recovery';
-  return { focus, miles: clamp(focus === 'recovery' ? Math.round((miles * 0.7) / 5) * 5 : miles, M.min, M.max), swaps: {}, doubles: miles >= M.ref * 0.95, through: e.type === 'meet' && !e.meet.champ && ph === 'base' && g === 'v' };
+  const miles = Math.round((M.def * (g === 'jv' ? 0.85 : PHASE_MILES[ph])) / 5) * 5;
+  const mi = focus === 'recovery' ? Math.round((miles * 0.7) / 5) * 5 : miles;
+  return { focus, miles: clamp(mi, M.min, M.max), swaps: {},
+    doubles: miles >= M.ref * 0.95, through: e.type === 'meet' && !e.meet.champ && ph === 'base' && g === 'v' };
 }
+/** @param {Team} d */
 export function applyTeamAuto(d) {
   if (!d.auto) return false;
-  for (const g of ['v', 'jv']) { const cp = teamCoach(d, g); if (cp) Object.assign(planOf(d, g), cp); }
+  for (const g of /** @type {Group[]} */ (['v', 'jv'])) {
+    const cp = teamCoach(d, g);
+    if (cp) Object.assign(planOf(d, g), cp);
+  }
   return true;
 }
 
 // --- the week ---------------------------------------------------------------------------
-// Train one runner. `raceWeek`: the varsity races on Saturday. Returns the trainWeek result.
+/** @type {Record<string, number>} */
+const LOAD = { easy: 0.75, normal: 1, push: 1.15 };
+/**
+ * Train one runner. `raceWeek`: the varsity races on Saturday.
+ * @param {Team} d
+ * @param {TeamRunner} a
+ * @param {{ rng: RNG, raceWeek: boolean, rep: WeekReport }} o
+ */
 export function runnerWeek(d, a, { rng, raceWeek, rep }) {
   ensureRunner(a);
   const g = groupOf(d, a), plan = planOf(d, g);
   const races = raceWeek && g === 'v';
   const wk = W.buildWeek(plan, { raceWeek: races, through: plan.through && races });
-  const loadK = { easy: 0.75, normal: 1, push: 1.15 }[a.load || 'normal'] ?? 1;
-  const miles = Math.round(wk.miles * loadK);
+  const miles = Math.round(wk.miles * LOAD[a.load ?? 'normal']);
   // a sore runner kept on full training is likelier to get hurt; easing off settles it
-  let riskMul = 1;
-  if (a.sore) {
-    if (a.load === 'easy') { rep.settled.push(a); a.sore = null; }
-    else riskMul = 2.5;
-  }
-  const devMul = buyMul(a) * (d.project === a.id ? PROJECT_MUL : 1);
+  if (a.sore && a.load === 'easy') { rep.settled.push(a); a.sore = null; }
+  const riskMul = a.sore ? 2.5 : 1;
+  const devMul = buyMul(a) * (d.project === a.id ? 1.3 : 1);
   const was = a.injury;
   const r = trainWeek(a, { focus: plan.focus, miles, tier: d.tier, rng, week: wk, devMul, riskMul });
   if (r.injured) a.sore = null;
   if (!was) W.sharpenWeek(a, wk);
-  // the freelancer runs easy days too fast unless bought in
-  if (a.pers === 'free' && a.buy < 0.5 && !a.injury) { a.fatigue = clamp(a.fatigue + 0.06, 0, 1.6); if (rng.chance(0.3)) rep.freelance.push(a); }
-  // a warning before an injury: it's sore
-  if (!a.injury && !a.sore && r.risk > 0.03 && rng.chance(clamp(r.risk * 7, 0, 0.6))) { a.sore = rng.pick(['shin', 'Achilles', 'calf', 'hamstring', 'foot', 'hip']); rep.sore.push(a); }
-  buyWeek(d, a, { plan, raceWeek, g });
+  afterWeek(a, r.risk, rng, rep);
+  buyWeek(d, a, plan, raceWeek, g);
   return { r, wk, g };
 }
 
-function buyWeek(d, a, { plan, raceWeek, g }) {
-  const P = PERS[a.pers], M = MILES[d.tier];
-  let b = a.buy + (P.base - a.buy) * 0.08;
-  if (a.pers === 'grinder') b += plan.miles >= M.def ? 0.02 : plan.miles < M.def * 0.85 ? -0.03 : 0;
-  if (a.pers === 'racer' && raceWeek && !a.injury) b += g === 'v' ? 0.03 : -0.05;
-  if (g === 'v' && !a.injury) b += 0.01; // being picked matters to everyone
-  if (a.load === 'push' && a.fatigue > 1.0) b -= 0.03;
-  if (d.project === a.id) b += 0.03;
-  if (g === 'v' && d.roster.some((x) => x.pers === 'leader' && d.lineup.includes(x.id) && !x.injury && x !== a)) b += 0.004;
-  a.buy = +clamp(b, 0.05, 1).toFixed(3);
-  a.morale = clamp((a.morale ?? 0.6) + (a.buy - 0.5) * 0.02, 0.1, 1);
+/** @param {TeamRunner} a @param {number} risk @param {RNG} rng @param {WeekReport} rep */
+function afterWeek(a, risk, rng, rep) {
+  // the freelancer runs easy days too fast unless bought in
+  if (a.pers === 'free' && a.buy < 0.5 && !a.injury) { a.fatigue = clamp(a.fatigue + 0.06, 0, 1.6);
+    if (rng.chance(0.3)) rep.freelance.push(a); }
+  // a warning before an injury: it's sore
+  if (!a.injury && !a.sore && risk > 0.03 && rng.chance(clamp(risk * 7, 0, 0.6))) {
+    a.sore = rng.pick(['shin', 'Achilles', 'calf', 'hamstring', 'foot', 'hip']);
+    rep.sore.push(a);
+  }
 }
 
-// Each group's Tuesday session, run by everyone in it: the team's workout sheet.
+/** @param {Team} d @param {TeamRunner} a @param {Plan} plan @param {boolean} raceWeek @param {Group} g */
+function buyWeek(d, a, plan, raceWeek, g) {
+  const M = MILES[d.tier], picked = g === 'v' && !a.injury;
+  let b = a.buy + (PERS[a.pers].base - a.buy) * 0.08;
+  b += persBuy(a, plan.miles / M.def, raceWeek, g);
+  if (picked) b += 0.01; // being picked matters to everyone
+  if (a.load === 'push' && a.fatigue > 1.0) b -= 0.03;
+  if (d.project === a.id) b += 0.03;
+  if (g === 'v' && d.roster.some((x) => x.pers === 'leader' && d.lineup.includes(x.id) && !x.injury
+    && x !== a)) b += 0.004;
+  a.buy = +clamp(b, 0.05, 1).toFixed(3);
+  a.morale = clamp(a.morale + (a.buy - 0.5) * 0.02, 0.1, 1);
+}
+
+/**
+ * What a week does to buy-in, by personality: grinders want miles, racers want to race.
+ * @param {TeamRunner} a
+ * @param {number} load the plan's miles against the usual
+ * @param {boolean} raceWeek
+ * @param {Group} g
+ */
+function persBuy(a, load, raceWeek, g) {
+  switch (a.pers) {
+    case 'grinder':
+      if (load >= 1) return 0.02;
+      return load < 0.85 ? -0.03 : 0;
+    case 'racer':
+      if (!raceWeek || a.injury) return 0;
+      return g === 'v' ? 0.03 : -0.05;
+    case 'leader': case 'worrier': case 'free': case 'steady':
+      return 0;
+  }
+}
+
+/** @param {{ faded?: number, tone?: string, used: number }} r */
+const feelWord = (r) => {
+  if (r.faded) return 'Faded';
+  if (r.tone === 'good') return 'Easy';
+  if (r.tone === 'bad') return 'Struggled';
+  return r.used > 0.75 ? 'Hard' : 'Solid';
+};
+/**
+ * Each group's Tuesday session, run by everyone in it: the team's workout sheet.
+ * @param {Team} d
+ * @param {RNG} rng
+ * @param {Partial<Record<Group, { days: { s: string, mi: number }[] }>>} weeks
+ */
 export function teamWorkouts(d, rng, weeks) {
-  const out = { s: d.season, w: d.sched[d.wi]?.week ?? 0, groups: {} };
-  for (const g of ['v', 'jv']) {
-    const wk = weeks[g]; if (!wk) continue;
-    const key = wk.days[1].s;
-    if (!W.SESSIONS[key].key || ['strides', 'easy'].includes(key)) continue;
-    const rows = [];
-    for (const a of d.roster) {
-      if (groupOf(d, a) !== g || a.injury) continue;
-      const r = W.runWorkout(a, key, { est: a.est, f: freshness(a) + rng.normal(0, 0.006), rng, miles: wk.days[6].mi });
-      if (!r) continue;
-      if (r.shape) { r.trend = a.est - r.shape; a.est = r.shape; }
-      const fs = r.faded ? 'Faded' : r.tone === 'good' ? 'Easy' : r.tone === 'bad' ? 'Struggled' : r.used > 0.75 ? 'Hard' : 'Solid';
-      rows.push({ id: a.id, avg: +r.avg.toFixed(2), target: r.target ? +r.target.toFixed(2) : null, feel: r.feel, fs, tone: r.tone, faded: r.faded || 0, shape: r.shape || null, trend: r.trend ?? null });
-    }
-    if (rows.length) out.groups[g] = { key, line: W.sessionDetail(key), target: rows[0].target, rows: rows.sort((x, y) => x.avg - y.avg) };
+  /** @type {NonNullable<Team['tw']>} */
+  const out = { s: d.season, w: d.sched.at(d.wi)?.week ?? 0, groups: {} };
+  for (const g of /** @type {Group[]} */ (['v', 'jv'])) {
+    const wk = weeks[g];
+    const key = wk?.days[1].s;
+    if (!wk || !key || !SESSIONS[key].key || key === 'strides' || key === 'easy') continue;
+    const rows = d.roster.filter((x) => groupOf(d, x) === g && !x.injury)
+      .flatMap((a) => workoutRow(a, key, rng, wk.days[6].mi));
+    if (rows.length) out.groups[g] = { key, line: W.sessionDetail(key), target: rows[0].target,
+      rows: rows.sort((x, y) => x.avg - y.avg) };
   }
   d.tw = out;
   return out;
 }
-// "Flying: …", "Struggling: …" from the workout sheet
+/**
+ * One runner's line on the workout sheet (none if they didn't run it).
+ * @param {TeamRunner} a
+ * @param {string} key
+ * @param {RNG} rng
+ * @param {number} miles
+ * @returns {WorkoutRow[]}
+ */
+function workoutRow(a, key, rng, miles) {
+  // workouts.js builds its result up field by field: the fields it ends with are WorkoutResult's
+  const r = /** @type {WorkoutResult | null} */ (/** @type {unknown} */ (
+    W.runWorkout(a, key, { est: a.est, f: freshness(a) + rng.normal(0, 0.006), rng, miles })));
+  if (!r) return [];
+  if (r.shape) { r.trend = a.est - r.shape; a.est = r.shape; }
+  return [{ id: a.id, avg: +r.avg.toFixed(2), target: r.target ? +r.target.toFixed(2) : null, feel: r.feel,
+    fs: feelWord(r),
+    tone: r.tone, faded: r.faded ?? 0, shape: r.shape ?? null, trend: r.trend ?? null }];
+}
+/**
+ * "Flying: …", "Struggling: …" from the workout sheet.
+ * @param {Team} d
+ * @param {(id: string) => string} name
+ */
 export function workoutNotes(d, name) {
+  /** @type {{ t: string, k: 'good' | 'bad' }[]} */
   const L = [];
-  const v = d.tw?.groups?.v; if (!v) return L;
+  const v = d.tw?.groups.v;
+  if (!v) return L;
   const best = v.rows.filter((r) => r.tone === 'good' || (r.trend ?? 0) >= 10);
   const bad = v.rows.filter((r) => r.faded);
-  if (best.length) L.push({ t: `Tuesday's ${W.lc(W.SESSIONS[v.key].label)}: ${best.slice(0, 3).map((r) => name(r.id)).join(', ')} ${best.length > 1 ? 'were' : 'was'} flying.`, k: 'good' });
-  if (bad.length) L.push({ t: `${bad.slice(0, 3).map((r) => name(r.id)).join(', ')} faded on Tuesday.`, k: 'bad' });
+  /** @param {WorkoutRow[]} rs */
+  const names = (rs) => rs.slice(0, 3).map((r) => name(r.id)).join(', ');
+  const what = W.lc(SESSIONS[v.key].label);
+  const were = best.length > 1 ? 'were' : 'was';
+  if (best.length) L.push({ t: `Tuesday's ${what}: ${names(best)} ${were} flying.`, k: 'good' });
+  if (bad.length) L.push({ t: `${names(bad)} faded on Tuesday.`, k: 'bad' });
   return L;
 }
 
-// Walk-ons: a quarter of them are late bloomers with more room to grow than anyone thinks.
+/**
+ * Walk-ons: a quarter of them are late bloomers with more room to grow than anyone thinks.
+ * @param {TeamRunner} a
+ * @param {RNG} rng
+ */
 export function walkOn(a, rng) {
   a.walk = true;
   if (rng.chance(0.25)) a.pot = clamp(a.pot + 8, 40, 99);
@@ -161,11 +282,15 @@ export function walkOn(a, rng) {
   return a;
 }
 
-// Team talk effect for a runner on the day (fraction of speed), and the talk for this meet
-export const talkFor = (d) => (d.talk && d.talk.key === `${d.season}:${d.wi}` ? d.talk.k : null);
-export function setTalk(d, k) { d.talk = TALKS[k] ? { key: `${d.season}:${d.wi}`, k } : null; }
+// Team talks: the talk for this meet, and its effect on a runner on the day (fraction of speed)
+/** @param {Team} d */
+export const talkFor = (d) => (d.talk?.key === `${d.season}:${d.wi}` ? d.talk.k : null);
+/** @param {Team} d @param {string | null} k */
+export function setTalk(d, k) {
+  d.talk = k !== null && Object.hasOwn(TALKS, k) ? { key: `${d.season}:${d.wi}`, k: /** @type {TalkKey} */ (k) } : null;
+}
+/** @param {Team} d @param {TeamRunner} a */
 export const talkFx = (d, a) => { const k = talkFor(d); return k ? TALKS[k].fx(a) : 0; };
 
+/** @param {TeamRunner} a */
 export const shapeText = (a) => fmtTime(Math.round(a.est || W.shape5k(a)), 0);
-export { fullName };
-export const rngFor = (d) => new RNG(d.seed + d.season * 977 + d.wi * 29 + 5);

@@ -11,70 +11,67 @@
 //
 // Everything read back is checked by the caller (teamCareer.js cleanRow).
 
-import { store } from '../util.js';
-import { backend } from './account.js';
+import { backend, api, noServer, HttpError, isDoc, editRows } from './account.js';
 
-const MAX_TEAMS = 8;
+/** @typedef {import('./account.js').Doc} Doc */
+/** @typedef {{ db: import('./account.js').Db, uid: string }} Mine */
+/** Change this person's own teams document (they keep their 8 newest teams).
+ * @param {Mine} b @param {(teams: Record<string, Doc>) => void} fn */
+const editMine = (b, fn) => editRows(b, 'teams', 'teams', 8, fn);
 
-async function api(b, method, path, body) {
-  const a = store.get('harrier.account');
-  const tok = a && typeof a === 'object' && a.base === b.base && typeof a.token === 'string' ? a.token : null;
-  const r = await fetch(b.base + 'api/' + path, { method, headers: { 'content-type': 'application/json', ...(tok ? { authorization: 'Bearer ' + tok } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
-  let j = null; try { j = await r.json(); } catch { /* empty */ }
-  if (!r.ok) { const e = new Error(j?.error || `Error ${r.status}`); e.status = r.status; throw e; }
-  return j || {};
-}
-const noServer = () => new Error("You can't sign in from this copy of the game.");
-
-async function myDoc(b) {
-  const d = (await b.db.get(`teams/${b.uid}`)) || {};
-  return d.teams && typeof d.teams === 'object' ? { ...d.teams } : {};
-}
-async function writeMine(b, teams) {
-  const codes = Object.keys(teams).sort((x, y) => (teams[y]?.at || 0) - (teams[x]?.at || 0)).slice(0, MAX_TEAMS);
-  await b.db.set(`teams/${b.uid}`, { codes, teams: Object.fromEntries(codes.map((c) => [c, teams[c]])) });
-}
-
-// A team as read back: { code, owner (relay only), rows: { uid: row } }
+/** A team as read back: { code, owner (relay only), rows: { uid: row } }
+ * @param {string} code @returns {Promise<{ code: string, owner: string | null, rows: Record<string, Doc> }>} */
 export async function getTeam(code) {
   const b = await backend();
-  if (b.kind === 'relay') { const j = await api(b, 'GET', `teams/${code}`); return { code, owner: j.owner || null, rows: j.rows && typeof j.rows === 'object' ? j.rows : {} }; }
-  if (b.kind === 'claude') {
-    const rows = {};
-    for (const d of await b.db.having('teams', 'codes', code)) { const x = d.data?.teams?.[code]; if (x && typeof x === 'object') rows[d.id] = x; }
-    return { code, owner: null, rows };
+  if (b.kind === 'relay') {
+    const j = await api(b, 'GET', `teams/${code}`);
+    return { code, owner: typeof j.owner === 'string' ? j.owner : null, rows: isDoc(j.rows) ? /** @type {Record<string, Doc>} */ (j.rows) : {} };
   }
-  throw noServer();
+  if (b.kind !== 'claude') throw noServer();
+  const rows = /** @type {Record<string, Doc>} */ ({});
+  for (const d of await b.db.having('teams', 'codes', code)) {
+    const t = d.data.teams, x = isDoc(t) ? t[code] : null;
+    if (isDoc(x)) rows[d.id] = x;
+  }
+  return { code, owner: null, rows };
 }
-// A code for a new team, yours from now on: the relay makes one; on claude.ai `make()` does, and
-// it is checked to be free. Then putRow with the creator's row (it holds the team).
+/** @param {string} code */
+const hasRows = async (code) => Object.keys((await getTeam(code)).rows).length > 0;
+
+/** A code for a new team, yours from now on: the relay makes one; on claude.ai `make()` does, and
+ * it is checked to be free. Then putRow with the creator's row (it holds the team).
+ * @param {() => string} make */
 export async function newTeamCode(make) {
   const b = await backend();
-  if (b.kind === 'relay') return (await api(b, 'POST', 'teams', {})).code;
-  if (b.kind === 'claude') {
-    for (let i = 0; i < 5; i++) { const code = make(); if (!Object.keys((await getTeam(code)).rows).length) return code; }
-    throw new Error('Couldn\'t find a free code. Try again.');
+  if (b.kind === 'relay') {
+    const { code } = await api(b, 'POST', 'teams', {});
+    if (typeof code !== 'string') throw new Error('The server gave no team code. Try again.');
+    return code;
   }
-  throw noServer();
+  if (b.kind !== 'claude') throw noServer();
+  for (let i = 0; i < 5; i++) { const code = make(); if (!(await hasRows(code))) return code; }
+  throw new Error('Couldn\'t find a free code. Try again.');
 }
+/** @param {string} code */
 export async function joinTeam(code) {
   const b = await backend();
-  if (b.kind === 'relay') { await api(b, 'POST', `teams/${code}/join`); return true; }
-  if (b.kind === 'claude') {
-    if (!Object.keys((await getTeam(code)).rows).length) { const e = new Error('No team with that code.'); e.status = 404; throw e; }
-    return true;
-  }
-  throw noServer();
+  if (b.kind === 'relay') await api(b, 'POST', `teams/${code}/join`);
+  else if (b.kind !== 'claude') throw noServer();
+  else if (!(await hasRows(code))) throw new HttpError('No team with that code.', 404);
+  return true;
 }
+/** @param {string} code @param {Doc} row */
 export async function putRow(code, row) {
   const b = await backend();
-  if (b.kind === 'relay') { await api(b, 'PUT', `teams/${code}/row`, { row }); return true; }
-  if (b.kind === 'claude') { const t = await myDoc(b); t[code] = { ...row, at: Date.now() }; await writeMine(b, t); return true; }
-  throw noServer();
+  if (b.kind === 'relay') await api(b, 'PUT', `teams/${code}/row`, { row });
+  else if (b.kind === 'claude') await editMine(b, (t) => { t[code] = { ...row, at: Date.now() }; });
+  else throw noServer();
+  return true;
 }
+/** @param {string} code */
 export async function leaveTeam(code) {
   const b = await backend();
-  if (b.kind === 'relay') { await api(b, 'POST', `teams/${code}/leave`); return true; }
-  if (b.kind === 'claude') { const t = await myDoc(b); delete t[code]; await writeMine(b, t); return true; }
-  return false;
+  if (b.kind === 'relay') await api(b, 'POST', `teams/${code}/leave`);
+  else if (b.kind === 'claude') await editMine(b, (t) => { delete t[code]; });
+  return b.kind !== null;
 }

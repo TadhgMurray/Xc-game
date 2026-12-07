@@ -1,0 +1,164 @@
+// What the scenery and people drawing share: a seeded position hash, smooth noise, and the
+// shapes of the objects they draw from. The scene, view, race and track belong to other modules;
+// these typedefs list only the fields used here.
+
+export const TAU = Math.PI * 2;
+
+/**
+ * A canvas and its context, w by h px.
+ * @param {number} w @param {number} h @returns {[HTMLCanvasElement, CanvasRenderingContext2D]}
+ */
+export function canvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return [c, /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'))];
+}
+
+/**
+ * A hash of up to three integers, 0..1: the same place always gives the same value, so nothing
+ * seeded from position shimmers from frame to frame.
+ * @param {number} x @param {number} y @param {number} [s] @returns {number}
+ */
+export function hash(x, y, s = 0) {
+  let v = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 2246822519)) | 0;
+  v = Math.imul(v ^ (v >>> 13), 1274126177); v ^= v >>> 16;
+  return (v >>> 0) / 4294967296;
+}
+/** smooth value noise along one axis, 0..1 @param {number} t @param {number} salt */
+export function vn(t, salt) {
+  const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f);
+  return hash(i, salt) * (1 - u) + hash(i + 1, salt) * u;
+}
+
+// --- 2D path helpers, one fill or stroke each ---------------------------------------------
+/** @param {CanvasRenderingContext2D} ctx @param {string} col @param {number[]} p flat x, y pairs */
+export function fillPath(ctx, col, p) {
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(p[0], p[1]);
+  for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
+  ctx.closePath(); ctx.fill();
+}
+/** @param {CanvasRenderingContext2D} ctx @param {string} col @param {number} w @param {number[]} p flat x, y pairs */
+export function strokePath(ctx, col, w, p) {
+  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(p[0], p[1]);
+  for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
+  ctx.stroke();
+}
+/**
+ * Ellipses [x, y, rx, ry, rotation?, from?, to?] filled as one path.
+ * @param {CanvasRenderingContext2D} ctx @param {string} col @param {number[][]} es
+ */
+export function ellipses(ctx, col, es) {
+  ctx.fillStyle = col; ctx.beginPath();
+  for (const [x, y, rx, ry, rot = 0, a0 = 0, a1 = TAU] of es) ctx.ellipse(x, y, rx, ry, rot, a0, a1);
+  ctx.fill();
+}
+/** @param {CanvasRenderingContext2D} ctx @param {string} col @param {number} x @param {number} y @param {number} r */
+export function disc(ctx, col, x, y, r) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+/**
+ * Fill rectangles [x, y, w, h] in one colour.
+ * @param {CanvasRenderingContext2D} ctx @param {string | CanvasGradient | CanvasPattern} col @param {...number[]} rs
+ */
+export function boxes(ctx, col, ...rs) {
+  ctx.fillStyle = col;
+  for (const [x, y, w, h] of rs) ctx.fillRect(x, y, w, h);
+}
+
+/**
+ * A limb segment that tapers from w[0] to w[1], with rounded ends so joints read as joints;
+ * w[2] swells the middle (a calf, a thigh). Works in either y-up or y-down space.
+ * @param {CanvasRenderingContext2D} ctx @param {Seg} s @param {number[]} w @param {string} col
+ */
+export function limb(ctx, [x0, y0, x1, y1], [w0, w1, bulge = 0], col) {
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1e-6, nx = -dy / L, ny = dx / L;
+  const h0 = w0 / 2, h1 = w1 / 2, hm = ((h0 + h1) / 2 + bulge) * 1.06;
+  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, ccw = dx * ny - dy * nx > 0;
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(x0 + nx * h0, y0 + ny * h0);
+  ctx.quadraticCurveTo(mx + nx * hm, my + ny * hm, x1 + nx * h1, y1 + ny * h1);
+  ctx.arc(x1, y1, h1, Math.atan2(ny, nx), Math.atan2(-ny, -nx), ccw);
+  ctx.quadraticCurveTo(mx - nx * hm, my - ny * hm, x0 - nx * h0, y0 - ny * h0);
+  ctx.arc(x0, y0, h0, Math.atan2(-ny, -nx), Math.atan2(ny, nx), ccw);
+  ctx.closePath(); ctx.fill();
+}
+/**
+ * A rounded rectangle path.
+ * @param {CanvasRenderingContext2D} ctx @param {number} x @param {number} y @param {number} w
+ * @param {number} h @param {number} r
+ */
+// eslint-disable-next-line max-params -- the call shape scene.js uses (re-exported by runner.js)
+export function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+}
+
+/** @typedef {[number, number, number, number]} Seg [x0, y0, x1, y1] */
+/** @typedef {[HTMLCanvasElement, CanvasRenderingContext2D]} CanvasPair */
+/** @typedef {import('../sim/types.js').KitStyle} KitStyle */
+/** @typedef {{ primary: string, secondary: string, style: KitStyle, shorts: string }} Kit */
+/**
+ * @typedef {{ id?: string, name?: string, colors: string[], kit?: Kit, kitStyle?: KitStyle,
+ *   shorts?: string }} TeamLook
+ */
+/**
+ * An athlete's look. hairStyle: short, buzz, curly, cap, bun, pony, braid or long.
+ * @typedef {{ skin: string, hair: string, hairStyle: string, sock: string, shoe: string,
+ *   height: number, gait: number, arm?: number }} Look
+ */
+/**
+ * A spectator (Scene.fan): h their height in metres, cheer 0..1.
+ * @typedef {{ h: number, coat: string, pants: string, skin: string, hat: string | null,
+ *   umbrella: string | null, cheer: number, seed: number, build?: number,
+ *   flag?: string[] | null }} Fan
+ */
+/** @typedef {{ t0: number, dur: number }} Fall */
+/**
+ * A runner, as drawn.
+ * @typedef {{ s: number, phase: number, done?: boolean, fall?: Fall | null, team?: TeamLook | null,
+ *   ath: { id?: string, name?: string, look: Look }, baton?: string | null, isPlayer?: boolean,
+ *   nj?: number }} DrawnRunner
+ */
+/** A steeplechase water jump's plan. @typedef {import('../sim/trackEvents.js').SteeplePlan} WaterPlan */
+/** @typedef {import('../sim/trackEvents.js').Steeple} Steeple */
+/**
+ * @typedef {Readonly<import('../data/oval.js').Oval>} Oval
+ */
+/** @typedef {import('../sim/track.js').Track} SceneTrack */
+/** @typedef {import('../sim/types.js').Theme} Theme */
+/** @typedef {import('../sim/types.js').Stand} Stand [p0, p1, depth, height, kind] */
+/** @typedef {import('../sim/types.js').Course} SceneCourse */
+/** @typedef {import('../sim/race.js').Race} SceneRace */
+/**
+ * What the side camera (scene.js) offers the scenery: screen x of race position s, screen y of
+ * a point l metres across the course, the depth that point is drawn at and its scale.
+ * @typedef {{ race: SceneRace, track: SceneTrack, course: SceneCourse, ppm: number, W: number,
+ *   time: number, sx(s: number): number, ly(s: number, l: number): number, vd(s: number, l: number): number,
+ *   depthScale(l: number): number, emit(kind: string, r: DrawnRunner, n: number): void }} SideCam
+ */
+/**
+ * The rest of the side camera the scenery uses: the ground line gy at s, pixels a metre of depth,
+ * the camera's position, the top of the visible depth, the venue's look and its textures.
+ * @typedef {SideCam & { H: number, theme: Theme, camS: number, topDepth: number, farTreeBase: number,
+ *   dpm: number, dpr: number, gfx: string, ctx: CanvasRenderingContext2D, geom: Oval | null,
+ *   tex: { grass: CanvasPattern, dirt: CanvasPattern } | null, gy(s: number): number,
+ *   lapAt(s: number): number }} SideScene
+ */
+/** A point on the chase camera's course line, its heading and curvature. */
+/** @typedef {{ x: number, y: number, tx: number, ty: number, k: number }} PathPt */
+/** @typedef {{ x: number, y: number, d: number, k: number }} Proj */
+/** @typedef {[number, number, number]} P3 */
+/** A strip end of the course ahead: position, path point, height, half width. */
+/** @typedef {{ s: number, a: PathPt, z: number, hw: number }} StripEnd */
+/**
+ * What the camera behind (chase.js) offers the scenery.
+ * @typedef {{ sc: { race: SceneRace, track: SceneTrack, course: SceneCourse }, lap: number,
+ *   at(s: number): PathPt, z(s: number): number, hw(s: number): number, lapPos(s: number): number,
+ *   side(a: PathPt, off: number): [number, number], bank(s: number, off: number): number,
+ *   proj(x: number, y: number, z: number): Proj | null,
+ *   poly(ctx: CanvasRenderingContext2D, pts: P3[], col: string, seam?: boolean): boolean }} ChaseCam
+ */
+/** @typedef {(col: string, d: number) => string} Fog */
+/** @typedef {(q: { a: PathPt, z: number, s?: number }, off: number, h?: number) => P3} Edge */

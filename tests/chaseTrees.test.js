@@ -53,7 +53,7 @@ test('behind view: trees stand on the ground, never cut off by ground beyond the
           const h = t.h * p.k;
           if (h < 8 || p.y > Hv || p.x < -h / 2 || p.x > W + h / 2) continue; // too small, or its foot is out of the picture
           checked++;
-          const cy = cv.cutY(S, clip, low, it.s, it.d, by);
+          const cy = cv.cutY({ S, clip, low, by }, it.s, it.d);
           if (p.y <= cy + 2) continue; // its foot shows
           cut++;
           // what hides it: the line of the ground at a sample before it on the course
@@ -96,7 +96,7 @@ test('behind view: a tree by a nearer stretch of course stands on that ground', 
   // but not a thing 50 m off
   const clip = new Float32Array(S.length).fill(100), low = new Float32Array(S.length).fill(300), by = new Int32Array(S.length).fill(8);
   low[8] = 100;
-  assert.equal(cv.cutY(S, clip, low, 765), 100);
-  assert.equal(cv.cutY(S, clip, low, 765, 50, by), 300);
-  assert.equal(cv.cutY(S, clip, low, 765, 130, by), 100);
+  assert.equal(cv.cutY({ S, clip, low }, 765), 100);
+  assert.equal(cv.cutY({ S, clip, low, by }, 765, 50), 300);
+  assert.equal(cv.cutY({ S, clip, low, by }, 765, 130), 100);
 });

@@ -1,7 +1,6 @@
-// College programmes for career mode: conferences, coaches and their training
-// philosophies, team culture, facilities, rosters, and the season's national poll.
-// The schools, conferences and regions are real (2026 season); coaches, their
-// philosophies and every athlete are invented.
+// College programmes for career mode: conferences, coaches and their training philosophies, team
+// culture, facilities, rosters and the season's national poll. The schools, conferences and regions
+// are real (2026 season); coaches, their philosophies and every athlete are invented.
 
 import { RNG, clamp, hashStr } from '../util.js';
 import { COLLEGES } from '../data/names.js';
@@ -11,21 +10,42 @@ import { NameBook, coachName } from '../sim/naming.js';
 import { BASE_LEVEL } from './fields.js';
 import { ensureTrainingState, MILES } from './training.js';
 
-// How a coach trains you. `bias` multiplies your weekly gains in each rating,
-// `miles` shifts the coach's prescribed mileage, `risk` scales injury risk.
+/** @typedef {import('./f2types.js').Athlete} Athlete */
+/** @typedef {import('./f2types.js').Career} Career */
+/** @typedef {'M' | 'F'} Sex */
+/** @typedef {'mileage' | 'speed' | 'strength' | 'balanced' | 'development'} PhilKey */
+/** @typedef {'tight' | 'competitive' | 'relaxed' | 'driven'} CultureKey */
+/**
+ * @typedef {{ id: string, name: string, short: string, colors: string[], prestige: number,
+ *   pr: Record<Sex, number>, region: string, conf: string, coach: string, phil: PhilKey,
+ *   culture: CultureKey, facilities: number, altitude: boolean, home: string }} Program
+ */
+
+// How a coach trains you: `bias` multiplies weekly gains in each rating, `miles` shifts the
+// prescribed mileage, `risk` scales injury risk.
+/**
+ * @type {Record<PhilKey, { label: string, sub: string, miles: number, focus: string, bias: Record<string, number>,
+ *   risk: number, detail: string }>}
+ */
 export const PHILOSOPHY = {
-  mileage: { label: 'High mileage', sub: 'Big miles', miles: 12, focus: 'base', bias: { end: 1.22, con: 1.15, spd: 0.85, kck: 0.85 }, risk: 1.12,
+  mileage: { label: 'High mileage', sub: 'Big miles', miles: 12, focus: 'base',
+    bias: { end: 1.22, con: 1.15, spd: 0.85, kck: 0.85 }, risk: 1.12,
     detail: 'Endurance comes fast and speed slowly, and there are a few more injuries.' },
-  speed: { label: 'Speed first', sub: 'Less volume, more kick', miles: -10, focus: 'intervals', bias: { spd: 1.25, kck: 1.3, end: 0.9 }, risk: 0.92,
+  speed: { label: 'Speed first', sub: 'Less volume, more kick', miles: -10, focus: 'intervals',
+    bias: { spd: 1.25, kck: 1.3, end: 0.9 }, risk: 0.92,
     detail: 'Speed and kick come fastest.' },
-  strength: { label: 'Strength & hills', sub: 'Hills and trails', miles: 2, focus: 'hills', bias: { hil: 1.3, mud: 1.25, end: 1.02, spd: 0.95 }, risk: 1.0,
+  strength: { label: 'Strength & hills', sub: 'Hills and trails', miles: 2, focus: 'hills',
+    bias: { hil: 1.3, mud: 1.25, end: 1.02, spd: 0.95 }, risk: 1.0,
     detail: 'Hills and mud come fastest.' },
-  balanced: { label: 'Balanced', sub: 'A bit of everything', miles: 0, focus: 'threshold', bias: { end: 1.06, spd: 1.06, hil: 1.06, kck: 1.06, iq: 1.1, mud: 1.06, con: 1.06 }, risk: 0.96,
+  balanced: { label: 'Balanced', sub: 'A bit of everything', miles: 0, focus: 'threshold',
+    bias: { end: 1.06, spd: 1.06, hil: 1.06, kck: 1.06, iq: 1.1, mud: 1.06, con: 1.06 }, risk: 0.96,
     detail: 'Steady gains in everything.' },
-  development: { label: 'Patient developer', sub: 'Slow and safe', miles: -4, focus: 'threshold', bias: { end: 1.08, con: 1.1, iq: 1.08 }, risk: 0.8,
+  development: { label: 'Patient developer', sub: 'Slow and safe', miles: -4, focus: 'threshold',
+    bias: { end: 1.08, con: 1.1, iq: 1.08 }, risk: 0.8,
     detail: 'Fewer injuries than anywhere else.' },
 };
 
+/** @type {Record<CultureKey, { label: string, sub: string, morale: number, dev: number }>} */
 export const CULTURE = {
   tight: { label: 'Tight-knit', sub: 'Close team', morale: 0.012, dev: 1 },
   competitive: { label: 'Cutthroat', sub: 'Every spot is a fight', morale: -0.006, dev: 1.06 },
@@ -33,77 +53,94 @@ export const CULTURE = {
   driven: { label: 'Driven', sub: 'Nationals or bust', morale: 0.004, dev: 1.03 },
 };
 
-// Real conferences for the 2026 season, after realignment. `members` are the
-// programme shorts from COLLEGES; `meet` names the championship where it isn't
-// just "<short> Championship".
-export const CONFERENCES = {
-  b1g: { name: 'Big Ten Conference', short: 'Big Ten' },
-  big12: { name: 'Big 12 Conference', short: 'Big 12' },
-  sec: { name: 'Southeastern Conference', short: 'SEC' },
-  acc: { name: 'Atlantic Coast Conference', short: 'ACC' },
-  bigeast: { name: 'Big East Conference', short: 'Big East' },
-  ivy: { name: 'Ivy League', short: 'Ivy League', meet: 'Ivy League Heptagonals' },
-  bigsky: { name: 'Big Sky Conference', short: 'Big Sky' },
-  pac12: { name: 'Pac-12 Conference', short: 'Pac-12' },
-  mw: { name: 'Mountain West Conference', short: 'Mountain West' },
-  american: { name: 'American Conference', short: 'American' },
-};
-for (const c of Object.values(CONFERENCES)) c.members = COLLEGES.filter((t) => CONFERENCES[t[7]] === c).map((t) => t[1]);
-export const confMeetName = (conf) => conf.meet || `${conf.short} Championship`;
+/**
+ * @typedef {[string, string, string, string, number, number, string, string]} CollegeRow
+ *   name, short, colours, prestige M/F, region, conf
+ */
+const ROWS = /** @type {CollegeRow[]} */ (COLLEGES);
 
-// The nine NCAA Division I cross country regions, and the ones next door (used to
-// fill out a regional field).
-export const NCAA_REGIONS = ['Northeast', 'Mid-Atlantic', 'Southeast', 'South', 'Great Lakes', 'Midwest', 'South Central', 'Mountain', 'West'];
+// Real conferences for the 2026 season, after realignment. `meet` names the championship where it
+// isn't "<short> Championship"; `members` are programme shorts.
+/** @typedef {{ name: string, short: string, meet?: string, members: string[] }} Conference */
+/** @type {Record<string, Conference>} */
+export const CONFERENCES = Object.fromEntries(Object.entries({
+  b1g: ['Big Ten Conference', 'Big Ten'], big12: ['Big 12 Conference', 'Big 12'],
+    sec: ['Southeastern Conference', 'SEC'],
+  acc: ['Atlantic Coast Conference', 'ACC'], bigeast: ['Big East Conference', 'Big East'],
+  ivy: ['Ivy League', 'Ivy League', 'Ivy League Heptagonals'], bigsky: ['Big Sky Conference', 'Big Sky'],
+  pac12: ['Pac-12 Conference', 'Pac-12'], mw: ['Mountain West Conference', 'Mountain West'],
+  american: ['American Conference', 'American'],
+}).map(([k, [name, short, meet]]) => [k, { name, short, ...(meet ? { meet } : {}),
+  members: ROWS.filter((t) => t[7] === k).map((t) => t[1]) }]));
+/** @param {Pick<Conference, 'short' | 'meet'>} conf */
+export const confMeetName = (conf) => conf.meet ?? `${conf.short} Championship`;
+
+// The nine NCAA Division I cross country regions, and the ones next door (to fill a regional field).
+export const NCAA_REGIONS = ['Northeast', 'Mid-Atlantic', 'Southeast', 'South', 'Great Lakes', 'Midwest',
+  'South Central', 'Mountain', 'West'];
+/** @type {Record<string, string[] | undefined>} */
 const NEAR = {
-  Northeast: ['Mid-Atlantic', 'Great Lakes'], 'Mid-Atlantic': ['Northeast', 'Southeast'], Southeast: ['Mid-Atlantic', 'South'], South: ['Southeast', 'South Central'],
-  'Great Lakes': ['Midwest', 'Mid-Atlantic'], Midwest: ['Great Lakes', 'South Central'], 'South Central': ['Midwest', 'South'], Mountain: ['West', 'South Central'], West: ['Mountain'],
+  Northeast: ['Mid-Atlantic', 'Great Lakes'], 'Mid-Atlantic': ['Northeast', 'Southeast'],
+    Southeast: ['Mid-Atlantic', 'South'], South: ['Southeast', 'South Central'],
+  'Great Lakes': ['Midwest', 'Mid-Atlantic'], Midwest: ['Great Lakes', 'South Central'],
+    'South Central': ['Midwest', 'South'], Mountain: ['West', 'South Central'], West: ['Mountain'],
 };
 // The game's high school regions, seen from the college map: close to home, a day's drive.
+/** @type {Record<string, { close: string[], drive: string[] } | undefined>} */
 const HS_NEAR = {
   Northeast: { close: ['Northeast', 'Mid-Atlantic'], drive: ['Southeast', 'Great Lakes'] },
   West: { close: ['West'], drive: ['Mountain'] },
   Northwest: { close: ['West'], drive: ['Mountain'] },
   Midwest: { close: ['Midwest', 'Great Lakes'], drive: ['South Central', 'Mid-Atlantic', 'South'] },
 };
-export const isLocal = (hsRegion, region) => (HS_NEAR[hsRegion]?.close || [hsRegion]).includes(region);
+/** @param {string} hsRegion @param {string} region */
+export const isLocal = (hsRegion, region) => (HS_NEAR[hsRegion]?.close ?? [hsRegion]).includes(region);
 
 // Home courses stay mapped to the game's courses by region.
+/** @type {Record<string, string[] | undefined>} */
 const HOME_COURSES = {
-  Northeast: ['vcp', 'franklin'], 'Mid-Atlantic': ['holmdel', 'vcp'], Southeast: ['franklin', 'holmdel'], South: ['holmdel', 'franklin'],
-  'Great Lakes': ['lavern', 'zimmer'], Midwest: ['zimmer', 'lavern'], 'South Central': ['lavern', 'mtsac'], Mountain: ['mtsac', 'balboa'], West: ['glendoveer', 'balboa', 'mtsac'],
+  Northeast: ['vcp', 'franklin'], 'Mid-Atlantic': ['holmdel', 'vcp'], Southeast: ['franklin', 'holmdel'],
+    South: ['holmdel', 'franklin'],
+  'Great Lakes': ['lavern', 'zimmer'], Midwest: ['zimmer', 'lavern'], 'South Central': ['lavern', 'mtsac'],
+    Mountain: ['mtsac', 'balboa'], West: ['glendoveer', 'balboa', 'mtsac'],
 };
 // programmes that live and train at altitude (roughly 4,300 ft and up)
 const ALTITUDE = ['NAU', 'AFA', 'WYO', 'COLO', 'UNM', 'CLST', 'BYU', 'UTAH', 'MTST', 'UNCO', 'USU', 'WEB'];
 
 const COACHES = new NameBook(); // no two programmes share a coach's name or surname
-function build(t, i) {
-  const [name, short, c1, c2, prM, prF, region, conf] = t;
+/**
+ * @param {CollegeRow} t
+ * @param {number} i
+ * @returns {Program}
+ */
+function build([name, short, c1, c2, prM, prF, region, conf], i) {
   const prestige = Math.max(prM, prF);
   const rng = new RNG(hashStr('programme:' + short));
-  const philKeys = Object.keys(PHILOSOPHY);
   // the very best programmes lean to volume or balance; small ones are more varied
-  const phil = prestige >= 86 ? rng.pick(['mileage', 'balanced', 'mileage', 'strength', 'speed']) : rng.pick(philKeys);
-  const coachSex = rng.chance(0.35) ? 'F' : 'M';
-  const coach = coachName(rng, coachSex, { region, book: COACHES });
-  const homes = HOME_COURSES[region] || ['franklin'];
+  /** @type {PhilKey[]} */
+  const phils = prestige >= 86 ? ['mileage', 'balanced', 'mileage', 'strength', 'speed']
+    : ['mileage', 'speed', 'strength', 'balanced', 'development'];
+  const phil = rng.pick(phils);
+  const coach = coachName(rng, rng.chance(0.35) ? 'F' : 'M', { region, book: COACHES });
+  const homes = HOME_COURSES[region] ?? ['franklin'];
   const facilities = clamp(Math.round((prestige - 58) / 13 + rng.range(-0.6, 0.6)), 1, 3);
-  return {
-    id: 'c' + short, name, short, colors: [c1, c2], prestige, pr: { M: prM, F: prF }, region,
-    conf, coach, phil,
-    culture: rng.pick(Object.keys(CULTURE)), facilities, altitude: ALTITUDE.includes(short),
-    home: homes[i % homes.length],
-  };
+  /** @type {CultureKey} */
+  const culture = rng.pick(['tight', 'competitive', 'relaxed', 'driven']);
+  return { id: 'c' + short, name, short, colors: [c1, c2], prestige, pr: { M: prM, F: prF }, region, conf, coach, phil,
+    culture, facilities, altitude: ALTITUDE.includes(short), home: homes[i % homes.length] };
 }
 
-export const PROGRAMS = COLLEGES.map(build);
+export const PROGRAMS = ROWS.map(build);
+/** @type {Record<string, Program | undefined>} */
 const BY_ID = Object.fromEntries(PROGRAMS.map((p) => [p.id, p]));
 
-// Coaches' names are kept in the save (c.coaches, by programme id), so a coach keeps their name
-// whatever later versions do to the name pools. coachOf is the name to show.
-export const coachOf = (c, p) => (p && c?.coaches?.[p.id]) || p?.coach || '';
+// Coaches' names are kept in the save (c.coaches), so a coach keeps their name whatever later
+// versions do to the name pools. coachOf is the name to show.
+/** @param {{ coaches?: Record<string, string> } | null | undefined} c @param {Program | null | undefined} p */
+export const coachOf = (c, p) => (p ? c?.coaches?.[p.id] ?? p.coach : '');
 export const coachNames = () => Object.fromEntries(PROGRAMS.map((p) => [p.id, p.coach]));
-// The names the old pools gave, for saves from before coaches were saved: the same seed and
-// the same draws as build() made then (philosophy, sex, given name, surname).
+// The names the old pools gave, for saves from before coaches were saved: the same seed and draws
+// as build() made then (philosophy, sex, given name, surname).
 export function legacyCoachNames() {
   return Object.fromEntries(PROGRAMS.map((p) => {
     const rng = new RNG(hashStr('programme:' + p.short));
@@ -113,153 +150,231 @@ export function legacyCoachNames() {
   }));
 }
 
-// The fictional schools of earlier versions, mapped to a real programme like them,
-// so old saves still load.
+// The fictional schools of earlier versions, mapped to a real programme like them, so old saves load.
+/** @type {Record<string, string | undefined>} */
 export const LEGACY_IDS = {
   cCSU: 'cORE', cBRU: 'cWIS', cPTU: 'cSTAN', cMAU: 'cNAU', cBGA: 'cLOU', cAVU: 'cUNC', cGLU: 'cMICH', cOCU: 'cHARV',
   cSCU: 'cPROV', cRGU: 'cUTEP', cTWU: 'cDUKE', cHPU: 'cWICH', cWSU: 'cBYU', cOZK: 'cARK', cICU: 'cYALE', cSND: 'cGONZ',
   cCBU: 'cASU', cLST: 'cMINN', cSHN: 'cUVA', cBSU: 'cUCON', cFRU: 'cCOLO', cCMB: 'cTENN', cDRF: 'cIOWA', cPAL: 'cWAST',
 };
-export const programById = (id) => BY_ID[id] || BY_ID[LEGACY_IDS[id]] || null;
-export const currentId = (id) => (BY_ID[id] ? id : LEGACY_IDS[id] || id);
+/** @param {string | null | undefined} id @returns {Program | null} */
+export const programById = (id) => (id ? BY_ID[id] ?? BY_ID[LEGACY_IDS[id] ?? ''] ?? null : null);
+/** @param {string} id */
+export const currentId = (id) => (BY_ID[id] ? id : LEGACY_IDS[id] ?? id);
+/** @param {Program} p */
 export const conferenceOf = (p) => CONFERENCES[p.conf];
 
-// Prestige for the men's or the women's team (0: the school has no team of that sex).
-export const prestigeOf = (p, sex) => (sex ? p.pr[sex] : p.prestige) || 0;
+/**
+ * Prestige for the men's or the women's team (0: the school has no team of that sex).
+ * @param {Program} p
+ * @param {Sex | null} [sex]
+ */
+export const prestigeOf = (p, sex) => (sex ? p.pr[sex] : p.prestige);
+/** @param {Program} p @param {Sex | null} [sex] */
 export const hasTeam = (p, sex) => !sex || prestigeOf(p, sex) > 0;
+/** @param {Sex | null} [sex] */
 export const programsFor = (sex) => PROGRAMS.filter((p) => hasTeam(p, sex));
-export const confMembers = (p, sex) => conferenceOf(p).members.map((s) => BY_ID['c' + s]).filter((q) => q && hasTeam(q, sex)).map((q) => q.id);
-// A regional field: the region's programmes first, then its neighbours'.
+/** @param {Program} p @param {Sex | null} [sex] */
+export const confMembers = (p, sex) => conferenceOf(p).members.flatMap((s) => {
+  const q = BY_ID['c' + s];
+  return q && hasTeam(q, sex) ? [q.id] : [];
+});
+/**
+ * A regional field: the region's programmes first, then its neighbours'.
+ * @param {string} region
+ * @param {Sex | null} [sex]
+ */
 export function regionPrefer(region, sex) {
+  /** @param {string[]} rs */
   const ids = (rs) => programsFor(sex).filter((p) => rs.includes(p.region)).map((p) => p.id);
-  return { prefer: ids([region]), near: ids(NEAR[region] || []) };
+  return { prefer: ids([region]), near: ids(NEAR[region] ?? []) };
 }
 
-// the object a race and the UI use for a team
+/**
+ * The object a race and the UI use for a team.
+ * @param {Program} p
+ * @param {Sex | null} [sex]
+ */
 export function programTeam(p, sex) {
-  return { id: p.id, name: p.name, short: p.short, colors: [...p.colors], prestige: prestigeOf(p, sex) || p.prestige, region: p.region, conf: p.conf };
+  return { id: p.id, name: p.name, short: p.short, colors: [...p.colors], prestige: prestigeOf(p, sex) || p.prestige,
+    region: p.region, conf: p.conf };
 }
 
+/** @param {string} homeRegion @param {Program} p */
 export function distanceFromHome(homeRegion, p) {
-  const h = HS_NEAR[homeRegion];
   if (isLocal(homeRegion, p.region)) return { k: 'close', label: 'Close to home', morale: 0.004 };
-  if (h && h.drive.includes(p.region)) return { k: 'drive', label: "A day's drive", morale: 0 };
+  if (HS_NEAR[homeRegion]?.drive.includes(p.region)) return { k: 'drive', label: "A day's drive", morale: 0 };
   return { k: 'far', label: 'Across the country', morale: -0.004 };
 }
 
-// Bring a career save's programme ids up to date (the fictional schools of earlier
-// versions become the real programmes in LEGACY_IDS). Returns true if anything changed.
+/**
+ * Bring a career save's programme ids up to date (the fictional schools of earlier versions become
+ * real programmes). Returns true if anything changed.
+ * @param {Career} c
+ */
 export function upgradeCareerIds(c) {
   let changed = false;
-  const m = (id) => { const n = currentId(id); if (n !== id) changed = true; return n; };
-  const r = c.recruit;
-  if (r && typeof r === 'object') {
-    for (const k of ['interest', 'offers', 'visits', 'letters']) {
-      if (!r[k] || typeof r[k] !== 'object') continue;
-      const out = {};
-      for (const [id, v] of Object.entries(r[k])) { const n = m(id); if (!(n in out) || (k === 'interest' && v > out[n])) out[n] = v; }
-      r[k] = out;
-    }
-    if (r.committed) r.committed = m(r.committed);
-    if (r.signed) r.signed = m(r.signed);
-    if (Array.isArray(r.inbox)) for (const e of r.inbox) if (e && e.pid) e.pid = m(e.pid);
-  }
-  for (const rv of Array.isArray(c.rivals) ? c.rivals : []) {
-    if (rv?.commit) rv.commit = m(rv.commit);
-    if (rv?.team && LEGACY_IDS[rv.team.id]) { rv.team = programTeam(BY_ID[LEGACY_IDS[rv.team.id]], c.sex); changed = true; }
+  /** @param {string} id */
+  const m = (id) => { const n = currentId(id); changed ||= n !== id; return n; };
+  /** @param {string} id @returns {Program} */
+  const legacy = (id) => /** @type {Program} */ (BY_ID[LEGACY_IDS[id] ?? '']);
+  /**
+   * @template T
+   * @param {Record<string, T>} o
+   * @param {(a: T, b: T) => boolean} [better] which to keep when two ids become one
+   */
+  const remap = (o, better = () => false) => {
+    /** @type {Record<string, T>} */
+    const out = {};
+    for (const [id, v] of Object.entries(o)) { const n = m(id); if (!(n in out) || better(v, out[n])) out[n] = v; }
+    return out;
+  };
+  const r = c.recruit; // ensureRecruit has run
+  r.interest = remap(r.interest, (a, b) => a > b);
+  r.offers = remap(r.offers);
+  r.visits = remap(r.visits);
+  r.letters = remap(r.letters);
+  if (r.committed) r.committed = m(r.committed);
+  if (r.signed) r.signed = m(r.signed);
+  for (const e of r.inbox) if (e.pid) e.pid = m(e.pid);
+  for (const rv of c.rivals) {
+    if (rv.commit) rv.commit = m(rv.commit);
+    if (LEGACY_IDS[rv.team.id]) { rv.team = programTeam(legacy(rv.team.id), c.sex); changed = true; }
   }
   if (c.prog && LEGACY_IDS[c.prog]) {
-    const p = BY_ID[LEGACY_IDS[c.prog]];
+    const p = legacy(c.prog);
     c.prog = p.id;
-    c.team = { ...programTeam(p, c.sex), kitStyle: c.team?.kitStyle || 'stripe' };
+    c.team = { ...programTeam(p, c.sex), kitStyle: c.team.kitStyle ?? 'stripe' };
     changed = true;
   }
-  if (c.col && (!c.col.str || Object.keys(c.col.str).some((id) => !BY_ID[id]))) { c.col = null; changed = true; }
+  const col = /** @type {{ str?: object } | null | undefined} */ (c.col); // an older save's may have no strengths
+  if (col && (!col.str || Object.keys(col.str).some((id) => !BY_ID[id]))) { c.col = null; changed = true; }
   return changed;
 }
 
-// risk and gain modifiers for training under this programme
+/**
+ * Risk and gain modifiers for training under this programme.
+ * @param {Program} p
+ * @param {{ redshirt?: boolean }} [o]
+ */
 export function trainingMods(p, { redshirt = false } = {}) {
-  const ph = PHILOSOPHY[p.phil], cu = CULTURE[p.culture];
-  const bias = { ...ph.bias };
-  if (p.altitude) bias.end = (bias.end || 1) * 1.08;
-  const riskMul = ph.risk * (p.facilities === 3 ? 0.85 : p.facilities === 2 ? 0.93 : 1);
-  return { bias, riskMul, devMul: cu.dev * (redshirt ? 1.12 : 1) };
-}
-
-// What the coach wants from you this week.
-export function coachPlan(p, sex, e, nextChamp) {
   const ph = PHILOSOPHY[p.phil];
-  const M = MILES.college;
-  let miles = clamp(Math.round((M.def + ph.miles - (sex === 'F' ? 5 : 0)) / 5) * 5, M.min, M.max);
-  let focus = e.week <= 3 ? 'base' : ph.focus;
-  if (e.type === 'meet' && e.meet.champ) { focus = 'recovery'; miles = Math.round(miles * 0.75 / 5) * 5; }
-  else if (nextChamp) { focus = ph.focus === 'base' ? 'threshold' : ph.focus; miles = Math.round(miles * 0.9 / 5) * 5; }
-  return { focus, miles };
+  const bias = { ...ph.bias };
+  if (p.altitude) bias.end *= 1.08;
+  return { bias, riskMul: ph.risk * [1, 1, 0.93, 0.85][p.facilities],
+    devMul: CULTURE[p.culture].dev * (redshirt ? 1.12 : 1) };
 }
 
-const SCHOL = { full: 'Full scholarship', partial: 'Partial scholarship', none: 'No scholarship', need: 'Need-based aid' };
-export const scholLabel = (k) => SCHOL[k] || SCHOL.none;
-// What a programme can actually offer: Ivy League schools give no athletic scholarships
-export const scholFor = (p, k) => (p && p.conf === 'ivy' ? 'need' : k);
+/** @param {number} x */
+const round5 = (x) => Math.round(x / 5) * 5;
+/**
+ * What the coach wants from you this week.
+ * @param {Program} p
+ * @param {Sex} sex
+ * @param {import('./f2types.js').SchedEvent} e
+ * @param {unknown} nextChamp
+ */
+export function coachPlan(p, sex, e, nextChamp) {
+  const ph = PHILOSOPHY[p.phil], M = MILES.college;
+  const miles = clamp(round5(M.def + ph.miles - (sex === 'F' ? 5 : 0)), M.min, M.max);
+  if (e.type === 'meet' && e.meet.champ) return { focus: 'recovery', miles: round5(miles * 0.75) };
+  if (nextChamp) return { focus: ph.focus === 'base' ? 'threshold' : ph.focus, miles: round5(miles * 0.9) };
+  return { focus: e.week <= 3 ? 'base' : ph.focus, miles };
+}
 
-// A programme's roster as it would be in a given season. Deterministic, so the
-// roster you saw on your visit is the one you join.
+/** @typedef {import('./career.js').Schol} Schol */
+/** @type {Record<string, string | undefined>} */
+const SCHOL = { full: 'Full scholarship', partial: 'Partial scholarship', none: 'No scholarship',
+  need: 'Need-based aid' };
+/** @param {string | null | undefined} k */
+export const scholLabel = (k) => SCHOL[k ?? 'none'] ?? 'No scholarship';
+/**
+ * What a programme can actually offer: Ivy League schools give no athletic scholarships.
+ * @param {Program | null} p
+ * @param {Schol} k
+ * @returns {Schol}
+ */
+export const scholFor = (p, k) => (p?.conf === 'ivy' ? 'need' : k);
+
+/** @param {Program} p @param {Sex} sex */
+const programLevel = (p, sex) => BASE_LEVEL.college - 1 + (prestigeOf(p, sex) - 75) * 0.25;
+/**
+ * @param {RNG} rng
+ * @param {{ p: Program, sex: Sex, level: number, yr: number, book: NameBook }} o
+ * @returns {Athlete}
+ */
+function collegian(rng, { p, sex, level, yr, book }) {
+  const m = Object.assign(makeAthlete(rng, { sex, level, age: 17 + yr, region: p.region, tier: 'college', book }), { yr });
+  ensureTrainingState(m, 'college');
+  return m;
+}
+
+/**
+ * A programme's roster in a given season. Deterministic: the roster you saw on a visit is the one you join.
+ * @param {number} seed
+ * @param {Program} p
+ * @param {Sex} sex
+ * @param {number} season
+ * @param {number} [n]
+ */
 export function programRoster(seed, p, sex, season, n = 13) {
   const rng = new RNG((seed ^ hashStr(p.id + ':' + season)) >>> 0);
-  const base = programLevel(p, sex);
-  const out = [];
-  const book = new NameBook();
-  for (let i = 0; i < n; i++) {
+  const base = programLevel(p, sex), book = new NameBook();
+  // seniors are a few points better than freshmen: everyone grows about that much a year
+  return Array.from({ length: n }, (_, i) => {
     const yr = (i % 4) + 1;
-    // seniors are a few points better than freshmen: everyone grows about that much a year
-    const m = makeAthlete(rng, { sex, level: base - i * 0.6 + (yr - 2.5) * 2.2 + rng.normal(0, 2.4), age: 17 + yr, region: p.region, tier: 'college', book });
-    m.yr = yr;
-    ensureTrainingState(m, 'college');
-    out.push(m);
-  }
-  return out;
+    return collegian(rng, { p, sex, level: base - i * 0.6 + (yr - 2.5) * 2.2 + rng.normal(0, 2.4), yr, book });
+  });
 }
 
-export const programLevel = (p, sex) => BASE_LEVEL.college - 1 + (prestigeOf(p, sex) - 75) * 0.25;
-
-// incoming freshmen for a programme, after its seniors graduate (`roster`: who they join)
+/**
+ * Incoming freshmen for a programme, after its seniors graduate (`roster`: who they join).
+ * @param {RNG} rng
+ * @param {Program} p
+ * @param {Sex} sex
+ * @param {number} n
+ * @param {Athlete[]} [roster]
+ */
 export function programFreshmen(rng, p, sex, n, roster = []) {
-  const out = [];
   const book = new NameBook(roster);
-  for (let i = 0; i < n; i++) {
-    const m = makeAthlete(rng, { sex, level: programLevel(p, sex) - 3.6 + rng.normal(0, 2.6), age: 18, region: p.region, tier: 'college', book });
-    m.yr = 1;
-    ensureTrainingState(m, 'college');
-    out.push(m);
-  }
-  return out;
+  return Array.from({ length: n }, () => collegian(rng,
+    { p, sex, level: programLevel(p, sex) - 3.6 + rng.normal(0, 2.6), yr: 1, book }));
 }
 
-// where you'd sit on a depth chart today
+/**
+ * Where you'd sit on a depth chart today.
+ * @param {Athlete} ath
+ * @param {Athlete[]} roster
+ */
 export function projectedSpot(ath, roster) {
   const me = ovr(ath.a);
   return 1 + roster.filter((m) => ovr(m.a) > me).length;
 }
 
-// Season strength for every programme (fixed for the season, so results line up
-// with the poll) and the national poll built from it.
-// (The men's and the women's poll are separate; with no sex, every programme is ranked on its best team.)
+/**
+ * Season strength for every programme, fixed for the season so results line up with the poll.
+ * The men's and women's polls are separate; with no sex, each programme is ranked on its best team.
+ * @param {number} seed
+ * @param {number} season
+ * @param {Sex | null} [sex]
+ * @returns {Record<string, number>}
+ */
 export function seasonStrengths(seed, season, sex) {
   const rng = new RNG((seed + season * 313 + (sex === 'F' ? 7919 : 0)) >>> 0);
-  const out = {};
-  for (const p of programsFor(sex)) out[p.id] = (prestigeOf(p, sex) - 75) * 0.25 + rng.normal(0, 1);
-  return out;
+  return Object.fromEntries(programsFor(sex).map((p) => [p.id, (prestigeOf(p, sex) - 75) * 0.25 + rng.normal(0, 1)]));
 }
 
-// strength of a real roster on the same scale (mean of the top five, adjusted for depth)
+/**
+ * Strength of a real roster on the same scale (mean of the top five, adjusted for depth).
+ * @param {Athlete[]} athletes
+ */
 export function rosterStrength(athletes) {
   const top = athletes.map((a) => a.a.end).sort((x, y) => y - x).slice(0, 5);
   if (top.length < 5) return -8;
   return top.reduce((s, x) => s + x, 0) / 5 - BASE_LEVEL.college + 3.2;
 }
 
+/** @param {Record<string, number>} strengths @param {string} id */
 export function nationalRank(strengths, id) {
-  const ids = Object.keys(strengths).sort((a, b) => strengths[b] - strengths[a]);
-  return ids.indexOf(id) + 1;
+  return Object.keys(strengths).sort((a, b) => strengths[b] - strengths[a]).indexOf(id) + 1;
 }

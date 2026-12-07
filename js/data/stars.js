@@ -9,6 +9,13 @@
 //   past    1 for a runner from an earlier era (they turn up less often)
 //   skin    d (darker) or m (medium) where the nation alone doesn't say
 
+/** @typedef {'800'|'mid'|'long'|'xc'|'steeple'|'road'} StarKind */
+/**
+ * @typedef {[first: string, last: string, nation: string, sex: 'M'|'F', level: number, kind: StarKind,
+ *   past?: number, skin?: 'd'|'m'|null]} Star
+ */
+
+/** @type {Record<StarKind, number[]>} */
 export const STAR_KINDS = {
   // [end, spd, hil, mud, kck, iq, con] as offsets from the level
   800: [-7, 3, -8, -9, 3, -1, -2],
@@ -19,6 +26,7 @@ export const STAR_KINDS = {
   road: [1, -7, -1, -4, -7, 0, 1],
 };
 
+/** @type {Star[]} */
 export const STARS = [
   // Kenya
   ['Eliud', 'Kipchoge', 'KEN', 'M', 95, 'road', 1], ['Geoffrey', 'Kamworor', 'KEN', 'M', 93, 'xc'],
@@ -111,7 +119,8 @@ export const STARS = [
   ['Mohamed', 'Katir', 'ESP', 'M', 91, 'long', 0, 'm'], ['Adel', 'Mechaal', 'ESP', 'M', 90, 'mid', 0, 'm'],
   ['Mario', 'García', 'ESP', 'M', 90, 'mid'], ['Fermín', 'Cacho', 'ESP', 'M', 93, 'mid', 1],
   ['Thierry', 'Ndikumwenayo', 'ESP', 'M', 90, 'long', 0, 'd'],
-  ['Marta', 'García', 'ESP', 'F', 90, 'long'], ['Marta', 'Pérez', 'ESP', 'F', 89, 'mid'], ['Esther', 'Guerrero', 'ESP', 'F', 88, 'mid'],
+  ['Marta', 'García', 'ESP', 'F', 90, 'long'], ['Marta', 'Pérez', 'ESP', 'F', 89, 'mid'],
+  ['Esther', 'Guerrero', 'ESP', 'F', 88, 'mid'],
   ['Jimmy', 'Gressier', 'FRA', 'M', 90, 'long'], ['Azeddine', 'Habz', 'FRA', 'M', 90, 'mid', 0, 'm'],
   ['Mahiedine', 'Mekhissi', 'FRA', 'M', 93, 'steeple', 1, 'm'], ['Gabriel', 'Tual', 'FRA', 'M', 90, '800', 0, 'm'],
   ['Alessia', 'Zarbo', 'FRA', 'F', 88, 'long'], ['Agathe', 'Guillemot', 'FRA', 'F', 89, 'mid'],

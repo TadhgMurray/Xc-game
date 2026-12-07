@@ -3,17 +3,31 @@
 
 import { esc, fmtTime, ordinal } from '../util.js';
 import { bests, whereText, fmtFlat } from '../game/bests.js';
+import { TIER_SHORT } from './screenTypes.js';
 
-const LVL = { hs: 'HS', college: 'College', pro: 'Pro' };
-const row = (h) => `<li><span class="wk bnum" title="Rating">${h.rating.pts}</span><span class="t">${esc(h.meet)}<small>${esc(whereText(h))}, ${ordinal(h.place)} in ${fmtTime(h.time, h.track ? 2 : 1)}, S${h.s} ${LVL[h.tier] || ''}</small></span><span class="rs" title="What it was worth on a flat track">${esc(fmtFlat(h.rating))}${h.rating.est ? ' <small class="muted" title="Rated before ratings kept the day\'s weather: on the course\'s usual day">≈</small>' : ''}</span></li>`;
+/** @typedef {import('./screenTypes.js').Career} Career */
+/** @typedef {import('./screenTypes.js').HistoryEntry} HistoryEntry */
 
-// `all`: the career summary (more rows, no season line); `season`: the season's own list
+/** @param {HistoryEntry} h */
+const row = (h) => `<li><span class="wk bnum" title="Rating">${h.rating?.pts}</span><span class="t">${esc(h.meet)}<small>${
+  esc(whereText(h))}, ${ordinal(h.place ?? 0)} in ${fmtTime(h.time, h.track ? 2 : 1)}, S${h.s} ${TIER_SHORT[h.tier]}</small></span>`
+  + `<span class="rs" title="What it was worth on a flat track">${esc(fmtFlat(h.rating))}${h.rating?.est
+    ? ' <small class="muted" title="Rated before ratings kept the day\'s weather: on the course\'s usual day">≈</small>'
+    : ''}</span></li>`;
+
+/**
+ * @param {Career} c
+ * @param {{ all?: boolean, season?: boolean }} [o] all: the career summary (more rows); season: the season's own list
+ */
 export function bestsPanel(c, { all = false, season = false } = {}) {
   const b = bests(c, all ? 10 : 5);
   if (!b.count) return '';
-  const list = season ? (c.history || []).filter((h) => h.s === c.season && h.place && h.rating).sort((x, y) => y.rating.pts - x.rating.pts).slice(0, 5) : b.top;
+  const list = season
+    ? c.history.filter((h) => h.s === c.season && h.place && h.rating).sort((x, y) => (y.rating?.pts ?? 0) - (x.rating?.pts ?? 0)).slice(0, 5)
+    : b.top;
   return `<div class="panel bests"><h3>Best performances</h3>
-    <p class="muted" style="font-size:14px;margin:0 0 8px">${b.season ? `Season best <b style="color:var(--ink)">${b.season.rating.pts}</b>` : 'No rated race this season yet'}, career best <b style="color:var(--ink)">${b.career.rating.pts}</b> (${esc(b.career.meet)}).</p>
+    <p class="muted" style="font-size:14px;margin:0 0 8px">${b.season ? `Season best <b style="color:var(--ink)">${b.season.rating.pts}</b>`
+    : 'No rated race this season yet'}, career best <b style="color:var(--ink)">${b.career.rating.pts}</b> (${esc(b.career.meet)}).</p>
     ${list.length ? `<ul class="sched">${list.map(row).join('')}</ul>` : ''}
   </div>`;
 }

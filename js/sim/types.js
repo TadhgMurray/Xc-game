@@ -1,0 +1,283 @@
+// Shared domain types for the race sim: courses, runners, races, the weather.
+// Types only (JSDoc): import them with `import('../sim/types.js').Runner` and so on.
+
+// --- courses ------------------------------------------------------------------------------
+
+/** @typedef {'grass'|'dirt'|'woods'|'mud'|'paved'|'gravel'|'sand'|'track'} Terrain */
+/** @typedef {'clear'|'overcast'|'rain'|'drizzle'|'fog'|'indoors'} Sky the venue's usual race-day sky */
+/** @typedef {'hsB'|'hsG'|'colM'|'colW'|'proM'|'proW'} DivKey */
+/** @typedef {'sash'|'stripe'|'band'|'yoke'|'plain'|'hoops'} KitStyle a vest's pattern (hoops are drawn plain) */
+/** @typedef {'hs'|'college'|'pro'} Tier */
+/** @typedef {'M'|'F'} Sex */
+
+/** A stretch of a lap: lap metres from and to, its name, the ground, its width (m). */
+/** @typedef {[start: number, end: number, name: string, terrain: Terrain, width: number]} Section */
+
+/**
+ * @typedef {{ type: 'hay'|'mill'|'roof'|'water'|'bridge', at: number,
+ *   len?: number }} Feature something on the course, at lap metres
+ */
+
+/**
+ * A landmark drawn on the map and in the scenery (render code reads the extra fields).
+ * @typedef {{ kind: string, at?: [number, number], dir?: number, dist?: number, base: number,
+ *   name?: string, zoom?: number, wall?: string, roof?: string, open?: boolean }} Landmark
+ */
+
+/** @typedef {'autumn' | 'eucalyptus' | 'conifer' | 'palm' | 'poplar' | 'bare'} TreeKind */
+/**
+ * How a venue looks.
+ * @typedef {{ sky: [string, string], sun: [number, number, string], backdrop: string, back: string,
+ *   trees: TreeKind, grass: string, rough: string, dirt: string, crowd: number, leaves?: boolean,
+ *   heat?: boolean, breath?: boolean, board?: number, lights?: boolean, roof?: 'barrel'|'flat' }} Theme
+ */
+
+/** An indoor oval: straight length, lanes, lane width (m), banking (degrees). */
+/** @typedef {{ str: number, lanes: number, laneW: number, bank?: number }} OvalSpec */
+
+/** A stand by a track: lap metres from and to, depth and height (m), what it is. */
+/**
+ * @typedef {[p0: number, p1: number, depth: number, height: number,
+ *   kind: 'grand'|'open'|'bleach'|'berm'|'arena']} Stand
+ */
+
+/**
+ * A cross country course or a track. One lap of it; position 0 is the finish line.
+ * Tracks carry `track: true` and the track-only fields.
+ * @typedef {object} Course
+ * @property {string} id
+ * @property {string} name
+ * @property {string} [place]
+ * @property {string} [country]
+ * @property {string} [region]
+ * @property {string} blurb
+ * @property {string} [meets]
+ * @property {number} lap metres
+ * @property {Partial<Record<DivKey|'hs', number>>} [dist] race distance by division, where not the usual
+ * @property {number} mud 0..1
+ * @property {number} temp usual race-day °C
+ * @property {Sky} weather
+ * @property {[number, number][]} elev lap metres, metres above sea level
+ * @property {Section[]} s
+ * @property {Feature[]} features
+ * @property {Landmark[]} landmarks
+ * @property {[number, number][]} map the course drawn on a 0-100 map, y down
+ * @property {{ map: string, elev: string, approx?: boolean }} [source]
+ * @property {Theme} theme
+ * @property {number} [rough] tussocks and plough: a cost on every metre
+ * @property {number} [alt] altitude, metres
+ * @property {true} [track]
+ * @property {string} [surface] the track's colour
+ * @property {Stand[]} [stands]
+ * @property {boolean} [indoor]
+ * @property {OvalSpec} [oval] an indoor 200 m oval
+ * @property {boolean} [local] a local indoor venue (localIndoor)
+ * @property {'in'|'out'} [water] which side of the second bend the steeple's water jump is
+ */
+
+/**
+ * A division: who races, how far.
+ * @typedef {{ label: string, short: string, sex: Sex, dist: number, tier: Tier, key: string,
+ *   track?: { cs: number, dprime: number, jump: number } }} Division
+ */
+
+// --- runners ------------------------------------------------------------------------------
+
+/** @typedef {'front'|'pack'|'even'|'kick'} Tactic */
+/** @typedef {{ end: number, spd: number, hil: number, mud: number, kck: number, iq: number, con: number }} Ratings */
+
+/**
+ * @typedef {{ skin: string, hair: string, hairStyle: string, height: number, shoe: string, sock: string,
+ *   gait: number, arm: number }} Look
+ */
+
+/**
+ * An athlete: who a runner is, between races. Career code adds its own fields.
+ * @typedef {object} Athlete
+ * @property {string} id
+ * @property {string} first
+ * @property {string} last
+ * @property {boolean} [mono] known by one name
+ * @property {Sex} sex
+ * @property {number} age
+ * @property {string|null} nation
+ * @property {Ratings} a
+ * @property {number} pot
+ * @property {Tactic} tactic
+ * @property {Look} look
+ * @property {number} fitness
+ * @property {number} fatigue
+ * @property {number} injury
+ * @property {number} [hrd] hurdling, for the steeple
+ * @property {number|string} [spec] the event they specialise in
+ * @property {string} [star] a real runner: their kind (js/data/stars.js)
+ * @property {number} [past] a star from an earlier era
+ * @property {number} [relayLeg] the relay leg they're picked for
+ * @property {string} [tm] a team career member's uid (js/game/teamRace.js)
+ * @property {string} [league] a league friend's uid, in a live league race (js/ui/leagueLive.js)
+ */
+
+/**
+ * Ratings turned into the race model: critical speed and its drift, the W' tank, top speed,
+ * and how hills, mud and the kick treat them. Speeds m/s, W' metres.
+ * @typedef {{ cs: number, dprime: number, vmax: number, drift: number, upK: number, downK: number,
+ *   mudK: number, kickEff: number, noise: number, startBoost: number, hill: number }} Physiology
+ */
+
+/**
+ * A human runner's controls.
+ * @typedef {{ auto: boolean, effort: number, surge: boolean, follow: boolean, touched?: boolean,
+ *   dialSet?: boolean, base?: number, steer?: number, dip?: boolean, held?: boolean }} Ctrl
+ */
+
+/** @typedef {{ t0: number, dur: number, side: number }} Fall */
+/** @typedef {{ at: number, water: boolean, n: number }} Jump a steeple barrier, in race metres */
+
+/**
+ * A runner in a race. s is metres along the course, l metres from the left tape.
+ * @typedef {object} Runner
+ * @property {Athlete} ath
+ * @property {string} teamId
+ * @property {Team|undefined} team
+ * @property {Physiology} ph
+ * @property {number} idx
+ * @property {number} bib
+ * @property {boolean} isPlayer
+ * @property {Tactic} tactic
+ * @property {number} s
+ * @property {number} l
+ * @property {number} lt the lane they're steering for
+ * @property {number} lv sideways speed
+ * @property {number} v
+ * @property {number} vEq effort, as a speed on flat ground
+ * @property {number} [es] effort smoothed over a few seconds
+ * @property {number} w what's left in the tank
+ * @property {number} target
+ * @property {number} decideIn
+ * @property {number} noise
+ * @property {number} laneBias
+ * @property {number} passT
+ * @property {boolean} blocked
+ * @property {boolean} draft
+ * @property {boolean} bonk
+ * @property {boolean} bonkLogged
+ * @property {number} [bonks]
+ * @property {number} [csPen] critical speed lost to blowing up
+ * @property {boolean} done
+ * @property {number|null} time
+ * @property {number} place
+ * @property {number[]} splits
+ * @property {number[]} kmPlace
+ * @property {number} phase stride phase, for drawing
+ * @property {number} hop
+ * @property {Ctrl|null} ctrl
+ * @property {{ type: 'push'|'settle', until: number }|null} order a coach's call
+ * @property {string|null} packLeader
+ * @property {number} curPlace
+ * @property {number} contact
+ * @property {number} lean
+ * @property {number|null} [wPrev]
+ * @property {{ who: Runner, until: number }|null} [cover]
+ * @property {string} [coverSeen]
+ * @property {number} [coverT]
+ * @property {number} [moveSaid]
+ * @property {number} [ref800]
+ * @property {number|null} [mudO] the mud line they've chosen, metres right of the middle
+ * @property {Fall|null} [fall]
+ * @property {number} [fallT0]
+ * @property {number} [falls]
+ * @property {number[]} [fallAt]
+ * @property {number} [hurt]
+ * @property {number} [dipAt]
+ * @property {number} [dipLate]
+ * @property {boolean} [dive]
+ * @property {boolean} [photo]
+ * @property {number} [finL]
+ * @property {number} [accK] how quickly they pick up speed
+ * @property {number} [lane] 800 m lane draw
+ * @property {number} [nj] steeple: the next jump
+ * @property {{ J: Jump, to: number, f: number, loss: number, fall?: boolean }|null} [jmp]
+ * @property {number} [wet] steeple: where they came out of the water
+ * @property {boolean} [blindJump]
+ * @property {number} [blindLogT]
+ * @property {number} [jumpFalls]
+ * @property {{ n: number, lost: number }} [jumps]
+ * @property {string} [pid] multiplayer: the player's id
+ * @property {string} [pname] multiplayer: the name shown for the player
+ * @property {string} [tag] multiplayer: the player's colour
+ * @property {string|null} [prof] the stats profile a player's result goes to
+ * @property {import('./relay.js').RelayState} [relay] a relay team's slot: its legs and exchanges
+ * @property {string|null} [baton] the baton's colour, when it's in hand
+ * @property {number} [s0] relay: where they were a step ago
+ * @property {number} [vs] relay: ground speed along the race line
+ * @property {number} [vl] drawing: the displayed lane, easing toward l
+ * @property {number} [dep] drawing: depth from the near tape this frame
+ * @property {number|null} [_sx] drawing: screen position of the head this frame
+ * @property {number} [_sy]
+ * @property {number} [_stT] drawing: the shared tick the stride last moved on
+ */
+
+/**
+ * A team in a race (a school, a college, a club or a nation).
+ * @typedef {{ id: string, name: string, short?: string, colors: string[], region?: string, conf?: string,
+ *   prestige?: number, nation?: string, kitStyle?: KitStyle }} Team
+ */
+
+/**
+ * Who starts a race.
+ * @typedef {{ ath: Athlete, teamId: string, bib?: number, dayForm?: number, freshness?: number,
+ *   tactic?: Tactic, packLeader?: string|null }} Entrant
+ */
+
+/** @typedef {'info'|'player'|'move'|'lead'|'section'|'split'|'win'|'bonk'|'weather'|'relay'|'net'} LogType 'net': an online race's own lines (js/ui/multiNet.js) */
+/**
+ * A line in the race log: one this game's race wrote, or (net) one an online race's host sent,
+ * whose type is whatever the host's game called it (js/ui/multiNet.js).
+ * @typedef {{ t: number, text: string, type: LogType, who: string|null, where?: string, net?: undefined }
+ *   | { t: number, text: string, type: string, who: string|null, where?: undefined, net: true }} LogEvent
+ */
+
+// --- the weather --------------------------------------------------------------------------
+
+/** @typedef {{ speed: number, to: number }} Wind to: the direction it blows toward, radians in map space */
+/** @typedef {'rain'|'sleet'|'snow'} Precip */
+
+/**
+ * A race-day forecast: plain data, made before the race exists. Its chances are the ones the
+ * race uses. pHeavier and pEase are set when it is raining at the start, pRain when not.
+ * @typedef {object} Forecast
+ * @property {number} v
+ * @property {string} course
+ * @property {number} temp
+ * @property {'clear'|'overcast'|'fog'} sky
+ * @property {number} rain0 rain at the start, 0..1
+ * @property {Precip|null} kind0
+ * @property {number} ground how soft the ground is against an ordinary day
+ * @property {number} pFrozen
+ * @property {number} base
+ * @property {number} [pHeavier]
+ * @property {number} [pEase]
+ * @property {number} [pRain]
+ * @property {[number, number]} window
+ * @property {number} peak
+ * @property {number} tempDrop
+ * @property {Wind} wind
+ * @property {number} pWind
+ * @property {'up'|'swing'} windKind
+ */
+
+/**
+ * What the weather does during a race, at a fraction f of it.
+ * @typedef {{ say: 'starts', f: number, rain: number, kind: Precip, temp: number }
+ *   | { say: 'heavier', f: number, rain: number, kind: Precip|null, temp?: number }
+ *   | { say: 'easing'|'stops', f: number, rain: number }
+ *   | { say: 'windup'|'swing', f: number, wind: Wind }} WeatherEvent
+ */
+
+// --- the engine's classes -----------------------------------------------------------------
+
+/** @typedef {import('./race.js').Race} Race */
+/** @typedef {import('./race.js').Track} Track */
+/** @typedef {import('./weather.js').LiveWeather} Weather */
+
+export {};

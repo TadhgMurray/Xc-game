@@ -9,85 +9,142 @@
 // relay if one is configured (config.js), then, only with the dev flag, BroadcastChannel
 // between tabs of one browser.
 
-import { relayUrl, devLocal } from './config.js';
+import { relayUrl, devLocal, wait, claudeUse } from './config.js';
 
-const wait = (ms, v) => new Promise((res) => setTimeout(() => res(v), ms));
+/** @typedef {Record<string, unknown>} Msg */
+/**
+ * @typedef {object} Chan a room, opened
+ * @property {string} kind
+ * @property {(topic: string, data: unknown) => void} emit
+ * @property {(topic: string, fn: (data: unknown) => void) => void} on
+ * @property {(state: unknown) => void} presence
+ * @property {(fn: (list: Msg[]) => void) => void} onPeers
+ * @property {() => void} leave
+ * @property {() => boolean} [up] false while the connection is down (the relay)
+ */
+/** @typedef {{ kind: string, open(code: string): Promise<Chan> }} Transport */
+
+/** @template T @param {() => T} fn @returns {T | undefined} */
 const safe = (fn) => { try { return fn(); } catch (e) { console.warn('net', e); return undefined; } };
+/** @param {unknown} x @returns {x is Msg} */
+const isMsg = (x) => !!x && typeof x === 'object';
 
-// presence lists come in whatever shape the transport uses: keep the states that are ours
+/** a list that may come as an array, a Map or an object @param {unknown} x @returns {unknown[]} */
+function normList(x) {
+  if (Array.isArray(x)) return x;
+  if (x instanceof Map) return [...x.values()];
+  return isMsg(x) ? Object.values(x) : [];
+}
+/** presence lists come in whatever shape the transport uses: keep the states that are ours
+ * @param {unknown} peers @returns {Msg[]} */
 export function normPeers(peers) {
-  const list = Array.isArray(peers) ? peers : peers && typeof peers === 'object' ? (peers instanceof Map ? [...peers.values()] : Object.values(peers)) : [];
-  const out = [];
-  for (const p of list) {
-    for (const c of [p, p?.presence, p?.state, p?.data]) if (c && typeof c === 'object' && typeof c.pid === 'string') { out.push(c); break; }
-  }
-  return out;
+  return normList(peers).flatMap((p) => {
+    const c = isMsg(p) ? [p, p.presence, p.state, p.data].find((c) => isMsg(c) && typeof c.pid === 'string') : null;
+    return isMsg(c) ? [c] : [];
+  });
 }
 
 // --- the claude.ai room ----------------------------------------------------------------
-let roomP = null;
+/** @typedef {{ emit(t: string, d: unknown): void, on(t: string, fn: (d: unknown) => void): unknown,
+ *   presence(s: unknown): void, onPeers(fn: (p: unknown) => void): unknown, leave?: () => void,
+ *   join?: (name: string) => Promise<RoomApi> }} RoomApi */
+let roomP = /** @type {Promise<RoomApi | null> | null} */ (null);
+/** can take a while, and may come back null (not on claude.ai, or not allowed) */
 export function roomApi() {
-  // can take a while, and may come back null (not on claude.ai, or not allowed)
-  roomP ||= (async () => { try { return (await Promise.race([window.claude?.use?.('room'), wait(12000, null)])) || null; } catch { return null; } })();
+  roomP ??= (async () => {
+    try { return /** @type {RoomApi | null} */ (await Promise.race([claudeUse()?.('room'), wait(12000, null)])) ?? null; }
+    catch { return null; }
+  })();
   return roomP;
 }
+/** @param {RoomApi} ch @returns {Chan} */
 function wrapRoom(ch) {
-  const offs = [];
+  const offs = /** @type {unknown[]} */ ([]);
   return {
     kind: 'room',
     emit: (topic, data) => safe(() => ch.emit(topic, data)),
-    on: (topic, fn) => { const off = safe(() => ch.on(topic, (data) => fn(data))); offs.push(off); },
+    on: (topic, fn) => { offs.push(safe(() => ch.on(topic, (data) => fn(data)))); },
     presence: (state) => safe(() => ch.presence(state)),
-    onPeers: (fn) => { const off = safe(() => ch.onPeers((peers) => fn(normPeers(peers)))); offs.push(off); },
-    leave: () => { for (const o of offs) if (typeof o === 'function') safe(o); safe(() => ch.leave?.()); },
+    onPeers: (fn) => { offs.push(safe(() => ch.onPeers((peers) => fn(normPeers(peers))))); },
+    leave: () => { for (const o of offs) if (typeof o === 'function') safe(/** @type {() => void} */ (o)); safe(() => ch.leave?.()); },
   };
 }
+/** @returns {Promise<Transport | null>} */
 async function roomTransport() {
   const room = await roomApi();
-  if (!room || typeof room.emit !== 'function') return null;
-  return { kind: 'room', open: async (code) => wrapRoom(typeof room.join === 'function' ? await room.join('harrier-' + code) : room) };
+  if (typeof room?.emit !== 'function') return null;
+  return { kind: 'room', open: async (code) => wrapRoom(room.join ? await room.join('harrier-' + code) : room) };
 }
 
-// Who the player is on claude.ai, for a default name. Names may be empty.
+/** Who the player is on claude.ai, for a default name. Names may be empty. */
 export async function profileName() {
   try {
-    const u = await Promise.race([window.claude?.use?.('user'), wait(4000, null)]);
+    const u = /** @type {{ id(): Promise<unknown>, profiles(ids: unknown[]): Promise<unknown> } | null} */ (
+      await Promise.race([claudeUse()?.('user'), wait(4000, null)]));
     if (!u) return '';
-    const id = await u.id();
-    const p = await u.profiles([id]);
-    const list = Array.isArray(p) ? p : p && typeof p === 'object' ? Object.values(p) : [];
-    for (const x of list) { const n = typeof x === 'string' ? x : x?.name || x?.displayName || ''; if (n) return String(n); }
+    const p = await u.profiles([await u.id()]);
+    for (const x of normList(p)) {
+      const n = isMsg(x) ? [x.name, x.displayName].find(Boolean) : x;
+      if (typeof n === 'string' && n) return n;
+    }
   } catch { /* no profile */ }
   return '';
 }
 
+/** Messages to everyone on `hs[topic]`, and peer lists to `peerFns`: what both of the
+ * transports below keep. */
+function listeners() {
+  const hs = /** @type {Record<string, ((d: unknown) => void)[]>} */ ({});
+  const peerFns = /** @type {((list: Msg[]) => void)[]} */ ([]);
+  return {
+    on: (/** @type {string} */ topic, /** @type {(d: unknown) => void} */ fn) => { (hs[topic] ??= []).push(fn); },
+    onPeers: (/** @type {(list: Msg[]) => void} */ fn) => { peerFns.push(fn); },
+    /** @param {unknown} topic @param {unknown} data */
+    hear: (topic, data) => { if (typeof topic === 'string') for (const fn of hs[topic] ?? []) safe(() => fn(data)); },
+    /** @param {Msg[]} list */
+    peers: (list) => { for (const fn of peerFns) safe(() => fn(list)); },
+  };
+}
+
 // --- a WebSocket relay (server/relay.mjs) -------------------------------------------------
+/** @param {string} url @returns {Transport} */
 export function wsTransport(url) {
   return {
     kind: 'ws',
     open: (code) => new Promise((resolve, reject) => {
-      const hs = {}, peerFns = [];
-      let ws = null, mine = null, closed = false, tries = 0, opened = false;
-      const send = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+      const L = listeners();
+      let ws = /** @type {WebSocket | null} */ (null);
+      let mine = /** @type {unknown} */ (null);
+      let closed = false, tries = 0, opened = false;
+      const send = (/** @type {object} */ m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
+      /** @type {Chan} */
       const chan = {
         kind: 'ws',
         emit: (topic, data) => send({ t: 'msg', topic, data }),
-        on: (topic, fn) => { (hs[topic] ||= []).push(fn); },
+        on: L.on,
         presence: (state) => { mine = state; send({ t: 'presence', data: state }); },
-        onPeers: (fn) => peerFns.push(fn),
-        leave: () => { closed = true; send({ t: 'leave' }); safe(() => ws.close()); },
-        up: () => !!ws && ws.readyState === 1,
+        onPeers: L.onPeers,
+        leave: () => { closed = true; send({ t: 'leave' }); safe(() => ws?.close()); },
+        up: () => ws?.readyState === 1,
+      };
+      /** @param {Msg} m */
+      const take = (m) => {
+        if (m.t === 'joined' && !opened) { opened = true; resolve(chan); }
+        else if (m.t === 'error' && !opened) {
+          closed = true; reject(new Error(typeof m.why === 'string' && m.why ? m.why : 'refused')); safe(() => ws?.close());
+        }
+        else if (m.t === 'msg') L.hear(m.topic, m.data);
+        else if (m.t === 'peers') {
+          L.peers(normPeers((Array.isArray(m.peers) ? m.peers : []).map((p) => (isMsg(p) ? p.data : undefined))));
+        }
       };
       const connect = () => {
         try { ws = new WebSocket(url); } catch (e) { reject(e); return; }
         ws.onopen = () => { tries = 0; send({ t: 'join', room: 'harrier-' + code }); if (mine) send({ t: 'presence', data: mine }); };
         ws.onmessage = (e) => {
-          let m; try { m = JSON.parse(e.data); } catch { return; }
-          if (!m || typeof m !== 'object') return;
-          if (m.t === 'joined' && !opened) { opened = true; resolve(chan); }
-          else if (m.t === 'error' && !opened) { closed = true; reject(new Error(m.why || 'refused')); safe(() => ws.close()); }
-          else if (m.t === 'msg' && typeof m.topic === 'string') for (const fn of hs[m.topic] || []) safe(() => fn(m.data));
-          else if (m.t === 'peers') { const list = normPeers((Array.isArray(m.peers) ? m.peers : []).map((p) => p?.data)); for (const fn of peerFns) safe(() => fn(list)); }
+          /** @type {unknown} */
+          let m; try { m = JSON.parse(String(e.data)); } catch { return; }
+          if (isMsg(m)) take(m);
         };
         ws.onclose = () => {
           if (closed) return;
@@ -99,27 +156,35 @@ export function wsTransport(url) {
         ws.onerror = () => {};
       };
       connect();
-      setTimeout(() => { if (!opened) { closed = true; safe(() => ws.close()); reject(new Error('timeout')); } }, 8000);
+      setTimeout(() => { if (!opened) { closed = true; safe(() => ws?.close()); reject(new Error('timeout')); } }, 8000);
     }),
   };
 }
 
 // --- two tabs of one browser (testing) --------------------------------------------------
+/** @returns {Transport} */
 export function localTransport() {
   return {
     kind: 'local',
     open: async (code) => {
-      const bc = new BroadcastChannel('harrier-mp-' + code), me = Math.random().toString(36).slice(2);
-      const hs = {}, peerFns = [], peers = new Map();
-      let mine = null;
-      const notify = () => { const list = [...peers.values()].map((p) => p.data); if (mine) list.push(mine); for (const fn of peerFns) safe(() => fn(normPeers(list))); };
-      const post = (m) => safe(() => bc.postMessage({ ...m, id: me }));
+      const bc = new BroadcastChannel('harrier-mp-' + code), me = Math.random().toString(36).slice(2), L = listeners();
+      const peers = /** @type {Map<string, { data: unknown, seen: number }>} */ (new Map());
+      let mine = /** @type {unknown} */ (null);
+      const notify = () => { const list = [...peers.values()].map((p) => p.data); if (mine) list.push(mine); L.peers(normPeers(list)); };
+      const post = (/** @type {Msg} */ m) => safe(() => bc.postMessage({ ...m, id: me }));
       bc.onmessage = (e) => {
-        const m = e.data; if (!m || typeof m !== 'object' || m.id === me) return;
-        if (m.k === 'm' && typeof m.topic === 'string') for (const fn of hs[m.topic] || []) safe(() => fn(m.data));
-        else if (m.k === 'p') { const prev = peers.get(m.id); peers.set(m.id, { data: m.data, seen: Date.now() }); if (!prev || JSON.stringify(prev.data) !== JSON.stringify(m.data)) notify(); }
-        else if (m.k === 'b') { if (peers.delete(m.id)) notify(); }
-        else if (m.k === 'q' && mine) post({ k: 'p', data: mine });
+        const m = /** @type {unknown} */ (e.data);
+        if (!isMsg(m) || m.id === me) return;
+        const id = String(m.id), prev = peers.get(id);
+        switch (m.k) {
+          case 'm': L.hear(m.topic, m.data); break;
+          case 'p':
+            peers.set(id, { data: m.data, seen: Date.now() });
+            if (!prev || JSON.stringify(prev.data) !== JSON.stringify(m.data)) notify();
+            break;
+          case 'b': if (peers.delete(id)) notify(); break;
+          case 'q': if (mine) post({ k: 'p', data: mine }); break;
+        }
       };
       // BroadcastChannel has no "they've gone": everyone repeats their presence each second,
       // and a tab not heard from for a few seconds is gone
@@ -133,42 +198,45 @@ export function localTransport() {
       return {
         kind: 'local',
         emit: (topic, data) => post({ k: 'm', topic, data }),
-        on: (topic, fn) => { (hs[topic] ||= []).push(fn); },
+        on: L.on,
         presence: (state) => { mine = state; post({ k: 'p', data: state }); notify(); },
-        onPeers: (fn) => peerFns.push(fn),
+        onPeers: L.onPeers,
         leave: () => { clearInterval(hb); post({ k: 'b' }); safe(() => bc.close()); },
       };
     },
   };
 }
 
-// Open a room, but not for ever: a claude.ai room or a relay that never answers gives up after
-// `ms` (and a room that turns up later is left at once). Throws on failure or timeout.
 export const OPEN_MS = 10000;
+/** Open a room, but not for ever: a claude.ai room or a relay that never answers gives up after
+ * `ms` (and a room that turns up later is left at once). Throws on failure or timeout.
+ * @param {Transport} tr @param {string} code @returns {Promise<Chan>} */
 export function openRoom(tr, code, ms = OPEN_MS) {
   return new Promise((resolve, reject) => {
     let done = false;
     const t = setTimeout(() => { done = true; reject(new Error('timeout')); }, ms);
     Promise.resolve().then(() => tr.open(code)).then((ch) => {
-      if (done) { safe(() => ch?.leave?.()); return; }
+      if (done) { safe(() => ch.leave()); return; }
       done = true; clearTimeout(t);
-      ch ? resolve(ch) : reject(new Error('no room'));
-    }, (e) => { if (!done) { done = true; clearTimeout(t); reject(e); } });
+      resolve(ch);
+    }, (/** @type {unknown} */ e) => { if (!done) { done = true; clearTimeout(t); reject(e); } });
   });
 }
 
-// The first way to play online that works here, or null. Cached: the room lookup can be slow.
+/** The first way to play online that works here, or null. Cached: the room lookup can be slow.
+ * @type {Promise<Transport | null> | null} */
 let pickP = null;
 export function pickTransport() {
-  pickP ||= (async () => {
-    const room = await roomTransport();
+  pickP ??= (async () => {
+    const room = await roomTransport(), url = relayUrl();
     if (room) return room;
-    const url = relayUrl();
     if (url && typeof WebSocket === 'function') return wsTransport(url);
-    if (devLocal() && typeof BroadcastChannel === 'function') return localTransport();
-    return null;
+    return devLocal() && typeof BroadcastChannel === 'function' ? localTransport() : null;
   })();
   return pickP;
 }
-// what pickTransport would say without waiting for the room: for showing "checking..."
-export function quickGuess() { return relayUrl() ? 'ws' : devLocal() ? 'local' : null; }
+/** what pickTransport would say without waiting for the room: for showing "checking..." */
+export function quickGuess() {
+  if (relayUrl()) return 'ws';
+  return devLocal() ? 'local' : null;
+}

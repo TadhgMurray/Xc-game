@@ -3,107 +3,160 @@
 // roster), and a NameBook keeps a field, roster or cast free of repeats: no full name twice,
 // and a surname again only once the pool runs out.
 //
-// pickName uses exactly one draw from the RNG for each part it makes (first, last), as the
-// old rng.pick did, so seeded fields still race the same; repeats are stepped past in the
-// pool, not re-drawn.
+// pickName uses exactly one draw from the RNG for each part it makes (first, last), so seeded
+// fields still race the same; repeats are stepped past in the pool, not re-drawn.
 
-import { NATION_NAMES, US_GROUPS, US_MIX, ABROAD_MIX, COLLEGE_ABROAD, COACH_FIRST_M, COACH_FIRST_F, US_FIRST_M, US_FIRST_F } from '../data/namePools.js';
+import * as P from '../data/namePools.js';
 import { STARS } from '../data/stars.js';
 
+/** @typedef {import('../util.js').RNG} RNG */
+/** @typedef {'M'|'F'} Sex */
+/** @template V @typedef {[weight: number, value: V][]} Mix */
+/** @typedef {{ first: Record<Sex, string[]>, last: string[] | Record<Sex, string[]> }} NationPool */
+/** @typedef {{ first: Record<Sex, Mix<string[]>>, last: string[] }} UsGroup */
+
+const NATION = /** @type {Record<string, NationPool>} */ (P.NATION_NAMES);
+const GROUPS = /** @type {Record<string, UsGroup>} */ (/** @type {unknown} */ (P.US_GROUPS));
+const US_MIX = /** @type {Record<string, Mix<string>>} */ (P.US_MIX);
+
+/** @param {string|null|undefined} s */
 const k = (s) => String(s ?? '').trim().toLowerCase();
+/** @param {string} f @param {string} l */
+const full = (f, l) => k(f) + ' ' + k(l);
 
 // the real runners' names (js/data/stars.js): an invented runner never takes one
-const RESERVED = new Set(STARS.map(([f, l]) => k(f) + ' ' + k(l)));
+const RESERVED = new Set(STARS.map(([f, l]) => full(f, l)));
 
 export class NameBook {
-  constructor(aths = []) { this.full = new Set(); this.lasts = new Map(); for (const a of aths) if (a?.last) this.add(a.first, a.last); }
-  add(first, last) { this.full.add(k(first) + ' ' + k(last)); this.lasts.set(k(last), this.lastCount(last) + 1); return this; }
-  has(first, last) { return this.full.has(k(first) + ' ' + k(last)); }
-  lastCount(last) { return this.lasts.get(k(last)) || 0; }
+  /** @param {readonly ({ first: string, last?: string } | null | undefined)[]} aths */
+  constructor(aths = []) {
+    /** @type {Set<string>} */ this.full = new Set();
+    /** @type {Map<string, number>} */ this.lasts = new Map();
+    for (const a of aths) if (a?.last) this.add(a.first, a.last);
+  }
+  /** @param {string} first @param {string} last */
+  add(first, last) { this.full.add(full(first, last)); this.lasts.set(k(last), this.lastCount(last) + 1); return this; }
+  /** @param {string} first @param {string} last */
+  has(first, last) { return this.full.has(full(first, last)); }
+  /** @param {string} last */
+  lastCount(last) { return this.lasts.get(k(last)) ?? 0; }
 }
 
-// a pick from [[weight, value], ...] with u in [0, 1): the value, and u spread again across its share
+/**
+ * A pick from [[weight, value], ...] with u in [0, 1): the value, and u spread again across its share.
+ * @template V @param {Mix<V>} list @param {number} u @returns {[V, number]}
+ */
 function share(list, u) {
-  const tot = list.reduce((s, x) => s + x[0], 0);
-  let t = u * tot;
+  let t = u * list.reduce((s, x) => s + x[0], 0);
   for (const [w, v] of list) { if (t < w) return [v, Math.min(t / w, 0.999999)]; t -= w; }
   return [list[list.length - 1][1], 0.999999];
 }
 
-// Where a runner's name comes from: [[weight, origin], ...]. An origin is a country code in
-// NATION_NAMES or a US group in US_GROUPS.
+/**
+ * Where a runner's name comes from: [[weight, origin], ...]. An origin is a country code in
+ * NATION_NAMES or a US group in US_GROUPS.
+ * @param {{ nation?: string|null, region?: string|null, tier?: string|null }} o
+ * @returns {Mix<string>}
+ */
 export function nameMix({ nation = null, region = null, tier = null } = {}) {
-  if (nation && nation !== 'USA' && NATION_NAMES[nation]) return [[1, nation]];
-  const home = US_MIX[region] || US_MIX.usa;
+  if (nation && nation !== 'USA' && nation in NATION) return [[1, nation]];
+  const home = US_MIX[region ?? ''] ?? US_MIX.usa;
   if (tier !== 'college') return home;
-  return [...home.map(([w, o]) => [w * (1 - COLLEGE_ABROAD), o]), ...ABROAD_MIX.map(([w, o]) => [w * COLLEGE_ABROAD, o])];
+  const ab = P.COLLEGE_ABROAD;
+  return [...home.map(([w, o]) => /** @type {[number, string]} */ ([w * (1 - ab), o])),
+    .../** @type {Mix<string>} */ (P.ABROAD_MIX).map(([w, o]) => /** @type {[number, string]} */ ([w * ab, o]))];
 }
 
+/** @param {string} origin @param {string} sex @returns {{ first: Mix<string[]>, last: string[] }} */
 function pools(origin, sex) {
   const s = sex === 'F' ? 'F' : 'M';
-  const n = NATION_NAMES[origin];
-  if (n) return { first: [[1, n.first[s]]], last: Array.isArray(n.last) ? n.last : n.last[s] };
-  const g = US_GROUPS[origin] || US_GROUPS.us;
+  if (origin in NATION) { const n = NATION[origin]; return { first: [[1, n.first[s]]],
+      last: Array.isArray(n.last) ? n.last : n.last[s] }; }
+  const g = GROUPS[origin] ?? GROUPS.us;
   return { first: g.first[s], last: g.last };
 }
 
-const ok = (book, f, l) => k(f) !== k(l) && !RESERVED.has(k(f) + ' ' + k(l)) && !(book && book.has(f, l));
+/** @typedef {{ arr: string[], at: number }} Drawn a pool and the place drawn in it */
 
-// Step through the pools from the drawn places to the first name that fits: a new full
-// name with a new surname, else a new full name, else whatever was drawn.
-function settle(book, F, i, Lp, j, first, last) {
-  const fl = first ? [first] : F, fi = first ? 0 : i;
-  const ll = last ? [last] : Lp, li = last ? 0 : j;
-  const at = (arr, x) => arr[x % arr.length];
+/**
+ * Step through the pools from the drawn places to the first name that fits: a new full name
+ * with a new surname, else a new full name, else whatever was drawn. `given` parts are fixed.
+ * @param {NameBook|null} book @param {Drawn} F @param {Drawn} L
+ * @param {{ first: string|null, last: string|null }} given
+ */
+function settle(book, F, L, given) {
+  /** @param {Drawn} d @param {number} x */
+  const at = (d, x) => d.arr[(d.at + x) % d.arr.length];
   for (const fresh of [true, false]) {
-    for (let a = 0; a < fl.length; a++) {
-      const f = at(fl, fi + a);
-      for (let b = 0; b < ll.length; b++) {
-        const l = at(ll, li + b);
-        if (fresh && book && book.lastCount(l) && !last) continue;
-        if (ok(book, f, l)) return { first: f, last: l };
+    for (let a = 0; a < F.arr.length; a++) {
+      const f = at(F, a);
+      for (let b = 0; b < L.arr.length; b++) {
+        const l = at(L, b);
+        if (fresh && book?.lastCount(l) && !given.last) continue;
+        if (k(f) !== k(l) && !RESERVED.has(full(f, l)) && !book?.has(f, l)) return { first: f, last: l };
       }
-      if (fresh && !first) break; // try every surname with the drawn first name before moving it
+      if (fresh && !given.first) break; // try every surname with the drawn first name before moving it
     }
   }
-  return { first: at(fl, fi), last: at(ll, li) };
+  return { first: at(F, 0), last: at(L, 0) };
 }
 
-// A name for a runner. `first`/`last` keep the parts already given (the player's own name);
-// `book` (a NameBook) is checked and then updated. Returns { first, last, origin }.
-export function pickName(rng, { sex = 'M', nation = null, region = null, tier = null, book = null, first = null, last = null } = {}) {
-  const mix = nameMix({ nation, region, tier });
-  const u1 = first ? null : rng.next();
-  const u2 = last ? null : rng.next();
-  let origin, F = null, i = 0, Lp = null, j = 0;
-  if (u1 != null) {
-    const [o, r] = share(mix, u1); origin = o;
-    const [arr, r2] = share(pools(o, sex).first, r);
-    F = arr; i = Math.floor(r2 * arr.length);
-  }
-  if (u2 != null) {
-    let lo = origin, r = u2;
-    // a surname from the same place as the given name, except now and then for an American
-    // with a given name any American might have (Kevin Nguyen, Sofia Kowalski)
-    const general = F === US_FIRST_M || F === US_FIRST_F;
-    if (lo == null) [lo, r] = share(mix, u2);
-    else if (!general || u2 < 0.9) r = general ? u2 / 0.9 : u2;
-    else [lo, r] = share(mix, (u2 - 0.9) / 0.1);
-    origin ??= lo;
-    Lp = pools(lo, sex).last; j = Math.floor(r * Lp.length);
-  }
-  const nm = settle(book, F, i, Lp, j, first, last);
-  if (book) book.add(nm.first, nm.last);
-  return { ...nm, origin: origin ?? null };
+/** @typedef {Drawn & { origin: string|null }} Origin */
+/** @param {string} name @returns {Origin} a part already given */
+const fixed = (name) => ({ arr: [name], at: 0, origin: null });
+
+/**
+ * A given name's origin and place in its pool.
+ * @param {Mix<string>} mix @param {number} u @param {string} sex @returns {Origin}
+ */
+function drawFirst(mix, u, sex) {
+  const [origin, r] = share(mix, u);
+  const [arr, r2] = share(pools(origin, sex).first, r);
+  return { origin, arr, at: Math.floor(r2 * arr.length) };
 }
 
-// A coach: two draws, a given name of the coaching generation and a surname from the region.
+/**
+ * A surname's origin and place in its pool: from the same place as the given name, except now
+ * and then for an American with a given name any American might have (Kevin Nguyen, Sofia Kowalski).
+ * @param {Mix<string>} mix @param {number} u @param {string} sex @param {Origin} F @returns {Origin}
+ */
+function drawLast(mix, u, sex, F) {
+  const general = F.arr === P.US_FIRST_M || F.arr === P.US_FIRST_F;
+  let lo = F.origin, r = u;
+  if (lo == null || (general && u >= 0.9)) [lo, r] = share(mix, lo == null ? u : (u - 0.9) / 0.1);
+  else if (general) r = u / 0.9;
+  const arr = pools(lo, sex).last;
+  return { origin: lo, arr, at: Math.floor(r * arr.length) };
+}
+
+/**
+ * A name for a runner. `first`/`last` keep the parts already given (the player's own name);
+ * `book` is checked and then updated.
+ * @param {RNG} rng
+ * @param {{ sex?: string, nation?: string|null, region?: string|null, tier?: string|null, book?: NameBook|null,
+ *   first?: string|null, last?: string|null }} o
+ * @returns {{ first: string, last: string, origin: string|null }}
+ */
+export function pickName(rng, o = {}) {
+  const sex = o.sex ?? 'M', book = o.book ?? null, given = { first: o.first ?? null, last: o.last ?? null };
+  const mix = nameMix(o);
+  const F = given.first ? fixed(given.first) : drawFirst(mix, rng.next(), sex);
+  const L = given.last ? fixed(given.last) : drawLast(mix, rng.next(), sex, F);
+  const nm = settle(book, F, L, given);
+  book?.add(nm.first, nm.last);
+  return { ...nm, origin: F.origin ?? L.origin };
+}
+
+/**
+ * A coach: two draws, a given name of the coaching generation and a surname from the region.
+ * @param {RNG} rng @param {string} sex @param {{ region?: string|null, book?: NameBook|null }} o
+ */
 export function coachName(rng, sex = 'M', { region = null, book = null } = {}) {
-  const fl = sex === 'F' ? COACH_FIRST_F : COACH_FIRST_M;
+  const fl = /** @type {string[]} */ (sex === 'F' ? P.COACH_FIRST_F : P.COACH_FIRST_M);
   const i = Math.floor(rng.next() * fl.length);
-  const [o, r] = share(US_MIX[region] || US_MIX.usa, rng.next());
+  const [o, r] = share(US_MIX[region ?? ''] ?? US_MIX.usa, rng.next());
   const Lp = pools(o, sex).last;
-  const nm = settle(book, fl, i, Lp, Math.floor(r * Lp.length), null, null);
-  if (book) book.add(nm.first, nm.last);
+  const nm = settle(book, { arr: fl, at: i }, { arr: Lp, at: Math.floor(r * Lp.length) }, { first: null, last: null });
+  book?.add(nm.first, nm.last);
   return `${nm.first} ${nm.last}`;
 }

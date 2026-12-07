@@ -1,97 +1,123 @@
 // Small shared helpers: math, seeded randomness, formatting, DOM, storage, colour.
 
-export const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+/** @type {(x: number, a: number, b: number) => number} */
+export const clamp = (x, a, b) => { if (x < a) return a; return x > b ? b : x; };
+/** @type {(a: number, b: number, t: number) => number} */
 export const lerp = (a, b, t) => a + (b - a) * t;
+/** @type {(t: number) => number} */
 export const smooth = (t) => t * t * (3 - 2 * t);
 
-export function mulberry32(a) {
-  return function () {
-    a |= 0; a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+// mulberry32: small, fast and good enough for a game
+export class RNG {
+  constructor(seed = (Math.random() * 2 ** 31) | 0) { this.seed = seed; this.a = seed; }
+  next() {
+    this.a = (this.a | 0) + 0x6d2b79f5 | 0;
+    let t = Math.imul(this.a ^ (this.a >>> 15), 1 | this.a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-export class RNG {
-  constructor(seed = (Math.random() * 2 ** 31) | 0) { this.seed = seed; this.f = mulberry32(seed); }
-  next() { return this.f(); }
-  range(a, b) { return a + (b - a) * this.f(); }
+  }
+  /** @param {number} a @param {number} b */
+  range(a, b) { return a + (b - a) * this.next(); }
+  /** @param {number} a @param {number} b inclusive */
   int(a, b) { return Math.floor(this.range(a, b + 1)); }
-  pick(arr) { return arr[Math.floor(this.f() * arr.length)]; }
-  chance(p) { return this.f() < p; }
+  /** @template T @param {readonly T[]} arr @returns {T} */
+  pick(arr) { return arr[Math.floor(this.next() * arr.length)]; }
+  /** @param {number} p */
+  chance(p) { return this.next() < p; }
   normal(mu = 0, sd = 1) {
-    const u = Math.max(1e-9, this.f()), v = this.f();
+    const u = Math.max(1e-9, this.next()), v = this.next();
     return mu + sd * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
   }
+  /** @template T @param {T[]} arr in place @returns {T[]} */
   shuffle(arr) {
-    for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(this.f() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+    for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(this.next() * (i + 1)); [arr[i], arr[j]] =
+        [arr[j], arr[i]]; }
     return arr;
   }
 }
 
-export const hashStr = (s) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+/** FNV-1a. @param {string} s */
+export const hashStr = (s) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h =
+    Math.imul(h, 16777619); } return h >>> 0; };
 
 // --- formatting -----------------------------------------------------------
+/** @param {number|null|undefined} sec */
 export function fmtTime(sec, dec = 1) {
   if (sec == null || !isFinite(sec)) return '—';
-  const neg = sec < 0; sec = Math.abs(sec);
+  const neg = sec < 0, q = 10 ** dec;
   // round once, up front, so 3:59.97 to tenths reads 4:00.0 rather than 3:60.0
-  const q = 10 ** dec; sec = dec ? Math.round(sec * q) / q : Math.floor(sec);
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = sec % 60;
+  const x = dec ? Math.round(Math.abs(sec) * q) / q : Math.floor(Math.abs(sec));
+  const h = Math.floor(x / 3600), m = Math.floor((x % 3600) / 60), s = x % 60;
   const ss = dec ? s.toFixed(dec).padStart(3 + dec, '0') : String(Math.floor(s)).padStart(2, '0');
   return (neg ? '-' : '') + (h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`);
 }
-export function fmtGap(sec) { return sec < 0.05 ? '—' : '+' + (sec < 60 ? sec.toFixed(1) : fmtTime(sec, 0)); }
-export function fmtPace(mps, unit = 'mi') {
-  if (!mps || mps < 0.5) return '—';
-  const d = unit === 'mi' ? 1609.344 : 1000;
-  return fmtTime(d / mps, 0) + '/' + unit;
-}
-export const fmtDist = (m, unit = 'km') => unit === 'mi' ? (m / 1609.344).toFixed(2) + ' mi' : (m / 1000).toFixed(2) + ' km';
-export const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+/** @param {number} mps @param {'mi'|'km'} unit */
+export const fmtPace = (mps, unit = 'mi') => (!(mps >= 0.5) ?
+    '—' : `${fmtTime((unit === 'mi' ? 1609.344 : 1000) / mps, 0)}/${unit}`);
+/** @param {number} n */
+export const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd'],
+    v = n % 100; return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`; };
+// an effort as the dial shows it: whole percents, with the half steps the buttons move in
+/** @param {number} e */
+export const effPct = (e) =>
+    { const h = Math.round(e * 200) / 2; return `${Number.isInteger(h) ? h : h.toFixed(1)}%`; };
 
 // --- DOM ------------------------------------------------------------------
-export const $ = (sel, root = document) => root.querySelector(sel);
-export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
-export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export function el(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+/** @param {string} sel @param {ParentNode} root */
+export const $ = (sel, root = document) => /** @type {HTMLElement} */ (root.querySelector(sel));
+/** @param {string} sel @param {ParentNode} root */
+export const $$ = (sel, root = document) => /** @type {HTMLElement[]} */ ([...root.querySelectorAll(sel)]);
+/** @type {Record<string, string>} */
+const ENT = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+/** @param {unknown} s */
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ENT[c]);
 
 // --- storage (may be unavailable inside sandboxed frames) ------------------
 export const store = {
-  get(k, d = null) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  /** @template T @param {string} k @param {T} [d] @returns {T | null} what was stored (unchecked), or d, or null */
+  get(k, d) {
+    const fallback = /** @type {T} */ (d ?? null);
+    try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fallback; } catch { return fallback; }
+  },
+  /** @param {string} k @param {unknown} v */
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+  /** @param {string} k */
   del(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
 };
 
 // --- colour ---------------------------------------------------------------
 // colours are mixed thousands of times a frame: each hex string is read once and kept (a few
 // thousand at most), and bytes are written from a table
-const RGB = new Map();
+/** @typedef {[number, number, number]} RGB */
+/** @type {Map<string, RGB>} */
+const RGBS = new Map();
+/** @param {string} hex @returns {RGB} */
 function rgbOf(hex) {
-  let c = RGB.get(hex);
+  let c = RGBS.get(hex);
   if (c) return c;
   let h = hex.replace('#', '');
   if (h.length === 3) h = h.split('').map((x) => x + x).join('');
   const n = parseInt(h, 16);
   c = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  if (RGB.size > 4096) RGB.clear();
-  RGB.set(hex, c);
+  if (RGBS.size > 4096) RGBS.clear();
+  RGBS.set(hex, c);
   return c;
 }
-export const hexToRgb = (hex) => rgbOf(hex).slice();
+/** @param {string} hex @returns {RGB} */
+export const hexToRgb = (hex) => [...rgbOf(hex)];
 const HEX2 = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0'));
-const byte = (x) => { const v = clamp(Math.round(x), 0, 255); return HEX2[v] ?? v.toString(16).padStart(2, '0'); };
+/** @param {number} x */
+const byte = (x) => HEX2[clamp(Math.round(x), 0, 255)];
+/** @type {(r: number, g: number, b: number) => string} */
 export const rgbToHex = (r, g, b) => '#' + byte(r) + byte(g) + byte(b);
+/** @param {string} a @param {string} b @param {number} t */
 export function mix(a, b, t) {
   const A = rgbOf(a), B = rgbOf(b);
   return rgbToHex(lerp(A[0], B[0], t), lerp(A[1], B[1], t), lerp(A[2], B[2], t));
 }
+/** @param {string} hex @param {number} amt -1 (black) to 1 (white) */
 export const shade = (hex, amt) => (amt < 0 ? mix(hex, '#000000', -amt) : mix(hex, '#ffffff', amt));
-export function rgba(hex, a) { const [r, g, b] = hexToRgb(hex); return `rgba(${r},${g},${b},${a})`; }
-export function luminance(hex) { const [r, g, b] = hexToRgb(hex); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }
-
-// an effort as the dial shows it: whole percents, with the half steps the buttons move in
-export const effPct = (e) => { const h = Math.round(e * 200) / 2; return (Number.isInteger(h) ? h : h.toFixed(1)) + '%'; };
+/** @param {string} hex @param {number} a */
+export const rgba = (hex, a) => { const [r, g, b] = rgbOf(hex); return `rgba(${r},${g},${b},${a})`; };
+/** @param {string} hex */
+export const luminance = (hex) => { const [r, g, b] = rgbOf(hex); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };

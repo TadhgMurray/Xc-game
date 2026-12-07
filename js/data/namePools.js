@@ -3,9 +3,10 @@
 // invented; a few real runners race too (js/data/stars.js), and no invented runner takes one
 // of their names. See js/sim/naming.js.
 
+/* eslint-disable max-lines -- the name lists are data */
 import { WORLD_NAMES } from './namePoolsWorld.js';
 
-const L = (s) => s.split(/\s*,\s*/).filter(Boolean);
+const L = (/** @type {string} */ s) => s.split(/\s*,\s*/).filter(Boolean);
 
 // --- the United States ------------------------------------------------------------------
 export const US_FIRST_M = L(`James, John, Michael, David, William, Joseph, Daniel, Matthew, Andrew, Christopher, Joshua, Ryan,
@@ -147,6 +148,7 @@ export const HISP_LAST = L(`Garcia, Rodriguez, Martinez, Hernandez, Lopez, Gonza
 // Asian American and African American-immigrant families, by heritage, so a given name from
 // one place doesn't land on a surname from another. Most go by a given name from the general
 // US pool (see US_GROUPS); these are the rest.
+/** @param {string} m @param {string} f @param {string} last */
 const heritage = (m, f, last) => ({ m: L(m), f: L(f), last: L(last) });
 export const US_HERITAGE = {
   cn: heritage(`Wei, Jun, Hao, Jian, Ming, Yi, Bo, Lei, Tao, Feng, Hong, Zhen, Kevin, Andy, Eric, Jason, Brian, Wen, Zhi, Kai, Yu,
@@ -607,6 +609,7 @@ export const NATION_NAMES = {
 // --- who comes from where ------------------------------------------------------------------
 // US name groups: given names and surnames. `first` lists [weight, pool]: a Latino runner
 // is sometimes called Kevin, an Asian American runner usually is.
+/** @param {number} share @param {{ m: string[], f: string[], last: string[] }} h */
 const withUS = (share, h) => ({ first: { M: [[1 - share, US_FIRST_M], [share, h.m]], F: [[1 - share, US_FIRST_F], [share, h.f]] }, last: h.last });
 export const US_GROUPS = {
   us: { first: { M: [[1, US_FIRST_M]], F: [[1, US_FIRST_F]] }, last: US_LAST },
@@ -617,14 +620,16 @@ export const US_GROUPS = {
 };
 
 // The Asian American and Black immigrant (African and Caribbean) shares, by heritage.
+/** @type {Record<string, [number, string][] | undefined>} */
 const SPLIT = {
   asian: [[0.29, 'cn'], [0.14, 'kr'], [0.14, 'vn'], [0.08, 'jp'], [0.12, 'ph'], [0.19, 'in'], [0.04, 'hm']],
   african: [[0.4, 'afw'], [0.35, 'afe'], [0.25, 'cb']],
 };
-const split = (mix) => mix.flatMap(([w, o]) => (SPLIT[o] ? SPLIT[o].map(([v, h]) => [w * v, h]) : [[w, o]]));
+/** @param {[number, string][]} mix */
+const split = (mix) => mix.flatMap(([w, o]) => SPLIT[o]?.map(([v, h]) => [w * v, h]) ?? [[w, o]]);
 
 // The mix of name groups by US region (high school regions and NCAA regions).
-export const US_MIX = Object.fromEntries(Object.entries({
+export const US_MIX = Object.fromEntries(Object.entries(/** @type {Record<string, [number, string][]>} */ ({
   usa: [[0.58, 'us'], [0.15, 'euro'], [0.13, 'hisp'], [0.06, 'asian'], [0.06, 'african'], [0.02, 'ar']],
   Northeast: [[0.5, 'us'], [0.22, 'euro'], [0.12, 'hisp'], [0.09, 'asian'], [0.05, 'african'], [0.02, 'ar']],
   'Mid-Atlantic': [[0.54, 'us'], [0.18, 'euro'], [0.11, 'hisp'], [0.08, 'asian'], [0.07, 'african'], [0.02, 'ar']],
@@ -636,7 +641,7 @@ export const US_MIX = Object.fromEntries(Object.entries({
   Mountain: [[0.57, 'us'], [0.12, 'euro'], [0.22, 'hisp'], [0.05, 'asian'], [0.03, 'african'], [0.01, 'ar']],
   West: [[0.4, 'us'], [0.08, 'euro'], [0.34, 'hisp'], [0.13, 'asian'], [0.03, 'african'], [0.02, 'ar']],
   Northwest: [[0.57, 'us'], [0.16, 'euro'], [0.14, 'hisp'], [0.09, 'asian'], [0.03, 'african'], [0.01, 'ar']],
-}).map(([k, mix]) => [k, split(mix)]));
+})).map(([k, mix]) => [k, split(mix)]));
 
 // College rosters also have runners from abroad, weighted by where NCAA runners come from.
 export const COLLEGE_ABROAD = 0.1;

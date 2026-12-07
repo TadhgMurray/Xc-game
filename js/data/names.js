@@ -1,10 +1,6 @@
 // Name pools and programmes. Every athlete, coach, high school and club is invented;
 // the college programmes are real schools (see COLLEGES).
 
-// The runner name pools are in namePools.js (by region and country); these were the old
-// US pools, kept for anything that still imports them.
-export { US_FIRST_M as FIRST_M, US_FIRST_F as FIRST_F, US_LAST as LAST } from './namePools.js';
-
 // Elite national teams (their runners' names: NATION_NAMES in namePools.js).
 export const NATIONS = {
   KEN: { name: 'Kenya', colors: ['#c8102e', '#111111', '#ffffff'] },

@@ -1,18 +1,23 @@
-// Pictures baked for a race that the next race can use again when it is on the same course,
-// in the same style, at the same size: the sky, the tree lines, the ground tiles, the tree
-// sprites and the backdrop. Only the most recently used are kept.
+// Pictures baked for a race that the next race on the same course, style and size can use
+// again (sky, tree lines, ground tiles, sprites, backdrop). Only the most recent are kept.
+/** @type {Map<string, unknown>} */
 const keep = new Map();
 const MAX = 24;
 
-// the value kept under `key`, or make() it and keep it
+/**
+ * The value kept under `key`, or make() it and keep it.
+ * @template T
+ * @param {string} key
+ * @param {() => T} make
+ * @returns {T}
+ */
 export function cached(key, make) {
-  let v = keep.get(key);
-  if (v !== undefined) { keep.delete(key); keep.set(key, v); return v; } // now the most recent
-  v = make();
-  keep.set(key, v);
-  while (keep.size > MAX) keep.delete(keep.keys().next().value);
+  const had = keep.has(key), v = had ? /** @type {T} */ (keep.get(key)) : make();
+  keep.delete(key); keep.set(key, v); // now the most recent
+  if (!had) for (const k of keep.keys()) { if (keep.size <= MAX) break; keep.delete(k); }
   return v;
 }
 
-// a key for what a course's look depends on: its id, theme and weather
-export const lookKey = (course) => `${course.id || course.name}|${course.weather}|${JSON.stringify(course.theme)}`;
+/** A key for what a course's look depends on: its id, theme and weather.
+ * @param {{ id?: string, name?: string, weather: string, theme: object }} course */
+export const lookKey = (course) => `${course.id ?? course.name}|${course.weather}|${JSON.stringify(course.theme)}`;

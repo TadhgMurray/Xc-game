@@ -1,40 +1,66 @@
-// The ground in the pixel style, drawn as pixel art at the art resolution rather than as
-// textures scaled to fit: grass tufts and blades, clover clumps, thin bare spots, pebbles
-// and roots on the trails, dark mud clods with water glinting in the ruts, and fallen leaves
-// as flecks. Each mark is a few whole art pixels in 3-5 tones of its own material, seeded by
-// where it lies on the course, so it stays put as the ground goes by (the side view moves
-// in whole art pixels, so nothing crawls). Big areas stay flat colour: the patches and mown
-// stripes underneath come from sideScenery.js and chaseScenery.js.
+// The ground in the pixel style, drawn as pixel art at the art resolution: grass tufts and blades,
+// clover, thin bare spots, pebbles and roots on the trails, mud clods with water in the ruts, and
+// fallen leaves as flecks. Each mark is a few whole art pixels in 3-5 tones of its material,
+// seeded by where it lies on the course, so it stays put as the ground goes by. Big areas stay
+// flat colour: the patches and mown stripes come from sideScenery.js and chaseScenery.js.
 
 import { clamp, mix, rgbToHex } from '../util.js';
 import { ramp, posterize } from './pixel.js';
 import { lineAt } from './sideScenery.js';
 
+/** @typedef {import('./chase.js').Theme} Theme */
+/** @typedef {import('./chase.js').Track} Track */
+/** @typedef {import('./chase.js').Sample} Sample */
+/** @typedef {import('./chaseScenery.js').ChaseScenery} ChaseScenery */
+/**
+ * The side view, as far as its ground needs it (scene.js).
+ * @typedef {{ theme: Theme, dpr: number, track: Track, topDepth: number, H: number, dpm: number,
+ *   farTreeBase: number, wet?: boolean, race: { weather?: { state(): { snow: number, rain: number } } | null },
+ *   inWoods(s: number): boolean, gy(s: number): number, sx(s: number): number, ly(s: number, l: number): number }}
+ *   SideScene
+ */
+/**
+ * @typedef {'grass' | 'rough' | 'clover' | 'dry' | 'bare' | 'earthD' | 'earthL' | 'pebble' | 'root' | 'mud' | 'water'
+ * | 'leaf'} Kind
+ */
+/**
+ * @typedef {{ X: number, Y: number, u: number, v: number, big: boolean }} At where a mark lies, its shape (u, v) and
+ * size
+ */
+
 const AUTUMN = ['#c8641e', '#d98b2b', '#b8452a', '#e2b13c', '#a8662a', '#c97a2c'];
-const TRAILS = new Set(['dirt', 'woods', 'gravel', 'sand']);
-const rnd = (i, salt) => {
+/** a hash of (i, salt), 0..1 (shared by the behind view) @param {number} i @param {number} salt */
+export const rnd = (i, salt) => {
   let h = (Math.imul(i | 0, 374761393) + Math.imul(salt, 668265263)) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 
-// Pixels collected by colour and filled in one path each: (X, Y) are whole art pixels.
+/** Pixels collected by colour and filled in one path each: (X, Y) are whole art pixels. */
 export class PxBatch {
-  constructor() { this.m = new Map(); this.n = 0; }
-  px(X, Y, col, w = 1, h = 1) { let r = this.m.get(col); if (!r) this.m.set(col, (r = [])); r.push(X, Y, w, h); this.n++; }
-  // a: art pixels per unit of ctx's current transform
+  constructor() { /** @type {Map<string, number[]>} */ this.m = new Map(); }
+  /** @param {number} X @param {number} Y @param {string} col @param {number} [w] @param {number} [h] */
+  px(X, Y, col, w = 1, h = 1) {
+    let r = this.m.get(col);
+    if (!r) this.m.set(col, (r = []));
+    r.push(X, Y, w, h);
+  }
+  /** @param {CanvasRenderingContext2D} ctx @param {number} a art pixels per unit of ctx's transform */
   draw(ctx, a) {
     for (const [col, r] of this.m) {
       ctx.fillStyle = col; ctx.beginPath();
       for (let i = 0; i < r.length; i += 4) ctx.rect(r[i] / a, r[i + 1] / a, r[i + 2] / a, r[i + 3] / a);
       ctx.fill();
     }
-    this.m.clear(); this.n = 0;
+    this.m.clear();
   }
 }
 
-// The tones of each material, dark to light, taken from the scene palette's own ramps.
-export function groundKit(theme) {
+/** @type {WeakMap<Theme, ReturnType<typeof makeKit>>} */
+const kits = new WeakMap();
+/** The tones of each material, dark to light, from the scene palette's own ramps. @param {Theme} theme */
+function makeKit(theme) {
+  /** @param {string} h @param {number} [n] @param {number} [d] @param {number} [l] */
   const r = (h, n = 9, d, l) => ramp(h, n, d, l).map((p) => rgbToHex(...p));
   const g = r(theme.grass), ro = r(theme.rough), dt = r(theme.dirt), md = r(mix(theme.dirt, '#3e2b1d', 0.5), 7);
   return {
@@ -44,14 +70,15 @@ export function groundKit(theme) {
     dry: r(mix(theme.rough, '#c9c46a', 0.5), 5, 0.5, 0.4),
     dirt: [dt[1], dt[2], dt[4], dt[6], dt[7]],
     mud: [md[0], md[1], md[2], md[4]],
-    water: [rgbToHex(...ramp(mix(theme.sky[1], '#59646e', 0.35), 3)[1]), rgbToHex(...ramp(mix(theme.sky[1], '#ffffff', 0.4), 3)[1])],
+    water: [r(mix(theme.sky[1], '#59646e', 0.35), 3)[1], r(mix(theme.sky[1], '#ffffff', 0.4), 3)[1]],
     stone: ['#4e5254', '#8e8e88', '#b9b7ae'],
     root: ['#33261c', '#54443a', '#7a6650'],
-    flower: '#f2efe2',
   };
 }
+/** @param {Theme} th */
+const kitOf = (th) => { let k = kits.get(th); if (!k) kits.set(th, (k = makeKit(th))); return k; };
 
-// stamps: [dx, dy, tone] from the anchor (the foot of the mark)
+/** @type {[number, number, number][][]} stamps: [dx, dy, tone] from the anchor (the foot of the mark) */
 const BLADES = [
   [[0, 0, 1], [0, -1, 3]],
   [[0, 0, 0], [1, 0, 1], [1, -1, 3], [0, -1, 2]],
@@ -59,75 +86,73 @@ const BLADES = [
   [[0, 0, 1], [-1, -1, 2], [1, -1, 3]],
   [[0, 0, 0], [0, -1, 1], [1, -2, 3], [-1, -1, 2]],
 ];
+/** @type {[number, number, number][]} */
 const CLOVER = [[-1, 0, 1], [0, 0, 0], [1, 0, 1], [-1, -1, 2], [0, -1, 3], [1, -1, 2], [2, 0, 1]];
-const put = (B, X, Y, pat, tones) => { for (const [dx, dy, t] of pat) B.px(X + dx, Y + dy, tones[t]); };
 
-// One mark of a material at art pixel (X, Y); u, v in [0, 1) choose its shape; big = near.
-function mark(B, K, kind, X, Y, u, v, big) {
-  switch (kind) {
-    case 'grass': case 'rough': {
-      const T = K[kind];
-      if (!big) { B.px(X, Y, T[u < 0.6 ? 1 : 3]); if (u > 0.8) B.px(X, Y - 1, T[4]); return; }
-      put(B, X, Y, BLADES[Math.floor(u * BLADES.length)], T);
-      return;
-    }
-    case 'clover': {
-      put(B, X, Y, CLOVER, K.clover);
-      if (v < 0.3) B.px(X, Y - 2, K.flower);
-      return;
-    }
-    case 'dry': {
-      B.px(X, Y, K.dry[2]); B.px(X + 1, Y - 1, K.dry[3]); if (big) B.px(X - 1, Y, K.dry[1]);
-      return;
-    }
-    case 'bare': { // a thin spot: earth showing through
-      const n = 2 + Math.floor(u * (big ? 4 : 2));
-      B.px(X, Y, K.dirt[3], n, 1); if (big) B.px(X + 1, Y + 1, K.dirt[2], Math.max(1, n - 2), 1);
-      return;
-    }
-    case 'earth': B.px(X, Y, K.dirt[u < 0.5 ? 1 : 3], u < 0.3 && big ? 2 : 1, 1); return;
-    case 'earthD': B.px(X, Y, K.dirt[u < 0.6 ? 1 : 0], big && u < 0.5 ? 2 : 1, 1); return; // damp
-    case 'earthL': B.px(X, Y, K.dirt[u < 0.7 ? 3 : 4], big && u < 0.5 ? 2 : 1, 1); if (big && v < 0.3) B.px(X + 1, Y - 1, K.dirt[4]); return; // dry
-    case 'pebble': {
-      const S = K.stone;
-      if (big && u < 0.5) { B.px(X, Y, S[1], 2, 1); B.px(X, Y - 1, S[2]); B.px(X, Y + 1, S[0], 2, 1); } else { B.px(X, Y, S[u < 0.75 ? 1 : 2]); if (big) B.px(X, Y + 1, S[0]); }
-      return;
-    }
-    case 'root': {
-      const n = 3 + Math.floor(u * 4);
-      B.px(X, Y, K.root[0], n, 1); B.px(X + 1, Y - 1, K.root[2], Math.max(1, n - 3), 1);
-      return;
-    }
-    case 'mud': {
-      const M = K.mud;
-      if (big) { B.px(X, Y, M[0], 2, 1); B.px(X, Y - 1, M[2]); B.px(X + 1, Y - 1, M[1]); } else B.px(X, Y, M[u < 0.5 ? 0 : 2]);
-      return;
-    }
-    case 'water': { // water lying in a rut: a dark edge and the sky in it
-      const n = 1 + Math.floor(u * (big ? 3 : 2));
-      B.px(X, Y, K.water[1], n, 1); B.px(X - 1, Y + 1, K.water[0], n + 1, 1);
-      return;
-    }
-    case 'leaf': {
-      const c = AUTUMN[Math.floor(u * AUTUMN.length)];
-      B.px(X, Y, c, big && v < 0.5 ? 2 : 1, 1);
-      return;
-    }
-  }
+/** @typedef {ReturnType<typeof makeKit>} Kit */
+/** @typedef {[string, number, number, number?][]} Px [colour, dx, dy, width] from the mark's foot */
+/** @param {string[]} T @param {[number, number, number][]} pat @returns {Px} */
+const stamp = (T, pat) => pat.map(([dx, dy, t]) => [T[t], dx, dy]);
+/** @param {string[]} T @param {At} p @returns {Px} */
+const blades = (T, { u, big }) => {
+  if (big) return stamp(T, BLADES[Math.floor(u * BLADES.length)]);
+  return u > 0.8 ? [[T[3], 0, 0], [T[4], 0, -1]] : [[T[u < 0.6 ? 1 : 3], 0, 0]];
+};
+/** @type {Record<Kind, (K: Kit, p: At) => Px>} The pixels of one mark of each material. */
+const MARKS = {
+  grass: (K, p) => blades(K.grass, p),
+  rough: (K, p) => blades(K.rough, p),
+  clover: (K, { v }) => [...stamp(K.clover, CLOVER), ...(v < 0.3 ? stamp(['#f2efe2'], [[0, -2, 0]]) : [])],
+  dry: (K, { big }) => stamp(K.dry, big ? [[0, 0, 2], [1, -1, 3], [-1, 0, 1]] : [[0, 0, 2], [1, -1, 3]]),
+  bare: (K, { u, big }) => { // a thin spot: earth showing through
+    const n = 2 + Math.floor(u * (big ? 4 : 2));
+    return big ? [[K.dirt[3], 0, 0, n], [K.dirt[2], 1, 1, Math.max(1, n - 2)]] : [[K.dirt[3], 0, 0, n]];
+  },
+  earthD: (K, { u, big }) => [[K.dirt[u < 0.6 ? 1 : 0], 0, 0, big && u < 0.5 ? 2 : 1]], // damp
+  earthL: (K, { u, v, big }) => [[K.dirt[u < 0.7 ? 3 : 4], 0, 0, big && u < 0.5 ? 2 : 1], // dry
+    ...(big && v < 0.3 ? stamp(K.dirt, [[1, -1, 4]]) : [])],
+  pebble: (K, { u, big }) => {
+    const S = K.stone;
+    if (big && u < 0.5) return [[S[1], 0, 0, 2], [S[2], 0, -1], [S[0], 0, 1, 2]];
+    return [[S[u < 0.75 ? 1 : 2], 0, 0], ...(big ? stamp(S, [[0, 1, 0]]) : [])];
+  },
+  root: (K, { u }) => {
+    const n = 3 + Math.floor(u * 4);
+    return [[K.root[0], 0, 0, n], [K.root[2], 1, -1, Math.max(1, n - 3)]];
+  },
+  mud: (K, { u, big }) =>
+      (big ? [[K.mud[0], 0, 0, 2], ...stamp(K.mud, [[0, -1, 2], [1, -1, 1]])] : [[K.mud[u < 0.5 ? 0 : 2], 0, 0]]),
+  water: (K, { u, big }) => { // water lying in a rut: a dark edge and the sky in it
+    const n = 1 + Math.floor(u * (big ? 3 : 2));
+    return [[K.water[1], 0, 0, n], [K.water[0], -1, 1, n + 1]];
+  },
+  leaf: (_K, { u, v, big }) => [[AUTUMN[Math.floor(u * AUTUMN.length)], 0, 0, big && v < 0.5 ? 2 : 1]],
+};
+/** @param {PxBatch} B @param {Theme} th @param {Kind} kind @param {At} p */
+function mark(B, th, kind, p) {
+  for (const [col, dx, dy, w] of MARKS[kind](kitOf(th), p)) B.px(p.X + dx, p.Y + dy, col, w);
 }
 
-// Patches: smooth noise over the ground (s along the course, l across it, in metres), so
-// marks gather in clumps, drifts and worn patches rather than lying evenly like static.
-const vn2 = (x, y, salt) => {
-  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+/**
+ * Patches: smooth noise over the ground (s along the course, l across it, in metres), so marks
+ * gather in clumps and drifts rather than lying evenly like static.
+ * @param {number} s @param {number} l @param {number} salt
+ */
+const patch = (s, l, salt) => {
+  const x = s / 3.2, y = l / 1.4, xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
   const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  /** @param {number} i @param {number} j */
   const h = (i, j) => rnd(i * 7919 + j * 104729, salt);
   const a = h(xi, yi) + (h(xi + 1, yi) - h(xi, yi)) * sx, b = h(xi, yi + 1) + (h(xi + 1, yi + 1) - h(xi, yi + 1)) * sx;
   return a + (b - a) * sy;
 };
-const patch = (s, l, salt) => vn2(s / 3.2, l / 1.4, salt);
+/** how thick marks lie here (0..1) @param {number} s @param {number} l */
+const thick = (s, l) => 0.35 + patch(s, l, 24) * 0.9;
 
-// what lies on grass beside the course (open ground or the woods): null for nothing here
+/**
+ * What lies on grass beside the course (open ground or the woods).
+ * @param {number} r @param {number} s @param {number} l @param {boolean} woods @param {boolean} leaves @returns {Kind}
+ */
 function fieldKind(r, s, l, woods, leaves) {
   if (woods) {
     const pl = patch(s, l, 21);
@@ -141,122 +166,169 @@ function fieldKind(r, s, l, woods, leaves) {
   if (pd > 0.66 && r < 0.2 + (pd - 0.66) * 2) return r < 0.15 ? 'bare' : 'dry'; // a dry, thin patch
   return r < 0.94 ? 'rough' : 'dry';
 }
-// how thick marks lie here (0..1): thin in some places, dense in others
-const thick = (s, l) => 0.35 + patch(s, l, 24) * 0.9;
 
-// what lies on the course: t its terrain; onLine on the worn running line; edge near the side
-function courseKind(t, r, s, l, onLine, edge, mud, wet, leaves) {
-  if (t === 'mud' || (onLine && mud > 0.45)) { // churned clods, and water lying in the ruts
-    if (r < 0.55) return 'mud';
-    return r < 0.55 + clamp(wet, 0, 1) * 0.2 && patch(s, l * 2, 26) > 0.5 ? 'water' : 'earthD';
-  }
-  const pz = patch(s, l, 25);
-  const earth = pz < 0.45 ? 'earthD' : 'earthL';
-  if (t === 'grass') return onLine ? (r < 0.4 ? earth : r < 0.44 ? 'pebble' : null) : r < 0.8 ? 'grass' : r < 0.9 ? 'clover' : 'dry';
-  if (t === 'woods') {
-    if (leaves && r < 0.08 + patch(s, l, 21) * 0.4) return 'leaf';
-    if (edge && r > 0.9) return 'root';
-    return r < 0.97 ? earth : 'pebble';
-  }
-  if (TRAILS.has(t)) return r < (pz > 0.6 ? 0.55 : 0.94) ? earth : 'pebble'; // stones lie in stony stretches
-  return null;
+/** @typedef {{ t: string, wet: number, leaves: boolean, onLine: boolean, edge: boolean, mud: number }} Ground */
+/** @typedef {(r: number, s: number, l: number, g: Ground, earth: Kind) => Kind | null} Pick */
+/** @type {Pick} churned clods, and water lying in the ruts */
+const mudKind = (r, s, l, g) => {
+  if (r < 0.55) return 'mud';
+  return r < 0.55 + clamp(g.wet, 0, 1) * 0.2 && patch(s, l * 2, 26) > 0.5 ? 'water' : 'earthD';
+};
+/** @type {Pick} */
+const grassKind = (r, _s, _l, g, earth) => {
+  if (!g.onLine) return r < 0.8 ? 'grass' : (r < 0.9 && 'clover') || 'dry';
+  return r < 0.4 ? earth : (r < 0.44 && 'pebble') || null;
+};
+/** @type {Pick} */
+const woodsKind = (r, s, l, g, earth) => {
+  if (g.leaves && r < 0.08 + patch(s, l, 21) * 0.4) return 'leaf';
+  if (g.edge && r > 0.9) return 'root';
+  return r < 0.97 ? earth : 'pebble';
+};
+/** @type {Pick} stones lie in stony stretches */
+const trailKind = (r, s, l, _g, earth) => (r < (patch(s, l, 25) > 0.6 ? 0.55 : 0.94) ? earth : 'pebble');
+/** @type {Partial<Record<string, Pick>>} */
+const PICK = { grass: grassKind, woods: woodsKind, dirt: trailKind, gravel: trailKind, sand: trailKind };
+/**
+ * What lies on the course: g.t its terrain; onLine on the worn running line; edge near the side.
+ * @param {number} r @param {number} s @param {number} l @param {Ground} g @returns {Kind | null}
+ */
+function courseKind(r, s, l, g) {
+  if (g.t === 'paved' || g.t === 'track') return null;
+  if (g.t === 'mud' || (g.onLine && g.mud > 0.45)) return mudKind(r, s, l, g, 'mud');
+  return PICK[g.t]?.(r, s, l, g, patch(s, l, 25) < 0.45 ? 'earthD' : 'earthL') ?? null;
 }
 
 // --- the side view ------------------------------------------------------------------------
-// The field either side of the course, from the bottom of the screen to the far edge.
+/**
+ * The field either side of the course, from the bottom of the screen to the far edge. @param {SideScene} sc @param
+ * {CanvasRenderingContext2D} ctx @param {number} s0 @param {number} s1
+ */
 export function pxFieldSide(sc, ctx, s0, s1) {
-  const K = (sc.gk ||= groundKit(sc.theme)), a = sc.dpr, tr = sc.track, D = tr.D, top = sc.topDepth;
-  const B = new PxBatch(), leaves = !!sc.theme.leaves, snow = clamp(sc.race.weather?.state()?.snow || 0, 0, 1);
+  const a = sc.dpr, tr = sc.track, top = sc.topDepth, B = new PxBatch(), leaves = !!sc.theme.leaves;
+  const snow = clamp(sc.race.weather?.state().snow ?? 0, 0, 1);
   for (let m = Math.floor(s0); m < s1; m++) {
-    const sm = clamp(m, 0, D), w = tr.widthAt(sm), woods = sc.inWoods(sm);
+    const sm = clamp(m, 0, tr.D), w = tr.widthAt(sm), woods = sc.inWoods(sm);
     const yTop = Math.min(sc.gy(m) - top * sc.dpm, sc.farTreeBase + 2) * a;
-    const lNear = -Math.ceil((sc.H - sc.gy(m)) / sc.dpm) - 1;
-    for (let c = lNear * 2; c < top * 2; c++) {
+    for (let c = (-Math.ceil((sc.H - sc.gy(m)) / sc.dpm) - 1) * 2; c < top * 2; c++) {
       const l = c / 2;
       if (l > -0.5 && l < w + 0.4) continue;
       const key = m * 4099 + c, far = l > 0 ? clamp((l - w) / (top - w + 1), 0, 1) : 0;
       const s = m + rnd(key, 2), ll = l + rnd(key, 3) * 0.5;
       if (rnd(key, 1) > (woods ? 0.7 : 0.6) * thick(s, ll) * (1 - far * 0.75) * (1 - snow * 0.8)) continue;
-      const X = Math.round(sc.sx(s) * a), Y = Math.round(sc.ly(s, ll) * a);
-      if (Y < yTop + 1) continue;
-      const kind = fieldKind(rnd(key, 4), s, ll, woods, leaves);
-      if (kind) mark(B, K, kind, X, Y, rnd(key, 5), rnd(key, 6), far < 0.45);
+      const p = { X: Math.round(sc.sx(s) * a), Y: Math.round(sc.ly(s, ll) * a), u: rnd(key, 5), v: rnd(key, 6),
+          big: far < 0.45 };
+      if (p.Y >= yTop + 1) mark(B, sc.theme, fieldKind(rnd(key, 4), s, ll, woods, leaves), p);
     }
   }
   B.draw(ctx, a);
 }
 
-// The course surface between a and b: tufts beside the running line, the line itself worn to
-// earth or churned to mud, pebbles, roots and leaves on the trails.
+/**
+ * The course surface between a and b: tufts beside the running line, the line worn to earth or
+ * churned to mud, pebbles, roots and leaves on the trails.
+ * @param {SideScene} sc @param {CanvasRenderingContext2D} ctx @param {number} a0 @param {number} b0
+ */
 export function pxCourseSide(sc, ctx, a0, b0) {
-  const K = (sc.gk ||= groundKit(sc.theme)), a = sc.dpr, tr = sc.track, D = tr.D;
-  const st = sc.race.weather?.state();
-  const wet = clamp((tr.wet || 0) + (st ? st.rain * 0.6 : sc.wet ? 0.4 : 0), 0, 1), leaves = !!sc.theme.leaves;
-  const B = new PxBatch();
+  const tr = sc.track, st = sc.race.weather?.state(), B = new PxBatch(), still = sc.wet ? 0.4 : 0;
+  const wet = clamp(tr.wet + (st ? st.rain * 0.6 : still), 0, 1), snow = st?.snow ?? 0;
   for (let m = Math.floor(a0); m < b0; m++) {
-    const sm = clamp(m, 0, D), i = tr.idx(sm), t = tr.terr[i];
-    if (t === 'paved' || t === 'track') continue;
-    const w = tr.widthAt(sm), ln = lineAt(tr, m, w, i), lc = ln.lc, hw = Math.min(w * 0.5, 0.9 + w * 0.04), mud = ln.mud + wet * 0.3, firm = ln.firm + wet * 0.3;
+    const sm = clamp(m, 0, tr.D), i = tr.idx(sm), w = tr.widthAt(sm), ln = lineAt(tr, m, w, i);
+    const hw = Math.min(w * 0.5, 0.9 + w * 0.04);
+    /** @type {Ground} */
+    const g = { t: tr.terr[i], wet, leaves: !!sc.theme.leaves, onLine: false, edge: false, mud: 0 };
     for (let c = 0; c < w * 3; c++) {
-      const key = m * 7919 + c, l = (c + rnd(key, 3)) / 3;
-      const s = m + rnd(key, 2);
-      if (rnd(key, 1) > 0.55 * thick(s, l) * (1 - (st?.snow || 0) * 0.6)) continue;
-      const onLine = Math.abs(l - lc) < hw * 1.15, edge = l < 0.5 || l > w - 0.5;
-      const kind = courseKind(t, rnd(key, 4), s, l, onLine, edge, onLine ? mud : firm, wet, leaves);
-      if (!kind) continue;
-      mark(B, K, kind, Math.round(sc.sx(s) * a), Math.round(sc.ly(s, l) * a), rnd(key, 5), rnd(key, 6), true);
+      const key = m * 7919 + c, l = (c + rnd(key, 3)) / 3, s = m + rnd(key, 2);
+      if (rnd(key, 1) > 0.55 * thick(s, l) * (1 - snow * 0.6)) continue;
+      g.onLine = Math.abs(l - ln.lc) < hw * 1.15; g.edge = l < 0.5 || l > w - 0.5;
+      g.mud = (g.onLine ? ln.mud : ln.firm) + wet * 0.3;
+      const kind = courseKind(rnd(key, 4), s, l, g), X = Math.round(sc.sx(s) * sc.dpr);
+      const Y = Math.round(sc.ly(s, l) * sc.dpr);
+      if (kind) mark(B, sc.theme, kind, { X, Y, u: rnd(key, 5), v: rnd(key, 6), big: true });
     }
   }
-  B.draw(ctx, a);
+  B.draw(ctx, sc.dpr);
 }
 
 // --- the behind view ----------------------------------------------------------------------
-// One strip of ground near the camera (scn: the ChaseScenery; x: its art-resolution layer;
-// a, b: the course samples at either end; o: the strip's options). Marks are seeded by metre
-// and slot, and more slots open as the ground comes nearer, so marks never jump about: a
-// strip just gains detail as it approaches.
-export function pxChaseStrip(scn, x, a, b, o, fade, reach) {
-  const sc = scn.sc, K = (sc.gk ||= groundKit(sc.theme)), q = scn.lq, W = sc.W * q;
-  // the layer ends at the bottom of the view: marks below it (under the console) aren't made
-  const Hl = (scn.layer ? scn.layer.height : Infinity) + 3;
-  const terr = a.terr, wet = scn.wxs ? Math.max(0, scn.wxs.wet) + scn.wxs.rain * 0.3 : 0, mud = a.mud + (terr === 'grass' ? wet * 0.4 : 0), rut = (a.rut ?? a.mud) + (terr === 'grass' ? wet * 0.4 : 0);
-  const leaves = !!sc.theme.leaves, B = new PxBatch(), snow = clamp(scn.wxs ? scn.wxs.snow : 0, 0, 1);
+/**
+ * @typedef {{ scn: ChaseScenery, a: Sample, q: number, W: number, Hl: number, snow: number, mud: number, rut: number,
+ *   woods: boolean, g: Ground, B: PxBatch }} Strip
+ */
+/**
+ * One strip of ground near the camera, into the scenery's art-resolution layer x. Marks are
+ * seeded by metre and slot, and more slots open as the ground comes nearer, so marks never jump
+ * about: a strip just gains detail as it approaches.
+ * @param {ChaseScenery} scn @param {CanvasRenderingContext2D} x @param {Sample} a @param {Sample} b
+ * @param {{ woods: boolean, fade: number, reach: number }} o
+ */
+export function pxChaseStrip(scn, x, a, b, { woods, fade, reach }) {
+  const wxs = scn.wxs, q = scn.lq, grass = a.terr === 'grass' ? 0.4 : 0;
+  const wet = wxs ? Math.max(0, wxs.wet) + wxs.rain * 0.3 : 0;
+  /** @type {Strip} */
+  const S = {
+    scn, a, q, W: scn.sc.W * q, woods, B: new PxBatch(), snow: clamp(wxs?.snow ?? 0, 0, 1),
+    Hl: (scn.layer?.height ?? Infinity) + 3, // marks below the view (under the console) aren't made
+    mud: a.mud + grass * wet, rut: a.rut + grass * wet,
+    g: { t: a.terr, wet, leaves: !!scn.sc.theme.leaves, onLine: false, edge: false, mud: 0 },
+  };
   for (let m = Math.ceil(a.s); m < b.s; m++) {
-    for (const [zone, off, half] of [[0, 0, a.hw], [-1, -(a.hw + reach / 2), reach / 2], [1, a.hw + reach / 2, reach / 2]]) {
-      const Bs = scn.basis(m, off); if (!Bs) continue;
-      const ppa = Bs.k * q, n = Math.min(Math.round(Math.min(60, (ppa * ppa) / 40) * half * 2), 400);
-      // close to the camera one straight-line map can't reach across the whole zone: each
-      // metre across gets its own
-      const cells = Bs.d < half * 4 ? new Map() : null;
-      if (!cells && Math.min(Bs.y - Math.abs(Bs.uy) * half, Bs.y - Math.abs(Bs.uy) * half + Bs.vy) * q > Hl) continue; // all of it below the view
-      for (let j = 0; j < n; j++) {
-        const key = m * 9973 + j * 7 + zone * 3 + 11, u = (rnd(key, 1) * 2 - 1) * half, v = rnd(key, 2);
-        let Bc = Bs, du = u;
-        if (cells) {
-          const c0 = Math.round(off + u);
-          if (!cells.has(c0)) cells.set(c0, scn.basis(m, c0));
-          Bc = cells.get(c0); du = off + u - c0;
-          if (!Bc) continue;
-        }
-        const X = Math.round((Bc.x + Bc.ux * du + Bc.vx * v) * q), Y = Math.round((Bc.y + Bc.uy * du + Bc.vy * v) * q);
-        if (X < -3 || X > W + 3 || Y > Hl) continue;
-        const r = rnd(key, 3), s = m + v, l = off + u;
-        if (rnd(key, 6) > thick(s, l) * (1 - snow * (zone ? 0.92 : 0.6))) continue; // snow lying covers most of it
-        const kind = zone ? fieldKind(r, s, l, o.woods, leaves) : terr === 'paved' || terr === 'track' ? null
-          : courseKind(terr, r, s, l, Math.abs(u) < a.hw * 0.4, Math.abs(u) > a.hw * 0.7, (Math.abs(u) < a.hw * 0.4 ? rut : mud) > 0.6 ? 1 : 0, wet, leaves);
-        if (!kind) continue;
-        mark(B, K, kind, X, Y, rnd(key, 4), rnd(key, 5), ppa > 14);
-      }
-    }
+    zoneMarks(S, m, 0, 0, a.hw);
+    for (const zone of [-1, 1]) zoneMarks(S, m, zone, zone * (a.hw + reach / 2), reach / 2);
   }
-  x.globalAlpha = fade; B.draw(x, q); x.globalAlpha = 1;
+  x.globalAlpha = fade; S.B.draw(x, q); x.globalAlpha = 1;
+}
+/**
+ * The marks on metre m of one zone across: the course (0), or the field either side (-1, 1).
+ * @param {Strip} S @param {number} m @param {number} zone @param {number} off its centre @param {number} half its half
+ *   width
+ */
+function zoneMarks(S, m, zone, off, half) {
+  const { scn, a, q, g } = S, Bs = scn.basis(m, off);
+  if (!Bs) return;
+  const ppa = Bs.k * q, n = Math.min(Math.round(Math.min(60, (ppa * ppa) / 40) * half * 2), 400);
+  // close to the camera one straight-line map can't reach across the whole zone: each metre
+  // across gets its own
+  /** @type {Map<number, import('./chaseScenery.js').Basis | null> | null} */
+  const cells = Bs.d < half * 4 ? new Map() : null;
+  if (!cells && Math.min(Bs.y - Math.abs(Bs.uy) * half, Bs.y - Math.abs(Bs.uy) * half + Bs.vy) * q > S.Hl) return;
+  /** the art pixel (u, v) from the zone's centre lands on, if in view @param {number} u @param {number} v */
+  const pixel = (u, v) => {
+    const c0 = Math.round(off + u);
+    if (cells && !cells.has(c0)) cells.set(c0, scn.basis(m, c0));
+    const B = cells ? cells.get(c0) : Bs, du = cells ? off + u - c0 : u;
+    if (!B) return null;
+    const X = Math.round((B.x + B.ux * du + B.vx * v) * q), Y = Math.round((B.y + B.uy * du + B.vy * v) * q);
+    return X < -3 || X > S.W + 3 || Y > S.Hl ? null : [X, Y];
+  };
+  for (let j = 0; j < n; j++) {
+    const key = m * 9973 + j * 7 + zone * 3 + 11, u = (rnd(key, 1) * 2 - 1) * half, v = rnd(key, 2), P = pixel(u, v);
+    if (!P) continue;
+    const r = rnd(key, 3), s = m + v, l = off + u;
+    if (rnd(key, 6) > thick(s, l) * (1 - S.snow * (zone ? 0.92 : 0.6))) continue; // snow lying covers most of it
+    g.onLine = Math.abs(u) < a.hw * 0.4; g.edge = Math.abs(u) > a.hw * 0.7;
+    g.mud = (g.onLine ? S.rut : S.mud) > 0.6 ? 1 : 0;
+    const kind = zone ? fieldKind(r, s, l, S.woods, g.leaves) : courseKind(r, s, l, g);
+    if (kind) mark(S.B, scn.sc.theme, kind, { X: P[0], Y: P[1], u: rnd(key, 4), v: rnd(key, 5), big: ppa > 14 });
+  }
 }
 
 // --- sky and distance -----------------------------------------------------------------------
-// A gradient as n flat bands (stops: [t, colour] from y0 to y1), filling rows top..bottom.
-// Band edges fall on whole art pixels (a: art pixels per unit).
-export function bandFill(ctx, stops, y0, y1, W, n, top, bottom, a = 1 / 3) {
-  const at = (t) => { let i = 0; while (i < stops.length - 2 && t > stops[i + 1][0]) i++; const [ta, ca] = stops[i], [tb, cb] = stops[i + 1]; return mix(ca, cb, clamp((t - ta) / Math.max(1e-6, tb - ta), 0, 1)); };
+/**
+ * A gradient as n flat bands (stops: [t, colour] from y0 to y1), filling rows top..bottom, band
+ * edges on whole art pixels (a: art pixels per unit).
+ * @param {CanvasRenderingContext2D} ctx @param {[number, string][]} stops @param {number} y0 @param {number} y1
+ * @param {[W: number, n: number, top: number, bottom: number, a?: number]} rest
+ */
+export function bandFill(ctx, stops, y0, y1, ...[W, n, top, bottom, a = 1 / 3]) {
+  /** @param {number} t */
+  const at = (t) => {
+    let i = 0;
+    while (i < stops.length - 2 && t > stops[i + 1][0]) i++;
+    const [ta, ca] = stops[i], [tb, cb] = stops[i + 1];
+    return mix(ca, cb, clamp((t - ta) / Math.max(1e-6, tb - ta), 0, 1));
+  };
+  /** @param {number} y */
   const snap = (y) => Math.round(y * a) / a;
   let prev = snap(top);
   for (let k = 0; k <= n; k++) {
@@ -266,31 +338,42 @@ export function bandFill(ctx, stops, y0, y1, W, n, top, bottom, a = 1 / 3) {
   }
 }
 
-// The scene's painted tiles as flat colour with hard edges: the backdrop in a few flat tones,
-// and (flattenFar, when they're made) clouds in three tones with a stepped fringe and the far
-// tree line.
-export function flattenScene(backTile) {
-  posterize(backTile, 6);
-}
+/** The backdrop tile in a few flat tones. @param {HTMLCanvasElement} backTile */
+export function flattenScene(backTile) { posterize(backTile, 6); }
+/**
+ * Clouds in three tones with a stepped fringe, and the far tree line. @param {{ cloudTile?: HTMLCanvasElement | null,
+ * farTreeTile?: HTMLCanvasElement | null }} sc
+ */
 export function flattenFar(sc) {
   posterize(sc.cloudTile, 3, { alpha: [0, 0.5, 1] });
   posterize(sc.farTreeTile, 3);
 }
-// a patch tile faded out toward its rim, so its flat-colour shape is rounded, never the tile's box
+/**
+ * a patch tile faded out toward its rim, so its flat shape is rounded, never the tile's box @param {HTMLCanvasElement}
+ * c
+ */
 function rim(c) {
-  const x = c.getContext('2d'), w = c.width, h = c.height;
-  x.save(); x.globalCompositeOperation = 'destination-in'; x.translate(w / 2, h / 2); x.scale(w / 2, h / 2);
-  const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, '#000'); g.addColorStop(0.45, '#000'); g.addColorStop(0.95, 'rgba(0,0,0,0)');
+  const x = c.getContext('2d');
+  if (!x) return c;
+  x.save(); x.globalCompositeOperation = 'destination-in'; x.translate(c.width / 2, c.height / 2);
+  x.scale(c.width / 2, c.height / 2);
+  const g = x.createRadialGradient(0, 0, 0, 0, 0, 1);
+  g.addColorStop(0, '#000'); g.addColorStop(0.45, '#000'); g.addColorStop(0.95, 'rgba(0,0,0,0)');
   x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore();
   return c;
 }
-// and the side view's (sideScenery.js): clouds, the middle tree line, the canopy, and the
-// patches and shadows laid on the ground
+/**
+ * The side view's tiles (sideScenery.js): clouds, the middle tree line, the canopy, and the patches
+ * and shadows laid on the ground.
+ * @param {{ clouds: HTMLCanvasElement, mid: HTMLCanvasElement, canopy?: HTMLCanvasElement | null, litter?: unknown,
+ *   blobs: Record<string, HTMLCanvasElement[]>, shadow?: HTMLCanvasElement[] | null, soil?: HTMLCanvasElement[] | null
+ *   } | null} S
+ */
 export function flattenSide(S) {
   if (!S) return;
   posterize(S.clouds, 3, { alpha: [0, 0.5, 1] });
   posterize(S.mid, 4);
-  if (S.canopy) posterize(S.canopy, 6);
+  posterize(S.canopy, 6);
   for (const k in S.blobs) S.blobs[k].forEach((c) => posterize(rim(c), 1, { alpha: [0, 0.2, 0.4] }));
   S.litter = null; // leaves lie as pixel flecks instead (pxFieldSide)
   S.shadow?.forEach((c) => posterize(c, 1, { alpha: [0, 0.15, 0.3] }));

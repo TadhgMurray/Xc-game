@@ -52,7 +52,7 @@ function frame(L, s, cx, cy) {
 
 test('pixel people: fine pixels go back where the person shows, the ground fills their gaps', () => {
   const L = new FineLayer(6, 6, 2), s = sprite();
-  L.add(s, 2, 1, 4, 2);
+  L.add({ spr: s, cx: 2, cy: 1, fx: 4, fy: 2 });
   const art = frame(L, s, 2, 1);
   L.look(art);
   const box = L.compose(art);
@@ -69,7 +69,7 @@ test('pixel people: fine pixels go back where the person shows, the ground fills
 
 test('pixel people: something drawn over a person covers their fine pixels too', () => {
   const L = new FineLayer(6, 6, 2), s = sprite();
-  L.add(s, 2, 1, 4, 2);
+  L.add({ spr: s, cx: 2, cy: 1, fx: 4, fy: 2 });
   const art = frame(L, s, 2, 1);
   for (let x = 0; x < 6; x++) art[3 * 6 + x] = TAPE; // the front tape across the body, drawn after
   L.look(art); L.compose(art);
@@ -84,8 +84,8 @@ test('pixel people: a runner in front covers one behind, and spills a little pas
   const L = new FineLayer(8, 6, 2), back = sprite(), front = sprite();
   // the one behind first, at art (2, 1); the one in front one art pixel right, and half an art
   // pixel (one fine pixel) further right than its proxy
-  L.add(back, 2, 1, 4, 2);
-  L.add(front, 3, 1, 7, 2);
+  L.add({ spr: back, cx: 2, cy: 1, fx: 4, fy: 2 });
+  L.add({ spr: front, cx: 3, cy: 1, fx: 7, fy: 2 });
   const art = frame(L, back, 2, 1);
   for (let y = 0; y < 4; y++) for (let x = 0; x < 2; x++) if (front.pp[y * 2 + x]) art[(1 + y) * 8 + 3 + x] = front.pp[y * 2 + x];
   L.look(art); L.compose(art);
@@ -101,7 +101,7 @@ test('pixel people: a runner in front covers one behind, and spills a little pas
 test('pixel people: a faded runner is mixed with what is behind them, and still hides under what comes after', () => {
   const L = new FineLayer(6, 6, 2), s = sprite();
   const under = new Uint32Array(8).fill(GRASS);
-  L.add(s, 2, 1, 4, 2, 0.5, under);
+  L.add({ spr: s, cx: 2, cy: 1, fx: 4, fy: 2, alpha: 0.5 }, under);
   // the art frame as the canvas would have it: the proxy laid over the grass at half strength
   const art = new Uint32Array(36).fill(GRASS);
   for (let y = 0; y < 4; y++) for (let x = 0; x < 2; x++) art[(1 + y) * 6 + 2 + x] = blend(s.pp[y * 2 + x], GRASS, 0.5);

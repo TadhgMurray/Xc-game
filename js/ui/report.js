@@ -2,51 +2,56 @@
 // the page database under reports/<your id>. The game never shows reports to anyone; they are
 // read with Claude's own tools when the game is being worked on. Away from claude.ai (or signed
 // out) a report waits on this device and goes the next time the database is there.
-import { esc, store } from '../util.js';
+import { store } from '../util.js';
 import { backend } from '../net/account.js';
+import { q, hit } from './pageKit.js';
 
 const KEEP = 20, WAIT_KEY = 'harrier.reportsWaiting';
+/** @type {string[]} */
 const errors = [];
+/** @param {unknown} m */
 const note = (m) => { errors.push(String(m).slice(0, 300)); if (errors.length > 8) errors.shift(); };
 if (typeof window !== 'undefined') {
   window.addEventListener('error', (e) => note(`${e.message} @${(e.filename || '').split('/').pop()}:${e.lineno}`));
-window.addEventListener('unhandledrejection', (e) => note(`promise: ${e.reason?.message || e.reason}`));
+  window.addEventListener('unhandledrejection', (e) => note(`promise: ${e.reason?.message ?? e.reason}`));
 }
+/** @returns {unknown[]} */
+const waiting = () => { const w = store.get(WAIT_KEY); return Array.isArray(w) ? w : []; };
 
 // A small JPEG of the biggest visible canvas (the race or the title race), or null.
 function picture() {
   try {
-    const cvs = [...document.querySelectorAll('canvas')].filter((c) => c.width > 100 && c.offsetParent !== null);
-    const c = cvs.sort((a, b) => b.width * b.height - a.width * a.height)[0];
+    const c = [...document.querySelectorAll('canvas')].filter((x) => x.width > 100 && x.offsetParent !== null)
+      .sort((a, b) => b.width * b.height - a.width * a.height).at(0);
     if (!c) return null;
-    const w = Math.min(480, c.width), h = Math.round(c.height * w / c.width);
-    const t = document.createElement('canvas'); t.width = w; t.height = h;
-    t.getContext('2d').drawImage(c, 0, 0, w, h);
+    const w = Math.min(480, c.width), t = document.createElement('canvas');
+    t.width = w; t.height = Math.round(c.height * w / c.width);
+    t.getContext('2d')?.drawImage(c, 0, 0, w, t.height);
     const url = t.toDataURL('image/jpeg', 0.6);
     return url.length < 120000 ? url : null;
   } catch { return null; }
 }
 
+/** @param {unknown[]} items */
 async function send(items) {
   const b = await backend();
   if (b.kind !== 'claude') return false;
   const p = `reports/${b.uid}`;
   const had = (await b.db.get(p))?.items;
-  const list = [...(Array.isArray(had) ? had : []), ...items].slice(-KEEP);
-  await b.db.set(p, { items: list, updated: Date.now() });
+  await b.db.set(p, { items: [...(Array.isArray(had) ? had : []), ...items].slice(-KEEP), updated: Date.now() });
   return true;
 }
 
 // Try to send anything left waiting on this device.
 export async function flushReports() {
-  const w = store.get(WAIT_KEY);
-  if (!Array.isArray(w) || !w.length) return;
+  const w = waiting();
+  if (!w.length) return;
   try { if (await send(w)) store.set(WAIT_KEY, []); } catch { /* try again next time */ }
 }
 
-// ctx: what the player was doing, e.g. { screen: 'race', course: 'holyrood', t: 312 }
+/** @param {object} [ctx] what the player was doing, e.g. { screen: 'race', course: 'holyrood', t: 312 } */
 export function openReport(ctx = {}) {
-  document.querySelector('.report-ov')?.remove();
+  q('.report-ov')?.remove();
   const shot = picture();
   const ov = document.createElement('div');
   ov.className = 'overlay report-ov';
@@ -60,26 +65,24 @@ export function openReport(ctx = {}) {
     </div>
     <div class="st-foot"><button class="btn go" data-r="send">Send</button><button class="btn ghost" data-r="close">Cancel</button></div></div>`;
   document.body.appendChild(ov);
-  const ta = ov.querySelector('textarea'); ta.focus();
+  const ta = /** @type {HTMLTextAreaElement} */ (q('textarea', ov)), msg = /** @type {HTMLElement} */ (q('.rp-msg', ov));
+  ta.focus();
   ov.addEventListener('keydown', (e) => e.stopPropagation()); // typing doesn't steer the race
   ov.addEventListener('click', async (e) => {
-    const r = e.target.closest('[data-r]')?.dataset.r;
+    const b = hit(e, '[data-r]'), r = b?.dataset.r;
     if (r === 'close' || e.target === ov) return ov.remove();
-    if (r !== 'send') return;
+    if (!b || r !== 'send') return;
     const text = ta.value.trim();
-    const msg = ov.querySelector('.rp-msg');
     if (!text) { msg.textContent = 'Write a line about what went wrong first.'; return; }
     const item = {
-      at: new Date().toISOString(), text,
-      ctx: JSON.parse(JSON.stringify(ctx)),
+      at: new Date().toISOString(), text, ctx: JSON.parse(JSON.stringify(ctx)),
       screen: `${innerWidth}x${innerHeight}@${devicePixelRatio}`, ua: navigator.userAgent.slice(0, 200),
       view: store.get('harrier.viewPick') ?? null, errors: errors.slice(),
-      shot: shot && ov.querySelector('.rp-shot input')?.checked ? shot : null,
+      shot: shot && /** @type {HTMLInputElement | null} */ (q('.rp-shot input', ov))?.checked ? shot : null,
     };
-    e.target.disabled = true; msg.textContent = 'Sending…';
-    let ok = false;
-    try { ok = await send([item]); } catch { ok = false; }
-    if (!ok) { const w = store.get(WAIT_KEY); store.set(WAIT_KEY, [...(Array.isArray(w) ? w : []), { ...item, shot: null }].slice(-KEEP)); }
+    /** @type {HTMLButtonElement} */ (b).disabled = true; msg.textContent = 'Sending…';
+    const ok = await send([item]).catch(() => false);
+    if (!ok) store.set(WAIT_KEY, [...waiting(), { ...item, shot: null }].slice(-KEEP));
     msg.textContent = ok ? 'Sent. Thanks.' : "It couldn't be sent just now, so it's kept on this device and goes the next time it can.";
     setTimeout(() => ov.remove(), ok ? 1200 : 4000);
   });

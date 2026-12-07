@@ -22,74 +22,104 @@
 // are 36 inches (0.915 m) except Albuquerque's 42 inches. Track colours are not claimed.
 
 import { ovalOf, ovalSections, ovalMapPts } from './oval.js';
+import { MILE, TWO_MILE } from './events.js';
+
+export { MILE, TWO_MILE };
+
+/** @typedef {import('../sim/types.js').Course} Course */
+/** @typedef {import('../sim/types.js').Stand} Stand */
+/** @typedef {import('../sim/types.js').Theme} Theme */
 
 // lap metres, turn one 0-64.6, back straight 64.6-100, turn two 100-164.6, home 164.6-200
-const SEAT = (kind = 'arena') => [[164.6, 200, 13, 8, kind], [0, 64.6, 8, 6, kind], [64.6, 100, 13, 8, kind], [100, 164.6, 8, 6, kind]];
+/** @type {Stand[]} */
+const SEAT = [[164.6, 200, 13, 8, 'arena'], [0, 64.6, 8, 6, 'arena'], [64.6, 100, 13, 8, 'arena'],
+    [100, 164.6, 8, 6, 'arena']];
+/** @param {Partial<Theme>} o @returns {Theme} */
 const ARENA = (o) => ({
   sky: ['#20242b', '#7d7a72'], sun: [0.5, 0.12, '#fff6e0'], backdrop: 'citysmall', back: '#5d5f62', trees: 'poplar',
   grass: '#4f6a8c', rough: '#3a3e45', dirt: '#6d5846', crowd: 2, ...o,
 });
-const common = { country: 'USA', track: true, indoor: true, lap: 200, mud: 0, temp: 20, weather: 'indoors', features: [], landmarks: [] };
 
-export const INDOOR_TRACKS = [
-  {
-    ...common, id: 'armory', name: 'The Armory', place: 'Washington Heights, New York', region: 'Northeast', surface: '#2f5c9e',
-    blurb: 'A banked oval on the third floor, the crowd on the rail. Home of Millrose.',
-    meets: 'Millrose Games · Nike Indoor Nationals · New York high school meets',
-    alt: 40, oval: { str: 35.368, lanes: 6, laneW: 0.915, bank: 10 }, stands: SEAT(),
-    theme: ARENA({ grass: '#666a71', roof: 'barrel', crowd: 2.2, board: 132 }),
-  },
-  {
-    ...common, id: 'bu', name: 'BU Track & Tennis Center', place: 'Boston, Massachusetts', region: 'Northeast', surface: '#b23a33',
-    blurb: 'Maybe the fastest indoor track anywhere. 52 sub-4 miles in one day in 2023.',
-    meets: 'David Hemery Valentine Invitational · Terrier DMR Challenge',
-    alt: 10, oval: { str: 35.368, lanes: 6, laneW: 0.915, bank: 10 }, stands: [[164.6, 200, 8, 6, 'arena'], [64.6, 100, 6, 4, 'arena']],
-    theme: ARENA({ grass: '#5b6d7e', roof: 'flat', crowd: 1.5, board: 82 }),
-  },
-  {
-    ...common, id: 'tyson', name: 'Randal Tyson Track Center', place: 'Fayetteville, Arkansas', region: 'South Central', surface: '#a8323a',
-    blurb: 'Arkansas\'s banked oval, where NCAA Indoors has been held again and again.',
-    meets: 'NCAA Indoor Championships · Tyson Invitational',
-    alt: 380, oval: { str: 35.368, lanes: 6, laneW: 0.915, bank: 10 }, stands: SEAT(),
-    theme: ARENA({ grass: '#6b5c55', roof: 'barrel', crowd: 2.2, board: 132 }),
-  },
-  {
-    ...common, id: 'abq', name: 'Albuquerque Convention Center', place: 'Albuquerque, New Mexico', region: 'Mountain', surface: '#3e5fa8',
-    blurb: 'A portable oval at 1,500 m. Thin air costs a second a lap.',
-    meets: 'US Indoor Championships · 2023 NCAA Indoor Championships',
-    alt: 1510, oval: { str: 34.027, lanes: 6, laneW: 1.067, bank: 12 }, stands: [[164.6, 200, 12, 8, 'arena'], [64.6, 100, 12, 8, 'arena']],
-    theme: ARENA({ grass: '#7a7466', rough: '#45433f', roof: 'flat', crowd: 1.6, board: 132 }),
-  },
-  {
-    ...common, id: 'tracknb', name: 'The TRACK at New Balance', place: 'Brighton, Boston, Massachusetts', region: 'Northeast', surface: '#b8402f',
-    blurb: 'A hydraulic banked track with high school nationals every March.',
-    meets: 'New Balance Nationals Indoor · New Balance Indoor Grand Prix · 2024 NCAA Indoor Championships',
-    alt: 10, oval: { str: 35.368, lanes: 6, laneW: 0.915, bank: 10 }, stands: SEAT(),
-    theme: ARENA({ grass: '#5e6670', roof: 'barrel', crowd: 2, board: 132 }),
-  },
-];
-// elevation and sections follow from the oval (see courses.js for how they're used)
-for (const c of INDOOR_TRACKS) {
-  const g = ovalOf(c);
-  c.s = ovalSections(g); c.map = ovalMapPts(g.str, g.R); c.elev = [[0, c.alt || 0], [c.lap, c.alt || 0]];
+/**
+ * An indoor venue: its oval sets its sections, map, flat elevation and where its stands fall.
+ * @param {Omit<Course, 'track'|'indoor'|'lap'|'mud'|'temp'|'weather'|'features'|'landmarks'|'s'|'map'|'elev'>} c
+ * @returns {Course}
+ */
+function venue(c) {
+  const course = /** @type {Course} */ ({
+    country: 'USA', track: true, indoor: true, lap: 200, mud: 0, temp: 20, weather: 'indoors',
+    features: [], landmarks: [], ...c, s: [], map: [], elev: [[0, c.alt ?? 0], [200, c.alt ?? 0]],
+  });
+  const g = ovalOf(course);
+  course.s = ovalSections(g); course.map = ovalMapPts(g.str, g.R);
   // the stands follow the venue's own straights and bends
-  const b = +g.bend.toFixed(1), b2 = +(g.bend + g.str).toFixed(1), b3 = +(2 * g.bend + g.str).toFixed(1);
-  c.stands = c.stands.map(([p0, p1, ...r]) => [{ 0: 0, 64.6: b, 100: b2, 164.6: b3, 200: c.lap }[p0] ?? p0, { 0: 0, 64.6: b, 100: b2, 164.6: b3, 200: c.lap }[p1] ?? p1, ...r]);
+  /** @type {Record<number, number>} */
+  const at = { 0: 0, 64.6: +g.bend.toFixed(1), 100: +(g.bend + g.str).toFixed(1),
+      164.6: +(2 * g.bend + g.str).toFixed(1), 200: 200 };
+  course.stands = (c.stands ?? []).map(([p0, p1, ...r]) => [at[p0] ?? p0, at[p1] ?? p1, ...r]);
+  return course;
 }
 
-// A local winter venue: a college fieldhouse or a high school's indoor track. Most are flat,
-// unbanked 200 m ovals, which are slower than a banked one; championship venues are banked.
+export const INDOOR_TRACKS = [
+  venue({
+    id: 'armory', name: 'The Armory', place: 'Washington Heights, New York', region: 'Northeast', surface: '#2f5c9e',
+    blurb: 'A banked oval on the third floor, the crowd on the rail. Home of Millrose.',
+    meets: 'Millrose Games · Nike Indoor Nationals · New York high school meets',
+    alt: 40, oval: { str: 35.368, lanes: 6, laneW: 0.915, bank: 10 }, stands: SEAT,
+    theme: ARENA({ grass: '#666a71', roof: 'barrel', crowd: 2.2, board: 132 }),
+  }),
+  venue({
+    id: 'bu', name: 'BU Track & Tennis Center', place: 'Boston, Massachusetts', region: 'Northeast', surface: '#b23a33',
+    blurb: 'Maybe the fastest indoor track anywhere. 52 sub-4 miles in one day in 2023.',
+    meets: 'David Hemery Valentine Invitational · Terrier DMR Challenge',
+    alt: 10, oval: { str: 35.368, lanes: 6, laneW: 0.915, bank: 10 },
+    stands: [[164.6, 200, 8, 6, 'arena'], [64.6, 100, 6, 4, 'arena']],
+    theme: ARENA({ grass: '#5b6d7e', roof: 'flat', crowd: 1.5, board: 82 }),
+  }),
+  venue({
+    id: 'tyson', name: 'Randal Tyson Track Center', place: 'Fayetteville, Arkansas', region: 'South Central',
+    surface: '#a8323a',
+    blurb: 'Arkansas\'s banked oval, where NCAA Indoors has been held again and again.',
+    meets: 'NCAA Indoor Championships · Tyson Invitational',
+    alt: 380, oval: { str: 35.368, lanes: 6, laneW: 0.915, bank: 10 }, stands: SEAT,
+    theme: ARENA({ grass: '#6b5c55', roof: 'barrel', crowd: 2.2, board: 132 }),
+  }),
+  venue({
+    id: 'abq', name: 'Albuquerque Convention Center', place: 'Albuquerque, New Mexico', region: 'Mountain',
+    surface: '#3e5fa8',
+    blurb: 'A portable oval at 1,500 m. Thin air costs a second a lap.',
+    meets: 'US Indoor Championships · 2023 NCAA Indoor Championships',
+    alt: 1510, oval: { str: 34.027, lanes: 6, laneW: 1.067, bank: 12 },
+    stands: [[164.6, 200, 12, 8, 'arena'], [64.6, 100, 12, 8, 'arena']],
+    theme: ARENA({ grass: '#7a7466', rough: '#45433f', roof: 'flat', crowd: 1.6, board: 132 }),
+  }),
+  venue({
+    id: 'tracknb', name: 'The TRACK at New Balance', place: 'Brighton, Boston, Massachusetts', region: 'Northeast',
+    surface: '#b8402f',
+    blurb: 'A hydraulic banked track with high school nationals every March.',
+    meets: 'New Balance Nationals Indoor · New Balance Indoor Grand Prix · 2024 NCAA Indoor Championships',
+    alt: 10, oval: { str: 35.368, lanes: 6, laneW: 0.915, bank: 10 }, stands: SEAT,
+    theme: ARENA({ grass: '#5e6670', roof: 'barrel', crowd: 2, board: 132 }),
+  }),
+];
+
+/**
+ * A local winter venue: a college fieldhouse or a high school's indoor track. Most are flat,
+ * unbanked 200 m ovals, which are slower than a banked one; championship venues are banked.
+ * @param {Course} base @param {{ name?: string, place?: string, banked?: boolean }} o @returns {Course}
+ */
 export function localIndoor(base, { name, place, banked = false } = {}) {
-  const oval = { ...base.oval, bank: banked ? base.oval.bank : 0, laneW: 0.915, str: 35.368 };
+  const b = /** @type {import('../sim/types.js').OvalSpec} */ (base.oval);
+  const oval = { ...b, bank: banked ? b.bank : 0, laneW: 0.915, str: 35.368 };
+  /** @type {Course} */
   const c = {
-    ...base, id: base.id, name: name || base.name, place: place || base.place, blurb: '', meets: '', alt: base.alt, oval, local: true,
-    stands: banked ? [[164.6, 200, 8, 6, 'arena']] : [[164.6, 200, 5, 3, 'bleach']],
+    ...base, name: name ?? base.name, place: place ?? base.place, blurb: '', meets: '', oval, local: true,
     theme: { ...base.theme, crowd: Math.min(0.9, base.theme.crowd), roof: 'flat' },
   };
   const g = ovalOf(c);
   c.s = ovalSections(g); c.map = ovalMapPts(g.str, g.R);
   const b3 = +(2 * g.bend + g.str).toFixed(1);
-  c.stands = c.stands.map(([, , ...r]) => [b3, c.lap, ...r]);
+  c.stands = [banked ? [b3, c.lap, 8, 6, 'arena'] : [b3, c.lap, 5, 3, 'bleach']];
   return c;
 }
 
@@ -99,9 +129,7 @@ export function localIndoor(base, { name, place, banked = false } = {}) {
 // two mile (or 3200); colleges the 800, mile, 3000 and 5000; the professional circuit the
 // mile (a 1500 at the US championships) and the 3000. The 1000 m is an indoor event: five
 // laps of a 200 m oval from a waterfall start.
-export const MILE = 1609, TWO_MILE = 3219;
 export const INDOOR_EVENTS = { hs: [800, 1000, MILE, TWO_MILE], college: [800, MILE, 3000, 5000], pro: [MILE, 3000] };
 // what quick race offers on an indoor track
-export const INDOOR_QUICK = { hs: [800, 1000, 1600, MILE, 3200, TWO_MILE], college: [800, 1000, MILE, 3000, 5000], pro: [800, 1000, 1500, MILE, 3000, 5000] };
-export const INDOOR_NAMES = { 1609: 'Mile', 3219: 'Two mile' };
-export const isIndoorCourse = (c) => !!c?.indoor;
+export const INDOOR_QUICK = { hs: [800, 1000, 1600, MILE, 3200, TWO_MILE], college: [800, 1000, MILE, 3000, 5000],
+    pro: [800, 1000, 1500, MILE, 3000, 5000] };

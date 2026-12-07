@@ -2,12 +2,21 @@
 // race as national teams; their runners turn up on college rosters (ABROAD_MIX) and their
 // families in the US mix (US_HERITAGE).
 
-const L = (s) => s.split(/\s*,\s*/).filter(Boolean);
-const nation = (m, f, last, lastF = null) => ({ first: { M: L(m), F: L(f) }, last: lastF ? { M: L(last), F: lastF(L(last)) } : L(last) });
+/** @typedef {(list: string[]) => string[]} Fem  a surname's form for a woman */
+const L = (/** @type {string} */ s) => s.split(/\s*,\s*/).filter(Boolean);
+/** @param {string} m @param {string} f @param {string} last @param {Fem} [lastF] */
+const nation = (m, f, last, lastF) => ({ first: { M: L(m), F: L(f) }, last: lastF ? { M: L(last), F: lastF(L(last)) } : L(last) });
 // Polish surnames in -ski, -cki and -dzki take -ska, -cka and -dzka for a woman
+/** @type {Fem} */
 const polishF = (list) => list.map((s) => s.replace(/(sk|ck|dzk)i$/, '$1a'));
 // Czech: Novák → Nováková, Novotný → Novotná, Svoboda → Svobodová, Němec → Němcová, Hájek → Hájková
-const czechF = (list) => list.map((s) => (/ý$/.test(s) ? s.replace(/ý$/, 'á') : /a$/.test(s) ? s.replace(/a$/, 'ová') : /ec$/.test(s) ? s.replace(/ec$/, 'cová') : /ek$/.test(s) ? s.replace(/ek$/, 'ková') : s + 'ová'));
+/** @type {[RegExp, string][]} */
+const CZECH = [[/ý$/, 'á'], [/a$/, 'ová'], [/ec$/, 'cová'], [/ek$/, 'ková']];
+/** @type {Fem} */
+const czechF = (list) => list.map((s) => {
+  const rule = CZECH.find(([re]) => re.test(s));
+  return rule ? s.replace(rule[0], rule[1]) : s + 'ová';
+});
 
 export const WORLD_NAMES = {
   SWE: nation(`Erik, Lars, Karl, Anders, Johan, Per, Nils, Oskar, Axel, Gustav, Viktor, Emil, Filip, Hugo, Linus, Isak, Albin, Elias,

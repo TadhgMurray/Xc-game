@@ -1,0 +1,802 @@
+// Track and indoor venues seen by the camera behind (chase.js): the stands and the padded wall
+// as textured planes along each strip of the course, the infield in world space (mown stripes,
+// runways, pits, mats, circles, the water jump; indoors the arena floor with pools of light),
+// the lane lines, marks and numbers, the rubber's grain near the camera, the discus cage and the
+// banners under an indoor roof. Textures are drawn once per venue and kept by camera.
+
+import { RNG, mix, shade, rgba, clamp, hashStr } from '../util.js';
+import { detourDepth } from '../sim/trackEvents.js';
+import { standPush } from './steeple.js';
+import { standAt, standKind } from './stadium.js';
+import { TAU, hash, boxes, canvas } from './sceneryShared.js';
+import {
+  seatsFor, crowdAt, paintStand, paintAds, trackMarks, waterJump, poolSprite, SHIRTS, SKIN, AD_COLS, SAND, MAT_BLUE,
+  MAT_RED, SURFACE,
+} from './trackPaint.js';
+
+/** @typedef {import('./sceneryShared.js').ChaseCam} ChaseCam0 */
+/** @typedef {import('./sceneryShared.js').Theme} Theme */
+/** @typedef {import('./sceneryShared.js').Oval} Oval */
+/** @typedef {import('./sceneryShared.js').Stand} Stand */
+/** @typedef {import('./sceneryShared.js').StripEnd} StripEnd */
+/** @typedef {import('./sceneryShared.js').Proj} Proj */
+/** @typedef {import('./sceneryShared.js').P3} P3 */
+/** @typedef {import('./sceneryShared.js').Fog} Fog */
+/** @typedef {import('./sceneryShared.js').Edge} Edge */
+/** @typedef {import('./trackPaint.js').Mark} Mark */
+/** @typedef {import('./stadium.js').StandKind} StandKind */
+/**
+ * The camera behind, with what a track adds: the oval, the venue's look, an indoor hall's walls.
+ * @typedef {ChaseCam0 & { sc: ChaseCam0['sc'] & { theme: Theme, gfx: string, W: number },
+ *   geom: Oval | null, indoor: boolean, hall?: { h: number, long: boolean, x0: number, x1: number, y0: number,
+ *   y1: number } }} ChaseCam
+ */
+/** @typedef {{ pat: (lv: number, mip: number) => CanvasPattern | null, h: number, avg: string }} StandTex */
+/** the oval a track view draws (only tracks get here) @param {ChaseCam} view */
+function ovalOfView(view) {
+  if (!view.geom) throw new Error('not a track');
+  return view.geom;
+}
+/**
+ * The infield's frame: the kerb's outline, the centre, unit vectors along (u) and across (n) the
+ * straights, the radius inside the kerb, half a straight and the ground's height.
+ * @typedef {{ kerb: [number, number][], cx: number, cy: number, ux: number, uy: number, nx: number,
+ *   ny: number, Rk: number, sh: number, z: number, stripes?: P3[][] }} Infield
+ */
+/** What a venue keeps per camera. */
+/**
+ * @typedef {{ stex: Map<string, StandTex>, ads?: CanvasPattern | null, inf?: Infield, marks?: Mark[],
+ *   nums?: HTMLCanvasElement }} ViewCache
+ */
+/** @type {WeakMap<object, ViewCache>} */
+const CACHES = new WeakMap();
+/** @param {ChaseCam} view @returns {ViewCache} */
+function cacheOf(view) {
+  let C = CACHES.get(view);
+  if (!C) CACHES.set(view, (C = { stex: new Map() }));
+  return C;
+}
+
+// ------------------------------------------------------------------ textured planes
+const M = typeof DOMMatrix !== 'undefined' ? new DOMMatrix() : null;
+/**
+ * Fill the screen quad Q with a pattern, mapping the texture points t (px) to the screen points P,
+ * growing it by just over half a pixel so neighbouring quads leave no seam.
+ * @param {CanvasRenderingContext2D} ctx @param {CanvasPattern} pat @param {Proj[]} Q
+ * @param {[{ x: number, y: number }, { x: number, y: number }, { x: number, y: number }]} P
+ * @param {[[number, number], [number, number], [number, number]]} t
+ */
+function quadTex(ctx, pat, Q, [P0, P1, P2], [t0, t1, t2]) {
+  const du1 = t1[0] - t0[0], dv1 = t1[1] - t0[1], du2 = t2[0] - t0[0], dv2 = t2[1] - t0[1];
+  const den = du1 * dv2 - du2 * dv1;
+  if (Math.abs(den) < 1e-9 || !M) return;
+  const dx1 = P1.x - P0.x, dy1 = P1.y - P0.y, dx2 = P2.x - P0.x, dy2 = P2.y - P0.y;
+  M.a = (dx1 * dv2 - dx2 * dv1) / den; M.c = (dx2 * du1 - dx1 * du2) / den;
+  M.b = (dy1 * dv2 - dy2 * dv1) / den; M.d = (dy2 * du1 - dy1 * du2) / den;
+  M.e = P0.x - M.a * t0[0] - M.c * t0[1]; M.f = P0.y - M.b * t0[0] - M.d * t0[1];
+  pat.setTransform(M);
+  const cx = (Q[0].x + Q[1].x + Q[2].x + Q[3].x) / 4, cy = (Q[0].y + Q[1].y + Q[2].y + Q[3].y) / 4;
+  ctx.fillStyle = pat; ctx.beginPath();
+  for (const q of Q) {
+    const dx = q.x - cx, dy = q.y - cy, l = Math.hypot(dx, dy) || 1;
+    ctx.lineTo(q.x + (dx / l) * 0.6, q.y + (dy / l) * 0.6);
+  }
+  ctx.closePath(); ctx.fill();
+}
+// A plane between two lines along a segment of track [a, b], textured: the line (o1, h1) gets
+// texture row v1, the line (o2, h2) row v2; u runs along the lap at PXM px a metre.
+const PXM = 24, TEXM = 40, TEXW = PXM * TEXM;
+/**
+ * A plane's placing: the strip ends, the two lines (offset and height each), their texture rows,
+ * how far an outside water jump pushes it back at each end, how many bands to split it into,
+ * and whether the texture reads left to right as seen from the track (ad boards).
+ * @typedef {{ a: StripEnd, b: StripEnd, lines: [number, number, number, number], v: [number, number],
+ *   push: [number, number], bands: number, flip?: boolean }} Plane
+ */
+/**
+ * `pick(r)` gives [pattern, scale] for a plane whose texture shows r screen pixels for each of its
+ * own: a smaller copy for far planes, so the seats don't shimmer. Sampling is smooth only where
+ * the texture is magnified; elsewhere nearest-pixel sampling is close enough and much cheaper.
+ * Returns false if the plane reaches behind the camera.
+ * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {Edge} edge
+ * @param {(r: number) => [CanvasPattern | null | undefined, number]} pick @param {Plane} pl
+ */
+function texPlane(view, ctx, edge, pick, { a, b, lines: [o1, h1, o2, h2], v: [v1, v2], push: [pA, pB], bands, flip }) {
+  /** @type {[Proj, Proj, number][]} */
+  const pts = [];
+  for (let i = 0; i <= bands; i++) {
+    const t = i / bands, o = o1 + (o2 - o1) * t, hh = h1 + (h2 - h1) * t;
+    const A = view.proj(...edge(a, o + pA, hh)), B = view.proj(...edge(b, o + pB, hh));
+    if (!A || !B) return false;
+    pts.push([A, B, t]);
+  }
+  const A0 = pts[0][0], An = pts[bands][0], B0 = pts[0][1];
+  const r = Math.max(Math.hypot(An.x - A0.x, An.y - A0.y) / Math.abs(v1 - v2),
+    Math.hypot(B0.x - A0.x, B0.y - A0.y) / ((b.s - a.s) * PXM));
+  const [pat, ts] = pick(r);
+  if (!pat) return true;
+  const u0 = (((view.lapPos(a.s) * PXM) % TEXW) + TEXW) % TEXW, uA = (flip ? TEXW - u0 : u0) * ts;
+  const uB = uA + (flip ? -1 : 1) * (b.s - a.s) * PXM * ts;
+  const V = (/** @type {number} */ t) => (v1 + (v2 - v1) * t) * ts;
+  ctx.imageSmoothingEnabled = r * ts > 3;
+  for (let i = 0; i < bands; i++) {
+    const [P0, Q0, ta] = pts[i], [P1, Q1, tb] = pts[i + 1], vb = V(tb), vm = (V(ta) + vb) / 2;
+    // the map that is exact at the band's middle, filling the whole quad grown by half a pixel
+    const mA = { x: (P0.x + P1.x) / 2, y: (P0.y + P1.y) / 2 }, mB = { x: (Q0.x + Q1.x) / 2, y: (Q0.y + Q1.y) / 2 };
+    const mC = { x: mA.x + (P1.x - P0.x) / 2, y: mA.y + (P1.y - P0.y) / 2 };
+    quadTex(ctx, pat, [P0, Q0, Q1, P1], [mA, mB, mC], [[uA, vm], [uB, vm], [uA, vb]]);
+  }
+  ctx.imageSmoothingEnabled = true;
+  return true;
+}
+
+/**
+ * The stand textures for the camera behind: one per kind and size of stand at a venue. Three fills
+ * of the stand (full, half empty, mostly empty), each at three sizes for near, middle and far,
+ * made when first needed.
+ * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {Stand} st @returns {StandTex}
+ */
+function standTex(view, ctx, st) {
+  const course = view.sc.course, kind = standKind(st), key = `${kind}:${st[2]}:${st[3]}`, C = cacheOf(view);
+  const had = C.stex.get(key);
+  if (had) return had;
+  const seed = hashStr(course.id + key), grass = course.theme.grass;
+  const rows = kind === 'berm' ? 12 : clamp(Math.round(st[2] / 0.85), 6, 40), hpx = rows * 12;
+  const [base, bx] = canvas(TEXW, hpx), [ov, ox] = canvas(TEXW, hpx);
+  if (kind === 'berm') bermTex(bx, ox, grass, seed);
+  else paintStand(bx, { ...standLook(kind, rows, seatsFor(course)), x0: 0, y0: 0, w: TEXW, h: hpx, pxm: PXM, rows,
+      seed }, ox);
+  /** @type {Map<number, CanvasPattern | null>} */
+  const pats = new Map();
+  /** @param {number} lv how empty @param {number} mip how much smaller */
+  const pat = (lv, mip) => {
+    const k = lv * 3 + mip;
+    if (pats.has(k)) return pats.get(k) ?? null;
+    const f = 1 / (1 << mip), [c, x] = canvas(Math.round(TEXW * f), Math.max(4, Math.round(hpx * f)));
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(base, 0, 0, c.width, c.height);
+    if (lv) { x.globalAlpha = lv === 1 ? 0.5 : 0.95; x.drawImage(ov, 0, 0, c.width, c.height); }
+    const p = ctx.createPattern(c, 'repeat');
+    pats.set(k, p);
+    return p;
+  };
+  let avg = '#4a4d55';
+  if (kind === 'berm') avg = shade(grass, -0.08);
+  else if (kind === 'arena') avg = '#3a3036';
+  const t = { pat, h: hpx, avg };
+  C.stex.set(key, t);
+  return t;
+}
+/**
+ * How each kind of stand's seating looks from behind.
+ * @param {StandKind} kind @param {number} rows @param {import('./trackPaint.js').Seats} seats
+ */
+function standLook(kind, rows, seats) {
+  const indoor = kind === 'arena', bleach = kind === 'bleach';
+  let riser = '#40464e', concourse = 0;
+  if (bleach) riser = '#59616a';
+  else if (indoor) riser = '#2a2d33';
+  if (kind === 'grand' && rows > 18) concourse = 0.42;
+  else if (kind === 'open' && rows > 24) concourse = 0.5;
+  return {
+    density: bleach ? 0.6 : 0.92, drop: 0.6, seat: bleach ? ['#c3c8cd', '#b2b8be'] : seats.c, mosaic: seats.mosaic,
+    section: indoor ? 10 : 13, riser, concourse, shadow: kind === 'grand' ? 0.42 : 0, gloom: indoor ? 0.5 : 0,
+  };
+}
+/**
+ * A grass bank's texture: the grass, people sitting on blankets; the overlay hides half of them.
+ * @param {CanvasRenderingContext2D} bx @param {CanvasRenderingContext2D} ox @param {string} g @param {number} seed
+ */
+function bermTex(bx, ox, g, seed) {
+  const R = new RNG(seed), hpx = 144;
+  boxes(bx, shade(g, -0.05), [0, 0, TEXW, hpx]);
+  for (let i = 0; i < 2600; i++) {
+    bx.fillStyle = R.next() < 0.5 ? rgba(shade(g, -0.3), 0.4) : rgba(mix(g, '#f4f0c8', 0.3), 0.35);
+    bx.fillRect(R.next() * TEXW, R.next() * hpx, 1, 2);
+  }
+  for (let i = 0; i < 520; i++) {
+    const px = R.next() * TEXW, py = 4 + R.next() * (hpx - 8), blank = R.next() < 0.35, gone = R.next();
+    if (blank) boxes(bx, R.pick(['#c8102e', '#2f5c9e', '#f2c230', '#e8e4da', '#7b4fa0']), [px - 4, py + 2, 12, 4]);
+    boxes(bx, R.pick(SHIRTS), [px, py - 1, 4, 5]);
+    boxes(bx, R.pick(SKIN), [px + 0.8, py - 4, 2.6, 3]);
+    if (gone < 0.5) boxes(ox, shade(g, -0.05), [px - 0.5, py - 4.5, 5, 10]);
+  }
+}
+/** The padded wall's ad boards as a pattern. @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx */
+function adsTex(view, ctx) {
+  const C = cacheOf(view);
+  if (C.ads !== undefined) return C.ads;
+  const [c, x] = canvas(TEXW, 48);
+  paintAds(x, [0, 0, TEXW, 48], { pxm: PXM, seed: hashStr(view.sc.course.id) + 3, boardM: 5.5 });
+  return (C.ads = ctx.createPattern(c, 'repeat'));
+}
+
+// ------------------------------------------------------------------ trackside
+/**
+ * What the trackside painters share along one strip: its ends and distance, the stand there, how
+ * far an outside water jump pushes it back, a plane between two lines in one colour (quad), haze
+ * far away, and a textured plane (tex) that says whether it could be drawn.
+ * @typedef
+ *   {{ d: number, lp: number, o0: number, quad: (o1: number, h1: number, o2: number, h2: number, col: string) => void,
+ *   haze: (o1: number, h1: number, o2: number, h2: number) => void,
+ *   tex: (t: StandTex, lines: [number, number, number, number], near: number) => boolean,
+ *   fog: Fog }} Side
+ */
+/**
+ * Outside the track along one segment: the apron, then the stand (or a fence), with the padded
+ * wall and its ad boards in front. Drawn far to near with the verges.
+ * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {StripEnd} a @param {StripEnd} b
+ * @param {number} d @param {Edge} edge @param {Fog} fog
+ */
+// eslint-disable-next-line max-params -- the call shape chase.js uses
+export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
+  const sc = view.sc, th = sc.theme, steeple = !!sc.race.steeple;
+  // room for an outside water jump
+  const pA = steeple ? standPush(view, a.s) : 0, pB = steeple ? standPush(view, b.s) : 0;
+  const apron = [edge(a, a.hw, 0.01), edge(b, b.hw, 0.01), edge(b, b.hw + 3 + pB, 0.01), edge(a, a.hw + 3 + pA, 0.01)];
+  view.poly(ctx, apron, fog(shade(sc.course.surface ?? SURFACE, -0.08), d));
+  const lp = view.lapPos(a.s), st = standAt(sc.course, lp), o0 = a.hw + 3.5;
+  /** @type {Side['quad']} */
+  const quad = (o1, h1, o2, h2, col) => {
+    view.poly(ctx, [edge(a, o1 + pA, h1), edge(b, o1 + pB, h1), edge(b, o2 + pB, h2), edge(a, o2 + pA, h2)], col);
+  };
+  const hazeCol = rgba(th.sky[1], clamp((d - 60) / 400, 0, 0.6));
+  /** @type {Side} */
+  const S = {
+    d, lp, o0, quad, fog,
+    haze: (o1, h1, o2, h2) => { if (d > 90) quad(o1, h1, o2, h2, hazeCol); },
+    tex: (t, lines, near) => {
+      if (d >= near) return false;
+      // how full this stretch of stand is, by the 40 m tile it is in (the tiles join at a stair)
+      const thin = Math.min(0.95, (1 - crowdAt(sc.course, Math.floor(lp / TEXM) * TEXM + TEXM / 2)) * 1.6);
+      let lv = 2;
+      if (thin < 0.25) lv = 0;
+      else if (thin < 0.72) lv = 1;
+      /** @param {number} r @returns {[CanvasPattern | null, number]} */
+      const pick = (r) => {
+        let mip = 2;
+        if (r > 0.7) mip = 0;
+        else if (r > 0.35) mip = 1;
+        return [t.pat(lv, mip), 1 / (1 << mip)];
+      };
+      return texPlane(view, ctx, edge, pick, { a, b, lines, v: [t.h, 0], push: [pA, pB], bands: d < 25 ? 2 : 1 });
+    },
+  };
+  if (st) standSide(S, standKind(st), st, standTex(view, ctx, st));
+  else { // a chain-link fence behind the wall, and whatever the venue has beyond it
+    quad(o0 + 1.5, 0, o0 + 1.5, 2.3, rgba('#46505a', 0.28));
+    quad(o0 + 1.5, 2.25, o0 + 1.5, 2.4, fog('#6c757e', d));
+  }
+  // the padded wall with ad boards, all the way round
+  const ads = { a, b, lines: /** @type {[number, number, number, number]} */ ([o0, 0, o0, 1.0]),
+      v: /** @type {[number, number]} */ ([48, 0]),
+    push: /** @type {[number, number]} */ ([pA, pB]), bands: 1, flip: true };
+  if (!(d < 150 && texPlane(view, ctx, edge, () => [adsTex(view, ctx), 1], ads))) {
+    quad(o0, 0, o0, 1.0, fog(AD_COLS[Math.floor(lp / 5.5) % AD_COLS.length], d));
+  } else if (d > 90) quad(o0, 0, o0, 1.0, hazeCol);
+  quad(o0, 0.95, o0, 1.05, fog('#f4f4f2', d));
+}
+/**
+ * One kind of stand along a strip, from the camera behind: its seating as a textured plane near
+ * the camera (a flat colour far off), and what it has round it.
+ * @param {Side} S @param {StandKind} kind @param {Stand} st @param {StandTex} t
+ */
+function standSide({ d, lp, o0, quad, haze, tex, fog }, kind, st, t) {
+  const [, , dep, ht] = st;
+  /** @param {number} o @param {number} h @param {number} near @param {string} [col] */
+  const seats = (o, h, near, col = t.avg) => {
+    if (!tex(t, [o0 + o, h, o0 + dep, ht], near)) quad(o0 + o, h, o0 + dep, ht, fog(col, d));
+  };
+  switch (kind) {
+    case 'berm':
+      seats(0.5, 0, 260);
+      haze(o0 + 0.5, 0, o0 + dep, ht);
+      return;
+    case 'bleach':
+      quad(o0 + dep, 0, o0 + dep, ht + 1, fog('#6d757d', d));
+      seats(0.6, 0.7, 260, '#9aa1a8');
+      quad(o0 + dep - 0.2, ht + 0.9, o0 + dep, ht + 1.05, fog('#c3c8cd', d));
+      haze(o0 + 0.6, 0.7, o0 + dep, ht);
+      return;
+    case 'arena': { // steep seats up to the hall's back wall, a lit ribbon board on the balcony
+      seats(0.3, 1.0, 200);
+      const m = o0 + dep * 0.5;
+      quad(m, ht * 0.5, m, ht * 0.5 + 0.55, fog('#15171b', d));
+      const rib = ['#d8262e', '#f2c230', '#3d7ee0', '#e8e8e8'][Math.floor(lp / 21) % 4];
+      if (Math.floor(lp / 7) % 3 !== 1) quad(m, ht * 0.5 + 0.08, m, ht * 0.5 + 0.47, fog(rib, d * 0.5));
+      quad(o0 + dep, ht, o0 + dep, ht + 3, fog('#2a2d33', d));
+      return;
+    }
+    case 'grand': case 'open': case 'none':
+      seats(0.5, 1.0, 260);
+      haze(o0 + 0.5, 1.0, o0 + dep, ht);
+      if (kind !== 'grand') {
+        quad(o0 + dep, ht, o0 + dep, ht + 1.1, fog('#b9bfc5', d)); // the rail along the top
+        return;
+      }
+      // the back wall, then the roof: its dark underside, lit along the front, and the fascia
+      quad(o0 + dep, ht, o0 + dep, ht + 4.6, fog('#2f353c', d));
+      quad(o0 + dep * 0.28, ht + 4.4, o0 + dep + 1, ht + 5.0, fog('#5d646c', d));
+      quad(o0 + dep * 0.28, ht + 4.35, o0 + dep * 0.28, ht + 5.1, fog('#e9ecef', d));
+      quad(o0 + dep * 0.28 + 0.6, ht + 4.42, o0 + dep * 0.28 + 1.6, ht + 4.5, fog('#fff6d8', d * 0.6));
+  }
+}
+
+// ------------------------------------------------------------------ the infield
+/**
+ * The infield's frame, in world space, made once per camera.
+ * @param {ChaseCam} view @returns {Infield}
+ */
+function infieldOf(view) {
+  const C = cacheOf(view);
+  if (C.inf) return C.inf;
+  const g = ovalOfView(view), lap = view.lap, off = view.sc.track.offset;
+  const at = (/** @type {number} */ p) => view.at((((p - off) % lap) + lap) % lap);
+  /** @type {[number, number][]} */
+  const kerb = [];
+  for (let p = 0; p < lap; p += 2) {
+    const s = (((p - off) % lap) + lap) % lap;
+    kerb.push(view.side(view.at(s), -view.hw(Math.max(0, s)) - 0.05));
+  }
+  // the frame: centre between the middles of the straights, along the straights, across them
+  const hm = at(lap - g.str / 2), bm = at(g.bend + g.str / 2), f = at(0);
+  const cx = (hm.x + bm.x) / 2, cy = (hm.y + bm.y) / 2, nl = Math.hypot(bm.x - hm.x, bm.y - hm.y);
+  const nx = (bm.x - hm.x) / nl, ny = (bm.y - hm.y) / nl, flip = (f.x - cx) * -ny + (f.y - cy) * nx < 0 ? -1 : 1;
+  C.inf = { kerb, cx, cy, ux: -ny * flip, uy: nx * flip, nx, ny, Rk: nl / 2 - view.hw(0), sh: g.str / 2, z: view.z(0) };
+  return C.inf;
+}
+/**
+ * Every other 5.5 m stripe across the infield, as polygons cut to the kerb.
+ * @param {Infield} I @param {number} Lmax @returns {P3[][]}
+ */
+function stripesOf(I, Lmax) {
+  if (I.stripes) return I.stripes;
+  const alOf = (/** @type {[number, number]} */ [x, y]) => (x - I.cx) * I.ux + (y - I.cy) * I.uy;
+  /**
+   * keep the part of a polygon where sign * (along - lim) >= 0 @param {[number, number][]} poly @param {number} lim
+   * @param {number} sign
+   */
+  const cut = (poly, lim, sign) => {
+    /** @type {[number, number][]} */
+    const out = [];
+    poly.forEach((p, i) => {
+      const q = poly[(i + 1) % poly.length], vp = sign * (alOf(p) - lim), vq = sign * (alOf(q) - lim);
+      if (vp >= 0) out.push(p);
+      if (vp >= 0 !== vq >= 0) {
+        const t = vp / (vp - vq);
+        out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+      }
+    });
+    return out;
+  };
+  I.stripes = [];
+  for (let al = -Lmax, i = 0; al < Lmax; al += 5.5, i++) {
+    if (i % 2) continue;
+    const poly = cut(cut(I.kerb, al, 1), al + 5.5, -1);
+    if (poly.length >= 3) I.stripes.push(poly.map(([x, y]) => [x, y, I.z + 0.006]));
+  }
+  return I.stripes;
+}
+/**
+ * A point of the infield frame, `al` along and `ac` across. @param {Infield} I @param {number} al @param {number} ac
+ * @returns {[number, number]}
+ */
+const W2 = (I, al, ac) => [I.cx + I.ux * al + I.nx * ac, I.cy + I.uy * al + I.ny * ac];
+/**
+ * A point of the infield frame at height z above the ground. @param {Infield} I @param {number} al @param {number} ac
+ * @param {number} z @returns {P3}
+ */
+const W3 = (I, al, ac, z) => [...W2(I, al, ac), I.z + z];
+/**
+ * A rectangle in the infield frame: along a0..a1, across c0..c1, z above the ground.
+ * @param {Infield} I @param {[number, number, number, number]} r @param {number} [z] @returns {P3[]}
+ */
+const rectW = (I, [a0, a1, c0, c1], z = 0.01) => [W3(I, a0, c0, z), W3(I, a1, c0, z), W3(I, a1, c1, z),
+    W3(I, a0, c1, z)];
+/**
+ * A disc (or, from a0 to a1, a slice of one) in the infield frame.
+ * @param {Infield} I @param {[number, number, number]} c along, across, radius
+ * @param {{ a0?: number, a1?: number, n?: number, z?: number }} [o] @returns {P3[]}
+ */
+function discW(I, [al, ac, r], { a0 = 0, a1 = TAU, n = 18, z = 0.012 } = {}) {
+  const out = a1 - a0 < TAU - 1e-6 ? [W3(I, al, ac, z)] : [];
+  for (let i = 0; i <= n; i++) {
+    const t = a0 + ((a1 - a0) * i) / n;
+    out.push(W3(I, al + Math.cos(t) * r, ac + Math.sin(t) * r, z));
+  }
+  return out;
+}
+/**
+ * A polyline on the ground, in world points, in short projected pieces.
+ * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {P3[]} pts @param {string} col
+ * @param {number} wid
+ */
+function lineW(view, ctx, pts, col, wid) {
+  ctx.strokeStyle = col;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const A = pts[i], B = pts[i + 1];
+    const n = Math.max(1, Math.min(10, Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / 6)));
+    let prev = view.proj(...A);
+    for (let j = 1; j <= n; j++) {
+      const t = j / n, q = view.proj(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t);
+      if (q && prev) {
+        ctx.lineWidth = Math.max(0.6, wid * q.k);
+        ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+      }
+      prev = q;
+    }
+  }
+}
+
+/**
+ * What the infield painters share: the camera, the frame, a filled polygon fogged by its first
+ * point's distance, a line on the ground at `z` (a, b in the frame), and the surface colour.
+ * @typedef {{ view: ChaseCam, ctx: CanvasRenderingContext2D, I: Infield, fog: Fog, surf: string, z: number,
+ *   fogP: (q: P3[], col: string) => void,
+ *   line: (p: [number, number, number, number], col: string, wid: number, dz?: number) => void }} Ground
+ */
+/**
+ * The infield, in world space: the kerb's oval filled with mown stripes (indoors, the arena floor)
+ * and the field-event areas, clipped to the kerb.
+ * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {Fog} fog @param {unknown} [_horizon] (unused)
+ */
+export function chaseInfield(view, ctx, fog, _horizon) {
+  const sc = view.sc, I = infieldOf(view), th = sc.theme, z = I.z + 0.005;
+  // the kerb's outline, projected and clipped at the near plane
+  /** @type {P3[]} */
+  const kerb = I.kerb.map(([x, y]) => [x, y, z]);
+  if (!view.poly(ctx, kerb, view.indoor ? th.grass : shade(th.grass, -0.04))) return;
+  /** @type {Ground} */
+  const G = {
+    view, ctx, I, fog, z, surf: sc.course.surface ?? SURFACE,
+    fogP: (q, col) => {
+      const c = view.proj(...q[0]);
+      view.poly(ctx, q, c ? fog(col, c.d) : col);
+    },
+    line: ([a0, c0, a1, c1], col, wid, dz = 0.01) => lineW(view, ctx,
+        [[...W2(I, a0, c0), z + dz], [...W2(I, a1, c1), z + dz]], col, wid),
+  };
+  if (view.indoor) arenaFloor(G);
+  else fieldOutdoors(G, I.sh + I.Rk + 2);
+  // the steeplechase water jump inside the second bend, when this race doesn't use it
+  const S = !view.indoor && !sc.race.steeple ? waterJump(sc.course) : null;
+  if (S && !S.out) infieldWater(G, S);
+}
+/**
+ * Outdoors: mown stripes, long and triple jump along both straights, the high jump fan, the
+ * javelin and pole vault in turn one's D, discus, hammer and shot put in turn two's.
+ * @param {Ground} G @param {number} Lmax
+ */
+function fieldOutdoors(G, Lmax) {
+  const { view, ctx, I, fog, surf, fogP, line } = G, sh = I.sh, Rk = I.Rk, th = view.sc.theme;
+  const light = mix(th.grass, '#f6f1c4', 0.1); // the lighter stripes over the darker grass
+  for (const q of stripesOf(I, Lmax)) fogP(q, light);
+  for (const dir of [-1, 1]) { // long and triple jump along both straights, the pits at the ends
+    const c = dir * (Rk - 3.2), a0 = -dir * 36, a1 = dir * 14, ap = dir * 23;
+    fogP(rectW(I, [Math.min(a0, a1), Math.max(a0, a1), c - 0.61, c + 0.61], 0.01), surf);
+    line([a0, c - 0.61, a1, c - 0.61], fog('#ffffff', 60), 0.05);
+    line([a0, c + 0.61, a1, c + 0.61], fog('#ffffff', 60), 0.05);
+    fogP(rectW(I, [Math.min(a1, ap), Math.max(a1, ap), c - 1.5, c + 1.5], 0.012), shade(SAND, -0.18));
+    fogP(rectW(I, [Math.min(a1, ap) + 0.15, Math.max(a1, ap) - 0.15, c - 1.35, c + 1.35], 0.014), SAND);
+    for (const bd of [2, 11]) fogP(rectW(I, [a1 - dir * bd - 0.1, a1 - dir * bd + 0.1, c - 0.61, c + 0.61], 0.016),
+        '#f6f6f0');
+  }
+  // turn one's D: the high jump fan, its mat, and the javelin runway with its arc
+  const d1 = sh + 1;
+  fogP(discW(I, [d1, 0, 15], { a0: -Math.PI / 2, a1: Math.PI / 2, n: 22, z: 0.008 }), surf);
+  fogP(rectW(I, [d1 + 6, d1 + 9, -2.5, 2.5], 0.25), MAT_BLUE);
+  fogP(rectW(I, [d1 + 22, d1 - 4, -9 - 2, -9 + 2], 0.01), surf);
+  lineW(view, ctx, discW(I, [d1 - 4, -9, 8], { a0: Math.PI * 0.72, a1: Math.PI * 1.28, n: 10, z: 0.014 }),
+      fog('#ffffff', 40), 0.07);
+  for (const e of [-1, 1]) line([d1 - 4, -9, d1 - 60, -9 + e * 15], rgba('#ffffff', 0.55), 0.05);
+  fogP(rectW(I, [d1 - 14, d1 + 20, 9.4, 10.6], 0.01), surf); // pole vault runway and its landing mat
+  fogP(rectW(I, [d1 + 20, d1 + 25, 7.5, 12.5], 0.6), MAT_BLUE);
+  // turn two's D: the discus and hammer circle with its sector, and the shot put
+  const d2 = -sh - 9;
+  for (const [al, ac, r, ri, reach, spread, alpha] of [[d2, -8, 1.7, 1.25, 55, 17, 0.55],
+      [d2 - 4, 9, 1.5, 1.07, 16, 7, 0.5]]) {
+    fogP(discW(I, [al, ac, r]), '#9c9a94');
+    lineW(view, ctx, discW(I, [al, ac, ri], { n: 16, z: 0.016 }), fog('#ffffff', 50), 0.05);
+    for (const e of [-1, 1]) line([al, ac, d2 + reach, ac + e * spread], rgba('#ffffff', alpha), 0.05);
+  }
+}
+/**
+ * The arena floor: the sprint straightaway down the middle, pole vault and long jump runways, a
+ * high jump fan in the first bend and the shot put in the second, then pools of light under the
+ * roof's lamps.
+ * @param {Ground} G
+ */
+function arenaFloor(G) {
+  const { view, ctx, I, fog, surf, fogP, line } = G, sh = I.sh, Rk = I.Rk;
+  fogP(rectW(I, [-sh - 12, sh + 8, -3.4, 3.4], 0.008), surf);
+  for (let k = 0; k <= 6; k++) line([-sh - 12, -3.4 + k * (6.8 / 6), sh + 8, -3.4 + k * (6.8 / 6)], fog('#ffffff', 30),
+      0.04);
+  for (const al of [-sh - 8, sh + 2]) line([al, -3.4, al, 3.4], fog('#ffffff', 30), 0.06, 0.012);
+  // pole vault nearest the straights (mats in the bends), long and triple jump inside them
+  for (const dir of [-1, 1]) {
+    const cp = dir * (Rk - 4.2), cl = dir * 8;
+    fogP(rectW(I, [-sh - 2, sh + 2, cp - 0.6, cp + 0.6], 0.008), surf);
+    const m0 = dir > 0 ? sh + 2 : -sh - 7;
+    fogP(rectW(I, [m0, m0 + 5, cp - 2.5, cp + 2.5], 0.55), MAT_BLUE);
+    fogP(rectW(I, [m0, m0 + 5, cp - 2.5, cp - 2.2], 0.56), MAT_RED);
+    fogP(rectW(I, [-sh + 2, sh - 2, cl - 0.6, cl + 0.6], 0.008), surf);
+    const p0 = dir > 0 ? -sh - 6 : sh - 2;
+    fogP(rectW(I, [p0 - 0.15, p0 + 8.15, cl - 1.5, cl + 1.5], 0.01), shade(SAND, -0.2));
+    fogP(rectW(I, [p0, p0 + 8, cl - 1.35, cl + 1.35], 0.012), SAND);
+  }
+  fogP(discW(I, [sh + 10, 0, 4.5], { n: 16, z: 0.006 }), surf);
+  fogP(rectW(I, [sh + 9, sh + 12, -2.5, 2.5], 0.5), MAT_RED);
+  fogP(discW(I, [-sh - 8, 0, 1.6]), '#8f8d88');
+  lineW(view, ctx, discW(I, [-sh - 8, 0, 1.07], { n: 16, z: 0.016 }), fog('#ffffff', 30), 0.05);
+  ctx.imageSmoothingEnabled = false; // (nearest-pixel scaling is much cheaper, and smooth enough here)
+  for (let al = -sh - Rk * 0.55; al < sh + Rk * 0.55; al += 9) {
+    for (let ac = -Rk + 4; ac < Rk - 3.5; ac += 7) lightPool(G, al, ac);
+  }
+  ctx.globalAlpha = 1;
+  ctx.imageSmoothingEnabled = true;
+}
+/**
+ * A pool of light on the arena floor. A pool drawn as an ellipse through four points only works
+ * while it is small against its distance: one right by the camera came out as a pale wash over
+ * the whole picture for a frame. Near ones fade out instead (they are beside the camera).
+ * @param {Ground} G @param {number} al @param {number} ac
+ */
+function lightPool({ view, ctx, I, z }, al, ac) {
+  const p = view.proj(...W2(I, al, ac), z);
+  if (!p || p.k < 0.4) return;
+  const q = [[3, 0], [-3, 0], [0, 3], [0, -3]].map(([da, dc]) => view.proj(...W2(I, al + da, ac + dc), z));
+  if (q.some((v) => !v)) return;
+  const qs = /** @type {Proj[]} */ (q), fade = clamp((Math.min(...qs.map((v) => v.d)) - 6) / 8, 0, 1);
+  if (!fade) return;
+  const xs = qs.map((v) => v.x), ys = qs.map((v) => v.y);
+  const rx = (Math.max(...xs) - Math.min(...xs)) / 2, ry = (Math.max(...ys) - Math.min(...ys)) / 2;
+  if (rx < 3 || p.x + rx < 0 || p.x - rx > view.sc.W) return;
+  ctx.globalAlpha = fade;
+  ctx.drawImage(poolSprite(), p.x - rx, p.y - ry, 2 * rx, 2 * ry);
+}
+/**
+ * The steeplechase water jump when the race doesn't use it: the path of track surface off the
+ * oval and back, and the pit, deepest under the barrier.
+ * @param {Ground} G @param {import('./sceneryShared.js').WaterPlan} S
+ */
+function infieldWater({ view, I, surf, fogP }, S) {
+  const off = view.sc.track.offset, L = view.lap, hw = view.hw(0);
+  const Q = (/** @type {number} */ p) => view.at((((p - off) % L) + L) % L);
+  /**
+   * @param {import('./sceneryShared.js').PathPt} a @param {number} d @param {number} l @param {number} [h]
+   * @returns {P3}
+   */
+  const Lp = (a, d, l, h = 0.02) => [...view.side(a, -hw + d + l), I.z + h];
+  for (let p = S.a; p < S.b; p += 2) {
+    const p2 = Math.min(S.b, p + 2), qa = Q(p), qb = Q(p2), da = detourDepth(S, p), db = detourDepth(S, p2);
+    fogP([Lp(qa, da, -0.15), Lp(qb, db, -0.15), Lp(qb, db, 3.81), Lp(qa, da, 3.81)], surf);
+  }
+  const dd = detourDepth(S, S.pW);
+  for (let i = 0; i < 4; i++) {
+    const qa = Q(S.pW + i * 0.915), qb = Q(S.pW + (i + 1) * 0.915);
+    fogP([Lp(qa, dd, 0.12, 0.025), Lp(qb, dd, 0.12, 0.025), Lp(qb, dd, 3.54, 0.025), Lp(qa, dd, 3.54, 0.025)],
+      mix('#173f52', '#79abb8', i / 3));
+  }
+  const qa = Q(S.pW + 1.2), qb = Q(S.pW + 2.6);
+  fogP([Lp(qa, dd, 0.8, 0.03), Lp(qb, dd, 1.6, 0.03), Lp(qb, dd, 1.9, 0.03), Lp(qa, dd, 1.1, 0.03)],
+    mix('#9fc4cf', view.sc.theme.sky[0], 0.4));
+}
+
+// ------------------------------------------------------------------ the lanes
+/**
+ * The track along one segment: lane one's wear, the painted marks, the lane numbers, then the
+ * lane lines and the kerb. (The surface itself is drawn by the caller.)
+ * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {StripEnd} a @param {StripEnd} b
+ * @param {number} d @param {Edge} edge @param {Fog} fog
+ */
+// eslint-disable-next-line max-params -- the call shape chase.js uses
+export function chaseLanes(view, ctx, a, b, d, edge, fog) {
+  const sc = view.sc, nl = ovalOfView(view).lanes, lwA = (2 * a.hw) / nl, lwB = (2 * b.hw) / nl;
+  /** @param {number} l0 @param {number} l1 @param {string} col */
+  const strip = (l0, l1, col) => view.poly(ctx, [edge(a, -a.hw + l0 * lwA, 0.025), edge(b, -b.hw + l0 * lwB, 0.025),
+    edge(b, -b.hw + l1 * lwB, 0.025), edge(a, -a.hw + l1 * lwA, 0.025)], col);
+  if (d < 160) strip(0.12, 0.88, fog(shade(sc.course.surface ?? SURFACE, -0.08), d));
+  const L = view.lap, pa = view.lapPos(a.s), len = b.s - a.s;
+  const ahead = (/** @type {number} */ p) => (p - pa < 0 ? p - pa + L : p - pa); // metres from a to lap position p
+  if (d < 220) laneMarks(view, ctx, { a, b, d, edge, fog, lw: [lwA, lwB], ahead });
+  for (const pN of view.indoor ? [2.5] : [2.5, 202.5]) { // lane numbers just past the finish, read by a runner
+    const u = ahead(pN);
+    if (u < len && d <= 90) laneNumbers(view, ctx, edge, [a, a.s + u, lwA]);
+  }
+  // lane lines, stroked together; lane 1's inside line is the kerb: white, raised, with a shadow inside it
+  ctx.beginPath();
+  let kk = 0;
+  for (let k = 1; k <= nl; k++) {
+    const p1 = view.proj(...edge(a, -a.hw + k * lwA, 0.03)), p2 = view.proj(...edge(b, -b.hw + k * lwB, 0.03));
+    if (!p1 || !p2) continue;
+    ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); kk = Math.max(kk, p1.k);
+  }
+  if (kk) { ctx.strokeStyle = fog('#f6f4ee', d); ctx.lineWidth = Math.max(0.7, 0.05 * kk); ctx.stroke(); }
+  const off = -a.hw, offB = -b.hw;
+  view.poly(ctx, [edge(a, off - 0.16, 0.02), edge(b, offB - 0.16, 0.02), edge(b, offB - 0.02, 0.02),
+    edge(a, off - 0.02, 0.02)], fog('#3d4a3a', d));
+  view.poly(ctx, [edge(a, off - 0.05, 0.06), edge(b, offB - 0.05, 0.06), edge(b, offB + 0.02, 0.04),
+    edge(a, off + 0.02, 0.04)], fog('#f7f7f3', d));
+}
+/**
+ * The painted marks whose lap position falls in this strip.
+ * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx
+ * @param {{ a: StripEnd, b: StripEnd, d: number, edge: Edge, fog: Fog, lw: [number, number],
+ *   ahead: (p: number) => number }} strip
+ */
+function laneMarks(view, ctx, { a, b, d, edge, fog, lw: [lwA, lwB], ahead }) {
+  const len = b.s - a.s;
+  for (const m of (cacheOf(view).marks ??= trackMarks(view.sc.course))) {
+    const u = ahead(m.p);
+    if (u >= len) continue;
+    const t = u / len, lw = lwA + (lwB - lwA) * t, line = m.kind === 'line';
+    const q = { a: view.at(a.s + u), z: a.z + (b.z - a.z) * t, s: a.s + u, hw: a.hw + (b.hw - a.hw) * t };
+    const q2 = { a: view.at(a.s + u + (line ? 0.05 : 0.3)), z: q.z, s: q.s + 0.05, hw: q.hw };
+    const l0 = line ? m.k - 1 : m.k - 0.8, l1 = line ? m.k : m.k - 0.55;
+    const pts = [edge(q, -q.hw + l0 * lw, 0.03), edge(q2, -q.hw + l0 * lw, 0.03), edge(q2, -q.hw + l1 * lw, 0.03),
+      edge(q, -q.hw + l1 * lw, 0.03)];
+    view.poly(ctx, pts, fog(m.col, d));
+  }
+}
+/**
+ * The lane numbers at race position s, painted from a sheet of them.
+ * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {Edge} edge
+ * @param {[StripEnd, number, number]} at the strip's near end, s, a lane's width
+ */
+function laneNumbers(view, ctx, edge, [a, s, lw]) {
+  const nl = ovalOfView(view).lanes, C = cacheOf(view), sheet = (C.nums ??= numberSheet(nl));
+  const q = { a: view.at(s), z: a.z, s, hw: a.hw }, q2 = { a: view.at(s + 1.1), z: a.z, s: s + 1.1, hw: a.hw };
+  for (let k = 1; k <= nl; k++) {
+    const P0 = view.proj(...edge(q, -q.hw + (k - 0.82) * lw, 0.03));
+    const P1 = view.proj(...edge(q, -q.hw + (k - 0.18) * lw, 0.03));
+    const P2 = view.proj(...edge(q2, -q.hw + (k - 0.82) * lw, 0.03));
+    if (!P0 || !P1 || !P2) continue;
+    ctx.save(); ctx.globalAlpha = 0.9;
+    ctx.transform((P1.x - P0.x) / 64, (P1.y - P0.y) / 64, (P2.x - P0.x) / 64, (P2.y - P0.y) / 64, P0.x, P0.y);
+    ctx.drawImage(sheet, (k - 1) * 64, 0, 64, 64, 0, 64, 64, -64);
+    ctx.restore();
+  }
+}
+/** @param {number} n */
+function numberSheet(n) {
+  const [c, x] = canvas(64 * n, 64);
+  x.fillStyle = '#ffffff';
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.font = '700 60px "Barlow Condensed", sans-serif';
+  for (let k = 1; k <= n; k++) x.fillText(String(k), (k - 0.5) * 64, 34);
+  return c;
+}
+
+/**
+ * The rubber's grain close to the camera, fixed to the track (only in the realistic style).
+ * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {number} cs
+ */
+export function chaseTrackGrain(view, ctx, cs) {
+  const sc = view.sc;
+  if (sc.gfx !== 'real') return;
+  const surf = sc.course.surface ?? SURFACE, paths = [new Path2D(), new Path2D()];
+  for (let m = Math.ceil(cs + 1); m < cs + 18; m++) {
+    const z = view.z(m), hw = view.hw(m), n = Math.round(view.lapPos(m));
+    for (let j = 0; j < 10; j++) {
+      const off = (hash(n * 26 + j, 81) * 2 - 1) * hw, along = hash(n * 26 + j, 82);
+      const [x, y] = view.side(view.at(m + along), off), p = view.proj(x, y, z + view.bank(m, off) + 0.03);
+      if (!p || p.k < 12) continue;
+      const r = (0.012 + hash(n * 26 + j, 83) * 0.02) * p.k;
+      paths[j & 1].rect(p.x - r, p.y - r * 0.3, r * 2, Math.max(1, r * 0.6));
+    }
+  }
+  ctx.fillStyle = mix(surf, '#fff2e0', 0.35); ctx.fill(paths[0]);
+  ctx.fillStyle = shade(surf, -0.35); ctx.fill(paths[1]);
+}
+
+// ------------------------------------------------------------------ standing in the infield
+/** @typedef {{ s: number, k: 'cage' | 'wbar', noClip: true }} InfieldItem */
+/**
+ * Things standing in the infield, sorted with the runners: the discus cage, and the water jump's
+ * barrier when the race doesn't use it.
+ * @param {ChaseCam} view @param {number} cs @param {number} sMax @returns {InfieldItem[]}
+ */
+export function chaseInfieldItems(view, cs, sMax) {
+  if (view.indoor) return [];
+  const g = ovalOfView(view), pc = view.lapPos(cs), L = view.lap;
+  /** @type {InfieldItem[]} */
+  const out = [];
+  /** @param {number} p @param {InfieldItem['k']} k */
+  const add = (p, k) => {
+    const ds = (((p - pc) % L) + L) % L;
+    for (const s of [cs + ds, cs + ds - L]) if (s > cs + 2 && s < sMax) out.push({ s, k, noClip: true });
+  };
+  add(g.bend + g.str + g.bend * 0.5, 'cage');
+  const S = view.sc.race.steeple ? null : waterJump(view.sc.course);
+  if (S && !S.out) add(S.pW, 'wbar');
+  return out;
+}
+/**
+ * The discus cage (a net on poles, open towards the middle) or the water jump's barrier.
+ * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {Fog} fog @param {{ k: 'cage' | 'wbar' }} it
+ */
+export function drawInfieldItem(view, ctx, fog, it) {
+  const I = infieldOf(view);
+  switch (it.k) {
+    case 'wbar': return waterBarrier(view, ctx, fog, I);
+    case 'cage': return discusCage(view, ctx, fog, I);
+  }
+}
+/** @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {Fog} fog @param {Infield} I */
+function waterBarrier(view, ctx, fog, I) {
+  const S = waterJump(view.sc.course);
+  if (!S) return;
+  const dd = detourDepth(S, S.pW), L = view.lap, s = (((S.pW - view.sc.track.offset) % L) + L) % L;
+  const a = view.at(s), hw = view.hw(0), h = 0.914;
+  /** @param {number} l @param {number} z @returns {P3} */
+  const P = (l, z) => [...view.side(a, -hw + dd + l), I.z + z];
+  const c = view.proj(...P(1.8, 0));
+  if (!c || c.k < 0.3) return;
+  for (const l of [0.1, 1.83, 3.56]) {
+    const b = view.proj(...P(l, 0)), t = view.proj(...P(l, h));
+    if (!b || !t) continue;
+    ctx.strokeStyle = fog('#d8d4cb', c.d); ctx.lineWidth = Math.max(1, 0.08 * b.k);
+    ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(t.x, t.y); ctx.stroke();
+  }
+  for (let i = 0; i < 6; i++) {
+    const l0 = (i * 3.66) / 6, l1 = ((i + 1) * 3.66) / 6;
+    view.poly(ctx, [P(l0, h), P(l1, h), P(l1, h - 0.127), P(l0, h - 0.127)], fog(i % 2 ? '#1b1b1b' : '#f4f2ec', c.d));
+  }
+}
+/** @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {Fog} fog @param {Infield} I */
+function discusCage(view, ctx, fog, I) {
+  const al = -I.sh - 9, ac = -8, R = 3.5, H = 5.5;
+  const c = view.proj(...W2(I, al, ac), I.z);
+  if (!c) return;
+  const pts = Array.from({ length: 11 }, (_, i) => {
+    const t = Math.PI * 0.2 + (i / 10) * Math.PI * 1.6;
+    return W2(I, al + Math.cos(t) * R, ac + Math.sin(t) * R);
+  });
+  ctx.globalAlpha = 0.24;
+  for (let i = 0; i < 10; i++) {
+    view.poly(ctx, [[...pts[i], I.z], [...pts[i + 1], I.z], [...pts[i + 1], I.z + H], [...pts[i], I.z + H]],
+        fog('#262c32', c.d));
+  }
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = fog('#3a4046', c.d);
+  for (const q of pts) {
+    const b = view.proj(...q, I.z), t = view.proj(...q, I.z + H);
+    if (!b || !t) continue;
+    ctx.lineWidth = Math.max(1, 0.08 * b.k); ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(t.x, t.y); ctx.stroke();
+  }
+  ctx.lineWidth = 1; ctx.beginPath();
+  pts.forEach((q, i) => {
+    const t = view.proj(...q, I.z + H);
+    if (!t) return;
+    if (i) ctx.lineTo(t.x, t.y); else ctx.moveTo(t.x, t.y);
+  });
+  ctx.stroke();
+}
+
+/**
+ * Indoors, banners hung from the roof along the walls of the hall (camera behind).
+ * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {number} z0
+ */
+export function hallBanners(view, ctx, z0) {
+  const hl = view.hall;
+  if (!hl) return;
+  const cols = ['#7a1f2b', '#1f3a68', '#2a2d33', '#8a6d1f', '#1f5a3a'];
+  const [u0, u1] = hl.long ? [hl.x0, hl.x1] : [hl.y0, hl.y1];
+  const top = hl.h - 3.2, bot = hl.h - 9.5, bw = 2.4;
+  for (const side of [0, 1]) {
+    const wall = hl.long ? [hl.y0, hl.y1][side] : [hl.x0, hl.x1][side], w0 = wall + (side ? -0.4 : 0.4);
+    for (let u = u0 + 10, i = 0; u < u1 - 8; u += 13, i++) {
+      /** @param {number} du @param {number} zz @returns {P3} */
+      const P = (du, zz) => (hl.long ? [u + du, w0, z0 + zz] : [w0, u + du, z0 + zz]);
+      const a = view.proj(...P(-bw / 2, top)), c = view.proj(...P(-bw / 2, bot));
+      if (!a || !c || a.k < 0.6) continue;
+      const col = cols[(i + side * 2) % cols.length];
+      view.poly(ctx, [P(-bw / 2, top), P(bw / 2, top), P(bw / 2, bot + 0.6), P(0, bot), P(-bw / 2, bot + 0.6)], col);
+      view.poly(ctx, [P(-bw / 2, top - 0.5), P(bw / 2, top - 0.5), P(bw / 2, top - 0.75), P(-bw / 2, top - 0.75)],
+          '#e8e2cf');
+      const lo = top - 3.6, hi = top - 2.2;
+      view.poly(ctx, [P(-bw * 0.3, hi), P(bw * 0.3, hi), P(bw * 0.3, lo), P(-bw * 0.3, lo)], 'rgba(255,255,255,0.75)');
+    }
+  }
+}

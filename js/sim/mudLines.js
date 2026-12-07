@@ -14,6 +14,11 @@
 // strips, and everything here leaves it exactly as before.
 import { clamp } from '../util.js';
 
+/** @typedef {import('./race.js').Track} Track */
+/** @typedef {import('./race.js').Race} Race */
+/** @typedef {import('./types.js').Runner} Runner */
+/** @typedef {{ n: Float32Array, c: Float32Array }} Lines passes per strip, churn per strip (0..1, more when wet) */
+
 export const STRIP = 1.5; // metres
 export const BANDS = 20; // strips across: 30 m, and anything wider counts as the edge strip
 // How fast a strip saturates: per pass on it, against Track.churn's per pass on the metre.
@@ -22,28 +27,37 @@ const RATE = 2.6;
 const DEPTH = 2.2; // how much deeper than the metre's average a rut can get
 const FIRM = 0.35; // and how much firmer than it ground nobody has run on is
 
-// set up once the course is built: only if some of the ground can churn
-export function initLines(tr) {
-  let any = false;
-  for (let i = 0; i < tr.churnCap.length; i++) if (tr.churnCap[i] > 0) { any = true; break; }
-  if (!any) return null;
-  const n = (Math.ceil(tr.lap) + 1) * BANDS;
-  return { n: new Float32Array(n), c: new Float32Array(n) }; // passes per strip, churn per strip (0..1, more when wet)
+/**
+ * Set up once the course is built: only if some of the ground can churn.
+ * @param {Float32Array} churnCap @param {number} lap
+ */
+export function initLines(churnCap, lap) {
+  if (!churnCap.some((x) => x > 0)) return null;
+  const n = (Math.ceil(lap) + 1) * BANDS;
+  return { n: new Float32Array(n), c: new Float32Array(n) };
 }
 
+/** @param {Track} tr @param {number} i */
 const lapP = (tr, i) => { const lap = Math.round(tr.lap); return (((tr.offset + i) % lap) + lap) % lap; };
-const stripX = (o) => clamp(o / STRIP + BANDS / 2 - 0.5, 0, BANDS - 1); // o: metres right of the middle
+/** @param {number} o metres right of the middle */
+const stripX = (o) => clamp(o / STRIP + BANDS / 2 - 0.5, 0, BANDS - 1);
 
-// churn at lap position p, o metres right of the middle of the course
+/**
+ * Churn at lap position p, o metres right of the middle of the course.
+ * @param {Lines} L @param {number} p @param {number} o
+ */
 function stripC(L, p, o) {
   const x = stripX(o), b0 = Math.floor(x), f = x - b0, k = p * BANDS;
   const a = L.c[k + b0];
   return f > 0 ? a + (L.c[k + Math.min(BANDS - 1, b0 + 1)] - a) * f : a;
 }
 
-// one runner crosses race metre m, o metres right of the middle (Track.churn calls this)
-export function churnStrip(tr, m, o, wet) {
-  const L = tr.lines, k = lapP(tr, m) * BANDS;
+/**
+ * One runner crosses race metre m, o metres right of the middle (Track.churn calls this).
+ * @param {Track} tr @param {Lines} L @param {number} m @param {number} o
+ */
+export function churnStrip(tr, L, m, o) {
+  const k = lapP(tr, m) * BANDS, wet = tr.wet;
   const x = stripX(o), b0 = Math.floor(x), f = x - b0;
   const rk = wet > 0 ? 1 + 1.5 * Math.min(1, wet) : 1, cw = wet > 0 ? 1 + 0.8 * wet : 1; // as Track.churn
   for (let h = 0; h < 2; h++) {
@@ -55,24 +69,33 @@ export function churnStrip(tr, m, o, wet) {
   }
 }
 
-// the going at race metre i, o metres right of the middle of the course
+/**
+ * The going at race metre i, o metres right of the middle of the course.
+ * @param {Track} tr @param {number} i @param {number} o
+ */
 export function mudAtO(tr, i, o) {
   if (!tr.lines || !tr.churnCap[i]) return tr.mudAt(i);
   const C = stripC(tr.lines, lapP(tr, i), o);
-  const m = clamp((tr.mud0 || tr.mudness)[i] + tr.churnCap[i] * (C * DEPTH - FIRM), 0, 1.2);
+  const m = clamp((tr.mud0 ?? tr.mudness)[i] + tr.churnCap[i] * (C * DEPTH - FIRM), 0, 1.2);
   return tr.wet ? clamp(m + tr.soak[i] * tr.wet * (0.8 + 0.45 * Math.min(1, C)), 0, 1.25) : m;
 }
 
-// What a line costs over the next `ahead` metres, o metres right of the middle: ground covered
-// times the going, for a runner with this mud cost. (Grade, wind and the rest are the same.)
+/**
+ * What a line costs over the next `ahead` metres, o metres right of the middle: ground covered
+ * times the going, for a runner with this mud cost. (Grade, wind and the rest are the same.)
+ * @param {Track} tr @param {number} s @param {number} o @param {number} mudK
+ */
 export function lineCost(tr, s, o, mudK, ahead = 40) {
   let c = 0;
   for (let j = 0; j < ahead; j += 4) c += tr.lineFactor(s + j, o) * (1 + mudAtO(tr, tr.idx(s + j), o) * mudK);
   return c;
 }
 
-// The inside of the bend coming up and the cheapest line the course leaves room for, as
-// metres right of the middle, with what each costs this runner over the next 40 m
+/**
+ * The inside of the bend coming up and the cheapest line the course leaves room for, as
+ * metres right of the middle, with what each costs this runner over the next 40 m.
+ * @param {Track} tr @param {number} s @param {number} mudK
+ */
 export function bendLines(tr, s, mudK) {
   const i = tr.idx(s), bend = tr.bendAhead[i];
   if (!tr.lines || Math.abs(bend) <= 0.003 || !tr.churnCap[i]) return null;
@@ -90,23 +113,25 @@ export function bendLines(tr, s, mudK) {
 }
 
 // a runner's fixed bent for reading the ground (no dice, so a seed races the same)
+/** @param {Runner} r */
 const sense = (r) => ((Math.imul(r.idx + 1, 2654435761) >>> 0) % 1000) / 1000;
 
-// The AI's line through a muddy bend (Race.decide): stay on the short inside, or go wide where
-// it's firmer. Better racecraft reads the ground; leaders mostly hold the short line early.
+/**
+ * The AI's line through a muddy bend (Race.decide): stay on the short inside, or go wide where
+ * it's firmer. Better racecraft reads the ground; leaders mostly hold the short line early.
+ * @param {Race} race @param {Runner} r
+ */
 export function chooseMudLine(race, r) {
   r.mudO = null;
-  const tr = race.track;
   if (race.course.track || r.s < 200 || race.D - r.s < 120) return;
-  const L = bendLines(tr, r.s, r.ph.mudK);
+  const L = bendLines(race.track, r.s, r.ph.mudK);
   if (!L || L.gain < 0.004 || L.best.o === L.inO) return;
-  const iq = (r.ath.a.iq || 50) / 100;
-  let share = 0.15 + 0.55 * iq + (L.gain > 0.02 ? 0.15 : 0);
+  let share = 0.15 + 0.55 * (r.ath.a.iq || 50) / 100 + (L.gain > 0.02 ? 0.15 : 0);
   if (r.curPlace <= 3 && r.s < race.D * 0.6) share *= 0.3; // the leaders hold the short line
   if (sense(r) < share) r.mudO = L.best.o;
 }
 
-// the player's cue on a bend coming up: a line for the HUD, or null
+/** The player's cue on a bend coming up: a line for the HUD, or null. @param {Race} race @param {Runner} P */
 export function mudCue(race, P) {
   const L = bendLines(race.track, P.s, P.ph.mudK);
   if (!L || L.gain < 0.006) return null;
@@ -115,9 +140,12 @@ export function mudCue(race, P) {
   return wide ? 'You\'re out wide on the firmer ground' : 'Inside\'s cut up, wider is firmer';
 }
 
-// For drawing: where the churned line runs at race metre i (o metres right of the middle,
-// null until the field has cut one), how deep it is (rut), and the going on the least-used
-// ground either side (firm). null where the ground can't churn.
+/**
+ * For drawing: where the churned line runs at race metre i (o metres right of the middle,
+ * null until the field has cut one), how deep it is (rut), and the going on the least-used
+ * ground either side (firm). null where the ground can't churn.
+ * @param {Track} tr @param {number} i
+ */
 export function going(tr, i) {
   const L = tr.lines;
   if (!L || !tr.churnCap[i]) return null;

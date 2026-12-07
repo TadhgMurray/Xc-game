@@ -1,0 +1,190 @@
+// The player's console in a race (raceScreen.js): the effort gauge, the reserve tank, and the
+// status line under them, which says what matters now (the start, the kick, the hill ahead,
+// the wind, the rivals around you).
+
+import { esc, clamp, fmtTime, ordinal, effPct } from '../util.js';
+import { shortName } from '../sim/athlete.js';
+import { DIP_M } from '../sim/race.js';
+import { statusHtml } from './facts.js';
+import { steepleCue } from '../sim/trackEvents.js';
+import { mudCue } from '../sim/mudLines.js';
+import { $, $$, ctrlOf } from './screenTypes.js';
+
+/** @typedef {import('./screenTypes.js').Race} Race */
+/** @typedef {import('./screenTypes.js').Runner} Runner */
+/** @typedef {import('./raceScreen.js').Assist} Assist */
+/**
+ * What the status line remembers between frames.
+ * @typedef {{ contact: number, startOver?: boolean, roomT?: number | null, lasting?: Partial<Record<string, number>> }} Memo
+ */
+/** @typedef {{ race: Race, state: Memo, assist: Assist }} Ctx */
+
+// The climb or descent you're on: how steep, and how far to the top or bottom.
+/** @param {Race['track']} tr @param {number} s */
+function hillAhead(tr, s) {
+  if (tr.D < 1 || s > tr.D - 15) return null;
+  const e = (/** @type {number} */ x) => tr.elevAt(Math.min(tr.D, Math.max(0, x)));
+  const g = (e(s + 25) - e(s - 5)) / 30;
+  if (Math.abs(g) < 0.03) return null;
+  const up = g > 0;
+  let end = s + 25;
+  while (end < tr.D && end - s < 2000 && ((e(end + 20) - e(end)) / 20) * (up ? 1 : -1) > 0.012) end += 10;
+  const dist = Math.round((end - s) / 10) * 10, pct = Math.round(Math.abs(g) * 100);
+  return { up, text: up ? `Uphill ${pct}%, ${dist} m to the top` : `Downhill ${pct}%, ${dist} m` };
+}
+
+/** the speed the dial asks for @param {Runner} P @param {number} ref */
+function dialSpeed(P, ref) {
+  const c = ctrlOf(P);
+  if (c.surge) return P.ph.vmax;
+  return c.auto || c.follow || (!c.touched && P.s < 150) ? P.target : ref * c.effort;
+}
+
+/** The gauge, the tank, the status line and the buttons. @param {Ctx} c @param {Runner} P @param {HTMLElement} root */
+export function playerHud(c, P, root) {
+  const { race } = c, cs = race.csNow(P);
+  const ref = race.effortRef(P); // a relay's 400 or 800 leg: % of the leg's even pace
+  const sus = race.sustainable(P) / ref, eff = dialSpeed(P, ref) / ref;
+  const pos = (/** @type {number} */ e) => clamp((e - 0.7) / 0.7, 0, 1) * 100 + '%';
+  $('.gauge .mk', root).style.left = pos(eff);
+  $('.gauge .sus', root).style.left = pos(sus);
+  $('#c-eff', root).textContent = effPct(eff);
+  const g = P.w / P.ph.dprime, tank = $('.tank', root);
+  $('i', tank).style.width = g * 100 + '%';
+  tank.classList.toggle('low', g < 0.35); tank.classList.toggle('empty', g < 0.08);
+  $('#c-gas', root).textContent = Math.round(g * 100) + '%';
+  $('#c-status', root).innerHTML = statusHtml(status(c, P, cs));
+  const k = ctrlOf(P), dipNow = !P.done && race.D - P.s < DIP_M && P.dipAt == null;
+  for (const b of $$('[data-act=follow]', root)) b.classList.toggle('on', !!k.follow);
+  for (const b of $$('[data-act=auto]', root)) b.classList.toggle('on', !!k.auto);
+  for (const b of $$('[data-act=surge]', root)) {
+    b.classList.toggle('on', !!k.surge);
+    if (b.dataset.dip === String(dipNow)) continue;
+    b.dataset.dip = String(dipNow);
+    if (b.firstChild) b.firstChild.textContent = dipNow ? 'Dip' : 'Surge';
+  }
+}
+
+/** @param {Ctx} c @param {Runner} P @param {number} cs critical speed now @returns {string[]} */
+function status(c, P, cs) {
+  const rs = c.race.relayStatus?.(P); // relays: whose leg it is
+  if (P.done) return [`<span>Finished ${ordinal(P.place)} in ${fmtTime(P.time)}</span>`];
+  if (rs?.teammate) return [`<span class="${rs.cls}">${esc(rs.text)}</span>`];
+  const autoStart = !ctrlOf(P).touched && P.s < 150; // the automatic start sprint, until you take over
+  const st = trouble(c, P, autoStart);
+  if (rs) st.push(`<span class="${rs.cls}">${esc(rs.text)}</span>`);
+  closing(c, P, st, autoStart, cs);
+  ahead(c, P, st);
+  // the rivals around you
+  for (const [o, gap] of rivalsNear(c.race, P)) {
+    const k = c.race.condition(o);
+    st.push(`<span class="riv ${k.k}">${gap > 0 ? '▲' : '▼'} ${esc(shortName(o.ath))} ${Math.abs(gap).toFixed(0)} m, ${k.label.toLowerCase()}</span>`);
+  }
+  if (ctrlOf(P).auto) st.push('<span>Auto-pace</span>');
+  if (ctrlOf(P).follow) st.push('<span>Following</span>');
+  return st;
+}
+
+/** down, crowded, or the start @param {Ctx} c @param {Runner} P @param {boolean} autoStart */
+function trouble(c, P, autoStart) {
+  const { state } = c, st = [];
+  state.contact = state.contact * 0.85 + (P.contact ?? 0) * 0.15;
+  if (P.fall) st.push('<span class="warn">Down, getting back up</span>');
+  else if (c.assist !== 'none' && state.contact > 0.12) st.push('<span class="warn">Tight in here, find room</span>');
+  if (autoStart && !startOver(c, P)) st.push('<span class="kick">Get out fast</span>');
+  return st;
+}
+
+// The start scramble is over once you take over, at 150 m (where your own start sprint
+// ends), after 15 s, or once you've had a second of clear running after the first 5 s.
+/** @param {Ctx} c @param {Runner} P */
+function startOver({ state, race }, P) {
+  const t = race.t;
+  if (state.startOver) return true;
+  const crowd = race.runners.some((q) => q !== P && !q.done && Math.abs(q.s - P.s) < 2.5 && Math.abs(q.l - P.l) < 1);
+  if (crowd || P.fall || t < 5) state.roomT = null;
+  else state.roomT ??= t;
+  return (state.startOver = t > 15 || (state.roomT != null && t - state.roomT >= 1));
+}
+
+// A status that is still true but has said its piece: shown for `secs` of race time, then
+// hidden until it stops being true.
+/** @param {Ctx} c @param {string} key @param {boolean} on @param {number} secs */
+function lasting({ state, race }, key, on, secs) {
+  const L = (state.lasting ??= {});
+  if (!on) { delete L[key]; return false; }
+  const since = L[key] ?? race.t;
+  L[key] = since;
+  return race.t - since < secs;
+}
+
+/** the kick, the dip, the reserve @param {Ctx} c @param {Runner} P @param {string[]} st @param {boolean} autoStart @param {number} cs */
+function closing(c, P, st, autoStart, cs) {
+  const { race, assist } = c;
+  if (assist === 'full' && race.kickFeasible(P) && race.legEnd(P) - P.s < 900 && !ctrlOf(P).surge) st.push('<span class="kick">Kick now</span>');
+  if (assist !== 'none' && race.D - P.s < 30 && P.dipAt == null && race.runners.some((q) => q !== P && Math.abs(q.s - P.s) < 2.5)) {
+    st.push('<span class="kick">It\'s close: tap Dip a stride out</span>');
+  }
+  if (autoStart) return; // the start sprint eases off by itself at 150 m: no reserve forecast yet
+  if (assist !== 'none' && P.vEq > cs * 1.002) st.push(reserveLine(race, P, cs));
+  else if (lasting(c, 'refill', P.w / P.ph.dprime < 0.98 && !P.bonk, 20)) st.push('<span>Reserve refilling</span>');
+}
+
+/** how far the reserve lasts at this effort @param {Race} race @param {Runner} P @param {number} cs */
+function reserveLine(race, P, cs) {
+  const sec = P.w / (P.vEq - cs), m = Math.round(sec * P.v), left = race.legEnd(P) - P.s;
+  const leg = P.relay?.k, toExchange = !!race.relay && leg !== undefined && leg < race.relay.legs.length - 1;
+  if (m >= left) return `<span>Reserve lasts to the ${toExchange ? 'exchange' : 'finish'}</span>`;
+  return `<span class="${sec < 40 ? 'warn' : ''}">Reserve empty in ${m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m'} at this effort</span>`;
+}
+
+/** the hill, the barrier, the bend and the wind @param {Ctx} c @param {Runner} P @param {string[]} st */
+function ahead(c, P, st) {
+  const { race, assist } = c;
+  const h = hillAhead(race.track, P.s);
+  if (h) st.unshift(`<span class="${h.up ? 'hill' : 'hill down'}">${h.text}</span>`);
+  const j = steepleCue(race, P, assist); // steeplechase: the next barrier
+  if (j) st.unshift(`<span class="${j.cls}">${esc(j.text)}</span>`);
+  if (P.draft) st.push('<span>Drafting</span>');
+  if (P.blocked) st.push('<span class="warn">Boxed in</span>');
+  if (P.bonk) st.push('<span class="warn">Blown up, ease off</span>');
+  // on a track every bend is the same, so the reminder stops after the first two laps
+  if (assist !== 'none' && P.s > 200 && !(race.course.track && P.s > 2 * race.course.lap)) bend(race, P, st);
+  wind(c, P, st);
+}
+/** the wind where you are @param {Ctx} c @param {Runner} P @param {string[]} st */
+function wind({ race, assist }, P, st) {
+  const w = /** @type {Float32Array} */ (race.track.head)[race.track.idx(P.s)];
+  let tuck = assist !== 'none' ? ', tuck in' : '';
+  if (P.draft) tuck = ', tucked in';
+  if (w > 1.2) st.push(`<span class="${P.draft ? '' : 'warn'}">Headwind${tuck}</span>`);
+  else if (w < -1.2) st.push('<span>Tailwind</span>');
+}
+
+/** @param {Race} race @param {Runner} P @param {string[]} st */
+function bend(race, P, st) {
+  const b = /** @type {Float32Array} */ (race.track.bendAhead)[race.track.idx(P.s)];
+  // a muddy bend whose inside the field has cut up: the firmer line is wider (mudLines.js)
+  const cue = Math.abs(b) > 0.003 && mudCue(race, P);
+  if (cue) st.unshift(`<span class="hill">${esc(cue)}</span>`);
+  else if (Math.abs(b) > 0.006) st.push(`<span>${b > 0 ? 'Left' : 'Right'} bend</span>`);
+}
+
+// the nearest rival ahead (within 40 m) and behind (within 20 m), not counting teammates
+/** @param {Race} race @param {Runner} P @returns {[Runner, number][]} */
+function rivalsNear(race, P) {
+  const o = race.order, i = o.indexOf(P);
+  /** @type {[Runner, number][]} */
+  const out = [];
+  for (let j = i - 1; j >= 0; j--) {
+    const q = o[j], g = q.s - P.s;
+    if (g > 40) break;
+    if (!q.done && q.teamId !== P.teamId && g > 1) { out.push([q, g]); break; }
+  }
+  for (let j = i + 1; j < o.length; j++) {
+    const q = o[j], g = q.s - P.s;
+    if (g < -20) break;
+    if (q.teamId !== P.teamId && g < -1) { out.push([q, g]); break; }
+  }
+  return out;
+}

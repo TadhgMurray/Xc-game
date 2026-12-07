@@ -1,121 +1,184 @@
-// Recruiting for career mode: college coaches watch your high school results,
-// write, offer, host official visits, and you commit and sign. Later, the
-// transfer portal between college seasons.
+// Recruiting for career mode: college coaches watch your high school results, write, offer and host
+// official visits, and you commit and sign. Later, the transfer portal between college seasons.
 
 import { RNG, clamp, hashStr, fmtTime, ordinal } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
 import { courseById, eventName } from '../data/courses.js';
-import { programsFor, prestigeOf, isLocal, programById, programTeam, conferenceOf, PHILOSOPHY, CULTURE, distanceFromHome, scholLabel, scholFor, programRoster, projectedSpot, seasonStrengths, nationalRank, coachOf } from './programs.js';
+import { programsFor, prestigeOf, isLocal, programById, programTeam, conferenceOf, PHILOSOPHY, CULTURE,
+  distanceFromHome,
+  scholLabel, scholFor, programRoster, projectedSpot, seasonStrengths, nationalRank, coachOf } from './programs.js';
+import { lookup } from './f2types.js';
+
+/** @typedef {import('./f2types.js').Career} Career */
+/** @typedef {import('./f2types.js').HistoryEntry} HistoryEntry */
+/** @typedef {import('./programs.js').Program} Program */
+/** @typedef {'letter' | 'call' | 'offer' | 'visit' | 'commit' | 'news'} MsgKind */
+/**
+ * @typedef {{ id: number, s: number, w: number, read: boolean, kind: MsgKind, pid: string | null, title: string,
+ *   text: string }} Msg
+ * @typedef {{ schol: import('./career.js').Schol, s: number, year: number, late?: boolean }} Offer
+ * @typedef {{ s: number, spot: number, of: number, upgraded: boolean, offered: boolean, lines?: string[] }} Visit
+ * @typedef {{ interest: Record<string, number>, offers: Record<string, Offer>, visits: Record<string, Visit>,
+ *   letters: Record<string, boolean>, inbox: Msg[], visitsLeft: number, committed: string | null, seq: number,
+ *   signed?: string | null, signingDone?: boolean }} Recruit
+ */
 
 export const VISITS = 5;
+/** @type {Record<string, number>} */
 const SCHOL_RANK = { full: 3, need: 2.5, partial: 2, none: 1 };
+/** Best programme first, for your sex. @param {Career} c @returns {(a: Program, b: Program) => number} */
+const byPrestige = (c) => (a, b) => prestigeOf(b, c.sex) - prestigeOf(a, c.sex);
 
 // how much slower a course runs than a flat, fast one (measured from simulated fields)
-const COURSE_FACTOR = { vcp: 1.025, mtsac: 1.045, franklin: 1.033, holmdel: 1.035, balboa: 1.0, glendoveer: 1.12, lavern: 1.0, zimmer: 1.0 };
+/** @type {Record<string, number>} */
+const COURSE_FACTOR = { vcp: 1.025, mtsac: 1.045, franklin: 1.033, holmdel: 1.035, balboa: 1.0, glendoveer: 1.12,
+  lavern: 1.0, zimmer: 1.0 };
 
+/** A new runner's recruiting: nobody has written yet. @returns {Recruit} */
+export const newRecruit = () => ({ interest: {}, offers: {}, visits: {}, letters: {}, inbox: [], visitsLeft: VISITS,
+  committed: null, seq: 0 });
+
+/** The recruiting state, filled in for an older or mangled save. @param {Career} c @returns {Recruit} */
 export function ensureRecruit(c) {
-  const r = (c.recruit && typeof c.recruit === 'object') ? c.recruit : (c.recruit = {});
-  for (const k of ['interest', 'offers', 'visits', 'letters']) if (!r[k] || typeof r[k] !== 'object') r[k] = {};
+  const old = /** @type {{ recruit?: Partial<Recruit> | null }} */ (c);
+  const r = old.recruit && typeof old.recruit === 'object' ? old.recruit : (old.recruit = {});
+  for (const k of /** @type {const} */ (['interest', 'offers', 'visits', 'letters'])) {
+    if (!r[k] || typeof r[k] !== 'object') r[k] = {};
+  }
   if (!Array.isArray(r.inbox)) r.inbox = [];
-  if (r.visitsLeft == null) r.visitsLeft = VISITS;
+  r.visitsLeft ??= VISITS;
   if (r.committed === undefined) r.committed = null;
-  if (r.seq == null) r.seq = 0;
-  return r;
+  r.seq ??= 0;
+  return c.recruit;
 }
 
+/** @param {Career} c @param {Partial<Msg> & { title: string, text: string }} m */
 function msg(c, m) {
   const r = ensureRecruit(c);
-  const e = { id: ++r.seq, s: c.season, w: c.sched?.[c.wi]?.week ?? 0, read: false, kind: 'letter', pid: null, ...m };
-  r.inbox.unshift(e);
+  r.inbox.unshift({ id: ++r.seq, s: c.season, w: c.sched.at(c.wi)?.week ?? 0, read: false, kind: 'letter',
+    pid: null, ...m });
   r.inbox = r.inbox.slice(0, 80);
-  return e;
 }
+/** @param {Career} c */
 export const unread = (c) => ensureRecruit(c).inbox.filter((m) => !m.read).length;
+/** @param {Career} c */
 export function markRead(c) { for (const m of ensureRecruit(c).inbox) m.read = true; }
 
 // --- what coaches look at ----------------------------------------------------------
-// The best course-adjusted 5K from high school races (sophomore year on counts most).
+/**
+ * The best course-adjusted 5K from high school races (sophomore year on counts most).
+ * @param {Career} c
+ * @returns {{ time: number, raw: number, meet: string, course: string, s: number } | null}
+ */
 export function best5k(c) {
+  /** @type {ReturnType<typeof best5k>} */
   let best = null;
   for (const h of c.history) {
     if (h.tier !== 'hs' || !h.time || !h.dist || h.track) continue;
-    const t = (h.time * 5000) / h.dist / (COURSE_FACTOR[h.course] ?? 1.03);
+    const t = (h.time * 5000) / h.dist / (lookup(COURSE_FACTOR, h.course) ?? 1.03);
     if (!best || t < best.time) best = { time: t, raw: h.time, meet: h.meet, course: h.course, s: h.s };
   }
   return best;
 }
 
+/** @typedef {(x: number) => number} Scale */
+/** Points for the first threshold `x` is at or under. @param {[number, number][]} s @returns {Scale} */
+const steps = (s) => (x) => s.find(([max]) => x <= max)?.[1] ?? 0;
+const ALL = Infinity;
+/** @type {Record<string, Scale>} */
 const MEET_PTS = {
-  nationals: (p) => (p <= 3 ? 8 : p <= 10 ? 5 : p <= 25 ? 3 : 1.5),
-  regional: (p) => (p <= 3 ? 5 : p <= 10 ? 3 : p <= 25 ? 1.5 : 0),
-  state: (p) => (p <= 3 ? 4 : p <= 10 ? 2 : p <= 25 ? 1 : 0),
-  big: (p) => (p <= 5 ? 3 : p <= 15 ? 1.5 : p <= 30 ? 0.5 : 0),
-  conf: (p) => (p === 1 ? 1 : 0),
-  invite: (p) => (p === 1 ? 0.75 : 0),
+  nationals: steps([[3, 8], [10, 5], [25, 3], [ALL, 1.5]]), regional: steps([[3, 5], [10, 3], [25, 1.5]]),
+  state: steps([[3, 4], [10, 2], [25, 1]]), big: steps([[5, 3], [15, 1.5], [30, 0.5]]), conf: steps([[1, 1]]),
+  invite: steps([[1, 0.75]]),
 };
-// the spring track season: each event raced at a meet counts on its own
+// the spring track and winter indoor seasons: each event raced at a meet counts on its own
+/** @type {Record<string, Scale>} */
 const TRACK_PTS = {
-  tnats: MEET_PTS.nationals,
-  tstate: (p) => (p <= 3 ? 3.5 : p <= 8 ? 1.5 : 0.5),
-  tsect: (p) => (p <= 2 ? 0.75 : 0),
-  trelays: (p) => (p <= 3 ? 2 : p <= 8 ? 1 : 0),
-  tarcadia: (p) => (p <= 3 ? 2 : p <= 8 ? 1 : 0),
-  tconf: (p) => (p === 1 ? 0.5 : 0),
-  // the winter indoor season (see indoor.js)
-  inbni: MEET_PTS.nationals,
-  istate: (p) => (p <= 3 ? 3 : p <= 8 ? 1.25 : 0.5),
-  imillrose: (p) => (p <= 3 ? 2 : p <= 8 ? 1 : 0),
-  iconf: (p) => (p === 1 ? 0.5 : 0),
+  tnats: MEET_PTS.nationals, tstate: steps([[3, 3.5], [8, 1.5], [ALL, 0.5]]), tsect: steps([[2, 0.75]]),
+  trelays: steps([[3, 2], [8, 1]]), tarcadia: steps([[3, 2], [8, 1]]), tconf: steps([[1, 0.5]]),
+  inbni: MEET_PTS.nationals, istate: steps([[3, 3], [8, 1.25], [ALL, 0.5]]), imillrose: steps([[3, 2], [8, 1]]),
+  iconf: steps([[1, 0.5]]),
 };
-const ptsFor = (h) => (h.relay ? null : h.track ? TRACK_PTS[h.key] : MEET_PTS[h.key]);
+/** What a high school result is worth to a coach. @param {HistoryEntry} h */
+const ptsOf = (h) => {
+  const f = h.relay || !h.place ? undefined : lookup(h.track ? TRACK_PTS : MEET_PTS, h.key);
+  return f && h.place ? f(h.place) : null;
+};
+/** @type {Record<number, number>} */
 const YEAR_W = { 1: 0.25, 2: 0.5, 3: 0.85, 4: 1 };
 
+/** @param {Career} c */
 function resultsBonus(c) {
-  let s = 0;
-  for (const h of c.history) if (h.tier === 'hs' && h.place && ptsFor(h)) s += ptsFor(h)(h.place) * (YEAR_W[h.year] ?? 1);
+  const s = c.history.reduce((n, h) => n + (h.tier === 'hs'
+    ? (ptsOf(h) ?? 0) * (lookup(YEAR_W, h.year) ?? 1) : 0), 0);
   return Math.min(12, s);
 }
+/** @param {Career} c */
 function timeBonus(c) {
-  const b = best5k(c); if (!b) return 0;
+  const b = best5k(c);
   const k = c.sex === 'F' ? 1.125 : 1;
-  const steps = [[905, 4], [930, 3], [955, 2], [985, 1], [1020, 0.5]];
-  for (const [t, p] of steps) if (b.time <= t * k) return p;
-  return 0;
+  return b ? steps([[905 * k, 4], [930 * k, 3], [955 * k, 2], [985 * k, 1], [1020 * k, 0.5]])(b.time) : 0;
 }
 
-// High school track PRs: a fast 800, 1600 or 3200 (or mile, two mile, 5000 or 2000 m
-// steeple at nationals) counts like a fast cross country 5K.
+// High school track PRs: a fast 800, 1600 or 3200 (or mile, two mile, 5000 or 2000 m steeple at
+// nationals) counts like a fast cross country 5K.
+/** @type {Record<'M' | 'F', Record<number, [number, number][]>>} */
 const TRACK_STEPS = {
-  M: { 800: [[112, 4], [115, 3], [118, 2], [122, 1], [127, 0.5]], 1600: [[252, 4], [260, 3], [268, 2], [278, 1], [292, 0.5]], 1609: [[253.5, 4], [261.5, 3], [269.5, 2], [279.5, 1], [293.5, 0.5]], 3200: [[548, 4], [566, 3], [584, 2], [606, 1], [636, 0.5]], 3219: [[551, 4], [569, 3], [587, 2], [610, 1], [640, 0.5]], 5000: [[868, 4], [895, 3], [925, 2], [960, 1], [1000, 0.5]], 2001: [[350, 4], [362, 3], [375, 2], [390, 1], [410, 0.5]] },
-  F: { 800: [[128, 4], [132, 3], [136, 2], [141, 1], [147, 0.5]], 1600: [[292, 4], [302, 3], [312, 2], [324, 1], [340, 0.5]], 1609: [[293.5, 4], [303.5, 3], [313.5, 2], [325.5, 1], [341.5, 0.5]], 3200: [[630, 4], [652, 3], [674, 2], [700, 1], [735, 0.5]], 3219: [[634, 4], [656, 3], [678, 2], [704, 1], [739, 0.5]], 5000: [[990, 4], [1025, 3], [1060, 2], [1100, 1], [1150, 0.5]], 2001: [[400, 4], [415, 3], [430, 2], [450, 1], [475, 0.5]] },
+  M: { 800: [[112, 4], [115, 3], [118, 2], [122, 1], [127, 0.5]],
+    1600: [[252, 4], [260, 3], [268, 2], [278, 1], [292, 0.5]],
+    3200: [[548, 4], [566, 3], [584, 2], [606, 1], [636, 0.5]],
+    5000: [[868, 4], [895, 3], [925, 2], [960, 1], [1000, 0.5]],
+    2001: [[350, 4], [362, 3], [375, 2], [390, 1], [410, 0.5]] },
+  F: { 800: [[128, 4], [132, 3], [136, 2], [141, 1], [147, 0.5]],
+    1600: [[292, 4], [302, 3], [312, 2], [324, 1], [340, 0.5]],
+    3200: [[630, 4], [652, 3], [674, 2], [700, 1], [735, 0.5]],
+    5000: [[990, 4], [1025, 3], [1060, 2], [1100, 1], [1150, 0.5]],
+    2001: [[400, 4], [415, 3], [430, 2], [450, 1], [475, 0.5]] },
 };
-// indoors: the mile and two mile are a little longer, and a 200 m track a little slower;
-// the 1000 is about 1.31 times an 800, and slower again indoors
-for (const s of Object.values(TRACK_STEPS)) { s[1609] = s[1600].map(([t, p]) => [Math.round(t * 1.016), p]); s[3219] = s[3200].map(([t, p]) => [Math.round(t * 1.016), p]); s[1000] = s[800].map(([t, p]) => [Math.round(t * 1.33), p]); }
+// indoors: the mile and two mile are a little longer, and a 200 m track a little slower; the 1000
+// is about 1.31 times an 800, and slower again indoors
+for (const s of Object.values(TRACK_STEPS)) {
+  /** @param {number} ev @param {number} k */
+  const scaled = (ev, k) => s[ev].map(([t, p]) => /** @type {[number, number]} */ ([Math.round(t * k), p]));
+  Object.assign(s, { 1609: scaled(1600, 1.016), 3219: scaled(3200, 1.016), 1000: scaled(800, 1.33) });
+}
+/** @param {Career} c */
 export function trackPRs(c) {
-  return Object.entries(c.track?.prs || {}).filter(([, v]) => v && v.tier === 'hs' && v.time).map(([ev, v]) => ({ ev: +ev, ...v })).sort((a, b) => a.ev - b.ev);
+  return Object.entries(c.track?.prs ?? {}).flatMap(([ev, v]) => (v?.tier === 'hs' && v.time ? [{ ev: +ev, ...v }]
+    : [])).sort((a, b) => a.ev - b.ev);
 }
-function trackPts(c, pr) { for (const [t, p] of TRACK_STEPS[c.sex === 'F' ? 'F' : 'M'][pr.ev] || []) if (pr.time <= t) return p; return 0; }
-// the track PR coaches like best, with what it's worth to them
+/**
+ * The track PR coaches like best, with what it's worth to them.
+ * @param {Career} c
+ */
 export function bestTrack(c) {
-  return trackPRs(c).map((pr) => ({ ...pr, pts: trackPts(c, pr) })).sort((a, b) => b.pts - a.pts || a.ev - b.ev)[0] || null;
+  const table = TRACK_STEPS[c.sex === 'F' ? 'F' : 'M'];
+  return trackPRs(c).map((pr) => ({ ...pr, pts: steps(lookup(table, pr.ev) ?? [])(pr.time) }))
+    .sort((a, b) => b.pts - a.pts || a.ev - b.ev).at(0) ?? null;
 }
-function trackBonus(c) { return bestTrack(c)?.pts || 0; }
 
-// Your stock as a recruit: ability (what coaches see on film) plus results and times.
+/**
+ * Your stock as a recruit: ability (what coaches see on film) plus results and times.
+ * @param {Career} c
+ */
 export function recruitScore(c) {
-  return Math.round(ovr(c.ath.a) + resultsBonus(c) + Math.max(timeBonus(c), trackBonus(c)));
+  return Math.round(ovr(c.ath.a) + resultsBonus(c) + Math.max(timeBonus(c), bestTrack(c)?.pts ?? 0));
 }
-export function recruitStars(s) { return s >= 88 ? 5 : s >= 77 ? 4 : s >= 66 ? 3 : s >= 55 ? 2 : 1; }
+/** @param {number} s */
+export const recruitStars = (s) => 1 + [55, 66, 77, 88].filter((x) => s >= x).length;
 
-// the score a programme needs to see before it recruits you
-// (each programme recruits for its own men's or women's team; schools close to home have a small edge)
-export const wantScore = (c, p) => prestigeOf(p, c.sex) - 10 - (isLocal(c.region, p.region) ? 2 : 0);
+// The score a programme needs to see before it recruits you (each recruits for its own men's or
+// women's team; schools close to home have a small edge).
+/** @param {Career} c @param {Program} p */
+const wantScore = (c, p) => prestigeOf(p, c.sex) - 10 - (isLocal(c.region, p.region) ? 2 : 0);
 // not every programme has a spot for your class
+/** @param {Career} c @param {Program} p */
 const hasNeed = (c, p, salt = 'class') => hashStr(`${c.seed}:${p.id}:${salt}`) % 100 < 55;
 // how many offers a recruit collects: the best get more, and from the best programmes first
+/** @param {number} s */
 const offerCap = (s) => Math.round(6 + Math.max(0, s - 60) / 2);
 
+/** @param {Career} c @param {Program} p @param {number} s */
 function interestTarget(c, p, s) {
   const m = s - wantScore(c, p);
   if (m < -4) return 0;
@@ -123,35 +186,80 @@ function interestTarget(c, p, s) {
   return hasNeed(c, p) ? t : Math.min(t, 45);
 }
 
-function schol(m) { return m >= 9 ? 'full' : m >= 4 ? 'partial' : 'none'; }
+/** The scholarship a margin over what a programme wants earns. @param {number} m @returns {'full'|'partial'|'none'} */
+const schol = (m, full = 9, partial = 4) => {
+  if (m >= full) return 'full';
+  return m >= partial ? 'partial' : 'none';
+};
 
-function notable(h) {
-  if (h?.track) return !!h.place && (h.key === 'tnats' || h.key === 'inbni' || ((h.key === 'tstate' || h.key === 'istate') && h.place <= 6) || ((h.key === 'trelays' || h.key === 'tarcadia' || h.key === 'imillrose') && h.place <= 5));
-  return h && h.place && ((h.key === 'nationals') || (h.key === 'regional' && h.place <= 15) || (h.key === 'state' && h.place <= 10) || (h.key === 'big' && h.place <= 10));
-}
+// the results that get a coach on the phone: the best place that still counts at each meet
+/** @type {Record<string, number>} */
+const NOTABLE_XC = { nationals: ALL, regional: 15, state: 10, big: 10 };
+/** @type {Record<string, number>} */
+const NOTABLE_TRACK = { tnats: ALL, inbni: ALL, tstate: 6, istate: 6, trelays: 5, tarcadia: 5, imillrose: 5 };
+/** @typedef {import('./career.js').MeetResult} MeetResult */
+/** A result that gets a coach on the phone (a meet you didn't race never does). @param {MeetResult | null} h
+ * @returns {h is Exclude<MeetResult, import('./career.js').TrackMiss>} */
+const notable = (h) => !!h?.place && h.place <= (lookup(h.track ? NOTABLE_TRACK : NOTABLE_XC, h.key) ?? 0);
 
+/** @param {Career} c @param {MeetResult | null} entry */
 function pitch(c, entry) {
-  if (notable(entry)) return entry.track ? `Saw your ${fmtTime(entry.time, 2)} ${eventName(entry.event)} at the ${entry.meet}.` : `Saw your ${ordinal(entry.place)} at the ${entry.meet}.`;
-  const hs = c.history.filter((h) => h.tier === 'hs' && h.place && ptsFor(h));
-  const best = hs.sort((a, b) => ptsFor(b)(b.place) - ptsFor(a)(a.place))[0];
-  if (best && ptsFor(best)(best.place) >= 1) return best.track ? `Saw your ${ordinal(best.place)} in the ${eventName(best.event)} at the ${best.meet}.` : `Saw your ${ordinal(best.place)} at the ${best.meet}.`;
+  if (entry && notable(entry)) {
+    return entry.track ? `Saw your ${fmtTime(entry.time, 2)} ${eventName(entry.event)} at the ${entry.meet}.`
+      : `Saw your ${ordinal(entry.place ?? 0)} at the ${entry.meet}.`;
+  }
+  const best = c.history.filter((h) => h.tier === 'hs' && ptsOf(h) != null)
+    .sort((a, b) => (ptsOf(b) ?? 0) - (ptsOf(a) ?? 0)).at(0);
+  if (best && (ptsOf(best) ?? 0) >= 1) {
+    const ev = best.track ? ` in the ${eventName(best.event)}` : '';
+    return `Saw your ${ordinal(best.place ?? 0)}${ev} at the ${best.meet}.`;
+  }
   const tr = bestTrack(c);
   if (tr && tr.pts >= Math.max(1, timeBonus(c))) return `Saw your ${fmtTime(tr.time, 2)} ${eventName(tr.ev)}.`;
   const b = best5k(c);
-  if (b) return `Saw your ${fmtTime(b.raw, 0)} at ${courseById(b.course).name}.`;
-  return 'We\'re interested.';
+  return b ? `Saw your ${fmtTime(b.raw, 0)} at ${courseById(b.course)?.name}.` : 'We\'re interested.';
 }
 
-function coachSays(c, p) { return `Coach ${coachOf(c, p).split(' ').slice(1).join(' ')}`; }
+/** @param {Career} c @param {Program} p */
+const coachSays = (c, p) => `Coach ${coachOf(c, p).split(' ').slice(1).join(' ')}`;
 
-// Called once a week in high school (sophomore year on). Returns news lines.
+/**
+ * Called once a week in high school (sophomore year on). Returns news lines.
+ * @param {Career} c
+ * @param {MeetResult | null} [entry] this week's result
+ */
 export function recruitWeek(c, entry = null) {
   if (c.tier !== 'hs' || c.year < 2) return [];
   const r = ensureRecruit(c);
   if (r.signed) return [];
   const s = recruitScore(c);
-  const news = [];
-  const rate = (c.year === 2 ? 0.1 : c.year === 3 ? 0.22 : 0.32) * (notable(entry) ? 2 : 1);
+  const news = letters(c, r, s, entry);
+  if (c.year >= 3 && !r.committed) news.push(...watchCall(c, r));
+  if (c.year === 4 && !r.committed) news.push(...makeOffers(c, s, 62));
+  if (c.year === 4 && c.sched.at(c.wi)?.week === 6) news.push(...rivalCommits(c));
+  return news;
+}
+/**
+ * A phone call before a big meet: someone is coming to watch.
+ * @param {Career} c @param {Recruit} r
+ */
+function watchCall(c, r) {
+  const e = c.sched.at(c.wi + 1);
+  if (e?.type !== 'meet' || !(e.meet.champ || e.meet.big)) return [];
+  const p = programsFor(c.sex).filter((q) => (r.interest[q.id] || 0) >= 45 && !lookup(r.offers, q.id))
+    .sort(byPrestige(c)).at(0);
+  if (!p) return [];
+  msg(c, { kind: 'call', pid: p.id, title: `${p.name} will be watching`,
+    text: `${coachSays(c, p)} will be at the ${e.meet.name}.` });
+  return [`${p.name} will watch you at the ${e.meet.name}.`];
+}
+/**
+ * Interest grows towards what each programme thinks of you; new letters from the ones that pass 25.
+ * @param {Career} c @param {Recruit} r @param {number} s @param {MeetResult | null} entry
+ */
+function letters(c, r, s, entry) {
+  const rate = ({ 2: 0.1, 3: 0.22 }[c.year] ?? 0.32) * (notable(entry) ? 2 : 1);
+  /** @type {Program[]} */
   const fresh = [];
   for (const p of programsFor(c.sex)) {
     const tgt = interestTarget(c, p, s);
@@ -161,52 +269,44 @@ export function recruitWeek(c, entry = null) {
     r.interest[p.id] = clamp(cur + (tgt - cur) * Math.min(1, rate), 0, 100);
     if (!r.letters[p.id] && r.interest[p.id] >= 25 && !r.committed) { r.letters[p.id] = true; fresh.push(p); }
   }
-  fresh.sort((a, b) => prestigeOf(b, c.sex) - prestigeOf(a, c.sex));
+  fresh.sort(byPrestige(c));
   const say = pitch(c, entry);
-  for (const p of fresh.slice(0, 3)) {
-    msg(c, { kind: 'letter', pid: p.id, title: `${p.name} is interested`, text: `${coachSays(c, p)} sent a recruiting questionnaire: "${say}"` });
-    news.push(`${p.name} sent you a recruiting letter.`);
-  }
-  if (fresh.length > 3) {
-    const rest = fresh.slice(3).map((p) => p.name);
+  const news = fresh.slice(0, 3).map((p) => {
+    msg(c, { kind: 'letter', pid: p.id, title: `${p.name} is interested`,
+      text: `${coachSays(c, p)} sent a recruiting questionnaire: "${say}"` });
+    return `${p.name} sent you a recruiting letter.`;
+  });
+  const rest = fresh.slice(3).map((p) => p.name);
+  if (rest.length) {
     msg(c, { kind: 'letter', title: `${rest.length} more programmes wrote`, text: `Letters from ${rest.join(', ')}.` });
     news.push(`Letters from ${rest.length} more programmes.`);
   }
-  // a phone call before a big meet: someone is coming to watch
-  const e = c.sched[c.wi + 1];
-  if (c.year >= 3 && e?.type === 'meet' && (e.meet.champ || e.meet.big) && !r.committed) {
-    const watching = programsFor(c.sex).filter((p) => (r.interest[p.id] || 0) >= 45 && !r.offers[p.id]).sort((a, b) => prestigeOf(b, c.sex) - prestigeOf(a, c.sex));
-    if (watching.length) {
-      const p = watching[0];
-      msg(c, { kind: 'call', pid: p.id, title: `${p.name} will be watching`, text: `${coachSays(c, p)} will be at the ${e.meet.name}.` });
-      news.push(`${p.name} will watch you at the ${e.meet.name}.`);
-    }
-  }
-  if (c.year === 4 && !r.committed) news.push(...makeOffers(c, s, 62));
-  if (c.year === 4 && c.sched[c.wi]?.week === 6) news.push(...rivalCommits(c));
   return news;
 }
 
-function makeOffers(c, s, threshold, { late = false } = {}) {
+/** @param {Career} c @param {number} s @param {number} threshold @param {boolean} [late] */
+function makeOffers(c, s, threshold, late = false) {
   const r = ensureRecruit(c);
+  /** @type {string[]} */
   const out = [];
-  for (const p of programsFor(c.sex).sort((a, b) => prestigeOf(b, c.sex) - prestigeOf(a, c.sex))) {
-    if (r.offers[p.id] || !hasNeed(c, p)) continue;
-    if ((r.interest[p.id] || 0) < threshold) continue;
+  for (const p of programsFor(c.sex).sort(byPrestige(c))) {
+    if (lookup(r.offers, p.id) || !hasNeed(c, p) || (r.interest[p.id] || 0) < threshold) continue;
     // once a recruit has plenty of offers, only programmes better than all of them still offer
-    const have = Object.keys(r.offers).map((id) => programById(id)).filter(Boolean);
+    const have = Object.keys(r.offers).flatMap((id) => programById(id) ?? []);
     if (have.length >= offerCap(s) && have.some((q) => prestigeOf(q, c.sex) >= prestigeOf(p, c.sex))) continue;
     const kind = scholFor(p, schol(s - wantScore(c, p)));
     r.offers[p.id] = { schol: kind, s: c.season, year: c.year, late };
-    const tr = bestTrack(c);
-    const tl = '';
-    msg(c, { kind: 'offer', pid: p.id, title: `Offer: ${p.name}`, text: `${scholLabel(kind)}. ${PHILOSOPHY[p.phil].label}, ${conferenceOf(p).name}.${tl}` });
+    msg(c, { kind: 'offer', pid: p.id, title: `Offer: ${p.name}`,
+      text: `${scholLabel(kind)}. ${PHILOSOPHY[p.phil].label}, ${conferenceOf(p).name}.` });
     out.push(`${p.name} offered you a spot, ${scholLabel(kind).toLowerCase()}.`);
   }
   return out;
 }
 
-// End of junior year: the first offers, for runners who are clearly good enough.
+/**
+ * End of junior year: the first offers, for runners who are clearly good enough.
+ * @param {Career} c
+ */
 export function earlyOffers(c) {
   if (c.tier !== 'hs') return [];
   const r = ensureRecruit(c);
@@ -216,7 +316,10 @@ export function earlyOffers(c) {
   return news;
 }
 
-// Signing day (end of senior year): late offers, and walk-on spots for everyone.
+/**
+ * Signing day (end of senior year): late offers, and walk-on spots for everyone.
+ * @param {Career} c
+ */
 export function signingDay(c) {
   const r = ensureRecruit(c);
   if (r.signingDone) return [];
@@ -224,142 +327,181 @@ export function signingDay(c) {
   const s = recruitScore(c);
   // saves from before recruiting existed have no interest yet: coaches catch up at once
   for (const p of programsFor(c.sex)) r.interest[p.id] = Math.max(r.interest[p.id] || 0, interestTarget(c, p, s));
-  const news = r.committed ? [] : makeOffers(c, s, 48, { late: true });
-  if (r.committed && !r.offers[r.committed]) { const q = programById(r.committed); r.offers[r.committed] = { schol: scholFor(q, schol(s - wantScore(c, q))), s: c.season, year: c.year }; }
+  const news = r.committed ? [] : makeOffers(c, s, 48, true);
+  const q = programById(r.committed);
+  if (r.committed && q && !lookup(r.offers, r.committed)) {
+    r.offers[r.committed] = { schol: scholFor(q, schol(s - wantScore(c, q))), s: c.season, year: c.year };
+  }
   rivalCommits(c);
   return news;
 }
 
-export function rivalCommits(c) {
+/** @param {Career} c */
+function rivalCommits(c) {
   const r = ensureRecruit(c);
-  const out = [];
-  for (const rv of c.rivals || []) {
-    if (rv.commit) continue;
+  const all = programsFor(c.sex);
+  return c.rivals.filter((rv) => !rv.commit).map((rv) => {
     const sc = ovr(rv.ath.a) + 8;
-    const all = programsFor(c.sex);
-    const ok = all.filter((p) => prestigeOf(p, c.sex) - 10 <= sc && p.id !== r.committed);
     const rng = new RNG(hashStr(rv.ath.id + ':' + c.seed));
-    const pool = ok.sort((a, b) => prestigeOf(b, c.sex) - prestigeOf(a, c.sex)).slice(0, 4);
+    const pool = all.filter((p) => prestigeOf(p, c.sex) - 10 <= sc && p.id !== r.committed)
+      .sort(byPrestige(c)).slice(0, 4);
     const p = pool.length ? rng.pick(pool) : all[rng.int(0, all.length - 1)];
     rv.commit = p.id;
-    msg(c, { kind: 'news', pid: p.id, title: 'Rival commits', text: `Your rival ${fullName(rv.ath)} has committed to ${p.name}.` });
-    out.push(`Your rival ${fullName(rv.ath)} committed to ${p.name}.`);
-  }
-  return out;
+    msg(c, { kind: 'news', pid: p.id, title: 'Rival commits',
+      text: `Your rival ${fullName(rv.ath)} has committed to ${p.name}.` });
+    return `Your rival ${fullName(rv.ath)} committed to ${p.name}.`;
+  });
 }
 
 // --- visits, commitment ------------------------------------------------------------
+/** @param {Career} c @param {string} pid */
 export function canVisit(c, pid) {
   const r = ensureRecruit(c);
-  if (c.tier !== 'hs' || r.signed || r.visitsLeft <= 0 || r.visits[pid]) return false;
-  if (c.year < 4) return false;
-  return !!r.offers[pid] || (r.interest[pid] || 0) >= 50;
+  if (c.tier !== 'hs' || c.year < 4 || r.signed || r.visitsLeft <= 0 || lookup(r.visits, pid)) return false;
+  return !!lookup(r.offers, pid) || (r.interest[pid] || 0) >= 50;
 }
 
+/** @param {Career} c @param {string} pid @returns {Visit | null} */
 export function takeVisit(c, pid) {
   const r = ensureRecruit(c);
   const p = programById(pid);
   if (!p || !canVisit(c, pid)) return null;
   r.visitsLeft--;
   const rng = new RNG(hashStr(`${c.seed}:visit:${pid}`));
-  const s = recruitScore(c);
-  const m = s - wantScore(c, p);
+  const m = recruitScore(c) - wantScore(c, p);
   const roster = programRoster(c.seed, p, c.sex, c.season + 1);
-  const rep = { s: c.season, spot: projectedSpot(c.ath, roster), of: roster.length + 1, upgraded: false, offered: false };
+  /** @type {Visit} */
+  const rep = { s: c.season, spot: projectedSpot(c.ath, roster), of: roster.length + 1, upgraded: false,
+    offered: false };
   r.interest[pid] = clamp((r.interest[pid] || 0) + 12, 0, 100);
-  c.ath.morale = clamp((c.ath.morale ?? 0.6) + 0.03, 0, 1);
-  const o = r.offers[pid];
-  if (o && o.schol !== 'full' && o.schol !== 'need' && m + rng.range(0, 5) >= (o.schol === 'none' ? 4 : 10)) { o.schol = o.schol === 'none' ? 'partial' : 'full'; rep.upgraded = true; }
-  else if (!o && m >= 0 && hasNeed(c, p, 'visit')) { r.offers[pid] = { schol: scholFor(programById(pid), schol(m)), s: c.season, year: c.year }; rep.offered = true; }
+  c.ath.morale = clamp(c.ath.morale + 0.03, 0, 1);
+  visitOffer(c, p, m, rng, rep);
   r.visits[pid] = rep;
-  const ph = PHILOSOPHY[p.phil], cu = CULTURE[p.culture];
-  const lines = [
-    `${ph.label} training.`,
-    `A ${cu.label.toLowerCase()} team.`,
-    `You'd be #${rep.spot} of ${rep.of}.`,
-  ];
-  if (rep.upgraded) lines.push(`They improved the offer to ${scholLabel(r.offers[pid].schol).toLowerCase()}.`);
-  if (rep.offered) lines.push(`They offered ${scholLabel(r.offers[pid].schol).toLowerCase()}.`);
+  const lines = [`${PHILOSOPHY[p.phil].label} training.`, `A ${CULTURE[p.culture].label.toLowerCase()} team.`,
+    `You'd be #${rep.spot} of ${rep.of}.`];
+  const now = scholLabel(lookup(r.offers, pid)?.schol).toLowerCase();
+  if (rep.upgraded) lines.push(`They improved the offer to ${now}.`);
+  if (rep.offered) lines.push(`They offered ${now}.`);
   msg(c, { kind: 'visit', pid, title: `Official visit: ${p.name}`, text: lines.join(' '), read: true });
   rep.lines = lines;
   return rep;
 }
 
+/**
+ * A visit can improve an offer, or bring one.
+ * @param {Career} c @param {Program} p @param {number} m how far you are over what they want @param {RNG} rng
+ *   @param {Visit} rep
+ */
+function visitOffer(c, p, m, rng, rep) {
+  const r = c.recruit, o = lookup(r.offers, p.id);
+  if (o && o.schol !== 'full' && o.schol !== 'need' && m + rng.range(0, 5) >= (o.schol === 'none' ? 4 : 10)) {
+    o.schol = o.schol === 'none' ? 'partial' : 'full';
+    rep.upgraded = true;
+  } else if (!o && m >= 0 && hasNeed(c, p, 'visit')) {
+    r.offers[p.id] = { schol: scholFor(p, schol(m)), s: c.season, year: c.year };
+    rep.offered = true;
+  }
+}
+
+/** @param {Career} c @param {string} pid */
 export function commit(c, pid) {
-  const r = ensureRecruit(c);
-  if (!r.offers[pid] || r.signed) return false;
+  const r = ensureRecruit(c), p = programById(pid);
+  if (!p || !lookup(r.offers, pid) || r.signed) return false;
   r.committed = pid;
-  const p = programById(pid);
-  msg(c, { kind: 'commit', pid, title: `Committed to ${p.name}`, text: `Verbal commitment given.`, read: true });
+  msg(c, { kind: 'commit', pid, title: `Committed to ${p.name}`, text: 'Verbal commitment given.', read: true });
   return true;
 }
 
+/** @param {Career} c */
 export function decommit(c) {
   const r = ensureRecruit(c);
-  const pid = r.committed; if (!pid || r.signed) return false;
-  const p = programById(pid);
+  const pid = r.committed;
+  if (!pid || r.signed) return false;
   r.committed = null;
   delete r.offers[pid];
   r.interest[pid] = Math.max(0, (r.interest[pid] || 0) - 40);
-  msg(c, { kind: 'news', pid, title: `Decommitted from ${p.name}`, text: `The offer is gone.`, read: true });
+  msg(c, { kind: 'news', pid, title: `Decommitted from ${programById(pid)?.name}`, text: 'The offer is gone.',
+    read: true });
   return true;
 }
 
-// Everything you could sign on signing day, best first. Walk-on tryouts at the
-// smallest programmes are always there for anyone short of offers.
+/**
+ * Everything you could sign on signing day, best first. Walk-on tryouts at the smallest programmes
+ * are always there for anyone short of offers.
+ * @param {Career} c
+ */
 export function signingOptions(c) {
   const r = ensureRecruit(c);
-  const opts = Object.entries(r.offers).map(([pid, o]) => ({ pid, schol: o.schol, walkOn: false })).filter((o) => programById(o.pid));
+  /** @type {{ pid: string, schol: import('./career.js').Schol, walkOn: boolean }[]} */
+  const opts = Object.entries(r.offers).filter(([pid]) => programById(pid))
+    .map(([pid, o]) => ({ pid, schol: o.schol, walkOn: false }));
   if (opts.length < 3) {
-    const small = programsFor(c.sex).sort((a, b) => prestigeOf(a, c.sex) - prestigeOf(b, c.sex)).filter((p) => !r.offers[p.id]).slice(0, 3 - opts.length);
-    for (const p of small) opts.push({ pid: p.id, schol: 'none', walkOn: true });
+    const small = programsFor(c.sex).sort((a, b) => prestigeOf(a, c.sex) - prestigeOf(b, c.sex))
+      .filter((p) => !lookup(r.offers, p.id));
+    for (const p of small.slice(0, 3 - opts.length)) opts.push({ pid: p.id, schol: 'none', walkOn: true });
   }
-  return opts.sort((a, b) => (b.pid === r.committed) - (a.pid === r.committed) || a.walkOn - b.walkOn || SCHOL_RANK[b.schol] - SCHOL_RANK[a.schol] || prestigeOf(programById(b.pid), c.sex) - prestigeOf(programById(a.pid), c.sex));
+  /** @param {string} pid */
+  const pres = (pid) => { const p = programById(pid); return p ? prestigeOf(p, c.sex) : 0; };
+  return opts.sort((a, b) => +(b.pid === r.committed) - +(a.pid === r.committed) || +a.walkOn - +b.walkOn
+    || SCHOL_RANK[b.schol] - SCHOL_RANK[a.schol] || pres(b.pid) - pres(a.pid));
 }
 
-// The card the UI shows for a programme: what you know and what a visit reveals.
+const DEPTH = ['Top five', 'Top seven', 'Outside the seven', 'Deep roster'];
+/** @param {number} spot */
+const depthWord = (spot) => DEPTH[[5, 7, 10].filter((x) => spot > x).length];
+/**
+ * The card the UI shows for a programme: what you know and what a visit reveals.
+ * @param {Career} c
+ * @param {string} pid
+ * @param {{ season?: number, visited?: Visit | null }} [o]
+ */
 export function programCard(c, pid, { season = c.season + 1, visited = null } = {}) {
-  const p = programById(pid);
+  const p = /** @type {Program} */ (programById(pid));
   const r = ensureRecruit(c);
-  const v = visited ?? r.visits[pid] ?? null;
-  const str = seasonStrengths(c.seed, c.season, c.sex);
+  const v = visited ?? lookup(r.visits, pid) ?? null;
   const roster = programRoster(c.seed, p, c.sex, season);
   const spot = projectedSpot(c.ath, roster);
   return {
-    p, team: programTeam(p, c.sex), prestige: prestigeOf(p, c.sex), conf: conferenceOf(p), rank: nationalRank(str, pid),
+    p, team: programTeam(p, c.sex), prestige: prestigeOf(p, c.sex), conf: conferenceOf(p),
+    rank: nationalRank(seasonStrengths(c.seed, c.season, c.sex), pid),
     dist: distanceFromHome(c.region, p), phil: PHILOSOPHY[p.phil], culture: CULTURE[p.culture],
-    offer: r.offers[pid] || null, interest: Math.round(r.interest[pid] || 0), visit: v,
-    spot, of: roster.length + 1, roster: v ? roster : null, home: courseById(p.home),
-    depth: spot <= 5 ? 'Top five' : spot <= 7 ? 'Top seven' : spot <= 10 ? 'Outside the seven' : 'Deep roster',
+    offer: lookup(r.offers, pid) ?? null, interest: Math.round(r.interest[pid] || 0), visit: v,
+    spot, of: roster.length + 1, roster: v ? roster : null, home: courseById(p.home), depth: depthWord(spot),
   };
 }
 
 // --- the transfer portal -------------------------------------------------------------
+/** @type {Record<string, Scale>} */
+const COLLEGE_PTS = {
+  nationals: steps([[10, 6], [40, 3.5], [ALL, 2]]), regional: steps([[10, 2.5], [25, 1]]),
+  conf: steps([[3, 2], [10, 0.8]]),
+  invite: steps([[20, 1.5]]), prenats: steps([[20, 1.5]]),
+};
+// track: an NCAA final (top eight is All-American), the First Round, a conference title
+/** @type {Record<string, Scale>} */
+const COLLEGE_TRACK_PTS = {
+  tncaa: steps([[8, 4], [ALL, 2]]), tregional: steps([[12, 1]]), tconf: steps([[3, 1]]),
+  incaa: steps([[8, 3], [ALL, 1.5]]), iconf: steps([[3, 0.75]]),
+};
+/** Results from the last three college seasons. @param {Career} c */
 function collegeBonus(c) {
   let s = 0;
-  const pts = {
-    nationals: (p) => (p <= 10 ? 6 : p <= 40 ? 3.5 : 2), regional: (p) => (p <= 10 ? 2.5 : p <= 25 ? 1 : 0),
-    conf: (p) => (p <= 3 ? 2 : p <= 10 ? 0.8 : 0), invite: (p) => (p <= 20 ? 1.5 : 0), prenats: (p) => (p <= 20 ? 1.5 : 0),
-  };
-  // track: an NCAA final (top eight is All-American), the First Round, a conference title
-  const tpts = { tncaa: (p) => (p <= 8 ? 4 : 2), tregional: (p) => (p <= 12 ? 1 : 0), tconf: (p) => (p <= 3 ? 1 : 0), incaa: (p) => (p <= 8 ? 3 : 1.5), iconf: (p) => (p <= 3 ? 0.75 : 0) };
   for (const h of c.history) {
-    const f = h.relay ? null : h.track ? tpts[h.key] : pts[h.key];
+    const f = h.relay ? undefined : lookup(h.track ? COLLEGE_TRACK_PTS : COLLEGE_PTS, h.key);
     if (h.tier === 'college' && h.place && f && h.s >= c.season - 2) s += f(h.place);
   }
   return Math.min(10, s);
 }
-export const transferScore = (c) => Math.round(ovr(c.ath.a) + collegeBonus(c));
-const transferWant = (p, sex) => 69 + (prestigeOf(p, sex) - 75) * 0.3 - 3;
 
+/**
+ * The programmes that want you in the transfer portal, best first (six at most).
+ * @param {Career} c
+ */
 export function portalOffers(c) {
-  const s = transferScore(c);
-  const out = [];
-  for (const p of programsFor(c.sex).sort((a, b) => prestigeOf(b, c.sex) - prestigeOf(a, c.sex))) {
-    if (p.id === c.prog || !hasNeed(c, p, 'portal' + c.season)) continue;
-    const m = s - transferWant(p, c.sex);
-    if (m < 0) continue;
-    out.push({ pid: p.id, schol: scholFor(p, m >= 6 ? 'full' : m >= 2 ? 'partial' : 'none') });
-  }
-  return out.slice(0, 6);
+  const s = Math.round(ovr(c.ath.a) + collegeBonus(c));
+  return programsFor(c.sex).sort(byPrestige(c)).flatMap((p) => {
+    const m = s - (69 + (prestigeOf(p, c.sex) - 75) * 0.3 - 3);
+    if (p.id === c.prog || !hasNeed(c, p, 'portal' + c.season) || m < 0) return [];
+    return [{ pid: p.id, schol: scholFor(p, schol(m, 6, 2)) }];
+  }).slice(0, 6);
 }

@@ -1,61 +1,89 @@
 // The profile page: who is playing, their stats, the saves they own, other profiles on this
 // device, and an account to keep the stats in step across devices.
 
-import { $, esc, fmtTime, ordinal } from '../util.js';
-import { KITS, kitOf } from '../game/multi.js';
+import { esc, fmtTime, ordinal } from '../util.js';
+import { KITS } from '../game/multi.js';
 import * as P from '../game/profiles.js';
 import { backend, whoAmI, signIn, signUp, signOut, pullProfile, pushProfile } from '../net/account.js';
 import { factsRow } from './facts.js';
 import { loadMpCareers } from '../game/mpCareer.js';
+import { q, val, hit, onPage, ask, kitDot, kitButtons, or } from './pageKit.js';
 
-const kitSwatch = (k) => { const K = kitOf(k); return `<i class="kit-dot" style="--k1:${K.colors[0]};--k2:${K.colors[1]}"></i>`; };
+/** @typedef {import('./pageKit.js').App} App */
+/** @typedef {ReturnType<typeof P.activeProfile>} Profile */
+
+/** @param {number} t */
 const dateText = (t) => { try { return new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); } catch { return ''; } };
+/** @type {Record<string, string>} */
 const MODE = { quick: 'Quick race', career: 'Career', online: 'Online', league: 'League' };
+/** @type {Record<string, string>} */
 const KIND = { career: 'Career', coach: 'Coach', manager: 'Team manager', shared: 'Shared career' };
+/** @param {string} title @param {string} body */
+const panel = (title, body) => `<div class="panel"><h3>${title}</h3>${body}</div>`;
+/** @param {string} head @param {string[]} rows */
+const table = (head, rows) => `<div class="tbl-wrap"><table class="res"><thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+/** @param {string} t */
+const muted = (t) => `<p class="muted">${t}</p>`;
 
 export const publicId = P.publicId;
 
 // the strip on the title screen: who is playing, and a way to switch
 export function whoStrip() {
   const st = P.loadProfiles(), p = P.activeProfile(st);
-  return `${kitSwatch(p.kit)}<button class="who-name" data-who="profile" title="Your profile">${esc(p.name)}</button><button class="who-sw" data-who="switch">${st.list.length > 1 ? 'Switch' : 'Add a player'}</button>`;
+  return `${kitDot(p.kit)}<button class="who-name" data-who="profile" title="Your profile">${esc(p.name)}</button><button class="who-sw" data-who="switch">${st.list.length > 1 ? 'Switch' : 'Add a player'}</button>`;
 }
+/** @param {App} app @param {HTMLElement} b @param {() => void} rerender */
 export function onWho(app, b, rerender) {
   if (b.dataset.who === 'profile') { profilePage(app); return true; }
   if (b.dataset.who === 'switch') { switchModal(app, rerender); return true; }
   return false;
 }
 
+/** @param {App} app @param {() => void} done */
 export function switchModal(app, done) {
   const st = P.loadProfiles();
   const m = app.modal(`<h3>Who's playing?</h3>
-    <div class="pf-pick">${st.list.map((p) => `<button class="pf-row ${p.id === st.active ? 'on' : ''}" data-pid="${esc(p.id)}">${kitSwatch(p.kit)}<b>${esc(p.name)}</b><small>${P.totals(p.stats).races} races</small></button>`).join('')}</div>
+    <div class="pf-pick">${st.list.map((/** @type {Profile} */ p) => `<button class="pf-row ${p.id === st.active ? 'on' : ''}" data-pid="${esc(p.id)}">${kitDot(p.kit)}<b>${esc(p.name)}</b><small>${P.totals(p.stats).races} races</small></button>`).join('')}</div>
     ${st.list.length < P.MAX_PROFILES ? `<div class="pf-new"><label class="label" for="pf-nn">New player</label><div class="mp-join-row"><input type="text" id="pf-nn" maxlength="24" autocomplete="off" placeholder="Name"><button class="btn" data-add="1">Add</button></div></div>` : ''}
     <div class="btn-row"><button class="btn ghost" data-x="1">Close</button></div>`);
   m.onclick = (e) => {
-    const b = e.target.closest('button');
+    const b = hit(e);
     if (e.target === m || b?.dataset.x) { app.closeModal(); return; }
-    if (!b) return;
-    if (b.dataset.pid) { P.setActive(b.dataset.pid); app.closeModal(); done?.(); }
-    if (b.dataset.add) {
-      const n = $('#pf-nn')?.value.trim(); if (!n) { $('#pf-nn')?.focus(); return; }
-      const used = new Set(st.list.map((p) => p.kit)), kit = KITS.find((k) => !used.has(k.k))?.k || 'red';
-      P.addProfile(n, kit); app.closeModal(); done?.();
+    if (b?.dataset.pid) { P.setActive(b.dataset.pid); app.closeModal(); done(); }
+    if (b?.dataset.add) {
+      const n = val('#pf-nn').trim(); if (!n) { q('#pf-nn')?.focus(); return; }
+      const used = new Set(st.list.map((/** @type {Profile} */ p) => p.kit));
+      P.addProfile(n, KITS.find((k) => !used.has(k.k))?.k ?? 'red'); app.closeModal(); done();
     }
   };
-  m.onkeydown = (e) => { if (e.key === 'Enter' && e.target.id === 'pf-nn') m.querySelector('[data-add]')?.click(); };
+  m.onkeydown = (e) => { if (e.key === 'Enter' && /** @type {Element} */ (e.target).id === 'pf-nn') q('[data-add]', m)?.click(); };
 }
 
 // --- the page -----------------------------------------------------------------------------------
-export function profilePage(app, { back = () => app.home(), note = '' } = {}) {
-  const st = P.loadProfiles(), p = P.activeProfile(st);
+/** the profile's stats as the page shows them @param {Profile} p */
+function stats(p) {
   const shared = [];
   for (const g of loadMpCareers()) for (const x of g.players) if (x.prof === p.id && x.c) shared.push({ key: `shared:${g.id}:${x.slot}`, c: x.c });
   P.refreshSaves(p, P.savesNow(), shared); P.putProfile(p);
-  const s = p.stats, T = P.totals(s), h2h = P.h2hTotals(s);
-  const pbs = Object.entries(s.pb).map(([k, v]) => ({ k, ...v, label: P.pbLabel(k), best: s.best[k] })).sort((a, b) => (a.k[0] === b.k[0] ? a.label.localeCompare(b.label) : a.k[0] === 'x' ? -1 : 1));
-  const saves = Object.values(s.saves).sort((a, b) => b.at - a.at);
-  const bf = s.c.saved?.races;
+  const s = p.stats;
+  const pbs = Object.entries(s.pb).map(([k, v]) => ({ k, ...v, label: P.pbLabel(k), best: s.best[k] }))
+    .sort((a, b) => (a.k[0] === b.k[0] ? a.label.localeCompare(b.label) : +(a.k[0] !== 'x') * 2 - 1)); // cross country first
+  return { s, T: P.totals(s), h2h: P.h2hTotals(s), pbs, saves: Object.values(s.saves).sort((a, b) => b.at - a.at), bf: s.c.saved?.races };
+}
+
+/** @param {{ what: string, where?: string, vs?: string, pl: number, of: number, t: number, mode?: string }} r */
+function recentRow(r) {
+  let sub = r.vs ? `<small>with ${esc(r.vs)}</small>` : '';
+  if (r.where && r.where !== r.what) sub = `<small>${esc(r.where)}${r.vs ? `, with ${esc(r.vs)}` : ''}</small>`;
+  return `<li><span>${esc(r.what)}${sub}</span><span class="r">${ordinal(r.pl)} of ${r.of}<small>${fmtTime(r.t)}${r.mode ? `, ${esc(MODE[r.mode] ?? '')}` : ''}</small></span></li>`;
+}
+/** @param {{ name: string, kind: string, line?: string, over?: boolean, races?: number, wins?: number, titles?: number }} x */
+const saveRow = (x) => `<li><span>${esc(x.name)}<small>${esc(KIND[x.kind] ?? '')}${x.line ? `, ${esc(x.line)}` : ''}${x.over ? ', finished' : ''}</small></span><span class="r">${x.races ? `${x.races} races` : ''}<small>${x.wins ? `${x.wins} wins` : ''}${x.titles ? `${x.wins ? ', ' : ''}${x.titles} titles` : ''}</small></span></li>`;
+
+/** @param {App} app @param {{ back?: () => void, note?: string }} [o] */
+export function profilePage(app, { back = () => app.home(), note = '' } = {}) {
+  const st = P.loadProfiles(), p = P.activeProfile(st);
+  const { s, T, h2h, pbs, saves, bf } = stats(p);
   app.page(`
     <div class="band"><div class="band-in">
       <div class="crumbs"><button class="btn ghost small" data-o="back">← Back</button></div>
@@ -66,92 +94,101 @@ export function profilePage(app, { back = () => app.home(), note = '' } = {}) {
       ${note ? `<p class="mp-note">${esc(note)}</p>` : ''}
       <div class="grid2">
         <div style="display:grid;gap:22px;align-content:start">
-          <div class="panel"><h3>Personal bests</h3>${pbs.length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>Race</th><th class="r">Best</th><th class="r">Best place</th></tr></thead><tbody>${pbs.map((x) => `<tr><td>${esc(x.label)}</td><td class="r"><b>${fmtTime(x.t, x.k[0] === 't' ? 2 : 1)}</b></td><td class="r">${x.best ? ordinal(x.best) : '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No races yet.</p>'}</div>
-          <div class="panel"><h3>Recent results</h3>${s.recent.length ? `<ul class="pf-list">${s.recent.map((r) => `<li><span>${esc(r.what)}${r.where && r.where !== r.what ? `<small>${esc(r.where)}${r.vs ? `, with ${esc(r.vs)}` : ''}</small>` : r.vs ? `<small>with ${esc(r.vs)}</small>` : ''}</span><span class="r">${ordinal(r.pl)} of ${r.of}<small>${fmtTime(r.t)}${r.mode ? `, ${esc(MODE[r.mode] || '')}` : ''}</small></span></li>`).join('')}</ul>` : '<p class="muted">Nothing yet.</p>'}
-            ${bf ? `<p class="muted pf-small">${bf} career race${bf === 1 ? '' : 's'} counted from a save made before profiles. Quick races from before then weren't kept, so they aren't counted.</p>` : ''}</div>
-          <div class="panel"><h3>Head to head</h3>${h2h.length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>Against</th><th class="r">Won</th><th class="r">Lost</th></tr></thead><tbody>${h2h.map((x) => `<tr><td>${esc(x.name || 'Someone')}</td><td class="r">${x.w}</td><td class="r">${x.l}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Race someone else, on one screen or online, and the record goes here.</p>'}</div>
+          ${panel('Personal bests', pbs.length ? table('<th>Race</th><th class="r">Best</th><th class="r">Best place</th>', pbs.map((x) => `<tr><td>${esc(x.label)}</td><td class="r"><b>${fmtTime(x.t, x.k[0] === 't' ? 2 : 1)}</b></td><td class="r">${x.best ? ordinal(x.best) : '—'}</td></tr>`)) : muted('No races yet.'))}
+          ${panel('Recent results', `${s.recent.length ? `<ul class="pf-list">${s.recent.map(recentRow).join('')}</ul>` : muted('Nothing yet.')}
+            ${bf ? `<p class="muted pf-small">${bf} career race${bf === 1 ? '' : 's'} counted from a save made before profiles. Quick races from before then weren't kept, so they aren't counted.</p>` : ''}`)}
+          ${panel('Head to head', h2h.length ? table('<th>Against</th><th class="r">Won</th><th class="r">Lost</th>', h2h.map((x) => `<tr><td>${esc(or(x.name, 'Someone'))}</td><td class="r">${x.w}</td><td class="r">${x.l}</td></tr>`)) : muted('Race someone else, on one screen or online, and the record goes here.'))}
         </div>
         <div style="display:grid;gap:22px;align-content:start">
-          <div class="panel"><h3>Saves</h3>${saves.length ? `<ul class="pf-list">${saves.map((x) => `<li><span>${esc(x.name)}<small>${esc(KIND[x.kind] || '')}${x.line ? `, ${esc(x.line)}` : ''}${x.over ? ', finished' : ''}</small></span><span class="r">${x.races ? `${x.races} races` : ''}<small>${x.wins ? `${x.wins} wins` : ''}${x.titles ? `${x.wins ? ', ' : ''}${x.titles} titles` : ''}</small></span></li>`).join('')}</ul>` : '<p class="muted">No saves yet.</p>'}</div>
-          <div class="panel"><h3>Name and kit</h3>
+          ${panel('Saves', saves.length ? `<ul class="pf-list">${saves.map(saveRow).join('')}</ul>` : muted('No saves yet.'))}
+          ${panel('Name and kit', `
             <div class="mp-me"><div><label class="label" for="pf-name">Name</label><input type="text" id="pf-name" value="${esc(p.name)}" maxlength="24" autocomplete="off"></div>
-            <div><span class="label">Kit</span><div class="kits">${KITS.map((k) => `<button class="kit ${p.kit === k.k ? 'on' : ''}" data-kit="${k.k}" title="${k.label}" aria-label="${k.label} kit" style="--k1:${k.colors[0]};--k2:${k.colors[1]}"></button>`).join('')}</div></div></div></div>
+            <div><span class="label">Kit</span><div class="kits">${kitButtons(p.kit, 'data-kit')}</div></div></div>`)}
           <div class="panel" id="pf-acct"><h3>Account</h3><p class="muted">Checking…</p></div>
-          <div class="panel"><h3>Players on this device</h3><ul class="pf-list">${st.list.map((x) => `<li class="${x.id === p.id ? 'me' : ''}"><span>${kitSwatch(x.kit)} ${esc(x.name)}</span><span class="r">${x.id === p.id ? '<small>Playing</small>' : `<button class="btn small" data-use="${esc(x.id)}">Play as</button>`}</span></li>`).join('')}</ul>
-            <div class="btn-row"><button class="btn small" data-o="switch">Add a player</button>${st.list.length > 1 ? '<button class="btn small ghost" data-o="del">Remove this profile</button>' : ''}</div></div>
+          ${panel('Players on this device', `<ul class="pf-list">${st.list.map((/** @type {Profile} */ x) => `<li class="${x.id === p.id ? 'me' : ''}"><span>${kitDot(x.kit)} ${esc(x.name)}</span><span class="r">${x.id === p.id ? '<small>Playing</small>' : `<button class="btn small" data-use="${esc(x.id)}">Play as</button>`}</span></li>`).join('')}</ul>
+            <div class="btn-row"><button class="btn small" data-o="switch">Add a player</button>${st.list.length > 1 ? '<button class="btn small ghost" data-o="del">Remove this profile</button>' : ''}</div>`)}
         </div>
       </div>
     </div></div>`, 'profile');
   const rer = (n = '') => profilePage(app, { back, note: n });
-  const page = $('#scr-page');
-  page.onchange = null; page.onkeydown = null;
-  page.oninput = (e) => { if (e.target.id === 'pf-name') { clearTimeout(page._nt); page._nt = setTimeout(() => P.editProfile(p.id, { name: e.target.value }), 400); } };
-  page.onclick = async (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.o === 'back') return back();
-    if (b.dataset.kit) { P.editProfile(p.id, { kit: b.dataset.kit }); return rer(); }
-    if (b.dataset.use) { P.setActive(b.dataset.use); return rer(); }
-    if (b.dataset.o === 'switch') return switchModal(app, () => rer());
-    if (b.dataset.o === 'del') {
-      const m = app.modal(`<h3>Remove ${esc(p.name)}?</h3><p>Their stats go. Their saves stay and move to the next player.</p><div class="btn-row"><button class="btn go" data-y="1">Remove</button><button class="btn" data-n="1">Keep</button></div>`);
-      m.onclick = (e2) => { if (e2.target.closest('[data-y]')) { P.removeProfile(p.id); app.closeModal(); rer(); } else if (e2.target.closest('[data-n]') || e2.target === m) app.closeModal(); };
-      return;
-    }
-    if (await onAccount(app, b, p)) return;
-  };
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let nameT;
+  onPage({
+    input: (t) => { if (t.id === 'pf-name') { clearTimeout(nameT); nameT = setTimeout(() => P.editProfile(p.id, { name: t.value }), 400); } },
+    click: async (b) => {
+      if (b.dataset.o === 'back') return back();
+      if (b.dataset.kit) { P.editProfile(p.id, { kit: b.dataset.kit }); return rer(); }
+      if (b.dataset.use) { P.setActive(b.dataset.use); return rer(); }
+      if (b.dataset.o === 'switch') return switchModal(app, () => rer());
+      if (b.dataset.o === 'del') return ask(app, `<h3>Remove ${esc(p.name)}?</h3><p>Their stats go. Their saves stay and move to the next player.</p>`, ['Remove', 'Keep'], () => { P.removeProfile(p.id); rer(); });
+      return onAccount(app, b, p);
+    },
+  });
   accountBox(p);
 }
 
 // --- the account box ------------------------------------------------------------------------------
+const outBtn = '<button class="btn small ghost" data-a="out">Sign out</button>';
+/** @param {Profile} p */
 async function accountBox(p) {
-  const box = $('#pf-acct'); if (!box) return;
+  if (!q('#pf-acct')) return;
   const b = await backend(), me = await whoAmI();
-  if (!$('#pf-acct')) return;
-  let html = '<h3>Account</h3>';
-  if (!b.kind) html += '<p>Profiles are kept on this device. You can\'t sign in from this copy of the game, so they stay here.</p>';
-  else if (p.account && (!me || me.uid !== p.account.uid)) html += `<p>Linked to <b>${esc(p.account.user || 'another account')}</b>. Sign in to sync.</p>${b.kind === 'relay' ? signForm() : ''}`;
-  else if (me && p.account) html += `<p>Linked to <b>${esc(me.user || 'your account')}</b>.${p.syncedAt ? ` Last synced ${esc(dateText(p.syncedAt))}.` : ''}</p><div class="btn-row"><button class="btn small" data-a="sync">Sync now</button>${me.kind === 'relay' ? '<button class="btn small ghost" data-a="out">Sign out</button>' : ''}</div>`;
-  else if (me) html += `<p>${me.kind === 'claude' ? 'You\'re signed in' : `Signed in as <b>${esc(me.user)}</b>`}. Link this profile to keep its stats there too.</p><div class="btn-row"><button class="btn small go" data-a="link">Link and sync</button>${me.kind === 'relay' ? '<button class="btn small ghost" data-a="out">Sign out</button>' : ''}</div>`;
-  else html += `<p>Sign in to keep this profile's stats on your other devices too.</p>${signForm()}`;
-  box.innerHTML = html;
+  const box = q('#pf-acct'); if (!box) return;
+  box.innerHTML = `<h3>Account</h3>${accountText(p, b.kind, me)}`;
+}
+/**
+ * @param {Profile} p @param {string | null} kind how this copy of the game signs in, if it can
+ * @param {Awaited<ReturnType<typeof whoAmI>>} me
+ */
+function accountText(p, kind, me) {
+  if (!kind) return '<p>Profiles are kept on this device. You can\'t sign in from this copy of the game, so they stay here.</p>';
+  if (p.account && me?.uid !== p.account.uid) return `<p>Linked to <b>${esc(or(p.account.user, 'another account'))}</b>. Sign in to sync.</p>${kind === 'relay' ? signForm() : ''}`;
+  if (!me) return `<p>Sign in to keep this profile's stats on your other devices too.</p>${signForm()}`;
+  const out = me.kind === 'relay' ? outBtn : '';
+  if (p.account) return `<p>Linked to <b>${esc(or(me.user, 'your account'))}</b>.${p.syncedAt ? ` Last synced ${esc(dateText(p.syncedAt))}.` : ''}</p><div class="btn-row"><button class="btn small" data-a="sync">Sync now</button>${out}</div>`;
+  return `<p>${me.kind === 'claude' ? 'You\'re signed in' : `Signed in as <b>${esc(me.user)}</b>`}. Link this profile to keep its stats there too.</p><div class="btn-row"><button class="btn small go" data-a="link">Link and sync</button>${out}</div>`;
 }
 const signForm = () => `<div class="pf-sign"><input type="text" id="pf-user" maxlength="20" autocomplete="username" placeholder="Username" aria-label="Username"><input type="password" id="pf-pass" maxlength="200" autocomplete="current-password" placeholder="Password" aria-label="Password"><div class="btn-row"><button class="btn small go" data-a="in">Sign in</button><button class="btn small" data-a="up">New account</button></div><p class="muted pf-small" id="pf-err"></p></div>`;
 
+/** @param {App} app @param {HTMLElement} b @param {Profile} p */
 async function onAccount(app, b, p) {
-  const a = b.dataset.a; if (!a) return false;
-  const err = (t) => { const x = $('#pf-err'); if (x) x.textContent = t; else app.toast(t); };
+  const a = b.dataset.a; if (!a) return;
+  /** @param {string} t */
+  const err = (t) => { const x = q('#pf-err'); if (x) x.textContent = t; else app.toast(t); };
+  const busy = (/** @type {boolean} */ on) => { /** @type {HTMLButtonElement} */ (b).disabled = on; };
   try {
+    if (a === 'out') { await signOut(); return profilePage(app); }
     if (a === 'in' || a === 'up') {
-      const user = $('#pf-user')?.value.trim() || '', pass = $('#pf-pass')?.value || '';
-      if (!user || !pass) return err('Type a username and a password.'), true;
-      b.disabled = true;
+      const user = val('#pf-user').trim(), pass = val('#pf-pass');
+      if (!user || !pass) return err('Type a username and a password.');
+      busy(true);
       await (a === 'up' ? signUp(user, pass) : signIn(user, pass));
-      const r = await syncProfile(p.id);
-      profilePage(app, { note: r.ok ? 'Signed in and synced.' : r.why });
-    } else if (a === 'link' || a === 'sync') {
-      b.disabled = true;
-      const r = await syncProfile(p.id);
-      profilePage(app, { note: r.ok ? 'Synced.' : r.why });
-    } else if (a === 'out') { await signOut(); profilePage(app); }
-  } catch (e) { b.disabled = false; err(e.status === 429 ? 'Too many tries. Wait a minute and try again.' : e.message || 'That didn\'t work.'); }
-  return true;
+    } else busy(true);
+    const r = await syncProfile(p.id);
+    const done = a === 'in' || a === 'up' ? 'Signed in and synced.' : 'Synced.';
+    profilePage(app, { note: r.ok ? done : r.why });
+  } catch (e) {
+    busy(false);
+    const x = /** @type {{ status?: number, message?: string }} */ (e);
+    err(x.status === 429 ? 'Too many tries. Wait a minute and try again.' : or(x.message, 'That didn\'t work.'));
+  }
 }
 
-// Pull this profile's copy from the account, merge, and push the result back.
+/** Pull this profile's copy from the account, merge, and push the result back. @param {string} id */
 export async function syncProfile(id) {
   const me = await whoAmI();
   let p = P.profileById(id);
   if (!me || !p) return { ok: false, why: 'Not signed in.' };
   if (p.account && p.account.uid !== me.uid) return { ok: false, why: 'This profile belongs to another account.' };
-  const st = P.loadProfiles();
-  if (st.list.some((x) => x.id !== id && x.account?.uid === me.uid)) return { ok: false, why: 'Another profile on this device is linked to that account.' };
+  if (P.loadProfiles().list.some((/** @type {Profile} */ x) => x.id !== id && x.account?.uid === me.uid)) return { ok: false, why: 'Another profile on this device is linked to that account.' };
   const remote = P.cleanProfile(await pullProfile());
   if (remote) p = P.mergeProfile(p, remote);
-  p.account = { kind: me.kind, uid: me.uid, user: me.user || '' };
+  p.account = { kind: me.kind, uid: me.uid, user: or(me.user, '') };
   p.syncedAt = Date.now();
-  const { account, syncedAt, ...doc } = p;
+  const doc = { ...p }; delete doc.account; delete doc.syncedAt;
   const T = P.totals(p.stats);
-  await pushProfile(doc, { kit: p.kit, races: T.races, wins: T.wins, pods: T.pods, at: p.syncedAt });
+  const summary = { kit: p.kit, races: T.races, wins: T.wins, pods: T.pods, at: p.syncedAt };
+  await pushProfile(doc, /** @type {null} */ (/** @type {unknown} */ (summary))); // its parameter is untyped (null by default)
   P.putProfile(p);
   return { ok: true, p };
 }
@@ -159,17 +196,16 @@ export async function syncProfile(id) {
 // In the background, after races and on the title screen: the playing profile's stats go up
 // when they've changed, and leagues get this device's runner and results. Quiet on failure;
 // the next try picks it up.
+/** @type {Record<string, string>} */
 const lastSig = {};
 let autoAt = 0;
 export async function autoSync() {
   try {
     const p = P.activeProfile(P.loadProfiles());
-    if (p.account && Date.now() - autoAt > 8000) {
-      const sig = JSON.stringify(P.totals(p.stats)) + Object.keys(p.stats.pb).length + p.name + p.kit;
-      if (lastSig[p.id] !== sig) {
-        const me = await whoAmI();
-        if (me && me.uid === p.account.uid) { autoAt = Date.now(); const r = await syncProfile(p.id); if (r.ok) lastSig[p.id] = sig; }
-      }
+    const sig = JSON.stringify(P.totals(p.stats)) + Object.keys(p.stats.pb).length + p.name + p.kit;
+    if (p.account && Date.now() - autoAt > 8000 && lastSig[p.id] !== sig) {
+      const me = await whoAmI();
+      if (me?.uid === p.account.uid) { autoAt = Date.now(); const r = await syncProfile(p.id); if (r.ok) lastSig[p.id] = sig; }
     }
     const { syncLeagues } = await import('./league.js');
     await syncLeagues();

@@ -1,0 +1,112 @@
+// What the menu screens share: the app they draw into, the page's event handlers, and the bits
+// of markup every screen repeats (a log of lines, a kit dot, a row of choices, stars).
+import { esc } from '../util.js';
+import { KITS, kitOf } from '../game/multi.js';
+import { showResults } from './results.js';
+
+/** @typedef {import('./screenTypes.js').App} App the app object from main.js */
+/** @typedef {{ t: string, k?: string }} Line a line of a log: text and an optional tone class */
+/** @typedef {{ title: string, lines: Line[] }} Flash what just happened, shown at the top of a page */
+
+// The saves, as their own modules load them (their shapes are theirs).
+/** @typedef {NonNullable<ReturnType<typeof import('../game/career.js').loadCareer>>} Career */
+/** @typedef {NonNullable<ReturnType<typeof import('../game/manager.js').loadDynasty>>} Dynasty */
+
+/**
+ * @param {string} sel
+ * @param {ParentNode} [root]
+ * @returns {HTMLElement | null}
+ */
+export const q = (sel, root = document) => root.querySelector(sel);
+/** an input's value, '' when it isn't on the page @param {string} sel */
+export const val = (sel) => /** @type {HTMLInputElement | null} */ (q(sel))?.value ?? '';
+/** the element under an event that matches `sel` @param {Event} e @param {string} [sel] */
+export const hit = (e, sel = 'button') => /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest(sel));
+
+/**
+ * @typedef {object} Handlers
+ * @property {(b: HTMLElement, e: MouseEvent) => unknown} [click] a click on a `sel` (default: a button)
+ * @property {string} [sel]
+ * @property {(t: HTMLInputElement) => unknown} [change]
+ * @property {(t: HTMLInputElement) => unknown} [input]
+ * @property {(e: KeyboardEvent, t: HTMLInputElement) => unknown} [key]
+ */
+/**
+ * The page's handlers; any not given are cleared, so one screen's never act on the next.
+ * @param {Handlers} h
+ * @returns {HTMLElement} the page
+ */
+export function onPage({ click, sel, change, input, key }) {
+  const p = /** @type {HTMLElement} */ (q('#scr-page'));
+  /** @param {Event} e */
+  const tgt = (e) => /** @type {HTMLInputElement} */ (e.target);
+  p.onclick = click ? (e) => { const b = hit(e, sel); if (b) click(b, e); } : null;
+  p.onchange = change ? (e) => change(tgt(e)) : null;
+  p.oninput = input ? (e) => input(tgt(e)) : null;
+  p.onkeydown = key ? (e) => key(e, tgt(e)) : null;
+  return p;
+}
+
+/**
+ * A yes-or-no question in the modal; the backdrop or the second button says no.
+ * @param {App} app
+ * @param {string} body the heading and the question
+ * @param {[string, string]} labels the buttons: yes and no
+ * @param {() => void} onYes
+ * @param {() => void} [onNo]
+ */
+export function ask(app, body, [yes, no], onYes, onNo) {
+  const m = app.modal(`${body}<div class="btn-row"><button class="btn go" data-y="1">${yes}</button><button class="btn" data-n="1">${no}</button></div>`);
+  m.onclick = (e) => {
+    const y = hit(e, '[data-y]');
+    if (!y && !hit(e, '[data-n]') && e.target !== m) return;
+    app.closeModal();
+    if (y) onYes(); else onNo?.();
+  };
+}
+
+/** @param {Line} l */
+export const lineHtml = (l) => `<p class="${l.k ?? ''}">${esc(l.t)}</p>`;
+/** @param {Line[]} lines */
+export const logHtml = (lines) => `<div class="log">${lines.map(lineHtml).join('')}</div>`;
+/** a flash panel @param {Flash} f @param {string} [attrs] on the panel */
+export const flashHtml = (f, attrs = '') => `<div class="panel"${attrs}><h3>${esc(f.title)}</h3>${logHtml(f.lines)}</div>`;
+
+/** @param {number} n @param {number} [of] */
+export const stars = (n, of = 5) => '★'.repeat(n) + '☆'.repeat(of - n);
+/** @param {string} k a kit */
+export const kitDot = (k) => { const K = kitOf(k); return `<i class="kit-dot" style="--k1:${K.colors[0]};--k2:${K.colors[1]}"></i>`; };
+/**
+ * The kit picker's buttons.
+ * @param {string} on the chosen kit
+ * @param {string} attr the attribute that carries a kit's key
+ * @param {string} [extra] more attributes for each button
+ */
+export const kitButtons = (on, attr, extra = '') => KITS.map((k) => `<button class="kit ${on === k.k ? 'on' : ''}" \
+  ${attr}="${k.k}" title="${k.label}" aria-label="${k.label} kit" style="--k1:${k.colors[0]};--k2:${k.colors[1]}"${extra}></button>`).join('');
+/**
+ * Buttons for a choice, the chosen one on: `<button data-v>` each.
+ * @param {ReadonlyArray<readonly [string | number, string]>} opts value and label
+ * @param {string | number} on
+ */
+export const segButtons = (opts, on) => opts.map(([v, l]) => `<button data-v="${v}" class="${on === v ? 'on' : ''}">${l}</button>`).join('');
+/** `n` and a word, plural unless n is 1 @param {number} n @param {string} w */
+export const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+/** the main button's size */
+export const BIG = 'style="font-size:20px"';
+/**
+ * `s`, or `d` when `s` is empty or missing (unlike `??`, '' and 0 give `d`)
+ * @template {string | undefined} D @param {unknown} s @param {D} d @returns {string | D}
+ */
+export const or = (s, d) => (s ? String(s) : d);
+
+/**
+ * @typedef {object} ResultsOpts
+ * @property {string} [mode] @property {string} [myTeam] @property {string} [focusId] the runner the sheet is about
+ * @property {() => void} onContinue @property {string} continueLabel
+ */
+/**
+ * The results sheet, with its options typed (its own signature leaves them loose).
+ * @type {(app: App, race: unknown, o: ResultsOpts) => void}
+ */
+export const results = /** @type {never} */ (showResults);

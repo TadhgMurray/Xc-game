@@ -66,6 +66,8 @@ test('side view: the crowd is deeper at the finish than mid-course, and the same
 });
 
 test('side view: no randomness that changes from frame to frame', () => {
-  const src = readFileSync(new URL('../js/render/sideScenery.js', import.meta.url), 'utf8');
-  assert.ok(!/Math\.random/.test(src));
+  for (const f of ['sideScenery', 'sideSky', 'sideCamp', 'sideCourse', 'sideCrowd']) {
+    const src = readFileSync(new URL(`../js/render/${f}.js`, import.meta.url), 'utf8');
+    assert.ok(!/Math\.random/.test(src), f);
+  }
 });
