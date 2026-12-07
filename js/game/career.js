@@ -27,10 +27,11 @@ export const loadCareer = () => { const c = store.get(KEY); return c ? migrateCa
 // Other modules can join in on meets: `field(c, meet, include, { divKey, team })` adds runners
 // to a cross country field before it is filled; `recorded(c, race, meet, entry)` hears a result.
 export const hooks = { field: null, recorded: null };
-// an athlete in a shared career (js/game/mpCareer.js) is saved with the others, by the hook it sets
-let sharedSave = null;
-export const setSharedSave = (fn) => { sharedSave = fn; };
-export const saveCareer = (c) => (c?.coached ? false : c?.mp ? !!sharedSave?.(c) : store.set(KEY, c));
+// an athlete in a shared career (js/game/mpCareer.js) or a team career (js/game/teamCareer.js) is
+// saved with the rest of its save, by the hook that save sets (each says whether the career was theirs)
+const sharedSaves = [];
+export const setSharedSave = (fn) => { sharedSaves.push(fn); };
+export const saveCareer = (c) => (c?.coached ? false : c?.mp ? sharedSaves.some((fn) => !!fn(c)) : store.set(KEY, c));
 export const deleteCareer = () => store.del(KEY);
 
 export const ARCHETYPES = {

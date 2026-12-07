@@ -59,3 +59,17 @@
 .lg-live { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border: 2px solid var(--ink); background: var(--hi2); padding: 10px 12px; }
 .lg-live span { flex: 1 1 220px; }
 .lg-live[hidden] { display: none; }
+
+/* ---------- team careers ---------- */
+.tc .tc-week h3 { margin: 0; }
+.tc-roster { margin-top: 12px; }
+.tc-roster li.me { font-weight: 700; }
+.tc-on { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--good); vertical-align: middle; }
+.tc-strip button { margin-left: auto; }
+.tc-res small, .tc-table small { white-space: nowrap; }
+.tc-res tr.me td, .tc-table tr.me td { background: var(--hi2); }
+.tc-link, .tc-college { max-width: none; }
+.tc-link input { text-transform: none; letter-spacing: 0; font-weight: 400; flex: 1; min-width: 0; }
+.tc-college select { flex: 1; min-width: 0; }
+.tc-roster [data-uname]:not(:empty)::after { content: ", "; }
+@media (max-width: 520px) { .tc-res .tc-of { display: none; } }

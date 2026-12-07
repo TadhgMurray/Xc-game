@@ -7,6 +7,7 @@
 //   tokens.json           sign-in tokens, stored hashed
 //   profiles/<uid>.json   each person's profile and stats, as the game sends it
 //   leagues/<code>.json   a league: members, each member's athlete entry and results
+//   teams/<code>.json     a team career: owner, members and each member's row
 // Every write goes to a temporary file first and is then renamed over the old one.
 //
 // HTTP API (JSON in and out; send the token as "Authorization: Bearer <token>"):
@@ -23,6 +24,11 @@
 //   GET  /api/leagues/<code>               { code, name, owner, members, entries, results }
 //   PUT  /api/leagues/<code>/entry   { entry }    your athlete in the league
 //   PUT  /api/leagues/<code>/results { results }  your results in the league
+//   POST /api/teams                        { code }        a new team career, yours
+//   POST /api/teams/<code>/join            { ok }
+//   POST /api/teams/<code>/leave           { ok }
+//   GET  /api/teams/<code>                 { code, owner, members, rows }
+//   PUT  /api/teams/<code>/row   { row }   your row in the team (js/game/teamCareer.js)
 // Shared data holds account ids only; usernames come from /api/names.
 
 import fs from 'node:fs';
@@ -34,6 +40,7 @@ const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const TOKEN_DAYS = 90;
 const MAX_BODY = 300 * 1024, MAX_PROFILE = 256 * 1024, MAX_ENTRY = 16 * 1024, MAX_RESULTS = 64 * 1024;
 const MAX_LEAGUES_PER_USER = 20, MAX_MEMBERS = 24;
+const MAX_TEAMS_PER_USER = 8, MAX_TEAM = 12, MAX_ROW = 200 * 1024;
 
 const scrypt = (pass, salt) => new Promise((res, rej) => crypto.scrypt(pass, salt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }, (e, k) => (e ? rej(e) : res(k))));
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -43,6 +50,7 @@ const okCode = (s) => typeof s === 'string' && /^[A-Z0-9]{6}$/.test(s);
 export function accountApi({ dir, origins = null, now = () => Date.now(), authPerMin = 10, trustProxy = false, log = () => {} }) {
   fs.mkdirSync(path.join(dir, 'profiles'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'leagues'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'teams'), { recursive: true });
   const file = (...p) => path.join(dir, ...p);
   const read = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
   const write = (f, obj) => {
@@ -83,6 +91,7 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
 
   const leagueFile = (code) => file('leagues', code + '.json');
   const getLeague = (code) => (okCode(code) ? read(leagueFile(code), null) : null);
+  const teamFile = (code) => file('teams', code + '.json');
 
   // --- handlers --------------------------------------------------------------------------------
   async function signup(body, ip) {
@@ -164,6 +173,39 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
       if (lm[2] === '/results' && M === 'PUT') {
         if (!Array.isArray(body.results) || JSON.stringify(body.results).length > MAX_RESULTS) return [400, { error: 'Bad results.' }];
         L.results[me.uid] = body.results; write(leagueFile(L.code), L);
+        return [200, { ok: true }];
+      }
+    }
+    if (p === '/api/teams' && M === 'POST') {
+      const mine = users.users[me.uid].teams ||= [];
+      if (mine.length >= MAX_TEAMS_PER_USER) return [400, { error: 'That is enough teams for one account.' }];
+      let code; do { code = Array.from(crypto.randomBytes(6), (b) => CODE_CHARS[b % CODE_CHARS.length]).join(''); } while (fs.existsSync(teamFile(code)));
+      write(teamFile(code), { code, owner: me.uid, created: now(), members: [me.uid], rows: {} });
+      mine.push(code); saveUsers();
+      return [201, { code }];
+    }
+    const tm = /^\/api\/teams\/([A-Z0-9]{6})(\/join|\/leave|\/row)?$/.exec(p);
+    if (tm) {
+      const T = read(teamFile(tm[1]), null);
+      if (!T) return [404, { error: 'No team with that code.' }];
+      const member = T.members.includes(me.uid);
+      if (tm[2] === '/join' && M === 'POST') {
+        if (member) return [200, { ok: true }];
+        if (T.members.length >= MAX_TEAM) return [400, { error: 'That team is full.' }];
+        T.members.push(me.uid); write(teamFile(T.code), T);
+        return [200, { ok: true }];
+      }
+      if (!member) return [403, { error: 'Join the team first.' }];
+      if (tm[2] === '/leave' && M === 'POST') {
+        T.members = T.members.filter((u) => u !== me.uid); delete T.rows[me.uid]; write(teamFile(T.code), T);
+        return [200, { ok: true }];
+      }
+      if (!tm[2] && M === 'GET') return [200, { code: T.code, owner: T.owner, members: T.members, rows: T.rows }];
+      if (tm[2] === '/row' && M === 'PUT') {
+        if (!body.row || typeof body.row !== 'object' || Array.isArray(body.row) || JSON.stringify(body.row).length > MAX_ROW) return [400, { error: 'Bad row.' }];
+        // only the owner's row may hold the team itself
+        const row = { ...body.row }; if (me.uid !== T.owner) delete row.team;
+        T.rows[me.uid] = row; write(teamFile(T.code), T);
         return [200, { ok: true }];
       }
     }
