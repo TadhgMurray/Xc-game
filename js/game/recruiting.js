@@ -5,7 +5,7 @@
 import { RNG, clamp, hashStr, fmtTime, ordinal } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
 import { courseById, eventName } from '../data/courses.js';
-import { programsFor, prestigeOf, isLocal, programById, programTeam, conferenceOf, PHILOSOPHY, CULTURE, distanceFromHome, scholLabel, scholFor, programRoster, projectedSpot, seasonStrengths, nationalRank } from './programs.js';
+import { programsFor, prestigeOf, isLocal, programById, programTeam, conferenceOf, PHILOSOPHY, CULTURE, distanceFromHome, scholLabel, scholFor, programRoster, projectedSpot, seasonStrengths, nationalRank, coachOf } from './programs.js';
 
 export const VISITS = 5;
 const SCHOL_RANK = { full: 3, need: 2.5, partial: 2, none: 1 };
@@ -142,7 +142,7 @@ function pitch(c, entry) {
   return 'We think you have a lot of room to grow.';
 }
 
-function coachSays(p) { return `Coach ${p.coach.split(' ')[1]}`; }
+function coachSays(c, p) { return `Coach ${coachOf(c, p).split(' ').slice(1).join(' ')}`; }
 
 // Called once a week in high school (sophomore year on). Returns news lines.
 export function recruitWeek(c, entry = null) {
@@ -164,7 +164,7 @@ export function recruitWeek(c, entry = null) {
   fresh.sort((a, b) => prestigeOf(b, c.sex) - prestigeOf(a, c.sex));
   const say = pitch(c, entry);
   for (const p of fresh.slice(0, 3)) {
-    msg(c, { kind: 'letter', pid: p.id, title: `${p.name} is interested`, text: `${coachSays(p)} sent a recruiting questionnaire: "${say}"` });
+    msg(c, { kind: 'letter', pid: p.id, title: `${p.name} is interested`, text: `${coachSays(c, p)} sent a recruiting questionnaire: "${say}"` });
     news.push(`${p.name} sent you a recruiting letter.`);
   }
   if (fresh.length > 3) {
@@ -178,7 +178,7 @@ export function recruitWeek(c, entry = null) {
     const watching = programsFor(c.sex).filter((p) => (r.interest[p.id] || 0) >= 45 && !r.offers[p.id]).sort((a, b) => prestigeOf(b, c.sex) - prestigeOf(a, c.sex));
     if (watching.length) {
       const p = watching[0];
-      msg(c, { kind: 'call', pid: p.id, title: `${p.name} will be watching`, text: `${coachSays(p)} called. They'll be at the ${e.meet.name} next week to see you race.` });
+      msg(c, { kind: 'call', pid: p.id, title: `${p.name} will be watching`, text: `${coachSays(c, p)} called. They'll be at the ${e.meet.name} next week to see you race.` });
       news.push(`The ${p.name} coach will be watching at the ${e.meet.name}.`);
     }
   }
@@ -200,7 +200,7 @@ function makeOffers(c, s, threshold, { late = false } = {}) {
     r.offers[p.id] = { schol: kind, s: c.season, year: c.year, late };
     const tr = bestTrack(c);
     const tl = tr && tr.pts >= 1 ? ` "We want that ${fmtTime(tr.time, 2)} ${eventName(tr.ev)} on our track team too."` : '';
-    msg(c, { kind: 'offer', pid: p.id, title: `Offer: ${p.name}`, text: `${coachSays(p)} offered you a place: ${scholLabel(kind).toLowerCase()}. ${PHILOSOPHY[p.phil].label} programme in the ${conferenceOf(p).name}.${tl}` });
+    msg(c, { kind: 'offer', pid: p.id, title: `Offer: ${p.name}`, text: `${coachSays(c, p)} offered you a place: ${scholLabel(kind).toLowerCase()}. ${PHILOSOPHY[p.phil].label} programme in the ${conferenceOf(p).name}.${tl}` });
     out.push(`${p.name} offered you: ${scholLabel(kind).toLowerCase()}.`);
   }
   return out;
@@ -274,7 +274,7 @@ export function takeVisit(c, pid) {
   r.visits[pid] = rep;
   const ph = PHILOSOPHY[p.phil], cu = CULTURE[p.culture];
   const lines = [
-    `${coachSays(p)} walked you through a week of training: ${ph.label.toLowerCase()}.`,
+    `${coachSays(c, p)} walked you through a week of training: ${ph.label.toLowerCase()}.`,
     `The team felt ${cu.label.toLowerCase()}. ${cu.sub}`,
     `You'd be about #${rep.spot} of ${rep.of} on the roster next year.`,
   ];
@@ -290,7 +290,7 @@ export function commit(c, pid) {
   if (!r.offers[pid] || r.signed) return false;
   r.committed = pid;
   const p = programById(pid);
-  msg(c, { kind: 'commit', pid, title: `Committed to ${p.name}`, text: `You gave ${coachSays(p)} your verbal commitment. Other coaches will back off. You can still change your mind before signing day, but it burns a bridge.`, read: true });
+  msg(c, { kind: 'commit', pid, title: `Committed to ${p.name}`, text: `You gave ${coachSays(c, p)} your verbal commitment. Other coaches will back off. You can still change your mind before signing day, but it burns a bridge.`, read: true });
   return true;
 }
 
@@ -301,7 +301,7 @@ export function decommit(c) {
   r.committed = null;
   delete r.offers[pid];
   r.interest[pid] = Math.max(0, (r.interest[pid] || 0) - 40);
-  msg(c, { kind: 'news', pid, title: `Decommitted from ${p.name}`, text: `${coachSays(p)} wasn't happy. The offer is off the table.`, read: true });
+  msg(c, { kind: 'news', pid, title: `Decommitted from ${p.name}`, text: `${coachSays(c, p)} wasn't happy. The offer is off the table.`, read: true });
   return true;
 }
 

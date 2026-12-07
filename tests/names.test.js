@@ -1,5 +1,6 @@
-// Runner names: the pools, no repeats in a field, no famous runners, the same names from the
-// same seed, and old saves keeping the names they have.
+// Runner names: the pools, no repeats in a field, the real runners in senior fields (and no
+// invented runner with one of their names), the same names from the same seed, and old saves
+// keeping the names they have, their college coaches' included.
 // Imported by sim.test.js (so `npm test` runs it); also runs on its own with node.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +12,9 @@ const N = await import('../js/sim/naming.js');
 const { RNG } = await import('../js/util.js');
 const { makeAthlete } = await import('../js/sim/athlete.js');
 const { makeField } = await import('../js/game/fields.js');
-const { PROGRAMS, programRoster } = await import('../js/game/programs.js');
+const { PROGRAMS, programRoster, programById, coachOf } = await import('../js/game/programs.js');
+const { STARS, STAR_KINDS } = await import('../js/data/stars.js');
+const ST = await import('../js/sim/stars.js');
 const K = await import('../js/game/career.js');
 const { HS_TEAMS, PRO_CLUBS, NATIONS } = await import('../js/data/names.js');
 
@@ -27,20 +30,21 @@ const allPools = () => {
   return out;
 };
 
-test('names: big pools, no repeats inside a pool, no banned surnames, tidy entries', () => {
-  assert.ok(P.US_FIRST_M.length >= 250 && P.US_FIRST_F.length >= 250, 'US given names');
-  assert.ok(P.US_LAST.length + P.EURO_LAST.length >= 500, 'US surnames');
-  assert.ok(P.HISP_LAST.length >= 120 && P.HISP_FIRST_M.length >= 80 && P.HISP_FIRST_F.length >= 80);
+test('names: big pools, no repeats inside a pool, tidy entries', () => {
+  assert.ok(P.US_FIRST_M.length >= 340 && P.US_FIRST_F.length >= 320, 'US given names');
+  assert.ok(P.US_LAST.length + P.EURO_LAST.length >= 780, 'US surnames');
+  assert.ok(P.HISP_LAST.length >= 200 && P.HISP_FIRST_M.length >= 100 && P.HISP_FIRST_F.length >= 100);
   for (const k of Object.keys(NATIONS)) if (k !== 'USA') assert.ok(P.NATION_NAMES[k], `${k} has its own names`);
-  const banned = new Set(P.BANNED_LAST.map((s) => s.toLowerCase()));
+  assert.ok(Object.keys(P.NATION_NAMES).length >= 60, 'countries');
+  assert.ok(Object.keys(P.US_HERITAGE).length >= 11, 'US heritages');
+  assert.ok(Object.values(allPools()).reduce((n, p) => n + p.length, 0) >= 10000, 'names in all');
   for (const [k, pool] of Object.entries(allPools())) {
     // heritage given names come on top of the US pool, so those lists can be short
     assert.ok(pool.length >= (/last/i.test(k) ? 20 : k.startsWith('us-') ? 10 : 20), `${k}: ${pool.length} names`);
     assert.equal(dupes(pool), 0, `${k} repeats: ${pool.filter((x, i) => pool.indexOf(x) !== i)}`);
     for (const s of pool) {
       assert.equal(s, s.trim(), `${k}: "${s}"`);
-      assert.ok(s.length > 1 && !/[,`]/.test(s), `${k}: "${s}"`);
-      if (/last/i.test(k)) assert.ok(!banned.has(s.toLowerCase()), `${k} has ${s}`);
+      assert.ok(s.length > 1 && !/[,`\n]/.test(s), `${k}: "${s}"`);
     }
   }
   // every mix points at pools that exist
@@ -74,7 +78,7 @@ test('names: a big field has no repeated names and next to no repeated surnames'
   assert.equal(dupes(pro.entrants.map((e) => full(e.ath))), 0);
   for (const e of pro.entrants) {
     const n = P.NATION_NAMES[e.ath.nation];
-    if (!n) continue;
+    if (!n || e.ath.star) continue;
     assert.ok(n.first.M.includes(e.ath.first), `${full(e.ath)} (${e.ath.nation})`);
   }
   // a field keeps clear of the runners put into it
@@ -85,7 +89,7 @@ test('names: a big field has no repeated names and next to no repeated surnames'
   }
 });
 
-test('names: a NameBook steps past names in use, and no one is named after a famous runner', () => {
+test('names: a NameBook steps past names in use, and no invented runner has a real runner\'s name', () => {
   const ken = P.NATION_NAMES.KEN.last.M;
   const book = new N.NameBook(ken.slice(1).map((last) => ({ first: 'X', last })));
   assert.equal(N.pickName(new RNG(3), { nation: 'KEN', book }).last, ken[0], 'the one surname left');
@@ -93,17 +97,20 @@ test('names: a NameBook steps past names in use, and no one is named after a fam
   // with every surname taken, a full name still never repeats
   const n2 = N.pickName(new RNG(4), { nation: 'KEN', book });
   assert.ok(!new N.NameBook(ken.map((last) => ({ first: 'X', last }))).has(n2.first, n2.last));
+  const real = new Set(STARS.map(([f, l]) => `${f} ${l}`.toLowerCase()));
   const rng = new RNG(2024);
   const mixes = [{}, { region: 'West' }, { region: 'Midwest' }, { region: 'South Central', tier: 'college' }, ...Object.keys(P.NATION_NAMES).map((nation) => ({ nation }))];
   let n = 0;
   for (let i = 0; i < 40000; i++) {
     const nm = N.pickName(rng, { ...mixes[i % mixes.length], sex: i % 2 ? 'F' : 'M' });
-    assert.ok(!P.BLOCKED.has(`${nm.first} ${nm.last}`.toLowerCase()), `${nm.first} ${nm.last}`);
+    assert.ok(!real.has(`${nm.first} ${nm.last}`.toLowerCase()), `${nm.first} ${nm.last}`);
     assert.notEqual(nm.first, nm.last);
     n++;
   }
   assert.equal(n, 40000);
-  for (const s of ['Eliud Kipchoge', 'Faith Kipyegon', 'Nico Young', 'Sarah Healy', 'Marta Pérez']) assert.ok(P.BLOCKED.has(s.toLowerCase()), s);
+  // a Kenyan woman called Beatrice, with every surname but Chebet taken, still isn't Beatrice Chebet
+  const taken = P.NATION_NAMES.KEN.last.F.filter((l) => l !== 'Chebet').map((last) => ({ first: 'X', last }));
+  for (let i = 0; i < 20; i++) assert.notEqual(full(N.pickName(new RNG(i), { nation: 'KEN', sex: 'F', book: new N.NameBook(taken), first: 'Beatrice' })), 'Beatrice Chebet');
   // coaches: every programme has its own
   const coaches = PROGRAMS.map((p) => p.coach);
   assert.equal(dupes(coaches), 0);
@@ -128,4 +135,80 @@ test('names: old saves keep their names', () => {
   const before = { mates: c.mates.map(full), rivals: c.rivals.map((rv) => full(rv.ath)), me: full(c.ath) };
   const back = K.migrateCareer(JSON.parse(JSON.stringify(c)));
   assert.deepEqual({ mates: back.mates.map(full), rivals: back.rivals.map((rv) => full(rv.ath)), me: full(back.ath) }, before);
+});
+
+test('names: real runners race in senior fields, for their own team, in their own events', () => {
+  // the list: men and women, from many countries, each a team the game has, at a senior level
+  const ids = STARS.map(([f, l]) => ST.starId(f, l));
+  assert.equal(dupes(ids), 0);
+  assert.ok(STARS.filter((s) => s[3] === 'M').length >= 80 && STARS.filter((s) => s[3] === 'F').length >= 80, 'men and women');
+  assert.ok(new Set(STARS.map((s) => s[2])).size >= 12, 'countries');
+  assert.ok(STARS.some((s) => s[6]) && STARS.some((s) => !s[6]), 'past and present');
+  for (const s of STARS) {
+    assert.ok(NATIONS[s[2]] && STAR_KINDS[s[5]] && ['M', 'F'].includes(s[3]), s.join(' '));
+    assert.ok(s[4] >= 86 && s[4] <= 98, `${s[0]} ${s[1]}: ${s[4]}`);
+  }
+  // the same runner every time, rated for the kind of runner they are
+  const a = ST.makeStar(STARS[0]), b = ST.makeStar(STARS[0]);
+  assert.deepEqual(a, b);
+  for (const s of STARS) {
+    const x = ST.makeStar(s), r = x.a;
+    if (s[5] === '800' || s[5] === 'mid') assert.ok(r.kck > r.end && r.spd > r.end, x.last);
+    if (s[5] === 'road') assert.ok(r.end > r.spd && r.end > r.kck, x.last);
+    if (s[5] === 'xc') assert.ok(r.hil > r.spd && r.mud > r.kck, x.last);
+    if (s[5] === 'steeple') assert.ok(x.hrd >= 80, x.last);
+  }
+  // in senior fields, for their own national team or club, in events they run
+  let seen = 0;
+  const kinds = new Set();
+  for (const [divKey, event, clubs] of [['proM', null, false], ['proW', null, false], ['proM', 1500, false], ['proW', 800, false], ['proM', 3001, false], ['proW', 10000, false], ['proM', null, true], ['proW', 5000, true]]) {
+    for (let seed = 1; seed <= 6; seed++) {
+      const f = makeField(new RNG(seed), { divKey, nTeams: clubs ? 8 : 14, event, clubs });
+      const g = makeField(new RNG(seed), { divKey, nTeams: clubs ? 8 : 14, event, clubs });
+      assert.deepEqual(f.entrants.map((e) => full(e.ath)), g.entrants.map((e) => full(e.ath)), 'the same field from the same seed');
+      assert.equal(dupes(f.entrants.map((e) => full(e.ath))), 0);
+      const byTeam = {};
+      for (const e of f.entrants.filter((x) => x.ath.star)) {
+        seen++; kinds.add(e.ath.star);
+        byTeam[e.teamId] = (byTeam[e.teamId] || 0) + 1;
+        assert.ok(e.teamId === 'n' + e.ath.nation || e.teamId === ST.starClub(e.ath.first, e.ath.last), `${full(e.ath)} for ${e.teamId}`);
+        assert.ok(ST.starFits(e.ath.star, event), `${full(e.ath)} (${e.ath.star}) in ${event ?? 'xc'}`);
+        assert.equal(e.ath.sex, divKey === 'proW' ? 'F' : 'M');
+      }
+      for (const n of Object.values(byTeam)) assert.ok(n <= 2, 'two at most from a team');
+    }
+  }
+  assert.ok(seen >= 150, `${seen} stars seen`);
+  assert.ok(kinds.size >= 5, [...kinds].join(','));
+  // not in high school or college fields, nor in relays
+  for (const divKey of ['hsB', 'hsG', 'colM', 'colW']) assert.ok(!makeField(new RNG(3), { divKey, nTeams: 30 }).entrants.some((e) => e.ath.star), divKey);
+  assert.ok(!makeField(new RNG(3), { divKey: 'proM', nTeams: 14, stars: false }).entrants.some((e) => e.ath.star));
+  // a field with a real runner in it already doesn't bring them again
+  const kip = ST.makeStar(STARS.find((s) => s[1] === 'Kiplimo'));
+  for (let seed = 1; seed <= 10; seed++) {
+    const f = makeField(new RNG(seed), { divKey: 'proM', nTeams: 14, include: [{ team: { id: 'nUGA', name: 'Uganda', short: 'UGA', colors: ['#000', '#fff'] }, athletes: [kip] }] });
+    assert.equal(f.entrants.filter((e) => full(e.ath) === 'Jacob Kiplimo').length, 1);
+  }
+});
+
+test('names: a college coach keeps the name a save first showed', () => {
+  // a new career saves every programme's coach
+  const c = K.newCareer({ first: 'Test', last: 'Runner', sex: 'F', region: 'West', school: HS_TEAMS.West[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: 7 });
+  assert.equal(Object.keys(c.coaches).length, PROGRAMS.length);
+  for (const p of PROGRAMS) assert.equal(coachOf(c, p), p.coach);
+  const again = K.migrateCareer(JSON.parse(JSON.stringify(c)));
+  for (const p of PROGRAMS) assert.equal(coachOf(again, p), p.coach);
+  // a save from before coaches were saved gets the names the game showed it then
+  const old = JSON.parse(JSON.stringify(c));
+  delete old.coaches;
+  const back = K.migrateCareer(old);
+  assert.equal(coachOf(back, programById('cORE')), 'Ivy Dunn');
+  assert.equal(coachOf(back, programById('cBYU')), 'Aiden Flores');
+  assert.equal(coachOf(back, programById('cHARV')), 'Logan Nguyen');
+  assert.equal(coachOf(back, programById('cNAU')), 'Naomi Iverson');
+  assert.equal(coachOf(back, programById('cUTSA')), 'Hazel Callahan');
+  for (const p of PROGRAMS) assert.ok(/^\S+ \S/.test(back.coaches[p.id]), p.id);
+  // and keeps them from then on
+  const later = K.migrateCareer(JSON.parse(JSON.stringify(back)));
+  assert.deepEqual(later.coaches, back.coaches);
 });

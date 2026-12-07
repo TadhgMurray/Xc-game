@@ -13,7 +13,7 @@ import * as T from '../game/track.js';
 import * as I from '../game/indoor.js';
 import { isRelayKey, relayLine } from '../game/careerRelay.js';
 import { evShort } from '../data/events.js';
-import { programById, conferenceOf, PHILOSOPHY, CULTURE, trainingMods, scholLabel } from '../game/programs.js';
+import { programById, conferenceOf, PHILOSOPHY, CULTURE, trainingMods, scholLabel, coachOf } from '../game/programs.js';
 import { recruitingBoard, offseasonScreen, inboxHtml } from './recruiting.js';
 import { runRace } from './raceScreen.js';
 import { forecastShort, forecastLines } from '../sim/weather.js';
@@ -434,7 +434,7 @@ function programPanel(c, p) {
   const show = rows.slice(0, 10);
   if (!show.some((x) => x.me)) show.push(rows.find((x) => x.me));
   return `<div class="panel"><div class="fc-h"><h3>${esc(p.name)}</h3><span class="tag">${ordinal(K.pollRank(c))} nationally</span></div>
-    <p class="pmeta">Coach ${esc(p.coach)}, <b>${esc(ph.label)}</b>, ${esc(cu.label)} team, ${esc(scholLabel(c.schol))}${c.transfers ? `, transfer` : ''}</p>
+    <p class="pmeta">Coach ${esc(coachOf(c, p))}, <b>${esc(ph.label)}</b>, ${esc(cu.label)} team, ${esc(scholLabel(c.schol))}${c.transfers ? `, transfer` : ''}</p>
     <p class="muted" style="font-size:14px;margin:4px 0 10px">${esc(ph.detail)}</p>
     ${T.inTrack(c) ? '<p class="muted" style="font-size:14px;margin:0">The depth chart below is for cross country.</p>' : ''}
     <span class="label">Depth chart (ratings and current form)</span>
@@ -638,7 +638,7 @@ function seasonLine(c) {
 
 function signingDay(app, c) {
   R.signingDay(c); K.saveCareer(c); // late offers (once); older saves reach signing day without them
-  recruitingBoard(app, c, { signing: true, onSign: () => { const p = K.program(c); hub(app, c, { title: `Signed with ${c.team.name}`, lines: [{ t: `You join ${c.team.name} (${scholLabel(c.schol).toLowerCase()}).`, k: 'good' }, { t: `Coach ${p.coach} trains ${PHILOSOPHY[p.phil].label.toLowerCase()}. ${PHILOSOPHY[p.phil].detail}` }, { t: `You start at #${K.mySpot(c) ?? '—'} on the depth chart. The top seven race the big meets.` }] }); } });
+  recruitingBoard(app, c, { signing: true, onSign: () => { const p = K.program(c); hub(app, c, { title: `Signed with ${c.team.name}`, lines: [{ t: `You join ${c.team.name} (${scholLabel(c.schol).toLowerCase()}).`, k: 'good' }, { t: `Coach ${coachOf(c, p)} trains ${PHILOSOPHY[p.phil].label.toLowerCase()}. ${PHILOSOPHY[p.phil].detail}` }, { t: `You start at #${K.mySpot(c) ?? '—'} on the depth chart. The top seven race the big meets.` }] }); } });
 }
 function offseason(app, c) { offseasonScreen(app, c, { onDone: (flash) => hub(app, c, flash) }); }
 

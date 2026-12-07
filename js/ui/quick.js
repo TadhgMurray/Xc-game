@@ -208,7 +208,7 @@ export function quickRace(app, preset = {}) {
 // speed, a steepler's hurdling), so the 800 is not won by a 10,000 m runner.
 function trackField(rng, ev, tier, opts) {
   const need = opts.nTeams, include = opts.include || [];
-  const f = makeField(rng, { ...opts, nTeams: Math.ceil(need * 1.5), include: [], avoid: include.flatMap((x) => x.athletes) });
+  const f = makeField(rng, { ...opts, nTeams: Math.ceil(need * 1.5), include: [], avoid: include.flatMap((x) => x.athletes), event: ev });
   const picked = f.entrants.map((e) => ({ e, k: eventFit(e.ath, ev) + rng.normal(0, 1.5) })).sort((a, b) => b.k - a.k).slice(0, need).map((x) => x.e);
   for (const e of picked) specialize(e.ath, ev, rng, tier);
   const teams = {}, entrants = [];

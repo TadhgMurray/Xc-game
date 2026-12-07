@@ -7,7 +7,7 @@ import { courseById, eventName } from '../data/courses.js';
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
 import { bestResult } from '../game/bests.js';
-import { programById, programRoster, projectedSpot, scholLabel, PHILOSOPHY, CULTURE, conferenceOf, distanceFromHome, prestigeOf } from '../game/programs.js';
+import { programById, programRoster, projectedSpot, scholLabel, PHILOSOPHY, CULTURE, conferenceOf, distanceFromHome, prestigeOf, coachOf } from '../game/programs.js';
 
 const stars = (n, of = 5) => '★'.repeat(n) + '☆'.repeat(of - n);
 const SCHOL_TAG = { full: 'green', partial: '', none: 'red', need: '' };
@@ -32,7 +32,7 @@ function pcard(c, pid, { schol, walkOn = false, actions = '', spotOf = null, sea
   const facts = [
     ['Conference', esc(v.conf.name)],
     ['Programme', `${stars(clamp(Math.round((v.prestige - 55) / 8), 1, 5))}, ${ordinal(v.rank)} in the preseason poll`],
-    ['Coach', `${esc(p.coach)}, <b>${esc(v.phil.label)}</b><br><span class="muted">${esc(v.phil.sub)}</span>`],
+    ['Coach', `${esc(coachOf(c, p))}, <b>${esc(v.phil.label)}</b><br><span class="muted">${esc(v.phil.sub)}</span>`],
     ['Where', `${esc(p.region)} region, ${esc(v.dist.label)}, home course ${esc(v.home.name)}`],
     ['Roster', visited || spotOf != null ? `You'd be <b>#${spot} of ${v.of}</b>. ${spot <= 7 ? 'A varsity runner.' : 'Outside the top seven for now.'}` : `${esc(v.depth)}. <span class="muted">A visit tells you exactly.</span>`],
   ];
@@ -114,7 +114,7 @@ export function recruitingBoard(app, c, { signing = false, back, onSign } = {}) 
     }
     if (b.dataset.commit) {
       const p = programById(b.dataset.commit);
-      const m = app.modal(`<h3>Commit to ${esc(p.name)}?</h3><p>Other programmes will stop recruiting you. You can still back out before signing day, but ${esc(p.coach)} will pull the offer.</p><div class="btn-row"><button class="btn go" data-y="1">Commit</button><button class="btn" data-n="1">Not yet</button></div>`);
+      const m = app.modal(`<h3>Commit to ${esc(p.name)}?</h3><p>Other programmes will stop recruiting you. You can still back out before signing day, but ${esc(coachOf(c, p))} will pull the offer.</p><div class="btn-row"><button class="btn go" data-y="1">Commit</button><button class="btn" data-n="1">Not yet</button></div>`);
       m.onclick = (e2) => { const y = e2.target.closest('[data-y]'), n = e2.target.closest('[data-n]'); if (!y && !n && e2.target !== m) return; app.closeModal(); if (y) { R.commit(c, p.id); K.note(c, `You committed to ${p.name}.`, 'good'); K.saveCareer(c); } again(); };
       return;
     }
@@ -152,7 +152,7 @@ export function offseasonScreen(app, c, { onDone }) {
     : `
         <div class="choice2">
           <div class="choice"><span class="label">Stay</span><h3>${esc(p.name)}</h3>
-            <p>${esc(conferenceOf(p).name)}, Coach ${esc(p.coach)} (${esc(PHILOSOPHY[p.phil].label.toLowerCase())}), ${esc(scholLabel(c.schol))}</p>
+            <p>${esc(conferenceOf(p).name)}, Coach ${esc(coachOf(c, p))} (${esc(PHILOSOPHY[p.phil].label.toLowerCase())}), ${esc(scholLabel(c.schol))}</p>
             <p>You'd start the season around <b>#${spot}</b> on the depth chart, and the team is ${ordinal(K.pollRank(c))} in the preseason poll.</p>
             <button class="btn go" data-x="stay">Stay at ${esc(p.name)}</button></div>
           <div class="choice"><span class="label">Transfer portal</span><h3>See who wants you</h3>
@@ -170,7 +170,7 @@ export function offseasonScreen(app, c, { onDone }) {
       const from = c.team.name;
       K.transferTo(c, b.dataset.to);
       const q = K.program(c);
-      return onDone({ title: `Transferred to ${q.name}`, lines: [{ t: `From ${from} to ${q.name}: ${scholLabel(c.schol).toLowerCase()}.`, k: 'good' }, { t: `Coach ${q.coach} trains ${PHILOSOPHY[q.phil].label.toLowerCase()}: ${PHILOSOPHY[q.phil].detail}` }, { t: `New home course: ${courseById(q.home).name}. ${distanceFromHome(c.region, q).label}.` }] });
+      return onDone({ title: `Transferred to ${q.name}`, lines: [{ t: `From ${from} to ${q.name}: ${scholLabel(c.schol).toLowerCase()}.`, k: 'good' }, { t: `Coach ${coachOf(c, q)} trains ${PHILOSOPHY[q.phil].label.toLowerCase()}: ${PHILOSOPHY[q.phil].detail}` }, { t: `New home course: ${courseById(q.home).name}. ${distanceFromHome(c.region, q).label}.` }] });
     }
   };
 }
