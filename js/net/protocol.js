@@ -34,12 +34,31 @@ export const STRENGTH_KEYS = ['allround', 'kicker', 'grinder', 'climber', 'mudde
 export const okProf = (s) => typeof s === 'string' && /^[a-z0-9_:-]{2,64}$/i.test(s);
 export function cleanPlayer(p, kits) {
   if (!p || typeof p !== 'object' || !okPid(p.pid)) return null;
-  return { pid: p.pid, name: cleanName(p.name), kit: oneOf(p.kit, kits, kits[0]), level: oneOf(p.level, LEVEL_KEYS, 'star'), str: oneOf(p.str, STRENGTH_KEYS, 'allround'), ready: !!p.ready, host: !!p.host, ...(okProf(p.prof) ? { prof: p.prof } : {}) };
+  return { pid: p.pid, name: cleanName(p.name), kit: oneOf(p.kit, kits, kits[0]), level: oneOf(p.level, LEVEL_KEYS, 'star'), str: oneOf(p.str, STRENGTH_KEYS, 'allround'), ready: !!p.ready, host: !!p.host, ...(okProf(p.prof) ? { prof: p.prof } : {}), ...(typeof p.ping === 'number' && isFinite(p.ping) ? { ping: int(p.ping, -1, 9999) } : {}) };
 }
+// the fields that say who a player is and how they race (not how their connection is)
+export const samePlayer = (a, b) => !!a && !!b && ['name', 'kit', 'level', 'str', 'ready', 'prof'].every((k) => a[k] === b[k]);
 
-// --- the race the host sets up --------------------------------------------------------
+// --- lobby chat: one line, short, no markup (still escaped wherever it is shown) ---------
+export const CHAT_LEN = 80;
+export function cleanChat(s) { return String(s ?? '').replace(/<[^<>]{0,40}>/g, '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, CHAT_LEN); }
+function cleanChatLog(a) {
+  if (!Array.isArray(a)) return [];
+  const out = [];
+  for (const c of a.slice(-CHAT_KEEP)) {
+    if (!c || typeof c !== 'object' || !Number.isInteger(c.i) || !okPid(c.p)) continue;
+    const t = cleanChat(c.t); if (!t) continue;
+    out.push({ i: int(c.i, 0, 1e9), p: c.p, nm: cleanName(c.nm), t, si: int(c.si, 0, 1e9) });
+  }
+  return out;
+}
+export const CHAT_KEEP = 12;
+
+// --- the race the host sets up
+// the fields: a dual meet, an invitational, a championship, or only the people in the lobby --------------------------------------------------------
 // `ok` says which courses, divisions and events exist (from the game data), so this file
 // stays free of it: { course(id), track(id), div(key), event(tier, course, D), field(key) }
+export const FIELD_KEYS = ['dual', 'inv', 'champ', 'people'];
 export function cleanSetup(s, ok) {
   if (!s || typeof s !== 'object') return null;
   const kind = s.kind === 'track' ? 'track' : 'xc';
@@ -48,7 +67,7 @@ export function cleanSetup(s, ok) {
   if (!ok.div(s.div)) return null;
   const ev = kind === 'track' ? int(s.ev, 0, 20000) : 0;
   if (kind === 'track' && !ok.event(s.div, place, ev)) return null;
-  return { kind, place, div: s.div, ev, field: oneOf(s.field, ['dual', 'inv', 'champ'], 'inv'), weather: s.weather === 'settled' ? 'settled' : 'live', seed: int(s.seed, 0, 2 ** 31 - 1, 1) };
+  return { kind, place, div: s.div, ev, field: oneOf(s.field, FIELD_KEYS, 'inv'), weather: s.weather === 'settled' ? 'settled' : 'live', seed: int(s.seed, 0, 2 ** 31 - 1, 1) };
 }
 
 // --- the lobby, as the host broadcasts it ---------------------------------------------
@@ -66,7 +85,10 @@ export function cleanLobby(m, kits, ok) {
     const fin = cleanFin(m.res.fin, 1000);
     if (fin) res = { rid, fin };
   }
-  return { ph, pl, setup, rid, res, ck: int(m.ck, 0, 1e9), code: typeof m.code === 'string' ? m.code.slice(0, 8) : '' };
+  // the rest came later, and an older host leaves them out: the lobby's name, whether it is
+  // listed, who the host has taken out, the chat, and the host it took over from
+  const out = Array.isArray(m.out) ? m.out.slice(0, 32).filter(okPid) : [];
+  return { ph, pl, setup, rid, res, ck: int(m.ck, 0, 1e9), code: typeof m.code === 'string' ? m.code.slice(0, 8) : '', name: cleanName(m.name, ''), pub: m.pub === true, out, chat: cleanChatLog(m.chat), ...(okPid(m.prev) ? { prev: m.prev } : {}) };
 }
 
 // finishers: [idx, time in ms, place, ...]

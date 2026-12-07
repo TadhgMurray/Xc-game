@@ -167,7 +167,7 @@ test('the session: join, ready, start, controls, a guest dropping out, the host 
   assert.equal(inputs.length, 1); assert.equal(inputs[0][0], 'guest1'); assert.ok(inputs[0][1].surge);
   // a guest goes quiet: after five seconds the host is told
   const gone = []; H.on('gone', (pid) => gone.push(pid));
-  now += 6000; H.tick();
+  for (let k = 0; k < 6; k++) { now += 1000; H.tick(); } // a second at a time, as its timer would
   assert.deepEqual(gone, ['guest1']);
   const back = []; H.on('back', (pid) => back.push(pid));
   G.sendInput(P.encodeInput(lobby.rid, {}));
@@ -187,7 +187,7 @@ test('the session: join, ready, start, controls, a guest dropping out, the host 
   let why2 = null; G2.on('hostGone', (w) => (why2 = w));
   H2.tick(); G2.tick();
   assert.equal(why2, null);
-  H2.chan.up = false; now += 8000; G2.tick();
+  H2.chan.up = false; for (let k = 0; k < 8; k++) { now += 1000; G2.tick(); }
   assert.equal(why2, 'quiet');
 });
 

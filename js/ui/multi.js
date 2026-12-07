@@ -28,7 +28,7 @@ function gaugeOf(race, P) {
 // the one thing worth saying to this player right now, shortest first
 function shortStatus(race, P, assist) {
   if (P.done) return `Finished ${ordinal(P.place)}, ${fmtTime(P.time)}`;
-  if (P.fall) return 'Down. Getting up';
+  if (P.fall) return 'Down, getting back up';
   if (P.bonk) return 'Blown up: ease off';
   if (assist !== 'none' && race.D - P.s < 25 && P.dipAt == null && race.runners.some((q) => q !== P && Math.abs(q.s - P.s) < 2.5)) return 'Close: dip at the line';
   if (assist === 'full' && race.kickFeasible(P) && race.legEnd(P) - P.s < 900 && !P.ctrl.surge) return 'Kick now';
@@ -239,19 +239,35 @@ export function localHooks(race, humans) {
 
 // --- online ----------------------------------------------------------------------------------
 const SNAP_MS = 100, INPUT_MS = 100, DELAY = 0.22; // guests show the race this far (wall seconds) behind the host
+// Waits on the race screen, each with a way out:
+// AUTO_GO_S: the host's start sheet goes to the line by itself after this long, so nobody waits
+//   on a host who has wandered off. START_SLOW_MS / START_GIVEUP_MS: a guest who has had no word
+//   of the race this long is told so, and then the race is called off for them.
+// LAG_MS / LAG_GIVEUP_MS: a guest whose race has stopped arriving (the host is still there,
+//   or the lobby would have said) sees a note, and in the end the race is called off for them.
+// BG_MS: a host's race keeps going on a timer when the browser stops drawing frames (a tab in
+//   the background), so the guests' race never stops because the host switched tabs.
+export const AUTO_GO_S = 30, START_SLOW_MS = 45000, START_GIVEUP_MS = 120000, LAG_MS = 4000, LAG_GIVEUP_MS = 60000, BG_MS = 250;
+// a repeating timer that never keeps a test (node) running on its own
+const every = (fn, ms) => { const h = setInterval(fn, ms); h?.unref?.(); return h; };
 
-export function netHooks(race, session, { host, onLeave }) {
+// onLobby: where "Back to the lobby" goes when the race is called off and the lobby carries
+// on (the next player took it over). Without it, the only way on is onLeave.
+export function netHooks(race, session, { host, onLeave, onLobby = null }) {
   const me = race.humans.find((r) => r.pid === session.pid) || null;
   const rid = session.lobby.rid;
   let api = null, acc = 0, q = 0, fast = false;
-  const offs = [];
+  const offs = [], timers = [];
   if (me) race.localId = me.ath.id; // before runRace reads race.player
+  const leave = () => { api.cleanup(); onLeave?.(); };
   const H = {
     attach(a) {
       api = a;
       a.root.classList.add('mp-net', host ? 'mp-host' : 'mp-guest');
       a.setSpeed(2, false);
       host ? attachHost() : attachGuest();
+      // the race doesn't pause online: the button opens the sheet with Leave on it
+      const pb = a.root.querySelector?.('#h-pause'); if (pb) { pb.textContent = 'Leave'; pb.title = 'Leave the race (Esc)'; }
     },
     onKey(e) { return /^Digit[1-6]$/.test(e.code); }, // one speed for everyone
     keysHtml() {
@@ -270,10 +286,15 @@ export function netHooks(race, session, { host, onLeave }) {
       ov.onclick = (e) => {
         const o = e.target.closest('[data-o]')?.dataset.o;
         if (o === 'back') api.closeOverlay();
-        if (o === 'leave') { api.cleanup(); onLeave?.(); }
+        if (o === 'leave') leave();
       };
     },
-    cleanup() { for (const f of offs) f(); offs.length = 0; api?.root.classList.remove('mp-net', 'mp-host', 'mp-guest'); },
+    cleanup() {
+      for (const f of offs) f(); offs.length = 0;
+      for (const t of timers) clearInterval(t); timers.length = 0;
+      api?.root.querySelector?.('.mp-lag')?.remove();
+      api?.root.classList.remove('mp-net', 'mp-host', 'mp-guest');
+    },
   };
 
   // -- the host: run the race, send it out, take the guests' controls
@@ -287,7 +308,26 @@ export function netHooks(race, session, { host, onLeave }) {
       race.log(`${nameOf(r)} has dropped out. Auto-pace runs for them now.`, 'net', r);
     }));
     offs.push(session.on('back', (pid) => { const r = byPid.get(pid); if (r && !r.done) race.log(`${nameOf(r)} is back.`, 'net', r); }));
-    H.frame = (dt) => {
+    let rafAt = performance.now(), bgAt = rafAt, goLeft = AUTO_GO_S;
+    H.frame = (dt) => { rafAt = performance.now(); send(dt); };
+    // the browser has stopped drawing frames (the tab is in the background): run the race here
+    timers.push(every(() => {
+      const now = performance.now(), from = Math.max(bgAt, rafAt); bgAt = now;
+      const st = api.state;
+      if (now - rafAt < 400 || st.ended) return;
+      const wall = Math.min(2, (now - from) / 1000);
+      if (!st.paused && !race.done) { const simDt = wall * st.speed, n = Math.max(1, Math.ceil(simDt / 0.1)); for (let i = 0; i < n && !race.done; i++) race.step(simDt / n); }
+      send(wall);
+      if (race.done) api.end();
+    }, BG_MS));
+    // the start sheet goes to the line by itself, so the guests never wait on it for long
+    timers.push(every(() => {
+      const b = $('.overlay [data-o=go]', api.root);
+      if (!b) { goLeft = -1; return; }
+      if (goLeft < 0) return;
+      if (--goLeft <= 0) { goLeft = -1; b.click(); } else b.textContent = `To the line (${goLeft})`;
+    }, 1000));
+    function send(dt) {
       acc += dt * 1000;
       // when every player is home, the rest of the field comes in faster
       if (!fast && race.humans.every((r) => r.done) && !race.done) fast = true;
@@ -299,7 +339,8 @@ export function netHooks(race, session, { host, onLeave }) {
       const fin = q % 5 === 0 ? finOf(race) : finOf({ finishers: race.finishers.filter((r) => r.time > race.t - 4) });
       const st = api.state;
       session.sendSnap(encodeSnap(race, { rid, q, cd: st.countdown || 0, sp: st.paused || st.countdown ? 0 : st.speed, fin, ev: evs }));
-    };
+      if (q % 10 === 0) { const pb = $('#h-pause', api.root); if (pb && pb.textContent !== 'Leave') pb.textContent = 'Leave'; } // the countdown sets it back
+    }
     H.canFinish = () => {
       const left = race.humans.filter((r) => !r.done).length;
       if (left) api.app.toast(left === 1 ? 'One player is still running.' : `${left} players are still running.`);
@@ -318,12 +359,13 @@ export function netHooks(race, session, { host, onLeave }) {
   function attachGuest() {
     const n = race.runners.length, buf = [], fin = new Map();
     let lastQ = -1, playT = null, started = false, inAcc = 0, inQuiet = 0, inRepeat = 0, lastInput = '', applied = null, effortSet = false, dipSends = 0, lastSeq = 0, passK = new Int32Array(n).fill(-1), gone = false;
-    const st = api.state;
+    const st = api.state, t0 = performance.now();
+    let snapAt = 0;
     st.paused = true;
     offs.push(session.on('snap', (m) => {
       const s = decodeSnap(m, n);
       if (!s || s.rid !== rid || s.q <= lastQ) return;
-      lastQ = s.q; s.at = performance.now();
+      lastQ = s.q; s.at = snapAt = performance.now();
       buf.push(s); if (buf.length > 40) buf.shift();
       if (s.f) for (let i = 0; i < s.f.length; i += 3) fin.set(s.f[i], { time: s.f[i + 1] / 1000, place: s.f[i + 2] });
       for (const e of s.ev) if (e.seq > lastSeq) { lastSeq = e.seq; race.events.push({ t: e.t, text: e.text, type: e.type, who: e.who, net: true }); if (race.events.length > 200) race.events.shift(); }
@@ -331,10 +373,42 @@ export function netHooks(race, session, { host, onLeave }) {
     }));
     // the result: every time and place, once the host has it
     offs.push(session.on('lobby', (L) => {
-      if (L.rid !== rid || L.ph === 'race' || race.done) return;
-      if (L.res) { for (let i = 0; i < L.res.fin.length; i += 3) fin.set(L.res.fin[i], { time: L.res.fin[i + 1] / 1000, place: L.res.fin[i + 2] }); finishAll(); }
+      if (race.done || gone || (L.rid === rid && L.ph === 'race')) return;
+      if (L.rid === rid && L.res) { for (let i = 0; i < L.res.fin.length; i += 3) fin.set(L.res.fin[i], { time: L.res.fin[i + 1] / 1000, place: L.res.fin[i + 2] }); finishAll(); }
+      // the lobby has moved on without this race's results (they were lost, or the race was
+      // called off): it's over here too
+      if (!race.done && (L.rid !== rid || !L.res)) called('The race is over', 'The host\'s game has moved on from this race. Here\'s how it stood.', true);
     }));
-    offs.push(session.on('hostGone', () => hostLeft()));
+    offs.push(session.on('hostGone', (why) => (why === 'offline' ? called('Connection lost', started ? 'The connection to the race didn\'t come back, so it\'s over here. Here\'s how it stood.' : 'The connection to the race didn\'t come back.', false) : hostLeft(false))));
+    offs.push(session.on('handoff', () => hostLeft(true)));
+    // waits: the start, and a race that has stopped arriving
+    timers.push(every(() => {
+      if (gone || race.done || st.ended) return;
+      const now = performance.now();
+      if (!started) {
+        const w = $('#mp-wait-t', api.root);
+        if (now - t0 > START_GIVEUP_MS) called('No start', 'The race never got going, so it\'s off.', true);
+        else if (w && now - t0 > START_SLOW_MS) w.textContent = 'The host hasn\'t started yet. You can wait, or leave.';
+        return;
+      }
+      const quiet = now - snapAt;
+      if (quiet > LAG_GIVEUP_MS) { called('The race stopped', 'Nothing has come from the host\'s race for a minute, so it\'s over here. Here\'s how it stood.', true); return; }
+      let lag = $('.mp-lag', api.root);
+      if (quiet > LAG_MS) {
+        if (!lag) { lag = document.createElement('div'); lag.className = 'mp-lag'; lag.innerHTML = '<span></span><button class="cbtn" data-lag="leave">Leave</button>'; api.root.appendChild(lag); lag.onclick = (e) => { if (e.target.closest('[data-lag]')) leave(); }; }
+        lag.firstChild.textContent = `Waiting for the host's race: nothing for ${Math.round(quiet / 1000)} s.`;
+      } else lag?.remove();
+    }, 1000));
+    // a tab put away lets go of surge and steering, so the runner isn't left holding them
+    const onVis = () => {
+      if (!document.hidden || !me || me.done) return;
+      Object.assign(me.ctrl, { surge: false, steer: 0, dip: false });
+      const m = encodeInput(rid, { ...me.ctrl, effortSet }); session.sendInput(m); session.sendInput(m); lastInput = JSON.stringify(m);
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVis);
+      offs.push(() => document.removeEventListener('visibilitychange', onVis));
+    }
     H.onGo = () => {
       api.closeOverlay();
       if (!started) waiting();
@@ -421,22 +495,30 @@ export function netHooks(race, session, { host, onLeave }) {
       session.sendInput(m);
     }
     function waiting() {
-      if (started || $('.countdown', api.root)) return;
-      const ov = api.overlay('<div class="card done mp-wait"><h3>Ready</h3><p>Waiting for the host to start the race.</p></div>');
+      if (started || gone || $('.countdown', api.root)) return;
+      const ov = api.overlay('<div class="card done mp-wait"><h3>Ready</h3><p id="mp-wait-t">Waiting for the host to start the race.</p><div class="btn-row"><button class="btn ghost" data-o="leave">Leave</button></div></div>');
       ov.style.background = 'rgba(6,7,6,.25)';
+      ov.onclick = (e) => { if (e.target.closest('[data-o=leave]')) leave(); };
     }
-    function hostLeft() {
+    // the host has gone: the race is over, with the standings as they were. If the lobby
+    // carries on under the next player, the way on is back to it.
+    function hostLeft(lobbyOn) {
+      called('The host has left', started ? 'The race is over: there\'s nobody to run it. Here\'s how it stood.' : 'The race hadn\'t started.', lobbyOn);
+    }
+    function called(title, line, lobbyOn) {
       if (race.done || gone) return;
       gone = true;
-      const list = race.standings(), shown = list.slice(0, 8);
-      for (const r of race.humans) if (!shown.includes(r)) shown.push(r);
+      const list = race.standings(), shown = started ? list.slice(0, 8) : [];
+      if (started) for (const r of race.humans) if (!shown.includes(r)) shown.push(r);
       shown.sort((p, q) => list.indexOf(p) - list.indexOf(q));
       api.cleanup();
-      const ov = api.overlay(`<div class="card sheetc"><div class="st-head"><h3>The host has left</h3></div>
-        <div class="st-body"><div><p>The race is over: there's nobody to run it. Here's how it stood.</p>
-        <table class="startlist"><tbody>${shown.map((r) => `<tr class="${r.isPlayer ? 'me' : ''}"><td>${list.indexOf(r) + 1}</td><td>${esc(r.isPlayer ? nameOf(r) : shortName(r.ath))}</td><td class="tm">${esc(r.team?.short || '')}</td><td>${r.done ? fmtTime(r.time) : (race.course.country === 'USA' ? `${((race.D - r.s) / 1609.344).toFixed(2)} mi to go` : `${((race.D - r.s) / 1000).toFixed(2)} km to go`)}</td></tr>`).join('')}</tbody></table></div></div>
-        <div class="st-foot"><button class="btn go" data-o="out">Back to the menu</button></div></div>`);
-      ov.onclick = (e) => { if (e.target.closest('[data-o=out]')) onLeave?.(); };
+      const back = lobbyOn && onLobby;
+      const ov = api.overlay(`<div class="card sheetc"><div class="st-head"><h3>${esc(title)}</h3></div>
+        <div class="st-body"><div><p>${esc(line)}</p>
+        ${shown.length ? `<table class="startlist"><tbody>${shown.map((r) => `<tr class="${r.isPlayer ? 'me' : ''}"><td>${list.indexOf(r) + 1}</td><td>${esc(r.isPlayer ? nameOf(r) : shortName(r.ath))}</td><td class="tm">${esc(r.team?.short || '')}</td><td>${r.done ? fmtTime(r.time) : race.course.track ? `${Math.max(0, Math.round(race.D - r.s))} m to go` : (race.course.country === 'USA' ? `${((race.D - r.s) / 1609.344).toFixed(2)} mi to go` : `${((race.D - r.s) / 1000).toFixed(2)} km to go`)}</td></tr>`).join('')}</tbody></table>` : ''}</div></div>
+        <div class="st-foot">${back ? '<button class="btn go" data-o="lobby">Back to the lobby</button><button class="btn ghost" data-o="out">Leave</button>' : '<button class="btn go" data-o="out">Back to the menu</button>'}</div></div>`);
+      ov.style.background = '';
+      ov.onclick = (e) => { const o = e.target.closest('[data-o]')?.dataset.o; if (o === 'out') onLeave?.(); else if (o === 'lobby') onLobby(); };
     }
   }
   return H;

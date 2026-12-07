@@ -326,7 +326,7 @@ export class Race {
     this.kmPlaces = {};
     this.placeStamp = 0;
     this.gridStart();
-    this.log(introLine(this) || (course.track ? `${course.name}. ${this.div.label}, ${eventName(this.D)}, ${((q) => `${Math.floor(q)}${['', '¼', '½', '¾'][Math.round((q % 1) * 4) % 4]}`)(this.D / course.lap)} laps. ${n} starters.` : `${course.name}. ${this.div.label}, ${xcDist(this.D)}. ${n} starters.`), 'info');
+    this.log(introLine(this) || (course.track ? `${course.name}. ${this.div.label}, ${eventName(this.D)}, ${((q) => `${Math.floor(q)}${['', '¼', '½', '¾'][Math.round((q % 1) * 4) % 4]}`)(this.D / course.lap)} laps. ${n} starter${n === 1 ? '' : 's'}.` : `${course.name}. ${this.div.label}, ${xcDist(this.D)}. ${n} starter${n === 1 ? '' : 's'}.`), 'info');
   }
 
   makeRunner(e, i) {
@@ -800,7 +800,7 @@ export class Race {
 
   onFinish(r) {
     if (r.place === 1) this.log(`${shortName(r.ath)} wins in ${fmtTime(r.time)}.`, 'win', r);
-    const ahead = this.finishers.find((f) => f.place === r.place - 1);
+    const ahead = this.finishers.find((f) => f.place && f.place === r.place - 1); // not one placed later in this same step
     if (ahead && r.time - ahead.time < 0.1 && (r.place <= 3 || r.isPlayer || ahead.isPlayer)) {
       r.photo = ahead.photo = true;
       this.log(`Photo for ${ordinal(ahead.place)}. ${shortName(ahead.ath)} by ${Math.max(0.01, r.time - ahead.time).toFixed(2)} over ${shortName(r.ath)}.`, 'split', ahead);

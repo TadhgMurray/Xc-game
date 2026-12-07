@@ -17,6 +17,10 @@
 // Relay to client:
 //   { t: 'joined', id, room }  { t: 'error', why }  { t: 'msg', topic, data, from }
 //   { t: 'peers', peers: [{ id, data }] }
+//
+// A room whose name ends in '-open' is a directory (the game's list of open races): it takes
+// up to `maxDir` connections instead of `maxRoom`, and its presence list goes out at most once
+// a second, however often it changes.
 
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -25,7 +29,7 @@ import { accountApi } from './accounts.mjs';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
-export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxMsg = 64 * 1024, origins = null, data = null, authPerMin = 10, trustProxy = false, log = () => {} } = {}) {
+export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir = 500, dirEveryMs = 1000, maxMsg = 64 * 1024, origins = null, data = null, authPerMin = 10, trustProxy = false, log = () => {} } = {}) {
   const rooms = new Map(); // room -> Set of clients
   const all = new Set(); // every open connection
   let nextId = 1;
@@ -110,10 +114,11 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxMsg
       const room = typeof m.room === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(m.room) ? m.room : null;
       if (!room) return send(c, { t: 'error', why: 'bad room' });
       const set = rooms.get(room) || new Set();
-      if (set.size >= maxRoom && !set.has(c)) return send(c, { t: 'error', why: 'full' });
+      if (set.size >= (isDir(room) ? maxDir : maxRoom) && !set.has(c)) return send(c, { t: 'error', why: 'full' });
       leave(c);
       set.add(c); rooms.set(room, set); c.room = room;
       send(c, { t: 'joined', id: c.id, room });
+      if (isDir(room)) send(c, { t: 'peers', peers: listOf(room, set) }); // a newcomer to the list sees it at once
       peers(room);
       log('join', c.id, room, set.size);
     } else if (m.t === 'msg' && c.room && typeof m.topic === 'string' && m.topic.length <= 40) {
@@ -125,10 +130,22 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxMsg
       peers(c.room);
     } else if (m.t === 'leave') leave(c);
   }
+  const isDir = (room) => room.endsWith('-open');
+  const dirDue = new Map(); // directory room -> timer for its next presence list
   function peers(room) {
+    if (isDir(room)) {
+      if (dirDue.has(room)) return;
+      dirDue.set(room, setTimeout(() => { dirDue.delete(room); peersNow(room); }, dirEveryMs));
+      return;
+    }
+    peersNow(room);
+  }
+  // a directory lists only those who have said something (hosts), not everyone looking
+  const listOf = (room, set) => [...set].filter((o) => !isDir(room) || o.presence != null).map((o) => ({ id: o.id, data: o.presence }));
+  function peersNow(room) {
     const set = rooms.get(room); if (!set) return;
-    const list = [...set].map((o) => ({ id: o.id, data: o.presence }));
-    for (const o of set) send(o, { t: 'peers', peers: list });
+    const out = frame(1, Buffer.from(JSON.stringify({ t: 'peers', peers: listOf(room, set) })));
+    for (const o of set) if (!o.dead && !o.socket.destroyed) o.socket.write(out);
   }
   function leave(c) {
     if (!c.room) return;
@@ -148,9 +165,10 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxMsg
       sendRaw(c, 9, Buffer.alloc(0));
     }
   }, 30000);
-  server.on('close', () => clearInterval(ping));
+  const stopAll = () => { clearInterval(ping); for (const t of dirDue.values()) clearTimeout(t); dirDue.clear(); };
+  server.on('close', stopAll);
 
-  return new Promise((resolve) => server.listen(port, host, () => resolve({ server, port: server.address().port, rooms, close: () => new Promise((r) => { clearInterval(ping); for (const s of all) s.destroy(); server.close(() => r()); }) })));
+  return new Promise((resolve) => server.listen(port, host, () => resolve({ server, port: server.address().port, rooms, close: () => new Promise((r) => { stopAll(); for (const s of all) s.destroy(); server.close(() => r()); }) })));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

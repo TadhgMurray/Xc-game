@@ -16,6 +16,9 @@ import { gamepads } from './multi.js';
 import { loadProfiles, activeProfile, profileByName, publicId } from '../game/profiles.js';
 
 export const eventsFor = (tier, c) => (c?.indoor ? INDOOR_QUICK[tier] : TRACK_EVENTS[tier]);
+// the online race's extra field choice: the people in the lobby and nobody else
+export const PEOPLE_FIELD = { k: 'people', label: 'Only people' };
+export const onlineFields = (tier, trk, c) => [...fieldsFor(tier, trk, c), PEOPLE_FIELD];
 export const CHECKS = gameChecks({ courseById, DIVISIONS, eventsFor });
 
 // a fair runner for the level: ratings set, not rolled, then the chosen strength (as quick.js)
@@ -37,7 +40,9 @@ export function buildMpRace(setup, humans) {
   const rng = new RNG(setup.seed);
   const div = DIVISIONS[setup.div], tier = div.tier, trk = setup.kind === 'track';
   const course = courseById(setup.place);
-  const fields = fieldsFor(tier, trk, course), f = fields.find((x) => x.k === setup.field) || fields[1];
+  // "Only people": no computer runners at all, at the level of an invitational
+  const people = setup.field === 'people';
+  const fields = fieldsFor(tier, trk, course), f = (!people && fields.find((x) => x.k === setup.field)) || fields[1];
   const D = trk ? setup.ev : raceDistance(course, setup.div);
   const base = BASE_LEVEL[tier], bump = f.lvl || 0;
   const byKit = new Map();
@@ -52,14 +57,14 @@ export function buildMpRace(setup, humans) {
   // (six for the pros) with runners near the players' level
   const include = [];
   for (const [kit, aths] of byKit) {
-    const per = trk ? aths.length : Math.max(aths.length, tier === 'pro' ? 6 : 7), mates = [];
+    const per = trk || people ? aths.length : Math.max(aths.length, tier === 'pro' ? 6 : 7), mates = [];
     for (let k = 0; k < per - aths.length; k++) mates.push(makeAthlete(rng, { sex: div.sex, level: base + bump + 1 - k * 1.5, nation: tier === 'pro' ? 'USA' : null }));
     include.push({ team: kitTeam(kit, tier), athletes: [...aths, ...mates] });
   }
-  const field = trk ? trackField(rng, D, tier, { divKey: setup.div, nTeams: Math.max(0, trackN(f, D, course) - humans.length), perTeam: 1, level: base + bump, include })
-    : makeField(rng, { divKey: setup.div, nTeams: Math.max(1, f.n - include.length), level: base + bump, include });
+  const field = trk ? trackField(rng, D, tier, { divKey: setup.div, nTeams: people ? 0 : Math.max(0, trackN(f, D, course) - humans.length), perTeam: 1, level: base + bump, include })
+    : makeField(rng, { divKey: setup.div, nTeams: people ? 0 : Math.max(1, f.n - include.length), level: base + bump, include });
   field.entrants.forEach((e, i) => { if (!/^h\d+$/.test(e.ath.id)) e.ath.id = 'n' + i; });
-  const race = new Race({ course, divKey: setup.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds: humans.map((_, i) => 'h' + i), scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, seed: setup.seed, ...(setup.weather === 'settled' ? { weather: false } : {}) });
+  const race = new Race({ course, divKey: setup.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds: humans.map((_, i) => 'h' + i), scoring: scoringFor(tier), meetName: people ? course.name : `${course.name} ${f.label}`, raceDay: true, seed: setup.seed, ...(setup.weather === 'settled' ? { weather: false } : {}) });
   for (const r of race.runners) if (r.isPlayer) { const h = humans[+r.ath.id.slice(1)]; r.tag = tagColor(h.kit); r.pid = h.pid; r.pname = h.name; if (h.prof) r.prof = h.prof; }
   race.multi = true;
   return race;
@@ -85,14 +90,14 @@ export function playersBlock(st, trk) {
   const n = st.players || 1, max = Math.max(n, maxLocal()), how = touchDevice() ? HOW_TOUCH : HOW;
   const strs = Object.entries(STRENGTHS).filter(([, t]) => trk || !t.track);
   return `<div><span class="label">Players</span><div class="seg" data-k="players">${[1, 2, 3, 4].map((k) => `<button data-v="${k}" class="${n === k ? 'on' : ''}" ${k > max ? 'disabled title="Plug in a controller and press a button on it"' : ''}>${k}</button>`).join('')}</div>
-    <div class="muted" style="font-size:14px;margin-top:6px">${n === 1 ? (max < 3 ? 'Two can share a keyboard. Three or four need a controller each: plug one in and press a button.' : 'Two can share a keyboard; players 3 and 4 use controllers.') : touchDevice() ? 'Two on one screen works with the phone held sideways.' : 'Same screen. The camera follows whoever of you is in front.'}</div></div>
+    <div class="muted" style="font-size:14px;margin-top:6px">${n === 1 ? (max < 3 ? 'Two can share a keyboard. Three or four need a controller each: plug one in and press a button.' : 'Two can share a keyboard; players 3 and 4 use controllers.') : touchDevice() ? 'Two on one screen works with the phone held sideways.' : 'You share the screen, and the camera follows whoever of you is in front.'}</div></div>
     ${n > 1 ? `<div class="mp-rows">${st.mp.slice(0, n).map((p, i) => `<div class="mp-row" data-pi="${i}">
       <div class="mp-who"><b style="background:${tagColor(p.kit)}">P${i + 1}</b><small>${esc(how[i])}</small></div>
       ${i ? `<input type="text" class="mp-name" data-pi="${i}" value="${esc(p.name)}" maxlength="24" autocomplete="off" aria-label="Player ${i + 1} name">` : `<span class="mp-name">${esc(st.name)}</span>`}
       <div class="kits" data-pk="kit" data-pi="${i}">${KITS.map((k) => `<button class="kit ${p.kit === k.k ? 'on' : ''}" data-v="${k.k}" title="${k.label}" aria-label="${k.label} kit" style="--k1:${k.colors[0]};--k2:${k.colors[1]}"></button>`).join('')}</div>
       ${i ? `<div class="seg small" data-pk="level" data-pi="${i}">${LEVELS.map((l) => `<button data-v="${l.k}" class="${p.level === l.k ? 'on' : ''}">${l.label}</button>`).join('')}</div>
       <div class="chips small" data-pk="str" data-pi="${i}">${strs.map(([k, t]) => `<button class="chip ${p.str === k ? 'on' : ''}" data-v="${k}" title="${esc(t.sub)}">${t.label}</button>`).join('')}</div>` : ''}
-    </div>`).join('')}<div class="muted" style="font-size:14px">Same kit, same team.</div></div>` : ''}`;
+    </div>`).join('')}<div class="muted" style="font-size:14px">Runners in the same kit race as one team.</div></div>` : ''}`;
 }
 // read the typed names back before a re-render
 export function readNames(st, root) { for (const inp of $$('.mp-name[data-pi]', root)) st.mp[+inp.dataset.pi].name = inp.value; }

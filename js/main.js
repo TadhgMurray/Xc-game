@@ -10,7 +10,7 @@ import { careerEntry, hasCareer } from './ui/career.js';
 import { managerEntry, hasDynasty } from './ui/manager.js';
 import { coachEntry, hasCoach } from './ui/coach.js';
 import { recordsPage } from './ui/records.js';
-import { multiEntry } from './ui/lobby.js';
+import { multiEntry, joinFromLink } from './ui/lobby.js';
 import { whoStrip, onWho, autoSync } from './ui/profile.js';
 import { sharedEntry } from './ui/mpCareer.js';
 import { hasShared } from './game/mpCareer.js';
@@ -198,6 +198,7 @@ try {
     // a team career invitation: ?team=CODE
     const team = new URLSearchParams(location.search).get('team');
     if (team) import('./ui/teamCareer.js').then((m) => m.teamInvite(app, team)).catch((e) => console.error(e));
+    joinFromLink(app); // an invite link: straight into that race
   };
   hot?.ready ? hot.ready(boot) : boot(hot?.data ?? {});
 } catch (e) { console.error(e); app.home(); }

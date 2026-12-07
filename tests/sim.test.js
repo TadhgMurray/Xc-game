@@ -164,6 +164,9 @@ await import('./names.test.js');
 await import('./words.test.js');
 // multiplayer: several people in one race, the wire format, the session, the relay server
 await import('./multi.test.js');
+// online lobbies: no hangs (hosts leaving, drops, lost and late messages), the lobby handed on,
+// public races and quick join, taking a player out, chat, connection dots, races of people only
+await import('./lobby.test.js');
 // player profiles: stats, PBs, head-to-heads, merging two devices, old saves attached and counted
 await import('./profiles.test.js');
 // shared careers: turns on one device, meets raced together, both careers record them

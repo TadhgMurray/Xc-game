@@ -25,7 +25,7 @@ export function raceReport(race, myTeam) {
   const W = res[0].r, second = res[1]?.r;
   const out = [], U = unit(race), trk = race.course.track;
   const margin = second ? second.time - W.time : 0;
-  const how = margin < 1 ? 'in a sprint' : margin < 15 ? `by ${margin.toFixed(1)} s` : `by ${Math.round(margin)} s`;
+  const how = !second ? 'running alone' : margin < 1 ? 'in a sprint' : margin < 15 ? `by ${margin.toFixed(1)} s` : `by ${Math.round(margin)} s`;
   const leads = race.events.filter((e) => e.type === 'lead');
   const lastLead = [...leads].reverse().find((e) => e.who === W.ath.id);
   const wireToWire = !leads.some((e) => e.who !== W.ath.id) && W.kmPlace.every((p) => p === 1);
@@ -57,6 +57,8 @@ export function raceReport(race, myTeam) {
     if (race.steeple && P.jumps) out.push(`The jumps cost you ${P.jumps.lost.toFixed(1)} s${P !== W && W.jumps ? `, ${shortName(W.ath)} ${W.jumps.lost.toFixed(1)}` : ''}.`);
   }
   const teams = race.teamScores();
+  // a small online field: kits too small to make a team
+  if (!teams.length && race.multi && !trk && race.runners.length > 1) out.push(`No team scores: a team needs ${race.scoring?.scorers || 5} finishers.`);
   if (teams.length >= 2) {
     const a = teams[0], b = teams[1], T = race.teams[a.teamId];
     out.push(`${T.name} won the team title, ${a.score} to ${race.teams[b.teamId].name}'s ${b.score}${b.score - a.score === 0 ? ` on the ${ordinal((race.scoring?.scorers || 5) + 1)}-runner tiebreak` : ''}${a.spread != null ? `, with a ${fmtTime(a.spread, 0)} spread` : ''}.`);
@@ -100,7 +102,7 @@ export function showResults(app, race, { mode, myTeam, focusId = null, onContinu
   const hero = P ? `
     <div class="res-hero">
       <div class="place">${P.place}<sup>${ordinal(P.place).replace(/\d+/, '')}</sup></div>
-      <div><div class="time">${fmtTime(P.time)}</div>${factsRow([[P.place === 1 ? 'Winner' : 'Behind the winner', P.place === 1 ? `by ${fmtTime(res[1] ? res[1].r.time - P.time : 0)}` : `+${fmtTime(P.time - W.time)} to ${shortName(W.ath)}`], ['Average', paceOf(P.time)], ...(myRt ? [['Rating', `${myRt.pts}, worth ${flatText(myRt)} on a flat track`]] : [])])}</div>
+      <div><div class="time">${fmtTime(P.time)}</div>${factsRow([[P.place === 1 ? 'Winner' : 'Behind the winner', P.place === 1 ? (res[1] ? `by ${fmtTime(res[1].r.time - P.time)}` : 'on your own') : `+${fmtTime(P.time - W.time)} to ${shortName(W.ath)}`], ['Average', paceOf(P.time)], ...(myRt ? [['Rating', `${myRt.pts}, worth ${flatText(myRt)} on a flat track`]] : [])])}</div>
       <div class="btn-row"><button class="btn go" id="res-go">${esc(continueLabel || 'Continue')}</button></div>
     </div>` : myTeam && teams.length ? (() => { const m = teams.find((x) => x.teamId === myTeam); return `
     <div class="res-hero">

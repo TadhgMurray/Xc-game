@@ -55,6 +55,7 @@ test('an online guest\'s first press of the dial is not undone by the next snaps
   const B = host.humans.find((r) => r.pid === 'pb');
   P.applyInput(host, B, inp);
   assert.ok(Math.abs(B.ctrl.effort - mine) < 0.002);
+  H.cleanup(); // as the race screen does: its timers stop
 });
 
 test('two games hosting the same live race: one of them hands over', () => {
