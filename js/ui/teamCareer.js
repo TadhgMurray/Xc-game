@@ -214,7 +214,7 @@ function newTeam(app) {
         <div class="mpc-row"><div class="mpc-who"><b>You</b><span>Your runner</span></div>${runnerForm(st.r)}</div>
         <p class="muted mpc-small">High school first, then college and the pros together. Friends join with the team's code or a link.</p>
         <div class="q-go"><button class="btn go" id="tc-go">Make the team</button><span class="muted" id="tc-err"></span></div>
-      </div>`, { back: () => teamEntry(app), tag: 'New team' });
+      </div>`, { back: () => teamEntry(app) });
     pg.onchange = (e) => { read(); if (e.target.id === 'tc-school' || e.target.id === 'tc-hour') render(); };
     pg.onclick = async (e) => {
       const b = e.target.closest('button'); if (!b) return;
@@ -402,8 +402,8 @@ function teamPage(app, T, flash = null, { syncing = false } = {}) {
   const pg = page(app, def.name, `
     ${panelsHtml(flash)}
     <div class="week-card tc-week">
-      <div class="when">Season ${pos.season}${pos.part !== 'xc' ? `, ${esc(TC.PART_NAME[pos.part].toLowerCase())}` : ''}, week ${pos.wi + 1} of ${sched.length}${meet ? ', race week' : ''}</div>
       <h3>${meet ? esc(meet.name) : 'Training week'}</h3>
+      <div class="when">Season ${pos.season}${pos.part !== 'xc' ? `, ${esc(TC.PART_NAME[pos.part].toLowerCase())}` : ''}, week ${pos.wi + 1} of ${sched.length}${meet ? ', race week' : ''}</div>
       <p class="muted" style="margin:4px 0 0">${meet ? `${esc(meetWhere(meet))}.` : nextMeetText(def, g, c.sex)} ${esc(c.team.name)}, ${esc(LEVEL[pos.tier].toLowerCase())}.</p>
       ${c.over ? '<p class="selline">Your career is over. The team goes on.</p>' : ''}
       <ul class="pf-list tc-roster">${members.map(([u, r]) => { const e = runnerOf(T, u); const set = st.clk.set.includes(u), wait = st.clk.waiting.includes(u); return `<li class="${u === T.uid ? 'me' : ''}"><span>${esc(e.first)} ${esc(e.last)}${on.has(u) ? ' <i class="tc-on" title="On now"></i>' : ''}<small><span data-uname="${esc(u)}">${esc(nameOfUid(T, u))}</span>${esc(r.ath.cls || '')}${r.ath.out ? ', out this week' : ''}</small></span><span class="r">${r.ath.over ? '<span class="tag">Retired</span>' : set ? '<span class="tag green">Set</span>' : wait ? '<span class="tag">Waiting</span>' : ''}</span></li>`; }).join('')}</ul>
@@ -505,7 +505,6 @@ function raceDay(app, T, need, panels) {
     const pg = page(app, need.meet.name, `
       ${panelsHtml(panels)}
       <div class="week-card">
-        <div class="when">Race day</div>
         <h3>${esc(divName(need.div))}${need.ev != null ? `, ${esc(evName(need.ev))}` : ''}</h3>
         <p class="muted" style="margin:4px 0 0">${esc(where.filter(Boolean).join(', '))}.</p>
         <ul class="pf-list tc-roster">${ents.map(([u, e]) => `<li class="${u === T.uid ? 'me' : ''}"><span>${esc(e.first)} ${esc(e.last)}${u === T.uid || on.has(u) ? ' <i class="tc-on" title="On now"></i>' : ''}<small>${u === T.uid ? 'You' : on.has(u) ? 'On now' : 'Run by the computer'}${e.out ? ', not racing' : ''}</small></span></li>`).join('')}</ul>

@@ -198,7 +198,7 @@ function meetLine(c, ev) {
 function athCard(g, e) {
   const c = e.c, a = c.ath, st = C.stage(c);
   const words = C.traitWords(e);
-  const head = `<div class="kc-ath-h"><div><div class="when">${esc(K.classLabel(c))}, ${esc(c.team.name)}${c.tier === 'college' ? `, ${esc(scholLabel(c.schol))}` : ''}</div><h3>${esc(fullName(a))}</h3></div><div class="ovr kc-ovr">${ovr(a.a)}<small>OVR</small></div></div>
+  const head = `<div class="kc-ath-h"><div><h3>${esc(fullName(a))}</h3><div class="when">${esc(K.classLabel(c))}, ${esc(c.team.name)}${c.tier === 'college' ? `, ${esc(scholLabel(c.schol))}` : ''}</div></div><div class="ovr kc-ovr">${ovr(a.a)}<small>OVR</small></div></div>
     <div class="chips kc-tags"><span class="tag">${esc(words.follow)}</span><span class="tag">${esc(words.body)}</span><span class="tag">${esc(words.ambition)}</span><span class="tag">${esc(TACTICS[a.tactic]?.label || '')} by nature</span></div>
     <div class="meters">
       ${meter('Fitness', a.fitness, 1.1)}
@@ -225,7 +225,6 @@ function athCard(g, e) {
       ${!meet.needs || skipped ? `<button class="btn small" data-skip="${c.wi}">${skipped ? 'Enter after all' : 'Skip it'}</button>` : ''}</div>`;
   }
   return `<div class="week-card">${head}
-    <div class="when">Week ${ev.week} of ${c.sched[c.sched.length - 1].week}, ${c.part === 'track' ? (T.isIndoorSeason(c) ? 'indoor season' : 'track season') : 'cross country'}</div>
     ${meetHtml}
     ${eventsCard(e)}
     ${bodyCard(e)}

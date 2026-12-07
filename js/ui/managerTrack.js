@@ -153,7 +153,7 @@ export function partEnd(app, d, flash, { offseason, start }) {
         ${rows.map((h) => `<tr><td>${h.week}</td><td>${esc(h.meet)}</td><td class="r">${h.teamPlace ? `${ordinal(h.teamPlace)} / ${h.of}` : '—'}</td><td>${h.top ? `${esc(h.top.name)}, ${esc(evShort(h.top.ev))} (${ordinal(h.top.place)})` : '—'}</td></tr>`).join('')}
       </tbody></table></div>
       <div class="grid2" style="align-items:start">
-        <div class="panel"><h3>Honours</h3>${hon.length ? `<ul class="mt-hon">${hon.map((h) => `<li>${esc(TM.honourText(h))}</li>`).join('')}</ul>` : '<p class="muted">None this time.</p>'}</div>
+        ${hon.length ? `<div class="panel"><h3>Honours</h3>${`<ul class="mt-hon">${hon.map((h) => `<li>${esc(TM.honourText(h))}</li>`).join('')}</ul>`}</div>` : ''}
         <div class="panel"><h3>Programme records</h3>${recs.length ? `<ul class="mt-hon">${recs.map((r) => `<li>${esc(r.label)}: <b class="num">${fmtTime(r.time, 2)}</b>, ${esc(r.name)}</li>`).join('')}</ul>` : '<p class="muted">None broken.</p>'}</div>
       </div>
       <div class="btn-row">${canOut ? '<button class="btn go" data-x="outdoor" style="font-size:20px">Outdoor season</button>' : ''}<button class="btn ${canOut ? '' : 'go'}" data-x="off" ${canOut ? '' : 'style="font-size:20px"'}>Graduation and recruiting</button></div>
@@ -177,7 +177,7 @@ export function xcEndButtons(d) {
 // ---------------------------------------------------------------- panels
 export function honoursPanel(d) {
   const list = [...d.honours].reverse().slice(0, 24);
-  return `<div class="panel"><h3>Honours</h3>${list.length ? `<ul class="mt-hon">${list.map((h) => `<li><span class="muted">S${h.s}, ${esc(TM.PART_NAME[h.part] || '')}:</span> ${esc(TM.honourText(h))}</li>`).join('')}</ul>` : '<p class="muted">Nothing yet. All-league and all-state honours come from championship results.</p>'}</div>`;
+  return (list.length ? `<div class="panel"><h3>Honours</h3>${`<ul class="mt-hon">${list.map((h) => `<li><span class="muted">S${h.s}, ${esc(TM.PART_NAME[h.part] || '')}:</span> ${esc(TM.honourText(h))}</li>`).join('')}</ul>`}</div>` : '');
 }
 export function recordsPanel(d) {
   const list = TM.recordList(d);

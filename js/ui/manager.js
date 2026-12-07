@@ -245,7 +245,6 @@ function weekTab(d, e, raceWeek, skipped) {
   return `<div class="hub">
     <div class="week-card">
       ${TUT.link('manager')}
-      <div class="when">Week ${e.week}${raceWeek ? ', meet' : ''}</div>
       ${TM.inTrack(d) ? MT.trackWeekCard(d, e, raceWeek, skipped) : raceWeek ? `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)}, ${meet.nTeams} teams, ${fcText(D.meetForecastFor(d, meet), course)}${meet.champ ? ', <span class="tag red">Championship</span>' : ''}${meet.qualify ? `, top ${meet.qualify.teams} teams advance` : ''}</p>${fcMore(D.meetForecastFor(d, meet), course)}`
       : skipped ? `<h3>${esc(meet.name)}</h3><p class="muted" style="margin:4px 0 0">The team didn't qualify. A training week.</p>` : `<h3>Training week</h3><p class="muted" style="margin:4px 0 0">${nextLine(d)}</p>`}
       ${raceWeek && meet.champ ? talkCard(d) : ''}
@@ -287,7 +286,7 @@ function soreCard(d) {
 }
 function teamWorkoutPanel(d) {
   const tw = d.tw;
-  if (!tw || !Object.keys(tw.groups || {}).length) return `<div class="panel"><h3>Team workouts</h3><p class="muted">Nothing yet.</p></div>`;
+  if (!tw || !Object.keys(tw.groups || {}).length) return '';
   const grp = (g, G) => {
     const S = W.SESSIONS[G.key];
     return `<span class="label" style="margin-top:8px">${g === 'v' ? 'Varsity' : 'JV'}, ${esc(S.label)}: ${esc(G.line)}</span>
@@ -368,7 +367,7 @@ function pollTab(d) {
 
 function historyTab(d) {
   return `<div class="grid2" style="align-items:start">
-    <div class="panel"><h3>Trophy case</h3>${d.trophies.length ? `<div class="chips">${d.trophies.map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place === 3 ? 'b' : ''}"><i></i>${esc(t.place === 1 && !t.indiv ? 'Team champions, ' + t.label : t.place > 1 ? ordinal(t.place) + ', ' + t.label : t.label)}, S${t.s}</span>`).join('')}</div>` : '<p class="muted">Nothing yet.</p>'}</div>
+    ${d.trophies.length ? `<div class="panel"><h3>Trophy case</h3><div class="chips">${d.trophies.map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place === 3 ? 'b' : ''}"><i></i>${esc(t.place === 1 && !t.indiv ? 'Team champions, ' + t.label : t.place > 1 ? ordinal(t.place) + ', ' + t.label : t.label)}, S${t.s}</span>`).join('')}</div></div>` : ''}
     ${MT.honoursPanel(d)}${MT.recordsPanel(d)}
     <div class="panel"><h3>Seasons</h3>${(d.hist || []).length ? d.hist.map((h) => `<p style="margin:0 0 8px"><b>Season ${h.s}</b>, final rank ${h.rank ? ordinal(h.rank) : 'unranked'}, ${h.met ? '<span class="tag green">Goal met</span>' : '<span class="tag">Goal missed</span>'}<br><span class="muted" style="font-size:14px">${h.rows.map((r) => `${esc(r.meet)} ${r.place ? ordinal(r.place) : '—'}`).join(', ')}</span></p>`).join('') : '<p class="muted">First season.</p>'}</div>
   </div><div class="btn-row" style="margin-top:20px"><button class="btn small ghost" data-act="quit">Resign</button></div>`;
