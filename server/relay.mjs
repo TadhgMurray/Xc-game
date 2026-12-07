@@ -25,7 +25,7 @@ import { accountApi } from './accounts.mjs';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
-export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 12, maxMsg = 64 * 1024, origins = null, data = null, authPerMin = 10, trustProxy = false, log = () => {} } = {}) {
+export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 16, maxMsg = 64 * 1024, origins = null, data = null, authPerMin = 10, trustProxy = false, log = () => {} } = {}) {
   const rooms = new Map(); // room -> Set of clients
   const all = new Set(); // every open connection
   let nextId = 1;

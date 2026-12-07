@@ -317,7 +317,7 @@ export function netHooks(race, session, { host, onLeave }) {
   // -- a guest: the host's race as it arrives, a little behind, smoothed
   function attachGuest() {
     const n = race.runners.length, buf = [], fin = new Map();
-    let lastQ = -1, playT = null, started = false, inAcc = 0, applied = null, effortSet = false, dipSends = 0, lastSeq = 0, passK = new Int32Array(n).fill(-1), gone = false;
+    let lastQ = -1, playT = null, started = false, inAcc = 0, inQuiet = 0, inRepeat = 0, lastInput = '', applied = null, effortSet = false, dipSends = 0, lastSeq = 0, passK = new Int32Array(n).fill(-1), gone = false;
     const st = api.state;
     st.paused = true;
     offs.push(session.on('snap', (m) => {
@@ -405,16 +405,20 @@ export function netHooks(race, session, { host, onLeave }) {
       race.finishers.sort((p, q) => p.place - q.place);
       if (race.finishers.length === race.runners.length) race.done = true;
     }
-    // the guest's controls, about ten times a second
+    // the guest's controls: checked ten times a second, sent when they change (twice, as a
+    // message can be lost) and otherwise every half second, so a full room stays light
     function sendInput(dt) {
       if (!me) return;
-      inAcc += dt * 1000;
+      inAcc += dt * 1000; inQuiet += dt * 1000;
       if (inAcc < INPUT_MS) return;
       inAcc = 0;
       const c = me.ctrl;
       if (applied != null && c.effort !== applied) effortSet = true; // they've moved the dial themselves
       if (c.dip && ++dipSends > 5) { c.dip = false; dipSends = 0; }
-      session.sendInput(encodeInput(rid, { ...c, effortSet }));
+      const m = encodeInput(rid, { ...c, effortSet }), key = JSON.stringify(m);
+      if (key !== lastInput) { lastInput = key; inRepeat = 1; } else if (inRepeat > 0) inRepeat--; else if (inQuiet < 500) return;
+      inQuiet = 0;
+      session.sendInput(m);
     }
     function waiting() {
       if (started || $('.countdown', api.root)) return;

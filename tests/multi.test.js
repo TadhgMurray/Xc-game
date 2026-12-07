@@ -234,15 +234,39 @@ test('the first press of Ease is a small step down from the pace being run', asy
   const f = makeField(rng, { divKey: 'hsB', nTeams: 10 });
   const race = new Race({ course, divKey: 'hsB', distance: raceDistance(course, 'hsB'), entrants: f.entrants, teams: f.teams, scoring: scoringFor('hs'), seed: 5, playerIds: [f.entrants[3].ath.id], raceDay: true });
   const me = race.player;
-  const press = () => { const before = me.target; takeDial(race, me); me.ctrl.effort -= 0.005; race.step(0.25); return race.effortRef(me) * me.ctrl.effort / before; };
+  const press = () => { const before = me.target; takeDial(race, me); me.ctrl.effort = +(me.ctrl.effort - 0.005).toFixed(3); race.step(0.25); return me.target / before; };
   while (race.t < 4) race.step(0.25);
   me.ctrl.steer = 1; race.step(0.25); me.ctrl.steer = 0;
   assert.ok(!me.ctrl.touched, 'steering keeps the start sprint going');
   let k = press();
   assert.ok(k < 1 && k > 0.985, 'in the start sprint: ' + k);
+  // after the start the pace settles to the usual one, less that one step
+  const base = me.ctrl.base;
+  assert.ok(base > 0.8 && base < 1.25);
+  while (me.s < 160) race.step(0.25);
+  assert.equal(me.ctrl.effort, +(base - 0.005).toFixed(3));
+  assert.ok(Math.abs(me.target / race.effortRef(me) - me.ctrl.effort) < 0.01, "runs at the dial after the start");
   while (race.t < 200) race.step(0.25);
   me.ctrl.auto = true; race.step(0.25); race.step(0.5);
   k = press();
   assert.ok(k < 1.01 && k > 0.98, 'from auto-pace: ' + k);
   assert.equal(me.ctrl.auto, false);
+});
+
+test('twelve people fit in an online race; the thirteenth is told it is full', () => {
+  let now = 1000;
+  const room = memRoom(), base = { kits: KIT_KEYS, ok: CHECKS, now: () => now, manual: true, code: 'BIGR' };
+  const H = new HostSession(room(), { ...base, pid: 'host1', me: { name: 'Host', kit: 'red' }, setup: SETUP });
+  const G = Array.from({ length: 12 }, (_, i) => new GuestSession(room(), { ...base, pid: 'g' + i, me: { name: 'Guest ' + i, kit: KIT_KEYS[i % KIT_KEYS.length] } }));
+  assert.equal(P.MAX_ONLINE, 12);
+  assert.equal(H.list().length, 12);
+  let full = false; G[11].on('full', () => (full = true));
+  H.tick(); now += 5000; for (const g of G) g.tick();
+  assert.ok(full);
+  G.slice(0, 11).forEach((g) => g.setMe({ ready: true }));
+  const info = H.start(9);
+  const race = buildMpRace(info.setup, info.players);
+  assert.equal(race.runners.filter((r) => r.isPlayer).length, 12);
+  let k = 0; while (!race.done && k++ < 40000) race.step(0.25);
+  assert.ok(race.done);
 });

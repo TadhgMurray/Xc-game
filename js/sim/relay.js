@@ -255,15 +255,17 @@ export class RelayRace extends Race {
   // the effort dial: % of critical speed on a long leg, % of the leg's even pace on a 400 or 800
   effortRef(r) { return this.leg(r).dist <= 800 ? r.relay.ref : this.csNow(r); }
 
+  inStartSprint(r) { const L = this.leg(r); return r.relay.k === 0 && L.dist >= 1200 && r.s - L.start < 150; }
+
   playerTarget(r) {
     const c = r.ctrl;
     if (!this.isMine(r) || c.auto) { this.decide(r); return r.target; }
     const L = this.leg(r), cs = this.csNow(r), ref = this.effortRef(r);
     if (c.surge) return r.ph.vmax;
-    if (!c.dialSet) {
-      if (!c.touched && r.relay.k === 0 && L.dist >= 1200 && r.s - L.start < 150) return cs * r.ph.startBoost;
-      c.touched = true; c.dialSet = true;
-      c.effort = clamp(Math.round((this.sustainable(r) / ref) * 0.975 * 200) / 200, 0.8, 1.25);
+    if (!c.touched) {
+      if (this.inStartSprint(r)) { const sp = cs * r.ph.startBoost; return c.base != null ? Math.max(cs * 0.6, sp + ref * (c.effort - c.base)) : sp; }
+      c.touched = true;
+      if (!c.dialSet) { c.dialSet = true; c.effort = this.defaultEffort(r); }
     }
     if (c.follow) {
       const ahead = this.groupAhead(r, 12);

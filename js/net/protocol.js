@@ -52,7 +52,7 @@ export function cleanSetup(s, ok) {
 }
 
 // --- the lobby, as the host broadcasts it ---------------------------------------------
-export const MAX_ONLINE = 6;
+export const MAX_ONLINE = 12;
 export function cleanLobby(m, kits, ok) {
   if (!m || typeof m !== 'object' || m.v !== PROTO) return null;
   const ph = oneOf(m.ph, ['lobby', 'race', 'done'], null);
@@ -153,7 +153,7 @@ export function decodeInput(m) {
 export function applyInput(race, r, inp) {
   const c = r.ctrl; if (!c || r.done) return;
   if (inp.touched) c.touched = true;
-  if (inp.effort != null) { c.effort = inp.effort; c.dialSet = true; }
+  if (inp.effort != null) { if (!c.touched && c.base == null && race.inStartSprint?.(r)) c.base = race.defaultEffort(r); c.effort = inp.effort; c.dialSet = true; }
   c.surge = inp.surge; c.follow = inp.follow && !inp.auto; c.auto = inp.auto;
   if (inp.steer !== (c.steer || 0)) { c.steer = inp.steer; if (!inp.steer) r.lt = r.l; }
   if (inp.dip && race.D - r.s < 8 && r.dipAt == null) c.dip = true;

@@ -251,6 +251,12 @@ function boxBlur(a, r) {
 // is a small step from there and not a jump.
 export function takeDial(race, r) {
   const c = r?.ctrl; if (!c) return;
+  if (!c.touched && race.inStartSprint(r)) {
+    // in the start sprint: the press is a step from the pace you'll settle into after it
+    if (c.base == null) { c.base = race.defaultEffort(r); if (!c.dialSet) c.effort = c.base; }
+    c.dialSet = true; c.auto = false; c.follow = false;
+    return;
+  }
   if ((c.auto || c.follow || !c.dialSet) && !c.surge && r.target > 0) {
     const ref = race.effortRef(r);
     if (ref > 0) c.effort = clamp(Math.round((r.target / ref) * 200) / 200, 0.7, 1.4);
@@ -499,12 +505,12 @@ export class Race {
   playerTarget(r) {
     const c = r.ctrl, cs = this.csNow(r), ref = this.effortRef(r);
     if (c.surge) return r.ph.vmax;
-    if (!c.dialSet) {
-      // the start sprint runs itself until you take over (steering doesn't count)
-      if (!c.touched && r.s < 150) return isShortEv(this.ev) ? pace800(this, r, cs) : cs * r.ph.startBoost;
-      c.touched = true; c.dialSet = true;
-      // a sensible, slightly safe default: getting the most out of the race is up to you
-      c.effort = clamp(Math.round((this.sustainable(r) / ref) * 0.975 * 200) / 200, 0.8, 1.25);
+    if (!c.touched) {
+      // the start sprint runs itself until you take over (steering doesn't count); the dial
+      // moves it by as much as it moves the pace you settle into after it
+      if (this.inStartSprint(r)) { const sp = isShortEv(this.ev) ? pace800(this, r, cs) : cs * r.ph.startBoost; return c.base != null ? Math.max(cs * 0.6, sp + ref * (c.effort - c.base)) : sp; }
+      c.touched = true;
+      if (!c.dialSet) { c.dialSet = true; c.effort = this.defaultEffort(r); }
     }
     if (c.auto) { this.decide(r); return r.target; }
     if (c.follow) {
@@ -513,6 +519,10 @@ export class Race {
     }
     return ref * c.effort;
   }
+
+  inStartSprint(r) { return r.s < 150; }
+  // a sensible, slightly safe default: getting the most out of the race is up to you
+  defaultEffort(r) { return clamp(Math.round((this.sustainable(r) / this.effortRef(r)) * 0.975 * 200) / 200, 0.8, 1.25); }
 
   groupAhead(r, within) {
     const i = this.order.indexOf(r);
