@@ -18,6 +18,7 @@ import { clamp, mix, shade, rgba, RNG, hashStr } from '../util.js';
 import { kitFor, drawSpectatorFront } from './runner.js';
 import { posterize } from './pixel.js';
 import { pxChaseStrip, bandFill } from './pixelGround.js';
+import { cached, lookKey } from './bakeCache.js';
 
 const TAU = Math.PI * 2;
 const AUTUMN = ['#c8641e', '#d98b2b', '#b8452a', '#e2b13c', '#8a8f3a', '#a8662a', '#c97a2c'];
@@ -242,7 +243,9 @@ export class ChaseScenery {
     this.stripeAng = H1(this.seed, 1) * Math.PI;
     this.stripeW = 4 + H1(this.seed, 2) * 2.5;
     this.stripeK = 0.05 + H1(this.seed, 3) * 0.035;
-    const ctx = sc.ctx, T = makeTiles(this.th, this.real, this.seed);
+    // what's baked once for a course and style, and kept for the next race there (bakeCache.js)
+    this.bk = `${lookKey(sc.course)}|${sc.style}|${sc.gfx}|${sc.dpr}`;
+    const ctx = sc.ctx, T = cached(`tiles|${this.bk}`, () => makeTiles(this.th, this.real, this.seed));
     this.pat = {};
     for (const k in T) this.pat[k] = ctx.createPattern(T[k], 'repeat');
   }
@@ -602,18 +605,7 @@ export class ChaseScenery {
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, Math.max(0, horizon + 2));
     if (this.sc.pixel) bandFill(ctx, stops, horizon - Hv * 0.75, horizon, W, 9, 0, Math.max(0, horizon + 2), this.sc.dpr); // the pixel style: the sky in flat steps
     if (fogK > 0.6) return;
-    const key = `${Math.round(F)}:${Math.round(Hv)}`;
-    if (this.skyKey !== key) {
-      // painted at reduced resolution (soft anyway), then scaled up once to screen pixels, so
-      // each frame is a plain copy at whole pixels rather than a filtered scale (several times dearer)
-      this.skyKey = key;
-      const S = this.makeSky(F, Hv), r = Math.min(2, this.sc.dpr || 1), c = document.createElement('canvas');
-      c.width = Math.round((S.c.width / S.q) * r); c.height = Math.round((S.c.height / S.q) * r);
-      c.getContext('2d').drawImage(S.c, 0, 0, c.width, c.height);
-      if (this.sc.pixel) posterize(c, 5, { alpha: [0, 0.3, 0.6, 1] }); // flat clouds with stepped edges
-      this.pano = { c, q: r };
-    }
-    const P = this.pano, r = P.q, pw = P.c.width / r, ph = P.c.height / r;
+    const P = this.skyPano(F, Hv), r = P.q, pw = P.c.width / r, ph = P.c.height / r;
     // x on screen of panorama column u: the sky turns with the camera; it drifts slowly
     let x0 = ((cv.cx + cv.yaw * F + this.sc.time * 3) % pw + pw) % pw - pw;
     const y = Math.round((horizon + 2 - ph) * r) / r;
@@ -621,6 +613,23 @@ export class ChaseScenery {
     for (let x = x0; x < W; x += pw) if (x + pw > 0) ctx.drawImage(P.c, Math.round(x * r) / r, y, pw, ph);
     ctx.globalAlpha = 1;
     if (dark > 0.02) { ctx.fillStyle = rgba('#4a525c', dark * 0.45); ctx.fillRect(0, 0, W, Math.max(0, horizon + 2)); }
+  }
+  // the cloud panorama for a lens F and a picture Hv high (made once, and kept: bakeCache.js)
+  skyPano(F, Hv) {
+    const key = `${Math.round(F)}:${Math.round(Hv)}`;
+    if (this.skyKey !== key) {
+      // painted at reduced resolution (soft anyway), then scaled up once to screen pixels, so
+      // each frame is a plain copy at whole pixels rather than a filtered scale (several times dearer)
+      this.skyKey = key;
+      this.pano = cached(`sky|${this.bk}|${key}`, () => {
+        const S = this.makeSky(F, Hv), r = Math.min(2, this.sc.dpr || 1), c = document.createElement('canvas');
+        c.width = Math.round((S.c.width / S.q) * r); c.height = Math.round((S.c.height / S.q) * r);
+        c.getContext('2d').drawImage(S.c, 0, 0, c.width, c.height);
+        if (this.sc.pixel) posterize(c, 5, { alpha: [0, 0.3, 0.6, 1] }); // flat clouds with stepped edges
+        return { c, q: r };
+      });
+    }
+    return this.pano;
   }
   makeSky(F, Hv) {
     const th = this.th, real = this.real, wx = this.sc.course.weather;
@@ -688,8 +697,8 @@ export class ChaseScenery {
   // Two tree lines in front of the course's backdrop: a far one, pale and blue with the air
   // between, and a nearer one with darker, more distinct crowns.
   treeLines(ctx, W, Hv, horizon) {
-    const cv = this.cv, key = `${Math.round(Hv)}`;
-    if (this.tlKey !== key) { this.tlKey = key; this.tl = [this.makeTreeLine(Hv * 0.05, 0.66, 61), this.makeTreeLine(Hv * 0.075, 0.42, 67)]; if (this.sc.pixel) this.tl.forEach((c, i) => posterize(c, i ? 3 : 2)); }
+    const cv = this.cv;
+    this.lines(Hv);
     const fogK = this.wxs ? this.wxs.fog : this.sc.course.weather === 'fog' ? 1 : 0;
     this.tl.forEach((c, i) => {
       const tw = c.width / c.q, th = c.height / c.q, par = i ? 0.97 : 0.9;
@@ -699,6 +708,28 @@ export class ChaseScenery {
       for (let x = x0; x < W; x += tw) ctx.drawImage(c, Math.round(x * r) / r, y, tw, th);
     });
     ctx.globalAlpha = 1;
+  }
+  // the far and near tree lines for a picture Hv high (made once, and kept: bakeCache.js);
+  // with `only`, just that one of them
+  lines(Hv, only = -1) {
+    const key = `${Math.round(Hv)}`;
+    const mk = (i) => cached(`tl${i}|${this.bk}|${key}`, () => {
+      const c = i ? this.makeTreeLine(Hv * 0.075, 0.42, 67) : this.makeTreeLine(Hv * 0.05, 0.66, 61);
+      if (this.sc.pixel) posterize(c, i ? 3 : 2);
+      return c;
+    });
+    if (only >= 0) return mk(only);
+    if (this.tlKey !== key) { this.tlKey = key; this.tl = [mk(0), mk(1)]; }
+    return this.tl;
+  }
+  // the pictures the first frame needs, one a call, so they can be made while the start sheet
+  // is read (Scene.warmUp): true once there are none left to make
+  warm(W, Hv) {
+    const k = (this.warmK = (this.warmK || 0) + 1), fog = this.sc.course.weather === 'fog';
+    if (k === 1 && !fog) { this.skyPano(this.cv.F, Hv); return false; }
+    if (k <= 2) { this.lines(Hv, 0); return false; }
+    if (k <= 3) { this.lines(Hv, 1); return false; }
+    return true;
   }
   makeTreeLine(h, haze, salt) {
     const th = this.th, real = this.real, k = th.trees, hz = th.sky[1];
@@ -756,7 +787,8 @@ export class ChaseScenery {
   // Broadleaf trees drawn whole, with the crown starting low, as trees beside a course do;
   // other kinds come from the scene. Two sizes each, and each split into bands so the empty
   // canvas round the trunk isn't drawn (big near trees are the costliest thing on screen).
-  treeSprites(kinds) {
+  treeSprites(kinds) { return cached(`trees|${this.bk}|${kinds}`, () => this.makeTreeSprites(kinds)); }
+  makeTreeSprites(kinds) {
     const sc = this.sc, out = {};
     for (const kd of kinds) {
       out[kd] = [];
@@ -832,8 +864,9 @@ export class ChaseScenery {
     }
     return c;
   }
-  // draw one tree (from chase.js): its shadow on the ground, then the sprite in bands
-  drawTree(ctx, t, p, spr) {
+  // draw one tree (from chase.js): its shadow on the ground, then the sprite in bands. z: the
+  // height of the ground it stands on (its own, unless it stands beside a nearer stretch)
+  drawTree(ctx, t, p, spr, z = t.z) {
     const cv = this.cv, sc = this.sc, th = this.th;
     const S = spr.px ? null : p.k * t.h > 260 ? spr.hi : spr.lo, img = spr.px || S.c;
     const h = t.h * p.k, w = (h * img.width) / img.height;
@@ -847,7 +880,7 @@ export class ChaseScenery {
       const pts = [];
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * TAU, u = (Math.cos(a) * 0.5 + 0.5) * L, v = Math.sin(a) * r * (0.5 + 0.5 * Math.min(1, u / (L * 0.3)));
-        pts.push([t.x + ex * u + nx * v, t.y + ey * u + ny * v, t.z + 0.03]);
+        pts.push([t.x + ex * u + nx * v, t.y + ey * u + ny * v, z + 0.03]);
       }
       ctx.beginPath();
       if (this.path(ctx, pts)) { ctx.fillStyle = `rgba(20,30,14,${(over ? 0.1 : 0.2) * fade})`; ctx.fill(); }
@@ -885,7 +918,8 @@ export class ChaseScenery {
     for (const t of this.things) {
       let ds = t.p - pc; ds = ((ds % lap) + lap) % lap; if (ds > lap / 2) ds -= lap;
       const s = cs + ds;
-      if (s > cs + 2 && s < sMax) list.push({ s, k: 'scn', draw: (ctx, fog) => this.thing(ctx, t, s, fog) });
+      // wx, wy: where it stands, for chase.js to stand it on the nearest ground drawn there (reground)
+      if (s > cs + 2 && s < sMax) list.push({ s, k: 'scn', wx: t.x, wy: t.y, draw: (ctx, fog, it) => this.thing(ctx, t, it.s, fog) });
     }
     // crowds several deep on the hills and in the last few hundred metres
     for (let mm = Math.ceil(cs + 4); mm < Math.min(sMax, cs + 110, D + 30); mm++) {

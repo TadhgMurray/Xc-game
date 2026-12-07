@@ -88,12 +88,29 @@ const attract = {
   raf: 0, scene: null, race: null, t0: 0, idx: Math.floor(Math.random() * COURSES.length),
   start() {
     if (this.raf) return;
+    // the first time, once the menu is on screen: getting a race to its first picture takes
+    // most of a second on a phone, and the menu needn't wait for it
+    if (!this.scene) {
+      if (this.later) return;
+      this.later = true;
+      requestAnimationFrame(() => setTimeout(() => {
+        this.later = false;
+        if (!$('#scr-title').classList.contains('on')) return; // gone from the title meanwhile
+        this.scene = new Scene($('#attract'));
+        this.start();
+      }, 0));
+      return;
+    }
     const cv = $('#attract');
     if (!this.scene) this.scene = new Scene(cv);
     this.scene.insetBottom = window.innerWidth < 760 ? window.innerHeight * 0.42 : window.innerHeight * 0.3;
     this.next();
     let last = performance.now();
     const loop = (now) => {
+      this.raf = requestAnimationFrame(loop);
+      // drawn at 30 frames a second: it's behind the menu, and half the work keeps a phone
+      // sitting on the title cool
+      if (now - last < 1000 / 30 - 4) return;
       const dt = clamp((now - last) / 1000, 0, 0.1); last = now; // a frame stamped before start() ran is not a step back
       if (this.race) {
         const simDt = dt * 1.5, n = Math.max(1, Math.ceil(simDt / 0.1));
@@ -109,7 +126,6 @@ const attract = {
           if (cap !== this.cap) { this.cap = cap; const [a, b] = cap.split('|'); $('#attract-cap').innerHTML = `<span class="cap-c">${esc(a)}</span><span class="cap-s">${esc(b)}</span>`; }
         }
       }
-      this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
     this.onResize = () => this.scene && this.scene.resize();

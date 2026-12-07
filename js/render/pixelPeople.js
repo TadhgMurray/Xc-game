@@ -115,16 +115,25 @@ export class PixelPeople {
     const box = L.compose(new Uint32Array(img.data.buffer, img.data.byteOffset, img.width * img.height));
     if (!box) return;
     const f = this.f, FW = L.w * f, FH = L.h * f;
-    if (!this.ov || this.ov.width !== FW || this.ov.height !== FH) {
-      this.ov = document.createElement('canvas'); this.ov.width = FW; this.ov.height = FH;
-      this.ovx = this.ov.getContext('2d');
-      this.ovImg = new ImageData(new Uint8ClampedArray(L.buf.buffer), FW, FH);
+    // two canvases in turn: the one drawn from last frame may still be held by the screen, and
+    // writing into it would copy all of it first
+    this.ovs ||= [];
+    const k = (this.ovk = (this.ovk || 0) ^ 1);
+    if (!this.ovs[k] || this.ovs[k].width !== FW || this.ovs[k].height !== FH) {
+      const c = document.createElement('canvas'); c.width = FW; c.height = FH;
+      this.ovs[k] = c; c.x = c.getContext('2d');
     }
-    const [x0, y0, x1, y1] = box, s = A / f;
-    this.ovx.clearRect(x0, y0, x1 - x0, y1 - y0);
-    this.ovx.putImageData(this.ovImg, 0, 0, x0, y0, x1 - x0, y1 - y0);
+    const ov = this.ovs[k], s = A / f;
+    // box by box (people far apart are in boxes of their own): only what they cover is copied,
+    // all of them in, then all of them out
+    for (const [x0, y0, x1, y1] of L.boxes) {
+      // the box's rows copied out (putting part of the whole picture reads all of it)
+      const w = x1 - x0, h = y1 - y0, part = new ImageData(w, h), d = new Uint32Array(part.data.buffer);
+      for (let y = 0; y < h; y++) d.set(L.buf.subarray((y0 + y) * FW + x0, (y0 + y) * FW + x1), y * w);
+      ov.x.putImageData(part, x0, y0); // the whole box, empty cells too
+    }
     out.save(); out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
-    out.drawImage(this.ov, x0, y0, x1 - x0, y1 - y0, x0 * s, y0 * s, (x1 - x0) * s, (y1 - y0) * s);
+    for (const [x0, y0, x1, y1] of L.boxes) out.drawImage(ov, x0, y0, x1 - x0, y1 - y0, x0 * s, y0 * s, (x1 - x0) * s, (y1 - y0) * s);
     out.restore();
     L.clear();
   }

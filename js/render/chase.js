@@ -39,14 +39,29 @@ export class ChaseView {
 
   // ---------------------------------------------------------------- geometry
   build() {
-    const sc = this.sc, tr = sc.track, course = sc.course, lap = tr.lap;
+    const sc = this.sc, tr = sc.track, course = sc.course;
     Object.assign(this, sc.race.plan || buildPlan(course, tr));
     this.geom = course.track ? ovalOf(course) : null;
     this.indoor = !!course.indoor;
     if (this.indoor) this.hall = this.buildHall();
-    const { X, Y, TX, TY, hwL, terrL } = this;
     this.lms = placeLandmarks(course, this);
     this.scn = course.track ? null : new ChaseScenery(this); // cross country: ground, sky and race-day scenery
+    // trees' sprites, then the trees themselves (plant)
+    const kinds = sc.treeKinds;
+    this.spr = {};
+    if (this.scn) this.spr = this.scn.treeSprites(kinds);
+    else for (const kd of kinds) { this.spr[kd] = []; for (let i = 0; i < 6; i++) this.spr[kd].push(sc.makeTree(kd, new RNG(sc.seed + i * 17), 360)); }
+    this.plant();
+    // a track's stands are textured from trackScenery.js; masts and the scoreboard stand round it
+    if (sc.course.track) this.props = trackProps(course);
+    this.ready = true;
+  }
+
+  // Where the mills and trees stand (no canvas needed): this.millSide, and the trees in
+  // this.buckets by lap position, 8 m to a bucket.
+  plant() {
+    const sc = this.sc, tr = sc.track, course = sc.course, lap = tr.lap;
+    const { X, Y, TX, TY, hwL, terrL } = this;
     // a coarse grid of the course so scenery never lands on it
     const cell = 25, grid = new Map();
     const key = (cx, cy) => cx * 100003 + cy;
@@ -70,11 +85,7 @@ export class ChaseView {
       millAt.push([X[q] + TY[q] * side * d, Y[q] - TX[q] * side * d]);
     }
     // trees, bucketed by lap position
-    const th = sc.theme;
-    const kinds = sc.treeKinds;
-    this.spr = {};
-    if (this.scn) this.spr = this.scn.treeSprites(kinds);
-    else for (const kd of kinds) { this.spr[kd] = []; for (let i = 0; i < 6; i++) this.spr[kd].push(sc.makeTree(kd, new RNG(sc.seed + i * 17), 360)); }
+    const th = sc.theme, kinds = sc.treeKinds, xc = !course.track; // cross country: the scenery's own trees (ChaseScenery)
     this.buckets = Array.from({ length: Math.ceil(lap / 8) + 1 }, () => []);
     const elevLap = (p) => tr.elev[clamp(Math.round(((p - tr.offset) % lap + lap) % lap), 0, tr.D)];
     const sparse = th.trees === 'bare' || th.trees === 'poplar' || th.trees === 'palm' ? 0.08 : 0.13;
@@ -85,8 +96,8 @@ export class ChaseView {
     for (let p = 0; p < lap; p += 3) {
       const t = terrL[p], woods = t === 'woods', trail = !woods && hwL[p] < 6;
       for (const side of [-1, 1]) {
-        if (sc.course.track && (side < 0 || inBowl(p) || course.indoor)) continue; // the infield, the stands, a roof
-        const tries = sc.course.track ? [[0.12, 40, 40]] : woods ? [[0.82, 0.8, 5], [0.7, 7, 24]] : trail ? [[0.3, 3, 18]] : [[sparse, 8, 42]];
+        if (course.track && (side < 0 || inBowl(p) || course.indoor)) continue; // the infield, the stands, a roof
+        const tries = course.track ? [[0.12, 40, 40]] : woods ? [[0.82, 0.8, 5], [0.7, 7, 24]] : trail ? [[0.3, 3, 18]] : [[sparse, 8, 42]];
         tries.forEach(([pr, d0, dr], ti) => {
           const salt = 40 + ti * 7 + (side > 0 ? 3 : 0);
           if (H1(p, salt) > pr) return;
@@ -94,13 +105,10 @@ export class ChaseView {
           const along = (H1(p, salt + 2) - 0.5) * 3;
           const x = X[p] + TY[p] * side * dist + TX[p] * along, y = Y[p] - TX[p] * side * dist + TY[p] * along;
           if (!clear(x, y, 1.2) || millAt.some(([mx, my]) => Math.hypot(x - mx, y - my) < 13)) return;
-          this.buckets[Math.floor(p / 8)].push({ p, x, y, z: elevLap(p) * EX, h: (this.scn ? (woods ? 10.5 : 7.5) + H1(p, salt + 3) * 6 : (woods ? 13 : 8.5) + H1(p, salt + 3) * 7), kind: kinds[Math.floor(H1(p, salt + 4) * kinds.length)], v: Math.floor(H1(p, salt + 5) * 6) });
+          this.buckets[Math.floor(p / 8)].push({ p, x, y, z: elevLap(p) * EX, h: (xc ? (woods ? 10.5 : 7.5) + H1(p, salt + 3) * 6 : (woods ? 13 : 8.5) + H1(p, salt + 3) * 7), kind: kinds[Math.floor(H1(p, salt + 4) * kinds.length)], v: Math.floor(H1(p, salt + 5) * 6) });
         });
       }
     }
-    // a track's stands are textured from trackScenery.js; masts and the scoreboard stand round it
-    if (sc.course.track) this.props = trackProps(course);
-    this.ready = true;
   }
 
   lapPos(s) { return ((this.sc.track.offset + s) % this.lap + this.lap) % this.lap; }
@@ -235,6 +243,128 @@ export class ChaseView {
     return f;
   }
 
+  // Scene.warmUp: one piece of what the first frame makes a call, then the first frame itself;
+  // true once done
+  warmUp() {
+    const sc = this.sc;
+    if (!this.ready) { this.build(); return false; }
+    if (this.scn && !this.warmed) {
+      this.lens(sc.W, sc.H - sc.insetBottom);
+      if (!this.scn.warm(sc.W, sc.H - sc.insetBottom)) return false;
+      this.warmed = true;
+    }
+    return true;
+  }
+  // the lens for a picture W wide with Hv of it in view, aimed by setCamera
+  lens(W, Hv) {
+    this.F = Math.max(W * 0.62, Hv * 0.95);
+    this.cx = W / 2; this.cyS = Hv * 0.44;
+    this.cy_ = Math.cos(this.yaw); this.sy_ = Math.sin(this.yaw); this.cp_ = Math.cos(this.pitch); this.sp_ = Math.sin(this.pitch);
+  }
+  // Samples along the course from the camera (cs) to sMax: closer together near the camera.
+  samples(cs, sMax) {
+    const tr = this.sc.track, D = tr.D, S = [];
+    for (let s = cs + 0.6; s <= sMax;) {
+      const a = this.at(s), z = this.z(s), hw = this.hw(s);
+      const i = tr.idx(clamp(s, 0, D));
+      const c = this.proj(a.x, a.y, z);
+      S.push({ s, a, z, hw, terr: s > D ? 'grass' : tr.terr[i], mud: tr.mudAt(i), g: tr.grade[i], c });
+      const ds = s - cs;
+      let step = ds < 18 ? 1.5 : ds < 60 ? 3 : ds < 160 ? 6 : 10;
+      // where a bank rises or falls, sample closely enough that the surface curves smoothly
+      if (this.geom?.bank && ds < 110) { const k = bankAmount(this.geom, this.lapPos(s)); if (k > 0 && k < 1) step = Math.min(step, Math.max(2, ds / 20)); }
+      s += step;
+    }
+    return S;
+  }
+  // Crest clipping: ground beyond a crest is hidden below the line the nearer ground reaches
+  // (clip). Each sample's line (low) is the lowest of its centre and edges on screen, so a wide
+  // course seen off-centre on a bend doesn't clip the near ground on the camera's side.
+  crests(S, H) {
+    const clip = new Float32Array(S.length), low = new Float32Array(S.length), by = new Int32Array(S.length);
+    let m = H, mi = -1;
+    for (let j = 0; j < S.length; j++) {
+      clip[j] = m; by[j] = mi;
+      const q = S[j];
+      if (!q.c) { low[j] = H; continue; }
+      let y = q.c.y;
+      for (const off of [-q.hw - 2, q.hw + 2]) { const [x0, y0] = this.side(q.a, off), p = this.proj(x0, y0, q.z + this.bank(q.s, off)); y = p ? Math.max(y, p.y) : H; }
+      low[j] = y;
+      if (y < m) { m = y; mi = j; }
+    }
+    return { clip, low, by };
+  }
+  // The line an item at s is cut off below: the ground in front of its stretch (a crest), or
+  // the near edge of its own stretch, whichever is higher on screen. For a thing off the course
+  // d is how far away it stands: a line drawn by ground farther away than that doesn't hide it
+  // (where the course bends round it or comes back past it).
+  cutY(S, clip, low, s, d = Infinity, by = null) {
+    let lo = 0, hi = S.length - 1;
+    while (hi - lo > 1) { const md = (lo + hi) >> 1; if (S[md].s <= s) lo = md; else hi = md; }
+    const far = (k) => k >= 0 && S[k].c && S[k].c.d > (d + 1) / 0.93;
+    if (!by || d === Infinity || !(far(by[lo]) || far(lo))) return Math.min(clip[lo], low[lo] + 2);
+    let y = far(lo) ? Infinity : low[lo] + 2;
+    for (let k = 0; k < lo; k++) if (S[k].c && !far(k)) y = Math.min(y, low[k]);
+    return y;
+  }
+  // how far the field beside the course reaches either side of it, as drawn (metres)
+  vergeW(q) { return q.terr === 'woods' ? 34 : this.indoor ? 8 : 70; }
+  // the trees along the course from just past the camera to sMax, as items to draw
+  treeItems(cs, sMax, items = []) {
+    const pc = this.lapPos(cs), nb = this.buckets.length;
+    for (let bi = Math.floor(pc / 8), c = 0; c < Math.ceil((sMax - cs) / 8) + 2; c++, bi = (bi + 1) % nb) {
+      for (const t of this.buckets[bi]) {
+        let ds = t.p - pc; if (ds < -this.lap / 2) ds += this.lap;
+        const s = cs + ds;
+        if (s < cs + 1 || s > sMax) continue;
+        items.push({ s, t, k: 'tree', wx: t.x, wy: t.y });
+      }
+    }
+    return items;
+  }
+  // Things that stand off the course (trees, tents, buses: items with a map position wx, wy)
+  // are listed by their own stretch of course. Where the course doubles back they can stand
+  // in the strip of field beside a nearer stretch. Strips are drawn far to near, so the
+  // nearest strip under a thing is the ground drawn there: the thing is moved to that stretch
+  // (s), to be sorted and clipped with it, and stands at its height (z). Left on its own
+  // stretch it was cut off along that far stretch's ground line, or a crest before it, and
+  // hung in the air over the nearer ground, getting smaller as the camera went away from it.
+  reground(items, S, gap = 20) {
+    const n = S.length - 1;
+    if (n < 1) return;
+    // each strip's corners on the map and their bounds
+    const Q = (this._strips ||= []);
+    for (let k = 0; k < n; k++) {
+      const a = S[k], b = S[k + 1], va = a.hw + this.vergeW(a), vb = b.hw + this.vergeW(a);
+      const [x0, y0] = this.side(a.a, -va), [x1, y1] = this.side(b.a, -vb), [x2, y2] = this.side(b.a, vb), [x3, y3] = this.side(a.a, va);
+      const q = (Q[k] ||= new Float64Array(12));
+      q[0] = x0; q[1] = y0; q[2] = x1; q[3] = y1; q[4] = x2; q[5] = y2; q[6] = x3; q[7] = y3;
+      q[8] = Math.min(x0, x1, x2, x3); q[9] = Math.max(x0, x1, x2, x3); q[10] = Math.min(y0, y1, y2, y3); q[11] = Math.max(y0, y1, y2, y3);
+    }
+    for (const it of items) {
+      if (it.wx == null) continue;
+      const x = it.wx, y = it.wy;
+      for (let k = 0; k < n && S[k + 1].s < it.s - gap; k++) {
+        const q = Q[k];
+        if (x < q[8] || x > q[9] || y < q[10] || y > q[11]) continue;
+        // inside the strip's outline (crossing count, so a strip folded on a tight bend still works)
+        let inside = false;
+        for (let i = 0, j = 3; i < 4; j = i++) {
+          const xi = q[2 * i], yi = q[2 * i + 1], xj = q[2 * j], yj = q[2 * j + 1];
+          if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+        }
+        if (!inside) continue;
+        // where along the strip it stands
+        const a = S[k], b = S[k + 1], ax = a.a.x, ay = a.a.y, dx = b.a.x - ax, dy = b.a.y - ay;
+        const f = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+        it.s = a.s + (b.s - a.s) * f; it.z = a.z + (b.z - a.z) * f;
+        break;
+      }
+      // how far away it stands, for cutY
+      it.d = this.cs3(x, y, it.z ?? it.t?.z ?? this.z(it.s))[2];
+    }
+  }
+
   // world → camera space [right, up, depth]
   cs3(x, y, z) {
     const dx = x - this.cam.x, dy = y - this.cam.y, dz = z - this.cam.z;
@@ -269,9 +399,7 @@ export class ChaseView {
     const Hv = H - sc.insetBottom;
     const f = this.setCamera(dt);
     if (!f) return;
-    this.F = Math.max(W * 0.62, Hv * 0.95);
-    this.cx = W / 2; this.cyS = Hv * 0.44;
-    this.cy_ = Math.cos(this.yaw); this.sy_ = Math.sin(this.yaw); this.cp_ = Math.cos(this.pitch); this.sp_ = Math.sin(this.pitch);
+    this.lens(W, Hv);
     const horizon = this.cyS - this.F * Math.tan(this.pitch);
     // a roll of the camera turns the whole picture about the centre of view
     const rolled = Math.abs(this.roll || 0) > 1e-4;
@@ -313,7 +441,7 @@ export class ChaseView {
       let x0 = -((this.yaw * this.F * par + drift) % tw); if (x0 > 0) x0 -= tw;
       for (let x = x0; x < W; x += tw) ctx.drawImage(img, x, bottom - thh, tw, thh);
     };
-    if (!this.scn) tile(sc.cloudTile, 0.5, horizon - Hv * 0.05, sc.time * 5);
+    if (!this.scn) { sc.farLayers(); tile(sc.cloudTile, 0.5, horizon - Hv * 0.05, sc.time * 5); }
     tile(sc.backTile, 0.85, horizon + 4);
     if (this.scn) this.scn.treeLines(ctx, W, Hv, horizon); else tile(sc.farTreeTile, 0.95, horizon + 3);
     const gnd = ctx.createLinearGradient(0, horizon, 0, H);
@@ -349,36 +477,12 @@ export class ChaseView {
     }
     }
 
-    // samples along the course ahead
+    // samples along the course ahead, and the lines the ground in front of each hides below
     const cs = this.cs, D = tr.D;
     const sMax = Math.min(cs + 340, D + 70);
-    const S = [];
-    for (let s = cs + 0.6; s <= sMax;) {
-      const a = this.at(s), z = this.z(s), hw = this.hw(s);
-      const i = tr.idx(clamp(s, 0, D));
-      const c = this.proj(a.x, a.y, z);
-      S.push({ s, a, z, hw, terr: s > D ? 'grass' : tr.terr[i], mud: tr.mudAt(i), g: tr.grade[i], c });
-      const ds = s - cs;
-      let step = ds < 18 ? 1.5 : ds < 60 ? 3 : ds < 160 ? 6 : 10;
-      // where a bank rises or falls, sample closely enough that the surface curves smoothly
-      if (this.geom?.bank && ds < 110) { const k = bankAmount(this.geom, this.lapPos(s)); if (k > 0 && k < 1) step = Math.min(step, Math.max(2, ds / 20)); }
-      s += step;
-    }
-    // crest clipping: ground beyond a crest is hidden below the line the nearer ground reaches.
-    // Each sample's line is the lowest of its centre and edges on screen, so a wide course seen
-    // off-centre on a bend doesn't clip the near ground on the camera's side.
+    const S = this.samples(cs, sMax);
     const edge = (q, off, h = 0) => [...this.side(q.a, off), q.z + h + this.bank(q.s ?? 0, off)];
-    const clip = new Float32Array(S.length), low = new Float32Array(S.length);
-    let m = H;
-    for (let j = 0; j < S.length; j++) {
-      clip[j] = m;
-      const q = S[j];
-      if (!q.c) { low[j] = H; continue; }
-      let y = q.c.y;
-      for (const off of [-q.hw - 2, q.hw + 2]) { const p = this.proj(...edge(q, off)); y = p ? Math.max(y, p.y) : H; }
-      low[j] = y;
-      m = Math.min(m, y);
-    }
+    const { clip, low, by } = this.crests(S, H);
     const roofs = tr.features.filter((x) => x.type === 'roof'), bridges = tr.features.filter((x) => x.type === 'bridge'), waters = tr.features.filter((x) => x.type === 'water');
     // bridges are centred on `at`; roofs and water start there (as in the sim and the side view)
     const span = (x) => (x.type === 'bridge' ? [x.at - (x.len || 20) / 2, x.at + (x.len || 20) / 2] : [x.at, x.at + (x.len || 15)]);
@@ -393,7 +497,7 @@ export class ChaseView {
     if (this.scn) this.scn.beginLayer(W, Hv, sc.dpr || 1);
     for (let j = S.length - 2; j >= 0; j--) {
       const a = S[j], b = S[j + 1], d = (a.c || b.c || { d: 1 }).d;
-      const woods = a.terr === 'woods', vw = woods ? 34 : this.indoor ? 8 : 70;
+      const woods = a.terr === 'woods', vw = this.vergeW(a);
       let col = woods ? mix(th.rough, '#2c3a22', 0.45) : th.rough;
       if (!woods && !this.scn && Math.floor(a.s / 12) % 2) col = shade(col, 0.035);
       const dA = drop(a.s), dB = drop(b.s);
@@ -543,15 +647,7 @@ export class ChaseView {
     // 3. scenery and runners, far to near, each clipped by the ground in front of it
     const items = [];
     const pc = this.lapPos(cs);
-    const nb = this.buckets.length;
-    for (let bi = Math.floor(pc / 8), c = 0; c < Math.ceil((sMax - cs) / 8) + 2; c++, bi = (bi + 1) % nb) {
-      for (const t of this.buckets[bi]) {
-        let ds = t.p - pc; if (ds < -this.lap / 2) ds += this.lap;
-        const s = cs + ds;
-        if (s < cs + 1 || s > sMax) continue;
-        items.push({ s, t, k: 'tree' });
-      }
-    }
+    this.treeItems(cs, sMax, items);
     if (trk) for (const pr of this.props) {
       let ds = pr.p - pc; ds = ((ds % this.lap) + this.lap) % this.lap;
       for (const s of [cs + ds, cs + ds - this.lap]) if (s > cs + 3 && s < sMax) items.push({ s, k: pr.k, p: pr.p });
@@ -581,6 +677,7 @@ export class ChaseView {
     if (D > cs && D < sMax) items.push({ s: D, k: 'finish' });
     for (const r of race.runners) { r._sx = null; if (r.s > cs + 0.8 && r.s < sMax) items.push({ s: r.s, k: 'runner', r }); }
     for (const r of race.figures || []) if (r.s > cs + 0.8 && r.s < sMax) items.push({ s: r.s, k: 'runner', r }); // relays: runners in the exchange zone
+    this.reground(items, S);
     items.sort((a, b) => b.s - a.s);
     // where the runner we follow sits on screen: anyone between them and the lens who
     // covers them fades out
@@ -591,10 +688,10 @@ export class ChaseView {
     }
     const rate = Math.min(sc.timeScale, 2.5);
     for (const it of items) {
-      const j = sIdx(it.clipS ?? it.s);
-      const cy = Math.min(clip[j], low[j] + 2);
+      const cy = this.cutY(S, clip, low, it.clipS ?? it.s, it.d, by);
       const draw = () => this.item(ctx, it, dt, rate, fog);
-      if (cy >= H || it.noClip) draw(); else { ctx.save(); ctx.beginPath(); ctx.rect(-W, -H, 3 * W, cy + H); ctx.clip(); draw(); ctx.restore(); }
+      // no clip where nothing it draws reaches the line (most things: a clip costs as much as a tree)
+      if (cy >= H || it.noClip || this.lowest(it) < cy) draw(); else { ctx.save(); ctx.beginPath(); ctx.rect(-W, -H, 3 * W, cy + H); ctx.clip(); draw(); ctx.restore(); }
     }
     ctx.globalAlpha = 1;
     if (rolled) {
@@ -756,8 +853,36 @@ export class ChaseView {
     }
   }
 
+  // The lowest any part of a tree, runner or fan can reach on screen (with room to spare), or
+  // Infinity: for anything else, or when it's too near to say.
+  lowest(it) {
+    if (it.k === 'tree') {
+      // its foot, or the near edge of its shadow: the ground a crown's height and a bit nearer the lens
+      const t = it.t, z = it.z ?? t.z, R = t.h * 1.2 + 1;
+      const p = this.proj(t.x - this.cy_ * R, t.y - this.sy_ * R, z + 0.03);
+      return p ? p.y + 2 : Infinity;
+    }
+    if (it.k === 'runner' || it.k === 'fan') {
+      // the ground across the course and its edges (where fans stand), 2.5 m nearer the lens
+      const s = it.s - 2.5, a = this.at(s), z = this.z(s), hw = this.hw(s) + (it.k === 'fan' ? it.off + 2 : 1);
+      let y = -Infinity;
+      for (const off of [-hw, hw]) { const [x0, y0] = this.side(a, off), p = this.proj(x0, y0, z + this.bank(s, off)); if (!p) return Infinity; y = Math.max(y, p.y); }
+      return y + 2;
+    }
+    return Infinity;
+  }
   item(ctx, it, dt, rate, fog) {
     const sc = this.sc, tr = sc.track;
+    if (it.k === 'tree') {
+      const t = it.t, z = it.z ?? t.z, p = this.proj(t.x, t.y, z); if (!p) return;
+      if (this.scn) return this.scn.drawTree(ctx, t, p, this.spr[t.kind][t.v], z);
+      const spr = this.spr[t.kind][t.v], h = t.h * p.k, w = (h * spr.width) / spr.height;
+      if (p.x + w < 0 || p.x - w > sc.W || h < 2) return;
+      ctx.globalAlpha = 1 - clamp(p.d / 600, 0, 1) * 0.6;
+      if (sc.pixel) sc.drawPxTree(ctx, spr, p.x, p.y, h); else ctx.drawImage(spr, p.x - w / 2, p.y - h, w, h);
+      ctx.globalAlpha = 1;
+      return;
+    }
     const q = { a: this.at(it.s), z: this.z(it.s) }, hw = this.hw(it.s);
     const pt = (off, h = 0) => { const [x, y] = this.side(q.a, off); return this.proj(x, y, q.z + h + this.bank(it.s, off)); };
     switch (it.k) {
@@ -778,16 +903,6 @@ export class ChaseView {
         const q2 = pt(-(hw + 18)); if (!q2) return;
         const w = 11 * q2.k, h = 4.6 * q2.k, y1 = q2.y - 3.2 * q2.k;
         drawBoard(ctx, q2.x - w / 2, y1 - h, q2.x + w / 2, y1, q2.y, boardInfo(sc.race), { frame: mix('#3a4048', haze, fd) });
-        return;
-      }
-      case 'tree': {
-        const t = it.t, p = this.proj(t.x, t.y, t.z); if (!p) return;
-        if (this.scn) return this.scn.drawTree(ctx, t, p, this.spr[t.kind][t.v]);
-        const spr = this.spr[t.kind][t.v], h = t.h * p.k, w = (h * spr.width) / spr.height;
-        if (p.x + w < 0 || p.x - w > sc.W || h < 2) return;
-        ctx.globalAlpha = 1 - clamp(p.d / 600, 0, 1) * 0.6;
-        if (sc.pixel) sc.drawPxTree(ctx, spr, p.x, p.y, h); else ctx.drawImage(spr, p.x - w / 2, p.y - h, w, h);
-        ctx.globalAlpha = 1;
         return;
       }
       case 'fan': {
@@ -833,7 +948,7 @@ export class ChaseView {
         return;
       }
       case 'hay': return this.hay(ctx, it.f.at, fog);
-      case 'scn': return it.draw(ctx, fog);
+      case 'scn': return it.draw(ctx, fog, it);
       case 'steeple': return chaseBarrier(this, ctx, it, fog);
       case 'cage': case 'wbar': return drawInfieldItem(this, ctx, fog, it);
       case 'mill': return this.mill(ctx, it.f, fog);

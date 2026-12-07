@@ -144,6 +144,8 @@ await import('./polish.test.js');
 await import('./sideScenery.test.js');
 // the behind view's race-day scenery: tents and vehicles clear of the course, the same every time
 await import('./chaseScenery.test.js');
+// trees in the behind view stand on the ground, never cut off by ground beyond them
+await import('./chaseTrees.test.js');
 // the stadiums' scenery: marks on the oval, crowds, seat colours, the water jump
 await import('./trackScenery.test.js');
 // banked indoor ovals as drawn: level straights, smooth easements, the outside raised in both cameras

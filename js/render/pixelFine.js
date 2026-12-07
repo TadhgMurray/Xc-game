@@ -76,6 +76,7 @@ export class FineLayer {
     this.buf = new Uint32Array(w * f * h * f); // the fine picture of the people, cleared after use
     this.recs = [];
     this.box = null; // the fine pixels touched this frame: [x0, y0, x1, y1)
+    this.boxes = []; // the same in a few boxes that cover only round the people
   }
   reset() {
     if (this.recs.length) this.id.fill(-1);
@@ -142,11 +143,13 @@ export class FineLayer {
     if (!this.recs.length) return null;
     const { w, f, id, vis, buf } = this, FW = w * f, FH = this.h * f;
     let x0 = FW, y0 = FH, x1 = 0, y1 = 0;
+    const boxes = (this.boxes = []);
     for (let idx = 0; idx < this.recs.length; idx++) {
       const { spr, fx, fy, alpha } = this.recs[idx], { px, w: sw, h: sh } = spr, sp = spr.spans || (spr.spans = spansOf(px, sw, sh, f));
       const a0 = Math.max(0, -fx), a1 = Math.min(sw, FW - fx), b0 = Math.max(0, -fy), b1 = Math.min(sh, FH - fy);
       if (a0 >= a1 || b0 >= b1) continue;
       x0 = Math.min(x0, fx + a0); x1 = Math.max(x1, fx + a1); y0 = Math.min(y0, fy + b0); y1 = Math.max(y1, fy + b1);
+      boxes.push([fx + a0, fy + b0, fx + a1, fy + b1]);
       if (alpha < 1) { this.faded(idx, art, sp); continue; }
       for (let j = b0; j < b1; j++) {
         const gy = fy + j, row = ((gy / f) | 0) * w, o = gy * FW;
@@ -162,6 +165,7 @@ export class FineLayer {
       }
     }
     if (x0 >= x1) return (this.box = null);
+    this.boxes = merge(boxes);
     return (this.box = [x0, y0, x1, y1]);
   }
   // a faded person: their fine pixels mixed with whoever is behind them, or what their proxy was
@@ -183,11 +187,27 @@ export class FineLayer {
   }
   // clear what compose drew
   clear() {
-    const b = this.box; if (!b) return;
+    if (!this.box) return;
     const FW = this.w * this.f;
-    for (let y = b[1]; y < b[3]; y++) this.buf.fill(0, y * FW + b[0], y * FW + b[2]);
-    this.box = null;
+    for (const b of this.boxes) for (let y = b[1]; y < b[3]; y++) this.buf.fill(0, y * FW + b[0], y * FW + b[2]);
+    this.box = null; this.boxes = [];
   }
+}
+
+// Boxes [x0, y0, x1, y1) that overlap or nearly touch, merged: the people in a few boxes that
+// together cover much less than the one box round them all
+export function merge(boxes, gap = 6) {
+  const out = boxes.map((b) => b.slice());
+  for (let joined = true; joined;) {
+    joined = false;
+    for (let i = 0; i < out.length; i++) for (let j = out.length - 1; j > i; j--) {
+      const a = out[i], b = out[j];
+      if (a[0] > b[2] + gap || b[0] > a[2] + gap || a[1] > b[3] + gap || b[1] > a[3] + gap) continue;
+      a[0] = Math.min(a[0], b[0]); a[1] = Math.min(a[1], b[1]); a[2] = Math.max(a[2], b[2]); a[3] = Math.max(a[3], b[3]);
+      out.splice(j, 1); joined = true;
+    }
+  }
+  return out;
 }
 
 // a over b (both opaque, RGBA little-endian) at alpha
