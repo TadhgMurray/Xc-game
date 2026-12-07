@@ -146,6 +146,8 @@ await import('./sideScenery.test.js');
 await import('./chaseScenery.test.js');
 // trees in the behind view stand on the ground, never cut off by ground beyond them
 await import('./chaseTrees.test.js');
+// trees in the side view stand on the field; the woods' canopy stays a band clear of the runners
+await import('./sideTrees.test.js');
 // the stadiums' scenery: marks on the oval, crowds, seat colours, the water jump
 await import('./trackScenery.test.js');
 // banked indoor ovals as drawn: level straights, smooth easements, the outside raised in both cameras
