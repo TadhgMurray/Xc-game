@@ -364,7 +364,11 @@ export class Race {
     return done.concat(this.order.filter((r) => !r.done));
   }
 
-  get player() { return this.runners.find((r) => r.isPlayer) || null; }
+  // Several people can race at once (multiplayer: js/net, js/ui/multi.js). Every human runner
+  // has isPlayer and its own ctrl. race.player is the one this screen belongs to: `localId`
+  // when set (an online guest), otherwise the first human, as in a one-player race.
+  get player() { return (this.localId && this.runners.find((r) => r.ath.id === this.localId)) || this.runners.find((r) => r.isPlayer) || null; }
+  get humans() { return this.runners.filter((r) => r.isPlayer); }
   get leader() { return this.order.find((r) => !r.done || r.place === 1) || this.order[0]; }
 
   // --- pacing helpers ----------------------------------------------------
@@ -460,7 +464,7 @@ export class Race {
       const p = style * clamp((r.w / ph.dprime) * 1.4, 0, 1) * (0.55 + 0.6 * (r.ath.a.iq || 50) / 100);
       const go = this.rng.chance(p);
       if (go) r.cover = { who: o, until: this.t + 35 };
-      if (o.isPlayer) { const m = (this.moveLog ||= { t: this.t, yes: [], no: 0 }); go ? m.yes.push(r) : m.no++; }
+      if (o.isPlayer) { const m = ((this.moveLogs ||= new Map()).get(o) || this.moveLogs.set(o, { t: this.t, yes: [], no: 0 }).get(o)); go ? m.yes.push(r) : m.no++; }
       break;
     }
     return r.cover ? this.cover(r, tgt, dRem) : tgt;
@@ -875,20 +879,18 @@ export class Race {
         for (const m of movers.slice(0, 2))
           this.log(`${shortName(m.r.ath)} is on the move, up ${m.up} places to ${ordinal(m.at)} ${trk ? `on lap ${j + 1}` : `between ${j} and ${j + 1} km`}.`, 'move', m.r);
       }
-      const P = this.player;
-      if (P && !P.done && P.splits[k - 1]) {
+      for (const P of this.humans) if (!P.done && P.splits[k - 1]) {
         const gap = P.splits[k - 1] - st;
         this.log(`${trk && !partial && !this.relay ? `Lap ${k}` : lab}: you're ${ordinal(P.curPlace)}, ${gap < 0.5 ? 'with the leaders' : `${gap < 10 ? gap.toFixed(1) : Math.round(gap)} s behind the leader`}${trk ? ` (${(P.splits[k - 1] - (k > 1 ? P.splits[k - 2] : 0)).toFixed(1)} lap)` : ''}.`, 'player', P);
       }
       this.nextSplit++;
     }
-    const m = this.moveLog;
-    if (m && this.t - m.t > 2.5) {
-      this.moveLog = null;
-      const P = this.player;
+    if (this.moveLogs) for (const [P, m] of this.moveLogs) {
+      if (this.t - m.t <= 2.5) continue;
+      this.moveLogs.delete(P);
       // one call per move: stragglers deciding later don't get their own line
-      if (P && !P.done && this.t - (this.moveSaid ?? -99) > 30) {
-        this.moveSaid = this.t;
+      if (!P.done && this.t - (P.moveSaid ?? -99) > 30) {
+        P.moveSaid = this.t;
         if (m.yes.length) this.log(`${m.yes.slice(0, 2).map((x) => shortName(x.ath)).join(' and ')}${m.yes.length > 2 ? ` and ${m.yes.length - 2} more` : ''} ${m.yes.length > 1 ? 'go' : 'goes'} with you.`, 'player', P);
         else if (m.no) this.log('Nobody goes with you. You have a gap.', 'player', P);
       }

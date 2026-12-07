@@ -34,6 +34,7 @@ export function runRace(app, opts) {
   const root = $('#scr-race');
   const unit = race.course.country === 'USA' ? 'mi' : 'km';
   const P = race.player;
+  const mp = opts.multi || null; // several people in the race: on this screen or online (multi.js)
   root.innerHTML = `
     <canvas class="race-cv"></canvas>
     <div class="hud">
@@ -58,7 +59,7 @@ export function runRace(app, opts) {
       <div class="ticker" id="ticker"></div>
       <div class="console" id="console">
         <div class="pl-place"><b id="c-place">—</b><span id="c-of">of ${race.runners.length}</span></div>
-        ${mode === 'player' ? playerCtrls() : mode === 'coach' ? `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">Call from the side: <b id="calls-left"></b></div><div class="team-list" id="team-list"></div></div>` : mode === 'manager' ? `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">Your runners: tap a name to follow, call orders as they pass</div><div class="team-list" id="team-list"></div></div>` : watchCtrls(race, myTeam)}
+        ${mode === 'player' ? mp?.consoleHtml?.() ?? playerCtrls() : mode === 'coach' ? `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">Call from the side: <b id="calls-left"></b></div><div class="team-list" id="team-list"></div></div>` : mode === 'manager' ? `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">Your runners: tap a name to follow, call orders as they pass</div><div class="team-list" id="team-list"></div></div>` : watchCtrls(race, myTeam)}
         <div class="prof-box">
           <div class="lbl"><span id="c-pace"></span><span class="speed" id="speed">${SPEEDS.map((s) => `<button class="cbtn" data-sp="${s}">${s}×</button>`).join('')}</span></div>
           <canvas class="prof" id="prof"></canvas>
@@ -117,6 +118,7 @@ export function runRace(app, opts) {
   // in the last few metres the surge button is the dip: lean the chest at the line
   const tryDip = () => { const P = race.player; if (ctrl && P && !P.done && race.D - P.s < 8 && P.dipAt == null) ctrl.dip = true; };
   const onKey = (e) => {
+    if (mp?.onKey?.(e)) return;
     if (e.repeat && !['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) return;
     const down = e.type === 'keydown';
     switch (e.code) {
@@ -142,6 +144,7 @@ export function runRace(app, opts) {
 
   // assigned, not added: #scr-race outlives each race, so listeners must not pile up
   root.onpointerdown = (e) => {
+    if (mp?.pointer?.(e)) return;
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;
     if (a === 'up') hold(() => effortBy(0.005));
@@ -149,7 +152,7 @@ export function runRace(app, opts) {
     if (a === 'surge' && ctrl) { touch(); ctrl.surge = true; tryDip(); b.setPointerCapture?.(e.pointerId); }
     if (a === 'left' || a === 'right') { steer(a === 'left' ? -1 : 1); b.setPointerCapture?.(e.pointerId); }
   };
-  const up = (e) => { release(); if (ctrl && ctrl.surge && e.type !== 'pointerleave') ctrl.surge = false; if (ctrl?.steer && e.type !== 'pointerleave') steer(0); };
+  const up = (e) => { if (mp?.pointer?.(e)) return; release(); if (ctrl && ctrl.surge && e.type !== 'pointerleave') ctrl.surge = false; if (ctrl?.steer && e.type !== 'pointerleave') steer(0); };
   root.onpointerup = up;
   root.onpointercancel = up;
   root.onclick = (e) => {
@@ -275,6 +278,7 @@ export function runRace(app, opts) {
   }
   function spectate() {
     // swap the effort controls for the spectator console
+    mp?.spectate?.();
     state.spectating = true;
     const c = $('.console .ctrls', root);
     if (c) c.outerHTML = watchCtrls(race, myTeam || P?.teamId);
@@ -292,11 +296,12 @@ export function runRace(app, opts) {
   const closeOverlay = () => $('.overlay', root)?.remove();
   function togglePause() {
     if (state.ended || state.countdown) return;
+    if (mp?.menu) { mp.menu(); return; } // online: the race can't stop for one person
     state.paused = !state.paused;
     $('#h-pause', root).textContent = state.paused ? 'Play' : 'Pause';
     if (state.paused) {
       const ov = overlay(`<div class="card sheetc"><div class="st-head"><h3>Paused</h3>${factsRow([['Clock', fmtTime(race.t, 0)], ['Race', `${race.div.short} ${distLabel(race)}`], ['Where', race.course.name]])}</div>
-        <div class="st-body">${mode === 'player' ? `<div class="st-sec"><h4>Controls</h4>${keysHelp()}</div>` : ''}<div class="st-sec"><h4>Settings</h4>${gfxPicker(scene.style)}${sound.panel()}</div></div>
+        <div class="st-body">${mode === 'player' ? `<div class="st-sec"><h4>Controls</h4>${mp?.keysHtml?.() || keysHelp()}</div>` : ''}<div class="st-sec"><h4>Settings</h4>${gfxPicker(scene.style)}${sound.panel()}</div></div>
         <div class="st-foot"><button class="btn go" data-o="resume">Resume</button><button class="btn" data-o="sim">Sim to finish</button><button class="btn ghost" data-o="quit">Leave race</button></div></div>`);
       ov.onclick = (e) => {
         const o = e.target.closest('[data-o]')?.dataset.o; if (!o) return;
@@ -310,7 +315,7 @@ export function runRace(app, opts) {
   function startSequence() {
     // the start sheet: the race in a header strip, what to know on the left, how to run it on the right
     const brief = mode === 'player' && race.cfg.raceDay ? briefing(race) : mode === 'player' && race.watch && race.player ? watchBrief(race) : '';
-    const how = mode === 'player' ? `<div class="st-sec"><h4>Controls</h4>${keysHelp()}</div>` : mode === 'manager' ? '<div class="st-sec"><h4>Your runners</h4><p style="margin:0 0 8px">Tap a name to follow that runner. <b>Push</b> asks for more for 75 seconds. <b>Settle</b> tells them to ease off.</p></div>' : mode === 'coach' ? `<div class="st-sec"><h4>From the side</h4><p style="margin:0 0 8px">${esc(opts.coach?.intro || '')}</p></div>` : '';
+    const how = mode === 'player' ? `<div class="st-sec"><h4>Controls</h4>${mp?.keysHtml?.() || keysHelp()}</div>` : mode === 'manager' ? '<div class="st-sec"><h4>Your runners</h4><p style="margin:0 0 8px">Tap a name to follow that runner. <b>Push</b> asks for more for 75 seconds. <b>Settle</b> tells them to ease off.</p></div>' : mode === 'coach' ? `<div class="st-sec"><h4>From the side</h4><p style="margin:0 0 8px">${esc(opts.coach?.intro || '')}</p></div>` : '';
     const intro = overlay(`<div class="card sheetc">
       <div class="st-head"><h3>${esc(race.course.name)}</h3>
         ${factsRow([['Where', race.course.place], ['Race', `${race.div.label}, ${distLabel(race)}`], ['Starters', race.runners.length], ['Weather', race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`]])}</div>
@@ -322,6 +327,7 @@ export function runRace(app, opts) {
     intro.onclick = (e) => {
       const o = e.target.closest('[data-o]')?.dataset.o; if (!o) return;
       if (o === 'sim') { closeOverlay(); finishNow(); return; }
+      if (mp?.onGo?.()) return; // online guests: the host starts the race
       state.countdown = 3;
       const ov = overlay(`<div class="countdown">3</div>`); ov.style.background = 'transparent';
       const t = setInterval(() => {
@@ -335,6 +341,7 @@ export function runRace(app, opts) {
   }
 
   function finishNow() {
+    if (mp?.canFinish && !mp.canFinish()) return;
     state.paused = true;
     race.simulateToEnd(0.25);
     end();
@@ -343,6 +350,7 @@ export function runRace(app, opts) {
     if (state.ended) return;
     state.ended = true;
     cleanup();
+    mp?.ended?.();
     showResults(app, race, { mode, myTeam, focusId: coachR?.ath.id, onContinue: opts.onDone, continueLabel: opts.continueLabel });
   }
   function cleanup() {
@@ -353,6 +361,7 @@ export function runRace(app, opts) {
     window.removeEventListener('resize', onResize);
     root.onpointerdown = root.onpointerup = root.onpointercancel = root.onclick = null;
     release();
+    mp?.cleanup?.();
   }
   const onResize = () => scene.resize();
   window.addEventListener('resize', onResize);
@@ -404,7 +413,7 @@ export function runRace(app, opts) {
     const ch = el.console.offsetHeight;
     if (ch !== state.ch) { state.ch = ch; document.documentElement.style.setProperty('--console-h', ch + 'px'); }
     scene.insetBottom = ch;
-    if (mode === 'player' && P && !state.spectating) playerHud();
+    if (mode === 'player' && P && !state.spectating) mp?.hud ? mp.hud(dt) : playerHud();
     state.boardT -= dt;
     if (state.boardT <= 0) {
       state.boardT = 0.25;
@@ -419,7 +428,9 @@ export function runRace(app, opts) {
     while (state.lastEv < race.events.length) {
       const ev = race.events[state.lastEv++];
       if (ev.type === 'info' && race.t > 1) continue;
-      const d = document.createElement('div'); d.className = ev.type; d.textContent = ev.text;
+      const text = mp?.evText ? mp.evText(ev) : ev.text; // another player's "you" lines
+      if (text == null) continue;
+      const d = document.createElement('div'); d.className = ev.type; d.textContent = text;
       el.tick.appendChild(d);
       while (el.tick.children.length > 3) el.tick.firstChild.remove();
       setTimeout(() => d.remove(), 9000);
@@ -564,7 +575,8 @@ export function runRace(app, opts) {
   // --- loop --------------------------------------------------------------
   function frame(now) {
     const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
-    if (!state.paused && !race.done) {
+    if (mp?.advance) mp.advance(dt); // an online guest: the host's race, as it arrives
+    else if (!state.paused && !race.done) {
       if (state.spectating && state.cam === 'dir') { state.pickT -= dt; if (state.pickT <= 0) { state.pickT = 0.5; directorTick(); } }
       const focus = scene.follow || P;
       if (focus && !state.spectating && !state.autoSlowed && !focus.done && race.D - focus.s < 320 && state.speed > 2 && !(state.userSpeedAt > 0 && race.t - state.userSpeedAt < 20)) { state.autoSlowed = true; setSpeed(2, false); }
@@ -574,13 +586,14 @@ export function runRace(app, opts) {
       const n = Math.max(1, Math.ceil(simDt / 0.1));
       for (let i = 0; i < n && !race.done; i++) race.step(simDt / n);
     }
+    mp?.frame?.(dt);
     scene.timeScale = state.paused ? 0 : state.speed;
     scene.frame(state.paused ? 0 : dt);
     hud(dt);
     sound.update({ race, focus: scene.follow || P || race.order[0], P, speed: state.speed, paused: state.paused && race.t > 0, view: scene.view, dt });
-    if (P && P.done && !state.playerDoneShown) {
+    if ((mp?.localDone ? mp.localDone() : P && P.done) && !state.playerDoneShown) {
       state.playerDoneShown = true;
-      const ov = overlay(`<div class="card done"><h3><span class="lcd">${ordinal(P.place)}</span> <span class="lcd">${fmtTime(P.time)}</span></h3><p>${P.place === 1 ? 'You won.' : `${fmtTime(P.time - race.results()[0].r.time)} behind the winner.`} ${race.runners.length - race.finishers.length} still running.</p>
+      const ov = overlay(mp?.doneHtml?.() || `<div class="card done"><h3><span class="lcd">${ordinal(P.place)}</span> <span class="lcd">${fmtTime(P.time)}</span></h3><p>${P.place === 1 ? 'You won.' : `${fmtTime(P.time - race.results()[0].r.time)} behind the winner.`} ${race.runners.length - race.finishers.length} still running.</p>
         <div class="btn-row"><button class="btn go" data-o="res">See results</button><button class="btn" data-o="watch">Watch the rest</button></div></div>`);
       ov.style.background = 'rgba(6,7,6,.25)';
       ov.onclick = (e) => {
@@ -592,6 +605,7 @@ export function runRace(app, opts) {
     if (race.done && !state.ended) { if (!state.doneAt) state.doneAt = now; if (now - state.doneAt > 1800) { end(); return; } }
     state.raf = requestAnimationFrame(frame);
   }
+  mp?.attach?.({ app, race, root, scene, state, overlay, closeOverlay, setSpeed, end, finishNow, spectate, cleanup, opts });
   state.raf = requestAnimationFrame(frame);
   startSequence();
   return { scene, cleanup };

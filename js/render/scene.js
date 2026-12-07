@@ -1473,7 +1473,7 @@ export class Scene {
       ctx.fillStyle = `rgba(15,20,10,${shadowA})`;
       ctx.beginPath(); ctx.ellipse(x - this.sunDir * 0.35 * kpx, y, 0.42 * kpx, 0.09 * kpx, 0, 0, TAU); ctx.fill();
       if (r.isPlayer || (this.highlightTeam && r.teamId === this.highlightTeam)) {
-        ctx.strokeStyle = r.isPlayer ? '#e2231a' : 'rgba(255,255,255,0.85)'; ctx.lineWidth = Math.max(1.5, kpx * 0.05);
+        ctx.strokeStyle = r.isPlayer ? r.tag || '#e2231a' : 'rgba(255,255,255,0.85)'; ctx.lineWidth = Math.max(1.5, kpx * 0.05);
         ctx.beginPath(); ctx.ellipse(x, y, 0.5 * kpx, 0.13 * kpx, 0, 0, TAU); ctx.stroke();
       }
       const pose = jumpLegs(computePose(r.phase, { height: r.ath.look.height, gait: r.ath.look.gait, arm: r.ath.look.arm, intensity, lean, bonk: r.bonk && !r.done, walk }), jp);
@@ -1782,8 +1782,9 @@ export class Scene {
       r._lo = r._lo == null || r._lseen !== this.frameNo - 1 ? off : r._lo + (off - r._lo) * ease;
       r._lseen = this.frameNo;
       y = r._sy + r._lo;
-      const bg = kind === 'player' ? '#e2231a' : kind === 'team' ? (r.team?.colors[0] || '#222') : 'rgba(255,255,255,0.92)';
-      const fg = kind === 'lead' ? '#111' : kind === 'team' ? (luminance(bg) > 0.6 ? '#111' : '#fff') : '#fff';
+      // r.tag: each player's own colour when several people race (multiplayer)
+      const bg = kind === 'player' ? r.tag || '#e2231a' : kind === 'team' ? (r.team?.colors[0] || '#222') : 'rgba(255,255,255,0.92)';
+      const fg = kind === 'lead' ? '#111' : kind === 'team' || r.tag ? (luminance(bg) > 0.6 ? '#111' : '#fff') : '#fff';
       // keep the tag on screen; the pointer still points at the runner
       const bx = clamp(x, tw / 2 + 4, this.W - tw / 2 - 4), px = clamp(x, bx - tw / 2 + 6, bx + tw / 2 - 6);
       y = Math.max(y, th / 2 + 4);

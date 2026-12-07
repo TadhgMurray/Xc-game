@@ -876,7 +876,7 @@ export class ChaseView {
           ctx.globalAlpha = fade;
           ctx.fillStyle = 'rgba(15,20,10,0.22)'; ctx.beginPath(); ctx.ellipse(base.x, base.y, 0.32 * p.k, 0.07 * p.k, 0, 0, TAU); ctx.fill();
           if (r.isPlayer || (sc.highlightTeam && r.teamId === sc.highlightTeam)) {
-            ctx.strokeStyle = r.isPlayer ? '#e2231a' : 'rgba(255,255,255,0.85)'; ctx.lineWidth = Math.max(1.5, 0.05 * p.k);
+            ctx.strokeStyle = r.isPlayer ? r.tag || '#e2231a' : 'rgba(255,255,255,0.85)'; ctx.lineWidth = Math.max(1.5, 0.05 * p.k);
             ctx.beginPath(); ctx.ellipse(base.x, base.y, 0.42 * p.k, 0.1 * p.k, 0, 0, TAU); ctx.stroke();
           }
           ctx.globalAlpha = 1;

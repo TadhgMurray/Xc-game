@@ -156,3 +156,5 @@ await import('./ui.test.js');
 await import('./names.test.js');
 // the game's words: no stock phrases or exclamation marks, plain race commentary
 await import('./words.test.js');
+// multiplayer: several people in one race, the wire format, the session, the relay server
+await import('./multi.test.js');
