@@ -2,7 +2,7 @@
 // a critical-speed / W' physiology model used by the race engine.
 
 import { clamp, RNG } from '../util.js';
-import { FIRST_M, FIRST_F, LAST, NATIONS } from '../data/names.js';
+import { pickName } from './naming.js';
 
 export const ATTRS = [
   { k: 'end', label: 'Endurance', short: 'END', tip: 'Aerobic engine. Sets the pace you can hold.' },
@@ -31,8 +31,13 @@ const HAIR = ['#1d1612', '#2e211a', '#4a3020', '#6b4428', '#a06a3a', '#d4a55a', 
 let NEXT_ID = 1;
 export const newId = () => 'a' + (NEXT_ID++).toString(36) + Math.floor(Math.random() * 1e6).toString(36);
 
-export function randomLook(rng, sex, nation) {
-  let skin = rng.pick(SKIN);
+// skin tones for a runner named from a place where most runners are darker or lighter (no extra draw)
+const DARK = ['#6b4029', '#4a2c1d', '#5a3624', '#7a4a30'];
+const LIGHT = ['#f1c9a5', '#e5b48f', '#f6d7bd'];
+const SKIN_FROM = { KEN: DARK, ETH: DARK, UGA: DARK, ERI: DARK, afw: DARK, afe: [...DARK, '#8d5a3b'], JPN: LIGHT, jp: LIGHT, cn: LIGHT, kr: LIGHT, vn: [...LIGHT, '#d19a6e'], ph: ['#e5b48f', '#d19a6e', '#b57a50'], in: ['#d19a6e', '#b57a50', '#8d5a3b'] };
+
+export function randomLook(rng, sex, nation, origin = null) {
+  let skin = rng.pick((!nation && SKIN_FROM[origin]) || SKIN);
   if (['KEN', 'ETH', 'UGA', 'ERI'].includes(nation)) skin = rng.pick(['#6b4029', '#4a2c1d', '#5a3624', '#7a4a30']);
   if (nation === 'JPN') skin = rng.pick(['#f1c9a5', '#e5b48f', '#f6d7bd']);
   const darkSkin = ['#6b4029', '#4a2c1d', '#5a3624', '#7a4a30', '#8d5a3b'].includes(skin);
@@ -49,10 +54,9 @@ export function randomLook(rng, sex, nation) {
 }
 
 // Build a runner. `level` is roughly their endurance rating; other ratings scatter around it.
-export function makeAthlete(rng, { sex = 'M', level = 55, spread = 9, nation = null, age = 16, first, last, tactic } = {}) {
-  const n = nation && NATIONS[nation];
-  const pool = n && n.m ? (sex === 'F' ? n.f : n.m) : null;
-  const fpool = n && n.first ? n.first[sex] : (sex === 'F' ? FIRST_F : FIRST_M);
+// The name comes from where they're from (`nation`, or the US `region` and `tier`); a `book`
+// (a NameBook, js/sim/naming.js) keeps it clear of the names already in the field or roster.
+export function makeAthlete(rng, { sex = 'M', level = 55, spread = 9, nation = null, age = 16, first, last, tactic, region = null, tier = null, book = null } = {}) {
   const end = clamp(Math.round(rng.normal(level, spread * 0.55)), 20, 99);
   const near = (bias = 0, sd = 9) => clamp(Math.round(rng.normal(end + bias, sd)), 15, 99);
   const a = { end, spd: near(-4, 11), hil: near(-3, 10), mud: near(-6, 12), kck: near(-5, 12), iq: near(-8, 12), con: near(-6, 11) };
@@ -60,14 +64,15 @@ export function makeAthlete(rng, { sex = 'M', level = 55, spread = 9, nation = n
   let t = tactic || rng.pick(archetypes);
   if (!tactic && a.kck > a.end + 6) t = 'kick';
   if (!tactic && a.end > a.kck + 10 && rng.chance(0.5)) t = 'front';
+  const nm = pickName(rng, { sex, nation, region, tier, book, first: first || null, last: last || null });
   return {
     id: newId(),
-    first: first || rng.pick(fpool),
-    last: last || (pool ? rng.pick(pool) : rng.pick(LAST)),
+    first: nm.first,
+    last: nm.last,
     sex, age, nation,
     a, pot: clamp(Math.round(end + rng.range(4, 22)), end, 99),
     tactic: t,
-    look: randomLook(rng, sex, nation),
+    look: randomLook(rng, sex, nation, nm.origin),
     fitness: 0.5, fatigue: 0.2, injury: 0,
   };
 }

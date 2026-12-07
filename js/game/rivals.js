@@ -17,6 +17,7 @@
 
 import { RNG, clamp, hashStr, ordinal, fmtTime } from '../util.js';
 import { makeAthlete, ovr, fullName } from '../sim/athlete.js';
+import { NameBook } from '../sim/naming.js';
 import { HS_TEAMS, PRO_CLUBS, NATIONS } from '../data/names.js';
 import { teamFromTuple, makeField, BASE_LEVEL } from './fields.js';
 import { programsFor, programById, programTeam, confMembers, conferenceOf } from './programs.js';
@@ -94,7 +95,8 @@ export function makeRival(c, rng, scope) {
   const team = teamFor(c, scope, rng);
   const nation = c.tier === 'pro' ? team.nation || 'USA' : null;
   const off = +rng.range(-3, 4).toFixed(1);
-  const ath = makeAthlete(rng, { sex: c.sex, level: c.ath.a.end + off, age: c.ath.age, nation: nation === 'USA' ? null : nation, tactic: STYLES[style].tactic });
+  const book = new NameBook([c.ath, ...(c.mates || []), ...active(c).map((rv) => rv.ath)]); // a name of their own
+  const ath = makeAthlete(rng, { sex: c.sex, level: c.ath.a.end + off, age: c.ath.age, nation: nation === 'USA' ? null : nation, tactic: STYLES[style].tactic, region: team.region, tier: c.tier, book });
   for (const [k, d] of Object.entries(K.ARCHETYPES[style].mod)) ath.a[k] = clamp(ath.a[k] + d, 15, 99);
   ath.a.end = clamp(c.ath.a.end + off, 20, 99);
   ath.pot = Math.round(clamp((c.ath.pot || 85) + rng.range(-5, 4), 70, 98));
@@ -308,11 +310,13 @@ export function includeXC(c, meet, include, rng, { divKey, level, strength = nul
     if (!teamIn(c, rv, meet)) { include.push({ team: rv.team, athletes: [rv.ath], indiv: true }); continue; }
     const n = (c.tier === 'pro' ? 6 : 7) - 1;
     let mates = [];
+    const avoid = [rv.ath, ...include.flatMap((x) => x.athletes)];
     try {
-      const f = makeField(rng, { divKey, nTeams: 1, perTeam: n, level, only: [tid], clubs: !!meet.clubs || (c.tier === 'pro' && scopeOf(c, rv) === 'usa'), strength });
+      const f = makeField(rng, { divKey, nTeams: 1, perTeam: n, level, only: [tid], clubs: !!meet.clubs || (c.tier === 'pro' && scopeOf(c, rv) === 'usa'), strength, avoid });
       mates = f.entrants.map((e) => e.ath);
     } catch { mates = []; }
-    if (mates.length < n) for (let k = mates.length; k < n; k++) mates.push(makeAthlete(rng, { sex: c.sex, level: level - 1 - k * 1.5, age: rv.ath.age, nation: rv.ath.nation && rv.ath.nation !== 'USA' ? rv.ath.nation : null }));
+    const book = new NameBook([...avoid, ...mates]);
+    if (mates.length < n) for (let k = mates.length; k < n; k++) mates.push(makeAthlete(rng, { sex: c.sex, level: level - 1 - k * 1.5, age: rv.ath.age, nation: rv.ath.nation && rv.ath.nation !== 'USA' ? rv.ath.nation : null, region: rv.team.region, tier: c.tier, book }));
     include.push({ team: rv.team, athletes: [rv.ath, ...mates] });
   }
   return include;

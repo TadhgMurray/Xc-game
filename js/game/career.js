@@ -2,6 +2,7 @@
 
 import { RNG, clamp, store, fmtTime, ordinal } from '../util.js';
 import { makeAthlete, ovr, physiology, dayFormRoll, fullName, shortName } from '../sim/athlete.js';
+import { NameBook } from '../sim/naming.js';
 import { COURSES, courseById, raceDistance, DIVISIONS, courseStats } from '../data/courses.js';
 import { HS_TEAMS, PRO_CLUBS } from '../data/names.js';
 import { Race, meetForecast } from '../sim/race.js';
@@ -54,7 +55,7 @@ export function newCareer(o) {
   const seed = o.seed ?? (Math.random() * 1e9) | 0;
   const rng = new RNG(seed);
   const T = TALENT[o.talent];
-  const ath = makeAthlete(rng, { sex: o.sex, level: T.lvl, tactic: o.tactic, first: o.first, last: o.last, age: 14 });
+  const ath = makeAthlete(rng, { sex: o.sex, level: T.lvl, tactic: o.tactic, first: o.first, last: o.last, age: 14, region: o.region });
   ath.id = 'me';
   for (const [k, d] of Object.entries(ARCHETYPES[o.archetype].mod)) ath.a[k] = clamp(ath.a[k] + d, 15, 99);
   ath.a.end = T.lvl + rng.range(-1, 1);
@@ -134,8 +135,9 @@ export function migrateCareer(c) {
 function makeMates(rng, c, n) {
   const base = c.tier === 'hs' ? BASE_LEVEL.hs - 2 : c.tier === 'college' ? BASE_LEVEL.college - 2 + ((c.team.prestige || 75) - 75) * 0.25 : BASE_LEVEL.pro - 3;
   const out = [];
+  const book = new NameBook([c.ath, ...(c.mates || []), ...RV.active(c).map((rv) => rv.ath)]);
   for (let i = 0; i < n; i++) {
-    const m = makeAthlete(rng, { sex: c.sex, level: base - i * 1.2 + rng.normal(0, 3), age: c.tier === 'hs' ? 14 + (i % 4) : 18 + (i % 4), nation: c.tier === 'pro' ? 'USA' : null });
+    const m = makeAthlete(rng, { sex: c.sex, level: base - i * 1.2 + rng.normal(0, 3), age: c.tier === 'hs' ? 14 + (i % 4) : 18 + (i % 4), nation: c.tier === 'pro' ? 'USA' : null, region: c.tier === 'hs' ? c.region : c.team?.region, tier: c.tier, book });
     m.yr = (i % 4) + 1;
     ensureTrainingState(m, c.tier);
     out.push(m);
@@ -878,7 +880,7 @@ export function endSeason(c) {
   for (const m of c.mates) { offseasonGrowth(m, rng); m.yr = (m.yr || 1) + 1; }
   if (c.tier !== 'pro') {
     const leaving = c.mates.filter((m) => m.yr > 4);
-    const fresh = c.tier === 'college' && program(c) ? programFreshmen(rng, program(c), c.sex, leaving.length) : makeMates(rng, c, leaving.length).map((m) => ((m.yr = 1), m));
+    const fresh = c.tier === 'college' && program(c) ? programFreshmen(rng, program(c), c.sex, leaving.length, [c.ath, ...c.mates]) : makeMates(rng, c, leaving.length).map((m) => ((m.yr = 1), m));
     c.mates = c.mates.filter((m) => m.yr <= 4).concat(fresh);
     if (leaving.length) c.news.push(`${leaving.length} teammate${leaving.length > 1 ? 's' : ''} graduated: ${leaving.slice(0, 4).map(fullName).join(', ')}.`);
   }

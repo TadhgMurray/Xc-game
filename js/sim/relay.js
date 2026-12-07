@@ -16,6 +16,7 @@
 
 import { Race } from './race.js';
 import { physiology, trackPhysiology, dayFormRoll, makeAthlete, shortName } from './athlete.js';
+import { NameBook } from './naming.js';
 import { clamp, fmtTime, ordinal, RNG } from '../util.js';
 // finish times rounded up to the hundredth, as photo-finish timing does
 const fmtFin = (t) => fmtTime(Math.ceil(t * 100 - 1e-6) / 100, 2);
@@ -107,7 +108,7 @@ export function specialize(ath, dist, rng) {
 const LEG_ORDER = [1, 3, 2, 0];
 export function relayField(rng, { divKey, relay, nTeams, level, include = [] }) {
   const R = RELAYS[relay];
-  const f = makeField(rng, { divKey, nTeams, perTeam: 4, level });
+  const f = makeField(rng, { divKey, nTeams, perTeam: 4, level, avoid: include.flatMap((inc) => inc.legs) });
   const byTeam = {};
   for (const e of f.entrants) (byTeam[e.teamId] ||= []).push(e.ath);
   const teams = { ...f.teams }, entrants = [];
@@ -123,13 +124,14 @@ export function relayField(rng, { divKey, relay, nTeams, level, include = [] }) 
 // The player's team: you on the leg you picked, three teammates around your level.
 export function playerRelayTeam(rng, { divKey, relay, me, leg, level, nation = null }) {
   const R = RELAYS[relay], div = DIVISIONS[divKey];
+  const book = new NameBook([me]);
   const legs = R.legs.map((d, k) => {
     if (k === leg) {
       if (d <= 400) { me.a.end = clamp(me.a.end - 10, 20, 99); me.a.spd = clamp(me.a.spd + 3, 20, 99); me.a.kck = clamp(me.a.kck + 3, 20, 99); me.relayLeg = d; }
       else specialize(me, d, rng);
       return me;
     }
-    return specialize(makeAthlete(rng, { sex: div.sex, level: level + 1 - k * 1.2, nation }), d, rng);
+    return specialize(makeAthlete(rng, { sex: div.sex, level: level + 1 - k * 1.2, nation, tier: div.tier, book }), d, rng);
   });
   return legs;
 }

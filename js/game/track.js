@@ -349,7 +349,7 @@ export function buildTrackRace(c, meet, ev) {
   const need = Math.max(2, fieldSize(meet, ev) - have);
   // generate a pool of runners and take the best of it: a seeded section, or a final's qualifiers
   const nT = meet.teams || need;
-  const opts = { divKey, nTeams: nT, perTeam: Math.max(1, Math.ceil((need * (meet.depth || 1)) / nT)), level: BASE_LEVEL[tier] + meet.lvl, clubs: !!meet.clubs, exclude: meet.clubs ? [c.team.id] : [c.team.id, ...include.map((x) => x.team.id)] }; // only four clubs: a rival's club still fields others
+  const opts = { divKey, nTeams: nT, perTeam: Math.max(1, Math.ceil((need * (meet.depth || 1)) / nT)), level: BASE_LEVEL[tier] + meet.lvl, clubs: !!meet.clubs, exclude: meet.clubs ? [c.team.id] : [c.team.id, ...include.map((x) => x.team.id)], avoid: include.flatMap((x) => x.athletes) }; // only a few clubs: a rival's club still fields others
   if (tier === 'hs' && meet.local) opts.region = c.region;
   if (tier === 'college') {
     const prog = K.program(c);

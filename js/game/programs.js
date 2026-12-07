@@ -4,8 +4,9 @@
 // philosophies and every athlete are invented.
 
 import { RNG, clamp, hashStr } from '../util.js';
-import { COLLEGES, FIRST_M, FIRST_F, LAST } from '../data/names.js';
+import { COLLEGES } from '../data/names.js';
 import { makeAthlete, ovr } from '../sim/athlete.js';
+import { NameBook, coachName } from '../sim/naming.js';
 import { BASE_LEVEL } from './fields.js';
 import { ensureTrainingState, MILES } from './training.js';
 
@@ -73,6 +74,7 @@ const HOME_COURSES = {
 // programmes that live and train at altitude (roughly 4,300 ft and up)
 const ALTITUDE = ['NAU', 'AFA', 'WYO', 'COLO', 'UNM', 'CLST', 'BYU', 'UTAH', 'MTST', 'UNCO', 'USU', 'WEB'];
 
+const COACHES = new NameBook(); // no two programmes share a coach's name or surname
 function build(t, i) {
   const [name, short, c1, c2, prM, prF, region, conf] = t;
   const prestige = Math.max(prM, prF);
@@ -81,7 +83,7 @@ function build(t, i) {
   // the very best programmes lean to volume or balance; small ones are more varied
   const phil = prestige >= 86 ? rng.pick(['mileage', 'balanced', 'mileage', 'strength', 'speed']) : rng.pick(philKeys);
   const coachSex = rng.chance(0.35) ? 'F' : 'M';
-  const coach = `${rng.pick(coachSex === 'F' ? FIRST_F : FIRST_M)} ${rng.pick(LAST)}`;
+  const coach = coachName(rng, coachSex, { region, book: COACHES });
   const homes = HOME_COURSES[region] || ['franklin'];
   const facilities = clamp(Math.round((prestige - 58) / 13 + rng.range(-0.6, 0.6)), 1, 3);
   return {
@@ -191,10 +193,11 @@ export function programRoster(seed, p, sex, season, n = 13) {
   const rng = new RNG((seed ^ hashStr(p.id + ':' + season)) >>> 0);
   const base = programLevel(p, sex);
   const out = [];
+  const book = new NameBook();
   for (let i = 0; i < n; i++) {
     const yr = (i % 4) + 1;
     // seniors are a few points better than freshmen: everyone grows about that much a year
-    const m = makeAthlete(rng, { sex, level: base - i * 0.6 + (yr - 2.5) * 2.2 + rng.normal(0, 2.4), age: 17 + yr });
+    const m = makeAthlete(rng, { sex, level: base - i * 0.6 + (yr - 2.5) * 2.2 + rng.normal(0, 2.4), age: 17 + yr, region: p.region, tier: 'college', book });
     m.yr = yr;
     ensureTrainingState(m, 'college');
     out.push(m);
@@ -204,11 +207,12 @@ export function programRoster(seed, p, sex, season, n = 13) {
 
 export const programLevel = (p, sex) => BASE_LEVEL.college - 1 + (prestigeOf(p, sex) - 75) * 0.25;
 
-// incoming freshmen for a programme, after its seniors graduate
-export function programFreshmen(rng, p, sex, n) {
+// incoming freshmen for a programme, after its seniors graduate (`roster`: who they join)
+export function programFreshmen(rng, p, sex, n, roster = []) {
   const out = [];
+  const book = new NameBook(roster);
   for (let i = 0; i < n; i++) {
-    const m = makeAthlete(rng, { sex, level: programLevel(p, sex) - 3.6 + rng.normal(0, 2.6), age: 18 });
+    const m = makeAthlete(rng, { sex, level: programLevel(p, sex) - 3.6 + rng.normal(0, 2.6), age: 18, region: p.region, tier: 'college', book });
     m.yr = 1;
     ensureTrainingState(m, 'college');
     out.push(m);

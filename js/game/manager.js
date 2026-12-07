@@ -3,6 +3,7 @@
 
 import { RNG, clamp, store, fmtTime, ordinal } from '../util.js';
 import { makeAthlete, ovr, dayFormRoll, fullName, shortName } from '../sim/athlete.js';
+import { NameBook } from '../sim/naming.js';
 import { Race, meetForecast } from '../sim/race.js';
 import { courseById, raceDistance } from '../data/courses.js';
 import { HS_TEAMS, COLLEGES } from '../data/names.js';
@@ -43,12 +44,13 @@ function teamOffset(d) {
   return top.reduce((s, x) => s + x, 0) / 7 - BASE_LEVEL[d.tier] + 7.5;
 }
 
-function freshAthlete(rng, d, yr, off) {
+// `avoid`: others whose names this one shouldn't share, beyond the roster (a recruiting class)
+function freshAthlete(rng, d, yr, off, avoid = []) {
   // calibrated so a roster built at offset `off` races like a league team of strength `off`
   const base = BASE_LEVEL[d.tier] + off - 8.5;
   const age = (d.tier === 'hs' ? 13 : 17) + yr;
   const lvl = base + (yr - 2.5) * (d.tier === 'hs' ? 3.2 : 2.4) + rng.normal(0, 4.5);
-  const a = makeAthlete(rng, { sex: d.sex, level: lvl, age });
+  const a = makeAthlete(rng, { sex: d.sex, level: lvl, age, region: d.region, tier: d.tier, book: new NameBook([...(d.roster || []), ...avoid]) });
   a.yr = yr; a.load = 'normal';
   a.scout = clamp(Math.round(a.pot + rng.normal(0, 5)), 40, 99);
   a.best = {};
@@ -322,7 +324,7 @@ function makeProspects(d, rng) {
   const n = d.tier === 'college' ? 14 : 10;
   const out = [];
   for (let i = 0; i < n; i++) {
-    const p = freshAthlete(rng, d, 1, (d.tier === 'college' ? (d.prestige - 75) * 0.2 - 4 : (d.prestige - 60) * 0.15 - 5.5) + rng.normal(0, 3));
+    const p = freshAthlete(rng, d, 1, (d.tier === 'college' ? (d.prestige - 75) * 0.2 - 4 : (d.prestige - 60) * 0.15 - 5.5) + rng.normal(0, 3), out);
     // a few real gems in every class
     if (rng.chance(0.15)) { p.pot = clamp(p.pot + rng.int(4, 10), 40, 99); for (const k of Object.keys(p.a)) p.a[k] = clamp(p.a[k] + 3, 1, 99); }
     p.scout = clamp(Math.round(p.pot + rng.normal(0, 6)), 40, 99);

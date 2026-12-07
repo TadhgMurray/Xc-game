@@ -3,6 +3,7 @@
 import { $, $$, esc, RNG, store, clamp } from '../util.js';
 import { COURSES, TRACKS, TRACK_EVENTS, eventName, xcDist, DIVISIONS, courseById, courseStats, raceDistance, TERRAIN } from '../data/courses.js';
 import { makeAthlete, TACTICS, ATTRS } from '../sim/athlete.js';
+import { NameBook } from '../sim/naming.js';
 import { Race } from '../sim/race.js';
 import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
 import { drawMap, drawProfile } from '../render/overview.js';
@@ -171,7 +172,8 @@ export function quickRace(app, preset = {}) {
       me.hrd = Math.round(clamp(L - 22 + (STRENGTHS[st.str].hrd || 0), 25, 95)); // hurdling: a steepler has drilled it
       const team = { id: 'tYOU', name: tier === 'pro' ? 'Harrier International' : 'Harrier Track Club', short: 'HTC', colors: ['#e2231a', '#ffffff'], kitStyle: 'sash' };
       const mates = [];
-      for (let k = 0; k < (trk ? 0 : tier === 'pro' ? 5 : 6); k++) mates.push(makeAthlete(rng, { sex: div.sex, level: base + bump + 1 - k * 1.5, nation: tier === 'pro' ? 'USA' : null }));
+      const book = new NameBook([me]);
+      for (let k = 0; k < (trk ? 0 : tier === 'pro' ? 5 : 6); k++) mates.push(makeAthlete(rng, { sex: div.sex, level: base + bump + 1 - k * 1.5, nation: tier === 'pro' ? 'USA' : null, tier, book }));
       include.push({ team, athletes: [me, ...mates] });
       playerIds.push(me.id);
     }
@@ -206,7 +208,7 @@ export function quickRace(app, preset = {}) {
 // speed, a steepler's hurdling), so the 800 is not won by a 10,000 m runner.
 function trackField(rng, ev, tier, opts) {
   const need = opts.nTeams, include = opts.include || [];
-  const f = makeField(rng, { ...opts, nTeams: Math.ceil(need * 1.5), include: [] });
+  const f = makeField(rng, { ...opts, nTeams: Math.ceil(need * 1.5), include: [], avoid: include.flatMap((x) => x.athletes) });
   const picked = f.entrants.map((e) => ({ e, k: eventFit(e.ath, ev) + rng.normal(0, 1.5) })).sort((a, b) => b.k - a.k).slice(0, need).map((x) => x.e);
   for (const e of picked) specialize(e.ath, ev, rng, tier);
   const teams = {}, entrants = [];

@@ -152,3 +152,5 @@ await import('./bank.test.js');
 await import('./pixel.test.js');
 // the screens' markup helpers: fact rows and the race console's status lines
 await import('./ui.test.js');
+// runner names: the pools, no repeats in a field, no famous runners, old saves keep their names
+await import('./names.test.js');

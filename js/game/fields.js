@@ -2,6 +2,7 @@
 
 import { RNG, clamp } from '../util.js';
 import { makeAthlete } from '../sim/athlete.js';
+import { NameBook } from '../sim/naming.js';
 import { HS_TEAMS, COLLEGES, NATIONS, PRO_CLUBS } from '../data/names.js';
 import { DIVISIONS } from '../data/courses.js';
 
@@ -26,7 +27,9 @@ const NATION_STRENGTH = { KEN: 6, ETH: 6, UGA: 4, ERI: 2, USA: 0, GBR: -1, ESP: 
 // Build a field. Returns { teams: {id: team}, entrants: [{ath, teamId}] }
 // `only` restricts the pool to these team ids (a conference meet); `prefer` puts
 // these first (a regional meet), then `near` (neighbouring regions), topping up from everyone else.
-export function makeField(rng, { divKey, nTeams = 12, perTeam, level, region, include = [], exclude = [], clubs = false, strength = null, best = false, only = null, prefer = null, near = null }) {
+// Names in the field never repeat, and stay clear of `include` and `avoid` (runners who race
+// alongside but are added later, as in a track or relay field).
+export function makeField(rng, { divKey, nTeams = 12, perTeam, level, region, include = [], exclude = [], clubs = false, strength = null, best = false, only = null, prefer = null, near = null, avoid = [] }) {
   const div = DIVISIONS[divKey];
   const tier = div.tier;
   const base = level ?? BASE_LEVEL[tier];
@@ -40,6 +43,7 @@ export function makeField(rng, { divKey, nTeams = 12, perTeam, level, region, in
   if (prefer || near) pool.sort((a, b) => rank(a) - rank(b));
   if (strength && best) pool.sort((a, b) => rank(a) - rank(b) || (strength[b.id] ?? -99) - (strength[a.id] ?? -99));
   const teams = {}, entrants = [];
+  const book = new NameBook([...include.flatMap((inc) => inc.athletes || inc.legs || []), ...avoid]);
   for (const t of pool.slice(0, nTeams)) {
     teams[t.id] = t;
     const tStrength = strength && strength[t.id] != null ? strength[t.id] + rng.normal(0, 1) : clubs ? rng.normal(-1, 2) : tier === 'pro' ? (NATION_STRENGTH[t.nation] ?? -3) + rng.normal(0, 1.5) : tier === 'college' ? (t.prestige - 75) * 0.12 + rng.normal(0, 1.8) : rng.normal(0, 3.5);
@@ -47,7 +51,7 @@ export function makeField(rng, { divKey, nTeams = 12, perTeam, level, region, in
       const depth = -k * (tier === 'pro' ? 1.1 : tier === 'college' ? 0.9 : 1.15);
       const lvl = clamp(base + tStrength + depth + rng.normal(0, tier === 'college' ? 2 : 2.6), 25, 97);
       const nation = tier === 'pro' ? t.nation : null;
-      const ath = makeAthlete(rng, { sex: div.sex, level: lvl, spread: 6, nation, age: tier === 'hs' ? rng.int(14, 18) : tier === 'college' ? rng.int(18, 22) : rng.int(21, 33) });
+      const ath = makeAthlete(rng, { sex: div.sex, level: lvl, spread: 6, nation, age: tier === 'hs' ? rng.int(14, 18) : tier === 'college' ? rng.int(18, 22) : rng.int(21, 33), region: t.region || region, tier, book });
       entrants.push({ ath, teamId: t.id });
     }
   }
