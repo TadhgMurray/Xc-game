@@ -470,13 +470,19 @@ export function sideCanopy(sc, ctx, s0, s1) {
   const S = sc.side, tr = sc.track;
   if (!S.canopy) return;
   S.canopyPat ||= ctx.createPattern(S.canopy, 'repeat-x');
-  const ramp = 25, z = sc.ppm / sc.basePpm, hh = (S.canopy.height / sc.dpr) * z, k0 = z / sc.dpr, x0 = sc.sx(0);
+  const ramp = 25, z = sc.ppm / sc.basePpm, k0 = z / sc.dpr, x0 = sc.sx(0);
+  const hh = canopyDepth(sc, s0, s1), Hv = sc.H - (sc.insetBottom || 0);
+  // squeezed to a sliver it reads as a smear along the top: fade it out instead
+  const fade = clamp((hh - Hv * 0.05) / (Hv * 0.05), 0, 1);
+  if (fade <= 0) return;
+  const ga = ctx.globalAlpha; ctx.globalAlpha = ga * fade;
+  const ky = hh / ((S.canopy.height / sc.dpr) * z); // squashed, not cut: the hanging edge stays an edge
   ctx.fillStyle = S.canopyPat;
   // one fill under the full canopy; at each edge of the woods, 2 m strips that slide up out of the frame
   const strip = (a, b, y) => {
     const xa = Math.max(-2, sc.sx(a)), xb = Math.min(sc.W + 2, sc.sx(b));
     if (xb <= xa || y + hh <= 0) return;
-    S.canopyPat.setTransform(new DOMMatrix([k0, 0, 0, k0, x0, y]));
+    S.canopyPat.setTransform(new DOMMatrix([k0, 0, 0, k0 * ky, x0, y]));
     ctx.fillRect(xa, Math.max(0, y), xb - xa + 0.5, y + hh - Math.max(0, y));
   };
   for (const sec of tr.sections) {
@@ -491,6 +497,22 @@ export function sideCanopy(sc, ctx, s0, s1) {
       }
     }
   }
+  ctx.globalAlpha = ga;
+}
+
+// How far down the frame the canopy reaches: a band along the top edge, never down onto the
+// runners. Its tile is made 30% of the canvas tall, but the title screen shows the race in the
+// top part of a tall canvas only (insetBottom), where that hung down over the whole field, and
+// a short picture or a climb ahead puts the far runners' heads up near the top. So: at most 30%
+// of the picture that shows, and clear of a runner's head on the far tape anywhere in view.
+export function canopyDepth(sc, s0, s1) {
+  const S = sc.side, tr = sc.track, Hv = sc.H - (sc.insetBottom || 0);
+  let hh = Math.min((S.canopy.height / sc.dpr) * (sc.ppm / sc.basePpm), Hv * 0.3);
+  for (let s = s0; s <= s1 + 1; s += 1) {
+    const w = tr.widthAt(clamp(s, 0, tr.D)), l = sc.vd(s, w);
+    hh = Math.min(hh, sc.ly(s, w) - 2.3 * sc.ppm * sc.depthScale(l) - Hv * 0.02);
+  }
+  return Math.max(0, hh);
 }
 
 // ------------------------------------------------------------------ the field
@@ -512,14 +534,41 @@ export function sideTreeList(sc, s0, s1) {
     if (sc.vd(sc0, depth) > top + 6) continue;
     const alt = S.alt && !woods && H1(m, 15) < S.altP, pool = alt ? S.alt : S.main;
     const h = (woods ? 13 : 6.5 + clump * 6) + H1(m, 14) * 6.5;
-    list.push({ type: 'tree', s: m + H1(m, 13) * 3, d: depth, h, spr: pool[Math.floor(H1(m, 16) * pool.length)], woods });
+    const t = { type: 'tree', s: m + H1(m, 13) * 3, d: depth, h, spr: pool[Math.floor(H1(m, 16) * pool.length)], woods };
+    if (onGround(sc, t, w)) list.push(t);
     if (woods) for (let row = 0; row < 2; row++) {
       const d2 = w + 6 + row * 7 + H1(m * 3 + row, 18) * 6;
-      if (H1(m * 3 + row, 17) < 0.75 && sc.vd(sc0, d2) <= top + 6) list.push({ type: 'tree', s: m + 1 + H1(m * 3 + row, 19) * 2, d: d2, h: 14 + H1(m * 3 + row, 20) * 8, spr: S.main[Math.floor(H1(m * 3 + row, 21) * S.main.length)], woods });
+      if (H1(m * 3 + row, 17) >= 0.75 || sc.vd(sc0, d2) > top + 6) continue;
+      const t2 = { type: 'tree', s: m + 1 + H1(m * 3 + row, 19) * 2, d: d2, h: 14 + H1(m * 3 + row, 20) * 8, spr: S.main[Math.floor(H1(m * 3 + row, 21) * S.main.length)], woods };
+      if (onGround(sc, t2, w)) list.push(t2);
     }
   }
   S.treeFrame = sc.frameNo; S.treeList = list;
   return list;
+}
+
+// The top edge of the field at s, as Scene.drawGround draws it: above it are the tree lines
+// and the sky.
+export const groundTop = (sc, s) => Math.min(sc.gy(s) - sc.topDepth * sc.dpm, sc.farTreeBase + 2);
+
+// A tree's foot must be on the field. Trees are planted up to a few metres past the far edge
+// of the picture's ground (topDepth), and where the land in view rises above the camera the
+// field's top edge comes nearer still: a tree out there stood in the air, over the distant
+// tree line or the sky (the title screen, which starts its race on a hill, showed it most).
+// Such a tree is brought forward to the edge of the field, so trees gather along a skyline
+// instead of popping in and out as the camera rises and falls. False if even that would put
+// it in among the tapes, or it is there already (planted by the width a few metres back, where
+// a start field widens).
+export function onGround(sc, t, w) {
+  w = Math.max(w, sc.track.widthAt(clamp(t.s, 0, sc.track.D)));
+  if (t.d < w + 0.5) return false;
+  const v = (sc.gy(t.s) - groundTop(sc, t.s) - 2) / sc.dpm; // the deepest foot the field shows
+  if (sc.vd(t.s, t.d) <= v) return true;
+  let a = w + 1, b = t.d; // vd grows with depth: find the depth it reaches v at
+  if (sc.vd(t.s, a) > v) return false;
+  for (let i = 0; i < 14; i++) { const c = (a + b) / 2; if (sc.vd(t.s, c) > v) b = c; else a = c; }
+  t.d = a;
+  return true;
 }
 
 // is this stretch mown? Open grass is; the rough beside dirt trails and in the woods isn't
