@@ -3,7 +3,7 @@
 // The gait is a two-segment leg with a sinusoidal hip and a knee that folds in early swing;
 // arms counter-swing. Hip height comes from the stance leg so the body rises and falls.
 
-import { shade, clamp, mix, luminance } from '../util.js';
+import { shade, clamp, mix } from '../util.js';
 import { TAU, fillPath, strokePath, ellipses, disc, limb, roundRect } from './sceneryShared.js';
 
 export { roundRect };
@@ -118,14 +118,13 @@ export function computePose(phase, o) {
   }
   const lean = o.lean;
   // arms (from the shoulder): sa the upper arm from straight down (+ forward), ef the forearm's
-  // bend past it. The swing sits behind the body, about 39 degrees back and 24 forward; the arm
-  // lags the leg by 1/16 stride and the elbow opens at the back and closes in front, more on the
-  // way forward than back, so the hand traces a loop and no two frames of the 8 repeat.
-  const armAmp = 0.48 * (o.arm ?? 1) * (1 + sprint * 0.9) * (o.bonk ? 1.3 : 1) * (walk ? 0.4 : 1);
+  // bend past it. A plain pendulum swing a little behind the body; the arm lags the leg by 1/16
+  // stride and the elbow opens at the back and closes in front.
+  const armAmp = 0.55 * (o.arm ?? 1) * (1 + sprint * 0.9) * (o.bonk ? 1.3 : 1) * (walk ? 0.4 : 1);
   const arms = [phase + Math.PI, phase].map((p) => {
-    const a = p - Math.PI / 8, s = Math.sin(a), c = Math.cos(a);
-    const sa = -0.26 - armAmp * s + lean * 0.5;
-    const ef = 1.62 - 0.32 * s - 0.22 * c + (o.bonk ? 0.25 : 0);
+    const s = Math.sin(p - Math.PI / 8);
+    const sa = -0.2 - armAmp * s + lean * 0.5;
+    const ef = 1.55 - 0.3 * s + (o.bonk ? 0.25 : 0);
     const ex = Math.sin(sa) * upper, ey = -Math.cos(sa) * upper, fa = sa + ef;
     return { ex, ey, hx: ex + Math.sin(fa) * fore, hy: ey - Math.cos(fa) * fore, sa, ef };
   });
@@ -139,7 +138,7 @@ export function computePose(phase, o) {
  * @param {Pose} pose @param {number} k
  */
 export function shoulderOf(pose, k) {
-  const d = 0.065 * k, b = 0.012 * k, L = pose.lean;
+  const d = 0.05 * k, b = 0.012 * k, L = pose.lean;
   return { x: pose.sx - Math.sin(L) * d - Math.cos(L) * b, y: pose.hipY + pose.sy - Math.cos(L) * d + Math.sin(L) * b };
 }
 
@@ -174,35 +173,18 @@ function figureLeg({ ctx, pose: { hipY }, look, kit, k, u }, L, far) {
 }
 
 /**
- * An arm: the far one darker and plain (it is behind the body); the near one has an edge so it
- * reads over the singlet, a rounded shoulder under the singlet's strap and a compact fist.
+ * An arm: upper arm, forearm and a loose fist, the far one a shade darker, with the singlet's
+ * strap over the shoulder.
  * @param {Fig} F @param {Arm} A @param {boolean} far
  */
-function figureArm({ ctx, pose, look, kit, opts, k, u, S }, A, far) {
-  const sk = far ? shade(look.skin, -0.4) : look.skin;
+function figureArm({ ctx, look, kit, opts, k, S }, A, far) {
+  const sk = far ? shade(look.skin, -0.28) : look.skin;
   const Ex = S.x + A.ex, Ey = S.y + A.ey, Hx = S.x + A.hx, Hy = S.y + A.hy;
-  const L = Math.hypot(Hx - Ex, Hy - Ey) || 1;
-  const Fx = Hx + ((Hx - Ex) / L) * 0.02 * k, Fy = Hy + ((Hy - Ey) / L) * 0.02 * k; // the fist's middle
-  const wU = 0.092 * k, wE = 0.066 * k, wH = 0.052 * k, fr = 0.036 * k;
-  if (!far) {
-    // the edge round the forearm, fist and lower upper arm: a step darker than the skin, or
-    // lighter where both the skin and the singlet are dark (a dark edge would vanish there)
-    const dark = luminance(kit.primary) < 0.3 && luminance(look.skin) < 0.45;
-    const ed = shade(look.skin, dark ? 0.32 : -0.42), e = Math.max(u * 0.9, 0.007 * k);
-    limb(ctx, [S.x + A.ex * 0.45, S.y + A.ey * 0.45, Ex, Ey], [wU * 0.9 + 2 * e, wE + 2 * e], ed);
-    limb(ctx, [Ex, Ey, Hx, Hy], [wE + 2 * e, wH + 2 * e], ed);
-    disc(ctx, ed, Fx, Fy, fr + e);
-  }
-  limb(ctx, [S.x, S.y, Ex, Ey], [wU, wE, 0.006 * k], sk);
-  limb(ctx, [Ex, Ey, Hx, Hy], [wE, wH], sk);
-  const glove = far ? '#262626' : '#3b3b3b';
-  disc(ctx, opts.gloves ? glove : sk, Fx, Fy, fr);
-  if (far) return;
-  // the deltoid under the singlet strap, and the strap over the top of the shoulder
-  ellipses(ctx, sk, [[S.x + A.ex * 0.12, S.y + A.ey * 0.12, 0.062 * k, 0.07 * k, Math.atan2(A.ey, A.ex)]]);
-  const c = Math.cos(pose.lean), s = Math.sin(pose.lean);
-  strokePath(ctx, kit.primary, 0.05 * k, [S.x - c * 0.035 * k + s * 0.05 * k, S.y + s * 0.035 * k + c * 0.05 * k,
-    S.x + c * 0.03 * k + s * 0.04 * k, S.y - s * 0.03 * k + c * 0.04 * k]);
+  limb(ctx, [S.x, S.y, Ex, Ey], [0.09 * k, 0.065 * k, 0.004 * k], sk);
+  limb(ctx, [Ex, Ey, Hx, Hy], [0.065 * k, 0.05 * k], sk);
+  const glove = far ? '#2a2a2a' : '#3b3b3b';
+  ellipses(ctx, opts.gloves ? glove : sk, [[Hx + (Hx - Ex) * 0.12, Hy + (Hy - Ey) * 0.12, 0.042 * k, 0.034 * k, Math.atan2(Hy - Ey, Hx - Ex)]]);
+  strokePath(ctx, far ? shade(kit.primary, -0.25) : kit.primary, 0.1 * k, [S.x, S.y, S.x + A.ex * 0.18, S.y + A.ey * 0.18]);
 }
 
 /** The singlet with its kit pattern, the shading and the bib; then the shorts' seat. @param {Fig} F */
