@@ -76,6 +76,7 @@ export function wsTransport(url) {
         presence: (state) => { mine = state; send({ t: 'presence', data: state }); },
         onPeers: (fn) => peerFns.push(fn),
         leave: () => { closed = true; send({ t: 'leave' }); safe(() => ws.close()); },
+        up: () => !!ws && ws.readyState === 1,
       };
       const connect = () => {
         try { ws = new WebSocket(url); } catch (e) { reject(e); return; }
@@ -91,9 +92,9 @@ export function wsTransport(url) {
         ws.onclose = () => {
           if (closed) return;
           if (!opened) { reject(new Error('no relay')); return; }
-          // a dropped connection: try again a few times, then give up quietly (the session
-          // notices the silence and says so)
-          if (tries++ < 5) setTimeout(connect, 600 * tries);
+          // a dropped connection: keep trying, less often as it goes on (at most every five
+          // seconds), until the game leaves. The session decides how long to wait for people.
+          tries++; setTimeout(() => { if (!closed) connect(); }, Math.min(5000, 600 * tries));
         };
         ws.onerror = () => {};
       };
@@ -139,6 +140,21 @@ export function localTransport() {
       };
     },
   };
+}
+
+// Open a room, but not for ever: a claude.ai room or a relay that never answers gives up after
+// `ms` (and a room that turns up later is left at once). Throws on failure or timeout.
+export const OPEN_MS = 10000;
+export function openRoom(tr, code, ms = OPEN_MS) {
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const t = setTimeout(() => { done = true; reject(new Error('timeout')); }, ms);
+    Promise.resolve().then(() => tr.open(code)).then((ch) => {
+      if (done) { safe(() => ch?.leave?.()); return; }
+      done = true; clearTimeout(t);
+      ch ? resolve(ch) : reject(new Error('no room'));
+    }, (e) => { if (!done) { done = true; clearTimeout(t); reject(e); } });
+  });
 }
 
 // The first way to play online that works here, or null. Cached: the room lookup can be slow.

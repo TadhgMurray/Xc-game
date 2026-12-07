@@ -16,6 +16,9 @@ import { gamepads } from './multi.js';
 import { loadProfiles, activeProfile, profileByName, publicId } from '../game/profiles.js';
 
 export const eventsFor = (tier, c) => (c?.indoor ? INDOOR_QUICK[tier] : TRACK_EVENTS[tier]);
+// the online race's extra field choice: the people in the lobby and nobody else
+export const PEOPLE_FIELD = { k: 'people', label: 'Only people' };
+export const onlineFields = (tier, trk, c) => [...fieldsFor(tier, trk, c), PEOPLE_FIELD];
 export const CHECKS = gameChecks({ courseById, DIVISIONS, eventsFor });
 
 // a fair runner for the level: ratings set, not rolled, then the chosen strength (as quick.js)
@@ -37,7 +40,9 @@ export function buildMpRace(setup, humans) {
   const rng = new RNG(setup.seed);
   const div = DIVISIONS[setup.div], tier = div.tier, trk = setup.kind === 'track';
   const course = courseById(setup.place);
-  const fields = fieldsFor(tier, trk, course), f = fields.find((x) => x.k === setup.field) || fields[1];
+  // "Only people": no computer runners at all, at the level of an invitational
+  const people = setup.field === 'people';
+  const fields = fieldsFor(tier, trk, course), f = (!people && fields.find((x) => x.k === setup.field)) || fields[1];
   const D = trk ? setup.ev : raceDistance(course, setup.div);
   const base = BASE_LEVEL[tier], bump = f.lvl || 0;
   const byKit = new Map();
@@ -52,14 +57,14 @@ export function buildMpRace(setup, humans) {
   // (six for the pros) with runners near the players' level
   const include = [];
   for (const [kit, aths] of byKit) {
-    const per = trk ? aths.length : Math.max(aths.length, tier === 'pro' ? 6 : 7), mates = [];
+    const per = trk || people ? aths.length : Math.max(aths.length, tier === 'pro' ? 6 : 7), mates = [];
     for (let k = 0; k < per - aths.length; k++) mates.push(makeAthlete(rng, { sex: div.sex, level: base + bump + 1 - k * 1.5, nation: tier === 'pro' ? 'USA' : null }));
     include.push({ team: kitTeam(kit, tier), athletes: [...aths, ...mates] });
   }
-  const field = trk ? trackField(rng, D, tier, { divKey: setup.div, nTeams: Math.max(0, trackN(f, D, course) - humans.length), perTeam: 1, level: base + bump, include })
-    : makeField(rng, { divKey: setup.div, nTeams: Math.max(1, f.n - include.length), level: base + bump, include });
+  const field = trk ? trackField(rng, D, tier, { divKey: setup.div, nTeams: people ? 0 : Math.max(0, trackN(f, D, course) - humans.length), perTeam: 1, level: base + bump, include })
+    : makeField(rng, { divKey: setup.div, nTeams: people ? 0 : Math.max(1, f.n - include.length), level: base + bump, include });
   field.entrants.forEach((e, i) => { if (!/^h\d+$/.test(e.ath.id)) e.ath.id = 'n' + i; });
-  const race = new Race({ course, divKey: setup.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds: humans.map((_, i) => 'h' + i), scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, seed: setup.seed, ...(setup.weather === 'settled' ? { weather: false } : {}) });
+  const race = new Race({ course, divKey: setup.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds: humans.map((_, i) => 'h' + i), scoring: scoringFor(tier), meetName: people ? course.name : `${course.name} ${f.label}`, raceDay: true, seed: setup.seed, ...(setup.weather === 'settled' ? { weather: false } : {}) });
   for (const r of race.runners) if (r.isPlayer) { const h = humans[+r.ath.id.slice(1)]; r.tag = tagColor(h.kit); r.pid = h.pid; r.pname = h.name; if (h.prof) r.prof = h.prof; }
   race.multi = true;
   return race;
