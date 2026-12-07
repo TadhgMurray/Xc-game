@@ -13,6 +13,7 @@ import { KITS, kitTeam, tagColor } from '../game/multi.js';
 import { gameChecks } from '../net/session.js';
 import { STRENGTHS, LEVELS, fieldsFor, trackN, trackField } from './quick.js';
 import { gamepads } from './multi.js';
+import { loadProfiles, activeProfile, profileByName, publicId } from '../game/profiles.js';
 
 export const eventsFor = (tier, c) => (c?.indoor ? INDOOR_QUICK[tier] : TRACK_EVENTS[tier]);
 export const CHECKS = gameChecks({ courseById, DIVISIONS, eventsFor });
@@ -58,7 +59,7 @@ export function buildMpRace(setup, humans) {
     : makeField(rng, { divKey: setup.div, nTeams: Math.max(1, f.n - include.length), level: base + bump, include });
   field.entrants.forEach((e, i) => { if (!/^h\d+$/.test(e.ath.id)) e.ath.id = 'n' + i; });
   const race = new Race({ course, divKey: setup.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds: humans.map((_, i) => 'h' + i), scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, seed: setup.seed, ...(setup.weather === 'settled' ? { weather: false } : {}) });
-  for (const r of race.runners) if (r.isPlayer) { const h = humans[+r.ath.id.slice(1)]; r.tag = tagColor(h.kit); r.pid = h.pid; r.pname = h.name; }
+  for (const r of race.runners) if (r.isPlayer) { const h = humans[+r.ath.id.slice(1)]; r.tag = tagColor(h.kit); r.pid = h.pid; r.pname = h.name; if (h.prof) r.prof = h.prof; }
   race.multi = true;
   return race;
 }
@@ -101,7 +102,14 @@ export function onPlayersClick(st, b) {
 }
 // the race for the quick race screen when two or more share it
 export function localRace(st) {
-  const humans = st.mp.slice(0, st.players).map((p, i) => ({ pid: 'local' + i, name: i ? cleanLocal(p.name, DEFAULT_NAMES[i]) : st.name, kit: p.kit, level: i ? p.level : st.level, str: i ? p.str : st.str }));
+  // player 1 is whoever is playing; anyone else whose name is a profile on this device races as it
+  const pst = loadProfiles(), used = new Set();
+  const humans = st.mp.slice(0, st.players).map((p, i) => {
+    const name = i ? cleanLocal(p.name, DEFAULT_NAMES[i]) : st.name;
+    const pr = i ? profileByName(name, pst) : activeProfile(pst);
+    const prof = pr && !used.has(pr.id) ? (used.add(pr.id), publicId(pr)) : null;
+    return { pid: 'local' + i, name, kit: p.kit, level: i ? p.level : st.level, str: i ? p.str : st.str, ...(prof ? { prof } : {}) };
+  });
   const trk = st.kind === 'track', tier = DIVISIONS[st.div].tier;
   const setup = { kind: st.kind, place: trk ? st.track : st.course, div: st.div, ev: trk ? +st.ev[tier] : 0, field: st.field, weather: 'live', seed: (Math.random() * 2 ** 31) | 0 };
   return { race: buildMpRace(setup, humans), humans };

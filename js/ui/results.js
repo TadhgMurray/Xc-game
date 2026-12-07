@@ -9,6 +9,7 @@ const unit = (race) => (race.course.track ? { one: 'lap', mark: 'bell', first: '
 export const distLabel = (race) => (race.relay ? race.relay.name : race.course.track ? eventName(race.ev ?? race.D) : xcDist(race.D));
 import { fullName, shortName } from '../sim/athlete.js';
 import { recordRace } from '../game/records.js';
+import { noteRace } from '../game/profiles.js';
 import { photoGroup, drawPhotoFinish } from '../render/photofinish.js';
 import { showRelayResults } from './relayResults.js';
 import { factsRow } from './facts.js';
@@ -113,8 +114,9 @@ export function showResults(app, race, { mode, myTeam, focusId = null, onContinu
     </div>`;
   const report = raceReport(race, myTeam);
   let recs = []; try { recs = recordRace(race, { mode, myTeam }).lines; } catch (e) { console.warn('records', e); }
+  try { if (noteRace(race, { mode }).length) import('./profile.js').then((m) => m.autoSync()); } catch (e) { console.warn('profiles', e); } // the players' profile stats
   // a career: this rating against the season's and the career's best (the race isn't in the save yet)
-  if (myRt && !race.cfg.raceDay && P.isPlayer && P.ath.id === 'me') { const c = store.get('harrier.career'); if (c?.history) { const b = bestNote(c, myRt.pts); recs.unshift({ k: b.k, t: `Rating ${myRt.pts}. ${b.t}` }); } }
+  if (myRt && !race.cfg.raceDay && P.isPlayer && P.ath.id === 'me') { const c = store.get('harrier.career'); if (c?.history && !(race.cseed != null && race.cseed !== c.seed)) { const b = bestNote(c, myRt.pts); recs.unshift({ k: b.k, t: `Rating ${myRt.pts}. ${b.t}` }); } }
   // a career: how you did against your rivals in the field (js/game/rivals.js)
   try { recs.push(...watchLines(race).map((x) => ({ k: x.won ? 'good' : '', t: x.t }))); } catch (e) { console.warn('rivals', e); }
   const rivalIds = new Set((race.watch || []).map((x) => x.id));

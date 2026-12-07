@@ -30,9 +30,11 @@ const oneOf = (x, list, d) => (list.includes(x) ? x : d);
 // --- a player in the lobby ----------------------------------------------------------
 export const LEVEL_KEYS = ['varsity', 'star', 'phenom'];
 export const STRENGTH_KEYS = ['allround', 'kicker', 'grinder', 'climber', 'mudder', 'steepler'];
+// the profile a player races as (for head-to-head records): a local id, or an account's
+export const okProf = (s) => typeof s === 'string' && /^[a-z0-9_:-]{2,64}$/i.test(s);
 export function cleanPlayer(p, kits) {
   if (!p || typeof p !== 'object' || !okPid(p.pid)) return null;
-  return { pid: p.pid, name: cleanName(p.name), kit: oneOf(p.kit, kits, kits[0]), level: oneOf(p.level, LEVEL_KEYS, 'star'), str: oneOf(p.str, STRENGTH_KEYS, 'allround'), ready: !!p.ready, host: !!p.host };
+  return { pid: p.pid, name: cleanName(p.name), kit: oneOf(p.kit, kits, kits[0]), level: oneOf(p.level, LEVEL_KEYS, 'star'), str: oneOf(p.str, STRENGTH_KEYS, 'allround'), ready: !!p.ready, host: !!p.host, ...(okProf(p.prof) ? { prof: p.prof } : {}) };
 }
 
 // --- the race the host sets up --------------------------------------------------------

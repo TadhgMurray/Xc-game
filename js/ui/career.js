@@ -24,10 +24,21 @@ import { computePose, drawRunnerFigure, kitFor } from '../render/runner.js';
 import * as TR from './training.js';
 import { rivalsPanel, rivalsHere, partHonoursPanel, honoursPanel, rivalsPage, h2hTable } from './rivals.js';
 import * as TUT from './tutorial.js';
+import { setCareerOwner } from '../game/profiles.js';
 
 export const hasCareer = () => !!K.loadCareer();
 export function careerEntry(app) {
   const c = K.loadCareer(); if (!c) return create(app);
+  careerScreen(app, c);
+}
+// a shared career (js/ui/mpCareer.js) takes over whenever one of its athletes would go back to
+// the hub: it decides whose turn it is
+let sharedRoute = null;
+export const setSharedRoute = (fn) => { sharedRoute = fn; };
+let hubExtra = null;
+export const setHubExtra = (fn) => { hubExtra = fn; };
+// the screen a career is on: a decision, the season's end, or the week
+export function careerScreen(app, c) {
   if (c.phase === 'recruit') return signingDay(app, c);
   if (c.phase === 'offseason' || c.phase === 'portal') return offseason(app, c);
   if (c.phase === 'pro-decision') return proDecision(app, c);
@@ -149,7 +160,11 @@ function meter(label, v, max = 1, warn = false, txt) {
   return `<div class="meter"><span class="label">${label}</span><div class="bar ${warn ? 'warn' : ''}"><i style="width:${clamp(v / max, 0, 1) * 100}%"></i></div><div class="v">${txt ?? Math.round((v / max) * 100) + '%'}</div></div>`;
 }
 
-export function hub(app, c, flash) {
+// `mp`: a shared career's turn (js/ui/mpCareer.js): { head, together, onAct }
+export function hub(app, c, flash, mp = null) {
+  if (c.mp && !mp && sharedRoute) return sharedRoute(app, c, flash);
+  if (!mp && !c.mp && hubExtra) mp = hubExtra(app, c) || null; // a league friend at the same meet (js/ui/leagueLive.js)
+  setCareerOwner(c.profile);
   K.autoPlan(c);
   const a = c.ath, e = K.current(c);
   const skipped = K.meetSkipped(c, e);
@@ -190,6 +205,7 @@ export function hub(app, c, flash) {
     </div></div>
     <div class="page"><div class="page-in hub">
       <div style="display:grid;gap:22px;align-content:start">
+        ${mp?.head || ''}
         ${flash ? `<div class="panel" id="flash" style="border-color:var(--ink);scroll-margin-top:12px"><h3>${esc(flash.title)}</h3><div class="log">${flash.lines.map((l) => `<p class="${l.k || ''}">${esc(l.t)}</p>`).join('')}</div></div>` : ''}
         <div class="week-card">
           ${TUT.link('career')}
@@ -217,10 +233,10 @@ export function hub(app, c, flash) {
           <div class="muted" style="font-size:14px" id="risk">${riskLine(c, risk)}</div>
           ${pending ? `<p class="selline out" style="margin-top:14px">${pending === 'rehab' ? 'Pick a rehab plan first.' : `Decide about your ${esc(siteName(a, body.flare.site))} first.`}</p>` : ''}
           <div class="btn-row ${pending ? 'pending' : ''}" style="margin-top:16px">
-            ${trk && raceWeek ? (tRuns ? `<button class="btn go" data-act="t-race" style="font-size:20px">${going ? `Race the ${esc(eventName(T.nextEvent(c, meet)))}` : 'Race it'}</button><button class="btn" data-act="t-sim">${(going ? 1 : ten.events.length) > 1 ? 'Simulate both races' : 'Simulate the race'}</button>` : `<button class="btn dark" data-act="t-rest">${a.injury ? 'Rest up (injured)' : outWhy === 'resting' ? `Rest up (resting your ${esc(siteName(a, body.modeSite))})` : 'Train through the meet'}</button>`)
+            ${mp?.together && raceWeek && !trk ? mp.together : trk && raceWeek ? (tRuns ? `<button class="btn go" data-act="t-race" style="font-size:20px">${going ? `Race the ${esc(eventName(T.nextEvent(c, meet)))}` : 'Race it'}</button><button class="btn" data-act="t-sim">${(going ? 1 : ten.events.length) > 1 ? 'Simulate both races' : 'Simulate the race'}</button>` : `<button class="btn dark" data-act="t-rest">${a.injury ? 'Rest up (injured)' : outWhy === 'resting' ? `Rest up (resting your ${esc(siteName(a, body.modeSite))})` : 'Train through the meet'}</button>`)
       : raceWeek && sq?.runs ? `<button class="btn go" data-act="race" style="font-size:20px">Race it</button><button class="btn" data-act="sim">Simulate the race</button>`
       : raceWeek ? `<button class="btn dark" data-act="sim">${a.injury ? 'Watch from the side (injured)' : outWhy === 'resting' ? 'Watch from the side (resting)' : 'Watch the team race'}</button>`
-        : `<button class="btn dark" data-act="train" style="font-size:20px">${a.injury ? 'Rehab this week' : outWhy === 'resting' ? 'Rest this week' : body.mode === 'cross' ? 'Cross-train this week' : 'Train this week'}</button>${nextMeet && nextMeet.week > e.week + 1 ? `<button class="btn" data-act="train-to">Train to week ${nextMeet.week}</button>` : ''}`}
+        : `<button class="btn dark" data-act="train" style="font-size:20px">${a.injury ? 'Rehab this week' : outWhy === 'resting' ? 'Rest this week' : body.mode === 'cross' ? 'Cross-train this week' : 'Train this week'}</button>${nextMeet && nextMeet.week > e.week + 1 && !c.mp ? `<button class="btn" data-act="train-to">Train to week ${nextMeet.week}</button>` : ''}`}
           </div>
         </div>
         <div><h3 style="font-size:24px;margin-bottom:8px">Diary</h3><div class="log">${c.log.slice(0, 9).map((l) => `<p class="${l.kind}">${esc(l.text)} <span class="muted" style="font-size:13px">S${l.s} W${l.w}</span></p>`).join('')}</div></div>
@@ -248,7 +264,7 @@ export function hub(app, c, flash) {
         <div class="panel"><h3>Course records</h3>${prs.length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>Course</th><th class="r">Dist</th><th class="r">Best</th></tr></thead><tbody>${prs.map((p) => `<tr><td>${esc(p.c.name)}</td><td class="r">${(p.d / 1000).toFixed(p.d % 1000 ? 2 : 0)}K</td><td class="r"><b>${fmtTime(p.time)}</b></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No races yet.</p>'}</div>
         <div class="panel"><h3>Trophy case</h3>${c.trophies.length ? `<div class="chips">${c.trophies.map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place >= 3 ? 'b' : ''}"><i></i>${esc(t.label)}, S${t.s}</span>`).join('')}</div>` : '<p class="muted">Nothing yet.</p>'}</div>
         ${honoursPanel(c)}
-        <div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button></div>
+        ${c.mp && c.tier !== 'pro' ? '' : `<div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button></div>`}
       </div>
     </div></div>`, 'career-hub');
   if (flash) $('#flash')?.scrollIntoView({ block: 'nearest' });
@@ -272,6 +288,7 @@ export function hub(app, c, flash) {
     if (b.dataset.niggle) { K.setNiggleMode(c, b.dataset.niggle); return hub(app, c); }
     if (b.dataset.rehab) { K.setRehab(c, b.dataset.rehab); return hub(app, c); }
     const act = b.dataset.act;
+    if (mp?.onAct?.(act)) return;
     if (act === 'back-early') return backEarly(app, c);
     if (act === 'h2h') return rivalsPage(app, c, () => hub(app, c));
     if (act === 'recruit') return recruitingBoard(app, c, { back: () => hub(app, c) });
@@ -650,7 +667,8 @@ function proDecision(app, c) {
 }
 
 function summary(app, c) {
-  K.deleteCareer(); // the career is over; the summary below is its last screen
+  if (c.mp) { c.over = true; K.saveCareer(c); } // a shared career keeps it, finished
+  else K.deleteCareer(); // the career is over; the summary below is its last screen
   const peak = Math.max(c.peak || 0, ovr(roundA(c.ath)));
   const h = c.history.filter((x) => x.place);
   const wins = h.filter((x) => x.place === 1).length;
@@ -667,9 +685,9 @@ function summary(app, c) {
       <div class="tbl-wrap"><table class="res"><thead><tr><th>Season</th><th>Level</th><th>Meet</th><th>Race</th><th class="r">Place</th><th class="r">Time</th></tr></thead><tbody>
         ${c.history.map((x) => `<tr><td>${x.s}</td><td>${{ hs: 'High school', college: 'College', pro: 'Senior' }[x.tier]}</td><td>${esc(x.meet)}</td><td>${x.track ? `${esc(eventName(x.event))} (track)` : x.dist ? `${(x.dist / 1000).toFixed(x.dist % 1000 ? 1 : 0)}K XC` : ''}</td><td class="r">${x.place ? ordinal(x.place) + ' / ' + x.of : 'DNS'}</td><td class="r">${x.time ? fmtTime(x.time, x.track ? 2 : 1) : '—'}</td></tr>`).join('')}
       </tbody></table></div>
-      <div class="btn-row"><button class="btn go" data-x="new">Start a new career</button><button class="btn" data-x="menu">Menu</button></div>
+      <div class="btn-row">${c.mp ? '<button class="btn go" data-x="mp">Continue</button>' : '<button class="btn go" data-x="new">Start a new career</button><button class="btn" data-x="menu">Menu</button>'}</div>
     </div></div>`);
-  $('#scr-page').onclick = (e) => { const x = e.target.closest('[data-x]')?.dataset.x; if (!x) return; K.deleteCareer(); if (x === 'new') create(app); else app.home(); };
+  $('#scr-page').onclick = (e) => { const x = e.target.closest('[data-x]')?.dataset.x; if (!x) return; if (x === 'mp') return hub(app, c); K.deleteCareer(); if (x === 'new') create(app); else app.home(); };
 }
 
 // ---------------------------------------------------------------- the track season

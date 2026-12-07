@@ -13,11 +13,16 @@ import { STRENGTHS, LEVELS, fieldsFor, quickRace } from './quick.js';
 import { runRace } from './raceScreen.js';
 import { netHooks } from './multi.js';
 import { factsRow } from './facts.js';
+import { sharedEntry } from './mpCareer.js';
+import { hasShared } from '../game/mpCareer.js';
+import { leagueEntry } from './league.js';
+import { loadProfiles, activeProfile } from '../game/profiles.js';
+import { publicId } from './profile.js';
 
 const MY = 'harrier.mp';
 function myself() {
-  const s = store.get(MY, {}), q = store.get('harrier.quick', {});
-  return { name: cleanName(s.name || q.name || 'Jordan Reyes'), kit: KIT_KEYS.includes(s.kit) ? s.kit : 'red', level: LEVELS.some((l) => l.k === s.level) ? s.level : 'star', str: STRENGTHS[s.str] ? s.str : 'allround', ready: false };
+  const s = store.get(MY, {}), q = store.get('harrier.quick', {}), pf = activeProfile(loadProfiles());
+  return { name: cleanName(s.name || pf.name || q.name || 'Jordan Reyes'), kit: KIT_KEYS.includes(s.kit) ? s.kit : pf.kit, level: LEVELS.some((l) => l.k === s.level) ? s.level : 'star', str: STRENGTHS[s.str] ? s.str : 'allround', ready: false, prof: publicId(pf) };
 }
 const saveMe = (me) => store.set(MY, { name: me.name, kit: me.kit, level: me.level, str: me.str });
 
@@ -38,11 +43,21 @@ export function multiEntry(app, note = '') {
           <div class="btn-row"><button class="btn go" data-go="local">Set up a race</button></div></div>
         <div><h3>Online</h3><div id="lb-online"><p class="muted">Checking for a connection…</p></div></div>
       </div>
+      <div class="grid2 mp-careers">
+        <div><h3>Shared career</h3>
+          <p>A runner each, on this device. You take turns each week and race the meets together.</p>
+          <div class="btn-row"><button class="btn go" data-go="shared">${hasShared() ? 'Continue' : 'Start one'}</button></div></div>
+        <div><h3>League</h3>
+          <p>Friends join with a code and each plays their own career. Your runners turn up in each other's races, and you can race a meet live when you're both on.</p>
+          <div class="btn-row"><button class="btn" data-go="league">Leagues</button></div></div>
+      </div>
     </div></div>`, 'mp-entry');
   const page = $('#scr-page');
   page.onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.nav === 'home') return app.home();
+    if (b.dataset.go === 'shared') return sharedEntry(app);
+    if (b.dataset.go === 'league') return leagueEntry(app);
     if (b.dataset.go === 'local') { const q = store.get('harrier.quick', {}); q.players = Math.max(2, q.players || 1); q.role = 'race'; store.set('harrier.quick', q); return quickRace(app); }
     if (meClick(me, b)) { saveMe(me); $('#lb-me').innerHTML = meEditor(me); return; }
     if (b.dataset.go === 'host') { readName(me); hostRace(app, me); }
@@ -185,6 +200,7 @@ function startHost(app, S) {
   clearPage(S);
   const info = S.start((Math.random() * 2 ** 31) | 0);
   const race = buildMpRace(info.setup, info.players);
+  race.online = true;
   S.lobby.ck = raceCheck(race); S.broadcast();
   const leave = () => { closeSession(S); multiEntry(app); };
   runRace(app, { race, mode: 'player', multi: netHooks(race, S, { host: true, onLeave: leave }), onDone: () => { S.reopen(); hostLobby(app, S); }, continueLabel: 'Back to the lobby', onQuit: leave });
@@ -238,6 +254,7 @@ function startGuest(app, S, L) {
   S.lastRid = L.rid;
   S.setMe({ ready: false }); // after this race, everyone readies up again
   const race = buildMpRace(L.setup, L.pl);
+  race.online = true;
   const leave = () => { closeSession(S); multiEntry(app); };
   if (L.ck && raceCheck(race) !== L.ck) { closeSession(S); return multiEntry(app, 'That race came out differently here than on the host\'s screen. You may be on different versions of the game: reload the page and try again.'); }
   runRace(app, { race, mode: 'player', multi: netHooks(race, S, { host: false, onLeave: leave }), onDone: () => guestLobby(app, S), continueLabel: 'Back to the lobby', onQuit: leave });

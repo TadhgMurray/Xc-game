@@ -160,3 +160,11 @@ await import('./names.test.js');
 await import('./words.test.js');
 // multiplayer: several people in one race, the wire format, the session, the relay server
 await import('./multi.test.js');
+// player profiles: stats, PBs, head-to-heads, merging two devices, old saves attached and counted
+await import('./profiles.test.js');
+// shared careers: turns on one device, meets raced together, both careers record them
+await import('./mpcareer.test.js');
+// accounts on the relay server: passwords, tokens, rate limits, synced profiles and leagues
+await import('./accounts.test.js');
+// leagues: friends' athletes in your fields, results kept, the table counts each meeting once
+await import('./league.test.js');

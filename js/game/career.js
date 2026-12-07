@@ -24,7 +24,13 @@ export { recruitScore } from './recruiting.js';
 const KEY = 'harrier.career';
 export const loadCareer = () => { const c = store.get(KEY); return c ? migrateCareer(c) : null; };
 // a coached athlete (coach mode) is a career inside the coach's save, which saves it (js/game/coach.js)
-export const saveCareer = (c) => (c?.coached ? false : store.set(KEY, c));
+// Other modules can join in on meets: `field(c, meet, include, { divKey, team })` adds runners
+// to a cross country field before it is filled; `recorded(c, race, meet, entry)` hears a result.
+export const hooks = { field: null, recorded: null };
+// an athlete in a shared career (js/game/mpCareer.js) is saved with the others, by the hook it sets
+let sharedSave = null;
+export const setSharedSave = (fn) => { sharedSave = fn; };
+export const saveCareer = (c) => (c?.coached ? false : c?.mp ? !!sharedSave?.(c) : store.set(KEY, c));
 export const deleteCareer = () => store.del(KEY);
 
 export const ARCHETYPES = {
@@ -73,6 +79,7 @@ export function newCareer(o) {
     results: {}, qual: {}, prs: {}, history: [], trophies: [], log: [], h2h: {},
     rivals: [], exRivals: [], formHist: [], news: [],
     ...(o.coached ? { coached: true } : {}),
+    ...(o.mp ? { mp: o.mp } : {}),
   };
   R.ensureRecruit(c);
   c.mates = makeMates(rng, c, 9);
@@ -80,7 +87,7 @@ export function newCareer(o) {
   // rivals who grow up alongside you: one in your league, two more from your region, two from elsewhere
   RV.fillCast(c, rng);
   note(c, `First practice at ${school.name}.`, 'good');
-  if (!c.coached) markTour(c); // a brand new career gets the training tour (not an athlete you coach)
+  if (!c.coached && !c.mp) markTour(c); // a brand new career gets the training tour (not an athlete you coach, nor a shared career)
   saveCareer(c);
   return c;
 }
@@ -325,6 +332,7 @@ export function nextWeek(c) {
   c.news = c.tier === 'hs' ? R.recruitWeek(c, entry) : [];
   if (e?.type === 'meet') raceLoad(c, e);
   c.wi++;
+  c.weeks = (c.weeks || 0) + 1; // weeks played, all told (a shared career uses it to tell when a turn is over)
   if (c.wi >= c.sched.length) { endPart(c); return 'season-end'; }
   autoPlan(c);
   return 'ok';
@@ -698,13 +706,9 @@ export function squadFor(c, meet, { injured = c.weekInjured ?? c.ath.injury > 0,
 // the forecast for a cross country meet, the same in the preview and on race day
 export const meetForecastFor = (c, meet) => (meet && !meet.track ? meetForecast(courseById(meet.course), c.seed + c.season * 7919, `${meet.key}:${meet.name}`) : null);
 
-export function buildMeet(c, meet) {
-  if (meet.track) return W.applyWarmup(c, applyRaceHurt(c, T.buildTrackRace(c, meet))); // a track meet: your next event (see track.js for doubles)
-  const rng = new RNG(c.seed + c.season * 1009 + c.wi * 31 + 7);
-  const divKey = divFor(c.tier, c.sex);
-  const course = courseById(meet.course);
-  const dist = meet.champDist && c.sex === 'M' ? 10000 : raceDistance(course, divKey);
-  const level = BASE_LEVEL[c.tier] + meet.lvl;
+// Who runs for a career at a meet, and how they come into it: the squad, the teams to put in the
+// field, and the athlete's form on the day (rolled from `rng`). Notes the form in the save.
+export function meetEntry(c, meet, rng) {
   const team = myTeamForRace(c, meet);
   const me = c.ath;
   const sq = squadFor(c, meet);
@@ -717,6 +721,34 @@ export function buildMeet(c, meet) {
     include.push({ team, athletes: sq.athletes });
     include.push({ team: UNATTACHED, athletes: [me], extra: { [me.id]: extra.me } });
   } else include.push({ team, athletes: sq.athletes, extra: { [me.id]: extra.me } });
+  return { team, sq, out, include };
+}
+
+// `more`: other people's athletes in the same race (a shared career): [{ c, rng }]. Each one's
+// athlete must have its own id. Same team, same team in the race; otherwise their own team.
+// `players`: ids of runners the hooks put in the field who are raced by people, not the computer.
+export function buildMeet(c, meet, { more = [], players = [] } = {}) {
+  if (meet.track) return W.applyWarmup(c, applyRaceHurt(c, T.buildTrackRace(c, meet))); // a track meet: your next event (see track.js for doubles)
+  const rng = new RNG(c.seed + c.season * 1009 + c.wi * 31 + 7);
+  const divKey = divFor(c.tier, c.sex);
+  const course = courseById(meet.course);
+  const dist = meet.champDist && c.sex === 'M' ? 10000 : raceDistance(course, divKey);
+  const level = BASE_LEVEL[c.tier] + meet.lvl;
+  const me = c.ath;
+  const { team, out, include } = meetEntry(c, meet, rng);
+  const humans = [...(out ? [] : [me.id]), ...players]; // `players`: ids of other people in the race (a live league race)
+  for (const o of more) {
+    const en = meetEntry(o.c, meet, o.rng);
+    if (!en.out) humans.push(o.c.ath.id);
+    for (const x of en.include) {
+      const same = include.find((y) => y.team.id === x.team.id);
+      if (!same) { include.push(x); continue; }
+      // a teammate: their athlete joins the team (their own squad stays at home)
+      const mine = x.athletes.filter((a) => a === o.c.ath);
+      for (const a of mine) if (!same.athletes.includes(a)) same.athletes.push(a);
+      same.extra = { ...(same.extra || {}), ...(x.extra || {}) };
+    }
+  }
   const opts = {};
   const prog = program(c);
   if (prog && meet.pool) {
@@ -727,10 +759,12 @@ export function buildMeet(c, meet) {
   } else if (prog) opts.strength = ensureCol(c).str;
   // rivals turn up where they would really race, with their teams (see rivals.js)
   RV.includeXC(c, meet, include, rng, { divKey, level, strength: opts.strength || null, myTeam: team });
+  hooks.field?.(c, meet, include, { divKey, team }); // friends in a league (js/game/league.js)
   const realTeams = include.filter((x) => x.team.id !== 'open' && !x.indiv).length; // a rival who qualified alone runs as an individual
   const nTeams = Math.max(1, meet.nTeams - realTeams);
   const field = makeField(rng, { divKey, nTeams, level, region: c.tier === 'hs' && !meet.big && meet.key !== 'nationals' ? c.region : null, include, clubs: meet.clubs, exclude: include.map((x) => x.team.id).concat(c.tier === 'pro' ? ['nUSA'] : []), ...opts });
-  const race = new Race({ course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: out ? [] : [me.id], scoring: scoringFor(c.tier), meetName: meet.name, forecast: meetForecastFor(c, meet) || undefined });
+  const race = new Race({ course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: humans, scoring: scoringFor(c.tier), meetName: meet.name, forecast: meetForecastFor(c, meet) || undefined });
+  race.cseed = c.seed;
   return W.applyWarmup(c, applyRaceHurt(c, RV.tagRace(c, race)));
 }
 
@@ -820,6 +854,7 @@ export function recordMeet(c, race, meet) {
     if (nextM) out.lines.push(how === 'team' ? `The team qualified for the ${nextM.meet.name}.` : how === 'atlarge' ? `At-large bid for the ${nextM.meet.name}.` : how === 'indiv' ? `You qualified for the ${nextM.meet.name} on your own.` : `Not enough to qualify for the ${nextM.meet.name}.`);
   }
   c.history.push(entry);
+  hooks.recorded?.(c, race, meet, entry);
   c.results[c.season + ':' + meet.key] = entry;
   if (P) note(c, `${meet.name}: ${ordinal(P.place)} of ${res.length} in ${fmtTime(P.time)}${tRes ? `; team ${ordinal(tRes.place)}` : ''}.`, P.place <= 3 ? 'good' : '');
   else if (tRes) note(c, `${meet.name}: the team placed ${ordinal(tRes.place)}. ${WHY_LINE[entry.why] || ''}`);
