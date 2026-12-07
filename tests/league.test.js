@@ -1,0 +1,82 @@
+// Leagues: a friend's published athlete turns up in your career's meets, the results are kept,
+// and the table counts each meeting once. Entries from the network are checked.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const K = await import('../js/game/career.js');
+const G = await import('../js/game/league.js');
+const { HS_TEAMS } = await import('../js/data/names.js');
+
+const make = (o = {}) => K.newCareer({ first: 'Test', last: 'Runner', sex: 'F', region: 'West', school: HS_TEAMS.West[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: 41, ...o });
+
+// the first cross country meet in the schedule, with the weeks before it played
+function toFirstMeet(c) {
+  for (let i = 0; i < 30; i++) {
+    const e = K.current(c);
+    if (e.type === 'meet' && !e.meet.track && !K.meetSkipped(c, e)) return e;
+    K.advanceWeek(c); K.nextWeek(c);
+  }
+  throw new Error('no meet');
+}
+
+test('league: entries are checked, a friend is in the field, results and the table', () => {
+  globalThis.localStorage.removeItem('harrier.leagues');
+  const mine = make(), theirs = make({ first: 'Fran', last: 'Friend', school: HS_TEAMS.West[1], seed: 42 });
+  const e = G.entryFromCareer(theirs);
+  // an entry survives the trip through JSON and the checks; bad ones are refused
+  const clean = G.cleanEntry(JSON.parse(JSON.stringify(e)));
+  assert.ok(clean && clean.first === 'Fran' && clean.team.id === theirs.team.id);
+  assert.equal(G.cleanEntry({ ...e, a: { ...e.a, end: 'x' } }), null);
+  assert.equal(G.cleanEntry({ ...e, team: { ...e.team, id: '<b>' } }), null);
+  assert.equal(G.cleanEntry(null), null);
+  const odd = G.cleanEntry({ ...e, first: '<img src=x onerror=1>', a: { ...e.a, end: 500 } });
+  assert.ok(!/[<>]/.test(odd.first) && odd.a.end === 99, 'names stripped, ratings clamped');
+  assert.equal(G.cleanCode('ab-c2'), null);
+  assert.equal(G.cleanCode(' abc-23x '), 'ABC23X');
+
+  // the league as this device has it cached
+  G.addLeague('ABC234', 'Club night', 'me1');
+  const s = G.loadLeagues();
+  s.list[0].cache = G.cleanLeague({ name: 'Club night', members: ['me1', 'you2'], entries: { me1: G.entryFromCareer(mine), you2: e }, results: {} }, 'ABC234');
+  G.saveLeagues(s);
+  assert.deepEqual([...G.leagueFriends().keys()], ['you2'], 'only the other member is a friend');
+
+  // a regional meet in the same region: the friend is in the field, once, raced by the computer
+  const ev = toFirstMeet(mine);
+  K.advanceWeek(mine);
+  const race = K.buildMeet(mine, ev.meet);
+  const id = G.leagueId('you2');
+  const them = race.runners.filter((r) => r.ath.id === id);
+  assert.equal(them.length, 1, 'the friend runs');
+  assert.ok(!them[0].isPlayer && them[0].ath.league === 'you2');
+  assert.equal(them[0].ath.a.end, clean.a.end, 'on their real ratings');
+  // another sex or level is not at the meet
+  assert.ok(!G.plausible(mine, ev.meet, { ...clean, sex: 'M' }));
+  assert.ok(!G.plausible(mine, ev.meet, { ...clean, tier: 'college' }));
+
+  race.simulateToEnd(0.25);
+  K.recordMeet(mine, race, ev.meet);
+  const L = G.loadLeagues().list[0];
+  assert.equal(L.results.length, 1, 'one result against the friend');
+  const r = L.results[0];
+  assert.equal(r.vs, 'you2');
+  assert.notEqual(r.me, r.th);
+
+  // the table: both sides recorded the same meeting; it counts once
+  const flip = { ...r, me: r.th, th: r.me, vs: 'me1' };
+  const lg = G.cleanLeague({ name: 'x', members: ['me1', 'you2'], entries: {}, results: { me1: [r, r], you2: [flip] } }, 'ABC234');
+  const t = G.leagueTable(lg);
+  const win = r.me < r.th ? 'me1' : 'you2', lose = win === 'me1' ? 'you2' : 'me1';
+  assert.equal(t.rows[0].uid, win);
+  assert.deepEqual([t.rows[0].w, t.rows[0].l, t.rows[1].w, t.rows[1].l], [1, 0, 0, 1]);
+  assert.equal(t.h2h[win][lose], 1);
+  // results from the network are checked too
+  assert.equal(G.cleanLeague({ members: ['me1', 'bad uid!'], results: { me1: [{ vs: 'x', k: 'y', me: 3, th: 3 }] } }, 'ABC234').results.me1.length, 0);
+  assert.deepEqual(G.cleanLeague({ members: ['me1', 'bad uid!'] }, 'ABC234').members, ['me1']);
+
+  // a shared or coached career never takes league friends
+  const add = []; mine.mp = 'x';
+  assert.deepEqual(G.includeFriends(mine, ev.meet, add), []);
+  delete mine.mp;
+  globalThis.localStorage.removeItem('harrier.leagues');
+});

@@ -1,0 +1,202 @@
+// Harrier accounts: a small store for the relay (server/relay.mjs) when the game is put up as an
+// ordinary website. Sign up and sign in with a username and password, keep a profile's stats,
+// and run leagues. No dependencies: node:crypto for passwords and tokens, JSON files for data.
+//
+// Data lives in one directory:
+//   users.json            usernames, password hashes (scrypt, a salt per user)
+//   tokens.json           sign-in tokens, stored hashed
+//   profiles/<uid>.json   each person's profile and stats, as the game sends it
+//   leagues/<code>.json   a league: members, each member's athlete entry and results
+// Every write goes to a temporary file first and is then renamed over the old one.
+//
+// HTTP API (JSON in and out; send the token as "Authorization: Bearer <token>"):
+//   GET  /api/hello                        { accounts: true }
+//   POST /api/signup   { user, pass }      { token, uid, user }
+//   POST /api/signin   { user, pass }      { token, uid, user }
+//   POST /api/signout                      { ok }
+//   GET  /api/me                           { uid, user }
+//   GET  /api/profile                      { profile }      (null before the first save)
+//   PUT  /api/profile  { profile }         { ok }
+//   GET  /api/names?ids=u1,u2              { names: { u1: 'user', ... } }
+//   POST /api/leagues  { name }            { code }
+//   POST /api/leagues/<code>/join          { ok }
+//   GET  /api/leagues/<code>               { code, name, owner, members, entries, results }
+//   PUT  /api/leagues/<code>/entry   { entry }    your athlete in the league
+//   PUT  /api/leagues/<code>/results { results }  your results in the league
+// Shared data holds account ids only; usernames come from /api/names.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+const USER_RE = /^[a-z0-9_-]{3,20}$/;
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const TOKEN_DAYS = 90;
+const MAX_BODY = 300 * 1024, MAX_PROFILE = 256 * 1024, MAX_ENTRY = 16 * 1024, MAX_RESULTS = 64 * 1024;
+const MAX_LEAGUES_PER_USER = 20, MAX_MEMBERS = 24;
+
+const scrypt = (pass, salt) => new Promise((res, rej) => crypto.scrypt(pass, salt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }, (e, k) => (e ? rej(e) : res(k))));
+const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const okUid = (s) => typeof s === 'string' && /^u[a-z0-9]{6,32}$/.test(s);
+const okCode = (s) => typeof s === 'string' && /^[A-Z0-9]{6}$/.test(s);
+
+export function accountApi({ dir, origins = null, now = () => Date.now(), authPerMin = 10, trustProxy = false, log = () => {} }) {
+  fs.mkdirSync(path.join(dir, 'profiles'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'leagues'), { recursive: true });
+  const file = (...p) => path.join(dir, ...p);
+  const read = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+  const write = (f, obj) => {
+    const tmp = `${f}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(obj));
+    fs.renameSync(tmp, f);
+  };
+  const users = read(file('users.json'), { byName: {}, users: {} });
+  const tokens = read(file('tokens.json'), {});
+  const saveUsers = () => write(file('users.json'), users);
+  const saveTokens = () => write(file('tokens.json'), tokens);
+  // forget tokens that have run out
+  for (const [k, t] of Object.entries(tokens)) if (!(t.exp > now())) delete tokens[k];
+
+  // --- rate limits on signing up and in: per address and per username ------------------------
+  const hits = new Map();
+  function limited(key, max) {
+    const t = now(), h = (hits.get(key) || []).filter((x) => t - x < 60000);
+    if (h.length >= max) { hits.set(key, h); return true; }
+    h.push(t); hits.set(key, h);
+    if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((x) => t - x < 60000)) hits.delete(k);
+    return false;
+  }
+
+  function newToken(uid) {
+    const token = crypto.randomBytes(32).toString('base64url');
+    tokens[sha(token)] = { uid, exp: now() + TOKEN_DAYS * 864e5 };
+    saveTokens();
+    return token;
+  }
+  function who(req) {
+    const m = /^Bearer ([A-Za-z0-9_-]{20,100})$/.exec(req.headers.authorization || '');
+    if (!m) return null;
+    const t = tokens[sha(m[1])];
+    if (!t || !(t.exp > now()) || !users.users[t.uid]) return null;
+    return { uid: t.uid, user: users.users[t.uid].user, key: sha(m[1]) };
+  }
+
+  const leagueFile = (code) => file('leagues', code + '.json');
+  const getLeague = (code) => (okCode(code) ? read(leagueFile(code), null) : null);
+
+  // --- handlers --------------------------------------------------------------------------------
+  async function signup(body, ip) {
+    const user = String(body.user || '').trim().toLowerCase(), pass = body.pass;
+    if (!USER_RE.test(user)) return [400, { error: 'Usernames are 3 to 20 letters, numbers, - or _.' }];
+    if (typeof pass !== 'string' || pass.length < 8 || pass.length > 200) return [400, { error: 'Passwords are at least 8 characters.' }];
+    if (limited('su:' + ip, authPerMin)) return [429, { error: 'Too many tries. Wait a minute.' }];
+    if (users.byName[user]) return [409, { error: 'That username is taken.' }];
+    const salt = crypto.randomBytes(16);
+    const hash = await scrypt(pass, salt);
+    if (users.byName[user]) return [409, { error: 'That username is taken.' }];
+    const uid = 'u' + crypto.randomBytes(9).toString('hex');
+    users.users[uid] = { user, salt: salt.toString('hex'), hash: hash.toString('hex'), created: now() };
+    users.byName[user] = uid;
+    saveUsers();
+    log('signup', user);
+    return [201, { token: newToken(uid), uid, user }];
+  }
+  async function signin(body, ip) {
+    const user = String(body.user || '').trim().toLowerCase(), pass = String(body.pass ?? '');
+    if (limited('in:' + ip, authPerMin) || limited('iu:' + user, authPerMin)) return [429, { error: 'Too many tries. Wait a minute.' }];
+    const uid = users.byName[user], u = uid && users.users[uid];
+    // the same work whether or not the user exists
+    const salt = u ? Buffer.from(u.salt, 'hex') : crypto.randomBytes(16);
+    const got = await scrypt(pass.slice(0, 200), salt);
+    const want = u ? Buffer.from(u.hash, 'hex') : crypto.randomBytes(64);
+    if (!u || !crypto.timingSafeEqual(got, want)) return [401, { error: 'Wrong username or password.' }];
+    return [200, { token: newToken(uid), uid, user: u.user }];
+  }
+
+  async function route(req, url, body, ip) {
+    const p = url.pathname.replace(/\/+$/, ''), M = req.method;
+    if (p === '/api/hello' && M === 'GET') return [200, { accounts: true }];
+    if (p === '/api/signup' && M === 'POST') return signup(body, ip);
+    if (p === '/api/signin' && M === 'POST') return signin(body, ip);
+    if (p === '/api/names' && M === 'GET') {
+      const ids = String(url.searchParams.get('ids') || '').split(',').filter(okUid).slice(0, 100);
+      return [200, { names: Object.fromEntries(ids.filter((id) => users.users[id]).map((id) => [id, users.users[id].user])) }];
+    }
+    const me = who(req);
+    if (!me) return [401, { error: 'Sign in first.' }];
+    if (p === '/api/signout' && M === 'POST') { delete tokens[me.key]; saveTokens(); return [200, { ok: true }]; }
+    if (p === '/api/me' && M === 'GET') return [200, { uid: me.uid, user: me.user }];
+    if (p === '/api/profile' && M === 'GET') return [200, { profile: read(file('profiles', me.uid + '.json'), null) }];
+    if (p === '/api/profile' && M === 'PUT') {
+      const prof = body.profile;
+      if (!prof || typeof prof !== 'object' || Array.isArray(prof)) return [400, { error: 'No profile.' }];
+      if (JSON.stringify(prof).length > MAX_PROFILE) return [413, { error: 'Too big.' }];
+      write(file('profiles', me.uid + '.json'), prof);
+      return [200, { ok: true }];
+    }
+    if (p === '/api/leagues' && M === 'POST') {
+      const mine = users.users[me.uid].leagues ||= [];
+      if (mine.length >= MAX_LEAGUES_PER_USER) return [400, { error: 'That is enough leagues for one account.' }];
+      let code; do { code = Array.from(crypto.randomBytes(6), (b) => CODE_CHARS[b % CODE_CHARS.length]).join(''); } while (fs.existsSync(leagueFile(code)));
+      const name = String(body.name || '').replace(/[\u0000-\u001f<>&"'`\\]/g, '').trim().slice(0, 40) || 'League';
+      write(leagueFile(code), { code, name, owner: me.uid, created: now(), members: [me.uid], entries: {}, results: {} });
+      mine.push(code); saveUsers();
+      return [201, { code }];
+    }
+    const lm = /^\/api\/leagues\/([A-Z0-9]{6})(\/join|\/entry|\/results)?$/.exec(p);
+    if (lm) {
+      const L = getLeague(lm[1]);
+      if (!L) return [404, { error: 'No league with that code.' }];
+      const member = L.members.includes(me.uid);
+      if (lm[2] === '/join' && M === 'POST') {
+        if (member) return [200, { ok: true }];
+        if (L.members.length >= MAX_MEMBERS) return [400, { error: 'That league is full.' }];
+        L.members.push(me.uid); write(leagueFile(L.code), L);
+        return [200, { ok: true }];
+      }
+      if (!member) return [403, { error: 'Join the league first.' }];
+      if (!lm[2] && M === 'GET') return [200, L];
+      if (lm[2] === '/entry' && M === 'PUT') {
+        if (!body.entry || typeof body.entry !== 'object' || JSON.stringify(body.entry).length > MAX_ENTRY) return [400, { error: 'Bad entry.' }];
+        L.entries[me.uid] = body.entry; write(leagueFile(L.code), L);
+        return [200, { ok: true }];
+      }
+      if (lm[2] === '/results' && M === 'PUT') {
+        if (!Array.isArray(body.results) || JSON.stringify(body.results).length > MAX_RESULTS) return [400, { error: 'Bad results.' }];
+        L.results[me.uid] = body.results; write(leagueFile(L.code), L);
+        return [200, { ok: true }];
+      }
+    }
+    return [404, { error: 'Not found.' }];
+  }
+
+  // Handles a request under /api. Returns false for anything else.
+  return function handle(req, res) {
+    const url = new URL(req.url, 'http://x');
+    if (!url.pathname.startsWith('/api/')) return false;
+    const origin = req.headers.origin;
+    const head = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', vary: 'Origin' };
+    if (origin) {
+      if (origins && !origins.includes(origin)) { res.writeHead(403, head); res.end('{"error":"Origin not allowed."}'); return true; }
+      Object.assign(head, { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS', 'access-control-max-age': '600' });
+    }
+    if (req.method === 'OPTIONS') { res.writeHead(204, head); res.end(); return true; }
+    const ip = (trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '?';
+    let size = 0; const chunks = [];
+    req.on('data', (d) => { size += d.length; if (size <= MAX_BODY) chunks.push(d); });
+    req.on('end', async () => {
+      let out;
+      try {
+        if (size > MAX_BODY) out = [413, { error: 'Too big.' }];
+        else {
+          let body = {};
+          if (chunks.length) { try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { body = null; } }
+          out = !body || typeof body !== 'object' ? [400, { error: 'Bad JSON.' }] : await route(req, url, body, ip);
+        }
+      } catch (e) { log('api error', e.message); out = [500, { error: 'Something went wrong.' }]; }
+      res.writeHead(out[0], head);
+      res.end(JSON.stringify(out[1]));
+    });
+    return true;
+  };
+}

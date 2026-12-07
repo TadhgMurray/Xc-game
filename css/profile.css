@@ -1,0 +1,60 @@
+/* Profiles, shared careers and leagues (js/ui/profile.js, mpCareer.js, league.js, leagueLive.js). */
+
+/* ---------- the title screen: who is playing ---------- */
+.who { display: flex; align-items: center; gap: 8px; margin-top: 14px; min-height: 32px; flex-wrap: wrap; }
+.who .kit-dot { width: 16px; height: 16px; border-color: #fff; }
+.who button { appearance: none; background: transparent; border: 0; color: #fff; font: 700 16px/1.2 var(--text); padding: 4px 2px; cursor: pointer; min-height: 32px; }
+.who .who-name { max-width: 18ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: underline; text-underline-offset: 3px; }
+.who .who-sw { color: var(--dim); font-weight: 600; font-size: 14px; border: 1px solid var(--board3); padding: 4px 10px; }
+.who button:hover { color: var(--hi, #fff); }
+
+/* ---------- the profile page ---------- */
+.pf-h { display: flex; align-items: center; gap: 12px; }
+.pf-h .kit-dot { width: 26px; height: 26px; border-color: #fff; }
+.pf { display: grid; gap: 24px; }
+.pf-list { list-style: none; margin: 0; padding: 0; }
+.pf-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 2px; border-bottom: 1px solid var(--line); }
+.pf-list li.me { background: var(--hi2); }
+.pf-list li > span { min-width: 0; }
+.pf-list li small { display: block; color: var(--mute); font-size: 13px; }
+.pf-list .r { text-align: right; flex: none; }
+.pf-small { font-size: 14px; margin: 10px 0 0; }
+.pf-sign { display: grid; gap: 8px; max-width: 340px; }
+.pf-pick { display: grid; gap: 6px; margin: 6px 0 14px; }
+.pf-row { appearance: none; display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: #fff; border: 1px solid var(--line); padding: 10px 12px; font: inherit; cursor: pointer; min-height: 48px; }
+.pf-row.on { border: 2px solid var(--ink); background: var(--hi2); }
+.pf-row b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-row small { color: var(--mute); }
+.pf-new { margin-bottom: 14px; }
+
+/* ---------- shared careers ---------- */
+.mpc-new { display: grid; gap: 22px; }
+.mpc-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+.mpc-opts select { max-width: 100%; }
+.mpc-rows { display: grid; gap: 14px; }
+.mpc-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; align-items: center; border-top: 1px solid var(--line); padding-top: 12px; }
+.mpc-row > .seg, .mpc-row > .chips, .mpc-row > select { grid-column: 1 / -1; }
+.mpc-who { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.mpc-who b { background: var(--ink); color: #fff; font: 800 15px/1 var(--text); padding: 6px 8px; }
+.mpc-who select, .mpc-who input { flex: 1; min-width: 0; }
+.mpc-name { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-width: 0; }
+.mpc-name input { min-width: 0; }
+.mpc-small { font-size: 14px; margin: 0; }
+.mpc-hand { display: grid; gap: 22px; }
+.mpc-tbl small { display: block; }
+.mpc-turn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; background: var(--ink); color: #fff; padding: 10px 14px; }
+.mpc-turn b { font: 800 20px/1.1 var(--text); }
+.mpc-turn span { color: var(--dim); font-size: 14px; flex-basis: 100%; }
+.mpc-turn .kit-dot { border-color: #fff; width: 18px; height: 18px; }
+.mpc-keys { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mpc-keys li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.mp-careers { border-top: 1px solid var(--line); padding-top: 22px; }
+
+/* ---------- leagues ---------- */
+.lg { display: grid; gap: 22px; }
+.lg .grid2 h3 { margin-bottom: 8px; }
+.lg-code b { color: var(--ink); font-size: 44px; }
+.lg-code .label, .lg-code small { color: var(--mute); }
+.lg-live { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border: 2px solid var(--ink); background: var(--hi2); padding: 10px 12px; }
+.lg-live span { flex: 1 1 220px; }
+.lg-live[hidden] { display: none; }

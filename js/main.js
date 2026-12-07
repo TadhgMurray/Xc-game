@@ -11,6 +11,11 @@ import { managerEntry, hasDynasty } from './ui/manager.js';
 import { coachEntry, hasCoach } from './ui/coach.js';
 import { recordsPage } from './ui/records.js';
 import { multiEntry } from './ui/lobby.js';
+import { whoStrip, onWho, autoSync } from './ui/profile.js';
+import { sharedEntry } from './ui/mpCareer.js';
+import { hasShared } from './game/mpCareer.js';
+import { setCareerOwner } from './game/profiles.js';
+import './ui/leagueLive.js'; // league friends at the same meet: race it live
 
 const app = {
   show(name) {
@@ -30,7 +35,7 @@ const app = {
     p.scrollTop = same ? top : 0;
     if (fsel) { try { p.querySelector(fsel)?.focus({ preventScroll: true }); } catch { /* selector from odd ids */ } }
   },
-  home() { this.show('title'); renderMenu(); attract.start(); },
+  home() { setCareerOwner(null); this.show('title'); renderMenu(); attract.start(); autoSync(); },
   modal(html) {
     const m = $('#modal'); m.innerHTML = `<div class="card" role="dialog" aria-modal="true">${html}</div>`; m.hidden = false;
     m.onclick = (e) => { if (e.target === m) app.closeModal(); };
@@ -52,7 +57,8 @@ function focusSelector(el, root) {
 }
 
 function renderMenu() {
-  const cont = hasCareer() ? { k: 'career', t: 'Continue career', s: 'Pick up where you left off' } : hasDynasty() ? { k: 'manager', t: 'Continue programme', s: 'Back to the team' } : hasCoach() ? { k: 'coach', t: 'Continue coaching', s: 'Back to your runners' } : null;
+  const cont = hasCareer() ? { k: 'career', t: 'Continue career', s: 'Pick up where you left off' } : hasDynasty() ? { k: 'manager', t: 'Continue programme', s: 'Back to the team' } : hasCoach() ? { k: 'coach', t: 'Continue coaching', s: 'Back to your runners' } : hasShared() ? { k: 'shared', t: 'Continue shared career', s: 'Whose turn is it?' } : null;
+  try { $('#who').innerHTML = whoStrip(); } catch (e) { console.warn('profiles', e); }
   $('#menu').innerHTML = `
     ${cont ? `<button class="bib cont" data-go="${cont.k}"><span class="lbl">${cont.t}</span><span class="sub">${cont.s}</span></button>` : ''}
     <button class="bib" data-go="career"><span class="lbl">Career</span><span class="sub">One runner, high school to the pros</span></button>
@@ -73,7 +79,9 @@ $('#menu').addEventListener('click', (e) => {
   if (go === 'manager') managerEntry(app);
   if (go === 'coach') coachEntry(app);
   if (go === 'records') recordsPage(app);
+  if (go === 'shared') sharedEntry(app);
 });
+$('#who').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) onWho(app, b, () => renderMenu()); });
 
 // --- attract mode: a real race, simulated live behind the menu --------------
 const attract = {
@@ -153,8 +161,10 @@ const attract = {
 // hot-reload snapshot of saved games (the host may keep it across reloads)
 try {
   const hot = window.claude?.hot;
-  if (hot?.snapshot) hot.snapshot(() => ({ career: store.get('harrier.career'), dynasty: store.get('harrier.dynasty'), coach: store.get('harrier.coach') }));
+  if (hot?.snapshot) hot.snapshot(() => ({ career: store.get('harrier.career'), dynasty: store.get('harrier.dynasty'), coach: store.get('harrier.coach'), shared: store.get('harrier.shared'), profiles: store.get('harrier.profiles') }));
   const boot = (data = {}) => {
+    if (data.shared && !store.get('harrier.shared')) store.set('harrier.shared', data.shared);
+    if (data.profiles && !store.get('harrier.profiles')) store.set('harrier.profiles', data.profiles);
     if (data.career && !store.get('harrier.career')) store.set('harrier.career', data.career);
     if (data.dynasty && !store.get('harrier.dynasty')) store.set('harrier.dynasty', data.dynasty);
     if (data.coach && !store.get('harrier.coach')) store.set('harrier.coach', data.coach);

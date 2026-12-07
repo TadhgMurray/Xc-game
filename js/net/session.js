@@ -133,7 +133,7 @@ export class GuestSession extends Session {
     this.presence();
     this.hello();
   }
-  hello() { this.send(T.hello, { name: this.me.name, kit: this.me.kit, level: this.me.level, str: this.me.str, ready: this.me.ready }); }
+  hello() { this.send(T.hello, { name: this.me.name, kit: this.me.kit, level: this.me.level, str: this.me.str, ready: this.me.ready, ...(this.me.prof ? { prof: this.me.prof } : {}) }); }
   setMe(me) { this.me = cleanPlayer({ ...this.me, ...me, pid: this.pid }, this.kits); this.presence(); this.hello(); }
   hostGone(why) { if (this.saidGone) return; this.saidGone = true; this.emit('hostGone', why); }
   sendInput(inp) { this.send(T.input, inp); }

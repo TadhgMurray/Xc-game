@@ -5,6 +5,9 @@
 //   node server/relay.mjs            listens on port 8787 (or $PORT)
 //   ORIGINS=https://example.org node server/relay.mjs
 //                                    only accept pages from these origins (comma-separated)
+//   DATA=/var/lib/harrier node server/relay.mjs
+//                                    also run accounts, stats and leagues (server/accounts.mjs),
+//                                    kept in that directory
 //
 // Client to relay (JSON text frames):
 //   { t: 'join', room }               join a room (letters, digits, - and _)
@@ -18,15 +21,18 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { accountApi } from './accounts.mjs';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
-export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 12, maxMsg = 64 * 1024, origins = null, log = () => {} } = {}) {
+export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 12, maxMsg = 64 * 1024, origins = null, data = null, authPerMin = 10, trustProxy = false, log = () => {} } = {}) {
   const rooms = new Map(); // room -> Set of clients
   const all = new Set(); // every open connection
   let nextId = 1;
 
+  const api = data ? accountApi({ dir: data, origins, authPerMin, trustProxy, log }) : null;
   const server = http.createServer((req, res) => {
+    if (api && api(req, res)) return;
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
     res.end('Harrier relay. Connect with a WebSocket.\n');
   });
@@ -150,5 +156,6 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 12, maxMsg
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = +(process.env.PORT || process.argv[2] || 8787);
   const origins = process.env.ORIGINS ? process.env.ORIGINS.split(',').map((s) => s.trim()).filter(Boolean) : null;
-  startRelay({ port, origins, log: (...a) => console.log(new Date().toISOString(), ...a) }).then(({ port: p }) => console.log(`Harrier relay listening on port ${p}`));
+  const data = process.env.DATA || null, trustProxy = !!process.env.TRUST_PROXY;
+  startRelay({ port, origins, data, trustProxy, log: (...a) => console.log(new Date().toISOString(), ...a) }).then(({ port: p }) => console.log(`Harrier relay listening on port ${p}${data ? `, accounts in ${data}` : ''}`));
 }

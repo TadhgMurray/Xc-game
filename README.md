@@ -73,7 +73,7 @@ Then open http://localhost:8080. Any static file server works (`python3 -m http.
 
 **Quick race.** Any course, any division, three ability levels. This mode is about tactics, not training: there is no fitness or form, and everyone starts fresh. You pick what kind of runner you are (all-rounder, kicker, grinder, climber or mudder), and the briefing gives you a goal place, the wind and the three rivals to watch, with their strengths and how they like to race. Wind matters: a headwind costs more on open ground, and tucking in behind someone saves most of it. When you surge, rivals decide whether to go with you, based on how close they are, how they race and how much they have left. The HUD shows who's near you and whether they look easy, are working, are hurting or have blown up.
 
-**Race friends.** Up to four people on one screen, or up to six online with a room code. See [Multiplayer](#multiplayer).
+**Race friends.** Up to four people on one screen, or up to six online with a room code; a shared career for two to four on one device; and leagues, where friends' careers meet. See [Multiplayer](#multiplayer).
 
 **Track.** Quick race has a second tab for the track, with eleven stadiums: Hayward Field (Eugene), Drake Stadium (Des Moines), Hilmer Lodge Stadium (Walnut), Franklin Field (Philadelphia, the Penn Relays), Mike A. Myers Stadium (Austin, the Texas Relays), Cobb Track & Angell Field (Stanford, the Payton Jordan Invitational), Arcadia High School (the Arcadia Invitational), Icahn Stadium (New York, the NYC Grand Prix), Bislett Stadium (Oslo), Stade Louis II (Monaco) and the Letzigrund (Zurich). Each has its own stands (covered grandstands, open tiers, bleachers or a grass bank, with open ends where the real stadium has them), track colour, weather and scenery. High schoolers run the 800 m, 1600 m, 3200 m, mile, two mile, 5000 m and 2000 m steeplechase; college runners the 800 m, 1500 m, 3000 m steeplechase, 5000 m and 10,000 m; and pros the 800 m, 1500 m, mile, 3000 m, steeplechase, 5000 m and 10,000 m. It's one runner per school or club and there's no team score. Pick *Steepler* as your strength for a good hurdler. The 1500 starts on the waterfall line at the 100 m mark and the 5000 at the 200 m mark. After the break everyone cuts in to lane one, and a lane out costs you about 7 m a lap on the bends. The HUD counts laps, gives your last lap split and pace per lap, and the bell rings for the last lap.
 
@@ -297,6 +297,33 @@ Online play needs a way to connect. On claude.ai the game uses the page's shared
 4. Put the relay's address in `js/net/config.js`: `export const RELAY_URL = 'wss://relay.example.org/';` and publish the game.
 
 To try it on one machine: run the relay, serve the game, and in the browser's console set `localStorage.setItem('harrier.relay', '"ws://localhost:8787"')`, then reload. For two tabs of one browser with no relay at all, add `?net=local` to the address.
+
+**Players and profiles.** Each person playing on a device has a profile: a name, a kit and their stats. The title screen shows who is playing; Switch changes player or adds one (up to eight on a device). Click the name for the profile page: races, wins, podiums, personal bests by course and distance (and by event on the track) with the best place on each, recent results, head-to-heads against other profiles, and the saves that profile owns.
+
+- Quick races, careers, shared careers and online races all count. A race is counted once, however often its results are shown.
+- On one screen, player 1 is the profile that is playing; other players count for a profile with the same name, if there is one.
+- Saves from before profiles belong to the first profile, which takes its name from the name you last raced under. Career races already in a save are counted from the save's history. Quick races from before profiles weren't kept, so they aren't counted, and the profile page says so.
+
+**Shared career.** Race friends, then Shared career: two to four of you on one device, a runner each, on the same team or at rival schools in one region. You take turns, a week each, and the game says whose turn it is before the device changes hands. When two or more of you are in the same cross country race that week, the last one to finish their turn races it with the others, on one screen with the one-screen controls; or simulates it. Each runner's career records the race. Track meets are run one player at a time. College and the pros are each runner's own choice. A shared career is a separate save: the one-player career is untouched.
+
+**Leagues.** Race friends, then League. Friends who each play their own career, on their own devices, join one league with a six-character code. Each member's current runner (name, team, ratings, form, where they are in their season) is published to the league. When your career has a meet a friend would plausibly be at (the same level, sex and region, or a championship or big invitational; the pros meet anywhere), their runner is in your field, run by the computer on their real ratings. Finishing ahead of a friend at a meet is a win; the league table counts each meeting once, whichever of you recorded it, and shows head-to-heads.
+
+If you and a friend are at the same cross country meet at the same time (same season, week, meet, course and division), the week's card says so and offers to race it live. Whoever asks first hosts: their game builds the race from their own career, with the friend in it as a person, sends the field to the friend's game and runs it as an online race. Both careers record the result. If the friend's game never gets the race, the computer runs their runner. Leagues need an account (below).
+
+**Accounts.** Accounts keep a profile's stats on more than one device, and keep leagues.
+
+- On claude.ai you are already signed in. Your profile is kept in the page's database at `data/users/<id>/profile` (only you), with a public summary (kit and counts, no name) at `profiles/<id>`. A league is `leagues/<code>` and each member writes their own `leagues/<code>/members/<id>`. Shared documents hold ids, never names; names come from claude.ai when they're shown. The rules the page declares: `profiles` read by viewers, written by the owner, `profiles/{self}` written by the user; `leagues` read by viewers, `leagues/{code}/members/{self}` written by the user. Live league races use rooms named `L<code>` (presence only) and a race room with the online race's topics plus `field`.
+- Anywhere else, the relay server can keep accounts (below): a username and password, then a token kept on the device for 90 days.
+- With neither, profiles stay on the device and leagues are off.
+
+Stats are kept on the device first and merged with the account's copy when you sync (on the profile page, after races and on the title screen): counts are kept per device and merged without counting a race twice, personal bests and best places take the better of the two, and name and kit take the newer.
+
+**Accounts on the relay.** Set `DATA` to a directory and the relay also serves a small account API under `/api/` from the same port: `DATA=/var/lib/harrier node server/relay.mjs`. The game finds it at the relay's address, over http(s).
+
+- Users, hashed tokens, profiles and leagues are JSON files in that directory, written whole and renamed into place. Back it up like any other data.
+- Passwords are hashed with scrypt and a salt per user, and compared in constant time. Sign-ins are limited per address and per username (ten a minute), and so are new accounts.
+- Set `ORIGINS` so only your game's pages can call it. Behind a reverse proxy, set `TRUST_PROXY=1` so the limits use the client's address from `X-Forwarded-For`.
+- Endpoints: `POST /api/signup`, `/api/signin`, `/api/signout`; `GET /api/me`; `GET`/`PUT /api/profile`; `GET /api/names?ids=`; `POST /api/leagues`, `/api/leagues/<code>/join`; `GET /api/leagues/<code>`; `PUT /api/leagues/<code>/entry` and `/results`.
 
 ## How the simulation works
 
