@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://harrierxc.com/sitemap.xml

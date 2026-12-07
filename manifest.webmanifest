@@ -1,0 +1,10 @@
+{
+  "name": "Harrier: Cross Country Running Game",
+  "short_name": "Harrier XC",
+  "description": "A cross country (XC) running game: race real courses, build a career, coach a team.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#141a2e",
+  "theme_color": "#141a2e",
+  "icons": [{ "src": "img/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}
