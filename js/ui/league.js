@@ -52,7 +52,7 @@ async function namesFor(ids) {
 export async function leagueEntry(app, note = '') {
   page(app, 'Leagues', '<p class="muted">Checking for an account…</p>');
   const b = await backend(), me = await whoAmI();
-  if (!b.kind) return page(app, 'Leagues', `<p>Leagues need somewhere to keep the league: claude.ai, or a copy of the game with an account server. This copy has neither, so leagues are off here.</p>`);
+  if (!b.kind) return page(app, 'Leagues', `<p>Leagues need you signed in, and you can't sign in from this copy of the game. You can still race friends on one screen.</p>`);
   if (!me) return page(app, 'Leagues', `<p>Sign in first, from your profile. Leagues are kept with your account.</p><div class="btn-row"><button class="btn go" data-o="profile">Your profile</button></div>`);
   const s = LG.loadLeagues(), c = loadCareer();
   page(app, 'Leagues', `

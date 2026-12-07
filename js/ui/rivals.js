@@ -63,6 +63,7 @@ export function partHonoursPanel(c, s, part) {
 // Every honour of the career (hub and career summary)
 export function honoursPanel(c) {
   const all = careerHonours(c);
+  if (!all.length) return ''; // nothing to show until a championship goes well
   return `<div class="panel"><h3>Honours</h3>${all.length ? `<ul class="sched">${all.map((x) => `<li><span class="wk">S${x.s}</span><span class="t">${esc(x.label)}${x.ev ? `, ${esc(eventName(x.ev))}` : ''}<small>${esc(PART_NAME[x.part])}${x.place ? `, ${ordinal(x.place)} at the ${esc(x.meet)}` : ''}</small></span></li>`).join('')}</ul>` : '<p class="muted" style="margin:0">None yet. They go to the top finishers at championships.</p>'}</div>`;
 }
 

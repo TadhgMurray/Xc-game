@@ -58,7 +58,7 @@ export function profilePage(app, { back = () => app.home(), note = '' } = {}) {
   const bf = s.c.saved?.races;
   app.page(`
     <div class="band"><div class="band-in">
-      <div class="crumbs"><button class="btn ghost small" data-o="back">← Back</button><span class="tag">Profile</span></div>
+      <div class="crumbs"><button class="btn ghost small" data-o="back">← Back</button></div>
       <h2 class="pf-h"><canvas class="sprite" data-sprite="profile" data-kit="${esc(p.kit)}" aria-hidden="true"></canvas>${esc(p.name)}</h2>
       ${factsRow([['Races', T.races], ['Wins', T.wins], ['Podiums', T.pods], ['Since', dateText(p.created)]])}
     </div></div>
@@ -108,11 +108,11 @@ async function accountBox(p) {
   const b = await backend(), me = await whoAmI();
   if (!$('#pf-acct')) return;
   let html = '<h3>Account</h3>';
-  if (!b.kind) html += '<p>Profiles are kept on this device. On a copy of the game with an account server you can sign in and keep your stats on more than one device.</p>';
+  if (!b.kind) html += '<p>Profiles are kept on this device. You can\'t sign in from this copy of the game, so they stay here.</p>';
   else if (p.account && (!me || me.uid !== p.account.uid)) html += `<p>Linked to <b>${esc(p.account.user || 'another account')}</b>. Sign in to sync.</p>${b.kind === 'relay' ? signForm() : ''}`;
-  else if (me && p.account) html += `<p>Linked to <b>${esc(me.user || (me.kind === 'claude' ? 'your claude.ai account' : 'your account'))}</b>.${p.syncedAt ? ` Last synced ${esc(dateText(p.syncedAt))}.` : ''}</p><div class="btn-row"><button class="btn small" data-a="sync">Sync now</button>${me.kind === 'relay' ? '<button class="btn small ghost" data-a="out">Sign out</button>' : ''}</div>`;
-  else if (me) html += `<p>${me.kind === 'claude' ? 'You\'re signed in to claude.ai' : `Signed in as <b>${esc(me.user)}</b>`}. Link this profile to keep its stats there too.</p><div class="btn-row"><button class="btn small go" data-a="link">Link and sync</button>${me.kind === 'relay' ? '<button class="btn small ghost" data-a="out">Sign out</button>' : ''}</div>`;
-  else html += `<p>Sign in to keep this profile's stats on the server too.</p>${signForm()}`;
+  else if (me && p.account) html += `<p>Linked to <b>${esc(me.user || 'your account')}</b>.${p.syncedAt ? ` Last synced ${esc(dateText(p.syncedAt))}.` : ''}</p><div class="btn-row"><button class="btn small" data-a="sync">Sync now</button>${me.kind === 'relay' ? '<button class="btn small ghost" data-a="out">Sign out</button>' : ''}</div>`;
+  else if (me) html += `<p>${me.kind === 'claude' ? 'You\'re signed in' : `Signed in as <b>${esc(me.user)}</b>`}. Link this profile to keep its stats there too.</p><div class="btn-row"><button class="btn small go" data-a="link">Link and sync</button>${me.kind === 'relay' ? '<button class="btn small ghost" data-a="out">Sign out</button>' : ''}</div>`;
+  else html += `<p>Sign in to keep this profile's stats on your other devices too.</p>${signForm()}`;
   box.innerHTML = html;
 }
 const signForm = () => `<div class="pf-sign"><input type="text" id="pf-user" maxlength="20" autocomplete="username" placeholder="Username" aria-label="Username"><input type="password" id="pf-pass" maxlength="200" autocomplete="current-password" placeholder="Password" aria-label="Password"><div class="btn-row"><button class="btn small go" data-a="in">Sign in</button><button class="btn small" data-a="up">New account</button></div><p class="muted pf-small" id="pf-err"></p></div>`;

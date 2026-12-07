@@ -251,9 +251,8 @@ export function atlas(app, sel = 'vcp') {
         <div class="grid2" style="align-items:start">
           <div style="background:${c.theme.grass};position:relative;aspect-ratio:1/0.86"><canvas id="a-map" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
           <div>
-            <span class="tag">${esc(c.region)}</span>
-            <h3 style="font-size:clamp(36px,4.6vw,52px);font-weight:800;margin:8px 0 2px">${esc(c.name)}</h3>
-            <div class="muted" style="font-size:18px">${esc(c.place)}</div>
+            <h3 style="font-size:clamp(36px,4.6vw,52px);font-weight:800;margin:0 0 2px">${esc(c.name)}</h3>
+            <div class="muted" style="font-size:18px">${esc(c.place)}, ${esc(c.region)}</div>
             <p style="font-size:17px">${esc(c.blurb)}</p>
             <p class="muted" style="font-size:15px">Known for: ${esc(c.meets)}</p>
             <p class="muted" style="font-size:13px">${c.source ? `Map © ${esc(c.source.map)} contributors. Elevation ${esc(c.source.elev)} via OpenTopoData.${c.source.approx ? ' Approximate route.' : ''}` : 'Drawn from race descriptions.'}</p>

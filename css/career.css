@@ -2,7 +2,7 @@
    Built on the tokens and components in style.css (panels, tags, buttons, the meet-program look). */
 
 /* ---------- form guide (week card) ---------- */
-.formbox { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 18px; align-items: start; border: 1px solid var(--line); border-left: 5px solid var(--mute); padding: 12px 14px; margin: 0 0 16px; background: var(--chalk); }
+.formbox { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 18px; align-items: start; border: 0; border-left: 5px solid var(--mute); padding: 2px 0 2px 14px; margin: 0 0 16px; }
 .formbox.good { border-left-color: var(--good); }
 .formbox.good .fb-num b { color: var(--good); } .formbox.bad .fb-num b { color: var(--flag); }
 .formbox.bad { border-left-color: var(--flag); }
@@ -11,7 +11,7 @@
 .fb-num b { font: 400 48px/.9 var(--lcd); }
 .fb-txt p { margin: 0 0 4px; font-size: 15px; line-height: 1.4; }
 .fb-txt p:last-child { margin-bottom: 0; }
-.selline { margin: 10px 0 0; padding: 8px 12px; background: var(--chalk); border-left: 4px solid var(--good); font-size: 15px; }
+.selline { margin: 10px 0 0; padding: 4px 0 4px 12px; border-left: 4px solid var(--good); font-size: 15px; }
 .selline.out { border-left-color: var(--flag); }
 .coachplan { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; border: 1px dashed var(--turf); padding: 10px 12px; margin: 0 0 14px; }
 .coachplan.on { border-style: solid; background: var(--chalk); }

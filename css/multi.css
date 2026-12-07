@@ -39,7 +39,7 @@ span.mp-name { font-weight: 700; }
 .mp-list li.me { background: var(--hi2); }
 .mp-list li b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mp-list li small { color: var(--mute); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mp-state { margin-left: auto; font: 700 13px/1 var(--text); text-transform: uppercase; letter-spacing: .04em; color: var(--mute); padding: 4px 6px; border: 1px solid var(--line); flex: none; }
+.mp-state { margin-left: auto; font: 700 13px/1 var(--text); color: var(--mute); padding: 4px 6px; border: 1px solid var(--line); flex: none; }
 .mp-state.ready { background: var(--good); border-color: var(--good); color: #fff; }
 .mp-state.host { background: var(--ink); border-color: var(--ink); color: #fff; }
 #lb-me { margin-top: 18px; }

@@ -1,8 +1,8 @@
 /* VOICE   meet day in a pixel-art sports game: the race's own palette and pixels, off the course too
    IDEA    every screen sits on the infield grass (pale, mowed in stripes) under a night-blue header
            whose foot is a pixel tree line in the course's colours. Things you read are cards of
-           programme paper with crisp pixel-stepped frames; the one thing that matters on a screen
-           has the heavy frame and a hard shadow, the rest a thin quiet one. Buttons are chunky keys
+           programme paper; the one thing that matters on a screen has a heavy pixel-stepped frame and
+           a hard shadow, the rest are unframed sheets under a ruled head, and nothing framed sits inside them. Buttons are chunky keys
            that sit on a 4 px drop and go down when pressed. Times are on a timing board (LED
            numerals on a dotted board); results tables are a printed meet sheet (monospaced
            columns, your line in highlighter); menu choices and your player card are race bibs
@@ -116,8 +116,11 @@ h2, h3, .px { font-family: var(--lcd); font-weight: 400; font-variation-settings
 .page { padding: clamp(22px, 3vw, 36px) max(4vw, 16px) 64px; }
 .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px 40px; }
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-/* a panel: a card of programme paper. Quiet: a thin frame and no shadow, so the main card stands out */
-.panel { --bd: var(--quiet); --bw: 2px; border: 0; border-radius: 0; padding: 12px 16px 14px; background: var(--paper); }
+/* a panel: a sheet of programme paper with a rule across its head. No frame, so the main card is the
+   only framed thing on the page; lists and tables inside a panel lose their own frames */
+.panel { --bd: transparent; --bw: 0px; border: 0; border-top: 3px solid var(--ink); border-radius: 0; padding: 10px 16px 14px; background: var(--paper); }
+.panel .log, .panel .tbl-wrap, .panel .rec-lines, .panel .podium, .panel .offer, .panel .pcard, .panel .choice { --bd: transparent; --sh: 0 0 transparent; }
+.panel .tbl-wrap, .panel .log, .panel .rec-lines { margin: 0 -4px; }
 .panel h3 { font-size: 30px; margin-bottom: 10px; }
 .panel > p.muted:last-child { font-size: 15px; margin: 0; }
 .label { font: 700 14px/1.2 var(--text); color: var(--ink); margin-bottom: 6px; display: block; }
@@ -149,7 +152,7 @@ h2, h3, .px { font-family: var(--lcd); font-weight: 400; font-variation-settings
 .chip:hover { background: #fff1bd; }
 .chip.on { border-color: var(--ink); background: var(--sel); color: #fff; box-shadow: inset 0 3px 0 0 rgba(0, 0, 0, .28); padding: 8px 14px 6px; }
 
-input[type=text], select { border: 3px solid var(--ink); border-radius: 0; min-height: 44px; padding: 8px 12px; font-size: 16px; background: var(--paper); color: var(--ink); width: 100%; box-shadow: inset 0 3px 0 0 rgba(26, 31, 48, .1); }
+input[type=text], input[type=search], input[type=password], select { border: 3px solid var(--ink); border-radius: 0; min-height: 44px; padding: 8px 12px; font-size: 16px; background: var(--paper); color: var(--ink); width: 100%; box-shadow: inset 0 3px 0 0 rgba(26, 31, 48, .1); }
 input[type=range] { width: 100%; accent-color: var(--flag); height: 28px; }
 
 /* course cards: a map plate and its entry in the programme */
@@ -375,13 +378,14 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .hub { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px 40px; }
 /* the week: the main card of the hub */
 .week-card { background: var(--paper); padding: 16px 20px 20px; --sh: 8px 8px 0 0 var(--ink); }
-.week-card .when { display: inline-block; font: 700 14px/1 var(--text); color: #fff; background: var(--sel); padding: 5px 8px 6px; margin-bottom: 8px; }
+.week-card .when { display: block; font: 600 15px/1.3 var(--text); color: var(--mute); margin-bottom: 4px; }
 .week-card h3 { font-size: 46px; }
-.meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.6em, 1fr)); gap: 2px; margin: 14px 0; }
-.meter { padding: 8px 10px 8px; background: var(--chalk); }
+.meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.6em, 1fr)); gap: 8px 0; margin: 14px 0; padding: 10px 0; border-top: 2px dashed var(--line); border-bottom: 2px dashed var(--line); }
+.meters .meter { padding: 0 12px; border-left: 2px dotted var(--line); }
+.meters .meter:first-child { border-left: 0; padding-left: 0; }
 .meter .label { margin-bottom: 6px; font-weight: 600; }
 .meter .bar { height: 10px; border-radius: 0; background: #ddd3b8; overflow: hidden; position: relative; }
-.meter .bar::after { background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--chalk) calc(10% - 2px) 10%); }
+.meter .bar::after { background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--paper) calc(10% - 2px) 10%); }
 .meter .bar i { display: block; height: 100%; background: var(--sel); }
 .meter .bar.warn i { background: var(--flag); }
 .meter .v { font: 400 30px/1 var(--lcd); margin-top: 6px; white-space: nowrap; }
@@ -486,6 +490,7 @@ table.roster td.stars { font-size: 13px; }
 .btn[disabled] { opacity: .45; cursor: default; }
 #modal .card { max-width: min(640px, 94vw); }
 .band .tag { color: var(--ink); background: var(--paper); border-color: var(--paper); }
+.band .crumbs .tag:not(.red) { background: none; border: 0; padding: 0; color: var(--dim); font: 600 15px/1.2 var(--text); vertical-align: 0; }
 .band .tag.red { color: #fff; background: var(--flag); border-color: var(--flag); }
 
 @media (max-width: 560px) {
@@ -707,7 +712,20 @@ div:has(> #a-map), div:has(> #a-prof) { box-shadow: 0 0 0 3px var(--ink), 6px 6p
 /* report a problem */
 .report-ov { position: fixed; z-index: 50; }
 .report-ov .card.sheetc { max-width: 520px; width: 100%; height: auto; max-height: 100%; }
+.st-head.plain { padding: 16px 24px 12px; border-bottom: 3px solid var(--ink); }
+.st-head.plain::before, .st-head.plain::after { display: none; }
+.report-ov .st-body { grid-template-columns: minmax(0, 1fr); }
+.report .rp-shot input { width: 20px; height: 20px; accent-color: var(--sel); }
 .report textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; margin: 8px 0; resize: vertical; background: #fffdf3; color: #14182a; border: 2px solid #14182a; }
 .report .rp-shot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .9em; }
 .report .rp-shot img { width: 100%; max-height: 140px; object-fit: contain; margin-top: 4px; }
 .report-link { background: none; border: 0; color: var(--mute); text-decoration: underline; font: inherit; font-size: .85em; padding: 6px 0; cursor: pointer; grid-column: 1 / -1; justify-self: start; }
+
+/* Phones held sideways: the start and pause sheets drop their tree line, which took a third of the
+   short screen; the course's grass rule under the header stays. */
+@media (max-height: 520px) {
+  .st-head { padding-bottom: 10px; }
+  .st-head::before, .st-head::after { display: none; }
+}
+/* Phones: room for an effort reading over 100% ("114.5%") */
+@media (max-width: 760px) { .gauge-row { grid-template-columns: 4.4em minmax(0, 1fr) 3.3em; } }
