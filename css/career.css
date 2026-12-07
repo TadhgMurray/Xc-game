@@ -8,7 +8,7 @@
 .formbox.bad { border-left-color: var(--flag); }
 .fb-num { display: grid; justify-items: start; gap: 4px; min-width: 7.5em; }
 .fb-num .label { margin: 0; }
-.fb-num b { font: 800 40px/.9 var(--cond); letter-spacing: -0.02em; }
+.fb-num b { font: 400 48px/.9 var(--lcd); }
 .fb-txt p { margin: 0 0 4px; font-size: 15px; line-height: 1.4; }
 .fb-txt p:last-child { margin-bottom: 0; }
 .selline { margin: 10px 0 0; padding: 8px 12px; background: var(--chalk); border-left: 4px solid var(--good); font-size: 15px; }
@@ -36,7 +36,7 @@
 /* ---------- recruiting summary (hub) ---------- */
 .rstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
 .rstats div { background: var(--chalk); padding: 8px 10px; }
-.rstats b { display: block; font: 800 28px/1 var(--cond); }
+.rstats b { display: block; font: 400 34px/1 var(--lcd); }
 .rstats span { font-size: 13px; color: var(--mute); }
 .badge { display: inline-block; background: var(--flag); color: #fff; padding: 2px 8px; font: 700 13px/1.2 var(--text); margin-left: 6px; }
 .btn.dark .badge { background: var(--gold); color: var(--ink); }
@@ -59,11 +59,11 @@
 .sec-h { font-size: 26px; font-weight: 800; }
 .sec-h .muted { font-weight: 600; }
 .rprof { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0 0 8px; }
-.rprof b { font: 800 28px/1 var(--cond); }
+.rprof b { font: 400 34px/1 var(--lcd); }
 .big-stars { font-size: 22px; }
 
 /* a programme card */
-.pcard { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 14px; border: 2px solid var(--line); padding: 14px 16px 14px 14px; background: #fff; }
+.pcard { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 14px; --bd: var(--quiet); --bw: 2px; border: 0; padding: 14px 16px 14px 14px; background: var(--paper); }
 .pcard .cl { align-self: stretch; }
 .pc-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
 .pc-h h4 { font-size: 26px; font-weight: 800; margin-right: auto; }
@@ -93,7 +93,7 @@
 .pmeta { margin: 0; font-size: 15px; }
 .depth { list-style: none; margin: 0; padding: 0; }
 .depth li { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) 10px 2.2em; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
-.depth li .dn { font: 800 18px/1 var(--cond); color: var(--mute); }
+.depth li .dn { font: 400 22px/1 var(--lcd); color: var(--mute); }
 .depth li .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .depth li b { font: 700 18px/1 var(--cond); text-align: right; }
 .depth li.me { background: var(--hi); font-weight: 600; }
@@ -105,7 +105,7 @@
 
 /* ---------- off-season ---------- */
 .choice2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-.choice { border: 2px solid var(--line); padding: 18px 20px; display: grid; gap: 8px; align-content: start; }
+.choice { --bd: var(--quiet); --bw: 2px; border: 0; background: var(--paper); padding: 18px 20px; display: grid; gap: 8px; align-content: start; }
 .choice h3 { font-size: 30px; font-weight: 800; }
 .choice p { margin: 0; }
 .choice .btn { justify-self: start; margin-top: 6px; }
@@ -117,7 +117,7 @@
   .choice2 { grid-template-columns: minmax(0, 1fr); }
   .formbox { grid-template-columns: minmax(0, 1fr); }
   .fb-num { grid-template-columns: auto auto auto; align-items: center; gap: 10px; }
-  .fb-num b { font-size: 34px; }
+  .fb-num b { font-size: 40px; }
   .facts { grid-template-columns: minmax(0, 1fr); gap: 0 0; }
   .facts dt { margin-top: 6px; }
   .pc-h h4 { font-size: 23px; flex-basis: 100%; }
@@ -132,5 +132,5 @@
 .rv-row .swatch { width: 8px; height: 100%; min-height: 36px; margin: 0; }
 .rv-main { min-width: 0; overflow-wrap: anywhere; }
 .rv-main small { display: block; font-size: 14px; line-height: 1.35; margin-top: 2px; }
-.rv-rec { font: 700 22px var(--cond); white-space: nowrap; }
+.rv-rec { font: 400 28px var(--lcd); white-space: nowrap; }
 table.h2h td small { font-size: 13px; }

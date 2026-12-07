@@ -262,7 +262,7 @@ The stands are drawn as seating: rows of seats in each venue's colours (a look f
 
 On phones the console stays one height so the picture doesn't jump, the side view zooms in when the phone is upright, and a phone held sideways gets a slim console.
 
-**The screens around the race.** Menus and sheets are set like a printed meet programme and results sheet: black ink on white, ruled sections instead of boxes, exact columns and bold place numbers, and your own line marked as if with a highlighter. Everything live in the race is set like the infield timing board: flat black with white type, and the clock, place and gaps in a bitmap face (Jersey 15) that sits with the race picture. Words are in Archivo. Red is kept for you and for the button that goes on. During a race the console shows the one message that matters most right now (a warning, the kick call, the hill or barrier you're on) in large type and the rest on one quieter line. Before the gun a start sheet gives the goal, the conditions, who to watch and the ground on one side and the controls and settings on the other, with *To the line* always in reach at the bottom.
+**The screens around the race.** Menus and sheets share the race's pixel art. Each screen sits on the infield grass under a night-blue header whose foot is a pixel tree line, drawn in the course's own colours on a course's pages, its start sheet and its results. What you read is on cards of programme paper with pixel-stepped frames; the main thing on a screen (the week on the hub, the result, the start line) has the heavy frame and a hard shadow, the rest a thin one. Buttons are chunky keys that go down when pressed. Headings and big numbers are in a pixel face (Jersey 15), reading text in Archivo. Results tables are set like a printed meet sheet, in monospaced columns with your line in highlighter; finishing times and records sit on a dotted timing board in yellow numerals. The title menu is a row of race bibs, and the career hub shows your runner, drawn with the race's own sprite code, on your bib with your overall rating. Red is kept for you and for the button that goes on. During a race the console shows the one message that matters most right now (a warning, the kick call, the hill or barrier you're on) in large type and the rest on one quieter line. Before the gun a start sheet gives the goal, the conditions, who to watch and the ground on one side and the controls and settings on the other, with *To the line* always in reach at the bottom.
 
 The simulation advances in equal sub-steps every frame, at any speed, so the motion stays smooth at 32×.
 
@@ -352,7 +352,7 @@ Headless checks of every course's data (sections, heights, map, landmarks, theme
 ## Layout
 
 ```
-index.html, css/style.css, css/career.css, css/training.css, css/tutorial.css, css/coach.css, css/multi.css
+index.html, css/style.css, css/career.css, css/training.css, css/tutorial.css, css/coach.css, css/multi.css, css/profile.css
 js/main.js                 boot, title screen with a live attract-mode race
 js/util.js                 RNG, formatting, DOM and colour helpers
 js/data/                   courses, divisions, team and name pools; the indoor venues and events (indoor.js);
@@ -391,6 +391,7 @@ js/ui/                     screens: quick race, race HUD, results, career, recru
                            coach mode (coach.js), and the training week, workout and progress panels shared by all
                            three (training.js), rivals, head to head and honours (rivals.js),
                            the training tour for new players (tutorial.js; its state on the save: js/game/tutorial.js),
+                           the menus' look: runner sprites on the hub and profile, course colours for headers (look.js),
                            multiplayer: the way in and the online lobby (lobby.js), races with several
                            players and the quick race's player rows (quickMulti.js), and the race screen's
                            multiplayer hooks: shared keyboards, controllers, touch halves, host and guest (multi.js)

@@ -59,7 +59,7 @@ export function profilePage(app, { back = () => app.home(), note = '' } = {}) {
   app.page(`
     <div class="band"><div class="band-in">
       <div class="crumbs"><button class="btn ghost small" data-o="back">← Back</button><span class="tag">Profile</span></div>
-      <h2 class="pf-h">${kitSwatch(p.kit)}${esc(p.name)}</h2>
+      <h2 class="pf-h"><canvas class="sprite" data-sprite="profile" data-kit="${esc(p.kit)}" aria-hidden="true"></canvas>${esc(p.name)}</h2>
       ${factsRow([['Races', T.races], ['Wins', T.wins], ['Podiums', T.pods], ['Since', dateText(p.created)]])}
     </div></div>
     <div class="page"><div class="page-in pf">

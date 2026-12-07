@@ -13,6 +13,7 @@ import { courseRating, courseParts, conditions, raceDay, dayParts, secText } fro
 import { steepleCue, realAt } from '../sim/trackEvents.js';
 import { sound } from '../audio.js';
 import { forecastLines, forecastShort } from '../sim/weather.js';
+import { courseLook } from './look.js';
 
 const SPEEDS = [1, 2, 4, 8, 16, 32];
 
@@ -321,7 +322,7 @@ export function runRace(app, opts) {
     const brief = mode === 'player' && race.cfg.raceDay ? briefing(race) : mode === 'player' && race.watch && race.player ? watchBrief(race) : '';
     const how = mode === 'player' ? `<div class="st-sec"><h4>Controls</h4>${mp?.keysHtml?.() || keysHelp()}</div>` : mode === 'manager' ? '<div class="st-sec"><h4>Your runners</h4><p style="margin:0 0 8px">Tap a name to follow. <b>Push</b> for 75 s, or <b>Settle</b>.</p></div>' : mode === 'coach' ? `<div class="st-sec"><h4>From the side</h4><p style="margin:0 0 8px">${esc(opts.coach?.intro || '')}</p></div>` : '';
     const intro = overlay(`<div class="card sheetc">
-      <div class="st-head"><h3>${esc(race.course.name)}</h3>
+      <div class="st-head" style="${courseLook(race.course)}"><h3>${esc(race.course.name)}</h3>
         ${factsRow([['Where', race.course.place], ['Race', `${race.div.label}, ${distLabel(race)}`], ['Starters', race.runners.length], ['Weather', race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`]])}</div>
       <div class="st-body">
         <div>${brief}${race.forecast || courseNote(race) ? `<div class="st-sec"><h4>Course</h4>${race.forecast ? forecastBlock(race) : ''}${courseNote(race)}</div>` : ''}</div>

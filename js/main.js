@@ -16,6 +16,7 @@ import { sharedEntry } from './ui/mpCareer.js';
 import { hasShared } from './game/mpCareer.js';
 import { setCareerOwner } from './game/profiles.js';
 import './ui/leagueLive.js'; // league friends at the same meet: race it live
+import './ui/look.js'; // pixel runners on the career hub and profile
 
 const app = {
   show(name) {

@@ -11,6 +11,7 @@
 /* ---------- the profile page ---------- */
 .pf-h { display: flex; align-items: center; gap: 12px; }
 .pf-h .kit-dot { width: 26px; height: 26px; border-color: #fff; }
+.pf-h canvas.sprite { height: 72px; margin: -8px 0 -6px; flex: none; }
 .pf { display: grid; gap: 24px; }
 .pf-list { list-style: none; margin: 0; padding: 0; }
 .pf-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 2px; border-bottom: 1px solid var(--line); }
