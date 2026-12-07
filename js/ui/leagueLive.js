@@ -22,7 +22,7 @@ import { makePid } from '../net/protocol.js';
 import { whoAmI } from '../net/account.js';
 import { CHECKS, raceCheck } from './quickMulti.js';
 import { netHooks } from './multi.js';
-import { runRace } from './raceScreen.js';
+import { runRace, autoRest } from './raceScreen.js';
 import { hub, careerScreen, setHubExtra } from './career.js';
 import { autoSync } from './profile.js';
 
@@ -164,8 +164,12 @@ async function hostLive(app, c, friend) {
   const me = await whoAmI();
   const S = new HostSession(chan, { pid: makePid(), code: room, me: { name: fullName(c.ath), ...meProfile() }, kits: KIT_KEYS, ok: CHECKS, setup: { kind: 'xc', place: meet.course, div: K.divFor(c.tier, c.sex), ev: 0, field: 'inv', weather: 'live', seed: 1 } });
   setHosting(room);
-  let started = false, race = null, waitT = null;
-  const leave = () => { clearTimeout(waitT); S.close(); setHosting(null); hub(app, c); };
+  let started = false, race = null, waitT = null, resend = null, was = null;
+  // back out before the gun: the week hasn't been run, so racing it later mustn't train it twice
+  const unrun = () => { if (was == null) return; for (const k of Object.keys(c)) delete c[k]; Object.assign(c, JSON.parse(was)); was = null; };
+  const leave = () => { clearTimeout(waitT); clearInterval(resend); S.close(); setHosting(null); unrun(); hub(app, c); };
+  // they asked at the same moment and host this room too: one of the two games joins the other
+  S.onRivalHost(() => { if (started) return; S.close(); setHosting(null); joinLive(app, c, { ...friend, host: room }); });
   const show = () => {
     const g = S.list().find((p) => !p.host);
     livePage(app, c, meet.name, `<p>${g ? `<b>${esc(g.name)}</b> is here.` : `Waiting for <b>${esc(friend.n)}</b> to join.`}</p>
@@ -180,12 +184,13 @@ async function hostLive(app, c, friend) {
     if (started) return;
     const g = S.list().find((p) => !p.host); if (!g) return;
     started = true;
+    was = JSON.stringify(c);
     K.advanceWeek(c);
     const gid = LG.leagueId(friend.uid);
     LG.setLive(friend.uid, friend.e);
     try { race = K.buildMeet(c, meet, { players: [gid] }); } finally { LG.setLive(null); }
-    if (!race.runners.some((r) => r.ath.id === gid)) { // they weren't put in (not plausible after all): in as an individual
-      app.toast('They can\'t be in this race.'); started = false; return leave();
+    if (!race.runners.some((r) => r.ath.id === gid)) { // they weren't put in (not plausible after all)
+      app.toast('They can\'t be in this race.'); started = false; race = null; return leave();
     }
     sendField(S, packField(race, { hostUid: me.uid, guestUid: friend.uid }));
     S.lobby.ck = raceCheck(race); S.broadcast();
@@ -194,11 +199,12 @@ async function hostLive(app, c, friend) {
     resend = setInterval(() => { if (!S.closed && S.lobby.ph === 'lobby') sendField(S, packField(race, { hostUid: me.uid, guestUid: friend.uid })); }, 3000);
     maybeGo();
   }
-  let resend = null;
+
   function maybeGo() { const g = S.list().find((p) => !p.host); if (race && g?.ready) go(false); }
   function go() {
     if (!race || S.lobby.ph !== 'lobby') return;
     clearTimeout(waitT); clearInterval(resend);
+    was = null; // the race is on: from here it is recorded, however it ends
     const info = S.start((Math.random() * 2 ** 31) | 0);
     const g = info.players.find((p) => !p.host);
     const P = race.runners.find((r) => r.ath.id === 'me'), Q = race.runners.find((r) => r.ath.id === LG.leagueId(friend.uid));
@@ -207,7 +213,7 @@ async function hostLive(app, c, friend) {
     if (Q && !g?.ready) Q.ctrl.auto = true; // their game never got the race: the computer runs for them
     race.live = true; race.league = true;
     const after = () => { S.reopen(); S.close(); setHosting(null); finishHost(app, c, race, meet); };
-    runRace(app, { race, mode: 'player', myTeam: K.myTeamForRace(c, meet).id, multi: netHooks(race, S, { host: true, onLeave: () => { race.simulateToEnd(0.25); S.close(); setHosting(null); finishHost(app, c, race, meet); } }), onDone: after, continueLabel: 'Back to the team', onQuit: () => { race.simulateToEnd(0.25); after(); } });
+    runRace(app, { race, mode: 'player', myTeam: K.myTeamForRace(c, meet).id, multi: netHooks(race, S, { host: true, onLeave: () => { autoRest(race); race.simulateToEnd(0.25); S.close(); setHosting(null); finishHost(app, c, race, meet); } }), onDone: after, continueLabel: 'Back to the team', onQuit: () => { race.simulateToEnd(0.25); after(); } });
   }
 }
 function finishHost(app, c, race, meet) {

@@ -9,7 +9,7 @@
 
 import { $, $$, esc, clamp, lerp, fmtTime, ordinal } from '../util.js';
 import { shortName } from '../sim/athlete.js';
-import { takeDial } from '../sim/race.js';
+import { takeDial, DIP_M } from '../sim/race.js';
 import { encodeSnap, decodeSnap, encodeInput, applyInput, readFlags, finOf, PER } from '../net/protocol.js';
 import { statusHtml } from './facts.js';
 
@@ -28,7 +28,7 @@ function gaugeOf(race, P) {
 // the one thing worth saying to this player right now, shortest first
 function shortStatus(race, P, assist) {
   if (P.done) return `Finished ${ordinal(P.place)}, ${fmtTime(P.time)}`;
-  if (P.fall) return 'Down! Getting up';
+  if (P.fall) return 'Down. Getting up';
   if (P.bonk) return 'Blown up: ease off';
   if (assist !== 'none' && race.D - P.s < 25 && P.dipAt == null && race.runners.some((q) => q !== P && Math.abs(q.s - P.s) < 2.5)) return 'Close: dip at the line';
   if (assist === 'full' && race.kickFeasible(P) && race.legEnd(P) - P.s < 900 && !P.ctrl.surge) return 'Kick now';
@@ -62,7 +62,7 @@ function controls(race, P, assistOf) {
   return {
     effort(d) { takeDial(race, P); c.effort = clamp(c.effort + d, 0.7, 1.4); },
     steer(dir) { if (c.steer === dir) return; c.steer = dir; if (!dir) P.lt = P.l; },
-    surge(on) { touch(); c.surge = on; if (on && !P.done && race.D - P.s < 8 && P.dipAt == null) c.dip = true; },
+    surge(on) { touch(); c.surge = on; if (on && !P.done && race.D - P.s < DIP_M && P.dipAt == null) c.dip = true; },
     follow() { touch(); c.follow = !c.follow; c.auto = false; },
     auto() { if (assistOf() !== 'full') return; touch(); c.auto = !c.auto; c.follow = false; },
   };
@@ -167,7 +167,7 @@ export function localHooks(race, humans) {
         if (se.dataset.t !== st) { se.dataset.t = st; se.innerHTML = st ? statusHtml([`<span>${esc(st)}</span>`]) : ''; }
         el.classList.toggle('done', !!P.done);
         for (const b of el.querySelectorAll('[data-mact=follow]')) b.classList.toggle('on', !!P.ctrl.follow);
-        for (const b of el.querySelectorAll('[data-mact=surge]')) b.textContent = !P.done && race.D - P.s < 25 && P.dipAt == null ? 'Dip' : 'Surge';
+        for (const b of el.querySelectorAll('[data-mact=surge]')) b.textContent = !P.done && race.D - P.s < DIP_M && P.dipAt == null ? 'Dip' : 'Surge';
       }
     },
     keysHtml() {
@@ -260,7 +260,7 @@ export function netHooks(race, session, { host, onLeave }) {
     },
     evText(ev) {
       if (ev.type === 'player' && ev.who && ev.who !== race.localId) return null; // someone else's "you"
-      if (ev.net && ev.type === 'weather') return null; // a guest says its own weather lines
+      if (ev.net && (ev.type === 'weather' || ev.type === 'info')) return null; // a guest says its own weather and opening lines
       return ev.text;
     },
     menu() {
@@ -327,7 +327,7 @@ export function netHooks(race, session, { host, onLeave }) {
       buf.push(s); if (buf.length > 40) buf.shift();
       if (s.f) for (let i = 0; i < s.f.length; i += 3) fin.set(s.f[i], { time: s.f[i + 1] / 1000, place: s.f[i + 2] });
       for (const e of s.ev) if (e.seq > lastSeq) { lastSeq = e.seq; race.events.push({ t: e.t, text: e.text, type: e.type, who: e.who, net: true }); if (race.events.length > 200) race.events.shift(); }
-      if (me) { const h = s.h.find((x) => x.idx === me.idx); if (h) { me.target = h.target; me.contact = h.contact; me.bonks = h.bonks; if (h.touched) me.ctrl.touched = true; if (!effortSet) { me.ctrl.effort = h.effort; applied = h.effort; } } }
+      if (me) { const h = s.h.find((x) => x.idx === me.idx); if (h) { me.target = h.target; me.contact = h.contact; me.bonks = h.bonks; if (h.touched) me.ctrl.touched = true; if (me.ctrl.dialSet) effortSet = true; /* moved by takeDial here: a snapshot mustn't undo it */ if (!effortSet) { me.ctrl.effort = h.effort; applied = h.effort; } } }
     }));
     // the result: every time and place, once the host has it
     offs.push(session.on('lobby', (L) => {

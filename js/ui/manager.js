@@ -332,7 +332,7 @@ function historyTab(d) {
 function seasonEnd(app, d, flash) {
   const rev = D.seasonReview(d);
   app.page(`
-    <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">Season ${d.season} review</span></div><h2>${rev.met ? 'Goal met' : 'Goal missed'}</h2>
+    <div class="band"><div class="band-in"><div class="crumbs"><button class="btn ghost small" id="m-menu">← Menu</button><span class="tag">Season ${d.season} review</span></div><h2>${rev.met ? 'Goal met' : 'Goal missed'}</h2>
       <p class="lead">${esc(d.team.name)} finish the year ranked ${rev.rank ? ordinal(rev.rank) : 'outside the top 25'}. Goal: ${esc(rev.goal.text)}</p></div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:22px">
       ${flash ? `<div class="panel"><h3>${esc(flash.title)}</h3><div class="log">${flash.lines.map((l) => `<p class="${l.k || ''}">${esc(l.t)}</p>`).join('')}</div></div>` : ''}
@@ -341,6 +341,7 @@ function seasonEnd(app, d, flash) {
       </tbody></table></div>
       <div class="btn-row"><button class="btn go" id="m-off" style="font-size:20px">Graduation and recruiting</button></div>
     </div></div>`);
+  $('#m-menu').onclick = (e) => { e.stopPropagation(); app.home(); }; // saved: Continue programme comes back here
   $('#m-off').onclick = () => { const r = D.beginOffseason(d); recruiting(app, d, r.grads); };
 }
 
@@ -351,7 +352,7 @@ function recruiting(app, d, grads) {
   const slots = D.slots(d);
   const list = [...d.prospects].sort((a, b) => RSORT === 'pot' ? b.scout - a.scout : RSORT === 'int' ? b.interest - a.interest : ovr(b.a) - ovr(a.a));
   app.page(`
-    <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">Off-season ${d.season}</span></div><h2>${isC ? 'Recruiting' : 'Tryouts'}</h2>
+    <div class="band"><div class="band-in"><div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">Off-season ${d.season}</span></div><h2>${isC ? 'Recruiting' : 'Tryouts'}</h2>
       <p class="lead">${(grads || d.grads || []).length ? `Graduating: ${(grads || d.grads).map((g) => esc(g.name ?? fullName(g))).join(', ')}. ` : ''}${slots} roster spot${slots === 1 ? '' : 's'} open. ${isC ? 'Scout, visit, offer.' : 'Scout, then keep who you want.'}</p></div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:16px">
       <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
@@ -371,6 +372,7 @@ function recruiting(app, d, grads) {
   page.onchange = page.oninput = null;
   page.onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.nav === 'home') return app.home(); // saved: Continue programme comes back here
     if (b.dataset.sort) { RSORT = b.dataset.sort; return recruiting(app, d, grads); }
     if (b.dataset.scout) { D.scout(d, b.dataset.scout); D.saveDynasty(d); return recruiting(app, d, grads); }
     if (b.dataset.visit) { D.visit(d, b.dataset.visit); D.saveDynasty(d); return recruiting(app, d, grads); }

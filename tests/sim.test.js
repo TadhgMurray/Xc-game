@@ -172,3 +172,6 @@ await import('./accounts.test.js');
 await import('./league.test.js');
 // the claude.ai database: private profile, public summary, each member writes only their own league row
 await import('./claudeDb.test.js');
+// bug fixes: controls that do what the console says, online guests' first press, rival hosts,
+// simming the rest of a race, careers and saves
+await import('./fixes.test.js');

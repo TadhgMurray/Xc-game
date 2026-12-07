@@ -617,7 +617,7 @@ function seasonEnd(app, c, flash) {
   const trk = T.inTrack(c), toTrack = T.canStartTrack(c), toIndoor = T.canStartIndoor(c), indoor = T.isIndoorSeason(c);
   const nextLabel = c.tier === 'hs' && c.year === 4 ? 'Signing day' : c.tier === 'college' && (c.colSeasons ?? 0) + (c.redshirt ? 0 : 1) >= 4 ? 'What comes next' : 'Into the off-season';
   app.page(`
-    <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">${esc(K.classLabel(c))}</span></div><h2>${indoor ? 'Indoor season over' : trk ? `Track season ${c.season} in the books` : toTrack ? 'Cross country season over' : `Season ${c.season} in the books`}</h2><p class="lead">${esc(c.team.name)}, ${esc(fullName(c.ath))}</p></div></div>
+    <div class="band"><div class="band-in"><div class="crumbs">${c.mp ? '' : '<button class="btn ghost small" id="s-menu">← Menu</button>'}<span class="tag">${esc(K.classLabel(c))}</span></div><h2>${indoor ? 'Indoor season over' : trk ? `Track season ${c.season} in the books` : toTrack ? 'Cross country season over' : `Season ${c.season} in the books`}</h2><p class="lead">${esc(c.team.name)}, ${esc(fullName(c.ath))}</p></div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:24px">
       ${flash ? `<div class="panel"><h3>${esc(flash.title)}</h3><div class="log">${flash.lines.map((l) => `<p class="${l.k || ''}">${esc(l.t)}</p>`).join('')}</div></div>` : ''}
       ${trk ? trackTable(rows) : `<div class="tbl-wrap"><table class="res"><thead><tr><th class="opt">Wk</th><th>Meet</th><th>Course</th><th class="r">Place</th><th class="r">Time</th><th class="r opt">Form</th><th class="r">Team</th></tr></thead><tbody>
@@ -630,6 +630,7 @@ function seasonEnd(app, c, flash) {
       ${trk ? trackRecordsPanel(c) : ''}
       <div class="btn-row">${toIndoor ? '<button class="btn go" id="s-indoor" style="font-size:20px">Indoor season</button>' : ''}${toTrack ? `<button class="btn ${toIndoor ? '' : 'go'}" id="s-track" style="font-size:20px">${toIndoor ? 'Skip to outdoor track' : indoor ? 'On to the outdoor season' : 'On to the track season'}</button><button class="btn" id="s-next">Skip track (${esc(nextLabel.toLowerCase())})</button>` : `<button class="btn go" id="s-next" style="font-size:20px">${nextLabel}</button>`}</div>
     </div></div>`);
+  if (!c.mp) $('#s-menu').onclick = (e) => { e.stopPropagation(); app.home(); }; // the season's end is saved: Continue career comes back here
   if (toTrack) $('#s-track').onclick = () => eventPicker(app, c, { indoor: false, onDone: () => hub(app, c, { title: 'The track season', lines: [{ t: `${T.seasonEvents(c).map(eventName).join(' and ')}.`, k: 'good' }] }) });
   if (toIndoor) $('#s-indoor').onclick = () => eventPicker(app, c, { indoor: true, onDone: () => hub(app, c, { title: 'The indoor season', lines: [{ t: `${T.seasonEvents(c).map(eventName).join(' and ')} on 200 m tracks.`, k: 'good' }, { t: 'Tight turns. Pass on the straights.' }] }) });
   $('#s-next').onclick = () => {

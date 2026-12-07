@@ -216,6 +216,10 @@ export class Track {
 const EXPOSURE = { grass: 1, paved: 1, sand: 1, gravel: 0.85, mud: 0.9, dirt: 0.7, woods: 0.25, track: 0.6 }; // stands shelter a track
 // typical race-day wind at each venue, m/s
 export const VENUE_WIND = { vcp: 3, mtsac: 2, franklin: 3, holmdel: 2, balboa: 3, glendoveer: 2, lavern: 5, zimmer: 4, parliament: 5, holyrood: 6, moesgaard: 5, bathurst: 3, cinque: 0.8, apalachee: 2.5, osu: 6, khp: 3.5, belgrade: 2.5, crystal: 3, lehigh: 3, ganscreek: 4, abbotstown: 5, italica: 2, elgoibar: 1.5, hayward: 2, drake: 5, hilmer: 2, franklinfield: 3, myers: 3.5, stanford: 2, arcadia: 1.5, icahn: 4, bislett: 2, louis2: 1.5, letzigrund: 1.5 };
+// The player's dip works in the last few metres: the Surge button reads Dip only there, so a
+// surge for the line a little further out stays a surge.
+export const DIP_M = 8;
+
 // A meet's forecast before the race exists (the career and team-manager previews): seeded by
 // the save and the meet, so the preview and the race agree. Cross country only.
 export function meetForecast(course, seed, key = '') {
