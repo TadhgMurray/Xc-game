@@ -22,8 +22,8 @@ export function seasonStrip(c) {
   const wo = sp.target.week - e.week;
   const toGo = wo > 0 ? `${wo} week${wo > 1 ? 's' : ''} to the ${esc(sp.target.meet.name)}` : wo === 0 ? `${esc(sp.target.meet.name)} this week` : `after the ${esc(sp.target.meet.name)}`;
   return `<div class="splan">
-    <div class="splan-h"><span><span class="label">Season plan</span><b>${W.PHASES[ph].label}</b> · ${toGo}</span><button class="btn small ghost" data-tr="target">Peak for…</button></div>
-    <div class="splan-row" role="img" aria-label="Season plan by week">${sp.weeks.map((x) => `<span class="sp-w ph-${x.phase} ${x.week === e.week ? 'now' : ''} ${x.week < e.week ? 'done' : ''}" title="Week ${x.week}: ${W.PHASES[x.phase].label}${x.meet ? ` · ${esc(x.meet.name)}` : ''}">${x.target ? '★' : x.meet ? '●' : ''}<i>${x.week}</i></span>`).join('')}</div>
+    <div class="splan-h"><span><span class="label">Season plan</span><b>${W.PHASES[ph].label}</b>, ${toGo}</span><button class="btn small ghost" data-tr="target">Peak for…</button></div>
+    <div class="splan-row" role="img" aria-label="Season plan by week">${sp.weeks.map((x) => `<span class="sp-w ph-${x.phase} ${x.week === e.week ? 'now' : ''} ${x.week < e.week ? 'done' : ''}" title="Week ${x.week}: ${W.PHASES[x.phase].label}${x.meet ? `, ${esc(x.meet.name)}` : ''}">${x.target ? '★' : x.meet ? '●' : ''}<i>${x.week}</i></span>`).join('')}</div>
     <p class="muted splan-what">${esc(W.PHASES[ph].what)}${ph === 'taper' ? ' Race-pace work in the last weeks sharpens you; weeks and weeks of it leave you flat.' : ''}</p>
   </div>`;
 }
@@ -31,7 +31,7 @@ export function targetPicker(app, c, done) {
   const list = c.sched.filter((e) => e.type === 'meet' && e.meet.champ);
   const T = W.targetMeet(c);
   const m = app.modal(`<h3>Which race do you peak for?</h3><p class="muted">The plan builds towards it: base, then build, a week of sharpening, and a taper into race week. After it you hold your form for whatever comes next.</p>
-    <div class="plan-grid">${list.map((e) => `<button class="plan ${e === T ? 'on' : ''}" data-tgt="${esc(e.meet.key)}"><b>${esc(e.meet.name)}</b><span>Week ${e.week}${e.meet.needs ? ' · you have to qualify' : ''}</span></button>`).join('')}</div>`);
+    <div class="plan-grid">${list.map((e) => `<button class="plan ${e === T ? 'on' : ''}" data-tgt="${esc(e.meet.key)}"><b>${esc(e.meet.name)}</b><span>Week ${e.week}${e.meet.needs ? ', you have to qualify' : ''}</span></button>`).join('')}</div>`);
   m.onclick = (ev) => { const b = ev.target.closest('[data-tgt]'); if (ev.target === m) app.closeModal(); if (!b) return; W.setTarget(c, b.dataset.tgt); app.closeModal(); done(); };
 }
 
@@ -103,12 +103,12 @@ export function decisionCard(c, wk) {
   const ev = W.weekDecision(c, wk);
   if (!ev) return '';
   const D = W.DECISIONS[ev.id], ch = W.decisionChoice(ev);
-  return `<div class="decide"><span class="label">This week${ev.choice ? '' : ' · pick one, or leave the default'}</span><p>${esc(D.text(c, wk))}</p>
+  return `<div class="decide"><span class="label">This week${ev.choice ? '' : ', pick one, or leave the default'}</span><p>${esc(D.text(c, wk))}</p>
     <div class="dopts">${Object.entries(D.opts).map(([k, o]) => `<button class="plan ${ch === k ? 'on' : ''}" data-tr-choose="${k}"><b>${esc(o.label)}${!ev.choice && k === D.def ? ' <small class="muted">(default)</small>' : ''}</b><span>${esc(o.sub)}</span></button>`).join('')}</div></div>`;
 }
 export function warmupCard(c, temp) {
   const w = W.ensureWk(c);
-  return `<div class="decide warm"><span class="label">Race-day warm-up · ${Math.round(temp)}°C at the start</span>
+  return `<div class="decide warm"><span class="label">Race-day warm-up, ${Math.round(temp)}°C at the start</span>
     <div class="dopts three">${Object.entries(W.WARMUPS).map(([k, o]) => `<button class="plan ${w.warm === k ? 'on' : ''}" data-tr-warm="${k}"><b>${esc(o.label)}</b><span>${esc(o.sub)}</span></button>`).join('')}</div></div>`;
 }
 // after the race: what the warm-up did
@@ -169,7 +169,7 @@ export function workoutPanel(c) {
     : `<p class="muted">Your key sessions show up here after each week: the splits, how it felt, and what it says about your shape.</p>`;
   return `<div class="panel wopanel"><div class="fc-h"><h3>Workouts</h3>${w.last ? `<span class="muted" style="font-size:14px">Week ${w.last.w}</span>` : ''}</div>
     ${body}
-    <div class="shape"><span class="label">Shape now (rested)</span><p><b class="num">${fmtTime(Math.round(pred), 0)}</b> 5K${evs.map((d) => ` · <b class="num">${fmtTime(W.equiv(c.ath, pred, d), d < 3000 ? 1 : 0)}</b> ${d}`).join('')}</p>
+    <div class="shape"><span class="label">Shape now (rested)</span><p><b class="num">${fmtTime(Math.round(pred), 0)}</b> 5K${evs.map((d) => `, <b class="num">${fmtTime(W.equiv(c.ath, pred, d), d < 3000 ? 1 : 0)}</b> ${d}`).join('')}</p>
     ${shapes.length >= 2 ? `${spark(shapes.map((x) => x.shape))}<p class="muted" style="font-size:13px;margin:4px 0 0">What your workouts said this season: ${fmtTime(shapes[0].shape, 0)} → ${fmtTime(shapes[shapes.length - 1].shape, 0)}.</p>` : ''}</div>
   </div>`;
 }
@@ -188,7 +188,7 @@ export function progressPanel(c) {
   const hist = w.hist.filter((h) => h.s === c.season && h.part === (c.part || 'xc'));
   const max = Math.max(MILES[c.tier].max * 0.7, ...hist.map((h) => h.mi + h.x));
   return `<div class="panel"><h3>What training did</h3>
-    ${rows.length ? `<ul class="gains">${rows.map((r) => `<li><b>${esc(r.label)} +${r.total.toFixed(1)}</b><span>${r.src.filter((s) => s.v >= 0.05).slice(0, 3).map((s) => `${esc(W.SRC_LABEL[s.src] || s.src)} +${s.v.toFixed(1)}${s.n > 1 ? ` (${s.n} wk)` : ''}`).join(' · ')}</span></li>`).join('')}</ul>` : '<p class="muted">Rating gains from this season\'s training, and the sessions they came from, show up here.</p>'}
+    ${rows.length ? `<ul class="gains">${rows.map((r) => `<li><b>${esc(r.label)} +${r.total.toFixed(1)}</b><span>${r.src.filter((s) => s.v >= 0.05).slice(0, 3).map((s) => `${esc(W.SRC_LABEL[s.src] || s.src)} +${s.v.toFixed(1)}${s.n > 1 ? ` (${s.n} wk)` : ''}`).join(', ')}</span></li>`).join('')}</ul>` : '<p class="muted">Rating gains from this season\'s training, and the sessions they came from, show up here.</p>'}
     ${hist.length ? `<span class="label" style="margin-top:12px">Weekly mileage this season</span><div class="mibars" style="grid-template-columns:repeat(${Math.max(hist.length, c.sched.length)}, minmax(0, 1fr))">${hist.map((h) => `<span class="ph-${h.ph}" title="Week ${h.w}: ${h.mi} mi${h.x ? ` (+${h.x} cross-training)` : ''}"><i style="height:${(h.mi / max) * 100}%"></i>${h.x ? `<i class="x" style="height:${(h.x / max) * 100}%"></i>` : ''}<small>${h.mi || (h.x ? 'X' : '0')}</small></span>`).join('')}</div>
       <p class="muted" style="font-size:13px;margin:6px 0 0">Colour is the phase: <span class="ph-key ph-base">base</span> <span class="ph-key ph-build">build</span> <span class="ph-key ph-sharpen">sharpen</span> <span class="ph-key ph-taper">taper</span> <span class="ph-key ph-hold">champs</span></p>` : ''}
   </div>`;
@@ -199,7 +199,7 @@ export function reportLines(c, rep) {
   const L = [];
   const ev = evOf(c);
   for (const r of rep.workouts || []) {
-    L.push({ t: `${r.day} · ${W.workoutLine(r)} ${r.feel}`, k: r.tone === 'bad' ? 'bad' : '' });
+    L.push({ t: `${r.day}, ${W.workoutLine(r)} ${r.feel}`, k: r.tone === 'bad' ? 'bad' : '' });
     if (r.shape) L.push({ t: W.shapeLine(r, c.ath, ev), k: r.trend > 0 ? 'good' : '' });
   }
   if (rep.rival) L.push({ t: rep.rival });

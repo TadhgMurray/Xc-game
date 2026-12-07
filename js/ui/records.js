@@ -7,7 +7,7 @@ import { DIVISIONS, courseById, eventName } from '../data/courses.js';
 import * as R from '../game/records.js';
 
 const distText = R.distText;
-const when = (e) => [e.d, e.y].filter(Boolean).join(' · ');
+const when = (e) => [e.d, e.y].filter(Boolean).join(', ');
 
 export function recordsPage(app) {
   const saved = store.get('harrier.recview', {}) || {};
@@ -49,10 +49,10 @@ export function recordsPage(app) {
         </div>
         <div class="grid2">
           <div class="rec-card">
-            <span class="label">${recLabel} · ${esc(vName)} · ${esc(what)}</span>
+            <span class="label">${recLabel}, ${esc(vName)}, ${esc(what)}</span>
             ${rec ? `<div class="rec-time num">${fm(rec.t)}</div>
               <div><b>${esc(rec.n)}</b>${rec.tm ? ` <span class="muted">${esc(rec.tm)}</span>` : ''}${rec.me ? ' <span class="tag">You</span>' : ''}</div>
-              <div class="muted" style="font-size:14px">${esc([rec.mt, when(rec), R.modeLabel(rec.m)].filter(Boolean).join(' · '))}</div>`
+              <div class="muted" style="font-size:14px">${esc([rec.mt, when(rec), R.modeLabel(rec.m)].filter(Boolean).join(', '))}</div>`
               : `<p class="muted" style="margin:6px 0 0">No ${esc(what)} races at ${esc(vName)} in your book yet. Finish one, in any mode, and the winner's time goes in.</p>`}
             ${real ? `<div class="rec-real"><span class="label">Real world</span><b class="num">${real.t % 1 ? fm(real.t) : fmtTime(real.t, 0)}</b> ${esc(real.who)}<div class="muted" style="font-size:14px">${esc(real.what)}</div></div>` : ''}
           </div>
@@ -71,10 +71,10 @@ export function recordsPage(app) {
           </tbody></table></div>` : '<p class="muted">Empty so far.</p>'}
         </div>
         <div>
-          <h3 style="font-size:26px;margin-bottom:8px">Best performances by rating · ${esc(div.short)}</h3>
+          <h3 style="font-size:26px;margin-bottom:8px">Best performances by rating: ${esc(div.short)}</h3>
           <p class="muted" style="font-size:14px;margin:0 0 8px">Every course and track together. A rating takes the course and the day out of a time: it is World Athletics points for the flat-track 5000 m the run was worth, so a hilly 5K in the mud and a fast 1600 on the track sit on one list.</p>
           ${rated.length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>#</th><th class="r">Rating</th><th>Athlete</th><th class="r">Time</th><th>Where</th><th class="r opt">Worth on a track</th><th class="opt">When</th></tr></thead><tbody>
-            ${rated.map((e, i) => `<tr class="${e.me ? 'me' : ''}"><td class="pl">${i + 1}</td><td class="r"><b>${e.r}</b></td><td>${esc(e.n)}${e.tm ? ` <small class="muted">${esc(e.tm)}</small>` : ''}</td><td class="r">${R.fmtMark(e.t, e.trk)}</td><td>${esc(e.vn)} <small class="muted">${esc(distText(e.D, e.trk))}${e.mt ? ` · ${esc(e.mt)}` : ''}</small></td><td class="r opt muted">${e.f ? `${fmtTime(e.f, e.ev < 3000 ? 1 : 0)} <small>${esc(eventName(e.ev))}</small>` : '—'}</td><td class="opt muted when">${esc(when(e) || '—')}</td></tr>`).join('')}
+            ${rated.map((e, i) => `<tr class="${e.me ? 'me' : ''}"><td class="pl">${i + 1}</td><td class="r"><b>${e.r}</b></td><td>${esc(e.n)}${e.tm ? ` <small class="muted">${esc(e.tm)}</small>` : ''}</td><td class="r">${R.fmtMark(e.t, e.trk)}</td><td>${esc(e.vn)} <small class="muted">${esc(distText(e.D, e.trk))}${e.mt ? `, ${esc(e.mt)}` : ''}</small></td><td class="r opt muted">${e.f ? `${fmtTime(e.f, e.ev < 3000 ? 1 : 0)} <small>${esc(eventName(e.ev))}</small>` : '—'}</td><td class="opt muted when">${esc(when(e) || '—')}</td></tr>`).join('')}
           </tbody></table></div>` : `<p class="muted">No ${esc(div.short)} races in your book yet.</p>`}
         </div>
         ${meets.length ? `<div>

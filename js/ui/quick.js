@@ -7,6 +7,7 @@ import { Race } from '../sim/race.js';
 import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
 import { drawMap, drawProfile } from '../render/overview.js';
 import { runRace } from './raceScreen.js';
+import { factsRow } from './facts.js';
 import { RELAYS, RELAY_EVENTS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, relayEventsFor } from '../sim/relay.js';
 import { courseRating, courseParts, secText, REF5K } from '../sim/rating.js';
 import { fmtTime } from '../util.js';
@@ -23,8 +24,8 @@ export function courseCards(sel, divKey = 'hsB') {
     return `<button class="ccard ${c.id === sel ? 'on' : ''}" data-course="${c.id}">
       <div class="thumb" style="background:${c.theme.grass}"><canvas data-map="${c.id}"></canvas></div>
       <div class="meta"><h4>${esc(c.name)}</h4><div class="where">${esc(c.place)}</div>
-      <div class="stats"><span><b>${st.perKm}</b> m climb/km</span><span><b>${Math.round(c.mud * 10)}</b>/10 mud</span><span><b>${c.temp}°</b>C</span></div>
-      ${cr ? `<div class="stats"><span class="crate" title="Course rating: how much slower than a flat track, for a 15:00 5K runner"><b>${secText(cr.sec5k)}</b> per 5K vs a track</span></div>` : ''}</div>
+      <dl class="stats"><div><dt>Climb</dt><dd>${st.perKm} m/km</dd></div><div><dt>Mud</dt><dd>${Math.round(c.mud * 10)}/10</dd></div><div><dt>Race day</dt><dd>${c.temp}°C</dd></div></dl>
+      ${cr ? `<div class="stats one"><span class="crate" title="Course rating: how much slower than a flat track, for a 15:00 5K runner"><b>${secText(cr.sec5k)}</b> per 5K against a track</span></div>` : ''}</div>
     </button>`;
   }).join('')}</div>`;
 }
@@ -33,7 +34,7 @@ export function trackCards(sel) {
   return `<div class="courses">${TRACKS.map((c) => `<button class="ccard ${c.id === sel ? 'on' : ''}" data-track="${c.id}">
       <div class="thumb" style="background:${c.theme.grass}"><canvas data-map="${c.id}"></canvas></div>
       <div class="meta"><h4>${esc(c.name)}</h4><div class="where">${esc(c.place)}</div>
-      <div class="stats"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;background:${c.surface}"></i> ${c.indoor ? `${c.lap} m ${c.oval.bank ? 'banked' : 'flat'}, indoors` : '400 m oval'}</span><span><b>${c.temp}°</b>C</span></div></div>
+      <dl class="stats"><div><dt>Track</dt><dd><i style="display:inline-block;width:10px;height:10px;vertical-align:-1px;margin-right:5px;background:${c.surface}"></i>${c.indoor ? `${c.lap} m ${c.oval.bank ? 'banked' : 'flat'}, indoors` : '400 m outdoors'}</dd></div><div><dt>Race day</dt><dd>${c.temp}°C</dd></div></dl></div>
     </button>`).join('')}</div>`;
 }
 
@@ -108,25 +109,25 @@ export function quickRace(app, preset = {}) {
             <div><span class="label">You</span><div class="seg" data-k="role"><button data-v="race" class="${st.role === 'race' ? 'on' : ''}">Race it</button><button data-v="watch" class="${st.role === 'watch' ? 'on' : ''}">Watch it</button></div></div>
           </div>
           <div style="display:grid;gap:18px;align-content:start;${st.role === 'watch' ? 'opacity:.4;pointer-events:none' : ''}">
-            ${rel ? `<div><span class="label">Your leg</span><div class="seg" data-k="leg">${rel.legs.map((d, k) => `<button data-v="${k}" class="${+st.leg === k ? 'on' : ''}">Leg ${k + 1} · ${d} m</button>`).join('')}</div><div class="muted" style="font-size:14px;margin-top:6px">AI teammates run the other legs.</div></div>` : ''}
+            ${rel ? `<div><span class="label">Your leg</span><div class="seg" data-k="leg">${rel.legs.map((d, k) => `<button data-v="${k}" class="${+st.leg === k ? 'on' : ''}">Leg ${k + 1}, ${d} m</button>`).join('')}</div><div class="muted" style="font-size:14px;margin-top:6px">AI teammates run the other legs.</div></div>` : ''}
             <div><label class="label" for="q-name">Runner name</label><input type="text" id="q-name" value="${esc(st.name)}" maxlength="28" autocomplete="off"></div>
             <div><span class="label">Level</span><div class="seg" data-k="level">${LEVELS.map((l) => `<button data-v="${l.k}" class="${st.level === l.k ? 'on' : ''}">${l.label}</button>`).join('')}</div></div>
             <div><span class="label">Your strength</span><div class="chips" data-k="str">${strs.map(([k, t]) => `<button class="chip ${st.str === k ? 'on' : ''}" data-v="${k}" title="${esc(t.sub)}">${t.label}</button>`).join('')}</div><div class="muted" style="font-size:14px;margin-top:6px">${esc(STRENGTHS[st.str].sub)}</div></div>
           </div>
         </div>
-        <div class="btn-row"><button class="btn go" id="q-go" style="font-size:22px;min-height:54px;padding:10px 30px">To the start line</button><span class="muted" id="q-sum"></span></div>
+        <div class="q-go"><button class="btn go" id="q-go">To the start line</button><span id="q-sum"></span></div>
       </div></div>`, 'quick');
     paintCourseThumbs();
     const f = fields.find((x) => x.k === st.field);
     if (rel) {
       const c = courseById(st.track);
-      $('#q-sum').textContent = `${c.name} · ${DIVISIONS[st.div].label} ${rel.name} · ${relayTeamCount(rel.key, st.field, c)} teams`;
+      $('#q-sum').innerHTML = factsRow([['Stadium', c.name], ['Race', `${DIVISIONS[st.div].label} ${rel.name}`], ['Field', `${relayTeamCount(rel.key, st.field, c)} teams`]]);
     } else if (trk) {
       const c = courseById(st.track), D = +st.ev[tier];
-      $('#q-sum').textContent = `${c.name} · ${DIVISIONS[st.div].label} ${eventName(D)} · ${trackN(f, D, c)} runners`;
+      $('#q-sum').innerHTML = factsRow([['Stadium', c.name], ['Race', `${DIVISIONS[st.div].label} ${eventName(D)}`], ['Field', `${trackN(f, D, c)} runners`]]);
     } else {
       const c = courseById(st.course), D = raceDistance(c, st.div);
-      $('#q-sum').textContent = `${c.name} · ${DIVISIONS[st.div].label} · ${xcDist(D)} · ${f.n} teams`;
+      $('#q-sum').innerHTML = factsRow([['Course', c.name], ['Race', `${DIVISIONS[st.div].label}, ${xcDist(D)}`], ['Field', `${f.n} teams`]]);
     }
   };
   render();
@@ -230,14 +231,14 @@ export function atlas(app, sel = 'vcp') {
       </div></div>
       <div class="page"><div class="page-in" style="display:grid;gap:30px">
         <div class="grid2" style="align-items:start">
-          <div style="background:${c.theme.grass};border-radius:10px;position:relative;aspect-ratio:1/0.86"><canvas id="a-map" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
+          <div style="background:${c.theme.grass};position:relative;aspect-ratio:1/0.86"><canvas id="a-map" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
           <div>
             <span class="tag">${esc(c.region)}</span>
             <h3 style="font-size:clamp(36px,4.6vw,52px);font-weight:800;margin:8px 0 2px">${esc(c.name)}</h3>
             <div class="muted" style="font-size:18px">${esc(c.place)}</div>
             <p style="font-size:17px">${esc(c.blurb)}</p>
             <p class="muted" style="font-size:15px">Known for: ${esc(c.meets)}</p>
-            <p class="muted" style="font-size:13px">${c.source ? `Map: © ${esc(c.source.map)} contributors · Elevation: ${esc(c.source.elev)} via OpenTopoData · ${c.source.approx ? 'Loop laid out by hand on the venue, not the exact race route' : 'Route reconstructed'}` : 'Layout approximated from race descriptions'}</p>
+            <p class="muted" style="font-size:13px">${c.source ? `Map © ${esc(c.source.map)} contributors. Elevation: ${esc(c.source.elev)} via OpenTopoData. ${c.source.approx ? 'Loop laid out by hand on the venue, not the exact race route.' : 'Route reconstructed.'}` : 'Layout approximated from race descriptions'}</p>
             <div class="meters" style="grid-template-columns:repeat(4,minmax(0,1fr))">
               <div class="meter"><span class="label">Lap</span><div class="v">${(c.lap / 1000).toFixed(2)} km</div></div>
               <div class="meter"><span class="label">Climb</span><div class="v">${st.gain} m</div></div>
@@ -245,19 +246,19 @@ export function atlas(app, sel = 'vcp') {
               <div class="meter"><span class="label">Race day</span><div class="v">${c.temp}°C</div></div>
             </div>
             <p class="rate-parts"><b>${secText(cr.sec5k)} per 5 km against a flat track</b> (${cr.pct >= 0 ? '+' : '−'}${Math.abs(cr.pct).toFixed(1)}%): a ${fmtTime(REF5K, 0)} 5000 m runner on a track runs about ${fmtTime(REF5K + cr.sec5k, 0)} for 5 km here at the same effort. ${courseParts(cr).length ? `Where it goes: ${esc(courseParts(cr).join(', '))}.` : ''} Heat and wind on the day come on top.</p>
-            <p class="rate-parts muted">${rates.map((x) => `${esc(x.l)} ${esc(xcDist(x.D))}: ${secText(x.sec5k)}`).join(' · ')}</p>
+            <p class="rate-parts muted">${rates.map((x) => `${esc(x.l)} ${esc(xcDist(x.D))}: ${secText(x.sec5k)}`).join('; ')}</p>
             <span class="label">Surface</span>
-            <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;margin-bottom:6px">${Object.entries(surf).map(([k, v]) => `<i style="flex:${v};background:${{ grass: '#6f9a45', dirt: '#b38a5c', woods: '#556b3a', mud: '#5b4330', paved: '#8a8a8a', gravel: '#a39a8a', sand: '#d8c39a' }[k]}"></i>`).join('')}</div>
-            <div class="muted" style="font-size:14px">${Object.entries(surf).map(([k, v]) => `${TERRAIN[k].label} ${Math.round((v / c.lap) * 100)}%`).join(' · ')}</div>
+            <div style="display:flex;height:14px;overflow:hidden;margin-bottom:6px">${Object.entries(surf).map(([k, v]) => `<i style="flex:${v};background:${{ grass: '#6f9a45', dirt: '#b38a5c', woods: '#556b3a', mud: '#5b4330', paved: '#8a8a8a', gravel: '#a39a8a', sand: '#d8c39a' }[k]}"></i>`).join('')}</div>
+            <div class="muted" style="font-size:14px">${Object.entries(surf).map(([k, v]) => `${TERRAIN[k].label} ${Math.round((v / c.lap) * 100)}%`).join(', ')}</div>
             <div class="btn-row" style="margin-top:18px"><button class="btn go" data-race="${c.id}">Race here</button></div>
           </div>
         </div>
-        <div><span class="label">Elevation, one lap</span><div style="background:var(--turf);border-radius:10px;height:190px;position:relative;padding:0"><canvas id="a-prof" style="position:absolute;inset:8px 12px;width:calc(100% - 24px);height:calc(100% - 16px)"></canvas></div></div>
+        <div><span class="label">Elevation, one lap</span><div style="background:var(--board);height:190px;position:relative;padding:0"><canvas id="a-prof" style="position:absolute;inset:8px 12px;width:calc(100% - 24px);height:calc(100% - 16px)"></canvas></div></div>
         <div><span class="label">All courses</span>${courseCards(sel)}</div>
       </div></div>`, 'atlas');
     requestAnimationFrame(() => {
       drawMap($('#a-map'), c, { thick: true, labels: true, casing: 'rgba(255,255,255,0.6)', labelHalo: 'rgba(255,255,255,0.9)' });
-      drawProfile($('#a-prof'), { course: c, labels: true, axis: true, surface: true, bg: '#0f3d2e' });
+      drawProfile($('#a-prof'), { course: c, labels: true, axis: true, surface: true, bg: '#0c0d0c' });
     });
     paintCourseThumbs();
   };

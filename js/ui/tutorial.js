@@ -202,7 +202,7 @@ function render() {
     const act = st.action ? $$(st.action, $('#scr-page')).filter((b) => b.offsetParent) : [];
     const blocked = st.action && !act.some((b) => !b.disabled); // nothing to press: let Next through
     const kept = T.card.contains(document.activeElement); // keyboard users stay in the card
-    T.card.innerHTML = `<div class="tut-top"><span class="tut-n">Training tour · ${i + 1} of ${n}</span></div>
+    T.card.innerHTML = `<div class="tut-top"><span class="tut-n">Training tour, ${i + 1} of ${n}</span></div>
       <h4 id="tut-t">${esc(st.title)}</h4><p class="tut-p" aria-live="polite">${st.html}</p>
       <div class="tut-btns">${st.last ? '<span></span>' : '<button type="button" class="btn small ghost" data-tut-x="skip">Skip tour</button>'}${st.action && !blocked ? `<span class="tut-hint">${esc(st.hint || 'Do it to go on')}</span>` : `<button type="button" class="btn small dark" data-tut-x="next">${st.last ? 'Done' : 'Next'}</button>`}</div>`;
     T.size = null;

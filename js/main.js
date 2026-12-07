@@ -53,13 +53,13 @@ function focusSelector(el, root) {
 function renderMenu() {
   const cont = hasCareer() ? { k: 'career', t: 'Continue career', s: 'Pick up where you left off' } : hasDynasty() ? { k: 'manager', t: 'Continue programme', s: 'Back to the team' } : hasCoach() ? { k: 'coach', t: 'Continue coaching', s: 'Back to your runners' } : null;
   $('#menu').innerHTML = `
-    ${cont ? `<button class="bib cont" data-go="${cont.k}"><span class="lbl" style="font-size:24px">${cont.t}</span><span class="sub">${cont.s}</span><span class="pins"><i></i><i></i></span></button>` : ''}
-    <button class="bib red" data-go="career"><span class="no">1</span><span class="lbl">Career</span><span class="sub">Freshman year to the world championships</span><span class="pins"><i></i><i></i></span></button>
-    <button class="bib" data-go="coach"><span class="no">2</span><span class="lbl">Coach</span><span class="sub">Your own runners, freshman to pro</span><span class="pins"><i></i><i></i></span></button>
-    <button class="bib" data-go="manager"><span class="no">3</span><span class="lbl">Team manager</span><span class="sub">Lineups, training, recruiting, titles</span><span class="pins"><i></i><i></i></span></button>
-    <button class="bib" data-go="quick"><span class="no">4</span><span class="lbl">Quick race</span><span class="sub">Any course, any field</span><span class="pins"><i></i><i></i></span></button>
-    <button class="bib slim half" data-go="atlas"><span class="lbl">Course atlas</span><span class="sub">${COURSES.length} courses, mapped</span></button>
-    <button class="bib slim half" data-go="records"><span class="lbl">Records</span><span class="sub">Top 10s and PBs</span></button>`;
+    ${cont ? `<button class="bib cont" data-go="${cont.k}"><span class="lbl">${cont.t}</span><span class="sub">${cont.s}</span></button>` : ''}
+    <button class="bib" data-go="career"><span class="lbl">Career</span><span class="sub">One runner, high school to the pros</span></button>
+    <button class="bib" data-go="coach"><span class="lbl">Coach</span><span class="sub">Your own group of runners</span></button>
+    <button class="bib" data-go="manager"><span class="lbl">Team manager</span><span class="sub">Lineups, training, recruiting</span></button>
+    <button class="bib" data-go="quick"><span class="lbl">Quick race</span><span class="sub">Any course, any field</span></button>
+    <button class="bib" data-go="atlas"><span class="lbl">Course atlas</span><span class="sub">${COURSES.length} courses, mapped</span></button>
+    <button class="bib" data-go="records"><span class="lbl">Records</span><span class="sub">Top 10s and PBs</span></button>`;
 }
 $('#menu').addEventListener('click', (e) => {
   const b = e.target.closest('[data-go]'); if (!b) return;
@@ -92,7 +92,10 @@ const attract = {
         this.age += dt;
         if (this.age > 24 || this.race.done) this.next();
         const L = this.scene.follow;
-        if (L) $('#attract-cap').textContent = `${this.race.course.name}, ${this.race.course.place} · ${this.race.track.sectionAt(Math.max(0, L.s)).name}`;
+        if (L) {
+          const c = this.race.course, cap = `${c.name}, ${c.place}|${this.race.track.sectionAt(Math.max(0, L.s)).name}`;
+          if (cap !== this.cap) { this.cap = cap; const [a, b] = cap.split('|'); $('#attract-cap').innerHTML = `<span class="cap-c">${esc(a)}</span><span class="cap-s">${esc(b)}</span>`; }
+        }
       }
       this.raf = requestAnimationFrame(loop);
     };

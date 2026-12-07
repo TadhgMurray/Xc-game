@@ -2,7 +2,7 @@
 
 A cross country running game in the browser: race the sport's most famous courses as a runner, play a career from freshman year to the world championships, or run a programme as its coach, or coach a few athletes of your own.
 
-No build step and no dependencies. It is plain ES modules, a canvas and two web fonts.
+No build step and no dependencies. It is plain ES modules, a canvas and a few web fonts.
 
 ```bash
 npm start
@@ -257,6 +257,8 @@ The stands are drawn as seating: rows of seats in each venue's colours (a look f
 **Three graphics styles.** *Pixel*, the default, is drawn in pixels like a pixel-art game: the picture is made at a low resolution and shown with crisp square pixels, in a palette taken from each course (grass and mud ramps that shade cool and light warm). Runners are pixel sprites with an eight-frame run cycle, team kits and a dark edge; trees are drawn pixel by pixel for the size they are seen at, with autumn colours where the course has them, and a tree right beside the camera gets a trunk drawn at full detail, with bark lines, a lit edge and a shadow side; the ground is pixel art too, in a few tones per material: grass tufts, clover clumps and dry patches, the worn running line in earth tones with pebbles and roots, churned mud with water glinting in the ruts, puddles holding the sky, and drifts of fallen leaves, gathered in patches rather than spread evenly; the sky comes in flat bands, clouds and distant tree lines in a few flat tones, and rain and snow fall as pixel streaks and flakes; the camera moves in whole pixels so nothing shimmers. Names and the HUD stay sharp. A choice saved before the pixel style existed is kept. *Cartoon* is flat colour and clean shapes. *Realistic* lights everything from the sun's side: trees built from leaf clusters, textured grass, mud and dirt, shaded clouds, haze over distant scenery and a filmic colour grade. It is drawn, not photographic. Switch on the start screen, in the pause menu or with G.
 
 On phones the console stays one height so the picture doesn't jump, the side view zooms in when the phone is upright, and a phone held sideways gets a slim console.
+
+**The screens around the race.** Menus and sheets are set like a printed meet programme and results sheet: black ink on white, ruled sections instead of boxes, exact columns and bold place numbers, and your own line marked as if with a highlighter. Everything live in the race is set like the infield timing board: flat black with white type, and the clock, place and gaps in a bitmap face (Jersey 15) that sits with the race picture. Words are in Archivo. Red is kept for you and for the button that goes on. During a race the console shows the one message that matters most right now (a warning, the kick call, the hill or barrier you're on) in large type and the rest on one quieter line. Before the gun a start sheet gives the goal, the conditions, who to watch and the ground on one side and the controls and settings on the other, with *To the line* always in reach at the bottom.
 
 The simulation advances in equal sub-steps every frame, at any speed, so the motion stays smooth at 32×.
 

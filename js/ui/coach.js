@@ -2,6 +2,7 @@
 // watch or simulate), the week's report, and the end of the year (signing day, contracts, new
 // runners who want you). The rules are in js/game/coach.js; each athlete is a career.
 
+import { factsRow } from './facts.js';
 import { $, esc, clamp, fmtTime, ordinal } from '../util.js';
 import { ATTRS, TACTICS, ovr, fullName, shortName } from '../sim/athlete.js';
 import { courseById, eventName, xcDist } from '../data/courses.js';
@@ -46,7 +47,7 @@ function meter(label, v, max = 1, warn = false, txt) {
 function repBar(g) {
   const cap = C.capacity(g), next = C.REP_STEPS[cap - 1];
   return `<div class="ch-rep"><div class="ch-rep-h"><span class="label">Reputation</span><b class="num">${Math.round(g.rep)}</b></div><div class="ch-repbar"><i style="width:${clamp(g.rep, 0, 100)}%"></i>${C.REP_STEPS.map((x) => `<b style="left:${x}%" title="${x}: room for one more athlete"></b>`).join('')}</div>
-    <p class="muted">${g.squad.length} of ${cap} athlete${cap > 1 ? 's' : ''}${next ? ` · at ${next} you can take on ${cap === 1 ? 'a second' : cap === 2 ? 'a third' : 'a fourth'}` : ' · a full group'}.</p></div>`;
+    <p class="muted">${g.squad.length} of ${cap} athlete${cap > 1 ? 's' : ''}${next ? `, at ${next} you can take on ${cap === 1 ? 'a second' : cap === 2 ? 'a third' : 'a fourth'}` : ', a full group'}.</p></div>`;
 }
 
 // ---------------------------------------------------------------- a new coach
@@ -95,7 +96,7 @@ function prospectCard(p) {
   const show = ['end', 'spd', 'hil', 'kck'];
   const label = Object.fromEntries(ATTRS.map((x) => [x.k, x.label]));
   return `<div class="kc-card">
-    <div class="kc-h"><span class="swatch" style="background:${p.colors[0]}"></span><div><b>${esc(p.first)} ${esc(p.last)}</b><small>${esc(p.school)} · ${p.sex === 'F' ? 'Girls' : 'Boys'} · Freshman</small></div><span class="stars" title="How far they could go, roughly">${stars(potStars(p.pot))}</span></div>
+    <div class="kc-h"><span class="swatch" style="background:${p.colors[0]}"></span><div><b>${esc(p.first)} ${esc(p.last)}</b><small>${esc(p.school)}, ${p.sex === 'F' ? 'Girls' : 'Boys'}, Freshman</small></div><span class="stars" title="How far they could go, roughly">${stars(potStars(p.pot))}</span></div>
     <div class="chips kc-tags"><span class="tag">${esc(TALENT[p.talent] || p.talent)}</span><span class="tag">${esc(ARCH[p.archetype] || p.archetype)}</span><span class="tag">${esc(TACTICS[p.tactic]?.label || '')}</span></div>
     <div class="ratings">${show.map((k) => `<div class="rating"><span>${label[k]}</span><span class="bar"><i style="width:${Math.round(p.a[k])}%"></i></span><span class="v">${Math.round(p.a[k])}</span></div>`).join('')}</div>
     <p class="muted kc-line">About ${fmtTime(C.prospectFlat5k(p), 0)} for 5K on a flat track today.</p>
@@ -140,8 +141,8 @@ function athStatus(e) {
   if (st !== 'season') return STAGE_LINE[st];
   const ev = K.current(c);
   const part = c.part === 'track' ? (T.isIndoorSeason(c) ? 'Indoor' : 'Track') : 'XC';
-  if (c.ath.injury > 0) return `${part} · injured, ${c.ath.injury} wk`;
-  return ev.type === 'meet' && !K.meetSkipped(c, ev) ? `${part} · race week` : `${part} · week ${ev.week}`;
+  if (c.ath.injury > 0) return `${part}, injured, ${c.ath.injury} wk`;
+  return ev.type === 'meet' && !K.meetSkipped(c, ev) ? `${part}, race week` : `${part}, week ${ev.week}`;
 }
 // decisions that have to be made before the week can run
 function pendingFor(e) {
@@ -156,12 +157,12 @@ function bodyCard(e) {
   const c = e.c, a = c.ath, b = a.body || {}, nm = shortName(a);
   if (a.injury > 0 && b.inj) {
     const inj = b.inj;
-    return `<div class="decide"><span class="label">Injured · about ${a.injury} week${a.injury > 1 ? 's' : ''} to go</span><p><b>${esc(INJURIES[inj.type]?.label || 'Injury')}</b>${inj.site ? ` (${esc(siteName(a, inj.site))})` : ''}. Pick a rehab plan${inj.chosen ? '' : ' before the week starts'}.</p>
+    return `<div class="decide"><span class="label">Injured, about ${a.injury} week${a.injury > 1 ? 's' : ''} to go</span><p><b>${esc(INJURIES[inj.type]?.label || 'Injury')}</b>${inj.site ? ` (${esc(siteName(a, inj.site))})` : ''}. Pick a rehab plan${inj.chosen ? '' : ' before the week starts'}.</p>
       <div class="dopts three">${Object.entries(REHAB).map(([k, r]) => `<button class="plan ${inj.chosen && inj.plan === k ? 'on' : ''}" data-rehab="${k}"><b>${esc(r.label)}</b><span>${k === 'rest' ? 'Heals at the normal rate; loses the most fitness.' : k === 'cross' ? 'Pool and bike: keeps fitness, heals slower.' : `Heals fastest. ${esc(K.physioCost(c).text)}.`}</span></button>`).join('')}</div></div>`;
   }
   if (b.flare) {
     const s = b.flare.site, L = niggleLevel(b.load[s]);
-    return `<div class="decide"><span class="label">${esc(nm)}'s ${esc(siteName(a, s))} · ${L} of 5</span><p>It is ${esc(NIGGLE_WORD[L])}. Rest it, cross-train, or train through it? Training through it risks an injury, and they won't thank you for that.</p>
+    return `<div class="decide"><span class="label">${esc(nm)}'s ${esc(siteName(a, s))}, ${L} of 5</span><p>It is ${esc(NIGGLE_WORD[L])}. Rest it, cross-train, or train through it? Training through it risks an injury, and they won't thank you for that.</p>
       <div class="dopts three"><button class="plan" data-niggle="rest"><b>Rest</b><span>No running until it settles. Clears fastest, misses races.</span></button><button class="plan" data-niggle="cross"><b>Cross-train</b><span>Keeps most of the fitness, heals slower.</span></button><button class="plan" data-niggle="train"><b>Train through it</b><span>Full training and races. A real injury is possible.</span></button></div></div>`;
   }
   const w = worstNiggle(a);
@@ -183,20 +184,20 @@ function eventsCard(e) {
   if (c.part !== 'track' || C.stage(c) !== 'season') return '';
   const mine = T.seasonEvents(c), ind = T.isIndoorSeason(c);
   const all = T.eventOutlook(c, c.ath, ind);
-  return `<div class="kc-events"><span class="label">Events · the first is the main event; two means doubling where a meet allows</span><div class="chips">${all.map((o) => { const i = mine.indexOf(o.ev); return `<button class="chip ${i >= 0 ? 'on' : ''}" data-ev="${o.ev}" title="Time trial today: ${fmtTime(o.t, 2)}">${esc(eventName(o.ev))}${i === 0 && mine.length > 1 ? ' · main' : ''}</button>`; }).join('')}</div></div>`;
+  return `<div class="kc-events"><span class="label">Events, the first is the main event; two means doubling where a meet allows</span><div class="chips">${all.map((o) => { const i = mine.indexOf(o.ev); return `<button class="chip ${i >= 0 ? 'on' : ''}" data-ev="${o.ev}" title="Time trial today: ${fmtTime(o.t, 2)}">${esc(eventName(o.ev))}${i === 0 && mine.length > 1 ? ', main' : ''}</button>`; }).join('')}</div></div>`;
 }
 
 function meetLine(c, ev) {
   const meet = ev.meet;
-  if (meet.track) { const course = T.venueCourse(meet); return `${esc(course.name)} · ${meet.champ ? '<span class="tag red">Championship</span>' : meet.big ? '<span class="tag">Invitational</span>' : 'Dual meet'}${meet.needs ? ' · qualifiers only' : ''}`; }
+  if (meet.track) { const course = T.venueCourse(meet); return `${esc(course.name)}, ${meet.champ ? '<span class="tag red">Championship</span>' : meet.big ? '<span class="tag">Invitational</span>' : 'Dual meet'}${meet.needs ? ', qualifiers only' : ''}`; }
   const course = courseById(meet.course);
-  return `${esc(course.name)}, ${esc(course.place)} · ${meet.nTeams} teams${meet.champ ? ' · <span class="tag red">Championship</span>' : ''}`;
+  return `${esc(course.name)}, ${esc(course.place)}, ${meet.nTeams} teams${meet.champ ? ', <span class="tag red">Championship</span>' : ''}`;
 }
 
 function athCard(g, e) {
   const c = e.c, a = c.ath, st = C.stage(c);
   const words = C.traitWords(e);
-  const head = `<div class="kc-ath-h"><div><div class="when">${esc(K.classLabel(c))} · ${esc(c.team.name)}${c.tier === 'college' ? ` · ${esc(scholLabel(c.schol))}` : ''}</div><h3>${esc(fullName(a))}</h3></div><div class="ovr kc-ovr">${ovr(a.a)}<small>OVR</small></div></div>
+  const head = `<div class="kc-ath-h"><div><div class="when">${esc(K.classLabel(c))}, ${esc(c.team.name)}${c.tier === 'college' ? `, ${esc(scholLabel(c.schol))}` : ''}</div><h3>${esc(fullName(a))}</h3></div><div class="ovr kc-ovr">${ovr(a.a)}<small>OVR</small></div></div>
     <div class="chips kc-tags"><span class="tag">${esc(words.follow)}</span><span class="tag">${esc(words.body)}</span><span class="tag">${esc(words.ambition)}</span><span class="tag">${esc(TACTICS[a.tactic]?.label || '')} by nature</span></div>
     <div class="meters">
       ${meter('Fitness', a.fitness, 1.1)}
@@ -223,7 +224,7 @@ function athCard(g, e) {
       ${!meet.needs || skipped ? `<button class="btn small" data-skip="${c.wi}">${skipped ? 'Enter after all' : 'Skip it: train through the week'}</button>` : ''}</div>`;
   }
   return `<div class="week-card">${head}
-    <div class="when">Week ${ev.week} of ${c.sched[c.sched.length - 1].week} · ${c.part === 'track' ? (T.isIndoorSeason(c) ? 'indoor season' : 'track season') : 'cross country'}</div>
+    <div class="when">Week ${ev.week} of ${c.sched[c.sched.length - 1].week}, ${c.part === 'track' ? (T.isIndoorSeason(c) ? 'indoor season' : 'track season') : 'cross country'}</div>
     ${meetHtml}
     ${eventsCard(e)}
     ${bodyCard(e)}
@@ -242,7 +243,7 @@ function riskText(c, risk) {
 
 function groupPanel(g) {
   return `<div class="panel"><div class="fc-h"><h3>Your runners</h3></div>${repBar(g)}
-    <ul class="kc-group">${g.squad.map((e) => `<li class="${e.id === sel ? 'on' : ''}"><button data-sel="${e.id}"><span class="swatch" style="background:${e.c.team.colors[0]}"></span><span class="t"><b>${esc(fullName(e.c.ath))}</b><small>${esc(K.classLabel(e.c))} · ${esc(athStatus(e))}${pendingFor(e) ? ' · <em>needs a decision</em>' : ''}</small></span><span class="kc-tr" title="Trust">${Math.round(e.trust)}</span></button></li>`).join('')}</ul>
+    <ul class="kc-group">${g.squad.map((e) => `<li class="${e.id === sel ? 'on' : ''}"><button data-sel="${e.id}"><span class="swatch" style="background:${e.c.team.colors[0]}"></span><span class="t"><b>${esc(fullName(e.c.ath))}</b><small>${esc(K.classLabel(e.c))}, ${esc(athStatus(e))}${pendingFor(e) ? ', <em>needs a decision</em>' : ''}</small></span><span class="kc-tr" title="Trust">${Math.round(e.trust)}</span></button></li>`).join('')}</ul>
     ${g.squad.length < C.capacity(g) ? `<button class="btn dark" data-act="prospects" style="width:100%;margin-top:12px">Room for one more: see who wants you</button>` : ''}
   </div>`;
 }
@@ -254,9 +255,9 @@ function schedPanel(e) {
     const res = c.results[c.season + ':' + x.meet.key];
     const done = i < c.wi, now = i === c.wi && C.stage(c) === 'season';
     const sk = C.isSkipped(c, x);
-    const rs = res ? (res.events?.length ? res.events.filter((r) => r.place).map((r) => `${ordinal(r.place)} ${esc(eventName(r.ev).replace(' m', ''))}`).join('<br>') || 'DNS' : res.place ? `${ordinal(res.place)} · ${fmtTime(res.time, 0)}` : 'DNS') : sk ? 'Skipped' : done && K.meetSkipped(c, x) ? 'DNQ' : '';
+    const rs = res ? (res.events?.length ? res.events.filter((r) => r.place).map((r) => `${ordinal(r.place)} ${esc(eventName(r.ev).replace(' m', ''))}`).join('<br>') || 'DNS' : res.place ? `${ordinal(res.place)}, ${fmtTime(res.time, 0)}` : 'DNS') : sk ? 'Skipped' : done && K.meetSkipped(c, x) ? 'DNQ' : '';
     const can = !done && (!x.meet.needs || sk);
-    return `<li class="${now ? 'now' : done ? 'done' : ''}"><span class="wk">W${x.week}</span><span class="t">${esc(x.meet.name)}<small>${esc(x.meet.track ? T.venueName(x.meet) : courseById(x.meet.course).name)}${x.meet.needs ? ' · qualifiers' : ''}</small></span><span class="rs">${rs}${can && !now ? ` <button class="btn small ghost kc-skip" data-skip="${i}">${sk ? 'Enter' : 'Skip'}</button>` : ''}</span></li>`;
+    return `<li class="${now ? 'now' : done ? 'done' : ''}"><span class="wk">W${x.week}</span><span class="t">${esc(x.meet.name)}<small>${esc(x.meet.track ? T.venueName(x.meet) : courseById(x.meet.course).name)}${x.meet.needs ? ', qualifiers' : ''}</small></span><span class="rs">${rs}${can && !now ? ` <button class="btn small ghost kc-skip" data-skip="${i}">${sk ? 'Enter' : 'Skip'}</button>` : ''}</span></li>`;
   }).join('')}</ul></div>`;
 }
 
@@ -267,9 +268,9 @@ function recordsPanel(e) {
   const races = e.races.slice(-6).reverse();
   if (!xc.length && !trk.length && !races.length) return '';
   return `<div class="panel"><h3>Records</h3>
-    ${trk.length ? `<p style="margin:0 0 6px">${trk.map((r) => `${esc(eventName(r.ev))} <b class="num">${fmtTime(r.pr.time, 2)}</b>`).join(' · ')}</p>` : ''}
-    ${xc.length ? `<p style="margin:0 0 6px">${xc.map((p) => `${esc(p.name)} ${esc(xcDist(p.d))} <b class="num">${fmtTime(p.time)}</b>`).join(' · ')}</p>` : ''}
-    ${races.length ? `<span class="label" style="margin-top:10px">Recent races with you</span><ul class="sched">${races.map((r) => `<li><span class="wk">Y${r.y}</span><span class="t">${esc(r.meet)}<small>${r.plan ? `${esc(C.PLANS[r.plan].label)}${r.followed ? '' : ', not followed'}` : 'No plan'} · expected about ${ordinal(r.exp)}</small></span><span class="rs">${ordinal(r.place)} / ${r.of}</span></li>`).join('')}</ul>` : ''}
+    ${trk.length ? `<p style="margin:0 0 6px">${trk.map((r) => `${esc(eventName(r.ev))} <b class="num">${fmtTime(r.pr.time, 2)}</b>`).join(', ')}</p>` : ''}
+    ${xc.length ? `<p style="margin:0 0 6px">${xc.map((p) => `${esc(p.name)} ${esc(xcDist(p.d))} <b class="num">${fmtTime(p.time)}</b>`).join(', ')}</p>` : ''}
+    ${races.length ? `<span class="label" style="margin-top:10px">Recent races with you</span><ul class="sched">${races.map((r) => `<li><span class="wk">Y${r.y}</span><span class="t">${esc(r.meet)}<small>${r.plan ? `${esc(C.PLANS[r.plan].label)}${r.followed ? '' : ', not followed'}` : 'No plan'}, expected about ${ordinal(r.exp)}</small></span><span class="rs">${ordinal(r.place)} / ${r.of}</span></li>`).join('')}</ul>` : ''}
     ${c.trophies.length ? `<div class="chips" style="margin-top:10px">${c.trophies.slice(-6).map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place >= 3 ? 'b' : ''}"><i></i>${esc(t.label)}</span>`).join('')}</div>` : ''}
   </div>`;
 }
@@ -281,7 +282,7 @@ function recruitPanel(e) {
   const offers = Object.keys(r.offers).length, watching = Object.values(r.interest).filter((v) => v >= 20).length;
   const latest = r.inbox.slice(0, 2);
   return `<div class="panel"><div class="fc-h"><h3>College coaches</h3><span class="stars" title="Recruit rating">${stars(R.recruitStars(R.recruitScore(c)))}</span></div>
-    <p style="margin:0">${watching} watching · ${offers} offer${offers === 1 ? '' : 's'}. ${c.year >= 4 ? 'Signing day comes at the end of the year: they choose, with your advice.' : 'Big-meet results and fast times count.'}</p>
+    <p style="margin:0">${watching} watching, ${offers} offer${offers === 1 ? '' : 's'}. ${c.year >= 4 ? 'Signing day comes at the end of the year: they choose, with your advice.' : 'Big-meet results and fast times count.'}</p>
     ${latest.length ? `<div class="log" style="margin-top:8px">${latest.map((m) => `<p>${esc(m.title || '')}: ${esc(C.themify(c, m.text || ''))}</p>`).join('')}</div>` : ''}</div>`;
 }
 
@@ -296,7 +297,7 @@ export function office(app, g, flash) {
   const races = act.filter((x) => { const ev = K.current(x.c); return ev.type === 'meet' && !K.meetSkipped(x.c, ev); }).length;
   app.page(`
     <div class="band"><div class="band-in">
-      <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">Year ${g.year}</span><span style="opacity:.85">${esc(g.region)} · ${g.squad.length} runner${g.squad.length === 1 ? '' : 's'}</span></div>
+      <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">Year ${g.year}</span><span>${esc(g.region)}, ${g.squad.length} runner${g.squad.length === 1 ? '' : 's'}</span></div>
       <h2>${esc(g.name)}</h2>
       <p class="lead">Reputation ${Math.round(g.rep)}. ${over ? 'Everyone is done for the year.' : act.length ? `${act.length} in season${races ? `, ${races} racing this week` : ''}.` : 'Nobody is in season right now.'}</p>
     </div></div>
@@ -319,7 +320,7 @@ export function office(app, g, flash) {
         ${e ? recruitPanel(e) : ''}
         ${e && C.stage(e.c) === 'season' ? TR.workoutPanel(e.c) : ''}
         ${e ? recordsPanel(e) : ''}
-        ${g.alumni.length ? `<div class="panel"><h3>Former runners</h3><ul class="sched">${g.alumni.slice(-6).reverse().map((x) => `<li><span class="wk">${x.years}y</span><span class="t">${esc(x.name)}<small>${esc(x.why)}${x.best ? ` · best: ${esc(x.best)}` : ''}</small></span><span class="rs"></span></li>`).join('')}</ul></div>` : ''}
+        ${g.alumni.length ? `<div class="panel"><h3>Former runners</h3><ul class="sched">${g.alumni.slice(-6).reverse().map((x) => `<li><span class="wk">${x.years}y</span><span class="t">${esc(x.name)}<small>${esc(x.why)}${x.best ? `, best: ${esc(x.best)}` : ''}</small></span><span class="rs"></span></li>`).join('')}</ul></div>` : ''}
         <div class="btn-row"><button class="btn small ghost" data-act="quit">Stop coaching</button></div>
       </div>
     </div></div>`, 'coach-office');
@@ -379,9 +380,9 @@ function raceDay(app, g, job) {
   const left = g.pending.jobs.filter((j) => !j.done).length;
   const render = () => app.page(`
     <div class="band"><div class="band-in">
-      <div class="crumbs"><span class="tag">Race day</span><span style="opacity:.85">${esc(fullName(c.ath))} · ${esc(c.team.name)}</span></div>
+      <div class="crumbs"><span class="tag">Race day</span></div>
       <h2>${esc(meet.name)}</h2>
-      <p class="lead">${esc(race.course.name)} · ${race.course.track ? esc(eventName(race.ev ?? race.D)) : esc(xcDist(race.D))} · ${race.runners.length} starters${left > 1 ? ` · ${left - 1} more race${left > 2 ? 's' : ''} this week` : ''}</p>
+      ${factsRow([['Runner', `${fullName(c.ath)}, ${c.team.name}`], ['Course', race.course.name], ['Race', race.course.track ? eventName(race.ev ?? race.D) : xcDist(race.D)], ['Starters', race.runners.length], left > 1 && ['Still to race', `${left - 1} more this week`]])}
     </div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:20px">
       <div class="grid2" style="align-items:start">
@@ -389,7 +390,7 @@ function raceDay(app, g, job) {
           <div class="panel"><h3>${esc(shortName(c.ath))} today</h3>
             <p style="margin:0">On paper: about <b>${ordinal(pv.exp)}</b> of ${pv.of}. Form <b>${sgn(f)}</b> (${esc(L.label)}).</p>
             <p class="muted" style="margin:6px 0 0;font-size:14px">${esc(C.trustWord(e.trust))}: sticks to the plan about ${Math.round(C.planChance(e) * 100)}% of the time, and answers a call about ${Math.round(C.callChance(e) * 100)}% of the time. Left alone they run ${esc((TACTICS[c.ath.tactic]?.label || '').toLowerCase())}.</p></div>
-          <div class="panel"><h3>The ones to watch</h3><ul class="sched">${pv.watch.map((w) => `<li><span class="wk">${w.rating}</span><span class="t">${esc(w.name)}<small>${esc(w.team)} · ${esc(TACTICS[w.tactic]?.label || '')}</small></span><span class="rs"><button class="btn small ${plan.k === 'follow' && plan.who === w.id ? 'dark' : 'ghost'}" data-follow="${esc(w.id)}">Follow</button></span></li>`).join('')}</ul></div>
+          <div class="panel"><h3>The ones to watch</h3><ul class="sched">${pv.watch.map((w) => `<li><span class="wk">${w.rating}</span><span class="t">${esc(w.name)}<small>${esc(w.team)}, ${esc(TACTICS[w.tactic]?.label || '')}</small></span><span class="rs"><button class="btn small ${plan.k === 'follow' && plan.who === w.id ? 'dark' : 'ghost'}" data-follow="${esc(w.id)}">Follow</button></span></li>`).join('')}</ul></div>
         </div>
         <div style="display:grid;gap:12px">
           <span class="label" style="margin:0">The race plan</span>
@@ -441,14 +442,14 @@ function report(app, g, reports) {
   const cards = Object.entries(reports).map(([id, r]) => {
     const e = C.byId(g, id);
     const L = [];
-    for (const w of r.workouts || []) L.push({ t: `${w.day} · ${w.line} ${w.feel || ''}`, k: w.tone === 'bad' ? 'bad' : '' });
+    for (const w of r.workouts || []) L.push({ t: `${w.day}, ${w.line} ${w.feel || ''}`, k: w.tone === 'bad' ? 'bad' : '' });
     const gt = TR.gainText({ gains: r.gains, src: r.src });
     if (gt) L.push({ t: gt, k: 'good' });
     for (const t of r.events || []) L.push({ t: e ? C.themify(e.c, t) : t });
     for (const x of r.body || []) L.push({ t: e ? C.themify(e.c, x.t) : x.t, k: x.k });
     L.push(...r.lines);
     for (const t of r.news || []) L.push({ t: e ? C.themify(e.c, t) : t, k: /offered|committed|qualif/i.test(t) ? 'good' : '' });
-    return `<div class="panel"><div class="fc-h"><h3>${esc(r.name)}</h3><span class="muted">Week ${r.week}${e ? ` · trust ${Math.round(e.trust)}` : ''}</span></div><div class="log">${L.map(lineHtml).join('') || '<p>A quiet week.</p>'}</div></div>`;
+    return `<div class="panel"><div class="fc-h"><h3>${esc(r.name)}</h3><span class="muted">Week ${r.week}${e ? `, trust ${Math.round(e.trust)}` : ''}</span></div><div class="log">${L.map(lineHtml).join('') || '<p>A quiet week.</p>'}</div></div>`;
   });
   const over = C.yearOver(g);
   app.page(`
@@ -475,7 +476,7 @@ function yearEnd(app, g) {
     if (d.kind === 'college') {
       const opts = C.collegeOptions(g, d.id), own = C.ownPick(g, d.id);
       return `<div class="panel"><h3>Signing day: ${esc(nm)}</h3><p>${esc(shortName(c.ath))} chooses, but asks what you think. They lean towards <b>${esc(programById(own.progId).name)}</b>. ${esc(C.trustWord(e.trust))}.</p>
-        <div class="kc-offers">${[...opts.slice(0, 8), ...(opts.slice(0, 8).some((o) => o.progId === own.progId) ? [] : [own])].map((o) => { const p = programById(o.progId); return `<button class="plan" data-id="${esc(d.id)}" data-college="${esc(o.progId)}"><b>${esc(p.name)}${o.progId === own.progId ? ' · their pick' : ''}</b><span>${esc(o.walkOn ? 'Walk-on tryout' : scholLabel(o.schol))} · ${esc(PHILOSOPHY[p.phil].label)} · strength ${Math.round(o.prestige)}</span></button>`; }).join('')}</div>
+        <div class="kc-offers">${[...opts.slice(0, 8), ...(opts.slice(0, 8).some((o) => o.progId === own.progId) ? [] : [own])].map((o) => { const p = programById(o.progId); return `<button class="plan" data-id="${esc(d.id)}" data-college="${esc(o.progId)}"><b>${esc(p.name)}${o.progId === own.progId ? ', their pick' : ''}</b><span>${esc(o.walkOn ? 'Walk-on tryout' : scholLabel(o.schol))}, ${esc(PHILOSOPHY[p.phil].label)}, strength ${Math.round(o.prestige)}</span></button>`; }).join('')}</div>
         <p class="muted" style="font-size:14px;margin:8px 0 0">Tap the one you'd advise.</p></div>`;
     }
     const o = K.proOffer(c);
@@ -488,10 +489,10 @@ function yearEnd(app, g) {
     const rs = e.races.filter((r) => r.y === year);
     const best = [...rs].sort((a, b) => a.place / a.of - b.place / b.of)[0];
     const plans = rs.filter((r) => r.plan), kept = plans.filter((r) => r.followed).length;
-    return `<li><span class="wk">${Math.round(e.trust)}</span><span class="t">${esc(fullName(e.c.ath))}<small>${rs.length} race${rs.length === 1 ? '' : 's'}${best ? ` · best ${ordinal(best.place)} at the ${esc(best.meet)}` : ''}${plans.length ? ` · kept to ${kept} of ${plans.length} plans` : ''}</small></span><span class="rs">${ovr(e.c.ath.a)} OVR</span></li>`;
+    return `<li><span class="wk">${Math.round(e.trust)}</span><span class="t">${esc(fullName(e.c.ath))}<small>${rs.length} race${rs.length === 1 ? '' : 's'}${best ? `, best ${ordinal(best.place)} at the ${esc(best.meet)}` : ''}${plans.length ? `, kept to ${kept} of ${plans.length} plans` : ''}</small></span><span class="rs">${ovr(e.c.ath.a)} OVR</span></li>`;
   }).join('');
   app.page(`
-    <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">End of year ${year}</span></div><h2>The year in review</h2><p class="lead">Reputation ${Math.round(g.rep)} · room for ${C.capacity(g)} athlete${C.capacity(g) > 1 ? 's' : ''}.</p></div></div>
+    <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">End of year ${year}</span></div><h2>The year in review</h2><p class="lead">Reputation ${Math.round(g.rep)}, room for ${C.capacity(g)} athlete${C.capacity(g) > 1 ? 's' : ''}.</p></div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:18px;max-width:900px">
       <div class="panel"><h3>The year</h3><div class="log">${ye.lines.map(lineHtml).join('')}</div>${rows ? `<span class="label" style="margin-top:12px">Your runners (trust on the left)</span><ul class="sched">${rows}</ul>` : ''}</div>
       ${ye.decisions.map(card).join('')}

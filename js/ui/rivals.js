@@ -13,7 +13,7 @@ const mark = (ev, t) => fmtTime(t, ev >= 3000 ? 1 : 2);
 const prsText = (rv) => {
   const p = RV.prList(rv).map((x) => `${eventName(x.ev)} ${mark(x.ev, x.time)}`);
   if (rv.best) p.push(`best rating ${rv.best.pts}`);
-  return p.join(' · ');
+  return p.join(', ');
 };
 
 function rivalRow(c, rv) {
@@ -24,9 +24,9 @@ function rivalRow(c, rv) {
   return `<div class="rv-row">
     <span class="swatch" style="background:${rv.team.colors?.[0] || '#888'}"></span>
     <div class="rv-main"><b>${esc(fullName(rv.ath))}</b> <span class="tag">${RV.rivalOvr(rv)} OVR</span>
-      <small class="muted">${esc(rv.team.name)}${com ? ` · committed to ${esc(com.name)}` : ''} · ${esc(where)}</small>
+      <small class="muted">${esc(rv.team.name)}${com ? `, committed to ${esc(com.name)}` : ''}, ${esc(where)}</small>
       <small>${esc(RV.styleText(rv))}</small>
-      ${h?.last ? `<small class="muted">Last: ${esc(RV.lastText(c, h))}${h.best ? ` · best win ${esc(RV.bestText(h))}` : ''}</small>` : '<small class="muted">You haven\'t raced yet.</small>'}
+      ${h?.last ? `<small class="muted">Last: ${esc(RV.lastText(c, h))}${h.best ? `, best win ${esc(RV.bestText(h))}` : ''}</small>` : '<small class="muted">You haven\'t raced yet.</small>'}
       ${prs ? `<small class="muted">PRs: ${esc(prs)}</small>` : ''}
     </div>
     <span class="rv-rec num" title="Your wins and losses against ${RV.pronoun(c)}">${h ? `${h.w}–${h.l}` : '0–0'}</span>
@@ -63,7 +63,7 @@ export function partHonoursPanel(c, s, part) {
 // Every honour of the career (hub and career summary)
 export function honoursPanel(c) {
   const all = careerHonours(c);
-  return `<div class="panel"><h3>Honours</h3>${all.length ? `<ul class="sched">${all.map((x) => `<li><span class="wk">S${x.s}</span><span class="t">${esc(x.label)}${x.ev ? `, ${esc(eventName(x.ev))}` : ''}<small>${esc(PART_NAME[x.part])}${x.place ? ` · ${ordinal(x.place)} at the ${esc(x.meet)}` : ''}</small></span></li>`).join('')}</ul>` : '<p class="muted" style="margin:0">None yet. All-League, All-State and All-American honours go to the top finishers at the championships.</p>'}</div>`;
+  return `<div class="panel"><h3>Honours</h3>${all.length ? `<ul class="sched">${all.map((x) => `<li><span class="wk">S${x.s}</span><span class="t">${esc(x.label)}${x.ev ? `, ${esc(eventName(x.ev))}` : ''}<small>${esc(PART_NAME[x.part])}${x.place ? `, ${ordinal(x.place)} at the ${esc(x.meet)}` : ''}</small></span></li>`).join('')}</ul>` : '<p class="muted" style="margin:0">None yet. All-League, All-State and All-American honours go to the top finishers at the championships.</p>'}</div>`;
 }
 
 // Everyone you've raced more than once: rivals, former rivals and team-mates
@@ -72,7 +72,7 @@ export function h2hTable(c) {
   const who = { rival: 'Rival', former: 'Former rival', mate: 'Team-mate' };
   if (!rows.length) return '<p class="muted">Race someone twice and the record shows up here.</p>';
   return `<div class="tbl-wrap"><table class="res h2h"><thead><tr><th>Runner</th><th class="r">W–L</th><th>Last meeting</th><th class="opt">Best win</th></tr></thead><tbody>
-    ${rows.map((h) => `<tr class="${h.k === 'rival' ? 'mine' : ''}"><td><b>${esc(h.nm)}</b><br><small class="muted">${esc(who[h.k] || '')}${h.tm ? ` · ${esc(h.tm)}` : ''}</small></td><td class="r num"><b>${h.w}–${h.l}</b></td><td><small>${esc(RV.lastText(c, h))}</small></td><td class="opt"><small>${esc(RV.bestText(h)) || '—'}</small></td></tr>`).join('')}
+    ${rows.map((h) => `<tr class="${h.k === 'rival' ? 'mine' : ''}"><td><b>${esc(h.nm)}</b><br><small class="muted">${esc(who[h.k] || '')}${h.tm ? `, ${esc(h.tm)}` : ''}</small></td><td class="r num"><b>${h.w}–${h.l}</b></td><td><small>${esc(RV.lastText(c, h))}</small></td><td class="opt"><small>${esc(RV.bestText(h)) || '—'}</small></td></tr>`).join('')}
   </tbody></table></div>`;
 }
 

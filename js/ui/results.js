@@ -11,6 +11,7 @@ import { fullName, shortName } from '../sim/athlete.js';
 import { recordRace } from '../game/records.js';
 import { photoGroup, drawPhotoFinish } from '../render/photofinish.js';
 import { showRelayResults } from './relayResults.js';
+import { factsRow } from './facts.js';
 import { rateRace, courseLine, courseParts, dayParts, flatText } from '../sim/rating.js';
 import { bestNote } from '../game/bests.js';
 import { evMetres } from '../data/events.js';
@@ -96,17 +97,17 @@ export function showResults(app, race, { mode, myTeam, focusId = null, onContinu
   const hero = P ? `
     <div class="res-hero">
       <div class="place">${P.place}<sup>${ordinal(P.place).replace(/\d+/, '')}</sup></div>
-      <div><div class="time">${fmtTime(P.time)}</div><div class="muted">${P.place === 1 ? 'Winner' : `+${fmtTime(P.time - W.time)} to ${esc(shortName(W.ath))}`} · ${paceOf(P.time)} average</div>${myRt ? `<div class="res-rating"><b class="num">${myRt.pts}</b> rating · worth ${esc(flatText(myRt))} on a flat track</div>` : ''}</div>
+      <div><div class="time">${fmtTime(P.time)}</div>${factsRow([[P.place === 1 ? 'Winner' : 'Behind the winner', P.place === 1 ? `by ${fmtTime(res[1] ? res[1].r.time - P.time : 0)}` : `+${fmtTime(P.time - W.time)} to ${shortName(W.ath)}`], ['Average', paceOf(P.time)], ...(myRt ? [['Rating', `${myRt.pts}, worth ${flatText(myRt)} on a flat track`]] : [])])}</div>
       <div class="btn-row"><button class="btn go" id="res-go">${esc(continueLabel || 'Continue')}</button></div>
     </div>` : myTeam && teams.length ? (() => { const m = teams.find((x) => x.teamId === myTeam); return `
     <div class="res-hero">
       <div class="place">${m ? m.place : '—'}<sup>${m ? ordinal(m.place).replace(/\d+/, '') : ''}</sup></div>
-      <div><div class="time">${m ? m.score + ' points' : 'Incomplete team'}</div><div class="muted">${esc(race.teams[myTeam].name)} · ${m ? m.runners.slice(0, 5).map((x) => x.place).join('-') : ''}</div></div>
+      <div><div class="time">${m ? m.score + ' points' : 'Incomplete team'}</div>${factsRow([['Team', race.teams[myTeam].name], ['Scorers', m ? m.runners.slice(0, 5).map((x) => x.place).join(' ') : '']])}</div>
       <div class="btn-row"><button class="btn go" id="res-go">${esc(continueLabel || 'Continue')}</button></div>
     </div>`; })() : `
     <div class="res-hero">
       <div class="place">1<sup>st</sup></div>
-      <div><div class="time">${esc(fullName(W.ath))} · ${fmtTime(W.time)}</div><div class="muted">${esc(W.team?.name || '')}</div></div>
+      <div><div class="time">${fmtTime(W.time)}</div>${factsRow([['Winner', fullName(W.ath)], ['Team', W.team?.name || '']])}</div>
       <div class="btn-row"><button class="btn go" id="res-go">${esc(continueLabel || 'Continue')}</button></div>
     </div>`;
   const report = raceReport(race, myTeam);
@@ -120,9 +121,8 @@ export function showResults(app, race, { mode, myTeam, focusId = null, onContinu
   const photo = photoGroup(race);
   app.page(`
     <div class="band"><div class="band-in">
-      <div class="crumbs"><span class="tag">${esc(race.div.short)} · ${distLabel(race)}</span><span style="opacity:.8">${esc(race.course.place)} · ${race.weather ? esc(race.weather.summary()) : `${race.course.temp}°C · ${esc(race.course.weather)}`}</span></div>
       <h2>${esc(race.meetName || race.course.name)}</h2>
-      <p class="lead">${esc(race.course.name)} · ${res.length} finishers</p>
+      ${factsRow([['Course', race.course.name], ['Where', race.course.place], ['Race', `${race.div.short} ${distLabel(race)}`], ['Finishers', res.length], ['Weather', race.weather ? race.weather.summary().replace(/ · /g, ', ') : `${race.course.temp}°C, ${race.course.weather}`]])}
       ${rr ? `<p class="rate-note">${rateNote(race, rr)}</p>` : ''}
     </div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:34px">
@@ -140,10 +140,10 @@ export function showResults(app, race, { mode, myTeam, focusId = null, onContinu
         </div>
       </div>
       ${showTeams ? `<div><h3 style="font-size:26px;margin-bottom:10px">Team scores</h3><div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Team</th><th class="r">Pts</th><th>Scorers</th><th class="opt">Displacers</th><th class="r opt">1–5 spread</th></tr></thead><tbody>
-        ${teams.map((t) => { const T = race.teams[t.teamId]; return `<tr class="${t.teamId === (myTeam || P?.teamId) ? 'me' : ''}"><td class="pl">${t.place}</td><td><span class="swatch" style="background:${T.colors[0]}"></span>${esc(T.name)}</td><td class="r"><b>${t.score}</b></td><td class="num sc">${t.runners.slice(0, race.scoring.scorers).map((x) => x.place).join(' · ')}</td><td class="num muted opt">${t.runners.slice(race.scoring.scorers).map((x) => `(${x.place})`).join(' ')}</td><td class="r opt">${t.spread != null ? fmtTime(t.spread, 0) : '—'}</td></tr>`; }).join('')}
+        ${teams.map((t) => { const T = race.teams[t.teamId]; return `<tr class="${t.teamId === (myTeam || P?.teamId) ? 'me' : ''}"><td class="pl">${t.place}</td><td><span class="swatch" style="background:${T.colors[0]}"></span>${esc(T.name)}</td><td class="r"><b>${t.score}</b></td><td class="num sc">${t.runners.slice(0, race.scoring.scorers).map((x) => x.place).join(' ')}</td><td class="num muted opt">${t.runners.slice(race.scoring.scorers).map((x) => `(${x.place})`).join(' ')}</td><td class="r opt">${t.spread != null ? fmtTime(t.spread, 0) : '—'}</td></tr>`; }).join('')}
       </tbody></table></div></div>` : ''}
-      <div><h3 style="font-size:26px;margin-bottom:10px">Full results</h3><div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Athlete</th><th>Team</th><th class="r">Time</th><th class="r">Gap</th>${rr ? '<th class="r" title="Performance rating: the time with the course and the day taken out (World Athletics points for the flat-track 5000 m it is worth)">Rating</th>' : ''}<th class="r opt">${race.course.track ? 'Lap avg' : `Pace/${pu}`}</th></tr></thead><tbody>
-        ${res.map((x) => `<tr class="${x.r.isPlayer || x.r === P ? 'me' : myTeam && x.r.teamId === myTeam ? 'mine' : ''}"><td class="pl">${x.place}</td><td>${esc(fullName(x.r.ath))}${rivalIds.has(x.r.ath.id) ? ' <span class="tag red">Rival</span>' : ''}</td><td><span class="swatch" style="background:${x.r.team?.colors[0] || '#888'}"></span>${esc(x.r.team?.name || '')}</td><td class="r">${fmtTime(x.r.time)}</td><td class="r muted">${x.place === 1 ? '' : '+' + fmtTime(x.r.time - W.time)}</td>${rr ? ((rt) => `<td class="r" title="${rt ? esc(`Worth ${flatText(rt)} on a flat track`) : ''}">${rt ? rt.pts : '—'}</td>`)(rtOf(x.r)) : ''}<td class="r muted opt">${paceOf(x.r.time).split('/')[0]}</td></tr>`).join('')}
+      <div><h3 style="font-size:26px;margin-bottom:10px">Full results</h3><div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Athlete</th><th>Team</th><th class="r">Time</th><th class="r opt">Gap</th>${rr ? '<th class="r" title="Performance rating: the time with the course and the day taken out (World Athletics points for the flat-track 5000 m it is worth)">Rating</th>' : ''}<th class="r opt">${race.course.track ? 'Lap avg' : `Pace/${pu}`}</th></tr></thead><tbody>
+        ${res.map((x) => `<tr class="${x.r.isPlayer || x.r === P ? 'me' : myTeam && x.r.teamId === myTeam ? 'mine' : ''}"><td class="pl">${x.place}</td><td>${esc(fullName(x.r.ath))}${rivalIds.has(x.r.ath.id) ? ' <span class="tag red">Rival</span>' : ''}</td><td><span class="swatch" style="background:${x.r.team?.colors[0] || '#888'}"></span>${esc(x.r.team?.name || '')}</td><td class="r">${fmtTime(x.r.time)}</td><td class="r muted opt">${x.place === 1 ? '' : '+' + fmtTime(x.r.time - W.time)}</td>${rr ? ((rt) => `<td class="r" title="${rt ? esc(`Worth ${flatText(rt)} on a flat track`) : ''}">${rt ? rt.pts : '—'}</td>`)(rtOf(x.r)) : ''}<td class="r muted opt">${paceOf(x.r.time).split('/')[0]}</td></tr>`).join('')}
       </tbody></table></div></div>
       <div class="btn-row"><button class="btn go" id="res-go2">${esc(continueLabel || 'Continue')}</button></div>
     </div></div>`);
@@ -173,7 +173,7 @@ function drawSplits(box, a, b, U) {
       ${ticks.map((v) => `<line x1="${ml}" x2="${Wd - mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e5e7e3"/><text x="${ml - 8}" y="${Y(v) + 4}" text-anchor="end">${U.one === 'lap' ? v.toFixed(0) : fmtTime(v, 0)}</text>`).join('')}
       ${Array.from({ length: n }, (_, i) => (Wd < 520 && i % 2) ? '' : `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${U.tick(i)}</text>`).join('')}
       ${a !== b ? line(B, '#121411', 2) : ''}${line(A, '#e2231a', 3)}
-      <text x="${ml + 4}" y="${mt + 12}" style="font-size:11px">faster ↑</text>
+      <text x="${ml + 4}" y="${mt + 12}">faster ↑</text>
     </svg>`;
   };
   const ro = new ResizeObserver(draw); ro.observe(box);
