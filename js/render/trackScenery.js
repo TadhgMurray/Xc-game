@@ -226,8 +226,7 @@ function sideLayout(course) {
     items.push({ k: 'straight', p0: L - s - 14, p1: L + 6, fr0: 0.36, fr1: 0.7, lanes: 6 }); // the sprint straightaway
     items.push({ k: 'runway', p0: b + 2, p1: b + s + 8, fr: 0.16, w: 1.22, mat: 5 }); // pole vault, its mat in the bend
     items.push({ k: 'runway', p0: L - s - 4, p1: L - 8, fr: 0.12, w: 1.22, pit: 7, boards: [9, 1] }); // long jump
-    items.push({ k: 'fan', p: b / 2, fr: 0.5, r: 9, rf: 0.4 });
-    items.push({ k: 'mat', p: b / 2 - 2, fr: 0.5, l: 5, wf: 0.13, col: MAT_BLUE, bar: true }); // about 5 m by 4 m
+    items.push({ k: 'mat', p: b / 2 - 2, fr: 0.5, l: 5, dm: 2, apron: 9, col: MAT_BLUE, bar: true }); // high jump: a 5 m by 4 m mat on a patch of track
     items.push({ k: 'circle', p: b + s + b / 2, fr: 0.55, board: true }); // shot put
     items.push({ k: 'sector', p: b + s + b / 2, fr: 0.55, len: 12 });
   }
@@ -375,6 +374,10 @@ function sideInfield(sc, ctx, C, a, b, w) {
   const td = sc.topDepth, surf = sc.course.surface || '#b5523b';
   if (td - w <= 6) return;
   const f0 = td - 3.6, f1 = td - 1.0, inW = f0 - w - 0.6;
+  // indoors the whole infield (twice the bend radius across) is squeezed into the band between
+  // the kerbs, and so is anything laid on it: a pit or a mat is as deep, in that band, as its
+  // share of the infield, and sits well clear of the near lanes
+  const kz = indoor ? clamp(inW / (2 * g.R), 0.15, 1) : 1;
   const dOf = (fr) => w + 0.3 + fr * inW;
   const y = (s, fr) => sc.ly(s, dOf(fr));
   const sOf = (p) => { const s = p - off; return s + Math.ceil((a - 60 - s) / L) * L; };
@@ -386,6 +389,16 @@ function sideInfield(sc, ctx, C, a, b, w) {
     const x0 = Math.min(sc.sx(s0), sc.sx(s1)), x1 = Math.max(sc.sx(s0), sc.sx(s1)), y0 = sc.ly(s0, d1), y1 = sc.ly(s0, d0);
     ctx.fillStyle = 'rgba(40,44,52,0.16)'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
     ctx.strokeStyle = 'rgba(10,12,16,0.4)'; ctx.lineWidth = 1; ctx.strokeRect(x0 - 0.5, y0 - 0.5, x1 - x0 + 1, y1 - y0 + 1);
+  };
+  // a landing mat: its top hpx above the floor, its front face down to the floor (a band of
+  // the base colour along the bottom if given), and its shadow on the floor
+  const box = (s0, s1, dF, dB, hpx, top, front, base) => {
+    const x0 = sc.sx(s0), x1 = sc.sx(s1), yB = sc.ly(s0, dB), yF = sc.ly(s0, dF);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(x0 + 1, yF - 1, x1 - x0 + 2, 3);
+    ctx.fillStyle = top; ctx.fillRect(x0, yB - hpx, x1 - x0, Math.max(1, yF - yB));
+    ctx.fillStyle = front; ctx.fillRect(x0, yF - hpx, x1 - x0, hpx);
+    if (base) { ctx.fillStyle = base; ctx.fillRect(x0, yF - hpx * 0.45, x1 - x0, hpx * 0.45); }
+    ctx.strokeStyle = 'rgba(10,12,16,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x0 - 0.5, yB - hpx - 0.5, x1 - x0 + 1, yF - yB + hpx + 1);
   };
   const lineAt = (s, d0, d1, col, lwid = 1) => { ctx.strokeStyle = col; ctx.lineWidth = lwid; ctx.beginPath(); ctx.moveTo(sc.sx(s), sc.ly(s, d0)); ctx.lineTo(sc.sx(s), sc.ly(s, d1)); ctx.stroke(); };
   const each = (fn) => {
@@ -415,7 +428,7 @@ function sideInfield(sc, ctx, C, a, b, w) {
       // a runway along the straight, then a sand pit, a mat or a throwing arc at its end
       const pA = P(it.p0), pB = P(it.p1), dir = Math.sign(it.p1 - it.p0) * (pB === it.p1 ? 1 : -1);
       for (let s = sOf(pA); s < b + 60; s += L) {
-        const sB = s + dir * Math.abs(it.p1 - it.p0), fr = F(it.fr), d = dOf(fr), half = (it.w * 0.5) / 1;
+        const sB = s + dir * Math.abs(it.p1 - it.p0), fr = F(it.fr), d = dOf(fr), half = it.w * 0.5 * kz;
         const end = it.pit || it.mat || (it.arc ? 1 : 0);
         if (!vis(s, sB + dir * end)) continue;
         rect(Math.min(s, sB), Math.max(s, sB), d - half, d + half, it.arc ? mix(surf, '#c9c2b4', 0.15) : surf); laid(s, sB, d - half, d + half);
@@ -423,21 +436,19 @@ function sideInfield(sc, ctx, C, a, b, w) {
         for (const e of [-half, half]) ctx.fillRect(Math.min(sc.sx(s), sc.sx(sB)), sc.ly(s, d + e) - 0.5, Math.abs(sc.sx(sB) - sc.sx(s)), 1);
         if (it.pit) {
           const s2 = sB + dir * it.pit;
-          rect(Math.min(sB, s2), Math.max(sB, s2), d - 1.5, d + 1.5, shade(SAND, -0.15));
-          rect(Math.min(sB, s2) + 0.15, Math.max(sB, s2) - 0.15, d - 1.35, d + 1.35, SAND);
-          laid(Math.min(sB, s2), Math.max(sB, s2), d - 1.5, d + 1.5);
+          rect(Math.min(sB, s2), Math.max(sB, s2), d - 1.5 * kz, d + 1.5 * kz, shade(SAND, -0.15));
+          rect(Math.min(sB, s2) + 0.15, Math.max(sB, s2) - 0.15, d - 1.35 * kz, d + 1.35 * kz, SAND);
+          laid(Math.min(sB, s2), Math.max(sB, s2), d - 1.5 * kz, d + 1.5 * kz);
           ctx.fillStyle = 'rgba(120,96,60,0.35)';
-          for (let k = 0; k < 6; k++) { const ss = Math.min(sB, s2) + 1 + H1(k, 41) * (it.pit - 2); ctx.fillRect(sc.sx(ss), sc.ly(ss, d - 1 + H1(k, 42) * 2), ppm * 0.35, 1.5); }
+          for (let k = 0; k < 6; k++) { const ss = Math.min(sB, s2) + 1 + H1(k, 41) * (it.pit - 2); ctx.fillRect(sc.sx(ss), sc.ly(ss, d + (H1(k, 42) * 2 - 1) * kz), ppm * 0.35, 1.5); }
           for (const bd of it.boards || []) lineAt(sB - dir * bd, d - half, d + half, '#ffffff', Math.max(2, ppm * 0.12));
         }
         if (it.mat) {
           const s2 = sB + dir * it.mat, lo = Math.min(sB, s2), hi = Math.max(sB, s2);
           const hpx = 0.8 * ppm * sc.depthScale(sc.vd(sB, d));
-          ctx.fillStyle = shade(MAT_BLUE, -0.25); ctx.fillRect(sc.sx(lo), sc.ly(lo, d + 2.5) - hpx, sc.sx(hi) - sc.sx(lo), sc.ly(lo, d - 2.5) - sc.ly(lo, d + 2.5));
-          ctx.fillStyle = MAT_BLUE; ctx.fillRect(sc.sx(lo), sc.ly(lo, d + 2.5) - hpx, sc.sx(hi) - sc.sx(lo), sc.ly(lo, d - 2.5) - sc.ly(lo, d + 2.5) - hpx * 0.4);
-          ctx.fillStyle = MAT_RED; ctx.fillRect(sc.sx(lo), sc.ly(lo, d - 2.5) - hpx * 0.45, sc.sx(hi) - sc.sx(lo), hpx * 0.45);
+          box(lo, hi, d - 2.5 * kz, d + 2.5 * kz, hpx, MAT_BLUE, shade(MAT_BLUE, -0.25), MAT_RED);
           // the standards either side, and the box
-          for (const e of [-1.6, 1.6]) { ctx.fillStyle = '#d8d8d2'; ctx.fillRect(sc.sx(sB) - 1, sc.ly(sB, d + e) - 4.8 * ppm * 0.5, 2, 4.8 * ppm * 0.5); }
+          for (const e of [-1.6 * kz, 1.6 * kz]) { ctx.fillStyle = '#d8d8d2'; ctx.fillRect(sc.sx(sB) - 1, sc.ly(sB, d + e) - 4.8 * ppm * 0.5, 2, 4.8 * ppm * 0.5); }
         }
         if (it.arc) {
           ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = Math.max(1.5, ppm * 0.06);
@@ -456,10 +467,9 @@ function sideInfield(sc, ctx, C, a, b, w) {
         ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1; ctx.stroke();
       } else if (it.k === 'mat') {
         if (!vis(s - 4, s + 4)) continue;
-        const dd = it.wf * inW, hpx = 0.7 * ppm * sc.depthScale(sc.vd(s, d));
-        ctx.fillStyle = shade(it.col, -0.3); ctx.fillRect(sc.sx(s - it.l / 2), sc.ly(s, d + dd) - hpx, it.l * ppm, sc.ly(s, d - dd) - sc.ly(s, d + dd) + 0);
-        ctx.fillStyle = indoor ? mix(it.col, '#ffffff', 0.2) : it.col; ctx.fillRect(sc.sx(s - it.l / 2), sc.ly(s, d + dd) - hpx, it.l * ppm, sc.ly(s, d - dd) - sc.ly(s, d + dd) - hpx * 0.5);
-        if (indoor) { ctx.strokeStyle = 'rgba(10,12,16,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(sc.sx(s - it.l / 2) - 0.5, sc.ly(s, d + dd) - hpx - 0.5, it.l * ppm + 1, sc.ly(s, d - dd) - sc.ly(s, d + dd) + 1); } // a lighter top, so it stands off the fan
+        const dd = it.dm ? it.dm * kz : it.wf * inW, hpx = 0.7 * ppm * sc.depthScale(sc.vd(s, d));
+        if (it.apron) { const a0 = s - it.apron * 0.6, a1 = s + it.apron, e = 2.5 * dd; rect(a0, a1, d - e, d + e, surf); laid(a0, a1, d - e, d + e); }
+        box(s - it.l / 2, s + it.l / 2, d - dd, d + dd, hpx, indoor ? mix(it.col, '#ffffff', 0.22) : it.col, shade(it.col, indoor ? -0.4 : -0.3)); // indoors lit from above
         if (it.bar) {
           const hb = 2.0 * ppm * sc.depthScale(sc.vd(s, d)), xb = sc.sx(s - it.l / 2 - 0.3);
           ctx.fillStyle = '#e8e8e2'; ctx.fillRect(xb - 1, sc.ly(s, d + dd + 0.3) - hb, 2, hb); ctx.fillRect(xb - 1, sc.ly(s, d - dd - 0.3) - hb, 2, hb);
@@ -474,9 +484,9 @@ function sideInfield(sc, ctx, C, a, b, w) {
       } else if (it.k === 'circle') {
         if (!vis(s - 4, s + 4)) continue;
         const r = it.cage ? 1.25 : 1.07;
-        ctx.fillStyle = '#9c9a94'; ctx.beginPath(); ctx.ellipse(sc.sx(s), sc.ly(s, d), (r + 0.4) * ppm, (r + 0.4) * sc.dpm, 0, 0, TAU); ctx.fill();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, ppm * 0.04); ctx.beginPath(); ctx.ellipse(sc.sx(s), sc.ly(s, d), r * ppm, r * sc.dpm, 0, 0, TAU); ctx.stroke();
-        if (it.board) { ctx.fillStyle = '#f4f4f0'; ctx.fillRect(sc.sx(s) - r * ppm * 0.6, sc.ly(s, d + (fr > 0.5 ? -r : r)) - 2, r * ppm * 1.2, 3); }
+        ctx.fillStyle = '#9c9a94'; ctx.beginPath(); ctx.ellipse(sc.sx(s), sc.ly(s, d), (r + 0.4) * ppm, (r + 0.4) * kz * sc.dpm, 0, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, ppm * 0.04); ctx.beginPath(); ctx.ellipse(sc.sx(s), sc.ly(s, d), r * ppm, r * kz * sc.dpm, 0, 0, TAU); ctx.stroke();
+        if (it.board) { ctx.fillStyle = '#f4f4f0'; ctx.fillRect(sc.sx(s) - r * ppm * 0.6, sc.ly(s, d + (fr > 0.5 ? -r : r) * kz) - 2, r * ppm * 1.2, 3); }
       }
     }
   });
