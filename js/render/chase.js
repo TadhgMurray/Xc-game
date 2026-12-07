@@ -15,6 +15,7 @@ import { drawRunnerBack, drawSpectatorFront, kitFor, fallAmount } from './runner
 import { ovalOf, bankLift, bankAmount } from '../data/oval.js';
 import { chaseGround, chaseItems, chaseBarrier, standPush, runnerShift, jumpPose, hurdleAmount } from './steeple.js';
 import { ChaseScenery } from './chaseScenery.js';
+import { chasePlan } from './chasePlan.js';
 import { sunGlow, easeTo } from './skyEase.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems, drawInfieldItem, hallBanners, lampGlow } from './trackScenery.js';
 
@@ -25,6 +26,7 @@ const BACK = 7.5, UP = 2.35, NEAR = 0.35;
 // On a banked bend the camera rolls with the track, by this share of the bank as drawn (the
 // bank is exaggerated like the hills), so the bend still looks banked and the hall tilts.
 const ROLL_FOLLOW = 0.35;
+const BEHIND_EASE = 14; // metres behind the start line over which the bend the start is on eases out
 // course marking: rope on thin stakes every STAKE metres, sagging between them
 const ROPE = '#f1eee6', STAKE = 6, ROPE_NEAR = 158;
 const H1 = (i, salt) => {
@@ -40,7 +42,9 @@ export class ChaseView {
   // ---------------------------------------------------------------- geometry
   build() {
     const sc = this.sc, tr = sc.track, course = sc.course;
-    Object.assign(this, sc.race.plan || buildPlan(course, tr));
+    // (cross country: with bends tighter than the course is wide eased out, chasePlan.js)
+    const plan = sc.race.plan || buildPlan(course, tr);
+    Object.assign(this, course.track ? plan : chasePlan(plan));
     this.geom = course.track ? ovalOf(course) : null;
     this.indoor = !!course.indoor;
     if (this.indoor) this.hall = this.buildHall();
@@ -113,14 +117,36 @@ export class ChaseView {
 
   lapPos(s) { return ((this.sc.track.offset + s) % this.lap + this.lap) % this.lap; }
   at(s) {
-    // behind the start line the course continues straight back along the start direction:
-    // the lap wraps onto the finish straight there, which can meet the start at a right
-    // angle and put the camera off to the side before the gun
-    if (s < 0) { const a = this.at(0); return { ...a, x: a.x + a.tx * s, y: a.y + a.ty * s, k: 0 }; }
+    // behind the start line the course runs on back along the start direction: the lap wraps
+    // onto the finish straight there, which can meet the start at a right angle and put the
+    // camera off to the side before the gun
+    if (s < 0) return this.behind(s);
     const p = this.lapPos(s), i = Math.floor(p), j = (i + 1) % this.lap, f = p - i;
     const { X, Y, TX, TY } = this;
     let tx = TX[i] + (TX[j] - TX[i]) * f, ty = TY[i] + (TY[j] - TY[i]) * f; const L = Math.hypot(tx, ty) || 1;
     return { x: X[i] + (X[j] - X[i]) * f, y: Y[i] + (Y[j] - Y[i]) * f, tx: tx / L, ty: ty / L, k: this.K[i] + (this.K[j] - this.K[i]) * f };
+  }
+  // Behind the start line: the bend the course starts on eases out over BEHIND_EASE metres
+  // back from the line, then runs straight. Cut off straight at the line, anyone off the centre
+  // of a start on a bend (the camera too) changed speed there at a stroke, and those squeezed
+  // in on its inside (side) changed direction. Worked out a metre at a time back to 200 m.
+  behind(s) {
+    const B = (this._behind ||= (() => {
+      const a = this.at(0), k0 = a.k, n = 200, x = new Float64Array(n + 1), y = new Float64Array(n + 1), h = new Float64Array(n + 1), k = new Float64Array(n + 1);
+      x[0] = a.x; y[0] = a.y; h[0] = Math.atan2(a.ty, a.tx); k[0] = k0;
+      for (let m = 1; m <= n; m++) {
+        k[m] = k0 * Math.max(0, 1 - m / BEHIND_EASE);
+        const hm = h[m - 1] - (k[m - 1] + k[m]) / 2; // (left bends positive: going back, the heading unwinds)
+        h[m] = hm;
+        const hh = (h[m - 1] + hm) / 2;
+        x[m] = x[m - 1] - Math.cos(hh); y[m] = y[m - 1] - Math.sin(hh);
+      }
+      return { x, y, h, k, n };
+    })());
+    const u = -s;
+    if (u >= B.n) { const c = Math.cos(B.h[B.n]), sn = Math.sin(B.h[B.n]), e = u - B.n; return { x: B.x[B.n] - c * e, y: B.y[B.n] - sn * e, tx: c, ty: sn, k: 0 }; }
+    const m = Math.floor(u), f = u - m, hd = B.h[m] + (B.h[m + 1] - B.h[m]) * f;
+    return { x: B.x[m] + (B.x[m + 1] - B.x[m]) * f, y: B.y[m] + (B.y[m + 1] - B.y[m]) * f, tx: Math.cos(hd), ty: Math.sin(hd), k: B.k[m] + (B.k[m + 1] - B.k[m]) * f };
   }
   // world point at a lateral offset (metres right of the centre line). On the inside of a
   // bend tighter than the course is wide, offsets are squeezed smoothly short of the
@@ -268,7 +294,8 @@ export class ChaseView {
       const a = this.at(s), z = this.z(s), hw = this.hw(s);
       const i = tr.idx(clamp(s, 0, D));
       const c = this.proj(a.x, a.y, z);
-      S.push({ s, a, z, hw, terr: s > D ? 'grass' : tr.terr[i], mud: tr.mudAt(i), g: tr.grade[i], c });
+      const go = tr.goingAt?.(i), mud = go ? go.firm : tr.mudAt(i); // mud lines: firmer beside the churned line
+      S.push({ s, a, z, hw, terr: s > D ? 'grass' : tr.terr[i], mud, rut: go ? go.rut : mud, lo: go?.o ?? null, ck: go?.k || 0, g: tr.grade[i], c });
       const ds = s - cs;
       let step = ds < 18 ? 1.5 : ds < 60 ? 3 : ds < 160 ? 6 : 10;
       // where a bank rises or falls, sample closely enough that the surface curves smoothly

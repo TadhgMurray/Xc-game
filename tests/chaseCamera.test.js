@@ -1,0 +1,146 @@
+// The behind view's camera moves smoothly. On every cross country course and track it follows
+// runners from both edges and the middle of the start line through the first 40 s, and on
+// every cross country course the pack through the sharpest bends, over the sharpest crest and
+// to the finish, frame by frame on a phone. Its heading, its position, the horizon and where
+// the runner it follows stands on screen may not jump from one frame to the next. (At Mt. SAC
+// the plan bent tighter than the start field is wide: the camera swung round by most of a
+// right angle a few metres after the gun, then snapped back, and runners slid across the field.)
+// Imported by sim.test.js. Only the parts that don't need a canvas.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const { RNG, clamp } = await import('../js/util.js');
+const { COURSES, TRACKS, raceDistance } = await import('../js/data/courses.js');
+const { Race } = await import('../js/sim/race.js');
+const { makeField, scoringFor } = await import('../js/game/fields.js');
+const { ChaseView } = await import('../js/render/chase.js');
+const { chasePlan } = await import('../js/render/chasePlan.js');
+const { ovalOf } = await import('../js/data/oval.js');
+const { angDiff } = await import('../js/sim/plan.js');
+
+const W = 390, Hv = 440, FPS = 30, SPEED = 2;
+
+function raceOn(course, divKey) {
+  const f = makeField(new RNG(7), { divKey, nTeams: 6 });
+  const D = course.track ? 1500 : raceDistance(course, divKey);
+  return new Race({ course, divKey, distance: D, entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: 7, weather: false });
+}
+// the behind view as ChaseView.build lays it out, without a canvas
+function viewOf(race) {
+  const course = race.course, cv = Object.create(ChaseView.prototype);
+  cv.sc = { race, track: race.track, course, theme: course.theme, treeKinds: [course.theme.trees], timeScale: SPEED };
+  Object.assign(cv, course.track ? race.plan : chasePlan(race.plan), { geom: course.track ? ovalOf(course) : null, indoor: !!course.indoor });
+  return cv;
+}
+// the displayed lane eases toward the simulated one, as Scene.frame does it
+function easeLanes(race, dt) {
+  const ease = Math.min(1, dt * 7), tr = race.track;
+  for (const r of race.runners) {
+    if (r.vl == null || race.t < 0.05) { r.vl = r.l; continue; }
+    const d = r.l - r.vl;
+    r.vl += Math.abs(d) > 1.5 ? Math.sign(d) * Math.max(Math.abs(d) * ease, Math.min(Math.abs(d), 9 * dt)) : d * ease;
+    const wv = tr.widthAt(clamp(r.s, 0, tr.D));
+    r.vl = clamp(r.vl, Math.min(0.2, wv / 2), Math.max(wv - 0.2, wv / 2));
+  }
+}
+
+// Follow runner f for `secs` of race time; the worst frame-to-frame changes seen. A tight
+// hairpin turns the camera quickly but steadily; what's checked is a change in how fast
+// things move from one frame to the next (a jump), and the camera going further in a frame
+// than the runner it follows.
+function ride(race, cv, f, secs) {
+  const dt = 1 / FPS, worst = { yaw: 0, turn: 0, hor: 0, cam: 0, px: 0, at: {} };
+  cv.sc.follow = f; cv.cs = null; cv.lastF = null;
+  for (const r of race.runners) r.vl = r.l; // (on screen the lanes have been easing all along)
+  let prev = null, n = 0;
+  const t1 = race.t + secs;
+  while (race.t < t1 && !f.done) {
+    const s0 = f.s;
+    race.step(dt * SPEED);
+    easeLanes(race, dt);
+    cv.setCamera(dt);
+    cv.lens(W, Hv);
+    const hw = cv.hw(f.s), p = cv.proj(...cv.side(cv.at(f.s), clamp(f.vl - hw, -hw, hw)), cv.z(f.s));
+    const now = { yaw: cv.yaw, hor: cv.cyS - cv.F * Math.tan(cv.pitch), x: cv.cam.x, y: cv.cam.y, p, ds: Math.abs(f.s - s0) };
+    if (prev) {
+      now.v = { yaw: angDiff(now.yaw, prev.yaw), hor: now.hor - prev.hor, px: p && prev.p ? [p.x - prev.p.x, p.y - prev.p.y] : null };
+      // (the first few frames: the camera has just cut to this runner)
+      if (prev.v && ++n > 3) {
+        const m = {
+          yaw: Math.abs(now.v.yaw - prev.v.yaw), turn: Math.abs(now.v.yaw),
+          hor: Math.abs(now.v.hor - prev.v.hor),
+          cam: Math.hypot(now.x - prev.x, now.y - prev.y) - now.ds * 1.5,
+          px: now.v.px && prev.v.px ? Math.hypot(now.v.px[0] - prev.v.px[0], now.v.px[1] - prev.v.px[1]) : 0,
+        };
+        for (const k in m) if (m[k] > worst[k]) { worst[k] = m[k]; worst.at[k] = `at ${f.s.toFixed(0)} m`; }
+      }
+    }
+    prev = now;
+  }
+  return worst;
+}
+
+// for a frame at 30 a second, run at 2x: a change of 0.05 radians a frame in how fast the
+// camera turns, or turning more than a quarter of a radian in a frame; a change of 3 px a
+// frame in how fast the horizon moves; the camera a third of a metre past the runner; a
+// change of 25 px a frame in how fast the runner moves on screen
+const LIMIT = { yaw: 0.05, turn: 0.25, hor: 3, cam: 0.35, px: 25 };
+
+function check(course, divs, what) {
+  const bad = [];
+  for (const div of divs) {
+    // from the gun, following the runners at both ends and the middle of the line
+    const base = raceOn(course, div), byL = base.runners.map((r, i) => [r.l, i]).sort((a, b) => a[0] - b[0]);
+    for (const pick of [0, 0.5, 1]) {
+      const race = raceOn(course, div), f = race.runners[byL[Math.round(pick * (byL.length - 1))][1]];
+      const w = ride(race, viewOf(race), f, 40);
+      for (const k in LIMIT) if (w[k] > LIMIT[k]) bad.push(`${course.id} ${div} from the gun, runner ${pick} across: ${k} ${w[k].toFixed(3)} (${w.at[k]})`);
+    }
+    if (what !== 'start') {
+      // through the sharpest bends of the race and over its sharpest crest, then the finish,
+      // following the fourth runner in the pack
+      const race = raceOn(course, div), cv = viewOf(race), tr = race.track;
+      const K = [];
+      for (let s = 200; s < tr.D - 60; s += 2) K.push([Math.abs(cv.at(s).k), s]);
+      K.sort((a, b) => b[0] - a[0]);
+      const spots = [];
+      for (const [, s] of K) if (spots.length < 3 && spots.every(([x]) => Math.abs(x - s) > 150)) spots.push([s, 'the bend']);
+      let crest = 0, cs = 0;
+      for (let s = 200; s < tr.D - 100; s += 2) { const c = tr.elevAt(s) * 2 - tr.elevAt(s - 25) - tr.elevAt(s + 25); if (c > crest && spots.every(([x]) => Math.abs(x - s) > 60)) { crest = c; cs = s; } }
+      if (crest > 0.5) spots.push([cs, 'the crest']);
+      spots.push([tr.D - 50, 'the finish']);
+      spots.sort((a, b) => a[0] - b[0]);
+      for (const [s, what] of spots) {
+        const lead = race.order[0];
+        while (lead.s < s - 60 && !race.done) race.step(0.25);
+        if (race.done) break;
+        const f = race.order[Math.min(race.order.length - 1, 3)];
+        const w = ride(race, cv, f, 12);
+        for (const k in LIMIT) if (w[k] > LIMIT[k]) bad.push(`${course.id} ${div} through ${what} at ${s} m: ${k} ${w[k].toFixed(3)} (${w.at[k]})`);
+      }
+    }
+  }
+  return bad;
+}
+
+test('behind view: the camera runs smoothly from the gun round the sharpest bends, over the sharpest crest and to the finish, every cross country course', () => {
+  const bad = [];
+  for (const course of COURSES) bad.push(...check(course, ['hsB', 'colM']));
+  assert.deepEqual(bad, []);
+});
+
+test('behind view: the camera runs smoothly from the gun, every track', () => {
+  const bad = [];
+  for (const course of TRACKS) bad.push(...check(course, ['colM'], 'start'));
+  assert.deepEqual(bad, []);
+});
+
+test('behind view: no bend on a cross country course is tighter than the course is wide', () => {
+  for (const course of COURSES) for (const div of ['hsB', 'colM', 'proW']) {
+    const race = raceOn(course, div), P = chasePlan(race.plan);
+    for (let p = 0; p < P.lap; p++) {
+      const r = 1 / Math.max(1e-9, Math.abs(P.K[p]));
+      assert.ok(r > P.hwL[p] * 1.25, `${course.id} ${div}: a bend of ${r.toFixed(1)} m radius ${p} m into the lap, where the course is ${(P.hwL[p] * 2).toFixed(0)} m wide`);
+    }
+  }
+});

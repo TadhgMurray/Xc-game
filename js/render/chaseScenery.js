@@ -451,10 +451,10 @@ export class ChaseScenery {
     // the course
     const terr = a.terr, grassy = terr === 'grass';
     const wet = wxs ? Math.max(0, wxs.wet) + wxs.rain * 0.3 : 0;
-    const mud = clamp(a.mud + (grassy ? wet * 0.4 : 0), 0, 1.2);
+    const mud = clamp(a.mud + (grassy ? wet * 0.4 : 0), 0, 1.2), rut = clamp((a.rut ?? a.mud) + (grassy ? wet * 0.4 : 0), 0, 1.2);
     const pat = terr === 'mud' || (mud > 0.6 && terr !== 'paved') ? this.pat.mud : grassy ? this.pat.trample : terr === 'woods' || terr === 'dirt' ? this.pat.dirt : this.pat.grit;
     this.texQuad(x, pat, a, b, -a.hw, a.hw, edge, fade);
-    if (grassy && mud > 0.45) this.texQuad(x, this.pat.mud, a, b, -a.hw * 0.4, a.hw * 0.4, edge, fade * clamp((mud - 0.45) * 2, 0, 0.8));
+    if (grassy && rut > 0.45) this.texQuad(x, this.pat.mud, a, b, -a.hw * 0.4, a.hw * 0.4, edge, fade * clamp((rut - 0.45) * 2, 0, 0.8));
     if (near < 20) this.prints(x, a, b, terr, mud, fade);
     if (th.leaves && near < 22 && terr !== 'paved') this.leafScatter(x, a, b, terr === 'woods' ? 3 : 1, a.hw * 0.55, a.hw, fade);
     this.puddles(x, a, b, wet, (c) => c);
@@ -463,7 +463,7 @@ export class ChaseScenery {
   // the pixel style: flat ground with pixel marks on it (pixelGround.js), mud and puddles
   nearPixel(x, a, b, edge, o, fade, reach) {
     const wxs = this.wxs, terr = a.terr, wet = wxs ? Math.max(0, wxs.wet) + wxs.rain * 0.3 : 0;
-    const mud = clamp(a.mud + (terr === 'grass' ? wet * 0.4 : 0), 0, 1.2);
+    const mud = clamp((a.rut ?? a.mud) + (terr === 'grass' ? wet * 0.4 : 0), 0, 1.2); // the churned line
     if (terr === 'grass' && mud > 0.45) {
       x.beginPath();
       if (this.path(x, [edge(a, -a.hw * 0.4), edge(b, -a.hw * 0.4), edge(b, a.hw * 0.4), edge(a, a.hw * 0.4)])) { x.globalAlpha = fade * clamp((mud - 0.45) * 2, 0, 0.8); x.fillStyle = mix(this.th.dirt, '#3e2b1d', 0.55); x.fill(); x.globalAlpha = 1; }
@@ -510,15 +510,17 @@ export class ChaseScenery {
     const cv = this.cv, th = this.th, near = a.s - cv.cs, wxs = this.wxs, tr = this.sc.track;
     const terr = a.terr, grassy = terr === 'grass';
     const wet = wxs ? Math.max(0, wxs.wet) + wxs.rain * 0.3 : 0;
-    const mud = clamp(a.mud + (grassy ? wet * 0.4 : 0), 0, 1.2);
+    const mud = clamp((a.rut ?? a.mud) + (grassy ? wet * 0.4 : 0), 0, 1.2);
     // the racing line: on grass trampled paler, worn to earth on bends and climbs, and churned
-    // to mud when it's wet. It hugs the inside of bends.
+    // to mud when it's wet. It hugs the inside of bends, and where the field has cut a line
+    // into soft ground (mud lines) it follows that.
     if ((grassy || terr === 'woods' || terr === 'dirt')) {
       const band = (q) => {
         const k = q.a.k, bend = clamp(Math.abs(k) * 22, 0, 1), climb = clamp(Math.abs(q.g) * 9, 0, 1);
         const I = clamp(0.3 + 0.35 * bend + 0.3 * climb + 0.6 * mud, 0, 1);
         const w = clamp(q.hw * 0.3 + 0.5, 0.7, 3.4) * (0.8 + 0.4 * I);
-        const c = clamp(-Math.sign(k) * Math.min(Math.abs(k) * q.hw * 10, 0.42) * q.hw + (noise1(q.s / 31, 503) - 0.5) * q.hw * 0.35, -q.hw + w, q.hw - w);
+        let c = clamp(-Math.sign(k) * Math.min(Math.abs(k) * q.hw * 10, 0.42) * q.hw + (noise1(q.s / 31, 503) - 0.5) * q.hw * 0.35, -q.hw + w, q.hw - w);
+        if (q.lo != null && q.hw > w) c = c + (clamp(q.lo, -q.hw + w, q.hw - w) - c) * clamp(q.ck * 2.5, 0, 1);
         return { I, w, c };
       };
       const A = band(a), B = band(b);

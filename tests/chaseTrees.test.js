@@ -12,6 +12,7 @@ const { COURSES, raceDistance } = await import('../js/data/courses.js');
 const { Race } = await import('../js/sim/race.js');
 const { makeField, scoringFor } = await import('../js/game/fields.js');
 const { ChaseView } = await import('../js/render/chase.js');
+const { chasePlan } = await import('../js/render/chasePlan.js');
 
 // the behind view's geometry for a race on `course`, without a canvas
 function viewFor(course) {
@@ -19,7 +20,7 @@ function viewFor(course) {
   const race = new Race({ course, divKey: 'colM', distance: raceDistance(course, 'colM'), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: 3 });
   const r = race.runners[0], cv = Object.create(ChaseView.prototype);
   cv.sc = { race, track: race.track, course, theme: course.theme, treeKinds: [course.theme.trees], follow: r, timeScale: 1 };
-  Object.assign(cv, race.plan, { geom: null, indoor: false });
+  Object.assign(cv, chasePlan(race.plan), { geom: null, indoor: false }); // as ChaseView.build lays it out
   cv.plant();
   return { cv, race, r };
 }

@@ -465,9 +465,11 @@ export function netHooks(race, session, { host, onLeave, onLobby = null }) {
       race.t = Math.max(race.t, playT);
       const S = race.steeple;
       for (const x of race.runners) {
-        const k = x.idx * PER, src = b && u > 0.5 ? b : a;
+        const k = x.idx * PER, src = b && u > 0.5 ? b : a, s0 = x.s;
         x.s = b ? lerp(a.r[k], b.r[k], u) : a.r[k] + a.r[k + 2] * ex;
         x.l = b ? lerp(a.r[k + 1], b.r[k + 1], u) : a.r[k + 1];
+        // the ground churns under the runners here too, so the mud drawn and the calls on it match the host's
+        if (x.s > s0 && x.s - s0 < 60) race.track.churn(s0, x.s, x.l - race.track.widthAt(x.s) / 2);
         x.v = b ? lerp(a.r[k + 2], b.r[k + 2], u) : a.r[k + 2];
         x.w = src.r[k + 3] * x.ph.dprime;
         const f = readFlags(src.r[k + 4]);
@@ -479,7 +481,7 @@ export function netHooks(race, session, { host, onLeave, onLobby = null }) {
         const F = fin.get(x.idx);
         if (F && !x.done && race.t >= F.time - 0.05) { x.done = true; x.time = F.time; x.place = F.place; race.finishers.push(x); race.finishers.sort((p, q) => p.place - q.place); }
       }
-      if (me) me.vEq = me.v * race.track.cost(Math.max(0, me.s), me.ph) * (me.draft ? race.track.draftK[race.track.idx(Math.max(0, me.s))] : 1);
+      if (me) me.vEq = me.v * race.track.cost(Math.max(0, me.s), me.ph, me.l - race.track.widthAt(Math.max(0, me.s)) / 2) * (me.draft ? race.track.draftK[race.track.idx(Math.max(0, me.s))] : 1);
       // the bookkeeping the race does as it runs: order, places, splits, time gaps
       const o = race.order;
       for (let i = 1; i < o.length; i++) { const x = o[i]; let j = i - 1; while (j >= 0 && o[j].s < x.s) { o[j + 1] = o[j]; j--; } o[j + 1] = x; }
