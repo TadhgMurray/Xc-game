@@ -268,7 +268,8 @@ export class ChaseView {
       const a = this.at(s), z = this.z(s), hw = this.hw(s);
       const i = tr.idx(clamp(s, 0, D));
       const c = this.proj(a.x, a.y, z);
-      S.push({ s, a, z, hw, terr: s > D ? 'grass' : tr.terr[i], mud: tr.mudAt(i), g: tr.grade[i], c });
+      const go = tr.goingAt?.(i), mud = go ? go.firm : tr.mudAt(i); // mud lines: firmer beside the churned line
+      S.push({ s, a, z, hw, terr: s > D ? 'grass' : tr.terr[i], mud, rut: go ? go.rut : mud, lo: go?.o ?? null, ck: go?.k || 0, g: tr.grade[i], c });
       const ds = s - cs;
       let step = ds < 18 ? 1.5 : ds < 60 ? 3 : ds < 160 ? 6 : 10;
       // where a bank rises or falls, sample closely enough that the surface curves smoothly

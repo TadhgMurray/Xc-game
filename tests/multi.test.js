@@ -36,8 +36,12 @@ function scripted(cid, div, seed) {
 }
 
 test('a one-person race runs exactly as it did before multiplayer', () => {
-  assert.deepEqual(scripted('vcp', 'hsB', 11), { sum: 61271.473, pt: 922.492, pp: 62 });
-  assert.deepEqual(scripted('lavern', 'colW', 12), { sum: 90855.618, pt: 1331.683, pp: 58 });
+  // (muddy courses: as raced once the ground churned across its width as well as along it)
+  assert.deepEqual(scripted('vcp', 'hsB', 11), { sum: 61076.499, pt: 925.183, pp: 62 });
+  assert.deepEqual(scripted('lavern', 'colW', 12), { sum: 90762.34, pt: 1319.713, pp: 51 });
+  // dry courses: as recorded before mud lines, which leave them alone
+  assert.deepEqual(scripted('mtsac', 'hsG', 13), { sum: 83832.79, pt: 1191.893, pp: 32 });
+  assert.deepEqual(scripted('balboa', 'colM', 14), { sum: 107580.135, pt: 1540.306, pp: 38 });
 });
 
 const SETUP = { kind: 'xc', place: 'vcp', div: 'hsB', ev: 0, field: 'inv', weather: 'live', seed: 4242 };
