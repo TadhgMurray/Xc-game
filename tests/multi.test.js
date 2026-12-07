@@ -253,20 +253,20 @@ test('the first press of Ease is a small step down from the pace being run', asy
   assert.equal(me.ctrl.auto, false);
 });
 
-test('twelve people fit in an online race; the thirteenth is told it is full', () => {
+test('a full online room (64 people) races; one more is told it is full', () => {
   let now = 1000;
   const room = memRoom(), base = { kits: KIT_KEYS, ok: CHECKS, now: () => now, manual: true, code: 'BIGR' };
   const H = new HostSession(room(), { ...base, pid: 'host1', me: { name: 'Host', kit: 'red' }, setup: SETUP });
-  const G = Array.from({ length: 12 }, (_, i) => new GuestSession(room(), { ...base, pid: 'g' + i, me: { name: 'Guest ' + i, kit: KIT_KEYS[i % KIT_KEYS.length] } }));
-  assert.equal(P.MAX_ONLINE, 12);
-  assert.equal(H.list().length, 12);
-  let full = false; G[11].on('full', () => (full = true));
+  const G = Array.from({ length: P.MAX_ONLINE }, (_, i) => new GuestSession(room(), { ...base, pid: 'g' + i, me: { name: 'Guest ' + i, kit: KIT_KEYS[i % KIT_KEYS.length] } }));
+  assert.equal(P.MAX_ONLINE, 64);
+  assert.equal(H.list().length, 64);
+  let full = false; G.at(-1).on('full', () => (full = true));
   H.tick(); now += 5000; for (const g of G) g.tick();
   assert.ok(full);
-  G.slice(0, 11).forEach((g) => g.setMe({ ready: true }));
+  G.slice(0, -1).forEach((g) => g.setMe({ ready: true }));
   const info = H.start(9);
   const race = buildMpRace(info.setup, info.players);
-  assert.equal(race.runners.filter((r) => r.isPlayer).length, 12);
+  assert.equal(race.runners.filter((r) => r.isPlayer).length, 64);
   let k = 0; while (!race.done && k++ < 40000) race.step(0.25);
   assert.ok(race.done);
 });

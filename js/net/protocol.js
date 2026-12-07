@@ -52,7 +52,7 @@ export function cleanSetup(s, ok) {
 }
 
 // --- the lobby, as the host broadcasts it ---------------------------------------------
-export const MAX_ONLINE = 12;
+export const MAX_ONLINE = 64;
 export function cleanLobby(m, kits, ok) {
   if (!m || typeof m !== 'object' || m.v !== PROTO) return null;
   const ph = oneOf(m.ph, ['lobby', 'race', 'done'], null);
