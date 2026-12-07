@@ -89,6 +89,7 @@ const attract = {
         for (let i = 0; i < n; i++) this.race.step(simDt / n);
         this.scene.timeScale = 1.5;
         this.scene.frame(dt);
+        this.fadeOut(dt);
         this.age += dt;
         if (this.age > 24 || this.race.done) this.next();
         const L = this.scene.follow;
@@ -103,7 +104,25 @@ const attract = {
     this.onResize = () => this.scene && this.scene.resize();
     window.addEventListener('resize', this.onResize);
   },
+  // a change of course is a cross-fade: the last picture of the old race is held over the
+  // new one and fades out over about a second, instead of a hard cut to a new sky
+  hold() {
+    const cv = this.scene?.cv;
+    if (!this.race || !cv?.width) return;
+    const c = (this.snap ||= document.createElement('canvas'));
+    c.width = cv.width; c.height = cv.height;
+    c.getContext('2d').drawImage(cv, 0, 0);
+    this.fade = 1;
+  },
+  fadeOut(dt) {
+    if (!(this.fade > 0)) return;
+    const cv = this.scene.cv, x = cv.getContext('2d');
+    x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = this.fade * this.fade * (3 - 2 * this.fade);
+    x.drawImage(this.snap, 0, 0, cv.width, cv.height); x.restore();
+    this.fade -= dt / 1.2;
+  },
   next() {
+    this.hold();
     const rng = new RNG();
     const course = COURSES[this.idx++ % COURSES.length];
     const divKey = rng.pick(['proM', 'proW', 'colM', 'colW', 'hsB', 'hsG']);
@@ -120,6 +139,7 @@ const attract = {
     const pack = race.order.slice(0, 12);
     this.scene.follow = pack[Math.min(pack.length - 1, rng.int(0, 4))];
     this.scene.zoomTarget = this.scene.zoom = 1;
+    this.scene.snapCamera();
   },
   stop() {
     cancelAnimationFrame(this.raf); this.raf = 0;

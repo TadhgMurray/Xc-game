@@ -861,10 +861,17 @@ export function chaseInfield(view, ctx, fog, horizon) {
       const p = view.proj(...W2(I, al, ac), z); if (!p || p.k < 0.4) continue;
       const q = [[3, 0], [-3, 0], [0, 3], [0, -3]].map(([da, dc]) => view.proj(...W2(I, al + da, ac + dc), z));
       if (q.some((v) => !v)) continue;
+      // a pool drawn as an ellipse through four points only works while it is small against its
+      // distance: one right by the camera came out as a pale wash over the whole picture for a
+      // frame. Near ones fade out instead (they are beside the camera, at the edge of view).
+      const fade = clamp((Math.min(...q.map((v) => v.d)) - 6) / 8, 0, 1);
+      if (!fade) continue;
       const xs = q.map((v) => v.x), ys = q.map((v) => v.y), rx = (Math.max(...xs) - Math.min(...xs)) / 2, ry = (Math.max(...ys) - Math.min(...ys)) / 2;
       if (rx < 3 || p.x + rx < 0 || p.x - rx > sc.W) continue;
+      ctx.globalAlpha = fade;
       ctx.drawImage(poolSprite(), p.x - rx, p.y - ry, 2 * rx, 2 * ry);
     }
+    ctx.globalAlpha = 1;
     ctx.imageSmoothingEnabled = true;
   }
   // the steeplechase water jump inside the second bend, when this race doesn't use it: the

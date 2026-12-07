@@ -15,6 +15,7 @@ import { drawRunnerBack, drawSpectatorFront, kitFor, fallAmount } from './runner
 import { ovalOf, bankLift, bankAmount } from '../data/oval.js';
 import { chaseGround, chaseItems, chaseBarrier, standPush, runnerShift, jumpPose, hurdleAmount } from './steeple.js';
 import { ChaseScenery } from './chaseScenery.js';
+import { sunGlow, easeTo } from './skyEase.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems, drawInfieldItem, hallBanners, lampGlow } from './trackScenery.js';
 
 const TAU = Math.PI * 2;
@@ -294,12 +295,16 @@ export class ChaseView {
       sky.addColorStop(0, th.sky[0]); sky.addColorStop(1, th.sky[1]);
       ctx.fillStyle = sky; ctx.fillRect(0, 0, W, Math.max(0, horizon + 2));
     }
-    const hfov = Math.atan(W / 2 / this.F);
+    // the sun's glow: it fades as the sky darkens (eased on screen, so it never blinks out),
+    // and is drawn whenever any of it reaches the picture, so it slides in from the edge as
+    // the camera turns rather than appearing whole
     const sunAz = th.sun[0] * TAU, dA = angDiff(sunAz, this.yaw);
-    if (Math.abs(dA) < hfov * 1.4 && (wxs ? wxs.fog < 0.4 && wxs.dark < 0.25 : sc.course.weather !== 'fog')) {
-      const sx = this.cx - Math.tan(clamp(dA, -1.2, 1.2)) * this.F, sy = horizon - (0.75 - th.sun[1]) * Hv * 0.5;
-      const g = ctx.createRadialGradient(sx, sy, 2, sx, sy, Hv * 0.45);
-      g.addColorStop(0, 'rgba(255,250,230,0.75)'); g.addColorStop(0.15, 'rgba(255,246,220,0.25)'); g.addColorStop(1, 'rgba(255,246,220,0)');
+    const glow = (this.glowE = easeTo(this.glowE, sunGlow(wxs, sc.course.weather), dt));
+    const sx = this.cx - Math.tan(clamp(dA, -1.2, 1.2)) * this.F, sR = Hv * 0.45;
+    if (glow > 0.01 && Math.abs(dA) < 1.2 && sx > -sR && sx < W + sR) {
+      const sy = horizon - (0.75 - th.sun[1]) * Hv * 0.5;
+      const g = ctx.createRadialGradient(sx, sy, 2, sx, sy, sR);
+      g.addColorStop(0, rgba('#fffae6', 0.75 * glow)); g.addColorStop(0.15, rgba('#fff6dc', 0.25 * glow)); g.addColorStop(1, 'rgba(255,246,220,0)');
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, horizon + 4);
     }
     const tile = (img, par, bottom, drift = 0) => {
