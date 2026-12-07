@@ -12,6 +12,8 @@ const { raceReport } = await import('../js/ui/results.js');
 
 // Phrases that sound like filler or a brochure, not a coach or an announcer.
 const STOCK = /\bthe engine\b|\bbuild(s)? the engine\b|comes down to|toes? the line|whether you have anything left|sits and kicks|a second clear|tells the story|\bjourney\b|\bunlock|\belevate|seamless|crucial|leverage|\bdive in\b|at the end of the day|\bit's not just\b|if you can hang on|, which |for strength on the climbs/i;
+// Marketing verbs and slogans (from "LLM UI smells"): say what the thing does instead.
+const SELL = /\bsupercharg|\bunleash|\bempower|\bstreamlin|\beffortless|\bnext[- ]level|\bgame[- ]?changer|\brevolutioni[sz]|\bcutting[- ]edge|\bbest[- ]in[- ]class|\bskyrocket|\blevel up\b|like never before|\breimagin|\bharness(es|ing)? the\b|\bimmersive\b|\bthe ultimate\b|\btake your \w+ to\b/i;
 const LABELS = /\b(Your goal|The ground|Conditions)\b/; // labels where a plain word, or nothing, does
 
 // Every quoted string and template literal in a source file (comments skipped), roughly.
@@ -45,8 +47,60 @@ test('words: no stock phrases, exclamation marks or em-dashes in player-facing s
       for (const s of strings(src)) {
         const t = s.replace(/<[^>]+>/g, ' ');
         if (!/[a-z]{3,} [a-z]{3,}/i.test(t)) continue; // ids, classes, selectors
-        if (STOCK.test(t) || LABELS.test(t) || /[a-z]!(\s|$)/i.test(t) || /[a-z.,] — [a-z]/i.test(t)) bad.push(`${dir}/${f}: ${t.trim().slice(0, 90)}`);
+        if (STOCK.test(t) || SELL.test(t) || LABELS.test(t) || /[a-z]!(\s|$)/i.test(t) || /[a-z.,] — [a-z]/i.test(t)) bad.push(`${dir}/${f}: ${t.trim().slice(0, 90)}`);
       }
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+// Hint text under or beside a button that only says the button again ("Save" / "Save your
+// changes"): a hint has to add something. Buttons and hints are paired within one template string.
+const STOP = new Set('a an the your you to of and or for this that it its on in with now here'.split(' '));
+const content = (s) => s.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter((w) => w && !STOP.has(w));
+export function echoes(label, hint) {
+  const L = new Set(content(label)), H = content(hint);
+  if (!L.size || !H.length) return false;
+  const extra = H.filter((w) => !L.has(w) && !L.has(w.replace(/s$/, ''))).length;
+  return extra < H.length && extra <= 1; // it shares the button's words and adds at most one
+}
+function hintPairs(src) {
+  const out = [];
+  for (const s of strings(src)) {
+    const labels = [...s.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)].map((m) => m[1].replace(/<span class="sub">[\s\S]*?<\/span>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/#/g, ' ').trim()).filter((x) => /[a-z]{3}/i.test(x));
+    const hints = [...s.matchAll(/<(p|small|span|div)\b[^>]*class="[^"]*\b(muted|sub|hint|tp-why|mp-small)\b[^"]*"[^>]*>([^<]*)</g)].map((m) => m[3].trim()).filter((x) => /[a-z]{3}/i.test(x) && !x.includes('#'));
+    for (const l of labels) for (const h of hints) if (echoes(l, h)) out.push([l, h]);
+  }
+  return out;
+}
+
+test('words: no hint text that only repeats its button', () => {
+  assert.ok(echoes('Save', 'Save your changes'));
+  assert.ok(echoes('Sign in', 'Sign in now'));
+  assert.ok(!echoes('Quick join', 'Quick join puts you in the fullest open race, or starts one others can find.'));
+  assert.ok(!echoes('Race friends', 'One screen or online'));
+  assert.ok(!echoes('Add a player', 'Checking…'));
+  const bad = [];
+  for (const dir of ['ui']) {
+    for (const f of readdirSync(new URL(`../js/${dir}/`, import.meta.url))) {
+      if (!f.endsWith('.js')) continue;
+      for (const [l, h] of hintPairs(readFileSync(new URL(`../js/${dir}/${f}`, import.meta.url), 'utf8'))) bad.push(`${dir}/${f}: "${l}" / "${h}"`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+// Words about how the game is built (the backend, servers, databases, the AI that works on it)
+// stay out of what the player reads: say it in the player's terms.
+const LEAK = /\bclaude\b|claude\.ai|\bdatabase\b|\bbackend\b|\baccount server\b|\bthe server\b|\blocalStorage\b|\brelay server\b/i;
+const LEAK_PENDING = new Set(['teamCareer.js']); // its "kept where everyone's phones can reach it" line is being reworded in that file's own change
+test('words: no talk of servers, databases or Claude in what the player reads', () => {
+  const bad = [];
+  for (const f of readdirSync(new URL('../js/ui/', import.meta.url))) {
+    if (!f.endsWith('.js') || LEAK_PENDING.has(f)) continue;
+    for (const s of strings(readFileSync(new URL(`../js/ui/${f}`, import.meta.url), 'utf8'))) {
+      const t = s.replace(/<[^>]+>/g, ' ');
+      if (/[a-z]{3,} [a-z]{3,}/i.test(t) && LEAK.test(t)) bad.push(`ui/${f}: ${t.trim().slice(0, 90)}`);
     }
   }
   assert.deepEqual(bad, []);

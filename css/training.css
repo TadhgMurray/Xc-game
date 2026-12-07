@@ -5,7 +5,7 @@
 .ph-base { --ph: #3a4466; } .ph-build { --ph: var(--sel); } .ph-sharpen { --ph: #e0ad00; } .ph-taper { --ph: var(--flag); } .ph-hold { --ph: var(--ink); }
 
 /* ---------- season plan ---------- */
-.splan { border: 1px solid var(--line); padding: 10px 12px; margin: 0 0 14px; background: var(--chalk); }
+.splan { border: 0; border-top: 2px dashed var(--line); padding: 12px 0 0; margin: 0 0 14px; }
 .splan-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; }
 .splan-h .label { display: inline; margin: 0 8px 0 0; }
 .splan-h b { font: 400 26px/1 var(--lcd); }
@@ -63,7 +63,7 @@ button.wd:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
 .dopts .plan { min-height: 0; padding: 8px 10px; }
 .dopts .plan b { font-size: 17px; }
 .dopts .plan small { font: 500 13px var(--text); }
-.decide.warm { border-color: var(--line); background: var(--chalk); }
+.decide.warm { border-top: 2px dashed var(--line); background: none; padding: 10px 0 0; }
 
 /* ---------- workouts ---------- */
 .wo { border-left: 4px solid var(--line); padding: 2px 0 2px 10px; margin: 0 0 12px; }

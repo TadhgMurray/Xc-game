@@ -50,7 +50,7 @@
 .kc-meet p { margin: 0; font-size: 15px; }
 .kc-events { margin: 0 0 14px; }
 .kc-events .chip { min-height: 36px; padding: 4px 12px; font-size: 14px; }
-.kc-form { font-size: 15px; margin: 0 0 14px; padding: 8px 12px; border-left: 4px solid var(--mute); background: var(--chalk); }
+.kc-form { font-size: 15px; margin: 0 0 14px; padding: 4px 0 4px 12px; border-left: 4px solid var(--mute); }
 .kc-form.good { border-left-color: var(--good); }
 .kc-form.bad { border-left-color: var(--flag); }
 .kc-run { display: grid; gap: 10px; }

@@ -215,7 +215,6 @@ export function hub(app, c, flash, mp = null) {
         ${flash ? `<div class="panel" id="flash" style="border-color:var(--ink);scroll-margin-top:12px"><h3>${esc(flash.title)}</h3><div class="log">${flash.lines.map((l) => `<p class="${l.k || ''}">${esc(l.t)}</p>`).join('')}</div></div>` : ''}
         <div class="week-card">
           ${TUT.link('career')}
-          <div class="when">Week ${e.week}${raceWeek ? ', race week' : ''}</div>
           ${trk && raceWeek ? trackMeetHead(c, meet, ten, going)
       : raceWeek ? `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)}, ${meet.nTeams} teams, ${fcText(K.meetForecastFor(c, meet), course)}${meet.champ ? ', <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? `, <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''}</p>${fcMore(K.meetForecastFor(c, meet), course)}`
       : skipped ? `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0" class="muted">Not qualified. Training week.</p>`
@@ -267,8 +266,8 @@ export function hub(app, c, flash, mp = null) {
         ${rivalsPanel(c)}
         ${bestsPanel(c)}
         ${trackRecordsPanel(c)}
-        <div class="panel"><h3>Course records</h3>${prs.length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>Course</th><th class="r">Dist</th><th class="r">Best</th></tr></thead><tbody>${prs.map((p) => `<tr><td>${esc(p.c.name)}</td><td class="r">${(p.d / 1000).toFixed(p.d % 1000 ? 2 : 0)}K</td><td class="r"><b>${fmtTime(p.time)}</b></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No races yet.</p>'}</div>
-        <div class="panel"><h3>Trophy case</h3>${c.trophies.length ? `<div class="chips">${c.trophies.map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place >= 3 ? 'b' : ''}"><i></i>${esc(t.label)}, S${t.s}</span>`).join('')}</div>` : '<p class="muted">Nothing yet.</p>'}</div>
+        ${prs.length ? `<div class="panel"><h3>Course records</h3><div class="tbl-wrap"><table class="res"><thead><tr><th>Course</th><th class="r">Dist</th><th class="r">Best</th></tr></thead><tbody>${prs.map((p) => `<tr><td>${esc(p.c.name)}</td><td class="r">${(p.d / 1000).toFixed(p.d % 1000 ? 2 : 0)}K</td><td class="r"><b>${fmtTime(p.time)}</b></td></tr>`).join('')}</tbody></table></div></div>` : ''}
+        ${c.trophies.length ? `<div class="panel"><h3>Trophy case</h3><div class="chips">${c.trophies.map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place >= 3 ? 'b' : ''}"><i></i>${esc(t.label)}, S${t.s}</span>`).join('')}</div></div>` : ''}
         ${honoursPanel(c)}
         ${c.mp && c.tier !== 'pro' ? '' : `<div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button></div>`}
       </div>
@@ -408,7 +407,7 @@ function formGuide(c, e, raceWeek) {
 // fitness and fatigue over the last weeks, with race days marked
 function formChart(c) {
   const h = c.formHist || [];
-  if (h.length < 2) return `<div class="panel"><h3>Form</h3><p class="muted">The chart starts after a couple of weeks.</p></div>`;
+  if (h.length < 2) return ''; // no chart until there are two weeks to draw
   const W = 320, H = 96, n = h.length, x = (i) => 6 + (i * (W - 12)) / (n - 1), y = (v) => H - 8 - clamp(v, 0, 1) * (H - 16);
   const line = (k, max) => h.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[k] / max).toFixed(1)}`).join('');
   const races = h.map((p, i) => ({ i, r: c.history.find((q) => q.s === p.s && q.week === p.w && !!q.track === !!p.t && q.place) })).filter((q) => q.r);
@@ -587,7 +586,7 @@ function bodyPanel(c) {
   const sites = Object.keys(SITES).filter((s) => b.load[s] >= 1).sort((x, y) => b.load[y] - b.load[x]);
   const m = K.bodyMods(c), prog = K.program(c);
   const inj = a.injury > 0 ? b.inj : null;
-  const lvlTag = inj ? '<span class="tag red">Injured</span>' : sites.some((s) => b.load[s] >= 3) ? '<span class="tag red">Niggle</span>' : sites.some((s) => b.load[s] >= 2) ? '<span class="tag">Sore</span>' : '<span class="tag green">Healthy</span>';
+  const lvlTag = inj ? '<span class="tag red">Injured</span>' : sites.some((s) => b.load[s] >= 3) ? '<span class="tag red">Niggle</span>' : sites.some((s) => b.load[s] >= 2) ? '<span class="tag">Sore</span>' : '';
   const rows = sites.map((s) => {
     const L = niggleLevel(b.load[s]), why = topCauses(a, s, 2).map((k) => CAUSES[k]);
     return `<div class="niggle-row" style="padding:7px 0;border-bottom:1px solid var(--line)"><div style="display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr) auto;gap:10px;align-items:center"><b style="font-size:15px">${esc(cap(siteName(a, s)))}</b><span class="meter"><span class="bar ${L >= 3 ? 'warn' : ''}" style="display:block"><i style="width:${clamp(b.load[s] / 5, 0, 1) * 100}%"></i></span></span><b class="num" style="font:700 17px var(--cond);white-space:nowrap">${L} of 5</b></div><small class="muted" style="display:block;font-size:13px;margin-top:2px">${esc(cap(NIGGLE_WORD[L]))}${why.length ? `, from ${esc(why.join(' and '))}` : ''}${s === b.modeSite && b.mode !== 'train' ? `, ${b.mode === 'rest' ? 'resting it' : 'cross-training'}` : s === b.modeSite ? ', training through it' : ''}</small></div>`;
