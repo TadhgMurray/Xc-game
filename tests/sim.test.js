@@ -182,6 +182,7 @@ await import('./league.test.js');
 await import('./claudeDb.test.js');
 // team careers: the team's clock, meets recorded the same by everyone, catching up, where teams are kept
 await import('./teamCareer.test.js');
+await import('./teamTrack.test.js');
 // bug fixes: controls that do what the console says, online guests' first press, rival hosts,
 // simming the rest of a race, careers and saves
 await import('./fixes.test.js');

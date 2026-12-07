@@ -15,7 +15,9 @@ import * as K from '../game/career.js';
 import * as TC from '../game/teamCareer.js';
 import * as P from '../game/profiles.js';
 import { KIT_KEYS, tagColor, kitOf } from '../game/multi.js';
-import { recordRace } from '../game/records.js';
+import { recordRace, setBookCareer } from '../game/records.js';
+import { eventName } from '../game/track.js';
+import { relayShort, isRelayKey } from '../game/careerRelay.js';
 import { backend, whoAmI, names } from '../net/account.js';
 import * as TS from '../net/teamStore.js';
 import { pickTransport } from '../net/transport.js';
@@ -33,7 +35,25 @@ const LEVEL = { hs: 'High school', college: 'College', pro: 'Pro' };
 const nameCache = {};
 const shown = new Set(); // meets shown on this device (their records are already kept)
 const busy = new WeakMap(); // a sync in progress, per team
-let view = { kind: null, code: null }, poll = null, room = null;
+let view = { kind: null, code: null }, poll = null, room = null, netKind = null;
+// a team race's sessions: any place the team races (a track meet's venue too)
+const OK = { ...CHECKS, course: (p) => CHECKS.course(p) || CHECKS.track(p) };
+const evName = (ev) => (ev == null ? '' : isRelayKey(ev) ? relayShort(ev) : eventName(ev));
+const needKey = (need) => TC.sheetKey(need.g, need.div, need.ev);
+const needTitle = (need) => (need.ev != null ? `${need.meet.name}, ${evName(need.ev)}` : need.meet.name);
+const roomOf = (T, need) => ('TR' + T.code + need.g + need.div + (need.ev ?? '')).replace(/[^A-Za-z0-9_-]/g, '');
+// A meet recorded from the team's sheets: into this phone's records book and the runner's profile
+// stats, whoever ran it (the same race on every member's phone, counted once).
+function keepRace(T, key, race) {
+  if (!race || shown.has(key)) return;
+  race._uid = ('tc' + T.code + key).replace(/[^A-Za-z0-9]/g, '');
+  try { recordRace(race, { mode: 'career', myTeam: race.teamMeet?.teamId, career: T.c }); } catch (e) { console.warn('records', e); }
+  for (const r of race.runners) {
+    if (r.ath.id === 'me') { r.isPlayer = true; r.prof = profOf(T.c); }
+    else if (r.isPlayer) { const u = r.ath.tm; if (u && netKind) r.prof = friendProf(netKind, u); else r.isPlayer = false; }
+  }
+  try { if (P.noteRace(race, { mode: 'career' }).length) import('./profile.js').then((m) => m.autoSync()); } catch (e) { console.warn('profiles', e); }
+}
 
 // --- talking to the backend ---------------------------------------------------------------------------
 async function sync(T) {
@@ -75,7 +95,7 @@ async function watchRoom(T, patch = {}) {
     const ch = await tr.open('T' + T.code);
     if (room !== r) { ch.leave(); return; }
     ch.onPeers((list) => {
-      r.peers = list.filter((p) => p && p.pid !== me.pid && TC.okUid(p.uid) && p.uid !== T.uid && T.rows[p.uid]).map((p) => ({ uid: p.uid, n: String(p.n || '').slice(0, 40), g: p.g | 0, div: typeof p.div === 'string' ? p.div : '', host: typeof p.host === 'string' && /^[A-Za-z0-9]{4,40}$/.test(p.host) ? p.host : null }));
+      r.peers = list.filter((p) => p && p.pid !== me.pid && TC.okUid(p.uid) && p.uid !== T.uid && T.rows[p.uid]).map((p) => ({ uid: p.uid, n: String(p.n || '').slice(0, 40), g: p.g | 0, div: typeof p.div === 'string' ? p.div : '', ev: Number.isInteger(p.ev) && p.ev > 0 && p.ev < 50000 ? p.ev : null, host: typeof p.host === 'string' && /^[A-Za-z0-9]{4,40}$/.test(p.host) ? p.host : null }));
       r.onChange?.();
     });
     ch.presence(me);
@@ -177,7 +197,7 @@ function ruleText(def, creator = 'the creator') {
 }
 
 function newTeam(app) {
-  const st = { name: '', region: 'Northeast', school: 0, rule: 'daily', hour: 20, r: runnerState() };
+  const st = { name: '', region: 'Northeast', school: 0, rule: 'daily', hour: 20, seasons: 'track', r: runnerState() };
   const render = () => {
     const pg = page(app, 'New team', `
       <div class="mpc-new">
@@ -188,9 +208,11 @@ function newTeam(app) {
           <div><span class="label">The week moves on</span><div class="seg" data-k="rule"><button data-v="daily" class="${st.rule === 'daily' ? 'on' : ''}">At a set time</button><button data-v="manual" class="${st.rule === 'manual' ? 'on' : ''}">When I say go</button></div>
             ${st.rule === 'daily' ? `<label class="label" for="tc-hour" style="margin-top:8px">Each day at</label><select id="tc-hour">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === st.hour ? 'selected' : ''}>${esc(new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric' }))}</option>`).join('')}</select>` : ''}
             <p class="muted mpc-small">${st.rule === 'daily' ? 'Or sooner, when everyone has set their week. Anyone who hasn\'t gets the coach\'s plan.' : 'Or sooner, when everyone has set their week. You can move it on from the team page.'}</p></div>
+          <div><span class="label">Seasons</span><div class="seg" data-k="seasons"><button data-v="track" class="${st.seasons === 'track' ? 'on' : ''}">Cross country and track</button><button data-v="xc" class="${st.seasons === 'xc' ? 'on' : ''}">Cross country only</button></div>
+            <p class="muted mpc-small">${st.seasons === 'track' ? 'Each season has cross country, then indoor track where your school has it, then outdoor track. Everyone picks their own events.' : 'Cross country seasons only. You can add track later, from the next season.'}</p></div>
         </div>
         <div class="mpc-row"><div class="mpc-who"><b>You</b><span>Your runner</span></div>${runnerForm(st.r)}</div>
-        <p class="muted mpc-small">High school first, then college and the pros together. Cross country seasons only. Friends join with the team's code or a link.</p>
+        <p class="muted mpc-small">High school first, then college and the pros together. Friends join with the team's code or a link.</p>
         <div class="q-go"><button class="btn go" id="tc-go">Make the team</button><span class="muted" id="tc-err"></span></div>
       </div>`, { back: () => teamEntry(app), tag: 'New team' });
     pg.onchange = (e) => { read(); if (e.target.id === 'tc-school' || e.target.id === 'tc-hour') render(); };
@@ -223,7 +245,7 @@ async function makeTeam(app, st) {
   if (TC.loadTeams().list.length >= TC.MAX_TEAMS) throw new Error('That is enough teams on this device.');
   const code = await TS.newTeamCode(TC.makeTeamCode);
   const d = new Date(); d.setHours(st.hour, 0, 0, 0);
-  const def = TC.newTeamDef({ code, name: st.name.trim() || `${HS_TEAMS[st.region][st.school][0]} friends`, region: st.region, school: st.school, rule: st.rule === 'daily' ? { kind: 'daily', at: d.getUTCHours() * 60 + d.getUTCMinutes() } : { kind: 'manual' } });
+  const def = TC.newTeamDef({ code, name: st.name.trim() || `${HS_TEAMS[st.region][st.school][0]} friends`, region: st.region, school: st.school, track: st.seasons === 'track', rule: st.rule === 'daily' ? { kind: 'daily', at: d.getUTCHours() * 60 + d.getUTCMinutes() } : { kind: 'manual' } });
   const c = TC.startCareer(def, runnerOpts(st.r, 0), { uid: me.uid, g: 0 });
   const T = { code, uid: me.uid, owner: me.uid, def, c, row: null, rows: {}, at: 0, dirty: true };
   T.row = TC.newRow(T);
@@ -290,6 +312,8 @@ async function joinPage(app, code) {
 // --- the team career: where you are, and what happens next ---------------------------------------------------
 export async function openTeam(app, T, flash = null) {
   view = { kind: 'team', code: T.code };
+  if (!netKind) backend().then((b) => { netKind = b.kind; }).catch(() => {});
+  setBookCareer(T.c);
   teamPage(app, T, flash, { syncing: true });
   await sync(T);
   if (view.kind === 'team' && view.code === T.code) step(app, T, flash);
@@ -298,12 +322,14 @@ export async function openTeam(app, T, flash = null) {
 // day, or the team page.
 function step(app, T, flash = null) {
   const st = TC.teamState(T);
-  const out = TC.catchUp(T.c, st.def, { g: st.clk.g, sheets: st.sheets, uid: T.uid });
+  setBookCareer(T.c);
+  const out = TC.catchUp(T.c, st.def, { g: st.clk.g, sheets: st.sheets, rows: st.rows, uid: T.uid });
   if (out.lines.length || out.auto.length) TC.refreshRow(T);
   const panels = [...(flash || [])];
   if (out.auto.length) panels.push({ title: 'While you were away', lines: [{ t: out.auto.length === 1 ? 'The computer set one week for you, on your plan.' : `The computer set ${out.auto.length} weeks for you, on your plan.` }] });
   for (const l of out.lines) {
-    if (l.race && !shown.has(TC.sheetKey(l.g, l.race.divKey))) { try { recordRace(l.race, { mode: 'career', myTeam: l.race.teamMeet?.teamId }); } catch (e) { console.warn('records', e); } }
+    if (l.races) for (const x of l.races) keepRace(T, TC.sheetKey(l.g, x.race.divKey, x.ev), x.race);
+    else if (l.race) keepRace(T, TC.sheetKey(l.g, l.race.divKey), l.race);
     panels.push({ title: l.title, lines: l.lines.map((t) => ({ t, k: /^(1st|2nd|3rd) |qualified|PR|career-best/i.test(t) && !/^Not/.test(t) ? 'good' : '' })) });
   }
   if (T.dirty) sync(T);
@@ -360,7 +386,9 @@ function teamPage(app, T, flash = null, { syncing = false } = {}) {
   const st = TC.teamState(T), def = st.def, g = Math.min(st.clk.g, TC.careerStep(T.c));
   const pos = TC.stepPos(def, g), c = T.c;
   const meetF = TC.meetAt(def, g, 'F'), meetM = TC.meetAt(def, g, 'M'), meet = TC.meetAt(def, g, c.sex) || meetF || meetM;
-  const sched = TC.teamSchedule(def, pos.season, c.sex);
+  const sched = TC.teamSchedule(def, pos.season, c.sex, pos.part);
+  const meetWhere = (m) => (m.venue ? [m.venue.name, m.venue.place] : [courseById(m.course)?.name, courseById(m.course)?.place]).filter(Boolean).join(', ');
+  const old = TC.oldMembers(st.rows);
   const mine = TC.careerStep(c) === st.clk.g, needSet = mine && c.mp.set < st.clk.g && !c.over;
   const members = Object.entries(st.rows).filter(([, r]) => r && !r.left && r.ath);
   const on = new Set(online().map((p) => p.uid));
@@ -374,9 +402,9 @@ function teamPage(app, T, flash = null, { syncing = false } = {}) {
   const pg = page(app, def.name, `
     ${panelsHtml(flash)}
     <div class="week-card tc-week">
-      <div class="when">Season ${pos.season}, week ${pos.wi + 1} of ${sched.length}${meet ? ', race week' : ''}</div>
+      <div class="when">Season ${pos.season}${pos.part !== 'xc' ? `, ${esc(TC.PART_NAME[pos.part].toLowerCase())}` : ''}, week ${pos.wi + 1} of ${sched.length}${meet ? ', race week' : ''}</div>
       <h3>${meet ? esc(meet.name) : 'Training week'}</h3>
-      <p class="muted" style="margin:4px 0 0">${meet ? `${esc(courseById(meet.course).name)}, ${esc(courseById(meet.course).place)}.` : nextMeetText(def, g, c.sex)} ${esc(c.team.name)}, ${esc(LEVEL[pos.tier].toLowerCase())}.</p>
+      <p class="muted" style="margin:4px 0 0">${meet ? `${esc(meetWhere(meet))}.` : nextMeetText(def, g, c.sex)} ${esc(c.team.name)}, ${esc(LEVEL[pos.tier].toLowerCase())}.</p>
       ${c.over ? '<p class="selline">Your career is over. The team goes on.</p>' : ''}
       <ul class="pf-list tc-roster">${members.map(([u, r]) => { const e = runnerOf(T, u); const set = st.clk.set.includes(u), wait = st.clk.waiting.includes(u); return `<li class="${u === T.uid ? 'me' : ''}"><span>${esc(e.first)} ${esc(e.last)}${on.has(u) ? ' <i class="tc-on" title="On now"></i>' : ''}<small><span data-uname="${esc(u)}">${esc(nameOfUid(T, u))}</span>${esc(r.ath.cls || '')}${r.ath.out ? ', out this week' : ''}</small></span><span class="r">${r.ath.over ? '<span class="tag">Retired</span>' : set ? '<span class="tag green">Set</span>' : wait ? '<span class="tag">Waiting</span>' : ''}</span></li>`; }).join('')}</ul>
       <p class="muted mpc-small" style="margin-top:10px">The week moves on ${esc(dueText(st))}.${syncing ? ' Checking the team…' : ''}</p>
@@ -386,9 +414,11 @@ function teamPage(app, T, flash = null, { syncing = false } = {}) {
         <button class="btn small ghost" data-o="refresh">Refresh</button>
       </div>
     </div>
+    ${trackPanel(T, def, pos, old, isOwner)}
+    ${pos.tier === 'college' ? '<p class="muted mpc-small">Transfers aren\'t open in a team career: the team stays at one college. To race for another college, leave the team and start a career of your own.</p>' : ''}
     ${pickCollege ? `<div class="panel"><h3>College</h3><p class="muted mpc-small">The team goes to college together after senior year. Pick where, before the last week of senior year.</p><div class="mp-join-row tc-college"><select id="tc-col" aria-label="College">${TC.collegeChoices().map((p) => `<option value="${esc(p.id)}" ${p.id === TC.collegeOf(def) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select><button class="btn" data-o="college">Save</button></div></div>` : pos.season === 4 ? `<p class="muted">After senior year the team goes to ${esc(programById(TC.collegeOf(def)).name)} together.</p>` : ''}
     <div class="panel"><h3>Meets this season</h3><div class="tbl-wrap"><table class="res tc-res"><thead><tr><th class="opt">Wk</th><th>Meet</th>${divs.map((d) => `<th class="r">${divShort(d)}</th>`).join('')}<th class="r">You</th></tr></thead><tbody>
-      ${results.map((x) => { const my = x.divs[myDiv]?.m?.[T.uid]; return `<tr class="${x.g === st.clk.g ? 'me' : ''}"><td class="opt">${x.week}</td><td>${esc(x.name)}${x.needs ? '<small class="muted tc-of"> qualifier needed</small>' : ''}</td>${divs.map((d) => { const r = x.divs[d]; return `<td class="r">${r ? `${ordinal(r.tp)}<small class="muted tc-of"> of ${r.nt}${r.live ? ', live' : ''}</small>` : x.g < st.clk.g ? '<span class="muted">Not yet</span>' : ''}</td>`; }).join('')}<td class="r">${my ? `${ordinal(my[0])}<small class="muted"> ${fmtTime(my[1] / 100)}</small>` : ''}</td></tr>`; }).join('')}
+      ${results.map((x) => { if (x.part !== 'xc') return trackRow(T, x, divs, myDiv, st.clk.g); const my = x.divs[myDiv]?.m?.[T.uid]; return `<tr class="${x.g === st.clk.g ? 'me' : ''}"><td class="opt">${x.week}</td><td>${esc(x.name)}${x.needs ? '<small class="muted tc-of"> qualifier needed</small>' : ''}</td>${divs.map((d) => { const r = x.divs[d]; return `<td class="r">${r ? `${ordinal(r.tp)}<small class="muted tc-of"> of ${r.nt}${r.live ? ', live' : ''}</small>` : x.g < st.clk.g ? '<span class="muted">Not yet</span>' : ''}</td>`; }).join('')}<td class="r">${my ? `${ordinal(my[0])}<small class="muted"> ${fmtTime(my[1] / 100)}</small>` : ''}</td></tr>`; }).join('')}
     </tbody></table></div></div>
     <div class="panel"><h3>The team this season</h3>
       <div class="tbl-wrap"><table class="res tc-table"><thead><tr><th>Runner</th><th class="r opt">OVR</th><th class="r">Races</th><th class="r">Best</th><th class="r" title="Times ahead of a teammate on the team, and behind">Teammates</th></tr></thead><tbody>
@@ -408,6 +438,7 @@ function teamPage(app, T, flash = null, { syncing = false } = {}) {
     if (o === 'set' || o === 'runner') { const s2 = TC.teamState(T); return needSet && o === 'set' ? (view = { kind: 'hub', code: T.code }, hub(app, c, null, hubExtras(app, T, s2))) : (view = { kind: 'hub', code: T.code }, hub(app, c, null, { head: hubExtras(app, T, s2).head, together: '<button class="btn go" data-act="tc-team" style="font-size:20px">Back to the team</button>', allWeeks: true, onAct: (a) => { if (a === 'tc-team' || /^(train|race|sim|t-)/.test(a)) { step(app, T); return true; } return false; } })); }
     if (o === 'refresh') { b.disabled = true; await sync(T); return step(app, T); }
     if (o === 'go') { TC.goNow(T, st.clk.g); await sync(T); return step(app, T, [{ title: 'Moved on', lines: [{ t: 'The week moved on. Anyone who hadn\'t set theirs gets their plan.' }] }]); }
+    if (o === 'track-on' || o === 'track-off') { if (TC.setTrack(T, o === 'track-on', st.clk.g)) { await sync(T); app.toast(o === 'track-on' ? 'Track seasons from next season.' : 'Cross country only.'); } else app.toast('That can\'t change now.'); return step(app, T); }
     if (o === 'college') { const pid = $('#tc-col')?.value; if (TC.pickCollege(T, pid, st.clk.g)) { await sync(T); app.toast(`${programById(pid).name} it is.`); } return; }
     if (o === 'copy') { const i = $('#tc-link'); try { await navigator.clipboard.writeText(i.value); app.toast('Link copied.'); } catch { i.select(); app.toast('Copy the link from the box.'); } return; }
     if (o === 'leave') {
@@ -431,8 +462,23 @@ function markOnline() {
     else if (u && !on.has(u) && dot) dot.remove();
   }
 }
+// a track meet on the team page: how many of the team raced, and your races
+function trackRow(T, x, divs, myDiv, now) {
+  const mine = (x.divs[myDiv]?.races || []).filter((q) => q.uid === T.uid);
+  return `<tr class="${x.g === now ? 'me' : ''}"><td class="opt">${x.week}</td><td>${esc(x.name)}<small class="muted tc-of"> ${esc(TC.PART_NAME[x.part].toLowerCase())}</small></td>${divs.map((d) => { const r = x.divs[d]; const n = r ? new Set(r.races.map((q) => q.uid)).size : 0; return `<td class="r">${r ? `${n} raced<small class="muted tc-of"> ${r.races.length} race${r.races.length === 1 ? '' : 's'}</small>` : x.g < now ? '<span class="muted">None</span>' : ''}</td>`; }).join('')}<td class="r">${mine.map((q) => `${ordinal(q.place)}<small class="muted"> ${esc(evName(q.ev))}</small>`).join('<br>')}</td></tr>`;
+}
+// track seasons: on or off, and who needs a newer game first
+function trackPanel(T, def, pos, old, isOwner) {
+  const on = !!def.tk, from = def.tk?.from;
+  const names = old.map((u) => { const e = runnerOf(T, u); return e ? `${e.first} ${e.last}` : 'a teammate'; });
+  const oldLine = old.length ? `<p class="muted mpc-small">${esc(names.join(', '))} ${old.length === 1 ? 'is' : 'are'} on an older version of the game. Ask them to reload it${on ? '' : ' before track can start'}.</p>` : '';
+  if (on && from <= pos.season) return oldLine ? `<div class="panel"><h3>Track</h3>${oldLine}</div>` : '';
+  if (!isOwner) return on ? `<p class="muted mpc-small">Track seasons start in season ${from}.</p>${oldLine}` : oldLine;
+  return `<div class="panel"><h3>Track</h3><p class="muted mpc-small">${on ? `Track seasons start in season ${from}: indoor where there is one, then outdoor, after cross country.` : 'Cross country only. Add indoor and outdoor track seasons from next season.'}</p>${oldLine}
+    <div class="btn-row">${on ? '<button class="btn small" data-o="track-off">Cross country only</button>' : `<button class="btn small" data-o="track-on" ${old.length ? 'disabled' : ''}>Add track seasons</button>`}</div></div>`;
+}
 function nextMeetText(def, g, sex) {
-  const pos = TC.stepPos(def, g), s = TC.teamSchedule(def, pos.season, sex);
+  const pos = TC.stepPos(def, g), s = TC.teamSchedule(def, pos.season, sex, pos.part);
   const nx = s.slice(pos.wi + 1).find((e) => e.type === 'meet');
   return nx ? `Next: ${esc(nx.meet.name)}, week ${nx.week}.` : 'The last week of the season.';
 }
@@ -440,27 +486,28 @@ function nextMeetText(def, g, sex) {
 // --- race day --------------------------------------------------------------------------------------------
 function raceDay(app, T, need, panels) {
   const st = TC.teamState(T);
-  // not racing (injured or resting): the computer runs the race now
-  if (T.c.weekOut) return simulateNow(app, T, need, { show: false, panels });
+  // not racing (injured or resting), or a relay (the computer runs the legs): run it now
+  if (T.c.weekOut || isRelayKey(need.ev)) return simulateNow(app, T, need, { show: false, panels });
   view = { kind: 'race', code: T.code };
-  const inp = TC.newInputs(st.def, st.rows, need.g, need.div, { sheets: st.sheets }) || { ents: {} };
+  const inp = TC.newInputs(st.def, st.rows, need.g, need.div, { ev: need.ev, sheets: st.sheets }) || { ents: {} };
   const ents = Object.entries(inp.ents);
   let was = null;
   const render = () => {
     if (view.kind !== 'race' || view.code !== T.code) return;
-    const here = online().filter((p) => p.g === need.g && p.div === need.div);
+    const here = online().filter((p) => p.g === need.g && p.div === need.div && (p.ev ?? null) === (need.ev ?? null));
     const host = here.find((p) => p.host);
     const on = new Set(here.map((p) => p.uid));
     const key = JSON.stringify([host?.host, [...on].sort()]);
     if (key === was) return;
     was = key;
-    const course = courseById(need.meet.course);
+    const course = courseById(need.meet.course) || {};
+    const where = need.meet.venue ? [need.meet.venue.name, need.meet.venue.place] : [course.name, course.place];
     const pg = page(app, need.meet.name, `
       ${panelsHtml(panels)}
       <div class="week-card">
         <div class="when">Race day</div>
-        <h3>${esc(divName(need.div))}</h3>
-        <p class="muted" style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)}.</p>
+        <h3>${esc(divName(need.div))}${need.ev != null ? `, ${esc(evName(need.ev))}` : ''}</h3>
+        <p class="muted" style="margin:4px 0 0">${esc(where.filter(Boolean).join(', '))}.</p>
         <ul class="pf-list tc-roster">${ents.map(([u, e]) => `<li class="${u === T.uid ? 'me' : ''}"><span>${esc(e.first)} ${esc(e.last)}${u === T.uid || on.has(u) ? ' <i class="tc-on" title="On now"></i>' : ''}<small>${u === T.uid ? 'You' : on.has(u) ? 'On now' : 'Run by the computer'}${e.out ? ', not racing' : ''}</small></span></li>`).join('')}</ul>
         <div class="btn-row" style="margin-top:14px">${host ? `<button class="btn go" data-o="join" style="font-size:20px">Join ${esc(host.n.split(' ')[0] || 'the')}'s race</button>` : '<button class="btn go" data-o="host" style="font-size:20px">Race it live</button>'}<button class="btn" data-o="sim">Simulate it</button></div>
         <p class="muted mpc-small" style="margin-top:10px">${host ? 'Their game runs the race.' : here.length ? 'Start the race and teammates who are on can join it.' : 'Nobody else is on right now. You can race it with the computer running your teammates.'} Teammates who aren't on are run by the computer on their ratings.</p>
@@ -470,10 +517,10 @@ function raceDay(app, T, need, panels) {
       if (o === 'back') { setPresence({ host: null }); return teamPage(app, T, panels); }
       if (o === 'sim') simulateNow(app, T, need, { show: true });
       if (o === 'host') hostLive(app, T, need);
-      if (o === 'join') { const h = online().find((p) => p.g === need.g && p.div === need.div && p.host); if (h) joinLive(app, T, need, h); else { was = null; render(); } }
+      if (o === 'join') { const h = online().find((p) => p.g === need.g && p.div === need.div && (p.ev ?? null) === (need.ev ?? null) && p.host); if (h) joinLive(app, T, need, h); else { was = null; render(); } }
     };
   };
-  watchRoom(T, { g: need.g, div: need.div, host: null });
+  watchRoom(T, { g: need.g, div: need.div, ev: need.ev ?? null, host: null });
   if (room) room.onChange = render;
   render();
   // someone else may run it meanwhile: their sheet arrives with the next read
@@ -481,20 +528,20 @@ function raceDay(app, T, need, panels) {
   poll = setInterval(async () => {
     if (view.kind !== 'race' || view.code !== T.code) { clearInterval(poll); poll = null; return; }
     await sync(T);
-    if (view.kind === 'race' && TC.teamState(T).sheets[TC.sheetKey(need.g, need.div)]) { clearInterval(poll); poll = null; step(app, T); }
+    if (view.kind === 'race' && TC.teamState(T).sheets[needKey(need)]) { clearInterval(poll); poll = null; step(app, T); }
   }, 15000);
 }
 function simulateNow(app, T, need, { show = true, panels = null } = {}) {
   const st = TC.teamState(T);
-  const have = st.sheets[TC.sheetKey(need.g, need.div)];
+  const have = st.sheets[needKey(need)];
   if (have) return step(app, T, panels);
-  const inp = TC.newInputs(st.def, st.rows, need.g, need.div, { by: T.uid, sheets: st.sheets, players: show ? [T.uid] : [] });
+  const inp = TC.newInputs(st.def, st.rows, need.g, need.div, { ev: need.ev, by: T.uid, sheets: st.sheets, players: show ? [T.uid] : [] });
   const race = inp && TC.simulate(st.def, inp);
   if (!race) { app.toast('That meet couldn\'t be run.'); return teamPage(app, T, panels); }
   TC.addSheet(T, TC.sheetFrom(st.def, inp, race));
   sync(T);
   if (!show) return step(app, T, panels);
-  shown.add(TC.sheetKey(need.g, need.div));
+  shown.add(needKey(need));
   race.localId = TC.memberId(T.uid);
   showResults(app, race, { mode: 'player', myTeam: race.teamMeet.teamId, onContinue: () => step(app, T), continueLabel: 'Back to the team' });
 }
@@ -521,14 +568,14 @@ function finishLive(app, T, inp, race, guest = false) {
   if (race._tcDone) return; race._tcDone = true;
   const st = TC.teamState(T);
   const sheet = TC.sheetFrom(st.def, { ...inp, live: true, at: Date.now() }, race);
-  shown.add(TC.sheetKey(inp.g, inp.div));
+  shown.add(TC.sheetKey(inp.g, inp.div, inp.ev));
   if (!guest) { view = { kind: 'team', code: T.code }; TC.addSheet(T, sheet); sync(T); return step(app, T); }
   hostResult(app, T, inp, () => { TC.addSheet(T, sheet); sync(T); step(app, T); });
 }
 async function hostResult(app, T, inp, fallback) {
   view = { kind: 'live', code: T.code };
   livePage(app, T, 'Race day', '<p>Getting the result from the host…</p>', () => {});
-  const key = TC.sheetKey(inp.g, inp.div);
+  const key = TC.sheetKey(inp.g, inp.div, inp.ev);
   for (let i = 0; i < 5; i++) {
     await sync(T);
     const s = TC.teamState(T).sheets[key];
@@ -540,12 +587,12 @@ async function hostResult(app, T, inp, fallback) {
 }
 
 async function hostLive(app, T, need) {
-  const code = 'TR' + T.code + need.g + need.div;
+  const code = roomOf(T, need);
   view = { kind: 'live', code: T.code };
   const chan = await openRoom(app, code); if (!chan) return step(app, T);
   const kind = (await backend()).kind;
-  const S = new HostSession(chan, { pid: makePid(), code, me: { name: fullName(T.c.ath), kit: myKit(), prof: TC.memberId(T.uid) }, kits: KIT_KEYS, ok: CHECKS, setup: { kind: 'xc', place: need.meet.course, div: need.div, ev: 0, field: 'inv', weather: 'live', seed: 1 } });
-  setPresence({ g: need.g, div: need.div, host: code });
+  const S = new HostSession(chan, { pid: makePid(), code, me: { name: fullName(T.c.ath), kit: myKit(), prof: TC.memberId(T.uid) }, kits: KIT_KEYS, ok: OK, setup: { kind: 'xc', place: need.meet.course, div: need.div, ev: 0, field: 'inv', weather: 'live', seed: 1 } });
+  setPresence({ g: need.g, div: need.div, ev: need.ev ?? null, host: code });
   let started = false, race = null, inp = null, waitT = null, resend = null;
   const leave = () => { clearTimeout(waitT); clearInterval(resend); S.close(); setPresence({ host: null }); step(app, T); };
   // two of you asked at the same moment: one game joins the other
@@ -553,7 +600,7 @@ async function hostLive(app, T, need) {
   const show = () => {
     if (started) return;
     const gs = S.list().filter((p) => !p.host);
-    livePage(app, T, need.meet.name, `<p>${gs.length ? `With you: ${gs.map((p) => `<b>${esc(p.name)}</b>`).join(', ')}.` : 'Waiting for teammates who are on to join.'}</p>
+    livePage(app, T, needTitle(need), `<p>${gs.length ? `With you: ${gs.map((p) => `<b>${esc(p.name)}</b>`).join(', ')}.` : 'Waiting for teammates who are on to join.'}</p>
       <div class="btn-row"><button class="btn go" id="tc-start" style="font-size:20px">Start the race</button></div>
       <p class="muted mpc-small">Your game runs the race. Anyone who isn't here is run by the computer, and so is anyone who drops out.</p>`, leave);
     $('#tc-start').onclick = start;
@@ -565,7 +612,7 @@ async function hostLive(app, T, need) {
     started = true;
     const st = TC.teamState(T);
     const joined = S.list().filter((p) => !p.host).map((p) => uidByMember(T, p.prof)).filter(Boolean);
-    inp = TC.newInputs(st.def, st.rows, need.g, need.div, { by: T.uid, live: true, players: [T.uid, ...joined], sheets: st.sheets });
+    inp = TC.newInputs(st.def, st.rows, need.g, need.div, { ev: need.ev, by: T.uid, live: true, players: [T.uid, ...joined], sheets: st.sheets });
     race = inp && TC.buildTeamRace(st.def, inp);
     if (!race) { app.toast('That meet couldn\'t be built.'); return leave(); }
     TC.sendChunks(S, 'field', { v: 1, inp });
@@ -589,7 +636,7 @@ async function hostLive(app, T, need) {
     for (const R of race.humans) if (!R.pid) { Object.assign(R, { pid: 'gone' + R.idx, pname: fullName(R.ath), tag: tagColor('blue') }); R.ctrl.auto = true; }
     race.live = true;
     const after = () => { S.reopen(); S.close(); setPresence({ host: null }); finishLive(app, T, inp, race); };
-    runRace(app, { race, mode: 'player', myTeam: race.teamMeet.teamId, multi: netHooks(race, S, { host: true, onLeave: () => { autoRest(race); race.simulateToEnd(0.25); S.close(); setPresence({ host: null }); finishLive(app, T, inp, race); } }), onDone: after, continueLabel: 'Back to the team', onQuit: () => { race.simulateToEnd(0.25); after(); } });
+    runRace(app, { race, mode: 'player', myTeam: race.teamMeet.teamId, multi: netHooks(race, S, { host: true, outLabel: 'Back to the team', onLeave: () => { autoRest(race); race.simulateToEnd(0.25); S.close(); setPresence({ host: null }); finishLive(app, T, inp, race); } }), onDone: after, continueLabel: 'Back to the team', onQuit: () => { race.simulateToEnd(0.25); after(); } });
   }
 }
 
@@ -597,15 +644,15 @@ async function joinLive(app, T, need, host) {
   view = { kind: 'live', code: T.code };
   const chan = await openRoom(app, host.host); if (!chan) return step(app, T);
   const kind = (await backend()).kind;
-  const S = new GuestSession(chan, { pid: makePid(), code: host.host, me: { name: fullName(T.c.ath), kit: myKit(), prof: TC.memberId(T.uid) }, kits: KIT_KEYS, ok: CHECKS });
+  const S = new GuestSession(chan, { pid: makePid(), code: host.host, me: { name: fullName(T.c.ath), kit: myKit(), prof: TC.memberId(T.uid) }, kits: KIT_KEYS, ok: OK });
   let race = null, inp = null, started = false;
   const back = (t) => { S.close(); view = { kind: 'team', code: T.code }; step(app, T, t ? [{ title: 'Race day', lines: [{ t }] }] : null); };
-  livePage(app, T, need.meet.name, `<p>Joining <b>${esc(host.n)}</b>'s race…</p>`, () => back());
+  livePage(app, T, needTitle(need), `<p>Joining <b>${esc(host.n)}</b>'s race…</p>`, () => back());
   TC.hearChunks(S, 'field', (m) => {
     if (race || started) return;
     const x = TC.cleanInputs(m?.inp);
     const st = TC.teamState(T);
-    const r = x && x.g === need.g && x.div === need.div ? TC.buildTeamRace(st.def, x) : null;
+    const r = x && x.g === need.g && x.div === need.div && (x.ev ?? null) === (need.ev ?? null) ? TC.buildTeamRace(st.def, x) : null;
     if (!r) return back('Their race didn\'t match yours, so it can\'t be raced together. Race it or simulate it here.');
     race = r; inp = x;
     S.setMe({ ready: true });
@@ -623,8 +670,8 @@ async function joinLive(app, T, need, host) {
     race.live = true;
     const done = () => { S.close(); finishLive(app, T, inp, race, true); };
     // the host left, or this guest did: the host's game finishes the race if it can
-    const cut = () => { S.close(); hostResult(app, T, inp, () => simulateNow(app, T, need, { show: false, panels: [{ title: need.meet.name, lines: [{ t: 'The live race was cut short, so the meet was run by the computer.' }] }] })); };
-    runRace(app, { race, mode: 'player', myTeam: race.teamMeet.teamId, multi: netHooks(race, S, { host: false, onLeave: cut }), onDone: done, continueLabel: 'Back to the team', onQuit: cut });
+    const cut = () => { S.close(); hostResult(app, T, inp, () => simulateNow(app, T, need, { show: false, panels: [{ title: need.meet.name, lines: [{ t: 'The live race was cut short, so the computer ran it.' }] }] })); };
+    runRace(app, { race, mode: 'player', myTeam: race.teamMeet.teamId, multi: netHooks(race, S, { host: false, outLabel: 'Back to the team', onLeave: cut }), onDone: done, continueLabel: 'Back to the team', onQuit: cut });
   });
   S.on('hostGone', () => { if (!started) back(`${host.n} left before the start.`); });
   S.on('noHost', () => { if (!started) back('Their race had gone.'); });

@@ -25,6 +25,7 @@ import * as TR from './training.js';
 import { rivalsPanel, rivalsHere, partHonoursPanel, honoursPanel, rivalsPage, h2hTable } from './rivals.js';
 import * as TUT from './tutorial.js';
 import { setCareerOwner } from '../game/profiles.js';
+import { setBookCareer } from '../game/records.js';
 
 export const hasCareer = () => !!K.loadCareer();
 export function careerEntry(app) {
@@ -167,7 +168,7 @@ export function hub(app, c, flash, mp = null) {
   const route = c.mp?.team ? teamRoute : sharedRoute;
   if (c.mp && !mp && route) return route(app, c, flash);
   if (!mp && !c.mp && hubExtra) mp = hubExtra(app, c) || null; // a league friend at the same meet (js/ui/leagueLive.js)
-  setCareerOwner(c.profile);
+  setCareerOwner(c.profile); setBookCareer(c);
   K.autoPlan(c);
   const a = c.ath, e = K.current(c);
   const skipped = K.meetSkipped(c, e);
@@ -698,7 +699,7 @@ function summary(app, c) {
 
 // ---------------------------------------------------------------- the track season
 const markT = (t) => fmtTime(t, 2);
-const WHY_TRACK = { injured: 'Injured', resting: 'Rested', redshirt: 'Redshirt', dnq: 'DNQ', notinvited: 'Not invited', none: 'Not held' };
+const WHY_TRACK = { injured: 'Injured', resting: 'Rested', redshirt: 'Redshirt', dnq: 'DNQ', notinvited: 'Not invited', none: 'Not held', notset: 'Not entered' };
 
 // the meet preview's forecast: one line, then the odds of a change
 export const fcText = (fc, course) => (fc ? esc(forecastShort(fc)) : `${course.temp}°C, ${esc(course.weather)}`);

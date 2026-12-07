@@ -141,11 +141,15 @@ export const fmtMark = (t, track) => fmtTime(t, track ? 2 : 1);
 export const distText = (D, track) => (track ? eventName(D) : xcDist(Math.round(D)));
 const isoDate = (d) => { const x = d instanceof Date ? d : new Date(); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 
+// The career whose races are being recorded (the hub sets it): a shared or team career's runner
+// keeps their own PBs, not the one-player save's.
+let bookCareer = null;
+export const setBookCareer = (c) => { bookCareer = c && c.ath ? c : null; };
 function contextOf(race, mode, opts) {
   const m = mode === 'manager' ? 'manager' : mode === 'coach' ? 'coach' : race.cfg?.raceDay ? 'quick' : 'career';
   let season = '', career = null;
   if (m === 'career') {
-    career = opts.career !== undefined ? opts.career : store.get('harrier.career');
+    career = opts.career !== undefined ? opts.career : bookCareer || store.get('harrier.career');
     if (career && career.ath) season = `${TIER_LABEL[career.tier] || ''} year ${career.year || 1}`.trim();
   } else if (m === 'manager') {
     const d = opts.dynasty !== undefined ? opts.dynasty : store.get('harrier.dynasty');

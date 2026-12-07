@@ -58,14 +58,16 @@ const clone = (a) => JSON.parse(JSON.stringify(a));
 // The relay race: your school (you on your leg, three teammates) against the meet's teams.
 // `form`: your race-day form on top of fresh legs (freshness, the day, a race earlier at the
 // meet, racing hurt), as a fraction of speed.
-export function buildCareerRelay(c, meet, pick, { course, divKey, seed, form = 0 } = {}) {
+// A team career (teamCareer.js) runs its friends on their legs as they are (`asIs`: their ids),
+// with nobody at the controls (`players`).
+export function buildCareerRelay(c, meet, pick, { course, divKey, seed, form = 0, asIs = null, players = [c.ath.id] } = {}) {
   const R = RELAYS[pick.key], rng = new RNG(seed);
   const tier = c.tier, team = c.team;
   const byId = new Map([c.ath, ...(c.mates || [])].map((a) => [a.id, a]));
   const legs = R.legs.map((d, k) => {
     const src = byId.get(pick.mates[k]);
     const a = clone(src || c.ath);
-    if (k === pick.leg) {
+    if (k === pick.leg || asIs?.includes(pick.mates[k])) {
       // you, as you are (as in a quick-race relay: a 400 leg leans on speed, not the engine)
       if (d <= 400) { a.a.end = clamp(a.a.end - 10, 20, 99); a.a.spd = clamp(a.a.spd + 3, 20, 99); a.a.kck = clamp(a.a.kck + 3, 20, 99); a.relayLeg = d; }
       else relaySpecialize(a, d, rng);
@@ -75,7 +77,7 @@ export function buildCareerRelay(c, meet, pick, { course, divKey, seed, form = 0
   });
   const n = meet.relayN || relayTeamCount(pick.key, 'champ', course);
   const f = relayField(rng, { divKey, relay: pick.key, nTeams: Math.max(2, n - 1), level: BASE_LEVEL[tier] + (meet.relayLvl ?? 3), include: [{ team, legs }] });
-  const race = new RelayRace({ course, divKey, distance: R.legs.reduce((x, y) => x + y, 0), entrants: f.entrants, teams: f.teams, relay: pick.key, playerIds: [c.ath.id], meetName: meet.name, raceDay: true, seed });
+  const race = new RelayRace({ course, divKey, distance: R.legs.reduce((x, y) => x + y, 0), entrants: f.entrants, teams: f.teams, relay: pick.key, playerIds: players, meetName: meet.name, raceDay: true, seed });
   // your race-day form on your leg
   const P = race.runners.find((r) => r.teamId === team.id);
   const L = P?.relay.legs[pick.leg];

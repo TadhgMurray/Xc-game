@@ -43,7 +43,7 @@ export function migrateShared(g) {
       const c = K.migrateCareer(x.c);
       if (!c) return null;
       c.ath.id = 'me'; // (in case the page closed in the middle of a race)
-      c.mp = { id: g.id, slot: i };
+      c.mp = { id: g.id, slot: i, fseed: g.seed }; // fseed: everyone's forecasts go by the save's seed
       return { slot: i, prof: typeof x.prof === 'string' ? x.prof : null, kit: KIT_KEYS.includes(x.kit) ? x.kit : KIT_KEYS[i], c };
     }).filter(Boolean);
     if (g.players.length < 2) return null;
@@ -65,7 +65,7 @@ export function newShared(o) {
   const g = { v: 1, id: 'g' + (seed >>> 0).toString(36), seed, mode: o.mode === 'rivals' ? 'rivals' : 'team', region, round: 1, turn: 0, turnStart: 0, ready: {}, players: [] };
   o.players.slice(0, MAX_SHARED).forEach((p, i) => {
     const school = g.mode === 'team' ? o.players[0].school : p.school;
-    const c = K.newCareer({ ...p, region, school, seed: seed + i * 7919, mp: { id: g.id, slot: i } });
+    const c = K.newCareer({ ...p, region, school, seed: seed + i * 7919, mp: { id: g.id, slot: i, fseed: seed } });
     c.profile = p.prof || null;
     g.players.push({ slot: i, prof: p.prof || null, kit: KIT_KEYS.includes(p.kit) ? p.kit : KIT_KEYS[i], c });
   });
