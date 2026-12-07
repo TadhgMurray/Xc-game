@@ -150,5 +150,7 @@ await import('./trackScenery.test.js');
 await import('./bank.test.js');
 // the pixel style: palette, sprite frames, the graphics choice and old saved choices
 await import('./pixel.test.js');
+// pixel people on their finer grid, faded runners, sprite shading
+await import('./pixelPeople.test.js');
 // the screens' markup helpers: fact rows and the race console's status lines
 await import('./ui.test.js');

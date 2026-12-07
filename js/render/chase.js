@@ -891,7 +891,10 @@ export class ChaseView {
         if (sc.pixel) {
           // the pixel style: a baked sprite, faded as one piece (pixelPeople.js)
           ctx.globalAlpha = covers ? fade : 1 - clamp((p.d - 20) / 600, 0, 1) * 0.5;
-          if (!sc.pp.back(ctx, r, p.x, p.y, p.k, opts)) drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look, kitFor(r.team), opts);
+          // seen from off to one side, or running round a bend: a three-quarter view
+          const [wx, wy] = this.side(q.a, off);
+          const turn = p.k < 14 ? 0 : Math.round(clamp(angDiff(Math.atan2(q.a.ty, q.a.tx), Math.atan2(wy - this.cam.y, wx - this.cam.x)) / 0.45, -1, 1) * 2) / 2; // too small to show it: square on
+          if (!sc.pp.back(ctx, r, p.x, p.y, p.k, { ...opts, turn })) drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look, kitFor(r.team), opts);
         } else if (covers) {
           // fade the whole figure as one layer: faded shape by shape, every limb showed
           // through the body behind it as a grey box

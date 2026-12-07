@@ -187,8 +187,16 @@ export function spriteColours(px) {
 
 let scratch = null;
 // Draw `draw(ctx)` into a w x h sprite (art pixels), baked as above. Returns a canvas.
-export function bake(w, h, draw, { ss = 3, cover = 3, line = true, onColours = null } = {}) {
+export function bake(w, h, draw, o = {}) {
   w = Math.max(1, Math.ceil(w)); h = Math.max(1, Math.ceil(h));
+  const px = bakePx(w, h, draw, o);
+  if (o.onColours) o.onColours(spriteColours(px));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer), w, h), 0, 0);
+  return c;
+}
+// the same, as pixels (Uint32Array, w x h)
+export function bakePx(w, h, draw, { ss = 3, cover = 3, line = true } = {}) {
   const W = w * ss, H = h * ss;
   if (!scratch || scratch.width < W || scratch.height < H) {
     scratch = document.createElement('canvas');
@@ -200,12 +208,8 @@ export function bake(w, h, draw, { ss = 3, cover = 3, line = true, onColours = n
   x.setTransform(ss, 0, 0, ss, 0, 0);
   x.save(); draw(x); x.restore();
   const src = new Uint32Array(x.getImageData(0, 0, W, H).data.buffer);
-  let px = modeDown(src, w, h, ss, cover);
-  if (line) px = outline(px, w, h);
-  if (onColours) onColours(spriteColours(px));
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer), w, h), 0, 0);
-  return c;
+  const px = modeDown(src, w, h, ss, cover);
+  return line ? outline(px, w, h) : px;
 }
 
 // --- the run cycle --------------------------------------------------------------------------

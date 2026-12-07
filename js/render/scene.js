@@ -16,6 +16,7 @@ import { buildSide, drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, 
 import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
 import { styleFrom, artScale, scenePalette, Quantizer } from './pixel.js';
 import { PixelPeople } from './pixelPeople.js';
+import { fineFactor } from './pixelFine.js';
 import { treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
 import { pxFieldSide, pxCourseSide, flattenScene, flattenSide, bandFill, PxBatch } from './pixelGround.js';
 
@@ -91,10 +92,12 @@ export class Scene {
       this.art.width = Math.ceil(this.cv.width / A); this.art.height = Math.ceil(this.cv.height / A);
       this.ctx = this.art.getContext('2d', { willReadFrequently: true });
       this.ctx.imageSmoothingEnabled = false; // every sprite and tile is put down pixel for pixel
+      this.fine = fineFactor(A, dpr); // people are drawn on a finer grid (pixelFine.js)
       this.pp = new PixelPeople(this);
     } else { this.ctx = this.out; this.art = null; this.pp = null; }
     // a phone held upright shows less of the course, closer: 42 m across was ants on a 390 px screen
-    this.basePpm = this.course?.track ? clamp(Math.min(W / (W < H ? 15 : 26), H / 13), 12, 52) : clamp(Math.min(W / (W < H ? 19 : 33), H / 17), 10, 42);
+    // (and closer still in the pixel style, where a runner needs some 40 pixels to have a face)
+    this.basePpm = this.course?.track ? clamp(Math.min(W / (W < H ? 15 : 26), H / 13), 12, 52) : clamp(Math.min(W / (W < H ? (this.pixel ? 16 : 19) : 33), H / 17), 10, 42);
     if (this.course) this.buildLayers();
   }
 
@@ -731,11 +734,13 @@ export class Scene {
       const a = this.art, img = ctx.getImageData(0, 0, a.width, a.height);
       // the dither pattern moves with the ground in the side view, so it doesn't crawl
       const ox = this.view === 'chase' ? 0 : Math.round(this.camS * this.ppm * this.dpr);
+      this.pp.look(img); // where people still show, before the palette pass
       this.quant.apply(img, ox & 3, 0);
       ctx.putImageData(img, 0, 0);
       const out = this.out, A = this.artPx;
       out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
       out.drawImage(a, 0, 0, a.width * A, a.height * A);
+      this.pp.compose(out, img, A); // the people, on their finer grid
       out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
       this.drawLabels(out, s0, s1, dt);
       return;
@@ -1042,7 +1047,14 @@ export class Scene {
       hat: cold && H1(m, 28) < 0.6 ? COATS[Math.floor(H1(m, 29) * COATS.length)] : null,
       umbrella: this.wet && H1(m, 30) < 0.35 ? ['#1d3557', '#e63946', '#2a9d8f', '#f1faee', '#111'][Math.floor(H1(m, 33) * 5)] : null,
       cheer: H1(m, 34), seed: m,
+      build: [0.86, 1, 1, 1.1, 1.22][Math.floor(H1(m, 35) * 5)], // slight to stocky
+      flag: H1(m, 36) < 0.07 ? this.fanFlag(m) : null, // a small flag in club colours
     };
+  }
+
+  fanFlag(m) {
+    const teams = Object.values(this.race?.teams || {}).filter((t) => t && t.colors && t.colors[0]);
+    return teams.length ? teams[Math.floor(H1(m, 37) * teams.length)].colors : null;
   }
 
   onBridge(s, pad = 0) {
