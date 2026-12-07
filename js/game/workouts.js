@@ -592,5 +592,5 @@ export function peakLine(c, meet) {
     : (c.raceForm?.fat ?? a.fatigue) > 0.75 ? 'You came in tired.'
       : (a.sharp || 0) < 0.3 ? 'You were fresh but not sharp.'
         : 'It just wasn\'t your day.';
-  return { t: `That wasn't your best day of the season. You were sharper at ${best.meet}. ${why}`, k: 'bad' };
+  return { t: `That wasn't your peak. You were sharper at ${best.meet}. ${why}`, k: 'bad' };
 }
