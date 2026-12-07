@@ -26,7 +26,7 @@ const BACK = 7.5, UP = 2.35, NEAR = 0.35;
 // On a banked bend the camera rolls with the track, by this share of the bank as drawn (the
 // bank is exaggerated like the hills), so the bend still looks banked and the hall tilts.
 const ROLL_FOLLOW = 0.35;
-const BEHIND_EASE = 14; // metres behind the start line over which the bend the start is on eases out
+const BEHIND_EASE = 30; // metres behind the start line over which the bend the start is on eases out
 // course marking: rope on thin stakes every STAKE metres, sagging between them
 const ROPE = '#f1eee6', STAKE = 6, ROPE_NEAR = 158;
 const H1 = (i, salt) => {
@@ -132,11 +132,19 @@ export class ChaseView {
   // in on its inside (side) changed direction. Worked out a metre at a time back to 200 m.
   behind(s) {
     const B = (this._behind ||= (() => {
-      const a = this.at(0), k0 = a.k, n = 200, x = new Float64Array(n + 1), y = new Float64Array(n + 1), h = new Float64Array(n + 1), k = new Float64Array(n + 1);
-      x[0] = a.x; y[0] = a.y; h[0] = Math.atan2(a.ty, a.tx); k[0] = k0;
+      const a = this.at(0), a1 = this.at(1), n = 200, x = new Float64Array(n + 1), y = new Float64Array(n + 1), h = new Float64Array(n + 1), k = new Float64Array(n + 1);
+      x[0] = a.x; y[0] = a.y; h[0] = Math.atan2(a.ty, a.tx);
+      // the bend's curvature (k, which squeezes the inside: side) and how fast the heading turns
+      // (the plan's direction, smoothed a little differently) each go on from the line as they
+      // arrive at it, value and slope, and ease to nothing: a step in either, or in how fast
+      // either changes, moved anyone off the centre sideways at the line
+      const L = BEHIND_EASE, ease = (v0, d0) => (m) => { if (m >= L) return 0; const t = m / L; return (2 * t ** 3 - 3 * t * t + 1) * v0 - (t ** 3 - 2 * t * t + t) * L * d0; };
+      const t0 = angDiff(Math.atan2(a1.ty, a1.tx), h[0]), a2 = this.at(2), t1 = angDiff(Math.atan2(a2.ty, a2.tx), Math.atan2(a1.ty, a1.tx));
+      const kAt = ease(a.k, a1.k - a.k), turn = ease(t0, t1 - t0);
+      k[0] = a.k;
       for (let m = 1; m <= n; m++) {
-        k[m] = k0 * Math.max(0, 1 - m / BEHIND_EASE);
-        const hm = h[m - 1] - (k[m - 1] + k[m]) / 2; // (left bends positive: going back, the heading unwinds)
+        k[m] = kAt(m);
+        const hm = h[m - 1] - (turn(m - 1) + turn(m)) / 2; // (left bends positive: going back, the heading unwinds)
         h[m] = hm;
         const hh = (h[m - 1] + hm) / 2;
         x[m] = x[m - 1] - Math.cos(hh); y[m] = y[m - 1] - Math.sin(hh);
