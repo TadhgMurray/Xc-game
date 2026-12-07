@@ -373,8 +373,7 @@ export function drawMap(cv, course, opts = {}) {
     }
     const L = race.order.find((r) => !r.done);
     if (L) { const [x, y] = pos(L); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * u; ctx.beginPath(); ctx.arc(x, y, 5 * u, 0, TAU); ctx.stroke(); }
-    const pl = race.player;
-    if (pl && !pl.done) { const [x, y] = pos(pl); ctx.fillStyle = '#e2231a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * u; ctx.beginPath(); ctx.arc(x, y, 5 * u, 0, TAU); ctx.fill(); ctx.stroke(); }
+    for (const pl of race.humans || [race.player]) if (pl && !pl.done) { const [x, y] = pos(pl); ctx.fillStyle = pl.tag || '#e2231a'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * u; ctx.beginPath(); ctx.arc(x, y, 5 * u, 0, TAU); ctx.fill(); ctx.stroke(); }
   }
 }
 

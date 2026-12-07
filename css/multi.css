@@ -1,0 +1,128 @@
+/* Multiplayer: the players' rows on the quick race sheet, the lobby, and the race console with
+   more than one person in it (js/ui/quickMulti.js, lobby.js, multi.js). */
+
+/* ---------- kits ---------- */
+.kits { display: flex; flex-wrap: wrap; gap: 6px; }
+.kit { appearance: none; width: 38px; height: 38px; padding: 0; border: 2px solid var(--ink); border-radius: 0; cursor: pointer; background: linear-gradient(135deg, var(--k1) 0 62%, var(--k2) 62%); }
+.kit.on { outline: 3px solid var(--ink); outline-offset: 2px; }
+.kit:disabled { cursor: default; opacity: .55; }
+.kit-dot { display: inline-block; width: 14px; height: 14px; border: 1px solid var(--ink); background: linear-gradient(135deg, var(--k1) 0 62%, var(--k2) 62%); flex: none; }
+
+/* ---------- quick race: a row for each player ---------- */
+.mp-rows { display: grid; gap: 14px; }
+.mp-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px 12px; align-items: center; border-top: 1px solid var(--line); padding-top: 12px; }
+.mp-row .kits, .mp-row .seg, .mp-row .chips { grid-column: 1 / -1; }
+.mp-who { display: flex; align-items: center; gap: 8px; }
+.mp-who b { color: #fff; font: 800 15px/1 var(--text); padding: 6px 8px; text-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
+.mp-who small { color: var(--mute); font-size: 14px; line-height: 1.2; }
+span.mp-name { font-weight: 700; }
+.seg.small button { min-height: 38px; padding: 6px 10px; font-size: 15px; }
+.chips.small .chip { min-height: 36px; padding: 4px 10px; font-size: 14px; }
+
+/* ---------- the way in and the lobby ---------- */
+.mp-entry, .mp-lobby { display: grid; gap: 30px; }
+.mp-entry .grid2 > div > p { max-width: 52ch; }
+.mp-note { background: var(--hi2); border-left: 4px solid var(--ink); padding: 10px 14px; margin: 0; font-weight: 600; }
+.mp-me { display: grid; gap: 14px; }
+.mp-me.locked { opacity: .6; }
+.mp-join { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 14px; }
+.mp-join-row { display: flex; gap: 8px; max-width: 320px; }
+.mp-join-row input { text-transform: uppercase; letter-spacing: .12em; font-weight: 700; }
+.mp-code { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-top: 14px; }
+.mp-code .label { color: var(--dim); margin: 0; }
+.mp-code b { font-size: 54px; line-height: .9; color: #fff; letter-spacing: .08em; }
+.mp-code small { color: var(--dim); font-size: 14px; flex-basis: 100%; }
+.mp-set { display: grid; gap: 14px; }
+.mp-set select { max-width: 420px; }
+.mp-list { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 0; }
+.mp-list li { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-bottom: 1px solid var(--line); }
+.mp-list li.me { background: var(--hi2); }
+.mp-list li b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-list li small { color: var(--mute); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-state { margin-left: auto; font: 700 13px/1 var(--text); text-transform: uppercase; letter-spacing: .04em; color: var(--mute); padding: 4px 6px; border: 1px solid var(--line); flex: none; }
+.mp-state.ready { background: var(--good); border-color: var(--good); color: #fff; }
+.mp-state.host { background: var(--ink); border-color: var(--ink); color: #fff; }
+#lb-me { margin-top: 18px; }
+#lb-ready.on { background: var(--good); border-color: var(--good); }
+.btn:disabled { opacity: .45; cursor: default; }
+
+/* ---------- the race: a panel each on one screen ---------- */
+.mp-local .console { grid-template-columns: auto minmax(0, 2.2fr) minmax(0, 1fr) 128px; }
+.mp-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+.mp-panels.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mp-panels.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.mp-pl { display: grid; gap: 3px; border-left: 4px solid var(--tag, #fff); padding: 2px 0 2px 8px; }
+.mp-pl.done { opacity: .6; }
+.mp-top { display: flex; align-items: center; gap: 6px; font: 700 15px/1.1 var(--text); }
+.mp-tag { background: var(--tag, #fff); color: #fff; padding: 2px 5px; font-size: 13px; text-shadow: 0 1px 0 rgba(0, 0, 0, .5); }
+.mp-nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-place { margin-left: auto; font: 400 26px/.8 var(--lcd); }
+.mp-g { display: grid; grid-template-columns: minmax(0, 1fr) 2.6em; gap: 8px; align-items: center; }
+.mp-g .gauge, .mp-g .tank { height: 11px; }
+.mp-g .gauge::after, .mp-g .tank::after { background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--board) calc(10% - 1px) 10%); } /* fewer ticks: the panels can be narrow */
+.mp-g .v { font: 400 18px/.9 var(--lcd); text-align: right; }
+.mp-st { min-height: 20px; overflow: hidden; }
+.mp-st .now { font: 700 14px/1.3 var(--text); padding-left: 6px; border-left: 3px solid #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-st .more { display: none; }
+.mp-keys { display: flex; flex-wrap: wrap; gap: 2px 10px; font: 500 12px/1.3 var(--text); color: var(--dim); }
+.mp-keys kbd { font: 700 12px var(--text); color: #fff; margin-right: 4px; }
+.mp-cam { grid-column: 1 / -1; display: flex; }
+.mp-cam .cbtn { min-height: 32px; font-size: 13px; padding: 4px 10px; }
+.mp-fin { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.mp-fin b { color: #fff; padding: 3px 7px; text-shadow: 0 1px 0 rgba(0, 0, 0, .5); }
+.mp-fin .lcd { font-size: 30px; }
+.overlay .card.done h3 { flex-wrap: wrap; }
+.ticker div.net { border-left-color: var(--gold); }
+/* online: one speed for everyone, and only the host ends the race */
+.mp-net .speed { display: none; }
+.mp-guest [data-o2=res] { display: none; }
+
+@media (max-width: 1000px) {
+  .mp-local .console { grid-template-columns: auto minmax(0, 1fr) 130px; }
+  .mp-panels.n3, .mp-panels.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .mp-local .console { grid-template-columns: auto minmax(0, 1fr); }
+  .mp-keys { display: none; }
+}
+@media (max-height: 520px) {
+  .mp-local .console { grid-template-columns: auto minmax(0, 3fr) minmax(0, 1fr); }
+  .mp-panels.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mp-panels.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .mp-keys { display: none; }
+  .mp-cam .cbtn { min-height: 28px; }
+  .mp-place { font-size: 20px; }
+}
+
+/* ---------- two on one touch screen: a side each, the picture in the middle ---------- */
+.mp-touch { --sw: clamp(150px, 26vw, 230px); }
+.mp-side { position: absolute; top: 0; bottom: 0; width: var(--sw); background: rgba(12, 13, 12, .9); padding: 8px; display: flex; flex-direction: column; gap: 6px; z-index: 2; }
+.mp-side.l { left: 0; border-right: 1px solid var(--board3); }
+.mp-side.r { right: 0; border-left: 1px solid var(--board3); }
+.mp-side .mp-pl { border-left: 0; border-top: 4px solid var(--tag, #fff); padding: 4px 0 0; flex: 1 1 auto; grid-template-rows: auto auto auto auto minmax(0, 1fr); }
+.mp-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: auto; }
+.mp-btns .cbtn { min-height: 48px; font-size: 16px; padding: 4px; touch-action: none; }
+.mp-btns .cbtn.on { background: #fff; color: var(--ink); }
+.mp-side.r .mp-btns { direction: rtl; } /* mirrored: the same buttons, the other way round */
+.mp-touch .hud-top { left: var(--sw); right: var(--sw); }
+.mp-touch .console { left: var(--sw); right: var(--sw); grid-template-columns: minmax(0, 1fr); padding: 4px 8px; gap: 4px; }
+.mp-touch .console .pl-place, .mp-touch .console .mini, .mp-touch .console .mp-panels { display: none; }
+.mp-touch .console .prof { height: 30px; }
+.mp-touch .ticker { left: calc(var(--sw) + 8px); max-width: calc(100vw - 2 * var(--sw) - 16px); }
+.mp-touch .board { right: var(--sw); }
+/* the middle strip is narrow: the clock and the place name, fewer buttons, a short console */
+.mp-touch .hud-top { flex-wrap: nowrap; padding: 6px; }
+.mp-touch .timer .dist, .mp-touch #h-board, .mp-touch .hud-where .n, .mp-touch .hud-where .wx, .mp-touch .hud-where .c { display: none; }
+.mp-touch .hud-where { flex: 1 1 0; max-width: none; padding: 4px 8px; margin: 0; border-left: 1px solid var(--board3); order: 2; }
+.mp-touch .hud-where .s { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-touch .hud-top .iconbtn { height: 38px; min-width: 38px; padding: 0 8px; font-size: 13px; }
+.mp-touch .speed [data-sp="8"], .mp-touch .speed [data-sp="16"], .mp-touch .speed [data-sp="32"] { display: none; }
+.mp-touch .speed .cbtn { min-height: 32px; min-width: 36px; }
+.mp-touch .prof-box .lbl { flex-wrap: nowrap; }
+.mp-touch .mp-btns { flex: 1; grid-auto-rows: minmax(44px, 1fr); }
+.mp-turn { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(6, 7, 6, .92); color: #fff; padding: 24px; text-align: center; font-size: 20px; }
+@media (max-height: 420px) {
+  .mp-side { padding: 5px; gap: 3px; }
+  .mp-btns .cbtn { min-height: 42px; font-size: 14px; }
+  .mp-side .mp-st { min-height: 16px; }
+}

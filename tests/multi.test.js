@@ -1,0 +1,227 @@
+// Multiplayer: several people in one race, the wire format, the session, and the relay server.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const { RNG } = await import('../js/util.js');
+const { COURSES, raceDistance } = await import('../js/data/courses.js');
+const { Race } = await import('../js/sim/race.js');
+const { makeField, scoringFor } = await import('../js/game/fields.js');
+const { buildMpRace, raceCheck, CHECKS } = await import('../js/ui/quickMulti.js');
+const P = await import('../js/net/protocol.js');
+const { HostSession, GuestSession } = await import('../js/net/session.js');
+const { wsTransport } = await import('../js/net/transport.js');
+const { KIT_KEYS } = await import('../js/game/multi.js');
+const { startRelay } = await import('../server/relay.mjs');
+
+// One person, scripted controls, fixed seeds: the finishing times recorded before the race
+// learned to hold several people. If the race model is changed on purpose, update these.
+function scripted(cid, div, seed) {
+  const rng = new RNG(seed);
+  const course = COURSES.find((c) => c.id === cid);
+  const f = makeField(rng, { divKey: div, nTeams: 10 });
+  f.entrants.forEach((e, i) => (e.ath.id = 'n' + i));
+  const race = new Race({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('hs'), seed, playerIds: [f.entrants[3].ath.id], raceDay: true });
+  const me = race.player;
+  while (!race.done && race.t < 10000) {
+    const t = race.t;
+    if (t > 60 && t < 61) { me.ctrl.touched = true; me.ctrl.effort = 1.04; }
+    if (t > 100 && t < 103) me.ctrl.steer = -1; else if (me.ctrl.steer) { me.ctrl.steer = 0; me.lt = me.l; }
+    me.ctrl.surge = t > 200 && t < 206;
+    if (t > 300 && t < 301) me.ctrl.follow = true;
+    if (t > 500 && t < 501) { me.ctrl.follow = false; me.ctrl.auto = true; }
+    race.step(0.25);
+  }
+  return { sum: +race.runners.reduce((s, r) => s + r.time, 0).toFixed(3), pt: +me.time.toFixed(3), pp: me.place };
+}
+
+test('a one-person race runs exactly as it did before multiplayer', () => {
+  assert.deepEqual(scripted('vcp', 'hsB', 11), { sum: 61464.624, pt: 856.112, pp: 24 });
+  assert.deepEqual(scripted('lavern', 'colW', 12), { sum: 90855.618, pt: 1331.683, pp: 58 });
+});
+
+const SETUP = { kind: 'xc', place: 'vcp', div: 'hsB', ev: 0, field: 'inv', weather: 'live', seed: 4242 };
+const HUM = [{ pid: 'pa', name: 'Ana Ortiz', kit: 'red', level: 'star', str: 'allround' }, { pid: 'pb', name: 'Ben', kit: 'blue', level: 'star', str: 'allround' }];
+
+test('a multiplayer race is the same race on every machine', () => {
+  const a = buildMpRace(SETUP, HUM), b = buildMpRace(SETUP, HUM);
+  assert.equal(raceCheck(a), raceCheck(b));
+  assert.equal(a.runners.length, b.runners.length);
+  assert.deepEqual(a.runners.map((r) => r.ath.id), b.runners.map((r) => r.ath.id));
+  assert.deepEqual(a.humans.map((r) => r.ath.id), ['h0', 'h1']);
+  assert.deepEqual(a.humans.map((r) => r.pid), ['pa', 'pb']);
+  assert.equal(a.humans[1].ath.last, 'Runner', 'a one-word name gets a stand-in surname');
+  assert.ok(a.humans.every((r) => r.tag && r.ctrl), 'each person has a tag colour and controls');
+  // same kit, same team, made up to seven
+  const c = buildMpRace(SETUP, [HUM[0], { ...HUM[1], kit: 'red' }]);
+  assert.equal(c.humans[0].teamId, c.humans[1].teamId);
+  assert.equal(c.runners.filter((r) => r.teamId === c.humans[0].teamId).length, 7);
+  // a track race: one runner a school, and the players are in it
+  const t = buildMpRace({ ...SETUP, kind: 'track', place: 'hayward', ev: 1600, field: 'inv' }, HUM);
+  assert.equal(t.humans.length, 2);
+  assert.ok(raceCheck(t) !== raceCheck(a));
+});
+
+test('several people race at once, each on their own controls', () => {
+  const run = (ea, eb) => {
+    const race = buildMpRace(SETUP, HUM);
+    const [A, B] = race.humans;
+    for (const [r, e] of [[A, ea], [B, eb]]) { r.ctrl.touched = true; r.ctrl.effort = e; }
+    race.simulateToEnd(0.25);
+    // each hears about their own finish
+    for (const r of [A, B]) assert.ok(race.events.some((e) => e.type === 'player' && e.who === r.ath.id && /cross the line/.test(e.text)), 'finish line for ' + r.ath.id);
+    return { race, A, B };
+  };
+  const x = run(0.9, 1.0), y = run(1.0, 0.9);
+  assert.ok(x.race.done && y.race.done);
+  assert.ok(x.A.time > y.A.time + 5, `easing off costs A time: ${x.A.time} vs ${y.A.time}`);
+  assert.ok(x.B.time + 5 < y.B.time, `and B the other way round: ${x.B.time} vs ${y.B.time}`);
+  // the local player is whoever the screen says
+  x.race.localId = 'h1';
+  assert.equal(x.race.player, x.B);
+});
+
+test('snapshots and controls survive the trip and are checked on arrival', () => {
+  const race = buildMpRace(SETUP, HUM);
+  for (let i = 0; i < 400; i++) race.step(0.25);
+  race.humans[0].ctrl.follow = true;
+  const ev = race.events.slice(-3).map((e, k) => [k + 1, Math.round(e.t * 1000), e.type, e.who || '', e.text]);
+  const m = JSON.parse(JSON.stringify(P.encodeSnap(race, { rid: 3, q: 7, sp: 2, fin: P.finOf(race), ev })));
+  const s = P.decodeSnap(m, race.runners.length);
+  assert.ok(s && s.rid === 3 && s.q === 7 && Math.abs(s.t - race.t) < 0.002);
+  for (const r of race.runners) {
+    const k = r.idx * P.PER;
+    assert.ok(Math.abs(s.r[k] - r.s) < 0.006 && Math.abs(s.r[k + 1] - r.l) < 0.006 && Math.abs(s.r[k + 2] - r.v) < 0.006);
+    assert.equal(P.readFlags(s.r[k + 4]).bonk, !!r.bonk);
+  }
+  assert.equal(s.h.length, 2);
+  assert.ok(s.h[0].follow && !s.h[1].follow);
+  assert.equal(s.ev.length, ev.length);
+  // wrong shapes and wild numbers
+  assert.equal(P.decodeSnap({ ...m, r: m.r.slice(1) }, race.runners.length), null);
+  assert.equal(P.decodeSnap({ ...m, v: 99 }, race.runners.length), null);
+  assert.equal(P.decodeSnap('nope', race.runners.length), null);
+  const wild = P.decodeSnap({ ...m, r: m.r.map(() => 1e12), h: [999, 5, 5, 5, 5, 5], ev: [[1, 0, '<b>', 'x', 'a'.repeat(5000)]] }, race.runners.length);
+  assert.ok(wild.r[2] <= 20 && wild.h.length === 0 && wild.ev[0].text.length <= 240 && wild.ev[0].type === 'b');
+  // controls: only what a runner may change, clamped
+  const inp = P.decodeInput(JSON.parse(JSON.stringify(P.encodeInput(3, { effortSet: true, effort: 1.23, surge: true, steer: -1, touched: true }))));
+  assert.deepEqual(inp, { rid: 3, effort: 1.23, surge: true, follow: false, auto: false, touched: true, dip: false, steer: -1 });
+  assert.equal(P.decodeInput({ v: 1, rid: 3, e: 99999, b: 0, st: 7 }).effort, 1.4);
+  assert.equal(P.decodeInput({ v: 1, rid: 3, e: -1, b: 0 }).effort, null);
+  const B = race.humans[1], before = { s: B.s, w: B.w, v: B.v };
+  P.applyInput(race, B, { ...inp, effort: 1.1 });
+  assert.equal(B.ctrl.effort, 1.1); assert.equal(B.ctrl.steer, -1);
+  assert.deepEqual({ s: B.s, w: B.w, v: B.v }, before);
+});
+
+test('names, codes and settings from other players are cleaned', () => {
+  assert.equal(P.cleanName('<b>Sam</b> "O\'Neil"'), 'bSam/b ONeil');
+  assert.equal(P.cleanName('   '), 'Runner');
+  assert.ok(P.cleanName('x'.repeat(100)).length <= 24);
+  assert.equal(P.cleanCode(' ab-c d '), 'ABCD');
+  assert.equal(P.cleanCode('abc'), null);
+  assert.ok(/^[A-Z0-9]{4}$/.test(P.makeCode()));
+  assert.equal(P.cleanSetup({ ...SETUP, place: 'nowhere' }, CHECKS), null);
+  assert.equal(P.cleanSetup({ ...SETUP, div: '__proto__' }, CHECKS), null);
+  assert.equal(P.cleanSetup({ ...SETUP, kind: 'track', place: 'hayward', ev: 123 }, CHECKS), null);
+  assert.deepEqual(P.cleanSetup({ ...SETUP, field: 'huge', weather: 1 }, CHECKS), { ...SETUP, field: 'inv' });
+  assert.equal(P.cleanPlayer({ pid: 'p1', name: 'A', kit: 'neon' }, KIT_KEYS).kit, KIT_KEYS[0]);
+  assert.equal(P.cleanPlayer({ pid: 'bad pid!' }, KIT_KEYS), null);
+});
+
+// an in-memory room: every channel hears every other one
+function memRoom() {
+  const chans = [];
+  return () => {
+    const hs = {}, peerFns = [];
+    const ch = {
+      up: true,
+      emit: (topic, data) => { if (!ch.up) return; for (const o of chans) if (o !== ch && o.up) for (const fn of o.hs[topic] || []) fn(JSON.parse(JSON.stringify(data))); },
+      on: (topic, fn) => (hs[topic] ||= []).push(fn), presence() {}, onPeers: (fn) => peerFns.push(fn), leave() { ch.up = false; }, hs,
+    };
+    chans.push(ch);
+    return ch;
+  };
+}
+
+test('the session: join, ready, start, controls, a guest dropping out, the host leaving', () => {
+  let now = 1000;
+  const room = memRoom(), base = { kits: KIT_KEYS, ok: CHECKS, now: () => now, manual: true, code: 'ABCD' };
+  const H = new HostSession(room(), { ...base, pid: 'host1', me: { name: 'Hana', kit: 'red' }, setup: SETUP });
+  const G = new GuestSession(room(), { ...base, pid: 'guest1', me: { name: 'Gus <b>', kit: 'blue' } });
+  let lobby = null; G.on('lobby', (L) => (lobby = L));
+  assert.deepEqual(H.list().map((p) => p.name), ['Hana', 'Gus b']);
+  assert.ok(!H.allReady());
+  G.setMe({ ready: true });
+  assert.ok(H.allReady());
+  H.tick();
+  assert.equal(lobby.pl.length, 2); assert.equal(lobby.ph, 'lobby');
+  const info = H.start(77);
+  assert.equal(lobby.ph, 'race'); assert.equal(lobby.setup.seed, 77);
+  // both sides build the same race from what was sent
+  assert.equal(raceCheck(buildMpRace(info.setup, info.players)), raceCheck(buildMpRace(lobby.setup, lobby.pl)));
+  const inputs = []; H.on('input', (pid, inp) => inputs.push([pid, inp]));
+  G.sendInput(P.encodeInput(lobby.rid, { surge: true, steer: 1 }));
+  G.sendInput(P.encodeInput(lobby.rid + 5, { surge: true })); // an old race's controls: ignored
+  assert.equal(inputs.length, 1); assert.equal(inputs[0][0], 'guest1'); assert.ok(inputs[0][1].surge);
+  // a guest goes quiet: after five seconds the host is told
+  const gone = []; H.on('gone', (pid) => gone.push(pid));
+  now += 6000; H.tick();
+  assert.deepEqual(gone, ['guest1']);
+  const back = []; H.on('back', (pid) => back.push(pid));
+  G.sendInput(P.encodeInput(lobby.rid, {}));
+  assert.deepEqual(back, ['guest1']);
+  // results, then back to the lobby: guests ready up again
+  H.finish([0, 60000, 1]);
+  assert.equal(lobby.ph, 'done'); assert.deepEqual(lobby.res.fin, [0, 60000, 1]);
+  H.reopen();
+  assert.ok(!H.list().find((p) => p.pid === 'guest1').ready);
+  // the host leaves: the guest hears it at once
+  let why = null; G.on('hostGone', (w) => (why = w));
+  H.close();
+  assert.equal(why, 'left');
+  // or, if the goodbye is lost, after a few seconds of silence
+  const H2 = new HostSession(room(), { ...base, pid: 'host2', me: { name: 'H' }, setup: SETUP });
+  const G2 = new GuestSession(room(), { ...base, pid: 'guest2', me: { name: 'G' } });
+  let why2 = null; G2.on('hostGone', (w) => (why2 = w));
+  H2.tick(); G2.tick();
+  assert.equal(why2, null);
+  H2.chan.up = false; now += 8000; G2.tick();
+  assert.equal(why2, 'quiet');
+});
+
+test('the relay passes messages between players in a room, and only there', { skip: typeof WebSocket !== 'function' && 'no WebSocket in this Node' }, async () => {
+  const relay = await startRelay({ port: 0, host: '127.0.0.1' });
+  const url = `ws://127.0.0.1:${relay.port}`;
+  try {
+    const open = (room) => new Promise((res, rej) => {
+      const ws = new WebSocket(url), got = [];
+      ws.onmessage = (e) => { const m = JSON.parse(e.data); got.push(m); if (m.t === 'joined') res({ ws, got }); };
+      ws.onerror = rej;
+      ws.onopen = () => ws.send(JSON.stringify({ t: 'join', room }));
+    });
+    const until = async (fn, ms = 3000) => { const t0 = Date.now(); while (!fn()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 15)); } };
+    const a = await open('r1'), b = await open('r1'), c = await open('r2');
+    a.ws.send(JSON.stringify({ t: 'presence', data: { pid: 'pa' } }));
+    await until(() => b.got.some((m) => m.t === 'peers' && m.peers.some((p) => p.data?.pid === 'pa')));
+    const big = 'x'.repeat(30000); // a long frame (16-bit length)
+    a.ws.send(JSON.stringify({ t: 'msg', topic: 'snap', data: { n: 1, big } }));
+    await until(() => b.got.some((m) => m.t === 'msg' && m.topic === 'snap'));
+    const m = b.got.find((x) => x.t === 'msg');
+    assert.equal(m.data.n, 1); assert.equal(m.data.big.length, 30000); assert.ok(m.from);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.ok(!a.got.some((x) => x.t === 'msg'), 'not echoed to the sender');
+    assert.ok(!c.got.some((x) => x.t === 'msg'), 'not heard in another room');
+    // someone leaves: the others get the new list
+    b.ws.close();
+    await until(() => a.got.filter((x) => x.t === 'peers').at(-1).peers.length === 1);
+    // a whole session over the relay
+    const tr = wsTransport(url), base = { kits: KIT_KEYS, ok: CHECKS, code: 'WXYZ' };
+    const H = new HostSession(await tr.open('WXYZ'), { ...base, pid: 'hostw', me: { name: 'Host' }, setup: SETUP });
+    const G = new GuestSession(await tr.open('WXYZ'), { ...base, pid: 'guestw', me: { name: 'Guest' } });
+    await until(() => H.list().length === 2);
+    let lobby = null; G.on('lobby', (L) => (lobby = L));
+    H.broadcast();
+    await until(() => lobby && lobby.pl.length === 2);
+    H.close(); G.close(); a.ws.close(); c.ws.close();
+  } finally { await relay.close(); }
+});

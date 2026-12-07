@@ -10,6 +10,7 @@ import { careerEntry, hasCareer } from './ui/career.js';
 import { managerEntry, hasDynasty } from './ui/manager.js';
 import { coachEntry, hasCoach } from './ui/coach.js';
 import { recordsPage } from './ui/records.js';
+import { multiEntry } from './ui/lobby.js';
 
 const app = {
   show(name) {
@@ -58,6 +59,7 @@ function renderMenu() {
     <button class="bib" data-go="coach"><span class="lbl">Coach</span><span class="sub">Your own group of runners</span></button>
     <button class="bib" data-go="manager"><span class="lbl">Team manager</span><span class="sub">Lineups, training, recruiting</span></button>
     <button class="bib" data-go="quick"><span class="lbl">Quick race</span><span class="sub">Any course, any field</span></button>
+    <button class="bib" data-go="multi"><span class="lbl">Race friends</span><span class="sub">One screen or online</span></button>
     <button class="bib" data-go="atlas"><span class="lbl">Course atlas</span><span class="sub">${COURSES.length} courses, mapped</span></button>
     <button class="bib" data-go="records"><span class="lbl">Records</span><span class="sub">Top 10s and PBs</span></button>`;
 }
@@ -66,6 +68,7 @@ $('#menu').addEventListener('click', (e) => {
   const go = b.dataset.go;
   if (go === 'quick') quickRace(app);
   if (go === 'atlas') atlas(app);
+  if (go === 'multi') multiEntry(app);
   if (go === 'career') careerEntry(app);
   if (go === 'manager') managerEntry(app);
   if (go === 'coach') coachEntry(app);

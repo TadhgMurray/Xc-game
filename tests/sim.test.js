@@ -152,3 +152,5 @@ await import('./bank.test.js');
 await import('./pixel.test.js');
 // the screens' markup helpers: fact rows and the race console's status lines
 await import('./ui.test.js');
+// multiplayer: several people in one race, the wire format, the session, the relay server
+await import('./multi.test.js');

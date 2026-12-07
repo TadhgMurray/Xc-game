@@ -15,6 +15,8 @@ import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
 import { eventFit, specialize } from '../sim/trackEvents.js';
+import { playersBlock, onPlayersClick, readNames, localPlayers, localRace, maxLocal } from './quickMulti.js';
+import { localHooks } from './multi.js';
 
 // the course rating on a card: seconds per 5 km against a flat track, at the division's distance
 const cardRating = (c, divKey) => { try { return courseRating(c, raceDistance(c, divKey)); } catch (e) { console.warn('course rating', e); return null; } };
@@ -44,7 +46,7 @@ export function paintCourseThumbs(root = document) {
 
 // Quick race is race day only: no training, no form, everyone fit and rested. Who you are
 // is a level and a strength; the rest is tactics.
-const STRENGTHS = {
+export const STRENGTHS = {
   allround: { label: 'All-rounder', sub: 'No weaknesses, no tricks', mod: {} },
   kicker: { label: 'Kicker', sub: 'Sit in, then fly over the last 400 m', mod: { kck: 12, spd: 6, end: -2, hil: -3 } },
   grinder: { label: 'Grinder', sub: 'Big engine; make it hard from a long way out', mod: { end: 3, con: 4, kck: -8, spd: -5 } },
@@ -52,26 +54,26 @@ const STRENGTHS = {
   mudder: { label: 'Mudder', sub: 'The worse the ground, the better', mod: { mud: 15, hil: 3, kck: -5, spd: -4 } },
   steepler: { label: 'Steepler', sub: 'Clean over the barriers and the water jump', mod: { kck: -3, spd: -2 }, hrd: 18, track: true },
 };
-const GOAL = { varsity: 0.25, star: 0.08, phenom: 0 };
+export const GOAL = { varsity: 0.25, star: 0.08, phenom: 0 };
 
-const LEVELS = [
+export const LEVELS = [
   { k: 'varsity', label: 'Varsity', off: 0, sub: 'A solid scorer' },
   { k: 'star', label: 'Star', off: 9, sub: 'Top-ten material' },
   { k: 'phenom', label: 'Phenom', off: 18, sub: 'Expected to win' },
 ];
 // On the track it is one runner per school or club, and no team score.
-const TRACK_FIELDS = {
+export const TRACK_FIELDS = {
   hs: [{ k: 'dual', label: 'Dual meet', n: 8, lvl: 2 }, { k: 'inv', label: 'Invitational', n: 12, lvl: 8 }, { k: 'champ', label: 'State final', n: 14, lvl: 17 }],
   college: [{ k: 'dual', label: 'Dual meet', n: 8, lvl: 2 }, { k: 'inv', label: 'Invitational', n: 14, lvl: 7 }, { k: 'champ', label: 'NCAA final', n: 16, lvl: 13 }],
   pro: [{ k: 'dual', label: 'Grand prix', n: 10, lvl: 0 }, { k: 'inv', label: 'Diamond League', n: 14, lvl: 2 }, { k: 'champ', label: 'World final', n: 16, lvl: 3 }],
 };
 // an 800 is run in lanes, eight at most (six indoors); a 1000 is ten at most; a steeple
 // field stays small enough to see the barriers
-const trackN = (f, D, c) => (D === 800 ? Math.min(f.n, c?.oval ? ovalOf(c).lanes : 8) : D === 1000 ? Math.min(f.n, 10) : isSteeple(D) ? Math.min(f.n, 14) : D >= 10000 ? Math.round(f.n * 1.5) : f.n);
+export const trackN = (f, D, c) => (D === 800 ? Math.min(f.n, c?.oval ? ovalOf(c).lanes : 8) : D === 1000 ? Math.min(f.n, 10) : isSteeple(D) ? Math.min(f.n, 14) : D >= 10000 ? Math.round(f.n * 1.5) : f.n);
 // indoor championships have their own names
 const INDOOR_CHAMP = { hs: 'Indoor nationals', college: 'NCAA Indoors', pro: 'US Indoors' }, INDOOR_INV = { hs: 'Invitational', college: 'Invitational', pro: 'Indoor Tour' };
-const fieldsFor = (tier, trk, course) => (trk ? TRACK_FIELDS[tier].map((f) => (!course?.indoor || f.k === 'dual' ? f : { ...f, label: (f.k === 'champ' ? INDOOR_CHAMP : INDOOR_INV)[tier] })) : FIELDS[tier]);
-const FIELDS = {
+export const fieldsFor = (tier, trk, course) => (trk ? TRACK_FIELDS[tier].map((f) => (!course?.indoor || f.k === 'dual' ? f : { ...f, label: (f.k === 'champ' ? INDOOR_CHAMP : INDOOR_INV)[tier] })) : FIELDS[tier]);
+export const FIELDS = {
   // lvl: how much stronger than an ordinary field; a championship draws the best
   hs: [{ k: 'dual', label: 'Dual meet', n: 2, lvl: 0 }, { k: 'inv', label: 'Invitational', n: 12, lvl: 4 }, { k: 'champ', label: 'Championship', n: 22, lvl: 13 }],
   college: [{ k: 'dual', label: 'Dual meet', n: 2, lvl: 0 }, { k: 'inv', label: 'Invitational', n: 14, lvl: 3 }, { k: 'champ', label: 'Nationals', n: 30, lvl: 10 }],
@@ -81,6 +83,7 @@ const FIELDS = {
 export function quickRace(app, preset = {}) {
   const saved = store.get('harrier.quick', {});
   const st = { kind: preset.course ? 'xc' : preset.track ? 'track' : saved.kind || 'xc', track: preset.track || saved.track || 'hayward', ev: saved.ev || {}, course: preset.course || saved.course || 'vcp', div: saved.div || 'hsB', field: saved.field || 'inv', role: saved.role || 'race', level: saved.level || 'star', str: STRENGTHS[saved.str] ? saved.str : 'allround', name: saved.name || 'Jordan Reyes' };
+  st.players = clamp(+saved.players || 1, 1, 4); st.mp = localPlayers(saved.mp); // more than one player on this screen (quickMulti.js)
   const render = () => {
     const tier = DIVISIONS[st.div].tier, trk = st.kind === 'track';
     const tc = courseById(st.track), fields = fieldsFor(tier, trk, tc);
@@ -90,6 +93,7 @@ export function quickRace(app, preset = {}) {
     if (rel && !(+st.leg < rel.legs.length)) st.leg = rel.legs.length - 1;
     if (!fields.find((f) => f.k === st.field)) st.field = 'inv';
     if (!trk && STRENGTHS[st.str].track) st.str = 'allround';
+    st.players = Math.min(st.players, maxLocal());
     const strs = Object.entries(STRENGTHS).filter(([, t]) => trk || !t.track);
     app.page(`
       <div class="band"><div class="band-in">
@@ -113,6 +117,7 @@ export function quickRace(app, preset = {}) {
             <div><label class="label" for="q-name">Runner name</label><input type="text" id="q-name" value="${esc(st.name)}" maxlength="28" autocomplete="off"></div>
             <div><span class="label">Level</span><div class="seg" data-k="level">${LEVELS.map((l) => `<button data-v="${l.k}" class="${st.level === l.k ? 'on' : ''}">${l.label}</button>`).join('')}</div></div>
             <div><span class="label">Your strength</span><div class="chips" data-k="str">${strs.map(([k, t]) => `<button class="chip ${st.str === k ? 'on' : ''}" data-v="${k}" title="${esc(t.sub)}">${t.label}</button>`).join('')}</div><div class="muted" style="font-size:14px;margin-top:6px">${esc(STRENGTHS[st.str].sub)}</div></div>
+            ${rel ? '' : playersBlock(st, trk)}
           </div>
         </div>
         <div class="q-go"><button class="btn go" id="q-go">To the start line</button><span id="q-sum"></span></div>
@@ -137,10 +142,13 @@ export function quickRace(app, preset = {}) {
     if (b.dataset.nav === 'home') return app.home();
     if (b.dataset.course) { st.course = b.dataset.course; render(); return; }
     if (b.dataset.track) { st.track = b.dataset.track; render(); return; }
+    readNames(st, page);
+    if (onPlayersClick(st, b)) { st.name = $('#q-name')?.value || st.name; render(); return; }
     const grp = b.closest('[data-k]');
     if (grp && b.dataset.v) {
       st.name = $('#q-name')?.value || st.name;
-      if (grp.dataset.k === 'event') st.ev[DIVISIONS[st.div].tier] = isRelay(b.dataset.v) ? b.dataset.v : +b.dataset.v;
+      if (grp.dataset.k === 'players') st.players = +b.dataset.v;
+      else if (grp.dataset.k === 'event') st.ev[DIVISIONS[st.div].tier] = isRelay(b.dataset.v) ? b.dataset.v : +b.dataset.v;
       else st[grp.dataset.k] = b.dataset.v;
       render(); return;
     }
@@ -151,6 +159,11 @@ export function quickRace(app, preset = {}) {
     const div = DIVISIONS[st.div], tier = div.tier;
     const trk = st.kind === 'track';
     if (trk && isRelay(st.ev[tier])) return startRelay(rng, div, tier);
+    if (st.role === 'race' && st.players > 1) { // two to four on this screen
+      const { race, humans } = localRace(st);
+      const back = () => quickRace(app, trk ? { track: st.track } : { course: st.course });
+      return runRace(app, { race, mode: 'player', multi: localHooks(race, humans), onDone: back, continueLabel: 'Back to setup', onQuit: back });
+    }
     const course = courseById(trk ? st.track : st.course);
     const f = fieldsFor(tier, trk, course).find((x) => x.k === st.field);
     const D = trk ? +st.ev[tier] : raceDistance(course, st.div);
@@ -204,7 +217,7 @@ export function quickRace(app, preset = {}) {
 
 // A track field: draw half as many again and keep the event's specialists (an 800 runner's
 // speed, a steepler's hurdling), so the 800 is not won by a 10,000 m runner.
-function trackField(rng, ev, tier, opts) {
+export function trackField(rng, ev, tier, opts) {
   const need = opts.nTeams, include = opts.include || [];
   const f = makeField(rng, { ...opts, nTeams: Math.ceil(need * 1.5), include: [] });
   const picked = f.entrants.map((e) => ({ e, k: eventFit(e.ath, ev) + rng.normal(0, 1.5) })).sort((a, b) => b.k - a.k).slice(0, need).map((x) => x.e);
