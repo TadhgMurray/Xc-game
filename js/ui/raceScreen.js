@@ -11,6 +11,7 @@ import { showResults, distLabel } from './results.js';
 import { factsRow, statusHtml } from './facts.js';
 import { courseRating, courseParts, conditions, raceDay, dayParts, secText } from '../sim/rating.js';
 import { steepleCue, realAt } from '../sim/trackEvents.js';
+import { mudCue } from '../sim/mudLines.js';
 import { sound } from '../audio.js';
 import { forecastLines, forecastShort } from '../sim/weather.js';
 import { courseLook } from './look.js';
@@ -504,7 +505,10 @@ export function runRace(app, opts) {
       // on a track every bend is the same, so the reminder stops after the first two laps
       if (assist !== 'none' && P.s > 200 && !(race.course.track && P.s > 2 * race.course.lap)) {
         const bend = race.track.bendAhead[race.track.idx(P.s)];
-        if (Math.abs(bend) > 0.006) st.push(`<span>${bend > 0 ? 'Left' : 'Right'} bend</span>`);
+        // a muddy bend whose inside the field has cut up: the firmer line is wider (mudLines.js)
+        const cue = Math.abs(bend) > 0.003 && mudCue(race, P);
+        if (cue) st.unshift(`<span class="hill">${esc(cue)}</span>`);
+        else if (Math.abs(bend) > 0.006) st.push(`<span>${bend > 0 ? 'Left' : 'Right'} bend</span>`);
       }
       // the wind where you are, and the rivals around you
       const h = race.track.head[race.track.idx(P.s)];

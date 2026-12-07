@@ -1204,7 +1204,7 @@ export class Scene {
       case 'track': c = this.course.surface || '#b5523b'; break;
       default: c = th.grass;
     }
-    const mud = tr.mudAt(i);
+    const mud = tr.goingAt?.(i)?.firm ?? tr.mudAt(i); // mud lines: the ground beside the churned line
     if (t === 'grass' && mud > 0.15) c = mix(c, '#5a4330', mud * 0.5);
     const g = tr.grade[i] * 1.6 * -this.sunDir;
     return shade(c, clamp(g, -0.16, 0.16));
@@ -1263,7 +1263,7 @@ export class Scene {
     // detail: mud ruts and puddles, leaf litter, chalk lines
     for (let m = a; m < b; m++) {
       const i = tr.idx(clamp(m, 0, D)), w = tr.widthAt(clamp(m, 0, D));
-      const mud = tr.mudAt(i);
+      const mud = tr.goingAt?.(i)?.firm ?? tr.mudAt(i); // the churned line itself is drawn by sideCourse
       const t = tr.terr[i];
       if (mud > 0.4) {
         // ruts: broken, wandering tracks spread over the width, not ruled parallel lines

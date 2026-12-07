@@ -9,6 +9,7 @@ import { physiology, trackPhysiology, dayFormRoll, shortName } from './athlete.j
 import { buildPlan } from './plan.js';
 import { ovalOf, turnCost, altitudeCS, altitudeReserve } from '../data/oval.js';
 import { LiveWeather, makeForecast } from './weather.js';
+import { initLines, churnStrip, mudAtO, chooseMudLine, going } from './mudLines.js';
 import { eventPlan, setupEvent, steepleStep, laneGrid, laneStep, pace800, isShortEv, eventPhysiology, introLine, steepleCommentary, realAt } from './trackEvents.js';
 
 // a place name in the middle of a sentence: "onto the Bridge", not "onto The Bridge"
@@ -131,16 +132,22 @@ export class Track {
     let lo = Infinity, hi = -Infinity;
     for (let i = 0; i < N; i++) { lo = Math.min(lo, this.elev[i]); hi = Math.max(hi, this.elev[i]); }
     this.minE = lo; this.maxE = hi;
+    this.lines = initLines(this); // mud lines: strips across the course that churn on their own
   }
   idx(s) { return clamp(Math.floor(s), 0, this.D + 1); }
   // the going underfoot: the course's mud, what the field has churned, and today's rain
   mudAt(i) { return this.wet ? clamp(this.mudness[i] + this.soak[i] * this.wet, 0, 1.25) : this.mudness[i]; }
+  // and o metres right of the middle of the course (mudLines.js): the line the field takes churns first
+  mudAtO(i, o) { return mudAtO(this, i, o); }
+  // for drawing: { o, rut, firm }, where the churned line runs and the going on it and beside
+  // it, or null where the ground has no strips (then mudAt is the going everywhere)
+  goingAt(i) { return this.lines ? going(this, i) : null; }
   costRef(i) {
     return gradeFactor(this.grade[i], 3.2, 2.2) * this.tcost[i] * (1 + this.mudAt(i) * 0.13) * this.heat * this.obst[i] * this.wxK;
   }
-  cost(s, ph) {
+  cost(s, ph, o) {
     const i = this.idx(s);
-    return gradeFactor(this.grade[i], ph.upK, ph.downK) * this.tcost[i] * (1 + this.mudAt(i) * ph.mudK) * this.heat * this.obst[i] * this.wxK;
+    return gradeFactor(this.grade[i], ph.upK, ph.downK) * this.tcost[i] * (1 + (o == null || !this.lines ? this.mudAt(i) : mudAtO(this, i, o)) * ph.mudK) * this.heat * this.obst[i] * this.wxK;
   }
   // the pacing integral, after the weather changes the going
   refreshE() { for (let i = 1; i < this.E.length; i++) this.E[i] = this.E[i - 1] + this.costRef(i - 1); }
@@ -180,7 +187,7 @@ export class Track {
   // Evolving mud: every runner who crosses a metre of soft ground cuts it up a little more,
   // and it saturates after a few hundred pairs of spikes. On a lapped course the same ground
   // comes round again, so later laps run heavier than the first.
-  churn(a, b) {
+  churn(a, b, o) {
     if (!this.mud0) { this.mud0 = Float32Array.from(this.mudness); this.passes = new Float32Array(Math.ceil(this.lap) + 1); }
     const N = this.mudness.length, lap = Math.round(this.lap);
     for (let m = Math.max(0, Math.floor(a) + 1), e = Math.min(this.D, Math.floor(b)); m <= e; m++) {
@@ -188,6 +195,7 @@ export class Track {
       const p = (this.offset + m) % lap, n = ++this.passes[p], x = 1 - Math.exp((-n / 300) * (this.wet > 0 ? 1 + 1.5 * Math.min(1, this.wet) : 1)); // rain makes it go faster
       const cw = this.wet > 0 ? 1 + 0.8 * this.wet : 1; // and deeper
       for (let i = (((p - this.offset) % lap) + lap) % lap; i < N; i += lap) this.mudness[i] = Math.min(1, this.mud0[i] + this.churnCap[i] * x * cw);
+      if (this.lines && o != null) churnStrip(this, m, o, this.wet);
     }
   }
   // Wind: a headwind costs the runner at the front more, and makes a draft worth more.
@@ -463,6 +471,7 @@ export class Race {
       if (r.order && this.t < r.order.until) tgt *= r.order.type === 'push' ? 1.04 : r.order.type === 'settle' ? 0.965 : 1;
     }
     if (isShortEv(this.ev)) tgt = pace800(this, r, tgt);
+    if (this.track.lines) chooseMudLine(this, r); // the inside of a muddy bend or the firmer outside
     r.noise = clamp(r.noise * 0.9 + this.rng.normal(0, ph.noise * 0.35), -ph.noise, ph.noise);
     r.target = tgt * (1 + r.noise);
   }
@@ -579,7 +588,7 @@ export class Race {
       else if (r.w <= 0) tgt = Math.min(tgt, cs * 0.97); // on fumes in the home straight
       const acc = (r.vEq < cs * 0.8 ? 2.2 : 0.7) * (r.accK || 1); // relay hook: accK, a sprinter's quicker pick-up
       r.vEq += clamp(tgt - r.vEq, -0.9 * dt, acc * dt);
-      const c = tr.cost(Math.max(0, r.s), r.ph) * (draft ? tr.draftK[tr.idx(Math.max(0, r.s))] : 1);
+      const c = tr.cost(Math.max(0, r.s), r.ph, r.l - w / 2) * (draft ? tr.draftK[tr.idx(Math.max(0, r.s))] : 1);
       let v = r.vEq / c;
       r.blocked = false;
       const steering = r.isPlayer && !r.ctrl.auto; // the player picks their own way round
@@ -638,6 +647,7 @@ export class Race {
         if (Math.abs(bend) > 0.003 && r.s > 200) {
           const inside = bend > 0 ? lo + 0.3 : hi - 0.3;
           r.lt = lerp(r.lt, inside, clamp((Math.abs(bend) - 0.003) * 90, 0, 1) * (0.25 + 0.55 * (r.ath.a.iq || 50) / 100));
+          if (r.mudO != null) r.lt = lerp(r.lt, w / 2 + r.mudO, 0.85); // mud lines: the firmer outside
         }
       }
       r.lt = clamp(r.lt, lo, hi);
@@ -668,7 +678,7 @@ export class Race {
         const ix = tr.idx(Math.max(0, r.s));
         let k = FALL_RATE * contact + PILE_RATE * pile;
         if (r.s < 300) k *= 4; // the start crush
-        k *= 1 + 1.6 * tr.mudAt(ix);
+        k *= 1 + 1.6 * tr.mudAtO(ix, r.l - w / 2);
         if (tr.grade[ix] < -0.04) k *= 1.6; // downhill, feet everywhere
         if (tr.obst[ix] > 1.05) k *= 2.2; // hay bales, water
         if (this.course.track) k *= 0.6;
@@ -698,7 +708,7 @@ export class Race {
       // advance
       const prev = r.s;
       r.s += (v * dt) / tr.lineFactor(r.s, r.l - w / 2); // the inside of a bend is shorter
-      tr.churn(prev, r.s);
+      tr.churn(prev, r.s, r.l - w / 2);
       const pk = Math.floor(Math.max(0, r.s) / 5);
       if (pk < this.passT.length && this.passT[pk] < 0) this.passT[pk] = this.t;
       // obstacles: hop

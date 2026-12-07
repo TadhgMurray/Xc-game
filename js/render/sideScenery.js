@@ -640,6 +640,13 @@ export function sideField(sc, ctx, s0, s1) {
 const natW = (sc, i) => sc.course.s[sc.track.sec[i]][4];
 // the line most runners take: wanders a little across the course
 export const lineC = (s, w) => w * 0.5 + (vn(s / 27, 401) - 0.5) * Math.min(w * 0.35, 5);
+// On ground with mud lines (sim/mudLines.js) the line moves over to where the field has cut it
+// up, as the race goes on, and mud is the going on it; firm is the going beside it.
+export function lineAt(tr, m, w, i) {
+  const g = tr.goingAt?.(i), lc = lineC(m, w);
+  if (!g) { const mud = tr.mudAt(i); return { lc, mud, firm: mud, k: 0 }; }
+  return { lc: g.o == null ? lc : lerp(lc, clamp(w / 2 + g.o, 0.6, w - 0.6), clamp(g.k * 2.5, 0, 1)), mud: g.rut, firm: g.firm, k: g.k };
+}
 
 // Over the course surface (after its colour and texture, before the ruts, puddles and
 // leaves): grass outside the trail where the start field or a funnel widens a trail; mown
@@ -654,7 +661,8 @@ export function sideCourse(sc, ctx, a, b) {
   for (let m = a - 1; m <= b + 1; m++) {
     const sm = clamp(m, 0, D), i = tr.idx(sm), w = tr.widthAt(sm), t = tr.terr[i];
     const nat = natW(sc, i), wide = TRAILS.has(t) && t !== 'mud' && w > nat + 3;
-    pts.push({ s: m, w, lc: lineC(m, w), t, mud: tr.mudAt(i), g: tr.grade[i], wide, nat });
+    const ln = lineAt(tr, m, w, i);
+    pts.push({ s: m, w, lc: ln.lc, t, mud: ln.mud, k: ln.k, g: tr.grade[i], wide, nat });
   }
   const poly = (fill, lo, hi) => { // a band between lateral offsets lo(p) and hi(p), skipping where hi <= lo
     ctx.fillStyle = fill; ctx.beginPath();
@@ -703,7 +711,7 @@ export function sideCourse(sc, ctx, a, b) {
   //    and where it's soft, and to dark mud when it's wet
   const hw = (p) => Math.min(p.w * 0.5, 0.9 + p.w * 0.04);
   const heavy = (p) => (p.s < 90 ? 0.25 : 0) + (D - p.s < 80 ? 0.25 : 0);
-  const earth = (p) => clamp((Math.abs(p.g) - 0.03) * 8, 0, 0.7) + clamp((p.mud - 0.18) * 1.7, 0, 1) + heavy(p);
+  const earth = (p) => clamp((Math.abs(p.g) - 0.03) * 8, 0, 0.7) + clamp((p.mud - 0.18) * 1.7, 0, 1) + heavy(p) + p.k * 0.4; // k: worn by the field (mud lines)
   const trample = rgba(mix(th.grass, '#dcd3a0', 0.6), S.real ? 0.26 : 0.3);
   poly(trample, (p) => (isGrass(p) && !p.wide ? p.lc - hw(p) * (1.25 + 0.35 * vn(p.s / 5, 421)) : 1e9), (p) => (isGrass(p) && !p.wide ? p.lc + hw(p) * (1.25 + 0.35 * vn(p.s / 6, 422)) : -1));
   poly(trample, (p) => (isGrass(p) && !p.wide ? p.lc - hw(p) * 0.7 : 1e9), (p) => (isGrass(p) && !p.wide ? p.lc + hw(p) * 0.75 : -1));

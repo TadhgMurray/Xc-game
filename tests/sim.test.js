@@ -189,3 +189,5 @@ await import('./fixes.test.js');
 await import('./look.test.js');
 // split screen for players on one screen: layout, defaults, and views that share their work
 await import('./split.test.js');
+// mud lines: the churned inside of the bends against the firmer, longer outside
+await import('./mudLines.test.js');

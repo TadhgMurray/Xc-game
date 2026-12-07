@@ -8,7 +8,7 @@
 
 import { clamp, mix, rgbToHex } from '../util.js';
 import { ramp, posterize } from './pixel.js';
-import { lineC } from './sideScenery.js';
+import { lineAt } from './sideScenery.js';
 
 const AUTUMN = ['#c8641e', '#d98b2b', '#b8452a', '#e2b13c', '#a8662a', '#c97a2c'];
 const TRAILS = new Set(['dirt', 'woods', 'gravel', 'sand']);
@@ -196,13 +196,13 @@ export function pxCourseSide(sc, ctx, a0, b0) {
   for (let m = Math.floor(a0); m < b0; m++) {
     const sm = clamp(m, 0, D), i = tr.idx(sm), t = tr.terr[i];
     if (t === 'paved' || t === 'track') continue;
-    const w = tr.widthAt(sm), lc = lineC(m, w), hw = Math.min(w * 0.5, 0.9 + w * 0.04), mud = tr.mudAt(i) + wet * 0.3;
+    const w = tr.widthAt(sm), ln = lineAt(tr, m, w, i), lc = ln.lc, hw = Math.min(w * 0.5, 0.9 + w * 0.04), mud = ln.mud + wet * 0.3, firm = ln.firm + wet * 0.3;
     for (let c = 0; c < w * 3; c++) {
       const key = m * 7919 + c, l = (c + rnd(key, 3)) / 3;
       const s = m + rnd(key, 2);
       if (rnd(key, 1) > 0.55 * thick(s, l) * (1 - (st?.snow || 0) * 0.6)) continue;
       const onLine = Math.abs(l - lc) < hw * 1.15, edge = l < 0.5 || l > w - 0.5;
-      const kind = courseKind(t, rnd(key, 4), s, l, onLine, edge, mud, wet, leaves);
+      const kind = courseKind(t, rnd(key, 4), s, l, onLine, edge, onLine ? mud : firm, wet, leaves);
       if (!kind) continue;
       mark(B, K, kind, Math.round(sc.sx(s) * a), Math.round(sc.ly(s, l) * a), rnd(key, 5), rnd(key, 6), true);
     }
@@ -219,7 +219,7 @@ export function pxChaseStrip(scn, x, a, b, o, fade, reach) {
   const sc = scn.sc, K = (sc.gk ||= groundKit(sc.theme)), q = scn.lq, W = sc.W * q;
   // the layer ends at the bottom of the view: marks below it (under the console) aren't made
   const Hl = (scn.layer ? scn.layer.height : Infinity) + 3;
-  const terr = a.terr, wet = scn.wxs ? Math.max(0, scn.wxs.wet) + scn.wxs.rain * 0.3 : 0, mud = a.mud + (terr === 'grass' ? wet * 0.4 : 0);
+  const terr = a.terr, wet = scn.wxs ? Math.max(0, scn.wxs.wet) + scn.wxs.rain * 0.3 : 0, mud = a.mud + (terr === 'grass' ? wet * 0.4 : 0), rut = (a.rut ?? a.mud) + (terr === 'grass' ? wet * 0.4 : 0);
   const leaves = !!sc.theme.leaves, B = new PxBatch(), snow = clamp(scn.wxs ? scn.wxs.snow : 0, 0, 1);
   for (let m = Math.ceil(a.s); m < b.s; m++) {
     for (const [zone, off, half] of [[0, 0, a.hw], [-1, -(a.hw + reach / 2), reach / 2], [1, a.hw + reach / 2, reach / 2]]) {
@@ -243,7 +243,7 @@ export function pxChaseStrip(scn, x, a, b, o, fade, reach) {
         const r = rnd(key, 3), s = m + v, l = off + u;
         if (rnd(key, 6) > thick(s, l) * (1 - snow * (zone ? 0.92 : 0.6))) continue; // snow lying covers most of it
         const kind = zone ? fieldKind(r, s, l, o.woods, leaves) : terr === 'paved' || terr === 'track' ? null
-          : courseKind(terr, r, s, l, Math.abs(u) < a.hw * 0.4, Math.abs(u) > a.hw * 0.7, mud > 0.6 ? 1 : 0, wet, leaves);
+          : courseKind(terr, r, s, l, Math.abs(u) < a.hw * 0.4, Math.abs(u) > a.hw * 0.7, (Math.abs(u) < a.hw * 0.4 ? rut : mud) > 0.6 ? 1 : 0, wet, leaves);
         if (!kind) continue;
         mark(B, K, kind, X, Y, rnd(key, 4), rnd(key, 5), ppa > 14);
       }
