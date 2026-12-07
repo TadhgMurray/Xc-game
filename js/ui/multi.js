@@ -9,6 +9,7 @@
 
 import { $, $$, esc, clamp, lerp, fmtTime, ordinal } from '../util.js';
 import { shortName } from '../sim/athlete.js';
+import { takeDial } from '../sim/race.js';
 import { encodeSnap, decodeSnap, encodeInput, applyInput, readFlags, finOf, PER } from '../net/protocol.js';
 import { statusHtml } from './facts.js';
 
@@ -59,8 +60,8 @@ function controls(race, P, assistOf) {
   const c = P.ctrl;
   const touch = () => { c.touched = true; };
   return {
-    effort(d) { touch(); c.auto = false; c.follow = false; c.effort = clamp(c.effort + d, 0.7, 1.4); },
-    steer(dir) { touch(); if (c.steer === dir) return; c.steer = dir; if (!dir) P.lt = P.l; },
+    effort(d) { takeDial(race, P); c.effort = clamp(c.effort + d, 0.7, 1.4); },
+    steer(dir) { if (c.steer === dir) return; c.steer = dir; if (!dir) P.lt = P.l; },
     surge(on) { touch(); c.surge = on; if (on && !P.done && race.D - P.s < 8 && P.dipAt == null) c.dip = true; },
     follow() { touch(); c.follow = !c.follow; c.auto = false; },
     auto() { if (assistOf() !== 'full') return; touch(); c.auto = !c.auto; c.follow = false; },

@@ -259,12 +259,12 @@ export class RelayRace extends Race {
     const c = r.ctrl;
     if (!this.isMine(r) || c.auto) { this.decide(r); return r.target; }
     const L = this.leg(r), cs = this.csNow(r), ref = this.effortRef(r);
-    if (!c.touched) {
-      if (r.relay.k === 0 && L.dist >= 1200 && r.s - L.start < 150) return cs * r.ph.startBoost;
-      c.touched = true;
+    if (c.surge) return r.ph.vmax;
+    if (!c.dialSet) {
+      if (!c.touched && r.relay.k === 0 && L.dist >= 1200 && r.s - L.start < 150) return cs * r.ph.startBoost;
+      c.touched = true; c.dialSet = true;
       c.effort = clamp(Math.round((this.sustainable(r) / ref) * 0.975 * 200) / 200, 0.8, 1.25);
     }
-    if (c.surge) return r.ph.vmax;
     if (c.follow) {
       const ahead = this.groupAhead(r, 12);
       if (ahead) return Math.min(r.ph.vmax, ahead.v * this.track.cost(r.s, r.ph) * 1.008);

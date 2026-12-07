@@ -6,6 +6,7 @@ import { Scene } from '../render/scene.js';
 import { nextStyle } from '../render/pixel.js';
 import { drawProfile, drawMap } from '../render/overview.js';
 import { shortName, fullName } from '../sim/athlete.js';
+import { takeDial } from '../sim/race.js';
 import { showResults, distLabel } from './results.js';
 import { factsRow, statusHtml } from './facts.js';
 import { courseRating, courseParts, conditions, raceDay, dayParts, secText } from '../sim/rating.js';
@@ -72,13 +73,14 @@ export function runRace(app, opts) {
   const scene = new Scene(cv);
   scene.setRace(race);
   sound.begin(race);
-  const setView = (v) => {
+  // behind is the default; a view you pick yourself is remembered
+  const setView = (v, pick = false) => {
     scene.view = v;
-    store.set('harrier.view', v);
+    if (pick) store.set('harrier.viewPick', v);
     $('#h-view', root).textContent = v === 'chase' ? 'Side view' : 'Behind';
     $('#h-view', root).classList.toggle('on', v === 'chase');
   };
-  setView(store.get('harrier.view') === 'chase' ? 'chase' : 'side');
+  setView(store.get('harrier.viewPick') === 'side' ? 'side' : 'chase');
   if (mode === 'manager' && myTeam) {
     scene.highlightTeam = myTeam;
     const mine = race.runners.filter((r) => r.teamId === myTeam).sort((a, b) => b.ath.a.end - a.ath.a.end);
@@ -101,10 +103,10 @@ export function runRace(app, opts) {
   // --- input -------------------------------------------------------------
   const ctrl = P?.ctrl;
   const touch = () => { if (ctrl) ctrl.touched = true; };
-  const effortBy = (d) => { if (!ctrl) return; touch(); ctrl.auto = false; ctrl.follow = false; ctrl.effort = clamp(ctrl.effort + d, 0.7, 1.4); };
+  const effortBy = (d) => { if (!ctrl) return; takeDial(race, P); ctrl.effort = clamp(ctrl.effort + d, 0.7, 1.4); };
   const setGfx = (g) => { scene.setGfx(g); $$('[data-gfx]', root).forEach((x) => x.classList.toggle('on', x.dataset.gfx === scene.style)); };
   // steering: hold a direction to drift across the course, let go to hold that line
-  const steer = (dir) => { if (!ctrl) return; touch(); ctrl.steer = dir; if (!dir && P) P.lt = P.l; };
+  const steer = (dir) => { if (!ctrl) return; ctrl.steer = dir; if (!dir && P) P.lt = P.l; };
   // assists: full (pacing arrow, hints, auto-pace), hints (no arrow or auto-pace), or none
   let assist = store.get('harrier.assist') || 'full';
   const applyAssist = () => {
@@ -132,7 +134,7 @@ export function runRace(app, opts) {
       case 'ArrowRight': if (down) steer(1); else if (ctrl?.steer === 1) steer(0); e.preventDefault(); break;
       case 'KeyP': case 'Escape': if (down) togglePause(); break;
       case 'KeyC': if (down) { cycleCam(1); if (state.spectating) setCam('manual', true); } break;
-      case 'KeyV': if (down) setView(scene.view === 'chase' ? 'side' : 'chase'); break;
+      case 'KeyV': if (down) setView(scene.view === 'chase' ? 'side' : 'chase', true); break;
       case 'KeyG': if (down) setGfx(nextStyle(scene.style)); break;
       case 'KeyM': if (down) sound.toggle(); break;
       default:
@@ -168,7 +170,7 @@ export function runRace(app, opts) {
     if (b.dataset.cam) setCam(b.dataset.cam);
     if (b.id === 'h-pause') togglePause();
     if (b.dataset.o2 === 'res') finishNow();
-    if (b.id === 'h-view') setView(scene.view === 'chase' ? 'side' : 'chase');
+    if (b.id === 'h-view') setView(scene.view === 'chase' ? 'side' : 'chase', true);
     if (b.id === 'h-board') $('#board', root).classList.toggle('hidden-sm');
     if (b.dataset.t) { state.tab = b.dataset.t; $$('.board .tabs button', root).forEach((x) => x.classList.toggle('on', x === b)); state.boardT = 0; }
     if (b.dataset.order) {

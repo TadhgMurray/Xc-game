@@ -153,7 +153,7 @@ export function decodeInput(m) {
 export function applyInput(race, r, inp) {
   const c = r.ctrl; if (!c || r.done) return;
   if (inp.touched) c.touched = true;
-  if (inp.effort != null) c.effort = inp.effort;
+  if (inp.effort != null) { c.effort = inp.effort; c.dialSet = true; }
   c.surge = inp.surge; c.follow = inp.follow && !inp.auto; c.auto = inp.auto;
   if (inp.steer !== (c.steer || 0)) { c.steer = inp.steer; if (!inp.steer) r.lt = r.l; }
   if (inp.dip && race.D - r.s < 8 && r.dipAt == null) c.dip = true;

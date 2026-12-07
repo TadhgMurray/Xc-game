@@ -24,7 +24,7 @@ function scripted(cid, div, seed) {
   const me = race.player;
   while (!race.done && race.t < 10000) {
     const t = race.t;
-    if (t > 60 && t < 61) { me.ctrl.touched = true; me.ctrl.effort = 1.04; }
+    if (t > 60 && t < 61) { me.ctrl.touched = true; me.ctrl.dialSet = true; me.ctrl.effort = 1.04; }
     if (t > 100 && t < 103) me.ctrl.steer = -1; else if (me.ctrl.steer) { me.ctrl.steer = 0; me.lt = me.l; }
     me.ctrl.surge = t > 200 && t < 206;
     if (t > 300 && t < 301) me.ctrl.follow = true;
@@ -65,7 +65,7 @@ test('several people race at once, each on their own controls', () => {
   const run = (ea, eb) => {
     const race = buildMpRace(SETUP, HUM);
     const [A, B] = race.humans;
-    for (const [r, e] of [[A, ea], [B, eb]]) { r.ctrl.touched = true; r.ctrl.effort = e; }
+    for (const [r, e] of [[A, ea], [B, eb]]) { r.ctrl.touched = true; r.ctrl.dialSet = true; r.ctrl.effort = e; }
     race.simulateToEnd(0.25);
     // each hears about their own finish
     // (a photo finish is announced as that instead)
@@ -225,4 +225,24 @@ test('the relay passes messages between players in a room, and only there', { sk
     await until(() => lobby && lobby.pl.length === 2);
     H.close(); G.close(); a.ws.close(); c.ws.close();
   } finally { await relay.close(); }
+});
+
+test('the first press of Ease is a small step down from the pace being run', async () => {
+  const { takeDial } = await import('../js/sim/race.js');
+  const rng = new RNG(5);
+  const course = COURSES.find((c) => c.id === 'vcp');
+  const f = makeField(rng, { divKey: 'hsB', nTeams: 10 });
+  const race = new Race({ course, divKey: 'hsB', distance: raceDistance(course, 'hsB'), entrants: f.entrants, teams: f.teams, scoring: scoringFor('hs'), seed: 5, playerIds: [f.entrants[3].ath.id], raceDay: true });
+  const me = race.player;
+  const press = () => { const before = me.target; takeDial(race, me); me.ctrl.effort -= 0.005; race.step(0.25); return race.effortRef(me) * me.ctrl.effort / before; };
+  while (race.t < 4) race.step(0.25);
+  me.ctrl.steer = 1; race.step(0.25); me.ctrl.steer = 0;
+  assert.ok(!me.ctrl.touched, 'steering keeps the start sprint going');
+  let k = press();
+  assert.ok(k < 1 && k > 0.985, 'in the start sprint: ' + k);
+  while (race.t < 200) race.step(0.25);
+  me.ctrl.auto = true; race.step(0.25); race.step(0.5);
+  k = press();
+  assert.ok(k < 1.01 && k > 0.98, 'from auto-pace: ' + k);
+  assert.equal(me.ctrl.auto, false);
 });
