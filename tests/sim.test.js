@@ -150,6 +150,8 @@ await import('./trackScenery.test.js');
 await import('./bank.test.js');
 // the pixel style: palette, sprite frames, the graphics choice and old saved choices
 await import('./pixel.test.js');
+// what made the picture flash: a steady palette, the sun fading with the weather, near ground marks
+await import('./flash.test.js');
 // the screens' markup helpers: fact rows and the race console's status lines
 await import('./ui.test.js');
 // runner names: the pools, no repeats in a field, no famous runners, old saves keep their names

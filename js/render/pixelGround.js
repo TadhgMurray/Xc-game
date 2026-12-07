@@ -223,9 +223,19 @@ export function pxChaseStrip(scn, x, a, b, o, fade, reach) {
     for (const [zone, off, half] of [[0, 0, a.hw], [-1, -(a.hw + reach / 2), reach / 2], [1, a.hw + reach / 2, reach / 2]]) {
       const Bs = scn.basis(m, off); if (!Bs) continue;
       const ppa = Bs.k * q, n = Math.min(Math.round(Math.min(60, (ppa * ppa) / 40) * half * 2), 400);
+      // close to the camera one straight-line map can't reach across the whole zone: each
+      // metre across gets its own
+      const cells = Bs.d < half * 4 ? new Map() : null;
       for (let j = 0; j < n; j++) {
         const key = m * 9973 + j * 7 + zone * 3 + 11, u = (rnd(key, 1) * 2 - 1) * half, v = rnd(key, 2);
-        const X = Math.round((Bs.x + Bs.ux * u + Bs.vx * v) * q), Y = Math.round((Bs.y + Bs.uy * u + Bs.vy * v) * q);
+        let Bc = Bs, du = u;
+        if (cells) {
+          const c0 = Math.round(off + u);
+          if (!cells.has(c0)) cells.set(c0, scn.basis(m, c0));
+          Bc = cells.get(c0); du = off + u - c0;
+          if (!Bc) continue;
+        }
+        const X = Math.round((Bc.x + Bc.ux * du + Bc.vx * v) * q), Y = Math.round((Bc.y + Bc.uy * du + Bc.vy * v) * q);
         if (X < -3 || X > W + 3) continue;
         const r = rnd(key, 3), s = m + v, l = off + u;
         if (rnd(key, 6) > thick(s, l) * (1 - snow * (zone ? 0.92 : 0.6))) continue; // snow lying covers most of it

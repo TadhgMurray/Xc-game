@@ -16,6 +16,7 @@ import { buildSide, drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, 
 import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
 import { styleFrom, artScale, scenePalette, Quantizer } from './pixel.js';
 import { PixelPeople } from './pixelPeople.js';
+import { sunIn, easeTo } from './skyEase.js';
 import { treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
 import { pxFieldSide, pxCourseSide, flattenScene, flattenSide, bandFill, PxBatch } from './pixelGround.js';
 
@@ -72,7 +73,21 @@ export class Scene {
     this.camElev = this.track.elevAt(Math.max(0, this.camS));
     this.parts = [];
     this.chase = null;
+    this.sunE = null;
     this.resize(true);
+  }
+
+  // put the side view's camera straight on the runner it follows, as if it had been there all
+  // along (the title screen's race starts mid-race: without this the first second was the
+  // camera swooping in from the last course, a screen of grass at the wrong height)
+  snapCamera() {
+    const f = this.follow || this.race?.player || this.race?.leader;
+    if (!f) return;
+    this.zoom = this.zoomTarget;
+    const ppm = this.basePpm * this.zoom;
+    this.camS = this.fixedS != null ? this.fixedS : f.s + (this.W * 0.12) / ppm;
+    this.camElev = this.track.elevAt(clamp(this.camS, 0, this.track.D));
+    this.exSnap = true;
   }
 
   resize(force) {
@@ -687,7 +702,8 @@ export class Scene {
     let lo = Infinity, hi = -Infinity;
     for (let s = s0; s <= s1; s += 4) { const e = track.elevAt(clamp(s, 0, track.D)); lo = Math.min(lo, e); hi = Math.max(hi, e); }
     const exT = clamp((H * 0.42) / ((hi - lo) * ppm + 1), 1.0, 2.6); // hills are exaggerated, so they read as hills
-    this.ex += (exT - this.ex) * Math.min(1, dt * 2);
+    this.ex += (exT - this.ex) * (this.exSnap ? 1 : Math.min(1, dt * 2));
+    this.exSnap = false;
     this.camElev += (track.elevAt(clamp(this.camS, 0, track.D)) - this.camElev) * (1 - Math.exp(-dt * 4 * Math.max(1, this.timeScale)));
     // the pixel style scrolls in whole art pixels, like a pixel-art game: the camera is drawn
     // from a copy snapped to the art grid, and eases on from where it really is
@@ -777,18 +793,20 @@ export class Scene {
     if (this.course.indoor) return this.drawArena(ctx);
     const [sxp, syp, sc] = theme.sun;
     const sunX = W * sxp, sunY = H * syp;
-    const overcast = this.course.weather !== 'clear' || (this.race.weather?.state().dark ?? 0) > 0.12;
+    // how far the sun has gone in (0 sun out, 1 overcast): rain arriving dims it over the
+    // seconds the rain takes to build, rather than switching it off in one frame
+    const ov = (this.sunE = easeTo(this.sunE, sunIn(this.course.weather, this.race.weather?.state().dark ?? 0), this.dtLast));
     if (this.pixel) {
       // the pixel style: the sky in flat bands, the sun's glow in flat rings
       bandFill(ctx, [[0, theme.sky[0]], [1, theme.sky[1]]], 0, this.horizonY + (H - this.insetBottom) * 0.1, W, 8, 0, H, this.dpr);
-      for (const [r, al] of [[0.42, 0.1], [0.26, 0.12], [0.13, 0.2]]) { ctx.fillStyle = rgba(sc, al * (overcast ? 0.6 : 1)); ctx.beginPath(); ctx.arc(sunX, sunY, r * H * (overcast ? 1.3 : 1), 0, TAU); ctx.fill(); }
+      for (const [r, al] of [[0.42, 0.1], [0.26, 0.12], [0.13, 0.2]]) { ctx.fillStyle = rgba(sc, al * (1 - 0.4 * ov)); ctx.beginPath(); ctx.arc(sunX, sunY, r * H * (1 + 0.3 * ov), 0, TAU); ctx.fill(); }
     } else {
       ctx.fillStyle = this.skyGrad; ctx.fillRect(0, 0, W, H);
-      const g = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, H * (overcast ? 0.7 : 0.5));
-      g.addColorStop(0, rgba(sc, overcast ? 0.45 : 0.9)); g.addColorStop(0.15, rgba(sc, overcast ? 0.2 : 0.35)); g.addColorStop(1, rgba(sc, 0));
+      const g = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, H * (0.5 + 0.2 * ov));
+      g.addColorStop(0, rgba(sc, 0.9 - 0.45 * ov)); g.addColorStop(0.15, rgba(sc, 0.35 - 0.15 * ov)); g.addColorStop(1, rgba(sc, 0));
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     }
-    if (!overcast) { ctx.fillStyle = rgba('#fffdf4', 0.95); ctx.beginPath(); ctx.arc(sunX, sunY, H * 0.03, 0, TAU); ctx.fill(); }
+    if (ov < 1) { ctx.fillStyle = rgba('#fffdf4', 0.95 * (1 - ov)); ctx.beginPath(); ctx.arc(sunX, sunY, H * 0.03, 0, TAU); ctx.fill(); }
     const clouds = this.side?.clouds || this.cloudTile, tw = clouds.width / this.dpr;
     const cxo = -((this.camS * this.ppm * 0.02 + this.time * 4) % tw);
     for (let x = cxo - tw; x < W; x += tw) ctx.drawImage(clouds, x, 0, tw, clouds.height / this.dpr);

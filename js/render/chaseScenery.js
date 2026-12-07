@@ -32,6 +32,13 @@ const noise1 = (x, salt) => { const i = Math.floor(x), f = x - i, u = f * f * (3
 // texture tiles: TP metres square at TPPM pixels per metre
 const TP = 2, TPPM = 112, TS = TP * TPPM;
 const TEX_NEAR = 20; // metres ahead the ground texture reaches (fading over the last 40%)
+// the nearest ground marks are placed from (the camera sees the ground from about 4 m out)
+export const NEAR_BASIS = 2;
+// A shape r metres across can be laid on the ground with basis() (a straight-line map from
+// one point) only while it is small against its distance; close up, the map throws its far
+// side up the screen (patches drawn as wedges across the sky, for a frame at a time), so
+// blob() projects each point of a near one instead.
+export const flatOK = (B, r) => r <= B.d * 0.4;
 
 // A seamless tile: `mark(x, y)` is called at each wrapped copy of a point near the edges.
 function tile(fn) {
@@ -254,22 +261,30 @@ export class ChaseScenery {
     ctx.closePath();
     return true;
   }
-  // screen point and screen vectors for one metre across (u) and one metre along (v) the course
-  basis(s, off) {
+  // screen point and screen vectors for one metre across (u) and one metre along (v) the course.
+  // None for ground nearer the camera than `near` m (by default NEAR_BASIS: below the bottom
+  // of the picture, where the straight-line map is so steep that marks placed with it landed
+  // all over the screen, a dark green sheet that came and went every few metres).
+  basis(s, off, near = NEAR_BASIS) {
     const cv = this.cv, A = cv.at(s), B = cv.at(s + 1), z0 = cv.z(s), z1 = cv.z(s + 1);
     const [x0, y0] = cv.side(A, off), [x1, y1] = cv.side(A, off + 1), [x2, y2] = cv.side(B, off);
-    const p = cv.proj(x0, y0, z0); if (!p) return null;
+    const p = cv.proj(x0, y0, z0); if (!p || p.d < near) return null;
     const pu = cv.proj(x1, y1, z0), pv = cv.proj(x2, y2, z1); if (!pu || !pv) return null;
-    return { x: p.x, y: p.y, ux: pu.x - p.x, uy: pu.y - p.y, vx: pv.x - p.x, vy: pv.y - p.y, d: p.d, k: p.k };
+    return { x: p.x, y: p.y, ux: pu.x - p.x, uy: pu.y - p.y, vx: pv.x - p.x, vy: pv.y - p.y, d: p.d, k: p.k, s, off };
   }
   // a blob on the ground: centre (u, v) metres from the basis, radius r, wobbly outline
   blob(ctx, B, u, v, r, salt, n = 9) {
+    const cv = this.cv, exact = !flatOK(B, r + Math.hypot(u, v)), pts = [];
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU, rr = r * (0.72 + 0.5 * H1(salt * 13 + i, 17));
       const du = u + Math.cos(a) * rr, dv = v + Math.sin(a) * rr * 0.8;
-      const x = B.x + B.ux * du + B.vx * dv, y = B.y + B.uy * du + B.vy * dv;
-      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      if (exact) {
+        const [x, y] = cv.side(cv.at(B.s + dv), B.off + du), p = cv.proj(x, y, cv.z(B.s + dv));
+        if (!p) return; // reaching behind the camera: off the bottom of the picture anyway
+        pts.push(p.x, p.y);
+      } else pts.push(B.x + B.ux * du + B.vx * dv, B.y + B.uy * du + B.vy * dv);
     }
+    for (let i = 0; i < pts.length; i += 2) i ? ctx.lineTo(pts[i], pts[i + 1]) : ctx.moveTo(pts[i], pts[i + 1]);
     ctx.closePath();
   }
   // Fill the ground quad between two course samples and two offsets with a texture, mapped
@@ -351,9 +366,10 @@ export class ChaseScenery {
           const salt = m * 7 + j;
           if (H1(salt, 301) > 0.75) continue;
           const side = H1(salt, 302) < 0.5 ? -1 : 1, off = side * (a.hw + 0.5 + H1(salt, 303) * Math.min(o.vw, 40));
-          const B = this.basis(m, off); if (!B || B.k < 0.5) continue;
+          const B = this.basis(m, off, 0.35), r = (1.2 + H1(salt, 304) * 2.8) * step;
+          if (!B || B.k < 0.5) continue;
           const kind = H1(salt, 305);
-          P[kind < 0.35 ? 0 : kind < 0.7 ? 1 : kind < 0.88 ? 2 : 3].push([B, (1.2 + H1(salt, 304) * 2.8) * step, salt]);
+          P[kind < 0.35 ? 0 : kind < 0.7 ? 1 : kind < 0.88 ? 2 : 3].push([B, r, salt]);
         }
       }
       const kinds = o.woods ? [shade(col, -0.12), mix(col, th.dirt, 0.35), shade(col, -0.12), mix(col, th.dirt, 0.35)]
@@ -536,7 +552,7 @@ export class ChaseScenery {
       const k = m / 2;
       if (H1(k, 211) >= wet * soak * 0.55) continue;
       const off = (H1(k, 213) * 2 - 1) * a.hw * 0.7, r = 0.45 + H1(k, 215) * 0.8 * (0.6 + wet);
-      const B = this.basis(m + H1(k, 216), off); if (!B) continue;
+      const B = this.basis(m + H1(k, 216), off, 0.35); if (!B) continue;
       ctx.beginPath(); this.blob(ctx, B, 0, 0, r * 1.12, k, 10); ctx.fillStyle = fog(mix(th.dirt, '#20160e', 0.55), B.d); ctx.fill();
       ctx.beginPath(); this.blob(ctx, B, 0, 0.04, r, k, 10); ctx.fillStyle = fog(mix(th.sky[1], '#59646e', 0.38), B.d); ctx.fill();
       if (B.k > 8) { ctx.beginPath(); this.blob(ctx, B, -r * 0.2, -r * 0.25, r * 0.45, k + 5, 7); ctx.fillStyle = rgba(mix(th.sky[1], '#ffffff', 0.4), 0.45); ctx.fill(); }
