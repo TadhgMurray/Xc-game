@@ -14,6 +14,7 @@ const cat = await get('/order/catalog/public/vps?ovhSubsidiary=US');
 const plans = [...new Set((cat.plans ?? []).map((p) => p.planCode).filter((c) => /^vps/i.test(c)))];
 console.log(`${plans.length} plans:`, plans.join(', '));
 const found = [];
+const uniq = (a) => [...new Set(a)].sort();
 for (const planCode of plans) {
   let rule;
   try { rule = await get(`/vps/order/rule/datacenter?ovhSubsidiary=US&planCode=${encodeURIComponent(planCode)}`); }
@@ -23,10 +24,15 @@ for (const planCode of plans) {
   for (const d of dcs) {
     const name = String(d.datacenter ?? d.name ?? '');
     const status = d.linuxStatus ?? d.status;
-    if (US.test(name) && status === 'available') found.push(`${planCode} at ${name}`);
+    // the current range only (planCode like vps-comfort-4-8-80-vps-2025-model2, with billing
+    // variants after it), named by tier, cores, RAM (GB) and disk (GB)
+    const m = /^vps-(\w+)-(\d+)-(\d+)-(\d+)-vps-20\d\d-model\d+$/.exec(planCode);
+    const where = /EAST/.test(name) ? 'Virginia (east)' : 'Oregon (west)';
+    if (m && US.test(name) && status === 'available') found.push(`${m[1]}: ${m[2]} cores, ${m[3]} GB RAM, ${m[4]} GB disk, in ${where}`);
   }
 }
-console.log(found.length ? `IN STOCK: ${found.join('; ')}` : 'Nothing in stock at US data centres.');
+found.splice(0, found.length, ...uniq(found));
+console.log(found.length ? `IN STOCK:\n${found.join('\n')}` : 'Nothing in stock at US data centres.');
 
 if (found.length && process.env.GITHUB_TOKEN) {
   const repo = process.env.GITHUB_REPOSITORY, h = { authorization: `Bearer ${process.env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json' };
