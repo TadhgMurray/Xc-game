@@ -151,8 +151,7 @@ export class PixelPeople {
     const make = () => {
       const wide = o.down ? 4.2 : 1.8;
       const wc = Math.ceil((k * wide) / f) + 4, hc = Math.ceil((k * 2.4) / f) + 4, ox = Math.ceil(wc / 2), oy = hc - 2;
-      // a livelier arm swing with the elbows bent more than the other styles: it reads at this size
-      const pose = odd ? poseFn() : computePose(phaseOf(fr), { height: look.height, gait: look.gait, arm: (look.arm || 1) * 1.25, elbow: 0.3, intensity: sprint, lean: leanB, bonk: o.bonk, walk: o.walk });
+      const pose = odd ? poseFn() : computePose(phaseOf(fr), { height: look.height, gait: look.gait, arm: look.arm || 1, intensity: sprint, lean: leanB, bonk: o.bonk, walk: o.walk });
       return this.sprite(wc, hc, ox, oy, (x, X, Y) => {
         x.translate(X, Y); x.scale(k, -k);
         if (o.down) { x.translate(0, -0.06 * o.down); x.rotate(-o.down * 1.45); } else if (o.dip) x.rotate(-o.dip * 0.95);

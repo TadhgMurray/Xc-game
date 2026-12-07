@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 const P = await import('../js/render/pixel.js');
 const { treePlan, treeBand, trunkRects } = await import('../js/render/pixelArt.js');
-const { computePose } = await import('../js/render/runner.js');
+const { computePose, shoulderOf } = await import('../js/render/runner.js');
 const { COURSES, TRACKS } = await import('../js/data/courses.js');
 const { hexToRgb } = await import('../js/util.js');
 
@@ -137,6 +137,36 @@ test('pixel style: an 8-frame run cycle that shows both legs forward', () => {
     let d = 0;
     for (const k of [0, 1]) d += Math.abs(a.legs[k].kx - b.legs[k].kx) + Math.abs(a.legs[k].ax - b.legs[k].ax) + Math.abs(a.legs[k].ay - b.legs[k].ay) + Math.abs(a.arms[k].hx - b.arms[k].hx);
     assert.ok(d > 0.05, `frame ${f} to ${f + 1}: ${d}`);
+  }
+});
+
+test('side-view arms: eight different poses, back past the hip, the elbow open behind and bent in front', () => {
+  const deg = 180 / Math.PI;
+  for (const o of [{ height: 1.75, gait: 1, arm: 1, intensity: 1, lean: 0.12 }, { height: 1.62, gait: 1.05, arm: 1.1, intensity: 1.45, lean: 0.07 }, { height: 1.85, gait: 0.95, arm: 0.9, intensity: 1, lean: 0.14 }]) {
+    const poses = [];
+    for (let f = 0; f < P.FRAMES; f++) poses.push(computePose(P.phaseOf(f), o));
+    for (const side of [0, 1]) {
+      const hands = poses.map((p) => [p.arms[side].hx, p.arms[side].hy, p.arms[side].ex, p.arms[side].ey]);
+      // no frame repeats another's arm (the old swing held four poses for two frames each)
+      for (let a = 0; a < hands.length; a++) for (let b = a + 1; b < hands.length; b++) {
+        const d = Math.hypot(hands[a][0] - hands[b][0], hands[a][1] - hands[b][1]) + Math.hypot(hands[a][2] - hands[b][2], hands[a][3] - hands[b][3]);
+        assert.ok(d > 0.015, `${JSON.stringify(o)} arm ${side}: frames ${a} and ${b} look the same (${d.toFixed(3)})`);
+      }
+      // the hand, from where the arm hangs on the body, in the figure's metres (the hip at x = 0)
+      const at = poses.map((p) => { const S = shoulderOf(p, p.k); return { x: S.x + p.arms[side].hx, y: S.y + p.arms[side].hy, ex: S.x + p.arms[side].ex, sx: S.x, k: p.k, hipY: p.hipY, top: p.hipY + p.sy, ef: p.arms[side].ef, sa: p.arms[side].sa }; });
+      const back = at.reduce((m, h) => (h.x < m.x ? h : m)), front = at.reduce((m, h) => (h.x > m.x ? h : m));
+      // the elbow where the upper arm is furthest back and furthest forward
+      const aB = at.reduce((m, h) => (h.sa < m.sa ? h : m)), aF = at.reduce((m, h) => (h.sa > m.sa ? h : m));
+      // the hand swings back past the front of the hip (half its width ahead of the middle), at
+      // hip height, and the elbow goes behind the back
+      assert.ok(back.x < 0.06 * back.k && Math.abs(back.y - back.hipY) < 0.1, `the hand comes back to the hip: ${back.x.toFixed(3)}, ${(back.y - back.hipY).toFixed(3)}`);
+      assert.ok(Math.min(...at.map((h) => h.ex - h.sx)) < -0.12 * back.k, 'the elbow goes behind the back');
+      assert.ok(front.x > 0.24, 'the hand comes forward in front of the body');
+      for (const h of at) assert.ok(h.y < h.top - 0.08, 'the hand never comes up to the chin');
+      const open = (h) => (Math.PI - h.ef) * deg;
+      assert.ok(open(aB) > open(aF) + 25, `elbow ${open(aB).toFixed(0)} deg at the back, ${open(aF).toFixed(0)} in front`);
+      assert.ok(open(aB) > 95 && open(aB) < 125 && open(aF) > 55 && open(aF) < 80, `elbow ${open(aB).toFixed(0)} / ${open(aF).toFixed(0)}`);
+    }
   }
 });
 

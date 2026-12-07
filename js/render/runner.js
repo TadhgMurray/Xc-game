@@ -3,7 +3,7 @@
 // early swing; arms counter-swing. Hip height comes from the stance leg so the
 // body rises and falls naturally through each stride.
 
-import { shade, clamp, mix } from '../util.js';
+import { shade, clamp, mix, luminance } from '../util.js';
 
 const TAU = Math.PI * 2;
 
@@ -94,16 +94,29 @@ export function computePose(phase, o) {
   }
   const lean = o.lean;
   const sx = Math.sin(lean) * torso, sy = Math.cos(lean) * torso;
-  const armAmp = (0.55 + sprint * 0.7) * o.arm * (o.bonk ? 1.35 : 1) * (o.walk ? 0.4 : 1);
+  // arms (from the shoulder, shoulderOf): sa the upper arm from straight down (+ forward), ef
+  // the forearm's bend past it (the elbow's inside angle is pi - ef). The swing sits behind the
+  // body: about 39 degrees back and 24 forward, the hand going back past the hip and forward to
+  // the chest. The arm lags the leg by 1/16 stride, and the elbow opens at the back (near 108
+  // degrees) and closes in front (65 to 70), more on the way forward than on the way back, so
+  // the hand traces a loop and no two frames of the 8 repeat.
+  const armAmp = 0.48 * (o.arm || 1) * (1 + sprint * 0.9) * (o.bonk ? 1.3 : 1) * (o.walk ? 0.4 : 1);
   const arms = [phase + Math.PI, phase].map((p) => {
-    const sa = -armAmp * Math.sin(p) * 0.9 + 0.12 + lean * 0.5;
-    const ef = 1.45 + 0.3 * Math.sin(p) + (o.bonk ? 0.25 : 0) + (o.elbow || 0);
-    const ex = Math.sin(sa) * upper, ey = -Math.cos(sa) * upper;
-    const fa = sa + ef;
-    return { ex, ey, hx: ex + Math.sin(fa) * fore, hy: ey - Math.cos(fa) * fore };
+    const a = p - Math.PI / 8, s = Math.sin(a), c = Math.cos(a);
+    const sa = -0.26 - armAmp * s + lean * 0.5;
+    const ef = 1.62 - 0.32 * s - 0.22 * c + (o.bonk ? 0.25 : 0);
+    const ex = Math.sin(sa) * upper, ey = -Math.cos(sa) * upper, fa = sa + ef;
+    return { ex, ey, hx: ex + Math.sin(fa) * fore, hy: ey - Math.cos(fa) * fore, sa, ef };
   });
   const headTilt = o.bonk ? -0.25 : 0.05;
   return { k, hipY, legs, arms, sx, sy, lean, headTilt, torso };
+}
+
+// The side view's shoulder joint, where the arms hang from: down the torso from its top (the
+// base of the neck) and a little behind its middle line. k: the figure's drawing scale.
+export function shoulderOf(pose, k) {
+  const d = 0.065 * k, b = 0.012 * k, L = pose.lean;
+  return { x: pose.sx - Math.sin(L) * d - Math.cos(L) * b, y: pose.hipY + pose.sy - Math.cos(L) * d + Math.sin(L) * b };
 }
 
 // ctx is pre-transformed so that 1 unit = 1 metre, origin at ground below hip, y up.
@@ -114,7 +127,7 @@ export function drawRunnerFigure(ctx, pose, look, kit, opts = {}) {
   // never a hairline, and features are kept at least a pixel
   const u = opts.px || 0, T = u ? clamp(1.5 - 0.01 / u, 1, 1.3) : 1, k = k0 * T;
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const shoulder = { x: sx, y: hipY + sy };
+  const shoulder = shoulderOf(pose, k);
   const seg = (x0, y0, x1, y1, w, c) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
   const leg = (L, far) => {
     const sk = far ? skinFar : skin;
@@ -139,16 +152,34 @@ export function drawRunnerFigure(ctx, pose, look, kit, opts = {}) {
       quad(ctx, hx - (dx / dl) * t, hy - (dy / dl) * t, hx, hy, 0.17 * k, 0.17 * k, kit.secondary);
     }
   };
+  // the far arm is darker and plain (it is behind the body); the near arm has an edge so it
+  // reads over the singlet, a rounded shoulder under the singlet's strap and a compact fist
   const arm = (A, far) => {
-    const sk = far ? skinFar : skin;
-    const Ex = shoulder.x + A.ex, Ey = shoulder.y + A.ey, Hx = shoulder.x + A.hx, Hy = shoulder.y + A.hy;
-    limb(ctx, shoulder.x, shoulder.y, Ex, Ey, 0.09 * k, 0.065 * k, sk, 0.004 * k);
-    limb(ctx, Ex, Ey, Hx, Hy, 0.065 * k, 0.05 * k, sk);
-    // a loose fist
-    ctx.fillStyle = opts.gloves ? (far ? '#2a2a2a' : '#3b3b3b') : sk;
-    ctx.beginPath(); ctx.ellipse(Hx + (Hx - Ex) * 0.12, Hy + (Hy - Ey) * 0.12, 0.042 * k, 0.034 * k, Math.atan2(Hy - Ey, Hx - Ex), 0, TAU); ctx.fill();
-    // singlet strap / short sleeve at shoulder
-    seg(shoulder.x, shoulder.y, shoulder.x + A.ex * 0.18, shoulder.y + A.ey * 0.18, 0.1 * k, far ? shade(kit.primary, -0.25) : kit.primary);
+    const S = shoulder, sk = far ? shade(skin, -0.4) : skin;
+    const Ex = S.x + A.ex, Ey = S.y + A.ey, Hx = S.x + A.hx, Hy = S.y + A.hy;
+    const L = Math.hypot(Hx - Ex, Hy - Ey) || 1, ux = (Hx - Ex) / L, uy = (Hy - Ey) / L;
+    const Fx = Hx + ux * 0.02 * k, Fy = Hy + uy * 0.02 * k; // the fist's middle
+    const wU = 0.092 * k, wE = 0.066 * k, wH = 0.052 * k, fr = 0.036 * k;
+    const glove = opts.gloves ? (far ? '#262626' : '#3b3b3b') : null;
+    if (!far) {
+      // the edge round the forearm, fist and lower upper arm: a step darker than the skin, or
+      // lighter where both the skin and the singlet are dark (a dark edge would vanish there)
+      const ed = luminance(kit.primary) < 0.3 && luminance(skin) < 0.45 ? shade(skin, 0.32) : shade(skin, -0.42), e = Math.max(u * 0.9, 0.007 * k);
+      const mx = S.x + A.ex * 0.45, my = S.y + A.ey * 0.45;
+      limb(ctx, mx, my, Ex, Ey, wU * 0.9 + 2 * e, wE + 2 * e, ed);
+      limb(ctx, Ex, Ey, Hx, Hy, wE + 2 * e, wH + 2 * e, ed);
+      ctx.fillStyle = ed; ctx.beginPath(); ctx.arc(Fx, Fy, fr + e, 0, TAU); ctx.fill();
+    }
+    limb(ctx, S.x, S.y, Ex, Ey, wU, wE, sk, 0.006 * k);
+    limb(ctx, Ex, Ey, Hx, Hy, wE, wH, sk);
+    ctx.fillStyle = glove || sk; ctx.beginPath(); ctx.arc(Fx, Fy, fr, 0, TAU); ctx.fill();
+    if (!far) {
+      // the deltoid: a round shoulder under the singlet strap
+      ctx.fillStyle = sk; ctx.beginPath(); ctx.ellipse(S.x + A.ex * 0.12, S.y + A.ey * 0.12, 0.062 * k, 0.07 * k, Math.atan2(A.ey, A.ex), 0, TAU); ctx.fill();
+      // the strap: the singlet over the top of the shoulder
+      const L2 = pose.lean, tx = Math.sin(L2), ty = Math.cos(L2);
+      seg(S.x - Math.cos(L2) * 0.035 * k + tx * 0.05 * k, S.y + Math.sin(L2) * 0.035 * k + ty * 0.05 * k, S.x + Math.cos(L2) * 0.03 * k + tx * 0.04 * k, S.y - Math.sin(L2) * 0.03 * k + ty * 0.04 * k, 0.05 * k, kit.primary);
+    }
   };
   // far side
   arm(arms[0], true);

@@ -40,7 +40,7 @@ export function runnerFrames(look, team, k = 17) {
   const frames = [];
   for (let f = 0; f < FRAMES; f++) {
     const phase = phaseOf(f);
-    const pose = computePose(phase, { height: look.height || 1.74, gait: look.gait || 1, arm: (look.arm || 1) * 1.25, elbow: 0.3, intensity: 1, lean: 0.07 });
+    const pose = computePose(phase, { height: look.height || 1.74, gait: look.gait || 1, arm: look.arm || 1, intensity: 1, lean: 0.07 });
     frames.push(bake(w, h, (x) => { x.translate(w / 2, h - 2); x.scale(k, -k); drawRunnerFigure(x, pose, look, kit, { phase, px: 1 / k, head: 1.14 }); }, { ss: 3, cover: 3 }));
   }
   const out = { w, h, frames };
