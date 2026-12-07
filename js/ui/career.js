@@ -201,7 +201,9 @@ export function hub(app, c, flash, mp = null) {
         <h2>${esc(fullName(a))}</h2>
         ${factsRow([['Team', c.team.name], ['Division', DIVISIONS[divKey].label], prog && ['Conference', conferenceOf(prog).name], ['Season', `${c.season}${trk ? ', track' : ''}`], ['Week', `${e.week} of ${c.sched[c.sched.length - 1].week}`], ['Age', a.age], ['Flat 5K', `about ${fmtTime(K.flat5k(a), 0)}`]])}
       </div>
+      <div class="me-card"><canvas class="sprite" data-sprite="career" aria-hidden="true"></canvas>
       <div class="ovr" style="background:#fff;color:var(--ink);width:88px;height:88px;font-size:58px">${ovr(roundA(a))}<small>OVR</small></div>
+      </div>
     </div></div>
     <div class="page"><div class="page-in hub">
       <div style="display:grid;gap:22px;align-content:start">

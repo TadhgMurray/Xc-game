@@ -17,6 +17,7 @@ import { rateRace, courseLine, courseParts, dayParts, flatText } from '../sim/ra
 import { bestNote } from '../game/bests.js';
 import { evMetres } from '../data/events.js';
 import { watchLines } from '../game/rivals.js';
+import { courseLook } from './look.js';
 
 export function raceReport(race, myTeam) {
   const res = race.results();
@@ -123,7 +124,7 @@ export function showResults(app, race, { mode, myTeam, focusId = null, onContinu
   const showTeams = teams.length >= 2 && !race.course.track;
   const photo = photoGroup(race);
   app.page(`
-    <div class="band"><div class="band-in">
+    <div class="band" style="${courseLook(race.course)}"><div class="band-in">
       <h2>${esc(race.meetName || race.course.name)}</h2>
       ${factsRow([['Course', race.course.name], ['Where', race.course.place], ['Race', `${race.div.short} ${distLabel(race)}`], ['Finishers', res.length], ['Weather', race.weather ? race.weather.summary().replace(/ · /g, ', ') : `${race.course.temp}°C, ${race.course.weather}`]])}
       ${rr ? `<p class="rate-note">${rateNote(race, rr)}</p>` : ''}

@@ -177,3 +177,5 @@ await import('./claudeDb.test.js');
 // bug fixes: controls that do what the console says, online guests' first press, rival hosts,
 // simming the rest of a race, careers and saves
 await import('./fixes.test.js');
+// the menus look: course strip colours and text contrast
+await import('./look.test.js');

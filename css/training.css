@@ -2,13 +2,13 @@
    Shared by the career hub and the team manager. Built on the tokens in style.css. */
 
 /* phase colours: base dark grey, build a lighter grey, sharpen gold, taper the flag, champs ink */
-.ph-base { --ph: #3a3e3a; } .ph-build { --ph: #666c66; } .ph-sharpen { --ph: #e0ad00; } .ph-taper { --ph: var(--flag); } .ph-hold { --ph: var(--ink); }
+.ph-base { --ph: #3a4466; } .ph-build { --ph: var(--sel); } .ph-sharpen { --ph: #e0ad00; } .ph-taper { --ph: var(--flag); } .ph-hold { --ph: var(--ink); }
 
 /* ---------- season plan ---------- */
 .splan { border: 1px solid var(--line); padding: 10px 12px; margin: 0 0 14px; background: var(--chalk); }
 .splan-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; }
 .splan-h .label { display: inline; margin: 0 8px 0 0; }
-.splan-h b { font: 800 20px/1 var(--cond); }
+.splan-h b { font: 400 26px/1 var(--lcd); }
 .splan-h .btn { min-height: 32px; padding: 4px 10px; font-size: 15px; }
 .splan-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; margin: 10px 0 6px; }
 .sp-w { position: relative; height: 26px; background: var(--ph); color: #fff; font: 800 13px/26px var(--cond); text-align: center; opacity: .9; }
@@ -45,7 +45,7 @@ button.wd:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
 .wkeys b { font: 700 14px var(--cond); color: var(--mute); margin-right: 2px; }
 .wkeys .tgt { font-weight: 600; white-space: nowrap; }
 .tp-miles { margin-top: 12px; }
-.tp-miles #mi-v { color: var(--ink); font: 700 20px var(--cond); }
+.tp-miles #mi-v { color: var(--ink); font: 400 26px var(--lcd); }
 .tp-opts { display: grid; gap: 4px; margin: 2px 0 6px; }
 .tog { display: flex; align-items: baseline; gap: 8px; font-weight: 600; font-size: 15px; flex-wrap: wrap; cursor: pointer; }
 .tog input { width: 18px; height: 18px; accent-color: var(--turf); align-self: center; }
@@ -80,7 +80,7 @@ button.wd:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
 .splits .tline { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed var(--ink); opacity: .55; }
 .shape { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
 .shape p { margin: 0; font-size: 15px; }
-.shape b { font: 800 22px/1 var(--cond); }
+.shape b { font: 400 28px/1 var(--lcd); }
 .spark { width: 100%; height: 48px; display: block; margin-top: 6px; background: var(--chalk); }
 .spark path { fill: none; stroke: var(--turf); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 

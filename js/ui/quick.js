@@ -18,6 +18,7 @@ import { ovalOf } from '../data/oval.js';
 import { eventFit, specialize } from '../sim/trackEvents.js';
 import { playersBlock, onPlayersClick, readNames, localPlayers, localRace, maxLocal } from './quickMulti.js';
 import { localHooks } from './multi.js';
+import { courseLook } from './look.js';
 
 // the course rating on a card: seconds per 5 km against a flat track, at the division's distance
 const cardRating = (c, divKey) => { try { return courseRating(c, raceDistance(c, divKey)); } catch (e) { console.warn('course rating', e); return null; } };
@@ -97,7 +98,7 @@ export function quickRace(app, preset = {}) {
     st.players = Math.min(st.players, maxLocal());
     const strs = Object.entries(STRENGTHS).filter(([, t]) => trk || !t.track);
     app.page(`
-      <div class="band"><div class="band-in">
+      <div class="band" style="${courseLook(courseById(trk ? st.track : st.course))}"><div class="band-in">
         <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button></div>
         <h2>Quick race</h2>
         <p class="lead">A one-off race, with everyone starting fresh.</p>
@@ -241,7 +242,7 @@ export function atlas(app, sel = 'vcp') {
     const surf = {};
     for (const s of c.s) surf[s[3]] = (surf[s[3]] || 0) + (s[1] - s[0]);
     app.page(`
-      <div class="band"><div class="band-in">
+      <div class="band" style="${courseLook(c)}"><div class="band-in">
         <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button></div>
         <h2>Course atlas</h2>
         <p class="lead">${COURSES.length} real courses, most traced from maps.</p>
