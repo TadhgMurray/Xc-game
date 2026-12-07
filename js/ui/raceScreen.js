@@ -285,9 +285,10 @@ export function runRace(app, opts) {
     const c = $('.console .ctrls', root);
     if (c) c.outerHTML = watchCtrls(race, myTeam || P?.teamId);
     setSpeed(4);
+    setView('side'); // watching reads better from the side; the next race starts behind again
     setCam('dir');
   }
-  if (mode === 'watch') queueMicrotask(() => setCam('dir'));
+  if (mode === 'watch') queueMicrotask(() => { setView('side'); setCam('dir'); });
 
   // --- overlays ----------------------------------------------------------
   function overlay(html) {
