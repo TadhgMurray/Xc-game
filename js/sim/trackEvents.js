@@ -255,9 +255,9 @@ export function steepleCommentary(race) {
 export function introLine(race) {
   const S = race.steeple, lap = race.track.lap;
   const laps = Math.floor(race.track.D / lap), part = Math.round(realAt(race, race.track.D - laps * lap)); // the part-lap from the start
-  if (S) return `${race.course.name}. ${race.div.label}, ${EVENTS[race.ev].name}, ${laps} laps and ${part} m. ${S.barriers} barriers and ${S.water} water jumps. ${race.runners.length} starters.`;
-  if (race.evt?.lanes) return `${race.course.name}. ${race.div.label}, 800 m. ${lap === 400 ? 'Two' : Math.round(800 / lap)} laps, lanes to the break. ${race.runners.length} starters.`;
-  if (race.ev === 1000) return `${race.course.name}. ${race.div.label}, 1000 m, ${Math.round(1000 / lap)} laps from a waterfall start. ${race.runners.length} starters.`;
+  if (S) return `${race.course.name}. ${race.div.label}, ${EVENTS[race.ev].name}, ${laps} laps and ${part} m. ${S.barriers} barriers and ${S.water} water jumps. ${race.runners.length} starter${race.runners.length === 1 ? '' : 's'}.`;
+  if (race.evt?.lanes) return `${race.course.name}. ${race.div.label}, 800 m. ${lap === 400 ? 'Two' : Math.round(800 / lap)} laps, lanes to the break. ${race.runners.length} starter${race.runners.length === 1 ? '' : 's'}.`;
+  if (race.ev === 1000) return `${race.course.name}. ${race.div.label}, 1000 m, ${Math.round(1000 / lap)} laps from a waterfall start. ${race.runners.length} starter${race.runners.length === 1 ? '' : 's'}.`;
   return null;
 }
 

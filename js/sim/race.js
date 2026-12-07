@@ -323,7 +323,7 @@ export class Race {
     this.kmPlaces = {};
     this.placeStamp = 0;
     this.gridStart();
-    this.log(introLine(this) || (course.track ? `${course.name}. ${this.div.label}, ${eventName(this.D)}, ${((q) => `${Math.floor(q)}${['', '¼', '½', '¾'][Math.round((q % 1) * 4) % 4]}`)(this.D / course.lap)} laps. ${n} starters.` : `${course.name}. ${this.div.label}, ${xcDist(this.D)}. ${n} starters.`), 'info');
+    this.log(introLine(this) || (course.track ? `${course.name}. ${this.div.label}, ${eventName(this.D)}, ${((q) => `${Math.floor(q)}${['', '¼', '½', '¾'][Math.round((q % 1) * 4) % 4]}`)(this.D / course.lap)} laps. ${n} starter${n === 1 ? '' : 's'}.` : `${course.name}. ${this.div.label}, ${xcDist(this.D)}. ${n} starter${n === 1 ? '' : 's'}.`), 'info');
   }
 
   makeRunner(e, i) {

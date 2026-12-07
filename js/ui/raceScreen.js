@@ -675,7 +675,9 @@ function watchBrief(race) {
 // Race-day briefing: the goal, the wind, and who to watch
 function briefing(race) {
   const P = race.player, tr = race.track;
-  const rivals = race.runners.filter((r) => r.teamId !== P.teamId).sort((a, b) => b.ph.cs - a.ph.cs).slice(0, 3);
+  // the strongest on other teams; in a small online race all in one kit, the strongest others
+  const others = race.runners.filter((r) => r !== P), away = others.filter((r) => r.teamId !== P.teamId);
+  const rivals = (away.length ? away : others).sort((a, b) => b.ph.cs - a.ph.cs).slice(0, 3);
   // where the wind is in your face, by section
   const secs = tr.sections.map((x) => { let h = 0, n = 0; for (let i = x.start; i < x.end; i += 5) { h += tr.head[i]; n++; } return { name: x.name, h: h / Math.max(1, n), len: x.end - x.start }; }).filter((x) => x.len > 150);
   const seen = new Set(), into = secs.filter((x) => x.h > 1 && !seen.has(x.name) && seen.add(x.name)).sort((a, b) => b.h - a.h).slice(0, 2);
@@ -689,7 +691,7 @@ const rivalRow = (r) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${e
 function briefHtml(race, cond, rivals) {
   return `${race.goal ? `<div class="st-sec brief"><h4>Goal</h4><div class="goal"><b>${race.goal === 1 ? 'Win' : `Top ${race.goal}`}</b><span>of ${race.runners.length}</span></div></div>` : ''}
     <div class="st-sec brief"><h4>${race.course.indoor ? 'Track' : 'Wind'}</h4><div>${cond}</div></div>
-    <div class="st-sec brief"><h4>Watch for</h4><table class="startlist"><tbody>${rivals.map(rivalRow).join('')}</tbody></table></div>`;
+    ${rivals.length ? `<div class="st-sec brief"><h4>Watch for</h4><table class="startlist"><tbody>${rivals.map(rivalRow).join('')}</tbody></table></div>` : ''}`;
 }
 
 // The course rating and the day before the gun: what this course and these conditions do
