@@ -54,7 +54,12 @@ function ease(plan) {
   const wrap = (p) => (((p % lap) + lap) % lap) | 0;
   let X = Float64Array.from(plan.X.subarray(0, lap)), Y = Float64Array.from(plan.Y.subarray(0, lap));
   let B = { K: plan.K };
-  const w = new Float32Array(lap);
+  const w = new Float32Array(lap), used = new Float32Array(lap);
+  // the smoothing window follows the course's width, eased along the lap: a window that steps
+  // where the width steps (the end of a start funnel) smoothed neighbouring points by different
+  // amounts and left the line zigzagging there
+  const hwS = new Float32Array(lap);
+  for (let p = 0; p < lap; p++) { let m = 0; for (let j = -25; j <= 25; j++) m += hwL[wrap(p + j)]; hwS[p] = m / 51; }
   for (let it = 0; it < 200; it++) {
     // how much to ease each point: fully near a bend that's too tight, tapering off over a
     // course width or two either side of it, so the eased stretch joins the rest smoothly
@@ -67,11 +72,12 @@ function ease(plan) {
       for (let j = -R; j <= R; j++) { const q = wrap(p + j), u = 1 - Math.abs(j) / (R + 1), v = u * u * (3 - 2 * u); if (v > w[q]) w[q] = v; }
     }
     if (!any) break;
+    for (let p = 0; p < lap; p++) used[p] = Math.max(used[p], w[p]);
     // each eased point moves toward the average of its neighbours a course half-width round it
     const nx = new Float64Array(lap), ny = new Float64Array(lap);
     for (let p = 0; p < lap; p++) {
       if (!w[p]) { nx[p] = X[p]; ny[p] = Y[p]; continue; }
-      const r = Math.round(Math.min(40, Math.max(4, hwL[p])));
+      const r = Math.round(Math.min(40, Math.max(4, hwS[p])));
       let sx = 0, sy = 0;
       for (let j = -r; j <= r; j++) { const q = wrap(p + j); sx += X[q]; sy += Y[q]; }
       nx[p] = X[p] + (sx / (2 * r + 1) - X[p]) * w[p] * 0.6; ny[p] = Y[p] + (sy / (2 * r + 1) - Y[p]) * w[p] * 0.6;
@@ -80,6 +86,17 @@ function ease(plan) {
     // curvature is per metre (bunched points hid how tight a bend still was)
     [X, Y] = respace(nx, ny, lap, lap);
     B = bendsOf(X, Y, lap, lap);
+  }
+  // a last light pass where the line was eased takes out any ripple the passes left
+  for (let it = 0; it < 2; it++) {
+    const nx = Float64Array.from(X), ny = Float64Array.from(Y);
+    for (let p = 0; p < lap; p++) {
+      if (!used[p]) continue;
+      let sx = 0, sy = 0;
+      for (let j = -4; j <= 4; j++) { const q = wrap(p + j); sx += X[q]; sy += Y[q]; }
+      nx[p] = X[p] + (sx / 9 - X[p]) * used[p]; ny[p] = Y[p] + (sy / 9 - Y[p]) * used[p];
+    }
+    [X, Y] = respace(nx, ny, lap, lap);
   }
   const [OX, OY] = respace(X, Y, lap, n, Float32Array);
   const { TX, TY, K } = bendsOf(OX, OY, lap, n);
