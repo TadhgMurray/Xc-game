@@ -6,6 +6,16 @@
   "description": "Harrier: a cross country running game. Career, team manager and single races on famous courses.",
   "scripts": {
     "start": "npx --yes http-server -c-1 -p 8080 .",
-    "test": "node tests/sim.test.js"
+    "test": "node tests/sim.test.js",
+    "typecheck": "tsc -p .",
+    "lint": "eslint js",
+    "check": "tsc -p . && eslint js && node tests/sim.test.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0"
   }
 }
