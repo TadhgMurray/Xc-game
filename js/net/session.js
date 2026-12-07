@@ -12,7 +12,8 @@
 // Events (session.on(name, fn)):
 //   host:  'players' (list), 'input' (pid, controls), 'gone' (pid), 'back' (pid), 'chat' (log),
 //          'tick', 'yield' (the GuestSession this game is now; another game has the lobby)
-//   guest: 'lobby' (lobby), 'snap' (snapshot message), 'hostGone' (why), 'noHost', 'full',
+//   guest: 'lobby' (lobby), 'snap' (snapshot message), 'hostGone' (why: 'left', 'quiet', or
+//          'offline' when its own connection never came back), 'noHost', 'full',
 //          'kicked', and with { handoff: true }: 'handoff' ({ why, name, ph }) when the host
 //          goes, then 'newHost' (pid) when another player has taken the lobby over, or
 //          'host' (the HostSession this game is now) when it is this one's turn
@@ -31,6 +32,12 @@ export const HELLO_MS = 1000, GONE_MS = 5000, HOST_GONE_MS = 6500, LOBBY_DROP_MS
 // still on the results this long opens the lobby again by itself. CHAT_GAP_MS: one chat
 // line per player this often at most.
 export const NO_HOST_MS = 9000, QUIET_MS = 2500, HANDOFF_STEP_MS = 2500, HANDOFF_GIVEUP_MS = 30000, RESULTS_MS = 90000, CHAT_GAP_MS = 1500;
+// SLEPT_MS: a gap this long between this game's own once-a-second ticks means it was asleep (a
+// tab in the background with its timers stopped, a phone locked). It can't tell who went quiet
+// meanwhile, so everyone gets a fresh few seconds rather than being given up on at once.
+// OFFLINE_MS: a guest whose own connection is down (the relay transport knows) waits this
+// long for it to come back, without handing the lobby on, then gives up.
+export const SLEPT_MS = 3500, OFFLINE_MS = 30000;
 
 class Session {
   constructor(chan, { pid, code, me, kits, ok, now = () => Date.now(), manual = false }) {
@@ -48,8 +55,12 @@ class Session {
   send(topic, data) { if (!this.closed) this.chan.emit(topic, { ...data, v: PROTO, from: this.pid }); }
   // hear a topic from someone else; drop anything malformed or our own echo
   hear(topic, fn) { this.chan.on(topic, (d) => { if (this.closed || !d || typeof d !== 'object' || d.v !== PROTO || !okPid(d.from) || d.from === this.pid) return; fn(d); }); }
-  every(ms, fn) { if (this.manual) { (this.ticks ||= []).push(fn); return; } const h = setInterval(() => { if (!this.closed) fn(); }, ms); this.timers.push(h); }
-  tick() { if (!this.closed) for (const fn of this.ticks || []) fn(); }
+  every(ms, fn) { if (this.manual) { (this.ticks ||= []).push(fn); return; } const h = setInterval(() => { if (!this.closed) { this.wake(); fn(); } }, ms); this.timers.push(h); }
+  tick() { if (this.closed) return; this.wake(); for (const fn of this.ticks || []) fn(); }
+  wake() { const now = this.now(); if (this.lastBeat != null && now - this.lastBeat > SLEPT_MS) this.slept(now); this.lastBeat = now; }
+  slept() {}
+  // false only when the transport knows its own connection is down (the relay); otherwise true
+  online() { try { return typeof this.chan.up === 'function' ? this.chan.up() !== false : true; } catch { return true; } }
   presence() { this.chan.presence({ pid: this.pid, name: this.me.name, host: this.isHost }); }
   // the session that carries on from this one, if it has changed sides (see 'host' and 'yield')
   live() { let s = this; while (s.successor) s = s.successor; return s; }
@@ -78,7 +89,7 @@ export class HostSession extends Session {
     }
     this.lobby = { ph: 'lobby', setup: cleanSetup(opts.setup, this.ok), rid: Number.isInteger(L.rid) ? L.rid : 0, res: L.res || null, name: cleanName(L.name, ''), pub: !!(opts.pub ?? L.pub) };
     this.prev = okPid(opts.prev) ? opts.prev : null;
-    this.gone = new Set(); this.out = new Set(); this.n = 0;
+    this.gone = new Set(); this.out = new Set(Array.isArray(L.out) ? L.out.filter(okPid) : []); this.outProf = new Set(); this.n = 0;
     this.chat = Array.isArray(L.chat) ? L.chat.slice(-CHAT_KEEP) : []; this.chatN = this.chat.reduce((m, c) => Math.max(m, c.i), 0);
     this.hear(T.hello, (d) => {
       // a guest of another host in this room (two lobbies on one code): not ours
@@ -89,6 +100,8 @@ export class HostSession extends Session {
       if (this.out.has(d.from)) return; // taken out by the host
       const p = cleanPlayer({ ...d, pid: d.from, host: false }, this.kits);
       if (!p) return;
+      // the same person back under a new id (they joined again): they stay out, and are told
+      if (p.prof && this.outProf.has(p.prof) && !this.players.has(p.pid)) { this.out.add(p.pid); this.broadcast(); return; }
       const had = this.players.get(p.pid), now = this.now();
       if (had) this.measure(had, d, now);
       // a newcomer while a race is on waits for the next one; a full room turns them away
@@ -121,7 +134,7 @@ export class HostSession extends Session {
       const now = this.now();
       for (const p of this.players.values()) {
         if (p.pid === this.pid) continue;
-        const quiet = now - p.seen;
+        const quiet = now - Math.max(p.seen, p.grace || 0);
         if (this.lobby.ph === 'race' ? quiet > GONE_MS : quiet > LOBBY_DROP_MS) this.drop(p.pid);
       }
       // nobody waits on a host who has wandered off from the results
@@ -133,6 +146,9 @@ export class HostSession extends Session {
     for (const p of this.players.values()) this.lastSaid.set(p.pid, key(p));
     this.presence();
   }
+  // after a sleep, a grace period before anyone is given up on (they still count as unheard
+  // for the dots, and for which of two hosts keeps a disputed lobby)
+  slept(now) { for (const p of this.players.values()) if (p.pid !== this.pid) p.grace = now; }
   // round trip to a guest: our clock when we sent the lobby they echo, less how long they held it
   measure(p, d, now) {
     if (typeof d.e !== 'number' || typeof d.ed !== 'number' || !isFinite(d.e) || !isFinite(d.ed)) return;
@@ -169,7 +185,7 @@ export class HostSession extends Session {
   // trip in ms, or -1 if they have gone quiet
   list() {
     const now = this.now();
-    return [...this.players.values()].map(({ seen, rtt, sayI, sayAt, ping, ...p }) => (p.pid === this.pid ? p : { ...p, ping: now - seen > QUIET_MS ? -1 : rtt == null ? 0 : Math.round(rtt) }));
+    return [...this.players.values()].map(({ seen, grace, rtt, sayI, sayAt, ping, ...p }) => (p.pid === this.pid ? p : { ...p, ping: now - seen > QUIET_MS ? -1 : rtt == null ? 0 : Math.round(rtt) }));
   }
   broadcast() {
     const L = this.lobby;
@@ -188,6 +204,7 @@ export class HostSession extends Session {
   // take a player out of the lobby: they are told, and can't come back into this one
   kick(pid) {
     if (pid === this.pid || this.lobby.ph === 'race' || !this.players.has(pid)) return false;
+    const prof = this.players.get(pid).prof; if (prof) this.outProf.add(prof);
     this.out.add(pid); this.players.delete(pid); this.changed();
     return true;
   }
@@ -257,6 +274,14 @@ export class GuestSession extends Session {
     this.every(HELLO_MS, () => {
       this.hello();
       const now = this.now();
+      // our own connection is down: nobody can be heard, so nobody is given up on, until it
+      // has been down too long
+      if (!this.online()) {
+        this.offSince ??= now; this.hostSeen = now; if (this.handing) this.handing.at = now;
+        if (now - this.offSince > OFFLINE_MS) { this.handing = null; this.hostGone('offline'); }
+        return;
+      }
+      this.offSince = null;
       if (this.handing) return this.handTick(now);
       if (!this.hostPid) { if (now - this.joinedAt > NO_HOST_MS && !this.saidNoHost) { this.saidNoHost = true; this.emit('noHost'); } return; }
       if (now - this.hostSeen > HOST_GONE_MS) return this.hostLost('quiet');
@@ -286,6 +311,7 @@ export class GuestSession extends Session {
     this.emit('lobby', L);
     if (fresh) this.hello();
   }
+  slept(now) { this.hostSeen = Math.max(this.hostSeen, now); this.joinedAt = Math.max(this.joinedAt, now - NO_HOST_MS / 2); if (this.handing) this.handing.at = now; }
   hello() {
     const now = this.now(), say = this.pending && this.pending.k++ < 6 ? { i: this.pending.i, t: this.pending.t } : null;
     if (this.pending && !say) this.pending = null;
@@ -303,7 +329,7 @@ export class GuestSession extends Session {
     this.hello();
     return true;
   }
-  hostGone(why) { if (this.saidGone) return; this.saidGone = true; this.emit('hostGone', why); }
+  hostGone(why) { if (this.saidGone) return; this.saidGone = why || true; this.emit('hostGone', why); }
   // the host has gone. Without handoff, that's the end of it. With it, the players in the
   // lobby list take turns to take it over: the first at once, the next a little later if
   // nobody has, and so on, until someone does or it's clear nobody will.
@@ -332,7 +358,7 @@ export class GuestSession extends Session {
     const H = new HostSession(this.chan, {
       ...this.opts(), setup: L.setup, prev: h.from,
       players: L.pl.filter((p) => p.pid !== h.from && p.pid !== this.pid).map(({ ping, ...p }) => ({ ...p, ready: racing ? false : p.ready })),
-      lobby: { rid: L.rid, name: L.name, pub: L.pub, chat: L.chat, res: L.res },
+      lobby: { rid: L.rid, name: L.name, pub: L.pub, chat: L.chat, res: L.res, out: L.out },
     });
     this.successor = H;
     this.emit('host', H);

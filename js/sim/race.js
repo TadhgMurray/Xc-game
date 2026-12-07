@@ -797,7 +797,7 @@ export class Race {
 
   onFinish(r) {
     if (r.place === 1) this.log(`${shortName(r.ath)} wins in ${fmtTime(r.time)}.`, 'win', r);
-    const ahead = this.finishers.find((f) => f.place === r.place - 1);
+    const ahead = this.finishers.find((f) => f.place && f.place === r.place - 1); // not one placed later in this same step
     if (ahead && r.time - ahead.time < 0.1 && (r.place <= 3 || r.isPlayer || ahead.isPlayer)) {
       r.photo = ahead.photo = true;
       this.log(`Photo for ${ordinal(ahead.place)}. ${shortName(ahead.ath)} by ${Math.max(0.01, r.time - ahead.time).toFixed(2)} over ${shortName(r.ath)}.`, 'split', ahead);

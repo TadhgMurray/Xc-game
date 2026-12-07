@@ -53,15 +53,17 @@ const base = (code = 'ABCD') => ({ kits: KIT_KEYS, ok: CHECKS, now: clock, manua
 const host = (net, pid = 'host1', extra = {}) => new HostSession(net.chan(), { ...base(), pid, me: { name: 'Hana ' + pid, kit: 'red' }, setup: SETUP, ...extra });
 const guest = (net, pid, extra = {}) => new GuestSession(net.chan(), { ...base(), pid, me: { name: 'Guest ' + pid, kit: 'blue' }, handoff: true, ...extra });
 const tickAll = (...ss) => { for (const s of ss) s.live().tick(); };
+// time passing a second at a time, each session ticking as its timer would
+const pass = (ms, ...ss) => { for (let t = 0; t < ms; t += 1000) { now += Math.min(1000, ms - t); tickAll(...ss); } };
 const events = (s, names) => { const got = []; for (const n of names) s.on(n, (...a) => got.push([n, ...a])); return got; };
 
 test('joining a code nobody hosts gives up, with a message, after a few seconds', () => {
   const net = memNet(); now = 1000;
   const G = guest(net, 'g1');
   const got = events(G, ['noHost', 'hostGone', 'handoff']);
-  now += 5000; G.tick();
+  pass(5000, G);
   assert.equal(got.length, 0);
-  now += S.NO_HOST_MS; G.tick(); G.tick();
+  pass(S.NO_HOST_MS, G);
   assert.deepEqual(got, [['noHost']]);
 });
 
@@ -106,9 +108,9 @@ test('a host whose goodbye is lost is handed over after a few seconds of silence
   const H = host(net), g1 = guest(net, 'g1'), g2 = guest(net, 'g2');
   tickAll(H, g1, g2);
   H.chan.up = false; // gone without a word
-  now += 3000; tickAll(g1, g2);
+  pass(3000, g1, g2);
   assert.ok(!g1.successor);
-  now += S.HOST_GONE_MS; tickAll(g1, g2);
+  pass(S.HOST_GONE_MS, g1, g2);
   assert.ok(g1.live().isHost);
   g1.live().tick(); g2.tick();
   assert.equal(g2.hostPid, 'g1');
@@ -119,11 +121,11 @@ test('if the next in line has gone too, the one after takes over a little later;
   const H = host(net), g1 = guest(net, 'g1'), g2 = guest(net, 'g2');
   tickAll(H, g1, g2);
   H.chan.up = false; g1.chan.up = false;
-  now += S.HOST_GONE_MS + 1000; g2.tick();
+  pass(S.HOST_GONE_MS + 1000, g2);
   assert.ok(g2.handing && !g2.successor, 'waits for g1 first');
-  now += S.HANDOFF_STEP_MS - 500; g2.tick();
+  pass(S.HANDOFF_STEP_MS - 1000, g2);
   assert.ok(!g2.successor);
-  now += 1000; g2.tick();
+  pass(1000, g2);
   assert.ok(g2.live().isHost, 'then takes over');
   // someone who came in during a race isn't in the list: they wait, then are told it's over
   const net2 = memNet(); now = 1000;
@@ -133,9 +135,9 @@ test('if the next in line has gone too, the one after takes over a little later;
   assert.ok(!A.list().some((p) => p.pid === 'late'), 'a newcomer waits for the next race');
   const got = events(late, ['handoff', 'hostGone']);
   A.chan.up = false; b.chan.up = false;
-  now += S.HOST_GONE_MS + 1000; late.tick();
+  pass(S.HOST_GONE_MS + 1000, late);
   assert.equal(got[0][0], 'handoff');
-  now += S.HANDOFF_GIVEUP_MS; late.tick();
+  pass(S.HANDOFF_GIVEUP_MS, late);
   assert.deepEqual(got.map((e) => e[0]), ['handoff', 'hostGone']);
   // a league's live race doesn't hand over: the guest hears at once that the host has gone
   const net3 = memNet(); now = 1000;
@@ -167,7 +169,7 @@ test('a host who comes back to find the lobby moved on joins it as a guest; a gu
   const H = host(net), g1 = guest(net, 'g1'), g2 = guest(net, 'g2');
   tickAll(H, g1, g2);
   H.chan.up = false; // the host's tab sleeps
-  now += S.HOST_GONE_MS + 1000; tickAll(g1, g2);
+  pass(S.HOST_GONE_MS + 1000, g1, g2);
   const H2 = g1.live(); tickAll(H2, g2);
   const got = events(H, ['yield']);
   H.chan.up = true; now += 1000; // and wakes up
@@ -184,7 +186,7 @@ test('a host who comes back to find the lobby moved on joins it as a guest; a gu
   const A = host(n2, 'hostA'), a1 = guest(n2, 'a1'), a2 = guest(n2, 'a2');
   tickAll(A, a1, a2);
   a1.chan.up = false;
-  now += S.HOST_GONE_MS + 1000; tickAll(A, a1, a2);
+  pass(S.HOST_GONE_MS + 1000, A, a1, a2);
   const A2 = a1.live(); assert.ok(A2.isHost, 'a1 took over in its own little world');
   a1.chan.up = true; now += 1000;
   tickAll(A, A2, a2); tickAll(A, A2, a2);
@@ -192,6 +194,42 @@ test('a host who comes back to find the lobby moved on joins it as a guest; a gu
   assert.ok(!A2.live().isHost && A2.live().hostPid === 'hostA', 'a1 hands it back');
   tickAll(A, A2, a2);
   assert.ok(A.list().some((p) => p.pid === 'a1') && a2.hostPid === 'hostA');
+});
+
+test('a game that was asleep gives everyone a fresh few seconds; a guest whose own connection is down waits for it, then gives up', () => {
+  const net = memNet(); now = 1000;
+  const H = host(net), g = guest(net, 'g1'), g2 = guest(net, 'g2');
+  tickAll(H, g, g2);
+  const got = events(g, ['handoff', 'hostGone', 'host']);
+  now += 20000; // every tab in the background, timers stopped
+  H.tick();
+  assert.equal(H.list().length, 3);
+  assert.equal(H.list().find((p) => p.pid === 'g1').ping, -1, 'though their dot says they have not been heard yet');
+  g.tick(); g2.tick();
+  assert.deepEqual(got, [], 'nobody is given up on just for having slept');
+  pass(S.HOST_GONE_MS + 1000, H, g, g2);
+  assert.deepEqual(got, []); assert.ok(H.live() === H && g.hostPid === 'host1');
+  // after waking, a host that really has gone is still noticed
+  H.chan.up = false;
+  pass(S.HOST_GONE_MS + 1000, g, g2);
+  assert.equal(got[0][0], 'handoff'); assert.ok(g.live().isHost);
+
+  // the relay knows when its own connection is down: no handing on meanwhile
+  const n2 = memNet(); now = 1000;
+  const A = host(n2, 'hostA'), raw = n2.chan();
+  const ch = { emit: (t, d) => raw.emit(t, d), on: (t, f) => raw.on(t, f), presence: (s) => raw.presence(s), onPeers: (f) => raw.onPeers(f), leave: () => raw.leave(), up: () => raw.up };
+  const a1 = new GuestSession(ch, { ...base(), pid: 'a1', me: { name: 'A1' }, handoff: true });
+  tickAll(A, a1);
+  const e1 = events(a1, ['handoff', 'hostGone', 'host']);
+  raw.up = false;
+  pass(S.HOST_GONE_MS + 5000, A, a1);
+  assert.deepEqual(e1, [], 'waits for its connection');
+  raw.up = true;
+  pass(2000, A, a1);
+  assert.ok(A.list().some((p) => p.pid === 'a1') && a1.hostPid === 'hostA', 'back in the same lobby');
+  raw.up = false;
+  pass(S.OFFLINE_MS + 2000, A, a1);
+  assert.deepEqual(e1, [['hostGone', 'offline']], 'and in the end gives up, saying why');
 });
 
 test('two hosts on one code keep their own players apart', () => {
@@ -224,12 +262,12 @@ test('lost and late messages: a guest never goes backwards, and results still ar
   assert.deepEqual(g.lobby.res, { rid: 1, fin: [0, 60000, 1] }, 'the last results are still in the lobby');
   // a host left on the results opens the lobby by itself
   g.setMe({ ready: true }); H.start(4); H.finish([0, 61000, 1]);
-  now += 10000; H.tick();
+  pass(10000, H, g);
   assert.equal(H.lobby.ph, 'done');
-  now += S.RESULTS_MS; H.tick();
+  pass(S.RESULTS_MS, H, g);
   assert.equal(H.lobby.ph, 'lobby'); assert.equal(g.lobby.ph, 'lobby');
   // a guest's connection drops in the lobby and comes back
-  g.chan.up = false; now += S.LOBBY_DROP_MS + 1000; H.tick();
+  g.chan.up = false; pass(S.LOBBY_DROP_MS + 1000, H);
   assert.ok(!H.list().some((p) => p.pid === 'g1'));
   g.chan.up = true; g.tick();
   assert.ok(H.list().some((p) => p.pid === 'g1'), 'back in');
@@ -237,7 +275,7 @@ test('lost and late messages: a guest never goes backwards, and results still ar
 
 test('the host can take a player out; they are told and stay out', () => {
   const net = memNet(); now = 1000;
-  const H = host(net), g = guest(net, 'g1'), g2 = guest(net, 'g2');
+  const H = host(net), g = guest(net, 'g1', { me: { name: 'Pest', prof: 'prof-pest' } }), g2 = guest(net, 'g2');
   tickAll(H, g, g2);
   const got = events(g, ['kicked']);
   assert.ok(!H.kick('host1'), 'not the host');
@@ -246,8 +284,15 @@ test('the host can take a player out; they are told and stay out', () => {
   tickAll(g, H);
   assert.ok(!H.list().some((p) => p.pid === 'g1'));
   assert.ok(H.list().some((p) => p.pid === 'g2'));
-  H.start(1);
-  assert.ok(!H.kick('g2'), 'not during a race');
+  // joining again (a new id, the same profile) doesn't get them back in
+  const again = guest(net, 'g1b', { me: { name: 'Pest', prof: 'prof-pest' } }), g3 = guest(net, 'g3');
+  tickAll(H, again, g3, H);
+  assert.ok(!H.list().some((p) => p.pid === 'g1b')); assert.ok(again.saidKicked, 'and are told');
+  // and if the lobby is handed on, they stay out of it
+  H.close(); const H2 = g2.live();
+  assert.ok(H2.isHost && H2.out.has('g1') && H2.out.has('g1b'));
+  H2.start(1);
+  assert.ok(!H2.kick('g3'), 'not during a race');
 });
 
 test('lobby chat: one short clean line at a time, never during a race, and a lost line still gets there once', () => {
@@ -264,7 +309,7 @@ test('lobby chat: one short clean line at a time, never during a race, and a los
   net.lose(null);
   assert.equal(H.chat.length, 1);
   g.tick(); g.tick(); g.tick();
-  assert.deepEqual(H.chat.map((c) => c.t.slice(0, 8)), ['bhi/b th', 'second'], 'repeated until it gets there, and kept once');
+  assert.deepEqual(H.chat.map((c) => c.t.slice(0, 8)), ['hi there', 'second'], 'repeated until it gets there, and kept once');
   H.tick();
   assert.equal(g.pending, null, 'the guest stops repeating once the host has it');
   assert.equal(g.lobby.chat.length, 2);

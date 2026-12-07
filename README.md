@@ -290,7 +290,7 @@ On a phone or tablet two can play: hold it sideways and each takes a side of the
 Everyone picks a name, kit, level and strength, and says they're ready; the lobby shows who is ready and a dot for each player's connection (green, yellow when slow, red when not heard from for a few seconds). The host picks the course or stadium, division, event, field and weather, and starts the race. Up to 64 people. On the track, once there are more runners than lanes, they start two or more to a lane, in rows.
 
 - **Only people** is a field choice for online races: no computer runners, just the people in the lobby, from two (or one) to 64. On the country, teams are by kit as usual, and a kit with fewer than five finishers has no team score (the report says so when no kit has one). Results, the place in the HUD (4 of 9) and the commentary work for any size.
-- The host can take a player out of the lobby (✕, then Out? to confirm). They are told, and can't come back into that lobby.
+- The host can take a player out of the lobby (✕, then Out? to confirm). They are told, and can't come back into that lobby, even by joining again with the same profile, and that holds if the lobby passes to another host.
 - Chat: one line at a time, 80 characters at most, one line every second and a half, in the lobby and while the results are up (not during a race). Lines go to the host with the player's usual once-a-second message and are repeated until the host has them, so a lost message doesn't lose a line; the host sends the last twelve lines with the lobby.
 - Someone who joins while a race is on waits for the next one, and can watch the race in the meantime.
 - After the results, everyone goes back to the same lobby. Race again (the host) and Ready for another (guests) start a rematch with the same people.
@@ -321,6 +321,8 @@ How a race runs:
 | A guest's race not arriving (the host still there) | 4 s, 1 min | A note with a Leave button, then the race is called off with the standings |
 | The host on the results | 90 s | The lobby opens again by itself |
 | Nobody taking over a lobby | 30 s | "The host has left, so that race is off" |
+| The game itself asleep (a tab in the background with its timers stopped, a locked phone) | a gap of 3.5 s in its own once-a-second timer | Nobody is given up on for the time it slept: they get a fresh few seconds to be heard |
+| A guest's own connection to the relay down | 30 s | Nothing is handed on while it reconnects; then "Lost the connection to that race" |
 
 When the host leaves the lobby (or the results, or mid-race), the next player in the lobby list takes it over at once, with the same code, settings, players, ready switches and chat; everyone else follows the new host and is told who it is. If that player has gone too, the one after takes over 2.5 s later, and so on. A host who comes back (a tab that slept) and finds the lobby has moved on joins it as a guest; a guest who only lost their own connection and took over in the meantime hands it back: whichever of the two has more players still connected keeps the lobby, the first host on a tie. Two hosts that happen to share a code keep their own players apart (each guest names the host it is with). Lobby messages carry a count, so one that arrives late or out of order changes nothing, and the last results stay in the lobby after it reopens, for a guest who missed them.
 

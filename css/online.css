@@ -23,6 +23,12 @@
 .mp-kick:hover { border-color: var(--ink); color: var(--ink); }
 .mp-kick.arm { background: var(--flag); border-color: var(--flag); color: #fff; }
 .mp-list .mp-state { margin-left: auto; }
+.mp-lrow { display: flex; align-items: baseline; gap: 10px; min-width: 0; flex: 0 1 auto; }
+/* a narrow screen: the level and strength go under the name, so the name has the room */
+@media (max-width: 560px) {
+  .mp-lrow { flex-direction: column; align-items: flex-start; gap: 0; }
+  .mp-lrow b, .mp-lrow small { max-width: 100%; }
+}
 
 /* lobby chat */
 .mp-chat { max-width: 640px; }

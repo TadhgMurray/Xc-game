@@ -248,6 +248,8 @@ const SNAP_MS = 100, INPUT_MS = 100, DELAY = 0.22; // guests show the race this 
 // BG_MS: a host's race keeps going on a timer when the browser stops drawing frames (a tab in
 //   the background), so the guests' race never stops because the host switched tabs.
 export const AUTO_GO_S = 30, START_SLOW_MS = 45000, START_GIVEUP_MS = 120000, LAG_MS = 4000, LAG_GIVEUP_MS = 60000, BG_MS = 250;
+// a repeating timer that never keeps a test (node) running on its own
+const every = (fn, ms) => { const h = setInterval(fn, ms); h?.unref?.(); return h; };
 
 // onLobby: where "Back to the lobby" goes when the race is called off and the lobby carries
 // on (the next player took it over). Without it, the only way on is onLeave.
@@ -265,7 +267,7 @@ export function netHooks(race, session, { host, onLeave, onLobby = null }) {
       a.setSpeed(2, false);
       host ? attachHost() : attachGuest();
       // the race doesn't pause online: the button opens the sheet with Leave on it
-      const pb = $('#h-pause', a.root); if (pb) { pb.textContent = 'Leave'; pb.title = 'Leave the race (Esc)'; }
+      const pb = a.root.querySelector?.('#h-pause'); if (pb) { pb.textContent = 'Leave'; pb.title = 'Leave the race (Esc)'; }
     },
     onKey(e) { return /^Digit[1-6]$/.test(e.code); }, // one speed for everyone
     keysHtml() {
@@ -290,7 +292,7 @@ export function netHooks(race, session, { host, onLeave, onLobby = null }) {
     cleanup() {
       for (const f of offs) f(); offs.length = 0;
       for (const t of timers) clearInterval(t); timers.length = 0;
-      $('.mp-lag', api?.root)?.remove();
+      api?.root.querySelector?.('.mp-lag')?.remove();
       api?.root.classList.remove('mp-net', 'mp-host', 'mp-guest');
     },
   };
@@ -309,7 +311,7 @@ export function netHooks(race, session, { host, onLeave, onLobby = null }) {
     let rafAt = performance.now(), bgAt = rafAt, goLeft = AUTO_GO_S;
     H.frame = (dt) => { rafAt = performance.now(); send(dt); };
     // the browser has stopped drawing frames (the tab is in the background): run the race here
-    timers.push(setInterval(() => {
+    timers.push(every(() => {
       const now = performance.now(), from = Math.max(bgAt, rafAt); bgAt = now;
       const st = api.state;
       if (now - rafAt < 400 || st.ended) return;
@@ -319,7 +321,7 @@ export function netHooks(race, session, { host, onLeave, onLobby = null }) {
       if (race.done) api.end();
     }, BG_MS));
     // the start sheet goes to the line by itself, so the guests never wait on it for long
-    timers.push(setInterval(() => {
+    timers.push(every(() => {
       const b = $('.overlay [data-o=go]', api.root);
       if (!b) { goLeft = -1; return; }
       if (goLeft < 0) return;
@@ -377,10 +379,10 @@ export function netHooks(race, session, { host, onLeave, onLobby = null }) {
       // called off): it's over here too
       if (!race.done && (L.rid !== rid || !L.res)) called('The race is over', 'The host\'s game has moved on from this race. Here\'s how it stood.', true);
     }));
-    offs.push(session.on('hostGone', () => hostLeft(false)));
+    offs.push(session.on('hostGone', (why) => (why === 'offline' ? called('Connection lost', started ? 'The connection to the race didn\'t come back, so it\'s over here. Here\'s how it stood.' : 'The connection to the race didn\'t come back.', false) : hostLeft(false))));
     offs.push(session.on('handoff', () => hostLeft(true)));
     // waits: the start, and a race that has stopped arriving
-    timers.push(setInterval(() => {
+    timers.push(every(() => {
       if (gone || race.done || st.ended) return;
       const now = performance.now();
       if (!started) {
@@ -403,8 +405,10 @@ export function netHooks(race, session, { host, onLeave, onLobby = null }) {
       Object.assign(me.ctrl, { surge: false, steer: 0, dip: false });
       const m = encodeInput(rid, { ...me.ctrl, effortSet }); session.sendInput(m); session.sendInput(m); lastInput = JSON.stringify(m);
     };
-    document.addEventListener('visibilitychange', onVis);
-    offs.push(() => document.removeEventListener('visibilitychange', onVis));
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVis);
+      offs.push(() => document.removeEventListener('visibilitychange', onVis));
+    }
     H.onGo = () => {
       api.closeOverlay();
       if (!started) waiting();

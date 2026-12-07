@@ -41,7 +41,7 @@ export const samePlayer = (a, b) => !!a && !!b && ['name', 'kit', 'level', 'str'
 
 // --- lobby chat: one line, short, no markup (still escaped wherever it is shown) ---------
 export const CHAT_LEN = 80;
-export function cleanChat(s) { return String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, CHAT_LEN); }
+export function cleanChat(s) { return String(s ?? '').replace(/<[^<>]{0,40}>/g, '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, CHAT_LEN); }
 function cleanChatLog(a) {
   if (!Array.isArray(a)) return [];
   const out = [];

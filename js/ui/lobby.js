@@ -151,11 +151,11 @@ const defaultSetup = () => ({ kind: 'xc', place: 'vcp', div: 'hsB', ev: 0, field
 function watchLeave(S) {
   if (S.watched) return;
   S.watched = true;
-  const bye = () => { stopListing(S); S.close(); };
+  const bye = () => closeSession(S);
   window.addEventListener('pagehide', bye);
   S.on('closed', () => window.removeEventListener('pagehide', bye));
 }
-function closeSession(S) { const L = S.live(); stopListing(L); L.close(); S.emit('closed'); L.emit('closed'); }
+function closeSession(S) { const L = S.live(); for (let s = S; s; s = s.successor) stopListing(s); L.close(); S.emit('closed'); L.emit('closed'); }
 // listeners for the page being shown; dropped when the page changes
 function pageOn(S, ev, fn) { (S.pageOffs ||= []).push(S.on(ev, fn)); }
 function clearPage(S) { for (const f of S.pageOffs || []) f(); S.pageOffs = []; }
@@ -178,7 +178,7 @@ function goLobby(app, S, note = '') {
   clearPage(S);
   const L = S.live();
   if (L !== S) {
-    clearPage(L); stopListing(S);
+    clearPage(L); for (let s = S; s && s !== L; s = s.successor) stopListing(s); // a listing belongs to the host it was made for
     // it changed sides while another screen was up (a race): say so once
     if (!note && !L.told) note = L.isHost ? 'The host left. You\'re the host now: the race is yours to start.' : 'Another player has this lobby now, so you\'re in it as a guest.';
     L.told = true;
@@ -236,7 +236,7 @@ function pingDot(ms) {
 }
 function playersList(list, myPid, { kick = false, hostPing = null, arm = null } = {}) {
   const ready = list.filter((p) => p.ready).length;
-  return `<ul class="mp-list">${list.map((p) => `<li class="${p.pid === myPid ? 'me' : ''}">${pingDot(p.host ? hostPing : p.ping)}<i class="kit-dot" style="--k1:${kitOf(p.kit).colors[0]};--k2:${kitOf(p.kit).colors[1]}"></i><b>${esc(p.name)}</b><small>${esc(lvlLabel(p.level))}, ${esc(STRENGTHS[p.str]?.label || '')}</small><span class="mp-state ${p.host ? 'host' : p.ready ? 'ready' : ''}">${p.host ? 'Host' : p.ready ? 'Ready' : 'Not ready'}</span>${kick && !p.host ? `<button class="mp-kick${arm === p.pid ? ' arm' : ''}" data-kick="${esc(p.pid)}" title="Take ${esc(p.name)} out of the race" aria-label="Take ${esc(p.name)} out of the race">${arm === p.pid ? 'Out?' : '✕'}</button>` : ''}</li>`).join('')}</ul>
+  return `<ul class="mp-list">${list.map((p) => `<li class="${p.pid === myPid ? 'me' : ''}">${pingDot(p.host ? hostPing : p.ping)}<i class="kit-dot" style="--k1:${kitOf(p.kit).colors[0]};--k2:${kitOf(p.kit).colors[1]}"></i><span class="mp-lrow"><b>${esc(p.name)}</b><small>${esc(lvlLabel(p.level))}, ${esc(STRENGTHS[p.str]?.label || '')}</small></span><span class="mp-state ${p.host ? 'host' : p.ready ? 'ready' : ''}">${p.host ? 'Host' : p.ready ? 'Ready' : 'Not ready'}</span>${kick && !p.host ? `<button class="mp-kick${arm === p.pid ? ' arm' : ''}" data-kick="${esc(p.pid)}" title="Take ${esc(p.name)} out of the race" aria-label="Take ${esc(p.name)} out of the race">${arm === p.pid ? 'Out?' : '✕'}</button>` : ''}</li>`).join('')}</ul>
     <p class="muted mp-small">${list.length} of ${MAX_ONLINE}, ${ready} ready. Same kit, same team.</p>`;
 }
 const fieldLabel = (s) => onlineFields(DIVISIONS[s.div].tier, s.kind === 'track', courseById(s.place)).find((x) => x.k === s.field)?.label || '';
@@ -405,8 +405,9 @@ function guestLobby(app, S, note = '') {
     if (retry && S.quick && S.quick.length < 3) return quickJoin(app, deps(app, myself()), S.quick);
     multiEntry(app, msg);
   };
+  const goneLine = (why) => (why === 'offline' ? 'Lost the connection to that race.' : 'The host has left, so that race is off.');
   if (S.saidKicked) return out('The host took you out of that race.');
-  if (S.saidGone) return out('The host has left, so that race is off.');
+  if (S.saidGone) return out(goneLine(S.saidGone));
   render();
   let chatOn = S.lobby ? S.lobby.ph !== 'race' : null;
   pageOn(S, 'lobby', (L) => {
@@ -423,7 +424,7 @@ function guestLobby(app, S, note = '') {
   pageOn(S, 'handoff', ({ name }) => setNote(`${name} has left. The next player is taking the race over.`));
   pageOn(S, 'newHost', (pid) => { const h = S.lobby?.pl.find((p) => p.pid === pid); setNote(`${h ? h.name : 'Someone else'} is the host now.`); });
   pageOn(S, 'host', () => goLobby(app, S, 'The host left. You\'re the host now: the race is yours to start.'));
-  pageOn(S, 'hostGone', () => out('The host has left, so that race is off.'));
+  pageOn(S, 'hostGone', (why) => out(goneLine(why)));
   pageOn(S, 'noHost', () => out(`Nobody is hosting a race with the code ${S.code}.`, true));
   pageOn(S, 'full', () => out('That race is full.', true));
   pageOn(S, 'kicked', () => out('The host took you out of that race.'));
