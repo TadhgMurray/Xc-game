@@ -90,7 +90,12 @@ const attract = {
     if (this.raf) return;
     const cv = $('#attract');
     if (!this.scene) this.scene = new Scene(cv);
-    this.scene.insetBottom = window.innerWidth < 760 ? window.innerHeight * 0.42 : window.innerHeight * 0.3;
+    // frame the race in the part of the screen the menu panel leaves showing, so nobody is cut
+    // off at the waist; the panel's height changes with the screen and with what the menu holds
+    const fit = () => { const w = $('.title-wrap'); this.scene.insetBottom = w ? Math.min(window.innerHeight * 0.8, w.getBoundingClientRect().height + 6) : window.innerHeight * 0.3; };
+    fit();
+    if (!this.ro && window.ResizeObserver && $('.title-wrap')) { this.ro = new ResizeObserver(() => fit()); this.ro.observe($('.title-wrap')); }
+    this.fit = fit;
     this.next();
     let last = performance.now();
     const loop = (now) => {
@@ -112,7 +117,7 @@ const attract = {
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
-    this.onResize = () => this.scene && this.scene.resize();
+    this.onResize = () => { if (!this.scene) return; this.fit?.(); this.scene.resize(); };
     window.addEventListener('resize', this.onResize);
   },
   // a change of course is a cross-fade: the last picture of the old race is held over the
