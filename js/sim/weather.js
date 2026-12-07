@@ -21,6 +21,8 @@ export const CLIMATE = {
   apalachee: { rain: 0.12 }, osu: { rain: 0.15, snow: 0.08 }, khp: { rain: 0.3, snow: 0.04 }, belgrade: { rain: 0.15 },
   crystal: { rain: 0.1 }, lehigh: { rain: 0.25 }, ganscreek: { rain: 0.2, snow: 0.06 },
   abbotstown: { rain: 0.5, snow: 0.06 }, italica: { rain: 0.18 }, elgoibar: { rain: 0.5, snow: 0.12 },
+  panorama: { rain: 0.18, snow: 0.03 }, tomsawyer: { rain: 0.25, snow: 0.04 }, woodward: { rain: 0.06 }, detweiller: { rain: 0.25, snow: 0.08 },
+  kololo: { rain: 0.3 }, fukuoka: { rain: 0.2 }, bydgoszcz: { rain: 0.3, snow: 0.3 }, mandria: { rain: 0.15, snow: 0.1 },
 };
 // how hard it usually rains on race day at a venue whose usual sky is wet: the calibrated
 // times were run in it, so only rain above (or below) this changes the ground

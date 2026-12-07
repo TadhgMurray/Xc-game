@@ -23,7 +23,7 @@ function race(courseId, divKey, seed = 1) {
 
 test('every course runs to completion for its divisions', () => {
   for (const c of COURSES) {
-    const r = race(c.id, ['parliament', 'bathurst', 'cinque', 'holyrood', 'moesgaard', 'abbotstown', 'italica', 'elgoibar'].includes(c.id) ? 'proM' : 'hsB');
+    const r = race(c.id, ['parliament', 'bathurst', 'cinque', 'holyrood', 'moesgaard', 'abbotstown', 'italica', 'elgoibar', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria'].includes(c.id) ? 'proM' : 'hsB');
     assert.ok(r.done, c.id);
     assert.equal(r.results().length, r.runners.length);
   }

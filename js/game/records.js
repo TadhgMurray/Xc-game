@@ -68,6 +68,21 @@ export const REAL_RECORDS = [
   { venue: 'italica', div: 'proM', D: 9550, t: 27 * 60 + 36, who: 'Rodrigue Kwizera (Burundi)', what: 'Winning time, Cross de Itálica 2026, his third win there' },
   { venue: 'elgoibar', div: 'proM', D: 9707, t: 29 * 60 + 33, who: 'Berihu Aregawi (Ethiopia)', what: 'Winning time, Cross de Elgoibar 2026' },
   { venue: 'elgoibar', div: 'proW', D: 7620, t: 25 * 60 + 23, who: 'Winfred Yavi (Bahrain)', what: 'Winning time, Cross de Elgoibar 2026' },
+  { venue: 'panorama', div: 'colM', D: 10000, t: 28 * 60 + 37.7, who: 'Graham Blanks (Harvard)', what: 'Winning time, 2023 NCAA Championships' },
+  { venue: 'panorama', div: 'colW', D: 6000, t: 18 * 60 + 55.2, who: 'Parker Valby (Florida)', what: 'Winning time, 2023 NCAA Championships' },
+  { venue: 'tomsawyer', div: 'colM', D: 10000, t: 28 * 60 + 31.3, who: 'Kennedy Kithuka (Texas Tech)', what: 'Winning time, 2012 NCAA Championships' },
+  { venue: 'tomsawyer', div: 'colW', D: 6000, t: 19 * 60 + 27.9, who: 'Betsy Saina (Iowa State)', what: 'Winning time, 2012 NCAA Championships' },
+  { venue: 'woodward', div: 'hsB', D: 5000, t: 14 * 60 + 24.0, who: 'German Fernandez (Riverbank)', what: 'CIF state meet record, 2007' },
+  { venue: 'woodward', div: 'hsG', D: 5000, t: 16 * 60 + 20, who: 'Summer Wilson', what: 'Winning time, 2025 CIF State Championships' },
+  { venue: 'detweiller', div: 'hsB', D: 4828, t: 13 * 60 + 49.86, who: 'Josh Methner (Edwardsville)', what: 'IHSA state meet record, 2019. Craig Virgin ran 13:50.6 here in 1972.' },
+  { venue: 'kololo', div: 'proM', D: 9858, t: 28 * 60 + 24, who: 'Geoffrey Kamworor (Kenya)', what: 'Winning time, 2017 World Cross Country Championships' },
+  { venue: 'kololo', div: 'proW', D: 9858, t: 31 * 60 + 57, who: 'Irene Cheptai (Kenya)', what: 'Winning time, 2017 World Cross Country Championships' },
+  { venue: 'fukuoka', div: 'proM', D: 12000, t: 35 * 60 + 40, who: 'Kenenisa Bekele (Ethiopia)', what: 'Winning time, 2006 World Cross Country Championships' },
+  { venue: 'fukuoka', div: 'proW', D: 8000, t: 25 * 60 + 21, who: 'Tirunesh Dibaba (Ethiopia)', what: 'Winning time, 2006 World Cross Country Championships' },
+  { venue: 'bydgoszcz', div: 'proM', D: 11148, t: 32 * 60 + 45, who: 'Japheth Korir (Kenya)', what: 'Winning time, 2013 World Cross Country Championships, in snow' },
+  { venue: 'bydgoszcz', div: 'proW', D: 7488, t: 24 * 60 + 24, who: 'Emily Chebet (Kenya)', what: 'Winning time, 2013 World Cross Country Championships, in snow' },
+  { venue: 'mandria', div: 'proM', D: 9672, t: 29 * 60 + 33, who: 'Jakob Ingebrigtsen (Norway)', what: 'Winning time, 2022 European Championships' },
+  { venue: 'mandria', div: 'proW', D: 7662, t: 26 * 60 + 25, who: 'Karoline Bjerkeli Grøvdal (Norway)', what: 'Winning time, 2022 European Championships' },
 ];
 export const realRecord =(venue, div, D) => REAL_RECORDS.find((r) => r.venue === venue && r.div === div && r.D === D) || null;
 
