@@ -16,6 +16,7 @@ import { sharedEntry } from './ui/mpCareer.js';
 import { hasShared } from './game/mpCareer.js';
 import { setCareerOwner } from './game/profiles.js';
 import './ui/leagueLive.js'; // league friends at the same meet: race it live
+import { openReport, flushReports } from './ui/report.js';
 import './ui/look.js'; // pixel runners on the career hub and profile
 
 const app = {
@@ -36,7 +37,7 @@ const app = {
     p.scrollTop = same ? top : 0;
     if (fsel) { try { p.querySelector(fsel)?.focus({ preventScroll: true }); } catch { /* selector from odd ids */ } }
   },
-  home() { setCareerOwner(null); this.show('title'); renderMenu(); attract.start(); autoSync(); },
+  home() { setCareerOwner(null); this.show('title'); renderMenu(); attract.start(); autoSync(); flushReports(); },
   modal(html) {
     const m = $('#modal'); m.innerHTML = `<div class="card" role="dialog" aria-modal="true">${html}</div>`; m.hidden = false;
     m.onclick = (e) => { if (e.target === m) app.closeModal(); };
@@ -68,7 +69,8 @@ function renderMenu() {
     <button class="bib" data-go="quick"><span class="lbl">Quick race</span><span class="sub">Any course, any field</span></button>
     <button class="bib" data-go="multi"><span class="lbl">Race friends</span><span class="sub">One screen or online</span></button>
     <button class="bib" data-go="atlas"><span class="lbl">Course atlas</span><span class="sub">${COURSES.length} courses, mapped</span></button>
-    <button class="bib" data-go="records"><span class="lbl">Records</span><span class="sub">Top 10s and PBs</span></button>`;
+    <button class="bib" data-go="records"><span class="lbl">Records</span><span class="sub">Top 10s and PBs</span></button>
+    <button class="report-link" data-go="report">Report a problem</button>`;
 }
 $('#menu').addEventListener('click', (e) => {
   const b = e.target.closest('[data-go]'); if (!b) return;
@@ -81,6 +83,7 @@ $('#menu').addEventListener('click', (e) => {
   if (go === 'coach') coachEntry(app);
   if (go === 'records') recordsPage(app);
   if (go === 'shared') sharedEntry(app);
+  if (go === 'report') openReport({ screen: 'title', course: attract.race?.course?.id });
 });
 $('#who').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) onWho(app, b, () => renderMenu()); });
 

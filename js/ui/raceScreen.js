@@ -14,6 +14,7 @@ import { steepleCue, realAt } from '../sim/trackEvents.js';
 import { sound } from '../audio.js';
 import { forecastLines, forecastShort } from '../sim/weather.js';
 import { courseLook } from './look.js';
+import { openReport } from './report.js';
 
 const SPEEDS = [1, 2, 4, 8, 16, 32];
 
@@ -307,10 +308,11 @@ export function runRace(app, opts) {
     if (state.paused) {
       const ov = overlay(`<div class="card sheetc"><div class="st-head"><h3>Paused</h3>${factsRow([['Clock', fmtTime(race.t, 0)], ['Race', `${race.div.short} ${distLabel(race)}`], ['Where', race.course.name]])}</div>
         <div class="st-body">${mode === 'player' ? `<div class="st-sec"><h4>Controls</h4>${mp?.keysHtml?.() || keysHelp()}</div>` : ''}<div class="st-sec"><h4>Settings</h4>${gfxPicker(scene.style)}${sound.panel()}</div></div>
-        <div class="st-foot"><button class="btn go" data-o="resume">Resume</button><button class="btn" data-o="sim">Sim to finish</button><button class="btn ghost" data-o="quit">Leave race</button></div></div>`);
+        <div class="st-foot"><button class="btn go" data-o="resume">Resume</button><button class="btn" data-o="sim">Sim to finish</button><button class="btn ghost" data-o="quit">Leave race</button><button class="report-link" data-o="report">Report a problem</button></div></div>`);
       ov.onclick = (e) => {
         const o = e.target.closest('[data-o]')?.dataset.o; if (!o) return;
         if (o === 'resume') togglePause();
+        if (o === 'report') openReport({ screen: 'race', mode, course: race.course.id, div: race.div.short, t: Math.round(race.t), view: scene.view, style: scene.style });
         if (o === 'sim') { closeOverlay(); finishNow(); }
         if (o === 'quit') { cleanup(); autoRest(race); opts.onQuit ? opts.onQuit() : app.home(); }
       };

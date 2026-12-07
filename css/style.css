@@ -703,3 +703,11 @@ table.res td.nw { white-space: nowrap; }
 }
 /* the atlas: the course map and its profile as framed plates */
 div:has(> #a-map), div:has(> #a-prof) { box-shadow: 0 0 0 3px var(--ink), 6px 6px 0 3px var(--shade); }
+
+/* report a problem */
+.report-ov { position: fixed; z-index: 50; }
+.report-ov .card.sheetc { max-width: 520px; width: 100%; height: auto; max-height: 100%; }
+.report textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; margin: 8px 0; resize: vertical; background: #fffdf3; color: #14182a; border: 2px solid #14182a; }
+.report .rp-shot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .9em; }
+.report .rp-shot img { width: 100%; max-height: 140px; object-fit: contain; margin-top: 4px; }
+.report-link { background: none; border: 0; color: var(--mute); text-decoration: underline; font: inherit; font-size: .85em; padding: 6px 0; cursor: pointer; grid-column: 1 / -1; justify-self: start; }
