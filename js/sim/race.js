@@ -562,7 +562,7 @@ export class Race {
           r.blocked = false;
         } else {
           r.fall = null;
-          if (r.isPlayer) this.log(`Back up. That cost you about ${Math.round(this.t - r.fallT0 + 1.5)} seconds.`, 'player', r);
+          if (r.isPlayer) this.log(`Back up, ${Math.round(this.t - r.fallT0 + 1.5)} s lost.`, 'player', r);
         }
       }
       // energy is spent on the effort actually run, not the effort intended
@@ -573,7 +573,7 @@ export class Race {
         r.w = 0;
         if (!r.bonk && this.legEnd(r) - r.s > 150) {
           r.bonk = true; r.csPen = Math.min(0.1, (r.csPen || 0) + 0.02); r.bonks = (r.bonks || 0) + 1;
-          if (r.isPlayer) this.log(r.bonks > 1 ? `You've blown up again. That will cost you the rest of the way.` : `You've blown up. Ease off and let the reserve come back.`, 'player', r);
+          if (r.isPlayer) this.log(r.bonks > 1 ? `You've blown up again.` : `You've blown up. Ease off.`, 'player', r);
         }
       } else if (r.bonk && r.w > r.ph.dprime * 0.35) r.bonk = false;
       r.draft = draft;
@@ -729,10 +729,10 @@ export class Race {
     r.lv = 0; r.lt = r.l;
     const where = this.track.sectionAt(Math.max(0, r.s)).name;
     if (why) { // a steeplechase barrier or the water jump
-      if (r.isPlayer) this.log(why === 'water' ? `You're down in the water jump. Get up and go after them.` : `You clipped a barrier and went down.`, 'player', r);
-      else if (r.curPlace <= 12 || (this.player && !this.player.done && Math.abs(r.s - this.player.s) < 30)) this.log(why === 'water' ? `${shortName(r.ath)} is down in the water jump.` : `${shortName(r.ath)} clips a barrier and goes down.`, 'move', r);
-    } else if (r.isPlayer) this.log(`You're down${r.s < 300 ? ' in the scrum off the start' : ''}, tangled up on ${where}.`, 'player', r);
-    else if (r.curPlace <= 12 || (this.player && !this.player.done && Math.abs(r.s - this.player.s) < 30)) this.log(`${shortName(r.ath)} goes down on ${where}.`, 'move', r);
+      if (r.isPlayer) this.log(why === 'water' ? `You're down in the water.` : `You clip a barrier and go down.`, 'player', r);
+      else if (r.curPlace <= 12 || (this.player && !this.player.done && Math.abs(r.s - this.player.s) < 30)) this.log(why === 'water' ? `${shortName(r.ath)} down in the water.` : `${shortName(r.ath)} clips a barrier, down.`, 'move', r);
+    } else if (r.isPlayer) this.log(`You're down${r.s < 300 ? ' in the start scrum' : ` on ${where}`}.`, 'player', r);
+    else if (r.curPlace <= 12 || (this.player && !this.player.done && Math.abs(r.s - this.player.s) < 30)) this.log(r.s % 2 < 1 ? `${shortName(r.ath)} goes down on ${where}.` : `${shortName(r.ath)} is down.`, 'move', r);
   }
 
   coast(r, dt) {
@@ -769,37 +769,43 @@ export class Race {
     const ahead = this.finishers.find((f) => f.place === r.place - 1);
     if (ahead && r.time - ahead.time < 0.1 && (r.place <= 3 || r.isPlayer || ahead.isPlayer)) {
       r.photo = ahead.photo = true;
-      this.log(`Photo finish for ${ordinal(ahead.place)}: ${shortName(ahead.ath)} by ${Math.max(0.01, r.time - ahead.time).toFixed(2)} s from ${shortName(r.ath)}.`, 'split', ahead);
+      this.log(`Photo for ${ordinal(ahead.place)}. ${shortName(ahead.ath)} by ${Math.max(0.01, r.time - ahead.time).toFixed(2)} over ${shortName(r.ath)}.`, 'split', ahead);
     }
-    else if (r.isPlayer) this.log(`You cross the line ${ordinal(r.place)} in ${fmtTime(r.time)}.`, 'player', r);
-    if (r.isPlayer && r.dipLate != null) this.log(r.dipLate > 3 ? 'You dipped too early and ran the last metres off balance.' : r.dipLate < 0.6 ? 'You dipped late, still upright at the line.' : 'Good dip.', 'player', r);
-    if (r.isPlayer && this.goal) this.log(r.place <= this.goal ? `You made your goal, top ${this.goal}.` : `You needed top ${this.goal}. Not today.`, 'player', r);
+    else if (r.isPlayer) this.log(`You're ${ordinal(r.place)}, ${fmtTime(r.time)}.`, 'player', r);
+    if (r.isPlayer && r.dipLate != null) this.log(r.dipLate > 3 ? 'Dipped too early.' : r.dipLate < 0.6 ? 'Dipped late.' : 'Good dip.', 'player', r);
+    if (r.isPlayer && this.goal) this.log(r.place <= this.goal ? `Goal made, top ${this.goal}.` : `Goal missed, top ${this.goal}.`, 'player', r);
   }
 
   // What a section asks of the runners, in a line, or null when there's nothing to say.
-  sectionLine(sec) {
+  sectionLine(sec, L) {
     const tr = this.track, a = Math.max(0, sec.start), b = Math.min(this.D, sec.end), len = b - a;
     if (len < 120) return null;
+    this._secSeen = this._secSeen || new Set(); // describe each stretch once; laps two and on are quieter
+    if (this._secSeen.has(sec.name)) return null;
+    this._secSeen.add(sec.name);
     let up = 0, down = 0, wMin = Infinity;
     for (let i = a + 1; i <= b; i++) { const d = tr.elev[i] - tr.elev[i - 1]; if (d > 0) up += d; else down -= d; wMin = Math.min(wMin, tr.width[i]); }
     const wPrev = tr.width[Math.max(0, a - 30)];
     const obst = tr.features.filter((f) => f.at >= a && f.at < b).map((f) => f.type);
     const name = sec.name, len100 = Math.round(len / 50) * 50;
     const bits = [];
-    if (up >= 12 && up > down * 1.5) bits.push(`${Math.round(up)} m of climb in ${len100} m`);
-    else if (down >= 12 && down > up * 1.5) bits.push(`${Math.round(down)} m of drop over ${len100} m`);
-    else if (up >= 12) bits.push(`up ${Math.round(up)} m and down ${Math.round(down)} m`);
+    const named = /descent|down|hill|climb/i.test(sec.name); // the name already says it
+    if (up >= 12 && up > down * 1.5) bits.push(`${Math.round(up)} m of climb`);
+    else if (named) { /* nothing to add */ } else if (down >= 12 && down > up * 1.5) bits.push('downhill');
+    else if (up >= 12) bits.push('up and down');
     if (sec.terrain === 'mud') bits.push(`${len100} m of mud`);
     else if (sec.terrain === 'woods') bits.push('in the trees');
     else if (sec.terrain === 'paved') bits.push('on the road');
-    if (wMin <= 4.5 && wPrev > wMin + 3) bits.push(`${Math.round(wMin)} m wide, hard to pass`);
+    if (wMin <= 4.5 && wPrev > wMin + 3) bits.push('single file');
     if (obst.includes('hay')) bits.push('hay bales');
     if (obst.includes('water')) bits.push('a water crossing');
-    if (obst.includes('roof')) bits.push('over the museum roof');
-    if (obst.includes('mill')) bits.push('through the mill');
+    if (obst.includes('roof')) bits.push('the museum roof');
+    if (obst.includes('mill')) bits.push('the mill');
     if (!bits.length) return null;
     const said = bits.slice(0, 2).join(', ');
-    return Math.round(sec.start / 50) % 2 ? `Leaders onto ${name}. ${said[0].toUpperCase() + said.slice(1)}.` : `${name} now, ${said}.`;
+    const who = L ? shortName(L.ath) : 'The leaders', v = Math.round(sec.start / 50) % 3;
+    const bare = /^(into|down|up|across|over|through|along|around|to|onto|back)\b/i.test(name); // names that already say where
+    return v === 0 && !bare ? `${who} onto ${name}, ${said}.` : v === 1 && !bare ? `Into ${name}. ${said[0].toUpperCase() + said.slice(1)}.` : `${name}, ${said}. ${who} in front.`;
   }
 
   // --- broadcast commentary ---------------------------------------------
@@ -824,13 +830,13 @@ export class Race {
     const sec = this.track.sectionAt(L.s);
     if (sec.start !== this.lastLeaderSection && L.s > 50) {
       this.lastLeaderSection = sec.start;
-      const line = this.course.track ? null : this.sectionLine(sec);
+      const line = this.course.track ? null : this.sectionLine(sec, L);
       if (line) this.log(line, 'section');
       // the second time round, say if the field has cut this stretch up
       const i0 = this.track.idx(L.s + 5), tr = this.track;
       if (tr.mud0 && tr.mudness[i0] - tr.mud0[i0] > 0.1 && (this._cutUp ||= new Set()).size < 2 && !this._cutUp.has(sec.name)) {
         this._cutUp.add(sec.name);
-        this.log(`${sec.name} is churned up now${tr.mudness[i0] > 0.5 ? ', ankle-deep in places' : ''}. Slower than the first time round.`, 'section');
+        this.log(`${sec.name} is churned up now${tr.mudness[i0] > 0.5 ? ', ankle-deep' : ''}.`, 'section');
       }
     }
     const trk = this.course.track;
@@ -854,9 +860,10 @@ export class Race {
         const v = Math.max(1, L.v), sec = this.order[1], lead = sec ? (L.s - sec.s) / v : 0;
         const pack = this.order.filter((r) => !r.done && (L.s - r.s) / v < 2).length;
         const how = lead >= 2 ? `leads by ${Math.round(lead)} s` : pack >= 4 ? `leads a pack of ${pack}` : pack === 3 ? `leads, three together` : sec ? `leads, ${shortName(sec.ath)} on ${L.ath.sex === 'F' ? 'her' : 'his'} shoulder` : 'runs alone';
+        const how2 = lead >= 2 ? `${Math.round(lead)} s clear` : pack >= 4 ? `A pack of ${pack}` : pack === 3 ? 'Three in it' : sec ? `${shortName(sec.ath)} right there` : 'Alone';
         const bell = trk && k === nLaps - 1;
         if (bell) this.bellRung = true;
-        this.log(trk ? `${bell ? 'Bell' : lab}, ${fmtTime(st, 0)}. ${shortName(L.ath)} ${how} (${(st - prev).toFixed(1)} for ${lapWord}).` : `${lab}, ${fmtTime(st, 0)}. ${shortName(L.ath)} ${how}${k > 1 ? ` (last km ${fmtTime(st - prev, 0)})` : ''}.`, 'split', L);
+        this.log(trk ? `${bell ? 'Bell' : lab}, ${fmtTime(st, 0)}. ${shortName(L.ath)} ${how}, ${(st - prev).toFixed(1)} for ${lapWord}.` : k % 2 ? `${lab}, ${fmtTime(st, 0)}. ${shortName(L.ath)} ${how}.` : `${shortName(L.ath)} through ${lab} in ${fmtTime(st, 0)}${k > 1 ? `, ${fmtTime(st - prev, 0)} for the last km` : ''}. ${how2}.`, 'split', L);
       }
       // movers over the previous split, which the front of the race has all passed: places
       // alone mean little in a pack, so they must have gained real time on the lead as well
@@ -873,12 +880,12 @@ export class Race {
         }
         movers.sort((a, b) => b.gain - a.gain);
         for (const m of movers.slice(0, 2))
-          this.log(`${shortName(m.r.ath)} is on the move, up ${m.up} places to ${ordinal(m.at)} ${trk ? `on lap ${j + 1}` : `between ${j} and ${j + 1} km`}.`, 'move', m.r);
+          this.log(j % 2 ? `${shortName(m.r.ath)} up ${m.up} places to ${ordinal(m.at)}.` : `${shortName(m.r.ath)} is moving, ${ordinal(m.at)} now.`, 'move', m.r);
       }
       const P = this.player;
       if (P && !P.done && P.splits[k - 1]) {
         const gap = P.splits[k - 1] - st;
-        this.log(`${trk && !partial && !this.relay ? `Lap ${k}` : lab}: you're ${ordinal(P.curPlace)}, ${gap < 0.5 ? 'with the leaders' : `${gap < 10 ? gap.toFixed(1) : Math.round(gap)} s behind the leader`}${trk ? ` (${(P.splits[k - 1] - (k > 1 ? P.splits[k - 2] : 0)).toFixed(1)} lap)` : ''}.`, 'player', P);
+        this.log(`${trk && !partial && !this.relay ? `Lap ${k}` : lab}: you're ${ordinal(P.curPlace)}, ${gap < 0.5 ? 'with the leaders' : `${gap < 10 ? gap.toFixed(1) : Math.round(gap)} s down`}${trk ? `, ${(P.splits[k - 1] - (k > 1 ? P.splits[k - 2] : 0)).toFixed(1)} lap` : ''}.`, 'player', P);
       }
       this.nextSplit++;
     }
@@ -890,7 +897,7 @@ export class Race {
       if (P && !P.done && this.t - (this.moveSaid ?? -99) > 30) {
         this.moveSaid = this.t;
         if (m.yes.length) this.log(`${m.yes.slice(0, 2).map((x) => shortName(x.ath)).join(' and ')}${m.yes.length > 2 ? ` and ${m.yes.length - 2} more` : ''} ${m.yes.length > 1 ? 'go' : 'goes'} with you.`, 'player', P);
-        else if (m.no) this.log('Nobody goes with you. You have a gap.', 'player', P);
+        else if (m.no) this.log('Nobody goes. You have a gap.', 'player', P);
       }
     }
     for (let i = 0; i < Math.min(8, this.order.length); i++) {

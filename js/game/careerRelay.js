@@ -95,7 +95,7 @@ export function relayRecord(c, race, pick) {
   const rank = mine != null ? ranks.indexOf(mine) + 1 : null;
   const R = RELAYS[pick.key], d = R.legs[pick.leg];
   const fmt = (t) => (t < 60 ? t.toFixed(2) : fmtTime(t, 2));
-  const lines = [`${relayShort(pick.key)}: ${c.team.name} ${ordinal(P.place)} of ${res.length} in ${fmt(P.time)}. You ran the ${d} m leg in ${mine != null ? fmt(mine) : '—'}${rank === 1 ? ', the fastest split on that leg' : rank ? `, the ${ordinal(rank)} fastest on that leg` : ''}.`];
+  const lines = [`${relayShort(pick.key)}, ${c.team.name} ${ordinal(P.place)} in ${fmt(P.time)}. Your leg ${mine != null ? fmt(mine) : '—'}${rank === 1 ? ', the fastest split on that leg' : rank ? `, ${ordinal(rank)} fastest` : ''}.`];
   const names = P.relay.legs.map((x, k) => (k === pick.leg ? 'you' : fullName(x.ath)));
   lines.push(`The team: ${names.map((nm, k) => `${nm} (${R.legs[k]})`).join(', ')}.`);
   return { place: P.place, time: P.time, split: mine, rank, of: res.length, win: res[0]?.r.time ?? null, legDist: d, lines };

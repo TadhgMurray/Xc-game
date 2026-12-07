@@ -28,16 +28,16 @@ export const saveCareer = (c) => (c?.coached ? false : store.set(KEY, c));
 export const deleteCareer = () => store.del(KEY);
 
 export const ARCHETYPES = {
-  balanced: { label: 'All-rounder', sub: 'Good at everything, great at nothing', mod: {} },
-  grinder: { label: 'Grinder', sub: 'Strong all day, likes to push the pace', mod: { end: 4, con: 3, kck: -5, spd: -3 } },
-  climber: { label: 'Climber', sub: 'Lives for the hills', mod: { hil: 8, end: 1, kck: -4, spd: -2 } },
-  kicker: { label: 'Kicker', sub: 'Sits in and kicks', mod: { kck: 9, spd: 5, end: -3, con: -3 } },
-  mudder: { label: 'Mudder', sub: 'Loves mud and bad weather', mod: { mud: 10, hil: 3, spd: -4, kck: -3 } },
+  balanced: { label: 'All-rounder', sub: 'No weak spot', mod: {} },
+  grinder: { label: 'Grinder', sub: 'Pushes the pace', mod: { end: 4, con: 3, kck: -5, spd: -3 } },
+  climber: { label: 'Climber', sub: 'Loves hills', mod: { hil: 8, end: 1, kck: -4, spd: -2 } },
+  kicker: { label: 'Kicker', sub: 'Fast finish', mod: { kck: 9, spd: 5, end: -3, con: -3 } },
+  mudder: { label: 'Mudder', sub: 'Loves mud', mod: { mud: 10, hil: 3, spd: -4, kck: -3 } },
 };
 export const TALENT = {
   walkon: { label: 'Walk-on', sub: 'Starts in the pack', lvl: 38, pot: [76, 84] },
   prospect: { label: 'Prospect', sub: 'Varsity from day one', lvl: 45, pot: [84, 91] },
-  phenom: { label: 'Phenom', sub: 'Everyone knows your name', lvl: 52, pot: [91, 98] },
+  phenom: { label: 'Phenom', sub: 'The one to beat', lvl: 52, pot: [91, 98] },
 };
 
 const CLASS = ['Freshman', 'Sophomore', 'Junior', 'Senior'];
@@ -211,7 +211,7 @@ export function redshirt(c, on = true) {
   if (on && !canRedshirt(c)) return false;
   if (!on && !c.redshirt) return false;
   c.redshirt = on; c.rsUsed = on;
-  note(c, on ? 'You\'re redshirting this season. You race open meets unattached and keep a year of eligibility.' : 'Redshirt cancelled. You\'re back in the running for varsity.', 'good');
+  note(c, on ? 'Redshirting this season.' : 'Redshirt cancelled.', 'good');
   saveCareer(c);
   return true;
 }
@@ -254,13 +254,13 @@ export const pollRank = (c, id = c.prog) => collegePoll(c).find((r) => r.id === 
 
 // --- the week ----------------------------------------------------------------
 const EVENTS = [
-  { p: 0.05, t: 'A great session on Tuesday. Coach says you looked strong.', f: (a) => { a.morale = clamp(a.morale + 0.1, 0, 1); }, k: 'good' },
-  { p: 0.04, t: 'You picked up a cold and felt flat all week.', f: (a) => { a.fatigue += 0.25; a.fitness -= 0.03; }, k: 'bad' },
+  { p: 0.05, t: 'Great session Tuesday.', f: (a) => { a.morale = clamp(a.morale + 0.1, 0, 1); }, k: 'good' },
+  { p: 0.04, t: 'A cold. Flat all week.', f: (a) => { a.fatigue += 0.25; a.fitness -= 0.03; }, k: 'bad' },
   { p: 0.035, t: 'Exams week. Less sleep, more stress.', f: (a) => { a.fatigue += 0.12; a.morale -= 0.05; }, k: 'bad', tiers: ['hs', 'college'] },
-  { p: 0.04, t: 'Team pasta dinner. Good mood going into the next meet.', f: (a) => { a.morale = clamp(a.morale + 0.08, 0, 1); }, k: 'good', tiers: ['hs', 'college'] },
-  { p: 0.03, t: 'New spikes came in. They fit perfectly.', f: (a) => { a.morale = clamp(a.morale + 0.05, 0, 1); }, k: 'good' },
-  { p: 0.03, t: 'A long run with the seniors turned into a race. You hung on.', f: (a) => { a.a.end += 0.3; a.fatigue += 0.08; }, k: 'good' },
-  { p: 0.025, t: 'A week at altitude camp. Hard going, but it pays off.', f: (a) => { a.a.end += 0.5; a.fatigue += 0.1; }, k: 'good', tiers: ['pro'] },
+  { p: 0.04, t: 'Team pasta dinner.', f: (a) => { a.morale = clamp(a.morale + 0.08, 0, 1); }, k: 'good', tiers: ['hs', 'college'] },
+  { p: 0.03, t: 'New spikes.', f: (a) => { a.morale = clamp(a.morale + 0.05, 0, 1); }, k: 'good' },
+  { p: 0.03, t: 'The long run turned into a race. You hung on.', f: (a) => { a.a.end += 0.3; a.fatigue += 0.08; }, k: 'good' },
+  { p: 0.025, t: 'A week at altitude.', f: (a) => { a.a.end += 0.5; a.fatigue += 0.1; }, k: 'good', tiers: ['pro'] },
   { p: 0.03, t: 'The local paper ran a profile on you.', f: (a) => { a.morale = clamp(a.morale + 0.06, 0, 1); }, k: 'good', need: (a) => ovr(a.a) > 66 },
 ];
 
@@ -335,11 +335,11 @@ export function nextWeek(c) {
 // How a college coach's philosophy shows on the body: where the load lands (`siteMul`) and extra
 // recovery each week (`rec`). Their overall injury risk, and the facilities, scale it all.
 export const PHIL_NIGGLE = {
-  mileage: { siteMul: { shin: 1.2, foot: 1.2, hip: 1.1 }, rec: 0, line: 'Big weeks load shins and feet.' },
-  speed: { siteMul: { hamstring: 1.25, achilles: 1.15 }, rec: 0.05, line: 'Fast sessions load hamstrings and Achilles.' },
+  mileage: { siteMul: { shin: 1.2, foot: 1.2, hip: 1.1 }, rec: 0, line: 'Hard on shins and feet.' },
+  speed: { siteMul: { hamstring: 1.25, achilles: 1.15 }, rec: 0.05, line: 'Hard on hamstrings.' },
   strength: { siteMul: { achilles: 1.2, knee: 1.15 }, rec: 0, line: 'Hill circuits load Achilles and knees.' },
-  balanced: { siteMul: {}, rec: 0.05, line: 'A mix of sessions spreads the load around.' },
-  development: { siteMul: {}, rec: 0.2, line: 'Careful build-ups and easy days, so niggles settle faster.' },
+  balanced: { siteMul: {}, rec: 0.05, line: '' },
+  development: { siteMul: {}, rec: 0.2, line: 'Niggles settle faster.' },
 };
 export function bodyMods(c) {
   const p = program(c);
@@ -431,7 +431,7 @@ function rehab(c, report) {
   inj.plans = { ...(inj.plans || {}), [plan]: (inj.plans?.[plan] || 0) + 1 };
   B.rehabWeek(a, { tier: c.tier, miles: c.plan.miles });
   const label = B.INJURIES[inj.type].label;
-  if (a.injury <= 0) { endInjury(c); report.healed = true; report.body.push({ t: `${label} has healed. Back running next week, building up slowly.`, k: 'good' }); }
+  if (a.injury <= 0) { endInjury(c); report.healed = true; report.body.push({ t: `${label} has healed.`, k: 'good' }); }
   else report.body.push({ t: `${label}: a week of ${B.REHAB[plan].doing}. About ${a.injury} week${a.injury > 1 ? 's' : ''} to go.` });
 }
 
@@ -477,8 +477,8 @@ function endInjury(c, { quiet = false, early = 0 } = {}) {
     if (early) { (b.cause[site] ||= {}).early = 1; b.asked[site] = B.niggleLevel(b.load[site]); }
     else delete b.asked[site];
   }
-  if (early) note(c, `Back running ${early} week${early > 1 ? 's' : ''} early from ${label}. The ${site ? B.siteName(a, site) : 'injury'} isn't healed, so it can go again, and the first races back are slower.`, 'bad');
-  else note(c, `Back running after ${label}. Build up slowly. The first races back are a little slower.`, 'good');
+  if (early) note(c, `Back ${early} week${early > 1 ? 's' : ''} early from ${label}.`, 'bad');
+  else note(c, `Back running after ${label}.`, 'good');
 }
 
 // Sites that have calmed down: forget the old warnings, and go back to full training.
@@ -488,7 +488,7 @@ function settle(c, report) {
   if (b.flare && b.load[b.flare.site] < 3) b.flare = null;
   if (b.modeSite && b.load[b.modeSite] < 1) {
     if (b.mode !== 'train') {
-      const t = `Your ${B.siteName(a, b.modeSite)} has settled. Back to full training.`;
+      const t = `Your ${B.siteName(a, b.modeSite)} has settled.`;
       note(c, t, 'good'); report?.body.push({ t, k: 'good' });
     }
     b.mode = 'train'; b.modeSite = null;
@@ -520,7 +520,7 @@ function checkFlare(c, report) {
   }
   b.hist.push({ kind: 'niggle', s: c.season, part: partOf(c), tier: c.tier, w: current(c)?.week ?? 0, site: worst, side: b.side[worst] || 'left', level: L, why, choice: null });
   if (b.hist.length > 80) b.hist.splice(0, b.hist.length - 80);
-  const t = `Your ${B.siteName(a, worst)} is ${B.NIGGLE_WORD[L]}, ${L} of 5${why.length ? `, from ${why.join(' and ')}` : ''}. Rest it, cross-train or train through it?`;
+  const t = `Your ${B.siteName(a, worst)} is ${B.NIGGLE_WORD[L]}, ${L} of 5${why.length ? `, from ${why.join(' and ')}` : ''}.`;
   note(c, t, 'bad');
   report?.body.push({ t, k: 'bad' });
 }
@@ -565,7 +565,7 @@ export function setNiggleMode(c, mode, site) {
   b.asked[site] = Math.max(b.asked[site] || 0, B.niggleLevel(b.load[site]));
   b.flare = null;
   const nm = B.siteName(a, site);
-  note(c, mode === 'rest' ? `Resting your ${nm} until it settles.` : mode === 'cross' ? `Cross-training (pool and bike) while your ${nm} settles.` : `Training through your ${nm}.`, mode === 'train' ? 'bad' : '');
+  note(c, mode === 'rest' ? `Resting your ${nm} until it settles.` : mode === 'cross' ? `Cross-training while your ${nm} settles.` : `Training through your ${nm}.`, mode === 'train' ? 'bad' : '');
   saveCareer(c);
   return true;
 }
@@ -593,9 +593,9 @@ export function returnEarly(c) {
 export function physioCost(c) {
   if (c.tier === 'pro') {
     const sp = proOffer(c).sponsored;
-    return { text: sp ? '$450 a week, half of it covered by your club' : '$450 a week out of your own pocket', cash: sp ? 225 : 450, morale: sp ? 0.01 : 0.04, fat: 0 };
+    return { text: sp ? '$450 a week, half paid by your club' : '$450 a week', cash: sp ? 225 : 450, morale: sp ? 0.01 : 0.04, fat: 0 };
   }
-  return { text: c.tier === 'college' ? 'a week of campus-job pay each week, so extra shifts at the dining hall (a bit more tired and fed up)' : 'a week of part-time job pay each week, so extra shifts (a bit more tired and fed up)', cash: 0, morale: 0.03, fat: 0.04 };
+  return { text: 'extra shifts at your job, so more tired', cash: 0, morale: 0.03, fat: 0.04 };
 }
 
 // --- racing hurt -------------------------------------------------------------------
@@ -732,10 +732,10 @@ export function buildMeet(c, meet) {
 }
 
 const WHY_LINE = {
-  injured: 'You watched from the side with an injury.',
-  resting: 'You rested a niggle and watched from the side.',
-  redshirt: 'Redshirt year. You trained while the team raced.',
-  'not-selected': 'Coach left you off the travel squad. You weren\'t in the top seven.',
+  injured: 'Injured.',
+  resting: 'Rested a niggle.',
+  redshirt: 'Redshirting.',
+  'not-selected': 'Not picked.',
 };
 
 export function recordMeet(c, race, meet) {
@@ -759,25 +759,25 @@ export function recordMeet(c, race, meet) {
     }
     if (P.hurt && !c.ath.injury) {
       const inj = injure(c, 'ankle', new RNG(c.seed + c.season * 131 + c.wi * 17), { cause: 'fall' });
-      out.lines.push(`You went down hard and sprained your ${B.siteName(c.ath, 'ankle')}. Out about ${inj.total} week${inj.total > 1 ? 's' : ''}.`);
-    } else if (P.falls) out.lines.push(`You went down ${P.falls > 1 ? `${P.falls} times` : 'once'} and got back up. Grazed, nothing worse.`);
+      out.lines.push(`You fell and sprained your ${B.siteName(c.ath, 'ankle')}. Out ${inj.total} week${inj.total > 1 ? 's' : ''}.`);
+    } else if (P.falls) out.lines.push(`You fell ${P.falls > 1 ? `${P.falls} times` : 'once'}. Just grazes.`);
     if (c.raceWhy === 'unattached') entry.unattached = true;
     const prKey = `${meet.course}:${race.D}`;
     const prev = c.prs[prKey];
-    if (!prev || P.time < prev.time) { c.prs[prKey] = { time: P.time, s: c.season, meet: meet.name }; if (prev) { out.lines.push(`Course PR at ${courseById(meet.course).name}: ${fmtTime(P.time)}, ${fmtTime(prev.time - P.time)} faster than before.`); out.pr = true; } }
+    if (!prev || P.time < prev.time) { c.prs[prKey] = { time: P.time, s: c.season, meet: meet.name }; if (prev) { out.lines.push(`Course PR at ${courseById(meet.course).name}, ${fmtTime(P.time)}.`); out.pr = true; } }
     out.lines.push(...ratingLines(c, entry));
     // race-day form and what it was worth
     if (c.raceForm) {
       const f = c.raceForm.f, L = formLabel(f), sec = formSeconds(f, race.D, c.sex, c.tier);
       entry.form = +f.toFixed(4);
       out.form = { f, label: L.label, sec };
-      out.lines.push(`Race-day form: ${f >= 0 ? '+' : ''}${(f * 100).toFixed(1)}% (${L.label}), worth about ${Math.abs(sec)} s ${sec >= 0 ? 'in your favour' : 'against you'}.`);
+      out.lines.push(`Race-day form ${f >= 0 ? '+' : ''}${(f * 100).toFixed(1)}%, ${L.label.toLowerCase()}.`);
       c.lastRaceForm = { ...c.raceForm, s: c.season, w: entry.week, meet: meet.name };
     }
     // where you finished on your own team
     if (c.tier === 'college' && tRes) {
       const k = tRes.runners.findIndex((x) => x.r.ath.id === 'me');
-      if (k >= 0) out.lines.push(`${ordinal(k + 1)} runner for ${c.team.name}${k < 5 ? ' (a scorer)' : k < 7 ? ' (a displacer)' : ''}.`);
+      if (k >= 0) out.lines.push(`${ordinal(k + 1)} for ${c.team.name}.`);
     }
     // morale
     const exp = expectedPlace(c, race);
@@ -814,7 +814,7 @@ export function recordMeet(c, race, meet) {
     c.qual[meet.key] = !!how;
     c.qual[meet.key + 'How'] = how;
     const nextM = c.sched.find((x) => x.type === 'meet' && x.meet.needs === meet.key);
-    if (nextM) out.lines.push(how === 'team' ? `The team qualified for the ${nextM.meet.name}.` : how === 'atlarge' ? `An at-large bid for the ${nextM.meet.name}, with ${c.team.name} ranked ${ordinal(pollRank(c))} nationally.` : how === 'indiv' ? `You qualified for the ${nextM.meet.name} as an individual.` : `Not enough to qualify for the ${nextM.meet.name}.`);
+    if (nextM) out.lines.push(how === 'team' ? `The team qualified for the ${nextM.meet.name}.` : how === 'atlarge' ? `At-large bid for the ${nextM.meet.name}.` : how === 'indiv' ? `You qualified for the ${nextM.meet.name} on your own.` : `Not enough to qualify for the ${nextM.meet.name}.`);
   }
   c.history.push(entry);
   c.results[c.season + ':' + meet.key] = entry;
@@ -949,7 +949,7 @@ export function goToCollege(c, offer) {
   const rec = R.ensureRecruit(c);
   rec.signed = p.id; rec.committed = p.id;
   const rvNews = RV.toCollege(c, p); // where your high school rivals went, and new ones
-  note(c, `You signed with ${p.name}. ${offer?.walkOn ? 'A walk-on spot. You\'ll have to earn your place.' : scholLabel(sch) + '.'}`, 'good');
+  note(c, `You signed with ${p.name}. ${offer?.walkOn ? 'Walk-on.' : scholLabel(sch) + '.'}`, 'good');
   startSeason(c);
   for (const t of rvNews) note(c, t);
 }
@@ -991,7 +991,7 @@ export function returnFromPortal(c) {
   if (c.phase !== 'portal' || !c.portal) return false;
   const was = c.schol;
   c.schol = c.portal.back;
-  note(c, c.schol === was ? `${c.team.name} welcomed you back.` : `${c.team.name} took you back, but your scholarship went to someone else. ${scholLabel(c.schol)} now.`, c.schol === was ? 'good' : 'bad');
+  note(c, c.schol === was ? `${c.team.name} welcomed you back.` : `${c.team.name} took you back, minus the scholarship.`, c.schol === was ? 'good' : 'bad');
   startSeason(c);
   return true;
 }

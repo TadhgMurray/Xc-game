@@ -25,7 +25,7 @@ export function relayReport(race) {
   const fl = best.map((b, k) => b && `leg ${k + 1}, ${shortName(b.r.relay.legs[k].ath)} (${b.r.team?.short || ''}) ${split(b.t)}`).filter(Boolean);
   if (fl.length) out.push(`Fastest splits: ${fl.join('; ')}.`);
   const drops = race.runners.filter((r) => r.relay.drops);
-  if (drops.length) out.push(`${drops.map((r) => r.team?.name).join(' and ')} dropped the baton and lost seconds picking it up.`);
+  if (drops.length) out.push(`${drops.map((r) => r.team?.name).join(' and ')} dropped the baton.`);
   const P = race.player;
   if (P && P.time) {
     const k = P.relay.legs.findIndex((L) => race.playerIds.has(L.ath.id));
@@ -33,7 +33,7 @@ export function relayReport(race) {
     let s = `Your team finished ${ordinal(P.place)} of ${res.length} in ${fmtTime(P.time, 2)}.`;
     if (k >= 0) {
       const rank = res.map(({ r }) => race.legSplits(r)[k]).filter((t) => t != null).sort((a, b) => a - b).indexOf(sp[k]) + 1;
-      s += ` You ran leg ${k + 1} (${R.legs[k]} m) in ${split(sp[k])}, the ${ordinal(rank)} fastest split on that leg.`;
+      s += ` Your leg ${split(sp[k])}, ${ordinal(rank)} fastest.`;
     }
     out.push(s);
   }
@@ -73,8 +73,8 @@ export function showRelayResults(app, race, { onContinue, continueLabel } = {}) 
     <div class="page"><div class="page-in" style="display:grid;gap:34px">
       ${hero}
       <div><h3 style="font-size:26px;margin-bottom:10px">Race report</h3><div class="report">${relayReport(race).map((p) => `<p>${esc(p)}</p>`).join('')}</div></div>
-      <div><h3 style="font-size:26px;margin-bottom:10px">Team results and leg splits</h3>
-        <p class="muted" style="margin:0 0 8px;font-size:14px">Splits are taken at each exchange line, so only the first leg starts from standing. ★ fastest on the leg.</p>
+      <div><h3 style="font-size:26px;margin-bottom:10px">Splits</h3>
+        <p class="muted" style="margin:0 0 8px;font-size:14px">★ fastest on the leg</p>
         <div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Team</th><th class="r">Time</th><th class="r">Gap</th>${legHead}</tr></thead><tbody>${rows}</tbody></table></div></div>
       <div class="btn-row"><button class="btn go" id="res-go2">${esc(continueLabel || 'Continue')}</button></div>
     </div></div>`);

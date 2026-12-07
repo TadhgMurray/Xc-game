@@ -13,7 +13,7 @@ export function bestsPanel(c, { all = false, season = false } = {}) {
   if (!b.count) return '';
   const list = season ? (c.history || []).filter((h) => h.s === c.season && h.place && h.rating).sort((x, y) => y.rating.pts - x.rating.pts).slice(0, 5) : b.top;
   return `<div class="panel bests"><h3>Best performances</h3>
-    <p class="muted" style="font-size:14px;margin:0 0 8px">Ratings take the course and the weather out, so a muddy hill race and a fast track race compare. On the right, what each was worth on a flat track. ${b.season ? `Season best <b style="color:var(--ink)">${b.season.rating.pts}</b>` : 'No rated race this season yet'}, career best <b style="color:var(--ink)">${b.career.rating.pts}</b> (${esc(b.career.meet)}).</p>
+    <p class="muted" style="font-size:14px;margin:0 0 8px">${b.season ? `Season best <b style="color:var(--ink)">${b.season.rating.pts}</b>` : 'No rated race this season yet'}, career best <b style="color:var(--ink)">${b.career.rating.pts}</b> (${esc(b.career.meet)}).</p>
     ${list.length ? `<ul class="sched">${list.map(row).join('')}</ul>` : ''}
   </div>`;
 }

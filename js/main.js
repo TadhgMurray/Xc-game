@@ -51,11 +51,11 @@ function focusSelector(el, root) {
 }
 
 function renderMenu() {
-  const cont = hasCareer() ? { k: 'career', t: 'Continue career', s: 'Pick up where you left off' } : hasDynasty() ? { k: 'manager', t: 'Continue programme', s: 'Back to the team' } : hasCoach() ? { k: 'coach', t: 'Continue coaching', s: 'Back to your runners' } : null;
+  const cont = hasCareer() ? { k: 'career', t: 'Continue career', s: '' } : hasDynasty() ? { k: 'manager', t: 'Continue programme', s: '' } : hasCoach() ? { k: 'coach', t: 'Continue coaching', s: '' } : null;
   $('#menu').innerHTML = `
     ${cont ? `<button class="bib cont" data-go="${cont.k}"><span class="lbl">${cont.t}</span><span class="sub">${cont.s}</span></button>` : ''}
-    <button class="bib" data-go="career"><span class="lbl">Career</span><span class="sub">One runner, high school to the pros</span></button>
-    <button class="bib" data-go="coach"><span class="lbl">Coach</span><span class="sub">Your own group of runners</span></button>
+    <button class="bib" data-go="career"><span class="lbl">Career</span><span class="sub">High school to the pros</span></button>
+    <button class="bib" data-go="coach"><span class="lbl">Coach</span><span class="sub">Your own runners</span></button>
     <button class="bib" data-go="manager"><span class="lbl">Team manager</span><span class="sub">Lineups, training, recruiting</span></button>
     <button class="bib" data-go="quick"><span class="lbl">Quick race</span><span class="sub">Any course, any field</span></button>
     <button class="bib" data-go="atlas"><span class="lbl">Course atlas</span><span class="sub">${COURSES.length} courses, mapped</span></button>

@@ -131,15 +131,15 @@ function notable(h) {
 }
 
 function pitch(c, entry) {
-  if (notable(entry)) return entry.track ? `We saw your ${fmtTime(entry.time, 2)} ${eventName(entry.event)} at the ${entry.meet} (${ordinal(entry.place)}). That's the kind of racer we want.` : `We saw your ${ordinal(entry.place)} at the ${entry.meet}. That's the kind of racer we want.`;
+  if (notable(entry)) return entry.track ? `Saw your ${fmtTime(entry.time, 2)} ${eventName(entry.event)} at the ${entry.meet}.` : `Saw your ${ordinal(entry.place)} at the ${entry.meet}.`;
   const hs = c.history.filter((h) => h.tier === 'hs' && h.place && ptsFor(h));
   const best = hs.sort((a, b) => ptsFor(b)(b.place) - ptsFor(a)(a.place))[0];
-  if (best && ptsFor(best)(best.place) >= 1) return best.track ? `Your ${ordinal(best.place)} in the ${eventName(best.event)} at the ${best.meet} caught our eye.` : `Your ${ordinal(best.place)} at the ${best.meet} caught our eye.`;
+  if (best && ptsFor(best)(best.place) >= 1) return best.track ? `Saw your ${ordinal(best.place)} in the ${eventName(best.event)} at the ${best.meet}.` : `Saw your ${ordinal(best.place)} at the ${best.meet}.`;
   const tr = bestTrack(c);
-  if (tr && tr.pts >= Math.max(1, timeBonus(c))) return `That ${fmtTime(tr.time, 2)} ${eventName(tr.ev)} caught our eye. There's more in there.`;
+  if (tr && tr.pts >= Math.max(1, timeBonus(c))) return `Saw your ${fmtTime(tr.time, 2)} ${eventName(tr.ev)}.`;
   const b = best5k(c);
-  if (b) return `We like your ${fmtTime(b.raw, 0)} at ${courseById(b.course).name}. There's more in there.`;
-  return 'We think you have a lot of room to grow.';
+  if (b) return `Saw your ${fmtTime(b.raw, 0)} at ${courseById(b.course).name}.`;
+  return 'Interested.';
 }
 
 function coachSays(p) { return `Coach ${p.coach.split(' ')[1]}`; }
@@ -170,7 +170,7 @@ export function recruitWeek(c, entry = null) {
   if (fresh.length > 3) {
     const rest = fresh.slice(3).map((p) => p.name);
     msg(c, { kind: 'letter', title: `${rest.length} more programmes wrote`, text: `Letters from ${rest.join(', ')}.` });
-    news.push(`${rest.length} more programmes sent letters.`);
+    news.push(`${rest.length} more letters.`);
   }
   // a phone call before a big meet: someone is coming to watch
   const e = c.sched[c.wi + 1];
@@ -178,8 +178,8 @@ export function recruitWeek(c, entry = null) {
     const watching = programsFor(c.sex).filter((p) => (r.interest[p.id] || 0) >= 45 && !r.offers[p.id]).sort((a, b) => prestigeOf(b, c.sex) - prestigeOf(a, c.sex));
     if (watching.length) {
       const p = watching[0];
-      msg(c, { kind: 'call', pid: p.id, title: `${p.name} will be watching`, text: `${coachSays(p)} called. They'll be at the ${e.meet.name} next week to see you race.` });
-      news.push(`The ${p.name} coach will be watching at the ${e.meet.name}.`);
+      msg(c, { kind: 'call', pid: p.id, title: `${p.name} will be watching`, text: `${coachSays(p)} will be at the ${e.meet.name}.` });
+      news.push(`${p.name} will watch you at the ${e.meet.name}.`);
     }
   }
   if (c.year === 4 && !r.committed) news.push(...makeOffers(c, s, 62));
@@ -199,9 +199,9 @@ function makeOffers(c, s, threshold, { late = false } = {}) {
     const kind = scholFor(p, schol(s - wantScore(c, p)));
     r.offers[p.id] = { schol: kind, s: c.season, year: c.year, late };
     const tr = bestTrack(c);
-    const tl = tr && tr.pts >= 1 ? ` "We want that ${fmtTime(tr.time, 2)} ${eventName(tr.ev)} on our track team too."` : '';
-    msg(c, { kind: 'offer', pid: p.id, title: `Offer: ${p.name}`, text: `${coachSays(p)} offered you a place: ${scholLabel(kind).toLowerCase()}. ${PHILOSOPHY[p.phil].label} programme in the ${conferenceOf(p).name}.${tl}` });
-    out.push(`${p.name} offered you: ${scholLabel(kind).toLowerCase()}.`);
+    const tl = '';
+    msg(c, { kind: 'offer', pid: p.id, title: `Offer: ${p.name}`, text: `${scholLabel(kind)}. ${PHILOSOPHY[p.phil].label}, ${conferenceOf(p).name}.${tl}` });
+    out.push(`${p.name} offered you a spot, ${scholLabel(kind).toLowerCase()}.`);
   }
   return out;
 }
@@ -212,7 +212,7 @@ export function earlyOffers(c) {
   const r = ensureRecruit(c);
   if (r.committed) return [];
   const news = makeOffers(c, recruitScore(c), 70);
-  if (!news.length && Object.keys(r.letters).length) news.push('No offers yet. Coaches want to see your senior season.');
+  if (!news.length && Object.keys(r.letters).length) news.push('No offers yet.');
   return news;
 }
 
@@ -274,12 +274,12 @@ export function takeVisit(c, pid) {
   r.visits[pid] = rep;
   const ph = PHILOSOPHY[p.phil], cu = CULTURE[p.culture];
   const lines = [
-    `${coachSays(p)} walked you through a week of training: ${ph.label.toLowerCase()}.`,
-    `The team felt ${cu.label.toLowerCase()}. ${cu.sub}`,
-    `You'd be about #${rep.spot} of ${rep.of} on the roster next year.`,
+    `${ph.label} training.`,
+    `A ${cu.label.toLowerCase()} team.`,
+    `You'd be #${rep.spot} of ${rep.of}.`,
   ];
-  if (rep.upgraded) lines.push(`Before you left, the coach improved the offer: ${scholLabel(r.offers[pid].schol).toLowerCase()}.`);
-  if (rep.offered) lines.push(`They offered you on the spot: ${scholLabel(r.offers[pid].schol).toLowerCase()}.`);
+  if (rep.upgraded) lines.push(`They improved the offer to ${scholLabel(r.offers[pid].schol).toLowerCase()}.`);
+  if (rep.offered) lines.push(`They offered ${scholLabel(r.offers[pid].schol).toLowerCase()}.`);
   msg(c, { kind: 'visit', pid, title: `Official visit: ${p.name}`, text: lines.join(' '), read: true });
   rep.lines = lines;
   return rep;
@@ -290,7 +290,7 @@ export function commit(c, pid) {
   if (!r.offers[pid] || r.signed) return false;
   r.committed = pid;
   const p = programById(pid);
-  msg(c, { kind: 'commit', pid, title: `Committed to ${p.name}`, text: `You gave ${coachSays(p)} your verbal commitment. Other coaches will back off. You can still change your mind before signing day, but it burns a bridge.`, read: true });
+  msg(c, { kind: 'commit', pid, title: `Committed to ${p.name}`, text: `Verbal commitment given.`, read: true });
   return true;
 }
 
@@ -301,7 +301,7 @@ export function decommit(c) {
   r.committed = null;
   delete r.offers[pid];
   r.interest[pid] = Math.max(0, (r.interest[pid] || 0) - 40);
-  msg(c, { kind: 'news', pid, title: `Decommitted from ${p.name}`, text: `${coachSays(p)} wasn't happy. The offer is off the table.`, read: true });
+  msg(c, { kind: 'news', pid, title: `Decommitted from ${p.name}`, text: `The offer is gone.`, read: true });
   return true;
 }
 
@@ -330,7 +330,7 @@ export function programCard(c, pid, { season = c.season + 1, visited = null } = 
     dist: distanceFromHome(c.region, p), phil: PHILOSOPHY[p.phil], culture: CULTURE[p.culture],
     offer: r.offers[pid] || null, interest: Math.round(r.interest[pid] || 0), visit: v,
     spot, of: roster.length + 1, roster: v ? roster : null, home: courseById(p.home),
-    depth: spot <= 5 ? 'Likely a top-five scorer' : spot <= 7 ? 'In the mix for the top seven' : spot <= 10 ? 'Probably outside the top seven at first' : 'A deep roster. A redshirt year is likely',
+    depth: spot <= 5 ? 'Top five' : spot <= 7 ? 'Top seven' : spot <= 10 ? 'Outside the seven' : 'Deep roster',
   };
 }
 

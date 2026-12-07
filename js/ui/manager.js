@@ -39,7 +39,7 @@ function setup(app) {
       <div class="band"><div class="band-in">
         <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button></div>
         <h2>Take over a programme</h2>
-        <p class="lead">You coach the whole team. Seven run, five score, and every year the seniors leave.</p>
+        <p class="lead">Seven run, five score.</p>
       </div></div>
       <div class="page"><div class="page-in"><div class="grid2" style="align-items:start">
         <div style="display:grid;gap:20px">
@@ -51,7 +51,7 @@ function setup(app) {
               <div class="full"><label class="label" for="m-school">School</label><select id="m-school">${HS_TEAMS[st.region].map((s, i) => `<option value="${i}" ${i === st.school ? 'selected' : ''}>${esc(s[0])}</option>`).join('')}</select></div>`
       : `<div class="full"><label class="label" for="m-col">University</label><select id="m-col">${COLLEGES.map((c, i) => [c, i]).filter(([c]) => cPr(c) > 0).sort((a, b) => cPr(b[0]) - cPr(a[0])).map(([c, i]) => `<option value="${i}" ${i === st.college ? 'selected' : ''}>${esc(c[0])}, ${esc(CONFERENCES[c[7]].short)}, ${esc(c[6])}, prestige ${cPr(c)}</option>`).join('')}</select></div>`}
           </div>
-          <div><span class="label">State of the programme</span><div class="plan-grid">${Object.entries(D.BUILDS).map(([k, b]) => `<button class="plan ${st.build === k ? 'on' : ''}" data-build="${k}"><b>${b.label}</b><span>${b.sub}</span></button>`).join('')}</div></div>
+          <div><span class="label">Programme</span><div class="plan-grid">${Object.entries(D.BUILDS).map(([k, b]) => `<button class="plan ${st.build === k ? 'on' : ''}" data-build="${k}"><b>${b.label}</b><span>${b.sub}</span></button>`).join('')}</div></div>
           <button class="btn go" id="m-go" style="font-size:22px;min-height:54px;justify-self:start">Take the job</button>
         </div>
         <div style="overflow:hidden;height:340px;position:relative;background:${team.colors[0]}"><canvas id="m-prev" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
@@ -114,7 +114,7 @@ function hub(app, d, flash) {
     if (t.dataset.load) { D.byId(d, t.dataset.load).load = t.value; D.saveDynasty(d); }
     if (t.dataset.in) {
       const id = t.dataset.in;
-      if (t.checked) { if (d.lineup.length >= 7) { t.checked = false; return app.toast('Seven max. Take someone out first.'); } if (D.byId(d, id).injury) { t.checked = false; return app.toast('Injured runners can\'t race.'); } d.lineup.push(id); }
+      if (t.checked) { if (d.lineup.length >= 7) { t.checked = false; return app.toast('Seven max.'); } if (D.byId(d, id).injury) { t.checked = false; return app.toast('Injured runners can\'t race.'); } d.lineup.push(id); }
       else d.lineup = d.lineup.filter((x) => x !== id);
       if (!d.lineup.includes(d.packLeader)) d.packLeader = d.lineup[0] || null;
       D.saveDynasty(d); hub(app, d);
@@ -131,7 +131,7 @@ function hub(app, d, flash) {
     if (b.dataset.ease) { const a = D.byId(d, b.dataset.ease); a.load = a.load === 'easy' ? 'normal' : 'easy'; save(); return hub(app, d); }
     if (b.dataset.ath && !ev.target.closest('select, input')) return athleteCard(app, d, b.dataset.ath);
     const act = b.dataset.act;
-    if (act === 'auto') { D.autoLineup(d); D.saveDynasty(d); return hub(app, d, { title: 'Lineup set', lines: [{ t: 'Your seven fittest healthy runners are in.' }] }); }
+    if (act === 'auto') { D.autoLineup(d); D.saveDynasty(d); return hub(app, d, { title: 'Lineup set', lines: [] }); }
     if (act === 'train') {
       const rep = D.advanceWeek(d);
       const st = D.nextWeek(d); D.saveDynasty(d);
@@ -141,16 +141,16 @@ function hub(app, d, flash) {
     if (act === 'watch' || act === 'sim') {
       if (d.lineup.filter((id) => !D.byId(d, id)?.injury).length < 5) {
         const fit = d.roster.filter((x) => !x.injury).length;
-        if (fit >= 5) return app.toast('Fewer than five healthy runners in your seven. Swap some in on the Roster tab.');
+        if (fit >= 5) return app.toast('Fewer than five healthy in your seven.');
         // not enough healthy runners on the whole roster: race who you have, or sit the meet out
-        const m = app.modal(`<h3>Only ${fit} healthy runner${fit === 1 ? '' : 's'}</h3><p>A team needs five finishers to score. ${fit ? 'You can send who you have and race for individual places, or' : 'You can'} skip this meet and train.</p>
+        const m = app.modal(`<h3>Only ${fit} healthy runner${fit === 1 ? '' : 's'}</h3><p>Five needed to score.</p>
           <div class="btn-row">${fit ? '<button class="btn go" data-x="race">Race them anyway</button>' : ''}<button class="btn ${fit ? '' : 'go'}" data-x="skip">Skip the meet</button></div>`);
         m.onclick = (e2) => {
           const x = e2.target.closest('[data-x]')?.dataset.x; if (!x) return;
           app.closeModal();
           if (x === 'race') return runMeet(act);
           const rep = D.advanceWeek(d);
-          D.note(d, `Skipped the ${meet.name}: not enough healthy runners.`, 'bad');
+          D.note(d, `Skipped the ${meet.name}, not enough runners.`, 'bad');
           const st = D.nextWeek(d); D.saveDynasty(d);
           if (st === 'season-end') return seasonEnd(app, d);
           hub(app, d, { title: `${meet.name} skipped`, lines: weekLines(rep, d) });
@@ -173,14 +173,14 @@ function hub(app, d, flash) {
       else { race.simulateToEnd(0.25); showResults(app, race, { mode: 'manager', myTeam: d.team.id, onContinue: after, continueLabel: 'Back to the programme' }); }
     }
     if (act === 'quit') {
-      const m = app.modal(`<h3>Resign from ${esc(d.team.name)}?</h3><p>This deletes the programme save for good.</p><div class="btn-row"><button class="btn go" data-x="yes">Resign</button><button class="btn" data-x="no">Stay on</button></div>`);
+      const m = app.modal(`<h3>Resign from ${esc(d.team.name)}?</h3><p>This deletes the save.</p><div class="btn-row"><button class="btn go" data-x="yes">Resign</button><button class="btn" data-x="no">Stay on</button></div>`);
       m.onclick = (e2) => { const x = e2.target.closest('[data-x]')?.dataset.x; if (!x) return; app.closeModal(); if (x === 'yes') { D.deleteDynasty(); app.home(); } };
     }
   };
   TUT.onHub(app, d, 'manager', save); // the training tour: starts on a brand new programme
 }
 
-function riskLine(d) { const r = D.weekRisk(d); return `Average injury risk per runner: ${r < 0.02 ? 'low' : r < 0.06 ? 'moderate' : r < 0.12 ? 'high' : 'very high'} (${(r * 100).toFixed(1)}%). Set individual loads on the roster.`; }
+function riskLine(d) { const r = D.weekRisk(d); return `Injury risk ${r < 0.02 ? 'low' : r < 0.06 ? 'moderate' : r < 0.12 ? 'high' : 'very high'}, ${(r * 100).toFixed(1)}% a runner.`; }
 let GRP = 'v';
 // the plan editor's context for a training group
 function mgCtx(d, g) {
@@ -191,18 +191,18 @@ function talkLine(d, race) {
   const k = CO.talkFor(d); if (!k) return [];
   const ours = race.runners.filter((r) => r.teamId === d.team.id);
   const up = ours.filter((r) => CO.TALKS[k].fx(r.ath) > 0.003).map((r) => shortName(r.ath)), dn = ours.filter((r) => CO.TALKS[k].fx(r.ath) < 0).map((r) => shortName(r.ath));
-  return [{ t: `Team talk (${CO.TALKS[k].label.toLowerCase()}): ${up.length ? `${up.join(', ')} ran lifted` : 'nobody much lifted'}${dn.length ? `; ${dn.join(', ')} tightened up` : ''}.`, k: dn.length > up.length ? 'bad' : 'good' }];
+  return [{ t: `${up.length ? `${up.join(', ')} ran lifted by the talk` : 'The talk did little'}${dn.length ? `. ${dn.join(', ')} tightened up` : ''}.`, k: dn.length > up.length ? 'bad' : 'good' }];
 }
 function weekLines(rep, d) {
   const L = [];
   if (d) L.push(...CO.workoutNotes(d, (id) => fullName(D.byId(d, id))));
-  for (const a of rep.sore || []) L.push({ t: `${fullName(a)} has a sore ${a.sore}. Ease off this week or risk an injury.`, k: 'bad' });
-  for (const a of rep.settled || []) L.push({ t: `${fullName(a)} eased off and the soreness settled.`, k: 'good' });
-  for (const a of rep.freelance || []) L.push({ t: `${fullName(a)} ran the easy days too fast again. Not buying in.`, k: 'bad' });
+  for (const a of rep.sore || []) L.push({ t: `${fullName(a)} has a sore ${a.sore}.`, k: 'bad' });
+  for (const a of rep.settled || []) L.push({ t: `${fullName(a)} is fine again.`, k: 'good' });
+  for (const a of rep.freelance || []) L.push({ t: `${fullName(a)} ran the easy days too fast again.`, k: 'bad' });
   if (rep.risers.length) L.push({ t: `Improving: ${rep.risers.slice(0, 6).map(shortName).join(', ')}${rep.risers.length > 6 ? ` and ${rep.risers.length - 6} more` : ''}.`, k: 'good' });
-  for (const a of rep.injuries) L.push({ t: `${fullName(a)} picked up an injury, out ${a.injury} week${a.injury > 1 ? 's' : ''}.`, k: 'bad' });
-  for (const a of rep.returns) L.push({ t: `${fullName(a)} is back in full training.`, k: 'good' });
-  if (!L.length) L.push({ t: 'Quiet week. Everyone got the work in and nobody got hurt.' });
+  for (const a of rep.injuries) L.push({ t: `${fullName(a)} is hurt, out ${a.injury} week${a.injury > 1 ? 's' : ''}.`, k: 'bad' });
+  for (const a of rep.returns) L.push({ t: `${fullName(a)} is back.`, k: 'good' });
+  if (!L.length) L.push({ t: 'Quiet week.' });
   return L;
 }
 
@@ -228,16 +228,16 @@ function weekTab(d, e, raceWeek, skipped) {
     </div>
     <div style="display:grid;gap:18px;align-content:start">
       <div class="panel"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h3>Racing seven</h3><button class="btn small" data-act="auto">Best seven</button></div>
-        <p class="muted" style="font-size:14px;margin:0 0 8px">Average readiness ${(avgFresh >= 0 ? '+' : '') + (avgFresh * 100).toFixed(1)}%. Pack runners follow the pack leader (★). The bar is buy-in.</p>
+        <p class="muted" style="font-size:14px;margin:0 0 8px">Readiness ${(avgFresh >= 0 ? '+' : '') + (avgFresh * 100).toFixed(1)}%. ★ pack leader.</p>
         ${seven.map((a, i) => `<div data-ath="${a.id}" style="display:grid;grid-template-columns:1.6em minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer"><b class="num" style="font:800 18px var(--cond)">${i + 1}</b><span>${a.id === d.packLeader ? '★ ' : ''}<b>${esc(fullName(a))}</b> <span class="muted" style="font-size:13px">${D.yrLabel(a.yr)}, ${TACTICS[a.tactic].label}, ${esc(CO.PERS[a.pers]?.label || '')}</span> ${buyBar(a)}</span>${a.injury ? '<span class="tag red">Hurt</span>' : a.sore ? `<span class="tag red">Sore ${esc(a.sore)}</span>` : a.fatigue > 0.9 ? '<span class="tag">Tired</span>' : (a.sharp || 0) > 0.6 && !(a.stale > 0) ? '<span class="tag green">Sharp</span>' : a.stale > 0 ? '<span class="tag">Stale</span>' : '<span></span>'}<span class="tag">${ovr(a.a)}</span></div>`).join('')}
-        ${seven.length < 7 ? `<p class="muted">Only ${seven.length} in the lineup. Add runners on the roster tab.</p>` : ''}</div>
+        ${seven.length < 7 ? `<p class="muted">Only ${seven.length} in the lineup.</p>` : ''}</div>
       ${teamWorkoutPanel(d)}
       <div><h3 style="font-size:22px;margin-bottom:8px">Notebook</h3><div class="log">${d.log.slice(0, 8).map((l) => `<p class="${l.kind}">${esc(l.text)}</p>`).join('')}</div></div>
     </div></div>`;
 }
 function nextLine(d) {
   const nx = d.sched.slice(d.wi + 1).find((x) => x.type === 'meet' && !D.meetSkipped(d, x));
-  return nx ? `Next meet: ${nx.meet.name} at ${courseById(nx.meet.course).name}, week ${nx.week}.` : 'No more meets this season.';
+  return nx ? `Next meet: ${nx.meet.name} at ${courseById(nx.meet.course).name}, week ${nx.week}.` : 'No more meets.';
 }
 
 const buyBar = (a) => `<span class="buy ${a.buy < 0.4 ? 'lo' : a.buy < 0.6 ? 'mid' : ''}" title="Buy-in ${Math.round((a.buy ?? 0.6) * 100)}%"><i style="width:${Math.round((a.buy ?? 0.6) * 100)}%"></i></span>`;
@@ -245,17 +245,17 @@ function talkCard(d) {
   const k = CO.talkFor(d);
   const seven = d.lineup.map((id) => D.byId(d, id)).filter(Boolean);
   const mix = Object.entries(seven.reduce((o, a) => ((o[a.pers] = (o[a.pers] || 0) + 1), o), {})).map(([p, n]) => `${n} ${n > 1 ? CO.PERS[p].many : CO.PERS[p].label.toLowerCase()}`).join(', ');
-  return `<div class="decide"><span class="label">Team talk before the championship</span><p>Your seven: ${esc(mix)}.</p>
+  return `<div class="decide"><span class="label">Team talk</span><p>${esc(mix)}</p>
     <div class="dopts three">${Object.entries(CO.TALKS).map(([t, o]) => `<button class="plan ${k === t ? 'on' : ''}" data-talk="${t}"><b>${esc(o.label)}</b><span>${esc(o.sub)}</span></button>`).join('')}</div></div>`;
 }
 function soreCard(d) {
   const sore = d.roster.filter((a) => a.sore && !a.injury);
   if (!sore.length) return '';
-  return `<div class="decide"><span class="label">Sore runners</span>${sore.map((a) => `<div class="sore-row"><span><b>${esc(fullName(a))}</b>: sore ${esc(a.sore)}. ${a.load === 'easy' ? 'Easing off this week: it should settle.' : 'Keep training and it is 2.5 times as likely to become an injury.'}</span><button class="btn small ${a.load === 'easy' ? 'dark' : ''}" data-ease="${a.id}">${a.load === 'easy' ? 'Easing off ✓' : 'Ease off'}</button></div>`).join('')}</div>`;
+  return `<div class="decide"><span class="label">Sore runners</span>${sore.map((a) => `<div class="sore-row"><span><b>${esc(fullName(a))}</b>, sore ${esc(a.sore)}</span><button class="btn small ${a.load === 'easy' ? 'dark' : ''}" data-ease="${a.id}">${a.load === 'easy' ? 'Easing off ✓' : 'Ease off'}</button></div>`).join('')}</div>`;
 }
 function teamWorkoutPanel(d) {
   const tw = d.tw;
-  if (!tw || !Object.keys(tw.groups || {}).length) return `<div class="panel"><h3>Team workouts</h3><p class="muted">Nothing yet. Each group's Tuesday session goes here after the week.</p></div>`;
+  if (!tw || !Object.keys(tw.groups || {}).length) return `<div class="panel"><h3>Team workouts</h3><p class="muted">Nothing yet.</p></div>`;
   const grp = (g, G) => {
     const S = W.SESSIONS[G.key];
     return `<span class="label" style="margin-top:8px">${g === 'v' ? 'Varsity' : 'JV'}, ${esc(S.label)}: ${esc(G.line)}</span>
@@ -264,12 +264,12 @@ function teamWorkoutPanel(d) {
     </tbody></table></div>`;
   };
   return `<div class="panel"><div class="fc-h"><h3>Team workouts</h3><span class="muted" style="font-size:14px">Week ${tw.w}</span></div>${Object.entries(tw.groups).map(([g, G]) => grp(g, G)).join('')}
-    <p class="muted" style="font-size:13px;margin:8px 0 0">Targets come from each runner's last workout. Faded means they couldn't hold the pace to the end, usually because they were tired.</p></div>`;
+    </div>`;
 }
 
 function rosterTab(d) {
   const rows = [...d.roster].sort((a, b) => (d.lineup.includes(b.id) - d.lineup.includes(a.id)) || ovr(b.a) - ovr(a.a));
-  return `<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><button class="btn small" data-act="auto">Pick the best seven</button><span class="muted">${d.lineup.length}/7 in the lineup, ${d.roster.length} on the roster, tap a name for details</span></div>
+  return `<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><button class="btn small" data-act="auto">Pick the best seven</button><span class="muted">${d.lineup.length}/7 picked</span></div>
   <div class="tbl-wrap"><table class="res roster"><thead><tr><th>Run</th><th>PL</th><th>Name</th><th>Yr</th><th class="r">OVR</th><th>Pot</th>${ATTRS.map((x) => `<th class="r" title="${esc(x.label)}">${x.short}</th>`).join('')}<th>Type</th><th>Buy-in</th><th class="r">5K shape</th><th>Style</th><th>Load</th><th>Status</th></tr></thead><tbody>
   ${rows.map((a) => { const inL = d.lineup.includes(a.id); return `<tr class="${inL ? 'mine' : ''}">
     <td><input type="checkbox" data-in="${a.id}" ${inL ? 'checked' : ''} aria-label="In the racing seven"></td>
@@ -281,7 +281,7 @@ function rosterTab(d) {
     <td><select data-load="${a.id}" aria-label="Training load">${Object.entries(D.LOADS).map(([k, t]) => `<option value="${k}" ${(a.load || 'normal') === k ? 'selected' : ''}>${t.label}</option>`).join('')}</select></td>
     <td>${a.injury ? `<span class="tag red">Out ${a.injury} wk</span>` : a.sore ? `<span class="tag red">Sore ${esc(a.sore)}</span>` : a.fatigue > 0.9 ? '<span class="tag">Tired</span>' : '<span class="tag green">Fit</span>'}</td></tr>`; }).join('')}
   </tbody></table></div>
-  <p class="muted" style="font-size:14px">Pot is the scouts' read on a runner's ceiling. PL marks the pack leader: teammates who run as a pack will try to stay with them. Buy-in is how much a runner believes in your training: bought-in runners get up to 15% more out of it. 5K shape is what their last workout said.</p>`;
+  <p class="muted" style="font-size:14px">Pot is their ceiling. PL is pack leader.</p>`;
 }
 
 function athleteCard(app, d, id) {
@@ -297,7 +297,7 @@ function athleteCard(app, d, id) {
     <p style="margin:0 0 4px"><b>${esc(CO.PERS[a.pers].label)}</b>: ${esc(CO.PERS[a.pers].sub)} Buy-in ${buyBar(a)} ${Math.round(a.buy * 100)}%, in ${CO.shapeText(a)} shape for 5K${a.walk ? ', walk-on' : ''}.</p>
     ${best.length ? `<p class="muted" style="font-size:14px;margin:0">${best.join(', ')}</p>` : ''}
     <div class="btn-row" style="margin-top:14px"><button class="btn ${d.project === a.id ? 'dark' : ''}" data-x="project">${d.project === a.id ? 'Your project ✓' : 'Make them your project'}</button><button class="btn" data-x="close">Close</button></div>
-    <p class="muted" style="font-size:13px;margin:8px 0 0">One runner at a time gets your extra attention. They get 30% more out of training, and their buy-in goes up every week. Good for a walk-on with room to grow.</p>`);
+    <p class="muted" style="font-size:13px;margin:8px 0 0">One at a time. They train 30% better.</p>`);
   animateRunner($('#ac'), () => a, () => d.team, d.team.colors[0]);
   m.onclick = (e) => {
     const x = e.target.closest('[data-x]')?.dataset.x;
@@ -318,13 +318,13 @@ function pollTab(d) {
   const P = D.poll(d);
   return `<div class="tbl-wrap" style="max-width:640px"><table class="res"><thead><tr><th>#</th><th>Programme</th><th class="r">Rating</th></tr></thead><tbody>
     ${P.map((x, i) => { const t = D.teamName(d, x.id); return `<tr class="${x.me ? 'me' : ''}"><td class="pl">${i + 1}</td><td>${sw(t, 16)}${esc(t.name)}</td><td class="r">${(x.r + 70).toFixed(1)}</td></tr>`; }).join('')}
-  </tbody></table></div>${P.some((x) => x.me) ? '' : '<p class="muted">You are outside the top 25.</p>'}`;
+  </tbody></table></div>${P.some((x) => x.me) ? '' : ''}`;
 }
 
 function historyTab(d) {
   return `<div class="grid2" style="align-items:start">
     <div class="panel"><h3>Trophy case</h3>${d.trophies.length ? `<div class="chips">${d.trophies.map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place === 3 ? 'b' : ''}"><i></i>${esc(t.place === 1 && !t.indiv ? 'Team champions, ' + t.label : t.place > 1 ? ordinal(t.place) + ', ' + t.label : t.label)}, S${t.s}</span>`).join('')}</div>` : '<p class="muted">Nothing yet.</p>'}</div>
-    <div class="panel"><h3>Seasons</h3>${(d.hist || []).length ? d.hist.map((h) => `<p style="margin:0 0 8px"><b>Season ${h.s}</b>, final rank ${h.rank ? ordinal(h.rank) : 'unranked'}, ${h.met ? '<span class="tag green">Goal met</span>' : '<span class="tag">Goal missed</span>'}<br><span class="muted" style="font-size:14px">${h.rows.map((r) => `${esc(r.meet)} ${r.place ? ordinal(r.place) : '—'}`).join(', ')}</span></p>`).join('') : '<p class="muted">First season in progress.</p>'}</div>
+    <div class="panel"><h3>Seasons</h3>${(d.hist || []).length ? d.hist.map((h) => `<p style="margin:0 0 8px"><b>Season ${h.s}</b>, final rank ${h.rank ? ordinal(h.rank) : 'unranked'}, ${h.met ? '<span class="tag green">Goal met</span>' : '<span class="tag">Goal missed</span>'}<br><span class="muted" style="font-size:14px">${h.rows.map((r) => `${esc(r.meet)} ${r.place ? ordinal(r.place) : '—'}`).join(', ')}</span></p>`).join('') : '<p class="muted">First season.</p>'}</div>
   </div><div class="btn-row" style="margin-top:20px"><button class="btn small ghost" data-act="quit">Resign</button></div>`;
 }
 
@@ -352,7 +352,7 @@ function recruiting(app, d, grads) {
   const list = [...d.prospects].sort((a, b) => RSORT === 'pot' ? b.scout - a.scout : RSORT === 'int' ? b.interest - a.interest : ovr(b.a) - ovr(a.a));
   app.page(`
     <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">Off-season ${d.season}</span></div><h2>${isC ? 'Recruiting' : 'Tryouts'}</h2>
-      <p class="lead">${(grads || d.grads || []).length ? `Graduating: ${(grads || d.grads).map((g) => esc(g.name ?? fullName(g))).join(', ')}. ` : ''}${slots} roster spot${slots === 1 ? '' : 's'} open. ${isC ? `Scout to see a recruit's real ceiling, visit to raise their interest, then offer. Not everyone you offer will sign.` : 'Incoming freshmen. Scout to see who has a real ceiling, then keep the ones you want.'}</p></div></div>
+      <p class="lead">${(grads || d.grads || []).length ? `Graduating: ${(grads || d.grads).map((g) => esc(g.name ?? fullName(g))).join(', ')}. ` : ''}${slots} roster spot${slots === 1 ? '' : 's'} open. ${isC ? 'Scout, visit, offer.' : 'Scout, then keep who you want.'}</p></div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:16px">
       <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
         <span class="tag" style="font-size:16px;padding:6px 10px">${d.points} ${isC ? 'scouting / visit' : 'scouting'} point${d.points === 1 ? '' : 's'}</span>
@@ -386,7 +386,7 @@ function recruiting(app, d, grads) {
       hub(app, d, { title: isC ? 'Signing day' : 'Roster set', lines: [
         ...r.signed.map((p) => ({ t: `${fullName(p)} signed. OVR ${ovr(p.a)}.`, k: 'good' })),
         ...r.lost.map((p) => ({ t: `${fullName(p)} chose another programme.`, k: 'bad' })),
-        ...(r.walk.length ? [{ t: `${r.walk.length} walk-on${r.walk.length > 1 ? 's' : ''} joined to fill the roster.` }] : []),
+        ...(r.walk.length ? [{ t: `${r.walk.length} walk-on${r.walk.length > 1 ? 's' : ''} joined.` }] : []),
         { t: `Season ${d.season}: ${d.goal.text}` },
       ] });
     }

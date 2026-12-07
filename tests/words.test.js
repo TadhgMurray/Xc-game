@@ -11,7 +11,8 @@ const { makeField, scoringFor } = await import('../js/game/fields.js');
 const { raceReport } = await import('../js/ui/results.js');
 
 // Phrases that sound like filler or a brochure, not a coach or an announcer.
-const STOCK = /\bthe engine\b|\bbuild(s)? the engine\b|comes down to|toes? the line|whether you have anything left|sits and kicks|a second clear|tells the story|\bjourney\b|\bunlock|\belevate|seamless|crucial|leverage|\bdive in\b|at the end of the day|\bit's not just\b/i;
+const STOCK = /\bthe engine\b|\bbuild(s)? the engine\b|comes down to|toes? the line|whether you have anything left|sits and kicks|a second clear|tells the story|\bjourney\b|\bunlock|\belevate|seamless|crucial|leverage|\bdive in\b|at the end of the day|\bit's not just\b|if you can hang on|, which |for strength on the climbs/i;
+const LABELS = /\b(Your goal|The ground|Conditions)\b/; // labels where a plain word, or nothing, does
 
 // Every quoted string and template literal in a source file (comments skipped), roughly.
 function strings(src) {
@@ -44,7 +45,7 @@ test('words: no stock phrases, exclamation marks or em-dashes in player-facing s
       for (const s of strings(src)) {
         const t = s.replace(/<[^>]+>/g, ' ');
         if (!/[a-z]{3,} [a-z]{3,}/i.test(t)) continue; // ids, classes, selectors
-        if (STOCK.test(t) || /[a-z]!(\s|$)/i.test(t) || /[a-z.,] — [a-z]/i.test(t)) bad.push(`${dir}/${f}: ${t.trim().slice(0, 90)}`);
+        if (STOCK.test(t) || LABELS.test(t) || /[a-z]!(\s|$)/i.test(t) || /[a-z.,] — [a-z]/i.test(t)) bad.push(`${dir}/${f}: ${t.trim().slice(0, 90)}`);
       }
     }
   }
@@ -60,6 +61,7 @@ test('words: race commentary is plain, and the report names where the winner too
     r.simulateToEnd(0.25);
     for (const e of r.events) {
       assert.ok(!/!/.test(e.text) && !/ — /.test(e.text) && !STOCK.test(e.text), `${id}: ${e.text}`);
+      assert.ok(!/[()]/.test(e.text) && e.text.length <= 100, `${id}: commentary stays short, no asides: ${e.text}`);
       if (e.type === 'lead') leads++;
       if (e.type === 'lead') assert.ok(r.track.sections.some((x) => x.name === e.where), `${id}: lead call without a place: ${e.text}`);
     }

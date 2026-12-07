@@ -22,9 +22,9 @@ export const saveDynasty = (d) => store.set(KEY, d);
 export const deleteDynasty = () => store.del(KEY);
 
 export const BUILDS = {
-  rebuild: { label: 'Rebuild', sub: 'Thin roster, low expectations', off: -4 },
-  contender: { label: 'Contender', sub: 'Solid core, room to grow', off: 0 },
-  power: { label: 'Powerhouse', sub: 'Stacked, and expected to win', off: 4.5 },
+  rebuild: { label: 'Rebuild', sub: 'Thin roster', off: -4 },
+  contender: { label: 'Contender', sub: 'Solid core', off: 0 },
+  power: { label: 'Powerhouse', sub: 'Expected to win', off: 4.5 },
 };
 export const LOADS = { easy: { label: 'Easy', k: 0.75 }, normal: { label: 'Normal', k: 1 }, push: { label: 'Push', k: 1.15 } };
 const ROSTER_MAX = { hs: 13, college: 15 };
@@ -148,7 +148,7 @@ function startSeason(d, rng) {
   d.goal = goalPlace ? { key: d.tier === 'hs' ? 'state' : 'nationals', place: goalPlace, text: goalPlace === 1 ? `Win the ${champ}.` : `Top ${goalPlace} at the ${champ}.` }
     : { key: 'conf', place: 3, text: 'Finish top three at the conference championship.' };
   if (d.tier === 'hs' && rk > 8) d.goal = { key: 'state', place: 8, text: 'Top eight at the State championship.' };
-  note(d, `Season ${d.season}, ${rk ? `ranked ${ordinal(rk)}` : 'unranked'} in the preseason poll. The athletic director's goal: ${d.goal.text}`);
+  note(d, `Season ${d.season}, ${rk ? `ranked ${ordinal(rk)}` : 'unranked'}. Goal: ${d.goal.text}`);
 }
 
 export function autoLineup(d) {
@@ -196,7 +196,7 @@ export function advanceWeek(d) {
     if (ovr(a.a) > before) rep.risers.push(a);
   }
   rep.tw = CO.teamWorkouts(d, rng, weeks);
-  for (const a of rep.sore) note(d, `${fullName(a)} has a sore ${a.sore}. Ease off, or keep training and risk it.`, 'bad');
+  for (const a of rep.sore) note(d, `${fullName(a)} has a sore ${a.sore}.`, 'bad');
   // the rest of the league moves too
   for (const id of Object.keys(d.strength)) d.strength[id] = +(d.strength[id] + rng.normal(0.08, 0.12)).toFixed(2);
   // an injured runner falls out of the seven automatically
@@ -252,7 +252,7 @@ export function recordMeet(d, race, meet) {
   // form for the poll: beat the teams around you and you climb
   for (const t of teams) d.form[t.teamId] = +((d.form[t.teamId] || 0) * 0.7 + (teams.length / 2 - t.place) / teams.length * (meet.champ ? 3 : 1.6)).toFixed(2);
   if (mine) lines.push({ t: `Team: ${ordinal(mine.place)} of ${teams.length} with ${mine.score} points.`, k: mine.place <= 3 ? 'good' : '' });
-  else lines.push({ t: 'Fewer than five finishers, so no team score.', k: 'bad' });
+  else lines.push({ t: 'No team score.', k: 'bad' });
   for (const x of ours) {
     const a = byId(d, x.r.ath.id); if (!a) continue;
     const k = `${meet.course}:${race.D}`;
@@ -266,7 +266,7 @@ export function recordMeet(d, race, meet) {
     const exp = 1 + race.runners.filter((r) => ovr(r.ath.a) > ovr(a.a)).length;
     a.morale = clamp((a.morale ?? 0.6) + clamp((exp - x.place) / Math.max(5, exp), -0.5, 0.5) * 0.15, 0.1, 1);
   }
-  if (ours[0]) lines.push({ t: `First across for you: ${fullName(ours[0].r.ath)}, ${ordinal(ours[0].place)} in ${fmtTime(ours[0].r.time)}.` });
+  if (ours[0]) lines.push({ t: `${fullName(ours[0].r.ath)} led the team, ${ordinal(ours[0].place)} in ${fmtTime(ours[0].r.time)}.` });
   if (meet.champ) {
     if (mine && mine.place === 1) { d.trophies.push({ s: d.season, label: `${meet.name}`, place: 1 }); note(d, `${meet.name}: team champions.`, 'good'); }
     else if (mine && mine.place <= 3) d.trophies.push({ s: d.season, label: `${meet.name}`, place: mine.place });
@@ -279,7 +279,7 @@ export function recordMeet(d, race, meet) {
     const atLarge = !auto && d.tier === 'college' && rk && rk <= 16;
     d.qual[meet.key] = !!(auto || atLarge);
     const nx = d.sched.find((x) => x.type === 'meet' && x.meet.needs === meet.key);
-    if (nx) lines.push(auto ? { t: `Qualified for the ${nx.meet.name}.`, k: 'good' } : atLarge ? { t: `An at-large bid for the ${nx.meet.name}, on a ${ordinal(rk)} national ranking.`, k: 'good' } : { t: `Season over. The team didn't make the ${nx.meet.name}.`, k: 'bad' });
+    if (nx) lines.push(auto ? { t: `Qualified for the ${nx.meet.name}.`, k: 'good' } : atLarge ? { t: `At-large bid for the ${nx.meet.name}.`, k: 'good' } : { t: `Season over. No ${nx.meet.name}.`, k: 'bad' });
   }
   const entry = { s: d.season, week: current(d).week, meet: meet.name, key: meet.key, course: meet.course, teamPlace: mine?.place ?? null, of: teams.length, score: mine?.score ?? null, top: ours[0] ? { name: fullName(ours[0].r.ath), place: ours[0].place } : null };
   d.history.push(entry);
@@ -367,7 +367,7 @@ export function signingDay(d) {
   d.prospects = null;
   d.season++;
   startSeason(d, rng);
-  note(d, `Signing day: ${signed.length ? signed.map(fullName).join(', ') : 'nobody'} joined.${walk.length ? ` ${walk.length} walk-on${walk.length > 1 ? 's' : ''} filled out the roster.` : ''}`, signed.length ? 'good' : '');
+  note(d, `Signed ${signed.length ? signed.map(fullName).join(', ') : 'nobody'}.${walk.length ? ` ${walk.length} walk-on${walk.length > 1 ? 's' : ''}.` : ''}`, signed.length ? 'good' : '');
   saveDynasty(d);
   return { signed, lost, walk };
 }

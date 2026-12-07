@@ -27,12 +27,12 @@ const linesLike = (re) => $$('#flash .log p').filter((p) => re.test(p.textConten
 const CAREER = [
   { id: 'fitness', make: () => ({
     title: 'Fitness and fatigue',
-    html: 'Fitness comes from weeks of steady miles. It builds slowly and fades slowly. Fatigue is the last week or two of work. It builds fast, and about half of it is gone a week later. Readiness is roughly fitness minus fatigue.',
+    html: 'Fitness builds over weeks. Fatigue comes from the last week or two and fades fast.',
     at: [() => inWeek('.meters .meter').slice(0, 3), () => inWeek('.meters .meter').slice(0, 2)],
   }) },
   { id: 'form', make: () => ({
     title: 'Form',
-    html: 'How you\'d feel on race day after the week you\'ve planned. On the big days you want lots of fitness and little fatigue. Change the plan and this changes with it.',
+    html: 'How you\'d race after this week\'s plan. Fit and fresh is best.',
     at: [one('#formbox'), one('#formbox .fb-num')],
   }) },
   { id: 'coach', make: (c) => {
@@ -41,21 +41,21 @@ const CAREER = [
     return {
       title: "The coach's plan",
       html: c.plan?.auto
-        ? `Your coach wrote this week, ${what}. Change anything and the week is yours. Tap <b>Coach's plan</b> to hand it back.`
-        : `You're writing your own weeks. Your coach would do ${what}. Tap <b>Coach's plan</b> to hand it back.`,
+        ? `Coach set ${what}. Change anything and it\'s yours.`
+        : `Coach would do ${what}. Tap <b>Coach's plan</b> to switch back.`,
       at: [() => inWeek('.tp-h'), one('[data-tr="auto"]')],
     };
   } },
   { id: 'focus', make: () => ({
     title: 'Pick a focus',
-    html: "A focus sets Tuesday's and Thursday's sessions and the long run. Base is for aerobic fitness, Threshold for the pace you can hold, Hills for climbing, Speed for your kick, and Recovery to shed fatigue. <b>Pick one for this week.</b>",
+    html: '<b>Pick a focus for the week.</b>',
     at: [one('.presets')],
     action: '[data-tr-preset]',
     hint: 'Tap a focus to go on',
   }) },
   { id: 'miles', make: () => ({
     title: 'Mileage',
-    html: 'The week\'s miles, spread over the days above. Tap a bold day to swap its session. More miles build fitness over time but add fatigue now, and a big jump raises the injury risk below.',
+    html: 'More miles, more fitness, more fatigue. Big jumps get you hurt. Tap a bold day to swap it.',
     at: [() => [...inWeek('.tp-miles'), ...$$('#risk')], one('.tp-miles')],
   }) },
   { id: 'train', make: () => {
@@ -63,8 +63,8 @@ const CAREER = [
     return {
       title: train ? 'Train the week' : 'Race week',
       html: train
-        ? `When the week looks right, press <b>${esc(train.textContent.trim())}</b>. You\'ll get a report on how it went.`
-        : 'This week ends with a race. Race it or sim it, and the training gets done along the way.',
+        ? `Press <b>${esc(train.textContent.trim())}</b>.`
+        : 'Race it or sim it.',
       at: [playButtons, () => inWeek('.btn-row').slice(-1)],
       action: PLAY,
       hint: train ? 'Press the button to go on' : 'Race or simulate to go on',
@@ -72,12 +72,12 @@ const CAREER = [
   } },
   { id: 'report', make: () => ($('#flash') ? {
     title: "The week's report",
-    html: 'How the key sessions went, which ratings went up and why, and how fitness and fatigue moved. Fitness creeps toward what your training can support. Fatigue tracks the last week or two.',
+    html: 'How the week went.',
     at: [() => $$('#flash'), () => [...linesLike(/^Training gains/), ...linesLike(/^Fitness \d/)], () => linesLike(/^Fitness \d/)],
   } : null) },
   { id: 'season', make: () => (inWeek('.splan').length ? {
     title: 'The season plan',
-    html: 'The weeks count down to the race you peak for (★). Base, build, sharpen, then a taper so you arrive fresh. <b>Peak for…</b> picks a different race. <b>How training works</b> replays this tour.',
+    html: 'Counting down to your peak race (★). <b>Peak for…</b> changes it.',
     at: [one('.splan'), one('.splan-h')],
     last: true,
   } : null) },
@@ -88,7 +88,7 @@ const MANAGER = [
     const other = inWeek('.grp-tabs button:not(.on)')[0];
     return {
       title: 'Two training groups',
-      html: `Your top seven train as varsity and everyone else as JV, each with their own week. The plan editor works the same for both. <b>Tap ${esc(other ? other.textContent.split('·')[0].trim() : 'the other group')} to see its week.</b>`,
+      html: `Varsity and JV each get a week. <b>Tap ${esc(other ? other.textContent.split('·')[0].trim() : 'the other group')}.</b>`,
       at: [one('.grp-tabs')],
       action: '[data-grp]',
       hint: 'Tap a group to go on',
@@ -99,16 +99,16 @@ const MANAGER = [
     if (!rows.length) return null;
     return {
       title: 'Personality and buy-in',
-      html: 'Each runner has a personality. The bar is their buy-in, and runners who buy in get up to 15% more out of training. Racers lose it when they\'re left out of the seven, grinders when the miles drop. Tap a runner to make them your project.',
+      html: 'The bar is buy-in. Runners who buy in train better. Tap one to make them your project.',
       at: [() => rows.slice(0, 3), () => rows.slice(0, 1)],
     };
   } },
   { id: 'talks', make: () => {
     const talk = $$('#scr-page .week-card [data-talk]')[0]?.closest('.decide');
-    if (talk) return { title: 'Team talk', html: 'Before a championship you give a team talk. How it lands depends on personality. Worriers like calm, racers like fired up, freshmen like no pressure.', at: [() => [talk], () => $$('.dopts', talk), () => $$(':scope > .label, :scope > p', talk)] };
+    if (talk) return { title: 'Team talk', html: 'Pick a talk to suit the team.', at: [() => [talk], () => $$('.dopts', talk), () => $$(':scope > .label, :scope > p', talk)] };
     return inWeek('.splan').length ? {
       title: 'Peaking and team talks',
-      html: 'Both groups build toward the championship you peak for (★). Before each championship a team talk shows up here.',
+      html: 'Both groups peak for the ★ race. Team talks come before championships.',
       at: [one('.splan'), one('.splan-h')],
     } : null;
   } },
@@ -117,8 +117,8 @@ const MANAGER = [
     return {
       title: train ? 'Train the week' : 'Meet week',
       html: train
-        ? 'Press <b>Train this week</b>. Everyone trains with their group, and each runner\'s load (easy, normal or push, on the Roster tab) scales their miles.'
-        : 'This week ends with a meet. Coach it live or sim it, and the training gets done along the way.',
+        ? 'Press <b>Train this week</b>.'
+        : 'Coach it live or sim it.',
       at: [playButtons, () => inWeek('.btn-row').slice(-1)],
       action: PLAY,
       hint: train ? 'Press the button to go on' : 'Coach or simulate to go on',
@@ -126,7 +126,7 @@ const MANAGER = [
   } },
   { id: 'report', make: () => ($('#flash') ? {
     title: "The week's report",
-    html: "How each group's session went (Team workouts has everyone's reps), who's sore and who isn't bought in. Ease a sore runner's load and it settles. <b>How training works</b> replays this tour.",
+    html: 'How the week went. Ease off sore runners.',
     at: [() => $$('#flash'), () => $$('#flash .log p').slice(0, 3), () => $$('#flash h3')],
     last: true,
   } : null) },
@@ -219,7 +219,7 @@ function finish(how) {
   const { save, saveFn, app } = T;
   G.finish(save, how); saveFn();
   close();
-  if (how === 'skipped') app.toast('Tour off. "How training works" in the week card brings it back.', 3600);
+  if (how === 'skipped') app.toast('Tour off.', 2400);
 }
 function next() {
   if (!T) return;

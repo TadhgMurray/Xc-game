@@ -467,7 +467,7 @@ export class RelayRace extends Race {
     const T = r.team?.name || shortName(r.ath);
     if (r.place === 1) this.log(`${T} win in ${fmtFin(r.time)}. ${shortName(r.ath)} brings it home.`, 'win', r);
     else if (r.isPlayer) this.log(`Your team finishes ${ordinal(r.place)} in ${fmtFin(r.time)}.`, 'player', r);
-    if (r.isPlayer && this.goal) this.log(r.place <= this.goal ? `Goal met: top ${this.goal}.` : `Goal missed: your team needed top ${this.goal}.`, 'player', r);
+    if (r.isPlayer && this.goal) this.log(r.place <= this.goal ? `Goal made, top ${this.goal}.` : `Goal missed, top ${this.goal}.`, 'player', r);
   }
 
   // --- for the HUD and results -------------------------------------------------------
@@ -503,7 +503,7 @@ export class RelayRace extends Race {
   relayStatus(P) {
     if (!P?.relay || P.done) return null;
     const R = P.relay;
-    if (R.fumble) return { cls: 'warn', text: 'Dropped baton: stop and pick it up', teammate: !this.isMine(P) };
+    if (R.fumble) return { cls: 'warn', text: 'Dropped baton', teammate: !this.isMine(P) };
     if (this.isMine(P)) return { cls: '', text: `Your leg: ${R.legs[R.k].dist} m, leg ${R.k + 1} of ${R.legs.length}` };
     const mine = R.legs.findIndex((L) => this.playerIds.has(L.ath.id));
     if (mine < R.k) return { cls: '', teammate: true, text: `Teammate ${shortName(P.ath)} on leg ${R.k + 1}. You ran leg ${mine + 1}.` };

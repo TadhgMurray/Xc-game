@@ -189,7 +189,7 @@ export function fillNews(c, added) {
 export function toCollege(c, p) {
   const rng = new RNG(hashStr(c.seed + ':rvcol:' + c.season));
   const news = [];
-  for (const rv of [...active(c)]) if (rng.chance(0.15)) { retire(c, rv, 'stopped running'); news.push(`${fullName(rv.ath)} decided not to run in college.`); }
+  for (const rv of [...active(c)]) if (rng.chance(0.15)) { retire(c, rv, 'stopped running'); news.push(`${fullName(rv.ath)} won't run in college.`); }
   const conf = confMembers(p, c.sex).filter((id) => id !== p.id);
   for (const rv of active(c)) {
     let rp = programById(rv.commit);
@@ -221,7 +221,7 @@ export function toPro(c) {
   const news = [];
   const keep = [...active(c)].sort((x, y) => meetings(c, y) - meetings(c, x));
   keep.forEach((rv, i) => {
-    if (i >= 3 || rng.chance(0.3)) { retire(c, rv, 'stopped running'); news.push(`${fullName(rv.ath)} hung up the spikes after college.`); return; }
+    if (i >= 3 || rng.chance(0.3)) { retire(c, rv, 'stopped running'); news.push(`${fullName(rv.ath)} has retired.`); return; }
     rv.ath.nation = 'USA';
     rv.team = teamFor(c, 'usa', rng);
   });

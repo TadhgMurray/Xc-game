@@ -90,18 +90,18 @@ export function forecastLines(fc, course) {
   const out = [];
   const sky = fc.rain0 > 0 ? `${intensityWord(fc.rain0)} ${kindWord(fc.kind0, fc.rain0)}` : fc.sky === 'fog' ? 'fog' : fc.sky;
   const w = fc.wind.speed < 1.5 ? 'barely any wind' : `wind ${Math.round(fc.wind.speed)} m/s from the ${windFrom(fc.wind.to)}`;
-  out.push(`Now: ${fc.temp}°C, ${sky}, ${w}.`);
+  out.push(`${fc.temp}°C, ${sky}, ${w}.`);
   const soft = course && course.s.some((x) => ['mud', 'woods', 'dirt'].includes(x[3]));
-  out.push(fc.ground > 0.18 ? 'Ground: soft and heavy after a wet week.' : fc.ground > 0.06 ? 'Ground: a little soft after recent rain.' : fc.ground < -0.12 ? 'Ground: firm and fast after a dry spell.' : 'Ground: normal for this course.');
-  const half = fc.window[0] < 0.3 ? 'in the first half' : 'in the second half';
-  const fz = fc.pFrozen >= 0.3 ? ` Cold enough for sleet or snow.` : '';
+  out.push(fc.ground > 0.18 ? 'Soft, heavy ground.' : fc.ground > 0.06 ? 'Ground a little soft.' : fc.ground < -0.12 ? 'Firm, fast ground.' : 'Usual ground.');
+  const half = fc.window[0] < 0.3 ? 'early' : 'late';
+  const fz = fc.pFrozen >= 0.3 ? ' Maybe snow.' : '';
   if (fc.rain0 > 0) {
-    out.push(`Rain: ${pct(fc.pHeavier)} chance it gets heavier during the race, ${pct(fc.pEase)} chance it clears.${fz}${soft ? ' Heavier rain would cut up the soft ground.' : ''}`);
+    out.push(`${pct(fc.pHeavier)} chance it gets heavier, ${pct(fc.pEase)} it clears.${fz}`);
   } else if (fc.pRain >= 0.05) {
-    const how = fc.peak > 0.55 ? 'It could be heavy' : fc.peak > 0.3 ? 'Probably steady, not heavy' : 'Probably light';
-    out.push(`Rain: ${pct(fc.pRain)} chance during the race, most likely ${half}. ${how}.${fz}`);
-  } else out.push('Rain: not expected.');
-  out.push(fc.pWind >= 0.2 ? `Wind: ${pct(fc.pWind)} chance it ${fc.windKind === 'up' ? 'picks up' : 'swings round'} during the race.` : 'Wind: should hold steady.');
+    const how = fc.peak > 0.55 ? ', maybe heavy' : fc.peak > 0.3 ? '' : ', light';
+    out.push(`${pct(fc.pRain)} chance of rain ${half}${how}.${fz}`);
+  } else out.push('No rain due.');
+  out.push(fc.pWind >= 0.2 ? `${pct(fc.pWind)} chance the wind ${fc.windKind === 'up' ? 'picks up' : 'swings'}.` : 'Steady wind.');
   return out;
 }
 const pct = (p) => `${Math.round(p * 100)}%`;
@@ -222,12 +222,12 @@ export class LiveWeather {
     const where = spot ? `${low ? 'the bottom of ' : ''}${spot.name}` : null;
     const cap = (s) => s[0].toUpperCase() + s.slice(1);
     switch (e.say) {
-      case 'starts': return K === 'snow' ? `Snow is starting to fall${this.temp <= 1 ? ', and it\'s cold enough to settle' : ''}.` : K === 'sleet' ? 'Sleet now, driving in on the wind.' : `${cap(K)} starting to fall at ${race.course.name}.${e.rain > 0.3 && where ? ` ${cap(where)} will soften first.` : ''}`;
-      case 'heavier': return K === 'snow' ? 'The snow is getting heavier and starting to lie on the grass.' : K === 'sleet' ? 'The sleet is coming down harder.' : `The rain's getting heavier.${where ? ` ${cap(where)} is churning up.` : ' Puddles forming on the course.'}`;
+      case 'starts': return K === 'snow' ? `Snow starting${this.temp <= 1 ? ', and settling' : ''}.` : K === 'sleet' ? 'Sleet now.' : `${cap(K)} now.`;
+      case 'heavier': return K === 'snow' ? 'Heavier snow, lying on the grass.' : K === 'sleet' ? 'Heavier sleet.' : `The rain's getting heavier.${where ? ` ${cap(where)} is churning up.` : ''}`;
       case 'easing': return `The ${K} is easing off.`;
-      case 'stops': return `The ${K} has stopped. The ground stays soft for now.`;
-      case 'windup': return `The wind's picked up to ${Math.round(e.wind.speed)} m/s from the ${windFrom(e.wind.to)}.${this.exposed(e.wind)}`;
-      case 'swing': return `The wind's swung round. It's coming from the ${windFrom(e.wind.to)} now.${this.exposed(e.wind)}`;
+      case 'stops': return `The ${K} has stopped.`;
+      case 'windup': return `The wind's up to ${Math.round(e.wind.speed)} m/s.${this.exposed(e.wind)}`;
+      case 'swing': return `The wind's swung round to the ${windFrom(e.wind.to)}.${this.exposed(e.wind)}`;
     }
     return null;
   }

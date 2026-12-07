@@ -26,7 +26,7 @@ export function courseCards(sel, divKey = 'hsB') {
       <div class="thumb" style="background:${c.theme.grass}"><canvas data-map="${c.id}"></canvas></div>
       <div class="meta"><h4>${esc(c.name)}</h4><div class="where">${esc(c.place)}</div>
       <dl class="stats"><div><dt>Climb</dt><dd>${st.perKm} m/km</dd></div><div><dt>Mud</dt><dd>${Math.round(c.mud * 10)}/10</dd></div><div><dt>Race day</dt><dd>${c.temp}°C</dd></div></dl>
-      ${cr ? `<div class="stats one"><span class="crate" title="Course rating: how much slower than a flat track, for a 15:00 5K runner"><b>${secText(cr.sec5k)}</b> per 5K against a track</span></div>` : ''}</div>
+      ${cr ? `<div class="stats one"><span class="crate" title="Slower than a track, for a 15:00 5K runner"><b>${secText(cr.sec5k)}</b> per 5K</span></div>` : ''}</div>
     </button>`;
   }).join('')}</div>`;
 }
@@ -46,19 +46,19 @@ export function paintCourseThumbs(root = document) {
 // Quick race is race day only: no training, no form, everyone fit and rested. Who you are
 // is a level and a strength; the rest is tactics.
 const STRENGTHS = {
-  allround: { label: 'All-rounder', sub: 'Good at everything, great at nothing', mod: {} },
-  kicker: { label: 'Kicker', sub: 'Sits in, then kicks the last 400 m', mod: { kck: 12, spd: 6, end: -2, hil: -3 } },
-  grinder: { label: 'Grinder', sub: 'Strong, not fast. Makes it hard from a long way out', mod: { end: 3, con: 4, kck: -8, spd: -5 } },
-  climber: { label: 'Climber', sub: 'Attacks the hills and hangs on elsewhere', mod: { hil: 14, kck: -5, spd: -3 } },
-  mudder: { label: 'Mudder', sub: 'The worse the ground, the better', mod: { mud: 15, hil: 3, kck: -5, spd: -4 } },
-  steepler: { label: 'Steepler', sub: 'Clean over the barriers and the water', mod: { kck: -3, spd: -2 }, hrd: 18, track: true },
+  allround: { label: 'All-rounder', sub: 'No weak spot', mod: {} },
+  kicker: { label: 'Kicker', sub: 'Fast finish', mod: { kck: 12, spd: 6, end: -2, hil: -3 } },
+  grinder: { label: 'Grinder', sub: 'Goes long', mod: { end: 3, con: 4, kck: -8, spd: -5 } },
+  climber: { label: 'Climber', sub: 'Loves hills', mod: { hil: 14, kck: -5, spd: -3 } },
+  mudder: { label: 'Mudder', sub: 'Loves mud', mod: { mud: 15, hil: 3, kck: -5, spd: -4 } },
+  steepler: { label: 'Steepler', sub: 'Clean over barriers', mod: { kck: -3, spd: -2 }, hrd: 18, track: true },
 };
 const GOAL = { varsity: 0.25, star: 0.08, phenom: 0 };
 
 const LEVELS = [
-  { k: 'varsity', label: 'Varsity', off: 0, sub: 'A solid scorer' },
-  { k: 'star', label: 'Star', off: 9, sub: 'Top-ten material' },
-  { k: 'phenom', label: 'Phenom', off: 18, sub: 'Expected to win' },
+  { k: 'varsity', label: 'Varsity', off: 0, sub: '' },
+  { k: 'star', label: 'Star', off: 9, sub: 'Top ten' },
+  { k: 'phenom', label: 'Phenom', off: 18, sub: 'Favourite' },
 ];
 // On the track it is one runner per school or club, and no team score.
 const TRACK_FIELDS = {
@@ -96,7 +96,7 @@ export function quickRace(app, preset = {}) {
       <div class="band"><div class="band-in">
         <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button></div>
         <h2>Quick race</h2>
-        <p class="lead">One race. Everyone starts fit and rested, so it's won on tactics.</p>
+        <p class="lead">One race, everyone fresh.</p>
       </div></div>
       <div class="page"><div class="page-in" style="display:grid;gap:30px">
         <div><div class="seg" data-k="kind" style="margin-bottom:14px"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div>
@@ -229,7 +229,7 @@ export function atlas(app, sel = 'vcp') {
       <div class="band"><div class="band-in">
         <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button></div>
         <h2>Course atlas</h2>
-        <p class="lead">${COURSES.filter((k) => k.source && !k.source.approx).length} of the ${COURSES.length} courses are traced from OpenStreetMap with real heights. ${((n) => `${n} ${n === 1 ? 'is' : 'are'}`)(COURSES.filter((k) => k.source?.approx).length)} laid out by hand on a map of the park, and ${COURSES.filter((k) => !k.source).length} are drawn from race descriptions.</p>
+        <p class="lead">${COURSES.length} real courses, most traced from maps.</p>
       </div></div>
       <div class="page"><div class="page-in" style="display:grid;gap:30px">
         <div class="grid2" style="align-items:start">
@@ -240,14 +240,14 @@ export function atlas(app, sel = 'vcp') {
             <div class="muted" style="font-size:18px">${esc(c.place)}</div>
             <p style="font-size:17px">${esc(c.blurb)}</p>
             <p class="muted" style="font-size:15px">Known for: ${esc(c.meets)}</p>
-            <p class="muted" style="font-size:13px">${c.source ? `Map © ${esc(c.source.map)} contributors. Elevation: ${esc(c.source.elev)} via OpenTopoData. ${c.source.approx ? 'Loop laid out by hand, not the exact race route.' : 'Race route is our best reconstruction.'}` : 'Drawn from race descriptions.'}</p>
+            <p class="muted" style="font-size:13px">${c.source ? `Map © ${esc(c.source.map)} contributors. Elevation ${esc(c.source.elev)} via OpenTopoData.${c.source.approx ? ' Approximate route.' : ''}` : 'Drawn from race descriptions.'}</p>
             <div class="meters" style="grid-template-columns:repeat(4,minmax(0,1fr))">
               <div class="meter"><span class="label">Lap</span><div class="v">${(c.lap / 1000).toFixed(2)} km</div></div>
               <div class="meter"><span class="label">Climb</span><div class="v">${st.gain} m</div></div>
               <div class="meter" title="How much slower than a flat 400 m track, for a 15:00 5K runner"><span class="label">Rating</span><div class="v">${secText(cr.sec5k)}<small style="font-size:14px"> /5K</small></div></div>
               <div class="meter"><span class="label">Race day</span><div class="v">${c.temp}°C</div></div>
             </div>
-            <p class="rate-parts">A ${fmtTime(REF5K, 0)} 5000 m runner on the track runs about <b>${fmtTime(REF5K + cr.sec5k, 0)}</b> for 5 km here (${cr.pct >= 0 ? '+' : '−'}${Math.abs(cr.pct).toFixed(1)}%). ${courseParts(cr).length ? `${esc(courseParts(cr).join(', ').replace(/^./, (m) => m.toUpperCase()))}.` : ''} Heat and wind on the day are extra.</p>
+            <p class="rate-parts">A ${fmtTime(REF5K, 0)} track runner runs <b>${fmtTime(REF5K + cr.sec5k, 0)}</b> here. ${courseParts(cr).length ? `${esc(courseParts(cr).join(', ').replace(/^./, (m) => m.toUpperCase()))}.` : ''}</p>
             <p class="rate-parts muted">${rates.map((x) => `${esc(x.l)} ${esc(xcDist(x.D))}: ${secText(x.sec5k)}`).join('; ')}</p>
             <span class="label">Surface</span>
             <div style="display:flex;height:14px;overflow:hidden;margin-bottom:6px">${Object.entries(surf).map(([k, v]) => `<i style="flex:${v};background:${{ grass: '#6f9a45', dirt: '#b38a5c', woods: '#556b3a', mud: '#5b4330', paved: '#8a8a8a', gravel: '#a39a8a', sand: '#d8c39a' }[k]}"></i>`).join('')}</div>
