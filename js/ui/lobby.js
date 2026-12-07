@@ -50,6 +50,9 @@ export function multiEntry(app, note = '') {
         <div><h3>League</h3>
           <p>Friends join with a code and each plays their own career. Your runners turn up in each other's races, and you can race a meet live when you're both on.</p>
           <div class="btn-row"><button class="btn" data-go="league">Leagues</button></div></div>
+        <div><h3>Team career</h3>
+          <p>One team, a runner each, on your own phones. Each of you sets your own week, and the team races its meets together.</p>
+          <div class="btn-row"><button class="btn" data-go="team">Team careers</button></div></div>
       </div>
     </div></div>`, 'mp-entry');
   const page = $('#scr-page');
@@ -58,6 +61,7 @@ export function multiEntry(app, note = '') {
     if (b.dataset.nav === 'home') return app.home();
     if (b.dataset.go === 'shared') return sharedEntry(app);
     if (b.dataset.go === 'league') return leagueEntry(app);
+    if (b.dataset.go === 'team') return import('./teamCareer.js').then((m) => m.teamEntry(app));
     if (b.dataset.go === 'local') { const q = store.get('harrier.quick', {}); q.players = Math.max(2, q.players || 1); q.role = 'race'; store.set('harrier.quick', q); return quickRace(app); }
     if (meClick(me, b)) { saveMe(me); $('#lb-me').innerHTML = meEditor(me); return; }
     if (b.dataset.go === 'host') { readName(me); hostRace(app, me); }

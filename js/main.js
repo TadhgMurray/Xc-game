@@ -161,14 +161,18 @@ const attract = {
 // hot-reload snapshot of saved games (the host may keep it across reloads)
 try {
   const hot = window.claude?.hot;
-  if (hot?.snapshot) hot.snapshot(() => ({ career: store.get('harrier.career'), dynasty: store.get('harrier.dynasty'), coach: store.get('harrier.coach'), shared: store.get('harrier.shared'), profiles: store.get('harrier.profiles') }));
+  if (hot?.snapshot) hot.snapshot(() => ({ career: store.get('harrier.career'), dynasty: store.get('harrier.dynasty'), coach: store.get('harrier.coach'), shared: store.get('harrier.shared'), teams: store.get('harrier.teams'), profiles: store.get('harrier.profiles') }));
   const boot = (data = {}) => {
     if (data.shared && !store.get('harrier.shared')) store.set('harrier.shared', data.shared);
     if (data.profiles && !store.get('harrier.profiles')) store.set('harrier.profiles', data.profiles);
+    if (data.teams && !store.get('harrier.teams')) store.set('harrier.teams', data.teams);
     if (data.career && !store.get('harrier.career')) store.set('harrier.career', data.career);
     if (data.dynasty && !store.get('harrier.dynasty')) store.set('harrier.dynasty', data.dynasty);
     if (data.coach && !store.get('harrier.coach')) store.set('harrier.coach', data.coach);
     app.home();
+    // a team career invitation: ?team=CODE
+    const team = new URLSearchParams(location.search).get('team');
+    if (team) import('./ui/teamCareer.js').then((m) => m.teamInvite(app, team)).catch((e) => console.error(e));
   };
   hot?.ready ? hot.ready(boot) : boot(hot?.data ?? {});
 } catch (e) { console.error(e); app.home(); }

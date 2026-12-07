@@ -33,8 +33,9 @@ export function careerEntry(app) {
 }
 // a shared career (js/ui/mpCareer.js) takes over whenever one of its athletes would go back to
 // the hub: it decides whose turn it is
-let sharedRoute = null;
+let sharedRoute = null, teamRoute = null;
 export const setSharedRoute = (fn) => { sharedRoute = fn; };
+export const setTeamRoute = (fn) => { teamRoute = fn; }; // a team career (js/ui/teamCareer.js)
 let hubExtra = null;
 export const setHubExtra = (fn) => { hubExtra = fn; };
 // the screen a career is on: a decision, the season's end, or the week
@@ -160,9 +161,11 @@ function meter(label, v, max = 1, warn = false, txt) {
   return `<div class="meter"><span class="label">${label}</span><div class="bar ${warn ? 'warn' : ''}"><i style="width:${clamp(v / max, 0, 1) * 100}%"></i></div><div class="v">${txt ?? Math.round((v / max) * 100) + '%'}</div></div>`;
 }
 
-// `mp`: a shared career's turn (js/ui/mpCareer.js): { head, together, onAct }
+// `mp`: a shared career's turn (js/ui/mpCareer.js): { head, together, onAct }; a team career's
+// week (js/ui/teamCareer.js) adds `allWeeks`: its buttons stand in for training weeks' too
 export function hub(app, c, flash, mp = null) {
-  if (c.mp && !mp && sharedRoute) return sharedRoute(app, c, flash);
+  const route = c.mp?.team ? teamRoute : sharedRoute;
+  if (c.mp && !mp && route) return route(app, c, flash);
   if (!mp && !c.mp && hubExtra) mp = hubExtra(app, c) || null; // a league friend at the same meet (js/ui/leagueLive.js)
   setCareerOwner(c.profile);
   K.autoPlan(c);
@@ -233,7 +236,7 @@ export function hub(app, c, flash, mp = null) {
           <div class="muted" style="font-size:14px" id="risk">${riskLine(c, risk)}</div>
           ${pending ? `<p class="selline out" style="margin-top:14px">${pending === 'rehab' ? 'Pick a rehab plan first.' : `Decide about your ${esc(siteName(a, body.flare.site))} first.`}</p>` : ''}
           <div class="btn-row ${pending ? 'pending' : ''}" style="margin-top:16px">
-            ${mp?.together && raceWeek && !trk ? mp.together : trk && raceWeek ? (tRuns ? `<button class="btn go" data-act="t-race" style="font-size:20px">${going ? `Race the ${esc(eventName(T.nextEvent(c, meet)))}` : 'Race it'}</button><button class="btn" data-act="t-sim">${(going ? 1 : ten.events.length) > 1 ? 'Simulate both races' : 'Simulate the race'}</button>` : `<button class="btn dark" data-act="t-rest">${a.injury ? 'Rest up (injured)' : outWhy === 'resting' ? `Rest up (resting your ${esc(siteName(a, body.modeSite))})` : 'Train through the meet'}</button>`)
+            ${mp?.together && ((raceWeek && !trk) || mp.allWeeks) ? mp.together : trk && raceWeek ? (tRuns ? `<button class="btn go" data-act="t-race" style="font-size:20px">${going ? `Race the ${esc(eventName(T.nextEvent(c, meet)))}` : 'Race it'}</button><button class="btn" data-act="t-sim">${(going ? 1 : ten.events.length) > 1 ? 'Simulate both races' : 'Simulate the race'}</button>` : `<button class="btn dark" data-act="t-rest">${a.injury ? 'Rest up (injured)' : outWhy === 'resting' ? `Rest up (resting your ${esc(siteName(a, body.modeSite))})` : 'Train through the meet'}</button>`)
       : raceWeek && sq?.runs ? `<button class="btn go" data-act="race" style="font-size:20px">Race it</button><button class="btn" data-act="sim">Simulate the race</button>`
       : raceWeek ? `<button class="btn dark" data-act="sim">${a.injury ? 'Watch from the side (injured)' : outWhy === 'resting' ? 'Watch from the side (resting)' : 'Watch the team race'}</button>`
         : `<button class="btn dark" data-act="train" style="font-size:20px">${a.injury ? 'Rehab this week' : outWhy === 'resting' ? 'Rest this week' : body.mode === 'cross' ? 'Cross-train this week' : 'Train this week'}</button>${nextMeet && nextMeet.week > e.week + 1 && !c.mp ? `<button class="btn" data-act="train-to">Train to week ${nextMeet.week}</button>` : ''}`}
