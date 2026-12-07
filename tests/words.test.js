@@ -93,7 +93,7 @@ test('words: no hint text that only repeats its button', () => {
 // Words about how the game is built (the backend, servers, databases, the AI that works on it)
 // stay out of what the player reads: say it in the player's terms.
 const LEAK = /\bclaude\b|claude\.ai|\bdatabase\b|\bbackend\b|\baccount server\b|\bthe server\b|\blocalStorage\b|\brelay server\b/i;
-const LEAK_PENDING = new Set(['teamCareer.js']); // its "kept where everyone's phones can reach it" line is being reworded in that file's own change
+const LEAK_PENDING = new Set(); // its "kept where everyone's phones can reach it" line is being reworded in that file's own change
 test('words: no talk of servers, databases or Claude in what the player reads', () => {
   const bad = [];
   for (const f of readdirSync(new URL('../js/ui/', import.meta.url))) {

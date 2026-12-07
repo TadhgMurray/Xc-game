@@ -136,7 +136,7 @@ export async function teamEntry(app, note = '') {
   page(app, 'Team careers', '<p class="muted">Checking for an account…</p>', { back: () => toRaceFriends(app) });
   const b = await backend(), me = await whoAmI();
   if (!b.kind) {
-    const pg = page(app, 'Team careers', `<p>A team career is kept where everyone's phones can reach it: claude.ai, or a copy of the game with an account server. This copy has neither, so team careers are off here.</p>
+    const pg = page(app, 'Team careers', `<p>A team career needs everyone signed in, and you can't sign in from this copy of the game.</p>
       <p>A shared career works on one device: two to four of you take turns.</p><div class="btn-row"><button class="btn go" data-o="shared">Shared career</button></div>`, { back: () => toRaceFriends(app) });
     pg.onclick = async (e) => { if (e.target.closest('[data-o=back]')) return toRaceFriends(app); if (e.target.closest('[data-o=shared]')) { const { sharedEntry } = await import('./mpCareer.js'); sharedEntry(app); } };
     return;

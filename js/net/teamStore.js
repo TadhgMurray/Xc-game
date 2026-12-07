@@ -24,7 +24,7 @@ async function api(b, method, path, body) {
   if (!r.ok) { const e = new Error(j?.error || `Error ${r.status}`); e.status = r.status; throw e; }
   return j || {};
 }
-const noServer = () => new Error('No account server here.');
+const noServer = () => new Error("You can't sign in from this copy of the game.");
 
 async function myDoc(b) {
   const d = (await b.db.get(`teams/${b.uid}`)) || {};

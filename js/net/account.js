@@ -93,9 +93,9 @@ export async function signUp(user, pass) { return auth('signup', user, pass); }
 export async function signIn(user, pass) { return auth('signin', user, pass); }
 async function auth(kind, user, pass) {
   const b = await backend();
-  if (b.kind !== 'relay') throw new Error('No account server here.');
+  if (b.kind !== 'relay') throw new Error("You can't sign in from this copy of the game.");
   const j = await api(b, 'POST', kind, { user, pass });
-  if (typeof j.token !== 'string' || typeof j.uid !== 'string') throw new Error('Odd reply from the server.');
+  if (typeof j.token !== 'string' || typeof j.uid !== 'string') throw new Error("Signing in didn't work. Try again in a minute.");
   store.set(KEY, { base: b.base, token: j.token, uid: j.uid, user: String(j.user || user).slice(0, 20) });
   return { kind: 'relay', uid: j.uid, user: j.user };
 }
@@ -159,7 +159,7 @@ export async function createLeague(name, code) {
   const b = await backend();
   if (b.kind === 'relay') return (await api(b, 'POST', 'leagues', { name })).code;
   if (b.kind === 'claude') { await saveMine(b, code, { name, entry: null, results: [] }); return code; }
-  throw new Error('No account server here.');
+  throw new Error("You can't sign in from this copy of the game.");
 }
 export async function joinLeague(code) {
   const b = await backend();
@@ -170,7 +170,7 @@ export async function joinLeague(code) {
     if (!L.members.includes(b.uid)) await saveMine(b, code, { name: L.name, entry: null, results: [] });
     return true;
   }
-  throw new Error('No account server here.');
+  throw new Error("You can't sign in from this copy of the game.");
 }
 export async function getLeague(code) {
   const b = await backend();
@@ -187,7 +187,7 @@ export async function getLeague(code) {
     }
     return L;
   }
-  throw new Error('No account server here.');
+  throw new Error("You can't sign in from this copy of the game.");
 }
 export async function putLeague(code, { entry, results, name }) {
   const b = await backend();
