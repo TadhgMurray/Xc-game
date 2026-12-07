@@ -15,9 +15,9 @@ export const PHILOSOPHY = {
   mileage: { label: 'High mileage', sub: 'Volume first. Strength that lasts.', miles: 12, focus: 'base', bias: { end: 1.22, con: 1.15, spd: 0.85, kck: 0.85 }, risk: 1.12,
     detail: 'Big weeks, a long run every Sunday and doubles most days. Endurance and consistency grow fast; speed and kick come along slowly. Injury risk is a little higher.' },
   speed: { label: 'Speed first', sub: 'Lower volume, sharp sessions, a real kick.', miles: -10, focus: 'intervals', bias: { spd: 1.25, kck: 1.3, end: 0.9 }, risk: 0.92,
-    detail: 'Track-style sessions all autumn: 1000s, 400s, hard strides. Speed and kick develop fastest; the aerobic engine grows a little slower.' },
+    detail: 'Track-style sessions all autumn, 1000s, 400s and hard strides. Speed and kick come fastest, endurance a little slower.' },
   strength: { label: 'Strength & hills', sub: 'Hill circuits and rough ground.', miles: 2, focus: 'hills', bias: { hil: 1.3, mud: 1.25, end: 1.02, spd: 0.95 }, risk: 1.0,
-    detail: 'Hill repeats, trail long runs and circuits in the weight room. You will climb and handle mud better than almost anyone.' },
+    detail: 'Hill repeats, trail long runs and circuits in the weight room. You\'ll climb and handle mud better than almost anyone.' },
   balanced: { label: 'Balanced', sub: 'A bit of everything, done well.', miles: 0, focus: 'threshold', bias: { end: 1.06, spd: 1.06, hil: 1.06, kck: 1.06, iq: 1.1, mud: 1.06, con: 1.06 }, risk: 0.96,
     detail: 'Threshold work, a hill day and a speed day every week. Steady gains across the board and sharp racecraft.' },
   development: { label: 'Patient developer', sub: 'Brings runners along slowly. Few injuries.', miles: -4, focus: 'threshold', bias: { end: 1.08, con: 1.1, iq: 1.08 }, risk: 0.8,
@@ -27,7 +27,7 @@ export const PHILOSOPHY = {
 export const CULTURE = {
   tight: { label: 'Tight-knit', sub: 'Everyone runs for each other.', morale: 0.012, dev: 1 },
   competitive: { label: 'Cutthroat', sub: 'Every workout is a fight for a spot.', morale: -0.006, dev: 1.06 },
-  relaxed: { label: 'Easygoing', sub: 'Low pressure, good vibes.', morale: 0.008, dev: 0.97 },
+  relaxed: { label: 'Easygoing', sub: 'Low pressure, relaxed.', morale: 0.008, dev: 0.97 },
   driven: { label: 'Driven', sub: 'Quietly obsessed with nationals.', morale: 0.004, dev: 1.03 },
 };
 

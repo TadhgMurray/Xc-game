@@ -152,3 +152,5 @@ await import('./bank.test.js');
 await import('./pixel.test.js');
 // the screens' markup helpers: fact rows and the race console's status lines
 await import('./ui.test.js');
+// the game's words: no stock phrases or exclamation marks, plain race commentary
+await import('./words.test.js');

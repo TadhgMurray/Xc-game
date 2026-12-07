@@ -38,7 +38,7 @@ export function recordsPage(app) {
       <div class="band"><div class="band-in">
         <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button></div>
         <h2>Records</h2>
-        <p class="lead">Course and stadium records, the all-time top 10 and your personal bests, from every race you finish in any mode. Every finisher counts, not just you. Real-world marks are shown for comparison where they are known.</p>
+        <p class="lead">From every race you finish, in any mode. Every finisher counts, not just you. Real-world marks are shown where we have them.</p>
       </div></div>
       <div class="page"><div class="page-in" style="display:grid;gap:28px">
         <div class="rec-pick">
@@ -100,7 +100,7 @@ export function recordsPage(app) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.nav === 'home') return app.home();
     if (b.hasAttribute('data-clear')) {
-      if (confirm('Clear every record, top 10 and PB in the records book? Career saves are not touched.')) { R.clearBook(); render(); }
+      if (confirm('Clear every record, top 10 and PB? Career saves stay as they are.')) { R.clearBook(); render(); }
       return;
     }
     const grp = b.closest('[data-k]');

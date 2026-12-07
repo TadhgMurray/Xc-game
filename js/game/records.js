@@ -172,7 +172,7 @@ export function recordRace(race, { mode, myTeam = null, now = new Date(), ...opt
   book.marks[ck] = merged;
   const label = trk ? 'Stadium record' : 'Course record';
   if (prev && W.time < prev.t - 0.005) {
-    out.lines.push({ k: 'good', t: `${label}! ${who(W)} ran ${fm(W.time)} for the ${DIVISIONS[div].short} ${dl} at ${where}, ${(prev.t - W.time).toFixed(1)} s under the old mark (${prev.n}, ${fm(prev.t)}).` });
+    out.lines.push({ k: 'good', t: `${label}. ${who(W)} ran ${fm(W.time)} for the ${DIVISIONS[div].short} ${dl} at ${where}, ${(prev.t - W.time).toFixed(1)} s under the old mark (${prev.n}, ${fm(prev.t)}).` });
     out.record = true;
   } else if (!prev) {
     out.lines.push({ k: '', t: `First ${DIVISIONS[div].short} ${dl} in your records book at ${where}: ${who(W) === 'You' ? 'your' : `${fullName(W.ath)}'s`} ${fm(W.time)} is the ${label.toLowerCase()}.` });
@@ -219,7 +219,7 @@ export function recordRace(race, { mode, myTeam = null, now = new Date(), ...opt
     if (!pp || P.time < pp.t - 0.005) {
       o.rows[pk] = { t: +P.time.toFixed(2), d: date, mt: race.meetName || '', y: ctx.season, venue, vn: where, pl: P.place, div, D: Math.round(D) };
       out.pb = true;
-      out.lines.push(pp ? { k: 'good', t: `PB! ${fm(P.time)} for ${thing}, ${(pp.t - P.time).toFixed(1)} s faster than your old best (${fm(pp.t)}).` }
+      out.lines.push(pp ? { k: 'good', t: `PB. ${fm(P.time)} for ${thing}, ${(pp.t - P.time).toFixed(1)} s faster than your old best (${fm(pp.t)}).` }
         : { k: 'good', t: `PB: ${fm(P.time)} is your first time on record for ${thing}.` });
     } else out.lines.push({ k: '', t: `Your PB for ${thing} stays at ${fm(pp.t)}, ${(P.time - pp.t).toFixed(1)} s quicker than today.` });
     // best rating, across every course and track (a career's season and career bests are in its save)

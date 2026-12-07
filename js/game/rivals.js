@@ -36,8 +36,8 @@ export const STYLES = {
   mudder: { label: 'Mudder', tactic: 'pack' },
   balanced: { label: 'All-rounder', tactic: 'even' },
 };
-const HOW = { front: 'goes from the front', pack: 'runs in the pack and covers moves', even: 'runs even pace', kick: 'sits and kicks' };
-export const styleText = (rv) => `${STYLES[rv.style]?.label || 'All-rounder'}: ${HOW[rv.ath.tactic] || 'runs their own race'}`;
+const HOW = { front: 'likes to lead', pack: 'runs in the pack', even: 'runs even splits', kick: 'waits and kicks' };
+export const styleText = (rv) => `${STYLES[rv.style]?.label || 'All-rounder'}, ${HOW[rv.ath.tactic] || 'runs their own race'}`;
 export const pronoun = (c) => (c.sex === 'F' ? 'her' : 'him');
 
 // the cast you want at each level, by where the rival races (see scopeOf)

@@ -373,10 +373,10 @@ export class RelayRace extends Race {
       const col = r.baton;
       R.fumble = { until: this.t + 1.6 + this.rng.next() * 1.8, col };
       R.drops = (R.drops || 0) + 1;
-      this.log(`${r.team?.name || shortName(out)} drop the baton at the ${ordinal(F.k)} exchange!`, 'bonk', r);
+      this.log(`${r.team?.name || shortName(out)} drop the baton at the ${ordinal(F.k)} exchange.`, 'bonk', r);
     } else if (wasMine) this.log(`You hand off to ${shortName(out)} in ${ordinal(r.curPlace)}.`, 'player', r);
     else if (this.isMine(r)) this.log(`You have the baton in ${ordinal(r.curPlace)}. Leg ${F.k + 1}: ${R.legs[F.k].dist} m.`, 'player', r);
-    else if (leader) this.log(`${r.team?.name || r.team?.short || ''} lead at the ${ordinal(F.k)} exchange: ${shortName(out)} takes over.`, 'split', r);
+    else if (leader) this.log(`${r.team?.name || r.team?.short || ''} lead at the ${ordinal(F.k)} exchange. ${shortName(out)} takes over.`, 'split', r);
     this.waitNext(r);
     this.lineTimes(r);
   }
@@ -455,7 +455,7 @@ export class RelayRace extends Race {
     if (type === 'player' && who?.relay && !who.done && !this.isMine(who)) {
       if (/^Lap \d+: you're/.test(text)) text = text.replace("you're", 'your team is');
       else if (/^You've blown up/.test(text)) text = `${shortName(who.ath)} has blown up on leg ${who.relay.k + 1}.`;
-      else if (/^You're down/.test(text)) text = `${shortName(who.ath)} is down!`;
+      else if (/^You're down/.test(text)) text = `${shortName(who.ath)} is down.`;
       else if (/\byou\b|^You/i.test(text) && !/^You (hand off|have the baton)/.test(text)) return;
     }
     super.log(text, type, who);

@@ -21,7 +21,7 @@ export const TERRAIN = {
 export const COURSES = [
   {
     id: 'vcp', name: 'Van Cortlandt Park', place: 'The Bronx, New York', country: 'USA', region: 'Northeast',
-    blurb: 'The oldest cross country course in America. A mile of open Flats, then the Cow Path, the bridge over the parkway and the Back Hills, where Cemetery Hill waits.',
+    blurb: 'The oldest cross country course in America. A mile of open Flats, then the Cow Path, the bridge over the parkway, and the Back Hills with Cemetery Hill.',
     meets: 'Manhattan Invitational · NYC city championships · Ivy League heps',
     lap: 5000, dist: { hs: 4023 }, mud: 0.25, temp: 12, weather: 'clear', // high school races here are 2.5 miles
     elev: [[0, 10], [121, 12], [202, 13], [242, 13], [363, 10], [423, 9], [464, 9], [585, 9], [625, 8], [665, 8], [706, 8], [806, 8], [907, 8], [988, 9], [1089, 10], [1169, 13], [1270, 16], [1391, 21], [1452, 20], [1593, 15], [1653, 15], [1694, 17], [1774, 24], [1835, 28], [1935, 36], [1996, 37], [2117, 35], [2258, 39], [2298, 41], [2379, 49], [2419, 52], [2480, 53], [2601, 57], [2661, 57], [2742, 59], [2843, 53], [2944, 47], [3044, 44], [3105, 38], [3266, 28], [3367, 31], [3448, 30], [3508, 31], [3609, 34], [3690, 32], [3770, 24], [3891, 23], [3972, 27], [4073, 38], [4194, 41], [4274, 37], [4355, 31], [4476, 18], [4536, 11], [4577, 8], [4698, 7], [4738, 7], [4819, 8], [4919, 9], [5000, 10]],
@@ -34,7 +34,7 @@ export const COURSES = [
   },
   {
     id: 'mtsac', name: 'Mt. SAC', place: 'Walnut, California', country: 'USA', region: 'West',
-    blurb: 'Dry hills above the Valley Loop. Poop-out Hill arrives early, the Switchbacks bend you double, and Reservoir Hill is the climb everyone remembers.',
+    blurb: 'Dry hills above the Valley Loop. Poop-out Hill comes early, the Switchbacks double back on themselves, and Reservoir Hill is the climb everyone remembers.',
     meets: 'Mt. SAC Cross Country Invitational · Southern Section finals',
     lap: 4715, dist: { hs: 4715 }, mud: 0, temp: 26, weather: 'clear',
     elev: [[0, 221], [130, 219], [261, 217], [326, 216], [500, 216], [652, 218], [739, 221], [826, 218], [956, 217], [1043, 217], [1108, 216], [1282, 216], [1434, 219], [1521, 221], [1608, 217], [1738, 217], [1847, 218], [1912, 221], [1999, 233], [2064, 240], [2195, 251], [2260, 253], [2325, 248], [2412, 247], [2499, 241], [2564, 240], [2651, 230], [2868, 222], [2933, 218], [2998, 217], [3194, 217], [3281, 230], [3368, 237], [3455, 237], [3542, 228], [3607, 227], [3694, 220], [3781, 226], [3846, 235], [3933, 243], [4107, 238], [4194, 228], [4346, 224], [4541, 221], [4715, 221]],
@@ -60,7 +60,7 @@ export const COURSES = [
   },
   {
     id: 'holmdel', name: 'Holmdel Park', place: 'Holmdel, New Jersey', country: 'USA', region: 'Northeast',
-    blurb: 'Fast fields, then the plunge into the Bowl and the long, steep pull back out. Course records here are a New Jersey obsession.',
+    blurb: 'Fast fields, then the drop into the Bowl and the long, steep climb back out.',
     meets: 'Shore Coaches Invitational · NJSIAA Meet of Champions',
     lap: 5000, mud: 0.3, temp: 11, weather: 'clear',
     elev: [[0, 83], [124, 84], [270, 82], [456, 86], [581, 84], [664, 84], [788, 84], [871, 81], [934, 82], [1037, 82], [1120, 73], [1224, 61], [1328, 59], [1411, 62], [1473, 62], [1535, 65], [1618, 68], [1743, 79], [1867, 84], [2012, 85], [2137, 87], [2282, 85], [2386, 91], [2490, 91], [2614, 90], [2739, 85], [2822, 83], [2884, 84], [3029, 83], [3112, 81], [3195, 79], [3257, 77], [3320, 79], [3444, 77], [3527, 77], [3589, 72], [3672, 60], [3755, 55], [3817, 55], [3880, 54], [3963, 58], [4025, 55], [4129, 62], [4191, 67], [4295, 69], [4378, 68], [4440, 65], [4544, 55], [4668, 64], [4772, 72], [4876, 80], [4938, 82], [5000, 83]],
@@ -73,7 +73,7 @@ export const COURSES = [
   },
   {
     id: 'balboa', name: 'Balboa Park', place: 'San Diego, California', country: 'USA', region: 'West',
-    blurb: 'Morley Field and the canyons below it. For decades the national high school final came down to who could still run on the last climb out.',
+    blurb: 'Morley Field and the canyons below it. For decades the national high school final was decided on the last climb out.',
     meets: 'National high school championships (1979–2020s) · San Diego Section',
     lap: 5000, mud: 0, temp: 20, weather: 'clear',
     elev: [[0, 100], [700, 98], [1400, 76], [1800, 100], [2300, 97], [2700, 96], [3000, 80], [3300, 82], [3700, 104], [5000, 100]],
@@ -85,7 +85,7 @@ export const COURSES = [
   },
   {
     id: 'glendoveer', name: 'Glendoveer', place: 'Portland, Oregon', country: 'USA', region: 'Northwest',
-    blurb: 'Gently rolling on paper, savage in December. Rain, standing water, bogs churned to soup and hay bales to hurdle under the Douglas firs.',
+    blurb: 'Gently rolling, but in December that means rain, standing water, churned-up bogs and hay bales under the Douglas firs.',
     meets: 'National high school team championships · Northwest regionals',
     lap: 5000, mud: 0.22, temp: 6, weather: 'rain',
     elev: [[0, 99], [147, 99], [252, 94], [336, 92], [420, 92], [504, 95], [567, 96], [651, 95], [798, 92], [945, 93], [1071, 96], [1113, 96], [1197, 95], [1282, 94], [1345, 94], [1450, 98], [1513, 99], [1576, 101], [1660, 98], [1807, 99], [1933, 94], [2080, 89], [2122, 88], [2248, 87], [2332, 85], [2479, 84], [2521, 84], [2626, 85], [2689, 87], [2773, 86], [2815, 86], [2962, 85], [3046, 83], [3193, 81], [3361, 83], [3466, 91], [3613, 99], [3718, 102], [3803, 104], [3950, 104], [4076, 105], [4181, 103], [4286, 103], [4349, 102], [4475, 103], [4538, 103], [4685, 105], [4769, 105], [4874, 104], [4916, 103], [4958, 100], [5000, 99]],
@@ -98,7 +98,7 @@ export const COURSES = [
   },
   {
     id: 'lavern', name: 'LaVern Gibson', place: 'Terre Haute, Indiana', country: 'USA', region: 'Midwest',
-    blurb: 'Built for cross country and nothing else: wide, flat, and fast, with a long home straight where national titles are lost in the last 200 metres.',
+    blurb: 'Built for cross country. Wide, flat and fast, with a long home straight where national titles are won and lost in the last 200 metres.',
     meets: 'NCAA Division I championships · Pre-Nationals · Indiana state finals',
     lap: 2000, mud: 0.3, temp: 6, weather: 'overcast',
     elev: [[0, 186], [57, 186], [190, 186], [229, 186], [286, 186], [381, 184], [457, 184], [514, 185], [629, 188], [724, 188], [800, 188], [933, 187], [1010, 185], [1105, 185], [1162, 183], [1257, 181], [1390, 180], [1467, 177], [1562, 173], [1695, 179], [1790, 186], [1829, 187], [1905, 188], [2000, 186]],
@@ -111,7 +111,7 @@ export const COURSES = [
   },
   {
     id: 'zimmer', name: 'Thomas Zimmer Course', place: 'Madison, Wisconsin', country: 'USA', region: 'Midwest',
-    blurb: 'Golf-course grass on the University Ridge. The rollers never let you settle and the big hill comes just as the race starts to hurt.',
+    blurb: 'Golf-course grass on University Ridge. The rollers never let you settle, and the big hill comes just as the race starts to hurt.',
     meets: 'Wisconsin early-season invitational · Big Ten · NCAA championships',
     lap: 4000, mud: 0.15, temp: 10, weather: 'clear',
     elev: [[0, 333], [100, 331], [220, 331], [300, 331], [400, 329], [520, 328], [580, 327], [660, 329], [800, 335], [920, 335], [980, 333], [1140, 332], [1280, 333], [1340, 333], [1480, 329], [1620, 328], [1700, 327], [1820, 323], [1920, 320], [1980, 321], [2040, 324], [2100, 328], [2160, 330], [2260, 328], [2360, 328], [2500, 331], [2600, 331], [2680, 332], [2760, 332], [2840, 333], [2940, 335], [3060, 337], [3220, 335], [3300, 333], [3420, 336], [3480, 337], [3620, 337], [3740, 339], [3860, 336], [3940, 336], [4000, 333]],
@@ -124,7 +124,7 @@ export const COURSES = [
   },
   {
     id: 'parliament', name: 'Parliament Hill', place: 'Hampstead Heath, London', country: 'GBR', region: 'Europe',
-    blurb: 'Hundreds of runners charge straight up the hill from the gun, the city skyline behind them. Then it is mud, more mud, and the hill again each lap.',
+    blurb: 'Hundreds of runners charge straight up the hill from the gun, the city skyline behind them. Then mud, and the hill again every lap.',
     meets: 'English National Cross Country Championships',
     lap: 4000, dist: { proM: 12000, proW: 8000 }, mud: 0.95, temp: 5, weather: 'drizzle',
     elev: [[0, 61], [110, 69], [265, 88], [331, 92], [486, 91], [619, 97], [685, 98], [862, 96], [928, 96], [1105, 103], [1171, 105], [1238, 104], [1370, 100], [1481, 103], [1613, 104], [1724, 102], [1856, 91], [2077, 80], [2188, 80], [2298, 83], [2365, 83], [2475, 82], [2630, 78], [2807, 79], [2939, 75], [3072, 70], [3138, 67], [3315, 64], [3470, 59], [3602, 58], [3691, 57], [3801, 58], [3890, 57], [4000, 61]],
@@ -162,7 +162,7 @@ export const COURSES = [
   },
   {
     id: 'bathurst', name: 'Mount Panorama', place: 'Bathurst, Australia', country: 'AUS', region: 'Pacific',
-    blurb: 'The 2023 world championships went up the motor-racing mountain in the February heat: a wall of a climb, hay bales, a mud pit and the run down Pit Straight.',
+    blurb: 'The 2023 world championships went up the motor-racing mountain in February heat. A very steep climb, hay bales, a mud pit and the run down Pit Straight.',
     meets: 'World Cross Country Championships 2023',
     lap: 2000, mud: 0.35, temp: 30, weather: 'clear',
     elev: [[0, 680], [300, 682], [520, 700], [700, 713], [900, 706], [1300, 684], [1600, 680], [2000, 680]],
@@ -174,7 +174,7 @@ export const COURSES = [
   },
   {
     id: 'cinque', name: 'Cinque Mulini', place: 'San Vittore Olona, Italy', country: 'ITA', region: 'Europe',
-    blurb: 'One of the oldest races in the sport, run since 1933 through the yards and buildings of the old mills on the Olona. Mist, mud and cobbles.',
+    blurb: 'One of the oldest races in the sport, run since 1933 through the yards and buildings of the old mills on the Olona, over mud and cobbles.',
     meets: 'Campaccio-season classic · World Athletics cross country tour',
     lap: 2500, rough: 1.04, mud: 0.45, temp: 4, weather: 'fog', // rough: mill yards, cobbles and ploughed field
     elev: [[0, 192], [400, 193], [520, 190], [700, 191], [1300, 195], [1500, 193], [2000, 196], [2200, 192], [2500, 192]],
@@ -361,7 +361,7 @@ export const eventName = (d) => EVENTS[d]?.name || INDOOR_NAMES[d] || RELAY_NAME
 export const TRACKS = [
   {
     id: 'hayward', name: 'Hayward Field', place: 'Eugene, Oregon', country: 'USA', region: 'Northwest', track: true, surface: '#a8452f',
-    blurb: 'TrackTown. The rebuilt stadium wraps the oval in a single sweep of stands, and the crowd knows a distance race when it sees one.',
+    blurb: 'TrackTown. The rebuilt stadium has stands all the way round, and the crowd knows its distance running.',
     meets: 'NCAA outdoor championships · US trials · Prefontaine Classic',
     lap: 400, mud: 0, temp: 17, weather: 'clear',
     elev: [[0, 130], [400, 130]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
@@ -370,7 +370,7 @@ export const TRACKS = [
   },
   {
     id: 'drake', name: 'Drake Stadium', place: 'Des Moines, Iowa', country: 'USA', region: 'Midwest', track: true, surface: '#2f5c9e',
-    blurb: 'The blue oval. The Drake Relays have run here since 1910, and the wind off the plains has an opinion on every lap.',
+    blurb: 'The blue oval. The Drake Relays have run here since 1910, and the wind off the plains is usually a factor.',
     meets: 'Drake Relays · NCAA and US championships',
     lap: 400, mud: 0, temp: 14, weather: 'overcast',
     elev: [[0, 250], [400, 250]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,

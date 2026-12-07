@@ -92,14 +92,14 @@ export function forecastLines(fc, course) {
   const w = fc.wind.speed < 1.5 ? 'barely any wind' : `wind ${Math.round(fc.wind.speed)} m/s from the ${windFrom(fc.wind.to)}`;
   out.push(`Now: ${fc.temp}°C, ${sky}, ${w}.`);
   const soft = course && course.s.some((x) => ['mud', 'woods', 'dirt'].includes(x[3]));
-  out.push(fc.ground > 0.18 ? 'Ground: soft and heavy after a wet week.' : fc.ground > 0.06 ? 'Ground: a little soft after recent rain.' : fc.ground < -0.12 ? 'Ground: firm and fast after a dry spell.' : 'Ground: about as usual for this course.');
+  out.push(fc.ground > 0.18 ? 'Ground: soft and heavy after a wet week.' : fc.ground > 0.06 ? 'Ground: a little soft after recent rain.' : fc.ground < -0.12 ? 'Ground: firm and fast after a dry spell.' : 'Ground: normal for this course.');
   const half = fc.window[0] < 0.3 ? 'in the first half' : 'in the second half';
-  const fz = fc.pFrozen >= 0.3 ? ` Cold enough that it could come as sleet or snow.` : '';
+  const fz = fc.pFrozen >= 0.3 ? ` Cold enough for sleet or snow.` : '';
   if (fc.rain0 > 0) {
-    out.push(`Rain: ${pct(fc.pHeavier)} chance it gets heavier during the race, ${pct(fc.pEase)} chance it clears.${fz}${soft ? ' Heavier rain would cut up the soft sections.' : ''}`);
+    out.push(`Rain: ${pct(fc.pHeavier)} chance it gets heavier during the race, ${pct(fc.pEase)} chance it clears.${fz}${soft ? ' Heavier rain would cut up the soft ground.' : ''}`);
   } else if (fc.pRain >= 0.05) {
-    const how = fc.peak > 0.55 ? 'and it could be heavy' : fc.peak > 0.3 ? 'probably steady rather than heavy' : 'probably light';
-    out.push(`Rain: ${pct(fc.pRain)} chance it arrives during the race, most likely ${half}; ${how}.${fz}`);
+    const how = fc.peak > 0.55 ? 'It could be heavy' : fc.peak > 0.3 ? 'Probably steady, not heavy' : 'Probably light';
+    out.push(`Rain: ${pct(fc.pRain)} chance during the race, most likely ${half}. ${how}.${fz}`);
   } else out.push('Rain: not expected.');
   out.push(fc.pWind >= 0.2 ? `Wind: ${pct(fc.pWind)} chance it ${fc.windKind === 'up' ? 'picks up' : 'swings round'} during the race.` : 'Wind: should hold steady.');
   return out;
@@ -223,11 +223,11 @@ export class LiveWeather {
     const cap = (s) => s[0].toUpperCase() + s.slice(1);
     switch (e.say) {
       case 'starts': return K === 'snow' ? `Snow is starting to fall${this.temp <= 1 ? ', and it\'s cold enough to settle' : ''}.` : K === 'sleet' ? 'Sleet now, driving in on the wind.' : `${cap(K)} starting to fall at ${race.course.name}.${e.rain > 0.3 && where ? ` ${cap(where)} will soften first.` : ''}`;
-      case 'heavier': return K === 'snow' ? 'The snow is getting heavier and starting to lie on the grass.' : K === 'sleet' ? 'The sleet is coming down harder: cold hands, heavy ground.' : `The rain's getting heavier.${where ? ` ${cap(where)} is churning up.` : ' Puddles forming on the course.'}`;
+      case 'heavier': return K === 'snow' ? 'The snow is getting heavier and starting to lie on the grass.' : K === 'sleet' ? 'The sleet is coming down harder.' : `The rain's getting heavier.${where ? ` ${cap(where)} is churning up.` : ' Puddles forming on the course.'}`;
       case 'easing': return `The ${K} is easing off.`;
       case 'stops': return `The ${K} has stopped. The ground stays soft for now.`;
       case 'windup': return `The wind's picked up to ${Math.round(e.wind.speed)} m/s from the ${windFrom(e.wind.to)}.${this.exposed(e.wind)}`;
-      case 'swing': return `The wind has swung round: it's coming from the ${windFrom(e.wind.to)} now.${this.exposed(e.wind)}`;
+      case 'swing': return `The wind's swung round. It's coming from the ${windFrom(e.wind.to)} now.${this.exposed(e.wind)}`;
     }
     return null;
   }

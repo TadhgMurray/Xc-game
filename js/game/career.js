@@ -27,11 +27,11 @@ export const saveCareer = (c) => (c?.coached ? false : store.set(KEY, c));
 export const deleteCareer = () => store.del(KEY);
 
 export const ARCHETYPES = {
-  balanced: { label: 'All-rounder', sub: 'No weaknesses, no tricks', mod: {} },
-  grinder: { label: 'Grinder', sub: 'Big engine, sets the pace', mod: { end: 4, con: 3, kck: -5, spd: -3 } },
+  balanced: { label: 'All-rounder', sub: 'Good at everything, great at nothing', mod: {} },
+  grinder: { label: 'Grinder', sub: 'Strong all day, likes to push the pace', mod: { end: 4, con: 3, kck: -5, spd: -3 } },
   climber: { label: 'Climber', sub: 'Lives for the hills', mod: { hil: 8, end: 1, kck: -4, spd: -2 } },
-  kicker: { label: 'Kicker', sub: 'Waits, then flies', mod: { kck: 9, spd: 5, end: -3, con: -3 } },
-  mudder: { label: 'Mudder', sub: 'Better when it is ugly', mod: { mud: 10, hil: 3, spd: -4, kck: -3 } },
+  kicker: { label: 'Kicker', sub: 'Sits in and kicks', mod: { kck: 9, spd: 5, end: -3, con: -3 } },
+  mudder: { label: 'Mudder', sub: 'Loves mud and bad weather', mod: { mud: 10, hil: 3, spd: -4, kck: -3 } },
 };
 export const TALENT = {
   walkon: { label: 'Walk-on', sub: 'Starts in the pack', lvl: 38, pot: [76, 84] },
@@ -78,7 +78,7 @@ export function newCareer(o) {
   W.ensurePlan(c, { auto: true }); W.ensureWk(c); W.applyAuto(c);
   // rivals who grow up alongside you: one in your league, two more from your region, two from elsewhere
   RV.fillCast(c, rng);
-  note(c, `Welcome to ${school.name}. Your coach wants to see what you can do.`, 'good');
+  note(c, `First practice at ${school.name}.`, 'good');
   if (!c.coached) markTour(c); // a brand new career gets the training tour (not an athlete you coach)
   saveCareer(c);
   return c;
@@ -209,7 +209,7 @@ export function redshirt(c, on = true) {
   if (on && !canRedshirt(c)) return false;
   if (!on && !c.redshirt) return false;
   c.redshirt = on; c.rsUsed = on;
-  note(c, on ? 'You are redshirting this season: train, race the open meets unattached, and keep a year of eligibility.' : 'Redshirt cancelled. You are back in the varsity picture.', 'good');
+  note(c, on ? 'You\'re redshirting this season. You race open meets unattached and keep a year of eligibility.' : 'Redshirt cancelled. You\'re back in the running for varsity.', 'good');
   saveCareer(c);
   return true;
 }
@@ -255,10 +255,10 @@ const EVENTS = [
   { p: 0.05, t: 'A great session on Tuesday. Coach says you looked strong.', f: (a) => { a.morale = clamp(a.morale + 0.1, 0, 1); }, k: 'good' },
   { p: 0.04, t: 'You picked up a cold and felt flat all week.', f: (a) => { a.fatigue += 0.25; a.fitness -= 0.03; }, k: 'bad' },
   { p: 0.035, t: 'Exams week. Less sleep, more stress.', f: (a) => { a.fatigue += 0.12; a.morale -= 0.05; }, k: 'bad', tiers: ['hs', 'college'] },
-  { p: 0.04, t: 'Team pasta dinner. Everyone is buzzing for the next meet.', f: (a) => { a.morale = clamp(a.morale + 0.08, 0, 1); }, k: 'good', tiers: ['hs', 'college'] },
-  { p: 0.03, t: 'New spikes arrived. They fit like they were made for you.', f: (a) => { a.morale = clamp(a.morale + 0.05, 0, 1); }, k: 'good' },
+  { p: 0.04, t: 'Team pasta dinner. Good mood going into the next meet.', f: (a) => { a.morale = clamp(a.morale + 0.08, 0, 1); }, k: 'good', tiers: ['hs', 'college'] },
+  { p: 0.03, t: 'New spikes came in. They fit perfectly.', f: (a) => { a.morale = clamp(a.morale + 0.05, 0, 1); }, k: 'good' },
   { p: 0.03, t: 'A long run with the seniors turned into a race. You hung on.', f: (a) => { a.a.end += 0.3; a.fatigue += 0.08; }, k: 'good' },
-  { p: 0.025, t: 'Altitude camp week. Thin air, big gains.', f: (a) => { a.a.end += 0.5; a.fatigue += 0.1; }, k: 'good', tiers: ['pro'] },
+  { p: 0.025, t: 'A week at altitude camp. Hard going, but it pays off.', f: (a) => { a.a.end += 0.5; a.fatigue += 0.1; }, k: 'good', tiers: ['pro'] },
   { p: 0.03, t: 'The local paper ran a profile on you.', f: (a) => { a.morale = clamp(a.morale + 0.06, 0, 1); }, k: 'good', need: (a) => ovr(a.a) > 66 },
 ];
 
@@ -337,7 +337,7 @@ export const PHIL_NIGGLE = {
   speed: { siteMul: { hamstring: 1.25, achilles: 1.15 }, rec: 0.05, line: 'Fast sessions load hamstrings and Achilles.' },
   strength: { siteMul: { achilles: 1.2, knee: 1.15 }, rec: 0, line: 'Hill circuits load Achilles and knees.' },
   balanced: { siteMul: {}, rec: 0.05, line: 'A mix of sessions spreads the load around.' },
-  development: { siteMul: {}, rec: 0.2, line: 'Careful progressions and easy days: niggles settle faster.' },
+  development: { siteMul: {}, rec: 0.2, line: 'Careful build-ups and easy days, so niggles settle faster.' },
 };
 export function bodyMods(c) {
   const p = program(c);
@@ -429,7 +429,7 @@ function rehab(c, report) {
   inj.plans = { ...(inj.plans || {}), [plan]: (inj.plans?.[plan] || 0) + 1 };
   B.rehabWeek(a, { tier: c.tier, miles: c.plan.miles });
   const label = B.INJURIES[inj.type].label;
-  if (a.injury <= 0) { endInjury(c); report.healed = true; report.body.push({ t: `${label}: healed. Back running next week. Build back up gradually.`, k: 'good' }); }
+  if (a.injury <= 0) { endInjury(c); report.healed = true; report.body.push({ t: `${label} has healed. Back running next week, building up slowly.`, k: 'good' }); }
   else report.body.push({ t: `${label}: a week of ${B.REHAB[plan].doing}. About ${a.injury} week${a.injury > 1 ? 's' : ''} to go.` });
 }
 
@@ -475,8 +475,8 @@ function endInjury(c, { quiet = false, early = 0 } = {}) {
     if (early) { (b.cause[site] ||= {}).early = 1; b.asked[site] = B.niggleLevel(b.load[site]); }
     else delete b.asked[site];
   }
-  if (early) note(c, `Back running ${early} week${early > 1 ? 's' : ''} early from ${label}. The ${site ? B.siteName(a, site) : 'injury'} is not healed: it can go again, and the first races back are slower.`, 'bad');
-  else note(c, `Back running after ${label}. Build back up gradually: the first races back are a little slower.`, 'good');
+  if (early) note(c, `Back running ${early} week${early > 1 ? 's' : ''} early from ${label}. The ${site ? B.siteName(a, site) : 'injury'} isn't healed, so it can go again, and the first races back are slower.`, 'bad');
+  else note(c, `Back running after ${label}. Build up slowly. The first races back are a little slower.`, 'good');
 }
 
 // Sites that have calmed down: forget the old warnings, and go back to full training.
@@ -512,13 +512,13 @@ function checkFlare(c, report) {
   b.flare = { site: worst, level: L, s: c.season, wi: c.wi };
   if (open) {
     open.level = L; open.why = why;
-    const t = `Your ${B.siteName(a, worst)} got worse: ${L} of 5 now.`;
+    const t = `Your ${B.siteName(a, worst)} got worse, ${L} of 5 now.`;
     note(c, t, 'bad'); report?.body.push({ t, k: 'bad' });
     return;
   }
   b.hist.push({ kind: 'niggle', s: c.season, part: partOf(c), tier: c.tier, w: current(c)?.week ?? 0, site: worst, side: b.side[worst] || 'left', level: L, why, choice: null });
   if (b.hist.length > 80) b.hist.splice(0, b.hist.length - 80);
-  const t = `Your ${B.siteName(a, worst)} is ${B.NIGGLE_WORD[L]}: ${L} of 5${why.length ? `, from ${why.join(' and ')}` : ''}. Rest it, cross-train or train through it?`;
+  const t = `Your ${B.siteName(a, worst)} is ${B.NIGGLE_WORD[L]}, ${L} of 5${why.length ? `, from ${why.join(' and ')}` : ''}. Rest it, cross-train or train through it?`;
   note(c, t, 'bad');
   report?.body.push({ t, k: 'bad' });
 }
@@ -593,7 +593,7 @@ export function physioCost(c) {
     const sp = proOffer(c).sponsored;
     return { text: sp ? '$450 a week, half of it covered by your club' : '$450 a week out of your own pocket', cash: sp ? 225 : 450, morale: sp ? 0.01 : 0.04, fat: 0 };
   }
-  return { text: c.tier === 'college' ? 'a week of campus-job pay each week: extra shifts at the dining hall to cover it (a little tired, a little fed up)' : 'a week of your part-time job pay each week: extra shifts to cover it (a little tired, a little fed up)', cash: 0, morale: 0.03, fat: 0.04 };
+  return { text: c.tier === 'college' ? 'a week of campus-job pay each week, so extra shifts at the dining hall (a bit more tired and fed up)' : 'a week of part-time job pay each week, so extra shifts (a bit more tired and fed up)', cash: 0, morale: 0.03, fat: 0.04 };
 }
 
 // --- racing hurt -------------------------------------------------------------------
@@ -622,7 +622,7 @@ export function applyRaceHurt(c, race) {
   if (!h) return race;
   P.csPen = (P.csPen || 0) + h.pen;
   c.raceHurt = { pen: h.pen, why: h.why, s: c.season, wi: c.wi };
-  race.log(`${shortName(c.ath)} is racing on ${h.why.join(' and ')}: about ${(h.pen * 100).toFixed(1)}% off their speed.`, 'info');
+  race.log(`${shortName(c.ath)} is racing on ${h.why.join(' and ')}, about ${(h.pen * 100).toFixed(1)}% off their speed.`, 'info');
   return race;
 }
 
@@ -732,8 +732,8 @@ export function buildMeet(c, meet) {
 const WHY_LINE = {
   injured: 'You watched from the side with an injury.',
   resting: 'You rested a niggle and watched from the side.',
-  redshirt: 'Redshirt year: you watched the team race and trained through.',
-  'not-selected': 'Coach left you off the travel squad. You were not in the top seven.',
+  redshirt: 'Redshirt year. You trained while the team raced.',
+  'not-selected': 'Coach left you off the travel squad. You weren\'t in the top seven.',
 };
 
 export function recordMeet(c, race, meet) {
@@ -757,7 +757,7 @@ export function recordMeet(c, race, meet) {
     }
     if (P.hurt && !c.ath.injury) {
       const inj = injure(c, 'ankle', new RNG(c.seed + c.season * 131 + c.wi * 17), { cause: 'fall' });
-      out.lines.push(`You went down hard and sprained your ${B.siteName(c.ath, 'ankle')}. Out about ${inj.total} week${inj.total > 1 ? 's' : ''}: pick a rehab plan in the hub.`);
+      out.lines.push(`You went down hard and sprained your ${B.siteName(c.ath, 'ankle')}. Out about ${inj.total} week${inj.total > 1 ? 's' : ''}.`);
     } else if (P.falls) out.lines.push(`You went down ${P.falls > 1 ? `${P.falls} times` : 'once'} and got back up. Grazed, nothing worse.`);
     if (c.raceWhy === 'unattached') entry.unattached = true;
     const prKey = `${meet.course}:${race.D}`;
@@ -788,7 +788,7 @@ export function recordMeet(c, race, meet) {
     if (meet.champ) {
       const label = `${meet.champ} champion`;
       if (P.place <= 3) c.trophies.push({ s: c.season, tier: c.tier, title: `${meet.name}`, place: P.place, label: P.place === 1 ? label : `${ordinal(P.place)} at ${meet.name}` });
-      if (P.place === 1) note(c, `${meet.name.toUpperCase().slice(0, 1) + meet.name.slice(1)}: you are the ${label.toLowerCase()}.`, 'good');
+      if (P.place === 1) note(c, `${meet.name.toUpperCase().slice(0, 1) + meet.name.slice(1)}. You're the ${label.toLowerCase()}.`, 'good');
     }
   } else {
     entry.place = null; entry.why = c.raceWhy || 'injured';
@@ -812,7 +812,7 @@ export function recordMeet(c, race, meet) {
     c.qual[meet.key] = !!how;
     c.qual[meet.key + 'How'] = how;
     const nextM = c.sched.find((x) => x.type === 'meet' && x.meet.needs === meet.key);
-    if (nextM) out.lines.push(how === 'team' ? `The team qualified for the ${nextM.meet.name}.` : how === 'atlarge' ? `An at-large bid for the ${nextM.meet.name}: ${c.team.name} is ranked ${ordinal(pollRank(c))} nationally.` : how === 'indiv' ? `You qualified for the ${nextM.meet.name} as an individual.` : `Not enough to qualify for the ${nextM.meet.name}.`);
+    if (nextM) out.lines.push(how === 'team' ? `The team qualified for the ${nextM.meet.name}.` : how === 'atlarge' ? `An at-large bid for the ${nextM.meet.name}, with ${c.team.name} ranked ${ordinal(pollRank(c))} nationally.` : how === 'indiv' ? `You qualified for the ${nextM.meet.name} as an individual.` : `Not enough to qualify for the ${nextM.meet.name}.`);
   }
   c.history.push(entry);
   c.results[c.season + ':' + meet.key] = entry;
@@ -947,7 +947,7 @@ export function goToCollege(c, offer) {
   const rec = R.ensureRecruit(c);
   rec.signed = p.id; rec.committed = p.id;
   const rvNews = RV.toCollege(c, p); // where your high school rivals went, and new ones
-  note(c, `You signed with ${p.name}. ${offer?.walkOn ? 'A walk-on spot: earn your place.' : scholLabel(sch) + '.'}`, 'good');
+  note(c, `You signed with ${p.name}. ${offer?.walkOn ? 'A walk-on spot. You\'ll have to earn your place.' : scholLabel(sch) + '.'}`, 'good');
   startSeason(c);
   for (const t of rvNews) note(c, t);
 }
@@ -989,7 +989,7 @@ export function returnFromPortal(c) {
   if (c.phase !== 'portal' || !c.portal) return false;
   const was = c.schol;
   c.schol = c.portal.back;
-  note(c, c.schol === was ? `${c.team.name} welcomed you back.` : `${c.team.name} took you back, but your scholarship went to someone else: ${scholLabel(c.schol).toLowerCase()} now.`, c.schol === was ? 'good' : 'bad');
+  note(c, c.schol === was ? `${c.team.name} welcomed you back.` : `${c.team.name} took you back, but your scholarship went to someone else. ${scholLabel(c.schol)} now.`, c.schol === was ? 'good' : 'bad');
   startSeason(c);
   return true;
 }

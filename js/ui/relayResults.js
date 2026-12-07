@@ -74,7 +74,7 @@ export function showRelayResults(app, race, { onContinue, continueLabel } = {}) 
       ${hero}
       <div><h3 style="font-size:26px;margin-bottom:10px">Race report</h3><div class="report">${relayReport(race).map((p) => `<p>${esc(p)}</p>`).join('')}</div></div>
       <div><h3 style="font-size:26px;margin-bottom:10px">Team results and leg splits</h3>
-        <p class="muted" style="margin:0 0 8px;font-size:14px">Splits are taken as the team crosses each exchange line. The first leg is from a standing start; the others start on the run. ★ fastest split on the leg.</p>
+        <p class="muted" style="margin:0 0 8px;font-size:14px">Splits are taken at each exchange line, so only the first leg starts from standing. ★ fastest on the leg.</p>
         <div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Team</th><th class="r">Time</th><th class="r">Gap</th>${legHead}</tr></thead><tbody>${rows}</tbody></table></div></div>
       <div class="btn-row"><button class="btn go" id="res-go2">${esc(continueLabel || 'Continue')}</button></div>
     </div></div>`);

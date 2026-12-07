@@ -57,18 +57,18 @@ function create(app) {
     <div class="band"><div class="band-in">
       <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button></div>
       <h2>Coach</h2>
-      <p class="lead">You coach a few runners of your own, from high school through college to the pros. You set their training, pick their races, and give them a plan for race day. Then you watch from the side. They choose their colleges and their careers, and they listen to you as far as they trust you.</p>
+      <p class="lead">A few runners of your own, from high school to the pros. They pick their own colleges, and they listen to you as far as they trust you.</p>
     </div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:22px;max-width:760px">
       <div class="form-grid">
         <div class="full"><label class="label" for="k-name">Your name</label><input type="text" id="k-name" value="${esc(st.name)}" maxlength="24"></div>
         <div class="full"><span class="label">Where you coach</span><div class="seg" data-k="region">${Object.keys(REGIONS).map((r) => `<button data-v="${r}" class="${st.region === r ? 'on' : ''}">${r}</button>`).join('')}</div>
-          <p class="muted" style="font-size:14px;margin:6px 0 0">Your runners come from high schools here. ${st.region === 'Northeast' || st.region === 'Midwest' ? 'High schools here have a winter indoor season.' : 'No indoor season for high schools here: a winter break, then outdoor track.'}</p></div>
+          <p class="muted" style="font-size:14px;margin:6px 0 0">Your runners come from high schools here. ${st.region === 'Northeast' || st.region === 'Midwest' ? 'High schools here have a winter indoor season.' : 'No indoor season for high schools here, just a winter break before outdoor track.'}</p></div>
       </div>
       <div class="panel"><h3>How it works</h3><div class="log">
-        <p>Start with one runner, a high school freshman. Good results build your reputation, and with it you can take on more, up to four.</p>
-        <p>Each week, set each runner's training. Before a race, give them a plan: even pace, run with the pack, front-run, sit and kick, or follow a named rival.</p>
-        <p>In the race you can't steer them. You can call out twice: push, or settle.</p>
+        <p>You start with one high school freshman. Good results build your reputation, and with it you can take on up to four.</p>
+        <p>Each week you set their training. Before a race you give them a plan: even pace, run with the pack, front-run, sit and kick, or follow a rival.</p>
+        <p>During the race you can call out to them twice, push or settle. That's it.</p>
         <p>Trust grows when your plans work and falls when you overtrain them or get it wrong. A runner who stops trusting you stops listening, and may leave.</p>
       </div></div>
       <div class="btn-row"><button class="btn go" id="k-go" style="font-size:22px;min-height:54px">Meet the runners</button></div>
@@ -111,11 +111,11 @@ function prospects(app, g, { first = false } = {}) {
     <div class="band"><div class="band-in">
       <div class="crumbs"><button class="btn ghost small" data-nav="${first ? 'home' : 'office'}">← ${first ? 'Menu' : 'Back'}</button><span class="tag">Year ${g.year}</span></div>
       <h2>${first ? 'Your first runner' : 'Runners who want you'}</h2>
-      <p class="lead">${first ? 'Three freshmen from high schools near you want a coach. Pick one. The stars are a guess at how far they could go.' : room ? 'Your name is getting around. These freshmen would like to work with you.' : 'Your group is full for now. A bigger name makes room for more.'}</p>
+      <p class="lead">${first ? 'Three freshmen from nearby high schools want a coach. Pick one. The stars are a guess at how good they could get.' : room ? 'Your name is getting around. These freshmen would like to work with you.' : 'Your group is full. A bigger reputation makes room for more.'}</p>
     </div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:20px">
       ${room ? `<div class="kc-grid">${g.prospects.map(prospectCard).join('')}</div>` : ''}
-      <p class="muted" style="font-size:14px;margin:0">How well they stick to a plan, how easily they get hurt and how ambitious they are shape the years ahead. Ambitious runners aim for the big colleges and take bad races hard.</p>
+      <p class="muted" style="font-size:14px;margin:0">Ambitious runners aim for the big colleges and take bad races hard.</p>
       ${first ? '' : '<div class="btn-row"><button class="btn" data-nav="office">Not now</button></div>'}
     </div></div>`, 'coach-prospects');
   const page = $('#scr-page');
@@ -158,11 +158,11 @@ function bodyCard(e) {
   if (a.injury > 0 && b.inj) {
     const inj = b.inj;
     return `<div class="decide"><span class="label">Injured, about ${a.injury} week${a.injury > 1 ? 's' : ''} to go</span><p><b>${esc(INJURIES[inj.type]?.label || 'Injury')}</b>${inj.site ? ` (${esc(siteName(a, inj.site))})` : ''}. Pick a rehab plan${inj.chosen ? '' : ' before the week starts'}.</p>
-      <div class="dopts three">${Object.entries(REHAB).map(([k, r]) => `<button class="plan ${inj.chosen && inj.plan === k ? 'on' : ''}" data-rehab="${k}"><b>${esc(r.label)}</b><span>${k === 'rest' ? 'Heals at the normal rate; loses the most fitness.' : k === 'cross' ? 'Pool and bike: keeps fitness, heals slower.' : `Heals fastest. ${esc(K.physioCost(c).text)}.`}</span></button>`).join('')}</div></div>`;
+      <div class="dopts three">${Object.entries(REHAB).map(([k, r]) => `<button class="plan ${inj.chosen && inj.plan === k ? 'on' : ''}" data-rehab="${k}"><b>${esc(r.label)}</b><span>${k === 'rest' ? 'Normal healing, most fitness lost.' : k === 'cross' ? 'Pool and bike. Keeps fitness, heals slower.' : `Heals fastest. ${esc(K.physioCost(c).text)}.`}</span></button>`).join('')}</div></div>`;
   }
   if (b.flare) {
     const s = b.flare.site, L = niggleLevel(b.load[s]);
-    return `<div class="decide"><span class="label">${esc(nm)}'s ${esc(siteName(a, s))}, ${L} of 5</span><p>It is ${esc(NIGGLE_WORD[L])}. Rest it, cross-train, or train through it? Training through it risks an injury, and they won't thank you for that.</p>
+    return `<div class="decide"><span class="label">${esc(nm)}'s ${esc(siteName(a, s))}, ${L} of 5</span><p>It's ${esc(NIGGLE_WORD[L])}. Training through it risks an injury, and they won't thank you for that.</p>
       <div class="dopts three"><button class="plan" data-niggle="rest"><b>Rest</b><span>No running until it settles. Clears fastest, misses races.</span></button><button class="plan" data-niggle="cross"><b>Cross-train</b><span>Keeps most of the fitness, heals slower.</span></button><button class="plan" data-niggle="train"><b>Train through it</b><span>Full training and races. A real injury is possible.</span></button></div></div>`;
   }
   const w = worstNiggle(a);
@@ -236,7 +236,7 @@ function athCard(g, e) {
 }
 const meetIsTrack = (ev) => !!ev.meet?.track;
 function riskText(c, risk) {
-  if (!risk) return 'Injured: the week is rehab.';
+  if (!risk) return 'Injured, so this week is rehab.';
   const p = Math.round(risk.p * 1000) / 10;
   return `Injury risk this week: ${p < 0.5 ? 'very low' : `about ${p}%`}.${risk.up && risk.up.to >= 2 ? ` The ${esc(risk.up.name)} takes the most load${risk.up.why ? ` (${esc(risk.up.why)})` : ''}.` : ''}`;
 }
@@ -308,7 +308,7 @@ export function office(app, g, flash) {
         ${e ? athCard(g, e) : ''}
         <div class="kc-run">
           ${blocked.length ? `<p class="selline out">${blocked.map((x) => `${esc(shortName(x.c.ath))}: ${pendingFor(x) === 'rehab' ? 'pick a rehab plan' : 'decide about the niggle'}`).join('. ')}. Then run the week.</p>` : ''}
-          ${!over && !act.length && waiting.length ? `<p class="selline">${waiting.map((x) => esc(shortName(x.c.ath))).join(' and ')}: choose what comes next above.</p>` : ''}
+          ${!over && !act.length && waiting.length ? `<p class="selline">${waiting.map((x) => esc(shortName(x.c.ath))).join(' and ')}: pick what comes next above.</p>` : ''}
           <div class="btn-row">${over ? '<button class="btn go" data-act="year" style="font-size:20px">End the year</button>'
       : `<button class="btn go" data-act="week" style="font-size:20px" ${act.length && !blocked.length ? '' : 'disabled'}>${races ? 'Run the week: race day' : 'Run the week'}</button>`}</div>
         </div>
@@ -362,7 +362,7 @@ export function office(app, g, flash) {
     if (act2 === 'week') { C.startWeek(g); save(g); return route(app, g); }
     if (act2 === 'year') { C.endYear(g); save(g); return yearEnd(app, g); }
     if (act2 === 'quit') {
-      const m = app.modal(`<h3>Stop coaching?</h3><p>This deletes your coaching save, and your runners go on without you. It cannot be undone.</p><div class="btn-row"><button class="btn go" data-x="yes">Delete</button><button class="btn" data-x="no">Keep coaching</button></div>`);
+      const m = app.modal(`<h3>Stop coaching?</h3><p>This deletes your coaching save for good, and your runners go on without you.</p><div class="btn-row"><button class="btn go" data-x="yes">Delete</button><button class="btn" data-x="no">Keep coaching</button></div>`);
       m.onclick = (e2) => { const x = e2.target.closest('[data-x]')?.dataset.x; if (!x) return; app.closeModal(); if (x === 'yes') { C.deleteCoach(); app.home(); } };
     }
   };
@@ -414,7 +414,7 @@ function raceDay(app, g, job) {
       const after = () => afterRace(app, g, race);
       const label = 'Continue';
       if (b.dataset.go === 'watch') {
-        runRace(app, { race, mode: 'coach', coach: { id: 'me', left: () => rc.calls, call: (type) => C.callOrder(g, race, type), intro: `Watch ${shortName(c.ath)}: ${C.PLANS[plan.k].label.toLowerCase()}${plan.k === 'follow' && rc.plan.whoName ? ` (${rc.plan.whoName})` : ''}. You can call out ${C.CALLS} times. Push asks for more for 75 seconds; settle asks them to ease off and save it. They answer if they trust you.` }, onDone: after, continueLabel: label, onQuit: () => { race.simulateToEnd(0.25); after(); } });
+        runRace(app, { race, mode: 'coach', coach: { id: 'me', left: () => rc.calls, call: (type) => C.callOrder(g, race, type), intro: `Watch ${shortName(c.ath)} (${C.PLANS[plan.k].label.toLowerCase()}${plan.k === 'follow' && rc.plan.whoName ? `, ${rc.plan.whoName}` : ''}). You get ${C.CALLS} calls. Push asks for more for 75 seconds, settle tells them to ease off. They only listen if they trust you.` }, onDone: after, continueLabel: label, onQuit: () => { race.simulateToEnd(0.25); after(); } });
       } else {
         race.simulateToEnd(0.25);
         showResults(app, race, { mode: 'coach', focusId: 'me', onContinue: after, continueLabel: label });

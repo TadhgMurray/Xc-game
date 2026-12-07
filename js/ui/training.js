@@ -24,13 +24,13 @@ export function seasonStrip(c) {
   return `<div class="splan">
     <div class="splan-h"><span><span class="label">Season plan</span><b>${W.PHASES[ph].label}</b>, ${toGo}</span><button class="btn small ghost" data-tr="target">Peak for…</button></div>
     <div class="splan-row" role="img" aria-label="Season plan by week">${sp.weeks.map((x) => `<span class="sp-w ph-${x.phase} ${x.week === e.week ? 'now' : ''} ${x.week < e.week ? 'done' : ''}" title="Week ${x.week}: ${W.PHASES[x.phase].label}${x.meet ? `, ${esc(x.meet.name)}` : ''}">${x.target ? '★' : x.meet ? '●' : ''}<i>${x.week}</i></span>`).join('')}</div>
-    <p class="muted splan-what">${esc(W.PHASES[ph].what)}${ph === 'taper' ? ' Race-pace work in the last weeks sharpens you; weeks and weeks of it leave you flat.' : ''}</p>
+    <p class="muted splan-what">${esc(W.PHASES[ph].what)}${ph === 'taper' ? ' A little race-pace work sharpens you. Too many weeks of it and you go flat.' : ''}</p>
   </div>`;
 }
 export function targetPicker(app, c, done) {
   const list = c.sched.filter((e) => e.type === 'meet' && e.meet.champ);
   const T = W.targetMeet(c);
-  const m = app.modal(`<h3>Which race do you peak for?</h3><p class="muted">The plan builds towards it: base, then build, a week of sharpening, and a taper into race week. After it you hold your form for whatever comes next.</p>
+  const m = app.modal(`<h3>Peak race</h3><p class="muted">The plan builds toward this race. Base, then build, a week of sharpening and a taper. After it you hold your form.</p>
     <div class="plan-grid">${list.map((e) => `<button class="plan ${e === T ? 'on' : ''}" data-tgt="${esc(e.meet.key)}"><b>${esc(e.meet.name)}</b><span>Week ${e.week}${e.meet.needs ? ', you have to qualify' : ''}</span></button>`).join('')}</div>`);
   m.onclick = (ev) => { const b = ev.target.closest('[data-tgt]'); if (ev.target === m) app.closeModal(); if (!b) return; W.setTarget(c, b.dataset.tgt); app.closeModal(); done(); };
 }
@@ -56,7 +56,7 @@ export function weekGrid(wk, { ath = null, est = null, event = null, swap = true
 export function planEditor(ctx, wk, { raceWeek, champ, injured = false, label = 'This week', mid = 'miles' }) {
   const p = ctx.plan, M = MILES[ctx.tier];
   const auto = !!ctx.auto;
-  return `<div class="tp-h"><span class="label">${esc(label)}${injured ? ' (starts when you are back running)' : ''}</span>
+  return `<div class="tp-h"><span class="label">${esc(label)}${injured ? ' (starts when you\'re back running)' : ''}</span>
       <button class="chip auto ${auto ? 'on' : ''}" data-tr="auto" aria-pressed="${auto}">${auto ? '✓ ' : ''}Coach's plan</button></div>
     ${auto && ctx.why ? `<p class="muted tp-why">${esc(ctx.why)}</p>` : ''}
     <div class="presets" role="group" aria-label="Week type">${Object.keys(W.PRESETS).filter((k) => k !== 'track' || ctx.part === 'track').map((k) => `<button class="chip ${p.focus === k && !Object.keys(p.swaps || {}).length ? 'on' : p.focus === k ? 'half' : ''}" data-tr-preset="${k}" title="${esc(W.PRESETS[k].why)}">${PRESET_SHORT[k]}</button>`).join('')}</div>
@@ -66,8 +66,8 @@ export function planEditor(ctx, wk, { raceWeek, champ, injured = false, label = 
       <input type="range" id="${mid}" min="${M.min}" max="${M.max}" step="5" value="${p.miles}">
     </div>
     <div class="tp-opts">
-      ${p.miles >= M.ref * 0.9 && p.focus !== 'recovery' ? `<label class="tog"><input type="checkbox" data-tr-tog="doubles" ${p.doubles ? 'checked' : ''}> Doubles <small class="muted">a second short run on three days: the same miles in shorter runs, easier on shins and feet</small></label>` : ''}
-      ${raceWeek && !champ ? `<label class="tog"><input type="checkbox" data-tr-tog="through" ${p.through ? 'checked' : ''}> Train through this meet <small class="muted">keep Thursday's session and the full mileage; race on tired legs</small></label>` : ''}
+      ${p.miles >= M.ref * 0.9 && p.focus !== 'recovery' ? `<label class="tog"><input type="checkbox" data-tr-tog="doubles" ${p.doubles ? 'checked' : ''}> Doubles <small class="muted">a second run on three days. Same miles, easier on shins and feet</small></label>` : ''}
+      ${raceWeek && !champ ? `<label class="tog"><input type="checkbox" data-tr-tog="through" ${p.through ? 'checked' : ''}> Train through this meet <small class="muted">keep Thursday's session and full mileage, and race tired</small></label>` : ''}
     </div>`;
 }
 // The career's context for the editor and the clicks.
@@ -92,8 +92,8 @@ function swapSheet(app, ctx, slot, done) {
   const ev = ctx.event;
   const opts = W.SLOT_CHOICES[slot].filter((k) => k !== 'racepace' || ctx.part === 'track');
   const dev = (k) => { const g = {}; for (const q of W.SESSIONS[k].parts) for (const [a, v] of Object.entries(FOCUS[q.focus].gain)) g[a] = (g[a] || 0) + v * q.w; return Object.entries(g).sort((x, y) => y[1] - x[1]).filter(([, v]) => v >= 0.04).slice(0, 3).map(([a]) => ATTR[a]).join(', '); };
-  const m = app.modal(`<h3>${esc(W.SLOT_NAME[slot])}</h3><p class="muted">Swap this week's session. The rest of the week stays as it is.</p>
-    <div class="swap-list">${opts.map((k) => { const S = W.SESSIONS[k], t = ctx.ath && ctx.est ? W.targetText(ctx.ath, ctx.est, k, ev) : '', d = dev(k); return `<button class="plan ${k === cur ? 'on' : ''}" data-sw="${k}"><b>${esc(S.label)}</b><span>${esc(W.sessionDetail(k, ev))}${t ? ` Target: ${esc(t)}.` : ''}</span>${d || W.LOADS[k] ? `<span class="sw-meta">${d ? `Builds: ${esc(d)}.` : 'Easy mileage.'}${W.LOADS[k] ? ` Loads: ${esc(W.LOADS[k])}.` : ''}${S.k >= 1.5 ? ' Hard: more fatigue.' : ''}</span>` : ''}</button>`; }).join('')}</div>`);
+  const m = app.modal(`<h3>${esc(W.SLOT_NAME[slot])}</h3><p class="muted">Swap this week's session. The rest of the week stays the same.</p>
+    <div class="swap-list">${opts.map((k) => { const S = W.SESSIONS[k], t = ctx.ath && ctx.est ? W.targetText(ctx.ath, ctx.est, k, ev) : '', d = dev(k); return `<button class="plan ${k === cur ? 'on' : ''}" data-sw="${k}"><b>${esc(S.label)}</b><span>${esc(W.sessionDetail(k, ev))}${t ? ` Target: ${esc(t)}.` : ''}</span>${d || W.LOADS[k] ? `<span class="sw-meta">${d ? `Builds: ${esc(d)}.` : 'Easy mileage.'}${W.LOADS[k] ? ` Loads: ${esc(W.LOADS[k])}.` : ''}${S.k >= 1.5 ? ' Hard, more fatigue.' : ''}</span>` : ''}</button>`; }).join('')}</div>`);
   m.onclick = (e) => { const b = e.target.closest('[data-sw]'); if (e.target === m) app.closeModal(); if (!b) return; p.swaps = { ...(p.swaps || {}) }; if (b.dataset.sw === W.PRESETS[p.focus]?.[slot]) delete p.swaps[slot]; else p.swaps[slot] = b.dataset.sw; ctx.setAuto(false); app.closeModal(); done(); };
 }
 
@@ -103,7 +103,7 @@ export function decisionCard(c, wk) {
   const ev = W.weekDecision(c, wk);
   if (!ev) return '';
   const D = W.DECISIONS[ev.id], ch = W.decisionChoice(ev);
-  return `<div class="decide"><span class="label">This week${ev.choice ? '' : ', pick one, or leave the default'}</span><p>${esc(D.text(c, wk))}</p>
+  return `<div class="decide"><span class="label">This week${ev.choice ? '' : ', pick one or leave the default'}</span><p>${esc(D.text(c, wk))}</p>
     <div class="dopts">${Object.entries(D.opts).map(([k, o]) => `<button class="plan ${ch === k ? 'on' : ''}" data-tr-choose="${k}"><b>${esc(o.label)}${!ev.choice && k === D.def ? ' <small class="muted">(default)</small>' : ''}</b><span>${esc(o.sub)}</span></button>`).join('')}</div></div>`;
 }
 export function warmupCard(c, temp) {
@@ -117,7 +117,7 @@ export function warmLine(c, dist, secOf) {
   const s = Math.abs(secOf(r.eff, dist));
   if (!s) return null;
   const L = W.WARMUPS[r.k].label.toLowerCase();
-  return r.eff > 0 ? { t: `The ${L} warm-up suited a ${r.temp}°C start: worth about ${s} s.`, k: 'good' } : { t: `The ${L} warm-up didn't suit a ${r.temp}°C start: it cost about ${s} s.`, k: 'bad' };
+  return r.eff > 0 ? { t: `The ${L} warm-up suited a ${r.temp}°C start, worth about ${s} s.`, k: 'good' } : { t: `The ${L} warm-up was wrong for a ${r.temp}°C start and cost about ${s} s.`, k: 'bad' };
 }
 
 // --- clicks ----------------------------------------------------------------------------------
@@ -166,11 +166,11 @@ export function workoutPanel(c) {
   const pred = W.shape5k(c.ath);
   const evs = c.part === 'track' ? (c.track?.events || []) : c.tier === 'hs' ? [1600, 3200] : [1500, 10000];
   const body = last?.length ? workoutRows(last.map((x) => ({ ...x, label: W.SESSIONS[x.key].label, n: x.reps.length, d: dOf(x.key, ev), reps: x.reps })), { ath: c.ath, event: ev })
-    : `<p class="muted">Your key sessions show up here after each week: the splits, how it felt, and what it says about your shape.</p>`;
+    : `<p class="muted">Nothing yet this season.</p>`;
   return `<div class="panel wopanel"><div class="fc-h"><h3>Workouts</h3>${w.last ? `<span class="muted" style="font-size:14px">Week ${w.last.w}</span>` : ''}</div>
     ${body}
-    <div class="shape"><span class="label">Shape now (rested)</span><p><b class="num">${fmtTime(Math.round(pred), 0)}</b> 5K${evs.map((d) => `, <b class="num">${fmtTime(W.equiv(c.ath, pred, d), d < 3000 ? 1 : 0)}</b> ${d}`).join('')}</p>
-    ${shapes.length >= 2 ? `${spark(shapes.map((x) => x.shape))}<p class="muted" style="font-size:13px;margin:4px 0 0">What your workouts said this season: ${fmtTime(shapes[0].shape, 0)} → ${fmtTime(shapes[shapes.length - 1].shape, 0)}.</p>` : ''}</div>
+    <div class="shape"><span class="label">Rested, you'd run</span><p><b class="num">${fmtTime(Math.round(pred), 0)}</b> 5K${evs.map((d) => `, <b class="num">${fmtTime(W.equiv(c.ath, pred, d), d < 3000 ? 1 : 0)}</b> ${d}`).join('')}</p>
+    ${shapes.length >= 2 ? `${spark(shapes.map((x) => x.shape))}<p class="muted" style="font-size:13px;margin:4px 0 0">Your workouts this season: ${fmtTime(shapes[0].shape, 0)} → ${fmtTime(shapes[shapes.length - 1].shape, 0)}.</p>` : ''}</div>
   </div>`;
 }
 function dOf(key, ev) { return key === 'vo2' ? 1000 : key === 'fast' ? 400 : key === 'cruise' ? W.MI : key === 'racepace' ? W.racepaceSpec(ev).d : key === 'hills' ? 300 : 0; }
@@ -188,9 +188,9 @@ export function progressPanel(c) {
   const hist = w.hist.filter((h) => h.s === c.season && h.part === (c.part || 'xc'));
   const max = Math.max(MILES[c.tier].max * 0.7, ...hist.map((h) => h.mi + h.x));
   return `<div class="panel"><h3>What training did</h3>
-    ${rows.length ? `<ul class="gains">${rows.map((r) => `<li><b>${esc(r.label)} +${r.total.toFixed(1)}</b><span>${r.src.filter((s) => s.v >= 0.05).slice(0, 3).map((s) => `${esc(W.SRC_LABEL[s.src] || s.src)} +${s.v.toFixed(1)}${s.n > 1 ? ` (${s.n} wk)` : ''}`).join(', ')}</span></li>`).join('')}</ul>` : '<p class="muted">Rating gains from this season\'s training, and the sessions they came from, show up here.</p>'}
+    ${rows.length ? `<ul class="gains">${rows.map((r) => `<li><b>${esc(r.label)} +${r.total.toFixed(1)}</b><span>${r.src.filter((s) => s.v >= 0.05).slice(0, 3).map((s) => `${esc(W.SRC_LABEL[s.src] || s.src)} +${s.v.toFixed(1)}${s.n > 1 ? ` (${s.n} wk)` : ''}`).join(', ')}</span></li>`).join('')}</ul>` : '<p class="muted">Nothing yet this season.</p>'}
     ${hist.length ? `<span class="label" style="margin-top:12px">Weekly mileage this season</span><div class="mibars" style="grid-template-columns:repeat(${Math.max(hist.length, c.sched.length)}, minmax(0, 1fr))">${hist.map((h) => `<span class="ph-${h.ph}" title="Week ${h.w}: ${h.mi} mi${h.x ? ` (+${h.x} cross-training)` : ''}"><i style="height:${(h.mi / max) * 100}%"></i>${h.x ? `<i class="x" style="height:${(h.x / max) * 100}%"></i>` : ''}<small>${h.mi || (h.x ? 'X' : '0')}</small></span>`).join('')}</div>
-      <p class="muted" style="font-size:13px;margin:6px 0 0">Colour is the phase: <span class="ph-key ph-base">base</span> <span class="ph-key ph-build">build</span> <span class="ph-key ph-sharpen">sharpen</span> <span class="ph-key ph-taper">taper</span> <span class="ph-key ph-hold">champs</span></p>` : ''}
+      <p class="muted" style="font-size:13px;margin:6px 0 0">Colours: <span class="ph-key ph-base">base</span> <span class="ph-key ph-build">build</span> <span class="ph-key ph-sharpen">sharpen</span> <span class="ph-key ph-taper">taper</span> <span class="ph-key ph-hold">champs</span></p>` : ''}
   </div>`;
 }
 

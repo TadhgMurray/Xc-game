@@ -146,7 +146,7 @@ function startSeason(d, rng) {
   d.goal = goalPlace ? { key: d.tier === 'hs' ? 'state' : 'nationals', place: goalPlace, text: goalPlace === 1 ? `Win the ${champ}.` : `Top ${goalPlace} at the ${champ}.` }
     : { key: 'conf', place: 3, text: 'Finish top three at the conference championship.' };
   if (d.tier === 'hs' && rk > 8) d.goal = { key: 'state', place: 8, text: 'Top eight at the State championship.' };
-  note(d, `Season ${d.season}. Preseason rank: ${rk ? ordinal(rk) : 'unranked'}. Goal from the athletic director: ${d.goal.text}`);
+  note(d, `Season ${d.season}, ${rk ? `ranked ${ordinal(rk)}` : 'unranked'} in the preseason poll. The athletic director's goal: ${d.goal.text}`);
 }
 
 export function autoLineup(d) {
@@ -250,7 +250,7 @@ export function recordMeet(d, race, meet) {
   // form for the poll: beat the teams around you and you climb
   for (const t of teams) d.form[t.teamId] = +((d.form[t.teamId] || 0) * 0.7 + (teams.length / 2 - t.place) / teams.length * (meet.champ ? 3 : 1.6)).toFixed(2);
   if (mine) lines.push({ t: `Team: ${ordinal(mine.place)} of ${teams.length} with ${mine.score} points.`, k: mine.place <= 3 ? 'good' : '' });
-  else lines.push({ t: 'Fewer than five finishers: the team did not score.', k: 'bad' });
+  else lines.push({ t: 'Fewer than five finishers, so no team score.', k: 'bad' });
   for (const x of ours) {
     const a = byId(d, x.r.ath.id); if (!a) continue;
     const k = `${meet.course}:${race.D}`;
@@ -266,7 +266,7 @@ export function recordMeet(d, race, meet) {
   }
   if (ours[0]) lines.push({ t: `First across for you: ${fullName(ours[0].r.ath)}, ${ordinal(ours[0].place)} in ${fmtTime(ours[0].r.time)}.` });
   if (meet.champ) {
-    if (mine && mine.place === 1) { d.trophies.push({ s: d.season, label: `${meet.name}`, place: 1 }); note(d, `${meet.name}: TEAM CHAMPIONS.`, 'good'); }
+    if (mine && mine.place === 1) { d.trophies.push({ s: d.season, label: `${meet.name}`, place: 1 }); note(d, `${meet.name}: team champions.`, 'good'); }
     else if (mine && mine.place <= 3) d.trophies.push({ s: d.season, label: `${meet.name}`, place: mine.place });
     const w = ours.find((x) => x.place === 1);
     if (w) { d.trophies.push({ s: d.season, label: `${meet.name}: ${fullName(w.r.ath)}, individual champion`, place: 1, indiv: true }); lines.push({ t: `${fullName(w.r.ath)} is the individual champion.`, k: 'good' }); }
@@ -277,7 +277,7 @@ export function recordMeet(d, race, meet) {
     const atLarge = !auto && d.tier === 'college' && rk && rk <= 16;
     d.qual[meet.key] = !!(auto || atLarge);
     const nx = d.sched.find((x) => x.type === 'meet' && x.meet.needs === meet.key);
-    if (nx) lines.push(auto ? { t: `Qualified for the ${nx.meet.name}.`, k: 'good' } : atLarge ? { t: `An at-large bid for the ${nx.meet.name}, thanks to a ${ordinal(rk)} national ranking.`, k: 'good' } : { t: `Season over for the team: no place at the ${nx.meet.name}.`, k: 'bad' });
+    if (nx) lines.push(auto ? { t: `Qualified for the ${nx.meet.name}.`, k: 'good' } : atLarge ? { t: `An at-large bid for the ${nx.meet.name}, on a ${ordinal(rk)} national ranking.`, k: 'good' } : { t: `Season over. The team didn't make the ${nx.meet.name}.`, k: 'bad' });
   }
   const entry = { s: d.season, week: current(d).week, meet: meet.name, key: meet.key, course: meet.course, teamPlace: mine?.place ?? null, of: teams.length, score: mine?.score ?? null, top: ours[0] ? { name: fullName(ours[0].r.ath), place: ours[0].place } : null };
   d.history.push(entry);
@@ -365,7 +365,7 @@ export function signingDay(d) {
   d.prospects = null;
   d.season++;
   startSeason(d, rng);
-  note(d, `Signing day: ${signed.length ? signed.map(fullName).join(', ') : 'nobody'} joined.${walk.length ? ` ${walk.length} walk-on${walk.length > 1 ? 's' : ''} made up the numbers.` : ''}`, signed.length ? 'good' : '');
+  note(d, `Signing day: ${signed.length ? signed.map(fullName).join(', ') : 'nobody'} joined.${walk.length ? ` ${walk.length} walk-on${walk.length > 1 ? 's' : ''} filled out the roster.` : ''}`, signed.length ? 'good' : '');
   saveDynasty(d);
   return { signed, lost, walk };
 }

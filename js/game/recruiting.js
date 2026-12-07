@@ -301,7 +301,7 @@ export function decommit(c) {
   r.committed = null;
   delete r.offers[pid];
   r.interest[pid] = Math.max(0, (r.interest[pid] || 0) - 40);
-  msg(c, { kind: 'news', pid, title: `Decommitted from ${p.name}`, text: `${coachSays(p)} was not happy. The offer is off the table.`, read: true });
+  msg(c, { kind: 'news', pid, title: `Decommitted from ${p.name}`, text: `${coachSays(p)} wasn't happy. The offer is off the table.`, read: true });
   return true;
 }
 
@@ -330,7 +330,7 @@ export function programCard(c, pid, { season = c.season + 1, visited = null } = 
     dist: distanceFromHome(c.region, p), phil: PHILOSOPHY[p.phil], culture: CULTURE[p.culture],
     offer: r.offers[pid] || null, interest: Math.round(r.interest[pid] || 0), visit: v,
     spot, of: roster.length + 1, roster: v ? roster : null, home: courseById(p.home),
-    depth: spot <= 5 ? 'Likely a top-five scorer' : spot <= 7 ? 'In the mix for the top seven' : spot <= 10 ? 'Probably outside the top seven at first' : 'A deep roster: a redshirt year is likely',
+    depth: spot <= 5 ? 'Likely a top-five scorer' : spot <= 7 ? 'In the mix for the top seven' : spot <= 10 ? 'Probably outside the top seven at first' : 'A deep roster. A redshirt year is likely',
   };
 }
 

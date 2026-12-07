@@ -39,7 +39,7 @@ function setup(app) {
       <div class="band"><div class="band-in">
         <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button></div>
         <h2>Take over a programme</h2>
-        <p class="lead">Set the lineup, write the training, call the race, and rebuild every year when your seniors leave. Seven run, five score.</p>
+        <p class="lead">You coach the whole team. Seven run, five score, and every year the seniors leave.</p>
       </div></div>
       <div class="page"><div class="page-in"><div class="grid2" style="align-items:start">
         <div style="display:grid;gap:20px">
@@ -114,7 +114,7 @@ function hub(app, d, flash) {
     if (t.dataset.load) { D.byId(d, t.dataset.load).load = t.value; D.saveDynasty(d); }
     if (t.dataset.in) {
       const id = t.dataset.in;
-      if (t.checked) { if (d.lineup.length >= 7) { t.checked = false; return app.toast('Seven is the limit. Take someone out first.'); } if (D.byId(d, id).injury) { t.checked = false; return app.toast('Injured runners cannot race.'); } d.lineup.push(id); }
+      if (t.checked) { if (d.lineup.length >= 7) { t.checked = false; return app.toast('Seven max. Take someone out first.'); } if (D.byId(d, id).injury) { t.checked = false; return app.toast('Injured runners can\'t race.'); } d.lineup.push(id); }
       else d.lineup = d.lineup.filter((x) => x !== id);
       if (!d.lineup.includes(d.packLeader)) d.packLeader = d.lineup[0] || null;
       D.saveDynasty(d); hub(app, d);
@@ -131,7 +131,7 @@ function hub(app, d, flash) {
     if (b.dataset.ease) { const a = D.byId(d, b.dataset.ease); a.load = a.load === 'easy' ? 'normal' : 'easy'; save(); return hub(app, d); }
     if (b.dataset.ath && !ev.target.closest('select, input')) return athleteCard(app, d, b.dataset.ath);
     const act = b.dataset.act;
-    if (act === 'auto') { D.autoLineup(d); D.saveDynasty(d); return hub(app, d, { title: 'Lineup set', lines: [{ t: 'Your seven fittest, healthiest runners are in.' }] }); }
+    if (act === 'auto') { D.autoLineup(d); D.saveDynasty(d); return hub(app, d, { title: 'Lineup set', lines: [{ t: 'Your seven fittest healthy runners are in.' }] }); }
     if (act === 'train') {
       const rep = D.advanceWeek(d);
       const st = D.nextWeek(d); D.saveDynasty(d);
@@ -141,9 +141,9 @@ function hub(app, d, flash) {
     if (act === 'watch' || act === 'sim') {
       if (d.lineup.filter((id) => !D.byId(d, id)?.injury).length < 5) {
         const fit = d.roster.filter((x) => !x.injury).length;
-        if (fit >= 5) return app.toast('Fewer than five healthy runners in your seven. Swap healthy runners in on the Roster tab.');
+        if (fit >= 5) return app.toast('Fewer than five healthy runners in your seven. Swap some in on the Roster tab.');
         // not enough healthy runners on the whole roster: race who you have, or sit the meet out
-        const m = app.modal(`<h3>Only ${fit} healthy runner${fit === 1 ? '' : 's'}</h3><p>A team needs five finishers to score. ${fit ? 'You can still send who you have and race for individual places, or' : 'You can'} skip this meet and train through the week.</p>
+        const m = app.modal(`<h3>Only ${fit} healthy runner${fit === 1 ? '' : 's'}</h3><p>A team needs five finishers to score. ${fit ? 'You can send who you have and race for individual places, or' : 'You can'} skip this meet and train.</p>
           <div class="btn-row">${fit ? '<button class="btn go" data-x="race">Race them anyway</button>' : ''}<button class="btn ${fit ? '' : 'go'}" data-x="skip">Skip the meet</button></div>`);
         m.onclick = (e2) => {
           const x = e2.target.closest('[data-x]')?.dataset.x; if (!x) return;
@@ -173,14 +173,14 @@ function hub(app, d, flash) {
       else { race.simulateToEnd(0.25); showResults(app, race, { mode: 'manager', myTeam: d.team.id, onContinue: after, continueLabel: 'Back to the programme' }); }
     }
     if (act === 'quit') {
-      const m = app.modal(`<h3>Resign from ${esc(d.team.name)}?</h3><p>This deletes the programme save. It cannot be undone.</p><div class="btn-row"><button class="btn go" data-x="yes">Resign</button><button class="btn" data-x="no">Stay on</button></div>`);
+      const m = app.modal(`<h3>Resign from ${esc(d.team.name)}?</h3><p>This deletes the programme save for good.</p><div class="btn-row"><button class="btn go" data-x="yes">Resign</button><button class="btn" data-x="no">Stay on</button></div>`);
       m.onclick = (e2) => { const x = e2.target.closest('[data-x]')?.dataset.x; if (!x) return; app.closeModal(); if (x === 'yes') { D.deleteDynasty(); app.home(); } };
     }
   };
   TUT.onHub(app, d, 'manager', save); // the training tour: starts on a brand new programme
 }
 
-function riskLine(d) { const r = D.weekRisk(d); return `Average injury risk per runner: ${r < 0.02 ? 'low' : r < 0.06 ? 'moderate' : r < 0.12 ? 'high' : 'very high'} (${(r * 100).toFixed(1)}%). Individual loads are set on the roster.`; }
+function riskLine(d) { const r = D.weekRisk(d); return `Average injury risk per runner: ${r < 0.02 ? 'low' : r < 0.06 ? 'moderate' : r < 0.12 ? 'high' : 'very high'} (${(r * 100).toFixed(1)}%). Set individual loads on the roster.`; }
 let GRP = 'v';
 // the plan editor's context for a training group
 function mgCtx(d, g) {
@@ -198,11 +198,11 @@ function weekLines(rep, d) {
   if (d) L.push(...CO.workoutNotes(d, (id) => fullName(D.byId(d, id))));
   for (const a of rep.sore || []) L.push({ t: `${fullName(a)} has a sore ${a.sore}. Ease off this week or risk an injury.`, k: 'bad' });
   for (const a of rep.settled || []) L.push({ t: `${fullName(a)} eased off and the soreness settled.`, k: 'good' });
-  for (const a of rep.freelance || []) L.push({ t: `${fullName(a)} ran the easy days too fast again. Not bought in.`, k: 'bad' });
+  for (const a of rep.freelance || []) L.push({ t: `${fullName(a)} ran the easy days too fast again. Not buying in.`, k: 'bad' });
   if (rep.risers.length) L.push({ t: `Improving: ${rep.risers.slice(0, 6).map(shortName).join(', ')}${rep.risers.length > 6 ? ` and ${rep.risers.length - 6} more` : ''}.`, k: 'good' });
   for (const a of rep.injuries) L.push({ t: `${fullName(a)} picked up an injury, out ${a.injury} week${a.injury > 1 ? 's' : ''}.`, k: 'bad' });
   for (const a of rep.returns) L.push({ t: `${fullName(a)} is back in full training.`, k: 'good' });
-  if (!L.length) L.push({ t: 'A quiet week: everyone got the work in and nobody picked anything up.' });
+  if (!L.length) L.push({ t: 'Quiet week. Everyone got the work in and nobody got hurt.' });
   return L;
 }
 
@@ -216,7 +216,7 @@ function weekTab(d, e, raceWeek, skipped) {
       ${TUT.link('manager')}
       <div class="when">Week ${e.week}${raceWeek ? ', meet' : ''}</div>
       ${raceWeek ? `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)}, ${meet.nTeams} teams, ${fcText(D.meetForecastFor(d, meet), course)}${meet.champ ? ', <span class="tag red">Championship</span>' : ''}${meet.qualify ? `, top ${meet.qualify.teams} teams advance` : ''}</p>${fcMore(D.meetForecastFor(d, meet), course)}`
-      : skipped ? `<h3>${esc(meet.name)}</h3><p class="muted" style="margin:4px 0 0">The team did not qualify. Train, and build for next year.</p>` : `<h3>Training week</h3><p class="muted" style="margin:4px 0 0">${nextLine(d)}</p>`}
+      : skipped ? `<h3>${esc(meet.name)}</h3><p class="muted" style="margin:4px 0 0">The team didn't qualify. A training week.</p>` : `<h3>Training week</h3><p class="muted" style="margin:4px 0 0">${nextLine(d)}</p>`}
       ${raceWeek && meet.champ ? talkCard(d) : ''}
       ${soreCard(d)}
       <div class="tplan" style="margin-top:14px">${TR.seasonStrip(d)}
@@ -255,7 +255,7 @@ function soreCard(d) {
 }
 function teamWorkoutPanel(d) {
   const tw = d.tw;
-  if (!tw || !Object.keys(tw.groups || {}).length) return `<div class="panel"><h3>Team workouts</h3><p class="muted">Each group's Tuesday session shows up here after the week: who hit their paces, who was flying and who was tired.</p></div>`;
+  if (!tw || !Object.keys(tw.groups || {}).length) return `<div class="panel"><h3>Team workouts</h3><p class="muted">Nothing yet. Each group's Tuesday session goes here after the week.</p></div>`;
   const grp = (g, G) => {
     const S = W.SESSIONS[G.key];
     return `<span class="label" style="margin-top:8px">${g === 'v' ? 'Varsity' : 'JV'}, ${esc(S.label)}: ${esc(G.line)}</span>
@@ -264,7 +264,7 @@ function teamWorkoutPanel(d) {
     </tbody></table></div>`;
   };
   return `<div class="panel"><div class="fc-h"><h3>Team workouts</h3><span class="muted" style="font-size:14px">Week ${tw.w}</span></div>${Object.entries(tw.groups).map(([g, G]) => grp(g, G)).join('')}
-    <p class="muted" style="font-size:13px;margin:8px 0 0">Targets come from each runner's last workout. Faded: they couldn't hold the pace to the end, usually from fatigue.</p></div>`;
+    <p class="muted" style="font-size:13px;margin:8px 0 0">Targets come from each runner's last workout. Faded means they couldn't hold the pace to the end, usually because they were tired.</p></div>`;
 }
 
 function rosterTab(d) {
@@ -297,7 +297,7 @@ function athleteCard(app, d, id) {
     <p style="margin:0 0 4px"><b>${esc(CO.PERS[a.pers].label)}</b>: ${esc(CO.PERS[a.pers].sub)} Buy-in ${buyBar(a)} ${Math.round(a.buy * 100)}%, in ${CO.shapeText(a)} shape for 5K${a.walk ? ', walk-on' : ''}.</p>
     ${best.length ? `<p class="muted" style="font-size:14px;margin:0">${best.join(', ')}</p>` : ''}
     <div class="btn-row" style="margin-top:14px"><button class="btn ${d.project === a.id ? 'dark' : ''}" data-x="project">${d.project === a.id ? 'Your project ✓' : 'Make them your project'}</button><button class="btn" data-x="close">Close</button></div>
-    <p class="muted" style="font-size:13px;margin:8px 0 0">One runner at a time gets your extra attention: 30% more out of training, and their buy-in rises every week. Good for a walk-on with room to grow.</p>`);
+    <p class="muted" style="font-size:13px;margin:8px 0 0">One runner at a time gets your extra attention. They get 30% more out of training, and their buy-in goes up every week. Good for a walk-on with room to grow.</p>`);
   animateRunner($('#ac'), () => a, () => d.team, d.team.colors[0]);
   m.onclick = (e) => {
     const x = e.target.closest('[data-x]')?.dataset.x;
@@ -324,7 +324,7 @@ function pollTab(d) {
 function historyTab(d) {
   return `<div class="grid2" style="align-items:start">
     <div class="panel"><h3>Trophy case</h3>${d.trophies.length ? `<div class="chips">${d.trophies.map((t) => `<span class="trophy ${t.place === 2 ? 's' : t.place === 3 ? 'b' : ''}"><i></i>${esc(t.place === 1 && !t.indiv ? 'Team champions, ' + t.label : t.place > 1 ? ordinal(t.place) + ', ' + t.label : t.label)}, S${t.s}</span>`).join('')}</div>` : '<p class="muted">Nothing yet.</p>'}</div>
-    <div class="panel"><h3>Seasons</h3>${(d.hist || []).length ? d.hist.map((h) => `<p style="margin:0 0 8px"><b>Season ${h.s}</b>, final rank ${h.rank ? ordinal(h.rank) : 'unranked'}, ${h.met ? '<span class="tag green">Goal met</span>' : '<span class="tag">Goal missed</span>'}<br><span class="muted" style="font-size:14px">${h.rows.map((r) => `${esc(r.meet)} ${r.place ? ordinal(r.place) : '—'}`).join(', ')}</span></p>`).join('') : '<p class="muted">Your first season is under way.</p>'}</div>
+    <div class="panel"><h3>Seasons</h3>${(d.hist || []).length ? d.hist.map((h) => `<p style="margin:0 0 8px"><b>Season ${h.s}</b>, final rank ${h.rank ? ordinal(h.rank) : 'unranked'}, ${h.met ? '<span class="tag green">Goal met</span>' : '<span class="tag">Goal missed</span>'}<br><span class="muted" style="font-size:14px">${h.rows.map((r) => `${esc(r.meet)} ${r.place ? ordinal(r.place) : '—'}`).join(', ')}</span></p>`).join('') : '<p class="muted">First season in progress.</p>'}</div>
   </div><div class="btn-row" style="margin-top:20px"><button class="btn small ghost" data-act="quit">Resign</button></div>`;
 }
 
@@ -333,7 +333,7 @@ function seasonEnd(app, d, flash) {
   const rev = D.seasonReview(d);
   app.page(`
     <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">Season ${d.season} review</span></div><h2>${rev.met ? 'Goal met' : 'Goal missed'}</h2>
-      <p class="lead">${esc(d.team.name)} finish the year ranked ${rev.rank ? ordinal(rev.rank) : 'outside the top 25'}. The goal was: ${esc(rev.goal.text)}</p></div></div>
+      <p class="lead">${esc(d.team.name)} finish the year ranked ${rev.rank ? ordinal(rev.rank) : 'outside the top 25'}. Goal: ${esc(rev.goal.text)}</p></div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:22px">
       ${flash ? `<div class="panel"><h3>${esc(flash.title)}</h3><div class="log">${flash.lines.map((l) => `<p class="${l.k || ''}">${esc(l.t)}</p>`).join('')}</div></div>` : ''}
       <div class="tbl-wrap"><table class="res"><thead><tr><th>Wk</th><th>Meet</th><th>Course</th><th class="r">Team</th><th class="r">Score</th><th>First runner</th></tr></thead><tbody>

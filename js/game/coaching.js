@@ -13,10 +13,10 @@ import * as W from './workouts.js';
 
 export const PERS = {
   leader: { label: 'Team leader', sub: 'Buys in, and the others follow. Lifts the team\'s buy-in while in the seven.', base: 0.8, many: 'team leaders' },
-  racer: { label: 'Racer', sub: 'Lives for meets. Loses buy-in when left out of the seven; fired up by a big talk.', base: 0.6, many: 'racers' },
+  racer: { label: 'Racer', sub: 'Lives for meets. Loses buy-in when left out of the seven. Fired up by a big talk.', base: 0.6, many: 'racers' },
   grinder: { label: 'Grinder', sub: 'Loves big weeks. Loses buy-in when the mileage drops.', base: 0.65, many: 'grinders' },
-  worrier: { label: 'Worrier', sub: 'Tightens up at big meets. A calm talk helps; a fiery one doesn\'t.', base: 0.6, many: 'worriers' },
-  free: { label: 'Freelancer', sub: 'Runs easy days too fast unless bought in (over half): extra fatigue. A place in the seven or your attention wins them over.', base: 0.45, many: 'freelancers' },
+  worrier: { label: 'Worrier', sub: 'Tightens up at big meets. A calm talk helps, a fiery one doesn\'t.', base: 0.6, many: 'worriers' },
+  free: { label: 'Freelancer', sub: 'Runs easy days too fast unless bought in (over half), which adds fatigue. A place in the seven or your attention wins them over.', base: 0.45, many: 'freelancers' },
   steady: { label: 'Steady', sub: 'Does the work, no drama.', base: 0.6, many: 'steady runners' },
 };
 const PERS_POOL = ['steady', 'steady', 'racer', 'grinder', 'worrier', 'free', 'leader', 'racer', 'steady', 'grinder'];
@@ -146,7 +146,7 @@ export function workoutNotes(d, name) {
   const best = v.rows.filter((r) => r.tone === 'good' || (r.trend ?? 0) >= 10);
   const bad = v.rows.filter((r) => r.faded);
   if (best.length) L.push({ t: `Tuesday's ${W.lc(W.SESSIONS[v.key].label)}: ${best.slice(0, 3).map((r) => name(r.id)).join(', ')} ${best.length > 1 ? 'were' : 'was'} flying.`, k: 'good' });
-  if (bad.length) L.push({ t: `${bad.slice(0, 3).map((r) => name(r.id)).join(', ')} couldn't hold the pace on Tuesday: tired legs.`, k: 'bad' });
+  if (bad.length) L.push({ t: `${bad.slice(0, 3).map((r) => name(r.id)).join(', ')} couldn't hold the pace on Tuesday. Tired legs.`, k: 'bad' });
   return L;
 }
 
