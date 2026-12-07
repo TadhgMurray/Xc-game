@@ -16,6 +16,8 @@ import { programById, PHILOSOPHY, scholLabel } from '../game/programs.js';
 import { runRace } from './raceScreen.js';
 import { showResults } from './results.js';
 import * as TR from './training.js';
+import { rivalsPanel, honoursPanel } from './rivals.js';
+import * as CR from '../game/careerRelay.js';
 
 export const hasCoach = () => !!C.loadCoach();
 let sel = null; // the athlete open in the office
@@ -227,6 +229,8 @@ function athCard(g, e) {
     ${meetHtml}
     ${eventsCard(e)}
     ${bodyCard(e)}
+    ${injured ? '' : C.themify(c, TR.decisionCard(c, wk))}
+    ${K.canRedshirt(c) ? `<p class="selline">A redshirt year: they train, race only open meets and keep the year of eligibility. <button class="btn small ghost" data-rs="1" style="min-height:30px;padding:2px 10px">Ask them to redshirt</button></p>` : c.redshirt ? '<p class="selline">Redshirting this season.</p>' : ''}
     ${pf ? `<p class="kc-form ${pf.tone}">Race-day form <b>${sgn(pf.f)}</b>, ${esc(pf.label.toLowerCase())}.${pf.fat > 1.05 ? ' Too tired.' : ''}</p>` : ''}
     ${raceWeek && !injured ? TR.warmupCard(c, (meetIsTrack(ev) ? T.venueCourse(ev.meet) : courseById(ev.meet.course))?.temp ?? 12) : ''}
     ${TR.planCard(c, wk, { raceWeek, champ: !!ev.meet?.champ, injured, collegeCoach: cp ? { why: `Follows ${prog.coach}'s plan at ${prog.name}: ${PHILOSOPHY[prog.phil].label}.` } : null }).replace("Coach's plan</button>", 'Auto plan</button>')}
@@ -319,6 +323,8 @@ export function office(app, g, flash) {
         ${e ? recruitPanel(e) : ''}
         ${e && C.stage(e.c) === 'season' ? TR.workoutPanel(e.c) : ''}
         ${e ? recordsPanel(e) : ''}
+        ${e ? C.themify(e.c, rivalsPanel(e.c).replace('<button class="btn small" data-act="h2h">Head to head</button>', '')) : ''}
+        ${e ? honoursPanel(e.c) : ''}
         ${g.alumni.length ? `<div class="panel"><h3>Former runners</h3><ul class="sched">${g.alumni.slice(-6).reverse().map((x) => `<li><span class="wk">${x.years}y</span><span class="t">${esc(x.name)}<small>${esc(x.why)}${x.best ? `, best: ${esc(x.best)}` : ''}</small></span><span class="rs"></span></li>`).join('')}</ul></div>` : ''}
         <div class="btn-row"><button class="btn small ghost" data-act="quit">Stop coaching</button></div>
       </div>
@@ -342,6 +348,7 @@ export function office(app, g, flash) {
     if (ctx && TR.onClick(app, ctx, b, () => office(app, g), { save: () => save(g) })) return;
     if (b.dataset.niggle && c) { K.setNiggleMode(c, b.dataset.niggle); if (b.dataset.niggle !== 'train') e.trust = clamp(e.trust + 1, 0, 100); return rer(); }
     if (b.dataset.rehab && c) { K.setRehab(c, b.dataset.rehab); return rer(); }
+    if (b.dataset.rs && e) { const r = C.askRedshirt(g, e.id); save(g); return office(app, g, r ? { title: 'Redshirt', lines: [{ t: r.t, k: r.ok ? 'good' : 'bad' }] } : null); }
     if (b.dataset.skip != null && e) { const i = +b.dataset.skip; C.setSkip(g, e.id, i, !C.isSkipped(c, c.sched[i])); return rer(); }
     if (b.dataset.ev && c) {
       const ev0 = +b.dataset.ev, cur = [...T.seasonEvents(c)], i = cur.indexOf(ev0);
@@ -371,6 +378,7 @@ export function office(app, g, flash) {
 function raceDay(app, g, job) {
   const e = C.jobAthlete(g, job), c = e.c;
   const race = C.buildJob(g, job);
+  if (race.relay) return relayDay(app, g, job, race);
   const pv = C.fieldPreview(race);
   const meet = K.current(c).meet;
   let plan = { k: e.lastPlan && e.lastPlan !== 'follow' ? e.lastPlan : c.ath.tactic === 'front' ? 'front' : c.ath.tactic === 'kick' ? 'kick' : c.ath.tactic === 'even' ? 'even' : 'pack', who: null };
@@ -422,6 +430,28 @@ function raceDay(app, g, job) {
   };
 }
 
+// A relay: the school's coach picked the four and the order; the athlete runs their leg.
+function relayDay(app, g, job, race) {
+  const e = C.jobAthlete(g, job), c = e.c, meet = K.current(c).meet;
+  const pick = T.meetInProgress(c, meet)?.relay;
+  const after = () => afterRace(app, g, race);
+  app.page(`
+    <div class="band"><div class="band-in"><div class="crumbs"><span class="tag">Race day</span></div><h2>${esc(meet.name)}</h2>
+      ${factsRow([['Runner', `${fullName(c.ath)}, ${c.team.name}`], ['Race', CR.relayName(job.ev)], ['Teams', race.runners.length]])}</div></div>
+    <div class="page"><div class="page-in" style="display:grid;gap:20px;max-width:900px">
+      <div class="panel"><h3>The relay</h3><p style="margin:0">${esc(shortName(c.ath))} runs ${esc(C.themify(c, CR.relayLine(pick)) || 'a leg')} for ${esc(c.team.name)}. The school's coach picked the four and the order, so there is no race plan to give.</p></div>
+      <div class="btn-row"><button class="btn go" data-go="watch" style="font-size:20px">Watch the relay</button><button class="btn" data-go="sim">Simulate it</button></div>
+    </div></div>`, 'coach-raceday');
+  const page = $('#scr-page');
+  page.oninput = page.onchange = null;
+  page.onclick = (ev) => {
+    const b = ev.target.closest('[data-go]'); if (!b) return;
+    if (b.dataset.go === 'watch') return runRace(app, { race, onDone: after, continueLabel: 'Continue', onQuit: () => { race.simulateToEnd(0.25); after(); } });
+    race.simulateToEnd(0.25);
+    showResults(app, race, { onContinue: after, continueLabel: 'Continue' });
+  };
+}
+
 function afterRace(app, g, race) {
   if (race.coachJob.done) return route(app, g);
   C.finishJob(g, race);
@@ -470,13 +500,18 @@ function yearEnd(app, g) {
   const card = (d) => {
     const e = C.byId(g, d.id);
     if (!e && !d.done) return '';
-    if (d.done) return `<div class="panel"><h3>${d.kind === 'college' ? 'Signing day' : 'After college'}</h3><div class="log">${(d.lines || []).map(lineHtml).join('')}</div></div>`;
+    if (d.done) return `<div class="panel"><h3>${d.kind === 'college' ? 'Signing day' : d.kind === 'portal' ? 'Transfer portal' : 'After college'}</h3><div class="log">${(d.lines || []).map(lineHtml).join('')}</div></div>`;
     const c = e.c, nm = fullName(c.ath);
     if (d.kind === 'college') {
       const opts = C.collegeOptions(g, d.id), own = C.ownPick(g, d.id);
       return `<div class="panel"><h3>Signing day: ${esc(nm)}</h3><p>Leaning to <b>${esc(programById(own.progId).name)}</b>.</p>
         <div class="kc-offers">${[...opts.slice(0, 8), ...(opts.slice(0, 8).some((o) => o.progId === own.progId) ? [] : [own])].map((o) => { const p = programById(o.progId); return `<button class="plan" data-id="${esc(d.id)}" data-college="${esc(o.progId)}"><b>${esc(p.name)}${o.progId === own.progId ? ', their pick' : ''}</b><span>${esc(o.walkOn ? 'Walk-on tryout' : scholLabel(o.schol))}, ${esc(PHILOSOPHY[p.phil].label)}, strength ${Math.round(o.prestige)}</span></button>`; }).join('')}</div>
         </div>`;
+    }
+    if (d.kind === 'portal') {
+      const opts = C.portalOptions(g, d.id), own = C.ownPortalPick(g, d.id);
+      return `<div class="panel"><h3>Transfer portal: ${esc(nm)}</h3><p>${esc(shortName(c.ath))} is thinking of leaving ${esc(c.team.name)}.${opts.length ? '' : ' No other school has made an offer yet.'} Leaning to ${own === 'stay' ? 'staying' : `<b>${esc(programById(own).name)}</b>`}.</p>
+        <div class="kc-offers"><button class="plan" data-id="${esc(d.id)}" data-portal="stay"><b>Stay at ${esc(c.team.name)}${own === 'stay' ? ', their pick' : ''}</b><span>${esc(scholLabel(c.portal?.back || c.schol))}</span></button>${opts.map((o) => { const p = programById(o.pid); return `<button class="plan" data-id="${esc(d.id)}" data-portal="${esc(o.pid)}"><b>${esc(p.name)}${o.pid === own ? ', their pick' : ''}</b><span>${esc(scholLabel(o.schol))}, ${esc(PHILOSOPHY[p.phil].label)}, strength ${Math.round(o.prestige)}</span></button>`; }).join('')}</div></div>`;
     }
     const o = K.proOffer(c);
     return `<div class="panel"><h3>After college: ${esc(nm)}</h3><p>${o.sponsored ? 'A pro contract offer.' : 'No contract offer.'}</p>
@@ -503,6 +538,7 @@ function yearEnd(app, g) {
     const b = ev.target.closest('button'); if (!b) return;
     if (b.dataset.college) { C.decideCollege(g, b.dataset.id, b.dataset.college); save(g); return yearEnd(app, g); }
     if (b.dataset.pro) { C.decidePro(g, b.dataset.id, b.dataset.pro); save(g); return yearEnd(app, g); }
+    if (b.dataset.portal) { C.decidePortal(g, b.dataset.id, b.dataset.portal); save(g); return yearEnd(app, g); }
     if (b.dataset.x === 'next' && C.startYear(g)) {
       save(g);
       if (!g.squad.length || g.prospects.length) return prospects(app, g, { first: !g.squad.length });
