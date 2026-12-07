@@ -356,8 +356,9 @@ export class ChaseScenery {
       }
       if (any) {
         const fadeK = clamp(1 - near / 150, 0, 1);
-        ctx.fillStyle = fog(shade(col, this.stripeK * (this.real ? 1 : 1.3) * (0.35 + 0.65 * fadeK) * Math.min(1, fadeK * 4)), d);
+        ctx.fillStyle = ctx.strokeStyle = fog(shade(col, this.stripeK * (this.real ? 1 : 1.3) * (0.35 + 0.65 * fadeK) * Math.min(1, fadeK * 4)), d);
         ctx.fill();
+        ctx.lineWidth = 1 / (ctx.getTransform().a || 1); ctx.stroke(); // no seam where it meets the next strip's piece
       }
     }
     // patches: yellow-green, deep green, damp and thin bare ground, seeded per metre; one

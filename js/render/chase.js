@@ -432,7 +432,9 @@ export class ChaseView {
   scr(c) { return [this.cx + (c[0] * this.F) / c[2], this.cyS - (c[1] * this.F) / c[2]]; }
   proj(x, y, z) { const c = this.cs3(x, y, z); return c[2] < NEAR ? null : { x: this.cx + (c[0] * this.F) / c[2], y: this.cyS - (c[1] * this.F) / c[2], d: c[2], k: this.F / c[2] }; }
   // fill a world-space polygon, clipped against the near plane
-  poly(ctx, pts, col) {
+  // seam: also outline it in its own colour by a pixel, so the ground strips meet without a
+  // hairline of what's under them showing at the join
+  poly(ctx, pts, col, seam = false) {
     const cps = pts.map((p) => this.cs3(p[0], p[1], p[2]));
     const out = [];
     for (let i = 0; i < cps.length; i++) {
@@ -445,6 +447,7 @@ export class ChaseView {
     ctx.fillStyle = col; ctx.beginPath();
     for (let i = 0; i < out.length; i++) { const [x, y] = this.scr(out[i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
     ctx.closePath(); ctx.fill();
+    if (seam) { ctx.strokeStyle = col; ctx.lineWidth = 1 / (ctx.getTransform().a || 1); ctx.lineJoin = 'miter'; ctx.stroke(); }
     return true;
   }
 
@@ -562,7 +565,7 @@ export class ChaseView {
       if (inF(roofs, a.s, -6)) col = '#3d4b52';
       col = shade(col, clamp(a.g * 1.6, -0.12, 0.12));
       if (trk) col = th.grass;
-      this.poly(ctx, [edge(a, -a.hw - vw, -dA), edge(b, -b.hw - vw, -dB), edge(b, b.hw + vw, -dB), edge(a, a.hw + vw, -dA)], fog(col, d));
+      this.poly(ctx, [edge(a, -a.hw - vw, -dA), edge(b, -b.hw - vw, -dB), edge(b, b.hw + vw, -dB), edge(a, a.hw + vw, -dA)], fog(col, d), true);
       if (this.scn) this.scn.verge(ctx, a, b, d, col, fog, edge, { woods, vw, dA, dB, special: !!(dA || dB) || inF(roofs, a.s, -6) });
       if (dA || dB) {
         // the road below: lane lines running out to either side, then the bridge deck's
@@ -600,7 +603,7 @@ export class ChaseView {
         if (this.scn) col = this.scn.courseColor(a, col);
         else if (a.terr !== 'track' && Math.floor(a.s / 4) % 2) col = shade(col, -0.035);
         col = shade(col, clamp(a.g * 1.6, -0.12, 0.12));
-        this.poly(ctx, [edge(a, -a.hw, 0.02), edge(b, -b.hw, 0.02), edge(b, b.hw, 0.02), edge(a, a.hw, 0.02)], fog(col, d));
+        this.poly(ctx, [edge(a, -a.hw, 0.02), edge(b, -b.hw, 0.02), edge(b, b.hw, 0.02), edge(a, a.hw, 0.02)], fog(col, d), true);
         if (this.scn) this.scn.course(ctx, a, b, d, col, fog, edge);
         // trampled line through the grass, wetter where the course is muddy
         else if (a.terr === 'grass' && a.hw < 9 && a.mud > 0.15) {
