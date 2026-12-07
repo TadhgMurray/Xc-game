@@ -92,16 +92,16 @@ export function forecastLines(fc, course) {
   const w = fc.wind.speed < 1.5 ? 'barely any wind' : `wind ${Math.round(fc.wind.speed)} m/s from the ${windFrom(fc.wind.to)}`;
   out.push(`${fc.temp}°C, ${sky}, ${w}.`);
   const soft = course && course.s.some((x) => ['mud', 'woods', 'dirt'].includes(x[3]));
-  out.push(fc.ground > 0.18 ? 'Soft, heavy ground.' : fc.ground > 0.06 ? 'Ground a little soft.' : fc.ground < -0.12 ? 'Firm, fast ground.' : 'Usual ground.');
+  out.push(fc.ground > 0.18 ? 'It\'s soft and heavy underfoot.' : fc.ground > 0.06 ? 'It\'s a little soft underfoot.' : fc.ground < -0.12 ? 'It\'s firm and fast underfoot.' : 'Underfoot it\'s about as usual.');
   const half = fc.window[0] < 0.3 ? 'early' : 'late';
-  const fz = fc.pFrozen >= 0.3 ? ' Maybe snow.' : '';
+  const fz = fc.pFrozen >= 0.3 ? ' It could fall as snow.' : '';
   if (fc.rain0 > 0) {
     out.push(`${pct(fc.pHeavier)} chance it gets heavier, ${pct(fc.pEase)} it clears.${fz}`);
   } else if (fc.pRain >= 0.05) {
-    const how = fc.peak > 0.55 ? ', maybe heavy' : fc.peak > 0.3 ? '' : ', light';
-    out.push(`${pct(fc.pRain)} chance of rain ${half}${how}.${fz}`);
-  } else out.push('No rain due.');
-  out.push(fc.pWind >= 0.2 ? `${pct(fc.pWind)} chance the wind ${fc.windKind === 'up' ? 'picks up' : 'swings'}.` : 'Steady wind.');
+    const how = fc.peak > 0.55 ? ', maybe heavy' : '';
+    out.push(`${pct(fc.pRain)} chance of ${fc.peak > 0.3 ? '' : 'light '}rain ${half}${how}.${fz}`);
+  } else out.push('No rain is forecast.');
+  out.push(fc.pWind >= 0.2 ? `${pct(fc.pWind)} chance the wind ${fc.windKind === 'up' ? 'picks up' : 'swings round'}.` : 'The wind should stay steady.');
   return out;
 }
 const pct = (p) => `${Math.round(p * 100)}%`;
@@ -219,11 +219,11 @@ export class LiveWeather {
       for (const x of soft) { const i = Math.min(tr.D, (x.start + x.end) >> 1), v = (tr.mudness[i] - (tr.mud0?.[i] ?? tr.mudness[i])) * 3 - (tr.elev[i] - tr.minE) / Math.max(1, tr.maxE - tr.minE) + tr.soak[i]; if (v > best) { best = v; spot = x; } }
     }
     const low = spot && tr.elev[Math.min(tr.D, (spot.start + spot.end) >> 1)] < tr.minE + (tr.maxE - tr.minE) * 0.35 && tr.maxE - tr.minE > 8;
-    const where = spot ? `${low ? 'the bottom of ' : ''}${spot.name}` : null;
+    const where = spot ? `${low ? 'the bottom of ' : ''}${low ? spot.name.replace(/^The /, 'the ') : spot.name}` : null;
     const cap = (s) => s[0].toUpperCase() + s.slice(1);
     switch (e.say) {
-      case 'starts': return K === 'snow' ? `Snow starting${this.temp <= 1 ? ', and settling' : ''}.` : K === 'sleet' ? 'Sleet now.' : `${cap(K)} now.`;
-      case 'heavier': return K === 'snow' ? 'Heavier snow, lying on the grass.' : K === 'sleet' ? 'Heavier sleet.' : `The rain's getting heavier.${where ? ` ${cap(where)} is churning up.` : ''}`;
+      case 'starts': return K === 'snow' ? `It's starting to snow${this.temp <= 1 ? ', and it\'s settling' : ''}.` : K === 'sleet' ? 'It\'s sleeting now.' : `It's started to ${K}.`;
+      case 'heavier': return K === 'snow' ? 'The snow\'s heavier now and lying on the grass.' : K === 'sleet' ? 'The sleet\'s getting heavier.' : `The rain's getting heavier.${where ? ` ${cap(where)} is churning up.` : ''}`;
       case 'easing': return `The ${K} is easing off.`;
       case 'stops': return `The ${K} has stopped.`;
       case 'windup': return `The wind's up to ${Math.round(e.wind.speed)} m/s.${this.exposed(e.wind)}`;

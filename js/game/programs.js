@@ -15,15 +15,15 @@ import { ensureTrainingState, MILES } from './training.js';
 // `miles` shifts the coach's prescribed mileage, `risk` scales injury risk.
 export const PHILOSOPHY = {
   mileage: { label: 'High mileage', sub: 'Big miles', miles: 12, focus: 'base', bias: { end: 1.22, con: 1.15, spd: 0.85, kck: 0.85 }, risk: 1.12,
-    detail: 'Endurance comes fast, speed slowly. A few more injuries.' },
+    detail: 'Endurance comes fast and speed slowly, and there are a few more injuries.' },
   speed: { label: 'Speed first', sub: 'Less volume, more kick', miles: -10, focus: 'intervals', bias: { spd: 1.25, kck: 1.3, end: 0.9 }, risk: 0.92,
     detail: 'Speed and kick come fastest.' },
   strength: { label: 'Strength & hills', sub: 'Hills and trails', miles: 2, focus: 'hills', bias: { hil: 1.3, mud: 1.25, end: 1.02, spd: 0.95 }, risk: 1.0,
     detail: 'Hills and mud come fastest.' },
   balanced: { label: 'Balanced', sub: 'A bit of everything', miles: 0, focus: 'threshold', bias: { end: 1.06, spd: 1.06, hil: 1.06, kck: 1.06, iq: 1.1, mud: 1.06, con: 1.06 }, risk: 0.96,
-    detail: 'Steady gains everywhere.' },
+    detail: 'Steady gains in everything.' },
   development: { label: 'Patient developer', sub: 'Slow and safe', miles: -4, focus: 'threshold', bias: { end: 1.08, con: 1.1, iq: 1.08 }, risk: 0.8,
-    detail: 'Fewest injuries anywhere.' },
+    detail: 'Fewer injuries than anywhere else.' },
 };
 
 export const CULTURE = {

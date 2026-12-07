@@ -100,7 +100,7 @@ export function recordsPage(app) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.nav === 'home') return app.home();
     if (b.hasAttribute('data-clear')) {
-      if (confirm('Clear all records? Careers are kept.')) { R.clearBook(); render(); }
+      if (confirm('Clear all records? Your careers won\'t be touched.')) { R.clearBook(); render(); }
       return;
     }
     const grp = b.closest('[data-k]');

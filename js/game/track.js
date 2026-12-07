@@ -119,13 +119,13 @@ export function eventOutlook(c, ath = c.ath, indoor = I.isIndoor(c)) {
 // What a pick means over the season, in a line (or '')
 export function eventNote(c, ev, indoor = I.isIndoor(c)) {
   if (indoor) return I.meetEventsLine(c, ev);
-  const nats = c.tier === 'hs' && (ev === 5000 || ev === SC2000) ? ' Nationals only. The 3200 till then.' : '';
+  const nats = c.tier === 'hs' && (ev === 5000 || ev === SC2000) ? ' Only run at nationals, so you race the 3200 until then.' : '';
   if (isSteeple(ev)) return `Hurdling ${Math.round(hurdling(c.ath))}/99.${nats}`;
   if (nats) return nats.trim();
   if (c.tier === 'hs' && ev === 1600) return 'The mile at nationals.';
   if (c.tier === 'hs' && ev === 3200) return 'The two mile at nationals.';
-  if (c.tier === 'pro' && ev === 1500 && c.sex === 'M') return 'Bowerman Mile, Dream Mile.';
-  if (c.tier === 'pro' && ev === 3000) return 'NYC and Monaco only.';
+  if (c.tier === 'pro' && ev === 1500 && c.sex === 'M') return 'Run as a mile at the Bowerman Mile and the Dream Mile.';
+  if (c.tier === 'pro' && ev === 3000) return 'Only held in New York and Monaco.';
   return '';
 }
 export function suggestEvents(c, ath = c.ath, indoor = I.isIndoor(c)) {
@@ -536,8 +536,8 @@ export function finishTrackMeet(c, meet) {
   }
   if (c.tier === 'college' && !['tregional', 'tncaa', 'incaa'].includes(meet.key)) {
     out.lines.push(...updateList(c));
-    if (meet.key === 'tconf' && !c.qual.tlist) out.lines.push('No season best under the First Round standard. Season over.');
-    if (meet.key === 'iconf' && !c.qual.ilist) out.lines.push('No season best under the NCAA Indoor standard. Season over.');
+    if (meet.key === 'tconf' && !c.qual.tlist) out.lines.push('You didn\'t get under the First Round standard, so your season is over.');
+    if (meet.key === 'iconf' && !c.qual.ilist) out.lines.push('You didn\'t get under the NCAA Indoor standard, so your season is over.');
   }
   // the meet's line on the schedule (and what college coaches read)
   const raced = cur.events.filter((ev) => !CR.isRelayKey(ev)).map((ev) => ({ ev, ...cur.done[ev] })).filter((x) => x.place);

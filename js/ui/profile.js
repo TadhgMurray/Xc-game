@@ -133,7 +133,7 @@ async function onAccount(app, b, p) {
       const r = await syncProfile(p.id);
       profilePage(app, { note: r.ok ? 'Synced.' : r.why });
     } else if (a === 'out') { await signOut(); profilePage(app); }
-  } catch (e) { b.disabled = false; err(e.status === 429 ? 'Too many tries. Wait a minute.' : e.message || 'That didn\'t work.'); }
+  } catch (e) { b.disabled = false; err(e.status === 429 ? 'Too many tries. Wait a minute and try again.' : e.message || 'That didn\'t work.'); }
   return true;
 }
 

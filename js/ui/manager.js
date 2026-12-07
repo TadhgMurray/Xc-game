@@ -39,7 +39,7 @@ function setup(app) {
       <div class="band"><div class="band-in">
         <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button></div>
         <h2>Take over a programme</h2>
-        <p class="lead">Seven run, five score.</p>
+        <p class="lead">Seven run at each meet and the first five score.</p>
       </div></div>
       <div class="page"><div class="page-in"><div class="grid2" style="align-items:start">
         <div style="display:grid;gap:20px">
@@ -114,7 +114,7 @@ function hub(app, d, flash) {
     if (t.dataset.load) { D.byId(d, t.dataset.load).load = t.value; D.saveDynasty(d); }
     if (t.dataset.in) {
       const id = t.dataset.in;
-      if (t.checked) { if (d.lineup.length >= 7) { t.checked = false; return app.toast('Seven max.'); } if (D.byId(d, id).injury) { t.checked = false; return app.toast('Injured runners can\'t race.'); } d.lineup.push(id); }
+      if (t.checked) { if (d.lineup.length >= 7) { t.checked = false; return app.toast('Only seven can race.'); } if (D.byId(d, id).injury) { t.checked = false; return app.toast('Injured runners can\'t race.'); } d.lineup.push(id); }
       else d.lineup = d.lineup.filter((x) => x !== id);
       if (!d.lineup.includes(d.packLeader)) d.packLeader = d.lineup[0] || null;
       D.saveDynasty(d); hub(app, d);
@@ -141,9 +141,9 @@ function hub(app, d, flash) {
     if (act === 'watch' || act === 'sim') {
       if (d.lineup.filter((id) => !D.byId(d, id)?.injury).length < 5) {
         const fit = d.roster.filter((x) => !x.injury).length;
-        if (fit >= 5) return app.toast('Fewer than five healthy in your seven.');
+        if (fit >= 5) return app.toast('You need five healthy runners in your seven.');
         // not enough healthy runners on the whole roster: race who you have, or sit the meet out
-        const m = app.modal(`<h3>Only ${fit} healthy runner${fit === 1 ? '' : 's'}</h3><p>Five needed to score.</p>
+        const m = app.modal(`<h3>Only ${fit} healthy runner${fit === 1 ? '' : 's'}</h3><p>A team needs five finishers to score.</p>
           <div class="btn-row">${fit ? '<button class="btn go" data-x="race">Race them anyway</button>' : ''}<button class="btn ${fit ? '' : 'go'}" data-x="skip">Skip the meet</button></div>`);
         m.onclick = (e2) => {
           const x = e2.target.closest('[data-x]')?.dataset.x; if (!x) return;
@@ -202,7 +202,7 @@ function weekLines(rep, d) {
   if (rep.risers.length) L.push({ t: `Improving: ${rep.risers.slice(0, 6).map(shortName).join(', ')}${rep.risers.length > 6 ? ` and ${rep.risers.length - 6} more` : ''}.`, k: 'good' });
   for (const a of rep.injuries) L.push({ t: `${fullName(a)} is hurt, out ${a.injury} week${a.injury > 1 ? 's' : ''}.`, k: 'bad' });
   for (const a of rep.returns) L.push({ t: `${fullName(a)} is back.`, k: 'good' });
-  if (!L.length) L.push({ t: 'Quiet week.' });
+  if (!L.length) L.push({ t: 'Nothing much happened this week.' });
   return L;
 }
 
@@ -281,7 +281,7 @@ function rosterTab(d) {
     <td><select data-load="${a.id}" aria-label="Training load">${Object.entries(D.LOADS).map(([k, t]) => `<option value="${k}" ${(a.load || 'normal') === k ? 'selected' : ''}>${t.label}</option>`).join('')}</select></td>
     <td>${a.injury ? `<span class="tag red">Out ${a.injury} wk</span>` : a.sore ? `<span class="tag red">Sore ${esc(a.sore)}</span>` : a.fatigue > 0.9 ? '<span class="tag">Tired</span>' : '<span class="tag green">Fit</span>'}</td></tr>`; }).join('')}
   </tbody></table></div>
-  <p class="muted" style="font-size:14px">Pot is their ceiling. PL is pack leader.</p>`;
+  <p class="muted" style="font-size:14px">Pot is how good they could get, and PL is the pack leader.</p>`;
 }
 
 function athleteCard(app, d, id) {
@@ -297,7 +297,7 @@ function athleteCard(app, d, id) {
     <p style="margin:0 0 4px"><b>${esc(CO.PERS[a.pers].label)}</b>: ${esc(CO.PERS[a.pers].sub)} Buy-in ${buyBar(a)} ${Math.round(a.buy * 100)}%, in ${CO.shapeText(a)} shape for 5K${a.walk ? ', walk-on' : ''}.</p>
     ${best.length ? `<p class="muted" style="font-size:14px;margin:0">${best.join(', ')}</p>` : ''}
     <div class="btn-row" style="margin-top:14px"><button class="btn ${d.project === a.id ? 'dark' : ''}" data-x="project">${d.project === a.id ? 'Your project ✓' : 'Make them your project'}</button><button class="btn" data-x="close">Close</button></div>
-    <p class="muted" style="font-size:13px;margin:8px 0 0">One at a time. They train 30% better.</p>`);
+    <p class="muted" style="font-size:13px;margin:8px 0 0">You can have one project at a time, and they get 30% more from training.</p>`);
   animateRunner($('#ac'), () => a, () => d.team, d.team.colors[0]);
   m.onclick = (e) => {
     const x = e.target.closest('[data-x]')?.dataset.x;

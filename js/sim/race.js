@@ -11,6 +11,9 @@ import { ovalOf, turnCost, altitudeCS, altitudeReserve } from '../data/oval.js';
 import { LiveWeather, makeForecast } from './weather.js';
 import { eventPlan, setupEvent, steepleStep, laneGrid, laneStep, pace800, isShortEv, eventPhysiology, introLine, steepleCommentary, realAt } from './trackEvents.js';
 
+// a place name in the middle of a sentence: "onto the Bridge", not "onto The Bridge"
+const midName = (n) => n.replace(/^The /, 'the ');
+
 export function gradeFactor(g, upK, downK) {
   if (g >= 0) return 1 + g * upK;
   const ge = g < -0.08 ? -0.08 - (g + 0.08) * 0.6 : g;
@@ -604,7 +607,7 @@ export class Race {
         r.w = 0;
         if (!r.bonk && this.legEnd(r) - r.s > 150) {
           r.bonk = true; r.csPen = Math.min(0.1, (r.csPen || 0) + 0.02); r.bonks = (r.bonks || 0) + 1;
-          if (r.isPlayer) this.log(r.bonks > 1 ? `You've blown up again.` : `You've blown up. Ease off.`, 'player', r);
+          if (r.isPlayer) this.log(r.bonks > 1 ? `You've blown up again.` : `You've blown up and need to ease off.`, 'player', r);
         }
       } else if (r.bonk && r.w > r.ph.dprime * 0.35) r.bonk = false;
       r.draft = draft;
@@ -828,15 +831,24 @@ export class Race {
     else if (sec.terrain === 'woods') bits.push('in the trees');
     else if (sec.terrain === 'paved') bits.push('on the road');
     if (wMin <= 4.5 && wPrev > wMin + 3) bits.push('single file');
-    if (obst.includes('hay')) bits.push('hay bales');
+    if (obst.includes('hay') && !/hay/i.test(name)) bits.push('hay bales');
     if (obst.includes('water')) bits.push('a water crossing');
-    if (obst.includes('roof')) bits.push('the museum roof');
-    if (obst.includes('mill')) bits.push('the mill');
+    if (obst.includes('roof') && !/roof/i.test(name)) bits.push('the museum roof');
+    if (obst.includes('mill') && !/mill/i.test(name)) bits.push('the mill');
     if (!bits.length) return null;
     const said = bits.slice(0, 2).join(', ');
-    const who = L ? shortName(L.ath) : 'The leaders', v = Math.round(sec.start / 50) % 3;
-    const bare = /^(into|down|up|across|over|through|along|around|to|onto|back)\b/i.test(name); // names that already say where
-    return v === 0 && !bare ? `${who} onto ${name}, ${said}.` : v === 1 && !bare ? `Into ${name}. ${said[0].toUpperCase() + said.slice(1)}.` : `${name}, ${said}. ${who} in front.`;
+    // one shape after another, so a lap of the course doesn't read as the same sentence four times
+    const v = (this._secN = (this._secN || 0) + 1) % 4;
+    const bare = /^(into|down|up|across|over|through|along|around|to|onto|back|under|off|past|round)\b/i.test(name); // names that already say where
+    const verb = /^(into|down|up|across|over|through|along|around|onto|under|off|past|round) /i.test(name); // "Down the Heath": reads after "leads them"
+    const mid = midName(name), into = /hill|top|road|bridge|straight|ridge|knowe|bank|roof|climb/i.test(name) ? 'Onto' : 'Into';
+    const the = /^The /.test(name); // "Into the Wilderness", but "Switchbacks now", not "Into Switchbacks"
+    if (!L) return bare ? `${name} now, ${said}.` : `${into} ${mid}, ${said}.`;
+    const who = shortName(L.ath);
+    if (verb) return [`${name}, ${said}. ${who} in front.`, `${who} leads them ${name[0].toLowerCase() + name.slice(1)}, ${said}.`, `${name} now, ${said}, and ${who} leads.`, `${who} takes them ${name[0].toLowerCase() + name.slice(1)}. ${said[0].toUpperCase() + said.slice(1)}.`][v];
+    if (bare) return [`${name}, ${said}. ${who} in front.`, `${name} now, ${said}.`, `${name}, ${said}, and ${who} leads.`, `${name} next, ${said}, with ${who} in front.`][v];
+    if (!the) return [`${who} onto ${name}, ${said}.`, `${name} now, ${said}.`, `${who} leads on ${name}, ${said}.`, `${name} next, ${said}, with ${who} in front.`][v];
+    return [`${who} onto ${mid}, ${said}.`, `${into} ${mid} now, ${said}.`, `${who} leads them ${into.toLowerCase()} ${mid}, ${said}.`, `${name} next, ${said}, with ${who} in front.`][v];
   }
 
   // --- broadcast commentary ---------------------------------------------
@@ -853,7 +865,9 @@ export class Race {
       const margin = this.order[1] ? (L.s - this.order[1].s) / Math.max(1, L.v) : 9;
       if (L.ath.id !== this._saidLead && this.t - this._leadT > 8 && margin > 1 && this.t - (this._saidT || -99) > 30) {
         const where = this.track.sectionAt(L.s).name;
-        this.log(margin >= 2 ? `${shortName(L.ath)} takes the lead on ${where}. ${Math.round(margin)} s up.` : `${shortName(L.ath)} takes it up on ${where}.`, 'lead', L);
+        const nL = (this._leadN = (this._leadN || 0) + 1), on = midName(where);
+        this.log(margin >= 2 ? (nL % 2 ? `${shortName(L.ath)} takes the lead on ${on}. ${Math.round(margin)} s up.` : `${shortName(L.ath)} goes to the front on ${on} and opens ${Math.round(margin)} s.`)
+          : nL % 2 ? `${shortName(L.ath)} takes it up on ${on}.` : `A change at the front on ${on}: ${shortName(L.ath)} leads.`, 'lead', L);
         this.events[this.events.length - 1].where = where; // for the race report
         this._saidLead = L.ath.id; this._saidT = this.t;
       }
@@ -867,7 +881,9 @@ export class Race {
       const i0 = this.track.idx(L.s + 5), tr = this.track;
       if (tr.mud0 && tr.mudness[i0] - tr.mud0[i0] > 0.1 && (this._cutUp ||= new Set()).size < 2 && !this._cutUp.has(sec.name)) {
         this._cutUp.add(sec.name);
-        this.log(`${sec.name} is churned up now${tr.mudness[i0] > 0.5 ? ', ankle-deep' : ''}.`, 'section');
+        const verbName = /^(into|down|up|across|over|through|along|around|onto|under|off|past|round) /i.test(sec.name);
+        const deep = tr.mudness[i0] > 0.5;
+        this.log(this._cutUp.size === 1 ? `${sec.name} is churned up now${deep ? ', ankle-deep' : ''}.` : verbName ? `${sec.name} is cutting up badly${deep ? ', ankle-deep in places' : ''}.` : `The field has cut up ${midName(sec.name)}${deep ? ' and it\'s ankle-deep in places' : ''}.`, 'section');
       }
     }
     const trk = this.course.track;
@@ -891,7 +907,7 @@ export class Race {
         const v = Math.max(1, L.v), sec = this.order[1], lead = sec ? (L.s - sec.s) / v : 0;
         const pack = this.order.filter((r) => !r.done && (L.s - r.s) / v < 2).length;
         const how = lead >= 2 ? `leads by ${Math.round(lead)} s` : pack >= 4 ? `leads a pack of ${pack}` : pack === 3 ? `leads, three together` : sec ? `leads, ${shortName(sec.ath)} on ${L.ath.sex === 'F' ? 'her' : 'his'} shoulder` : 'runs alone';
-        const how2 = lead >= 2 ? `${Math.round(lead)} s clear` : pack >= 4 ? `A pack of ${pack}` : pack === 3 ? 'Three in it' : sec ? `${shortName(sec.ath)} right there` : 'Alone';
+        const how2 = lead >= 2 ? `${Math.round(lead)} s clear` : pack >= 4 ? `${pack} still together at the front` : pack === 3 ? 'Three in it' : sec ? `${shortName(sec.ath)} right there` : 'Nobody with them';
         const bell = trk && k === nLaps - 1;
         if (bell) this.bellRung = true;
         this.log(trk ? `${bell ? 'Bell' : lab}, ${fmtTime(st, 0)}. ${shortName(L.ath)} ${how}, ${(st - prev).toFixed(1)} for ${lapWord}.` : k % 2 ? `${lab}, ${fmtTime(st, 0)}. ${shortName(L.ath)} ${how}.` : `${shortName(L.ath)} through ${lab} in ${fmtTime(st, 0)}${k > 1 ? `, ${fmtTime(st - prev, 0)} for the last km` : ''}. ${how2}.`, 'split', L);
@@ -926,12 +942,16 @@ export class Race {
       if (!P.done && this.t - (P.moveSaid ?? -99) > 30) {
         P.moveSaid = this.t;
         if (m.yes.length) this.log(`${m.yes.slice(0, 2).map((x) => shortName(x.ath)).join(' and ')}${m.yes.length > 2 ? ` and ${m.yes.length - 2} more` : ''} ${m.yes.length > 1 ? 'go' : 'goes'} with you.`, 'player', P);
-        else if (m.no) this.log('Nobody goes. You have a gap.', 'player', P);
+        else if (m.no) this.log('Nobody goes with you, so you have a gap.', 'player', P);
       }
     }
     for (let i = 0; i < Math.min(8, this.order.length); i++) {
       const r = this.order[i];
-      if (r.bonk && !r.isPlayer && !r.bonkLogged && r.s > 600 && this.D - r.s > 800 && !r.done) { r.bonkLogged = true; this.log(`${shortName(r.ath)} is paying for the early pace.`, 'bonk', r); }
+      if (r.bonk && !r.isPlayer && !r.bonkLogged && r.s > 600 && this.D - r.s > 800 && !r.done) {
+        r.bonkLogged = true;
+        const nB = (this._bonkN = (this._bonkN ?? -1) + 1) % 3;
+        this.log(`${shortName(r.ath)} ${['is paying for the early pace', 'is going backwards now', 'has gone, dropping through the field'][nB]}.`, 'bonk', r);
+      }
     }
     if (this.steeple) steepleCommentary(this);
   }

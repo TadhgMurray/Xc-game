@@ -318,7 +318,7 @@ export function runRace(app, opts) {
   function startSequence() {
     // the start sheet: the race in a header strip, what to know on the left, how to run it on the right
     const brief = mode === 'player' && race.cfg.raceDay ? briefing(race) : mode === 'player' && race.watch && race.player ? watchBrief(race) : '';
-    const how = mode === 'player' ? `<div class="st-sec"><h4>Controls</h4>${mp?.keysHtml?.() || keysHelp()}</div>` : mode === 'manager' ? '<div class="st-sec"><h4>Your runners</h4><p style="margin:0 0 8px">Tap a name to follow. <b>Push</b> for 75 s, or <b>Settle</b>.</p></div>' : mode === 'coach' ? `<div class="st-sec"><h4>From the side</h4><p style="margin:0 0 8px">${esc(opts.coach?.intro || '')}</p></div>` : '';
+    const how = mode === 'player' ? `<div class="st-sec"><h4>Controls</h4>${mp?.keysHtml?.() || keysHelp()}</div>` : mode === 'manager' ? '<div class="st-sec"><h4>Your runners</h4><p style="margin:0 0 8px">Tap a name to follow them. You can tell a runner to <b>Push</b> for 75 s, or to <b>Settle</b>.</p></div>' : mode === 'coach' ? `<div class="st-sec"><h4>From the side</h4><p style="margin:0 0 8px">${esc(opts.coach?.intro || '')}</p></div>` : '';
     const intro = overlay(`<div class="card sheetc">
       <div class="st-head"><h3>${esc(race.course.name)}</h3>
         ${factsRow([['Where', race.course.place], ['Race', `${race.div.label}, ${distLabel(race)}`], ['Starters', race.runners.length], ['Weather', race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`]])}</div>
@@ -478,14 +478,14 @@ export function runRace(app, opts) {
     else if (rs?.teammate) st.push(`<span class="${rs.cls}">${esc(rs.text)}</span>`);
     else {
       state.contact = (state.contact || 0) * 0.85 + (P.contact || 0) * 0.15;
-      if (P.fall) st.push('<span class="warn">Down. Getting back up</span>');
-      else if (assist !== 'none' && state.contact > 0.12) st.push('<span class="warn">Tight. Find room</span>');
+      if (P.fall) st.push('<span class="warn">Down, getting back up</span>');
+      else if (assist !== 'none' && state.contact > 0.12) st.push('<span class="warn">Tight in here, find room</span>');
       const autoStart = !P.ctrl.touched && P.s < 150; // the automatic start sprint, until you take over
       if (autoStart && !startOver(P)) st.push('<span class="kick">Get out fast</span>');
       if (rs) st.push(`<span class="${rs.cls}">${esc(rs.text)}</span>`);
       if (assist === 'full' && race.kickFeasible(P) && race.legEnd(P) - P.s < 900 && !P.ctrl.surge) st.push('<span class="kick">Kick now</span>');
       if (assist !== 'none' && race.D - P.s < 30 && P.dipAt == null && race.runners.some((q) => q !== P && Math.abs(q.s - P.s) < 2.5))
-        st.push('<span class="kick">Close one. Tap Dip a stride out</span>');
+        st.push('<span class="kick">It\'s close: tap Dip a stride out</span>');
       if (autoStart) { /* the start sprint eases off by itself at 150 m: no reserve forecast yet */ }
       else if (assist !== 'none' && P.vEq > cs * 1.002) { const sec = P.w / (P.vEq - cs), m = Math.round(sec * P.v), left = race.legEnd(P) - P.s; st.push(m >= left ? `<span>Reserve lasts to the ${race.relay && P.relay?.k < race.relay.legs.length - 1 ? 'exchange' : 'finish'}</span>` : `<span class="${sec < 40 ? 'warn' : ''}">Reserve empty in ${m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m'} at this effort</span>`); }
       else if (lasting('refill', g < 0.98 && !P.bonk, 20)) st.push('<span>Reserve refilling</span>');
@@ -493,7 +493,7 @@ export function runRace(app, opts) {
       { const j = steepleCue(race, P, assist); if (j) st.unshift(`<span class="${j.cls}">${esc(j.text)}</span>`); } // steeplechase: the next barrier
       if (P.draft) st.push('<span>Drafting</span>');
       if (P.blocked) st.push('<span class="warn">Boxed in</span>');
-      if (P.bonk) st.push('<span class="warn">Blown up. Ease off</span>');
+      if (P.bonk) st.push('<span class="warn">Blown up, ease off</span>');
       // on a track every bend is the same, so the reminder stops after the first two laps
       if (assist !== 'none' && P.s > 200 && !(race.course.track && P.s > 2 * race.course.lap)) {
         const bend = race.track.bendAhead[race.track.idx(P.s)];
@@ -682,7 +682,7 @@ function briefing(race) {
   const w = race.wind.speed;
   const indoor = race.course.indoor ? indoorNote(race.course) : '';
   if (indoor) return briefHtml(race, indoor, rivals);
-  const windTxt = w < 1.5 ? 'Still.' : `${w.toFixed(0)} m/s${into.length ? `, headwind on ${into.map((x) => esc(x.name)).join(' and ')}` : ''}.`;
+  const windTxt = w < 1.5 ? 'Hardly any.' : `${w.toFixed(0)} m/s${into.length ? `, into your face on ${into.map((x) => esc(x.name.replace(/^The /, 'the '))).join(' and ')}` : ''}.`;
   return briefHtml(race, windTxt, rivals);
 }
 const rivalRow = (r) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short || '')}</td><td>${best(r.ath.a)}, ${style[r.tactic] || 'own race'}</td></tr>`;
@@ -707,7 +707,7 @@ function courseNote(race) {
 function indoorNote(c) {
   const g = c.oval, laps = c.lap;
   const t = [`${laps} m, ${g.lanes || 6} lanes, ${g.bank ? `banked ${g.bank}°` : 'flat'}.`];
-  t.push('Pass on the straights.');
+  t.push('Most passing happens on the straights.');
   if ((c.alt || 0) > 1000) t.push(`Altitude ${c.alt.toLocaleString('en-US')} m.`);
   return t.join(' ');
 }

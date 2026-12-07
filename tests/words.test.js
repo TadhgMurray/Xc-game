@@ -52,6 +52,38 @@ test('words: no stock phrases, exclamation marks or em-dashes in player-facing s
   assert.deepEqual(bad, []);
 });
 
+// Clipped fragments: a line made only of very short sentences ("Heavy legs. Ease off.", "Open meet.
+// Everyone races."), or a slogan tricolon ("more miles, more fitness, more fatigue"). Strings with
+// numbers or names filled in (`#`) are left alone: their length can't be read from the source.
+const words = (s) => s.split(/\s+/).filter((w) => /[a-z0-9]/i.test(w)).length;
+function clipped(t) {
+  const low = t.replace(/(^|[.?] )([A-Z])/g, (m, a, b) => a + b.toLowerCase()); // names keep their capitals
+  if (/(\b[a-z]+) [a-z]+, \1 [a-z]+,? (and )?\1 [a-z]+/.test(low)) return true;
+  if (t.includes('#')) return false;
+  const sents = t.split(/(?<=[.?])\s+/).map((s) => s.trim()).filter(Boolean);
+  return sents.length >= 2 && sents.every((s) => /[.?]$/.test(s) && words(s) < 5);
+}
+
+test('words: no strings of clipped fragments or slogan tricolons', () => {
+  for (const t of ['Heavy legs. Ease off.', 'Open meet. Everyone races.', 'Exams week. Less sleep, more stress.', 'More miles, more fitness, more fatigue.']) assert.ok(clipped(t), t);
+  for (const t of ['You\'re 4th, 15:21.', 'Bell. Kipkemoi leads with a lap to go.', 'Your legs are heavy. An easier week would help.', 'Same kit, same team.']) assert.ok(!clipped(t), t);
+  const bad = [];
+  for (const dir of ['ui', 'game', 'sim', 'data']) {
+    for (const f of readdirSync(new URL(`../js/${dir}/`, import.meta.url))) {
+      if (!f.endsWith('.js')) continue;
+      const src = readFileSync(new URL(`../js/${dir}/${f}`, import.meta.url), 'utf8');
+      for (const s of strings(src)) {
+        const t = s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        if (/[a-z]{3,} [a-z]{3,}/i.test(t) && clipped(t)) bad.push(`${dir}/${f}: ${t.slice(0, 90)}`);
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+// A commentary line with the names, places and numbers taken out, to compare its build with others.
+const shape = (t) => t.replace(/\b[A-Z][\w'’.-]*(\s+(of|the|and|to)?\s*[A-Z][\w'’.-]*)*/g, 'X').replace(/\d[\d:.,]*/g, '0').replace(/\b(his|her)\b/g, 'P');
+
 test('words: race commentary is plain, and the report names where the winner took the lead', () => {
   let leads = 0;
   for (const [id, div, seed] of [['vcp', 'hsB', 5], ['franklin', 'colW', 9], ['parliament', 'proM', 2]]) {
@@ -59,6 +91,12 @@ test('words: race commentary is plain, and the report names where the winner too
     const f = makeField(rng, { divKey: div, nTeams: 10 });
     const r = new Race({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor(div.startsWith('pro') ? 'pro' : div.startsWith('hs') ? 'hs' : 'college'), seed });
     r.simulateToEnd(0.25);
+    // the stretches of the course aren't all called in the same sentence, and nothing but the
+    // splits says the same thing the same way over and over
+    const secs = r.events.filter((e) => e.type === 'section').map((e) => shape(e.text)), count = {};
+    for (let i = 1; i < secs.length; i++) assert.notEqual(secs[i], secs[i - 1], `${id}: two course calls in a row built the same way`);
+    for (const e of r.events) if (!['split', 'player', 'info'].includes(e.type)) count[shape(e.text)] = (count[shape(e.text)] || 0) + 1;
+    for (const [s, n] of Object.entries(count)) assert.ok(n <= 3, `${id}: "${s}" ${n} times`);
     for (const e of r.events) {
       assert.ok(!/!/.test(e.text) && !/ — /.test(e.text) && !STOCK.test(e.text), `${id}: ${e.text}`);
       assert.ok(!/[()]/.test(e.text) && e.text.length <= 100, `${id}: commentary stays short, no asides: ${e.text}`);

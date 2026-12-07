@@ -76,10 +76,10 @@ export function recruitingBoard(app, c, { signing = false, back, onSign } = {}) 
     return a.join('');
   };
   const lead = signing
-    ? (committed ? `Committed to ${committed.name}.` : opts.some((o) => !o.walkOn) ? 'Pick a school.' : 'No scholarships. You can walk on.')
+    ? (committed ? `Committed to ${committed.name}.` : opts.some((o) => !o.walkOn) ? 'Pick a school.' : 'Nobody offered a scholarship, but you can walk on.')
     : c.year < 2 ? 'Coaches start watching sophomore year.'
       : c.year < 4 ? 'Coaches are watching.'
-        : committed ? `Committed to ${committed.name}.` : 'Senior year. Visit, then commit.';
+        : committed ? `Committed to ${committed.name}.` : 'It\'s senior year. Make your visits, then commit.';
   R.markRead(c); K.saveCareer(c);
   app.page(`
     <div class="band"><div class="band-in">

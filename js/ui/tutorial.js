@@ -32,7 +32,7 @@ const CAREER = [
   }) },
   { id: 'form', make: () => ({
     title: 'Form',
-    html: 'How you\'d race after this week\'s plan. Fit and fresh is best.',
+    html: 'Roughly how you\'d race once this week\'s plan is done. You want to be fit without carrying much fatigue.',
     at: [one('#formbox'), one('#formbox .fb-num')],
   }) },
   { id: 'coach', make: (c) => {
@@ -41,7 +41,7 @@ const CAREER = [
     return {
       title: "The coach's plan",
       html: c.plan?.auto
-        ? `Coach set ${what}. Change anything and it\'s yours.`
+        ? `Coach has you down for ${what}. If you change anything, it becomes your plan.`
         : `Coach would do ${what}. Tap <b>Coach's plan</b> to switch back.`,
       at: [() => inWeek('.tp-h'), one('[data-tr="auto"]')],
     };
@@ -55,7 +55,7 @@ const CAREER = [
   }) },
   { id: 'miles', make: () => ({
     title: 'Mileage',
-    html: 'More miles, more fitness, more fatigue. Big jumps get you hurt. Tap a bold day to swap it.',
+    html: 'More miles build fitness but leave you more tired, and a big jump from one week to the next is how people get hurt. You can tap a day in bold to swap it.',
     at: [() => [...inWeek('.tp-miles'), ...$$('#risk')], one('.tp-miles')],
   }) },
   { id: 'train', make: () => {
@@ -72,12 +72,12 @@ const CAREER = [
   } },
   { id: 'report', make: () => ($('#flash') ? {
     title: "The week's report",
-    html: 'How the week went.',
+    html: 'What you ran this week and what it did to your ratings.',
     at: [() => $$('#flash'), () => [...linesLike(/^Training gains/), ...linesLike(/^Fitness \d/)], () => linesLike(/^Fitness \d/)],
   } : null) },
   { id: 'season', make: () => (inWeek('.splan').length ? {
     title: 'The season plan',
-    html: 'Counting down to your peak race (★). <b>Peak for…</b> changes it.',
+    html: 'The weeks count down to the race you\'re peaking for, marked ★. Use <b>Peak for…</b> to pick a different one.',
     at: [one('.splan'), one('.splan-h')],
     last: true,
   } : null) },
@@ -99,7 +99,7 @@ const MANAGER = [
     if (!rows.length) return null;
     return {
       title: 'Personality and buy-in',
-      html: 'The bar is buy-in. Runners who buy in train better. Tap one to make them your project.',
+      html: 'The bar shows how far each runner has bought into your training, and the ones who have get more out of it. Tap a runner if you want to make them your project.',
       at: [() => rows.slice(0, 3), () => rows.slice(0, 1)],
     };
   } },
@@ -108,7 +108,7 @@ const MANAGER = [
     if (talk) return { title: 'Team talk', html: 'Pick a talk to suit the team.', at: [() => [talk], () => $$('.dopts', talk), () => $$(':scope > .label, :scope > p', talk)] };
     return inWeek('.splan').length ? {
       title: 'Peaking and team talks',
-      html: 'Both groups peak for the ★ race. Team talks come before championships.',
+      html: 'Both groups are peaking for the ★ race, and you\'ll give a team talk before each championship.',
       at: [one('.splan'), one('.splan-h')],
     } : null;
   } },
@@ -126,7 +126,7 @@ const MANAGER = [
   } },
   { id: 'report', make: () => ($('#flash') ? {
     title: "The week's report",
-    html: 'How the week went. Ease off sore runners.',
+    html: 'How the week went. If someone is sore, give them an easier week next.',
     at: [() => $$('#flash'), () => $$('#flash .log p').slice(0, 3), () => $$('#flash h3')],
     last: true,
   } : null) },

@@ -48,7 +48,7 @@ export const INDOOR_TRACKS = [
   },
   {
     ...common, id: 'tyson', name: 'Randal Tyson Track Center', place: 'Fayetteville, Arkansas', region: 'South Central', surface: '#a8323a',
-    blurb: 'Arkansas\'s banked oval. NCAA Indoors, again and again.',
+    blurb: 'Arkansas\'s banked oval, where NCAA Indoors has been held again and again.',
     meets: 'NCAA Indoor Championships · Tyson Invitational',
     alt: 380, oval: { str: 35.368, lanes: 6, laneW: 0.915, bank: 10 }, stands: SEAT(),
     theme: ARENA({ grass: '#6b5c55', roof: 'barrel', crowd: 2.2, board: 132 }),
@@ -62,7 +62,7 @@ export const INDOOR_TRACKS = [
   },
   {
     ...common, id: 'tracknb', name: 'The TRACK at New Balance', place: 'Brighton, Boston, Massachusetts', region: 'Northeast', surface: '#b8402f',
-    blurb: 'A hydraulic banked track. High school nationals every March.',
+    blurb: 'A hydraulic banked track with high school nationals every March.',
     meets: 'New Balance Nationals Indoor · New Balance Indoor Grand Prix · 2024 NCAA Indoor Championships',
     alt: 10, oval: { str: 35.368, lanes: 6, laneW: 0.915, bank: 10 }, stands: SEAT(),
     theme: ARENA({ grass: '#5e6670', roof: 'barrel', crowd: 2, board: 132 }),

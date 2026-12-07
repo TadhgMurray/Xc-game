@@ -184,7 +184,7 @@ export function runWorkout(ath, key, { est, f = 0, rng, event = null, miles = 0,
     out.d = 300; out.n = 8; out.rest = 120;
     for (let i = 0; i < 8; i++) out.reps.push(300 / (v3 * up) * (1 + Math.max(0, -f) * 0.25 * (i / 7) + rng.normal(0, 0.006)));
     out.avg = out.reps.reduce((s, x) => s + x, 0) / 8;
-    [out.feel, out.tone] = f < -0.012 ? ['Heavy legs. The last reps dragged.', 'bad'] : f > 0.008 ? ['Strong every time up.', 'good'] : ['Solid.', ''];
+    [out.feel, out.tone] = f < -0.012 ? ['Your legs were heavy and the last reps dragged.', 'bad'] : f > 0.008 ? ['Strong every time up.', 'good'] : ['Solid.', ''];
   } else if (key === 'fartlek') {
     const vOn = 5000 / evenTime(5000, cs, dp) * 0.97, vOff = cs * 0.8;
     out.dist = (15 * 60 * (vOn + vOff)) / MI;
@@ -252,8 +252,8 @@ export const PHASES = {
   base: { label: 'Base', what: 'Miles and hills.' },
   build: { label: 'Build', what: 'Tempos and 5K pace.' },
   sharpen: { label: 'Sharpen', what: 'Race pace, less volume.' },
-  taper: { label: 'Taper', what: 'Less mileage, stay sharp.' },
-  hold: { label: 'Championships', what: 'Stay fresh.' },
+  taper: { label: 'Taper', what: 'Less mileage, with some speed kept in.' },
+  hold: { label: 'Championships', what: 'Easy weeks between the big races.' },
 };
 const keyOf = (c) => `${c.season}:${c.part || 'xc'}`;
 export function ensureWk(c) {
@@ -320,9 +320,9 @@ export function coachWeek(c) {
   let why = PHASES[ph].what;
   // nothing left to race this season: start building for the next one
   const more = c.sched.slice(c.wi).some((x) => x.type === 'meet' && (!x.meet.needs || c.qual?.[x.meet.needs] || !qualDecided(c, x)));
-  if (!more) { focus = 'base'; miles = baseMiles(c); why = 'No more races. Easy mileage.'; }
-  if ((a.stale || 0) >= 0.25 && ph !== 'taper') { focus = 'base'; why = 'You\'ve gone stale. Easy week.'; }
-  if ((a.fatigue ?? 0) > 1.05) { focus = 'recovery'; miles = Math.round((miles * 0.7) / 5) * 5; why = 'Too tired. Recovery week.'; }
+  if (!more) { focus = 'base'; miles = baseMiles(c); why = 'No more races this season, so it\'s easy mileage.'; }
+  if ((a.stale || 0) >= 0.25 && ph !== 'taper') { focus = 'base'; why = 'You\'ve gone stale, so this week is easy.'; }
+  if ((a.fatigue ?? 0) > 1.05) { focus = 'recovery'; miles = Math.round((miles * 0.7) / 5) * 5; why = 'You\'re too tired for anything but a recovery week.'; }
   if (focus !== 'recovery') miles = ramp(a, miles, M);
   const raceWeek = e.type === 'meet';
   return { focus, miles: clamp(miles, M.min, M.max), swaps: {}, doubles: miles >= M.ref * 0.95, through: raceWeek && !e.meet.champ && ph === 'base', why, phase: ph };
@@ -360,7 +360,7 @@ export const DECISIONS = {
   heavy: {
     when: (c, wk) => (c.ath.fatigue ?? 0) > 0.8 && hard(wk.days[3].s) && !wk.raceWeek,
     p: 0.6,
-    text: (c, wk) => `Heavy legs, with a ${lc(SESSIONS[wk.days[1].s].label)} Tuesday and a ${lc(SESSIONS[wk.days[3].s].label)} Thursday.`,
+    text: (c, wk) => `Your legs are heavy, and there's a ${lc(SESSIONS[wk.days[1].s].label)} on Tuesday and a ${lc(SESSIONS[wk.days[3].s].label)} on Thursday.`,
     opts: { push: { label: 'Do both sessions', sub: 'More fatigue' }, ease: { label: 'Ease off Thursday', sub: 'Lose a session' } },
     def: 'push',
   },
@@ -535,7 +535,7 @@ function groupRun(c, r, a, f, rng, event) {
   const pace = r.target * 0.99;
   const g = runWorkout(a, r.key, { est: ensureWk(c).est, f, rng, event, pace });
   r.reps = g.reps; r.avg = g.avg; r.used = g.used; r.faded = g.faded; r.group = true;
-  r.feel = g.faded ? `With the group for ${r.n - g.faded} reps, then dropped.` : g.used > 0.75 ? 'Hung on, just.' : 'Sat in the group. Felt good.';
+  r.feel = g.faded ? `With the group for ${r.n - g.faded} reps, then dropped.` : g.used > 0.75 ? 'Hung on, just.' : 'Sat in with the group and felt good.';
   r.tone = g.faded ? 'bad' : 'good';
 }
 function mateLine(c, r, rng, event) {
@@ -551,17 +551,17 @@ function applyDecision(c, id, ch, report, out) {
   const say = (t, k = '') => report.body.push({ t, k });
   if (id === 'group' && ch === 'join') {
     const r = out.find((x) => x.group);
-    if (r && r.faded) { a.fatigue += 0.1; a.morale -= 0.04; say('Dropped by the top group. Tired and a bit shaken.', 'bad'); }
+    if (r && r.faded) { a.fatigue += 0.1; a.morale -= 0.04; say('The top group dropped you, and you finished tired and a bit rattled.', 'bad'); }
     else if (r) { a.fatigue += 0.06; a.morale += 0.03; a.a.end += 0.15; a.a.spd += 0.1; say('Hung on with the top group. Endurance +0.2, Speed +0.1.', 'good'); }
   }
   if (id === 'heavy') {
     if (ch === 'push') { a.fatigue += 0.06; const s = Object.keys(a.body?.load || {}).sort((x, y) => a.body.load[y] - a.body.load[x])[0]; if (s) a.body.load[s] += 0.3; say('Both sessions on heavy legs.'); }
-    else { a.fatigue = Math.max(0, a.fatigue - 0.06); say('Eased off Thursday. Fresher.', 'good'); }
+    else { a.fatigue = Math.max(0, a.fatigue - 0.06); say('You eased off on Thursday and feel fresher for it.', 'good'); }
   }
   if (id === 'partner') { if (ch === 'trail') { a.morale += 0.04; say('The trail run flew by.', 'good'); } }
-  if (id === 'dance') { if (ch === 'go') { a.morale += 0.06; a.fatigue += 0.05; say('Homecoming was worth it. Sunday, less so.', 'good'); } else { a.morale -= 0.02; say('Stayed in. Good long run.'); } }
+  if (id === 'dance') { if (ch === 'go') { a.morale += 0.06; a.fatigue += 0.05; say('You went to homecoming and had a good time. Sunday\'s long run was hard going.', 'good'); } else { a.morale -= 0.02; say('You stayed in and had a good long run on Sunday.'); } }
   if (id === 'coach') { if (ch === 'follow') { a.morale += 0.03; } else { a.morale -= 0.02; say('Coach let it go, but noticed.'); } }
-  if (id === 'altitude') { if (ch === 'go') { a.a.end += 0.5; a.fatigue += 0.12; say('Flagstaff done. Endurance +0.5.', 'good'); } }
+  if (id === 'altitude') { if (ch === 'go') { a.a.end += 0.5; a.fatigue += 0.12; say('The altitude trip to Flagstaff is done: Endurance +0.5.', 'good'); } }
   a.morale = clamp(a.morale, 0, 1);
 }
 
@@ -590,7 +590,7 @@ export function peakLine(c, meet) {
   if (here.form >= best.form - 0.001) return { t: `You peaked right, ${here.form >= 0 ? '+' : ''}${(here.form * 100).toFixed(1)}% on the day.`, k: 'good' };
   const why = (a.stale || 0) >= 0.25 ? 'Too much race pace left you flat.'
     : (c.raceForm?.fat ?? a.fatigue) > 0.75 ? 'You came in tired.'
-      : (a.sharp || 0) < 0.3 ? 'Fresh, but not sharp.'
-        : 'Just not your day.';
-  return { t: `Not your peak. You were sharper at ${best.meet}. ${why}`, k: 'bad' };
+      : (a.sharp || 0) < 0.3 ? 'You were fresh but not sharp.'
+        : 'It just wasn\'t your day.';
+  return { t: `That wasn't your best day of the season. You were sharper at ${best.meet}. ${why}`, k: 'bad' };
 }

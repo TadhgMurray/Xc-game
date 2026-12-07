@@ -139,7 +139,7 @@ export function meetEventsLine(c, ev, sched = indoorSchedule(c)) {
     const nm = (m.key === 'iconf' ? (c.tier === 'hs' ? 'league' : 'conference') : SHORT[m.key] || m.name) + (m.invite ? ' (invitation only)' : '');
     (by.get(x) || by.set(x, []).get(x)).push(nm);
   }
-  if (by.size === 1 && by.has(ev)) return 'Every meet holds it.';
+  if (by.size === 1 && by.has(ev)) return 'Every meet has it.';
   return [...by].map(([x, ms]) => `${x === MILE ? 'the mile' : x === TWO_MILE ? 'the two mile' : `${x === 1500 ? '1500' : x} m`} at ${and(ms)}`).join('; ').replace(/^./, (ch) => ch.toUpperCase()) + '.';
 }
 // the relays your level runs indoors, and where, in a line
