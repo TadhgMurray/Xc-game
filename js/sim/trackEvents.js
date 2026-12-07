@@ -205,8 +205,8 @@ export function steepleStep(race, r, v, dt) {
     if (race.rng.next() < pf) { r.jmp.fall = true; r.jumpFalls = (r.jumpFalls || 0) + 1; }
     (r.jumps ||= { n: 0, lost: 0 }); r.jumps.n++; r.jumps.lost += loss;
     if (r.isPlayer) {
-      if (r.blindJump && race.t - (r.blindLogT ?? -99) > 45) { r.blindLogT = race.t; race.log(`${J.water ? 'Water jump' : 'Barrier'} in traffic: you saw it late and stuttered (about ${loss.toFixed(1)} s). Move out to see the next one.`, 'player', r); }
-      else if (J.water && J.n === J0.length - 1) race.log(`Last water jump: ${loss < 1 ? 'clean, straight back into stride' : `heavy landing, about ${loss.toFixed(1)} s`}.`, 'player', r);
+      if (r.blindJump && race.t - (r.blindLogT ?? -99) > 45) { r.blindLogT = race.t; race.log(`You saw the ${J.water ? 'water jump' : 'barrier'} late in traffic and stuttered, about ${loss.toFixed(1)} s. Move out so you can see the next one.`, 'player', r); }
+      else if (J.water && J.n === J0.length - 1) race.log(loss < 1 ? 'Clean over the last water jump.' : `Heavy landing at the last water jump, about ${loss.toFixed(1)} s lost.`, 'player', r);
     }
     v *= r.jmp.f;
   }
@@ -227,15 +227,15 @@ function blockedView(race, r) {
 export function steepleCue(race, r, assist = 'some') {
   const S = race.steeple;
   if (!S || r.done || r.fall) return null;
-  if (r.wet != null && r.s > r.wet + 3 && r.s - r.wet < JUMP.wetM) return { text: 'Wet spikes: a few strides to get going again', cls: 'jump' };
+  if (r.wet != null && r.s > r.wet + 3 && r.s - r.wet < JUMP.wetM) return { text: 'Wet spikes. A few strides to get going again', cls: 'jump' };
   const J = S.jumps[r.nj ?? 0];
   if (!J) return null;
   const d = J.at - r.s;
   if (d > 60 || d < 0) return null;
   const what = J.water ? 'Water jump' : 'Barrier', m = Math.max(1, Math.round(d));
-  if (d < 40 && r.blindJump) return { text: `${what} in ${m} m: your view is blocked, move out`, cls: 'warn' };
-  let text = `${what} in ${m} m${d < 40 ? ': clear view' : ''}`;
-  if (assist === 'full' && d < 40) text += J.water ? '. One foot on the barrier, push off, land in the shallow end' : '. Hold your stride and attack it';
+  if (d < 40 && r.blindJump) return { text: `${what} in ${m} m. You can't see it, move out`, cls: 'warn' };
+  let text = `${what} in ${m} m`;
+  if (assist === 'full' && d < 40) text += J.water ? '. Foot on the barrier, push off, land in the shallow end' : '. Hold your stride and go at it';
   return { text, cls: 'jump' };
 }
 
@@ -247,7 +247,7 @@ export function steepleCommentary(race) {
   if (last && !race._saidWater && L.s > last.at + 4) {
     race._saidWater = true;
     const sec = race.order[1], gap = sec ? (L.s - sec.s) / Math.max(1, L.v) : 9;
-    race.log(`Over the last water jump: ${shortName(L.ath)} ${gap < 0.4 ? `side by side with ${shortName(sec.ath)}` : gap < 1.5 ? `leads ${shortName(sec.ath)} by a stride` : `${Math.round(gap)} s clear`}, ${Math.round(race.D - L.s)} m to go.`, 'split', L);
+    race.log(`${shortName(L.ath)} over the last water jump ${gap < 0.4 ? `side by side with ${shortName(sec.ath)}` : gap < 1.5 ? `a stride up on ${shortName(sec.ath)}` : `${Math.round(gap)} s clear`}. ${Math.round(race.D - L.s)} m to go.`, 'split', L);
   }
 }
 
@@ -255,9 +255,9 @@ export function steepleCommentary(race) {
 export function introLine(race) {
   const S = race.steeple, lap = race.track.lap;
   const laps = Math.floor(race.track.D / lap), part = Math.round(realAt(race, race.track.D - laps * lap)); // the part-lap from the start
-  if (S) return `${race.course.name}. ${race.div.label}, ${EVENTS[race.ev].name}: ${S.barriers} barriers and ${S.water} water jumps over ${laps} laps and ${part} m. The water jump is ${S.out ? 'outside' : 'inside'} the second bend, so a lap is ${S.L.toFixed(0)} m. ${race.runners.length} starters.`;
-  if (race.evt?.lanes) return `${race.course.name}. ${race.div.label}, 800 m: ${lap === 400 ? 'two' : Math.round(800 / lap)} laps, in lanes round the first bend, then break. ${race.runners.length} starters.`;
-  if (race.ev === 1000) return `${race.course.name}. ${race.div.label}, 1000 m: ${Math.round(1000 / lap)} laps from a waterfall start. ${race.runners.length} starters.`;
+  if (S) return `${race.course.name}. ${race.div.label}, ${EVENTS[race.ev].name}, ${laps} laps and ${part} m. ${S.barriers} barriers and ${S.water} water jumps, with the water ${S.out ? 'outside' : 'inside'} the second bend. ${race.runners.length} starters.`;
+  if (race.evt?.lanes) return `${race.course.name}. ${race.div.label}, 800 m. ${lap === 400 ? 'Two' : Math.round(800 / lap)} laps, in lanes to the end of the first bend. ${race.runners.length} starters.`;
+  if (race.ev === 1000) return `${race.course.name}. ${race.div.label}, 1000 m, ${Math.round(1000 / lap)} laps from a waterfall start. ${race.runners.length} starters.`;
   return null;
 }
 

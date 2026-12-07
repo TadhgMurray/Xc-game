@@ -26,7 +26,7 @@ function hillAhead(tr, s) {
   while (end < tr.D && end - s < 2000 && ((e(end + 20) - e(end)) / 20) * (up ? 1 : -1) > 0.012) end += 10;
   const rise = Math.abs(e(end) - e(s)), dist = Math.round((end - s) / 10) * 10;
   const pct = Math.round(Math.abs(g) * 100);
-  return { up, text: up ? `Climbing ${pct}%: ${Math.round(rise)} m up to the top in ${dist} m` : `Downhill ${pct}%: ${Math.round(rise)} m down in ${dist} m` };
+  return { up, text: up ? `Uphill ${pct}%, ${Math.round(rise)} m to the top over ${dist} m` : `Downhill ${pct}%, ${Math.round(rise)} m drop over ${dist} m` };
 }
 
 export function runRace(app, opts) {
@@ -244,7 +244,7 @@ export function runRace(app, opts) {
   }
   function camReason(r) {
     if (!r) return '';
-    if (state.cam === 'finish') return r.done ? 'Finish line' : `Finish line, next in: <b>${esc(shortName(r.ath))}</b>, ${Math.round(race.D - r.s)} m out`;
+    if (state.cam === 'finish') return r.done ? 'Finish line' : `Finish line. Next in: <b>${esc(shortName(r.ath))}</b>, ${Math.round(race.D - r.s)} m out`;
     const place = r.done ? r.place : r.curPlace, g = battleGap(r), toGo = race.D - r.s;
     const why = r.done ? `finished ${ordinal(r.place)}, ${fmtTime(r.time)}`
       : g < 3 ? `fighting for ${ordinal(place)}` : toGo < 300 ? `${ordinal(place)}, closing on the line` : place === 1 ? 'leading' : ordinal(place);
@@ -262,7 +262,7 @@ export function runRace(app, opts) {
       const last = race.finishers.slice(-4).reverse();
       const W0 = race.finishers[0];
       feed.innerHTML = last.length ? last.map((r) => `<div class="fr ${r.isPlayer ? 'me' : hasMine && r.teamId === mineId ? 'mine' : ''}"><span class="p">${r.place}</span><span class="sw" style="background:${r.team?.colors[0] || '#888'}"></span><span class="nm">${esc(shortName(r.ath))} <small>${esc(r.team?.short || '')}</small></span><span class="t">${r === W0 ? fmtTime(r.time) : '+' + fmtTime(r.time - W0.time)}</span></div>`).join('')
-        : `<div class="fr gap">Nobody home yet</div>`;
+        : `<div class="fr gap">No finishers yet</div>`;
     }
     if (tm) {
       const sc = race.course.track ? [] : race.teamScores(true);
@@ -296,7 +296,7 @@ export function runRace(app, opts) {
     $('#h-pause', root).textContent = state.paused ? 'Play' : 'Pause';
     if (state.paused) {
       const ov = overlay(`<div class="card sheetc"><div class="st-head"><h3>Paused</h3>${factsRow([['Clock', fmtTime(race.t, 0)], ['Race', `${race.div.short} ${distLabel(race)}`], ['Where', race.course.name]])}</div>
-        <div class="st-body">${mode === 'player' ? `<div class="st-sec"><h4>Controls</h4>${keysHelp()}</div>` : '<div><p>The race is stopped where it is.</p></div>'}<div class="st-sec"><h4>Settings</h4>${gfxPicker(scene.style)}${sound.panel()}</div></div>
+        <div class="st-body">${mode === 'player' ? `<div class="st-sec"><h4>Controls</h4>${keysHelp()}</div>` : ''}<div class="st-sec"><h4>Settings</h4>${gfxPicker(scene.style)}${sound.panel()}</div></div>
         <div class="st-foot"><button class="btn go" data-o="resume">Resume</button><button class="btn" data-o="sim">Sim to finish</button><button class="btn ghost" data-o="quit">Leave race</button></div></div>`);
       ov.onclick = (e) => {
         const o = e.target.closest('[data-o]')?.dataset.o; if (!o) return;
@@ -310,7 +310,7 @@ export function runRace(app, opts) {
   function startSequence() {
     // the start sheet: the race in a header strip, what to know on the left, how to run it on the right
     const brief = mode === 'player' && race.cfg.raceDay ? briefing(race) : mode === 'player' && race.watch && race.player ? watchBrief(race) : '';
-    const how = mode === 'player' ? `<div class="st-sec"><h4>Controls</h4>${keysHelp()}</div>` : mode === 'manager' ? '<div class="st-sec"><h4>Your runners</h4><p style="margin:0 0 8px">Watch your seven. Tap a name to follow them. <b>Push</b> asks for more for the next 75 seconds, <b>Settle</b> asks them to ease off and save it.</p></div>' : mode === 'coach' ? `<div class="st-sec"><h4>From the side</h4><p style="margin:0 0 8px">${esc(opts.coach?.intro || '')}</p></div>` : '';
+    const how = mode === 'player' ? `<div class="st-sec"><h4>Controls</h4>${keysHelp()}</div>` : mode === 'manager' ? '<div class="st-sec"><h4>Your runners</h4><p style="margin:0 0 8px">Tap a name to follow that runner. <b>Push</b> asks for more for 75 seconds. <b>Settle</b> tells them to ease off.</p></div>' : mode === 'coach' ? `<div class="st-sec"><h4>From the side</h4><p style="margin:0 0 8px">${esc(opts.coach?.intro || '')}</p></div>` : '';
     const intro = overlay(`<div class="card sheetc">
       <div class="st-head"><h3>${esc(race.course.name)}</h3>
         ${factsRow([['Where', race.course.place], ['Race', `${race.div.label}, ${distLabel(race)}`], ['Starters', race.runners.length], ['Weather', race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`]])}</div>
@@ -463,26 +463,26 @@ export function runRace(app, opts) {
     else if (rs?.teammate) st.push(`<span class="${rs.cls}">${esc(rs.text)}</span>`);
     else {
       state.contact = (state.contact || 0) * 0.85 + (P.contact || 0) * 0.15;
-      if (P.fall) st.push('<span class="warn">Down! Getting back up</span>');
-      else if (assist !== 'none' && state.contact > 0.12) st.push('<span class="warn">Elbows out: you could go down. Find some room</span>');
+      if (P.fall) st.push('<span class="warn">Down. Getting back up</span>');
+      else if (assist !== 'none' && state.contact > 0.12) st.push('<span class="warn">Tight in here. Find some room or you could go down</span>');
       const autoStart = !P.ctrl.touched && P.s < 150; // the automatic start sprint, until you take over
-      if (autoStart && !startOver(P)) st.push('<span class="kick">Start: everyone sprints for position</span>');
+      if (autoStart && !startOver(P)) st.push('<span class="kick">Start. Get out and find a spot</span>');
       if (rs) st.push(`<span class="${rs.cls}">${esc(rs.text)}</span>`);
-      if (assist === 'full' && race.kickFeasible(P) && race.legEnd(P) - P.s < 900 && !P.ctrl.surge) st.push('<span class="kick">Kick now: you have enough left</span>');
+      if (assist === 'full' && race.kickFeasible(P) && race.legEnd(P) - P.s < 900 && !P.ctrl.surge) st.push('<span class="kick">Kick now, you\'ve got enough left</span>');
       if (assist !== 'none' && race.D - P.s < 30 && P.dipAt == null && race.runners.some((q) => q !== P && Math.abs(q.s - P.s) < 2.5))
-        st.push('<span class="kick">Close finish: tap Dip a stride from the line</span>');
+        st.push('<span class="kick">Close one. Tap Dip a stride out</span>');
       if (autoStart) { /* the start sprint eases off by itself at 150 m: no reserve forecast yet */ }
       else if (assist !== 'none' && P.vEq > cs * 1.002) { const sec = P.w / (P.vEq - cs), m = Math.round(sec * P.v), left = race.legEnd(P) - P.s; st.push(m >= left ? `<span>Reserve lasts to the ${race.relay && P.relay?.k < race.relay.legs.length - 1 ? 'exchange' : 'finish'}</span>` : `<span class="${sec < 40 ? 'warn' : ''}">Reserve empty in ${m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m'} at this effort</span>`); }
-      else if (lasting('refill', g < 0.98 && !P.bonk, 20)) st.push('<span>Below threshold: reserve refilling</span>');
+      else if (lasting('refill', g < 0.98 && !P.bonk, 20)) st.push('<span>Reserve filling back up</span>');
       { const h = hillAhead(race.track, P.s); if (h) st.unshift(`<span class="${h.up ? 'hill' : 'hill down'}">${h.text}</span>`); }
       { const j = steepleCue(race, P, assist); if (j) st.unshift(`<span class="${j.cls}">${esc(j.text)}</span>`); } // steeplechase: the next barrier
       if (P.draft) st.push('<span>Drafting: 3% easier</span>');
-      if (P.blocked) st.push('<span class="warn">Boxed in: move left or right</span>');
-      if (P.bonk) st.push('<span class="warn">Blown up: ease off until your reserve comes back</span>');
+      if (P.blocked) st.push('<span class="warn">Boxed in. Move left or right</span>');
+      if (P.bonk) st.push('<span class="warn">Blown up. Ease off till the reserve comes back</span>');
       // on a track every bend is the same, so the reminder stops after the first two laps
       if (assist !== 'none' && P.s > 200 && !(race.course.track && P.s > 2 * race.course.lap)) {
         const bend = race.track.bendAhead[race.track.idx(P.s)];
-        if (Math.abs(bend) > 0.006) st.push(`<span>${bend > 0 ? 'Left' : 'Right'} bend: the inside is shorter</span>`);
+        if (Math.abs(bend) > 0.006) st.push(`<span>${bend > 0 ? 'Left' : 'Right'} bend, take the inside</span>`);
       }
       // the wind where you are, and the rivals around you
       const h = race.track.head[race.track.idx(P.s)];
@@ -508,7 +508,7 @@ export function runRace(app, opts) {
       el.rows.innerHTML = sc.map((x, i) => {
         const t = race.teams[x.teamId];
         return `<div class="brow ${x.teamId === (myTeam || P?.teamId) ? 'me' : ''}"><span class="p">${i + 1}</span><span class="sw" style="background:${t.colors[0]}"></span><span class="nm">${esc(t.name)}</span><span class="g">${x.score}</span></div>`;
-      }).join('') || '<div class="brow gap">Teams need five runners to score</div>';
+      }).join('') || '<div class="brow gap">No team has five in yet</div>';
       return;
     }
     const rows = [];
@@ -580,7 +580,7 @@ export function runRace(app, opts) {
     sound.update({ race, focus: scene.follow || P || race.order[0], P, speed: state.speed, paused: state.paused && race.t > 0, view: scene.view, dt });
     if (P && P.done && !state.playerDoneShown) {
       state.playerDoneShown = true;
-      const ov = overlay(`<div class="card done"><h3><span class="lcd">${ordinal(P.place)}</span> <span class="lcd">${fmtTime(P.time)}</span></h3><p>${P.place === 1 ? 'You won it.' : `${fmtTime(P.time - race.results()[0].r.time)} behind the winner.`} ${race.runners.length - race.finishers.length} still out on the course.</p>
+      const ov = overlay(`<div class="card done"><h3><span class="lcd">${ordinal(P.place)}</span> <span class="lcd">${fmtTime(P.time)}</span></h3><p>${P.place === 1 ? 'You won.' : `${fmtTime(P.time - race.results()[0].r.time)} behind the winner.`} ${race.runners.length - race.finishers.length} still running.</p>
         <div class="btn-row"><button class="btn go" data-o="res">See results</button><button class="btn" data-o="watch">Watch the rest</button></div></div>`);
       ov.style.background = 'rgba(6,7,6,.25)';
       ov.onclick = (e) => {
@@ -637,7 +637,7 @@ function forecastBlock(race) {
 }
 
 const best = (a) => { const x = [['hil', 'climber'], ['mud', 'mudder'], ['kck', 'kicker'], ['spd', 'surger']].sort((p, q) => a[q[0]] - a[p[0]])[0]; return a[x[0]] > a.end - 2 ? x[1] : 'all-rounder'; };
-const style = { front: 'goes from the front', pack: 'runs in the pack and covers moves', even: 'runs even pace', kick: 'sits and kicks' };
+const style = { front: 'front-runner', pack: 'pack runner', even: 'even pace', kick: 'sits in' };
 
 // Career race preview: your rivals in the field with your record against each (race.watch,
 // from js/game/rivals.js), then the strongest of the rest
@@ -658,10 +658,10 @@ function briefing(race) {
   const w = race.wind.speed;
   const indoor = race.course.indoor ? indoorNote(race.course) : '';
   if (indoor) return briefHtml(race, indoor, rivals);
-  const windTxt = w < 1.5 ? 'Barely a breath of wind. Drafting is worth the usual 3%.' : `Wind ${w.toFixed(0)} m/s${into.length ? `, in your face on ${into.map((x) => esc(x.name)).join(' and ')}` : ''}. Leading into it is expensive; tucked in behind someone it costs far less.`;
+  const windTxt = w < 1.5 ? 'Hardly any wind.' : `Wind ${w.toFixed(0)} m/s${into.length ? `, in your face on ${into.map((x) => esc(x.name)).join(' and ')}` : ''}. Leading into it costs a lot more than sitting behind someone.`;
   return briefHtml(race, windTxt, rivals);
 }
-const rivalRow = (r) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short || '')}</td><td>${best(r.ath.a)}, ${style[r.tactic] || 'runs their own race'}</td></tr>`;
+const rivalRow = (r) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short || '')}</td><td>${best(r.ath.a)}, ${style[r.tactic] || 'own race'}</td></tr>`;
 function briefHtml(race, cond, rivals) {
   return `${race.goal ? `<div class="st-sec brief"><h4>Your goal</h4><div class="goal"><b>${race.goal === 1 ? 'Win it' : `Top ${race.goal}`}</b><span>of ${race.runners.length} starters</span></div></div>` : ''}
     <div class="st-sec brief"><h4>Conditions</h4><div>${cond}</div></div>
@@ -682,31 +682,31 @@ function courseNote(race) {
 // what a 200 m indoor oval means for the race, in plain words
 function indoorNote(c) {
   const g = c.oval, laps = c.lap;
-  const t = [`Indoors, no wind. A ${laps} m lap with tight ${g.bank ? `turns banked at ${g.bank}°` : 'flat turns'} and ${g.lanes || 6} lanes.`];
-  t.push(g.bank ? 'The bank lets you hold your speed round the turns, but passing on them is hard: move on the straights.' : 'Flat turns this tight slow everyone down; the inside lane saves the most ground, and passing on the turns is hard.');
-  if ((c.alt || 0) > 1000) t.push(`At ${c.alt.toLocaleString('en-US')} m the air is thin: the longer the race, the more it costs.`);
+  const t = [`A ${laps} m lap, ${g.lanes || 6} lanes, tight ${g.bank ? `turns banked at ${g.bank}°` : 'flat turns'}. No wind.`];
+  t.push(g.bank ? 'You can hold your speed on the banked turns, but passing there is hard. Move on the straights.' : 'Tight flat turns slow everyone down. Stay on the rail and pass on the straights.');
+  if ((c.alt || 0) > 1000) t.push(`At ${c.alt.toLocaleString('en-US')} m the air is thin, and it costs more the longer the race.`);
   return t.join(' ');
 }
 
 function gfxPicker(cur) {
-  const o = [['pixel', 'Pixel', 'Pixel art: crisp pixels, a natural palette'], ['real', 'Realistic', 'Light, texture, haze and a filmic grade'], ['cartoon', 'Cartoon', 'Flat colour, clean shapes']];
+  const o = [['pixel', 'Pixel', 'Pixel art'], ['real', 'Realistic', 'Light, haze and texture'], ['cartoon', 'Cartoon', 'Flat colour']];
   return `<div class="assist"><span class="lbl">Graphics</span>${o.map(([k, n, d]) => `<button class="chip ${k === cur ? 'on' : ''}" data-gfx="${k}" title="${d}">${n}<small>${d}</small></button>`).join('')}</div>`;
 }
 
 function assistPicker(cur) {
-  const o = [['full', 'Full', 'Pacing arrow, kick call and auto-pace'], ['hints', 'Hints', 'Warnings only; you judge the pace'], ['none', 'None', 'Just the gauge and your legs']];
+  const o = [['full', 'Full', 'Pacing arrow, kick call, auto-pace'], ['hints', 'Hints', 'Warnings only. You judge the pace'], ['none', 'None', 'Just the gauge']];
   return `<div class="assist"><span class="lbl">Assists</span>${o.map(([k, n, d]) => `<button class="chip ${k === cur ? 'on' : ''}" data-assist="${k}" title="${d}">${n}<small>${d}</small></button>`).join('')}</div>`;
 }
 
 function keysHelp() {
   return `<div class="keys">
-    <kbd>↑ ↓</kbd><span>Push or ease your effort. With full assists, keep the white marker near the green arrow and you empty the tank right at the line.</span>
-    <kbd>Space</kbd><span>Hold to surge: a break, a hill attack or the kick. Burns your reserve fast.</span>
-    <kbd>F</kbd><span>Follow the runner ahead and sit in their draft (3% cheaper).</span>
-    <kbd>A</kbd><span>Auto-pace to your plan (full assists only); step in whenever you like.</span>
-    <kbd>← →</kbd><span>Hold to steer. Take the inside of bends to run fewer metres; on narrow trails you can get boxed in.</span>
-    <kbd>!</kbd><span>Run the tank dry before the last 150 m and you blow up: you slow right down, and every blow-up costs you for the rest of the race.</span>
-    <kbd>V</kbd><span>Switch between the broadcast side view and the camera behind you. <kbd>G</kbd> switches between pixel, realistic and cartoon graphics.</span>
-    <kbd>1–6</kbd><span>Broadcast speed, 1× to 32×. <kbd>P</kbd> pauses.</span>
+    <kbd>↑ ↓</kbd><span>Push or ease off. With full assists, keep the white marker on the green arrow and you'll run out of reserve right at the line.</span>
+    <kbd>Space</kbd><span>Hold to surge, for a break, a hill or the kick. It burns reserve fast.</span>
+    <kbd>F</kbd><span>Tuck in behind the runner ahead. Saves 3%.</span>
+    <kbd>A</kbd><span>Auto-pace to your plan (full assists only). Take over any time.</span>
+    <kbd>← →</kbd><span>Steer. Cut the inside of bends. On narrow trails you can get boxed in.</span>
+    <kbd>!</kbd><span>Empty the reserve before the last 150 m and you blow up. You slow right down, and it costs you for the rest of the race.</span>
+    <kbd>V</kbd><span>Side view or behind. <kbd>G</kbd> changes the graphics.</span>
+    <kbd>1–6</kbd><span>Speed, 1× to 32×. <kbd>P</kbd> pauses.</span>
   </div>`;
 }

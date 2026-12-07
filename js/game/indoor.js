@@ -30,7 +30,7 @@ export const isIndoor = (c) => c.part === 'track' && c.track?.season === 'indoor
 export const indoorEvents = (c) => INDOOR_EVENTS[c.tier] || INDOOR_EVENTS.hs;
 // why there is no indoor season, in a line for the season-end page
 export function noIndoorWhy(c) {
-  if (c.tier === 'hs') return `High schools in the ${c.region} don't run a winter track season: it's a winter break, then outdoor track.`;
+  if (c.tier === 'hs') return `High schools in the ${c.region} don't run a winter track season, so it's a winter break, then outdoor track.`;
   if (c.tier === 'college') return `${conferenceOf(K.program(c) || PROGRAMS[0])?.short || 'Your conference'} has no indoor championship, so your team takes a winter break.`;
   return '';
 }

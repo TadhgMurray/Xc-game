@@ -119,13 +119,13 @@ export function eventOutlook(c, ath = c.ath, indoor = I.isIndoor(c)) {
 // What a pick means over the season, in a line (or '')
 export function eventNote(c, ev, indoor = I.isIndoor(c)) {
   if (indoor) return I.meetEventsLine(c, ev);
-  const nats = c.tier === 'hs' && (ev === 5000 || ev === SC2000) ? ' Only nationals holds it; until then you run the 3200.' : '';
-  if (isSteeple(ev)) return `Hurdling ${Math.round(hurdling(c.ath))}/99: every steeple you run makes you smoother over the barriers and the water.${nats}`;
+  const nats = c.tier === 'hs' && (ev === 5000 || ev === SC2000) ? ' Only nationals has it. Until then you run the 3200.' : '';
+  if (isSteeple(ev)) return `Hurdling ${Math.round(hurdling(c.ath))}/99. Every steeple you run makes you smoother over the barriers.${nats}`;
   if (nats) return nats.trim();
   if (c.tier === 'hs' && ev === 1600) return 'The mile at nationals.';
   if (c.tier === 'hs' && ev === 3200) return 'The two mile at nationals.';
   if (c.tier === 'pro' && ev === 1500 && c.sex === 'M') return 'The Bowerman Mile at the Pre and the Dream Mile at Bislett.';
-  if (c.tier === 'pro' && ev === 3000) return 'Held at the NYC Grand Prix and Herculis; the 5000 everywhere else.';
+  if (c.tier === 'pro' && ev === 3000) return 'Run at the NYC Grand Prix and Herculis. Elsewhere it\'s the 5000.';
   return '';
 }
 export function suggestEvents(c, ath = c.ath, indoor = I.isIndoor(c)) {
@@ -392,9 +392,9 @@ export const trackRating = (a) => 0.55 * a.end + 0.2 * a.spd + 0.15 * a.kck + 0.
 const WHY_LINE = {
   injured: 'You missed the meet with an injury.',
   resting: 'You sat the meet out, resting a niggle.',
-  redshirt: 'Redshirt year: you trained through the championship meets.',
-  dnq: 'You did not qualify in your events.',
-  notinvited: 'The race is invitation only, and you were not on the list: a fast PR or a state medal gets you in.',
+  redshirt: 'Redshirt year. You trained through the championship meets.',
+  dnq: 'You didn\'t qualify in your events.',
+  notinvited: 'Invitation only, and you weren\'t on the list. A fast PR or a state medal would get you in.',
   none: 'This meet doesn\'t hold your event.',
 };
 
@@ -413,14 +413,14 @@ export function recordTrackRace(c, race, meet, ev) {
     entry.rating = ratingOf(race, P); // performance rating (js/sim/rating.js)
     if (cur.unattached) entry.unattached = true;
     const k = cur.events.indexOf(ev);
-    if (k > 0) { entry.double = true; out.lines.push(`Second race of your double: tired legs cost you about 1%.`); }
+    if (k > 0) { entry.double = true; out.lines.push(`Second race of the double. Tired legs cost you about 1%.`); }
     // personal record and season best
     const prev = t.prs[ev];
     const sb = seasonBest(c, ev);
     if (!prev || P.time < prev.time) {
       t.prs[ev] = { time: P.time, s: c.season, tier: c.tier, year: c.year, meet: meet.name, venue: venueName(meet) };
       entry.pr = true; out.pr = true;
-      out.lines.push(prev ? `PR! ${fmtMark(P.time)} in the ${eventName(ev)}, ${(prev.time - P.time).toFixed(2)} s faster than your old best.` : `Your first ${eventName(ev)} on the books: ${fmtMark(P.time)}.`);
+      out.lines.push(prev ? `PR in the ${eventName(ev)}: ${fmtMark(P.time)}, ${(prev.time - P.time).toFixed(2)} s faster than your old best.` : `Your first ${eventName(ev)} on the books: ${fmtMark(P.time)}.`);
     } else if (sb && P.time < sb.time) { entry.sb = true; out.sb = true; out.lines.push(`Season best in the ${eventName(ev)}: ${fmtMark(P.time)}. Your PR is ${fmtMark(prev.time)}.`); }
     else if (!sb) { entry.sb = true; out.sb = true; }
     out.lines.push(...ratingLines(c, entry));
@@ -523,11 +523,11 @@ export function finishTrackMeet(c, meet) {
       if (!d?.place) continue;
       if (nextM) out.lines.push(how === 'place' ? `${eventName(ev)}: ${ordinal(d.place)}, in the top ${top}. You're through to the ${nextM.name}.` : how === 'time' ? `${eventName(ev)}: ${ordinal(d.place)}, but ${fmtMark(d.time)} beats the ${(meet.indoor ? I.INDOOR_STD_LABEL : STD_LABEL)[meet.qualify.std]} standard (${fmtMark(std)}). You're through to the ${nextM.name}.` : `${eventName(ev)}: ${ordinal(d.place)}. Not enough for the ${nextM.name} (top ${top}${std ? ` or ${fmtMark(std)}` : ''}).`);
       else if (meet.key === 'tusa' && how) {
-        out.lines.push(`Top three at the US Championships: you made the national team in the ${eventName(ev)}.`);
+        out.lines.push(`Top three at the US Championships. You made the national team in the ${eventName(ev)}.`);
         c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: 1, label: `US team, ${eventName(ev)}` });
         K.note(c, `You made the US team in the ${eventName(ev)}.`, 'good');
       } else if (meet.key === 'iusa' && how) {
-        out.lines.push(`Top two at the US Indoor Championships: you made the team for the World Indoors in the ${eventName(ev)}.`);
+        out.lines.push(`Top two at the US Indoor Championships. You made the national team for World Indoors in the ${eventName(ev)}.`);
         c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: 1, label: `US team for the World Indoors, ${eventName(ev)}` });
         K.note(c, `You made the US team for the World Indoors in the ${eventName(ev)}.`, 'good');
       }
@@ -536,8 +536,8 @@ export function finishTrackMeet(c, meet) {
   }
   if (c.tier === 'college' && !['tregional', 'tncaa', 'incaa'].includes(meet.key)) {
     out.lines.push(...updateList(c));
-    if (meet.key === 'tconf' && !c.qual.tlist) out.lines.push('No season best under the First Round standard: the season ends at conference.');
-    if (meet.key === 'iconf' && !c.qual.ilist) out.lines.push('No season best under the NCAA Indoor standard: the indoor season ends at conference.');
+    if (meet.key === 'tconf' && !c.qual.tlist) out.lines.push('No season best under the First Round standard, so the season ends at conference.');
+    if (meet.key === 'iconf' && !c.qual.ilist) out.lines.push('No season best under the NCAA Indoor standard, so the indoor season ends at conference.');
   }
   // the meet's line on the schedule (and what college coaches read)
   const raced = cur.events.filter((ev) => !CR.isRelayKey(ev)).map((ev) => ({ ev, ...cur.done[ev] })).filter((x) => x.place);

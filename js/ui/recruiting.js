@@ -57,7 +57,7 @@ function profileHtml(c) {
   const tprs = R.trackPRs(c);
   return `<div class="panel"><h3>What coaches see</h3>
     <div class="rprof"><div><span class="label">Recruit rating</span><span class="stars big-stars">${stars(R.recruitStars(s))}</span></div><div><span class="label">Score</span><b class="num">${s}</b></div><div><span class="label">Best 5K (course-adjusted)</span><b class="num">${b ? fmtTime(b.time, 0) : '—'}</b></div><div title="${br ? esc(`${br.meet}: worth ${fmtTime(br.rating.flat, br.rating.ev < 3000 ? 1 : 0)} for ${eventName(br.rating.ev)} on a flat track`) : ''}"><span class="label">Best rating</span><b class="num">${br ? br.rating.pts : '—'}</b></div><div><span class="label">Official visits left</span><b class="num">${R.ensureRecruit(c).visitsLeft}</b></div>${tprs.map((p) => `<div><span class="label">${eventName(p.ev)} PR (track)</span><b class="num">${fmtTime(p.time, 2)}</b></div>`).join('')}</div>
-    ${hs.length ? `<ul class="sched">${hs.map((h) => `<li><span class="wk">S${h.s}</span><span class="t">${esc(h.meet)}<small>${h.track ? `${esc(eventName(h.event))}, ${esc(h.venue || courseById(h.course).name)}` : esc(courseById(h.course).name)}</small></span><span class="rs">${ordinal(h.place)}, ${fmtTime(h.time, h.track ? 2 : 0)}</span></li>`).join('')}</ul>` : '<p class="muted" style="margin:10px 0 0">No big-meet results yet. State, regionals, the big invitationals and the spring track championships are where coaches look.</p>'}
+    ${hs.length ? `<ul class="sched">${hs.map((h) => `<li><span class="wk">S${h.s}</span><span class="t">${esc(h.meet)}<small>${h.track ? `${esc(eventName(h.event))}, ${esc(h.venue || courseById(h.course).name)}` : esc(courseById(h.course).name)}</small></span><span class="rs">${ordinal(h.place)}, ${fmtTime(h.time, h.track ? 2 : 0)}</span></li>`).join('')}</ul>` : '<p class="muted" style="margin:10px 0 0">No big-meet results yet. Coaches look at state, regionals, the big invitationals and the spring track championships.</p>'}
   </div>`;
 }
 
@@ -76,10 +76,10 @@ export function recruitingBoard(app, c, { signing = false, back, onSign } = {}) 
     return a.join('');
   };
   const lead = signing
-    ? (committed ? `You're committed to ${committed.name}. Sign your letter of intent, or take one of the other offers.` : opts.some((o) => !o.walkOn) ? 'Pick a school and sign. Scholarship, coach, depth chart and distance from home all matter for the next four years.' : 'No scholarship offers came. You can still walk on and earn a spot.')
+    ? (committed ? `You're committed to ${committed.name}. Sign your letter of intent, or take one of the other offers.` : opts.some((o) => !o.walkOn) ? 'Pick a school and sign.' : 'No scholarship offers came. You can still walk on and earn a spot.')
     : c.year < 2 ? 'College coaches start watching results in your sophomore year.'
-      : c.year < 4 ? 'Coaches are watching. Offers start at the end of junior year for the best runners, and come through senior season. Official visits open in senior year.'
-        : committed ? `Committed to ${committed.name}. Signing day is at the end of the season.` : 'Senior year: offers arrive after good races. Use your official visits wisely, then commit or wait for signing day.';
+      : c.year < 4 ? 'Coaches are watching. The best runners get offers from the end of junior year, the rest during senior season. Official visits open senior year.'
+        : committed ? `Committed to ${committed.name}. Signing day is at the end of the season.` : 'Senior year. Offers come after good races. Use your official visits, then commit or wait for signing day.';
   R.markRead(c); K.saveCareer(c);
   app.page(`
     <div class="band"><div class="band-in">
@@ -133,14 +133,14 @@ export function offseasonScreen(app, c, { onDone }) {
   const spot = 1 + c.mates.filter((m) => ovr(m.a) > ovr(c.ath.a)).length;
   const left = 4 - (c.colSeasons ?? 0);
   const portal = c.phase === 'portal' ? c.portal : null;
-  const terms = spot <= 5 ? 'Your coach would take you back on the same terms.' : `You're #${spot} on the roster: if you leave and come back, your scholarship ${c.schol === 'none' ? 'stays at zero' : 'may go to someone else'}.`;
+  const terms = spot <= 5 ? 'Your coach would take you back on the same terms.' : `You're #${spot} on the roster. If you leave and come back, your scholarship ${c.schol === 'none' ? 'stays at zero' : 'may go to someone else'}.`;
   const prevRows = c.history.filter((h) => h.s === c.season - 1 && h.tier === 'college');
   const best = bestResult(prevRows);
   app.page(`
     <div class="band"><div class="band-in">
       <div class="crumbs"><span class="tag">${portal ? 'Transfer portal' : 'Off-season'}</span><span style="opacity:.85">${esc(fullName(c.ath))}, ${esc(c.team.name)}</span></div>
       <h2>${portal ? 'In the transfer portal' : 'Stay or go?'}</h2>
-      <p class="lead">${portal ? `${portal.offers.length ? `${portal.offers.length} programme${portal.offers.length > 1 ? 's want' : ' wants'} you.` : 'Nobody has called yet.'} Moving changes your coach, your teammates and your home meets. ${portal.back === c.schol ? `${p.name} would still take you back.` : `${p.name} would take you back with ${scholLabel(portal.back).toLowerCase()}.`}` : `${left} year${left === 1 ? '' : 's'} of eligibility left. ${best ? `Best result last season: ${ordinal(best.place)}${best.track ? ` in the ${eventName(best.event)}` : ''} at the ${best.meet}.` : ''}`}</p>
+      <p class="lead">${portal ? `${portal.offers.length ? `${portal.offers.length} programme${portal.offers.length > 1 ? 's want' : ' wants'} you.` : 'Nobody has called yet.'} ${portal.back === c.schol ? `${p.name} would still take you back.` : `${p.name} would take you back with ${scholLabel(portal.back).toLowerCase()}.`}` : `${left} year${left === 1 ? '' : 's'} of eligibility left. ${best ? `Best result last season: ${ordinal(best.place)}${best.track ? ` in the ${eventName(best.event)}` : ''} at the ${best.meet}.` : ''}`}</p>
     </div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:22px">
       ${!portal && c.news?.length ? `<div class="panel"><h3>Over the summer</h3><div class="log">${c.news.map((t) => `<p>${esc(t)}</p>`).join('')}</div></div>` : ''}

@@ -23,17 +23,17 @@ export function raceReport(race, myTeam) {
   const W = res[0].r, second = res[1]?.r;
   const out = [], U = unit(race), trk = race.course.track;
   const margin = second ? second.time - W.time : 0;
-  const how = margin < 1 ? 'in a sprint to the line' : margin < 4 ? `by ${margin.toFixed(1)} seconds` : margin < 15 ? `by ${margin.toFixed(1)} seconds, clear in the final ${U.one}` : `by ${Math.round(margin)} seconds, alone for the last stretch`;
+  const how = margin < 1 ? 'in a sprint for the line' : margin < 4 ? `by ${margin.toFixed(1)} seconds` : margin < 15 ? `by ${margin.toFixed(1)} seconds, clear in the final ${U.one}` : `by ${Math.round(margin)} seconds, alone for the last stretch`;
   const leads = race.events.filter((e) => e.type === 'lead');
   const lastLead = [...leads].reverse().find((e) => e.who === W.ath.id);
   const wireToWire = !leads.some((e) => e.who !== W.ath.id) && W.kmPlace.every((p) => p === 1);
   let p1 = `${fullName(W.ath)}${W.team ? ` (${W.team.name})` : ''} won in ${fmtTime(W.time)} ${how}.`;
-  if (wireToWire) p1 += ' They led from the gun and nobody got close enough to ask a question.';
-  else if (lastLead) p1 += ` The decisive move came at ${fmtTime(lastLead.t, 0)}, when they took the lead ${lastLead.text.replace(/\.$/, '').replace(/^.*? takes the lead /, '')}.`;
-  else if (W.kmPlace.length && W.kmPlace[W.kmPlace.length - 1] > 1) p1 += ` They were ${ordinal(W.kmPlace[W.kmPlace.length - 1])} at the ${trk ? 'last lap split' : 'last kilometre marker'} and closed it down late.`;
+  if (wireToWire) p1 += ' They led from start to finish.';
+  else if (lastLead) p1 += lastLead.where ? ` They took the lead for good on ${lastLead.where} at ${fmtTime(lastLead.t, 0)}.` : ` They took the lead for good at ${fmtTime(lastLead.t, 0)}.`;
+  else if (W.kmPlace.length && W.kmPlace[W.kmPlace.length - 1] > 1) p1 += ` They were ${ordinal(W.kmPlace[W.kmPlace.length - 1])} at the ${trk ? 'last lap split' : 'last kilometre marker'} and came through late.`;
   out.push(p1);
   const faders = race.events.filter((e) => e.type === 'bonk').slice(0, 2).map((e) => race.runners.find((r) => r.ath.id === e.who)).filter(Boolean);
-  if (faders.length) out.push(`${faders.map((r) => `${shortName(r.ath)} (${ordinal(r.place)})`).join(' and ')} went with the early pace and paid for it in the second half.`);
+  if (faders.length) out.push(`${faders.map((r) => `${shortName(r.ath)} (${ordinal(r.place)})`).join(' and ')} went out too fast and paid for it.`);
   const P = race.player;
   if (P) {
     const kp = P.kmPlace;
@@ -44,7 +44,7 @@ export function raceReport(race, myTeam) {
       s += `, after going through ${U.first} in ${ordinal(first)}`;
       if (P.place < kp[kp.length - 1]) { const n = kp[kp.length - 1] - P.place; s += ` and passing ${n} runner${n === 1 ? '' : 's'} after the ${trk ? 'last lap split' : 'last marker'}`; }
       else if (P.place > kp[kp.length - 1]) { const n = P.place - kp[kp.length - 1]; s += `, but you lost ${n} place${n === 1 ? '' : 's'} in the run-in`; }
-      if (best < P.place - 3) s += `. You were as high as ${ordinal(best)} at one point`;
+      if (best < P.place - 3) s += `. You were up to ${ordinal(best)} at one point`;
     }
     const sp = P.splits.map((t, i) => t - (i ? P.splits[i - 1] : 0));
     if (U.drop) sp.shift();
@@ -56,7 +56,7 @@ export function raceReport(race, myTeam) {
   const teams = race.teamScores();
   if (teams.length >= 2) {
     const a = teams[0], b = teams[1], T = race.teams[a.teamId];
-    out.push(`${T.name} won the team title with ${a.score} points, ${b.score - a.score === 0 ? `on the ${ordinal((race.scoring?.scorers || 5) + 1)}-runner tiebreak` : `${b.score - a.score} clear of ${race.teams[b.teamId].name}`}. Their 1–5 spread was ${a.spread != null ? fmtTime(a.spread, 0) : '—'}.`);
+    out.push(`${T.name} won the team title with ${a.score} points, ${b.score - a.score === 0 ? `on the ${ordinal((race.scoring?.scorers || 5) + 1)}-runner tiebreak` : `${b.score - a.score} ahead of ${race.teams[b.teamId].name}`}. Their 1–5 spread was ${a.spread != null ? fmtTime(a.spread, 0) : '—'}.`);
     if (myTeam && a.teamId !== myTeam) { const m = teams.find((x) => x.teamId === myTeam); if (m) out.push(`${race.teams[myTeam].name} placed ${ordinal(m.place)} with ${m.score} points.`); }
   }
   return out;
@@ -69,7 +69,7 @@ function rateNote(race, rr) {
   const course = C.track && C.indoor ? `Course: a ${C.oval?.bank ? 'banked' : 'flat'} ${C.lap} m track indoors${C.alt > 300 ? `, ${Math.round(C.alt / 10) * 10} m up` : ''}, ${esc(courseLine(rr.course))} against a 400 m track outdoors.`
     : C.track ? 'Course: a 400 m track.' : `Course: ${esc(courseLine(rr.course))} against a flat track${parts.length ? ` (${esc(parts.join(', '))})` : ''}.`;
   const today = day.length ? `Today: ${esc(day.join(', '))}.` : 'Today: cool and still, no adjustment.';
-  return `${course} ${today} Ratings take both out, so a race here compares with any other.`;
+  return `${course} ${today} The rating takes both out.`;
 }
 
 // what the photo decided, in a line

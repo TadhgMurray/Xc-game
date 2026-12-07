@@ -154,3 +154,5 @@ await import('./pixel.test.js');
 await import('./ui.test.js');
 // runner names: the pools, no repeats in a field, no famous runners, old saves keep their names
 await import('./names.test.js');
+// the game's words: no stock phrases or exclamation marks, plain race commentary
+await import('./words.test.js');

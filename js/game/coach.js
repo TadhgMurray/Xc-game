@@ -43,13 +43,13 @@ export function traitWords(e) {
     ambition: e.ambition >= 0.66 ? 'Ambitious' : e.ambition <= 0.33 ? 'Easy-going' : 'Steady',
   };
 }
-export const trustWord = (t) => (t >= 80 ? 'Believes in you' : t >= 60 ? 'Trusts you' : t >= 40 ? 'Unsure of you' : t >= 25 ? 'Doubts you' : 'Ready to leave');
+export const trustWord = (t) => (t >= 80 ? 'Believes in you' : t >= 60 ? 'Trusts you' : t >= 40 ? 'Unsure of you' : t >= 25 ? 'Doubts you' : 'Thinking of leaving');
 
 // --- a new coach and prospects ------------------------------------------------------------
 export function newCoach({ name = 'Coach', region = 'Northeast', seed = (Math.random() * 1e9) | 0 } = {}) {
   const g = { v: 1, seed, name, region: HS_TEAMS[region] ? region : 'Northeast', year: 1, rep: START_REP, weeks: 0, squad: [], prospects: [], alumni: [], log: [], phase: null, pending: null, yearEnd: null, nextId: 1, repYear: START_REP };
   g.prospects = makeProspects(g, 3);
-  note(g, `You hang out your shingle as a running coach in the ${g.region}. Three young runners want to work with you. Pick one.`, 'good');
+  note(g, `You set up as a running coach in the ${g.region}. Three young runners want to work with you.`, 'good');
   return g;
 }
 
@@ -426,7 +426,7 @@ export function decideCollege(g, id, advisedPid) {
   if (!same) lines.push(listens ? { t: 'They took your advice over their own first choice.', k: 'good' } : { t: `They went with their own choice, not yours (${programById(adv.progId).name}).`, k: 'bad' });
   if (!same && !listens) trustBy(g, e, -2, '', null);
   const dr = repBy(g, { full: 4, need: 3, partial: 2.5, none: 1 }[pick.schol] * (pick.walkOn ? 0.4 : 1) * (0.6 + pick.prestige / 200));
-  lines.push({ t: `Sending a runner to college: reputation +${dr.toFixed(1)}.`, k: 'good' });
+  lines.push({ t: `A runner off to college. Reputation +${dr.toFixed(1)}.`, k: 'good' });
   d.done = true; d.lines = lines;
   note(g, lines[0].t, 'good');
   return lines;

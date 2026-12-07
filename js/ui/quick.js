@@ -46,12 +46,12 @@ export function paintCourseThumbs(root = document) {
 // Quick race is race day only: no training, no form, everyone fit and rested. Who you are
 // is a level and a strength; the rest is tactics.
 const STRENGTHS = {
-  allround: { label: 'All-rounder', sub: 'No weaknesses, no tricks', mod: {} },
-  kicker: { label: 'Kicker', sub: 'Sit in, then fly over the last 400 m', mod: { kck: 12, spd: 6, end: -2, hil: -3 } },
-  grinder: { label: 'Grinder', sub: 'Big engine; make it hard from a long way out', mod: { end: 3, con: 4, kck: -8, spd: -5 } },
-  climber: { label: 'Climber', sub: 'Attack the hills, hang on elsewhere', mod: { hil: 14, kck: -5, spd: -3 } },
+  allround: { label: 'All-rounder', sub: 'Good at everything, great at nothing', mod: {} },
+  kicker: { label: 'Kicker', sub: 'Sits in, then kicks the last 400 m', mod: { kck: 12, spd: 6, end: -2, hil: -3 } },
+  grinder: { label: 'Grinder', sub: 'Strong, not fast. Makes it hard from a long way out', mod: { end: 3, con: 4, kck: -8, spd: -5 } },
+  climber: { label: 'Climber', sub: 'Attacks the hills and hangs on elsewhere', mod: { hil: 14, kck: -5, spd: -3 } },
   mudder: { label: 'Mudder', sub: 'The worse the ground, the better', mod: { mud: 15, hil: 3, kck: -5, spd: -4 } },
-  steepler: { label: 'Steepler', sub: 'Clean over the barriers and the water jump', mod: { kck: -3, spd: -2 }, hrd: 18, track: true },
+  steepler: { label: 'Steepler', sub: 'Clean over the barriers and the water', mod: { kck: -3, spd: -2 }, hrd: 18, track: true },
 };
 const GOAL = { varsity: 0.25, star: 0.08, phenom: 0 };
 
@@ -96,7 +96,7 @@ export function quickRace(app, preset = {}) {
       <div class="band"><div class="band-in">
         <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button></div>
         <h2>Quick race</h2>
-        <p class="lead">Race day only: no training, no form. Everyone toes the line fit and rested, so it comes down to tactics: when you move, who you follow, where you hide from the wind, and whether you have anything left for the last 400 m.</p>
+        <p class="lead">One race. Everyone starts fit and rested, so it's won on tactics.</p>
       </div></div>
       <div class="page"><div class="page-in" style="display:grid;gap:30px">
         <div><div class="seg" data-k="kind" style="margin-bottom:14px"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div>
@@ -110,7 +110,7 @@ export function quickRace(app, preset = {}) {
             <div><span class="label">You</span><div class="seg" data-k="role"><button data-v="race" class="${st.role === 'race' ? 'on' : ''}">Race it</button><button data-v="watch" class="${st.role === 'watch' ? 'on' : ''}">Watch it</button></div></div>
           </div>
           <div style="display:grid;gap:18px;align-content:start;${st.role === 'watch' ? 'opacity:.4;pointer-events:none' : ''}">
-            ${rel ? `<div><span class="label">Your leg</span><div class="seg" data-k="leg">${rel.legs.map((d, k) => `<button data-v="${k}" class="${+st.leg === k ? 'on' : ''}">Leg ${k + 1}, ${d} m</button>`).join('')}</div><div class="muted" style="font-size:14px;margin-top:6px">AI teammates run the other legs.</div></div>` : ''}
+            ${rel ? `<div><span class="label">Your leg</span><div class="seg" data-k="leg">${rel.legs.map((d, k) => `<button data-v="${k}" class="${+st.leg === k ? 'on' : ''}">Leg ${k + 1}, ${d} m</button>`).join('')}</div></div>` : ''}
             <div><label class="label" for="q-name">Runner name</label><input type="text" id="q-name" value="${esc(st.name)}" maxlength="28" autocomplete="off"></div>
             <div><span class="label">Level</span><div class="seg" data-k="level">${LEVELS.map((l) => `<button data-v="${l.k}" class="${st.level === l.k ? 'on' : ''}">${l.label}</button>`).join('')}</div></div>
             <div><span class="label">Your strength</span><div class="chips" data-k="str">${strs.map(([k, t]) => `<button class="chip ${st.str === k ? 'on' : ''}" data-v="${k}" title="${esc(t.sub)}">${t.label}</button>`).join('')}</div><div class="muted" style="font-size:14px;margin-top:6px">${esc(STRENGTHS[st.str].sub)}</div></div>
@@ -229,7 +229,7 @@ export function atlas(app, sel = 'vcp') {
       <div class="band"><div class="band-in">
         <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button></div>
         <h2>Course atlas</h2>
-        <p class="lead">${COURSES.length} courses, from New York's Flats to the mills of Lombardy and the banks of the Danube. ${COURSES.filter((k) => k.source && !k.source.approx).length} are traced from OpenStreetMap paths with real terrain heights; the race routes on them are reconstructions. ${((n) => `${n} more ${n === 1 ? 'is' : 'are'}`)(COURSES.filter((k) => k.source?.approx).length)} laid out by hand on the map of the real venue, with real heights. The other ${COURSES.filter((k) => !k.source).length} are drawn from descriptions.</p>
+        <p class="lead">${COURSES.filter((k) => k.source && !k.source.approx).length} of the ${COURSES.length} courses are traced from OpenStreetMap with real heights. ${((n) => `${n} ${n === 1 ? 'is' : 'are'}`)(COURSES.filter((k) => k.source?.approx).length)} laid out by hand on a map of the park, and ${COURSES.filter((k) => !k.source).length} are drawn from race descriptions.</p>
       </div></div>
       <div class="page"><div class="page-in" style="display:grid;gap:30px">
         <div class="grid2" style="align-items:start">
@@ -240,14 +240,14 @@ export function atlas(app, sel = 'vcp') {
             <div class="muted" style="font-size:18px">${esc(c.place)}</div>
             <p style="font-size:17px">${esc(c.blurb)}</p>
             <p class="muted" style="font-size:15px">Known for: ${esc(c.meets)}</p>
-            <p class="muted" style="font-size:13px">${c.source ? `Map © ${esc(c.source.map)} contributors. Elevation: ${esc(c.source.elev)} via OpenTopoData. ${c.source.approx ? 'Loop laid out by hand on the venue, not the exact race route.' : 'Route reconstructed.'}` : 'Layout approximated from race descriptions'}</p>
+            <p class="muted" style="font-size:13px">${c.source ? `Map © ${esc(c.source.map)} contributors. Elevation: ${esc(c.source.elev)} via OpenTopoData. ${c.source.approx ? 'Loop laid out by hand, not the exact race route.' : 'Race route is our best reconstruction.'}` : 'Drawn from race descriptions.'}</p>
             <div class="meters" style="grid-template-columns:repeat(4,minmax(0,1fr))">
               <div class="meter"><span class="label">Lap</span><div class="v">${(c.lap / 1000).toFixed(2)} km</div></div>
               <div class="meter"><span class="label">Climb</span><div class="v">${st.gain} m</div></div>
               <div class="meter" title="How much slower than a flat 400 m track, for a 15:00 5K runner"><span class="label">Rating</span><div class="v">${secText(cr.sec5k)}<small style="font-size:14px"> /5K</small></div></div>
               <div class="meter"><span class="label">Race day</span><div class="v">${c.temp}°C</div></div>
             </div>
-            <p class="rate-parts"><b>${secText(cr.sec5k)} per 5 km against a flat track</b> (${cr.pct >= 0 ? '+' : '−'}${Math.abs(cr.pct).toFixed(1)}%): a ${fmtTime(REF5K, 0)} 5000 m runner on a track runs about ${fmtTime(REF5K + cr.sec5k, 0)} for 5 km here at the same effort. ${courseParts(cr).length ? `Where it goes: ${esc(courseParts(cr).join(', '))}.` : ''} Heat and wind on the day come on top.</p>
+            <p class="rate-parts">A ${fmtTime(REF5K, 0)} 5000 m runner on the track runs about <b>${fmtTime(REF5K + cr.sec5k, 0)}</b> for 5 km here (${cr.pct >= 0 ? '+' : '−'}${Math.abs(cr.pct).toFixed(1)}%). ${courseParts(cr).length ? `${esc(courseParts(cr).join(', ').replace(/^./, (m) => m.toUpperCase()))}.` : ''} Heat and wind on the day are extra.</p>
             <p class="rate-parts muted">${rates.map((x) => `${esc(x.l)} ${esc(xcDist(x.D))}: ${secText(x.sec5k)}`).join('; ')}</p>
             <span class="label">Surface</span>
             <div style="display:flex;height:14px;overflow:hidden;margin-bottom:6px">${Object.entries(surf).map(([k, v]) => `<i style="flex:${v};background:${{ grass: '#6f9a45', dirt: '#b38a5c', woods: '#556b3a', mud: '#5b4330', paved: '#8a8a8a', gravel: '#a39a8a', sand: '#d8c39a' }[k]}"></i>`).join('')}</div>
