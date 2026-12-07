@@ -69,7 +69,7 @@ test('several people race at once, each on their own controls', () => {
     race.simulateToEnd(0.25);
     // each hears about their own finish
     // (a photo finish is announced as that instead)
-    for (const r of [A, B]) assert.ok(r.photo || race.events.some((e) => e.type === 'player' && e.who === r.ath.id && /cross the line/.test(e.text)), 'finish line for ' + r.ath.id);
+    for (const r of [A, B]) assert.ok(r.photo || race.events.some((e) => e.type === 'player' && e.who === r.ath.id && /^You're \d+(st|nd|rd|th), /.test(e.text)), 'finish line for ' + r.ath.id);
     return { race, A, B };
   };
   const x = run(0.9, 1.0), y = run(1.0, 0.9);

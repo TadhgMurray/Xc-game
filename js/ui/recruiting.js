@@ -7,7 +7,7 @@ import { courseById, eventName } from '../data/courses.js';
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
 import { bestResult } from '../game/bests.js';
-import { programById, programRoster, projectedSpot, scholLabel, PHILOSOPHY, CULTURE, conferenceOf, distanceFromHome, prestigeOf } from '../game/programs.js';
+import { programById, programRoster, projectedSpot, scholLabel, PHILOSOPHY, CULTURE, conferenceOf, distanceFromHome, prestigeOf, coachOf } from '../game/programs.js';
 
 const stars = (n, of = 5) => '★'.repeat(n) + '☆'.repeat(of - n);
 const SCHOL_TAG = { full: 'green', partial: '', none: 'red', need: '' };
@@ -32,7 +32,7 @@ function pcard(c, pid, { schol, walkOn = false, actions = '', spotOf = null, sea
   const facts = [
     ['Conference', esc(v.conf.name)],
     ['Programme', `${stars(clamp(Math.round((v.prestige - 55) / 8), 1, 5))}, ${ordinal(v.rank)} in the preseason poll`],
-    ['Coach', `${esc(p.coach)}, <b>${esc(v.phil.label)}</b><br><span class="muted">${esc(v.phil.sub)}</span>`],
+    ['Coach', `${esc(coachOf(c, p))}, <b>${esc(v.phil.label)}</b><br><span class="muted">${esc(v.phil.sub)}</span>`],
     ['Where', `${esc(p.region)} region, ${esc(v.dist.label)}, home course ${esc(v.home.name)}`],
     ['Roster', visited || spotOf != null ? `<b>#${spot} of ${v.of}</b>` : `${esc(v.depth)}`],
   ];
@@ -152,7 +152,7 @@ export function offseasonScreen(app, c, { onDone }) {
     : `
         <div class="choice2">
           <div class="choice"><span class="label">Stay</span><h3>${esc(p.name)}</h3>
-            <p>${esc(conferenceOf(p).name)}, Coach ${esc(p.coach)} (${esc(PHILOSOPHY[p.phil].label.toLowerCase())}), ${esc(scholLabel(c.schol))}</p>
+            <p>${esc(conferenceOf(p).name)}, Coach ${esc(coachOf(c, p))} (${esc(PHILOSOPHY[p.phil].label.toLowerCase())}), ${esc(scholLabel(c.schol))}</p>
             <p>About <b>#${spot}</b> on the depth chart. Team ranked ${ordinal(K.pollRank(c))}.</p>
             <button class="btn go" data-x="stay">Stay at ${esc(p.name)}</button></div>
           <div class="choice"><span class="label">Transfer portal</span><h3>See who wants you</h3>
@@ -170,7 +170,7 @@ export function offseasonScreen(app, c, { onDone }) {
       const from = c.team.name;
       K.transferTo(c, b.dataset.to);
       const q = K.program(c);
-      return onDone({ title: `Transferred to ${q.name}`, lines: [{ t: `From ${from} to ${q.name}: ${scholLabel(c.schol).toLowerCase()}.`, k: 'good' }, { t: `Coach ${q.coach} trains ${PHILOSOPHY[q.phil].label.toLowerCase()}: ${PHILOSOPHY[q.phil].detail}` }, { t: `New home course: ${courseById(q.home).name}. ${distanceFromHome(c.region, q).label}.` }] });
+      return onDone({ title: `Transferred to ${q.name}`, lines: [{ t: `From ${from} to ${q.name}: ${scholLabel(c.schol).toLowerCase()}.`, k: 'good' }, { t: `Coach ${coachOf(c, q)} trains ${PHILOSOPHY[q.phil].label.toLowerCase()}: ${PHILOSOPHY[q.phil].detail}` }, { t: `New home course: ${courseById(q.home).name}. ${distanceFromHome(c.region, q).label}.` }] });
     }
   };
 }

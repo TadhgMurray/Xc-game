@@ -108,7 +108,7 @@ export function specialize(ath, dist, rng) {
 const LEG_ORDER = [1, 3, 2, 0];
 export function relayField(rng, { divKey, relay, nTeams, level, include = [] }) {
   const R = RELAYS[relay];
-  const f = makeField(rng, { divKey, nTeams, perTeam: 4, level, avoid: include.flatMap((inc) => inc.legs) });
+  const f = makeField(rng, { divKey, nTeams, perTeam: 4, level, avoid: include.flatMap((inc) => inc.legs), stars: false });
   const byTeam = {};
   for (const e of f.entrants) (byTeam[e.teamId] ||= []).push(e.ath);
   const teams = { ...f.teams }, entrants = [];

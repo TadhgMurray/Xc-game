@@ -11,7 +11,7 @@ import { seasonSchedule, collegeCareerSchedule, DRIFT } from './schedule.js';
 import { trainWeek, freshness, offseasonGrowth, MILES, ensureTrainingState, FOCUS, formLabel } from './training.js';
 import * as B from './training.js'; // the body: niggles, injuries and rehab
 import * as W from './workouts.js'; // weeks of real sessions, workouts and the season plan
-import { PROGRAMS, programsFor, programById, programTeam, confMembers, regionPrefer, upgradeCareerIds, trainingMods, coachPlan, CULTURE, distanceFromHome, programRoster, programFreshmen, seasonStrengths, rosterStrength, scholLabel } from './programs.js';
+import { PROGRAMS, programsFor, programById, programTeam, confMembers, regionPrefer, upgradeCareerIds, trainingMods, coachPlan, CULTURE, distanceFromHome, programRoster, programFreshmen, seasonStrengths, rosterStrength, scholLabel, coachNames, legacyCoachNames } from './programs.js';
 import * as R from './recruiting.js';
 import * as T from './track.js';
 import { ratingOf, ratingLines, rateHistory } from './bests.js';
@@ -67,7 +67,7 @@ export function newCareer(o) {
   const c = {
     v: 2, seed, ath, sex: o.sex, region: o.region, archetype: o.archetype, talent: o.talent,
     tier: 'hs', year: 1, season: 1, wi: 0, part: 'xc',
-    team: school, mates: [],
+    team: school, mates: [], coaches: coachNames(),
     plan: { focus: 'base', miles: MILES.hs.def },
     sched: seasonSchedule('hs', o.region, 1),
     results: {}, qual: {}, prs: {}, history: [], trophies: [], log: [], h2h: {},
@@ -92,6 +92,9 @@ export function migrateCareer(c) {
     c.tier = ['hs', 'college', 'pro'].includes(c.tier) ? c.tier : 'hs';
     c.year = c.year || 1; c.season = c.season || 1; c.wi = c.wi || 0;
     if (c.seed == null) c.seed = 12345;
+    // college coaches' names: a save from before they were saved gets the names it showed then
+    if (!c.coaches || typeof c.coaches !== 'object') c.coaches = legacyCoachNames();
+    for (const p of PROGRAMS) c.coaches[p.id] ||= p.coach;
     for (const k of ['results', 'qual', 'prs', 'h2h']) if (!c[k] || typeof c[k] !== 'object') c[k] = {};
     for (const k of ['history', 'trophies', 'log', 'rivals', 'mates', 'formHist', 'news']) if (!Array.isArray(c[k])) c[k] = [];
     if (!c.plan) c.plan = { focus: 'base', miles: MILES[c.tier].def };

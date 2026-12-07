@@ -5,6 +5,7 @@
 
 import { RNG, clamp, hashStr } from '../util.js';
 import { COLLEGES } from '../data/names.js';
+import { OLD_POOLS } from '../data/legacyNames.js';
 import { makeAthlete, ovr } from '../sim/athlete.js';
 import { NameBook, coachName } from '../sim/naming.js';
 import { BASE_LEVEL } from './fields.js';
@@ -96,6 +97,21 @@ function build(t, i) {
 
 export const PROGRAMS = COLLEGES.map(build);
 const BY_ID = Object.fromEntries(PROGRAMS.map((p) => [p.id, p]));
+
+// Coaches' names are kept in the save (c.coaches, by programme id), so a coach keeps their name
+// whatever later versions do to the name pools. coachOf is the name to show.
+export const coachOf = (c, p) => (p && c?.coaches?.[p.id]) || p?.coach || '';
+export const coachNames = () => Object.fromEntries(PROGRAMS.map((p) => [p.id, p.coach]));
+// The names the old pools gave, for saves from before coaches were saved: the same seed and
+// the same draws as build() made then (philosophy, sex, given name, surname).
+export function legacyCoachNames() {
+  return Object.fromEntries(PROGRAMS.map((p) => {
+    const rng = new RNG(hashStr('programme:' + p.short));
+    rng.next();
+    const sex = rng.chance(0.35) ? 'F' : 'M';
+    return [p.id, `${rng.pick(sex === 'F' ? OLD_POOLS.FIRST_F : OLD_POOLS.FIRST_M)} ${rng.pick(OLD_POOLS.LAST)}`];
+  }));
+}
 
 // The fictional schools of earlier versions, mapped to a real programme like them,
 // so old saves still load.

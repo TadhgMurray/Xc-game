@@ -365,7 +365,7 @@ export function specialize(ath, ev, rng, tier = 'college') {
   const c = (x) => clamp(Math.round(x), 20, 99);
   if (m <= 800) { a.spd = c(a.spd + 4 + rng.normal(0, 2)); a.kck = c(a.kck + 4 + rng.normal(0, 2)); }
   else if (m <= 1700) { a.kck = c(a.kck + 2); }
-  if (isSteeple(ev)) ath.hrd = Math.round(clamp(rng.normal(HRD[tier] ?? 64, 9), 30, 95));
+  if (isSteeple(ev)) { const h = Math.round(clamp(rng.normal(HRD[tier] ?? 64, 9), 30, 95)); if (!ath.star) ath.hrd = h; } // a star's hurdling is their own
   ath.spec = ev;
   return ath;
 }

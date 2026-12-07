@@ -7,9 +7,13 @@
 // old rng.pick did, so seeded fields still race the same; repeats are stepped past in the
 // pool, not re-drawn.
 
-import { NATION_NAMES, US_GROUPS, US_MIX, ABROAD_MIX, COLLEGE_ABROAD, BLOCKED, COACH_FIRST_M, COACH_FIRST_F, US_FIRST_M, US_FIRST_F } from '../data/namePools.js';
+import { NATION_NAMES, US_GROUPS, US_MIX, ABROAD_MIX, COLLEGE_ABROAD, COACH_FIRST_M, COACH_FIRST_F, US_FIRST_M, US_FIRST_F } from '../data/namePools.js';
+import { STARS } from '../data/stars.js';
 
 const k = (s) => String(s ?? '').trim().toLowerCase();
+
+// the real runners' names (js/data/stars.js): an invented runner never takes one
+const RESERVED = new Set(STARS.map(([f, l]) => k(f) + ' ' + k(l)));
 
 export class NameBook {
   constructor(aths = []) { this.full = new Set(); this.lasts = new Map(); for (const a of aths) if (a?.last) this.add(a.first, a.last); }
@@ -43,7 +47,7 @@ function pools(origin, sex) {
   return { first: g.first[s], last: g.last };
 }
 
-const ok = (book, f, l) => k(f) !== k(l) && !BLOCKED.has(k(f) + ' ' + k(l)) && !(book && book.has(f, l));
+const ok = (book, f, l) => k(f) !== k(l) && !RESERVED.has(k(f) + ' ' + k(l)) && !(book && book.has(f, l));
 
 // Step through the pools from the drawn places to the first name that fits: a new full
 // name with a new surname, else a new full name, else whatever was drawn.

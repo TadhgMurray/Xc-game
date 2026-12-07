@@ -5,7 +5,7 @@
 import { RNG, clamp, hashStr, fmtTime, ordinal } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
 import { courseById, eventName } from '../data/courses.js';
-import { programsFor, prestigeOf, isLocal, programById, programTeam, conferenceOf, PHILOSOPHY, CULTURE, distanceFromHome, scholLabel, scholFor, programRoster, projectedSpot, seasonStrengths, nationalRank } from './programs.js';
+import { programsFor, prestigeOf, isLocal, programById, programTeam, conferenceOf, PHILOSOPHY, CULTURE, distanceFromHome, scholLabel, scholFor, programRoster, projectedSpot, seasonStrengths, nationalRank, coachOf } from './programs.js';
 
 export const VISITS = 5;
 const SCHOL_RANK = { full: 3, need: 2.5, partial: 2, none: 1 };
@@ -142,7 +142,7 @@ function pitch(c, entry) {
   return 'Interested.';
 }
 
-function coachSays(p) { return `Coach ${p.coach.split(' ')[1]}`; }
+function coachSays(c, p) { return `Coach ${coachOf(c, p).split(' ').slice(1).join(' ')}`; }
 
 // Called once a week in high school (sophomore year on). Returns news lines.
 export function recruitWeek(c, entry = null) {
@@ -164,7 +164,7 @@ export function recruitWeek(c, entry = null) {
   fresh.sort((a, b) => prestigeOf(b, c.sex) - prestigeOf(a, c.sex));
   const say = pitch(c, entry);
   for (const p of fresh.slice(0, 3)) {
-    msg(c, { kind: 'letter', pid: p.id, title: `${p.name} is interested`, text: `${coachSays(p)} sent a recruiting questionnaire: "${say}"` });
+    msg(c, { kind: 'letter', pid: p.id, title: `${p.name} is interested`, text: `${coachSays(c, p)} sent a recruiting questionnaire: "${say}"` });
     news.push(`${p.name} sent you a recruiting letter.`);
   }
   if (fresh.length > 3) {
@@ -178,7 +178,7 @@ export function recruitWeek(c, entry = null) {
     const watching = programsFor(c.sex).filter((p) => (r.interest[p.id] || 0) >= 45 && !r.offers[p.id]).sort((a, b) => prestigeOf(b, c.sex) - prestigeOf(a, c.sex));
     if (watching.length) {
       const p = watching[0];
-      msg(c, { kind: 'call', pid: p.id, title: `${p.name} will be watching`, text: `${coachSays(p)} will be at the ${e.meet.name}.` });
+      msg(c, { kind: 'call', pid: p.id, title: `${p.name} will be watching`, text: `${coachSays(c, p)} will be at the ${e.meet.name}.` });
       news.push(`${p.name} will watch you at the ${e.meet.name}.`);
     }
   }
