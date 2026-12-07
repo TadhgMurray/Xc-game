@@ -364,7 +364,29 @@ export class ChaseView {
   // (s), to be sorted and clipped with it, and stands at its height (z). Left on its own
   // stretch it was cut off along that far stretch's ground line, or a crest before it, and
   // hung in the air over the nearer ground, getting smaller as the camera went away from it.
+  // The height of the drawn ground under a point on the map (the strip whose height is nearest
+  // near, where two stretches of the course overlap), or near when no strip covers it.
+  groundZ(x, y, near) {
+    const S = this._S, Q = this._strips;
+    if (!S || !Q) return near;
+    let best = near, bd = Infinity;
+    for (let k = 0; k < S.length - 1 && Q[k]; k++) {
+      const q = Q[k];
+      if (x < q[8] || x > q[9] || y < q[10] || y > q[11]) continue;
+      let inside = false;
+      for (let i = 0, j = 3; i < 4; j = i++) {
+        const xi = q[2 * i], yi = q[2 * i + 1], xj = q[2 * j], yj = q[2 * j + 1];
+        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+      if (!inside) continue;
+      const a = S[k], b = S[k + 1], ax = a.a.x, ay = a.a.y, dx = b.a.x - ax, dy = b.a.y - ay;
+      const f = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1), z = a.z + (b.z - a.z) * f;
+      if (Math.abs(z - near) < bd) { bd = Math.abs(z - near); best = z; }
+    }
+    return best;
+  }
   reground(items, S, gap = 20) {
+    this._S = S;
     const n = S.length - 1;
     if (n < 1) return;
     // each strip's corners on the map and their bounds

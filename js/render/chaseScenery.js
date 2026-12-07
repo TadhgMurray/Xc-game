@@ -877,12 +877,13 @@ export class ChaseScenery {
     // shadow, away from the sun, softer when it's overcast
     const over = sc.course.weather !== 'clear' || (this.wxs ? this.wxs.dark > 0.12 : false);
     if (p.d < 160 && !(this.wxs && this.wxs.fog > 0.5)) {
-      const az = th.sun[0] * TAU + Math.PI, L = t.h * (0.35 + th.sun[1] * 0.6), r = t.h * 0.22;
+      const az = th.sun[0] * TAU + Math.PI, L = Math.min(9, t.h * (0.35 + th.sun[1] * 0.6)), r = Math.min(3.5, t.h * 0.22);
       const ex = Math.cos(az), ey = Math.sin(az), nx = -ey, ny = ex;
       const pts = [];
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * TAU, u = (Math.cos(a) * 0.5 + 0.5) * L, v = Math.sin(a) * r * (0.5 + 0.5 * Math.min(1, u / (L * 0.3)));
-        pts.push([t.x + ex * u + nx * v, t.y + ey * u + ny * v, z + 0.03]);
+        const x = t.x + ex * u + nx * v, y = t.y + ey * u + ny * v;
+        pts.push([x, y, (cv.groundZ ? cv.groundZ(x, y, z) : z) + 0.03]); // lies on the slope, not flat
       }
       ctx.beginPath();
       if (this.path(ctx, pts)) { ctx.fillStyle = `rgba(20,30,14,${(over ? 0.1 : 0.2) * fade})`; ctx.fill(); }
@@ -1119,7 +1120,8 @@ export class ChaseScenery {
         } else if (t !== 'paved') {
           // a clod or a stone, its shadow side
           const r = (0.02 + h2 * 0.035) * k, ry = r * clamp(Math.abs(B.vy) / Math.max(1, k) * 2.2, 0.3, 0.7);
-          (h2 < 0.5 ? P.c : P.cl).ellipse(x, y, r, ry, 0, 0, TAU);
+          const pc = h2 < 0.5 ? P.c : P.cl;
+          pc.moveTo(x + r, y); pc.ellipse(x, y, r, ry, 0, 0, TAU); // a new subpath, or it joins the last stone with a line
         }
       }
     }
