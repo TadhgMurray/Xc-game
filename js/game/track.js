@@ -227,7 +227,7 @@ export function venueCourse(meet) {
 export const venueName = (meet) => meet.venue?.name || courseById(meet.course)?.name || '';
 const fieldSize0 = (meet, ev) => (typeof meet.n === 'object' ? meet.n[ev] ?? 14 : ev === 800 ? Math.min(8, meet.n) : isSteeple(ev) ? Math.min(14, meet.n) : ev >= 10000 ? Math.min(24, Math.round(meet.n * 1.5)) : meet.n);
 // indoors an 800 is one to a lane on six lanes, and a 1000 ten at most
-const fieldSize = (meet, ev) => (meet.indoor && ev === 800 ? Math.min(6, fieldSize0(meet, ev)) : meet.indoor && ev === 1000 ? Math.min(10, fieldSize0(meet, ev)) : fieldSize0(meet, ev));
+export const fieldSize = (meet, ev) => (meet.indoor && ev === 800 ? Math.min(6, fieldSize0(meet, ev)) : meet.indoor && ev === 1000 ? Math.min(10, fieldSize0(meet, ev)) : fieldSize0(meet, ev));
 
 export function canStartTrack(c) { return (c.part !== 'track' || I.indoorDone(c)) && !c.phase && c.wi >= (c.sched?.length ?? 0); }
 // End of cross country, where there is one: the winter indoor season (see indoor.js)
@@ -313,6 +313,12 @@ export function rivalEvent(c, ath, indoor = false) {
   return lean > -3 ? 1500 : lean < -9 ? 10000 : 5000;
 }
 // rivals turn up where they would really race (see rivals.js), each in one of your events
+// The rivals at a meet, each with the event they run there (a team career sends these with
+// the runner, so every phone puts them in the same races)
+export function rivalsAtMeet(c, meet) {
+  const evs = trackEntry(c, meet, { injured: false }).events.filter((ev) => !CR.isRelayKey(ev));
+  return evs.flatMap((ev) => rivalsAt(c, meet, ev, evs).map((x) => ({ ...x, ev })));
+}
 function rivalsAt(c, meet, ev, events) {
   const out = [];
   for (const rv of RV.attending(c, meet)) {
@@ -345,18 +351,25 @@ export function buildTrackRace(c, meet, ev) {
     const ex = include.find((x) => x.team.id === rv.team.id);
     if (ex) ex.athletes.push(rv.ath); else include.push({ team: rv.team, athletes: [rv.ath] });
   }
+  const { entrants, teams } = trackEntrants(rng, { tier, sex: c.sex, meet, ev, include, myTeam: c.team, region: c.region, prog: K.program(c), strength: c.col?.str || null });
+  return RV.tagRace(c, new Race({ course: venueCourse(meet), divKey, distance: ev, entrants, teams, playerIds: runs ? [me.id] : [], scoring: scoringFor(tier), meetName: meet.name }));
+}
+// The field for one event: `include` (the school's runners and the rivals, as
+// [{ team, athletes, extra }]) and the rest of the field, picked for the event. Used by the
+// career and by team careers (teamCareer.js), which build the same race on every phone.
+export function trackEntrants(rng, { tier, sex, meet, ev, include, myTeam, region, prog = null, strength = null }) {
+  const divKey = K.divFor(tier, sex);
   const have = include.reduce((s, x) => s + x.athletes.length, 0);
   const need = Math.max(2, fieldSize(meet, ev) - have);
   // generate a pool of runners and take the best of it: a seeded section, or a final's qualifiers
   const nT = meet.teams || need;
-  const opts = { divKey, nTeams: nT, perTeam: Math.max(1, Math.ceil((need * (meet.depth || 1)) / nT)), level: BASE_LEVEL[tier] + meet.lvl, clubs: !!meet.clubs, exclude: meet.clubs ? [c.team.id] : [c.team.id, ...include.map((x) => x.team.id)], avoid: include.flatMap((x) => x.athletes), event: ev }; // only a few clubs: a rival's club still fields others
-  if (tier === 'hs' && meet.local) opts.region = c.region;
+  const opts = { divKey, nTeams: nT, perTeam: Math.max(1, Math.ceil((need * (meet.depth || 1)) / nT)), level: BASE_LEVEL[tier] + meet.lvl, clubs: !!meet.clubs, exclude: meet.clubs ? [myTeam.id] : [myTeam.id, ...include.map((x) => x.team.id)], avoid: include.flatMap((x) => x.athletes), event: ev }; // only a few clubs: a rival's club still fields others
+  if (tier === 'hs' && meet.local) opts.region = region;
   if (tier === 'college') {
-    const prog = K.program(c);
-    if (c.col?.str) opts.strength = c.col.str;
-    if (prog && meet.pool === 'conf') opts.only = confMembers(prog, c.sex);
-    if (prog && meet.pool === 'region') opts.prefer = programsFor(c.sex).filter((p) => ncaaRegion(p.region) === ncaaRegion(prog.region)).map((p) => p.id);
-    if (prog && meet.pool === 'home') opts.prefer = programsFor(c.sex).filter((p) => p.region === prog.region).map((p) => p.id);
+    if (strength) opts.strength = strength;
+    if (prog && meet.pool === 'conf') opts.only = confMembers(prog, sex);
+    if (prog && meet.pool === 'region') opts.prefer = programsFor(sex).filter((p) => ncaaRegion(p.region) === ncaaRegion(prog.region)).map((p) => p.id);
+    if (prog && meet.pool === 'home') opts.prefer = programsFor(sex).filter((p) => p.region === prog.region).map((p) => p.id);
     if (meet.pool === 'best') opts.best = !!opts.strength;
   }
   const f = makeField(rng, opts);
@@ -366,7 +379,7 @@ export function buildTrackRace(c, meet, ev) {
   const entrants = [], teams = {};
   for (const inc of include) { teams[inc.team.id] = inc.team; for (const ath of inc.athletes) entrants.push({ ath, teamId: inc.team.id, ...(inc.extra?.[ath.id] || {}) }); }
   for (const e of picked) { teams[e.teamId] = f.teams[e.teamId]; entrants.push(e); }
-  return RV.tagRace(c, new Race({ course: venueCourse(meet), divKey, distance: ev, entrants, teams, playerIds: runs ? [me.id] : [], scoring: scoringFor(tier), meetName: meet.name }));
+  return { entrants, teams };
 }
 
 // Your school's relay at the end of the meet: you on your leg, after your own races (which
@@ -396,6 +409,7 @@ const WHY_LINE = {
   dnq: 'Not qualified.',
   notinvited: 'Not invited.',
   none: 'This meet doesn\'t hold your event.',
+  notset: 'Not entered. The week was set without you.',
 };
 
 export function recordTrackRace(c, race, meet, ev) {

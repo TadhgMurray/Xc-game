@@ -1,7 +1,7 @@
 // A shared career on one device (js/game/mpCareer.js): setting it up, handing the device over
 // between turns, and race day when two or more of you are in the same race.
 
-import { $, $$, esc, ordinal, fmtTime } from '../util.js';
+import { $, $$, esc, ordinal, fmtTime, store } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
 import { HS_TEAMS } from '../data/names.js';
 import { REGIONS } from '../game/schedule.js';
@@ -13,6 +13,8 @@ import { hub, careerScreen, setSharedRoute } from './career.js';
 import { runRace } from './raceScreen.js';
 import { showResults } from './results.js';
 import { localHooks, gamepads } from './multi.js';
+import { splitOn } from './quickMulti.js';
+import { setBookCareer } from '../game/records.js';
 
 const kitSwatch = (k) => { const K2 = kitOf(k); return `<i class="kit-dot" style="--k1:${K2.colors[0]};--k2:${K2.colors[1]}"></i>`; };
 const LOOKS = [{ skin: '#d19a6e', hair: '#2e211a' }, { skin: '#f1c9a5', hair: '#a06a3a' }, { skin: '#8d5a3b', hair: '#151515' }, { skin: '#e5b48f', hair: '#d4a55a' }];
@@ -178,8 +180,12 @@ function turnOpts(app, g, x) {
 }
 
 // --- race day: two or more of you in the one race -------------------------------------------------------
+// the Screen pick (a view each, or one picture) is the quick race's, kept with it
+const screenPick = () => ({ screen: store.get('harrier.quick', {})?.screen });
+const setScreen = (v) => store.set('harrier.quick', { ...(store.get('harrier.quick', {}) || {}), screen: v });
 function raceDay(app, g, grp) {
   const meet = K.current(grp[0].c).meet;
+  setBookCareer(grp[0].c);
   const run = grp.filter((y) => K.squadFor(y.c, meet, { injured: !!K.outThisWeek(y.c), why: K.outThisWeek(y.c) || 'injured' }).runs);
   const pads = gamepads().length, touch = matchMedia('(pointer: coarse)').matches;
   const keys = touch ? Math.min(2, run.length) : 2 + Math.min(2, pads);
@@ -188,9 +194,13 @@ function raceDay(app, g, grp) {
       <p class="lead">${run.length > 1 ? `${run.map((y) => esc(fullName(y.c.ath))).join(', ')} race together.` : run.length ? `${esc(fullName(run[0].c.ath))} races. The rest watch.` : 'Nobody here can race this one.'}</p></div></div>
     <div class="page"><div class="page-in mpc-hand">
       ${run.length > 1 ? `<ul class="mpc-keys">${run.map((y, i) => `<li>${kitSwatch(y.kit)} <b>${esc(fullName(y.c.ath))}</b> <span class="muted">${i >= keys ? 'auto-pace (needs a controller)' : touch ? (i ? 'right side of the screen' : 'left side of the screen') : ['arrow keys, Space to surge', 'W A S D, left Shift to surge', 'controller 1', 'controller 2'][i]}</span></li>`).join('')}</ul>${touch ? '<p class="muted mpc-small">Hold the phone sideways: one of you on each side.</p>' : ''}` : ''}
+      ${run.length > 1 ? `<span class="label" style="margin-top:12px">Screen</span><div class="seg" data-k="screen"><button data-v="shared" class="${splitOn(screenPick()) ? '' : 'on'}">Shared view</button><button data-v="split" class="${splitOn(screenPick()) ? 'on' : ''}">Split screen</button></div>
+      <p class="muted mpc-small" id="mpc-scr">${splitOn(screenPick()) ? 'A view each, following your own runner.' : 'One picture, following whoever of you is in front.'}</p>` : ''}
       <div class="btn-row">${run.length ? '<button class="btn go" data-o="race" style="font-size:20px">Race it</button>' : ''}<button class="btn" data-o="sim">${run.length ? 'Simulate it' : 'Watch the team race'}</button></div>
     </div></div>`, 'mpc-day');
   $('#scr-page').onclick = (e) => {
+    const sv = e.target.closest('[data-k="screen"] [data-v]');
+    if (sv) { setScreen(sv.dataset.v); for (const b of $$('[data-k="screen"] [data-v]')) b.classList.toggle('on', b === sv); const n = $('#mpc-scr'); if (n) n.textContent = sv.dataset.v === 'split' ? 'A view each, following your own runner.' : 'One picture, following whoever of you is in front.'; return; }
     const o = e.target.closest('[data-o]')?.dataset.o; if (!o) return;
     const reps = new Map(grp.map((y) => [y, K.advanceWeek(y.c)]));
     const race = S.buildShared(grp, meet);
@@ -199,7 +209,7 @@ function raceDay(app, g, grp) {
     const lead = grp[0];
     const myTeam = K.myTeamForRace(lead.c, meet).id;
     const after = () => done(app, g, grp, race, meet, reps);
-    if (o === 'race' && humans.length > 1) runRace(app, { race, mode: 'player', myTeam, multi: localHooks(race, humans), onDone: after, continueLabel: 'Back to the team', onQuit: () => { race.simulateToEnd(0.25); after(); } });
+    if (o === 'race' && humans.length > 1) runRace(app, { race, mode: 'player', myTeam, multi: localHooks(race, humans, { split: splitOn(screenPick()) }), onDone: after, continueLabel: 'Back to the team', onQuit: () => { race.simulateToEnd(0.25); after(); } });
     else if (o === 'race' && humans.length === 1) { race.localId = humans[0].ath.id; runRace(app, { race, mode: 'player', myTeam, onDone: after, continueLabel: 'Back to the team', onQuit: () => { race.simulateToEnd(0.25); after(); } }); }
     else {
       for (const r of humans) r.ctrl.auto = true;

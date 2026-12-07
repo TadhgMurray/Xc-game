@@ -213,7 +213,7 @@ async function hostLive(app, c, friend) {
     if (Q && !g?.ready) Q.ctrl.auto = true; // their game never got the race: the computer runs for them
     race.live = true; race.league = true;
     const after = () => { S.reopen(); S.close(); setHosting(null); finishHost(app, c, race, meet); };
-    runRace(app, { race, mode: 'player', myTeam: K.myTeamForRace(c, meet).id, multi: netHooks(race, S, { host: true, onLeave: () => { autoRest(race); race.simulateToEnd(0.25); S.close(); setHosting(null); finishHost(app, c, race, meet); } }), onDone: after, continueLabel: 'Back to the team', onQuit: () => { race.simulateToEnd(0.25); after(); } });
+    runRace(app, { race, mode: 'player', myTeam: K.myTeamForRace(c, meet).id, multi: netHooks(race, S, { host: true, outLabel: 'Back to your career', onLeave: () => { autoRest(race); race.simulateToEnd(0.25); S.close(); setHosting(null); finishHost(app, c, race, meet); } }), onDone: after, continueLabel: 'Back to the team', onQuit: () => { race.simulateToEnd(0.25); after(); } });
   }
 }
 function finishHost(app, c, race, meet) {
@@ -255,7 +255,7 @@ async function joinLive(app, c, friend) {
     if (H) Object.assign(H, { pid: hp?.pid || S.hostPid, pname: hp?.name || friend.n, tag: tagColor(hp?.kit || 'blue'), prof: friendProf(me, friend.uid) });
     race.live = true; race.league = true;
     const done = () => { S.close(); finishGuest(app, c, race, meet); };
-    runRace(app, { race, mode: 'player', myTeam: K.myTeamForRace(c, meet).id, multi: netHooks(race, S, { host: false, onLeave: () => { S.close(); soloAfter(app, c, meet); } }), onDone: done, continueLabel: 'Back to the team', onQuit: () => { S.close(); soloAfter(app, c, meet); } });
+    runRace(app, { race, mode: 'player', myTeam: K.myTeamForRace(c, meet).id, multi: netHooks(race, S, { host: false, outLabel: 'Back to your career', onLeave: () => { S.close(); soloAfter(app, c, meet); } }), onDone: done, continueLabel: 'Back to the team', onQuit: () => { S.close(); soloAfter(app, c, meet); } });
   });
   S.on('hostGone', () => { if (!started) { S.close(); hub(app, c, { title: 'Live race', lines: [{ t: `${friend.n} left before the start.` }] }); } });
   S.on('noHost', () => { if (!started) { S.close(); hub(app, c, { title: 'Live race', lines: [{ t: 'Their race had gone.' }] }); } });

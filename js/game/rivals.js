@@ -301,8 +301,11 @@ export function attending(c, meet) {
 // Cross country: each rival comes with their team (their team-mates made for the day, as
 // strong as the programme), or alone if only they qualified. US rivals at an international
 // meet run for the US team, as you do. Adds to `include` (see career.js buildMeet).
-export function includeXC(c, meet, include, rng, { divKey, level, strength = null, myTeam }) {
+// `skip`: team ids whose rivals stay away (in a shared career, another player's school).
+export function includeXC(c, meet, include, rng, { divKey, level, strength = null, myTeam, skip = null, seen = null }) {
   for (const rv of attending(c, meet)) {
+    if (skip?.includes(rv.team?.id) || seen?.has(rv.ath.id)) continue;
+    seen?.add(rv.ath.id);
     if (c.tier === 'pro' && !meet.clubs && scopeOf(c, rv) === 'usa') { const mine = include.find((x) => x.team.id === myTeam.id); if (mine) mine.athletes.push(rv.ath); continue; }
     const tid = rv.team.id;
     const ex = include.find((x) => x.team.id === tid);
@@ -320,6 +323,13 @@ export function includeXC(c, meet, include, rng, { divKey, level, strength = nul
     include.push({ team: rv.team, athletes: [rv.ath, ...mates] });
   }
   return include;
+}
+
+// The rivals at a cross country meet as a team career sends them with the runner: each with
+// whether they run for the US team (`usa`, as you do at a pro meet that isn't for clubs) or on
+// their own, without their team (`ind`).
+export function xcRivals(c, meet) {
+  return attending(c, meet).map((rv) => ({ ath: rv.ath, team: rv.team, usa: c.tier === 'pro' && !meet.clubs && scopeOf(c, rv) === 'usa', ind: !teamIn(c, rv, meet) }));
 }
 
 // The race-preview list: the rivals in this race with your record against each.

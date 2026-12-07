@@ -706,7 +706,8 @@ export function squadFor(c, meet, { injured = c.weekInjured ?? c.ath.injury > 0,
 }
 
 // the forecast for a cross country meet, the same in the preview and on race day
-export const meetForecastFor = (c, meet) => (meet && !meet.track ? meetForecast(courseById(meet.course), c.seed + c.season * 7919, `${meet.key}:${meet.name}`) : null);
+// (a shared or team career's runners all go by the save's seed, `c.mp.fseed`, so everyone's preview is the race's)
+export const meetForecastFor = (c, meet) => (meet && !meet.track ? meetForecast(courseById(meet.course), (c.mp?.fseed ?? c.seed) + c.season * 7919, `${meet.key}:${meet.name}`) : null);
 
 // Who runs for a career at a meet, and how they come into it: the squad, the teams to put in the
 // field, and the athlete's form on the day (rolled from `rng`). Notes the form in the save.
@@ -761,6 +762,11 @@ export function buildMeet(c, meet, { more = [], players = [] } = {}) {
   } else if (prog) opts.strength = ensureCol(c).str;
   // rivals turn up where they would really race, with their teams (see rivals.js)
   RV.includeXC(c, meet, include, rng, { divKey, level, strength: opts.strength || null, myTeam: team });
+  // a shared career: the other players' rivals too (not those from a player's own school)
+  if (more.length) {
+    const skip = [team.id, ...more.map((o) => myTeamForRace(o.c, meet).id)], seen = new Set(include.flatMap((x) => x.athletes.map((a) => a.id)));
+    for (const o of more) RV.includeXC(o.c, meet, include, rng, { divKey, level, strength: opts.strength || null, myTeam: team, skip, seen });
+  }
   hooks.field?.(c, meet, include, { divKey, team }); // friends in a league (js/game/league.js)
   const realTeams = include.filter((x) => x.team.id !== 'open' && !x.indiv).length; // a rival who qualified alone runs as an individual
   const nTeams = Math.max(1, meet.nTeams - realTeams);

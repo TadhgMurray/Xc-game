@@ -93,3 +93,29 @@ test('different divisions are raced apart', () => {
   assert.ok(a.c.history.length > 0 && b.c.history.length > 0, 'both still race their own meets');
   globalThis.localStorage.removeItem('harrier.shared'); S.forgetShared();
 });
+
+test('a shared career: every player\'s rivals turn up in the shared race, and the forecast is the same for everyone', () => {
+  globalThis.localStorage.removeItem('harrier.shared'); S.forgetShared();
+  const g = S.newShared({ mode: 'team', region: 'West', seed: 77, players: [ath('Ana'), ath('Bea')] });
+  const [a, b] = g.players;
+  assert.equal(a.c.mp.fseed, b.c.mp.fseed);
+  let seen = 0;
+  for (let k = 0; k < 40; k++) {
+    const e = K.current(S.turnPlayer(g).c);
+    if (!e) break; // the end of the season
+    if (e.type === 'meet' && !e.meet.track) assert.deepEqual(K.meetForecastFor(a.c, e.meet), K.meetForecastFor(b.c, e.meet));
+    const r = playTurn(g); S.endTurn(g);
+    if (!r) continue;
+    const ids = new Set(r.race.runners.map((x) => x.ath.id));
+    const mine = (c) => (c.rivals || []).filter((rv) => ids.has(rv.ath.id)).length;
+    seen += mine(b.c);
+    // and no runner twice (the players are all 'me' again once their careers have it)
+    const others = r.race.runners.filter((x) => !x.isPlayer).map((x) => x.ath.id);
+    assert.equal(new Set(others).size, others.length);
+  }
+  assert.ok(seen > 0, 'the second player\'s rivals raced');
+  // an older save (no forecast seed) gets one
+  const old = JSON.parse(JSON.stringify(g)); for (const x of old.players) delete x.c.mp.fseed;
+  assert.equal(S.migrateShared(old).players[1].c.mp.fseed, g.seed);
+  globalThis.localStorage.removeItem('harrier.shared'); S.forgetShared();
+});

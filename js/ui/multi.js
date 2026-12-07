@@ -271,7 +271,7 @@ const every = (fn, ms) => { const h = setInterval(fn, ms); h?.unref?.(); return 
 
 // onLobby: where "Back to the lobby" goes when the race is called off and the lobby carries
 // on (the next player took it over). Without it, the only way on is onLeave.
-export function netHooks(race, session, { host, onLeave, onLobby = null }) {
+export function netHooks(race, session, { host, onLeave, onLobby = null, outLabel = 'Back to the menu' }) {
   const me = race.humans.find((r) => r.pid === session.pid) || null;
   const rid = session.lobby.rid;
   let api = null, acc = 0, q = 0, fast = false;
@@ -534,7 +534,7 @@ export function netHooks(race, session, { host, onLeave, onLobby = null }) {
       const ov = api.overlay(`<div class="card sheetc"><div class="st-head"><h3>${esc(title)}</h3></div>
         <div class="st-body"><div><p>${esc(line)}</p>
         ${shown.length ? `<table class="startlist"><tbody>${shown.map((r) => `<tr class="${r.isPlayer ? 'me' : ''}"><td>${list.indexOf(r) + 1}</td><td>${esc(r.isPlayer ? nameOf(r) : shortName(r.ath))}</td><td class="tm">${esc(r.team?.short || '')}</td><td>${r.done ? fmtTime(r.time) : race.course.track ? `${Math.max(0, Math.round(race.D - r.s))} m to go` : (race.course.country === 'USA' ? `${((race.D - r.s) / 1609.344).toFixed(2)} mi to go` : `${((race.D - r.s) / 1000).toFixed(2)} km to go`)}</td></tr>`).join('')}</tbody></table>` : ''}</div></div>
-        <div class="st-foot">${back ? '<button class="btn go" data-o="lobby">Back to the lobby</button><button class="btn ghost" data-o="out">Leave</button>' : '<button class="btn go" data-o="out">Back to the menu</button>'}</div></div>`);
+        <div class="st-foot">${back ? '<button class="btn go" data-o="lobby">Back to the lobby</button><button class="btn ghost" data-o="out">Leave</button>' : `<button class="btn go" data-o="out">${esc(outLabel)}</button>`}</div></div>`);
       ov.style.background = '';
       ov.onclick = (e) => { const o = e.target.closest('[data-o]')?.dataset.o; if (o === 'out') onLeave?.(); else if (o === 'lobby') onLobby(); };
     }
