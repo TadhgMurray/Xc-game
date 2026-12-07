@@ -148,3 +148,5 @@ await import('./chaseScenery.test.js');
 await import('./trackScenery.test.js');
 // banked indoor ovals as drawn: level straights, smooth easements, the outside raised in both cameras
 await import('./bank.test.js');
+// the pixel style: palette, sprite frames, the graphics choice and old saved choices
+await import('./pixel.test.js');

@@ -14,6 +14,10 @@ import { standAt, standKind, across, trackProps, makeStandTile, drawMast, drawBo
 import { ovalOf, bankLift, acrossOn, trackWidth } from '../data/oval.js';
 import { buildSide, drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, sideTreeList, sideCrowd, sideFurniture, sideCourseItems, sideNear } from './sideScenery.js';
 import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
+import { styleFrom, artScale, scenePalette, Quantizer } from './pixel.js';
+import { PixelPeople } from './pixelPeople.js';
+import { treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
+import { pxFieldSide, pxCourseSide, flattenScene, flattenSide, bandFill, PxBatch } from './pixelGround.js';
 
 const TAU = Math.PI * 2;
 const BANK_SIDE = 0.7; // how much of a bank's true height the side view draws (see bankY)
@@ -38,16 +42,22 @@ export class Scene {
     this.insetBottom = 0;
     this.labels = 'auto';
     this.view = 'side'; // or 'chase': behind the followed runner
-    this.gfx = store.get('harrier.gfx') === 'real' ? 'real' : 'cartoon';
-    this.cv.style.filter = this.gfx === 'real' ? GRADE : '';
+    this.useStyle(store.get('harrier.gfx'));
   }
 
-  // graphics style: 'cartoon' (flat colour) or 'real' (light, texture, haze, a filmic grade)
+  // graphics style (this.style): 'pixel' (pixel art, the default: pixel.js), 'real' (light,
+  // texture, haze, a filmic grade) or 'cartoon' (flat colour). The pixel style draws the
+  // realistic scene's detail, so this.gfx, which the drawing code checks, is 'real' for it.
+  useStyle(g) {
+    this.style = styleFrom(g);
+    this.gfx = this.style === 'cartoon' ? 'cartoon' : 'real';
+    this.pixel = this.style === 'pixel';
+    this.cv.style.filter = this.style === 'real' ? GRADE : '';
+  }
   setGfx(g) {
-    this.gfx = g === 'real' ? 'real' : 'cartoon';
-    store.set('harrier.gfx', this.gfx);
-    this.cv.style.filter = this.gfx === 'real' ? GRADE : '';
-    if (this.course) { this.buildLayers(); this.chase = null; }
+    this.useStyle(g);
+    store.set('harrier.gfx', this.style);
+    if (this.course) { this.resize(true); this.chase = null; }
   }
 
   setRace(race) {
@@ -68,9 +78,21 @@ export class Scene {
   resize(force) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 450;
-    if (!force && W === this.W && H === this.H && dpr === this.dpr) return;
-    this.W = W; this.H = H; this.dpr = dpr;
+    if (!force && W === this.W && H === this.H && dpr === this.devDpr) return;
+    this.W = W; this.H = H; this.dpr = this.devDpr = dpr;
     this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(H * dpr);
+    // the pixel style draws into a small canvas of art pixels (this.dpr < 1 then: everything
+    // cached is built at the art resolution too) and puts it on screen at the end of a frame
+    this.out = this.cv.getContext('2d');
+    if (this.pixel) {
+      const A = (this.artPx = artScale(W, dpr));
+      this.dpr = dpr / A;
+      this.art ||= document.createElement('canvas');
+      this.art.width = Math.ceil(this.cv.width / A); this.art.height = Math.ceil(this.cv.height / A);
+      this.ctx = this.art.getContext('2d', { willReadFrequently: true });
+      this.ctx.imageSmoothingEnabled = false; // every sprite and tile is put down pixel for pixel
+      this.pp = new PixelPeople(this);
+    } else { this.ctx = this.out; this.art = null; this.pp = null; }
     // a phone held upright shows less of the course, closer: 42 m across was ants on a 390 px screen
     this.basePpm = this.course?.track ? clamp(Math.min(W / (W < H ? 15 : 26), H / 13), 12, 52) : clamp(Math.min(W / (W < H ? 19 : 33), H / 17), 10, 42);
     if (this.course) this.buildLayers();
@@ -103,14 +125,18 @@ export class Scene {
     }
     this.treeKinds = [...kinds];
     this.tex = null;
+    this.quant = this.pixel ? new Quantizer(scenePalette(theme, this.course)) : null;
+    this.treeMaps = null; this.treePx = 0; this.gk = null;
     if (this.gfx === 'real') {
       lightClouds(this.cloudTile);
-      this.backTile = soften(this.backTile, 1.4 * dpr, theme.sky[1], 0.1);
-      this.farTreeTile = soften(this.farTreeTile, 0.7 * dpr);
+      this.backTile = soften(this.backTile, this.pixel ? 0 : 1.4 * dpr, theme.sky[1], 0.1);
+      if (!this.pixel) this.farTreeTile = soften(this.farTreeTile, 0.7 * dpr);
       const pat = (kind, base, sd) => { const p = this.ctx.createPattern(groundTile(kind, base, sd), 'repeat'); return p; };
-      if (!this.course.indoor) this.tex = { rough: pat('grass', theme.rough, 3), grass: pat('grass', theme.grass, 5), mud: pat('mud', theme.dirt, 7), dirt: pat('dirt', theme.dirt, 9) };
+      if (!this.course.indoor && !this.pixel) this.tex = { rough: pat('grass', theme.rough, 3), grass: pat('grass', theme.grass, 5), mud: pat('mud', theme.dirt, 7), dirt: pat('dirt', theme.dirt, 9) };
     }
+    if (this.pixel) flattenScene(this); // flat colour, hard edges (pixelGround.js)
     buildSide(this); // cross country, side view: sky, tree lines, field, crowd, furniture (sideScenery.js)
+    if (this.pixel) flattenSide(this.side);
     // vignette + grain
     const v = document.createElement('canvas'); v.width = Math.round(W * dpr / 2); v.height = Math.round(H * dpr / 2);
     const vc = v.getContext('2d');
@@ -500,6 +526,7 @@ export class Scene {
 
   // trees: the realistic style builds them from leaf clusters (or lights the cartoon ones)
   makeTree(kind, R, hPx) {
+    if (this.pixel) { const P = treePlan(kind, R.int(0, 1e9), kind === 'autumn' || !!this.theme.leaves), c = pixelTree(P, Math.min(hPx, 160), this.sunDir); c.plan = P; return c; }
     if (this.gfx !== 'real') return this.makeTreeCartoon(kind, R, hPx);
     const c = realTree(kind, R, hPx, this.sunDir, AUTUMN);
     return c ? lightSprite(c, this.sunDir, R.int ? R.int(0, 1e6) : 1, { speckle: 0 }) : lightSprite(this.makeTreeCartoon(kind, R, hPx), this.sunDir, 3, { speckle: 0 });
@@ -566,14 +593,66 @@ export class Scene {
     return c;
   }
 
+  // The pixel style redraws a tree for the size it is seen at, in bands (pixelArt.js), and
+  // puts it down on whole art pixels: a pixel tree is never smoothly scaled. A tree taller
+  // than the view is drawn at half that and put down in 2x2 blocks, and its trunk is drawn
+  // again over it at full detail (trunkRects).
+  pxTree(spr, hArt) {
+    if (!spr.plan) return spr;
+    const b = treeBand(hArt), m = (spr.bands ||= new Map());
+    let c = m.get(b);
+    if (c) return c;
+    // the nearest band drawn so far, a bigger one rather than a much smaller one
+    let best = null, bs = 1e9;
+    for (const [k, v] of m) { const sc = Math.abs(Math.log(k / b)) * (k < b ? 2 : 1); if (sc < bs) { bs = sc; best = v; } }
+    // Redraws: one a frame, more while they've taken under 3 ms, and one more a frame for a
+    // tree that has nothing near its size yet (a near tree is never left waiting behind the
+    // small far ones, which come first).
+    const f = this.frameNo || 0;
+    if (this.treeAt !== f) { this.treeAt = f; this.treeMs = -1; this.treeBig = false; }
+    const lost = bs > 0.6;
+    if (this.treeMs < 3 || (lost && !this.treeBig)) {
+      if (this.treeMs >= 3) this.treeBig = true;
+      const t0 = performance.now(); this.pp.n += b > 120 ? 2 : 1;
+      // all the trees' redrawn sizes together are kept to about 12 million pixels
+      const all = (this.treeMaps ||= new Set());
+      if ((this.treePx || 0) > 12e6) { for (const o of all) o.clear(); all.clear(); this.treePx = 0; }
+      c = pixelTree(spr.plan, b, this.sunDir); m.set(b, c); all.add(m); this.treePx = (this.treePx || 0) + c.width * c.height;
+      this.treeMs = Math.max(0, this.treeMs) + performance.now() - t0;
+    }
+    c ||= best || spr;
+    return c;
+  }
+  drawPxTree(ctx, spr, x, yb, hCss) {
+    const a = this.dpr, hA = hCss * a, H = this.art.height;
+    // a tree right beside the lens fades as it goes by
+    const ga = ctx.globalAlpha, fade = 1 - clamp((hA - 1.7 * H) / (0.45 * H), 0, 1);
+    if (fade <= 0) return;
+    ctx.globalAlpha = ga * fade;
+    const s = hA > H ? 2 : 1, c = this.pxTree(spr, hA / s);
+    const k = Math.abs(c.height * s - hA) / hA < 0.06 ? s : hA / c.height, dw = Math.round(c.width * k), dh = Math.round(c.height * k);
+    const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+    const left = Math.round(x * a - dw / 2);
+    ctx.drawImage(c, left / a, (Math.round(yb * a) - dh) / a, dw / a, dh / a);
+    // a trunk that big is drawn again at the art resolution: bark, a lit edge, a shadow side
+    const P = spr.plan;
+    if (s > 1 && P) {
+      const cxS = P.kind === 'conifer' ? c.width / 2 : (P.cx - 0.5) * c.height + c.width / 2;
+      for (const [rx, ry, rw, rh, col] of trunkRects(P, left + cxS * k, yb * a, hA, this.sunDir || 1)) { if (ctx.fillStyle !== col) ctx.fillStyle = col; ctx.fillRect(rx / a, ry / a, rw / a, rh / a); }
+    }
+    ctx.imageSmoothingEnabled = sm; ctx.globalAlpha = ga;
+  }
+
   // ---------------------------------------------------------------- frame
   frame(dt) {
+    dt = Math.max(0, dt); // never a step back in time
     this.dtLast = dt;
     if (!this.race) return;
     this.time += dt;
     this.frameNo = (this.frameNo || 0) + 1;
     const { ctx, W, H, dpr, track, theme } = this;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.pp?.tick();
     // a displayed lane that eases toward the simulated one (both cameras use it), so
     // jostling in the pack reads as drifting rather than shaking. It never snaps
     // mid-race: a big gap closes quickly but visibly.
@@ -591,10 +670,7 @@ export class Scene {
       this.ppm ||= this.basePpm;
       this.chase.frame(ctx, dt);
       this.drawWeather(ctx, dt);
-      if (this.gfx === 'real' && !this.course.indoor) lightLeak(ctx, W, H, this.theme.sun[0] * W);
-      this.drawLabels(ctx, this.chase.s0 ?? 0, this.chase.s1 ?? 0, dt);
-      ctx.drawImage(this.vignette, 0, 0, W, H);
-      ctx.fillStyle = this.grain; ctx.fillRect(0, 0, W, H);
+      this.finish(ctx, this.chase.s0 ?? 0, this.chase.s1 ?? 0, dt);
       return;
     }
     // camera
@@ -613,6 +689,13 @@ export class Scene {
     const exT = clamp((H * 0.42) / ((hi - lo) * ppm + 1), 1.0, 2.6); // hills are exaggerated, so they read as hills
     this.ex += (exT - this.ex) * Math.min(1, dt * 2);
     this.camElev += (track.elevAt(clamp(this.camS, 0, track.D)) - this.camElev) * (1 - Math.exp(-dt * 4 * Math.max(1, this.timeScale)));
+    // the pixel style scrolls in whole art pixels, like a pixel-art game: the camera is drawn
+    // from a copy snapped to the art grid, and eases on from where it really is
+    const camRaw = this.camS, elevRaw = this.camElev;
+    if (this.pixel) {
+      const q = ppm * dpr; this.camS = Math.round(camRaw * q) / q;
+      const qe = ppm * this.ex * dpr; this.camElev = Math.round(elevRaw * qe) / qe;
+    }
     const Hv = H - this.insetBottom;
     this.baseY = Hv * (this.course.track ? 0.9 : 0.84);
     this.horizonY = Hv * 0.37;
@@ -636,9 +719,29 @@ export class Scene {
     this.drawForeground(ctx, s0, s1);
     this.updateParticles(ctx, dt);
     this.drawWeather(ctx, dt);
+    this.camS = camRaw; this.camElev = elevRaw;
+    this.finish(ctx, s0, s1, dt);
+  }
+
+  // the end of a frame: a light leak, the labels, a vignette and grain; or, in the pixel
+  // style, the art pixels snapped to the palette and put on screen, then the labels sharp
+  finish(ctx, s0, s1, dt) {
+    const { W, H } = this;
+    if (this.pixel) {
+      const a = this.art, img = ctx.getImageData(0, 0, a.width, a.height);
+      // the dither pattern moves with the ground in the side view, so it doesn't crawl
+      const ox = this.view === 'chase' ? 0 : Math.round(this.camS * this.ppm * this.dpr);
+      this.quant.apply(img, ox & 3, 0);
+      ctx.putImageData(img, 0, 0);
+      const out = this.out, A = this.artPx;
+      out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
+      out.drawImage(a, 0, 0, a.width * A, a.height * A);
+      out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
+      this.drawLabels(out, s0, s1, dt);
+      return;
+    }
     if (this.gfx === 'real' && !this.course.indoor) lightLeak(ctx, W, H, this.theme.sun[0] * W);
     this.drawLabels(ctx, s0, s1, dt);
-    // finish
     ctx.drawImage(this.vignette, 0, 0, W, H);
     ctx.fillStyle = this.grain; ctx.fillRect(0, 0, W, H);
   }
@@ -672,13 +775,19 @@ export class Scene {
   drawSky(ctx) {
     const { W, H, theme } = this;
     if (this.course.indoor) return this.drawArena(ctx);
-    ctx.fillStyle = this.skyGrad; ctx.fillRect(0, 0, W, H);
     const [sxp, syp, sc] = theme.sun;
     const sunX = W * sxp, sunY = H * syp;
     const overcast = this.course.weather !== 'clear' || (this.race.weather?.state().dark ?? 0) > 0.12;
-    const g = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, H * (overcast ? 0.7 : 0.5));
-    g.addColorStop(0, rgba(sc, overcast ? 0.45 : 0.9)); g.addColorStop(0.15, rgba(sc, overcast ? 0.2 : 0.35)); g.addColorStop(1, rgba(sc, 0));
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (this.pixel) {
+      // the pixel style: the sky in flat bands, the sun's glow in flat rings
+      bandFill(ctx, [[0, theme.sky[0]], [1, theme.sky[1]]], 0, this.horizonY + (H - this.insetBottom) * 0.1, W, 8, 0, H, this.dpr);
+      for (const [r, al] of [[0.42, 0.1], [0.26, 0.12], [0.13, 0.2]]) { ctx.fillStyle = rgba(sc, al * (overcast ? 0.6 : 1)); ctx.beginPath(); ctx.arc(sunX, sunY, r * H * (overcast ? 1.3 : 1), 0, TAU); ctx.fill(); }
+    } else {
+      ctx.fillStyle = this.skyGrad; ctx.fillRect(0, 0, W, H);
+      const g = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, H * (overcast ? 0.7 : 0.5));
+      g.addColorStop(0, rgba(sc, overcast ? 0.45 : 0.9)); g.addColorStop(0.15, rgba(sc, overcast ? 0.2 : 0.35)); g.addColorStop(1, rgba(sc, 0));
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
     if (!overcast) { ctx.fillStyle = rgba('#fffdf4', 0.95); ctx.beginPath(); ctx.arc(sunX, sunY, H * 0.03, 0, TAU); ctx.fill(); }
     const clouds = this.side?.clouds || this.cloudTile, tw = clouds.width / this.dpr;
     const cxo = -((this.camS * this.ppm * 0.02 + this.time * 4) % tw);
@@ -794,6 +903,7 @@ export class Scene {
       ctx.save(); ctx.clip(); ctx.globalAlpha = 1; ctx.fillStyle = this.tex.rough; ctx.fillRect(0, this.farTreeBase, W, H); ctx.restore();
     }
     if (this.side) sideField(this, ctx, s0, s1); // patches, mown stripes, fallen leaves
+    if (this.side && this.pixel) pxFieldSide(this, ctx, s0, s1); // tufts, clover, bare spots (pixelGround.js)
     // distance haze that follows the land
     const hz = topDepth * this.dpm * 0.35;
     ctx.fillStyle = rgba(theme.sky[1], 0.32);
@@ -806,7 +916,8 @@ export class Scene {
     for (let s = s0; s <= s1 + step; s += step) ctx.lineTo(this.sx(s), topY(s));
     for (let s = s1 + step; s >= s0; s -= step) ctx.lineTo(this.sx(s), topY(s) + hz * 0.45);
     ctx.fill();
-    // rough-grass texture strokes
+    // rough-grass texture strokes (the pixel style has its own tufts)
+    if (this.pixel) return;
     ctx.strokeStyle = rgba(shade(theme.rough, -0.25), 0.45); ctx.lineWidth = 1;
     ctx.beginPath();
     const m0 = Math.floor(s0), m1 = Math.ceil(s1);
@@ -901,7 +1012,8 @@ export class Scene {
         if (x + wpx < 0 || x - wpx > this.W) continue;
         ctx.fillStyle = 'rgba(20,25,15,0.12)';
         ctx.beginPath(); ctx.ellipse(x - this.sunDir * hpx * 0.1, y, wpx * 0.3, Math.max(2, wpx * 0.04), 0, 0, TAU); ctx.fill();
-        ctx.drawImage(spr, x - wpx / 2, y - hpx, wpx, hpx);
+        if (this.pixel) this.drawPxTree(ctx, spr, x, y, hpx);
+        else ctx.drawImage(spr, x - wpx / 2, y - hpx, wpx, hpx);
       } else {
         drawSpectator(ctx, x, y, ppm * dsc, it.sp, this.time);
       }
@@ -1053,6 +1165,7 @@ export class Scene {
       flush(b);
     }
     if (this.side) sideCourse(this, ctx, a, b); // the running line: trampled, worn, muddy
+    if (this.side && this.pixel) pxCourseSide(this, ctx, a, b);
     // the track: its grain and wear, lane lines and the kerb, the painted marks, the infield
     // with its field-event areas, and the far side of the oval (trackScenery.js)
     if (this.course.track) sideTrack(this, ctx, a, b, s0, s1);
@@ -1365,13 +1478,17 @@ export class Scene {
       }
       const pose = jumpLegs(computePose(r.phase, { height: r.ath.look.height, gait: r.ath.look.gait, arm: r.ath.look.arm, intensity, lean, bonk: r.bonk && !r.done, walk }), jp);
       const down = fallAmount(r, race.t);
-      ctx.save();
-      ctx.translate(x + down * 0.35 * kpx, y - hop * kpx);
-      ctx.scale(kpx, -kpx);
-      if (down) { ctx.translate(0, -0.06 * down); ctx.rotate(-down * 1.45); } // face first, then up through a kneel
-      else if (r.lean) { const lk = r.done ? clamp(1 - (race.t - r.time) / 0.6, 0, 1) : 1; if (lk > 0) ctx.rotate(-r.lean * 0.95 * lk); } // the dip: chest at the line
-      drawRunnerFigure(ctx, pose, r.ath.look, kitFor(r.team), { gloves, phase: r.phase, noBib: kpx < 14, baton: r.baton });
-      ctx.restore();
+      const dip = !down && r.lean ? r.lean * (r.done ? clamp(1 - (race.t - r.time) / 0.6, 0, 1) : 1) : 0;
+      // the pixel style: a baked sprite (pixelPeople.js)
+      if (!(this.pixel && this.pp.side(ctx, r, x + down * 0.35 * kpx, y - hop * kpx, kpx, { phase: r.phase, intensity, lean, bonk: r.bonk && !r.done, walk, gloves, jp, down, dip }, () => pose))) {
+        ctx.save();
+        ctx.translate(x + down * 0.35 * kpx, y - hop * kpx);
+        ctx.scale(kpx, -kpx);
+        if (down) { ctx.translate(0, -0.06 * down); ctx.rotate(-down * 1.45); } // face first, then up through a kneel
+        else if (dip > 0) ctx.rotate(-dip * 0.95); // the dip: chest at the line
+        drawRunnerFigure(ctx, pose, r.ath.look, kitFor(r.team), { gloves, phase: r.phase, noBib: kpx < 14, baton: r.baton });
+        ctx.restore();
+      }
       r._sx = x; r._sy = y - ((r.ath.look.height + 0.25) * (1 - down * 0.75) + hop) * kpx;
       // particles
       if (!r.done && Math.abs(x - this.W / 2) < this.W * 0.6) {
@@ -1532,7 +1649,8 @@ export class Scene {
     // rain: as many streaks as it's raining, slanting with the wind; sleet is half rain
     const rain = st ? (st.kind === 'snow' ? 0 : st.kind === 'sleet' ? st.rain * 0.5 : st.rain) : wx === 'rain' ? 0.55 : wx === 'drizzle' ? 0.22 : 0;
     const n = Math.min(this.rain.length, Math.round(rain * 420));
-    if (n > 0) {
+    if (n > 0 && this.pixel) this.pxRain(ctx, dt, n, rain, st);
+    else if (n > 0) {
       const slant = 0.1 + clamp((st ? st.wind.speed : 3) / 8, 0, 1) * 0.35;
       ctx.strokeStyle = `rgba(210,220,230,${(0.2 + clamp(rain, 0, 1) * 0.3).toFixed(3)})`; ctx.lineWidth = rain > 0.55 ? 1.4 : 1;
       ctx.beginPath();
@@ -1547,7 +1665,8 @@ export class Scene {
       if (!st) { ctx.fillStyle = 'rgba(60,70,80,0.08)'; ctx.fillRect(0, 0, W, H); }
     }
     // snow and sleet: flakes drifting on the wind
-    if (st?.snowing && this.flakes?.length) {
+    if (st?.snowing && this.flakes?.length && this.pixel) this.pxSnow(ctx, dt, st);
+    else if (st?.snowing && this.flakes?.length) {
       const nf = Math.min(this.flakes.length, Math.round(st.rain * (st.kind === 'snow' ? 380 : 160)));
       ctx.fillStyle = 'rgba(250,252,255,0.85)';
       ctx.beginPath();
@@ -1563,6 +1682,40 @@ export class Scene {
     if (this.theme.heat && (!st || st.rain < 0.1)) {
       ctx.fillStyle = 'rgba(255,200,120,0.06)'; ctx.fillRect(0, 0, W, H);
     }
+  }
+
+  // The pixel style's rain: each drop a short streak of whole art pixels, slanting a pixel
+  // across every few down with the wind, brighter at its head.
+  pxRain(ctx, dt, n, rain, st) {
+    const { W, H } = this, a = this.dpr, B = new PxBatch();
+    const slant = 0.1 + clamp((st ? st.wind.speed : 3) / 8, 0, 1) * 0.35;
+    const head = rgba('#e6eef6', 0.75), tail = rgba('#b4c2d0', 0.5);
+    for (let k = 0; k < n; k++) {
+      const d = this.rain[k];
+      d.y += d.v * dt; d.x -= d.v * slant * dt;
+      if (d.y > H) { d.y = -20; d.x = Math.random() * (W + 100); }
+      if (d.x < -20) d.x = W + 10;
+      const X = Math.round(d.x * a), Y = Math.round(d.y * a), L = 2 + Math.round(d.l * a * 0.35);
+      for (let i = 0; i < L; i++) B.px(X + Math.round(i * slant), Y - i, i ? tail : head);
+    }
+    B.draw(ctx, a);
+    if (!st) { ctx.fillStyle = 'rgba(60,70,80,0.08)'; ctx.fillRect(0, 0, W, H); }
+  }
+  // and its snow and sleet: flakes of one pixel, the bigger ones a little cross
+  pxSnow(ctx, dt, st) {
+    const { W, H } = this, a = this.dpr, B = new PxBatch();
+    const nf = Math.min(this.flakes.length, Math.round(st.rain * (st.kind === 'snow' ? 380 : 160)));
+    const white = '#fafcff', grey = '#c8d2de';
+    for (let k = 0; k < nf; k++) {
+      const f = this.flakes[k];
+      f.y += f.v * dt; f.x += (Math.sin(this.time * 1.3 + f.p) * 14 - st.wind.speed * 7) * dt;
+      if (f.y > H) { f.y = -6; f.x = Math.random() * W; }
+      if (f.x < -6) f.x = W + 4; else if (f.x > W + 6) f.x = -4;
+      const X = Math.round(f.x * a), Y = Math.round(f.y * a);
+      B.px(X, Y, white);
+      if (f.r > 2.9) { B.px(X - 1, Y, grey); B.px(X + 1, Y, grey); B.px(X, Y - 1, grey); B.px(X, Y + 1, grey); } else if (f.r > 2.2) B.px(X + 1, Y + 1, grey);
+    }
+    B.draw(ctx, a);
   }
 
   // The ground in the weather (side view): puddles on the soft stretches as they fill, a wet

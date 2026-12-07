@@ -182,7 +182,7 @@ export function drawRunnerFigure(ctx, pose, look, kit, opts = {}) {
   // neck + head
   const hx = sx + Math.sin(pose.lean + pose.headTilt) * 0.17 * k, hy = hipY + sy + Math.cos(pose.lean) * 0.15 * k;
   seg(sx, hipY + sy, hx * 0.5 + sx * 0.5, (hy + hipY + sy) / 2, 0.075 * k, skin);
-  drawHead(ctx, hx, hy, 0.105 * k, look, kit, opts);
+  drawHead(ctx, hx, hy, 0.105 * k * (opts.head || 1), look, kit, opts);
   // near arm
   arm(arms[1], false);
   // a relay baton in the near hand (opts.baton is its colour)
@@ -514,7 +514,7 @@ export function drawRunnerBack(ctx, x, y, s, phase, look, kit, o = {}) {
   ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fillRect(X(-0.15), hipY - 0.02, 0.06, 0.16);
   if (up.L >= 0.3) lower(up); // the kicked-up heel is nearer the camera than the shorts
   // neck: short and solid, in the shadow of the head
-  const hx = sway * 0.6, hy = sh - 0.195, rx = 0.1, ry = 0.117;
+  const hx = sway * 0.6, hy = sh - 0.195, rx = 0.1 * (o.head || 1), ry = 0.117 * (o.head || 1);
   limb(ctx, hx, sh + 0.02, hx, hy + 0.06, 0.122, 0.108, shade(look.skin, -0.1));
   // shoulders and upper back: skin, under the singlet's straps
   ctx.fillStyle = look.skin;

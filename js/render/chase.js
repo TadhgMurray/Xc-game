@@ -781,14 +781,14 @@ export class ChaseView {
         const spr = this.spr[t.kind][t.v], h = t.h * p.k, w = (h * spr.width) / spr.height;
         if (p.x + w < 0 || p.x - w > sc.W || h < 2) return;
         ctx.globalAlpha = 1 - clamp(p.d / 600, 0, 1) * 0.6;
-        ctx.drawImage(spr, p.x - w / 2, p.y - h, w, h);
+        if (sc.pixel) sc.drawPxTree(ctx, spr, p.x, p.y, h); else ctx.drawImage(spr, p.x - w / 2, p.y - h, w, h);
         ctx.globalAlpha = 1;
         return;
       }
       case 'fan': {
         // the nearest fans are skipped: right beside the lens they'd fill half the screen
         const p = pt(it.side * (hw + it.off)); if (!p || p.k < 1.2 || p.d < 5.5 || p.x < -p.k || p.x > sc.W + p.k) return;
-        drawSpectatorFront(ctx, p.x, p.y, p.k, sc.fan(it.m), sc.time, { cold: sc.cold });
+        if (!sc.pp?.fan(ctx, p.x, p.y, p.k, sc.fan(it.m), sc.time, { cold: sc.cold })) drawSpectatorFront(ctx, p.x, p.y, p.k, sc.fan(it.m), sc.time, { cold: sc.cold });
         return;
       }
       case 'stake': {
@@ -888,7 +888,11 @@ export class ChaseView {
         const lean = this.bankLean(it.s, q, off, hop, p);
         if (lean) { ctx.translate(p.x, p.y); ctx.rotate(lean); ctx.translate(-p.x, -p.y); }
         if (down) { ctx.translate(p.x, p.y); ctx.rotate(r.fall.side * down * 0.35); ctx.scale(1 + down * 0.15, 1 - down * 0.7); ctx.translate(-p.x, -p.y); }
-        if (covers) {
+        if (sc.pixel) {
+          // the pixel style: a baked sprite, faded as one piece (pixelPeople.js)
+          ctx.globalAlpha = covers ? fade : 1 - clamp((p.d - 20) / 600, 0, 1) * 0.5;
+          if (!sc.pp.back(ctx, r, p.x, p.y, p.k, opts)) drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look, kitFor(r.team), opts);
+        } else if (covers) {
           // fade the whole figure as one layer: faded shape by shape, every limb showed
           // through the body behind it as a grey box
           const a = fade;

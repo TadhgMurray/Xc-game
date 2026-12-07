@@ -16,6 +16,8 @@
 
 import { clamp, mix, shade, rgba, RNG, hashStr } from '../util.js';
 import { kitFor, drawSpectatorFront } from './runner.js';
+import { posterize } from './pixel.js';
+import { pxChaseStrip, bandFill } from './pixelGround.js';
 
 const TAU = Math.PI * 2;
 const AUTUMN = ['#c8641e', '#d98b2b', '#b8452a', '#e2b13c', '#8a8f3a', '#a8662a', '#c97a2c'];
@@ -379,7 +381,7 @@ export class ChaseScenery {
   // reduced resolution, put over the ground once all of it is drawn. Each strip first
   // clears the layer where it covers it, so ground beyond a crest stays hidden.
   beginLayer(W, Hv, dpr) {
-    const q = 0.5, w = Math.ceil(W * dpr * q), h = Math.ceil(Hv * dpr * q);
+    const q = this.sc.pixel ? 1 : 0.5, w = Math.ceil(W * dpr * q), h = Math.ceil(Hv * dpr * q); // the pixel style: at the art resolution
     if (!this.layer || this.layer.width !== w || this.layer.height !== h) {
       this.layer = document.createElement('canvas'); this.layer.width = w; this.layer.height = h;
       this.lctx = this.layer.getContext('2d');
@@ -421,6 +423,7 @@ export class ChaseScenery {
     const fade = clamp((TEX_NEAR - near) / (TEX_NEAR * 0.4), 0, 1);
     // the field
     const reach = Math.min(o.vw, 6 + near * 1.3);
+    if (this.sc.pixel) return this.nearPixel(x, a, b, edge, o, fade, reach);
     for (const side of [-1, 1]) {
       const o0 = side * a.hw, o2 = side * (a.hw + reach);
       this.texQuad(x, o.woods ? this.pat.litter : this.pat.verge, a, b, Math.min(o0, o2), Math.max(o0, o2), edge, fade);
@@ -435,6 +438,18 @@ export class ChaseScenery {
     if (grassy && mud > 0.45) this.texQuad(x, this.pat.mud, a, b, -a.hw * 0.4, a.hw * 0.4, edge, fade * clamp((mud - 0.45) * 2, 0, 0.8));
     if (near < 20) this.prints(x, a, b, terr, mud, fade);
     if (th.leaves && near < 22 && terr !== 'paved') this.leafScatter(x, a, b, terr === 'woods' ? 3 : 1, a.hw * 0.55, a.hw, fade);
+    this.puddles(x, a, b, wet, (c) => c);
+  }
+
+  // the pixel style: flat ground with pixel marks on it (pixelGround.js), mud and puddles
+  nearPixel(x, a, b, edge, o, fade, reach) {
+    const wxs = this.wxs, terr = a.terr, wet = wxs ? Math.max(0, wxs.wet) + wxs.rain * 0.3 : 0;
+    const mud = clamp(a.mud + (terr === 'grass' ? wet * 0.4 : 0), 0, 1.2);
+    if (terr === 'grass' && mud > 0.45) {
+      x.beginPath();
+      if (this.path(x, [edge(a, -a.hw * 0.4), edge(b, -a.hw * 0.4), edge(b, a.hw * 0.4), edge(a, a.hw * 0.4)])) { x.globalAlpha = fade * clamp((mud - 0.45) * 2, 0, 0.8); x.fillStyle = mix(this.th.dirt, '#3e2b1d', 0.55); x.fill(); x.globalAlpha = 1; }
+    }
+    pxChaseStrip(this, x, a, b, o, fade, reach);
     this.puddles(x, a, b, wet, (c) => c);
   }
 
@@ -566,8 +581,10 @@ export class ChaseScenery {
     const dark = wxs ? wxs.dark : 0, fogK = wxs ? wxs.fog : this.sc.course.weather === 'fog' ? 1 : 0;
     const g = ctx.createLinearGradient(0, horizon - Hv * 0.75, 0, horizon);
     const top = mix(th.sky[0], '#3c4a5c', 0.12 + dark * 0.4), mid = mix(th.sky[0], th.sky[1], 0.55), low = mix(th.sky[1], '#ffffff', 0.12);
-    g.addColorStop(0, mix(top, '#8a9098', fogK * 0.6)); g.addColorStop(0.62, mix(mid, '#9aa0a6', dark * 0.35 + fogK * 0.5)); g.addColorStop(1, mix(low, '#c8ccd0', dark * 0.3));
+    const stops = [[0, mix(top, '#8a9098', fogK * 0.6)], [0.62, mix(mid, '#9aa0a6', dark * 0.35 + fogK * 0.5)], [1, mix(low, '#c8ccd0', dark * 0.3)]];
+    for (const [t, col] of stops) g.addColorStop(t, col);
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, Math.max(0, horizon + 2));
+    if (this.sc.pixel) bandFill(ctx, stops, horizon - Hv * 0.75, horizon, W, 9, 0, Math.max(0, horizon + 2), this.sc.dpr); // the pixel style: the sky in flat steps
     if (fogK > 0.6) return;
     const key = `${Math.round(F)}:${Math.round(Hv)}`;
     if (this.skyKey !== key) {
@@ -577,6 +594,7 @@ export class ChaseScenery {
       const S = this.makeSky(F, Hv), r = Math.min(2, this.sc.dpr || 1), c = document.createElement('canvas');
       c.width = Math.round((S.c.width / S.q) * r); c.height = Math.round((S.c.height / S.q) * r);
       c.getContext('2d').drawImage(S.c, 0, 0, c.width, c.height);
+      if (this.sc.pixel) posterize(c, 5, { alpha: [0, 0.3, 0.6, 1] }); // flat clouds with stepped edges
       this.pano = { c, q: r };
     }
     const P = this.pano, r = P.q, pw = P.c.width / r, ph = P.c.height / r;
@@ -655,7 +673,7 @@ export class ChaseScenery {
   // between, and a nearer one with darker, more distinct crowns.
   treeLines(ctx, W, Hv, horizon) {
     const cv = this.cv, key = `${Math.round(Hv)}`;
-    if (this.tlKey !== key) { this.tlKey = key; this.tl = [this.makeTreeLine(Hv * 0.05, 0.66, 61), this.makeTreeLine(Hv * 0.075, 0.42, 67)]; }
+    if (this.tlKey !== key) { this.tlKey = key; this.tl = [this.makeTreeLine(Hv * 0.05, 0.66, 61), this.makeTreeLine(Hv * 0.075, 0.42, 67)]; if (this.sc.pixel) this.tl.forEach((c, i) => posterize(c, i ? 3 : 2)); }
     const fogK = this.wxs ? this.wxs.fog : this.sc.course.weather === 'fog' ? 1 : 0;
     this.tl.forEach((c, i) => {
       const tw = c.width / c.q, th = c.height / c.q, par = i ? 0.97 : 0.9;
@@ -728,7 +746,7 @@ export class ChaseScenery {
       out[kd] = [];
       for (let i = 0; i < 6; i++) {
         const mk = (hPx) => (kd === 'autumn' || kd === 'eucalyptus' ? this.makeTree(kd, new RNG(sc.seed + i * 17 + 5), hPx) : sc.makeTree(kd, new RNG(sc.seed + i * 17), hPx));
-        out[kd].push({ lo: bands(mk(240)), hi: bands(mk(620)) });
+        out[kd].push(sc.pixel ? { px: sc.makeTree(kd, new RNG(sc.seed + i * 17 + 5), 120) } : { lo: bands(mk(240)), hi: bands(mk(620)) });
       }
     }
     return out;
@@ -801,7 +819,7 @@ export class ChaseScenery {
   // draw one tree (from chase.js): its shadow on the ground, then the sprite in bands
   drawTree(ctx, t, p, spr) {
     const cv = this.cv, sc = this.sc, th = this.th;
-    const S = p.k * t.h > 260 ? spr.hi : spr.lo, img = S.c;
+    const S = spr.px ? null : p.k * t.h > 260 ? spr.hi : spr.lo, img = spr.px || S.c;
     const h = t.h * p.k, w = (h * img.width) / img.height;
     if (p.x + w < 0 || p.x - w > sc.W || h < 2) return;
     const fade = 1 - clamp(p.d / 600, 0, 1) * 0.6;
@@ -819,6 +837,7 @@ export class ChaseScenery {
       if (this.path(ctx, pts)) { ctx.fillStyle = `rgba(20,30,14,${(over ? 0.1 : 0.2) * fade})`; ctx.fill(); }
     }
     ctx.globalAlpha = fade;
+    if (spr.px) { sc.drawPxTree(ctx, spr.px, p.x, p.y, h); ctx.globalAlpha = 1; return; } // the pixel style
     const x0 = p.x - w / 2, y0 = p.y - h;
     if (h < 90) ctx.drawImage(img, x0, y0, w, h);
     else {
@@ -908,7 +927,7 @@ export class ChaseScenery {
       // a couple of people under it
       if (p.k > 6) for (let i = 0; i < 2; i++) {
         const q = cv.proj(...C((R(i + 1) - 0.5) * 2, (R(i + 3) - 0.5) * 2, 0));
-        if (q) drawSpectatorFront(ctx, q.x, q.y, q.k, this.sc.fan(t.seed % 100000 + i), this.sc.time, { cold: this.sc.cold });
+        if (q && !this.sc.pp?.fan(ctx, q.x, q.y, q.k, this.sc.fan(t.seed % 100000 + i), this.sc.time, { cold: this.sc.cold })) drawSpectatorFront(ctx, q.x, q.y, q.k, this.sc.fan(t.seed % 100000 + i), this.sc.time, { cold: this.sc.cold });
       }
       // legs
       ctx.strokeStyle = fog('#d8d8d4', d); ctx.lineWidth = Math.max(1, 0.05 * p.k); ctx.beginPath();

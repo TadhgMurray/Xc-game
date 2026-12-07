@@ -40,6 +40,7 @@ export function buildSide(sc) {
   sc.side = null;
   if (course.track || course.indoor) return;
   const S = { real: sc.gfx === 'real' };
+  blurCopy.off = !!sc.pixel;
   sc.side = S;
   S.sky = skyKind(sc);
   S.cool = mix(th.sky[1], '#a3b3c6', 0.45); // air: paler and a little bluer with distance
@@ -72,6 +73,7 @@ function hazeCopy(c, col, a) {
   return o;
 }
 function blurCopy(c, px) {
+  if (blurCopy.off) return c; // the pixel style: hard edges, never a blur
   const o = document.createElement('canvas'); o.width = c.width; o.height = c.height;
   const x = o.getContext('2d'); x.filter = `blur(${px}px)`; x.drawImage(c, 0, 0); x.filter = 'none';
   return o;
@@ -588,7 +590,7 @@ export function sideField(sc, ctx, s0, s1) {
 // natural width of the trail here (before the start field and the funnels widen it)
 const natW = (sc, i) => sc.course.s[sc.track.sec[i]][4];
 // the line most runners take: wanders a little across the course
-const lineC = (s, w) => w * 0.5 + (vn(s / 27, 401) - 0.5) * Math.min(w * 0.35, 5);
+export const lineC = (s, w) => w * 0.5 + (vn(s / 27, 401) - 0.5) * Math.min(w * 0.35, 5);
 
 // Over the course surface (after its colour and texture, before the ruts, puddles and
 // leaves): grass outside the trail where the start field or a funnel widens a trail; mown
@@ -887,10 +889,11 @@ function fanSprite(sc, S, pi, mode, f, umb) {
   const s = S.fanPpm, proto = S.protos[pi];
   const sp = { ...proto, cheer: mode === 'cheer' ? 0.8 : mode === 'clap' ? 0.5 : 0.1, umbrella: mode === 'brolly' ? UMBRELLAS[umb] : null };
   const w = 1.5 * s, h = (proto.h + 0.75) * s;
-  const [cv, x] = sc.canvas(w, h);
   const t = ((TAU * f) / FAN_FRAMES - (sp.seed || 0)) / 7; // the pose at this frame of the arm swing
-  if (sp.h * s >= 20) drawSpectatorFront(x, w / 2, h - 1, s, sp, t, { cold: sc.cold });
-  else drawSpectator(x, w / 2, h - 1, s, sp, t);
+  const draw = (x) => { if (sp.h * s >= 20) drawSpectatorFront(x, w / 2, h - 1, s, sp, t, { cold: sc.cold }); else drawSpectator(x, w / 2, h - 1, s, sp, t); };
+  let cv;
+  if (sc.pixel) cv = sc.pp.bakeCss(w, h, draw); // the pixel style: a pixel sprite (pixelPeople.js)
+  else { const [c0, x] = sc.canvas(w, h); draw(x); cv = c0; }
   c = { cv, w, h, h0: sp.h };
   S.fanCache.set(key, c);
   return c;
