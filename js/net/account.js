@@ -4,7 +4,7 @@
 //             in the page's database (window.claude.use('db')):
 //               data/users/<id>/profile             your profile and stats (only you)
 //               profiles/<id>                       a public summary: kit and counts, no name
-//               leagues/<code>/members/<id>         your athlete and results in a league
+//               members/<id>                        your leagues: { codes: [code], leagues: { code: {..} } }
 //             Shared docs hold ids, never names; names come from user.profiles() when shown.
 //   'relay'   on a website with a relay that has accounts turned on (server/accounts.mjs):
 //             username and password, then a token kept on this device.
@@ -54,29 +54,23 @@ async function claudeApis() {
   try {
     const use = window.claude?.use;
     if (typeof use !== 'function') return null;
-    const [user, db] = await Promise.race([Promise.all([use('user'), use('db')]), wait(8000, [null, null])]);
-    if (!user || !db) return null;
-    const uid = String(await user.id());
-    if (!/^[A-Za-z0-9_:.-]{2,80}$/.test(uid)) return null;
+    const [user, db] = await Promise.race([Promise.all([use('user'), use('db')]), wait(11000, [null, null])]);
+    if (!user || !db || typeof db.doc !== 'function') return null;
+    const uid = await user.id();
+    if (typeof uid !== 'string' || !/^[A-Za-z0-9_:.~@+-]{2,120}$/.test(uid)) return null;
     return { user, db: dbOps(db), uid };
   } catch { return null; }
 }
-// The database's calls, under whichever names it uses.
+// Small wrapper over the page database (doc and collection refs).
 function dbOps(db) {
-  const call = (names, ...a) => { for (const n of names) if (typeof db[n] === 'function') return db[n](...a); throw new Error('db has no ' + names[0]); };
-  const unwrap = (r) => (r && typeof r === 'object' && 'data' in r && !Array.isArray(r) && Object.keys(r).length <= 4 ? r.data : r);
   return {
-    get: async (p) => unwrap(await call(['get', 'read', 'getDoc'], p)) ?? null,
-    set: (p, d) => call(['set', 'put', 'write', 'setDoc'], p, d),
-    list: async (p) => {
-      const r = await call(['list', 'query', 'getDocs'], p);
-      const arr = Array.isArray(r) ? r : Array.isArray(r?.docs) ? r.docs : r && typeof r === 'object' ? Object.entries(r).map(([id, data]) => ({ id, data })) : [];
-      return arr.map((x) => ({ id: String(x?.id ?? x?.path ?? '').split('/').pop(), data: x && typeof x === 'object' && 'data' in x ? x.data : x })).filter((x) => x.id);
-    },
+    get: async (p) => { const s = await db.doc(p).get(); return s.exists ? s.data() ?? null : null; },
+    set: (p, d) => db.doc(p).set(JSON.parse(JSON.stringify(d))),
+    // documents in a collection whose array field holds a value
+    having: async (coll, field, v) => (await db.collection(coll).where(field, 'array-contains', v).limit(200).get()).docs.map((d) => ({ id: d.id, data: d.data() })),
   };
 }
 
-// --- the relay's accounts ----------------------------------------------------------------------
 const saved = () => { const a = store.get(KEY); return a && typeof a === 'object' && typeof a.token === 'string' ? a : null; };
 async function api(b, method, path, body) {
   const a = saved();
@@ -146,10 +140,25 @@ export async function names(ids, b = null) {
 
 // --- leagues ------------------------------------------------------------------------------------
 // A league reads back as { code, name, members: [id], entries: { id: entry }, results: { id: [..] } }
+// On claude.ai each person keeps one document, members/<id>, with every league they are in, so
+// nobody can write anyone else's entry.
+const MAX_LEAGUES = 20;
+async function myLeagues(b) {
+  const d = (await b.db.get(`members/${b.uid}`)) || {};
+  const leagues = d.leagues && typeof d.leagues === 'object' ? { ...d.leagues } : {};
+  return { codes: Object.keys(leagues), leagues };
+}
+async function saveMine(b, code, row) {
+  const m = await myLeagues(b);
+  m.leagues[code] = { ...(m.leagues[code] || {}), ...row, at: Date.now() };
+  const codes = Object.keys(m.leagues).sort((x, y) => (m.leagues[y].at || 0) - (m.leagues[x].at || 0)).slice(0, MAX_LEAGUES);
+  const leagues = Object.fromEntries(codes.map((c) => [c, m.leagues[c]]));
+  await b.db.set(`members/${b.uid}`, { codes, leagues });
+}
 export async function createLeague(name, code) {
   const b = await backend();
   if (b.kind === 'relay') return (await api(b, 'POST', 'leagues', { name })).code;
-  if (b.kind === 'claude') { await b.db.set(`leagues/${code}/members/${b.uid}`, { name, entry: null, results: [], at: Date.now() }); return code; }
+  if (b.kind === 'claude') { await saveMine(b, code, { name, entry: null, results: [] }); return code; }
   throw new Error('No account server here.');
 }
 export async function joinLeague(code) {
@@ -158,7 +167,7 @@ export async function joinLeague(code) {
   if (b.kind === 'claude') {
     const L = await getLeague(code);
     if (!L.members.length) { const e = new Error('No league with that code.'); e.status = 404; throw e; }
-    if (!L.members.includes(b.uid)) await b.db.set(`leagues/${code}/members/${b.uid}`, { name: L.name, entry: null, results: [], at: Date.now() });
+    if (!L.members.includes(b.uid)) await saveMine(b, code, { name: L.name, entry: null, results: [] });
     return true;
   }
   throw new Error('No account server here.');
@@ -167,10 +176,10 @@ export async function getLeague(code) {
   const b = await backend();
   if (b.kind === 'relay') return api(b, 'GET', `leagues/${code}`);
   if (b.kind === 'claude') {
-    const docs = await b.db.list(`leagues/${code}/members`);
+    const docs = await b.db.having('members', 'codes', code);
     const L = { code, name: '', members: [], entries: {}, results: {} };
     for (const d of docs) {
-      const x = d.data; if (!x || typeof x !== 'object') continue;
+      const x = d.data?.leagues?.[code]; if (!x || typeof x !== 'object') continue;
       L.members.push(d.id);
       if (!L.name && typeof x.name === 'string') L.name = x.name;
       if (x.entry) L.entries[d.id] = x.entry;
@@ -188,8 +197,11 @@ export async function putLeague(code, { entry, results, name }) {
     return true;
   }
   if (b.kind === 'claude') {
-    const p = `leagues/${code}/members/${b.uid}`, cur = (await b.db.get(p)) || {};
-    await b.db.set(p, { name: name ?? cur.name ?? '', entry: entry !== undefined ? entry : cur.entry ?? null, results: results !== undefined ? results : cur.results || [], at: Date.now() });
+    const row = {};
+    if (name !== undefined) row.name = name;
+    if (entry !== undefined) row.entry = entry;
+    if (results !== undefined) row.results = results;
+    await saveMine(b, code, row);
     return true;
   }
   return false;

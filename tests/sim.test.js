@@ -168,3 +168,5 @@ await import('./mpcareer.test.js');
 await import('./accounts.test.js');
 // leagues: friends' athletes in your fields, results kept, the table counts each meeting once
 await import('./league.test.js');
+// the claude.ai database: private profile, public summary, each member writes only their own league row
+await import('./claudeDb.test.js');
