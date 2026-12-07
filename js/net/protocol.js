@@ -258,14 +258,14 @@ export function createSnapState(n) {
 
 /** @param {Uint8Array} bytes */
 export function bytesToB64(bytes) {
-  if (typeof Buffer !== 'undefined') return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
+  if (globalThis.Buffer) return globalThis.Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
   let s = '';
   for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
   return btoa(s);
 }
 /** @param {string} s */
 export function b64ToBytes(s) {
-  if (typeof Buffer !== 'undefined') return new Uint8Array(Buffer.from(s, 'base64'));
+  if (globalThis.Buffer) return new Uint8Array(globalThis.Buffer.from(s, 'base64'));
   const bin = atob(s), out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
@@ -326,6 +326,109 @@ class BinReader {
 }
 
 /**
+ * A keyframe: every runner, each relative to the one before. @param {BinWriter} W
+ * @param {{ runners: NetRunner[] }} race @param {SnapState} st @param {number} F_VIS
+ */
+function writeKeyframe(W, race, st, F_VIS) {
+  const n = race.runners.length;
+  let ps = 0, pl = 0, pv = 0;
+  for (let i = 0; i < n; i++) {
+    const x = race.runners[i];
+    const cs = Math.round(x.s * 100), cl = Math.round(x.l * 100), cv = Math.round((x.v || 0) * 100);
+    const cw = Math.round(clamp(x.w / x.ph.dprime, 0, 1) * 255);
+    const cf = x.ctrl ? runnerFlags(x) : (runnerFlags(x) & F_VIS);
+    W.sv(cs - ps); W.sv(cl - pl); W.sv(cv - pv); W.u8(cw); W.uv(cf);
+    ps = cs; pl = cl; pv = cv;
+    st.s[i] = cs; st.l[i] = cl; st.v[i] = cv; st.w[i] = cw; st.f[i] = cf;
+  }
+  st.hasInit = true;
+}
+
+/**
+ * A delta: only the runners whose position, line, speed, reserve or flags moved off what the
+ * guest predicts (dead reckoning), past a threshold, plus one runner a frame swept in turn.
+ * @param {BinWriter} W @param {{ runners: NetRunner[] }} race @param {SnapState} st
+ * @param {{ q: number, tMs: number, F_VIS: number }} o
+ */
+function writeDelta(W, race, st, { q, tMs, F_VIS }) {
+  const n = race.runners.length;
+  const dtMs = tMs - st.t;
+  const sweepIdx = n > 0 ? st.sweep % n : -1;
+  st.sweep = (st.sweep + 1) % Math.max(1, n);
+  // Reserve count byte/varint by collecting indices first
+  const chIdx = [];
+  const chMask = [];
+  const chVals = [];
+  const aiTick = (q & 1) === 0;
+  for (let i = 0; i < n; i++) {
+    const x = race.runners[i];
+    const cs = Math.round(x.s * 100), cl = Math.round(x.l * 100), cv = Math.round((x.v || 0) * 100);
+    const cw = Math.round(clamp(x.w / x.ph.dprime, 0, 1) * 255);
+    const isHum = !!x.ctrl;
+    const cf = isHum ? runnerFlags(x) : (runnerFlags(x) & F_VIS);
+    const predS = st.s[i] + Math.round((st.v[i] * dtMs) / 1000);
+    const ds = cs - predS, dl = cl - st.l[i], dv = cv - st.v[i], dw = cw - st.w[i], df = cf !== st.f[i];
+    let mask = 0;
+    if (isHum || aiTick || df) {
+      const force = i === sweepIdx;
+      const tS = isHum ? 4 : 25, tL = isHum ? 3 : 25, tV = isHum ? 4 : 25, tW = isHum ? 2 : 16;
+      if (Math.abs(ds) > tS || (force && Math.abs(ds) > 5)) mask |= 1;
+      if (Math.abs(dl) > tL || (force && Math.abs(dl) > 5)) mask |= 2;
+      if (Math.abs(dv) > tV || (force && Math.abs(dv) > 5)) mask |= 4;
+      if (Math.abs(dw) > tW || (force && Math.abs(dw) > 5)) mask |= 8;
+      if (df) mask |= 16;
+    }
+    // Keep encoder state locked to exactly what decoder will reconstruct
+    st.s[i] = mask & 1 ? cs : predS;
+    if (mask & 2) st.l[i] = cl;
+    if (mask & 4) st.v[i] = cv;
+    if (mask & 8) st.w[i] = cw;
+    if (mask & 16) st.f[i] = cf;
+    if (mask) {
+      chIdx.push(i); chMask.push(mask);
+      chVals.push(ds, dl, dv, dw, cf);
+    }
+  }
+  W.uv(chIdx.length);
+  let prevI = 0;
+  for (let k = 0; k < chIdx.length; k++) {
+    const idx = chIdx[k], mask = chMask[k], base = k * 5;
+    W.uv(idx - prevI); prevI = idx;
+    W.u8(mask);
+    if (mask & 1) W.sv(chVals[base]);
+    if (mask & 2) W.sv(chVals[base + 1]);
+    if (mask & 4) W.sv(chVals[base + 2]);
+    if (mask & 8) W.sv(chVals[base + 3]);
+    if (mask & 16) W.uv(chVals[base + 4]);
+  }
+}
+
+/**
+ * The humans' controls, finishers and race events, where there are any to send.
+ * @param {BinWriter} W @param {number[] | null} h @param {number[] | null} fin @param {unknown[] | null} ev
+ */
+function writeExtras(W, h, fin, ev) {
+  if (h) {
+    W.uv(h.length / HPER);
+    for (let i = 0; i < h.length; i += HPER) {
+      W.uv(h[i]); W.uv(h[i + 1]); W.uv(h[i + 2]); W.u8(h[i + 3]); W.uv(h[i + 4]); W.uv(h[i + 5]);
+    }
+  }
+  if (fin) {
+    W.uv(fin.length / 3);
+    for (let i = 0; i < fin.length; i += 3) { W.uv(fin[i]); W.uv(fin[i + 1]); W.uv(fin[i + 2]); }
+  }
+  if (ev) {
+    const evs = ev.slice(0, 12);
+    W.uv(evs.length);
+    for (const e of evs) {
+      const a = /** @type {[number, number, string, string, string]} */ (e);
+      W.uv(a[0]); W.uv(a[1]); W.str(String(a[2] ?? '')); W.str(String(a[3] ?? '')); W.str(String(a[4] ?? ''));
+    }
+  }
+}
+
+/**
  * Encode a compact binary delta (or keyframe) snapshot using dead-reckoning against `st`.
  * @param {{ runners: NetRunner[], humans: NetRunner[], t: number }} race
  * @param {{ rid: number, q: number, cd?: number, sp?: number, fin?: number[] | null, ev?: unknown[], keyframe?: boolean }} o
@@ -343,8 +446,8 @@ export function encodeSnapDelta(race, { rid, q, cd = 0, sp = 0, fin = null, ev =
   const hKey = h.join(',');
   const sendH = full || hKey !== st.lastH;
   if (sendH) st.lastH = hKey;
-  const hasFin = !!(fin && fin.length);
-  const hasEv = !!(ev && ev.length);
+  const hasFin = !!fin?.length;
+  const hasEv = !!ev?.length;
   const hdr = (full ? 1 : 0) | (sendH ? 2 : 0) | (hasFin ? 4 : 0) | (hasEv ? 8 : 0);
 
   const W = new BinWriter(full ? n * 8 + 64 : 128);
@@ -352,153 +455,58 @@ export function encodeSnapDelta(race, { rid, q, cd = 0, sp = 0, fin = null, ev =
   W.uv(rid); W.uv(q); W.uv(tMs); W.u8(cd); W.uv(Math.round(sp * 100));
 
   const F_VIS = F.done | F.bonk | F.fall | F.right | 0xff00; // flags that actually affect rendering of AI runners
-  if (full) {
-    let ps = 0, pl = 0, pv = 0;
-    for (let i = 0; i < n; i++) {
-      const x = race.runners[i];
-      const cs = Math.round(x.s * 100), cl = Math.round(x.l * 100), cv = Math.round((x.v || 0) * 100);
-      const cw = Math.round(clamp(x.w / x.ph.dprime, 0, 1) * 255);
-      const cf = x.ctrl ? runnerFlags(x) : (runnerFlags(x) & F_VIS);
-      W.sv(cs - ps); W.sv(cl - pl); W.sv(cv - pv); W.u8(cw); W.uv(cf);
-      ps = cs; pl = cl; pv = cv;
-      st.s[i] = cs; st.l[i] = cl; st.v[i] = cv; st.w[i] = cw; st.f[i] = cf;
-    }
-    st.hasInit = true;
-  } else {
-    const dtMs = tMs - st.t;
-    const sweepIdx = n > 0 ? st.sweep % n : -1;
-    st.sweep = (st.sweep + 1) % Math.max(1, n);
-    // Reserve count byte/varint by collecting indices first
-    const chIdx = [];
-    const chMask = [];
-    const chVals = [];
-    const aiTick = (q & 1) === 0;
-    for (let i = 0; i < n; i++) {
-      const x = race.runners[i];
-      const cs = Math.round(x.s * 100), cl = Math.round(x.l * 100), cv = Math.round((x.v || 0) * 100);
-      const cw = Math.round(clamp(x.w / x.ph.dprime, 0, 1) * 255);
-      const isHum = !!x.ctrl;
-      const cf = isHum ? runnerFlags(x) : (runnerFlags(x) & F_VIS);
-      const predS = st.s[i] + Math.round((st.v[i] * dtMs) / 1000);
-      const ds = cs - predS, dl = cl - st.l[i], dv = cv - st.v[i], dw = cw - st.w[i], df = cf !== st.f[i];
-      let mask = 0;
-      if (isHum || aiTick || df) {
-        const force = i === sweepIdx;
-        const tS = isHum ? 4 : 25, tL = isHum ? 3 : 25, tV = isHum ? 4 : 25, tW = isHum ? 2 : 16;
-        if (Math.abs(ds) > tS || (force && Math.abs(ds) > 5)) mask |= 1;
-        if (Math.abs(dl) > tL || (force && Math.abs(dl) > 5)) mask |= 2;
-        if (Math.abs(dv) > tV || (force && Math.abs(dv) > 5)) mask |= 4;
-        if (Math.abs(dw) > tW || (force && Math.abs(dw) > 5)) mask |= 8;
-        if (df) mask |= 16;
-      }
-      // Keep encoder state locked to exactly what decoder will reconstruct
-      st.s[i] = mask & 1 ? cs : predS;
-      if (mask & 2) st.l[i] = cl;
-      if (mask & 4) st.v[i] = cv;
-      if (mask & 8) st.w[i] = cw;
-      if (mask & 16) st.f[i] = cf;
-      if (mask) {
-        chIdx.push(i); chMask.push(mask);
-        chVals.push(ds, dl, dv, dw, cf);
-      }
-    }
-    W.uv(chIdx.length);
-    let prevI = 0;
-    for (let k = 0; k < chIdx.length; k++) {
-      const idx = chIdx[k], mask = chMask[k], base = k * 5;
-      W.uv(idx - prevI); prevI = idx;
-      W.u8(mask);
-      if (mask & 1) W.sv(chVals[base]);
-      if (mask & 2) W.sv(chVals[base + 1]);
-      if (mask & 4) W.sv(chVals[base + 2]);
-      if (mask & 8) W.sv(chVals[base + 3]);
-      if (mask & 16) W.uv(chVals[base + 4]);
-    }
-  }
+  if (full) writeKeyframe(W, race, st, F_VIS);
+  else writeDelta(W, race, st, { q, tMs, F_VIS });
   st.t = tMs;
 
-  if (sendH) {
-    W.uv(h.length / HPER);
-    for (let i = 0; i < h.length; i += HPER) {
-      W.uv(h[i]); W.uv(h[i + 1]); W.uv(h[i + 2]); W.u8(h[i + 3]); W.uv(h[i + 4]); W.uv(h[i + 5]);
-    }
-  }
-  if (hasFin && fin) {
-    W.uv(fin.length / 3);
-    for (let i = 0; i < fin.length; i += 3) { W.uv(fin[i]); W.uv(fin[i + 1]); W.uv(fin[i + 2]); }
-  }
-  if (hasEv) {
-    const evs = ev.slice(0, 12);
-    W.uv(evs.length);
-    for (const e of evs) {
-      const a = /** @type {[number, number, string, string, string]} */ (e);
-      W.uv(a[0]); W.uv(a[1]); W.str(String(a[2] ?? '')); W.str(String(a[3] ?? '')); W.str(String(a[4] ?? ''));
-    }
-  }
+  writeExtras(W, sendH ? h : null, hasFin ? fin : null, hasEv ? ev : null);
   return W.finish();
 }
 
-/**
- * Decode a binary delta (or keyframe) snapshot into the same structure as decodeSnap().
- * @param {unknown} m @param {number} n @param {SnapState} st
- */
-export function decodeSnapDelta(m, n, st) {
-  /** @type {Uint8Array | null} */
-  let bytes = null;
-  if (m instanceof Uint8Array) bytes = m;
-  else if (isMsg(m) && m._bin instanceof Uint8Array) bytes = m._bin;
-  else if (isMsg(m) && m.v === PROTO && typeof m.b === 'string') {
-    try { bytes = b64ToBytes(m.b); } catch { return null; }
-  } else {
-    return decodeSnap(m, n);
-  }
-  if (!bytes || bytes.length < 7 || bytes[0] !== SNAP_MAGIC) return null;
-  const R = new BinReader(bytes);
-  R.u8(); // magic
-  const hdr = R.u8();
-  const full = !!(hdr & 1), hasH = !!(hdr & 2), hasFin = !!(hdr & 4), hasEv = !!(hdr & 8);
-  const rid = int(R.uv(), 0, 1e9), q = R.uv(), tMs = num(R.uv(), 0, 1e8, -1);
-  const cd = int(R.u8(), 0, 9), sp = num(R.uv() / 100, 0, 64);
-  if (R.bad || tMs < 0) return null;
-
-  if (full) {
-    let ps = 0, pl = 0, pv = 0;
-    for (let i = 0; i < n; i++) {
-      ps += R.sv(); pl += R.sv(); pv += R.sv();
-      const cw = R.u8(), cf = R.uv();
-      if (R.bad) return null;
-      st.s[i] = clamp(ps, -5000, 6e6); st.l[i] = clamp(pl, 0, 20000);
-      st.v[i] = clamp(pv, 0, 2000); st.w[i] = cw; st.f[i] = cf & 0xffff;
-    }
-    st.hasInit = true;
-  } else {
-    if (!st.hasInit) return null;
-    const dtMs = Math.max(0, tMs - st.t);
-    for (let i = 0; i < n; i++) st.s[i] = clamp(st.s[i] + Math.round((st.v[i] * dtMs) / 1000), -5000, 6e6);
-    const count = R.uv();
-    if (R.bad || count > n) return null;
-    let idx = 0;
-    for (let k = 0; k < count; k++) {
-      idx += R.uv();
-      const mask = R.u8();
-      if (R.bad || idx < 0 || idx >= n) return null;
-      if (mask & 1) st.s[idx] = clamp(st.s[idx] + R.sv(), -5000, 6e6);
-      if (mask & 2) st.l[idx] = clamp(st.l[idx] + R.sv(), 0, 20000);
-      if (mask & 4) st.v[idx] = clamp(st.v[idx] + R.sv(), 0, 2000);
-      if (mask & 8) st.w[idx] = clamp(st.w[idx] + R.sv(), 0, 255);
-      if (mask & 16) st.f[idx] = R.uv() & 0xffff;
-      if (R.bad) return null;
-    }
-  }
-  st.t = tMs;
-
-  const r = new Float64Array(n * PER);
+/** A keyframe into `st`; false if it is malformed. @param {BinReader} R @param {number} n @param {SnapState} st */
+function readKeyframe(R, n, st) {
+  let ps = 0, pl = 0, pv = 0;
   for (let i = 0; i < n; i++) {
-    const k = i * PER;
-    r[k] = st.s[i] / 100; r[k + 1] = st.l[i] / 100; r[k + 2] = st.v[i] / 100;
-    r[k + 3] = st.w[i] / 255; r[k + 4] = st.f[i];
+    ps += R.sv(); pl += R.sv(); pv += R.sv();
+    const cw = R.u8(), cf = R.uv();
+    if (R.bad) return false;
+    st.s[i] = clamp(ps, -5000, 6e6); st.l[i] = clamp(pl, 0, 20000);
+    st.v[i] = clamp(pv, 0, 2000); st.w[i] = cw; st.f[i] = cf & 0xffff;
   }
+  st.hasInit = true;
+  return true;
+}
 
+/**
+ * A delta into `st`, after moving every runner on by its speed; false if it is malformed.
+ * @param {BinReader} R @param {number} n @param {SnapState} st @param {number} tMs
+ */
+function readDelta(R, n, st, tMs) {
+  if (!st.hasInit) return false;
+  const dtMs = Math.max(0, tMs - st.t);
+  for (let i = 0; i < n; i++) st.s[i] = clamp(st.s[i] + Math.round((st.v[i] * dtMs) / 1000), -5000, 6e6);
+  const count = R.uv();
+  if (R.bad || count > n) return false;
+  let idx = 0;
+  for (let k = 0; k < count; k++) {
+    idx += R.uv();
+    const mask = R.u8();
+    if (R.bad || idx < 0 || idx >= n) return false;
+    if (mask & 1) st.s[idx] = clamp(st.s[idx] + R.sv(), -5000, 6e6);
+    if (mask & 2) st.l[idx] = clamp(st.l[idx] + R.sv(), 0, 20000);
+    if (mask & 4) st.v[idx] = clamp(st.v[idx] + R.sv(), 0, 2000);
+    if (mask & 8) st.w[idx] = clamp(st.w[idx] + R.sv(), 0, 255);
+    if (mask & 16) st.f[idx] = R.uv() & 0xffff;
+    if (R.bad) return false;
+  }
+  return true;
+}
+
+/**
+ * The humans' controls, finishers and events after the runners; null if malformed.
+ * @param {BinReader} R @param {number} n @param {{ hasH: boolean, hasFin: boolean, hasEv: boolean }} has
+ */
+function readExtras(R, n, { hasH, hasFin, hasEv }) {
   const h = [];
   if (hasH) {
     const hn = R.uv();
@@ -535,7 +543,45 @@ export function decodeSnapDelta(m, n, st) {
       ev.push(...cleanEvent([seq, tm, type, who, text]));
     }
   }
-  return { rid, q, t: tMs / 1000, cd, sp, r, h, f, ev };
+  return { h, f, ev };
+}
+
+/**
+ * Decode a binary delta (or keyframe) snapshot into the same structure as decodeSnap().
+ * @param {unknown} m @param {number} n @param {SnapState} st
+ */
+export function decodeSnapDelta(m, n, st) {
+  /** @type {Uint8Array | null} */
+  let bytes;
+  if (m instanceof Uint8Array) bytes = m;
+  else if (isMsg(m) && m._bin instanceof Uint8Array) bytes = m._bin;
+  else if (isMsg(m) && m.v === PROTO && typeof m.b === 'string') {
+    try { bytes = b64ToBytes(m.b); } catch { return null; }
+  } else {
+    return decodeSnap(m, n);
+  }
+  if (!bytes || bytes.length < 7 || bytes[0] !== SNAP_MAGIC) return null;
+  const R = new BinReader(bytes);
+  R.u8(); // magic
+  const hdr = R.u8();
+  const full = !!(hdr & 1), hasH = !!(hdr & 2), hasFin = !!(hdr & 4), hasEv = !!(hdr & 8);
+  const rid = int(R.uv(), 0, 1e9), q = R.uv(), tMs = num(R.uv(), 0, 1e8, -1);
+  const cd = int(R.u8(), 0, 9), sp = num(R.uv() / 100, 0, 64);
+  if (R.bad || tMs < 0) return null;
+
+  if (!(full ? readKeyframe(R, n, st) : readDelta(R, n, st, tMs))) return null;
+  st.t = tMs;
+
+  const r = new Float64Array(n * PER);
+  for (let i = 0; i < n; i++) {
+    const k = i * PER;
+    r[k] = st.s[i] / 100; r[k + 1] = st.l[i] / 100; r[k + 2] = st.v[i] / 100;
+    r[k + 3] = st.w[i] / 255; r[k + 4] = st.f[i];
+  }
+
+  const x = readExtras(R, n, { hasH, hasFin, hasEv });
+  if (!x) return null;
+  return { rid, q, t: tMs / 1000, cd, sp, r, ...x };
 }
 
 // --- deterministic lockstep frames (~400x less bandwidth than JSON snapshots) ------------
@@ -603,10 +649,12 @@ export function decodeLockstepFrame(m, n) {
 // --- controls: guest to host ------------------------------------------------------------
 // e: the effort dial x1000, or -1 while the guest has left it where the race set it
 // b: surge 1, follow 2, auto 4, touched 8, dip 16; st: steering -1, 0 or 1
-/** @param {number} rid @param {Ctrl & { effortSet?: boolean }} c */
+/** @param {number} rid @param {Partial<Ctrl> & { effortSet?: boolean, resync?: boolean }} c */
 export function encodeInput(rid, c) {
   const b = (c.surge ? 1 : 0) | (c.follow ? 2 : 0) | (c.auto ? 4 : 0) | (c.touched ? 8 : 0) | (c.dip ? 16 : 0);
-  return { v: PROTO, rid, e: c.effortSet ? Math.round((c.effort ?? 1) * 1000) : -1, b, st: Math.sign(c.steer ?? 0) };
+  const m = { v: PROTO, rid, e: c.effortSet ? Math.round((c.effort ?? 1) * 1000) : -1, b, st: Math.sign(c.steer ?? 0) };
+  // rs: this guest needs the host's snapshots (their own race has drifted, or they came in late)
+  return c.resync ? { ...m, rs: 1 } : m;
 }
 /** @typedef {NonNullable<ReturnType<typeof decodeInput>>} Input */
 /** @param {unknown} m */
@@ -615,7 +663,7 @@ export function decodeInput(m) {
   const b = int(m.b, 0, 31), effort = typeof m.e === 'number' && m.e >= 0 ? num(m.e, 700, 1400, 1000) / 1000 : null;
   return {
     rid: /** @type {number} */ (m.rid), effort, surge: !!(b & 1), follow: !!(b & 2), auto: !!(b & 4), touched: !!(b & 8),
-    dip: !!(b & 16), steer: m.st === 1 || m.st === -1 ? m.st : 0,
+    dip: !!(b & 16), steer: m.st === 1 || m.st === -1 ? m.st : 0, resync: m.rs === 1,
   };
 }
 /** @param {Parameters<typeof applyInput>[0]} race @param {NetRunner} r @param {Ctrl} c @param {number} e */

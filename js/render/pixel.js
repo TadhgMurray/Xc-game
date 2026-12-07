@@ -150,6 +150,32 @@ export class Quantizer {
 
 // --- sprites --------------------------------------------------------------------------------
 /**
+ * The commonest opaque colour in one ss x ss block starting at `at` (rows W apart), or 0 when
+ * fewer than `cover` subpixels are covered. cols and cnt are scratch, ss * ss long.
+ * @param {Uint32Array} src @param {number} at
+ * @param {{ W: number, ss: number, cover: number, cols: Uint32Array, cnt: Uint8Array }} B
+ */
+function blockMode(src, at, B) {
+  const { W, ss, cover, cols, cnt } = B;
+  let n = 0, k = 0;
+  for (let dy = 0, row = at; dy < ss; dy++, row += W) {
+    for (let dx = 0; dx < ss; dx++) {
+      const v = src[row + dx];
+      if (v >>> 24 < 128) continue;
+      n++;
+      const o = (v | 0xff000000) >>> 0;
+      let f = 0;
+      while (f < k && cols[f] !== o) f++;
+      if (f < k) cnt[f]++; else { cols[k] = o; cnt[k++] = 1; }
+    }
+  }
+  if (n < cover) return 0;
+  let bi = 0;
+  for (let f = 1; f < k; f++) if (cnt[f] > cnt[bi]) bi = f;
+  return cols[bi];
+}
+
+/**
  * The commonest colour among each block of ss x ss subpixels, if at least `cover` of them are
  * covered: a downsample with no blending, so thin limbs stay one pixel wide and solid.
  * @param {Uint32Array} src RGBA little-endian, (w*ss) x (h*ss)
@@ -157,27 +183,13 @@ export class Quantizer {
  * @returns {Uint32Array<ArrayBuffer>} w x h
  */
 export function modeDown(src, w, h, ss, cover) {
-  const W = w * ss, out = new Uint32Array(w * h), cols = new Uint32Array(ss * ss), cnt = new Uint8Array(ss * ss);
+  const W = w * ss, out = new Uint32Array(w * h);
+  const B = { W, ss, cover, cols: new Uint32Array(ss * ss), cnt: new Uint8Array(ss * ss) };
   for (let py = 0, b = 0; py < h; py++) {
     const row0 = py * ss * W;
     for (let px = 0; px < w; px++, b++) {
-      let n = 0, k = 0;
-      const col0 = row0 + px * ss;
-      for (let dy = 0, row = col0; dy < ss; dy++, row += W) {
-        for (let dx = 0; dx < ss; dx++) {
-          const v = src[row + dx];
-          if (v >>> 24 < 128) continue;
-          n++;
-          const o = (v | 0xff000000) >>> 0;
-          let f = -1;
-          for (let j = 0; j < k; j++) if (cols[j] === o) { f = j; break; }
-          if (f >= 0) cnt[f]++; else { cols[k] = o; cnt[k++] = 1; }
-        }
-      }
-      if (n < cover) continue;
-      let bi = 0;
-      for (let f = 1; f < k; f++) if (cnt[f] > cnt[bi]) bi = f;
-      out[b] = cols[bi];
+      const c = blockMode(src, row0 + px * ss, B);
+      if (c) out[b] = c;
     }
   }
   return out;

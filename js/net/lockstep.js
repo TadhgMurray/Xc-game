@@ -1,0 +1,85 @@
+// Lockstep: every machine runs the same race from the same seed, and the players' controls
+// reach every machine's race at the same tick. A key pressed on one machine (the host's own
+// screen, or a guest's message) doesn't move a runner until the tick the host takes it up,
+// so the runner a player moves runs on the same controls everywhere.
+import { applyInput, LOCKSTEP_DT } from './protocol.js';
+
+/**
+ * @typedef {import('./protocol.js').Ctrl} Ctrl
+ * @typedef {import('./protocol.js').LockChange} LockChange
+ * @typedef {{ idx: number, l: number, lt?: number, done: boolean, ctrl: Ctrl | null, dipAt?: number | null }} LockRunner
+ * @typedef {{ humans: LockRunner[], runners: LockRunner[], D: number, step(dt: number): void,
+ *   inStartSprint?: (r: LockRunner) => boolean, defaultEffort(r: LockRunner): number }} LockRace
+ * @typedef {{ r: LockRunner, want: Ctrl, ctrl: Ctrl, lt: number | undefined }} Held
+ */
+
+/**
+ * The controls each person's runner runs on (ctrl) apart from the ones the screen and the
+ * messages set (want, the runner's own ctrl object, left where it is). Make it before the race starts.
+ * @param {LockRace} race @returns {Held[]}
+ */
+export function holdCtrls(race) {
+  return race.humans.flatMap((r) => (r.ctrl ? [{ r, want: r.ctrl, ctrl: { ...r.ctrl }, lt: r.lt }] : []));
+}
+
+/** what the host sends for a runner's controls @param {Ctrl} c */
+export function packCtrl(c) {
+  const sw = (c.surge ? 1 : 0) | (c.follow ? 2 : 0) | (c.auto ? 4 : 0) | (c.touched ? 8 : 0) | (c.dip ? 16 : 0);
+  const effort = c.dialSet ? Math.round((c.effort ?? 1) * 1000) : -1;
+  const steer = Math.sign(c.steer ?? 0);
+  return { effort, sw, steer, key: `${effort}|${sw}|${steer}` };
+}
+
+/**
+ * Put control changes on the runners they move (while the held controls are in place).
+ * @param {LockRace} race @param {number} rid @param {LockChange[]} chs
+ */
+export function applyLockChanges(race, rid, chs) {
+  for (const ch of chs) {
+    const r = race.runners[ch.idx];
+    if (!r?.ctrl) continue;
+    applyInput(/** @type {any} */ (race), /** @type {any} */ (r), {
+      rid, effort: ch.effort >= 0 ? ch.effort / 1000 : null,
+      surge: !!(ch.sw & 1), follow: !!(ch.sw & 2), auto: !!(ch.sw & 4),
+      touched: !!(ch.sw & 8), dip: !!(ch.sw & 16), steer: ch.steer, resync: false,
+    });
+  }
+}
+
+/**
+ * One tick: the held controls go on, then this tick's changes, then the race steps; the
+ * screen's controls go back on after.
+ * @param {LockRace} race @param {Held[]} held @param {number} rid @param {LockChange[] | null | undefined} chs
+ */
+export function lockStep(race, held, rid, chs) {
+  for (const h of held) { h.r.ctrl = h.ctrl; h.r.lt = h.lt; }
+  try {
+    if (chs?.length) applyLockChanges(race, rid, chs);
+    race.step(LOCKSTEP_DT);
+  } finally {
+    for (const h of held) {
+      h.lt = h.r.lt; h.r.ctrl = h.want;
+      if (h.want.dip && !h.ctrl.dip && h.r.dipAt != null) h.want.dip = false; // the dip is done
+    }
+  }
+}
+
+/**
+ * The host's tick (out.tick, already moved on): what each person has set since the last one,
+ * as changes (into out.changes; out.lastCtrl keeps each runner's last), then the step.
+ * @param {LockRace} race @param {Held[]} held @param {number} rid
+ * @param {{ tick: number, lastCtrl: Map<number, string>, changes: LockChange[] }} out
+ */
+export function hostLockStep(race, held, rid, out) {
+  const { tick, lastCtrl: last, changes } = out;
+  /** @type {LockChange[]} */
+  const now = [];
+  for (const h of held) {
+    const cur = packCtrl(h.want);
+    if (last.get(h.r.idx) === cur.key) continue;
+    last.set(h.r.idx, cur.key);
+    now.push({ tick, idx: h.r.idx, effort: cur.effort, sw: cur.sw, steer: cur.steer });
+  }
+  changes.push(...now);
+  lockStep(race, held, rid, now);
+}

@@ -12,7 +12,6 @@
 // The AI weighs the two over the next 40 m with its own feel for mud (a mudder minds less);
 // the player steers. Ground that can't churn (a dry course, paved paths, the track) has no
 // strips, and everything here leaves it exactly as before.
-import { clamp } from '../util.js';
 
 /** @typedef {import('./race.js').Track} Track */
 /** @typedef {import('./race.js').Race} Race */
@@ -46,7 +45,7 @@ const lapP = (tr, i) => { const lap = tr.lapI || Math.round(tr.lap); return (((t
 /** @param {number} o metres right of the middle */
 const stripX = (o) => {
   const v = o / STRIP + HALF_BANDS_MINUS;
-  return v < 0 ? 0 : v > MAX_BAND ? MAX_BAND : v;
+  return Math.min(MAX_BAND, Math.max(0, v));
 };
 
 /**
@@ -100,7 +99,7 @@ export function mudAtO(tr, i, o) {
   const wet = tr.wet;
   if (!wet) return m;
   const v = m + tr.soak[i] * wet * (0.8 + 0.45 * (C < 1 ? C : 1));
-  return v < 0 ? 0 : v > 1.25 ? 1.25 : v;
+  return Math.min(1.25, Math.max(0, v));
 }
 
 /**
@@ -114,14 +113,14 @@ export function lineCost(tr, s, o, mudK, ahead = 40) {
   const churnCap = tr.churnCap, mudBase = tr.mud0 ?? tr.mudness, mudness = tr.mudness;
   const soak = tr.soak, wet = tr.wet, curv = tr.curv, detour = tr.detour;
   const lap = tr.lapI || Math.round(tr.lap), off = tr.offset;
-  const co6 = (o < -8 ? -8 : o > 8 ? 8 : o) * 0.6;
+  const co6 = (Math.min(8, Math.max(-8, o))) * 0.6;
   const x = stripX(o), b0 = x | 0, f = x - b0, b1 = b0 < MAX_BAND ? b0 + 1 : MAX_BAND;
   let c = 0;
   for (let j = 0; j < ahead; j += 4) {
     const sj = s + j;
-    const i = sj <= 0 ? 0 : sj >= D1 ? D1 : sj | 0;
+    const i = (sj <= 0 ? 0 : Math.min(D1, sj | 0));
     let lf;
-    if (detour && detour[i]) lf = detour[i];
+    if (detour?.[i]) lf = detour[i];
     else {
       lf = 1 + curv[i] * co6;
       if (lf < 0.88) lf = 0.88; else if (lf > 1.12) lf = 1.12;
@@ -214,7 +213,7 @@ export function chooseMudLine(race, r) {
   const lap = tr.lapI || Math.round(tr.lap), off = tr.offset, rs = r.s;
   for (let t = 0, j = 0; t < 10; t++, j += 4) {
     const sj = rs + j;
-    const idx = sj <= 0 ? 0 : sj >= D1 ? D1 : sj | 0;
+    const idx = (sj <= 0 ? 0 : Math.min(D1, sj | 0));
     S_DET[t] = detour ? detour[idx] : 0;
     S_CURV[t] = curv[idx];
     const cap = churnCap[idx];
@@ -234,7 +233,7 @@ export function chooseMudLine(race, r) {
 
   /** @param {number} o */
   const evalCost = (o) => {
-    const co6 = (o < -8 ? -8 : o > 8 ? 8 : o) * 0.6;
+    const co6 = (Math.min(8, Math.max(-8, o))) * 0.6;
     const x = stripX(o), b0 = x | 0, f = x - b0, b1 = b0 < MAX_BAND ? b0 + 1 : MAX_BAND;
     let c = 0;
     for (let t = 0; t < 10; t++) {

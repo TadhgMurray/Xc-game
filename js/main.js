@@ -58,7 +58,7 @@ function focusSelector(el, root) {
   if (!el || el === root || !root.contains(el)) return null;
   if (el.id) return '#' + CSS.escape(el.id);
   const at = [...el.attributes].find((a) => a.name.startsWith('data-'));
-  return at ? `${el.tagName.toLowerCase()}[${at.name}="${CSS.escape(el.value)}"]` : null;
+  return at ? `${el.tagName.toLowerCase()}[${at.name}="${CSS.escape(at.value)}"]` : null;
 }
 
 /** the saved games to go on with, most important first */

@@ -110,7 +110,9 @@ test('snapshots and controls survive the trip and are checked on arrival', () =>
   assert.ok(wild.r[2] <= 20 && wild.h.length === 0 && wild.ev[0].text.length <= 240 && wild.ev[0].type === 'b');
   // controls: only what a runner may change, clamped
   const inp = P.decodeInput(JSON.parse(JSON.stringify(P.encodeInput(3, { effortSet: true, effort: 1.23, surge: true, steer: -1, touched: true }))));
-  assert.deepEqual(inp, { rid: 3, effort: 1.23, surge: true, follow: false, auto: false, touched: true, dip: false, steer: -1 });
+  assert.deepEqual(inp, { rid: 3, effort: 1.23, surge: true, follow: false, auto: false, touched: true, dip: false, steer: -1, resync: false });
+  assert.equal(P.decodeInput(P.encodeInput(3, { resync: true })).resync, true, 'a guest that has drifted asks for snapshots');
+  assert.equal('rs' in P.encodeInput(3, { surge: true }), false, 'and only then: no extra bytes otherwise');
   assert.equal(P.decodeInput({ v: 1, rid: 3, e: 99999, b: 0, st: 7 }).effort, 1.4);
   assert.equal(P.decodeInput({ v: 1, rid: 3, e: -1, b: 0 }).effort, null);
   const B = race.humans[1], before = { s: B.s, w: B.w, v: B.v };

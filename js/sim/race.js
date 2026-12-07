@@ -120,6 +120,9 @@ export function takeDial(race, r) {
   c.dialSet = true; c.auto = false; c.follow = false;
 }
 
+/** how readily each tactic covers a move, before the late-race default @type {Record<string, number>} */
+const COVER_STYLE = { pack: 0.75, front: 0.85, even: 0.15 };
+
 export class Race {
   /** @param {RaceConfig} cfg */
   constructor(cfg) {
@@ -381,7 +384,7 @@ export class Race {
     if (!o) return tgt;
     r.coverSeen = o.ath.id; r.coverT = this.t;
     const tac = r.tactic;
-    const style = tac === 'pack' ? 0.75 : tac === 'front' ? 0.85 : tac === 'even' ? 0.15 : (dRem < 1600 ? 0.6 : 0.3);
+    const style = COVER_STYLE[tac] ?? (dRem < 1600 ? 0.6 : 0.3);
     const keen = clamp((r.w / r.ph.dprime) * 1.4, 0, 1);
     const go = this.rng.chance(style * keen * (0.55 + 0.6 * (r.ath.a.iq || 50) / 100));
     if (go) r.cover = { who: o, until: this.t + 35 };
@@ -553,7 +556,7 @@ export class Race {
     r.es = es0 + (r.vEq - es0) * (dt / 6 < 1 ? dt / 6 : 1);
     r.v = v;
     this.chooseLine(r, w, dt, steering);
-    this.jostle(r, i, w, dt, this._lo, this._hi);
+    this.jostle(r, i, w, dt);
     const leanPrev = r.lean;
     if (this.D - r.s < 9) v = this.dip(r, v);
     if (this.lanes) laneStep(this, r);
@@ -580,7 +583,7 @@ export class Race {
     else if (r.w <= 0) tgt = Math.min(tgt, cs * 0.97); // on fumes in the home straight
     const acc = (r.vEq < cs * 0.8 ? 2.2 : 0.7) * (r.accK ?? 1); // relay hook: accK, a sprinter's quicker pick-up
     const diff = tgt - r.vEq, lo = -0.9 * dt, hi = acc * dt;
-    r.vEq += diff < lo ? lo : diff > hi ? hi : diff;
+    r.vEq += Math.min(hi, Math.max(lo, diff));
     return cs;
   }
   /** Who is right in front (and blocking), and whether there's a draft. @param {Runner} r @param {number} i */
@@ -647,7 +650,7 @@ export class Race {
     // drift in to the kerb
     else if (steering) { if (this.course.track && r.s > 60) r.lt = Math.max(lo + 0.4, r.lt - 0.35 * dt); }
     else if (r.passT <= 0) this.aiLine(r, w, wa, lo, hi);
-    r.lt = r.lt < lo ? lo : r.lt > hi ? hi : r.lt;
+    r.lt = Math.min(hi, Math.max(lo, r.lt));
     this._lo = lo;
     this._hi = hi;
   }
@@ -676,9 +679,11 @@ export class Race {
    * Shoulders and heels. Lateral motion has momentum: steering toward the chosen line and
    * shoulder-to-shoulder pushes both set a wanted sideways speed, and the runner eases into
    * it, so a crowded pack drifts instead of shaking. Contact can bring a runner down.
-   * @param {Runner} r @param {number} i @param {number} w @param {number} dt @param {number} lo @param {number} hi
+   * The lane's limits are this._lo and this._hi.
+   * @param {Runner} r @param {number} i @param {number} w @param {number} dt
    */
-  jostle(r, i, w, dt, lo, hi) {
+  jostle(r, i, w, dt) {
+    const lo = this._lo, hi = this._hi;
     const soaS = this._soaS, soaL = this._soaL, soaV = this._soaV;
     const soaDone = this._soaDone, soaFall = this._soaFall, soaIdx = this._soaIdx;
     const n = soaS.length, steer = r.ctrl?.steer ?? 0;
@@ -690,9 +695,9 @@ export class Race {
       const ahead = soaS[j] - rs, ds = ahead < 0 ? -ahead : ahead;
       const dl = rl - soaL[j], adl = dl < 0 ? -dl : dl;
       if (ds < 0.75 && adl < 0.6) {
-        const sgn = dl !== 0 ? (dl > 0 ? 1 : -1) : (ridx > soaIdx[j] ? 1 : ridx < soaIdx[j] ? -1 : 0);
+        const sgn = dl !== 0 ? Math.sign(dl) : Math.sign(ridx - soaIdx[j]);
         push += sgn * (0.6 - adl) * 2.2;
-        const into = steer && (steer > 0 ? 1 : -1) === -(dl > 0 ? 1 : dl < 0 ? -1 : 0) ? 2.5 : 1;
+        const into = steer && Math.sign(steer) === -Math.sign(dl) ? 2.5 : 1;
         if (ds < 0.45 && adl < 0.42) contact += ((0.42 - adl) / 0.42) * (1 - ds / 0.45) * into;
       }
       if (ahead > 0 && adl < 0.5) {
@@ -711,10 +716,10 @@ export class Race {
     if (push < -1.2) push = -1.2; else if (push > 1.2) push = 1.2;
     const want = w1 + push;
     const dv = want - r.lv, maxDv = 3.5 * dt;
-    r.lv += dv < -maxDv ? -maxDv : dv > maxDv ? maxDv : dv;
+    r.lv += Math.min(maxDv, Math.max(-maxDv, dv));
     r.l = rl + r.lv * dt;
     const maxL = w - 0.35 > 0.36 ? w - 0.35 : 0.36;
-    const lc = r.l < 0.35 ? 0.35 : r.l > maxL ? maxL : r.l;
+    const lc = Math.min(maxL, Math.max(0.35, r.l));
     if (lc !== r.l) { r.l = lc; r.lv = 0; }
   }
   /** Who's touching this runner, and who's down right in front. @param {Runner} r @param {number} i */

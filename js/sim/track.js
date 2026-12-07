@@ -73,8 +73,14 @@ for (let i = 0; i < 2048; i++) EXP_300[i] = 1 - Math.exp(-i / 300);
 /** @typedef {{ sec: Uint8Array, terr: Terrain[], mudness: Float32Array, churnCap: Float32Array, tcost: Float32Array,
  *   soak: Float32Array, elev: Float32Array, width: Float32Array, wAhead: Float32Array, grade: Float32Array,
  *   obst: Float32Array, features: Feature[], sections: SectionRun[], minE: number, maxE: number, hasChurn: boolean }} TrackBase */
-/** @type {Map<string, TrackBase>} */
-const TRACK_CACHE = new Map();
+/**
+ * Built track bases, by course geometry (its sections array: a copy of a course with the same
+ * layout shares it) and then by everything else the base is built from. A course made from
+ * another (a fieldhouse from a banked arena, a venue) with different sections, elevation,
+ * features or oval misses, and so does a change of weather or going.
+ * @type {WeakMap<object, Map<string, TrackBase & { src: object[] }>>}
+ */
+const TRACK_CACHE = new WeakMap();
 
 export class Track {
   /** @param {Course} course @param {number} D race distance @param {{ startWidth?: number }} o */
@@ -99,8 +105,12 @@ export class Track {
     /** @type {Float32Array|null} */ this.mud0 = null;
     /** @type {Float32Array|null} */ this.passes = null;
 
-    const key = `${course.id}:${this.D}:${Math.round(startWidth * 100)}`;
-    let base = TRACK_CACHE.get(key);
+    const key = [this.D, Math.round(startWidth * 100), course.lap, course.weather, course.mud, course.rough ?? 1,
+      course.oval ? JSON.stringify(course.oval) : ''].join(':');
+    let byKey = TRACK_CACHE.get(course.s);
+    if (!byKey) TRACK_CACHE.set(course.s, (byKey = new Map()));
+    let base = byKey.get(key);
+    if (base && (base.src[0] !== course.elev || base.src[1] !== course.features)) base = undefined;
     if (!base) {
       this.sec = new Uint8Array(N);
       /** @type {Terrain[]} */
@@ -140,32 +150,24 @@ export class Track {
         sec: this.sec, terr: this.terr, mudness: Float32Array.from(this.mudness), churnCap: this.churnCap,
         tcost: Float32Array.from(this.tcost), soak: this.soak, elev: this.elev, width: this.width,
         wAhead: this.wAhead, grade: this.grade, obst: this.obst, features: this.features, sections: this.sections,
-        minE, maxE, hasChurn,
+        minE, maxE, hasChurn, src: [course.elev, course.features],
       };
-      if (TRACK_CACHE.size > 128) TRACK_CACHE.clear();
-      TRACK_CACHE.set(key, base);
+      if (byKey.size > 32) byKey.clear();
+      byKey.set(key, base);
     } else {
-      this.sec = base.sec;
-      this.terr = base.terr;
-      this.mudness = Float32Array.from(base.mudness);
-      this.churnCap = base.churnCap;
-      this.tcost = Float32Array.from(base.tcost);
-      this.soak = base.soak;
-      this.elev = base.elev;
-      this.width = base.width;
-      this.wAhead = base.wAhead;
-      this.grade = base.grade;
-      this.obst = base.obst;
-      this.features = base.features;
-      this.sections = base.sections;
-      this.minE = base.minE;
-      this.maxE = base.maxE;
+      // a cached base: the read-only arrays shared, the ones a race changes copied
+      this.sec = base.sec; this.terr = base.terr; this.churnCap = base.churnCap; this.soak = base.soak;
+      this.elev = base.elev; this.width = base.width; this.wAhead = base.wAhead; this.grade = base.grade;
+      this.obst = base.obst; this.features = base.features; this.sections = base.sections;
+      this.minE = base.minE; this.maxE = base.maxE;
+      this.mudness = Float32Array.from(base.mudness); this.tcost = Float32Array.from(base.tcost);
     }
     // equivalent-distance integral for a reference runner (used for AI pacing)
     this.E = new Float32Array(N);
     this.refreshE();
     this.lines = base.hasChurn ? initLines(this.churnCap, this.lap) : null;
   }
+
   /**
    * Each metre's ground from the course's sections: the going, how far it can churn, its cost;
    * the raw elevation and width to smooth.
@@ -235,13 +237,13 @@ export class Track {
     return runs.filter((x) => x.start < this.D);
   }
   /** @param {number} s */
-  idx(s) { return s <= 0 ? 0 : s >= this.D1 ? this.D1 : s | 0; }
+  idx(s) { return (s <= 0 ? 0 : Math.min(this.D1, s | 0)); }
   /** The going underfoot: the course's mud, what the field has churned, and today's rain. @param {number} i */
   mudAt(i) {
     const m = this.mudness[i];
     if (!this.wet) return m;
     const v = m + this.soak[i] * this.wet;
-    return v < 0 ? 0 : v > 1.25 ? 1.25 : v;
+    return Math.min(1.25, Math.max(0, v));
   }
   /**
    * For drawing: { o, rut, firm }, where the churned line runs and the going on it and beside
@@ -266,7 +268,7 @@ export class Track {
    * @param {number} s @param {Physiology} ph @param {number} [o]
    */
   cost(s, ph, o) {
-    const i = s <= 0 ? 0 : s >= this.D1 ? this.D1 : s | 0;
+    const i = (s <= 0 ? 0 : Math.min(this.D1, s | 0));
     const mud = o == null || !this.lines ? this.mudAt(i) : mudAtO(this, i, o);
     const g = this.grade[i];
     let gf;
@@ -312,7 +314,7 @@ export class Track {
   /** @param {number} s */
   widthAt(s) { return this.lerpAt(this.width, s); }
   /** @param {number} s */
-  aheadWidth(s) { return this.wAhead[s <= 0 ? 0 : s >= this.D1 ? this.D1 : s | 0]; }
+  aheadWidth(s) { return this.wAhead[(s <= 0 ? 0 : Math.min(this.D1, s | 0))]; }
   /**
    * Signed curvature per race metre (left bends positive), and the average over the next
    * 40 m: what a runner looking ahead for the inside line sees coming.
@@ -335,11 +337,11 @@ export class Track {
    * @param {number} s @param {number} off
    */
   lineFactor(s, off) {
-    const i = s <= 0 ? 0 : s >= this.D1 ? this.D1 : s | 0;
+    const i = (s <= 0 ? 0 : Math.min(this.D1, s | 0));
     if (this.detour) { const d = this.detour[i]; if (d) return d; }
-    const co = off < -8 ? -8 : off > 8 ? 8 : off;
+    const co = Math.min(8, Math.max(-8, off));
     const v = 1 + this.curv[i] * co * 0.6;
-    return v < 0.88 ? 0.88 : v > 1.12 ? 1.12 : v;
+    return Math.min(1.12, Math.max(0.88, v));
   }
   /** @param {number} s */
   sectionAt(s) {

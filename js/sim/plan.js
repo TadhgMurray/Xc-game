@@ -66,8 +66,12 @@ function loopBlur(src, len, lap, r) {
 /** @param {number} lap */
 const wrapper = (lap) => /** @param {number} p */ (p) => (((p % lap) + lap) % lap) | 0;
 
-/** @type {Map<string, Plan>} */
-const PLAN_CACHE = new Map();
+/**
+ * Built plans, by the course's map (a copy of a course with the same route shares it), then by
+ * its sections, distance, lap and start width; never shared with a course of another shape.
+ * @type {WeakMap<object, Map<string, Plan & { src: object }>>}
+ */
+const PLAN_CACHE = new WeakMap();
 
 /**
  * @param {Course} course
@@ -75,9 +79,11 @@ const PLAN_CACHE = new Map();
  * @returns {Plan}
  */
 export function buildPlan(course, tr) {
-  const key = `${course.id}:${tr.D}:${tr.lap}:${Math.round(tr.width[0] * 100)}`;
-  const hit = PLAN_CACHE.get(key);
-  if (hit) return hit;
+  const key = `${tr.D}:${tr.lap}:${Math.round(tr.width[0] * 100)}:${course.oval ? JSON.stringify(course.oval) : ''}`;
+  let byKey = PLAN_CACHE.get(course.map);
+  if (!byKey) PLAN_CACHE.set(course.map, (byKey = new Map()));
+  const hit = byKey.get(key);
+  if (hit?.src === course.s) return hit;
   const lap = tr.lap, n = Math.ceil(lap) + 1, wrap = wrapper(lap);
   const path = coursePath(course);
   const mk = lap / path.len;
@@ -104,9 +110,9 @@ export function buildPlan(course, tr) {
     const a = wrap(p - 5), b = wrap(p + 5);
     Kr[p] = angDiff(Math.atan2(TY[b], TX[b]), Math.atan2(TY[a], TX[a])) / 10;
   }
-  const plan = { lap, n, X, Y, TX, TY, K: loopBlur(Kr, n, lap, () => 8), hwL, terrL, mk };
-  if (PLAN_CACHE.size > 128) PLAN_CACHE.clear();
-  PLAN_CACHE.set(key, plan);
+  const plan = { lap, n, X, Y, TX, TY, K: loopBlur(Kr, n, lap, () => 8), hwL, terrL, mk, src: course.s };
+  if (byKey.size > 32) byKey.clear();
+  byKey.set(key, plan);
   return plan;
 }
 
