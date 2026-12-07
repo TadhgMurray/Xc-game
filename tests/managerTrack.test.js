@@ -1,0 +1,247 @@
+// Team manager: the indoor and outdoor seasons, entries, qualifying, relays, redshirts,
+// transfers, rival programmes, honours and records; old saves; and coach mode's additions.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const M = await import('../js/game/manager.js');
+const TM = await import('../js/game/managerTrack.js');
+const C = await import('../js/game/coach.js');
+const K = await import('../js/game/career.js');
+const T = await import('../js/game/track.js');
+const { HS_TEAMS, COLLEGES } = await import('../js/data/names.js');
+const { RNG } = await import('../js/util.js');
+
+// a programme made from a fixed seed (newDynasty draws its seed from Math.random)
+function dyn(o, seed = 7) {
+  const r = new RNG(seed), keep = Math.random;
+  Math.random = () => r.next();
+  try { return M.newDynasty({ build: 'contender', coach: 'Coach Test', ...o }); } finally { Math.random = keep; }
+}
+// every week of the current part, meets simulated; returns the meets raced
+function runPart(d, check = () => {}) {
+  let st = 'ok', meets = 0, g = 0;
+  while (st === 'ok' && g++ < 40) {
+    const e = M.current(d);
+    M.advanceWeek(d);
+    if (e.type === 'meet' && !M.meetSkipped(d, e)) {
+      if (e.meet.track) { check(d, e.meet, TM.meetEntries(d, e.meet)); TM.simMeet(d, e.meet, 0.6); } else { const r = M.buildMeet(d, e.meet); r.simulateToEnd(0.6); M.recordMeet(d, r, e.meet); }
+      meets++;
+    }
+    st = M.nextWeek(d);
+  }
+  assert.equal(st, 'season-end');
+  return meets;
+}
+// the rules every meet's entries keep
+function entryRules(d, meet, en) {
+  const per = {};
+  for (const r of en.races) {
+    if (r.relay) { assert.equal(r.ids.length, 4, 'four on a relay'); assert.equal(new Set(r.ids).size, 4); continue; }
+    if (!meet.needs) assert.ok(r.ids.length <= TM.perEvent(d, meet), `${meet.name} ${r.ev}: ${r.ids.length} entered`);
+    for (const id of r.ids) per[id] = (per[id] || 0) + 1;
+    const held = meet.offer || T.meetEvents(meet, d.sex);
+    if (held) assert.ok(held.includes(r.ev), `${meet.name} holds the ${r.ev}`);
+    for (const id of r.ids) {
+      const a = M.byId(d, id);
+      assert.ok(!(a.injury > 0), 'nobody hurt races');
+      if (meet.needs) assert.ok(Object.entries(a.tq).some(([k, v]) => v && k.startsWith(meet.needs + ':')), `${a.last} qualified for the ${meet.name}`);
+    }
+  }
+  for (const n of Object.values(per)) assert.ok(n <= (meet.double ? 2 : 1), `${meet.name}: no more events than the meet allows`);
+}
+
+test('manager: a college year, cross country, indoors, outdoors, then recruiting with transfers', () => {
+  const d = dyn({ tier: 'college', sex: 'M', team: COLLEGES.find((x) => x[0] === 'Michigan') });
+  assert.equal(d.part, 'xc');
+  assert.equal(d.rivals.length, 3, 'three rival programmes');
+  assert.ok(d.rivals.some((r) => r.kind === 'conf'));
+  runPart(d);
+  assert.equal(TM.canStart(d, 'indoor'), true, 'the Big Ten has an indoor season');
+  const xcHon = TM.partHonours(d, 'xc');
+  assert.ok(xcHon.perf, 'a performance of the season');
+  assert.ok(TM.startPart(d, 'indoor'));
+  assert.equal(d.part, 'indoor');
+  assert.ok(d.honours.some((h) => h.part === 'xc'), 'cross country honours kept when the part closed');
+  assert.ok(d.sched.every((e) => e.type !== 'meet' || e.meet.indoor));
+  const relays = [];
+  const meets = runPart(d, (dd, meet, en) => { entryRules(dd, meet, en); relays.push(...en.races.filter((r) => r.relay).map((r) => `${meet.key}:${r.relay}`)); });
+  assert.ok(meets >= 3, `indoor meets: ${meets}`);
+  assert.ok(relays.includes('iconf:dmr') && relays.includes('iconf:4x800'), `relays at the conference meet: ${relays}`);
+  const raced = d.roster.filter((a) => a.th.some((h) => h.track && h.indoor));
+  assert.ok(raced.length >= 8, 'most of the roster raced indoors');
+  for (const a of raced) for (const [ev, p] of Object.entries(a.trk.prs)) assert.ok(p.time > 0 && a.th.some((h) => h.event === +ev && h.time === p.time), 'every PR is a result');
+  assert.ok(d.history.some((h) => h.key === 'iconf' && h.teamPlace), 'distance points at the conference meet');
+  assert.ok(TM.recordList(d).some((r) => r.part === 'indoor'), 'programme records');
+  assert.ok(TM.startPart(d, 'outdoor'));
+  runPart(d, entryRules);
+  assert.ok(d.history.some((h) => h.key === 'tconf' && h.track), 'the outdoor conference meet');
+  assert.ok(d.roster.some((a) => a.th.some((h) => h.key === 'tregional')) === !!d.qual.tlist || d.qual.tlist, 'the First Round only from the list');
+  for (const a of d.roster) for (const h of a.th.filter((x) => x.key === 'tregional')) assert.ok(a.tq['tlist:' + h.event] || Object.keys(a.tq).some((k) => k.startsWith('tlist:') && a.tq[k]), 'on the list');
+  assert.ok(Object.values(d.h2h).some((h) => h.w + h.l > 0), 'a record against a rival programme');
+  // the off-season: honours closed, graduation, a few transfers out, transfers in the portal
+  const n = d.roster.length;
+  const r = M.beginOffseason(d);
+  assert.ok(d.honours.some((h) => h.part === 'outdoor' || h.part === 'indoor'), 'track honours');
+  assert.equal(d.roster.length, n - r.grads.length - r.left.length);
+  assert.ok(r.left.length <= 2);
+  const tr = d.prospects.filter((p) => p.tr);
+  assert.equal(tr.length, 4, 'transfers in the portal');
+  assert.ok(tr.every((p) => p.yr >= 2 && p.from));
+  d.roster.length = Math.min(d.roster.length, 10); // room on the roster
+  tr[0].offered = true; tr[0].interest = 1;
+  M.signingDay(d);
+  assert.equal(d.season, 2);
+  assert.equal(d.part, 'xc', 'back to cross country');
+  const t = M.byId(d, tr[0].id);
+  assert.ok(t && t.yr >= 2, 'the transfer joins with their years');
+  assert.ok(d.roster.every((a) => a.trk && Array.isArray(a.th)));
+});
+
+test('manager: high school without winter track goes straight outdoors, with the 4x800', () => {
+  const d = dyn({ tier: 'hs', sex: 'F', region: 'West', team: HS_TEAMS.West[1], build: 'power' }, 3);
+  runPart(d);
+  assert.equal(TM.canStart(d, 'indoor'), false, 'no indoor season in the West');
+  assert.ok(TM.noIndoorWhy(d));
+  assert.ok(TM.startPart(d, 'outdoor'));
+  const relays = [];
+  runPart(d, (dd, meet, en) => { entryRules(dd, meet, en); relays.push(...en.races.filter((r) => r.relay).map((r) => meet.key)); });
+  assert.ok(relays.includes('tconf'), `the league meet's 4x800: ${relays}`);
+  assert.ok(!d.roster.some((a) => a.th.some((h) => h.key === 'tnats' && !a.th.some((x) => x.key === 'tstate'))), 'nobody at nationals without racing state');
+  assert.ok(d.honours.length >= 0);
+  const r = M.beginOffseason(d);
+  assert.equal(r.left.length, 0, 'no transfer portal in high school');
+  assert.ok(!d.prospects.some((p) => p.tr));
+});
+
+test('manager: entries, events, rest, relay legs and redshirts', () => {
+  const d = dyn({ tier: 'college', sex: 'F', team: COLLEGES.find((x) => x[0] === 'Michigan') }, 11);
+  // a redshirt, before the season's first real race
+  const a = d.roster.find((x) => x.yr <= 2);
+  assert.ok(TM.canRedshirt(d, a));
+  assert.ok(TM.redshirt(d, a.id));
+  assert.ok(!d.lineup.includes(a.id), 'out of the seven');
+  M.autoLineup(d);
+  assert.ok(!d.lineup.includes(a.id), 'and stays out');
+  d.wi = d.sched.length; // to the end of cross country
+  TM.startPart(d, 'indoor');
+  const open = d.sched.find((e) => e.type === 'meet' && e.meet.open).meet;
+  const conf = d.sched.find((e) => e.type === 'meet' && e.meet.key === 'iconf').meet;
+  assert.notEqual(TM.meetEntries(d, open).why[a.id], 'redshirt', 'a redshirt may race an open meet');
+  assert.equal(TM.meetEntries(d, conf).why[a.id], 'redshirt', 'but not the conference meet');
+  assert.ok(!TM.relaySquad(d, 'dmr').includes(a.id), 'nor a relay');
+  // events: one or two, never none
+  const b = d.roster.find((x) => x !== a);
+  TM.setEvents(d, b, [800]);
+  assert.deepEqual(TM.toggleEvent(d, b, 800), [800], 'the last event stays');
+  assert.deepEqual(TM.toggleEvent(d, b, 3000), [800, 3000]);
+  assert.deepEqual(TM.toggleEvent(d, b, 5000), [800, 5000], 'a third replaces the second');
+  // resting a runner for a meet
+  TM.setResting(d, b.id, true);
+  assert.equal(TM.meetEntries(d, open).why[b.id], 'rest');
+  TM.setResting(d, b.id, false);
+  // relay legs: put someone on the anchor leg
+  const sq = TM.relaySquad(d, '4x800');
+  TM.setRelayLeg(d, '4x800', 3, sq[0]);
+  assert.equal(TM.relaySquad(d, '4x800')[3], sq[0]);
+  assert.equal(TM.relaySquad(d, '4x800')[0], sq[3], 'swapped');
+  // a redshirt keeps the year
+  const yr = a.yr;
+  TM.startPart(d, 'outdoor'); d.wi = d.sched.length;
+  M.beginOffseason(d);
+  if (d.roster.includes(a)) { assert.equal(a.yr, yr, 'the redshirt year is not counted'); assert.ok(!TM.canRedshirt(d, a), 'once a career'); }
+});
+
+test('manager: a save in the middle of a meet, and old saves', () => {
+  const d = dyn({ tier: 'hs', sex: 'M', region: 'Northeast', team: HS_TEAMS.Northeast[3] }, 5);
+  d.wi = d.sched.length;
+  TM.startPart(d, 'indoor');
+  while (M.current(d).type !== 'meet' || M.meetSkipped(d, M.current(d))) { M.advanceWeek(d); M.nextWeek(d); }
+  const meet = M.current(d).meet;
+  M.advanceWeek(d);
+  TM.beginMeet(d, meet);
+  const first = TM.nextRace(d);
+  const race = TM.buildRace(d, meet, first.k); race.simulateToEnd(0.6);
+  TM.recordRace(d, meet, race);
+  M.saveDynasty(d);
+  const back = M.loadDynasty();
+  assert.ok(TM.meetNow(back), 'the meet picks up where it was');
+  assert.ok(back.tm.done[first.k], 'with the first race done');
+  assert.notEqual(TM.nextRace(back)?.k, first.k);
+  TM.simMeet(back, meet, 0.6);
+  assert.equal(back.tm, null);
+  assert.equal(M.nextWeek(back), 'ok');
+  // an old save from before the track seasons, half way through cross country
+  const old = dyn({ tier: 'college', sex: 'F', team: COLLEGES[3] }, 9);
+  for (let i = 0; i < 4; i++) { const e = M.current(old); M.advanceWeek(old); if (e.type === 'meet' && !M.meetSkipped(old, e)) { const r = M.buildMeet(old, e.meet); r.simulateToEnd(0.6); M.recordMeet(old, r, e.meet); } M.nextWeek(old); }
+  const raw = JSON.parse(JSON.stringify(old));
+  for (const k of ['part', 'tq', 'relays', 'h2h', 'recs', 'closed', 'honours', 'rivals', 'tm', 'rest']) delete raw[k];
+  for (const a of raw.roster) for (const k of ['trk', 'th', 'tq', 'hrd', 'rs', 'rsUsed']) delete a[k];
+  localStorage.setItem('harrier.dynasty', JSON.stringify(raw));
+  const o = M.loadDynasty();
+  assert.equal(o.part, 'xc');
+  assert.equal(o.wi, old.wi, 'same week');
+  assert.ok(o.rivals.length && o.roster.every((a) => a.trk.events.length && Array.isArray(a.th)));
+  runPart(o);
+  assert.ok(TM.canStart(o, 'outdoor'), 'cross country over: on to the track');
+  assert.ok(TM.startPart(o, 'outdoor'));
+  o.wi = o.sched.length;
+  M.beginOffseason(o);
+  assert.equal(o.phase, 'recruit');
+  // an old save sitting at the end of cross country moves on to the track from there
+  const end = JSON.parse(JSON.stringify(raw)); end.wi = end.sched.length;
+  localStorage.setItem('harrier.dynasty', JSON.stringify(end));
+  const e2 = M.loadDynasty();
+  assert.ok(TM.canStart(e2, 'outdoor'));
+  localStorage.removeItem('harrier.dynasty');
+});
+
+test('coach: relays, the week\'s decision, redshirts, the portal and honours', () => {
+  const g = C.newCoach({ region: 'Northeast', seed: 2 });
+  const e = C.signProspect(g, g.prospects[0].id);
+  for (const k of Object.keys(e.c.ath.a)) e.c.ath.a[k] = 80; // good enough for the school's relays
+  let guard = 0, relays = 0;
+  while (!C.yearOver(g) && guard++ < 80) {
+    const st = C.stage(e.c);
+    if (st === 'winter') { if (!C.startIndoor(g, e.id)) C.startTrack(g, e.id); } else if (st === 'spring') C.startTrack(g, e.id);
+    if (!C.active(g).length) continue;
+    C.startWeek(g);
+    let job;
+    while ((job = C.nextJob(g))) {
+      const race = C.buildJob(g, job);
+      if (race.relay) relays++; else C.prepRace(g, race, { k: 'pack' });
+      race.simulateToEnd(0.6);
+      const lines = C.finishJob(g, race);
+      assert.ok(!lines.some((l) => /\bYour leg\b|\byou\b/.test(l.t)), `written about the athlete: ${lines.map((l) => l.t).join(' | ')}`);
+    }
+    C.endWeek(g);
+  }
+  assert.ok(relays >= 1, 'a relay in the indoor season');
+  assert.ok(e.c.history.some((h) => h.relay));
+  // the portal: a college athlete low on the depth chart thinks about it; the coach advises
+  const c = e.c;
+  c.tier = 'college'; c.prog = 'cMICH'; c.year = 2; c.colSeasons = 1; c.phase = null; c.mates = c.mates.length ? c.mates : [];
+  const g2 = C.newCoach({ seed: 4 });
+  const x = C.signProspect(g2, g2.prospects[0].id);
+  const cc = x.c;
+  K.goToCollege(cc, { progId: 'cMICH', schol: 'none' });
+  for (const k of Object.keys(cc.ath.a)) cc.ath.a[k] = 40; // last on the roster
+  x.ambition = 0.8; x.trust = 90;
+  cc.wi = cc.sched.length; cc.coachRest = cc.season;
+  g2.yearEnd = null; g2.phase = null;
+  const ye = C.endYear(g2);
+  const d = ye.decisions.find((y) => y.kind === 'portal');
+  assert.ok(d, 'a portal decision');
+  assert.equal(C.yearDecisionsDone(g2), false);
+  const lines = C.decidePortal(g2, x.id, 'stay');
+  assert.ok(lines.length && C.yearDecisionsDone(g2));
+  assert.ok(['offseason', null].includes(cc.phase) || cc.phase == null, 'the season starts again');
+  // a redshirt asked for: trust decides
+  const g3 = C.newCoach({ seed: 6 });
+  const y = C.signProspect(g3, g3.prospects[0].id);
+  K.goToCollege(y.c, { progId: 'cMICH', schol: 'full' });
+  y.trust = 10; y.ambition = 1;
+  assert.equal(C.askRedshirt(g3, y.id).ok, false, 'they want to race');
+  y.trust = 95;
+  assert.equal(C.askRedshirt(g3, y.id).ok, true);
+  assert.ok(y.c.redshirt);
+});
