@@ -219,3 +219,46 @@ export function band(k) {
   if (k < 14) return Math.max(1, Math.round(k));
   return Math.round(14 * 1.06 ** Math.round(Math.log(k / 14) / Math.log(1.06)));
 }
+
+// --- flat colour ----------------------------------------------------------------------------
+// Flatten a picture (a cloud tile, a far tree line, a sky) into n flat colours with hard edges,
+// as a pixel artist would paint it: the colours are found by k-means, starting from the
+// picture's own light-to-dark spread, and each pixel's alpha is snapped to the nearest of
+// `alpha` (so a soft edge becomes a step). Works on the pixel data in place.
+export function posterizeData(d, n, { alpha = [0, 1] } = {}) {
+  const on = [];
+  for (let j = 0; j < d.length; j += 4) {
+    const a = d[j + 3] / 255;
+    let best = alpha[0];
+    for (const l of alpha) if (Math.abs(l - a) < Math.abs(best - a)) best = l;
+    d[j + 3] = Math.round(best * 255);
+    if (d[j + 3]) on.push(j);
+  }
+  if (!on.length) return [];
+  const step = Math.max(1, Math.floor(on.length / 3000)), S = [];
+  for (let k = 0; k < on.length; k += step) { const j = on[k]; S.push([d[j], d[j + 1], d[j + 2]]); }
+  const lum = (p) => p[0] * 0.3 + p[1] * 0.59 + p[2] * 0.11;
+  S.sort((p, q) => lum(p) - lum(q));
+  let C = Array.from({ length: Math.min(n, S.length) }, (_, i) => S[Math.floor(((i + 0.5) / Math.min(n, S.length)) * S.length)].slice());
+  const near = (p) => { let bi = 0, bd = Infinity; for (let i = 0; i < C.length; i++) { const e = dist2(p, C[i]); if (e < bd) { bd = e; bi = i; } } return bi; };
+  for (let it = 0; it < 6; it++) {
+    const sum = C.map(() => [0, 0, 0, 0]);
+    for (const p of S) { const s = sum[near(p)]; s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; s[3]++; }
+    C = C.map((q, i) => (sum[i][3] ? sum[i].slice(0, 3).map((v) => Math.round(v / sum[i][3])) : q));
+  }
+  const memo = new Map();
+  for (const j of on) {
+    const key = (d[j] << 16) | (d[j + 1] << 8) | d[j + 2];
+    let q = memo.get(key);
+    if (!q) { q = C[near([d[j], d[j + 1], d[j + 2]])]; memo.set(key, q); }
+    d[j] = q[0]; d[j + 1] = q[1]; d[j + 2] = q[2];
+  }
+  return C;
+}
+export function posterize(c, n, o) {
+  if (!c || !c.width || !c.height) return c;
+  const x = c.getContext('2d'), img = x.getImageData(0, 0, c.width, c.height);
+  posterizeData(img.data, n, o);
+  x.putImageData(img, 0, 0);
+  return c;
+}

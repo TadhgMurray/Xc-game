@@ -590,7 +590,7 @@ export function sideField(sc, ctx, s0, s1) {
 // natural width of the trail here (before the start field and the funnels widen it)
 const natW = (sc, i) => sc.course.s[sc.track.sec[i]][4];
 // the line most runners take: wanders a little across the course
-const lineC = (s, w) => w * 0.5 + (vn(s / 27, 401) - 0.5) * Math.min(w * 0.35, 5);
+export const lineC = (s, w) => w * 0.5 + (vn(s / 27, 401) - 0.5) * Math.min(w * 0.35, 5);
 
 // Over the course surface (after its colour and texture, before the ruts, puddles and
 // leaves): grass outside the trail where the start field or a funnel widens a trail; mown

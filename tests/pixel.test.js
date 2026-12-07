@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const P = await import('../js/render/pixel.js');
-const { treePlan, treeBand } = await import('../js/render/pixelArt.js');
+const { treePlan, treeBand, trunkRects } = await import('../js/render/pixelArt.js');
 const { computePose } = await import('../js/render/runner.js');
 const { COURSES, TRACKS } = await import('../js/data/courses.js');
 const { hexToRgb } = await import('../js/util.js');
@@ -152,4 +152,31 @@ test('pixel style: size bands step evenly and trees keep their shape at every si
       assert.ok(q[1] + q[2] <= 1 + 1e-9, `${kind}: under the top`);
     }
   }
+});
+
+test('pixel style: posterizing gives a few flat tones and snaps alpha to set levels', () => {
+  const d = new Uint8ClampedArray([40, 40, 40, 255, 44, 42, 40, 255, 200, 200, 200, 255, 196, 198, 206, 255, 120, 120, 120, 40]);
+  const cs = P.posterizeData(d, 2, { alpha: [0, 1] });
+  assert.equal(cs.length, 2);
+  const px = (i) => [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]].join();
+  assert.equal(px(0), px(1), 'the dark pair share a tone');
+  assert.equal(px(2), px(3), 'the light pair share a tone');
+  assert.notEqual(px(0), px(2));
+  assert.deepEqual([d[3], d[7], d[19]], [255, 255, 0], 'alpha snapped to 0 or 1');
+});
+
+test('pixel style: a near trunk is drawn the same each time, inside its outline, lit on the sun side', () => {
+  const P0 = treePlan('autumn', 4321, true);
+  const a = trunkRects(P0, 200, 400, 360, 1), b = trunkRects(P0, 200, 400, 360, 1);
+  assert.deepEqual(a, b, 'seeded: no shimmer');
+  assert.ok(a.length > 20);
+  const half = (360 * 0.045) / 2;
+  for (const [x, y, w, h] of a) {
+    assert.ok(Number.isInteger(x) && Number.isInteger(y) && w === 1 && h >= 1, 'whole art pixels');
+    assert.ok(Math.abs(x + 0.5 - 200) < half * 1.7 + 2 && y + h <= 400 && y >= 400 - 360, 'inside the trunk');
+  }
+  const col = (x) => a.find((r) => r[0] === x && r[1] + r[3] === 400 && r[3] > 50)?.[4];
+  const lumH = (h) => lum(hexToRgb(h));
+  assert.ok(lumH(col(Math.round(200 + half * 0.85))) > lumH(col(Math.round(200 - half * 0.85))), 'brighter on the sun side');
+  assert.deepEqual(trunkRects(treePlan('palm', 1, true), 200, 400, 360, 1), []);
 });

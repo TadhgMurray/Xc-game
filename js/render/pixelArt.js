@@ -182,18 +182,27 @@ export function pixelTree(P, h, sunDir = 1) {
   const { crx, cry, ccy } = P.crown;
   const colA = tones(P.cols[0], 5, 0.8, 0.55), colB = tones(P.cols[1], 5, 0.8, 0.55);
   const clumps = P.clumps.map((q, i) => ({ x: X(q[0]), y: Y(q[1]), r: Math.max(1.2, q[2] * h), i, s: ((q[0] - P.cx) * lx - (q[1] - ccy) * ly) / crx }));
-  clumps.sort((a, b) => a.s - b.s);
+  clumps.sort((a, b) => b.s - a.s);
+  // front clump first, and a pixel once written is left: the same picture as painting them
+  // back to front, without working out the hidden pixels
+  const done = new Uint8Array(w * h);
   for (const c of clumps) {
     const pal = hash(c.i, 3, P.salt) < P.altK ? colB : colA;
-    const ph = hash(c.i, 4, P.salt) * TAU;
+    const ph = hash(c.i, 4, P.salt) * TAU, sy = P.kind === 'eucalyptus' ? 1.3 : 1.08;
+    // the ragged edge only needs working out in a ring: well inside is leaf, well outside isn't
+    const rIn = Math.max(0, c.r * 0.74 - 0.55), rOut = c.r * 1.26 + 0.55;
     for (let y = Math.floor(c.y - c.r * 1.25); y <= c.y + c.r * 1.25; y++) for (let x = Math.floor(c.x - c.r * 1.25); x <= c.x + c.r * 1.25; x++) {
-      const dx = x - c.x, dy = (y - c.y) * (P.kind === 'eucalyptus' ? 1.3 : 1.08);
-      const a = Math.atan2(dy, dx), rr = c.r * (1 + 0.16 * Math.sin(a * 5 + ph) + 0.1 * Math.sin(a * 9 + ph * 2)) + (hash(x, y, P.salt) - 0.5) * 1.1;
-      if (dx * dx + dy * dy > rr * rr) continue;
+      if (x < 0 || y < 0 || x >= w || y >= h || done[y * w + x]) continue;
+      const dx = x - c.x, dy = (y - c.y) * sy, d2 = dx * dx + dy * dy;
+      if (d2 > rOut * rOut) continue;
+      if (d2 > rIn * rIn) {
+        const a = Math.atan2(dy, dx), rr = c.r * (1 + 0.16 * Math.sin(a * 5 + ph) + 0.1 * Math.sin(a * 9 + ph * 2)) + (hash(x, y, P.salt) - 0.5) * 1.1;
+        if (d2 > rr * rr) continue;
+      }
       const loc = (dx * lx + dy * ly) / c.r, crown = ((x - X(P.cx)) * lx + (y - Y(ccy)) * ly) / (crx * h);
       let t = 2.1 + loc * 1.25 + crown * 0.9 + (hash(x >> 1, y >> 1, P.salt + 5) - 0.5) * 0.7 + b2(x, y) * 0.55;
       if (hash(x, y, P.salt + 6) < 0.05) t += 1.2; // a leaf catching the light
-      px.set(x, y, pal[clamp(Math.round(t), 0, 4)]);
+      px.set(x, y, pal[clamp(Math.round(t), 0, 4)]); done[y * w + x] = 1;
     }
   }
   // sky through the crown, with a branch showing in the bigger gaps
@@ -206,6 +215,49 @@ export function pixelTree(P, h, sunDir = 1) {
   }
   px.rim(colA[0], -sunDir, 1);
   return px.canvas();
+}
+
+// The trunk of a tree right beside the camera, drawn straight at the art resolution over the
+// tree's sprite (which is put down in 2x2 blocks at that size): a lit edge on the sun's
+// side, a shadow side, and bark lines laid out as fractions of the trunk, so they keep their
+// place as the tree grows on screen. (cx, yb): the foot of the trunk in art pixels; hA: the
+// tree's height in art pixels. Returns rectangles [x, y, w, h, colour].
+export function trunkRects(P, cx, yb, hA, sunDir = 1) {
+  if (P.kind === 'palm') return [];
+  const con = P.kind === 'conifer', out = [];
+  const hex = (c) => '#' + [c & 255, (c >> 8) & 255, (c >> 16) & 255].map((v) => v.toString(16).padStart(2, '0')).join('');
+  const bark = tones(P.kind === 'eucalyptus' ? '#d4cab6' : con ? '#4a3a2e' : '#54443a', 4, 0.7, 0.45).map(hex);
+  // the same outline as the sprite's trunk (pixelTree): tapering a little, flared at the foot
+  const h0 = Math.max(1, (hA * (con ? 0.03 : P.kind === 'bare' ? 0.04 : 0.045)) / 2), fl = con ? 1.35 : 1.7;
+  const c0 = cx + (con ? P.lean * hA : 0), top = Math.round(yb - hA * (con ? 1 - P.bot : P.fork) - 2 * h0), y0 = Math.round(yb);
+  const ext = (x) => { // the rows a column of the trunk covers, and its shade
+    const u = (x + 0.5 - c0) / h0, au = Math.abs(u);
+    let yTop;
+    if (au <= 1) yTop = con ? top : Math.max(top, Math.round(yb - Math.min(1, (1 - au) / 0.3) * hA));
+    else if (au < fl) yTop = Math.round(yb - 3 * h0 * (1 - (au - 1) / (fl - 1)));
+    else return null;
+    const lit = clamp(u, -1, 1) * sunDir;
+    const t = au > 1 ? (lit > 0 ? 1 : 0) : lit > 0.72 ? 3 : lit < -0.62 ? 0 : lit < 0.05 ? 1 : 2;
+    return yTop < y0 ? [yTop, t] : null;
+  };
+  // the trunk in flat bands of shade: dark on the shadow side, a lit edge on the sun's side
+  const xa = Math.floor(c0 - h0 * fl), xb = Math.ceil(c0 + h0 * fl);
+  for (let x = xa; x <= xb; x++) { const e = ext(x); if (e) out.push([x, e[0], 1, y0 - e[0], bark[e[1]]]); }
+  // fissures in the bark: broken 1-pixel lines running up the trunk, a shade darker, wandering
+  // a pixel to either side; and a few lighter flecks of bark catching the light
+  const nf = Math.max(2, Math.round(h0 / 2.2)), seg = Math.max(2, hA / 90);
+  for (let k = 0; k < nf; k++) {
+    const fx = c0 + h0 * (-0.8 + (1.6 * (k + 0.3 + hash(k, 1, P.seed | 0) * 0.4)) / nf);
+    for (let j = 0, yB = y0; ; j++) {
+      const yT = Math.round(yb - (j + 1) * seg);
+      const x = Math.round(fx + (hash(k, j >> 2, (P.seed | 0) + 3) - 0.5) * 1.6), e = ext(x);
+      if (!e || yB <= e[0]) break;
+      if (hash(k, j, (P.seed | 0) + 7) < 0.72 && e[1] > 0) out.push([x, Math.max(e[0], yT), 1, yB - Math.max(e[0], yT), bark[e[1] - 1]]);
+      else if (e[1] === 2 && hash(k, j, (P.seed | 0) + 9) < 0.12) out.push([x + (sunDir > 0 ? 1 : -1), Math.max(e[0], yT), 1, Math.min(2, yB - Math.max(e[0], yT)), bark[3]]);
+      yB = yT;
+    }
+  }
+  return out;
 }
 
 // size bands for scaled trees: exact while small, then about 8% apart
