@@ -81,3 +81,6 @@ export function mix(a, b, t) {
 export const shade = (hex, amt) => (amt < 0 ? mix(hex, '#000000', -amt) : mix(hex, '#ffffff', amt));
 export function rgba(hex, a) { const [r, g, b] = hexToRgb(hex); return `rgba(${r},${g},${b},${a})`; }
 export function luminance(hex) { const [r, g, b] = hexToRgb(hex); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }
+
+// an effort as the dial shows it: whole percents, with the half steps the buttons move in
+export const effPct = (e) => { const h = Math.round(e * 200) / 2; return (Number.isInteger(h) ? h : h.toFixed(1)) + '%'; };

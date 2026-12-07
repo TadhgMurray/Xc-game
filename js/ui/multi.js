@@ -7,7 +7,7 @@
 // Hooks runRace calls: attach, consoleHtml, onKey, pointer, hud, frame, advance, localDone,
 // doneHtml, evText, menu, onGo, canFinish, ended, spectate, cleanup.
 
-import { $, $$, esc, clamp, lerp, fmtTime, ordinal } from '../util.js';
+import { $, $$, esc, clamp, lerp, fmtTime, ordinal, effPct } from '../util.js';
 import { shortName } from '../sim/athlete.js';
 import { takeDial, DIP_M } from '../sim/race.js';
 import { encodeSnap, decodeSnap, encodeInput, applyInput, readFlags, finOf, PER } from '../net/protocol.js';
@@ -158,7 +158,7 @@ export function localHooks(race, humans) {
         el.querySelector('.mp-place').textContent = P.done ? ordinal(P.place) : ordinal(P.curPlace);
         el.querySelector('.gauge .mk').style.left = pos(g.eff);
         el.querySelector('.gauge .sus').style.left = pos(g.sus);
-        el.querySelector('.mp-eff').textContent = Math.round(g.eff * 100) + '%';
+        el.querySelector('.mp-eff').textContent = effPct(g.eff);
         const tank = el.querySelector('.tank');
         tank.querySelector('i').style.width = g.gas * 100 + '%';
         tank.classList.toggle('low', g.gas < 0.35); tank.classList.toggle('empty', g.gas < 0.08);
@@ -434,7 +434,7 @@ export function netHooks(race, session, { host, onLeave }) {
       api.cleanup();
       const ov = api.overlay(`<div class="card sheetc"><div class="st-head"><h3>The host has left</h3></div>
         <div class="st-body"><div><p>The race is over: there's nobody to run it. Here's how it stood.</p>
-        <table class="startlist"><tbody>${shown.map((r) => `<tr class="${r.isPlayer ? 'me' : ''}"><td>${list.indexOf(r) + 1}</td><td>${esc(r.isPlayer ? nameOf(r) : shortName(r.ath))}</td><td class="tm">${esc(r.team?.short || '')}</td><td>${r.done ? fmtTime(r.time) : `${((race.D - r.s) / 1000).toFixed(2)} km to go`}</td></tr>`).join('')}</tbody></table></div></div>
+        <table class="startlist"><tbody>${shown.map((r) => `<tr class="${r.isPlayer ? 'me' : ''}"><td>${list.indexOf(r) + 1}</td><td>${esc(r.isPlayer ? nameOf(r) : shortName(r.ath))}</td><td class="tm">${esc(r.team?.short || '')}</td><td>${r.done ? fmtTime(r.time) : (race.course.country === 'USA' ? `${((race.D - r.s) / 1609.344).toFixed(2)} mi to go` : `${((race.D - r.s) / 1000).toFixed(2)} km to go`)}</td></tr>`).join('')}</tbody></table></div></div>
         <div class="st-foot"><button class="btn go" data-o="out">Back to the menu</button></div></div>`);
       ov.onclick = (e) => { if (e.target.closest('[data-o=out]')) onLeave?.(); };
     }

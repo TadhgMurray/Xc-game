@@ -176,7 +176,8 @@ export function quickRace(app, preset = {}) {
     if (st.role === 'race') {
       const lv = LEVELS.find((l) => l.k === st.level);
       const [first, ...rest] = st.name.split(' ');
-      const me = makeAthlete(rng, { sex: div.sex, level: base + bump + lv.off, tactic: 'pack', first, last: rest.join(' ') || 'Runner', nation: tier === 'pro' ? 'USA' : null });
+      const me = makeAthlete(rng, { sex: div.sex, level: base + bump + lv.off, tactic: 'pack', first, last: rest.join(' ') || first, nation: tier === 'pro' ? 'USA' : null });
+      if (!rest.length) me.mono = true;
       // a fair runner for the level: ratings set, not rolled, then the chosen strength
       const L = base + bump + lv.off;
       Object.assign(me.a, { end: L, spd: L - 3, hil: L - 3, mud: L - 4, kck: L - 3, iq: L - 2, con: L });
@@ -205,7 +206,8 @@ export function quickRace(app, preset = {}) {
     if (st.role === 'race') {
       const lv = LEVELS.find((l) => l.k === st.level), L = BASE_LEVEL[tier] + RELAY_FIELDS[st.field].lvl + lv.off;
       const [first, ...rest] = st.name.split(' ');
-      me = makeAthlete(rng, { sex: div.sex, level: L, tactic: 'pack', first, last: rest.join(' ') || 'Runner', nation: tier === 'pro' ? 'USA' : null });
+      me = makeAthlete(rng, { sex: div.sex, level: L, tactic: 'pack', first, last: rest.join(' ') || first, nation: tier === 'pro' ? 'USA' : null });
+      if (!rest.length) me.mono = true;
       Object.assign(me.a, { end: L, spd: L - 3, hil: L - 3, mud: L - 4, kck: L - 3, iq: L - 2, con: L });
       for (const [k, d] of Object.entries(STRENGTHS[st.str].mod)) me.a[k] += d;
       for (const k of Object.keys(me.a)) me.a[k] = Math.round(clamp(me.a[k], 20, 99));

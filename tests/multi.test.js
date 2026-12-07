@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 const { RNG } = await import('../js/util.js');
 const { COURSES, raceDistance } = await import('../js/data/courses.js');
 const { Race } = await import('../js/sim/race.js');
+const { shortName } = await import('../js/sim/athlete.js');
 const { makeField, scoringFor } = await import('../js/game/fields.js');
 const { buildMpRace, raceCheck, CHECKS } = await import('../js/ui/quickMulti.js');
 const P = await import('../js/net/protocol.js');
@@ -49,7 +50,7 @@ test('a multiplayer race is the same race on every machine', () => {
   assert.deepEqual(a.runners.map((r) => r.ath.id), b.runners.map((r) => r.ath.id));
   assert.deepEqual(a.humans.map((r) => r.ath.id), ['h0', 'h1']);
   assert.deepEqual(a.humans.map((r) => r.pid), ['pa', 'pb']);
-  assert.equal(a.humans[1].ath.last, 'Runner', 'a one-word name gets a stand-in surname');
+  assert.equal(shortName(a.humans[1].ath), 'Ben', 'a one-word name is shown as that word');
   assert.ok(a.humans.every((r) => r.tag && r.ctrl), 'each person has a tag colour and controls');
   // same kit, same team, made up to seven
   const c = buildMpRace(SETUP, [HUM[0], { ...HUM[1], kit: 'red' }]);

@@ -1,7 +1,7 @@
 // The race view: canvas scene + broadcast HUD + controls for the player,
 // coaching calls for the manager, or a plain broadcast to watch.
 
-import { $, $$, esc, clamp, fmtTime, fmtPace, ordinal, rgba, store } from '../util.js';
+import { $, $$, esc, clamp, fmtTime, fmtPace, ordinal, rgba, store, effPct } from '../util.js';
 import { Scene } from '../render/scene.js';
 import { nextStyle } from '../render/pixel.js';
 import { drawProfile, drawMap } from '../render/overview.js';
@@ -47,7 +47,7 @@ export function runRace(app, opts) {
           ${race.weather ? '<div class="wx" id="h-wx"></div>' : ''}
         </div>
         <div class="timer"><div class="clock num" id="h-clock">0:00</div>
-        <div class="dist"><b id="h-rem"></b><span id="h-remu">${race.course.track ? 'laps to go' : 'km to go'}</span></div></div>
+        <div class="dist"><b id="h-rem"></b><span id="h-remu">${race.course.track ? 'laps to go' : unit + ' to go'}</span></div></div>
         <button class="iconbtn" id="h-view" title="Switch camera (V)">Behind</button>
         <button class="iconbtn" id="h-board" title="Leaderboard">Board</button>
         <button class="iconbtn" id="h-pause" title="Pause (P)">Pause</button>
@@ -407,7 +407,7 @@ export function runRace(app, opts) {
       el.sec.textContent = sec.name;
       const nx = race.track.nextSection(s);
       el.next.textContent = fin || (nx ? `Next: ${nx.name} in ${Math.round(nx.start - s)} m` : `Finish in ${Math.round(race.D - s)} m`);
-      el.rem.textContent = ((race.D - s) / 1000).toFixed(2);
+      el.rem.textContent = ((race.D - s) / (unit === 'mi' ? 1609.344 : 1000)).toFixed(2);
     }
     el.clock.textContent = fmtTime(race.t, 0);
     const pf = state.spectating && P ? P : focus; // once you're home, the big number is yours
@@ -466,7 +466,7 @@ export function runRace(app, opts) {
     const pos = (e) => clamp((e - 0.7) / 0.7, 0, 1) * 100 + '%';
     $('.gauge .mk', root).style.left = pos(eff);
     $('.gauge .sus', root).style.left = pos(sus);
-    $('#c-eff', root).textContent = Math.round(eff * 100) + '%';
+    $('#c-eff', root).textContent = effPct(eff);
     const g = P.w / P.ph.dprime;
     const tank = $('.tank', root);
     tank.querySelector('i').style.width = g * 100 + '%';

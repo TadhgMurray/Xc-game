@@ -21,7 +21,8 @@ export const CHECKS = gameChecks({ courseById, DIVISIONS, eventsFor });
 // a fair runner for the level: ratings set, not rolled, then the chosen strength (as quick.js)
 function humanAthlete(rng, h, { div, tier, L, trk }) {
   const [first, ...rest] = h.name.split(' ');
-  const me = makeAthlete(rng, { sex: div.sex, level: L, tactic: 'pack', first, last: rest.join(' ') || 'Runner', nation: tier === 'pro' ? 'USA' : null });
+  const me = makeAthlete(rng, { sex: div.sex, level: L, tactic: 'pack', first, last: rest.join(' ') || first, nation: tier === 'pro' ? 'USA' : null });
+  if (!rest.length) me.mono = true;
   Object.assign(me.a, { end: L, spd: L - 3, hil: L - 3, mud: L - 4, kck: L - 3, iq: L - 2, con: L });
   const S = STRENGTHS[h.str] && (trk || !STRENGTHS[h.str].track) ? STRENGTHS[h.str] : STRENGTHS.allround;
   for (const [k, d] of Object.entries(S.mod)) me.a[k] += d;

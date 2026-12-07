@@ -114,5 +114,6 @@ export function dayFormRoll(rng, ath) {
   return clamp(rng.normal(0, sd), -0.05, 0.04);
 }
 
-export const fullName = (a) => `${a.first} ${a.last}`;
-export const shortName = (a) => `${a.first[0]}. ${a.last}`;
+// a one-word name (a quick-race player called just "Sam") is shown as that one word
+export const fullName = (a) => (a.mono ? a.first : `${a.first} ${a.last}`);
+export const shortName = (a) => (a.mono ? a.first : `${a.first[0]}. ${a.last}`);
