@@ -14,6 +14,9 @@ import { standAt, standKind, across, trackProps, makeStandTile, drawMast, drawBo
 import { ovalOf, bankLift, bendAmount } from '../data/oval.js';
 import { buildSide, drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, sideTreeList, sideCrowd, sideFurniture, sideCourseItems, sideNear } from './sideScenery.js';
 import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
+import { styleFrom, artScale, scenePalette, Quantizer } from './pixel.js';
+import { PixelPeople } from './pixelPeople.js';
+import { treePlan, pixelTree, treeBand } from './pixelArt.js';
 
 const TAU = Math.PI * 2;
 const H1 = (i, salt) => {
@@ -37,16 +40,22 @@ export class Scene {
     this.insetBottom = 0;
     this.labels = 'auto';
     this.view = 'side'; // or 'chase': behind the followed runner
-    this.gfx = store.get('harrier.gfx') === 'real' ? 'real' : 'cartoon';
-    this.cv.style.filter = this.gfx === 'real' ? GRADE : '';
+    this.useStyle(store.get('harrier.gfx'));
   }
 
-  // graphics style: 'cartoon' (flat colour) or 'real' (light, texture, haze, a filmic grade)
+  // graphics style (this.style): 'pixel' (pixel art, the default: pixel.js), 'real' (light,
+  // texture, haze, a filmic grade) or 'cartoon' (flat colour). The pixel style draws the
+  // realistic scene's detail, so this.gfx, which the drawing code checks, is 'real' for it.
+  useStyle(g) {
+    this.style = styleFrom(g);
+    this.gfx = this.style === 'cartoon' ? 'cartoon' : 'real';
+    this.pixel = this.style === 'pixel';
+    this.cv.style.filter = this.style === 'real' ? GRADE : '';
+  }
   setGfx(g) {
-    this.gfx = g === 'real' ? 'real' : 'cartoon';
-    store.set('harrier.gfx', this.gfx);
-    this.cv.style.filter = this.gfx === 'real' ? GRADE : '';
-    if (this.course) { this.buildLayers(); this.chase = null; }
+    this.useStyle(g);
+    store.set('harrier.gfx', this.style);
+    if (this.course) { this.resize(true); this.chase = null; }
   }
 
   setRace(race) {
@@ -67,9 +76,20 @@ export class Scene {
   resize(force) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 450;
-    if (!force && W === this.W && H === this.H && dpr === this.dpr) return;
-    this.W = W; this.H = H; this.dpr = dpr;
+    if (!force && W === this.W && H === this.H && dpr === this.devDpr) return;
+    this.W = W; this.H = H; this.dpr = this.devDpr = dpr;
     this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(H * dpr);
+    // the pixel style draws into a small canvas of art pixels (this.dpr < 1 then: everything
+    // cached is built at the art resolution too) and puts it on screen at the end of a frame
+    this.out = this.cv.getContext('2d');
+    if (this.pixel) {
+      const A = (this.artPx = artScale(W, dpr));
+      this.dpr = dpr / A;
+      this.art ||= document.createElement('canvas');
+      this.art.width = Math.ceil(this.cv.width / A); this.art.height = Math.ceil(this.cv.height / A);
+      this.ctx = this.art.getContext('2d', { willReadFrequently: true });
+      this.pp = new PixelPeople(this);
+    } else { this.ctx = this.out; this.art = null; this.pp = null; }
     // a phone held upright shows less of the course, closer: 42 m across was ants on a 390 px screen
     this.basePpm = this.course?.track ? clamp(Math.min(W / (W < H ? 15 : 26), H / 13), 12, 52) : clamp(Math.min(W / (W < H ? 19 : 33), H / 17), 10, 42);
     if (this.course) this.buildLayers();
@@ -102,10 +122,12 @@ export class Scene {
     }
     this.treeKinds = [...kinds];
     this.tex = null;
+    this.quant = this.pixel ? new Quantizer(scenePalette(theme, this.course)) : null;
+    this.treeMaps = null; this.treePx = 0;
     if (this.gfx === 'real') {
       lightClouds(this.cloudTile);
-      this.backTile = soften(this.backTile, 1.4 * dpr, theme.sky[1], 0.1);
-      this.farTreeTile = soften(this.farTreeTile, 0.7 * dpr);
+      this.backTile = soften(this.backTile, this.pixel ? 0 : 1.4 * dpr, theme.sky[1], 0.1);
+      if (!this.pixel) this.farTreeTile = soften(this.farTreeTile, 0.7 * dpr);
       const pat = (kind, base, sd) => { const p = this.ctx.createPattern(groundTile(kind, base, sd), 'repeat'); return p; };
       if (!this.course.indoor) this.tex = { rough: pat('grass', theme.rough, 3), grass: pat('grass', theme.grass, 5), mud: pat('mud', theme.dirt, 7), dirt: pat('dirt', theme.dirt, 9) };
     }
@@ -499,6 +521,7 @@ export class Scene {
 
   // trees: the realistic style builds them from leaf clusters (or lights the cartoon ones)
   makeTree(kind, R, hPx) {
+    if (this.pixel) { const P = treePlan(kind, R.int(0, 1e9), kind === 'autumn' || !!this.theme.leaves), c = pixelTree(P, Math.min(hPx, 160), this.sunDir); c.plan = P; return c; }
     if (this.gfx !== 'real') return this.makeTreeCartoon(kind, R, hPx);
     const c = realTree(kind, R, hPx, this.sunDir, AUTUMN);
     return c ? lightSprite(c, this.sunDir, R.int ? R.int(0, 1e6) : 1, { speckle: 0 }) : lightSprite(this.makeTreeCartoon(kind, R, hPx), this.sunDir, 3, { speckle: 0 });
@@ -565,14 +588,48 @@ export class Scene {
     return c;
   }
 
+  // The pixel style redraws a tree for the size it is seen at, in bands (pixelArt.js), and
+  // puts it down on whole art pixels: a pixel tree is never smoothly scaled. A tree taller
+  // than the view is drawn at a half or a third of that and put down in 2x2 or 3x3 blocks.
+  pxTree(spr, hArt) {
+    if (!spr.plan) return spr;
+    const b = treeBand(hArt), m = (spr.bands ||= new Map());
+    let c = m.get(b);
+    // a tree is always allowed one redraw a frame, and more while there is time
+    const f = this.frameNo || 0;
+    if (!c && (this.treeAt !== f || this.pp.room())) { this.treeAt = f; this.pp.n += b > 120 ? 2 : 1;
+      // all the trees' redrawn sizes together are kept to about 12 million pixels
+      const all = (this.treeMaps ||= new Set());
+      if ((this.treePx || 0) > 12e6) { for (const o of all) o.clear(); all.clear(); this.treePx = 0; }
+      c = pixelTree(spr.plan, b, this.sunDir); m.set(b, c); all.add(m); this.treePx = (this.treePx || 0) + c.width * c.height;
+    }
+    // otherwise the nearest band drawn so far, a bigger one rather than a much smaller one
+    if (!c) { let best = null, bs = 1e9; for (const [k, v] of m) { const sc = Math.abs(Math.log(k / b)) * (k < b ? 2 : 1); if (sc < bs) { bs = sc; best = v; } } c = best || spr; }
+    return c;
+  }
+  drawPxTree(ctx, spr, x, yb, hCss) {
+    const a = this.dpr, hA = hCss * a, H = this.art.height;
+    // a tree right beside the lens fades as it goes by
+    const ga = ctx.globalAlpha, fade = 1 - clamp((hA - 2 * H) / (1.5 * H), 0, 1);
+    if (fade <= 0) return;
+    ctx.globalAlpha = ga * fade;
+    const s = Math.max(1, Math.ceil(hA / H)), c = this.pxTree(spr, hA / s);
+    const k = Math.abs(c.height * s - hA) / hA < 0.06 ? s : hA / c.height, dw = Math.round(c.width * k), dh = Math.round(c.height * k);
+    const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(c, (Math.round(x * a - dw / 2)) / a, (Math.round(yb * a) - dh) / a, dw / a, dh / a);
+    ctx.imageSmoothingEnabled = sm; ctx.globalAlpha = ga;
+  }
+
   // ---------------------------------------------------------------- frame
   frame(dt) {
+    dt = Math.max(0, dt); // never a step back in time
     this.dtLast = dt;
     if (!this.race) return;
     this.time += dt;
     this.frameNo = (this.frameNo || 0) + 1;
     const { ctx, W, H, dpr, track, theme } = this;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.pp?.tick();
     // a displayed lane that eases toward the simulated one (both cameras use it), so
     // jostling in the pack reads as drifting rather than shaking. It never snaps
     // mid-race: a big gap closes quickly but visibly.
@@ -590,10 +647,7 @@ export class Scene {
       this.ppm ||= this.basePpm;
       this.chase.frame(ctx, dt);
       this.drawWeather(ctx, dt);
-      if (this.gfx === 'real' && !this.course.indoor) lightLeak(ctx, W, H, this.theme.sun[0] * W);
-      this.drawLabels(ctx, this.chase.s0 ?? 0, this.chase.s1 ?? 0, dt);
-      ctx.drawImage(this.vignette, 0, 0, W, H);
-      ctx.fillStyle = this.grain; ctx.fillRect(0, 0, W, H);
+      this.finish(ctx, this.chase.s0 ?? 0, this.chase.s1 ?? 0, dt);
       return;
     }
     // camera
@@ -612,6 +666,13 @@ export class Scene {
     const exT = clamp((H * 0.42) / ((hi - lo) * ppm + 1), 1.0, 2.6); // hills are exaggerated, so they read as hills
     this.ex += (exT - this.ex) * Math.min(1, dt * 2);
     this.camElev += (track.elevAt(clamp(this.camS, 0, track.D)) - this.camElev) * (1 - Math.exp(-dt * 4 * Math.max(1, this.timeScale)));
+    // the pixel style scrolls in whole art pixels, like a pixel-art game: the camera is drawn
+    // from a copy snapped to the art grid, and eases on from where it really is
+    const camRaw = this.camS, elevRaw = this.camElev;
+    if (this.pixel) {
+      const q = ppm * dpr; this.camS = Math.round(camRaw * q) / q;
+      const qe = ppm * this.ex * dpr; this.camElev = Math.round(elevRaw * qe) / qe;
+    }
     const Hv = H - this.insetBottom;
     this.baseY = Hv * (this.course.track ? 0.9 : 0.84);
     this.horizonY = Hv * 0.37;
@@ -635,9 +696,29 @@ export class Scene {
     this.drawForeground(ctx, s0, s1);
     this.updateParticles(ctx, dt);
     this.drawWeather(ctx, dt);
+    this.camS = camRaw; this.camElev = elevRaw;
+    this.finish(ctx, s0, s1, dt);
+  }
+
+  // the end of a frame: a light leak, the labels, a vignette and grain; or, in the pixel
+  // style, the art pixels snapped to the palette and put on screen, then the labels sharp
+  finish(ctx, s0, s1, dt) {
+    const { W, H } = this;
+    if (this.pixel) {
+      const a = this.art, img = ctx.getImageData(0, 0, a.width, a.height);
+      // the dither pattern moves with the ground in the side view, so it doesn't crawl
+      const ox = this.view === 'chase' ? 0 : Math.round(this.camS * this.ppm * this.dpr);
+      this.quant.apply(img, ox & 3, 0);
+      ctx.putImageData(img, 0, 0);
+      const out = this.out, A = this.artPx;
+      out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
+      out.drawImage(a, 0, 0, a.width * A, a.height * A);
+      out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
+      this.drawLabels(out, s0, s1, dt);
+      return;
+    }
     if (this.gfx === 'real' && !this.course.indoor) lightLeak(ctx, W, H, this.theme.sun[0] * W);
     this.drawLabels(ctx, s0, s1, dt);
-    // finish
     ctx.drawImage(this.vignette, 0, 0, W, H);
     ctx.fillStyle = this.grain; ctx.fillRect(0, 0, W, H);
   }
@@ -883,7 +964,8 @@ export class Scene {
         if (x + wpx < 0 || x - wpx > this.W) continue;
         ctx.fillStyle = 'rgba(20,25,15,0.12)';
         ctx.beginPath(); ctx.ellipse(x - this.sunDir * hpx * 0.1, y, wpx * 0.3, Math.max(2, wpx * 0.04), 0, 0, TAU); ctx.fill();
-        ctx.drawImage(spr, x - wpx / 2, y - hpx, wpx, hpx);
+        if (this.pixel) this.drawPxTree(ctx, spr, x, y, hpx);
+        else ctx.drawImage(spr, x - wpx / 2, y - hpx, wpx, hpx);
       } else {
         drawSpectator(ctx, x, y, ppm * dsc, it.sp, this.time);
       }
@@ -1346,13 +1428,17 @@ export class Scene {
       }
       const pose = jumpLegs(computePose(r.phase, { height: r.ath.look.height, gait: r.ath.look.gait, arm: r.ath.look.arm, intensity, lean, bonk: r.bonk && !r.done, walk }), jp);
       const down = fallAmount(r, race.t);
-      ctx.save();
-      ctx.translate(x + down * 0.35 * kpx, y - hop * kpx);
-      ctx.scale(kpx, -kpx);
-      if (down) { ctx.translate(0, -0.06 * down); ctx.rotate(-down * 1.45); } // face first, then up through a kneel
-      else if (r.lean) { const lk = r.done ? clamp(1 - (race.t - r.time) / 0.6, 0, 1) : 1; if (lk > 0) ctx.rotate(-r.lean * 0.95 * lk); } // the dip: chest at the line
-      drawRunnerFigure(ctx, pose, r.ath.look, kitFor(r.team), { gloves, phase: r.phase, noBib: kpx < 14, baton: r.baton });
-      ctx.restore();
+      const dip = !down && r.lean ? r.lean * (r.done ? clamp(1 - (race.t - r.time) / 0.6, 0, 1) : 1) : 0;
+      // the pixel style: a baked sprite (pixelPeople.js)
+      if (!(this.pixel && this.pp.side(ctx, r, x + down * 0.35 * kpx, y - hop * kpx, kpx, { phase: r.phase, intensity, lean, bonk: r.bonk && !r.done, walk, gloves, jp, down, dip }, () => pose))) {
+        ctx.save();
+        ctx.translate(x + down * 0.35 * kpx, y - hop * kpx);
+        ctx.scale(kpx, -kpx);
+        if (down) { ctx.translate(0, -0.06 * down); ctx.rotate(-down * 1.45); } // face first, then up through a kneel
+        else if (dip > 0) ctx.rotate(-dip * 0.95); // the dip: chest at the line
+        drawRunnerFigure(ctx, pose, r.ath.look, kitFor(r.team), { gloves, phase: r.phase, noBib: kpx < 14, baton: r.baton });
+        ctx.restore();
+      }
       r._sx = x; r._sy = y - ((r.ath.look.height + 0.25) * (1 - down * 0.75) + hop) * kpx;
       // particles
       if (!r.done && Math.abs(x - this.W / 2) < this.W * 0.6) {

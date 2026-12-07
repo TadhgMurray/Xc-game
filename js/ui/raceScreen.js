@@ -3,6 +3,7 @@
 
 import { $, $$, esc, clamp, fmtTime, fmtPace, ordinal, rgba, store } from '../util.js';
 import { Scene } from '../render/scene.js';
+import { nextStyle } from '../render/pixel.js';
 import { drawProfile, drawMap } from '../render/overview.js';
 import { shortName, fullName } from '../sim/athlete.js';
 import { showResults, distLabel } from './results.js';
@@ -99,7 +100,7 @@ export function runRace(app, opts) {
   const ctrl = P?.ctrl;
   const touch = () => { if (ctrl) ctrl.touched = true; };
   const effortBy = (d) => { if (!ctrl) return; touch(); ctrl.auto = false; ctrl.follow = false; ctrl.effort = clamp(ctrl.effort + d, 0.7, 1.4); };
-  const setGfx = (g) => { scene.setGfx(g); $$('[data-gfx]', root).forEach((x) => x.classList.toggle('on', x.dataset.gfx === scene.gfx)); };
+  const setGfx = (g) => { scene.setGfx(g); $$('[data-gfx]', root).forEach((x) => x.classList.toggle('on', x.dataset.gfx === scene.style)); };
   // steering: hold a direction to drift across the course, let go to hold that line
   const steer = (dir) => { if (!ctrl) return; touch(); ctrl.steer = dir; if (!dir && P) P.lt = P.l; };
   // assists: full (pacing arrow, hints, auto-pace), hints (no arrow or auto-pace), or none
@@ -129,7 +130,7 @@ export function runRace(app, opts) {
       case 'KeyP': case 'Escape': if (down) togglePause(); break;
       case 'KeyC': if (down) { cycleCam(1); if (state.spectating) setCam('manual', true); } break;
       case 'KeyV': if (down) setView(scene.view === 'chase' ? 'side' : 'chase'); break;
-      case 'KeyG': if (down) setGfx(scene.gfx === 'real' ? 'cartoon' : 'real'); break;
+      case 'KeyG': if (down) setGfx(nextStyle(scene.style)); break;
       case 'KeyM': if (down) sound.toggle(); break;
       default:
         if (down && /^Digit[1-6]$/.test(e.code)) setSpeed(SPEEDS[+e.code.slice(5) - 1]);
@@ -293,7 +294,7 @@ export function runRace(app, opts) {
     state.paused = !state.paused;
     $('#h-pause', root).textContent = state.paused ? 'Play' : 'Pause';
     if (state.paused) {
-      const ov = overlay(`<div class="card"><h3>Paused</h3>${mode === 'player' ? keysHelp() : '<p>The race is stopped where it is.</p>'}${gfxPicker(scene.gfx)}${sound.panel()}
+      const ov = overlay(`<div class="card"><h3>Paused</h3>${mode === 'player' ? keysHelp() : '<p>The race is stopped where it is.</p>'}${gfxPicker(scene.style)}${sound.panel()}
         <div class="btn-row"><button class="btn go" data-o="resume">Resume</button><button class="btn" data-o="sim">Sim to finish</button><button class="btn ghost" data-o="quit">Leave race</button></div></div>`);
       ov.onclick = (e) => {
         const o = e.target.closest('[data-o]')?.dataset.o; if (!o) return;
@@ -312,7 +313,7 @@ export function runRace(app, opts) {
       ${courseNote(race)}
       ${mode === 'player' && race.cfg.raceDay ? briefing(race) : mode === 'player' && race.watch && race.player ? watchBrief(race) : ''}
       ${mode === 'player' ? keysHelp() + assistPicker(assist) : mode === 'manager' ? '<p>Watch your seven. Tap a name to follow them. <b>Push</b> asks for more for the next 75 seconds, <b>Settle</b> asks them to ease off and save it.</p>' : mode === 'coach' ? `<p>${esc(opts.coach?.intro || '')}</p>` : ''}
-      ${gfxPicker(scene.gfx)}${sound.panel()}
+      ${gfxPicker(scene.style)}${sound.panel()}
       <div class="btn-row"><button class="btn go" data-o="go">To the line</button>${mode !== 'player' ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`);
     intro.onclick = (e) => {
       const o = e.target.closest('[data-o]')?.dataset.o; if (!o) return;
@@ -686,7 +687,7 @@ function indoorNote(c) {
 }
 
 function gfxPicker(cur) {
-  const o = [['cartoon', 'Cartoon', 'Flat colour, clean shapes'], ['real', 'Realistic', 'Light, texture, haze and a filmic grade']];
+  const o = [['pixel', 'Pixel', 'Pixel art: crisp pixels, a natural palette'], ['real', 'Realistic', 'Light, texture, haze and a filmic grade'], ['cartoon', 'Cartoon', 'Flat colour, clean shapes']];
   return `<div class="assist"><span class="lbl">Graphics</span>${o.map(([k, n, d]) => `<button class="chip ${k === cur ? 'on' : ''}" data-gfx="${k}" title="${d}">${n}<small>${d}</small></button>`).join('')}</div>`;
 }
 
@@ -703,7 +704,7 @@ function keysHelp() {
     <kbd>A</kbd><span>Auto-pace to your plan (full assists only); step in whenever you like.</span>
     <kbd>← →</kbd><span>Hold to steer. Take the inside of bends to run fewer metres; on narrow trails you can get boxed in.</span>
     <kbd>!</kbd><span>Run the tank dry before the last 150 m and you blow up: you slow right down, and every blow-up costs you for the rest of the race.</span>
-    <kbd>V</kbd><span>Switch between the broadcast side view and the camera behind you. <kbd>G</kbd> switches cartoon and realistic graphics.</span>
+    <kbd>V</kbd><span>Switch between the broadcast side view and the camera behind you. <kbd>G</kbd> switches between pixel, realistic and cartoon graphics.</span>
     <kbd>1–6</kbd><span>Broadcast speed, 1× to 32×. <kbd>P</kbd> pauses.</span>
   </div>`;
 }

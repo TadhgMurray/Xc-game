@@ -1,6 +1,6 @@
 // Boot, title screen with a live attract-mode race, and simple screen routing.
 
-import { $, $$, esc, RNG, store } from './util.js';
+import { $, $$, esc, RNG, store, clamp } from './util.js';
 import { COURSES, raceDistance } from './data/courses.js';
 import { Race } from './sim/race.js';
 import { Scene } from './render/scene.js';
@@ -83,7 +83,7 @@ const attract = {
     this.next();
     let last = performance.now();
     const loop = (now) => {
-      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      const dt = clamp((now - last) / 1000, 0, 0.1); last = now; // a frame stamped before start() ran is not a step back
       if (this.race) {
         const simDt = dt * 1.5, n = Math.max(1, Math.ceil(simDt / 0.1));
         for (let i = 0; i < n; i++) this.race.step(simDt / n);

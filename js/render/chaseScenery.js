@@ -379,7 +379,7 @@ export class ChaseScenery {
   // reduced resolution, put over the ground once all of it is drawn. Each strip first
   // clears the layer where it covers it, so ground beyond a crest stays hidden.
   beginLayer(W, Hv, dpr) {
-    const q = 0.5, w = Math.ceil(W * dpr * q), h = Math.ceil(Hv * dpr * q);
+    const q = this.sc.pixel ? 1 : 0.5, w = Math.ceil(W * dpr * q), h = Math.ceil(Hv * dpr * q); // the pixel style: at the art resolution
     if (!this.layer || this.layer.width !== w || this.layer.height !== h) {
       this.layer = document.createElement('canvas'); this.layer.width = w; this.layer.height = h;
       this.lctx = this.layer.getContext('2d');
@@ -728,7 +728,7 @@ export class ChaseScenery {
       out[kd] = [];
       for (let i = 0; i < 6; i++) {
         const mk = (hPx) => (kd === 'autumn' || kd === 'eucalyptus' ? this.makeTree(kd, new RNG(sc.seed + i * 17 + 5), hPx) : sc.makeTree(kd, new RNG(sc.seed + i * 17), hPx));
-        out[kd].push({ lo: bands(mk(240)), hi: bands(mk(620)) });
+        out[kd].push(sc.pixel ? { px: sc.makeTree(kd, new RNG(sc.seed + i * 17 + 5), 120) } : { lo: bands(mk(240)), hi: bands(mk(620)) });
       }
     }
     return out;
@@ -801,7 +801,7 @@ export class ChaseScenery {
   // draw one tree (from chase.js): its shadow on the ground, then the sprite in bands
   drawTree(ctx, t, p, spr) {
     const cv = this.cv, sc = this.sc, th = this.th;
-    const S = p.k * t.h > 260 ? spr.hi : spr.lo, img = S.c;
+    const S = spr.px ? null : p.k * t.h > 260 ? spr.hi : spr.lo, img = spr.px || S.c;
     const h = t.h * p.k, w = (h * img.width) / img.height;
     if (p.x + w < 0 || p.x - w > sc.W || h < 2) return;
     const fade = 1 - clamp(p.d / 600, 0, 1) * 0.6;
@@ -819,6 +819,7 @@ export class ChaseScenery {
       if (this.path(ctx, pts)) { ctx.fillStyle = `rgba(20,30,14,${(over ? 0.1 : 0.2) * fade})`; ctx.fill(); }
     }
     ctx.globalAlpha = fade;
+    if (spr.px) { sc.drawPxTree(ctx, spr.px, p.x, p.y, h); ctx.globalAlpha = 1; return; } // the pixel style
     const x0 = p.x - w / 2, y0 = p.y - h;
     if (h < 90) ctx.drawImage(img, x0, y0, w, h);
     else {
@@ -908,7 +909,7 @@ export class ChaseScenery {
       // a couple of people under it
       if (p.k > 6) for (let i = 0; i < 2; i++) {
         const q = cv.proj(...C((R(i + 1) - 0.5) * 2, (R(i + 3) - 0.5) * 2, 0));
-        if (q) drawSpectatorFront(ctx, q.x, q.y, q.k, this.sc.fan(t.seed % 100000 + i), this.sc.time, { cold: this.sc.cold });
+        if (q && !this.sc.pp?.fan(ctx, q.x, q.y, q.k, this.sc.fan(t.seed % 100000 + i), this.sc.time, { cold: this.sc.cold })) drawSpectatorFront(ctx, q.x, q.y, q.k, this.sc.fan(t.seed % 100000 + i), this.sc.time, { cold: this.sc.cold });
       }
       // legs
       ctx.strokeStyle = fog('#d8d8d4', d); ctx.lineWidth = Math.max(1, 0.05 * p.k); ctx.beginPath();

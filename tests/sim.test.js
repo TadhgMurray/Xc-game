@@ -146,3 +146,5 @@ await import('./sideScenery.test.js');
 await import('./chaseScenery.test.js');
 // the stadiums' scenery: marks on the oval, crowds, seat colours, the water jump
 await import('./trackScenery.test.js');
+// the pixel style: palette, sprite frames, the graphics choice and old saved choices
+await import('./pixel.test.js');
