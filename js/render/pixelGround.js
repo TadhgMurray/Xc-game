@@ -217,6 +217,8 @@ export function pxCourseSide(sc, ctx, a0, b0) {
 // strip just gains detail as it approaches.
 export function pxChaseStrip(scn, x, a, b, o, fade, reach) {
   const sc = scn.sc, K = (sc.gk ||= groundKit(sc.theme)), q = scn.lq, W = sc.W * q;
+  // the layer ends at the bottom of the view: marks below it (under the console) aren't made
+  const Hl = (scn.layer ? scn.layer.height : Infinity) + 3;
   const terr = a.terr, wet = scn.wxs ? Math.max(0, scn.wxs.wet) + scn.wxs.rain * 0.3 : 0, mud = a.mud + (terr === 'grass' ? wet * 0.4 : 0);
   const leaves = !!sc.theme.leaves, B = new PxBatch(), snow = clamp(scn.wxs ? scn.wxs.snow : 0, 0, 1);
   for (let m = Math.ceil(a.s); m < b.s; m++) {
@@ -226,6 +228,7 @@ export function pxChaseStrip(scn, x, a, b, o, fade, reach) {
       // close to the camera one straight-line map can't reach across the whole zone: each
       // metre across gets its own
       const cells = Bs.d < half * 4 ? new Map() : null;
+      if (!cells && Math.min(Bs.y - Math.abs(Bs.uy) * half, Bs.y - Math.abs(Bs.uy) * half + Bs.vy) * q > Hl) continue; // all of it below the view
       for (let j = 0; j < n; j++) {
         const key = m * 9973 + j * 7 + zone * 3 + 11, u = (rnd(key, 1) * 2 - 1) * half, v = rnd(key, 2);
         let Bc = Bs, du = u;
@@ -236,7 +239,7 @@ export function pxChaseStrip(scn, x, a, b, o, fade, reach) {
           if (!Bc) continue;
         }
         const X = Math.round((Bc.x + Bc.ux * du + Bc.vx * v) * q), Y = Math.round((Bc.y + Bc.uy * du + Bc.vy * v) * q);
-        if (X < -3 || X > W + 3) continue;
+        if (X < -3 || X > W + 3 || Y > Hl) continue;
         const r = rnd(key, 3), s = m + v, l = off + u;
         if (rnd(key, 6) > thick(s, l) * (1 - snow * (zone ? 0.92 : 0.6))) continue; // snow lying covers most of it
         const kind = zone ? fieldKind(r, s, l, o.woods, leaves) : terr === 'paved' || terr === 'track' ? null
@@ -263,12 +266,15 @@ export function bandFill(ctx, stops, y0, y1, W, n, top, bottom, a = 1 / 3) {
   }
 }
 
-// The scene's painted tiles as flat colour with hard edges: clouds in three tones with a
-// stepped fringe, the far tree line and the backdrop in a few flat tones.
-export function flattenScene(sc) {
+// The scene's painted tiles as flat colour with hard edges: the backdrop in a few flat tones,
+// and (flattenFar, when they're made) clouds in three tones with a stepped fringe and the far
+// tree line.
+export function flattenScene(backTile) {
+  posterize(backTile, 6);
+}
+export function flattenFar(sc) {
   posterize(sc.cloudTile, 3, { alpha: [0, 0.5, 1] });
   posterize(sc.farTreeTile, 3);
-  posterize(sc.backTile, 6);
 }
 // a patch tile faded out toward its rim, so its flat-colour shape is rounded, never the tile's box
 function rim(c) {

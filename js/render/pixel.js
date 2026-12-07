@@ -230,17 +230,20 @@ export function band(k) {
 // picture's own light-to-dark spread, and each pixel's alpha is snapped to the nearest of
 // `alpha` (so a soft edge becomes a step). Works on the pixel data in place.
 export function posterizeData(d, n, { alpha = [0, 1] } = {}) {
-  const on = [];
-  for (let j = 0; j < d.length; j += 4) {
-    const a = d[j + 3] / 255;
+  // each alpha level snapped, by table
+  const A = new Uint8Array(256);
+  for (let v = 0; v < 256; v++) {
+    const a = v / 255;
     let best = alpha[0];
     for (const l of alpha) if (Math.abs(l - a) < Math.abs(best - a)) best = l;
-    d[j + 3] = Math.round(best * 255);
-    if (d[j + 3]) on.push(j);
+    A[v] = Math.round(best * 255);
   }
-  if (!on.length) return [];
-  const step = Math.max(1, Math.floor(on.length / 3000)), S = [];
-  for (let k = 0; k < on.length; k += step) { const j = on[k]; S.push([d[j], d[j + 1], d[j + 2]]); }
+  const on = new Int32Array(d.length >> 2);
+  let m = 0;
+  for (let j = 3; j < d.length; j += 4) { const a = A[d[j]]; d[j] = a; if (a) on[m++] = j - 3; }
+  if (!m) return [];
+  const step = Math.max(1, Math.floor(m / 3000)), S = [];
+  for (let k = 0; k < m; k += step) { const j = on[k]; S.push([d[j], d[j + 1], d[j + 2]]); }
   const lum = (p) => p[0] * 0.3 + p[1] * 0.59 + p[2] * 0.11;
   S.sort((p, q) => lum(p) - lum(q));
   let C = Array.from({ length: Math.min(n, S.length) }, (_, i) => S[Math.floor(((i + 0.5) / Math.min(n, S.length)) * S.length)].slice());
@@ -250,11 +253,27 @@ export function posterizeData(d, n, { alpha = [0, 1] } = {}) {
     for (const p of S) { const s = sum[near(p)]; s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; s[3]++; }
     C = C.map((q, i) => (sum[i][3] ? sum[i].slice(0, 3).map((v) => Math.round(v / sum[i][3])) : q));
   }
-  const memo = new Map();
-  for (const j of on) {
-    const key = (d[j] << 16) | (d[j + 1] << 8) | d[j + 2];
-    let q = memo.get(key);
-    if (!q) { q = C[near([d[j], d[j + 1], d[j + 2]])]; memo.set(key, q); }
+  // every pixel to its nearest colour (the same as near(), without making an array a pixel)
+  const nearRGB = (r, g, b) => { let bi = 0, bd = Infinity; for (let i = 0; i < C.length; i++) { const c = C[i], dr = r - c[0], dg = g - c[1], db = b - c[2], e = 2 * dr * dr + 4 * dg * dg + 3 * db * db; if (e < bd) { bd = e; bi = i; } } return bi; };
+  // each colour met is looked up once, in a table keyed by rgb (open addressing)
+  let cap = 4096, keys = new Int32Array(cap).fill(-1), vals = new Uint8Array(cap), used = 0;
+  const slot = (key) => { let h = Math.imul(key, 0x9e3779b1) >>> 0; for (h &= cap - 1; keys[h] !== -1 && keys[h] !== key; h = (h + 1) & (cap - 1)); return h; };
+  let last = -1, q = null;
+  for (let k = 0; k < m; k++) {
+    const j = on[k], key = (d[j] << 16) | (d[j + 1] << 8) | d[j + 2];
+    if (key !== last) {
+      last = key;
+      let h = slot(key);
+      if (keys[h] === -1) {
+        if (++used > cap >> 1) {
+          const ok = keys, ov = vals; cap <<= 1; keys = new Int32Array(cap).fill(-1); vals = new Uint8Array(cap);
+          for (let i = 0; i < ok.length; i++) if (ok[i] !== -1) { const h2 = slot(ok[i]); keys[h2] = ok[i]; vals[h2] = ov[i]; }
+          h = slot(key);
+        }
+        keys[h] = key; vals[h] = nearRGB(d[j], d[j + 1], d[j + 2]);
+      }
+      q = C[vals[h]];
+    }
     d[j] = q[0]; d[j + 1] = q[1]; d[j + 2] = q[2];
   }
   return C;

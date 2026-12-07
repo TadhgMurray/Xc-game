@@ -67,15 +67,26 @@ export const store = {
 };
 
 // --- colour ---------------------------------------------------------------
-export function hexToRgb(hex) {
-  hex = hex.replace('#', '');
-  if (hex.length === 3) hex = hex.split('').map((c) => c + c).join('');
-  const n = parseInt(hex, 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+// colours are mixed thousands of times a frame: each hex string is read once and kept (a few
+// thousand at most), and bytes are written from a table
+const RGB = new Map();
+function rgbOf(hex) {
+  let c = RGB.get(hex);
+  if (c) return c;
+  let h = hex.replace('#', '');
+  if (h.length === 3) h = h.split('').map((x) => x + x).join('');
+  const n = parseInt(h, 16);
+  c = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  if (RGB.size > 4096) RGB.clear();
+  RGB.set(hex, c);
+  return c;
 }
-export const rgbToHex = (r, g, b) => '#' + [r, g, b].map((x) => clamp(Math.round(x), 0, 255).toString(16).padStart(2, '0')).join('');
+export const hexToRgb = (hex) => rgbOf(hex).slice();
+const HEX2 = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0'));
+const byte = (x) => { const v = clamp(Math.round(x), 0, 255); return HEX2[v] ?? v.toString(16).padStart(2, '0'); };
+export const rgbToHex = (r, g, b) => '#' + byte(r) + byte(g) + byte(b);
 export function mix(a, b, t) {
-  const A = hexToRgb(a), B = hexToRgb(b);
+  const A = rgbOf(a), B = rgbOf(b);
   return rgbToHex(lerp(A[0], B[0], t), lerp(A[1], B[1], t), lerp(A[2], B[2], t));
 }
 export const shade = (hex, amt) => (amt < 0 ? mix(hex, '#000000', -amt) : mix(hex, '#ffffff', amt));

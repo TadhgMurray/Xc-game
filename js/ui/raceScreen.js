@@ -418,6 +418,8 @@ export function runRace(app, opts) {
     const ch = el.console.offsetHeight;
     if (ch !== state.ch) { state.ch = ch; document.documentElement.style.setProperty('--console-h', ch + 'px'); }
     scene.insetBottom = ch;
+    // the console is opaque: what's under it needn't be drawn (unless it leaves the sides open)
+    scene.hideBottom = el.console.offsetWidth >= root.clientWidth - 1 ? ch : 0;
     if (mode === 'player' && P && !state.spectating) mp?.hud ? mp.hud(dt) : playerHud();
     state.boardT -= dt;
     if (state.boardT <= 0) {
@@ -593,7 +595,10 @@ export function runRace(app, opts) {
     }
     mp?.frame?.(dt);
     scene.timeScale = state.paused ? 0 : state.speed;
-    scene.frame(state.paused ? 0 : dt);
+    // while the start sheet covers the race, the scene's pictures are made a piece a frame;
+    // once it's gone, whatever is left all at once
+    if (!state.warm) state.warm = $('.sheetc', root) ? scene.warmUp() : (() => { while (!scene.warmUp()); return true; })();
+    if (state.warm) scene.frame(state.paused ? 0 : dt);
     hud(dt);
     sound.update({ race, focus: scene.follow || P || race.order[0], P, speed: state.speed, paused: state.paused && race.t > 0, view: scene.view, dt });
     if ((mp?.localDone ? mp.localDone() : P && P.done) && !state.playerDoneShown) {

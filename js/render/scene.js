@@ -18,8 +18,9 @@ import { styleFrom, artScale, scenePalette, Quantizer } from './pixel.js';
 import { PixelPeople } from './pixelPeople.js';
 import { sunIn, easeTo } from './skyEase.js';
 import { fineFactor } from './pixelFine.js';
+import { cached, lookKey } from './bakeCache.js';
 import { treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
-import { pxFieldSide, pxCourseSide, flattenScene, flattenSide, bandFill, PxBatch } from './pixelGround.js';
+import { pxFieldSide, pxCourseSide, flattenScene, flattenFar, flattenSide, bandFill, PxBatch } from './pixelGround.js';
 
 const TAU = Math.PI * 2;
 const BANK_SIDE = 0.7; // how much of a bank's true height the side view draws (see bankY)
@@ -121,7 +122,13 @@ export class Scene {
     const { W, H, dpr, theme } = this;
     this.skyFor = -1;
     const tileW = 2200;
-    this.backTile = this.makeBackdrop(tileW, Math.round(H * 0.34), this.course.track && theme.backdrop === 'stadium' ? 'rolling' : theme.backdrop);
+    // the backdrop is kept for the next race on this course in this style at this size (bakeCache.js)
+    this.backTile = cached(`back|${lookKey(this.course)}|${this.style}|${this.gfx}|${H}|${dpr}`, () => {
+      let c = this.makeBackdrop(tileW, Math.round(H * 0.34), this.course.track && theme.backdrop === 'stadium' ? 'rolling' : theme.backdrop);
+      if (this.gfx === 'real') c = soften(c, this.pixel ? 0 : 1.4 * dpr, theme.sky[1], 0.1);
+      if (this.pixel) flattenScene(c); // flat colour, hard edges (pixelGround.js)
+      return c;
+    });
     // a track: one tile per kind of stand the venue has, and a fence where it has none
     this.standTiles = null;
     if (this.course.track) {
@@ -130,31 +137,20 @@ export class Scene {
       [...kinds].forEach((k, i) => { this.standTiles[k] = makeStandTile((w, h) => this.canvas(w, h), tileW, Math.round(H * 0.24), k, theme, this.seed + 101 + i, { course: this.course, pxm: this.basePpm * 0.3 }); });
       this.props = trackProps(this.course);
     }
-    this.cloudTile = this.makeClouds(tileW, Math.round(H * 0.4));
-    this.farTreeTile = this.makeFarTrees(tileW, Math.round(H * 0.12));
-    // tree sprites
-    const ppm = this.basePpm;
-    this.sprites = {};
+    // the clouds, far tree line, tree sprites and the side view's layers are made when first
+    // wanted (farLayers, sideLayers): the behind view on a cross country course needs none of them
+    this.farDone = this.sideDone = false;
+    this.cloudTile = this.farTreeTile = this.side = null;
     const kinds = new Set([theme.trees]);
     if (theme.trees === 'palm') kinds.add('eucalyptus');
-    for (const k of kinds) {
-      this.sprites[k] = [];
-      for (let i = 0; i < 6; i++) this.sprites[k].push(this.makeTree(k, new RNG(this.seed + i * 17), Math.round(ppm * 13 * dpr)));
-    }
     this.treeKinds = [...kinds];
     this.tex = null;
     this.quant = this.pixel ? new Quantizer(scenePalette(theme, this.course)) : null;
     this.treeMaps = null; this.treePx = 0; this.gk = null;
     if (this.gfx === 'real') {
-      lightClouds(this.cloudTile);
-      this.backTile = soften(this.backTile, this.pixel ? 0 : 1.4 * dpr, theme.sky[1], 0.1);
-      if (!this.pixel) this.farTreeTile = soften(this.farTreeTile, 0.7 * dpr);
       const pat = (kind, base, sd) => { const p = this.ctx.createPattern(groundTile(kind, base, sd), 'repeat'); return p; };
       if (!this.course.indoor && !this.pixel) this.tex = { rough: pat('grass', theme.rough, 3), grass: pat('grass', theme.grass, 5), mud: pat('mud', theme.dirt, 7), dirt: pat('dirt', theme.dirt, 9) };
     }
-    if (this.pixel) flattenScene(this); // flat colour, hard edges (pixelGround.js)
-    buildSide(this); // cross country, side view: sky, tree lines, field, crowd, furniture (sideScenery.js)
-    if (this.pixel) flattenSide(this.side);
     // vignette + grain
     const v = document.createElement('canvas'); v.width = Math.round(W * dpr / 2); v.height = Math.round(H * dpr / 2);
     const vc = v.getContext('2d');
@@ -174,6 +170,34 @@ export class Scene {
     for (let i = 0; i < nRain; i++) this.rain.push({ x: Math.random() * W, y: Math.random() * H, l: 10 + Math.random() * 16, v: 700 + Math.random() * 400 });
     this.flakes = [];
     if (this.race?.weather) for (let i = 0; i < 260; i++) this.flakes.push({ x: Math.random() * W, y: Math.random() * H, r: 1.4 + Math.random() * 2.4, v: 40 + Math.random() * 60, p: Math.random() * TAU });
+  }
+
+  // the clouds and the far tree line (the side view, and the behind view at a track)
+  farLayers() {
+    if (this.farDone) return;
+    this.farDone = true;
+    const { H, dpr } = this, tileW = 2200;
+    this.cloudTile = this.makeClouds(tileW, Math.round(H * 0.4));
+    this.farTreeTile = this.makeFarTrees(tileW, Math.round(H * 0.12));
+    if (this.gfx === 'real') {
+      lightClouds(this.cloudTile);
+      if (!this.pixel) this.farTreeTile = soften(this.farTreeTile, 0.7 * dpr);
+    }
+    if (this.pixel) flattenFar(this);
+  }
+  // the side view's: tree sprites, and on a cross country course its sky, tree lines, field,
+  // crowd and furniture (sideScenery.js)
+  sideLayers() {
+    if (this.sideDone) return;
+    this.farLayers();
+    this.sideDone = true;
+    this.sprites = {};
+    for (const k of this.treeKinds) {
+      this.sprites[k] = [];
+      for (let i = 0; i < 6; i++) this.sprites[k].push(this.makeTree(k, new RNG(this.seed + i * 17), Math.round(this.basePpm * 13 * this.dpr)));
+    }
+    buildSide(this);
+    if (this.pixel) flattenSide(this.side);
   }
 
   canvas(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * this.dpr)); c.height = Math.max(1, Math.round(h * this.dpr)); const x = c.getContext('2d'); x.scale(this.dpr, this.dpr); return [c, x]; }
@@ -661,6 +685,27 @@ export class Scene {
     ctx.imageSmoothingEnabled = sm; ctx.globalAlpha = ga;
   }
 
+  // The rows at the bottom an opaque panel covers (hideBottom, CSS pixels: the race screen's
+  // console) aren't drawn: a clip to the rest, ending on a whole art pixel so no pixel that shows
+  // is cut. True if it clipped (restore after).
+  hideClip(ctx) {
+    const hb = this.hideBottom || 0;
+    if (hb <= 0) return false;
+    const y = Math.ceil((this.H - hb) * this.dpr + 1) / this.dpr;
+    if (y >= this.H) return false;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, this.W, y); ctx.clip();
+    return true;
+  }
+
+  // While the start sheet hides the race: what the first frame needs is made a piece a call
+  // (on a phone that's most of a second in all), so the sheet shows at once. True when done.
+  warmUp() {
+    if (!this.race) return true;
+    if (this.view === 'chase') return (this.chase ||= new ChaseView(this)).warmUp();
+    if (!this.sideDone) { this.sideLayers(); return false; }
+    return true;
+  }
+
   // ---------------------------------------------------------------- frame
   frame(dt) {
     dt = Math.max(0, dt); // never a step back in time
@@ -686,11 +731,14 @@ export class Scene {
     if (this.view === 'chase') {
       this.chase ||= new ChaseView(this);
       this.ppm ||= this.basePpm;
+      const hid = this.hideClip(ctx);
       this.chase.frame(ctx, dt);
       this.drawWeather(ctx, dt);
+      if (hid) ctx.restore();
       this.finish(ctx, this.chase.s0 ?? 0, this.chase.s1 ?? 0, dt);
       return;
     }
+    this.sideLayers();
     // camera
     const f = this.follow || this.race.player || this.race.leader;
     this.zoom += (this.zoomTarget - this.zoom) * Math.min(1, dt * 2.5);
@@ -725,6 +773,7 @@ export class Scene {
       this.skyGrad = sky;
     }
 
+    const hid = this.hideClip(ctx);
     this.drawSky(ctx);
     this.drawGround(ctx, s0, s1);
     this.drawBackObjects(ctx, s0, s1);
@@ -738,6 +787,7 @@ export class Scene {
     this.drawForeground(ctx, s0, s1);
     this.updateParticles(ctx, dt);
     this.drawWeather(ctx, dt);
+    if (hid) ctx.restore();
     this.camS = camRaw; this.camElev = elevRaw;
     this.finish(ctx, s0, s1, dt);
   }
@@ -1789,9 +1839,20 @@ export class Scene {
     const race = this.race;
     const show = [];
     const leader = race.order.some((r) => r.done) ? null : race.order[0];
+    // More than a handful of people racing (online): your own tag, and those of the few people
+    // nearest you on screen and the one the camera follows; tags never pile up more than two high
+    const me = race.player, humans = race.humans, many = humans.length > 4;
+    let rank = null;
+    if (many) {
+      const near = humans.filter((r) => r !== me && r._sx != null && r.s >= s0 && r.s <= s1);
+      if (me?._sx != null) near.sort((a, b) => Math.hypot(a._sx - me._sx, a._sy - me._sy) - Math.hypot(b._sx - me._sx, b._sy - me._sy));
+      rank = new Map(near.slice(0, this.W < 600 ? 3 : 5).map((r, i) => [r, i + 1]));
+      if (me) rank.set(me, 0);
+      if (this.follow?.isPlayer && !rank.has(this.follow)) rank.set(this.follow, 0.5);
+    }
     for (const r of race.runners) {
       if (r._sx == null || r.s < s0 || r.s > s1) continue;
-      if (r.isPlayer) show.push([r, 'player']);
+      if (r.isPlayer && (!many || rank.has(r))) show.push([r, 'player']);
       else if (this.highlightTeam && r.teamId === this.highlightTeam) show.push([r, 'team']);
       else if (r === leader || (r === this.follow)) show.push([r, 'lead']);
     }
@@ -1799,13 +1860,15 @@ export class Scene {
     const fs = clamp(Math.round(this.ppm * 0.48), 11, 15);
     ctx.font = `700 ${fs}px "Barlow Condensed", sans-serif`;
     const placed = [];
-    show.sort((a, b) => (a[1] === 'player' ? -1 : 0) - (b[1] === 'player' ? -1 : 0) || a[0].idx - b[0].idx);
+    if (many) show.sort((a, b) => (rank.get(a[0]) ?? 99) - (rank.get(b[0]) ?? 99) || a[0].idx - b[0].idx);
+    else show.sort((a, b) => (a[1] === 'player' ? -1 : 0) - (b[1] === 'player' ? -1 : 0) || a[0].idx - b[0].idx);
     const ease = Math.min(1, dt * 9);
     for (const [r, kind] of show) {
       const name = (kind === 'lead' && r === leader ? '1st · ' : r.done ? r.place + ' · ' : r.curPlace + ' · ') + shortName(r.ath).toUpperCase();
       const tw = ctx.measureText(name).width + 12, th = fs + 8;
-      let x = r._sx, y = r._sy - th / 2 - 4;
-      for (const p of placed) if (Math.abs(p[0] - x) < (tw + p[2]) / 2 && Math.abs(p[1] - y) < th) y = p[1] - th - 2;
+      let x = r._sx, y = r._sy - th / 2 - 4, up = 0;
+      for (const p of placed) if (Math.abs(p[0] - x) < (tw + p[2]) / 2 && Math.abs(p[1] - y) < th) { y = p[1] - th - 2; up++; }
+      if (many && up > 1) continue;
       placed.push([x, y, tw]);
       // stacked labels glide to their slot instead of hopping between slots
       const off = y - r._sy;
