@@ -1,5 +1,6 @@
 // Relay results: team times, each leg's runner and split, the fastest split on each leg.
 
+import { factsRow } from './facts.js';
 import { $, esc, fmtTime as fmtRaw, ordinal } from '../util.js';
 
 // Times are rounded up to the hundredth, as photo-finish timing does (this also keeps 119.996 from printing as 1:60.00).
@@ -47,12 +48,12 @@ export function showRelayResults(app, race, { onContinue, continueLabel } = {}) 
   const hero = P && P.time ? `
     <div class="res-hero">
       <div class="place">${P.place}<sup>${ordinal(P.place).replace(/\d+/, '')}</sup></div>
-      <div><div class="time">${fmtTime(P.time, 2)}</div><div class="muted">${esc(P.team?.name || '')} · ${P.place === 1 ? 'Winners' : `+${fmtTime(P.time - W.time, 2)} to ${esc(W.team?.name || '')}`}${mineLeg >= 0 ? ` · your leg ${split(race.legSplits(P)[mineLeg])}` : ''}</div></div>
+      <div><div class="time">${fmtTime(P.time, 2)}</div><div class="muted">${esc(P.team?.name || '')}, ${P.place === 1 ? 'Winners' : `+${fmtTime(P.time - W.time, 2)} to ${esc(W.team?.name || '')}`}${mineLeg >= 0 ? `, your leg ${split(race.legSplits(P)[mineLeg])}` : ''}</div></div>
       <div class="btn-row"><button class="btn go" id="res-go">${esc(continueLabel || 'Continue')}</button></div>
     </div>` : `
     <div class="res-hero">
       <div class="place">1<sup>st</sup></div>
-      <div><div class="time">${esc(W?.team?.name || '')} · ${fmtTime(W?.time, 2)}</div><div class="muted">${esc(R.name)}</div></div>
+      <div><div class="time">${esc(W?.team?.name || '')}, ${fmtTime(W?.time, 2)}</div><div class="muted">${esc(R.name)}</div></div>
       <div class="btn-row"><button class="btn go" id="res-go">${esc(continueLabel || 'Continue')}</button></div>
     </div>`;
   const legHead = R.legs.map((d, k) => `<th class="r">Leg ${k + 1}<br><small class="muted">${d} m</small></th>`).join('');
@@ -66,9 +67,8 @@ export function showRelayResults(app, race, { onContinue, continueLabel } = {}) 
   }).join('');
   app.page(`
     <div class="band"><div class="band-in">
-      <div class="crumbs"><span class="tag">${esc(race.div.short)} · ${esc(R.name)}</span><span style="opacity:.8">${esc(race.course.place)} · ${race.weather ? esc(race.weather.summary()) : `${race.course.temp}°C · ${esc(race.course.weather)}`}</span></div>
       <h2>${esc(race.meetName || race.course.name)}</h2>
-      <p class="lead">${esc(race.course.name)} · ${res.length} teams · legs of ${R.legs.join(', ')} m</p>
+      ${factsRow([['Stadium', race.course.name], ['Where', race.course.place], ['Race', `${race.div.short} ${R.name}`], ['Teams', res.length], ['Legs', `${R.legs.join(', ')} m`], ['Weather', race.weather ? race.weather.summary().replace(/ · /g, ', ') : `${race.course.temp}°C, ${race.course.weather}`]])}
     </div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:34px">
       ${hero}

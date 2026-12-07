@@ -146,3 +146,5 @@ await import('./sideScenery.test.js');
 await import('./chaseScenery.test.js');
 // the stadiums' scenery: marks on the oval, crowds, seat colours, the water jump
 await import('./trackScenery.test.js');
+// the screens' markup helpers: fact rows and the race console's status lines
+await import('./ui.test.js');

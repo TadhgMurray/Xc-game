@@ -6,6 +6,7 @@ import { Scene } from '../render/scene.js';
 import { drawProfile, drawMap } from '../render/overview.js';
 import { shortName, fullName } from '../sim/athlete.js';
 import { showResults, distLabel } from './results.js';
+import { factsRow, statusHtml } from './facts.js';
 import { courseRating, courseParts, conditions, raceDay, dayParts, secText } from '../sim/rating.js';
 import { steepleCue, realAt } from '../sim/trackEvents.js';
 import { sound } from '../audio.js';
@@ -24,7 +25,7 @@ function hillAhead(tr, s) {
   while (end < tr.D && end - s < 2000 && ((e(end + 20) - e(end)) / 20) * (up ? 1 : -1) > 0.012) end += 10;
   const rise = Math.abs(e(end) - e(s)), dist = Math.round((end - s) / 10) * 10;
   const pct = Math.round(Math.abs(g) * 100);
-  return { up, text: up ? `Climbing ${pct}% · ${Math.round(rise)} m up to the top in ${dist} m` : `Downhill ${pct}% · ${Math.round(rise)} m down in ${dist} m` };
+  return { up, text: up ? `Climbing ${pct}%: ${Math.round(rise)} m up to the top in ${dist} m` : `Downhill ${pct}%: ${Math.round(rise)} m down in ${dist} m` };
 }
 
 export function runRace(app, opts) {
@@ -37,13 +38,13 @@ export function runRace(app, opts) {
     <div class="hud">
       <div class="hud-top">
         <div class="hud-where">
-          <div class="c">${esc(race.meetName || race.course.name)} · ${esc(race.div.short)} ${distLabel(race)}</div>
+          <div class="c"><b>${esc(race.meetName || race.course.name)}</b>&ensp;${esc(race.div.short)} ${distLabel(race)}</div>
           <div class="s" id="h-sec"></div>
           <div class="n" id="h-next"></div>
           ${race.weather ? '<div class="wx" id="h-wx"></div>' : ''}
         </div>
-        <div class="clock num" id="h-clock">0:00</div>
-        <div class="dist"><b id="h-rem"></b><span id="h-remu">${race.course.track ? 'laps to go' : 'km to go'}</span></div>
+        <div class="timer"><div class="clock num" id="h-clock">0:00</div>
+        <div class="dist"><b id="h-rem"></b><span id="h-remu">${race.course.track ? 'laps to go' : 'km to go'}</span></div></div>
         <button class="iconbtn" id="h-view" title="Switch camera (V)">Behind</button>
         <button class="iconbtn" id="h-board" title="Leaderboard">Board</button>
         <button class="iconbtn" id="h-pause" title="Pause (P)">Pause</button>
@@ -56,7 +57,7 @@ export function runRace(app, opts) {
       <div class="ticker" id="ticker"></div>
       <div class="console" id="console">
         <div class="pl-place"><b id="c-place">—</b><span id="c-of">of ${race.runners.length}</span></div>
-        ${mode === 'player' ? playerCtrls() : mode === 'coach' ? `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">Call from the side · <b id="calls-left"></b></div><div class="team-list" id="team-list"></div></div>` : mode === 'manager' ? `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">Your runners · tap a name to follow, call orders as they pass</div><div class="team-list" id="team-list"></div></div>` : watchCtrls(race, myTeam)}
+        ${mode === 'player' ? playerCtrls() : mode === 'coach' ? `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">Call from the side: <b id="calls-left"></b></div><div class="team-list" id="team-list"></div></div>` : mode === 'manager' ? `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">Your runners: tap a name to follow, call orders as they pass</div><div class="team-list" id="team-list"></div></div>` : watchCtrls(race, myTeam)}
         <div class="prof-box">
           <div class="lbl"><span id="c-pace"></span><span class="speed" id="speed">${SPEEDS.map((s) => `<button class="cbtn" data-sp="${s}">${s}×</button>`).join('')}</span></div>
           <canvas class="prof" id="prof"></canvas>
@@ -242,12 +243,12 @@ export function runRace(app, opts) {
   }
   function camReason(r) {
     if (!r) return '';
-    if (state.cam === 'finish') return r.done ? 'Finish line' : `Finish line · next in: <b>${esc(shortName(r.ath))}</b>, ${Math.round(race.D - r.s)} m out`;
+    if (state.cam === 'finish') return r.done ? 'Finish line' : `Finish line, next in: <b>${esc(shortName(r.ath))}</b>, ${Math.round(race.D - r.s)} m out`;
     const place = r.done ? r.place : r.curPlace, g = battleGap(r), toGo = race.D - r.s;
     const why = r.done ? `finished ${ordinal(r.place)}, ${fmtTime(r.time)}`
       : g < 3 ? `fighting for ${ordinal(place)}` : toGo < 300 ? `${ordinal(place)}, closing on the line` : place === 1 ? 'leading' : ordinal(place);
     const tag = state.cam === 'dir' ? 'Director' : state.cam === 'team' ? 'Your team' : state.cam === 'leader' ? 'Leader' : 'Following';
-    return `<span class="tag">${tag}</span> <b>${esc(shortName(r.ath))}</b> <small>${esc(r.team?.short || '')}</small> · ${why}`;
+    return `<span class="tag">${tag}</span> <b>${esc(shortName(r.ath))}</b> <small>${esc(r.team?.short || '')}</small>, ${why}`;
   }
   function spectateHud() {
     const now = $('#w-now', root), feed = $('#w-feed', root), tm = $('#w-teams', root);
@@ -268,7 +269,7 @@ export function runRace(app, opts) {
       const k = sc.findIndex((x) => x.teamId === mineId);
       tm.innerHTML = sc.slice(0, 3).map((x, i) => `<span class="${x.teamId === mineId ? 'me' : ''}"><b>${i + 1}</b> ${esc(race.teams[x.teamId].short)} ${x.score}</span>`).join('')
         + (k > 2 ? `<span class="me"><b>${k + 1}</b> ${esc(race.teams[mineId].short)} ${sc[k].score}</span>` : '')
-        + `<span class="muted">${race.finishers.length} in · ${live} out</span>`;
+        + `<span class="muted">${race.finishers.length} in, ${live} out</span>`;
     }
   }
   function spectate() {
@@ -293,8 +294,9 @@ export function runRace(app, opts) {
     state.paused = !state.paused;
     $('#h-pause', root).textContent = state.paused ? 'Play' : 'Pause';
     if (state.paused) {
-      const ov = overlay(`<div class="card"><h3>Paused</h3>${mode === 'player' ? keysHelp() : '<p>The race is stopped where it is.</p>'}${gfxPicker(scene.gfx)}${sound.panel()}
-        <div class="btn-row"><button class="btn go" data-o="resume">Resume</button><button class="btn" data-o="sim">Sim to finish</button><button class="btn ghost" data-o="quit">Leave race</button></div></div>`);
+      const ov = overlay(`<div class="card sheetc"><div class="st-head"><h3>Paused</h3>${factsRow([['Clock', fmtTime(race.t, 0)], ['Race', `${race.div.short} ${distLabel(race)}`], ['Where', race.course.name]])}</div>
+        <div class="st-body">${mode === 'player' ? `<div class="st-sec"><h4>Controls</h4>${keysHelp()}</div>` : '<div><p>The race is stopped where it is.</p></div>'}<div class="st-sec"><h4>Settings</h4>${gfxPicker(scene.gfx)}${sound.panel()}</div></div>
+        <div class="st-foot"><button class="btn go" data-o="resume">Resume</button><button class="btn" data-o="sim">Sim to finish</button><button class="btn ghost" data-o="quit">Leave race</button></div></div>`);
       ov.onclick = (e) => {
         const o = e.target.closest('[data-o]')?.dataset.o; if (!o) return;
         if (o === 'resume') togglePause();
@@ -305,15 +307,17 @@ export function runRace(app, opts) {
   }
 
   function startSequence() {
-    const intro = overlay(`<div class="card">
-      <h3>${esc(race.course.name)}</h3>
-      <p class="muted" style="margin:2px 0 12px">${esc(race.course.place)} · ${esc(race.div.label)} · ${distLabel(race)} · ${race.runners.length} starters · ${race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`}</p>
-      ${race.forecast ? forecastBlock(race) : ''}
-      ${courseNote(race)}
-      ${mode === 'player' && race.cfg.raceDay ? briefing(race) : mode === 'player' && race.watch && race.player ? watchBrief(race) : ''}
-      ${mode === 'player' ? keysHelp() + assistPicker(assist) : mode === 'manager' ? '<p>Watch your seven. Tap a name to follow them. <b>Push</b> asks for more for the next 75 seconds, <b>Settle</b> asks them to ease off and save it.</p>' : mode === 'coach' ? `<p>${esc(opts.coach?.intro || '')}</p>` : ''}
-      ${gfxPicker(scene.gfx)}${sound.panel()}
-      <div class="btn-row"><button class="btn go" data-o="go">To the line</button>${mode !== 'player' ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`);
+    // the start sheet: the race in a header strip, what to know on the left, how to run it on the right
+    const brief = mode === 'player' && race.cfg.raceDay ? briefing(race) : mode === 'player' && race.watch && race.player ? watchBrief(race) : '';
+    const how = mode === 'player' ? `<div class="st-sec"><h4>Controls</h4>${keysHelp()}</div>` : mode === 'manager' ? '<div class="st-sec"><h4>Your runners</h4><p style="margin:0 0 8px">Watch your seven. Tap a name to follow them. <b>Push</b> asks for more for the next 75 seconds, <b>Settle</b> asks them to ease off and save it.</p></div>' : mode === 'coach' ? `<div class="st-sec"><h4>From the side</h4><p style="margin:0 0 8px">${esc(opts.coach?.intro || '')}</p></div>` : '';
+    const intro = overlay(`<div class="card sheetc">
+      <div class="st-head"><h3>${esc(race.course.name)}</h3>
+        ${factsRow([['Where', race.course.place], ['Race', `${race.div.label}, ${distLabel(race)}`], ['Starters', race.runners.length], ['Weather', race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`]])}</div>
+      <div class="st-body">
+        <div>${brief}${race.forecast || courseNote(race) ? `<div class="st-sec"><h4>The ground</h4>${race.forecast ? forecastBlock(race) : ''}${courseNote(race)}</div>` : ''}</div>
+        <div>${how}<div class="st-sec"><h4>Settings</h4>${mode === 'player' ? assistPicker(assist) : ''}${gfxPicker(scene.gfx)}${sound.panel()}</div></div>
+      </div>
+      <div class="st-foot"><button class="btn go" data-o="go">To the line</button>${mode !== 'player' ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`);
     intro.onclick = (e) => {
       const o = e.target.closest('[data-o]')?.dataset.o; if (!o) return;
       if (o === 'sim') { closeOverlay(); finishNow(); return; }
@@ -365,7 +369,7 @@ export function runRace(app, opts) {
     const sky = (t) => (t || '').split(' · ')[0];
     const changed = state.wxText != null && sky(c.text) !== sky(state.wxText);
     state.wxText = c.text;
-    el.wx.textContent = c.text;
+    el.wx.textContent = c.text.replace(/ · /g, ', ');
     el.wx.className = `wx${c.wet ? ' wet' : ''}${c.cold ? ' cold' : ''}`;
     if (changed) { el.wx.classList.remove('flash'); void el.wx.offsetWidth; el.wx.classList.add('flash'); }
   }
@@ -380,7 +384,7 @@ export function runRace(app, opts) {
       el.sec.textContent = focus.done ? 'Finished' : left <= 1 ? 'Bell lap' : `Lap ${done + 1} of ${N}`;
       const sp = focus.splits, last = sp.length ? sp[sp.length - 1] - (sp.length > 1 ? sp[sp.length - 2] : 0) : null;
       const part = sp.length === 1 && race.splitAt[0] < (race.course.lap || 400) - 1 ? `first ${Math.round(realAt(race, race.splitAt[0]))} m` : 'last lap';
-      el.next.textContent = fin || `${sec.name}${last != null ? ` · ${part} ${last.toFixed(1)}` : ''}`;
+      el.next.textContent = fin || `${sec.name}${last != null ? `, ${part} ${last.toFixed(1)}` : ''}`;
       el.rem.textContent = focus.done ? '0' : String(left);
       // relays: the leg, who has the baton and the team's splits
       const rh = race.relayHud?.(focus);
@@ -395,7 +399,7 @@ export function runRace(app, opts) {
     const pf = state.spectating && P ? P : focus; // once you're home, the big number is yours
     el.place.textContent = pf.done ? pf.place : pf.curPlace;
     const pace = (v) => (v < 0.5 ? '–' : race.course.track ? `${((race.lapReal || race.course.lap || 400) / Math.max(0.5, v)).toFixed(1)} /lap` : fmtPace(v, unit));
-    el.pace.textContent = focus.done ? `${shortName(focus.ath)} · ${fmtTime(focus.time)}` : `${focus.isPlayer ? 'Pace' : shortName(focus.ath)} ${pace(focus.v)}`;
+    el.pace.textContent = focus.done ? `${shortName(focus.ath)}, ${fmtTime(focus.time)}` : `${focus.isPlayer ? 'Pace' : shortName(focus.ath)} ${pace(focus.v)}`;
     const ch = el.console.offsetHeight;
     if (ch !== state.ch) { state.ch = ch; document.documentElement.style.setProperty('--console-h', ch + 'px'); }
     scene.insetBottom = ch;
@@ -454,7 +458,7 @@ export function runRace(app, opts) {
     $('#c-gas', root).textContent = Math.round(g * 100) + '%';
     const st = [];
     const rs = race.relayStatus?.(P); // relays: whose leg it is
-    if (P.done) st.push(`<span>Finished ${ordinal(P.place)} · ${fmtTime(P.time)}</span>`);
+    if (P.done) st.push(`<span>Finished ${ordinal(P.place)} in ${fmtTime(P.time)}</span>`);
     else if (rs?.teammate) st.push(`<span class="${rs.cls}">${esc(rs.text)}</span>`);
     else {
       state.contact = (state.contact || 0) * 0.85 + (P.contact || 0) * 0.15;
@@ -484,11 +488,11 @@ export function runRace(app, opts) {
       if (h > 1.2) st.push(`<span class="${P.draft ? '' : 'warn'}">Headwind${P.draft ? ': tucked in' : assist !== 'none' ? ': tuck in behind someone' : ''}</span>`);
       else if (h < -1.2) st.push('<span>Tailwind</span>');
       const near = rivalsNear(race, P);
-      for (const [o, gap] of near) { const c = race.condition(o); st.push(`<span class="riv ${c.k}">${gap > 0 ? '▲' : '▼'} ${esc(shortName(o.ath))} ${Math.abs(gap).toFixed(0)} m · ${c.label}</span>`); }
+      for (const [o, gap] of near) { const c = race.condition(o); st.push(`<span class="riv ${c.k}">${gap > 0 ? '▲' : '▼'} ${esc(shortName(o.ath))} ${Math.abs(gap).toFixed(0)} m, ${c.label.toLowerCase()}</span>`); }
       if (P.ctrl.auto) st.push('<span>Auto-pace</span>');
       if (P.ctrl.follow) st.push('<span>Following</span>');
     }
-    $('#c-status', root).innerHTML = st.join('');
+    $('#c-status', root).innerHTML = statusHtml(st);
     $$('[data-act=follow]', root).forEach((b) => b.classList.toggle('on', !!P.ctrl.follow));
     $$('[data-act=auto]', root).forEach((b) => b.classList.toggle('on', !!P.ctrl.auto));
     $$('[data-act=surge]', root).forEach((b) => {
@@ -575,9 +579,9 @@ export function runRace(app, opts) {
     sound.update({ race, focus: scene.follow || P || race.order[0], P, speed: state.speed, paused: state.paused && race.t > 0, view: scene.view, dt });
     if (P && P.done && !state.playerDoneShown) {
       state.playerDoneShown = true;
-      const ov = overlay(`<div class="card"><h3>${ordinal(P.place)} · ${fmtTime(P.time)}</h3><p>${P.place === 1 ? 'You won it.' : `${fmtTime(P.time - race.results()[0].r.time)} behind the winner.`} ${race.runners.length - race.finishers.length} still out on the course.</p>
+      const ov = overlay(`<div class="card done"><h3><span class="lcd">${ordinal(P.place)}</span> <span class="lcd">${fmtTime(P.time)}</span></h3><p>${P.place === 1 ? 'You won it.' : `${fmtTime(P.time - race.results()[0].r.time)} behind the winner.`} ${race.runners.length - race.finishers.length} still out on the course.</p>
         <div class="btn-row"><button class="btn go" data-o="res">See results</button><button class="btn" data-o="watch">Watch the rest</button></div></div>`);
-      ov.style.background = 'rgba(4,18,13,.25)';
+      ov.style.background = 'rgba(6,7,6,.25)';
       ov.onclick = (e) => {
         const o = e.target.closest('[data-o]')?.dataset.o;
         if (o === 'res') finishNow();
@@ -628,7 +632,7 @@ function rivalsNear(race, P) {
 // The forecast before the gun: the ground, and the honest odds of a change
 function forecastBlock(race) {
   const [, ...rest] = forecastLines(race.forecast, race.course);
-  return `<div class="forecast"><span class="label">Forecast</span>${rest.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`;
+  return `<div class="forecast">${rest.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`;
 }
 
 const best = (a) => { const x = [['hil', 'climber'], ['mud', 'mudder'], ['kck', 'kicker'], ['spd', 'surger']].sort((p, q) => a[q[0]] - a[p[0]])[0]; return a[x[0]] > a.end - 2 ? x[1] : 'all-rounder'; };
@@ -640,7 +644,7 @@ function watchBrief(race) {
   const P = race.player, ids = new Map(race.watch.map((x) => [x.id, x]));
   const riv = race.runners.filter((r) => ids.has(r.ath.id));
   const rest = race.runners.filter((r) => r.teamId !== P.teamId && r !== P && !ids.has(r.ath.id)).sort((a, b) => b.ph.cs - a.ph.cs).slice(0, Math.max(1, 4 - riv.length));
-  return `<div class="brief"><div><span class="label">Watch for</span>${riv.map((r) => { const x = ids.get(r.ath.id); return `<div class="rv"><b>${esc(shortName(r.ath))}</b> <span class="muted">${esc(r.team?.short || '')}</span> <span class="tag red">Rival${x.w + x.l ? ` · you're ${x.w}–${x.l}` : ' · first meeting'}</span> ${esc(x.style)}.${x.last ? ` <span class="muted">Last time: ${esc(x.last)}.</span>` : ''}</div>`; }).join('')}${rest.map((r) => `<div class="rv"><b>${esc(shortName(r.ath))}</b> <span class="muted">${esc(r.team?.short || '')}</span>: ${best(r.ath.a)}, ${style[r.tactic] || 'runs their own race'}</div>`).join('')}</div></div>`;
+  return `<div class="st-sec brief"><h4>Watch for</h4><table class="startlist"><tbody>${riv.map((r) => { const x = ids.get(r.ath.id); return `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short || '')}</td><td><span class="tag red">Rival${x.w + x.l ? `, you're ${x.w}–${x.l}` : ', first meeting'}</span> ${esc(x.style)}.${x.last ? `<small>Last time: ${esc(x.last)}.</small>` : ''}</td></tr>`; }).join('')}${rest.map(rivalRow).join('')}</tbody></table></div>`;
 }
 
 // Race-day briefing: the goal, the wind, and who to watch
@@ -652,17 +656,15 @@ function briefing(race) {
   const seen = new Set(), into = secs.filter((x) => x.h > 1 && !seen.has(x.name) && seen.add(x.name)).sort((a, b) => b.h - a.h).slice(0, 2);
   const w = race.wind.speed;
   const indoor = race.course.indoor ? indoorNote(race.course) : '';
-  if (indoor) return `<div class="brief">
-    ${race.goal ? `<div><span class="label">Goal</span><b>${race.goal === 1 ? 'Win it' : `Top ${race.goal}`}</b> of ${race.runners.length}</div>` : ''}
-    <div><span class="label">Conditions</span>${indoor}</div>
-    <div><span class="label">Watch for</span>${rivals.map((r) => `<div class="rv"><b>${esc(shortName(r.ath))}</b> <span class="muted">${esc(r.team?.short || '')}</span>: ${best(r.ath.a)}, ${style[r.tactic] || 'runs their own race'}</div>`).join('')}</div>
-  </div>`;
+  if (indoor) return briefHtml(race, indoor, rivals);
   const windTxt = w < 1.5 ? 'Barely a breath of wind. Drafting is worth the usual 3%.' : `Wind ${w.toFixed(0)} m/s${into.length ? `, in your face on ${into.map((x) => esc(x.name)).join(' and ')}` : ''}. Leading into it is expensive; tucked in behind someone it costs far less.`;
-  return `<div class="brief">
-    ${race.goal ? `<div><span class="label">Goal</span><b>${race.goal === 1 ? 'Win it' : `Top ${race.goal}`}</b> of ${race.runners.length}</div>` : ''}
-    <div><span class="label">Conditions</span>${windTxt}</div>
-    <div><span class="label">Watch for</span>${rivals.map((r) => `<div class="rv"><b>${esc(shortName(r.ath))}</b> <span class="muted">${esc(r.team?.short || '')}</span>: ${best(r.ath.a)}, ${style[r.tactic] || 'runs their own race'}</div>`).join('')}</div>
-  </div>`;
+  return briefHtml(race, windTxt, rivals);
+}
+const rivalRow = (r) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short || '')}</td><td>${best(r.ath.a)}, ${style[r.tactic] || 'runs their own race'}</td></tr>`;
+function briefHtml(race, cond, rivals) {
+  return `${race.goal ? `<div class="st-sec brief"><h4>Your goal</h4><div class="goal"><b>${race.goal === 1 ? 'Win it' : `Top ${race.goal}`}</b><span>of ${race.runners.length} starters</span></div></div>` : ''}
+    <div class="st-sec brief"><h4>Conditions</h4><div>${cond}</div></div>
+    <div class="st-sec brief"><h4>Watch for</h4><table class="startlist"><tbody>${rivals.map(rivalRow).join('')}</tbody></table></div>`;
 }
 
 // The course rating and the day before the gun: what this course and these conditions do
@@ -672,7 +674,7 @@ function courseNote(race) {
   try {
     const cr = courseRating(race.course, race.D), parts = courseParts(cr).slice(0, 3);
     const day = dayParts(conditions(race.course, race.D, raceDay(race)), raceDay(race));
-    return `<p class="muted" style="margin:-6px 0 12px;font-size:15px">Course rating <b style="color:var(--ink)">${secText(cr.sec5k)} per 5 km</b> against a flat track${parts.length ? ` (${esc(parts.join(', '))})` : ''}.${day.length ? ` Today: ${esc(day.join(', '))}.` : ''}</p>`;
+    return `<p class="muted" style="margin:6px 0 10px;font-size:15px">Course rating <b style="color:var(--ink)">${secText(cr.sec5k)} per 5 km</b> against a flat track${parts.length ? ` (${esc(parts.join(', '))})` : ''}.${day.length ? ` Today: ${esc(day.join(', '))}.` : ''}</p>`;
   } catch (e) { console.warn('course rating', e); return ''; }
 }
 

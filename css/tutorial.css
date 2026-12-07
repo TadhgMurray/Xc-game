@@ -3,8 +3,8 @@
 
 .tut { position: fixed; inset: 0; z-index: 45; pointer-events: none; }
 .tut[hidden] { display: none; }
-.tut-ring { position: fixed; left: 0; top: 0; border-radius: 10px; pointer-events: none; box-shadow: 0 0 0 3px var(--gold), 0 0 0 200vmax rgba(4, 18, 13, .42); }
-.tut-card { position: fixed; left: 0; top: 0; pointer-events: auto; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 10px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.tut-ring { position: fixed; left: 0; top: 0; pointer-events: none; box-shadow: 0 0 0 3px var(--focus), 0 0 0 200vmax rgba(6, 7, 6, .45); }
+.tut-card { position: fixed; left: 0; top: 0; pointer-events: auto; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-top-width: 6px; padding: 12px 14px; box-shadow: 6px 6px 0 var(--ink); }
 .tut-card:focus { outline: none; }
 .tut-card:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 /* the arrow towards the target */
@@ -14,18 +14,18 @@
 .tut-card[data-place="right"]::before { left: -9px; top: calc(var(--ax, 50%) - 7px); border-top: 0; border-right: 0; }
 .tut-card[data-place="left"]::before { right: -9px; top: calc(var(--ax, 50%) - 7px); border-bottom: 0; border-left: 0; }
 .tut-card[data-place^="dock"]::before { display: none; }
-.tut-n { font: 600 12.5px/1.2 var(--text); color: var(--mute); }
+.tut-n { font: 600 13px/1.2 var(--text); color: var(--mute); }
 .tut-card h4 { font: 800 23px/1.05 var(--cond); margin: 3px 0 5px; }
 .tut-p { margin: 0 0 10px; font-size: 15px; line-height: 1.4; }
 .tut-btns { display: flex; flex-wrap: wrap; gap: 8px 12px; justify-content: space-between; align-items: center; }
 .tut-btns .btn { min-height: 44px; min-width: 96px; }
-.tut-hint { font: 700 16px/1.2 var(--cond); color: var(--turf); }
+.tut-hint { font: 700 16px/1.2 var(--text); color: var(--ink); }
 .tut-hint::before { content: "→ "; }
 
 /* the "How training works" link at the top of the week card */
-.tut-link { float: right; appearance: none; border: 0; background: none; color: var(--turf); font: 600 14px/1.2 var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 40px; padding: 4px 6px; margin: -11px -6px -13px 10px; position: relative; z-index: 1; }
+.tut-link { float: right; appearance: none; border: 0; background: none; color: var(--ink); font: 600 14px/1.2 var(--text); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; cursor: pointer; min-height: 40px; padding: 4px 6px; margin: -11px -6px -13px 10px; position: relative; z-index: 1; }
 .tut-link:hover { color: var(--ink); }
-.tut-link:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; border-radius: 4px; }
+.tut-link:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
 
 @media (prefers-reduced-motion: no-preference) {
   .tut-card { animation: tut-in .18s ease-out; }

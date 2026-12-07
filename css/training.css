@@ -1,20 +1,21 @@
 /* Training: the season plan, the week of sessions, decisions, workouts and what training did.
    Shared by the career hub and the team manager. Built on the tokens in style.css. */
 
-/* phase colours: base is the turf, build a lighter green, sharpen gold, taper the flag, champs ink */
-.ph-base { --ph: #165140; } .ph-build { --ph: #4f8a6f; } .ph-sharpen { --ph: #d9a900; } .ph-taper { --ph: var(--flag); } .ph-hold { --ph: var(--ink); }
+/* phase colours: base dark grey, build a lighter grey, sharpen gold, taper the flag, champs ink */
+.ph-base { --ph: #3a3e3a; } .ph-build { --ph: #666c66; } .ph-sharpen { --ph: #e0ad00; } .ph-taper { --ph: var(--flag); } .ph-hold { --ph: var(--ink); }
 
 /* ---------- season plan ---------- */
-.splan { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0 0 14px; background: var(--chalk); }
+.splan { border: 1px solid var(--line); padding: 10px 12px; margin: 0 0 14px; background: var(--chalk); }
 .splan-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; }
 .splan-h .label { display: inline; margin: 0 8px 0 0; }
 .splan-h b { font: 800 20px/1 var(--cond); }
 .splan-h .btn { min-height: 32px; padding: 4px 10px; font-size: 15px; }
 .splan-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; margin: 10px 0 6px; }
-.sp-w { position: relative; height: 26px; border-radius: 4px; background: var(--ph); color: #fff; font: 800 13px/26px var(--cond); text-align: center; opacity: .9; }
-.sp-w i { position: absolute; left: 0; right: 0; top: 100%; font: 600 11px/14px var(--text); font-style: normal; color: var(--mute); }
+.sp-w { position: relative; height: 26px; background: var(--ph); color: #fff; font: 800 13px/26px var(--cond); text-align: center; opacity: .9; }
+.sp-w i { position: absolute; left: 0; right: 0; top: 100%; font: 600 13px/15px var(--text); font-style: normal; color: var(--mute); }
 .sp-w.done { opacity: .35; }
-.sp-w.now { outline: 3px solid var(--gold); outline-offset: 1px; opacity: 1; }
+.sp-w.now { outline: 2px solid var(--ink); outline-offset: 1px; opacity: 1; }
+.sp-w.ph-sharpen, .ph-key.ph-sharpen { color: var(--ink); }
 .splan-what { font-size: 14px; margin: 16px 0 0; line-height: 1.35; }
 
 /* ---------- the week ---------- */
@@ -28,11 +29,12 @@
 .presets .chip { min-height: 34px; padding: 4px 12px; font-size: 14px; }
 .presets .chip.half { border-color: var(--ink); border-style: dashed; }
 .wgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.wd { appearance: none; font: inherit; color: var(--ink); text-align: center; border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 6px 2px 5px; display: grid; gap: 1px; align-content: start; min-height: 62px; }
-.wd .d { font: 600 12px/1.1 var(--text); color: var(--mute); }
-.wd b { font: 700 15px/1.1 var(--cond); overflow-wrap: anywhere; }
-.wd small { font-size: 11px; color: var(--mute); }
-.wd.key { border: 2px solid var(--turf); background: #eef5f1; }
+.wd { appearance: none; font: inherit; color: var(--ink); text-align: center; border: 1px solid var(--line); background: #fff; padding: 6px 2px 5px; display: grid; gap: 1px; align-content: start; min-height: 62px; }
+.wd .d { font: 600 13px/1.1 var(--text); color: var(--mute); }
+.wd b { font: 700 15px/1.1 var(--cond); font-variation-settings: "wdth" 62; overflow-wrap: anywhere; }
+.wd small { font-size: 13px; color: var(--mute); }
+.wd.key { border: 2px solid var(--ink); background: var(--ink); color: #fff; }
+.wd.key .d, .wd.key small { color: var(--dim); }
 .wd.race { background: var(--flag); border-color: var(--flag); color: #fff; }
 .wd.race .d, .wd.race small { color: #fff; }
 .wd.rest { background: var(--chalk); }
@@ -50,36 +52,36 @@ button.wd:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
 .tog small { font-weight: 400; font-size: 13px; flex-basis: 100%; padding-left: 26px; margin-top: -2px; }
 .swap-list { display: grid; gap: 8px; max-height: 62vh; overflow-y: auto; }
 .swap-list .plan { min-height: 0; }
-.sw-meta { font-size: 12.5px !important; color: var(--turf) !important; }
+.sw-meta { font-size: 13px !important; color: var(--good) !important; }
 
 /* ---------- decisions ---------- */
-.decide { border: 2px solid var(--gold); border-radius: 8px; padding: 10px 12px; margin: 0 0 14px; background: #fffbe6; }
+.decide { border: 0; border-top: 3px solid var(--ink); padding: 10px 12px; margin: 0 0 14px; background: var(--hi2); }
 .decide p { margin: 0 0 8px; font-size: 15px; line-height: 1.4; }
 .decide .label { margin-bottom: 4px; }
 .dopts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .dopts.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .dopts .plan { min-height: 0; padding: 8px 10px; }
 .dopts .plan b { font-size: 17px; }
-.dopts .plan small { font: 500 12px var(--text); }
+.dopts .plan small { font: 500 13px var(--text); }
 .decide.warm { border-color: var(--line); background: var(--chalk); }
 
 /* ---------- workouts ---------- */
 .wo { border-left: 4px solid var(--line); padding: 2px 0 2px 10px; margin: 0 0 12px; }
-.wo.good { border-color: var(--turf); } .wo.bad { border-color: var(--flag); }
+.wo.good { border-color: var(--good); } .wo.bad { border-color: var(--flag); }
 .wo-h { font-size: 14.5px; line-height: 1.35; }
 .wo-h b { font: 700 15px var(--cond); color: var(--mute); }
 .wo p { margin: 3px 0 0; font-size: 14px; line-height: 1.35; }
 .wo-shape { font-weight: 600; }
-.wo-shape .up { color: var(--turf); } .wo-shape .dn { color: var(--flag); }
-.splits { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 44px; margin: 6px 0 2px; padding: 0 2px; background: var(--chalk); border-radius: 4px; }
-.splits span { flex: 1; background: var(--turf); border-radius: 2px 2px 0 0; min-width: 4px; }
+.wo-shape .up { color: var(--good); } .wo-shape .dn { color: var(--flag); }
+.splits { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 44px; margin: 6px 0 2px; padding: 0 2px; background: var(--chalk); }
+.splits span { flex: 1; background: var(--turf); min-width: 4px; }
 .splits span.slow { background: var(--flag); }
 .splits span.quick { background: #4f8a6f; }
 .splits .tline { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed var(--ink); opacity: .55; }
 .shape { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
 .shape p { margin: 0; font-size: 15px; }
 .shape b { font: 800 22px/1 var(--cond); }
-.spark { width: 100%; height: 48px; display: block; margin-top: 6px; background: var(--chalk); border-radius: 4px; }
+.spark { width: 100%; height: 48px; display: block; margin-top: 6px; background: var(--chalk); }
 .spark path { fill: none; stroke: var(--turf); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 
 /* ---------- what training did ---------- */
@@ -89,24 +91,24 @@ button.wd:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
 .gains span { color: var(--mute); }
 .mibars { display: grid; gap: 3px; height: 70px; align-items: end; margin-bottom: 16px; }
 .mibars span { position: relative; height: 70px; display: flex; flex-direction: column-reverse; }
-.mibars i { display: block; background: var(--ph); border-radius: 2px 2px 0 0; }
+.mibars i { display: block; background: var(--ph); }
 .mibars i.x { background: repeating-linear-gradient(45deg, var(--ph) 0 3px, transparent 3px 6px); opacity: .6; }
-.mibars small { position: absolute; top: 100%; left: 0; right: 0; text-align: center; font-size: 10.5px; color: var(--mute); }
-.ph-key { display: inline-block; padding: 0 5px; border-radius: 3px; background: var(--ph); color: #fff; font-size: 12px; }
+.mibars small { position: absolute; top: 100%; left: 0; right: 0; text-align: center; font-size: 13px; color: var(--mute); }
+.ph-key { display: inline-block; padding: 0 5px; background: var(--ph); color: #fff; font-size: 13px; }
 
 /* ---------- manager: groups, team workouts, people ---------- */
 .grp-tabs { margin: 0 0 10px; }
 .tw { width: 100%; border-collapse: collapse; font-size: 14px; }
-.tw th { text-align: left; font: 600 12.5px var(--text); color: var(--mute); padding: 4px 6px 4px 0; border-bottom: 1px solid var(--line); }
+.tw th { text-align: left; font: 700 13px var(--text); color: var(--ink); padding: 4px 6px 4px 0; border-bottom: 1px solid var(--line); }
 .tw td { padding: 5px 6px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 .tw td.r, .tw th.r { text-align: right; }
 .tw .num { font: 700 15px var(--cond); }
-.tw tr.good td:first-child { box-shadow: inset 3px 0 0 var(--turf); padding-left: 6px; }
+.tw tr.good td:first-child { box-shadow: inset 3px 0 0 var(--good); padding-left: 6px; }
 .tw tr.bad td:first-child { box-shadow: inset 3px 0 0 var(--flag); padding-left: 6px; }
-.buy { display: inline-block; width: 46px; height: 7px; border-radius: 4px; background: var(--chalk); overflow: hidden; vertical-align: middle; }
+.buy { display: inline-block; width: 46px; height: 7px; background: var(--chalk); overflow: hidden; vertical-align: middle; }
 .buy i { display: block; height: 100%; background: var(--turf); }
 .buy.lo i { background: var(--flag); } .buy.mid i { background: var(--gold); }
-.pers { font-size: 12.5px; color: var(--mute); }
+.pers { font-size: 13px; color: var(--mute); }
 .sore-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
 
 @media (max-width: 760px) {
@@ -115,9 +117,13 @@ button.wd:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
   .presets .chip { flex: none; }
   .wd { min-height: 58px; padding: 5px 1px 4px; }
   .wd b { font-size: 13px; }
-  .wd small { font-size: 10px; }
-  .sp-w i { font-size: 10px; }
+  .wd small { font-size: 13px; }
+  .sp-w i { font-size: 13px; }
 }
 @media (max-width: 420px) {
   .dopts { grid-template-columns: minmax(0, 1fr); }
+}
+/* Phones, either way up: thumb-sized plan buttons and session chips */
+@media (max-width: 760px), (max-height: 520px) {
+  .splan-h .btn, .chip.auto, .presets .chip { min-height: 40px; }
 }

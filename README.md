@@ -2,7 +2,7 @@
 
 A cross country running game in the browser: race the sport's most famous courses as a runner, play a career from freshman year to the world championships, or run a programme as its coach, or coach a few athletes of your own.
 
-No build step and no dependencies. It is plain ES modules, a canvas and two web fonts.
+No build step and no dependencies. It is plain ES modules, a canvas and a few web fonts.
 
 ```bash
 npm start
@@ -257,6 +257,8 @@ The stands are drawn as seating: rows of seats in each venue's colours (a look f
 **Two graphics styles.** *Cartoon* is flat colour and clean shapes. *Realistic* lights everything from the sun's side: trees built from leaf clusters, textured grass, mud and dirt, shaded clouds, haze over distant scenery and a filmic colour grade. It is drawn, not photographic. Switch on the start screen, in the pause menu or with G.
 
 On phones the console stays one height so the picture doesn't jump, the side view zooms in when the phone is upright, and a phone held sideways gets a slim console.
+
+**The screens around the race.** Menus and sheets are set like a printed meet programme and results sheet: black ink on white, ruled sections instead of boxes, exact columns and bold place numbers, and your own line marked as if with a highlighter. Everything live in the race is set like the infield timing board: flat black with white type, and the clock, place and gaps in a bitmap face (Jersey 15) that sits with the race picture. Words are in Archivo. Red is kept for you and for the button that goes on. During a race the console shows the one message that matters most right now (a warning, the kick call, the hill or barrier you're on) in large type and the rest on one quieter line. Before the gun a start sheet gives the goal, the conditions, who to watch and the ground on one side and the controls and settings on the other, with *To the line* always in reach at the bottom.
 
 The simulation advances in equal sub-steps every frame, at any speed, so the motion stays smooth at 32×.
 
