@@ -177,3 +177,5 @@ await import('./claudeDb.test.js');
 // bug fixes: controls that do what the console says, online guests' first press, rival hosts,
 // simming the rest of a race, careers and saves
 await import('./fixes.test.js');
+// split screen for players on one screen: layout, defaults, and views that share their work
+await import('./split.test.js');

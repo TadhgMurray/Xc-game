@@ -34,6 +34,12 @@ const AUTUMN = ['#c8641e', '#d98b2b', '#b8452a', '#e2b13c', '#8a8f3a', '#a8662a'
 const COATS = ['#1f3a5f', '#8b1e2d', '#2f5d3a', '#d4a017', '#3a3a3a', '#6b4c9a', '#c4512d', '#e8e4da', '#1b6b73', '#a33b5c', '#556b2f', '#203040'];
 
 export class Scene {
+  // opts (split screen, js/ui/splitScreen.js): res, a share of the device's resolution to draw
+  // at (not the pixel style); artW(), the width whose art pixels the pixel style uses, so a view
+  // of a split screen has pixels as big as the whole screen's; near, how much closer the side
+  // view is; reach, how far ahead the behind view draws (chase.js); shared, an object { tick }
+  // that the views of one race share, so what moves runners on screen moves them once a frame,
+  // and the pictures of people are baked once for all of them
   constructor(canvas, opts = {}) {
     this.cv = canvas;
     this.ctx = canvas.getContext('2d');
@@ -93,7 +99,7 @@ export class Scene {
   }
 
   resize(force) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2) * (this.pixel ? 1 : this.opts.res || 1);
     const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 450;
     if (!force && W === this.W && H === this.H && dpr === this.devDpr) return;
     this.W = W; this.H = H; this.dpr = this.devDpr = dpr;
@@ -102,7 +108,7 @@ export class Scene {
     // cached is built at the art resolution too) and puts it on screen at the end of a frame
     this.out = this.cv.getContext('2d');
     if (this.pixel) {
-      const A = (this.artPx = artScale(W, dpr));
+      const A = (this.artPx = artScale(this.opts.artW?.() || W, dpr));
       this.dpr = dpr / A;
       this.art ||= document.createElement('canvas');
       this.art.width = Math.ceil(this.cv.width / A); this.art.height = Math.ceil(this.cv.height / A);
@@ -113,7 +119,8 @@ export class Scene {
     } else { this.ctx = this.out; this.art = null; this.pp = null; }
     // a phone held upright shows less of the course, closer: 42 m across was ants on a 390 px screen
     // (and closer still in the pixel style, where a runner needs some 40 pixels to have a face)
-    this.basePpm = this.course?.track ? clamp(Math.min(W / (W < H ? 15 : 26), H / 13), 12, 52) : clamp(Math.min(W / (W < H ? (this.pixel ? 16 : 19) : 33), H / 17), 10, 42);
+    this.basePpm = this.course?.track ? clamp(Math.min(W / (W < H ? 15 : 26), H / 13), 12, 52) : clamp(Math.min(W / (W < H ? (this.pixel ? 16 : 19) : 33), H / 17), 10, 42)
+    this.basePpm *= this.opts.near || 1; // a small view of a split screen: a little closer, so less to draw and bigger runners
     if (this.course) this.buildLayers();
   }
 
@@ -145,7 +152,10 @@ export class Scene {
     if (theme.trees === 'palm') kinds.add('eucalyptus');
     this.treeKinds = [...kinds];
     this.tex = null;
-    this.quant = this.pixel ? new Quantizer(scenePalette(theme, this.course)) : null;
+    // (the views of a split screen share one: the colours kept for people baked in one view are
+    // kept in all of them, as they share those people: pixelPeople.js)
+    const sh = this.opts.shared, newQ = () => new Quantizer(scenePalette(theme, this.course));
+    this.quant = !this.pixel ? null : sh ? (sh.quant?.course === this.course ? sh.quant.q : (sh.quant = { course: this.course, q: newQ() }).q) : newQ();
     this.treeMaps = null; this.treePx = 0; this.gk = null;
     if (this.gfx === 'real') {
       const pat = (kind, base, sd) => { const p = this.ctx.createPattern(groundTile(kind, base, sd), 'repeat'); return p; };
@@ -719,8 +729,9 @@ export class Scene {
     // a displayed lane that eases toward the simulated one (both cameras use it), so
     // jostling in the pack reads as drifting rather than shaking. It never snaps
     // mid-race: a big gap closes quickly but visibly.
-    const ease = Math.min(1, dt * 7);
-    for (const r of this.race.runners) {
+    const ease = Math.min(1, dt * 7), sh = this.opts.shared;
+    if (sh) { if (sh.laneT === sh.tick) sh.skipLanes = true; else { sh.laneT = sh.tick; sh.skipLanes = false; } }
+    if (!sh?.skipLanes) for (const r of this.race.runners) {
       if (r.vl == null || this.race.t < 0.05) { r.vl = r.l; continue; }
       const d = r.l - r.vl;
       r.vl += Math.abs(d) > 1.5 ? Math.sign(d) * Math.max(Math.abs(d) * ease, Math.min(Math.abs(d), 9 * dt)) : d * ease;
@@ -1542,7 +1553,7 @@ export class Scene {
       const walk = r.done && r.v < 2.6;
       const gr = tr.grade[tr.idx(clamp(r.s, 0, tr.D))];
       const cad = walk ? 0.9 : 0.55 + r.v * 0.18 + clamp(gr, 0, 0.2) * 1.6;
-      if (r.v > 0.05 || !race.t) r.phase += dt * cad * TAU * rate * (r.v > 0.05 ? 1 : 0);
+      if (r.v > 0.05 || !race.t) this.stride(r, dt * cad * TAU * rate * (r.v > 0.05 ? 1 : 0));
       const g = tr.grade[tr.idx(clamp(r.s, 0, tr.D))];
       const lean = walk ? 0.03 : 0.12 + clamp(g * 2.6, -0.12, 0.34) + (intensity > 1.2 ? 0.05 : 0) - (r.bonk ? 0.05 : 0);
       let hop = 0;
@@ -1580,6 +1591,13 @@ export class Scene {
       }
     }
     while (bi < bales.length) bale(bales[bi++]);
+  }
+
+  // a runner's stride moves on by d, once a frame however many views draw them (opts.shared)
+  stride(r, d) {
+    const sh = this.opts.shared;
+    if (sh) { if (r._stT === sh.tick) return; r._stT = sh.tick; }
+    r.phase += d;
   }
 
   emit(kind, r, n) {
@@ -1871,10 +1889,11 @@ export class Scene {
       if (many && up > 1) continue;
       placed.push([x, y, tw]);
       // stacked labels glide to their slot instead of hopping between slots
-      const off = y - r._sy;
-      r._lo = r._lo == null || r._lseen !== this.frameNo - 1 ? off : r._lo + (off - r._lo) * ease;
-      r._lseen = this.frameNo;
-      y = r._sy + r._lo;
+      // (kept per view: with a split screen another view has its own tags for the same runner)
+      const off = y - r._sy, lo = (this.tagLo ||= new WeakMap()), o = lo.get(r);
+      const v = !o || o.seen !== this.frameNo - 1 ? off : o.v + (off - o.v) * ease;
+      lo.set(r, { v, seen: this.frameNo });
+      y = r._sy + v;
       // r.tag: each player's own colour when several people race (multiplayer)
       const bg = kind === 'player' ? r.tag || '#e2231a' : kind === 'team' ? (r.team?.colors[0] || '#222') : 'rgba(255,255,255,0.92)';
       const fg = kind === 'lead' ? '#111' : kind === 'team' || r.tag ? (luminance(bg) > 0.6 ? '#111' : '#fff') : '#fff';
