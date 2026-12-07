@@ -97,7 +97,7 @@ export function computePose(phase, o) {
   const armAmp = (0.55 + sprint * 0.7) * o.arm * (o.bonk ? 1.35 : 1) * (o.walk ? 0.4 : 1);
   const arms = [phase + Math.PI, phase].map((p) => {
     const sa = -armAmp * Math.sin(p) * 0.9 + 0.12 + lean * 0.5;
-    const ef = 1.45 + 0.3 * Math.sin(p) + (o.bonk ? 0.25 : 0);
+    const ef = 1.45 + 0.3 * Math.sin(p) + (o.bonk ? 0.25 : 0) + (o.elbow || 0);
     const ex = Math.sin(sa) * upper, ey = -Math.cos(sa) * upper;
     const fa = sa + ef;
     return { ex, ey, hx: ex + Math.sin(fa) * fore, hy: ey - Math.cos(fa) * fore };
@@ -108,8 +108,11 @@ export function computePose(phase, o) {
 
 // ctx is pre-transformed so that 1 unit = 1 metre, origin at ground below hip, y up.
 export function drawRunnerFigure(ctx, pose, look, kit, opts = {}) {
-  const { legs, arms, hipY, sx, sy, k } = pose;
+  const { legs, arms, hipY, sx, sy, k: k0 } = pose;
   const skin = look.skin, skinFar = shade(skin, -0.28);
+  // opts.px (the pixel style): metres per pixel; small figures get thicker limbs so a limb is
+  // never a hairline, and features are kept at least a pixel
+  const u = opts.px || 0, T = u ? clamp(1.5 - 0.01 / u, 1, 1.3) : 1, k = k0 * T;
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const shoulder = { x: sx, y: hipY + sy };
   const seg = (x0, y0, x1, y1, w, c) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
@@ -130,6 +133,11 @@ export function drawRunnerFigure(ctx, pose, look, kit, opts = {}) {
     // shorts leg: wide at the seat, a square hem across the thigh
     const hx = L.kx * 0.4, hy = hipY + L.ky * 0.4;
     quad(ctx, -L.kx * 0.05, hipY + 0.02 - L.ky * 0.05, hx, hy, 0.215 * k, 0.165 * k, shortsC);
+    if (u && !far) {
+      // the pixel style: a trim in the second kit colour round the hem
+      const dx = hx + L.kx * 0.05, dy = hy - hipY - 0.02 + L.ky * 0.05, dl = Math.hypot(dx, dy) || 1, t = Math.max(0.022, u * 0.9);
+      quad(ctx, hx - (dx / dl) * t, hy - (dy / dl) * t, hx, hy, 0.17 * k, 0.17 * k, kit.secondary);
+    }
   };
   const arm = (A, far) => {
     const sk = far ? skinFar : skin;
@@ -213,8 +221,9 @@ function drawHead(ctx, x, y, r, look, kit, opts) {
   ctx.beginPath(); ctx.moveTo(x + r * 0.9, y + r * 0.1); ctx.lineTo(x + r * 1.18, y - r * 0.15); ctx.lineTo(x + r * 0.9, y - r * 0.25); ctx.fill();
   ctx.fillStyle = shade(look.skin, -0.18); ctx.beginPath(); ctx.arc(x - r * 0.1, y - r * 0.05, r * 0.2, 0, TAU); ctx.fill();
   ctx.fillStyle = look.hair;
+  const hl = opts.px ? 0.13 * Math.PI : 0; // the pixel style: the hairline a little higher, clear of the eye
   switch (look.hairStyle) {
-    case 'buzz': ctx.beginPath(); ctx.arc(x - r * 0.05, y + r * 0.05, r * 1.02, Math.PI * 0.12, Math.PI * 1.02); ctx.fill(); break;
+    case 'buzz': ctx.beginPath(); ctx.arc(x - r * 0.05, y + r * 0.05, r * 1.02, Math.PI * 0.12 + hl, Math.PI * 1.02); ctx.fill(); break;
     case 'curly':
       for (let i = 0; i < 6; i++) { const a = Math.PI * (0.1 + i * 0.18); ctx.beginPath(); ctx.arc(x + Math.cos(a) * r * 0.85, y + Math.sin(a) * r * 0.85, r * 0.42, 0, TAU); ctx.fill(); }
       break;
@@ -224,13 +233,18 @@ function drawHead(ctx, x, y, r, look, kit, opts) {
       ctx.fillRect(x + r * 0.4, y + r * 0.08, r * 1.1, r * 0.28);
       break;
     case 'bun':
-      ctx.beginPath(); ctx.arc(x - r * 0.05, y + r * 0.1, r * 1.04, Math.PI * 0.08, Math.PI * 1.05); ctx.fill();
+      ctx.beginPath(); ctx.arc(x - r * 0.05, y + r * 0.1, r * 1.04, Math.PI * 0.08 + hl, Math.PI * 1.05); ctx.fill();
       ctx.beginPath(); ctx.arc(x - r * 0.75, y + r * 0.85, r * 0.45, 0, TAU); ctx.fill();
       break;
     default:
-      ctx.beginPath(); ctx.arc(x - r * 0.08, y + r * 0.12, r * 1.04, Math.PI * 0.05, Math.PI * 1.08); ctx.fill();
+      ctx.beginPath(); ctx.arc(x - r * 0.08, y + r * 0.12, r * 1.04, Math.PI * 0.05 + hl, Math.PI * 1.08); ctx.fill();
   }
   if (opts.headband) { ctx.strokeStyle = kit.secondary; ctx.lineWidth = r * 0.3; ctx.beginPath(); ctx.arc(x, y, r * 0.98, Math.PI * 0.2, Math.PI * 0.9); ctx.stroke(); }
+  if (opts.px) {
+    // the pixel style: an eye, at least a pixel, and the brow above it
+    const e = Math.max(r * 0.13, opts.px * 0.55);
+    ctx.fillStyle = shade(look.skin, -0.7); ctx.fillRect(x + r * 0.52 - e, y + r * 0.02 - e, e * 2, e * 2);
+  }
 }
 
 export function drawSpectator(ctx, x, y, s, sp, t) {
@@ -285,6 +299,9 @@ export function drawSpectatorFront(ctx, x, y, s, sp, t, o = {}) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const coat = sp.coat, coatD = shade(coat, -0.22), coatL = shade(coat, 0.12);
+  // body type: the body is drawn wider or narrower, the head as it is
+  const build = sp.build || 1;
+  ctx.save(); ctx.scale(build, 1);
   const sh = -h * 0.8, hip = -h * 0.47;
   const mode = sp.umbrella ? 'brolly' : sp.cheer > 0.62 ? 'cheer' : sp.cheer > 0.4 ? 'clap' : 'idle';
   const style = sp.hat ? 'beanie' : (() => { const v = R(2); return v < 0.36 ? 'short' : v < 0.56 ? 'long' : v < 0.64 ? 'bald' : v < 0.8 ? 'cap' : v < 0.9 && cold ? 'beanie' : 'short'; })();
@@ -338,6 +355,15 @@ export function drawSpectatorFront(ctx, x, y, s, sp, t, o = {}) {
     const pockets = R(7) < 0.5;
     arm(-1, -0.245, sh + 0.26, pockets ? -0.17 : -0.22, pockets ? hip + 0.02 : hip - 0.02);
     arm(1, 0.245, sh + 0.26, pockets ? 0.17 : 0.22, pockets ? hip + 0.02 : hip - 0.02);
+  }
+  ctx.restore();
+  // a small flag in club colours, waved in a raised hand
+  if (sp.flag && mode === 'cheer') {
+    const fx = 0.3 * build + Math.sin(ph) * 0.06, fy = sh - 0.42, c2 = sp.flag[1] || '#ffffff';
+    ctx.strokeStyle = '#d8d6d0'; ctx.lineWidth = 0.025; ctx.beginPath(); ctx.moveTo(fx, fy + 0.06); ctx.lineTo(fx, fy - 0.5); ctx.stroke();
+    const wv = Math.sin(ph * 1.7) * 0.04;
+    ctx.fillStyle = sp.flag[0]; ctx.beginPath(); ctx.moveTo(fx, fy - 0.5); ctx.lineTo(fx + 0.42, fy - 0.48 + wv); ctx.lineTo(fx + 0.42, fy - 0.22 + wv); ctx.lineTo(fx, fy - 0.24); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = c2; ctx.beginPath(); ctx.moveTo(fx, fy - 0.4); ctx.lineTo(fx + 0.42, fy - 0.38 + wv); ctx.lineTo(fx + 0.42, fy - 0.32 + wv); ctx.lineTo(fx, fy - 0.34); ctx.closePath(); ctx.fill();
   }
   // head: ears, face, hair or hat
   const sk = sp.skin;
@@ -424,6 +450,11 @@ export function drawRunnerBack(ctx, x, y, s, phase, look, kit, o = {}) {
   ctx.save();
   ctx.translate(x, y); ctx.scale(px, px);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // o.turn (-1 to 1): a three-quarter view, the runner heading off to the right of the
+  // camera (positive) or the left. The body narrows, the far arm tucks in behind it, the near
+  // flank of the singlet shows and the head shows a cheek on the side they face.
+  const tn = o.turn || 0, at = Math.abs(tn), tsd = Math.sign(tn);
+  ctx.save(); ctx.scale(1 - 0.14 * at, 1);
   const sn = Math.sin(phase), cs = Math.cos(phase);
   const bob = -Math.abs(cs) * 0.035 + (o.bonk ? 0.02 : 0);
   const sway = sn * 0.022;
@@ -495,8 +526,9 @@ export function drawRunnerBack(ctx, x, y, s, phase, look, kit, o = {}) {
   const X = (v) => v + sway;
   const skinD = shade(look.skin, -0.1);
   const arm = (side, back) => {
-    const ex = side * (0.222 + back * 0.025) + sway, ey = sh + 0.3 - back * 0.11;
-    const hx = side * (0.135 - back * 0.025) + sway, hy = ey + 0.135 - back * 0.06;
+    const tuck = side === tsd ? 1 - 0.4 * at : 1 + 0.06 * at; // the far arm tucks in behind the body
+    const ex = side * (0.222 + back * 0.025) * tuck + sway, ey = sh + 0.3 - back * 0.11;
+    const hx = side * (0.135 - back * 0.025) * tuck + sway, hy = ey + 0.135 - back * 0.06;
     limb(ctx, side * 0.185 + sway, sh + 0.07, ex, ey, 0.1, 0.07, look.skin, 0.006);
     limb(ctx, ex, ey, hx, hy, 0.07, 0.054, skinD);
     ctx.fillStyle = o.gloves ? '#222' : skinD; ctx.beginPath(); ctx.arc(hx, hy, 0.043, 0, Math.PI * 2); ctx.fill();
@@ -514,7 +546,7 @@ export function drawRunnerBack(ctx, x, y, s, phase, look, kit, o = {}) {
   ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fillRect(X(-0.15), hipY - 0.02, 0.06, 0.16);
   if (up.L >= 0.3) lower(up); // the kicked-up heel is nearer the camera than the shorts
   // neck: short and solid, in the shadow of the head
-  const hx = sway * 0.6, hy = sh - 0.195, rx = 0.1 * (o.head || 1), ry = 0.117 * (o.head || 1);
+  const hx = sway * 0.6 - tn * 0.012, hy = sh - 0.195, rx = 0.1 * (o.head || 1), ry = 0.117 * (o.head || 1);
   limb(ctx, hx, sh + 0.02, hx, hy + 0.06, 0.122, 0.108, shade(look.skin, -0.1));
   // shoulders and upper back: skin, under the singlet's straps
   ctx.fillStyle = look.skin;
@@ -562,8 +594,10 @@ export function drawRunnerBack(ctx, x, y, s, phase, look, kit, o = {}) {
     ctx.moveTo(X(0.13), sh + 0.21); ctx.quadraticCurveTo(X(0.07), sh + 0.25, X(0.035), sh + 0.17); ctx.stroke();
   }
   ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.fillRect(X(-0.3), hipY - 0.04, 0.6, 0.02);
+  if (at) { ctx.fillStyle = shade(kit.primary, -0.3); ctx.fillRect(X(-tsd * 0.2) - (tsd > 0 ? 0 : 0.07 * at), top, 0.07 * at, h); } // the near flank
   ctx.restore();
   if (o.bib) { ctx.fillStyle = '#f7f7f4'; ctx.fillRect(X(-0.09), sh + 0.13, 0.18, 0.12); ctx.fillStyle = '#222'; ctx.fillRect(X(-0.06), sh + 0.165, 0.12, 0.05); }
+  ctx.restore(); // the head is not squeezed, but turns
   // head from behind: an egg, mostly hair, ears at the sides
   const hair = look.hair, st = look.hairStyle;
   const swing = Math.sin(phase * 2) * 0.03;
@@ -593,6 +627,14 @@ export function drawRunnerBack(ctx, x, y, s, phase, look, kit, o = {}) {
     ctx.beginPath(); ctx.ellipse(hx, hy - ry * 0.12, rx * 1.06, ry * 0.95, 0, Math.PI * 0.98, Math.PI * 2.02); ctx.fill();
     ctx.strokeStyle = shade(hair, -0.3); ctx.lineWidth = 0.008;
     ctx.beginPath(); ctx.moveTo(hx - rx * 0.4, hy - ry * 0.9); ctx.quadraticCurveTo(hx - rx * 0.55, hy, hx - rx * 0.35, hy + ry * 0.45); ctx.moveTo(hx + rx * 0.3, hy - ry * 0.9); ctx.quadraticCurveTo(hx + rx * 0.5, hy, hx + rx * 0.4, hy + ry * 0.4); ctx.stroke();
+  }
+  if (o.headband && st !== 'cap') { ctx.strokeStyle = kit.secondary; ctx.lineWidth = ry * 0.24; ctx.beginPath(); ctx.ellipse(hx, hy - ry * 0.22, rx * 1.02, ry * 0.32, 0, 0, Math.PI); ctx.stroke(); }
+  if (at) {
+    // turned: a cheek, and the tip of the nose when turned well round
+    ctx.fillStyle = look.skin;
+    ctx.beginPath(); ctx.ellipse(hx + tsd * rx * 0.9, hy + ry * 0.28, rx * 0.24 * at, ry * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+    if (at > 0.7) { ctx.beginPath(); ctx.ellipse(hx + tsd * rx * 1.12, hy + ry * 0.22, rx * 0.13, ry * 0.12, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = hair;
   }
   if (st === 'pony') { ctx.beginPath(); ctx.ellipse(hx + swing, hy + ry * 1.25, rx * 0.32, ry * 0.8, swing * 3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = kit.secondary; ctx.fillRect(hx - rx * 0.2 + swing * 0.3, hy + ry * 0.4, rx * 0.4, ry * 0.15); }
   if (st === 'braid') for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.ellipse(hx + swing * (i / 4), hy + ry * (0.8 + i * 0.37), rx * 0.22, ry * 0.23, 0, 0, Math.PI * 2); ctx.fill(); }

@@ -873,11 +873,8 @@ export function sideCrowd(sc, s0, s1, items) {
 const FAN_PROTOS = 48, FAN_KIDS = 6, FAN_FRAMES = 6;
 // a fan, drawn once at about the size they'll be shown and kept: the crowd at a finish is a
 // couple of hundred people, too many to draw limb by limb every frame
-function fanSprite(sc, S, pi, mode, f, umb) {
-  if (!S.fanCache || Math.abs(sc.ppm - S.fanPpm) > S.fanPpm * 0.18) { S.fanCache = new Map(); S.fanPpm = sc.ppm * 0.93; }
-  const key = pi * 1000 + (mode === 'cheer' ? 100 : mode === 'clap' ? 200 : mode === 'brolly' ? 300 : 0) + f * 10 + (umb + 1);
-  let c = S.fanCache.get(key);
-  if (c) return c;
+// the fan drawn for a crowd slot: one of the prototypes, in a pose and a frame of it
+function fanPose(sc, S, pi, mode, f, umb) {
   if (!S.protos) {
     S.protos = [];
     for (let i = 0; i < FAN_PROTOS; i++) {
@@ -886,10 +883,18 @@ function fanSprite(sc, S, pi, mode, f, umb) {
       S.protos.push(sp);
     }
   }
-  const s = S.fanPpm, proto = S.protos[pi];
-  const sp = { ...proto, cheer: mode === 'cheer' ? 0.8 : mode === 'clap' ? 0.5 : 0.1, umbrella: mode === 'brolly' ? UMBRELLAS[umb] : null };
-  const w = 1.5 * s, h = (proto.h + 0.75) * s;
+  const proto = S.protos[pi];
+  const sp = { ...proto, flag: null, cheer: mode === 'cheer' ? 0.8 : mode === 'clap' ? 0.5 : 0.1, umbrella: mode === 'brolly' ? UMBRELLAS[umb] : null }; // flags are waved separately
   const t = ((TAU * f) / FAN_FRAMES - (sp.seed || 0)) / 7; // the pose at this frame of the arm swing
+  return { sp, t, key: pi * 1000 + (mode === 'cheer' ? 100 : mode === 'clap' ? 200 : mode === 'brolly' ? 300 : 0) + f * 10 + (umb + 1) };
+}
+function fanSprite(sc, S, pi, mode, f, umb) {
+  if (!S.fanCache || Math.abs(sc.ppm - S.fanPpm) > S.fanPpm * 0.18) { S.fanCache = new Map(); S.fanPpm = sc.ppm * 0.93; }
+  const { sp, t, key } = fanPose(sc, S, pi, mode, f, umb);
+  let c = S.fanCache.get(key);
+  if (c) return c;
+  const s = S.fanPpm;
+  const w = 1.5 * s, h = (sp.h + 0.75) * s;
   const draw = (x) => { if (sp.h * s >= 20) drawSpectatorFront(x, w / 2, h - 1, s, sp, t, { cold: sc.cold }); else drawSpectator(x, w / 2, h - 1, s, sp, t); };
   let cv;
   if (sc.pixel) cv = sc.pp.bakeCss(w, h, draw); // the pixel style: a pixel sprite (pixelPeople.js)
@@ -903,10 +908,17 @@ function drawFan(sc, ctx, x, y, dsc, it) {
   const S = sc.side, s = sc.ppm * dsc;
   const anim = it.mode === 'cheer' || it.mode === 'clap';
   const f = anim ? Math.floor((((sc.time * 7 + it.ph) % TAU) / TAU) * FAN_FRAMES) % FAN_FRAMES : 0;
-  const c = fanSprite(sc, S, it.pi, it.mode, f, it.umb), k = s / S.fanPpm;
-  ctx.drawImage(c.cv, x - (c.w / 2) * k, y - (c.h - 1) * k, c.w * k, c.h * k);
+  // the pixel style: a fine pixel sprite at the size they're seen at (pixelPeople.js), else
+  // one drawn once and scaled
+  let h0;
+  if (sc.pixel) { const P = fanPose(sc, S, it.pi, it.mode, f, it.umb); if (sc.pp.crowd(ctx, x, y, s, P.sp, P.t, P.key)) h0 = P.sp.h; }
+  if (h0 == null) {
+    const c = fanSprite(sc, S, it.pi, it.mode, f, it.umb), k = s / S.fanPpm;
+    ctx.drawImage(c.cv, x - (c.w / 2) * k, y - (c.h - 1) * k, c.w * k, c.h * k);
+    h0 = c.h0;
+  }
   if (it.flag) {
-    const sp = { h: c.h0 };
+    const sp = { h: h0 };
     const hx = x + 0.3 * s, hy = y - (sp.h * 0.8 + 0.36) * s, top = hy - 1.05 * s, wave = Math.sin(sc.time * 4 + it.s) * 0.08 * s;
     ctx.strokeStyle = '#d8d6d0'; ctx.lineWidth = Math.max(1, 0.03 * s); ctx.beginPath(); ctx.moveTo(hx, hy + 0.1 * s); ctx.lineTo(hx, top); ctx.stroke();
     const fw = 0.75 * s, fh = 0.48 * s;

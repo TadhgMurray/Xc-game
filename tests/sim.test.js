@@ -152,6 +152,8 @@ await import('./bank.test.js');
 await import('./pixel.test.js');
 // what made the picture flash: a steady palette, the sun fading with the weather, near ground marks
 await import('./flash.test.js');
+// pixel people on their finer grid, faded runners, sprite shading
+await import('./pixelPeople.test.js');
 // the screens' markup helpers: fact rows and the race console's status lines
 await import('./ui.test.js');
 // runner names: the pools, no repeats in a field, no famous runners, old saves keep their names
