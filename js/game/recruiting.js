@@ -139,7 +139,7 @@ function pitch(c, entry) {
   if (tr && tr.pts >= Math.max(1, timeBonus(c))) return `Saw your ${fmtTime(tr.time, 2)} ${eventName(tr.ev)}.`;
   const b = best5k(c);
   if (b) return `Saw your ${fmtTime(b.raw, 0)} at ${courseById(b.course).name}.`;
-  return 'Interested.';
+  return 'We\'re interested.';
 }
 
 function coachSays(c, p) { return `Coach ${coachOf(c, p).split(' ').slice(1).join(' ')}`; }
@@ -170,7 +170,7 @@ export function recruitWeek(c, entry = null) {
   if (fresh.length > 3) {
     const rest = fresh.slice(3).map((p) => p.name);
     msg(c, { kind: 'letter', title: `${rest.length} more programmes wrote`, text: `Letters from ${rest.join(', ')}.` });
-    news.push(`${rest.length} more letters.`);
+    news.push(`Letters from ${rest.length} more programmes.`);
   }
   // a phone call before a big meet: someone is coming to watch
   const e = c.sched[c.wi + 1];

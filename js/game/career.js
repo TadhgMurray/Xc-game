@@ -264,13 +264,13 @@ export const pollRank = (c, id = c.prog) => collegePoll(c).find((r) => r.id === 
 
 // --- the week ----------------------------------------------------------------
 const EVENTS = [
-  { p: 0.05, t: 'Great session Tuesday.', f: (a) => { a.morale = clamp(a.morale + 0.1, 0, 1); }, k: 'good' },
-  { p: 0.04, t: 'A cold. Flat all week.', f: (a) => { a.fatigue += 0.25; a.fitness -= 0.03; }, k: 'bad' },
-  { p: 0.035, t: 'Exams week. Less sleep, more stress.', f: (a) => { a.fatigue += 0.12; a.morale -= 0.05; }, k: 'bad', tiers: ['hs', 'college'] },
-  { p: 0.04, t: 'Team pasta dinner.', f: (a) => { a.morale = clamp(a.morale + 0.08, 0, 1); }, k: 'good', tiers: ['hs', 'college'] },
-  { p: 0.03, t: 'New spikes.', f: (a) => { a.morale = clamp(a.morale + 0.05, 0, 1); }, k: 'good' },
+  { p: 0.05, t: 'Tuesday\'s session went really well.', f: (a) => { a.morale = clamp(a.morale + 0.1, 0, 1); }, k: 'good' },
+  { p: 0.04, t: 'You had a cold and felt flat all week.', f: (a) => { a.fatigue += 0.25; a.fitness -= 0.03; }, k: 'bad' },
+  { p: 0.035, t: 'Exams this week, and not much sleep.', f: (a) => { a.fatigue += 0.12; a.morale -= 0.05; }, k: 'bad', tiers: ['hs', 'college'] },
+  { p: 0.04, t: 'Pasta dinner at a teammate\'s house on Friday.', f: (a) => { a.morale = clamp(a.morale + 0.08, 0, 1); }, k: 'good', tiers: ['hs', 'college'] },
+  { p: 0.03, t: 'Your new spikes came.', f: (a) => { a.morale = clamp(a.morale + 0.05, 0, 1); }, k: 'good' },
   { p: 0.03, t: 'The long run turned into a race. You hung on.', f: (a) => { a.a.end += 0.3; a.fatigue += 0.08; }, k: 'good' },
-  { p: 0.025, t: 'A week at altitude.', f: (a) => { a.a.end += 0.5; a.fatigue += 0.1; }, k: 'good', tiers: ['pro'] },
+  { p: 0.025, t: 'You spent the week training at altitude.', f: (a) => { a.a.end += 0.5; a.fatigue += 0.1; }, k: 'good', tiers: ['pro'] },
   { p: 0.03, t: 'The local paper ran a profile on you.', f: (a) => { a.morale = clamp(a.morale + 0.06, 0, 1); }, k: 'good', need: (a) => ovr(a.a) > 66 },
 ];
 
@@ -346,11 +346,11 @@ export function nextWeek(c) {
 // How a college coach's philosophy shows on the body: where the load lands (`siteMul`) and extra
 // recovery each week (`rec`). Their overall injury risk, and the facilities, scale it all.
 export const PHIL_NIGGLE = {
-  mileage: { siteMul: { shin: 1.2, foot: 1.2, hip: 1.1 }, rec: 0, line: 'Hard on shins and feet.' },
-  speed: { siteMul: { hamstring: 1.25, achilles: 1.15 }, rec: 0.05, line: 'Hard on hamstrings.' },
-  strength: { siteMul: { achilles: 1.2, knee: 1.15 }, rec: 0, line: 'Hill circuits load Achilles and knees.' },
+  mileage: { siteMul: { shin: 1.2, foot: 1.2, hip: 1.1 }, rec: 0, line: 'All the miles are hard on shins and feet.' },
+  speed: { siteMul: { hamstring: 1.25, achilles: 1.15 }, rec: 0.05, line: 'The fast work is hard on hamstrings.' },
+  strength: { siteMul: { achilles: 1.2, knee: 1.15 }, rec: 0, line: 'The hill circuits are hard on Achilles and knees.' },
   balanced: { siteMul: {}, rec: 0.05, line: '' },
-  development: { siteMul: {}, rec: 0.2, line: 'Niggles settle faster.' },
+  development: { siteMul: {}, rec: 0.2, line: 'Niggles settle faster here.' },
 };
 export function bodyMods(c) {
   const p = program(c);
@@ -422,7 +422,7 @@ function bodyWeek(c, inputs, rng, report) {
     const type = B.injuryType(a, s, rng);
     const inj = injure(c, type, rng, { site: s, sev: clamp((b.load[s] - 3) / 2.5, 0, 1) + (re ? 0.2 : 0), cause: re ? 'early' : B.topCauses(a, s, 1)[0] || null, re });
     report.injured = inj.total; report.injury = inj;
-    report.body.push({ t: `Injured: ${injuryLine(c, inj)}. Out about ${inj.total} week${inj.total > 1 ? 's' : ''}. Pick a rehab plan.`, k: 'bad' });
+    report.body.push({ t: `You have ${injuryLine(c, inj)}, and you're out for about ${inj.total} week${inj.total > 1 ? 's' : ''}. Pick a rehab plan.`, k: 'bad' });
     return;
   }
   settle(c, report);
@@ -448,7 +448,8 @@ function rehab(c, report) {
 
 function injuryLine(c, inj) {
   const where = inj.site ? B.siteName(c.ath, inj.site) : '';
-  return `${B.injuryName(inj.type)}${where ? ` (${where})` : ''}${inj.re ? ', again' : ''}${inj.cause ? `, from ${B.CAUSES[inj.cause] || inj.cause}` : ''}`;
+  const nm = B.injuryName(inj.type), art = /^(ankle|injury)/.test(nm) ? 'an ' : /strain|fracture|sprain/.test(nm) ? 'a ' : '';
+  return `${art}${nm}${where ? ` (${where})` : ''}${inj.re ? ', again' : ''}${inj.cause ? `, from ${B.CAUSES[inj.cause] || inj.cause}` : ''}`;
 }
 
 // Start an injury of `type`. Returns it.
@@ -465,7 +466,7 @@ export function injure(c, type, rng, { site = B.INJURIES[type]?.site ?? null, se
   if (B.SITES[site]) b.asked[site] = B.NIGGLE_MAX;
   b.hist.push({ id: inj.id, kind: 'injury', s: c.season, part: partOf(c), tier: c.tier, w: current(c)?.week ?? 0, type, site, side, weeks, cause, re, out: null, plans: null, early: 0 });
   if (b.hist.length > 80) b.hist.splice(0, b.hist.length - 80);
-  note(c, `Injured: ${injuryLine(c, inj)}. Out about ${weeks} week${weeks > 1 ? 's' : ''}.`, 'bad');
+  note(c, `You have ${injuryLine(c, inj)}, and you're out for about ${weeks} week${weeks > 1 ? 's' : ''}.`, 'bad');
   return inj;
 }
 
@@ -797,7 +798,7 @@ export function recordMeet(c, race, meet) {
     if (P.hurt && !c.ath.injury) {
       const inj = injure(c, 'ankle', new RNG(c.seed + c.season * 131 + c.wi * 17), { cause: 'fall' });
       out.lines.push(`You fell and sprained your ${B.siteName(c.ath, 'ankle')}. Out ${inj.total} week${inj.total > 1 ? 's' : ''}.`);
-    } else if (P.falls) out.lines.push(`You fell ${P.falls > 1 ? `${P.falls} times` : 'once'}. Just grazes.`);
+    } else if (P.falls) out.lines.push(`You fell ${P.falls > 1 ? `${P.falls} times` : 'once'}, but it's only grazes.`);
     if (c.raceWhy === 'unattached') entry.unattached = true;
     const prKey = `${meet.course}:${race.D}`;
     const prev = c.prs[prKey];

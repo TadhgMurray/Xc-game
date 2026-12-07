@@ -100,7 +100,7 @@ export function quickRace(app, preset = {}) {
       <div class="band"><div class="band-in">
         <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button></div>
         <h2>Quick race</h2>
-        <p class="lead">One race, everyone fresh.</p>
+        <p class="lead">A one-off race, with everyone starting fresh.</p>
       </div></div>
       <div class="page"><div class="page-in" style="display:grid;gap:30px">
         <div><div class="seg" data-k="kind" style="margin-bottom:14px"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div>

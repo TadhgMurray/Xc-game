@@ -63,13 +63,12 @@ function create(app) {
       <div class="form-grid">
         <div class="full"><label class="label" for="k-name">Your name</label><input type="text" id="k-name" value="${esc(st.name)}" maxlength="24"></div>
         <div class="full"><span class="label">Where you coach</span><div class="seg" data-k="region">${Object.keys(REGIONS).map((r) => `<button data-v="${r}" class="${st.region === r ? 'on' : ''}">${r}</button>`).join('')}</div>
-          <p class="muted" style="font-size:14px;margin:6px 0 0">${st.region === 'Northeast' || st.region === 'Midwest' ? 'Indoor season in winter.' : 'No indoor season.'}</p></div>
+          <p class="muted" style="font-size:14px;margin:6px 0 0">${st.region === 'Northeast' || st.region === 'Midwest' ? 'There\'s an indoor season in the winter.' : 'There\'s no indoor season here.'}</p></div>
       </div>
       <div class="panel"><h3>How it works</h3><div class="log">
-        <p>Start with one freshman. Win and more come, up to four.</p>
-        <p>You set their training and race plans.</p>
-        <p>In a race you get two calls.</p>
-        <p>Lose their trust and they stop listening.</p>
+        <p>You start with one freshman. If you win, more runners come to you, up to four at a time.</p>
+        <p>You set their training and their race plans, and in a race you get two calls from the side.</p>
+        <p>If they stop trusting you, they stop listening.</p>
       </div></div>
       <div class="btn-row"><button class="btn go" id="k-go" style="font-size:22px;min-height:54px">Meet the runners</button></div>
     </div></div>`, 'coach-create');
@@ -388,8 +387,8 @@ function raceDay(app, g, job) {
       <div class="grid2" style="align-items:start">
         <div style="display:grid;gap:16px">
           <div class="panel"><h3>${esc(shortName(c.ath))} today</h3>
-            <p style="margin:0">On paper: about <b>${ordinal(pv.exp)}</b> of ${pv.of}. Form <b>${sgn(f)}</b> (${esc(L.label)}).</p>
-            <p class="muted" style="margin:6px 0 0;font-size:14px">${esc(C.trustWord(e.trust))}. Follows the plan ${Math.round(C.planChance(e) * 100)}%, answers calls ${Math.round(C.callChance(e) * 100)}%.</p></div>
+            <p style="margin:0">On paper they're about <b>${ordinal(pv.exp)}</b> of ${pv.of}. Form <b>${sgn(f)}</b> (${esc(L.label)}).</p>
+            <p class="muted" style="margin:6px 0 0;font-size:14px">${esc(C.trustWord(e.trust))}. They follow the plan ${Math.round(C.planChance(e) * 100)}% of the time and answer ${Math.round(C.callChance(e) * 100)}% of calls.</p></div>
           <div class="panel"><h3>Watch for</h3><ul class="sched">${pv.watch.map((w) => `<li><span class="wk">${w.rating}</span><span class="t">${esc(w.name)}<small>${esc(w.team)}, ${esc(TACTICS[w.tactic]?.label || '')}</small></span><span class="rs"><button class="btn small ${plan.k === 'follow' && plan.who === w.id ? 'dark' : 'ghost'}" data-follow="${esc(w.id)}">Follow</button></span></li>`).join('')}</ul></div>
         </div>
         <div style="display:grid;gap:12px">
@@ -507,7 +506,7 @@ function yearEnd(app, g) {
     if (b.dataset.x === 'next' && C.startYear(g)) {
       save(g);
       if (!g.squad.length || g.prospects.length) return prospects(app, g, { first: !g.squad.length });
-      office(app, g, { title: `Year ${g.year}`, lines: [{ t: 'A new season. Set everyone\'s first week.', k: 'good' }] });
+      office(app, g, { title: `Year ${g.year}`, lines: [{ t: 'A new season starts. Set everyone\'s first week of training.', k: 'good' }] });
     }
   };
 }

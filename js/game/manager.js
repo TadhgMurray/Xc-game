@@ -279,7 +279,7 @@ export function recordMeet(d, race, meet) {
     const atLarge = !auto && d.tier === 'college' && rk && rk <= 16;
     d.qual[meet.key] = !!(auto || atLarge);
     const nx = d.sched.find((x) => x.type === 'meet' && x.meet.needs === meet.key);
-    if (nx) lines.push(auto ? { t: `Qualified for the ${nx.meet.name}.`, k: 'good' } : atLarge ? { t: `At-large bid for the ${nx.meet.name}.`, k: 'good' } : { t: `Season over. No ${nx.meet.name}.`, k: 'bad' });
+    if (nx) lines.push(auto ? { t: `Qualified for the ${nx.meet.name}.`, k: 'good' } : atLarge ? { t: `At-large bid for the ${nx.meet.name}.`, k: 'good' } : { t: `That's the end of the season. You didn't qualify for the ${nx.meet.name}.`, k: 'bad' });
   }
   const entry = { s: d.season, week: current(d).week, meet: meet.name, key: meet.key, course: meet.course, teamPlace: mine?.place ?? null, of: teams.length, score: mine?.score ?? null, top: ours[0] ? { name: fullName(ours[0].r.ath), place: ours[0].place } : null };
   d.history.push(entry);

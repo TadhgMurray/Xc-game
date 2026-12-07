@@ -117,7 +117,7 @@ export function warmLine(c, dist, secOf) {
   const s = Math.abs(secOf(r.eff, dist));
   if (!s) return null;
   const L = W.WARMUPS[r.k].label.toLowerCase();
-  return r.eff > 0 ? { t: `The ${L} warm-up was right for ${r.temp}°C, ${s} s faster.`, k: 'good' } : { t: `The ${L} warm-up was wrong for ${r.temp}°C, ${s} s slower.`, k: 'bad' };
+  return r.eff > 0 ? { t: `The ${L} warm-up suited ${r.temp}°C and was worth ${s} s.`, k: 'good' } : { t: `The ${L} warm-up was wrong for ${r.temp}°C and cost you ${s} s.`, k: 'bad' };
 }
 
 // --- clicks ----------------------------------------------------------------------------------

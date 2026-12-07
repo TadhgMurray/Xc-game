@@ -30,7 +30,7 @@ export function raceReport(race, myTeam) {
   const wireToWire = !leads.some((e) => e.who !== W.ath.id) && W.kmPlace.every((p) => p === 1);
   let p1 = `${fullName(W.ath)}${W.team ? ` (${W.team.name})` : ''} won in ${fmtTime(W.time)} ${how}.`;
   const wn = shortName(W.ath);
-  if (lastLead) p1 += lastLead.where ? ` ${wn} took the lead for good on ${lastLead.where} at ${fmtTime(lastLead.t, 0)}.` : ` ${wn} took the lead for good at ${fmtTime(lastLead.t, 0)}.`;
+  if (lastLead) p1 += lastLead.where ? ` ${wn} took the lead for good on ${lastLead.where.replace(/^The /, 'the ')} at ${fmtTime(lastLead.t, 0)}.` : ` ${wn} took the lead for good at ${fmtTime(lastLead.t, 0)}.`;
   else if (wireToWire) p1 += ` ${wn} led all the way.`;
   else if (W.kmPlace.length && W.kmPlace[W.kmPlace.length - 1] > 1) p1 += ` ${wn} was ${ordinal(W.kmPlace[W.kmPlace.length - 1])} at the ${trk ? 'last lap' : 'last marker'}.`;
   out.push(p1);
