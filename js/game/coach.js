@@ -305,6 +305,12 @@ export function finishJob(g, race) {
     out = T.recordTrackRace(c, race, meet, job.ev ?? race.ev ?? race.D);
     if (T.nextEvent(c, meet) == null) out.lines.push(...T.finishTrackMeet(c, meet).lines);
   } else out = K.recordMeet(c, race, meet);
+  if (race.relay) { // a relay leg: the team's result, no plan to judge
+    for (const t of out.lines) lines.push({ t: themify(c, t) });
+    rep.lines.push(...lines);
+    job.done = true;
+    return lines;
+  }
   const R = race.runners.find((r) => r.ath.id === 'me');
   const rc = race.coach || { plan: null, followed: true, log: [], exp: fieldPreview(race)?.exp };
   const what = meet.track ? `${meet.name}, ${eventName(job.ev ?? race.ev ?? race.D)}` : meet.name;
@@ -385,7 +391,7 @@ export function endYear(g) {
     const st = K.endSeason(c);
     c.coachRest = null;
     if (st === 'recruit') decisions.push({ id: e.id, kind: 'college' });
-    else if (st === 'offseason') K.stayInSchool(c);
+    else if (st === 'offseason') { if (wantsPortal(e)) { K.enterPortal(c); decisions.push({ id: e.id, kind: 'portal' }); } else K.stayInSchool(c); }
     else if (st === 'pro-decision') decisions.push({ id: e.id, kind: 'pro' });
     else if (st === 'retire') { leave(g, e, 'retired from racing'); lines.push({ t: `${nm} retires after ${e.c.season} seasons.` }); continue; }
     if (e.trust < 22 && st !== 'recruit' && st !== 'pro-decision') { leave(g, e, 'left for another coach'); lines.push({ t: `${nm} leaves for another coach.`, k: 'bad' }); }
@@ -453,6 +459,57 @@ export function decidePro(g, id, advice = 'pro') {
   d.done = true; d.lines = lines;
   note(g, lines[0].t, go === 'pro' ? 'good' : '');
   return lines;
+}
+
+// College, between seasons: an athlete low on the depth chart, or ambitious with no
+// scholarship, thinks about the transfer portal. You advise staying or a school; they choose.
+export function wantsPortal(e) {
+  const c = e.c;
+  if (c.tier !== 'college' || c.phase !== 'offseason') return false;
+  const spot = 1 + c.mates.filter((m) => ovr(m.a) > ovr(c.ath.a)).length;
+  return spot > 7 || (c.schol === 'none' && e.ambition >= 0.55) || (e.ambition >= 0.75 && spot > 3);
+}
+export function portalOptions(g, id) {
+  const e = byId(g, id); if (!e || e.c.phase !== 'portal') return [];
+  return (e.c.portal?.offers || []).map((o) => ({ ...o, prestige: prestigeOf(programById(o.pid), e.c.sex) }));
+}
+// their own pick: ambitious runners go for the best programme, others for the money
+export function ownPortalPick(g, id) {
+  const e = byId(g, id), opts = portalOptions(g, id);
+  const here = prestigeOf(programById(e.c.prog), e.c.sex);
+  const score = (o) => (o.prestige - here) * (0.3 + e.ambition) / 10 + (SCHOL_V[o.schol] - SCHOL_V[e.c.portal.back]) * (1.4 - e.ambition);
+  const best = [...opts].sort((a, b) => score(b) - score(a))[0];
+  return best && score(best) > 0.4 ? best.pid : 'stay';
+}
+// advice: 'stay' or a programme id
+export function decidePortal(g, id, advice = 'stay') {
+  const e = byId(g, id), d = g.yearEnd?.decisions.find((x) => x.id === id && x.kind === 'portal');
+  if (!e || !d || d.done) return null;
+  const own = ownPortalPick(g, id), nm = fullName(e.c.ath);
+  const ok = advice === 'stay' || portalOptions(g, id).some((o) => o.pid === advice);
+  const adv = ok ? advice : own;
+  const rng = new RNG(e.c.seed + e.c.season * 31 + 7171);
+  const listens = adv === own || rng.chance(clamp(0.1 + 0.85 * (e.trust / 100), 0.1, 0.95));
+  const go = listens ? adv : own;
+  const from = e.c.team.name;
+  const lines = [];
+  if (go === 'stay') { K.returnFromPortal(e.c); lines.push({ t: `${nm} stays at ${from}.`, k: 'good' }); }
+  else { K.transferTo(e.c, go); e.c.fragile = e.fragile; lines.push({ t: `${nm} transfers from ${from} to ${programById(go).name}, ${scholLabel(e.c.schol).toLowerCase()}.`, k: 'good' }); }
+  if (adv !== own) lines.push(listens ? { t: 'They took your advice.', k: 'good' } : { t: 'They ignored your advice.', k: 'bad' });
+  if (!listens) trustBy(g, e, -2, '', null);
+  d.done = true; d.lines = lines;
+  note(g, lines[0].t, 'good');
+  return lines;
+}
+
+// College: a redshirt year (trains, races only open meets, keeps the year of eligibility).
+// They agree if they trust you enough; an ambitious runner needs more.
+export function askRedshirt(g, id) {
+  const e = byId(g, id); if (!e || !K.canRedshirt(e.c)) return null;
+  const need = 35 + 30 * e.ambition;
+  if (e.trust < need) { trustBy(g, e, -1, '', null); return { ok: false, t: `${shortName(e.c.ath)} wants to race this year.` }; }
+  K.redshirt(e.c, true);
+  return { ok: true, t: `${shortName(e.c.ath)} will redshirt this year.` };
 }
 
 function leave(g, e, why) {

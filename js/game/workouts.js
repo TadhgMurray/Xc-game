@@ -379,7 +379,7 @@ export const DECISIONS = {
     def: 'go',
   },
   coach: {
-    when: (c) => c.tier === 'hs' && !c.plan.auto && coachWeek(c) && coachWeek(c).focus !== c.plan.focus,
+    when: (c) => c.tier === 'hs' && !c.coached && !c.plan.auto && coachWeek(c) && coachWeek(c).focus !== c.plan.focus,
     p: 0.25,
     text: (c) => { const cw = coachWeek(c); return `Coach wants ${PRESET_LABEL(cw.focus)} this week.`; },
     opts: { follow: { label: 'Do the coach\'s week', sub: 'Coach is pleased' }, own: { label: 'Stick to your plan', sub: 'Coach is less pleased' } },

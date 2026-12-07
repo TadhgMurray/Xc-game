@@ -15,9 +15,10 @@ import { ratingOf } from './bests.js';
 import { rate, usualDay } from '../sim/rating.js';
 import * as CO from './coaching.js'; // training groups, team workouts, buy-in, talks
 import { markNew as markTour } from './tutorial.js';
+import * as TM from './managerTrack.js'; // indoor and outdoor track, redshirts, transfers, rivals, honours
 
 const KEY = 'harrier.dynasty';
-export const loadDynasty = () => { const d = store.get(KEY); return d ? CO.ensureCoaching(migrateDynasty(d)) : null; };
+export const loadDynasty = () => { const d = store.get(KEY); if (!d) return null; const m = CO.ensureCoaching(migrateDynasty(d)); return m ? TM.ensureTeam(m, teamOffset(m)) : null; };
 export const saveDynasty = (d) => store.set(KEY, d);
 export const deleteDynasty = () => store.del(KEY);
 
@@ -35,7 +36,7 @@ export const yrLabel = (y) => ['Fr', 'So', 'Jr', 'Sr'][clamp(y, 1, 4) - 1];
 
 export function note(d, text, kind = '') { d.log.unshift({ s: d.season, w: d.sched[d.wi]?.week ?? 0, text, kind }); d.log = d.log.slice(0, 60); }
 export const current = (d) => d.sched[d.wi];
-export const meetSkipped = (d, e) => e.type === 'meet' && e.meet.needs && !d.qual[e.meet.needs];
+export const meetSkipped = (d, e) => e.type === 'meet' && (e.meet.track ? !TM.hasEntries(d, e.meet) : !!(e.meet.needs && !d.qual[e.meet.needs]));
 
 function teamOffset(d) {
   // the strength offset of a team in makeField terms, from the top seven
@@ -128,6 +129,7 @@ export function newDynasty({ tier, sex, region, team, build, coach }) {
   d.lbase = {};
   for (const p of pool) if (p.id !== t.id) { d.strength[p.id] = +p.s.toFixed(2); d.lbase[p.id] = d.tier === 'college' ? +(p.s * 0.7).toFixed(2) : 0; }
   CO.ensureCoaching(d); d.auto = true;
+  TM.ensureTeam(d, teamOffset(d));
   startSeason(d, rng);
   note(d, `${d.coach} takes over at ${t.name}. ${BUILDS[build].sub}.`, 'good');
   markTour(d); // a brand new programme gets the training tour
@@ -137,6 +139,8 @@ export function newDynasty({ tier, sex, region, team, build, coach }) {
 
 function startSeason(d, rng) {
   d.wi = 0; d.qual = {}; d.phase = 'season'; d.form = {};
+  d.part = 'xc'; d.tm = null; d.rest = null; d.tq = {};
+  for (const a of d.roster) { TM.ensureRunner(d, a); a.tq = {}; }
   const prog = d.tier === 'college' ? programById(d.team.id) : null;
   d.sched = seasonSchedule(d.tier, d.region, d.season, prog ? collegeSchedOpts(d) : { teamMode: true });
   autoLineup(d);
@@ -152,7 +156,7 @@ function startSeason(d, rng) {
 }
 
 export function autoLineup(d) {
-  const ok = d.roster.filter((a) => !a.injury).sort((x, y) => ovr(y.a) - ovr(x.a));
+  const ok = d.roster.filter((a) => !a.injury && !TM.isRedshirt(d, a)).sort((x, y) => ovr(y.a) - ovr(x.a));
   d.lineup = ok.slice(0, 7).map((a) => a.id);
   if (!d.packLeader || !d.lineup.includes(d.packLeader)) d.packLeader = d.lineup[2] || null;
 }
@@ -202,7 +206,7 @@ export function advanceWeek(d) {
   // an injured runner falls out of the seven automatically
   const out = d.lineup.filter((id) => byId(d, id)?.injury);
   if (out.length) {
-    const spare = d.roster.filter((a) => !a.injury && !d.lineup.includes(a.id)).sort((x, y) => ovr(y.a) - ovr(x.a));
+    const spare = d.roster.filter((a) => !a.injury && !TM.isRedshirt(d, a) && !d.lineup.includes(a.id)).sort((x, y) => ovr(y.a) - ovr(x.a));
     d.lineup = d.lineup.map((id) => (byId(d, id).injury ? spare.shift()?.id || id : id));
     if (!d.lineup.includes(d.packLeader)) d.packLeader = d.lineup[2];
   }
@@ -267,6 +271,7 @@ export function recordMeet(d, race, meet) {
     a.morale = clamp((a.morale ?? 0.6) + clamp((exp - x.place) / Math.max(5, exp), -0.5, 0.5) * 0.15, 0.1, 1);
   }
   if (ours[0]) lines.push({ t: `${fullName(ours[0].r.ath)} led the team, ${ordinal(ours[0].place)} in ${fmtTime(ours[0].r.time)}.` });
+  lines.push(...TM.recordXC(d, race, meet)); // each runner's result, programme records, rival programmes
   if (meet.champ) {
     if (mine && mine.place === 1) { d.trophies.push({ s: d.season, label: `${meet.name}`, place: 1 }); note(d, `${meet.name}: team champions.`, 'good'); }
     else if (mine && mine.place <= 3) d.trophies.push({ s: d.season, label: `${meet.name}`, place: mine.place });
@@ -295,7 +300,7 @@ export function seasonReview(d) {
   const r = d.results[d.season + ':' + g.key];
   const met = !!(r && r.teamPlace && r.teamPlace <= g.place);
   const rk = poll(d).findIndex((x) => x.me) + 1;
-  return { goal: g, met, rank: rk, rows: d.history.filter((h) => h.s === d.season) };
+  return { goal: g, met, rank: rk, rows: d.history.filter((h) => h.s === d.season && !h.track) };
 }
 
 export function beginOffseason(d) {
@@ -303,35 +308,42 @@ export function beginOffseason(d) {
   const rev = seasonReview(d);
   if (d.tier === 'college') d.prestige = clamp(Math.round(d.prestige + (rev.met ? 2 : -1) + (rev.rank && rev.rank <= 5 ? 2 : 0)), 50, 99);
   else d.prestige = clamp(Math.round(d.prestige + (rev.met ? 3 : -2)), 30, 99);
+  TM.closePart(d); // the honours of the part just finished
   const grads = d.roster.filter((a) => a.yr >= 4);
   d.roster = d.roster.filter((a) => a.yr < 4);
-  for (const a of d.roster) { offseasonGrowth(a, rng); a.yr++; a.injury = 0; a.sore = null; a.sharp = 0; a.stale = 0; a.sharpRun = 0; }
+  const left = TM.portalOut(d, rng); // college: a few unhappy runners transfer out
+  // a redshirt keeps their year of eligibility
+  for (const a of d.roster) { offseasonGrowth(a, rng); if (TM.isRedshirt(d, a)) a.rsYrs = 1; else a.yr++; a.injury = 0; a.sore = null; a.sharp = 0; a.stale = 0; a.sharpRun = 0; }
   if (d.project && !d.roster.some((a) => a.id === d.project)) d.project = null;
   // league churn: everyone regresses toward their programme's level a little
   for (const id of Object.keys(d.strength)) { const b = d.lbase?.[id] ?? 0; d.strength[id] = +(b + (d.strength[id] - 0.9 - b) * 0.65 + rng.normal(0, 1.8)).toFixed(2); }
   d.phase = 'recruit';
   d.grads = grads.map((a) => ({ name: fullName(a), ovr: ovr(a.a) }));
+  d.left = left.map((a) => ({ name: fullName(a), ovr: ovr(a.a) }));
   d.prospects = makeProspects(d, rng);
   d.points = d.tier === 'college' ? 6 : 4;
   d.hist = d.hist || [];
   d.hist.push({ s: d.season, rank: rev.rank, goal: rev.goal.text, met: rev.met, rows: rev.rows.map((r) => ({ meet: r.meet, place: r.teamPlace, of: r.of })) });
   note(d, `${grads.length} senior${grads.length === 1 ? '' : 's'} graduate.`);
+  if (left.length) note(d, `${left.map(fullName).join(' and ')} entered the transfer portal and left.`, 'bad');
   saveDynasty(d);
-  return { grads, rev };
+  return { grads, rev, left };
 }
 
 function makeProspects(d, rng) {
   const n = d.tier === 'college' ? 14 : 10;
   const out = [];
-  for (let i = 0; i < n; i++) {
-    const p = freshAthlete(rng, d, 1, (d.tier === 'college' ? (d.prestige - 75) * 0.2 - 4 : (d.prestige - 60) * 0.15 - 5.5) + rng.normal(0, 3), out);
+  const off = () => (d.tier === 'college' ? (d.prestige - 75) * 0.2 - 4 : (d.prestige - 60) * 0.15 - 5.5) + rng.normal(0, 3);
+  const portal = TM.portalIn(d, rng, (yr) => freshAthlete(rng, d, yr, off() - 1, out));
+  for (let i = 0; i < n + portal.length; i++) {
+    const p = i < n ? freshAthlete(rng, d, 1, off(), out) : portal[i - n];
     // a few real gems in every class
     if (rng.chance(0.15)) { p.pot = clamp(p.pot + rng.int(4, 10), 40, 99); for (const k of Object.keys(p.a)) p.a[k] = clamp(p.a[k] + 3, 1, 99); }
     p.scout = clamp(Math.round(p.pot + rng.normal(0, 6)), 40, 99);
     p.scouted = false;
-    p.from = d.tier === 'college' ? rng.pick(Object.keys(HS_TEAMS)) : d.region;
+    if (!p.tr) p.from = d.tier === 'college' ? rng.pick(Object.keys(HS_TEAMS)) : d.region;
     const prestigeGap = (d.prestige - 60 - (ovr(p.a) - BASE_LEVEL[d.tier]) * 3) / 40;
-    p.interest = d.tier === 'hs' ? 1 : clamp(0.45 + prestigeGap + (isLocal(p.from, d.region) ? 0.12 : 0) + rng.normal(0, 0.12), 0.05, 0.95);
+    p.interest = d.tier === 'hs' ? 1 : clamp(0.45 + prestigeGap + (!p.tr && isLocal(p.from, d.region) ? 0.12 : 0) + rng.normal(0, 0.12), 0.05, 0.95);
     p.offered = false;
     out.push(p);
   }

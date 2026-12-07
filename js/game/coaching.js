@@ -58,12 +58,14 @@ export const planOf = (d, g) => (g === 'v' ? d.plan : d.jv);
 
 // The coach's plan for each group, by phase towards the championship you're peaking for.
 const PHASE_PLAN = { base: ['base', 'hills'], build: ['threshold', 'intervals'], sharpen: ['intervals'], taper: ['speed'], hold: ['intervals', 'threshold'] };
+// on the track (indoors and out) the sharp end is track sessions, as in the career
+const TRACK_PLAN = { base: ['base', 'threshold'], build: ['track', 'intervals'], sharpen: ['track'], taper: ['track'], hold: ['track', 'threshold'] };
 const PHASE_MILES = { base: 1, build: 1, sharpen: 0.85, taper: 0.65, hold: 0.8 };
 export function teamPhase(d) { const e = d.sched?.[d.wi]; return e ? W.phaseAt(d, e.week) : 'base'; }
 export function teamCoach(d, g) {
   const e = d.sched?.[d.wi]; if (!e) return null;
   const M = MILES[d.tier], ph = teamPhase(d);
-  const opts = PHASE_PLAN[ph];
+  const opts = (d.part === 'indoor' || d.part === 'outdoor' ? TRACK_PLAN : PHASE_PLAN)[ph];
   let focus = g === 'jv' && ph !== 'base' ? (e.week % 2 ? 'base' : 'threshold') : opts[(e.week + 1) % opts.length];
   const miles = Math.round((M.def * (g === 'jv' ? 0.85 : PHASE_MILES[ph])) / 5) * 5;
   const group = d.roster.filter((a) => groupOf(d, a) === g && !a.injury);

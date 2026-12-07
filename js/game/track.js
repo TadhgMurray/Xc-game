@@ -62,8 +62,8 @@ export const meetEvents = (meet, sex) => (!meet?.events ? null : Array.isArray(m
 const STD_LABEL = { state: 'state', nats: 'nationals', ncaa: 'NCAA First Round', pro: 'national-class' };
 const REF_STD = { hs: 'state', college: 'ncaa', pro: 'pro' };
 
-const DOUBLE_COST = 0.01; // the second race of a double, on the same day or the same weekend
-const UNATTACHED = { id: 'open', name: 'Unattached', short: 'UNA', colors: ['#6b7280', '#e5e7eb'], kitStyle: 'band' };
+export const DOUBLE_COST = 0.01; // the second race of a double, on the same day or the same weekend
+export const UNATTACHED = { id: 'open', name: 'Unattached', short: 'UNA', colors: ['#6b7280', '#e5e7eb'], kitStyle: 'band' };
 
 // --- state ------------------------------------------------------------------------
 export function ensureTrack(c) {
@@ -345,6 +345,14 @@ export function buildTrackRace(c, meet, ev) {
     const ex = include.find((x) => x.team.id === rv.team.id);
     if (ex) ex.athletes.push(rv.ath); else include.push({ team: rv.team, athletes: [rv.ath] });
   }
+  const { entrants, teams } = trackField(c, meet, ev, include, rng);
+  return RV.tagRace(c, new Race({ course: venueCourse(meet), divKey, distance: ev, entrants, teams, playerIds: runs ? [me.id] : [], scoring: scoringFor(tier), meetName: meet.name }));
+}
+
+// The rest of an event's field around the runners already in it (`include`: [{ team,
+// athletes, extra }]), drawn as the meet would draw it. Also used by the team manager.
+export function trackField(c, meet, ev, include, rng) {
+  const tier = c.tier, divKey = K.divFor(tier, c.sex);
   const have = include.reduce((s, x) => s + x.athletes.length, 0);
   const need = Math.max(2, fieldSize(meet, ev) - have);
   // generate a pool of runners and take the best of it: a seeded section, or a final's qualifiers
@@ -366,7 +374,7 @@ export function buildTrackRace(c, meet, ev) {
   const entrants = [], teams = {};
   for (const inc of include) { teams[inc.team.id] = inc.team; for (const ath of inc.athletes) entrants.push({ ath, teamId: inc.team.id, ...(inc.extra?.[ath.id] || {}) }); }
   for (const e of picked) { teams[e.teamId] = f.teams[e.teamId]; entrants.push(e); }
-  return RV.tagRace(c, new Race({ course: venueCourse(meet), divKey, distance: ev, entrants, teams, playerIds: runs ? [me.id] : [], scoring: scoringFor(tier), meetName: meet.name }));
+  return { entrants, teams };
 }
 
 // Your school's relay at the end of the meet: you on your leg, after your own races (which

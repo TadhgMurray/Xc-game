@@ -1,0 +1,29 @@
+/* Team manager: the track seasons (entries, meet day, honours and records) */
+.mt-rule { font-size: 14px; margin: 0 0 8px; }
+.mt-runners { list-style: none; margin: 0; padding: 0; }
+.mt-runners li { padding: 8px 0; border-bottom: 1px dashed #cbbf9e; }
+.mt-runners li:last-child { border-bottom: 0; }
+.mt-r-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }
+.mt-r-h .linkish { font-weight: 700; }
+.mt-r-h small { color: var(--mute); }
+.mt-r-h .mt-rest { margin-left: auto; min-height: 32px; padding: 2px 10px; }
+.mt-runners .chips.small { gap: 6px; }
+.mt-runners .chip { min-height: 34px; padding: 3px 10px; font-size: 14px; }
+.mt-runners .chip.on { background: var(--ink); color: var(--paper); }
+.mt-relay { margin-top: 12px; }
+.mt-legs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mt-legs label { display: grid; gap: 2px; font-size: 13px; color: var(--mute); }
+.mt-legs select { font: 500 14px var(--text); padding: 4px 6px; min-height: 36px; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); color: var(--ink); min-width: 0; }
+.mt-races li { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.mt-races li .t small { display: block; font-weight: 500; color: var(--mute); font-size: 13px; }
+.mt-races li .rs { text-align: right; line-height: 1.5; }
+.mt-races li .rs .btn { min-height: 34px; padding: 2px 12px; }
+.mt-races .pr { color: var(--flag); }
+.mt-hon { margin: 0; padding-left: 1.2em; }
+.mt-hon li { margin: 0 0 4px; font-size: 15px; line-height: 1.35; }
+@media (max-width: 560px) {
+  .mt-legs { grid-template-columns: minmax(0, 1fr); }
+  .mt-races li { grid-template-columns: minmax(0, 1fr); }
+  .mt-races li .rs { text-align: left; white-space: normal; }
+}
+@media (max-width: 480px) { .mt-card { grid-template-columns: minmax(0, 1fr) !important; } .mt-card > div:first-child { height: 150px !important; } }

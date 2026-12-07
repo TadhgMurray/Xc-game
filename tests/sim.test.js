@@ -75,8 +75,8 @@ test('a manager season, then graduation and recruiting', () => {
     st = M.nextWeek(d);
   }
   const before = d.roster.length;
-  const { grads } = M.beginOffseason(d);
-  assert.equal(d.roster.length, before - grads.length);
+  const { grads, left } = M.beginOffseason(d);
+  assert.equal(d.roster.length, before - grads.length - left.length, 'graduates and transfers out leave');
   d.prospects.slice(0, M.slots(d)).forEach((p) => (p.offered = true));
   M.signingDay(d);
   assert.equal(d.season, 2);
@@ -191,3 +191,5 @@ await import('./look.test.js');
 await import('./split.test.js');
 // mud lines: the churned inside of the bends against the firmer, longer outside
 await import('./mudLines.test.js');
+// team manager track seasons, transfers, rivals, honours; coach relays, portal and redshirts
+await import('./managerTrack.test.js');
