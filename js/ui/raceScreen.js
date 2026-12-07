@@ -6,7 +6,7 @@ import { Scene } from '../render/scene.js';
 import { nextStyle } from '../render/pixel.js';
 import { drawProfile, drawMap } from '../render/overview.js';
 import { shortName, fullName } from '../sim/athlete.js';
-import { takeDial } from '../sim/race.js';
+import { takeDial, DIP_M } from '../sim/race.js';
 import { showResults, distLabel } from './results.js';
 import { factsRow, statusHtml } from './facts.js';
 import { courseRating, courseParts, conditions, raceDay, dayParts, secText } from '../sim/rating.js';
@@ -118,7 +118,7 @@ export function runRace(app, opts) {
   const hold = (fn) => { fn(); clearInterval(holdTimer); holdTimer = setInterval(fn, 90); };
   const release = () => { clearInterval(holdTimer); holdTimer = null; };
   // in the last few metres the surge button is the dip: lean the chest at the line
-  const tryDip = () => { const P = race.player; if (ctrl && P && !P.done && race.D - P.s < 8 && P.dipAt == null) ctrl.dip = true; };
+  const tryDip = () => { const P = race.player; if (ctrl && P && !P.done && race.D - P.s < DIP_M && P.dipAt == null) ctrl.dip = true; };
   const onKey = (e) => {
     if (mp?.onKey?.(e)) return;
     if (e.repeat && !['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) return;
@@ -298,6 +298,7 @@ export function runRace(app, opts) {
   const closeOverlay = () => $('.overlay', root)?.remove();
   function togglePause() {
     if (state.ended || state.countdown) return;
+    if ($('.overlay [data-o=go]', root)) return; // the start sheet is up: To the line starts the race
     if (mp?.menu) { mp.menu(); return; } // online: the race can't stop for one person
     state.paused = !state.paused;
     $('#h-pause', root).textContent = state.paused ? 'Play' : 'Pause';
@@ -309,7 +310,7 @@ export function runRace(app, opts) {
         const o = e.target.closest('[data-o]')?.dataset.o; if (!o) return;
         if (o === 'resume') togglePause();
         if (o === 'sim') { closeOverlay(); finishNow(); }
-        if (o === 'quit') { cleanup(); opts.onQuit ? opts.onQuit() : app.home(); }
+        if (o === 'quit') { cleanup(); autoRest(race); opts.onQuit ? opts.onQuit() : app.home(); }
       };
     } else closeOverlay();
   }
@@ -345,6 +346,7 @@ export function runRace(app, opts) {
   function finishNow() {
     if (mp?.canFinish && !mp.canFinish()) return;
     state.paused = true;
+    autoRest(race);
     race.simulateToEnd(0.25);
     end();
   }
@@ -511,7 +513,7 @@ export function runRace(app, opts) {
     $$('[data-act=auto]', root).forEach((b) => b.classList.toggle('on', !!P.ctrl.auto));
     $$('[data-act=surge]', root).forEach((b) => {
       b.classList.toggle('on', !!P.ctrl.surge);
-      const dipNow = !P.done && race.D - P.s < 25 && P.dipAt == null;
+      const dipNow = !P.done && race.D - P.s < DIP_M && P.dipAt == null;
       if (b.dataset.dip !== String(dipNow)) { b.dataset.dip = dipNow; b.firstChild.textContent = dipNow ? 'Dip' : 'Surge'; }
     });
   }
@@ -611,6 +613,12 @@ export function runRace(app, opts) {
   state.raf = requestAnimationFrame(frame);
   startSequence();
   return { scene, cleanup };
+}
+
+// Simming the rest of a race: anyone still running is paced sensibly to the line, not left on
+// whatever the dial said (eased right off to recover, or a held surge)
+export function autoRest(race) {
+  for (const r of race.humans) if (r.ctrl && !r.done) Object.assign(r.ctrl, { auto: true, follow: false, surge: false, dip: false, steer: 0, touched: true });
 }
 
 function watchCtrls(race, mine) {

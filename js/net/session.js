@@ -105,6 +105,13 @@ export class HostSession extends Session {
     this.emit('players', this.list()); this.broadcast();
   }
   sendSnap(snap) { this.send(T.snap, snap); }
+  // Two games that both asked to host the same room at once (a league's live race): each hears
+  // the other's lobby. The one with the lower pid keeps the room; fn runs on the other, once,
+  // and only before a race has started here.
+  onRivalHost(fn) {
+    let said = false;
+    this.hear(T.lobby, (d) => { if (!said && this.lobby.ph === 'lobby' && d.from < this.pid) { said = true; fn(d.from); } });
+  }
 }
 
 export class GuestSession extends Session {

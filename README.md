@@ -215,7 +215,7 @@ Results from before ratings (career saves, records books, team manager course be
 | --- | --- |
 | ↑ / ↓ or W / S | Effort up / down |
 | Space (hold) | Surge |
-| D (or Space in the last 25 m) | Dip at the line |
+| D (or Space in the last 8 m) | Dip at the line |
 | F | Follow the runner ahead |
 | A | Auto-pace |
 | ← / → (hold) | Steer across the course: take the inside of bends, get out of a box |
@@ -236,7 +236,7 @@ The console has the same controls as buttons, so it works on touch screens.
 
 **Commentary.** The race feed calls what matters: the leaders reaching a section that changes the race (a climb, a descent, mud, the woods, a narrowing, hay or water), each kilometre or lap with the gap and the shape of the pack, a new leader only once they've held it, runners making real ground, falls, and where you are at each split.
 
-**Dips and photo finishes.** A race is timed when the torso crosses the line, so leaning in the last stride is worth a few hundredths. In the last 25 m the Surge button becomes **Dip** (or press D or Space): dip a stride out (about 1–1.5 m) and your chest gets there first; dip too early and you run the last metres off balance, too late and you're still upright at the line. The results page tells you which. The AI dips when someone is on its shoulder, the better racers at the right moment, and once in a while a desperate runner dives across the line and goes down. When a podium place or yours is decided by under a tenth, the results show the photo finish: a line-scan picture where each runner appears at the instant their torso crossed, with the time scale in hundredths.
+**Dips and photo finishes.** A race is timed when the torso crosses the line, so leaning in the last stride is worth a few hundredths. In the last 8 m the Surge button becomes **Dip** (or press D or Space): dip a stride out (about 1–1.5 m) and your chest gets there first; dip too early and you run the last metres off balance, too late and you're still upright at the line. The results page tells you which. The AI dips when someone is on its shoulder, the better racers at the right moment, and once in a while a desperate runner dives across the line and goes down. When a podium place or yours is decided by under a tenth, the results show the photo finish: a line-scan picture where each runner appears at the instant their torso crossed, with the time scale in hundredths.
 
 **Mud that gets worse.** Every runner who crosses soft ground cuts it up a little more. On a wet course the back of the field runs on heavier ground than the leaders, and on a lapped course like Cinque Mulini the second and third time round is slower than the first. The commentary says when a section has gone. The courses are calibrated to real races, which were run on churned ground, so the ground starts a little firmer and the average cost is unchanged.
 
@@ -309,7 +309,7 @@ To try it on one machine: run the relay, serve the game, and in the browser's co
 
 **Leagues.** Race friends, then League. Friends who each play their own career, on their own devices, join one league with a six-character code. Each member's current runner (name, team, ratings, form, where they are in their season) is published to the league. When your career has a meet a friend would plausibly be at (the same level, sex and region, or a championship or big invitational; the pros meet anywhere), their runner is in your field, run by the computer on their real ratings. Finishing ahead of a friend at a meet is a win; the league table counts each meeting once, whichever of you recorded it, and shows head-to-heads.
 
-If you and a friend are at the same cross country meet at the same time (same season, week, meet, course and division), the week's card says so and offers to race it live. Whoever asks first hosts: their game builds the race from their own career, with the friend in it as a person, sends the field to the friend's game and runs it as an online race. Both careers record the result. If the friend's game never gets the race, the computer runs their runner. Leagues need an account (below).
+If you and a friend are at the same cross country meet at the same time (same season, week, meet, course and division), the week's card says so and offers to race it live. Whoever asks first hosts (if you both ask at the same moment, one game hosts and the other joins it): their game builds the race from their own career, with the friend in it as a person, sends the field to the friend's game and runs it as an online race. Both careers record the result. If the friend's game never gets the race, the computer runs their runner. Leagues need an account (below).
 
 **Accounts.** Accounts keep a profile's stats on more than one device, and keep leagues.
 

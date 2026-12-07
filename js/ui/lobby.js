@@ -24,7 +24,7 @@ function myself() {
   const s = store.get(MY, {}), q = store.get('harrier.quick', {}), pf = activeProfile(loadProfiles());
   return { name: cleanName(s.name || pf.name || q.name || 'Jordan Reyes'), kit: KIT_KEYS.includes(s.kit) ? s.kit : pf.kit, level: LEVELS.some((l) => l.k === s.level) ? s.level : 'star', str: STRENGTHS[s.str] ? s.str : 'allround', ready: false, prof: publicId(pf) };
 }
-const saveMe = (me) => store.set(MY, { name: me.name, kit: me.kit, level: me.level, str: me.str });
+const saveMe = (me) => store.set(MY, { ...store.get(MY, {}), name: me.name, kit: me.kit, level: me.level, str: me.str }); // keeps the host's last setup
 
 // --- the way in -------------------------------------------------------------------------
 export function multiEntry(app, note = '') {
