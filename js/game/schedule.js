@@ -5,17 +5,18 @@ import { CONFERENCES, programById, hasTeam, confMeetName } from './programs.js';
 
 export const REGIONS = {
   Northeast: { label: 'Northeast', courses: ['vcp', 'franklin', 'holmdel'], invite: 'franklin', big: 'vcp', conf: 'franklin', state: 'holmdel', regional: 'vcp' },
-  West: { label: 'West', courses: ['mtsac', 'balboa', 'crystal'], invite: 'balboa', big: 'mtsac', conf: 'crystal', state: 'mtsac', regional: 'mtsac' },
+  West: { label: 'West', courses: ['mtsac', 'balboa', 'crystal', 'woodward'], invite: 'balboa', big: 'mtsac', conf: 'crystal', state: 'woodward', regional: 'mtsac' },
   Northwest: { label: 'Northwest', courses: ['glendoveer'], invite: 'glendoveer', big: 'mtsac', conf: 'glendoveer', state: 'glendoveer', regional: 'glendoveer' },
-  Midwest: { label: 'Midwest', courses: ['zimmer', 'lavern', 'khp', 'ganscreek'], invite: 'zimmer', big: 'lavern', conf: 'zimmer', state: 'ganscreek', regional: 'zimmer' },
+  Midwest: { label: 'Midwest', courses: ['zimmer', 'lavern', 'khp', 'ganscreek', 'detweiller'], invite: 'zimmer', big: 'lavern', conf: 'detweiller', state: 'ganscreek', regional: 'zimmer' },
 };
 // college home courses by NCAA region (team manager)
 const COLLEGE_HOME = { Northeast: 'vcp', 'Mid-Atlantic': 'holmdel', Southeast: 'khp', South: 'apalachee', 'Great Lakes': 'lavern', Midwest: 'zimmer', 'South Central': 'osu', Mountain: 'mtsac', West: 'glendoveer' };
 // the NCAA championships move between the championship courses: mostly Terre Haute, with
-// seasons at Tallahassee (2021), Stillwater (2020, 2022) and Columbia (2025); pre-nationals run on the same course
-const NCAA_SITES = ['apalachee', 'lavern', 'lavern', 'osu', 'ganscreek']; // by season, mod 5
+// seasons at Tallahassee (2021), Stillwater (2020, 2022), Charlottesville (2023), Columbia (2025)
+// and Louisville (2012); pre-nationals run on the same course
+const NCAA_SITES = ['apalachee', 'lavern', 'lavern', 'osu', 'ganscreek', 'panorama', 'tomsawyer']; // by season, mod 7
 export const ncaaCourse = (season) => NCAA_SITES[(((season | 0) % NCAA_SITES.length) + NCAA_SITES.length) % NCAA_SITES.length];
-const SITE_CITY = { lavern: 'Terre Haute', apalachee: 'Tallahassee', osu: 'Stillwater', ganscreek: 'Columbia' };
+const SITE_CITY = { lavern: 'Terre Haute', apalachee: 'Tallahassee', osu: 'Stillwater', ganscreek: 'Columbia', panorama: 'Charlottesville', tomsawyer: 'Louisville' };
 
 const BIG_NAME = { vcp: 'Van Cortlandt Invitational', mtsac: 'Mt. SAC Invitational', lavern: 'Terre Haute Invitational', franklin: 'Franklin Park Classic' };
 
@@ -56,11 +57,14 @@ export function seasonSchedule(tier, region, season = 1, { teamMode = false, con
       M(12, { key: 'nationals', name: 'NCAA Championships', course: ncaaCourse(season), nTeams: 24, lvl: 10, champ: 'NCAA', needs: 'regional', champDist: true }), // the deepest field of the year: about 28:40 and 19:30, as the real meet
     ];
   }
-  const worlds = ['belgrade', 'bathurst', 'moesgaard'][(((season | 0) % 3) + 3) % 3];
+  const WORLDS = ['belgrade', 'bathurst', 'moesgaard', 'kololo', 'fukuoka', 'bydgoszcz'];
+  const worlds = WORLDS[(((season | 0) % WORLDS.length) + WORLDS.length) % WORLDS.length];
   // the tour meets alternate by season: Itálica and Elgoibar (World Athletics tour) in odd
-  // seasons, Cinque Mulini and Edinburgh in even ones; the Europeans at Abbotstown every third
+  // seasons, Cinque Mulini and Edinburgh in even ones; the Europeans every third, at
+  // Abbotstown and La Mandria in turn
   const odd = (season | 0) % 2 !== 0;
   const euro = (season | 0) % 3 === 2;
+  const euroCourse = Math.floor((season | 0) / 3) % 2 ? 'mandria' : 'abbotstown';
   return [
     T(1),
     odd ? M(2, { key: 'italica', name: 'Cross de Itálica', course: 'italica', nTeams: 9, lvl: 0 }) : M(2, { key: 'cinque', name: 'Cinque Mulini', course: 'cinque', nTeams: 9, lvl: 0 }),
@@ -69,7 +73,7 @@ export function seasonSchedule(tier, region, season = 1, { teamMode = false, con
     T(5),
     M(6, { key: 'trials', name: 'National trials', course: 'franklin', nTeams: 4, lvl: -2, clubs: true, champ: 'National', qualify: { indiv: 6 } }),
     T(7),
-    euro ? M(8, { key: 'euro', name: 'European Cross Country', course: 'abbotstown', nTeams: 10, lvl: 0 }) : M(8, { key: 'parliament', name: 'Parliament Hill National', course: 'parliament', nTeams: 8, lvl: -1 }),
+    euro ? M(8, { key: 'euro', name: 'European Cross Country', course: euroCourse, nTeams: 10, lvl: 0 }) : M(8, { key: 'parliament', name: 'Parliament Hill National', course: 'parliament', nTeams: 8, lvl: -1 }),
     T(9),
     M(10, { key: 'worlds', name: 'World Championships', course: worlds, nTeams: 14, lvl: 3, champ: 'World', needs: 'trials' }),
   ];
@@ -85,7 +89,7 @@ function courseName(id) { return courseById(id).name; }
 const EARLY = {
   Northeast: { course: 'vcp', name: 'Bronx Collegiate Invitational' },
   'Mid-Atlantic': { course: 'lehigh', name: 'Paul Short Run' },
-  Southeast: { course: 'khp', name: 'Bluegrass Invitational' },
+  Southeast: { course: 'panorama', name: 'Blue Ridge Collegiate Open' },
   South: { course: 'apalachee', name: 'Panhandle Invitational' },
   'Great Lakes': { course: 'lavern', name: 'Wabash Valley Opener' },
   Midwest: { course: 'zimmer', name: 'Prairie Collegiate Open' },

@@ -54,8 +54,15 @@ test('the newer courses: real distances, sources and records', () => {
   assert.equal(D('abbotstown', 'proM'), 10000); assert.equal(D('abbotstown', 'proW'), 8000);
   assert.equal(D('italica', 'proM'), 9550); assert.equal(D('italica', 'proW'), 9550);
   assert.equal(D('elgoibar', 'proM'), 9707); assert.equal(D('elgoibar', 'proW'), 7620);
-  for (const id of ['crystal', 'ganscreek', 'lehigh', 'italica', 'elgoibar']) assert.ok(courseById(id).source && !courseById(id).source.approx, `${id} is traced`);
-  for (const id of ['abbotstown']) assert.ok(courseById(id).source?.approx, `${id} is marked as a hand-laid loop`);
+  assert.equal(D('panorama', 'colW'), 6000); assert.equal(D('tomsawyer', 'colM'), 8000);
+  assert.equal(D('woodward', 'hsB'), 5000); assert.equal(D('detweiller', 'hsG'), 4828); // 3 miles
+  assert.equal(D('kololo', 'proM'), 9858); assert.equal(D('kololo', 'proW'), 9858);
+  assert.equal(D('fukuoka', 'proM'), 12000); assert.equal(D('fukuoka', 'proW'), 8000);
+  assert.equal(D('bydgoszcz', 'proM'), 11148); assert.equal(D('bydgoszcz', 'proW'), 7488);
+  assert.equal(D('mandria', 'proM'), 9672); assert.equal(D('mandria', 'proW'), 7662);
+  assert.equal(courseById('kololo').alt, 1200);
+  for (const id of ['crystal', 'ganscreek', 'lehigh', 'italica', 'elgoibar', 'panorama', 'detweiller']) assert.ok(courseById(id).source && !courseById(id).source.approx, `${id} is traced`);
+  for (const id of ['abbotstown', 'tomsawyer', 'woodward', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria']) assert.ok(courseById(id).source?.approx, `${id} is marked as a hand-laid loop`);
   // every real-world mark is on a course and distance the game races
   for (const r of REAL_RECORDS) {
     const c = courseById(r.venue);
@@ -73,8 +80,10 @@ test('career schedules only use real courses, and the new ones appear', () => {
     for (const p of PROGRAMS) for (const m of collegeCareerSchedule(p, season).filter((e) => e.meet)) used.add(m.meet.course);
   }
   for (const id of used) assert.ok(courseById(id), `scheduled course ${id} exists`);
-  for (const id of ['crystal', 'lehigh', 'ganscreek', 'italica', 'elgoibar', 'abbotstown']) assert.ok(used.has(id), `${id} is on a career calendar`);
+  for (const id of ['crystal', 'lehigh', 'ganscreek', 'italica', 'elgoibar', 'abbotstown', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria']) assert.ok(used.has(id), `${id} is on a career calendar`);
   assert.ok([1, 2, 3, 4, 5].some((s) => ncaaCourse(s) === 'ganscreek'), 'Gans Creek hosts the NCAA final in the rotation');
+  for (const id of ['panorama', 'tomsawyer']) assert.ok([1, 2, 3, 4, 5, 6, 7].some((s) => ncaaCourse(s) === id), `${id} hosts the NCAA final in the rotation`);
+  assert.equal(REGIONS.West.state, 'woodward', 'California state meet at Woodward Park');
   const penn = PROGRAMS.find((p) => p.region === 'Mid-Atlantic');
   assert.equal(collegeCareerSchedule(penn, 1).find((e) => e.meet?.key === 'early').meet.course, 'lehigh', 'Mid-Atlantic colleges open at the Paul Short Run');
 });
@@ -98,14 +107,23 @@ test('the newer courses are calibrated to real winning times', () => {
   near(champWinner('italica', 'proM', null, 88), 27 * 60 + 36, 0.03, 'Itálica men 9.55 km (27:36 in 2026)');
   near(champWinner('elgoibar', 'proM', null, 88), 29 * 60 + 33, 0.03, 'Elgoibar men 9.707 km (29:33 in 2026)');
   near(champWinner('crystal', 'hsB', null, 63), 14 * 60 + 30, 0.04, 'Crystal Springs boys 2.95 mi (about 14:30 for a top state field)');
+  near(champWinner('panorama', 'colM', 10000, 79), 28 * 60 + 37.7, 0.03, 'Panorama Farms NCAA men 10K (28:37.7 in 2023)');
+  near(champWinner('panorama', 'colW', null, 79), 18 * 60 + 55.2, 0.03, 'Panorama Farms NCAA women 6K (18:55.2 in 2023)');
+  near(champWinner('tomsawyer', 'colM', 10000, 79), 28 * 60 + 31.3, 0.03, 'Tom Sawyer NCAA men 10K (28:31.3 in 2012)');
+  near(champWinner('woodward', 'hsB', null, 63), 14 * 60 + 24, 0.04, 'Woodward Park boys 5K (state meet record 14:24.0)');
+  near(champWinner('detweiller', 'hsB', null, 63), 13 * 60 + 49.9, 0.03, 'Detweiller boys 3 mi (state meet record 13:49.86)');
+  near(champWinner('kololo', 'proM', null, 88), 28 * 60 + 24, 0.03, 'Kampala men 9.858 km (28:24 in 2017)');
+  near(champWinner('fukuoka', 'proW', null, 88), 25 * 60 + 21, 0.03, 'Fukuoka women 8 km (25:21 in 2006)');
+  near(champWinner('bydgoszcz', 'proM', null, 88), 32 * 60 + 45, 0.03, 'Bydgoszcz men 11.148 km (32:45 in 2013)');
+  near(champWinner('mandria', 'proW', null, 88), 26 * 60 + 25, 0.03, 'La Mandria women 7.662 km (26:25 in 2022)');
 });
 
 // The traced Lehigh, Itálica and Elgoibar loops (and the Abbotstown and Gans Creek ones) turn where their paths
 // do: no bend so tight that the course's edges fold back on themselves or jump from one metre
 // to the next, which would make runners there skip across the screen.
 test('the re-traced courses have no folds or jumps in their plans', () => {
-  for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown', 'ganscreek']) {
-    const course = courseById(id), div = id === 'lehigh' ? 'colM' : 'proM';
+  for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria']) {
+    const course = courseById(id), div = ['lehigh', 'panorama', 'tomsawyer'].includes(id) ? 'colM' : ['woodward', 'detweiller'].includes(id) ? 'hsB' : 'proM';
     const f = makeField(new RNG(3), { divKey: div, nTeams: 5, level: 60 });
     const P = new Race({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('pro'), seed: 1, weather: false }).plan;
     let kmax = 0;

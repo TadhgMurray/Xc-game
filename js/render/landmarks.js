@@ -277,6 +277,17 @@ export const LANDMARKS = {
     for (let a = -77; a <= 77; a += 3) ctx.lineTo(x + a * k, y - (12.6 + 5 + 4 * Math.sin((a + 77) / 25)) * k);
     ctx.lineTo(x + 77 * k, y - 12.6 * k); ctx.closePath(); ctx.fill();
   } },
+  // the Castello della Mandria at La Mandria: a long, low royal farm palace of pale ochre
+  // plaster under terracotta roofs, a taller centre block and rows of windows
+  mandria: { w: 150, h: 20, draw(ctx, x, y, k, C) {
+    rect(ctx, x, y, k, -75, 0, 150, 10, C('#c9ad7e'));
+    poly(ctx, x, y, k, [[-76, 10], [76, 10], [73, 13.5], [-73, 13.5]], C('#9c5a3c'));
+    rect(ctx, x, y, k, -16, 0, 32, 14, C('#d1b689'));
+    poly(ctx, x, y, k, [[-17, 14], [17, 14], [13, 18.5], [-13, 18.5]], C('#8f5236'));
+    for (let a = -71; a < 71; a += 5) { if (Math.abs(a) < 18) continue; for (const b of [1.8, 6]) rect(ctx, x, y, k, a, b, 1.6, 2.4, C('#4f4236')); }
+    for (let a = -13; a < 14; a += 4) for (const b of [2, 6.5, 10.5]) rect(ctx, x, y, k, a, b, 1.8, 2.4, C('#4f4236'));
+    rect(ctx, x, y, k, -2.5, 0, 5, 4.6, C('#3e342b'));
+  } },
 };
 
 // Map units and directions to world metres, given the plan's metres-per-map-unit.
