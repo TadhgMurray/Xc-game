@@ -1,7 +1,8 @@
 // Multiplayer on the race screen. runRace (raceScreen.js) takes an optional `multi` object of
 // hooks; this file makes them:
-//   localHooks(race, humans)            two to four people on one screen: keys, controllers,
-//                                       or the two halves of a touch screen
+//   localHooks(race, humans, { split }) two to four people on one screen: keys, controllers,
+//                                       or the two halves of a touch screen; one picture, or
+//                                       a view each (split: splitScreen.js)
 //   netHooks(race, session, { host })   an online race: the host runs it and sends snapshots,
 //                                       a guest shows them and sends its controls
 // Hooks runRace calls: attach, consoleHtml, onKey, pointer, hud, frame, advance, localDone,
@@ -12,6 +13,7 @@ import { shortName } from '../sim/athlete.js';
 import { takeDial, DIP_M } from '../sim/race.js';
 import { encodeSnap, decodeSnap, encodeInput, applyInput, readFlags, finOf, PER } from '../net/protocol.js';
 import { statusHtml } from './facts.js';
+import { splitScreen } from './splitScreen.js';
 
 export function gamepads() { try { return [...(navigator.getGamepads?.() || [])].filter((p) => p && p.connected !== false); } catch { return []; } }
 const touchDevice = () => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } };
@@ -68,10 +70,11 @@ function controls(race, P, assistOf) {
   };
 }
 
-export function localHooks(race, humans) {
+export function localHooks(race, humans, { split = false } = {}) {
   const locals = race.humans.slice().sort((a, b) => +a.ath.id.slice(1) - +b.ath.id.slice(1));
   const n = locals.length, touchMode = touchDevice() && n === 2;
-  let api = null, cam = 'lead', turnNote = false;
+  let api = null, cam = 'lead', turnNote = false, sv = null; // sv: the split screen, while it's up
+  const msgs = []; // split screen: a player's own race lines, shown in their panel for a few seconds
   const held = new Map(); // key code -> seconds held
   const assistOf = () => api?.root.dataset.assist || 'full';
   const ctl = locals.map((P) => controls(race, P, assistOf));
@@ -104,13 +107,15 @@ export function localHooks(race, humans) {
           const d = document.createElement('div'); d.className = `mp-side ${side}`; d.innerHTML = panel(locals[i], i); hud.appendChild(d);
         }
       }
+      if (split) sv = splitScreen(a, locals, { panel, touch: touchMode });
       follow();
     },
     consoleHtml() {
+      if (split) return `<div class="ctrls mp-panels n${n}"></div>`; // the panels are in the views
       return `<div class="ctrls mp-panels n${n}">${touchMode ? '' : locals.map(panel).join('')}<div class="mp-cam"><button class="cbtn" data-mcam="1" title="Who the camera follows (C)">Camera: <b>${esc(camLabel())}</b></button></div></div>`;
     },
     onKey(e) {
-      if (e.code === 'KeyC') { if (e.type === 'keydown' && !e.repeat) cycleCam(); return true; }
+      if (e.code === 'KeyC') { if (e.type === 'keydown' && !e.repeat && !sv) cycleCam(); return true; }
       const k = keyOwner(e.code);
       if (!k) return false;
       e.preventDefault();
@@ -125,6 +130,7 @@ export function localHooks(race, humans) {
     pointer(e) {
       if (e.type === 'pointerdown') {
         const cb = e.target.closest('[data-mcam]'); if (cb) { cycleCam(); return true; }
+        const vb = e.target.closest('[data-sview]'); if (vb) { sv?.toggle(+vb.dataset.sview); e.preventDefault(); return true; }
         const b = e.target.closest('[data-mact]'); if (!b) return false;
         const i = +b.dataset.pi, act = b.dataset.mact, c = ctl[i];
         ptrs.set(e.pointerId, { i, act, b });
@@ -150,7 +156,7 @@ export function localHooks(race, humans) {
       follow();
       checkTurn();
     },
-    hud() {
+    hud(dt) {
       const assist = assistOf();
       for (let i = 0; i < n; i++) {
         const P = locals[i], el = $(`.mp-pl[data-pi="${i}"]`, api.root); if (!el) continue;
@@ -163,19 +169,21 @@ export function localHooks(race, humans) {
         tank.querySelector('i').style.width = g.gas * 100 + '%';
         tank.classList.toggle('low', g.gas < 0.35); tank.classList.toggle('empty', g.gas < 0.08);
         el.querySelector('.mp-gas').textContent = Math.round(g.gas * 100) + '%';
-        const st = shortStatus(race, P, assist), se = el.querySelector('.mp-st');
+        const m = msgs[i], st = m && m.until > performance.now() ? m.text : shortStatus(race, P, assist), se = el.querySelector('.mp-st');
         if (se.dataset.t !== st) { se.dataset.t = st; se.innerHTML = st ? statusHtml([`<span>${esc(st)}</span>`]) : ''; }
         el.classList.toggle('done', !!P.done);
         for (const b of el.querySelectorAll('[data-mact=follow]')) b.classList.toggle('on', !!P.ctrl.follow);
         for (const b of el.querySelectorAll('[data-mact=surge]')) b.textContent = !P.done && race.D - P.s < DIP_M && P.dipAt == null ? 'Dip' : 'Surge';
       }
+      sv?.hud(dt);
     },
     keysHtml() {
       const rows = touchMode
         ? [['P1', 'The buttons on the left.'], ['P2', 'The buttons on the right.'], ['Hold', 'Push or Ease to change your effort, an arrow to steer, Surge to surge. Near the line Surge turns into Dip.']]
         : [['P1', '↑ ↓ effort, ← → steer, Space to surge (and dip at the line), right Shift to follow, / for auto-pace.'], ['P2', 'W S effort, A D steer, left Shift to surge (and dip), Q to follow, E for auto-pace.']];
       if (n > 2) rows.push(['P3 P4', 'Controllers: stick or d-pad for effort and steering, A to surge, X to follow, Y for auto-pace.']);
-      rows.push(['C', 'Camera: whoever of you is in front, or one of you.'], ['V', 'Side view or behind.'], ['P', 'Pause.']);
+      if (split) rows.push(['V', 'Every view from the side or from behind. Each view\'s own button turns just that one.'], ['P', 'Pause.']);
+      else rows.push(['C', 'Camera: whoever of you is in front, or one of you.'], ['V', 'Side view or behind.'], ['P', 'Pause.']);
       return `<div class="keys">${rows.map(([k, t]) => `<kbd>${k}</kbd><span>${t}</span>`).join('')}</div>`;
     },
     localDone: () => locals.every((P) => P.done),
@@ -184,15 +192,24 @@ export function localHooks(race, humans) {
       return `<div class="card done"><h3>Everyone's in</h3>${locals.map((P) => `<p class="mp-fin"><b style="background:${P.tag}">${esc(nameOf(P))}</b> <span class="lcd">${ordinal(P.place)}</span> <span class="lcd">${fmtTime(P.time)}</span>${P === W ? ' Won it.' : ''}</p>`).join('')}<p>${race.runners.length - race.finishers.length} still out on the course.</p>
         <div class="btn-row"><button class="btn go" data-o="res">See results</button><button class="btn" data-o="watch">Watch the rest</button></div></div>`;
     },
-    // "you" lines are about one player: say whose
+    // "you" lines are about one player: say whose. With a split screen they go to that
+    // player's panel instead, and the race's own lines stay on the shared ticker.
     evText(ev) {
       if (ev.type !== 'player' || !ev.who) return ev.text;
       const r = locals.find((x) => x.ath.id === ev.who);
+      if (r && sv) { msgs[locals.indexOf(r)] = { text: ev.text, until: performance.now() + 6000 }; return null; }
       return r ? `${nameOf(r)}: ${ev.text}` : ev.text;
     },
-    spectate() { $$('.mp-side', api.root).forEach((x) => x.remove()); api.root.classList.remove('mp-touch'); },
-    cleanup() { api?.root.classList.remove('mp-local', 'mp-touch'); $$('.mp-side', api?.root).forEach((x) => x.remove()); },
+    spectate() { sv?.remove(); sv = null; $$('.mp-side', api.root).forEach((x) => x.remove()); api.root.classList.remove('mp-touch'); },
+    cleanup() { sv?.remove(); sv = null; api?.root.classList.remove('mp-local', 'mp-touch'); $$('.mp-side', api?.root).forEach((x) => x.remove()); },
   };
+  // split screen: runRace draws (and warms up) the views through these, and V turns them all
+  if (split) Object.assign(H, {
+    draw: (dt) => (sv ? sv.draw(dt) : api.scene.frame(dt)),
+    warmUp: () => (sv ? sv.warmUp() : api.scene.warmUp()),
+    onView: (v) => sv?.setAll(v),
+    resize: () => sv?.resize(),
+  });
   function cycleCam() {
     cam = cam === 'lead' ? 0 : cam + 1 < n ? cam + 1 : 'lead';
     const b = $('[data-mcam] b', api.root); if (b) b.textContent = camLabel();
@@ -211,7 +228,7 @@ export function localHooks(race, humans) {
     for (let j = 0; j < list.length && 2 + j < n; j++) {
       const gp = list[j], c = ctl[2 + j], P = locals[2 + j], prev = pads[j] || {};
       const btn = (k) => !!gp.buttons[k]?.pressed, ax = (k) => gp.axes[k] || 0;
-      const now = { up: btn(12) || ax(1) < -0.5, down: btn(13) || ax(1) > 0.5, left: btn(14) || ax(0) < -0.5, right: btn(15) || ax(0) > 0.5, surge: btn(0) || btn(7), follow: btn(2), auto: btn(3) };
+      const now = { up: btn(12) || ax(1) < -0.5, down: btn(13) || ax(1) > 0.5, left: btn(14) || ax(0) < -0.5, right: btn(15) || ax(0) > 0.5, surge: btn(0) || btn(7), follow: btn(2), auto: btn(3), view: btn(8) };
       if (now.up) c.effort(prev.up ? RATE * dt : 0.005);
       if (now.down) c.effort(-(prev.down ? RATE * dt : 0.005));
       const st = now.left ? -1 : now.right ? 1 : 0;
@@ -219,6 +236,7 @@ export function localHooks(race, humans) {
       if (now.surge !== !!prev.surge) c.surge(now.surge);
       if (now.follow && !prev.follow) c.follow();
       if (now.auto && !prev.auto) c.auto();
+      if (now.view && !prev.view) sv?.toggle(2 + j); // Back (Select): this player's own view
       pads[j] = now;
     }
   }

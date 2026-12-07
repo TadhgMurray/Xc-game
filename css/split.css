@@ -1,0 +1,50 @@
+/* ---------- split screen: a view each (js/ui/splitScreen.js) ---------- */
+.mp-split .race-cv { visibility: hidden; } /* the one picture waits underneath, for watching the rest */
+.split { position: absolute; left: 0; right: 0; top: 0; bottom: var(--console-h, 0px); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 3px; background: #000; }
+.split.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.split.r2 { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.sv { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
+.sv-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sv-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: var(--board); border-top: 4px solid var(--tag, #fff); color: #fff; font-family: var(--text); }
+.sv-foot .mp-pl { flex: 1 1 auto; min-width: 0; border-left: 0; padding: 0; }
+.sv-view { flex: none; align-self: flex-start; min-height: 32px; min-width: 64px; padding: 4px 10px; font-size: 13px; }
+.sv-who { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; font: 700 15px/1.1 var(--text); }
+.sv-who .sv-place { margin-left: auto; font: 400 22px/.8 var(--lcd); }
+.sv[data-watch]:not([data-watch=""])::after { content: attr(data-watch); position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: rgba(12, 13, 12, .82); color: #fff; font: 700 14px/1 var(--text); padding: 6px 9px; border-left: 4px solid var(--tag, #fff); pointer-events: none; }
+/* three players: the fourth quarter has the course map and the standings */
+.sv-info { background: var(--board); color: #fff; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 10px; padding: 10px 12px; font-size: 14px; }
+.sv-map { width: 100%; height: 100%; min-height: 0; display: block; }
+.sv-rows { align-self: center; }
+.sv-rows .brow { padding: 2px 6px; }
+.sv-rows .brow.me { background: var(--tag, var(--flag)); }
+/* three or four views: a shorter panel, the two gauges side by side, no key list */
+.split.r2 .sv-foot .mp-pl { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
+.split.r2 .sv-foot .mp-top, .split.r2 .sv-foot .mp-st { grid-column: 1 / -1; }
+.split.r2 .sv-foot .mp-keys { display: none; }
+.split.r2 .sv-foot .mp-place { font-size: 22px; }
+/* the clock and the race are a bar across the top, the views below it; the panels are in the
+   views, so the console goes (its speed buttons are in the bar) */
+.mp-split .hud-top { background: var(--board); padding: 0; align-items: stretch; }
+.mp-split .hud-where { background: transparent; padding: 5px 12px; }
+.mp-split .hud-where .n, .mp-split .hud-where .wx { display: none; }
+.mp-split .hud-where .s { font-size: 20px; }
+.mp-split .clock { font-size: 34px; padding: 6px 12px 2px; }
+.mp-split .dist { padding: 6px 12px 4px 10px; }
+.mp-split .dist b { font-size: 22px; }
+.mp-split .hud-top .iconbtn { height: auto; min-height: 44px; }
+.mp-split .hud-top .speed { order: 3; align-items: center; margin-right: 8px; }
+.mp-split:not(.mp-touch) .console { display: none; }
+.mp-split .ticker { bottom: auto; top: calc(var(--split-top, 52px) + 8px); }
+.mp-split #h-view { display: none; } /* each view has its own; V still turns them all */
+/* a sideways phone: the views between the two players' buttons */
+.mp-split.mp-touch .split { left: var(--sw); right: var(--sw); }
+.mp-split.mp-touch .hud-top { background: transparent; }
+.mp-split.mp-touch .sv-foot { top: 4px; bottom: auto; right: auto; left: 4px; padding: 3px; gap: 6px; border-top: 0; border-left: 4px solid var(--tag, #fff); background: rgba(12, 13, 12, .82); }
+.mp-split.mp-touch .sv-view { min-height: 30px; min-width: 52px; padding: 2px 6px; }
+.mp-split.mp-touch .ticker { left: calc(var(--sw) + 6px); bottom: calc(var(--console-h, 60px) + 4px); top: auto; }
+.mp-split.mp-touch .ticker div { font-size: 13px; padding: 3px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.mp-split.mp-touch .ticker div:not(:last-child) { display: none; } /* one line: the views are small */
+@media (max-width: 1000px), (max-height: 620px) {
+  .sv-foot { padding: 4px 8px; gap: 6px; }
+  .sv-foot .mp-keys { display: none; }
+}

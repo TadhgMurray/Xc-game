@@ -81,6 +81,7 @@ export function runRace(app, opts) {
     if (pick) store.set('harrier.viewPick', v);
     $('#h-view', root).textContent = v === 'chase' ? 'Side view' : 'Behind';
     $('#h-view', root).classList.toggle('on', v === 'chase');
+    mp?.onView?.(v); // split screen: every view
   };
   setView(store.get('harrier.viewPick') === 'side' ? 'side' : 'chase');
   if (mode === 'manager' && myTeam) {
@@ -106,7 +107,7 @@ export function runRace(app, opts) {
   const ctrl = P?.ctrl;
   const touch = () => { if (ctrl) ctrl.touched = true; };
   const effortBy = (d) => { if (!ctrl) return; takeDial(race, P); ctrl.effort = clamp(ctrl.effort + d, 0.7, 1.4); };
-  const setGfx = (g) => { scene.setGfx(g); $$('[data-gfx]', root).forEach((x) => x.classList.toggle('on', x.dataset.gfx === scene.style)); };
+  const setGfx = (g) => { scene.setGfx(g); mp?.setGfx?.(); $$('[data-gfx]', root).forEach((x) => x.classList.toggle('on', x.dataset.gfx === scene.style)); };
   // steering: hold a direction to drift across the course, let go to hold that line
   const steer = (dir) => { if (!ctrl) return; ctrl.steer = dir; if (!dir && P) P.lt = P.l; };
   // assists: full (pacing arrow, hints, auto-pace), hints (no arrow or auto-pace), or none
@@ -371,7 +372,7 @@ export function runRace(app, opts) {
     release();
     mp?.cleanup?.();
   }
-  const onResize = () => scene.resize();
+  const onResize = () => { scene.resize(); mp?.resize?.(); };
   window.addEventListener('resize', onResize);
 
   // --- HUD updates -------------------------------------------------------
@@ -600,8 +601,10 @@ export function runRace(app, opts) {
     scene.timeScale = state.paused ? 0 : state.speed;
     // while the start sheet covers the race, the scene's pictures are made a piece a frame;
     // once it's gone, whatever is left all at once
-    if (!state.warm) state.warm = $('.sheetc', root) ? scene.warmUp() : (() => { while (!scene.warmUp()); return true; })();
-    if (state.warm) scene.frame(state.paused ? 0 : dt);
+    // (split screen: a view each, drawn by the multi hooks)
+    const warmUp = () => (mp?.warmUp ? mp.warmUp() : scene.warmUp());
+    if (!state.warm) state.warm = $('.sheetc', root) ? warmUp() : (() => { while (!warmUp()); return true; })();
+    if (state.warm) mp?.draw ? mp.draw(state.paused ? 0 : dt) : scene.frame(state.paused ? 0 : dt);
     hud(dt);
     sound.update({ race, focus: scene.follow || P || race.order[0], P, speed: state.speed, paused: state.paused && race.t > 0, view: scene.view, dt });
     if ((mp?.localDone ? mp.localDone() : P && P.done) && !state.playerDoneShown) {

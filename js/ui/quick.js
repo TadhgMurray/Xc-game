@@ -16,7 +16,7 @@ import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
 import { eventFit, specialize } from '../sim/trackEvents.js';
-import { playersBlock, onPlayersClick, readNames, localPlayers, localRace, maxLocal } from './quickMulti.js';
+import { playersBlock, onPlayersClick, readNames, localPlayers, localRace, maxLocal, splitOn } from './quickMulti.js';
 import { localHooks } from './multi.js';
 import { courseLook } from './look.js';
 
@@ -85,7 +85,7 @@ export const FIELDS = {
 export function quickRace(app, preset = {}) {
   const saved = store.get('harrier.quick', {});
   const st = { kind: preset.course ? 'xc' : preset.track ? 'track' : saved.kind || 'xc', track: preset.track || saved.track || 'hayward', ev: saved.ev || {}, course: preset.course || saved.course || 'vcp', div: saved.div || 'hsB', field: saved.field || 'inv', role: saved.role || 'race', level: saved.level || 'star', str: STRENGTHS[saved.str] ? saved.str : 'allround', name: saved.name || 'Jordan Reyes' };
-  st.players = clamp(+saved.players || 1, 1, 4); st.mp = localPlayers(saved.mp); // more than one player on this screen (quickMulti.js)
+  st.players = clamp(+saved.players || 1, 1, 4); st.mp = localPlayers(saved.mp); st.screen = saved.screen; // more than one player on this screen (quickMulti.js)
   const render = () => {
     const tier = DIVISIONS[st.div].tier, trk = st.kind === 'track';
     const tc = courseById(st.track), fields = fieldsFor(tier, trk, tc);
@@ -164,7 +164,7 @@ export function quickRace(app, preset = {}) {
     if (st.role === 'race' && st.players > 1) { // two to four on this screen
       const { race, humans } = localRace(st);
       const back = () => quickRace(app, trk ? { track: st.track } : { course: st.course });
-      return runRace(app, { race, mode: 'player', multi: localHooks(race, humans), onDone: back, continueLabel: 'Back to setup', onQuit: back });
+      return runRace(app, { race, mode: 'player', multi: localHooks(race, humans, { split: splitOn(st) }), onDone: back, continueLabel: 'Back to setup', onQuit: back });
     }
     const course = courseById(trk ? st.track : st.course);
     const f = fieldsFor(tier, trk, course).find((x) => x.k === st.field);

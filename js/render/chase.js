@@ -479,7 +479,7 @@ export class ChaseView {
 
     // samples along the course ahead, and the lines the ground in front of each hides below
     const cs = this.cs, D = tr.D;
-    const sMax = Math.min(cs + 340, D + 70);
+    const sMax = Math.min(cs + (sc.opts.reach || 340), D + 70); // (a small view of a split screen: less far)
     const S = this.samples(cs, sMax);
     const edge = (q, off, h = 0) => [...this.side(q.a, off), q.z + h + this.bank(q.s ?? 0, off)];
     const { clip, low, by } = this.crests(S, H);
@@ -975,7 +975,7 @@ export class ChaseView {
         const p = pt(off, hop); if (!p) return;
         const walk = r.done && r.v < 2.6;
         const cad = walk ? 0.9 : 0.55 + r.v * 0.18;
-        if (r.v > 0.05) r.phase += dt * cad * TAU * rate;
+        if (r.v > 0.05) sc.stride(r, dt * cad * TAU * rate);
         if (p.x < -p.k || p.x > sc.W + p.k) return;
         // a nearer runner who hides the one we follow on screen fades, but stays solid
         // enough to read (never below 0.55); nobody else fades

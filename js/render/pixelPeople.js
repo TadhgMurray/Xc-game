@@ -16,14 +16,24 @@ function hash(s) { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCod
 
 export class PixelPeople {
   constructor(sc) {
-    this.sc = sc; this.cache = new Map(); this.n = 0; this.bt = 0; this.px = 0;
+    this.sc = sc; this.n = 0; this.bt = 0;
     this.f = sc.fine || 1;
+    // the views of a split screen (Scene opts.shared) share what they bake: a runner at a size
+    // and a frame of the stride is baked once for all of them (at the same fine grid)
+    const sh = sc.opts?.shared, mem = { cache: new Map(), px: 0 };
+    this.mem = sh ? ((sh.people ||= {})[this.f] ||= mem) : mem;
+    this.cache = this.mem.cache;
     this.layer = this.f > 1 ? new FineLayer(sc.art.width, sc.art.height, this.f) : null;
   }
   // called once a frame: sprites are baked within a budget of baking time (bt, ms), so a
   // crowd of new runners coming into view never stalls a frame
-  tick() { this.n = 0; this.bt = 0; this.waited = this.wait; this.wait = 0; this.big = 0; this.layer?.reset(); }
-  room() { return this.n < 1 || this.bt < 1.2; }
+  // (with a split screen the views share 2.4 ms a frame between them, and each still gets one)
+  tick() {
+    this.n = 0; this.bt = 0; this.waited = this.wait; this.wait = 0; this.big = 0; this.layer?.reset();
+    const t = this.sc.opts?.shared?.tick;
+    if (t === undefined || this.mem.btTick !== t) { this.mem.btTick = t; this.mem.bt = 0; }
+  }
+  room() { return this.n < 1 || (this.bt < 1.2 && !(this.mem.bt > 2.4)); }
   // a figure taller than the view (right by the lens) is left to the plain drawing
   tooBig(kArt) { return kArt > this.sc.art.height * 0.8; }
   // supersampling for a bake: less for big sprites, which have pixels to spare
@@ -42,7 +52,7 @@ export class PixelPeople {
     this.keep(spriteColours(pp));
     const cv = document.createElement('canvas'); cv.width = wc; cv.height = hc;
     cv.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(new Uint8ClampedArray(pp.buffer.slice(0)), wc, hc), 0, 0);
-    this.bt += performance.now() - t0;
+    this.bt += performance.now() - t0; this.mem.bt = (this.mem.bt || 0) + performance.now() - t0;
     return { px, w, h, pp, pw: wc, ph: hc, cv, ox, oy, size: w * h + wc * hc };
   }
   // a sprite sized in CSS pixels whose drawing code works in CSS pixels (a canvas at art pixels,
@@ -59,9 +69,9 @@ export class PixelPeople {
     let s = this.cache.get(key);
     if (s) { this.cache.delete(key); this.cache.set(key, s); return s; } // most recently used last
     if (!must && !this.room()) { this.wait++; return null; }
-    s = make(); this.cache.set(key, s); this.px += s.size;
+    s = make(); this.cache.set(key, s); this.mem.px += s.size;
     // kept to about 24 million pixels: the least recently used go first
-    for (const [k, v] of this.cache) { if (this.px <= 24e6) break; this.cache.delete(k); this.px -= v.size; }
+    for (const [k, v] of this.cache) { if (this.mem.px <= 24e6) break; this.cache.delete(k); this.mem.px -= v.size; }
     return s;
   }
   // get(), but while a runner's sprite at a new size waits its turn to be baked, the one they

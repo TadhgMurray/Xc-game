@@ -13,6 +13,7 @@ import { KITS, kitTeam, tagColor } from '../game/multi.js';
 import { gameChecks } from '../net/session.js';
 import { STRENGTHS, LEVELS, fieldsFor, trackN, trackField } from './quick.js';
 import { gamepads } from './multi.js';
+import { splitFits } from './splitScreen.js';
 import { loadProfiles, activeProfile, profileByName, publicId } from '../game/profiles.js';
 
 export const eventsFor = (tier, c) => (c?.indoor ? INDOOR_QUICK[tier] : TRACK_EVENTS[tier]);
@@ -85,12 +86,19 @@ export function localPlayers(saved) {
 }
 const HOW = ['Arrow keys, Space to surge', 'W A S D, left Shift to surge', 'Controller 1', 'Controller 2'];
 const HOW_TOUCH = ['Left side of the screen', 'Right side of the screen', 'Controller 1', 'Controller 2'];
+// Split screen (a view each, splitScreen.js) or the shared view (one picture). Until you pick,
+// split on a screen wide enough for it, shared on a phone.
+export const splitOn = (st) => (st.screen === 'split' || st.screen === 'shared' ? st.screen === 'split' : splitFits(window.innerWidth, window.innerHeight));
 // the "Players" choice and a row for each extra player (player 1 uses the usual name and level)
 export function playersBlock(st, trk) {
   const n = st.players || 1, max = Math.max(n, maxLocal()), how = touchDevice() ? HOW_TOUCH : HOW;
-  const strs = Object.entries(STRENGTHS).filter(([, t]) => trk || !t.track);
+  const strs = Object.entries(STRENGTHS).filter(([, t]) => trk || !t.track), split = splitOn(st);
+  const note = n === 1 ? (max < 3 ? 'Two can share a keyboard. Three or four need a controller each: plug one in and press a button.' : 'Two can share a keyboard; players 3 and 4 use controllers.')
+    : split ? `A view each, following your own runner.${touchDevice() ? ' Hold the phone sideways, though the views are small on a phone.' : ''}`
+    : touchDevice() ? 'One picture, following whoever of you is in front. Two on one screen works with the phone held sideways.' : 'You share one picture, and the camera follows whoever of you is in front.';
   return `<div><span class="label">Players</span><div class="seg" data-k="players">${[1, 2, 3, 4].map((k) => `<button data-v="${k}" class="${n === k ? 'on' : ''}" ${k > max ? 'disabled title="Plug in a controller and press a button on it"' : ''}>${k}</button>`).join('')}</div>
-    <div class="muted" style="font-size:14px;margin-top:6px">${n === 1 ? (max < 3 ? 'Two can share a keyboard. Three or four need a controller each: plug one in and press a button.' : 'Two can share a keyboard; players 3 and 4 use controllers.') : touchDevice() ? 'Two on one screen works with the phone held sideways.' : 'You share the screen, and the camera follows whoever of you is in front.'}</div></div>
+    ${n > 1 ? `<span class="label" style="margin-top:12px">Screen</span><div class="seg" data-k="screen"><button data-v="shared" class="${split ? '' : 'on'}">Shared view</button><button data-v="split" class="${split ? 'on' : ''}">Split screen</button></div>` : ''}
+    <div class="muted" style="font-size:14px;margin-top:6px">${note}</div></div>
     ${n > 1 ? `<div class="mp-rows">${st.mp.slice(0, n).map((p, i) => `<div class="mp-row" data-pi="${i}">
       <div class="mp-who"><b style="background:${tagColor(p.kit)}">P${i + 1}</b><small>${esc(how[i])}</small></div>
       ${i ? `<input type="text" class="mp-name" data-pi="${i}" value="${esc(p.name)}" maxlength="24" autocomplete="off" aria-label="Player ${i + 1} name">` : `<span class="mp-name">${esc(st.name)}</span>`}

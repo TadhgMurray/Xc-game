@@ -186,3 +186,5 @@ await import('./teamCareer.test.js');
 await import('./fixes.test.js');
 // the menus look: course strip colours and text contrast
 await import('./look.test.js');
+// split screen for players on one screen: layout, defaults, and views that share their work
+await import('./split.test.js');
