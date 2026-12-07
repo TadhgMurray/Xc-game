@@ -56,7 +56,7 @@ export function partHonoursPanel(c, s, part) {
   if (!hon.length && !perf) return '';
   return `<div class="panel"><h3>${esc(PART_NAME[part])} honours</h3>
     ${hon.length ? `<div class="chips">${hon.map((x) => `<span class="trophy ${x.kind === 'aa' || x.kind === 'team' ? '' : x.kind === 'state' || x.kind === 'dl' ? 's' : 'b'}"><i></i>${esc(honourText(x))}</span>`).join('')}</div>` : '<p class="muted" style="margin:0">No honours this time.</p>'}
-    ${perf ? `<p style="margin:10px 0 0">Performance of the season: rating <b>${perf.pts}</b> at the ${esc(perf.h.meet)}${perf.h.track ? `, ${esc(eventName(perf.h.event))}` : ''} (${ordinal(perf.h.place)}), worth ${esc(flatText(perf.h.rating))} on a flat track.${perf.careerBest ? ' <span class="tag green">Career best</span>' : ''}</p>` : ''}
+    ${perf ? `<p style="margin:10px 0 0">Best race: <b>${perf.pts}</b> at the ${esc(perf.h.meet)}${perf.h.track ? `, ${esc(eventName(perf.h.event))}` : ''}.${perf.careerBest ? ' <span class="tag green">Career best</span>' : ''}</p>` : ''}
   </div>`;
 }
 
@@ -78,7 +78,7 @@ export function h2hTable(c) {
 
 export function rivalsPage(app, c, back) {
   app.page(`
-    <div class="band"><div class="band-in"><div class="crumbs"><button class="btn ghost small" data-x="back">← Back</button><span class="tag">Head to head</span></div><h2>Rivals</h2><p class="lead">Everyone you've raced more than once.</p></div></div>
+    <div class="band"><div class="band-in"><div class="crumbs"><button class="btn ghost small" data-x="back">← Back</button><span class="tag">Head to head</span></div><h2>Rivals</h2></div></div>
     <div class="page"><div class="page-in" style="display:grid;gap:24px">
       ${rivalsPanel(c).replace('<button class="btn small" data-act="h2h">Head to head</button>', '')}
       <div class="panel"><h3>Head-to-head records</h3>${h2hTable(c)}</div>

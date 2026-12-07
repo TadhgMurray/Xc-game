@@ -30,8 +30,8 @@ export const isIndoor = (c) => c.part === 'track' && c.track?.season === 'indoor
 export const indoorEvents = (c) => INDOOR_EVENTS[c.tier] || INDOOR_EVENTS.hs;
 // why there is no indoor season, in a line for the season-end page
 export function noIndoorWhy(c) {
-  if (c.tier === 'hs') return `High schools in the ${c.region} don't run a winter track season, so it's a winter break, then outdoor track.`;
-  if (c.tier === 'college') return `${conferenceOf(K.program(c) || PROGRAMS[0])?.short || 'Your conference'} has no indoor championship, so your team takes a winter break.`;
+  if (c.tier === 'hs') return `No winter track in the ${c.region}.`;
+  if (c.tier === 'college') return `${conferenceOf(K.program(c) || PROGRAMS[0])?.short || 'Your conference'} has no indoor season.`;
   return '';
 }
 
@@ -147,7 +147,7 @@ export function relaysLine(c, sched = indoorSchedule(c)) {
   const ms = sched.filter((e) => e.type === 'meet' && e.meet.relays?.length).map((e) => e.meet);
   if (!ms.length) return '';
   const nm = { dmr: 'distance medley', '4x800': '4×800' };
-  return `Relays: ${ms.map((m) => `${and(m.relays.map((k) => nm[k] || k))} at ${m.key === 'iconf' ? (c.tier === 'hs' ? 'league' : 'conference') : SHORT[m.key] || m.name}`).join('; ')}. If you're one of your school's best four, you run a leg after your own events.`;
+  return `Relays: ${ms.map((m) => `${and(m.relays.map((k) => nm[k] || k))} at ${m.key === 'iconf' ? (c.tier === 'hs' ? 'league' : 'conference') : SHORT[m.key] || m.name}`).join('; ')}.`;
 }
 
 // --- in and out of the season -----------------------------------------------------------
@@ -168,7 +168,7 @@ export function startIndoor(c, events, { ensureTrack, suggest }) {
   a.fitness = clamp((a.fitness ?? 0.5) * 0.96, 0.3, 1.3);
   for (const m of [...c.mates, ...c.rivals.map((rv) => rv.ath)]) { m.injury = Math.max(0, (m.injury || 0) - 2); m.fatigue = Math.min(m.fatigue ?? 0.2, 0.35); }
   c.sched = indoorSchedule(c);
-  K.note(c, `Two weeks off, then the indoor season. Your event${t.ievents.length > 1 ? 's' : ''}: ${t.ievents.map(eventName).join(' and ')}.`, 'good');
+  K.note(c, `Indoor season, the ${t.ievents.map(eventName).join(' and ')}.`, 'good');
   K.saveCareer(c);
   return true;
 }

@@ -74,7 +74,7 @@ export function bestNote(c, pts, season = c.season, self = null) {
   const sBest = others.filter((h) => h.s === season).reduce((m, h) => Math.max(m, h.rating.pts), -1);
   if (!others.length) return { t: 'Your first rated race.', k: '' };
   if (pts > best) return { t: `A career-best rating, up from ${best}.`, k: 'good' };
-  if (pts > sBest) return { t: sBest >= 0 ? `Your best rating this season, up from ${sBest}. Career best: ${best}.` : `Your first rated race this season. Career best: ${best}.`, k: sBest >= 0 ? 'good' : '' };
+  if (pts > sBest) return { t: sBest >= 0 ? `Season best rating, up from ${sBest}.` : `First rated race this season.`, k: sBest >= 0 ? 'good' : '' };
   return { t: `Season best ${sBest}, career best ${best}.`, k: '' };
 }
 

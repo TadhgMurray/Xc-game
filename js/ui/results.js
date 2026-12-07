@@ -23,41 +23,42 @@ export function raceReport(race, myTeam) {
   const W = res[0].r, second = res[1]?.r;
   const out = [], U = unit(race), trk = race.course.track;
   const margin = second ? second.time - W.time : 0;
-  const how = margin < 1 ? 'in a sprint for the line' : margin < 4 ? `by ${margin.toFixed(1)} seconds` : margin < 15 ? `by ${margin.toFixed(1)} seconds, clear in the final ${U.one}` : `by ${Math.round(margin)} seconds, alone for the last stretch`;
+  const how = margin < 1 ? 'in a sprint' : margin < 15 ? `by ${margin.toFixed(1)} s` : `by ${Math.round(margin)} s`;
   const leads = race.events.filter((e) => e.type === 'lead');
   const lastLead = [...leads].reverse().find((e) => e.who === W.ath.id);
   const wireToWire = !leads.some((e) => e.who !== W.ath.id) && W.kmPlace.every((p) => p === 1);
   let p1 = `${fullName(W.ath)}${W.team ? ` (${W.team.name})` : ''} won in ${fmtTime(W.time)} ${how}.`;
-  if (wireToWire) p1 += ' They led from start to finish.';
-  else if (lastLead) p1 += lastLead.where ? ` They took the lead for good on ${lastLead.where} at ${fmtTime(lastLead.t, 0)}.` : ` They took the lead for good at ${fmtTime(lastLead.t, 0)}.`;
-  else if (W.kmPlace.length && W.kmPlace[W.kmPlace.length - 1] > 1) p1 += ` They were ${ordinal(W.kmPlace[W.kmPlace.length - 1])} at the ${trk ? 'last lap split' : 'last kilometre marker'} and came through late.`;
+  const wn = shortName(W.ath);
+  if (lastLead) p1 += lastLead.where ? ` ${wn} took the lead for good on ${lastLead.where} at ${fmtTime(lastLead.t, 0)}.` : ` ${wn} took the lead for good at ${fmtTime(lastLead.t, 0)}.`;
+  else if (wireToWire) p1 += ` ${wn} led all the way.`;
+  else if (W.kmPlace.length && W.kmPlace[W.kmPlace.length - 1] > 1) p1 += ` ${wn} was ${ordinal(W.kmPlace[W.kmPlace.length - 1])} at the ${trk ? 'last lap' : 'last marker'}.`;
   out.push(p1);
   const faders = race.events.filter((e) => e.type === 'bonk').slice(0, 2).map((e) => race.runners.find((r) => r.ath.id === e.who)).filter(Boolean);
-  if (faders.length) out.push(`${faders.map((r) => `${shortName(r.ath)} (${ordinal(r.place)})`).join(' and ')} went out too fast and paid for it.`);
+  if (faders.length) out.push(`${faders.map((r) => `${shortName(r.ath)} (${ordinal(r.place)})`).join(' and ')} went out too fast.`);
   const P = race.player;
   if (P) {
     const kp = P.kmPlace;
-    let s = `You finished ${ordinal(P.place)} of ${res.length} in ${fmtTime(P.time)}`;
-    if (P.falls) s = `You went down ${P.falls > 1 ? `${P.falls} times` : `at ${P.fallAt[0] < 300 ? 'the start' : trk ? `${P.fallAt[0]} m` : `${(P.fallAt[0] / 1000).toFixed(1)} km`}`}. ` + s;
+    let s = `You ran ${fmtTime(P.time)} for ${ordinal(P.place)}`;
+    if (P.falls) s = `You fell ${P.falls > 1 ? `${P.falls} times` : `at ${P.fallAt[0] < 300 ? 'the start' : trk ? `${P.fallAt[0]} m` : `${(P.fallAt[0] / 1000).toFixed(1)} km`}`}. ` + s;
     if (kp.length) {
       const first = kp[0], best = Math.min(...kp);
-      s += `, after going through ${U.first} in ${ordinal(first)}`;
-      if (P.place < kp[kp.length - 1]) { const n = kp[kp.length - 1] - P.place; s += ` and passing ${n} runner${n === 1 ? '' : 's'} after the ${trk ? 'last lap split' : 'last marker'}`; }
-      else if (P.place > kp[kp.length - 1]) { const n = P.place - kp[kp.length - 1]; s += `, but you lost ${n} place${n === 1 ? '' : 's'} in the run-in`; }
-      if (best < P.place - 3) s += `. You were up to ${ordinal(best)} at one point`;
+      s += `, from ${ordinal(first)} at ${U.first}`;
+      if (P.place < kp[kp.length - 1]) { const n = kp[kp.length - 1] - P.place; s += `. You passed ${n} late`; }
+      else if (P.place > kp[kp.length - 1]) { const n = P.place - kp[kp.length - 1]; s += `. You lost ${n} late`; }
+      if (best < P.place - 3) s += `, and were ${ordinal(best)} at one point`;
     }
     const sp = P.splits.map((t, i) => t - (i ? P.splits[i - 1] : 0));
     if (U.drop) sp.shift();
-    if (sp.length >= 2) { const f = sp[0], l = sp[sp.length - 1]; s += trk ? `. First lap ${f.toFixed(1)}, last lap ${l.toFixed(1)}` : `. First kilometre ${fmtTime(f, 0)}, last full kilometre ${fmtTime(l, 0)}`; if (l < f) s += ', a negative split'; }
+    if (sp.length >= 2) { const f = sp[0], l = sp[sp.length - 1]; s += trk ? `. Laps ${f.toFixed(1)} to ${l.toFixed(1)}` : `. Kilometres ${fmtTime(f, 0)} to ${fmtTime(l, 0)}`; if (l < f) s += ', negative split'; }
     out.push(s + '.');
     // a steeplechase: what the barriers and the water cost, against the winner
-    if (race.steeple && P.jumps) out.push(`Over the ${P.jumps.n} jumps you lost about ${P.jumps.lost.toFixed(1)} s${P !== W && W.jumps ? `; ${shortName(W.ath)} lost ${W.jumps.lost.toFixed(1)} s` : ''}.`);
+    if (race.steeple && P.jumps) out.push(`The jumps cost you ${P.jumps.lost.toFixed(1)} s${P !== W && W.jumps ? `, ${shortName(W.ath)} ${W.jumps.lost.toFixed(1)}` : ''}.`);
   }
   const teams = race.teamScores();
   if (teams.length >= 2) {
     const a = teams[0], b = teams[1], T = race.teams[a.teamId];
-    out.push(`${T.name} won the team title with ${a.score} points, ${b.score - a.score === 0 ? `on the ${ordinal((race.scoring?.scorers || 5) + 1)}-runner tiebreak` : `${b.score - a.score} ahead of ${race.teams[b.teamId].name}`}. Their 1–5 spread was ${a.spread != null ? fmtTime(a.spread, 0) : '—'}.`);
-    if (myTeam && a.teamId !== myTeam) { const m = teams.find((x) => x.teamId === myTeam); if (m) out.push(`${race.teams[myTeam].name} placed ${ordinal(m.place)} with ${m.score} points.`); }
+    out.push(`${T.name} won the team title, ${a.score} to ${race.teams[b.teamId].name}'s ${b.score}${b.score - a.score === 0 ? ` on the ${ordinal((race.scoring?.scorers || 5) + 1)}-runner tiebreak` : ''}${a.spread != null ? `, with a ${fmtTime(a.spread, 0)} spread` : ''}.`);
+    if (myTeam && a.teamId !== myTeam) { const m = teams.find((x) => x.teamId === myTeam); if (m) out.push(`${race.teams[myTeam].name} ${ordinal(m.place)}, ${m.score} points.`); }
   }
   return out;
 }
@@ -68,8 +69,8 @@ function rateNote(race, rr) {
   const C = race.course;
   const course = C.track && C.indoor ? `Course: a ${C.oval?.bank ? 'banked' : 'flat'} ${C.lap} m track indoors${C.alt > 300 ? `, ${Math.round(C.alt / 10) * 10} m up` : ''}, ${esc(courseLine(rr.course))} against a 400 m track outdoors.`
     : C.track ? 'Course: a 400 m track.' : `Course: ${esc(courseLine(rr.course))} against a flat track${parts.length ? ` (${esc(parts.join(', '))})` : ''}.`;
-  const today = day.length ? `Today: ${esc(day.join(', '))}.` : 'Today: cool and still, no adjustment.';
-  return `${course} ${today} The rating takes both out.`;
+  const today = day.length ? `Today: ${esc(day.join(', '))}.` : 'Today: still and cool.';
+  return `${course} ${today}`;
 }
 
 // what the photo decided, in a line
@@ -142,7 +143,7 @@ export function showResults(app, race, { mode, myTeam, focusId = null, onContinu
       ${showTeams ? `<div><h3 style="font-size:26px;margin-bottom:10px">Team scores</h3><div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Team</th><th class="r">Pts</th><th>Scorers</th><th class="opt">Displacers</th><th class="r opt">1–5 spread</th></tr></thead><tbody>
         ${teams.map((t) => { const T = race.teams[t.teamId]; return `<tr class="${t.teamId === (myTeam || P?.teamId) ? 'me' : ''}"><td class="pl">${t.place}</td><td><span class="swatch" style="background:${T.colors[0]}"></span>${esc(T.name)}</td><td class="r"><b>${t.score}</b></td><td class="num sc">${t.runners.slice(0, race.scoring.scorers).map((x) => x.place).join(' ')}</td><td class="num muted opt">${t.runners.slice(race.scoring.scorers).map((x) => `(${x.place})`).join(' ')}</td><td class="r opt">${t.spread != null ? fmtTime(t.spread, 0) : '—'}</td></tr>`; }).join('')}
       </tbody></table></div></div>` : ''}
-      <div><h3 style="font-size:26px;margin-bottom:10px">Full results</h3><div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Athlete</th><th>Team</th><th class="r">Time</th><th class="r opt">Gap</th>${rr ? '<th class="r" title="Performance rating: the time with the course and the day taken out (World Athletics points for the flat-track 5000 m it is worth)">Rating</th>' : ''}<th class="r opt">${race.course.track ? 'Lap avg' : `Pace/${pu}`}</th></tr></thead><tbody>
+      <div><h3 style="font-size:26px;margin-bottom:10px">Full results</h3><div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Athlete</th><th>Team</th><th class="r">Time</th><th class="r opt">Gap</th>${rr ? '<th class="r" title="The time with course and weather taken out, in World Athletics points">Rating</th>' : ''}<th class="r opt">${race.course.track ? 'Lap avg' : `Pace/${pu}`}</th></tr></thead><tbody>
         ${res.map((x) => `<tr class="${x.r.isPlayer || x.r === P ? 'me' : myTeam && x.r.teamId === myTeam ? 'mine' : ''}"><td class="pl">${x.place}</td><td>${esc(fullName(x.r.ath))}${rivalIds.has(x.r.ath.id) ? ' <span class="tag red">Rival</span>' : ''}</td><td><span class="swatch" style="background:${x.r.team?.colors[0] || '#888'}"></span>${esc(x.r.team?.name || '')}</td><td class="r">${fmtTime(x.r.time)}</td><td class="r muted opt">${x.place === 1 ? '' : '+' + fmtTime(x.r.time - W.time)}</td>${rr ? ((rt) => `<td class="r" title="${rt ? esc(`Worth ${flatText(rt)} on a flat track`) : ''}">${rt ? rt.pts : '—'}</td>`)(rtOf(x.r)) : ''}<td class="r muted opt">${paceOf(x.r.time).split('/')[0]}</td></tr>`).join('')}
       </tbody></table></div></div>
       <div class="btn-row"><button class="btn go" id="res-go2">${esc(continueLabel || 'Continue')}</button></div>

@@ -53,15 +53,15 @@ export function recordsPage(app) {
             ${rec ? `<div class="rec-time num">${fm(rec.t)}</div>
               <div><b>${esc(rec.n)}</b>${rec.tm ? ` <span class="muted">${esc(rec.tm)}</span>` : ''}${rec.me ? ' <span class="tag">You</span>' : ''}</div>
               <div class="muted" style="font-size:14px">${esc([rec.mt, when(rec), R.modeLabel(rec.m)].filter(Boolean).join(', '))}</div>`
-              : `<p class="muted" style="margin:6px 0 0">No ${esc(what)} races at ${esc(vName)} in your book yet. Finish one, in any mode, and the winner's time goes in.</p>`}
+              : `<p class="muted" style="margin:6px 0 0">No ${esc(what)} races here yet.</p>`}
             ${real ? `<div class="rec-real"><span class="label">Real world</span><b class="num">${real.t % 1 ? fm(real.t) : fmtTime(real.t, 0)}</b> ${esc(real.who)}<div class="muted" style="font-size:14px">${esc(real.what)}</div></div>` : ''}
           </div>
           <div>
             <h3 style="font-size:26px;margin-bottom:8px">Your PBs</h3>
             ${pbs.length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>Runner</th><th class="r">Time</th><th>Where</th><th class="opt">When</th></tr></thead><tbody>
               ${pbs.map((p) => `<tr class="${p.owner.startsWith('c:') && p.name === cname ? 'me' : ''}"><td>${esc(p.name)} <small class="muted">${p.kind === 'career' ? 'Career' : 'Quick race'}</small></td><td class="r">${fm(p.t)}</td><td>${esc([trk ? p.vn : '', p.mt].filter(Boolean).join(', ') || '—')}</td><td class="opt muted when">${esc(when(p) || '—')}</td></tr>`).join('')}
-            </tbody></table></div>${trk ? `<p class="muted" style="font-size:14px;margin:6px 0 0">Track PBs count on any track.</p>` : ''}`
-              : `<p class="muted">No PBs for the ${esc(what)} ${trk ? '' : `at ${esc(vName)} `}yet. Race it in quick race or your career.</p>`}
+            </tbody></table></div>${trk ? `` : ''}`
+              : `<p class="muted">No PBs yet.</p>`}
           </div>
         </div>
         <div>
@@ -87,9 +87,9 @@ export function recordsPage(app) {
           ${champs.length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>Season</th><th>Meet</th><th class="r">Place</th><th class="r">Time</th><th class="opt">Course</th></tr></thead><tbody>
             ${champs.map((h) => `<tr class="${h.place === 1 ? 'me' : ''}"><td class="muted">${h.season} <small>${esc(h.label)}</small></td><td>${esc(h.meet)}${h.track && h.event ? ` <small class="muted">${eventName(h.event)}</small>` : ''}</td><td class="r"><b>${ordinal(h.place)}</b>${h.of ? ` <small class="muted">of ${h.of}</small>` : ''}</td><td class="r">${h.time ? R.fmtMark(h.time, h.track) : '—'}</td><td class="opt">${esc(h.course)}</td></tr>`).join('')}
           </tbody></table></div>`
-            : `<p class="muted">${cname ? 'No championship races yet. Conference, state, regional and national meets show up here.' : 'Start a career and its conference, state, regional and national results show up here.'}</p>`}
+            : `<p class="muted">No championship races yet.</p>`}
         </div>
-        <div class="btn-row"><button class="btn" data-nav="home">Back to the menu</button>${top.length || pbs.length || meets.length ? '<button class="btn ghost" data-clear>Clear the records book</button>' : ''}</div>
+        <div class="btn-row"><button class="btn" data-nav="home">Menu</button>${top.length || pbs.length || meets.length ? '<button class="btn ghost" data-clear>Clear records</button>' : ''}</div>
       </div></div>`, 'records');
   };
   render();
@@ -100,7 +100,7 @@ export function recordsPage(app) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.nav === 'home') return app.home();
     if (b.hasAttribute('data-clear')) {
-      if (confirm('Clear every record, top 10 and PB? Career saves stay as they are.')) { R.clearBook(); render(); }
+      if (confirm('Clear all records? Careers are kept.')) { R.clearBook(); render(); }
       return;
     }
     const grp = b.closest('[data-k]');

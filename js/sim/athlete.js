@@ -5,20 +5,20 @@ import { clamp, RNG } from '../util.js';
 import { pickName } from './naming.js';
 
 export const ATTRS = [
-  { k: 'end', label: 'Endurance', short: 'END', tip: 'Aerobic fitness. Sets the pace you can hold.' },
-  { k: 'spd', label: 'Speed', short: 'SPD', tip: 'How hard you can surge, and how often.' },
-  { k: 'hil', label: 'Hills', short: 'HIL', tip: 'Strength on climbs and nerve on descents.' },
-  { k: 'mud', label: 'Terrain', short: 'TER', tip: 'Footing in mud, bogs, roots and rough ground.' },
-  { k: 'kck', label: 'Kick', short: 'KCK', tip: 'Finishing speed over the last 600 m.' },
-  { k: 'iq', label: 'Racecraft', short: 'IQ', tip: 'Pacing, positioning and reading the race.' },
-  { k: 'con', label: 'Consistency', short: 'CON', tip: 'Fewer bad days.' },
+  { k: 'end', label: 'Endurance', short: 'END', tip: 'The pace you can hold' },
+  { k: 'spd', label: 'Speed', short: 'SPD', tip: 'Surges' },
+  { k: 'hil', label: 'Hills', short: 'HIL', tip: 'Up and down' },
+  { k: 'mud', label: 'Terrain', short: 'TER', tip: 'Mud and rough ground' },
+  { k: 'kck', label: 'Kick', short: 'KCK', tip: 'The last 600 m' },
+  { k: 'iq', label: 'Racecraft', short: 'IQ', tip: 'Pacing and position' },
+  { k: 'con', label: 'Consistency', short: 'CON', tip: 'Fewer bad days' },
 ];
 
 export const TACTICS = {
-  front: { label: 'Front-runner', tip: 'Goes out hard and tries to break the field.' },
-  pack: { label: 'Pack runner', tip: 'Stays in the pack and covers moves.' },
-  even: { label: 'Even pace', tip: 'Runs even splits and ignores the early rush.' },
-  kick: { label: 'Sit and kick', tip: 'Sits in, then kicks the last 400 m.' },
+  front: { label: 'Front-runner', tip: 'Goes out hard' },
+  pack: { label: 'Pack runner', tip: 'Covers moves' },
+  even: { label: 'Even pace', tip: 'Even splits' },
+  kick: { label: 'Sit and kick', tip: 'Kicks late' },
 };
 
 export function ovr(a) {

@@ -6,13 +6,13 @@ import { clamp, RNG } from '../util.js';
 
 export const FOCUS = {
   base: { label: 'Aerobic base', sub: 'Long, steady miles', k: 1.0, gain: { end: 0.34, con: 0.05 } },
-  threshold: { label: 'Threshold', sub: 'Tempos and cruise intervals', k: 1.15, gain: { end: 0.3, con: 0.12, iq: 0.04 } },
+  threshold: { label: 'Threshold', sub: 'Tempos', k: 1.15, gain: { end: 0.3, con: 0.12, iq: 0.04 } },
   intervals: { label: 'VO2 intervals', sub: '1000s at 5K pace', k: 1.25, gain: { end: 0.2, spd: 0.26 } },
-  hills: { label: 'Hill repeats', sub: 'Strength on the climbs', k: 1.2, gain: { hil: 0.42, spd: 0.08 } },
-  speed: { label: 'Speed & strides', sub: 'Kick and leg speed', k: 0.95, gain: { kck: 0.38, spd: 0.18 } },
-  terrain: { label: 'Trails & grass', sub: 'Footing on rough ground', k: 1.05, gain: { mud: 0.42, hil: 0.1 } },
-  track: { label: 'Track sessions', sub: 'Race-pace reps, 200s, strides', k: 1.15, gain: { spd: 0.22, kck: 0.2, end: 0.12, iq: 0.04 } },
-  recovery: { label: 'Recovery week', sub: 'Shed fatigue', k: 0.5, gain: {} },
+  hills: { label: 'Hill repeats', sub: '', k: 1.2, gain: { hil: 0.42, spd: 0.08 } },
+  speed: { label: 'Speed & strides', sub: '', k: 0.95, gain: { kck: 0.38, spd: 0.18 } },
+  terrain: { label: 'Trails & grass', sub: '', k: 1.05, gain: { mud: 0.42, hil: 0.1 } },
+  track: { label: 'Track sessions', sub: 'Race-pace reps', k: 1.15, gain: { spd: 0.22, kck: 0.2, end: 0.12, iq: 0.04 } },
+  recovery: { label: 'Recovery week', sub: '', k: 0.5, gain: {} },
 };
 
 export const MILES = { hs: { min: 10, max: 75, ref: 40, def: 35 }, college: { min: 30, max: 110, ref: 70, def: 65 }, pro: { min: 60, max: 135, ref: 100, def: 95 } };
@@ -145,13 +145,13 @@ export const SITES = {
 };
 // Real injuries and their usual time out, in weeks. `from`: the niggle that turns into it.
 export const INJURIES = {
-  shin: { label: 'Shin splints', site: 'shin', min: 1, max: 3, about: 'Pain along the inside of the shin bone, from more pounding than it was ready for.' },
-  achilles: { label: 'Achilles tendinopathy', site: 'achilles', min: 2, max: 6, about: 'An overloaded Achilles tendon. Slow to settle and quick to flare again.' },
-  plantar: { label: 'Plantar fasciitis', site: 'foot', min: 2, max: 6, about: 'Heel and arch pain, worst on the first steps of the morning.' },
-  itb: { label: 'ITB syndrome', site: 'knee', min: 1, max: 4, about: 'Pain on the outside of the knee from the iliotibial band. Downhills make it worse.' },
-  hamstring: { label: 'Hamstring strain', site: 'hamstring', min: 1, max: 3, about: 'A pulled hamstring, usually from fast running on tired legs.' },
-  hip: { label: 'Hip flexor strain', site: 'hip', min: 1, max: 3, about: 'A strained hip flexor, from hills, strides and long weeks.' },
-  stress: { label: 'Stress fracture', site: null, min: 6, max: 10, about: 'A crack in the bone, from load piling up faster than the bone could repair. Rare, and slow to heal.' },
+  shin: { label: 'Shin splints', site: 'shin', min: 1, max: 3, about: 'Too much pounding.' },
+  achilles: { label: 'Achilles tendinopathy', site: 'achilles', min: 2, max: 6, about: 'Slow to settle.' },
+  plantar: { label: 'Plantar fasciitis', site: 'foot', min: 2, max: 6, about: 'Worst first thing in the morning.' },
+  itb: { label: 'ITB syndrome', site: 'knee', min: 1, max: 4, about: 'Downhills hurt.' },
+  hamstring: { label: 'Hamstring strain', site: 'hamstring', min: 1, max: 3, about: 'Fast running on tired legs.' },
+  hip: { label: 'Hip flexor strain', site: 'hip', min: 1, max: 3, about: 'Hills and strides.' },
+  stress: { label: 'Stress fracture', site: null, min: 6, max: 10, about: 'Rare, and slow to heal.' },
   ankle: { label: 'Ankle sprain', site: 'ankle', min: 1, max: 3, about: 'A rolled ankle from a fall.' },
   knock: { label: 'Injury', site: null, min: 1, max: 4, about: 'An older injury.' },
 };

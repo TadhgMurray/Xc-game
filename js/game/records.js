@@ -172,15 +172,15 @@ export function recordRace(race, { mode, myTeam = null, now = new Date(), ...opt
   book.marks[ck] = merged;
   const label = trk ? 'Stadium record' : 'Course record';
   if (prev && W.time < prev.t - 0.005) {
-    out.lines.push({ k: 'good', t: `${label}. ${who(W)} ran ${fm(W.time)} for the ${DIVISIONS[div].short} ${dl} at ${where}, ${(prev.t - W.time).toFixed(1)} s under the old mark (${prev.n}, ${fm(prev.t)}).` });
+    out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${(prev.t - W.time).toFixed(1)} s under ${prev.n}'s mark.` });
     out.record = true;
   } else if (!prev) {
-    out.lines.push({ k: '', t: `First ${DIVISIONS[div].short} ${dl} in your records book at ${where}: ${who(W) === 'You' ? 'your' : `${fullName(W.ath)}'s`} ${fm(W.time)} is the ${label.toLowerCase()}.` });
+    out.lines.push({ k: '', t: `${label}. ${who(W)}, ${fm(W.time)}, the first one in the book.` });
     out.record = true;
   }
   if (prev && P && P.time != null) {
     const k = merged.findIndex((e) => e.me && e.t === +P.time.toFixed(2) && e.d === date && e.mt === (race.meetName || ''));
-    if (k > 0) out.lines.push({ k: 'good', t: `Your ${fm(P.time)} is No. ${k + 1} on the all-time list for ${where} (${DIVISIONS[div].short} ${dl}).` });
+    if (k > 0) out.lines.push({ k: 'good', t: `No. ${k + 1} all-time at ${where}.` });
   }
 
   // the all-time list by rating, across courses and tracks
@@ -193,7 +193,7 @@ export function recordRace(race, { mode, myTeam = null, now = new Date(), ...opt
     }
     const top = book.rated[div][0];
     if (before && top && top.r > before.r && top.d === date && top.mt === (race.meetName || '') && top.t === +W.time.toFixed(2)) {
-      out.lines.push({ k: 'good', t: `The best ${DIVISIONS[div].short} performance in your records book by rating: ${who(W)}, ${top.r} (${fm(W.time)} at ${where}, worth ${fmtTime(top.f, top.ev < 3000 ? 1 : 0)} for ${eventName(top.ev)} on a flat track). The old best was ${before.r}, ${before.n} at ${before.vn}.` });
+      out.lines.push({ k: 'good', t: `Best rating in the book. ${who(W)}, ${top.r}, beating ${before.n}'s ${before.r}.` });
     }
   }
 
@@ -203,7 +203,7 @@ export function recordRace(race, { mode, myTeam = null, now = new Date(), ...opt
     const pm = book.meets[mk];
     if (!pm || W.time < pm.t - 0.005) {
       book.meets[mk] = { ...entry(W, 1), venue, div, D: Math.round(D), meet: race.meetName };
-      if (pm) { out.lines.push({ k: 'good', t: `Meet record at the ${race.meetName}: ${who(W)}, ${fm(W.time)}. The old record was ${fm(pm.t)} by ${pm.n}.` }); out.meetRecord = true; }
+      if (pm) { out.lines.push({ k: 'good', t: `Meet record. ${who(W)}, ${fm(W.time)}, beating ${pm.n}'s ${fm(pm.t)}.` }); out.meetRecord = true; }
     }
   }
 
@@ -219,17 +219,17 @@ export function recordRace(race, { mode, myTeam = null, now = new Date(), ...opt
     if (!pp || P.time < pp.t - 0.005) {
       o.rows[pk] = { t: +P.time.toFixed(2), d: date, mt: race.meetName || '', y: ctx.season, venue, vn: where, pl: P.place, div, D: Math.round(D) };
       out.pb = true;
-      out.lines.push(pp ? { k: 'good', t: `PB. ${fm(P.time)} for ${thing}, ${(pp.t - P.time).toFixed(1)} s faster than your old best (${fm(pp.t)}).` }
-        : { k: 'good', t: `PB: ${fm(P.time)} is your first time on record for ${thing}.` });
-    } else out.lines.push({ k: '', t: `Your PB for ${thing} stays at ${fm(pp.t)}, ${(P.time - pp.t).toFixed(1)} s quicker than today.` });
+      out.lines.push(pp ? { k: 'good', t: `PB. ${fm(P.time)} for ${thing}, by ${(pp.t - P.time).toFixed(1)} s.` }
+        : { k: 'good', t: `PB. ${fm(P.time)} for ${thing}, your first.` });
+    } else out.lines.push({ k: '', t: `PB still ${fm(pp.t)}.` });
     // best rating, across every course and track (a career's season and career bests are in its save)
     const rt = rtOf(P);
     if (rt && ctx.m !== 'career') {
       const pb = o.best;
       if (!pb || rt.pts > pb.r) {
         o.best = { r: rt.pts, t: +P.time.toFixed(2), d: date, mt: race.meetName || '', venue, vn: where, D: Math.round(D), trk, f: rt.flat, ev: rt.ev };
-        out.lines.push(pb ? { k: 'good', t: `Your best rating yet: ${rt.pts}, up from ${pb.r} (${pb.vn} ${distText(pb.D, pb.trk)}).` } : { k: '', t: `Rating ${rt.pts}: your first rated race in the book.` });
-      } else out.lines.push({ k: '', t: `Your best rating stays at ${pb.r}, from ${pb.vn} ${distText(pb.D, pb.trk)}${pb.mt ? ` (${pb.mt})` : ''}.` });
+        out.lines.push(pb ? { k: 'good', t: `Best rating yet, ${rt.pts}.` } : { k: '', t: `Rating ${rt.pts}.` });
+      } else out.lines.push({ k: '', t: `Best rating still ${pb.r}.` });
     }
   }
   saveBook(book);

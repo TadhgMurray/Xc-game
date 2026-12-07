@@ -12,20 +12,20 @@ import { FOCUS, MILES, freshness, trainWeek } from './training.js';
 import * as W from './workouts.js';
 
 export const PERS = {
-  leader: { label: 'Team leader', sub: 'Buys in, and the others follow. Lifts the team\'s buy-in while in the seven.', base: 0.8, many: 'team leaders' },
-  racer: { label: 'Racer', sub: 'Lives for meets. Loses buy-in when left out of the seven. Fired up by a big talk.', base: 0.6, many: 'racers' },
-  grinder: { label: 'Grinder', sub: 'Loves big weeks. Loses buy-in when the mileage drops.', base: 0.65, many: 'grinders' },
-  worrier: { label: 'Worrier', sub: 'Tightens up at big meets. A calm talk helps, a fiery one doesn\'t.', base: 0.6, many: 'worriers' },
-  free: { label: 'Freelancer', sub: 'Runs easy days too fast unless bought in (over half), which adds fatigue. A place in the seven or your attention wins them over.', base: 0.45, many: 'freelancers' },
-  steady: { label: 'Steady', sub: 'Does the work, no drama.', base: 0.6, many: 'steady runners' },
+  leader: { label: 'Team leader', sub: 'Others follow them', base: 0.8, many: 'team leaders' },
+  racer: { label: 'Racer', sub: 'Hates missing the seven', base: 0.6, many: 'racers' },
+  grinder: { label: 'Grinder', sub: 'Wants big mileage', base: 0.65, many: 'grinders' },
+  worrier: { label: 'Worrier', sub: 'Nervy at big meets', base: 0.6, many: 'worriers' },
+  free: { label: 'Freelancer', sub: 'Runs easy days too hard', base: 0.45, many: 'freelancers' },
+  steady: { label: 'Steady', sub: 'No drama', base: 0.6, many: 'steady runners' },
 };
 const PERS_POOL = ['steady', 'steady', 'racer', 'grinder', 'worrier', 'free', 'leader', 'racer', 'steady', 'grinder'];
 
 // Team talks before a championship: what each runner gets on the day (a fraction of speed)
 export const TALKS = {
-  calm: { label: 'Calm and clear', sub: '"Run your own race. Trust the work." Worriers settle; racers shrug.', fx: (a) => (a.pers === 'worrier' ? 0.006 : a.pers === 'racer' ? 0 : 0.002) },
-  fired: { label: 'Fired up', sub: '"This is our day." Racers and leaders fly; worriers tighten up.', fx: (a) => (a.pers === 'racer' ? 0.008 : a.pers === 'leader' ? 0.004 : a.pers === 'worrier' ? -0.008 : a.pers === 'free' ? 0.003 : 0.002) },
-  fun: { label: 'No pressure', sub: '"Go and enjoy it." Freshmen and worriers relax; racers want more.', fx: (a) => (a.pers === 'worrier' ? 0.004 : a.yr === 1 ? 0.004 : a.pers === 'racer' ? -0.003 : 0.001) },
+  calm: { label: 'Calm and clear', sub: 'Settles worriers', fx: (a) => (a.pers === 'worrier' ? 0.006 : a.pers === 'racer' ? 0 : 0.002) },
+  fired: { label: 'Fired up', sub: 'Racers love it, worriers don\'t', fx: (a) => (a.pers === 'racer' ? 0.008 : a.pers === 'leader' ? 0.004 : a.pers === 'worrier' ? -0.008 : a.pers === 'free' ? 0.003 : 0.002) },
+  fun: { label: 'No pressure', sub: 'Good for freshmen', fx: (a) => (a.pers === 'worrier' ? 0.004 : a.yr === 1 ? 0.004 : a.pers === 'racer' ? -0.003 : 0.001) },
 };
 
 export const buyMul = (a) => 0.85 + 0.3 * clamp(a.buy ?? 0.6, 0, 1);
@@ -146,7 +146,7 @@ export function workoutNotes(d, name) {
   const best = v.rows.filter((r) => r.tone === 'good' || (r.trend ?? 0) >= 10);
   const bad = v.rows.filter((r) => r.faded);
   if (best.length) L.push({ t: `Tuesday's ${W.lc(W.SESSIONS[v.key].label)}: ${best.slice(0, 3).map((r) => name(r.id)).join(', ')} ${best.length > 1 ? 'were' : 'was'} flying.`, k: 'good' });
-  if (bad.length) L.push({ t: `${bad.slice(0, 3).map((r) => name(r.id)).join(', ')} couldn't hold the pace on Tuesday. Tired legs.`, k: 'bad' });
+  if (bad.length) L.push({ t: `${bad.slice(0, 3).map((r) => name(r.id)).join(', ')} faded on Tuesday.`, k: 'bad' });
   return L;
 }
 

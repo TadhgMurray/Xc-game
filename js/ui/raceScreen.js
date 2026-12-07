@@ -26,7 +26,7 @@ function hillAhead(tr, s) {
   while (end < tr.D && end - s < 2000 && ((e(end + 20) - e(end)) / 20) * (up ? 1 : -1) > 0.012) end += 10;
   const rise = Math.abs(e(end) - e(s)), dist = Math.round((end - s) / 10) * 10;
   const pct = Math.round(Math.abs(g) * 100);
-  return { up, text: up ? `Uphill ${pct}%, ${Math.round(rise)} m to the top over ${dist} m` : `Downhill ${pct}%, ${Math.round(rise)} m drop over ${dist} m` };
+  return { up, text: up ? `Uphill ${pct}%, ${dist} m to the top` : `Downhill ${pct}%, ${dist} m` };
 }
 
 export function runRace(app, opts) {
@@ -59,7 +59,7 @@ export function runRace(app, opts) {
       <div class="ticker" id="ticker"></div>
       <div class="console" id="console">
         <div class="pl-place"><b id="c-place">—</b><span id="c-of">of ${race.runners.length}</span></div>
-        ${mode === 'player' ? mp?.consoleHtml?.() ?? playerCtrls() : mode === 'coach' ? `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">Call from the side: <b id="calls-left"></b></div><div class="team-list" id="team-list"></div></div>` : mode === 'manager' ? `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">Your runners: tap a name to follow, call orders as they pass</div><div class="team-list" id="team-list"></div></div>` : watchCtrls(race, myTeam)}
+        ${mode === 'player' ? mp?.consoleHtml?.() ?? playerCtrls() : mode === 'coach' ? `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">Call from the side: <b id="calls-left"></b></div><div class="team-list" id="team-list"></div></div>` : mode === 'manager' ? `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">Your runners</div><div class="team-list" id="team-list"></div></div>` : watchCtrls(race, myTeam)}
         <div class="prof-box">
           <div class="lbl"><span id="c-pace"></span><span class="speed" id="speed">${SPEEDS.map((s) => `<button class="cbtn" data-sp="${s}">${s}×</button>`).join('')}</span></div>
           <canvas class="prof" id="prof"></canvas>
@@ -315,12 +315,12 @@ export function runRace(app, opts) {
   function startSequence() {
     // the start sheet: the race in a header strip, what to know on the left, how to run it on the right
     const brief = mode === 'player' && race.cfg.raceDay ? briefing(race) : mode === 'player' && race.watch && race.player ? watchBrief(race) : '';
-    const how = mode === 'player' ? `<div class="st-sec"><h4>Controls</h4>${mp?.keysHtml?.() || keysHelp()}</div>` : mode === 'manager' ? '<div class="st-sec"><h4>Your runners</h4><p style="margin:0 0 8px">Tap a name to follow that runner. <b>Push</b> asks for more for 75 seconds. <b>Settle</b> tells them to ease off.</p></div>' : mode === 'coach' ? `<div class="st-sec"><h4>From the side</h4><p style="margin:0 0 8px">${esc(opts.coach?.intro || '')}</p></div>` : '';
+    const how = mode === 'player' ? `<div class="st-sec"><h4>Controls</h4>${mp?.keysHtml?.() || keysHelp()}</div>` : mode === 'manager' ? '<div class="st-sec"><h4>Your runners</h4><p style="margin:0 0 8px">Tap a name to follow. <b>Push</b> for 75 s, or <b>Settle</b>.</p></div>' : mode === 'coach' ? `<div class="st-sec"><h4>From the side</h4><p style="margin:0 0 8px">${esc(opts.coach?.intro || '')}</p></div>` : '';
     const intro = overlay(`<div class="card sheetc">
       <div class="st-head"><h3>${esc(race.course.name)}</h3>
         ${factsRow([['Where', race.course.place], ['Race', `${race.div.label}, ${distLabel(race)}`], ['Starters', race.runners.length], ['Weather', race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`]])}</div>
       <div class="st-body">
-        <div>${brief}${race.forecast || courseNote(race) ? `<div class="st-sec"><h4>The ground</h4>${race.forecast ? forecastBlock(race) : ''}${courseNote(race)}</div>` : ''}</div>
+        <div>${brief}${race.forecast || courseNote(race) ? `<div class="st-sec"><h4>Course</h4>${race.forecast ? forecastBlock(race) : ''}${courseNote(race)}</div>` : ''}</div>
         <div>${how}<div class="st-sec"><h4>Settings</h4>${mode === 'player' ? assistPicker(assist) : ''}${gfxPicker(scene.style)}${sound.panel()}</div></div>
       </div>
       <div class="st-foot"><button class="btn go" data-o="go">To the line</button>${mode !== 'player' ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`);
@@ -475,29 +475,29 @@ export function runRace(app, opts) {
     else {
       state.contact = (state.contact || 0) * 0.85 + (P.contact || 0) * 0.15;
       if (P.fall) st.push('<span class="warn">Down. Getting back up</span>');
-      else if (assist !== 'none' && state.contact > 0.12) st.push('<span class="warn">Tight in here. Find some room or you could go down</span>');
+      else if (assist !== 'none' && state.contact > 0.12) st.push('<span class="warn">Tight. Find room</span>');
       const autoStart = !P.ctrl.touched && P.s < 150; // the automatic start sprint, until you take over
-      if (autoStart && !startOver(P)) st.push('<span class="kick">Start. Get out and find a spot</span>');
+      if (autoStart && !startOver(P)) st.push('<span class="kick">Get out fast</span>');
       if (rs) st.push(`<span class="${rs.cls}">${esc(rs.text)}</span>`);
-      if (assist === 'full' && race.kickFeasible(P) && race.legEnd(P) - P.s < 900 && !P.ctrl.surge) st.push('<span class="kick">Kick now, you\'ve got enough left</span>');
+      if (assist === 'full' && race.kickFeasible(P) && race.legEnd(P) - P.s < 900 && !P.ctrl.surge) st.push('<span class="kick">Kick now</span>');
       if (assist !== 'none' && race.D - P.s < 30 && P.dipAt == null && race.runners.some((q) => q !== P && Math.abs(q.s - P.s) < 2.5))
         st.push('<span class="kick">Close one. Tap Dip a stride out</span>');
       if (autoStart) { /* the start sprint eases off by itself at 150 m: no reserve forecast yet */ }
       else if (assist !== 'none' && P.vEq > cs * 1.002) { const sec = P.w / (P.vEq - cs), m = Math.round(sec * P.v), left = race.legEnd(P) - P.s; st.push(m >= left ? `<span>Reserve lasts to the ${race.relay && P.relay?.k < race.relay.legs.length - 1 ? 'exchange' : 'finish'}</span>` : `<span class="${sec < 40 ? 'warn' : ''}">Reserve empty in ${m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m'} at this effort</span>`); }
-      else if (lasting('refill', g < 0.98 && !P.bonk, 20)) st.push('<span>Reserve filling back up</span>');
+      else if (lasting('refill', g < 0.98 && !P.bonk, 20)) st.push('<span>Reserve refilling</span>');
       { const h = hillAhead(race.track, P.s); if (h) st.unshift(`<span class="${h.up ? 'hill' : 'hill down'}">${h.text}</span>`); }
       { const j = steepleCue(race, P, assist); if (j) st.unshift(`<span class="${j.cls}">${esc(j.text)}</span>`); } // steeplechase: the next barrier
-      if (P.draft) st.push('<span>Drafting: 3% easier</span>');
-      if (P.blocked) st.push('<span class="warn">Boxed in. Move left or right</span>');
-      if (P.bonk) st.push('<span class="warn">Blown up. Ease off till the reserve comes back</span>');
+      if (P.draft) st.push('<span>Drafting</span>');
+      if (P.blocked) st.push('<span class="warn">Boxed in</span>');
+      if (P.bonk) st.push('<span class="warn">Blown up. Ease off</span>');
       // on a track every bend is the same, so the reminder stops after the first two laps
       if (assist !== 'none' && P.s > 200 && !(race.course.track && P.s > 2 * race.course.lap)) {
         const bend = race.track.bendAhead[race.track.idx(P.s)];
-        if (Math.abs(bend) > 0.006) st.push(`<span>${bend > 0 ? 'Left' : 'Right'} bend, take the inside</span>`);
+        if (Math.abs(bend) > 0.006) st.push(`<span>${bend > 0 ? 'Left' : 'Right'} bend</span>`);
       }
       // the wind where you are, and the rivals around you
       const h = race.track.head[race.track.idx(P.s)];
-      if (h > 1.2) st.push(`<span class="${P.draft ? '' : 'warn'}">Headwind${P.draft ? ': tucked in' : assist !== 'none' ? ': tuck in behind someone' : ''}</span>`);
+      if (h > 1.2) st.push(`<span class="${P.draft ? '' : 'warn'}">Headwind${P.draft ? ', tucked in' : assist !== 'none' ? ', tuck in' : ''}</span>`);
       else if (h < -1.2) st.push('<span>Tailwind</span>');
       const near = rivalsNear(race, P);
       for (const [o, gap] of near) { const c = race.condition(o); st.push(`<span class="riv ${c.k}">${gap > 0 ? '▲' : '▼'} ${esc(shortName(o.ath))} ${Math.abs(gap).toFixed(0)} m, ${c.label.toLowerCase()}</span>`); }
@@ -519,7 +519,7 @@ export function runRace(app, opts) {
       el.rows.innerHTML = sc.map((x, i) => {
         const t = race.teams[x.teamId];
         return `<div class="brow ${x.teamId === (myTeam || P?.teamId) ? 'me' : ''}"><span class="p">${i + 1}</span><span class="sw" style="background:${t.colors[0]}"></span><span class="nm">${esc(t.name)}</span><span class="g">${x.score}</span></div>`;
-      }).join('') || '<div class="brow gap">No team has five in yet</div>';
+      }).join('') || '<div class="brow gap">No team scores yet</div>';
       return;
     }
     const rows = [];
@@ -615,15 +615,15 @@ function watchCtrls(race, mine) {
   const team = mine && race.runners.filter((r) => r.teamId === mine).length > 1;
   return `<div class="ctrls watch">
     <div class="w-now" id="w-now"></div>
-    <div class="btns"><button class="cbtn on" data-cam="dir" title="Picks the best fight on the course">Director</button><button class="cbtn" data-cam="finish" title="Park the camera on the line">Finish line</button><button class="cbtn" data-cam="leader">Leader</button>${team ? '<button class="cbtn" data-cam="team" title="Cycle through your team">Your team</button>' : ''}<button class="cbtn" data-cam="prev" title="Runner ahead">◀</button><button class="cbtn" data-cam="next" title="Runner behind (C)">▶</button><button class="cbtn" data-o2="res">Results</button></div>
+    <div class="btns"><button class="cbtn on" data-cam="dir" title="Best fight on the course">Director</button><button class="cbtn" data-cam="finish" >Finish line</button><button class="cbtn" data-cam="leader">Leader</button>${team ? '<button class="cbtn" data-cam="team" >Your team</button>' : ''}<button class="cbtn" data-cam="prev" title="Runner ahead">◀</button><button class="cbtn" data-cam="next" title="Runner behind (C)">▶</button><button class="cbtn" data-o2="res">Results</button></div>
     <div class="w-row"><div class="w-feed" id="w-feed"></div><div class="w-teams" id="w-teams"></div></div>
   </div>`;
 }
 
 function playerCtrls() {
   return `<div class="ctrls">
-    <div class="gauge-row"><span>Effort</span><div class="gauge" title="White: your effort. Green arrow: the hardest effort you can hold to the finish."><div class="sus"></div><div class="mk"></div></div><span class="v" id="c-eff">100%</span></div>
-    <div class="gauge-row"><span>Reserve</span><div class="tank" title="Anaerobic reserve. Drains above your threshold, refills below it."><i></i></div><span class="v" id="c-gas">100%</span></div>
+    <div class="gauge-row"><span>Effort</span><div class="gauge" title="Your effort"><div class="sus"></div><div class="mk"></div></div><span class="v" id="c-eff">100%</span></div>
+    <div class="gauge-row"><span>Reserve</span><div class="tank" title="Reserve"><i></i></div><span class="v" id="c-gas">100%</span></div>
     <div class="btns">
       <button class="cbtn" data-act="down" aria-label="Ease off">− Ease<kbd>↓</kbd></button>
       <button class="cbtn" data-act="up" aria-label="Push harder">+ Push<kbd>↑</kbd></button>
@@ -659,7 +659,7 @@ function watchBrief(race) {
   const P = race.player, ids = new Map(race.watch.map((x) => [x.id, x]));
   const riv = race.runners.filter((r) => ids.has(r.ath.id));
   const rest = race.runners.filter((r) => r.teamId !== P.teamId && r !== P && !ids.has(r.ath.id)).sort((a, b) => b.ph.cs - a.ph.cs).slice(0, Math.max(1, 4 - riv.length));
-  return `<div class="st-sec brief"><h4>Watch for</h4><table class="startlist"><tbody>${riv.map((r) => { const x = ids.get(r.ath.id); return `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short || '')}</td><td><span class="tag red">Rival${x.w + x.l ? `, you're ${x.w}–${x.l}` : ', first meeting'}</span> ${esc(x.style)}.${x.last ? `<small>Last time: ${esc(x.last)}.</small>` : ''}</td></tr>`; }).join('')}${rest.map(rivalRow).join('')}</tbody></table></div>`;
+  return `<div class="st-sec brief"><h4>Watch for</h4><table class="startlist"><tbody>${riv.map((r) => { const x = ids.get(r.ath.id); return `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short || '')}</td><td><span class="tag red">${x.w + x.l ? `${x.w}–${x.l}` : 'Rival'}</span> ${esc(x.style)}${x.last ? `<small>${esc(x.last)}</small>` : ''}</td></tr>`; }).join('')}${rest.map(rivalRow).join('')}</tbody></table></div>`;
 }
 
 // Race-day briefing: the goal, the wind, and who to watch
@@ -672,13 +672,13 @@ function briefing(race) {
   const w = race.wind.speed;
   const indoor = race.course.indoor ? indoorNote(race.course) : '';
   if (indoor) return briefHtml(race, indoor, rivals);
-  const windTxt = w < 1.5 ? 'Hardly any wind.' : `Wind ${w.toFixed(0)} m/s${into.length ? `, in your face on ${into.map((x) => esc(x.name)).join(' and ')}` : ''}. Leading into it costs a lot more than sitting behind someone.`;
+  const windTxt = w < 1.5 ? 'Still.' : `${w.toFixed(0)} m/s${into.length ? `, headwind on ${into.map((x) => esc(x.name)).join(' and ')}` : ''}.`;
   return briefHtml(race, windTxt, rivals);
 }
 const rivalRow = (r) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short || '')}</td><td>${best(r.ath.a)}, ${style[r.tactic] || 'own race'}</td></tr>`;
 function briefHtml(race, cond, rivals) {
-  return `${race.goal ? `<div class="st-sec brief"><h4>Your goal</h4><div class="goal"><b>${race.goal === 1 ? 'Win it' : `Top ${race.goal}`}</b><span>of ${race.runners.length} starters</span></div></div>` : ''}
-    <div class="st-sec brief"><h4>Conditions</h4><div>${cond}</div></div>
+  return `${race.goal ? `<div class="st-sec brief"><h4>Goal</h4><div class="goal"><b>${race.goal === 1 ? 'Win' : `Top ${race.goal}`}</b><span>of ${race.runners.length}</span></div></div>` : ''}
+    <div class="st-sec brief"><h4>${race.course.indoor ? 'Track' : 'Wind'}</h4><div>${cond}</div></div>
     <div class="st-sec brief"><h4>Watch for</h4><table class="startlist"><tbody>${rivals.map(rivalRow).join('')}</tbody></table></div>`;
 }
 
@@ -689,38 +689,38 @@ function courseNote(race) {
   try {
     const cr = courseRating(race.course, race.D), parts = courseParts(cr).slice(0, 3);
     const day = dayParts(conditions(race.course, race.D, raceDay(race)), raceDay(race));
-    return `<p class="muted" style="margin:6px 0 10px;font-size:15px">Course rating <b style="color:var(--ink)">${secText(cr.sec5k)} per 5 km</b> against a flat track${parts.length ? ` (${esc(parts.join(', '))})` : ''}.${day.length ? ` Today: ${esc(day.join(', '))}.` : ''}</p>`;
+    return `<p class="muted" style="margin:6px 0 10px;font-size:15px"><b style="color:var(--ink)">${secText(cr.sec5k)} per 5 km</b> slower than a track${parts.length ? `, ${esc(parts.join(', '))}` : ''}.${day.length ? ` Today ${esc(day.join(', '))}.` : ''}</p>`;
   } catch (e) { console.warn('course rating', e); return ''; }
 }
 
 // what a 200 m indoor oval means for the race, in plain words
 function indoorNote(c) {
   const g = c.oval, laps = c.lap;
-  const t = [`A ${laps} m lap, ${g.lanes || 6} lanes, tight ${g.bank ? `turns banked at ${g.bank}°` : 'flat turns'}. No wind.`];
-  t.push(g.bank ? 'You can hold your speed on the banked turns, but passing there is hard. Move on the straights.' : 'Tight flat turns slow everyone down. Stay on the rail and pass on the straights.');
-  if ((c.alt || 0) > 1000) t.push(`At ${c.alt.toLocaleString('en-US')} m the air is thin, and it costs more the longer the race.`);
+  const t = [`${laps} m, ${g.lanes || 6} lanes, ${g.bank ? `banked ${g.bank}°` : 'flat'}.`];
+  t.push('Pass on the straights.');
+  if ((c.alt || 0) > 1000) t.push(`Altitude ${c.alt.toLocaleString('en-US')} m.`);
   return t.join(' ');
 }
 
 function gfxPicker(cur) {
-  const o = [['pixel', 'Pixel', 'Pixel art'], ['real', 'Realistic', 'Light, haze and texture'], ['cartoon', 'Cartoon', 'Flat colour']];
+  const o = [['pixel', 'Pixel', 'Pixel art'], ['real', 'Realistic', 'Light and haze'], ['cartoon', 'Cartoon', 'Flat colour']];
   return `<div class="assist"><span class="lbl">Graphics</span>${o.map(([k, n, d]) => `<button class="chip ${k === cur ? 'on' : ''}" data-gfx="${k}" title="${d}">${n}<small>${d}</small></button>`).join('')}</div>`;
 }
 
 function assistPicker(cur) {
-  const o = [['full', 'Full', 'Pacing arrow, kick call, auto-pace'], ['hints', 'Hints', 'Warnings only. You judge the pace'], ['none', 'None', 'Just the gauge']];
+  const o = [['full', 'Full', 'Pace arrow, auto-pace'], ['hints', 'Hints', 'Warnings only'], ['none', 'None', 'Gauge only']];
   return `<div class="assist"><span class="lbl">Assists</span>${o.map(([k, n, d]) => `<button class="chip ${k === cur ? 'on' : ''}" data-assist="${k}" title="${d}">${n}<small>${d}</small></button>`).join('')}</div>`;
 }
 
 function keysHelp() {
   return `<div class="keys">
-    <kbd>↑ ↓</kbd><span>Push or ease off. With full assists, keep the white marker on the green arrow and you'll run out of reserve right at the line.</span>
-    <kbd>Space</kbd><span>Hold to surge, for a break, a hill or the kick. It burns reserve fast.</span>
-    <kbd>F</kbd><span>Tuck in behind the runner ahead. Saves 3%.</span>
-    <kbd>A</kbd><span>Auto-pace to your plan (full assists only). Take over any time.</span>
-    <kbd>← →</kbd><span>Steer. Cut the inside of bends. On narrow trails you can get boxed in.</span>
-    <kbd>!</kbd><span>Empty the reserve before the last 150 m and you blow up. You slow right down, and it costs you for the rest of the race.</span>
-    <kbd>V</kbd><span>Side view or behind. <kbd>G</kbd> changes the graphics.</span>
-    <kbd>1–6</kbd><span>Speed, 1× to 32×. <kbd>P</kbd> pauses.</span>
+    <kbd>↑ ↓</kbd><span>Push or ease off</span>
+    <kbd>Space</kbd><span>Surge</span>
+    <kbd>F</kbd><span>Tuck in</span>
+    <kbd>A</kbd><span>Auto-pace</span>
+    <kbd>← →</kbd><span>Steer</span>
+    
+    <kbd>V</kbd><span>Camera</span><kbd>G</kbd><span>Graphics</span>
+    <kbd>1–6</kbd><span>Speed</span><kbd>P</kbd><span>Pause</span>
   </div>`;
 }

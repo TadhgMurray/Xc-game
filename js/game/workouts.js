@@ -20,21 +20,21 @@ export const MI = 1609.344;
 // `k`: intensity of the day (an easy run is about 1). `sh`: its share of the week's miles.
 // `parts`: what it develops, as a share (`w`) of a full week of that focus. `sharp`: race-pace content.
 export const SESSIONS = {
-  rest: { label: 'Rest day', short: 'Rest', k: 0, sh: 0, parts: [], what: 'No running. Lets everything settle.' },
-  jog: { label: 'Recovery jog', short: 'Jog', k: 0.35, sh: 0.7, parts: [], what: 'Short and very easy.' },
-  easy: { label: 'Easy run', short: 'Easy', k: 0.95, sh: 1, parts: [], what: 'Conversational pace. Most of your miles.' },
-  strides: { label: 'Easy run + strides', short: 'Strides', k: 1.0, sh: 1, parts: [{ focus: 'speed', w: 0.1 }], sharp: 0.05, what: 'Easy, then 6 × 100 m strides. Fast but relaxed.' },
-  long: { label: 'Long run', short: 'Long', k: 1.1, sh: 1.8, parts: [{ focus: 'base', w: 0.45 }], slot: 'long', what: 'The longest run of the week, easy and steady.' },
-  trail: { label: 'Trail long run', short: 'Trail', k: 1.12, sh: 1.8, parts: [{ focus: 'terrain', w: 0.3 }, { focus: 'base', w: 0.25 }], slot: 'long', what: 'The long run on soft, hilly trails. Better for footing and hills, a bit less for endurance.' },
-  prog: { label: 'Progression run', short: 'Progression', k: 1.25, sh: 1.8, parts: [{ focus: 'base', w: 0.3 }, { focus: 'threshold', w: 0.25 }], slot: 'long', what: 'A long run with the last 3 miles at tempo pace.' },
-  tempo: { label: 'Tempo run', short: 'Tempo', k: 1.45, sh: 1.3, parts: [{ focus: 'threshold', w: 0.5 }], sharp: 0.05, key: true, what: '20 minutes at threshold. Comfortably hard, about what you could race for an hour.' },
-  cruise: { label: 'Cruise intervals', short: 'Cruise', k: 1.45, sh: 1.3, parts: [{ focus: 'threshold', w: 0.5 }], sharp: 0.05, key: true, what: '4 × 1 mile at threshold, a minute\'s jog between.' },
-  vo2: { label: '5K-pace kilometres', short: '6×1K', k: 1.75, sh: 1.3, parts: [{ focus: 'intervals', w: 0.5 }], sharp: 0.5, key: true, what: '6 × 1 km at 5K pace, 90 s jog. Raises your VO2max.' },
-  fast: { label: '3K-pace 400s', short: '10×400', k: 1.6, sh: 1.3, parts: [{ focus: 'speed', w: 0.3 }, { focus: 'intervals', w: 0.2 }], sharp: 0.5, key: true, what: '10 × 400 m at 3K pace, 60 s jog. Speed for surges.' },
-  hills: { label: 'Hill repeats', short: 'Hills', k: 1.6, sh: 1.3, parts: [{ focus: 'hills', w: 0.5 }], sharp: 0.15, key: true, what: '8 × 300 m hard up a 6% hill, jog down. Strength for the climbs.' },
-  fartlek: { label: 'Fartlek', short: 'Fartlek', k: 1.35, sh: 1.3, parts: [{ focus: 'threshold', w: 0.2 }, { focus: 'intervals', w: 0.15 }, { focus: 'terrain', w: 0.1 }], sharp: 0.15, key: true, what: '30 minutes on grass, 1 minute hard, 1 minute steady.' },
-  racepace: { label: 'Race-pace reps', short: 'Race pace', k: 1.6, sh: 1.3, parts: [{ focus: 'track', w: 0.5 }], sharp: 0.6, key: true, track: true, what: 'Reps at the pace of your main event, with full recovery.' },
-  race: { label: 'Race', short: 'Race', k: 1.8, sh: 1.0, parts: [{ focus: 'intervals', w: 0.2 }, { focus: 'threshold', w: 0.15 }], sharp: 0.4, what: 'Race day.' },
+  rest: { label: 'Rest day', short: 'Rest', k: 0, sh: 0, parts: [], what: 'No running.' },
+  jog: { label: 'Recovery jog', short: 'Jog', k: 0.35, sh: 0.7, parts: [], what: 'Very easy.' },
+  easy: { label: 'Easy run', short: 'Easy', k: 0.95, sh: 1, parts: [], what: 'Chatting pace.' },
+  strides: { label: 'Easy run + strides', short: 'Strides', k: 1.0, sh: 1, parts: [{ focus: 'speed', w: 0.1 }], sharp: 0.05, what: 'Easy, then 6 × 100 m.' },
+  long: { label: 'Long run', short: 'Long', k: 1.1, sh: 1.8, parts: [{ focus: 'base', w: 0.45 }], slot: 'long', what: 'Easy and long.' },
+  trail: { label: 'Trail long run', short: 'Trail', k: 1.12, sh: 1.8, parts: [{ focus: 'terrain', w: 0.3 }, { focus: 'base', w: 0.25 }], slot: 'long', what: 'Long, on soft hilly trails.' },
+  prog: { label: 'Progression run', short: 'Progression', k: 1.25, sh: 1.8, parts: [{ focus: 'base', w: 0.3 }, { focus: 'threshold', w: 0.25 }], slot: 'long', what: 'Last 3 miles at tempo.' },
+  tempo: { label: 'Tempo run', short: 'Tempo', k: 1.45, sh: 1.3, parts: [{ focus: 'threshold', w: 0.5 }], sharp: 0.05, key: true, what: '20 minutes, comfortably hard.' },
+  cruise: { label: 'Cruise intervals', short: 'Cruise', k: 1.45, sh: 1.3, parts: [{ focus: 'threshold', w: 0.5 }], sharp: 0.05, key: true, what: '4 × 1 mile, 1 min jog.' },
+  vo2: { label: '5K-pace kilometres', short: '6×1K', k: 1.75, sh: 1.3, parts: [{ focus: 'intervals', w: 0.5 }], sharp: 0.5, key: true, what: '6 × 1 km at 5K pace.' },
+  fast: { label: '3K-pace 400s', short: '10×400', k: 1.6, sh: 1.3, parts: [{ focus: 'speed', w: 0.3 }, { focus: 'intervals', w: 0.2 }], sharp: 0.5, key: true, what: '10 × 400 m at 3K pace.' },
+  hills: { label: 'Hill repeats', short: 'Hills', k: 1.6, sh: 1.3, parts: [{ focus: 'hills', w: 0.5 }], sharp: 0.15, key: true, what: '8 × 300 m uphill.' },
+  fartlek: { label: 'Fartlek', short: 'Fartlek', k: 1.35, sh: 1.3, parts: [{ focus: 'threshold', w: 0.2 }, { focus: 'intervals', w: 0.15 }, { focus: 'terrain', w: 0.1 }], sharp: 0.15, key: true, what: '1 min on, 1 min steady, on grass.' },
+  racepace: { label: 'Race-pace reps', short: 'Race pace', k: 1.6, sh: 1.3, parts: [{ focus: 'track', w: 0.5 }], sharp: 0.6, key: true, track: true, what: 'Reps at race pace.' },
+  race: { label: 'Race', short: 'Race', k: 1.8, sh: 1.0, parts: [{ focus: 'intervals', w: 0.2 }, { focus: 'threshold', w: 0.15 }], sharp: 0.4, what: '' },
 };
 // what can go in each swappable slot
 export const LOADS = {
@@ -51,14 +51,14 @@ export const SLOT_NAME = { k1: 'Tuesday session', k2: 'Thursday session', long: 
 
 // The presets are the old focuses, as weeks: Tuesday, Thursday, Sunday (and the easy days).
 export const PRESETS = {
-  base: { k1: 'fartlek', k2: 'strides', long: 'long', why: 'Miles, a long run and one fartlek. Builds your base.' },
-  threshold: { k1: 'tempo', k2: 'cruise', long: 'long', why: 'Two threshold sessions to raise the pace you can hold.' },
-  intervals: { k1: 'vo2', k2: 'tempo', long: 'long', why: '5K-pace kilometres and a tempo. A standard racing week.' },
-  hills: { k1: 'hills', k2: 'fartlek', long: 'long', why: 'Hill repeats and a fartlek, for strength on the climbs.' },
-  speed: { k1: 'fast', k2: 'strides', long: 'long', why: 'Fast 400s and strides. Speed and kick without much fatigue.' },
-  terrain: { k1: 'fartlek', k2: 'strides', long: 'trail', why: 'Fartlek on grass and the long run on trails, for footing on rough ground.' },
-  track: { k1: 'racepace', k2: 'tempo', long: 'long', why: 'Race-pace reps and a tempo. A track week.' },
-  recovery: { k1: 'jog', k2: 'jog', long: 'easy', mon: 'rest', wed: 'jog', fri: 'rest', sat: 'jog', why: 'Short easy runs and two days off to shed fatigue.' },
+  base: { k1: 'fartlek', k2: 'strides', long: 'long', why: 'Miles and a fartlek.' },
+  threshold: { k1: 'tempo', k2: 'cruise', long: 'long', why: 'Two tempo sessions.' },
+  intervals: { k1: 'vo2', k2: 'tempo', long: 'long', why: 'Kilometres and a tempo.' },
+  hills: { k1: 'hills', k2: 'fartlek', long: 'long', why: 'Hills and a fartlek.' },
+  speed: { k1: 'fast', k2: 'strides', long: 'long', why: '400s and strides.' },
+  terrain: { k1: 'fartlek', k2: 'strides', long: 'trail', why: 'Grass and trails.' },
+  track: { k1: 'racepace', k2: 'tempo', long: 'long', why: 'Race pace and a tempo.' },
+  recovery: { k1: 'jog', k2: 'jog', long: 'easy', mon: 'rest', wed: 'jog', fri: 'rest', sat: 'jog', why: 'Easy, two days off.' },
 };
 
 // Build a week from a plan ({ focus, miles, swaps, doubles }). `raceWeek`: Saturday is a race;
@@ -161,21 +161,21 @@ export function runWorkout(ath, key, { est, f = 0, rng, event = null, miles = 0,
     }
     out.avg = out.reps.reduce((s, x) => s + x, 0) / out.reps.length;
     out.used = 1 - minW / dp; out.faded = faded;
-    const L = faded ? [`Couldn't hold it. The last ${faded > 1 ? `${faded} reps` : 'rep'} slipped off the pace.`, 'bad']
-      : out.used < 0.45 ? ['Smooth. There was more in the tank.', 'good']
-        : out.used < 0.75 ? ['Hard but controlled. Right where it should be.', '']
-          : ['Hit them, but the last two were a fight.', ''];
+    const L = faded ? [`Faded over the last ${faded > 1 ? `${faded} reps` : 'rep'}.`, 'bad']
+      : out.used < 0.45 ? ['Smooth, with more in the tank.', 'good']
+        : out.used < 0.75 ? ['Hard but controlled.', '']
+          : ['Hit them all, just.', ''];
     [out.feel, out.tone] = L;
     if (rp.thr && !faded) {
       const r = vT / cs;
-      [out.feel, out.tone] = r < 0.94 ? ['Felt easy. You could have gone quicker.', 'good'] : r < 0.975 ? ['Comfortably hard, as threshold should be.', ''] : ['A grind by the last one.', 'bad'];
+      [out.feel, out.tone] = r < 0.94 ? ['Felt easy.', 'good'] : r < 0.975 ? ['Comfortably hard.', ''] : ['A grind by the last one.', 'bad'];
     }
     out.reveals = true;
   } else if (key === 'tempo') {
     const vT = csE * THR, r = vT / cs;
     const v = r <= 0.995 ? vT * (1 + rng.normal(0, 0.003)) : cs * 0.985;
     out.target = MI / vT; out.avg = MI / v; out.dist = (1200 * v) / MI; out.thr = true;
-    [out.feel, out.tone] = r < 0.94 ? ['Felt easy. You could have gone quicker.', 'good'] : r < 0.975 ? ['Comfortably hard, as a tempo should be.', ''] : r <= 0.995 ? ['A grind over the last few minutes.', ''] : ['Couldn\'t hold the pace over the second half.', 'bad'];
+    [out.feel, out.tone] = r < 0.94 ? ['Felt easy.', 'good'] : r < 0.975 ? ['Comfortably hard.', ''] : r <= 0.995 ? ['A grind at the end.', ''] : ['Slowed in the second half.', 'bad'];
     out.reveals = true;
   } else if (key === 'hills') {
     // hard uphill reps at about 3K effort; the steeper the hill, the more the hills rating matters
@@ -184,17 +184,17 @@ export function runWorkout(ath, key, { est, f = 0, rng, event = null, miles = 0,
     out.d = 300; out.n = 8; out.rest = 120;
     for (let i = 0; i < 8; i++) out.reps.push(300 / (v3 * up) * (1 + Math.max(0, -f) * 0.25 * (i / 7) + rng.normal(0, 0.006)));
     out.avg = out.reps.reduce((s, x) => s + x, 0) / 8;
-    [out.feel, out.tone] = f < -0.012 ? ['Heavy legs on the climb. The last reps dragged.', 'bad'] : f > 0.008 ? ['Strong all the way up, every time.', 'good'] : ['Solid. Driving the arms on the last few.', ''];
+    [out.feel, out.tone] = f < -0.012 ? ['Heavy legs. The last reps dragged.', 'bad'] : f > 0.008 ? ['Strong every time up.', 'good'] : ['Solid.', ''];
   } else if (key === 'fartlek') {
     const vOn = 5000 / evenTime(5000, cs, dp) * 0.97, vOff = cs * 0.8;
     out.dist = (15 * 60 * (vOn + vOff)) / MI;
     out.avg = 1800 / out.dist; // seconds per mile overall
-    [out.feel, out.tone] = f < -0.012 ? ['The hard minutes got shorter as it went on.', 'bad'] : ['Good rhythm, hard on and steady off.', ''];
+    [out.feel, out.tone] = f < -0.012 ? ['Faded as it went on.', 'bad'] : ['Good rhythm.', ''];
   } else if (S.slot === 'long') {
     const v = cs * (key === 'prog' ? 0.8 : 0.76) * (1 + rng.normal(0, 0.006));
     out.dist = Math.max(4, miles); out.avg = MI / v;
     const fat = ath.fatigue ?? 0.3;
-    [out.feel, out.tone] = fat < 0.6 ? ['Felt easy all the way.', 'good'] : fat < 0.95 ? ['Steady. Tired legs over the last few miles.', ''] : ['Heavy legs from the start.', 'bad'];
+    [out.feel, out.tone] = fat < 0.6 ? ['Easy all the way.', 'good'] : fat < 0.95 ? ['Tired over the last few miles.', ''] : ['Heavy legs from the start.', 'bad'];
     if (key === 'prog') out.feel += ` Last 3 miles at ${perMile(csE * THR)}/mi.`;
   } else return null;
   // what it says about your shape (rested), as your coach reads it
@@ -229,7 +229,7 @@ export function workoutLine(r) {
   if (r.key === 'fartlek') return `Fartlek, 30 min of 1 on, 1 off: ${r.dist.toFixed(1)} miles, ${fmtTime(r.avg, 0)}/mi average.`;
   return `${r.label}: ${Math.round(r.dist)} miles at ${fmtTime(r.avg, 0)}/mi.`;
 }
-export const shapeLine = (r, ath, event) => r?.shape ? `This workout says you're in about ${fmtTime(r.shape, 0)} shape for 5K, rested${event && event !== 5000 ? ` (about ${fmtTime(equiv(ath, r.shape, event), event < 3000 ? 1 : 0)} for ${event} m)` : ''}.` : '';
+export const shapeLine = (r, ath, event) => r?.shape ? `${fmtTime(r.shape, 0)} 5K shape${event && event !== 5000 ? `, ${fmtTime(equiv(ath, r.shape, event), event < 3000 ? 1 : 0)} for ${event} m` : ''}.` : '';
 
 // --- sharpening and going stale --------------------------------------------------------------
 // Race-pace work in the last few weeks sharpens you (worth up to about 0.4% on race day). Weeks
@@ -242,18 +242,18 @@ export function sharpenWeek(a, week) {
   if (S >= 0.6) a.sharpRun = (a.sharpRun || 0) + 1;
   else a.sharpRun = 0;
   a.stale = a.sharpRun > 4 ? +clamp((a.sharpRun - 4) * 0.25, 0, 1).toFixed(2) : +Math.max(0, was - 0.5).toFixed(2);
-  if (a.stale > was && a.stale >= 0.25) return { t: `${a.sharpRun} weeks of race-pace work in a row and your legs feel flat. A base or recovery week will freshen you up.`, k: 'bad' };
-  if (was >= 0.25 && a.stale < was) return { t: 'An easier week took the staleness out of your legs.', k: 'good' };
+  if (a.stale > was && a.stale >= 0.25) return { t: `${a.sharpRun} race-pace weeks in a row. Your legs feel flat.`, k: 'bad' };
+  if (was >= 0.25 && a.stale < was) return { t: 'Legs feel fresh again.', k: 'good' };
   return null;
 }
 
 // --- the season plan ---------------------------------------------------------------------------
 export const PHASES = {
-  base: { label: 'Base', what: 'Mileage, the long run, hills and fartlek. Building your base.' },
-  build: { label: 'Build', what: 'Threshold and 5K-pace sessions on top of the mileage.' },
-  sharpen: { label: 'Sharpen', what: 'Race-pace work and a little less volume.' },
-  taper: { label: 'Taper', what: 'Less mileage, short and sharp, so you arrive fresh.' },
-  hold: { label: 'Championships', what: 'Stay sharp and fresh between the big races.' },
+  base: { label: 'Base', what: 'Miles and hills.' },
+  build: { label: 'Build', what: 'Tempos and 5K pace.' },
+  sharpen: { label: 'Sharpen', what: 'Race pace, less volume.' },
+  taper: { label: 'Taper', what: 'Less mileage, stay sharp.' },
+  hold: { label: 'Championships', what: 'Stay fresh.' },
 };
 const keyOf = (c) => `${c.season}:${c.part || 'xc'}`;
 export function ensureWk(c) {
@@ -320,9 +320,9 @@ export function coachWeek(c) {
   let why = PHASES[ph].what;
   // nothing left to race this season: start building for the next one
   const more = c.sched.slice(c.wi).some((x) => x.type === 'meet' && (!x.meet.needs || c.qual?.[x.meet.needs] || !qualDecided(c, x)));
-  if (!more) { focus = 'base'; miles = baseMiles(c); why = 'No more races this season, so easy mileage to build for the next.'; }
-  if ((a.stale || 0) >= 0.25 && ph !== 'taper') { focus = 'base'; why = 'You\'ve gone stale on race-pace work. An aerobic week will freshen you up.'; }
-  if ((a.fatigue ?? 0) > 1.05) { focus = 'recovery'; miles = Math.round((miles * 0.7) / 5) * 5; why = 'You\'re carrying a lot of fatigue. Recovery week.'; }
+  if (!more) { focus = 'base'; miles = baseMiles(c); why = 'No more races. Easy mileage.'; }
+  if ((a.stale || 0) >= 0.25 && ph !== 'taper') { focus = 'base'; why = 'You\'ve gone stale. Easy week.'; }
+  if ((a.fatigue ?? 0) > 1.05) { focus = 'recovery'; miles = Math.round((miles * 0.7) / 5) * 5; why = 'Too tired. Recovery week.'; }
   if (focus !== 'recovery') miles = ramp(a, miles, M);
   const raceWeek = e.type === 'meet';
   return { focus, miles: clamp(miles, M.min, M.max), swaps: {}, doubles: miles >= M.ref * 0.95, through: raceWeek && !e.meet.champ && ph === 'base', why, phase: ph };
@@ -353,43 +353,43 @@ export const DECISIONS = {
   group: {
     when: (c, wk) => c.tier !== 'pro' && (c.mates || []).length >= 3 && ['vo2', 'fast', 'cruise', 'tempo'].includes(wk.days[1].s),
     p: 0.22,
-    text: (c, wk) => `The top group is running Tuesday's ${lc(SESSIONS[wk.days[1].s].label)} together, a couple of seconds a kilometre quicker than your targets. They've asked if you want in.`,
-    opts: { join: { label: 'Run with them', sub: 'More out of the session and more fatigue, if you can hang on.' }, own: { label: 'Stick to your paces', sub: 'Your session, your targets.' } },
+    text: (c, wk) => `The top group asks you along for Tuesday's ${lc(SESSIONS[wk.days[1].s].label)}. They run it a bit quicker.`,
+    opts: { join: { label: 'Run with them', sub: 'Harder, and more gain' }, own: { label: 'Stick to your paces', sub: '' } },
     def: 'own',
   },
   heavy: {
     when: (c, wk) => (c.ath.fatigue ?? 0) > 0.8 && hard(wk.days[3].s) && !wk.raceWeek,
     p: 0.6,
-    text: (c, wk) => `Your legs are heavy coming into the week, and Tuesday's ${lc(SESSIONS[wk.days[1].s].label)} comes first. Thursday's ${lc(SESSIONS[wk.days[3].s].label)} is on the plan too.`,
-    opts: { push: { label: 'Do both sessions', sub: 'Full week, more fatigue, and it loads whatever is tight.' }, ease: { label: 'Make Thursday an easy run', sub: 'Lose a session, shed some fatigue.' } },
+    text: (c, wk) => `Heavy legs, with a ${lc(SESSIONS[wk.days[1].s].label)} Tuesday and a ${lc(SESSIONS[wk.days[3].s].label)} Thursday.`,
+    opts: { push: { label: 'Do both sessions', sub: 'More fatigue' }, ease: { label: 'Ease off Thursday', sub: 'Lose a session' } },
     def: 'push',
   },
   partner: {
     when: (c, wk) => (c.mates || []).length > 0 && wk.days[6].s === 'long',
     p: 0.12,
-    text: (c) => `${fullName(partnerOf(c))} wants to do Sunday's long run together, on the trails.`,
-    opts: { trail: { label: 'Trails together', sub: 'Softer ground and some company. Good for footing and morale.' }, solo: { label: 'Your usual road loop', sub: 'Steady miles, solo.' } },
+    text: (c) => `${fullName(partnerOf(c))} wants company on the trails Sunday.`,
+    opts: { trail: { label: 'Trails together', sub: 'Softer ground, some company' }, solo: { label: 'Road loop, solo', sub: '' } },
     def: 'trail',
   },
   dance: {
     when: (c) => c.tier === 'hs' && c.part !== 'track' && (c.sched?.[c.wi]?.week ?? 0) >= 3,
     p: 0.05,
-    text: () => 'Homecoming is Saturday night, the night before the long run.',
-    opts: { go: { label: 'Go', sub: 'A late night. You\'ll feel it on Sunday, and you\'ll be glad you went.' }, skip: { label: 'Stay in', sub: 'Early night, fresh long run. You\'ll hear about it.' } },
+    text: () => 'Homecoming is Saturday night.',
+    opts: { go: { label: 'Go', sub: 'Tired Sunday' }, skip: { label: 'Stay in', sub: 'Fresh long run' } },
     def: 'go',
   },
   coach: {
     when: (c) => c.tier === 'hs' && !c.plan.auto && coachWeek(c) && coachWeek(c).focus !== c.plan.focus,
     p: 0.25,
-    text: (c) => { const cw = coachWeek(c); return `Coach: "I'd like you on ${PRESET_LABEL(cw.focus)} this week. ${cw.why}"`; },
-    opts: { follow: { label: 'Do the coach\'s week', sub: 'Switches you back to the coach\'s plan. Coach likes that.' }, own: { label: 'Stick to your plan', sub: 'Your call. Coach is less pleased.' } },
+    text: (c) => { const cw = coachWeek(c); return `Coach wants ${PRESET_LABEL(cw.focus)} this week.`; },
+    opts: { follow: { label: 'Do the coach\'s week', sub: 'Coach is pleased' }, own: { label: 'Stick to your plan', sub: 'Coach is less pleased' } },
     def: 'own',
   },
   altitude: {
     when: (c) => c.tier === 'pro' && c.part !== 'track',
     p: 0.07,
-    text: () => 'Your training group is going to Flagstaff (2,100 m) for a block at altitude.',
-    opts: { go: { label: 'Go to altitude', sub: 'More aerobic benefit, and a hard first week up there.' }, stay: { label: 'Stay home', sub: 'Your own routine.' } },
+    text: () => 'Your group is off to Flagstaff for altitude.',
+    opts: { go: { label: 'Go to altitude', sub: 'Bigger gains, hard first week' }, stay: { label: 'Stay home', sub: '' } },
     def: 'go',
   },
 };
@@ -445,9 +445,9 @@ function rebuild(wk, i, s) {
 
 // --- race-day warm-up ----------------------------------------------------------------------
 export const WARMUPS = {
-  std: { label: 'Standard', sub: '2 miles easy, drills, four strides.' },
-  long: { label: 'Long and sharp', sub: '3 miles, drills, six strides. Best on a cold day.' },
-  short: { label: 'Short', sub: 'A mile and a few strides. Keeps you cool on a hot day.' },
+  std: { label: 'Standard', sub: '2 miles and strides' },
+  long: { label: 'Long and sharp', sub: 'Best when cold' },
+  short: { label: 'Short', sub: 'Best when hot' },
 };
 // fraction of critical speed it's worth, by temperature
 export function warmupEffect(k, temp) {
@@ -535,7 +535,7 @@ function groupRun(c, r, a, f, rng, event) {
   const pace = r.target * 0.99;
   const g = runWorkout(a, r.key, { est: ensureWk(c).est, f, rng, event, pace });
   r.reps = g.reps; r.avg = g.avg; r.used = g.used; r.faded = g.faded; r.group = true;
-  r.feel = g.faded ? `You hung on to the group for ${r.n - g.faded} reps, then they were gone.` : g.used > 0.75 ? 'You hung on to the group, just.' : 'You sat in the group and it felt good.';
+  r.feel = g.faded ? `With the group for ${r.n - g.faded} reps, then dropped.` : g.used > 0.75 ? 'Hung on, just.' : 'Sat in the group. Felt good.';
   r.tone = g.faded ? 'bad' : 'good';
 }
 function mateLine(c, r, rng, event) {
@@ -544,24 +544,24 @@ function mateLine(c, r, rng, event) {
   if (!mr) return null;
   const gap = (mr.avg - r.avg) / r.avg;
   const nm = fullName(m);
-  return mr.faded && !r.faded ? `${nm} ran with you and dropped off over the last reps.` : r.faded && !mr.faded ? `${nm} ran the same session and held on when you couldn't.` : gap < -0.008 ? `${nm} ran with you and pulled away over the last reps.` : gap > 0.008 ? `${nm} ran with you for the first half.` : `${nm} ran every rep alongside you.`;
+  return mr.faded && !r.faded ? `${nm} dropped off late.` : r.faded && !mr.faded ? `${nm} held on when you couldn't.` : gap < -0.008 ? `${nm} pulled away late.` : gap > 0.008 ? `${nm} stayed with you for half of it.` : `${nm} ran every rep with you.`;
 }
 function applyDecision(c, id, ch, report, out) {
   const a = c.ath;
   const say = (t, k = '') => report.body.push({ t, k });
   if (id === 'group' && ch === 'join') {
     const r = out.find((x) => x.group);
-    if (r && r.faded) { a.fatigue += 0.1; a.morale -= 0.04; say('You ran with the top group and got dropped. More fatigue, and a knock to your confidence.', 'bad'); }
-    else if (r) { a.fatigue += 0.06; a.morale += 0.03; a.a.end += 0.15; a.a.spd += 0.1; say('You ran with the top group and hung on. Endurance +0.2, Speed +0.1, a bit more fatigue.', 'good'); }
+    if (r && r.faded) { a.fatigue += 0.1; a.morale -= 0.04; say('Dropped by the top group. Tired and a bit shaken.', 'bad'); }
+    else if (r) { a.fatigue += 0.06; a.morale += 0.03; a.a.end += 0.15; a.a.spd += 0.1; say('Hung on with the top group. Endurance +0.2, Speed +0.1.', 'good'); }
   }
   if (id === 'heavy') {
-    if (ch === 'push') { a.fatigue += 0.06; const s = Object.keys(a.body?.load || {}).sort((x, y) => a.body.load[y] - a.body.load[x])[0]; if (s) a.body.load[s] += 0.3; say('You did both sessions on heavy legs. More fatigue, and it loaded whatever was already tight.'); }
-    else { a.fatigue = Math.max(0, a.fatigue - 0.06); say('You swapped Thursday for an easy run and freshened up.', 'good'); }
+    if (ch === 'push') { a.fatigue += 0.06; const s = Object.keys(a.body?.load || {}).sort((x, y) => a.body.load[y] - a.body.load[x])[0]; if (s) a.body.load[s] += 0.3; say('Both sessions on heavy legs.'); }
+    else { a.fatigue = Math.max(0, a.fatigue - 0.06); say('Eased off Thursday. Fresher.', 'good'); }
   }
-  if (id === 'partner') { if (ch === 'trail') { a.morale += 0.04; say('The trail long run with company flew by.', 'good'); } }
-  if (id === 'dance') { if (ch === 'go') { a.morale += 0.06; a.fatigue += 0.05; say('Homecoming was worth it. Sunday\'s long run, less so.', 'good'); } else { a.morale -= 0.02; say('You stayed in. Good long run, quiet Monday at school.'); } }
+  if (id === 'partner') { if (ch === 'trail') { a.morale += 0.04; say('The trail run flew by.', 'good'); } }
+  if (id === 'dance') { if (ch === 'go') { a.morale += 0.06; a.fatigue += 0.05; say('Homecoming was worth it. Sunday, less so.', 'good'); } else { a.morale -= 0.02; say('Stayed in. Good long run.'); } }
   if (id === 'coach') { if (ch === 'follow') { a.morale += 0.03; } else { a.morale -= 0.02; say('Coach let it go, but noticed.'); } }
-  if (id === 'altitude') { if (ch === 'go') { a.a.end += 0.5; a.fatigue += 0.12; say('Two weeks at altitude in Flagstaff. Endurance +0.5, after a hard first week.', 'good'); } }
+  if (id === 'altitude') { if (ch === 'go') { a.a.end += 0.5; a.fatigue += 0.12; say('Flagstaff done. Endurance +0.5.', 'good'); } }
   a.morale = clamp(a.morale, 0, 1);
 }
 
@@ -587,10 +587,10 @@ export function peakLine(c, meet) {
   const others = me.filter((h) => h !== here);
   const best = others.reduce((b, h) => (h.form > b.form ? h : b), others[0]);
   const a = c.ath;
-  if (here.form >= best.form - 0.001) return { t: `You peaked right. Your best form of the season (${here.form >= 0 ? '+' : ''}${(here.form * 100).toFixed(1)}%) came on the day that mattered.`, k: 'good' };
-  const why = (a.stale || 0) >= 0.25 ? 'Too many race-pace weeks in a row left your legs flat.'
-    : (c.raceForm?.fat ?? a.fatigue) > 0.75 ? 'You came in tired. Cut the mileage more in the last two weeks.'
-      : (a.sharp || 0) < 0.3 ? 'You came in fresh but not sharp. Keep some race-pace work in the last two weeks.'
-        : 'The day just didn\'t fall your way.';
-  return { t: `Not quite your peak. You were in better form at ${best.meet} (${(best.form * 100).toFixed(1)}% against ${(here.form * 100).toFixed(1)}% today). ${why}`, k: 'bad' };
+  if (here.form >= best.form - 0.001) return { t: `You peaked right, ${here.form >= 0 ? '+' : ''}${(here.form * 100).toFixed(1)}% on the day.`, k: 'good' };
+  const why = (a.stale || 0) >= 0.25 ? 'Too much race pace left you flat.'
+    : (c.raceForm?.fat ?? a.fatigue) > 0.75 ? 'You came in tired.'
+      : (a.sharp || 0) < 0.3 ? 'Fresh, but not sharp.'
+        : 'Just not your day.';
+  return { t: `Not your peak. You were sharper at ${best.meet}. ${why}`, k: 'bad' };
 }

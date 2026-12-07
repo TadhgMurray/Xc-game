@@ -28,11 +28,11 @@ export const CALLS = 2; // calls a coach gets from the side of the course in one
 
 // --- race plans ----------------------------------------------------------------------------
 export const PLANS = {
-  even: { label: 'Even pace', tip: 'Run your own pace from the gun and let the early rush go.', tactic: 'even' },
-  pack: { label: 'Run with the pack', tip: 'Sit in the group, cover the moves, race the last part.', tactic: 'pack' },
-  front: { label: 'Front-run', tip: 'Go to the front and make it hard from the start.', tactic: 'front' },
-  kick: { label: 'Sit and kick', tip: 'Stay out of trouble, save it, then kick over the last 400 m.', tactic: 'kick' },
-  follow: { label: 'Follow a runner', tip: 'Stick to one rival and go with whatever they do.', tactic: 'pack' },
+  even: { label: 'Even pace', tip: 'Your own pace from the gun', tactic: 'even' },
+  pack: { label: 'Run with the pack', tip: 'Cover moves, race late', tactic: 'pack' },
+  front: { label: 'Front-run', tip: 'Lead and make it hard', tactic: 'front' },
+  kick: { label: 'Sit and kick', tip: 'Save it for the last 400 m', tactic: 'kick' },
+  follow: { label: 'Follow a runner', tip: 'Shadow one rival', tactic: 'pack' },
 };
 
 // --- personalities ------------------------------------------------------------------------
@@ -49,7 +49,7 @@ export const trustWord = (t) => (t >= 80 ? 'Believes in you' : t >= 60 ? 'Trusts
 export function newCoach({ name = 'Coach', region = 'Northeast', seed = (Math.random() * 1e9) | 0 } = {}) {
   const g = { v: 1, seed, name, region: HS_TEAMS[region] ? region : 'Northeast', year: 1, rep: START_REP, weeks: 0, squad: [], prospects: [], alumni: [], log: [], phase: null, pending: null, yearEnd: null, nextId: 1, repYear: START_REP };
   g.prospects = makeProspects(g, 3);
-  note(g, `You set up as a running coach in the ${g.region}. Three young runners want to work with you.`, 'good');
+  note(g, `Coaching in the ${g.region}.`, 'good');
   return g;
 }
 
@@ -123,7 +123,7 @@ export function signProspect(g, pid) {
   if (g.squad.some((x) => stage(x.c) !== 'season' || x.c.wi > 0)) { c.coachRest = c.season; e.fresh = true; }
   g.squad.push(e);
   g.prospects = g.prospects.filter((x) => x !== p);
-  note(g, `${fullName(c.ath)} of ${c.team.name} signs on with you.${c.coachRest ? ' They start with the new season.' : ''}`, 'good');
+  note(g, `${fullName(c.ath)} of ${c.team.name} signs on.${c.coachRest ? ' Starts next season.' : ''}`, 'good');
   return e;
 }
 
@@ -148,7 +148,7 @@ export function startTrack(g, id, events) { const e = byId(g, id); return !!e &&
 export function restYear(g, id) {
   const e = byId(g, id); if (!e) return false;
   e.c.coachRest = e.c.season;
-  note(g, `${fullName(e.c.ath)} is done racing for the year.`);
+  note(g, `${fullName(e.c.ath)} is done for the year.`);
   return true;
 }
 
@@ -208,9 +208,9 @@ export function startWeek(g) {
     // how the week sat with them
     const a = c.ath;
     if (rep.injured && !wasInj) trustBy(g, e, -6 - (a.fatigue > 1 ? 3 : 0), 'got hurt on your training.', lines);
-    else if (a.fatigue > 1.12) trustBy(g, e, -3.5, 'says their legs are dead. Too much, too soon.', lines);
-    else if (a.fatigue > 0.98 && a.fatigue > fat0) trustBy(g, e, -1.5, 'is tired and getting more tired.', lines);
-    else if (!a.injury && e.trust < 70 && (rep.workouts || []).some((w) => w.tone === 'good')) trustBy(g, e, 0.6, 'nailed a session and liked the plan.', lines);
+    else if (a.fatigue > 1.12) trustBy(g, e, -3.5, 'says their legs are dead.', lines);
+    else if (a.fatigue > 0.98 && a.fatigue > fat0) trustBy(g, e, -1.5, 'is getting tired.', lines);
+    else if (!a.injury && e.trust < 70 && (rep.workouts || []).some((w) => w.tone === 'good')) trustBy(g, e, 0.6, 'nailed a session.', lines);
     a.morale = clamp(a.morale + (e.trust - 50) * 0.0004, 0, 1);
     if (ev.type === 'meet' && !K.meetSkipped(c, ev)) {
       if (ev.meet.track) {
@@ -276,7 +276,7 @@ export function prepRace(g, race, plan = { k: 'pack' }) {
     R.packLeader = target ? target.ath.id : null;
   } else R.tactic = c.ath.tactic; // their own way
   race.coach = { id: e.id, plan: { k: P.k, who: target ? target.ath.id : null, whoName: target ? fullName(target.ath) : null }, followed, calls: CALLS, log: [], exp: pv?.exp ?? null, name: shortName(c.ath) };
-  if (!followed) race.log(`${shortName(c.ath)} has other ideas and runs ${({ front: 'from the front', pack: 'with the pack', even: 'an even pace', kick: 'to sit and kick' })[R.tactic] || 'their own race'}.`, 'info');
+  if (!followed) race.log(`${shortName(c.ath)} ignores the plan and runs ${({ front: 'from the front', pack: 'with the pack', even: 'even', kick: 'for a kick' })[R.tactic] || 'their own race'}.`, 'info');
   return race.coach;
 }
 
@@ -318,10 +318,10 @@ export function finishJob(g, race) {
       const label = PLANS[rc.plan.k].label.toLowerCase();
       if (rc.followed) {
         if (res === 'beat') trustBy(g, e, big ? 4.5 : 3, `the plan (${label}) worked.`, lines);
-        else if (res === 'met') trustBy(g, e, 0.6, `ran the plan (${label}) and got about what was expected.`, lines);
+        else if (res === 'met') trustBy(g, e, 0.6, `ran the plan, about as expected.`, lines);
         else trustBy(g, e, -(big ? 4 : 3) - (e.ambition > 0.66 ? 1 : 0), `ran your plan (${label}) and it didn't work.`, lines);
       } else {
-        lines.push({ t: `${shortName(c.ath)} didn't stick to the plan and ran their own race.` });
+        lines.push({ t: `${shortName(c.ath)} ignored the plan.` });
         if (res === 'miss') { e.follow = clamp(e.follow + 0.04, 0, 1); trustBy(g, e, 1, 'wishes they had listened.', lines); }
         else if (res === 'beat') { e.follow = clamp(e.follow - 0.03, 0, 1); trustBy(g, e, -1, 'did better their own way.', lines); }
       }
@@ -331,7 +331,7 @@ export function finishJob(g, race) {
       if (!k.ok) continue;
       if (k.type === 'push' && (R.bonks || 0) > k.bonks) trustBy(g, e, -2, 'blew up after your call to push.', lines);
       else if (k.type === 'push' && k.place - R.place >= 2) trustBy(g, e, 1.5, `gained ${k.place - R.place} places after your call.`, lines);
-      else if (k.type === 'settle' && R.place <= k.place) trustBy(g, e, 1, 'saved it when you said, and it paid off.', lines);
+      else if (k.type === 'settle' && R.place <= k.place) trustBy(g, e, 1, 'settled when told, and it paid off.', lines);
     }
     const d = repBy(g, raceRep(c, meet, R.place, of, exp));
     if (d >= 0.3) lines.push({ t: `Your reputation: +${d.toFixed(1)}.`, k: 'good' });
@@ -387,12 +387,12 @@ export function endYear(g) {
     if (st === 'recruit') decisions.push({ id: e.id, kind: 'college' });
     else if (st === 'offseason') K.stayInSchool(c);
     else if (st === 'pro-decision') decisions.push({ id: e.id, kind: 'pro' });
-    else if (st === 'retire') { leave(g, e, 'retired from racing'); lines.push({ t: `${nm} retires from racing after ${e.c.season} seasons with you.` }); continue; }
-    if (e.trust < 22 && st !== 'recruit' && st !== 'pro-decision') { leave(g, e, 'left for another coach'); lines.push({ t: `${nm} has lost faith in you and leaves for another coach.`, k: 'bad' }); }
+    else if (st === 'retire') { leave(g, e, 'retired from racing'); lines.push({ t: `${nm} retires after ${e.c.season} seasons.` }); continue; }
+    if (e.trust < 22 && st !== 'recruit' && st !== 'pro-decision') { leave(g, e, 'left for another coach'); lines.push({ t: `${nm} leaves for another coach.`, k: 'bad' }); }
   }
   const before = g.rep;
   g.rep = clamp(g.rep * 0.94, 0, 100); // a name has to be kept up
-  lines.push({ t: `Reputation ${Math.round(g.repYear)} → ${Math.round(before)} over the year. A quiet off-season takes a little off: ${Math.round(g.rep)}.` });
+  lines.push({ t: `Reputation ${Math.round(g.repYear)} → ${Math.round(g.rep)}.` });
   g.yearEnd = { year: g.year, lines, decisions };
   g.phase = 'yearend';
   return g.yearEnd;
@@ -423,10 +423,10 @@ export function decideCollege(g, id, advisedPid) {
   e.c.fragile = e.fragile;
   const p = programById(pick.progId);
   const lines = [{ t: `${fullName(e.c.ath)} signs with ${p.name}: ${scholLabel(pick.schol).toLowerCase()}.`, k: 'good' }];
-  if (!same) lines.push(listens ? { t: 'They took your advice over their own first choice.', k: 'good' } : { t: `They went with their own choice, not yours (${programById(adv.progId).name}).`, k: 'bad' });
+  if (!same) lines.push(listens ? { t: 'They took your advice.', k: 'good' } : { t: `They ignored your advice.`, k: 'bad' });
   if (!same && !listens) trustBy(g, e, -2, '', null);
   const dr = repBy(g, { full: 4, need: 3, partial: 2.5, none: 1 }[pick.schol] * (pick.walkOn ? 0.4 : 1) * (0.6 + pick.prestige / 200));
-  lines.push({ t: `A runner off to college. Reputation +${dr.toFixed(1)}.`, k: 'good' });
+  lines.push({ t: `Reputation +${dr.toFixed(1)}.`, k: 'good' });
   d.done = true; d.lines = lines;
   note(g, lines[0].t, 'good');
   return lines;
@@ -449,7 +449,7 @@ export function decidePro(g, id, advice = 'pro') {
     leave(g, e, 'retired after college');
     lines.push({ t: `${nm} hangs up the spikes after college.` });
   }
-  if (go !== advice) lines.push({ t: 'They made up their own mind.', k: 'bad' });
+  if (go !== advice) lines.push({ t: 'They ignored your advice.', k: 'bad' });
   d.done = true; d.lines = lines;
   note(g, lines[0].t, go === 'pro' ? 'good' : '');
   return lines;
@@ -472,7 +472,7 @@ export function startYear(g) {
   g.phase = null; g.yearEnd = null;
   g.prospects = g.squad.length < capacity(g) ? makeProspects(g, 3) : [];
   for (const e of g.squad) e.c.coachRest = null;
-  note(g, `Year ${g.year} begins.${g.prospects.length ? ' Your name is getting around: new runners want to work with you.' : ''}`, 'good');
+  note(g, `Year ${g.year}.${g.prospects.length ? ' New runners want you.' : ''}`, 'good');
   return true;
 }
 // Room for another athlete in the middle of a year (your name grew during it).
