@@ -13,7 +13,7 @@
 // is drawn once (chaseBaked.js).
 
 import { clamp, mix, shade, rgba, RNG, hashStr } from '../util.js';
-import { pxChaseStrip, rnd as H1 } from './pixelGround.js';
+import { PxBatch, pxChaseStrip, rnd as H1 } from './pixelGround.js';
 import { cached, lookKey } from './bakeCache.js';
 import { AUTUMN, TP, TPPM, makeTiles, skyPano, lines, treeSprites } from './chaseBaked.js';
 import { thing, barrier, arch } from './chaseProps.js';
@@ -40,7 +40,7 @@ import { courseClearGrid } from './sceneryShared.js';
  * @typedef {{ p: number, x: number, y: number, tx: number, ty: number, side: number, kind: 'tent' | 'bus' | 'car',
  *   team: Parameters<typeof import('./runner.js').kitFor>[0] | null, seed: number, margin: number }} Thing
  */
-/** @typedef {{ d: number, col: string, fog: Fog }} Look how a strip is drawn: its depth, colour and haze */
+/** @typedef {{ d: number, col: string, fog: Fog, cy?: number }} Look how a strip is drawn: its depth, colour and haze (cy: the crest line it is hidden below) */
 /** @typedef {Look & { woods: boolean, vw: number, dA: number, dB: number, special: boolean }} Verge */
 /** @typedef {{ woods: boolean, vw: number, dA: number, dB: number, special: boolean }} Near */
 
@@ -51,6 +51,9 @@ const noise1 = (x, salt) => {
   return H1(i, salt) * (1 - u) + H1(i + 1, salt) * u;
 };
 const TEX_NEAR = 20; // metres ahead the ground texture reaches (fading over the last 40%)
+// in the pixel style the marks go all the way out, beyond TEX_NEAR straight onto the picture: the
+// ground looks the same however far off (stopping short left a box round the course near the camera)
+const TEX_PIXEL = 600;
 // the nearest ground marks are placed from (the camera sees the ground from about 4 m out)
 export const NEAR_BASIS = 2;
 // A shape r metres across can be laid on the ground with basis() (a straight-line map from one
@@ -140,6 +143,8 @@ export class ChaseScenery {
     this.stripeAng = H1(this.seed, 1) * Math.PI;
     this.stripeW = 4 + H1(this.seed, 2) * 2.5;
     this.stripeK = 0.05 + H1(this.seed, 3) * 0.035;
+    /** the far ground's marks, batched (farBatch) @type {{ field: PxBatch, course: PxBatch }} */
+    this.far = { field: new PxBatch(), course: new PxBatch() };
     // what's baked once for a course and style, and kept for the next race there (bakeCache.js)
     this.bk = `${lookKey(sc.course)}|${sc.style}|${sc.gfx}|${sc.dpr}`;
     const T = cached(`tiles|${this.bk}`, () => makeTiles(this.th, this.real, this.seed));
@@ -248,6 +253,8 @@ export class ChaseScenery {
       ctx.globalAlpha = 1;
     }
     if (near < TEX_NEAR && this.lx) this.nearStrip(this.lx, a, b, o);
+    else if (this.sc.pixel && near < TEX_PIXEL && !o.special) pxChaseStrip(this, null, a, b,
+        { woods: o.woods, fade: 1, reach: o.vw, zones: 'field', into: this.farBatch('field'), cy: o.cy });
   }
   /**
    * Mown stripes across open grass, at a fixed angle on the map, so they don't follow the course
@@ -342,6 +349,14 @@ export class ChaseScenery {
     x.setTransform(this.lq, 0, 0, this.lq, 0, 0);
     this.lx = x; this.lTop = Hv;
   }
+  /**
+   * The marks on the ground beyond the layer, every strip's in one batch (drawn strip by strip they
+   * cost a third of the frame), each left out where a nearer crest hides it.
+   * @param {'field' | 'course'} k
+   */
+  farBatch(k) { return this.far[k]; }
+  /** @param {Ctx} ctx @param {'field' | 'course'} k */
+  flushFar(ctx, k) { if (this.lq) this.far[k].draw(ctx, this.lq); }
   /** @param {Ctx} ctx */
   endLayer(ctx) {
     const x = this.lx, L = this.layer;
@@ -372,8 +387,8 @@ export class ChaseScenery {
     x.globalCompositeOperation = 'source-over';
     if (o.special) return;
     const p = cv.proj(...cv.edge(b, 0)); if (p) this.lTop = Math.min(this.lTop, p.y - 0.4 * p.k);
+    if (this.sc.pixel) { this.nearPixel(x, a, b, { woods: o.woods, fade: 1, reach: o.vw }); return; }
     const fade = clamp((TEX_NEAR - near) / (TEX_NEAR * 0.4), 0, 1), reach = Math.min(o.vw, 6 + near * 1.3);
-    if (this.sc.pixel) { this.nearPixel(x, a, b, { woods: o.woods, fade, reach }); return; }
     for (const side of [-1, 1]) {
       const o0 = side * a.hw, o2 = side * (a.hw + reach);
       this.texQuad(x, o.woods ? this.pat.litter : this.pat.verge, a, b, [Math.min(o0, o2), Math.max(o0, o2), fade]);
@@ -452,6 +467,8 @@ export class ChaseScenery {
     const near = this.near(a), terr = a.terr, wet = this.wet();
     const mud = clamp(a.rut + (terr === 'grass' ? wet * 0.4 : 0), 0, 1.2);
     if (terr === 'grass' || terr === 'woods' || terr === 'dirt') this.racingLine(ctx, a, b, { ...o, mud, wet, near });
+    if (near >= TEX_NEAR && this.sc.pixel && near < TEX_PIXEL) pxChaseStrip(this, null, a, b,
+        { woods: false, fade: 1, reach: 0, zones: 'course', into: this.farBatch('course'), cy: o.cy });
     if (near >= TEX_NEAR) this.puddles(ctx, a, b, wet, o.fog);
   }
   /**

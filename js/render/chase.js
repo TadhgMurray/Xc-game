@@ -628,6 +628,7 @@ export class ChaseView {
         chaseTrackside(this, ctx, a, b, d, F.edge, F.fog); // the apron, the stands or a fence, the ad boards
       } else this.verge(F, S[j], S[j + 1]);
     }
+    this.scn?.flushFar(ctx, 'field');
     // mown stripes and the field-event areas; indoors the arena floor
     if (trk) chaseInfield(this, ctx, F.fog, F.horizon);
     for (let j = S.length - 2; j >= 0; j--) {
@@ -638,6 +639,7 @@ export class ChaseView {
       if (trk) this.trackStrip(F, a, b); else this.courseStrip(F, a, b);
       if (cy < H) ctx.restore();
     }
+    this.scn?.flushFar(ctx, 'course');
     this.scn?.endLayer(ctx);
   }
   /**
@@ -663,7 +665,8 @@ export class ChaseView {
     const pts = [this.edge(a, -(a.hw + vw), -dA), this.edge(b, -(b.hw + vw), -dB), this.edge(b, b.hw + vw, -dB),
         this.edge(a, a.hw + vw, -dA)];
     this.poly(F.ctx, pts, F.fog(col, d), true);
-    this.scn?.verge(F.ctx, a, b, { d, col, fog: F.fog, woods, vw, dA, dB, special: !!(dA || dB) || roof });
+    this.scn?.verge(F.ctx, a, b, { d, col, fog: F.fog, woods, vw, dA, dB, special: !!(dA || dB) || roof,
+      cy: F.clip[F.S.indexOf(a)] ?? F.H });
     if (roof) { // its concrete rim, where the roof drops away to the glass front
       const o = a.hw + vw, p = b.hw + vw;
       for (const sg of [-1, 1]) this.poly(F.ctx, [this.edge(a, sg * (o - 0.5), 0), this.edge(b, sg * (p - 0.5), 0),
@@ -709,7 +712,7 @@ export class ChaseView {
     if (a.terr === 'mud') col = mix(th.dirt, '#3e2b1d', 0.5);
     col = shade(this.scn?.courseColor(a, col) ?? col, this.gradeShade(a.g));
     this.poly(ctx, this.band(a, b, 0, 0.02), F.fog(col, d), true);
-    this.scn?.course(ctx, a, b, { d, col, fog: F.fog });
+    this.scn?.course(ctx, a, b, { d, col, fog: F.fog, cy: F.clip[F.S.indexOf(a)] ?? F.H });
     xcSpecialSurface(this, F, a, b, d);
     this.lying(F, a, b);
     for (const s0 of [0, D]) if (a.s <= s0 && b.s > s0) this.whiteLine(F, s0, this.hw(s0 - 0.5), '#f4f1e8');

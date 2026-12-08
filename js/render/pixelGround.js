@@ -282,48 +282,70 @@ export function pxCourseSide(sc, ctx, a0, b0) {
 
 // --- the behind view ----------------------------------------------------------------------
 /**
- * @typedef {{ scn: ChaseScenery, a: Sample, q: number, W: number, Hl: number, snow: number, fade: number, mud: number, rut: number,
+ * @typedef {{ scn: ChaseScenery, a: Sample, q: number, W: number, Hl: number, snow: number, mud: number, rut: number,
  *   woods: boolean, g: Ground, B: PxBatch }} Strip
  */
 /**
  * One strip of ground near the camera, into the scenery's art-resolution layer x. Marks are
  * seeded by metre and slot, and more slots open as the ground comes nearer, so marks never jump
  * about: a strip just gains detail as it approaches.
- * @param {ChaseScenery} scn @param {CanvasRenderingContext2D} x @param {Sample} a @param {Sample} b
- * @param {{ woods: boolean, fade: number, reach: number }} o
+ * @param {ChaseScenery} scn @param {CanvasRenderingContext2D | null} x @param {Sample} a @param {Sample} b
+ * @param {{ woods: boolean, fade: number, reach: number, zones?: 'both' | 'field' | 'course', into?: PxBatch | null,
+ *   cy?: number }} o
  */
-export function pxChaseStrip(scn, x, a, b, { woods, fade, reach }) {
+export function pxChaseStrip(scn, x, a, b, { woods, fade, reach, zones = 'both', into = null, cy = Infinity }) {
   const wxs = scn.wxs, q = scn.lq, grass = a.terr === 'grass' ? 0.4 : 0;
   const wet = wxs ? Math.max(0, wxs.wet) + wxs.rain * 0.3 : 0;
   /** @type {Strip} */
   const S = {
-    scn, a, q, W: scn.sc.W * q, woods, B: new PxBatch(), snow: clamp(wxs?.snow ?? 0, 0, 1), fade,
-    Hl: (scn.layer?.height ?? Infinity) + 3, // marks below the view (under the console) aren't made
+    scn, a, q, W: scn.sc.W * q, woods, B: into ?? new PxBatch(), snow: clamp(wxs?.snow ?? 0, 0, 1),
+    // marks below the view (under the console) aren't made, nor those a nearer crest hides
+    Hl: Math.min((scn.layer?.height ?? Infinity) + 3, cy * q),
     mud: a.mud + grass * wet, rut: a.rut + grass * wet,
     g: { t: a.terr, wet, leaves: !!scn.sc.theme.leaves, onLine: false, edge: false, mud: 0, dry: !!scn.sc.theme.dry },
   };
   for (let m = Math.ceil(a.s); m < b.s; m++) {
-    zoneMarks(S, m, 0, 0, a.hw);
-    for (const zone of [-1, 1]) zoneMarks(S, m, zone, zone * (a.hw + reach / 2), reach / 2);
+    if (zones !== 'field') zoneMarks(S, m, 0, 0, a.hw);
+    if (zones === 'course') continue;
+    // the field either side in bands a few metres across, each with its own share of marks (one
+    // wide zone ran out of marks close up and left the field bare)
+    // (far off a metre holds few marks: one band takes the whole field)
+    const B0 = S.scn.basis(m, a.hw), ppa = B0 ? B0.k * q : 0;
+    const bw = clamp(400 / Math.max(1, Math.min(60, (ppa * ppa) / DENS)), 6, Math.max(6, reach));
+    for (const side of [-1, 1]) for (let k = 0, o0 = 0; o0 < reach; k++, o0 += bw) {
+      const w = Math.min(bw, reach - o0);
+      zoneMarks(S, m, side * (k + 1), side * (a.hw + o0 + w / 2), w / 2);
+    }
   }
-  // (thinned out with distance rather than faded: a faded layer snapped to the palette stopped
-  // on a hard line, a pale box round the course near the camera)
-  S.B.draw(x, q);
+  if (x) { x.globalAlpha = fade; S.B.draw(x, q); x.globalAlpha = 1; }
 }
+// marks are drawn full size wherever a metre is more than a few art pixels across: switching to
+// specks of a pixel at 14 made the ground near the camera look unlike the rest (a box round it)
+const BIG_PPA = 4;
+// one mark to this many art pixels of ground, near or far
+const DENS = 70;
 /**
- * The marks on metre m of one zone across: the course (0), or the field either side (-1, 1).
+ * The marks on metre m of one zone across: the course (0), or a band of the field either side (-1, 1 next
+ * to the course, then -2, 2 and on outward).
  * @param {Strip} S @param {number} m @param {number} zone @param {number} off its centre @param {number} half its half
  *   width
  */
 function zoneMarks(S, m, zone, off, half) {
   const { scn, a, q, g } = S, Bs = scn.basis(m, off);
   if (!Bs) return;
-  const ppa = Bs.k * q, n = Math.min(Math.round(Math.min(60, (ppa * ppa) / 40) * half * 2), 400);
+  const ppa = Bs.k * q, n = Math.min(Math.round(Math.min(60, (ppa * ppa) / DENS) * half * 2), 400);
   // close to the camera one straight-line map can't reach across the whole zone: each metre
   // across gets its own
   /** @type {Map<number, import('./chaseScenery.js').Basis | null> | null} */
-  const cells = Bs.d < half * 4 ? new Map() : null;
+  const cells = Bs.d < Math.min(half * 4, 30) ? new Map() : null;
   if (!cells && Math.min(Bs.y - Math.abs(Bs.uy) * half, Bs.y - Math.abs(Bs.uy) * half + Bs.vy) * q > S.Hl) return;
+  if (zone) { // a band of field wholly off to one side of the view
+    const L = scn.basis(m, off - half), R = scn.basis(m, off + half);
+    if (L && R) {
+      const xs = [L.x, L.x + L.vx, R.x, R.x + R.vx].map((v) => v * q);
+      if (Math.max(...xs) < -3 || Math.min(...xs) > S.W + 3) return;
+    }
+  }
   /** the art pixel (u, v) from the zone's centre lands on, if in view @param {number} u @param {number} v */
   const pixel = (u, v) => {
     const c0 = Math.round(off + u);
@@ -334,11 +356,8 @@ function zoneMarks(S, m, zone, off, half) {
     return X < -3 || X > S.W + 3 || Y > S.Hl ? null : [X, Y];
   };
   for (let j = 0; j < n; j++) {
-    const key = m * 9973 + j * 7 + zone * 3 + 11, u = (rnd(key, 1) * 2 - 1) * half, v = rnd(key, 2), P = pixel(u, v);
+    const key = m * 9973 + j * 7 + zone * 100003 + 11, u = (rnd(key, 1) * 2 - 1) * half, v = rnd(key, 2), P = pixel(u, v);
     if (!P) continue;
-    // fewer marks toward the far end of the texture and toward the outer edge of the field either side
-    if (rnd(key, 8) > S.fade) continue;
-    if (zone && rnd(key, 9) < clamp((zone * u / half - 0.2) / 0.8, 0, 1) ** 2) continue;
     const r = rnd(key, 3), s = m + v, l = off + u;
     if (rnd(key, 6) > thick(s, l) * (1 - S.snow * (zone ? 0.92 : 0.6))) continue; // snow lying covers most of it
     g.onLine = Math.abs(u) < a.hw * 0.4; g.edge = Math.abs(u) > a.hw * 0.7;
@@ -347,7 +366,7 @@ function zoneMarks(S, m, zone, off, half) {
     // close up, flecks of earth on a trail are flat squares of nearly its own colour, and a full
     // cover of them reads as a blotchy grid: keep one in five
     if ((kind === 'earthD' || kind === 'earthL' || kind === 'pebble') && !zone && rnd(key, 7) > 0.08) continue;
-    if (kind) mark(S.B, scn.sc.theme, kind, { X: P[0], Y: P[1], u: rnd(key, 4), v: rnd(key, 5), big: ppa > 14 });
+    if (kind) mark(S.B, scn.sc.theme, kind, { X: P[0], Y: P[1], u: rnd(key, 4), v: rnd(key, 5), big: ppa > BIG_PPA });
   }
 }
 
