@@ -320,7 +320,7 @@ function courseRecords({ race, book, out, res, trk, D, div, venue, date, where, 
   const P = race.player;
   if (P?.time == null) return;
   const k = merged.findIndex((e) => e.me && e.t === t2(P.time ?? 0) && e.d === date && e.mt === mt);
-  if (k > 0) out.lines.push({ k: 'good', t: `No. ${k + 1} all-time at ${where}.` });
+  if (k > 0) out.lines.push({ k: 'good', t: `Your time is No. ${k + 1} all-time at ${where}.` });
 }
 
 /**
