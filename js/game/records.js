@@ -58,7 +58,7 @@ const isDiv = (d) => Object.hasOwn(DIVISIONS, d);
 const REAL_ROWS = [
   ['lavern', 'colM', 10000, 1707.7, 'Elsingi Kipruto (Louisville)', 'Course record, 2026 NCAA Championships. The old record was Sam Chelanga (Liberty), 28:41.3 in 2009.'],
   ['lavern', 'colW', 6000, 1124.3, 'Hannah Gapes (NC State)', 'Course record, 2026 NCAA Championships'],
-  ['mtsac', 'hsB', 4828, 850, 'Yohanes Van Meerten (Flagstaff)', '3-mile course record on the updated Hilmer Lodge Stadium finish layout, 2025.'],
+  ['mtsac', 'hsB', 4828, 850, 'Yohanes Van Meerten (Flagstaff)', '3-mile course record on the current layout (2024 on), 2025.'],
   ['moesgaard', 'proM', 10240, 1900, 'Joshua Cheptegei (Uganda)', 'Winning time, 2019 World Cross Country Championships'],
   ['moesgaard', 'proW', 10240, 2174, 'Hellen Obiri (Kenya)', 'Winning time, 2019 World Cross Country Championships'],
   ['bathurst', 'proM', 10000, 1757, 'Jacob Kiplimo (Uganda)', 'Winning time, 2023 World Cross Country Championships'],
