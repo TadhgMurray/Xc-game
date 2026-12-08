@@ -806,8 +806,9 @@ export class ChaseView {
    *   fogD
    */
   elsewhere(F, G, fogD) {
-    const sc = this.sc, tr = sc.track, D = tr.D, th = sc.theme, cs = F.cs, R = Math.min(fogD, 520), cam = this.cam;
-    /** @type {{ s: number, a: ReturnType<ChaseView['at']>, z: number, hw: number, d: number }[]} */
+    const sc = this.sc, tr = sc.track, D = tr.D, th = sc.theme, cs = F.cs, R = Math.min(fogD, 520), cam = this.cam, H = F.H;
+    /** @type {{ s: number, a: ReturnType<ChaseView['at']>, z: number, hw: number, d: number, terr: string, mud: number,
+     *   rut: number, cy: number }[]} */
     let run = [];
     // each stretch of one ground is one shape, in one shade: drawn 4 m at a time, it came out as
     // slabs with seams and steps of haze between them
@@ -820,12 +821,21 @@ export class ChaseView {
       const L = g.map((e) => this.edge(/** @type {Sample} */ (/** @type {unknown} */ (e)), -e.hw, 0.02));
       const Rr = g.map((e) => this.edge(/** @type {Sample} */ (/** @type {unknown} */ (e)), e.hw, 0.02)).reverse();
       this.poly(F.ctx, [...L, ...Rr], F.fog(col, dm), true);
+      // its marks, as on the stretch ahead (flat, it read as a block of green)
+      if (this.scn && sc.pixel) for (let i = 0; i + 1 < g.length; i++) this.scn.otherCourse(g[i], g[i + 1], g[i].cy);
     };
+    // where the other pass runs over the ground ahead (an out-and-back, laps on one path) that is
+    // drawn already, with its marks: painting it again hid them under a flat block
+    const ahead = G.S.filter((_, j) => j % 2 === 0);
+    /** @param {{ a: { x: number, y: number }, hw: number }} e */
+    const onAhead = (e) => ahead.some((q) => Math.hypot(q.a.x - e.a.x, q.a.y - e.a.y) < Math.max(q.hw, e.hw) - 0.5);
     const flush = () => {
       /** @type {typeof run} */
       let g = [];
       for (const e of run) {
-        const p = this.proj(e.a.x, e.a.y, e.z), hid = !p || p.y > this.cutY(G, this.sAtDepth(G.S, e.d), e.d) + 1;
+        const p = this.proj(e.a.x, e.a.y, e.z), cy = this.cutY(G, this.sAtDepth(G.S, e.d), e.d);
+        const hid = !p || p.y > cy + 1 || onAhead(e);
+        e.cy = cy;
         const terr = tr.terr[tr.idx(e.s)];
         if (hid || (g.length && tr.terr[tr.idx(g[0].s)] !== terr)) { if (!hid) g.push(e); paint(g); g = hid ? [] : [e]; continue; }
         g.push(e);
@@ -837,9 +847,11 @@ export class ChaseView {
       if (s > cs - 25 && s < F.sMax) { flush(); continue; }
       const a = this.at(s), dx = a.x - cam.x, dy = a.y - cam.y, dist = Math.hypot(dx, dy);
       if (dist > R || dx * this.cy_ + dy * this.sy_ < 4) { flush(); continue; }
-      run.push({ s, a, z: this.z(s), hw: this.hw(s), d: dist });
+      const i = tr.idx(s), mud = tr.mudAt(i);
+      run.push({ s, a, z: this.z(s), hw: this.hw(s), d: dist, terr: tr.terr[i], mud, rut: tr.goingAt(i)?.rut ?? mud, cy: H });
     }
     flush();
+    this.scn?.flushFar(F.ctx, 'course');
   }
   /**
    * Runners on the course outside the stretch in view, where it comes near (the pack across a

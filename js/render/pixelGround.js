@@ -205,9 +205,12 @@ const mudKind = (r, s, l, g) => {
   return r < 0.55 + clamp(g.wet, 0, 1) * 0.2 && patch(s, l * 2, 26) > 0.5 ? 'water' : 'earthD';
 };
 /** @type {Pick} */
-const grassKind = (r, _s, _l, g, earth) => {
-  if (!g.onLine) return r < 0.8 ? 'grass' : (r < 0.9 && 'clover') || 'dry';
-  return r < 0.4 ? 'rough' : null; // worn turf, not specks of earth
+const grassKind = (r, s, l, g) => {
+  // as much detail as the field beside it (fainter, sparser marks left it a flat green slab):
+  // the same grass off the line, on it the same turf trodden, more of it dry and worn bare
+  if (!g.onLine) return fieldKind(r, s, l, false, g.leaves, g.dry);
+  if (r < 0.7) return 'rough';
+  return r < 0.88 ? 'dry' : 'bare';
 };
 /** @type {Pick} */
 const woodsKind = (r, s, l, g, earth) => {

@@ -355,6 +355,16 @@ export class ChaseScenery {
    * @param {'field' | 'course'} k
    */
   farBatch(k) { return this.far[k]; }
+  /**
+   * The marks on a stretch of the course outside the one in view (where it comes back near), into
+   * the far batch: flush it after. @param {{ s: number, hw: number, terr: string, mud: number, rut: number }} a @param {{ s: number }} b @param
+   * {number} cy
+   */
+  otherCourse(a, b, cy) {
+    if (!this.lq) return;
+    pxChaseStrip(this, null, /** @type {Sample} */ (/** @type {unknown} */ (a)), /** @type {Sample} */ (/** @type {unknown} */ (b)),
+        { woods: false, fade: 1, reach: 0, zones: 'course', into: this.far.course, cy });
+  }
   /** @param {Ctx} ctx @param {'field' | 'course'} k */
   flushFar(ctx, k) { if (this.lq) this.far[k].draw(ctx, this.lq); }
   /** @param {Ctx} ctx */
