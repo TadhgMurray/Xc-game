@@ -156,13 +156,11 @@ export class PixelPeople {
       const o = last[view + fr];
       return o && Math.abs((o.k ?? 0) - k) < k * 0.25 ? o : null;
     };
-    let must = r === this.sc.follow || !!r.isPlayer;
-    if (!must && k / this.f > 4 && this.big < 12 && !this.cache.has(key) && !stand()) {
-      must = true;
-      this.big++;
-    }
-    const s = this.get(key, make, must);
-    if (!s) return stand();
+    // a runner is never left to the plain (cartoon) drawing: with no room to bake this frame, the
+    // same stride frame at another size stands in, scaled to size; with none at all, it bakes now
+    const sb = stand() ?? last[view + fr] ?? null;
+    const s = this.get(key, make, !sb || r === this.sc.follow || !!r.isPlayer);
+    if (!s) return sb;
     s.k = k; last[view + fr] = s;
     return s;
   }
@@ -177,7 +175,7 @@ export class PixelPeople {
     const a = this.sc.dpr;
     const ratio = kWant && spr.k ? kWant / spr.k : 1;
     // within 12% of target size, keep 1:1 so the sprite stays on the crisp FineLayer instead of dropping to coarse proxy
-    const sc = Math.abs(ratio - 1) > 0.12 ? ratio : 1;
+    const sc = Math.abs(ratio - 1) > 0.03 ? ratio : 1; // never shown at a size not its own
     const X = Math.round(x * a) - spr.ox * sc, Y = Math.round(y * a) - spr.oy * sc;
     const L = this.layer, ga = ctx.globalAlpha, m = ctx.getTransform();
     const draw = () => ctx.drawImage(spr.cv, X / a, Y / a, (spr.pw * sc) / a, (spr.ph * sc) / a);
@@ -240,8 +238,8 @@ export class PixelPeople {
   // eslint-disable-next-line max-params -- the call shape scene.js uses
   side(ctx, r, x, y, kpx, o, poseFn) {
     const f = this.f, look = r.ath.look, kit = kitFor(r.team);
-    const k = band(kpx * this.sc.dpr) * f; // fine pixels per metre, in the art grid's size bands
-    if (this.tooBig(k / f)) return false;
+    const kTrue = band(kpx * this.sc.dpr) * f; // fine pixels per metre, in the art grid's size bands
+    const k = this.tooBig(kTrue / f) ? band(this.art.height * 0.78) * f : kTrue; // huge: baked smaller, scaled up
     const odd = [o.down, o.dip, o.jp].some(Boolean), fr = frameOf(o.phase);
     let sprint = 1;
     if (o.intensity > 1.3) sprint = 1.45;
@@ -262,9 +260,9 @@ export class PixelPeople {
     };
     const flags = `${o.bonk ? 1 : 0}${o.walk ? 1 : 0}${o.gloves ? 1 : 0}`;
     const key = `s${idOf(r)}|${k}|${fr}|${leanB.toFixed(2)}|${sprint}|${flags}|${r.baton ?? ''}`;
-    const spr = odd ? this.fresh(make) : this.held(r, { view: 's', fr, k, key }, make);
+    const spr = odd ? (this.fresh(make) ?? make()) : this.held(r, { view: 's', fr, k, key }, make);
     if (!spr) return false;
-    this.put(ctx, spr, x, y, k);
+    this.put(ctx, spr, x, y, kTrue);
     return true;
   }
   /** an unusual pose, baked fresh if there is room @param {() => Sprite} make */
@@ -323,16 +321,17 @@ export class PixelPeople {
    */
   // eslint-disable-next-line max-params -- the call shape chase.js uses
   back(ctx, r, x, y, s, o) {
-    const f = this.f, look = r.ath.look, kit = kitFor(r.team), k = band(s * this.sc.dpr) * f;
-    if (this.tooBig(k / f)) return false;
+    const f = this.f, look = r.ath.look, kit = kitFor(r.team), kTrue = band(s * this.sc.dpr) * f;
+    // right by the lens: baked at the biggest size that fits and scaled up, so still pixel art
+    const k = this.tooBig(kTrue / f) ? band(this.art.height * 0.78) * f : kTrue;
     const fr = frameOf(r.phase), odd = !!o.hurdle;
     const make = () => this.sprite(boxFor(k, f, odd ? 1.5 : 0.95, 2.05), (x, X, Y) => drawRunnerBack(x, X, Y, k,
       odd ? r.phase : phaseOf(fr), look, kit, { ...o, head: 1.1, px: 1 / k, headband: headband(r) }), this.ss(k));
     const flags = `${o.bonk ? 1 : 0}${o.gloves ? 1 : 0}${o.bib ? 1 : 0}`;
     const key = `b${idOf(r)}|${k}|${fr}|${o.turn ?? 0}|${flags}|${o.baton ?? ''}`;
-    const spr = odd ? this.fresh(make) : this.held(r, { view: 'b', fr, k, key }, make);
+    const spr = odd ? (this.fresh(make) ?? make()) : this.held(r, { view: 'b', fr, k, key }, make);
     if (!spr) return false;
-    this.put(ctx, spr, x, y, k);
+    this.put(ctx, spr, x, y, kTrue);
     return true;
   }
 }
