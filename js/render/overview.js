@@ -535,18 +535,27 @@ function paintBase(ctx, W, H, course, opts) {
 
 /** @type {WeakMap<HTMLCanvasElement, Placer & { key: string, c: HTMLCanvasElement }>} */
 const bases = new WeakMap();
+/** @type {Map<string, any>} the same, by what was painted */
+const baseByKey = new Map();
 
 // Map: the course on an orienteering-style map; with a race, runners as dots on top.
 /** @param {Element | null} el @param {unknown} courseIn @param {MapOpts} [opts] */
 export function drawMap(el, courseIn, opts = {}) {
   const cv = /** @type {HTMLCanvasElement} */ (el), course = /** @type {MapCourse} */ (courseIn);
   const { ctx, W, H } = setupCanvas(cv), dpr = cv.width / Math.max(1, W);
-  const key = `${course.id}|${W}|${H}|${dpr}|${!!opts.labels}|${!!opts.race}|${course.map.length}`;
+  const key = `${course.id}|${W}|${H}|${dpr}|${!!opts.labels}|${!!opts.race}|${course.map.length}|${opts.casing ?? ''}`;
   let base = bases.get(cv);
   if (base?.key !== key) {
-    const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
-    const x = /** @type {Ctx} */ (c.getContext('2d')); x.setTransform(dpr, 0, 0, dpr, 0, 0);
-    bases.set(cv, (base = { key, c, ...paintBase(x, W, H, course, opts) }));
+    // painted once for any canvas of the same size (a menu re-rendered makes new canvases)
+    base = baseByKey.get(key);
+    if (!base) {
+      const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
+      const x = /** @type {Ctx} */ (c.getContext('2d')); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+      base = { key, c, ...paintBase(x, W, H, course, opts) };
+      if (baseByKey.size > 120) baseByKey.clear();
+      baseByKey.set(key, base);
+    }
+    bases.set(cv, base);
   }
   ctx.clearRect(0, 0, W, H);
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(base.c, 0, 0); ctx.restore();
