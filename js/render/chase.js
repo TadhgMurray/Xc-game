@@ -788,17 +788,28 @@ export class ChaseView {
     const sc = this.sc, tr = sc.track, D = tr.D, th = sc.theme, cs = F.cs, R = Math.min(fogD, 520), cam = this.cam;
     /** @type {{ s: number, a: ReturnType<ChaseView['at']>, z: number, hw: number, d: number }[]} */
     let run = [];
+    // each stretch of one ground is one shape, in one shade: drawn 4 m at a time, it came out as
+    // slabs with seams and steps of haze between them
+    /** @param {typeof run} g */
+    const paint = (g) => {
+      if (g.length < 2) return;
+      const terr = tr.terr[tr.idx(g[0].s)], dm = g.reduce((t, e) => t + e.d, 0) / g.length;
+      let col = SURF[terr] ?? th.dirt;
+      if (terr === 'grass') col = mix(th.grass, '#d9cf9a', 0.12);
+      const L = g.map((e) => this.edge(/** @type {Sample} */ (/** @type {unknown} */ (e)), -e.hw, 0.02));
+      const Rr = g.map((e) => this.edge(/** @type {Sample} */ (/** @type {unknown} */ (e)), e.hw, 0.02)).reverse();
+      this.poly(F.ctx, [...L, ...Rr], F.fog(col, dm), true);
+    };
     const flush = () => {
-      for (let j = 0; j + 1 < run.length; j++) {
-        const a = run[j], b = run[j + 1], d = Math.min(a.d, b.d), terr = tr.terr[tr.idx(a.s)];
-        const p = this.proj(a.a.x, a.a.y, a.z);
-        if (!p) continue;
-        const cut = this.cutY(G, this.sAtDepth(G.S, d), d);
-        if (p.y > cut + 1) continue; // behind a crest of the stretch in view
-        let col = SURF[terr] ?? th.dirt;
-        if (terr === 'grass') col = mix(th.grass, '#d9cf9a', 0.12);
-        this.poly(F.ctx, this.band(/** @type {Sample} */ (a), /** @type {Sample} */ (b), 0, 0.02), F.fog(col, d), true);
+      /** @type {typeof run} */
+      let g = [];
+      for (const e of run) {
+        const p = this.proj(e.a.x, e.a.y, e.z), hid = !p || p.y > this.cutY(G, this.sAtDepth(G.S, e.d), e.d) + 1;
+        const terr = tr.terr[tr.idx(e.s)];
+        if (hid || (g.length && tr.terr[tr.idx(g[0].s)] !== terr)) { if (!hid) g.push(e); paint(g); g = hid ? [] : [e]; continue; }
+        g.push(e);
       }
+      paint(g);
       run = [];
     };
     for (let s = 0; s <= D; s += 4) {

@@ -418,7 +418,16 @@ export function makeBlobs(sc, S) {
         x.fillRect(100 + Math.cos(a) * d * 80, 40 + Math.sin(a) * d * 26, 1.5, 1.2);
       }
     }
-    return blurCopy(S, c, S.real ? 4 : 2.5);
+    const b = blurCopy(S, c, S.real ? 4 : 2.5), bx = b.getContext('2d');
+    // faded out to an oval: circles reaching the canvas edge left each patch a hard-edged box
+    if (bx) {
+      const W = b.width, H = b.height;
+      bx.save(); bx.globalCompositeOperation = 'destination-in'; bx.translate(W / 2, H / 2); bx.scale(1, H / W);
+      const g = bx.createRadialGradient(0, 0, 0, 0, 0, W / 2);
+      g.addColorStop(0, '#000'); g.addColorStop(0.6, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      bx.fillStyle = g; bx.fillRect(-W / 2, -W / 2, W, W); bx.restore();
+    }
+    return b;
   };
   const out = /** @type {Record<BlobKind, HTMLCanvasElement[]>} */ ({});
   for (const [k, col] of tints) out[k] = [0, 1].map((v) => blob(k, col, v));

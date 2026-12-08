@@ -235,7 +235,8 @@ export class ChaseScenery {
    */
   verge(ctx, a, b, o) {
     const cv = this.cv, near = this.near(a), L = a.hw + o.vw, snow = this.wxs?.snow ?? 0;
-    if (!o.woods && !o.special && near < 150) this.stripes(ctx, a, b, o, near);
+    // no mown stripes: in pixel art the faint bands came out as hard-edged boxes across the field
+    if (!o.woods && !o.special && near < 150 && !this.sc.pp) this.stripes(ctx, a, b, o, near);
     if (near < 55 && !o.special) this.patches(ctx, a, b, o, near);
     if (snow > 0.03) { // snow lying on the grass
       ctx.globalAlpha = clamp(snow * 0.85, 0, 0.85);

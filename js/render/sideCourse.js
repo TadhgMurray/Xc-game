@@ -119,6 +119,7 @@ function widened(C) {
 }
 /** Mown stripes on the grass: the stripe that crosses each metre, sampled across it. @param {Surface} C */
 function stripes({ sc, ctx, pts }) {
+  if (sc.side.pixel) return; // the palette pass turns faint stripes into hard-edged boxes
   const B = 4.5, T = 0.85, n = 6, ppm = sc.ppm;
   ctx.fillStyle = rgba(mix(sc.theme.grass, '#eef3b8', 0.45), sc.side.real ? 0.08 : 0.11);
   ctx.beginPath();
