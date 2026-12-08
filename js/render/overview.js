@@ -88,7 +88,7 @@ export function coursePath(course) {
 
 /** @type {Record<string, string | undefined>} */
 const SURF = { grass: '#6f9a45', dirt: '#b38a5c', woods: '#556b3a', mud: '#5b4330', paved: '#8a8a8a', gravel: '#a39a8a',
-  sand: '#d8c39a' };
+  sand: '#d8c39a', track: '#b5523b' };
 
 /** height at s from [s, m] keypoints, eased between them @param {number[][]} e @param {number} s */
 function elevAt(e, s) {

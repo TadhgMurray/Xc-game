@@ -246,7 +246,7 @@ export function trackField(rng, ev, tier, opts) {
 }
 
 /** @type {Record<string, string>} */
-const SURFACE = { grass: '#6f9a45', dirt: '#b38a5c', woods: '#556b3a', mud: '#5b4330', paved: '#8a8a8a', gravel: '#a39a8a', sand: '#d8c39a' };
+const SURFACE = { grass: '#6f9a45', dirt: '#b38a5c', woods: '#556b3a', mud: '#5b4330', paved: '#8a8a8a', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 /** @param {App} app @param {string} [sel] */
 export function atlas(app, sel = 'vcp') {
   const render = () => {
