@@ -2,7 +2,7 @@
 // distance, the all-time list by rating, meet records and personal bests, from every race finished
 // in any mode. Kept in localStorage; championship history is read from the career save.
 
-import { store, fmtTime } from '../util.js';
+import { store, fmtTime, ordinal } from '../util.js';
 import { DIVISIONS, COURSES, TRACKS, TRACK_EVENTS, courseById, eventName, raceDistance,
   xcDist } from '../data/courses.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
@@ -319,8 +319,10 @@ function courseRecords({ race, book, out, res, trk, D, div, venue, date, where, 
   }
   const P = race.player;
   if (P?.time == null) return;
-  const k = merged.findIndex((e) => e.me && e.t === t2(P.time ?? 0) && e.d === date && e.mt === mt);
-  if (k > 0) out.lines.push({ k: 'good', t: `Your time is No. ${k + 1} all-time at ${where}.` });
+  // ranked among the player's own times in the book (the fastest is the personal best's line)
+  const mine = merged.filter((e) => e.me);
+  const k = mine.findIndex((e) => e.t === t2(P.time ?? 0) && e.d === date && e.mt === mt);
+  if (k > 0) out.lines.push({ k: 'good', t: `Your ${ordinal(k + 1)} fastest time all-time at ${where}.` });
 }
 
 /**
