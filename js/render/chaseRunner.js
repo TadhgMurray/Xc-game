@@ -32,7 +32,7 @@ export function drawRunner(v, F, r, s) {
   if (!p) return;
   stride(sc, r, F.dt);
   const focus = r === v.lastF || !!r.isPlayer;
-  if (p.x < -p.k || p.x > sc.W + p.k || (!focus && p.d < 2.6)) return; // off screen, or right against the lens
+  if (p.x < -p.k || p.x > sc.W + p.k || (!focus && p.d < (sc.pp ? 3.6 : 2.6))) return; // off screen, or right against the lens (pixel art blows up into blocks there)
   const fade = focus ? 1 : fadeFor(v.focusP, p), base =
       v.pt(q, off, sc.hays.some((hb) => Math.abs(r.s - hb.at) < 0.3) ? 0.5 : 0);
   if (base && p.k > 3) shadow(sc, F.ctx, r, { x: base.x, y: base.y, k: p.k, fade });

@@ -277,7 +277,7 @@ export function sideField(sc, ctx, s0, s1) {
   ctx.fillStyle = rgba(mix(sc.theme.rough, '#eef3b8', 0.45), S.real ? 0.075 : 0.1);
   ctx.beginPath();
   // not in the pixel style: the palette pass turned the faint stripes into hard-edged boxes
-  for (let k = Math.floor((s0 - L1 * T - B) / B); !S.pixel && k * B < s1 + B - L0 * T; k++) {
+  for (let k = Math.floor((s0 - L1 * T - B) / B); !sc.pixel && k * B < s1 + B - L0 * T; k++) {
     if (k & 1 || !mown(sc, k * B + B / 2 + top * 0.3 * T)) continue;
     Ls.forEach((l, i) => {
       const s = k * B + l * T, x = sc.sx(s), y = sc.ly(s, l);
