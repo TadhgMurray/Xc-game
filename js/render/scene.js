@@ -8,12 +8,13 @@ import { lightClouds, soften, lightLeak } from './realism.js';
 import { roundRect } from './runner.js';
 import { shortName } from '../sim/athlete.js';
 import { ChaseView } from './chase.js';
+import { GpuQuant, gpuQuantOk } from './gpuQuant.js';
 import { standKind, trackProps, makeStandTile } from './stadium.js';
 import { ovalOf, bankLift, acrossOn, trackWidth } from '../data/oval.js';
-import { buildSide } from './sideScenery.js';
+import { buildSide, sideSteps } from './sideScenery.js';
 import { styleFrom, artScale, scenePalette, Quantizer } from './pixel.js';
 import { PixelPeople } from './pixelPeople.js';
-import { fineFactor } from './pixelFine.js';
+// (pixelFine.js: people on a finer grid than the art, no longer used here)
 import { cached, lookKey } from './bakeCache.js';
 import { skyline } from './horizon.js';
 import { treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
@@ -119,6 +120,8 @@ export class Scene {
     /** @type {HTMLCanvasElement | null} */ this.art = null;
     /** @type {PixelPeople | null} */ this.pp = null;
     /** @type {Quantizer | null} */ this.quant = null;
+    /** @type {GpuQuant | null} */ this.gq = null;
+    /** @type {unknown} */ this.quantFor = null;
     /** @type {string | CanvasGradient} */ this.skyGrad = '';
     /** @type {HTMLCanvasElement} */ this.backTile;
     /** @type {HTMLCanvasElement | null} */ this.backTileChase = null;
@@ -132,6 +135,7 @@ export class Scene {
     /** @type {TreeKind[]} */ this.treeKinds = [];
     /** @type {unknown} */ this.gk = null; // the pixel style's ground kit (pixelGround.js)
     this.farDone = false; this.sideDone = false;
+    /** @type {(() => void)[] | null} */ this.pwQ = null; this.pwDone = false;
     // the pixel style's tree redraws (pxTree)
     /** @type {Set<Map<number, HTMLCanvasElement>>} */ this.treeMaps = new Set();
     this.treePx = 0; this.treeAt = -1; this.treeMs = 0; this.treeBig = false;
@@ -208,9 +212,12 @@ export class Scene {
       art = (this.art ??= document.createElement('canvas'));
     this.dpr = dpr / A;
     art.width = Math.ceil(this.cv.width / A); art.height = Math.ceil(this.cv.height / A);
-    this.ctx = ctx2d(art, { willReadFrequently: true });
+    // with the palette pass on the GPU nothing reads the frame back, so the art canvas stays on the GPU
+    this.ctx = ctx2d(art, { willReadFrequently: !gpuQuantOk() });
     this.ctx.imageSmoothingEnabled = false; // every sprite and tile is put down pixel for pixel
-    this.fine = fineFactor(A, dpr); // people are drawn on a finer grid (pixelFine.js)
+    // people are drawn on the same art grid as the world: true pixel art in both views, and a
+    // sprite costs a ninth of a finer grid's to bake and put down (fineFactor stays for tools)
+    this.fine = 1;
     this.pp = new PixelPeople(this);
   }
 
@@ -250,9 +257,16 @@ export class Scene {
     // the clouds, far tree line, tree sprites and the side view's layers are made when first
     // wanted (farLayers, sideLayers): the behind view on a cross country course needs none of them
     this.farDone = this.sideDone = false;
+    this.pwQ = null; this.pwDone = false; // the other view, made in the background (prewarm)
     this.side = null;
     this.treeKinds = theme.trees === 'palm' ? ['palm', 'eucalyptus'] : [theme.trees];
-    this.quant = this.quantizer();
+    const sameQ = this.quant && this.quantFor === course && !this.opts.shared;
+    if (!sameQ) { this.quant = this.quantizer(); this.gq = null; this.quantFor = course; }
+    if (!this.gq && this.quant && gpuQuantOk() && !(this.pp?.layer)) {
+      const sh = this.opts.shared, q = this.quant;
+      try { this.gq = sh ? (sh.gq?.q === q ? sh.gq.g : (sh.gq = { q, g: new GpuQuant(q) }).g) : new GpuQuant(q); }
+      catch { this.gq = null; }
+    }
     this.treeMaps = new Set(); this.treePx = 0; this.gk = null;
     // vignette + grain
     const v = document.createElement('canvas'); v.width = Math.round(W * dpr / 2); v.height = Math.round(H * dpr / 2);
@@ -307,6 +321,30 @@ export class Scene {
       new RNG(this.seed + i * 17), hPx));
     buildSide(this);
     if (this.pixel) flattenSide(this.side);
+  }
+
+  // The view not on show is made a piece a frame once the race is under way, so switching
+  // views never stalls (the side view's layers alone are a third of a second on a laptop).
+  prewarm() {
+    if (!this.hasRace || this.pwDone || this.frameNo < 45) return;
+    if (this.view === 'chase') {
+      const q = (this.pwQ ??= this.sidePieces()), f = q.shift();
+      if (f) f(); else this.pwDone = true;
+    } else if ((this.chase ??= new ChaseView(this)).warmUp()) this.pwDone = true;
+  }
+  /** sideLayers in pieces, a tree at a time @returns {(() => void)[]} */
+  sidePieces() {
+    if (this.sideDone) return [];
+    const hPx = Math.round(this.basePpm * 13 * this.dpr), P = [() => this.farLayers(), () => { this.sprites = {}; }];
+    for (const k of this.treeKinds) for (let i = 0; i < 6; i++) P.push(() => {
+      if (!this.sideDone) (this.sprites[k] ??= []).push(this.makeTree(k, new RNG(this.seed + i * 17), hPx));
+    });
+    // the side view's layers, a piece a frame (sideSteps), started once the trees are made
+    /** @type {(() => void)[] | null} */ let steps = null;
+    for (let i = 0; i < 11; i++) P.push(() => { if (!this.sideDone) { steps ??= sideSteps(this); steps.shift()?.(); } });
+    P.push(() => { if (!this.sideDone) while (steps?.length) steps.shift()?.(); });
+    P.push(() => { if (!this.sideDone) { if (this.pixel) flattenSide(this.side); this.sideDone = true; } });
+    return P;
   }
 
   /** a canvas at this view's resolution, drawn on in CSS pixels @param {number} w @param {number} h
@@ -401,6 +439,7 @@ export class Scene {
   // (on a phone that's most of a second in all), so the sheet shows at once. True when done.
   warmUp() {
     if (!this.hasRace) return true;
+    if (this.gq && !this.gq.buildStep()) return false;
     if (this.view === 'chase') return (this.chase ??= new ChaseView(this)).warmUp();
     if (this.sideDone) return true;
     this.sideLayers();
@@ -419,6 +458,7 @@ export class Scene {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.pixel) ctx.imageSmoothingEnabled = false;
     this.pp?.tick();
+    this.prewarm();
     this.easeLanes(dt);
     if (this.view === 'chase') {
       this.chase ??= new ChaseView(this);
@@ -503,6 +543,14 @@ export class Scene {
   /** @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} dt */
   finish(ctx, s0, s1, dt) {
     const { W, H, art, pp, quant } = this;
+    if (art && pp && quant && this.gq && !pp.layer) { // the palette pass on the GPU (gpuQuant.js)
+      const out = this.out, A = this.artPx, g = this.gq.render(art);
+      out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
+      out.drawImage(g, 0, 0, art.width * A, art.height * A);
+      out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
+      this.drawLabels(out, s0, s1, dt);
+      return;
+    }
     if (art && pp && quant) {
       const img = ctx.getImageData(0, 0, art.width, art.height);
       // the dither pattern moves with the ground in the side view, so it doesn't crawl

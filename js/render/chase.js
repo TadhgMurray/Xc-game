@@ -45,7 +45,7 @@ import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacIte
 /** @typedef {ReturnType<import('../sim/weather.js').LiveWeather['state']>} Weather the live weather */
 /** @typedef {{ p: number, x: number, y: number, z: number, h: number, kind: string, v: number }} Tree */
 /**
- * @typedef {{ s: number, clipS?: number, noClip?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
+ * @typedef {{ s: number, at?: number, clipS?: number, noClip?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
  */
 /**
  * Something drawn among the runners, far to near.
@@ -563,13 +563,16 @@ export class ChaseView {
     const F = { ctx, W, H, Hv, horizon, fog, wxs, S, clip, cs, sMax, edge: (q, off, h = 0) => this.edge(q, off, h),
         dt };
     this.ground(F, fogD);
+    const G = { S, clip, low, by };
+    // the rest of the course where it comes back near: the far side of a loop, an out-and-back
+    if (!sc.course.track) this.elsewhere(F, G, fogD);
     const items = this.itemsFrom(cs, sMax);
     this.reground(items, S);
-    items.sort((a, b) => b.s - a.s);
+    if (!sc.course.track) this.othersOn(items, S, cs, sMax, fogD);
+    items.sort((a, b) => (b.at ?? b.s) - (a.at ?? a.s));
     // where the runner we follow sits on screen: anyone between them and the lens who covers them fades out
     const fp = this.proj(...this.side(this.at(f.s), this.laneOf(f)), this.z(f.s));
     this.focusP = fp && { x: fp.x, y: fp.y, k: fp.k, d: fp.d };
-    const G = { S, clip, low, by };
     for (const it of items) this.clipped(F, it, this.cutY(G, it.clipS ?? it.s, it.d));
     ctx.globalAlpha = 1;
     if (rolled) this.unroll(ctx);
@@ -765,6 +768,61 @@ export class ChaseView {
     if (stake) items.push({ s: mm, k: 'stake', side: -1 }, { s: mm, k: 'stake', side: 1 });
     if (rope) items.push({ s: mm, k: 'rope', side: -1 }, { s: mm, k: 'rope', side: 1 });
     if (mm % 1000 === 0 && mm > 0 && mm < this.sc.track.D) items.push({ s: mm, k: 'km', n: mm / 1000 });
+  }
+  /**
+   * Where on the stretch in view something d metres from the lens sorts: the course distance of
+   * the first sample at least that far away. @param {Sample[]} S @param {number} d
+   */
+  sAtDepth(S, d) {
+    let lo = 0, hi = S.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if ((S[m].c?.d ?? Infinity) < d) lo = m + 1; else hi = m; }
+    return S[lo].s - 0.01;
+  }
+  /**
+   * The course outside the stretch in view (behind the camera, or past its far end) where it comes
+   * within the haze: drawn on the ground as a trail, hidden behind crests of the stretch in view.
+   * @param {Frame} F @param {{ S: Sample[], clip: Float32Array, low: Float32Array, by: Int32Array }} G @param {number}
+   *   fogD
+   */
+  elsewhere(F, G, fogD) {
+    const sc = this.sc, tr = sc.track, D = tr.D, th = sc.theme, cs = F.cs, R = Math.min(fogD, 520), cam = this.cam;
+    /** @type {{ s: number, a: ReturnType<ChaseView['at']>, z: number, hw: number, d: number }[]} */
+    let run = [];
+    const flush = () => {
+      for (let j = 0; j + 1 < run.length; j++) {
+        const a = run[j], b = run[j + 1], d = Math.min(a.d, b.d), terr = tr.terr[tr.idx(a.s)];
+        const p = this.proj(a.a.x, a.a.y, a.z);
+        if (!p) continue;
+        const cut = this.cutY(G, this.sAtDepth(G.S, d), d);
+        if (p.y > cut + 1) continue; // behind a crest of the stretch in view
+        let col = SURF[terr] ?? th.dirt;
+        if (terr === 'grass') col = mix(th.grass, '#d9cf9a', 0.12);
+        this.poly(F.ctx, this.band(/** @type {Sample} */ (a), /** @type {Sample} */ (b), 0, 0.02), F.fog(col, d), true);
+      }
+      run = [];
+    };
+    for (let s = 0; s <= D; s += 4) {
+      if (s > cs - 25 && s < F.sMax) { flush(); continue; }
+      const a = this.at(s), dx = a.x - cam.x, dy = a.y - cam.y, dist = Math.hypot(dx, dy);
+      if (dist > R || dx * this.cy_ + dy * this.sy_ < 4) { flush(); continue; }
+      run.push({ s, a, z: this.z(s), hw: this.hw(s), d: dist });
+    }
+    flush();
+  }
+  /**
+   * Runners on the course outside the stretch in view, where it comes near (the pack across a
+   * loop): sorted in with the rest by how far away they are. @param {Item[]} items @param {Sample[]} S @param
+   * {number} cs @param {number} sMax @param {number} fogD
+   */
+  othersOn(items, S, cs, sMax, fogD) {
+    const R = Math.min(fogD, 520), cam = this.cam;
+    for (const r of this.sc.race.runners) {
+      if ((r.s > cs + 0.8 && r.s < sMax) || r.s < 0) continue;
+      const a = this.at(r.s), dx = a.x - cam.x, dy = a.y - cam.y, dist = Math.hypot(dx, dy);
+      if (dist > R || dx * this.cy_ + dy * this.sy_ < 4) continue;
+      const at = this.sAtDepth(S, dist);
+      items.push({ s: r.s, at, clipS: at, d: dist, k: 'runner', r });
+    }
   }
   /** Mills and bales, and race day. @param {Item[]} items @param {number} cs @param {number} sMax */
   featureItems(items, cs, sMax) {

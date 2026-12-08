@@ -39,6 +39,12 @@ let nextId = 1;
 /** @param {DrawnRunner} r @returns {number} */
 const idOf = (r) => ids.get(r) ?? (ids.set(r, nextId), nextId++);
 /** some runners wear a headband in their second kit colour (not with a cap) @param {DrawnRunner} r */
+/**
+ * Runner sprite sizes come in 12% steps (half as many bakes as the scenery's 6%); each is put
+ * down scaled to the runner's true size, so a runner never jumps a step as they come nearer.
+ * @param {number} k
+ */
+const pband = (k) => (k < 12 ? Math.max(1, Math.round(k)) : Math.round(12 * 1.12 ** Math.round(Math.log(k / 12) / Math.log(1.12))));
 const headband = (r) => r.ath.look.hairStyle !== 'cap' && hash(r.ath.id ?? r.ath.name ?? '') % 6 === 0;
 /** @param {string} s */
 function hash(s) { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
@@ -238,8 +244,8 @@ export class PixelPeople {
   // eslint-disable-next-line max-params -- the call shape scene.js uses
   side(ctx, r, x, y, kpx, o, poseFn) {
     const f = this.f, look = r.ath.look, kit = kitFor(r.team);
-    const kTrue = band(kpx * this.sc.dpr) * f; // fine pixels per metre, in the art grid's size bands
-    const k = this.tooBig(kTrue / f) ? band(this.art.height * 0.78) * f : kTrue; // huge: baked smaller, scaled up
+    const kTrue = kpx * this.sc.dpr * f; // fine pixels per metre
+    const k = (this.tooBig(kTrue / f) ? pband(this.art.height * 0.78) : pband(kTrue / f)) * f; // huge: baked smaller, scaled up
     const odd = [o.down, o.dip, o.jp].some(Boolean), fr = frameOf(o.phase);
     let sprint = 1;
     if (o.intensity > 1.3) sprint = 1.45;
@@ -321,9 +327,9 @@ export class PixelPeople {
    */
   // eslint-disable-next-line max-params -- the call shape chase.js uses
   back(ctx, r, x, y, s, o) {
-    const f = this.f, look = r.ath.look, kit = kitFor(r.team), kTrue = band(s * this.sc.dpr) * f;
+    const f = this.f, look = r.ath.look, kit = kitFor(r.team), kTrue = s * this.sc.dpr * f;
     // right by the lens: baked at the biggest size that fits and scaled up, so still pixel art
-    const k = this.tooBig(kTrue / f) ? band(this.art.height * 0.78) * f : kTrue;
+    const k = (this.tooBig(kTrue / f) ? pband(this.art.height * 0.78) : pband(kTrue / f)) * f;
     const fr = frameOf(r.phase), odd = !!o.hurdle;
     const make = () => this.sprite(boxFor(k, f, odd ? 1.5 : 0.95, 2.05), (x, X, Y) => drawRunnerBack(x, X, Y, k,
       odd ? r.phase : phaseOf(fr), look, kit, { ...o, head: 1.1, px: 1 / k, headband: headband(r) }), this.ss(k));

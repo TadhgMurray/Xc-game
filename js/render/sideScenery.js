@@ -56,10 +56,15 @@ export function skyKind(sc) {
 
 // ------------------------------------------------------------------ build (once per layout)
 /** @param {import('./scene.js').Scene} sc */
-export function buildSide(sc) {
+export function buildSide(sc) { for (const step of sideSteps(sc)) step(); }
+/**
+ * buildSide a piece at a time (Scene.prewarm makes the side view in the background, a piece a
+ * frame, while the behind view is on show). @param {XcScene} sc @returns {(() => void)[]}
+ */
+export function sideSteps(sc) {
   const { H, theme: th, course } = sc;
   /** @type {SideState | null} */ (sc.side) = null;
-  if (course.track || course.indoor) return;
+  if (course.track || course.indoor) return [];
   // air: paler, bluer with distance
   const sky = skyKind(sc), real = sc.gfx === 'real', cool = mix(th.sky[1], '#a3b3c6', 0.45);
   /** @type {SideState} */
@@ -68,23 +73,31 @@ export function buildSide(sc) {
     teams: Object.values(sc.race.teams).filter((t) => t.colors[0]),
   });
   const xc = Object.assign(sc, { side: S });
-  S.clouds = makeClouds(xc, S, 2200, Math.round(H * 0.42));
-  S.far = hazeCopy(sc.farTreeTile, cool, sky === 'fog' ? 0.35 : 0.2);
-  S.mid = makeMidTrees(xc, S, 2200, Math.round(H * 0.17));
-  S.blobs = makeBlobs(xc, S);
-  S.litter = th.leaves ? [0, 1, 2].map((i) => makeLitter(xc, i)) : null;
-  S.shadow = sky === 'clear' ? [0, 1].map((i) => makeShadow(xc, S, i)) : null;
-  S.clusters = makeClusters(xc, S);
-  S.canopy = sc.track.sections.some((x) => x.terrain === 'woods') ? makeCanopy(xc, S) : null;
-  S.soil = [mix(th.dirt, '#e2d6bc', 0.3), shade(th.dirt, -0.3), mix(th.dirt, '#3b3a2a', 0.35)]
-    .map((col, i) => softBlob(S, col, real ? 0.2 : 0.26, sc.seed + 90 + i, real ? 3 : 2));
-  // more tree shapes than the six the chase view shares, and a second kind mixed in
   const kinds = sc.treeKinds, hPx = Math.round(sc.basePpm * 13 * sc.dpr);
-  S.main = kinds.flatMap((k) => sc.sprites[k]);
-  for (let i = 0; i < 3; i++) S.main.push(sc.makeTree(kinds[0], new RNG(sc.seed + 900 + i * 31), hPx));
   const alt = th.trees === 'conifer' || th.trees === 'poplar' ? 'bare' : null;
-  S.altP = ALT_P[th.trees] ?? 0;
-  S.alt = alt ? [0, 1, 2].map((i) => sc.makeTree(alt, new RNG(sc.seed + 950 + i * 37), hPx)) : null;
+  return [
+    () => { S.clouds = makeClouds(xc, S, 2200, Math.round(H * 0.42)); },
+    () => { S.far = hazeCopy(sc.farTreeTile, cool, sky === 'fog' ? 0.35 : 0.2); },
+    () => { S.mid = makeMidTrees(xc, S, 2200, Math.round(H * 0.17)); },
+    () => { S.blobs = makeBlobs(xc, S); },
+    () => { S.litter = th.leaves ? [0, 1, 2].map((i) => makeLitter(xc, i)) : null; },
+    () => { S.shadow = sky === 'clear' ? [0, 1].map((i) => makeShadow(xc, S, i)) : null; },
+    () => { S.clusters = makeClusters(xc, S); },
+    () => { S.canopy = sc.track.sections.some((x) => x.terrain === 'woods') ? makeCanopy(xc, S) : null; },
+    () => {
+      S.soil = [mix(th.dirt, '#e2d6bc', 0.3), shade(th.dirt, -0.3), mix(th.dirt, '#3b3a2a', 0.35)]
+        .map((col, i) => softBlob(S, col, real ? 0.2 : 0.26, sc.seed + 90 + i, real ? 3 : 2));
+    },
+    // more tree shapes than the six the chase view shares, and a second kind mixed in
+    () => {
+      S.main = kinds.flatMap((k) => sc.sprites[k]);
+      for (let i = 0; i < 3; i++) S.main.push(sc.makeTree(kinds[0], new RNG(sc.seed + 900 + i * 31), hPx));
+    },
+    () => {
+      S.altP = ALT_P[th.trees] ?? 0;
+      S.alt = alt ? [0, 1, 2].map((i) => sc.makeTree(alt, new RNG(sc.seed + 950 + i * 37), hPx)) : null;
+    },
+  ];
 }
 
 // ------------------------------------------------------------------ per frame: sky and distance

@@ -106,9 +106,16 @@ export class Quantizer {
     }
     this.lut = new Int32Array(1 << 18).fill(-1);
     this.keepBits = new Uint8Array(1 << 21);
+    /** @type {((rgb: number) => void) | null} the GPU pass's table follows (gpuQuant.js) */
+    this.onKeep = null;
   }
   /** @param {number} rgb 0xRRGGBB */
-  keep(rgb) { this.keepBits[rgb >>> 3] |= 1 << (rgb & 7); }
+  keep(rgb) {
+    const i = rgb >>> 3, bit = 1 << (rgb & 7);
+    if (this.keepBits[i] & bit) return;
+    this.keepBits[i] |= bit;
+    this.onKeep?.(rgb);
+  }
   /**
    * the palette colour for (r, g, b) as 0xRRGGBB, or -2 to leave it @param {number} r @param {number} g @param
    * {number} b
