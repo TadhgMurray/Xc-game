@@ -15,6 +15,7 @@ import { styleFrom, artScale, scenePalette, Quantizer } from './pixel.js';
 import { PixelPeople } from './pixelPeople.js';
 import { fineFactor } from './pixelFine.js';
 import { cached, lookKey } from './bakeCache.js';
+import { skyline } from './horizon.js';
 import { treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
 import { flattenScene, flattenFar, flattenSide, PxBatch } from './pixelGround.js';
 import { AUTUMN, makeBackdrop, makeClouds, makeFarTrees, cartoonTree } from './backdrop.js';
@@ -120,6 +121,7 @@ export class Scene {
     /** @type {Quantizer | null} */ this.quant = null;
     /** @type {string | CanvasGradient} */ this.skyGrad = '';
     /** @type {HTMLCanvasElement} */ this.backTile;
+    /** @type {HTMLCanvasElement | null} */ this.backTileChase = null;
     /** @type {HTMLCanvasElement} */ this.cloudTile;
     /** @type {HTMLCanvasElement} */ this.farTreeTile;
     /** @type {HTMLCanvasElement} */ this.vignette;
@@ -227,6 +229,15 @@ export class Scene {
       if (this.pixel) flattenScene(c); // flat colour, hard edges (pixelGround.js)
       return c;
     });
+    // the behind view draws the real hills itself (horizon.js), so its tile keeps only the venue's
+    // buildings and trees, not the made-up ridges
+    this.backTileChase = skyline(course.id ?? '') ? cached(`backc|${lookKey(course)}|${this.style}|${this.gfx}|${H}|${dpr}`, () => {
+      let c = makeBackdrop(this, TILE_W, Math.round(H * 0.34),
+        theme.backdrop === 'stadium' ? 'rolling' : theme.backdrop, true);
+      if (this.gfx === 'real') c = soften(c, this.pixel ? 0 : 1.4 * dpr, theme.sky[1], 0.1);
+      if (this.pixel) flattenScene(c);
+      return c;
+    }) : null;
     // a track: one tile per kind of stand the venue has, and a fence where it has none
     this.standTiles = {};
     if (course.track) {

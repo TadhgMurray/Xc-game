@@ -304,9 +304,13 @@ function belgrade(k) {
   glints(k, 70, h * 0.86, h * 0.13, [8, 30]);
 }
 
+// kinds that are only made-up hills: with the real skyline drawn, they leave nothing of their own
+const HILLS_ONLY = new Set(['mountains', 'mesa', 'crag', 'raceway', 'rolling']);
 /** The far backdrop tile: a ridge line, then the venue's own skyline, hazing toward the foot.
- * @param {Scene} sc @param {number} w @param {number} h @param {string} kind @returns {HTMLCanvasElement} */
-export function makeBackdrop(sc, w, h, kind) {
+ * With `realHills`, the made-up ridges are left out (the behind view draws the real ones).
+ * @param {Scene} sc @param {number} w @param {number} h @param {string} kind @param {boolean} [realHills]
+ * @returns {HTMLCanvasElement} */
+export function makeBackdrop(sc, w, h, kind, realHills = false) {
   const [c, x] = sc.canvas(w, h), R = new RNG(sc.seed + 11), th = sc.theme, haze = th.sky[1];
   /** @type {Kit['wrap']} */
   const wrap = (fn) => wrapX(x, w, fn);
@@ -323,7 +327,7 @@ export function makeBackdrop(sc, w, h, kind) {
         pts.push([t * w,
           y0 - amp * (0.5 + wave + rough * 0.12 * Math.sin(t * TAU * 13 + ph[2]) + rough * 0.06 * (r2.next() - 0.5))]);
       }
-      wrap(() => poly(x, col, 0, h, ...pts.flat(), w, h));
+      if (!realHills) wrap(() => poly(x, col, 0, h, ...pts.flat(), w, h));
       return pts;
     },
     buildings: (col, hmin, hmax, windows, tanks = false) => {
@@ -348,7 +352,8 @@ export function makeBackdrop(sc, w, h, kind) {
         disc(x, px, py, r, col); }
     },
   };
-  (KINDS[kind] ?? ((/** @type {Kit} */ q) => q.ridge(q.far, h * 0.8, h * 0.3, 0.4, sc.seed)))(k);
+  if (!(realHills && HILLS_ONLY.has(kind))) (KINDS[kind] ?? ((/** @type {Kit} */ q) => q.ridge(q.far, h * 0.8, h * 0.3, 0.4, sc.seed)))(k);
+  if (realHills) return c; // no haze band either: the strip sits on the real hills
   x.fillStyle = linGrad(x, [0, 0, 0, h], [[0, rgba(haze, 0)], [1, rgba(haze, sc.course.weather === 'fog' ? 0.75 : 0.35)]]);
   x.fillRect(0, 0, w, h);
   return c;

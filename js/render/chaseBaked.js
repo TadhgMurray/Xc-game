@@ -11,6 +11,7 @@ import { cached } from './bakeCache.js';
 import { angDiff } from '../sim/plan.js';
 import { sunGlow, easeTo } from './skyEase.js';
 import { landmarks } from './chaseProps.js';
+import { skyline, drawSkyline } from './horizon.js';
 import { TAU, AUTUMN, canvas as makeCanvas, linGrad, leafClumps } from './sceneryShared.js';
 export { AUTUMN };
 
@@ -628,7 +629,10 @@ export function backdrop(v, F, fogD) {
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, horizon + 4);
   }
   if (!scn) { sc.farLayers(); strip(v, F, sc.cloudTile, [0.5, horizon - Hv * 0.05, sc.time * 5]); }
-  strip(v, F, sc.backTile, [0.85, horizon + 4]);
+  // the real hills round the course where they are known, then the venue's own skyline in front
+  const real = skyline(sc.course.id ?? '');
+  if (real) drawSkyline(v, F, real);
+  strip(v, F, (real && sc.backTileChase) || sc.backTile, [0.85, horizon + 4]);
   if (scn) treeLines(scn, ctx, W, Hv, horizon); else strip(v, F, sc.farTreeTile, [0.95, horizon + 3]);
   ctx.fillStyle = linGrad(ctx, [0, horizon, 0, F.H], [[0, F.fog(th.rough, fogD)], [0.25, F.fog(th.rough, fogD * 0.35)], [1, shade(th.rough, -0.08)]]);
   ctx.fillRect(0, Math.max(0, horizon), W, F.H);

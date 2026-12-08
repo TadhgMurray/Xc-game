@@ -36,11 +36,11 @@ const BARK = { eucalyptus: '#d4cab6', palm: '#8a7558', conifer: '#4a3a2e' };
 const barkHex = (P) => BARK[P.kind] ?? '#54443a';
 // by species: width over height, limbs from the fork and their length; trunk width by form
 /** @type {Record<string, number | undefined>} */
-const WIDTH = { conifer: 0.4, poplar: 0.3, palm: 0.8, eucalyptus: 0.85, bare: 0.9 };
+const WIDTH = { conifer: 0.4, poplar: 0.3, palm: 0.8, eucalyptus: 0.85, bare: 0.8 };
 /** @type {Record<string, number | undefined>} */
 const LIMBS = { poplar: 4, eucalyptus: 3 };
 /** @type {Record<string, number | undefined>} */
-const LIMB_LEN = { poplar: 0.4, bare: 0.26 };
+const LIMB_LEN = { poplar: 0.4, bare: 0.25 };
 /** @type {Record<string, number | undefined>} */
 const TRUNK = { conifer: 0.03, bare: 0.04 };
 
@@ -123,12 +123,17 @@ export function treePlan(kind, seed, autumn) {
     limbs.push([x, y, ex, ey, w]);
     if (d <= 0) return;
     const n = bare && d <= 2 ? 3 : 2;
-    for (let i = 0; i < n; i++) limb(ex, ey, ang + R.range(-0.7, 0.7) * (poplar ? 0.4 : 1), len * R.range(0.55, 0.75),
-        [w * 0.62, d - 1]);
+    for (let i = 0; i < n; i++) {
+      let a = ang + R.range(-0.7, 0.7) * (poplar ? 0.4 : 1);
+      // a winter oak or sycamore: the branches climb, so the crown is a dome, not a flat-topped umbrella
+      if (bare) a += (Math.PI / 2 - a) * 0.45;
+      limb(ex, ey, a, len * R.range(bare ? 0.62 : 0.55, bare ? 0.8 : 0.75), [w * 0.62, d - 1]);
+    }
   };
   const nL = LIMBS[kind] ?? R.int(3, 4);
   for (let i = 0; i < nL; i++) {
-    const a = Math.PI / 2 + (i - (nL - 1) / 2) * (poplar ? 0.12 : R.range(0.38, 0.55)) + R.range(-0.1, 0.1);
+    const a = Math.PI / 2 + (i - (nL - 1) / 2) * (poplar ? 0.12 : R.range(bare ? 0.26 : 0.38, bare ? 0.4 : 0.55)) +
+        R.range(-0.1, 0.1);
     const len = LIMB_LEN[kind] ?? 0.22;
     limb(cx, fork, a, len * R.range(0.9, 1.15), [bare ? 0.03 : 0.035, bare ? 4 : 2]);
   }
@@ -254,10 +259,17 @@ function limbsOf(px, P, barkAt, twig) {
     for (let x = Math.floor(cx - half); x <= cx + half; x++) px.set(x, y,
         barkAt(x, y, clamp((x - cx) / Math.max(0.5, half), -1, 1)));
   }
-  for (const [x0, y0, x1, y1, lw] of P.limbs) px.line([X(x0), Y(y0), X(x1), Y(y1)], Math.max(1, lw * h), barkAt);
-  if (P.form !== 'bare') return;
-  for (const [, , ex, ey] of P.limbs) for (let k = 0; k < 6; k++) {
-    const a = hash(ex * 1000, ey * 1000, k) * TAU, L = 0.02 + hash(ex * 900, ey * 700, k + 9) * 0.05;
+  for (const [x0, y0, x1, y1, lw] of P.limbs) {
+    // in a small bare tree, a branch thinner than a third of a pixel is mostly left out, so the
+    // crown reads as a see-through haze of twigs and not a solid cap
+    if (P.form === 'bare' && lw * h < 0.33 && hash(x1 * 977, y1 * 613, 3) > (lw * h) / 0.33) continue;
+    px.line([X(x0), Y(y0), X(x1), Y(y1)], Math.max(1, lw * h), barkAt);
+  }
+  if (P.form !== 'bare' || h < 40) return;
+  // a small tree's twigs would fill in solid at a pixel wide each: fewer of them, so it stays see-through
+  const nT = Math.round(clamp(h / 12, 1, 9));
+  for (const [, , ex, ey] of P.limbs) for (let k = 0; k < nT; k++) {
+    const a = hash(ex * 1000, ey * 1000, k) * TAU, L = 0.025 + hash(ex * 900, ey * 700, k + 9) * 0.06;
     px.line([X(ex), Y(ey), X(ex + Math.cos(a) * L * 0.6), Y(ey + Math.abs(Math.sin(a)) * L)], 1, twig);
   }
 }

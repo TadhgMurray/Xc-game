@@ -546,8 +546,12 @@ export class ChaseView {
     if (rolled) { ctx.save(); ctx.translate(this.cx, this.cyS); ctx.rotate(this.roll); ctx.translate(-this.cx,
         -this.cyS); }
     const wxs = sc.race.weather?.state(), fogD = fogDistance(wxs, sc.course.weather);
+    // how far the air pales the land at the far edge of the ground: a little on a clear day (the
+    // real hills show beyond it, horizon.js), all but the whole of it in fog
+    const thick = wxs ? clamp(Math.max(wxs.fog, wxs.rain / 0.6), 0, 1) : ({ fog: 1, rain: 0.6 })[sc.course.weather] ?? 0;
+    const fogK = 0.38 + 0.44 * thick;
     /** @type {Fog} */
-    const fog = (col, d) => mix(col, th.sky[1], clamp(d / fogD, 0, 1) * 0.82);
+    const fog = (col, d) => mix(col, th.sky[1], clamp(d / fogD, 0, 1) * fogK);
     if (this.scn) this.scn.wxs = wxs;
     // the ground goes on until the haze has it all, so it never ends in plain view (a small view of
     // a split screen: less far)
