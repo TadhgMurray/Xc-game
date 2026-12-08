@@ -58,8 +58,9 @@ function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
       down * 0.7); ctx.translate(-p.x, -p.y); }
   const haze = 1 - clamp((p.d - 140) / 700, 0, 1) * 0.35, covers = fade < 0.995; // keep pack runners solid and crisp
   if (sc.pp) {
-    // the pixel style: a baked sprite, faded as one piece; from off to one side, or round a bend, three-quarter on
-    ctx.globalAlpha = covers ? fade : haze;
+    // the pixel style: a baked sprite, always solid (a see-through runner read as a glitch, two
+    // figures smeared into each other); from off to one side, or round a bend, three-quarter on
+    ctx.globalAlpha = 1;
     const [wx, wy] = v.side(q.a, off);
     const ang = angDiff(Math.atan2(q.a.ty, q.a.tx), Math.atan2(wy - v.cam.y, wx - v.cam.x));
     const turn = p.k < 24 ? 0 : Math.round(clamp(ang / 0.45, -1, 1));

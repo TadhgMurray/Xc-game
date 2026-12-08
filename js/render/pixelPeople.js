@@ -282,21 +282,25 @@ export class PixelPeople {
    */
   // eslint-disable-next-line max-params -- the call shape chase.js and chaseScenery.js use
   fan(ctx, x, y, s, sp, t, o) {
-    const f = this.f, k = band(s * this.sc.dpr) * f;
-    if ((k / f) * sp.h < 6 || this.tooBig(k / f)) return false; // a few pixels: drawn as blocks anyway
+    // baked in 12% size steps and put down at the fan's true size, so nobody grows or shrinks in
+    // jumps as the camera comes up on them; never left to the plain drawing, which looks different
+    const f = this.f, kTrue = s * this.sc.dpr * f, kArt = kTrue / f;
+    if (kArt * sp.h < 2) return false; // under two pixels tall: a dot either way
+    const k = (this.tooBig(kArt) ? pband(this.art.height * 0.78) : pband(kArt)) * f;
     const ph = t * 7 + sp.seed, fr = ((Math.floor((ph / (Math.PI * 2)) * 6) % 6) + 6) % 6;
     const tf = (((fr + 0.5) / 6) * Math.PI * 2 - sp.seed) / 7;
     const key = `f${sp.seed}|${k}|${sp.cheer > 0.4 ? fr : 0}|${o.cold ? 1 : 0}|`
       + [sp.umbrella, sp.hat, sp.coat].join('|');
-    // fans get what baking time the runners leave; meanwhile the last one baked stands in
     const make = () => this.sprite(boxFor(k, f, 1.5, sp.h + 0.6),
         (x, X, Y) => drawSpectatorFront(x, X, Y, k, sp, tf, o), this.ss(k));
-    let spr = this.cache.has(key) || (!this.waited && this.bt < 0.7) ? this.get(key, make) : null;
-    const last = this.fans.get(sp.seed);
+    let last = this.fans.get(sp.seed);
+    if (last && Math.abs((last.k ?? 0) / k - 1) > 0.3) last = undefined; // a far-off bake blown up reads as blocks
+    // fans get what baking time the runners leave; meanwhile the last one baked stands in, scaled
+    let spr = this.cache.has(key) || !last || (!this.waited && this.bt < 0.7) ? this.get(key, make, !last) : null;
     if (spr) { spr.k = k; if (this.fans.size > 3000) this.fans.clear(); this.fans.set(sp.seed, spr); }
-    else if (last && Math.abs((last.k ?? 0) - k) < k * 0.25) spr = last;
+    else spr = last ?? null;
     if (!spr) return false;
-    this.put(ctx, spr, x, y, k);
+    this.put(ctx, spr, x, y, kTrue);
     return true;
   }
 
@@ -307,16 +311,20 @@ export class PixelPeople {
    * @param {CanvasRenderingContext2D} ctx @param {number[]} at @param {{ sp: Fan, t: number, key: number }} P
    */
   crowd(ctx, [x, y, s], { sp, t, key }) {
-    const f = this.f, k = band(s * this.sc.dpr) * f;
-    if ((k / f) * sp.h < 8 || this.tooBig(k / f)) return false;
-    const front = sp.h * s >= 20, cold = !!this.sc.cold, ck = `c${key}|${k}|${cold ? 1 : 0}`;
-    if (!this.cache.has(ck) && (this.waited || this.bt >= 0.7)) return false; // the runners come first
-    const spr = this.get(ck, () => this.sprite(boxFor(k, f, 1.5, sp.h + 0.75), (x, X, Y) => {
+    const f = this.f, kTrue = s * this.sc.dpr * f, kArt = kTrue / f;
+    if (kArt * sp.h < 3) return false;
+    const k = (this.tooBig(kArt) ? pband(this.art.height * 0.78) : pband(kArt)) * f;
+    const front = sp.h * s >= 20, cold = !!this.sc.cold, ck = `c${key}|${k}|${front ? 1 : 0}|${cold ? 1 : 0}`;
+    let last = this.fans.get(-1 - key);
+    if (last && Math.abs((last.k ?? 0) / k - 1) > 0.3) last = undefined;
+    const ok = this.cache.has(ck) || !last || (!this.waited && this.bt < 0.7); // the runners come first
+    let spr = ok ? this.get(ck, () => this.sprite(boxFor(k, f, 1.5, sp.h + 0.75), (x, X, Y) => {
       if (front) drawSpectatorFront(x, X, Y, k, sp, t, { cold });
       else drawSpectator(x, X, Y, k, sp, t);
-    }, this.ss(k)));
+    }, this.ss(k)), !last) : null;
+    if (spr) { spr.k = k; this.fans.set(-1 - key, spr); } else spr = last ?? null;
     if (!spr) return false;
-    this.put(ctx, spr, x, y);
+    this.put(ctx, spr, x, y, kTrue);
     return true;
   }
 

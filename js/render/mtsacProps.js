@@ -133,22 +133,24 @@ const SHRUB = [['#3c4630', '#55603f', '#6f7a52', '#8c9268'], ['#454a34', '#5f644
 function drawShrub(v, ctx, [s, side, off, sz, r], fog) {
   const q = v.spot(s), p = v.pt(q, side * (v.hw(s) + off), 0);
   if (!p || p.d < 5) return; // never a wall of leaf right at the lens
-  const k = p.k, w = Math.max(1, sz * 1.5 * k), h = Math.max(1, sz * 0.95 * k), pal = SHRUB[Math.floor(r * 3)];
-  const x0 = Math.round(p.x - w / 2), y0 = Math.round(p.y);
-  if (w < 2) { ctx.fillStyle = fog(pal[1], p.d); ctx.fillRect(x0, y0 - 1, Math.max(1, Math.round(w)), 1); return; }
-  ctx.fillStyle = fog(shade(pal[0], -0.2), p.d); ctx.fillRect(x0 - 1, y0 - 1, Math.round(w) + 2, 1);
-  // in cells, so a shrub near the lens costs the same as one far off and reads as chunky pixels
-  const cell = Math.max(1, Math.round(w / 26)), cols = Math.max(2, Math.round(w / cell)), sun = v.sc.sunDir || 1;
+  // in whole device pixels, the transform taken off, so cells never blur or seam
+  const m = ctx.getTransform(), A = Math.abs(m.a) || 1;
+  const k = p.k * A, w = Math.max(1, sz * 1.5 * k), h = Math.max(1, sz * 0.95 * k), pal = SHRUB[Math.floor(r * 3)];
+  const x0 = Math.round(m.a * p.x + m.e - w / 2), y0 = Math.round(m.d * p.y + m.f);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const cell = Math.max(1, Math.round(A)) * Math.max(1, Math.round(w / (Math.max(1, Math.round(A)) * 36))), cols = Math.max(2, Math.round(w / cell)), sun = v.sc.sunDir || 1;
   const fc = pal.map((c) => fog(c, p.d));
+  ctx.fillStyle = fog(shade(pal[0], -0.2), p.d); ctx.fillRect(x0 - cell, y0 - cell, (cols + 2) * cell, cell);
   for (let i = 0; i < cols; i++) {
     const u = (i + 0.5) / cols * 2 - 1, ht = h * Math.sqrt(Math.max(0, 1 - u * u)) * (0.8 + 0.4 * H1(i + r * 97, 77));
     const rows = Math.round(ht / cell);
     for (let j = 0; j < rows; j++) {
       const t = (j + 0.5) / Math.max(1, rows), lit = u * sun * 0.9 + t * 1.3 + (H1((i >> 1) * 31 + (j >> 1), 78 + r) - 0.5) * 0.7;
       ctx.fillStyle = fc[Math.max(0, Math.min(3, Math.round(0.6 + lit)))];
-      ctx.fillRect(x0 + i * cell, y0 - (j + 1) * cell, cell + 0.6, cell + 0.6); // overlapped: no seams
+      ctx.fillRect(x0 + i * cell, y0 - (j + 1) * cell, cell, cell);
     }
   }
+  ctx.restore();
 }
 
 /** Two-rail wooden split-rail fence (Airstrip, Valley Loop, Saddle, Return).

@@ -91,6 +91,7 @@ export function buildPlan(course, tr) {
   const bx = new Float32Array(lap), by = new Float32Array(lap);
   for (let p = 0; p < lap; p++) { const [mx, my] = pointAt(path, p / lap); bx[p] = mx * mk; by[p] = -my * mk; }
   const [cx, cy] = course.oval ? ovalLine(course, n) : resample(...smoothLoop(bx, by, hwL, lap), lap, n);
+  if (!course.track) trueOvals(course, [cx, cy], lap, n);
   // trails wiggle (the amplitude blurred so they ease in and out of it); the track doesn't
   const amp = course.track ? new Float32Array(n) : loopBlur(ampRaw, n, lap, () => 30);
   const [X, Y] = wiggle(course.id, [cx, cy], amp, lap, n);
@@ -171,6 +172,67 @@ function ovalLine(course, n) {
   const bx = new Float32Array(n), by = new Float32Array(n);
   for (let p = 0; p < n; p++) { const [x, y] = ovalPoint(O, p); bx[p] = x; by[p] = -y; }
   return [bx, by];
+}
+
+/**
+ * A cross country course that runs onto a track (Mt. SAC's finish in Hilmer Lodge Stadium) gets a
+ * true 400 m oval there: two 84.39 m straights and two half circles, laid where the traced line
+ * goes round, the course's centre line as far out from the kerb as it is wide. A traced line of
+ * map points wobbled through the bends and kinked on the straights. Eased in from the trail.
+ * @param {Course} course @param {[Float32Array, Float32Array]} line @param {number} lap @param {number} n
+ */
+function trueOvals(course, [cx, cy], lap, n) {
+  for (const [a0, b0, , terr, w] of course.s) {
+    if (terr !== 'track' || b0 - a0 < 120) continue;
+    const a = Math.max(0, Math.ceil(a0)), b = Math.min(n - 1, Math.floor(b0)), N = b - a;
+    // where the stadium is, and which way it lies: the middle and long axis of the traced loop
+    let mx = 0, my = 0;
+    for (let p = a; p < b; p++) { mx += cx[p]; my += cy[p]; }
+    mx /= N; my /= N;
+    let sxx = 0, syy = 0, sxy = 0;
+    for (let p = a; p < b; p++) { const dx = cx[p] - mx, dy = cy[p] - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+    const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(th), uy = Math.sin(th);
+    const str = 84.39, R = 36.8 + w / 2, L = 2 * str + 2 * Math.PI * R;
+    /** the oval's point t metres round from the start of the far end's bend @param {number} t @returns {[number, number]} */
+    const ov = (t) => {
+      t = ((t % L) + L) % L;
+      let u, v;
+      if (t < Math.PI * R) { const q = t / R - Math.PI / 2; u = str / 2 + R * Math.cos(q); v = R * Math.sin(q); }
+      else if (t < Math.PI * R + str) { u = str / 2 - (t - Math.PI * R); v = R; }
+      else if (t < 2 * Math.PI * R + str) { const q = (t - Math.PI * R - str) / R + Math.PI / 2; u = -str / 2 + R *
+          Math.cos(q); v = R * Math.sin(q); }
+      else { u = -str / 2 + (t - 2 * Math.PI * R - str); v = -R; }
+      return [mx + u * ux - v * uy, my + u * uy + v * ux];
+    };
+    // the way round and starting point that lie closest to the traced line all the way round
+    const k = a;
+    let t0 = 0, dir = 1, best = Infinity;
+    for (const d of [1, -1]) for (let t = 0; t < L; t += 1) {
+      let e = 0;
+      for (let p = a; p < b; p += 6) { const [x, y] = ov(t + d * (p - k)); e += (x - cx[p]) ** 2 + (y - cy[p]) ** 2; }
+      if (e < best) { best = e; t0 = t; dir = d; }
+    }
+    // a finish on the track is where a straight ends (the finish line at the end of the home straight)
+    if (b0 >= lap - 1) {
+      const ends = [Math.PI * R + str, L].map((te) => (((te - dir * (b - a)) % L) + L) % L);
+      /** @param {number} t */
+      const far = (t) => Math.min(Math.abs(t - t0), L - Math.abs(t - t0));
+      t0 = far(ends[0]) < far(ends[1]) ? ends[0] : ends[1];
+    }
+    // then turned and moved to meet the trail exactly where it comes onto the track, heading the
+    // way it heads, so it runs straight on to the oval without an S
+    const [ox, oy] = ov(t0), [ax, ay] = ov(t0 + dir), [bx, by] = ov(t0 - dir), i0 = Math.max(0, a - 3);
+    const phi = Math.atan2(cy[a + 3] - cy[i0], cx[a + 3] - cx[i0]) - Math.atan2(ay - by, ax - bx);
+    const c = Math.cos(phi), sn = Math.sin(phi), px = cx[a], py = cy[a];
+    const end = b0 >= lap - 1; // the finish: nothing after it to ease back to
+    for (let p = a; p <= b; p++) {
+      const [x0, y0] = ov(t0 + dir * (p - a)), x = px + (x0 - ox) * c - (y0 - oy) * sn, y = py + (x0 - ox) * sn + (y0 - oy) * c;
+      let e = Math.min(1, (p - a) / 8);
+      if (!end) e = Math.min(e, (b - p) / 60);
+      e = e * e * (3 - 2 * e);
+      cx[p] += (x - cx[p]) * e; cy[p] += (y - cy[p]) * e;
+    }
+  }
 }
 
 /**
