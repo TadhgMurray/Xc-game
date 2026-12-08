@@ -236,7 +236,10 @@ const attract = {
     const tr = race.track;
     const hills = tr.sections.filter((s) => s.start > 300 && s.start < D - 600
       && tr.grade[Math.floor((s.start + s.end) / 2)] > 0.02);
-    const target = hills.length && rng.chance(0.7) ? rng.pick(hills).start - 120 : rng.range(250, D * 0.8);
+    // the first race of a visit starts near the line, since running a race on to its middle
+    // takes most of a second on a phone, before the first picture
+    let target = rng.range(150, 350);
+    if (this.race) target = hills.length && rng.chance(0.7) ? rng.pick(hills).start - 120 : rng.range(250, D * 0.8);
     while (race.order[0].s < target && !race.done) race.step(0.5);
     this.race = race; this.age = 0;
     scene.setRace(race);
