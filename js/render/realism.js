@@ -4,9 +4,9 @@
 // share one renderer.
 
 import { RNG, mix, shade, rgba, clamp } from '../util.js';
+import { TAU, canvas, linGrad } from './sceneryShared.js';
 
 /** @typedef {CanvasRenderingContext2D} Ctx */
-const TAU = Math.PI * 2;
 /** @param {HTMLCanvasElement} c */
 const ctx2d = (c) => /** @type {Ctx} */ (c.getContext('2d'));
 
@@ -20,10 +20,10 @@ export function lightSprite(c, sunDir, seed = 1, { speckle = 0.5 } = {}) {
   const x = ctx2d(c), w = c.width, h = c.height;
   x.save();
   x.globalCompositeOperation = 'source-atop';
-  const g = x.createLinearGradient(w * (0.5 - sunDir * 0.45), h * 0.05, w * (0.5 + sunDir * 0.45), h * 0.95);
-  g.addColorStop(0, 'rgba(255,246,214,0.28)'); g.addColorStop(0.45, 'rgba(255,246,214,0)');
-  g.addColorStop(0.6, 'rgba(8,14,6,0)'); g.addColorStop(1, 'rgba(8,14,6,0.45)');
-  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.fillStyle = linGrad(x, [w * (0.5 - sunDir * 0.45), h * 0.05, w * (0.5 + sunDir * 0.45), h * 0.95], [
+    [0, 'rgba(255,246,214,0.28)'], [0.45, 'rgba(255,246,214,0)'], [0.6, 'rgba(8,14,6,0)'], [1, 'rgba(8,14,6,0.45)'],
+  ]);
+  x.fillRect(0, 0, w, h);
   const R = new RNG(seed), n = speckle > 0 ? Math.round((w * h) / 18 * speckle) : 0;
   for (let i = 0; i < n; i++) {
     const px = R.next() * w, py = R.next() * h, r = 0.6 + R.next() * Math.max(1, w / 90);
@@ -36,11 +36,10 @@ export function lightSprite(c, sunDir, seed = 1, { speckle = 0.5 } = {}) {
 
 /** Clouds: bright tops, grey flat bases. @param {HTMLCanvasElement} c */
 export function lightClouds(c) {
-  const x = ctx2d(c), g = x.createLinearGradient(0, 0, 0, c.height);
+  const x = ctx2d(c);
   x.save(); x.globalCompositeOperation = 'source-atop';
-  g.addColorStop(0, 'rgba(255,255,255,0.35)'); g.addColorStop(0.55, 'rgba(255,255,255,0)'); g.addColorStop(1,
-    'rgba(70,78,92,0.35)');
-  x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = linGrad(x, [0, 0, 0, c.height], [[0, 'rgba(255,255,255,0.35)'], [0.55, 'rgba(255,255,255,0)'], [1, 'rgba(70,78,92,0.35)']]);
+  x.fillRect(0, 0, c.width, c.height);
   x.restore();
   return c;
 }
@@ -48,19 +47,16 @@ export function lightClouds(c) {
 // Distance: soften a far layer (depth of field and air between you and it).
 /** @param {HTMLCanvasElement} c @param {number} px @param {string | null} [haze] @param {number} [amt] */
 export function soften(c, px, haze = null, amt = 0) {
-  const o = document.createElement('canvas'); o.width = c.width; o.height = c.height;
-  const x = ctx2d(o);
+  const [o, x] = canvas(c.width, c.height);
   x.filter = `blur(${px}px)`; x.drawImage(c, 0, 0); x.filter = 'none';
-  if (haze && amt) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = rgba(haze, amt); x.fillRect(0, 0,
-    o.width, o.height); }
+  if (haze && amt) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = rgba(haze, amt); x.fillRect(0, 0, o.width, o.height); }
   return o;
 }
 
 /** A tile of ground texture: blades for grass, clods for mud, grit for dirt.
  * @param {string} kind @param {string} base @param {number} [seed] */
 export function groundTile(kind, base, seed = 7) {
-  const S = 192, c = document.createElement('canvas'); c.width = c.height = S;
-  const x = ctx2d(c), R = new RNG(seed);
+  const S = 192, [c, x] = canvas(S, S), R = new RNG(seed);
   if (kind === 'grass') {
     x.lineCap = 'round';
     for (let i = 0; i < 1400; i++) {
@@ -74,8 +70,7 @@ export function groundTile(kind, base, seed = 7) {
     }
     return c;
   }
-  const mud = kind === 'mud', [n, r0, r1, dark, light, flat] = mud ? [260, 1.5, 5, 0.3, 0.18, 0.55] : [700, 0.5, 1.6,
-    0.35, 0.3, 0.8];
+  const mud = kind === 'mud', [n, r0, r1, dark, light, flat] = mud ? [260, 1.5, 5, 0.3, 0.18, 0.55] : [700, 0.5, 1.6, 0.35, 0.3, 0.8];
   for (let i = 0; i < n; i++) {
     const px = R.next() * S, py = R.next() * S, r = r0 + R.next() * r1;
     x.fillStyle = R.next() < 0.5 ? rgba(shade(base, -0.4), dark) : rgba(mix(base, '#fff6dc', 0.4), light);
@@ -93,10 +88,10 @@ export function groundTile(kind, base, seed = 7) {
 /** filmic finishing: warm light from the sun's side, cool shadow on the other
  * @param {Ctx} ctx @param {number} W @param {number} H @param {number} sunX @param {boolean} [warm] */
 export function lightLeak(ctx, W, H, sunX, warm = true) {
-  const g = ctx.createLinearGradient(sunX < W / 2 ? 0 : W, 0, sunX < W / 2 ? W : 0, H);
-  g.addColorStop(0, warm ? 'rgba(255,214,150,0.10)' : 'rgba(220,230,255,0.06)');
-  g.addColorStop(1, 'rgba(30,50,80,0.06)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = linGrad(ctx, [sunX < W / 2 ? 0 : W, 0, sunX < W / 2 ? W : 0, H], [
+    [0, warm ? 'rgba(255,214,150,0.10)' : 'rgba(220,230,255,0.06)'], [1, 'rgba(30,50,80,0.06)'],
+  ]);
+  ctx.fillRect(0, 0, W, H);
 }
 
 /** @typedef {{ x: Ctx, R: RNG, hPx: number, wPx: number, sunDir: number, lit: (t: number) => string, bark: string }}

@@ -607,18 +607,23 @@ function raced(c, { race, meet, ev, P, entry, out: o, t, cur }) {
   prOrSb(c, { ev, time: P.time, meet, entry, out: o, prev: t.prs[ev] });
   o.lines.push(...ratingLines(c, entry));
   if (c.raceForm) formLine(c, race.D, `${meet.name} ${eventName(ev)}`, entry, o);
-  // morale against what the start list said
-  const a = c.ath, mine = trackRating(a.a);
-  const exp = 1 + race.runners.filter((r) => r.ath.id !== 'me' && trackRating(r.ath.a) > mine).length;
-  a.morale = clamp(a.morale + clamp((exp - P.place) / Math.max(4, exp), -0.6, 0.6) * 0.15, 0.1, 1);
-  a.a.iq = clamp(a.a.iq + 0.2 * clamp((a.pot + 4 - a.a.iq) / 25, 0, 1), 1, 99);
-  a.fatigue = clamp(a.fatigue + 0.08, 0, 1.6);
-  // every steeple teaches you something about barriers and the water
-  if (isSteeple(ev)) { const h = hurdling(a); a.hrd = Math.round(clamp(h + 2 * (1 - h / 100), 1, 95) * 10) / 10; }
+  applyTrackRaceEffects(c.ath, race, ev, P.place);
   o.lines.push(...RV.afterRace(c, race, meet, ev)); // rivals and the head-to-head
   trackTrophy(c, meet, ev, P.place);
   const tone = P.place <= 3 || entry.pr ? 'good' : '';
   K.note(c, `${meet.name}, ${eventName(ev)}: ${ordinal(P.place)} of ${entry.of} in ${fmtMark(P.time)}${entry.pr ? ' (PR)' : ''}.`, tone);
+}
+/**
+ * Post-race morale, race IQ, fatigue and steeplechase hurdling updates, shared by career and team manager.
+ * @param {Ath & { morale: number, fatigue: number, pot: number }} a @param {Race} race @param {number} ev @param {number} place
+ */
+export function applyTrackRaceEffects(a, race, ev, place) {
+  const mine = trackRating(a.a);
+  const exp = 1 + race.runners.filter((r) => r.ath.id !== a.id && trackRating(r.ath.a) > mine).length;
+  a.morale = clamp(a.morale + clamp((exp - place) / Math.max(4, exp), -0.6, 0.6) * 0.15, 0.1, 1);
+  a.a.iq = clamp(a.a.iq + 0.2 * clamp((a.pot + 4 - a.a.iq) / 25, 0, 1), 1, 99);
+  a.fatigue = clamp(a.fatigue + 0.08, 0, 1.6);
+  if (isSteeple(ev)) { const h = hurdling(a); a.hrd = Math.round(clamp(h + 2 * (1 - h / 100), 1, 95) * 10) / 10; }
 }
 /**
  * @param {TCareer} c
@@ -785,8 +790,8 @@ function qualify(c, meet, q, cur) {
   c.qual[meet.key] = any;
   return lines;
 }
-/** @param {Done | undefined} d @param {Qualify} q @param {number} ev @param {number | undefined} std @returns {'place' | 'time' | null} */
-function qualifiedBy(d, q, ev, std) {
+/** @param {{ place?: number | null, time?: number | null } | undefined} d @param {Qualify} q @param {number} ev @param {number | undefined} std @returns {'place' | 'time' | null} */
+export function qualifiedBy(d, q, ev, std) {
   const top = (typeof q.top === 'object' ? q.top[ev] : q.top) ?? 3;
   if (d?.place && d.place <= top) return 'place';
   return d?.time && std && d.time <= std ? 'time' : null;

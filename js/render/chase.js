@@ -18,6 +18,7 @@ import { rnd as H1 } from './pixelGround.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, arch, ROPE, EX, inF, dropAt, underBridge,
   railings } from './chaseProps.js';
 import { drawRunner } from './chaseRunner.js';
+import { courseClearGrid } from './sceneryShared.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 
 // ---------------------------------------------------------------- types
@@ -119,25 +120,7 @@ export class ChaseView {
   }
 
   /** a test of whether a map point is clear of the course by `margin` (a coarse grid of the course) */
-  clearOf() {
-    const { X, Y, hwL } = this, cell = 25, grid = new Map();
-    /** @param {number} cx @param {number} cy */
-    const key = (cx, cy) => cx * 100003 + cy;
-    for (let p = 0; p < this.lap; p += 4) {
-      const kk = key(Math.floor(X[p] / cell), Math.floor(Y[p] / cell));
-      (grid.get(kk) ?? grid.set(kk, []).get(kk)).push(p);
-    }
-    /** @param {number} x @param {number} y @param {number} margin */
-    return (x, y, margin) => {
-      const cx = Math.floor(x / cell), cy = Math.floor(y / cell);
-      for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
-        /** @type {number[]} */
-        const list = grid.get(key(cx + i, cy + j)) ?? [];
-        if (list.some((p) => Math.hypot(X[p] - x, Y[p] - y) < hwL[p] + margin)) return false;
-      }
-      return true;
-    };
-  }
+  clearOf() { return courseClearGrid(this.X, this.Y, this.hwL, this.lap, 2); }
   /** Where the mills stand (this.millSide) and the trees (this.buckets, by lap position, 8 m a bucket). */
   plant() {
     const sc = this.sc, tr = sc.track, course = sc.course, lap = tr.lap, { X, Y, TX, TY, hwL } = this;

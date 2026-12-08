@@ -7,7 +7,7 @@ import { eventName } from '../data/courses.js';
 import { programById } from '../game/programs.js';
 import * as RV from '../game/rivals.js';
 import { partHonours, careerHonours, performanceOf, honourText, PART_NAME } from '../game/awards.js';
-import { onPage } from './pageKit.js';
+import { onPage, bandPage, panel, tableHtml } from './pageKit.js';
 
 /** @typedef {import('./pageKit.js').Career} Career */
 /** @typedef {import('./pageKit.js').App} App */
@@ -92,19 +92,17 @@ export function honoursPanel(c) {
 export function h2hTable(c) {
   const rows = RV.h2hRows(c);
   if (!rows.length) return '<p class="muted">Nobody you\'ve raced twice yet.</p>';
-  return `<div class="tbl-wrap"><table class="res h2h"><thead><tr><th>Runner</th><th class="r">W–L</th><th>Last meeting</th><th class="opt">Best win</th></tr></thead><tbody>
-    ${rows.map((h) => `<tr class="${h.k === 'rival' ? 'mine' : ''}"><td><b>${esc(h.nm)}</b><br><small class="muted">${esc(h.k ? WHO[h.k] : '')}${h.tm ? `, ${esc(h.tm)}` : ''}</small></td><td class="r num"><b>${wl(h)}</b></td><td><small>${esc(RV.lastText(c, h))}</small></td><td class="opt"><small>${esc(RV.bestText(h)) || '—'}</small></td></tr>`).join('')}
-  </tbody></table></div>`;
+  return tableHtml(['Runner', ['W–L', 'class="r"'], 'Last meeting', ['Best win', 'class="opt"']],
+    rows.map((h) => `<tr class="${h.k === 'rival' ? 'mine' : ''}"><td><b>${esc(h.nm)}</b><br><small class="muted">${esc(h.k ? WHO[h.k] : '')}${h.tm ? `, ${esc(h.tm)}` : ''}</small></td><td class="r num"><b>${wl(h)}</b></td><td><small>${esc(RV.lastText(c, h))}</small></td><td class="opt"><small>${esc(RV.bestText(h)) || '—'}</small></td></tr>`).join(''), 'res h2h');
 }
 
 /** @param {App} app @param {Career} c @param {() => void} back */
 export function rivalsPage(app, c, back) {
-  app.page(`
-    <div class="band"><div class="band-in"><div class="crumbs"><button class="btn ghost small" data-x="back">← Back</button><span class="tag">Head to head</span></div><h2>Rivals</h2></div></div>
-    <div class="page"><div class="page-in" style="display:grid;gap:24px">
-      ${rivalsPanel(c, '')}
-      <div class="panel"><h3>Head-to-head records</h3>${h2hTable(c)}</div>
-      <div class="btn-row"><button class="btn go" data-x="back">Back</button></div>
-    </div></div>`);
+  bandPage(app, {
+    style: 'display:grid;gap:24px',
+    crumbs: '<button class="btn ghost small" data-x="back">← Back</button><span class="tag">Head to head</span>',
+    title: 'Rivals',
+    body: `${rivalsPanel(c, '')}${panel('Head-to-head records', h2hTable(c))}<div class="btn-row"><button class="btn go" data-x="back">Back</button></div>`,
+  });
   onPage({ sel: '[data-x=back]', click: back });
 }

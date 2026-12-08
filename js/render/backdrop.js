@@ -2,6 +2,8 @@
 // and the cartoon trees: pictures baked once for a course, then scrolled by the side view.
 
 import { clamp, mix, shade, rgba, RNG } from '../util.js';
+import { TAU, AUTUMN, canvas, wrapX, linGrad, leafClumps } from './sceneryShared.js';
+export { AUTUMN };
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -24,9 +26,6 @@ import { clamp, mix, shade, rgba, RNG } from '../util.js';
  * @property {(fn: () => void) => void} wrap  draw three times, a tile apart, so the tile wraps
  * @property {(col: string, yb?: number) => void} dots  a band of round tree tops
  */
-
-const TAU = Math.PI * 2;
-export const AUTUMN = ['#c8641e', '#d98b2b', '#b8452a', '#e2b13c', '#8a8f3a', '#a8662a', '#c97a2c'];
 
 /** @param {Ctx} x @param {number} cx @param {number} cy @param {number} r @param {string} col */
 export const disc = (x, cx, cy, r, col) => { x.fillStyle = col; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.fill(); };
@@ -310,7 +309,7 @@ function belgrade(k) {
 export function makeBackdrop(sc, w, h, kind) {
   const [c, x] = sc.canvas(w, h), R = new RNG(sc.seed + 11), th = sc.theme, haze = th.sky[1];
   /** @type {Kit['wrap']} */
-  const wrap = (fn) => { for (const dx of [-w, 0, w]) { x.save(); x.translate(dx, 0); fn(); x.restore(); } };
+  const wrap = (fn) => wrapX(x, w, fn);
   /** @type {Kit} */
   const k = {
     x, w, h, R, seed: sc.seed, haze, th, far: mix(th.back, haze, 0.55), mid: mix(th.back, haze, 0.25), near: th.back,
@@ -350,10 +349,8 @@ export function makeBackdrop(sc, w, h, kind) {
     },
   };
   (KINDS[kind] ?? ((/** @type {Kit} */ q) => q.ridge(q.far, h * 0.8, h * 0.3, 0.4, sc.seed)))(k);
-  // atmospheric haze toward the bottom
-  const g = x.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, rgba(haze, 0)); g.addColorStop(1, rgba(haze, sc.course.weather === 'fog' ? 0.75 : 0.35));
-  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.fillStyle = linGrad(x, [0, 0, 0, h], [[0, rgba(haze, 0)], [1, rgba(haze, sc.course.weather === 'fog' ? 0.75 : 0.35)]]);
+  x.fillRect(0, 0, w, h);
   return c;
 }
 
@@ -441,17 +438,7 @@ function farCanopy({ x, w, h, R, col, yb, layer, fog, baseCol, haze, sc }, k) {
     const tc = k === 'autumn' ? mix(R.pick(AUTUMN), haze, fog) : mix(baseCol, haze, fog + R.range(-0.06, 0.06));
     const cy = yb - h * 0.25 - r * 0.2 + Math.sin(px / 90) * h * 0.08;
     if (sc.gfx !== 'real') { disc(x, px, cy, r, tc); continue; }
-    // realistic: a crown of small leaf clumps, lit on top and on the sun's side, dark
-    // underneath, with a ragged edge instead of a clean circle (they read as balls)
-    for (let i = 0; i < 46; i++) {
-      const a = R.range(0, TAU), d = Math.sqrt(R.next()) * r, qx = px + Math.cos(a) * d * 1.15,
-        qy = cy + Math.sin(a) * d * 0.9;
-      const t = clamp(0.5 - Math.sin(a) * (d / r) * 0.45 + Math.cos(a) * (d / r) * sc.sunDir * 0.2 + R.range(-0.2,
-        0.2), 0, 1);
-      x.fillStyle = shade(tc, -0.22 + t * 0.3);
-      x.beginPath(); x.ellipse(qx, qy, r * R.range(0.12, 0.22), r * R.range(0.1, 0.17), R.range(0, Math.PI), 0, TAU);
-      x.fill();
-    }
+    leafClumps(x, R, { cx: px, cy, r, col: tc, sun: sc.sunDir, n: 46, rx: 1.15, base: -0.22, w0: 0.12, w1: 0.22, h0: 0.1, h1: 0.17 });
   }
   if (k !== 'palm' && k !== 'eucalyptus') return;
   x.strokeStyle = col; x.lineWidth = 1.2;
@@ -465,8 +452,7 @@ function farCanopy({ x, w, h, R, col, yb, layer, fog, baseCol, haze, sc }, k) {
  * @param {number} sunDir @param {import('./sceneTypes.js').TreeKind} kind @param {RNG} R @param {number} hPx */
 export function cartoonTree(sunDir, kind, R, hPx) {
   const wPx = Math.round(hPx * ({ poplar: 0.35, conifer: 0.5 }[/** @type {string} */ (kind)] ?? 0.85));
-  const c = document.createElement('canvas'); c.width = wPx; c.height = hPx;
-  const x = /** @type {Ctx} */ (c.getContext('2d')), cx = wPx / 2;
+  const [c, x] = canvas(wPx, hPx), cx = wPx / 2;
   /** @param {number} top @param {number} wb @param {string} col */
   const trunk = (top, wb, col) => poly(x, col, cx - wb, hPx, cx - wb * 0.45, hPx - top, cx + wb * 0.45, hPx - top,
     cx + wb, hPx);

@@ -17,6 +17,7 @@ import { pxChaseStrip, rnd as H1 } from './pixelGround.js';
 import { cached, lookKey } from './bakeCache.js';
 import { AUTUMN, TP, TPPM, makeTiles, skyPano, lines, treeSprites } from './chaseBaked.js';
 import { thing, barrier, arch } from './chaseProps.js';
+import { courseClearGrid } from './sceneryShared.js';
 
 /** @typedef {CanvasRenderingContext2D} Ctx */
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -92,22 +93,8 @@ function lineAt(q, mud) {
  * @returns {Thing[]}
  */
 export function raceDayLayout(g) {
-  const { X, Y, TX, TY, hw, lap } = g, cell = 25, R = new RNG(((g.seed ?? 0) | 0) + 91), teams = g.teams ?? [];
-  /** @type {Map<number, number[]>} */ const grid = new Map();
-  /** @param {number} a @param {number} b */
-  const key = (a, b) => a * 100003 + b;
-  for (let p = 0; p < lap; p += 4) {
-    const k = key(Math.floor(X[p] / cell), Math.floor(Y[p] / cell));
-    (grid.get(k) ?? grid.set(k, []).get(k) ?? []).push(p);
-  }
-  /** @param {number} x @param {number} y @param {number} m */
-  const clear = (x, y, m) => {
-    const cx = Math.floor(x / cell), cy = Math.floor(y / cell);
-    for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
-      for (const p of grid.get(key(cx + i, cy + j)) ?? []) if (Math.hypot(X[p] - x, Y[p] - y) < hw[p] + m) return false;
-    }
-    return true;
-  };
+  const { X, Y, TX, TY, hw, lap } = g, R = new RNG(((g.seed ?? 0) | 0) + 91), teams = g.teams ?? [];
+  const clear = courseClearGrid(X, Y, hw, lap, 3);
   /** @type {Thing[]} */ const things = [];
   /** @param {number} p0 @param {number} p1 @param {Thing['kind']} kind @param {number} dist @param {number} gap */
   const row = (p0, p1, kind, dist, gap) => {

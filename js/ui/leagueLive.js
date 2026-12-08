@@ -26,7 +26,7 @@ import { netHooks } from './multi.js';
 import { runRace, autoRest } from './raceScreen.js';
 import { hub, careerScreen, setHubExtra } from './career.js';
 import { autoSync } from './profile.js';
-import { onPage, q, or, BIG } from './pageKit.js';
+import { onPage, q, or, BIG, bandPage } from './pageKit.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {import('../sim/types.js').Sex} Sex */
@@ -275,10 +275,11 @@ async function openRoom(app, room) {
 }
 /** @param {App} app @param {string} title @param {string} body @param {() => void} onLeave */
 function livePage(app, title, body, onLeave) {
-  app.page(`
-    <div class="band"><div class="band-in"><div class="crumbs"><button class="btn ghost small" data-o="leave">← Back</button><span class="tag">Live with your league</span></div>\
-<h2>${esc(title)}</h2></div></div>
-    <div class="page"><div class="page-in mpc-hand" id="lv-body">${body}</div></div>`, 'league-live');
+  bandPage(app, {
+    screen: 'league-live', pageCls: 'mpc-hand',
+    crumbs: '<button class="btn ghost small" data-o="leave">← Back</button><span class="tag">Live with your league</span>',
+    title: esc(title), body: `<div id="lv-body">${body}</div>`,
+  });
   onPage({ sel: '[data-o=leave]', click: onLeave });
 }
 /** @param {string} html */

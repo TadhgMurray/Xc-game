@@ -4,6 +4,7 @@ import { factsRow } from './facts.js';
 import { esc, fmtTime as fmtRaw, ordinal } from '../util.js';
 import { shortName } from '../sim/athlete.js';
 import { heroHtml, continueButtons, weatherText, raceTitle } from './results.js';
+import { bandPage, tableHtml } from './pageKit.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('./screenTypes.js').Race} Race */
@@ -77,7 +78,9 @@ export function showRelayResults(app, race, { onContinue, continueLabel = 'Conti
     ? heroHtml(P.place, ordinal(P.place).replace(/\d+/, ''), fmtTime(P.time), `<div class="muted">${esc(P.team?.name ?? '')}, ${
       P.place === 1 ? 'Winners' : `+${fmtTime(P.time - (W?.time ?? 0))} to ${winners}`}${mine >= 0 ? `, your leg ${split(legs(P)[mine])}` : ''}</div>`, continueLabel)
     : heroHtml(1, 'st', `${winners}, ${W ? fmtTime(W.time ?? 0) : fmtRaw(undefined, 2)}`, `<div class="muted">${esc(R.name)}</div>`, continueLabel);
-  const legHead = R.legs.map((d, k) => `<th class="r">Leg ${k + 1}<br><small class="muted">${d} m</small></th>`).join('');
+  /** @type {(string | readonly [string, string])[]} */
+  const cols = ['Pl', 'Team', ['Time', 'class="r"'], ['Gap', 'class="r"'],
+    ...R.legs.map((d, k) => /** @type {const} */ ([`Leg ${k + 1}<br><small class="muted">${d} m</small>`, 'class="r"']))];
   const rows = res.map(({ place, r }) => {
     const sp = legs(r);
     const cells = slotOf(r).legs.map((L, k) => {
@@ -86,18 +89,14 @@ export function showRelayResults(app, race, { onContinue, continueLabel = 'Conti
     }).join('');
     return `<tr class="${r.isPlayer ? 'me' : ''}"><td class="pl">${place}</td><td><span class="swatch" style="background:${r.team?.colors[0] ?? '#888'}"></span>${esc(r.team?.name ?? '')}${slotOf(r).drops ? ' <small class="muted">(dropped baton)</small>' : ''}</td><td class="r"><b>${fmtTime(r.time ?? 0)}</b></td><td class="r muted">${place === 1 ? '' : '+' + fmtTime((r.time ?? 0) - (W?.time ?? 0))}</td>${cells}</tr>`;
   }).join('');
-  app.page(`
-    <div class="band"><div class="band-in">
-      <h2>${esc(raceTitle(race))}</h2>
-      ${factsRow([['Stadium', race.course.name], ['Where', race.course.place], ['Race', `${race.div.short} ${R.name}`], ['Teams', res.length], ['Legs', `${R.legs.join(', ')} m`], ['Weather', weatherText(race)]])}
-    </div></div>
-    <div class="page"><div class="page-in" style="display:grid;gap:34px">
-      ${hero}
+  bandPage(app, {
+    style: 'display:grid;gap:34px',
+    title: esc(raceTitle(race)),
+    head: factsRow([['Stadium', race.course.name], ['Where', race.course.place], ['Race', `${race.div.short} ${R.name}`], ['Teams', res.length], ['Legs', `${R.legs.join(', ')} m`], ['Weather', weatherText(race)]]),
+    body: `${hero}
       <div><h3 style="font-size:26px;margin-bottom:10px">Race report</h3><div class="report">${relayReport(race).map((p) => `<p>${esc(p)}</p>`).join('')}</div></div>
-      <div><h3 style="font-size:26px;margin-bottom:10px">Splits</h3>
-        <p class="muted" style="margin:0 0 8px;font-size:14px">★ fastest on the leg</p>
-        <div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Team</th><th class="r">Time</th><th class="r">Gap</th>${legHead}</tr></thead><tbody>${rows}</tbody></table></div></div>
-      <div class="btn-row"><button class="btn go" id="res-go2">${esc(continueLabel)}</button></div>
-    </div></div>`);
+      <div><h3 style="font-size:26px;margin-bottom:10px">Splits</h3><p class="muted" style="margin:0 0 8px;font-size:14px">★ fastest on the leg</p>${tableHtml(cols, rows, 'res')}</div>
+      <div class="btn-row"><button class="btn go" id="res-go2">${esc(continueLabel)}</button></div>`,
+  });
   continueButtons(app, race, onContinue);
 }

@@ -330,7 +330,7 @@ export function meetAt(def, g, sex) {
   return e?.type === 'meet' ? e.meet : null;
 }
 /** @type {Record<TeamPart, string>} */
-export const PART_NAME = { xc: 'Cross country', indoor: 'Indoor track', outdoor: 'Outdoor track' };
+export { PART_NAME } from './awards.js';
 
 // the team as it races: the school, the college, or the club (and the national team at pro meets
 // that aren't for clubs, as the career has it)

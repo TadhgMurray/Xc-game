@@ -18,7 +18,7 @@ import { dayFormRoll, fullName, shortName } from '../sim/athlete.js';
 import { Race } from '../sim/race.js';
 import { RelayRace } from '../sim/relay.js';
 import { eventFit, hurdling } from '../sim/trackEvents.js';
-import { isSteeple, evMetres } from '../data/events.js';
+import { evMetres } from '../data/events.js';
 import { eventName, courseById } from '../data/courses.js';
 import { HS_TEAMS, COLLEGES } from '../data/names.js';
 import { scoringFor } from './fields.js';
@@ -55,7 +55,7 @@ export { partHonours, closePart, honoursFor, honourText } from './managerHonours
  * @typedef {import('../sim/race.js').Race} MRace a manager's race (relays are a RelayRace)
  */
 
-export const PART_NAME = { xc: 'Cross country', indoor: 'Indoor track', outdoor: 'Outdoor track' };
+export { PART_NAME } from './awards.js';
 /** @param {{ part?: string }} d @returns {Part} */
 export const partOf = (d) => (d.part === 'indoor' || d.part === 'outdoor' ? d.part : 'xc');
 /** @param {{ part?: string }} d */
@@ -453,7 +453,7 @@ function recordRunner(d, meet, race, a, { ev, place, time, of, r, rows }) {
   markBest(d, meet, a, h, { ev, time });
   pushTh(a, h);
   if (rt && (!a.bestRt || rt.pts > a.bestRt.pts)) a.bestRt = bestRt(rt, meet, ev, d.season);
-  raceEffects(a, race, ev, place);
+  T.applyTrackRaceEffects(a, race, ev, place);
   const rk = `${d.part === 'indoor' ? 'i' : 'o'}:${ev}`;
   const broke = programmeRecord(d, rk, { time, name: nm, s: d.season, meet: meet.name });
   rows.push({ id: a.id, place, time, pr: !!h.pr });
@@ -499,17 +499,6 @@ function histRow(d, meet, a, { ev, place, time, of, rt }) {
  */
 const bestRt = (rt, meet, ev, s) =>
   ({ pts: rt.pts, flat: rt.flat, ev: rt.ev, meet: `${meet.name}, ${eventName(ev)}`, course: meet.course, s });
-/**
- * What a race does to a runner (as in the career).
- * @param {Member} a @param {MRace} race @param {number} ev @param {number} place
- */
-function raceEffects(a, race, ev, place) {
-  a.fatigue = clamp(a.fatigue + 0.08, 0, 1.6);
-  a.a.iq = clamp(a.a.iq + 0.2 * clamp((a.pot + 4 - a.a.iq) / 25, 0, 1), 1, 99);
-  const exp = 1 + race.runners.filter((r) => r.ath.id !== a.id && T.trackRating(r.ath.a) > T.trackRating(a.a)).length;
-  a.morale = clamp(a.morale + clamp((exp - place) / Math.max(4, exp), -0.6, 0.6) * 0.15, 0.1, 1);
-  if (isSteeple(ev)) { const hr = hurdling(a); a.hrd = Math.round(clamp(hr + 2 * (1 - hr / 100), 1, 95) * 10) / 10; }
-}
 /**
  * Time standards for the NCAA DMR (about 12th on the national list).
  * @type {Partial<Record<string, Partial<Record<string, number>>>>}
@@ -599,19 +588,11 @@ function qualifyRunner(d, meet, a, { q, tm, S, through }) {
   for (const r of tm.races) {
     if (r.relay != null || !r.ids.includes(a.id)) continue;
     const row = tm.done[r.k]?.rows?.find((x) => x.id === a.id);
-    const how = qualifiedBy(row, (typeof q.top === 'object' ? q.top[r.ev] : q.top) ?? 3, S[r.ev]);
+    const how = T.qualifiedBy(row, q, r.ev, S[r.ev]);
     for (const ch of new Set([r.ev, ...(en.runs ? en.from[r.ev] ?? [] : [])])) a.tq[`${meet.key}:${ch}`] = !!how;
     if (how) { anyQ = true; through.push(`${shortName(a)} (${eventName(r.ev)}${how === 'time' ? ', on time' : ''})`); }
   }
   return anyQ;
-}
-/**
- * @param {DoneRow | undefined} row @param {number} top @param {number | undefined} std
- * @returns {'place' | 'time' | null}
- */
-function qualifiedBy(row, top, std) {
-  if (row?.place && row.place <= top) return 'place';
-  return row?.time && std && row.time <= std ? 'time' : null;
 }
 /**
  * College: the national (indoors) or regional (outdoors) list, from season bests.

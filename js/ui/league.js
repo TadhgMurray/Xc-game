@@ -8,7 +8,7 @@ import { loadCareer } from '../game/career.js';
 import { fullName } from '../sim/athlete.js';
 import { profilePage } from './profile.js';
 import { activeProfile, loadProfiles } from '../game/profiles.js';
-import { q, val, onPage, or } from './pageKit.js';
+import { q, val, onPage, or, bandPage, tableHtml } from './pageKit.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {ReturnType<typeof LG.loadLeagues>['list'][number]} League */
@@ -95,9 +95,11 @@ async function newOrJoin(o) {
 
 /** @param {App} app @param {string} title @param {string} body @param {(() => void) | null} [back] */
 function page(app, title, body, back = null) {
-  app.page(`
-    <div class="band"><div class="band-in"><div class="crumbs"><button class="btn ghost small" data-o="back">← Back</button></div><h2>${esc(title)}</h2></div></div>
-    <div class="page"><div class="page-in lg">${body}</div></div>`, 'league');
+  bandPage(app, {
+    screen: 'league', pageCls: 'lg',
+    crumbs: '<button class="btn ghost small" data-o="back">← Back</button>',
+    title: esc(title), body,
+  });
   const pg = onPage({
     key: (e, t) => { if (e.key === 'Enter' && (t.id === 'lg-code' || t.id === 'lg-name')) q(`[data-o=${t.id === 'lg-code' ? 'join' : 'new'}]`, pg)?.click(); },
     click: async (b) => {
@@ -151,9 +153,7 @@ export async function leaguePage(app, code) {
   const meet = (r) => `<li><span>${esc(r.m)}<small>v ${esc(who(r.vs))}${r.live ? ', live' : ''}</small></span><span class="r">${r.me < r.th ? 'Won' : 'Lost'}<small>${r.d < 0.05 ? 'on the line' : `by ${r.d.toFixed(1)} s`}</small></span></li>`;
   page(app, L.name, `
     <div class="mp-code lg-code"><span class="label">League code</span><b class="lcd">${esc(code)}</b><small>Friends join with this code from Leagues.</small></div>
-    <div class="tbl-wrap"><table class="res"><thead><tr><th>Pl</th><th>Player</th><th>Runner</th><th class="opt">Team</th><th class="r">Won</th><th class="r">Lost</th></tr></thead><tbody>
-      ${T.rows.map(row).join('')}
-    </tbody></table></div>
+    ${tableHtml(['Pl', 'Player', 'Runner', ['Team', 'class="opt"'], ['Won', 'class="r"'], ['Lost', 'class="r"']], T.rows.map(row).join(''), 'res')}
     <p class="muted pf-small">A win is finishing ahead of a league friend at a meet. Friends turn up in your races when they'd plausibly be there: the same level and region, or a championship or big invitational. When they aren't online, the computer runs them on their real ratings.</p>
     <div class="grid2">
       <div><h3>Head to head</h3>${others.length ? `<ul class="pf-list">${others.map((/** @type {string} */ u) => `<li><span>You v ${esc(who(u))}</span><span class="r">${h2h[L.uid]?.[u] ?? 0}–${h2h[u]?.[L.uid] ?? 0}</span></li>`).join('')}</ul>` : '<p class="muted">Nobody else yet. Send them the code.</p>'}</div>

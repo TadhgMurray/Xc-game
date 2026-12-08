@@ -18,6 +18,7 @@ import { pickTransport } from '../net/transport.js';
 import { makePid } from '../net/protocol.js';
 import { CHECKS } from './quickMulti.js';
 import { $, hit } from './screenTypes.js';
+import { flashHtml } from './pageKit.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('./screenTypes.js').Career} Career */
@@ -212,4 +213,4 @@ export function page(app, title, body, { back, code = '', tag = 'Team career' })
   return pg;
 }
 /** @param {Flash[] | null | undefined} panels */
-export const panelsHtml = (panels) => (panels ?? []).map((p) => `<div class="panel"><h3>${esc(p.title)}</h3><div class="log">${p.lines.map((l) => `<p class="${l.k ?? ''}">${esc(l.t)}</p>`).join('')}</div></div>`).join('');
+export const panelsHtml = (panels) => (panels ?? []).map((p) => flashHtml(p)).join('');

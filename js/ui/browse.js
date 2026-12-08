@@ -7,6 +7,7 @@ import { DIVISIONS, courseById, eventName } from '../data/courses.js';
 import { pickTransport, openRoom } from '../net/transport.js';
 import { DIR_CODE, Browser, bestOpen, isOpen } from '../net/directory.js';
 import { CHECKS, onlineFields } from './quickMulti.js';
+import { bandPage } from './pageKit.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** A public race as the directory lists it (js/net/directory.js cleanListing). @typedef {import('../net/directory.js').Listing} Listing */
@@ -60,17 +61,14 @@ export async function browseRaces(app, d) {
   let B = null;
   let q = '', first = true;
   const stop = () => { B?.stop(); B = null; };
-  app.page(`
-    <div class="band"><div class="band-in">
-      <div class="crumbs"><button class="btn ghost small" data-o="back">← Back</button></div>
-      <h2>Open races</h2>
-      <p class="lead">Races anyone can join. Tap one to go in.</p>
-    </div></div>
-    <div class="page"><div class="page-in mp-lobby">
-      <div class="mp-search"><label class="label" for="br-q">Search</label><input type="search" id="br-q" autocomplete="off" placeholder="Course, division, event or host"></div>
+  bandPage(app, {
+    screen: 'mp-browse', pageCls: 'mp-lobby',
+    crumbs: '<button class="btn ghost small" data-o="back">← Back</button>',
+    title: 'Open races', head: '<p class="lead">Races anyone can join. Tap one to go in.</p>',
+    body: `<div class="mp-search"><label class="label" for="br-q">Search</label><input type="search" id="br-q" autocomplete="off" placeholder="Course, division, event or host"></div>
       <div id="br-list">${LOOKING}</div>
-      <div class="btn-row"><button class="btn go" data-o="quick">Quick join</button><button class="btn" data-o="host">Host a race</button></div>
-    </div></div>`, 'mp-browse');
+      <div class="btn-row"><button class="btn go" data-o="quick">Quick join</button><button class="btn" data-o="host">Host a race</button></div>`,
+  });
   const page = $('#scr-page');
   page.onchange = page.onkeydown = null;
   const draw = () => {

@@ -2,7 +2,10 @@
 // shapes of the objects they draw from. The scene, view, race and track belong to other modules;
 // these typedefs list only the fields used here.
 
+import { clamp, shade } from '../util.js';
+
 export const TAU = Math.PI * 2;
+export const AUTUMN = ['#c8641e', '#d98b2b', '#b8452a', '#e2b13c', '#8a8f3a', '#a8662a', '#c97a2c'];
 
 /**
  * A canvas and its context, w by h px.
@@ -12,6 +15,33 @@ export function canvas(w, h) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   return [c, /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'))];
+}
+/** Draw `fn` three times, `w` px apart, so a tile wraps horizontally without a seam.
+ * @param {CanvasRenderingContext2D} x @param {number} w @param {() => void} fn */
+export function wrapX(x, w, fn) {
+  for (const dx of [-w, 0, w]) { x.save(); x.translate(dx, 0); fn(); x.restore(); }
+}
+/** Linear gradient with `[stop, color]` pairs.
+ * @param {CanvasRenderingContext2D} x @param {[number, number, number, number]} p @param {[number, string][]} stops */
+export function linGrad(x, [x0, y0, x1, y1], stops) {
+  const g = x.createLinearGradient(x0, y0, x1, y1);
+  for (const [t, c] of stops) g.addColorStop(t, c);
+  return g;
+}
+/**
+ * A ragged crown of leaf clumps, lit on top and on the sun's side.
+ * @param {CanvasRenderingContext2D} x @param {import('../util.js').RNG} R
+ * @param {{ cx: number, cy: number, r: number, col: string, sun: number, n: number,
+ *   rx: number, base: number, w0: number, w1: number, h0: number, h1: number }} o
+ */
+export function leafClumps(x, R, { cx, cy, r, col, sun, n, rx, base, w0, w1, h0, h1 }) {
+  for (let i = 0; i < n; i++) {
+    const a = R.range(0, TAU), d = Math.sqrt(R.next()) * r;
+    const qx = cx + Math.cos(a) * d * rx, qy = cy + Math.sin(a) * d * 0.9;
+    const t = clamp(0.5 - Math.sin(a) * (d / r) * 0.45 + Math.cos(a) * (d / r) * sun * 0.2 + R.range(-0.2, 0.2), 0, 1);
+    x.fillStyle = shade(col, base + t * 0.3);
+    x.beginPath(); x.ellipse(qx, qy, r * R.range(w0, w1), r * R.range(h0, h1), R.range(0, Math.PI), 0, TAU); x.fill();
+  }
 }
 
 /**
@@ -28,6 +58,33 @@ export function hash(x, y, s = 0) {
 export function vn(t, salt) {
   const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f);
   return hash(i, salt) * (1 - u) + hash(i + 1, salt) * u;
+}
+/**
+ * Coarse 25 m spatial hash of the course loop: returns a test of whether (x, y) is clear of the
+ * course by `margin` metres.
+ * @param {ArrayLike<number>} X @param {ArrayLike<number>} Y @param {ArrayLike<number>} hw
+ * @param {number} lap @param {number} [radius]
+ */
+export function courseClearGrid(X, Y, hw, lap, radius = 2) {
+  const cell = 25;
+  /** @type {Map<number, number[]>} */ const grid = new Map();
+  /** @param {number} a @param {number} b */
+  const key = (a, b) => a * 100003 + b;
+  for (let p = 0; p < lap; p += 4) {
+    const k = key(Math.floor(X[p] / cell), Math.floor(Y[p] / cell));
+    let bucket = grid.get(k);
+    if (!bucket) { bucket = []; grid.set(k, bucket); }
+    bucket.push(p);
+  }
+  /** @param {number} x @param {number} y @param {number} margin */
+  return (x, y, margin) => {
+    const cx = Math.floor(x / cell), cy = Math.floor(y / cell);
+    for (let i = -radius; i <= radius; i++) for (let j = -radius; j <= radius; j++) {
+      const list = grid.get(key(cx + i, cy + j));
+      if (list?.some((p) => Math.hypot(X[p] - x, Y[p] - y) < hw[p] + margin)) return false;
+    }
+    return true;
+  };
 }
 
 // --- 2D path helpers, one fill or stroke each ---------------------------------------------

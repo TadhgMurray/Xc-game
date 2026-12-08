@@ -15,6 +15,7 @@ import { netHooks } from './multi.js';
 import { runRace, autoRest } from './raceScreen.js';
 import { showResults } from './results.js';
 import { $, $opt, hit, courseOf, DIVS } from './screenTypes.js';
+import { bandPage } from './pageKit.js';
 import {
   tc, net, setView, isView, stopPoll, screens, stateOf, OK, evName, needKey, needTitle, roomOf, myKit, profOf, friendProf,
   uidByMember, shown, sync, watchRoom, setPresence, online, page, panelsHtml,
@@ -142,9 +143,11 @@ async function openRoom(app, code) {
 }
 /** @param {App} app @param {string} title @param {string} body @param {() => void} onLeave */
 function livePage(app, title, body, onLeave) {
-  app.page(`
-    <div class="band"><div class="band-in"><div class="crumbs"><button class="btn ghost small" data-o="leave">← Back</button><span class="tag">Race day, live</span></div><h2>${esc(title)}</h2></div></div>
-    <div class="page"><div class="page-in mpc-hand" id="tc-live">${body}</div></div>`, 'team-live');
+  bandPage(app, {
+    screen: 'team-live', pageCls: 'mpc-hand',
+    crumbs: '<button class="btn ghost small" data-o="leave">← Back</button><span class="tag">Race day, live</span>',
+    title: esc(title), body: `<div id="tc-live">${body}</div>`,
+  });
   $('#scr-page').onclick = (e) => { if (hit(e, '[data-o=leave]')) onLeave(); };
 }
 // after a live race: the host's sheet goes in the host's row, and the team goes by it. A guest

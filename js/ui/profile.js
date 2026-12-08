@@ -6,7 +6,7 @@ import { KITS } from '../game/multi.js';
 import * as P from '../game/profiles.js';
 import { backend, whoAmI, signIn, signUp, signOut, pullProfile, pushProfile } from '../net/account.js';
 import { factsRow } from './facts.js';
-import { q, val, hit, onPage, ask, kitDot, kitButtons, or } from './pageKit.js';
+import { q, val, hit, onPage, ask, kitDot, kitButtons, or, bandPage, panel, tableHtml } from './pageKit.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {ReturnType<typeof P.activeProfile>} Profile */
@@ -17,10 +17,6 @@ const dateText = (t) => { try { return new Date(t).toLocaleDateString(undefined,
 const MODE = { quick: 'Quick race', career: 'Career', online: 'Online', league: 'League' };
 /** @type {Record<string, string>} */
 const KIND = { career: 'Career', coach: 'Coach', manager: 'Team manager', shared: 'Shared career' };
-/** @param {string} title @param {string} body */
-const panel = (title, body) => `<div class="panel"><h3>${title}</h3>${body}</div>`;
-/** @param {string} head @param {string[]} rows */
-const table = (head, rows) => `<div class="tbl-wrap"><table class="res"><thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 /** @param {string} t */
 const muted = (t) => `<p class="muted">${t}</p>`;
 
@@ -89,32 +85,30 @@ export function profilePage(app, o = {}) {
   const { back = () => app.home(), note = '' } = o;
   const st = P.loadProfiles(), p = P.activeProfile(st);
   const { s, T, h2h, pbs, saves, bf } = stats(p);
-  app.page(`
-    <div class="band"><div class="band-in">
-      <div class="crumbs"><button class="btn ghost small" data-o="back">← Back</button></div>
-      <h2 class="pf-h"><canvas class="sprite" data-sprite="profile" data-kit="${esc(p.kit)}" aria-hidden="true"></canvas>${esc(p.name)}</h2>
-      ${factsRow([['Races', T.races], ['Wins', T.wins], ['Podiums', T.pods], ['Since', dateText(p.created)]])}
-    </div></div>
-    <div class="page"><div class="page-in pf">
-      ${note ? `<p class="mp-note">${esc(note)}</p>` : ''}
+  bandPage(app, {
+    screen: 'profile', pageCls: 'pf', titleCls: 'pf-h',
+    crumbs: '<button class="btn ghost small" data-o="back">← Back</button>',
+    title: `<canvas class="sprite" data-sprite="profile" data-kit="${esc(p.kit)}" aria-hidden="true"></canvas>${esc(p.name)}`,
+    head: factsRow([['Races', T.races], ['Wins', T.wins], ['Podiums', T.pods], ['Since', dateText(p.created)]]),
+    body: `${note ? `<p class="mp-note">${esc(note)}</p>` : ''}
       <div class="grid2">
         <div style="display:grid;gap:22px;align-content:start">
-          ${panel('Personal bests', pbs.length ? table('<th>Race</th><th class="r">Best</th><th class="r">Best place</th>', pbs.map((x) => `<tr><td>${esc(x.label)}</td><td class="r"><b>${fmtTime(x.t, x.k[0] === 't' ? 2 : 1)}</b></td><td class="r">${x.best ? ordinal(x.best) : '—'}</td></tr>`)) : muted('No races yet.'))}
+          ${panel('Personal bests', pbs.length ? tableHtml(['Race', ['Best', 'class="r"'], ['Best place', 'class="r"']], pbs.map((x) => `<tr><td>${esc(x.label)}</td><td class="r"><b>${fmtTime(x.t, x.k[0] === 't' ? 2 : 1)}</b></td><td class="r">${x.best ? ordinal(x.best) : '—'}</td></tr>`).join(''), 'res') : muted('No races yet.'))}
           ${panel('Recent results', `${s.recent.length ? `<ul class="pf-list">${s.recent.map(recentRow).join('')}</ul>` : muted('Nothing yet.')}
             ${bf ? `<p class="muted pf-small">${bf} career race${bf === 1 ? '' : 's'} counted from a save made before profiles. Quick races from before then weren't kept, so they aren't counted.</p>` : ''}`)}
-          ${panel('Head to head', h2h.length ? table('<th>Against</th><th class="r">Won</th><th class="r">Lost</th>', h2h.map((x) => `<tr><td>${esc(or(x.name, 'Someone'))}</td><td class="r">${x.w}</td><td class="r">${x.l}</td></tr>`)) : muted('Race someone else, on one screen or online, and the record goes here.'))}
+          ${panel('Head to head', h2h.length ? tableHtml(['Against', ['Won', 'class="r"'], ['Lost', 'class="r"']], h2h.map((x) => `<tr><td>${esc(or(x.name, 'Someone'))}</td><td class="r">${x.w}</td><td class="r">${x.l}</td></tr>`).join(''), 'res') : muted('Race someone else, on one screen or online, and the record goes here.'))}
         </div>
         <div style="display:grid;gap:22px;align-content:start">
           ${panel('Saves', saves.length ? `<ul class="pf-list">${saves.map(saveRow).join('')}</ul>` : muted('No saves yet.'))}
           ${panel('Name and kit', `
             <div class="mp-me"><div><label class="label" for="pf-name">Name</label><input type="text" id="pf-name" value="${esc(p.name)}" maxlength="24" autocomplete="off"></div>
             <div><span class="label">Kit</span><div class="kits">${kitButtons(p.kit, 'data-kit')}</div></div></div>`)}
-          <div class="panel" id="pf-acct"><h3>Account</h3><p class="muted">Checking…</p></div>
+          ${panel('Account', '<p class="muted">Checking…</p>', ' id="pf-acct"')}
           ${panel('Players on this device', `<ul class="pf-list">${st.list.map((/** @type {Profile} */ x) => `<li class="${x.id === p.id ? 'me' : ''}"><span>${kitDot(x.kit)} ${esc(x.name)}</span><span class="r">${x.id === p.id ? '<small>Playing</small>' : `<button class="btn small" data-use="${esc(x.id)}">Play as</button>`}</span></li>`).join('')}</ul>
             <div class="btn-row"><button class="btn small" data-o="switch">Add a player</button>${st.list.length > 1 ? '<button class="btn small ghost" data-o="del">Remove this profile</button>' : ''}</div>`)}
         </div>
-      </div>
-    </div></div>`, 'profile');
+      </div>`,
+  });
   const rer = (n = '') => profilePage(app, { back, note: n });
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let nameT;

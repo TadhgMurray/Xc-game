@@ -3,13 +3,12 @@
 // drawn into a canvas, seeded from the course, so nothing changes from frame to frame.
 
 import { clamp, lerp, mix, shade, rgba, RNG } from '../util.js';
-import { TAU, vn, ellipses, fillPath, canvas } from './sceneryShared.js';
+import { TAU, AUTUMN, vn, ellipses, fillPath, canvas, wrapX as wrap } from './sceneryShared.js';
 
 /** @typedef {import('./sideScenery.js').XcScene} XcScene */
 /** @typedef {import('./sideScenery.js').SideState} SideState */
 /** @typedef {'dry' | 'lush' | 'bare' | 'damp' | 'clover'} BlobKind */
 
-const AUTUMN = ['#c8641e', '#d98b2b', '#b8452a', '#e2b13c', '#8a8f3a', '#a8662a', '#c97a2c'];
 const LEAF = ['#c8641e', '#d98b2b', '#b8452a', '#e2b13c', '#9a5a26', '#7a4a22', '#c9a23a'];
 const SKYLINES = ['city', 'citysmall', 'london', 'belgrade', 'sea', 'crag', 'raceway', 'mountains', 'mesa'];
 
@@ -29,13 +28,6 @@ function blurCopy(S, c, px) {
   const [o, x] = canvas(c.width, c.height);
   x.filter = `blur(${px}px)`; x.drawImage(c, 0, 0); x.filter = 'none';
   return o;
-}
-/**
- * Draw fn three times, a tile's width apart, so a tile w wide repeats without a seam.
- * @param {CanvasRenderingContext2D} x @param {number} w @param {() => void} fn
- */
-function wrap(x, w, fn) {
-  for (const dx of [-w, 0, w]) { x.save(); x.translate(dx, 0); fn(); x.restore(); }
 }
 
 // ------------------------------------------------------------------ clouds

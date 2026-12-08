@@ -11,6 +11,8 @@ import { cached } from './bakeCache.js';
 import { angDiff } from '../sim/plan.js';
 import { sunGlow, easeTo } from './skyEase.js';
 import { landmarks } from './chaseProps.js';
+import { TAU, AUTUMN, canvas as makeCanvas, linGrad, leafClumps } from './sceneryShared.js';
+export { AUTUMN };
 
 /** @typedef {import('./chaseScenery.js').ChaseScenery} Scn */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -21,15 +23,8 @@ import { landmarks } from './chaseProps.js';
  * @typedef {{ px: HTMLCanvasElement } | { lo: Banded, hi: Banded }} TreeSprite the pixel style's, or two sizes banded
  */
 
-const TAU = Math.PI * 2;
-export const AUTUMN = ['#c8641e', '#d98b2b', '#b8452a', '#e2b13c', '#8a8f3a', '#a8662a', '#c97a2c'];
-
 /** @param {number} w @param {number} h */
-function canvas(w, h) {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  return { c, x: /** @type {Ctx} */ (c.getContext('2d')) };
-}
+const canvas = (w, h) => { const [c, x] = makeCanvas(w, h); return { c, x }; };
 
 // ------------------------------------------------------------ ground textures
 export const TP = 2, TPPM = 112; // texture tiles: TP metres square at TPPM pixels a metre
@@ -443,15 +438,7 @@ function farTree({ x, R, real, sun, px, r, col, h, yb, cy, salt }, k, ox) {
   } else if (real) { // a crown of small leaf clumps, lit on top and on the sun's side
     const r3 = new RNG(Math.floor(px * 7) + salt);
     x.fillStyle = shade(col, -0.12); x.beginPath(); x.arc(X, cy + r * 0.1, r * 0.85, 0, TAU); x.fill();
-    for (let i = 0; i < 26; i++) {
-      const a = r3.range(0, TAU), dd = Math.sqrt(r3.next()) * r, qx = X + Math.cos(a) * dd * 1.1;
-      const qy = cy + Math.sin(a) * dd * 0.9;
-      const tt = clamp(0.5 - Math.sin(a) * (dd / r) * 0.45 + Math.cos(a) * (dd / r) * (sun || 1) * 0.2 +
-          r3.range(-0.2, 0.2), 0, 1);
-      x.fillStyle = shade(col, -0.2 + tt * 0.3);
-      x.beginPath(); x.ellipse(qx, qy, r * r3.range(0.16, 0.28), r * r3.range(0.12, 0.2), r3.range(0, Math.PI), 0, TAU);
-      x.fill();
-    }
+    leafClumps(x, r3, { cx: X, cy, r, col, sun: sun || 1, n: 26, rx: 1.1, base: -0.2, w0: 0.16, w1: 0.28, h0: 0.12, h1: 0.2 });
   } else {
     x.fillStyle = col; x.beginPath(); x.arc(X, cy, r, 0, TAU); x.fill();
     x.fillStyle = shade(col, 0.1); x.beginPath(); x.arc(X - r * 0.2, cy - r * 0.25, r * 0.5, 0, TAU); x.fill();
@@ -626,9 +613,8 @@ export function backdrop(v, F, fogD) {
   const { ctx, W, Hv, horizon, wxs } = F, sc = v.sc, th = sc.theme, scn = v.scn;
   if (scn) sky(scn, ctx, W, Hv, horizon);
   else {
-    const grad = ctx.createLinearGradient(0, horizon - Hv * 0.6, 0, horizon);
-    grad.addColorStop(0, th.sky[0]); grad.addColorStop(1, th.sky[1]);
-    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, Math.max(0, horizon + 2));
+    ctx.fillStyle = linGrad(ctx, [0, horizon - Hv * 0.6, 0, horizon], [[0, th.sky[0]], [1, th.sky[1]]]);
+    ctx.fillRect(0, 0, W, Math.max(0, horizon + 2));
   }
   // the sun's glow fades as the sky darkens (eased, so it never blinks out), and is drawn whenever
   // any of it reaches the picture, so it slides in from the edge as the camera turns
@@ -644,10 +630,8 @@ export function backdrop(v, F, fogD) {
   if (!scn) { sc.farLayers(); strip(v, F, sc.cloudTile, [0.5, horizon - Hv * 0.05, sc.time * 5]); }
   strip(v, F, sc.backTile, [0.85, horizon + 4]);
   if (scn) treeLines(scn, ctx, W, Hv, horizon); else strip(v, F, sc.farTreeTile, [0.95, horizon + 3]);
-  const gnd = ctx.createLinearGradient(0, horizon, 0, F.H);
-  gnd.addColorStop(0, F.fog(th.rough, fogD)); gnd.addColorStop(0.25, F.fog(th.rough, fogD * 0.35));
-  gnd.addColorStop(1, shade(th.rough, -0.08));
-  ctx.fillStyle = gnd; ctx.fillRect(0, Math.max(0, horizon), W, F.H);
+  ctx.fillStyle = linGrad(ctx, [0, horizon, 0, F.H], [[0, F.fog(th.rough, fogD)], [0.25, F.fog(th.rough, fogD * 0.35)], [1, shade(th.rough, -0.08)]]);
+  ctx.fillRect(0, Math.max(0, horizon), W, F.H);
   landmarks(v, F);
 }
 /**
