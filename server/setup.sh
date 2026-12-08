@@ -26,8 +26,9 @@ export DEBIAN_FRONTEND=noninteractive
 say() { printf '\n== %s\n' "$*"; }
 
 say "Packages"
-apt-get update -q
-apt-get install -y -q curl git ca-certificates gnupg xz-utils ufw debian-keyring debian-archive-keyring apt-transport-https
+# Ubuntu's automatic updates can hold the package lock for a few minutes after boot: wait for them
+apt-get -o DPkg::Lock::Timeout=900 update -q
+apt-get -o DPkg::Lock::Timeout=900 install -y -q curl git ca-certificates gnupg xz-utils ufw debian-keyring debian-archive-keyring apt-transport-https
 
 say "Node $NODE_MAJOR"
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" != "$NODE_MAJOR" ]; then
@@ -43,8 +44,8 @@ say "Caddy"
 if ! command -v caddy >/dev/null; then
   curl -fsSL 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
   curl -fsSL 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
-  apt-get update -q
-  apt-get install -y -q caddy
+  apt-get -o DPkg::Lock::Timeout=900 update -q
+  apt-get -o DPkg::Lock::Timeout=900 install -y -q caddy
 fi
 caddy version
 
