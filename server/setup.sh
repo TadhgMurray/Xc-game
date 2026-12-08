@@ -124,6 +124,10 @@ $DOMAIN {
 	}
 
 	handle {
+		# the page and anything else is checked each visit; a split-off chunk is named by its
+		# contents (js/c/HASH.js), so it can be kept for good
+		header Cache-Control "no-cache"
+		header /js/c/* Cache-Control "public, max-age=31536000, immutable"
 		root * $APP/dist
 		encode zstd gzip
 		file_server {

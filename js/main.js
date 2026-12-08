@@ -2,6 +2,21 @@
 
 import { $, $$, esc, RNG, store, clamp } from './util.js';
 
+/**
+ * A screen's code failed to load: after a new version goes up, a page from before can ask for a
+ * file that has gone. Load the page afresh, once a minute at most; otherwise just log it.
+ * @param {unknown} err
+ */
+function loadFailed(err) {
+  console.error(err);
+  const msg = String(/** @type {Error} */ (err)?.message ?? err);
+  if (!/dynamically imported module|module script failed|Importing a module|error loading dynamically/i.test(msg)) return;
+  const last = Number(sessionStorage.getItem('harrier.reloadAt') || 0);
+  if (Date.now() - last < 60e3) return;
+  sessionStorage.setItem('harrier.reloadAt', String(Date.now()));
+  location.reload();
+}
+
 /** an element the page always has @param {string} sel */
 const el = (sel) => /** @type {HTMLElement} */ ($(sel));
 /** @type {Promise<typeof import('./ui/profile.js')> | null} */
@@ -91,15 +106,15 @@ const loadExtras = () => (extrasP ??= Promise.all([import('./ui/look.js'), impor
 
 /** @type {Record<string, (a: typeof app) => void>} */
 const GO = {
-  quick: (a) => { import('./ui/quick.js').then((m) => m.quickRace(a)).catch(console.error); },
-  atlas: (a) => { import('./ui/quick.js').then((m) => m.atlas(a)).catch(console.error); },
-  multi: (a) => { import('./ui/lobby.js').then((m) => m.multiEntry(a)).catch(console.error); },
-  career: (a) => { loadExtras().then(() => import('./ui/career.js')).then((m) => m.careerEntry(a)).catch(console.error); },
-  manager: (a) => { loadExtras().then(() => import('./ui/manager.js')).then((m) => m.managerEntry(a)).catch(console.error); },
-  coach: (a) => { loadExtras().then(() => import('./ui/coach.js')).then((m) => m.coachEntry(a)).catch(console.error); },
-  records: (a) => { import('./ui/records.js').then((m) => m.recordsPage(a)).catch(console.error); },
-  shared: (a) => { loadExtras().then(() => import('./ui/mpCareer.js')).then((m) => m.sharedEntry(a)).catch(console.error); },
-  report: () => { import('./ui/report.js').then((m) => m.openReport({ screen: 'title', course: attract.race?.course.id })).catch(console.error); },
+  quick: (a) => { import('./ui/quick.js').then((m) => m.quickRace(a)).catch(loadFailed); },
+  atlas: (a) => { import('./ui/quick.js').then((m) => m.atlas(a)).catch(loadFailed); },
+  multi: (a) => { import('./ui/lobby.js').then((m) => m.multiEntry(a)).catch(loadFailed); },
+  career: (a) => { loadExtras().then(() => import('./ui/career.js')).then((m) => m.careerEntry(a)).catch(loadFailed); },
+  manager: (a) => { loadExtras().then(() => import('./ui/manager.js')).then((m) => m.managerEntry(a)).catch(loadFailed); },
+  coach: (a) => { loadExtras().then(() => import('./ui/coach.js')).then((m) => m.coachEntry(a)).catch(loadFailed); },
+  records: (a) => { import('./ui/records.js').then((m) => m.recordsPage(a)).catch(loadFailed); },
+  shared: (a) => { loadExtras().then(() => import('./ui/mpCareer.js')).then((m) => m.sharedEntry(a)).catch(loadFailed); },
+  report: () => { import('./ui/report.js').then((m) => m.openReport({ screen: 'title', course: attract.race?.course.id })).catch(loadFailed); },
 };
 el('#menu').addEventListener('click', (e) => {
   const b = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-go]'));
@@ -108,7 +123,7 @@ el('#menu').addEventListener('click', (e) => {
 });
 el('#who').addEventListener('click', (e) => {
   const b = /** @type {Element} */ (e.target).closest('button');
-  if (b) { loadExtras(); loadProfile().then((m) => m.onWho(app, b, () => renderMenu())).catch(console.error); }
+  if (b) { loadExtras(); loadProfile().then((m) => m.onWho(app, b, () => renderMenu())).catch(loadFailed); }
 });
 
 // --- attract mode: a real race, simulated live behind the menu --------------

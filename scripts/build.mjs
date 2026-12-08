@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import crypto from 'node:crypto';
 import * as esbuild from 'esbuild';
 
 const ROOT = process.cwd(), DIST = path.join(ROOT, 'dist');
@@ -38,6 +39,15 @@ function compressTree(dir) {
   return t;
 }
 
+// the last builds' chunks are kept a while: a page still open from before a deploy (or a browser
+// holding an old main.js) asks for them by name, and would get nothing
+const CHUNKS = path.join(DIST, 'js', 'c'), KEEP_MS = 14 * 864e5;
+/** @type {Map<string, Buffer>} */
+const old = new Map();
+if (fs.existsSync(CHUNKS)) for (const f of fs.readdirSync(CHUNKS)) {
+  const p = path.join(CHUNKS, f);
+  if (!f.endsWith('.br') && !f.endsWith('.gz') && Date.now() - fs.statSync(p).mtimeMs < KEEP_MS) old.set(f, fs.readFileSync(p));
+}
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
 for (const f of ['index.html', 'manifest.webmanifest', 'robots.txt', 'sitemap.xml']) {
@@ -55,6 +65,15 @@ const css = fs.readdirSync(path.join(ROOT, 'css')).filter((f) => f.endsWith('.cs
 await esbuild.build({
   entryPoints: css, outdir: path.join(DIST, 'css'), minify: true, logLevel: 'warning',
 });
+
+for (const [f, b] of old) { const p = path.join(CHUNKS, f); if (!fs.existsSync(p)) fs.writeFileSync(p, b); }
+// the page names its script and stylesheets with a hash of what's in them, so a browser never pairs
+// a new page with an old cached script, or the other way round
+const hash = (/** @type {string} */ rel) =>
+  crypto.createHash('sha256').update(fs.readFileSync(path.join(DIST, rel))).digest('hex').slice(0, 10);
+const page = path.join(DIST, 'index.html');
+fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace(/(href|src)="((?:css|js)\/[\w-]+\.(?:css|js))"/g,
+    (m, a, rel) => (fs.existsSync(path.join(DIST, rel)) ? `${a}="${rel}?v=${hash(rel)}"` : m)));
 
 const t = compressTree(DIST), kb = (/** @type {number} */ n) => (n / 1024).toFixed(1) + ' KB';
 console.log(`dist/: ${t.files} text files, ${kb(t.raw)} raw, ${kb(t.gz)} gzip, ${kb(t.br)} brotli`);
