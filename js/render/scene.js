@@ -326,7 +326,8 @@ export class Scene {
   // The view not on show is made a piece a frame once the race is under way, so switching
   // views never stalls (the side view's layers alone are a third of a second on a laptop).
   prewarm() {
-    if (!this.hasRace || this.pwDone || this.frameNo < 45) return;
+    // while the start sheet is up (nothing moves yet), or once the race has settled
+    if (!this.hasRace || this.pwDone || (this.frameNo < 45 && (this.race?.t ?? 0) > 0)) return;
     if (this.view === 'chase') {
       const q = (this.pwQ ??= this.sidePieces()), f = q.shift();
       if (f) f(); else this.pwDone = true;
@@ -335,7 +336,18 @@ export class Scene {
   /** sideLayers in pieces, a tree at a time @returns {(() => void)[]} */
   sidePieces() {
     if (this.sideDone) return [];
-    const hPx = Math.round(this.basePpm * 13 * this.dpr), P = [() => this.farLayers(), () => { this.sprites = {}; }];
+    const hPx = Math.round(this.basePpm * 13 * this.dpr);
+    /** @type {HTMLCanvasElement | null} */ let clouds = null, far = null;
+    // farLayers in three pieces: the clouds, the far tree line, then their finish
+    const P = [() => { if (!this.farDone) clouds = makeClouds(this, TILE_W, Math.round(this.H * 0.4)); },
+      () => { if (!this.farDone) far = makeFarTrees(this, TILE_W, Math.round(this.H * 0.12)); },
+      () => {
+        if (this.farDone || !clouds || !far) return;
+        this.cloudTile = clouds; this.farTreeTile = far; this.farDone = true;
+        if (this.gfx === 'real') lightClouds(this.cloudTile);
+        if (this.pixel) flattenFar(this);
+      },
+      () => { this.farLayers(); this.sprites = {}; }];
     for (const k of this.treeKinds) for (let i = 0; i < 6; i++) P.push(() => {
       if (!this.sideDone) (this.sprites[k] ??= []).push(this.makeTree(k, new RNG(this.seed + i * 17), hPx));
     });

@@ -331,13 +331,26 @@ export class PixelPeople {
     // right by the lens: baked at the biggest size that fits and scaled up, so still pixel art
     const k = (this.tooBig(kTrue / f) ? pband(this.art.height * 0.78) : pband(kTrue / f)) * f;
     const fr = frameOf(r.phase), odd = !!o.hurdle;
-    const make = () => this.sprite(boxFor(k, f, odd ? 1.5 : 0.95, 2.05), (x, X, Y) => drawRunnerBack(x, X, Y, k,
-      odd ? r.phase : phaseOf(fr), look, kit, { ...o, head: 1.1, px: 1 / k, headband: headband(r) }), this.ss(k));
+    /** @param {number} at the stride frame */
+    const makeAt = (at) => () => this.sprite(boxFor(k, f, odd ? 1.5 : 0.95, 2.05), (x, X, Y) => drawRunnerBack(x, X, Y,
+      k, odd ? r.phase : phaseOf(at), look, kit, { ...o, head: 1.1, px: 1 / k, headband: headband(r) }), this.ss(k));
     const flags = `${o.bonk ? 1 : 0}${o.gloves ? 1 : 0}${o.bib ? 1 : 0}`;
-    const key = `b${idOf(r)}|${k}|${fr}|${o.turn ?? 0}|${flags}|${o.baton ?? ''}`;
+    /** @param {number} at */
+    const keyAt = (at) => `b${idOf(r)}|${k}|${at}|${o.turn ?? 0}|${flags}|${o.baton ?? ''}`;
+    const make = makeAt(fr), key = keyAt(fr);
     const spr = odd ? (this.fresh(make) ?? make()) : this.held(r, { view: 'b', fr, k, key }, make);
     if (!spr) return false;
     this.put(ctx, spr, x, y, kTrue);
+    // before the gun (the start sheet up), the rest of the stride is made, so the start has
+    // nothing new to make all at once
+    if (!odd && this.sc.race?.t === 0 && this.bt < 6) {
+      for (let j = 1; j < 8; j++) {
+        const at = (fr + j) % 8, kk = keyAt(at);
+        if (this.cache.has(kk)) continue;
+        const sp = this.get(kk, makeAt(at), true); sp.k = k;
+        break;
+      }
+    }
     return true;
   }
 }
