@@ -151,9 +151,9 @@ function crownPlan(R, { kind, wk, cx, fork, limbs }, autumn) {
   const euc = kind === 'eucalyptus', poplar = kind === 'poplar';
   const crx = wk * (poplar ? 0.4 : 0.46), ccy = poplar ? 0.56 : 0.62;
   let cry = 0.34, rk = 0.36, nC = 14, nH = 4;
-  if (poplar) { cry = 0.42; rk = 0.45; nC = 18; nH = 2; } else if (euc) { cry = 0.3; rk = 0.3; nC = 10; nH = 7; }
+  if (poplar) { cry = 0.42; rk = 0.45; nC = 18; nH = 2; } else if (euc) { cry = 0.34; rk = 0.36; nC = 14; nH = 3; }
   const r0 = Math.min(crx, cry) * rk;
-  let clumps = limbs.map(([, , ex, ey]) => [ex + R.range(-1, 1) * crx * 0.12, ey + R.range(-0.4, 1) * cry * 0.12,
+  const clumps = limbs.map(([, , ex, ey]) => [ex + R.range(-1, 1) * crx * 0.12, ey + R.range(-0.4, 1) * cry * 0.12,
       r0 * R.range(0.75, 1.1)]);
   for (let i = 0; i < nC; i++) {
     const a = R.range(0, TAU), d = Math.sqrt(R.next()) * 0.82;
@@ -163,7 +163,6 @@ function crownPlan(R, { kind, wk, cx, fork, limbs }, autumn) {
     q[0] = clamp(q[0], 0.5 - wk / 2 + q[2] * 1.1, 0.5 + wk / 2 - q[2] * 1.1);
     q[1] = clamp(q[1], fork + q[2] * 0.6, 1 - q[2] * 1.05);
   }
-  if (euc) clumps = clumps.filter(() => !R.chance(0.25));
   const holes = Array.from({ length: nH },
       () => [cx + R.range(-0.6, 0.6) * crx, ccy + R.range(-0.6, 0.3) * cry, R.range(0.012, 0.03)]);
   return { crown: { crx, cry, ccy }, clumps, holes, cols: leafCols(R, euc, autumn), altK: R.range(0.15, 0.4),
@@ -171,7 +170,7 @@ function crownPlan(R, { kind, wk, cx, fork, limbs }, autumn) {
 }
 /** @param {RNG} R @param {boolean} euc @param {boolean} autumn @returns {string[]} */
 function leafCols(R, euc, autumn) {
-  if (euc) { const c = R.pick(['#7d8b6a', '#86947a', '#6f7d5e']); return [c, c]; }
+  if (euc) { const c = R.pick(['#4f6e3f', '#5c7c48', '#446337']); return [c, c]; }
   if (!autumn) return [R.pick(SUMMER), R.pick(SUMMER)];
   return [R.pick(AUTUMN), R.chance(0.4) ? R.pick(['#6d8a3a', '#7c8f3e', '#8a8f3a']) : R.pick(AUTUMN)];
 }

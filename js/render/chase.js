@@ -20,6 +20,7 @@ import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, arch,
 import { drawRunner } from './chaseRunner.js';
 import { courseClearGrid } from './sceneryShared.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
+import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems } from './mtsacProps.js';
 
 // ---------------------------------------------------------------- types
 /** @typedef {import('./chasePlan.js').Arr} Arr */
@@ -163,6 +164,7 @@ export class ChaseView {
   triesAt(p) {
     const th = this.sc.theme, woods = this.terrL[p] === 'woods';
     if (this.sc.course.track) return [[0.12, 40, 40]];
+    if (this.sc.course.id === 'mtsac') return mtsacTreeTries(p);
     if (woods) return [[0.82, 0.8, 5], [0.7, 7, 24]];
     if (this.hwL[p] < 6) return [[0.3, 3, 18]]; // a trail
     return [[['bare', 'poplar', 'palm'].includes(th.trees) ? 0.08 : 0.13, 8, 42]];
@@ -638,6 +640,7 @@ export class ChaseView {
   /** One strip of the field beside a cross country course. @param {Frame} F @param {Sample} a @param {Sample} b */
   verge(F, a, b) {
     const th = this.sc.theme, tr = this.sc.track, d = depthOf(a, b), woods = a.terr === 'woods', vw = this.vergeW(a);
+    if (xcSpecialVerge(this, F, a, b, { d, vw })) return;
     const bridges = featuresOf(tr, 'bridge'), dA = dropAt(bridges, a.s), dB = dropAt(bridges, b.s);
     const roof = inF(featuresOf(tr, 'roof'), a.s, -6);
     const near = (/** @type {number} */ s) => bridges.some((x) => Math.abs(s - x.at) < 12);
@@ -690,11 +693,13 @@ export class ChaseView {
     col = shade(this.scn?.courseColor(a, col) ?? col, clamp(a.g * 1.6, -0.12, 0.12));
     this.poly(ctx, this.band(a, b, 0, 0.02), F.fog(col, d), true);
     this.scn?.course(ctx, a, b, { d, col, fog: F.fog });
+    xcSpecialSurface(this, F, a, b, d);
     this.lying(F, a, b);
     for (const s0 of [0, D]) if (a.s <= s0 && b.s > s0) this.whiteLine(F, s0, this.hw(s0 - 0.5), '#f4f1e8');
+    const fenced = a.terr === 'track' || (this.sc.course.id === 'mtsac' && mtsacFenced(a.s));
     if (inF(featuresOf(tr, 'bridge'), a.s)) railings(this, F, a, b);
     // far off, the rope along the edges is a hairline; nearer it is drawn with the runners
-    else if (a.s > F.cs + ROPE_NEAR) {
+    else if (!fenced && a.s > F.cs + ROPE_NEAR) {
       ctx.strokeStyle = F.fog(ROPE, d);
       for (const side of [-1, 1]) this.line(ctx, this.pt(a, side * a.hw, 0.8), this.pt(b, side * b.hw, 0.8));
     }
@@ -729,12 +734,14 @@ export class ChaseView {
    */
   courseItems(items, cs, sMax) {
     const tr = this.sc.track, D = tr.D, bridges = featuresOf(tr, 'bridge'), ropeTo = this.scn?.barrierFrom() ?? D;
+    const mtsac = this.sc.course.id === 'mtsac';
     for (let mm = Math.ceil(cs + 2); mm < sMax && mm <= D + 40; mm++) {
       this.fanAt(items, mm, bridges);
+      const fenced = tr.terr[tr.idx(clamp(mm, 0, D))] === 'track' || (mtsac && mtsacFenced(mm));
       // the rope in 2 m lengths, sorted with the runners so it passes behind and in front of them properly
-      const rope = mm % 2 === 0 && mm < Math.min(D, ropeTo) - 2 && mm < cs + ROPE_NEAR && !inF(bridges, mm, 1) &&
+      const rope = !fenced && mm % 2 === 0 && mm < Math.min(D, ropeTo) - 2 && mm < cs + ROPE_NEAR && !inF(bridges, mm, 1) &&
           !inF(bridges, mm + 2, 1);
-      this.edgeItems(items, mm, { stake: mm % 6 === 0 && mm < ropeTo && !inF(bridges, mm, 1), rope });
+      this.edgeItems(items, mm, { stake: !fenced && mm % 6 === 0 && mm < ropeTo && !inF(bridges, mm, 1), rope });
     }
     this.featureItems(items, cs, sMax);
   }
@@ -767,6 +774,7 @@ export class ChaseView {
         { s: Math.max(cs + 1, f.at + 9.5), clipS: f.at - 6, k: 'mill', f });
     for (const f of featuresOf(tr, 'hay')) if (f.at + 0.3 > cs + 0.8 && f.at < sMax) items.push(
         { s: f.at + 0.3, clipS: f.at - 0.3, k: 'hay', f });
+    mtsacItems(this, items, cs, sMax);
     this.scn?.items(items, cs, sMax); // tents, buses, deeper crowds, barriers
   }
 
