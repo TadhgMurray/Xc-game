@@ -190,17 +190,11 @@ function setup(app) {
     click: (b) => {
       if (b.dataset.nav === 'home') return app.home();
       sync();
-      const k = /** @type {'tier' | 'sex' | 'region' | undefined} */ (b.closest('[data-k]')?.getAttribute('data-k') ?? undefined);
-      const v = b.dataset.v;
-      if (k && v) {
-        if (k === 'tier' && (v === 'hs' || v === 'college')) st.tier = v;
-        if (k === 'sex' && (v === 'M' || v === 'F')) st.sex = v;
-        if (k === 'region') st.region = v;
-        if (k === 'region') st.school = 0;
-        return render();
-      }
-      const build = b.dataset.build;
-      if (build) { if (D.isBuild(build)) st.build = build; return render(); }
+      const k = b.closest('[data-k]')?.getAttribute('data-k'), v = b.dataset.v;
+      if (k === 'tier' && (v === 'hs' || v === 'college')) { st.tier = v; return render(); }
+      if (k === 'sex' && (v === 'M' || v === 'F')) { st.sex = v; return render(); }
+      if (k === 'region' && v) { st.region = v; st.school = 0; return render(); }
+      if (b.dataset.build) { if (D.isBuild(b.dataset.build)) st.build = b.dataset.build; return render(); }
       if (b.id === 'm-go') {
         const team = st.tier === 'hs' ? HS[st.region][st.school] : COLS[st.college];
         hub(app, D.newDynasty({ tier: st.tier, sex: st.sex, region: st.region, team, build: st.build, coach: st.coach }));
@@ -482,12 +476,11 @@ function nextLine(d) {
 
 /** @param {Ath} a */
 const buyBar = (a) => {
-  /** @type {number | undefined} */
   const buy = a.buy;
   let lvl = '';
-  if (buy !== undefined && buy < 0.4) lvl = 'lo';
-  else if (buy !== undefined && buy < 0.6) lvl = 'mid';
-  const pc = Math.round((buy ?? 0.6) * 100);
+  if (buy < 0.4) lvl = 'lo';
+  else if (buy < 0.6) lvl = 'mid';
+  const pc = Math.round(buy * 100);
   return `<span class="buy ${lvl}" title="Buy-in ${pc}%"><i style="width:${pc}%"></i></span>`;
 };
 /** @param {Dynasty} d */
@@ -526,15 +519,16 @@ const twRow = (d) => (/** @type {TwRow} */ r) => {
   if (!a) return '';
   const trend = r.trend ? ` <small style="color:${r.trend > 0 ? 'var(--turf)' : 'var(--flag)'}">\
 ${r.trend > 0 ? '▲' : '▼'}${Math.abs(r.trend)}</small>` : '';
-  return `<tr class="${r.tone ?? ''}"><td><button class="linkish" data-ath="${a.id}">${esc(shortName(a))}</button></td>\
+  return `<tr class="${r.tone}"><td><button class="linkish" data-ath="${a.id}">${esc(shortName(a))}</button></td>\
 <td class="r num">${fmtTime(r.avg, r.avg < 100 ? 1 : 0)}</td><td class="r">${vsTarget(r.target ? r.avg - r.target : null)}</td>\
-<td>${esc(r.fs ?? '')}</td><td class="r num">${r.shape ? fmtTime(r.shape, 0) : ''}${trend}</td></tr>`;
+<td>${esc(r.fs)}</td><td class="r num">${r.shape ? fmtTime(r.shape, 0) : ''}${trend}</td></tr>`;
 };
 /** @param {Dynasty} d */
 function teamWorkoutPanel(d) {
   const tw = d.tw;
-  const groups = Object.entries(tw?.groups ?? {}).flatMap(([g, G]) => (G ? [/** @type {const} */ ([g, G])] : []));
-  if (!tw || !groups.length) return '';
+  if (!tw) return '';
+  const groups = Object.entries(tw.groups).flatMap(([g, G]) => (G ? [/** @type {const} */ ([g, G])] : []));
+  if (!groups.length) return '';
   const grp = (/** @type {readonly [string, TwGroup]} */ [g, G]) => `<span class="label" style="margin-top:8px">${g === 'v' ? 'Varsity' : 'JV'}, \
 ${esc(SESSIONS[G.key].label)}: ${esc(G.line)}</span>
     <div class="tbl-wrap"><table class="tw"><thead><tr><th>Runner</th><th class="r">\
@@ -559,7 +553,7 @@ function rosterRow(d, a) {
     <td><button class="linkish" data-ath="${a.id}">${esc(fullName(a))}</button>\
 ${d.project === a.id ? ' <span class="tag green" title="Your development project">Project</span>' : ''}\
 ${a.walk ? ' <span class="tag" title="Walk-on">W/O</span>' : ''}</td><td>${esc(TM.yrText(d, a, D.yrLabel))}</td>\
-<td class="r"><b>${ovr(a.a)}</b></td><td class="stars">${stars(D.potStars(a.scout ?? a.pot, d.tier))}</td>
+<td class="r"><b>${ovr(a.a)}</b></td><td class="stars">${stars(D.potStars(a.scout, d.tier))}</td>
     ${ATTR.map((x) => `<td class="r">${Math.round(a.a[x.k])}</td>`).join('')}
     <td class="pers">${esc(PERS[a.pers]?.label ?? '')}</td><td>${buyBar(a)}</td><td class="r num">${CO.shapeText(a)}</td>
     <td>${pick('tac', 'Racing style', TACT, a.tactic)}</td>

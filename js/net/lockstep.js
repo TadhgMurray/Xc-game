@@ -37,7 +37,7 @@ export function packCtrl(c) {
 export function applyLockChanges(race, rid, chs) {
   for (const ch of chs) {
     const r = race.runners[ch.idx];
-    if (!r?.ctrl) continue;
+    if (!r.ctrl) continue;
     applyInput(/** @type {any} */ (race), /** @type {any} */ (r), {
       rid, effort: ch.effort >= 0 ? ch.effort / 1000 : null,
       surge: !!(ch.sw & 1), follow: !!(ch.sw & 2), auto: !!(ch.sw & 4),

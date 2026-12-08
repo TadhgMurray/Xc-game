@@ -92,9 +92,6 @@ export function runnerView(d, a) {
 
 /** Old saves may lack these (the same defaults as training.js). @type {[string, number][]} */
 const TRAIN_DEFAULTS = [['fitness', 0.5], ['fatigue', 0.2], ['injury', 0], ['morale', 0.6]];
-/** @param {unknown} evs @param {number[]} ok */
-const pickEvents = (evs, ok) =>
-  [...new Set((Array.isArray(evs) ? evs : []).map(Number))].filter((e) => ok.includes(e)).slice(0, 2);
 /**
  * A runner's track state: events (outdoors and in), PRs, this part's qualifying marks and results.
  * Saves from before track seasons get it on load.
@@ -106,9 +103,9 @@ export function ensureRunner(d, a) {
   a.trk = t;
   if (!isObj(/** @type {unknown} */ (t.prs))) t.prs = {};
   const v = teamView(d);
-  t.events = pickEvents(t.events, T.CAREER_EVENTS[d.tier]);
+  t.events = T.pickEvents(t.events, T.CAREER_EVENTS[d.tier]);
   if (!t.events.length) t.events = [T.rivalEvent(v, a, false)];
-  t.ievents = pickEvents(t.ievents, I.indoorEvents(v));
+  t.ievents = T.pickEvents(t.ievents, I.indoorEvents(v));
   if (!t.ievents.length) t.ievents = [T.rivalEvent(v, a, true)];
   if (t.season !== 'indoor') t.season = 'outdoor';
   if (!isObj(raw.tq)) a.tq = {};
@@ -126,7 +123,7 @@ export const eventChoices = (d) => (d.part === 'indoor' ? I.indoorEvents(teamVie
  * @param {Dynasty} d @param {Member} a @param {unknown[] | null} evs
  */
 export function setEvents(d, a, evs) {
-  const ok = pickEvents(evs, eventChoices(d));
+  const ok = T.pickEvents(evs, eventChoices(d));
   if (!ok.length) return eventsOf(d, a);
   if (d.part === 'indoor') a.trk.ievents = ok; else a.trk.events = ok;
   return ok;

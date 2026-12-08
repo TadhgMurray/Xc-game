@@ -115,6 +115,15 @@ export function hurdleAmount(jp) {
   if (!jp.water) return Math.sin(clamp(jp.u, 0, 1) * Math.PI);
   return jp.on ? 0.4 : Math.sin(clamp((jp.u - 0.4) / 0.4, 0, 1) * Math.PI);
 }
+/** Hop height over a hay bale at position s. @param {{ at: number }[]} hays @param {number} s */
+export function hayHop(hays, s) {
+  let hop = 0;
+  for (const hb of hays) {
+    const d = s - (hb.at - 1.2);
+    if (d > 0 && d < 2.4) hop = Math.sin((d / 2.4) * Math.PI) * 0.5;
+  }
+  return hop;
+}
 export { jumpPose };
 
 // --- side view ------------------------------------------------------------------------

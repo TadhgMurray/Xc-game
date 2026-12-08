@@ -40,7 +40,7 @@ test('an online guest\'s first press of the dial is not undone by the next snaps
   const api = { root: { classList: { add() {}, remove() {} } }, setSpeed() {}, state: {}, overlay: () => ({ style: {} }), closeOverlay() {}, app: { toast() {} } };
   H.attach(api);
   let q = 0;
-  const snap = () => fns.snap(JSON.parse(JSON.stringify(P.encodeSnap(host, { rid: 1, q: ++q, cd: 0, sp: 2, fin: [], ev: [] }))));
+  const snap = () => fns.snap(P.encodeSnapBin(host, { rid: 1, q: ++q, cd: 0, sp: 2, fin: [], ev: [] }));
   snap();
   const me = guest.humans.find((r) => r.pid === 'pb'), hostDial = host.humans.find((r) => r.pid === 'pb').ctrl.effort;
   assert.ok(Math.abs(me.ctrl.effort - hostDial) < 0.002, 'the guest sees the host\'s dial for them');

@@ -213,18 +213,19 @@ export class HostSession extends Session {
   }
   /** @param {Msg & { from: string }} d */
   onHello(d) {
-    // a guest of another host in this room (two lobbies on one code): not ours
     if (typeof d.to === 'string' && d.to !== this.pid) {
       if (this.lobby.ph !== 'race' && this.players.delete(d.from)) this.changed();
       return;
     }
     const p = this.helloFrom(d);
     if (!p) return;
+    this.upsertPlayer(d, p);
+  }
+  /** @param {Msg & { from: string }} d @param {Player} p */
+  upsertPlayer(d, p) {
     const had = this.players.get(p.pid), now = this.now(), racing = this.lobby.ph === 'race';
     if (had) this.measure(had, d, now);
-    // a newcomer while a race is on waits for the next one; a full room turns them away
     else if (this.players.size >= MAX_ONLINE || racing) { if (racing) this._needFull = true; return; }
-    // names and kits are fixed once the race is on
     if (had && racing) { had.seen = now; this.back(p.pid); return; }
     const entry = had ? Object.assign(had, p, { seen: now }) : { ...p, seen: now };
     this.players.set(p.pid, entry);
@@ -234,14 +235,10 @@ export class HostSession extends Session {
   /** who a hello is from, unless the host has taken them out @param {Msg & { from: string }} d */
   helloFrom(d) {
     const p = this.out.has(d.from) ? null : cleanPlayer({ ...d, pid: d.from, host: false }, this.kits);
-    // the same person back under a new id (they joined again): they stay out, and are told
     if (p?.prof && this.outProf.has(p.prof) && !this.players.has(p.pid)) { this.out.add(p.pid); this.broadcast(); return null; }
     return p;
   }
-  /** another game says it has this lobby (it took over while this one was away, this one took
-   * over from it, or both took over from the same host): the one with more players still here
-   * keeps it; on a tie the first host, or between two who took over, the lower pid
-   * @param {Msg & { from: string }} d */
+  /** @param {Msg & { from: string }} d */
   onRivalLobby(d) {
     if (this.lobby.ph === 'race' || this.closed) return;
     const theyFollowMe = d.prev === this.pid, iFollowThem = this.prev === d.from, twins = !!this.prev && d.prev === this.prev;
@@ -250,12 +247,9 @@ export class HostSession extends Session {
     if (mine > theirs || (mine === theirs && (theyFollowMe || (twins && this.pid < d.from)))) return;
     this.yieldTo(d.from);
   }
-  // after a sleep, a grace period before anyone is given up on (they still count as unheard
-  // for the dots, and for which of two hosts keeps a disputed lobby)
   /** @param {number} now */
   slept(now) { for (const p of this.players.values()) if (p.pid !== this.pid) p.grace = now; }
-  /** round trip to a guest: our clock when we sent the lobby they echo, less how long they held it
-   * @param {Heard} p @param {Msg} d @param {number} now */
+  /** @param {Heard} p @param {Msg} d @param {number} now */
   measure(p, d, now) {
     if (typeof d.e !== 'number' || typeof d.ed !== 'number' || !isFinite(d.e) || !isFinite(d.ed)) return;
     const rtt = now - d.e - Math.max(0, Math.min(5000, d.ed));
@@ -267,7 +261,6 @@ export class HostSession extends Session {
     if (!say || typeof say !== 'object' || this.lobby.ph === 'race') return;
     const { i, t: text } = /** @type {Msg} */ (say);
     if (typeof i !== 'number' || !Number.isInteger(i)) return;
-    // seen it, or too soon (a repeat comes later)
     if (i <= (p.sayI ?? 0) || now - (p.sayAt ?? -1e12) < CHAT_GAP_MS) return;
     p.sayI = i;
     const t = cleanChat(text); if (!t) return;
@@ -280,7 +273,7 @@ export class HostSession extends Session {
     if (this.chat.length > CHAT_KEEP) this.chat.shift();
     this.emit('chat', this.chat); this.broadcast();
   }
-  /** the host's own line @param {string} text */
+  /** @param {string} text */
   say(text) {
     const t = cleanChat(text), now = this.now();
     if (!t || this.lobby.ph === 'race' || now - (this.sayAt ?? -1e12) < CHAT_GAP_MS) return false;
@@ -295,23 +288,22 @@ export class HostSession extends Session {
     const now = this.now();
     return [...this.players.values()].filter((p) => p.pid === this.pid || now - p.seen < GONE_MS).length;
   }
-  /** each player as everyone sees them, with how their connection looks from here: a round
-   * trip in ms, or -1 if they have gone quiet @returns {Player[]} */
+  /** @returns {Player[]} */
   list() {
     const now = this.now();
     return [...this.players.values()].map(({ seen, grace: _g, rtt, sayI: _i, sayAt: _a, ping: _p, ...p }) =>
       (p.pid === this.pid ? p : { ...p, ping: now - seen > QUIET_MS ? -1 : Math.round(rtt ?? 0) }));
   }
+  /** @param {boolean} full */
+  skipRaceBroadcast(full) {
+    if (full || this._needFull || this.lobby.ph !== 'race' || this.movedTo) return false;
+    if (++this.raceBeat % 15 === 0) return false;
+    if (this.now() - this.snapAt > 1500) this.send(T.lobby, { n: ++this.n, t: this.now(), k: 1 });
+    return true;
+  }
   broadcast(full = true) {
+    if (this.skipRaceBroadcast(full)) return;
     const L = this.lobby;
-    if (!full && !this._needFull && L.ph === 'race' && !this.movedTo) {
-      // racing: the race frames already say the host is here, so the short "still here" goes
-      // only when they've stopped; the whole lobby every fifteen seconds, for anyone who missed a change
-      if (++this.raceBeat % 15 !== 0) {
-        if (this.now() - this.snapAt > 1500) this.send(T.lobby, { n: ++this.n, t: this.now(), k: 1 });
-        return;
-      }
-    }
     this._needFull = false;
     this.send(T.lobby, {
       code: this.code, n: ++this.n, t: this.now(), ph: L.ph, setup: L.setup, rid: L.rid, ck: L.ck ?? 0, pl: this.list(),
@@ -411,117 +403,153 @@ export class HostSession extends Session {
 /** @param {Player} p */
 const key = (p) => `${p.name}|${p.kit}|${p.level}|${p.str}|${p.ready}|${p.prof ?? ''}`;
 
+/**
+ * @typedef {
+ *   | { kind: 'seeking', since: number, saidNoHost: boolean }
+ *   | { kind: 'joined', hostPid: string, hostSeen: number, joinedAt: number, lastN: number, saidFull: boolean, saidKicked: boolean }
+ *   | { kind: 'handoff', from: string, why: string, at: number, ph: import('./protocol.js').Phase, order: string[] }
+ *   | { kind: 'gone', why: string }
+ * } GuestState
+ */
+
 export class GuestSession extends Session {
-  /** opts.handoff: if the host goes while not racing, the next player takes the lobby over
-   * (the lobby screen asks for this; a league's live race doesn't). opts.hostPid: the host to
-   * follow, when this game has just given the lobby to it.
-   * @param {Chan} chan @param {SessionOpts & { handoff?: boolean, hostPid?: string }} opts */
+  /** @param {Chan} chan @param {SessionOpts & { handoff?: boolean, hostPid?: string }} opts */
   constructor(chan, opts) {
     super(chan, opts);
+    const now = this.now();
     this.handoffOn = !!opts.handoff;
-    this.hostPid = /** @type {string | null} */ (okPid(opts.hostPid) ? opts.hostPid : null);
-    this.hostSeen = this.now(); this.joinedAt = this.now();
+    /** @type {GuestState} */
+    this.state = okPid(opts.hostPid)
+      ? { kind: 'joined', hostPid: opts.hostPid, hostSeen: now, joinedAt: now, lastN: -1, saidFull: false, saidKicked: false }
+      : { kind: 'seeking', since: now, saidNoHost: false };
     this.lobby = /** @type {Lobby | null} */ (null);
-    this.saidGone = /** @type {string | false} */ (false);
-    this.saidNoHost = false; this.saidFull = false; this.saidKicked = false;
     this.lastT = /** @type {number | null} */ (null);
     this.offSince = /** @type {number | null} */ (null);
-    this.lastN = -1; this.lastAt = 0; this.sayN = 0;
-    /** @type {{ i: number, t: string, k: number } | null} a chat line the host hasn't shown yet */
+    this.lastAt = 0; this.sayN = 0;
+    /** @type {{ i: number, t: string, k: number } | null} */
     this.pending = null;
-    this.handing = /** @type {{ from: string, why: string, at: number, ph: string, order: string[] } | null} */ (null);
     this.hear(T.lobby, (d) => this.onLobby(d));
-    this.hear(T.snap, (d) => { if (d.from !== this.hostPid) return; this.hostSeen = this.now(); this.emit('snap', d); });
-    this.hear(T.bye, (d) => { if (d.from === this.hostPid) this.hostLost('left'); });
+    this.hear(T.snap, (d) => {
+      if (this.state.kind !== 'joined' || d.from !== this.state.hostPid) return;
+      this.state.hostSeen = this.now(); this.emit('snap', d);
+    });
+    this.hear(T.bye, (d) => { if (this.state.kind === 'joined' && d.from === this.state.hostPid) this.hostLost('left'); });
     this.every(HELLO_MS, () => this.beat());
     this.presence();
     this.hello();
   }
+  get hostPid() { return this.state.kind === 'joined' ? this.state.hostPid : null; }
+  get hostSeen() { return this.state.kind === 'joined' ? this.state.hostSeen : 0; }
+  get handing() { return this.state.kind === 'handoff' ? this.state : null; }
+  get saidGone() { return this.state.kind === 'gone' ? this.state.why : false; }
+  get saidKicked() { return this.state.kind === 'joined' && this.state.saidKicked; }
+
   beat() {
     this.hello();
-    const now = this.now();
-    // our own connection is down: nobody can be heard, so nobody is given up on, until it
-    // has been down too long
-    if (!this.online()) {
-      this.offSince ??= now; this.hostSeen = now; if (this.handing) this.handing.at = now;
-      if (now - this.offSince > OFFLINE_MS) { this.handing = null; this.hostGone('offline'); }
-      return;
-    }
+    const now = this.now(), st = this.state;
+    if (!this.online()) { this.beatOffline(now, st); return; }
     this.offSince = null;
-    if (this.handing) { this.handTick(now); return; }
-    if (!this.hostPid) {
-      if (now - this.joinedAt > NO_HOST_MS && !this.saidNoHost) { this.saidNoHost = true; this.emit('noHost'); }
-      return;
+    switch (st.kind) {
+      case 'gone': break;
+      case 'handoff': this.handTick(now); break;
+      case 'seeking':
+        if (now - st.since > NO_HOST_MS && !st.saidNoHost) { st.saidNoHost = true; this.emit('noHost'); }
+        break;
+      case 'joined':
+        if (now - st.hostSeen > HOST_GONE_MS) this.hostLost('quiet');
+        else if (this.full() && now - st.joinedAt > 4000 && !st.saidFull) { st.saidFull = true; this.emit('full'); }
+        break;
     }
-    if (now - this.hostSeen > HOST_GONE_MS) this.hostLost('quiet');
-    else if (this.full() && now - this.joinedAt > 4000 && !this.saidFull) { this.saidFull = true; this.emit('full'); }
   }
-  /** the lobby is full, and we aren't in it */
+  /** @param {number} now @param {GuestState} st */
+  beatOffline(now, st) {
+    this.offSince ??= now;
+    if (st.kind === 'joined') st.hostSeen = now;
+    else if (st.kind === 'handoff') st.at = now;
+    if (now - this.offSince > OFFLINE_MS) this.hostGone('offline');
+  }
   full() {
     const L = this.lobby;
     return L?.ph === 'lobby' && !L.pl.some((p) => p.pid === this.pid) && L.pl.length >= MAX_ONLINE;
   }
+  /** @param {Extract<GuestState, { kind: 'joined' }>} st @param {Msg & { from: string }} d @param {number | null} n */
+  handleJoinedMeta(st, d, n) {
+    if (okPid(d.moved) && d.moved !== this.pid) {
+      st.hostPid = d.moved; st.lastN = -1; st.hostSeen = this.now(); this.hello(); return true;
+    }
+    if (n != null && n <= st.lastN) { st.hostSeen = this.now(); return true; }
+    if (d.k !== 1 || !this.lobby) return false;
+    const now = this.now(); st.hostSeen = now;
+    if (n != null) st.lastN = n;
+    if (typeof d.t === 'number' && isFinite(d.t)) { this.lastT = d.t; this.lastAt = now; }
+    return true;
+  }
   /** @param {Msg & { from: string }} d */
   onLobby(d) {
-    if (d.from === this.handing?.from) return; // the old host's last words
-    if (this.hostPid && d.from !== this.hostPid) return; // one host per room: the first one heard
-    if (d.from === this.hostPid && okPid(d.moved) && d.moved !== this.pid) { // our host gave the lobby to another game
-      this.hostPid = d.moved; this.lastN = -1; this.hostSeen = this.now(); this.hello(); return;
-    }
-    // a lobby older than the last one heard (they can arrive out of order) changes nothing
+    const st = this.state;
+    if (st.kind === 'gone' || (st.kind === 'handoff' && d.from === st.from)) return;
+    if (st.kind === 'joined' && d.from !== st.hostPid) return;
     const n = typeof d.n === 'number' && Number.isInteger(d.n) ? d.n : null;
-    if (d.from === this.hostPid && n != null && n <= this.lastN) { this.hostSeen = this.now(); return; }
-    if (d.from === this.hostPid && d.k === 1 && this.lobby) {
-      const now = this.now();
-      this.hostSeen = now;
-      if (n != null) this.lastN = n;
-      if (typeof d.t === 'number' && isFinite(d.t)) { this.lastT = d.t; this.lastAt = now; }
-      return;
-    }
+    if (st.kind === 'joined' && this.handleJoinedMeta(st, d, n)) return;
     const L = cleanLobby(d, this.kits, this.ok);
     if (L) this.takeLobby(d, L, n ?? -1);
   }
   /** @param {Msg & { from: string }} d @param {Lobby} L @param {number} n */
   takeLobby(d, L, n) {
-    const now = this.now(), fresh = this.hostPid !== d.from;
-    this.hostPid = d.from; this.hostSeen = now; this.lastN = n;
+    const now = this.now(), prev = this.state;
+    const fresh = prev.kind !== 'joined' || prev.hostPid !== d.from;
+    let joinedAt = now;
+    if (prev.kind === 'joined') joinedAt = prev.joinedAt;
+    else if (prev.kind === 'seeking') joinedAt = prev.since;
+    const next = /** @type {Extract<GuestState, { kind: 'joined' }>} */ ({
+      kind: 'joined', hostPid: d.from, hostSeen: now, joinedAt, lastN: n,
+      saidFull: prev.kind === 'joined' && prev.saidFull, saidKicked: prev.kind === 'joined' && prev.saidKicked,
+    });
+    this.state = next;
     if (typeof d.t === 'number' && isFinite(d.t)) { this.lastT = d.t; this.lastAt = now; }
-    if (this.handing) { this.handing = null; this.emit('newHost', d.from); }
-    if (L.out.includes(this.pid)) { if (!this.saidKicked) { this.saidKicked = true; this.emit('kicked'); } return; }
-    const P = this.pending;
-    if (P && L.chat.some((c) => c.p === this.pid && c.si === P.i)) this.pending = null;
+    if (prev.kind === 'handoff') this.emit('newHost', d.from);
+    if (L.out.includes(this.pid)) { if (!next.saidKicked) { next.saidKicked = true; this.emit('kicked'); } return; }
+    if (this.pending && L.chat.some((c) => c.p === this.pid && c.si === this.pending?.i)) this.pending = null;
     this.lobby = L;
-    // the host has our latest name and kit; keep our own ready switch
     this.emit('lobby', L);
     if (fresh) this.hello();
   }
   /** @param {number} now */
   slept(now) {
-    this.hostSeen = Math.max(this.hostSeen, now); this.joinedAt = Math.max(this.joinedAt, now - NO_HOST_MS / 2);
-    if (this.handing) this.handing.at = now;
+    const st = this.state;
+    switch (st.kind) {
+      case 'seeking': st.since = Math.max(st.since, now - NO_HOST_MS / 2); break;
+      case 'joined': st.hostSeen = Math.max(st.hostSeen, now); st.joinedAt = Math.max(st.joinedAt, now - NO_HOST_MS / 2); break;
+      case 'handoff': st.at = now; break;
+      case 'gone': break;
+    }
+  }
+  /** @param {number} now */
+  echoFields(now) {
+    return this.lastT != null ? { e: this.lastT, ed: now - this.lastAt } : {};
   }
   hello() {
     const now = this.now(), P = this.pending, say = P && P.k++ < 6 ? { i: P.i, t: P.t } : null;
     if (P && !say) this.pending = null;
-    if (this.lobby?.ph === 'race' && this.hostPid && !say) {
-      // racing: every other second is enough (the host waits five before giving up on anyone)
+    const to = this.hostPid, echo = this.echoFields(now);
+    if (this.lobby?.ph === 'race' && to && !say) {
       if (++this.raceBeat % 2) return;
-      const h = { to: this.hostPid, ...(this.lastT != null ? { e: this.lastT, ed: now - this.lastAt } : {}) };
-      this.send(T.hello, this.chan.kind === 'ws' ? { _bin: packHello(h), to: this.hostPid } : h);
+      const h = { to, ...echo };
+      this.send(T.hello, this.chan.kind === 'ws' ? { _bin: packHello(h), to } : h);
       return;
     }
     const me = this.me;
     this.send(T.hello, {
-      name: me.name, kit: me.kit, level: me.level, str: me.str, ready: me.ready, ...(me.prof ? { prof: me.prof } : {}),
-      ...(this.hostPid ? { to: this.hostPid } : {}), ...(this.lastT != null ? { e: this.lastT, ed: now - this.lastAt } : {}),
-      ...(say ? { say } : {}),
+      name: me.name, kit: me.kit, level: me.level, str: me.str, ready: me.ready,
+      ...(me.prof ? { prof: me.prof } : {}), ...(to ? { to } : {}), ...echo, ...(say ? { say } : {}),
     });
   }
   /** @param {Partial<Player>} me */
   setMe(me) {
-    this.me = /** @type {Player} */ (cleanPlayer({ ...this.me, ...me, pid: this.pid }, this.kits)); this.presence(); this.hello();
+    this.me = /** @type {Player} */ (cleanPlayer({ ...this.me, ...me, pid: this.pid }, this.kits));
+    this.presence(); this.hello();
   }
-  /** a chat line: sent with every hello until the host has it (or six times) @param {string} text */
+  /** @param {string} text */
   say(text) {
     const t = cleanChat(text), now = this.now();
     if (!t || this.lobby?.ph === 'race' || now - (this.sayAt ?? -1e12) < CHAT_GAP_MS) return false;
@@ -530,33 +558,33 @@ export class GuestSession extends Session {
     return true;
   }
   /** @param {string} why */
-  hostGone(why) { if (this.saidGone) return; this.saidGone = why; this.emit('hostGone', why); }
-  /** the host has gone. Without handoff, that's the end of it. With it, the players in the
-   * lobby list take turns to take it over: the first at once, the next a little later if
-   * nobody has, and so on, until someone does or it's clear nobody will. @param {string} why */
+  hostGone(why) {
+    if (this.state.kind === 'gone') return;
+    this.state = { kind: 'gone', why };
+    this.emit('hostGone', why);
+  }
+  /** @param {string} why */
   hostLost(why) {
-    const L = this.lobby, from = this.hostPid;
-    if (this.saidGone || this.handing) return;
-    if (!this.handoffOn || !L || !from) { this.hostGone(why); return; }
+    if (this.state.kind !== 'joined') return;
+    const L = this.lobby, from = this.state.hostPid;
+    if (!this.handoffOn || !L) { this.hostGone(why); return; }
     const name = L.pl.find((p) => p.pid === from)?.name ?? 'The host';
     const order = L.pl.filter((p) => p.pid !== from && !p.host).map((p) => p.pid);
-    this.handing = { from, why, at: this.now(), ph: L.ph, order };
-    this.hostPid = null;
+    this.state = { kind: 'handoff', from, why, at: this.now(), ph: L.ph, order };
     this.emit('handoff', { why, name, ph: L.ph });
     this.handTick(this.now());
   }
   /** @param {number} now */
   handTick(now) {
-    const h = this.handing; if (!h || this.closed) return;
-    const k = h.order.indexOf(this.pid), wait = k * HANDOFF_STEP_MS;
+    if (this.state.kind !== 'handoff' || this.closed) return;
+    const h = this.state, k = h.order.indexOf(this.pid), wait = k * HANDOFF_STEP_MS;
     if (k >= 0 && wait < HANDOFF_GIVEUP_MS && now - h.at >= wait) { this.promote(h.from); return; }
-    if (now - h.at >= HANDOFF_GIVEUP_MS) { this.handing = null; this.hostGone(h.why); }
+    if (now - h.at >= HANDOFF_GIVEUP_MS) this.hostGone(h.why);
   }
-  /** this game takes the lobby over from `from`: the same room, settings, players and chat
-   * @param {string} from */
+  /** @param {string} from */
   promote(from) {
     const L = /** @type {Lobby} */ (this.lobby);
-    this.handing = null;
+    this.state = { kind: 'gone', why: 'promoted' };
     this.retire();
     const racing = L.ph === 'race';
     const players = L.pl.filter((p) => p.pid !== from && p.pid !== this.pid)
@@ -572,9 +600,9 @@ export class GuestSession extends Session {
   }
   /** @param {object} inp */
   sendInput(inp) {
-    // over the relay as bytes; the artifact's room carries the message as it is
     const m = /** @type {ReturnType<typeof import('./protocol.js').encodeInput>} */ (inp);
-    this.send(T.input, this.chan.kind === 'ws' && Number.isInteger(m?.rid) ? { _bin: packInput(m), ...(this.hostPid ? { to: this.hostPid } : {}) } : inp);
+    const to = this.hostPid;
+    this.send(T.input, this.chan.kind === 'ws' && Number.isInteger(m.rid) ? { _bin: packInput(m), ...(to ? { to } : {}) } : inp);
   }
 }
 

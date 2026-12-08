@@ -94,9 +94,9 @@ test('snapshots and controls survive the trip and are checked on arrival', () =>
   for (let i = 0; i < 400; i++) race.step(0.25);
   race.humans[0].ctrl.follow = true;
   const ev = race.events.slice(-3).map((e, k) => [k + 1, Math.round(e.t * 1000), e.type, e.who || '', e.text]);
-  const m = JSON.parse(JSON.stringify(P.encodeSnap(race, { rid: 3, q: 7, sp: 2, fin: P.finOf(race), ev })));
-  const s = P.decodeSnap(m, race.runners.length);
-  assert.ok(s && s.rid === 3 && s.q === 7 && Math.abs(s.t - race.t) < 0.002);
+  const bin = P.encodeSnapBin(race, { rid: 3, q: 7, sp: 2, fin: P.finOf(race), ev });
+  const s = P.decodeWireFrame(bin, race.runners.length);
+  assert.ok(s && s.kind === 'snap' && s.rid === 3 && s.q === 7 && Math.abs(s.t - race.t) < 0.002);
   for (const r of race.runners) {
     const k = r.idx * P.PER;
     assert.ok(Math.abs(s.r[k] - r.s) < 0.006 && Math.abs(s.r[k + 1] - r.l) < 0.006 && Math.abs(s.r[k + 2] - r.v) < 0.006);
@@ -105,12 +105,10 @@ test('snapshots and controls survive the trip and are checked on arrival', () =>
   assert.equal(s.h.length, 2);
   assert.ok(s.h[0].follow && !s.h[1].follow);
   assert.equal(s.ev.length, ev.length);
-  // wrong shapes and wild numbers
-  assert.equal(P.decodeSnap({ ...m, r: m.r.slice(1) }, race.runners.length), null);
-  assert.equal(P.decodeSnap({ ...m, v: 99 }, race.runners.length), null);
-  assert.equal(P.decodeSnap('nope', race.runners.length), null);
-  const wild = P.decodeSnap({ ...m, r: m.r.map(() => 1e12), h: [999, 5, 5, 5, 5, 5], ev: [[1, 0, '<b>', 'x', 'a'.repeat(5000)]] }, race.runners.length);
-  assert.ok(wild.r[2] <= 20 && wild.h.length === 0 && wild.ev[0].text.length <= 240 && wild.ev[0].type === 'b');
+  // wrong shapes and truncated frames
+  assert.equal(P.decodeWireFrame(bin.subarray(0, 10), race.runners.length), null);
+  assert.equal(P.decodeWireFrame(new Uint8Array([0x00, 1, 2, 3, 4, 5, 6]), race.runners.length), null);
+  assert.equal(P.decodeWireFrame('nope', race.runners.length), null);
   // controls: only what a runner may change, clamped
   const inp = P.decodeInput(JSON.parse(JSON.stringify(P.encodeInput(3, { effortSet: true, effort: 1.23, surge: true, steer: -1, touched: true }))));
   assert.deepEqual(inp, { rid: 3, effort: 1.23, surge: true, follow: false, auto: false, touched: true, dip: false, steer: -1, resync: false });

@@ -4,7 +4,7 @@
 import { clamp } from '../util.js';
 import { angDiff } from '../sim/plan.js';
 import { drawRunnerBack, kitFor, fallAmount } from './runner.js';
-import { jumpPose, hurdleAmount } from './steeple.js';
+import { jumpPose, hurdleAmount, hayHop } from './steeple.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Scene} Scene */
@@ -26,7 +26,8 @@ let ghostC = null;
 export function drawRunner(v, F, r, s) {
   const sc = v.sc, q = v.spot(s), off = v.laneOf(r);
   q.s = s;
-  const jp = sc.race.steeple ? jumpPose(sc.race, r) : null, hop = hopOf(sc, r, jp), p = v.pt(q, off, hop);
+  const jp = sc.race.steeple ? jumpPose(sc.race, r) : null;
+  const hop = jp ? Math.max(-0.15, jp.h) : hayHop(sc.hays, r.s), p = v.pt(q, off, hop);
   // a barrier, or the water jump
   if (!p) return;
   stride(sc, r, F.dt);
@@ -36,17 +37,6 @@ export function drawRunner(v, F, r, s) {
       v.pt(q, off, sc.hays.some((hb) => Math.abs(r.s - hb.at) < 0.3) ? 0.5 : 0);
   if (base && p.k > 3) shadow(sc, F.ctx, r, { x: base.x, y: base.y, k: p.k, fade });
   figure(v, F.ctx, r, { s, q, off, hop, p, fade, hurdle: hurdleAmount(jp) });
-}
-/**
- * how high a runner is off the ground: over a barrier or the water jump, or a bale @param {Scene} sc @param {Runner} r
- * @param {{ h: number } | null} jp
- */
-function hopOf(sc, r, jp) {
-  if (jp) return Math.max(-0.15, jp.h);
-  return sc.hays.reduce((h, hb) => {
-    const d = r.s - (hb.at - 1.2);
-    return d > 0 && d < 2.4 ? Math.sin((d / 2.4) * Math.PI) * 0.5 : h;
-  }, 0);
 }
 /** move a runner's legs on @param {Scene} sc @param {Runner} r @param {number} dt */
 function stride(sc, r, dt) {

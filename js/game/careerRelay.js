@@ -13,8 +13,7 @@
 
 
 import { RNG, clamp, ordinal, fmtTime } from '../util.js';
-import { RELAYS, relayField, RelayRace, relayTeamCount, relayShort, relayName } from '../sim/relay.js';
-import { specialize as relaySpecialize, relaySlot } from '../sim/relay.js';
+import { RELAYS, relayField, RelayRace, relayTeamCount, relayShort, relayName, specialize as relaySpecialize, relaySlot } from '../sim/relay.js';
 import { eventFit } from '../sim/trackEvents.js';
 import { BASE_LEVEL } from './fields.js';
 import { fullName } from '../sim/athlete.js';

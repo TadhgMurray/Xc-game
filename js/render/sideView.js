@@ -4,7 +4,7 @@
 
 import { clamp, mix, shade, rgba } from '../util.js';
 import { computePose, drawRunnerFigure, drawSpectator, kitFor, fallAmount } from './runner.js';
-import { sideItems, runnerShift, jumpPose, jumpLegs, splashFx } from './steeple.js';
+import { sideItems, runnerShift, jumpPose, jumpLegs, splashFx, hayHop } from './steeple.js';
 import { placeLandmarks } from './landmarks.js';
 import { standAt, standKind, across, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
 import {
@@ -597,14 +597,7 @@ function motion(sc, r, dt) {
   const lean = walk ? 0.03 : 0.12 + clamp(g * 2.6, -0.12, 0.34) + (intensity > 1.2 ? 0.05 : 0) - (r.bonk ? 0.05 : 0);
   const jp = race.steeple ? jumpPose(race, r) : null; // over a barrier, or into the water
   if (jp) splashFx(sc, r, jp);
-  return { intensity, walk, lean, hop: jp ? jp.h : hayHop(sc, r.s), jp, bonk: r.bonk && !r.done };
-}
-/** @param {Scene} sc @param {number} s */
-function hayHop(sc, s) {
-  let hop = 0;
-  for (const hb of sc.hays) { const d = s - (hb.at - 1.2);
-    if (d > 0 && d < 2.4) hop = Math.sin((d / 2.4) * Math.PI) * 0.5; }
-  return hop;
+  return { intensity, walk, lean, hop: jp ? jp.h : hayHop(sc.hays, r.s), jp, bonk: r.bonk && !r.done };
 }
 
 /** @param {Scene} sc @param {Ctx} ctx @param {Drawn} r @param {number} dt */

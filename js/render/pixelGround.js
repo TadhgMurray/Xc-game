@@ -94,67 +94,58 @@ const CLOVER = [[-1, 0, 1], [0, 0, 0], [1, 0, 1], [-1, -1, 2], [0, -1, 3], [1, -
 
 /** @typedef {ReturnType<typeof makeKit>} Kit */
 /** Emit a stamp pattern directly into PxBatch without allocating intermediate arrays.
- * @param {PxBatch} B @param {number} X @param {number} Y @param {string[]} T @param {[number, number, number][]} pat */
-function emitStamp(B, X, Y, T, pat) {
+ * @param {PxBatch} B @param {At} p @param {string[]} T @param {[number, number, number][]} pat */
+function emitStamp(B, p, T, pat) {
+  const { X, Y } = p;
   for (let i = 0; i < pat.length; i++) {
     const e = pat[i];
     B.px(X + e[0], Y + e[1], T[e[2]]);
   }
 }
-/** @param {PxBatch} B @param {number} X @param {number} Y @param {string[]} T @param {number} u @param {boolean} big */
-function emitBlades(B, X, Y, T, u, big) {
-  if (big) { emitStamp(B, X, Y, T, BLADES[Math.floor(u * BLADES.length)]); return; }
-  if (u > 0.8) { B.px(X, Y, T[3]); B.px(X, Y - 1, T[4]); }
-  else B.px(X, Y, T[u < 0.6 ? 1 : 3]);
+/** @param {PxBatch} B @param {At} p @param {string[]} T */
+function emitBlades(B, p, T) {
+  if (p.big) { emitStamp(B, p, T, BLADES[Math.floor(p.u * BLADES.length)]); return; }
+  if (p.u > 0.8) { B.px(p.X, p.Y, T[3]); B.px(p.X, p.Y - 1, T[4]); return; }
+  B.px(p.X, p.Y, T[p.u < 0.6 ? 1 : 3]);
 }
+/** @type {Record<Kind, (B: PxBatch, K: Kit, p: At) => void>} */
+const DRAW = {
+  grass: (B, K, p) => emitBlades(B, p, K.grass),
+  rough: (B, K, p) => emitBlades(B, p, K.rough),
+  clover: (B, K, p) => { emitStamp(B, p, K.clover, CLOVER); if (p.v < 0.3) B.px(p.X, p.Y - 2, '#f2efe2'); },
+  dry: (B, K, p) => { B.px(p.X, p.Y, K.dry[2]); B.px(p.X + 1, p.Y - 1, K.dry[3]); if (p.big) B.px(p.X - 1, p.Y, K.dry[1]); },
+  bare: (B, K, p) => {
+    const n = 2 + Math.floor(p.u * (p.big ? 4 : 2));
+    B.px(p.X, p.Y, K.dirt[3], n);
+    if (p.big) B.px(p.X + 1, p.Y + 1, K.dirt[2], Math.max(1, n - 2));
+  },
+  earthD: (B, K, p) => B.px(p.X, p.Y, K.dirt[p.u < 0.6 ? 1 : 0], p.big && p.u < 0.5 ? 2 : 1),
+  earthL: (B, K, p) => {
+    B.px(p.X, p.Y, K.dirt[p.u < 0.7 ? 3 : 4], p.big && p.u < 0.5 ? 2 : 1);
+    if (p.big && p.v < 0.3) B.px(p.X + 1, p.Y - 1, K.dirt[4]);
+  },
+  pebble: (B, K, p) => {
+    const S = K.stone;
+    if (p.big && p.u < 0.5) { B.px(p.X, p.Y, S[1], 2); B.px(p.X, p.Y - 1, S[2]); B.px(p.X, p.Y + 1, S[0], 2); return; }
+    B.px(p.X, p.Y, S[p.u < 0.75 ? 1 : 2]);
+    if (p.big) B.px(p.X, p.Y + 1, S[0]);
+  },
+  root: (B, K, p) => {
+    const n = 3 + Math.floor(p.u * 4);
+    B.px(p.X, p.Y, K.root[0], n); B.px(p.X + 1, p.Y - 1, K.root[2], Math.max(1, n - 3));
+  },
+  mud: (B, K, p) => {
+    if (p.big) { B.px(p.X, p.Y, K.mud[0], 2); B.px(p.X, p.Y - 1, K.mud[2]); B.px(p.X + 1, p.Y - 1, K.mud[1]); return; }
+    B.px(p.X, p.Y, K.mud[p.u < 0.5 ? 0 : 2]);
+  },
+  water: (B, K, p) => {
+    const n = 1 + Math.floor(p.u * (p.big ? 3 : 2));
+    B.px(p.X, p.Y, K.water[1], n); B.px(p.X - 1, p.Y + 1, K.water[0], n + 1);
+  },
+  leaf: (B, _K, p) => B.px(p.X, p.Y, AUTUMN[Math.floor(p.u * AUTUMN.length)], p.big && p.v < 0.5 ? 2 : 1),
+};
 /** @param {PxBatch} B @param {Theme} th @param {Kind} kind @param {At} p */
-function mark(B, th, kind, p) {
-  const K = kitOf(th), X = p.X, Y = p.Y, u = p.u, v = p.v, big = p.big;
-  switch (kind) {
-    case 'grass': emitBlades(B, X, Y, K.grass, u, big); break;
-    case 'rough': emitBlades(B, X, Y, K.rough, u, big); break;
-    case 'clover':
-      emitStamp(B, X, Y, K.clover, CLOVER);
-      if (v < 0.3) B.px(X, Y - 2, '#f2efe2');
-      break;
-    case 'dry':
-      B.px(X, Y, K.dry[2]); B.px(X + 1, Y - 1, K.dry[3]);
-      if (big) B.px(X - 1, Y, K.dry[1]);
-      break;
-    case 'bare': {
-      const n = 2 + Math.floor(u * (big ? 4 : 2));
-      B.px(X, Y, K.dirt[3], n);
-      if (big) B.px(X + 1, Y + 1, K.dirt[2], n - 2 > 1 ? n - 2 : 1);
-      break;
-    }
-    case 'earthD': B.px(X, Y, K.dirt[u < 0.6 ? 1 : 0], big && u < 0.5 ? 2 : 1); break;
-    case 'earthL':
-      B.px(X, Y, K.dirt[u < 0.7 ? 3 : 4], big && u < 0.5 ? 2 : 1);
-      if (big && v < 0.3) B.px(X + 1, Y - 1, K.dirt[4]);
-      break;
-    case 'pebble': {
-      const S = K.stone;
-      if (big && u < 0.5) { B.px(X, Y, S[1], 2); B.px(X, Y - 1, S[2]); B.px(X, Y + 1, S[0], 2); }
-      else { B.px(X, Y, S[u < 0.75 ? 1 : 2]); if (big) B.px(X, Y + 1, S[0]); }
-      break;
-    }
-    case 'root': {
-      const n = 3 + Math.floor(u * 4);
-      B.px(X, Y, K.root[0], n); B.px(X + 1, Y - 1, K.root[2], n - 3 > 1 ? n - 3 : 1);
-      break;
-    }
-    case 'mud':
-      if (big) { B.px(X, Y, K.mud[0], 2); B.px(X, Y - 1, K.mud[2]); B.px(X + 1, Y - 1, K.mud[1]); }
-      else B.px(X, Y, K.mud[u < 0.5 ? 0 : 2]);
-      break;
-    case 'water': {
-      const n = 1 + Math.floor(u * (big ? 3 : 2));
-      B.px(X, Y, K.water[1], n); B.px(X - 1, Y + 1, K.water[0], n + 1);
-      break;
-    }
-    case 'leaf': B.px(X, Y, AUTUMN[Math.floor(u * AUTUMN.length)], big && v < 0.5 ? 2 : 1); break;
-  }
-}
+const mark = (B, th, kind, p) => DRAW[kind](B, kitOf(th), p);
 
 /**
  * Patches: smooth noise over the ground (s along the course, l across it, in metres), so marks

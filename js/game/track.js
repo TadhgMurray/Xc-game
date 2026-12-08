@@ -111,7 +111,7 @@ export { UNATTACHED };
 
 // --- state ------------------------------------------------------------------------
 /** @param {unknown} evs @param {number[]} ok */
-const pickEvents = (evs, ok) => [...new Set((Array.isArray(evs) ? evs : []).map(Number).filter((e) => ok.includes(e)))].slice(0, 2);
+export const pickEvents = (evs, ok) => [...new Set((Array.isArray(evs) ? evs : []).map(Number).filter((e) => ok.includes(e)))].slice(0, 2);
 
 /** The track state, filled in for older or mangled saves. @param {TCareer} c @returns {TrackState} */
 export function ensureTrack(c) {
