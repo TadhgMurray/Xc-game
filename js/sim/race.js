@@ -569,7 +569,7 @@ export class Race {
     const prev = r.s, off = r.l - w * 0.5;
     r.s += (v * dt) / tr.lineFactor(r.s, off);
     tr.churn(prev, r.s, off);
-    this.checkpoints(r, i, v);
+    this.checkpoints(r, i, v, dt);
     this.finishLine(r, prev + leanPrev, v, dt);
   }
 
@@ -777,15 +777,16 @@ export class Race {
 
   /**
    * The gaps behind the leader, the obstacles underfoot and the splits.
-   * @param {Runner} r @param {number} i @param {number} v
+   * @param {Runner} r @param {number} i @param {number} v @param {number} dt
    */
-  checkpoints(r, i, v) {
+  checkpoints(r, i, v, dt) {
     const pk = Math.floor(Math.max(0, r.s) / 5);
     if (pk < this.passT.length && this.passT[pk] < 0) this.passT[pk] = this.t;
     r.hop = this.track.obst[this.track.idx(r.s)] > 1.3 ? 1 : 0; // obstacles: hop
     while (r.splits.length < this.splitAt.length && r.s >= this.splitAt[r.splits.length]) {
       const at = this.splitAt[r.splits.length];
-      r.splits.push(this.t - (r.s - at) / Math.max(0.1, v));
+      // this step has moved r.s on but the clock moves after every runner has: it's t + dt now
+      r.splits.push(this.t + dt - (r.s - at) / Math.max(0.1, v));
       r.kmPlace.push(i + 1);
     }
   }
@@ -929,6 +930,7 @@ export class Race {
   }
 
   teamScores(fromLive = false) {
-    return scoreTeams(fromLive ? this.order : this.results().map((x) => x.r), this.scoring);
+    // live: the finishers by place (they keep moving past the line, so `order` isn't finish order), then the rest
+    return scoreTeams(fromLive ? this.standings() : this.results().map((x) => x.r), this.scoring);
   }
 }
