@@ -678,7 +678,7 @@ export class ChaseScenery {
     if (y > cy || x < -20 || x > this.sc.W + 20) return;
     const k = B.k, h2 = H1(salt, 803);
     // a dry country's verges stand knee-high (foxtail and wild oats gone to straw)
-    const tall = this.th.dry && !on ? 2.6 + 2 * H1(salt, 808) : 1;
+    const tall = this.th.dry && !on && onT !== 'track' ? 2.6 + 2 * H1(salt, 808) : 1; // a stadium infield is mown
     if (t === 'grass' || t === 'woods' || (t === 'dirt' && !on)) blades(
         [P.d, P.m, P.l, P.y][rank(h2, [0.4, 0.8, 0.93])], [x, y, k * tall], salt, h2);
     else if (t !== 'paved' && H1(salt, 809) < 0.25) { // now and then a clod or a stone, its shadow side

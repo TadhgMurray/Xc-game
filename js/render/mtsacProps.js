@@ -17,28 +17,28 @@ import { shade, rgba } from '../util.js';
 const inSpans = (s, spans) => spans.some(([a, b]) => s >= a && s <= b);
 
 // Video-accurate Mt. SAC zones (metres along the 4,828 m 2024+ 3-mile layout)
-const WOOD_L = /** @type {[number, number][]} */ ([[180, 340], [760, 900], [1460, 1620], [2810, 2970], [4290, 4470]]);
-const WOOD_R = /** @type {[number, number][]} */ ([[0, 180], [180, 300], [1480, 1620], [2810, 2970], [3290, 3370]]);
-const CHAIN_L = /** @type {[number, number][]} */ ([[3400, 3560]]);
-const CHAIN_R = /** @type {[number, number][]} */ ([[2320, 2650]]);
-const ROAD_LINES = /** @type {[number, number][]} */ ([[0, 180], [2730, 2810], [4510, 4720]]);
-const GAUNTLET_WALL = /** @type {[number, number][]} */ ([[4730, 4820]]);
-const GREEN_LAWN_L = /** @type {[number, number][]} */ ([[4600, 4828]]);
-const TREE_GROVES = /** @type {[number, number][]} */ ([[0, 180], [1330, 1800], [2450, 2700], [3150, 3290], [3560, 3850]]);
+const WOOD_L = /** @type {[number, number][]} */ ([[170, 330], [720, 860], [1400, 1540], [2700, 2860], [3890, 4060]]);
+const WOOD_R = /** @type {[number, number][]} */ ([[0, 170], [170, 290], [1420, 1540], [2700, 2860], [2930, 3010]]);
+const CHAIN_L = /** @type {[number, number][]} */ ([[3050, 3200]]);
+const CHAIN_R = /** @type {[number, number][]} */ ([[2200, 2540]]);
+const ROAD_LINES = /** @type {[number, number][]} */ ([[0, 170], [2590, 2660], [4100, 4310]]);
+const GAUNTLET_WALL = /** @type {[number, number][]} */ ([[4320, 4460]]);
+const GREEN_LAWN_L = /** @type {[number, number][]} */ ([[4160, 4310]]);
+const TREE_GROVES = /** @type {[number, number][]} */ ([[0, 170], [1260, 1700], [2330, 2560], [2760, 2900], [3200, 3470]]);
 
 /** Video-accurate tree density for Mt. SAC: lush groves in shaded cuts, open chaparral on hills, none in stadium.
  * @param {number} p @returns {number[][]} */
 export function mtsacTreeTries(p) {
-  if (p >= 4720) return []; // the Gauntlet, beside the practice field
+  if (p >= 4470) return []; // Hilmer Lodge Stadium
   if (inSpans(p, TREE_GROVES)) return [[0.65, 1.5, 8], [0.45, 9, 26]];
-  if (p >= 180 && p <= 1330) return [[0.06, 16, 40]]; // Valley Loop perimeter
+  if (p >= 170 && p <= 1260) return [[0.06, 16, 40]]; // Valley Loop perimeter
   return []; // exposed Switchbacks ridge, Reservoir Hill, Return Airstrip, Gauntlet
 }
 
 /** Whether Mt. SAC has a permanent fence/wall at metre mm (suppresses generic XC ropes/stakes).
  * @param {number} mm */
 export function mtsacFenced(mm) {
-  return inSpans(mm, WOOD_L) || inSpans(mm, WOOD_R) || inSpans(mm, CHAIN_L) || inSpans(mm, CHAIN_R)
+  return mm >= 4470 || inSpans(mm, WOOD_L) || inSpans(mm, WOOD_R) || inSpans(mm, CHAIN_L) || inSpans(mm, CHAIN_R)
     || inSpans(mm, GAUNTLET_WALL);
 }
 
@@ -59,7 +59,7 @@ export function xcSpecialVerge(v, F, a, b, { d, vw }) {
     const lawn = [v.edge(a, -(a.hw + 24), 0.02), v.edge(b, -(b.hw + 24), 0.02), v.edge(b, -b.hw, 0.02), v.edge(a, -a.hw, 0.02)];
     v.poly(ctx, lawn, F.fog('#4d8532', d), true);
   }
-  if (mtsac && a.s >= 3780 && a.s <= 3880) drawParkingGarage(v, F, a, b, d); // the Gateway structure, by Reservoir Hill's top
+  if (mtsac && a.s >= 3420 && a.s <= 3520) drawParkingGarage(v, F, a, b, d); // the Gateway structure, by Reservoir Hill's top
   return false;
 }
 
@@ -105,11 +105,10 @@ export function xcSpecialSurface(v, F, a, b, d) {
  * @param {View} v @param {Item[]} items @param {number} cs @param {number} sMax */
 export function mtsacItems(v, items, cs, sMax) {
   if (v.sc.course.id !== 'mtsac') return;
-  if (2770 > cs + 1 && 2770 < sMax) items.push({ s: 2770, k: 'scn', draw: (ctx, fog) => drawOverpass(v, ctx, 2770, fog) });
-  if (4100 > cs + 1 && 4100 < sMax) items.push({ s: 4100, k: 'scn', draw: (ctx, fog) => drawSummitTower(v, ctx, 4100, fog) });
-  // the stadium's lights and scoreboard stand over the finish, beyond the Gauntlet
-  if (4800 > cs + 1 && 4800 < sMax) items.push({ s: 4800, k: 'scn', draw: (ctx, fog) => drawScoreboard(v, ctx, 4800, fog) });
-  for (let s = 4740; s <= 4820; s += 40) {
+  if (2630 > cs + 1 && 2630 < sMax) items.push({ s: 2630, k: 'scn', draw: (ctx, fog) => drawOverpass(v, ctx, 2630, fog) });
+  if (3700 > cs + 1 && 3700 < sMax) items.push({ s: 3700, k: 'scn', draw: (ctx, fog) => drawSummitTower(v, ctx, 3700, fog) });
+  if (4300 > cs + 1 && 4300 < sMax) items.push({ s: 4300, k: 'scn', draw: (ctx, fog) => drawScoreboard(v, ctx, 4300, fog) });
+  for (let s = 4500; s <= 4810; s += 75) {
     if (s > cs + 2 && s < sMax) items.push({ s, k: 'scn', draw: (ctx, fog) => drawLightTower(v, ctx, s, fog) });
   }
 }
