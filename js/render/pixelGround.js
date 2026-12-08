@@ -282,7 +282,7 @@ export function pxCourseSide(sc, ctx, a0, b0) {
 
 // --- the behind view ----------------------------------------------------------------------
 /**
- * @typedef {{ scn: ChaseScenery, a: Sample, q: number, W: number, Hl: number, snow: number, mud: number, rut: number,
+ * @typedef {{ scn: ChaseScenery, a: Sample, q: number, W: number, Hl: number, snow: number, fade: number, mud: number, rut: number,
  *   woods: boolean, g: Ground, B: PxBatch }} Strip
  */
 /**
@@ -297,7 +297,7 @@ export function pxChaseStrip(scn, x, a, b, { woods, fade, reach }) {
   const wet = wxs ? Math.max(0, wxs.wet) + wxs.rain * 0.3 : 0;
   /** @type {Strip} */
   const S = {
-    scn, a, q, W: scn.sc.W * q, woods, B: new PxBatch(), snow: clamp(wxs?.snow ?? 0, 0, 1),
+    scn, a, q, W: scn.sc.W * q, woods, B: new PxBatch(), snow: clamp(wxs?.snow ?? 0, 0, 1), fade,
     Hl: (scn.layer?.height ?? Infinity) + 3, // marks below the view (under the console) aren't made
     mud: a.mud + grass * wet, rut: a.rut + grass * wet,
     g: { t: a.terr, wet, leaves: !!scn.sc.theme.leaves, onLine: false, edge: false, mud: 0, dry: !!scn.sc.theme.dry },
@@ -306,7 +306,9 @@ export function pxChaseStrip(scn, x, a, b, { woods, fade, reach }) {
     zoneMarks(S, m, 0, 0, a.hw);
     for (const zone of [-1, 1]) zoneMarks(S, m, zone, zone * (a.hw + reach / 2), reach / 2);
   }
-  x.globalAlpha = fade; S.B.draw(x, q); x.globalAlpha = 1;
+  // (thinned out with distance rather than faded: a faded layer snapped to the palette stopped
+  // on a hard line, a pale box round the course near the camera)
+  S.B.draw(x, q);
 }
 /**
  * The marks on metre m of one zone across: the course (0), or the field either side (-1, 1).
@@ -334,6 +336,9 @@ function zoneMarks(S, m, zone, off, half) {
   for (let j = 0; j < n; j++) {
     const key = m * 9973 + j * 7 + zone * 3 + 11, u = (rnd(key, 1) * 2 - 1) * half, v = rnd(key, 2), P = pixel(u, v);
     if (!P) continue;
+    // fewer marks toward the far end of the texture and toward the outer edge of the field either side
+    if (rnd(key, 8) > S.fade) continue;
+    if (zone && rnd(key, 9) < clamp((zone * u / half - 0.2) / 0.8, 0, 1) ** 2) continue;
     const r = rnd(key, 3), s = m + v, l = off + u;
     if (rnd(key, 6) > thick(s, l) * (1 - S.snow * (zone ? 0.92 : 0.6))) continue; // snow lying covers most of it
     g.onLine = Math.abs(u) < a.hw * 0.4; g.edge = Math.abs(u) > a.hw * 0.7;
