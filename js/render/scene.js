@@ -102,7 +102,7 @@ export class Scene {
     /** @type {ChaseView | null} */ this.chase = null;
     /** @type {import('./sideScenery.js').SideState | null} */ this.side = null;
     /** @type {Record<string, number>} */ this.kindW = {};
-    /** @type {number | null} */ this.sunE = null;
+    /** @type {number | null} */ this.sunE = null; /** @type {number | undefined} */ this.liftE = undefined;
     /** @type {number | null} */ this.standH = null;
     /** @type {ReturnType<typeof import('./landmarks.js').placeLandmarks> | null} */ this.lms = null;
     /** @type {WeakMap<SceneRunner, { v: number, seen: number }>} */ this.tagLo = new WeakMap();
@@ -175,7 +175,7 @@ export class Scene {
     this.camElev = this.track.elevAt(Math.max(0, this.camS));
     this.parts = [];
     this.chase = null;
-    this.sunE = null;
+    this.sunE = null; this.liftE = undefined;
     this.resize(true);
   }
 

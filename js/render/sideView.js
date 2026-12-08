@@ -89,7 +89,11 @@ function sky(sc, ctx) {
   const clouds = sc.side?.clouds ?? sc.cloudTile;
   tiles(sc, ctx, clouds, sc.camS * sc.ppm * 0.02 + sc.time * 4, [0]);
   if (sc.course.track) { stadium(sc, ctx); return; }
-  const lift = clamp((sc.camElev - sc.track.minE) * sc.ppm * sc.ex * 0.08, 0, Hv * 0.05);
+  // the far country rises a little on high ground: eased over seconds and kept small, so it never
+  // slides up and down behind a pack running over rolling ground
+  const liftT = clamp((sc.camElev - sc.track.minE) * sc.ppm * sc.ex * 0.025, 0, Hv * 0.02);
+  const lift = Math.round((sc.liftE = (sc.liftE ?? liftT) + (liftT - (sc.liftE ?? liftT)) * Math.min(1,
+      (sc.dtLast || 0.016) * 0.35)));
   const back = sc.backTile, foot = sc.horizonY + Hv * 0.06 + lift * 1.3;
   tiles(sc, ctx, back, sc.camS * sc.ppm * 0.05, [sc.horizonY - back.height / sc.dpr + Hv * 0.06 + lift]);
   landmarks(sc, ctx, foot - (sc.farTreeTile.height / sc.dpr) * 0.45, false);
