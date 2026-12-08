@@ -64,7 +64,15 @@ export async function startFastRelay({ port = 8800, host = '0.0.0.0', maxRoom = 
       if (isBinary) core.onBinary(u, new Uint8Array(buf), true);
       else core.onText(u, dec.decode(buf));
     },
-    close: (ws) => core.leave(/** @type {FastPeer} */ (ws.getUserData()), true),
+    open: () => core.connected(1),
+    close: (ws) => { core.connected(-1); core.leave(/** @type {FastPeer} */ (ws.getUserData()), true); },
+  });
+  // the counts for the stats page (server/stats.mjs asks each worker), only from this machine
+  app.get('/stats', (res) => {
+    const ip = Buffer.from(res.getRemoteAddressAsText()).toString();
+    if (!/^(127\.|::1$|0000:0000:0000:0000:0000:0000:0000:0001|::ffff:127\.)/.test(ip)) { res.writeStatus('403 Forbidden').end(); return; }
+    const m = process.memoryUsage();
+    res.writeHeader('content-type', 'application/json').end(JSON.stringify({ ...core.stats(), rss: m.rss, up: process.uptime() }));
   });
   app.any('/*', (res) => { res.writeHeader('content-type', 'text/plain; charset=utf-8').end('Harrier relay. Connect with a WebSocket.\n'); });
 

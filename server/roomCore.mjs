@@ -55,6 +55,19 @@ class RoomCore {
     /** @type {Map<string, (Peer | null)[]>} */ this.roomSlots = new Map();
     /** @type {Map<string, ReturnType<typeof setTimeout>>} */ this.dirDue = new Map();
     this.binScratch = new Uint8Array(256);
+    this.conns = 0; // open sockets, counted by the transport (connected())
+    this.msgs = 0; this.bytes = 0; // messages and bytes in, since start
+  }
+  /** a socket opened (+1) or closed (-1) @param {number} d */
+  connected(d) { this.conns += d; }
+  /** What is going on, for the stats page: no ids, names or rooms' codes. */
+  stats() {
+    let races = 0, racing = 0, browsing = 0, biggest = 0;
+    for (const [room, set] of this.rooms) {
+      if (isDir(room)) { browsing += set.size; continue; }
+      racing += set.size; if (set.size > 1) races++; biggest = Math.max(biggest, set.size);
+    }
+    return { conns: this.conns, rooms: this.rooms.size, races, racing, browsing, biggest, msgs: this.msgs, bytes: this.bytes };
   }
   /** @param {string} room */
   peersNow(room) {
@@ -111,6 +124,7 @@ class RoomCore {
   }
   /** @param {Peer} p @param {string} text */
   onText(p, text) {
+    this.msgs++; this.bytes += text.length;
     const m = parseClientMsg(text);
     if (!m) return;
     switch (m.t) {
@@ -126,6 +140,7 @@ class RoomCore {
   }
   /** @param {Peer} p @param {Uint8Array} msg @param {boolean} [copy] */
   onBinary(p, msg, copy = false) {
+    this.msgs++; this.bytes += msg.length;
     if (!p.room) return;
     if (msg.length < 2 || !(msg[0] & 0x80)) { this.tx.broadcastBin(p.room, msg, p); return; }
     const to = msg[1];

@@ -77,7 +77,7 @@ After=network.target
 [Service]
 User=harrier
 WorkingDirectory=$APP
-Environment=HOST=127.0.0.1 PORT=8787 DATA=$DATA TRUST_PROXY=1 ORIGINS=$ORIGINS
+Environment=HOST=127.0.0.1 PORT=8787 DATA=$DATA TRUST_PROXY=1 ORIGINS=$ORIGINS WORKER_PORTS=8800-$((8800 + WORKERS - 1))
 ExecStart=/usr/local/bin/node server/relay.mjs
 Restart=always
 RestartSec=2

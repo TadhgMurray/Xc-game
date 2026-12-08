@@ -12,6 +12,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { accountApi } from './accounts.mjs';
+import { statsApi } from './stats.mjs';
 import { createRoomCore } from './roomCore.mjs';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
@@ -46,7 +47,7 @@ function makeStatic(dir) {
   return (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return false;
     const rawPath = new URL(req.url, 'http://x').pathname;
-    const abs = path.resolve(root, rawPath === '/' ? 'index.html' : rawPath.replace(/^\/+/, ''));
+    const abs = path.resolve(root, (rawPath.endsWith('/') ? rawPath + 'index.html' : rawPath).replace(/^\/+/, ''));
     if (!abs.startsWith(root + path.sep) && abs !== root) return false;
     const { enc, file } = pickEncoding(String(req.headers['accept-encoding'] || ''), abs);
     if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return false;
@@ -113,7 +114,7 @@ function pumpWsData(c, d, { maxMsg, core, sendRaw, kill }) {
   }
 }
 
-export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir = 500, dirEveryMs = 1000, maxMsg = 64 * 1024, origins = null, data = null, staticDir = null, authPerMin = 10, trustProxy = false, log = () => {} } = {}) {
+export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir = 500, dirEveryMs = 1000, maxMsg = 64 * 1024, origins = null, data = null, staticDir = null, authPerMin = 10, trustProxy = false, workerPorts = [], log = () => {} } = {}) {
   const all = new Set();
   let nextId = 1;
   const writeSafe = (c, out) => {
@@ -132,7 +133,7 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir
     broadcastBin: (room, msg, except) => writeRoom(room, frame(2, msg), except),
   }, { maxRoom, maxDir, dirEveryMs, log });
 
-  const drop = (c) => { if (c.dead) return; c.dead = true; all.delete(c); core.leave(c, true); };
+  const drop = (c) => { if (c.dead) return; c.dead = true; all.delete(c); core.connected(-1); core.leave(c, true); };
   const kill = (c, code = 1000) => {
     if (c.dead) return;
     const p = Buffer.alloc(2); p.writeUInt16BE(code); sendRaw(c, 8, p); drop(c); c.socket.end();
@@ -141,8 +142,9 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir
 
   const api = data ? accountApi({ dir: data, origins, authPerMin, trustProxy, log }) : null;
   const serveStatic = staticDir ? makeStatic(staticDir) : null;
+  const stats = statsApi({ core, workerPorts, dir: data, counts: api?.counts ?? null, log });
   const server = http.createServer((req, res) => {
-    if (api?.(req, res) || serveStatic?.(req, res)) return;
+    if (stats(req, res) || api?.(req, res) || serveStatic?.(req, res)) return;
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
     res.end('Harrier relay. Connect with a WebSocket.\n');
   });
@@ -156,7 +158,7 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir
     socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
     socket.setNoDelay(true);
     const c = { id: 'c' + (nextId++).toString(36), socket, room: null, presence: null, slot: 0, buf: Buffer.alloc(0), frag: null, fragBytes: 0, fragOp: 0, tokens: 200, last: Date.now(), heard: Date.now(), dead: false };
-    all.add(c);
+    all.add(c); core.connected(1);
     socket.on('data', (d) => { c.heard = Date.now(); try { pumpWsData(c, d, wsCtx); } catch (e) { log('bad frame', e.message); kill(c, 1002); } });
     socket.on('close', () => drop(c)); socket.on('end', () => drop(c)); socket.on('error', () => drop(c));
   });
@@ -168,7 +170,7 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir
       sendRaw(c, 9, Buffer.alloc(0));
     }
   }, 30000);
-  const stopAll = () => { clearInterval(ping); core.close(); };
+  const stopAll = () => { clearInterval(ping); stats.stop(); core.close(); };
   server.on('close', stopAll);
 
   return new Promise((resolve) => server.listen(port, host, () => resolve({
@@ -181,5 +183,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const port = +(process.env.PORT || process.argv[2] || 8787);
   const origins = process.env.ORIGINS ? process.env.ORIGINS.split(',').map((s) => s.trim()).filter(Boolean) : null;
   const data = process.env.DATA || null, staticDir = process.env.STATIC || null, trustProxy = !!process.env.TRUST_PROXY;
-  startRelay({ port, host: process.env.HOST || '0.0.0.0', origins, data, staticDir, trustProxy, log: (...a) => console.log(new Date().toISOString(), ...a) }).then(({ port: p }) => console.log(`Harrier relay listening on port ${p}${data ? `, accounts in ${data}` : ''}${staticDir ? `, static ${staticDir}` : ''}`));
+  // the fast relay's workers, for the stats page: WORKER_PORTS=8800-8803 or 8800,8801
+  const workerPorts = (process.env.WORKER_PORTS || '').split(',').flatMap((r) => {
+    const [a, b = a] = r.split('-').map(Number);
+    return Number.isInteger(a) && Number.isInteger(b) && b >= a && b - a < 256 ? Array.from({ length: b - a + 1 }, (_, i) => a + i) : [];
+  });
+  startRelay({ port, host: process.env.HOST || '0.0.0.0', origins, data, staticDir, trustProxy, workerPorts, log: (...a) => console.log(new Date().toISOString(), ...a) }).then(({ port: p }) => console.log(`Harrier relay listening on port ${p}${data ? `, accounts in ${data}` : ''}${staticDir ? `, static ${staticDir}` : ''}`));
 }

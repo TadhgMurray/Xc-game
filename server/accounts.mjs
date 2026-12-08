@@ -235,7 +235,19 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
   }
 
   // Handles a request under /api. Returns false for anything else.
-  return function handle(req, res) {
+  // totals for the stats page: how many accounts, signed in now, leagues and teams
+  let countsAt = 0, countsVal = null;
+  const counts = () => {
+    if (countsVal && now() - countsAt < 30e3) return countsVal;
+    const n = (d) => { try { return fs.readdirSync(file(d)).filter((f) => f.endsWith('.json')).length; } catch { return 0; } };
+    const t = now(), signedIn = new Set(Object.values(tokens).filter((x) => x.exp > t).map((x) => x.uid)).size;
+    const day = 864e5, created = Object.values(users.users).map((u) => u.created ?? 0);
+    countsVal = { accounts: created.length, newToday: created.filter((c) => t - c < day).length,
+      newWeek: created.filter((c) => t - c < 7 * day).length, signedIn, leagues: n('leagues'), teams: n('teams') };
+    countsAt = t;
+    return countsVal;
+  };
+  return Object.assign(function handle(req, res) {
     const url = new URL(req.url, 'http://x');
     if (!url.pathname.startsWith('/api/')) return false;
     const origin = req.headers.origin;
@@ -295,5 +307,5 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
       res.end(payload);
     });
     return true;
-  };
+  }, { counts });
 }
