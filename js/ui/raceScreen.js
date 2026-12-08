@@ -39,7 +39,8 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
  *   canFinish?: () => boolean, ended?: () => void, spectate?: () => void, cleanup?: () => void, resize?: () => void }} Hooks
  * @typedef {{ race: Race, mode?: Mode, myTeam?: string | null, multi?: Hooks | null, speed?: number,
  *   coach?: { id: string, left: () => number, call?: (type: 'push' | 'settle') => void, intro?: string },
- *   onDone?: (race: Race) => void, onQuit?: () => void, continueLabel?: string }} RaceOpts
+ *   onDone?: (race: Race) => void, onQuit?: () => void, continueLabel?: string,
+ *   onEnd?: (race: Race) => void }} RaceOpts onEnd: the moment the race is over, before its results (to save it)
  */
 
 /** @param {App} app @param {RaceOpts} opts */
@@ -459,6 +460,7 @@ class RaceView {
     if (this.state.ended) return;
     this.state.ended = true; this.cleanup(); this.mp?.ended?.();
     const { app, race, mode, myTeam, opts } = this;
+    opts.onEnd?.(race);
     showResults(app, race, { mode, myTeam, focusId: this.coachR?.ath.id, onContinue: opts.onDone, continueLabel: opts.continueLabel });
   };
   cleanup = () => {

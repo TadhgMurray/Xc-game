@@ -138,7 +138,13 @@ export function meetDay(app, d, { lines0 = [], done }) {
     body: `${tm.races.length ? `<ul class="sched mt-races">${tm.races.map(raceCard(d, tm)).join('')}</ul>` : '<p>Nobody is racing.</p>'}${log.length ? panel('So far', logHtml(log)) : ''}<div class="btn-row">${btn}</div>`,
   });
   const again = () => meetDay(app, d, { lines0, done });
-  const after = (/** @type {NonNullable<ReturnType<typeof TM.buildRace>>} */ race) => { log.push(...TM.recordRace(d, meet, race)); D.saveDynasty(d); again(); };
+  /** @type {WeakSet<object>} */
+  const saved = new WeakSet();
+  const rec = (/** @type {NonNullable<ReturnType<typeof TM.buildRace>>} */ race) => {
+    if (saved.has(race)) return;
+    saved.add(race); log.push(...TM.recordRace(d, meet, race)); D.saveDynasty(d);
+  };
+  const after = (/** @type {NonNullable<ReturnType<typeof TM.buildRace>>} */ race) => { rec(race); again(); };
   const build = (/** @type {string} */ k) => { const race = TM.buildRace(d, meet, k); if (!race) tm.done[k] = { rows: [] }; return race; };
   const on = { mode: /** @type {const} */ ('manager'), myTeam: d.team.id, continueLabel: 'Back to the meet' };
   onPage({ click: (b) => {
@@ -146,8 +152,8 @@ export function meetDay(app, d, { lines0 = [], done }) {
     if (k) {
       const race = build(k);
       if (!race) return again();
-      if (b.dataset.watch) return runRace(app, { race, ...on, onDone: () => after(race), onQuit: () => { race.simulateToEnd(0.25); after(race); } });
-      race.simulateToEnd(0.25); return results(app, race, { ...on, onContinue: () => after(race) });
+      if (b.dataset.watch) return runRace(app, { race, ...on, onEnd: () => rec(race), onDone: () => after(race), onQuit: () => { race.simulateToEnd(0.25); after(race); } });
+      race.simulateToEnd(0.25); rec(race); return results(app, race, { ...on, onContinue: () => after(race) });
     }
     if (b.dataset.x === 'rest') {
       for (const r of left) { const race = build(r.k); if (race) { race.simulateToEnd(0.4); log.push(...TM.recordRace(d, meet, race)); } }

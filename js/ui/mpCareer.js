@@ -1,6 +1,7 @@
 // A shared career on one device (js/game/mpCareer.js): setting it up, handing the device over
 // between turns, and race day when two or more of you are in the same race.
 
+import { once } from './settle.js';
 import { $$, esc, ordinal, store } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
 import { HS_TEAMS } from '../data/names.js';
@@ -158,6 +159,12 @@ function route(app, c, flash) {
   const g = S.loadShared(), x = g?.players.find((y) => y.c === c);
   if (!g || !x) return app.home();
   if (x !== S.turnPlayer(g)) return handover(app, g);
+  // everyone in this week's race already set up for it (left on race day, the game reloaded): the
+  // race is still to run; passing the turn on skipped it, round after round
+  if (S.isReady(g, x)) {
+    const grp = [x, ...S.partners(g, x)].sort((a, b) => a.slot - b.slot);
+    if (grp.every((y) => S.isReady(g, y))) return raceDay(app, g, grp);
+  }
   if (S.turnDone(g, x)) {
     S.endTurn(g);
     let rep = c.over ? [{ x, title: fullName(c.ath), lines: [{ t: 'Career over.' }] }] : null;
@@ -219,13 +226,15 @@ function go(app, g, { grp, meet, keys, live }) {
   const humans = race.runners.filter((r) => r.isPlayer).sort((a, b) => +a.ath.id.slice(1) - +b.ath.id.slice(1));
   humans.forEach((r, i) => { if (i >= keys && r.ctrl) r.ctrl.auto = true; });
   const myTeam = K.myTeamForRace(grp[0].c, meet).id;
-  const after = () => {
+  const rec = once(() => {
     const report = S.recordShared(g, grp, race, meet).map((o) => ({ x: o.x, title: `${fullName(o.x.c.ath)}: ${meet.name}`, lines: [...o.lines, ...(reps.get(o.x)?.events ?? []).map((t) => ({ t }))] }));
-    S.endTurn(g); handover(app, g, report);
-  };
+    S.endTurn(g);
+    return report;
+  });
+  const after = () => handover(app, g, rec());
   /** @type {import('./raceScreen.js').RaceOpts} */
-  const opts = { race, mode: 'player', myTeam, onDone: after, continueLabel: 'Back to the team', onQuit: () => { race.simulateToEnd(0.25); after(); } };
+  const opts = { race, mode: 'player', myTeam, onEnd: rec, onDone: after, continueLabel: 'Back to the team', onQuit: () => { race.simulateToEnd(0.25); after(); } };
   if (live && humans.length > 1) runRace(app, { ...opts, multi: localHooks(race, humans, { split: splitOn({ screen: quickSaved().screen }) }) });
   else if (live && humans.length === 1) { race.localId = humans[0].ath.id; runRace(app, opts); }
-  else { for (const r of humans) if (r.ctrl) r.ctrl.auto = true; race.simulateToEnd(0.25); results(app, race, { mode: 'player', myTeam, onContinue: after, continueLabel: 'Back to the team' }); }
+  else { for (const r of humans) if (r.ctrl) r.ctrl.auto = true; race.simulateToEnd(0.25); rec(); results(app, race, { mode: 'player', myTeam, onContinue: after, continueLabel: 'Back to the team' }); }
 }

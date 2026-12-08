@@ -2,6 +2,7 @@
 // career form is in careerCreate.js, the hub's panels in careerPanels.js, the track season in
 // careerTrack.js.
 
+import { once } from './settle.js';
 import { factsRow } from './facts.js';
 import { esc, fmtTime, ordinal } from '../util.js';
 import { ATTRS, TACTICS, ovr, fullName } from '../sim/athlete.js';
@@ -168,6 +169,8 @@ function weekButtons(c, W, mp) {
   const a = c.ath;
   if (mp?.together && ((W.raceWeek && !W.trk) || mp.allWeeks)) return mp.together;
   if (W.trk && W.raceWeek) {
+    // every race run but the meet not wrapped up (the game reloaded on the last results)
+    if (W.going && !W.tRuns) return `<button class="btn go" data-act="t-sim" ${BIG}>Finish the meet</button>`;
     if (!W.tRuns) return `<button class="btn dark" data-act="t-rest">${outLabel(a, W.outWhy, ['Rest up (injured)', `Rest up (resting your ${esc(siteName(a, a.body.modeSite))})`, 'Train through the meet'])}</button>`;
     const many = (W.going ? 1 : W.ten?.events.length ?? 0) > 1;
     return `<button class="btn go" data-act="t-race" ${BIG}>${W.going && W.meet ? `Race the ${esc(eventName(String(T.nextEvent(c, W.meet))))}` : 'Race it'}</button><button class="btn" data-act="t-sim">${many ? 'Simulate both races' : 'Simulate the race'}</button>`;
@@ -343,19 +346,20 @@ function placeLines(c, race) {
 /** @param {App} app @param {Career} c @param {Meet} meet @param {boolean} live */
 function raceMeet(app, c, meet, live) {
   const rep = K.advanceWeek(c), race = /** @type {Race} */ (K.buildMeet(c, meet));
-  const after = () => {
+  const rec = once(() => {
     const out = /** @type {{ lines: string[], form?: { sec: number } | null }} */ (K.recordMeet(c, race, meet));
     const P = race.runners.find((/** @type {import('./screenTypes.js').Runner} */ x) => x.ath.id === 'me');
     const wl = P ? TR.warmLine(c, race.D, (/** @type {number} */ f, /** @type {number} */ d) => K.formSeconds(f, d, c.sex, c.tier)) : null;
     const peak = TR.peakLine(c, meet);
     const lines = [...placeLines(c, race), ...out.lines.map((t) => ({ t, k: xcK(t, out) })), ...(wl ? [wl] : []), ...(peak ? [peak] : []), ...gainLines(rep), ...TR.reportLines(c, rep)];
     const st = K.nextWeek(c); K.saveCareer(c); lines.push(...newsLines(c.news));
-    back(app, c)({ title: meet.name, lines }, st === 'season-end');
-  };
+    return { lines, st };
+  });
+  const after = () => { const { lines, st } = rec(); back(app, c)({ title: meet.name, lines }, st === 'season-end'); };
   const myTeam = K.myTeamForRace(c, meet).id;
-  if (live && race.player) { runRace(app, { race, mode: 'player', myTeam, onDone: after, continueLabel: 'Back to the team', onQuit: () => { race.simulateToEnd(0.25); after(); } }); return; }
+  if (live && race.player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, onDone: after, continueLabel: 'Back to the team', onQuit: () => { race.simulateToEnd(0.25); after(); } }); return; }
   if (race.player?.ctrl) race.player.ctrl.auto = true;
-  race.simulateToEnd(0.25);
+  race.simulateToEnd(0.25); rec();
   showResults(app, race, { mode: 'player', myTeam, onContinue: after, continueLabel: 'Back to the team' });
 }
 

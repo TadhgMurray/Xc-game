@@ -1,6 +1,7 @@
 // The track season in a career (career.js): the meet heading on the hub, your events and the
 // qualifying lists, the schedule and records, picking events, and racing a meet's events.
 
+import { once } from './settle.js';
 import { esc, fmtTime, ordinal } from '../util.js';
 import { fullName } from '../sim/athlete.js';
 import { eventName } from '../data/courses.js';
@@ -56,13 +57,18 @@ export function trackMeetHead(c, meet, en, going) {
   if (!evs.length) line = outLine(c, en?.why);
   else if (going && done.length) {
     const next = T.nextEvent(c, meet);
-    line = `${done.map((ev) => { const d = /** @type {Done} */ (going.done[ev]); return `${evShort(ev)} done: ${d.place ? `${ordinal(d.place)} in ${markT(d.time)}` : 'DNS'}`; }).join('; ')}. Next: ${isRelayKey(next) ? relayLine(going.relay) : `the ${eventName(String(next))}`}.`;
+    line = `${done.map((ev) => { const d = /** @type {Done} */ (going.done[ev]); return `${evShort(ev)} done: ${d.place ? `${ordinal(d.place)} in ${markT(d.time)}` : 'DNS'}`; }).join('; ')}. ${nextLine(next, going)}`;
   } else line = (evs.length > 1 ? `${evs.map(eventName).join(', then ')}.` : `${eventName(evs[0])}.`) + rel;
   let tag = meet.big ? ', <span class="tag">Invitational</span>' : '';
   if (meet.champ) tag = ', <span class="tag red">Championship</span>';
   return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)}, ${course.temp}°C, ${esc(course.weather)}${tag}${meet.needs ? ', <span class="tag">Qualifiers only</span>' : ''}</p><p class="selline ${evs.length ? '' : 'out'}">${esc(line)}</p>`;
 }
 
+/** @param {Ev | null | undefined} next @param {Going} going */
+function nextLine(next, going) {
+  if (next == null) return 'All your races are run.';
+  return `Next: ${isRelayKey(next) ? relayLine(going.relay) : `the ${eventName(String(next))}`}.`;
+}
 /** @param {{ on: boolean, sb: number | null, rank: number | null }} x */
 function listRank(x) {
   const rank = x.rank ?? 0;
@@ -203,18 +209,19 @@ function raceEvent(app, c, meet, { ev, live, lines, next }) {
   let label = 'Back to training';
   if (nx != null) label = isRelayKey(nx) ? `On to the ${evShort(nx)}` : `On to the ${eventName(nx)}`;
   const myTeam = T.meetInProgress(c, meet)?.unattached ? 'open' : c.team.id;
-  const done = () => {
+  const rec = once(() => {
     const out = /** @type {{ lines: string[], pr?: boolean, form?: { sec: number } | null }} */ (T.recordTrackRace(c, race, meet, ev));
     const P = race.runners.find((/** @type {{ ath: { id: string } }} */ x) => x.ath.id === 'me');
     if (P?.time && !relay) lines.push({ t: `${eventName(ev)}: ${ordinal(P.place)} of ${race.runners.length} in ${markT(P.time)}.`, k: P.place <= 3 || out.pr ? 'good' : '' });
     if (relay && hurt) lines.push({ t: `Racing on ${hurt.why.join(' and ')} cost ${(hurt.pen * 100).toFixed(1)}%.`, k: 'bad' });
     if (P?.time && hurt && !relay) lines.push({ t: `Racing on ${hurt.why.join(' and ')} cost ${K.formSeconds(hurt.pen, race.D, c.sex, c.tier)} s.`, k: 'bad' });
     lines.push(...out.lines.map((t) => ({ t, k: raceK(t, out) })));
-    next();
-  };
-  if (live && race.player) { runRace(app, { race, mode: 'player', myTeam, onDone: done, continueLabel: label, onQuit: () => { race.simulateToEnd(0.25); done(); } }); return; }
+    K.saveCareer(c);
+  });
+  const done = () => { rec(); next(); };
+  if (live && race.player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, onDone: done, continueLabel: label, onQuit: () => { race.simulateToEnd(0.25); done(); } }); return; }
   if (race.player?.ctrl) race.player.ctrl.auto = true;
-  race.simulateToEnd(0.25);
+  race.simulateToEnd(0.25); rec();
   showResults(app, race, { mode: 'player', myTeam, onContinue: done, continueLabel: label });
 }
 

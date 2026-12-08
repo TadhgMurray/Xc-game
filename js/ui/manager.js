@@ -1,6 +1,7 @@
 // Team manager screens: setup, the programme hub (week, roster, schedule, poll,
 // history), meet days, season review and recruiting.
 
+import { once } from './settle.js';
 import { factsRow } from './facts.js';
 import { esc, fmtTime, ordinal } from '../util.js';
 import { ATTRS, TACTICS } from '../sim/athlete.js';
@@ -80,9 +81,9 @@ function meetDay(app, d, lines0 = []) {
     UI.tab = 'week'; hub(app, d, { title, lines });
   } });
 }
-/** @param {App} app @param {Dynasty} d @param {Flash} flash @param {{ raced?: boolean, watched?: boolean }} [o] */
-function next(app, d, flash, { raced = false, watched = false } = {}) {
-  const st = D.nextWeek(d); D.saveDynasty(d);
+/** @param {App} app @param {Dynasty} d @param {Flash} flash @param {{ raced?: boolean, watched?: boolean, st?: string }} [o] st: the week already moved on (to this) */
+function next(app, d, flash, { raced = false, watched = false, st = '' } = {}) {
+  if (!st) { st = D.nextWeek(d); D.saveDynasty(d); }
   if (st === 'season-end') return partEnd(app, d, raced ? flash : undefined);
   if (watched) UI.tab = 'week';
   hub(app, d, flash);
@@ -253,10 +254,15 @@ function checkSeven(app, d, act, meet) {
 /** @param {App} app @param {Dynasty} d @param {string} act @param {XMeet} meet */
 function runMeet(app, d, act, meet) {
   const rep = D.advanceWeek(d), race = D.buildMeet(d, meet);
-  const after = () => next(app, d, { title: meet.name, lines: [...D.recordMeet(d, race, meet), ...talkLine(d, race), ...weekLines(rep, d)] }, { raced: true, watched: true });
+  const rec = once(() => {
+    const lines = [...D.recordMeet(d, race, meet), ...talkLine(d, race), ...weekLines(rep, d)];
+    const st = D.nextWeek(d); D.saveDynasty(d);
+    return { lines, st };
+  });
+  const after = () => { const { lines, st } = rec(); next(app, d, { title: meet.name, lines }, { raced: true, watched: true, st }); };
   const on = { mode: /** @type {const} */ ('manager'), myTeam: d.team.id, continueLabel: 'Back to the programme' };
-  if (act === 'watch') runRace(app, { race, ...on, onDone: after, onQuit: () => { race.simulateToEnd(0.25); after(); } });
-  else { race.simulateToEnd(0.25); results(app, race, { ...on, onContinue: after }); }
+  if (act === 'watch') runRace(app, { race, ...on, onEnd: rec, onDone: after, onQuit: () => { race.simulateToEnd(0.25); after(); } });
+  else { race.simulateToEnd(0.25); rec(); results(app, race, { ...on, onContinue: after }); }
 }
 
 const RISK = /** @type {const} */ ([[0.02, 'low'], [0.06, 'moderate'], [0.12, 'high'], [Infinity, 'very high']]);

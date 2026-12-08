@@ -88,11 +88,11 @@ function raceDay(app, g, job, nav) {
 function go(app, g, { race, e, plan, watch }, nav) {
   e.lastPlan = plan.k;
   const rc = C.prepRace(g, race, plan), after = () => afterRace(app, g, race, nav);
-  if (!watch) { race.simulateToEnd(0.25); return results(app, race, { mode: 'coach', focusId: 'me', onContinue: after, continueLabel: 'Continue' }); }
+  if (!watch) { race.simulateToEnd(0.25); settleRace(g, race); return results(app, race, { mode: 'coach', focusId: 'me', onContinue: after, continueLabel: 'Continue' }); }
   if (!rc) throw new Error('nobody to coach in this race');
   const who = plan.k === 'follow' && rc.plan.whoName ? ` ${rc.plan.whoName}` : '';
   const coach = { id: 'me', left: () => rc.calls, call: (/** @type {'push' | 'settle'} */ type) => C.callOrder(g, race, type), intro: `${shortName(e.c.ath)}, ${PLANS[plan.k].label.toLowerCase()}${who}. ${C.CALLS} calls.` };
-  runRace(app, { race, mode: 'coach', coach, onDone: after, continueLabel: 'Continue', onQuit: () => { race.simulateToEnd(0.25); after(); } });
+  runRace(app, { race, mode: 'coach', coach, onEnd: () => settleRace(g, race), onDone: after, continueLabel: 'Continue', onQuit: () => { race.simulateToEnd(0.25); after(); } });
 }
 /** @param {App} app @param {Coach} g @param {{ job: import('../game/coach.js').Job, race: CoachRace }} o @param {Nav} nav */
 function relayDay(app, g, { job, race }, nav) {
@@ -105,12 +105,22 @@ function relayDay(app, g, { job, race }, nav) {
       <div class="btn-row"><button class="btn go" data-go="watch" ${BIG}>Watch the relay</button><button class="btn" data-go="sim">Simulate it</button></div>`,
   });
   onPage({ sel: '[data-go]', click: (b) => {
-    if (b.dataset.go === 'watch') runRace(app, { race, onDone: after, continueLabel: 'Continue', onQuit: () => { race.simulateToEnd(0.25); after(); } });
-    else { race.simulateToEnd(0.25); results(app, race, { onContinue: after, continueLabel: 'Continue' }); }
+    if (b.dataset.go === 'watch') runRace(app, { race, onEnd: () => settleRace(g, race), onDone: after, continueLabel: 'Continue', onQuit: () => { race.simulateToEnd(0.25); after(); } });
+    else { race.simulateToEnd(0.25); settleRace(g, race); results(app, race, { onContinue: after, continueLabel: 'Continue' }); }
   } });
 }
 /** @param {App} app @param {Coach} g @param {CoachRace} race @param {Nav} nav */
-function afterRace(app, g, race, nav) { if (race.coachJob.done) return nav.route(); C.finishJob(g, race); save(g); nextRace(app, g, nav); }
+function afterRace(app, g, race, nav) {
+  if (race.coachJob.done && !settled.has(race)) return nav.route();
+  settleRace(g, race); nextRace(app, g, nav);
+}
+/** races whose job has been finished and saved here, as soon as they were over @type {WeakSet<object>} */
+const settled = new WeakSet();
+/** @param {Coach} g @param {CoachRace} race */
+function settleRace(g, race) {
+  if (race.coachJob.done || settled.has(race)) return;
+  C.finishJob(g, race); save(g); settled.add(race);
+}
 
 // ---------------------------------------------------------------- the week's report
 /** @param {App} app @param {Coach} g @param {Nav} nav */
