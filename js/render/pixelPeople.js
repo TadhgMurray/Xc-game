@@ -17,7 +17,7 @@ import { FineLayer, proxyOf, shadeSprite } from './pixelFine.js';
  * A baked sprite: fine pixels, the proxy and its canvas, the origin (art pixels) and the size it
  * was baked for (k, fine pixels a metre).
  * @typedef {import('./pixelFine.js').FineSprite & { cv: HTMLCanvasElement, ox: number, oy: number,
- *   size: number, k?: number, fr?: number }} Sprite
+ *   size: number, k?: number }} Sprite
  */
 /** @typedef {{ cache: Map<string, Sprite>, px: number, bt?: number, btTick?: number }} Shared */
 /**
@@ -34,7 +34,7 @@ import { FineLayer, proxyOf, shadeSprite } from './pixelFine.js';
 /** @typedef {(x: CanvasRenderingContext2D, X: number, Y: number, f: number) => void} DrawFine */
 
 /** runner -> an id for sprite keys, and the sprites they last had by frame of the stride */
-const ids = new WeakMap(), lasts = new WeakMap(), stuckFor = new WeakMap();
+const ids = new WeakMap(), lasts = new WeakMap();
 let nextId = 1;
 /** @param {DrawnRunner} r @returns {number} */
 const idOf = (r) => ids.get(r) ?? (ids.set(r, nextId), nextId++);
@@ -60,7 +60,7 @@ export class PixelPeople {
     this.art = sc.art;
     this.n = 0; // sprites baked this frame
     this.bt = 0; // ms spent baking this frame
-    this.wait = 0; this.waited = 0; this.big = 0; this.unstuck = 0;
+    this.wait = 0; this.waited = 0; this.big = 0;
     this.f = sc.fine ?? 1;
     // the views of a split screen share what they bake: a runner at a size and a frame of the
     // stride is baked once for all of them (at the same fine grid)
@@ -79,7 +79,7 @@ export class PixelPeople {
   // runners coming into view never stalls a frame (a split screen's views share 2.4 ms a frame
   // between them, and each still gets one).
   tick() {
-    this.n = 0; this.bt = 0; this.waited = this.wait; this.wait = 0; this.big = 0; this.unstuck = 0; this.layer?.reset();
+    this.n = 0; this.bt = 0; this.waited = this.wait; this.wait = 0; this.big = 0; this.layer?.reset();
     const t = this.sc.opts?.shared?.tick;
     if (t === undefined || this.mem.btTick !== t) { this.mem.btTick = t; this.mem.bt = 0; }
   }
@@ -163,18 +163,9 @@ export class PixelPeople {
       must = true;
       this.big++;
     }
-    // a runner who has stood in on another frame of the stride for a few frames running would
-    // look frozen mid-stride: they go to the front of the queue (a few a frame)
-    const stuck = (stuckFor.get(r) ?? 0) >= 3;
-    if (!must && stuck && !this.cache.has(key) && this.unstuck < 6) { must = true; this.unstuck++; }
     const s = this.get(key, make, must);
-    if (!s) {
-      const o = stand();
-      stuckFor.set(r, o && o.fr !== fr ? (stuckFor.get(r) ?? 0) + 1 : 0);
-      return o;
-    }
-    stuckFor.set(r, 0);
-    s.k = k; s.fr = fr; last[view + fr] = s;
+    if (!s) return stand();
+    s.k = k; last[view + fr] = s;
     return s;
   }
   /**
