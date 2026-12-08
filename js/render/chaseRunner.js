@@ -32,7 +32,11 @@ export function drawRunner(v, F, r, s) {
   if (!p) return;
   stride(sc, r, F.dt);
   const focus = r === v.lastF || !!r.isPlayer;
-  if (p.x < -p.k || p.x > sc.W + p.k || (!focus && p.d < (sc.pp ? 3.6 : 2.6))) return; // off screen, or right against the lens (pixel art blows up into blocks there)
+  if (p.x < -p.k || p.x > sc.W + p.k) return; // off screen
+  // right against the lens: pixel art blown up that far reads as a heap of blocks, so in the
+  // pixel style anyone but the runner followed goes a little sooner, and whoever would stand
+  // taller than half the picture
+  if (!focus && (p.d < (sc.pp ? 3.6 : 2.6) || (sc.pp && p.k * 1.8 > (sc.H - sc.insetBottom) * 0.5))) return;
   const fade = focus ? 1 : fadeFor(v.focusP, p), base =
       v.pt(q, off, sc.hays.some((hb) => Math.abs(r.s - hb.at) < 0.3) ? 0.5 : 0);
   if (base && p.k > 3) shadow(sc, F.ctx, r, { x: base.x, y: base.y, k: p.k, fade });

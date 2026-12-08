@@ -286,7 +286,7 @@ export class PixelPeople {
     // jumps as the camera comes up on them; never left to the plain drawing, which looks different
     const f = this.f, kTrue = s * this.sc.dpr * f, kArt = kTrue / f;
     if (kArt * sp.h < 2) return false; // under two pixels tall: a dot either way
-    if (kArt * sp.h > this.art.height * 0.85) return true; // right against the lens: left out, not a wall of blocks
+    if (kArt * sp.h > this.art.height * 0.55) return true; // right against the lens: left out, not a wall of blocks
     const k = (this.tooBig(kArt) ? pband(this.art.height * 0.78) : pband(kArt)) * f;
     const ph = t * 7 + sp.seed, fr = ((Math.floor((ph / (Math.PI * 2)) * 6) % 6) + 6) % 6;
     const tf = (((fr + 0.5) / 6) * Math.PI * 2 - sp.seed) / 7;

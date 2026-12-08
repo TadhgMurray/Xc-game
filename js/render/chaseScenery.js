@@ -498,9 +498,10 @@ export class ChaseScenery {
       /** @param {[number, number, number]} at @param {number} salt @param {number} n @param {string} col */
       const blob = (at, salt, n, col) =>
           { ctx.beginPath(); this.blob(ctx, B, at, salt, n); ctx.fillStyle = col; ctx.fill(); };
-      blob([0, 0, r * 1.12], k, 10, fog(mix(th.dirt, '#20160e', 0.55), B.d));
-      blob([0, 0.04, r], k, 10, fog(mix(th.sky[1], '#59646e', 0.38), B.d));
-      if (B.k > 8) blob([-r * 0.2, -r * 0.25, r * 0.45], k + 5, 7, rgba(mix(th.sky[1], '#ffffff', 0.4), 0.45));
+      // a grey sky seen in muddy water, darker than the sky itself: paler, puddles read as slabs
+      blob([0, 0, r * 1.12], k, 16, fog(mix(th.dirt, '#20160e', 0.55), B.d));
+      blob([0, 0.04, r], k, 16, fog(mix(mix(th.sky[1], '#4a535c', 0.55), th.dirt, 0.25), B.d));
+      if (B.k > 8) blob([-r * 0.2, -r * 0.25, r * 0.4], k + 5, 12, rgba(mix(th.sky[1], '#ffffff', 0.3), 0.3));
     }
   }
   /**

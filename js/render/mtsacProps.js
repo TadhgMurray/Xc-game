@@ -132,22 +132,28 @@ const SHRUB = [['#3c4630', '#55603f', '#6f7a52', '#8c9268'], ['#454a34', '#5f644
  *   edge, size, a random @param {Fog} fog */
 function drawShrub(v, ctx, [s, side, off, sz, r], fog) {
   const q = v.spot(s), p = v.pt(q, side * (v.hw(s) + off), 0);
-  if (!p || p.d < 5) return; // never a wall of leaf right at the lens
+  if (!p || p.d < 7) return; // never a wall of leaf blocks right at the lens
   // in whole device pixels, the transform taken off, so cells never blur or seam
   const m = ctx.getTransform(), A = Math.abs(m.a) || 1;
   const k = p.k * A, w = Math.max(1, sz * 1.5 * k), h = Math.max(1, sz * 0.95 * k), pal = SHRUB[Math.floor(r * 3)];
   const x0 = Math.round(m.a * p.x + m.e - w / 2), y0 = Math.round(m.d * p.y + m.f);
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const cell = Math.max(1, Math.round(A)) * Math.max(1, Math.round(w / (Math.max(1, Math.round(A)) * 36))), cols = Math.max(2, Math.round(w / cell)), sun = v.sc.sunDir || 1;
+  // a fixed grid of cells scaled to the shrub, so its pattern never reshuffles as it comes nearer;
+  // up close the cells stay small rather than growing into blocks
+  const sun = v.sc.sunDir || 1, NC = Math.max(4, Math.min(40, Math.round(w / Math.max(1, A)))), cw = w / NC;
+  const NR = Math.max(2, Math.round(NC * (h / w))), ch = h / NR;
+  const X = (/** @type {number} */ i) => x0 + Math.round(i * cw), Y = (/** @type {number} */ j) => y0 - Math.round(j * ch);
   const fc = pal.map((c) => fog(c, p.d));
-  ctx.fillStyle = fog(shade(pal[0], -0.2), p.d); ctx.fillRect(x0 - cell, y0 - cell, (cols + 2) * cell, cell);
-  for (let i = 0; i < cols; i++) {
-    const u = (i + 0.5) / cols * 2 - 1, ht = h * Math.sqrt(Math.max(0, 1 - u * u)) * (0.8 + 0.4 * H1(i + r * 97, 77));
-    const rows = Math.round(ht / cell);
+  ctx.fillStyle = fog(shade(pal[0], -0.2), p.d);
+  ctx.fillRect(X(-1), Y(1), X(NC + 1) - X(-1), Y(0) - Y(1));
+  for (let i = 0; i < NC; i++) {
+    const u = (i + 0.5) / NC * 2 - 1, col = Math.round(i * 40 / NC);
+    const rows = Math.round(NR * Math.sqrt(Math.max(0, 1 - u * u)) * (0.8 + 0.4 * H1(col + r * 97, 77)));
     for (let j = 0; j < rows; j++) {
-      const t = (j + 0.5) / Math.max(1, rows), lit = u * sun * 0.9 + t * 1.3 + (H1((i >> 1) * 31 + (j >> 1), 78 + r) - 0.5) * 0.7;
+      const t = (j + 0.5) / Math.max(1, rows), row = Math.round(j * 40 / NC);
+      const lit = u * sun * 0.9 + t * 1.3 + (H1((col >> 1) * 31 + (row >> 1), 78 + r) - 0.5) * 0.7;
       ctx.fillStyle = fc[Math.max(0, Math.min(3, Math.round(0.6 + lit)))];
-      ctx.fillRect(x0 + i * cell, y0 - (j + 1) * cell, cell, cell);
+      ctx.fillRect(X(i), Y(j + 1), X(i + 1) - X(i), Y(j) - Y(j + 1));
     }
   }
   ctx.restore();
