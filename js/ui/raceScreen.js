@@ -206,6 +206,9 @@ class RaceView {
   }
   /** @param {KeyboardEvent} e */
   onKey = (e) => {
+    // a focused slider, box or menu keeps its own keys
+    const t = /** @type {HTMLElement | null} */ (e.target);
+    if (t && t !== document.body && t.matches?.('input, textarea, select, [contenteditable="true"]')) return;
     if (this.mp?.onKey?.(e)) return;
     if (e.repeat && !['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) return;
     const down = e.type === 'keydown', k = KEYS[e.code];
@@ -613,7 +616,9 @@ class RaceView {
     else if (!state.paused && !race.done) this.advance(dt);
     mp?.frame?.(dt);
     scene.timeScale = state.paused ? 0 : state.speed;
-    this.draw(dt); this.hud(dt);
+    // one bad frame (a view squeezed to nothing mid-rotation) mustn't end the loop
+    try { this.draw(dt); } catch (e) { console.error(e); }
+    this.hud(dt);
     sound.update({ race, focus: scene.follow ?? P ?? race.order[0], P, speed: state.speed, paused: state.paused && race.t > 0, view: scene.view, dt });
     if (this.afterFrame(now)) state.raf = requestAnimationFrame(this.frame);
   };

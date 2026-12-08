@@ -658,6 +658,7 @@ export function drawProfile(el, opts) {
 function profileFill(ctx, { D, elev, terr, X, Y, base, strip, ml, W, bg, ink, surface }) {
   // fill by surface down to a strip along the bottom that always shows the ground underfoot;
   // without surface colours, one translucent shape (overlapping slivers would stripe it)
+  if (W - ml <= 0) return; // hidden (split screen): nothing to fill
   const step = Math.max(2, D / (W - ml));
   if (!surface) {
     ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.beginPath(); ctx.moveTo(X(0), base);

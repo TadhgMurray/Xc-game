@@ -174,6 +174,7 @@ export function quickRace(app, preset = {}) {
   onPage({ click: (b) => {
     const { nav, course, track, v } = b.dataset, grp = b.closest('[data-k]');
     if (nav === 'home') return app.home();
+    if (course || track) { readNames(st, page); st.name = typed().trim() || st.name; }
     if (course) st.course = course;
     else if (track) st.track = track;
     else {

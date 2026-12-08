@@ -677,8 +677,10 @@ export class ChaseScenery {
     const x = B.x + B.ux * du + B.vx * dv, y = B.y + B.uy * du + B.vy * dv;
     if (y > cy || x < -20 || x > this.sc.W + 20) return;
     const k = B.k, h2 = H1(salt, 803);
+    // a dry country's verges stand knee-high (foxtail and wild oats gone to straw)
+    const tall = this.th.dry && !on ? 2.6 + 2 * H1(salt, 808) : 1;
     if (t === 'grass' || t === 'woods' || (t === 'dirt' && !on)) blades(
-        [P.d, P.m, P.l, P.y][rank(h2, [0.4, 0.8, 0.93])], [x, y, k], salt, h2);
+        [P.d, P.m, P.l, P.y][rank(h2, [0.4, 0.8, 0.93])], [x, y, k * tall], salt, h2);
     else if (t !== 'paved') { // a clod or a stone, its shadow side
       const r = (0.02 + h2 * 0.035) * k, ry = r * clamp(Math.abs(B.vy) / Math.max(1, k) * 2.2, 0.3, 0.7);
       const pc = h2 < 0.5 ? P.c : P.cl;

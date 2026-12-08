@@ -49,7 +49,7 @@ const app = {
     this.show('title'); renderMenu(); attract.start();
     import('./game/profiles.js').then((m) => m.setCareerOwner(null)).catch(() => {});
     loadProfile().then((m) => { m.autoSync(); }).catch(() => {});
-    if (store.get('harrier.reports')) import('./ui/report.js').then((m) => m.flushReports()).catch(() => {});
+    if (store.get('harrier.reportsWaiting')) import('./ui/report.js').then((m) => m.flushReports()).catch(() => {});
   },
   /** @param {string} html */
   modal(html) {

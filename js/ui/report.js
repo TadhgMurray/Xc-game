@@ -67,7 +67,7 @@ export function openReport(ctx = {}) {
   document.body.appendChild(ov);
   const ta = /** @type {HTMLTextAreaElement} */ (q('textarea', ov)), msg = /** @type {HTMLElement} */ (q('.rp-msg', ov));
   ta.focus();
-  ov.addEventListener('keydown', (e) => e.stopPropagation()); // typing doesn't steer the race
+  ov.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') ov.remove(); }); // typing doesn't steer the race
   ov.addEventListener('click', async (e) => {
     const b = hit(e, '[data-r]'), r = b?.dataset.r;
     if (r === 'close' || e.target === ov) return ov.remove();

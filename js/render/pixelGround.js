@@ -21,7 +21,7 @@ import { lineAt } from './sideScenery.js';
  */
 /**
  * @typedef {'grass' | 'rough' | 'clover' | 'dry' | 'bare' | 'earthD' | 'earthL' | 'pebble' | 'root' | 'mud' | 'water'
- * | 'leaf'} Kind
+ * | 'leaf' | 'scrub'} Kind
  */
 /**
  * @typedef {{ X: number, Y: number, u: number, v: number, big: boolean }} At where a mark lies, its shape (u, v) and
@@ -74,7 +74,9 @@ function makeKit(theme) {
     dirt: [dt[1], dt[2], dt[4], dt[6], dt[7]],
     mud: [md[0], md[1], md[2], md[4]],
     water: [r(mix(theme.sky[1], '#59646e', 0.35), 3)[1], r(mix(theme.sky[1], '#ffffff', 0.4), 3)[1]],
-    stone: ['#4e5254', '#8e8e88', '#b9b7ae'],
+    // a dry country's stones are the trail's own decomposed granite, not grey
+    stone: theme.dry ? [dt[2], dt[5], dt[8]] : ['#4e5254', '#8e8e88', '#b9b7ae'],
+    scrub: r(mix(theme.rough, '#6f7d5a', 0.7), 5, 0.6, 0.4), // sage and buckwheat
     root: ['#33261c', '#54443a', '#7a6650'],
   };
 }
@@ -113,7 +115,10 @@ const DRAW = {
   grass: (B, K, p) => emitBlades(B, p, K.grass),
   rough: (B, K, p) => emitBlades(B, p, K.rough),
   clover: (B, K, p) => { emitStamp(B, p, K.clover, CLOVER); if (p.v < 0.3) B.px(p.X, p.Y - 2, '#f2efe2'); },
-  dry: (B, K, p) => { B.px(p.X, p.Y, K.dry[2]); B.px(p.X + 1, p.Y - 1, K.dry[3]); if (p.big) B.px(p.X - 1, p.Y, K.dry[1]); },
+  dry: (B, K, p) => {
+    if (p.big && p.v < 0.5) { emitStamp(B, p, K.dry, BLADES[2 + Math.floor(p.u * 3)]); return; } // a standing clump
+    B.px(p.X, p.Y, K.dry[2]); B.px(p.X + 1, p.Y - 1, K.dry[3]); if (p.big) B.px(p.X - 1, p.Y, K.dry[1]);
+  },
   bare: (B, K, p) => {
     const n = 2 + Math.floor(p.u * (p.big ? 4 : 2));
     B.px(p.X, p.Y, K.dirt[3], n);
@@ -142,6 +147,12 @@ const DRAW = {
     const n = 1 + Math.floor(p.u * (p.big ? 3 : 2));
     B.px(p.X, p.Y, K.water[1], n); B.px(p.X - 1, p.Y + 1, K.water[0], n + 1);
   },
+  scrub: (B, K, p) => {
+    const T = K.scrub;
+    if (!p.big) { B.px(p.X, p.Y, T[1]); B.px(p.X, p.Y - 1, T[3]); return; }
+    B.px(p.X - 1, p.Y, T[0], 4); B.px(p.X - 1, p.Y - 1, T[1], 3); B.px(p.X, p.Y - 2, T[3], 2); B.px(p.X + 1, p.Y - 1, T[2]);
+    if (p.v < 0.4) B.px(p.X, p.Y - 3, '#efe9d8'); // a buckwheat head
+  },
   leaf: (B, _K, p) => B.px(p.X, p.Y, AUTUMN[Math.floor(p.u * AUTUMN.length)], p.big && p.v < 0.5 ? 2 : 1),
 };
 /** @param {PxBatch} B @param {Theme} th @param {Kind} kind @param {At} p */
@@ -167,7 +178,13 @@ const thick = (s, l) => 0.35 + patch(s, l, 24) * 0.9;
  * What lies on grass beside the course (open ground or the woods).
  * @param {number} r @param {number} s @param {number} l @param {boolean} woods @param {boolean} leaves @returns {Kind}
  */
-function fieldKind(r, s, l, woods, leaves) {
+function fieldKind(r, s, l, woods, leaves, dry = false) {
+  if (dry && !woods) { // dry golden grass, sage scrub, bare decomposed granite between
+    const pc = patch(s, l, 22), pd = patch(s, l, 23);
+    if (pc > 0.55 && r < 0.18 + (pc - 0.55) * 1.4) return 'scrub';
+    if (pd > 0.62 && r < 0.3) return 'bare';
+    return r < 0.88 ? 'dry' : 'rough';
+  }
   if (woods) {
     const pl = patch(s, l, 21);
     if (leaves && r < 0.1 + pl * 0.75) return 'leaf'; // drifts of leaves
@@ -181,7 +198,7 @@ function fieldKind(r, s, l, woods, leaves) {
   return r < 0.94 ? 'rough' : 'dry';
 }
 
-/** @typedef {{ t: string, wet: number, leaves: boolean, onLine: boolean, edge: boolean, mud: number }} Ground */
+/** @typedef {{ t: string, wet: number, leaves: boolean, onLine: boolean, edge: boolean, mud: number, dry?: boolean }} Ground */
 /** @typedef {(r: number, s: number, l: number, g: Ground, earth: Kind) => Kind | null} Pick */
 /** @type {Pick} churned clods, and water lying in the ruts */
 const mudKind = (r, s, l, g) => {
@@ -200,7 +217,7 @@ const woodsKind = (r, s, l, g, earth) => {
   return r < 0.97 ? earth : 'pebble';
 };
 /** @type {Pick} stones lie in stony stretches */
-const trailKind = (r, s, l, _g, earth) => (r < (patch(s, l, 25) > 0.6 ? 0.55 : 0.94) ? earth : 'pebble');
+const trailKind = (r, s, l, g, earth) => (r < (patch(s, l, 25) > 0.6 ? 0.55 : g.dry ? 0.985 : 0.94) ? earth : 'pebble');
 /** @type {Partial<Record<string, Pick>>} */
 const PICK = { grass: grassKind, woods: woodsKind, dirt: trailKind, gravel: trailKind, sand: trailKind };
 /**
@@ -232,7 +249,7 @@ export function pxFieldSide(sc, ctx, s0, s1) {
       if (rnd(key, 1) > (woods ? 0.7 : 0.6) * thick(s, ll) * (1 - far * 0.75) * (1 - snow * 0.8)) continue;
       const p = { X: Math.round(sc.sx(s) * a), Y: Math.round(sc.ly(s, ll) * a), u: rnd(key, 5), v: rnd(key, 6),
           big: far < 0.45 };
-      if (p.Y >= yTop + 1) mark(B, sc.theme, fieldKind(rnd(key, 4), s, ll, woods, leaves), p);
+      if (p.Y >= yTop + 1) mark(B, sc.theme, fieldKind(rnd(key, 4), s, ll, woods, leaves, !!sc.theme.dry), p);
     }
   }
   B.draw(ctx, a);
@@ -250,7 +267,7 @@ export function pxCourseSide(sc, ctx, a0, b0) {
     const sm = clamp(m, 0, tr.D), i = tr.idx(sm), w = tr.widthAt(sm), ln = lineAt(tr, m, w, i);
     const hw = Math.min(w * 0.5, 0.9 + w * 0.04);
     /** @type {Ground} */
-    const g = { t: tr.terr[i], wet, leaves: !!sc.theme.leaves, onLine: false, edge: false, mud: 0 };
+    const g = { t: tr.terr[i], wet, leaves: !!sc.theme.leaves, onLine: false, edge: false, mud: 0, dry: !!sc.theme.dry };
     for (let c = 0; c < w * 3; c++) {
       const key = m * 7919 + c, l = (c + rnd(key, 3)) / 3, s = m + rnd(key, 2);
       if (rnd(key, 1) > 0.55 * thick(s, l) * (1 - snow * 0.6)) continue;
@@ -284,7 +301,7 @@ export function pxChaseStrip(scn, x, a, b, { woods, fade, reach }) {
     scn, a, q, W: scn.sc.W * q, woods, B: new PxBatch(), snow: clamp(wxs?.snow ?? 0, 0, 1),
     Hl: (scn.layer?.height ?? Infinity) + 3, // marks below the view (under the console) aren't made
     mud: a.mud + grass * wet, rut: a.rut + grass * wet,
-    g: { t: a.terr, wet, leaves: !!scn.sc.theme.leaves, onLine: false, edge: false, mud: 0 },
+    g: { t: a.terr, wet, leaves: !!scn.sc.theme.leaves, onLine: false, edge: false, mud: 0, dry: !!scn.sc.theme.dry },
   };
   for (let m = Math.ceil(a.s); m < b.s; m++) {
     zoneMarks(S, m, 0, 0, a.hw);
@@ -322,7 +339,7 @@ function zoneMarks(S, m, zone, off, half) {
     if (rnd(key, 6) > thick(s, l) * (1 - S.snow * (zone ? 0.92 : 0.6))) continue; // snow lying covers most of it
     g.onLine = Math.abs(u) < a.hw * 0.4; g.edge = Math.abs(u) > a.hw * 0.7;
     g.mud = (g.onLine ? S.rut : S.mud) > 0.6 ? 1 : 0;
-    const kind = zone ? fieldKind(r, s, l, S.woods, g.leaves) : courseKind(r, s, l, g);
+    const kind = zone ? fieldKind(r, s, l, S.woods, g.leaves, g.dry) : courseKind(r, s, l, g);
     // close up, flecks of earth on a trail are flat squares of nearly its own colour, and a full
     // cover of them reads as a blotchy grid: keep one in five
     if ((kind === 'earthD' || kind === 'earthL') && !zone && rnd(key, 7) > 0.2) continue;

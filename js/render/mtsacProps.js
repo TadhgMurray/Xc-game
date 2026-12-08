@@ -79,6 +79,15 @@ export function xcSpecialSurface(v, F, a, b, d) {
     return;
   }
   if (v.sc.course.id !== 'mtsac') return;
+  if (a.terr === 'dirt' && a.hw > 1.6) { // the fire roads carry a maintenance truck's two wheel ruts
+    const th = v.sc.theme, rut = F.fog(shade(th.dirt, -0.09), d), lip = F.fog(shade(th.dirt, 0.06), d);
+    const wob = (/** @type {Sample} */ q) => Math.sin(q.s / 23) * 0.35;
+    for (const o of [-0.8, 0.8]) {
+      const ca = o + wob(a), cb = o + wob(b);
+      v.poly(ctx, [v.edge(a, ca - 0.17, 0.021), v.edge(b, cb - 0.17, 0.021), v.edge(b, cb + 0.17, 0.021), v.edge(a, ca + 0.17, 0.021)], rut);
+      v.poly(ctx, [v.edge(a, ca + 0.17, 0.021), v.edge(b, cb + 0.17, 0.021), v.edge(b, cb + 0.26, 0.021), v.edge(a, ca + 0.26, 0.021)], lip);
+    }
+  }
   if (inSpans(a.s, ROAD_LINES)) {
     ctx.strokeStyle = F.fog('#e5b832', d);
     for (const o of [-0.14, 0.14]) v.line(ctx, v.pt(a, o, 0.03), v.pt(b, o, 0.03), 0.1);

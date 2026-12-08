@@ -77,7 +77,7 @@ export const XC_COURSES = [
       [55.5, 21.5], [55.5, 24.5]],
     source: { map: 'Mt. SAC 3-Mile Course Map', elev: 'USGS NED 10 m' },
     theme: { sky: ['#1f6fd6', '#9ac5f4'], sun: [0.3, 0.18, '#fff7e0'], backdrop: 'mountains', back: '#9e958a',
-      trees: 'eucalyptus', grass: '#c49d5a', rough: '#b89254', dirt: '#d8c29c', crowd: 0.75, heat: true },
+      trees: 'eucalyptus', grass: '#c49d5a', rough: '#b89254', dirt: '#d8c29c', crowd: 0.75, heat: true, dry: true },
   },
   {
     id: 'franklin', name: 'Franklin Park', place: 'Boston, Massachusetts', country: 'USA', region: 'Northeast',

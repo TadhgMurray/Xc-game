@@ -115,6 +115,9 @@ export function profilePage(app, o = {}) {
   onPage({
     input: (t) => { if (t.id === 'pf-name') { clearTimeout(nameT); nameT = setTimeout(() => P.editProfile(p.id, { name: t.value }), 400); } },
     click: async (b) => {
+      // a name still waiting to be saved is saved first, so the next page shows it
+      const nm = /** @type {HTMLInputElement | null} */ (q('#pf-name'));
+      if (nameT !== undefined && nm) { clearTimeout(nameT); nameT = undefined; P.editProfile(p.id, { name: nm.value }); }
       if (b.dataset.o === 'back') return back();
       if (b.dataset.kit) { P.editProfile(p.id, { kit: b.dataset.kit }); return rer(); }
       if (b.dataset.use) { P.setActive(b.dataset.use); return rer(); }

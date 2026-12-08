@@ -386,7 +386,7 @@ const GREENS = {
 function makeTreeLine(scn, h, haze, salt) {
   const th = scn.th, k = th.trees, hz = th.sky[1], q = Math.min(2, scn.sc.dpr || 1), w = 2400, H = h * 1.6;
   const R = new RNG(scn.seed + salt);
-  const { c, x } = canvas(Math.round(w * q), Math.round(H * q));
+  const { c, x } = canvas(Math.round(w * q), Math.max(1, Math.round(H * q))); // a sliver of view still makes one
   x.scale(q, q);
   const blueHaze = mix(hz, '#8fa3b8', 0.35), greens = GREENS[k] ?? ['#4f6b34', '#5d7a3a', '#3f5a2c'];
   /** @param {string} col @param {number} [t] */
