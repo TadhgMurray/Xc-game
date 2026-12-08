@@ -649,12 +649,17 @@ export class ChaseView {
     const near = (/** @type {number} */ s) => bridges.some((x) => Math.abs(s - x.at) < 12);
     let col = woods ? mix(th.rough, '#2c3a22', 0.45) : th.rough;
     if (dA || dB) col = near(a.s) && near(b.s) ? '#5a5e60' : shade(mix(th.rough, '#3c4a2c', 0.3), -0.1);
-    if (roof) col = '#3d4b52';
+    if (roof) col = mix(th.rough, '#7a9a52', 0.25); // the museum roof is turf, mown short
     col = shade(col, clamp(a.g * 1.6, -0.12, 0.12));
     const pts = [this.edge(a, -(a.hw + vw), -dA), this.edge(b, -(b.hw + vw), -dB), this.edge(b, b.hw + vw, -dB),
         this.edge(a, a.hw + vw, -dA)];
     this.poly(F.ctx, pts, F.fog(col, d), true);
     this.scn?.verge(F.ctx, a, b, { d, col, fog: F.fog, woods, vw, dA, dB, special: !!(dA || dB) || roof });
+    if (roof) { // its concrete rim, where the roof drops away to the glass front
+      const o = a.hw + vw, p = b.hw + vw;
+      for (const sg of [-1, 1]) this.poly(F.ctx, [this.edge(a, sg * (o - 0.5), 0), this.edge(b, sg * (p - 0.5), 0),
+          this.edge(b, sg * p, 0), this.edge(a, sg * o, 0)], F.fog('#c3bfb5', d));
+    }
     if (dA || dB) underBridge(this, F, a, b, { d, vw, bridges });
   }
   /** One strip of a track. @param {Frame} F @param {Sample} a @param {Sample} b */

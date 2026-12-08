@@ -409,6 +409,6 @@ export function flattenSide(S) {
   posterize(S.canopy, 6);
   for (const k in S.blobs) S.blobs[k].forEach((c) => posterize(rim(c), 1, { alpha: [0, 0.2, 0.4] }));
   S.litter = null; // leaves lie as pixel flecks instead (pxFieldSide)
-  S.shadow?.forEach((c) => posterize(c, 1, { alpha: [0, 0.15, 0.3] }));
+  S.shadow?.forEach((c) => posterize(rim(c), 1, { alpha: [0, 0.15, 0.3] })); // rimmed, or each tree shadow lay as a box
   S.soil?.forEach((c) => posterize(rim(c), 1, { alpha: [0, 0.2, 0.35] }));
 }
