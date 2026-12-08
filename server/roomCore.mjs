@@ -37,6 +37,9 @@ function parseClientMsg(text) {
   try { raw = JSON.parse(text); } catch { return null; }
   if (!raw || typeof raw !== 'object') return null;
   const m = /** @type {Record<string, unknown>} */ (raw);
+  // JSON.parse takes nesting that JSON.stringify can't write back (a deep enough array throws
+  // RangeError when relayed, which would take the whole process down): refuse it here
+  if (m.data !== undefined) { try { JSON.stringify(m.data); } catch { return null; } }
   switch (m.t) {
     case 'join': return { t: 'join', room: typeof m.room === 'string' ? m.room : '' };
     case 'msg': return typeof m.topic === 'string' && m.topic.length <= 40

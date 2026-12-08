@@ -128,7 +128,10 @@ function unpackBin(buf, who) {
 }
 /** @param {unknown[]} list @param {Map<string, string>} prevIdToPid */
 function bindPeers(list, prevIdToPid) {
-  const prevOwner = new Map([...prevIdToPid].map(([id, pid]) => [pid, id]));
+  // a pid stays with the connection that had it while that connection is still listed (a stale
+  // socket can't take it over); once that one has gone, the reconnected socket gets it
+  const listed = new Set(list.map((p) => (isMsg(p) && typeof p.id === 'string' ? p.id : '')));
+  const prevOwner = new Map([...prevIdToPid].filter(([id]) => listed.has(id)).map(([id, pid]) => [pid, id]));
   const who = /** @type {Map<number, string>} */ (new Map());
   const slotOf = /** @type {Map<string, number>} */ (new Map());
   const idToPid = /** @type {Map<string, string>} */ (new Map());
@@ -184,6 +187,8 @@ export function wsTransport(url) {
         } else if (m.t === 'msg') {
           const bound = typeof m.from === 'string' ? idToPid.get(m.from) : undefined;
           if (bound && isMsg(m.data) && typeof m.data.from === 'string' && m.data.from !== bound) return;
+          // nor may any other connection, one that never said who it is included, speak as a player in the room
+          if (isMsg(m.data) && typeof m.data.from === 'string' && slotOf.has(m.data.from) && bound !== m.data.from) return;
           L.hear(m.topic, m.data);
         } else if (m.t === 'peers') {
           const list = Array.isArray(m.peers) ? m.peers : [];

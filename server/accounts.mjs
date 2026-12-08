@@ -208,18 +208,25 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
       if (tm[2] === '/join' && M === 'POST') {
         if (member) return [200, { ok: true }];
         if (T.members.length >= MAX_TEAM) return [400, { error: 'That team is full.' }];
+        // every team an account is in counts towards its limit, joined or made
+        const mine = users.users[me.uid].teams ||= [];
+        if (mine.length >= MAX_TEAMS_PER_USER) return [400, { error: 'That is enough teams for one account.' }];
         T.members.push(me.uid); write(teamFile(T.code), T);
+        mine.push(T.code); saveUsers();
         return [200, { ok: true }];
       }
       if (!member) return [403, { error: 'Join the team first.' }];
       if (tm[2] === '/leave' && M === 'POST') {
         T.members = T.members.filter((u) => u !== me.uid); delete T.rows[me.uid];
-        if (T.owner === me.uid) {
-          T.owner = T.members[0] ?? null;
-          const u = users.users[me.uid];
-          if (u?.teams) { u.teams = u.teams.filter((c) => c !== T.code); saveUsers(); }
-        }
-        write(teamFile(T.code), T);
+        if (T.owner === me.uid) T.owner = T.members[0] ?? null;
+        const u = users.users[me.uid];
+        if (u?.teams) { u.teams = u.teams.filter((c) => c !== T.code); saveUsers(); }
+        // the last one out: the team goes (or making and leaving teams would fill the disk)
+        if (!T.members.length) {
+          const f = teamFile(T.code);
+          docCache.delete(f); respCache.clear();
+          try { fs.unlinkSync(f); } catch { /* already gone */ }
+        } else write(teamFile(T.code), T);
         return [200, { ok: true }];
       }
       if (!tm[2] && M === 'GET') return [200, { code: T.code, owner: T.owner, members: T.members, rows: T.rows }];

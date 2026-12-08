@@ -18,6 +18,12 @@ harrierxc.com, www.harrierxc.com {
 		lb_policy uri_hash
 	}
 
+	# the stats page: setup.sh puts it behind a password (caddy hash-password makes the hash)
+	@stats path /stats /stats/* /api/stats
+	basic_auth @stats {
+		admin <hash from caddy hash-password>
+	}
+
 	handle /api/* {
 		reverse_proxy 127.0.0.1:8787
 	}

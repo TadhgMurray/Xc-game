@@ -19,8 +19,10 @@ const dec = new TextDecoder();
  *   subscribe(t: string): void, unsubscribe(t: string): void } | null }} FastPeer
  */
 
-/** @param {{ port?: number, host?: string, maxRoom?: number, maxDir?: number, dirEveryMs?: number, maxMsg?: number, origins?: string[] | null, tag?: string, log?: (...a: unknown[]) => void }} [o] */
-export async function startFastRelay({ port = 8800, host = '0.0.0.0', maxRoom = 72, maxDir = 500, dirEveryMs = 1000, maxMsg = 64 * 1024, origins = null, tag = '', log = () => {} } = {}) {
+/** @param {{ port?: number, host?: string, maxRoom?: number, maxDir?: number, dirEveryMs?: number, maxMsg?: number, origins?: string[] | null, tag?: string, maxPerIp?: number, log?: (...a: unknown[]) => void }} [o] */
+export async function startFastRelay({ port = 8800, host = '0.0.0.0', maxRoom = 72, maxDir = 500, dirEveryMs = 1000, maxMsg = 64 * 1024, origins = null, tag = '', maxPerIp = 24, log = () => {} } = {}) {
+  /** @type {Map<string, number>} */
+  const perIp = new Map();
   const { default: uWS } = await import('uWebSockets.js');
   const app = uWS.App();
   let nextId = 1;
@@ -52,8 +54,14 @@ export async function startFastRelay({ port = 8800, host = '0.0.0.0', maxRoom = 
     upgrade: (res, req, context) => {
       const origin = req.getHeader('origin'), want = req.getQuery('room') ?? '';
       if (origins && origin && !origins.includes(origin)) { res.writeStatus('403 Forbidden').end(); return; }
+      // a cap on sockets from one address, so one client can't fill the race list for everyone
+      // (behind Caddy the address is the proxy's: the client's is the first X-Forwarded-For)
+      const raw = Buffer.from(res.getRemoteAddressAsText()).toString();
+      const local = /^(127\.|::1$|::ffff:127\.|0000:0000:0000:0000:0000:0000:0000:0001)/.test(raw);
+      const ip = (local && req.getHeader('x-forwarded-for').split(',')[0].trim()) || raw;
+      if ((perIp.get(ip) ?? 0) >= maxPerIp) { res.writeStatus('429 Too Many Requests').end(); return; }
       res.upgrade({
-        id: 'c' + tag + (nextId++).toString(36), want: ROOM_RE.test(want) ? want : '',
+        ip, id: 'c' + tag + (nextId++).toString(36), want: ROOM_RE.test(want) ? want : '',
         room: null, slot: 0, presence: null, tokens: 200, last: Date.now(), ws: null,
       }, req.getHeader('sec-websocket-key'), req.getHeader('sec-websocket-protocol'), req.getHeader('sec-websocket-extensions'), context);
     },
@@ -61,11 +69,19 @@ export async function startFastRelay({ port = 8800, host = '0.0.0.0', maxRoom = 
       const u = /** @type {FastPeer} */ (ws.getUserData());
       u.ws = ws;
       if (!core.spend(u)) return;
-      if (isBinary) core.onBinary(u, new Uint8Array(buf), true);
-      else core.onText(u, dec.decode(buf));
+      // a throw here would end the process and every race on it: drop the sender instead
+      try {
+        if (isBinary) core.onBinary(u, new Uint8Array(buf), true);
+        else core.onText(u, dec.decode(buf));
+      } catch (e) { log('bad message', /** @type {Error} */ (e).message); try { ws.end(1008); } catch { /* closed */ } }
     },
-    open: () => core.connected(1),
-    close: (ws) => { core.connected(-1); core.leave(/** @type {FastPeer} */ (ws.getUserData()), true); },
+    open: (ws) => { core.connected(1); const ip = ws.getUserData().ip; perIp.set(ip, (perIp.get(ip) ?? 0) + 1); },
+    close: (ws) => {
+      core.connected(-1);
+      const u = ws.getUserData(), n = (perIp.get(u.ip) ?? 1) - 1;
+      if (n > 0) perIp.set(u.ip, n); else perIp.delete(u.ip);
+      core.leave(/** @type {FastPeer} */ (u), true);
+    },
   });
   // the counts for the stats page (server/stats.mjs asks each worker), only from this machine
   app.get('/stats', (res) => {

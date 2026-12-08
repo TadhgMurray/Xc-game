@@ -47,6 +47,9 @@ if ! command -v caddy >/dev/null; then
   curl -fsSL 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
   apt-get -o DPkg::Lock::Timeout=900 update -q
   apt-get -o DPkg::Lock::Timeout=900 install -y -q caddy
+else
+  # kept up to date (the stats page's password needs Caddy 2.8 or later)
+  apt-get -o DPkg::Lock::Timeout=900 install -y -q --only-upgrade caddy
 fi
 caddy version
 
@@ -114,7 +117,8 @@ STATS_HASH="$(caddy hash-password --plaintext "$(cat "$PASSFILE")")"
 
 UPSTREAMS=""
 for i in $(seq 0 $((WORKERS - 1))); do UPSTREAMS="$UPSTREAMS 127.0.0.1:$((8800 + i))"; done
-cat > /etc/caddy/Caddyfile <<EOF
+# written beside the live one and checked before it replaces it, so a bad one never goes live
+cat > /etc/caddy/Caddyfile.new <<EOF
 # written by server/setup.sh; run it again rather than editing this
 
 www.$DOMAIN {
@@ -152,7 +156,9 @@ $DOMAIN {
 	}
 }
 EOF
-caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
+caddy validate --config /etc/caddy/Caddyfile.new --adapter caddyfile >/dev/null || {
+  echo "The new Caddy settings didn't check out (above); the old ones are still in place."; exit 1; }
+mv /etc/caddy/Caddyfile.new /etc/caddy/Caddyfile
 mkdir -p /etc/systemd/system/caddy.service.d
 printf '[Service]\nLimitNOFILE=1048576\n' > /etc/systemd/system/caddy.service.d/files.conf
 
