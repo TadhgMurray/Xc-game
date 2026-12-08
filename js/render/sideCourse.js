@@ -332,8 +332,9 @@ export function drawPuddle(sc, ctx, x, y, rx, ry, n, rain = 0) {
   };
   ctx.fillStyle = 'rgba(30,21,14,0.4)'; blob(x, y + ry * 0.35, rx * 1.06, ry * 1.15); ctx.fill(); // the wet near bank
   const g = ctx.createLinearGradient(0, y - ry, 0, y + ry);
-  g.addColorStop(0, rgba(mix(th.sky[1], '#8a8f88', 0.2), 0.75));
-  g.addColorStop(1, rgba(mix(th.sky[0], '#2a323a', 0.5), 0.7));
+  // muddy water: the sky in it darkened toward the ground (pale, it read as a grey slab)
+  g.addColorStop(0, rgba(mix(mix(th.sky[1], '#5a6058', 0.45), th.dirt, 0.3), 0.8));
+  g.addColorStop(1, rgba(mix(mix(th.sky[0], '#262c30', 0.6), th.dirt, 0.3), 0.8));
   ctx.fillStyle = g; blob(x, y, rx, ry); ctx.fill();
   if (rain <= 0.05) return;
   ctx.strokeStyle = `rgba(235,242,248,${(0.25 + rain * 0.3).toFixed(2)})`; ctx.beginPath();

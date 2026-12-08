@@ -173,7 +173,9 @@ export class Scene {
     // (never in a dry country); deeper on a wet day. Seeded by the race, so it holds all race.
     const rs = (/** @type {{ cfg?: { seed?: number } }} */ (race).cfg?.seed ?? this.seed) >>> 0;
     const u = (/** @type {number} */ k) => (Math.imul(rs ^ k, 2654435761) >>> 0) / 4294967296;
-    this.lying = this.theme.dry || this.course.track ? 0 : (this.wet || u(17) < 0.5 ? 0.3 + u(29) * 0.45 : 0);
+    // a dry country gets it seldom and shallow (a sprinkler, a storm earlier in the week)
+    const odds = this.theme.dry ? 0.15 : 0.5, deep = this.theme.dry ? 0.25 : 0.45;
+    this.lying = this.course.track ? 0 : (this.wet || u(17) < odds ? 0.3 + u(29) * deep : 0);
     this.hays = this.track.features.filter((f) => f.type === 'hay');
     this.geom = this.course.track ? ovalOf(this.course) : null; // lanes, and the bank on an indoor oval
     this.camS = (race.player ?? race.runners[0]).s;

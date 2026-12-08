@@ -8,6 +8,7 @@ import { trainWeek, freshness, MILES } from './training.js';
 import * as Body from './training.js';
 import * as W from './workouts.js';
 import * as R from './recruiting.js';
+import { isIndoor } from './indoor.js';
 import { CULTURE, distanceFromHome } from './programs.js';
 import {
   note, saveCareer, current, program, progMods, thisWeek, coachPlanFor, autoPlan, copyAth, proOffer, endPart,
@@ -434,7 +435,7 @@ function sinceBack(c, bk) {
 function raceLoad(c, e) {
   const a = c.ath, b = bodyOf(a), trk = c.part === 'track';
   // indoor and outdoor are both the track part, with their own week numbers: only this season's races count
-  const indoor = trk && I.isIndoor(c);
+  const indoor = trk && isIndoor(c);
   const mine = c.history.filter((h) => h.s === c.season && !!h.place && !!h.track === trk && (!trk || !!h.indoor === indoor));
   const rows = mine.filter((h) => h.key === e.meet.key && h.week === e.week);
   if (!rows.length) return;

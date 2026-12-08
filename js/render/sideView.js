@@ -366,8 +366,9 @@ function drawTape(sc, ctx, [s0, s1], depthFn, back) {
 }
 
 // ------------------------------------------------------------------ the course
-/** the colour of the ground at slice i @param {Scene} sc @param {number} i */
-function surfaceColor(sc, i) {
+/** the colour of the ground at slice i, shaded by its grade unless `graded` is false @param {Scene} sc
+ * @param {number} i @param {boolean} [graded] */
+function surfaceColor(sc, i, graded = true) {
   const tr = sc.track, th = sc.theme, t = tr.terr[i];
   /** @type {Record<string, string | undefined>} */
   const col = {
@@ -378,7 +379,7 @@ function surfaceColor(sc, i) {
   let c = col[t] ?? th.grass;
   const mud = tr.goingAt(i)?.firm ?? tr.mudAt(i); // mud lines: the ground beside the churned line
   if (t === 'grass' && mud > 0.15) c = mix(c, '#5a4330', mud * 0.5);
-  return shade(c, clamp(tr.grade[i] * 1.6 * -sc.sunDir, -0.16, 0.16));
+  return graded ? shade(c, clamp(tr.grade[i] * 1.6 * -sc.sunDir, -0.16, 0.16)) : c;
 }
 /** the course's surface, a slice a metre, feathered between surfaces
  * @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b */
@@ -386,12 +387,14 @@ function surface(sc, ctx, a, b) {
   const tr = sc.track, D = tr.D, bank = !!sc.geom?.bank;
   for (let s = a; s < b; s++) {
     const i = tr.idx(clamp(s, 0, D)), w = tr.widthAt(clamp(s, 0, D)), w2 = tr.widthAt(clamp(s + 1, 0, D));
-    let c = surfaceColor(sc, i);
-    if (tr.terr[i] === 'grass' && Math.floor(s / 5) % 2) c = shade(c, 0.045);
+    // (in the pixel style no five-metre mowing bands and no shading by grade: each metre's slightly
+    // different colour was snapped to the palette as a hard-edged block on the course)
+    let c = surfaceColor(sc, i, !sc.pixel);
+    if (!sc.pixel && tr.terr[i] === 'grass' && Math.floor(s / 5) % 2) c = shade(c, 0.045);
     // feather a change of surface over a few metres rather than a ruled edge
     for (let k = 1; k <= 3; k++) {
       const j = [tr.idx(clamp(s - k, 0, D)), tr.idx(clamp(s + k, 0, D))].find((q) => tr.terr[q] !== tr.terr[i]);
-      if (j !== undefined) { c = mix(c, surfaceColor(sc, j), 0.5 * (1 - (k - 0.5) / 3.5)); break; }
+      if (j !== undefined) { c = mix(c, surfaceColor(sc, j, !sc.pixel), 0.5 * (1 - (k - 0.5) / 3.5)); break; }
     }
     const x0 = sc.sx(s) - 0.5, x1 = sc.sx(s + 1) + 0.5;
     // a banked bend's near edge is raised

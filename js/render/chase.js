@@ -640,6 +640,15 @@ export class ChaseView {
     }
     this.scn?.endLayer(ctx);
   }
+  /**
+   * How much a slope darkens or lightens the ground. In the pixel style in a few steps: every strip
+   * a shade apart was snapped to the palette on its own, a patchwork of light and dark slabs.
+   * @param {number} g
+   */
+  gradeShade(g) {
+    const k = clamp(g * 1.6, -0.12, 0.12);
+    return this.sc.pp ? Math.round(k / 0.06) * 0.06 : k;
+  }
   /** One strip of the field beside a cross country course. @param {Frame} F @param {Sample} a @param {Sample} b */
   verge(F, a, b) {
     const th = this.sc.theme, tr = this.sc.track, d = depthOf(a, b), woods = a.terr === 'woods', vw = this.vergeW(a);
@@ -650,7 +659,7 @@ export class ChaseView {
     let col = woods ? mix(th.rough, '#2c3a22', 0.45) : th.rough;
     if (dA || dB) col = near(a.s) && near(b.s) ? '#5a5e60' : shade(mix(th.rough, '#3c4a2c', 0.3), -0.1);
     if (roof) col = mix(th.rough, '#7a9a52', 0.25); // the museum roof is turf, mown short
-    col = shade(col, clamp(a.g * 1.6, -0.12, 0.12));
+    col = shade(col, this.gradeShade(a.g));
     const pts = [this.edge(a, -(a.hw + vw), -dA), this.edge(b, -(b.hw + vw), -dB), this.edge(b, b.hw + vw, -dB),
         this.edge(a, a.hw + vw, -dA)];
     this.poly(F.ctx, pts, F.fog(col, d), true);
@@ -665,7 +674,7 @@ export class ChaseView {
   /** One strip of a track. @param {Frame} F @param {Sample} a @param {Sample} b */
   trackStrip(F, a, b) {
     const ctx = F.ctx, d = depthOf(a, b), D = this.sc.track.D, race = this.sc.race;
-    this.poly(ctx, this.band(a, b, 0, 0.02), F.fog(shade(this.sc.course.surface ?? '', clamp(a.g * 1.6, -0.12, 0.12)), d),
+    this.poly(ctx, this.band(a, b, 0, 0.02), F.fog(shade(this.sc.course.surface ?? '', this.gradeShade(a.g)), d),
         true);
     for (const s0 of [0, D]) if (a.s <= s0 && b.s > s0) this.whiteLine(F, s0, this.hw(s0 - 0.5), '#f4f1e8');
     // the finish line comes round every lap
@@ -698,7 +707,7 @@ export class ChaseView {
     let col = SURF[a.terr] ?? th.dirt;
     if (a.terr === 'grass') col = mix(th.grass, '#d9cf9a', 0.12);
     if (a.terr === 'mud') col = mix(th.dirt, '#3e2b1d', 0.5);
-    col = shade(this.scn?.courseColor(a, col) ?? col, clamp(a.g * 1.6, -0.12, 0.12));
+    col = shade(this.scn?.courseColor(a, col) ?? col, this.gradeShade(a.g));
     this.poly(ctx, this.band(a, b, 0, 0.02), F.fog(col, d), true);
     this.scn?.course(ctx, a, b, { d, col, fog: F.fog });
     xcSpecialSurface(this, F, a, b, d);
