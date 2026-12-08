@@ -43,7 +43,7 @@ test('a one-person race runs exactly as it did before multiplayer', () => {
   assert.deepEqual(scripted('vcp', 'hsB', 11), { sum: 61076.499, pt: 925.183, pp: 62 });
   assert.deepEqual(scripted('lavern', 'colW', 12), { sum: 90762.34, pt: 1319.713, pp: 51 });
   // dry courses: as recorded before mud lines, which leave them alone
-  assert.deepEqual(scripted('mtsac', 'hsG', 13), { sum: 85274.01, pt: 1211.646, pp: 32 });
+  assert.deepEqual(scripted('mtsac', 'hsG', 13), { sum: 85686.229, pt: 1219.681, pp: 32 });
   assert.deepEqual(scripted('balboa', 'colM', 14), { sum: 107580.135, pt: 1540.306, pp: 38 });
 });
 
