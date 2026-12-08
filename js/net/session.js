@@ -507,7 +507,7 @@ export class GuestSession extends Session {
       // racing: every other second is enough (the host waits five before giving up on anyone)
       if (++this.raceBeat % 2) return;
       const h = { to: this.hostPid, ...(this.lastT != null ? { e: this.lastT, ed: now - this.lastAt } : {}) };
-      this.send(T.hello, this.chan.kind === 'ws' ? { _bin: packHello(h) } : h);
+      this.send(T.hello, this.chan.kind === 'ws' ? { _bin: packHello(h), to: this.hostPid } : h);
       return;
     }
     const me = this.me;
@@ -574,7 +574,7 @@ export class GuestSession extends Session {
   sendInput(inp) {
     // over the relay as bytes; the artifact's room carries the message as it is
     const m = /** @type {ReturnType<typeof import('./protocol.js').encodeInput>} */ (inp);
-    this.send(T.input, this.chan.kind === 'ws' && Number.isInteger(m?.rid) ? { _bin: packInput(m) } : inp);
+    this.send(T.input, this.chan.kind === 'ws' && Number.isInteger(m?.rid) ? { _bin: packInput(m), ...(this.hostPid ? { to: this.hostPid } : {}) } : inp);
   }
 }
 

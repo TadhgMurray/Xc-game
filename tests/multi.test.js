@@ -239,6 +239,13 @@ test('the relay passes messages between players in a room, and only there', { sk
     H.broadcast();
     await until(() => lobby && lobby.pl.length === 2);
     // a race: frames and controls go as bytes, and arrive whole
+    // a bystander in the room: hears the host's frames, but not what the guest says to the host
+    const spy = await open('harrier-WXYZ'), spyBin = [];
+    spy.ws.binaryType = 'arraybuffer';
+    const spyText = spy.ws.onmessage;
+    spy.ws.onmessage = (e) => { if (e.data instanceof ArrayBuffer) spyBin.push(new Uint8Array(e.data)); else spyText(e); };
+    spy.ws.send(JSON.stringify({ t: 'presence', data: { pid: 'spyw' } }));
+    await until(() => spy.got.some((m) => m.t === 'peers' && m.peers.length === 3));
     const info = H.start(5);
     await until(() => lobby.ph === 'race');
     const frames = [], inputs = [];
@@ -249,7 +256,13 @@ test('the relay passes messages between players in a room, and only there', { sk
     await until(() => frames.length && inputs.length);
     assert.deepEqual(frames[0], { rid: lobby.rid, tick: 42, cd: 0, sp: 2, ck: 0xbeef, changes: [{ tick: 41, idx: 3, effort: 1025, sw: 9, steer: -1 }] });
     assert.deepEqual(inputs[0], { rid: lobby.rid, effort: 1.02, surge: true, follow: false, auto: false, touched: false, dip: false, steer: 1, resync: true });
-    H.close(); G.close(); a.ws.close(); c.ws.close();
+    for (let i = 0; i < 4; i++) G.hello();
+    await until(() => spyBin.some((u) => u[0] === 0x80));
+    await new Promise((r) => setTimeout(r, 100));
+    assert.ok(spyBin.every((u) => u[0] === 0x80), 'only the host frame: the guest spoke to the host alone');
+    const hostSlot = spy.got.findLast((m) => m.t === 'peers').peers.find((p) => p.data?.pid === 'hostw').s;
+    assert.equal(spyBin[0][1], hostSlot, 'the relay names the sender, not the sender itself');
+    H.close(); G.close(); a.ws.close(); c.ws.close(); spy.ws.close();
   } finally { await relay.close(); }
 });
 

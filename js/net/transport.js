@@ -109,27 +109,22 @@ function listeners() {
 
 // --- a WebSocket relay (server/relay.mjs) -------------------------------------------------
 const BIN_TOPICS = ['snap', 'input', 'lobby', 'hello', 'bye'];
-/** @param {string} topic @param {Msg} data */
-function packBin(topic, data) {
+/** [0x80 | topic, slot to send to (0: everyone)], body: the relay fills in who sent it
+ * @param {string} topic @param {Msg} data @param {number} to */
+function packBin(topic, data, to) {
   const tid = BIN_TOPICS.indexOf(topic);
-  const bin = /** @type {Uint8Array} */ (data._bin);
-  const from = typeof data.from === 'string' ? data.from : '';
-  if (tid < 0 || from.length > 64) return null;
-  const out = new Uint8Array(2 + from.length + bin.length);
-  out[0] = tid; out[1] = from.length;
-  for (let i = 0; i < from.length; i++) out[2 + i] = from.charCodeAt(i) & 0x7f;
-  out.set(bin, 2 + from.length);
+  if (tid < 0) return null;
+  const bin = /** @type {Uint8Array} */ (data._bin), out = new Uint8Array(2 + bin.length);
+  out[0] = 0x80 | tid; out[1] = to; out.set(bin, 2);
   return out;
 }
-/** @param {ArrayBuffer} buf */
-function unpackBin(buf) {
+/** @param {ArrayBuffer} buf @param {Map<number, string>} who slot -> pid */
+function unpackBin(buf, who) {
   const u = new Uint8Array(buf);
-  if (u.length < 3) return null;
-  const topic = BIN_TOPICS[u[0]], flen = u[1];
-  if (!topic || 2 + flen > u.length) return null;
-  let from = '';
-  for (let i = 0; i < flen; i++) from += String.fromCharCode(u[2 + i]);
-  return { topic, data: { v: PROTO, from, _bin: u.subarray(2 + flen) } };
+  if (u.length < 3 || !(u[0] & 0x80)) return null;
+  const topic = BIN_TOPICS[u[0] & 0x7f], from = who.get(u[1]);
+  if (!topic || !from) return null;
+  return { topic, data: { v: PROTO, from, _bin: u.subarray(2) } };
 }
 /** @param {string} url @returns {Transport} */
 export function wsTransport(url) {
@@ -140,6 +135,8 @@ export function wsTransport(url) {
       let ws = /** @type {WebSocket | null} */ (null);
       let mine = /** @type {unknown} */ (null);
       let closed = false, tries = 0, opened = false;
+      // the relay's slot for each player in the room, both ways
+      let who = /** @type {Map<number, string>} */ (new Map()), slotOf = /** @type {Map<string, number>} */ (new Map());
       const send = (/** @type {object} */ m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
       /** @type {Chan} */
       const chan = {
@@ -147,7 +144,7 @@ export function wsTransport(url) {
         emit: (topic, data) => {
           if (ws?.readyState !== 1) return;
           if (isMsg(data) && data._bin instanceof Uint8Array) {
-            const frame = packBin(topic, data);
+            const frame = packBin(topic, data, (typeof data.to === 'string' ? slotOf.get(data.to) : 0) ?? 0);
             if (frame) { ws.send(frame); return; }
           }
           ws.send(JSON.stringify({ t: 'msg', topic, data }));
@@ -166,6 +163,11 @@ export function wsTransport(url) {
         }
         else if (m.t === 'msg') L.hear(m.topic, m.data);
         else if (m.t === 'peers') {
+          who = new Map(); slotOf = new Map();
+          for (const p of Array.isArray(m.peers) ? m.peers : []) {
+            const pid = isMsg(p) && isMsg(p.data) ? p.data.pid : null;
+            if (isMsg(p) && typeof p.s === 'number' && p.s > 0 && typeof pid === 'string') { who.set(p.s, pid); slotOf.set(pid, p.s); }
+          }
           L.peers(normPeers((Array.isArray(m.peers) ? m.peers : []).map((p) => (isMsg(p) ? p.data : undefined))));
         }
       };
@@ -174,7 +176,7 @@ export function wsTransport(url) {
         ws.onopen = () => { tries = 0; send({ t: 'join', room: 'harrier-' + code }); if (mine) send({ t: 'presence', data: mine }); };
         ws.onmessage = (e) => {
           if (e.data instanceof ArrayBuffer) {
-            const u = unpackBin(e.data);
+            const u = unpackBin(e.data, who);
             if (u) L.hear(u.topic, u.data);
             return;
           }

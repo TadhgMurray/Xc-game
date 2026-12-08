@@ -16,7 +16,10 @@
 //   { t: 'leave' }
 // Relay to client:
 //   { t: 'joined', id, room }  { t: 'error', why }  { t: 'msg', topic, data, from }
-//   { t: 'peers', peers: [{ id, data }] }
+//   { t: 'peers', peers: [{ id, s, data }] }     s: the connection's slot in the room, 1-255
+// Binary frames: [0x80 | topic, slot, body]. From a client the slot says who gets it (0:
+// everyone else in the room); the relay sends it on with the sender's slot in its place.
+// Frames without the 0x80 bit go to everyone else unchanged.
 //
 // A room whose name ends in '-open' is a directory (the game's list of open races): it takes
 // up to `maxDir` connections instead of `maxRoom`, and its presence list goes out at most once
@@ -97,7 +100,7 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir
     socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
     socket.setNoDelay(true);
     all.add(socket); socket.on('close', () => all.delete(socket));
-    const c = { id: 'c' + (nextId++).toString(36), socket, room: null, presence: null, buf: Buffer.alloc(0), frag: null, fragOp: 0, tokens: 200, last: Date.now(), heard: Date.now(), dead: false };
+    const c = { id: 'c' + (nextId++).toString(36), socket, room: null, presence: null, slot: 0, buf: Buffer.alloc(0), frag: null, fragOp: 0, tokens: 200, last: Date.now(), heard: Date.now(), dead: false };
     socket.on('data', (d) => { c.heard = Date.now(); try { onData(c, d); } catch (e) { log('bad frame', e.message); kill(c, 1002); } });
     socket.on('close', () => drop(c));
     socket.on('end', () => drop(c));
@@ -153,8 +156,17 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir
     c.tokens = Math.min(200, c.tokens + ((now - c.last) / 1000) * 60); c.last = now;
     if (c.tokens < 1 || !c.room) return;
     c.tokens--;
+    const set = rooms.get(c.room) || [];
+    if (msg.length >= 2 && msg[0] & 0x80) {
+      // short form: [0x80 | topic, slot to send to (0: everyone)], body. The relay puts the
+      // sender's slot in place of the target, so no one can speak as anyone else.
+      const to = msg[1]; msg[1] = c.slot;
+      const out = frame(2, msg);
+      for (const o of set) if (o !== c && (!to || o.slot === to) && !o.dead && !o.socket.destroyed) o.socket.write(out);
+      return;
+    }
     const out = frame(2, msg);
-    for (const o of rooms.get(c.room) || []) if (o !== c && !o.dead && !o.socket.destroyed) o.socket.write(out);
+    for (const o of set) if (o !== c && !o.dead && !o.socket.destroyed) o.socket.write(out);
   }
   function onText(c, text) {
     // a fair share each: about 60 messages a second, in bursts of up to 200
@@ -170,6 +182,9 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir
       const set = rooms.get(room) || new Set();
       if (set.size >= (isDir(room) ? maxDir : maxRoom) && !set.has(c)) return send(c, { t: 'error', why: 'full' });
       leave(c);
+      const used = new Set([...set].map((o) => o.slot));
+      let slot = 1; while (used.has(slot)) slot++;
+      c.slot = slot < 256 ? slot : 0;
       set.add(c); rooms.set(room, set); c.room = room;
       send(c, { t: 'joined', id: c.id, room });
       if (isDir(room)) send(c, { t: 'peers', peers: listOf(room, set) }); // a newcomer to the list sees it at once
@@ -195,7 +210,7 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir
     peersNow(room);
   }
   // a directory lists only those who have said something (hosts), not everyone looking
-  const listOf = (room, set) => [...set].filter((o) => !isDir(room) || o.presence != null).map((o) => ({ id: o.id, data: o.presence }));
+  const listOf = (room, set) => [...set].filter((o) => !isDir(room) || o.presence != null).map((o) => ({ id: o.id, s: o.slot, data: o.presence }));
   function peersNow(room) {
     const set = rooms.get(room); if (!set) return;
     const out = frame(1, Buffer.from(JSON.stringify({ t: 'peers', peers: listOf(room, set) })));
