@@ -125,8 +125,9 @@ export function buildPlan(course, tr) {
   const [cx, cy] = course.oval ? ovalLine(course, n) : resample(...smoothLoop(bx, by, hwL, lap, open), lap, n, open);
   if (!course.track) trueOvals(course, [cx, cy], lap, n);
   // trails wiggle (the amplitude blurred so they ease in and out of it); the track doesn't
-  const amp = course.track ? new Float32Array(n) : open ? openBlur(ampRaw, n, () => 30, false) : loopBlur(ampRaw, n, lap, () => 30);
-  const [X, Y] = wiggle(course.id, [cx, cy], amp, lap, n, open);
+  let amp = new Float32Array(n);
+  if (!course.track) amp = open ? openBlur(ampRaw, n, () => 30, false) : loopBlur(ampRaw, n, lap, () => 30);
+  const [X, Y] = wiggle(course.id, [cx, cy], amp, { lap, n, open });
   // direction along the course, over a long enough span that the tapes 25 m out from the
   // centre run smooth rather than zigzagging
   const tx0 = new Float32Array(n), ty0 = new Float32Array(n);
@@ -274,9 +275,9 @@ function trueOvals(course, [cx, cy], lap, n) {
  * Narrow trails wind: an offset across the line of amp metres, two waves of whole numbers per
  * lap (so the wiggle meets itself where the lap wraps), their phases seeded by the course.
  * @param {string} id @param {[Float32Array, Float32Array]} line @param {Float32Array} amp
- * @param {number} lap @param {number} n @returns {[Float32Array, Float32Array]}
+ * @param {{ lap: number, n: number, open: boolean }} at @returns {[Float32Array, Float32Array]}
  */
-function wiggle(id, [bx, by], amp, lap, n, open = false) {
+function wiggle(id, [bx, by], amp, { lap, n, open }) {
   const wrap = wrapper(lap, open), rng = new RNG(hashStr(id) + 5);
   const ph1 = rng.range(0, TAU), ph2 = rng.range(0, TAU);
   const w1 = Math.max(1, Math.round(lap / (26 * TAU))) * TAU / lap, w2 = Math.max(1,

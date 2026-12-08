@@ -56,9 +56,10 @@ export function chasePlan(plan) {
 
 /**
  * Each point eased toward the average of its neighbours rad[p] round it, by w[p] times k.
- * @param {Arr} X @param {Arr} Y @param {Float32Array} w @param {number} k @param {Int32Array} rad
+ * @param {Arr} X @param {Arr} Y @param {Float32Array} w @param {number} k
+ * @param {{ rad: Int32Array, open: boolean }} o
  */
-function smoothPass(X, Y, w, k, rad, open = false) {
+function smoothPass(X, Y, w, k, { rad, open }) {
   const lap = rad.length, wrap = wrapper(lap), nx = Float64Array.from(X), ny = Float64Array.from(Y), L = lap - 1;
   for (let p = 0; p < lap; p++) {
     const wp = w[p];
@@ -77,7 +78,7 @@ function smoothPass(X, Y, w, k, rad, open = false) {
   }
   // easing cuts the corner and bunches the points there: measured out again, so the curvature
   // is per metre (bunched points hid how tight a bend still was)
-  return respace(nx, ny, lap, lap, Float64Array, open);
+  return respace(nx, ny, lap, lap, { open });
 }
 
 /** @param {Plan} plan @returns {Plan} */
@@ -116,12 +117,12 @@ function ease(plan) {
     }
     if (!any) break;
     for (let p = 0; p < lap; p++) used[p] = Math.max(used[p], w[p]);
-    [X, Y] = smoothPass(X, Y, w, 0.6, rad, open);
+    [X, Y] = smoothPass(X, Y, w, 0.6, { rad, open });
     K = bendsOf(X, Y, lap, lap, open).K;
   }
   // a last light pass where the line was eased takes out any ripple the passes left
-  for (let it = 0; it < 2; it++) [X, Y] = smoothPass(X, Y, used, 1, new Int32Array(lap).fill(4), open);
-  const [OX, OY] = respace(X, Y, lap, n, Float32Array, open);
+  for (let it = 0; it < 2; it++) [X, Y] = smoothPass(X, Y, used, 1, { rad: new Int32Array(lap).fill(4), open });
+  const [OX, OY] = respace(X, Y, lap, n, { T: Float32Array, open });
   return { ...plan, X: OX, Y: OY, ...bendsOf(OX, OY, lap, n, open) };
 }
 
@@ -129,10 +130,10 @@ function ease(plan) {
  * The lap measured out again evenly from point 0, n points, keeping its length in samples (the
  * few metres the eased corners cut are spread over the whole lap).
  * @param {Arr} X @param {Arr} Y @param {number} lap @param {number} n
- * @param {Float64ArrayConstructor | Float32ArrayConstructor} [T] @param {boolean} [open]
+ * @param {{ T?: Float64ArrayConstructor | Float32ArrayConstructor, open?: boolean }} [o]
  * @returns {[Arr, Arr]}
  */
-function respace(X, Y, lap, n, T = Float64Array, open = false) {
+function respace(X, Y, lap, n, { T = Float64Array, open = false } = {}) {
   const cum = new Float64Array(lap + 1);
   for (let p = 1; p <= lap; p++) { const q = p % lap; cum[p] = cum[p - 1] +
       Math.hypot(X[q] - X[p - 1], Y[q] - Y[p - 1]); }
