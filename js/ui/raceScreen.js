@@ -118,6 +118,11 @@ class RaceView {
     this.hasMine = !!this.mineId && race.runners.filter((/** @type {Runner} */ r) => r.teamId === this.mineId).length > 1;
     if (mode === 'watch') queueMicrotask(() => { this.setView('side'); this.setCam('dir'); });
     window.addEventListener('resize', this.onResize);
+    // the console's size is read only after it (or the screen) changes size: reading it each
+    // frame makes the browser lay the page out again after every HUD update
+    /** @type {ResizeObserver | null} */
+    this.ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { this.fitted = false; }) : null;
+    this.fitted = false;
     const el = (/** @type {string} */ id) => $(`#${id}`, this.root);
     this.el = { sec: el('h-sec'), next: el('h-next'), clock: el('h-clock'), rem: el('h-rem'), place: el('c-place'),
       pace: el('c-pace'), rows: el('board-rows'), tick: el('ticker'), prof: el('prof'), mini: el('mini'),
@@ -510,6 +515,7 @@ class RaceView {
     window.removeEventListener('keydown', this.onKey);
     window.removeEventListener('keyup', this.onKey);
     window.removeEventListener('resize', this.onResize);
+    this.ro?.disconnect();
     root.onpointerdown = root.onpointerup = root.onpointercancel = root.onclick = null;
     this.release();
     this.mp?.cleanup?.();
@@ -582,6 +588,9 @@ class RaceView {
     return race.course.track ? `${((race.lapReal ?? race.course.lap ?? 400) / Math.max(0.5, v)).toFixed(1)} /lap` : fmtPace(v, this.unit);
   }
   fitConsole() {
+    if (this.fitted && this.ro) return;
+    if (this.ro && !this.roOn) { this.roOn = true; this.ro.observe(this.el.console); this.ro.observe(this.root); }
+    this.fitted = true;
     const { el, state, scene } = this, ch = el.console.offsetHeight;
     if (ch !== state.ch) { state.ch = ch; document.documentElement.style.setProperty('--console-h', ch + 'px'); }
     scene.insetBottom = ch;

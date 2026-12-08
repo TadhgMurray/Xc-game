@@ -2,7 +2,6 @@
 // of markup every screen repeats (a log of lines, a kit dot, a row of choices, stars).
 import { esc } from '../util.js';
 import { KITS, kitOf } from '../game/multi.js';
-import { showResults } from './results.js';
 
 /** @typedef {import('./screenTypes.js').App} App the app object from main.js */
 /** @typedef {{ t: string, k?: string }} Line a line of a log: text and an optional tone class */
@@ -99,14 +98,3 @@ export const BIG = 'style="font-size:20px"';
  * @template {string | undefined} D @param {unknown} s @param {D} d @returns {string | D}
  */
 export const or = (s, d) => (s ? String(s) : d);
-
-/**
- * @typedef {object} ResultsOpts
- * @property {string} [mode] @property {string} [myTeam] @property {string} [focusId] the runner the sheet is about
- * @property {() => void} onContinue @property {string} continueLabel
- */
-/**
- * The results sheet, with its options typed (its own signature leaves them loose).
- * @type {(app: App, race: unknown, o: ResultsOpts) => void}
- */
-export const results = /** @type {never} */ (showResults);

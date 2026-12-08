@@ -1,99 +1,60 @@
-// Production build & pre-compression script: builds minified/code-split assets into dist/
-// and pre-compresses every text asset with Brotli (.br) and Gzip (.gz) for zero-CPU serving.
-// Usage: npm run build
-// Serve: STATIC=dist node server/relay.mjs
-
+// The production build: dist/ holds the game bundled and minified (one module for the menu,
+// one chunk per mode loaded when it's opened), the CSS minified, and a Brotli (.br) and gzip
+// (.gz) copy of every text file so the server never compresses anything itself.
+// Usage: npm run build        Serve: STATIC=dist node server/relay.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import * as esbuild from 'esbuild';
 
-const ROOT = process.cwd();
-const DIST = path.join(ROOT, 'dist');
-const COMPRESS_EXT = new Set(['.html', '.js', '.css', '.json', '.webmanifest', '.xml', '.txt', '.svg']);
+const ROOT = process.cwd(), DIST = path.join(ROOT, 'dist');
+const COMPRESS = new Set(['.html', '.js', '.css', '.json', '.webmanifest', '.xml', '.txt', '.svg']);
 
-function minifyCss(css) {
-  return css
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\s*([{}:;,>~+])\s*/g, '$1')
-    .replace(/;}/g, '}')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function copyTree(srcDir, dstDir, transform) {
-  fs.mkdirSync(dstDir, { recursive: true });
-  for (const ent of fs.readdirSync(srcDir, { withFileTypes: true })) {
-    const s = path.join(srcDir, ent.name), d = path.join(dstDir, ent.name);
-    if (ent.isDirectory()) copyTree(s, d, transform);
-    else if (transform) {
-      const buf = fs.readFileSync(s);
-      fs.writeFileSync(d, transform(s, buf));
-    } else fs.copyFileSync(s, d);
+/** @param {string} from @param {string} to */
+function copyTree(from, to) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const e of fs.readdirSync(from, { withFileTypes: true })) {
+    const s = path.join(from, e.name), d = path.join(to, e.name);
+    if (e.isDirectory()) copyTree(s, d); else fs.copyFileSync(s, d);
   }
 }
 
-async function tryEsbuild() {
-  try {
-    const esbuild = await import('esbuild');
-    const jsFiles = [];
-    const walk = (dir) => {
-      for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-        const p = path.join(dir, ent.name);
-        if (ent.isDirectory()) walk(p);
-        else if (ent.name.endsWith('.js')) jsFiles.push(p);
-      }
-    };
-    walk(path.join(ROOT, 'js'));
-    await esbuild.build({
-      entryPoints: jsFiles,
-      outdir: path.join(DIST, 'js'),
-      format: 'esm',
-      minify: true,
-      target: ['es2022'],
-      legalComments: 'none',
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
+/** @param {string} dir */
 function compressTree(dir) {
-  let rawTotal = 0, brTotal = 0, gzTotal = 0, count = 0;
-  const walk = (d) => {
-    for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
-      const p = path.join(d, ent.name);
-      if (ent.isDirectory()) { walk(p); continue; }
-      const ext = path.extname(ent.name);
-      if (!COMPRESS_EXT.has(ext)) continue;
+  const t = { files: 0, raw: 0, br: 0, gz: 0 };
+  const walk = (/** @type {string} */ d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) { walk(p); continue; }
+      if (!COMPRESS.has(path.extname(e.name))) continue;
       const raw = fs.readFileSync(p);
-      if (raw.length < 256) continue;
-      const br = zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } });
+      const br = zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: raw.length } });
       const gz = zlib.gzipSync(raw, { level: 9 });
-      fs.writeFileSync(p + '.br', br);
-      fs.writeFileSync(p + '.gz', gz);
-      rawTotal += raw.length; brTotal += br.length; gzTotal += gz.length; count++;
+      fs.writeFileSync(p + '.br', br); fs.writeFileSync(p + '.gz', gz);
+      t.files++; t.raw += raw.length; t.br += br.length; t.gz += gz.length;
     }
   };
   walk(dir);
-  return { count, rawTotal, brTotal, gzTotal };
+  return t;
 }
 
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
-
 for (const f of ['index.html', 'manifest.webmanifest', 'robots.txt', 'sitemap.xml']) {
   if (fs.existsSync(path.join(ROOT, f))) fs.copyFileSync(path.join(ROOT, f), path.join(DIST, f));
 }
-copyTree(path.join(ROOT, 'img'), path.join(DIST, 'img'));
-copyTree(path.join(ROOT, 'css'), path.join(DIST, 'css'), (f, buf) =>
-  f.endsWith('.css') ? Buffer.from(minifyCss(buf.toString('utf8'))) : buf);
+for (const d of ['img', 'fonts']) copyTree(path.join(ROOT, d), path.join(DIST, d));
 
-const usedEsbuild = await tryEsbuild();
-if (!usedEsbuild) copyTree(path.join(ROOT, 'js'), path.join(DIST, 'js'));
+// the game: js/main.js and everything it imports, with each mode's own code split off
+await esbuild.build({
+  entryPoints: [path.join(ROOT, 'js/main.js')], outdir: path.join(DIST, 'js'), bundle: true, splitting: true,
+  format: 'esm', minify: true, target: ['es2022'], legalComments: 'none', chunkNames: 'c/[hash]', logLevel: 'warning',
+});
+// the stylesheets, each on its own (the page loads most of them after first paint)
+const css = fs.readdirSync(path.join(ROOT, 'css')).filter((f) => f.endsWith('.css')).map((f) => path.join(ROOT, 'css', f));
+await esbuild.build({
+  entryPoints: css, outdir: path.join(DIST, 'css'), minify: true, logLevel: 'warning',
+});
 
-const stats = compressTree(DIST);
-console.log(`Built dist/ (${usedEsbuild ? 'esbuild minified' : 'raw JS + minified CSS'}, ${stats.count} compressed assets):`);
-console.log(`  Raw:    ${(stats.rawTotal / 1024).toFixed(1)} KB`);
-console.log(`  Gzip:   ${(stats.gzTotal / 1024).toFixed(1)} KB (${(stats.rawTotal / stats.gzTotal).toFixed(1)}x smaller)`);
-console.log(`  Brotli: ${(stats.brTotal / 1024).toFixed(1)} KB (${(stats.rawTotal / stats.brTotal).toFixed(1)}x smaller)`);
+const t = compressTree(DIST), kb = (/** @type {number} */ n) => (n / 1024).toFixed(1) + ' KB';
+console.log(`dist/: ${t.files} text files, ${kb(t.raw)} raw, ${kb(t.gz)} gzip, ${kb(t.br)} brotli`);

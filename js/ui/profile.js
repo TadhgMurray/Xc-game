@@ -1,12 +1,11 @@
 // The profile page: who is playing, their stats, the saves they own, other profiles on this
 // device, and an account to keep the stats in step across devices.
 
-import { esc, fmtTime, ordinal } from '../util.js';
+import { esc, fmtTime, ordinal, store } from '../util.js';
 import { KITS } from '../game/multi.js';
 import * as P from '../game/profiles.js';
 import { backend, whoAmI, signIn, signUp, signOut, pullProfile, pushProfile } from '../net/account.js';
 import { factsRow } from './facts.js';
-import { loadMpCareers } from '../game/mpCareer.js';
 import { q, val, hit, onPage, ask, kitDot, kitButtons, or } from './pageKit.js';
 
 /** @typedef {import('./pageKit.js').App} App */
@@ -63,7 +62,7 @@ export function switchModal(app, done) {
 /** the profile's stats as the page shows them @param {Profile} p */
 function stats(p) {
   const shared = [];
-  for (const g of loadMpCareers()) for (const x of g.players) if (x.prof === p.id && x.c) shared.push({ key: `shared:${g.id}:${x.slot}`, c: x.c });
+  for (const g of MPC?.loadMpCareers() ?? []) for (const x of g.players) if (x.prof === p.id && x.c) shared.push({ key: `shared:${g.id}:${x.slot}`, c: x.c });
   P.refreshSaves(p, P.savesNow(), shared); P.putProfile(p);
   const s = p.stats;
   const pbs = Object.entries(s.pb).map(([k, v]) => ({ k, ...v, label: P.pbLabel(k), best: s.best[k] }))
@@ -80,8 +79,14 @@ function recentRow(r) {
 /** @param {{ name: string, kind: string, line?: string, over?: boolean, races?: number, wins?: number, titles?: number }} x */
 const saveRow = (x) => `<li><span>${esc(x.name)}<small>${esc(KIND[x.kind] ?? '')}${x.line ? `, ${esc(x.line)}` : ''}${x.over ? ', finished' : ''}</small></span><span class="r">${x.races ? `${x.races} races` : ''}<small>${x.wins ? `${x.wins} wins` : ''}${x.titles ? `${x.wins ? ', ' : ''}${x.titles} titles` : ''}</small></span></li>`;
 
+// shared careers (and the career code under them) load with the profile page, not with the menu
+/** @type {typeof import('../game/mpCareer.js') | null} */
+let MPC = null;
+
 /** @param {App} app @param {{ back?: () => void, note?: string }} [o] */
-export function profilePage(app, { back = () => app.home(), note = '' } = {}) {
+export function profilePage(app, o = {}) {
+  if (!MPC) { import('../game/mpCareer.js').then((m) => { MPC = m; profilePage(app, o); }).catch(console.error); return; }
+  const { back = () => app.home(), note = '' } = o;
   const st = P.loadProfiles(), p = P.activeProfile(st);
   const { s, T, h2h, pbs, saves, bf } = stats(p);
   app.page(`
@@ -207,6 +212,9 @@ export async function autoSync() {
       const me = await whoAmI();
       if (me?.uid === p.account.uid) { autoAt = Date.now(); const r = await syncProfile(p.id); if (r.ok) lastSig[p.id] = sig; }
     }
+    // only a device that is in a league loads the league code for it
+    const lg = /** @type {{ list?: unknown[] } | null} */ (store.get('harrier.leagues'));
+    if (!lg?.list?.length) return;
     const { syncLeagues } = await import('./league.js');
     await syncLeagues();
   } catch (e) { console.warn('sync', e); }

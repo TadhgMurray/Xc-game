@@ -18,7 +18,8 @@ import * as W from '../game/workouts.js';
 import * as TUT from './tutorial.js';
 import * as TM from '../game/managerTrack.js';
 import * as MT from './managerTrack.js'; // the track seasons' screens and panels
-import { onPage, ask, q, val, flashHtml, logHtml, segButtons, or, results, plural, BIG } from './pageKit.js';
+import { onPage, ask, q, val, flashHtml, logHtml, segButtons, or, plural, BIG } from './pageKit.js';
+import { results } from './results.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {import('./pageKit.js').Dynasty} Dynasty */

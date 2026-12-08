@@ -326,3 +326,15 @@ function drawSplits(box, a, b, U) {
   };
   new ResizeObserver(draw).observe(box);
 }
+
+// for the modes' own pages: js/ui/pageKit.js has no link to this sheet, so the menu doesn't load it
+/**
+ * @typedef {object} SheetOpts
+ * @property {string} [mode] @property {string} [myTeam] @property {string} [focusId] the runner the sheet is about
+ * @property {() => void} onContinue @property {string} continueLabel
+ */
+/**
+ * The results sheet, with its options typed (its own signature leaves them loose).
+ * @type {(app: import('./screenTypes.js').App, race: unknown, o: SheetOpts) => void}
+ */
+export const results = /** @type {never} */ (showResults);

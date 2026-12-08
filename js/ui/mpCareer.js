@@ -14,7 +14,8 @@ import { runRace } from './raceScreen.js';
 import { localHooks, gamepads } from './multi.js';
 import { splitOn } from './quickMulti.js';
 import { setBookCareer } from '../game/records.js';
-import { onPage, ask, q, kitDot, flashHtml, segButtons, results, or, BIG } from './pageKit.js';
+import { onPage, ask, q, kitDot, flashHtml, segButtons, or, BIG } from './pageKit.js';
+import { results } from './results.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {import('./pageKit.js').Flash} Flash */

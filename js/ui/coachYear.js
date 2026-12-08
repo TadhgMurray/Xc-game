@@ -13,7 +13,8 @@ import { programById, PHILOSOPHY, scholLabel } from '../game/programs.js';
 import { runRace } from './raceScreen.js';
 import * as TR from './training.js';
 import * as CR from '../game/careerRelay.js';
-import { onPage, lineHtml, logHtml, results, plural, BIG, or } from './pageKit.js';
+import { onPage, lineHtml, logHtml, plural, BIG, or } from './pageKit.js';
+import { results } from './results.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {import('./pageKit.js').Flash} Flash */

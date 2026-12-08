@@ -12,7 +12,8 @@ import * as T from '../game/track.js';
 import * as CR from '../game/careerRelay.js';
 import { factsRow } from './facts.js';
 import { runRace } from './raceScreen.js';
-import { onPage, q, flashHtml, logHtml, or, results, plural, BIG } from './pageKit.js';
+import { onPage, q, flashHtml, logHtml, or, plural, BIG } from './pageKit.js';
+import { results } from './results.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {import('./pageKit.js').Dynasty} Dynasty */
