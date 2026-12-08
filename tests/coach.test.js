@@ -1,6 +1,7 @@
 // Coach mode: a small group of athletes, each a career driven from the coach's save.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+globalThis.localStorage ??= { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } };
 
 const C = await import('../js/game/coach.js');
 const K = await import('../js/game/career.js');

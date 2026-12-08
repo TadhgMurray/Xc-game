@@ -5,11 +5,11 @@
 // are eased out on the map, and the lap measured out again a metre a sample. Only the picture
 // uses this; the race runs on the plan as it is.
 
-import { angDiff } from '../sim/plan.js';
+import { angDiff, wrapper } from '../sim/plan.js';
 
 /** @typedef {Float32Array | Float64Array} Arr */
 /**
- * @typedef {{ lap: number, n: number, X: Arr, Y: Arr, TX: Arr, TY: Arr, K: Arr, hwL: Arr,
+ * @typedef {{ lap: number, n: number, open?: boolean, X: Arr, Y: Arr, TX: Arr, TY: Arr, K: Arr, hwL: Arr,
  *   terrL: string[] | ArrayLike<string> }} Plan
  */
 
@@ -17,15 +17,12 @@ const MARGIN = 1.35; // a bend's radius at least this many half-widths of the co
 /** @type {WeakMap<Plan, Plan>} */
 const plans = new WeakMap();
 
-/** @param {number} lap */
-const wrapper = (lap) => /** @param {number} p */ (p) => (((p % lap) + lap) % lap) | 0;
-
 /**
  * The plan's direction and curvature, worked out as plan.js does.
  * @param {Arr} X @param {Arr} Y @param {number} lap @param {number} n
  */
-function bendsOf(X, Y, lap, n) {
-  const wrap = wrapper(lap);
+function bendsOf(X, Y, lap, n, open = false) {
+  const wrap = wrapper(lap, open);
   const tx0 = new Float32Array(n), ty0 = new Float32Array(n);
   for (let p = 0; p < n; p++) {
     const a = wrap(p - 6), b = wrap(p + 6);
@@ -61,29 +58,36 @@ export function chasePlan(plan) {
  * Each point eased toward the average of its neighbours rad[p] round it, by w[p] times k.
  * @param {Arr} X @param {Arr} Y @param {Float32Array} w @param {number} k @param {Int32Array} rad
  */
-function smoothPass(X, Y, w, k, rad) {
-  const lap = rad.length, wrap = wrapper(lap), nx = Float64Array.from(X), ny = Float64Array.from(Y);
+function smoothPass(X, Y, w, k, rad, open = false) {
+  const lap = rad.length, wrap = wrapper(lap), nx = Float64Array.from(X), ny = Float64Array.from(Y), L = lap - 1;
   for (let p = 0; p < lap; p++) {
     const wp = w[p];
     if (!wp) continue;
     const rp = rad[p];
     let sx = 0, sy = 0;
-    for (let j = -rp; j <= rp; j++) { const q = wrap(p + j); sx += X[q]; sy += Y[q]; }
+    for (let j = -rp; j <= rp; j++) {
+      const i = p + j;
+      // past the ends of a course that doesn't close, reflected through the end point
+      if (open && (i < 0 || i > L)) {
+        const e = i < 0 ? 0 : L, q = Math.max(0, Math.min(L, 2 * e - i));
+        sx += 2 * X[e] - X[q]; sy += 2 * Y[e] - Y[q];
+      } else { const q = wrap(i); sx += X[q]; sy += Y[q]; }
+    }
     nx[p] = X[p] + (sx / (2 * rp + 1) - X[p]) * wp * k; ny[p] = Y[p] + (sy / (2 * rp + 1) - Y[p]) * wp * k;
   }
   // easing cuts the corner and bunches the points there: measured out again, so the curvature
   // is per metre (bunched points hid how tight a bend still was)
-  return respace(nx, ny, lap, lap);
+  return respace(nx, ny, lap, lap, Float64Array, open);
 }
 
 /** @param {Plan} plan @returns {Plan} */
 function ease(plan) {
-  const { lap, n, hwL } = plan;
+  const { lap, n, hwL } = plan, open = !!plan.open;
   if (!(lap > 60)) return plan;
   let tight = false;
   for (let p = 0; p < lap && !tight; p++) tight = over(plan.K, hwL, p) > 0;
   if (!tight) return plan;
-  const wrap = wrapper(lap);
+  const wrap = wrapper(lap, open);
   /** @type {Arr} */ let X = Float64Array.from(plan.X.subarray(0, lap));
   /** @type {Arr} */ let Y = Float64Array.from(plan.Y.subarray(0, lap));
   /** @type {Arr} */
@@ -112,29 +116,31 @@ function ease(plan) {
     }
     if (!any) break;
     for (let p = 0; p < lap; p++) used[p] = Math.max(used[p], w[p]);
-    [X, Y] = smoothPass(X, Y, w, 0.6, rad);
-    K = bendsOf(X, Y, lap, lap).K;
+    [X, Y] = smoothPass(X, Y, w, 0.6, rad, open);
+    K = bendsOf(X, Y, lap, lap, open).K;
   }
   // a last light pass where the line was eased takes out any ripple the passes left
-  for (let it = 0; it < 2; it++) [X, Y] = smoothPass(X, Y, used, 1, new Int32Array(lap).fill(4));
-  const [OX, OY] = respace(X, Y, lap, n, Float32Array);
-  return { ...plan, X: OX, Y: OY, ...bendsOf(OX, OY, lap, n) };
+  for (let it = 0; it < 2; it++) [X, Y] = smoothPass(X, Y, used, 1, new Int32Array(lap).fill(4), open);
+  const [OX, OY] = respace(X, Y, lap, n, Float32Array, open);
+  return { ...plan, X: OX, Y: OY, ...bendsOf(OX, OY, lap, n, open) };
 }
 
 /**
  * The lap measured out again evenly from point 0, n points, keeping its length in samples (the
  * few metres the eased corners cut are spread over the whole lap).
  * @param {Arr} X @param {Arr} Y @param {number} lap @param {number} n
- * @param {Float64ArrayConstructor | Float32ArrayConstructor} [T]
+ * @param {Float64ArrayConstructor | Float32ArrayConstructor} [T] @param {boolean} [open]
  * @returns {[Arr, Arr]}
  */
-function respace(X, Y, lap, n, T = Float64Array) {
+function respace(X, Y, lap, n, T = Float64Array, open = false) {
   const cum = new Float64Array(lap + 1);
   for (let p = 1; p <= lap; p++) { const q = p % lap; cum[p] = cum[p - 1] +
       Math.hypot(X[q] - X[p - 1], Y[q] - Y[p - 1]); }
-  const Ltot = cum[lap], OX = new T(n), OY = new T(n);
+  // (a course that doesn't close: measured to its last point, not back across to the start)
+  if (open) cum[lap] = cum[lap - 1] + 1e-6;
+  const Ltot = open ? cum[lap - 1] : cum[lap], OX = new T(n), OY = new T(n);
   for (let p = 0, j = 0; p < n; p++) {
-    const t = ((p % lap) / lap) * Ltot;
+    const t = open ? (Math.min(p, lap - 1) / (lap - 1)) * Ltot : ((p % lap) / lap) * Ltot;
     if (p % lap === 0) j = 0;
     while (j < lap - 1 && cum[j + 1] < t) j++;
     const f = (t - cum[j]) / Math.max(1e-9, cum[j + 1] - cum[j]), q = (j + 1) % lap;

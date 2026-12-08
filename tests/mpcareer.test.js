@@ -1,6 +1,7 @@
 // Shared careers: two or more athletes on one device, taking turns, racing the same meets together.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+globalThis.localStorage ??= { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } };
 
 const K = await import('../js/game/career.js');
 const S = await import('../js/game/mpCareer.js');

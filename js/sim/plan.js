@@ -13,7 +13,7 @@ import { ovalOf, ovalPoint } from '../data/oval.js';
 /** @typedef {import('./types.js').Course} Course */
 /** @typedef {import('./types.js').Terrain} Terrain */
 /**
- * @typedef {{ lap: number, n: number, X: Float32Array, Y: Float32Array, TX: Float32Array, TY: Float32Array,
+ * @typedef {{ lap: number, n: number, open?: boolean, X: Float32Array, Y: Float32Array, TX: Float32Array, TY: Float32Array,
  *   K: Float32Array, hwL: Float32Array, terrL: Terrain[], mk: number }} Plan
  * n points (a lap and one); X, Y: the centre line (m); TX, TY: unit direction; K: signed curvature
  * (left positive); hwL: the widest half-width at each lap metre; terrL: its ground; mk: metres per map unit.
@@ -63,8 +63,37 @@ function loopBlur(src, len, lap, r) {
   return out;
 }
 
-/** @param {number} lap */
-const wrapper = (lap) => /** @param {number} p */ (p) => (((p % lap) + lap) % lap) | 0;
+/**
+ * An index on the lap: round the loop, or held at the ends of a course that finishes somewhere
+ * other than where it starts (Mt. SAC starts on the Airstrip and finishes in the stadium).
+ * @param {number} lap @param {boolean} [open]
+ */
+export const wrapper = (lap, open = false) => open
+  ? /** @param {number} p */ (p) => Math.max(0, Math.min(Math.ceil(lap) - 1, p | 0))
+  : /** @param {number} p */ (p) => (((p % lap) + lap) % lap) | 0;
+
+/**
+ * A box blur along a course that doesn't close, past its ends reflected: through the end point
+ * for a position (odd, so a straight runs on straight rather than bending back to the end), as
+ * a mirror for anything else. Smoothing across from the finish to the start bent both.
+ * @param {ArrayLike<number>} src @param {number} len @param {(p: number) => number} r @param {boolean} odd
+ */
+export function openBlur(src, len, r, odd) {
+  const L = src.length - 1, out = new Float32Array(len);
+  /** @param {number} q */
+  const at = (q) => {
+    if (q < 0) { const v = src[Math.min(L, -q)]; return odd ? 2 * src[0] - v : v; }
+    if (q > L) { const v = src[Math.max(0, 2 * L - q)]; return odd ? 2 * src[L] - v : v; }
+    return src[q];
+  };
+  for (let p = 0; p < len; p++) {
+    const rp = r(p);
+    let s = 0;
+    for (let j = -rp; j <= rp; j++) s += at(p + j);
+    out[p] = s / (2 * rp + 1);
+  }
+  return out;
+}
 
 /**
  * Built plans, by the course's map (a copy of a course with the same route shares it), then by
@@ -84,17 +113,20 @@ export function buildPlan(course, tr) {
   if (!byKey) PLAN_CACHE.set(course.map, (byKey = new Map()));
   const hit = byKey.get(key);
   if (hit?.src === course.s) return hit;
-  const lap = tr.lap, n = Math.ceil(lap) + 1, wrap = wrapper(lap);
+  const lap = tr.lap, n = Math.ceil(lap) + 1;
   const path = coursePath(course);
   const mk = lap / path.len;
   const { hwL, terrL, ampRaw } = widths(course, tr, n);
   const bx = new Float32Array(lap), by = new Float32Array(lap);
   for (let p = 0; p < lap; p++) { const [mx, my] = pointAt(path, p / lap); bx[p] = mx * mk; by[p] = -my * mk; }
-  const [cx, cy] = course.oval ? ovalLine(course, n) : resample(...smoothLoop(bx, by, hwL, lap), lap, n);
+  // a course whose map doesn't come back to the start (a gap of more than a few strides)
+  const open = !course.track && !course.oval && Math.hypot(bx[lap - 1] - bx[0], by[lap - 1] - by[0]) > 15;
+  const wrap = wrapper(lap, open);
+  const [cx, cy] = course.oval ? ovalLine(course, n) : resample(...smoothLoop(bx, by, hwL, lap, open), lap, n, open);
   if (!course.track) trueOvals(course, [cx, cy], lap, n);
   // trails wiggle (the amplitude blurred so they ease in and out of it); the track doesn't
-  const amp = course.track ? new Float32Array(n) : loopBlur(ampRaw, n, lap, () => 30);
-  const [X, Y] = wiggle(course.id, [cx, cy], amp, lap, n);
+  const amp = course.track ? new Float32Array(n) : open ? openBlur(ampRaw, n, () => 30, false) : loopBlur(ampRaw, n, lap, () => 30);
+  const [X, Y] = wiggle(course.id, [cx, cy], amp, lap, n, open);
   // direction along the course, over a long enough span that the tapes 25 m out from the
   // centre run smooth rather than zigzagging
   const tx0 = new Float32Array(n), ty0 = new Float32Array(n);
@@ -111,7 +143,8 @@ export function buildPlan(course, tr) {
     const a = wrap(p - 5), b = wrap(p + 5);
     Kr[p] = angDiff(Math.atan2(TY[b], TX[b]), Math.atan2(TY[a], TX[a])) / 10;
   }
-  const plan = { lap, n, X, Y, TX, TY, K: loopBlur(Kr, n, lap, () => 8), hwL, terrL, mk, src: course.s };
+  const K = open ? openBlur(Kr, n, () => 8, false) : loopBlur(Kr, n, lap, () => 8);
+  const plan = { lap, n, open, X, Y, TX, TY, K, hwL, terrL, mk, src: course.s };
   if (byKey.size > 32) byKey.clear();
   byKey.set(key, plan);
   return plan;
@@ -151,14 +184,16 @@ function widths(course, tr, n) {
  * @param {Float32Array} bx @param {Float32Array} by @param {Float32Array} hwL @param {number} lap
  * @returns {[Float32Array, Float32Array]}
  */
-function smoothLoop(bx, by, hwL, lap) {
-  const wrap = wrapper(lap), rad = new Float32Array(lap);
+function smoothLoop(bx, by, hwL, lap, open = false) {
+  const wrap = wrapper(lap, open), rad = new Float32Array(lap);
   for (let p = 0; p < lap; p++) { let m = 0; for (let j = -80; j <= 80; j += 4) m += hwL[wrap(p + j)]; rad[p] =
       clamp((m / 41) * 1.6, 10, 90); }
   /** @param {number} p */
   const byWidth = (p) => Math.round(rad[p]);
-  for (let it = 0; it < 4; it++) { bx = loopBlur(bx, lap, lap, byWidth); by = loopBlur(by, lap, lap, byWidth); }
-  for (let it = 0; it < 3; it++) { bx = loopBlur(bx, lap, lap, () => 8); by = loopBlur(by, lap, lap, () => 8); }
+  /** @param {Float32Array} v @param {(p: number) => number} r */
+  const blur = (v, r) => open ? openBlur(v, lap, r, true) : loopBlur(v, lap, lap, r);
+  for (let it = 0; it < 4; it++) { bx = blur(bx, byWidth); by = blur(by, byWidth); }
+  for (let it = 0; it < 3; it++) { bx = blur(bx, () => 8); by = blur(by, () => 8); }
   return [bx, by];
 }
 
@@ -241,8 +276,8 @@ function trueOvals(course, [cx, cy], lap, n) {
  * @param {string} id @param {[Float32Array, Float32Array]} line @param {Float32Array} amp
  * @param {number} lap @param {number} n @returns {[Float32Array, Float32Array]}
  */
-function wiggle(id, [bx, by], amp, lap, n) {
-  const wrap = wrapper(lap), rng = new RNG(hashStr(id) + 5);
+function wiggle(id, [bx, by], amp, lap, n, open = false) {
+  const wrap = wrapper(lap, open), rng = new RNG(hashStr(id) + 5);
   const ph1 = rng.range(0, TAU), ph2 = rng.range(0, TAU);
   const w1 = Math.max(1, Math.round(lap / (26 * TAU))) * TAU / lap, w2 = Math.max(1,
       Math.round(lap / (11.5 * TAU))) * TAU / lap;
@@ -261,17 +296,20 @@ function wiggle(id, [bx, by], amp, lap, n) {
  * @param {Float32Array} bx @param {Float32Array} by @param {number} lap @param {number} n
  * @returns {[Float32Array, Float32Array]}
  */
-function resample(bx, by, lap, n) {
+function resample(bx, by, lap, n, open = false) {
   const cum = new Float64Array(lap + 1);
   for (let p = 1; p <= lap; p++) { const q = p % lap; cum[p] = cum[p - 1] + Math.hypot(bx[q] - bx[p - 1],
       by[q] - by[p - 1]); }
-  const Ltot = cum[lap], rx = new Float32Array(n), ry = new Float32Array(n);
+  // (a course that doesn't close: measured to its last point, not back across to the start)
+  if (open) cum[lap] = cum[lap - 1] + 1e-6;
+  const Ltot = open ? cum[lap - 1] : cum[lap], rx = new Float32Array(n), ry = new Float32Array(n);
   for (let p = 0, j = 0; p < n; p++) {
-    const t = ((p % lap) / lap) * Ltot;
+    const t = open ? (Math.min(p, lap - 1) / (lap - 1)) * Ltot : ((p % lap) / lap) * Ltot;
     while (j < lap - 1 && cum[j + 1] < t) j++;
     if (cum[j] > t) j = 0;
     const f = (t - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]), q = (j + 1) % lap;
-    rx[p] = (bx[j] + (bx[q] - bx[j]) * f) * (lap / Ltot); ry[p] = (by[j] + (by[q] - by[j]) * f) * (lap / Ltot);
+    const sc = (open ? lap - 1 : lap) / Ltot;
+    rx[p] = (bx[j] + (bx[q] - bx[j]) * f) * sc; ry[p] = (by[j] + (by[q] - by[j]) * f) * sc;
   }
   return [rx, ry];
 }

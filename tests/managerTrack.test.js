@@ -2,6 +2,7 @@
 // transfers, rival programmes, honours and records; old saves; and coach mode's additions.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+globalThis.localStorage ??= { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } };
 
 const M = await import('../js/game/manager.js');
 const TM = await import('../js/game/managerTrack.js');

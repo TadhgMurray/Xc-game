@@ -2,6 +2,7 @@
 // and the table counts each meeting once. Entries from the network are checked.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+globalThis.localStorage ??= { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } };
 
 const K = await import('../js/game/career.js');
 const G = await import('../js/game/league.js');
