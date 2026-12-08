@@ -376,17 +376,18 @@ function runway(Fd, it, { P, F }) {
     if (it.pit) sandPit(Fd, [sB, dir, d, half], it.pit, it.boards ?? []);
     if (it.mat) {
       const s2 = sB + dir * it.mat, hpx = 0.8 * sc.ppm * sc.depthScale(sc.vd(sB, d));
-      const m0 = Math.max(Fd.w + 0.35, d - 2.5 * kz), m1 = Math.max(m0 + 0.4, d + 2.5 * kz);
+      const dMax = Fd.w + 0.3 + Fd.inW;
+      const m0 = Math.max(Fd.w + 0.35, d - 2.5 * kz), m1 = Math.min(dMax, Math.max(m0 + 0.4, d + 2.5 * kz));
       mat(Fd, [Math.min(sB, s2), Math.max(sB, s2), m0, m1], hpx,
           [MAT_BLUE, shade(MAT_BLUE, -0.25), MAT_RED]);
       for (const e of [-1.6 * kz, 1.6 * kz]) { // the standards either side
-        boxes(ctx, '#d8d8d2', [sc.sx(sB) - 1, sc.ly(sB, Math.max(Fd.w + 0.35, d + e)) - 4.8 * sc.ppm * 0.5, 2, 4.8 * sc.ppm * 0.5]);
+        boxes(ctx, '#d8d8d2', [sc.sx(sB) - 1, sc.ly(sB, clamp(d + e, Fd.w + 0.35, dMax)) - 4.8 * sc.ppm * 0.5, 2, 4.8 * sc.ppm * 0.5]);
       }
     }
     if (it.arc) {
       ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = Math.max(1.5, sc.ppm * 0.06);
       const [a0, a1] = dir > 0 ? [-Math.PI / 2, Math.PI / 2] : [Math.PI / 2, Math.PI * 1.5];
-      ctx.beginPath(); ctx.ellipse(sc.sx(sB), sc.ly(sB, d), 1.2 * sc.ppm, it.w * sc.dpm * 0.6, 0, a0, a1); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(sc.sx(sB), sc.ly(sB, d), 1.2 * sc.ppm, it.w * kz * sc.dpm * 0.6, 0, a0, a1); ctx.stroke();
     }
   }
 }
@@ -397,7 +398,8 @@ function runway(Fd, it, { P, F }) {
  */
 function sandPit(Fd, [sB, dir, d, half], len, boards) {
   const { sc, ctx, kz } = Fd, s2 = sB + dir * len, lo = Math.min(sB, s2), hi = Math.max(sB, s2);
-  const p0 = Math.max(Fd.w + 0.35, d - 1.5 * kz), p1 = Math.max(p0 + 0.4, d + 1.5 * kz);
+  const dMax = Fd.w + 0.3 + Fd.inW;
+  const p0 = Math.max(Fd.w + 0.35, d - 1.5 * kz), p1 = Math.min(dMax, Math.max(p0 + 0.4, d + 1.5 * kz));
   const inset = Math.min(0.15 * kz, (p1 - p0) * 0.15);
   rect(Fd, [lo, hi, p0, p1], shade(SAND, -0.15));
   rect(Fd, [lo + 0.15, hi - 0.15, p0 + inset, p1 - inset], SAND);
@@ -407,7 +409,7 @@ function sandPit(Fd, [sB, dir, d, half], len, boards) {
     const ss = lo + 1 + hash(k, 41) * (len - 2);
     ctx.fillRect(sc.sx(ss), sc.ly(ss, p0 + inset + hash(k, 42) * (p1 - p0 - 2 * inset)), sc.ppm * 0.35, 1.5);
   }
-  for (const bd of boards) across(Fd, sB - dir * bd, [Math.max(Fd.w + 0.35, d - half), d + half], '#ffffff', Math.max(2, sc.ppm * 0.12));
+  for (const bd of boards) across(Fd, sB - dir * bd, [Math.max(Fd.w + 0.35, d - half), Math.min(dMax, d + half)], '#ffffff', Math.max(2, sc.ppm * 0.12));
 }
 /**
  * Something at one spot: the high jump fan or mat, a throwing sector or circle.
@@ -492,7 +494,7 @@ function sideWaterJump(Fd, S) {
       ctx.fillStyle = i % 2 ? '#1b1b1b' : '#f4f2ec';
       ctx.beginPath();
       ctx.moveTo(X(da) - 2, ya); ctx.lineTo(X(da) + 2, ya); ctx.lineTo(X(db) + 2, yb);
-      ctx.lineTo(X(db) + 2, yb + th); ctx.lineTo(X(db) - 2, yb + th);
+      ctx.lineTo(X(db) + 2, yb + th); ctx.lineTo(X(db) - 2, yb + th); ctx.lineTo(X(db) - 2, yb);
       ctx.closePath(); ctx.fill();
     }
   }
@@ -502,7 +504,7 @@ function sideWaterJump(Fd, S) {
  * @param {Field} Fd @param {Extract<Item, { k: 'circle' }>} it @param {Mirror} M
  */
 function sideCage(Fd, it, { P, F }) {
-  const { sc, ctx } = Fd;
+  const { sc, ctx, kz } = Fd, dMax = Fd.w + 0.3 + Fd.inW;
   for (let s = Fd.sOf(P(it.p)); s < Fd.b + 10; s += Fd.L) {
     if (!Fd.vis(s - 5, s + 5)) continue;
     const d = Fd.dOf(F(it.fr)), sk = sc.ppm * sc.depthScale(sc.vd(s, d)), hgt = 3.6 * sk, R = 3.4;
@@ -511,7 +513,7 @@ function sideCage(Fd, it, { P, F }) {
     const pts = [];
     for (let i = 0; i <= 8; i++) {
       const ang = (open > 0 ? Math.PI * 0.5 : -Math.PI * 0.5) + (i / 8 - 0.5) * Math.PI * 1.55 + Math.PI;
-      pts.push([sc.sx(s + Math.cos(ang) * R), sc.ly(s, d + Math.sin(ang) * R)]);
+      pts.push([sc.sx(s + Math.cos(ang) * R), sc.ly(s, clamp(d + Math.sin(ang) * R * kz, Fd.w + 0.35, dMax))]);
     }
     ctx.fillStyle = 'rgba(40,46,52,0.22)';
     for (let i = 0; i < 8; i++) {

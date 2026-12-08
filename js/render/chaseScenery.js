@@ -89,11 +89,11 @@ function lineAt(q, mud) {
 /**
  * @param {{ X: ArrayLike<number>, Y: ArrayLike<number>, TX: ArrayLike<number>, TY: ArrayLike<number>,
  *   hw: ArrayLike<number>, lap: number, finish: number, start: number, teams?: Thing['team'][], seed?: number,
- *   usa?: boolean }} g
+ *   usa?: boolean, terr?: ArrayLike<string> }} g
  * @returns {Thing[]}
  */
 export function raceDayLayout(g) {
-  const { X, Y, TX, TY, hw, lap } = g, R = new RNG(((g.seed ?? 0) | 0) + 91), teams = g.teams ?? [];
+  const { X, Y, TX, TY, hw, lap, terr } = g, R = new RNG(((g.seed ?? 0) | 0) + 91), teams = g.teams ?? [];
   const clear = courseClearGrid(X, Y, hw, lap, 3);
   /** @type {Thing[]} */ const things = [];
   /** @param {number} p0 @param {number} p1 @param {Thing['kind']} kind @param {number} dist @param {number} gap */
@@ -102,6 +102,7 @@ export function raceDayLayout(g) {
       let placed = 0;
       for (let p = p0; p < p1; p += gap * R.range(1, 1.6)) {
         const q = ((Math.round(p) % lap) + lap) % lap, d = hw[q] + dist + R.range(-1.5, 1.5);
+        if (terr?.[q] === 'track') continue;
         const x = X[q] + TY[q] * side * d, y = Y[q] - TX[q] * side * d;
         if (!clear(x, y, dist * 0.6)) continue;
         const team = teams.length ? teams[Math.floor(R.next() * teams.length)] : null;
@@ -113,7 +114,7 @@ export function raceDayLayout(g) {
   };
   row(g.finish - 330, g.finish - 60, 'tent', 13, 4.2);
   row(g.start - 60, g.start + 90, 'tent', 16, 4.2);
-  row(g.start - 160, g.start + 40, g.usa ? 'bus' : 'car', 46, g.usa ? 4.2 : 3.2);
+  row(g.start - 160, g.start + 40, g.usa ? 'bus' : 'car', 46, g.usa ? 13.5 : 3.2);
   return things;
 }
 
@@ -595,7 +596,7 @@ export class ChaseScenery {
     this.things ??= raceDayLayout({
       X: cv.X, Y: cv.Y, TX: cv.TX, TY: cv.TY, hw: cv.hwL, lap: cv.lap, finish: cv.lapPos(D), start: cv.lapPos(0),
       teams: /** @type {Thing['team'][]} */ (Object.values(sc.race.teams)), seed: this.seed,
-          usa: sc.course.country === 'USA',
+          usa: sc.course.country === 'USA', terr: cv.terrL,
     });
     for (const t of this.things) {
       let ds = t.p - pc; ds = ((ds % lap) + lap) % lap; if (ds > lap / 2) ds -= lap;
@@ -605,7 +606,9 @@ export class ChaseScenery {
           { s, k: 'scn', wx: t.x, wy: t.y, draw: (ctx, fog, it) => thing(cv, ctx, t, it.s, fog) });
     }
     this.crowds(list, cs, sMax);
+    const tr = sc.track;
     for (let mm = Math.ceil(Math.max(cs + 2, D - 150) / 2.5) * 2.5; mm < Math.min(sMax, D + 25); mm += 2.5) {
+      if (tr.terr[tr.idx(clamp(mm, 0, D))] === 'track') continue;
       for (const side of [-1, 1]) list.push({ s: mm, k: 'scn', draw: (ctx, fog) => barrier(cv, ctx, mm, side, fog) });
     }
     if (cs < 0 && sMax > 0) list.push(
@@ -619,7 +622,7 @@ export class ChaseScenery {
     const tr = this.sc.track, D = tr.D;
     for (let mm = Math.ceil(cs + 4); mm < Math.min(sMax, D + 30); mm++) {
       const i = tr.idx(clamp(mm, 0, D)), fin = D - mm < 320, hot = mm < 140 || fin || tr.grade[i] > 0.04;
-      if (!hot || tr.terr[i] === 'woods') continue;
+      if (!hot || tr.terr[i] === 'woods' || tr.terr[i] === 'track') continue;
       const rows = fin ? 3 + Number(D - mm < 150) : 2;
       for (let r = 1; r < rows; r++) {
         const salt = mm * 5 + r;

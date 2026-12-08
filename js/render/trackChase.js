@@ -492,7 +492,7 @@ function fieldOutdoors(G, Lmax) {
   fogP(discW(I, [d1, 0, 15], { a0: -Math.PI / 2, a1: Math.PI / 2, n: 22, z: 0.008 }), surf);
   fogP(rectW(I, [d1 + 6, d1 + 9, -2.5, 2.5], 0.25), MAT_BLUE);
   fogP(rectW(I, [d1 + 22, d1 - 4, -9 - 2, -9 + 2], 0.01), surf);
-  lineW(view, ctx, discW(I, [d1 - 4, -9, 8], { a0: Math.PI * 0.72, a1: Math.PI * 1.28, n: 10, z: 0.014 }),
+  lineW(view, ctx, discW(I, [d1 + 4, -9, 8], { a0: Math.PI - 0.253, a1: Math.PI + 0.253, n: 10, z: 0.014 }).slice(1),
       fog('#ffffff', 40), 0.07);
   for (const e of [-1, 1]) line([d1 - 4, -9, d1 - 60, -9 + e * 15], rgba('#ffffff', 0.55), 0.05);
   fogP(rectW(I, [d1 - 14, d1 + 20, 9.4, 10.6], 0.01), surf); // pole vault runway and its landing mat

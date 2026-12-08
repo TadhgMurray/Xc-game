@@ -51,11 +51,13 @@ export function drawSide(sc, ctx, s0, s1, dt) {
   drawFeatures(sc, ctx, s0, s1, 'back');
   drawRunners(sc, ctx, s0, s1, dt);
   // the front verge: a soft bank of grass below the course edge, and the near tape
-  ctx.fillStyle = rgba(shade(sc.theme.rough, -0.35), 0.35);
-  ctx.beginPath();
-  for (let s = s0; s <= s1; s += 2) ctx.lineTo(sc.sx(s), sc.gy(s) + 0.15 * sc.ppm);
-  for (let s = s1; s >= s0; s -= 2) ctx.lineTo(sc.sx(s), sc.gy(s) + 0.5 * sc.ppm);
-  ctx.fill();
+  if (!sc.course.track) {
+    ctx.fillStyle = rgba(shade(sc.theme.rough, -0.35), 0.35);
+    ctx.beginPath();
+    for (let s = s0; s <= s1; s += 2) ctx.lineTo(sc.sx(s), sc.gy(s) + 0.15 * sc.ppm);
+    for (let s = s1; s >= s0; s -= 2) ctx.lineTo(sc.sx(s), sc.gy(s) + 0.5 * sc.ppm);
+    ctx.fill();
+  }
   drawTape(sc, ctx, [s0, s1], (s) => (sc.onBridge(s, 2) ? null : -0.25), false);
   drawFeatures(sc, ctx, s0, s1, 'front');
   foreground(sc, ctx, s0, s1);
@@ -616,7 +618,7 @@ function foreground(sc, ctx, s0, s1) {
   if (isXc(sc)) sideNear(sc, ctx, s0, s1);
   ctx.strokeStyle = shade(sc.theme.rough, -0.2); ctx.lineWidth = Math.max(1, ppm * 0.05);
   ctx.beginPath();
-  for (let m = Math.floor(s0); m < s1 && !sc.course.indoor; m++) { // no grass indoors
+  for (let m = Math.floor(s0); m < s1 && !sc.course.track; m++) { // no grass on track aprons
     if (sc.onBridge(m, 1)) continue; // nothing grows on the parapet
     for (let j = 0; j < 2; j++) {
       const d = -0.8 - H1(m * 2 + j, 91) * 2.5;

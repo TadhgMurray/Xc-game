@@ -54,22 +54,23 @@ function farPerson(x, [px, gy, f], R, coat) {
  */
 function tentRow(sc, S, R, f) {
   const n = R.int(3, 6), gap = () => R.range(-0.4, 1.2);
-  const widths = [];
+  /** @type {[number, number][]} */
+  const slots = [];
   let len = 1;
   for (let i = 0; i < n; i++) {
-    const tw = R.chance(0.25) ? 4.5 : 3;
-    widths.push(tw); len += tw + gap() + 0.4;
+    const tw = R.chance(0.25) ? 4.5 : 3, g = gap();
+    slots.push([tw, g]); len += tw + g + 0.4;
   }
   const Wm = len + 2, Hm = 4.2, [c, x] = sc.canvas(Wm * f, Hm * f);
   const gy = Hm * f - 1, air = (/** @type {string} */ col) => mix(col, S.cool, 0.22);
   const teams = S.teams.length ? S.teams : TEAMS;
   /** @type {[number, string][]} */
   const people = [];
-  let px = 1;
-  for (const wm of widths) {
+  let px = 1 * f;
+  for (const [wm, g] of slots) {
     const tm = R.pick(teams);
     tent(x, [px, gy, f, wm], [tm.colors[0], tm.colors[1] ?? '#ffffff'], { R, air, people, sun: sc.sunDir });
-    px += wm * f + gap() * f + 0.4 * f;
+    px += wm * f + g * f + 0.4 * f;
   }
   for (const [pp, coat] of people) farPerson(x, [pp, gy, f], R, coat);
   for (let k = 0; k < R.int(2, 6); k++) {
@@ -130,7 +131,7 @@ function tent(x, [px, gy, f, wm], [c1, c2], { R, air, people, sun }) {
  */
 function vehicleRow(sc, S, R, f, buses) {
   const n = buses ? R.int(3, 5) : R.int(4, 8);
-  const Wm = n * (buses ? 12.4 : 5.4) + 2, Hm = 3.6, [c, x] = sc.canvas(Wm * f, Hm * f);
+  const Wm = n * (buses ? 13.8 : 5.4) + 2, Hm = 3.6, [c, x] = sc.canvas(Wm * f, Hm * f);
   const gy = Hm * f - 1, air = (/** @type {string} */ col) => mix(col, S.cool, 0.25);
   let px = 1 * f;
   for (let i = 0; i < n; i++) px += buses ? bus(x, [px, gy, f], R, air, S.us) : car(x, [px, gy, f], R, air);
@@ -159,7 +160,7 @@ function bus(x, [px, gy, f], R, air, us) {
   if (!school) x.fillRect(px, gy - 1.1 * f, L, Math.max(1, 0.25 * f));
   x.fillStyle = air('#16171a');
   for (const wx of [1.8, L / f - 2.2]) { x.beginPath(); x.arc(px + wx * f, gy - 0.4 * f, 0.48 * f, 0, TAU); x.fill(); }
-  return L + R.range(0.8, 1.6) * f;
+  return L + (school ? 1.2 : 0) * f + R.range(0.8, 1.6) * f;
 }
 /**
  * A car at px; returns how far along the next one goes.
