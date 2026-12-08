@@ -628,6 +628,11 @@ export class Scene {
     return this.track.features.some((f) => f.type === 'bridge' && Math.abs(s - f.at) < (f.len ?? 0) / 2 + pad);
   }
 
+  /** whether metre s is on a roof the course runs over (nothing grows on the glass front below) @param {number} s */
+  onRoof(s) {
+    return this.track.features.some((f) => f.type === 'roof' && s >= f.at && s < f.at + (f.len ?? 0));
+  }
+
   /** the spectator standing at metre m @param {number} m @returns {Fan} */
   fan(m) {
     return {

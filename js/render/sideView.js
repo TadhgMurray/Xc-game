@@ -623,7 +623,7 @@ function foreground(sc, ctx, s0, s1) {
   ctx.strokeStyle = shade(sc.theme.rough, -0.2); ctx.lineWidth = Math.max(1, ppm * 0.05);
   ctx.beginPath();
   for (let m = Math.floor(s0); m < s1 && !sc.course.track; m++) { // no grass on track aprons
-    if (sc.onBridge(m, 1)) continue; // nothing grows on the parapet
+    if (sc.onBridge(m, 1) || sc.onRoof(m)) continue; // nothing grows on the parapet or the glass
     for (let j = 0; j < 2; j++) {
       const d = -0.8 - H1(m * 2 + j, 91) * 2.5;
       const x = sc.sx(m + H1(m * 2 + j, 92)), y = sc.ly(m, d), hh = (0.15 + H1(m, 93 + j) * 0.25) * ppm;
@@ -654,7 +654,8 @@ function nearItems(sc, s0, s1) {
   }
   for (let m = Math.floor(s0 / 5) * 5; m < s1 + 5; m += 5) {
     const c = clamp(m, 0, D), hot = m < 120 || D - m < 260 || tr.grade[tr.idx(c)] > 0.05;
-    if (sc.course.track || sc.inWoods(c) || sc.onBridge(m, 4) || !hot || H1(m, 98) >= 0.32 * sc.theme.crowd) continue;
+    if (sc.course.track || sc.inWoods(c) || sc.onBridge(m, 4) || sc.onRoof(m) || !hot ||
+        H1(m, 98) >= 0.32 * sc.theme.crowd) continue;
     items.push({ k: 'fan', s: m + H1(m, 99) * 5, d: -1.6 - H1(m, 100) * 1.6, sp: sc.fan(m + 5000) });
   }
   return items.sort((a, b) => b.d - a.d);

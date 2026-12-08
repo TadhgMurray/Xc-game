@@ -397,7 +397,7 @@ export function sideNear(sc, ctx, s0, s1) {
       [rgba(mix(th.rough, '#eef0c0', 0.4), 0.55), 1]])) {
     ctx.strokeStyle = col; ctx.beginPath();
     for (let m = Math.floor(s0); m < s1; m++) {
-      if (sc.onBridge(m, 1)) continue;
+      if (sc.onBridge(m, 1) || sc.onRoof(m)) continue;
       for (let j = 0; j < 3; j++) grassClump(sc, ctx, m * 3 + j, [m, salt]);
     }
     ctx.stroke();
@@ -405,7 +405,7 @@ export function sideNear(sc, ctx, s0, s1) {
   if (sc.cold) return;
   ctx.fillStyle = 'rgba(250,250,240,0.8)'; ctx.beginPath();
   for (let m = Math.floor(s0); m < s1; m++) {
-    if (hash(m, 711) > 0.3 || !mown(sc, clamp(m, 0, sc.track.D))) continue;
+    if (hash(m, 711) > 0.3 || sc.onRoof(m) || !mown(sc, clamp(m, 0, sc.track.D))) continue;
     const x = sc.sx(m + hash(m, 712)), y = sc.ly(m, -1 - hash(m, 713) * 4), r = Math.max(1, ppm * 0.03);
     ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU);
   }
