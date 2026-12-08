@@ -14,7 +14,7 @@ import { chaseGround, chaseItems, runnerShift } from './steeple.js';
 import { ChaseScenery } from './chaseScenery.js';
 import { chasePlan } from './chasePlan.js';
 import { backdrop } from './chaseBaked.js';
-import { rnd as H1 } from './pixelGround.js';
+import { rnd as H1, pxLine } from './pixelGround.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, arch, ROPE, EX, inF, dropAt, underBridge,
   railings } from './chaseProps.js';
 import { drawRunner } from './chaseRunner.js';
@@ -709,7 +709,11 @@ export class ChaseView {
     // far off, the rope along the edges is a hairline; nearer it is drawn with the runners
     else if (!fenced && a.s > F.cs + ROPE_NEAR) {
       ctx.strokeStyle = F.fog(ROPE, d);
-      for (const side of [-1, 1]) this.line(ctx, this.pt(a, side * a.hw, 0.8), this.pt(b, side * b.hw, 0.8));
+      for (const side of [-1, 1]) {
+        const p1 = this.pt(a, side * a.hw, 0.8), p2 = this.pt(b, side * b.hw, 0.8);
+        if (this.sc.pp && p1 && p2) pxLine(ctx, [p1.x, p1.y, p2.x, p2.y], F.fog(ROPE, d), 0);
+        else this.line(ctx, p1, p2);
+      }
     }
   }
 

@@ -13,7 +13,7 @@ import {
 } from './sideScenery.js';
 import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
 import { figuresOf } from '../sim/relay.js';
-import { pxFieldSide, pxCourseSide, bandFill } from './pixelGround.js';
+import { pxFieldSide, pxCourseSide, bandFill, pxLine } from './pixelGround.js';
 import { sunIn, easeTo } from './skyEase.js';
 import { AUTUMN, disc, poly, polyline } from './backdrop.js';
 import { drawFeatures } from './sideFeatures.js';
@@ -333,23 +333,31 @@ export function drawRailing(sc, ctx, f, depthFn, [lift, ht]) {
 function drawTape(sc, ctx, [s0, s1], depthFn, back) {
   if (sc.course.track) return; // a track has kerbs and lane lines, not tape
   const ppm = sc.ppm, post = 7, first = Math.floor(s0 / post) * post;
-  ctx.lineWidth = Math.max(1, ppm * 0.035);
-  ctx.strokeStyle = back ? 'rgba(245,242,232,0.8)' : 'rgba(250,248,240,0.95)';
-  ctx.beginPath();
-  let started = false;
+  const col = back ? 'rgba(245,242,232,0.8)' : 'rgba(250,248,240,0.95)', lw = Math.max(1, ppm * 0.035);
+  // in the pixel style in whole pixels: a hairline is thinner than one there, and the palette pass
+  // broke it into dashes that crawled as the view scrolled
+  const runs = /** @type {number[][]} */ ([[]]);
   for (let s = first; s <= s1 + post; s += post / 4) {
     const d = depthFn(s);
-    if (d == null) { started = false; continue; }
+    if (d == null) { if (runs[runs.length - 1].length) runs.push([]); continue; }
     const u = (((s - first) / post) % 1 + 1) % 1, y = sc.ly(s,
       d) - (0.86 - 0.09 * Math.sin(Math.PI * u)) * ppm * sc.depthScale(d);
-    if (started) ctx.lineTo(sc.sx(s), y); else { ctx.moveTo(sc.sx(s), y); started = true; }
+    runs[runs.length - 1].push(sc.sx(s), y);
   }
-  ctx.stroke();
+  for (const r of runs) {
+    if (r.length < 4) continue;
+    if (sc.pixel) { pxLine(ctx, r, back ? '#f5f2e8' : '#faf8f0', lw); continue; }
+    ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(r[0], r[1]);
+    for (let i = 2; i < r.length; i += 2) ctx.lineTo(r[i], r[i + 1]);
+    ctx.stroke();
+  }
   for (let s = first; s <= s1 + post; s += post) {
     const d = depthFn(s);
     if (d == null) continue;
     const k = sc.depthScale(d) * ppm, x = sc.sx(s), y = sc.ly(s, d), fi = Math.round(s / post);
-    ctx.fillStyle = '#efece2'; ctx.fillRect(x - 0.03 * k, y - 0.95 * k, 0.06 * k, 0.95 * k);
+    ctx.fillStyle = '#efece2';
+    if (sc.pixel) pxLine(ctx, [x, y - 0.95 * k, x, y], '#efece2', 0.06 * k); // whole pixels, as the tape
+    else ctx.fillRect(x - 0.03 * k, y - 0.95 * k, 0.06 * k, 0.95 * k);
     if (H1(fi, back ? 51 : 52) >= 0.45) continue;
     const wave = Math.sin(sc.time * 5 + fi) * 0.04 * k;
     poly(ctx, H1(fi, 53) < 0.5 ? '#e2231a' : '#f5c400', x, y - 0.95 * k, x + 0.32 * k, y - 0.86 * k + wave, x,

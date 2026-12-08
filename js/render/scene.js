@@ -215,6 +215,17 @@ export class Scene {
     // with the palette pass on the GPU nothing reads the frame back, so the art canvas stays on the GPU
     this.ctx = ctx2d(art, { willReadFrequently: !gpuQuantOk() });
     this.ctx.imageSmoothingEnabled = false; // every sprite and tile is put down pixel for pixel
+    // no line thinner than an art pixel: a hairline was blended away to dashes by the palette pass,
+    // and the dashes crawled as the view moved (tapes, lane lines, outlines)
+    const lw = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'lineWidth');
+    if (lw?.get && lw.set) {
+      const { get, set } = lw;
+      Object.defineProperty(this.ctx, 'lineWidth', {
+        configurable: true,
+        get() { return get.call(this); },
+        set(v) { set.call(this, Math.max(v, 1 / (Math.abs(this.getTransform().a) || 1))); },
+      });
+    }
     // people are drawn on the same art grid as the world: true pixel art in both views, and a
     // sprite costs a ninth of a finer grid's to bake and put down (fineFactor stays for tools)
     this.fine = 1;

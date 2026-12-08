@@ -412,3 +412,27 @@ export function flattenSide(S) {
   S.shadow?.forEach((c) => posterize(rim(c), 1, { alpha: [0, 0.15, 0.3] })); // rimmed, or each tree shadow lay as a box
   S.soil?.forEach((c) => posterize(rim(c), 1, { alpha: [0, 0.2, 0.35] }));
 }
+/**
+ * A line in whole device pixels, at least one wide, for the pixel style: a stroked hairline is
+ * thinner than a pixel there, and the palette pass broke it into dashes that crawled as the
+ * camera moved.
+ * @param {CanvasRenderingContext2D} ctx @param {number[]} pts x, y pairs in the context's units @param {string} col
+ * @param {number} w the width in the context's units
+ */
+export function pxLine(ctx, pts, col, w) {
+  const m = ctx.getTransform(), A = Math.abs(m.a) || 1, n = Math.max(1, Math.round(w * A));
+  const path = new Path2D();
+  let X0 = 0, Y0 = 0;
+  for (let i = 0; i < pts.length; i += 2) {
+    const X1 = Math.round(m.a * pts[i] + m.e), Y1 = Math.round(m.d * pts[i + 1] + m.f);
+    if (i) {
+      const steps = Math.max(Math.abs(X1 - X0), Math.abs(Y1 - Y0), 1);
+      for (let j = i === 2 ? 0 : 1; j <= steps; j++) {
+        path.rect(Math.round(X0 + ((X1 - X0) * j) / steps) - (n >> 1), Math.round(Y0 + ((Y1 - Y0) * j) / steps) - (n >> 1),
+            n, n);
+      }
+    }
+    X0 = X1; Y0 = Y1;
+  }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = col; ctx.fill(path); ctx.restore();
+}

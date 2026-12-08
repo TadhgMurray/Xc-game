@@ -303,9 +303,8 @@ function laid({ sc, ctx, indoor }, [s0, s1, d0, d1]) {
   if (!indoor) return;
   const x0 = Math.min(sc.sx(s0), sc.sx(s1)), x1 = Math.max(sc.sx(s0), sc.sx(s1)), y0 = sc.ly(s0, d1);
   const y1 = sc.ly(s0, d0);
-  boxes(ctx, 'rgba(40,44,52,0.16)', [x0, y0, x1 - x0, y1 - y0]);
-  ctx.strokeStyle = 'rgba(10,12,16,0.4)'; ctx.lineWidth = 1;
-  ctx.strokeRect(x0 - 0.5, y0 - 0.5, x1 - x0 + 1, y1 - y0 + 1);
+  // dimmed toward the floor, with no seam: an outline round them read as a raised slab
+  boxes(ctx, 'rgba(40,44,52,0.34)', [x0, y0, x1 - x0, y1 - y0]);
 }
 /**
  * A landing mat: its top hpx above the floor, its front face down to the floor (a band of the

@@ -8,7 +8,7 @@ import { standAt, standKind, drawMast, drawBoard, boardInfo } from './stadium.js
 import { drawSpectatorFront, kitFor } from './runner.js';
 import { chaseBarrier, standPush } from './steeple.js';
 import { drawInfieldItem, hallBanners, lampGlow } from './trackScenery.js';
-import { rnd as H1 } from './pixelGround.js';
+import { rnd as H1, pxLine } from './pixelGround.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Fog} Fog */
@@ -395,6 +395,11 @@ function stadiumProp(v, ctx, it) {
     const q3 = v.pt(q, -(hw + (v.geom?.R ?? 0)), (v.hall?.h ?? 0) * 0.62);
     if (!q3) return;
     const w = 7 * q3.k, h = 3 * q3.k;
+    // its cables up into the roof, so it reads as hung, not standing on the track below it
+    ctx.strokeStyle = '#30343a'; ctx.lineWidth = Math.max(1, 0.06 * q3.k);
+    ctx.beginPath();
+    for (const e of [-0.35, 0.35]) { ctx.moveTo(q3.x + e * w, q3.y - h); ctx.lineTo(q3.x + e * w, 0); }
+    ctx.stroke();
     drawBoard(ctx, q3.x - w / 2, q3.y - h, q3.x + w / 2, q3.y, q3.y, boardInfo(sc.race), { frame: '#30343a' });
     return;
   }
@@ -411,6 +416,7 @@ function stadiumProp(v, ctx, it) {
 export function fan(v, ctx, it) {
   const sc = v.sc, p = v.pt(spot(v, it.s), it.side * (v.hw(it.s) + it.off));
   if (!p || p.k < 1.2 || p.d < 5.5 || p.x < -p.k || p.x > sc.W + p.k) return;
+  if (sc.pp && p.k * 1.8 > (sc.H - sc.insetBottom) * 0.5) return; // a giant of blocks half cut off by the frame
   spectator(v, ctx, p, sc.fan(it.m));
 }
 /**
@@ -430,7 +436,13 @@ export function stake(v, ctx, it, fog) {
   const p = v.pt(spot(v, it.s), it.side * v.hw(it.s));
   if (!p || p.k < 1.5) return;
   const w = clamp(0.028 * p.k, 1, 5), d = p.d;
-  ctx.fillStyle = fog('#ece8de', d); ctx.fillRect(p.x - w / 2, p.y - 0.95 * p.k, w, 0.95 * p.k);
+  ctx.fillStyle = fog('#ece8de', d);
+  if (v.sc.pp) { // whole device pixels, at least one wide: a thinner stake flickered in and out
+    const m = ctx.getTransform(), A = Math.abs(m.a) || 1, n = Math.max(1, Math.round(w * A));
+    const X = Math.round(m.a * p.x + m.e) - (n >> 1), Yb = Math.round(m.d * p.y + m.f), Yt = Math.round(m.d * (p.y - 0.95 *
+        p.k) + m.f);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillRect(X, Yt, n, Math.max(1, Yb - Yt)); ctx.restore();
+  } else ctx.fillRect(p.x - w / 2, p.y - 0.95 * p.k, w, 0.95 * p.k);
   if (H1(it.s, 61) >= 0.35) return;
   const t = p.y - 0.95 * p.k, fw = 0.26 * p.k * -it.side, wave = Math.sin(v.sc.time * 5 + it.s) * 0.03 * p.k;
   ctx.fillStyle = fog(['#e2231a', '#f5c400', '#1f5fbf', '#f4f4f0', '#e2231a'][Math.floor(H1(it.s, 62) * 5)], d);
@@ -442,15 +454,20 @@ export function stake(v, ctx, it, fog) {
  * @param {View} v @param {Ctx} ctx @param {{ s: number, side: number }} it @param {Fog} fog
  */
 export function rope(v, ctx, it, fog) {
-  ctx.beginPath();
-  let n = 0, k0 = 0, d0 = 0;
+  /** @type {number[]} */
+  const pts = [];
+  let k0 = 0, d0 = 0;
   for (let t = 0; t <= 2.001; t += 0.5) {
     const s = it.s + t, u = (((s % STAKE) + STAKE) % STAKE) / STAKE, [x, y] = v.side(v.at(s), it.side * v.hw(s));
     const p = v.proj(x, y, v.z(s) + 0.86 - 0.09 * Math.sin(Math.PI * u));
-    if (!p) { n = 0; continue; }
-    if (n++) ctx.lineTo(p.x, p.y); else { ctx.moveTo(p.x, p.y); k0 = p.k; d0 = p.d; }
+    if (!p) continue;
+    if (!pts.length) { k0 = p.k; d0 = p.d; }
+    pts.push(p.x, p.y);
   }
-  if (n < 2) return;
+  if (pts.length < 4) return;
+  if (v.sc.pp) { pxLine(ctx, pts, fog(ROPE, d0), 0.016 * k0); return; }
+  ctx.beginPath(); ctx.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
   ctx.strokeStyle = fog(ROPE, d0); ctx.lineWidth = clamp(0.016 * k0, 1, 2.4);
   ctx.stroke();
 }
