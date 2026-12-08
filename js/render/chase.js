@@ -348,7 +348,7 @@ export class ChaseView {
         ck: go?.k ?? 0, g: tr.grade[i], c: this.proj(a.x, a.y, z) });
       const ds = s - cs, k = g?.bank && ds < 110 ? bankAmount(g, this.lapPos(s)) : 0;
       // where a bank rises or falls, closely enough that the surface curves smoothly
-      s += Math.min([1.5, 3, 6, 10][[18, 60, 160].filter((x) => ds >= x).length], k > 0 && k < 1 ?
+      s += Math.min([1.5, 3, 6, 10, 18][[18, 60, 160, 340].filter((x) => ds >= x).length], k > 0 && k < 1 ?
           Math.max(2, ds / 20) : Infinity);
     }
     return S;
@@ -549,7 +549,9 @@ export class ChaseView {
     /** @type {Fog} */
     const fog = (col, d) => mix(col, th.sky[1], clamp(d / fogD, 0, 1) * 0.82);
     if (this.scn) this.scn.wxs = wxs;
-    const sMax = Math.min(cs + (sc.opts.reach ?? 340), tr.D + 70); // (a small view of a split screen: less far)
+    // the ground goes on until the haze has it all, so it never ends in plain view (a small view of
+    // a split screen: less far)
+    const sMax = Math.min(cs + (sc.opts.reach ?? clamp(fogD, 340, 620)), tr.D + 70);
     const S = this.samples(cs, sMax), { clip, low, by } = this.crests(S, H);
     /** @type {Frame} */
     const F = { ctx, W, H, Hv, horizon, fog, wxs, S, clip, cs, sMax, edge: (q, off, h = 0) => this.edge(q, off, h),
