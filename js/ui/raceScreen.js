@@ -123,6 +123,8 @@ class RaceView {
     /** @type {ResizeObserver | null} */
     this.ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { this.fitted = false; }) : null;
     this.fitted = false;
+    /** @type {Record<string, string>} */
+    this._hud = {};
     const el = (/** @type {string} */ id) => $(`#${id}`, this.root);
     this.el = { sec: el('h-sec'), next: el('h-next'), clock: el('h-clock'), rem: el('h-rem'), place: el('c-place'),
       pace: el('c-pace'), rows: el('board-rows'), tick: el('ticker'), prof: el('prof'), mini: el('mini'),
@@ -535,15 +537,23 @@ class RaceView {
     wx.className = `wx${c.wet ? ' wet' : ''}${c.cold ? ' cold' : ''}`;
     if (changed) { wx.classList.remove('flash'); void wx.offsetWidth; wx.classList.add('flash'); }
   }
+  /** Write textContent only when it changed, avoiding redundant DOM invalidations every frame.
+   * @param {string} k @param {HTMLElement} node @param {string} v */
+  setTxt(k, node, v) {
+    const h = (this._hud ??= {});
+    if (h[k] === v) return;
+    h[k] = v;
+    node.textContent = v;
+  }
   /** @param {number} dt */
   hud(dt) {
     const { race, el, state, P } = this;
     const focus = this.scene.follow ?? P ?? race.order[0];
     this.where(focus);
-    el.clock.textContent = fmtTime(race.t, 0);
+    this.setTxt('clock', el.clock, fmtTime(race.t, 0));
     const pf = state.spectating && P ? P : focus; // once you're home, the big number is yours
-    el.place.textContent = String(pf.done ? pf.place : pf.curPlace);
-    el.pace.textContent = focus.done ? `${shortName(focus.ath)}, ${fmtTime(focus.time)}` : `${focus.isPlayer ? 'Pace' : shortName(focus.ath)} ${this.pace(focus.v)}`;
+    this.setTxt('place', el.place, String(pf.done ? pf.place : pf.curPlace));
+    this.setTxt('pace', el.pace, focus.done ? `${shortName(focus.ath)}, ${fmtTime(focus.time)}` : `${focus.isPlayer ? 'Pace' : shortName(focus.ath)} ${this.pace(focus.v)}`);
     this.fitConsole();
     if (this.mode === 'player' && P && !state.spectating) {
       if (this.mp?.hud) this.mp.hud(dt);
@@ -559,10 +569,10 @@ class RaceView {
     let fin = null;
     if (focus.done) fin = focus.isPlayer ? 'Finished' : `${shortName(focus.ath)} finished ${ordinal(focus.place)}`;
     if (race.course.track) { this.lapHud(focus, s, sec.name, fin); return; }
-    el.sec.textContent = sec.name;
+    this.setTxt('sec', el.sec, sec.name);
     const nx = /** @type {{ name: string, start: number } | null} */ (race.track.nextSection(s));
-    el.next.textContent = fin ?? (nx ? `Next: ${nx.name} in ${Math.round(nx.start - s)} m` : `Finish in ${Math.round(race.D - s)} m`);
-    el.rem.textContent = ((race.D - s) / (this.unit === 'mi' ? 1609.344 : 1000)).toFixed(2);
+    this.setTxt('next', el.next, fin ?? (nx ? `Next: ${nx.name} in ${Math.round(nx.start - s)} m` : `Finish in ${Math.round(race.D - s)} m`));
+    this.setTxt('rem', el.rem, ((race.D - s) / (this.unit === 'mi' ? 1609.344 : 1000)).toFixed(2));
   }
   /**
    * Laps, not sections: "Lap 3 of 4", the last lap's split, the bell.
@@ -570,16 +580,19 @@ class RaceView {
    */
   lapHud(focus, s, secName, fin) {
     const { race, el } = this;
-    const N = race.splitAt.length, done = race.splitAt.filter((/** @type {number} */ x) => x <= s + 0.01).length, left = N - done;
-    el.sec.textContent = left <= 1 ? 'Bell lap' : `Lap ${done + 1} of ${N}`;
-    if (focus.done) el.sec.textContent = 'Finished';
+    const N = race.splitAt.length;
+    let done = 0;
+    for (let i = 0; i < N; i++) if (race.splitAt[i] <= s + 0.01) done++;
+    const left = N - done;
+    let secTxt = focus.done ? 'Finished' : (left <= 1 ? 'Bell lap' : `Lap ${done + 1} of ${N}`);
     const sp = focus.splits, last = sp.length ? sp[sp.length - 1] - (sp.length > 1 ? sp[sp.length - 2] : 0) : null;
     const part = sp.length === 1 && race.splitAt[0] < (race.course.lap ?? 400) - 1 ? `first ${Math.round(realAt(race, race.splitAt[0]))} m` : 'last lap';
-    el.next.textContent = fin ?? `${secName}${last != null ? `, ${part} ${last.toFixed(1)}` : ''}`;
-    el.rem.textContent = focus.done ? '0' : String(left);
-    // relays: the leg, who has the baton and the team's splits
+    let nextTxt = fin ?? `${secName}${last != null ? `, ${part} ${last.toFixed(1)}` : ''}`;
     const rh = race.relayHud?.(focus);
-    if (rh) { el.sec.textContent = rh.sec; el.next.textContent = rh.next; }
+    if (rh) { secTxt = rh.sec; nextTxt = rh.next; }
+    this.setTxt('sec', el.sec, secTxt);
+    this.setTxt('next', el.next, nextTxt);
+    this.setTxt('rem', el.rem, focus.done ? '0' : String(left));
   }
   /** @param {number} v metres a second */
   pace(v) {
@@ -624,7 +637,11 @@ class RaceView {
   playerHud(P) { playerHud(this, P, this.root); }
   board() {
     const { race, myTeam } = this;
-    this.el.rows.innerHTML = boardHtml(race, this.state.tab === 'team', myTeam ?? this.P?.teamId, myTeam);
+    const html = boardHtml(race, this.state.tab === 'team', myTeam ?? this.P?.teamId, myTeam);
+    const h = (this._hud ??= {});
+    if (h.board === html) return;
+    h.board = html;
+    this.el.rows.innerHTML = html;
   }
   teamList() {
     const tl = $opt('#team-list', this.root); if (!tl) return;

@@ -23,8 +23,11 @@ export async function startFastRelay({ port = 8800, host = '0.0.0.0', maxRoom = 
   const { default: uWS } = await import('uWebSockets.js');
   /** @type {Map<string, Set<any>>} */
   const rooms = new Map();
+  /** @type {Map<string, any[]>} */
+  const roomSlots = new Map();
   const dirDue = new Map();
   let nextId = 1, listen = null;
+  let binScratch = new Uint8Array(256);
   const isDir = (room) => room.endsWith('-open');
   const app = uWS.App();
   const json = (ws, obj) => { try { ws.send(JSON.stringify(obj), false); } catch { /* closed */ } };
@@ -40,12 +43,14 @@ export async function startFastRelay({ port = 8800, host = '0.0.0.0', maxRoom = 
   }
   function leave(ws, u, gone) {
     if (!u.room) return;
-    const room = u.room, set = rooms.get(room);
+    const room = u.room, set = rooms.get(room), slots = roomSlots.get(room);
     u.room = null;
+    if (slots && u.slot && slots[u.slot] === u) slots[u.slot] = null;
+    u.slot = 0;
     if (!gone) try { ws.unsubscribe(room); } catch { /* closed */ }
     if (!set) return;
     set.delete(u);
-    if (set.size) peers(room); else rooms.delete(room);
+    if (set.size) peers(room); else { rooms.delete(room); roomSlots.delete(room); }
   }
   // a fair share each: about 60 messages a second, in bursts of up to 200
   function spend(u) {
@@ -63,9 +68,11 @@ export async function startFastRelay({ port = 8800, host = '0.0.0.0', maxRoom = 
       const set = rooms.get(room) ?? new Set();
       if (set.size >= (isDir(room) ? maxDir : maxRoom) && !set.has(u)) { json(ws, { t: 'error', why: 'full' }); return; }
       leave(ws, u, false);
-      const used = new Set([...set].map((o) => o.slot));
-      let slot = 1; while (used.has(slot)) slot++;
+      let slots = roomSlots.get(room);
+      if (!slots) { slots = new Array(256).fill(null); roomSlots.set(room, slots); }
+      let slot = 1; while (slot < 256 && slots[slot]) slot++;
       u.slot = slot < 256 ? slot : 0;
+      if (u.slot) slots[u.slot] = u;
       set.add(u); rooms.set(room, set); u.room = room; u.ws = ws;
       ws.subscribe(room);
       json(ws, { t: 'joined', id: u.id, room });
@@ -83,9 +90,14 @@ export async function startFastRelay({ port = 8800, host = '0.0.0.0', maxRoom = 
     const msg = new Uint8Array(buf);
     if (msg.length >= 2 && msg[0] & 0x80) {
       // short form: the target's slot (0: everyone) becomes the sender's
-      const to = msg[1], out = msg.slice(); out[1] = u.slot;
+      const to = msg[1];
+      if (binScratch.length < msg.length) binScratch = new Uint8Array(Math.max(msg.length, binScratch.length * 2));
+      binScratch.set(msg);
+      binScratch[1] = u.slot;
+      const out = binScratch.subarray(0, msg.length);
       if (!to) { ws.publish(u.room, out, true); return; }
-      for (const o of rooms.get(u.room) ?? []) if (o.slot === to && o !== u) { try { o.ws.send(out, true); } catch { /* closed */ } break; }
+      const o = roomSlots.get(u.room)?.[to];
+      if (o && o !== u) { try { o.ws.send(out, true); } catch { /* closed */ } }
       return;
     }
     ws.publish(u.room, buf, true);

@@ -77,6 +77,7 @@ function makeStatic(dir) {
 
 export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir = 500, dirEveryMs = 1000, maxMsg = 64 * 1024, origins = null, data = null, staticDir = null, authPerMin = 10, trustProxy = false, log = () => {} } = {}) {
   const rooms = new Map(); // room -> Set of clients
+  const roomSlots = new Map(); // room -> Array(256) of client by slot
   const all = new Set(); // every open connection
   let nextId = 1;
 
@@ -162,7 +163,12 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir
       // sender's slot in place of the target, so no one can speak as anyone else.
       const to = msg[1]; msg[1] = c.slot;
       const out = frame(2, msg);
-      for (const o of set) if (o !== c && (!to || o.slot === to) && !o.dead && !o.socket.destroyed) o.socket.write(out);
+      if (to) {
+        const o = roomSlots.get(c.room)?.[to];
+        if (o && o !== c && !o.dead && !o.socket.destroyed) o.socket.write(out);
+        return;
+      }
+      for (const o of set) if (o !== c && !o.dead && !o.socket.destroyed) o.socket.write(out);
       return;
     }
     const out = frame(2, msg);
@@ -182,9 +188,11 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir
       const set = rooms.get(room) || new Set();
       if (set.size >= (isDir(room) ? maxDir : maxRoom) && !set.has(c)) return send(c, { t: 'error', why: 'full' });
       leave(c);
-      const used = new Set([...set].map((o) => o.slot));
-      let slot = 1; while (used.has(slot)) slot++;
+      let slots = roomSlots.get(room);
+      if (!slots) { slots = new Array(256).fill(null); roomSlots.set(room, slots); }
+      let slot = 1; while (slot < 256 && slots[slot]) slot++;
       c.slot = slot < 256 ? slot : 0;
+      if (c.slot) slots[c.slot] = c;
       set.add(c); rooms.set(room, set); c.room = room;
       send(c, { t: 'joined', id: c.id, room });
       if (isDir(room)) send(c, { t: 'peers', peers: listOf(room, set) }); // a newcomer to the list sees it at once
@@ -218,11 +226,13 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir
   }
   function leave(c) {
     if (!c.room) return;
-    const set = rooms.get(c.room), room = c.room;
+    const set = rooms.get(c.room), room = c.room, slots = roomSlots.get(room);
     c.room = null;
+    if (slots && c.slot && slots[c.slot] === c) slots[c.slot] = null;
+    c.slot = 0;
     if (!set) return;
     set.delete(c);
-    if (set.size) peers(room); else rooms.delete(room);
+    if (set.size) peers(room); else { rooms.delete(room); roomSlots.delete(room); }
   }
   function drop(c) { if (c.dead) return; c.dead = true; leave(c); }
 

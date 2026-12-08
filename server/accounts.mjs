@@ -54,6 +54,7 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
   fs.mkdirSync(path.join(dir, 'teams'), { recursive: true });
   const file = (...p) => path.join(dir, ...p);
   const docCache = new Map();
+  const respCache = new Map();
   const read = (f, d) => {
     if (docCache.has(f)) return docCache.get(f);
     try {
@@ -69,6 +70,7 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
     fs.renameSync(tmp, f);
     if (docCache.size > 512) docCache.delete(docCache.keys().next().value);
     docCache.set(f, obj);
+    respCache.clear();
   };
   const users = read(file('users.json'), { byName: {}, users: {} });
   const tokens = read(file('tokens.json'), {});
@@ -254,17 +256,32 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
           out = !body || typeof body !== 'object' ? [400, { error: 'Bad JSON.' }] : await route(req, url, body, ip);
         }
       } catch (e) { log('api error', e.message); out = [500, { error: 'Something went wrong.' }]; }
-      const raw = Buffer.from(JSON.stringify(out[1]));
-      if (req.method === 'GET' && out[0] === 200) {
-        const etag = '"' + crypto.createHash('sha1').update(raw).digest('base64url').slice(0, 16) + '"';
-        head.etag = etag;
-        if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); res.end(); return; }
+      const isGet200 = req.method === 'GET' && out[0] === 200;
+      const cacheKey = isGet200 ? `${url.pathname}${url.search}|${req.headers.authorization || ''}` : '';
+      let entry = cacheKey ? respCache.get(cacheKey) : null;
+      if (!entry) {
+        const raw = Buffer.from(JSON.stringify(out[1]));
+        const etag = isGet200 ? '"' + crypto.createHash('sha1').update(raw).digest('base64url').slice(0, 16) + '"' : '';
+        entry = { raw, etag, br: null, gz: null };
+        if (cacheKey) {
+          if (respCache.size > 256) respCache.delete(respCache.keys().next().value);
+          respCache.set(cacheKey, entry);
+        }
+      }
+      if (isGet200) {
+        head.etag = entry.etag;
+        if (req.headers['if-none-match'] === entry.etag) { res.writeHead(304, head); res.end(); return; }
       }
       const ae = String(req.headers['accept-encoding'] || '');
-      let payload = raw;
-      if (raw.length >= 256) {
-        if (ae.includes('br')) { payload = zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } }); head['content-encoding'] = 'br'; }
-        else if (ae.includes('gzip')) { payload = zlib.gzipSync(raw, { level: 6 }); head['content-encoding'] = 'gzip'; }
+      let payload = entry.raw;
+      if (entry.raw.length >= 256) {
+        if (ae.includes('br')) {
+          payload = entry.br ??= zlib.brotliCompressSync(entry.raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } });
+          head['content-encoding'] = 'br';
+        } else if (ae.includes('gzip')) {
+          payload = entry.gz ??= zlib.gzipSync(entry.raw, { level: 6 });
+          head['content-encoding'] = 'gzip';
+        }
       }
       res.writeHead(out[0], head);
       res.end(payload);
