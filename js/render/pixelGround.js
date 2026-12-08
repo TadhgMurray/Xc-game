@@ -323,6 +323,9 @@ function zoneMarks(S, m, zone, off, half) {
     g.onLine = Math.abs(u) < a.hw * 0.4; g.edge = Math.abs(u) > a.hw * 0.7;
     g.mud = (g.onLine ? S.rut : S.mud) > 0.6 ? 1 : 0;
     const kind = zone ? fieldKind(r, s, l, S.woods, g.leaves) : courseKind(r, s, l, g);
+    // close up, flecks of earth on a trail are flat squares of nearly its own colour, and a full
+    // cover of them reads as a blotchy grid: keep one in five
+    if ((kind === 'earthD' || kind === 'earthL') && !zone && rnd(key, 7) > 0.2) continue;
     if (kind) mark(S.B, scn.sc.theme, kind, { X: P[0], Y: P[1], u: rnd(key, 4), v: rnd(key, 5), big: ppa > 14 });
   }
 }

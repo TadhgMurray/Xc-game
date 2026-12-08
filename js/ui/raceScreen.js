@@ -198,7 +198,7 @@ class RaceView {
     for (const x of $$('[data-gfx]', this.root)) x.classList.toggle('on', x.dataset.gfx === this.scene.style);
   }
   /** @param {number} dir */
-  steer(dir) { if (!this.ctrl) return; this.ctrl.steer = dir; if (!dir && this.P) this.P.lt = this.P.l; }
+  steer(dir) { if (!this.ctrl) return; this.ctrl.steer = dir; if (dir && this.ctrl.auto) { this.touch(); this.ctrl.auto = false; } if (!dir && this.P) this.P.lt = this.P.l; }
   /** @param {number} dir @param {boolean} down */
   steerKey(dir, down) { if (down) this.steer(dir); else if (this.ctrl?.steer === dir) this.steer(0); }
   applyAssist() { this.root.dataset.assist = this.assist; if (this.ctrl && this.assist !== 'full') this.ctrl.auto = false; }
