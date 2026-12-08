@@ -10,6 +10,7 @@
 
 import { store, hashStr } from '../util.js';
 import { HS_TEAMS } from '../data/names.js';
+import { NCAA_REGIONS } from './programs.js';
 import { freshness } from './training.js';
 import * as K from './career.js';
 import { rec, at, cleanText, hex, num, ATTR, tacticOf, cleanLook, okCode, makeCode, cleanCode } from './netCheck.js';
@@ -122,7 +123,7 @@ export function cleanEntry(x) {
   const tier = TIERS.find((k) => k === e.tier);
   const a = cleanAttrs(e.a), tid = okTeamId(t.id);
   if (!sex || !tier || !a || !tid) return null;
-  const region = typeof e.region === 'string' && Object.hasOwn(HS_TEAMS, e.region) ? e.region : null;
+  const region = typeof e.region === 'string' && (Object.hasOwn(HS_TEAMS, e.region) || NCAA_REGIONS.includes(e.region)) ? e.region : null;
   return {
     v: 1, first: cleanText(e.first, 'Runner', 16), last: cleanText(e.last, 'Runner', 18), sex, tier,
     age: Math.round(num(e.age, 13, 45, 18)), region, team: cleanTeam(tid, t), a, tactic: tacticOf(e.tactic),

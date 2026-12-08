@@ -82,6 +82,8 @@ function readWsHeader(buf, maxMsg) {
   return { fin: (b0 & 0x80) !== 0, op: b0 & 0x0f, off, len };
 }
 
+const MAX_FRAGS = 64, MAX_BACKPRESSURE = 256 * 1024;
+
 function pumpWsData(c, d, { maxMsg, core, sendRaw, kill }) {
   c.buf = c.buf.length ? Buffer.concat([c.buf, d]) : d;
   for (;;) {
@@ -92,15 +94,19 @@ function pumpWsData(c, d, { maxMsg, core, sendRaw, kill }) {
     for (let i = 0; i < h.len; i++) data[i] ^= mask[i & 3];
     c.buf = c.buf.subarray(h.off + 4 + h.len);
     if (h.op === 8) return kill(c, 1000);
-    if (h.op === 9) { sendRaw(c, 10, data); continue; }
+    if (h.op === 9) {
+      if (data.length > 125) return kill(c, 1002);
+      if (core.spend(c)) sendRaw(c, 10, data);
+      continue;
+    }
     if (h.op === 10) continue;
-    if (h.op === 1 || h.op === 2) { c.frag = [data]; c.fragOp = h.op; }
-    else if (h.op === 0 && c.frag) c.frag.push(data);
+    if (h.op === 1 || h.op === 2) { c.frag = [data]; c.fragBytes = data.length; c.fragOp = h.op; }
+    else if (h.op === 0 && c.frag) { c.frag.push(data); c.fragBytes += data.length; }
     else return kill(c, 1002);
-    if (c.frag.reduce((s, x) => s + x.length, 0) > maxMsg) return kill(c, 1009);
+    if (c.fragBytes > maxMsg || c.frag.length > MAX_FRAGS) return kill(c, 1009);
     if (!h.fin) continue;
-    const msg = c.frag.length === 1 ? c.frag[0] : Buffer.concat(c.frag);
-    c.frag = null;
+    const msg = c.frag.length === 1 ? c.frag[0] : Buffer.concat(c.frag, c.fragBytes);
+    c.frag = null; c.fragBytes = 0;
     if (!core.spend(c)) continue;
     if (c.fragOp === 1) core.onText(c, msg.toString('utf8'));
     else if (c.fragOp === 2) core.onBinary(c, msg, false);
@@ -110,9 +116,14 @@ function pumpWsData(c, d, { maxMsg, core, sendRaw, kill }) {
 export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir = 500, dirEveryMs = 1000, maxMsg = 64 * 1024, origins = null, data = null, staticDir = null, authPerMin = 10, trustProxy = false, log = () => {} } = {}) {
   const all = new Set();
   let nextId = 1;
-  const sendRaw = (c, op, payload) => { if (!c.dead && !c.socket.destroyed) c.socket.write(frame(op, payload)); };
+  const writeSafe = (c, out) => {
+    if (c.dead || c.socket.destroyed) return;
+    if (c.socket.writableLength > MAX_BACKPRESSURE) return;
+    c.socket.write(out);
+  };
+  const sendRaw = (c, op, payload) => writeSafe(c, frame(op, payload));
   const writeRoom = (room, out, except) => {
-    for (const o of core.rooms.get(room) ?? []) if (o !== except && !o.dead && !o.socket.destroyed) o.socket.write(out);
+    for (const o of core.rooms.get(room) ?? []) if (o !== except) writeSafe(o, out);
   };
   const core = createRoomCore({
     sendJson: (c, obj) => sendRaw(c, 1, Buffer.from(JSON.stringify(obj))),
@@ -121,7 +132,7 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir
     broadcastBin: (room, msg, except) => writeRoom(room, frame(2, msg), except),
   }, { maxRoom, maxDir, dirEveryMs, log });
 
-  const drop = (c) => { if (c.dead) return; c.dead = true; core.leave(c, true); };
+  const drop = (c) => { if (c.dead) return; c.dead = true; all.delete(c); core.leave(c, true); };
   const kill = (c, code = 1000) => {
     if (c.dead) return;
     const p = Buffer.alloc(2); p.writeUInt16BE(code); sendRaw(c, 8, p); drop(c); c.socket.end();
@@ -144,15 +155,15 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir
     const accept = crypto.createHash('sha1').update(key + GUID).digest('base64');
     socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
     socket.setNoDelay(true);
-    all.add(socket); socket.on('close', () => all.delete(socket));
-    const c = { id: 'c' + (nextId++).toString(36), socket, room: null, presence: null, slot: 0, buf: Buffer.alloc(0), frag: null, fragOp: 0, tokens: 200, last: Date.now(), heard: Date.now(), dead: false };
+    const c = { id: 'c' + (nextId++).toString(36), socket, room: null, presence: null, slot: 0, buf: Buffer.alloc(0), frag: null, fragBytes: 0, fragOp: 0, tokens: 200, last: Date.now(), heard: Date.now(), dead: false };
+    all.add(c);
     socket.on('data', (d) => { c.heard = Date.now(); try { pumpWsData(c, d, wsCtx); } catch (e) { log('bad frame', e.message); kill(c, 1002); } });
     socket.on('close', () => drop(c)); socket.on('end', () => drop(c)); socket.on('error', () => drop(c));
   });
 
   const ping = setInterval(() => {
     const now = Date.now();
-    for (const set of core.rooms.values()) for (const c of set) {
+    for (const c of all) {
       if (now - c.heard > 75000) { kill(c, 1001); continue; }
       sendRaw(c, 9, Buffer.alloc(0));
     }
@@ -162,7 +173,7 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir
 
   return new Promise((resolve) => server.listen(port, host, () => resolve({
     server, port: server.address().port, rooms: core.rooms,
-    close: () => new Promise((r) => { stopAll(); for (const s of all) s.destroy(); server.close(() => r()); }),
+    close: () => new Promise((r) => { stopAll(); for (const c of all) c.socket.destroy(); all.clear(); server.close(() => r()); }),
   })));
 }
 

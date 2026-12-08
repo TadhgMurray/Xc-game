@@ -353,12 +353,12 @@ async function hostLive(app, c, friend) {
     Object.assign(S.lobby, { ck: raceCheck(race) }); S.broadcast();
     setBody('<p>Sending them the race…</p>');
     waitT = setTimeout(go, 15000);
-    resend = setInterval(() => { if (!S.closed && S.lobby.ph === 'lobby') sendField(S, pack()); }, 3000);
+    resend = setInterval(() => { if (S.closed || S.lobby.ph !== 'lobby') { clearInterval(resend); return; } sendField(S, pack()); }, 3000);
     maybeGo();
   }
   function maybeGo() { if (race && guest()?.ready) go(); }
   function go() {
-    if (!race || S.lobby.ph !== 'lobby') return;
+    if (S.closed || !race || S.lobby.ph !== 'lobby') { clearTimeout(waitT); clearInterval(resend); return; }
     const R = race;
     clearTimeout(waitT); clearInterval(resend);
     was = null; // the race is on: from here it is recorded, however it ends

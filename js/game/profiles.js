@@ -484,7 +484,9 @@ function backfillCareer(s, career) {
   const runs = career.history.filter((h) => h.place && (h.time ?? 0) > 0);
   for (const h of runs) {
     count(c, h.place ?? 0);
-    bestPlace(s, h.track ? pbKey(null, Number(h.event ?? 0), true) : pbKey(h.course, h.dist, false), h.place ?? 0);
+    if (h.track) {
+      if (typeof h.event === 'number') bestPlace(s, pbKey(null, h.event, true), h.place ?? 0);
+    } else bestPlace(s, pbKey(h.course, h.dist, false), h.place ?? 0);
   }
   for (const h of runs.slice(-RECENT).reverse()) {
     const where = h.track ? h.venue ?? '' : course(h.course)?.name ?? '';

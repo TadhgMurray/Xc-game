@@ -142,7 +142,14 @@ class Session {
    * @returns {Session} */
   live() { return this.successor ? this.successor.live() : this; }
   // stop, but keep the connection: another session on the same channel carries on
-  retire() { this.closed = true; for (const h of this.timers) clearInterval(h); this.timers = []; }
+  retire() {
+    this.closed = true;
+    for (const h of this.timers) clearInterval(h);
+    this.timers = []; this.ticks = [];
+    for (const k of Object.keys(this.fns)) {
+      if (k !== 'closed' && k !== 'yield' && k !== 'host') delete this.fns[/** @type {keyof Events} */ (k)];
+    }
+  }
   /** @returns {void} */
   close() {
     if (this.successor) { this.live().close(); return; }
@@ -215,6 +222,12 @@ export class HostSession extends Session {
   onHello(d) {
     if (typeof d.to === 'string' && d.to !== this.pid) {
       if (this.lobby.ph !== 'race' && this.players.delete(d.from)) this.changed();
+      return;
+    }
+    // stripped race keepalive (no name/kit): refresh liveness/RTT without clobbering identity
+    if (typeof d.name !== 'string') {
+      const had = this.players.get(d.from);
+      if (had) { const now = this.now(); this.measure(had, d, now); had.seen = now; this.back(had.pid); }
       return;
     }
     const p = this.helloFrom(d);
@@ -390,6 +403,7 @@ export class HostSession extends Session {
     const G = new GuestSession(this.chan, { ...this.opts(), me, handoff: true, hostPid: pid });
     this.successor = G;
     this.emit('yield', G);
+    delete this.fns.yield;
     return G;
   }
   /** Two games that both asked to host the same room at once (a league's live race): each hears
@@ -595,6 +609,7 @@ export class GuestSession extends Session {
     });
     this.successor = H;
     this.emit('host', H);
+    delete this.fns.host;
     H.broadcast();
     return H;
   }

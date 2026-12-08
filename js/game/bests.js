@@ -48,7 +48,7 @@ export function rateHistory(history, sex) {
   let n = 0;
   for (const h of history) {
     const time = h.time ?? 0;
-    if (h.rating || !(time > 0) || !h.dist) continue;
+    if (h.rating || h.relay || !(time > 0) || !h.dist) continue;
     try {
       const course = courseById(h.course) ?? (h.track ? courseById('drake') : null);
       if (!course) continue;

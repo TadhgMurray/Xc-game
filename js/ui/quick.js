@@ -276,8 +276,10 @@ export function atlas(app, sel = 'vcp') {
         <div><span class="label">All courses</span>${courseCards(sel)}</div>`,
     });
     requestAnimationFrame(() => {
-      drawMap($('#a-map'), c, { thick: true, labels: true, casing: 'rgba(255,255,255,0.6)', labelHalo: 'rgba(255,255,255,0.9)' });
-      drawProfile($('#a-prof'), { course: c, labels: true, axis: true, surface: true, bg: '#0c0d0c' });
+      const map = /** @type {HTMLCanvasElement | null} */ ($opt('#a-map'));
+      const prof = /** @type {HTMLCanvasElement | null} */ ($opt('#a-prof'));
+      if (map) drawMap(map, c, { thick: true, labels: true, casing: 'rgba(255,255,255,0.6)', labelHalo: 'rgba(255,255,255,0.9)' });
+      if (prof) drawProfile(prof, { course: c, labels: true, axis: true, surface: true, bg: '#0c0d0c' });
     });
     paintCourseThumbs();
   };

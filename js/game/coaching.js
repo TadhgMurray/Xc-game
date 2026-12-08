@@ -75,7 +75,7 @@ export function ensureCoaching(d) {
   old.jv ??= newPlan(d.plan.focus, Math.round((d.plan.miles * 0.85) / 5) * 5);
   for (const p of [d.plan, d.jv]) {
     if (!(p.focus in FOCUS)) p.focus = 'base';
-    if (typeof p.swaps !== 'object') p.swaps = {};
+    if (!p.swaps || typeof p.swaps !== 'object') p.swaps = {};
     p.doubles = !!p.doubles; p.through = !!p.through;
   }
   d.auto = !!d.auto;

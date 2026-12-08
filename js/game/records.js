@@ -134,7 +134,7 @@ export function loadBook() {
   const b = /** @type {Book | null} */ (store.get(KEY, null));
   if (b?.v !== 1) return empty();
   const raw = /** @type {Partial<Book>} */ (b); // a saved book: any section may be missing
-  for (const k of SECTIONS) if (typeof raw[k] !== 'object') b[k] = {};
+  for (const k of SECTIONS) if (!raw[k] || typeof raw[k] !== 'object') b[k] = {};
   if (!raw.rv) { rateBook(b); saveBook(b); } // books from before performance ratings
   return b;
 }
@@ -258,6 +258,7 @@ export function recordRace(race, opts = {}) {
   /** @type {Recorded} */
   const out = { lines: [] };
   race._records = out;
+  if (race.relay) return out;
   const res = race.results().filter((x) => x.r.time != null && isFinite(x.r.time));
   if (!res.length) return out;
   const book = loadBook();

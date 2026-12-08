@@ -301,7 +301,7 @@ export const PHASES = {
  *   est: number, warm: string, ev?: WeekEvent, recent?: unknown, last?: LastWeek }} WkState
  * @typedef {{ season: number, part?: string, wi: number, sched: SchedEntry[], qual?: Partial<Record<string, unknown>>, wk?: unknown, ath?: Ath }} WPlanner
  * @typedef {WPlanner & { ath: Ath, tier: Tier, year: number, plan: Plan, mates?: Ath[], coached?: boolean,
- *   seed: number, track?: { events?: number[] }, rivals?: { ath: Ath, team: { name: string } }[],
+ *   seed: number, track?: { events?: number[], ievents?: number[], season?: string }, rivals?: { ath: Ath, team: { name: string } }[],
  *   history?: HistRow[], raceForm?: { fat: number } | null, raceWarm?: { k: string, eff: number, temp: number } | null }} WCareer
  * @typedef {{ s: number, key: string, meet: string, form?: number | null }} HistRow
  */
@@ -553,15 +553,20 @@ export function warmupEffect(k, temp) {
   if (temp <= 8) return fx[0];
   return temp >= 22 ? fx[2] : fx[1];
 }
-/** @template {{ runners?: { isPlayer?: boolean, ath: { id: string }, csPen?: number }[], course?: { temp?: number } } | null | undefined} R
+/** @template {{ runners?: { isPlayer?: boolean, ath: { id: string }, csPen?: number, relay?: { legs?: { ath: { id: string }, ph: { cs: number } }[] } }[], course?: { temp?: number } } | null | undefined} R
  * @param {WCareer} c @param {R} race @returns {R} */
 export function applyWarmup(c, race) {
-  const P = race?.runners?.find((r) => r.isPlayer && r.ath.id === 'me'), k = ensureWk(c).warm;
+  const P = race?.runners?.find((r) => r.isPlayer && (r.ath.id === 'me' || r.relay?.legs?.some((L) => L.ath.id === 'me')));
+  const k = ensureWk(c).warm;
   c.raceWarm = null;
   if (!P) return race;
   const temp = race?.course?.temp ?? 12, eff = warmupEffect(k, temp);
   c.raceWarm = { k, eff, temp };
-  if (eff) P.csPen = (P.csPen ?? 0) - eff;
+  if (eff) {
+    const leg = P.relay?.legs?.find((L) => L.ath.id === 'me');
+    if (leg) leg.ph.cs *= 1 + eff;
+    else P.csPen = (P.csPen ?? 0) - eff;
+  }
   return race;
 }
 
@@ -598,13 +603,15 @@ function rivalWord(c, rng) {
 }
 /** @param {WCareer} c @param {Week} week @param {{ rng: RNG, f: number }} day @param {boolean} group */
 function keySessions(c, week, { rng, f }, group) {
-  const a = c.ath, est = ensureWk(c).est, event = c.part === 'track' ? c.track?.events?.[0] ?? null : null;
+  const a = c.ath, est = ensureWk(c).est;
+  const evs = c.track?.season === 'indoor' ? c.track.ievents : c.track?.events;
+  const event = c.part === 'track' ? evs?.[0] ?? null : null;
   /** @type {Workout[]} */ const out = [];
   for (const [i, df] of KEY_DAYS) {
     const d = week.days[i], r = runWorkout(a, d.s, { est, f: f + df, rng, event, miles: d.mi });
     if (!r) continue;
     r.day = d.day;
-    if (i === 1 && group && r.reps.length) groupRun(c, r, f, rng, event);
+    if (i === 1 && group && (r.reps.length || r.key === 'tempo')) groupRun(c, r, f, rng, event);
     if (i === 1 && r.reps.length && r.key !== 'hills' && c.mates?.length) r.mate = mateLine(c, r, rng, event);
     out.push(r);
   }
@@ -642,7 +649,7 @@ function groupRun(c, r, f, rng, event) {
   if (!g) return;
   const faded = g.faded ?? 0;
   let feel = (g.used ?? 0) > 0.75 ? 'Hung on, just.' : 'Sat in with the group and felt good.';
-  if (faded) feel = `With the group for ${(r.n ?? 0) - faded} reps, then dropped.`;
+  if (faded) feel = r.reps.length ? `With the group for ${(r.n ?? 0) - faded} reps, then dropped.` : 'Went out with the top group and faded late.';
   Object.assign(r, { reps: g.reps, avg: g.avg, used: g.used, faded, group: true, tone: faded ? 'bad' : 'good', feel });
 }
 /** @param {WCareer} c @param {Workout} r @param {RNG} rng @param {number | null} event */

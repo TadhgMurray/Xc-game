@@ -113,6 +113,8 @@ class RaceView {
     this.applyAssist();
     /** @type {number | undefined} */
     this.holdTimer = undefined;
+    /** @type {number | undefined} */
+    this._cdTimer = undefined;
     this.mineId = this.myTeam ?? this.P?.teamId ?? null;
     this.hasMine = !!this.mineId && race.runners.filter((r) => r.teamId === this.mineId).length > 1;
     /** @type {ResizeObserver | null} */
@@ -440,16 +442,19 @@ class RaceView {
   }
   countdown() {
     const { state, root } = this;
+    clearInterval(this._cdTimer);
     state.countdown = 3;
     const ov = this.overlay(`<div class="countdown">3</div>`); ov.style.background = 'transparent';
     const t = window.setInterval(() => {
       state.countdown--;
       const cd = $opt('.countdown', root);
-      if (!cd) { clearInterval(t); state.countdown = 0; return; }
+      if (!cd) { clearInterval(t); if (this._cdTimer === t) this._cdTimer = undefined; state.countdown = 0; return; }
       if (state.countdown > 0) { cd.textContent = String(state.countdown); return; }
-      clearInterval(t); this.closeOverlay(); state.countdown = 0; state.paused = false;
+      clearInterval(t); if (this._cdTimer === t) this._cdTimer = undefined;
+      this.closeOverlay(); state.countdown = 0; state.paused = false;
       const hp = $opt('#h-pause', root); if (hp) hp.textContent = 'Pause';
     }, 650);
+    this._cdTimer = t;
   }
   finishNow = () => {
     if (this.mp?.canFinish && !this.mp.canFinish()) return;
@@ -463,6 +468,7 @@ class RaceView {
   };
   cleanup = () => {
     const { root } = this;
+    clearInterval(this._cdTimer); this._cdTimer = undefined; this.state.countdown = 0;
     cancelAnimationFrame(this.state.raf); sound.end();
     window.removeEventListener('keydown', this.onKey);
     window.removeEventListener('keyup', this.onKey);

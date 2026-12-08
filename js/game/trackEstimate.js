@@ -17,7 +17,7 @@ const EST = new Map();
  * @param {Pick<TCareer, 'sex' | 'tier' | 'ath'>} c @param {number} ev @param {Ath} [ath]
  */
 export function estimate(c, ev, ath = c.ath) {
-  const key = `${c.sex}:${c.tier}:${ev}:${Object.values(ath.a).map((v) => v.toFixed(1)).join(',')}`;
+  const key = `${c.sex}:${c.tier}:${ev}:${(ath.hrd ?? -1).toFixed(1)}:${Object.values(ath.a).map((v) => v.toFixed(1)).join(',')}`;
   if (EST.has(key)) return EST.get(key) ?? null;
   const me = { ...ath, id: 'tt', a: { ...ath.a }, tactic: /** @type {const} */ ('even') };
   const r = new Race({ course: { ...courseFor('drake'), temp: 14 }, divKey: divFor(c.tier, c.sex), distance: ev,

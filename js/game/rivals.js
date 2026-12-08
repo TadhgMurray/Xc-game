@@ -188,9 +188,9 @@ export function ensureRivals(c) {
     const old = /** @type {Partial<Career>} */ (c);
     if (!Array.isArray(old.rivals)) c.rivals = [];
     if (!Array.isArray(old.exRivals)) c.exRivals = [];
-    if (typeof old.h2h !== 'object') c.h2h = {};
-    c.rivals = c.rivals.filter((/** @type {Partial<Rival> | null} */ rv) => typeof rv?.ath?.a === 'object'
-      && typeof rv.team === 'object');
+    if (!old.h2h || typeof old.h2h !== 'object') c.h2h = {};
+    c.rivals = c.rivals.filter((/** @type {Partial<Rival> | null} */ rv) => !!rv?.ath?.a && typeof rv.ath.a === 'object'
+      && !!rv.team && typeof rv.team === 'object');
     for (const rv of c.rivals) fixRival(c, rv);
     // the first rival from your own region is in your league
     if (c.tier === 'hs' && !c.rivals.some((rv) => rv.league)) {
@@ -216,8 +216,8 @@ function fixRival(c, rv) {
   const old = /** @type {Partial<Rival>} */ (rv);
   if (!(rv.style in STYLES)) rv.style = inferStyle(rv.ath.a);
   if (typeof old.off !== 'number') rv.off = +clamp(rv.ath.a.end - c.ath.a.end, -4, 5).toFixed(1);
-  if (typeof old.prs !== 'object') rv.prs = {};
-  if (typeof old.res !== 'object') rv.res = {};
+  if (!old.prs || typeof old.prs !== 'object') rv.prs = {};
+  if (!old.res || typeof old.res !== 'object') rv.res = {};
   old.since ??= 1;
   rv.ath.id ||= 'rv' + hashStr(fullName(rv.ath) + c.seed).toString(36);
   /** @type {Partial<Rival['team']>} */ (rv.team).colors ??= ['#555555', '#dddddd'];

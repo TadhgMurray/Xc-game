@@ -126,18 +126,38 @@ function unpackBin(buf, who) {
   if (!topic || !from) return null;
   return { topic, data: { v: PROTO, from, _bin: u.subarray(2) } };
 }
+/** @param {unknown[]} list @param {Map<string, string>} prevIdToPid */
+function bindPeers(list, prevIdToPid) {
+  const prevOwner = new Map([...prevIdToPid].map(([id, pid]) => [pid, id]));
+  const who = /** @type {Map<number, string>} */ (new Map());
+  const slotOf = /** @type {Map<string, number>} */ (new Map());
+  const idToPid = /** @type {Map<string, string>} */ (new Map());
+  for (const p of list) {
+    const pid = isMsg(p) && isMsg(p.data) ? p.data.pid : null;
+    if (!isMsg(p) || typeof p.s !== 'number' || p.s <= 0 || typeof pid !== 'string') continue;
+    const cid = typeof p.id === 'string' ? p.id : '';
+    const owner = prevOwner.get(pid);
+    if ((owner && cid && owner !== cid) || slotOf.has(pid)) continue;
+    who.set(p.s, pid); slotOf.set(pid, p.s);
+    if (cid) idToPid.set(cid, pid);
+  }
+  return { who, slotOf, idToPid };
+}
 /** @param {string} url @returns {Transport} */
 export function wsTransport(url) {
   return {
     kind: 'ws',
     open: (code) => new Promise((resolve, reject) => {
       const L = listeners();
-      let ws = /** @type {WebSocket | null} */ (null);
-      let mine = /** @type {unknown} */ (null);
+      let ws = /** @type {WebSocket | null} */ (null), mine = /** @type {unknown} */ (null);
       let closed = false, tries = 0, opened = false;
-      // the relay's slot for each player in the room, both ways
-      let who = /** @type {Map<number, string>} */ (new Map()), slotOf = /** @type {Map<string, number>} */ (new Map());
+      // the relay's slot for each player in the room, both ways, plus conn id -> claimed pid
+      let who = /** @type {Map<number, string>} */ (new Map()), slotOf = /** @type {Map<string, number>} */ (new Map()), idToPid = /** @type {Map<string, string>} */ (new Map());
+      /** @type {ReturnType<typeof setTimeout> | undefined} */
+      let reconnT;
+      const clearSlots = () => { who = new Map(); slotOf = new Map(); idToPid = new Map(); };
       const send = (/** @type {object} */ m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
+      const connT = setTimeout(() => { if (!opened) { closed = true; safe(() => ws?.close()); reject(new Error('timeout')); } }, 8000);
       /** @type {Chan} */
       const chan = {
         kind: 'ws',
@@ -152,23 +172,23 @@ export function wsTransport(url) {
         on: L.on,
         presence: (state) => { mine = state; send({ t: 'presence', data: state }); },
         onPeers: L.onPeers,
-        leave: () => { closed = true; send({ t: 'leave' }); safe(() => ws?.close()); },
-        up: () => ws?.readyState === 1,
+        leave: () => { closed = true; clearTimeout(connT); clearTimeout(reconnT); clearSlots(); send({ t: 'leave' }); safe(() => ws?.close()); },
+        up: () => !closed && ws?.readyState === 1,
       };
       /** @param {Msg} m */
       const take = (m) => {
-        if (m.t === 'joined' && !opened) { opened = true; resolve(chan); }
-        else if (m.t === 'error' && !opened) {
-          closed = true; reject(new Error(typeof m.why === 'string' && m.why ? m.why : 'refused')); safe(() => ws?.close());
-        }
-        else if (m.t === 'msg') L.hear(m.topic, m.data);
-        else if (m.t === 'peers') {
-          who = new Map(); slotOf = new Map();
-          for (const p of Array.isArray(m.peers) ? m.peers : []) {
-            const pid = isMsg(p) && isMsg(p.data) ? p.data.pid : null;
-            if (isMsg(p) && typeof p.s === 'number' && p.s > 0 && typeof pid === 'string') { who.set(p.s, pid); slotOf.set(pid, p.s); }
-          }
-          L.peers(normPeers((Array.isArray(m.peers) ? m.peers : []).map((p) => (isMsg(p) ? p.data : undefined))));
+        if (m.t === 'joined' && !opened) { opened = true; clearTimeout(connT); resolve(chan); }
+        else if (m.t === 'error') {
+          closed = true; clearTimeout(connT); clearTimeout(reconnT); clearSlots(); safe(() => ws?.close());
+          if (!opened) reject(new Error(typeof m.why === 'string' && m.why ? m.why : 'refused'));
+        } else if (m.t === 'msg') {
+          const bound = typeof m.from === 'string' ? idToPid.get(m.from) : undefined;
+          if (bound && isMsg(m.data) && typeof m.data.from === 'string' && m.data.from !== bound) return;
+          L.hear(m.topic, m.data);
+        } else if (m.t === 'peers') {
+          const list = Array.isArray(m.peers) ? m.peers : [];
+          ({ who, slotOf, idToPid } = bindPeers(list, idToPid));
+          L.peers(normPeers(list.map((p) => (isMsg(p) ? p.data : undefined))));
         }
       };
       const connect = () => {
@@ -176,29 +196,23 @@ export function wsTransport(url) {
           // the room in the address too, so a relay spread over several processes can send everyone in it to the same one
           const u = new URL(url); u.searchParams.set('room', 'harrier-' + code);
           ws = new WebSocket(u.href); ws.binaryType = 'arraybuffer';
-        } catch (e) { reject(e); return; }
-        ws.onopen = () => { tries = 0; send({ t: 'join', room: 'harrier-' + code }); if (mine) send({ t: 'presence', data: mine }); };
+        } catch (e) { clearTimeout(connT); reject(e); return; }
+        ws.onopen = () => { tries = 0; clearSlots(); send({ t: 'join', room: 'harrier-' + code }); if (mine) send({ t: 'presence', data: mine }); };
         ws.onmessage = (e) => {
-          if (e.data instanceof ArrayBuffer) {
-            const u = unpackBin(e.data, who);
-            if (u) L.hear(u.topic, u.data);
-            return;
-          }
-          /** @type {unknown} */
-          let m; try { m = JSON.parse(String(e.data)); } catch { return; }
+          if (e.data instanceof ArrayBuffer) { const u = unpackBin(e.data, who); if (u) L.hear(u.topic, u.data); return; }
+          /** @type {unknown} */ let m; try { m = JSON.parse(String(e.data)); } catch { return; }
           if (isMsg(m)) take(m);
         };
         ws.onclose = () => {
+          clearSlots();
           if (closed) return;
-          if (!opened) { reject(new Error('no relay')); return; }
-          // a dropped connection: keep trying, less often as it goes on (at most every five
-          // seconds), until the game leaves. The session decides how long to wait for people.
-          tries++; setTimeout(() => { if (!closed) connect(); }, Math.min(5000, 600 * tries));
+          if (!opened) { clearTimeout(connT); reject(new Error('no relay')); return; }
+          // a dropped connection: keep trying, less often as it goes on (at most every five seconds), until the game leaves.
+          tries++; clearTimeout(reconnT); reconnT = setTimeout(() => { if (!closed) connect(); }, Math.min(5000, 600 * tries));
         };
         ws.onerror = () => {};
       };
       connect();
-      setTimeout(() => { if (!opened) { closed = true; safe(() => ws?.close()); reject(new Error('timeout')); } }, 8000);
     }),
   };
 }

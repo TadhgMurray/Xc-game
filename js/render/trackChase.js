@@ -528,12 +528,13 @@ function arenaFloor(G) {
   fogP(rectW(I, [sh + 9, sh + 12, -2.5, 2.5], 0.5), MAT_RED);
   fogP(discW(I, [-sh - 8, 0, 1.6]), '#8f8d88');
   lineW(view, ctx, discW(I, [-sh - 8, 0, 1.07], { n: 16, z: 0.016 }), fog('#ffffff', 30), 0.05);
+  const prevSmooth = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false; // (nearest-pixel scaling is much cheaper, and smooth enough here)
   for (let al = -sh - Rk * 0.55; al < sh + Rk * 0.55; al += 9) {
     for (let ac = -Rk + 4; ac < Rk - 3.5; ac += 7) lightPool(G, al, ac);
   }
   ctx.globalAlpha = 1;
-  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingEnabled = prevSmooth;
 }
 /**
  * A pool of light on the arena floor. A pool drawn as an ellipse through four points only works

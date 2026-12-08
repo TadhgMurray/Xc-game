@@ -288,11 +288,11 @@ function startSeason(d) {
   const rk = poll(d).findIndex((x) => x.id === d.team.id) + 1;
   d.preRank = rk;
   const champ = d.tier === 'hs' ? 'State championship' : 'NCAA Championships';
-  const place = GOALS.find(([lim]) => rk <= lim)?.[1];
+  const place = rk > 0 ? GOALS.find(([lim]) => rk <= lim)?.[1] : undefined;
   const text = place === 1 ? `Win the ${champ}.` : `Top ${place} at the ${champ}.`;
   d.goal = place ? { key: d.tier === 'hs' ? 'state' : 'nationals', place, text }
     : { key: 'conf', place: 3, text: 'Finish top three at the conference championship.' };
-  if (d.tier === 'hs' && rk > 8) d.goal = { key: 'state', place: 8, text: 'Top eight at the State championship.' };
+  if (d.tier === 'hs' && (!rk || rk > 8)) d.goal = { key: 'state', place: 8, text: 'Top eight at the State championship.' };
   note(d, `Season ${d.season}, ${rk ? `ranked ${ordinal(rk)}` : 'unranked'}. Goal: ${d.goal.text}`);
 }
 

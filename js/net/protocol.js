@@ -386,17 +386,19 @@ export function raceChecksum(race) {
   return (h ^ (h >>> 16)) & 0xffff;
 }
 
+const MAX_LOCK_CHANGES = 1024;
 /** @param {{ rid: number, tick: number, cd?: number | null, sp?: number | null, ck?: number, changes?: LockChange[] }} o */
 export function encodeLockstepFrame({ rid, tick, cd = null, sp = null, ck = 0, changes = [] }) {
-  const W = new BinWriter(16 + changes.length * 6);
+  const list = changes.length > MAX_LOCK_CHANGES ? changes.slice(-MAX_LOCK_CHANGES) : changes;
+  const W = new BinWriter(16 + list.length * 6);
   W.u8(LOCKSTEP_MAGIC);
-  W.u8((cd != null ? 1 : 0) | (sp != null ? 2 : 0) | (changes.length ? 4 : 0));
+  W.u8((cd != null ? 1 : 0) | (sp != null ? 2 : 0) | (list.length ? 4 : 0));
   W.uv(rid); W.uv(tick); W.u8((ck >> 8) & 0xff); W.u8(ck & 0xff);
   if (cd != null) W.u8(cd & 0xff);
   if (sp != null) W.uv(Math.round(sp * 100));
-  if (changes.length) {
-    W.uv(changes.length);
-    for (const ch of changes) {
+  if (list.length) {
+    W.uv(list.length);
+    for (const ch of list) {
       W.uv(Math.max(0, tick - ch.tick)); W.uv(ch.idx); W.sv(ch.effort);
       W.u8((ch.sw & 0x1f) | (((Math.sign(ch.steer) + 1) & 3) << 5));
     }
@@ -412,7 +414,7 @@ function decodeLockBytes(bytes, n) {
   const cd = fl & 1 ? int(R.u8(), 0, 9) : null;
   const sp = fl & 2 ? num(R.uv() / 100, 0, 64) : null;
   const count = fl & 4 ? R.uv() : 0;
-  if (R.isBad() || count > 256) return null;
+  if (R.isBad() || count > MAX_LOCK_CHANGES) return null;
   /** @type {LockChange[]} */
   const changes = [];
   for (let i = 0; i < count; i++) {

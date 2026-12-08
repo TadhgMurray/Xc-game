@@ -239,11 +239,11 @@ async function hostLive(app, T, need) {
     /** @type {{ ck?: number }} */ (S.lobby).ck = raceCheck(race); S.broadcast();
     $('#tc-live').innerHTML = '<p>Sending the race to your teammates…</p>';
     waitT = window.setTimeout(go, joined.length ? 15000 : 0);
-    resend = window.setInterval(() => { if (!S.closed && S.lobby.ph === 'lobby') TC.sendChunks(S, 'field', { v: 1, inp: i }); }, 3000);
+    resend = window.setInterval(() => { if (S.closed || S.lobby.ph !== 'lobby') { clearInterval(resend); return; } TC.sendChunks(S, 'field', { v: 1, inp: i }); }, 3000);
     maybeGo();
   }
   function go() {
-    if (!race || !inp || S.lobby.ph !== 'lobby') return;
+    if (S.closed || !race || !inp || S.lobby.ph !== 'lobby') { clearTimeout(waitT); clearInterval(resend); return; }
     const r = race, i = inp;
     clearTimeout(waitT); clearInterval(resend);
     const info = S.start((Math.random() * 2 ** 31) | 0);

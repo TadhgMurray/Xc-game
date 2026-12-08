@@ -20,7 +20,7 @@ import { NameBook } from './naming.js';
 import { clamp, fmtTime, ordinal, RNG } from '../util.js';
 import { DIVISIONS } from '../data/courses.js';
 import { makeField, BASE_LEVEL } from '../game/fields.js';
-import { ovalOf } from '../data/oval.js';
+import { ovalOf, altitudeCS, altitudeReserve } from '../data/oval.js';
 
 /** @typedef {import('./types.js').Runner} Runner */
 /** @typedef {import('./types.js').Athlete} Athlete */
@@ -220,11 +220,12 @@ function playerRelayTeam(rng, { divKey, relay, me, leg, level, nation = null }) 
   return RELAYS[relay].legs.map((d, k) => {
     if (k !== leg) return specialize(makeAthlete(rng, { sex: div.sex, level: level + 1 - k * 1.2, nation,
         tier: div.tier, book }), d, rng);
-    if (d > 400) return specialize(me, d, rng);
-    me.a.end = clamp(me.a.end - 10, 20, 99); me.a.spd = clamp(me.a.spd + 3, 20, 99); me.a.kck =
-        clamp(me.a.kck + 3, 20, 99);
-    me.relayLeg = d;
-    return me;
+    const copy = { ...me, a: { ...me.a } };
+    if (d > 400) return specialize(copy, d, rng);
+    copy.a.end = clamp(copy.a.end - 10, 20, 99); copy.a.spd = clamp(copy.a.spd + 3, 20, 99); copy.a.kck =
+        clamp(copy.a.kck + 3, 20, 99);
+    copy.relayLeg = d;
+    return copy;
   });
 }
 
@@ -372,7 +373,9 @@ export class RelayRace extends Race {
         const dist = R.legs[k], end = endOf(k);
         const form = this.cfg.raceDay ? {} : { dayForm: e.dayForm ?? dayFormRoll(this.rng, ath),
             freshness: e.freshness ?? 0 };
-        const L = { ath, dist, start, end, ph: legPhysiology(ath, dist, form, this.div) };
+        const ph = legPhysiology(ath, dist, form, this.div);
+        if (this.course.alt) { ph.cs *= altitudeCS(this.course.alt); ph.dprime *= altitudeReserve(this.course.alt); }
+        const L = { ath, dist, start, end, ph };
         start = end;
         return L;
       }),
@@ -513,8 +516,11 @@ export class RelayRace extends Race {
   }
   /** @param {Outgoing} F */
   outSpeed(F) {
-    const R = st(F.slot), L = R.legs[F.k];
-    return L.dist <= 400 ? L.ph.vmax / TRACK_COST : Math.min(L.ph.vmax, R.ref || L.ph.vmax) / TRACK_COST;
+    const L = st(F.slot).legs[F.k];
+    if (L.dist <= 400) return L.ph.vmax / TRACK_COST;
+    const E = this.track.E, re = Math.max(1, E[this.track.idx(L.end)] - E[this.track.idx(Math.max(0, L.start))]);
+    const ref = Math.min(L.ph.vmax, L.ph.cs / Math.max(0.02, 1 - L.ph.dprime / re));
+    return ref / TRACK_COST;
   }
   /** @param {Outgoing} F */
   outAcc(F) {

@@ -424,7 +424,7 @@ const RUNS = { front: 'from the front', pack: 'with the pack', even: 'even', kic
  */
 export function prepRace(g, race, plan = { k: 'pack' }) {
   const job = race.coachJob, { e, c } = jobOf(g, job);
-  const R = race.runners.find((r) => r.ath.id === 'me');
+  const R = race.runners.find((r) => r.ath.id === 'me' || r.relay?.legs?.some((L) => L.ath.id === 'me'));
   const pv = fieldPreview(race);
   if (!R) return null;
   R.isPlayer = false; R.ctrl = null; race.playerIds.delete('me');

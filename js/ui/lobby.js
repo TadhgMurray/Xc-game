@@ -41,7 +41,7 @@ const LVLS = () => /** @type {{ k: string, label: string }[]} */ (LEVELS);
 const course = (/** @type {string} */ id) => /** @type {NonNullable<ReturnType<typeof courseById>>} */ (courseById(id));
 const OFFLINE = "Online races aren't set up on this copy of the game.", NO_CONNECT = "Couldn't connect. Try again in a moment.";
 
-/** @typedef {{ offs: (() => void)[], watched?: boolean, pubr?: Publisher | null, opening?: boolean, told?: boolean, nameT?: ReturnType<typeof setTimeout>, lnameT?: ReturnType<typeof setTimeout>, quick?: string[] | null, lastRid?: number }} SessUI */
+/** @typedef {{ offs: (() => void)[], watched?: boolean, pubr?: Publisher | null, opening?: boolean, told?: boolean, nameT?: ReturnType<typeof setTimeout>, lnameT?: ReturnType<typeof setTimeout>, armT?: ReturnType<typeof setTimeout>, quick?: string[] | null, lastRid?: number }} SessUI */
 /** @type {WeakMap<AnySession, SessUI>} */
 const UI = new WeakMap();
 /** @param {AnySession} S @returns {SessUI} */
@@ -192,13 +192,19 @@ function watchLeave(S) {
 /** @param {Session} S */
 function closeSession(S) {
   const L = S.live();
-  for (let s = /** @type {AnySession | null} */ (S); s; s = s.successor) stopListing(s);
+  for (let s = /** @type {AnySession | null} */ (S); s; s = s.successor) { clearPage(s); stopListing(s); }
   L.close(); S.emit('closed'); L.emit('closed');
 }
 /** @template {keyof Events} K @param {Session} S @param {K} ev @param {(...a: Events[K]) => void} fn */
 const pageOn = (S, ev, fn) => { ui(S).offs.push(S.on(ev, fn)); };
-/** @param {Session} S */
-const clearPage = (S) => { const u = ui(S); for (const f of u.offs) f(); u.offs = []; };
+/** @param {AnySession} S */
+const clearPage = (S) => {
+  const u = ui(S);
+  clearTimeout(u.nameT); clearTimeout(u.lnameT); clearTimeout(u.armT);
+  u.nameT = u.lnameT = u.armT = undefined;
+  for (const f of u.offs) f();
+  u.offs = [];
+};
 /** @param {Session} S */
 const unlisted = (S) => S.closed || !S.lobby?.pub;
 /** @param {Session} S */
@@ -363,7 +369,7 @@ const lobbyPage = (app, S, click) => onPage({
 /** @param {Session} S @param {Me} me */
 function typedName(S, me) {
   const u = ui(S); readName(me); clearTimeout(u.nameT);
-  u.nameT = setTimeout(() => { saveMe(me); S.setMe(me); }, 400);
+  u.nameT = setTimeout(() => { if (S.closed) return; saveMe(me); S.setMe(me); }, 400);
 }
 
 /** @param {HostSession} S */
@@ -401,8 +407,6 @@ function hostLobby(app, S, note = '') {
   const me = { ...meOf(S) };
   /** @type {string | null} */
   let arm = null;
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
-  let armT;
   const list = () => setHtml(q('#lb-players'), playersList(/** @type {Player[]} */ (S.list()), S.pid, { kick: S.lobby.ph !== 'race', arm }));
   const waitLine = () => {
     const ok = S.allReady(), w = q('#lb-wait'), go = /** @type {HTMLButtonElement | null} */ (q('#lb-start')), n = S.list().length;
@@ -429,9 +433,10 @@ function hostLobby(app, S, note = '') {
     render();
   };
   const kick = (/** @type {string} */ pid) => {
-    if (arm !== pid) { arm = pid; clearTimeout(armT); armT = setTimeout(() => { arm = null; list(); }, 3000); return list(); }
+    const u = ui(S);
+    if (arm !== pid) { arm = pid; clearTimeout(u.armT); u.armT = setTimeout(() => { if (S.closed) return; arm = null; list(); }, 3000); return list(); }
     const who = /** @type {Player[]} */ (S.list()).find((p) => p.pid === pid)?.name;
-    arm = null; clearTimeout(armT);
+    arm = null; clearTimeout(u.armT); u.armT = undefined;
     if (S.kick(pid)) app.toast(`${who ?? 'They'} ${who ? 'is' : 'are'} out of the race.`);
     list();
   };
@@ -455,6 +460,7 @@ function hostLobby(app, S, note = '') {
     if (t.id !== 'lb-lname') return;
     clearTimeout(u.lnameT);
     u.lnameT = setTimeout(() => {
+      if (S.closed || !q('#lb-lname')) return;
       S.setName(t.value); store.set(MY, { ...mine(), lname: S.lobby.name });
       const h = q('.band h2'); if (h) h.textContent = or(S.lobby.name, 'Your race');
     }, 400);

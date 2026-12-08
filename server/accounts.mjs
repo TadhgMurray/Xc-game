@@ -90,17 +90,19 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
   }
 
   function newToken(uid) {
+    const t = now();
+    for (const [k, v] of Object.entries(tokens)) if (!(v.exp > t)) delete tokens[k];
     const token = crypto.randomBytes(32).toString('base64url');
-    tokens[sha(token)] = { uid, exp: now() + TOKEN_DAYS * 864e5 };
+    tokens[sha(token)] = { uid, exp: t + TOKEN_DAYS * 864e5 };
     saveTokens();
     return token;
   }
   function who(req) {
     const m = /^Bearer ([A-Za-z0-9_-]{20,100})$/.exec(req.headers.authorization || '');
     if (!m) return null;
-    const t = tokens[sha(m[1])];
-    if (!t || !(t.exp > now()) || !users.users[t.uid]) return null;
-    return { uid: t.uid, user: users.users[t.uid].user, key: sha(m[1]) };
+    const key = sha(m[1]), t = tokens[key];
+    if (!t || !(t.exp > now()) || !users.users[t.uid]) { if (t && !(t.exp > now())) delete tokens[key]; return null; }
+    return { uid: t.uid, user: users.users[t.uid].user, key };
   }
 
   const leagueFile = (code) => file('leagues', code + '.json');
@@ -211,7 +213,13 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
       }
       if (!member) return [403, { error: 'Join the team first.' }];
       if (tm[2] === '/leave' && M === 'POST') {
-        T.members = T.members.filter((u) => u !== me.uid); delete T.rows[me.uid]; write(teamFile(T.code), T);
+        T.members = T.members.filter((u) => u !== me.uid); delete T.rows[me.uid];
+        if (T.owner === me.uid) {
+          T.owner = T.members[0] ?? null;
+          const u = users.users[me.uid];
+          if (u?.teams) { u.teams = u.teams.filter((c) => c !== T.code); saveUsers(); }
+        }
+        write(teamFile(T.code), T);
         return [200, { ok: true }];
       }
       if (!tm[2] && M === 'GET') return [200, { code: T.code, owner: T.owner, members: T.members, rows: T.rows }];

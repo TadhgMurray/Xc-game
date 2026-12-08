@@ -315,7 +315,7 @@ export function startTrack(c, events) {
   a.fitness = clamp(a.fitness * (fromIndoor ? 1 : 0.92), 0.3, 1.3);
   a.morale = clamp(a.morale + 0.04, 0, 1);
   for (const m of [a, ...c.mates, ...c.rivals.map((rv) => rv.ath)]) {
-    m.injury = Math.max(0, m.injury - 4);
+    if (!fromIndoor) m.injury = Math.max(0, m.injury - 4);
     m.fatigue = Math.min(m.fatigue, 0.3);
   }
   c.sched = trackSchedule(c);

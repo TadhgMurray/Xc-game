@@ -528,6 +528,7 @@ export function hurtPenalty(c) {
 }
 /** @template {RaceLike | null} R @param {Career} c @param {R} race @returns {R} */
 export function applyRaceHurt(c, race) {
+  if (race && 'relay' in race && race.relay) return race;
   const P = race?.runners.find((r) => r.isPlayer && r.ath.id === 'me');
   c.raceHurt = null;
   const h = P && hurtPenalty(c);
