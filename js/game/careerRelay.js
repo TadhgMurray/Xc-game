@@ -33,6 +33,8 @@ const RL = RELAYS;
 export { relayShort, relayName };
 /** @param {unknown} k @returns {k is string} */
 export const isRelayKey = (k) => typeof k === 'string' && Object.hasOwn(RL, k);
+/** the metres of your leg (the first leg's, before the four are picked) @param {string} key @param {RelayPick | null} [p] */
+export const relayLegMetres = (key, p) => RL[key].legs[p?.key === key ? p.leg : 0];
 
 const LEG_ORDER = [1, 3, 2, 0]; // a 4×800: the second-best leads off, the best anchors
 /** @param {Athlete} a */

@@ -115,13 +115,14 @@ export function raceReport(race, myTeam = null) {
     out.push(yourLine(race, P));
     const theirs = P !== W && W.jumps ? `, ${shortName(W.ath)} ${W.jumps.lost.toFixed(1)}` : '';
     if (race.steeple && P.jumps) out.push(`The jumps cost you ${P.jumps.lost.toFixed(1)} s${theirs}.`);
+    for (const h of race.humans) if (h !== P && h.time != null) out.push(`${shortName(h.ath)} ran ${fmtTime(h.time)} for ${ordinal(h.place)}.`);
   }
   return [...out, ...teamLines(race, myTeam)];
 }
 
 /** @param {Race} race @param {Ratings} rr */
 function rateNote(race, rr) {
-  const parts = courseParts(rr.course).slice(0, 3), day = dayParts(rr.cond, rr.day), C = race.course;
+  const parts = courseParts(rr.course), day = dayParts(rr.cond, rr.day), C = race.course;
   let course = `Course: ${esc(courseLine(rr.course))} against a flat track${parts.length ? ` (${esc(parts.join(', '))})` : ''}.`;
   if (C.track && C.indoor) {
     const up = (C.alt ?? 0) > 300 ? `, ${Math.round((C.alt ?? 0) / 10) * 10} m up` : '';
@@ -168,8 +169,22 @@ function playerHero({ res, P, W, paceOf, label, myRt }) {
   const rt = myRt ? [['Rating', `${myRt.pts}, worth ${flatText(myRt)} on a flat track`]] : [];
   return heroHtml(p.place, sup(p.place), fmtTime(p.time), factsRow([[p.place === 1 ? 'Winner' : 'Behind the winner', gap], ['Average', paceOf(pt)], ...rt]), label);
 }
+/**
+ * Two or more of you in one race on one screen: each of you, best placed first (only the first
+ * player's place and time were shown).
+ * @param {Sheet} S @param {Runner[]} H
+ */
+function playersHero({ paceOf, label }, H) {
+  const by = [...H].sort((a, b) => (a.place || 1e9) - (b.place || 1e9)), b = by[0];
+  /** @type {import('./facts.js').Fact[]} */
+  const facts = by.map((r) => [shortName(r.ath), r.time != null ? `${ordinal(r.place)}, ${fmtTime(r.time)}` : 'Did not finish']);
+  if (b.time != null) facts.push(['Average', paceOf(b.time)]);
+  return heroHtml(b.place || '—', b.place ? sup(b.place) : '', b.time != null ? fmtTime(b.time) : 'DNF', factsRow(facts), label);
+}
 /** @param {Sheet} S */
 function hero(S) {
+  const H = S.race.humans;
+  if (S.P && H.length > 1) return playersHero(S, H);
   if (S.P) return playerHero(S);
   const teams = teamScores(S.race);
   if (S.myTeam && teams.length) {

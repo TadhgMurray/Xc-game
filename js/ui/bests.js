@@ -3,6 +3,7 @@
 
 import { esc, fmtTime, ordinal } from '../util.js';
 import { bests, whereText, fmtFlat } from '../game/bests.js';
+import { partOf } from '../game/awards.js';
 import { TIER_SHORT } from './screenTypes.js';
 
 /** @typedef {import('./screenTypes.js').Career} Career */
@@ -17,13 +18,15 @@ const row = (h) => `<li><span class="wk bnum" title="Rating">${h.rating?.pts}</s
 
 /**
  * @param {Career} c
- * @param {{ all?: boolean, season?: boolean }} [o] all: the career summary (more rows); season: the season's own list
+ * @param {{ all?: boolean, season?: boolean, part?: string | null }} [o] all: the career summary (more rows); season:
+ *   the season's own list (part: that part of it only)
  */
-export function bestsPanel(c, { all = false, season = false } = {}) {
+export function bestsPanel(c, { all = false, season = false, part = /** @type {string | null} */ (null) } = {}) {
   const b = bests(c, all ? 10 : 5);
   if (!b.count) return '';
   const list = season
-    ? c.history.filter((h) => h.s === c.season && h.place && h.rating).sort((x, y) => (y.rating?.pts ?? 0) - (x.rating?.pts ?? 0)).slice(0, 5)
+    // (one part of the season: the outdoor summary listed the indoor 4×800)
+    ? c.history.filter((h) => h.s === c.season && h.place && h.rating && (!part || partOf(h) === part)).sort((x, y) => (y.rating?.pts ?? 0) - (x.rating?.pts ?? 0)).slice(0, 5)
     : b.top;
   return `<div class="panel bests"><h3>Best performances</h3>
     <p class="muted" style="font-size:14px;margin:0 0 8px">${b.season ? `Season best <b style="color:var(--ink)">${b.season.rating.pts}</b>`

@@ -1,6 +1,7 @@
 // Training weeks built from real sessions, the workouts they produce, and the season plan.
 
 import { clamp, RNG, fmtTime } from '../util.js';
+import { eventName } from '../data/courses.js';
 import { physiology, fullName } from '../sim/athlete.js';
 import { FOCUS, MILES, freshness, isObj } from './training.js';
 
@@ -108,8 +109,12 @@ function weekLoad(days, miles) {
     const D = SESSIONS[d], share = D.sh / shTot;
     k += share * D.k; sharp += D.sharp ?? 0;
     for (const p of D.parts) { parts.push({ src: d, focus: p.focus, w: p.w }); lean[p.focus] = (lean[p.focus] ?? 0) + p.w; }
-    return { day: DAYS[i], s: d, mi: Math.round(miles * share) };
+    return { day: DAYS[i], s: d, mi: Math.floor(miles * share) };
   });
+  // the days add up to the week: rounded each on its own they came to 32 of 30 miles, or 17 of 20
+  const frac = days.map((d, i) => ({ i, r: (miles * SESSIONS[d].sh) / shTot - out[i].mi })).sort((x, y) => y.r - x.r);
+  let short = Math.round(miles) - out.reduce((t, x) => t + x.mi, 0);
+  for (const { i } of frac) { if (short <= 0) break; out[i].mi++; short--; }
   const top = Object.entries(lean).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))[0]?.[0] ?? 'base';
   return { days: out, k: +k.toFixed(3), parts, sharp: Math.min(1, sharp), focus: k < 0.75 ? 'recovery' : top };
 }
@@ -149,7 +154,7 @@ const repSpec = (key, event) => (key === 'racepace' ? { ...racepaceSpec(event), 
 export function sessionDetail(key, event) {
   if (key !== 'racepace' || !event) return sess(key)?.what ?? '';
   const r = racepaceSpec(event);
-  return `${r.n} × ${r.d} m at ${event} m pace, ${r.rest / 60} min jog.`;
+  return `${r.n} × ${r.d} m at ${eventName(event)} pace, ${r.rest / 60} min jog.`; // (the 2 mile, not '3219 m')
 }
 
 /** @param {RepSpec} spec @param {Legs} L */
@@ -264,7 +269,7 @@ export function workoutLine(r) {
 /** @param {Workout | null | undefined} r @param {Ath} ath @param {number | null} [event] */
 export function shapeLine(r, ath, event) {
   if (!r?.shape) return '';
-  const at = event && event !== 5000 ? `, ${fmtTime(equiv(ath, r.shape, event), event < 3000 ? 1 : 0)} for ${event} m` : '';
+  const at = event && event !== 5000 ? `, ${fmtTime(equiv(ath, r.shape, event), event < 3000 ? 1 : 0)} for the ${eventName(event)}` : '';
   return `${fmtTime(r.shape, 0)} 5K shape${at}.`;
 }
 

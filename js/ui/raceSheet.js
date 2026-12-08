@@ -240,7 +240,7 @@ function briefHtml(race, cond, rivals) {
 function courseNote(race) {
   if (race.relay || race.course.track) return '';
   try {
-    const cr = courseRating(race.course, race.D), parts = courseParts(cr).slice(0, 3);
+    const cr = courseRating(race.course, race.D), parts = courseParts(cr);
     const day = dayParts(conditions(race.course, race.D, raceDay(race)), raceDay(race));
     return `<p class="muted" style="margin:6px 0 10px;font-size:15px"><b style="color:var(--ink)">${secText(cr.sec5k)} per 5 km</b> slower than a track${parts.length ? `, ${esc(parts.join(', '))}` : ''}.${day.length ? ` Today ${esc(day.join(', '))}.` : ''}</p>`;
   } catch (e) { console.warn('course rating', e); return ''; }

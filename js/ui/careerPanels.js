@@ -8,6 +8,7 @@ import { freshness, formLabel, SITES, INJURIES, REHAB, CAUSES, NIGGLE_WORD, nigg
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
 import * as T from '../game/track.js';
+import { isRelayKey, relayLegMetres, relayLine, relayShort } from '../game/careerRelay.js';
 import { programById, PHILOSOPHY, CULTURE, scholLabel, coachOf } from '../game/programs.js';
 import { inboxHtml } from './recruiting.js';
 import * as TR from './training.js';
@@ -32,7 +33,7 @@ export { stars, flashHtml as flashPanel };
 /** @param {Athlete} a */
 export const potStars = (a) => clamp(Math.round((a.pot - 70) / 6), 1, 5);
 /** @param {number} v @param {number} max */
-export const pct = (v, max) => Math.round((v / max) * 100) + '%';
+export const pct = (v, max) => Math.round(clamp(v / max, 0, 1) * 100) + '%'; // (a meter is full at max: 114% fatigue read as a bug)
 /** a form change, signed @param {number} f */
 export function sgn(f) {
   let s = f > 0 ? '+' : '−';
@@ -80,7 +81,8 @@ const TONE = { good: 'green', bad: 'red' };
 /** @param {{ fat: number, fit: number, f: number }} pf */
 function formTip(pf) {
   if (pf.fat > 0.9) return '<p class="muted">Your legs are heavy. An easier week would help.</p>';
-  return pf.fit >= 0.45 && pf.f >= 0.008 ? "<p class=\"muted\">You're fit and fresh.</p>" : '';
+  // fresh only with the legs fresh too (it was said with fatigue at two thirds of the meter)
+  return pf.fit >= 0.45 && pf.f >= 0.008 && pf.fat < 0.55 ? "<p class=\"muted\">You're fit and fresh.</p>" : '';
 }
 /** @param {Career} c @param {SchedEntry} e @param {boolean} raceWeek */
 export function formGuide(c, e, raceWeek) {
@@ -89,8 +91,14 @@ export function formGuide(c, e, raceWeek) {
   const pf = K.projectForm(c);
   if (!pf) return `<div class="formbox bad"><div class="fb-num"><span class="label">Race-day form</span><b>—</b><span class="tag red">Injured</span></div><div class="fb-txt"><p>Losing ${fitPct(REH.rest.fit)}% fitness a week resting, ${fitPct(REH.cross.fit)}% cross-training.</p></div></div>`;
   const d = raceWeek && meet ? meetDist(c, meet) : 0;
-  const sec = raceWeek ? K.formSeconds(pf.f, Number(d), c.sex, c.tier) : 0;
-  const raceBit = raceWeek ? `<b>${sec >= 0 ? '−' : '+'}${Math.abs(sec)} s</b> over ${meet?.track ? `the ${esc(eventName(d))}` : xcDist(Number(d))}. ` : '';
+  // a relay: over your leg of it (a relay's name as a distance was NaN)
+  const pick = isRelayKey(d) && meet ? T.meetInProgress(c, meet)?.relay ?? null : null;
+  const metres = isRelayKey(d) ? relayLegMetres(d, pick) : Number(d);
+  const sec = raceWeek ? K.formSeconds(pf.f, metres, c.sex, c.tier) : 0;
+  let over = xcDist(metres);
+  if (isRelayKey(d)) over = pick ? esc(relayLine(pick)) : `your leg of the ${esc(relayShort(d))}`;
+  else if (meet?.track) over = `the ${esc(eventName(d))}`;
+  const raceBit = raceWeek ? `<b>${sec >= 0 ? '−' : '+'}${Math.abs(sec)} s</b> over ${over}. ` : '';
   return `<div class="formbox ${pf.tone}">
     <div class="fb-num"><span class="label">${raceWeek ? 'Race-day form' : 'Form'}</span><b class="num">${sgn(pf.f)}</b><span class="tag ${TONE[pf.tone] ?? ''}">${pf.label}</span></div>
     <div class="fb-txt"><p>${raceBit}Fitness <b>${pct(pf.fit, 1.1)}</b>, fatigue <b>${pct(pf.fat, 1.4)}</b>.</p>

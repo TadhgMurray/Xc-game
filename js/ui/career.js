@@ -198,7 +198,7 @@ function weekCard(c, W, flash, mp) {
       <div class="muted" style="font-size:14px" id="risk">${riskLine(K.weekRisk(c))}</div>${pend}
       <div class="btn-row ${pending ? 'pending' : ''}" style="margin-top:16px">${weekButtons(c, W, mp)}</div>
     </div>
-    <div><h3 style="font-size:24px;margin-bottom:8px">Diary</h3><div class="log">${c.log.slice(0, 9).map((l) => `<p class="${l.kind}">${esc(l.text)} <span class="muted" style="font-size:13px">S${l.s} W${l.w}</span></p>`).join('')}</div></div>`;
+    <div><h3 style="font-size:24px;margin-bottom:8px">Diary</h3><div class="log">${c.log.slice(0, 9).map((l) => `<p class="${l.kind}">${esc(l.text)} <span class="muted" style="font-size:13px">S${l.s}${l.w ? ` W${l.w}` : ''}</span></p>`).join('')}</div></div>`;
 }
 
 /** @param {Athlete} a */
@@ -403,8 +403,16 @@ function seasonButtons(toIndoor, toTrack, indoor, nextLabel) {
 }
 /** @param {App} app @param {Career} c @param {Flash | null} [flash] */
 function seasonEnd(app, c, flash) {
-  const rows = /** @type {HistoryEntry[]} */ (K.seasonSummary(c));
-  const trk = !!T.inTrack(c), toTrack = !!T.canStartTrack(c), toIndoor = !!T.canStartIndoor(c), indoor = !!T.isIndoorSeason(c);
+  const trk = !!T.inTrack(c);
+  // a track championship you didn't qualify for gets its row too (one you weren't invited to had one)
+  const missed = trk ? c.sched.flatMap((e) => {
+    const m = K.meetOf(e);
+    if (!m?.needs || !K.meetSkipped(c, e)) return [];
+    return [/** @type {HistoryEntry} */ (/** @type {unknown} */ ({ s: c.season, week: e.week, meet: m.name, event: T.seasonEvents(c)[0], why: 'dnq', track: true }))];
+  }) : [];
+  const rows = [.../** @type {HistoryEntry[]} */ (K.seasonSummary(c)), ...missed.filter((m) => !c.history.some((h) => h.s === c.season && h.meet === m.meet))]
+    .sort((x, y) => x.week - y.week);
+  const toTrack = !!T.canStartTrack(c), toIndoor = !!T.canStartIndoor(c), indoor = !!T.isIndoorSeason(c);
   const line = seasonLine(c);
   /** @type {'xc' | 'indoor' | 'outdoor'} */
   let part = trk ? 'outdoor' : 'xc';
@@ -412,7 +420,7 @@ function seasonEnd(app, c, flash) {
   bandPage(app, {
     crumbs: `${c.mp ? '' : '<button class="btn ghost small" id="s-menu">← Menu</button>'}<span class="tag">${esc(K.classLabel(c))}</span>`,
     title: seasonTitle(c, { trk, toTrack, indoor }), head: `<p class="lead">${esc(c.team.name)}, ${esc(fullName(c.ath))}</p>`, style: 'display:grid;gap:24px',
-    body: `${flash ? flashPanel(flash) : ''}${trk ? trackTable(rows) : xcTable(rows)}${line ? `<p>${line}</p>` : ''}${partHonoursPanel(c, c.season, part)}${bestsPanel(c, { season: true })}${bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries and niggles')}${trk ? trackRecordsPanel(c) : ''}<div class="btn-row">${seasonButtons(toIndoor, toTrack, indoor, nextLabelOf(c))}</div>`,
+    body: `${flash ? flashPanel(flash) : ''}${trk ? trackTable(rows) : xcTable(rows)}${line ? `<p>${line}</p>` : ''}${partHonoursPanel(c, c.season, part)}${bestsPanel(c, { season: true, part })}${bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries and niggles')}${trk ? trackRecordsPanel(c) : ''}<div class="btn-row">${seasonButtons(toIndoor, toTrack, indoor, nextLabelOf(c))}</div>`,
   });
   if (!c.mp) $('#s-menu').onclick = (e) => { e.stopPropagation(); app.home(); };
   if (toTrack) $('#s-track').onclick = () => eventPicker(app, c, { indoor: false, onDone: () => hub(app, c, { title: 'The track season', lines: [{ t: `${T.seasonEvents(c).map(eventName).join(' and ')}.`, k: 'good' }] }) });

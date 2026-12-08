@@ -142,7 +142,7 @@ function pickerBody(c, outlook, pick, indoor) {
   const plans = outlook.map((o) => {
     const i = pick.indexOf(o.ev), note = T.eventNote(c, o.ev, indoor);
     let role = i === 1 ? ', double' : ''; if (i === 0) role = ', main';
-    return `<button class="plan ${i >= 0 ? 'on' : ''}" data-ev="${o.ev}"><b>${esc(eventName(o.ev))}${role}</b><span>Trial ${markT(o.t)}<br>${o.ratio <= 1 ? 'Under' : `${((o.ratio - 1) * 100).toFixed(1)}% off`} the ${stdName} (${markT(o.std)})${o.ev === best ? '<br><b style="font:inherit;color:var(--turf)">Coach\'s pick</b>' : ''}${note ? `<br><small>${esc(note)}</small>` : ''}</span></button>`;
+    return `<button class="plan ${i >= 0 ? 'on' : ''}" data-ev="${o.ev}"><b>${esc(eventName(o.ev))}${role}</b><span>Trial ${markT(o.t)}<br>${o.ratio <= 1 ? 'Under' : `${((o.ratio - 1) * 100).toFixed(1)}% off`} the ${!indoor && T.natsOnly(c, o.ev) ? 'nationals standard' : stdName} (${markT(o.std)})${o.ev === best ? '<br><b style="font:inherit;color:var(--turf)">Coach\'s pick</b>' : ''}${note ? `<br><small>${esc(note)}</small>` : ''}</span></button>`;
   }).join('');
   return `<p>${c.tier === 'pro' ? 'Pick an event.' : 'Pick one event, or two to double.'}</p><div class="plan-grid">${plans}</div>${indoor && I.relaysLine(c) ? `<p class="muted" style="font-size:14px;margin:0">${esc(I.relaysLine(c))}</p>` : ''}`;
 }

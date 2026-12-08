@@ -149,17 +149,24 @@ export function setEvents(c, evs) {
 export function eventOutlook(c, ath = c.ath, indoor = I.isIndoor(c)) {
   const divKey = K.divFor(c.tier, c.sex);
   /** @param {number} ev @returns {number | undefined} */
-  const std = (ev) => (indoor ? I.indoorStd(c, ev) : STANDARDS[REF_STD[c.tier]][divKey][ev] ?? NaN);
+  const std = (ev) => {
+    if (indoor) return I.indoorStd(c, ev);
+    // a high schooler's 5000 and steeple are only run at nationals: measured against that
+    const ref = natsOnly(c, ev) ? 'nats' : REF_STD[c.tier];
+    return STANDARDS[ref][divKey][ev] ?? NaN;
+  };
   return eventsFor(c, indoor).map((ev) => {
     const t = estimate(c, ev, ath) ?? NaN, s = std(ev);
     return { ev, t, std: s, ratio: t / (s ?? NaN) };
   })
     .sort((a, b) => a.ratio - b.ratio);
 }
+/** a high school event only held at nationals @param {{ tier: string }} c @param {number} ev */
+export const natsOnly = (c, ev) => c.tier === 'hs' && (ev === 5000 || ev === SC2000);
 /** What a pick means over the season, in a line (or ''). @param {TCareer} c @param {number} ev */
 export function eventNote(c, ev, indoor = I.isIndoor(c)) {
   if (indoor) return I.meetEventsLine(c, ev);
-  const nats = c.tier === 'hs' && (ev === 5000 || ev === SC2000) ? 'Only run at nationals, so you race the 3200 until then.' : '';
+  const nats = natsOnly(c, ev) ? 'Only run at nationals, so you race the 3200 until then.' : '';
   if (isSteeple(ev)) return `Hurdling ${Math.round(hurdling(c.ath))}/99.${nats ? ' ' + nats : ''}`;
   return nats || (EVENT_NOTE[`${c.tier}:${ev}`] ?? EVENT_NOTE[`${c.tier}:${ev}:${c.sex}`] ?? '');
 }
