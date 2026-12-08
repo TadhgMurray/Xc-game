@@ -75,7 +75,7 @@ function makeKit(theme) {
     mud: [md[0], md[1], md[2], md[4]],
     water: [r(mix(theme.sky[1], '#59646e', 0.35), 3)[1], r(mix(theme.sky[1], '#ffffff', 0.4), 3)[1]],
     // a dry country's stones are the trail's own decomposed granite, not grey
-    stone: theme.dry ? [dt[2], dt[5], dt[8]] : ['#4e5254', '#8e8e88', '#b9b7ae'],
+    stone: [dt[2], dt[5], dt[7]], // the ground's own tones, never a grey square on it
     scrub: r(mix(theme.rough, '#6f7d5a', 0.7), 5, 0.6, 0.4), // sage and buckwheat
     root: ['#33261c', '#54443a', '#7a6650'],
   };
@@ -114,7 +114,7 @@ function emitBlades(B, p, T) {
 const DRAW = {
   grass: (B, K, p) => emitBlades(B, p, K.grass),
   rough: (B, K, p) => emitBlades(B, p, K.rough),
-  clover: (B, K, p) => { emitStamp(B, p, K.clover, CLOVER); if (p.v < 0.3) B.px(p.X, p.Y - 2, '#f2efe2'); },
+  clover: (B, K, p) => emitStamp(B, p, K.clover, CLOVER),
   dry: (B, K, p) => {
     if (p.big && p.v < 0.5) { emitStamp(B, p, K.dry, BLADES[2 + Math.floor(p.u * 3)]); return; } // a standing clump
     B.px(p.X, p.Y, K.dry[2]); B.px(p.X + 1, p.Y - 1, K.dry[3]); if (p.big) B.px(p.X - 1, p.Y, K.dry[1]);
@@ -151,7 +151,6 @@ const DRAW = {
     const T = K.scrub;
     if (!p.big) { B.px(p.X, p.Y, T[1]); B.px(p.X, p.Y - 1, T[3]); return; }
     B.px(p.X - 1, p.Y, T[0], 4); B.px(p.X - 1, p.Y - 1, T[1], 3); B.px(p.X, p.Y - 2, T[3], 2); B.px(p.X + 1, p.Y - 1, T[2]);
-    if (p.v < 0.4) B.px(p.X, p.Y - 3, '#efe9d8'); // a buckwheat head
   },
   leaf: (B, _K, p) => B.px(p.X, p.Y, AUTUMN[Math.floor(p.u * AUTUMN.length)], p.big && p.v < 0.5 ? 2 : 1),
 };
@@ -208,7 +207,7 @@ const mudKind = (r, s, l, g) => {
 /** @type {Pick} */
 const grassKind = (r, _s, _l, g, earth) => {
   if (!g.onLine) return r < 0.8 ? 'grass' : (r < 0.9 && 'clover') || 'dry';
-  return r < 0.4 ? earth : (r < 0.44 && 'pebble') || null;
+  return r < 0.4 ? 'rough' : null; // worn turf, not specks of earth
 };
 /** @type {Pick} */
 const woodsKind = (r, s, l, g, earth) => {
@@ -342,7 +341,7 @@ function zoneMarks(S, m, zone, off, half) {
     const kind = zone ? fieldKind(r, s, l, S.woods, g.leaves, g.dry) : courseKind(r, s, l, g);
     // close up, flecks of earth on a trail are flat squares of nearly its own colour, and a full
     // cover of them reads as a blotchy grid: keep one in five
-    if ((kind === 'earthD' || kind === 'earthL') && !zone && rnd(key, 7) > 0.2) continue;
+    if ((kind === 'earthD' || kind === 'earthL' || kind === 'pebble') && !zone && rnd(key, 7) > 0.08) continue;
     if (kind) mark(S.B, scn.sc.theme, kind, { X: P[0], Y: P[1], u: rnd(key, 4), v: rnd(key, 5), big: ppa > 14 });
   }
 }

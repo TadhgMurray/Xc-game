@@ -661,8 +661,8 @@ export class ChaseScenery {
     ctx.strokeStyle = shade(g, -0.1); ctx.stroke(P.m);
     ctx.strokeStyle = mix(g, '#f1edc0', 0.3); ctx.stroke(P.l);
     ctx.strokeStyle = mix(g, '#d9c26a', 0.5); ctx.stroke(P.y);
-    ctx.fillStyle = shade(th.dirt, -0.32); ctx.fill(P.c);
-    ctx.fillStyle = mix(th.dirt, '#fff2d6', 0.3); ctx.fill(P.cl);
+    ctx.fillStyle = shade(th.dirt, -0.12); ctx.fill(P.c);
+    ctx.fillStyle = mix(th.dirt, '#fff2d6', 0.12); ctx.fill(P.cl);
   }
   /**
    * One tuft of blades, or a clod or stone, into the batched paths.
@@ -681,7 +681,7 @@ export class ChaseScenery {
     const tall = this.th.dry && !on ? 2.6 + 2 * H1(salt, 808) : 1;
     if (t === 'grass' || t === 'woods' || (t === 'dirt' && !on)) blades(
         [P.d, P.m, P.l, P.y][rank(h2, [0.4, 0.8, 0.93])], [x, y, k * tall], salt, h2);
-    else if (t !== 'paved') { // a clod or a stone, its shadow side
+    else if (t !== 'paved' && H1(salt, 809) < 0.25) { // now and then a clod or a stone, its shadow side
       const r = (0.02 + h2 * 0.035) * k, ry = r * clamp(Math.abs(B.vy) / Math.max(1, k) * 2.2, 0.3, 0.7);
       const pc = h2 < 0.5 ? P.c : P.cl;
       pc.moveTo(x + r, y); pc.ellipse(x, y, r, ry, 0, 0, TAU); // a new subpath, or it joins the last stone with a line
