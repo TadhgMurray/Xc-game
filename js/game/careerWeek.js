@@ -245,7 +245,7 @@ function weekLoad(c, a, inputs, rng) {
   const rec = B.weeklyRecovery(a, { focus: c.plan.focus, miles: c.plan.miles, tier: c.tier, week: thisWeek(c) });
   B.recoverBody(a, rec + m.rec, extra);
   const bk = b.back;
-  const fragile = bk?.site && bk.s === c.season && bk.part === c.part && c.wi - bk.wi <= 6 ? bk : null;
+  const fragile = bk?.site && sinceBack(c, bk) <= 6 ? bk : null;
   const ch = B.injuryChances(a, { start, mode, modeSite: ms, fragile });
   return { start, fragile, ch: /** @type {Record<string, number>} */ (ch) };
 }
@@ -345,7 +345,7 @@ export function endInjury(c, { quiet = false, early = 0 } = {}) {
   if (h?.kind === 'injury') { h.out = inj.done || 0; h.plans = inj.plans ?? null; h.early = early; }
   b.inj = null; a.injury = 0;
   if (quiet) return;
-  b.back = { site: inj.site, type: inj.type, early, s: c.season, part: c.part, wi: c.wi };
+  b.back = { site: inj.site, type: inj.type, early, s: c.season, part: c.part, wi: c.wi, at: c.weeks ?? 0 };
   // the rehab included a return to running: the comeback isn't judged as a jump from zero
   const floor = Math.round(c.plan.miles * 0.75);
   a.miHist = a.miHist.map((x) => Math.max(x, floor));
@@ -421,10 +421,21 @@ function checkFlare(c, report) {
 }
 
 // After a meet: the races you ran load the body (spikes, downhills, hard ground, back-to-back weeks, falls).
+/**
+ * Weeks since coming back from an injury (Infinity once it's another season or part). Indoor and
+ * outdoor track share a part and restart their week count, so the absolute week tells them apart.
+ * @param {Career} c @param {{ s: number, part: string, wi: number, at?: number }} bk
+ */
+function sinceBack(c, bk) {
+  if (bk.at != null) return (c.weeks ?? 0) - bk.at;
+  return bk.s === c.season && bk.part === c.part && c.wi >= bk.wi ? c.wi - bk.wi : Infinity;
+}
 /** @param {Career} c @param {{week:number, meet:Meet}} e */
 function raceLoad(c, e) {
   const a = c.ath, b = bodyOf(a), trk = c.part === 'track';
-  const mine = c.history.filter((h) => h.s === c.season && !!h.place && !!h.track === trk);
+  // indoor and outdoor are both the track part, with their own week numbers: only this season's races count
+  const indoor = trk && I.isIndoor(c);
+  const mine = c.history.filter((h) => h.s === c.season && !!h.place && !!h.track === trk && (!trk || !!h.indoor === indoor));
   const rows = mine.filter((h) => h.key === e.meet.key && h.week === e.week);
   if (!rows.length) return;
   const prev = mine.some((h) => h.week === e.week - 1);
@@ -518,7 +529,7 @@ export function hurtPenalty(c) {
     why.push(`a ${B.NIGGLE_WORD[w.level]} ${B.siteName(a, w.site)} (${w.level} of 5)`);
   }
   const bk = b.back;
-  if (bk?.s === c.season && bk.part === c.part && c.wi - bk.wi <= 2) {
+  if (bk && sinceBack(c, bk) <= 2) {
     pen += 0.004 + 0.003 * Math.min(3, bk.early || 0);
     const L = B.injuryName(bk.type);
     why.push(bk.early ? `${L} you came back from ${wks(bk.early)} early` : `legs just back from ${L}`);
