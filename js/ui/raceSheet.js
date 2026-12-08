@@ -142,7 +142,7 @@ export function keysHelp() {
 /** @param {string} lbl @param {string} attr @param {string[][]} o @param {string} cur */
 const chips = (lbl, attr, o, cur) => `<div class="assist"><span class="lbl">${lbl}</span>${o.map(([k, n, d]) => `<button class="chip ${k === cur ? 'on' : ''}" data-${attr}="${k}" title="${d}">${n}<small>${d}</small></button>`).join('')}</div>`;
 /** @param {string} cur */
-export const gfxPicker = (cur) => chips('Graphics', 'gfx', [['pixel', 'Pixel', 'Pixel art'], ['real', 'Realistic', 'Light and haze'], ['cartoon', 'Cartoon', 'Flat colour']], cur);
+export const gfxPicker = (cur) => chips('Graphics', 'gfx', [['pixel', 'Pixel', 'Pixel art'], ['cartoon', 'Cartoon', 'Flat colour']], cur);
 /** @param {string} cur */
 const assistPicker = (cur) => chips('Assists', 'assist', [['full', 'Full', 'Pace arrow, auto-pace'], ['hints', 'Hints', 'Warnings only'], ['none', 'None', 'Gauge only']], cur);
 

@@ -7,12 +7,12 @@
 
 import { hexToRgb, mix } from '../util.js';
 
-/** @typedef {'pixel' | 'real' | 'cartoon'} Style */
+/** @typedef {'pixel' | 'cartoon'} Style */
 /** @typedef {import('../util.js').RGB} RGB [r, g, b] */
 /** @typedef {{ width: number, height: number, data: Uint8ClampedArray }} Pixels ImageData, or one like it */
 
 /** @type {Style[]} */
-const STYLES = ['pixel', 'real', 'cartoon'];
+const STYLES = ['pixel', 'cartoon'];
 /** a saved choice stays; no choice (or anything unknown) is the pixel style @param {unknown} v @returns {Style} */
 export const styleFrom = (v) => STYLES.find((s) => s === v) ?? 'pixel';
 /** @param {unknown} s */

@@ -4,7 +4,7 @@
 // course (trees, fans, tape, features) is world-locked and seeded per metre.
 
 import { clamp, rgba, hashStr, RNG, luminance, store } from '../util.js';
-import { GRADE, lightSprite, lightClouds, soften, groundTile, lightLeak, realTree } from './realism.js';
+import { lightClouds, soften, lightLeak } from './realism.js';
 import { roundRect } from './runner.js';
 import { shortName } from '../sim/athlete.js';
 import { ChaseView } from './chase.js';
@@ -130,8 +130,6 @@ export class Scene {
     /** @type {{ k: string, p: number }[]} */ this.props = [];
     /** @type {Record<string, TreeSprite[]>} */ this.sprites = {};
     /** @type {TreeKind[]} */ this.treeKinds = [];
-    /** @type {{ rough: CanvasPattern, grass: CanvasPattern, mud: CanvasPattern, dirt: CanvasPattern } | null} */
-    this.tex = null;
     /** @type {unknown} */ this.gk = null; // the pixel style's ground kit (pixelGround.js)
     this.farDone = false; this.sideDone = false;
     // the pixel style's tree redraws (pxTree)
@@ -143,15 +141,14 @@ export class Scene {
     this.useStyle(store.get('harrier.gfx'));
   }
 
-  // graphics style (this.style): 'pixel' (pixel art, the default: pixel.js), 'real' (light,
-  // texture, haze, a filmic grade) or 'cartoon' (flat colour). The pixel style draws the
-  // realistic scene's detail, so this.gfx, which the drawing code checks, is 'real' for it.
+  // graphics style (this.style): 'pixel' (pixel art, the default: pixel.js) or 'cartoon'
+  // (flat colour). The pixel style draws the detailed scene pass, so this.gfx is 'real' for it.
   /** @param {unknown} g */
   useStyle(g) {
     this.style = styleFrom(g);
     this.gfx = this.style === 'cartoon' ? 'cartoon' : 'real';
     this.pixel = this.style === 'pixel';
-    this.cv.style.filter = this.style === 'real' ? GRADE : '';
+    this.cv.style.filter = '';
   }
   /** @param {unknown} g */
   setGfx(g) {
@@ -225,7 +222,7 @@ export class Scene {
     this.backTile = cached(`back|${lookKey(course)}|${this.style}|${this.gfx}|${H}|${dpr}`, () => {
       let c = makeBackdrop(this, TILE_W, Math.round(H * 0.34),
         theme.backdrop === 'stadium' ? 'rolling' : theme.backdrop);
-      if (this.gfx === 'real') c = soften(c, this.pixel ? 0 : 1.4 * dpr, theme.sky[1], 0.1);
+      if (this.gfx === 'real') c = soften(c, 0, theme.sky[1], 0.1);
       if (this.pixel) flattenScene(c); // flat colour, hard edges (pixelGround.js)
       return c;
     });
@@ -257,13 +254,6 @@ export class Scene {
     this.treeKinds = theme.trees === 'palm' ? ['palm', 'eucalyptus'] : [theme.trees];
     this.quant = this.quantizer();
     this.treeMaps = new Set(); this.treePx = 0; this.gk = null;
-    /** @param {string} kind @param {string} base @param {number} sd */
-    const pat = (kind, base, sd) => /** @type {CanvasPattern} */ (this.ctx.createPattern(groundTile(kind, base, sd),
-      'repeat'));
-    this.tex = this.gfx === 'real' && !course.indoor && !this.pixel
-      ? { rough: pat('grass', theme.rough, 3), grass: pat('grass', theme.grass, 5), mud: pat('mud', theme.dirt, 7),
-        dirt: pat('dirt', theme.dirt, 9) }
-      : null;
     // vignette + grain
     const v = document.createElement('canvas'); v.width = Math.round(W * dpr / 2); v.height = Math.round(H * dpr / 2);
     const vc = ctx2d(v), vw = v.width, vh = v.height;
@@ -302,10 +292,7 @@ export class Scene {
     this.farDone = true;
     this.cloudTile = makeClouds(this, TILE_W, Math.round(this.H * 0.4));
     this.farTreeTile = makeFarTrees(this, TILE_W, Math.round(this.H * 0.12));
-    if (this.gfx === 'real') {
-      lightClouds(this.cloudTile);
-      if (!this.pixel) this.farTreeTile = soften(this.farTreeTile, 0.7 * this.dpr);
-    }
+    if (this.gfx === 'real') lightClouds(this.cloudTile);
     if (this.pixel) flattenFar(this);
   }
   // the side view's: tree sprites, and on a cross country course its sky, tree lines, field,
@@ -331,8 +318,7 @@ export class Scene {
     return [c, x];
   }
 
-  // trees: the pixel style plans them (pixelArt.js), the realistic one builds them from leaf
-  // clusters (or lights the cartoon ones)
+  // trees: the pixel style plans them (pixelArt.js), the cartoon style draws flat shapes
   /** @param {TreeKind} kind @param {RNG} R @param {number} hPx @returns {TreeSprite} */
   makeTree(kind, R, hPx) {
     if (this.pixel) {
@@ -340,10 +326,7 @@ export class Scene {
       return Object.assign(pixelTree(P, Math.min(hPx, 160), this.sunDir),
         { plan: P });
     }
-    if (this.gfx !== 'real') return cartoonTree(this.sunDir, kind, R, hPx);
-    const c = realTree(kind, R, hPx, this.sunDir, AUTUMN);
-    return c ? lightSprite(c, this.sunDir, R.int(0, 1e6), { speckle: 0 })
-      : lightSprite(cartoonTree(this.sunDir, kind, R, hPx), this.sunDir, 3, { speckle: 0 });
+    return cartoonTree(this.sunDir, kind, R, hPx);
   }
 
   // The pixel style redraws a tree for the size it is seen at, in bands (pixelArt.js), and puts

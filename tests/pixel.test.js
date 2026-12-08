@@ -16,13 +16,13 @@ test('pixel style: the default for new players, saved choices kept', () => {
   assert.equal(P.styleFrom(null), 'pixel');
   assert.equal(P.styleFrom(undefined), 'pixel');
   assert.equal(P.styleFrom('pixel'), 'pixel');
-  assert.equal(P.styleFrom('real'), 'real');
   assert.equal(P.styleFrom('cartoon'), 'cartoon');
+  assert.equal(P.styleFrom('real'), 'pixel');
   assert.equal(P.styleFrom('something old'), 'pixel');
-  // G cycles through all three and comes back
+  // G cycles through both styles and comes back
   let s = 'pixel'; const seen = new Set();
-  for (let i = 0; i < 3; i++) { seen.add(s); s = P.nextStyle(s); }
-  assert.equal(s, 'pixel'); assert.equal(seen.size, 3);
+  for (let i = 0; i < 2; i++) { seen.add(s); s = P.nextStyle(s); }
+  assert.equal(s, 'pixel'); assert.equal(seen.size, 2);
 });
 
 test('pixel style: the scene picks up the saved choice', async () => {
@@ -31,13 +31,15 @@ test('pixel style: the scene picks up the saved choice', async () => {
   const { Scene } = await import('../js/render/scene.js');
   const cv = () => ({ style: {}, getContext: () => ({}) });
   assert.equal(new Scene(cv()).style, 'pixel', 'nothing saved: pixel');
-  for (const g of ['real', 'cartoon', 'pixel']) {
+  for (const g of ['cartoon', 'pixel']) {
     store['harrier.gfx'] = JSON.stringify(g);
     const sc = new Scene(cv());
     assert.equal(sc.style, g);
     assert.equal(sc.pixel, g === 'pixel');
-    assert.equal(sc.gfx, g === 'cartoon' ? 'cartoon' : 'real', 'the pixel style draws the realistic detail');
+    assert.equal(sc.gfx, g === 'cartoon' ? 'cartoon' : 'real', 'the pixel style draws the detailed pass');
   }
+  store['harrier.gfx'] = JSON.stringify('real');
+  assert.equal(new Scene(cv()).style, 'pixel', 'removed realistic style falls back to pixel');
   store['harrier.gfx'] = JSON.stringify('sepia');
   assert.equal(new Scene(cv()).style, 'pixel');
   const sc = new Scene(cv()); sc.setGfx('cartoon');

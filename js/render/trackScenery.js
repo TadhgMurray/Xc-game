@@ -129,11 +129,6 @@ export function sideTrackGround(sc, ctx, s0, s1) {
       boxes(ctx, Math.floor(s / 5) % 2 ? 'rgba(10,30,5,0.06)' : 'rgba(255,250,215,0.1)',
           [x0, yF, x1 - x0, yK - yF + 2]);
     }
-    if (sc.tex) {
-      const k = clamp(ppm / 30, 0.6, 1.4);
-      sc.tex.grass.setTransform(new DOMMatrix().translate(-((sc.camS * ppm) % 192), 0).scale(k, k * 0.5));
-      ctx.globalAlpha = 0.7; boxes(ctx, sc.tex.grass, [0, yF, W, yK - yF + 2]); ctx.globalAlpha = 1;
-    }
     const hz = ctx.createLinearGradient(0, yF, 0, yK); // a little haze over the far half of the infield
     hz.addColorStop(0, rgba(theme.sky[1], 0.22)); hz.addColorStop(1, rgba(theme.sky[1], 0));
     boxes(ctx, hz, [0, yF, W, yK - yF]);

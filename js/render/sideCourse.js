@@ -107,20 +107,15 @@ function bandWhere(C, fill, on, [lo, hi]) {
 }
 /** A start field or funnel that widens a trail: grass either side of the trail itself. @param {Surface} C */
 function widened(C) {
-  const { sc } = C, th = sc.theme, ppm = sc.ppm, wide = (/** @type {Pt} */ p) => p.wide;
+  const { sc } = C, th = sc.theme, wide = (/** @type {Pt} */ p) => p.wide;
   const all = /** @type {[Side, Side]} */ ([() => 0, (p) => p.w]);
   bandWhere(C, th.grass, wide, all);
-  if (sc.tex) {
-    sc.tex.grass.setTransform(new DOMMatrix().translate(-((sc.camS * ppm) % 192), 0).scale(clamp(ppm / 24, 0.6, 1.4)));
-    bandWhere(C, sc.tex.grass, wide, all);
-  }
   const half = (/** @type {Pt} */ p) => p.nat * 0.5 * (0.85 + 0.3 * vn(p.s / 4, 411));
   bandWhere(C, rgba(mix(th.grass, th.dirt, 0.45), 0.6), wide,
       [(p) => p.lc - half(p) - 0.6, (p) => p.lc + half(p) + 0.6]);
   /** @type {[Side, Side]} */
   const trail = [(p) => p.lc - half(p), (p) => p.lc + half(p)];
   bandWhere(C, th.dirt, wide, trail);
-  if (sc.tex) bandWhere(C, sc.tex.dirt, wide, trail);
 }
 /** Mown stripes on the grass: the stripe that crosses each metre, sampled across it. @param {Surface} C */
 function stripes({ sc, ctx, pts }) {

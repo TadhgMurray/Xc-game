@@ -200,8 +200,7 @@ export function roundRect(ctx, x, y, w, h, r) {
  * the camera's position, the top of the visible depth, the venue's look and its textures.
  * @typedef {SideCam & { H: number, theme: Theme, camS: number, topDepth: number, farTreeBase: number,
  *   dpm: number, dpr: number, gfx: string, ctx: CanvasRenderingContext2D, geom: Oval | null,
- *   tex: { grass: CanvasPattern, dirt: CanvasPattern } | null, gy(s: number): number,
- *   lapAt(s: number): number }} SideScene
+ *   gy(s: number): number, lapAt(s: number): number }} SideScene
  */
 /** A point on the chase camera's course line, its heading and curvature. */
 /** @typedef {{ x: number, y: number, tx: number, ty: number, k: number }} PathPt */

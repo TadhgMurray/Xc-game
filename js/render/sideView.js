@@ -229,13 +229,6 @@ function ground(sc, ctx, s0, s1) {
   ctx.beginPath(); ctx.moveTo(0, H);
   for (let s = s0; s <= s1 + step; s += step) ctx.lineTo(sc.sx(s), topY(s));
   ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
-  if (sc.tex) {
-    // texture fixed to the ground, so it scrolls with the course
-    sc.tex.rough.setTransform(new DOMMatrix().translate(-((sc.camS * sc.ppm) % 192), 0).scale(clamp(sc.ppm / 24, 0.6,
-      1.4)));
-    ctx.save(); ctx.clip(); ctx.globalAlpha = 1; ctx.fillStyle = sc.tex.rough; ctx.fillRect(0, base, W, H);
-    ctx.restore();
-  }
   if (isXc(sc)) sideField(sc, ctx, s0, s1); // patches, mown stripes, fallen leaves
   if (sc.side && sc.pixel) pxFieldSide(sc, ctx, s0, s1); // tufts, clover, bare spots (pixelGround.js)
   // distance haze that follows the land
@@ -373,10 +366,7 @@ function surfaceColor(sc, i) {
   if (t === 'grass' && mud > 0.15) c = mix(c, '#5a4330', mud * 0.5);
   return shade(c, clamp(tr.grade[i] * 1.6 * -sc.sunDir, -0.16, 0.16));
 }
-/** @type {Record<string, 'mud' | 'grass' | 'dirt' | undefined>} */
-const TEX_OF = { mud: 'mud', grass: 'grass', woods: 'dirt', dirt: 'dirt', gravel: 'dirt', sand: 'dirt' };
-
-/** the course's surface, a slice a metre, feathered between surfaces and textured
+/** the course's surface, a slice a metre, feathered between surfaces
  * @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b */
 function surface(sc, ctx, a, b) {
   const tr = sc.track, D = tr.D, bank = !!sc.geom?.bank;
@@ -393,30 +383,6 @@ function surface(sc, ctx, a, b) {
     // a banked bend's near edge is raised
     poly(ctx, c, x0, bank ? sc.ly(s, 0) : sc.gy(s), x0, sc.ly(s, w), x1, sc.ly(s + 1, w2), x1, bank ? sc.ly(s + 1,
       0) : sc.gy(s + 1));
-  }
-  texture(sc, ctx, a, b);
-}
-
-/** texture over the course surface, by terrain, in one clip per surface run
- * @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b */
-function texture(sc, ctx, a, b) {
-  const tex = sc.tex, tr = sc.track, D = tr.D;
-  if (!tex) return;
-  const M = new DOMMatrix().translate(-((sc.camS * sc.ppm) % 192), 0).scale(clamp(sc.ppm / 24, 0.6, 1.4));
-  for (const p of Object.values(tex)) p.setTransform(M);
-  for (let s = a; s < b;) {
-    const t = tr.terr[tr.idx(clamp(s, 0, D))];
-    let end = s + 1;
-    while (end < b && tr.terr[tr.idx(clamp(end, 0, D))] === t) end++;
-    const p = TEX_OF[t];
-    if (p) {
-      ctx.save(); ctx.beginPath();
-      for (let q = s; q <= end; q += 2) ctx.lineTo(sc.sx(q), sc.gy(q));
-      for (let q = end; q >= s; q -= 2) ctx.lineTo(sc.sx(q), sc.ly(q, tr.widthAt(clamp(q, 0, D))));
-      ctx.closePath(); ctx.clip(); ctx.globalAlpha = 0.9; ctx.fillStyle = tex[p];
-      ctx.fillRect(sc.sx(s), 0, sc.sx(end) - sc.sx(s) + 1, sc.H); ctx.restore();
-    }
-    s = end;
   }
 }
 
