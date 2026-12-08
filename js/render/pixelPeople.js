@@ -144,9 +144,9 @@ export class PixelPeople {
   }
   /**
    * get(), but while a runner's sprite at a new size waits its turn to be baked, the one they had
-   * at that frame of the stride (or the nearest frame they have) stands in, a size band off for a
-   * frame or two. The runner followed can't wait, nor (one a frame) a runner big beside the camera
-   * with nothing to stand in.
+   * at the exact same frame of the stride stands in if it's close in size. Never substitutes a
+   * different stride frame (which froze runners' arms and legs); if the current stride frame isn't
+   * cached yet, returns null so the live animated figure draws smoothly until it bakes.
    * @param {DrawnRunner} r @param {{ view: string, fr: number, k: number, key: string }} at
    * @param {() => Sprite} make @returns {Sprite | null}
    */
@@ -155,11 +155,8 @@ export class PixelPeople {
     const last = lasts.get(r) ?? {};
     lasts.set(r, last);
     const stand = () => {
-      for (let d = 0; d < 5; d++) for (const g of d ? [fr + d, fr - d] : [fr]) {
-        const o = last[view + ((g + 8) % 8)];
-        if (o && Math.abs((o.k ?? 0) - k) < k * 0.25) return o;
-      }
-      return null;
+      const o = last[view + fr];
+      return o && Math.abs((o.k ?? 0) - k) < k * 0.25 ? o : null;
     };
     let must = r === this.sc.follow || !!r.isPlayer;
     if (!must && k / this.f > this.art.height * 0.12 && this.big < 1 && !this.cache.has(key) && !stand()) {

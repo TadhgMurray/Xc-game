@@ -549,8 +549,8 @@ export class ChaseScenery {
     if ('px' in spr) img = spr.px; else { S = p.k * t.h > 260 ? spr.hi : spr.lo; img = S.c; }
     const h = t.h * p.k, w = (h * img.width) / img.height;
     if (p.x + w < 0 || p.x - w > sc.W || h < 2) return;
-    const fade = 1 - clamp(p.d / 780, 0, 1) * 0.6;
-    if (p.d < 240 && !((this.wxs?.fog ?? 0) > 0.5)) this.treeShadow(ctx, t, z, fade);
+    const fade = 1 - clamp(p.d / 900, 0, 1) * 0.6;
+    if (p.d < 300 && !((this.wxs?.fog ?? 0) > 0.5)) this.treeShadow(ctx, t, z, fade);
     ctx.globalAlpha = fade;
     const x0 = p.x - w / 2, y0 = p.y - h;
     if (!S) sc.drawPxTree(ctx, img, p.x, p.y, h); // the pixel style
@@ -617,9 +617,9 @@ export class ChaseScenery {
    */
   crowds(list, cs, sMax) {
     const tr = this.sc.track, D = tr.D;
-    for (let mm = Math.ceil(cs + 4); mm < Math.min(sMax, cs + 190, D + 30); mm++) {
+    for (let mm = Math.ceil(cs + 4); mm < Math.min(sMax, D + 30); mm++) {
       const i = tr.idx(clamp(mm, 0, D)), fin = D - mm < 320, hot = mm < 140 || fin || tr.grade[i] > 0.04;
-      if (!hot || tr.terr[i] === 'woods' || (!fin && mm > cs + 140)) continue; // on the hills, only the near ones
+      if (!hot || tr.terr[i] === 'woods') continue;
       const rows = fin ? 3 + Number(D - mm < 150) : 2;
       for (let r = 1; r < rows; r++) {
         const salt = mm * 5 + r;
@@ -645,10 +645,10 @@ export class ChaseScenery {
     /** @type {Tufts} */
     const P = { d: new Path2D(), m: new Path2D(), l: new Path2D(), y: new Path2D(), c: new Path2D(), cl: new Path2D() };
     let lw = 1;
-    for (let m = Math.ceil(cs + 1.5); m < cs + 52; m++) {
+    for (let m = Math.ceil(cs + 1.5); m < cs + 80; m++) {
       const hw = cv.hw(m), i = tr.idx(clamp(m, 0, D)), onT = m > D ? 'grass' : tr.terr[i], cy = clipY(m);
       const bases = [-1, 0, 1].map((k) => this.basis(m, k * (hw + 3))), mid = bases[1];
-      if (!mid || mid.k < 2.2) continue;
+      if (!mid || mid.k < 1.2) continue;
       lw = Math.max(1, 0.013 * mid.k);
       for (let j = 0; j < per; j++) this.tuft(P, m * per + j, { hw, onT, cy, bases, mid });
     }
