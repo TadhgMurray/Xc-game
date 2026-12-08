@@ -86,11 +86,9 @@ export class PixelPeople {
   room() { return this.n < 1 || (this.bt < 1.2 && !((this.mem.bt ?? 0) > 2.4)); }
   /** a figure taller than the view (right by the lens) is left to the plain drawing @param {number} kArt */
   tooBig(kArt) { return kArt > this.art.height * 0.8; }
-  /** supersampling for a bake: less for big sprites, which have pixels to spare @param {number} k */
+  /** supersampling for a bake: 1x for mid/large sprites (which have pixels to spare) so more fit the frame budget @param {number} k */
   ss(k) {
-    let ss = 3;
-    if (k > 90 || (k > 30 && this.f > 2)) ss = 1;
-    else if (k > 18) ss = 2;
+    const ss = k > 24 ? 1 : 2;
     return { ss, cover: ss };
   }
   /** @param {Iterable<number>} cols */
@@ -145,8 +143,8 @@ export class PixelPeople {
   /**
    * get(), but while a runner's sprite at a new size waits its turn to be baked, the one they had
    * at the exact same frame of the stride stands in if it's close in size. Never substitutes a
-   * different stride frame (which froze runners' arms and legs); if the current stride frame isn't
-   * cached yet, returns null so the live animated figure draws smoothly until it bakes.
+   * different stride frame (which froze runners' arms and legs); visible mid/near runners with no
+   * cached stand-in bake immediately (up to 6/frame) so they don't flash to unoutlined live drawing.
    * @param {DrawnRunner} r @param {{ view: string, fr: number, k: number, key: string }} at
    * @param {() => Sprite} make @returns {Sprite | null}
    */
@@ -159,7 +157,7 @@ export class PixelPeople {
       return o && Math.abs((o.k ?? 0) - k) < k * 0.25 ? o : null;
     };
     let must = r === this.sc.follow || !!r.isPlayer;
-    if (!must && k / this.f > this.art.height * 0.12 && this.big < 1 && !this.cache.has(key) && !stand()) {
+    if (!must && k / this.f > 8 && this.big < 6 && !this.cache.has(key) && !stand()) {
       must = true;
       this.big++;
     }
@@ -170,16 +168,19 @@ export class PixelPeople {
   }
   /**
    * Put a sprite on the frame with its origin at CSS point (x, y), snapped to whole art pixels;
-   * its fine pixels go down when the frame is finished (compose).
-   * @param {CanvasRenderingContext2D} ctx @param {Sprite} spr @param {number} x @param {number} y
+   * its fine pixels go down when the frame is finished (compose). When a stand-in sprite from a
+   * neighbouring size band is used, scales it smoothly to kWant so runners never pulse in size.
+   * @param {CanvasRenderingContext2D} ctx @param {Sprite} spr @param {number} x @param {number} y @param {number} [kWant]
    */
-  put(ctx, spr, x, y) {
-    const a = this.sc.dpr, X = Math.round(x * a) - spr.ox, Y = Math.round(y * a) - spr.oy;
+  // eslint-disable-next-line max-params -- optional kWant for stand-in size matching
+  put(ctx, spr, x, y, kWant = spr.k) {
+    const a = this.sc.dpr, sc = kWant && spr.k && Math.abs(kWant - spr.k) > 0.5 ? kWant / spr.k : 1;
+    const X = Math.round(x * a) - spr.ox * sc, Y = Math.round(y * a) - spr.oy * sc;
     const L = this.layer, ga = ctx.globalAlpha, m = ctx.getTransform();
-    const draw = () => ctx.drawImage(spr.cv, X / a, Y / a, spr.pw / a, spr.ph / a);
+    const draw = () => ctx.drawImage(spr.cv, X / a, Y / a, (spr.pw * sc) / a, (spr.ph * sc) / a);
     // the fine grid needs the sprite square to the art grid at its own size; a faded runner is
     // worth it only near the camera
-    const square = !m.b && !m.c && Math.abs(m.a - a) < 1e-6 && Math.abs(m.d - a) < 1e-6
+    const square = sc === 1 && !m.b && !m.c && Math.abs(m.a - a) < 1e-6 && Math.abs(m.d - a) < 1e-6
       && Number.isInteger(m.e) && Number.isInteger(m.f);
     if (!L || !square || (ga < 0.94 && spr.ph < 16)) { draw(); return; }
     const f = this.f;
@@ -261,7 +262,7 @@ export class PixelPeople {
     const key = `s${idOf(r)}|${k}|${fr}|${leanB.toFixed(2)}|${sprint}|${flags}|${r.baton ?? ''}`;
     const spr = odd ? this.fresh(make) : this.held(r, { view: 's', fr, k, key }, make);
     if (!spr) return false;
-    this.put(ctx, spr, x, y); // a sprite baked a size band off is drawn at its own size
+    this.put(ctx, spr, x, y, k);
     return true;
   }
   /** an unusual pose, baked fresh if there is room @param {() => Sprite} make */
@@ -289,7 +290,7 @@ export class PixelPeople {
     if (spr) { spr.k = k; if (this.fans.size > 3000) this.fans.clear(); this.fans.set(sp.seed, spr); }
     else if (last && Math.abs((last.k ?? 0) - k) < k * 0.25) spr = last;
     if (!spr) return false;
-    this.put(ctx, spr, x, y);
+    this.put(ctx, spr, x, y, k);
     return true;
   }
 
@@ -329,7 +330,7 @@ export class PixelPeople {
     const key = `b${idOf(r)}|${k}|${fr}|${o.turn ?? 0}|${flags}|${o.baton ?? ''}`;
     const spr = odd ? this.fresh(make) : this.held(r, { view: 'b', fr, k, key }, make);
     if (!spr) return false;
-    this.put(ctx, spr, x, y);
+    this.put(ctx, spr, x, y, k);
     return true;
   }
 }

@@ -133,8 +133,7 @@ export function keysHelp() {
     <kbd>F</kbd><span>Tuck in</span>
     <kbd>A</kbd><span>Auto-pace</span>
     <kbd>← →</kbd><span>Steer</span>
-    
-    <kbd>V</kbd><span>Camera</span><kbd>G</kbd><span>Graphics</span>
+    <kbd>V</kbd><span>Camera</span>
     <kbd>1–6</kbd><span>Speed</span><kbd>P</kbd><span>Pause</span>
   </div>`;
 }
@@ -142,32 +141,30 @@ export function keysHelp() {
 /** @param {string} lbl @param {string} attr @param {string[][]} o @param {string} cur */
 const chips = (lbl, attr, o, cur) => `<div class="assist"><span class="lbl">${lbl}</span>${o.map(([k, n, d]) => `<button class="chip ${k === cur ? 'on' : ''}" data-${attr}="${k}" title="${d}">${n}<small>${d}</small></button>`).join('')}</div>`;
 /** @param {string} cur */
-export const gfxPicker = (cur) => chips('Graphics', 'gfx', [['pixel', 'Pixel', 'Pixel art'], ['cartoon', 'Cartoon', 'Flat colour']], cur);
-/** @param {string} cur */
 const assistPicker = (cur) => chips('Assists', 'assist', [['full', 'Full', 'Pace arrow, auto-pace'], ['hints', 'Hints', 'Warnings only'], ['none', 'None', 'Gauge only']], cur);
 
 /** @param {Race} race @param {Runner} P */
 export const doneHtml = (race, P) => `<div class="card done"><h3><span class="lcd">${ordinal(P.place)}</span> <span class="lcd">${fmtTime(P.time)}</span></h3><p>${P.place === 1 ? 'You won.' : `${fmtTime((P.time ?? 0) - (race.results()[0].r.time ?? 0))} behind the winner.`} ${race.runners.length - race.finishers.length} still running.</p>
         <div class="btn-row"><button class="btn go" data-o="res">See results</button><button class="btn" data-o="watch">Watch the rest</button></div></div>`;
 
-/** @param {Race} race @param {string} controls the controls section, for a player @param {string} style the graphics */
-export const pauseHtml = (race, controls, style) => `<div class="card sheetc"><div class="st-head"><h3>Paused</h3>${factsRow([['Clock', fmtTime(race.t, 0)], ['Race', `${race.div.short} ${distLabel(race)}`], ['Where', race.course.name]])}</div>
-        <div class="st-body">${controls}<div class="st-sec"><h4>Settings</h4>${gfxPicker(style)}${sound.panel()}</div></div>
+/** @param {Race} race @param {string} controls the controls section, for a player */
+export const pauseHtml = (race, controls) => `<div class="card sheetc"><div class="st-head"><h3>Paused</h3>${factsRow([['Clock', fmtTime(race.t, 0)], ['Race', `${race.div.short} ${distLabel(race)}`], ['Where', race.course.name]])}</div>
+        <div class="st-body">${controls}<div class="st-sec"><h4>Settings</h4>${sound.panel()}</div></div>
         <div class="st-foot"><button class="btn go" data-o="resume">Resume</button><button class="btn" data-o="sim">Sim to finish</button><button class="btn ghost" data-o="quit">Leave race</button><button class="report-link" data-o="report">Report a problem</button></div></div>`;
 
 /**
  * The start sheet: the race in a header strip, what to know on the left, how to run it on the right.
- * @param {Race} race @param {{ brief: string, how: string, assist: string | null, style: string, sim: boolean }} o
+ * @param {Race} race @param {{ brief: string, how: string, assist: string | null, sim: boolean }} o
  * assist: the assist picker's choice, for a player
  */
-export function startHtml(race, { brief, how, assist, style, sim }) {
+export function startHtml(race, { brief, how, assist, sim }) {
   const note = courseNote(race);
   return `<div class="card sheetc">
       <div class="st-head" style="${courseLook(race.course)}"><h3>${esc(race.course.name)}</h3>
         ${factsRow([['Where', race.course.place], ['Race', `${race.div.label}, ${distLabel(race)}`], ['Starters', race.runners.length], ['Weather', race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`]])}</div>
       <div class="st-body">
         <div>${brief}${race.forecast || note ? `<div class="st-sec"><h4>Course</h4>${race.forecast ? forecastBlock(race.forecast) : ''}${note}</div>` : ''}</div>
-        <div>${how}<div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${gfxPicker(style)}${sound.panel()}</div></div>
+        <div>${how}<div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${sound.panel()}</div></div>
       </div>
       <div class="st-foot"><button class="btn go" data-o="go">To the line</button>${sim ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`;
 }

@@ -12,38 +12,31 @@ const { hexToRgb } = await import('../js/util.js');
 
 const lum = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
 
-test('pixel style: the default for new players, saved choices kept', () => {
+test('pixel style: pixel is the sole graphics style', () => {
   assert.equal(P.styleFrom(null), 'pixel');
   assert.equal(P.styleFrom(undefined), 'pixel');
   assert.equal(P.styleFrom('pixel'), 'pixel');
-  assert.equal(P.styleFrom('cartoon'), 'cartoon');
+  assert.equal(P.styleFrom('cartoon'), 'pixel');
   assert.equal(P.styleFrom('real'), 'pixel');
   assert.equal(P.styleFrom('something old'), 'pixel');
-  // G cycles through both styles and comes back
-  let s = 'pixel'; const seen = new Set();
-  for (let i = 0; i < 2; i++) { seen.add(s); s = P.nextStyle(s); }
-  assert.equal(s, 'pixel'); assert.equal(seen.size, 2);
+  assert.equal(P.nextStyle('pixel'), 'pixel');
 });
 
-test('pixel style: the scene picks up the saved choice', async () => {
+test('pixel style: the scene always uses pixel art', async () => {
   const store = {};
   globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
   const { Scene } = await import('../js/render/scene.js');
   const cv = () => ({ style: {}, getContext: () => ({}) });
   assert.equal(new Scene(cv()).style, 'pixel', 'nothing saved: pixel');
-  for (const g of ['cartoon', 'pixel']) {
+  for (const g of ['cartoon', 'real', 'pixel', 'sepia']) {
     store['harrier.gfx'] = JSON.stringify(g);
     const sc = new Scene(cv());
-    assert.equal(sc.style, g);
-    assert.equal(sc.pixel, g === 'pixel');
-    assert.equal(sc.gfx, g === 'cartoon' ? 'cartoon' : 'real', 'the pixel style draws the detailed pass');
+    assert.equal(sc.style, 'pixel');
+    assert.equal(sc.pixel, true);
+    assert.equal(sc.gfx, 'real', 'the pixel style draws the detailed pass');
   }
-  store['harrier.gfx'] = JSON.stringify('real');
-  assert.equal(new Scene(cv()).style, 'pixel', 'removed realistic style falls back to pixel');
-  store['harrier.gfx'] = JSON.stringify('sepia');
-  assert.equal(new Scene(cv()).style, 'pixel');
   const sc = new Scene(cv()); sc.setGfx('cartoon');
-  assert.equal(JSON.parse(store['harrier.gfx']), 'cartoon', 'a change is saved');
+  assert.equal(JSON.parse(store['harrier.gfx']), 'pixel', 'always saves pixel');
 });
 
 test('pixel style: art pixels are whole device pixels, about 300-480 across', () => {

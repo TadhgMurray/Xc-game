@@ -7,16 +7,16 @@
 
 import { hexToRgb, mix } from '../util.js';
 
-/** @typedef {'pixel' | 'cartoon'} Style */
+/** @typedef {'pixel'} Style */
 /** @typedef {import('../util.js').RGB} RGB [r, g, b] */
 /** @typedef {{ width: number, height: number, data: Uint8ClampedArray }} Pixels ImageData, or one like it */
 
 /** @type {Style[]} */
-const STYLES = ['pixel', 'cartoon'];
-/** a saved choice stays; no choice (or anything unknown) is the pixel style @param {unknown} v @returns {Style} */
-export const styleFrom = (v) => STYLES.find((s) => s === v) ?? 'pixel';
-/** @param {unknown} s */
-export const nextStyle = (s) => STYLES[(STYLES.indexOf(styleFrom(s)) + 1) % STYLES.length];
+const STYLES = ['pixel'];
+/** pixel art is the sole graphics style @param {unknown} _v @returns {Style} */
+export const styleFrom = (_v) => 'pixel';
+/** @param {unknown} _s @returns {Style} */
+export const nextStyle = (_s) => STYLES[0];
 
 /**
  * Device pixels per art pixel: a whole number, so every art pixel is the same size on screen.

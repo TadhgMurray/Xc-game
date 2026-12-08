@@ -3,7 +3,6 @@
 
 import { esc, clamp, fmtTime, fmtPace, ordinal, store } from '../util.js';
 import { Scene } from '../render/scene.js';
-import { nextStyle } from '../render/pixel.js';
 import { drawProfile, drawMap } from '../render/overview.js';
 import { shortName } from '../sim/athlete.js';
 import { takeDial, DIP_M } from '../sim/race.js';
@@ -62,7 +61,6 @@ const KEYS = {
   KeyP: (v, down) => { if (down) v.togglePause(); },
   KeyC: (v, down) => { if (down) { v.cycleCam(1); if (v.state.spectating) v.setCam('manual', true); } },
   KeyV: (v, down) => { if (down) v.flipView(); },
-  KeyG: (v, down) => { if (down) v.setGfx(nextStyle(v.scene.style)); },
   KeyM: (_v, down) => { if (down) sound.toggle(); },
 };
 Object.assign(KEYS, { KeyW: KEYS.ArrowUp, KeyS: KEYS.ArrowDown, Escape: KEYS.KeyP });
@@ -177,7 +175,7 @@ class RaceView {
     this.state.speed = s;
     if (user) this.state.userSpeedAt = this.race.t;
     for (const b of $$('#speed [data-sp]', this.root)) b.classList.toggle('on', Number(b.dataset.sp) === s);
-    this.scene.zoomTarget = clamp(1.5 / Math.sqrt(s), 0.32, 1);
+    this.scene.zoomTarget = clamp(1 - Math.log2(Math.max(1, s)) * 0.03, 0.85, 1);
   };
 
   // --- input -------------------------------------------------------------
@@ -193,11 +191,6 @@ class RaceView {
     const { ctrl } = this;
     if (!ctrl || (k === 'auto' && this.assist !== 'full')) return;
     this.touch(); ctrl[k] = !ctrl[k]; ctrl[k === 'auto' ? 'follow' : 'auto'] = false;
-  }
-  /** @param {string} g */
-  setGfx(g) {
-    this.scene.setGfx(g); this.mp?.setGfx?.();
-    for (const x of $$('[data-gfx]', this.root)) x.classList.toggle('on', x.dataset.gfx === this.scene.style);
   }
   /** @param {number} dir */
   steer(dir) { if (!this.ctrl) return; this.ctrl.steer = dir; if (dir && this.ctrl.auto) { this.touch(); this.ctrl.auto = false; } if (!dir && this.P) this.P.lt = this.P.l; }
@@ -242,7 +235,6 @@ class RaceView {
     const d = b.dataset;
     if (d.sp) this.setSpeed(Number(d.sp));
     if (d.act === 'follow' || d.act === 'auto') this.toggle(d.act);
-    if (d.gfx) this.setGfx(d.gfx);
     if (d.assist) this.pickAssist(b, d.assist);
     if (d.cam) this.setCam(/** @type {Cam} */ (d.cam));
     if (b.id === 'h-pause') this.togglePause();
@@ -415,7 +407,7 @@ class RaceView {
     $('#h-pause', root).textContent = state.paused ? 'Play' : 'Pause';
     if (!state.paused) { this.closeOverlay(); return; }
     const { race, mode, scene } = this;
-    const ov = this.overlay(pauseHtml(race, mode === 'player' ? this.controlsSec() : '', scene.style));
+    const ov = this.overlay(pauseHtml(race, mode === 'player' ? this.controlsSec() : ''));
     ov.onclick = (e) => {
       const o = hit(e, '[data-o]')?.dataset.o;
       if (o === 'resume') this.togglePause();
@@ -433,7 +425,7 @@ class RaceView {
   startSequence() {
     const player = this.mode === 'player';
     const intro = this.overlay(startHtml(this.race, { brief: this.brief(), how: MODE_HOW[this.mode](this), assist: player ? this.assist : null,
-      style: this.scene.style, sim: !player }));
+      sim: !player }));
     intro.onclick = (e) => {
       const o = hit(e, '[data-o]')?.dataset.o; if (!o) return;
       if (o === 'sim') { this.closeOverlay(); this.finishNow(); return; }

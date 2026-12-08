@@ -141,13 +141,13 @@ export class Scene {
     this.useStyle(store.get('harrier.gfx'));
   }
 
-  // graphics style (this.style): 'pixel' (pixel art, the default: pixel.js) or 'cartoon'
-  // (flat colour). The pixel style draws the detailed scene pass, so this.gfx is 'real' for it.
+  // graphics style (this.style): always 'pixel' (pixel art: pixel.js). The pixel style draws the
+  // detailed scene pass, so this.gfx is 'real'.
   /** @param {unknown} g */
   useStyle(g) {
     this.style = styleFrom(g);
-    this.gfx = this.style === 'cartoon' ? 'cartoon' : 'real';
-    this.pixel = this.style === 'pixel';
+    this.gfx = 'real';
+    this.pixel = true;
     this.cv.style.filter = '';
   }
   /** @param {unknown} g */
