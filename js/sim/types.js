@@ -195,6 +195,7 @@
  * @property {number} [finL]
  * @property {number} [accK] how quickly they pick up speed
  * @property {number} [lane] 800 m lane draw
+ * @property {boolean} [alley] in the outer group of a split track start, held to the outer half to the break
  * @property {number} [nj] steeple: the next jump
  * @property {{ J: Jump, to: number, f: number, loss: number, fall?: boolean }|null} [jmp]
  * @property {number} [wet] steeple: where they came out of the water

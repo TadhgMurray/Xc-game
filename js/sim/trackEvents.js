@@ -375,6 +375,7 @@ export function introLine(race) {
   const two = lap === 400 ? 'Two' : Math.round(800 / lap);
   if (race.evt?.lanes) return `${head}, 800 m. ${two} laps, lanes to the break. ${starters}`;
   if (race.ev === 1000) return `${head}, 1000 m, ${Math.round(1000 / lap)} laps from a waterfall start. ${starters}`;
+  if (race.start?.groups === 2) return `${head}, ${EVENTS[race.ev ?? 0]?.name ?? ''}. A big field: two groups on the start, the outer one holding the outside lanes to the break. ${starters}`;
   return null;
 }
 
@@ -401,6 +402,67 @@ function setupLanes(race) {
   for (let j = 1; j < nl; j++) st[j] = march(off(j), ground(off(j)) - ref);
   race.lanes = { B, st, n: nl, laneC: (j) => LANE * (j + 0.5) };
 }
+// --- the waterfall start ------------------------------------------------------------------
+/**
+ * Every track race not run in lanes starts on a waterfall: one curved line across the track,
+ * each spot far enough ahead of the one inside it to make up the ground it gives away cutting
+ * in to the kerb (the engine's own bend geometry, run to the end of the first bend). A big
+ * field (more than 12) is split as the rules allow for distance races: about two thirds on the
+ * main line, the rest on a second waterfall across the outer half of the track, set forward by
+ * the stagger for the outer half over that first bend; that group keeps to the outer half
+ * until the break line at the end of the bend. More runners than fit across a line stand in a
+ * second row behind it.
+ * @param {Race} race @returns {boolean} whether the field was placed
+ */
+export function waterfallGrid(race) {
+  const tr = race.track, w = tr.widthAt(0), n = race.runners.length;
+  if (!race.course.track || n < 2 || w < 2) return false;
+  // the first bend run properly (a 1500 starts with the last few metres of one)
+  const bend = tr.sections.find((x) => /turn|bend/i.test(x.name) && x.end - Math.max(0, x.start) > 40);
+  const B = Math.min(bend ? bend.end : 115.6, tr.D * 0.5), C = Math.max(30, B);
+  const lo = 0.45, half = w * 0.5;
+  /** ground covered from offset l0 (from the inside edge), running straight in to `to` by C metres, then on round the bend there
+   * @param {number} l0 @param {number} to */
+  const ground = (l0, to) => {
+    let m = 0;
+    for (let s = 0; s < C; s += 0.5) m += 0.5 * tr.lineFactor(s, to + (l0 - to) * (1 - s / C) - half);
+    return m + Math.hypot(C, l0 - to) - C;
+  };
+  /** how far ahead a spot at l0 starts, against the kerb's spot on the same line @param {number} l0 @param {number} to */
+  const ahead = (l0, to) => Math.max(0, ground(l0, to) - ground(to, to));
+  // the outer group's line: set forward by the ground the outer half gives away over the bend
+  /** @param {number} o */
+  const bendGround = (o) => { let m = 0; for (let s = 0; s < B; s += 0.25) m += 0.25 * tr.lineFactor(s, o - half); return m; };
+  // (the rules allow it from 1000 m up, not for the 1500; US meets use it for the 1600 and 3200)
+  const nOut = n > 12 && w >= 5 && race.ev !== 1500 ? Math.round(n * 0.35) : 0;
+  const order = race.rng.shuffle([...race.runners]);
+  const outer = order.slice(0, nOut), main = order.slice(nOut);
+  /** @param {import('./types.js').Runner[]} grp @param {number} a @param {number} b @param {number} s0 @param {number} to */
+  const place = (grp, a, b, s0, to) => {
+    const per = Math.max(1, Math.floor((b - a) / 0.62) + 1), rows = Math.ceil(grp.length / per);
+    grp.forEach((r, k) => {
+      const row = Math.floor(k / per), inRow = Math.min(per, grp.length - row * per), col = k % per;
+      const l = inRow > 1 ? a + ((b - a) * col) / (inRow - 1) : a + (b - a) * 0.5;
+      r.l = r.lt = l + (row % 2) * 0.3;
+      r.s = s0 + ahead(l, to) - row * 1.1;
+      r.laneBias = clamp((l - lo) / Math.max(1, w - 0.9), 0, 1);
+      r.alley = nOut ? grp === outer : undefined;
+    });
+    return rows;
+  };
+  place(main, lo, nOut ? w * 0.62 : w - 0.45, 0, lo);
+  if (nOut) place(outer, half + 0.35, w - 0.45, bendGround(half + 0.35) - bendGround(lo), half + 0.35);
+  race.start = { B, half: nOut ? half + 0.35 : 0, groups: nOut ? 2 : 1 };
+  return true;
+}
+/** The outer group of a split start keeps to the outer half until the break. @param {Race} race @param {Runner} r */
+export function alleyStep(race, r) {
+  const G = race.start;
+  if (!G?.half || !r.alley || r.s >= G.B) return;
+  if (r.lt < G.half) r.lt = G.half;
+  if (r.l < G.half - 0.2) r.l = G.half - 0.2;
+}
+
 /**
  * The draw: seeded runners in the middle lanes (4, 5, 3, 6, then outward); two to a lane in
  * the outer lanes once there are more runners than lanes.

@@ -10,7 +10,7 @@ import { buildPlan } from './plan.js';
 import { altitudeCS, altitudeReserve } from '../data/oval.js';
 import { LiveWeather, makeForecast } from './weather.js';
 import { mudAtO, chooseMudLine } from './mudLines.js';
-import { eventPlan, setupEvent, steepleStep, laneGrid, laneStep, pace800, isShortEv,
+import { eventPlan, setupEvent, steepleStep, laneGrid, laneStep, waterfallGrid, alleyStep, pace800, isShortEv,
     eventPhysiology, realAt } from './trackEvents.js';
 import { Track, gradeFactor } from './track.js';
 import { talkState, commentary, introText } from './commentary.js';
@@ -153,6 +153,7 @@ export class Race {
     /** @type {number|null} */ this.ev = null;
     this.extraD = 0; // the mile's last 0.344 m
     /** @type {import('./trackEvents.js').Lanes|null} */ this.lanes = null;
+    /** @type {{ B: number, half: number, groups: number }|null} */ this.start = null; // a waterfall start
     /** @type {import('./trackEvents.js').Steeple|null} */ this.steeple = null;
     /** @type {number|undefined} */ this.lapReal = undefined;
     if (evPlan) setupEvent(this, evPlan);
@@ -250,9 +251,11 @@ export class Race {
     };
   }
 
-  // team boxes across the start line, rows staggered behind (the 800: a one-bend stagger)
+  // team boxes across the start line, rows staggered behind (the 800: a one-bend stagger; other
+  // track races: a waterfall, split in two for a big field)
   gridStart() {
     if (this.lanes && laneGrid(this)) return;
+    if (this.course.track && waterfallGrid(this)) return; // the waterfall (and the split start)
     /** @type {Record<string, Runner[]>} */
     const groups = {};
     for (const r of this.runners) (groups[r.teamId] ??= []).push(r);
@@ -560,6 +563,7 @@ export class Race {
     const leanPrev = r.lean;
     if (this.D - r.s < 9) v = this.dip(r, v);
     if (this.lanes) laneStep(this, r);
+    if (this.start) alleyStep(this, r);
     if (this.steeple) v = steepleStep(this, r, v, dt); // barriers and the water jump
     // advance: the inside of a bend is shorter
     const prev = r.s, off = r.l - w * 0.5;
