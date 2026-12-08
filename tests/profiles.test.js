@@ -1,6 +1,7 @@
 // Profiles and their stats: backfill from old saves, counting each race once, merging copies.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+globalThis.localStorage ??= { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } };
 
 const P = await import('../js/game/profiles.js');
 const K = await import('../js/game/career.js');
