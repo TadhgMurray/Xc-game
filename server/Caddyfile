@@ -1,4 +1,4 @@
-# Caddy in front of Harrier: https for the domain (Caddy gets the certificate itself), the
+# Caddy in front of Harrier (server/setup.sh writes one like this for you): https for the domain (Caddy gets the certificate itself), the
 # game's files from dist/, accounts from server/relay.mjs and races from server/fast.mjs.
 #
 #   DATA=/var/lib/harrier PORT=8787 node server/relay.mjs     accounts and stats

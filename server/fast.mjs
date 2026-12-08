@@ -89,7 +89,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const origins = process.env.ORIGINS ? process.env.ORIGINS.split(',').map((s) => s.trim()).filter(Boolean) : null;
   const log = (...a) => console.log(new Date().toISOString(), ...a);
   if (process.env.HARRIER_WORKER) {
-    startFastRelay({ port, origins, tag: process.env.HARRIER_WORKER, log }).catch((e) => { console.error(e.message); process.exit(1); });
+    startFastRelay({ port, host: process.env.HOST || '0.0.0.0', origins, tag: process.env.HARRIER_WORKER, log }).catch((e) => { console.error(e.message); process.exit(1); });
   } else {
     const n = Math.max(1, +(process.env.WORKERS || os.cpus().length - 1));
     const self = fileURLToPath(import.meta.url);

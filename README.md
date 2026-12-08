@@ -365,6 +365,8 @@ Online play needs a way to connect. On claude.ai the game uses the page's shared
 3. Optionally set `ORIGINS` to the address of your game, e.g. `ORIGINS=https://you.github.io`, so other pages can't use it.
 4. Put the relay's address in `js/net/config.js`: `export const RELAY_URL = 'wss://relay.example.org/';` and publish the game.
 
+**On your own server.** On a fresh Ubuntu machine with the domain pointed at it, `curl -fsSL https://raw.githubusercontent.com/TadhgMurray/Xc-game/main/server/setup.sh -o setup.sh && sudo bash setup.sh` (set `DOMAIN` for another domain) installs Node and Caddy, builds the game, and runs everything below as services that start with the machine. Run it again to update.
+
 **A bigger server.** `server/relay.mjs` runs on one core, and holds about 15,000 people racing at once. For more, `server/fast.mjs` carries the races on uWebSockets.js (installed with `npm install`; it needs no build) in one process per core, and `server/relay.mjs` keeps the accounts:
 
 1. `DATA=/var/lib/harrier PORT=8787 node server/relay.mjs` for accounts and stats.

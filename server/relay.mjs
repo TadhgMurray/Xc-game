@@ -170,5 +170,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const port = +(process.env.PORT || process.argv[2] || 8787);
   const origins = process.env.ORIGINS ? process.env.ORIGINS.split(',').map((s) => s.trim()).filter(Boolean) : null;
   const data = process.env.DATA || null, staticDir = process.env.STATIC || null, trustProxy = !!process.env.TRUST_PROXY;
-  startRelay({ port, origins, data, staticDir, trustProxy, log: (...a) => console.log(new Date().toISOString(), ...a) }).then(({ port: p }) => console.log(`Harrier relay listening on port ${p}${data ? `, accounts in ${data}` : ''}${staticDir ? `, static ${staticDir}` : ''}`));
+  startRelay({ port, host: process.env.HOST || '0.0.0.0', origins, data, staticDir, trustProxy, log: (...a) => console.log(new Date().toISOString(), ...a) }).then(({ port: p }) => console.log(`Harrier relay listening on port ${p}${data ? `, accounts in ${data}` : ''}${staticDir ? `, static ${staticDir}` : ''}`));
 }
