@@ -66,9 +66,9 @@ const PITCH_FOLLOW = 0.35; // how much the camera tilts with the slope ahead (1 
 const BACK = 7.5, UP = 2.35, NEAR = 0.35;
 const ROLL_FOLLOW = 0.35; // the share of a banked bend's bank (as drawn) the camera rolls with
 const BEHIND_EASE = 30; // metres behind the start line over which the bend the start is on eases out
-const ROPE_NEAR = 158; // nearer than this the rope is drawn with the runners
+const ROPE_NEAR = 220; // nearer than this the rope is drawn with the runners
 /** @type {Record<string, string>} */
-const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a' };
+const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 const F0 = new Float32Array(0);
 
 /** @param {Track} tr @param {string} type */
@@ -555,7 +555,7 @@ export class ChaseView {
     if (this.scn) this.scn.wxs = wxs;
     // the ground goes on until the haze has it all, so it never ends in plain view (a small view of
     // a split screen: less far)
-    const sMax = Math.min(cs + (sc.opts.reach ?? clamp(fogD, 340, 620)), tr.D + 70);
+    const sMax = Math.min(cs + (sc.opts.reach ?? clamp(fogD, 480, 780)), tr.D + 70);
     const S = this.samples(cs, sMax), { clip, low, by } = this.crests(S, H);
     /** @type {Frame} */
     const F = { ctx, W, H, Hv, horizon, fog, wxs, S, clip, cs, sMax, edge: (q, off, h = 0) => this.edge(q, off, h),
@@ -729,7 +729,7 @@ export class ChaseView {
    */
   courseItems(items, cs, sMax) {
     const tr = this.sc.track, D = tr.D, bridges = featuresOf(tr, 'bridge'), ropeTo = this.scn?.barrierFrom() ?? D;
-    for (let mm = Math.ceil(cs + 2); mm < Math.min(sMax, cs + 160) && mm <= D + 40; mm++) {
+    for (let mm = Math.ceil(cs + 2); mm < Math.min(sMax, cs + 260) && mm <= D + 40; mm++) {
       this.fanAt(items, mm, bridges);
       // the rope in 2 m lengths, sorted with the runners so it passes behind and in front of them properly
       const rope = mm % 2 === 0 && mm < Math.min(D, ropeTo) - 2 && mm < cs + ROPE_NEAR && !inF(bridges, mm, 1) &&
@@ -822,7 +822,7 @@ export class ChaseView {
     if (!p || !spr) return;
     const sc = this.sc, h = t.h * p.k, w = (h * spr.width) / spr.height;
     if (p.x + w < 0 || p.x - w > sc.W || h < 2) return;
-    ctx.globalAlpha = 1 - clamp(p.d / 600, 0, 1) * 0.6;
+    ctx.globalAlpha = 1 - clamp(p.d / 780, 0, 1) * 0.6;
     if (sc.pixel) sc.drawPxTree(ctx, spr, p.x, p.y, h); else ctx.drawImage(spr, p.x - w / 2, p.y - h, w, h);
     ctx.globalAlpha = 1;
   }
@@ -836,6 +836,6 @@ function sIndex(S, s) {
 }
 /** how far off the haze is complete @param {Weather | undefined} wxs @param {string} weather */
 function fogDistance(wxs, weather) {
-  if (wxs) return Math.max(140, 560 - 420 * wxs.fog - 240 * clamp(wxs.rain / 0.6, 0, 1));
-  return ({ fog: 140, rain: 320 })[weather] ?? 560;
+  if (wxs) return Math.max(160, 740 - 540 * wxs.fog - 280 * clamp(wxs.rain / 0.6, 0, 1));
+  return ({ fog: 160, rain: 400 })[weather] ?? 740;
 }
