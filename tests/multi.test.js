@@ -13,6 +13,9 @@ const { HostSession, GuestSession } = await import('../js/net/session.js');
 const { wsTransport } = await import('../js/net/transport.js');
 const { KIT_KEYS } = await import('../js/game/multi.js');
 const { startRelay } = await import('../server/relay.mjs');
+// the fast relay too, where uWebSockets.js is installed
+const RELAYS = [['relay', startRelay]];
+try { await import('uWebSockets.js'); RELAYS.push(['fast relay', (await import('../server/fast.mjs')).startFastRelay]); } catch { /* not installed */ }
 
 // One person, scripted controls, fixed seeds: the finishing times recorded before the race
 // learned to hold several people. If the race model is changed on purpose, update these.
@@ -205,8 +208,8 @@ test('the session: join, ready, start, controls, a guest dropping out, the host 
   assert.equal(why2, 'quiet');
 });
 
-test('the relay passes messages between players in a room, and only there', { skip: typeof WebSocket !== 'function' && 'no WebSocket in this Node' }, async () => {
-  const relay = await startRelay({ port: 0, host: '127.0.0.1' });
+for (const [kind, start] of RELAYS) test(`${kind}: the relay passes messages between players in a room, and only there`, { skip: typeof WebSocket !== 'function' && 'no WebSocket in this Node' }, async () => {
+  const relay = await start({ port: 0, host: '127.0.0.1' });
   const url = `ws://127.0.0.1:${relay.port}`;
   try {
     const open = (room) => new Promise((res, rej) => {

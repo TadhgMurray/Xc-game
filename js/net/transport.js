@@ -172,7 +172,11 @@ export function wsTransport(url) {
         }
       };
       const connect = () => {
-        try { ws = new WebSocket(url); ws.binaryType = 'arraybuffer'; } catch (e) { reject(e); return; }
+        try {
+          // the room in the address too, so a relay spread over several processes can send everyone in it to the same one
+          const u = new URL(url); u.searchParams.set('room', 'harrier-' + code);
+          ws = new WebSocket(u.href); ws.binaryType = 'arraybuffer';
+        } catch (e) { reject(e); return; }
         ws.onopen = () => { tries = 0; send({ t: 'join', room: 'harrier-' + code }); if (mine) send({ t: 'presence', data: mine }); };
         ws.onmessage = (e) => {
           if (e.data instanceof ArrayBuffer) {

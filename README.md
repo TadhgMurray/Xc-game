@@ -365,6 +365,13 @@ Online play needs a way to connect. On claude.ai the game uses the page's shared
 3. Optionally set `ORIGINS` to the address of your game, e.g. `ORIGINS=https://you.github.io`, so other pages can't use it.
 4. Put the relay's address in `js/net/config.js`: `export const RELAY_URL = 'wss://relay.example.org/';` and publish the game.
 
+**A bigger server.** `server/relay.mjs` runs on one core, and holds about 15,000 people racing at once. For more, `server/fast.mjs` carries the races on uWebSockets.js (installed with `npm install`; it needs no build) in one process per core, and `server/relay.mjs` keeps the accounts:
+
+1. `DATA=/var/lib/harrier PORT=8787 node server/relay.mjs` for accounts and stats.
+2. `WORKERS=8 PORT=8800 node server/fast.mjs` for races, on ports 8800 to 8807 (`WORKERS` defaults to the cores less one). A worker that stops is started again.
+3. Caddy in front with `server/Caddyfile`: https for the domain, the game's files from `dist/` (`npm run build`), `/api/` to the accounts and `/ws` to the race workers. Each client names its room in the address, and Caddy hashes the address, so a whole room reaches one worker. The worker ports in the Caddyfile must match `WORKERS`.
+4. `export const RELAY_URL = 'wss://your.domain/ws';` in `js/net/config.js`, then build and publish.
+
 To try it on one machine: run the relay, serve the game, and in the browser's console set `localStorage.setItem('harrier.relay', '"ws://localhost:8787"')`, then reload. For two tabs of one browser with no relay at all, add `?net=local` to the address.
 
 **Players and profiles.** Each person playing on a device has a profile: a name, a kit and their stats. The title screen shows who is playing; Switch changes player or adds one (up to eight on a device). Click the name for the profile page: races, wins, podiums, personal bests by course and distance (and by event on the track) with the best place on each, recent results, head-to-heads against other profiles, and the saves that profile owns.
@@ -492,6 +499,7 @@ js/net/                    online play: the wire format and its checks (protocol
                            claude.ai room, a WebSocket relay, tabs of one browser (transport.js), the list of
                            open races (directory.js), the relay's address (config.js)
 server/relay.mjs           the WebSocket relay for online races (Node, no dependencies)
+server/fast.mjs            the same relay on uWebSockets.js, one process per core, for a big server (server/Caddyfile)
 ```
 
 Saves are kept in the browser's localStorage. Saves from versions with the old fictional colleges still load: each fictional school becomes a similar real programme (`LEGACY_IDS` in `js/game/programs.js`).

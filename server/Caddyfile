@@ -1,0 +1,31 @@
+# Caddy in front of Harrier: https for the domain (Caddy gets the certificate itself), the
+# game's files from dist/, accounts from server/relay.mjs and races from server/fast.mjs.
+#
+#   DATA=/var/lib/harrier PORT=8787 node server/relay.mjs     accounts and stats
+#   WORKERS=8 PORT=8800 node server/fast.mjs                  races, ports 8800 to 8807
+#   caddy run --config server/Caddyfile
+#
+# and in js/net/config.js: export const RELAY_URL = 'wss://harrierxc.com/ws';
+# The race upstreams below must match WORKERS: one line per port.
+
+harrierxc.com, www.harrierxc.com {
+	# races: everyone in a room has the same address (/ws?room=...), so uri_hash sends them all
+	# to the same process
+	@race path /ws
+	reverse_proxy @race {
+		to 127.0.0.1:8800 127.0.0.1:8801 127.0.0.1:8802 127.0.0.1:8803
+		to 127.0.0.1:8804 127.0.0.1:8805 127.0.0.1:8806 127.0.0.1:8807
+		lb_policy uri_hash
+	}
+
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8787
+	}
+
+	handle {
+		root * /srv/harrier/dist
+		file_server {
+			precompressed br gzip
+		}
+	}
+}

@@ -14,6 +14,9 @@ const D = await import('../js/net/directory.js');
 const { openRoom, wsTransport } = await import('../js/net/transport.js');
 const { KIT_KEYS } = await import('../js/game/multi.js');
 const { startRelay } = await import('../server/relay.mjs');
+// the fast relay too, where uWebSockets.js is installed
+const RELAYS = [['relay', startRelay]];
+try { await import('uWebSockets.js'); RELAYS.push(['fast relay', (await import('../server/fast.mjs')).startFastRelay]); } catch { /* not installed */ }
 const { raceReport } = await import('../js/ui/results.js');
 
 const SETUP = { kind: 'xc', place: 'vcp', div: 'hsB', ev: 0, field: 'inv', weather: 'live', seed: 4242 };
@@ -419,8 +422,8 @@ test('races with only the people in them: no computer runners, team scores by ki
   assert.notEqual(raceCheck(old), raceCheck(two));
 });
 
-test('the relay: a directory room takes more people than a race room, and lists only those with a listing', { skip: typeof WebSocket !== 'function' && 'no WebSocket in this Node' }, async () => {
-  const relay = await startRelay({ port: 0, host: '127.0.0.1', maxRoom: 3, dirEveryMs: 50 });
+for (const [kind, start] of RELAYS) test(`${kind}: the relay: a directory room takes more people than a race room, and lists only those with a listing`, { skip: typeof WebSocket !== 'function' && 'no WebSocket in this Node' }, async () => {
+  const relay = await start({ port: 0, host: '127.0.0.1', maxRoom: 3, dirEveryMs: 50 });
   const url = `ws://127.0.0.1:${relay.port}`;
   const until = async (fn, ms = 3000) => { const t0 = Date.now(); while (!fn()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 15)); } };
   const tr = wsTransport(url), open = [], hosts = [];
