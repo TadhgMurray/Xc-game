@@ -27,7 +27,8 @@ import {
 /** @typedef {import('./stadium.js').StandKind} StandKind */
 /**
  * The camera behind, with what a track adds: the oval, the venue's look, an indoor hall's walls.
- * @typedef {ChaseCam0 & { sc: ChaseCam0['sc'] & { theme: Theme, gfx: string, W: number },
+ * @typedef {ChaseCam0 & { sc: ChaseCam0['sc'] & { theme: Theme, gfx: string, W: number, pixel?: boolean },
+ *   path?: (ctx: CanvasRenderingContext2D, pts: P3[]) => boolean,
  *   geom: Oval | null, indoor: boolean, hall?: { h: number, long: boolean, x0: number, x1: number, y0: number,
  *   y1: number } }} ChaseCam
  */
@@ -118,7 +119,8 @@ function texPlane(view, ctx, edge, pick, { a, b, lines: [o1, h1, o2, h2], v: [v1
   const u0 = (((view.lapPos(a.s) * PXM) % TEXW) + TEXW) % TEXW, uA = (flip ? TEXW - u0 : u0) * ts;
   const uB = uA + (flip ? -1 : 1) * (b.s - a.s) * PXM * ts;
   const V = (/** @type {number} */ t) => (v1 + (v2 - v1) * t) * ts;
-  ctx.imageSmoothingEnabled = r * ts > 3;
+  const prevSmooth = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = view.sc.pixel ? false : r * ts > 3;
   for (let i = 0; i < bands; i++) {
     const [P0, Q0, ta] = pts[i], [P1, Q1, tb] = pts[i + 1], vb = V(tb), vm = (V(ta) + vb) / 2;
     // the map that is exact at the band's middle, filling the whole quad grown by half a pixel
@@ -126,7 +128,7 @@ function texPlane(view, ctx, edge, pick, { a, b, lines: [o1, h1, o2, h2], v: [v1
     const mC = { x: mA.x + (P1.x - P0.x) / 2, y: mA.y + (P1.y - P0.y) / 2 };
     quadTex(ctx, pat, [P0, Q0, Q1, P1], [mA, mB, mC], [[uA, vm], [uB, vm], [uA, vb]]);
   }
-  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingEnabled = prevSmooth;
   return true;
 }
 
@@ -446,6 +448,9 @@ export function chaseInfield(view, ctx, fog, _horizon) {
   /** @type {P3[]} */
   const kerb = I.kerb.map(([x, y]) => [x, y, z]);
   if (!view.poly(ctx, kerb, view.indoor ? th.grass : shade(th.grass, -0.04))) return;
+  ctx.save();
+  ctx.beginPath();
+  if (view.path?.(ctx, kerb)) ctx.clip();
   /** @type {Ground} */
   const G = {
     view, ctx, I, fog, z, surf: sc.course.surface ?? SURFACE,
@@ -461,6 +466,7 @@ export function chaseInfield(view, ctx, fog, _horizon) {
   // the steeplechase water jump inside the second bend, when this race doesn't use it
   const S = !view.indoor && !sc.race.steeple ? waterJump(sc.course) : null;
   if (S && !S.out) infieldWater(G, S);
+  ctx.restore();
 }
 /**
  * Outdoors: mown stripes, long and triple jump along both straights, the high jump fan, the
@@ -471,8 +477,8 @@ function fieldOutdoors(G, Lmax) {
   const { view, ctx, I, fog, surf, fogP, line } = G, sh = I.sh, Rk = I.Rk, th = view.sc.theme;
   const light = mix(th.grass, '#f6f1c4', 0.1); // the lighter stripes over the darker grass
   for (const q of stripesOf(I, Lmax)) fogP(q, light);
-  for (const dir of [-1, 1]) { // long and triple jump along both straights, the pits at the ends
-    const c = dir * (Rk - 3.2), a0 = -dir * 36, a1 = dir * 14, ap = dir * 23;
+  for (const dir of [-1, 1]) { // long and triple jump along both straights, well clear of the kerb
+    const c = dir * (Rk - 4.4), a0 = -dir * 34, a1 = dir * 12, ap = dir * 21;
     fogP(rectW(I, [Math.min(a0, a1), Math.max(a0, a1), c - 0.61, c + 0.61], 0.01), surf);
     line([a0, c - 0.61, a1, c - 0.61], fog('#ffffff', 60), 0.05);
     line([a0, c + 0.61, a1, c + 0.61], fog('#ffffff', 60), 0.05);

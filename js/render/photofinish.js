@@ -36,8 +36,11 @@ export function drawPhotoFinish(canvas, race, group) {
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, 'rgba(255,255,255,0.08)'); g.addColorStop(1, 'rgba(0,0,0,0.25)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  const tMin = Math.min(...group.map((r) => r.time)) - 0.06, tMax = Math.max(...group.map((r) => r.time)) + 0.06;
-  const pad = 70, xOf = (/** @type {number} */ t) => W - pad - ((t - tMin) / (tMax - tMin)) * (W - 2 * pad);
+  const tLo = Math.min(...group.map((r) => r.time)), tHi = Math.max(...group.map((r) => r.time));
+  // keep a realistic minimum time window (0.45 s) so a 0.05 s finish looks genuinely close instead of stretched wide
+  const span = Math.max(tHi - tLo + 0.14, 0.45), tMid = (tLo + tHi) / 2;
+  const tMin = tMid - span / 2, tMax = tMid + span / 2;
+  const pad = 56, xOf = (/** @type {number} */ t) => W - pad - ((t - tMin) / (tMax - tMin)) * (W - 2 * pad);
   // time scale: a tick every hundredth, labelled every five
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, 22);
   ctx.font = '600 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -48,9 +51,9 @@ export function drawPhotoFinish(canvas, race, group) {
   }
   // lanes: the far runner is higher in the picture
   const order = [...group].sort((a, b) => (a.finL ?? a.l) - (b.finL ?? b.l));
-  const lanes = order.length, top = 44, bot = H - 26;
+  const lanes = order.length, top = 42, bot = H - 26;
   order.forEach((r, i) => {
-    const y = lanes === 1 ? bot : top + ((bot - top) * (i + 1)) / lanes, kpx = clamp((bot - top) / lanes, 26, 70) * 0.9;
+    const y = lanes === 1 ? bot : top + ((bot - top) * (i + 1)) / lanes, kpx = clamp((bot - top) / lanes, 34, 76) * 0.98;
     const x = xOf(r.time);
     // their crossing time: a hairline through the torso
     ctx.fillStyle = r.isPlayer ? '#e2231a' : 'rgba(255,214,77,0.9)'; ctx.fillRect(x, 22, 1, H - 22);

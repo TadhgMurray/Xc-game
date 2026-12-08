@@ -366,7 +366,7 @@ export class Scene {
     const ga = ctx.globalAlpha, fade = 1 - clamp((hA - 1.7 * H) / (0.45 * H), 0, 1);
     if (fade <= 0) return;
     ctx.globalAlpha = ga * fade;
-    const s = hA > H ? 2 : 1, c = this.pxTree(spr, hA / s);
+    const s = hA > H * 1.4 ? 2 : 1, c = this.pxTree(spr, hA / s);
     const k = Math.abs(c.height * s - hA) / hA < 0.06 ? s : hA / c.height, dw = Math.round(c.width * k),
       dh = Math.round(c.height * k);
     const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
@@ -417,6 +417,7 @@ export class Scene {
     this.frameNo++;
     const { ctx, dpr } = this;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (this.pixel) ctx.imageSmoothingEnabled = false;
     this.pp?.tick();
     this.easeLanes(dt);
     if (this.view === 'chase') {

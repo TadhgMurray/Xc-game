@@ -157,7 +157,7 @@ export class PixelPeople {
       return o && Math.abs((o.k ?? 0) - k) < k * 0.25 ? o : null;
     };
     let must = r === this.sc.follow || !!r.isPlayer;
-    if (!must && k / this.f > 8 && this.big < 6 && !this.cache.has(key) && !stand()) {
+    if (!must && k / this.f > 4 && this.big < 12 && !this.cache.has(key) && !stand()) {
       must = true;
       this.big++;
     }
@@ -169,20 +169,22 @@ export class PixelPeople {
   /**
    * Put a sprite on the frame with its origin at CSS point (x, y), snapped to whole art pixels;
    * its fine pixels go down when the frame is finished (compose). When a stand-in sprite from a
-   * neighbouring size band is used, scales it smoothly to kWant so runners never pulse in size.
+   * distant size band is used, scales it smoothly to kWant so runners never pulse in size.
    * @param {CanvasRenderingContext2D} ctx @param {Sprite} spr @param {number} x @param {number} y @param {number} [kWant]
    */
   // eslint-disable-next-line max-params -- optional kWant for stand-in size matching
   put(ctx, spr, x, y, kWant = spr.k) {
-    const a = this.sc.dpr, sc = kWant && spr.k && Math.abs(kWant - spr.k) > 0.5 ? kWant / spr.k : 1;
+    const a = this.sc.dpr;
+    const ratio = kWant && spr.k ? kWant / spr.k : 1;
+    // within 12% of target size, keep 1:1 so the sprite stays on the crisp FineLayer instead of dropping to coarse proxy
+    const sc = Math.abs(ratio - 1) > 0.12 ? ratio : 1;
     const X = Math.round(x * a) - spr.ox * sc, Y = Math.round(y * a) - spr.oy * sc;
     const L = this.layer, ga = ctx.globalAlpha, m = ctx.getTransform();
     const draw = () => ctx.drawImage(spr.cv, X / a, Y / a, (spr.pw * sc) / a, (spr.ph * sc) / a);
-    // the fine grid needs the sprite square to the art grid at its own size; a faded runner is
-    // worth it only near the camera
+    // the fine grid needs the sprite square to the art grid at its own size
     const square = sc === 1 && !m.b && !m.c && Math.abs(m.a - a) < 1e-6 && Math.abs(m.d - a) < 1e-6
       && Number.isInteger(m.e) && Number.isInteger(m.f);
-    if (!L || !square || (ga < 0.94 && spr.ph < 16)) { draw(); return; }
+    if (!L || !square) { draw(); return; }
     const f = this.f;
     const rec = { spr, cx: X + m.e, cy: Y + m.f, fx: Math.round((x * a + m.e) * f) - spr.ox * f,
         fy: Math.round((y * a + m.f) * f) - spr.oy * f };

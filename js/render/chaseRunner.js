@@ -56,7 +56,7 @@ function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
   if (lean) { ctx.translate(p.x, p.y); ctx.rotate(lean); ctx.translate(-p.x, -p.y); } // square to a banked bend
   if (down) { ctx.translate(p.x, p.y); ctx.rotate((r.fall?.side ?? 0) * down * 0.35); ctx.scale(1 + down * 0.15, 1 -
       down * 0.7); ctx.translate(-p.x, -p.y); }
-  const haze = 1 - clamp((p.d - 20) / 600, 0, 1) * 0.5, covers = fade < 0.995; // no haze on the near pack
+  const haze = 1 - clamp((p.d - 140) / 700, 0, 1) * 0.35, covers = fade < 0.995; // keep pack runners solid and crisp
   if (sc.pp) {
     // the pixel style: a baked sprite, faded as one piece; from off to one side, or round a bend, three-quarter on
     ctx.globalAlpha = covers ? fade : haze;
