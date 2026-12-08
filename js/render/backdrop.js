@@ -476,7 +476,7 @@ export function cartoonTree(sunDir, kind, R, hPx) {
 /** @param {TreeKit} T @param {boolean} euc */
 function leafyTree({ x, cx, hPx, R, sun, trunk }, euc) {
   const [tcol, top, wb, cols, cy, rr, n, rs] = euc
-    ? ['#d6cdbb', 0.62, 0.03, ['#7d8b6a', '#86947a', '#6f7d5e'], 0.72, 0.24, 7, 0.8]
+    ? ['#c2b49a', 0.62, 0.03, ['#5e6c4e', '#66735a', '#55654a'], 0.72, 0.24, 7, 0.8]
     : ['#4a3a2c', 0.5, 0.04, AUTUMN, 0.62, 0.3, 10, 1];
   trunk(hPx * top, hPx * wb, tcol);
   x.strokeStyle = tcol; x.lineWidth = hPx * 0.012;

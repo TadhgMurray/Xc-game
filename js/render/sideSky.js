@@ -250,10 +250,10 @@ function bareTree({ x, h: base, air, R }, px, ht, pop) {
 function broadleaf(T, px, ht, k2) {
   const { x, h: base, air, R } = T, euc = k2 === 'eucalyptus';
   let col;
-  if (euc) col = R.pick(['#6f7d5e', '#7d8b6a', '#86947a']);
+  if (euc) col = R.pick(['#55654a', '#5e6c4e', '#66735a']);
   else if (k2 === 'autumn') col = R.chance(0.2) ? R.pick(['#6d7a3a', '#5f6e3a']) : R.pick(AUTUMN);
   else col = R.pick(['#4f6b38', '#5a7a40', '#466233']);
-  x.strokeStyle = air(euc ? '#cfc6b2' : '#3e3228'); x.lineWidth = Math.max(1, ht * 0.035);
+  x.strokeStyle = air(euc ? '#bdb096' : '#3e3228'); x.lineWidth = Math.max(1, ht * 0.035);
   x.beginPath(); x.moveTo(px, base); x.lineTo(px + R.range(-2, 2), base - ht * 0.55); x.stroke();
   const rx = ht * R.range(0.28, 0.4), ry = ht * R.range(0.28, 0.36), cy = base - ht + ry;
   crown(T, [px, cy, rx, ry], col);

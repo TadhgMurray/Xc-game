@@ -45,7 +45,7 @@ function visibility(weather, fog) {
  */
 export function drawSkyline(v, F, sky) {
   const { ctx, W, horizon, wxs } = F, sc = v.sc, th = sc.theme, haze = th.sky[1];
-  const vis = visibility(sc.course.weather, wxs?.fog ?? 0), mk = v.mk ?? 1;
+  const vis = visibility(sc.course.weather, wxs?.fog ?? 0) * (th.dry ? 3 : 1), mk = v.mk ?? 1;
   const ox = 50 * mk, oy = -50 * mk, foot = horizon + 6;
   for (let band = 2; band >= 0; band--) {
     /** @type {[number, number][]} */

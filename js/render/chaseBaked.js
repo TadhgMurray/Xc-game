@@ -493,7 +493,7 @@ function makeTree(scn, kind, R, hPx) {
   const real = scn.real, euc = kind === 'eucalyptus', sunDir = scn.sc.sunDir || 1;
   const wPx = Math.round(hPx * (euc ? 0.8 : 0.95));
   const { c, x } = canvas(wPx, hPx), cx = wPx / 2 + R.range(-0.03, 0.03) * wPx, base = hPx;
-  const bark = euc ? '#d6cdbb' : '#4a3a2c', barkD = shade(bark, -0.35), fork = hPx * (euc ? 0.42 : R.range(0.24, 0.32));
+  const bark = euc ? '#c2b49a' : '#4a3a2c', barkD = shade(bark, -0.35), fork = hPx * (euc ? 0.42 : R.range(0.24, 0.32));
   const tw = hPx * (euc ? 0.03 : 0.042), tg = x.createLinearGradient(cx - tw, 0, cx + tw, 0);
   tg.addColorStop(0, sunDir < 0 ? shade(bark, 0.15) : barkD);
   tg.addColorStop(1, sunDir < 0 ? barkD : shade(bark, 0.15));
@@ -536,7 +536,7 @@ function makeTree(scn, kind, R, hPx) {
  *   fork: number }} o
  */
 function crown(x, R, { euc, real, sunDir, limbs, cx, wPx, hPx, fork }) {
-  const col0 = euc ? R.pick(['#7d8b6a', '#86947a', '#6f7d5e']) : R.pick(AUTUMN);
+  const col0 = euc ? R.pick(['#5e6c4e', '#66735a', '#55654a']) : R.pick(AUTUMN);
   let col1 = col0;
   if (!euc) col1 = R.chance(0.35) ? R.pick(['#6d8a3a', '#7c8f3e', '#8a8f3a']) : R.pick(AUTUMN);
   const { keep, r0, ccy, crx, cry } = clumpsOf(R, euc, { limbs, cx, wPx, hPx, fork }), lx = sunDir * 0.6, ly = -0.8;

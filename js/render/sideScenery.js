@@ -305,7 +305,7 @@ function fieldPatches(sc, ctx, s0, s1) {
       if (hash(key, 301) > 0.45) continue;
       const s = cs * CS + hash(key, 302) * CS, l = cl * CL + hash(key, 303) * CL, w = tr.widthAt(clamp(s, 0, D));
       if ((l > -0.6 && l < w + 0.6) || sc.vd(s, l) > top + 1.5) continue;
-      const kind = patchKind(hash(key, 304), sc.inWoods(clamp(s, 0, D)), sc.cold);
+      const kind = patchKind(hash(key, 304), sc.inWoods(clamp(s, 0, D)), sc.cold, !!sc.theme.dry);
       const spr = sc.side.blobs[kind][hash(key, 305) < 0.5 ? 0 : 1];
       const sw = (3 + hash(key, 306) * 6) * sc.ppm, sh = (1.1 + hash(key, 307) * 1.8) * sc.dpm;
       ctx.drawImage(spr, sc.sx(s) - sw / 2, sc.ly(s, l) - sh / 2, sw, sh);
@@ -318,8 +318,9 @@ function fieldPatches(sc, ctx, s0, s1) {
 const OPEN_PATCHES = [[0.3, 'dry'], [0.55, 'lush'], [0.7, 'clover'], [0.84, 'bare'], [0.94, 'damp'], [1, 'bare']];
 /** @type {[number, import('./sideSky.js').BlobKind][]} */
 const WOOD_PATCHES = [[0.5, 'damp'], [0.8, 'bare'], [1, 'lush']];
-/** @param {number} u @param {boolean} woods @param {boolean} cold @returns {import('./sideSky.js').BlobKind} */
-function patchKind(u, woods, cold) {
+/** @param {number} u @param {boolean} woods @param {boolean} cold @param {boolean} [dry] @returns {import('./sideSky.js').BlobKind} */
+function patchKind(u, woods, cold, dry = false) {
+  if (dry) return u < 0.6 ? 'dry' : 'bare'; // no green or damp ground in a dry country's autumn
   const kind = ((woods ? WOOD_PATCHES : OPEN_PATCHES).find(([b]) => u < b) ?? [1, 'bare'])[1];
   return !woods && cold && u >= 0.7 && u < 0.84 ? 'damp' : kind; // cold ground lies damp rather than bare
 }

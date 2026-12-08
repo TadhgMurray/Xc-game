@@ -31,7 +31,7 @@ const pk = (rgb) => (0xff000000 | (rgb[2] << 16) | (rgb[1] << 8) | rgb[0]) >>> 0
 /** @param {string} hex @param {number} n @param {number} dark @param {number} light @returns {number[]} */
 const tones = (hex, n, dark, light) => ramp(hex, n, dark, light).map(pk);
 /** @type {Record<string, string | undefined>} */
-const BARK = { eucalyptus: '#d4cab6', palm: '#8a7558', conifer: '#4a3a2e' };
+const BARK = { eucalyptus: '#c2b49a', palm: '#8a7558', conifer: '#4a3a2e' };
 /** @param {TreePlan} P */
 const barkHex = (P) => BARK[P.kind] ?? '#54443a';
 // by species: width over height, limbs from the fork and their length; trunk width by form
@@ -151,7 +151,7 @@ function crownPlan(R, { kind, wk, cx, fork, limbs }, autumn) {
   const euc = kind === 'eucalyptus', poplar = kind === 'poplar';
   const crx = wk * (poplar ? 0.4 : 0.46), ccy = poplar ? 0.56 : 0.62;
   let cry = 0.34, rk = 0.36, nC = 14, nH = 4;
-  if (poplar) { cry = 0.42; rk = 0.45; nC = 18; nH = 2; } else if (euc) { cry = 0.34; rk = 0.36; nC = 14; nH = 3; }
+  if (poplar) { cry = 0.42; rk = 0.45; nC = 18; nH = 2; } else if (euc) { cry = 0.36; rk = 0.3; nC = 18; nH = 7; } // wispy, hanging, gappy
   const r0 = Math.min(crx, cry) * rk;
   const clumps = limbs.map(([, , ex, ey]) => [ex + R.range(-1, 1) * crx * 0.12, ey + R.range(-0.4, 1) * cry * 0.12,
       r0 * R.range(0.75, 1.1)]);
@@ -170,7 +170,7 @@ function crownPlan(R, { kind, wk, cx, fork, limbs }, autumn) {
 }
 /** @param {RNG} R @param {boolean} euc @param {boolean} autumn @returns {string[]} */
 function leafCols(R, euc, autumn) {
-  if (euc) { const c = R.pick(['#4f6e3f', '#5c7c48', '#446337']); return [c, c]; }
+  if (euc) return [R.pick(['#55654a', '#5e6c4e', '#4c5c44']), R.pick(['#6a7458', '#4a5a40'])]; // dusty blue-olive
   if (!autumn) return [R.pick(SUMMER), R.pick(SUMMER)];
   return [R.pick(AUTUMN), R.chance(0.4) ? R.pick(['#6d8a3a', '#7c8f3e', '#8a8f3a']) : R.pick(AUTUMN)];
 }
@@ -186,7 +186,7 @@ export function pixelTree(P, h, sunDir = 1) {
   /** @type {Shader} */
   const barkAt = (x, y, u) => {
     let t = 1.6 + u * sunDir * 1.3 + (hash(x >> 0, y >> 1, 7) - 0.5) * 0.9;
-    if (P.kind === 'eucalyptus' && hash(x >> 1, y >> 2, 9) < 0.25) t -= 1; // peeling bark patches
+    if (P.kind === 'eucalyptus' && hash(x >> 1, y >> 2, 9) < 0.4) t -= 1.2; // peeling bark, grey and tan strips
     return bark[clamp(Math.round(t), 0, 3)];
   };
   switch (P.form) {

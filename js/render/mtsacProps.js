@@ -5,6 +5,7 @@
 // and video-accurate tree groves.
 
 import { shade, rgba } from '../util.js';
+import { rnd as H1 } from './pixelGround.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Frame} Frame */
@@ -110,6 +111,43 @@ export function mtsacItems(v, items, cs, sMax) {
   if (4300 > cs + 1 && 4300 < sMax) items.push({ s: 4300, k: 'scn', draw: (ctx, fog) => drawScoreboard(v, ctx, 4300, fog) });
   for (let s = 4500; s <= 4810; s += 75) {
     if (s > cs + 2 && s < sMax) items.push({ s, k: 'scn', draw: (ctx, fog) => drawLightTower(v, ctx, s, fog) });
+  }
+  // chaparral: coyote brush, sage and buckwheat dotted over the dry hillsides off the trail
+  const s1 = Math.min(sMax, cs + 160, 4470);
+  for (let m = Math.ceil((cs + 3) / 5) * 5; m < s1; m += 5) {
+    if (inSpans(m, ROAD_LINES) || inSpans(m, GAUNTLET_WALL)) continue;
+    for (const side of [-1, 1]) {
+      const salt = side > 0 ? 610 : 640;
+      if (H1(m, salt) > (inSpans(m, TREE_GROVES) ? 0.25 : 0.6)) continue;
+      const sm = m + H1(m, salt + 1) * 5, off = 1.6 + H1(m, salt + 2) ** 1.6 * 14, sz = 0.6 + H1(m, salt + 3) * 1.1;
+      items.push({ s: sm, k: 'scn', draw: (ctx, fog) => drawShrub(v, ctx, [sm, side, off, sz, H1(m, salt + 4)], fog) });
+    }
+  }
+}
+
+const SHRUB = [['#3c4630', '#55603f', '#6f7a52', '#8c9268'], ['#454a34', '#5f6441', '#7c7f57', '#9c9a72'],
+  ['#2f3d2c', '#465a3c', '#5f7450', '#7a8a62']];
+/** A chaparral shrub: a low ragged mound of grey-green, its own shadow at its foot.
+ * @param {View} v @param {Ctx} ctx @param {[number, number, number, number, number]} o along, side, metres off the
+ *   edge, size, a random @param {Fog} fog */
+function drawShrub(v, ctx, [s, side, off, sz, r], fog) {
+  const q = v.spot(s), p = v.pt(q, side * (v.hw(s) + off), 0);
+  if (!p || p.d < 5) return; // never a wall of leaf right at the lens
+  const k = p.k, w = Math.max(1, sz * 1.5 * k), h = Math.max(1, sz * 0.95 * k), pal = SHRUB[Math.floor(r * 3)];
+  const x0 = Math.round(p.x - w / 2), y0 = Math.round(p.y);
+  if (w < 2) { ctx.fillStyle = fog(pal[1], p.d); ctx.fillRect(x0, y0 - 1, Math.max(1, Math.round(w)), 1); return; }
+  ctx.fillStyle = fog(shade(pal[0], -0.2), p.d); ctx.fillRect(x0 - 1, y0 - 1, Math.round(w) + 2, 1);
+  // in cells, so a shrub near the lens costs the same as one far off and reads as chunky pixels
+  const cell = Math.max(1, Math.round(w / 26)), cols = Math.max(2, Math.round(w / cell)), sun = v.sc.sunDir || 1;
+  const fc = pal.map((c) => fog(c, p.d));
+  for (let i = 0; i < cols; i++) {
+    const u = (i + 0.5) / cols * 2 - 1, ht = h * Math.sqrt(Math.max(0, 1 - u * u)) * (0.8 + 0.4 * H1(i + r * 97, 77));
+    const rows = Math.round(ht / cell);
+    for (let j = 0; j < rows; j++) {
+      const t = (j + 0.5) / Math.max(1, rows), lit = u * sun * 0.9 + t * 1.3 + (H1((i >> 1) * 31 + (j >> 1), 78 + r) - 0.5) * 0.7;
+      ctx.fillStyle = fc[Math.max(0, Math.min(3, Math.round(0.6 + lit)))];
+      ctx.fillRect(x0 + i * cell, y0 - (j + 1) * cell, cell + 0.6, cell + 0.6); // overlapped: no seams
+    }
   }
 }
 
