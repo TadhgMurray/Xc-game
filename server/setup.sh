@@ -51,6 +51,8 @@ caddy version
 say "The game"
 id harrier >/dev/null 2>&1 || useradd --system --home "$APP" --shell /usr/sbin/nologin harrier
 mkdir -p "$DATA"
+# the checkout belongs to the harrier user; root may still update it
+git config --global --get-all safe.directory | grep -qx "$APP" || git config --global --add safe.directory "$APP"
 if [ -d "$APP/.git" ]; then
   git -C "$APP" fetch -q origin "$BRANCH"
   git -C "$APP" reset -q --hard "origin/$BRANCH"
