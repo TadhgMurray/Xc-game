@@ -101,3 +101,19 @@ test('simming the rest of a race paces you to the line, whatever the dial said',
   assert.ok(b.me.time < a.me.time, `${b.me.time} vs ${a.me.time}`);
   assert.ok(b.me.place <= a.me.place);
 });
+
+test('an online guest in step with the host: a press of the dial goes to the host', () => {
+  const guest = buildMpRace(SETUP, HUM);
+  const fns = {}, sent = [];
+  const session = { pid: 'pb', lobby: { rid: 1 }, on: (ev, fn) => { fns[ev] = fn; return () => {}; }, sendInput: (inp) => sent.push(inp) };
+  const H = netHooks(guest, session, { host: false });
+  const api = { root: { classList: { add() {}, remove() {} } }, setSpeed() {}, state: {}, overlay: () => ({ style: {} }), closeOverlay() {}, app: { toast() {} } };
+  H.attach(api);
+  fns.snap(P.encodeLockstepFrame({ rid: 1, tick: 5, cd: 0, sp: 2, ck: 0, changes: [] })); // lockstep, no snapshots
+  const me = guest.humans.find((r) => r.pid === 'pb');
+  takeDial(guest, me); me.ctrl.effort += 0.02;
+  H.advance(0.2);
+  const inp = P.decodeInput(sent.at(-1));
+  assert.ok(inp.effort != null && Math.abs(inp.effort - me.ctrl.effort) < 0.002, `the host is told the dial: ${inp.effort}`);
+  H.cleanup();
+});

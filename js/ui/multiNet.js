@@ -153,7 +153,7 @@ data-o="leave">Leave the race</button></div></div>`);
  * @typedef {{ acc: number, simAcc: number, tick: number, q: number, fast: boolean,
  *   lastCtrl: Map<number, string>, changes: LockChange[], snapUntil: number, keyNext: boolean,
  *   askedAt: Map<string, number>, snap: import('../net/protocol.js').SnapState,
- *   seq: WeakMap<object, number>, nextSeq: number }} Out */
+ *   seq: WeakMap<object, number>, nextSeq: number, cdSent: number, spSent: number, lastFrameTick: number }} Out */
 /** @param {Net} N @param {Out} out @param {number} wallDt */
 function hostStepLockstep(N, out, wallDt) {
   const { race } = N, st = A(N).state;
@@ -166,9 +166,6 @@ function hostStepLockstep(N, out, wallDt) {
     steps++;
     hostLockStep(race, N.held, N.rid, out);
   }
-  // Keep a rolling 25-tick window of human control changes for packet-loss resilience
-  const minTick = out.tick - 25;
-  while (out.changes.length && out.changes[0].tick < minTick) out.changes.shift();
 }
 /** @param {Net} N */
 function attachHost(N) {
@@ -176,7 +173,8 @@ function attachHost(N) {
   const byPid = new Map(race.humans.map((r) => [r.pid, r]));
   /** @type {Out} */
   const out = { acc: 0, simAcc: 0, tick: 0, q: 0, fast: false, lastCtrl: new Map(), changes: [], snapUntil: 0,
-    keyNext: false, askedAt: new Map(), snap: createSnapState(race.runners.length), seq: new WeakMap(), nextSeq: 1 };
+    keyNext: false, askedAt: new Map(), snap: createSnapState(race.runners.length), seq: new WeakMap(), nextSeq: 1,
+    cdSent: -1, spSent: -1, lastFrameTick: -1 };
   N.offs.push(S.on('input', /** @param {string} pid @param {import('../net/protocol.js').Input} inp */ (pid, inp) => {
     if (inp.rid === rid && inp.resync) askSnaps(out, pid);
     const r = byPid.get(pid); if (r && r !== me && inp.rid === rid) applyInput(race, r, inp);
@@ -260,7 +258,14 @@ function hostSend(N, out, dt) {
   if (out.acc < SNAP_MS) return;
   out.acc = 0; out.q++;
   const cd = st.countdown ?? 0, sp = st.paused || st.countdown ? 0 : st.speed;
-  S.sendSnap(encodeLockstepFrame({ rid, tick: out.tick, cd, sp, ck: raceChecksum(race), changes: out.changes }));
+  // the countdown and the speed only when they change (and every two seconds, for a guest who
+  // missed one); each control change goes in this frame and the next
+  const sayCs = out.q % 10 === 1, cdOut = sayCs || cd !== out.cdSent ? cd : null, spOut = sayCs || sp !== out.spSent ? sp : null;
+  out.cdSent = cd; out.spSent = sp;
+  S.sendSnap(encodeLockstepFrame({ rid, tick: out.tick, cd: cdOut, sp: spOut, ck: raceChecksum(race), changes: out.changes }));
+  const cut = out.lastFrameTick;
+  if (out.changes.length) out.changes = out.changes.filter((c) => c.tick > cut);
+  out.lastFrameTick = out.tick;
   if (performance.now() < out.snapUntil) sendSnapshot(N, out, cd, sp);
   if (out.q % 10 === 0) { // the countdown sets it back
     const pb = find(api, '#h-pause'); if (pb && pb.textContent !== 'Leave') pb.textContent = 'Leave';
@@ -349,7 +354,8 @@ function onSnap(N, G, m) {
       G.hostCk.set(lf.tick, lf.ck);
       if (G.hostCk.size > 200) G.hostCk.delete(/** @type {number} */ (G.hostCk.keys().next().value));
     }
-    G.hostCd = lf.cd; G.hostSp = lf.sp;
+    if (lf.cd != null) G.hostCd = lf.cd;
+    if (lf.sp != null) G.hostSp = lf.sp;
     for (let i = 0; i < lf.changes.length; i++) {
       const ch = lf.changes[i];
       if (ch.tick <= G.lockTick) continue;
@@ -574,12 +580,13 @@ function sendInput(N, G, dt) {
   if (G.inAcc < INPUT_MS) return;
   G.inAcc = 0;
   const c = me.ctrl;
-  if (G.applied != null && c.effort !== G.applied) G.effortSet = true; // they've moved the dial themselves
+  // they've moved the dial themselves (in step with the host no snapshot sets it, so the dial's own flag says so)
+  if (c.dialSet || (G.applied != null && c.effort !== G.applied)) G.effortSet = true;
   if (c.dip && ++G.dipSends > 5) { c.dip = false; G.dipSends = 0; }
   const m = encodeInput(N.rid, { ...c, effortSet: G.effortSet, resync: G.follow }), key = JSON.stringify(m);
   if (key !== G.lastInput) { G.lastInput = key; G.inRepeat = 1; }
   else if (G.inRepeat > 0) G.inRepeat--;
-  else if (G.inQuiet < 500) return;
+  else if (G.inQuiet < 5000) return; // nothing new: say it again only now and then (the host keeps the last)
   G.inQuiet = 0;
   N.S.sendInput(m);
 }

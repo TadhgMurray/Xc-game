@@ -21,7 +21,7 @@ import { clamp } from '../util.js';
 /** @typedef {{ ph: Phase, pl: Player[], setup: Setup, rid: number, res: { rid: number, fin: number[] } | null, ck: number,
  *   code: string, name: string, pub: boolean, out: string[], chat: ChatLine[], prev?: string }} Lobby */
 
-export const PROTO = 1;
+export const PROTO = 2;
 // The message topics. In the claude.ai room these may need declaring as event topics.
 export const TOPICS = { lobby: 'lobby', hello: 'hello', input: 'input', snap: 'snap', bye: 'bye' };
 
@@ -584,41 +584,58 @@ export function decodeSnapDelta(m, n, st) {
   return { rid, q, t: tMs / 1000, cd, sp, r, ...x };
 }
 
-// --- deterministic lockstep frames (~400x less bandwidth than JSON snapshots) ------------
-// Host and guests run the exact same deterministic Race.step(LOCKSTEP_DT) locally; the host
-// broadcasts only the current tick number, a 16-bit position checksum, and any changed human
-// controls (~10-14 bytes per frame @ 5 Hz = ~55-70 B/s).
+// --- deterministic lockstep frames -------------------------------------------------------
+// Host and guests run the exact same deterministic Race.step(LOCKSTEP_DT); the host sends
+// five times a second only the tick it has reached, a 16-bit checksum of every runner's
+// place on the course, and the players' control changes. A frame:
+//   magic, flags (1 countdown, 2 speed, 4 changes), rid, tick, checksum (2 bytes),
+//   [countdown], [speed x100], [count, then per change: ticks before this frame, runner,
+//   effort x1000 (-1: left to the race), switches and steering in one byte]
+// The countdown and the speed go only when they change (and every few seconds); each
+// change goes in two frames. An idle frame is 7 bytes.
 export const LOCKSTEP_DT = 0.1;
-export const LOCKSTEP_MAGIC = 0x4c; // 'L'
+export const LOCKSTEP_MAGIC = 0x4d;
 
-/** Lightweight 16-bit deterministic checksum of runner positions. @param {{ runners: { s: number }[] }} race */
+/**
+ * A 16-bit checksum of every runner's distance and line, to the centimetre: two machines
+ * whose races have parted disagree within a frame or two.
+ * @param {{ runners: { s: number, l: number }[] }} race
+ */
 export function raceChecksum(race) {
-  const rs = race.runners, n = rs.length;
-  if (!n) return 0;
-  const a = Math.round(rs[0].s * 10), b = Math.round(rs[n >> 1].s * 10), c = Math.round(rs[n - 1].s * 10);
-  return ((a * 31) ^ (b * 17) ^ c) & 0xffff;
+  let h = 0x811c9dc5;
+  for (const r of race.runners) {
+    h = Math.imul(h ^ Math.round(r.s * 100), 0x01000193);
+    h = Math.imul(h ^ Math.round(r.l * 100), 0x01000193);
+  }
+  return (h ^ (h >>> 16)) & 0xffff;
 }
 
 /** @typedef {{ tick: number, idx: number, effort: number, sw: number, steer: number }} LockChange */
 /**
- * Encode a compact binary lockstep frame.
- * @param {{ rid: number, tick: number, cd?: number, sp?: number, ck?: number, changes?: LockChange[] }} o
+ * @param {{ rid: number, tick: number, cd?: number | null, sp?: number | null, ck?: number, changes?: LockChange[] }} o
+ *   cd and sp left out (null) when they haven't changed
  * @returns {Uint8Array}
  */
-export function encodeLockstepFrame({ rid, tick, cd = 0, sp = 0, ck = 0, changes = [] }) {
-  const W = new BinWriter(32 + changes.length * 8);
-  W.u8(LOCKSTEP_MAGIC); W.u8(cd & 0xff);
-  W.uv(rid); W.uv(tick); W.uv(Math.round(sp * 100)); W.uv(ck & 0xffff);
-  W.uv(changes.length);
-  for (let i = 0; i < changes.length; i++) {
-    const ch = changes[i];
-    W.uv(ch.tick); W.uv(ch.idx); W.sv(ch.effort); W.u8(ch.sw & 0x1f); W.u8((Math.sign(ch.steer) + 1) & 3);
+export function encodeLockstepFrame({ rid, tick, cd = null, sp = null, ck = 0, changes = [] }) {
+  const W = new BinWriter(16 + changes.length * 6);
+  W.u8(LOCKSTEP_MAGIC);
+  W.u8((cd != null ? 1 : 0) | (sp != null ? 2 : 0) | (changes.length ? 4 : 0));
+  W.uv(rid); W.uv(tick); W.u8((ck >> 8) & 0xff); W.u8(ck & 0xff);
+  if (cd != null) W.u8(cd & 0xff);
+  if (sp != null) W.uv(Math.round(sp * 100));
+  if (changes.length) {
+    W.uv(changes.length);
+    for (const ch of changes) {
+      W.uv(Math.max(0, tick - ch.tick)); W.uv(ch.idx); W.sv(ch.effort);
+      W.u8((ch.sw & 0x1f) | (((Math.sign(ch.steer) + 1) & 3) << 5));
+    }
   }
   return W.finish();
 }
 
 /**
- * Decode a binary lockstep frame, or null if not a lockstep frame / malformed.
+ * Decode a lockstep frame, or null if it isn't one (or is malformed). cd and sp are null
+ * when the frame leaves them out.
  * @param {unknown} m @param {number} n
  */
 export function decodeLockstepFrame(m, n) {
@@ -629,19 +646,24 @@ export function decodeLockstepFrame(m, n) {
   else if (isMsg(m) && m.v === PROTO && typeof m.b === 'string') {
     try { bytes = b64ToBytes(m.b); } catch { return null; }
   }
-  if (!bytes || bytes.length < 7 || bytes[0] !== LOCKSTEP_MAGIC) return null;
+  if (!bytes || bytes.length < 6 || bytes[0] !== LOCKSTEP_MAGIC) return null;
   const R = new BinReader(bytes);
   R.u8(); // magic
-  const cd = int(R.u8(), 0, 9);
-  const rid = int(R.uv(), 0, 1e9), tick = R.uv(), sp = num(R.uv() / 100, 0, 64), ck = R.uv() & 0xffff;
-  const count = R.uv();
+  const fl = R.u8();
+  const rid = int(R.uv(), 0, 1e9), tick = R.uv(), ck = (R.u8() << 8) | R.u8();
+  const cd = fl & 1 ? int(R.u8(), 0, 9) : null;
+  const sp = fl & 2 ? num(R.uv() / 100, 0, 64) : null;
+  const count = fl & 4 ? R.uv() : 0;
   if (R.bad || count > 256) return null;
   /** @type {LockChange[]} */
   const changes = [];
   for (let i = 0; i < count; i++) {
-    const ct = R.uv(), idx = R.uv(), eff = R.sv(), sw = R.u8() & 0x1f, st = (R.u8() & 3) - 1;
+    const back = R.uv(), idx = R.uv(), eff = R.sv(), b = R.u8();
     if (R.bad) return null;
-    if (idx < n) changes.push({ tick: ct, idx, effort: eff >= 0 ? int(eff, 700, 1400, 1000) : -1, sw, steer: st === 1 || st === -1 ? st : 0 });
+    const st = ((b >> 5) & 3) - 1;
+    if (idx < n && back <= tick) {
+      changes.push({ tick: tick - back, idx, effort: eff >= 0 ? int(eff, 700, 1400, 1000) : -1, sw: b & 0x1f, steer: st === 1 || st === -1 ? st : 0 });
+    }
   }
   return { rid, tick, cd, sp, ck, changes };
 }
@@ -655,6 +677,42 @@ export function encodeInput(rid, c) {
   const m = { v: PROTO, rid, e: c.effortSet ? Math.round((c.effort ?? 1) * 1000) : -1, b, st: Math.sign(c.steer ?? 0) };
   // rs: this guest needs the host's snapshots (their own race has drifted, or they came in late)
   return c.resync ? { ...m, rs: 1 } : m;
+}
+// over the relay, a racing guest's hello (who it's for, and the host's clock echoed for the
+// round trip) goes as bytes: magic, the host's id, then e (in two halves) and ed if there's an echo
+const HELLO_MAGIC = 0x48;
+/** @param {{ to: string, e?: number, ed?: number }} h @returns {Uint8Array} */
+export function packHello({ to, e, ed }) {
+  const W = new BinWriter(32);
+  W.u8(HELLO_MAGIC); W.str(to);
+  if (e != null && ed != null) { const ms = Math.max(0, Math.round(e)); W.uv(Math.floor(ms / 4294967296)); W.uv(ms % 4294967296); W.uv(Math.max(0, Math.round(ed))); }
+  return W.finish();
+}
+/** @param {Uint8Array} u @returns {{ to: string, e?: number, ed?: number } | null} */
+export function unpackHello(u) {
+  if (u.length < 2 || u[0] !== HELLO_MAGIC) return null;
+  const R = new BinReader(u); R.u8();
+  const to = R.str(64);
+  if (R.bad) return null;
+  if (R.o >= u.length) return { to };
+  const hi = R.uv(), lo = R.uv(), ed = R.uv();
+  return R.bad ? { to } : { to, e: hi * 4294967296 + lo, ed };
+}
+// over the relay, controls go as 4 to 6 bytes: magic, rid, effort, switches (with rs as 32), steering
+const INPUT_MAGIC = 0x49;
+/** @param {ReturnType<typeof encodeInput>} m @returns {Uint8Array} */
+export function packInput(m) {
+  const W = new BinWriter(12);
+  W.u8(INPUT_MAGIC); W.uv(m.rid); W.sv(m.e); W.u8((m.b & 31) | ('rs' in m && m.rs ? 32 : 0)); W.u8(m.st + 1);
+  return W.finish();
+}
+/** the message encodeInput made, from packInput's bytes (null if they aren't that) @param {Uint8Array} u */
+export function unpackInput(u) {
+  if (u.length < 5 || u[0] !== INPUT_MAGIC) return null;
+  const R = new BinReader(u); R.u8();
+  const rid = R.uv(), e = R.sv(), b = R.u8(), st = R.u8() - 1;
+  if (R.bad) return null;
+  return { v: PROTO, rid, e, b: b & 31, st, ...(b & 32 ? { rs: 1 } : {}) };
 }
 /** @typedef {NonNullable<ReturnType<typeof decodeInput>>} Input */
 /** @param {unknown} m */

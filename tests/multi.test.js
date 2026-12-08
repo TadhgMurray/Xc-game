@@ -113,8 +113,16 @@ test('snapshots and controls survive the trip and are checked on arrival', () =>
   assert.deepEqual(inp, { rid: 3, effort: 1.23, surge: true, follow: false, auto: false, touched: true, dip: false, steer: -1, resync: false });
   assert.equal(P.decodeInput(P.encodeInput(3, { resync: true })).resync, true, 'a guest that has drifted asks for snapshots');
   assert.equal('rs' in P.encodeInput(3, { surge: true }), false, 'and only then: no extra bytes otherwise');
-  assert.equal(P.decodeInput({ v: 1, rid: 3, e: 99999, b: 0, st: 7 }).effort, 1.4);
-  assert.equal(P.decodeInput({ v: 1, rid: 3, e: -1, b: 0 }).effort, null);
+  // over the relay: controls and a racing guest's hello as a few bytes, read back the same
+  for (const c of [{ effortSet: true, effort: 0.95, follow: true, steer: -1 }, { resync: true }, { dip: true, touched: true }]) {
+    const m = P.encodeInput(9, c);
+    assert.deepEqual(P.unpackInput(P.packInput(m)), m);
+    assert.ok(P.packInput(m).length <= 6);
+  }
+  assert.deepEqual(P.unpackHello(P.packHello({ to: 'p1x2y3', e: 1765000000123, ed: 40 })), { to: 'p1x2y3', e: 1765000000123, ed: 40 });
+  assert.deepEqual(P.unpackHello(P.packHello({ to: 'p1x2y3' })), { to: 'p1x2y3' });
+  assert.equal(P.decodeInput({ v: P.PROTO, rid: 3, e: 99999, b: 0, st: 7 }).effort, 1.4);
+  assert.equal(P.decodeInput({ v: P.PROTO, rid: 3, e: -1, b: 0 }).effort, null);
   const B = race.humans[1], before = { s: B.s, w: B.w, v: B.v };
   P.applyInput(race, B, { ...inp, effort: 1.1 });
   assert.equal(B.ctrl.effort, 1.1); assert.equal(B.ctrl.steer, -1);
@@ -230,6 +238,17 @@ test('the relay passes messages between players in a room, and only there', { sk
     let lobby = null; G.on('lobby', (L) => (lobby = L));
     H.broadcast();
     await until(() => lobby && lobby.pl.length === 2);
+    // a race: frames and controls go as bytes, and arrive whole
+    const info = H.start(5);
+    await until(() => lobby.ph === 'race');
+    const frames = [], inputs = [];
+    G.on('snap', (m) => frames.push(P.decodeLockstepFrame(m, 84)));
+    H.on('input', (pid, inp) => inputs.push(inp));
+    H.sendSnap(P.encodeLockstepFrame({ rid: info.rid ?? lobby.rid, tick: 42, cd: 0, sp: 2, ck: 0xbeef, changes: [{ tick: 41, idx: 3, effort: 1025, sw: 9, steer: -1 }] }));
+    G.sendInput(P.encodeInput(lobby.rid, { effortSet: true, effort: 1.02, surge: true, steer: 1, resync: true }));
+    await until(() => frames.length && inputs.length);
+    assert.deepEqual(frames[0], { rid: lobby.rid, tick: 42, cd: 0, sp: 2, ck: 0xbeef, changes: [{ tick: 41, idx: 3, effort: 1025, sw: 9, steer: -1 }] });
+    assert.deepEqual(inputs[0], { rid: lobby.rid, effort: 1.02, surge: true, follow: false, auto: false, touched: false, dip: false, steer: 1, resync: true });
     H.close(); G.close(); a.ws.close(); c.ws.close();
   } finally { await relay.close(); }
 });

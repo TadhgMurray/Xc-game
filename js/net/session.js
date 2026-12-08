@@ -19,7 +19,7 @@
 //          'host' (the HostSession this game is now) when it is this one's turn
 //   both:  'peers' (presence list)
 
-import { PROTO, TOPICS, cleanPlayer, cleanLobby, cleanSetup, cleanName, cleanChat, decodeInput, okPid, MAX_ONLINE, CHAT_KEEP, bytesToB64 }
+import { PROTO, TOPICS, cleanPlayer, cleanLobby, cleanSetup, cleanName, cleanChat, decodeInput, packInput, unpackInput, packHello, unpackHello, okPid, MAX_ONLINE, CHAT_KEEP, bytesToB64 }
   from './protocol.js';
 
 /** @typedef {import('./protocol.js').Msg} Msg */
@@ -82,6 +82,8 @@ class Session {
   constructor(chan, { pid, code, me, kits, ok, now = () => Date.now(), manual = false }) {
     this.manual = manual; // tests run the once-a-second work by calling tick()
     this.chan = chan; this.pid = pid; this.code = code; this.kits = kits; this.ok = ok; this.now = now;
+    /** beats while racing (see broadcast and hello) */ this.raceBeat = 0;
+    /** when this game last sent a race frame */ this.snapAt = -1e12;
     this.me = /** @type {Player} */ (cleanPlayer({ ...me, pid }, kits));
     this.fns = /** @type {Partial<Record<keyof Events, Listener[]>>} */ ({});
     this.timers = /** @type {ReturnType<typeof setInterval>[]} */ ([]);
@@ -181,9 +183,13 @@ export class HostSession extends Session {
     this.chatN = this.chat.reduce((m, c) => Math.max(m, c.i), 0);
     this.doneAt = /** @type {number | undefined} */ (undefined);
     this.movedTo = /** @type {string | undefined} */ (undefined);
-    this.hear(T.hello, (d) => this.onHello(d));
+    this.hear(T.hello, (d) => {
+      if (!(d._bin instanceof Uint8Array)) { this.onHello(d); return; }
+      const h = unpackHello(d._bin);
+      if (h) this.onHello({ ...h, v: d.v, from: d.from });
+    });
     this.hear(T.input, (d) => {
-      const p = this.players.get(d.from), inp = decodeInput(d);
+      const p = this.players.get(d.from), inp = decodeInput(d._bin instanceof Uint8Array ? unpackInput(d._bin) : d);
       if (!p || inp?.rid !== this.lobby.rid || this.lobby.ph !== 'race') return;
       p.seen = this.now(); this.back(d.from);
       this.emit('input', d.from, inp);
@@ -298,9 +304,13 @@ export class HostSession extends Session {
   }
   broadcast(full = true) {
     const L = this.lobby;
-    if (!full && !this._needFull && L.ph === 'race' && !this.movedTo && this.n % 5 !== 0) {
-      this.send(T.lobby, { n: ++this.n, t: this.now(), k: 1 });
-      return;
+    if (!full && !this._needFull && L.ph === 'race' && !this.movedTo) {
+      // racing: the race frames already say the host is here, so the short "still here" goes
+      // only when they've stopped; the whole lobby every fifteen seconds, for anyone who missed a change
+      if (++this.raceBeat % 15 !== 0) {
+        if (this.now() - this.snapAt > 1500) this.send(T.lobby, { n: ++this.n, t: this.now(), k: 1 });
+        return;
+      }
     }
     this._needFull = false;
     this.send(T.lobby, {
@@ -364,6 +374,7 @@ export class HostSession extends Session {
   }
   /** @param {object | Uint8Array} snap */
   sendSnap(snap) {
+    this.snapAt = this.now();
     if (snap instanceof Uint8Array) {
       this.send(T.snap, this.chan.kind === 'ws' ? { _bin: snap } : { b: bytesToB64(snap) });
     } else {
@@ -493,9 +504,10 @@ export class GuestSession extends Session {
     const now = this.now(), P = this.pending, say = P && P.k++ < 6 ? { i: P.i, t: P.t } : null;
     if (P && !say) this.pending = null;
     if (this.lobby?.ph === 'race' && this.hostPid && !say) {
-      this.send(T.hello, {
-        to: this.hostPid, ...(this.lastT != null ? { e: this.lastT, ed: now - this.lastAt } : {}),
-      });
+      // racing: every other second is enough (the host waits five before giving up on anyone)
+      if (++this.raceBeat % 2) return;
+      const h = { to: this.hostPid, ...(this.lastT != null ? { e: this.lastT, ed: now - this.lastAt } : {}) };
+      this.send(T.hello, this.chan.kind === 'ws' ? { _bin: packHello(h) } : h);
       return;
     }
     const me = this.me;
@@ -559,7 +571,11 @@ export class GuestSession extends Session {
     return H;
   }
   /** @param {object} inp */
-  sendInput(inp) { this.send(T.input, inp); }
+  sendInput(inp) {
+    // over the relay as bytes; the artifact's room carries the message as it is
+    const m = /** @type {ReturnType<typeof import('./protocol.js').encodeInput>} */ (inp);
+    this.send(T.input, this.chan.kind === 'ws' && Number.isInteger(m?.rid) ? { _bin: packInput(m) } : inp);
+  }
 }
 
 // what the protocol needs to know about the game's data, for checking settings that arrive

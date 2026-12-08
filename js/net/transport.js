@@ -10,6 +10,7 @@
 // between tabs of one browser.
 
 import { relayUrl, devLocal, wait, claudeUse } from './config.js';
+import { PROTO } from './protocol.js';
 
 /** @typedef {Record<string, unknown>} Msg */
 /**
@@ -128,7 +129,7 @@ function unpackBin(buf) {
   if (!topic || 2 + flen > u.length) return null;
   let from = '';
   for (let i = 0; i < flen; i++) from += String.fromCharCode(u[2 + i]);
-  return { topic, data: { v: 1, from, _bin: u.subarray(2 + flen) } };
+  return { topic, data: { v: PROTO, from, _bin: u.subarray(2 + flen) } };
 }
 /** @param {string} url @returns {Transport} */
 export function wsTransport(url) {

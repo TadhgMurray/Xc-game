@@ -314,7 +314,7 @@ test('lobby chat: one short clean line at a time, never during a race, and a los
   assert.equal(g.pending, null, 'the guest stops repeating once the host has it');
   assert.equal(g.lobby.chat.length, 2);
   // a forged line from someone with a markup name is cleaned on the way in
-  const bad = P.cleanLobby({ v: 1, ph: 'lobby', setup: SETUP, pl: [], chat: [{ i: 1, p: 'zz', nm: '<img src=x>', t: '<script>x</script>' }, { i: 'x' }] }, KIT_KEYS, CHECKS);
+  const bad = P.cleanLobby({ v: P.PROTO, ph: 'lobby', setup: SETUP, pl: [], chat: [{ i: 1, p: 'zz', nm: '<img src=x>', t: '<script>x</script>' }, { i: 'x' }] }, KIT_KEYS, CHECKS);
   assert.equal(bad.chat.length, 1); assert.ok(!/[<>]/.test(bad.chat[0].nm + bad.chat[0].t));
   g.setMe({ ready: true }); H.start(2);
   now += 5000;
