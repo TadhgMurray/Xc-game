@@ -40,7 +40,7 @@ function compressTree(dir) {
 
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
-for (const f of ['index.html', 'manifest.webmanifest', 'robots.txt', 'sitemap.xml']) {
+for (const f of ['index.html', 'manifest.webmanifest', 'robots.txt', 'sitemap.xml', 'google3e7b9f167371bc58.html']) {
   if (fs.existsSync(path.join(ROOT, f))) fs.copyFileSync(path.join(ROOT, f), path.join(DIST, f));
 }
 for (const d of ['img', 'fonts']) copyTree(path.join(ROOT, d), path.join(DIST, d));
