@@ -151,7 +151,11 @@ export class ChaseScenery {
   /** how far ahead of the camera a sample is @param {Sample} a */
   near(a) { return a.s - (this.cv.cs ?? 0); }
   /** how wet the ground is */
-  wet() { const w = this.wxs; return w ? Math.max(0, w.wet) + w.rain * 0.3 : 0; }
+  /** how wet the ground looks: the weather's, or what lies from earlier rain (ruts, darker mud) */
+  wet() {
+    const w = this.wxs, now = w ? Math.max(0, w.wet) + w.rain * 0.3 : 0;
+    return Math.max(now, (this.sc.lying ?? 0) * 0.6);
+  }
   /**
    * Screen point and screen vectors for one metre across (u) and one metre along (v) the course.
    * None for ground nearer the camera than `near` m (by default NEAR_BASIS: below the bottom of
@@ -487,7 +491,8 @@ export class ChaseScenery {
    */
   puddles(ctx, a, b, wet, fog) {
     const th = this.th, tr = this.sc.track, terr = a.terr;
-    if (!this.wxs || terr === 'paved' || terr === 'track' || wet <= 0.06) return;
+    wet = Math.max(wet, this.sc.lying ?? 0); // standing water from earlier rain, even on a dry day
+    if (terr === 'paved' || terr === 'track' || wet <= 0.06) return;
     const soak = tr.soak[tr.idx(clamp(a.s, 0, tr.D))];
     if (soak < 0.3) return;
     for (let m = Math.ceil(a.s / 2) * 2; m < b.s; m += 2) {
@@ -500,7 +505,7 @@ export class ChaseScenery {
           { ctx.beginPath(); this.blob(ctx, B, at, salt, n); ctx.fillStyle = col; ctx.fill(); };
       // a grey sky seen in muddy water, darker than the sky itself: paler, puddles read as slabs
       blob([0, 0, r * 1.12], k, 16, fog(mix(th.dirt, '#20160e', 0.55), B.d));
-      blob([0, 0.04, r], k, 16, fog(mix(mix(th.sky[1], '#4a535c', 0.55), th.dirt, 0.25), B.d));
+      blob([0, 0.04, r], k, 16, fog(mix(mix(th.sky[1], '#3e464e', 0.6), mix(th.dirt, '#20160e', 0.4), 0.45), B.d));
       if (B.k > 8) blob([-r * 0.2, -r * 0.25, r * 0.4], k + 5, 12, rgba(mix(th.sky[1], '#ffffff', 0.3), 0.3));
     }
   }

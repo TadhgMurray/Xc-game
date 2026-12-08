@@ -113,7 +113,8 @@ export function sideTrackGround(sc, ctx, s0, s1) {
     g.addColorStop(0.5, shade(base, -0.08));
     g.addColorStop(1, shade(base, -0.18));
   } else {
-    g.addColorStop(0, mix(base, theme.sky[1], 0.3)); g.addColorStop(0.45, base); g.addColorStop(1, shade(base, -0.12));
+    if (sc.pixel) { g.addColorStop(0, base); g.addColorStop(1, base); } // flat: a gradient dithered into a checked band
+    else { g.addColorStop(0, mix(base, theme.sky[1], 0.3)); g.addColorStop(0.45, base); g.addColorStop(1, shade(base, -0.12)); }
   }
   boxes(ctx, g, [0, yFar, W, H - yFar]);
   if (indoor) { // the arena floor: soft pools of light from the roof, seen flattened
@@ -123,6 +124,10 @@ export function sideTrackGround(sc, ctx, s0, s1) {
       ctx.drawImage(poolSprite(), x - r, yF, 2 * r, yK - yF);
     }
     ctx.globalAlpha = 1;
+  } else if (sc.pixel) {
+    // the pixel style: the infield in flat grass with tufts, no stripes or haze gradient, which
+    // the palette pass turned into hard light and dark slabs
+    pxInfield(sc, ctx, [s0, s1], [yF, yK]);
   } else {
     for (let s = Math.floor(s0 / 5) * 5; s < s1 + 5; s += 5) { // mown stripes, five metres wide, fixed to the ground
       const x0 = sc.sx(s), x1 = sc.sx(s + 5);
@@ -367,7 +372,8 @@ function runway(Fd, it, { P, F }) {
   for (let s = Fd.sOf(pA); s < Fd.b + 60; s += Fd.L) {
     const sB = s + dir * Math.abs(it.p1 - it.p0), d = Fd.dOf(F(it.fr)), half = it.w * 0.5 * kz;
     if (!Fd.vis(s, sB + dir * (it.pit ?? it.mat ?? (it.arc ? 1 : 0)))) continue;
-    rect(Fd, [Math.min(s, sB), Math.max(s, sB), d - half, d + half], it.arc ? mix(surf, '#c9c2b4', 0.15) : surf);
+    const rw = Fd.indoor ? surf : mix(surf, sc.theme.grass, 0.18); // outdoors weathered toward the grass beside it
+    rect(Fd, [Math.min(s, sB), Math.max(s, sB), d - half, d + half], it.arc ? mix(rw, '#c9c2b4', 0.15) : rw);
     laid(Fd, [s, sB, d - half, d + half]);
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
     for (const e of [-half, half]) ctx.fillRect(Math.min(sc.sx(s), sc.sx(sB)), sc.ly(s, d + e) - 0.5,
@@ -424,8 +430,8 @@ function spot(Fd, it, [s, fr]) {
       ctx.beginPath();
       ctx.ellipse(x, y, it.r * ppm, it.rf * inW * sc.dpm, 0, 0, TAU);
       ctx.fill();
-      if (Fd.indoor) { ctx.fillStyle = 'rgba(40,44,52,0.16)'; ctx.fill(); } // laid on the arena floor
-      ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1; ctx.stroke();
+      if (Fd.indoor) { ctx.fillStyle = 'rgba(40,44,52,0.34)'; ctx.fill(); } // laid on the arena floor
+      else { ctx.fillStyle = rgba(sc.theme.grass, 0.18); ctx.fill(); } // weathered into the grass round it
       return;
     case 'mat': return Fd.vis(s - 4, s + 4) ? jumpMat(Fd, it, [s, d]) : undefined;
     case 'sector': {
@@ -559,4 +565,26 @@ function sideFar(Fd, C, [f0, f1]) {
   if (sc.geom?.bank) return sideFarBoards(sc, ctx, a, b, bd, cv, tw, ax, hh);
   for (let x = x0s + ax - tw; x < x1s + tw; x += tw) ctx.drawImage(cv, 0, 0, cv.width, cv.height, x, yb - hh, tw, hh);
   boxes(ctx, 'rgba(0,0,0,0.25)', [x0s, yb, x1s - x0s, Math.max(1, hh * 0.12)]);
+}
+
+/**
+ * The pixel style's infield: flat grass with a scatter of darker and lighter tufts fixed to the
+ * ground, thinning into the distance, so it has texture without slabs.
+ * @param {SideScene} sc @param {CanvasRenderingContext2D} ctx @param {[number, number]} s01 @param {[number, number]} y01
+ */
+function pxInfield(sc, ctx, [s0, s1], [yF, yK]) {
+  const g = sc.theme.grass, dark = shade(g, -0.14), lite = mix(g, '#e8f0b0', 0.16), A = sc.dpr ? 1 / sc.dpr : 1;
+  const rows = Math.max(4, Math.round((yK - yF) / (3 * A)));
+  for (const [col, salt] of /** @type {[string, number][]} */ ([[dark, 7], [lite, 13]])) {
+    ctx.fillStyle = col; ctx.beginPath();
+    for (let m = Math.floor(s0); m < s1 + 1; m++) {
+      for (let r = 0; r < rows; r++) {
+        const k = m * 131 + r * 7 + salt, t = r / rows;
+        if (hash(k, 91) > 0.18 + 0.25 * t) continue;
+        const x = Math.round((sc.sx(m + hash(k, 92))) / A) * A, y = Math.round((yF + (yK - yF) * (r + hash(k, 93)) / rows) / A) * A;
+        ctx.rect(x, y, A * (t > 0.5 ? 2 : 1), A);
+      }
+    }
+    ctx.fill();
+  }
 }

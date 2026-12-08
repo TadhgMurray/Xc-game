@@ -704,9 +704,8 @@ function trunk(sc, ctx, n, [x, y], k) {
 // course, and snow lying on the grass.
 /** @param {Scene} sc @param {Ctx} ctx @param {number} s0 @param {number} s1 */
 function drawWet(sc, ctx, s0, s1) {
-  const st = sc.race.weather?.state();
-  if (!st) return;
-  const tr = sc.track, D = tr.D, wet = Math.max(0, st.wet) + st.rain * 0.25;
+  const st = sc.race.weather?.state() ?? { wet: 0, rain: 0, snow: 0 };
+  const tr = sc.track, D = tr.D, wet = Math.max(0, st.wet) + st.rain * 0.25, pool = Math.max(wet, sc.lying ?? 0);
   /** @param {number} s */
   const far = (s) => sc.ly(s, tr.widthAt(clamp(s, 0, D)));
   if (wet > 0.06) {
@@ -715,13 +714,15 @@ function drawWet(sc, ctx, s0, s1) {
     for (let s = s0; s <= s1; s += 4) ctx.lineTo(sc.sx(s), sc.gy(s));
     for (let s = s1; s >= s0; s -= 4) ctx.lineTo(sc.sx(s), far(s));
     ctx.closePath(); ctx.fill();
-    // puddles: fixed spots on the soft ground that fill as it gets wetter
+  }
+  // puddles: fixed spots on the soft ground, filling as it gets wetter; some days water lies from before
+  if (pool > 0.06) {
     for (let m = Math.floor(s0 / 3) * 3; m < s1; m += 3) {
       const soak = tr.soak[tr.idx(clamp(m, 0, D))];
-      if (soak < 0.3 || H1(m, 201) > wet * soak * 0.45) continue;
+      if (soak < 0.3 || H1(m, 201) > pool * soak * 0.45) continue;
       const l = (0.1 + H1(m, 203) * 0.8) * tr.widthAt(clamp(m, 0, D));
       const rx = (0.7 + H1(m, 205) * 1.5) * sc.ppm, ry = Math.max(1, (0.3 + H1(m, 207) * 0.5) * sc.dpm);
-      drawPuddle(sc, ctx, sc.sx(m + H1(m, 209) * 2), sc.ly(m, l), rx * 0.85, ry, m, st.rain);
+      drawPuddle(sc, ctx, sc.sx(m + H1(m, 209) * 2), sc.ly(m, l), rx * 0.85, ry, m, st.rain ?? 0);
     }
   }
   if (st.snow <= 0.03) return;

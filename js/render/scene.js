@@ -113,7 +113,7 @@ export class Scene {
     /** @type {SceneRace['course']} */ this.course;
     /** @type {SceneRace['course']['theme']} */ this.theme;
     /** @type {ReturnType<typeof ovalOf> | null} */ this.geom = null;
-    this.seed = 0; this.sunDir = 1; this.cold = false; this.wet = false;
+    this.seed = 0; this.sunDir = 1; this.cold = false; this.wet = false; this.lying = 0;
     /** @type {import('./sceneTypes.js').SceneFeature[]} */ this.hays = [];
     this.W = 0; this.H = 0; this.dpr = 1; this.devDpr = 1; this.artPx = 1; this.fine = 1; this.basePpm = 0;
     this.baseY = 0; this.horizonY = 0; this.farTreeBase = 0; this.topDepth = 0; this.skyFor = -1;
@@ -169,6 +169,11 @@ export class Scene {
     this.sunDir = this.theme.sun[0] < 0.5 ? -1 : 1; // which side the sun is on
     this.cold = this.course.temp <= 7;
     this.wet = this.course.weather === 'rain' || this.course.weather === 'drizzle';
+    // water lying in the hollows from earlier in the week: on some race days, rain today or not
+    // (never in a dry country); deeper on a wet day. Seeded by the race, so it holds all race.
+    const rs = (/** @type {{ cfg?: { seed?: number } }} */ (race).cfg?.seed ?? this.seed) >>> 0;
+    const u = (/** @type {number} */ k) => (Math.imul(rs ^ k, 2654435761) >>> 0) / 4294967296;
+    this.lying = this.theme.dry || this.course.track ? 0 : (this.wet || u(17) < 0.5 ? 0.3 + u(29) * 0.45 : 0);
     this.hays = this.track.features.filter((f) => f.type === 'hay');
     this.geom = this.course.track ? ovalOf(this.course) : null; // lanes, and the bank on an indoor oval
     this.camS = (race.player ?? race.runners[0]).s;
