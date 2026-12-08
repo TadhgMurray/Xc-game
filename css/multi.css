@@ -72,7 +72,7 @@ span.mp-name { font-weight: 700; }
 .mp-fin b { color: #fff; padding: 3px 7px; text-shadow: 0 1px 0 rgba(0, 0, 0, .5); }
 .mp-fin .lcd { font-size: 30px; }
 .overlay .card.done h3 { flex-wrap: wrap; }
-.ticker div.net { border-left-color: var(--gold); }
+.ticker div.ev-net { border-left-color: var(--gold); }
 /* online: one speed for everyone, and only the host ends the race */
 .mp-net .speed { display: none; }
 .mp-guest [data-o2=res] { display: none; }

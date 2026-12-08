@@ -563,7 +563,7 @@ class RaceView {
       if (ev.type === 'info' && race.t > 1) continue;
       const text = this.mp?.evText ? this.mp.evText(ev) : ev.text;
       if (text == null) continue;
-      const d = document.createElement('div'); d.className = ev.type; d.textContent = text;
+      const d = document.createElement('div'); d.className = `ev-${ev.type}`; d.textContent = text; // prefixed: a 'split' line took the split-screen layout's class
       el.tick.appendChild(d);
       while (el.tick.children.length > 3) el.tick.firstElementChild?.remove();
       setTimeout(() => d.remove(), 9000);
