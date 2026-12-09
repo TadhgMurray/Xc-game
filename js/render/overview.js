@@ -2,6 +2,7 @@
 
 import { clamp, mix } from '../util.js';
 import { ovalOf, mapOval, ovalPoint, trackWidth, ovalSections } from '../data/oval.js';
+import { AERIALS, aerialCells } from '../data/aerials.js';
 
 /** @typedef {number[]} Pt  [x, y] */
 /** @typedef {{ pts: Pt[], cum: number[], len: number }} Path */
@@ -346,11 +347,11 @@ function paintHills({ ctx, W, H, course, path, sc, ox, oy, full }) {
 // and direction arrows
 /** @param {Sheet} m */
 function paintRoute(m) {
-  const { ctx, course, line, mini, thick } = m;
-  ctx.strokeStyle = mini ? 'rgba(0,0,0,0.45)' : 'rgba(255,255,255,0.9)'; ctx.lineWidth = thick + (mini ? 2.5 : 3);
-  line(0, course.lap, 220); ctx.stroke();
+  const { ctx, course, line, mini, thick } = m, aerial = !!AERIALS[course.id];
+  ctx.strokeStyle = mini || aerial ? 'rgba(30,20,10,0.6)' : 'rgba(255,255,255,0.9)'; ctx.lineWidth = thick + (mini ? 2.5 : 3);
+  line(0, course.lap); ctx.stroke();
   for (const x of course.s) {
-    ctx.strokeStyle = mini ? (SURF[x[3]] ?? '#9ab') : MAG; ctx.lineWidth = thick;
+    ctx.strokeStyle = aerial ? '#f5a428' : mini ? (SURF[x[3]] ?? '#9ab') : MAG; ctx.lineWidth = thick;
     if (!mini && (x[3] === 'paved' || x[3] === 'gravel')) ctx.setLineDash([thick * 1.6, thick * 1.1]);
     line(x[0], x[1]); ctx.stroke(); ctx.setLineDash([]);
   }
@@ -510,6 +511,67 @@ function paintSectionNames(m, opts) {
   }
 }
 
+// --- a venue from above, in pixels (Mt. SAC) -----------------------------------------------
+// Each cell of the aerial grid one pixel of art: every kind of ground in a few shades, trees and
+// roofs lit from the north-west with a shadow to the south-east, the fields mown in stripes and
+// the hills dotted with scrub. Drawn under the route at the map's scale, unsmoothed.
+/** @type {Record<string, string[]>} */
+const AER_PAL = {
+  dry: ['#c7ab6c', '#bfa264', '#b69a5e', '#cdb478'], lawn: ['#6f9a45', '#7ba54e'], tree: ['#3f5f2c', '#4c6e34', '#5d7f3e',
+    '#2f4a22'],
+  asphalt: ['#5d5f63', '#64666a', '#585a5e'], roof: ['#c9c8c3', '#bdbcb7', '#a9a8a3', '#dcdbd6'], concrete: ['#d8d4c6',
+    '#cfcbbd'],
+  water: ['#4fa9d8', '#6bbbe2'], track: ['#b8503e', '#c25a46'], sand: ['#d6c08e', '#cdb684'],
+};
+/** a steady hash of a cell, 0..1 @param {number} i @param {number} j @param {number} k */
+const cellHash = (i, j, k) => { let h = (i * 374761393 + j * 668265263 + k * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+/** @type {Map<string, HTMLCanvasElement>} */
+const aerialArt = new Map();
+/** the aerial's art, one pixel a cell (cached) @param {string} id */
+function aerialCanvas(id) {
+  const hit = aerialArt.get(id);
+  if (hit) return hit;
+  const a = AERIALS[id], { w, h } = a, g = aerialCells(a), kinds = Object.keys(AER_PAL);
+  const order = ['dry', 'lawn', 'tree', 'asphalt', 'roof', 'concrete', 'water', 'track', 'sand'];
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const x = /** @type {Ctx} */ (cv.getContext('2d')), img = x.createImageData(w, h), px = img.data;
+  /** @param {number} i @param {number} j */
+  const at = (i, j) => (i < 0 || j < 0 || i >= w || j >= h ? -1 : g[j * w + i]);
+  const TREE = order.indexOf('tree'), ROOF = order.indexOf('roof'), LAWN = order.indexOf('lawn'), DRY = order.indexOf('dry');
+  /** @param {string} c @returns {number[]} */
+  const rgb = (c) => [1, 3, 5].map((o) => parseInt(c.slice(o, o + 2), 16));
+  const pal = Object.fromEntries(kinds.map((k) => [k, AER_PAL[k].map(rgb)]));
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const c = at(i, j), kind = order[c], P = pal[kind], r = cellHash(i, j, 1);
+    let col = P[Math.floor(r * P.length) % P.length].slice();
+    if (c === LAWN) col = P[Math.floor((i * 0.13 + j * 0.99) / 3) % 2]; // mown stripes
+    if (c === DRY && cellHash(i, j, 2) < 0.07) col = rgb('#7d7a4a'); // a scrub bush
+    if (c === TREE) { // a crown: lit where the north-west is open, dark where the south-east is
+      if (at(i - 1, j) !== TREE || at(i, j - 1) !== TREE) col = pal.tree[2];
+      else if (at(i + 1, j) !== TREE || at(i, j + 1) !== TREE) col = pal.tree[3];
+    }
+    if (c === ROOF && (at(i + 1, j) !== ROOF || at(i, j + 1) !== ROOF)) col = pal.roof[2];
+    // shadows cast south-east by trees and buildings
+    if (c !== TREE && c !== ROOF && (at(i - 1, j - 1) === TREE || at(i - 1, j - 1) === ROOF || at(i, j - 1) === ROOF))
+      col = col.map((v) => v * 0.72);
+    px.set([...col.map(Math.round), 255], (j * w + i) * 4);
+  }
+  x.putImageData(img, 0, 0);
+  aerialArt.set(id, cv);
+  return cv;
+}
+/** the venue from above, under the course @param {Sheet} m */
+function paintAerial({ ctx, course, sc, ox, oy, W, H }) {
+  const a = AERIALS[course.id], T = a.T;
+  ctx.fillStyle = AER_PAL.dry[0]; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.setTransform(ctx.getTransform().multiply(new DOMMatrix([sc, 0, 0, sc, ox, oy])).multiply(new DOMMatrix(T)));
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(aerialCanvas(course.id), 0, 0);
+  ctx.restore();
+}
+
 // The static part of a map: ground, vegetation, contours, the course and its symbols.
 /** @param {Ctx} ctx @param {number} W @param {number} H @param {MapCourse} course @param {MapOpts} opts @returns
  * {Placer} */
@@ -521,15 +583,17 @@ function paintBase(ctx, W, H, course, opts) {
   /** @param {Pt} p @returns {Pt} */
   const P = (p) => [ox + p[0] * sc, oy + p[1] * sc];
   /** @param {number} s */
-  const at = (s) => P(pointAt(path, (((s % L) + L) % L) / L));
+  const at = (s) => P(pointAt(path, s === L ? 1 : (((s % L) + L) % L) / L)); // the finish is the line's end, not its start
   /** @type {Sheet} */
   const m = { ctx, W, H, course, path, sc, ox, oy, P, at, full, mini, thick: [2.4, 2.6, 3.2][full ? 2 : Number(mini)],
     boxes: [],
-    line: (s0, s1, n = 40) => trace(ctx, n, (k) => at(s0 + ((s1 - s0) * k) / n)) };
+    line: (s0, s1, n = Math.max(12, Math.ceil(Math.abs(s1 - s0) / 6))) => trace(ctx, n, (k) => at(s0 + ((s1 - s0) * k) / n)) };
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  if (!mini) { paintGround(m); paintHills(m); }
+  const aerial = !!AERIALS[course.id];
+  if (aerial) paintAerial(m);
+  else if (!mini) { paintGround(m); paintHills(m); }
   paintRoute(m); paintMarks(m);
-  if (full) { paintLandmarks(m); paintSectionNames(m, opts); }
+  if (full) { if (!aerial) paintLandmarks(m); paintSectionNames(m, opts); } // from above, the landmarks are drawn
   return { P };
 }
 

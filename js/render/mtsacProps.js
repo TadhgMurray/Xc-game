@@ -17,29 +17,29 @@ import { rnd as H1 } from './pixelGround.js';
 /** @param {number} s @param {[number, number][]} spans */
 const inSpans = (s, spans) => spans.some(([a, b]) => s >= a && s <= b);
 
-// Video-accurate Mt. SAC zones (metres along the 4,828 m 2024+ 3-mile layout)
-const WOOD_L = /** @type {[number, number][]} */ ([[170, 330], [720, 860], [1400, 1540], [2700, 2860], [3890, 4060]]);
-const WOOD_R = /** @type {[number, number][]} */ ([[0, 170], [170, 290], [1420, 1540], [2700, 2860], [2930, 3010]]);
-const CHAIN_L = /** @type {[number, number][]} */ ([[3050, 3200]]);
-const CHAIN_R = /** @type {[number, number][]} */ ([[2200, 2540]]);
-const ROAD_LINES = /** @type {[number, number][]} */ ([[0, 170], [2590, 2660], [4100, 4310]]);
-const GAUNTLET_WALL = /** @type {[number, number][]} */ ([[4320, 4460]]);
-const GREEN_LAWN_L = /** @type {[number, number][]} */ ([[4160, 4310]]);
-const TREE_GROVES = /** @type {[number, number][]} */ ([[0, 170], [1260, 1700], [2330, 2560], [2760, 2900], [3200, 3470]]);
+// Video-accurate Mt. SAC zones (metres along the 4,828 m 3-mile layout, traced from the HS map of 10/08/24)
+const WOOD_L = /** @type {[number, number][]} */ ([[175, 325], [720, 881], [1427, 1561], [2791, 2938], [3879, 4044]]);
+const WOOD_R = /** @type {[number, number][]} */ ([[154, 175], [175, 290], [1447, 1561], [2791, 2938], [2957, 3026]]);
+const CHAIN_L = /** @type {[number, number][]} */ ([[3066, 3216]]);
+const CHAIN_R = /** @type {[number, number][]} */ ([[2291, 2560]]);
+const ROAD_LINES = /** @type {[number, number][]} */ ([[0, 154], [2560, 2756], [4081, 4328]]);
+const GAUNTLET_WALL = /** @type {[number, number][]} */ ([[4338, 4462]]);
+const GREEN_LAWN_L = /** @type {[number, number][]} */ ([[4149, 4326]]);
+const TREE_GROVES = /** @type {[number, number][]} */ ([[0, 154], [1281, 1775], [2416, 2560], [2846, 2938], [3216, 3454]]);
 
 /** Video-accurate tree density for Mt. SAC: lush groves in shaded cuts, open chaparral on hills, none in stadium.
  * @param {number} p @returns {number[][]} */
 export function mtsacTreeTries(p) {
-  if (p >= 4470) return []; // Hilmer Lodge Stadium
+  if (p >= 4463) return []; // Hilmer Lodge Stadium
   if (inSpans(p, TREE_GROVES)) return [[0.65, 1.5, 8], [0.45, 9, 26]];
-  if (p >= 170 && p <= 1260) return [[0.06, 16, 40]]; // Valley Loop perimeter
+  if (p >= 154 && p <= 1585) return [[0.06, 16, 40]]; // Valley Loop perimeter
   return []; // exposed Switchbacks ridge, Reservoir Hill, Return Airstrip, Gauntlet
 }
 
 /** Whether Mt. SAC has a permanent fence/wall at metre mm (suppresses generic XC ropes/stakes).
  * @param {number} mm */
 export function mtsacFenced(mm) {
-  return mm >= 4470 || inSpans(mm, WOOD_L) || inSpans(mm, WOOD_R) || inSpans(mm, CHAIN_L) || inSpans(mm, CHAIN_R)
+  return mm >= 4463 || inSpans(mm, WOOD_L) || inSpans(mm, WOOD_R) || inSpans(mm, CHAIN_L) || inSpans(mm, CHAIN_R)
     || inSpans(mm, GAUNTLET_WALL);
 }
 
@@ -60,7 +60,7 @@ export function xcSpecialVerge(v, F, a, b, { d, vw }) {
     const lawn = [v.edge(a, -(a.hw + 24), 0.02), v.edge(b, -(b.hw + 24), 0.02), v.edge(b, -b.hw, 0.02), v.edge(a, -a.hw, 0.02)];
     v.poly(ctx, lawn, F.fog('#4d8532', d), true);
   }
-  if (mtsac && a.s >= 3420 && a.s <= 3520) drawParkingGarage(v, F, a, b, d); // the Gateway structure, by Reservoir Hill's top
+  if (mtsac && a.s >= 3431 && a.s <= 3504) drawParkingGarage(v, F, a, b, d); // the Gateway structure, by Reservoir Hill's top
   return false;
 }
 
@@ -106,14 +106,14 @@ export function xcSpecialSurface(v, F, a, b, d) {
  * @param {View} v @param {Item[]} items @param {number} cs @param {number} sMax */
 export function mtsacItems(v, items, cs, sMax) {
   if (v.sc.course.id !== 'mtsac') return;
-  if (2630 > cs + 1 && 2630 < sMax) items.push({ s: 2630, k: 'scn', draw: (ctx, fog) => drawOverpass(v, ctx, 2630, fog) });
-  if (3700 > cs + 1 && 3700 < sMax) items.push({ s: 3700, k: 'scn', draw: (ctx, fog) => drawSummitTower(v, ctx, 3700, fog) });
-  if (4300 > cs + 1 && 4300 < sMax) items.push({ s: 4300, k: 'scn', draw: (ctx, fog) => drawScoreboard(v, ctx, 4300, fog) });
+  if (2600 > cs + 1 && 2600 < sMax) items.push({ s: 2600, k: 'scn', draw: (ctx, fog) => drawOverpass(v, ctx, 2600, fog) });
+  if (3462 > cs + 1 && 3462 < sMax) items.push({ s: 3462, k: 'scn', draw: (ctx, fog) => drawSummitTower(v, ctx, 3462, fog) });
+  if (4316 > cs + 1 && 4316 < sMax) items.push({ s: 4316, k: 'scn', draw: (ctx, fog) => drawScoreboard(v, ctx, 4316, fog) });
   for (let s = 4500; s <= 4810; s += 75) {
     if (s > cs + 2 && s < sMax) items.push({ s, k: 'scn', draw: (ctx, fog) => drawLightTower(v, ctx, s, fog) });
   }
   // chaparral: coyote brush, sage and buckwheat dotted over the dry hillsides off the trail
-  const s1 = Math.min(sMax, cs + 160, 4470);
+  const s1 = Math.min(sMax, cs + 160, 4463);
   for (let m = Math.ceil((cs + 3) / 5) * 5; m < s1; m += 5) {
     if (inSpans(m, ROAD_LINES) || inSpans(m, GAUNTLET_WALL)) continue;
     for (const side of [-1, 1]) {

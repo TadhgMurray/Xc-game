@@ -122,11 +122,14 @@ export function buildPlan(course, tr) {
   // a course whose map doesn't come back to the start (a gap of more than a few strides)
   const open = !course.track && !course.oval && Math.hypot(bx[lap - 1] - bx[0], by[lap - 1] - by[0]) > 15;
   const wrap = wrapper(lap, open);
-  const [cx, cy] = course.oval ? ovalLine(course, n) : resample(...smoothLoop(bx, by, hwL, lap, open), lap, n, open);
+  // a course traced point for point off a detailed map (course.exact) keeps its bends: only the
+  // jitter of the trace is smoothed out, and its trails don't wiggle
+  const exact = !!course.exact;
+  const [cx, cy] = course.oval ? ovalLine(course, n) : resample(...smoothLoop(bx, by, hwL, lap, open, exact), lap, n, open);
   if (!course.track) trueOvals(course, [cx, cy], lap, n);
   // trails wiggle (the amplitude blurred so they ease in and out of it); the track doesn't
   let amp = new Float32Array(n);
-  if (!course.track) amp = open ? openBlur(ampRaw, n, () => 30, false) : loopBlur(ampRaw, n, lap, () => 30);
+  if (!course.track && !exact) amp = open ? openBlur(ampRaw, n, () => 30, false) : loopBlur(ampRaw, n, lap, () => 30);
   const [X, Y] = wiggle(course.id, [cx, cy], amp, { lap, n, open });
   // direction along the course, over a long enough span that the tapes 25 m out from the
   // centre run smooth rather than zigzagging
@@ -185,7 +188,7 @@ function widths(course, tr, n) {
  * @param {Float32Array} bx @param {Float32Array} by @param {Float32Array} hwL @param {number} lap
  * @returns {[Float32Array, Float32Array]}
  */
-function smoothLoop(bx, by, hwL, lap, open = false) {
+function smoothLoop(bx, by, hwL, lap, open = false, exact = false) {
   const wrap = wrapper(lap, open), rad = new Float32Array(lap);
   for (let p = 0; p < lap; p++) { let m = 0; for (let j = -80; j <= 80; j += 4) m += hwL[wrap(p + j)]; rad[p] =
       clamp((m / 41) * 1.6, 10, 90); }
@@ -193,6 +196,7 @@ function smoothLoop(bx, by, hwL, lap, open = false) {
   const byWidth = (p) => Math.round(rad[p]);
   /** @param {Float32Array} v @param {(p: number) => number} r */
   const blur = (v, r) => open ? openBlur(v, lap, r, true) : loopBlur(v, lap, lap, r);
+  if (exact) { for (let it = 0; it < 3; it++) { bx = blur(bx, () => 5); by = blur(by, () => 5); } return [bx, by]; }
   for (let it = 0; it < 4; it++) { bx = blur(bx, byWidth); by = blur(by, byWidth); }
   for (let it = 0; it < 3; it++) { bx = blur(bx, () => 8); by = blur(by, () => 8); }
   return [bx, by];
@@ -249,6 +253,8 @@ function trueOvals(course, [cx, cy], lap, n) {
       if (e < best) { best = e; t0 = t; dir = d; }
     }
     // a finish on the track is where a straight ends (the finish line at the end of the home straight)
+    // (a course traced exactly keeps the oval where the map has it, as it best fits)
+    if (course.exact) { easeOval(cx, cy, [a, b], (p) => ov(t0 + dir * (p - k)), b0 >= lap - 1); continue; }
     if (b0 >= lap - 1) {
       const ends = [Math.PI * R + str, L].map((te) => (((te - dir * (b - a)) % L) + L) % L);
       /** @param {number} t */
@@ -268,6 +274,21 @@ function trueOvals(course, [cx, cy], lap, n) {
       e = e * e * (3 - 2 * e);
       cx[p] += (x - cx[p]) * e; cy[p] += (y - cy[p]) * e;
     }
+  }
+}
+
+/**
+ * The traced line moved onto the oval between a and b, eased in from the trail over 20 m (and back
+ * out to it over 60, unless it finishes there). @param {Float32Array} cx @param {Float32Array} cy
+ * @param {number[]} ab @param {(p: number) => [number, number]} ov @param {boolean} end
+ */
+function easeOval(cx, cy, [a, b], ov, end) {
+  for (let p = a; p <= b; p++) {
+    const [x, y] = ov(p);
+    let e = Math.min(1, (p - a) / 20);
+    if (!end) e = Math.min(e, (b - p) / 60);
+    e = e * e * (3 - 2 * e);
+    cx[p] += (x - cx[p]) * e; cy[p] += (y - cy[p]) * e;
   }
 }
 
@@ -304,13 +325,18 @@ function resample(bx, by, lap, n, open = false) {
   // (a course that doesn't close: measured to its last point, not back across to the start)
   if (open) cum[lap] = cum[lap - 1] + 1e-6;
   const Ltot = open ? cum[lap - 1] : cum[lap], rx = new Float32Array(n), ry = new Float32Array(n);
+  // scaled to the lap's length about the course's middle (about the map's corner, every point
+  // moved off where it was drawn, the far side by metres)
+  let mx = 0, my = 0;
+  for (let p = 0; p < lap; p++) { mx += bx[p]; my += by[p]; }
+  mx /= lap; my /= lap;
   for (let p = 0, j = 0; p < n; p++) {
     const t = open ? (Math.min(p, lap - 1) / (lap - 1)) * Ltot : ((p % lap) / lap) * Ltot;
     while (j < lap - 1 && cum[j + 1] < t) j++;
     if (cum[j] > t) j = 0;
     const f = (t - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]), q = (j + 1) % lap;
     const sc = (open ? lap - 1 : lap) / Ltot;
-    rx[p] = (bx[j] + (bx[q] - bx[j]) * f) * sc; ry[p] = (by[j] + (by[q] - by[j]) * f) * sc;
+    rx[p] = mx + (bx[j] + (bx[q] - bx[j]) * f - mx) * sc; ry[p] = my + (by[j] + (by[q] - by[j]) * f - my) * sc;
   }
   return [rx, ry];
 }

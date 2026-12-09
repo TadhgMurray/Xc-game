@@ -62,6 +62,7 @@
  * @property {Feature[]} features
  * @property {Landmark[]} landmarks
  * @property {[number, number][]} map the course drawn on a 0-100 map, y down
+ * @property {boolean} [exact] traced point for point off a detailed map: laid out as traced, no smoothing of its bends or wiggle
  * @property {{ map: string, elev: string, approx?: boolean }} [source]
  * @property {Theme} theme
  * @property {number} [rough] tussocks and plough: a cost on every metre
