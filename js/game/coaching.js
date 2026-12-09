@@ -340,7 +340,7 @@ export function workoutNotes(d, name) {
 export function walkOn(a, rng) {
   a.walk = true;
   ensureRunner(a);
-  if (rng.chance(0.25)) a.tal = clamp(a.tal + 8, 40, 99);
+  if (rng.chance(0.25)) { a.tal = clamp(a.tal + 8, 40, 99); a.pot = clamp(a.pot + 8, 40, 99); }
   a.buy = Math.max(a.buy, 0.7); // happy to be here
   return a;
 }

@@ -455,7 +455,7 @@ export function advanceWeek(d) {
     if (ovr(a.a) > before) rep.risers.push(a);
   }
   rep.tw = CO.teamWorkouts(d, rng, weeks);
-  rep.news = d.tier === 'college' && d.phase === 'season' ? recruitWeek(d, rng) : [];
+  rep.news = d.tier === 'college' && d.phase === 'season' ? recruitWeek(d, new RNG(d.seed + weekKeyOf(d) * 31 + 5)) : []; // its own draws
   for (const a of rep.sore) note(d, `${fullName(a)} has a sore ${a.sore}.`, 'bad');
   // the rest of the league moves too
   for (const id of Object.keys(d.strength)) d.strength[id] = +(d.strength[id] + rng.normal(0.08, 0.12)).toFixed(2);
