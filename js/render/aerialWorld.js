@@ -1,0 +1,56 @@
+// A venue's ground from above (js/data/aerials.js) laid over the behind view's world: what kind of
+// ground lies at a world point, where its trees stand and which cells are roofs, so the field
+// beside the course, the trees and the buildings are where they are on the real ground.
+
+import { AERIALS, aerialCells, GROUND } from '../data/aerials.js';
+
+/**
+ * @typedef {object} AerialWorld
+ * @property {(x: number, y: number) => string | null} kind  the ground at a world point (null off the grid)
+ * @property {(i: number, j: number) => [number, number]} world  the middle of cell (i, j) in the world
+ * @property {Uint8Array} cells
+ * @property {number} w
+ * @property {number} h
+ * @property {number} size  a cell's width in metres
+ */
+
+/** @type {WeakMap<object, AerialWorld>} */
+const cache = new WeakMap();
+
+/**
+ * The aerial of a course, placed in its world, or null if it has none.
+ * @param {{ id: string }} course @param {{ placed?: { k: number, ox: number, oy: number }, mk: number }} plan
+ * @returns {AerialWorld | null}
+ */
+export function aerialWorld(course, plan) {
+  const a = AERIALS[course.id];
+  if (!a) return null;
+  const hit = cache.get(plan);
+  if (hit) return hit;
+  const { k, ox, oy } = plan.placed ?? { k: plan.mk, ox: 0, oy: 0 }, [ta, tb, tc, td, te, tf] = a.T;
+  const det = ta * td - tb * tc, cells = aerialCells(a), { w, h } = a;
+  /** @type {AerialWorld} */
+  const out = {
+    cells, w, h, size: Math.hypot(ta, tb) * k,
+    kind(x, y) {
+      const mx = (x - ox) / k - te, my = -(y - oy) / k - tf;
+      const i = Math.floor((td * mx - tc * my) / det), j = Math.floor((-tb * mx + ta * my) / det);
+      return i < 0 || j < 0 || i >= w || j >= h ? null : GROUND[cells[j * w + i]];
+    },
+    world(i, j) {
+      const mx = ta * (i + 0.5) + tc * (j + 0.5) + te, my = tb * (i + 0.5) + td * (j + 0.5) + tf;
+      return [mx * k + ox, -my * k + oy];
+    },
+  };
+  cache.set(plan, out);
+  return out;
+}
+
+/** ground a runner could see under its feet as paved: no grass on it @param {string | null} g */
+export const pavedGround = (g) => g === 'asphalt' || g === 'concrete' || g === 'roof' || g === 'track';
+
+/** the verge's flat colour on each kind of ground (null: the theme's own) @type {Record<string, string | null>} */
+export const GROUND_COL = {
+  dry: null, lawn: '#5d8a38', tree: '#8c7444', asphalt: '#66686b', roof: '#9a988f', concrete: '#b6b1a4',
+  water: '#4f8fb0', track: '#b4503e', sand: '#cdb487',
+};

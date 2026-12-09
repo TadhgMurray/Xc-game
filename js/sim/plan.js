@@ -14,9 +14,10 @@ import { ovalOf, ovalPoint } from '../data/oval.js';
 /** @typedef {import('./types.js').Terrain} Terrain */
 /**
  * @typedef {{ lap: number, n: number, open?: boolean, X: Float32Array, Y: Float32Array, TX: Float32Array, TY: Float32Array,
- *   K: Float32Array, hwL: Float32Array, terrL: Terrain[], mk: number }} Plan
+ *   K: Float32Array, hwL: Float32Array, terrL: Terrain[], mk: number, placed?: { k: number, ox: number, oy: number } }} Plan
  * n points (a lap and one); X, Y: the centre line (m); TX, TY: unit direction; K: signed curvature
- * (left positive); hwL: the widest half-width at each lap metre; terrL: its ground; mk: metres per map unit.
+ * (left positive); hwL: the widest half-width at each lap metre; terrL: its ground; mk: metres per map unit;
+ * placed: where a map point (mx, my) lands, at (mx * k + ox, -my * k + oy).
  */
 
 const TAU = Math.PI * 2;
@@ -124,8 +125,8 @@ export function buildPlan(course, tr) {
   const wrap = wrapper(lap, open);
   // a course traced point for point off a detailed map (course.exact) keeps its bends: only the
   // jitter of the trace is smoothed out, and its trails don't wiggle
-  const exact = !!course.exact;
-  const [cx, cy] = course.oval ? ovalLine(course, n) : resample(...smoothLoop(bx, by, hwL, lap, open, exact), lap, n, open);
+  const exact = !!course.exact, placed = { k: mk, ox: 0, oy: 0 };
+  const [cx, cy] = course.oval ? ovalLine(course, n) : resample(...smoothLoop(bx, by, hwL, lap, open, exact), lap, n, open, exact, placed);
   if (!course.track) trueOvals(course, [cx, cy], lap, n);
   // trails wiggle (the amplitude blurred so they ease in and out of it); the track doesn't
   let amp = new Float32Array(n);
@@ -148,7 +149,7 @@ export function buildPlan(course, tr) {
     Kr[p] = angDiff(Math.atan2(TY[b], TX[b]), Math.atan2(TY[a], TX[a])) / 10;
   }
   const K = open ? openBlur(Kr, n, () => 8, false) : loopBlur(Kr, n, lap, () => 8);
-  const plan = { lap, n, open, X, Y, TX, TY, K, hwL, terrL, mk, src: course.s };
+  const plan = { lap, n, open, X, Y, TX, TY, K, hwL, terrL, mk, placed, src: course.s };
   if (byKey.size > 32) byKey.clear();
   byKey.set(key, plan);
   return plan;
@@ -318,25 +319,26 @@ function wiggle(id, [bx, by], amp, { lap, n, open }) {
  * @param {Float32Array} bx @param {Float32Array} by @param {number} lap @param {number} n
  * @returns {[Float32Array, Float32Array]}
  */
-function resample(bx, by, lap, n, open = false) {
+function resample(bx, by, lap, n, open = false, exact = false, placed = { k: 1, ox: 0, oy: 0 }) {
   const cum = new Float64Array(lap + 1);
   for (let p = 1; p <= lap; p++) { const q = p % lap; cum[p] = cum[p - 1] + Math.hypot(bx[q] - bx[p - 1],
       by[q] - by[p - 1]); }
   // (a course that doesn't close: measured to its last point, not back across to the start)
   if (open) cum[lap] = cum[lap - 1] + 1e-6;
   const Ltot = open ? cum[lap - 1] : cum[lap], rx = new Float32Array(n), ry = new Float32Array(n);
-  // scaled to the lap's length about the course's middle (about the map's corner, every point
-  // moved off where it was drawn, the far side by metres)
+  // scaled to the lap's length: a course traced exactly about its middle, so it stays where its map
+  // has it (others about the map's corner, as their times were set)
   let mx = 0, my = 0;
-  for (let p = 0; p < lap; p++) { mx += bx[p]; my += by[p]; }
-  mx /= lap; my /= lap;
+  if (exact) { for (let p = 0; p < lap; p++) { mx += bx[p]; my += by[p]; } mx /= lap; my /= lap; }
+  const sc = (open ? lap - 1 : lap) / Ltot;
   for (let p = 0, j = 0; p < n; p++) {
     const t = open ? (Math.min(p, lap - 1) / (lap - 1)) * Ltot : ((p % lap) / lap) * Ltot;
     while (j < lap - 1 && cum[j + 1] < t) j++;
     if (cum[j] > t) j = 0;
     const f = (t - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]), q = (j + 1) % lap;
-    const sc = (open ? lap - 1 : lap) / Ltot;
     rx[p] = mx + (bx[j] + (bx[q] - bx[j]) * f - mx) * sc; ry[p] = my + (by[j] + (by[q] - by[j]) * f - my) * sc;
   }
+  // where a map point lands in the world now: x = mx * k + ox, y = -my * k + oy
+  placed.ox = mx * (1 - sc); placed.oy = my * (1 - sc); placed.k *= sc;
   return [rx, ry];
 }

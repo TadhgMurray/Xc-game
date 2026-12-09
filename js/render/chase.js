@@ -21,6 +21,12 @@ import { drawRunner } from './chaseRunner.js';
 import { courseClearGrid } from './sceneryShared.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems } from './mtsacProps.js';
+import { GROUND_COL } from './aerialWorld.js';
+import { placeBlocks, blockItems } from './aerialBuildings.js';
+import { AERIALS } from '../data/aerials.js';
+
+// the verge in bands out from the course edge (m), each coloured as the venue's map has it
+const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70]];
 
 // ---------------------------------------------------------------- types
 /** @typedef {import('./chasePlan.js').Arr} Arr */
@@ -89,6 +95,9 @@ export class ChaseView {
   indoor = false;
   /** @type {ChaseScenery | null} */ scn = null;
   /** @type {Tree[][]} */ buckets = [];
+  /** @type {import('./aerialBuildings.js').Block[]} */ blocks = [];
+  /** @type {{ k: number, ox: number, oy: number } | undefined} */ placed;
+  mk = 1;
   /** @type {Map<Feature, number>} */ millSide = new Map();
   /** @type {Proj | null} */ focusP = null;
   /** @type {Record<string, HTMLCanvasElement[]> | null} */ spr = null;
@@ -159,11 +168,46 @@ export class ChaseView {
         this.buckets[Math.floor(p / 8)].push({ p, x, y, z: elevLap(p) * EX, h: tall, kind, v: Math.floor(R(5) * 6) });
       });
     }
+    if (this.scn?.aerial) {
+      this.plantAerial(clear, elevLap);
+      this.blocks = placeBlocks(this, this.placed ?? { k: this.mk, ox: 0, oy: 0 }, AERIALS[course.id]?.buildings ?? [],
+          (p) => elevLap(p) * EX);
+    }
+  }
+  /**
+   * A venue with a map of its ground: a tree wherever the map has trees, out to 90 m from the
+   * course, each in the bucket of the nearest metre of course.
+   * @param {(x: number, y: number, m: number) => boolean} clear @param {(p: number) => number} elevLap
+   */
+  plantAerial(clear, elevLap) {
+    const aw = /** @type {import('./aerialWorld.js').AerialWorld} */ (this.scn?.aerial), sc = this.sc;
+    const { X, Y, hwL, lap } = this, G = 30, grid = new Map(), REACH = 90;
+    for (let p = 0; p < lap; p += 3) {
+      const k = `${Math.floor(X[p] / G)},${Math.floor(Y[p] / G)}`;
+      let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(p);
+    }
+    const TREE = 2, step = Math.max(1, Math.round(5 / aw.size));
+    for (let j = 0; j < aw.h; j += step) for (let i = 0; i < aw.w; i += step) {
+      if (aw.cells[j * aw.w + i] !== TREE) continue;
+      const R = (/** @type {number} */ k) => H1(j * 7919 + i, 300 + k);
+      const [cx, cy] = aw.world(i + (R(0) - 0.5) * step, j + (R(1) - 0.5) * step);
+      const gx = Math.floor(cx / G), gy = Math.floor(cy / G);
+      let best = -1, bd = REACH;
+      for (let u = -3; u <= 3; u++) for (let v = -3; v <= 3; v++) for (const p of grid.get(`${gx + u},${gy + v}`) ?? []) {
+        const dd = Math.hypot(X[p] - cx, Y[p] - cy);
+        if (dd < bd) { bd = dd; best = p; }
+      }
+      if (best < 0 || bd < hwL[best] + 2 || !clear(cx, cy, 1.5)) continue;
+      const kind = sc.treeKinds[Math.floor(R(2) * sc.treeKinds.length)];
+      this.buckets[Math.floor(best / 8)].push({ p: best, x: cx, y: cy, z: elevLap(best) * EX, h: 7 + R(3) * 7, kind,
+        v: Math.floor(R(4) * 6) });
+    }
   }
   /** [chance, distance out, spread] for each try at a tree at p @param {number} p @returns {number[][]} */
   triesAt(p) {
     const th = this.sc.theme, woods = this.terrL[p] === 'woods';
     if (this.sc.course.track) return [[0.12, 40, 40]];
+    if (this.scn?.aerial) return []; // its map says where the trees are (plantAerial)
     if (this.sc.course.id === 'mtsac') return mtsacTreeTries(p);
     if (woods) return [[0.82, 0.8, 5], [0.7, 7, 24]];
     if (this.hwL[p] < 6) return [[0.3, 3, 18]]; // a trail
@@ -665,6 +709,7 @@ export class ChaseView {
     const pts = [this.edge(a, -(a.hw + vw), -dA), this.edge(b, -(b.hw + vw), -dB), this.edge(b, b.hw + vw, -dB),
         this.edge(a, a.hw + vw, -dA)];
     this.poly(F.ctx, pts, F.fog(col, d), true);
+    if (!dA && !dB && !roof) this.groundBands(F, a, b, { d, col, vw });
     this.scn?.verge(F.ctx, a, b, { d, col, fog: F.fog, woods, vw, dA, dB, special: !!(dA || dB) || roof,
       cy: F.clip[F.S.indexOf(a)] ?? F.H });
     if (roof) { // its concrete rim, where the roof drops away to the glass front
@@ -673,6 +718,24 @@ export class ChaseView {
           this.edge(b, sg * p, 0), this.edge(a, sg * o, 0)], F.fog('#c3bfb5', d));
     }
     if (dA || dB) underBridge(this, F, a, b, { d, vw, bridges });
+  }
+  /**
+   * Where the venue has a map of its ground (Mt. SAC), the verge in bands either side, each the
+   * colour of the ground the map has there: a car park, a lawn, the shade under trees, a roof's edge.
+   * @param {Frame} F @param {Sample} a @param {Sample} b @param {{ d: number, col: string, vw: number }} o
+   */
+  groundBands(F, a, b, { d, col, vw }) {
+    const aw = this.scn?.aerial;
+    if (!aw) return;
+    for (const sd of [-1, 1]) for (const [o0, o1] of VERGE_BANDS) {
+      if (o0 >= vw) break;
+      const u1 = Math.min(o1, vw), [x, y] = this.side(a.a, sd * (a.hw + (o0 + u1) / 2)), g = aw.kind(x, y);
+      const gc = g ? GROUND_COL[g] : null;
+      if (!gc) continue;
+      const c = g === 'tree' ? mix(col, gc, 0.55) : gc;
+      this.poly(F.ctx, [this.edge(a, sd * (a.hw + o0), 0), this.edge(b, sd * (b.hw + o0), 0), this.edge(b, sd * (b.hw + u1), 0),
+          this.edge(a, sd * (a.hw + u1), 0)], F.fog(shade(c, this.gradeShade(a.g)), d), true);
+    }
   }
   /** One strip of a track. @param {Frame} F @param {Sample} a @param {Sample} b */
   trackStrip(F, a, b) {
@@ -768,6 +831,7 @@ export class ChaseView {
       this.edgeItems(items, mm, { stake: !fenced && mm % 6 === 0 && mm < ropeTo && !inF(bridges, mm, 1), rope });
     }
     this.featureItems(items, cs, sMax);
+    if (this.blocks.length) blockItems(this, this.blocks, cs, sMax, items); // the venue's buildings
   }
   /**
    * A fan by the course at metre mm, more of them near the start and finish and on hills. @param {Item[]} items @param

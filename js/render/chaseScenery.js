@@ -18,6 +18,7 @@ import { cached, lookKey } from './bakeCache.js';
 import { AUTUMN, TP, TPPM, makeTiles, skyPano, lines, treeSprites } from './chaseBaked.js';
 import { thing, barrier, arch } from './chaseProps.js';
 import { courseClearGrid } from './sceneryShared.js';
+import { aerialWorld } from './aerialWorld.js';
 
 /** @typedef {CanvasRenderingContext2D} Ctx */
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -145,6 +146,8 @@ export class ChaseScenery {
     this.stripeK = 0.05 + H1(this.seed, 3) * 0.035;
     /** the far ground's marks, batched (farBatch) @type {{ field: PxBatch, course: PxBatch }} */
     this.far = { field: new PxBatch(), course: new PxBatch() };
+    /** the venue's ground from above, where it has a map of it */
+    this.aerial = aerialWorld(sc.course, sc.race.plan);
     // what's baked once for a course and style, and kept for the next race there (bakeCache.js)
     this.bk = `${lookKey(sc.course)}|${sc.style}|${sc.gfx}|${sc.dpr}`;
     const T = cached(`tiles|${this.bk}`, () => makeTiles(this.th, this.real, this.seed));

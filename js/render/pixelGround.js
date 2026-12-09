@@ -21,7 +21,7 @@ import { lineAt } from './sideScenery.js';
  */
 /**
  * @typedef {'grass' | 'rough' | 'clover' | 'dry' | 'bare' | 'earthD' | 'earthL' | 'pebble' | 'root' | 'mud' | 'water'
- * | 'leaf' | 'scrub'} Kind
+ * | 'leaf' | 'scrub' | 'lawn' | 'tar'} Kind
  */
 /**
  * @typedef {{ X: number, Y: number, u: number, v: number, big: boolean }} At where a mark lies, its shape (u, v) and
@@ -78,6 +78,8 @@ function makeKit(theme) {
     stone: [dt[2], dt[5], dt[7]], // the ground's own tones, never a grey square on it
     scrub: r(mix(theme.rough, '#6f7d5a', 0.7), 5, 0.6, 0.4), // sage and buckwheat
     root: ['#33261c', '#54443a', '#7a6650'],
+    lawn: r('#5d8a38', 5, 0.55, 0.45), // watered turf, whatever the country
+    tar: ['#55575a', '#7a7c7e', '#8d8b84'], // cracks and grit on asphalt and concrete
   };
 }
 /** @param {Theme} th */
@@ -153,6 +155,8 @@ const DRAW = {
     B.px(p.X - 1, p.Y, T[0], 4); B.px(p.X - 1, p.Y - 1, T[1], 3); B.px(p.X, p.Y - 2, T[3], 2); B.px(p.X + 1, p.Y - 1, T[2]);
   },
   leaf: (B, _K, p) => B.px(p.X, p.Y, AUTUMN[Math.floor(p.u * AUTUMN.length)], p.big && p.v < 0.5 ? 2 : 1),
+  lawn: (B, K, p) => emitBlades(B, p, K.lawn),
+  tar: (B, K, p) => B.px(p.X, p.Y, K.tar[Math.floor(p.u * 3)], p.big && p.v < 0.4 ? 2 : 1),
 };
 /** @param {PxBatch} B @param {Theme} th @param {Kind} kind @param {At} p */
 const mark = (B, th, kind, p) => DRAW[kind](B, kitOf(th), p);
@@ -286,7 +290,7 @@ export function pxCourseSide(sc, ctx, a0, b0) {
 // --- the behind view ----------------------------------------------------------------------
 /**
  * @typedef {{ scn: ChaseScenery, a: Sample, q: number, W: number, Hl: number, snow: number, mud: number, rut: number,
- *   woods: boolean, g: Ground, B: PxBatch }} Strip
+ *   woods: boolean, g: Ground, B: PxBatch, gk: ((m: number, off: number) => string | null) | null }} Strip
  */
 /**
  * One strip of ground near the camera, into the scenery's art-resolution layer x. Marks are
@@ -297,11 +301,14 @@ export function pxCourseSide(sc, ctx, a0, b0) {
  *   cy?: number }} o
  */
 export function pxChaseStrip(scn, x, a, b, { woods, fade, reach, zones = 'both', into = null, cy = Infinity }) {
+  const aw = scn.aerial;
   const wxs = scn.wxs, q = scn.lq, grass = a.terr === 'grass' ? 0.4 : 0;
   const wet = wxs ? Math.max(0, wxs.wet) + wxs.rain * 0.3 : 0;
   /** @type {Strip} */
   const S = {
     scn, a, q, W: scn.sc.W * q, woods, B: into ?? new PxBatch(), snow: clamp(wxs?.snow ?? 0, 0, 1),
+    // the ground beside the course where the venue's map says what it is (a lawn, a car park, trees)
+    gk: aw ? (m, off) => { const [x0, y0] = scn.cv.side(scn.cv.at(m), off); return aw.kind(x0, y0); } : null,
     // marks below the view (under the console) aren't made, nor those a nearer crest hides
     Hl: Math.min((scn.layer?.height ?? Infinity) + 3, cy * q),
     mud: a.mud + grass * wet, rut: a.rut + grass * wet,
@@ -327,6 +334,17 @@ export function pxChaseStrip(scn, x, a, b, { woods, fade, reach, zones = 'both',
 const BIG_PPA = 4;
 // one mark to this many art pixels of ground, near or far
 const DENS = 70;
+/**
+ * What lies on the field at (s, l): as on any field, or as the venue's map has the ground there.
+ * @param {string | null} gk @param {number} r @param {[number, number, boolean]} at s, l, under trees @param {Ground} g
+ * @returns {Kind | null}
+ */
+function groundKind(gk, r, [s, l, woods], g) {
+  if (gk === 'asphalt' || gk === 'concrete' || gk === 'roof' || gk === 'track') return r < 0.1 ? 'tar' : null;
+  if (gk === 'lawn') return r < 0.08 ? 'clover' : 'lawn';
+  if (gk === 'sand') return r < 0.35 ? 'bare' : r < 0.7 ? 'earthL' : 'dry';
+  return fieldKind(r, s, l, woods, g.leaves, g.dry);
+}
 /**
  * The marks on metre m of one zone across: the course (0), or a band of the field either side (-1, 1 next
  * to the course, then -2, 2 and on outward).
@@ -358,6 +376,8 @@ function zoneMarks(S, m, zone, off, half) {
     const X = Math.round((B.x + B.ux * du + B.vx * v) * q), Y = Math.round((B.y + B.uy * du + B.vy * v) * q);
     return X < -3 || X > S.W + 3 || Y > S.Hl ? null : [X, Y];
   };
+  const gk = zone && S.gk ? S.gk(m, off) : null, woods = gk === 'tree' || (S.woods && !gk);
+  if (gk === 'water') return;
   for (let j = 0; j < n; j++) {
     const key = m * 9973 + j * 7 + zone * 100003 + 11, u = (rnd(key, 1) * 2 - 1) * half, v = rnd(key, 2), P = pixel(u, v);
     if (!P) continue;
@@ -365,7 +385,7 @@ function zoneMarks(S, m, zone, off, half) {
     if (rnd(key, 6) > thick(s, l) * (1 - S.snow * (zone ? 0.92 : 0.6))) continue; // snow lying covers most of it
     g.onLine = Math.abs(u) < a.hw * 0.4; g.edge = Math.abs(u) > a.hw * 0.7;
     g.mud = (g.onLine ? S.rut : S.mud) > 0.6 ? 1 : 0;
-    const kind = zone ? fieldKind(r, s, l, S.woods, g.leaves, g.dry) : courseKind(r, s, l, g);
+    const kind = zone ? groundKind(gk, r, [s, l, woods], g) : courseKind(r, s, l, g);
     // close up, flecks of earth on a trail are flat squares of nearly its own colour, and a full
     // cover of them reads as a blotchy grid: keep one in five
     if ((kind === 'earthD' || kind === 'earthL' || kind === 'pebble') && !zone && rnd(key, 7) > 0.08) continue;
