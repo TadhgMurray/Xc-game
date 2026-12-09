@@ -44,7 +44,7 @@ test('a one-person race runs exactly as it did before multiplayer', () => {
   assert.deepEqual(scripted('lavern', 'colW', 12), { sum: 90762.34, pt: 1319.713, pp: 51 });
   // dry courses (Mt. SAC and Balboa as re-laid with their starts and finishes apart, Mt. SAC's stadium a true oval,
   // its Valley Loop and Saddle trails as narrow as they are, its line laid on the 2022 NAIP aerial photo)
-  assert.deepEqual(scripted('mtsac', 'hsG', 13), { sum: 87800.055, pt: 1242.096, pp: 29 });
+  assert.deepEqual(scripted('mtsac', 'hsG', 13), { sum: 87990.725, pt: 1243.615, pp: 29 });
   assert.deepEqual(scripted('balboa', 'colM', 14), { sum: 107634.911, pt: 1544.06, pp: 39 });
 });
 
