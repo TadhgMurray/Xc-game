@@ -78,7 +78,7 @@ export function blockItems(v, blocks, cs, sMax, items) {
     for (const [x, y] of b.pts) f = Math.max(f, v.ahead(x, y, 10));
     if (!f || Math.hypot(b.cx - v.cam.x, b.cy - v.cam.y) > Infinity) continue;
     const fc = v.ahead(b.cx, b.cy, 1e4) || f, s = v.sAtDepth(S, Math.max(4, fc));
-    items.push({ s, k: 'scn', wx: b.cx, wy: b.cy, draw: (ctx, fog) => drawBlock(v, ctx, b, fog) });
+    items.push({ s, d: Math.max(4, fc), land: true, k: 'scn', wx: b.cx, wy: b.cy, draw: (ctx, fog) => drawBlock(v, ctx, b, fog) });
   }
 }
 

@@ -96,7 +96,7 @@ export class ChaseView {
   yawS = 0; pitchS = 0; snapped = false;
   /** @type {boolean | null} openEnd's answer */ open = null;
   /** @type {[number, number] | null} the stretch of course in view this frame, from behind the camera to sMax */ span = null;
-  lap = 1; yaw = 0; pitch = 0; roll = 0; lat = 0; F = 1; cx = 0; cyS = 0; cy_ = 1; sy_ = 0; cp_ = 1; sp_ = 0;
+  lap = 1; /** @type {Float32Array | null} */ zFix = null; yaw = 0; pitch = 0; roll = 0; lat = 0; F = 1; cx = 0; cyS = 0; cy_ = 1; sy_ = 0; cp_ = 1; sp_ = 0;
   /** @type {number | null} */ cs = null;
   /** @type {Runner | null} */ lastF = null;
   cam = { x: 0, y: 0, z: 0 };
@@ -167,7 +167,11 @@ export class ChaseView {
     }
     this.buckets = Array.from({ length: Math.ceil(lap / 8) + 1 }, () => []);
     /** @param {number} p */
-    const elevLap = (p) => tr.elev[clamp(Math.round((((p - tr.offset) % lap) + lap) % lap), 0, tr.D)];
+    const elevRaw = (p) => tr.elev[clamp(Math.round((((p - tr.offset) % lap) + lap) % lap), 0, tr.D)];
+    this.zFix = course.track ? null : this.reconcile(elevRaw);
+    const F = this.zFix;
+    /** the height of lap point p as drawn (the profile's, reconciled where the course meets itself) @param {number} p */
+    const elevLap = (p) => elevRaw(p) + (F ? F[((Math.round(p) % F.length) + F.length) % F.length] : 0);
     for (let p = 0; p < lap; p += 3) for (const side of [-1, 1]) {
       // the track: no trees in the infield, by the stands, or under a roof
       if (course.track && (side < 0 || this.inBowl(p) || course.indoor)) continue;
@@ -342,7 +346,61 @@ export class ChaseView {
     return [a.x + a.ty * off, a.y - a.tx * off];
   }
   /** @param {number} s */
-  z(s) { const tr = this.sc.track; return tr.elevAt(clamp(s, 0, tr.D)) * EX; }
+  z(s) {
+    const tr = this.sc.track, z = tr.elevAt(clamp(s, 0, tr.D)) * EX, F = this.zFix;
+    if (!F) return z;
+    const p = this.lapPos(s), i = Math.floor(p), t = p - i;
+    return z + (F[i % F.length] * (1 - t) + F[(i + 1) % F.length] * t) * EX;
+  }
+  /**
+   * Where the course passes over or alongside itself (round the start, a crossing), its two stretches as drawn
+   * at one height there: each takes its own profile's height, and where they met they did not meet (a step, or
+   * a gap with the land showing). Only the picture: the race runs on the profile. Each stretch is eased towards
+   * the other where their surfaces touch, the change spread over some 25 m of course either way.
+   * @param {(p: number) => number} elevLap @returns {Float32Array | null} metres to add, by lap point
+   */
+  reconcile(elevLap) {
+    const { X, Y, hwL } = this, lap = X.length, open = !!this.open, CELL = 10;
+    if (!(lap > 120)) return null;
+    /** @type {Map<number, number[]>} */ const grid = new Map();
+    const key = (/** @type {number} */ x, /** @type {number} */ y) => Math.floor(x / CELL) * 100003 + Math.floor(y / CELL);
+    for (let p = 0; p < lap; p++) { const k = key(X[p], Y[p]); let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(p); }
+    const fix = new Float32Array(lap), delta = new Float32Array(lap), sig = 8, R = 24;
+    const G = Array.from({ length: 2 * R + 1 }, (_, j) => Math.exp(-((j - R) ** 2) / (2 * sig * sig)));
+    const gS = G.reduce((a, b) => a + b, 0);
+    let touched = false;
+    for (let it = 0; it < 16; it++) {
+      delta.fill(0);
+      let any = false;
+      for (let p = 0; p < lap; p++) {
+        const cx = Math.floor(X[p] / CELL), cy = Math.floor(Y[p] / CELL);
+        let acc = 0, ws = 0;
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+          for (const q of grid.get((cx + a) * 100003 + cy + b) ?? []) {
+            const gap = Math.abs(p - q);
+            if ((open ? gap : Math.min(gap, lap - gap)) < 60) continue;
+            const d = Math.hypot(X[p] - X[q], Y[p] - Y[q]), r = hwL[p] + hwL[q] + 3;
+            if (d >= r) continue;
+            const w = 1 - d / r;
+            acc += w * (elevLap(q) + fix[q] - elevLap(p) - fix[p]) / 2; ws += w;
+          }
+        }
+        if (ws > 0 && Math.abs(acc) > 1e-3) { delta[p] = (acc / ws) * Math.min(1, ws); any = true; }
+      }
+      if (!any) break;
+      touched = true;
+      for (let p = 0; p < lap; p++) { // spread along the course: a ramp either side, never a step
+        let v = 0;
+        for (let j = -R; j <= R; j++) {
+          let q = p + j;
+          if (open) { if (q < 0 || q >= lap) continue; } else q = (q + lap) % lap;
+          v += delta[q] * G[j + R];
+        }
+        fix[p] += v / gS;
+      }
+    }
+    return touched ? fix : null;
+  }
   /**
    * a banked bend's height above the kerb (on the left), `off` right of the centre line @param {number} s @param
    * {number} off
@@ -556,7 +614,7 @@ export class ChaseView {
       if (!S.length) return items;
       for (const cell of this.aTrees.values()) for (const t of cell) { // all of them: nothing pops in
         const f = this.ahead(t.x, t.y, t.h);
-        if (f) items.push({ s: this.sAtDepth(S, f), t, k: 'tree', wx: t.x, wy: t.y });
+        if (f) items.push({ s: this.sAtDepth(S, f), d: f, land: true, t, k: 'tree', wx: t.x, wy: t.y });
       }
       return items;
     }
@@ -622,7 +680,10 @@ export class ChaseView {
       for (let k = 0; k < n && S[k + 1].s < it.s - gap; k++) {
         const f = this.inStrip(it.wx, it.wy, k);
         if (f < 0) continue;
-        it.s = S[k].s + (S[k + 1].s - S[k].s) * f; it.z = S[k].z + (S[k + 1].z - S[k].z) * f;
+        it.s = S[k].s + (S[k + 1].s - S[k].s) * f;
+        // on a venue with its land drawn a thing stands on the land: set on the strip's height, a tree in the field
+        // between two stretches jumped up or down as one or the other came nearer
+        if (!this.terrain) it.z = S[k].z + (S[k + 1].z - S[k].z) * f;
         break;
       }
       it.d = this.cs3(it.wx, it.wy, it.z ?? ('t' in it ? it.t.z : this.z(it.s)))[2]; // how far away, for cutY
@@ -823,7 +884,9 @@ export class ChaseView {
     if (cache.has(band)) return cache.get(band) ?? null;
     const dB = Math.exp(band / 14), STEP = 4, n = Math.ceil(W / STEP) + 1, top = new Float32Array(n).fill(Infinity);
     /** @type {(Proj | null)[][]} */ const E = F.landEdges ??= S.map((q) => {
-      const w = q.hw + this.vergeW(q);
+      // the course itself and a step past its edges: not its verges, which lie flat at the course's height, and a
+      // hillside rising beside the course stands over them (cut by them it showed as flat bands of grass)
+      const w = q.hw + 1.5;
       return [-w, w].map((off) => { const [x, y, z] = this.edge(q, off); return this.proj(x, y, z); });
     });
     let any = false;
