@@ -463,7 +463,7 @@ export function cartoonTree(sunDir, kind, R, hPx) {
     cx + wb, hPx);
   const T = { x, cx, hPx, wPx, R, sun: -sunDir, trunk };
   switch (kind) {
-    case 'autumn': case 'eucalyptus': leafyTree(T, kind === 'eucalyptus'); break;
+    case 'autumn': case 'eucalyptus': case 'oak': leafyTree(T, kind === 'eucalyptus'); break;
     case 'conifer': coniferTree(T); break;
     case 'palm': palmTree(T); break;
     case 'poplar': poplarTree(T); break;

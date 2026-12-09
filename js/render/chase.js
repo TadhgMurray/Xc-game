@@ -24,7 +24,7 @@ import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacIte
 import { GROUND_COL } from './aerialWorld.js';
 import { placeBlocks, blockItems } from './aerialBuildings.js';
 import { buildFields, fieldItems } from './aerialFields.js';
-import { buildTerrain, drawTerrain, terrainZ } from './aerialTerrain.js';
+import { buildTerrain, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
 import { AERIALS } from '../data/aerials.js';
 
 // the verge in bands out from the course edge (m), each coloured as the venue's map has it
@@ -377,7 +377,6 @@ export class ChaseView {
   /** @param {number} dt */
   setCamera(dt) {
     const sc = this.sc, f = sc.follow ?? sc.race.player ?? sc.race.leader;
-    if (this.shot) { this.yaw -= this.shot.yaw; this.pitch -= this.shot.pitch; this.shot = null; } // back to the follow
     const cs = f.s - BACK, latT = this.laneOf(f), g = this.geom;
     const jump = this.lastF !== f || this.cs == null || Math.abs(cs - this.cs) > 40;
     this.lastF = f; this.cs = cs;
@@ -403,25 +402,8 @@ export class ChaseView {
         (ROLL_FOLLOW * Math.atan(EX * Math.tan((g.bank * Math.PI) / 180)) * (bankAt(cs) + bankAt(f.s))) / 2 : 0;
     if (jump || isNaN(this.roll)) this.roll = rollT; else this.roll += (rollT - this.roll) * ease(2.2);
     this.cam = { x: cx, y: cy, z: camZ };
-    this.shot = this.startShot();
-    if (this.shot) { this.yaw += this.shot.yaw; this.pitch += this.shot.pitch; this.cam.z += this.shot.z; }
     return f;
   }
-  /**
-   * On the line, by a raised field (Mt. SAC's beside the start): the lens up over the runners and
-   * turned to take in the field with the start, until a few seconds after the gun, when it eases
-   * back down behind the runner it follows. @returns {{ yaw: number, pitch: number, z: number } | null}
-   */
-  startShot() {
-    const t = this.sc.race?.t ?? Infinity, cam = this.cam;
-    if (!(t < 6) || !this.raised?.length || this.sc.race?.done) return null;
-    const r = this.raised.reduce((p, q) => (Math.hypot(q.cx - cam.x, q.cy - cam.y) < Math.hypot(p.cx - cam.x, p.cy - cam.y) ? q : p));
-    const dx = r.cx - cam.x, dy = r.cy - cam.y;
-    if (Math.hypot(dx, dy) > r.r + 120) return null;
-    const k = t < 3.5 ? 1 : 0.5 + 0.5 * Math.cos((Math.PI * (t - 3.5)) / 2.5), l = dx * Math.sin(this.yaw) - dy * Math.cos(this.yaw);
-    return { yaw: -Math.sign(l) * 0.85 * k, pitch: 0.16 * k, z: 8 * k };
-  }
-
   /** Scene.warmUp: one piece of what the first frame needs a call; true once done */
   warmUp() {
     const sc = this.sc;
@@ -988,6 +970,7 @@ export class ChaseView {
     this.featureItems(items, cs, sMax);
     if (this.blocks.length) blockItems(this, this.blocks, cs, sMax, items); // the venue's buildings
     if (this.fields?.length) fieldItems(this, this.fields, items); // its lawns, tracks and sand
+    if (this.terrain) terrainItems(this, this.terrain, items); // its hillsides, in front of what they hide
   }
   /**
    * A fan by the course at metre mm, more of them near the start and finish and on hills. @param {Item[]} items @param

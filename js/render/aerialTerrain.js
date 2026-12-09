@@ -8,16 +8,41 @@
 import { shade, mix, hexToRgb, rgbToHex } from '../util.js';
 import { GROUND_COL } from './aerialWorld.js';
 import { rnd as H1 } from './pixelGround.js';
+import { DEMS } from '../data/aerialDem.js';
+
+/** @type {Map<string, ((x: number, y: number) => number) | null>} */
+const demCache = new Map();
+/**
+ * The real land's height at a world point (m), for a venue with one (js/data/aerialDem.js), or null.
+ * @param {string} id @returns {((x: number, y: number) => number) | null}
+ */
+export function demOf(id) {
+  if (demCache.has(id)) return demCache.get(id) ?? null;
+  const d = DEMS[id];
+  let f = null;
+  if (d) {
+    const bin = atob(d.b64), H = new Float32Array(d.nx * d.ny);
+    for (let k = 0; k < H.length; k++) H[k] = 100 + (bin.charCodeAt(2 * k) | (bin.charCodeAt(2 * k + 1) << 8)) / 10;
+    f = (/** @type {number} */ x, /** @type {number} */ y) => {
+      const fx = Math.max(0, Math.min(d.nx - 1.001, (x - d.x0) / d.step)), fy = Math.max(0, Math.min(d.ny - 1.001, (y - d.y0) / d.step));
+      const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, w = fy - j, q = j * d.nx + i;
+      return (H[q] * (1 - u) + H[q + 1] * u) * (1 - w) + (H[q + d.nx] * (1 - u) + H[q + d.nx + 1] * u) * w;
+    };
+  }
+  demCache.set(id, f);
+  return f;
+}
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./aerialWorld.js').AerialWorld} AerialWorld */
 /**
- * @typedef {{ x0: number, y0: number, C: number, nx: number, ny: number, Z: Float32Array, col: string[][] }} Terrain
+ * @typedef {{ x0: number, y0: number, C: number, nx: number, ny: number, Z: Float32Array, col: string[][], off: Uint8Array,
+ *   CR: Float32Array }} Terrain
  *   nx by ny cells of C metres from (x0, y0); Z the height at each of the (nx + 1) by (ny + 1) corners; col each
  *   cell's colour in FAR steps, from its own near by to the land's far off
  */
 
-const C = 24, PAD = 420, REACH = 700, FAR = 5, NEAR_D = 140, FAR_D = 420;
+const LAND_EX = 1.0, C = 16, PAD = 420, REACH = 700, FAR = 10, NEAR_D = 140, FAR_D = 420;
 // paved and built-on ground far off: one flat grey cell seen edge-on was a long grey bar across the
 // hills, so from NEAR_D to FAR_D a cell eases to the land round it
 const MADE = new Set(['asphalt', 'roof', 'concrete', 'water', 'track', 'sand']);
@@ -28,7 +53,13 @@ const MADE = new Set(['asphalt', 'roof', 'concrete', 'water', 'track', 'sand']);
  * @returns {Terrain}
  */
 export function buildTerrain(v, aw, zLap, rough) {
-  const { X, Y, lap } = v;
+  const { X, Y, lap } = v, dem = demOf(v.sc.course.id);
+  // with the real land's heights: the land is those (as steep as the course's are drawn), and only what
+  // the course's own heights differ from them by is spread out from the course as below, so the course still
+  // lies on it exactly
+  // (the hills a little steeper than they are, as the course's are: as steep as the course's they stood up as walls)
+  const ground = dem ? (/** @type {number} */ x, /** @type {number} */ y) => dem(x, y) * LAND_EX : () => 0;
+  const zOf = (/** @type {number} */ p) => zLap(p) - ground(X[p], Y[p]);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (let p = 0; p < lap; p++) { x0 = Math.min(x0, X[p]); x1 = Math.max(x1, X[p]); y0 = Math.min(y0, Y[p]); y1 = Math.max(y1, Y[p]); }
   x0 -= PAD; y0 -= PAD; x1 += PAD; y1 += PAD;
@@ -39,23 +70,24 @@ export function buildTerrain(v, aw, zLap, rough) {
   for (let p = 0; p < lap; p += 4) {
     const k = `${Math.floor(X[p] / B)},${Math.floor(Y[p] / B)}`;
     let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(p);
-    zSum += zLap(p); zN++;
+    zSum += zOf(p); zN++;
   }
-  const zMean = zSum / Math.max(1, zN), Z = new Float32Array((nx + 1) * (ny + 1));
+  const zMean = zSum / Math.max(1, zN), Z = new Float32Array((nx + 1) * (ny + 1)), DN = new Float32Array((nx + 1) * (ny + 1));
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
     const x = x0 + i * C, y = y0 + j * C, gx = Math.floor(x / B), gy = Math.floor(y / B);
     // the heights of the course round it, the nearest counting most; far from any of it, the venue's mean
     let w = 1 / 250 ** 2, s = zMean * w, dn = Infinity, w2 = 1e-30, s2 = 0;
     for (let u = -5; u <= 5; u++) for (let t = -5; t <= 5; t++) for (const p of grid.get(`${gx + u},${gy + t}`) ?? []) {
       const d2 = (X[p] - x) ** 2 + (Y[p] - y) ** 2, k = 1 / (d2 + 144) ** 1.3; // soft: nearest-only made cliffs between stretches
-      w += k; s += zLap(p) * k;
-      const k2 = 1 / (d2 + 36) ** 2.5; w2 += k2; s2 += zLap(p) * k2; // sharp: the nearest stretch, eased between two
+      w += k; s += zOf(p) * k;
+      const k2 = 1 / (d2 + 36) ** 2.5; w2 += k2; s2 += zOf(p) * k2; // sharp: the nearest stretch, eased between two
       dn = Math.min(dn, d2);
     }
     // by the course, its own height: smoothed, the land stood metres above the stadium's track (the camera under it,
     // the sky a wall of grass) and below a switchback's upper leg (a trail in the sky)
     const zs = w2 > 1e-29 ? s2 / w2 : s / w;
-    Z[j * (nx + 1) + i] = zs + (s / w - zs) * Math.max(0, Math.min(1, (Math.sqrt(dn) - 10) / 150));
+    DN[j * (nx + 1) + i] = Math.sqrt(dn);
+    Z[j * (nx + 1) + i] = ground(x, y) + zs + (s / w - zs) * Math.max(0, Math.min(1, (Math.sqrt(dn) - 10) / 150));
   }
   // a cell's colour: what most of the map under it is, a shade either way so the land isn't one flat sheet
   /** @type {string[]} */ const own = new Array(nx * ny);
@@ -70,9 +102,9 @@ export function buildTerrain(v, aw, zLap, rough) {
     let best = 'dry', bn = -1;
     for (const g in n) if (n[g] > bn) { bn = n[g]; best = g; }
     let c = GROUND_COL[best] ?? rough;
-    if (best === 'tree') c = mix(rough, '#4d5a2e', 0.45); // a grove from afar: its canopy darkens the land
+    if (best === 'tree') c = mix(rough, '#5d6232', 0.22); // a grove: its canopy darkens the land a little (its trees stand on it)
     else if (best === 'roof') c = GROUND_COL.concrete ?? rough;
-    const k = j * nx + i, jit = (H1(i * 131 + j, 917) - 0.5) * 0.04;
+    const k = j * nx + i, jit = (H1(i * 131 + j, 917) - 0.5) * 0.025;
     own[k] = shade(c, jit); made[k] = MADE.has(best) ? 1 : 0;
     land.set(hexToRgb(MADE.has(best) ? mix(rough, '#7d7a4a', (n.tree ?? 0) / 9) : c), k * 3);
   }
@@ -80,10 +112,12 @@ export function buildTerrain(v, aw, zLap, rough) {
   const az = (v.sc.theme.sun?.[0] ?? 0.3) * Math.PI * 2, el = 0.55, N1 = nx + 1;
   const Lx = Math.cos(az) * Math.cos(el), Ly = Math.sin(az) * Math.cos(el), Lz = Math.sin(el);
   /** @param {number} i @param {number} j */
-  const light = (i, j) => {
-    const a = Z[j * N1 + i], b = Z[j * N1 + i + 1], c = Z[(j + 1) * N1 + i], d = Z[(j + 1) * N1 + i + 1];
-    const gx = (b - a + d - c) / (2 * C), gy = (c - a + d - b) / (2 * C), L = Math.hypot(gx, gy, 1);
-    return Math.max(-0.32, Math.min(0.22, ((-gx * Lx - gy * Ly + Lz) / L - Lz) * 0.9));
+  const light = (i, j) => { // the slope over the cells round it: cell by cell the shading was a patchwork of slabs
+    const ia = Math.max(0, i - 2), ib = Math.min(nx, i + 3), ja = Math.max(0, j - 2), jb = Math.min(ny, j + 3);
+    const gx = (Z[j * N1 + ib] + Z[(j + 1) * N1 + ib] - Z[j * N1 + ia] - Z[(j + 1) * N1 + ia]) / (2 * (ib - ia) * C);
+    const gy = (Z[jb * N1 + i] + Z[jb * N1 + i + 1] - Z[ja * N1 + i] - Z[ja * N1 + i + 1]) / (2 * (jb - ja) * C);
+    const L = Math.hypot(gx, gy, 1);
+    return Math.max(-0.22, Math.min(0.16, ((-gx * Lx - gy * Ly + Lz) / L - Lz) * 0.7));
   };
   // far off, the land's colour spread over 5 by 5 cells: cell by cell it was stripes of gold and
   // olive across each far hillside
@@ -102,10 +136,40 @@ export function buildTerrain(v, aw, zLap, rough) {
     const k0 = made[k] ? 0.3 : 0.55;
     col[k] = Array.from({ length: FAR }, (_, s) => shade(mix(own[k], far, k0 + (1 - k0) * s / (FAR - 1)), lit));
   }
-  return { x0, y0, C, nx, ny, Z, col };
+  // and each cell's colour as the 3 by 3 round it: cell by cell, a far hillside was a stack of flat slabs
+  /** @type {string[][]} */ const soft = new Array(nx * ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    soft[j * nx + i] = Array.from({ length: FAR }, (_, s) => {
+      let r = 0, g = 0, b = 0, w = 0;
+      for (let t = -1; t <= 1; t++) for (let u = -1; u <= 1; u++) {
+        const a = i + u, c = j + t;
+        if (a < 0 || c < 0 || a >= nx || c >= ny) continue;
+        const [cr, cg, cb] = hexToRgb(col[c * nx + a][s]), kw = u || t ? 1 : 2;
+        r += cr * kw; g += cg * kw; b += cb * kw; w += kw;
+      }
+      return rgbToHex(r / w, g / w, b / w);
+    });
+  }
+  // the cells well clear of the course (not under its verge), which may stand up in front of what is behind them
+  const off = new Uint8Array(nx * ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    off[j * nx + i] = Math.min(DN[j * N1 + i], DN[j * N1 + i + 1], DN[(j + 1) * N1 + i], DN[(j + 1) * N1 + i + 1]) > 34 ? 1 : 0;
+  }
+  // each corner's colour close by, the cells round it averaged: near cells are drawn in pieces shaded between their
+  // corners, as one flat colour each a hillside beside the trail was a wall of hard-edged boxes
+  const CR = new Float32Array(N1 * (ny + 1) * 3);
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+    let r = 0, g = 0, b = 0, w = 0;
+    for (const [a, c] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) {
+      if (a < 0 || c < 0 || a >= nx || c >= ny) continue;
+      const [cr, cg, cb] = hexToRgb(col[c * nx + a][0]); r += cr; g += cg; b += cb; w++;
+    }
+    CR.set([r / w, g / w, b / w], (j * N1 + i) * 3);
+  }
+  return { x0, y0, C, nx, ny, Z, col: soft, off, CR };
 }
 
-const MARK_D = 220, MARKS = 26;
+const MARK_D = 220, MARKS = 12, LOD_D = 260, SHRUB_D = 620; // past LOD_D the land in cells of 2 by 2
 /**
  * Scrub, dry grass and stones dotted over a near cell, fixed to the ground (seeded by the cell), so
  * a hillside isn't one flat sheet of colour: more of them show as the cell comes nearer.
@@ -113,15 +177,23 @@ const MARK_D = 220, MARKS = 26;
  * @param {number} d @param {(col: string, d: number) => string} fog
  */
 function marks(v, ctx, T, i, j, d, fog) {
-  const base = T.col[j * T.nx + i][0], n = Math.round(MARKS * Math.min(1, (MARK_D - d) / 60));
+  const base = T.col[j * T.nx + i][0], n = Math.round(MARKS * Math.min(1, (MARK_D - d) / 60) * (d < 40 ? 6 : d < 90 ? 3 : 1));
   const pal = [fog(shade(base, -0.38), d), fog(mix(base, '#5d6a34', 0.55), d), fog(shade(base, 0.22), d), fog(mix(base, '#3f4a26', 0.7), d)];
   const id = j * 7919 + i * 104729, ap = 1 / (v.sc.dpr || 1); // one art pixel, in the ctx's units
   for (let t = 0; t < n; t++) {
     const u = H1(id + t, 401), w = H1(id + t, 402), x = T.x0 + (i + u) * T.C, y = T.y0 + (j + w) * T.C;
     const p = v.proj(x, y, terrainZ(T, x, y) + 0.05);
-    if (!p || p.x < -8 || p.x > v.sc.W + 8) continue;
+    // (one under the lens was a slab across the sky)
+    if (!p || p.d < 5 || p.x < -8 || p.x > v.sc.W + 8) continue;
     const kind = Math.floor(H1(id + t, 403) * 4), r = (kind === 2 ? 0.25 : 0.55 + H1(id + t, 404) * 0.6) * p.k;
-    if (r * 2 < ap * 0.8) continue; // under an art pixel it would only shimmer
+    if (t % 2 && d < 90) { // a tuft of dry grass: a few blades standing up from the slope
+      const bh = (0.35 + H1(id + t, 405) * 0.4) * p.k;
+      if (bh < ap * 1.5 || bh > ap * 10) continue;
+      ctx.fillStyle = t % 4 === 1 ? pal[0] : pal[2];
+      for (let q = -1; q <= 1; q++) ctx.fillRect(p.x + q * Math.max(ap, 0.12 * p.k), p.y - bh * (1 - Math.abs(q) * 0.35), ap, bh * (1 - Math.abs(q) * 0.35));
+      continue;
+    }
+    if (r * 2 < ap * 0.8 || r > ap * 4) continue; // under an art pixel it would only shimmer; close by, a slab
     const w2 = Math.max(ap, r * 2), h2 = Math.max(ap, r * (kind === 2 ? 0.6 : 1.1));
     ctx.fillStyle = pal[kind];
     ctx.fillRect(p.x - w2 / 2, p.y - h2, w2, h2);
@@ -142,23 +214,104 @@ export function terrainZ(T, x, y) {
  * @param {View} v @param {CanvasRenderingContext2D} ctx @param {Terrain} T @param {(col: string, d: number) => string} fog
  */
 export function drawTerrain(v, ctx, T, fog) {
-  const cam = v.cam, fx = v.cy_, fy = v.sy_, { x0, y0, nx, ny, Z, col } = T, N = nx + 1;
+  const cam = v.cam, fx = v.cy_, fy = v.sy_, { x0, y0, nx, ny } = T, N = nx + 1;
   const i0 = Math.max(0, Math.floor((cam.x - REACH - x0) / C)), i1 = Math.min(nx - 1, Math.ceil((cam.x + REACH - x0) / C));
   const j0 = Math.max(0, Math.floor((cam.y - REACH - y0) / C)), j1 = Math.min(ny - 1, Math.ceil((cam.y + REACH - y0) / C));
   /** @type {number[]} */ const list = [];
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const cx = x0 + (i + 0.5) * C - cam.x, cy = y0 + (j + 0.5) * C - cam.y, d = Math.hypot(cx, cy);
-    if (d > REACH) continue;
+    if (d > REACH || (d > LOD_D && (i & 1 || j & 1))) continue;
     const fwd = cx * fx + cy * fy, lat = Math.abs(-cx * fy + cy * fx);
-    if (fwd < -C || lat > fwd * 1.5 + C * 1.5) continue; // behind the lens or well out of the side of the view
+    if (fwd < -C * 2 || lat > fwd * 1.5 + C * 3) continue; // behind the lens or well out of the side of the view
+    if (stands(v, T, i, j, d, cx, cy)) continue; // drawn with the things it stands in front of (terrainItems)
     list.push(Math.round(d) * 1e7 + j * N + i);
   }
   list.sort((a, b) => b - a);
   for (const key of list) {
     const d = Math.floor(key / 1e7), id = key - d * 1e7, j = Math.floor(id / N), i = id - j * N;
-    const xa = x0 + i * C, ya = y0 + j * C;
-    v.poly(ctx, [[xa, ya, Z[j * N + i]], [xa + C, ya, Z[j * N + i + 1]], [xa + C, ya + C, Z[(j + 1) * N + i + 1]],
-      [xa, ya + C, Z[(j + 1) * N + i]]], fog(col[j * nx + i][Math.round(Math.max(0, Math.min(1, (d - NEAR_D) / (FAR_D - NEAR_D))) * (FAR - 1))], d), true);
-    if (d < MARK_D) marks(v, ctx, T, i, j, d, fog);
+    cell(v, ctx, T, i, j, d, fog);
+  }
+}
+
+/** one cell of the land, d from the lens @param {View} v @param {CanvasRenderingContext2D} ctx @param {Terrain} T
+ * @param {number} i @param {number} j @param {number} d @param {(col: string, d: number) => string} fog */
+function cell(v, ctx, T, i, j, d, fog) {
+  const { x0, y0, nx, ny, Z, col } = T, N = nx + 1, xa = x0 + i * C, ya = y0 + j * C;
+  const k = d > LOD_D && i + 2 <= nx && j + 2 <= ny ? 2 : 1, kC = k * C;
+  const n = d < 50 ? 4 : d < LOD_D ? 2 : 1;
+  if (n > 1) { // in n by n pieces, each its corners' colours and heights eased between
+    const { CR } = T, q = (/** @type {number} */ a, /** @type {number} */ b) => (b * N + a) * 3;
+    const c00 = q(i, j), c10 = q(i + 1, j), c01 = q(i, j + 1), c11 = q(i + 1, j + 1);
+    for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
+      const u = (a + 0.5) / n, w = (b + 0.5) / n, m = [0, 1, 2].map((e) => (CR[c00 + e] * (1 - u) + CR[c10 + e] * u) * (1 - w)
+          + (CR[c01 + e] * (1 - u) + CR[c11 + e] * u) * w);
+      const pts = [[a, b], [a + 1, b], [a + 1, b + 1], [a, b + 1]].map(([s, t]) => {
+        const x = xa + (s / n) * C, y = ya + (t / n) * C; return [x, y, terrainZ(T, x, y)];
+      });
+      v.poly(ctx, pts, fog(rgbToHex(m[0], m[1], m[2]), d), true);
+    }
+  } else {
+    v.poly(ctx, [[xa, ya, Z[j * N + i]], [xa + kC, ya, Z[j * N + i + k]], [xa + kC, ya + kC, Z[(j + k) * N + i + k]],
+      [xa, ya + kC, Z[(j + k) * N + i]]], fog(col[j * nx + i][Math.round(Math.max(0, Math.min(1, (d - NEAR_D) / (FAR_D - NEAR_D))) * (FAR - 1))], d), true);
+  }
+  if (d < MARK_D) marks(v, ctx, T, i, j, d, fog);
+  else if (d < SHRUB_D) shrubs(v, ctx, T, i, j, k, d, fog);
+}
+
+/**
+ * Past the near marks, the chaparral: a few dark bushes on each cell, metres across, so a far hillside reads as
+ * the dry grass dotted with scrub it is, not one sheet of colour. @param {View} v @param {CanvasRenderingContext2D} ctx
+ * @param {Terrain} T @param {number} i @param {number} j @param {number} k cells across (2 past LOD_D)
+ * @param {number} d @param {(col: string, d: number) => string} fog
+ */
+function shrubs(v, ctx, T, i, j, k, d, fog) {
+  const n = 3 * k * k, ap = 1 / (v.sc.dpr || 1), id = j * 7919 + i * 104729;
+  const dark = fog('#4b5530', d), mid = fog('#626a3a', d);
+  for (let t = 0; t < n; t++) {
+    if (H1(id + t, 411) > 0.55) continue;
+    const x = T.x0 + (i + H1(id + t, 412) * k) * T.C, y = T.y0 + (j + H1(id + t, 413) * k) * T.C;
+    const p = v.proj(x, y, terrainZ(T, x, y));
+    if (!p || p.d < 8 || p.x < -8 || p.x > v.sc.W + 8) continue;
+    const sz = 1.6 + H1(id + t, 414) * 2.6, w = Math.max(ap, sz * p.k), h = Math.max(ap, sz * 0.55 * p.k);
+    if (w > ap * 16) continue;
+    ctx.fillStyle = H1(id + t, 415) < 0.5 ? dark : mid;
+    ctx.fillRect(p.x - w / 2, p.y - h, w, h);
+  }
+}
+
+/**
+ * Whether a cell (d from the lens, its middle cx, cy from it) is drawn sorted in with what stands on the land:
+ * well clear of the course and not behind the lens. @param {View} v @param {Terrain} T
+ * @param {number} i @param {number} j @param {number} d @param {number} cx @param {number} cy
+ */
+function stands(v, T, i, j, d, cx, cy) {
+  // all of it (a crest hides what is past it as much as a steep face does), but under the verge: that lies on it
+  return !!T.off[j * T.nx + i] && d >= 6 && cx * v.cy_ + cy * v.sy_ >= -C;
+}
+
+/**
+ * The hillsides that face the lens, clear of the course, as items sorted in with the trees and runners: drawn
+ * only under everything, a hill beside the course was painted over by the trees, the course and the runners
+ * beyond it. Each sorts by its far corner, so what stands on it comes after it.
+ * @param {View} v @param {Terrain} T @param {import('./chase.js').Item[]} items
+ */
+export function terrainItems(v, T, items) {
+  const S = v._S ?? [];
+  if (!S.length) return;
+  const cam = v.cam, fx = v.cy_, fy = v.sy_, { x0, y0, nx, ny } = T;
+  const i0 = Math.max(0, Math.floor((cam.x - REACH - x0) / C)), i1 = Math.min(nx - 1, Math.ceil((cam.x + REACH - x0) / C));
+  const j0 = Math.max(0, Math.floor((cam.y - REACH - y0) / C)), j1 = Math.min(ny - 1, Math.ceil((cam.y + REACH - y0) / C));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const cx = x0 + (i + 0.5) * C - cam.x, cy = y0 + (j + 0.5) * C - cam.y, d = Math.hypot(cx, cy);
+    if (d > REACH || (d > LOD_D && (i & 1 || j & 1))) continue;
+    const fwd = cx * fx + cy * fy, lat = Math.abs(-cx * fy + cy * fx);
+    if (fwd < -C * 2 || lat > fwd * 1.5 + C * 3) continue; // as drawTerrain culls
+    if (!stands(v, T, i, j, d, cx, cy)) continue;
+    const k = d > LOD_D && i + 2 <= nx && j + 2 <= ny ? 2 : 1;
+    let far = 0;
+    for (const [u, w] of [[0, 0], [k, 0], [0, k], [k, k]]) {
+      far = Math.max(far, (x0 + (i + u) * C - cam.x) * fx + (y0 + (j + w) * C - cam.y) * fy);
+    }
+    items.push({ s: v.sAtDepth(S, far + 0.5), d: far + 0.5, k: 'scn', draw: (ctx, fog) => cell(v, ctx, T, i, j, d, fog) });
   }
 }

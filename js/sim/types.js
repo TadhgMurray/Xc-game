@@ -24,12 +24,12 @@
  *   name?: string, zoom?: number, wall?: string, roof?: string, open?: boolean }} Landmark
  */
 
-/** @typedef {'autumn' | 'eucalyptus' | 'conifer' | 'palm' | 'poplar' | 'bare'} TreeKind */
+/** @typedef {'autumn' | 'eucalyptus' | 'conifer' | 'palm' | 'poplar' | 'bare' | 'oak'} TreeKind */
 /**
  * How a venue looks.
  * @typedef {{ sky: [string, string], sun: [number, number, string], backdrop: string, back: string,
  *   trees: TreeKind, grass: string, rough: string, dirt: string, crowd: number, leaves?: boolean,
- *   heat?: boolean, dry?: boolean, breath?: boolean, board?: number, lights?: boolean, roof?: 'barrel'|'flat' }} Theme
+ *   heat?: boolean, dry?: boolean, oaks?: boolean, breath?: boolean, board?: number, lights?: boolean, roof?: 'barrel'|'flat' }} Theme
  */
 
 /** An indoor oval: straight length, lanes, lane width (m), banking (degrees). */

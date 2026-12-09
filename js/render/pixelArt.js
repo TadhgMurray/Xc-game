@@ -36,11 +36,11 @@ const BARK = { eucalyptus: '#c2b49a', palm: '#8a7558', conifer: '#4a3a2e' };
 const barkHex = (P) => BARK[P.kind] ?? '#54443a';
 // by species: width over height, limbs from the fork and their length; trunk width by form
 /** @type {Record<string, number | undefined>} */
-const WIDTH = { conifer: 0.4, poplar: 0.3, palm: 0.8, eucalyptus: 0.85, bare: 0.8 };
+const WIDTH = { conifer: 0.4, poplar: 0.3, palm: 0.8, eucalyptus: 0.85, bare: 0.8, oak: 1.3 };
 /** @type {Record<string, number | undefined>} */
-const LIMBS = { poplar: 4, eucalyptus: 3 };
+const LIMBS = { poplar: 4, eucalyptus: 3, oak: 5 };
 /** @type {Record<string, number | undefined>} */
-const LIMB_LEN = { poplar: 0.4, bare: 0.25 };
+const LIMB_LEN = { poplar: 0.4, bare: 0.25, oak: 0.3 };
 /** @type {Record<string, number | undefined>} */
 const TRUNK = { conifer: 0.03, bare: 0.04 };
 
@@ -111,10 +111,11 @@ export function treePlan(kind, seed, autumn) {
         fronds: Array.from({ length: n },
             (_, i) => ({ a: (i / n) * TAU + R.range(-0.2, 0.2), L: R.range(0.3, 0.42), droop: R.range(0.6, 1.1) })) };
   }
-  const euc = kind === 'eucalyptus', poplar = kind === 'poplar', bare = kind === 'bare';
+  const euc = kind === 'eucalyptus', poplar = kind === 'poplar', bare = kind === 'bare', oak = kind === 'oak';
   // branches: from the fork, as fractions of the height (y up from the ground)
   let fork = 0.12;
-  if (!poplar) fork = euc ? R.range(0.34, 0.44) : R.range(0.24, 0.32);
+  if (oak) fork = R.range(0.14, 0.2); // a coast live oak: a short trunk, the limbs spreading low
+  else if (!poplar) fork = euc ? R.range(0.34, 0.44) : R.range(0.24, 0.32);
   /** @type {Limb[]} */
   const limbs = [];
   /** @param {number} x @param {number} y @param {number} ang @param {number} len @param {number[]} wd [width, depth] */
@@ -132,7 +133,8 @@ export function treePlan(kind, seed, autumn) {
   };
   const nL = LIMBS[kind] ?? R.int(3, 4);
   for (let i = 0; i < nL; i++) {
-    const a = Math.PI / 2 + (i - (nL - 1) / 2) * (poplar ? 0.12 : R.range(bare ? 0.26 : 0.38, bare ? 0.4 : 0.55)) +
+    const a = Math.PI / 2 + (i - (nL - 1) / 2) * (poplar ? 0.12 : oak ? R.range(0.42, 0.5) :
+        R.range(bare ? 0.26 : 0.38, bare ? 0.4 : 0.55)) +
         R.range(-0.1, 0.1);
     const len = LIMB_LEN[kind] ?? 0.22;
     limb(cx, fork, a, len * R.range(0.9, 1.15), [bare ? 0.03 : 0.035, bare ? 4 : 2]);
@@ -151,7 +153,8 @@ function crownPlan(R, { kind, wk, cx, fork, limbs }, autumn) {
   const euc = kind === 'eucalyptus', poplar = kind === 'poplar';
   const crx = wk * (poplar ? 0.4 : 0.46), ccy = poplar ? 0.56 : 0.62;
   let cry = 0.34, rk = 0.36, nC = 14, nH = 4;
-  if (poplar) { cry = 0.42; rk = 0.45; nC = 18; nH = 2; } else if (euc) { cry = 0.36; rk = 0.3; nC = 18; nH = 7; } // wispy, hanging, gappy
+  if (kind === 'oak') { cry = 0.36; rk = 0.42; nC = 26; nH = 2; } // a low dense dome, dark
+  else if (poplar) { cry = 0.42; rk = 0.45; nC = 18; nH = 2; } else if (euc) { cry = 0.36; rk = 0.3; nC = 18; nH = 7; } // wispy, hanging, gappy
   const r0 = Math.min(crx, cry) * rk;
   const clumps = limbs.map(([, , ex, ey]) => [ex + R.range(-1, 1) * crx * 0.12, ey + R.range(-0.4, 1) * cry * 0.12,
       r0 * R.range(0.75, 1.1)]);
@@ -165,7 +168,9 @@ function crownPlan(R, { kind, wk, cx, fork, limbs }, autumn) {
   }
   const holes = Array.from({ length: nH },
       () => [cx + R.range(-0.6, 0.6) * crx, ccy + R.range(-0.6, 0.3) * cry, R.range(0.012, 0.03)]);
-  return { crown: { crx, cry, ccy }, clumps, holes, cols: leafCols(R, euc, autumn), altK: R.range(0.15, 0.4),
+  const cols = kind === 'oak' ? [R.pick(['#3b4f2d', '#425632', '#36482a']), R.pick(['#4f6238', '#33442a'])] :
+    leafCols(R, euc, autumn);
+  return { crown: { crx, cry, ccy: kind === 'oak' ? 0.56 : ccy }, clumps, holes, cols, altK: R.range(0.15, 0.4),
       salt: R.int(0, 1e6) };
 }
 /** @param {RNG} R @param {boolean} euc @param {boolean} autumn @returns {string[]} */

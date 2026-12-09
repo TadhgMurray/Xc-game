@@ -280,6 +280,7 @@ export class Scene {
     this.pwQ = null; this.pwDone = false; // the other view, made in the background (prewarm)
     this.side = null;
     this.treeKinds = theme.trees === 'palm' ? ['palm', 'eucalyptus'] : [theme.trees];
+    if (theme.oaks) this.treeKinds = ['oak', theme.trees]; // live oaks among them (Mt. SAC's hills)
     const sameQ = this.quant && this.quantFor === course && !this.opts.shared;
     if (!sameQ) { this.quant = this.quantizer(); this.gq = null; this.quantFor = course; }
     if (!this.gq && this.quant && gpuQuantOk() && !(this.pp?.layer)) {

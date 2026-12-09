@@ -249,25 +249,31 @@ function raisedField(v, aw, T, kind, ci, cj, up, ring) {
     const h0 = hb(a), h1 = hb(a + sw);
     stripes.push(flat([[a, bc - h0], [a + sw, bc - h1], [a + sw, bc + h1], [a, bc + h0]], 0.03));
   }
-  // the bank: each side cut in lengths of 8 m, its foot out on the land
-  const banks = [];
+  // the bank: each side one smooth slope, its foot a fixed way out on the land (never above the top)
+  const banks = [], OUT = 6;
+  /** a point of the foot @param {number} a @param {number} b */
+  const footAt = (a, b) => {
+    const [x, y] = world(a, b, 0);
+    return /** @type {[number, number, number]} */ ([x, y, Math.min(terrainZ(T, x, y), zTop) - 0.08]);
+  };
+  const nrm = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // outward, for the corners in order
   for (let s = 0; s < 4; s++) {
-    const [pa, pb] = corners[s], [qa, qb] = corners[(s + 1) % 4], len = Math.hypot(qa - pa, qb - pb), m = Math.ceil(len / 8);
-    const na = (qb - pb) / len, nb = -(qa - pa) / len; // outward, for corners in this order
-    for (let k = 0; k < m; k++) {
-      const ta = pa + ((qa - pa) * k) / m, tb = pb + ((qb - pb) * k) / m, sa = pa + ((qa - pa) * (k + 1)) / m,
-        sb = pb + ((qb - pb) * (k + 1)) / m;
-      const foot = (/** @type {number} */ a, /** @type {number} */ b) => {
-        const [x, y] = world(a, b, 0), dz = zTop - terrainZ(T, x, y), out = Math.max(1.5, dz * 1.6);
-        const [fx, fy] = world(a + na * out, b + nb * out, 0);
-        return /** @type {[number, number, number]} */ ([fx, fy, terrainZ(T, fx, fy) - 0.1]);
-      };
-      const [mx, my] = world((ta + sa) / 2, (tb + sb) / 2, 0), [nx, ny] = world(na, nb, 0);
-      const fa = foot(ta, tb), fb = foot(sa, sb);
-      if (fa[2] > zTop - 0.3 && fb[2] > zTop - 0.3) continue; // the land as high as the top here: no bank
-      banks.push({ q: /** @type {Quad} */ ([fa, fb, world(sa, sb, zTop), world(ta, tb, zTop)]),
-        nx: nx - ox, ny: ny - oy, mx, my });
+    const [pa, pb] = corners[s], [qa, qb] = corners[(s + 1) % 4], [na, nb] = nrm[s], len = Math.hypot(qa - pa, qb - pb);
+    const m = Math.max(2, Math.ceil(len / 4)), top = [], foot = [];
+    for (let k = 0; k <= m; k++) {
+      const a = pa + ((qa - pa) * k) / m, b = pb + ((qb - pb) * k) / m;
+      top.push(world(a, b, zTop)); foot.push(footAt(a + na * OUT, b + nb * OUT));
     }
+    const [mx, my] = world((pa + qa) / 2, (pb + qb) / 2, 0), [ex, ey] = world(na, nb, 0);
+    banks.push({ q: /** @type {Quad} */ ([...top, ...foot.reverse()]), nx: ex - ox, ny: ey - oy, mx, my });
+    // the rounded corner to the next side
+    const [ma, mb] = nrm[(s + 1) % 4], c = [];
+    for (let k = 0; k <= 4; k++) {
+      const an = Math.atan2(nb, na) + (angTo(Math.atan2(nb, na), Math.atan2(mb, ma)) * k) / 4;
+      c.push(footAt(qa + Math.cos(an) * OUT, qb + Math.sin(an) * OUT));
+    }
+    const [cx2, cy2] = world(qa, qb, 0), [fx, fy] = world(na + ma, nb + mb, 0);
+    banks.push({ q: /** @type {Quad} */ ([world(qa, qb, zTop), ...c]), nx: fx - ox, ny: fy - oy, mx: cx2, my: cy2 });
   }
   const fence = corners.map(([a, b], s) => {
     const [c, d] = corners[(s + 1) % 4];
@@ -282,34 +288,45 @@ function raisedField(v, aw, T, kind, ci, cj, up, ring) {
   };
 }
 
+/** the turn from angle p to angle q, the short way @param {number} p @param {number} q */
+function angTo(p, q) { return ((((q - p) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; }
+
 /** a raised field, drawn whole: its bank, top, track, infield and fence @param {View} v
  * @param {CanvasRenderingContext2D} ctx @param {Raised} f @param {Fog} fog */
 function drawRaised(v, ctx, f, fog) {
   const cam = v.cam, d = Math.hypot(f.cx - cam.x, f.cy - cam.y);
-  const banks = f.banks.filter((b) => b.nx * (cam.x - b.mx) + b.ny * (cam.y - b.my) > 0)
-    .sort((p, q) => Math.hypot(q.mx - cam.x, q.my - cam.y) - Math.hypot(p.mx - cam.x, p.my - cam.y));
-  for (const b of banks) v.poly(ctx, b.q, fog(BANK, d), true);
-  v.poly(ctx, f.top, fog(MARGIN, d), true);
-  v.poly(ctx, f.outer, fog(TRACK, d), true);
-  v.poly(ctx, f.inner, fog(LAWN_TOP, d), true);
-  for (const s of f.stripes) v.poly(ctx, s, fog(shade(LAWN_TOP, 0.07), d));
-  ctx.beginPath();
-  if (v.path(ctx, f.lane)) { // a lane line round the middle of the track
-    ctx.strokeStyle = fog('#efe6d6', d); ctx.lineWidth = Math.max(1, (0.12 * v.F) / Math.max(4, d)); ctx.stroke();
-  }
-  // the fence round the top: posts every 3 m, a mesh you see through, a top rail; the far sides first
-  const sides = f.fence.map((s) => ({ s, dd: Math.hypot((s[0][0] + s[1][0]) / 2 - cam.x, (s[0][1] + s[1][1]) / 2 - cam.y) }))
-    .sort((p, q) => q.dd - p.dd);
-  const z0 = f.zTop, z1 = f.zTop + 1.8, metal = fog('#9ea3a6', d);
-  for (const { s: [[ax, ay], [bx, by]] } of sides) {
-    ctx.globalAlpha = 0.22;
-    v.poly(ctx, [[ax, ay, z0], [bx, by, z0], [bx, by, z1], [ax, ay, z1]], metal);
-    ctx.globalAlpha = 1; ctx.strokeStyle = metal;
-    const len = Math.hypot(bx - ax, by - ay), m = Math.ceil(len / 3);
-    for (let k = 0; k <= m; k++) {
-      const x = ax + ((bx - ax) * k) / m, y = ay + ((by - ay) * k) / m;
-      v.line(ctx, v.proj(x, y, z0), v.proj(x, y, z1), 0.06);
+  const faces = (/** @type {{ nx: number, ny: number, mx: number, my: number }} */ b) => b.nx * (cam.x - b.mx) + b.ny * (cam.y - b.my) > 0;
+  const dist = (/** @type {{ mx: number, my: number }} */ b) => Math.hypot(b.mx - cam.x, b.my - cam.y);
+  const above = cam.z > f.zTop;
+  if (above) { // the top seen from over it
+    v.poly(ctx, f.top, fog(MARGIN, d), true);
+    v.poly(ctx, f.outer, fog(TRACK, d), true);
+    v.poly(ctx, f.inner, fog(LAWN_TOP, d), true);
+    for (const s of f.stripes) v.poly(ctx, s, fog(shade(LAWN_TOP, 0.07), d));
+    ctx.beginPath();
+    if (v.path(ctx, f.lane)) { // a lane line round the middle of the track
+      ctx.strokeStyle = fog('#efe6d6', d); ctx.lineWidth = Math.max(1, (0.12 * v.F) / Math.max(4, d)); ctx.stroke();
     }
-    v.line(ctx, v.proj(ax, ay, z1), v.proj(bx, by, z1), 0.05);
   }
+  const sides = f.fence.map((s, i) => ({ s, mx: (s[0][0] + s[1][0]) / 2, my: (s[0][1] + s[1][1]) / 2, nx: f.banks[i * 2].nx,
+    ny: f.banks[i * 2].ny }));
+  for (const sd of sides.filter((x) => !faces(x)).sort((p, q) => dist(q) - dist(p))) fenceSide(v, ctx, f, sd.s, fog, d);
+  for (const b of f.banks.filter(faces).sort((p, q) => dist(q) - dist(p))) v.poly(ctx, b.q, fog(BANK, d), true);
+  for (const sd of sides.filter(faces).sort((p, q) => dist(q) - dist(p))) fenceSide(v, ctx, f, sd.s, fog, d);
+}
+
+/** one side of the fence round the top: posts every 3 m, a mesh you see through, a top rail
+ * @param {View} v @param {CanvasRenderingContext2D} ctx @param {Raised} f @param {[number, number][]} s
+ * @param {Fog} fog @param {number} d */
+function fenceSide(v, ctx, f, [[ax, ay], [bx, by]], fog, d) {
+  const z0 = f.zTop, z1 = f.zTop + 1.8, metal = fog('#9ea3a6', d);
+  ctx.globalAlpha = 0.22;
+  v.poly(ctx, [[ax, ay, z0], [bx, by, z0], [bx, by, z1], [ax, ay, z1]], metal);
+  ctx.globalAlpha = 1; ctx.strokeStyle = metal;
+  const len = Math.hypot(bx - ax, by - ay), m = Math.ceil(len / 3);
+  for (let k = 0; k <= m; k++) {
+    const x = ax + ((bx - ax) * k) / m, y = ay + ((by - ay) * k) / m;
+    v.line(ctx, v.proj(x, y, z0), v.proj(x, y, z1), 0.06);
+  }
+  v.line(ctx, v.proj(ax, ay, z1), v.proj(bx, by, z1), 0.05);
 }

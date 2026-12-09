@@ -67,7 +67,18 @@ const srv = http.createServer((q, s) => {
     // --shoot: then film as usual from here (the probe can switch parts of the view off, to see what draws what)
     if (!opt('shoot', '')) { await b.close(); srv.close(); return; }
   }
-  if (every > 0) {
+  // --s a,b,c: one still as the runner followed reaches each of these metres of course (to set beside a
+  // film of the real course at the same places); written f-000.png... in that order
+  if (opt('s', '')) {
+    const list = opt('s', '').split(',').map(Number);
+    for (let i = 0; i < list.length; i++) {
+      const rt = await pg.evaluate((m) => { const S = globalThis.__film.screen, sp = S.state.speed; S.state.speed = 1;
+        const f = () => S.scene.follow ?? S.race.player; let n = 0;
+        while (f().s < m && !S.race.done && n++ < 200000) S.filmStep(0.1, true); S.state.speed = sp; return S.race.t; }, list[i]);
+      await settle();
+      await shot(i); meta.push({ i, t: rt, s: list[i] });
+    }
+  } else if (every > 0) {
     for (let t = every, i = 0; ; t += every, i++) {
       const rt = await seek(t);
       await settle();
