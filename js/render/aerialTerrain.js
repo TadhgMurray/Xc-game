@@ -93,7 +93,10 @@ export function buildTerrain(v, aw, zLap, rough) {
     // (level with the trail to 2 m past its edge: higher, the land beside it stood over the lens)
     const lim = pn >= 0 ? 0.25 * Math.max(0, Math.sqrt(dn) - (v.hwL?.[pn] ?? 3) - 2) : Infinity, zc = pn >= 0 ? zLap(pn) : 0;
     // (what stands above that is pressed down, not cut off: cut off, the bank was one flat wedge)
-    Z[j * (nx + 1) + i] = zRaw <= zc + lim ? zRaw : zc + lim + (zRaw - zc - lim) * 0.3;
+    // only by the trail: from 40 m out it eases back to the land as it is, so a real hill seen over the course still
+    // stands as high as it does (and there's no step where the easing ends)
+    const ease = Math.max(0, Math.min(1, (140 - Math.sqrt(dn)) / 100));
+    Z[j * (nx + 1) + i] = zRaw <= zc + lim ? zRaw : zRaw - (zRaw - zc - lim) * 0.7 * ease;
   }
   // a cell's colour: what most of the map under it is, a shade either way so the land isn't one flat sheet
   /** @type {string[]} */ const own = new Array(nx * ny);
