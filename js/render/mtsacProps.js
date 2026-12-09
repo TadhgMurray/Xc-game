@@ -344,6 +344,6 @@ function drawScoreboard(v, ctx, s, fog) {
 function drawLightTower(v, ctx, s, fog) {
   const o = v.hw(s) + 17.5, d = far(v, s, o);
   if (d > 900) return;
-  post(v, ctx, s, o, 0.7, 36, fog('#8a9298', d), 11.5);
+  post(v, ctx, s, o, 0.9, 36, fog('#8a9298', d)); // a mast from the ground: from far off the stands it stood on aren't drawn
   v.poly(ctx, [W3(v, s, o - 2.6, 34), W3(v, s, o + 2.6, 34), W3(v, s, o + 2.6, 37), W3(v, s, o - 2.6, 37)], fog('#dfe5ea', d));
 }
