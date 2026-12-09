@@ -228,10 +228,17 @@ function drawShrub(v, ctx, [s, side, off, sz, r], fog) {
   const X = (/** @type {number} */ i) => x0 + Math.round(i * cw), Y = (/** @type {number} */ j) => y0 - Math.round(j * ch);
   const fc = pal.map((c) => fog(c, p.d));
   ctx.fillStyle = fog(shade(pal[0], -0.2), p.d);
-  ctx.fillRect(X(-1), Y(1), X(NC + 1) - X(-1), Y(0) - Y(1));
+  ctx.fillRect(X(Math.round(NC * 0.1)), Y(1), X(Math.round(NC * 0.9)) - X(Math.round(NC * 0.1)), Y(0) - Y(1));
+  // its outline: three overlapping mounds of their own widths and heights (one dome cut in columns was a box with a
+  // flat top and straight sides)
+  const lobes = [0, 1, 2].map((n) => ({ c: (H1(r * 977 + n, 71) - 0.5) * 0.9, w: 0.45 + H1(r * 977 + n, 72) * 0.4,
+    h: n === 0 ? 1 : 0.55 + H1(r * 977 + n, 73) * 0.35 }));
+  const prof = (/** @type {number} */ u) => Math.max(0, ...lobes.map((L) => {
+    const z = (u - L.c) / L.w; return z * z < 1 ? L.h * Math.sqrt(1 - z * z) : 0;
+  }));
   for (let i = 0; i < NC; i++) {
     const u = (i + 0.5) / NC * 2 - 1, col = Math.round(i * 40 / NC);
-    const rows = Math.round(NR * Math.sqrt(Math.max(0, 1 - u * u)) * (0.8 + 0.4 * H1(col + r * 97, 77)));
+    const rows = Math.round(NR * prof(u) * (0.85 + 0.3 * H1(col + r * 97, 77)));
     for (let j = 0; j < rows; j++) {
       const t = (j + 0.5) / Math.max(1, rows), row = Math.round(j * 40 / NC);
       const lit = u * sun * 0.9 + t * 1.3 + (H1((col >> 1) * 31 + (row >> 1), 78 + r) - 0.5) * 0.7;

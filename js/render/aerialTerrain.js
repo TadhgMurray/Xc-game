@@ -46,7 +46,7 @@ export function demOf(id, placed) {
 /** @typedef {import('./aerialWorld.js').AerialWorld} AerialWorld */
 /**
  * @typedef {{ x0: number, y0: number, C: number, nx: number, ny: number, Z: Float32Array, col: string[][], off: Uint8Array,
- *   CR: Float32Array }} Terrain
+ *   CR: Float32Array, RGB: Uint8Array }} Terrain
  *   nx by ny cells of C metres from (x0, y0); Z the height at each of the (nx + 1) by (ny + 1) corners; col each
  *   cell's colour in FAR steps, from its own near by to the land's far off
  */
@@ -184,10 +184,26 @@ export function buildTerrain(v, aw, zLap, rough) {
     }
     CR.set([r / w, g / w, b / w], (j * N1 + i) * 3);
   }
-  return { x0, y0, C, nx, ny, Z, col: soft, off, CR };
+  // the far colours as numbers, for the pieces a middle-distance cell is shaded in between its corners
+  const RGB = new Uint8Array(nx * ny * FAR * 3);
+  for (let k = 0; k < nx * ny; k++) for (let s = 0; s < FAR; s++) RGB.set(hexToRgb(soft[k][s]), (k * FAR + s) * 3);
+  return { x0, y0, C, nx, ny, Z, col: soft, off, CR, RGB };
 }
 
-const MARK_D = 220, MARKS = 12, LOD_D = 260, SHRUB_D = 620; // past LOD_D the land in cells of 2 by 2
+const MARK_D = 220, MARKS = 12, LOD_D = 260, SHRUB_D = 620, BLEND_D = 650;
+
+/** A corner's far colour (step st), the cells round it averaged @param {Terrain} T @param {number} a @param {number} b
+ * @param {number} st @returns {number[]} */
+function cornerRGB(T, a, b, st) {
+  const { nx, ny, RGB } = T, o = [0, 0, 0];
+  let w = 0;
+  for (let c = b - 1; c <= b; c++) for (let e = a - 1; e <= a; e++) {
+    if (e < 0 || c < 0 || e >= nx || c >= ny) continue;
+    const q = ((c * nx + e) * FAR + st) * 3;
+    o[0] += RGB[q]; o[1] += RGB[q + 1]; o[2] += RGB[q + 2]; w++;
+  }
+  return o.map((x) => x / (w || 1));
+} // past LOD_D the land in cells of 2 by 2
 /**
  * Scrub, dry grass and stones dotted over a near cell, fixed to the ground (seeded by the cell), so
  * a hillside isn't one flat sheet of colour: more of them show as the cell comes nearer.
@@ -299,8 +315,22 @@ function cell(v, ctx, T, i, j, d, fog, k) {
       v.poly(ctx, pts, fog(rgbToHex(m[0], m[1], m[2]), d), true);
     }
   } else {
-    v.poly(ctx, [[xa, ya, Z[j * N + i]], [xa + kC, ya, Z[j * N + i + k]], [xa + kC, ya + kC, Z[(j + k) * N + i + k]],
-      [xa, ya + kC, Z[(j + k) * N + i]]], fog(col[j * nx + i][Math.round(Math.max(0, Math.min(1, (d - NEAR_D) / (FAR_D - NEAR_D))) * (FAR - 1))], d), true);
+    const st = Math.round(Math.max(0, Math.min(1, (d - NEAR_D) / (FAR_D - NEAR_D))) * (FAR - 1));
+    if (d < BLEND_D) { // in 2 by 2 pieces, each shaded between the corners: one flat colour a cell, a green field on
+      // a gold hillside was a hard-edged square
+      const c4 = [[i, j], [i + k, j], [i, j + k], [i + k, j + k]].map(([a, b]) => cornerRGB(T, a, b, st));
+      for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
+        const u = (a + 0.5) / 2, w = (b + 0.5) / 2, m = [0, 1, 2].map((e) => (c4[0][e] * (1 - u) + c4[1][e] * u) * (1 - w)
+            + (c4[2][e] * (1 - u) + c4[3][e] * u) * w);
+        const pts = [[a, b], [a + 1, b], [a + 1, b + 1], [a, b + 1]].map(([p, q]) => {
+          const x = xa + (p / 2) * kC, y = ya + (q / 2) * kC; return [x, y, terrainZ(T, x, y)];
+        });
+        v.poly(ctx, pts, fog(rgbToHex(m[0], m[1], m[2]), d), true);
+      }
+    } else {
+      v.poly(ctx, [[xa, ya, Z[j * N + i]], [xa + kC, ya, Z[j * N + i + k]], [xa + kC, ya + kC, Z[(j + k) * N + i + k]],
+        [xa, ya + kC, Z[(j + k) * N + i]]], fog(col[j * nx + i][st], d), true);
+    }
   }
   if (d < MARK_D) marks(v, ctx, T, i, j, d, fog);
   else if (d < SHRUB_D) shrubs(v, ctx, T, i, j, k, d, fog);
