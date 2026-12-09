@@ -7,6 +7,7 @@ import { AERIALS, aerialCells, GROUND } from '../data/aerials.js';
 /**
  * @typedef {object} AerialWorld
  * @property {(x: number, y: number) => string | null} kind  the ground at a world point (null off the grid)
+ * @property {(x: number, y: number) => [number, number]} frac  the cell at a world point, fractional (its middle at i + 0.5)
  * @property {(x: number, y: number) => number} index  the cell at a world point (-1 off the grid)
  * @property {(i: number, j: number) => [number, number]} world  the middle of cell (i, j) in the world
  * @property {Uint8Array} cells
@@ -34,6 +35,10 @@ export function aerialWorld(course, plan) {
   const out = {
     cells, w, h, size: Math.hypot(ta, tb) * k,
     kind(x, y) { const q = out.index(x, y); return q < 0 ? null : GROUND[cells[q]]; },
+    frac(x, y) {
+      const mx = (x - ox) / k - te, my = -(y - oy) / k - tf;
+      return [(td * mx - tc * my) / det, (-tb * mx + ta * my) / det];
+    },
     index(x, y) {
       const mx = (x - ox) / k - te, my = -(y - oy) / k - tf;
       const i = Math.floor((td * mx - tc * my) / det), j = Math.floor((-tb * mx + ta * my) / det);

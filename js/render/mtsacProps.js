@@ -123,8 +123,8 @@ export function mtsacItems(v, items, cs, sMax) {
     if (inSpans(mid, GAUNTLET_WALL)) add(s0 + 0.01, (ctx, fog) => gauntletWall(v, ctx, s0, s1, fog));
     if (mid >= 3431 && mid <= 3504) add(s0 + 0.01, (ctx, fog) => garage(v, ctx, s0, s1, fog));
     // Hilmer Lodge: the grandstand along the home straight only; round the rest of the oval a low grass berm
-    if (mid >= D - 95 && mid <= D + 20) add(s0 + 0.01, (ctx, fog) => stands(v, ctx, s0, s1, fog));
-    else if (mid >= 4470 && mid <= D + 160) add(s0 + 0.01, (ctx, fog) => berm(v, ctx, s0, s1, fog));
+    if (mid >= D - 95 && mid <= D) add(s0 + 0.01, (ctx, fog) => stands(v, ctx, s0, s1, fog));
+    else if (mid >= 4470 && mid < D - 95) add(s0 + 0.01, (ctx, fog) => berm(v, ctx, s0, s1, fog));
   }
   // chaparral: coyote brush, sage and buckwheat dotted over the dry hillsides off the trail
   const s1 = Math.min(sMax, 4463);
@@ -137,6 +137,44 @@ export function mtsacItems(v, items, cs, sMax) {
       items.push({ s: sm, k: 'scn', draw: (ctx, fog) => drawShrub(v, ctx, [sm, side, off, sz, H1(m, salt + 4)], fog) });
     }
   }
+}
+
+/**
+ * Mt. SAC's structures as the venue model wants them (venueModel.js): each face a world polygon whose corners carry
+ * their height over the ground, each post, pier and mast a block, drawn by the same code that draws them in the view.
+ * @param {View} v @returns {({ pts: Vec3[], col: string, box?: undefined } | { box: [number, number][], h0: number,
+ *   h: number, col: string, pts?: undefined })[]}
+ */
+export function mtsacGeometry(v) {
+  /** @type {any[]} */ const out = [];
+  const ctx = /** @type {any} */ ({ globalAlpha: 1, set strokeStyle(/** @type {string} */ _c) { /* lines are not solid */ }, set lineWidth(/** @type {number} */ _w) { /* nor these */ },
+    beginPath() { /* the model has no strokes */ }, moveTo() { /* */ }, lineTo() { /* */ }, stroke() { /* */ } });
+  const rec = /** @type {any} */ (Object.create(v));
+  rec.z = () => 0; // heights over the ground, which the model lays them on
+  rec.poly = (/** @type {unknown} */ _c, /** @type {Vec3[]} */ pts, /** @type {string} */ col) => {
+    if (ctx.globalAlpha > 0.99) out.push({ pts: pts.map((p) => [p[0], p[1], p[2]]), col }); // a see-through mesh is no solid
+  };
+  rec.line = () => { /* lines are not solid */ };
+  rec.box = (/** @type {[number, number][]} */ box, /** @type {number} */ h0, /** @type {number} */ h, /** @type {string} */ col) =>
+    out.push({ box, h0, h, col });
+  const fog = (/** @type {string} */ c) => c, D = v.sc.track.D;
+  /** @param {number} s */
+  const at = (s) => { const a = v.at(s); rec.cam = { x: a.x, y: a.y, z: 1e4 }; };
+  at(2600); drawOverpass(rec, ctx, 2600, fog);
+  at(3462); drawSummitTower(rec, ctx, 3462, fog);
+  at(4316); drawScoreboard(rec, ctx, 4316, fog);
+  for (let s = 4500; s <= 4810; s += 75) { at(s); drawLightTower(rec, ctx, s, fog); }
+  for (let m = 0; m < D; m += 2) {
+    const s0 = m, s1 = m + 2, mid = m + 1;
+    at(mid);
+    for (const [side, spans] of /** @type {const} */ ([[-1, WOOD_L], [1, WOOD_R]])) if (inSpans(mid, spans)) woodFence(rec, ctx, s0, s1, side, fog);
+    for (const [side, spans] of /** @type {const} */ ([[-1, CHAIN_L], [1, CHAIN_R]])) if (inSpans(mid, spans)) chainFence(rec, ctx, s0, s1, side, fog);
+    if (inSpans(mid, GAUNTLET_WALL)) gauntletWall(rec, ctx, s0, s1, fog);
+    if (mid >= 3431 && mid <= 3504) garage(rec, ctx, s0, s1, fog);
+    if (mid >= D - 95 && mid <= D) stands(rec, ctx, s0, s1, fog);
+    else if (mid >= 4470 && mid < D - 95) berm(rec, ctx, s0, s1, fog);
+  }
+  return out;
 }
 
 const SHRUB = [['#3c4630', '#55603f', '#6f7a52', '#8c9268'], ['#454a34', '#5f6441', '#7c7f57', '#9c9a72'],
@@ -186,7 +224,11 @@ const along = (v, s0, s1, o0, o1, h0, h1) => [W3(v, s0, o0, h0), W3(v, s1, o1, h
  * @param {View} v @param {Ctx} ctx @param {number} s @param {number} off @param {number} w @param {number} h
  * @param {string} col @param {number} [h0] */
 function post(v, ctx, s, off, w, h, col, h0 = 0) {
-  const r = w / 2, sd = Math.sign(off) || 1;
+  const r = w / 2, sd = Math.sign(off) || 1, rec = /** @type {any} */ (v).box;
+  if (rec) { // the model (mtsacGeometry): a closed block
+    rec([[s - r, off - r], [s + r, off - r], [s + r, off + r], [s - r, off + r]].map(([a, o]) => v.side(v.at(a), o)), h0, h, col);
+    return;
+  }
   // the face toward the lens (the near end), then the face toward the course
   v.poly(ctx, [W3(v, s - r, off - r, h0), W3(v, s - r, off + r, h0), W3(v, s - r, off + r, h), W3(v, s - r, off - r, h)], col);
   v.poly(ctx, [W3(v, s - r, off - sd * r, h0), W3(v, s + r, off - sd * r, h0), W3(v, s + r, off - sd * r, h),
@@ -285,8 +327,14 @@ function drawOverpass(v, ctx, s, fog) {
   if (d > 700) return;
   const pier = fog('#c4c0b6', d), pierS = fog('#a29e95', d), under = fog('#56606a', d), edge = fog('#7d8a94', d);
   const steel = fog('#3d6c96', d), steelD = fog('#2f5578', d);
-  const camAbove = v.cam.z > v.z(s) + 5;
-  for (const sd of [-1, 1]) { // the piers: the face toward the road, then the near face
+  const camAbove = v.cam.z > v.z(s) + 5, rec = /** @type {any} */ (v).box;
+  if (rec) { // the model (mtsacGeometry): the piers and the deck as closed blocks
+    const foot = (/** @type {number} */ a, /** @type {number} */ b) =>
+      [[s - half, a], [s + half, a], [s + half, b], [s - half, b]].map(([p, o]) => v.side(v.at(p), o));
+    for (const sd of [-1, 1]) rec(foot(sd * hw, sd * (hw + 2.4)), 0, 5, '#c4c0b6');
+    rec(foot(-(hw + 2.4), hw + 2.4), 5, 5.8, '#7d8a94');
+  }
+  for (const sd of rec ? [] : [-1, 1]) { // the piers: the face toward the road, then the near face
     const a = sd * hw, b = sd * (hw + 2.4);
     v.poly(ctx, [W3(v, s - half, a, 0), W3(v, s + half, a, 0), W3(v, s + half, a, 5), W3(v, s - half, a, 5)], pierS);
     v.poly(ctx, [W3(v, s - half, a, 0), W3(v, s - half, b, 0), W3(v, s - half, b, 5), W3(v, s - half, a, 5)], pier);
@@ -307,6 +355,7 @@ function drawOverpass(v, ctx, s, fog) {
     }
   };
   truss(s + half, steelD); // the far truss, seen through the near one
+  if (rec) { truss(s - half, steel); return; }
   if (camAbove) v.poly(ctx, [W3(v, s - half, L, 5.8), W3(v, s - half, R, 5.8), W3(v, s + half, R, 5.8), W3(v, s + half, L, 5.8)], edge);
   else v.poly(ctx, [W3(v, s - half, L, 5), W3(v, s - half, R, 5), W3(v, s + half, R, 5), W3(v, s + half, L, 5)], under);
   v.poly(ctx, [W3(v, s - half, L, 5), W3(v, s - half, R, 5), W3(v, s - half, R, 5.8), W3(v, s - half, L, 5.8)], edge);
@@ -316,6 +365,12 @@ function drawOverpass(v, ctx, s, fog) {
 /** Reservoir Hill summit radio/cell lattice tower and shade canopy (frames 8:50–9:30).
  * @param {View} v @param {Ctx} ctx @param {number} s @param {Fog} fog */
 function drawSummitTower(v, ctx, s, fog) {
+  const rec = /** @type {any} */ (v).box;
+  if (rec) { // the model: its four legs leaning in to the top, as a tapered mast
+    const o = v.hw(s) + 4;
+    rec([[s - 0.9, o - 0.9], [s + 0.9, o - 0.9], [s + 0.9, o + 0.9], [s - 0.9, o + 0.9]].map(([a, b]) => v.side(v.at(a), b)), 0, 24, '#c2c8ce');
+    return;
+  }
   const q = v.spot(s), hw = v.hw(s), b0 = v.pt(q, hw + 4, 0), t0 = v.pt(q, hw + 4, 24);
   if (!b0 || !t0) return;
   const k = b0.k, d = b0.d;

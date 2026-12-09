@@ -24,6 +24,7 @@ import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacIte
 import { GROUND_COL } from './aerialWorld.js';
 import { placeBlocks, blockItems } from './aerialBuildings.js';
 import { buildFields, fieldItems } from './aerialFields.js';
+import { cleanVenueOf } from './venueModel.js';
 import { buildTerrain, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
 import { AERIALS } from '../data/aerials.js';
 
@@ -197,6 +198,9 @@ export class ChaseView {
         const keep = ts.filter((t) => !this.raised.some((r) => { const [a, b] = r.local(t.x, t.y); return r.at(a, b); }));
         if (keep.length < ts.length) this.aTrees.set(key, keep);
       }
+      // as the venue's model has it (venueModel.js): no building inside another or half on the field, none half buried
+      // in a slope by the course, no tree on the course or in a building
+      cleanVenueOf(this);
     }
   }
   /**
