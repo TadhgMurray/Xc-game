@@ -206,7 +206,7 @@ export class ChaseView {
    */
   plantAerial(clear, elevLap) {
     const aw = /** @type {import('./aerialWorld.js').AerialWorld} */ (this.scn?.aerial), sc = this.sc;
-    const { X, Y, hwL, lap } = this, G = 30, grid = new Map(), REACH = 260, NG = Math.ceil(REACH / G);
+    const { X, Y, hwL, lap } = this, G = 30, grid = new Map(), REACH = 700, NG = Math.ceil(REACH / G);
     for (let p = 0; p < lap; p += 3) {
       const k = `${Math.floor(X[p] / G)},${Math.floor(Y[p] / G)}`;
       let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(p);
@@ -223,7 +223,7 @@ export class ChaseView {
         if (dd < bd) { bd = dd; best = p; }
       }
       if (best < 0 || bd < hwL[best] + 2 || !clear(cx, cy, 1.5)) continue;
-      if (bd > 90 && R(5) > (bd > 170 ? 0.3 : 0.45)) continue; // the far groves thinner: past 90 m they read as a mass anyway
+      if (bd > 90 && R(5) > (bd > 350 ? 0.18 : bd > 170 ? 0.3 : 0.45)) continue; // the far groves thinner: past 90 m they read as a mass anyway
       // dry hills (Mt. SAC): what the map shows dark is mostly chaparral, a few oaks standing in it; a tree on
       // every dark patch was a forest where the real hillsides are open grass and scrub
       if (sc.theme.oaks && R(6) > (bd > 12 ? 0.3 : 0.6)) continue;
@@ -543,12 +543,11 @@ export class ChaseView {
   }
   treeItems(cs, sMax, items = []) {
     if (this.aTrees?.size) { // a venue with a map: its trees by where the camera looks
-      const R = 900, S = this._S ?? [], cam = this.cam, n = Math.ceil(R / A_CELL);
-      const gx = Math.floor(cam.x / A_CELL), gy = Math.floor(cam.y / A_CELL);
-      for (let u = -n; u <= n; u++) for (let v = -n; v <= n; v++) for (const t of this.aTrees.get((gx + u) * 65536 + gy + v) ?? []) {
+      const S = this._S ?? [];
+      if (!S.length) return items;
+      for (const cell of this.aTrees.values()) for (const t of cell) { // all of them: nothing pops in
         const f = this.ahead(t.x, t.y, t.h);
-        if (!f || f > R || !S.length) continue;
-        items.push({ s: this.sAtDepth(S, f), t, k: 'tree', wx: t.x, wy: t.y });
+        if (f) items.push({ s: this.sAtDepth(S, f), t, k: 'tree', wx: t.x, wy: t.y });
       }
       return items;
     }
@@ -728,7 +727,7 @@ export class ChaseView {
     if (this.scn) this.scn.wxs = wxs;
     // the ground goes on until the haze has it all, so it never ends in plain view (a small view of
     // a split screen: less far)
-    const sMax = Math.min(cs + (sc.opts.reach ?? clamp(fogD, 550, 900)), tr.D + 70);
+    const sMax = Math.min(cs + (sc.opts.reach ?? 1500), tr.D + 70);
     this.span = [cs - 25, sMax];
     const S = this.samples(cs, sMax), { clip, low, by } = this.crests(S, H);
     this._S = S; // for sAtDepth, as things are listed

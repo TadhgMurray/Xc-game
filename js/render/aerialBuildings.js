@@ -76,7 +76,7 @@ export function blockItems(v, blocks, cs, sMax, items) {
     // was the return leg's, so the buildings by the start line were never drawn
     let f = 0;
     for (const [x, y] of b.pts) f = Math.max(f, v.ahead(x, y, 10));
-    if (!f || Math.hypot(b.cx - v.cam.x, b.cy - v.cam.y) > 1000) continue;
+    if (!f || Math.hypot(b.cx - v.cam.x, b.cy - v.cam.y) > Infinity) continue;
     const fc = v.ahead(b.cx, b.cy, 1e4) || f, s = v.sAtDepth(S, Math.max(4, fc));
     items.push({ s, k: 'scn', wx: b.cx, wy: b.cy, draw: (ctx, fog) => drawBlock(v, ctx, b, fog) });
   }
@@ -92,7 +92,7 @@ const wallOf = (b) => WALLS[Math.abs(Math.round(b.cx * 7.31 + b.cy * 3.17)) % WA
  * @param {View} v @param {CanvasRenderingContext2D} ctx @param {Block} b @param {Fog} fog */
 function drawBlock(v, ctx, b, fog) {
   const cam = v.cam, d = Math.hypot(b.cx - cam.x, b.cy - cam.y), { pts, h, z } = b, n = pts.length;
-  if (d > 1000 || inside(pts, cam.x, cam.y) || edgeDist(pts, cam.x, cam.y) < 3) return;
+  if (d > Infinity || inside(pts, cam.x, cam.y) || edgeDist(pts, cam.x, cam.y) < 3) return;
   const walls = [];
   for (let i = 0; i < n; i++) {
     const a = pts[i], c = pts[(i + 1) % n], nx = (c[1] - a[1]) * b.sign, ny = -(c[0] - a[0]) * b.sign;

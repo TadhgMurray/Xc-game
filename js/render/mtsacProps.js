@@ -110,7 +110,7 @@ export function mtsacItems(v, items, cs, sMax) {
   for (let s = 4500; s <= 4810; s += 75) add(s, (ctx, fog) => drawLightTower(v, ctx, s, fog));
   // fences, walls, the garage and the stands in 2 m lengths, sorted in with the runners and the trees, so
   // what stands behind them is hidden and what stands in front covers them
-  const end = Math.min(sMax, cs + 900), D = v.sc.track.D;
+  const end = sMax, D = v.sc.track.D;
   for (let m = Math.max(0, Math.floor(cs / 2) * 2); m < end; m += 2) {
     const s0 = Math.max(m, cs + 0.4), s1 = m + 2, mid = m + 1;
     if (s1 <= s0) continue;
@@ -127,7 +127,7 @@ export function mtsacItems(v, items, cs, sMax) {
     else if (mid >= 4470 && mid <= D + 160) add(s0 + 0.01, (ctx, fog) => berm(v, ctx, s0, s1, fog));
   }
   // chaparral: coyote brush, sage and buckwheat dotted over the dry hillsides off the trail
-  const s1 = Math.min(sMax, cs + 320, 4463);
+  const s1 = Math.min(sMax, 4463);
   for (let m = Math.ceil((cs + 3) / 5) * 5; m < s1; m += 5) {
     if (inSpans(m, ROAD_LINES) || inSpans(m, GAUNTLET_WALL)) continue;
     for (const side of [-1, 1]) {
@@ -198,7 +198,7 @@ function post(v, ctx, s, off, w, h, col, h0 = 0) {
  * @param {View} v @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} side @param {Fog} fog */
 function woodFence(v, ctx, s0, s1, side, fog) {
   const o = (/** @type {number} */ s) => side * (v.hw(s) + 0.45), d = far(v, s0, o(s0));
-  if (d > 900) return;
+  if (d > Infinity) return;
   const rail = fog('#a77a4a', d), lit = fog('#c19463', d), postC = fog('#8a6238', d);
   for (const h of [0.5, 0.98]) {
     v.poly(ctx, along(v, s0, s1, o(s0), o(s1), h - 0.06, h + 0.06), rail);
@@ -212,7 +212,7 @@ function woodFence(v, ctx, s0, s1, side, fog) {
  * @param {View} v @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} side @param {Fog} fog */
 function chainFence(v, ctx, s0, s1, side, fog) {
   const o = (/** @type {number} */ s) => side * (v.hw(s) + 0.5), d = far(v, s0, o(s0));
-  if (d > 900) return;
+  if (d > Infinity) return;
   // the mesh is a faint dark veil, as chain-link is through a camera: pale and half opaque it was a white slab
   const mesh = fog('#5f686e', d), steel = fog('#9aa2a8', d);
   ctx.globalAlpha = 0.16 + 0.14 * Math.min(1, d / 120);
@@ -346,7 +346,7 @@ function drawScoreboard(v, ctx, s, fog) {
  * @param {View} v @param {Ctx} ctx @param {number} s @param {Fog} fog */
 function drawLightTower(v, ctx, s, fog) {
   const o = v.hw(s) + 17.5, d = far(v, s, o);
-  if (d > 900) return;
+  if (d > Infinity) return;
   post(v, ctx, s, o, 0.9, 36, fog('#8a9298', d)); // a mast from the ground: from far off the stands it stood on aren't drawn
   v.poly(ctx, [W3(v, s, o - 2.6, 34), W3(v, s, o + 2.6, 34), W3(v, s, o + 2.6, 37), W3(v, s, o - 2.6, 37)], fog('#dfe5ea', d));
 }

@@ -42,7 +42,7 @@ export function demOf(id) {
  *   cell's colour in FAR steps, from its own near by to the land's far off
  */
 
-const LAND_EX = 1.0, C = 16, PAD = 420, REACH = 700, FAR = 10, NEAR_D = 140, FAR_D = 420;
+const LAND_EX = 1.0, C = 16, PAD = 420, REACH = 3000, FAR = 10, NEAR_D = 140, FAR_D = 420;
 // paved and built-on ground far off: one flat grey cell seen edge-on was a long grey bar across the
 // hills, so from NEAR_D to FAR_D a cell eases to the land round it
 const MADE = new Set(['asphalt', 'roof', 'concrete', 'water', 'track', 'sand']);

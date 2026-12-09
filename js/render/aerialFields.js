@@ -124,7 +124,7 @@ export function fieldItems(v, tiles, items) {
   const cam = v.cam;
   for (const t of tiles) {
     const dist = Math.hypot(t.cx - cam.x, t.cy - cam.y);
-    if (dist - t.r > 1000) continue;
+    if (dist - t.r > Infinity) continue;
     const f = v.ahead(t.cx, t.cy, t.r + 5);
     if (!f && dist > t.r + 5) continue;
     // sorted by its far edge: the things standing on it come after
@@ -290,7 +290,7 @@ function angTo(p, q) { return ((((q - p) % (2 * Math.PI)) + 3 * Math.PI) % (2 * 
  */
 function raisedItems(v, f, items) {
   const S = v._S ?? [], cam = v.cam, dist = Math.hypot(f.cx - cam.x, f.cy - cam.y);
-  if (dist - f.r > 1000) return;
+  if (dist - f.r > Infinity) return;
   const fc = v.ahead(f.cx, f.cy, f.r + 5);
   if (!fc && dist > f.r + 5) return;
   const at = (/** @type {number} */ d, /** @type {(ctx: CanvasRenderingContext2D, fog: Fog) => void} */ draw) => {
