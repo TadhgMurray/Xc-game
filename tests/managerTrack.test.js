@@ -246,3 +246,81 @@ test('coach: relays, the week\'s decision, redshirts, the portal and honours', (
   assert.equal(C.askRedshirt(g3, y.id).ok, true);
   assert.ok(y.c.redshirt);
 });
+
+test('coach: job offers between seasons, moving up to college, staying, and the sack', () => {
+  const d = dyn({ tier: 'hs', sex: 'M', region: 'West', team: HS_TEAMS.West[0], build: 'power' }, 5);
+  assert.equal(d.career.length, 1);
+  assert.equal(d.career[0].name, d.team.name);
+  assert.ok(d.rep > 0);
+  runPart(d);
+  // a great season: reputation up, offers at least as good as the job now
+  d.goal = { key: d.goal.key, place: 99, text: 'anything' };
+  d.results[`${d.season}:${d.goal.key}`] = { ...(d.results[`${d.season}:${d.goal.key}`] ?? {}), teamPlace: 1 };
+  const rep0 = d.rep;
+  M.beginOffseason(d);
+  assert.equal(d.phase, 'jobs');
+  assert.ok(d.rep > rep0, 'reputation up');
+  assert.ok(d.jobs.offers.length >= 1 && !d.jobs.fired);
+  assert.ok(d.jobs.offers.every((o) => o.id !== d.team.id), 'not your own job');
+  // the save comes back in the job market
+  assert.equal(M.loadDynasty().phase, 'jobs');
+  // take a college job: a new team, roster, league and recruiting class; the coach and the trophies stay
+  d.jobs.offers[0] = { ...d.jobs.offers[0], id: 'cMICH', tier: 'college', region: 'Great Lakes',
+    idx: COLLEGES.findIndex((x) => x[0] === 'Michigan'), name: 'Michigan', prestige: 88, level: 80, conf: 'b1g' };
+  d.trophies.push({ s: d.season, label: 'Test trophy', place: 1 });
+  const s = d.season;
+  assert.ok(M.takeJob(d, 0));
+  assert.equal(d.team.id, 'cMICH');
+  assert.equal(d.tier, 'college');
+  assert.equal(d.coach, 'Coach Test');
+  assert.equal(d.phase, 'recruit');
+  assert.ok(d.prospects.length && M.slots(d) > 0);
+  assert.ok(d.roster.every((a) => a.yr >= 2));
+  assert.ok(!Object.hasOwn(d.strength, 'cMICH') && Object.keys(d.strength).every((k) => k.startsWith('c')), 'the college league');
+  assert.ok(d.trophies.some((t) => t.label === 'Test trophy'), 'trophies go with the coach');
+  assert.deepEqual(d.career.map((c) => [c.name, c.from, c.to]), [[HS_TEAMS.West[0][0], 1, s], ['Michigan', s + 1, undefined]]);
+  assert.ok(d.log.some((l) => l.text.includes('takes over at Michigan')));
+  d.prospects.slice(0, M.slots(d)).forEach((p) => (p.offered = true));
+  M.signingDay(d);
+  assert.equal(d.season, s + 1);
+  assert.equal(d.phase, 'season');
+  const L = M.loadDynasty();
+  assert.equal(L.team.id, 'cMICH');
+  assert.ok(L.sched.length && L.roster.length >= 9 && L.rivals.length);
+  // staying: offers turned down, recruiting goes on at the same school
+  runPart(L);
+  M.beginOffseason(L);
+  if (L.phase === 'jobs' && !L.jobs.fired) {
+    assert.ok(M.stayPut(L));
+    assert.equal(L.team.id, 'cMICH');
+  }
+  assert.ok(L.phase === 'recruit' || L.jobs.fired);
+  // the sack: two missed goals running and a poor ranking, only lesser jobs and no staying
+  const f = dyn({ tier: 'college', sex: 'F', team: COLLEGES.find((x) => x[0] === 'Michigan'), build: 'power' }, 8);
+  runPart(f);
+  f.goal = { key: 'nationals', place: 0, text: 'impossible' };
+  f.hist = [{ s: 0, rank: 30, goal: 'x', met: false, team: f.team.name, rows: [] }];
+  for (const id of Object.keys(f.strength)) f.strength[id] += 50; // everyone else far better: unranked
+  const lvl = f.prestige - 8;
+  M.beginOffseason(f);
+  assert.equal(f.phase, 'jobs');
+  assert.ok(f.jobs.fired, 'let go');
+  assert.ok(f.jobs.offers.length >= 1);
+  assert.ok(f.jobs.offers.every((o) => o.level < lvl), 'only a step down');
+  assert.equal(M.stayPut(f), false, 'no staying after the sack');
+  assert.ok(M.takeJob(f, 0));
+  assert.equal(f.career[0].why, 'let go');
+});
+
+test('coach: saves from before job moves load with a reputation and a one-job career', () => {
+  const d = dyn({ tier: 'hs', sex: 'F', region: 'Midwest', team: HS_TEAMS.Midwest[2] }, 9);
+  delete d.rep; delete d.career; delete d.jobs;
+  M.saveDynasty(d);
+  const L = M.loadDynasty();
+  assert.equal(typeof L.rep, 'number');
+  assert.equal(L.career.length, 1);
+  assert.equal(L.career[0].name, d.team.name);
+  // a save stuck in the job market with no offers goes on to recruiting
+  L.phase = 'jobs'; L.jobs = null; M.saveDynasty(L);
+  assert.equal(M.loadDynasty().phase, 'recruit');
+});

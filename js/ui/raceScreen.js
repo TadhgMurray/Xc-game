@@ -12,6 +12,9 @@ import { sound } from '../audio.js';
 import { openReport } from './report.js';
 import { $, $opt, $$, $canvas, hit, teamScores } from './screenTypes.js';
 import { playerHud } from './raceStatus.js';
+
+/** @type {{ hold?: boolean, screen?: unknown } | null} the frame-by-frame hook for tools/film.cjs (?film in the URL) */
+const FILM = typeof location !== 'undefined' && /[?&]film\b/.test(location.search) ? ((/** @type {any} */ (globalThis)).__film = { hold: true }) : null;
 import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtml, pauseHtml, boardHtml, startHtml, briefing, watchBrief } from './raceSheet.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
@@ -612,6 +615,8 @@ class RaceView {
   /** @param {number} now */
   frame = (now) => {
     const { state, race, scene, mp, P } = this;
+    // ?film (tools/film.cjs): the page is driven a frame at a time by filmStep, never by the clock
+    if (FILM) { FILM.screen = this; if (FILM.hold) { this.lastFrame = now; state.raf = requestAnimationFrame(this.frame); return; } }
     const dt = Math.min(0.1, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
     if (mp?.advance) mp.advance(dt);
@@ -624,6 +629,18 @@ class RaceView {
     sound.update({ race, focus: scene.follow ?? P ?? race.order[0], P, speed: state.speed, paused: state.paused && race.t > 0, view: scene.view, dt });
     if (this.afterFrame(now)) state.raf = requestAnimationFrame(this.frame);
   };
+  /**
+   * One frame of exactly dt seconds at the race's speed (tools/film.cjs); seek runs the race on
+   * without drawing. @param {number} dt @param {boolean} [seek]
+   */
+  filmStep(dt, seek = false) {
+    const { state, race, scene } = this;
+    state.paused = false; // (a headless page counts as hidden, and pauses)
+    if (!race.done) this.advance(dt);
+    if (seek) return;
+    scene.timeScale = state.speed;
+    this.draw(dt); this.hud(dt);
+  }
   /** @param {number} now */
   afterFrame(now) {
     const { state, race, mp, P } = this;

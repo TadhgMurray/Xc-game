@@ -16,7 +16,7 @@ const dateText = (t) => { try { return new Date(t).toLocaleDateString(undefined,
 /** @type {Record<string, string>} */
 const MODE = { quick: 'Quick race', career: 'Career', online: 'Online', league: 'League' };
 /** @type {Record<string, string>} */
-const KIND = { career: 'Career', coach: 'Coach', manager: 'Team manager', shared: 'Shared career' };
+const KIND = { career: 'Career', coach: 'Coach (old save)', manager: 'Coach', shared: 'Shared career' };
 /** @param {string} t */
 const muted = (t) => `<p class="muted">${t}</p>`;
 

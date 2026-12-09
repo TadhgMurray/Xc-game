@@ -79,25 +79,30 @@ function focusSelector(el, root) {
 /** the saved games to go on with, most important first */
 const CONTINUE = [
   { has: () => !!store.get('harrier.career'), k: 'career', t: 'Continue career' },
-  { has: () => !!store.get('harrier.dynasty'), k: 'manager', t: 'Continue programme' },
-  { has: () => !!store.get('harrier.coach'), k: 'coach', t: 'Continue coaching' },
+  { has: () => !!store.get('harrier.dynasty'), k: 'manager', t: 'Continue coaching' },
+  { has: () => !!store.get('harrier.coach'), k: 'coach', t: 'Continue (old coach save)' },
   { has: () => !!store.get('harrier.shared'), k: 'shared', t: 'Continue shared career' },
 ];
+// 'manager' is the coach mode (a high school or college team; saved as harrier.dynasty). The
+// older coach-your-own-runners mode ('coach', harrier.coach) is only there to finish a save.
 const MENU = [
-  ['career', 'Career', 'High school to the pros'], ['coach', 'Coach', 'Your own runners'],
-  ['manager', 'Team manager', 'Lineups, training, recruiting'], ['quick', 'Quick race', 'Any course, any field'],
+  ['career', 'Career', 'High school to the pros'], ['manager', 'Coach', 'Coach a high school or college team'],
+  ['quick', 'Quick race', 'Any course, any field'],
   ['multi', 'Race friends', 'One screen or online'], ['atlas', 'Course atlas', 'Real XC & track courses, mapped'],
   ['records', 'Records', 'Top 10s and PBs'],
 ];
+const OLD_COACH = ['coach', 'Continue (old coach save)', 'Your own runners, from before'];
 /** a menu button @param {string} k @param {string} t @param {string} sub @param {string} [cls] */
 const bib = (k, t, sub, cls = 'bib') =>
   `<button class="${cls}" data-go="${k}"><span class="lbl">${t}</span><span class="sub">${sub}</span></button>`;
 function renderMenu() {
   const cont = CONTINUE.find((c) => c.has());
   loadProfile().then((m) => { try { el('#who').innerHTML = m.whoStrip(); } catch (e) { console.warn('profiles', e); } }).catch(() => {});
+  // an old coach save that isn't the main "continue" still gets its own entry, after Coach
+  const menu = store.get('harrier.coach') && cont?.k !== 'coach' ? [...MENU.slice(0, 2), OLD_COACH, ...MENU.slice(2)] : MENU;
   el('#menu').innerHTML = `
     ${cont ? bib(cont.k, cont.t, '', 'bib cont') : ''}
-    ${MENU.map(([k, t, sub]) => bib(k, t, sub)).join('\n    ')}
+    ${menu.map(([k, t, sub]) => bib(k, t, sub)).join('\n    ')}
     <button class="report-link" data-go="report">Report a problem</button>`;
 }
 /** Lazy-load side-effect UI modules once needed (pixel portraits and live league races). */
@@ -111,7 +116,8 @@ const GO = {
   multi: (a) => { import('./ui/lobby.js').then((m) => m.multiEntry(a)).catch(loadFailed); },
   career: (a) => { loadExtras().then(() => import('./ui/career.js')).then((m) => m.careerEntry(a)).catch(loadFailed); },
   manager: (a) => { loadExtras().then(() => import('./ui/manager.js')).then((m) => m.managerEntry(a)).catch(loadFailed); },
-  coach: (a) => { loadExtras().then(() => import('./ui/coach.js')).then((m) => m.coachEntry(a)).catch(loadFailed); },
+  // the old coach mode only goes on with a save; a new coach starts with a team
+  coach: (a) => { if (!store.get('harrier.coach')) return GO.manager(a); loadExtras().then(() => import('./ui/coach.js')).then((m) => m.coachEntry(a)).catch(loadFailed); },
   records: (a) => { import('./ui/records.js').then((m) => m.recordsPage(a)).catch(loadFailed); },
   shared: (a) => { loadExtras().then(() => import('./ui/mpCareer.js')).then((m) => m.sharedEntry(a)).catch(loadFailed); },
   report: () => { import('./ui/report.js').then((m) => m.openReport({ screen: 'title', course: attract.race?.course.id })).catch(loadFailed); },

@@ -36,7 +36,7 @@ const KEY = 'harrier.records';
 const TOP = 10;
 const TOP_RATED = 25; // the all-time list by rating, across every course and track
 /** @type {Dict<string>} */
-const MODE_LABEL = { quick: 'Quick race', career: 'Career', manager: 'Team manager', coach: 'Coach' };
+const MODE_LABEL = { quick: 'Quick race', career: 'Career', manager: 'Coach', coach: 'Coach' };
 /** @param {string} m */
 export const modeLabel = (m) => MODE_LABEL[m] ?? '';
 /** @type {Record<Tier, string>} */

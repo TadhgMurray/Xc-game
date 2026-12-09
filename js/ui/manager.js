@@ -1,5 +1,5 @@
-// Team manager screens: setup, the programme hub (week, roster, schedule, poll,
-// history), meet days, season review and recruiting.
+// Coach screens: setup, the programme hub (week, roster, schedule, poll,
+// history and coaching career), meet days, season review, job offers and recruiting.
 
 import { once } from './settle.js';
 import { factsRow } from './facts.js';
@@ -53,6 +53,7 @@ export const hasDynasty = () => !!D.loadDynasty();
 export function managerEntry(app) {
   const d = D.loadDynasty();
   if (!d) return setup(app);
+  if (d.phase === 'jobs') return jobs(app, d);
   if (d.phase === 'recruit') return recruiting(app, d);
   if (d.wi >= d.sched.length) return partEnd(app, d);
   if (TM.meetNow(d)) return meetDay(app, d);
@@ -72,7 +73,49 @@ function startPart(app, d, part) {
 /** @param {App} app @param {Dynasty} d @param {Ath[]} [grads] */
 const recruiting = (app, d, grads) => MT.recruiting(app, d, grads, (flash) => { UI.tab = 'week'; hub(app, d, flash); });
 /** @param {App} app @param {Dynasty} d */
-const offseason = (app, d) => recruiting(app, d, D.beginOffseason(d).grads);
+const offseason = (app, d) => {
+  const { grads } = D.beginOffseason(d);
+  return d.phase === 'jobs' ? jobs(app, d, grads) : recruiting(app, d, grads);
+};
+const TIER_WORD = { hs: 'High school', college: 'College' };
+/** @param {Dynasty} d @param {import('../game/manager.js').Offer} o @param {number} i */
+function offerCard(d, o, i) {
+  const where = o.tier === 'hs' ? `${o.region}, high school` : `${o.conf && Object.hasOwn(CONFS, o.conf) ? CONFS[o.conf].short : o.region}, college`;
+  const step = o.tier === 'college' && d.tier === 'hs' ? '<span class="tag green">Step up to college</span>' : '';
+  return `<button class="plan" data-job="${i}" style="min-height:96px;border-left:10px solid ${o.colors[0]}"><b>${esc(o.name)}</b><span>${esc(where)}, prestige ${o.prestige}</span> ${step}</button>`;
+}
+/**
+ * The job market between seasons: offers from other programmes, or the sack.
+ * @param {App} app @param {Dynasty} d @param {Ath[]} [grads]
+ */
+function jobs(app, d, grads) {
+  const J = d.jobs;
+  if (!J) return recruiting(app, d, grads);
+  const last = d.hist?.at(-1), sign = J.delta > 0 ? '+' : '';
+  const verdict = J.fired ? `<p class="lead"><b>${esc(d.team.name)} have let you go.</b> Pick your next job.</p>`
+    : `<p class="lead">Other programmes have noticed. Take a job, or stay at ${esc(d.team.name)}.</p>`;
+  const season = last ? `Season ${last.s}: ${last.rank ? `ranked ${ordinal(last.rank)}` : 'unranked'}, goal ${last.met ? 'met' : 'missed'}. ` : '';
+  bandPage(app, {
+    crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">Off-season ${d.season}</span>`,
+    title: J.fired ? 'Let go' : 'Job offers', head: verdict, style: 'display:grid;gap:18px', screen: 'mgr-jobs',
+    body: `<p style="margin:0">${esc(season)}Your reputation ${d.rep} (${sign}${d.rep - J.was}). ${esc(d.team.name)}: prestige ${d.prestige}.</p>
+      <div class="plan-grid" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))">${J.offers.map((o, i) => offerCard(d, o, i)).join('')}</div>
+      <div class="btn-row">${J.fired ? '' : `<button class="btn go" data-stay="1" ${BIG}>Stay at ${esc(d.team.name)}</button>`}</div>
+      <p class="muted" style="margin:0;font-size:14px">A new job comes with that programme's runners, its league and its recruiting class. Your trophies, honours and records go with you.</p>`,
+  });
+  onPage({ click: (b) => {
+    if (b.dataset.nav === 'home') return app.home();
+    if (b.dataset.stay) { D.stayPut(d); return recruiting(app, d, grads); }
+    const i = b.dataset.job;
+    if (i === undefined) return;
+    const o = J.offers[+i];
+    ask(app, `<h3>Take the job at ${esc(o.name)}?</h3><p>${esc(TIER_WORD[o.tier])}, prestige ${o.prestige}. You leave ${esc(d.team.name)} and its runners behind.</p>`, ['Take the job', 'Not yet'], () => {
+      D.takeJob(d, +i);
+      app.toast(`Welcome to ${d.team.name}.`);
+      recruiting(app, d);
+    });
+  } });
+}
 /** @param {App} app @param {Dynasty} d @param {Line[]} [lines0] */
 function meetDay(app, d, lines0 = []) {
   MT.meetDay(app, d, { lines0, done: (lines, st) => {
@@ -118,7 +161,7 @@ function setupPage(app, st) {
   const builds = Object.entries(D.BUILDS).map(([k, b]) => `<button class="plan ${st.build === k ? 'on' : ''}" data-build="${k}"><b>${b.label}</b><span>${b.sub}</span></button>`).join('');
   bandPage(app, {
     crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Take over a programme',
-    head: '<p class="lead">Seven run at each meet and the first five score.</p>', screen: 'mgr-setup',
+    head: '<p class="lead">You are the coach. Seven run at each meet and the first five score. Win, and bigger programmes call between seasons.</p>', screen: 'mgr-setup',
     body: `<div class="grid2" style="align-items:start"><div style="display:grid;gap:20px"><div class="form-grid">
       <div><span class="label">Level</span><div class="seg" data-k="tier">${segButtons([['hs', 'High school'], ['college', 'College']], st.tier)}</div></div>
       <div><span class="label">Team</span><div class="seg" data-k="sex">${segButtons([['M', isHS ? 'Boys' : 'Men'], ['F', isHS ? 'Girls' : 'Women']], st.sex)}</div></div>
@@ -230,7 +273,7 @@ function onRosterChange(app, d, t) {
 function onAct(app, d, act, meet) {
   if (act === 'auto') { D.autoLineup(d); D.saveDynasty(d); return hub(app, d, { title: 'Lineup set', lines: [] }); }
   if (act === 'train') return next(app, d, { title: 'Week done', lines: weekLines(D.advanceWeek(d), d) });
-  if (act === 'quit') return ask(app, `<h3>Resign from ${esc(d.team.name)}?</h3><p>This deletes the save.</p>`, ['Resign', 'Stay on'], () => { D.deleteDynasty(); app.home(); });
+  if (act === 'quit') return ask(app, `<h3>Retire from coaching?</h3><p>This ends your coaching career and deletes the save.</p>`, ['Retire', 'Keep coaching'], () => { D.deleteDynasty(); app.home(); });
   if (!meet) return;
   if (act === 'meet') { const rep = D.advanceWeek(d); TM.beginMeet(d, meet); D.saveDynasty(d); return meetDay(app, d, weekLines(rep, d)); }
   if (act === 'simmeet') { const rep = D.advanceWeek(d); return next(app, d, { title: meet.name, lines: [...TM.simMeet(d, meet, 0.4), ...weekLines(rep, d)] }, { raced: true }); }
@@ -471,10 +514,21 @@ function trophy(t) {
   if (t.place === 1 && !t.indiv) text = 'Team champions, ' + t.label; else if (t.place > 1) text = ordinal(t.place) + ', ' + t.label;
   return `<span class="trophy ${cls}"><i></i>${esc(text)}, S${t.s}</span>`;
 }
+/** @param {Dynasty} d */
+function careerPanel(d) {
+  /** @typedef {import('../game/manager.js').Stint} Stint */
+  const n = (/** @type {Stint} */ s) => (s.to ?? d.season) - s.from + 1;
+  const when = (/** @type {Stint} */ s) => {
+    if (s.to === undefined) return `Season ${s.from} to now`;
+    return s.to === s.from ? `Season ${s.from}` : `Seasons ${s.from} to ${s.to}`;
+  };
+  const rows = d.career.map((s) => `<p style="margin:0 0 8px">${sw(s, 14)} <b>${esc(s.name)}</b>, ${esc(TIER_WORD[s.tier].toLowerCase())}<br><span class="muted" style="font-size:14px">${when(s)}, ${plural(n(s), 'season')}${s.why ? `, ${esc(s.why)}` : ''}</span></p>`).join('');
+  return panel(`Coaching career: ${esc(d.coach)}`, `${rows}<p class="muted" style="margin:0;font-size:14px">Reputation ${d.rep}. Good seasons bring job offers between seasons.</p>`);
+}
 /** @param {NonNullable<Dynasty['hist']>[number]} h */
-const seasonLine = (h) => `<p style="margin:0 0 8px"><b>Season ${h.s}</b>, final rank ${h.rank ? ordinal(h.rank) : 'unranked'}, ${h.met ? '<span class="tag green">Goal met</span>' : '<span class="tag">Goal missed</span>'}<br><span class="muted" style="font-size:14px">${h.rows.map((r) => `${esc(r.meet)} ${r.place ? ordinal(r.place) : '—'}`).join(', ')}</span></p>`;
+const seasonLine = (h) => `<p style="margin:0 0 8px"><b>Season ${h.s}</b>${h.team ? `, ${esc(h.team)}` : ''}, final rank ${h.rank ? ordinal(h.rank) : 'unranked'}, ${h.met ? '<span class="tag green">Goal met</span>' : '<span class="tag">Goal missed</span>'}<br><span class="muted" style="font-size:14px">${h.rows.map((r) => `${esc(r.meet)} ${r.place ? ordinal(r.place) : '—'}`).join(', ')}</span></p>`;
 /** @param {Dynasty} d */
 function historyTab(d) {
   const hist = d.hist ?? [];
-  return `<div class="grid2" style="align-items:start">${d.trophies.length ? panel('Trophy case', `<div class="chips">${d.trophies.map(trophy).join('')}</div>`) : ''}${MT.honoursPanel(d)}${MT.recordsPanel(d)}${panel('Seasons', hist.length ? hist.map(seasonLine).join('') : '<p class="muted">First season.</p>')}</div><div class="btn-row" style="margin-top:20px"><button class="btn small ghost" data-act="quit">Resign</button></div>`;
+  return `<div class="grid2" style="align-items:start">${careerPanel(d)}${d.trophies.length ? panel('Trophy case', `<div class="chips">${d.trophies.map(trophy).join('')}</div>`) : ''}${MT.honoursPanel(d)}${MT.recordsPanel(d)}${panel('Seasons', hist.length ? hist.map(seasonLine).join('') : '<p class="muted">First season.</p>')}</div><div class="btn-row" style="margin-top:20px"><button class="btn small ghost" data-act="quit">Retire from coaching</button></div>`;
 }
