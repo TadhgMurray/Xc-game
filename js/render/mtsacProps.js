@@ -87,8 +87,9 @@ export function mtsacEdge(mm, side) {
  * @param {View} v @param {Frame} F @param {Sample} a @param {Sample} b @param {{ d: number, vw: number }} o */
 export function xcSpecialVerge(v, F, a, b, { d, vw }) {
   const ctx = F.ctx;
-  if (a.terr === 'track') {
-    // Hilmer Lodge Stadium: bright green turf infield on the left (-1), concrete concourse + stands on the right (+1)
+  if (a.terr === 'track' && !v.scn?.aerial) {
+    // a track finish with no map of its ground: a turf infield on the left (-1), a concourse on the right (+1);
+    // where the venue has a map (Mt. SAC) the verge is its own ground, the rest of the oval and the infield as they are
     const infield = [v.edge(a, -(a.hw + vw), 0), v.edge(b, -(b.hw + vw), 0), v.edge(b, -b.hw, 0), v.edge(a, -a.hw, 0)];
     v.poly(ctx, infield, F.fog('#4a7c34', d), true);
     const apron = [v.edge(a, a.hw, 0), v.edge(b, b.hw, 0), v.edge(b, b.hw + vw, 0), v.edge(a, a.hw + vw, 0)];
@@ -355,10 +356,23 @@ function stands(v, ctx, s0, s1, fog) {
         fog(shade(seat, -0.18), d));
     v.poly(ctx, [W3(v, s0, o(s0) + x0, h1), W3(v, s1, o(s1) + x0, h1), W3(v, s1, o(s1) + x1, h1), W3(v, s0, o(s0) + x1, h1)],
         fog(seat, d));
+    if (!(/** @type {any} */ (v).box) && !aisle) for (let k = 0; k < 3; k++) { // the people sat in the row: most seats taken
+      const key = Math.round(s0 * 2) * 53 + r * 7 + k;
+      if (H1(key, 61) > 0.72) continue;
+      const p = s0 + (k + 0.15 + H1(key, 62) * 0.5) * (s1 - s0) / 3, ox = (x0 + x1) / 2, w = 0.25;
+      const shirt = FAN_SHIRTS[Math.floor(H1(key, 63) * FAN_SHIRTS.length)], skin = FAN_SKIN[Math.floor(H1(key, 64) * FAN_SKIN.length)];
+      v.poly(ctx, [W3(v, p - w, o(p) + ox, h1), W3(v, p + w, o(p) + ox, h1), W3(v, p + w, o(p) + ox, h1 + 0.75),
+        W3(v, p - w, o(p) + ox, h1 + 0.75)], fog(shirt, d));
+      v.poly(ctx, [W3(v, p - 0.12, o(p) + ox, h1 + 0.75), W3(v, p + 0.12, o(p) + ox, h1 + 0.75), W3(v, p + 0.12, o(p) + ox, h1 + 1.0),
+        W3(v, p - 0.12, o(p) + ox, h1 + 1.0)], fog(skin, d));
+    }
   }
   v.poly(ctx, [W3(v, s0, o(s0) + 14, 11.5), W3(v, s1, o(s1) + 14, 11.5), W3(v, s1, o(s1) + 14, 13.5), W3(v, s0, o(s0) + 14, 13.5)],
       top);
 }
+
+const FAN_SHIRTS = ['#c8423a', '#2f5d8a', '#e8e4da', '#3c7a46', '#d9a63a', '#5a4a7a', '#2b2d33', '#8a8f96'];
+const FAN_SKIN = ['#e0b48e', '#c48a5e', '#8d5a3a', '#f0c8a4'];
 
 /** The blue steel truss footbridge over the Lot L road (video 5:40): a concrete pier each side, the deck between
  * them and a truss along each edge of the deck, all of it in the world, so nothing is left standing alone.

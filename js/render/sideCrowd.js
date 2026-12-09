@@ -4,7 +4,7 @@
 
 import { clamp } from '../util.js';
 import { drawSpectator, drawSpectatorFront } from './spectators.js';
-import { TAU, hash, roundRect, boxes, fillPath, strokePath } from './sceneryShared.js';
+import { TAU, hash, roundRect, boxes, fillPath, strokePath, crowdBy } from './sceneryShared.js';
 
 /** @typedef {import('./sideScenery.js').XcScene} XcScene */
 /** @typedef {import('./sideScenery.js').SideState} SideState */
@@ -49,7 +49,7 @@ export function sideCrowd(sc, s0, s1, items) {
     const s0m = clamp(m, 0, D), woods = sc.inWoods(s0m);
     const hot = (m < 150 || D - m < 350 ? 1 : 0) + (tr.grade[tr.idx(s0m)] > 0.04 ? 0.8 : 0);
     for (let r = 0; r < 3; r++) {
-      const p = rowDensity(sc.theme.crowd, r, hot, woods);
+      const p = rowDensity(sc.theme.crowd * crowdBy(sc.theme, s0m), r, hot, woods);
       if (p <= 0) break;
       for (let j = 0; j < 2; j++) {
         const fan = fanAt(sc, { m, r, j, p, hot, w: tr.widthAt(s0m), s0m, raining }, nearest);

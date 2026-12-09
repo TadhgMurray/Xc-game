@@ -155,6 +155,32 @@ export class Quantizer {
   }
 }
 
+/**
+ * An edge drawn smoothed leaves pixels part one side and part the other; at the art's scale those in-between colours
+ * show as a fringe along every edge. Each such pixel (on the line between its left and right, or upper and lower,
+ * neighbours, and they far apart) is given the colour of the side it is nearer. A lone pixel unlike both its
+ * neighbours (a blade, a stone) is left. Done in place. @param {Pixels} img
+ */
+export function snapEdges(img) {
+  const { width: W, height: H } = img, d = img.data, src = new Uint8ClampedArray(d);
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = (y * W + x) * 4;
+    let best = 0.0225 * 65025, pick = -1;
+    for (const st of [4, W * 4]) {
+      const a = i - st, b = i + st;
+      const er = src[b] - src[a], eg = src[b + 1] - src[a + 1], eb = src[b + 2] - src[a + 2], L = er * er + eg * eg + eb * eb;
+      if (L <= best) continue;
+      const cr = src[i] - src[a], cg = src[i + 1] - src[a + 1], cb = src[i + 2] - src[a + 2];
+      const t = (cr * er + cg * eg + cb * eb) / L;
+      if (t < 0.08 || t > 0.92) continue;
+      const rr = cr - t * er, rg = cg - t * eg, rb = cb - t * eb;
+      if (rr * rr + rg * rg + rb * rb > 0.0036 * 65025) continue;
+      best = L; pick = t < 0.5 ? a : b;
+    }
+    if (pick >= 0) { d[i] = src[pick]; d[i + 1] = src[pick + 1]; d[i + 2] = src[pick + 2]; }
+  }
+}
+
 // --- sprites --------------------------------------------------------------------------------
 /**
  * The commonest opaque colour in one ss x ss block starting at `at` (rows W apart), or 0 when

@@ -66,8 +66,8 @@ export const XC_COURSES = [
       [3720, 245], [3750, 243], [3780, 239], [3810, 233], [3840, 227], [3870, 225], [3900, 226], [3930, 227],
       [3960, 224], [3990, 220], [4020, 215], [4050, 215], [4080, 216], [4110, 217], [4140, 218], [4170, 220],
       [4200, 221], [4230, 222], [4260, 222], [4290, 222], [4320, 221], [4350, 224], [4380, 225], [4410, 224],
-      [4440, 223], [4470, 223], [4500, 225], [4530, 226], [4560, 226], [4590, 225], [4620, 225], [4650, 225],
-      [4680, 226], [4710, 226], [4740, 226], [4770, 226], [4800, 226], [4828, 226]],
+      [4440, 223], [4470, 225], [4500, 225], [4530, 225], [4560, 225], [4590, 225], [4620, 225], [4650, 225],
+      [4680, 225], [4710, 225], [4740, 225], [4770, 225], [4800, 225], [4828, 225]],
     s: [
       [0, 159, 'The Airstrip', 'paved', 18], [159, 1607, 'Valley Loop', 'dirt', 6],
       [1607, 1872, 'Switchbacks', 'dirt', 4], [1872, 2572, 'The Corridor', 'dirt', 5],
@@ -320,7 +320,11 @@ export const XC_COURSES = [
       [411.9, 160.0], [411.9, 163.0], [411.9, 166.0], [411.9, 169.0], [411.9, 172.0], [411.9, 175.0]],
     source: { map: 'Mt. SAC 3-Mile Course Map, HS division, updated 10/08/24 (runmtsac.com), laid on the USGS NAIP aerial photograph of 2022 and its trails', elev: 'USGS NED 10 m along the line' },
     theme: { sky: ['#4a86c8', '#cfd8d8'], sun: [0.3, 0.18, '#fff7e0'], backdrop: 'mountains', back: '#7d7a72',
-      trees: 'eucalyptus', oaks: true, grass: '#c49d5a', rough: '#b89254', dirt: '#c6a581', crowd: 1, heat: true, dry: true },
+      trees: 'eucalyptus', oaks: true, grass: '#c49d5a', rough: '#b89254', dirt: '#c6a581', crowd: 1, heat: true, dry: true,
+      // how thick the crowd is by place, as on race day: deep on the Switchbacks and Reservoir Hill's climb, thin
+      // round the far side of the Valley Loop and along the Corridor (the start and the Gauntlet are deep anyway)
+      crowdBy: [[159, 1607, 0.6], [1607, 1872, 2], [1872, 2572, 0.5], [2572, 2689, 1.5], [2689, 2933, 0.8],
+        [2933, 3450, 1.2], [3450, 3650, 2], [3650, 3820, 1.2], [3820, 4038, 0.7], [4038, 4262, 1.3]] },
   },
   {
     id: 'franklin', name: 'Franklin Park', place: 'Boston, Massachusetts', country: 'USA', region: 'Northeast',

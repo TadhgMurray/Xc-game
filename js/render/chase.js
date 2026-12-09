@@ -18,7 +18,7 @@ import { rnd as H1, pxLine } from './pixelGround.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, arch, ROPE, EX, inF, dropAt, underBridge,
   railings } from './chaseProps.js';
 import { drawRunner } from './chaseRunner.js';
-import { courseClearGrid } from './sceneryShared.js';
+import { courseClearGrid, crowdBy } from './sceneryShared.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems } from './mtsacProps.js';
 import { GROUND_COL } from './aerialWorld.js';
@@ -987,7 +987,7 @@ export class ChaseView {
     const sc = this.sc, tr = sc.track, D = tr.D, i = tr.idx(clamp(mm, 0, D - 1));
     if (tr.terr[i] === 'track') return;
     const dens = sc.theme.crowd * 0.24 * (mm < 150 || D - mm < 350 ? 3 : 1) * (tr.grade[i] > 0.04 ? 2.2 : 1) *
-        (tr.terr[i] === 'woods' ? 0.35 : 1);
+        (tr.terr[i] === 'woods' ? 0.35 : 1) * crowdBy(sc.theme, mm);
     if (H1(mm, 21) < dens && !inF(bridges, mm, 4)) items.push(
         { s: mm + H1(mm, 23), k: 'fan', m: mm, side: H1(mm, 31) < 0.5 ? -1 : 1, off: 0.9 + H1(mm, 22) * 2.4 });
   }

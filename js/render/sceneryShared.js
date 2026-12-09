@@ -218,3 +218,12 @@ export function roundRect(ctx, x, y, w, h, r) {
  */
 /** @typedef {(col: string, d: number) => string} Fog */
 /** @typedef {(q: { a: PathPt, z: number, s?: number }, off: number, h?: number) => P3} Edge */
+
+/**
+ * How thick the crowd is at course metre m against the course's usual: its theme's crowdBy spans
+ * ([from, to, times]), 1 where none says. @param {{ crowdBy?: number[][] }} theme @param {number} m
+ */
+export function crowdBy(theme, m) {
+  for (const [a, b, k] of theme.crowdBy ?? []) if (m >= a && m < b) return k;
+  return 1;
+}

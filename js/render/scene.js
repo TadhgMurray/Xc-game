@@ -12,7 +12,7 @@ import { GpuQuant, gpuQuantOk } from './gpuQuant.js';
 import { standKind, trackProps, makeStandTile } from './stadium.js';
 import { ovalOf, bankLift, acrossOn, trackWidth } from '../data/oval.js';
 import { buildSide, sideSteps } from './sideScenery.js';
-import { styleFrom, artScale, scenePalette, Quantizer } from './pixel.js';
+import { styleFrom, artScale, scenePalette, Quantizer, snapEdges } from './pixel.js';
 import { PixelPeople } from './pixelPeople.js';
 // (pixelFine.js: people on a finer grid than the art, no longer used here)
 import { cached, lookKey } from './bakeCache.js';
@@ -594,6 +594,7 @@ export class Scene {
       // the dither pattern moves with the ground in the side view, so it doesn't crawl
       const ox = this.view === 'chase' ? 0 : Math.round(this.camS * this.ppm * this.dpr);
       pp.look(img); // where people still show, before the palette pass
+      snapEdges(img); // crisp edges, no fringe of in-between colours
       quant.apply(img, ox & 3, 0);
       ctx.putImageData(img, 0, 0);
       const out = this.out, A = this.artPx;

@@ -54,7 +54,13 @@ const srv = http.createServer((q, s) => {
     for (let k = 0; k < 60; k++) S.filmStep(1 / 30); });
   const camOf = () => pg.evaluate(() => { const S = globalThis.__film.screen.scene, c = S.chase, f = S.follow ?? S.race.player;
     return c ? { yaw: +c.yaw.toFixed(5), pitch: +c.pitch.toFixed(5), roll: +c.roll.toFixed(5), cs: +(c.cs ?? 0).toFixed(2), lat: +c.lat.toFixed(3), fs: +(f?.s ?? 0).toFixed(2), fl: +(f?.vl ?? 0).toFixed(3) } : { camS: S.camS }; });
-  const shot = async (i) => pg.screenshot({ path: path.join(out, `f-${String(i).padStart(3, '0')}.png`) });
+  // --bare 1: the picture alone, no HUD over it (for the share card and the thumbnail)
+  const shot = async (i) => {
+    const file = path.join(out, `f-${String(i).padStart(3, '0')}.png`);
+    if (!opt('bare', '')) return pg.screenshot({ path: file });
+    await pg.addStyleTag({ content: 'body *{visibility:hidden!important} .race-cv{visibility:visible!important}' });
+    return pg.locator('.race-cv').screenshot({ path: file });
+  };
   const meta = [];
   // --profile N: a CPU profile of N frames drawn from --at; prints the functions taking the most time (self and total)
   if (opt('profile', '')) {

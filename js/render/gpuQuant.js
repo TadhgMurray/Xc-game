@@ -4,19 +4,30 @@
 // the art canvas to be drawn on the CPU and stalled every frame; with this it stays on the GPU.
 // The table holds, for each colour cell (6 bits a channel), its palette colour, or "leave it"
 // (alpha 0) where the colour is far from every palette colour or a sprite's own colour lies in
-// the cell (Quantizer.keep). Without WebGL the JavaScript pass stays (scene.js finish).
+// the cell (Quantizer.keep). First a smoothed edge pixel is given to one side of its edge, so edges
+// stay crisp instead of fringed with in-between colours. Without WebGL the JavaScript pass stays (scene.js finish).
 
 /** @typedef {import('./pixel.js').Quantizer} Quantizer */
 
 const VS = 'attribute vec2 p;varying vec2 uv;void main(){uv=p*0.5+0.5;gl_Position=vec4(p,0.0,1.0);}';
 const FS = `precision mediump float;
-uniform sampler2D art;uniform sampler2D lut;varying vec2 uv;
+uniform sampler2D art;uniform sampler2D lut;uniform vec2 px;varying vec2 uv;
+// an edge's smoothed pixel, part one side and part the other, given to the side it is nearer (pixel.js snapEdges)
+vec3 side(vec3 c,vec3 a,vec3 b,inout float best,inout vec3 o){
+  vec3 e=b-a;float L=dot(e,e);
+  if(L<0.0225||L<=best)return o;
+  float t=dot(c-a,e)/L;
+  if(t<0.08||t>0.92||length(c-(a+t*e))>0.06)return o;
+  best=L;return t<0.5?a:b;
+}
 void main(){
-  vec4 c=texture2D(art,uv);
-  vec3 i=floor(floor(c.rgb*255.0+0.5)/4.0);
+  vec4 c=texture2D(art,uv);float best=0.0;vec3 o=c.rgb;
+  o=side(c.rgb,texture2D(art,uv-vec2(px.x,0.0)).rgb,texture2D(art,uv+vec2(px.x,0.0)).rgb,best,o);
+  o=side(c.rgb,texture2D(art,uv-vec2(0.0,px.y)).rgb,texture2D(art,uv+vec2(0.0,px.y)).rgb,best,o);
+  vec3 i=floor(floor(o*255.0+0.5)/4.0);
   vec2 cell=vec2(mod(i.b,8.0)*64.0+i.r,floor(i.b/8.0)*64.0+i.g);
   vec4 m=texture2D(lut,(cell+0.5)/512.0);
-  gl_FragColor=vec4(m.a>0.5?m.rgb:c.rgb,1.0);
+  gl_FragColor=vec4(m.a>0.5?m.rgb:o,1.0);
 }`;
 
 let ok = /** @type {boolean | null} */ (null);
@@ -67,6 +78,7 @@ export class GpuQuant {
       return t;
     };
     this.artTex = tex(0); this.lutTex = tex(1);
+    this.pxLoc = gl.getUniformLocation(pr, 'px');
     gl.uniform1i(gl.getUniformLocation(pr, 'art'), 0); gl.uniform1i(gl.getUniformLocation(pr, 'lut'), 1);
     this.lut = new Uint8Array(512 * 512 * 4);
     this.built = false; this.dirty = false; /** @type {number | undefined} */ this.bAt = undefined;
@@ -107,6 +119,7 @@ export class GpuQuant {
     if (!this.built) this.build();
     if (c.width !== art.width || c.height !== art.height) { c.width = art.width; c.height = art.height; }
     gl.viewport(0, 0, c.width, c.height);
+    gl.uniform2f(this.pxLoc, 1 / c.width, 1 / c.height);
     if (this.dirty) {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
