@@ -90,6 +90,7 @@ function teamStrength(rng, t, tier, clubs, strength) {
  * @property {string[]|null} [only] these teams only (a conference meet)
  * @property {string[]|null} [prefer] these first (a regional meet), then `near`, then everyone else
  * @property {string[]|null} [near]
+ * @property {Team[]|null} [teams] exactly these teams, in this order (coach mode's high-school league)
  * @property {Athlete[]} [avoid] runners who race alongside but are added later (a track or relay field)
  * @property {number|null} [event] a track event; null for cross country
  * @property {boolean} [stars]
@@ -152,6 +153,7 @@ function teamRunners(rng, t, { o, div, base, perTeam, book }) {
 /** @param {RNG} rng @param {FieldOpts} o @param {{sex:Sex, tier:Tier}} div */
 function fieldPool(rng, o, div) {
   const { nTeams = 12, exclude = [], clubs = false, strength = null, only } = o;
+  if (o.teams) return o.teams.filter((t) => !exclude.includes(t.id)).slice(0, nTeams);
   /** @param {string|null|undefined} r */
   const all = (r) => (clubs
     ? PRO_CLUBS.map((t) => ({ ...teamFromTuple(t, 'p'), nation: 'USA' }))

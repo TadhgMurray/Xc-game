@@ -18,6 +18,7 @@ import { rate, usualDay } from '../sim/rating.js';
 import * as CO from './coaching.js'; // training groups, team workouts, buy-in, talks
 import { markNew as markTour } from './tutorial.js';
 import * as TM from './managerTrack.js'; // indoor and outdoor track, redshirts, transfers, rivals, honours
+import * as HL from './hsLeague.js'; // the high-school league: states, conferences, sectionals
 
 /**
  * @typedef {import('./track.js').TrackMeet} TrackMeet
@@ -38,7 +39,8 @@ import * as TM from './managerTrack.js'; // indoor and outdoor track, redshirts,
  *   th: HistEntry[], hrd: number, tactic: import('../sim/types.js').Tactic, rs?: number, rsUsed?: boolean,
  *   rsYrs?: number, buy: number, pers: import('./coaching.js').Pers, est: number, walk?: boolean,
  *   bestRt?: BestRt | null, sore: string | null, tr?: boolean, from?: string, interest?: number,
- *   offered?: boolean, scouted?: boolean }} Member a runner on the roster (or a prospect); coaching.js
+ *   offered?: boolean, scouted?: boolean, tal: number, plan?: import('./coaching.js').OwnPlan,
+ *   committed?: boolean, gone?: string, called?: number, visited?: boolean }} Member a runner on the roster (or a prospect); coaching.js
  *   fills in pers, buy, sore and est when a runner joins
  * @typedef {{ t: string, k?: string }} Line
  * @typedef {{ s: number, label: string, place: number, indiv?: boolean }} Trophy
@@ -54,6 +56,7 @@ import * as TM from './managerTrack.js'; // indoor and outdoor track, redshirts,
  *   coach: string, build: string, season: number, wi: number, prestige: number, roster: Member[], lineup: string[],
  *   packLeader: string | null, plan: import('./coaching.js').Plan, sched: Sched[],
  *   results: Partial<Record<string, Result>>, qual: Partial<Record<string, boolean>>, history: Result[],
+ *   qi?: Partial<Record<string, string[]>>, adv?: Partial<Record<string, string[]>>,
  *   trophies: Trophy[], log: { s: number, w: number, text: string, kind: string }[],
  *   form: Partial<Record<string, number>>, strength: Record<string, number>, lbase?: Partial<Record<string, number>>,
  *   phase: 'season'|'recruit'|'jobs', part?: Part, tm: MeetDay | null, rest: { k: string, ids: string[] } | null,
@@ -65,7 +68,7 @@ import * as TM from './managerTrack.js'; // indoor and outdoor track, redshirts,
  *   hist?: { s: number, rank: number, goal: string, met: boolean, team?: string,
  *     rows: { meet: string, place: number | null, of: number }[] }[],
  *   rep: number, career: Stint[], jobs?: Jobs | null,
- *   project: string | null, auto: boolean, tut?: import('./tutorial.js').Tut | null, jv: import('./coaching.js').Plan,
+ *   project: string | null, auto: boolean, turnout?: keyof typeof TURNOUT, visits?: number, tut?: import('./tutorial.js').Tut | null, jv: import('./coaching.js').Plan,
  *   tw: { s: number, w: number, groups: Partial<Record<import('./coaching.js').Group, import('./coaching.js').GroupSheet>> }
  *     | null, talk?: { key: string, k: import('./coaching.js').TalkKey } | null }} Dynasty
  * @typedef {{ id: string, name: string, colors: string[], tier: DTier, sex: 'M'|'F', from: number, to?: number,
@@ -88,7 +91,7 @@ const xcSchedule = (...args) => /** @type {Sched[]} */ (/** @type {unknown} */ (
 export function loadDynasty() {
   const d = migrateDynasty(/** @type {unknown} */ (store.get(KEY)));
   const m = d && /** @type {Dynasty | null} */ (CO.ensureCoaching(d));
-  return m ? ensureCareer(TM.ensureTeam(m, teamOffset(m))) : null;
+  return m ? ensureCareer(TM.ensureTeam(ensureLeague(m), teamOffset(m))) : null;
 }
 /** @param {Dynasty} d */
 export const saveDynasty = (d) => store.set(KEY, d);
@@ -104,7 +107,16 @@ export const isBuild = (k) => Object.hasOwn(BUILDS, k);
 export const LOADS = {
   easy: { label: 'Easy', k: 0.75 }, normal: { label: 'Normal', k: 1 }, push: { label: 'Push', k: 1.15 },
 };
-const ROSTER_MAX = { hs: 13, college: 15 };
+const ROSTER_MAX = { hs: 18, college: 15 };
+/** High school turnout: everyone who comes out makes the team, a tryout keeps the best, or the coach picks. */
+export const TURNOUT = {
+  open: { label: 'No cuts', sub: 'Everyone who turns out runs' },
+  tryout: { label: 'Tryout', sub: 'The fastest make it' },
+  pick: { label: 'Coach picks', sub: 'You choose who stays' },
+};
+const OPEN_MAX = 30; // a no-cut team's limit
+/** @param {Dynasty} d */
+const rosterMax = (d) => (d.tier === 'hs' && d.turnout === 'open' ? OPEN_MAX : ROSTER_MAX[d.tier]);
 /** @param {{ tier: DTier, sex: import('./career.js').Sex }} d */
 export const divOf = (d) => divFor(d.tier, d.sex);
 /** @param {number} p @param {DTier} tier */
@@ -122,7 +134,16 @@ export const current = (d) => d.sched[d.wi];
 /** @param {Dynasty} d @param {Sched} e */
 export function meetSkipped(d, e) {
   if (e.type !== 'meet') return false;
-  return e.meet.track ? !TM.hasEntries(d, e.meet) : !!(e.meet.needs && !d.qual[e.meet.needs]);
+  if (e.meet.track) return !TM.hasEntries(d, e.meet);
+  return !!(e.meet.needs && !d.qual[e.meet.needs] && !indivOf(d, e.meet).length);
+}
+/**
+ * The runners who race a round as individuals, the team having missed out.
+ * @param {Dynasty} d @param {DMeet} meet @returns {string[]}
+ */
+export function indivOf(d, meet) {
+  if (!meet.needs || d.qual[meet.needs]) return [];
+  return (d.qi?.[meet.needs] ?? []).filter((id) => byId(d, id));
 }
 
 /** The strength offset of a team in makeField terms, from the top seven. @param {Dynasty} d */
@@ -150,6 +171,10 @@ function freshAthlete(rng, d, yr, off, avoid = []) {
   a.scout = clamp(Math.round(a.pot + rng.normal(0, 5)), 40, 99);
   a.best = {};
   ensureTrainingState(a, d.tier);
+  // the miles they've been running: a little under the level's usual, more as they get older
+  const M = MILES[d.tier], mi = clamp(Math.round(M.def * (0.55 + yr * 0.12) + rng.normal(0, M.def * 0.2)), M.min, M.max);
+  a.miHist = Array.from({ length: 8 }, () => clamp(Math.round(mi + rng.normal(0, 3)), 0, M.max));
+  a.tal = a.pot;
   return a;
 }
 
@@ -168,8 +193,39 @@ function leaguePool(rng, d) {
     const level = (/** @type {College} */ x) => (x[side] - 75) * 0.25;
     return COLS.filter((x) => x[side] > 0).map((x) => ({ id: `c${x[1]}`, s: level(x) + rng.normal(0, 1.4) }));
   }
-  return Object.entries(SCHOOLS).flatMap(([r, ts]) =>
-    ts.map((x) => ({ id: `h${x[1]}`, s: rng.normal(r === d.region ? 0 : 0.5, 4.2) })));
+  // every school in every state: the named ones are a little stronger on average
+  return HL.schools().map((x) => ({ id: x.id, s: rng.normal(x.named ? 0.5 : -1, 4.2) }));
+}
+/**
+ * Saves from before the full high-school league (20 schools a region): the rest of the schools
+ * join at their usual strength. Never throws.
+ * @param {Dynasty} d
+ */
+function ensureLeague(d) {
+  if (d.tier !== 'hs' || !isObj(/** @type {unknown} */ (d.strength))) return d;
+  const rng = new RNG(d.seed + 4242);
+  d.lbase ??= {};
+  for (const x of HL.schools()) {
+    if (x.id === d.team.id || x.id in d.strength) continue;
+    d.strength[x.id] = +rng.normal(x.named ? 0.5 : -1, 4.2).toFixed(2);
+    d.lbase[x.id] = 0;
+  }
+  return d;
+}
+/** A team's strength now: the programme plus this season's form. @param {Dynasty} d @param {string} id */
+const nowStr = (d, id) => (id === d.team.id ? teamOffset(d) : d.strength[id] ?? -99) + (d.form[id] ?? 0);
+/** The best `n` of these teams. @param {Dynasty} d @param {string[]} ids @param {number} n */
+const bestOf = (d, ids, n) => [...ids].sort((a, b) => nowStr(d, b) - nowStr(d, a)).slice(0, n);
+/** Where the team stands in its state (high school). @param {Dynasty} d */
+export function stateRank(d) {
+  const st = HL.circles(d.team.id, d.region).state, me = nowStr(d, d.team.id);
+  return 1 + st.filter((id) => nowStr(d, id) > me).length;
+}
+/** The state's top teams, the team among them. @param {Dynasty} d @param {number} n */
+export function stateTable(d, n = 20) {
+  const ids = [...HL.circles(d.team.id, d.region).state, d.team.id];
+  return bestOf(d, ids, ids.length).map((id, i) => ({ id, r: nowStr(d, id), me: id === d.team.id, rank: i + 1 }))
+    .filter((x) => x.rank <= n || x.me);
 }
 
 /** The real conference and region sizes, for the season calendar. @param {Dynasty} d */
@@ -264,7 +320,7 @@ export function newDynasty({ tier, sex, region, team, build, coach }) {
     plan: { focus: 'base', miles: MILES[tier].def },
     sched: null, results: {}, qual: {}, history: [], trophies: [], log: [], form: {}, strength: {}, phase: 'season',
   }));
-  const n = ROSTER_MAX[tier] - 1;
+  const n = tier === 'hs' ? 16 : ROSTER_MAX[tier] - 1;
   for (let i = 0; i < n; i++) d.roster.push(freshAthlete(rng, d, (i % 4) + 1, off));
   // the league: every other programme gets a persistent strength
   const pool = leaguePool(rng, d);
@@ -278,6 +334,7 @@ export function newDynasty({ tier, sex, region, team, build, coach }) {
   TM.ensureTeam(d, teamOffset(d));
   ensureCareer(d);
   startSeason(d);
+  for (const a of d.roster) CO.buildUp(d, a);
   note(d, `${d.coach} takes over at ${t.name}. ${BUILDS[build].sub}.`, 'good');
   markTour(d); // a brand new programme gets the training tour
   saveDynasty(d);
@@ -288,12 +345,16 @@ export function newDynasty({ tier, sex, region, team, build, coach }) {
 const GOALS = [[3, 1], [8, 4], [15, 10]];
 /** @param {Dynasty} d */
 function startSeason(d) {
-  Object.assign(d, { wi: 0, qual: {}, phase: 'season', form: {}, part: 'xc', tm: null, rest: null, tq: {} });
+  Object.assign(d, { wi: 0, qual: {}, qi: {}, adv: {}, phase: 'season', form: {}, part: 'xc', tm: null, rest: null, tq: {} });
   for (const a of d.roster) { TM.ensureRunner(d, a); a.tq = {}; }
   const prog = d.tier === 'college' ? programById(d.team.id) : null;
   d.sched = xcSchedule(d.tier, d.region, d.season, prog ? collegeSchedOpts(d) : { teamMode: true });
   autoLineup(d);
   CO.ensureCoaching(d); CO.applyTeamAuto(d);
+  if (d.tier === 'college') { // next year's class, recruited through the season
+    d.prospects = makeProspects(d, new RNG(d.seed + d.season * 6143), false);
+    d.points = RP_WEEK; d.visits = VISITS;
+  }
   const rk = poll(d).findIndex((x) => x.id === d.team.id) + 1;
   d.preRank = rk;
   const champ = d.tier === 'hs' ? 'State championship' : 'NCAA Championships';
@@ -301,8 +362,22 @@ function startSeason(d) {
   const text = place === 1 ? `Win the ${champ}.` : `Top ${place} at the ${champ}.`;
   d.goal = place ? { key: d.tier === 'hs' ? 'state' : 'nationals', place, text }
     : { key: 'conf', place: 3, text: 'Finish top three at the conference championship.' };
-  if (d.tier === 'hs' && (!rk || rk > 8)) d.goal = { key: 'state', place: 8, text: 'Top eight at the State championship.' };
+  if (d.tier === 'hs') d.goal = hsGoal(d, rk);
   note(d, `Season ${d.season}, ${rk ? `ranked ${ordinal(rk)}` : 'unranked'}. Goal: ${d.goal.text}`);
+}
+
+/**
+ * A high school's goal, by where it stands nationally and in its state: most teams aim to get
+ * to State, the best to win it, and the weakest to do well in their conference.
+ * @param {Dynasty} d @param {number} rk national rank (0: unranked)
+ */
+function hsGoal(d, rk) {
+  const sr = stateRank(d);
+  if (rk > 0 && rk <= 6) return { key: 'nationals', place: 5, text: 'Top five at the National championship.' };
+  if (sr <= 2) return { key: 'state', place: 1, text: 'Win the State championship.' };
+  if (sr <= 6) return { key: 'state', place: 4, text: 'Top four at State, and on to the regional.' };
+  if (sr <= 16) return { key: 'state', place: 99, text: 'Qualify for the State championship as a team.' };
+  return { key: 'conf', place: 4, text: 'Top four at the conference championship.' };
 }
 
 /** @param {Dynasty} d */
@@ -333,18 +408,20 @@ export function poll(d) {
 /** @param {Dynasty} d @param {string} id @returns {Team | { id: string, name: string, colors: string[], short?: undefined }} */
 export function teamName(d, id) {
   if (id === d.team.id) return d.team;
-  for (const [r, ts] of d.tier === 'hs' ? Object.entries(SCHOOLS) : []) {
-    const t = ts.find((x) => `h${x[1]}` === id);
-    if (t) return { ...teamFromTuple(t, 'h'), region: r };
-  }
+  const h = HL.schoolById(id);
+  if (h) return hsTeam(h);
   const c = COLS.find((x) => `c${x[1]}` === currentId(id));
   return c ? teamFromTuple(c, 'c') : { id, name: id, colors: ['#888', '#fff'] };
 }
 
+/** A league school as a team for a race. @param {HL.School} h @returns {Team} */
+const hsTeam = (h) => ({ id: h.id, name: h.name, short: h.short, colors: [...h.colors], region: h.region,
+  kitStyle: /** @type {const} */ ('sash') });
+
 /** @param {Dynasty} d */
 export function weekRisk(d) {
   const risk = d.roster.map((a) => {
-    const p = CO.planOf(d, CO.groupOf(d, a));
+    const p = CO.planFor(d, a);
     const sore = a.sore && a.load !== 'easy' ? 2.5 : 1;
     return injuryRisk(a, p.miles * LOADS[a.load ?? 'normal'].k, p.focus, d.tier) * sore;
   });
@@ -359,8 +436,8 @@ export function advanceWeek(d) {
   const e = current(d);
   const raceWeek = e.type === 'meet' && !meetSkipped(d, e);
   /** @type {{ injuries: Member[], risers: Member[], returns: Member[], sore: Member[], settled: Member[],
-   *   freelance: Member[], tw?: unknown }} */
-  const rep = { injuries: [], risers: [], returns: [], sore: [], settled: [], freelance: [] };
+   *   freelance: Member[], tw?: unknown, news: Line[] }} */
+  const rep = { injuries: [], risers: [], returns: [], sore: [], settled: [], freelance: [], news: /** @type {Line[]} */ ([]) };
   /** @type {Partial<Record<string, unknown>>} */
   const weeks = {};
   CO.ensureCoaching(d);
@@ -378,6 +455,7 @@ export function advanceWeek(d) {
     if (ovr(a.a) > before) rep.risers.push(a);
   }
   rep.tw = CO.teamWorkouts(d, rng, weeks);
+  rep.news = d.tier === 'college' && d.phase === 'season' ? recruitWeek(d, rng) : [];
   for (const a of rep.sore) note(d, `${fullName(a)} has a sore ${a.sore}.`, 'bad');
   // the rest of the league moves too
   for (const id of Object.keys(d.strength)) d.strength[id] = +(d.strength[id] + rng.normal(0.08, 0.12)).toFixed(2);
@@ -414,7 +492,8 @@ export function buildMeet(d, meet) {
   const rng = new RNG(d.seed + d.season * 1013 + d.wi * 37 + 3);
   const divKey = divOf(d), course = courseFor(meet.course);
   const dist = meet.champDist && d.sex === 'M' ? 10000 : raceDistance(course, divKey);
-  const seven = d.lineup.map((id) => byId(d, id)).filter((a) => a !== undefined).filter((a) => !a.injury);
+  const solo = indivOf(d, meet), ids = solo.length ? solo : d.lineup;
+  const seven = ids.map((id) => byId(d, id)).filter((a) => a !== undefined).filter((a) => !a.injury);
   /** @type {Record<string, { freshness: number, dayForm: number, packLeader?: string }>} */
   const extra = {};
   for (const a of seven) {
@@ -423,7 +502,8 @@ export function buildMeet(d, meet) {
   }
   const local = d.tier === 'hs' && !meet.big && meet.key !== 'nationals';
   const best = !!meet.champ && ['nationals', 'state', 'regional'].includes(meet.key);
-  const { opts, nTeams } = fieldOpts(d, meet, (local ? Math.min(meet.nTeams, 12) : meet.nTeams) - 1);
+  const { opts, nTeams } = d.tier === 'hs' ? hsField(d, meet, rng, solo.length > 0)
+    : fieldOpts(d, meet, (local ? Math.min(meet.nTeams, 12) : meet.nTeams) - 1);
   /** @type {Parameters<typeof makeField>[1]} */
   const cfg = /** @type {never} */ ({ divKey, nTeams: Math.max(1, nTeams), level: BASE_LEVEL[d.tier],
     region: local ? d.region : null, strength: d.strength, best, include: [{ team: d.team, athletes: seven, extra }],
@@ -431,6 +511,49 @@ export function buildMeet(d, meet) {
   const field = makeField(rng, cfg);
   return new Race({ course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: [],
     scoring: scoringFor(d.tier), meetName: meet.name, forecast: meetForecastFor(d, meet) ?? undefined });
+}
+/**
+ * High school: who's at the meet. The early meets draw on the state and the region; the
+ * post-season on the conference, the sectional, and the teams that came through each round
+ * (yours and, from the rounds you didn't see, the best of the others).
+ * @param {Dynasty} d @param {DMeet} meet @param {Rng} rng @param {boolean} solo the team isn't through, only runners
+ */
+function hsField(d, meet, rng, solo) {
+  const C = HL.circles(d.team.id, d.region), me = C.me;
+  const adv = (/** @type {string} */ k) => (d.adv?.[k] ?? []).filter((id) => id !== d.team.id);
+  /** the best `n` of each group of others, beside the teams that came through from ours */
+  const rounds = (/** @type {string} */ k, /** @type {(s: HL.School) => string} */ grp, /** @type {string[]} */ pool, /** @type {number} */ n) => {
+    const mine = grp(/** @type {HL.School} */ (me));
+    const others = pool.filter((id) => grp(/** @type {HL.School} */ (HL.schoolById(id))) !== mine);
+    const groups = [...new Set(others.map((id) => grp(/** @type {HL.School} */ (HL.schoolById(id)))))];
+    const ours = d.adv?.[k] ? adv(k) : bestOf(d, pool.filter((id) => !others.includes(id)), solo ? n : n - 1);
+    return [...ours, ...groups.flatMap((g) => bestOf(d, others.filter((id) => grp(/** @type {HL.School} */ (HL.schoolById(id))) === g), n))];
+  };
+  /** @type {string[]} */
+  let ids;
+  switch (meet.key) {
+    case 'dual': ids = rng.shuffle([...C.conf]).slice(0, meet.nTeams - 1); break;
+    case 'invite': ids = rng.shuffle([...C.state]).slice(0, meet.nTeams - 1); break;
+    case 'big': { // the region's best and a crowd of others
+      const top = bestOf(d, C.region, 12);
+      ids = [...top, ...rng.shuffle(C.region.filter((id) => !top.includes(id))).slice(0, meet.nTeams - 13)];
+      break;
+    }
+    case 'conf': ids = C.conf; break;
+    case 'sectional': ids = C.sect; break;
+    case 'state': ids = rounds('sectional', (s) => `${s.sect}`, C.state.filter((id) => HL.schoolById(id)?.state === me.state), HL.ADVANCE.sectional); break;
+    case 'regional': ids = rounds('state', (s) => s.state, C.region, HL.ADVANCE.state); break;
+    case 'nationals': {
+      const all = HL.schools().map((s) => s.id).filter((id) => id !== d.team.id);
+      const auto = rounds('regional', (s) => s.region, all, HL.ADVANCE.regional);
+      const rest = bestOf(d, all.filter((id) => !auto.includes(id)), HL.NATS_TEAMS);
+      ids = [...auto, ...rest].slice(0, HL.NATS_TEAMS - (solo ? 0 : 1));
+      break;
+    }
+    default: ids = rng.shuffle([...C.state]).slice(0, meet.nTeams - 1);
+  }
+  const teams = ids.map((id) => HL.schoolById(id)).filter((s) => !!s).map(hsTeam);
+  return { opts: { teams }, nTeams: teams.length };
 }
 /**
  * College: the conference meet is the real conference, and regionals draw on the NCAA region
@@ -470,7 +593,7 @@ export function recordMeet(d, race, meet) {
   if (led) lines.push({ t: led });
   lines.push(...TM.recordXC(d, race, meet)); // each runner's result, programme records, rivals
   if (meet.champ) lines.push(...xcTitles(d, meet, mine, ours));
-  if (meet.qualify) lines.push(...xcQualify(d, meet, meet.qualify.teams ?? 0, mine));
+  if (meet.qualify) lines.push(...xcQualify(d, race, meet, teams, mine));
   xcEntry(d, meet, teams.length, mine, lead);
   saveDynasty(d);
   return lines;
@@ -539,19 +662,37 @@ function xcTitles(d, meet, mine, ours) {
   return [{ t: `${fullName(w.r.ath)} is the individual champion.`, k: 'good' }];
 }
 /**
- * Qualifying for the next round: a team place, or (college) an at-large bid from the poll.
- * @param {Dynasty} d @param {DMeet} meet @param {number} teams @param {TeamScore | undefined} mine @returns {Line[]}
+ * Qualifying for the next round: a team place, or an at-large bid from the national poll; and
+ * failing that, the best runners not on a team that goes through, as individuals.
+ * @param {Dynasty} d @param {Race} race @param {DMeet} meet @param {TeamScore[]} teams
+ * @param {TeamScore | undefined} mine @returns {Line[]}
  */
-function xcQualify(d, meet, teams, mine) {
-  const rk = poll(d).findIndex((x) => x.me) + 1;
-  const auto = !!mine && mine.place <= teams;
-  const atLarge = !auto && d.tier === 'college' && rk > 0 && rk <= 16;
+function xcQualify(d, race, meet, teams, mine) {
+  const q = /** @type {{ teams?: number, indiv?: number, atLarge?: number }} */ (meet.qualify ?? {});
+  const nT = q.teams ?? 0, rk = poll(d).findIndex((x) => x.me) + 1;
+  const auto = !!mine && mine.place <= nT;
+  const atLarge = !auto && !!mine && !!q.atLarge && rk > 0 && rk <= q.atLarge;
   d.qual[meet.key] = auto || atLarge;
+  (d.adv ??= {})[meet.key] = teams.filter((t) => t.place <= nT && t.teamId !== d.team.id).map((t) => t.teamId);
+  const through = new Set(d.adv[meet.key]);
+  if (d.qual[meet.key]) through.add(d.team.id);
+  /** @type {string[]} */
+  const solo = [];
+  let n = 0;
+  for (const x of race.results()) {
+    if (through.has(x.r.teamId) || !x.r.time) continue;
+    if (n++ >= (q.indiv ?? 0)) break;
+    if (x.r.teamId === d.team.id) solo.push(x.r.ath.id);
+  }
+  (d.qi ??= {})[meet.key] = d.qual[meet.key] ? [] : solo;
   const nx = d.sched.find((x) => x.type === 'meet' && x.meet.needs === meet.key);
   if (nx?.type !== 'meet') return [];
   if (auto) return [{ t: `Qualified for the ${nx.meet.name}.`, k: 'good' }];
   if (atLarge) return [{ t: `At-large bid for the ${nx.meet.name}.`, k: 'good' }];
-  return [{ t: `That's the end of the season. You didn't qualify for the ${nx.meet.name}.`, k: 'bad' }];
+  const who = solo.map((id) => byId(d, id)).filter((a) => !!a).map(fullName);
+  const team = `The team didn't qualify for the ${nx.meet.name}`;
+  if (who.length) return [{ t: `${team}, but ${who.join(' and ')} ${who.length > 1 ? 'go' : 'goes'} as ${who.length > 1 ? 'individuals' : 'an individual'}.`, k: 'good' }];
+  return [{ t: `${team}. That's the end of the season.`, k: 'bad' }];
 }
 
 // --- season end and off-season ---------------------------------------------------
@@ -561,7 +702,8 @@ export function seasonReview(d) {
   const r = d.results[`${d.season}:${g.key}`];
   const met = !!(r?.teamPlace && r.teamPlace <= g.place);
   const rk = poll(d).findIndex((x) => x.me) + 1;
-  return { goal: g, met, rank: rk, rows: d.history.filter((h) => h.s === d.season && !h.track) };
+  return { goal: g, met, rank: rk, srank: d.tier === 'hs' ? stateRank(d) : 0,
+    rows: d.history.filter((h) => h.s === d.season && !h.track) };
 }
 
 /** @param {Dynasty} d */
@@ -574,6 +716,7 @@ export function beginOffseason(d) {
   d.roster = d.roster.filter((a) => a.yr < 4);
   const left = TM.portalOut(d, rng); // college: a few unhappy runners transfer out
   for (const a of d.roster) {
+    CO.mileCeiling(a, d.tier);
     offseasonGrowth(a, rng);
     if (TM.isRedshirt(d, a)) a.rsYrs = 1; else a.yr++; // a redshirt keeps their year of eligibility
     Object.assign(a, { injury: 0, sore: null, sharp: 0, stale: 0, sharpRun: 0 });
@@ -587,8 +730,11 @@ export function beginOffseason(d) {
   d.phase = 'recruit';
   d.grads = grads.map((a) => ({ name: fullName(a), ovr: ovr(a.a) }));
   d.left = left.map((a) => ({ name: fullName(a), ovr: ovr(a.a) }));
-  d.prospects = makeProspects(d, rng);
+  const joined = d.tier === 'college' ? joinCommits(d) : [];
+  const left0 = (d.prospects ?? []).filter((p) => !p.gone && !p.committed);
+  d.prospects = d.tier === 'college' ? [...left0, ...makeProspects(d, rng, true, true)] : makeProspects(d, rng);
   d.points = d.tier === 'college' ? 6 : 4;
+  if (joined.length) note(d, `${joined.map(fullName).join(', ')} ${joined.length > 1 ? 'join' : 'joins'} the team.`, 'good');
   d.hist ??= [];
   d.hist.push({ s: d.season, rank: rev.rank, goal: rev.goal.text, met: rev.met, team: d.team.name,
     rows: rev.rows.map((r) => ({ meet: r.meet, place: r.teamPlace, of: r.of })) });
@@ -606,14 +752,19 @@ function prestigeAfter(d, met, rank) {
   if (d.tier !== 'college') return clamp(Math.round(d.prestige + (met ? 3 : -2)), 30, 99);
   return clamp(Math.round(d.prestige + (met ? 2 : -1) + (rank && rank <= 5 ? 2 : 0)), 50, 99);
 }
-/** This year's recruiting class, and transfers in the portal (college). @param {Dynasty} d @param {Rng} rng */
-function makeProspects(d, rng) {
-  const n = d.tier === 'college' ? 14 : 10;
+/**
+ * A recruiting class, and transfers in the portal (college, in the off-season). High school: the
+ * freshmen who turn out, more at a bigger programme.
+ * @param {Dynasty} d @param {Rng} rng @param {boolean} [portalToo] @param {boolean} [portalOnly]
+ */
+function makeProspects(d, rng, portalToo = true, portalOnly = false) {
+  let n = d.tier === 'college' ? 16 : rng.int(7, 10) + Math.round((d.prestige - 50) / 6);
+  if (portalOnly) n = 0;
   /** @type {Member[]} */
   const out = [];
   const base = d.tier === 'college' ? (d.prestige - 75) * 0.2 - 4 : (d.prestige - 60) * 0.15 - 5.5;
   const off = () => base + rng.normal(0, 3);
-  const portal = TM.portalIn(d, rng, (yr) => freshAthlete(rng, d, yr, off() - 1, out));
+  const portal = portalToo ? TM.portalIn(d, rng, (yr) => freshAthlete(rng, d, yr, off() - 1, out)) : [];
   for (let i = 0; i < n + portal.length; i++) {
     const p = i < n ? freshAthlete(rng, d, 1, off(), out) : portal[i - n];
     // a few real gems in every class
@@ -632,26 +783,98 @@ function makeProspects(d, rng) {
 }
 /** How keen a prospect is on the programme. @param {Dynasty} d @param {Member} p @param {Rng} rng */
 function interest(d, p, rng) {
-  const prestigeGap = (d.prestige - 60 - (ovr(p.a) - BASE_LEVEL[d.tier]) * 3) / 40;
-  const local = !p.tr && isLocal(p.from ?? '', d.region) ? 0.12 : 0;
-  return clamp(0.45 + prestigeGap + local + rng.normal(0, 0.12), 0.05, 0.95);
+  // a big name draws everyone; the best prospects have the most choice
+  const pull = (d.prestige - 70) / 60 - (ovr(p.a) - BASE_LEVEL[d.tier] + 13) * 0.05;
+  const local = !p.tr && isLocal(p.from ?? '', d.region) ? 0.1 : 0;
+  return clamp(0.5 + pull + local + rng.normal(0, 0.1), 0.05, 0.95);
 }
 /** @param {Dynasty} d */
-export const slots = (d) => Math.max(0, ROSTER_MAX[d.tier] - d.roster.length);
+export const slots = (d) => Math.max(0, rosterMax(d) - d.roster.length);
+/** Roster spots open next season, as recruiting goes on in this one. @param {Dynasty} d */
+export const openNext = (d) => Math.max(0, ROSTER_MAX[d.tier] - d.roster.filter((a) => a.yr < 4 || TM.isRedshirt(d, a)).length
+  - (d.prospects ?? []).filter((p) => p.committed).length);
 
+// --- recruiting through the season (college) ----------------------------------------------
+const RP_WEEK = 5, RP_CAP = 12, VISITS = 5; // points a week, the most saved up, official visits a year
+/** @param {Dynasty} d */
+export const weekKeyOf = (d) => d.season * 1000 + (['xc', 'indoor', 'outdoor'].indexOf(d.part ?? 'xc') * 100) + d.wi;
+/** Can this prospect still be recruited? @param {Member} p */
+export const live = (p) => !p.committed && !p.gone;
 /** @param {Dynasty} d @param {string} id */
-export function scout(d, id) {
-  const p = d.prospects?.find((x) => x.id === id);
-  if (!p || p.scouted || d.points <= 0) return false;
-  d.points--; p.scouted = true; p.scout = p.pot;
+const prospect = (d, id) => d.prospects?.find((x) => x.id === id && live(x));
+/** A call: a little more interest, once a week. @param {Dynasty} d @param {string} id */
+export function call(d, id) {
+  const p = prospect(d, id);
+  if (!p || d.points < 1 || p.called === weekKeyOf(d)) return false;
+  d.points--; p.called = weekKeyOf(d);
+  p.interest = clamp((p.interest ?? 0) + 0.05, 0, 0.97);
   return true;
 }
-/** @param {Dynasty} d @param {string} id */
+/**
+ * The week's recruiting: interest moves with the team's results, prospects with an offer and the
+ * interest commit, and others commit elsewhere, the best first.
+ * @param {Dynasty} d @param {Rng} rng @returns {Line[]}
+ */
+function recruitWeek(d, rng) {
+  d.points = Math.min(RP_CAP, (d.points ?? 0) + RP_WEEK);
+  const mood = clamp(d.form[d.team.id] ?? 0, -1.5, 1.5);
+  /** @type {Line[]} */
+  const out = [];
+  const others = COLS.filter((x) => `c${x[1]}` !== d.team.id && x[d.sex === 'F' ? 5 : 4] > 0);
+  for (const p of d.prospects ?? []) {
+    if (!live(p)) continue;
+    p.interest = clamp((p.interest ?? 0) + (p.offered ? 0.012 : 0) + mood * 0.012 + rng.normal(0, 0.015), 0.02, 0.97);
+    // a commit needs an offer, real interest, and a place still open next year
+    if (p.offered && openNext(d) > 0 && (p.interest ?? 0) > 0.62 && rng.chance(((p.interest ?? 0) - 0.55) * 0.22)) {
+      p.committed = true;
+      out.push({ t: `${fullName(p)} has committed to ${d.team.name}.`, k: 'good' });
+      note(d, `${fullName(p)} committed.`, 'good');
+      continue;
+    }
+    // the best are recruited hardest, and go soonest
+    const hot = clamp((ovr(p.a) - BASE_LEVEL.college + 14) / 14, 0, 1);
+    if (rng.chance((0.01 + 0.04 * hot) * (1.15 - (p.interest ?? 0)) * (p.offered ? 0.7 : 1))) {
+      const t = rng.pick(others);
+      p.gone = t ? t[0] : 'another programme';
+      if (p.offered || (p.interest ?? 0) > 0.45) out.push({ t: `${fullName(p)} committed to ${p.gone}.`, k: 'bad' });
+    }
+  }
+  return out;
+}
+/** Commits join at the end of the year, as many as there is room for. @param {Dynasty} d */
+function joinCommits(d) {
+  const c = (d.prospects ?? []).filter((p) => p.committed).sort((a, b) => ovr(b.a) - ovr(a.a)).slice(0, slots(d));
+  for (const p of c) signOn(d, p);
+  return c;
+}
+/** A prospect joins the roster. @param {Dynasty} d @param {Member} p */
+function signOn(d, p) {
+  for (const k of /** @type {const} */ (['offered', 'interest', 'from', 'committed', 'called', 'visited', 'gone'])) delete p[k];
+  p.scout = p.pot;
+  d.roster.push(p);
+}
+
+/**
+ * An official visit: a big lift in interest, once a prospect. In the season it costs 3 points and
+ * there are five a year; in the off-season, a point.
+ * @param {Dynasty} d @param {string} id
+ */
 export function visit(d, id) {
-  const p = d.prospects?.find((x) => x.id === id);
-  if (!p || d.points <= 0 || d.tier === 'hs') return false;
-  d.points--; p.interest = clamp((p.interest ?? 0) + 0.18, 0, 0.97);
+  const p = prospect(d, id), inSeason = d.phase === 'season', cost = inSeason ? 3 : 1;
+  if (!p || p.visited || d.points < cost || d.tier === 'hs' || (inSeason && (d.visits ?? 0) <= 0)) return false;
+  d.points -= cost; p.visited = true;
+  if (inSeason) d.visits = (d.visits ?? 0) - 1;
+  p.interest = clamp((p.interest ?? 0) + 0.18, 0, 0.97);
   return true;
+}
+/** Make or withdraw an offer; at most three more than the spots open. @param {Dynasty} d @param {string} id */
+export function offer(d, id) {
+  const p = prospect(d, id);
+  if (!p) return 'gone';
+  const cap = (d.phase === 'season' ? openNext(d) : slots(d)) + (d.tier === 'college' ? 3 : 0);
+  if (!p.offered && (d.prospects ?? []).filter((x) => x.offered && live(x)).length >= cap) return 'full';
+  p.offered = !p.offered;
+  return 'ok';
 }
 
 /** Signing day: offered prospects commit with probability = interest. @param {Dynasty} d */
@@ -659,12 +882,22 @@ export function signingDay(d) {
   const rng = new RNG(d.seed + d.season * 3331);
   /** @type {Member[]} */
   const signed = [], lost = [];
-  const offers = (d.prospects ?? []).filter((p) => p.offered).sort((a, b) => (b.interest ?? 0) - (a.interest ?? 0));
-  for (const p of offers) {
-    if (signed.length >= slots(d)) break;
-    if (rng.chance(p.interest ?? 0)) signed.push(p); else lost.push(p);
+  const pros = (d.prospects ?? []).filter(live), room = slots(d);
+  if (d.tier === 'hs') {
+    // the turnout policy: everyone, the fastest, or the coach's picks
+    const pol = d.turnout ?? 'pick';
+    const fast = [...pros].sort((a, b) => ovr(b.a) - ovr(a.a));
+    const keep = pol === 'pick' ? pros.filter((p) => p.offered) : fast;
+    signed.push(...keep.slice(0, room));
+    lost.push(...pros.filter((p) => !signed.includes(p)));
+  } else {
+    const offers = pros.filter((p) => p.offered).sort((a, b) => (b.interest ?? 0) - (a.interest ?? 0));
+    for (const p of offers) {
+      if (signed.length >= room) break;
+      if (rng.chance(p.interest ?? 0)) signed.push(p); else lost.push(p);
+    }
   }
-  for (const p of signed) { delete p.offered; delete p.interest; delete p.from; p.scout = p.pot; d.roster.push(p); }
+  for (const p of signed) signOn(d, p);
   // walk-ons fill the gaps
   const off = (d.tier === 'college' ? (d.prestige - 75) * 0.25 : 0) - 5;
   const walk = [];
@@ -676,6 +909,7 @@ export function signingDay(d) {
   d.prospects = null; d.jobs = null;
   d.season++;
   startSeason(d);
+  for (const a of [...signed, ...walk]) CO.buildUp(d, a);
   const walks = walk.length ? ` ${walk.length} walk-on${walk.length > 1 ? 's' : ''}.` : '';
   note(d, `Signed ${signed.length ? signed.map(fullName).join(', ') : 'nobody'}.${walks}`, signed.length ? 'good' : '');
   saveDynasty(d);
@@ -733,7 +967,8 @@ function allJobs(d) {
  * @param {Dynasty} d @param {ReturnType<typeof seasonReview>} rev
  */
 function judgeSeason(d, rev) {
-  const rk = rev.rank || 99; // unranked
+  // a high school is judged on where it stands in its state
+  const rk = (d.tier === 'hs' ? rev.srank : rev.rank) || 99; // unranked
   const titles = d.trophies.filter((t) => t.s === d.season && t.place === 1 && !t.indiv).length;
   const delta = (rev.met ? 4 : -4) + (RANK_REP.find(([lim]) => rk <= lim)?.[1] ?? -1) + Math.min(4, titles * 2);
   const prev = (d.hist ?? []).filter((h) => h.s < d.season).at(-1);
@@ -829,6 +1064,7 @@ export function takeJob(d, i) {
   CO.ensureCoaching(d);
   TM.ensureTeam(d, teamOffset(d));
   autoLineup(d);
+  for (const a of d.roster) CO.buildUp(d, a);
   d.career.push(stintOf(d, from));
   d.phase = 'recruit';
   d.prospects = makeProspects(d, rng);

@@ -1,0 +1,95 @@
+// The high-school league for coach mode: real states in each region, each with 48 schools in the
+// division (the named schools from names.js plus invented ones), split into conferences of 8 and
+// sectionals of 12. The post-season goes conference, sectional (top 5 teams to State), State
+// (top 4 to the regional), regional (top 2 to nationals, plus at-large bids). Everything here is
+// fixed: the same schools, conferences and sectionals in every save.
+
+import { RNG, hashStr } from '../util.js';
+import { HS_TEAMS } from '../data/names.js';
+
+/** @typedef {{ id: string, name: string, short: string, colors: string[], region: string, state: string,
+ *   conf: number, sect: number, named: boolean }} School */
+
+/** @type {Record<string, [string, string][]>} */
+export const STATES = {
+  Northeast: [['NY', 'New York'], ['NJ', 'New Jersey'], ['PA', 'Pennsylvania'], ['MA', 'Massachusetts']],
+  West: [['CA', 'California'], ['AZ', 'Arizona'], ['NV', 'Nevada']],
+  Northwest: [['OR', 'Oregon'], ['WA', 'Washington'], ['ID', 'Idaho']],
+  Midwest: [['IL', 'Illinois'], ['IN', 'Indiana'], ['MI', 'Michigan'], ['OH', 'Ohio']],
+};
+export const PER_STATE = 48, CONF_SIZE = 8, SECT_SIZE = 12;
+/** Teams through from each round. */
+export const ADVANCE = { sectional: 5, state: 4, regional: 2 };
+export const NATS_TEAMS = 22;
+
+const PRE = ['Ash', 'Birch', 'Cedar', 'Clear', 'Deer', 'Eagle', 'Fair', 'Glen', 'Green', 'Hart', 'High', 'Lake', 'Maple',
+  'Mill', 'Oak', 'Pine', 'Red', 'River', 'Rock', 'Silver', 'Spring', 'Stone', 'Sun', 'White', 'Wood', 'Elk', 'Fox',
+  'Bear', 'Brook', 'Hazel', 'Iron', 'Sandy', 'Clay', 'Grand', 'Willow', 'Crystal', 'Copper', 'Golden', 'Hill', 'Marsh',
+  'Ridge', 'Bay', 'Cliff', 'Elm', 'Fern', 'Hawk', 'Lin', 'North', 'South', 'West', 'East', 'Pleasant', 'Round', 'Long'];
+const SUF = ['field', 'wood', 'dale', 'ville', 'ton', 'brook', 'port', 'view', 'ridge', 'land', 'burg', 'mont', 'ford',
+  'haven', 'crest', 'vale', 'creek', 'grove', 'side', 'wick', 'bury', 'ham', 'stead', 'water'];
+const TAIL = ['', '', '', '', '', ' Central', ' North', ' South', ' East', ' West', ' Regional', ' Catholic', ' Valley', ' Prep'];
+const KITS = [['#13294b', '#f2a900'], ['#7a1f2b', '#f2f2f2'], ['#1d6b44', '#ffffff'], ['#c4512d', '#1d1d1b'],
+  ['#1f5fa8', '#ffffff'], ['#3b2a6b', '#fde047'], ['#0f766e', '#f5f5f4'], ['#9a3412', '#fef3c7'], ['#1e3a8a', '#fbbf24'],
+  ['#14532d', '#facc15'], ['#374151', '#f97316'], ['#9f1239', '#ffffff'], ['#4d7c0f', '#f7fee7'], ['#0c4a6e', '#bae6fd'],
+  ['#27272a', '#ef4444'], ['#6d28d9', '#ffffff'], ['#a16207', '#1c1917'], ['#b91c1c', '#e5e7eb']];
+
+/** @type {{ all: School[], byId: Map<string, School> } | null} */
+let LEAGUE = null;
+function build() {
+  /** @type {School[]} */
+  const all = [];
+  const used = new Set(Object.values(HS_TEAMS).flat().map((t) => t[0]));
+  const shorts = new Set(Object.values(HS_TEAMS).flat().map((t) => t[1]));
+  for (const [region, states] of Object.entries(STATES)) {
+    const named = /** @type {Record<string, string[][] | undefined>} */ (/** @type {unknown} */ (HS_TEAMS))[region] ?? [];
+    states.forEach(([code], si) => {
+      const rng = new RNG(hashStr(`hs-league:${code}`));
+      /** @type {Omit<School, 'conf' | 'sect'>[]} */
+      const list = named.filter((_, i) => i % states.length === si).map((t) => ({ id: `h${t[1]}`, name: t[0], short: t[1],
+        colors: [t[2], t[3]], region, state: code, named: true }));
+      for (let n = 0; list.length < PER_STATE; n++) {
+        let name = rng.pick(PRE) + rng.pick(SUF) + rng.pick(TAIL);
+        while (used.has(name)) name = rng.pick(PRE) + rng.pick(SUF) + rng.pick(TAIL);
+        used.add(name);
+        let short = name.replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 4);
+        for (let k = 0; shorts.has(short); k++) short = short.slice(0, 3) + 'ABCDEFGHJKLMNPRSTUVWXYZ'[k % 23];
+        shorts.add(short);
+        list.push({ id: `hg${code}${n}`, name, short, colors: [...rng.pick(KITS)], region, state: code, named: false });
+      }
+      // conferences and sectionals don't line up: each comes from its own order
+      const cOrd = rng.shuffle([...list.keys()]), sOrd = rng.shuffle([...list.keys()]);
+      const conf = new Map(cOrd.map((i, k) => [i, Math.floor(k / CONF_SIZE)]));
+      const sect = new Map(sOrd.map((i, k) => [i, Math.floor(k / SECT_SIZE)]));
+      list.forEach((s, i) => all.push({ ...s, conf: conf.get(i) ?? 0, sect: sect.get(i) ?? 0 }));
+    });
+  }
+  return { all, byId: new Map(all.map((s) => [s.id, s])) };
+}
+export const schools = () => (LEAGUE ??= build()).all;
+/** @param {string} id */
+export const schoolById = (id) => (LEAGUE ??= build()).byId.get(id);
+/** @param {string} code */
+export const stateName = (code) => Object.values(STATES).flat().find(([c]) => c === code)?.[1] ?? code;
+/** The state a school is in (its region's first, if unknown). @param {string} id @param {string} region */
+export const stateOf = (id, region) => schoolById(id)?.state ?? (STATES[region] ?? STATES.Northeast)[0][0];
+/** @param {string} id @param {string} region */
+export function groupOf(id, region) {
+  const s = schoolById(id);
+  return s ?? { id, state: stateOf(id, region), conf: 0, sect: 0, region };
+}
+/** @param {(s: School) => boolean} f */
+export const ids = (f) => schools().filter(f).map((s) => s.id);
+/** The meets' rivals: the conference, the sectional, the state, the region. @param {string} id @param {string} region */
+export function circles(id, region) {
+  const me = groupOf(id, region);
+  return {
+    conf: ids((s) => s.state === me.state && s.conf === me.conf && s.id !== id),
+    sect: ids((s) => s.state === me.state && s.sect === me.sect && s.id !== id),
+    state: ids((s) => s.state === me.state && s.id !== id),
+    region: ids((s) => s.region === me.region && s.id !== id),
+    me,
+  };
+}
+/** @param {string} region */
+export const statesIn = (region) => (STATES[region] ?? STATES.Northeast).map(([c]) => c);

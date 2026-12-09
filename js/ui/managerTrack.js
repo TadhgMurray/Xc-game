@@ -10,6 +10,7 @@ import * as D from '../game/manager.js';
 import * as TM from '../game/managerTrack.js';
 import * as T from '../game/track.js';
 import * as CR from '../game/careerRelay.js';
+import * as CO from '../game/coaching.js';
 import { factsRow } from './facts.js';
 import { runRace } from './raceScreen.js';
 import { onPage, q, flashHtml, logHtml, or, plural, BIG, bandPage, panel, tableHtml } from './pageKit.js';
@@ -256,46 +257,86 @@ export function athleteTrack(d, a) {
 export const potStars = (n) => '★'.repeat(n) + '<span style="opacity:.25">' + '★'.repeat(5 - n) + '</span>';
 let SORT = 'ovr';
 /** @type {Record<string, (a: Ath, b: Ath) => number>} */
-const RSORTS = { pot: (a, b) => b.scout - a.scout, int: (a, b) => (b.interest ?? 0) - (a.interest ?? 0) };
+const RSORTS = { mpw: (a, b) => CO.mpw(b) - CO.mpw(a), fast: (a, b) => CO.est5k(a) - CO.est5k(b), int: (a, b) => (b.interest ?? 0) - (a.interest ?? 0) };
+/** @param {number} n */
+const fresh = (n) => `${n} ${n === 1 ? 'freshman' : 'freshmen'}`;
 /** @param {number} i */
 function interestColour(i) { if (i > 0.6) return 'var(--turf)'; return i > 0.35 ? 'var(--gold)' : 'var(--flag)'; }
-/** @param {Dynasty} d @param {boolean} isC */
-const prospectRow = (d, isC) => (/** @type {Ath} */ p) => {
-  let offer = isC ? 'Offer' : 'Keep';
-  if (p.offered) offer = isC ? 'Offered' : 'Keeping';
-  return `<tr class="${p.offered ? 'mine' : ''}"><td><b>${esc(fullName(p))}</b>${p.tr ? ` <span class="tag" title="In the transfer portal">Transfer, ${D.yrLabel(p.yr)}</span>` : ''}</td>${isC ? `<td>${esc(p.from)}</td>` : ''}<td class="r"><b>${ovr(p.a)}</b></td><td class="stars" title="${p.scouted ? 'Scouted' : 'Estimate'}">${potStars(D.potStars(p.scout, d.tier))}${p.scouted ? '' : ' <span class="muted" style="font-size:13px">?</span>'}</td>${ATTRS.slice(0, 5).map((x) => `<td class="r">${Math.round(p.a[x.k])}</td>`).join('')}${isC ? `<td><span class="bar" style="display:inline-block;width:70px;height:8px;background:var(--chalk);overflow:hidden;vertical-align:middle"><i style="display:block;height:100%;width:${(p.interest ?? 0) * 100}%;background:${interestColour(p.interest ?? 0)}"></i></span> ${Math.round((p.interest ?? 0) * 100)}%</td>` : ''}<td style="white-space:nowrap"><button class="btn small" data-scout="${p.id}" ${p.scouted || d.points <= 0 ? 'disabled' : ''}>Scout</button>${isC ? ` <button class="btn small" data-visit="${p.id}" ${d.points <= 0 ? 'disabled' : ''}>Visit</button>` : ''} <button class="btn small ${p.offered ? 'dark' : ''}" data-offer="${p.id}">${offer}</button></td></tr>`;
-};
+/** @param {Ath} p */
+const interestBar = (p) => `<span class="bar" style="display:inline-block;width:70px;height:8px;background:var(--chalk);overflow:hidden;vertical-align:middle"><i style="display:block;height:100%;width:${(p.interest ?? 0) * 100}%;background:${interestColour(p.interest ?? 0)}"></i></span> ${Math.round((p.interest ?? 0) * 100)}%`;
+/** @param {Dynasty} d @param {Ath} p */
+function prospectStatus(d, p) {
+  if (p.committed) return '<span class="tag green">Committed</span>';
+  if (p.gone) return `<span class="tag" title="Committed to ${esc(p.gone)}">To ${esc(p.gone)}</span>`;
+  const inSeason = d.phase === 'season';
+  const call = inSeason ? `<button class="btn small" data-call="${p.id}" ${d.points < 1 || p.called === D.weekKeyOf(d) ? 'disabled' : ''} title="1 point, once a week">${p.called === D.weekKeyOf(d) ? 'Called' : 'Call'}</button> ` : '';
+  const vcost = inSeason ? 3 : 1;
+  const visit = `<button class="btn small" data-visit="${p.id}" ${p.visited || d.points < vcost || (inSeason && (d.visits ?? 0) <= 0) ? 'disabled' : ''} title="${vcost} point${vcost > 1 ? 's' : ''}">${p.visited ? 'Visited' : 'Visit'}</button> `;
+  return `${call}${visit}<button class="btn small ${p.offered ? 'dark' : ''}" data-offer="${p.id}">${p.offered ? 'Offered' : 'Offer'}</button>`;
+}
+/**
+ * The prospects' table: what they run now (5K), the miles they've been running, and for college
+ * how keen they are. High school: who keeps a place.
+ * @param {Dynasty} d @param {Ath[]} list
+ */
+export function prospectTable(d, list) {
+  const isC = d.tier === 'college', pick = d.turnout === 'pick' || !d.turnout;
+  const row = (/** @type {Ath} */ p) => `<tr class="${p.offered || p.committed ? 'mine' : ''}${p.gone ? ' muted' : ''}"><td><b>${esc(fullName(p))}</b>${p.tr ? ` <span class="tag" title="In the transfer portal">Transfer, ${D.yrLabel(p.yr)}</span>` : ''}</td>${isC ? `<td>${esc(p.from ?? '')}</td>` : ''}<td class="r num">${CO.shapeText(p)}</td><td class="r num"><b>${CO.mpw(p)}</b></td><td class="r">${ovr(p.a)}</td>${ATTRS.slice(0, 4).map((x) => `<td class="r">${Math.round(p.a[x.k])}</td>`).join('')}${isC ? `<td>${interestBar(p)}</td><td style="white-space:nowrap">${prospectStatus(d, p)}</td>` : `<td>${pick ? `<button class="btn small ${p.offered ? 'dark' : ''}" data-offer="${p.id}">${p.offered ? 'Keeping' : 'Keep'}</button>` : ''}</td>`}</tr>`;
+  /** @type {(string | [string, string])[]} */
+  const cols = ['Name', ...(isC ? ['From'] : []), ['5K now', 'class="r"'], ['MPW', 'class="r" title="Miles a week this summer"'], ['OVR', 'class="r"'], ...ATTRS.slice(0, 4).map((x) => /** @type {[string, string]} */ ([x.short, 'class="r"'])), ...(isC ? ['Interest', ''] : [''])];
+  const sorts = [['ovr', 'Ready now'], ['fast', '5K'], ['mpw', 'Miles'], ...(isC ? [['int', 'Interest']] : [])];
+  const sorted = [...list].sort(RSORTS[SORT] ?? ((a, b) => ovr(b.a) - ovr(a.a)));
+  return `<span class="seg" data-sort>${sorts.map(([k, l]) => `<button data-sort="${k}" class="${SORT === k ? 'on' : ''}">${l}</button>`).join('')}</span>${tableHtml(cols, sorted.map(row).join(''), 'res')}<p class="muted" style="font-size:14px;margin:0">MPW is the miles a week they've been running. A runner on low miles has room to grow as they build up; one already on big miles is closer to their best.</p>`;
+}
+/**
+ * A click on the prospects' table. @param {App} app @param {Dynasty} d @param {HTMLElement} b
+ * @returns {boolean} whether it was one
+ */
+export function onProspectClick(app, d, b) {
+  const { sort, call, visit, offer } = b.dataset;
+  if (sort) { SORT = sort; return true; }
+  if (call) return D.call(d, call) || true;
+  if (visit) return D.visit(d, visit) || true;
+  if (offer) {
+    const r = D.offer(d, offer);
+    if (r === 'full') app.toast(d.tier === 'college' ? 'No more offers: three more than the spots open.' : 'No roster spots left.');
+    return true;
+  }
+  return false;
+}
+/** The college recruiting tab in the season. @param {Dynasty} d */
+export function recruitTab(d) {
+  const pros = d.prospects ?? [], live = pros.filter(D.live), com = pros.filter((p) => p.committed);
+  const tag = 'class="tag" style="font-size:16px;padding:6px 10px"';
+  return `<div style="display:grid;gap:14px"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span ${tag}>${plural(d.points, 'point')}</span><span ${tag}>${plural(d.visits ?? 0, 'visit')} left</span><span ${tag}>${com.length} committed, ${plural(D.openNext(d), 'spot')} still open next year</span></div>
+    <p class="muted" style="margin:0;font-size:14px">5 points a week (12 at most). A call is 1 point, once a week; an official visit 3, five a year. Offer, and a keen prospect may commit. Good results lift everyone's interest. Others are recruiting them too: the best go first.</p>
+    ${prospectTable(d, [...live, ...com, ...pros.filter((p) => p.gone)])}</div>`;
+}
 /** @param {App} app @param {Dynasty} d @param {Ath[] | undefined} grads @param {(flash: Flash) => void} signed */
 export function recruiting(app, d, grads, signed) {
-  const isC = d.tier === 'college', pros = d.prospects ?? [], offers = pros.filter((p) => p.offered).length, slots = D.slots(d);
-  const list = [...pros].sort(RSORTS[SORT] ?? ((a, b) => ovr(b.a) - ovr(a.a)));
-  const sorts = [['ovr', 'Ready now'], ['pot', 'Ceiling'], ...(isC ? [['int', 'Interest']] : [])];
+  const isC = d.tier === 'college', pros = (d.prospects ?? []).filter(D.live), slots = D.slots(d);
+  const offers = pros.filter((p) => p.offered).length;
   const g = /** @type {(Ath | { name: string, ovr: number })[]} */ (grads ?? d.grads ?? []), left = d.left ?? [];
   const leavers = `${g.length ? `Graduating: ${g.map((x) => esc('name' in x ? x.name : fullName(x))).join(', ')}. ` : ''}${left.length ? `Transferred out: ${left.map((x) => esc(x.name)).join(', ')}. ` : ''}`;
   const tag = 'class="tag" style="font-size:16px;padding:6px 10px"';
-  /** @type {(string | [string, string])[]} */
-  const cols = ['Name', ...(isC ? ['From'] : []), ['OVR', 'class="r"'], 'Ceiling', ...ATTRS.slice(0, 5).map((x) => /** @type {[string, string]} */ ([x.short, 'class="r"'])), ...(isC ? ['Interest'] : []), ''];
+  const pol = d.turnout ?? 'pick';
+  const policy = isC ? '' : `<div class="seg" data-pol>${Object.entries(D.TURNOUT).map(([k, o]) => `<button data-pol="${k}" class="${pol === k ? 'on' : ''}" title="${esc(o.sub)}">${esc(o.label)}</button>`).join('')}</div><p class="muted" style="margin:0;font-size:14px">${esc(D.TURNOUT[pol].sub)}. ${pol === 'open' ? 'Up to 30 on the team; the rest train with the JV.' : 'Up to 18 on the team.'} Walk-ons fill in if there are fewer than nine.</p>`;
+  const head = isC ? `${leavers}${plural(slots, 'roster spot')} open. Late signing: offer the prospects still uncommitted and the transfers in the portal.` : `${leavers}${fresh(pros.length)} turned out. ${plural(slots, 'roster spot')} open.`;
   bandPage(app, {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">Off-season ${d.season}</span>`,
-    title: isC ? 'Recruiting' : 'Tryouts', head: `<p class="lead">${leavers}${plural(slots, 'roster spot')} open. ${isC ? 'Scout, visit, offer.' : 'Scout, then keep who you want.'}</p>`,
+    title: isC ? 'Late signing' : 'Turnout', head: `<p class="lead">${head}</p>`,
     style: 'display:grid;gap:16px', screen: 'mgr-recruit',
-    body: `<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><span ${tag}>${plural(d.points, isC ? 'scouting / visit point' : 'scouting point')}</span><span ${tag}>${plural(offers, isC ? 'offer' : 'pick')}, ${plural(slots, 'spot')}</span><span class="seg" data-sort>${sorts.map(([k, l]) => `<button data-sort="${k}" class="${SORT === k ? 'on' : ''}">${l}</button>`).join('')}</span></div>${tableHtml(cols, list.map(prospectRow(d, isC)).join(''), 'res')}<div class="btn-row"><button class="btn go" id="sign" ${BIG}>${isC ? 'Signing day' : 'Finalise the roster'}</button></div>`,
+    body: `${policy}<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">${isC ? `<span ${tag}>${plural(d.points, 'visit point')}</span>` : ''}${isC || pol === 'pick' ? `<span ${tag}>${plural(offers, isC ? 'offer' : 'pick')}, ${plural(slots, 'spot')}</span>` : ''}</div>${prospectTable(d, pros)}<div class="btn-row"><button class="btn go" id="sign" ${BIG}>${isC ? 'Signing day' : 'Set the roster'}</button></div>`,
   });
   const again = () => recruiting(app, d, grads, signed);
   onPage({ click: (b) => {
-    const { nav, sort, scout, visit, offer } = b.dataset;
-    if (nav === 'home') return app.home();
-    if (sort) { SORT = sort; return again(); }
-    if (scout) D.scout(d, scout);
-    else if (visit) D.visit(d, visit);
-    else if (offer) {
-      const p = /** @type {Ath} */ (pros.find((x) => x.id === offer)), cap = isC ? slots + 3 : slots;
-      if (!p.offered && pros.filter((x) => x.offered).length >= cap) return app.toast(isC ? `You can have ${cap} offers out at once.` : 'No roster spots left.');
-      p.offered = !p.offered;
-    } else if (b.id === 'sign') {
-      const r = /** @type {{ signed: Ath[], lost: Ath[], walk: Ath[] }} */ (D.signingDay(d));
-      return signed({ title: isC ? 'Signing day' : 'Roster set', lines: [...r.signed.map((p) => ({ t: `${fullName(p)} signed. OVR ${ovr(p.a)}.`, k: 'good' })), ...r.lost.map((p) => ({ t: `${fullName(p)} chose another programme.`, k: 'bad' })), ...(r.walk.length ? [{ t: `${plural(r.walk.length, 'walk-on')} joined.` }] : []), { t: `Season ${d.season}: ${d.goal.text}` }] });
-    } else return;
-    D.saveDynasty(d); again();
+    if (b.dataset.nav === 'home') return app.home();
+    if (b.dataset.pol) { d.turnout = /** @type {keyof typeof D.TURNOUT} */ (b.dataset.pol); D.saveDynasty(d); return again(); }
+    if (onProspectClick(app, d, b)) { D.saveDynasty(d); return again(); }
+    if (b.id !== 'sign') return;
+    const r = /** @type {{ signed: Ath[], lost: Ath[], walk: Ath[] }} */ (D.signingDay(d));
+    const cut = r.lost.length ? [{ t: `${fresh(r.lost.length)} didn't make the team.` }] : [];
+    const lost = isC ? r.lost.map((p) => ({ t: `${fullName(p)} chose another programme.`, k: 'bad' })) : cut;
+    signed({ title: isC ? 'Signing day' : 'Roster set', lines: [...r.signed.map((p) => ({ t: `${fullName(p)} ${isC ? 'signed' : 'made the team'}. 5K ${CO.shapeText(p)}, ${CO.mpw(p)} miles a week.`, k: 'good' })), ...lost, ...(r.walk.length ? [{ t: `${plural(r.walk.length, 'walk-on')} joined.` }] : []), { t: `Season ${d.season}: ${d.goal.text}` }] });
   } });
 }

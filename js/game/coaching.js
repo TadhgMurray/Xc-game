@@ -57,6 +57,8 @@ export const buyMul = (a) => 0.85 + 0.3 * clamp(a.buy, 0, 1);
 /** @param {TeamRunner} a */
 export function ensureRunner(a) {
   if (!(a.pers in PERS)) a.pers = PERS_POOL[hashStr(a.id || a.first + a.last) % PERS_POOL.length];
+  if (!(a.tal > 0)) a.tal = a.pot; // talent: the ceiling before the miles they've built
+  if (a.plan !== undefined && (a.plan === null || typeof a.plan !== 'object' || !(a.plan.focus in FOCUS))) delete a.plan;
   if (!(a.buy >= 0)) a.buy = PERS[a.pers].base;
   if (typeof a.sore !== 'string') a.sore = null;
   if (!(a.est > 0)) a.est = Math.round(W.shape5k(a));
@@ -88,6 +90,65 @@ export function ensureCoaching(d) {
 export const groupOf = (d, a) => (d.lineup.includes(a.id) ? 'v' : 'jv');
 /** @param {Team} d @param {Group} g */
 export const planOf = (d, g) => (g === 'v' ? d.plan : d.jv);
+
+// --- one runner's own plan, and mileage as the ceiling ---------------------------------------
+/**
+ * A runner's own plan: their focus and miles in place of their group's (the group's race-week and
+ * double-day settings still apply). `ramp`: a build-up, 5 miles more each week until they reach
+ * the group, then back on the group's plan.
+ * @typedef {{ focus: string, miles: number, ramp?: boolean }} OwnPlan
+ */
+/** The plan a runner trains on this week. @param {Team} d @param {TeamRunner} a @returns {Plan} */
+export function planFor(d, a) {
+  const g = planOf(d, groupOf(d, a));
+  return a.plan ? { ...g, focus: a.plan.focus, miles: a.plan.miles } : g;
+}
+/**
+ * Put several runners on one plan (null: back on their group's).
+ * @param {Team} d @param {string[]} ids @param {OwnPlan | null} plan
+ */
+export function applyPlan(d, ids, plan) {
+  const M = MILES[d.tier];
+  let n = 0;
+  for (const a of d.roster) {
+    if (!ids.includes(a.id)) continue;
+    if (plan) a.plan = { focus: plan.focus in FOCUS ? plan.focus : 'base', miles: clamp(Math.round(plan.miles), M.min, M.max), ...(plan.ramp ? { ramp: true } : {}) };
+    else delete a.plan;
+    n++;
+  }
+  return n;
+}
+/** Average weekly miles over the last eight weeks. @param {{ miHist?: number[] }} a */
+export const mpw = (a) => { const h = a.miHist ?? []; return h.length ? Math.round(h.reduce((s, x) => s + x, 0) / h.length) : 0; };
+/** How much a mile a week above the usual lifts the ceiling, by level. */
+const MPW_POT = { hs: 0.3, college: 0.2, pro: 0.15 };
+/**
+ * Miles are the ceiling: a runner's talent, lifted by the miles they've built up (up to 8 points)
+ * or held down by too few (up to 6).
+ * @param {TeamRunner} a @param {'hs' | 'college' | 'pro'} tier
+ */
+export function mileCeiling(a, tier) {
+  const M = MILES[tier];
+  // the reference is what a season on the usual plan averages, race weeks and taper included
+  const lift = clamp((mpw(a) - M.def * 0.85) * MPW_POT[tier], -6, 8);
+  a.pot = clamp(Math.round(a.tal + lift), 40, 99);
+  return a.pot;
+}
+/**
+ * A new runner who has run fewer miles than the group starts on a build-up to it.
+ * @param {Team} d @param {TeamRunner} a
+ */
+export function buildUp(d, a) {
+  const g = planOf(d, groupOf(d, a)), m = mpw(a);
+  if (m < g.miles * 0.85) a.plan = { focus: 'base', miles: clamp(Math.round((m * 1.1) / 5) * 5, MILES[d.tier].min, g.miles), ramp: true };
+}
+/** A build-up's week: 5 more miles, and back on the group plan at the group's miles. @param {Team} d @param {TeamRunner} a */
+function rampOn(d, a) {
+  if (!a.plan?.ramp || a.injury) return;
+  const g = planOf(d, groupOf(d, a));
+  const next = Math.min(g.miles, a.plan.miles + Math.max(5, Math.round(a.plan.miles * 0.1 / 5) * 5));
+  if (next >= g.miles) delete a.plan; else a.plan.miles = next;
+}
 
 // The coach's plan for each group, by phase towards the championship being peaked for; on the
 // track the sharp end is track sessions, as in the career.
@@ -139,7 +200,8 @@ const LOAD = { easy: 0.75, normal: 1, push: 1.15 };
  */
 export function runnerWeek(d, a, { rng, raceWeek, rep }) {
   ensureRunner(a);
-  const g = groupOf(d, a), plan = planOf(d, g);
+  mileCeiling(a, d.tier);
+  const g = groupOf(d, a), plan = planFor(d, a), own = !!a.plan;
   const races = raceWeek && g === 'v';
   const wk = W.buildWeek(plan, { raceWeek: races, through: plan.through && races });
   const miles = Math.round(wk.miles * LOAD[a.load ?? 'normal']);
@@ -153,7 +215,8 @@ export function runnerWeek(d, a, { rng, raceWeek, rep }) {
   if (!was) W.sharpenWeek(a, wk);
   afterWeek(a, r.risk, rng, rep);
   buyWeek(d, a, plan, raceWeek, g);
-  return { r, wk, g };
+  rampOn(d, a);
+  return { r, wk, g: own ? 'own' : g };
 }
 
 /** @param {TeamRunner} a @param {number} risk @param {RNG} rng @param {WeekReport} rep */
@@ -222,7 +285,7 @@ export function teamWorkouts(d, rng, weeks) {
     const wk = weeks[g];
     const key = wk?.days[1].s;
     if (!wk || !key || !SESSIONS[key].key || key === 'strides' || key === 'easy') continue;
-    const rows = d.roster.filter((x) => groupOf(d, x) === g && !x.injury)
+    const rows = d.roster.filter((x) => groupOf(d, x) === g && !x.injury && !x.plan)
       .flatMap((a) => workoutRow(a, key, rng, wk.days[6].mi));
     if (rows.length) out.groups[g] = { key, line: W.sessionDetail(key), target: rows[0].target,
       rows: rows.sort((x, y) => x.avg - y.avg) };
@@ -276,8 +339,8 @@ export function workoutNotes(d, name) {
  */
 export function walkOn(a, rng) {
   a.walk = true;
-  if (rng.chance(0.25)) a.pot = clamp(a.pot + 8, 40, 99);
   ensureRunner(a);
+  if (rng.chance(0.25)) a.tal = clamp(a.tal + 8, 40, 99);
   a.buy = Math.max(a.buy, 0.7); // happy to be here
   return a;
 }
@@ -292,5 +355,7 @@ export function setTalk(d, k) {
 /** @param {Team} d @param {TeamRunner} a */
 export const talkFx = (d, a) => { const k = talkFor(d); return k ? TALKS[k].fx(a) : 0; };
 
+/** What a runner would run for 5K now. @param {TeamRunner} a */
+export const est5k = (a) => Math.round(a.est || W.shape5k(a));
 /** @param {TeamRunner} a */
-export const shapeText = (a) => fmtTime(Math.round(a.est || W.shape5k(a)), 0);
+export const shapeText = (a) => fmtTime(est5k(a), 0);

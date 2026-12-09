@@ -20,7 +20,8 @@ import { RelayRace } from '../sim/relay.js';
 import { eventFit, hurdling } from '../sim/trackEvents.js';
 import { evMetres } from '../data/events.js';
 import { eventName, courseById } from '../data/courses.js';
-import { HS_TEAMS, COLLEGES } from '../data/names.js';
+import { COLLEGES } from '../data/names.js';
+import * as HL from './hsLeague.js';
 import { scoringFor } from './fields.js';
 import { programById } from './programs.js';
 import { freshness, isObj } from './training.js';
@@ -677,7 +678,6 @@ export function recordXC(d, race, meet) {
 // --- rival programmes ----------------------------------------------------------------------------
 /** @type {(id: string) => ReturnType<typeof programById> | undefined} */
 const progOf = programById;
-const HS_REGION = new Map(Object.entries(HS_TEAMS).flatMap(([r, ts]) => ts.map((x) => [`h${x[1]}`, r])));
 /**
  * Three programmes you measure yourself against: the nearest in strength in your league or
  * conference, one more from your region, and one of the country's best near your level.
@@ -698,14 +698,14 @@ function pickRivals(d, mine) {
     take(all.filter((x) => progOf(x.id)?.conf === me.conf), 'conf');
     take(all.filter((x) => progOf(x.id)?.region === me.region), 'region');
   } else {
-    const local = all.filter((x) => HS_REGION.get(x.id) === d.region);
-    take(local, 'league');
-    take(local, 'region');
+    const c = HL.circles(d.team.id, d.region);
+    take(all.filter((x) => c.conf.includes(x.id)), 'league');
+    take(all.filter((x) => c.state.includes(x.id)), 'region');
   }
   take([...all].sort((a, b) => b.s - a.s).slice(0, 15), 'national');
   return out;
 }
-export const RIVAL_KIND = { conf: 'Conference rival', league: 'League rival', region: 'Region rival',
+export const RIVAL_KIND = { conf: 'Conference rival', league: 'League rival', region: 'State rival',
   national: 'National rival' };
 /** @param {Dynasty} d @param {string} id @param {boolean} won @param {string} meet @param {Line[]} lines */
 function h2hAdd(d, id, won, meet, lines) {
@@ -720,9 +720,10 @@ function h2hAdd(d, id, won, meet, lines) {
 }
 /** @param {Dynasty} _d @param {string} id @returns {string} */
 export function rivalName(_d, id) {
-  const hs = id.startsWith('h') ? Object.values(HS_TEAMS).flat().find((x) => `h${x[1]}` === id) : undefined;
+  const hs = id.startsWith('h') ? HL.schoolById(id)?.name : undefined;
+  if (hs) return hs;
   const col = COLLEGES.find((x) => `c${x[1]}` === id);
-  return nameIn(hs) ?? nameIn(col) ?? progOf(id)?.name ?? id;
+  return nameIn(col) ?? progOf(id)?.name ?? id;
 }
 /** a team's name, the first field of its tuple in names.js @param {(string | number)[] | undefined} t */
 function nameIn(t) {

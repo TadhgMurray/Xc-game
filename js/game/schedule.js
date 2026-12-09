@@ -1,5 +1,6 @@
 import { courseById } from '../data/courses.js';
 import { CONFERENCES, programById, hasTeam, confMeetName } from './programs.js';
+import { STATES, PER_STATE, CONF_SIZE, SECT_SIZE, ADVANCE, NATS_TEAMS } from './hsLeague.js';
 
 // Season calendars for each level. Meets reference real venues; meet names are generic.
 
@@ -81,6 +82,7 @@ export function seasonSchedule(tier, region, season = 1, o = {}) {
 /** @param {string} region @param {boolean} teamMode @returns {SchedEntry[]} */
 function hsSchedule(region, teamMode) {
   const R = Object.hasOwn(REGIONS, region) ? REGIONS[region] : REGIONS.Northeast;
+  if (teamMode) return hsTeamSchedule(R, region);
   return [
     T(1),
     M(2, { key: 'dual', name: 'Season opener', course: R.invite, nTeams: 3, lvl: 0 }),
@@ -106,8 +108,44 @@ function hsSchedule(region, teamMode) {
   ];
 }
 
+/**
+ * Coach mode's high-school season: the real post-season ladder. Conference, then the sectional
+ * (top five teams and the next ten runners go to State), State (top four teams and ten runners to
+ * the regional), the regional (top two teams and five runners, plus at-large teams, to nationals).
+ * @param {Region} R @param {string} region @returns {SchedEntry[]}
+ */
+function hsTeamSchedule(R, region) {
+  const nStates = (STATES[region] ?? STATES.Northeast).length;
+  return [
+    T(1),
+    M(2, { key: 'dual', name: 'Season opener', course: R.invite, nTeams: 3, lvl: 0 }),
+    T(3),
+    M(4, { key: 'invite', name: `${courseById(R.invite)?.name} Invitational`, course: R.invite, nTeams: 12, lvl: 1 }),
+    T(5),
+    M(6, { key: 'big', name: BIG_NAME[R.big] ?? 'Invitational', course: R.big, nTeams: 24, lvl: 5, big: true }),
+    M(7, { key: 'conf', name: 'Conference championship', course: R.conf, nTeams: CONF_SIZE, lvl: 0, champ: 'Conference' }),
+    M(8, {
+      key: 'sectional', name: 'Sectional', course: R.conf, nTeams: SECT_SIZE, lvl: 1, champ: 'Sectional',
+      qualify: { teams: ADVANCE.sectional, indiv: 10 },
+    }),
+    M(9, {
+      key: 'state', name: 'State championship', course: R.state, nTeams: ADVANCE.sectional * (PER_STATE / SECT_SIZE),
+      lvl: 5, champ: 'State', needs: 'sectional', qualify: { teams: ADVANCE.state, indiv: 10 },
+    }),
+    M(10, {
+      key: 'regional', name: `${R.label} regional`, course: R.regional, nTeams: ADVANCE.state * nStates, lvl: 9,
+      champ: 'Regional', needs: 'state', qualify: { teams: ADVANCE.regional, indiv: 5, atLarge: 10 },
+    }),
+    T(11),
+    M(12, {
+      key: 'nationals', name: 'National championship', course: 'glendoveer', nTeams: NATS_TEAMS, lvl: 15,
+      champ: 'National', needs: 'regional',
+    }),
+  ];
+}
+
 /** @param {string} region @param {number} season @param {SchedOpts} o @returns {SchedEntry[]} */
-function collegeSchedule(region, season, { conf = null, confTeams = 10, regionTeams = 24 }) {
+function collegeSchedule(region, season, { conf = null, confTeams = 10, regionTeams = 24, teamMode = false }) {
   const home = COLLEGE_HOME[region] ?? 'franklin';
   return [
     T(1),
@@ -124,12 +162,13 @@ function collegeSchedule(region, season, { conf = null, confTeams = 10, regionTe
     T(9),
     M(10, {
       key: 'regional', name: `${region} Regional`, course: home, nTeams: Math.min(24, regionTeams), lvl: 4,
-      champ: 'Regional', qualify: { indiv: 25, teams: 2 },
+      champ: 'Regional', qualify: teamMode ? { indiv: 4, teams: 2, atLarge: 22 } : { indiv: 25, teams: 2 },
     }),
     T(11),
-    // the deepest field of the year: about 28:40 and 19:30, as the real meet
+    // the deepest field of the year: about 28:40 and 19:30, as the real meet; 31 teams, as the
+    // real one (18 automatic bids and 13 at-large)
     M(12, {
-      key: 'nationals', name: 'NCAA Championships', course: ncaaCourse(season), nTeams: 24, lvl: 10, champ: 'NCAA',
+      key: 'nationals', name: 'NCAA Championships', course: ncaaCourse(season), nTeams: teamMode ? 31 : 24, lvl: 10, champ: 'NCAA',
       needs: 'regional', champDist: true,
     }),
   ];
