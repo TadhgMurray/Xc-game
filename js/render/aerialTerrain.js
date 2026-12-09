@@ -249,25 +249,41 @@ export function drawTerrain(v, ctx, T, fog) {
   const j0 = Math.max(0, Math.floor((cam.y - REACH - y0) / C)), j1 = Math.min(ny - 1, Math.ceil((cam.y + REACH - y0) / C));
   /** @type {number[]} */ const list = [];
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    const cx = x0 + (i + 0.5) * C - cam.x, cy = y0 + (j + 0.5) * C - cam.y, d = Math.hypot(cx, cy);
-    if (d > REACH || (d > LOD_D && (i & 1 || j & 1))) continue;
+    const L = lod(T, i, j, cam);
+    if (!L || L.d > REACH) continue;
+    const d = L.d, cx = x0 + (i + L.k / 2) * C - cam.x, cy = y0 + (j + L.k / 2) * C - cam.y;
     const fwd = cx * fx + cy * fy, lat = Math.abs(-cx * fy + cy * fx);
-    if (fwd < -C * 2 || lat > fwd * 1.5 + C * 3) continue; // behind the lens or well out of the side of the view
+    if (fwd < -C * 2 * L.k || lat > fwd * 1.5 + C * 3 * L.k) continue; // behind the lens or well out of the side of the view
     if (stands(v, T, i, j, d, cx, cy)) continue; // drawn with the things it stands in front of (terrainItems)
     list.push(Math.round(d) * 1e7 + j * N + i);
   }
   list.sort((a, b) => b - a);
   for (const key of list) {
     const d = Math.floor(key / 1e7), id = key - d * 1e7, j = Math.floor(id / N), i = id - j * N;
-    cell(v, ctx, T, i, j, d, fog);
+    cell(v, ctx, T, i, j, d, fog, lod(T, i, j, v.cam)?.k ?? 1);
   }
 }
 
+/**
+ * How a cell is drawn at the lens's distance: past LOD_D the land goes in blocks of 2 by 2, and the block as a
+ * whole decides (by its own middle), so along the change no cell is left to nobody and none drawn twice. Null: not
+ * drawn (another cell's block covers it). @param {Terrain} T @param {number} i @param {number} j
+ * @param {{ x: number, y: number }} cam @returns {{ k: number, d: number } | null}
+ */
+function lod(T, i, j, cam) {
+  const { x0, y0, nx, ny } = T, bi = i & ~1, bj = j & ~1;
+  if (bi + 2 <= nx && bj + 2 <= ny && Math.hypot(x0 + (bi + 1) * C - cam.x, y0 + (bj + 1) * C - cam.y) > LOD_D) {
+    if (i !== bi || j !== bj) return null;
+    return { k: 2, d: Math.hypot(x0 + (bi + 1) * C - cam.x, y0 + (bj + 1) * C - cam.y) };
+  }
+  return { k: 1, d: Math.hypot(x0 + (i + 0.5) * C - cam.x, y0 + (j + 0.5) * C - cam.y) };
+}
+
 /** one cell of the land, d from the lens @param {View} v @param {CanvasRenderingContext2D} ctx @param {Terrain} T
- * @param {number} i @param {number} j @param {number} d @param {(col: string, d: number) => string} fog */
-function cell(v, ctx, T, i, j, d, fog) {
-  const { x0, y0, nx, ny, Z, col } = T, N = nx + 1, xa = x0 + i * C, ya = y0 + j * C;
-  const k = d > LOD_D && i + 2 <= nx && j + 2 <= ny ? 2 : 1, kC = k * C;
+ * @param {number} i @param {number} j @param {number} d @param {(col: string, d: number) => string} fog
+ * @param {number} k cells across (2 past LOD_D) */
+function cell(v, ctx, T, i, j, d, fog, k) {
+  const { x0, y0, nx, Z, col } = T, N = nx + 1, xa = x0 + i * C, ya = y0 + j * C, kC = k * C;
   const n = d < 40 ? 4 : d < NEAR_D ? 2 : 1;
   if (n > 1) { // in n by n pieces, each its corners' colours and heights eased between
     const { CR } = T, q = (/** @type {number} */ a, /** @type {number} */ b) => (b * N + a) * 3;
@@ -334,16 +350,16 @@ export function terrainItems(v, T, items) {
   const i0 = Math.max(0, Math.floor((cam.x - REACH - x0) / C)), i1 = Math.min(nx - 1, Math.ceil((cam.x + REACH - x0) / C));
   const j0 = Math.max(0, Math.floor((cam.y - REACH - y0) / C)), j1 = Math.min(ny - 1, Math.ceil((cam.y + REACH - y0) / C));
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    const cx = x0 + (i + 0.5) * C - cam.x, cy = y0 + (j + 0.5) * C - cam.y, d = Math.hypot(cx, cy);
-    if (d > REACH || (d > LOD_D && (i & 1 || j & 1))) continue;
+    const L = lod(T, i, j, cam);
+    if (!L || L.d > REACH) continue;
+    const d = L.d, k = L.k, cx = x0 + (i + k / 2) * C - cam.x, cy = y0 + (j + k / 2) * C - cam.y;
     const fwd = cx * fx + cy * fy, lat = Math.abs(-cx * fy + cy * fx);
-    if (fwd < -C * 2 || lat > fwd * 1.5 + C * 3) continue; // as drawTerrain culls
+    if (fwd < -C * 2 * k || lat > fwd * 1.5 + C * 3 * k) continue; // as drawTerrain culls
     if (!stands(v, T, i, j, d, cx, cy)) continue;
-    const k = d > LOD_D && i + 2 <= nx && j + 2 <= ny ? 2 : 1;
     let far = 0;
     for (const [u, w] of [[0, 0], [k, 0], [0, k], [k, k]]) {
       far = Math.max(far, (x0 + (i + u) * C - cam.x) * fx + (y0 + (j + w) * C - cam.y) * fy);
     }
-    items.push({ s: v.sAtDepth(S, far + 0.5), d: far + 0.5, k: 'scn', draw: (ctx, fog) => cell(v, ctx, T, i, j, d, fog) });
+    items.push({ s: v.sAtDepth(S, far + 0.5), d: far + 0.5, k: 'scn', draw: (ctx, fog) => cell(v, ctx, T, i, j, d, fog, k) });
   }
 }

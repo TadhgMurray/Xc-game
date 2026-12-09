@@ -75,6 +75,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
 export { EX }; // vertical exaggeration
 const PITCH_FOLLOW = 0.35; // how much the camera tilts with the slope ahead (1 = fully, which flattens hills)
 const BACK = 7.5, UP = 2.35, NEAR = 0.35;
+const TURN = 1.1; // the most the camera turns a second (radians, race time)
 const ROLL_FOLLOW = 0.35; // the share of a banked bend's bank (as drawn) the camera rolls with
 const BEHIND_EASE = 30; // metres behind the start line over which the bend the start is on eases out
 const ROPE_NEAR = 220; // nearer than this the rope is drawn with the runners
@@ -399,9 +400,13 @@ export class ChaseView {
     const yawT = toF + clamp(angDiff(toLook, toF), -0.22, 0.22);
     const pitchT = Math.atan2(camZ - lz, Math.hypot(lx - cx, ly - cy));
     if (jump || isNaN(this.yaw)) { this.yaw = yawT; this.pitch = pitchT; } else {
-      this.yaw += angDiff(yawT, this.yaw) * ease(5); this.pitch += (pitchT - this.pitch) * ease(4);
+      // eased, and no faster than TURN a second: round a hairpin the course behind the runner swings half about in a
+      // second or two, and the land whipping past at that rate reads as the background glitching
+      const most = TURN * dt * Math.max(1, sc.timeScale || 1);
+      if (most > 0) this.yaw += most * Math.tanh(angDiff(yawT, this.yaw) * ease(5) / most); // eased into the limit
+      this.pitch += (pitchT - this.pitch) * ease(4);
       const off = angDiff(this.yaw, toF); // never let the runner we follow swing out of shot on a bend
-      if (Math.abs(off) > 0.24) this.yaw = toF + Math.sign(off) * 0.24;
+      if (Math.abs(off) > 0.42) this.yaw = toF + Math.sign(off) * 0.42;
     }
     // roll with the bank: smoothly into and out of each bend
     const bankAt = (/** @type {number} */ s) => (g ? bankAmount(g, this.lapPos(s)) : 0);
