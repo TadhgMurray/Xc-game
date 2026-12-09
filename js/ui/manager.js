@@ -458,6 +458,12 @@ function teamWorkoutPanel(d) {
   return panel('', `<div class="fc-h"><h3>Team workouts</h3><span class="muted" style="font-size:14px">Week ${tw.w}</span></div>${groups.map(grp).join('')}`);
 }
 
+/** what the coach has learned of how a runner responds @param {Ath} a @param {Dynasty} d */
+function respLine(a, d) {
+  const notes = CO.responseNotes(a);
+  if (!notes.length) return '<p class="muted" style="margin:-6px 0 10px;font-size:14px">Still learning how they respond to training.</p>';
+  return `<p style="margin:-6px 0 10px;font-size:14px"><b>Coach's notes:</b> ${esc(notes.join(', '))}. Absorbs about ${CO.mileCap(a, d.tier)} miles a week.</p>`;
+}
 /** @param {Dynasty} d @param {Ath} a */
 function rosterRow(d, a) {
   const inL = d.lineup.includes(a.id);
@@ -486,7 +492,7 @@ function rosterTab(d) {
   const rows = [...d.roster].sort((/** @type {Ath} */ a, /** @type {Ath} */ b) => (inL(b) - inL(a)) || ovr(b.a) - ovr(a.a));
   /** @type {(string | [string, string])[]} */
   const cols = ['Sel', 'Run', 'PL', 'Name', 'Yr', ['OVR', 'class="r"'], ['MPW', 'class="r" title="Miles a week, last eight weeks"'], 'Plan', ...ATTRS.map((x) => /** @type {[string, string]} */ ([x.short, `class="r" title="${esc(x.label)}"`])), 'Type', 'Buy-in', ['5K shape', 'class="r"'], 'Style', 'Load', 'Status'];
-  return `<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><button class="btn small" data-act="auto">Pick the best seven</button><span class="muted">${d.lineup.length}/7 picked</span></div>${planBar(d)}${tableHtml(cols, rows.map((a) => rosterRow(d, a)).join(''), 'res roster')}<p class="muted" style="font-size:14px">MPW is the miles a week they've averaged over the last eight weeks. Miles are the ceiling: a runner who builds up their miles can get better than one who doesn't, but a big jump in a week risks injury. PL is the pack leader.</p>`;
+  return `<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><button class="btn small" data-act="auto">Pick the best seven</button><span class="muted">${d.lineup.length}/7 picked</span></div>${planBar(d)}${tableHtml(cols, rows.map((a) => rosterRow(d, a)).join(''), 'res roster')}<p class="muted" style="font-size:14px">MPW is the miles a week they've averaged over the last eight weeks. Miles raise the ceiling, but not the same for everyone: some runners thrive on miles, some barely respond, and past what a runner can absorb more miles wear them down and risk injury. Good workouts, done fresh and with variety, raise it too, more for some than others. You learn how each runner responds after coaching them six weeks (their card). PL is the pack leader.</p>`;
 }
 
 /** @param {Dynasty} d @param {Ath} a */
@@ -506,7 +512,7 @@ function athleteCard(app, d, id) {
   const a = D.byId(d, id);
   if (!a) return;
   const proj = d.project === a.id;
-  const m = app.modal(`<div class="mt-card" style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:start"><div style="height:190px;overflow:hidden;position:relative"><canvas id="ac" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div><div><h3 style="margin:0">${esc(fullName(a))}</h3><p class="muted" style="margin:2px 0 10px">${D.yrLabel(a.yr)}, age ${a.age}, OVR ${ovr(a.a)}, ${CO.mpw(a)} miles a week</p><div class="ratings">${ATTRS.map((x) => `<div class="rating" title="${esc(x.tip)}"><span>${x.label}</span><span class="bar"><i style="width:${a.a[x.k]}%"></i></span><span class="v">${Math.round(a.a[x.k])}</span></div>`).join('')}</div></div></div>${athleteLines(d, a)}${MT.athleteTrack(d, a)}<div class="btn-row" style="margin-top:14px"><button class="btn ${proj ? 'dark' : ''}" data-x="project">${proj ? 'Your project ✓' : 'Make them your project'}</button>${redshirtButton(d, a)}<button class="btn" data-x="close">Close</button></div>${d.tier === 'college' ? '<p class="muted" style="font-size:13px;margin:8px 0 0">A redshirt trains all year but races only open meets, unattached, and keeps the year of eligibility. Once a career.</p>' : ''}<p class="muted" style="font-size:13px;margin:8px 0 0">You can have one project at a time, and they get 30% more from training.</p>`);
+  const m = app.modal(`<div class="mt-card" style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:start"><div style="height:190px;overflow:hidden;position:relative"><canvas id="ac" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div><div><h3 style="margin:0">${esc(fullName(a))}</h3><p class="muted" style="margin:2px 0 10px">${D.yrLabel(a.yr)}, age ${a.age}, OVR ${ovr(a.a)}, ${CO.mpw(a)} miles a week</p>${respLine(a, d)}<div class="ratings">${ATTRS.map((x) => `<div class="rating" title="${esc(x.tip)}"><span>${x.label}</span><span class="bar"><i style="width:${a.a[x.k]}%"></i></span><span class="v">${Math.round(a.a[x.k])}</span></div>`).join('')}</div></div></div>${athleteLines(d, a)}${MT.athleteTrack(d, a)}<div class="btn-row" style="margin-top:14px"><button class="btn ${proj ? 'dark' : ''}" data-x="project">${proj ? 'Your project ✓' : 'Make them your project'}</button>${redshirtButton(d, a)}<button class="btn" data-x="close">Close</button></div>${d.tier === 'college' ? '<p class="muted" style="font-size:13px;margin:8px 0 0">A redshirt trains all year but races only open meets, unattached, and keeps the year of eligibility. Once a career.</p>' : ''}<p class="muted" style="font-size:13px;margin:8px 0 0">You can have one project at a time, and they get 30% more from training.</p>`);
   animateRunner(/** @type {HTMLCanvasElement} */ (q('#ac')), () => a, () => d.team, d.team.colors[0]);
   m.onclick = (e) => {
     const x = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-x]'))?.dataset.x;

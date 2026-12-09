@@ -131,15 +131,7 @@ export function fieldItems(v, tiles, items) {
     const s = v.sAtDepth(S, Math.max(4, f + t.r * 0.7));
     items.push({ s, d: Math.max(4, f + t.r * 0.7), k: 'scn', draw: (ctx, fog) => drawTile(v, ctx, t, fog) });
   }
-  for (const r of v.raised ?? []) {
-    const dist = Math.hypot(r.cx - cam.x, r.cy - cam.y);
-    if (dist - r.r > 1000) continue;
-    const f = v.ahead(r.cx, r.cy, r.r + 5);
-    if (!f && dist > r.r + 5) continue;
-    // sorted by its middle: the runners on the course beside it, nearer than that, stand in front
-    const d = Math.max(4, f);
-    items.push({ s: v.sAtDepth(S, d), d, k: 'scn', draw: (ctx, fog) => drawRaised(v, ctx, r, fog) });
-  }
+  for (const r of v.raised ?? []) raisedItems(v, r, items);
 }
 
 /** @param {View} v @param {CanvasRenderingContext2D} ctx @param {Tile} t @param {Fog} fog */
@@ -291,50 +283,85 @@ function raisedField(v, aw, T, kind, ci, cj, up, ring) {
 /** the turn from angle p to angle q, the short way @param {number} p @param {number} q */
 function angTo(p, q) { return ((((q - p) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; }
 
-/** a raised field, drawn whole: its bank, top, track, infield and fence @param {View} v
- * @param {CanvasRenderingContext2D} ctx @param {Raised} f @param {Fog} fog */
-function drawRaised(v, ctx, f, fog) {
-  const cam = v.cam, d = Math.hypot(f.cx - cam.x, f.cy - cam.y);
-  const faces = (/** @type {{ nx: number, ny: number, mx: number, my: number }} */ b) => b.nx * (cam.x - b.mx) + b.ny * (cam.y - b.my) > 0;
-  const dist = (/** @type {{ mx: number, my: number }} */ b) => Math.hypot(b.mx - cam.x, b.my - cam.y);
+/**
+ * A raised field as items: its top sorted by its far edge, then its wall and fence a panel at a time,
+ * each sorted by its own depth, so a fan or a rail standing nearer than a panel stands in front of it and
+ * one beyond it is hidden. @param {View} v @param {Raised} f @param {Item[]} items
+ */
+function raisedItems(v, f, items) {
+  const S = v._S ?? [], cam = v.cam, dist = Math.hypot(f.cx - cam.x, f.cy - cam.y);
+  if (dist - f.r > 1000) return;
+  const fc = v.ahead(f.cx, f.cy, f.r + 5);
+  if (!fc && dist > f.r + 5) return;
+  const at = (/** @type {number} */ d, /** @type {(ctx: CanvasRenderingContext2D, fog: Fog) => void} */ draw) => {
+    const dd = Math.max(1, d);
+    items.push({ s: v.sAtDepth(S, dd), d: dd, k: 'scn', draw });
+  };
+  /** how far ahead a stretch from p to q stands (its nearer end, if it shows at all) @param {number[]} p @param {number[]} q */
+  const depth = (p, q) => {
+    const a = v.ahead(p[0], p[1], 4), b = v.ahead(q[0], q[1], 4), m = v.ahead((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, 6);
+    const ds = [a, b, m].filter((x) => x > 0);
+    return ds.length ? Math.min(...ds) + 0.6 * (Math.max(...ds) - Math.min(...ds)) : 0;
+  };
   const above = cam.z > f.zTop;
-  if (above) { // the top seen from over it
-    v.poly(ctx, f.top, fog(MARGIN, d), true);
-    v.poly(ctx, f.outer, fog(TRACK, d), true);
-    v.poly(ctx, f.inner, fog(LAWN_TOP, d), true);
-    for (const s of f.stripes) v.poly(ctx, s, fog(shade(LAWN_TOP, 0.07), d));
-    ctx.beginPath();
-    if (v.path(ctx, f.lane)) { // a lane line round the middle of the track
-      ctx.strokeStyle = fog('#efe6d6', d); ctx.lineWidth = Math.max(1, (0.12 * v.F) / Math.max(4, d)); ctx.stroke();
+  if (above) at(Math.max(4, fc + f.r * 0.7), (ctx, fog) => drawTop(v, ctx, f, fog));
+  for (const b of f.banks) {
+    const faces = b.nx * (cam.x - b.mx) + b.ny * (cam.y - b.my) > 0;
+    if (!b.n) { // a rounded corner, whole
+      if (faces) { const d = depth(b.q[1], b.q[b.q.length - 1]); if (d) at(d, (ctx, fog) => wallPiece(v, ctx, f, b.q, false, fog)); }
+      continue;
+    }
+    for (let k = 0; k + 1 < b.n; k++) {
+      const t0 = b.q[k], t1 = b.q[k + 1], f1 = b.q[b.q.length - 2 - k], f0 = b.q[b.q.length - 1 - k], d = depth(t0, t1);
+      if (!d) continue;
+      if (faces) {
+        at(d, (ctx, fog) => wallPiece(v, ctx, f, [t0, t1, f1, f0], true, fog));
+        at(d - 0.05, (ctx, fog) => fencePiece(v, ctx, f, t0, t1, fog));
+      } else at(d + 0.05, (ctx, fog) => fencePiece(v, ctx, f, t0, t1, fog)); // seen through the field, behind its top
     }
   }
-  const sides = f.fence.map((s, i) => ({ s, mx: (s[0][0] + s[1][0]) / 2, my: (s[0][1] + s[1][1]) / 2, nx: f.banks[i * 2].nx,
-    ny: f.banks[i * 2].ny }));
-  for (const sd of sides.filter((x) => !faces(x)).sort((p, q) => dist(q) - dist(p))) fenceSide(v, ctx, f, sd.s, fog, d);
-  for (const b of f.banks.filter(faces).sort((p, q) => dist(q) - dist(p))) {
-    const L = Math.hypot(b.nx, b.ny) || 1, lit = (b.nx * 0.6 - b.ny * 0.8) / L; // concrete, lit from one side
-    v.poly(ctx, b.q, fog(shade(BANK, lit * 0.1), d), true);
-    if (!b.n) continue;
-    ctx.strokeStyle = fog(shade(BANK, -0.18), d); // the joints between its panels
-    for (let k = 1; k < b.n - 1; k++) v.line(ctx, v.proj(...b.q[k]), v.proj(...b.q[b.q.length - 1 - k]), 0.03);
-    ctx.strokeStyle = fog(COPING, d); // its coping along the top
-    for (let k = 1; k < b.n; k++) v.line(ctx, v.proj(...b.q[k - 1]), v.proj(...b.q[k]), 0.25);
-  }
-  for (const sd of sides.filter(faces).sort((p, q) => dist(q) - dist(p))) fenceSide(v, ctx, f, sd.s, fog, d);
 }
 
-/** one side of the fence round the top: posts every 3 m, a mesh you see through, a top rail
- * @param {View} v @param {CanvasRenderingContext2D} ctx @param {Raised} f @param {[number, number][]} s
- * @param {Fog} fog @param {number} d */
-function fenceSide(v, ctx, f, [[ax, ay], [bx, by]], fog, d) {
-  const z0 = f.zTop, z1 = f.zTop + 1.8, metal = fog('#9ea3a6', d);
-  ctx.globalAlpha = 0.22;
-  v.poly(ctx, [[ax, ay, z0], [bx, by, z0], [bx, by, z1], [ax, ay, z1]], metal);
-  ctx.globalAlpha = 1; ctx.strokeStyle = metal;
-  const len = Math.hypot(bx - ax, by - ay), m = Math.ceil(len / 3);
-  for (let k = 0; k <= m; k++) {
-    const x = ax + ((bx - ax) * k) / m, y = ay + ((by - ay) * k) / m;
-    v.line(ctx, v.proj(x, y, z0), v.proj(x, y, z1), 0.06);
+/** the top of a raised field, seen from over it: the margin, the track and its lane line, the infield
+ * @param {View} v @param {CanvasRenderingContext2D} ctx @param {Raised} f @param {Fog} fog */
+function drawTop(v, ctx, f, fog) {
+  const d = Math.hypot(f.cx - v.cam.x, f.cy - v.cam.y);
+  v.poly(ctx, f.top, fog(MARGIN, d), true);
+  v.poly(ctx, f.outer, fog(TRACK, d), true);
+  v.poly(ctx, f.inner, fog(LAWN_TOP, d), true);
+  for (const s of f.stripes) v.poly(ctx, s, fog(shade(LAWN_TOP, 0.07), d));
+  ctx.beginPath();
+  if (v.path(ctx, f.lane)) { // a lane line round the middle of the track
+    ctx.strokeStyle = fog('#efe6d6', d); ctx.lineWidth = Math.max(1, (0.12 * v.F) / Math.max(4, d)); ctx.stroke();
   }
-  v.line(ctx, v.proj(ax, ay, z1), v.proj(bx, by, z1), 0.05);
+}
+
+/** one panel of the retaining wall, down to the ground as it is drawn there (the course's own ground, near
+ * it, stands a little off the map's), with its joint and its coping @param {View} v
+ * @param {CanvasRenderingContext2D} ctx @param {Raised} f @param {Quad} q top points, then foot points back
+ * @param {boolean} panel @param {Fog} fog */
+function wallPiece(v, ctx, f, q, panel, fog) {
+  const cam = v.cam, mx = q[0][0], my = q[0][1], d = Math.hypot(mx - cam.x, my - cam.y);
+  const pts = /** @type {Quad} */ (q.map((p) => p[2] < f.zTop - 0.01 ? [p[0], p[1], v.groundZ(p[0], p[1], p[2])] : p));
+  // lit from one side, by which way it faces
+  const ex = q[q.length - 1][0] - q[0][0], ey = q[q.length - 1][1] - q[0][1], L = Math.hypot(ex, ey) || 1;
+  v.poly(ctx, pts, fog(shade(BANK, ((ex * 0.6 - ey * 0.8) / L) * 0.1), d), true);
+  if (!panel) return;
+  ctx.strokeStyle = fog(shade(BANK, -0.18), d); // the joint at its start
+  v.line(ctx, v.proj(...pts[0]), v.proj(...pts[3]), 0.03);
+  ctx.strokeStyle = fog(COPING, d); // the coping along its top
+  v.line(ctx, v.proj(...pts[0]), v.proj(...pts[1]), 0.25);
+}
+
+/** one panel of the chain-link fence along the top: a post at its start, the mesh you see through, a top rail
+ * @param {View} v @param {CanvasRenderingContext2D} ctx @param {Raised} f @param {number[]} a @param {number[]} b
+ * @param {Fog} fog */
+function fencePiece(v, ctx, f, a, b, fog) {
+  const z0 = f.zTop, z1 = f.zTop + 1.8, d = Math.hypot(a[0] - v.cam.x, a[1] - v.cam.y), metal = fog('#9ea3a6', d);
+  ctx.globalAlpha = 0.22;
+  v.poly(ctx, [[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]], metal);
+  ctx.globalAlpha = 1; ctx.strokeStyle = metal;
+  v.line(ctx, v.proj(a[0], a[1], z0), v.proj(a[0], a[1], z1), 0.06);
+  v.line(ctx, v.proj(b[0], b[1], z0), v.proj(b[0], b[1], z1), 0.06);
+  v.line(ctx, v.proj(a[0], a[1], z1), v.proj(b[0], b[1], z1), 0.05);
 }

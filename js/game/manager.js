@@ -39,7 +39,8 @@ import * as HL from './hsLeague.js'; // the high-school league: states, conferen
  *   th: HistEntry[], hrd: number, tactic: import('../sim/types.js').Tactic, rs?: number, rsUsed?: boolean,
  *   rsYrs?: number, buy: number, pers: import('./coaching.js').Pers, est: number, walk?: boolean,
  *   bestRt?: BestRt | null, sore: string | null, tr?: boolean, from?: string, interest?: number,
- *   offered?: boolean, scouted?: boolean, tal: number, plan?: import('./coaching.js').OwnPlan,
+ *   offered?: boolean, scouted?: boolean, tal: number, resp?: number, mcap?: number, qr?: number, qHist?: number[], fHist?: string[], wks?: number,
+ *   plan?: import('./coaching.js').OwnPlan,
  *   committed?: boolean, gone?: string, called?: number, visited?: boolean }} Member a runner on the roster (or a prospect); coaching.js
  *   fills in pers, buy, sore and est when a runner joins
  * @typedef {{ t: string, k?: string }} Line
