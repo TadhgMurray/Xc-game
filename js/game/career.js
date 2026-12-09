@@ -123,7 +123,7 @@ export * from './careerMeet.js';
  * @property {string[]} [relays]
  * @property {number} [relayLvl]
  * @property {number} [relayN]
- * @typedef {{week:number, type:'train'} | {week:number, type:'meet', meet:Meet}} SchedEntry
+ * @typedef {{week:number, type:'train', summer?:boolean} | {week:number, type:'meet', meet:Meet}} SchedEntry
  * @typedef {Extract<SchedEntry, {type:'meet'}>} MeetEntry a race week
  */
 /**
@@ -149,7 +149,7 @@ export * from './careerMeet.js';
  */
 /**
  * @typedef {{focus:string, miles:number, auto?:boolean, through?:boolean, doubles?:boolean,
- *   swaps?:Partial<Record<string, string>>}} Plan
+ *   swaps?:Partial<Record<string, string>>, strides?: boolean, reps?: Partial<Record<string, number>>}} Plan
  * @typedef {{s:number, w:number, text:string, kind:Mood}} LogLine
  * @typedef {{t:string, k?:Mood}} Line a line of a week's or a race's report
  * @typedef {{s:number, tier:Tier, title:string, place:number, label:string, team?:boolean, track?:boolean}} Trophy

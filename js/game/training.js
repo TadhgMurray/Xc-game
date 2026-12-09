@@ -15,7 +15,7 @@ import { clamp } from '../util.js';
  * @typedef {import('./career.js').Body} Body the career runner's niggles (see career.js)
  * @typedef {{ a: Record<Attr, number>, pot: number, age: number, fitness: number, fatigue: number,
  *   injury: number, miHist: number[], morale: number, sharp?: number, stale?: number, sharpRun?: number,
- *   body?: Body }} TrainAthlete
+ *   body?: Body, base?: number }} TrainAthlete
  * @typedef {{ src: string, focus: string, w: number }} WeekPart
  * @typedef {{ k: number, parts: WeekPart[], vol?: number, focus?: string }} SessionWeek
  */
@@ -36,10 +36,16 @@ export const FOCUS = {
 const focusDef = (f) => (f in FOCUS ? FOCUS[/** @type {Focus} */ (f)] : FOCUS.base);
 
 export const MILES = {
-  hs: { min: 10, max: 75, ref: 40, def: 35 },
+  hs: { min: 0, max: 110, ref: 40, def: 35 },
   college: { min: 30, max: 110, ref: 70, def: 65 },
   pro: { min: 60, max: 135, ref: 100, def: 95 },
 };
+/**
+ * The miles a week that count as a full load for a runner: the level's usual, or more for one who has
+ * built a bigger base (`base`, the coach mode's runners), so 90 a week is heavy for a runner built for
+ * 40 and ordinary for one built for 90. @param {{ base?: number }} a @param {Tier} tier
+ */
+export const refOf = (a, tier) => Math.max(MILES[tier].ref, (a.base ?? 0) * 0.9);
 export const CROSS_KEEP = 0.7; // cross-training keeps about 70% of the aerobic work
 export const REST_FIT = 0.05; // a rest week costs about this much fitness
 
@@ -62,7 +68,7 @@ export function ensureTrainingState(a, tier) {
 export function injuryRisk(a, miles, focus, tier, riskMul = 1) {
   const avg = a.miHist.slice(-3).reduce((s, x) => s + x, 0) / Math.min(3, a.miHist.length || 1);
   const ramp = miles / Math.max(5, avg);
-  const fat = clamp(a.fatigue * 0.55 + (miles / MILES[tier].ref) * focusDef(focus).k * 0.42, 0, 1.6);
+  const fat = clamp(a.fatigue * 0.55 + (miles / refOf(a, tier)) * focusDef(focus).k * 0.42, 0, 1.6);
   const dur = (a.a.con - 50) * 0.0004;
   const p = 0.006 + 0.09 * Math.max(0, fat - 0.82) + 0.1 * Math.max(0, ramp - 1.12) - dur;
   return clamp(p * riskMul, 0.002, 0.5);
@@ -103,7 +109,7 @@ export function trainWeek(a0, o) {
   }
   const miles = o.raceWeek ? Math.round(o.miles * 0.8) : o.miles;
   const crossK = o.mode === 'cross' ? CROSS_KEEP : 1;
-  const loadN = (miles / MILES[o.tier].ref) * (o.week?.k ?? focusDef(o.focus).k) * crossK;
+  const loadN = (miles / refOf(a, o.tier)) * (o.week?.k ?? focusDef(o.focus).k) * crossK;
   out.risk = a.body ? 0 : injuryRisk(a, miles, o.focus, o.tier, o.riskMul ?? 1);
   a.fatigue = clamp(a.fatigue * 0.55 + loadN * 0.42, 0, 1.6);
   const dFit = (Math.min(1.25, (loadN / crossK) * 0.9) - a.fitness) * 0.22;
@@ -129,7 +135,7 @@ function addGains(a, { focus, tier, rng, devMul = 1, bias = null, mode = 'run', 
     const o = (out.src[src] ??= {});
     o[k] = (o[k] ?? 0) + g;
   };
-  add('end', 0.14 * Math.min(1.4, miles / MILES[tier].ref) * (cross ? CROSS_KEEP : 1), 'miles');
+  add('end', 0.14 * Math.min(1.4, miles / refOf(a, tier)) * (cross ? CROSS_KEEP : 1), 'miles');
   for (const p of week?.parts ?? [{ src: focus, focus, w: 1 }]) {
     for (const [k, d] of Object.entries(focusDef(p.focus).gain)) {
       const keep = !cross || k === 'end' ? 1 : 0.3; // cross-training: little speed or hill work

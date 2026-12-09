@@ -187,7 +187,7 @@ test('manager: a save in the middle of a meet, and old saves', () => {
   assert.ok(TM.startPart(o, 'outdoor'));
   o.wi = o.sched.length;
   M.beginOffseason(o);
-  assert.equal(o.phase, 'recruit');
+  assert.ok(['recruit', 'jobs'].includes(o.phase), 'on to recruiting (or a job offer first)');
   // an old save sitting at the end of cross country moves on to the track from there
   const end = JSON.parse(JSON.stringify(raw)); end.wi = end.sched.length;
   localStorage.setItem('harrier.dynasty', JSON.stringify(end));

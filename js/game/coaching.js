@@ -19,7 +19,7 @@ import * as W from './workouts.js';
  */
 /**
  * @typedef {import('./manager.js').Dynasty} Team the team save
- * @typedef {{ settled: TeamRunner[], freelance: TeamRunner[], sore: TeamRunner[] }} WeekReport
+ * @typedef {{ settled: TeamRunner[], freelance: TeamRunner[], sore: TeamRunner[], fedUp: TeamRunner[], quit: TeamRunner[] }} WeekReport
  * @typedef {import('../util.js').RNG} RNG
  * @typedef {{ avg: number, target?: number, feel: unknown, tone: string, faded?: number, shape?: number,
  *   trend?: number, used: number }} WorkoutResult
@@ -58,13 +58,18 @@ export const buyMul = (a) => 0.85 + 0.3 * clamp(a.buy, 0, 1);
 export function ensureRunner(a) {
   if (!(a.pers in PERS)) a.pers = PERS_POOL[hashStr(a.id || a.first + a.last) % PERS_POOL.length];
   if (!(a.tal > 0)) a.tal = a.pot; // talent: the ceiling before the miles they've built
-  // how they respond to training, born with it and hidden until the coach has seen them a while
+  // how they respond to training: born with it, wide apart from one runner to the next, and hidden
+  // until the coach has seen them a while
   const key = a.id || a.first + a.last;
-  if (!((a.resp ?? 0) > 0)) a.resp = traitOf(key, 'resp', 0.38, 0.25, 1.9); // what a mile does for them
-  if (!((a.mcap ?? 0) > 0)) a.mcap = traitOf(key, 'mcap', 0.16, 0.75, 1.45); // the miles they can absorb, x the usual
-  if (!((a.qr ?? 0) > 0)) a.qr = traitOf(key, 'qr', 0.32, 0.3, 1.8); // what a good workout does for them
+  if (!((a.resp ?? 0) > 0)) a.resp = traitOf(key, 'resp', 0.5, 0.1, 2.3); // what a mile does for them
+  if (!((a.qr ?? 0) > 0)) a.qr = traitOf(key, 'qr', 0.45, 0.15, 2.1); // what a good workout does for them
+  if (!((a.grit ?? 0) > 0)) a.grit = traitOf(key, 'grit', 0.45, 0.2, 2.2); // how much hard coaching they'll take
+  if (!((a.dur ?? 0) > 0)) a.dur = traitOf(key, 'dur', 0.35, 0.35, 1.8); // how their body takes a jump in miles
+  delete a.mcap;
   if (!Array.isArray(a.qHist)) a.qHist = [];
   if (!Array.isArray(a.fHist)) a.fHist = [];
+  if (!(typeof a.base === 'number')) a.base = mpw(a); // the miles they're built for, built up over months
+  if (!(typeof a.qual === 'number')) a.qual = a.qHist.length ? a.qHist.reduce((x, y) => x + y, 0) / a.qHist.length : 0.55;
   a.wks ??= 0;
   if (a.plan !== undefined && (a.plan === null || typeof a.plan !== 'object' || !(a.plan.focus in FOCUS))) delete a.plan;
   if (!(a.buy >= 0)) a.buy = PERS[a.pers].base;
@@ -104,12 +109,14 @@ export const planOf = (d, g) => (g === 'v' ? d.plan : d.jv);
  * A runner's own plan: their focus and miles in place of their group's (the group's race-week and
  * double-day settings still apply). `ramp`: a build-up, 5 miles more each week until they reach
  * the group, then back on the group's plan.
- * @typedef {{ focus: string, miles: number, ramp?: boolean }} OwnPlan
+ * @typedef {{ focus: string, miles: number, ramp?: boolean, swaps?: Partial<Record<string, string>>, reps?: Partial<Record<string, number>>,
+ *   strides?: boolean, doubles?: boolean }} OwnPlan
  */
 /** The plan a runner trains on this week. @param {Team} d @param {TeamRunner} a @returns {Plan} */
 export function planFor(d, a) {
   const g = planOf(d, groupOf(d, a));
-  return a.plan ? { ...g, focus: a.plan.focus, miles: a.plan.miles } : g;
+  const o = a.plan;
+  return o ? { ...g, focus: o.focus, miles: o.miles, swaps: o.swaps ?? {}, reps: o.reps ?? {}, strides: !!o.strides, doubles: o.doubles ?? g.doubles } : g;
 }
 /**
  * Put several runners on one plan (null: back on their group's).
@@ -120,7 +127,13 @@ export function applyPlan(d, ids, plan) {
   let n = 0;
   for (const a of d.roster) {
     if (!ids.includes(a.id)) continue;
-    if (plan) a.plan = { focus: plan.focus in FOCUS ? plan.focus : 'base', miles: clamp(Math.round(plan.miles), M.min, M.max), ...(plan.ramp ? { ramp: true } : {}) };
+    if (plan) {
+      a.plan = { focus: plan.focus in FOCUS ? plan.focus : 'base', miles: clamp(Math.round(plan.miles), M.min, M.max), ...(plan.ramp ? { ramp: true } : {}) };
+      if (plan.swaps && Object.keys(plan.swaps).length) a.plan.swaps = { ...plan.swaps };
+      if (plan.reps && Object.keys(plan.reps).length) a.plan.reps = { ...plan.reps };
+      if (plan.strides) a.plan.strides = true;
+      if (plan.doubles) a.plan.doubles = true;
+    }
     else delete a.plan;
     n++;
   }
@@ -128,8 +141,8 @@ export function applyPlan(d, ids, plan) {
 }
 /** Average weekly miles over the last eight weeks. @param {{ miHist?: number[] }} a */
 export const mpw = (a) => { const h = a.miHist ?? []; return h.length ? Math.round(h.reduce((s, x) => s + x, 0) / h.length) : 0; };
-/** How much a mile a week above the usual lifts the ceiling, by level, for a runner of average response. */
-const MPW_POT = { hs: 0.3, college: 0.2, pro: 0.15 };
+/** How much a mile a week of built-up base lifts the ceiling, by level, for a runner of average response. */
+const MPW_POT = { hs: 0.32, college: 0.22, pro: 0.15 };
 /**
  * A trait from a runner's id: about 1, spread sd (the sum of three uniforms), kept to [lo, hi].
  * @param {string} key @param {string} salt @param {number} sd @param {number} lo @param {number} hi
@@ -141,32 +154,52 @@ function traitOf(key, salt, sd, lo, hi) {
 /** The quality of each kind of week's work, as a stimulus. */
 const QUAL = /** @type {Record<string, number>} */ ({ base: 0.5, threshold: 0.9, intervals: 0.9, hills: 0.8, speed: 0.65,
   terrain: 0.7, track: 0.88, recovery: 0.35 });
-/** The miles a runner can absorb before more of them start to hurt. @param {TeamRunner} a @param {'hs' | 'college' | 'pro'} tier */
-export const mileCap = (a, tier) => Math.round(MILES[tier].def * (a.mcap ?? 1) * 1.1);
 /**
- * The ceiling: talent, then what their training has done to it. Miles lift it as far as the runner
- * can absorb them, by how much miles do for them; past that they wear the runner down. Workouts done
- * well and fresh, and a mix of them, lift it by how much workouts do for them. So a low-mileage runner
- * who answers to quality can match a high-mileage one who doesn't, and two runners on the same plan
- * can end up a long way apart.
- * @param {TeamRunner} a @param {'hs' | 'college' | 'pro'} tier
+ * What training has done to the ceiling: the miles they're built for (their base, months in the making,
+ * not this week's) by how much miles do for them, and the quality of their work by how much workouts do
+ * for them. Big miles keep paying, less and less past half again the usual.
+ * @param {'hs' | 'college' | 'pro'} tier @param {{ base: number, qual: number, mix?: number, resp: number, qr: number }} o
+ */
+export function trainLift(tier, { base, qual, mix = 0, resp, qr }) {
+  const M = MILES[tier], ref = M.def * 0.65, hi = M.def * 1.5; // ref: about what a usual programme builds
+  const eff = base <= hi ? base : hi + (base - hi) * 0.5;
+  const miles = (eff - ref) * MPW_POT[tier] * resp, work = ((qual - 0.6) * 14 + mix) * qr;
+  return { miles, work, lift: clamp(miles + work, -20, 26) };
+}
+/** a mix of workouts, not one kind over and over @param {{ fHist?: string[] }} a */
+const mixOf = (a) => {
+  const kinds = new Set((a.fHist ?? []).filter((f) => f !== 'recovery' && f !== 'base')).size;
+  return (a.fHist?.length ?? 0) >= 4 ? [-1.5, 0, 0.8, 1.2][Math.min(3, kinds)] : 0;
+};
+/** @param {TeamRunner} a @param {'hs' | 'college' | 'pro'} tier */
+export const ceilingParts = (a, tier) => ({ ...trainLift(tier, { base: a.base ?? mpw(a), qual: a.qual ?? 0.55, mix: mixOf(a),
+  resp: a.resp ?? 1, qr: a.qr ?? 1 }), q: a.qual ?? 0.55 });
+/**
+ * The ceiling: talent, and what their training has made of it. @param {TeamRunner} a
+ * @param {'hs' | 'college' | 'pro'} tier
  */
 export function mileCeiling(a, tier) {
-  const p = ceilingParts(a, tier);
-  a.pot = clamp(Math.round(a.tal + p.lift), 40, 99);
+  a.pot = clamp(Math.round(a.tal + ceilingParts(a, tier).lift), 40, 99);
   return a.pot;
 }
-/** @param {TeamRunner} a @param {'hs' | 'college' | 'pro'} tier */
-export function ceilingParts(a, tier) {
-  const M = MILES[tier], k = MPW_POT[tier], m = mpw(a), cap = mileCap(a, tier), ref = M.def * 0.85;
-  // the reference is what a season on the usual plan averages, race weeks and taper included
-  const over = Math.max(0, m - cap);
-  const miles = (Math.min(m, cap) - ref) * k * (m > ref ? a.resp ?? 1 : 1) - over * k * 1.2;
-  const q = a.qHist?.length ? a.qHist.reduce((s, x) => s + x, 0) / a.qHist.length : 0.62;
-  const kinds = new Set((a.fHist ?? []).filter((f) => f !== 'recovery' && f !== 'base')).size;
-  const mix = a.fHist?.length ? [-1.5, 0, 0.8, 1.2][Math.min(3, kinds)] : 0;
-  const work = ((q - 0.62) * 14 + mix) * (a.qr ?? 1);
-  return { miles, work, lift: clamp(miles + work, -9, 11), cap, q };
+/**
+ * A new runner's background: the miles and the kind of work they've done before (most high school
+ * freshmen next to none), and their talent from it. How fast they are now is partly that training and
+ * partly talent: one who got there on little has more in them, one who got there on big miles and good
+ * workouts less. But only partly, and each by their own share, so the fast, well-trained runner is
+ * usually still the better one, and now and then the raw one passes them.
+ * @param {TeamRunner} a @param {'hs' | 'college' | 'pro'} tier @param {RNG} rng @param {number} mi their miles a week
+ * @param {number} q the quality of their work till now (0.3 none to 0.8 a good programme)
+ */
+export function background(a, tier, rng, mi, q) {
+  ensureRunner(a);
+  a.miHist = Array.from({ length: 8 }, () => clamp(Math.round(mi + rng.normal(0, mi * 0.08)), 0, MILES[tier].max));
+  a.base = mi; a.qual = q; a.qHist = []; a.fHist = [];
+  const was = trainLift(tier, { base: mi, qual: q, resp: a.resp ?? 1, qr: a.qr ?? 1 }).lift;
+  const share = clamp(rng.normal(0.5, 0.2), 0.1, 0.95); // how much of where they are is their training
+  a.tal = clamp(Math.round(a.pot - was * share + rng.normal(0, 3)), 35, 99);
+  mileCeiling(a, tier);
+  return a;
 }
 /**
  * What the coach has learned of how a runner responds: nothing until they've coached them six weeks.
@@ -174,11 +207,11 @@ export function ceilingParts(a, tier) {
  */
 export function responseNotes(a) {
   if ((a.wks ?? 0) < 6) return [];
-  const out = [];
-  const r = a.resp ?? 1, c = a.mcap ?? 1, q = a.qr ?? 1;
-  if (r >= 1.3) out.push('Thrives on miles'); else if (r <= 0.72) out.push('More miles don’t do much for them');
-  if (c >= 1.2) out.push('Handles big mileage'); else if (c <= 0.88) out.push('Breaks down on high mileage');
-  if (q >= 1.3) out.push('Responds to workouts'); else if (q <= 0.72) out.push('Workouts don’t move them much');
+  const out = [], r = a.resp ?? 1, q = a.qr ?? 1, g = a.grit ?? 1, b = a.dur ?? 1;
+  if (r >= 1.35) out.push('Thrives on miles'); else if (r <= 0.65) out.push('More miles don’t do much for them');
+  if (q >= 1.35) out.push('Responds to workouts'); else if (q <= 0.65) out.push('Workouts don’t move them much');
+  if (b >= 1.3) out.push('Body takes a build-up well'); else if (b <= 0.75) out.push('Gets hurt if built up fast');
+  if (g >= 1.4) out.push('Will take anything you give them'); else if (g <= 0.65) out.push('Could walk away if pushed too hard');
   return out.length ? out : ['An ordinary responder'];
 }
 /**
@@ -186,14 +219,14 @@ export function responseNotes(a) {
  * @param {Team} d @param {TeamRunner} a
  */
 export function buildUp(d, a) {
-  const g = planOf(d, groupOf(d, a)), m = mpw(a);
-  if (m < g.miles * 0.85) a.plan = { focus: 'base', miles: clamp(Math.round((m * 1.1) / 5) * 5, MILES[d.tier].min, g.miles), ramp: true };
+  const g = planOf(d, groupOf(d, a)), h = (a.miHist ?? []).slice(-4), m = h.length ? h.reduce((s, x) => s + x, 0) / h.length : mpw(a);
+  if (m < g.miles * 0.85) a.plan = { focus: 'base', miles: clamp(Math.round(Math.max(8, m * 1.1)), MILES[d.tier].min, g.miles), ramp: true };
 }
-/** A build-up's week: 5 more miles, and back on the group plan at the group's miles. @param {Team} d @param {TeamRunner} a */
+/** A build-up's week: a tenth more (3 miles at least), and back on the group plan at the group's miles. @param {Team} d @param {TeamRunner} a */
 function rampOn(d, a) {
   if (!a.plan?.ramp || a.injury) return;
   const g = planOf(d, groupOf(d, a));
-  const next = Math.min(g.miles, a.plan.miles + Math.max(5, Math.round(a.plan.miles * 0.1 / 5) * 5));
+  const next = Math.min(g.miles, a.plan.miles + Math.max(3, Math.round(a.plan.miles * 0.1)));
   if (next >= g.miles) delete a.plan; else a.plan.miles = next;
 }
 
@@ -214,7 +247,16 @@ export function teamPhase(d) { const e = d.sched.at(d.wi); return e ? W.phaseAt(
 function teamCoach(d, g) {
   const e = d.sched.at(d.wi);
   if (!e) return null;
-  const M = MILES[d.tier], ph = teamPhase(d);
+  const M = MILES[d.tier];
+  if ('summer' in e && e.summer) { // the summer: base miles, building to the usual, hills at the end
+    const left = -e.week, mi = Math.round((M.def * (g === 'jv' ? 0.85 : 1) * (0.6 + 0.4 * (1 - left / 10))) / 5) * 5;
+    const group = d.roster.filter((a) => groupOf(d, a) === g && !a.injury);
+    const tired = group.length > 0 && group.reduce((s, a) => s + a.fatigue, 0) / group.length > 1.1;
+    const focus = left <= 3 ? 'hills' : 'base';
+    return { focus: tired ? 'recovery' : focus, miles: clamp(tired ? Math.round(mi * 0.7) : mi, M.min, M.max),
+      swaps: {}, doubles: false, through: false };
+  }
+  const ph = teamPhase(d);
   const opts = (d.part === 'indoor' || d.part === 'outdoor' ? TRACK_PLAN : PHASE_PLAN)[ph];
   const group = d.roster.filter((a) => groupOf(d, a) === g && !a.injury);
   const tired = group.length ? group.reduce((s, a) => s + a.fatigue, 0) / group.length : 0;
@@ -233,6 +275,8 @@ export function applyTeamAuto(d) {
     const cp = teamCoach(d, g);
     if (cp) Object.assign(planOf(d, g), cp);
   }
+  // anyone well short of their group's miles (back from injury, a lazy summer, new) builds back up to it
+  for (const a of d.roster) if (!a.plan && !a.injury && jumpOf(a, planOf(d, groupOf(d, a)).miles) > 1.3) buildUp(d, a);
   return true;
 }
 
@@ -241,6 +285,38 @@ export function applyTeamAuto(d) {
 const LOAD = { easy: 0.75, normal: 1, push: 1.15 };
 /** @type {Record<string, number>} */
 const LOAD_Q = { easy: 0.85, normal: 1, push: 1.08 };
+/** Their miles a week over the last four weeks. @param {TeamRunner} a */
+const recent = (a) => { const h = (a.miHist ?? []).slice(-4); return h.length ? h.reduce((s, x) => s + x, 0) / h.length : mpw(a); };
+/**
+ * This week's miles against what they've been running the last four weeks (15 a week counts as nothing:
+ * anyone can start there). A tenth more a week is a safe build; half as much again is asking for it.
+ * @param {TeamRunner} a @param {number} miles
+ */
+export const jumpOf = (a, miles) => miles / Math.max(15, recent(a));
+/** What a plan's extras add to the week's quality: strides, double threshold, more reps. @param {Plan} plan */
+const extraQ = (plan) => (plan.strides ? 0.03 : 0) + (plan.swaps?.k1 === 'dthresh' || plan.swaps?.k2 === 'dthresh' ? 0.05 : 0);
+/**
+ * How much of a summer plan a high schooler runs on their own: the bought-in and the gritty most of it,
+ * the rest less, some weeks nothing. @param {TeamRunner} a @param {RNG} rng
+ */
+function summerShare(a, rng) {
+  if (rng.chance(clamp(0.2 - a.buy * 0.15, 0.03, 0.2))) return 0.2; // a week away, or just didn't
+  return clamp(0.45 + a.buy * 0.45 + ((a.grit ?? 1) - 1) * 0.25 + rng.normal(0, 0.08), 0.15, 1.05);
+}
+/**
+ * Too much, too hard: a runner pushed past what they'll take may quit, each by their own grit. A warning
+ * first, as a rule. High schoolers quit more readily than scholarship athletes.
+ * @param {Team} d @param {TeamRunner} a @param {{ jump: number, rng: RNG, rep: WeekReport }} o
+ */
+function quitCheck(d, a, { jump, rng, rep }) {
+  if (a.injury) return; // hurt, it's the injury they're fed up with
+  const s = Math.max(0, jump - 1.3) * 1.6 + Math.max(0, a.fatigue - 0.9) * 1.3 + (a.load === 'push' ? 0.25 : 0)
+    + Math.max(0, 0.45 - a.buy) * 1.4 + (a.injury > 2 ? 0.15 : 0);
+  const p = clamp((0.0015 + 0.03 * s * s) * (d.tier === 'hs' ? 1.4 : 0.5) * (a.walk ? 1.4 : 1) / (a.grit ?? 1) ** 1.5, 0, 0.25);
+  a.fed = p > 0.03 ? (a.fed ?? 0) + 1 : 0;
+  if (a.fed === 1) { rep.fedUp.push(a); return; } // first, the grumbling
+  if (rng.chance(p * (a.fed > 1 ? 1 : 0.3))) rep.quit.push(a);
+}
 /**
  * Train one runner. `raceWeek`: the varsity races on Saturday.
  * @param {Team} d
@@ -250,13 +326,19 @@ const LOAD_Q = { easy: 0.85, normal: 1, push: 1.08 };
 export function runnerWeek(d, a, { rng, raceWeek, rep }) {
   ensureRunner(a);
   mileCeiling(a, d.tier);
+  // summer in high school: they run on their own, as much of the plan as they bother to
+  const e0 = d.sched.at(d.wi), summer = !!e0 && 'summer' in e0 && !!e0.summer;
+  // a build-up goes from what they've actually run: one who skipped the summer's starts it again
+  if (!summer && a.plan?.ramp && jumpOf(a, a.plan.miles) > 1.3) a.plan.miles = Math.max(8, Math.round(recent(a) * 1.1));
   const g = groupOf(d, a), plan = planFor(d, a), own = !!a.plan;
   const races = raceWeek && g === 'v';
   const wk = W.buildWeek(plan, { raceWeek: races, through: plan.through && races });
-  const miles = Math.round(wk.miles * LOAD[a.load ?? 'normal']);
+  const comp = summer && d.tier === 'hs' ? summerShare(a, rng) : 1;
+  const miles = Math.round(wk.miles * LOAD[a.load ?? 'normal'] * comp);
   // a sore runner kept on full training is likelier to get hurt; easing off settles it
   if (a.sore && a.load === 'easy') { rep.settled.push(a); a.sore = null; }
-  const cap = mileCap(a, d.tier), riskMul = (a.sore ? 2.5 : 1) * (1 + Math.max(0, miles - cap) / cap * 2.5);
+  // more than their base can take: each runner's body by its own measure
+  const jump = jumpOf(a, miles), riskMul = (a.sore ? 2.5 : 1) * (1 + (Math.max(0, jump - 1.25) * 3) / (a.dur ?? 1));
   const devMul = buyMul(a) * (d.project === a.id ? 1.3 : 1);
   const was = a.injury;
   const r = trainWeek(a, { focus: plan.focus, miles, tier: d.tier, rng, week: wk, devMul, riskMul });
@@ -264,10 +346,15 @@ export function runnerWeek(d, a, { rng, raceWeek, rep }) {
   if (!was) W.sharpenWeek(a, wk);
   if (!was && !a.injury) { // the week's work, as a stimulus: done tired or half-hearted, it's worth less
     const tired = 1 - clamp((a.fatigue - 0.85) * 0.9, 0, 0.25);
-    a.qHist = [...(a.qHist ?? []), (QUAL[plan.focus] ?? 0.5) * (0.7 + 0.3 * clamp(a.buy, 0, 1)) * tired * LOAD_Q[a.load ?? 'normal']].slice(-8);
+    const q = clamp((QUAL[plan.focus] ?? 0.5) * (0.7 + 0.3 * clamp(a.buy, 0, 1)) * tired * LOAD_Q[a.load ?? 'normal'] + extraQ(plan), 0, 1);
+    a.qHist = [...(a.qHist ?? []), q].slice(-8);
+    a.qual = (a.qual ?? 0.55) + (q - (a.qual ?? 0.55)) * 0.1; // the work of months, not of a week
     a.fHist = [...(a.fHist ?? []), plan.focus].slice(-8);
   }
   a.wks = (a.wks ?? 0) + 1;
+  const ran = was ? miles * 0.2 : miles; // hurt, they barely run
+  a.base = (a.base ?? ran) + (ran - (a.base ?? ran)) * 0.07;
+  if (!was) quitCheck(d, a, { jump, rng, rep });
   afterWeek(a, r.risk, rng, rep);
   buyWeek(d, a, plan, raceWeek, g);
   rampOn(d, a);

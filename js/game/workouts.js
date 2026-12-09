@@ -45,6 +45,7 @@ export const SESSIONS = {
   prog: S(['Progression run', 'Progression', 1.25, 1.8], 'Last 3 miles at tempo.', 'base:0.3 threshold:0.25', LONG),
   tempo: S(['Tempo run', 'Tempo', 1.45, 1.3], '20 minutes, comfortably hard.', 'threshold:0.5', { ...KEY, sharp: 0.05 }),
   cruise: S(['Cruise intervals', 'Cruise', 1.45, 1.3], '4 × 1 mile, 1 min jog.', 'threshold:0.5', { ...KEY, sharp: 0.05 }),
+  dthresh: S(['Double threshold', 'Double T', 1.85, 1.6], 'Threshold reps morning and afternoon.', 'threshold:0.85', { ...KEY, sharp: 0.08 }),
   vo2: S(['5K-pace kilometres', '6×1K', 1.75, 1.3], '6 × 1 km at 5K pace.', 'intervals:0.5', { ...KEY, sharp: 0.5 }),
   fast: S(['3K-pace 400s', '10×400', 1.6, 1.3], '10 × 400 m at 3K pace.', 'speed:0.3 intervals:0.2', { ...KEY, sharp: 0.5 }),
   hills: S(['Hill repeats', 'Hills', 1.6, 1.3], '8 × 300 m uphill.', 'hills:0.5', { ...KEY, sharp: 0.15 }),
@@ -61,12 +62,18 @@ const sess = (k) => (isSession(k) ? SESSIONS[k] : undefined);
 export const LOADS = {
   tempo: 'a little on Achilles, shins and knees', cruise: 'a little on Achilles, shins and knees',
   vo2: 'hamstrings and Achilles', fast: 'hamstrings, Achilles and hip flexors', hills: 'Achilles and knees',
-  fartlek: 'spread around', racepace: 'Achilles and hamstrings (spikes)', strides: 'hamstrings, a little',
+  fartlek: 'spread around', dthresh: 'Achilles, shins and knees, twice in a day', racepace: 'Achilles and hamstrings (spikes)', strides: 'hamstrings, a little',
   trail: 'knees and hips, a little', prog: 'a little on Achilles and shins',
 };
 /** @typedef {'k1'|'k2'|'long'} Slot */
 /** @type {SessionKey[]} */
-const KEY_CHOICES = ['vo2', 'fast', 'tempo', 'cruise', 'hills', 'fartlek', 'racepace', 'strides', 'easy'];
+const KEY_CHOICES = ['vo2', 'fast', 'tempo', 'cruise', 'dthresh', 'hills', 'fartlek', 'racepace', 'strides', 'easy'];
+/** Sessions you can set the reps of: [usual, fewest, most, what one is]. Tempo counts minutes. */
+export const SET_REPS = /** @type {Record<string, [number, number, number, string]>} */ ({ tempo: [20, 10, 40, 'min'],
+  cruise: [4, 2, 8, '× 1 mile'], dthresh: [10, 6, 16, '× 1 km, twice'], vo2: [6, 3, 10, '× 1 km'],
+  fast: [10, 5, 16, '× 400 m'], hills: [8, 4, 14, '× 300 m uphill'], racepace: [6, 3, 10, 'reps'] });
+/** The reps of a slot's session as a share of the usual (1: as written). @param {Plan} plan @param {string} slot @param {string} key */
+const repShare = (plan, slot, key) => { const r = SET_REPS[key], n = plan.reps?.[slot]; return r && n ? clamp(n, r[1], r[2]) / r[0] : 1; };
 /** @type {Record<Slot, SessionKey[]>} */
 export const SLOT_CHOICES = { k1: KEY_CHOICES, k2: [...KEY_CHOICES], long: ['long', 'trail', 'prog', 'easy'] };
 export const SLOT_NAME = { k1: 'Tuesday session', k2: 'Thursday session', long: 'Sunday long run' };
@@ -92,23 +99,27 @@ export function buildWeek(plan, { raceWeek = false, through = false } = {}) {
   const P = { mon: 'easy', wed: 'easy', fri: 'strides', sat: 'easy', ...(PRESETS[plan.focus] ?? PRESETS.base) };
   /** @param {Slot} k */
   const slot = (k) => { const s = plan.swaps?.[k]; return isSession(s) ? s : P[k]; };
-  const days = [P.mon, slot('k1'), P.wed, slot('k2'), P.fri, P.sat, slot('long')];
+  const easy = (/** @type {SessionKey} */ k) => (plan.strides && k === 'easy' ? 'strides' : k); // strides after the easy runs
+  const days = [easy(P.mon), slot('k1'), easy(P.wed), slot('k2'), P.fri, easy(P.sat), slot('long')];
   const cut = raceWeek && !through;
   if (raceWeek) { days[5] = 'race'; days[4] = 'jog'; if (cut && sess(days[3])?.key) days[3] = 'strides'; }
   const miles = cut ? Math.round(plan.miles * 0.8) : plan.miles;
   const dbl = !!plan.doubles && !cut && plan.focus !== 'recovery';
-  return { ...weekLoad(days, miles), vol: dbl ? 0.85 : 1, doubles: dbl, miles, raceWeek, through: raceWeek && through, plan };
+  const slotOf = /** @type {(string | null)[]} */ ([null, 'k1', null, 'k2', null, null, null]);
+  const reps = days.map((s, i) => { const k = slotOf[i]; return k ? repShare(plan, k, s) : 1; });
+  return { ...weekLoad(days, miles, reps), vol: dbl ? 0.85 : 1, doubles: dbl, miles, raceWeek, through: raceWeek && through, plan };
 }
-/** @param {SessionKey[]} days @param {number} miles */
-function weekLoad(days, miles) {
+/** @param {SessionKey[]} days @param {number} miles @param {number[]} [reps] each day's reps against the usual */
+function weekLoad(days, miles, reps = days.map(() => 1)) {
   const shTot = days.reduce((s, d) => s + SESSIONS[d].sh, 0) || 1;
   let k = 0, sharp = 0;
   /** @type {Week['parts']} */ const parts = [];
   /** @type {Partial<Record<string, number>>} */ const lean = {};
   const out = days.map((d, i) => {
     const D = SESSIONS[d], share = D.sh / shTot;
-    k += share * D.k; sharp += D.sharp ?? 0;
-    for (const p of D.parts) { parts.push({ src: d, focus: p.focus, w: p.w }); lean[p.focus] = (lean[p.focus] ?? 0) + p.w; }
+    const m = reps[i]; // more reps: a harder day and more from it, less than in proportion
+    k += share * D.k * (1 + (m - 1) * 0.45); sharp += D.sharp ?? 0;
+    for (const p of D.parts) { const w = p.w * (1 + (m - 1) * 0.7); parts.push({ src: d, focus: p.focus, w }); lean[p.focus] = (lean[p.focus] ?? 0) + w; }
     return { day: DAYS[i], s: d, mi: Math.floor(miles * share) };
   });
   // the days add up to the week: rounded each on its own they came to 32 of 30 miles, or 17 of 20
@@ -138,7 +149,8 @@ const perMile = (v) => fmtTime(MI / v, 0);
 const band = (x, t, last) => t.find(([lim]) => x < lim)?.[1] ?? last;
 
 /** @type {Partial<Record<string, RepSpec>>} */
-const REPS = { vo2: { n: 6, d: 1000, rest: 90, at: 5000 }, fast: { n: 10, d: 400, rest: 60, at: 3000 }, cruise: { n: 4, d: MI, rest: 60, thr: true } };
+const REPS = { vo2: { n: 6, d: 1000, rest: 90, at: 5000 }, fast: { n: 10, d: 400, rest: 60, at: 3000 }, cruise: { n: 4, d: MI, rest: 60, thr: true },
+  dthresh: { n: 10, d: 1000, rest: 60, thr: true } };
 /** @param {number} n @param {number} d */
 const rp = (n, d, rest = 120) => ({ n, d, rest });
 /** @type {Partial<Record<number, RepSpec>>} */

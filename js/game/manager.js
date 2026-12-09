@@ -30,7 +30,7 @@ import * as HL from './hsLeague.js'; // the high-school league: states, conferen
  * @typedef {'easy'|'normal'|'push'} Load
  * @typedef {TrackMeet & { relays?: string[], relayLvl?: number, nTeams: number, champDist?: boolean,
  *   qualify?: { teams?: number } }} DMeet a meet on the programme's calendar (cross country or track)
- * @typedef {{ week: number, type: 'train' } | { week: number, type: 'meet', meet: DMeet }} Sched
+ * @typedef {{ week: number, type: 'train', summer?: boolean } | { week: number, type: 'meet', meet: DMeet }} Sched
  * @typedef {{ time: number, s: number, meet: string, venue?: string }} TrkPR
  * @typedef {{ events: number[], ievents: number[], prs: Partial<Record<number, TrkPR>>, season: string }} Trk
  * @typedef {{ pts: number, flat: number, ev: number, meet?: string, course?: string, s?: number }} BestRt
@@ -39,7 +39,7 @@ import * as HL from './hsLeague.js'; // the high-school league: states, conferen
  *   th: HistEntry[], hrd: number, tactic: import('../sim/types.js').Tactic, rs?: number, rsUsed?: boolean,
  *   rsYrs?: number, buy: number, pers: import('./coaching.js').Pers, est: number, walk?: boolean,
  *   bestRt?: BestRt | null, sore: string | null, tr?: boolean, from?: string, interest?: number,
- *   offered?: boolean, scouted?: boolean, tal: number, resp?: number, mcap?: number, qr?: number, qHist?: number[], fHist?: string[], wks?: number,
+ *   offered?: boolean, scouted?: boolean, tal: number, resp?: number, mcap?: number, qr?: number, grit?: number, dur?: number, base?: number, qual?: number, fed?: number, qHist?: number[], fHist?: string[], wks?: number,
  *   plan?: import('./coaching.js').OwnPlan,
  *   committed?: boolean, gone?: string, called?: number, visited?: boolean }} Member a runner on the roster (or a prospect); coaching.js
  *   fills in pers, buy, sore and est when a runner joins
@@ -132,6 +132,8 @@ export function note(d, text, kind = '') {
 }
 /** @param {Dynasty} d */
 export const current = (d) => d.sched[d.wi];
+/** @param {Dynasty} d */
+export const inSummer = (d) => !!(/** @type {{ summer?: boolean } | undefined} */ (d.sched.at(d.wi))?.summer);
 /** @param {Dynasty} d @param {Sched} e */
 export function meetSkipped(d, e) {
   if (e.type !== 'meet') return false;
@@ -163,7 +165,10 @@ function teamOffset(d) {
 function freshAthlete(rng, d, yr, off, avoid = []) {
   const base = BASE_LEVEL[d.tier] + off - 8.5;
   const age = (d.tier === 'hs' ? 13 : 17) + yr;
-  const level = base + (yr - 2.5) * (d.tier === 'hs' ? 3.2 : 2.4) + rng.normal(0, 4.5);
+  const [mi, q] = priorTraining(rng, d.tier, yr);
+  // what they've done shows: a runner on miles and good workouts is that bit faster already
+  const typ = MILES[d.tier].def * (d.tier === 'hs' ? 0.35 + yr * 0.15 : 0.7);
+  const level = base + (yr - 2.5) * (d.tier === 'hs' ? 3.2 : 2.4) + rng.normal(0, 4.5) + (mi - typ) * 0.12 + (q - 0.55) * 8;
   const book = new NameBook([...d.roster, ...avoid]);
   /** @type {Parameters<typeof makeAthlete>[1]} */
   const opts = /** @type {never} */ ({ sex: d.sex, level, age, region: d.region, tier: d.tier, book });
@@ -172,11 +177,24 @@ function freshAthlete(rng, d, yr, off, avoid = []) {
   a.scout = clamp(Math.round(a.pot + rng.normal(0, 5)), 40, 99);
   a.best = {};
   ensureTrainingState(a, d.tier);
-  // the miles they've been running: a little under the level's usual, more as they get older
-  const M = MILES[d.tier], mi = clamp(Math.round(M.def * (0.55 + yr * 0.12) + rng.normal(0, M.def * 0.2)), M.min, M.max);
-  a.miHist = Array.from({ length: 8 }, () => clamp(Math.round(mi + rng.normal(0, 3)), 0, M.max));
-  a.tal = a.pot;
-  return a;
+  return /** @type {Member} */ (CO.background(a, d.tier, rng, mi, q));
+}
+
+/**
+ * The miles a week a new runner has been doing, and how good their work has been (0.3: none to speak
+ * of, 0.8: a good programme). Most high school freshmen haven't run at all; a few have run a lot.
+ * @param {Rng} rng @param {DTier} tier @param {number} yr @returns {[number, number]}
+ */
+function priorTraining(rng, tier, yr) {
+  const M = MILES[tier];
+  if (tier === 'hs' && yr === 1) {
+    const u = rng.next();
+    if (u < 0.55) return [rng.int(0, 6), rng.range(0.28, 0.42)]; // new to running
+    if (u < 0.85) return [rng.int(10, 25), rng.range(0.38, 0.6)]; // some summer running, a club
+    return [rng.int(25, 50), rng.range(0.5, 0.78)]; // already a runner
+  }
+  const mi = tier === 'hs' ? M.def * (0.35 + yr * 0.15) + rng.normal(0, M.def * 0.3) : rng.normal(M.def * 0.75, M.def * 0.2);
+  return [clamp(Math.round(mi), 0, M.max), clamp(rng.normal(tier === 'hs' ? 0.52 : 0.6, 0.1), 0.28, 0.85)];
 }
 
 /**
@@ -344,12 +362,15 @@ export function newDynasty({ tier, sex, region, team, build, coach }) {
 
 /** Ranking → the season's place to aim for at the big championship (rank 0: unranked, still aiming high). */
 const GOALS = [[3, 1], [8, 4], [15, 10]];
+export const SUMMER = 10; // weeks of summer training before cross country
 /** @param {Dynasty} d */
 function startSeason(d) {
   Object.assign(d, { wi: 0, qual: {}, qi: {}, adv: {}, phase: 'season', form: {}, part: 'xc', tm: null, rest: null, tq: {} });
   for (const a of d.roster) { TM.ensureRunner(d, a); a.tq = {}; }
   const prog = d.tier === 'college' ? programById(d.team.id) : null;
-  d.sched = xcSchedule(d.tier, d.region, d.season, prog ? collegeSchedOpts(d) : { teamMode: true });
+  // the summer first: ten weeks of training before the first meet, counted down to the season
+  const summer = Array.from({ length: SUMMER }, (_, i) => ({ week: i - SUMMER, type: /** @type {const} */ ('train'), summer: true }));
+  d.sched = [...summer, ...xcSchedule(d.tier, d.region, d.season, prog ? collegeSchedOpts(d) : { teamMode: true })];
   autoLineup(d);
   CO.ensureCoaching(d); CO.applyTeamAuto(d);
   if (d.tier === 'college') { // next year's class, recruited through the season
@@ -385,6 +406,12 @@ function hsGoal(d, rk) {
 export function autoLineup(d) {
   const ok = d.roster.filter((a) => !a.injury && !TM.isRedshirt(d, a)).sort((x, y) => ovr(y.a) - ovr(x.a));
   d.lineup = ok.slice(0, 7).map((a) => a.id);
+  if (!d.packLeader || !d.lineup.includes(d.packLeader)) d.packLeader = d.lineup.at(2) ?? null;
+}
+/** The seven topped up from the best of the rest (after someone leaves). @param {Dynasty} d */
+function autoFill(d) {
+  const spare = d.roster.filter((a) => !a.injury && !TM.isRedshirt(d, a) && !d.lineup.includes(a.id)).sort((x, y) => ovr(y.a) - ovr(x.a));
+  while (d.lineup.length < 7 && spare.length) d.lineup.push(/** @type {Member} */ (spare.shift()).id);
   if (!d.packLeader || !d.lineup.includes(d.packLeader)) d.packLeader = d.lineup.at(2) ?? null;
 }
 /** @param {Dynasty} d @param {string} id */
@@ -437,8 +464,8 @@ export function advanceWeek(d) {
   const e = current(d);
   const raceWeek = e.type === 'meet' && !meetSkipped(d, e);
   /** @type {{ injuries: Member[], risers: Member[], returns: Member[], sore: Member[], settled: Member[],
-   *   freelance: Member[], tw?: unknown, news: Line[] }} */
-  const rep = { injuries: [], risers: [], returns: [], sore: [], settled: [], freelance: [], news: /** @type {Line[]} */ ([]) };
+   *   freelance: Member[], fedUp: Member[], quit: Member[], tw?: unknown, news: Line[] }} */
+  const rep = { injuries: [], risers: [], returns: [], sore: [], settled: [], freelance: [], fedUp: [], quit: [], news: /** @type {Line[]} */ ([]) };
   /** @type {Partial<Record<string, unknown>>} */
   const weeks = {};
   CO.ensureCoaching(d);
@@ -458,6 +485,15 @@ export function advanceWeek(d) {
   rep.tw = CO.teamWorkouts(d, rng, weeks);
   rep.news = d.tier === 'college' && d.phase === 'season' ? recruitWeek(d, new RNG(d.seed + weekKeyOf(d) * 31 + 5)) : []; // its own draws
   for (const a of rep.sore) note(d, `${fullName(a)} has a sore ${a.sore}.`, 'bad');
+  for (const a of rep.fedUp) note(d, `${fullName(a)} is fed up with the training. Ease off or they may quit.`, 'bad');
+  for (const a of rep.quit) { // gone: off the roster and out of the seven
+    note(d, `${fullName(a)} quit the team.`, 'bad');
+    d.roster = d.roster.filter((x) => x !== a);
+    d.lineup = d.lineup.filter((id) => id !== a.id);
+    if (d.packLeader === a.id) d.packLeader = d.lineup.at(2) ?? null;
+    if (d.project === a.id) d.project = null;
+  }
+  if (rep.quit.length) autoFill(d);
   // the rest of the league moves too
   for (const id of Object.keys(d.strength)) d.strength[id] = +(d.strength[id] + rng.normal(0.08, 0.12)).toFixed(2);
   benchInjured(d);
@@ -770,7 +806,8 @@ function makeProspects(d, rng, portalToo = true, portalOnly = false) {
     const p = i < n ? freshAthlete(rng, d, 1, off(), out) : portal[i - n];
     // a few real gems in every class
     if (rng.chance(0.15)) {
-      p.pot = clamp(p.pot + rng.int(4, 10), 40, 99);
+      const up = rng.int(4, 10);
+      p.pot = clamp(p.pot + up, 40, 99); p.tal = clamp(p.tal + up, 35, 99);
       for (const k of /** @type {(keyof Member['a'])[]} */ (Object.keys(p.a))) p.a[k] = clamp(p.a[k] + 3, 1, 99);
     }
     p.scout = clamp(Math.round(p.pot + rng.normal(0, 6)), 40, 99);
