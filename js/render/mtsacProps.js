@@ -133,7 +133,7 @@ export function mtsacItems(v, items, cs, sMax) {
   add(3634, (ctx, fog) => drawSummitTower(v, ctx, 3634, fog));
   add(4251, (ctx, fog) => drawScoreboard(v, ctx, 4251, fog));
   for (let s = 4494; s <= 4809; s += 75) add(s, (ctx, fog) => drawLightTower(v, ctx, s, fog));
-  // fences, walls, the garage and the stands in 2 m lengths, sorted in with the runners and the trees, so
+  // fences, walls and the stands in 2 m lengths, sorted in with the runners and the trees, so
   // what stands behind them is hidden and what stands in front covers them
   const end = sMax, D = v.sc.track.D;
   for (let m = Math.max(0, Math.floor(cs / 2) * 2); m < end; m += 2) {
@@ -146,7 +146,6 @@ export function mtsacItems(v, items, cs, sMax) {
       if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) add(s0 + 0.01, (ctx, fog) => chainFence(v, ctx, s0, s1, side, fog));
     }
     if (inSpans(mid, GAUNTLET_WALL)) add(s0 + 0.01, (ctx, fog) => gauntletWall(v, ctx, s0, s1, fog));
-    if (mid >= 3374 && mid <= 3442) add(s0 + 0.01, (ctx, fog) => garage(v, ctx, s0, s1, fog));
     // Hilmer Lodge: the grandstand along the home straight only; round the rest of the oval a low grass berm
     if (mid >= D - 95 && mid <= D) add(s0 + 0.01, (ctx, fog) => stands(v, ctx, s0, s1, fog));
     else if (mid >= TRACK0 + 6 && mid < D - 95) add(s0 + 0.01, (ctx, fog) => berm(v, ctx, s0, s1, fog));
@@ -199,7 +198,6 @@ export function mtsacGeometry(v) {
       if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) chainFence(rec, ctx, s0, s1, side, fog);
     }
     if (inSpans(mid, GAUNTLET_WALL)) gauntletWall(rec, ctx, s0, s1, fog);
-    if (mid >= 3374 && mid <= 3442) garage(rec, ctx, s0, s1, fog);
     if (mid >= D - 95 && mid <= D) stands(rec, ctx, s0, s1, fog);
     else if (mid >= TRACK0 + 6 && mid < D - 95) berm(rec, ctx, s0, s1, fog);
   }
@@ -303,20 +301,6 @@ function gauntletWall(v, ctx, s0, s1, fog) {
   v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 1.1, 1.2), cap);
   for (const h of [1.85, 2.55]) v.poly(ctx, along(v, s0, s1, o(s0), o(s1), h - 0.03, h + 0.03), iron);
   if (d < 140) for (let p = Math.ceil(s0 / 0.5) * 0.5; p < s1; p += 0.5) post(v, ctx, p, o(p), 0.03, 2.6, iron, 1.2);
-}
-
-/** The Gateway parking structure on the left of the Reservoir Hill climb (video 8:10-8:20): white decks with
- * the dark open floors between them, columns every 8 m, a parapet on top.
- * @param {View} v @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {Fog} fog */
-function garage(v, ctx, s0, s1, fog) {
-  const o = (/** @type {number} */ s) => -(v.hw(s) + 10), d = far(v, s0, o(s0));
-  const deck = fog('#e4e3dd', d), gap = fog('#3a3f46', d), deep = fog('#575d64', d);
-  v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 0, 13.4), gap, true);
-  // the floors inside, lit near the edge
-  for (const h of [0, 3.2, 6.4, 9.6]) v.poly(ctx, along(v, s0, s1, o(s0), o(s1), h + 0.9, h + 1.3), deep);
-  for (const h of [0, 3.2, 6.4, 9.6, 12.8]) v.poly(ctx, along(v, s0, s1, o(s0), o(s1), h, h + (h ? 0.9 : 1.1)), deck);
-  v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 12.8, 13.8), deck);
-  for (let p = Math.ceil(s0 / 8) * 8; p < s1; p += 8) post(v, ctx, p, o(p) + 0.3, 0.6, 13.8, deck);
 }
 
 /** The grass berm round the rest of Hilmer Lodge: a kerb wall, then a low bank of dry lawn sloping up away.

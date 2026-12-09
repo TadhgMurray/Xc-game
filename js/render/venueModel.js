@@ -596,7 +596,7 @@ export function buildVenueModel(v) {
     M.prism(pts, z0, z1, rgb('#a9a59b'), id++);
   }
   count('buildings', n0);
-  // the course's own structures (fences, walls, the garage, the stands, the bridge, the towers), on the ground
+  // the course's own structures (fences, walls, the stands, the bridge, the towers), on the ground
   n0 = M.n;
   if (v.sc.course.id === 'mtsac') {
     for (const part of mtsacGeometry(v)) {
