@@ -732,6 +732,7 @@ export class ChaseScenery {
   tuft(P, salt, { hw, onT, cy, bases, mid, edge = 0 }) {
     const off = edge ? edge * (hw + 0.15 + H1(salt, 801) ** 1.5 * 5.5) : (H1(salt, 801) * 2 - 1) * (hw + 6);
     const on = Math.abs(off) < hw, t = on ? onT : 'grass';
+    if (onT === 'track' && !on && this.th.dry) return; // a stadium's mown infield and its concrete: no straw on them
     if (on && t === 'grass' && H1(salt, 806) < 0.6) return; // trampled flat on the line
     const i = Number(off >= -hw * 0.5) + Number(off > hw * 0.5), B = bases[i] ?? mid;
     const du = off - (i - 1) * (hw + 3), dv = H1(salt, 802);
