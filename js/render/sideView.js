@@ -18,6 +18,7 @@ import { sunIn, easeTo } from './skyEase.js';
 import { AUTUMN, disc, poly, polyline } from './backdrop.js';
 import { drawFeatures } from './sideFeatures.js';
 import { mtsacEdge } from './mtsacProps.js';
+import { sideMapGround, sideBuildings } from './sideAerial.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -236,6 +237,7 @@ function ground(sc, ctx, s0, s1) {
   ctx.beginPath(); ctx.moveTo(0, H);
   for (let s = s0; s <= s1 + step; s += step) ctx.lineTo(sc.sx(s), topY(s));
   ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  if (isXc(sc)) sideMapGround(sc, ctx, s0, s1); // a venue with a map: its lawns, car parks, raised field
   if (isXc(sc)) sideField(sc, ctx, s0, s1); // patches, mown stripes, fallen leaves
   if (sc.side && sc.pixel) pxFieldSide(sc, ctx, s0, s1); // tufts, clover, bare spots (pixelGround.js)
   if (isXc(sc)) xcTrackGround(sc, ctx, s0, s1);
@@ -289,7 +291,7 @@ function backObjects(sc, ctx, s0, s1) {
   /** @type {BackItem[]} */
   const items = [];
   if (isXc(sc)) { items.push(...sideTreeList(sc, s0, s1)); sideCrowd(sc, s0, s1, items); sideFurniture(sc, s0, s1,
-    items); }
+    items); items.push(...sideBuildings(sc, s0, s1)); }
   items.sort((a, b) => b.d - a.d);
   for (const it of items) {
     const x = sc.sx(it.s), y = sc.ly(it.s, it.d), dsc = sc.depthScale(sc.vd(it.s, it.d));

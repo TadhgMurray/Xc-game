@@ -7,6 +7,7 @@ import { AERIALS, aerialCells, GROUND } from '../data/aerials.js';
 /**
  * @typedef {object} AerialWorld
  * @property {(x: number, y: number) => string | null} kind  the ground at a world point (null off the grid)
+ * @property {(x: number, y: number) => number} index  the cell at a world point (-1 off the grid)
  * @property {(i: number, j: number) => [number, number]} world  the middle of cell (i, j) in the world
  * @property {Uint8Array} cells
  * @property {number} w
@@ -32,10 +33,11 @@ export function aerialWorld(course, plan) {
   /** @type {AerialWorld} */
   const out = {
     cells, w, h, size: Math.hypot(ta, tb) * k,
-    kind(x, y) {
+    kind(x, y) { const q = out.index(x, y); return q < 0 ? null : GROUND[cells[q]]; },
+    index(x, y) {
       const mx = (x - ox) / k - te, my = -(y - oy) / k - tf;
       const i = Math.floor((td * mx - tc * my) / det), j = Math.floor((-tb * mx + ta * my) / det);
-      return i < 0 || j < 0 || i >= w || j >= h ? null : GROUND[cells[j * w + i]];
+      return i < 0 || j < 0 || i >= w || j >= h ? -1 : j * w + i;
     },
     world(i, j) {
       const mx = ta * (i + 0.5) + tc * (j + 0.5) + te, my = tb * (i + 0.5) + td * (j + 0.5) + tf;

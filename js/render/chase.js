@@ -23,10 +23,12 @@ import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfield
 import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems } from './mtsacProps.js';
 import { GROUND_COL } from './aerialWorld.js';
 import { placeBlocks, blockItems } from './aerialBuildings.js';
+import { buildFields, fieldItems } from './aerialFields.js';
 import { buildTerrain, drawTerrain, terrainZ } from './aerialTerrain.js';
 import { AERIALS } from '../data/aerials.js';
 
 // the verge in bands out from the course edge (m), each coloured as the venue's map has it
+const A_CELL = 40; // metres: the cells the map's trees are kept in
 const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [110, 160]];
 
 // ---------------------------------------------------------------- types
@@ -100,8 +102,13 @@ export class ChaseView {
   indoor = false;
   /** @type {ChaseScenery | null} */ scn = null;
   /** @type {Tree[][]} */ buckets = [];
+  /** @type {Map<number, Tree[]>} a venue with a map: its trees, in cells of A_CELL metres (aKey) */ aTrees = new Map();
   /** @type {import('./aerialBuildings.js').Block[]} */ blocks = [];
   /** @type {import('./aerialTerrain.js').Terrain | null} */ terrain = null;
+  /** @type {import('./aerialFields.js').Tile[]} */ fields = [];
+  /** @type {Float32Array | null} each map cell's lift (a raised field), by aerialFields.js */ fieldLift = null;
+  /** @type {Uint8Array | null} each map cell's field kind (0 none; 99 a raised field's dirt track) */ fieldKind = null;
+  /** @type {import('./aerialFields.js').Raised[]} a venue's raised fields, by aerialFields.js */ raised = [];
   /** @type {{ k: number, ox: number, oy: number } | undefined} */ placed;
   mk = 1;
   /** @type {Map<Feature, number>} */ millSide = new Map();
@@ -181,6 +188,15 @@ export class ChaseView {
           (p) => elevLap(p) * EX);
       const T = this.terrain;
       for (const b of this.blocks) b.z = Math.min(...b.pts.map(([x, y]) => terrainZ(T, x, y))); // on the land, its low corner
+      this.fields = buildFields(this, this.scn.aerial, T, course.id);
+      for (const b of this.blocks) for (const r of this.raised) { // a building on a raised field stands on its top
+        const [a, c] = r.local(b.pts.reduce((m, p) => m + p[0], 0) / b.pts.length, b.pts.reduce((m, p) => m + p[1], 0) / b.pts.length);
+        if (r.at(a, c)) b.z = Math.max(b.z, r.zTop);
+      }
+      for (const [key, ts] of this.aTrees) { // none growing up through a raised field
+        const keep = ts.filter((t) => !this.raised.some((r) => { const [a, b] = r.local(t.x, t.y); return r.at(a, b); }));
+        if (keep.length < ts.length) this.aTrees.set(key, keep);
+      }
     }
   }
   /**
@@ -210,8 +226,8 @@ export class ChaseView {
       if (bd > 90 && R(5) > 0.45) continue; // the far groves thinner: past 90 m they read as a mass anyway
       const kind = sc.treeKinds[Math.floor(R(2) * sc.treeKinds.length)];
       const z = this.terrain ? terrainZ(this.terrain, cx, cy) : elevLap(best) * EX; // on the land where it stands
-      this.buckets[Math.floor(best / 8)].push({ p: best, x: cx, y: cy, z, h: 7 + R(3) * 7, kind,
-        v: Math.floor(R(4) * 6) });
+      const t = { p: best, x: cx, y: cy, z, h: 7 + R(3) * 7, kind, v: Math.floor(R(4) * 6) }, key = this.aKey(cx, cy);
+      let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(t);
     }
   }
   /** [chance, distance out, spread] for each try at a tree at p @param {number} p @returns {number[][]} */
@@ -361,6 +377,7 @@ export class ChaseView {
   /** @param {number} dt */
   setCamera(dt) {
     const sc = this.sc, f = sc.follow ?? sc.race.player ?? sc.race.leader;
+    if (this.shot) { this.yaw -= this.shot.yaw; this.pitch -= this.shot.pitch; this.shot = null; } // back to the follow
     const cs = f.s - BACK, latT = this.laneOf(f), g = this.geom;
     const jump = this.lastF !== f || this.cs == null || Math.abs(cs - this.cs) > 40;
     this.lastF = f; this.cs = cs;
@@ -386,7 +403,23 @@ export class ChaseView {
         (ROLL_FOLLOW * Math.atan(EX * Math.tan((g.bank * Math.PI) / 180)) * (bankAt(cs) + bankAt(f.s))) / 2 : 0;
     if (jump || isNaN(this.roll)) this.roll = rollT; else this.roll += (rollT - this.roll) * ease(2.2);
     this.cam = { x: cx, y: cy, z: camZ };
+    this.shot = this.startShot();
+    if (this.shot) { this.yaw += this.shot.yaw; this.pitch += this.shot.pitch; this.cam.z += this.shot.z; }
     return f;
+  }
+  /**
+   * On the line, by a raised field (Mt. SAC's beside the start): the lens up over the runners and
+   * turned to take in the field with the start, until a few seconds after the gun, when it eases
+   * back down behind the runner it follows. @returns {{ yaw: number, pitch: number, z: number } | null}
+   */
+  startShot() {
+    const t = this.sc.race?.t ?? Infinity, cam = this.cam;
+    if (!(t < 6) || !this.raised?.length || this.sc.race?.done) return null;
+    const r = this.raised.reduce((p, q) => (Math.hypot(q.cx - cam.x, q.cy - cam.y) < Math.hypot(p.cx - cam.x, p.cy - cam.y) ? q : p));
+    const dx = r.cx - cam.x, dy = r.cy - cam.y;
+    if (Math.hypot(dx, dy) > r.r + 120) return null;
+    const k = t < 3.5 ? 1 : 0.5 + 0.5 * Math.cos((Math.PI * (t - 3.5)) / 2.5), l = dx * Math.sin(this.yaw) - dy * Math.cos(this.yaw);
+    return { yaw: -Math.sign(l) * 0.85 * k, pitch: 0.16 * k, z: 8 * k };
   }
 
   /** Scene.warmUp: one piece of what the first frame needs a call; true once done */
@@ -508,7 +541,31 @@ export class ChaseView {
    * the trees from just past the camera to sMax, as items @param {number} cs @param {number} sMax @param {Item[]}
    * [items]
    */
+  /** the cell of aTrees a map point is in @param {number} x @param {number} y */
+  aKey(x, y) { return Math.floor(x / A_CELL) * 65536 + Math.floor(y / A_CELL); }
+  /**
+   * Whether a map point is in front of the lens and within the sides of the view (a margin either side),
+   * and if so how far ahead: what decides whether the map's trees and buildings are drawn, not the metre
+   * of course nearest them (where the course comes back by itself, round the start, that was the other
+   * pass, so they showed only on one of them). @param {number} x @param {number} y @param {number} [m]
+   */
+  ahead(x, y, m = 15) {
+    const dx = x - this.cam.x, dy = y - this.cam.y, fwd = dx * this.cy_ + dy * this.sy_;
+    if (fwd < 2) return 0;
+    const lat = Math.abs(dx * this.sy_ - dy * this.cy_);
+    return lat > fwd * (this.sc.W / 2 / this.F) * 1.05 + m ? 0 : fwd;
+  }
   treeItems(cs, sMax, items = []) {
+    if (this.aTrees?.size) { // a venue with a map: its trees by where the camera looks
+      const R = Math.min(sMax - cs + 60, 460), S = this._S ?? [], cam = this.cam, n = Math.ceil(R / A_CELL);
+      const gx = Math.floor(cam.x / A_CELL), gy = Math.floor(cam.y / A_CELL);
+      for (let u = -n; u <= n; u++) for (let v = -n; v <= n; v++) for (const t of this.aTrees.get((gx + u) * 65536 + gy + v) ?? []) {
+        const f = this.ahead(t.x, t.y, t.h);
+        if (!f || f > R || !S.length) continue;
+        items.push({ s: this.sAtDepth(S, f), t, k: 'tree', wx: t.x, wy: t.y });
+      }
+      return items;
+    }
     const pc = this.lapPos(cs), nb = this.buckets.length;
     for (let bi = Math.floor(pc / 8), c = 0; c < Math.ceil((sMax - cs) / 8) + 2; c++, bi = (bi + 1) % nb) {
       for (const t of this.buckets[bi]) {
@@ -688,6 +745,7 @@ export class ChaseView {
     const sMax = Math.min(cs + (sc.opts.reach ?? clamp(fogD, 550, 900)), tr.D + 70);
     this.span = [cs - 25, sMax];
     const S = this.samples(cs, sMax), { clip, low, by } = this.crests(S, H);
+    this._S = S; // for sAtDepth, as things are listed
     /** @type {Frame} */
     const F = { ctx, W, H, Hv, horizon, fog, wxs, S, clip, cs, sMax, edge: (q, off, h = 0) => this.edge(q, off, h),
         dt };
@@ -929,6 +987,7 @@ export class ChaseView {
     }
     this.featureItems(items, cs, sMax);
     if (this.blocks.length) blockItems(this, this.blocks, cs, sMax, items); // the venue's buildings
+    if (this.fields?.length) fieldItems(this, this.fields, items); // its lawns, tracks and sand
   }
   /**
    * A fan by the course at metre mm, more of them near the start and finish and on hills. @param {Item[]} items @param

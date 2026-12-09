@@ -69,11 +69,16 @@ function edgeDist(pts, x, y) {
  * @param {number} cs @param {number} sMax @param {Item[]} items
  */
 export function blockItems(v, blocks, cs, sMax, items) {
-  const pc = v.lapPos(cs);
+  const S = v._S ?? [];
+  if (!S.length) return;
   for (const b of blocks) {
-    const ds = b.p - pc, s = cs + (ds < -v.lap / 2 ? ds + v.lap : ds);
-    if (s < cs - 40 || s > sMax) continue;
-    items.push({ s: Math.max(s, cs + 1), k: 'scn', wx: b.cx, wy: b.cy, draw: (ctx, fog) => drawBlock(v, ctx, b, fog) });
+    // in view by where the camera looks (any corner), not by the metre of course nearest it: round the start that
+    // was the return leg's, so the buildings by the start line were never drawn
+    let f = 0;
+    for (const [x, y] of b.pts) f = Math.max(f, v.ahead(x, y, 10));
+    if (!f || Math.hypot(b.cx - v.cam.x, b.cy - v.cam.y) > 650) continue;
+    const fc = v.ahead(b.cx, b.cy, 1e4) || f, s = v.sAtDepth(S, Math.max(4, fc));
+    items.push({ s, k: 'scn', wx: b.cx, wy: b.cy, draw: (ctx, fog) => drawBlock(v, ctx, b, fog) });
   }
 }
 

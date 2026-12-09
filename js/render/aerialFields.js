@@ -1,0 +1,315 @@
+// The fields round a venue that has a map of its ground (js/data/aerials.js): its lawns, tracks and
+// sand as surfaces of their own, drawn over the land and the course's verge, in tiles sorted in with
+// the trees and runners (a lawn behind a crest stays hidden behind it). Under the land's blended
+// colour and the verge's dry grass a playing field never showed. A field the venue raises on a bank
+// (Mt. SAC's field by the start, with its dirt track round it) stands on its bank.
+
+import { shade, mix } from '../util.js';
+import { GROUND_COL } from './aerialWorld.js';
+import { terrainZ } from './aerialTerrain.js';
+
+/** @typedef {import('./chase.js').ChaseView} View */
+/** @typedef {import('./chase.js').Item} Item */
+/** @typedef {import('./chase.js').Fog} Fog */
+/** @typedef {[number, number, number][]} Quad */
+/**
+ * @typedef {{ cx: number, cy: number, rects: { q: Quad, col: string, stripe: number }[], walls: { a: [number, number],
+ *   b: [number, number], z0: number, z1: number, nx: number, ny: number }[], zMax: number, r: number }} Tile
+ */
+
+const FIELD = { lawn: 1, track: 7, sand: 8 }, TILE = 20; // cells a tile across (about 54 m)
+/** fields raised on a bank: [venue, map cell inside it, lift over the land's mean (m), cells added round the lawn] */
+const RAISED = /** @type {Record<string, [number, number, number, number][]>} */ ({
+  mtsac: [[120.5, 170.5, 0.8, 4]], // the field beside the start line, its dirt track round the edge
+});
+const DIRT = '#c4a274';
+
+/**
+ * The fields of a venue, cut into tiles. @param {View} v @param {import('./aerialWorld.js').AerialWorld} aw
+ * @param {import('./aerialTerrain.js').Terrain} T @param {string} venue
+ * @returns {Tile[]}
+ */
+export function buildFields(v, aw, T, venue) {
+  const { w, h, cells } = aw, N = w * h, kind = new Uint8Array(N), lift = new Float32Array(N);
+  for (let k = 0; k < N; k++) if (cells[k] === FIELD.lawn || cells[k] === FIELD.track || cells[k] === FIELD.sand) kind[k] = cells[k];
+  // a raised field: the lawn round the point, squared off into a flat bank with a small track on it
+  /** @type {Raised[]} */ const raised = [];
+  for (const [ci, cj, up, ring] of RAISED[venue] ?? []) {
+    const f = raisedField(v, aw, T, kind, ci, cj, up, ring);
+    if (!f) continue;
+    raised.push(f);
+    for (let k = 0; k < N; k++) {
+      const i = k % w, j = (k - i) / w, [x, y] = aw.world(i, j), [a, b] = f.local(x, y), g = f.at(a, b);
+      if (g) { lift[k] = up; kind[k] = g; }
+    }
+  }
+  v.raised = raised;
+  v.fieldLift = lift.slice(); v.fieldKind = kind.slice(); // for the side view (sideAerial.js)
+  for (let k = 0; k < N; k++) if (lift[k]) { kind[k] = 0; lift[k] = 0; } // drawn whole, below (drawRaised)
+  // not on the course or just beside it: the field stops at its verge
+  const { X, Y, hwL, lap } = v, B = 12, grid = new Map();
+  for (let p = 0; p < lap; p += 2) {
+    const key = Math.floor(X[p] / B) * 65536 + Math.floor(Y[p] / B);
+    let c = grid.get(key); if (!c) grid.set(key, (c = [])); c.push(p);
+  }
+  for (let k = 0; k < N; k++) if (kind[k]) {
+    const i = k % w, j = (k - i) / w, [x, y] = aw.world(i, j), gx = Math.floor(x / B), gy = Math.floor(y / B);
+    for (let u = -2; u <= 2 && kind[k]; u++) for (let t = -2; t <= 2 && kind[k]; t++) for (const p of grid.get((gx + u) * 65536 + gy + t) ?? []) {
+      if (Math.hypot(X[p] - x, Y[p] - y) < hwL[p] + 2.5) { kind[k] = 0; break; }
+    }
+  }
+  const colOf = /** @param {number} g */ (g) => (g === 99 ? DIRT : g === FIELD.lawn ? GROUND_COL.lawn : g === FIELD.track ?
+    GROUND_COL.track : GROUND_COL.sand) ?? DIRT;
+  /** a world corner of cell (i, j)'s top left @param {number} i @param {number} j @returns {[number, number]} */
+  const corner = (i, j) => aw.world(i - 0.5, j - 0.5);
+  /** @type {Tile[]} */ const tiles = [];
+  for (let tj = 0; tj < h; tj += TILE) for (let ti = 0; ti < w; ti += TILE) {
+    /** @type {Tile} */ const tile = { cx: 0, cy: 0, rects: [], walls: [], zMax: -Infinity, r: 0 };
+    // runs along each row, merged down the rows while they match
+    /** @type {Map<string, { i0: number, i1: number, j0: number, j1: number, g: number }>} */ let open = new Map();
+    const done = [];
+    for (let j = tj; j < Math.min(h, tj + TILE); j++) {
+      /** @type {Map<string, { i0: number, i1: number, j0: number, j1: number, g: number }>} */ const now = new Map();
+      for (let i = ti; i < Math.min(w, ti + TILE);) {
+        const g = kind[j * w + i], up = lift[j * w + i];
+        if (!g) { i++; continue; }
+        let e = i;
+        while (e + 1 < Math.min(w, ti + TILE) && kind[j * w + e + 1] === g && lift[j * w + e + 1] === up) e++;
+        const key = `${i},${e},${g},${up}`, r = open.get(key);
+        if (r) { r.j1 = j; now.set(key, r); open.delete(key); } else now.set(key, { i0: i, i1: e, j0: j, j1: j, g });
+        i = e + 1;
+      }
+      done.push(...open.values()); open = now;
+    }
+    done.push(...open.values());
+    if (!done.length) continue;
+    let sx = 0, sy = 0;
+    for (const r of done) {
+      const up = lift[r.j0 * w + r.i0];
+      /** @type {Quad} */ const q = [corner(r.i0, r.j0), corner(r.i1 + 1, r.j0), corner(r.i1 + 1, r.j1 + 1), corner(r.i0, r.j1 + 1)]
+        .map(([x, y]) => [x, y, terrainZ(T, x, y) + up + 0.04]);
+      tile.rects.push({ q, col: colOf(r.g), stripe: r.g === FIELD.lawn ? (r.j0 >> 2) & 1 : -1 });
+      for (const p of q) { sx += p[0]; sy += p[1]; tile.zMax = Math.max(tile.zMax, p[2]); }
+    }
+    tile.cx = sx / (done.length * 4); tile.cy = sy / (done.length * 4);
+    for (const r of tile.rects) for (const p of r.q) tile.r = Math.max(tile.r, Math.hypot(p[0] - tile.cx, p[1] - tile.cy));
+    // a raised field's bank: each edge of a lifted cell onto one that isn't, merged along the row or column
+    for (let j = tj; j < Math.min(h, tj + TILE); j++) for (let i = ti; i < Math.min(w, ti + TILE); i++) {
+      const up = lift[j * w + i];
+      if (!up) continue;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const a = i + di, b = j + dj;
+        if (a >= 0 && b >= 0 && a < w && b < h && lift[b * w + a]) continue;
+        // the edge between the cells, its outward normal in the world
+        const pA = di === 1 ? corner(i + 1, j) : di === -1 ? corner(i, j + 1) : dj === 1 ? corner(i + 1, j + 1) : corner(i, j);
+        const pB = di === 1 ? corner(i + 1, j + 1) : di === -1 ? corner(i, j) : dj === 1 ? corner(i, j + 1) : corner(i + 1, j);
+        const [ox, oy] = aw.world(a, b), [mx, my] = aw.world(i, j), L = Math.hypot(ox - mx, oy - my) || 1;
+        // the bank slopes out a little: its foot a metre and a half out from the top edge
+        const fx = ((ox - mx) / L) * 1.6, fy = ((oy - my) / L) * 1.6;
+        tile.walls.push({ a: pA, b: pB, z0: terrainZ(T, (pA[0] + pB[0]) / 2 + fx, (pA[1] + pB[1]) / 2 + fy), z1:
+          terrainZ(T, (pA[0] + pB[0]) / 2, (pA[1] + pB[1]) / 2) + up, nx: fx, ny: fy });
+      }
+    }
+    tiles.push(tile);
+  }
+  return tiles;
+}
+
+/**
+ * The tiles in view, as items. @param {View} v @param {Tile[]} tiles @param {Item[]} items
+ */
+export function fieldItems(v, tiles, items) {
+  const S = v._S ?? [];
+  if (!S.length) return;
+  const cam = v.cam;
+  for (const t of tiles) {
+    const dist = Math.hypot(t.cx - cam.x, t.cy - cam.y);
+    if (dist - t.r > 520) continue;
+    const f = v.ahead(t.cx, t.cy, t.r + 5);
+    if (!f && dist > t.r + 5) continue;
+    // sorted by its far edge: the things standing on it come after
+    const s = v.sAtDepth(S, Math.max(4, f + t.r * 0.7));
+    items.push({ s, d: Math.max(4, f + t.r * 0.7), k: 'scn', draw: (ctx, fog) => drawTile(v, ctx, t, fog) });
+  }
+  for (const r of v.raised ?? []) {
+    const dist = Math.hypot(r.cx - cam.x, r.cy - cam.y);
+    if (dist - r.r > 520) continue;
+    const f = v.ahead(r.cx, r.cy, r.r + 5);
+    if (!f && dist > r.r + 5) continue;
+    // sorted by its middle: the runners on the course beside it, nearer than that, stand in front
+    const d = Math.max(4, f);
+    items.push({ s: v.sAtDepth(S, d), d, k: 'scn', draw: (ctx, fog) => drawRaised(v, ctx, r, fog) });
+  }
+}
+
+/** @param {View} v @param {CanvasRenderingContext2D} ctx @param {Tile} t @param {Fog} fog */
+function drawTile(v, ctx, t, fog) {
+  const cam = v.cam, d = Math.hypot(t.cx - cam.x, t.cy - cam.y);
+  for (const w of t.walls) { // the banks first, those facing the lens
+    const mx = (w.a[0] + w.b[0]) / 2, my = (w.a[1] + w.b[1]) / 2;
+    if (w.nx * (cam.x - mx) + w.ny * (cam.y - my) <= 0) continue;
+    v.poly(ctx, [[w.a[0] + w.nx, w.a[1] + w.ny, w.z0], [w.b[0] + w.nx, w.b[1] + w.ny, w.z0], [w.b[0], w.b[1], w.z1],
+      [w.a[0], w.a[1], w.z1]], fog(mix(shade(GROUND_COL.lawn ?? DIRT, -0.12), DIRT, 0.55), d), true);
+  }
+  for (const r of t.rects) {
+    const col = r.stripe < 0 ? r.col : shade(r.col, r.stripe ? 0.05 : -0.03); // mown in stripes
+    v.poly(ctx, r.q, fog(col, d), true);
+  }
+}
+
+/**
+ * @typedef {{ cx: number, cy: number, r: number, zTop: number, local: (x: number, y: number) => [number, number],
+ *   at: (a: number, b: number) => number, top: Quad, outer: Quad, inner: Quad, lane: Quad, stripes: Quad[],
+ *   banks: { q: Quad, nx: number, ny: number, mx: number, my: number }[], fence: [number, number][][] }} Raised
+ */
+const TRACK = '#b9714c', LAWN_TOP = '#679a3c', MARGIN = '#7f9450', BANK = '#6d8740';
+
+/**
+ * A raised field: the lawn round a map cell, squared off along its long side, kept clear of the course,
+ * lifted flat on a bank with a small dirt track round its infield and a chain-link fence along its edge.
+ * @param {View} v @param {import('./aerialWorld.js').AerialWorld} aw @param {import('./aerialTerrain.js').Terrain} T
+ * @param {Uint8Array} kind @param {number} ci @param {number} cj @param {number} up @param {number} ring
+ * @returns {Raised | null}
+ */
+function raisedField(v, aw, T, kind, ci, cj, up, ring) {
+  const { w, h } = aw, N = w * h, seed = Math.floor(cj) * w + Math.floor(ci);
+  if (kind[seed] !== FIELD.lawn) return null;
+  const inF = new Uint8Array(N), stack = [seed], P = [];
+  inF[seed] = 1;
+  while (stack.length) {
+    const k = /** @type {number} */ (stack.pop()), i = k % w, j = (k - i) / w;
+    P.push(aw.world(i, j));
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = i + di, b = j + dj, q = b * w + a;
+      if (a >= 0 && b >= 0 && a < w && b < h && !inF[q] && kind[q] === FIELD.lawn) { inF[q] = 1; stack.push(q); }
+    }
+  }
+  if (P.length < 60) return null;
+  // its long axis
+  let ox = 0, oy = 0;
+  for (const [x, y] of P) { ox += x; oy += y; }
+  ox /= P.length; oy /= P.length;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (const [x, y] of P) { sxx += (x - ox) ** 2; syy += (y - oy) ** 2; sxy += (x - ox) * (y - oy); }
+  const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(th), uy = Math.sin(th);
+  /** @type {(x: number, y: number) => [number, number]} */
+  const local = (x, y) => [(x - ox) * ux + (y - oy) * uy, -(x - ox) * uy + (y - oy) * ux];
+  /** @type {(a: number, b: number, z: number) => [number, number, number]} */
+  const world = (a, b, z) => [ox + a * ux - b * uy, oy + a * uy + b * ux, z];
+  const L = P.map(([x, y]) => local(x, y)), q = (/** @type {number[]} */ arr, /** @type {number} */ f) =>
+    arr.sort((m, n) => m - n)[Math.floor(f * (arr.length - 1))];
+  const pad = ring * aw.size;
+  let a0 = q(L.map((p) => p[0]), 0.03) - pad, a1 = q(L.map((p) => p[0]), 0.97) + pad;
+  let b0 = q(L.map((p) => p[1]), 0.03) - pad, b1 = q(L.map((p) => p[1]), 0.97) + pad;
+  // clear of the course: each bit of course in its box pushes the nearest side back
+  const { X, Y, hwL, lap } = v;
+  // (each judged against the box as it was, or a road along one end creeps in along a side)
+  const [A0, A1, B0, B1] = [a0, a1, b0, b1];
+  for (let p = 0; p < lap; p += 2) {
+    const [pa, pb] = local(X[p], Y[p]), m = hwL[p] + 4;
+    if (pa < A0 - m || pa > A1 + m || pb < B0 - m || pb > B1 + m) continue;
+    const cut = [pa + m - A0, A1 - (pa - m), pb + m - B0, B1 - (pb - m)], k = cut.indexOf(Math.min(...cut));
+    if (k === 0) a0 = Math.max(a0, pa + m); else if (k === 1) a1 = Math.min(a1, pa - m);
+    else if (k === 2) b0 = Math.max(b0, pb + m); else b1 = Math.min(b1, pb - m);
+  }
+  if (a1 - a0 < 40 || b1 - b0 < 30) return null;
+  // flat on top, graded into the land: banked up where the land falls away below it
+  let zs = 0, n = 0;
+  for (let s = 0; s <= 6; s++) for (let t = 0; t <= 6; t++) {
+    const [x, y] = world(a0 + ((a1 - a0) * s) / 6, b0 + ((b1 - b0) * t) / 6, 0), z = terrainZ(T, x, y);
+    zs += z; n++;
+  }
+  const zTop = zs / n + up;
+  const ac = (a0 + a1) / 2, bc = (b0 + b1) / 2, A = (a1 - a0) / 2, B = (b1 - b0) / 2, TW = 6.5, E = 2;
+  /** a stadium shape: half lengths along a and b, inside the top by e @param {number} e @returns {[number, number][]} */
+  const stad = (e) => {
+    const hA = A - e, hB = B - e, R = Math.min(hA, hB), La = hA - R, Lb = hB - R, out = [];
+    for (let k = 0; k <= 48; k++) {
+      const an = (k / 48) * Math.PI * 2, ca = Math.cos(an), sa = Math.sin(an);
+      out.push([ac + (ca >= 0 ? La : -La) + R * ca, bc + (sa >= 0 ? Lb : -Lb) + R * sa]);
+    }
+    return out;
+  };
+  /** inside the stadium inset e @param {number} a @param {number} b @param {number} e */
+  const inStad = (a, b, e) => {
+    const hA = A - e, hB = B - e, R = Math.min(hA, hB), da = Math.max(0, Math.abs(a - ac) - (hA - R)),
+      db = Math.max(0, Math.abs(b - bc) - (hB - R));
+    return Math.hypot(da, db) <= R;
+  };
+  const zt = zTop + 0.05, flat = (/** @type {[number, number][]} */ pts, /** @type {number} */ dz) =>
+    /** @type {Quad} */ (pts.map(([a, b]) => world(a, b, zt + dz)));
+  const corners = /** @type {[number, number][]} */ ([[a0, b0], [a1, b0], [a1, b1], [a0, b1]]);
+  // the infield mown in stripes across its length, cut to the inside of the track
+  const stripes = [], sw = 7;
+  const hb = (/** @type {number} */ a) => { // the inner stadium's half width at a
+    const hA = A - E - TW, hB = B - E - TW, R = Math.min(hA, hB), x = Math.abs(a - ac) - (hA - R);
+    return x <= 0 ? hB : x >= R ? 0 : Math.sqrt(R * R - x * x) + (hB - R);
+  };
+  for (let a = a0 + E + TW + sw; a < a1 - E - TW - sw; a += sw * 2) {
+    const h0 = hb(a), h1 = hb(a + sw);
+    stripes.push(flat([[a, bc - h0], [a + sw, bc - h1], [a + sw, bc + h1], [a, bc + h0]], 0.03));
+  }
+  // the bank: each side cut in lengths of 8 m, its foot out on the land
+  const banks = [];
+  for (let s = 0; s < 4; s++) {
+    const [pa, pb] = corners[s], [qa, qb] = corners[(s + 1) % 4], len = Math.hypot(qa - pa, qb - pb), m = Math.ceil(len / 8);
+    const na = (qb - pb) / len, nb = -(qa - pa) / len; // outward, for corners in this order
+    for (let k = 0; k < m; k++) {
+      const ta = pa + ((qa - pa) * k) / m, tb = pb + ((qb - pb) * k) / m, sa = pa + ((qa - pa) * (k + 1)) / m,
+        sb = pb + ((qb - pb) * (k + 1)) / m;
+      const foot = (/** @type {number} */ a, /** @type {number} */ b) => {
+        const [x, y] = world(a, b, 0), dz = zTop - terrainZ(T, x, y), out = Math.max(1.5, dz * 1.6);
+        const [fx, fy] = world(a + na * out, b + nb * out, 0);
+        return /** @type {[number, number, number]} */ ([fx, fy, terrainZ(T, fx, fy) - 0.1]);
+      };
+      const [mx, my] = world((ta + sa) / 2, (tb + sb) / 2, 0), [nx, ny] = world(na, nb, 0);
+      const fa = foot(ta, tb), fb = foot(sa, sb);
+      if (fa[2] > zTop - 0.3 && fb[2] > zTop - 0.3) continue; // the land as high as the top here: no bank
+      banks.push({ q: /** @type {Quad} */ ([fa, fb, world(sa, sb, zTop), world(ta, tb, zTop)]),
+        nx: nx - ox, ny: ny - oy, mx, my });
+    }
+  }
+  const fence = corners.map(([a, b], s) => {
+    const [c, d] = corners[(s + 1) % 4];
+    return [world(a, b, 0), world(c, d, 0)].map(([x, y]) => /** @type {[number, number]} */ ([x, y]));
+  });
+  const [cx, cy] = world(ac, bc, 0);
+  return {
+    cx, cy, r: Math.hypot(A, B) + 6, zTop, local: (x, y) => { const [a, b] = local(x, y); return [a, b]; },
+    at: (a, b) => (a < a0 || a > a1 || b < b0 || b > b1 ? 0 : inStad(a, b, E) && !inStad(a, b, E + TW) ? 99 : FIELD.lawn),
+    top: flat(corners, 0), outer: flat(stad(E), 0.01), inner: flat(stad(E + TW), 0.02), lane: flat(stad(E + TW / 2), 0.025),
+    stripes, banks, fence,
+  };
+}
+
+/** a raised field, drawn whole: its bank, top, track, infield and fence @param {View} v
+ * @param {CanvasRenderingContext2D} ctx @param {Raised} f @param {Fog} fog */
+function drawRaised(v, ctx, f, fog) {
+  const cam = v.cam, d = Math.hypot(f.cx - cam.x, f.cy - cam.y);
+  const banks = f.banks.filter((b) => b.nx * (cam.x - b.mx) + b.ny * (cam.y - b.my) > 0)
+    .sort((p, q) => Math.hypot(q.mx - cam.x, q.my - cam.y) - Math.hypot(p.mx - cam.x, p.my - cam.y));
+  for (const b of banks) v.poly(ctx, b.q, fog(BANK, d), true);
+  v.poly(ctx, f.top, fog(MARGIN, d), true);
+  v.poly(ctx, f.outer, fog(TRACK, d), true);
+  v.poly(ctx, f.inner, fog(LAWN_TOP, d), true);
+  for (const s of f.stripes) v.poly(ctx, s, fog(shade(LAWN_TOP, 0.07), d));
+  ctx.beginPath();
+  if (v.path(ctx, f.lane)) { // a lane line round the middle of the track
+    ctx.strokeStyle = fog('#efe6d6', d); ctx.lineWidth = Math.max(1, (0.12 * v.F) / Math.max(4, d)); ctx.stroke();
+  }
+  // the fence round the top: posts every 3 m, a mesh you see through, a top rail; the far sides first
+  const sides = f.fence.map((s) => ({ s, dd: Math.hypot((s[0][0] + s[1][0]) / 2 - cam.x, (s[0][1] + s[1][1]) / 2 - cam.y) }))
+    .sort((p, q) => q.dd - p.dd);
+  const z0 = f.zTop, z1 = f.zTop + 1.8, metal = fog('#9ea3a6', d);
+  for (const { s: [[ax, ay], [bx, by]] } of sides) {
+    ctx.globalAlpha = 0.22;
+    v.poly(ctx, [[ax, ay, z0], [bx, by, z0], [bx, by, z1], [ax, ay, z1]], metal);
+    ctx.globalAlpha = 1; ctx.strokeStyle = metal;
+    const len = Math.hypot(bx - ax, by - ay), m = Math.ceil(len / 3);
+    for (let k = 0; k <= m; k++) {
+      const x = ax + ((bx - ax) * k) / m, y = ay + ((by - ay) * k) / m;
+      v.line(ctx, v.proj(x, y, z0), v.proj(x, y, z1), 0.06);
+    }
+    v.line(ctx, v.proj(ax, ay, z1), v.proj(bx, by, z1), 0.05);
+  }
+}
