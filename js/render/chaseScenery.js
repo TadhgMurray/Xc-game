@@ -172,9 +172,12 @@ export class ChaseScenery {
    */
   basis(s, off, near = NEAR_BASIS) {
     const cv = this.cv, A = cv.at(s), B = cv.at(s + 1), z0 = cv.z(s), z1 = cv.z(s + 1);
-    const [x0, y0] = cv.side(A, off), [x1, y1] = cv.side(A, off + 1), [x2, y2] = cv.side(B, off);
-    const p = cv.proj(x0, y0, z0); if (!p || p.d < near) return null;
-    const pu = cv.proj(x1, y1, z0), pv = cv.proj(x2, y2, z1); if (!pu || !pv) return null;
+    const [x0, y0] = cv.side(A, off), [x1, y1] = cv.side(A, off + 1), [x2, y2] = cv.side(B, off), land = !!cv.terrain, hA = land ? cv.hw(s) : 0;
+    // on the field as the verge is drawn: bent onto the land far out
+    const p = cv.proj(x0, y0, land ? cv.vz(x0, y0, z0, off, hA) : z0); if (!p || p.d < near) return null;
+    const pu = cv.proj(x1, y1, land ? cv.vz(x1, y1, z0, off + 1, hA) : z0),
+      pv = cv.proj(x2, y2, land ? cv.vz(x2, y2, z1, off, cv.hw(s + 1)) : z1);
+    if (!pu || !pv) return null;
     return { x: p.x, y: p.y, ux: pu.x - p.x, uy: pu.y - p.y, vx: pv.x - p.x, vy: pv.y - p.y, d: p.d, k: p.k, s, off };
   }
   /**
@@ -612,7 +615,9 @@ export class ChaseScenery {
     if ((this.wxs?.fog ?? 0) > 0.5) return;
     for (const { t, z, d, cy } of list) {
       if (d > 300) continue;
-      const fade = 1 - clamp(d / 900, 0, 1) * 0.6;
+      // close by, one crown's shade is half the screen, a dark blob with no tree to throw it in view
+      const fade = (1 - clamp(d / 900, 0, 1) * 0.6) * clamp((d - 10) / 30, 0, 1);
+      if (fade <= 0) continue;
       if (cy < this.sc.H) { ctx.save(); ctx.beginPath(); ctx.rect(-this.sc.W, -this.sc.H, 3 * this.sc.W, cy + this.sc.H); ctx.clip(); }
       this.treeShadow(ctx, t, z, fade);
       if (cy < this.sc.H) ctx.restore();
@@ -659,7 +664,7 @@ export class ChaseScenery {
     this.crowds(list, cs, sMax);
     const tr = sc.track;
     for (let mm = Math.ceil(Math.max(cs + 2, D - 150) / 2.5) * 2.5; mm < Math.min(sMax, D + 25); mm += 2.5) {
-      if (tr.terr[tr.idx(clamp(mm, 0, D))] === 'track') continue;
+      if (tr.terr[tr.idx(clamp(mm, 0, D - 1))] === 'track') continue;
       for (const side of [-1, 1]) list.push({ s: mm, k: 'scn', draw: (ctx, fog) => barrier(cv, ctx, mm, side, fog) });
     }
     if (cs < 0 && sMax > 0) list.push(
@@ -672,7 +677,7 @@ export class ChaseScenery {
   crowds(list, cs, sMax) {
     const tr = this.sc.track, D = tr.D;
     for (let mm = Math.ceil(cs + 4); mm < Math.min(sMax, D + 30); mm++) {
-      const i = tr.idx(clamp(mm, 0, D)), fin = D - mm < 320, hot = mm < 140 || fin || tr.grade[i] > 0.04;
+      const i = tr.idx(clamp(mm, 0, D - 1)), fin = D - mm < 320, hot = mm < 140 || fin || tr.grade[i] > 0.04;
       if (!hot || tr.terr[i] === 'woods' || tr.terr[i] === 'track') continue;
       const rows = fin ? 3 + Number(D - mm < 150) : 2;
       for (let r = 1; r < rows; r++) {
@@ -700,7 +705,7 @@ export class ChaseScenery {
     const P = { d: new Path2D(), m: new Path2D(), l: new Path2D(), y: new Path2D(), c: new Path2D(), cl: new Path2D() };
     let lw = 1;
     for (let m = Math.ceil(cs + 1.5); m < cs + 80; m++) {
-      const hw = cv.hw(m), i = tr.idx(clamp(m, 0, D)), onT = m > D ? 'grass' : tr.terr[i], cy = clipY(m);
+      const hw = cv.hw(m), i = tr.idx(clamp(m, 0, D - 1)), onT = m > D - 1 && tr.terr[i] !== 'track' ? 'grass' : tr.terr[i], cy = clipY(m);
       const bases = [-1, 0, 1].map((k) => this.basis(m, k * (hw + 3))), mid = bases[1];
       if (!mid || mid.k < 1.2) continue;
       lw = Math.max(1, 0.013 * mid.k);

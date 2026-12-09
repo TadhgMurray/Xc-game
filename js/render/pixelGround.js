@@ -358,7 +358,9 @@ function zoneMarks(S, m, zone, off, half) {
   // close to the camera one straight-line map can't reach across the whole zone: each metre
   // across gets its own
   /** @type {Map<number, import('./chaseScenery.js').Basis | null> | null} */
-  const cells = Bs.d < Math.min(half * 4, 30) ? new Map() : null;
+  // nor across a wide band of field: bending onto the land and round the bends, its far marks came off
+  // the ground into the sky
+  const cells = Bs.d < Math.min(half * 4, 30) || (zone && half > 4) ? new Map() : null;
   if (!cells && Math.min(Bs.y - Math.abs(Bs.uy) * half, Bs.y - Math.abs(Bs.uy) * half + Bs.vy) * q > S.Hl) return;
   if (zone) { // a band of field wholly off to one side of the view
     const L = scn.basis(m, off - half), R = scn.basis(m, off + half);

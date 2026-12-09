@@ -45,15 +45,21 @@ export function buildTerrain(v, aw, zLap, rough) {
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
     const x = x0 + i * C, y = y0 + j * C, gx = Math.floor(x / B), gy = Math.floor(y / B);
     // the heights of the course round it, the nearest counting most; far from any of it, the venue's mean
-    let w = 1 / 250 ** 2, s = zMean * w;
+    let w = 1 / 250 ** 2, s = zMean * w, dn = Infinity, w2 = 1e-30, s2 = 0;
     for (let u = -5; u <= 5; u++) for (let t = -5; t <= 5; t++) for (const p of grid.get(`${gx + u},${gy + t}`) ?? []) {
-      const d2 = (X[p] - x) ** 2 + (Y[p] - y) ** 2, k = 1 / (d2 + 36) ** 1.5;
+      const d2 = (X[p] - x) ** 2 + (Y[p] - y) ** 2, k = 1 / (d2 + 144) ** 1.3; // soft: nearest-only made cliffs between stretches
       w += k; s += zLap(p) * k;
+      const k2 = 1 / (d2 + 36) ** 2.5; w2 += k2; s2 += zLap(p) * k2; // sharp: the nearest stretch, eased between two
+      dn = Math.min(dn, d2);
     }
-    Z[j * (nx + 1) + i] = s / w;
+    // by the course, its own height: smoothed, the land stood metres above the stadium's track (the camera under it,
+    // the sky a wall of grass) and below a switchback's upper leg (a trail in the sky)
+    const zs = w2 > 1e-29 ? s2 / w2 : s / w;
+    Z[j * (nx + 1) + i] = zs + (s / w - zs) * Math.max(0, Math.min(1, (Math.sqrt(dn) - 10) / 150));
   }
   // a cell's colour: what most of the map under it is, a shade either way so the land isn't one flat sheet
   /** @type {string[]} */ const own = new Array(nx * ny);
+  const made = new Uint8Array(nx * ny);
   const land = new Float32Array(nx * ny * 3);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     /** @type {Record<string, number>} */ const n = {};
@@ -66,10 +72,19 @@ export function buildTerrain(v, aw, zLap, rough) {
     let c = GROUND_COL[best] ?? rough;
     if (best === 'tree') c = mix(rough, '#4d5a2e', 0.45); // a grove from afar: its canopy darkens the land
     else if (best === 'roof') c = GROUND_COL.concrete ?? rough;
-    const k = j * nx + i, jit = (H1(i * 131 + j, 917) - 0.5) * 0.07;
-    own[k] = shade(c, jit);
+    const k = j * nx + i, jit = (H1(i * 131 + j, 917) - 0.5) * 0.04;
+    own[k] = shade(c, jit); made[k] = MADE.has(best) ? 1 : 0;
     land.set(hexToRgb(MADE.has(best) ? mix(rough, '#7d7a4a', (n.tree ?? 0) / 9) : c), k * 3);
   }
+  // each cell lit by its slope against the sun: one flat colour, a hillside read as a wall
+  const az = (v.sc.theme.sun?.[0] ?? 0.3) * Math.PI * 2, el = 0.55, N1 = nx + 1;
+  const Lx = Math.cos(az) * Math.cos(el), Ly = Math.sin(az) * Math.cos(el), Lz = Math.sin(el);
+  /** @param {number} i @param {number} j */
+  const light = (i, j) => {
+    const a = Z[j * N1 + i], b = Z[j * N1 + i + 1], c = Z[(j + 1) * N1 + i], d = Z[(j + 1) * N1 + i + 1];
+    const gx = (b - a + d - c) / (2 * C), gy = (c - a + d - b) / (2 * C), L = Math.hypot(gx, gy, 1);
+    return Math.max(-0.32, Math.min(0.22, ((-gx * Lx - gy * Ly + Lz) / L - Lz) * 0.9));
+  };
   // far off, the land's colour spread over 5 by 5 cells: cell by cell it was stripes of gold and
   // olive across each far hillside
   /** @type {string[][]} */ const col = new Array(nx * ny);
@@ -81,10 +96,36 @@ export function buildTerrain(v, aw, zLap, rough) {
       const q = (c * nx + a) * 3, kw = 3 - Math.max(Math.abs(u), Math.abs(t));
       r += land[q] * kw; g += land[q + 1] * kw; b += land[q + 2] * kw; w += kw;
     }
-    const k = j * nx + i, far = rgbToHex(r / w, g / w, b / w);
-    col[k] = Array.from({ length: FAR }, (_, s) => mix(own[k], far, s / (FAR - 1)));
+    const k = j * nx + i, far = rgbToHex(r / w, g / w, b / w), lit = light(i, j);
+    // a field or a grove is half the land round it even close by: its own colour alone, square by square, was a
+    // hillside of hard-edged blocks; a car park or the track keeps more of its own
+    const k0 = made[k] ? 0.3 : 0.55;
+    col[k] = Array.from({ length: FAR }, (_, s) => shade(mix(own[k], far, k0 + (1 - k0) * s / (FAR - 1)), lit));
   }
   return { x0, y0, C, nx, ny, Z, col };
+}
+
+const MARK_D = 220, MARKS = 26;
+/**
+ * Scrub, dry grass and stones dotted over a near cell, fixed to the ground (seeded by the cell), so
+ * a hillside isn't one flat sheet of colour: more of them show as the cell comes nearer.
+ * @param {View} v @param {CanvasRenderingContext2D} ctx @param {Terrain} T @param {number} i @param {number} j
+ * @param {number} d @param {(col: string, d: number) => string} fog
+ */
+function marks(v, ctx, T, i, j, d, fog) {
+  const base = T.col[j * T.nx + i][0], n = Math.round(MARKS * Math.min(1, (MARK_D - d) / 60));
+  const pal = [fog(shade(base, -0.38), d), fog(mix(base, '#5d6a34', 0.55), d), fog(shade(base, 0.22), d), fog(mix(base, '#3f4a26', 0.7), d)];
+  const id = j * 7919 + i * 104729, ap = 1 / (v.sc.dpr || 1); // one art pixel, in the ctx's units
+  for (let t = 0; t < n; t++) {
+    const u = H1(id + t, 401), w = H1(id + t, 402), x = T.x0 + (i + u) * T.C, y = T.y0 + (j + w) * T.C;
+    const p = v.proj(x, y, terrainZ(T, x, y) + 0.05);
+    if (!p || p.x < -8 || p.x > v.sc.W + 8) continue;
+    const kind = Math.floor(H1(id + t, 403) * 4), r = (kind === 2 ? 0.25 : 0.55 + H1(id + t, 404) * 0.6) * p.k;
+    if (r * 2 < ap * 0.8) continue; // under an art pixel it would only shimmer
+    const w2 = Math.max(ap, r * 2), h2 = Math.max(ap, r * (kind === 2 ? 0.6 : 1.1));
+    ctx.fillStyle = pal[kind];
+    ctx.fillRect(p.x - w2 / 2, p.y - h2, w2, h2);
+  }
 }
 
 /** the land's height at a world point (the venue's mean off the mesh) @param {Terrain} T @param {number} x @param {number} y */
@@ -118,5 +159,6 @@ export function drawTerrain(v, ctx, T, fog) {
     const xa = x0 + i * C, ya = y0 + j * C;
     v.poly(ctx, [[xa, ya, Z[j * N + i]], [xa + C, ya, Z[j * N + i + 1]], [xa + C, ya + C, Z[(j + 1) * N + i + 1]],
       [xa, ya + C, Z[(j + 1) * N + i]]], fog(col[j * nx + i][Math.round(Math.max(0, Math.min(1, (d - NEAR_D) / (FAR_D - NEAR_D))) * (FAR - 1))], d), true);
+    if (d < MARK_D) marks(v, ctx, T, i, j, d, fog);
   }
 }

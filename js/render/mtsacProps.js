@@ -122,7 +122,7 @@ export function mtsacItems(v, items, cs, sMax) {
     }
     if (inSpans(mid, GAUNTLET_WALL)) add(s0 + 0.01, (ctx, fog) => gauntletWall(v, ctx, s0, s1, fog));
     if (mid >= 3431 && mid <= 3504) add(s0 + 0.01, (ctx, fog) => garage(v, ctx, s0, s1, fog));
-    if (mid >= 4463 && mid <= D) add(s0 + 0.01, (ctx, fog) => stands(v, ctx, s0, s1, fog));
+    if (mid >= 4463 && mid <= D + 160) add(s0 + 0.01, (ctx, fog) => stands(v, ctx, s0, s1, fog));
   }
   // chaparral: coyote brush, sage and buckwheat dotted over the dry hillsides off the trail
   const s1 = Math.min(sMax, cs + 160, 4463);

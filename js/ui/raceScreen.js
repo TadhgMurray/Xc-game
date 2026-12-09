@@ -442,6 +442,7 @@ class RaceView {
   countdown() {
     const { state, root } = this;
     clearInterval(this._cdTimer);
+    if (FILM) { this.closeOverlay(); state.countdown = 0; state.paused = false; return; } // a film runs on its own clock: no 3, 2, 1 over it
     state.countdown = 3;
     const ov = this.overlay(`<div class="countdown">3</div>`); ov.style.background = 'transparent';
     const t = window.setInterval(() => {

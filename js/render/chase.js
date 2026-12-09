@@ -90,6 +90,8 @@ export class ChaseView {
   /** @type {ArrayLike<string>} */ terrL = [];
   /** the camera's own yaw and pitch while a frame is drawn from art-grid copies of them */
   yawS = 0; pitchS = 0; snapped = false;
+  /** @type {boolean | null} openEnd's answer */ open = null;
+  /** @type {[number, number] | null} the stretch of course in view this frame, from behind the camera to sMax */ span = null;
   lap = 1; yaw = 0; pitch = 0; roll = 0; lat = 0; F = 1; cx = 0; cyS = 0; cy_ = 1; sy_ = 0; cp_ = 1; sp_ = 0;
   /** @type {number | null} */ cs = null;
   /** @type {Runner | null} */ lastF = null;
@@ -237,10 +239,28 @@ export class ChaseView {
    */
   at(s) {
     if (s < 0) return this.behind(s);
+    const D = this.sc.track.D;
+    if (s > D - 1 && this.openEnd()) { // past the line of a course that doesn't come back to its start: straight on
+      // (from a metre before it: the line itself is lap metre 0 again, the start)
+      const a = this.at(D - 1), d = s - (D - 1);
+      return { x: a.x + a.tx * d, y: a.y + a.ty * d, tx: a.tx, ty: a.ty, k: 0 };
+    }
     const p = this.lapPos(s), i = Math.floor(p), j = (i + 1) % this.lap, f = p - i, { X, Y, TX, TY } = this;
     const tx = TX[i] + (TX[j] - TX[i]) * f, ty = TY[i] + (TY[j] - TY[i]) * f, L = Math.hypot(tx, ty) || 1;
     return { x: X[i] + (X[j] - X[i]) * f, y: Y[i] + (Y[j] - Y[i]) * f, tx: tx / L, ty: ty / L, k: this.K[i] +
         (this.K[j] - this.K[i]) * f };
+  }
+  /**
+   * Whether the course ends somewhere other than where it starts (Mt. SAC: off the airstrip, home in the
+   * stadium). Past the line its lap ran on round to the start, so after the finish the view was
+   * suddenly back on the airstrip.
+   */
+  openEnd() {
+    if (this.open == null) {
+      const tr = this.sc.track, p = this.lapPos(tr.D - 1), q = this.lapPos(0), i = Math.floor(p), j = Math.floor(q);
+      this.open = !this.geom && Math.hypot(this.X[i] - this.X[j], this.Y[i] - this.Y[j]) > 25;
+    }
+    return this.open;
   }
   /**
    * Behind the start line the bend the course starts on eases out over BEHIND_EASE metres, then
@@ -412,7 +432,21 @@ export class ChaseView {
     this.lens(this.sc.W, this.sc.H - this.sc.insetBottom);
   }
   /** @param {number} s @returns {Spot} */
-  spot(s) { return { a: this.at(s), z: this.z(s) }; }
+  spot(s) { return { a: this.at(s), z: this.zOn(s) }; }
+  /**
+   * The drawn height of the course at s: off the stretch in view (span), on the land, eased over 80 m
+   * from where it leaves that stretch. The land is the course's heights smoothed, so on Reservoir
+   * Hill's switchbacks a far stretch at its own height lay metres above it, a trail in the sky.
+   * @param {number} s
+   */
+  zOn(s) {
+    const z = this.z(s), T = this.terrain, r = this.span;
+    if (!T || !r) return z;
+    const gap = s < r[0] ? r[0] - s : s - r[1];
+    if (gap <= 0) return z;
+    const a = this.at(s);
+    return z + (terrainZ(T, a.x, a.y) - z) * clamp(gap / 80, 0, 1);
+  }
   /**
    * Samples along the course from the camera (cs) to sMax: closer together near the camera. @param {number} cs @param
    * {number} sMax
@@ -420,9 +454,9 @@ export class ChaseView {
   samples(cs, sMax) {
     const tr = this.sc.track, D = tr.D, g = this.geom, S = [];
     for (let s = cs + 0.6; s <= sMax;) {
-      const a = this.at(s), z = this.z(s), i = tr.idx(clamp(s, 0, D));
+      const a = this.at(s), z = this.z(s), i = tr.idx(clamp(s, 0, D - 1));
       const go = tr.goingAt(i), mud = go ? go.firm : tr.mudAt(i); // mud lines: firmer beside the churned line
-      S.push({ s, a, z, hw: this.hw(s), terr: s > D ? 'grass' : tr.terr[i], mud, rut: go ? go.rut : mud, lo: go?.o ??
+      S.push({ s, a, z, hw: this.hw(s), terr: s > D - 1 ? (tr.terr[tr.idx(D - 1)] === 'track' ? 'track' : 'grass') : tr.terr[i], mud, rut: go ? go.rut : mud, lo: go?.o ??
           null,
         ck: go?.k ?? 0, g: tr.grade[i], c: this.proj(a.x, a.y, z) });
       const ds = s - cs, k = g?.bank && ds < 110 ? bankAmount(g, this.lapPos(s)) : 0;
@@ -562,6 +596,22 @@ export class ChaseView {
    * {number} [h] @returns {Vec3}
    */
   edge(q, off, h = 0) { return [...this.side(q.a, off), q.z + h + this.bank(q.s ?? 0, off)]; }
+  /**
+   * The field's height at (x, y), `off` from the centre of a course at height z, hw wide: the course's own height
+   * near it, then from 20 m out bending down (or up) to the land over 50 m. Flat at the course's height all
+   * the way out, the field across a hillside stood off it, its far edge a strip in the sky.
+   * @param {number} x @param {number} y @param {number} z @param {number} off @param {number} hw
+   */
+  vz(x, y, z, off, hw) {
+    const T = this.terrain, k = T ? clamp((Math.abs(off) - hw - 20) / 50, 0, 1) : 0;
+    return k > 0 && T ? z + (terrainZ(T, x, y) - z) * k : z;
+  }
+  /** edge(), on the field as vz() lays it @param {Spot} q @param {number} off @param {number} [h] @returns {Vec3} */
+  vedge(q, off, h = 0) {
+    const e = this.edge(q, off, h);
+    e[2] = this.vz(e[0], e[1], e[2], off, /** @type {{ hw?: number }} */ (q).hw ?? this.hw(q.s ?? 0));
+    return e;
+  }
   /** the screen point of edge(q, off, h) @param {Spot} q @param {number} off @param {number} [h] */
   pt(q, off, h = 0) { const [x, y, z] = this.edge(q, off, h); return this.proj(x, y, z); }
   /**
@@ -636,6 +686,7 @@ export class ChaseView {
     // the ground goes on until the haze has it all, so it never ends in plain view (a small view of
     // a split screen: less far)
     const sMax = Math.min(cs + (sc.opts.reach ?? clamp(fogD, 550, 900)), tr.D + 70);
+    this.span = [cs - 25, sMax];
     const S = this.samples(cs, sMax), { clip, low, by } = this.crests(S, H);
     /** @type {Frame} */
     const F = { ctx, W, H, Hv, horizon, fog, wxs, S, clip, cs, sMax, edge: (q, off, h = 0) => this.edge(q, off, h),
@@ -749,9 +800,12 @@ export class ChaseView {
     if (dA || dB) col = near(a.s) && near(b.s) ? '#5a5e60' : shade(mix(th.rough, '#3c4a2c', 0.3), -0.1);
     if (roof) col = mix(th.rough, '#7a9a52', 0.25); // the museum roof is turf, mown short
     col = shade(col, this.gradeShade(a.g));
-    const pts = [this.edge(a, -(a.hw + vw), -dA), this.edge(b, -(b.hw + vw), -dB), this.edge(b, b.hw + vw, -dB),
-        this.edge(a, a.hw + vw, -dA)];
-    this.poly(F.ctx, pts, F.fog(col, d), true);
+    // flat out to 20 m, then a band each side bent onto the land (vz)
+    const m = Math.min(20, vw), fc = F.fog(col, d);
+    this.poly(F.ctx, [this.edge(a, -(a.hw + m), -dA), this.edge(b, -(b.hw + m), -dB), this.edge(b, b.hw + m, -dB),
+        this.edge(a, a.hw + m, -dA)], fc, true);
+    if (vw > m) for (const sd of [-1, 1]) this.poly(F.ctx, [this.vedge(a, sd * (a.hw + m), -dA), this.vedge(b, sd * (b.hw + m), -dB),
+        this.vedge(b, sd * (b.hw + vw), -dB), this.vedge(a, sd * (a.hw + vw), -dA)], fc, true);
     if (!dA && !dB && !roof) this.groundBands(F, a, b, { d, col, vw });
     this.scn?.verge(F.ctx, a, b, { d, col, fog: F.fog, woods, vw, dA, dB, special: !!(dA || dB) || roof,
       cy: F.clip[F.S.indexOf(a)] ?? F.H });
@@ -776,8 +830,8 @@ export class ChaseView {
       const gc = g ? GROUND_COL[g] : null;
       if (!gc || g === 'tree') continue; // under trees the ground is the verge's own; the trees stand on it (plantAerial)
       const c = gc;
-      this.poly(F.ctx, [this.edge(a, sd * (a.hw + o0), 0), this.edge(b, sd * (b.hw + o0), 0), this.edge(b, sd * (b.hw + u1), 0),
-          this.edge(a, sd * (a.hw + u1), 0)], F.fog(shade(c, this.gradeShade(a.g)), d), true);
+      this.poly(F.ctx, [this.vedge(a, sd * (a.hw + o0), 0), this.vedge(b, sd * (b.hw + o0), 0), this.vedge(b, sd * (b.hw + u1), 0),
+          this.vedge(a, sd * (a.hw + u1), 0)], F.fog(shade(c, this.gradeShade(a.g)), d), true);
     }
   }
   /** One strip of a track. @param {Frame} F @param {Sample} a @param {Sample} b */
@@ -867,7 +921,7 @@ export class ChaseView {
     const mtsac = this.sc.course.id === 'mtsac';
     for (let mm = Math.ceil(cs + 2); mm < sMax && mm <= D + 40; mm++) {
       this.fanAt(items, mm, bridges);
-      const fenced = tr.terr[tr.idx(clamp(mm, 0, D))] === 'track' || (mtsac && mtsacFenced(mm));
+      const fenced = tr.terr[tr.idx(clamp(mm, 0, D - 1))] === 'track' || (mtsac && mtsacFenced(mm));
       // the rope in 2 m lengths, sorted with the runners so it passes behind and in front of them properly
       const rope = !fenced && mm % 2 === 0 && mm < Math.min(D, ropeTo) - 2 && mm < cs + ROPE_NEAR && !inF(bridges, mm, 1) &&
           !inF(bridges, mm + 2, 1);
@@ -881,7 +935,7 @@ export class ChaseView {
    * {number} mm @param {Feature[]} bridges
    */
   fanAt(items, mm, bridges) {
-    const sc = this.sc, tr = sc.track, D = tr.D, i = tr.idx(clamp(mm, 0, D));
+    const sc = this.sc, tr = sc.track, D = tr.D, i = tr.idx(clamp(mm, 0, D - 1));
     if (tr.terr[i] === 'track') return;
     const dens = sc.theme.crowd * 0.24 * (mm < 150 || D - mm < 350 ? 3 : 1) * (tr.grade[i] > 0.04 ? 2.2 : 1) *
         (tr.terr[i] === 'woods' ? 0.35 : 1);
@@ -988,7 +1042,7 @@ export class ChaseView {
       const a = this.at(s), dx = a.x - cam.x, dy = a.y - cam.y, dist = Math.hypot(dx, dy);
       if (dist > R || dx * this.cy_ + dy * this.sy_ < 4) { flush(); continue; }
       const i = tr.idx(s), mud = tr.mudAt(i);
-      run.push({ s, a, z: this.z(s), hw: this.hw(s), d: dist, terr: tr.terr[i], mud, rut: tr.goingAt(i)?.rut ?? mud, cy: H, by: H });
+      run.push({ s, a, z: this.zOn(s), hw: this.hw(s), d: dist, terr: tr.terr[i], mud, rut: tr.goingAt(i)?.rut ?? mud, cy: H, by: H });
     }
     flush();
     this.scn?.flushFar(F.ctx, 'course');

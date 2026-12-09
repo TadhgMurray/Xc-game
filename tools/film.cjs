@@ -56,6 +56,17 @@ const srv = http.createServer((q, s) => {
     return c ? { yaw: +c.yaw.toFixed(5), pitch: +c.pitch.toFixed(5), roll: +c.roll.toFixed(5), cs: +(c.cs ?? 0).toFixed(2), lat: +c.lat.toFixed(3), fs: +(f?.s ?? 0).toFixed(2), fl: +(f?.vl ?? 0).toFixed(3) } : { camS: S.camS }; });
   const shot = async (i) => pg.screenshot({ path: path.join(out, `f-${String(i).padStart(3, '0')}.png`) });
   const meta = [];
+  // --probe FILE: a function body run in the page once the race is under way (S: the race screen); what it
+  // returns is written to probe.json
+  if (opt('probe', '')) {
+    const body = fs.readFileSync(opt('probe', ''), 'utf8');
+    if (at) { await seek(at); await settle(); }
+    const r = await pg.evaluate((b) => new Function('S', b)(globalThis.__film.screen), body);
+    fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, 'probe.json'), JSON.stringify(r));
+    console.log(`probe -> ${out}/probe.json`);
+    // --shoot: then film as usual from here (the probe can switch parts of the view off, to see what draws what)
+    if (!opt('shoot', '')) { await b.close(); srv.close(); return; }
+  }
   if (every > 0) {
     for (let t = every, i = 0; ; t += every, i++) {
       const rt = await seek(t);
@@ -65,8 +76,8 @@ const srv = http.createServer((q, s) => {
       if (i > 200) break;
     }
   } else {
-    const rt = await seek(at);
-    await settle();
+    const rt = opt('probe', '') ? at : await seek(at);
+    if (!opt('probe', '')) await settle();
     for (let i = 0; i < frames; i++) {
       await pg.evaluate((dt) => globalThis.__film.screen.filmStep(dt), 1 / fps);
       await shot(i); meta.push({ i, t: rt + (i + 1) / fps, cam: await camOf() });
