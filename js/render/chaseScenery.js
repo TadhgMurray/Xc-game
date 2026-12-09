@@ -710,6 +710,10 @@ export class ChaseScenery {
       if (!mid || mid.k < 1.2) continue;
       lw = Math.max(1, 0.013 * mid.k);
       for (let j = 0; j < per; j++) this.tuft(P, m * per + j, { hw, onT, cy, bases, mid });
+      // a dry country's trail runs between banks of straw-coloured grass, thick right to its edge
+      if (th.dry && onT !== 'track' && onT !== 'paved') {
+        for (let j = 0; j < 16; j++) this.tuft(P, 90000 + m * 16 + j, { hw, onT, cy, bases, mid, edge: j % 2 ? 1 : -1 });
+      }
     }
     const g = th.rough;
     ctx.lineCap = 'round'; ctx.lineWidth = lw * (real ? 1 : 1.5);
@@ -723,10 +727,11 @@ export class ChaseScenery {
   /**
    * One tuft of blades, or a clod or stone, into the batched paths.
    * @param {Tufts} P @param {number} salt
-   * @param {{ hw: number, onT: string, cy: number, bases: (Basis | null)[], mid: Basis }} o
+   * @param {{ hw: number, onT: string, cy: number, bases: (Basis | null)[], mid: Basis, edge?: number }} o
    */
-  tuft(P, salt, { hw, onT, cy, bases, mid }) {
-    const off = (H1(salt, 801) * 2 - 1) * (hw + 6), on = Math.abs(off) < hw, t = on ? onT : 'grass';
+  tuft(P, salt, { hw, onT, cy, bases, mid, edge = 0 }) {
+    const off = edge ? edge * (hw + 0.15 + H1(salt, 801) ** 1.5 * 5.5) : (H1(salt, 801) * 2 - 1) * (hw + 6);
+    const on = Math.abs(off) < hw, t = on ? onT : 'grass';
     if (on && t === 'grass' && H1(salt, 806) < 0.6) return; // trampled flat on the line
     const i = Number(off >= -hw * 0.5) + Number(off > hw * 0.5), B = bases[i] ?? mid;
     const du = off - (i - 1) * (hw + 3), dv = H1(salt, 802);
@@ -734,7 +739,7 @@ export class ChaseScenery {
     if (y > cy || x < -20 || x > this.sc.W + 20) return;
     const k = B.k, h2 = H1(salt, 803);
     // a dry country's verges stand knee-high (foxtail and wild oats gone to straw)
-    const tall = this.th.dry && !on && onT !== 'track' ? 2.6 + 2 * H1(salt, 808) : 1; // a stadium infield is mown
+    const tall = this.th.dry && !on && onT !== 'track' ? (edge ? 3.5 + 3 * H1(salt, 808) : 2.6 + 2 * H1(salt, 808)) : 1; // a stadium infield is mown
     if (t === 'grass' || t === 'woods' || (t === 'dirt' && !on)) blades(
         [P.d, P.m, P.l, P.y][rank(h2, [0.4, 0.8, 0.93])], [x, y, k * tall], salt, h2);
     else if (t !== 'paved' && H1(salt, 809) < 0.25) { // now and then a clod or a stone, its shadow side

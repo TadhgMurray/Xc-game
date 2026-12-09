@@ -238,7 +238,7 @@ export function drawTerrain(v, ctx, T, fog) {
 function cell(v, ctx, T, i, j, d, fog) {
   const { x0, y0, nx, ny, Z, col } = T, N = nx + 1, xa = x0 + i * C, ya = y0 + j * C;
   const k = d > LOD_D && i + 2 <= nx && j + 2 <= ny ? 2 : 1, kC = k * C;
-  const n = d < 50 ? 4 : d < LOD_D ? 2 : 1;
+  const n = d < 40 ? 4 : d < NEAR_D ? 2 : 1;
   if (n > 1) { // in n by n pieces, each its corners' colours and heights eased between
     const { CR } = T, q = (/** @type {number} */ a, /** @type {number} */ b) => (b * N + a) * 3;
     const c00 = q(i, j), c10 = q(i + 1, j), c01 = q(i, j + 1), c11 = q(i + 1, j + 1);

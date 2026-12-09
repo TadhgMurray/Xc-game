@@ -224,9 +224,12 @@ export class ChaseView {
       }
       if (best < 0 || bd < hwL[best] + 2 || !clear(cx, cy, 1.5)) continue;
       if (bd > 90 && R(5) > 0.45) continue; // the far groves thinner: past 90 m they read as a mass anyway
+      // dry hills (Mt. SAC): what the map shows dark is mostly chaparral, a few oaks standing in it; a tree on
+      // every dark patch was a forest where the real hillsides are open grass and scrub
+      if (sc.theme.oaks && bd > 12 && R(6) > 0.5) continue;
       const kind = sc.treeKinds[Math.floor(R(2) * sc.treeKinds.length)];
       const z = this.terrain ? terrainZ(this.terrain, cx, cy) : elevLap(best) * EX; // on the land where it stands
-      const t = { p: best, x: cx, y: cy, z, h: 7 + R(3) * 7, kind, v: Math.floor(R(4) * 6) }, key = this.aKey(cx, cy);
+      const t = { p: best, x: cx, y: cy, z, h: sc.theme.oaks ? 5 + R(3) * 6 : 7 + R(3) * 7, kind, v: Math.floor(R(4) * 6) }, key = this.aKey(cx, cy);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(t);
     }
   }
