@@ -390,6 +390,6 @@ export function terrainItems(v, T, items) {
     for (const [u, w] of [[0, 0], [k, 0], [0, k], [k, k]]) {
       far = Math.max(far, (x0 + (i + u) * C - cam.x) * fx + (y0 + (j + w) * C - cam.y) * fy);
     }
-    items.push({ s: v.sAtDepth(S, far + 0.5), d: far + 0.5, k: 'scn', draw: (ctx, fog) => cell(v, ctx, T, i, j, d, fog, k) });
+    items.push({ s: v.sAtDepth(S, far + 0.5), d: far + 0.5, k: 'scn', land: true, draw: (ctx, fog) => cell(v, ctx, T, i, j, d, fog, k) });
   }
 }

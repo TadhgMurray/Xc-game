@@ -352,7 +352,9 @@ export function treeLines(scn, ctx, W, Hv, horizon) {
   const cv = scn.cv, fogK = fogOf(scn);
   lines(scn, Hv).forEach((c, i) => {
     const r = c.q, tw = c.width / r, th = c.height / r;
-    let x0 = -((cv.yaw * cv.F * (i ? 0.97 : 0.9)) % tw);
+    // as the land turns: whatever is at the horizon moves F a radian of turn, the way the hills drawn in the
+    // world do (turning has no parallax; this went the other way, so the far land spun against the hills)
+    let x0 = (cv.yaw * cv.F + i * 0.37 * tw) % tw;
     if (x0 > 0) x0 -= tw;
     ctx.globalAlpha = 1 - fogK * (i ? 0.6 : 0.85);
     const y = Math.round((horizon + 2 + i - th) * r) / r; // whole device pixels: a plain copy, no filtering
@@ -643,10 +645,11 @@ export function backdrop(v, F, fogD) {
  * @param {View} v @param {Frame} F @param {HTMLCanvasElement | null | undefined} img
  * @param {[number, number, number?]} at parallax, bottom, drift
  */
-function strip(v, F, img, [par, bottom, drift = 0]) {
+function strip(v, F, img, [, bottom, drift = 0]) {
   if (!img) return;
   const tw = img.width / v.sc.dpr, th = img.height / v.sc.dpr;
-  let x0 = -((v.yaw * v.F * par + drift) % tw);
+  // as the land turns (see treeLines): turning moves everything at the horizon alike, whatever its parallax
+  let x0 = (v.yaw * v.F - drift) % tw;
   if (x0 > 0) x0 -= tw;
   for (let x = x0; x < F.W; x += tw) F.ctx.drawImage(img, x, bottom - th, tw, th);
 }

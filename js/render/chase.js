@@ -55,7 +55,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
 /** @typedef {ReturnType<import('../sim/weather.js').LiveWeather['state']>} Weather the live weather */
 /** @typedef {{ p: number, x: number, y: number, z: number, h: number, kind: string, v: number }} Tree */
 /**
- * @typedef {{ s: number, at?: number, clipS?: number, noClip?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
+ * @typedef {{ s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
  */
 /**
  * Something drawn among the runners, far to near.
@@ -69,7 +69,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
  * One frame's drawing state.
  * @typedef {{ ctx: CanvasRenderingContext2D, W: number, H: number, Hv: number, horizon: number, fog: Fog,
  *   wxs: Weather | undefined, S: Sample[], clip: Float32Array, cs: number, sMax: number, edge: Edge,
- *   dt: number }} Frame
+ *   dt: number, landClips?: Map<number, Path2D | null>, landEdges?: (Proj | null)[][] }} Frame
  */
 
 export { EX }; // vertical exaggeration
@@ -764,7 +764,10 @@ export class ChaseView {
       }
       this.scn.shadows(ctx, sh);
     }
-    for (const it of items) this.clipped(F, it, this.cutY(G, it.clipS ?? it.s, it.d));
+    for (const it of items) {
+      if (it.land && it.d != null) this.landClipped(F, it, it.d);
+      else this.clipped(F, it, this.cutY(G, it.clipS ?? it.s, it.d));
+    }
     ctx.globalAlpha = 1;
     if (rolled) this.unroll(ctx);
     this.s0 = cs; this.s1 = sMax;
@@ -797,6 +800,60 @@ export class ChaseView {
     if (!free) { ctx.save(); ctx.beginPath(); ctx.rect(-W, -H, 3 * W, cy + H); ctx.clip(); }
     this.item(it, F);
     if (!free) ctx.restore();
+  }
+  /**
+   * A piece of the land, d from the lens, hidden only where the course's own ground nearer than it lies on the picture:
+   * cut at one level across the whole view (the course's crest), a hillside off to the side of the course lost its
+   * foot, or the whole of it, and came and went as the course rose and fell ahead. @param {Frame} F @param {Item} it
+   * @param {number} d
+   */
+  landClipped(F, it, d) {
+    const { ctx } = F, path = this.landClip(F, d);
+    if (path) { ctx.save(); ctx.clip(path); }
+    this.item(it, F);
+    if (path) ctx.restore();
+  }
+  /**
+   * The picture above the course's ground nearer than d (its verges too), column by column, kept for the frame in
+   * bands of depth. @param {Frame} F @param {number} d @returns {Path2D | null}
+   */
+  landClip(F, d) {
+    const { W, H, S } = F, band = Math.floor(Math.log(Math.max(1, d)) * 14);
+    const cache = /** @type {Map<number, Path2D | null>} */ (F.landClips ??= new Map());
+    if (cache.has(band)) return cache.get(band) ?? null;
+    const dB = Math.exp(band / 14), STEP = 4, n = Math.ceil(W / STEP) + 1, top = new Float32Array(n).fill(Infinity);
+    /** @type {(Proj | null)[][]} */ const E = F.landEdges ??= S.map((q) => {
+      const w = q.hw + this.vergeW(q);
+      return [-w, w].map((off) => { const [x, y, z] = this.edge(q, off); return this.proj(x, y, z); });
+    });
+    let any = false;
+    for (let k = 0; k + 1 < S.length; k++) {
+      const a = S[k].c, b = S[k + 1].c;
+      if (!a || !b) continue;
+      if (Math.max(a.d, b.d) >= dB) break; // (the course goes on further: past here it is no nearer than the land)
+      const [l0, r0] = E[k], [l1, r1] = E[k + 1];
+      if (!l0 || !r0 || !l1 || !r1) continue;
+      const quad = [l0, r0, r1, l1];
+      for (let e = 0; e < 4; e++) { // the quad's top at each column: the highest of its edges there
+        const p = quad[e], q = quad[(e + 1) & 3], x0 = Math.min(p.x, q.x), x1 = Math.max(p.x, q.x);
+        const c0 = Math.max(0, Math.ceil(x0 / STEP)), c1 = Math.min(n - 1, Math.floor(x1 / STEP));
+        for (let c = c0; c <= c1; c++) {
+          const t = x1 > x0 ? (c * STEP - p.x) / (q.x - p.x) : 0, y = p.y + (q.y - p.y) * t;
+          if (y < top[c]) { top[c] = y; any = true; }
+        }
+      }
+    }
+    let path = null;
+    if (any) {
+      path = new Path2D();
+      path.moveTo(-W, -H); path.lineTo(2 * W, -H);
+      const at = (/** @type {number} */ c) => Math.min(top[c], 2 * H);
+      path.lineTo(2 * W, at(n - 1));
+      for (let c = n - 1; c >= 0; c--) path.lineTo(c * STEP, at(c));
+      path.lineTo(-W, at(0)); path.closePath();
+    }
+    cache.set(band, path);
+    return path;
   }
   /** the name labels are drawn upright, over the rolled picture @param {CanvasRenderingContext2D} ctx */
   unroll(ctx) {
