@@ -42,8 +42,9 @@ test('a one-person race runs exactly as it did before multiplayer', () => {
   // (muddy courses: as raced once the ground churned across its width as well as along it)
   assert.deepEqual(scripted('vcp', 'hsB', 11), { sum: 61076.499, pt: 925.183, pp: 62 });
   assert.deepEqual(scripted('lavern', 'colW', 12), { sum: 90762.34, pt: 1319.713, pp: 51 });
-  // dry courses (Mt. SAC and Balboa as re-laid with their starts and finishes apart, Mt. SAC's stadium a true oval)
-  assert.deepEqual(scripted('mtsac', 'hsG', 13), { sum: 85009.661, pt: 1213.43, pp: 36 });
+  // dry courses (Mt. SAC and Balboa as re-laid with their starts and finishes apart, Mt. SAC's stadium a true oval,
+  // its Valley Loop and Saddle trails as narrow as they are)
+  assert.deepEqual(scripted('mtsac', 'hsG', 13), { sum: 85164.835, pt: 1211.965, pp: 32 });
   assert.deepEqual(scripted('balboa', 'colM', 14), { sum: 107634.911, pt: 1544.06, pp: 39 });
 });
 

@@ -76,18 +76,24 @@ export function buildTerrain(v, aw, zLap, rough) {
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
     const x = x0 + i * C, y = y0 + j * C, gx = Math.floor(x / B), gy = Math.floor(y / B);
     // the heights of the course round it, the nearest counting most; far from any of it, the venue's mean
-    let w = 1 / 250 ** 2, s = zMean * w, dn = Infinity, w2 = 1e-30, s2 = 0;
+    let w = 1 / 250 ** 2, s = zMean * w, dn = Infinity, w2 = 1e-30, s2 = 0, pn = -1;
     for (let u = -5; u <= 5; u++) for (let t = -5; t <= 5; t++) for (const p of grid.get(`${gx + u},${gy + t}`) ?? []) {
       const d2 = (X[p] - x) ** 2 + (Y[p] - y) ** 2, k = 1 / (d2 + 144) ** 1.3; // soft: nearest-only made cliffs between stretches
       w += k; s += zOf(p) * k;
       const k2 = 1 / (d2 + 36) ** 2.5; w2 += k2; s2 += zOf(p) * k2; // sharp: the nearest stretch, eased between two
-      dn = Math.min(dn, d2);
+      if (d2 < dn) { dn = d2; pn = p; }
     }
     // by the course, its own height: smoothed, the land stood metres above the stadium's track (the camera under it,
     // the sky a wall of grass) and below a switchback's upper leg (a trail in the sky)
     const zs = w2 > 1e-29 ? s2 / w2 : s / w;
     DN[j * (nx + 1) + i] = Math.sqrt(dn);
-    Z[j * (nx + 1) + i] = ground(x, y) + zs + (s / w - zs) * Math.max(0, Math.min(1, (Math.sqrt(dn) - 10) / 150));
+    const zRaw = ground(x, y) + zs + (s / w - zs) * Math.max(0, Math.min(1, (Math.sqrt(dn) - 10) / 150));
+    // beside the trail the land rises no steeper than a bank (1 in 4) above the course nearest it: the real sidehill
+    // cuts, seen through this lens, stood up as walls filling the sky over the trail
+    // (level with the trail to 2 m past its edge: higher, the land beside it stood over the lens)
+    const lim = pn >= 0 ? 0.25 * Math.max(0, Math.sqrt(dn) - (v.hwL?.[pn] ?? 3) - 2) : Infinity, zc = pn >= 0 ? zLap(pn) : 0;
+    // (what stands above that is pressed down, not cut off: cut off, the bank was one flat wedge)
+    Z[j * (nx + 1) + i] = zRaw <= zc + lim ? zRaw : zc + lim + (zRaw - zc - lim) * 0.3;
   }
   // a cell's colour: what most of the map under it is, a shade either way so the land isn't one flat sheet
   /** @type {string[]} */ const own = new Array(nx * ny);
@@ -177,7 +183,17 @@ const MARK_D = 220, MARKS = 12, LOD_D = 260, SHRUB_D = 620; // past LOD_D the la
  * @param {number} d @param {(col: string, d: number) => string} fog
  */
 function marks(v, ctx, T, i, j, d, fog) {
-  const base = T.col[j * T.nx + i][0], n = Math.round(MARKS * Math.min(1, (MARK_D - d) / 60) * (d < 40 ? 6 : d < 90 ? 3 : 1));
+  const base = T.col[j * T.nx + i][0];
+  let n = Math.round(MARKS * Math.min(1, (MARK_D - d) / 60));
+  if (d < 120) { // near, as many as the cell covers art pixels (one to 60 of them): a bank beside the trail is big in view
+    const q = v.scn?.lq ?? 1 / 3, xa = T.x0 + i * T.C, ya = T.y0 + j * T.C;
+    const cs = [[xa, ya], [xa + T.C, ya], [xa + T.C, ya + T.C], [xa, ya + T.C]].map(([x, y]) => v.proj(x, y, terrainZ(T, x, y)));
+    if (cs.every(Boolean)) {
+      let A = 0;
+      for (let k = 0; k < 4; k++) { const a = /** @type {any} */ (cs[k]), b = /** @type {any} */ (cs[(k + 1) % 4]); A += a.x * b.y - b.x * a.y; }
+      n = Math.max(n, Math.min(360, Math.round((Math.abs(A) / 2) * q * q / 60)));
+    } else n = Math.max(n, 200);
+  }
   const pal = [fog(shade(base, -0.38), d), fog(mix(base, '#5d6a34', 0.55), d), fog(shade(base, 0.22), d), fog(mix(base, '#3f4a26', 0.7), d)];
   const id = j * 7919 + i * 104729, ap = 1 / (v.sc.dpr || 1); // one art pixel, in the ctx's units
   for (let t = 0; t < n; t++) {
@@ -188,13 +204,15 @@ function marks(v, ctx, T, i, j, d, fog) {
     const kind = Math.floor(H1(id + t, 403) * 4), r = (kind === 2 ? 0.25 : 0.55 + H1(id + t, 404) * 0.6) * p.k;
     if (t % 2 && d < 90) { // a tuft of dry grass: a few blades standing up from the slope
       const bh = (0.35 + H1(id + t, 405) * 0.4) * p.k;
-      if (bh < ap * 1.5 || bh > ap * 10) continue;
+      if (bh < ap * 1.5) continue;
       ctx.fillStyle = t % 4 === 1 ? pal[0] : pal[2];
-      for (let q = -1; q <= 1; q++) ctx.fillRect(p.x + q * Math.max(ap, 0.12 * p.k), p.y - bh * (1 - Math.abs(q) * 0.35), ap, bh * (1 - Math.abs(q) * 0.35));
+      const hh = Math.min(bh, ap * 9), sp = Math.min(Math.max(ap, 0.12 * p.k), ap * 2);
+      for (let q = -1; q <= 1; q++) ctx.fillRect(p.x + q * sp, p.y - hh * (1 - Math.abs(q) * 0.35), ap, hh * (1 - Math.abs(q) * 0.35));
       continue;
     }
-    if (r * 2 < ap * 0.8 || r > ap * 4) continue; // under an art pixel it would only shimmer; close by, a slab
-    const w2 = Math.max(ap, r * 2), h2 = Math.max(ap, r * (kind === 2 ? 0.6 : 1.1));
+    if (r * 2 < ap * 0.8) continue; // under an art pixel it would only shimmer
+    // close by no bigger than a few art pixels: life size under the lens, a mark was a slab across the view
+    const w2 = Math.min(ap * 6, Math.max(ap, r * 2)), h2 = Math.min(ap * 4, Math.max(ap, r * (kind === 2 ? 0.6 : 1.1)));
     ctx.fillStyle = pal[kind];
     ctx.fillRect(p.x - w2 / 2, p.y - h2, w2, h2);
   }
@@ -248,6 +266,8 @@ function cell(v, ctx, T, i, j, d, fog) {
       const pts = [[a, b], [a + 1, b], [a + 1, b + 1], [a, b + 1]].map(([s, t]) => {
         const x = xa + (s / n) * C, y = ya + (t / n) * C; return [x, y, terrainZ(T, x, y)];
       });
+      // a piece the lens stands in: clipped at the lens it filled the view (the course is drawn over there)
+      if (pts.some(([x, y, z]) => v.cs3(x, y, z)[2] < 1.5)) continue;
       v.poly(ctx, pts, fog(rgbToHex(m[0], m[1], m[2]), d), true);
     }
   } else {

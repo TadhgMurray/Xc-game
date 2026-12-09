@@ -521,7 +521,8 @@ export class ChaseView {
     return y;
   }
   /** how far the field beside the course reaches either side of it, as drawn (metres) @param {{ terr: string }} q */
-  vergeW(q) { if (q.terr === 'woods') return 34; return this.indoor ? 8 : 70; }
+  // (on a venue with its land drawn, past 30 m the land itself is the field: the verge lay flat over its slopes)
+  vergeW(q) { if (q.terr === 'woods') return this.terrain ? 26 : 34; return this.indoor ? 8 : this.terrain ? 30 : 70; }
   /**
    * the trees from just past the camera to sMax, as items @param {number} cs @param {number} sMax @param {Item[]}
    * [items]

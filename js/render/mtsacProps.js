@@ -122,7 +122,9 @@ export function mtsacItems(v, items, cs, sMax) {
     }
     if (inSpans(mid, GAUNTLET_WALL)) add(s0 + 0.01, (ctx, fog) => gauntletWall(v, ctx, s0, s1, fog));
     if (mid >= 3431 && mid <= 3504) add(s0 + 0.01, (ctx, fog) => garage(v, ctx, s0, s1, fog));
-    if (mid >= 4463 && mid <= D + 160) add(s0 + 0.01, (ctx, fog) => stands(v, ctx, s0, s1, fog));
+    // Hilmer Lodge: the grandstand along the home straight only; round the rest of the oval a low grass berm
+    if (mid >= D - 95 && mid <= D + 20) add(s0 + 0.01, (ctx, fog) => stands(v, ctx, s0, s1, fog));
+    else if (mid >= 4470 && mid <= D + 160) add(s0 + 0.01, (ctx, fog) => berm(v, ctx, s0, s1, fog));
   }
   // chaparral: coyote brush, sage and buckwheat dotted over the dry hillsides off the trail
   const s1 = Math.min(sMax, cs + 160, 4463);
@@ -244,6 +246,15 @@ function garage(v, ctx, s0, s1, fog) {
   for (const h of [0, 3.2, 6.4, 9.6, 12.8]) v.poly(ctx, along(v, s0, s1, o(s0), o(s1), h, h + (h ? 0.9 : 1.1)), deck);
   v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 12.8, 13.8), deck);
   for (let p = Math.ceil(s0 / 8) * 8; p < s1; p += 8) post(v, ctx, p, o(p) + 0.3, 0.6, 13.8, deck);
+}
+
+/** The grass berm round the rest of Hilmer Lodge: a kerb wall, then a low bank of dry lawn sloping up away.
+ * @param {View} v @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {Fog} fog */
+function berm(v, ctx, s0, s1, fog) {
+  const o = (/** @type {number} */ s) => v.hw(s) + 3.5, d = far(v, s0, o(s0));
+  v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 0, 0.9), fog('#c8c6be', d));
+  v.poly(ctx, [W3(v, s0, o(s0), 0.9), W3(v, s1, o(s1), 0.9), W3(v, s1, o(s1) + 10, 3.4), W3(v, s0, o(s0) + 10, 3.4)],
+      fog('#8f9a55', d));
 }
 
 /** Hilmer Lodge Stadium's stands outside the home straight: a concrete wall, the blue seats raked back with red

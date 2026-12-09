@@ -242,14 +242,14 @@ function ground(sc, ctx, s0, s1) {
   if (sc.side && sc.pixel) pxFieldSide(sc, ctx, s0, s1); // tufts, clover, bare spots (pixelGround.js)
   if (isXc(sc)) xcTrackGround(sc, ctx, s0, s1);
   // distance haze that follows the land
-  const hz = top * sc.dpm * 0.35;
-  for (const [a, k] of [[0.32, 1], [0.22, 0.45]]) {
-    ctx.fillStyle = rgba(theme.sky[1], a);
-    ctx.beginPath();
-    for (let s = s0; s <= s1 + step; s += step) ctx.lineTo(sc.sx(s), topY(s));
-    for (let s = s1 + step; s >= s0; s -= step) ctx.lineTo(sc.sx(s), topY(s) + hz * k);
-    ctx.fill();
-  }
+  // (one smooth fade: in two flat layers it was two hard-edged bands across the far field)
+  const hz = top * sc.dpm * 0.35, hg = ctx.createLinearGradient(0, base - 2, 0, base + hz);
+  hg.addColorStop(0, rgba(theme.sky[1], 0.5)); hg.addColorStop(0.45, rgba(theme.sky[1], 0.24)); hg.addColorStop(1, rgba(theme.sky[1], 0));
+  ctx.fillStyle = hg;
+  ctx.beginPath();
+  for (let s = s0; s <= s1 + step; s += step) ctx.lineTo(sc.sx(s), topY(s));
+  for (let s = s1 + step; s >= s0; s -= step) ctx.lineTo(sc.sx(s), topY(s) + hz);
+  ctx.fill();
   if (!sc.pixel) grass(sc, ctx, s0, s1); // (the pixel style has its own tufts)
 }
 

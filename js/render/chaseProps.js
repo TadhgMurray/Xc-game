@@ -49,6 +49,9 @@ export const dropAt = (bridges, s) => {
 /** Landmarks: far silhouettes that stay where they are on the map as you turn. @param {View} v @param {Frame} F */
 export function landmarks(v, F) {
   const { ctx, W, wxs } = F, sc = v.sc, lmFog = wxs ? wxs.fog > 0.4 : sc.course.weather === 'fog';
+  // a venue drawn from its map has its real buildings standing on its land: a flat silhouette as well, at one
+  // height, stood over the hills as a ghost sign in the sky
+  if (v.terrain) return;
   const lmp = [];
   for (const lm of v.lms ?? []) {
     const p = v.proj(lm.x, lm.y, (lm.base ?? sc.track.minE) * EX), z = lm.zoom ?? 1;

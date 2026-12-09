@@ -56,6 +56,26 @@ const srv = http.createServer((q, s) => {
     return c ? { yaw: +c.yaw.toFixed(5), pitch: +c.pitch.toFixed(5), roll: +c.roll.toFixed(5), cs: +(c.cs ?? 0).toFixed(2), lat: +c.lat.toFixed(3), fs: +(f?.s ?? 0).toFixed(2), fl: +(f?.vl ?? 0).toFixed(3) } : { camS: S.camS }; });
   const shot = async (i) => pg.screenshot({ path: path.join(out, `f-${String(i).padStart(3, '0')}.png`) });
   const meta = [];
+  // --profile N: a CPU profile of N frames drawn from --at; prints the functions taking the most time (self and total)
+  if (opt('profile', '')) {
+    await seek(at); await settle();
+    const cdp = await pg.context().newCDPSession(pg);
+    await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start');
+    await pg.evaluate((n) => { const S = globalThis.__film.screen; for (let k = 0; k < n; k++) S.filmStep(1 / 30); }, +opt('profile', 30));
+    const { profile } = await cdp.send('Profiler.stop');
+    const byId = new Map(profile.nodes.map((n) => [n.id, n])), self = new Map(), parent = new Map();
+    for (const n of profile.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
+    const cnt = new Map(); for (const s of profile.samples) cnt.set(s, (cnt.get(s) ?? 0) + 1);
+    const name = (n) => `${n.callFrame.functionName || '(anon)'} ${n.callFrame.url.split('/').slice(-1)[0]}:${n.callFrame.lineNumber + 1}`;
+    const tot = new Map(); let all = 0;
+    for (const [id, c] of cnt) {
+      all += c; const n = byId.get(id); self.set(name(n), (self.get(name(n)) ?? 0) + c);
+      const seen = new Set(); for (let q = id; q != null; q = parent.get(q)) { const nm = name(byId.get(q)); if (!seen.has(nm)) { seen.add(nm); tot.set(nm, (tot.get(nm) ?? 0) + c); } }
+    }
+    const top = (m) => [...m].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, v]) => `${(100 * v / all).toFixed(1).padStart(5)}%  ${k}`).join('\n');
+    console.log('SELF\n' + top(self) + '\n\nTOTAL\n' + top(tot));
+    await b.close(); srv.close(); return;
+  }
   // --probe FILE: a function body run in the page once the race is under way (S: the race screen); what it
   // returns is written to probe.json
   if (opt('probe', '')) {
