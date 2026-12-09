@@ -26,7 +26,7 @@ import { placeBlocks, blockItems } from './aerialBuildings.js';
 import { AERIALS } from '../data/aerials.js';
 
 // the verge in bands out from the course edge (m), each coloured as the venue's map has it
-const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70]];
+const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [110, 160]];
 
 // ---------------------------------------------------------------- types
 /** @typedef {import('./chasePlan.js').Arr} Arr */
@@ -181,7 +181,7 @@ export class ChaseView {
    */
   plantAerial(clear, elevLap) {
     const aw = /** @type {import('./aerialWorld.js').AerialWorld} */ (this.scn?.aerial), sc = this.sc;
-    const { X, Y, hwL, lap } = this, G = 30, grid = new Map(), REACH = 90;
+    const { X, Y, hwL, lap } = this, G = 30, grid = new Map(), REACH = 130, NG = Math.ceil(REACH / G);
     for (let p = 0; p < lap; p += 3) {
       const k = `${Math.floor(X[p] / G)},${Math.floor(Y[p] / G)}`;
       let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(p);
@@ -193,11 +193,12 @@ export class ChaseView {
       const [cx, cy] = aw.world(i + (R(0) - 0.5) * step, j + (R(1) - 0.5) * step);
       const gx = Math.floor(cx / G), gy = Math.floor(cy / G);
       let best = -1, bd = REACH;
-      for (let u = -3; u <= 3; u++) for (let v = -3; v <= 3; v++) for (const p of grid.get(`${gx + u},${gy + v}`) ?? []) {
+      for (let u = -NG; u <= NG; u++) for (let v = -NG; v <= NG; v++) for (const p of grid.get(`${gx + u},${gy + v}`) ?? []) {
         const dd = Math.hypot(X[p] - cx, Y[p] - cy);
         if (dd < bd) { bd = dd; best = p; }
       }
       if (best < 0 || bd < hwL[best] + 2 || !clear(cx, cy, 1.5)) continue;
+      if (bd > 90 && R(5) > 0.45) continue; // the far groves thinner: past 90 m they read as a mass anyway
       const kind = sc.treeKinds[Math.floor(R(2) * sc.treeKinds.length)];
       this.buckets[Math.floor(best / 8)].push({ p: best, x: cx, y: cy, z: elevLap(best) * EX, h: 7 + R(3) * 7, kind,
         v: Math.floor(R(4) * 6) });
@@ -617,6 +618,14 @@ export class ChaseView {
     // where the runner we follow sits on screen: anyone between them and the lens who covers them fades out
     const fp = this.proj(...this.side(this.at(f.s), this.laneOf(f)), this.z(f.s));
     this.focusP = fp && { x: fp.x, y: fp.y, k: fp.k, d: fp.d };
+    if (this.scn) { // the trees' shadows lie on the ground, under everything that stands on it
+      const sh = [];
+      for (const it of items) if (it.k === 'tree') {
+        const z = it.z ?? it.t.z, d = Math.hypot(it.t.x - this.cam.x, it.t.y - this.cam.y);
+        if (d < 300) sh.push({ t: it.t, z, d, cy: this.cutY(G, it.s, it.d) });
+      }
+      this.scn.shadows(ctx, sh);
+    }
     for (const it of items) this.clipped(F, it, this.cutY(G, it.clipS ?? it.s, it.d));
     ctx.globalAlpha = 1;
     if (rolled) this.unroll(ctx);
@@ -724,15 +733,15 @@ export class ChaseView {
    * colour of the ground the map has there: a car park, a lawn, the shade under trees, a roof's edge.
    * @param {Frame} F @param {Sample} a @param {Sample} b @param {{ d: number, col: string, vw: number }} o
    */
-  groundBands(F, a, b, { d, col, vw }) {
+  groundBands(F, a, b, { d, vw }) {
     const aw = this.scn?.aerial;
     if (!aw) return;
     for (const sd of [-1, 1]) for (const [o0, o1] of VERGE_BANDS) {
       if (o0 >= vw) break;
       const u1 = Math.min(o1, vw), [x, y] = this.side(a.a, sd * (a.hw + (o0 + u1) / 2)), g = aw.kind(x, y);
       const gc = g ? GROUND_COL[g] : null;
-      if (!gc) continue;
-      const c = g === 'tree' ? mix(col, gc, 0.55) : gc;
+      if (!gc || g === 'tree') continue; // under trees the ground is the verge's own; the trees stand on it (plantAerial)
+      const c = gc;
       this.poly(F.ctx, [this.edge(a, sd * (a.hw + o0), 0), this.edge(b, sd * (b.hw + o0), 0), this.edge(b, sd * (b.hw + u1), 0),
           this.edge(a, sd * (a.hw + u1), 0)], F.fog(shade(c, this.gradeShade(a.g)), d), true);
     }
@@ -872,7 +881,7 @@ export class ChaseView {
   elsewhere(F, G, fogD) {
     const sc = this.sc, tr = sc.track, D = tr.D, th = sc.theme, cs = F.cs, R = Math.min(fogD, 520), cam = this.cam, H = F.H;
     /** @type {{ s: number, a: ReturnType<ChaseView['at']>, z: number, hw: number, d: number, terr: string, mud: number,
-     *   rut: number, cy: number }[]} */
+     *   rut: number, cy: number, by: number }[]} */
     let run = [];
     // each stretch of one ground is one shape, in one shade: drawn 4 m at a time, it came out as
     // slabs with seams and steps of haze between them
@@ -882,6 +891,35 @@ export class ChaseView {
       const terr = tr.terr[tr.idx(g[0].s)], dm = g.reduce((t, e) => t + e.d, 0) / g.length;
       let col = SURF[terr] ?? th.dirt;
       if (terr === 'grass') col = mix(th.grass, '#d9cf9a', 0.12);
+      // the hillside it lies on, down to the near ground's line at its depth, and its verge: without them a stretch
+      // up a hill floated in the sky on nothing
+      const hill = F.fog(th.rough, dm), ctx = F.ctx;
+      // shaded as a slope in the sun: darker where it rises to the stretch on top, paler at its foot
+      const top = Math.min(...g.map((e) => this.proj(e.a.x, e.a.y, e.z)?.y ?? F.H)), foot = Math.max(...g.map((e) => e.by));
+      if (foot > top + 2) {
+        const gr = ctx.createLinearGradient(0, top, 0, foot);
+        gr.addColorStop(0, F.fog(shade(th.rough, -0.1), dm)); gr.addColorStop(1, F.fog(shade(th.rough, 0.03), dm * 0.8));
+        ctx.fillStyle = gr;
+      } else ctx.fillStyle = hill;
+      ctx.beginPath();
+      for (let i = 0; i + 1 < g.length; i++) {
+        const e0 = /** @type {Sample} */ (/** @type {unknown} */ (g[i])), e1 = /** @type {Sample} */ (/** @type {unknown} */ (g[i + 1]));
+        for (const sd of [-1, 1]) {
+          const p0 = this.pt(e0, sd * (e0.hw + 14), 0), p1 = this.pt(e1, sd * (e1.hw + 14), 0);
+          if (!p0 || !p1) continue;
+          const y0 = Math.max(p0.y, g[i].by), y1 = Math.max(p1.y, g[i + 1].by);
+          ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p1.x, y1); ctx.lineTo(p0.x, y0); ctx.closePath();
+        }
+        const c0 = this.pt(e0, 0, 0), c1 = this.pt(e1, 0, 0);
+        if (c0 && c1) {
+          ctx.moveTo(c0.x, c0.y); ctx.lineTo(c1.x, c1.y); ctx.lineTo(c1.x, Math.max(c1.y, g[i + 1].by));
+          ctx.lineTo(c0.x, Math.max(c0.y, g[i].by)); ctx.closePath();
+        }
+      }
+      ctx.fill('nonzero');
+      const VL = g.map((e) => this.edge(/** @type {Sample} */ (/** @type {unknown} */ (e)), -(e.hw + 14), 0.01));
+      const VR = g.map((e) => this.edge(/** @type {Sample} */ (/** @type {unknown} */ (e)), e.hw + 14, 0.01)).reverse();
+      this.poly(ctx, [...VL, ...VR], hill, true);
       const L = g.map((e) => this.edge(/** @type {Sample} */ (/** @type {unknown} */ (e)), -e.hw, 0.02));
       const Rr = g.map((e) => this.edge(/** @type {Sample} */ (/** @type {unknown} */ (e)), e.hw, 0.02)).reverse();
       this.poly(F.ctx, [...L, ...Rr], F.fog(col, dm), true);
@@ -897,9 +935,11 @@ export class ChaseView {
       /** @type {typeof run} */
       let g = [];
       for (const e of run) {
-        const p = this.proj(e.a.x, e.a.y, e.z), cy = this.cutY(G, this.sAtDepth(G.S, e.d), e.d);
+        const sd = this.sAtDepth(G.S, e.d), p = this.proj(e.a.x, e.a.y, e.z), cy = this.cutY(G, sd, e.d);
         const hid = !p || p.y > cy + 1 || onAhead(e);
-        e.cy = cy;
+        // the hill under it reaches down to the ground drawn at its depth, or the crest that hides the rest
+        const q = this.spot(sd), pn = this.pt({ ...q, s: sd }, 0, 0);
+        e.cy = cy; e.by = Math.min(cy, pn ? pn.y : cy);
         const terr = tr.terr[tr.idx(e.s)];
         if (hid || (g.length && tr.terr[tr.idx(g[0].s)] !== terr)) { if (!hid) g.push(e); paint(g); g = hid ? [] : [e]; continue; }
         g.push(e);
@@ -912,7 +952,7 @@ export class ChaseView {
       const a = this.at(s), dx = a.x - cam.x, dy = a.y - cam.y, dist = Math.hypot(dx, dy);
       if (dist > R || dx * this.cy_ + dy * this.sy_ < 4) { flush(); continue; }
       const i = tr.idx(s), mud = tr.mudAt(i);
-      run.push({ s, a, z: this.z(s), hw: this.hw(s), d: dist, terr: tr.terr[i], mud, rut: tr.goingAt(i)?.rut ?? mud, cy: H });
+      run.push({ s, a, z: this.z(s), hw: this.hw(s), d: dist, terr: tr.terr[i], mud, rut: tr.goingAt(i)?.rut ?? mud, cy: H, by: H });
     }
     flush();
     this.scn?.flushFar(F.ctx, 'course');
@@ -951,8 +991,8 @@ export class ChaseView {
    * @param {Item} it
    */
   lowest(it) {
-    if (it.k === 'tree') { // its foot, or the near edge of its shadow: a crown's height and a bit nearer the lens
-      const t = it.t, R = t.h * 1.2 + 1, p = this.proj(t.x - this.cy_ * R, t.y - this.sy_ * R, (it.z ?? t.z) + 0.03);
+    if (it.k === 'tree') { // its foot, a little nearer the lens (its shadow goes down with the ground)
+      const t = it.t, R = 1.5, p = this.proj(t.x - this.cy_ * R, t.y - this.sy_ * R, (it.z ?? t.z) + 0.03);
       return p ? p.y + 2 : Infinity;
     }
     if (it.k !== 'runner' && it.k !== 'fan') return Infinity;
@@ -993,7 +1033,7 @@ export class ChaseView {
   /** @param {CanvasRenderingContext2D} ctx @param {Tree} t @param {number} z */
   tree(ctx, t, z) {
     const p = this.proj(t.x, t.y, z), spr = this.spr?.[t.kind][t.v];
-    if (p && this.scn) { this.scn.drawTree(ctx, t, p, z); return; }
+    if (p && this.scn) { this.scn.drawTree(ctx, t, p); return; }
     if (!p || !spr) return;
     const sc = this.sc, h = t.h * p.k, w = (h * spr.width) / spr.height;
     if (p.x + w < 0 || p.x - w > sc.W || h < 2) return;

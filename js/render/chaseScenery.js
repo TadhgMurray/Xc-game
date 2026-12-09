@@ -577,10 +577,10 @@ export class ChaseScenery {
   /** @param {import('../sim/types.js').TreeKind[]} kinds */
   loadTrees(kinds) { this.spr = treeSprites(this, kinds); }
   /**
-   * Draw one tree (from chase.js): its shadow on the ground, then the sprite in bands.
-   * @param {Ctx} ctx @param {Tree} t @param {Proj} p @param {number} z the height of the ground it stands on
+   * Draw one tree (from chase.js): the sprite in bands (its shadow goes down with the ground, shadows()).
+   * @param {Ctx} ctx @param {Tree} t @param {Proj} p
    */
-  drawTree(ctx, t, p, z) {
+  drawTree(ctx, t, p) {
     const sc = this.sc, spr = this.spr[t.kind][t.v];
     /** @type {Banded | null} */ let S = null;
     let img;
@@ -588,7 +588,6 @@ export class ChaseScenery {
     const h = t.h * p.k, w = (h * img.width) / img.height;
     if (p.x + w < 0 || p.x - w > sc.W || h < 2) return;
     const fade = 1 - clamp(p.d / 900, 0, 1) * 0.6;
-    if (p.d < 300 && !((this.wxs?.fog ?? 0) > 0.5)) this.treeShadow(ctx, t, z, fade);
     ctx.globalAlpha = fade;
     const x0 = p.x - w / 2, y0 = p.y - h;
     if (!S) sc.drawPxTree(ctx, img, p.x, p.y, h); // the pixel style
@@ -604,22 +603,37 @@ export class ChaseScenery {
     ctx.globalAlpha = 1;
   }
   /**
-   * A tree's shadow, away from the sun, softer when it's overcast, lying on the slope.
+   * The trees' shadows, laid on the ground before anything stands on it, so a shadow never paints over a
+   * runner, a fan or a rail that stands nearer the lens than the tree. Each is the crown's patch of shade,
+   * an ellipse thrown away from the sun, flat on the slope; none in fog.
+   * @param {Ctx} ctx @param {{ t: Tree, z: number, d: number, cy: number }[]} list
+   */
+  shadows(ctx, list) {
+    if ((this.wxs?.fog ?? 0) > 0.5) return;
+    for (const { t, z, d, cy } of list) {
+      if (d > 300) continue;
+      const fade = 1 - clamp(d / 900, 0, 1) * 0.6;
+      if (cy < this.sc.H) { ctx.save(); ctx.beginPath(); ctx.rect(-this.sc.W, -this.sc.H, 3 * this.sc.W, cy + this.sc.H); ctx.clip(); }
+      this.treeShadow(ctx, t, z, fade);
+      if (cy < this.sc.H) ctx.restore();
+    }
+  }
+  /**
+   * A tree's shadow: the crown's shade on the ground, away from the sun, fainter when it's overcast.
    * @param {Ctx} ctx @param {Tree} t @param {number} z @param {number} fade
    */
   treeShadow(ctx, t, z, fade) {
     const cv = this.cv, th = this.th, over = this.sc.course.weather !== 'clear' || (this.wxs?.dark ?? 0) > 0.12;
-    const az = th.sun[0] * TAU + Math.PI, L = Math.min(9, t.h * (0.35 + th.sun[1] * 0.6));
-    const r = Math.min(3.5, t.h * 0.22);
-    const ex = Math.cos(az), ey = Math.sin(az), nx = -ey, ny = ex;
+    const az = th.sun[0] * TAU + Math.PI, r = clamp(t.h * 0.28, 1.2, 4.5);
+    const off = Math.min(4, t.h * (0.15 + (1 - th.sun[1]) * 0.25)), ra = r + off * 0.35;
+    const ex = Math.cos(az), ey = Math.sin(az), nx = -ey, ny = ex, cx = t.x + ex * off, cy = t.y + ey * off;
     /** @type {Vec3[]} */ const pts = [];
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * TAU, u = (Math.cos(a) * 0.5 + 0.5) * L;
-      const v = Math.sin(a) * r * (0.5 + 0.5 * Math.min(1, u / (L * 0.3)));
-      const x = t.x + ex * u + nx * v, y = t.y + ey * u + ny * v;
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * TAU, u = Math.cos(a) * ra, v = Math.sin(a) * r;
+      const x = cx + ex * u + nx * v, y = cy + ey * u + ny * v;
       pts.push([x, y, cv.groundZ(x, y, z) + 0.03]);
     }
-    cv.poly(ctx, pts, `rgba(20,30,14,${(over ? 0.1 : 0.2) * fade})`);
+    cv.poly(ctx, pts, rgba(shade(this.th.rough, -0.45), (over ? 0.14 : 0.3) * fade)); // the ground's colour, darker
   }
 
   // ------------------------------------------------------------ race day

@@ -165,7 +165,10 @@ export class PixelPeople {
     // a runner is never left to the plain (cartoon) drawing: with no room to bake this frame, the
     // same stride frame at another size stands in, scaled to size; with none at all, it bakes now
     const sb = stand() ?? last[view + fr] ?? null;
-    const s = this.get(key, make, !sb || r === this.sc.follow || !!r.isPlayer);
+    // a stand-in much smaller than wanted, blown up, reads as a few big blocks (a runner the camera comes up on
+    // fast): baked now instead
+    const coarse = !!sb && (sb.k ?? 0) < k * 0.7;
+    const s = this.get(key, make, !sb || coarse || r === this.sc.follow || !!r.isPlayer);
     if (!s) return sb;
     s.k = k; last[view + fr] = s;
     return s;

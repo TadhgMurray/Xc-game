@@ -431,12 +431,12 @@ export class Scene {
   drawPxTree(ctx, spr, x, yb, hCss) {
     const a = this.dpr, hA = hCss * a, H = this.art?.height ?? 0;
     // a tree right beside the lens fades as it goes by
-    const ga = ctx.globalAlpha, fade = 1 - clamp((hA - 1.7 * H) / (0.45 * H), 0, 1);
+    const ga = ctx.globalAlpha, fade = 1 - clamp((hA - 1.3 * H) / (0.45 * H), 0, 1); // gone before its leaves turn to blocks
     if (fade <= 0) return;
     ctx.globalAlpha = ga * fade;
     const s = hA > H * 1.4 ? 2 : 1, c = this.pxTree(spr, hA / s);
-    const k = Math.abs(c.height * s - hA) / hA < 0.06 ? s : hA / c.height, dw = Math.round(c.width * k),
-      dh = Math.round(c.height * k);
+    // the exact size every frame: a tree that snapped to its drawn size grew in steps as it neared
+    const k = hA / c.height, dw = Math.round(c.width * k), dh = Math.round(c.height * k);
     const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
     const left = Math.round(x * a - dw / 2);
     ctx.drawImage(c, left / a, (Math.round(yb * a) - dh) / a, dw / a, dh / a);

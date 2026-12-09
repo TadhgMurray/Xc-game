@@ -9,7 +9,7 @@ import { shade } from '../util.js';
 /** @typedef {import('./chase.js').Fog} Fog */
 /** @typedef {{ pts: [number, number][], h: number, z: number, p: number, cx: number, cy: number, sign: number }} Block */
 
-const WALL = '#d9d3c4', ROOF = '#a9a59b', GLASS = '#4a5561';
+const ROOF = '#a9a59b', GLASS = '#4a5561';
 
 /**
  * The venue's buildings in the world, each with the metre of course nearest it (or none, if the
@@ -77,7 +77,13 @@ export function blockItems(v, blocks, cs, sMax, items) {
   }
 }
 
-/** one block: the walls that face the camera, far ones first, then the roof if it's below the eye
+// Mt. SAC's buildings: cream and white stucco, tan block, a few in grey concrete; dark glass in bands
+const WALLS = ['#e2dccd', '#ece8de', '#d5c6a8', '#cfcbc2', '#dcd2bd'];
+/** @param {Block} b */
+const wallOf = (b) => WALLS[Math.abs(Math.round(b.cx * 7.31 + b.cy * 3.17)) % WALLS.length];
+
+/** one block: the walls that face the camera, far ones first, each with its storeys of windows, a cornice along the
+ * top; then the roof if it's below the eye
  * @param {View} v @param {CanvasRenderingContext2D} ctx @param {Block} b @param {Fog} fog */
 function drawBlock(v, ctx, b, fog) {
   const cam = v.cam, d = Math.hypot(b.cx - cam.x, b.cy - cam.y), { pts, h, z } = b, n = pts.length;
@@ -88,17 +94,27 @@ function drawBlock(v, ctx, b, fog) {
     const mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2;
     if (nx * (cam.x - mx) + ny * (cam.y - my) <= 0) continue;
     const L = Math.hypot(nx, ny) || 1, lit = 0.5 + 0.5 * ((nx / L) * -0.55 + (ny / L) * 0.83); // the sun high in the south
-    walls.push({ a, c, far: Math.hypot(mx - cam.x, my - cam.y), lit });
+    walls.push({ a, c, far: Math.hypot(mx - cam.x, my - cam.y), lit, len: Math.hypot(c[0] - a[0], c[1] - a[1]) });
   }
   walls.sort((p, q) => q.far - p.far);
+  const base = wallOf(b), floors = Math.max(1, Math.round(h / 3.8)), fh = h / floors;
   for (const w of walls) {
-    const col = shade(WALL, -0.22 + w.lit * 0.22);
-    v.poly(ctx, [[w.a[0], w.a[1], z], [w.c[0], w.c[1], z], [w.c[0], w.c[1], z + h], [w.a[0], w.a[1], z + h]], fog(col, d));
-    if (h >= 6) for (const [f0, f1] of [[0.28, 0.42], [0.62, 0.76]]) {
-      const t0 = z + h * f0, t1 = z + h * f1, ins = 0.06, ax = w.a[0] + (w.c[0] - w.a[0]) * ins, ay = w.a[1] + (w.c[1] - w.a[1]) * ins;
-      const cx = w.c[0] - (w.c[0] - w.a[0]) * ins, cy = w.c[1] - (w.c[1] - w.a[1]) * ins;
-      v.poly(ctx, [[ax, ay, t0], [cx, cy, t0], [cx, cy, t1], [ax, ay, t1]], fog(shade(GLASS, w.lit * 0.15), d));
+    const col = shade(base, -0.26 + w.lit * 0.26), dx = w.c[0] - w.a[0], dy = w.c[1] - w.a[1];
+    /** @param {number} u @param {number} t @returns {[number, number, number]} */
+    const P = (u, t) => [w.a[0] + dx * u, w.a[1] + dy * u, z + t];
+    v.poly(ctx, [P(0, 0), P(1, 0), P(1, h), P(0, h)], fog(col, d));
+    if (w.len < 4) continue;
+    const glass = fog(shade(GLASS, w.lit * 0.18), d), ins = Math.min(0.12, 1.2 / w.len);
+    for (let f = 0; f < floors; f++) { // a band of windows a storey, broken by piers every 3.5 m up close
+      const t0 = f * fh + fh * 0.32, t1 = f * fh + fh * 0.78;
+      const bays = d < 260 ? Math.max(1, Math.round(w.len / 3.5)) : 1;
+      for (let k = 0; k < bays; k++) {
+        const u0 = ins + ((1 - 2 * ins) * k) / bays, u1 = ins + ((1 - 2 * ins) * (k + 1)) / bays, g = bays > 1 ? (u1 - u0) * 0.14 : 0;
+        v.poly(ctx, [P(u0 + g, t0), P(u1 - g, t0), P(u1 - g, t1), P(u0 + g, t1)], glass);
+      }
     }
+    v.poly(ctx, [P(0, h - 0.45), P(1, h - 0.45), P(1, h), P(0, h)], fog(shade(base, 0.1 + w.lit * 0.1), d)); // the cornice
+    v.poly(ctx, [P(0, 0), P(1, 0), P(1, 0.5), P(0, 0.5)], fog(shade(col, -0.15), d)); // the plinth
   }
   if (cam.z > z + h) v.poly(ctx, pts.map(([x, y]) => [x, y, z + h]), fog(ROOF, d));
 }

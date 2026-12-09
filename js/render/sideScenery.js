@@ -350,8 +350,9 @@ function fieldLeaves(sc, ctx, [s0, s1], litter) {
 }
 
 /**
- * Long shadows of the trees on a clear day, thrown toward the camera by a sun low in the sky
- * behind the course. Over the field and the course, under the runners.
+ * The trees' shadows on a clear day: each a crisp patch of shade at the tree's foot, the crown's shadow just
+ * toward the camera and joined to the trunk's, so every patch plainly belongs to the tree above it. (Thrown the
+ * full length of a low sun, they landed as soft blobs on the course metres from any tree.) Under the runners.
  * @param {XcScene} sc @param {CanvasRenderingContext2D} ctx @param {number} s0 @param {number} s1
  */
 export function sideShadows(sc, ctx, s0, s1) {
@@ -361,28 +362,19 @@ export function sideShadows(sc, ctx, s0, s1) {
   const k = clamp(1 - (dark - 0.05) * 6, 0, 1) * (sc.course.weather === 'clear' ? 1 : 0.8) * clamp(1 - rain * 2.5, 0,
       1);
   if (k <= 0.05) return;
-  const ppm = sc.ppm, lean = sc.sunDir * 0.45, tw = Math.max(1, 0.14 * ppm);
-  ctx.fillStyle = `rgba(18,28,14,${(0.12 * k).toFixed(3)})`;
+  const ppm = sc.ppm, lean = sc.sunDir * 0.3, tw = Math.max(1, 0.14 * ppm);
+  ctx.fillStyle = rgba(shade(sc.theme.rough, -0.45), 0.3 * k); // the ground's own colour, darker: not a grey film
   ctx.beginPath();
-  const crowns = [];
   for (const t of sideTreeList(sc, s0, s1)) {
     if (t.woods) continue;
-    const L = t.h * 1.15, cw = t.h * 0.45, sA = t.s, dA = t.d, x0 = sc.sx(sA), y0 = sc.ly(sA, dA);
-    const xB = sc.sx(t.s - lean * L);
-    const xm = sc.sx(sA - lean * L * 0.45), ym = sc.ly(sA - lean * L * 0.45, dA - L * 0.45);
-    if (Math.max(x0, xB) + cw * ppm < 0 || Math.min(x0, xB) - cw * ppm > sc.W) continue;
-    ctx.moveTo(x0 - tw, y0);
-    ctx.lineTo(x0 + tw, y0);
-    ctx.lineTo(xm + tw * 0.6, ym);
-    ctx.lineTo(xm - tw * 0.6, ym);
-    ctx.closePath();
-    const xc = sc.sx(sA - lean * L * 0.72), yc = sc.ly(sA - lean * L * 0.72, dA - L * 0.72);
-    crowns.push([xc, yc, cw * 0.6 * ppm, Math.max(3, cw * 0.5 * sc.dpm), Math.round(t.s)]);
+    const L = Math.min(4, t.h * 0.3), cw = Math.min(3, t.h * 0.22), sA = t.s, dA = t.d, x0 = sc.sx(sA), y0 = sc.ly(sA, dA);
+    if (x0 + (cw + L) * ppm < 0 || x0 - (cw + L) * ppm > sc.W) continue;
+    const sC = sA - lean * L * 0.6, dC = dA - L * 0.6, xc = sc.sx(sC), yc = sc.ly(sC, dC);
+    const rx = cw * ppm, ry = Math.max(2, Math.abs(sc.ly(sC, dC - cw) - yc));
+    ctx.moveTo(x0 - tw, y0); ctx.lineTo(x0 + tw, y0); ctx.lineTo(xc + tw, yc); ctx.lineTo(xc - tw, yc); ctx.closePath();
+    ctx.moveTo(xc + rx, yc); ctx.ellipse(xc, yc, rx, ry, 0, 0, Math.PI * 2);
   }
-  ctx.fill();
-  ctx.globalAlpha = 0.55 * k;
-  for (const [xc, yc, rx, ry, n] of crowns) ctx.drawImage(S.shadow[n & 1], xc - rx, yc - ry, rx * 2, ry * 2);
-  ctx.globalAlpha = 1;
+  ctx.fill('nonzero');
 }
 
 /**

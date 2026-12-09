@@ -4,7 +4,7 @@
 // overhead steel truss pedestrian bridge, Gateway Parking Structure, Reservoir Hill radio tower,
 // and video-accurate tree groves.
 
-import { shade, rgba } from '../util.js';
+import { shade } from '../util.js';
 import { rnd as H1 } from './pixelGround.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -13,6 +13,7 @@ import { rnd as H1 } from './pixelGround.js';
 /** @typedef {import('./chase.js').Item} Item */
 /** @typedef {import('./chase.js').Fog} Fog */
 /** @typedef {CanvasRenderingContext2D} Ctx */
+/** @typedef {[number, number, number]} Vec3 */
 
 /** @param {number} s @param {[number, number][]} spans */
 const inSpans = (s, spans) => spans.some(([a, b]) => s >= a && s <= b);
@@ -43,6 +44,17 @@ export function mtsacFenced(mm) {
     || inSpans(mm, GAUNTLET_WALL);
 }
 
+/** What edges Mt. SAC's course at metre mm on one side (-1 the runner's left, 1 the right): a wood fence, chain-link,
+ * the Gauntlet's wall, the track's kerb, or null for the usual tape. @param {number} mm @param {number} side
+ * @returns {'wood' | 'chain' | 'wall' | 'track' | null} */
+export function mtsacEdge(mm, side) {
+  if (mm >= 4463) return 'track';
+  if (inSpans(mm, side < 0 ? WOOD_L : WOOD_R)) return 'wood';
+  if (inSpans(mm, side < 0 ? CHAIN_L : CHAIN_R)) return 'chain';
+  if (side > 0 && inSpans(mm, GAUNTLET_WALL)) return 'wall';
+  return null;
+}
+
 /** Verge overrides for track-finish sections (any XC course) and Mt. SAC's viewing lawn & stadium stands.
  * @param {View} v @param {Frame} F @param {Sample} a @param {Sample} b @param {{ d: number, vw: number }} o */
 export function xcSpecialVerge(v, F, a, b, { d, vw }) {
@@ -53,14 +65,12 @@ export function xcSpecialVerge(v, F, a, b, { d, vw }) {
     v.poly(ctx, infield, F.fog('#4a7c34', d), true);
     const apron = [v.edge(a, a.hw, 0), v.edge(b, b.hw, 0), v.edge(b, b.hw + vw, 0), v.edge(a, a.hw + vw, 0)];
     v.poly(ctx, apron, F.fog('#989a96', d), true);
-    drawStadiumStands(v, F, a, b, d);
-    return true;
+    return true; // the stands go up with the runners (mtsacItems)
   }
   if (mtsac && inSpans(a.s, GREEN_LAWN_L)) {
     const lawn = [v.edge(a, -(a.hw + 24), 0.02), v.edge(b, -(b.hw + 24), 0.02), v.edge(b, -b.hw, 0.02), v.edge(a, -a.hw, 0.02)];
     v.poly(ctx, lawn, F.fog('#4d8532', d), true);
   }
-  if (mtsac && a.s >= 3431 && a.s <= 3504) drawParkingGarage(v, F, a, b, d); // the Gateway structure, by Reservoir Hill's top
   return false;
 }
 
@@ -95,22 +105,33 @@ export function xcSpecialSurface(v, F, a, b, d) {
     ctx.strokeStyle = F.fog('#b83a32', d);
     v.line(ctx, v.pt(a, a.hw - 0.1, 0.04), v.pt(b, b.hw - 0.1, 0.04), 0.14);
   }
-  if (inSpans(a.s, WOOD_L)) drawWoodFence(v, F, a, b, { side: -1, d });
-  if (inSpans(a.s, WOOD_R)) drawWoodFence(v, F, a, b, { side: 1, d });
-  if (inSpans(a.s, CHAIN_L)) drawChainFence(v, F, a, b, { side: -1, d });
-  if (inSpans(a.s, CHAIN_R)) drawChainFence(v, F, a, b, { side: 1, d });
-  if (inSpans(a.s, GAUNTLET_WALL)) drawGauntletWall(v, F, a, b, d);
 }
 
 /** Add Mt. SAC 3D landmarks/structures along the course (Lot L overpass, Reservoir tower, Stadium lights & scoreboard).
  * @param {View} v @param {Item[]} items @param {number} cs @param {number} sMax */
 export function mtsacItems(v, items, cs, sMax) {
   if (v.sc.course.id !== 'mtsac') return;
-  if (2600 > cs + 1 && 2600 < sMax) items.push({ s: 2600, k: 'scn', draw: (ctx, fog) => drawOverpass(v, ctx, 2600, fog) });
-  if (3462 > cs + 1 && 3462 < sMax) items.push({ s: 3462, k: 'scn', draw: (ctx, fog) => drawSummitTower(v, ctx, 3462, fog) });
-  if (4316 > cs + 1 && 4316 < sMax) items.push({ s: 4316, k: 'scn', draw: (ctx, fog) => drawScoreboard(v, ctx, 4316, fog) });
-  for (let s = 4500; s <= 4810; s += 75) {
-    if (s > cs + 2 && s < sMax) items.push({ s, k: 'scn', draw: (ctx, fog) => drawLightTower(v, ctx, s, fog) });
+  /** @param {number} s @param {(ctx: Ctx, fog: Fog) => void} draw */
+  const add = (s, draw) => { if (s > cs + 0.3 && s < sMax) items.push({ s, k: 'scn', draw }); };
+  add(2600, (ctx, fog) => drawOverpass(v, ctx, 2600, fog));
+  add(3462, (ctx, fog) => drawSummitTower(v, ctx, 3462, fog));
+  add(4316, (ctx, fog) => drawScoreboard(v, ctx, 4316, fog));
+  for (let s = 4500; s <= 4810; s += 75) add(s, (ctx, fog) => drawLightTower(v, ctx, s, fog));
+  // fences, walls, the garage and the stands in 2 m lengths, sorted in with the runners and the trees, so
+  // what stands behind them is hidden and what stands in front covers them
+  const end = Math.min(sMax, cs + 420), D = v.sc.track.D;
+  for (let m = Math.max(0, Math.floor(cs / 2) * 2); m < end; m += 2) {
+    const s0 = Math.max(m, cs + 0.4), s1 = m + 2, mid = m + 1;
+    if (s1 <= s0) continue;
+    for (const [side, spans] of /** @type {const} */ ([[-1, WOOD_L], [1, WOOD_R]])) {
+      if (inSpans(mid, spans)) add(s0 + 0.01, (ctx, fog) => woodFence(v, ctx, s0, s1, side, fog));
+    }
+    for (const [side, spans] of /** @type {const} */ ([[-1, CHAIN_L], [1, CHAIN_R]])) {
+      if (inSpans(mid, spans)) add(s0 + 0.01, (ctx, fog) => chainFence(v, ctx, s0, s1, side, fog));
+    }
+    if (inSpans(mid, GAUNTLET_WALL)) add(s0 + 0.01, (ctx, fog) => gauntletWall(v, ctx, s0, s1, fog));
+    if (mid >= 3431 && mid <= 3504) add(s0 + 0.01, (ctx, fog) => garage(v, ctx, s0, s1, fog));
+    if (mid >= 4463 && mid <= D) add(s0 + 0.01, (ctx, fog) => stands(v, ctx, s0, s1, fog));
   }
   // chaparral: coyote brush, sage and buckwheat dotted over the dry hillsides off the trail
   const s1 = Math.min(sMax, cs + 160, 4463);
@@ -132,7 +153,7 @@ const SHRUB = [['#3c4630', '#55603f', '#6f7a52', '#8c9268'], ['#454a34', '#5f644
  *   edge, size, a random @param {Fog} fog */
 function drawShrub(v, ctx, [s, side, off, sz, r], fog) {
   const q = v.spot(s), p = v.pt(q, side * (v.hw(s) + off), 0);
-  if (!p || p.d < 7) return; // never a wall of leaf blocks right at the lens
+  if (!p || p.d < 11) return; // never a wall of leaf blocks right at the lens
   // in whole device pixels, the transform taken off, so cells never blur or seam
   const m = ctx.getTransform(), A = Math.abs(m.a) || 1;
   const k = p.k * A, w = Math.max(1, sz * 1.5 * k), h = Math.max(1, sz * 0.95 * k), pal = SHRUB[Math.floor(r * 3)];
@@ -159,95 +180,134 @@ function drawShrub(v, ctx, [s, side, off, sz, r], fog) {
   ctx.restore();
 }
 
-/** Two-rail wooden split-rail fence (Airstrip, Valley Loop, Saddle, Return).
- * @param {View} v @param {Frame} F @param {Sample} a @param {Sample} b @param {{ side: number, d: number }} o */
-function drawWoodFence(v, F, a, b, { side, d }) {
-  const ctx = F.ctx, col = F.fog('#9c7146', d), dark = F.fog('#6d4d2e', d);
-  ctx.strokeStyle = col;
-  for (const h of [0.55, 1.02]) v.line(ctx, v.pt(a, side * (a.hw + 0.35), h), v.pt(b, side * (b.hw + 0.35), h), 0.11);
-  if (Math.floor(a.s / 4) !== Math.floor(b.s / 4)) {
-    ctx.strokeStyle = dark;
-    v.line(ctx, v.pt(a, side * (a.hw + 0.35), 0), v.pt(a, side * (a.hw + 0.35), 1.15), 0.13);
+/** a point beside the course: metre s, off metres from the middle (signed), h up @param {View} v @param {number} s
+ * @param {number} off @param {number} h @returns {Vec3} */
+const W3 = (v, s, off, h) => { const [x, y] = v.side(v.at(s), off); return [x, y, v.z(s) + h]; };
+/** how far the camera is from metre s, off metres out @param {View} v @param {number} s @param {number} off */
+const far = (v, s, off) => { const [x, y] = v.side(v.at(s), off); return Math.hypot(x - v.cam.x, y - v.cam.y); };
+/** a face along the course from s0 to s1, from offset o0 to o1 (at both ends), h0 to h1 up
+ * @param {View} v @param {number} s0 @param {number} s1 @param {number} o0 @param {number} o1 @param {number} h0
+ * @param {number} h1 @returns {Vec3[]} */
+const along = (v, s0, s1, o0, o1, h0, h1) => [W3(v, s0, o0, h0), W3(v, s1, o1, h0), W3(v, s1, o1, h1), W3(v, s0, o0, h1)];
+/** a post: a square column w wide at metre s, offset off, from the ground to h, its sides that face the lens
+ * @param {View} v @param {Ctx} ctx @param {number} s @param {number} off @param {number} w @param {number} h
+ * @param {string} col @param {number} [h0] */
+function post(v, ctx, s, off, w, h, col, h0 = 0) {
+  const r = w / 2, sd = Math.sign(off) || 1;
+  // the face toward the lens (the near end), then the face toward the course
+  v.poly(ctx, [W3(v, s - r, off - r, h0), W3(v, s - r, off + r, h0), W3(v, s - r, off + r, h), W3(v, s - r, off - r, h)], col);
+  v.poly(ctx, [W3(v, s - r, off - sd * r, h0), W3(v, s + r, off - sd * r, h0), W3(v, s + r, off - sd * r, h),
+    W3(v, s - r, off - sd * r, h)], shade(col, -0.12));
+}
+
+/** Two-rail wooden split-rail fence (the Airstrip, Valley Loop, the Saddle and its return, video 0:20-1:10,
+ * 6:00-6:30): round posts every 2.4 m and two rails, solid wood at its true size.
+ * @param {View} v @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} side @param {Fog} fog */
+function woodFence(v, ctx, s0, s1, side, fog) {
+  const o = (/** @type {number} */ s) => side * (v.hw(s) + 0.45), d = far(v, s0, o(s0));
+  if (d > 420) return;
+  const rail = fog('#a77a4a', d), lit = fog('#c19463', d), postC = fog('#8a6238', d);
+  for (const h of [0.5, 0.98]) {
+    v.poly(ctx, along(v, s0, s1, o(s0), o(s1), h - 0.06, h + 0.06), rail);
+    v.poly(ctx, along(v, s0, s1, o(s0), o(s1), h + 0.04, h + 0.06), lit);
   }
+  for (let p = Math.ceil(s0 / 2.4) * 2.4; p < s1; p += 2.4) post(v, ctx, p, o(p), 0.16, 1.18, postC);
 }
 
-/** Tall chain-link fence (Corridor & Saddle straight).
- * @param {View} v @param {Frame} F @param {Sample} a @param {Sample} b @param {{ side: number, d: number }} o */
-function drawChainFence(v, F, a, b, { side, d }) {
-  const ctx = F.ctx, offA = side * (a.hw + 0.4), offB = side * (b.hw + 0.4);
-  const mesh = [v.edge(a, offA, 0), v.edge(b, offB, 0), v.edge(b, offB, 2.2), v.edge(a, offA, 2.2)];
-  v.poly(ctx, mesh, rgba('#8b9398', 0.24));
-  ctx.strokeStyle = F.fog('#aeb5b8', d);
-  v.line(ctx, v.pt(a, offA, 2.2), v.pt(b, offB, 2.2), 0.08);
-  if (Math.floor(a.s / 5) !== Math.floor(b.s / 5)) v.line(ctx, v.pt(a, offA, 0), v.pt(a, offA, 2.25), 0.08);
+/** Chain-link fence, 2 m (the Corridor and the Saddle straight, video 4:40-5:30, 7:30-7:50): galvanised posts
+ * every 3 m, a top rail, and the mesh, which hazes what is behind it rather than hiding it.
+ * @param {View} v @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} side @param {Fog} fog */
+function chainFence(v, ctx, s0, s1, side, fog) {
+  const o = (/** @type {number} */ s) => side * (v.hw(s) + 0.5), d = far(v, s0, o(s0));
+  if (d > 420) return;
+  const mesh = fog('#a3abb0', d), steel = fog('#b9c0c4', d);
+  ctx.globalAlpha = 0.42;
+  v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 0, 2.0), mesh);
+  ctx.globalAlpha = 1;
+  v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 1.95, 2.05), steel);
+  v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 0.02, 0.07), steel);
+  for (let p = Math.ceil(s0 / 3) * 3; p < s1; p += 3) post(v, ctx, p, o(p), 0.07, 2.1, steel);
 }
 
-/** Goff's Gauntlet white retaining wall + black wrought-iron stadium fence on the right.
- * @param {View} v @param {Frame} F @param {Sample} a @param {Sample} b @param {number} d */
-function drawGauntletWall(v, F, a, b, d) {
-  const ctx = F.ctx, oa = a.hw + 0.35, ob = b.hw + 0.35;
-  v.poly(ctx, [v.edge(a, oa, 0), v.edge(b, ob, 0), v.edge(b, ob, 1.15), v.edge(a, oa, 1.15)], F.fog('#dcd8ce', d));
-  ctx.strokeStyle = F.fog('#1f2328', d);
-  v.line(ctx, v.pt(a, oa, 2.55), v.pt(b, ob, 2.55), 0.09);
-  v.line(ctx, v.pt(a, oa, 1.85), v.pt(b, ob, 1.85), 0.06);
-  if (Math.floor(a.s / 3) !== Math.floor(b.s / 3)) v.line(ctx, v.pt(a, oa, 1.15), v.pt(a, oa, 2.6), 0.08);
+/** Goff's Gauntlet: the white retaining wall on the right with the stadium's black iron fence on it (video 11:20).
+ * @param {View} v @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {Fog} fog */
+function gauntletWall(v, ctx, s0, s1, fog) {
+  const o = (/** @type {number} */ s) => v.hw(s) + 0.35, d = far(v, s0, o(s0));
+  const wall = fog('#dcd8ce', d), cap = fog('#eeebe4', d), iron = fog('#22262b', d);
+  v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 0, 1.15), wall);
+  v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 1.1, 1.2), cap);
+  for (const h of [1.85, 2.55]) v.poly(ctx, along(v, s0, s1, o(s0), o(s1), h - 0.03, h + 0.03), iron);
+  if (d < 140) for (let p = Math.ceil(s0 / 0.5) * 0.5; p < s1; p += 0.5) post(v, ctx, p, o(p), 0.03, 2.6, iron, 1.2);
 }
 
-/** Tiered Hilmer Lodge Stadium grandstands outside the track (+1 side).
- * @param {View} v @param {Frame} F @param {Sample} a @param {Sample} b @param {number} d */
-function drawStadiumStands(v, F, a, b, d) {
-  const ctx = F.ctx, o0 = a.hw + 3.5, o1 = b.hw + 3.5;
-  // lower concrete wall, blue-red tiered seating, upper concourse
-  v.poly(ctx, [v.edge(a, o0, 0), v.edge(b, o1, 0), v.edge(b, o1, 1.8), v.edge(a, o0, 1.8)], F.fog('#c8c6be', d));
-  v.poly(ctx, [v.edge(a, o0, 1.8), v.edge(b, o1, 1.8), v.edge(b, o1 + 14, 11.5), v.edge(a, o0 + 14, 11.5)], F.fog('#445b78', d));
-  v.poly(ctx, [v.edge(a, o0 + 14, 11.5), v.edge(b, o1 + 14, 11.5), v.edge(b, o1 + 16, 13.5), v.edge(a, o0 + 16, 13.5)], F.fog('#e4e2dc', d));
-  ctx.strokeStyle = F.fog('#c84438', d);
-  for (const t of [0.25, 0.5, 0.75]) {
-    v.line(ctx, v.pt(a, o0 + 14 * t, 1.8 + 9.7 * t), v.pt(b, o1 + 14 * t, 1.8 + 9.7 * t), 0.16);
+/** The Gateway parking structure on the left of the Reservoir Hill climb (video 8:10-8:20): white decks with
+ * the dark open floors between them, columns every 8 m, a parapet on top.
+ * @param {View} v @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {Fog} fog */
+function garage(v, ctx, s0, s1, fog) {
+  const o = (/** @type {number} */ s) => -(v.hw(s) + 10), d = far(v, s0, o(s0));
+  const deck = fog('#e4e3dd', d), gap = fog('#3a3f46', d), deep = fog('#575d64', d);
+  v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 0, 13.4), gap, true);
+  // the floors inside, lit near the edge
+  for (const h of [0, 3.2, 6.4, 9.6]) v.poly(ctx, along(v, s0, s1, o(s0), o(s1), h + 0.9, h + 1.3), deep);
+  for (const h of [0, 3.2, 6.4, 9.6, 12.8]) v.poly(ctx, along(v, s0, s1, o(s0), o(s1), h, h + (h ? 0.9 : 1.1)), deck);
+  v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 12.8, 13.8), deck);
+  for (let p = Math.ceil(s0 / 8) * 8; p < s1; p += 8) post(v, ctx, p, o(p) + 0.3, 0.6, 13.8, deck);
+}
+
+/** Hilmer Lodge Stadium's stands outside the home straight: a concrete wall, the blue seats raked back with red
+ * aisles every 12 m, the white press box rail along the top.
+ * @param {View} v @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {Fog} fog */
+function stands(v, ctx, s0, s1, fog) {
+  const o = (/** @type {number} */ s) => v.hw(s) + 3.5, d = far(v, s0, o(s0));
+  const rows = 14, wall = fog('#c8c6be', d), top = fog('#e4e2dc', d);
+  v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 0, 1.8), wall);
+  for (let r = 0; r < rows; r++) { // a row: its riser, then its seats
+    const u0 = r / rows, u1 = (r + 1) / rows, x0 = 14 * u0, x1 = 14 * u1, h0 = 1.8 + 9.7 * u0, h1 = 1.8 + 9.7 * u1;
+    const aisle = Math.floor(s0 / 12) !== Math.floor(s1 / 12);
+    const seat = aisle ? '#b9473c' : r % 2 ? '#3f5878' : '#48627f';
+    v.poly(ctx, [W3(v, s0, o(s0) + x0, h0), W3(v, s1, o(s1) + x0, h0), W3(v, s1, o(s1) + x0, h1), W3(v, s0, o(s0) + x0, h1)],
+        fog(shade(seat, -0.18), d));
+    v.poly(ctx, [W3(v, s0, o(s0) + x0, h1), W3(v, s1, o(s1) + x0, h1), W3(v, s1, o(s1) + x1, h1), W3(v, s0, o(s0) + x1, h1)],
+        fog(seat, d));
   }
+  v.poly(ctx, [W3(v, s0, o(s0) + 14, 11.5), W3(v, s1, o(s1) + 14, 11.5), W3(v, s1, o(s1) + 14, 13.5), W3(v, s0, o(s0) + 14, 13.5)],
+      top);
 }
 
-/** Gateway Parking Structure on the left of the Reservoir Hill climb (frames 8:10–8:20).
- * @param {View} v @param {Frame} F @param {Sample} a @param {Sample} b @param {number} d */
-function drawParkingGarage(v, F, a, b, d) {
-  const ctx = F.ctx, oa = -(a.hw + 9), ob = -(b.hw + 9);
-  v.poly(ctx, [v.edge(a, oa, 0), v.edge(b, ob, 0), v.edge(b, ob, 14), v.edge(a, oa, 14)], F.fog('#c9ccd0', d));
-  for (const h of [2.5, 6, 9.5]) {
-    v.poly(ctx, [v.edge(a, oa, h), v.edge(b, ob, h), v.edge(b, ob, h + 1.5), v.edge(a, oa, h + 1.5)], F.fog('#2b3138', d));
-  }
-}
-
-/** Steel truss pedestrian overpass spanning OVER the Lot L asphalt road (frame 5:40).
+/** The blue steel truss footbridge over the Lot L road (video 5:40): a concrete pier each side, the deck between
+ * them and a truss along each edge of the deck, all of it in the world, so nothing is left standing alone.
  * @param {View} v @param {Ctx} ctx @param {number} s @param {Fog} fog */
 function drawOverpass(v, ctx, s, fog) {
-  const q = v.spot(s), hw = v.hw(s) + 1.5, p = v.pt(q, 0, 0);
-  if (!p) return;
-  const d = p.d, steel = fog('#4f6473', d), deck = fog('#7a8791', d), abut = fog('#b8b4aa', d);
-  for (const side of [-1, 1]) {
-    const a0 = v.pt(q, side * hw, 0), a1 = v.pt(q, side * (hw + 2.5), 0);
-    const t0 = v.pt(q, side * hw, 5.2), t1 = v.pt(q, side * (hw + 2.5), 5.2);
-    if (a0 && a1 && t0 && t1) {
-      ctx.fillStyle = abut;
-      ctx.beginPath(); ctx.moveTo(a0.x, a0.y); ctx.lineTo(a1.x, a1.y); ctx.lineTo(t1.x, t1.y); ctx.lineTo(t0.x, t0.y); ctx.fill();
-    }
+  const hw = v.hw(s) + 1.5, d = far(v, s, 0), half = 1.3;
+  if (d > 700) return;
+  const pier = fog('#c4c0b6', d), pierS = fog('#a29e95', d), under = fog('#56606a', d), edge = fog('#7d8a94', d);
+  const steel = fog('#3d6c96', d), steelD = fog('#2f5578', d);
+  const camAbove = v.cam.z > v.z(s) + 5;
+  for (const sd of [-1, 1]) { // the piers: the face toward the road, then the near face
+    const a = sd * hw, b = sd * (hw + 2.4);
+    v.poly(ctx, [W3(v, s - half, a, 0), W3(v, s + half, a, 0), W3(v, s + half, a, 5), W3(v, s - half, a, 5)], pierS);
+    v.poly(ctx, [W3(v, s - half, a, 0), W3(v, s - half, b, 0), W3(v, s - half, b, 5), W3(v, s - half, a, 5)], pier);
   }
-  const lB = v.pt(q, -hw - 1, 5.0), rB = v.pt(q, hw + 1, 5.0), lT = v.pt(q, -hw - 1, 7.6), rT = v.pt(q, hw + 1, 7.6);
-  if (!lB || !rB || !lT || !rT) return;
-  ctx.fillStyle = deck;
-  ctx.beginPath(); ctx.moveTo(lB.x, lB.y); ctx.lineTo(rB.x, rB.y); ctx.lineTo(rB.x, rB.y - Math.max(2, 0.45 * p.k));
-  ctx.lineTo(lB.x, lB.y - Math.max(2, 0.45 * p.k)); ctx.fill();
-  ctx.strokeStyle = steel; ctx.lineWidth = Math.max(1.5, 0.16 * p.k);
-  ctx.beginPath(); ctx.moveTo(lB.x, lB.y); ctx.lineTo(rB.x, rB.y); ctx.moveTo(lT.x, lT.y); ctx.lineTo(rT.x, rT.y);
-  for (let i = 0; i <= 6; i++) {
-    const u = i / 6, bx = lB.x + (rB.x - lB.x) * u, by = lB.y + (rB.y - lB.y) * u;
-    const tx = lT.x + (rT.x - lT.x) * u, ty = lT.y + (rT.y - lT.y) * u;
-    ctx.moveTo(bx, by); ctx.lineTo(tx, ty);
-    if (i < 6) {
-      const u2 = (i + 1) / 6;
-      ctx.moveTo(bx, by); ctx.lineTo(lT.x + (rT.x - lT.x) * u2, lT.y + (rT.y - lT.y) * u2);
+  const L = -(hw + 2.4), R = hw + 2.4;
+  /** @param {number} ss @param {string} col */
+  const truss = (ss, col) => {
+    v.poly(ctx, [W3(v, ss, L, 7.4), W3(v, ss, R, 7.4), W3(v, ss, R, 7.6), W3(v, ss, L, 7.6)], col); // top chord
+    const n = 8;
+    for (let i = 0; i <= n; i++) {
+      const x = L + ((R - L) * i) / n;
+      v.poly(ctx, [W3(v, ss, x - 0.08, 5.8), W3(v, ss, x + 0.08, 5.8), W3(v, ss, x + 0.08, 7.5), W3(v, ss, x - 0.08, 7.5)], col);
+      if (i < n) {
+        const x2 = L + ((R - L) * (i + 1)) / n, [xa, xb] = i % 2 ? [x, x2] : [x2, x];
+        v.poly(ctx, [W3(v, ss, xa - 0.07, 5.8), W3(v, ss, xa + 0.07, 5.8), W3(v, ss, xb + 0.07, 7.5), W3(v, ss, xb - 0.07, 7.5)],
+            col);
+      }
     }
-  }
-  ctx.stroke();
+  };
+  truss(s + half, steelD); // the far truss, seen through the near one
+  if (camAbove) v.poly(ctx, [W3(v, s - half, L, 5.8), W3(v, s - half, R, 5.8), W3(v, s + half, R, 5.8), W3(v, s + half, L, 5.8)], edge);
+  else v.poly(ctx, [W3(v, s - half, L, 5), W3(v, s - half, R, 5), W3(v, s + half, R, 5), W3(v, s + half, L, 5)], under);
+  v.poly(ctx, [W3(v, s - half, L, 5), W3(v, s - half, R, 5), W3(v, s - half, R, 5.8), W3(v, s - half, L, 5.8)], edge);
+  truss(s - half, steel);
 }
 
 /** Reservoir Hill summit radio/cell lattice tower and shade canopy (frames 8:50–9:30).
@@ -267,27 +327,23 @@ function drawSummitTower(v, ctx, s, fog) {
   ctx.stroke();
 }
 
-/** Hilmer Lodge Stadium white architectural scoreboard arch beside the Return Airstrip (frame 11:10).
- * @param {View} v @param {Ctx} ctx @param {number} s @param {Fog} fog */
+/** Hilmer Lodge Stadium's scoreboard beside the Return Airstrip (video 11:10): the board facing up the course on two
+ * white legs. @param {View} v @param {Ctx} ctx @param {number} s @param {Fog} fog */
 function drawScoreboard(v, ctx, s, fog) {
-  const q = v.spot(s), hw = v.hw(s), b = v.pt(q, hw + 8, 0), t = v.pt(q, hw + 8, 16);
-  if (!b || !t) return;
-  const k = b.k, d = b.d, w = 12 * k, h = b.y - t.y;
-  ctx.fillStyle = fog('#eceae4', d); ctx.fillRect(b.x - w / 2, t.y, w, h * 0.55);
-  ctx.fillStyle = fog('#1a2230', d); ctx.fillRect(b.x - w * 0.42, t.y + h * 0.08, w * 0.84, h * 0.36);
-  ctx.fillStyle = fog('#d0cec6', d);
-  ctx.fillRect(b.x - w * 0.48, t.y + h * 0.55, w * 0.14, h * 0.45);
-  ctx.fillRect(b.x + w * 0.34, t.y + h * 0.55, w * 0.14, h * 0.45);
+  const o = v.hw(s) + 8, d = far(v, s, o + 6);
+  if (d > 800) return;
+  const white = fog('#eceae4', d), side = fog('#c9c6bd', d), face = fog('#1a2230', d);
+  for (const x of [o + 1.2, o + 10.8]) post(v, ctx, s, x, 0.8, 8, side);
+  v.poly(ctx, [W3(v, s, o, 7.6), W3(v, s, o + 12, 7.6), W3(v, s, o + 12, 16), W3(v, s, o, 16)], white);
+  v.poly(ctx, [W3(v, s - 0.01, o + 0.7, 8.4), W3(v, s - 0.01, o + 11.3, 8.4), W3(v, s - 0.01, o + 11.3, 15.2),
+    W3(v, s - 0.01, o + 0.7, 15.2)], face);
 }
 
-/** Stadium light tower along Hilmer Lodge Stadium.
+/** A light tower above the stands (video 2:10-3:50 shows them over the hills): a grey mast and its lamp bank.
  * @param {View} v @param {Ctx} ctx @param {number} s @param {Fog} fog */
 function drawLightTower(v, ctx, s, fog) {
-  const q = v.spot(s), hw = v.hw(s), b = v.pt(q, hw + 17, 11), t = v.pt(q, hw + 17, 36);
-  if (!b || !t) return;
-  const k = b.k, d = b.d;
-  ctx.strokeStyle = fog('#8a9298', d); ctx.lineWidth = Math.max(1.2, 0.25 * k);
-  ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(t.x, t.y); ctx.stroke();
-  ctx.fillStyle = fog(shade('#eef2f6', 0.1), d);
-  ctx.fillRect(t.x - 2.6 * k, t.y - 1.2 * k, 5.2 * k, 2.2 * k);
+  const o = v.hw(s) + 17.5, d = far(v, s, o);
+  if (d > 900) return;
+  post(v, ctx, s, o, 0.7, 36, fog('#8a9298', d), 11.5);
+  v.poly(ctx, [W3(v, s, o - 2.6, 34), W3(v, s, o + 2.6, 34), W3(v, s, o + 2.6, 37), W3(v, s, o - 2.6, 37)], fog('#dfe5ea', d));
 }

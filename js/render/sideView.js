@@ -17,6 +17,7 @@ import { pxFieldSide, pxCourseSide, bandFill, pxLine } from './pixelGround.js';
 import { sunIn, easeTo } from './skyEase.js';
 import { AUTUMN, disc, poly, polyline } from './backdrop.js';
 import { drawFeatures } from './sideFeatures.js';
+import { mtsacEdge } from './mtsacProps.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -237,6 +238,7 @@ function ground(sc, ctx, s0, s1) {
   ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
   if (isXc(sc)) sideField(sc, ctx, s0, s1); // patches, mown stripes, fallen leaves
   if (sc.side && sc.pixel) pxFieldSide(sc, ctx, s0, s1); // tufts, clover, bare spots (pixelGround.js)
+  if (isXc(sc)) xcTrackGround(sc, ctx, s0, s1);
   // distance haze that follows the land
   const hz = top * sc.dpm * 0.35;
   for (const [a, k] of [[0.32, 1], [0.22, 0.45]]) {
@@ -247,6 +249,19 @@ function ground(sc, ctx, s0, s1) {
     ctx.fill();
   }
   if (!sc.pixel) grass(sc, ctx, s0, s1); // (the pixel style has its own tufts)
+}
+
+/** Where a cross country course finishes on a track: the infield's mown turf beyond it, the grey apron before it.
+ * @param {Scene} sc @param {Ctx} ctx @param {number} s0 @param {number} s1 */
+function xcTrackGround(sc, ctx, s0, s1) {
+  const tr = sc.track, D = tr.D, top = sc.topDepth;
+  for (let m = Math.floor(s0) - 1; m < s1 + 1; m++) {
+    if (tr.terr[tr.idx(clamp(m, 0, D))] !== 'track') continue;
+    const w0 = tr.widthAt(clamp(m, 0, D)), w1 = tr.widthAt(clamp(m + 1, 0, D)), x0 = sc.sx(m) - 0.5, x1 = sc.sx(m + 1) + 0.5;
+    const stripe = Math.floor(m / 6) % 2 ? '#4f8436' : '#4a7c34';
+    poly(ctx, stripe, x0, sc.ly(m, w0 + 0.2), x1, sc.ly(m + 1, w1 + 0.2), x1, sc.ly(m + 1, top), x0, sc.ly(m, top));
+    poly(ctx, '#9a9b96', x0, sc.ly(m, -12), x1, sc.ly(m + 1, -12), x1, sc.ly(m + 1, -0.2), x0, sc.ly(m, -0.2));
+  }
 }
 
 /** rough-grass strokes beyond the tapes @param {Scene} sc @param {Ctx} ctx @param {number} s0 @param {number} s1 */
@@ -329,9 +344,14 @@ export function drawRailing(sc, ctx, f, depthFn, [lift, ht]) {
 }
 
 /** the course tape on its posts, with a flag on some @param {Scene} sc @param {Ctx} ctx
- * @param {[number, number]} range @param {DepthFn} depthFn @param {boolean} back */
-function drawTape(sc, ctx, [s0, s1], depthFn, back) {
+ * @param {[number, number]} range @param {DepthFn} depthFn0 @param {boolean} back */
+function drawTape(sc, ctx, [s0, s1], depthFn0, back) {
   if (sc.course.track) return; // a track has kerbs and lane lines, not tape
+  // at Mt. SAC its own fences and walls stand where they are, and the tape only where there are none
+  const mtsac = sc.course.id === 'mtsac', side = back ? -1 : 1;
+  /** @type {DepthFn} */
+  const depthFn = mtsac ? (s) => (mtsacEdge(s, side) ? null : depthFn0(s)) : depthFn0;
+  if (mtsac) sideFences(sc, ctx, [s0, s1], depthFn0, side);
   const ppm = sc.ppm, post = 7, first = Math.floor(s0 / post) * post;
   const col = back ? 'rgba(245,242,232,0.8)' : 'rgba(250,248,240,0.95)', lw = Math.max(1, ppm * 0.035);
   // in the pixel style in whole pixels: a hairline is thinner than one there, and the palette pass
@@ -363,6 +383,71 @@ function drawTape(sc, ctx, [s0, s1], depthFn, back) {
     poly(ctx, H1(fi, 53) < 0.5 ? '#e2231a' : '#f5c400', x, y - 0.95 * k, x + 0.32 * k, y - 0.86 * k + wave, x,
       y - 0.74 * k);
   }
+}
+
+/** Mt. SAC's fences in the side view: split-rail wood, chain-link on its posts, the Gauntlet's white wall with
+ * the iron fence on it; nothing on the track. @param {Scene} sc @param {Ctx} ctx @param {[number, number]} range
+ * @param {DepthFn} depthFn @param {number} side */
+function sideFences(sc, ctx, [s0, s1], depthFn, side) {
+  const ppm = sc.ppm;
+  /** a run of one kind as screen points at height h (metres) @param {string} kind @param {number} h */
+  const runsOf = (kind, h) => {
+    const runs = /** @type {number[][]} */ ([[]]);
+    for (let s = Math.floor(s0) - 1; s <= s1 + 1; s += 0.5) {
+      const d = depthFn(s);
+      if (d == null || mtsacEdge(s, side) !== kind) { if (runs[runs.length - 1].length) runs.push([]); continue; }
+      runs[runs.length - 1].push(sc.sx(s), sc.ly(s, d) - h * ppm * sc.depthScale(d));
+    }
+    return runs.filter((r) => r.length >= 4);
+  };
+  /** @param {number[][]} runs @param {string} col @param {number} w */
+  const stroke = (runs, col, w) => {
+    for (const r of runs) {
+      if (sc.pixel) { pxLine(ctx, r, col, w); continue; }
+      ctx.lineWidth = w; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(r[0], r[1]);
+      for (let i = 2; i < r.length; i += 2) ctx.lineTo(r[i], r[i + 1]);
+      ctx.stroke();
+    }
+  };
+  /** posts every `every` m of one kind, h tall @param {string} kind @param {number} every @param {number} h
+   * @param {string} col @param {number} w @param {number} [h0] */
+  const posts = (kind, every, h, col, w, h0 = 0) => {
+    for (let s = Math.ceil(s0 / every) * every; s <= s1 + every; s += every) {
+      const d = depthFn(s);
+      if (d == null || mtsacEdge(s, side) !== kind) continue;
+      const k = sc.depthScale(d) * ppm, x = sc.sx(s), y = sc.ly(s, d);
+      ctx.fillStyle = col; ctx.fillRect(Math.round(x - (w * k) / 2), Math.round(y - h * k), Math.max(1, Math.round(w * k)),
+          Math.round((h - h0) * k));
+    }
+  };
+  const k0 = ppm * sc.depthScale(side < 0 ? 3 : -0.3);
+  // wood: two rails and round posts
+  for (const h of [0.5, 0.98]) stroke(runsOf('wood', h), '#a77a4a', Math.max(1, 0.1 * k0));
+  posts('wood', 2.4, 1.18, '#8a6238', 0.15);
+  // chain-link: the mesh as a pale wash, a top rail and posts
+  ctx.globalAlpha = 0.35;
+  for (const r of runsOf('chain', 0)) {
+    const top = runsOf('chain', 2).find((t) => Math.abs(t[0] - r[0]) < 2) ?? null;
+    if (!top) continue;
+    ctx.fillStyle = '#a3abb0'; ctx.beginPath(); ctx.moveTo(r[0], r[1]);
+    for (let i = 2; i < r.length; i += 2) ctx.lineTo(r[i], r[i + 1]);
+    for (let i = top.length - 2; i >= 0; i -= 2) ctx.lineTo(top[i], top[i + 1]);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  stroke(runsOf('chain', 2), '#b9c0c4', Math.max(1, 0.06 * k0));
+  posts('chain', 3, 2.1, '#b9c0c4', 0.07);
+  // the Gauntlet: a white wall, the iron fence on it
+  for (const r of runsOf('wall', 0)) {
+    const top = runsOf('wall', 1.15).find((t) => Math.abs(t[0] - r[0]) < 2) ?? null;
+    if (!top) continue;
+    ctx.fillStyle = '#dcd8ce'; ctx.beginPath(); ctx.moveTo(r[0], r[1]);
+    for (let i = 2; i < r.length; i += 2) ctx.lineTo(r[i], r[i + 1]);
+    for (let i = top.length - 2; i >= 0; i -= 2) ctx.lineTo(top[i], top[i + 1]);
+    ctx.fill();
+  }
+  for (const h of [1.85, 2.55]) stroke(runsOf('wall', h), '#22262b', Math.max(1, 0.05 * k0));
+  posts('wall', 0.5, 2.6, '#22262b', 0.03, 1.15);
 }
 
 // ------------------------------------------------------------------ the course
@@ -412,9 +497,25 @@ function drawCourse(sc, ctx, s0, s1) {
   // the track: its grain and wear, lane lines and the kerb, the painted marks, the infield
   // with its field-event areas, and the far side of the oval (trackScenery.js)
   if (sc.course.track) sideTrack(sc, ctx, a, b, s0, s1);
+  else xcTrackLanes(sc, ctx, a, b); // a cross country finish on a track (Mt. SAC): its lane lines and kerb
   for (let m = a; m < b; m++) courseDetail(sc, ctx, m);
   woodsShade(sc, ctx, s0, s1);
   lines(sc, ctx, s0, s1);
+}
+
+/** The lane lines of a track a cross country course finishes on, and the white kerb inside lane one (the far edge).
+ * @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b */
+function xcTrackLanes(sc, ctx, a, b) {
+  const tr = sc.track, D = tr.D;
+  for (let m = a; m < b; m++) {
+    const i = tr.idx(clamp(m, 0, D)), j = tr.idx(clamp(m + 1, 0, D));
+    if (tr.terr[i] !== 'track' || tr.terr[j] !== 'track') continue;
+    const w0 = tr.widthAt(clamp(m, 0, D)), w1 = tr.widthAt(clamp(m + 1, 0, D)), x0 = sc.sx(m) - 0.5, x1 = sc.sx(m + 1) + 0.5;
+    for (let k = 0; k <= 8; k++) {
+      const l0 = (w0 * k) / 8, l1 = (w1 * k) / 8, t = k === 8 ? 0.12 : 0.05;
+      poly(ctx, '#f1ede3', x0, sc.ly(m, l0 - t), x1, sc.ly(m + 1, l1 - t), x1, sc.ly(m + 1, l1 + t), x0, sc.ly(m, l0 + t));
+    }
+  }
 }
 
 /** a metre's detail: mud ruts and puddles, leaf litter, paving @param {Scene} sc @param {Ctx} ctx @param {number} m */
