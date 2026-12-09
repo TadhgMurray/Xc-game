@@ -6,7 +6,8 @@ import { ATTRS, TACTICS } from '../sim/athlete.js';
 import { HS_TEAMS } from '../data/names.js';
 import { REGIONS } from '../game/schedule.js';
 import * as K from '../game/career.js';
-import { computePose, drawRunnerFigure, kitFor } from '../render/runner.js';
+import { frameOf } from '../render/pixel.js';
+import { runnerFrames } from './look.js';
 import { $, $opt, hit, courseOf } from './screenTypes.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
@@ -29,31 +30,51 @@ const ARCHETYPES = /** @type {Record<string, { label: string, sub: string, mod: 
 const SCHOOLS = /** @type {Record<Region, [string, string, string, string][]>} */ (/** @type {unknown} */ (HS_TEAMS));
 
 /**
- * An animated runner on a small canvas; it stops itself when the canvas leaves the page.
- * @param {HTMLCanvasElement} cv @param {() => { look: Omit<Look, 'gait' | 'arm'> }} getAth
+ * An animated runner on a small canvas, in the race's pixel art: the picture is drawn at a low art
+ * resolution (the runner is the race's own baked sprite, look.js runnerFrames) and put on screen
+ * a whole number of device pixels per art pixel, unsmoothed. The look and kit are read every
+ * frame, so a change of skin, hair or kit shows at once. It stops itself when the canvas leaves
+ * the page.
+ * @param {HTMLCanvasElement} cv @param {() => { look: Omit<Look, 'gait' | 'arm'> & { gait?: number, arm?: number } }} getAth
  * @param {() => import('../render/sceneryShared.js').TeamLook} getTeam @param {string} [bg]
  */
 export function animateRunner(cv, getAth, getTeam, bg = '#0f3d2e') {
+  cv.style.imageRendering = 'pixelated';
+  const art = document.createElement('canvas');
+  const a = /** @type {CanvasRenderingContext2D} */ (art.getContext('2d'));
   let ph = 0, last = performance.now();
   /** @param {number} now */
   const loop = (now) => {
     if (!cv.isConnected) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now; ph += dt * 1.55 * Math.PI * 2;
-    const dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
-    if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
-    const ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext('2d')); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) { requestAnimationFrame(loop); return; }
+    // css pixels per art pixel: chunky, about 60 art pixels of height for a 300 px preview
+    const s = Math.max(3, Math.round(H / 60)), D = Math.max(1, Math.round(s * dpr));
+    const dw = Math.round(W * dpr), dh = Math.round(H * dpr);
+    if (cv.width !== dw || cv.height !== dh) { cv.width = dw; cv.height = dh; }
+    const aw = Math.ceil(dw / D), ah = Math.ceil(dh / D);
+    if (art.width !== aw || art.height !== ah) { art.width = aw; art.height = ah; }
+    // the scene, in art pixels
+    a.fillStyle = bg; a.fillRect(0, 0, aw, ah);
+    const gy = Math.round(ah * 0.86), ly = Math.round(ah * 0.72);
     // mown stripes sliding past
-    const off = (now / 1000 * 140) % 60;
-    for (let x = -off; x < W; x += 60) { ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(x, H * 0.72, 30, H); }
-    ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(0, H * 0.72, W, 2);
+    const sw = Math.max(4, Math.round(60 / s)), off = Math.floor((now / 1000 * 140 / s) % (sw * 2));
+    a.fillStyle = 'rgba(255,255,255,0.05)';
+    for (let x = -off; x < aw; x += sw * 2) a.fillRect(x, ly, sw, ah - ly);
+    a.fillStyle = 'rgba(255,255,255,0.1)'; a.fillRect(0, ly, aw, 1);
     const ath = getAth(), team = getTeam();
-    const k = H / 2.35;
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(W / 2, H * 0.86, k * 0.42, k * 0.08, 0, 0, Math.PI * 2); ctx.fill();
-    const pose = computePose(ph, { height: ath.look.height, gait: 1, arm: 1, intensity: 1.05, lean: 0.14 });
-    ctx.save(); ctx.translate(W / 2, H * 0.86); ctx.scale(k, -k);
-    drawRunnerFigure(ctx, pose, ath.look, kitFor(team), { phase: ph });
-    ctx.restore();
+    const k = Math.max(10, Math.round(H / 2.35 / s));
+    const spr = runnerFrames(ath.look, team, k);
+    // a shadow of flat rows under the feet
+    const cx = Math.round(aw / 2), rx = Math.round(k * 0.42);
+    a.fillStyle = 'rgba(0,0,0,0.25)';
+    a.fillRect(cx - rx + 2, gy - 1, rx * 2 - 4, 1); a.fillRect(cx - rx, gy, rx * 2, 1); a.fillRect(cx - rx + 2, gy + 1, rx * 2 - 4, 1);
+    a.drawImage(spr.frames[frameOf(ph)], cx - Math.round(spr.w / 2), gy + 2 - spr.h);
+    // on screen, D device pixels to the art pixel
+    const ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext('2d'));
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(art, 0, 0, aw * D, ah * D);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

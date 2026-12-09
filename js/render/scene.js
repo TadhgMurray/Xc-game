@@ -432,10 +432,9 @@ export class Scene {
   /** @param {Ctx} ctx @param {TreeSprite} spr @param {number} x @param {number} yb @param {number} hCss */
   drawPxTree(ctx, spr, x, yb, hCss) {
     const a = this.dpr, hA = hCss * a, H = this.art?.height ?? 0;
-    // a tree right beside the lens fades as it goes by
-    const ga = ctx.globalAlpha, fade = 1 - clamp((hA - 1.3 * H) / (0.45 * H), 0, 1); // gone before its leaves turn to blocks
-    if (fade <= 0) return;
-    ctx.globalAlpha = ga * fade;
+    // solid to the last: fading one as it passed the lens left a see-through ghost of a trunk; one
+    // the lens is all but inside is not drawn at all
+    if (hA > 3.2 * H) return;
     const s = hA > H * 1.4 ? 2 : 1, c = this.pxTree(spr, hA / s);
     // the exact size every frame: a tree that snapped to its drawn size grew in steps as it neared
     const k = hA / c.height, dw = Math.round(c.width * k), dh = Math.round(c.height * k);
@@ -453,7 +452,7 @@ export class Scene {
         ctx.fillRect(rx / a, ry / a, rw / a, rh / a);
       }
     }
-    ctx.imageSmoothingEnabled = sm; ctx.globalAlpha = ga;
+    ctx.imageSmoothingEnabled = sm;
   }
 
   // The rows at the bottom an opaque panel covers (hideBottom, CSS pixels: the race screen's

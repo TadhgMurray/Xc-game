@@ -629,7 +629,7 @@ export class ChaseView {
     // how far the air pales the land at the far edge of the ground: a little on a clear day (the
     // real hills show beyond it, horizon.js), all but the whole of it in fog
     const thick = wxs ? clamp(Math.max(wxs.fog, wxs.rain / 0.6), 0, 1) : ({ fog: 1, rain: 0.6 })[sc.course.weather] ?? 0;
-    const fogK = 0.38 + 0.44 * thick;
+    const fogK = 0.26 + 0.56 * thick;
     /** @type {Fog} */
     const fog = (col, d) => mix(col, th.sky[1], clamp(d / fogD, 0, 1) * fogK);
     if (this.scn) this.scn.wxs = wxs;
@@ -930,31 +930,32 @@ export class ChaseView {
       const hill = F.fog(th.rough, dm), ctx = F.ctx, onLand = !!this.terrain; // with the land drawn, it lies on that
       // shaded as a slope in the sun: darker where it rises to the stretch on top, paler at its foot
       const top = Math.min(...g.map((e) => this.proj(e.a.x, e.a.y, e.z)?.y ?? F.H)), foot = Math.max(...g.map((e) => e.by));
-      if (onLand) ctx.fillStyle = 'rgba(0,0,0,0)';
-      else if (foot > top + 2) {
-        const gr = ctx.createLinearGradient(0, top, 0, foot);
-        gr.addColorStop(0, F.fog(shade(th.rough, -0.1), dm)); gr.addColorStop(1, F.fog(shade(th.rough, 0.03), dm * 0.8));
-        ctx.fillStyle = gr;
-      } else ctx.fillStyle = hill;
-      ctx.beginPath();
-      for (let i = 0; i + 1 < g.length; i++) {
-        const e0 = /** @type {Sample} */ (/** @type {unknown} */ (g[i])), e1 = /** @type {Sample} */ (/** @type {unknown} */ (g[i + 1]));
-        for (const sd of [-1, 1]) {
-          const p0 = this.pt(e0, sd * (e0.hw + 14), 0), p1 = this.pt(e1, sd * (e1.hw + 14), 0);
-          if (!p0 || !p1) continue;
-          const y0 = Math.max(p0.y, g[i].by), y1 = Math.max(p1.y, g[i + 1].by);
-          ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p1.x, y1); ctx.lineTo(p0.x, y0); ctx.closePath();
+      if (!onLand) {
+        if (foot > top + 2) {
+          const gr = ctx.createLinearGradient(0, top, 0, foot);
+          gr.addColorStop(0, F.fog(shade(th.rough, -0.1), dm)); gr.addColorStop(1, F.fog(shade(th.rough, 0.03), dm * 0.8));
+          ctx.fillStyle = gr;
+        } else ctx.fillStyle = hill;
+        ctx.beginPath();
+        for (let i = 0; i + 1 < g.length; i++) {
+          const e0 = /** @type {Sample} */ (/** @type {unknown} */ (g[i])), e1 = /** @type {Sample} */ (/** @type {unknown} */ (g[i + 1]));
+          for (const sd of [-1, 1]) {
+            const p0 = this.pt(e0, sd * (e0.hw + 14), 0), p1 = this.pt(e1, sd * (e1.hw + 14), 0);
+            if (!p0 || !p1) continue;
+            const y0 = Math.max(p0.y, g[i].by), y1 = Math.max(p1.y, g[i + 1].by);
+            ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p1.x, y1); ctx.lineTo(p0.x, y0); ctx.closePath();
+          }
+          const c0 = this.pt(e0, 0, 0), c1 = this.pt(e1, 0, 0);
+          if (c0 && c1) {
+            ctx.moveTo(c0.x, c0.y); ctx.lineTo(c1.x, c1.y); ctx.lineTo(c1.x, Math.max(c1.y, g[i + 1].by));
+            ctx.lineTo(c0.x, Math.max(c0.y, g[i].by)); ctx.closePath();
+          }
         }
-        const c0 = this.pt(e0, 0, 0), c1 = this.pt(e1, 0, 0);
-        if (c0 && c1) {
-          ctx.moveTo(c0.x, c0.y); ctx.lineTo(c1.x, c1.y); ctx.lineTo(c1.x, Math.max(c1.y, g[i + 1].by));
-          ctx.lineTo(c0.x, Math.max(c0.y, g[i].by)); ctx.closePath();
-        }
+        ctx.fill('nonzero');
+        const VL = g.map((e) => this.edge(/** @type {Sample} */ (/** @type {unknown} */ (e)), -(e.hw + 14), 0.01));
+        const VR = g.map((e) => this.edge(/** @type {Sample} */ (/** @type {unknown} */ (e)), e.hw + 14, 0.01)).reverse();
+        this.poly(ctx, [...VL, ...VR], hill, true);
       }
-      ctx.fill('nonzero');
-      const VL = g.map((e) => this.edge(/** @type {Sample} */ (/** @type {unknown} */ (e)), -(e.hw + 14), 0.01));
-      const VR = g.map((e) => this.edge(/** @type {Sample} */ (/** @type {unknown} */ (e)), e.hw + 14, 0.01)).reverse();
-      this.poly(ctx, [...VL, ...VR], hill, true);
       const L = g.map((e) => this.edge(/** @type {Sample} */ (/** @type {unknown} */ (e)), -e.hw, 0.02));
       const Rr = g.map((e) => this.edge(/** @type {Sample} */ (/** @type {unknown} */ (e)), e.hw, 0.02)).reverse();
       this.poly(F.ctx, [...L, ...Rr], F.fog(col, dm), true);

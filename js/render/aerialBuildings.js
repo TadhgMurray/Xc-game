@@ -78,7 +78,7 @@ export function blockItems(v, blocks, cs, sMax, items) {
 }
 
 // Mt. SAC's buildings: cream and white stucco, tan block, a few in grey concrete; dark glass in bands
-const WALLS = ['#e2dccd', '#ece8de', '#d5c6a8', '#cfcbc2', '#dcd2bd'];
+const WALLS = ['#c9b99a', '#b8ab95', '#a89478', '#bfb4a2', '#c4a882']; // stucco and block in sun: paler ones read as ghosts against the haze
 /** @param {Block} b */
 const wallOf = (b) => WALLS[Math.abs(Math.round(b.cx * 7.31 + b.cy * 3.17)) % WALLS.length];
 

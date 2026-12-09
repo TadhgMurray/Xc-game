@@ -39,22 +39,28 @@ export function courseLook(c) {
 const PLAIN = { skin: '#c68a5e', hair: '#2e211a', hairStyle: 'short', height: 1.74, shoe: '#ff5a36', sock: '#ffffff', gait: 1, arm: 1 };
 
 /** @typedef {{ w: number, h: number, frames: (HTMLCanvasElement | OffscreenCanvas)[] }} Frames */
-// The frames of a runner's stride as pixel sprites, k art pixels to the metre.
+// The frames of a runner's stride as pixel sprites, k art pixels to the metre, drawn by the
+// race's own sprite code. Every screen that shows a runner outside the race uses these (the
+// career card and profile here, the animated previews in careerCreate.js).
 /** @type {Map<string, Frames>} */
 const cache = new Map();
-/** @param {Look} look @param {Kit} team @param {number} k */
-function runnerFrames(look, team, k) {
-  const key = JSON.stringify([look, team.colors, team.kitStyle, k]);
+/**
+ * @param {Partial<Look> & Pick<Look, 'skin' | 'hair' | 'hairStyle'>} look
+ * @param {import('../render/sceneryShared.js').TeamLook} team @param {number} k
+ * @returns {Frames}
+ */
+export function runnerFrames(look, team, k) {
+  const kit = kitFor(team);
+  const key = JSON.stringify([look, kit, k]);
   const hit = cache.get(key);
   if (hit) return hit;
-  const kit = kitFor(team);
   const w = Math.ceil(k * 1.7) + 4, h = Math.ceil(k * 2.3) + 4;
   const frames = Array.from({ length: FRAMES }, (_, f) => {
     const phase = phaseOf(f);
-    const pose = computePose(phase, { height: look.height || 1.74, gait: look.gait ?? 1, arm: look.arm ?? 1, intensity: 1, lean: 0.07 });
+    const pose = computePose(phase, { height: look.height ?? 1.74, gait: look.gait ?? 1, arm: look.arm ?? 1, intensity: 1, lean: 0.07 });
     return bake(w, h, (/** @type {CanvasRenderingContext2D} */ x) => {
       x.translate(w / 2, h - 2); x.scale(k, -k);
-      drawRunnerFigure(x, pose, look, kit, { phase, px: 1 / k, head: 1.14 });
+      drawRunnerFigure(x, pose, /** @type {Look} */ (look), kit, { phase, px: 1 / k, head: 1.14 });
     }, { ss: 3, cover: 3 });
   });
   const out = { w, h, frames };
