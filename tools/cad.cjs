@@ -40,6 +40,10 @@ const probe = `return (async () => {
     const e = on(best, 1.7);
     views.push(['field-from-course', { eye: e, at: [f.cx, f.cy, f.zTop], fov: 60 }]);
   }
+  for (const [nm, s] of [['valley-above', 900], ['loop-above', 1300], ['start-above', 60]]) {
+    const a = on(s), b = on(s + 120);
+    views.push([nm, { eye: [a[0] - (b[0] - a[0]) * 0.6, a[1] - (b[1] - a[1]) * 0.6 - 60, a[2] + 70], at: b, fov: 55 }]);
+  }
   for (const s of [5, 150, 900, 1500, 2600, 3300, 3462, 4400, 4700]) {
     views.push(['course-' + s, { eye: on(s, 3.2), at: on(s + 45, 1), fov: 62 }]);
   }

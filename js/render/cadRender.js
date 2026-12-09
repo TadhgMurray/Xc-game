@@ -17,38 +17,32 @@ function norm(a) { const L = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / L
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 /**
- * The ground's colours, looked up fast: a coarse sheet over the whole model, and fine tiles made as they are needed.
- * @param {Model} m
+ * Draw the model, antialiased: drawn at twice the size each way and each 2 by 2 averaged, so an edge is a smooth
+ * line, not a staircase of pixels. @param {Model} m @param {Cam} cam
+ * @returns {{ rgba: Uint8ClampedArray, holes: number, drawn: number }}
  */
-function groundColours(m) {
-  const [x0, y0, , x1, y1] = m.box, CW = Math.ceil(x1 - x0), CH = Math.ceil(y1 - y0), coarse = new Int32Array(CW * CH).fill(-1);
-  const FINE = 0.25, TS = 64, tiles = new Map();
-  /** @param {number} x @param {number} y @param {boolean} fine */
-  return (x, y, fine) => {
-    if (fine) {
-      const fx = Math.floor((x - x0) / FINE), fy = Math.floor((y - y0) / FINE), k = Math.floor(fx / TS) * 65536 + Math.floor(fy / TS);
-      let t = tiles.get(k);
-      if (!t) tiles.set(k, (t = new Int32Array(TS * TS).fill(-1)));
-      const q = (fy % TS) * TS + (fx % TS);
-      if (t[q] < 0) t[q] = m.matAt(x0 + (fx + 0.5) * FINE, y0 + (fy + 0.5) * FINE);
-      return t[q];
-    }
-    const i = Math.max(0, Math.min(CW - 1, Math.floor(x - x0))), j = Math.max(0, Math.min(CH - 1, Math.floor(y - y0))), q = j * CW + i;
-    if (coarse[q] < 0) coarse[q] = m.matAt(x0 + i + 0.5, y0 + j + 0.5);
-    return coarse[q];
-  };
+export function renderCad(m, cam) {
+  const SS = 2, W = cam.W, H = cam.H;
+  const r = renderRaw(m, { ...cam, W: W * SS, H: H * SS, ortho: cam.ortho ? cam.ortho * SS : undefined });
+  const rgba = new Uint8ClampedArray(W * H * 4), WS = W * SS;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (let c = 0; c < 4; c++) {
+    let t = 0;
+    for (let b = 0; b < SS; b++) for (let a = 0; a < SS; a++) t += r.rgba[((y * SS + b) * WS + x * SS + a) * 4 + c];
+    rgba[(y * W + x) * 4 + c] = t / (SS * SS);
+  }
+  return { rgba, holes: r.holes, drawn: Math.round(r.drawn / (SS * SS)) };
 }
 
 /**
  * Draw the model. @param {Model} m @param {Cam} cam
  * @returns {{ rgba: Uint8ClampedArray, holes: number, drawn: number }}
  */
-export function renderCad(m, cam) {
+function renderRaw(m, cam) {
   const { W, H } = cam, persp = !cam.ortho, F = persp ? H / 2 / Math.tan(((cam.fov ?? 50) * Math.PI) / 360) : /** @type {number} */ (cam.ortho);
   const fw = norm([cam.at[0] - cam.eye[0], cam.at[1] - cam.eye[1], cam.at[2] - cam.eye[2]]);
   const rt = norm(cross(fw, cam.up ?? [0, 0, 1])), up = cross(rt, fw), E = cam.eye;
   const depth = new Float32Array(W * H).fill(-Infinity), id = new Int32Array(W * H).fill(-1), dist = new Float32Array(W * H);
-  const rgba = new Uint8ClampedArray(W * H * 4), look = m.ground ??= groundColours(m);
+  const rgba = new Uint8ClampedArray(W * H * 4);
   const NEAR = 0.3;
   /** camera space of world point k of P @param {number} k */
   const csOf = (k) => {
@@ -104,7 +98,7 @@ export function renderCad(m, cam) {
         let r = cols[0], g = cols[1], bl = cols[2];
         if (!own) {
           const wx = (w0 * a[3] + w1 * b[3] + w2 * d[3]) / qq, wy = (w0 * a[4] + w1 * b[4] + w2 * d[4]) / qq;
-          const gc = look(wx, wy, persp ? dist[q] / F < 0.7 : /** @type {number} */ (cam.ortho) > 1.4); // a fine look where a pixel is under a metre
+          const gc = m.matAt(wx, wy, persp ? dist[q] / F : 1 / /** @type {number} */ (cam.ortho)); // with how much ground the pixel covers
           r = ((gc >> 16) & 255) * lit; g = ((gc >> 8) & 255) * lit; bl = (gc & 255) * lit;
         }
         rgba[q * 4] = r; rgba[q * 4 + 1] = g; rgba[q * 4 + 2] = bl; rgba[q * 4 + 3] = 255;

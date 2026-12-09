@@ -6,7 +6,6 @@
 // on it is a closed shell: checkModel() counts every edge, and any edge not shared by exactly two faces is
 // a hole, a gap or an overlap.
 
-import { terrainZ } from './aerialTerrain.js';
 import { GROUND_COL } from './aerialWorld.js';
 import { GROUND as GROUND_NAME } from '../data/aerials.js';
 import { mtsacGeometry } from './mtsacProps.js';
@@ -15,7 +14,7 @@ import { mtsacGeometry } from './mtsacProps.js';
 /** @typedef {[number, number, number]} V3 */
 /**
  * @typedef {{ P: Float32Array, col: Uint32Array, id: Uint32Array, n: number, solid: number, G: (x: number, y: number) => number,
- *   closed: Set<number>, ground?: (x: number, y: number, fine: boolean) => number, matAt: (x: number, y: number) => number, box: [number, number, number, number, number, number], parts: Record<string, number>,
+ *   closed: Set<number>, matAt: (x: number, y: number, px?: number) => number, box: [number, number, number, number, number, number], parts: Record<string, number>,
  *   issues: string[] }} Model
  *   P: 9 numbers a triangle; col: its colour as 0xRRGGBB (0: the ground's own, from matAt); id: what it is part of;
  *   the first `solid` triangles are the closed shell (ground, field, skirt), the rest the things on it
@@ -39,7 +38,7 @@ const scale = (c, k) => {
  * @param {View} v
  */
 function courseIndex(v) {
-  const { X, Y, lap } = v, B = 16, grid = new Map(), RUN = 60;
+  const { X, Y, lap } = v, B = 16, grid = new Map();
   for (let p = 0; p < lap; p++) {
     const k = Math.floor(X[p] / B) * 100003 + Math.floor(Y[p] / B);
     let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(p);
@@ -58,14 +57,20 @@ function courseIndex(v) {
   /** the nearest point of each stretch within r m, nearest first @param {number} x @param {number} y @param {number} [r]
    * @returns {[number, number][]} */
   const all = (x, y, r = 48) => {
-    const gx = Math.floor(x / B), gy = Math.floor(y / B), n = Math.ceil(r / B), best = new Map();
+    // each stretch's nearest point is where the distance along the course stops falling and starts rising (a hairpin's
+    // two legs, metres apart on the map, are two such points however near they are along the course)
+    const gx = Math.floor(x / B), gy = Math.floor(y / B), n = Math.ceil(r / B), r2 = r * r;
+    const d2 = (/** @type {number} */ p) => { const q = ((p % lap) + lap) % lap; return (X[q] - x) ** 2 + (Y[q] - y) ** 2; };
+    const mins = /** @type {number[]} */ ([]);
     for (let u = -n; u <= n; u++) for (let t = -n; t <= n; t++) for (const p of grid.get((gx + u) * 100003 + gy + t) ?? []) {
-      const d = (X[p] - x) ** 2 + (Y[p] - y) ** 2, k = Math.floor(p / RUN), b = best.get(k);
-      if (d < r * r && (!b || d < b[1])) best.set(k, [p, d]);
+      const d = d2(p);
+      if (d < r2 && d <= d2(p - 1) && d < d2(p + 1)) mins.push(p);
     }
-    // one a stretch: the best of neighbouring runs is the same stretch's
-    const list = [...best.values()].sort((a, b) => a[1] - b[1]), out = /** @type {[number, number][]} */ ([]);
-    for (const [p] of list) if (!out.some(([q]) => Math.abs(q - p) < RUN * 1.5 || Math.abs(q - p) > lap - RUN * 1.5)) out.push(onto(p, x, y));
+    const out = /** @type {[number, number][]} */ ([]);
+    for (const p of mins.sort((a, b) => d2(a) - d2(b))) {
+      if (out.some(([q]) => Math.abs(q - p) < 6)) continue; // a wobble in one stretch, not another stretch
+      out.push(onto(p, x, y));
+    }
     return out.sort((a, b) => a[1] - b[1]);
   };
   /** the nearest point within r m, or null @param {number} x @param {number} y @param {number} [r] */
@@ -127,7 +132,7 @@ export function cleanVenueOf(v) { const near = courseIndex(v); return cleanVenue
  * @param {(x: number, y: number) => number} G0 @returns {{ G: (x: number, y: number) => number, pads: number[] }}
  */
 function graded(v, near, G0) {
-  const f = v.raised?.[0], BANK = 12, WALL_MIN = 1.2, { hwL, lap } = v;
+  const f = v.raised?.[0], BANK = 12, WALL_MIN = 1.2, { lap } = v, hwL = smoothHw(v);
   const blocks = (v.blocks ?? []).map((b) => {
     const pts = /** @type {[number, number][]} */ (b.pts), zs = samplePoly(pts).map(([x, y]) => G0(x, y)).sort((a, c) => a - c);
     const onField = f && pts.every(([x, y]) => inPoly(f.top, x, y));
@@ -156,6 +161,47 @@ function graded(v, near, G0) {
   return { G, pads: blocks.map((b) => b.pad) };
 }
 
+/**
+ * The land's height between its grid's corners as a smooth surface (a cubic B-spline over them): read straight
+ * across each 16 m cell, the land was creased along every cell's edge, a staircase of facets wherever the grid
+ * ran slantwise to a trail. @param {import('./aerialTerrain.js').Terrain} T @param {number} x @param {number} y
+ */
+export function landZ(T, x, y) {
+  const fx = (x - T.x0) / T.C, fy = (y - T.y0) / T.C, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, w = fy - j, N = T.nx + 1;
+  const B = (/** @type {number} */ t) => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6];
+  const bu = B(u), bw = B(w);
+  let z = 0;
+  for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) {
+    const ii = Math.max(0, Math.min(T.nx, i + a - 1)), jj = Math.max(0, Math.min(T.ny, j + b - 1));
+    z += T.Z[jj * N + ii] * bu[a] * bw[b];
+  }
+  return z;
+}
+
+/** @type {WeakMap<object, Float32Array>} */
+const hwCache = new WeakMap();
+/**
+ * The course's half width eased along it: the course's widths change in steps (a 6 m trail to a 12 m one in a
+ * metre), which drawn as they are made a stepped, blocky edge; a real course tapers. @param {View} v
+ */
+export function smoothHw(v) {
+  let out = hwCache.get(v.hwL);
+  if (out) return out;
+  const { hwL, lap } = v, R = 12;
+  let a = Float32Array.from(hwL);
+  for (let pass = 0; pass < 2; pass++) {
+    const b = new Float32Array(lap);
+    for (let p = 0; p < lap; p++) {
+      let t = 0, n = 0;
+      for (let q = Math.max(0, p - R); q <= Math.min(lap - 1, p + R); q++) { t += a[q]; n++; }
+      b[p] = t / n;
+    }
+    a = b;
+  }
+  hwCache.set(v.hwL, (out = a));
+  return out;
+}
+
 /** smooth step 0..1 @param {number} t */
 const sstep = (t) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
 
@@ -164,7 +210,7 @@ const sstep = (t) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 
  * @param {View} v @param {ReturnType<typeof courseIndex>} near
  */
 function groundOf(v, near) {
-  const T = /** @type {import('./aerialTerrain.js').Terrain} */ (v.terrain), { hwL, lap } = v;
+  const T = /** @type {import('./aerialTerrain.js').Terrain} */ (v.terrain), { lap } = v, hwL = smoothHw(v);
   const zc = (/** @type {number} */ p) => { const i = Math.floor(p), f = p - i; return v.z(i) * (1 - f) + v.z(Math.min(lap - 1, i + 1)) * f; };
   const hwAt = (/** @type {number} */ p) => hwL[Math.min(lap - 1, Math.round(p))];
   // each stretch near by would have the ground level with it across it and eased to the land past its edge: where
@@ -172,10 +218,10 @@ function groundOf(v, near) {
   // ground between them folded in a sharp ridge or gully where the nearest changed)
   /** @param {number} x @param {number} y */
   return (x, y) => {
-    const land = terrainZ(T, x, y);
+    const land = landZ(T, x, y);
     let s = 0, w = 0;
     for (const [p, d] of near.all(x, y, 48)) {
-      const e = Math.max(0, d - hwAt(p) - SHOULDER), z = zc(p), k = 1 / (e * e + 1e-4);
+      const e = Math.max(0, d - hwAt(p) - SHOULDER), z = zc(p), k = 1 / (e * e + 1);
       s += (z + (land - z) * sstep(e / EASE)) * k; w += k;
     }
     // far from the course (past 48 m) the land; between, eased to it so there is no step
@@ -190,47 +236,122 @@ function groundOf(v, near) {
  * @param {View} v @param {ReturnType<typeof courseIndex>} near
  */
 function materialOf(v, near) {
-  const aw = /** @type {import('./aerialWorld.js').AerialWorld} */ (v.scn?.aerial), tr = v.sc.track, { hwL, lap } = v;
+  const aw = /** @type {import('./aerialWorld.js').AerialWorld} */ (v.scn?.aerial), tr = v.sc.track, { lap } = v, hwL = smoothHw(v);
   const rough = v.sc.theme.rough ?? LAND, f = v.raised?.[0];
-  // the map's kind of ground, its cells' edges smoothed: each cell within a cell and a half counts, nearer more,
-  // so a lawn's edge is the curve the map's squares stand for, not a staircase of them
-  /** @param {number} x @param {number} y */
-  const smoothKind = (x, y) => {
-    if (!aw) return 'dry';
-    const [fi, fj] = aw.frac(x, y), i0 = Math.floor(fi - 0.5), j0 = Math.floor(fj - 0.5);
-    /** @type {Record<number, number>} */ const wt = {};
-    let best = -1, bw = 0;
-    for (let j = j0 - 1; j <= j0 + 2; j++) for (let i = i0 - 1; i <= i0 + 2; i++) {
-      if (i < 0 || j < 0 || i >= aw.w || j >= aw.h) continue;
-      const d = Math.hypot(i + 0.5 - fi, j + 0.5 - fj), k = Math.max(0, 1 - d / 1.6) ** 2;
-      if (!k) continue;
-      const c = aw.cells[j * aw.w + i], t = (wt[c] = (wt[c] ?? 0) + k);
-      if (t > bw) { bw = t; best = c; }
+  const kinds = aw ? smoothKinds(aw, near) : null;
+  /** the map's kind of ground at a point: the class whose smoothed field is strongest there @param {number} x @param {number} y */
+  const kindAt = (x, y) => {
+    if (!aw || !kinds) return 'dry';
+    const [fi, fj] = aw.frac(x, y), u = fi - 0.5, w = fj - 0.5, i = Math.floor(u), j = Math.floor(w), a = u - i, b = w - j;
+    if (i < 0 || j < 0 || i + 1 >= aw.w || j + 1 >= aw.h) return 'dry';
+    const q = j * aw.w + i;
+    let best = 'dry', bv = -1;
+    for (const [name, F] of kinds) {
+      const val = (F[q] * (1 - a) + F[q + 1] * a) * (1 - b) + (F[q + aw.w] * (1 - a) + F[q + aw.w + 1] * a) * b;
+      if (val > bv) { bv = val; best = name; }
     }
-    return best < 0 ? 'dry' : GROUND_NAME[best] ?? 'dry';
+    return best;
   };
-  /** @param {number} x @param {number} y */
-  return (x, y) => {
+  // how far past the course's edge a point is (negative on it), on a half-metre grid made as needed and read
+  // between its corners, so the edge is a smooth line, not the steps of a grid
+  const E = 0.5, TS = 32, tiles = new Map(), hwAt = (/** @type {number} */ p) => {
+    const i = Math.floor(p), t = p - i; return hwL[Math.min(lap - 1, i)] * (1 - t) + hwL[Math.min(lap - 1, i + 1)] * t;
+  };
+  /** @param {number} gi @param {number} gj */
+  const eAt = (gi, gj) => {
+    const k = Math.floor(gi / TS) * 1048576 + Math.floor(gj / TS);
+    let t = tiles.get(k);
+    if (!t) tiles.set(k, (t = { e: new Float32Array(TS * TS).fill(NaN), p: new Float32Array(TS * TS) }));
+    const q = (((gj % TS) + TS) % TS) * TS + (((gi % TS) + TS) % TS);
+    if (Number.isNaN(t.e[q])) {
+      // the most inside of every stretch here (the start's wide straight and the Valley Loop's trail cross the same ground)
+      let e = 30, pp = -1;
+      for (const [p, d] of near.all(gi * E, gj * E, 40)) { const k = d - hwAt(p); if (k < e) { e = k; pp = p; } }
+      t.e[q] = e; t.p[q] = pp;
+    }
+    return [t.e[q], t.p[q]];
+  };
+  /** @param {number} x @param {number} y @param {number} [px] how many metres a pixel covers there */
+  return (x, y, px = 0.1) => {
     if (f && inPoly(f.top, x, y)) {
       if (inPoly(f.inner, x, y)) {
         const [a] = f.local(x, y);
         return rgb(Math.floor(a / 7) & 1 ? '#6fa241' : '#679a3c');
       }
-      if (inPoly(f.outer, x, y)) return Math.abs(polyDist(f.lane, x, y)) < 0.12 ? rgb('#efe6d6') : rgb('#b9714c');
+      if (inPoly(f.outer, x, y)) return polyDist(f.lane, x, y) < Math.max(0.1, px * 0.6) ? rgb('#efe6d6') : rgb('#b9714c');
       return rgb('#7f9450');
     }
-    const n = near(x, y, 30);
-    if (n) {
-      const p = Math.min(lap - 1, Math.round(n[0])), hw = hwL[p];
-      if (n[1] <= hw) {
-        const t = /** @type {keyof typeof COURSE_COL} */ (tr.terr[tr.idx(Math.min(tr.D - 1, p))] ?? 'grass');
-        return rgb(COURSE_COL[t] ?? COURSE_COL.grass);
-      }
-      if (n[1] <= hw + 0.3) return rgb('#efeee8'); // its edge, a line, as a plan draws it
+    const u = x / E, w = y / E, gi = Math.floor(u), gj = Math.floor(w), a = u - gi, b = w - gj;
+    const [e00, p00] = eAt(gi, gj), [e10] = eAt(gi + 1, gj), [e01] = eAt(gi, gj + 1), [e11] = eAt(gi + 1, gj + 1);
+    const e = (e00 * (1 - a) + e10 * a) * (1 - b) + (e01 * (1 - a) + e11 * a) * b;
+    if (e <= 0 && p00 >= 0) {
+      const t = /** @type {keyof typeof COURSE_COL} */ (tr.terr[tr.idx(Math.min(tr.D - 1, Math.round(p00)))] ?? 'grass');
+      return rgb(COURSE_COL[t] ?? COURSE_COL.grass);
     }
-    const g = smoothKind(x, y);
-    return rgb((g === 'tree' ? '#7d7a4a' : GROUND_COL[g]) ?? rough);
+    if (e <= Math.max(0.2, px * 0.9) && p00 >= 0) return rgb('#efeee8'); // its edge, a line as a plan draws it, never under a pixel
+    const g = kindAt(x, y);
+    return rgb((g === 'tree' ? '#a89c66' : GROUND_COL[g]) ?? rough);
   };
+}
+
+/**
+ * The map's kinds of ground as smooth fields, one a kind: specks of a few cells (the map's noise: a patch of dirt
+ * in a car park, a lone square of lawn) given to the kind round them, then each kind's cells blurred, so where two
+ * meet is the smooth curve between their middles, not the map's staircase. @param {import('./aerialWorld.js').AerialWorld} aw
+ * @param {(x: number, y: number, r?: number) => [number, number] | null} near @returns {[string, Float32Array][]}
+ */
+function smoothKinds(aw, near) {
+  const { w, h } = aw, N = w * h, c = Uint8Array.from(aw.cells), MIN = 10;
+  // the map's own trace of the trail (sand, a few metres off the course as it is laid): the course is drawn where it
+  // runs, so its sand is the dry ground round it (else a second, blocky trail beside the first)
+  const SAND = GROUND_NAME.indexOf('sand'), DRY = Math.max(0, GROUND_NAME.indexOf('dry'));
+  if (SAND >= 0) for (let k = 0; k < N; k++) if (c[k] === SAND) {
+    const i = k % w, [x, y] = aw.world(i, (k - i) / w), n = near(x, y, 20);
+    if (n && n[1] < 16) c[k] = DRY;
+  }
+  // specks: each joined patch of one kind smaller than MIN cells takes the kind most round its edge
+  for (let pass = 0; pass < 2; pass++) {
+    const seen = new Uint8Array(N);
+    for (let k = 0; k < N; k++) {
+      if (seen[k]) continue;
+      const comp = [k], stack = [k], kind = c[k], edge = /** @type {Record<number, number>} */ ({});
+      seen[k] = 1;
+      while (stack.length) {
+        const q = /** @type {number} */ (stack.pop()), i = q % w, j = (q - i) / w;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const a = i + di, b = j + dj;
+          if (a < 0 || b < 0 || a >= w || b >= h) continue;
+          const r = b * w + a;
+          if (c[r] !== kind) { edge[c[r]] = (edge[c[r]] ?? 0) + 1; continue; }
+          if (!seen[r]) { seen[r] = 1; stack.push(r); comp.push(r); }
+        }
+      }
+      if (comp.length >= MIN) continue;
+      let best = -1, bn = 0;
+      for (const g in edge) if (edge[g] > bn) { bn = edge[g]; best = +g; }
+      if (best >= 0) for (const q of comp) c[q] = best;
+    }
+  }
+  // a Gaussian blur of each kind (sigma 1.1 cells), across then down
+  const R = 3, K = Array.from({ length: 2 * R + 1 }, (_, i) => Math.exp(-((i - R) ** 2) / (2 * 1.1 ** 2)));
+  const ks = K.reduce((t, x) => t + x, 0);
+  /** @type {[string, Float32Array][]} */ const out = [];
+  for (const g of new Set(c)) {
+    const A = new Float32Array(N), B = new Float32Array(N);
+    for (let k = 0; k < N; k++) A[k] = c[k] === g ? 1 : 0;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      let t = 0;
+      for (let d = -R; d <= R; d++) t += A[j * w + Math.max(0, Math.min(w - 1, i + d))] * K[d + R];
+      B[j * w + i] = t / ks;
+    }
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      let t = 0;
+      for (let d = -R; d <= R; d++) t += B[Math.max(0, Math.min(h - 1, j + d)) * w + i] * K[d + R];
+      A[j * w + i] = t / ks;
+    }
+    out.push([GROUND_NAME[g] ?? 'dry', A]);
+  }
+  return out;
 }
 
 /** @param {number[][]} pts @param {number} x @param {number} y */

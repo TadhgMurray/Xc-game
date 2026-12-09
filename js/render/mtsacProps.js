@@ -28,6 +28,29 @@ const GAUNTLET_WALL = /** @type {[number, number][]} */ ([[4338, 4462]]);
 const GREEN_LAWN_L = /** @type {[number, number][]} */ ([[4149, 4326]]);
 const TREE_GROVES = /** @type {[number, number][]} */ ([[0, 154], [1281, 1775], [2416, 2560], [2846, 2938], [3216, 3454]]);
 
+/** @type {WeakMap<object, Map<number, boolean>>} */
+const crossCache = new WeakMap();
+/**
+ * Whether the fence at metre m on one side would stand on another stretch of the course (the Valley Loop's fence ran
+ * straight across the start's wide straight, which the loop crosses). @param {View} v @param {number} m @param {number} side
+ */
+function onOtherStretch(v, m, side) {
+  let c = crossCache.get(v);
+  if (!c) crossCache.set(v, (c = new Map()));
+  const k = Math.round(m / 2) * 2 + (side > 0 ? 0.5 : 0);
+  let hit = c.get(k);
+  if (hit === undefined) {
+    const [x, y] = v.side(v.at(m), side * (v.hw(m) + 0.5)), { X, Y, hwL, lap } = v;
+    hit = false;
+    for (let p = 0; p < lap && !hit; p += 2) {
+      if (Math.abs(p - m) < 40) continue;
+      if (Math.hypot(X[p] - x, Y[p] - y) < hwL[p] + 0.5) hit = true;
+    }
+    c.set(k, hit);
+  }
+  return hit;
+}
+
 /** Video-accurate tree density for Mt. SAC: lush groves in shaded cuts, open chaparral on hills, none in stadium.
  * @param {number} p @returns {number[][]} */
 export function mtsacTreeTries(p) {
@@ -115,10 +138,10 @@ export function mtsacItems(v, items, cs, sMax) {
     const s0 = Math.max(m, cs + 0.4), s1 = m + 2, mid = m + 1;
     if (s1 <= s0) continue;
     for (const [side, spans] of /** @type {const} */ ([[-1, WOOD_L], [1, WOOD_R]])) {
-      if (inSpans(mid, spans)) add(s0 + 0.01, (ctx, fog) => woodFence(v, ctx, s0, s1, side, fog));
+      if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) add(s0 + 0.01, (ctx, fog) => woodFence(v, ctx, s0, s1, side, fog));
     }
     for (const [side, spans] of /** @type {const} */ ([[-1, CHAIN_L], [1, CHAIN_R]])) {
-      if (inSpans(mid, spans)) add(s0 + 0.01, (ctx, fog) => chainFence(v, ctx, s0, s1, side, fog));
+      if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) add(s0 + 0.01, (ctx, fog) => chainFence(v, ctx, s0, s1, side, fog));
     }
     if (inSpans(mid, GAUNTLET_WALL)) add(s0 + 0.01, (ctx, fog) => gauntletWall(v, ctx, s0, s1, fog));
     if (mid >= 3431 && mid <= 3504) add(s0 + 0.01, (ctx, fog) => garage(v, ctx, s0, s1, fog));
@@ -167,8 +190,12 @@ export function mtsacGeometry(v) {
   for (let m = 0; m < D; m += 2) {
     const s0 = m, s1 = m + 2, mid = m + 1;
     at(mid);
-    for (const [side, spans] of /** @type {const} */ ([[-1, WOOD_L], [1, WOOD_R]])) if (inSpans(mid, spans)) woodFence(rec, ctx, s0, s1, side, fog);
-    for (const [side, spans] of /** @type {const} */ ([[-1, CHAIN_L], [1, CHAIN_R]])) if (inSpans(mid, spans)) chainFence(rec, ctx, s0, s1, side, fog);
+    for (const [side, spans] of /** @type {const} */ ([[-1, WOOD_L], [1, WOOD_R]])) {
+      if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) woodFence(rec, ctx, s0, s1, side, fog);
+    }
+    for (const [side, spans] of /** @type {const} */ ([[-1, CHAIN_L], [1, CHAIN_R]])) {
+      if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) chainFence(rec, ctx, s0, s1, side, fog);
+    }
     if (inSpans(mid, GAUNTLET_WALL)) gauntletWall(rec, ctx, s0, s1, fog);
     if (mid >= 3431 && mid <= 3504) garage(rec, ctx, s0, s1, fog);
     if (mid >= D - 95 && mid <= D) stands(rec, ctx, s0, s1, fog);
