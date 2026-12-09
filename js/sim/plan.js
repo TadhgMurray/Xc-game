@@ -232,7 +232,7 @@ function trueOvals(course, [cx, cy], lap, n) {
     mx /= N; my /= N;
     let sxx = 0, syy = 0, sxy = 0;
     for (let p = a; p < b; p++) { const dx = cx[p] - mx, dy = cy[p] - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
-    const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(th), uy = Math.sin(th);
+    let th = 0.5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(th), uy = Math.sin(th);
     const str = 84.39, R = 36.8 + w / 2, L = 2 * str + 2 * Math.PI * R;
     /** the oval's point t metres round from the start of the far end's bend @param {number} t @returns {[number, number]} */
     const ov = (t) => {
@@ -247,11 +247,26 @@ function trueOvals(course, [cx, cy], lap, n) {
     };
     // the way round and starting point that lie closest to the traced line all the way round
     const k = a;
-    let t0 = 0, dir = 1, best = Infinity;
-    for (const d of [1, -1]) for (let t = 0; t < L; t += 1) {
-      let e = 0;
-      for (let p = a; p < b; p += 6) { const [x, y] = ov(t + d * (p - k)); e += (x - cx[p]) ** 2 + (y - cy[p]) ** 2; }
-      if (e < best) { best = e; t0 = t; dir = d; }
+    let t0 = 0, dir = 1;
+    // (a course traced exactly: its middle found too, as the traced line most of the way round has it; the mean of
+    // three quarters of a lap lies off the oval's middle, toward the quarter that's there)
+    // (and which way it lies, which the spread of three quarters of a lap doesn't tell either)
+    for (let pass = 0; pass < (course.exact ? 3 : 1); pass++) {
+      let best = Infinity, thB = th;
+      const ths = course.exact ? Array.from({ length: 41 }, (_, i) => th + (i - 20) * (pass ? 0.005 : 0.03)) : [th];
+      for (const tq of ths) {
+        ux = Math.cos(tq); uy = Math.sin(tq);
+        for (const d of [1, -1]) for (let t = 0; t < L; t += 1) {
+          let e = 0;
+          for (let p = a; p < b; p += 6) { const [x, y] = ov(t + d * (p - k)); e += (x - cx[p]) ** 2 + (y - cy[p]) ** 2; }
+          if (e < best) { best = e; t0 = t; dir = d; thB = tq; }
+        }
+      }
+      th = thB; ux = Math.cos(th); uy = Math.sin(th);
+      if (!course.exact) break;
+      let dx = 0, dy = 0;
+      for (let p = a; p < b; p++) { const [x, y] = ov(t0 + dir * (p - k)); dx += cx[p] - x; dy += cy[p] - y; }
+      mx += dx / N; my += dy / N;
     }
     // a finish on the track is where a straight ends (the finish line at the end of the home straight)
     // (a course traced exactly keeps the oval where the map has it, as it best fits)

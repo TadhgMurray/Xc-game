@@ -25,11 +25,14 @@ export function demOf(id, placed) {
   if (d) {
     const bin = atob(d.b64), H = new Float32Array(d.nx * d.ny);
     for (let k = 0; k < H.length; k++) H[k] = 100 + (bin.charCodeAt(2 * k) | (bin.charCodeAt(2 * k + 1) << 8)) / 10;
-    const fit = d.fit, s = fit && placed ? fit.k / placed.k : 1;
-    // a world point to the world the heights were fitted to (the same map point)
-    const tx = fit && placed ? fit.ox - placed.ox * s : 0, ty = fit && placed ? fit.oy - placed.oy * s : 0;
+    const fit = d.fit;
+    // a world point to its map point, and that to the grid
     f = (/** @type {number} */ x0, /** @type {number} */ y0) => {
-      const x = x0 * s + tx, y = y0 * s + ty;
+      let x = x0, y = y0;
+      if (fit && placed) {
+        const mx = (x0 - placed.ox) / placed.k, my = (placed.oy - y0) / placed.k;
+        x = fit[0] * mx + fit[1] * my + fit[4]; y = fit[2] * mx + fit[3] * my + fit[5];
+      }
       const fx = Math.max(0, Math.min(d.nx - 1.001, (x - d.x0) / d.step)), fy = Math.max(0, Math.min(d.ny - 1.001, (y - d.y0) / d.step));
       const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, w = fy - j, q = j * d.nx + i;
       return (H[q] * (1 - u) + H[q + 1] * u) * (1 - w) + (H[q + d.nx] * (1 - u) + H[q + d.nx + 1] * u) * w;

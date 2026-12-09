@@ -20,7 +20,7 @@ import { terrainZ } from './aerialTerrain.js';
 const FIELD = { lawn: 1, track: 7, sand: 8 }, TILE = 20; // cells a tile across (about 54 m)
 /** fields raised on a bank: [venue, map cell inside it, lift over the land's mean (m), cells added round the lawn] */
 const RAISED = /** @type {Record<string, [number, number, number, number][]>} */ ({
-  mtsac: [[129.3, 159.3, 1.9, 4]], // the field beside the start line, its dirt track round the edge
+  mtsac: [[202.7, 218.6, 1.9, 4]], // the field beside the start line, its dirt track round the edge
 });
 const DIRT = '#c4a274';
 
