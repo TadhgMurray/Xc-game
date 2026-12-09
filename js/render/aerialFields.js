@@ -20,7 +20,7 @@ import { terrainZ } from './aerialTerrain.js';
 const FIELD = { lawn: 1, track: 7, sand: 8 }, TILE = 20; // cells a tile across (about 54 m)
 /** fields raised on a bank: [venue, map cell inside it, lift over the land's mean (m), cells added round the lawn] */
 const RAISED = /** @type {Record<string, [number, number, number, number][]>} */ ({
-  mtsac: [[120.5, 170.5, 0.8, 4]], // the field beside the start line, its dirt track round the edge
+  mtsac: [[120.5, 170.5, 1.9, 4]], // the field beside the start line, its dirt track round the edge
 });
 const DIRT = '#c4a274';
 
@@ -124,7 +124,7 @@ export function fieldItems(v, tiles, items) {
   const cam = v.cam;
   for (const t of tiles) {
     const dist = Math.hypot(t.cx - cam.x, t.cy - cam.y);
-    if (dist - t.r > 520) continue;
+    if (dist - t.r > 1000) continue;
     const f = v.ahead(t.cx, t.cy, t.r + 5);
     if (!f && dist > t.r + 5) continue;
     // sorted by its far edge: the things standing on it come after
@@ -133,7 +133,7 @@ export function fieldItems(v, tiles, items) {
   }
   for (const r of v.raised ?? []) {
     const dist = Math.hypot(r.cx - cam.x, r.cy - cam.y);
-    if (dist - r.r > 520) continue;
+    if (dist - r.r > 1000) continue;
     const f = v.ahead(r.cx, r.cy, r.r + 5);
     if (!f && dist > r.r + 5) continue;
     // sorted by its middle: the runners on the course beside it, nearer than that, stand in front
@@ -160,9 +160,9 @@ function drawTile(v, ctx, t, fog) {
 /**
  * @typedef {{ cx: number, cy: number, r: number, zTop: number, local: (x: number, y: number) => [number, number],
  *   at: (a: number, b: number) => number, top: Quad, outer: Quad, inner: Quad, lane: Quad, stripes: Quad[],
- *   banks: { q: Quad, nx: number, ny: number, mx: number, my: number }[], fence: [number, number][][] }} Raised
+ *   banks: { q: Quad, nx: number, ny: number, mx: number, my: number, n: number }[], fence: [number, number][][] }} Raised
  */
-const TRACK = '#b9714c', LAWN_TOP = '#679a3c', MARGIN = '#7f9450', BANK = '#6d8740';
+const TRACK = '#b9714c', LAWN_TOP = '#679a3c', MARGIN = '#7f9450', BANK = '#b9b2a3', COPING = '#d6d0c2';
 
 /**
  * A raised field: the lawn round a map cell, squared off along its long side, kept clear of the course,
@@ -250,11 +250,11 @@ function raisedField(v, aw, T, kind, ci, cj, up, ring) {
     stripes.push(flat([[a, bc - h0], [a + sw, bc - h1], [a + sw, bc + h1], [a, bc + h0]], 0.03));
   }
   // the bank: each side one smooth slope, its foot a fixed way out on the land (never above the top)
-  const banks = [], OUT = 6;
+  const banks = [], OUT = 0.25; // a retaining wall: straight down to the land
   /** a point of the foot @param {number} a @param {number} b */
   const footAt = (a, b) => {
     const [x, y] = world(a, b, 0);
-    return /** @type {[number, number, number]} */ ([x, y, Math.min(terrainZ(T, x, y), zTop) - 0.08]);
+    return /** @type {[number, number, number]} */ ([x, y, Math.min(terrainZ(T, x, y), zTop) - 0.4]);
   };
   const nrm = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // outward, for the corners in order
   for (let s = 0; s < 4; s++) {
@@ -265,7 +265,7 @@ function raisedField(v, aw, T, kind, ci, cj, up, ring) {
       top.push(world(a, b, zTop)); foot.push(footAt(a + na * OUT, b + nb * OUT));
     }
     const [mx, my] = world((pa + qa) / 2, (pb + qb) / 2, 0), [ex, ey] = world(na, nb, 0);
-    banks.push({ q: /** @type {Quad} */ ([...top, ...foot.reverse()]), nx: ex - ox, ny: ey - oy, mx, my });
+    banks.push({ q: /** @type {Quad} */ ([...top, ...foot.reverse()]), nx: ex - ox, ny: ey - oy, mx, my, n: m + 1 });
     // the rounded corner to the next side
     const [ma, mb] = nrm[(s + 1) % 4], c = [];
     for (let k = 0; k <= 4; k++) {
@@ -273,7 +273,7 @@ function raisedField(v, aw, T, kind, ci, cj, up, ring) {
       c.push(footAt(qa + Math.cos(an) * OUT, qb + Math.sin(an) * OUT));
     }
     const [cx2, cy2] = world(qa, qb, 0), [fx, fy] = world(na + ma, nb + mb, 0);
-    banks.push({ q: /** @type {Quad} */ ([world(qa, qb, zTop), ...c]), nx: fx - ox, ny: fy - oy, mx: cx2, my: cy2 });
+    banks.push({ q: /** @type {Quad} */ ([world(qa, qb, zTop), ...c]), nx: fx - ox, ny: fy - oy, mx: cx2, my: cy2, n: 0 });
   }
   const fence = corners.map(([a, b], s) => {
     const [c, d] = corners[(s + 1) % 4];
@@ -311,7 +311,15 @@ function drawRaised(v, ctx, f, fog) {
   const sides = f.fence.map((s, i) => ({ s, mx: (s[0][0] + s[1][0]) / 2, my: (s[0][1] + s[1][1]) / 2, nx: f.banks[i * 2].nx,
     ny: f.banks[i * 2].ny }));
   for (const sd of sides.filter((x) => !faces(x)).sort((p, q) => dist(q) - dist(p))) fenceSide(v, ctx, f, sd.s, fog, d);
-  for (const b of f.banks.filter(faces).sort((p, q) => dist(q) - dist(p))) v.poly(ctx, b.q, fog(BANK, d), true);
+  for (const b of f.banks.filter(faces).sort((p, q) => dist(q) - dist(p))) {
+    const L = Math.hypot(b.nx, b.ny) || 1, lit = (b.nx * 0.6 - b.ny * 0.8) / L; // concrete, lit from one side
+    v.poly(ctx, b.q, fog(shade(BANK, lit * 0.1), d), true);
+    if (!b.n) continue;
+    ctx.strokeStyle = fog(shade(BANK, -0.18), d); // the joints between its panels
+    for (let k = 1; k < b.n - 1; k++) v.line(ctx, v.proj(...b.q[k]), v.proj(...b.q[b.q.length - 1 - k]), 0.03);
+    ctx.strokeStyle = fog(COPING, d); // its coping along the top
+    for (let k = 1; k < b.n; k++) v.line(ctx, v.proj(...b.q[k - 1]), v.proj(...b.q[k]), 0.25);
+  }
   for (const sd of sides.filter(faces).sort((p, q) => dist(q) - dist(p))) fenceSide(v, ctx, f, sd.s, fog, d);
 }
 

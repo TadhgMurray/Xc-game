@@ -614,7 +614,7 @@ export class ChaseScenery {
   shadows(ctx, list) {
     if ((this.wxs?.fog ?? 0) > 0.5) return;
     for (const { t, z, d, cy } of list) {
-      if (d > 300) continue;
+      if (d > 600) continue;
       // close by, one crown's shade is half the screen, a dark blob with no tree to throw it in view
       const fade = (1 - clamp(d / 900, 0, 1) * 0.6) * clamp((d - 10) / 30, 0, 1);
       if (fade <= 0) continue;
