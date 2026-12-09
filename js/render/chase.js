@@ -915,7 +915,7 @@ export class ChaseView {
   courseStrip(F, a, b) {
     const { ctx } = F, th = this.sc.theme, tr = this.sc.track, D = tr.D, d = depthOf(a, b);
     let col = SURF[a.terr] ?? th.dirt;
-    if (a.terr === 'grass') col = mix(th.grass, '#d9cf9a', 0.12);
+    if (a.terr === 'grass') col = th.dry && this.scn?.aerial ? GROUND_COL.lawn ?? th.grass : mix(th.grass, '#d9cf9a', 0.12); // a watered lawn in a dry venue
     if (a.terr === 'mud') col = mix(th.dirt, '#3e2b1d', 0.5);
     col = shade(this.scn?.courseColor(a, col) ?? col, this.gradeShade(a.g));
     this.poly(ctx, this.band(a, b, 0, 0.02), F.fog(col, d), true);

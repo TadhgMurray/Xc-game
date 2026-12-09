@@ -73,7 +73,8 @@ export const XC_COURSES = [
       [1607, 1872, 'Switchbacks', 'dirt', 4], [1872, 2572, 'The Corridor', 'dirt', 5],
       [2572, 2689, 'Lot L Crossing', 'paved', 12], [2689, 2933, 'The Saddle', 'dirt', 5],
       [2933, 3820, 'Reservoir Hill', 'dirt', 5], [3820, 4038, 'Saddle Return', 'dirt', 5],
-      [4038, 4262, 'Return Airstrip', 'paved', 12], [4262, 4457, "Goff's Gauntlet", 'dirt', 8],
+      [4038, 4160, 'Return Airstrip', 'paved', 12], [4160, 4245, 'The Lawn', 'grass', 10],
+      [4245, 4262, 'Return Airstrip', 'paved', 12], [4262, 4457, "Goff's Gauntlet", 'dirt', 8],
       [4457, 4828, 'Hilmer Lodge Stadium', 'track', 10]],
     features: [],
     landmarks: [

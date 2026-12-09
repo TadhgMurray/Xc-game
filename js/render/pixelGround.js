@@ -233,6 +233,7 @@ const PICK = { grass: grassKind, woods: woodsKind, dirt: trailKind, gravel: trai
 function courseKind(r, s, l, g) {
   if (g.t === 'paved' || g.t === 'track') return null;
   if (g.t === 'mud' || (g.onLine && g.mud > 0.45)) return mudKind(r, s, l, g, 'mud');
+  if (g.t === 'grass' && g.dry) return r < 0.5 ? 'lawn' : null; // a watered lawn in a dry country (Mt. SAC's)
   return PICK[g.t]?.(r, s, l, g, patch(s, l, 25) < 0.45 ? 'earthD' : 'earthL') ?? null;
 }
 

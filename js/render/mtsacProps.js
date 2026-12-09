@@ -21,13 +21,16 @@ const TRACK0 = 4457;
 const inSpans = (s, spans) => spans.some(([a, b]) => s >= a && s <= b);
 
 // Video-accurate Mt. SAC zones (metres along the 4,828 m 3-mile layout, traced from the HS map of 10/08/24)
-const WOOD_L = /** @type {[number, number][]} */ ([[181, 331], [732, 894], [1447, 1582], [2731, 2904], [3794, 3998]]);
-const WOOD_R = /** @type {[number, number][]} */ ([[159, 181], [181, 297], [1467, 1582], [2731, 2904], [2928, 2993]]);
+const WOOD_L = /** @type {[number, number][]} */ ([[181, 331], [732, 894], [1447, 1582], [2731, 2904], [3794, 3998], [4045, 4150]]);
+const WOOD_R = /** @type {[number, number][]} */ ([[159, 181], [181, 297], [1467, 1582], [2731, 2904], [2928, 2993], [3960, 4034]]);
 const CHAIN_L = /** @type {[number, number][]} */ ([[3031, 3171]]);
 const CHAIN_R = /** @type {[number, number][]} */ ([[2280, 2572]]);
-const ROAD_LINES = /** @type {[number, number][]} */ ([[0, 159], [2572, 2689], [4038, 4262]]);
+const ROAD_LINES = /** @type {[number, number][]} */ ([[0, 159], [2572, 2689], [4038, 4160], [4245, 4262]]);
 const GAUNTLET_WALL = /** @type {[number, number][]} */ ([[4276, 4456]]);
-const GREEN_LAWN_L = /** @type {[number, number][]} */ ([[4100, 4260]]);
+// the black iron fence along the lawn's far side, between it and the car park (video 11:00)
+const IRON_L = /** @type {[number, number][]} */ ([[4160, 4245]]);
+/** the iron fence's offset past the course's edge */
+const LAWN_W = 2;
 const TREE_GROVES = /** @type {[number, number][]} */ ([[0, 159], [1299, 1760], [2416, 2572], [2796, 2904], [3171, 3395]]);
 
 /** @type {WeakMap<object, Map<number, boolean>>} */
@@ -66,7 +69,7 @@ export function mtsacTreeTries(p) {
  * @param {number} mm */
 export function mtsacFenced(mm) {
   return mm >= TRACK0 || inSpans(mm, WOOD_L) || inSpans(mm, WOOD_R) || inSpans(mm, CHAIN_L) || inSpans(mm, CHAIN_R)
-    || inSpans(mm, GAUNTLET_WALL);
+    || inSpans(mm, GAUNTLET_WALL) || inSpans(mm, IRON_L);
 }
 
 /** What edges Mt. SAC's course at metre mm on one side (-1 the runner's left, 1 the right): a wood fence, chain-link,
@@ -83,7 +86,7 @@ export function mtsacEdge(mm, side) {
 /** Verge overrides for track-finish sections (any XC course) and Mt. SAC's viewing lawn & stadium stands.
  * @param {View} v @param {Frame} F @param {Sample} a @param {Sample} b @param {{ d: number, vw: number }} o */
 export function xcSpecialVerge(v, F, a, b, { d, vw }) {
-  const ctx = F.ctx, mtsac = v.sc.course.id === 'mtsac';
+  const ctx = F.ctx;
   if (a.terr === 'track') {
     // Hilmer Lodge Stadium: bright green turf infield on the left (-1), concrete concourse + stands on the right (+1)
     const infield = [v.edge(a, -(a.hw + vw), 0), v.edge(b, -(b.hw + vw), 0), v.edge(b, -b.hw, 0), v.edge(a, -a.hw, 0)];
@@ -91,10 +94,6 @@ export function xcSpecialVerge(v, F, a, b, { d, vw }) {
     const apron = [v.edge(a, a.hw, 0), v.edge(b, b.hw, 0), v.edge(b, b.hw + vw, 0), v.edge(a, a.hw + vw, 0)];
     v.poly(ctx, apron, F.fog('#989a96', d), true);
     return true; // the stands go up with the runners (mtsacItems)
-  }
-  if (mtsac && inSpans(a.s, GREEN_LAWN_L)) {
-    const lawn = [v.edge(a, -(a.hw + 24), 0.02), v.edge(b, -(b.hw + 24), 0.02), v.edge(b, -b.hw, 0.02), v.edge(a, -a.hw, 0.02)];
-    v.poly(ctx, lawn, F.fog('#4d8532', d), true);
   }
   return false;
 }
@@ -131,6 +130,7 @@ export function mtsacItems(v, items, cs, sMax) {
   const add = (s, draw) => { if (s > cs + 0.3 && s < sMax) items.push({ s, k: 'scn', draw }); };
   add(2596, (ctx, fog) => drawOverpass(v, ctx, 2596, fog));
   add(3634, (ctx, fog) => drawSummitTower(v, ctx, 3634, fog));
+  add(3652, (ctx, fog) => drawShade(v, ctx, 3652, fog));
   add(4251, (ctx, fog) => drawScoreboard(v, ctx, 4251, fog));
   for (let s = 4494; s <= 4809; s += 75) add(s, (ctx, fog) => drawLightTower(v, ctx, s, fog));
   // fences, walls and the stands in 2 m lengths, sorted in with the runners and the trees, so
@@ -146,6 +146,7 @@ export function mtsacItems(v, items, cs, sMax) {
       if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) add(s0 + 0.01, (ctx, fog) => chainFence(v, ctx, s0, s1, side, fog));
     }
     if (inSpans(mid, GAUNTLET_WALL)) add(s0 + 0.01, (ctx, fog) => gauntletWall(v, ctx, s0, s1, fog));
+    if (inSpans(mid, IRON_L)) add(s0 + 0.01, (ctx, fog) => ironFence(v, ctx, s0, s1, -1, fog));
     // Hilmer Lodge: the grandstand along the home straight only; round the rest of the oval a low grass berm
     if (mid >= D - 95 && mid <= D) add(s0 + 0.01, (ctx, fog) => stands(v, ctx, s0, s1, fog));
     else if (mid >= TRACK0 + 6 && mid < D - 95) add(s0 + 0.01, (ctx, fog) => berm(v, ctx, s0, s1, fog));
@@ -186,6 +187,7 @@ export function mtsacGeometry(v) {
   const at = (s) => { const a = v.at(s); rec.cam = { x: a.x, y: a.y, z: 1e4 }; };
   at(2596); drawOverpass(rec, ctx, 2596, fog);
   at(3634); drawSummitTower(rec, ctx, 3634, fog);
+  at(3652); drawShade(rec, ctx, 3652, fog);
   at(4251); drawScoreboard(rec, ctx, 4251, fog);
   for (let s = 4494; s <= 4809; s += 75) { at(s); drawLightTower(rec, ctx, s, fog); }
   for (let m = 0; m < D; m += 2) {
@@ -198,6 +200,7 @@ export function mtsacGeometry(v) {
       if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) chainFence(rec, ctx, s0, s1, side, fog);
     }
     if (inSpans(mid, GAUNTLET_WALL)) gauntletWall(rec, ctx, s0, s1, fog);
+    if (inSpans(mid, IRON_L)) ironFence(rec, ctx, s0, s1, -1, fog);
     if (mid >= D - 95 && mid <= D) stands(rec, ctx, s0, s1, fog);
     else if (mid >= TRACK0 + 6 && mid < D - 95) berm(rec, ctx, s0, s1, fog);
   }
@@ -290,6 +293,31 @@ function chainFence(v, ctx, s0, s1, side, fog) {
   v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 1.95, 2.05), steel);
   v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 0.02, 0.07), steel);
   for (let p = Math.ceil(s0 / 3) * 3; p < s1; p += 3) post(v, ctx, p, o(p), 0.07, 2.1, steel);
+}
+
+/** The black iron picket fence between the Return Airstrip's lawn and the car park (video 11:00): square posts
+ * every 2.4 m, a rail top and bottom, and the pickets, close enough to read as a dark screen one sees through.
+ * @param {View} v @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} side @param {Fog} fog */
+function ironFence(v, ctx, s0, s1, side, fog) {
+  const o = (/** @type {number} */ s) => side * (v.hw(s) + LAWN_W), d = far(v, s0, o(s0));
+  const iron = fog('#24282d', d);
+  ctx.globalAlpha = 0.42;
+  v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 0.1, 1.75), iron);
+  ctx.globalAlpha = 1;
+  for (const h of [0.1, 1.68]) v.poly(ctx, along(v, s0, s1, o(s0), o(s1), h, h + 0.07), iron);
+  for (let p = Math.ceil(s0 / 2.4) * 2.4; p < s1; p += 2.4) post(v, ctx, p, o(p), 0.08, 1.85, iron);
+}
+
+/** The shade shelter by the summit tower (video 9:30): four steel posts and a flat dark roof, 8 m by 4 m,
+ * 7 m off the trail on the right. @param {View} v @param {Ctx} ctx @param {number} s @param {Fog} fog */
+function drawShade(v, ctx, s, fog) {
+  const o0 = v.hw(s) + 7, o1 = o0 + 4, d = far(v, s, o0);
+  const steel = fog('#6c7176', d), roof = fog('#3b4046', d);
+  for (const ss of [s - 4, s + 4]) for (const o of [o0, o1]) post(v, ctx, ss, o, 0.1, 2.6, steel);
+  const rec = /** @type {any} */ (v).box;
+  if (rec) { rec([[s - 4.3, o0 - 0.3], [s + 4.3, o0 - 0.3], [s + 4.3, o1 + 0.3], [s - 4.3, o1 + 0.3]].map(([a, b]) => v.side(v.at(a), b)), 2.6, 2.75, '#3b4046'); return; }
+  v.poly(ctx, along(v, s - 4.3, s + 4.3, o0 - 0.3, o0 - 0.3, 2.6, 2.75), roof);
+  v.poly(ctx, [W3(v, s - 4.3, o0 - 0.3, 2.75), W3(v, s + 4.3, o0 - 0.3, 2.75), W3(v, s + 4.3, o1 + 0.3, 2.75), W3(v, s - 4.3, o1 + 0.3, 2.75)], roof);
 }
 
 /** Goff's Gauntlet: the white retaining wall on the right with the stadium's black iron fence on it (video 11:20).
