@@ -23,6 +23,7 @@ import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfield
 import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems } from './mtsacProps.js';
 import { GROUND_COL } from './aerialWorld.js';
 import { placeBlocks, blockItems } from './aerialBuildings.js';
+import { buildTerrain, drawTerrain, terrainZ } from './aerialTerrain.js';
 import { AERIALS } from '../data/aerials.js';
 
 // the verge in bands out from the course edge (m), each coloured as the venue's map has it
@@ -87,6 +88,8 @@ export class ChaseView {
   /** @type {Arr} */ X = F0; /** @type {Arr} */ Y = F0; /** @type {Arr} */ TX = F0; /** @type {Arr} */ TY = F0;
   /** @type {Arr} */ K = F0; /** @type {Arr} */ hwL = F0;
   /** @type {ArrayLike<string>} */ terrL = [];
+  /** the camera's own yaw and pitch while a frame is drawn from art-grid copies of them */
+  yawS = 0; pitchS = 0; snapped = false;
   lap = 1; yaw = 0; pitch = 0; roll = 0; lat = 0; F = 1; cx = 0; cyS = 0; cy_ = 1; sy_ = 0; cp_ = 1; sp_ = 0;
   /** @type {number | null} */ cs = null;
   /** @type {Runner | null} */ lastF = null;
@@ -96,6 +99,7 @@ export class ChaseView {
   /** @type {ChaseScenery | null} */ scn = null;
   /** @type {Tree[][]} */ buckets = [];
   /** @type {import('./aerialBuildings.js').Block[]} */ blocks = [];
+  /** @type {import('./aerialTerrain.js').Terrain | null} */ terrain = null;
   /** @type {{ k: number, ox: number, oy: number } | undefined} */ placed;
   mk = 1;
   /** @type {Map<Feature, number>} */ millSide = new Map();
@@ -113,7 +117,7 @@ export class ChaseView {
   // ---------------------------------------------------------------- geometry
   build() {
     const sc = this.sc, course = sc.course, plan = sc.race.plan;
-    Object.assign(this, course.track ? plan : chasePlan(plan)); // cross country: tight bends eased out
+    Object.assign(this, course.track ? plan : chasePlan(plan, !!course.exact)); // cross country: tight bends eased out
     this.geom = course.track ? ovalOf(course) : null;
     this.indoor = !!course.indoor;
     if (this.indoor) this.hall = this.buildHall();
@@ -169,9 +173,12 @@ export class ChaseView {
       });
     }
     if (this.scn?.aerial) {
+      this.terrain = buildTerrain(this, this.scn.aerial, (p) => elevLap(p) * EX, sc.theme.rough);
       this.plantAerial(clear, elevLap);
       this.blocks = placeBlocks(this, this.placed ?? { k: this.mk, ox: 0, oy: 0 }, AERIALS[course.id]?.buildings ?? [],
           (p) => elevLap(p) * EX);
+      const T = this.terrain;
+      for (const b of this.blocks) b.z = Math.min(...b.pts.map(([x, y]) => terrainZ(T, x, y))); // on the land, its low corner
     }
   }
   /**
@@ -200,7 +207,8 @@ export class ChaseView {
       if (best < 0 || bd < hwL[best] + 2 || !clear(cx, cy, 1.5)) continue;
       if (bd > 90 && R(5) > 0.45) continue; // the far groves thinner: past 90 m they read as a mass anyway
       const kind = sc.treeKinds[Math.floor(R(2) * sc.treeKinds.length)];
-      this.buckets[Math.floor(best / 8)].push({ p: best, x: cx, y: cy, z: elevLap(best) * EX, h: 7 + R(3) * 7, kind,
+      const z = this.terrain ? terrainZ(this.terrain, cx, cy) : elevLap(best) * EX; // on the land where it stands
+      this.buckets[Math.floor(best / 8)].push({ p: best, x: cx, y: cy, z, h: 7 + R(3) * 7, kind,
         v: Math.floor(R(4) * 6) });
     }
   }
@@ -378,6 +386,30 @@ export class ChaseView {
     this.cx = W / 2; this.cyS = Hv * 0.44;
     this.cy_ = Math.cos(this.yaw); this.sy_ = Math.sin(this.yaw); this.cp_ = Math.cos(this.pitch);
     this.sp_ = Math.sin(this.pitch);
+  }
+  /**
+   * The pixel style turns the camera in whole art pixels, like a pixel-art game, and the finished
+   * picture is put on screen the rest of the way over (Scene.blit): the far land glides at screen
+   * pixels instead of standing still and then jumping three. @param {number} Hv
+   */
+  snap(Hv) {
+    const sc = this.sc, q = 1 / (this.F * sc.dpr), D = 1e4;
+    this.yawS = this.yaw; this.pitchS = this.pitch; this.snapped = true;
+    // the point at the centre of the true view...
+    const P = [this.cam.x + D * this.cp_ * this.cy_, this.cam.y + D * this.cp_ * this.sy_, this.cam.z - D * this.sp_];
+    this.yaw = Math.round(this.yaw / q) * q; this.pitch = Math.round(this.pitch / q) * q;
+    this.lens(sc.W, Hv);
+    // ...is where the snapped view puts it; the picture moves by the difference, turned with the roll
+    const p = this.proj(P[0], P[1], P[2]);
+    if (!p) return;
+    const dx = this.cx - p.x, dy = this.cyS - p.y, c = Math.cos(this.roll), s = Math.sin(this.roll);
+    sc.sub = [(dx * c - dy * s) * sc.devDpr, (dx * s + dy * c) * sc.devDpr];
+  }
+  /** back to the camera's own yaw and pitch once the frame is drawn (the labels and the next frame's easing use them) */
+  unsnap() {
+    if (!this.snapped) return;
+    this.yaw = this.yawS; this.pitch = this.pitchS; this.snapped = false;
+    this.lens(this.sc.W, this.sc.H - this.sc.insetBottom);
   }
   /** @param {number} s @returns {Spot} */
   spot(s) { return { a: this.at(s), z: this.z(s) }; }
@@ -588,6 +620,7 @@ export class ChaseView {
     const { W, H, theme: th, track: tr } = sc, Hv = H - sc.insetBottom, f = this.setCamera(dt), cs = this.cs;
     if (cs == null) return;
     this.lens(W, Hv);
+    if (sc.pixel) this.snap(Hv);
     const horizon = this.cyS - this.F * Math.tan(this.pitch), rolled = Math.abs(this.roll) > 1e-4;
     // a roll of the camera turns the whole picture about the centre of view
     if (rolled) { ctx.save(); ctx.translate(this.cx, this.cyS); ctx.rotate(this.roll); ctx.translate(-this.cx,
@@ -643,6 +676,7 @@ export class ChaseView {
       ctx.fillStyle = gnd; ctx.fillRect(-W * 0.3, Math.max(-H * 0.3, horizon), W * 1.6, H * 1.6);
       if (this.hall) drawHall(this, ctx, W, horizon, this.hall);
     } else backdrop(this, F, fogD);
+    if (this.terrain) drawTerrain(this, ctx, this.terrain, F.fog); // the venue's land, under the course
     this.strips(F);
     // grass blades and clods fixed to the ground near the camera
     if (this.scn) this.scn.tufts(ctx, (s) => F.clip[sIndex(F.S, s)]);
@@ -893,10 +927,11 @@ export class ChaseView {
       if (terr === 'grass') col = mix(th.grass, '#d9cf9a', 0.12);
       // the hillside it lies on, down to the near ground's line at its depth, and its verge: without them a stretch
       // up a hill floated in the sky on nothing
-      const hill = F.fog(th.rough, dm), ctx = F.ctx;
+      const hill = F.fog(th.rough, dm), ctx = F.ctx, onLand = !!this.terrain; // with the land drawn, it lies on that
       // shaded as a slope in the sun: darker where it rises to the stretch on top, paler at its foot
       const top = Math.min(...g.map((e) => this.proj(e.a.x, e.a.y, e.z)?.y ?? F.H)), foot = Math.max(...g.map((e) => e.by));
-      if (foot > top + 2) {
+      if (onLand) ctx.fillStyle = 'rgba(0,0,0,0)';
+      else if (foot > top + 2) {
         const gr = ctx.createLinearGradient(0, top, 0, foot);
         gr.addColorStop(0, F.fog(shade(th.rough, -0.1), dm)); gr.addColorStop(1, F.fog(shade(th.rough, 0.03), dm * 0.8));
         ctx.fillStyle = gr;

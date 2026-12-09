@@ -115,6 +115,8 @@ export class Scene {
     /** @type {ReturnType<typeof ovalOf> | null} */ this.geom = null;
     this.seed = 0; this.sunDir = 1; this.cold = false; this.wet = false; this.lying = 0;
     /** @type {import('./sceneTypes.js').SceneFeature[]} */ this.hays = [];
+    /** @type {[number, number]} the art canvas's offset on screen, in device pixels (blit) */
+    this.sub = [0, 0];
     this.W = 0; this.H = 0; this.dpr = 1; this.devDpr = 1; this.artPx = 1; this.fine = 1; this.basePpm = 0;
     this.baseY = 0; this.horizonY = 0; this.farTreeBase = 0; this.topDepth = 0; this.skyFor = -1;
     /** @type {HTMLCanvasElement | null} */ this.art = null;
@@ -494,9 +496,11 @@ export class Scene {
       this.chase ??= new ChaseView(this);
       this.ppm ||= this.basePpm;
       const hid = this.hideClip(ctx);
+      this.sub = [0, 0];
       this.chase.frame(ctx, dt);
       this.drawWeather(ctx, dt);
       if (hid) ctx.restore();
+      this.chase.unsnap();
       this.finish(ctx, this.chase.s0 ?? 0, this.chase.s1 ?? 0, dt);
       return;
     }
@@ -505,9 +509,13 @@ export class Scene {
     // the pixel style scrolls in whole art pixels, like a pixel-art game: the camera is drawn
     // from a copy snapped to the art grid, and eases on from where it really is
     const camRaw = this.camS, elevRaw = this.camElev;
+    this.sub = [0, 0];
     if (this.pixel) {
       const q = this.ppm * dpr, qe = this.ppm * this.ex * dpr;
       this.camS = Math.round(camRaw * q) / q; this.camElev = Math.round(elevRaw * qe) / qe;
+      // ...and the finished picture is put on screen that fraction of an art pixel over, so the
+      // whole scene glides at screen pixels instead of ticking along in steps of three
+      this.sub = [(this.camS - camRaw) * this.ppm * this.devDpr, (elevRaw - this.camElev) * this.ppm * this.ex * this.devDpr];
     }
     const Hv = this.H - this.insetBottom;
     this.baseY = Hv * (this.course.track ? 0.9 : 0.84);
@@ -576,7 +584,7 @@ export class Scene {
     if (art && pp && quant && this.gq && !pp.layer) { // the palette pass on the GPU (gpuQuant.js)
       const out = this.out, A = this.artPx, g = this.gq.render(art);
       out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
-      out.drawImage(g, 0, 0, art.width * A, art.height * A);
+      this.blit(out, g, art.width * A, art.height * A);
       out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
       this.drawLabels(out, s0, s1, dt);
       return;
@@ -590,8 +598,8 @@ export class Scene {
       ctx.putImageData(img, 0, 0);
       const out = this.out, A = this.artPx;
       out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
-      out.drawImage(art, 0, 0, art.width * A, art.height * A);
-      pp.compose(out, img, A); // the people, on their finer grid
+      this.blit(out, art, art.width * A, art.height * A);
+      pp.compose(out, img, A, Math.round(this.sub[0]), Math.round(this.sub[1])); // the people, on their finer grid
       out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
       this.drawLabels(out, s0, s1, dt);
       return;
@@ -600,6 +608,21 @@ export class Scene {
     this.drawLabels(ctx, s0, s1, dt);
     ctx.drawImage(this.vignette, 0, 0, W, H);
     if (this.grain) { ctx.fillStyle = this.grain; ctx.fillRect(0, 0, W, H); }
+  }
+
+  /**
+   * The art canvas on screen, moved by the camera's fraction of an art pixel (this.sub, whole device
+   * pixels), with its edge rows stretched over the sliver that uncovers.
+   * @param {Ctx} out @param {CanvasImageSource} img @param {number} w @param {number} h
+   */
+  blit(out, img, w, h) {
+    const dx = Math.round(this.sub?.[0] ?? 0), dy = Math.round(this.sub?.[1] ?? 0);
+    const iw = /** @type {HTMLCanvasElement} */ (img).width, ih = /** @type {HTMLCanvasElement} */ (img).height;
+    if (dx > 0) out.drawImage(img, 0, 0, 1, ih, 0, dy, dx, h);
+    if (dx < 0) out.drawImage(img, iw - 1, 0, 1, ih, w + dx, dy, -dx, h);
+    if (dy > 0) out.drawImage(img, 0, 0, iw, 1, dx, 0, w, dy);
+    if (dy < 0) out.drawImage(img, 0, ih - 1, iw, 1, dx, h + dy, w, -dy);
+    out.drawImage(img, dx, dy, w, h);
   }
 
   // ---------------------------------------------------------------- projection

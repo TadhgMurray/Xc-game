@@ -211,9 +211,9 @@ export class PixelPeople {
   /**
    * The finished art frame (after the palette pass) is on `out` at A device pixels per art pixel:
    * draw the people's fine pixels over it.
-   * @param {CanvasRenderingContext2D} out @param {ImageData} img @param {number} A
+   * @param {CanvasRenderingContext2D} out @param {ImageData} img @param {number} A @param {number} [dx] @param {number} [dy] its offset on screen
    */
-  compose(out, img, A) {
+  compose(out, img, A, dx = 0, dy = 0) {
     const L = this.layer;
     if (!L?.compose(new Uint32Array(img.data.buffer, img.data.byteOffset, img.width * img.height))) return;
     const f = this.f, FW = L.w * f, FH = L.h * f;
@@ -232,7 +232,7 @@ export class PixelPeople {
       ox.putImageData(part, x0, y0); // the whole box, empty cells too
     }
     out.save(); out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
-    for (const [x0, y0, x1, y1] of L.boxes) out.drawImage(ov, x0, y0, x1 - x0, y1 - y0, x0 * s, y0 * s, (x1 - x0) * s,
+    for (const [x0, y0, x1, y1] of L.boxes) out.drawImage(ov, x0, y0, x1 - x0, y1 - y0, x0 * s + dx, y0 * s + dy, (x1 - x0) * s,
         (y1 - y0) * s);
     out.restore();
     L.clear();

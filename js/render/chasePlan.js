@@ -44,13 +44,16 @@ function bendsOf(X, Y, lap, n, open = false) {
   return { TX, TY, K };
 }
 
+// a course traced line for line off a map (Mt. SAC) keeps the corners the tracing made where a road meets a
+// road: there every bend is eased to a radius of at least 2.6 half-widths, and never under 10 m
+let traced = false;
 /** how far a bend at p is from being wide enough (> 0: too tight) @param {Arr} K @param {Arr} hwL @param {number} p */
-const over = (K, hwL, p) => Math.abs(K[p]) * hwL[p] * MARGIN - 1;
+const over = (K, hwL, p) => Math.abs(K[p]) * (traced ? Math.max(hwL[p] * 2.6, 10) : hwL[p] * MARGIN) - 1;
 
-/** @param {Plan} plan @returns {Plan} */
-export function chasePlan(plan) {
+/** @param {Plan} plan @param {boolean} [exact] a course traced off its map, corners and all @returns {Plan} */
+export function chasePlan(plan, exact = false) {
   let P = plans.get(plan);
-  if (!P) plans.set(plan, (P = ease(plan)));
+  if (!P) { traced = exact; plans.set(plan, (P = ease(plan))); traced = false; }
   return P;
 }
 
@@ -102,7 +105,7 @@ function ease(plan) {
     for (let j = -25; j <= 25; j++) m += hwL[wrap(p + j)];
     rad[p] = Math.round(Math.min(40, Math.max(4, m / 51)));
   }
-  for (let it = 0; it < 200; it++) {
+  for (let it = 0; it < (traced ? 600 : 200); it++) {
     // fully near a bend that's too tight, tapering off over a course width or two either side
     w.fill(0);
     let any = false;
