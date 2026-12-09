@@ -16,17 +16,19 @@ import { rnd as H1 } from './pixelGround.js';
 /** @typedef {[number, number, number]} Vec3 */
 
 /** @param {number} s @param {[number, number][]} spans */
+/** where the course comes onto the Hilmer Lodge Stadium track (lap metres) */
+const TRACK0 = 4491;
 const inSpans = (s, spans) => spans.some(([a, b]) => s >= a && s <= b);
 
 // Video-accurate Mt. SAC zones (metres along the 4,828 m 3-mile layout, traced from the HS map of 10/08/24)
-const WOOD_L = /** @type {[number, number][]} */ ([[175, 325], [720, 881], [1427, 1561], [2791, 2938], [3879, 4044]]);
-const WOOD_R = /** @type {[number, number][]} */ ([[154, 175], [175, 290], [1447, 1561], [2791, 2938], [2957, 3026]]);
-const CHAIN_L = /** @type {[number, number][]} */ ([[3066, 3216]]);
-const CHAIN_R = /** @type {[number, number][]} */ ([[2291, 2560]]);
-const ROAD_LINES = /** @type {[number, number][]} */ ([[0, 154], [2560, 2756], [4081, 4328]]);
-const GAUNTLET_WALL = /** @type {[number, number][]} */ ([[4338, 4462]]);
-const GREEN_LAWN_L = /** @type {[number, number][]} */ ([[4149, 4326]]);
-const TREE_GROVES = /** @type {[number, number][]} */ ([[0, 154], [1281, 1775], [2416, 2560], [2846, 2938], [3216, 3454]]);
+const WOOD_L = /** @type {[number, number][]} */ ([[196, 345], [738, 898], [1442, 1575], [2768, 2928], [3852, 4044]]);
+const WOOD_R = /** @type {[number, number][]} */ ([[175, 196], [196, 310], [1462, 1575], [2768, 2928], [2949, 3017]]);
+const CHAIN_L = /** @type {[number, number][]} */ ([[3056, 3203]]);
+const CHAIN_R = /** @type {[number, number][]} */ ([[2312, 2604]]);
+const ROAD_LINES = /** @type {[number, number][]} */ ([[0, 175], [2604, 2730], [4081, 4312]]);
+const GAUNTLET_WALL = /** @type {[number, number][]} */ ([[4325, 4490]]);
+const GREEN_LAWN_L = /** @type {[number, number][]} */ ([[4145, 4310]]);
+const TREE_GROVES = /** @type {[number, number][]} */ ([[0, 175], [1296, 1775], [2448, 2604], [2828, 2928], [3203, 3436]]);
 
 /** @type {WeakMap<object, Map<number, boolean>>} */
 const crossCache = new WeakMap();
@@ -54,16 +56,16 @@ function onOtherStretch(v, m, side) {
 /** Video-accurate tree density for Mt. SAC: lush groves in shaded cuts, open chaparral on hills, none in stadium.
  * @param {number} p @returns {number[][]} */
 export function mtsacTreeTries(p) {
-  if (p >= 4463) return []; // Hilmer Lodge Stadium
+  if (p >= TRACK0) return []; // Hilmer Lodge Stadium
   if (inSpans(p, TREE_GROVES)) return [[0.65, 1.5, 8], [0.45, 9, 26]];
-  if (p >= 154 && p <= 1585) return [[0.06, 16, 40]]; // Valley Loop perimeter
+  if (p >= 175 && p <= 1599) return [[0.06, 16, 40]]; // Valley Loop perimeter
   return []; // exposed Switchbacks ridge, Reservoir Hill, Return Airstrip, Gauntlet
 }
 
 /** Whether Mt. SAC has a permanent fence/wall at metre mm (suppresses generic XC ropes/stakes).
  * @param {number} mm */
 export function mtsacFenced(mm) {
-  return mm >= 4463 || inSpans(mm, WOOD_L) || inSpans(mm, WOOD_R) || inSpans(mm, CHAIN_L) || inSpans(mm, CHAIN_R)
+  return mm >= TRACK0 || inSpans(mm, WOOD_L) || inSpans(mm, WOOD_R) || inSpans(mm, CHAIN_L) || inSpans(mm, CHAIN_R)
     || inSpans(mm, GAUNTLET_WALL);
 }
 
@@ -71,7 +73,7 @@ export function mtsacFenced(mm) {
  * the Gauntlet's wall, the track's kerb, or null for the usual tape. @param {number} mm @param {number} side
  * @returns {'wood' | 'chain' | 'wall' | 'track' | null} */
 export function mtsacEdge(mm, side) {
-  if (mm >= 4463) return 'track';
+  if (mm >= TRACK0) return 'track';
   if (inSpans(mm, side < 0 ? WOOD_L : WOOD_R)) return 'wood';
   if (inSpans(mm, side < 0 ? CHAIN_L : CHAIN_R)) return 'chain';
   if (side > 0 && inSpans(mm, GAUNTLET_WALL)) return 'wall';
@@ -127,10 +129,10 @@ export function mtsacItems(v, items, cs, sMax) {
   if (v.sc.course.id !== 'mtsac') return;
   /** @param {number} s @param {(ctx: Ctx, fog: Fog) => void} draw */
   const add = (s, draw) => { if (s > cs + 0.3 && s < sMax) items.push({ s, k: 'scn', draw }); };
-  add(2600, (ctx, fog) => drawOverpass(v, ctx, 2600, fog));
-  add(3462, (ctx, fog) => drawSummitTower(v, ctx, 3462, fog));
-  add(4316, (ctx, fog) => drawScoreboard(v, ctx, 4316, fog));
-  for (let s = 4500; s <= 4810; s += 75) add(s, (ctx, fog) => drawLightTower(v, ctx, s, fog));
+  add(2630, (ctx, fog) => drawOverpass(v, ctx, 2630, fog));
+  add(3444, (ctx, fog) => drawSummitTower(v, ctx, 3444, fog));
+  add(4301, (ctx, fog) => drawScoreboard(v, ctx, 4301, fog));
+  for (let s = 4525; s <= 4811; s += 75) add(s, (ctx, fog) => drawLightTower(v, ctx, s, fog));
   // fences, walls, the garage and the stands in 2 m lengths, sorted in with the runners and the trees, so
   // what stands behind them is hidden and what stands in front covers them
   const end = sMax, D = v.sc.track.D;
@@ -144,13 +146,13 @@ export function mtsacItems(v, items, cs, sMax) {
       if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) add(s0 + 0.01, (ctx, fog) => chainFence(v, ctx, s0, s1, side, fog));
     }
     if (inSpans(mid, GAUNTLET_WALL)) add(s0 + 0.01, (ctx, fog) => gauntletWall(v, ctx, s0, s1, fog));
-    if (mid >= 3431 && mid <= 3504) add(s0 + 0.01, (ctx, fog) => garage(v, ctx, s0, s1, fog));
+    if (mid >= 3414 && mid <= 3485) add(s0 + 0.01, (ctx, fog) => garage(v, ctx, s0, s1, fog));
     // Hilmer Lodge: the grandstand along the home straight only; round the rest of the oval a low grass berm
     if (mid >= D - 95 && mid <= D) add(s0 + 0.01, (ctx, fog) => stands(v, ctx, s0, s1, fog));
-    else if (mid >= 4470 && mid < D - 95) add(s0 + 0.01, (ctx, fog) => berm(v, ctx, s0, s1, fog));
+    else if (mid >= TRACK0 + 6 && mid < D - 95) add(s0 + 0.01, (ctx, fog) => berm(v, ctx, s0, s1, fog));
   }
   // chaparral: coyote brush, sage and buckwheat dotted over the dry hillsides off the trail
-  const s1 = Math.min(sMax, 4463);
+  const s1 = Math.min(sMax, TRACK0);
   for (let m = Math.ceil((cs + 3) / 5) * 5; m < s1; m += 5) {
     if (inSpans(m, ROAD_LINES) || inSpans(m, GAUNTLET_WALL)) continue;
     for (const side of [-1, 1]) {
@@ -183,10 +185,10 @@ export function mtsacGeometry(v) {
   const fog = (/** @type {string} */ c) => c, D = v.sc.track.D;
   /** @param {number} s */
   const at = (s) => { const a = v.at(s); rec.cam = { x: a.x, y: a.y, z: 1e4 }; };
-  at(2600); drawOverpass(rec, ctx, 2600, fog);
-  at(3462); drawSummitTower(rec, ctx, 3462, fog);
-  at(4316); drawScoreboard(rec, ctx, 4316, fog);
-  for (let s = 4500; s <= 4810; s += 75) { at(s); drawLightTower(rec, ctx, s, fog); }
+  at(2630); drawOverpass(rec, ctx, 2630, fog);
+  at(3444); drawSummitTower(rec, ctx, 3444, fog);
+  at(4301); drawScoreboard(rec, ctx, 4301, fog);
+  for (let s = 4525; s <= 4811; s += 75) { at(s); drawLightTower(rec, ctx, s, fog); }
   for (let m = 0; m < D; m += 2) {
     const s0 = m, s1 = m + 2, mid = m + 1;
     at(mid);
@@ -197,9 +199,9 @@ export function mtsacGeometry(v) {
       if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) chainFence(rec, ctx, s0, s1, side, fog);
     }
     if (inSpans(mid, GAUNTLET_WALL)) gauntletWall(rec, ctx, s0, s1, fog);
-    if (mid >= 3431 && mid <= 3504) garage(rec, ctx, s0, s1, fog);
+    if (mid >= 3414 && mid <= 3485) garage(rec, ctx, s0, s1, fog);
     if (mid >= D - 95 && mid <= D) stands(rec, ctx, s0, s1, fog);
-    else if (mid >= 4470 && mid < D - 95) berm(rec, ctx, s0, s1, fog);
+    else if (mid >= TRACK0 + 6 && mid < D - 95) berm(rec, ctx, s0, s1, fog);
   }
   return out;
 }

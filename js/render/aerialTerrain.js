@@ -14,22 +14,28 @@ import { DEMS } from '../data/aerialDem.js';
 const demCache = new Map();
 /**
  * The real land's height at a world point (m), for a venue with one (js/data/aerialDem.js), or null.
- * @param {string} id @returns {((x: number, y: number) => number) | null}
+ * @param {string} id @param {{ k: number, ox: number, oy: number }} [placed] where the course's map lies in the world
+ * @returns {((x: number, y: number) => number) | null}
  */
-export function demOf(id) {
-  if (demCache.has(id)) return demCache.get(id) ?? null;
+export function demOf(id, placed) {
+  const key = placed ? `${id}|${placed.k}|${placed.ox}|${placed.oy}` : id;
+  if (demCache.has(key)) return demCache.get(key) ?? null;
   const d = DEMS[id];
   let f = null;
   if (d) {
     const bin = atob(d.b64), H = new Float32Array(d.nx * d.ny);
     for (let k = 0; k < H.length; k++) H[k] = 100 + (bin.charCodeAt(2 * k) | (bin.charCodeAt(2 * k + 1) << 8)) / 10;
-    f = (/** @type {number} */ x, /** @type {number} */ y) => {
+    const fit = d.fit, s = fit && placed ? fit.k / placed.k : 1;
+    // a world point to the world the heights were fitted to (the same map point)
+    const tx = fit && placed ? fit.ox - placed.ox * s : 0, ty = fit && placed ? fit.oy - placed.oy * s : 0;
+    f = (/** @type {number} */ x0, /** @type {number} */ y0) => {
+      const x = x0 * s + tx, y = y0 * s + ty;
       const fx = Math.max(0, Math.min(d.nx - 1.001, (x - d.x0) / d.step)), fy = Math.max(0, Math.min(d.ny - 1.001, (y - d.y0) / d.step));
       const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, w = fy - j, q = j * d.nx + i;
       return (H[q] * (1 - u) + H[q + 1] * u) * (1 - w) + (H[q + d.nx] * (1 - u) + H[q + d.nx + 1] * u) * w;
     };
   }
-  demCache.set(id, f);
+  demCache.set(key, f);
   return f;
 }
 
@@ -53,7 +59,7 @@ const MADE = new Set(['asphalt', 'roof', 'concrete', 'water', 'track', 'sand']);
  * @returns {Terrain}
  */
 export function buildTerrain(v, aw, zLap, rough) {
-  const { X, Y, lap } = v, dem = demOf(v.sc.course.id);
+  const { X, Y, lap } = v, dem = demOf(v.sc.course.id, v.placed);
   // with the real land's heights: the land is those (as steep as the course's are drawn), and only what
   // the course's own heights differ from them by is spread out from the course as below, so the course still
   // lies on it exactly
