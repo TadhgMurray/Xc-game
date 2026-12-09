@@ -69,6 +69,7 @@ export function ensureRunner(a) {
   if (!Array.isArray(a.qHist)) a.qHist = [];
   if (!Array.isArray(a.fHist)) a.fHist = [];
   if (!(typeof a.base === 'number')) a.base = mpw(a); // the miles they're built for, built up over months
+  if (!(typeof a.peak === 'number')) a.peak = Math.max(a.base, mpw(a)); // the most they've held for a month, fading slowly
   if (!(typeof a.qual === 'number')) a.qual = a.qHist.length ? a.qHist.reduce((x, y) => x + y, 0) / a.qHist.length : 0.55;
   a.wks ??= 0;
   if (a.plan !== undefined && (a.plan === null || typeof a.plan !== 'object' || !(a.plan.focus in FOCUS))) delete a.plan;
@@ -194,7 +195,7 @@ export function mileCeiling(a, tier) {
 export function background(a, tier, rng, mi, q) {
   ensureRunner(a);
   a.miHist = Array.from({ length: 8 }, () => clamp(Math.round(mi + rng.normal(0, mi * 0.08)), 0, MILES[tier].max));
-  a.base = mi; a.qual = q; a.qHist = []; a.fHist = [];
+  a.base = mi; a.peak = mi; a.qual = q; a.qHist = []; a.fHist = [];
   const was = trainLift(tier, { base: mi, qual: q, resp: a.resp ?? 1, qr: a.qr ?? 1 }).lift;
   const share = clamp(rng.normal(0.5, 0.2), 0.1, 0.95); // how much of where they are is their training
   a.tal = clamp(Math.round(a.pot - was * share + rng.normal(0, 3)), 35, 99);
@@ -222,11 +223,15 @@ export function buildUp(d, a) {
   const g = planOf(d, groupOf(d, a)), h = (a.miHist ?? []).slice(-4), m = h.length ? h.reduce((s, x) => s + x, 0) / h.length : mpw(a);
   if (m < g.miles * 0.85) a.plan = { focus: 'base', miles: clamp(Math.round(Math.max(8, m * 1.1)), MILES[d.tier].min, g.miles), ramp: true };
 }
-/** A build-up's week: a tenth more (3 miles at least), and back on the group plan at the group's miles. @param {Team} d @param {TeamRunner} a */
+/**
+ * A build-up's week, then back on the group plan at the group's miles: back up to mileage they've held
+ * before, quickly (a sixth more a week); past their peak, slowly (a twentieth, a mile at least).
+ * @param {Team} d @param {TeamRunner} a
+ */
 function rampOn(d, a) {
   if (!a.plan?.ramp || a.injury) return;
-  const g = planOf(d, groupOf(d, a));
-  const next = Math.min(g.miles, a.plan.miles + Math.max(3, Math.round(a.plan.miles * 0.1)));
+  const g = planOf(d, groupOf(d, a)), m = a.plan.miles, peak = Math.max(20, a.peak ?? m); // (20 a week: anyone)
+  const next = Math.min(g.miles, m < peak ? Math.min(peak, m + Math.max(2, Math.round(m / 6))) : m + Math.max(1, Math.round(m * 0.05)));
   if (next >= g.miles) delete a.plan; else a.plan.miles = next;
 }
 
@@ -288,11 +293,18 @@ const LOAD_Q = { easy: 0.85, normal: 1, push: 1.08 };
 /** Their miles a week over the last four weeks. @param {TeamRunner} a */
 const recent = (a) => { const h = (a.miHist ?? []).slice(-4); return h.length ? h.reduce((s, x) => s + x, 0) / h.length : mpw(a); };
 /**
- * This week's miles against what they've been running the last four weeks (15 a week counts as nothing:
- * anyone can start there). A tenth more a week is a safe build; half as much again is asking for it.
+ * How big a jump this week's miles are, 1.25 and up a risk (15 a week counts as nothing: anyone can start
+ * there). Back up towards their peak, half as much again as the last month is safe; past it, only about
+ * a twentieth more a week.
  * @param {TeamRunner} a @param {number} miles
  */
-export const jumpOf = (a, miles) => miles / Math.max(15, recent(a));
+export function jumpOf(a, miles) {
+  // back to mileage they've held before: the body remembers, half as much again over the last month is fine
+  const peak = Math.max(20, a.peak ?? recent(a)), back = Math.min(miles, peak) / Math.max(15, recent(a)) / 1.25;
+  // past their peak is new ground: much over a twentieth more a week, and it starts to tell
+  const past = miles > peak ? (miles / peak) * (1.25 / 1.09) : 0; // (a steady 5% a week runs about 8% over the month's)
+  return Math.max(back, past);
+}
 /** What a plan's extras add to the week's quality: strides, double threshold, more reps. @param {Plan} plan */
 const extraQ = (plan) => (plan.strides ? 0.03 : 0) + (plan.swaps?.k1 === 'dthresh' || plan.swaps?.k2 === 'dthresh' ? 0.05 : 0);
 /**
@@ -354,6 +366,7 @@ export function runnerWeek(d, a, { rng, raceWeek, rep }) {
   a.wks = (a.wks ?? 0) + 1;
   const ran = was ? miles * 0.2 : miles; // hurt, they barely run
   a.base = (a.base ?? ran) + (ran - (a.base ?? ran)) * 0.07;
+  a.peak = Math.max((a.peak ?? ran) * 0.997, recent(a)); // fades over a couple of years off
   if (!was) quitCheck(d, a, { jump, rng, rep });
   afterWeek(a, r.risk, rng, rep);
   buyWeek(d, a, plan, raceWeek, g);
