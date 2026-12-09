@@ -750,7 +750,9 @@ export class ChaseView {
     const items = this.itemsFrom(cs, sMax);
     this.reground(items, S);
     if (!sc.course.track) this.othersOn(items, S, cs, sMax, fogD);
-    items.sort((a, b) => (b.at ?? b.s) - (a.at ?? a.s));
+    // far to near; things at the same place along the course (all the land past the far end of the stretch in view
+    // sorts there) far to near by their own depth, else a near hillside could be painted over by the land behind it
+    items.sort((a, b) => (b.at ?? b.s) - (a.at ?? a.s) || (b.d ?? 0) - (a.d ?? 0));
     // where the runner we follow sits on screen: anyone between them and the lens who covers them fades out
     const fp = this.proj(...this.side(this.at(f.s), this.laneOf(f)), this.z(f.s));
     this.focusP = fp && { x: fp.x, y: fp.y, k: fp.k, d: fp.d };
@@ -1010,8 +1012,17 @@ export class ChaseView {
    * the first sample at least that far away. @param {Sample[]} S @param {number} d
    */
   sAtDepth(S, d) {
+    // searched on the deepest the course has reached by each sample: where it bends back towards the lens its depth
+    // falls, and a search on the depths themselves could land anywhere
+    const A = /** @type {Sample[] & { env?: Float64Array }} */ (S);
+    if (!A.env) {
+      A.env = new Float64Array(S.length);
+      let m = -Infinity;
+      for (let k = 0; k < S.length; k++) { m = Math.max(m, S[k].c?.d ?? m); A.env[k] = m; }
+    }
+    const env = A.env;
     let lo = 0, hi = S.length - 1;
-    while (lo < hi) { const m = (lo + hi) >> 1; if ((S[m].c?.d ?? Infinity) < d) lo = m + 1; else hi = m; }
+    while (lo < hi) { const m = (lo + hi) >> 1; if (env[m] < d) lo = m + 1; else hi = m; }
     return S[lo].s - 0.01;
   }
   /**
