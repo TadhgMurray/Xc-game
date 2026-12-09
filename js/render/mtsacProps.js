@@ -130,7 +130,7 @@ export function mtsacItems(v, items, cs, sMax) {
   /** @param {number} s @param {(ctx: Ctx, fog: Fog) => void} draw */
   const add = (s, draw) => { if (s > cs + 0.3 && s < sMax) items.push({ s, k: 'scn', draw }); };
   add(2596, (ctx, fog) => drawOverpass(v, ctx, 2596, fog));
-  add(3403, (ctx, fog) => drawSummitTower(v, ctx, 3403, fog));
+  add(3634, (ctx, fog) => drawSummitTower(v, ctx, 3634, fog));
   add(4251, (ctx, fog) => drawScoreboard(v, ctx, 4251, fog));
   for (let s = 4494; s <= 4809; s += 75) add(s, (ctx, fog) => drawLightTower(v, ctx, s, fog));
   // fences, walls, the garage and the stands in 2 m lengths, sorted in with the runners and the trees, so
@@ -186,7 +186,7 @@ export function mtsacGeometry(v) {
   /** @param {number} s */
   const at = (s) => { const a = v.at(s); rec.cam = { x: a.x, y: a.y, z: 1e4 }; };
   at(2596); drawOverpass(rec, ctx, 2596, fog);
-  at(3403); drawSummitTower(rec, ctx, 3403, fog);
+  at(3634); drawSummitTower(rec, ctx, 3634, fog);
   at(4251); drawScoreboard(rec, ctx, 4251, fog);
   for (let s = 4494; s <= 4809; s += 75) { at(s); drawLightTower(rec, ctx, s, fog); }
   for (let m = 0; m < D; m += 2) {
@@ -396,11 +396,11 @@ function drawOverpass(v, ctx, s, fog) {
 function drawSummitTower(v, ctx, s, fog) {
   const rec = /** @type {any} */ (v).box;
   if (rec) { // the model: its four legs leaning in to the top, as a tapered mast
-    const o = v.hw(s) + 4;
+    const o = v.hw(s) + 12;
     rec([[s - 0.9, o - 0.9], [s + 0.9, o - 0.9], [s + 0.9, o + 0.9], [s - 0.9, o + 0.9]].map(([a, b]) => v.side(v.at(a), b)), 0, 24, '#c2c8ce');
     return;
   }
-  const q = v.spot(s), hw = v.hw(s), b0 = v.pt(q, hw + 4, 0), t0 = v.pt(q, hw + 4, 24);
+  const q = v.spot(s), hw = v.hw(s), b0 = v.pt(q, hw + 12, 0), t0 = v.pt(q, hw + 12, 24);
   if (!b0 || !t0) return;
   const k = b0.k, d = b0.d;
   ctx.strokeStyle = fog('#c2c8ce', d); ctx.lineWidth = Math.max(1, 0.14 * k);
