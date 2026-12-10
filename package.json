@@ -8,6 +8,7 @@
     "start": "npx --yes http-server -c-1 -p 8080 .",
     "build": "node scripts/build.mjs",
     "test": "node tests/sim.test.js",
+    "inspect": "node tools/inspect.cjs",
     "typecheck": "tsc -p .",
     "lint": "eslint js",
     "check": "tsc -p . && eslint js && node tests/sim.test.js"

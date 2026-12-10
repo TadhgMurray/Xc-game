@@ -6,6 +6,7 @@
 // sim.test.js. Only the parts that don't need a canvas.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { groundZ } from '../js/render/ground.js';
 
 const { RNG } = await import('../js/util.js');
 const { COURSES, raceDistance } = await import('../js/data/courses.js');
@@ -49,7 +50,8 @@ test('behind view: trees stand on the ground, never cut off by ground beyond the
         for (const it of items) {
           const t = it.t, p = cv.proj(t.x, t.y, it.z ?? t.z);
           if (!p) continue;
-          if (it.z != null) moved++;
+          // on the one ground every tree stands on its own spot
+          if (cv.gnd && Math.abs((it.z ?? t.z) - groundZ(cv.gnd, t.x, t.y)) < 0.01) moved++;
           const h = t.h * p.k;
           if (h < 8 || p.y > Hv || p.x < -h / 2 || p.x > W + h / 2) continue; // too small, or its foot is out of the picture
           checked++;
@@ -69,7 +71,7 @@ test('behind view: trees stand on the ground, never cut off by ground beyond the
   }
   assert.ok(checked > 200000, `${checked} trees checked`);
   assert.ok(cut > 10000, `${cut} trees rightly hidden behind crests`);
-  assert.ok(moved > 1000, `${moved} trees stand beside a nearer stretch`);
+  assert.ok(moved > 1000, `${moved} trees stand on the shared ground`);
 });
 
 test('behind view: a tree by a nearer stretch of course stands on that ground', () => {

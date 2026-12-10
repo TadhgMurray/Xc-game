@@ -237,6 +237,9 @@ const fogOf = (scn) => scn.wxs?.fog ?? (scn.sc.course.weather === 'fog' ? 1 : 0)
  * @param {Scn} scn @param {Ctx} ctx @param {number} W @param {number} Hv @param {number} horizon
  */
 export function sky(scn, ctx, W, Hv, horizon) {
+  // tools/inspect.cjs: the whole picture one colour no scenery has before anything is drawn, so wherever it still
+  // shows below the horizon afterwards the land has a hole in it
+  if (/** @type {any} */ (globalThis).__inspect?.sky) { ctx.fillStyle = '#ff00ff'; ctx.fillRect(-W, -Hv, 3 * W, 3 * Hv); return; }
   const cv = scn.cv, th = scn.th, F = cv.F, sc = scn.sc, dark = scn.wxs?.dark ?? 0, fogK = fogOf(scn);
   const g = ctx.createLinearGradient(0, horizon - Hv * 0.75, 0, horizon), mid = mix(th.sky[0], th.sky[1], 0.55);
   const top = mix(th.sky[0], '#3c4a5c', 0.12 + dark * 0.4), low = mix(th.sky[1], '#ffffff', 0.12);

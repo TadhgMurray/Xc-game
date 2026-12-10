@@ -3,6 +3,7 @@
 // race day team tents, buses, cars, crowd barriers and inflatable arches. Each is drawn in 3D
 // through the view's camera.
 
+import { groundZ } from './ground.js';
 import { clamp, mix, shade, rgba, fmtTime } from '../util.js';
 import { standAt, standKind, drawMast, drawBoard, boardInfo } from './stadium.js';
 import { drawSpectatorFront, kitFor } from './runner.js';
@@ -461,8 +462,9 @@ export function rope(v, ctx, it, fog) {
   const pts = [];
   let k0 = 0, d0 = 0;
   for (let t = 0; t <= 2.001; t += 0.5) {
-    const s = it.s + t, u = (((s % STAKE) + STAKE) % STAKE) / STAKE, [x, y] = v.side(v.at(s), it.side * v.hw(s));
-    const p = v.proj(x, y, v.z(s) + 0.86 - 0.09 * Math.sin(Math.PI * u));
+    const s = it.s + t, u = (((s % STAKE) + STAKE) % STAKE) / STAKE, off = it.side * v.hw(s), [x, y] = v.side(v.at(s), off);
+    // (on the ground at the course's edge, as the stakes are)
+    const p = v.proj(x, y, v.z(s) + v.bank(s, off) + 0.86 - 0.09 * Math.sin(Math.PI * u));
     if (!p) continue;
     if (!pts.length) { k0 = p.k; d0 = p.d; }
     pts.push(p.x, p.y);
@@ -519,11 +521,12 @@ function box(v, ctx, { x, y, ax, ay }, [L, Wd, z0, z1], { cols, fog, d }) {
 }
 
 /**
- * A race-day thing (a team tent, a bus or a car), standing at s's height.
+ * A race-day thing (a team tent, a bus or a car), standing on the ground where it is (or at s's height, with no
+ * ground: s is wherever along the course it's sorted, which changes as another stretch comes nearer).
  * @param {View} v @param {Ctx} ctx @param {Thing} t @param {number} s @param {Fog} fog
  */
 export function thing(v, ctx, t, s, fog) {
-  const z = v.z(s), p = v.proj(t.x, t.y, z);
+  const z = v.gnd ? groundZ(v.gnd, t.x, t.y) : v.z(s), p = v.proj(t.x, t.y, z);
   if (!p || p.d < 3 || p.k < 0.25 || p.x < -12 * p.k || p.x > v.sc.W + 12 * p.k) return;
   const d = p.d, at = { x: t.x, y: t.y, ax: t.tx, ay: t.ty };
   switch (t.kind) {

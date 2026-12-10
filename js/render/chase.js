@@ -736,10 +736,12 @@ export class ChaseView {
         it.s = S[k].s + (S[k + 1].s - S[k].s) * f;
         // on a venue with its land drawn a thing stands on the land: set on the strip's height, a tree in the field
         // between two stretches jumped up or down as one or the other came nearer
-        if (!this.terrain) it.z = S[k].z + (S[k + 1].z - S[k].z) * f;
+        // (on the one ground everything stands on its own spot already)
+        if (!this.terrain && !this.gnd) it.z = S[k].z + (S[k + 1].z - S[k].z) * f;
         break;
       }
-      it.d = this.cs3(it.wx, it.wy, it.z ?? ('t' in it ? it.t.z : this.z(it.s)))[2]; // how far away, for cutY
+      const z = it.z ?? ('t' in it ? it.t.z : this.gnd ? groundZ(this.gnd, it.wx, it.wy) : this.z(it.s));
+      it.d = this.cs3(it.wx, it.wy, z)[2]; // how far away, for cutY
     }
   }
 
@@ -1149,6 +1151,13 @@ export class ChaseView {
   courseItems(items, cs, sMax) {
     const tr = this.sc.track, D = tr.D, bridges = featuresOf(tr, 'bridge'), ropeTo = this.scn?.barrierFrom() ?? D;
     const mtsac = this.sc.course.id === 'mtsac';
+    // the lengths of rope that reach on past the lens from behind it (the loop below starts 2 m ahead: the nearest
+    // length, big at the side of the picture, went as soon as it started behind the camera)
+    for (let mm = Math.ceil(cs - 2); mm < Math.ceil(cs + 2); mm++) {
+      if (mm % 2 || mm < 0 || mm >= Math.min(D, ropeTo) - 2 || inF(bridges, mm, 1) || inF(bridges, mm + 2, 1)) continue;
+      if (tr.terr[tr.idx(clamp(mm, 0, D - 1))] === 'track' || (mtsac && mtsacFenced(mm))) continue;
+      this.edgeItems(items, mm, { stake: false, rope: true });
+    }
     for (let mm = Math.ceil(cs + 2); mm < sMax && mm <= D + 40; mm++) {
       this.fanAt(items, mm, bridges);
       const fenced = tr.terr[tr.idx(clamp(mm, 0, D - 1))] === 'track' || (mtsac && mtsacFenced(mm));

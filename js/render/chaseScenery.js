@@ -587,13 +587,17 @@ export class ChaseScenery {
     const sc = this.sc, spr = this.spr[t.kind][t.v];
     /** @type {Banded | null} */ let S = null;
     let img;
-    if ('px' in spr) img = spr.px; else { S = p.k * t.h > 260 ? spr.hi : spr.lo; img = S.c; }
+    if ('px' in spr) img = spr.px;
+    else { // (the fine drawing from 260 px tall, back to the coarse under 230: on the line it swapped frame by frame)
+      const hi = /** @type {any} */ (t).__hi ? p.k * t.h > 230 : p.k * t.h > 260;
+      /** @type {any} */ (t).__hi = hi; S = hi ? spr.hi : spr.lo; img = S.c;
+    }
     const h = t.h * p.k, w = (h * img.width) / img.height;
     if (p.x + w < 0 || p.x - w > sc.W || h < 2) return;
     const fade = 1 - clamp(p.d / 900, 0, 1) * 0.6;
     ctx.globalAlpha = fade;
     const x0 = p.x - w / 2, y0 = p.y - h;
-    if (!S) sc.drawPxTree(ctx, img, p.x, p.y, h); // the pixel style
+    if (!S) sc.drawPxTree(ctx, img, p.x, p.y, h, t); // the pixel style
     else if (h < 90) ctx.drawImage(img, x0, y0, w, h);
     else {
       const sx = w / img.width, sy = h / img.height;

@@ -195,3 +195,4 @@ await import('./mudLines.test.js');
 // team manager track seasons, transfers, rivals, honours; coach relays, portal and redshirts
 await import('./managerTrack.test.js');
 await import('./lockstep.test.js');
+await import('./ground.test.js');

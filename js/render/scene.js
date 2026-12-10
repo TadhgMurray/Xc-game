@@ -405,9 +405,9 @@ export class Scene {
   // view is drawn at half that and put down in 2x2 blocks, and its trunk is drawn again over it
   // at full detail (trunkRects).
   /** @param {TreeSprite} spr @param {number} hArt */
-  pxTree(spr, hArt) {
+  pxTree(spr, hArt, band = 0) {
     if (!spr.plan) return spr;
-    const b = treeBand(hArt), m = (spr.bands ??= new Map()), have = m.get(b);
+    const b = band || treeBand(hArt), m = (spr.bands ??= new Map()), have = m.get(b);
     if (have) return have;
     // the nearest band drawn so far, a bigger one rather than a much smaller one
     let best = spr, bs = 1e9;
@@ -430,13 +430,25 @@ export class Scene {
     this.treeMs = Math.max(0, this.treeMs) + performance.now() - t0;
     return c;
   }
-  /** @param {Ctx} ctx @param {TreeSprite} spr @param {number} x @param {number} yb @param {number} hCss */
-  drawPxTree(ctx, spr, x, yb, hCss) {
+  /** @param {Ctx} ctx @param {TreeSprite} spr @param {number} x @param {number} yb @param {number} hCss
+   * @param {object | null} [who] the tree, for it to keep its drawing */
+  drawPxTree(ctx, spr, x, yb, hCss, who = null) {
     const a = this.dpr, hA = hCss * a, H = this.art?.height ?? 0;
     // solid to the last: fading one as it passed the lens left a see-through ghost of a trunk; one
-    // the lens is all but inside is not drawn at all
+    // the lens is all but inside is not drawn at all (its drawing scaled on up instead was a wall of
+    // flickering blocks: tools/inspect.cjs)
     if (hA > 3.2 * H) return;
-    const s = hA > H * 1.4 ? 2 : 1, c = this.pxTree(spr, hA / s);
+    const hD = hA;
+    // which drawing of it (its size band, and drawn at half the art's resolution or not): a tree whose size sat on
+    // the line between two swapped from one to the other and back frame by frame as the camera bobbed (a patch of
+    // the picture flickering), so a tree `who` keeps the one it had until it's well past the line
+    /** @type {{ s: number, b: number } | undefined} */ const was = who ? /** @type {any} */ (who).__px : undefined;
+    let s = hD > H * 1.4 ? 2 : 1;
+    if (was && was.s !== s && hD > H * 1.3 && hD < H * 1.5) s = was.s;
+    let b = treeBand(hD / s);
+    if (was && was.s === s && Math.abs(Math.log((hD / s) / was.b)) < 0.14) b = was.b;
+    if (who) /** @type {any} */ (who).__px = { s, b };
+    const c = this.pxTree(spr, hD / s, b);
     // the exact size every frame: a tree that snapped to its drawn size grew in steps as it neared
     const k = hA / c.height, dw = Math.round(c.width * k), dh = Math.round(c.height * k);
     const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
