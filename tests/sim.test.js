@@ -36,7 +36,8 @@ test('winning times are in a believable range', () => {
   const hs5 = race('lavern', 'hsB', 3).results()[0].r.time;
   assert.ok(hs5 > 14.5 * 60 && hs5 < 17.5 * 60, `HS 5K at LaVern: ${hs5}`);
   const col = race('lavern', 'colM', 4).results()[0].r.time;
-  assert.ok(col > 22 * 60 && col < 25.5 * 60, `college 8K: ${col}`);
+  // (LaVern Gibson's college men run the NCAA Championships' 10K)
+  assert.ok(col > 28 * 60 && col < 32.5 * 60, `college 10K at LaVern: ${col}`);
 });
 
 test('cross country team scoring: five score, six and seven displace, tiebreak on the sixth', () => {
