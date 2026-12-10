@@ -67,6 +67,7 @@
  * @property {{ map: string, elev: string, approx?: boolean }} [source]
  * @property {Theme} theme
  * @property {number} [rough] tussocks and plough: a cost on every metre
+ * @property {number} [funnel] metres over which the wide start narrows to the course's own width (520)
  * @property {number} [alt] altitude, metres
  * @property {true} [track]
  * @property {string} [surface] the track's colour

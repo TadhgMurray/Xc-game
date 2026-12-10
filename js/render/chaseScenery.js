@@ -18,7 +18,7 @@ import { cached, lookKey } from './bakeCache.js';
 import { AUTUMN, TP, TPPM, makeTiles, skyPano, lines, treeSprites } from './chaseBaked.js';
 import { thing, barrier, arch } from './chaseProps.js';
 import { courseClearGrid } from './sceneryShared.js';
-import { aerialWorld } from './aerialWorld.js';
+import { aerialWorld, pavedGround } from './aerialWorld.js';
 
 /** @typedef {CanvasRenderingContext2D} Ctx */
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -712,11 +712,14 @@ export class ChaseScenery {
       const hw = cv.hw(m), i = tr.idx(clamp(m, 0, D - 1)), onT = m > D - 1 && tr.terr[i] !== 'track' ? 'grass' : tr.terr[i], cy = clipY(m);
       const bases = [-1, 0, 1].map((k) => this.basis(m, k * (hw + 3))), mid = bases[1];
       if (!mid || mid.k < 1.2) continue;
+      // what the land is beside the course there (a venue's aerial): no straw on a road, a car park or a lawn
+      const aw = this.aerial, at = aw ? cv.at(m) : null;
+      const land = at && aw ? (/** @type {number} */ off) => { const [x, y] = cv.side(at, off); return aw.kindM(x, y); } : undefined;
       lw = Math.max(1, 0.013 * mid.k);
-      for (let j = 0; j < per; j++) this.tuft(P, m * per + j, { hw, onT, cy, bases, mid });
+      for (let j = 0; j < per; j++) this.tuft(P, m * per + j, { hw, onT, cy, bases, mid, land });
       // a dry country's trail runs between banks of straw-coloured grass, thick right to its edge
       if (th.dry && onT !== 'track' && onT !== 'paved') {
-        for (let j = 0; j < 16; j++) this.tuft(P, 90000 + m * 16 + j, { hw, onT, cy, bases, mid, edge: j % 2 ? 1 : -1 });
+        for (let j = 0; j < 16; j++) this.tuft(P, 90000 + m * 16 + j, { hw, onT, cy, bases, mid, land, edge: j % 2 ? 1 : -1 });
       }
     }
     const g = th.rough;
@@ -731,20 +734,24 @@ export class ChaseScenery {
   /**
    * One tuft of blades, or a clod or stone, into the batched paths.
    * @param {Tufts} P @param {number} salt
-   * @param {{ hw: number, onT: string, cy: number, bases: (Basis | null)[], mid: Basis, edge?: number }} o
+   * @param {{ hw: number, onT: string, cy: number, bases: (Basis | null)[], mid: Basis, edge?: number,
+   *   land?: (off: number) => string | null }} o
    */
-  tuft(P, salt, { hw, onT, cy, bases, mid, edge = 0 }) {
-    const off = edge ? edge * (hw + 0.15 + H1(salt, 801) ** 1.5 * 5.5) : (H1(salt, 801) * 2 - 1) * (hw + 6);
+  tuft(P, salt, { hw, onT, cy, bases, mid, edge = 0, land }) {
+    // (the edge's straw from a little off the course's edge: from right on it, the tall blades leant in over the course)
+    const off = edge ? edge * (hw + 0.4 + H1(salt, 801) ** 1.5 * 5.5) : (H1(salt, 801) * 2 - 1) * (hw + 6);
     const on = Math.abs(off) < hw, t = on ? onT : 'grass';
     if (onT === 'track' && !on && this.th.dry) return; // a stadium's mown infield and its concrete: no straw on them
     if (on && t === 'grass' && H1(salt, 806) < 0.6) return; // trampled flat on the line
+    const g = on ? null : land?.(off) ?? null;
+    if (g && (pavedGround(g) || g === 'water' || g === 'sand')) return;
     const i = Number(off >= -hw * 0.5) + Number(off > hw * 0.5), B = bases[i] ?? mid;
     const du = off - (i - 1) * (hw + 3), dv = H1(salt, 802);
     const x = B.x + B.ux * du + B.vx * dv, y = B.y + B.uy * du + B.vy * dv;
     if (y > cy || x < -20 || x > this.sc.W + 20) return;
     const k = B.k, h2 = H1(salt, 803);
     // a dry country's verges stand knee-high (foxtail and wild oats gone to straw)
-    const tall = this.th.dry && !on && onT !== 'track' ? (edge ? 3.5 + 3 * H1(salt, 808) : 2.6 + 2 * H1(salt, 808)) : 1; // a stadium infield is mown
+    const tall = this.th.dry && !on && onT !== 'track' && g !== 'lawn' ? (edge ? 3 + 2.6 * H1(salt, 808) : 2.6 + 2 * H1(salt, 808)) : 1; // a stadium infield is mown
     if (t === 'grass' || t === 'woods' || (t === 'dirt' && !on)) blades(
         [P.d, P.m, P.l, P.y][rank(h2, [0.4, 0.8, 0.93])], [x, y, k * tall], salt, h2);
     else if (t !== 'paved' && H1(salt, 809) < 0.25) { // now and then a clod or a stone, its shadow side

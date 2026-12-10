@@ -7,6 +7,8 @@ import { AERIALS, aerialCells, GROUND } from '../data/aerials.js';
 /**
  * @typedef {object} AerialWorld
  * @property {(x: number, y: number) => string | null} kind  the ground at a world point (null off the grid)
+ * @property {(x: number, y: number) => string | null} kindM  the ground most of the cells round a world point are (a lone
+ *   cell of another kind, a misread speck in the photo, isn't): for what grows on it and its colour
  * @property {(x: number, y: number) => [number, number]} frac  the cell at a world point, fractional (its middle at i + 0.5)
  * @property {(x: number, y: number) => number} index  the cell at a world point (-1 off the grid)
  * @property {(i: number, j: number) => [number, number]} world  the middle of cell (i, j) in the world
@@ -31,10 +33,12 @@ export function aerialWorld(course, plan) {
   if (hit) return hit;
   const { k, ox, oy } = plan.placed ?? { k: plan.mk, ox: 0, oy: 0 }, [ta, tb, tc, td, te, tf] = a.T;
   const det = ta * td - tb * tc, cells = aerialCells(a), { w, h } = a;
+  /** @type {Uint8Array | undefined} */ let major;
   /** @type {AerialWorld} */
   const out = {
     cells, w, h, size: Math.hypot(ta, tb) * k,
     kind(x, y) { const q = out.index(x, y); return q < 0 ? null : GROUND[cells[q]]; },
+    kindM(x, y) { const q = out.index(x, y); return q < 0 ? null : GROUND[(major ??= majority(cells, w, h))[q]]; },
     frac(x, y) {
       const mx = (x - ox) / k - te, my = -(y - oy) / k - tf;
       return [(td * mx - tc * my) / det, (-tb * mx + ta * my) / det];
@@ -50,6 +54,24 @@ export function aerialWorld(course, plan) {
     },
   };
   cache.set(plan, out);
+  return out;
+}
+
+/**
+ * Each cell as the kind most of the 3 x 3 round it are (itself when none has more than 4 of the 9).
+ * @param {Uint8Array} cells @param {number} w @param {number} h @returns {Uint8Array}
+ */
+function majority(cells, w, h) {
+  const out = cells.slice(), n = new Uint8Array(16);
+  for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
+    n.fill(0);
+    let best = cells[j * w + i], bn = 0;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+      const c = cells[(j + b) * w + i + a], k = ++n[c];
+      if (k > bn) { bn = k; best = c; }
+    }
+    if (bn > 4) out[j * w + i] = best;
+  }
   return out;
 }
 

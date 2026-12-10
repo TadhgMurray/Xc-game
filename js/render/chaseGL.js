@@ -402,8 +402,17 @@ export class GroundGL {
     let col = mix(th.rough, mix(th.rough, '#2c3a22', 0.45), w);
     if (T && d > 30) col = mix(col, terrainCol(T, x, y), clamp((d - 30) / 20, 0, 1));
     if (aw && d < 160) {
-      const g = aw.kind(x, y), gc = g && g !== 'tree' ? GROUND_COL[g] : null;
-      if (gc) col = gc;
+      // the kind most of the cells round it are, blended in by how many: a lone cell of another kind (a speck of
+      // lawn on the hillside, of road in the scrub) isn't drawn, and the edge between two kinds is soft
+      /** @type {Map<string, number>} */ const n = new Map();
+      const e = aw.size;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const g = aw.kind(x + a * e, y + b * e), gc = g && g !== 'tree' ? GROUND_COL[g] : null;
+        if (gc) n.set(gc, (n.get(gc) ?? 0) + 1);
+      }
+      let best = '', bn = 0;
+      for (const [gc, k] of n) if (k > bn) { best = gc; bn = k; }
+      if (bn > 3) col = mix(col, best, clamp((bn - 3) / 3, 0, 1));
     }
     return rgb(col);
   }
@@ -608,7 +617,7 @@ export class GroundGL {
       let prev = -1;
       for (let s = 0; s < Math.min(D, ropeTo) - 2; s += 2) {
         const terr = tr.terr[tr.idx(clamp(s, 0, D - 1))];
-        if (terr === 'track' || (mtsac && mtsacFenced(s)) || inF(bridges, s, 1)) { prev = -1; continue; }
+        if (terr === 'track' || (mtsac && mtsacFenced(s)) || inF(bridges, s, 1) || v.ropeCut(s, side)) { prev = -1; continue; }
         const [x, y] = v.side(v.at(s), side * v.hw(s)), k = V.length / 13;
         V.push(x, y, groundZ(G, x, y) + 0.8, c[0], c[1], c[2], v.lapPos(s), 0, 0, 0, 0, 0, 1);
         if (prev >= 0) I.push(prev, k);

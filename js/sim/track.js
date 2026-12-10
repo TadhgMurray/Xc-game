@@ -105,7 +105,7 @@ export class Track {
     /** @type {Float32Array|null} */ this.mud0 = null;
     /** @type {Float32Array|null} */ this.passes = null;
 
-    const key = [this.D, Math.round(startWidth * 100), course.lap, course.weather, course.mud, course.rough ?? 1,
+    const key = [this.D, Math.round(startWidth * 100), course.lap, course.weather, course.mud, course.rough ?? 1, course.funnel ?? 520,
       course.oval ? JSON.stringify(course.oval) : ''].join(':');
     let byKey = TRACK_CACHE.get(course.s);
     if (!byKey) TRACK_CACHE.set(course.s, (byKey = new Map()));
@@ -200,8 +200,9 @@ export class Track {
    * @param {Float32Array} w @param {number} startWidth
    */
   funnel(w, startWidth) {
-    const N = w.length, sw = Math.max(startWidth, w[0]);
-    for (let i = 0; i < Math.min(N, 520); i++) w[i] = Math.max(w[i], lerp(sw, w[i], smooth(i / 520)));
+    // (a course whose start runs straight into a trail says how soon: the funnel narrows to the trail by then)
+    const N = w.length, sw = Math.max(startWidth, w[0]), FL = this.course.funnel ?? 520;
+    for (let i = 0; i < Math.min(N, FL); i++) w[i] = Math.max(w[i], lerp(sw, w[i], smooth(i / FL)));
     for (let i = Math.max(0, this.D - 200); i < N; i++) {
       w[i] = lerp(w[i], Math.min(w[i], this.chute), smooth(clamp((i - (this.D - 200)) / 170, 0, 1)));
     }

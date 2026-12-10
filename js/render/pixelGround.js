@@ -309,7 +309,7 @@ export function pxChaseStrip(scn, x, a, b, { woods, fade, reach, zones = 'both',
   const S = {
     scn, a, q, W: scn.sc.W * q, woods, B: into ?? new PxBatch(), snow: clamp(wxs?.snow ?? 0, 0, 1),
     // the ground beside the course where the venue's map says what it is (a lawn, a car park, trees)
-    gk: aw ? (m, off) => { const [x0, y0] = scn.cv.side(scn.cv.at(m), off); return aw.kind(x0, y0); } : null,
+    gk: aw ? (m, off) => { const [x0, y0] = scn.cv.side(scn.cv.at(m), off); return aw.kindM(x0, y0); } : null,
     // marks below the view (under the console) aren't made, nor those a nearer crest hides
     Hl: Math.min((scn.layer?.height ?? Infinity) + 3, cy * q),
     mud: a.mud + grass * wet, rut: a.rut + grass * wet,

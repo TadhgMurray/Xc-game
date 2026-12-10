@@ -355,15 +355,21 @@ function wallPiece(v, ctx, f, q, panel, fog) {
   v.line(ctx, v.proj(...pts[0]), v.proj(...pts[1]), 0.25);
 }
 
-/** one panel of the chain-link fence along the top: a post at its start, the mesh you see through, a top rail
+/** one panel of the fence along the top: black iron pickets between posts, a rail along the top and one low
+ * down (as along the Gauntlet's wall), so the field shows through it
  * @param {View} v @param {CanvasRenderingContext2D} ctx @param {Raised} f @param {number[]} a @param {number[]} b
  * @param {Fog} fog */
 function fencePiece(v, ctx, f, a, b, fog) {
-  const z0 = f.zTop, z1 = f.zTop + 1.8, d = Math.hypot(a[0] - v.cam.x, a[1] - v.cam.y), metal = fog('#9ea3a6', d);
-  ctx.globalAlpha = 0.22;
-  v.poly(ctx, [[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1]], metal);
-  ctx.globalAlpha = 1; ctx.strokeStyle = metal;
-  v.line(ctx, v.proj(a[0], a[1], z0), v.proj(a[0], a[1], z1), 0.06);
-  v.line(ctx, v.proj(b[0], b[1], z0), v.proj(b[0], b[1], z1), 0.06);
+  const z0 = f.zTop, z1 = f.zTop + 2.2, d = Math.hypot(a[0] - v.cam.x, a[1] - v.cam.y), iron = fog('#26292c', d);
+  ctx.strokeStyle = iron;
+  v.line(ctx, v.proj(a[0], a[1], z0), v.proj(a[0], a[1], z1 + 0.1), 0.08);
   v.line(ctx, v.proj(a[0], a[1], z1), v.proj(b[0], b[1], z1), 0.05);
+  v.line(ctx, v.proj(a[0], a[1], z0 + 0.15), v.proj(b[0], b[1], z0 + 0.15), 0.05);
+  // a picket every 16 cm, or fewer where they'd stand closer than a few pixels apart (far off they ran together, a black band)
+  const pa = v.proj(a[0], a[1], z0), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const n = pa ? Math.min(Math.round(L / 0.16), Math.floor((L * pa.k) / 5)) : 0;
+  for (let k = 1; k < n; k++) {
+    const t = k / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
+    v.line(ctx, v.proj(x, y, z0), v.proj(x, y, z1), 0.025);
+  }
 }

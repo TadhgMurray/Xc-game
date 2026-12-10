@@ -7,7 +7,7 @@ import { shade } from '../util.js';
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Item} Item */
 /** @typedef {import('./chase.js').Fog} Fog */
-/** @typedef {{ pts: [number, number][], h: number, z: number, p: number, cx: number, cy: number, sign: number }} Block */
+/** @typedef {{ pts: [number, number][], h: number, z: number, p: number, cx: number, cy: number, sign: number, deck?: boolean }} Block */
 
 const ROOF = '#a9a59b', GLASS = '#4a5561';
 
@@ -32,7 +32,8 @@ export function placeBlocks(v, at, list, zAt) {
     if (best < 0 || nearCourse(v, pts, 1.5)) continue;
     let area = 0;
     for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
-    out.push({ pts, h, z: zAt(best), p: best, cx, cy, sign: Math.sign(area) || 1 });
+    // a big footprint a few storeys high is a parking structure (the Champions one): open decks, not offices
+    out.push({ pts, h, z: zAt(best), p: best, cx, cy, sign: Math.sign(area) || 1, deck: Math.abs(area) / 2 > 6000 && h >= 9 });
   }
   return out;
 }
@@ -109,6 +110,7 @@ function drawBlock(v, ctx, b, fog) {
     walls.push({ a, c, far: Math.hypot(mx - cam.x, my - cam.y), lit, len: Math.hypot(c[0] - a[0], c[1] - a[1]) });
   }
   walls.sort((p, q) => q.far - p.far);
+  if (b.deck) { drawDeck(v, ctx, b, walls, d, fog); return; }
   const base = wallOf(b), floors = Math.max(1, Math.round(h / 3.8)), fh = h / floors;
   for (const w of walls) {
     const col = shade(base, -0.26 + w.lit * 0.26), dx = w.c[0] - w.a[0], dy = w.c[1] - w.a[1];
@@ -129,4 +131,38 @@ function drawBlock(v, ctx, b, fog) {
     v.poly(ctx, [P(0, 0), P(1, 0), P(1, 0.5), P(0, 0.5)], fog(shade(col, -0.15), d)); // the plinth
   }
   if (cam.z > z + h) v.poly(ctx, pts.map(([x, y]) => [x, y, z + h]), fog(ROOF, d));
+}
+
+const DECK = '#dedad2', DECK_IN = '#3b3d40';
+/**
+ * A parking structure's walls: white concrete, each level a slab edge and a low parapet over a dark open deck, the
+ * columns between bays standing in the opening; the top deck open to the sky, lamp posts along it.
+ * @param {View} v @param {CanvasRenderingContext2D} ctx @param {Block} b
+ * @param {{ a: [number, number], c: [number, number], lit: number, len: number }[]} walls @param {number} d
+ * @param {Fog} fog
+ */
+function drawDeck(v, ctx, b, walls, d, fog) {
+  const { h, z } = b, levels = Math.max(2, Math.round(h / 3)), lh = h / levels, PAR = 1.05;
+  for (const w of walls) {
+    const dx = w.c[0] - w.a[0], dy = w.c[1] - w.a[1];
+    /** @param {number} u @param {number} t @returns {[number, number, number]} */
+    const P = (u, t) => [w.a[0] + dx * u, w.a[1] + dy * u, z + t];
+    const face = fog(shade(DECK, -0.2 + w.lit * 0.2), d), dark = fog(shade(DECK_IN, w.lit * 0.12), d);
+    v.poly(ctx, [P(0, 0), P(1, 0), P(1, h + PAR), P(0, h + PAR)], face); // the whole face, then the openings cut dark into it
+    const bays = d < 320 ? Math.max(1, Math.round(w.len / 8.5)) : 1, col = bays > 1 ? 0.55 / w.len : 0;
+    for (let f = 0; f < levels; f++) {
+      const t0 = f * lh + (f ? PAR : 0.2), t1 = (f + 1) * lh - 0.35; // under each slab's edge, over the parapet below
+      if (t1 - t0 < 0.6) continue;
+      for (let k = 0; k < bays; k++) {
+        const u0 = k / bays + col, u1 = (k + 1) / bays - col;
+        v.poly(ctx, [P(u0, t0), P(u1, t0), P(u1, t1), P(u0, t1)], dark);
+      }
+    }
+    // a lamp post now and then along the top deck's edge
+    if (d < 400) for (let u = 0.12; u < 1; u += Math.max(0.12, 24 / w.len)) {
+      ctx.strokeStyle = fog('#8a8d90', d);
+      v.line(ctx, v.proj(...P(u, h + PAR)), v.proj(...P(u, h + 6.5)), 0.12);
+    }
+  }
+  if (v.cam.z > z + h) v.poly(ctx, b.pts.map(([x, y]) => [x, y, z + h]), fog('#9c9a94', d));
 }

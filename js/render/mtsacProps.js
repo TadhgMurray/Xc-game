@@ -23,7 +23,7 @@ const inSpans = (s, spans) => spans.some(([a, b]) => s >= a && s <= b);
 
 // Video-accurate Mt. SAC zones (metres along the 4,828 m 3-mile layout, traced from the HS map of 10/08/24)
 // the Valley Loop is run twice on the one path (LOOP_A to LOOP_A + LOOP the first time), its fences the same both times
-const LOOP_A = 160, LOOP = 739;
+const LOOP_A = 160, LOOP = 744;
 const WOOD_L = /** @type {[number, number][]} */ ([[181, 331], [708, 894], [181 + LOOP, 331 + LOOP], [708 + LOOP, 843 + LOOP],
   [2731, 2904], [3794, 3998], [4045, 4150]]);
 const WOOD_R = /** @type {[number, number][]} */ ([[159, 181], [181, 297], [728, 843], [181 + LOOP, 297 + LOOP],

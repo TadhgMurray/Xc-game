@@ -94,6 +94,8 @@ export class ChaseView {
   /** @type {Arr} */ X = F0; /** @type {Arr} */ Y = F0; /** @type {Arr} */ TX = F0; /** @type {Arr} */ TY = F0;
   /** @type {Arr} */ K = F0; /** @type {Arr} */ hwL = F0;
   /** @type {ArrayLike<string>} */ terrL = [];
+  /** @type {Map<number, boolean> | undefined} ropeCut's answers */ _ropeCut;
+  /** @type {Map<number, number[]> | undefined} lap metres by 12 m cell, for ropeCut */ _ropeGrid;
   /** the camera's own yaw and pitch while a frame is drawn from art-grid copies of them */
   yawS = 0; pitchS = 0; snapped = false;
   /** @type {boolean | null} openEnd's answer */ open = null;
@@ -964,9 +966,12 @@ export class ChaseView {
         // (faded out over a few metres and toward the middle, not cut: one switched off and on as it crossed a line)
         let fade = 1;
         if (d < dF + 10) {
-          const p = this.proj(it.t.x, it.t.y, it.z ?? it.t.z);
-          const mid = p ? clamp((W * 0.4 - Math.abs(p.x - W / 2)) / (W * 0.14), 0, 1) : 1;
-          fade = 1 - mid * clamp((dF + 10 - d) / 8, 0, 1);
+          // in the way: its base near the middle of the picture, or its crown within a few metres of the lens's line
+          // (near the lens the base runs off to the side of the picture while the crown still fills it)
+          const c = this.cs3(it.t.x, it.t.y, it.z ?? it.t.z), cw = it.t.h * 0.35 + 2.5;
+          const onScr = c[2] > NEAR ? clamp((W * 0.4 - Math.abs((c[0] * this.F) / c[2])) / (W * 0.14), 0, 1) : 0;
+          const mid = Math.max(onScr, clamp((cw - Math.abs(c[0])) / 2, 0, 1));
+          fade = 1 - mid * clamp((dF + 10 - d) / 4, 0, 1);
           if (fade < 0.04) continue;
         }
         sc.treeSink = (o, alpha) => {
@@ -1317,9 +1322,44 @@ export class ChaseView {
    * stake: boolean, rope: boolean }} o
    */
   edgeItems(items, mm, { stake, rope }) {
-    if (stake) items.push({ s: mm, k: 'stake', side: -1 }, { s: mm, k: 'stake', side: 1 });
-    if (rope) items.push({ s: mm, k: 'rope', side: -1 }, { s: mm, k: 'rope', side: 1 });
+    for (const side of [-1, 1]) {
+      if (!(stake || rope) || this.ropeCut(mm, side) || (rope && this.ropeCut(mm + 2, side))) continue;
+      if (stake) items.push({ s: mm, k: 'stake', side });
+      if (rope) items.push({ s: mm, k: 'rope', side });
+    }
     if (mm % 1000 === 0 && mm > 0 && mm < this.sc.track.D) items.push({ s: mm, k: 'km', n: mm / 1000 });
+  }
+  /**
+   * Whether the edge at race metre mm on one side lies on another stretch of the course (a crossing, where it runs
+   * over the other's surface): there is no rope or stake there, a gap the other stretch's field runs through.
+   * (Edges that only touch, legs side by side, keep theirs.) @param {number} mm @param {number} side
+   */
+  ropeCut(mm, side) {
+    if (!this.gnd || mm < 0 || mm > this.sc.track.D) return false;
+    const C = (this._ropeCut ??= new Map()), key = mm * 2 + (side > 0 ? 1 : 0);
+    let r = C.get(key);
+    if (r !== undefined) return r;
+    const { X, Y, TX, TY, hwL, lap } = this, CELL = 12, open = !!this.openEnd();
+    if (!this._ropeGrid) {
+      const g = (this._ropeGrid = new Map());
+      for (let q = 0; q < lap; q++) {
+        const k = Math.floor(X[q] / CELL) * 100003 + Math.floor(Y[q] / CELL);
+        let c = g.get(k); if (!c) g.set(k, (c = [])); c.push(q);
+      }
+    }
+    const a = this.at(mm), [x, y] = this.side(a, side * (this.hw(mm) + 0.15)), p = Math.floor(this.lapPos(mm));
+    const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+    r = false;
+    for (let u = -2; u <= 2 && !r; u++) for (let t = -2; t <= 2 && !r; t++) for (const q of this._ropeGrid.get((cx + u) * 100003 + cy + t) ?? []) {
+      const gap = Math.abs(p - q);
+      if ((open ? gap : Math.min(gap, lap - gap)) < 60) continue;
+      if (Math.hypot(X[q] - x, Y[q] - y) >= hwL[q] - 0.25) continue;
+      // a crossing, at an angle: one running along the other (the lane back down the Airstrip's side) keeps its rope
+      const L1 = Math.hypot(a.tx, a.ty) || 1, L2 = Math.hypot(TX[q], TY[q]) || 1;
+      if (Math.abs((a.tx * TX[q] + a.ty * TY[q]) / (L1 * L2)) < 0.7) { r = true; break; }
+    }
+    C.set(key, r);
+    return r;
   }
   /**
    * Where on the stretch in view something d metres from the lens sorts: the course distance of
