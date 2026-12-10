@@ -9,6 +9,7 @@ import { shade, mix, hexToRgb, rgbToHex } from '../util.js';
 import { GROUND_COL } from './aerialWorld.js';
 import { rnd as H1 } from './pixelGround.js';
 import { DEMS } from '../data/aerialDem.js';
+import { groundZ } from './ground.js';
 
 /** @type {Map<string, ((x: number, y: number) => number) | null>} */
 const demCache = new Map();
@@ -46,7 +47,7 @@ export function demOf(id, placed) {
 /** @typedef {import('./aerialWorld.js').AerialWorld} AerialWorld */
 /**
  * @typedef {{ x0: number, y0: number, C: number, nx: number, ny: number, Z: Float32Array, col: string[][], off: Uint8Array,
- *   CR: Float32Array, RGB: Uint8Array }} Terrain
+ *   CR: Float32Array, RGB: Uint8Array, gnd?: import('./ground.js').Ground | null }} Terrain
  *   nx by ny cells of C metres from (x0, y0); Z the height at each of the (nx + 1) by (ny + 1) corners; col each
  *   cell's colour in FAR steps, from its own near by to the land's far off
  */
@@ -59,9 +60,11 @@ const MADE = new Set(['asphalt', 'roof', 'concrete', 'water', 'track', 'sand']);
 /**
  * @param {View} v @param {AerialWorld} aw @param {(p: number) => number} zLap the drawn height of the course at lap metre p
  * @param {string} rough the dry ground's colour
+ * @param {import('./ground.js').Ground | null} [gnd] the venue's one ground (ground.js): where it reaches, the land is
+ *   it (eased to the land as below over its last 60 m), so the land, the course and all that stands on them agree
  * @returns {Terrain}
  */
-export function buildTerrain(v, aw, zLap, rough) {
+export function buildTerrain(v, aw, zLap, rough, gnd = null) {
   const { X, Y, lap } = v, dem = demOf(v.sc.course.id, v.placed);
   // with the real land's heights: the land is those (as steep as the course's are drawn), and only what
   // the course's own heights differ from them by is spread out from the course as below, so the course still
@@ -106,6 +109,10 @@ export function buildTerrain(v, aw, zLap, rough) {
     // stands as high as it does (and there's no step where the easing ends)
     const ease = Math.max(0, Math.min(1, (140 - Math.sqrt(dn)) / 100));
     Z[j * (nx + 1) + i] = zRaw <= zc + lim ? zRaw : zRaw - (zRaw - zc - lim) * 0.7 * ease;
+    if (gnd) {
+      const e = Math.min(x - gnd.x0, gnd.x0 + gnd.nx * gnd.C - x, y - gnd.y0, gnd.y0 + gnd.ny * gnd.C - y), k = Math.max(0, Math.min(1, e / 60));
+      if (k > 0) Z[j * (nx + 1) + i] += (groundZ(gnd, x, y) - Z[j * (nx + 1) + i]) * k;
+    }
   }
   // a cell's colour: what most of the map under it is, a shade either way so the land isn't one flat sheet
   /** @type {string[]} */ const own = new Array(nx * ny);
@@ -187,7 +194,7 @@ export function buildTerrain(v, aw, zLap, rough) {
   // the far colours as numbers, for the pieces a middle-distance cell is shaded in between its corners
   const RGB = new Uint8Array(nx * ny * FAR * 3);
   for (let k = 0; k < nx * ny; k++) for (let s = 0; s < FAR; s++) RGB.set(hexToRgb(soft[k][s]), (k * FAR + s) * 3);
-  return { x0, y0, C, nx, ny, Z, col: soft, off, CR, RGB };
+  return { x0, y0, C, nx, ny, Z, col: soft, off, CR, RGB, gnd };
 }
 
 const MARK_D = 220, MARKS = 12, LOD_D = 260, SHRUB_D = 620, BLEND_D = 650;
@@ -248,6 +255,16 @@ function marks(v, ctx, T, i, j, d, fog) {
 
 /** the land's height at a world point (the venue's mean off the mesh) @param {Terrain} T @param {number} x @param {number} y */
 export function terrainZ(T, x, y) {
+  const g = T.gnd;
+  if (g) { // on the one ground where it reaches (the mesh's own corners there are it, but between them it curves)
+    const e = Math.min(x - g.x0, g.x0 + g.nx * g.C - x, y - g.y0, g.y0 + g.ny * g.C - y);
+    if (e >= 60) return groundZ(g, x, y);
+    if (e > 0) return terrainMesh(T, x, y) + (groundZ(g, x, y) - terrainMesh(T, x, y)) * (e / 60);
+  }
+  return terrainMesh(T, x, y);
+}
+/** the mesh's own height at a world point, straight between its corners @param {Terrain} T @param {number} x @param {number} y */
+function terrainMesh(T, x, y) {
   const fx = (x - T.x0) / T.C, fy = (y - T.y0) / T.C;
   const i = Math.max(0, Math.min(T.nx - 1, Math.floor(fx))), j = Math.max(0, Math.min(T.ny - 1, Math.floor(fy)));
   const u = Math.max(0, Math.min(1, fx - i)), w = Math.max(0, Math.min(1, fy - j)), N = T.nx + 1;

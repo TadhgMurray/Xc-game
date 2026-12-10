@@ -25,7 +25,8 @@ import { GROUND_COL } from './aerialWorld.js';
 import { placeBlocks, blockItems } from './aerialBuildings.js';
 import { buildFields, fieldItems } from './aerialFields.js';
 import { cleanVenueOf } from './venueModel.js';
-import { buildTerrain, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
+import { buildTerrain, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
+import { agree, fitGround, groundZ } from './ground.js';
 import { AERIALS } from '../data/aerials.js';
 
 // the verge in bands out from the course edge (m), each coloured as the venue's map has it
@@ -96,7 +97,9 @@ export class ChaseView {
   yawS = 0; pitchS = 0; snapped = false;
   /** @type {boolean | null} openEnd's answer */ open = null;
   /** @type {[number, number] | null} the stretch of course in view this frame, from behind the camera to sMax */ span = null;
-  lap = 1; /** @type {Float32Array | null} */ zFix = null; yaw = 0; pitch = 0; roll = 0; lat = 0; F = 1; cx = 0; cyS = 0; cy_ = 1; sy_ = 0; cp_ = 1; sp_ = 0;
+  lap = 1; /** @type {import('./ground.js').Ground | null} cross country: the one ground everything stands on */ gnd = null;
+  /** @type {Float32Array} the ground's height under the centre of each lap metre */ zc = F0;
+  yaw = 0; pitch = 0; roll = 0; lat = 0; F = 1; cx = 0; cyS = 0; cy_ = 1; sy_ = 0; cp_ = 1; sp_ = 0;
   /** @type {number | null} */ cs = null;
   /** @type {Runner | null} */ lastF = null;
   cam = { x: 0, y: 0, z: 0 };
@@ -168,10 +171,12 @@ export class ChaseView {
     this.buckets = Array.from({ length: Math.ceil(lap / 8) + 1 }, () => []);
     /** @param {number} p */
     const elevRaw = (p) => tr.elev[clamp(Math.round((((p - tr.offset) % lap) + lap) % lap), 0, tr.D)];
-    this.zFix = course.track ? null : this.reconcile(elevRaw);
-    const F = this.zFix;
-    /** the height of lap point p as drawn (the profile's, reconciled where the course meets itself) @param {number} p */
-    const elevLap = (p) => elevRaw(p) + (F ? F[((Math.round(p) % F.length) + F.length) % F.length] : 0);
+    if (!course.track) this.buildGround(elevRaw);
+    /** the height of lap point p as drawn (the ground's under it), over EX @param {number} p */
+    const elevLap = (p) => (this.gnd ? this.zc[((Math.round(p) % lap) + lap) % lap] / EX : elevRaw(p));
+    /** the ground at a map point (cross country), else the course's height at the lap metre nearest @param {number} x
+     * @param {number} y @param {number} p */
+    const zAt = (x, y, p) => (this.gnd ? groundZ(this.gnd, x, y) : elevLap(p) * EX);
     for (let p = 0; p < lap; p += 3) for (const side of [-1, 1]) {
       // the track: no trees in the infield, by the stands, or under a roof
       if (course.track && (side < 0 || this.inBowl(p) || course.indoor)) continue;
@@ -184,11 +189,11 @@ export class ChaseView {
         const woods = this.terrL[p] === 'woods', tall = course.track ? (woods ? 13 : 8.5) + R(3) * 7 :
             (woods ? 10.5 : 7.5) + R(3) * 6;
         const kind = sc.treeKinds[Math.floor(R(4) * sc.treeKinds.length)];
-        this.buckets[Math.floor(p / 8)].push({ p, x, y, z: elevLap(p) * EX, h: tall, kind, v: Math.floor(R(5) * 6) });
+        this.buckets[Math.floor(p / 8)].push({ p, x, y, z: zAt(x, y, p), h: tall, kind, v: Math.floor(R(5) * 6) });
       });
     }
     if (this.scn?.aerial) {
-      this.terrain = buildTerrain(this, this.scn.aerial, (p) => elevLap(p) * EX, sc.theme.rough);
+      this.terrain = buildTerrain(this, this.scn.aerial, (p) => elevLap(p) * EX, sc.theme.rough, this.gnd);
       this.plantAerial(clear, elevLap);
       this.blocks = placeBlocks(this, this.placed ?? { k: this.mk, ox: 0, oy: 0 }, AERIALS[course.id]?.buildings ?? [],
           (p) => elevLap(p) * EX);
@@ -237,7 +242,7 @@ export class ChaseView {
       // every dark patch was a forest where the real hillsides are open grass and scrub
       if (sc.theme.oaks && R(6) > (bd > 12 ? 0.3 : 0.6)) continue;
       const kind = sc.treeKinds[Math.floor(R(2) * sc.treeKinds.length)];
-      const z = this.terrain ? terrainZ(this.terrain, cx, cy) : elevLap(best) * EX; // on the land where it stands
+      const z = this.gnd ? groundZ(this.gnd, cx, cy) : this.terrain ? terrainZ(this.terrain, cx, cy) : elevLap(best) * EX; // on the land where it stands
       const t = { p: best, x: cx, y: cy, z, h: sc.theme.oaks ? 5 + R(3) * 6 : 7 + R(3) * 7, kind, v: Math.floor(R(4) * 6) }, key = this.aKey(cx, cy);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(t);
     }
@@ -347,65 +352,113 @@ export class ChaseView {
   }
   /** @param {number} s */
   z(s) {
-    const tr = this.sc.track, z = tr.elevAt(clamp(s, 0, tr.D)) * EX, F = this.zFix;
-    if (!F) return z;
-    const p = this.lapPos(s), i = Math.floor(p), t = p - i;
-    return z + (F[i % F.length] * (1 - t) + F[(i + 1) % F.length] * t) * EX;
+    const tr = this.sc.track, G = this.gnd;
+    if (!G) return tr.elevAt(clamp(s, 0, tr.D)) * EX;
+    if (s < 0 || (s > tr.D - 1 && this.openEnd())) { const a = this.at(s); return groundZ(G, a.x, a.y); }
+    const p = this.lapPos(s), i = Math.floor(p), t = p - i, Z = this.zc, L = this.lap;
+    return Z[i % L] * (1 - t) + Z[(i + 1) % L] * t;
   }
   /**
-   * Where the course passes over or alongside itself (round the start, a crossing), its two stretches as drawn
-   * at one height there: each takes its own profile's height, and where they met they did not meet (a step, or
-   * a gap with the land showing). Only the picture: the race runs on the profile. Each stretch is eased towards
-   * the other where their surfaces touch, the change spread over some 25 m of course either way.
-   * @param {(p: number) => number} elevLap @returns {Float32Array | null} metres to add, by lap point
+   * How much higher the ground is `off` across the course from its centre (cross country): the course lies on the
+   * ground across its width as well as along it, so where two stretches overlap their surfaces are one.
+   * @param {At} a @param {number} off
    */
-  reconcile(elevLap) {
-    const { X, Y, hwL } = this, lap = X.length, open = !!this.open, CELL = 10;
-    if (!(lap > 120)) return null;
-    /** @type {Map<number, number[]>} */ const grid = new Map();
-    const key = (/** @type {number} */ x, /** @type {number} */ y) => Math.floor(x / CELL) * 100003 + Math.floor(y / CELL);
-    for (let p = 0; p < lap; p++) { const k = key(X[p], Y[p]); let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(p); }
-    const fix = new Float32Array(lap), delta = new Float32Array(lap), sig = 8, R = 24;
-    const G = Array.from({ length: 2 * R + 1 }, (_, j) => Math.exp(-((j - R) ** 2) / (2 * sig * sig)));
-    const gS = G.reduce((a, b) => a + b, 0);
-    let touched = false;
-    for (let it = 0; it < 16; it++) {
-      delta.fill(0);
-      let any = false;
-      for (let p = 0; p < lap; p++) {
-        const cx = Math.floor(X[p] / CELL), cy = Math.floor(Y[p] / CELL);
-        let acc = 0, ws = 0;
-        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-          for (const q of grid.get((cx + a) * 100003 + cy + b) ?? []) {
-            const gap = Math.abs(p - q);
-            if ((open ? gap : Math.min(gap, lap - gap)) < 60) continue;
-            const d = Math.hypot(X[p] - X[q], Y[p] - Y[q]), r = hwL[p] + hwL[q] + 3;
-            if (d >= r) continue;
-            const w = 1 - d / r;
-            acc += w * (elevLap(q) + fix[q] - elevLap(p) - fix[p]) / 2; ws += w;
-          }
-        }
-        if (ws > 0 && Math.abs(acc) > 1e-3) { delta[p] = (acc / ws) * Math.min(1, ws); any = true; }
+  xslope(a, off) {
+    const G = this.gnd;
+    if (!G || !off) return 0;
+    const [x, y] = this.side(a, off);
+    return groundZ(G, x, y) - groundZ(G, a.x, a.y);
+  }
+  /**
+   * The pairs of lap metres on different stretches that run over each other (a crossing, a start on the finish
+   * straight), with how much (1 at the same spot): p, q, weight in threes. @returns {number[]}
+   */
+  sharedGround() {
+    const { X, Y, hwL, lap } = this, open = !!this.openEnd(), CELL = 12, grid = new Map(), out = [];
+    const key = (/** @type {number} */ a, /** @type {number} */ b) => a * 100003 + b;
+    for (let p = 0; p < lap; p++) {
+      const k = key(Math.floor(X[p] / CELL), Math.floor(Y[p] / CELL));
+      let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(p);
+    }
+    for (let p = 0; p < lap; p++) {
+      const cx = Math.floor(X[p] / CELL), cy = Math.floor(Y[p] / CELL), cand = [];
+      for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) for (const q of grid.get(key(cx + a, cy + b)) ?? []) {
+        const gap = Math.abs(p - q);
+        if (q <= p || (open ? gap : Math.min(gap, lap - gap)) < 60) continue;
+        // one's centre on the other's surface: a crossing, or two stretches run as one. (Legs side by side, their
+        // edges touching, may stand at different heights, a bank between them: the ground tilts their edges to meet.)
+        const r = Math.max(hwL[p], hwL[q]), d = Math.hypot(X[p] - X[q], Y[p] - Y[q]);
+        if (d < r) cand.push([q, d, r]);
       }
-      if (!any) break;
-      touched = true;
-      for (let p = 0; p < lap; p++) { // spread along the course: a ramp either side, never a step
-        let v = 0;
-        for (let j = -R; j <= R; j++) {
-          let q = p + j;
-          if (open) { if (q < 0 || q >= lap) continue; } else q = (q + lap) % lap;
-          v += delta[q] * G[j + R];
-        }
-        fix[p] += v / gS;
+      // on each other stretch only the metre straight across: paired with every metre of it within reach, a path
+      // run twice up a slope was made level
+      cand.sort((u, v) => u[0] - v[0]);
+      for (let i = 0; i < cand.length;) {
+        let j = i, best = i;
+        while (j + 1 < cand.length && cand[j + 1][0] - cand[j][0] <= 2) { j++; if (cand[j][1] < cand[best][1]) best = j; }
+        const [q, d, r] = cand[best];
+        out.push(p, q, 1 - d / r);
+        i = j + 1;
       }
     }
-    return touched ? fix : null;
+    return out;
+  }
+  /**
+   * The one ground (ground.js), fitted to the course's profile along its centre and across its width, and the
+   * stretches behind the start and past an open finish.
+   * @param {(p: number) => number} elevRaw the profile's height at lap metre p (unexaggerated)
+   */
+  buildGround(elevRaw) {
+    const { X, Y, TX, TY, K, hwL, lap } = this, tr = this.sc.track, open = this.openEnd();
+    /** @type {number[]} */ const pts = [];
+    /** @type {number[]} each point's lap metre (-1 off the lap) */ const of = [];
+    /** @param {At} a @param {number} z @param {number} hw @param {number} wc @param {number} p */
+    const across = (a, z, hw, wc, p) => {
+      pts.push(a.x, a.y, z, wc); of.push(p);
+      for (let o = 1.5; o <= hw + 0.01; o += 1.5) for (const sg of [-1, 1]) {
+        const [x, y] = this.side(a, sg * o); pts.push(x, y, z, wc * 0.35); of.push(p);
+      }
+    };
+    const T = new Float64Array(lap);
+    for (let p = 0; p < lap; p++) {
+      const L = Math.hypot(TX[p], TY[p]) || 1;
+      T[p] = elevRaw(p) * EX;
+      across({ x: X[p], y: Y[p], tx: TX[p] / L, ty: TY[p] / L, k: K[p] }, T[p], hwL[p], 1, p);
+    }
+    // behind the start and past the finish of a course that doesn't end where it starts: off the lap, weakly (a lap
+    // course's run-in behind its start is its own last stretch, already there)
+    if (open) {
+      const z0 = tr.elevAt(0) * EX, z1 = tr.elevAt(tr.D) * EX;
+      for (let s = -200; s < 0; s += 2) across(this.at(s), z0, this.hw(0) * 0.5, 0.15, -1);
+      for (let s = tr.D; s < tr.D + 200; s += 2) across(this.at(s), z1, this.hw(tr.D) * 0.5, 0.15, -1);
+    }
+    const dem = demOf(this.sc.course.id, this.placed), base = dem ? (/** @type {number} */ x, /** @type {number} */ y) => dem(x, y) : null;
+    const P = Float64Array.from(pts);
+    // where stretches lie on the same ground (a crossing, legs side by side) their profiles disagree, by as much as
+    // 15 m; fitted as they are, the ground went between them with a sharp bend in each (a crease across the
+    // course). So first their heights are made to agree, by the least smooth change along each (ground.js agree):
+    // the rest of the course keeps its own heights.
+    const pairs = this.sharedGround();
+    if (pairs.length) {
+      // the more they disagree, the longer the change is spread: a 15 m step eased in over 40 m was a crease
+      let most = 0;
+      for (let k = 0; k < pairs.length; k += 3) most = Math.max(most, Math.abs(T[pairs[k]] - T[pairs[k + 1]]) * pairs[k + 2]);
+      const c = agree(T, pairs, open, clamp(20 + most * 8, 40, 160));
+      for (let k = 0; k < of.length; k++) if (of[k] >= 0) P[4 * k + 2] += c[of[k]];
+    }
+    const G = fitGround(P, { base });
+    this.gnd = G;
+    this.zc = new Float32Array(lap);
+    for (let p = 0; p < lap; p++) this.zc[p] = groundZ(G, X[p], Y[p]);
   }
   /**
    * a banked bend's height above the kerb (on the left), `off` right of the centre line @param {number} s @param
    * {number} off
    */
-  bank(s, off) { const g = this.geom; return g?.bank ? bankLift(g, this.lapPos(s), off + this.hw(s)) * EX : 0; }
+  bank(s, off) {
+    if (this.gnd) return this.xslope(this.at(s), off);
+    const g = this.geom; return g?.bank ? bankLift(g, this.lapPos(s), off + this.hw(s)) * EX : 0;
+  }
   /**
    * How far (radians, on screen) a figure standing at `off` leans in on a banked bend, standing
    * square to the surface as drawn; 0 elsewhere.
@@ -526,7 +579,7 @@ export class ChaseView {
    */
   zOn(s) {
     const z = this.z(s), T = this.terrain, r = this.span;
-    if (!T || !r) return z;
+    if (!T || !r || this.gnd) return z; // (on the one ground the course and the land agree already)
     const gap = s < r[0] ? r[0] - s : s - r[1];
     if (gap <= 0) return z;
     const a = this.at(s);
@@ -707,7 +760,9 @@ export class ChaseView {
    * a world point on the course: `off` across q, h above the ground @param {Spot} q @param {number} off @param
    * {number} [h] @returns {Vec3}
    */
-  edge(q, off, h = 0) { return [...this.side(q.a, off), q.z + h + this.bank(q.s ?? 0, off)]; }
+  edge(q, off, h = 0) {
+    return [...this.side(q.a, off), q.z + h + (this.gnd ? this.xslope(q.a, off) : this.bank(q.s ?? 0, off))];
+  }
   /**
    * The field's height at (x, y), `off` from the centre of a course at height z, hw wide: the course's own height
    * near it, then from 20 m out bending down (or up) to the land over 50 m. Flat at the course's height all
@@ -715,6 +770,7 @@ export class ChaseView {
    * @param {number} x @param {number} y @param {number} z @param {number} off @param {number} hw
    */
   vz(x, y, z, off, hw) {
+    if (this.gnd) return z; // (edge() has it on the one ground already)
     const T = this.terrain, k = T ? clamp((Math.abs(off) - hw - 20) / 50, 0, 1) : 0;
     return k > 0 && T ? z + (terrainZ(T, x, y) - z) * k : z;
   }
