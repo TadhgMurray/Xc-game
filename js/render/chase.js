@@ -234,7 +234,7 @@ export class ChaseView {
     for (let j = 0; j < aw.h; j += step) for (let i = 0; i < aw.w; i += step) {
       if (aw.cells[j * aw.w + i] !== TREE) continue;
       const R = (/** @type {number} */ k) => H1(j * 7919 + i, 300 + k);
-      const [cx, cy] = aw.world(i + (R(0) - 0.5) * step, j + (R(1) - 0.5) * step);
+      let [cx, cy] = aw.world(i + (R(0) - 0.5) * step, j + (R(1) - 0.5) * step);
       const gx = Math.floor(cx / G), gy = Math.floor(cy / G);
       let best = -1, bd = REACH;
       for (let u = -NG; u <= NG; u++) for (let v = -NG; v <= NG; v++) for (const p of grid.get(`${gx + u},${gy + v}`) ?? []) {
@@ -247,8 +247,16 @@ export class ChaseView {
       // every dark patch was a forest where the real hillsides are open grass and scrub
       if (sc.theme.oaks && R(6) > (bd > 12 ? 0.3 : 0.6)) continue;
       const kind = sc.treeKinds[Math.floor(R(2) * sc.treeKinds.length)];
+      const h = sc.theme.oaks ? 5 + R(3) * 6 : 7 + R(3) * 7;
+      // its crown clear of the course: one hanging over it, the lens ran through its leaves, a picture filling the view
+      const need = hwL[best] + h * 0.35 + 1.5;
+      if (bd < need) {
+        const k = need / Math.max(0.01, bd);
+        cx = X[best] + (cx - X[best]) * k; cy = Y[best] + (cy - Y[best]) * k;
+        if (!clear(cx, cy, 1.5)) continue;
+      }
       const z = this.gnd ? groundZ(this.gnd, cx, cy) : this.terrain ? terrainZ(this.terrain, cx, cy) : elevLap(best) * EX; // on the land where it stands
-      const t = { p: best, x: cx, y: cy, z, h: sc.theme.oaks ? 5 + R(3) * 6 : 7 + R(3) * 7, kind, v: Math.floor(R(4) * 6) }, key = this.aKey(cx, cy);
+      const t = { p: best, x: cx, y: cy, z, h, kind, v: Math.floor(R(4) * 6) }, key = this.aKey(cx, cy);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(t);
     }
   }
@@ -978,7 +986,7 @@ export class ChaseView {
         // close up its crown, a picture facing the lens, covered the view half see-through
         /** @type {number | null} */ let big = null;
         sc.treeSink = (o, alpha) => {
-          if (o.c && big === null) big = clamp((W * 0.55 - o.w) / (W * 0.25), 0, 1);
+          if (o.c && big === null) big = clamp((W * 0.42 - o.w) / (W * 0.14), 0, 1) ** 2;
           const a = alpha * fade * (big ?? 1);
           if (a < 0.03) return;
           if (o.c) gl.quad(o.c, [o.x, o.y, o.w, o.h], d - 0.6, a, dpr);
