@@ -27,7 +27,7 @@ import { buildFields, fieldItems } from './aerialFields.js';
 import { cleanVenueOf } from './venueModel.js';
 import { buildTerrain, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
 import { agree, fitGround, groundZ } from './ground.js';
-import { GroundGL, glWanted, landOf, occluder } from './chaseGL.js';
+import { GroundGL, RecCtx, glWanted, landOf, occluder } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
 
 // the verge in bands out from the course edge (m), each coloured as the venue's map has it
@@ -943,12 +943,64 @@ export class ChaseView {
         if (path) ctx.restore();
       }
     }
+    // the trees go into the 3D picture, at their own distance, hidden pixel by pixel by any ground in front; the rest is
+    // drawn on the canvas, between batches of trees, far to near
+    const gl = /** @type {GroundGL} */ (this.glv), sc = this.sc, dpr = ctx.getTransform().a || 1;
+    const rec = this._rec?.g === gl ? this._rec : (this._rec = new RecCtx(gl, ctx)), F3 = { ...F, ctx: /** @type {any} */ (rec) };
+    rec.real = ctx;
     for (const it of items) {
+      if (it.k === 'tree') {
+        const d = /** @type {number} */ (it.d);
+        sc.treeSink = (o, alpha) => {
+          if (o.c) gl.quad(o.c, [o.x, o.y, o.w, o.h], d - 0.6, alpha, dpr);
+          for (const [x, y, w, h, col] of o.rects) gl.quad(null, [x, y, w, h], d - 0.6, alpha, dpr, col);
+        };
+        this.item(it, F);
+        sc.treeSink = null;
+        continue;
+      }
+      // the rest goes in too where all it draws can (sprites, rectangles, shapes), hidden by the ground the same way
+      if (it.k !== 'finish') {
+        rec.begin(/** @type {number} */ (it.d) - 0.6);
+        this.item(it, F3);
+        if (rec.end()) continue;
+      }
+      // what can't is drawn on the canvas, after the 3D picture so far goes over it, if it would be drawn over any of
+      // that: each is a copy of part of the 3D picture onto the canvas
+      if (gl.covers(this.boxOf(it), dpr)) gl.flush(ctx);
       const { path, min } = occ.clipFor(/** @type {number} */ (it.d));
       if (!path || it.noClip === true || this.lowest(it) < min) { this.item(it, F); continue; }
       ctx.save(); ctx.clip(path); this.item(it, F); ctx.restore();
     }
+    gl.flush(ctx);
     ctx.globalAlpha = 1;
+  }
+  /**
+   * About where on the picture a runner, a fan, a stake or a length of rope is drawn (css pixels, with room to spare),
+   * or null: anything else, or too near to say. @param {Item} it @returns {number[] | null}
+   */
+  boxOf(it) {
+    const k = it.k;
+    if (k === 'runner' || k === 'fan' || k === 'stake') {
+      const a = this.at(it.s), off = k === 'runner' ? this.laneOf(it.r) : it.side * (this.hw(it.s) + (k === 'fan' ? it.off : 0));
+      const [x, y] = this.side(a, off), p = this.proj(x, y, this.z(it.s) + this.bank(it.s, off));
+      if (!p || p.d < 2) return null;
+      const w = k === 'stake' ? 0.3 : k === 'fan' ? 1.4 : 1.1, up = k === 'stake' ? 1.4 : k === 'fan' ? 2.8 : 2.5;
+      return [p.x - w * p.k - 3, p.y - up * p.k - 3, p.x + w * p.k + 3, p.y + 0.5 * p.k + 3];
+    }
+    if (k === 'rope') {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const t of [0, 2]) {
+        const s = it.s + t, off = it.side * this.hw(s), [x, y] = this.side(this.at(s), off), z = this.z(s) + this.bank(s, off);
+        for (const h of [0, 1]) {
+          const p = this.proj(x, y, z + h);
+          if (!p || p.d < 2) return null;
+          x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+        }
+      }
+      return [x0 - 4, y0 - 4, x1 + 4, y1 + 4];
+    }
+    return null;
   }
   /**
    * The ground: a hall or the sky and land, the strips, then the detail near the camera. @param {Frame} F @param

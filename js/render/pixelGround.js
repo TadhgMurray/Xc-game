@@ -471,7 +471,9 @@ export function flattenSide(S) {
  */
 export function pxLine(ctx, pts, col, w) {
   const m = ctx.getTransform(), A = Math.abs(m.a) || 1, n = Math.max(1, Math.round(w * A));
-  const path = new Path2D();
+  // a stand-in for the canvas that puts it in the 3D picture can't read a path: it's given the squares themselves
+  const rec = /** @type {any} */ (ctx).isRec, sq = [];
+  const path = rec ? { rect: (/** @type {number[]} */ ...r) => sq.push(r) } : new Path2D();
   let X0 = 0, Y0 = 0;
   for (let i = 0; i < pts.length; i += 2) {
     const X1 = Math.round(m.a * pts[i] + m.e), Y1 = Math.round(m.d * pts[i + 1] + m.f);
@@ -484,5 +486,7 @@ export function pxLine(ctx, pts, col, w) {
     }
     X0 = X1; Y0 = Y1;
   }
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = col; ctx.fill(path); ctx.restore();
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = col;
+  if (rec) for (const r of sq) ctx.fillRect(r[0], r[1], r[2], r[3]); else ctx.fill(/** @type {Path2D} */ (path));
+  ctx.restore();
 }

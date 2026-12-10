@@ -144,6 +144,9 @@ export class Scene {
     /** @type {ReturnType<typeof styleFrom>} */ this.style;
     /** @type {'real' | 'cartoon'} */ this.gfx;
     this.pixel = false;
+    /** @type {((o: NonNullable<ReturnType<Scene['pxTreeOps']>>, alpha: number) => void) | null} where trees go instead of
+     *  the canvas (the behind view's 3D trees) */
+    this.treeSink = null;
     this.useStyle(store.get('harrier.gfx'));
   }
 
@@ -430,14 +433,31 @@ export class Scene {
     this.treeMs = Math.max(0, this.treeMs) + performance.now() - t0;
     return c;
   }
-  /** @param {Ctx} ctx @param {TreeSprite} spr @param {number} x @param {number} yb @param {number} hCss
-   * @param {object | null} [who] the tree, for it to keep its drawing */
-  drawPxTree(ctx, spr, x, yb, hCss, who = null) {
-    const a = this.dpr, hA = hCss * a, H = this.art?.height ?? 0;
-    // solid to the last: fading one as it passed the lens left a see-through ghost of a trunk; one
-    // the lens is all but inside is not drawn at all (its drawing scaled on up instead was a wall of
-    // flickering blocks: tools/inspect.cjs)
-    if (hA > 3.2 * H) return;
+  /**
+   * How a tree is drawn in the pixel style, x, yb its foot and hCss its height (css pixels): its drawing (c, put at
+   * x, y, w, h) and the rectangles of a big trunk drawn again at the art resolution (x, y, w, h, colour), all in css
+   * pixels; null for none. @param {TreeSprite} spr @param {number} x @param {number} yb @param {number} hCss
+   * @param {object | null} [who] the tree, for it to keep its drawing
+   * @returns {{ c: HTMLCanvasElement | null, x: number, y: number, w: number, h: number,
+   *   rects: [number, number, number, number, string][] } | null}
+   */
+  pxTreeOps(spr, x, yb, hCss, who = null) {
+    const a = this.dpr, hA = hCss * a, H = this.art?.height ?? 0, P = spr.plan;
+    /** @type {[number, number, number, number, string][]} */ const rects = [];
+    /** @param {number} cx the trunk's middle (art pixels) */
+    const trunk = (cx) => {
+      if (!P) return;
+      for (const [rx, ry, rw, rh, col] of /** @type {[number, number, number, number, string][]} */ (trunkRects(P, cx,
+          yb * a, hA, this.sunDir))) rects.push([rx / a, ry / a, rw / a, rh / a, col]);
+    };
+    // a tree the lens is all but inside: its crown is far above the picture, and only the trunk shows, drawn at the
+    // art resolution (not drawn at all, it vanished as it passed; its drawing scaled on up was a wall of flickering
+    // blocks: tools/inspect.cjs)
+    if (hA > 3.2 * H) {
+      if (!P) return null;
+      trunk(P.kind === 'conifer' ? x * a : x * a + (P.cx - 0.5) * hA);
+      return { c: null, x: 0, y: 0, w: 0, h: 0, rects };
+    }
     const hD = hA;
     // which drawing of it (its size band, and drawn at half the art's resolution or not): a tree whose size sat on
     // the line between two swapped from one to the other and back frame by frame as the camera bobbed (a patch of
@@ -451,19 +471,22 @@ export class Scene {
     const c = this.pxTree(spr, hD / s, b);
     // the exact size every frame: a tree that snapped to its drawn size grew in steps as it neared
     const k = hA / c.height, dw = Math.round(c.width * k), dh = Math.round(c.height * k);
-    const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
     const left = Math.round(x * a - dw / 2);
-    ctx.drawImage(c, left / a, (Math.round(yb * a) - dh) / a, dw / a, dh / a);
     // a trunk that big is drawn again at the art resolution: bark, a lit edge, a shadow side
-    const P = spr.plan;
-    if (s > 1 && P) {
-      const cxS = P.kind === 'conifer' ? c.width / 2 : (P.cx - 0.5) * c.height + c.width / 2;
-      const rects = /** @type {[number, number, number, number, string][]} */ (trunkRects(P, left + cxS * k, yb * a,
-        hA, this.sunDir));
-      for (const [rx, ry, rw, rh, col] of rects) {
-        if (ctx.fillStyle !== col) ctx.fillStyle = col;
-        ctx.fillRect(rx / a, ry / a, rw / a, rh / a);
-      }
+    if (s > 1 && P) trunk(left + (P.kind === 'conifer' ? c.width / 2 : (P.cx - 0.5) * c.height + c.width / 2) * k);
+    return { c, x: left / a, y: (Math.round(yb * a) - dh) / a, w: dw / a, h: dh / a, rects };
+  }
+  /** @param {Ctx} ctx @param {TreeSprite} spr @param {number} x @param {number} yb @param {number} hCss
+   * @param {object | null} [who] the tree, for it to keep its drawing */
+  drawPxTree(ctx, spr, x, yb, hCss, who = null) {
+    const o = this.pxTreeOps(spr, x, yb, hCss, who);
+    if (!o) return;
+    if (this.treeSink) { this.treeSink(o, ctx.globalAlpha); return; } // (the behind view's 3D trees)
+    const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+    if (o.c) ctx.drawImage(o.c, o.x, o.y, o.w, o.h);
+    for (const [rx, ry, rw, rh, col] of o.rects) {
+      if (ctx.fillStyle !== col) ctx.fillStyle = col;
+      ctx.fillRect(rx, ry, rw, rh);
     }
     ctx.imageSmoothingEnabled = sm;
   }

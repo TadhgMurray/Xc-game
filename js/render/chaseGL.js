@@ -101,6 +101,32 @@ void main() {
   o = vec4(c, 1.0);
 }`;
 
+// things standing on the ground, drawn as pictures facing the lens at their own distance: hidden pixel by pixel by
+// the ground in front of them
+const SVS = `#version 300 es
+precision highp float;
+in vec2 aXY; in vec2 aUV; in vec4 aC; in float aZ;
+uniform vec2 uSize;
+out vec2 vUV; out vec4 vC; flat out float vZ;
+void main() {
+  gl_Position = vec4(aXY.x / uSize.x * 2.0 - 1.0, 1.0 - aXY.y / uSize.y * 2.0, 0.0, 1.0);
+  vUV = aUV; vC = aC; vZ = aZ;
+}`;
+const SFS = `#version 300 es
+precision highp float;
+in vec2 vUV; in vec4 vC; flat in float vZ;
+uniform sampler2D t;
+out vec4 o;
+void main() {
+  vec4 c = texture(t, vUV);
+  if (c.a < 0.5) discard;
+  gl_FragDepth = vZ;
+  o = vec4(c.rgb / c.a * vC.rgb, 1.0) * vC.a;
+}`;
+const SPR = 9; // floats a sprite vertex: x, y, u, v, r, g, b, a, depth
+/** the log depth a distance d is tested at (as the fragment shader's) @param {number} d */
+export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
+
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean }} Mesh */
 
 export class GroundGL {
@@ -116,6 +142,148 @@ export class GroundGL {
     /** @type {Mesh[]} */ this.meshes = [];
     this.land = landOf(v);
     this.build();
+    this.sprites();
+  }
+
+  // ---------------------------------------------------------------- the things standing on the ground
+  sprites() {
+    const gl = this.gl, p = /** @type {WebGLProgram} */ (gl.createProgram());
+    for (const [type, src] of /** @type {[number, string][]} */ ([[gl.VERTEX_SHADER, SVS], [gl.FRAGMENT_SHADER, SFS]])) {
+      const sh = /** @type {WebGLShader} */ (gl.createShader(type));
+      gl.shaderSource(sh, src); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(String(gl.getShaderInfoLog(sh)));
+      gl.attachShader(p, sh);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(String(gl.getProgramInfoLog(p)));
+    this.sprog = p;
+    this.su = { uSize: gl.getUniformLocation(p, 'uSize'), t: gl.getUniformLocation(p, 't') };
+    this.svao = /** @type {WebGLVertexArrayObject} */ (gl.createVertexArray());
+    gl.bindVertexArray(this.svao);
+    this.sbuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.sbuf);
+    for (const [name, n, off] of /** @type {[string, number, number][]} */ ([['aXY', 2, 0], ['aUV', 2, 2], ['aC', 4, 4], ['aZ', 1, 8]])) {
+      const loc = gl.getAttribLocation(p, name);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, n, gl.FLOAT, false, SPR * 4, off * 4);
+    }
+    gl.bindVertexArray(null);
+    /** @type {Map<HTMLCanvasElement, WebGLTexture>} */ this.stex = new Map();
+    /** @type {Set<HTMLCanvasElement>} the sprites drawn this frame */ this.used = new Set();
+    this.white = this.spriteTex(Object.assign(document.createElement('canvas'), { width: 1, height: 1 }), true);
+    /** this flush's vertices */ this.sv = new Float32Array(SPR * 6 * 512);
+    this.sn = 0;
+    /** @type {[WebGLTexture, number, number][]} runs of one texture: it, first vertex, vertices */ this.runs = [];
+    this.dirty = [Infinity, Infinity, -Infinity, -Infinity];
+    this.fresh = true;
+    /** @type {number[]} the pictures waiting, each its box (canvas pixels) */ this.boxes = [];
+    /** @type {(Int16Array | null)[]} and the rows each column of it is drawn between (null: all of the box) */ this.profs = [];
+  }
+  /** a sprite's texture, made the first time it's drawn @param {HTMLCanvasElement} c @param {boolean} [white] */
+  spriteTex(c, white = false) {
+    let t = this.stex?.get(c);
+    if (t) { this.used.add(c); return t; }
+    const gl = this.gl;
+    t = /** @type {WebGLTexture} */ (gl.createTexture());
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    if (white) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    if (!white) { this.stex?.set(c, t); this.used.add(c); }
+    return t;
+  }
+  /**
+   * A picture standing d from the lens: an image (or, with none, a solid colour) put at x, y, w by h css pixels.
+   * @param {HTMLCanvasElement | null} img @param {number[]} r x, y, w, h @param {number} d @param {number} alpha
+   * @param {string} [col] @param {number} dpr
+   */
+  quad(img, r, d, alpha, dpr, col) {
+    const [x, y, w, h] = r, x0 = x * dpr, y0 = y * dpr, x1 = (x + w) * dpr, y1 = (y + h) * dpr;
+    if (w <= 0 || h <= 0) return;
+    this.push(img, [x0, y0, 0, 0, x1, y0, 1, 0, x1, y1, 1, 1, x0, y0, 0, 0, x1, y1, 1, 1, x0, y1, 0, 1],
+        col ? rgb(col) : [1, 1, 1], alpha, d, img ? profileOf(img) : null);
+  }
+  /**
+   * Triangles standing d from the lens: x, y (canvas pixels), u, v in fours, three a triangle; an image's (or a solid
+   * colour's, with none), tinted c, at alpha. prof: the image's columns (profileOf), when the triangles are it, upright.
+   * @param {HTMLCanvasElement | null} img @param {number[]} T @param {number[]} c @param {number} alpha @param {number} d
+   * @param {(Int16Array & { h?: number }) | null} [prof]
+   */
+  push(img, T, c, alpha, d, prof = null) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < T.length; i += 4) {
+      x0 = Math.min(x0, T[i]); x1 = Math.max(x1, T[i]); y0 = Math.min(y0, T[i + 1]); y1 = Math.max(y1, T[i + 1]);
+    }
+    const W = this.cv.width, H = this.cv.height;
+    if (x1 < 0 || y1 < 0 || x0 > W || y0 > H || !(alpha > 0.003)) return;
+    const tex = img ? this.spriteTex(img) : /** @type {WebGLTexture} */ (this.white), n = T.length / 4;
+    while (this.sn + SPR * n > this.sv.length) { const a = new Float32Array(this.sv.length * 2); a.set(this.sv); this.sv = a; }
+    const z = logDepth(d), V = this.sv;
+    for (let i = 0; i < T.length; i += 4) { V.set([T[i], T[i + 1], T[i + 2], T[i + 3], c[0], c[1], c[2], alpha, z], this.sn); this.sn += SPR; }
+    const last = this.runs[this.runs.length - 1], first = this.sn / SPR - n;
+    if (last && last[0] === tex && last[1] + last[2] === first) last[2] += n; else this.runs.push([tex, first, n]);
+    this.boxes.push(x0, y0, x1, y1); this.profs.push(prof);
+    const D = this.dirty;
+    D[0] = Math.min(D[0], x0); D[1] = Math.min(D[1], y0); D[2] = Math.max(D[2], x1); D[3] = Math.max(D[3], y1);
+  }
+  /**
+   * Whether anything waiting to go over the canvas covers a box (css pixels, as the canvas is drawn; null: not known,
+   * so yes): if not, what is drawn there on the canvas now can go first. @param {number[] | null} b @param {number} dpr
+   */
+  covers(b, dpr) {
+    if (!this.sn) return false;
+    if (!b) return true;
+    const D = this.dirty, x0 = b[0] * dpr, y0 = b[1] * dpr, x1 = b[2] * dpr, y1 = b[3] * dpr;
+    if (x1 < D[0] || x0 > D[2] || y1 < D[1] || y0 > D[3]) return false;
+    const B = this.boxes;
+    for (let i = 0; i < B.length; i += 4) {
+      if (x1 < B[i] || x0 > B[i + 2] || y1 < B[i + 1] || y0 > B[i + 3]) continue;
+      const P = this.profs[i >> 2];
+      if (!P) return true;
+      // only where the picture is drawn: the columns of a tree its box takes in, between their top and bottom
+      const n = P.length >> 1, sx = n / (B[i + 2] - B[i]), sy = (B[i + 3] - B[i + 1]);
+      const ih = P.h ?? 1, c0 = Math.max(0, Math.floor((x0 - B[i]) * sx)), c1 = Math.min(n - 1, Math.ceil((x1 - B[i]) * sx));
+      for (let c = c0; c <= c1; c++) {
+        if (P[2 * c] < 0) continue;
+        const t = B[i + 1] + (P[2 * c] / ih) * sy, b = B[i + 1] + ((P[2 * c + 1] + 1) / ih) * sy;
+        if (y1 >= t && y0 <= b) return true;
+      }
+    }
+    return false;
+  }
+  /** the pictures since the last flush, drawn over the 2D canvas, each pixel hidden by any ground nearer @param
+   * {CanvasRenderingContext2D} ctx */
+  flush(ctx) {
+    if (!this.sn) return;
+    this.flushes = (this.flushes ?? 0) + 1; // (tools: how many a frame)
+    const gl = this.gl, W = this.cv.width, H = this.cv.height;
+    gl.viewport(0, 0, W, H);
+    if (this.fresh) { gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); this.fresh = false; }
+    gl.useProgram(this.sprog);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniform2f(this.su.uSize, W, H);
+    gl.activeTexture(gl.TEXTURE0); gl.uniform1i(this.su.t, 0);
+    gl.bindVertexArray(this.svao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.sbuf);
+    gl.bufferData(gl.ARRAY_BUFFER, this.sv.subarray(0, this.sn), gl.STREAM_DRAW);
+    for (const [t, f, n] of this.runs) { gl.bindTexture(gl.TEXTURE_2D, t); gl.drawArrays(gl.TRIANGLES, f, n); }
+    gl.bindVertexArray(null);
+    gl.disable(gl.BLEND);
+    // only the part drawn on goes over (the GL picture's rows run bottom up)
+    const D = this.dirty, x0 = Math.max(0, Math.floor(D[0])), y0 = Math.max(0, Math.floor(D[1]));
+    const x1 = Math.min(W, Math.ceil(D[2])), y1 = Math.min(H, Math.ceil(D[3]));
+    if (x1 > x0 && y1 > y0) {
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+      ctx.drawImage(this.cv, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+      ctx.restore();
+      gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, H - y1, x1 - x0, y1 - y0);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.disable(gl.SCISSOR_TEST);
+    }
+    this.sn = 0; this.runs = []; this.boxes = []; this.profs = []; this.dirty = [Infinity, Infinity, -Infinity, -Infinity];
   }
 
   /** @param {string} vs @param {string} fs */
@@ -424,7 +592,188 @@ export class GroundGL {
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this.cv, 0, 0);
     ctx.restore();
+    // sprites not drawn last frame give their textures back, once there are many
+    if (this.stex && this.stex.size > 700) {
+      for (const [c, t] of this.stex) if (!this.used.has(c)) { this.gl.deleteTexture(t); this.stex.delete(c); }
+    }
+    this.used?.clear();
+    this.fresh = true; this.sn = 0; this.runs = []; this.boxes = []; this.profs = []; this.dirty = [Infinity, Infinity, -Infinity, -Infinity];
   }
+}
+
+// ---------------------------------------------------------------- drawing things into the 3D picture
+/** @type {WeakSet<object>} pictures that never change once made (a sprite): only those go into the 3D picture */
+const FROZEN = new WeakSet();
+/** mark a picture as never changing again @template {object} T @param {T} c @returns {T} */
+export const freeze = (c) => { FROZEN.add(c); return c; };
+
+/** @param {string} s @returns {[number, number, number, number] | null} r, g, b (0 to 1), alpha */
+function colorOf(s) {
+  if (typeof s !== 'string') return null;
+  if (s[0] === '#') {
+    const h = s.length === 4 ? [...s.slice(1)].map((c) => c + c).join('') : s.slice(1, 7);
+    const n = parseInt(h, 16);
+    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, s.length === 9 ? parseInt(s.slice(7), 16) / 255 : 1];
+  }
+  const m = /^rgba?\(([^)]+)\)$/.exec(s.trim());
+  if (!m) return null;
+  const p = m[1].split(',').map(Number);
+  return [p[0] / 255, p[1] / 255, p[2] / 255, p.length > 3 ? p[3] : 1];
+}
+
+/**
+ * A stand-in for the canvas a thing draws itself on, that puts what it draws into the 3D picture instead, at the
+ * thing's distance (GroundGL.push): its pictures (sprites that never change), rectangles, and filled or stroked
+ * shapes. Anything else it draws (text, gradients, clips, a picture that may change) can't go, and the thing is
+ * drawn on the canvas as before (ok false: what it put in is taken out again).
+ */
+export class RecCtx {
+  /** @param {GroundGL} g @param {CanvasRenderingContext2D} real */
+  constructor(g, real) {
+    this.g = g; this.real = real; this.canvas = real.canvas;
+    this.ok = true; this.d = 1; this.isRec = true;
+    /** @type {number[]} the transform, a b c d e f */ this.m = [1, 0, 0, 1, 0, 0];
+    /** @type {any[]} */ this.st = [];
+    this.globalAlpha = 1; /** @type {any} */ this.fillStyle = '#000'; /** @type {any} */ this.strokeStyle = '#000';
+    this.lineWidth = 1; this.imageSmoothingEnabled = false; this.lineJoin = 'miter'; this.lineCap = 'butt';
+    this.globalCompositeOperation = 'source-over'; this.filter = 'none'; this.font = ''; this.textAlign = 'start';
+    this.textBaseline = 'alphabetic';
+    /** @type {number[][]} subpaths, canvas pixels */ this.P = [];
+    /** @type {any[]} */ this.mark = [];
+    // anything not here: can't be put in the 3D picture
+    return new Proxy(this, { get: (t, k) => (k in t ? /** @type {any} */ (t)[k] : () => { t.ok = false; }) });
+  }
+  /** start a thing d from the lens @param {number} d */
+  begin(d) {
+    const g = this.g, R = g.runs, t = this.real.getTransform();
+    this.mark = [g.sn, R.length, R.length ? R[R.length - 1][2] : 0, g.boxes.length, g.profs.length, [...g.dirty]];
+    this.ok = true; this.d = d; this.m = [t.a, t.b, t.c, t.d, t.e, t.f]; this.st = [];
+    this.globalAlpha = this.real.globalAlpha; this.fillStyle = '#000'; this.strokeStyle = '#000'; this.lineWidth = 1;
+    this.globalCompositeOperation = 'source-over'; this.filter = 'none'; this.P = [];
+  }
+  /** done: false if it couldn't all go into the 3D picture (and none of it did) */
+  end() {
+    if (this.ok && this.globalCompositeOperation === 'source-over') return true;
+    const g = this.g, [sn, nr, last, nb, np, dirty] = this.mark;
+    g.sn = sn; g.runs.length = nr; if (nr) g.runs[nr - 1][2] = last; g.boxes.length = nb; g.profs.length = np; g.dirty = dirty;
+    return false;
+  }
+  /** @param {number} x @param {number} y @returns {[number, number]} */
+  tp(x, y) { const m = this.m; return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]; }
+  save() { this.st.push([[...this.m], this.globalAlpha, this.fillStyle, this.strokeStyle, this.lineWidth, this.globalCompositeOperation]); }
+  restore() {
+    const s = this.st.pop();
+    if (s) [this.m, this.globalAlpha, this.fillStyle, this.strokeStyle, this.lineWidth, this.globalCompositeOperation] = s;
+  }
+  getTransform() { return new DOMMatrix(this.m); }
+  /** @param {any[]} a */
+  setTransform(...a) {
+    const m = a.length === 1 ? a[0] : null;
+    this.m = m ? [m.a, m.b, m.c, m.d, m.e, m.f] : /** @type {number[]} */ (a.slice(0, 6));
+  }
+  resetTransform() { this.m = [1, 0, 0, 1, 0, 0]; }
+  /** @param {number} a @param {number} b @param {number} c @param {number} d @param {number} e @param {number} f */
+  transform(a, b, c, d, e, f) {
+    const m = this.m;
+    this.m = [m[0] * a + m[2] * b, m[1] * a + m[3] * b, m[0] * c + m[2] * d, m[1] * c + m[3] * d,
+      m[0] * e + m[2] * f + m[4], m[1] * e + m[3] * f + m[5]];
+  }
+  /** @param {number} x @param {number} y */
+  translate(x, y) { this.transform(1, 0, 0, 1, x, y); }
+  /** @param {number} x @param {number} y */
+  scale(x, y) { this.transform(x, 0, 0, y, 0, 0); }
+  /** @param {number} a */
+  rotate(a) { const c = Math.cos(a), s = Math.sin(a); this.transform(c, s, -s, c, 0, 0); }
+  /** @param {any} img @param {number[]} a */
+  drawImage(img, ...a) {
+    if (!FROZEN.has(img)) { this.ok = false; return; }
+    const W = img.width, H = img.height;
+    let [sx, sy, sw, sh, dx, dy, dw, dh] = [0, 0, W, H, 0, 0, W, H];
+    if (a.length === 2) [dx, dy] = a;
+    else if (a.length === 4) [dx, dy, dw, dh] = a;
+    else [sx, sy, sw, sh, dx, dy, dw, dh] = a;
+    const u0 = sx / W, v0 = sy / H, u1 = (sx + sw) / W, v1 = (sy + sh) / H;
+    const A = this.tp(dx, dy), B = this.tp(dx + dw, dy), C = this.tp(dx + dw, dy + dh), D = this.tp(dx, dy + dh);
+    const upright = !this.m[1] && !this.m[2] && sx === 0 && sy === 0 && sw === W && sh === H;
+    this.g.push(img, [...A, u0, v0, ...B, u1, v0, ...C, u1, v1, ...A, u0, v0, ...C, u1, v1, ...D, u0, v1], [1, 1, 1],
+        this.globalAlpha, this.d, upright ? profileOf(img) : null);
+  }
+  /** @param {number} x @param {number} y @param {number} w @param {number} h */
+  fillRect(x, y, w, h) {
+    const c = colorOf(this.fillStyle);
+    if (!c) { this.ok = false; return; }
+    const A = this.tp(x, y), B = this.tp(x + w, y), C = this.tp(x + w, y + h), D = this.tp(x, y + h);
+    this.g.push(null, [...A, 0, 0, ...B, 0, 0, ...C, 0, 0, ...A, 0, 0, ...C, 0, 0, ...D, 0, 0], c, this.globalAlpha * c[3], this.d);
+  }
+  clearRect() { this.ok = false; }
+  beginPath() { this.P = []; }
+  /** @param {number} x @param {number} y */
+  moveTo(x, y) { this.P.push(this.tp(x, y)); }
+  /** @param {number} x @param {number} y */
+  lineTo(x, y) { if (!this.P.length) this.P.push([]); this.P[this.P.length - 1].push(...this.tp(x, y)); }
+  closePath() { const p = this.P[this.P.length - 1]; if (p && p.length >= 2) p.push(p[0], p[1]); }
+  /** @param {number} x @param {number} y @param {number} w @param {number} h */
+  rect(x, y, w, h) { this.moveTo(x, y); this.lineTo(x + w, y); this.lineTo(x + w, y + h); this.lineTo(x, y + h); this.closePath(); }
+  /** @param {number} x @param {number} y @param {number} rx @param {number} ry @param {number} rot @param {number} a0
+   * @param {number} a1 */
+  ellipse(x, y, rx, ry, rot, a0, a1) {
+    const n = 20, c = Math.cos(rot), s = Math.sin(rot), out = [];
+    for (let i = 0; i <= n; i++) {
+      const a = a0 + ((a1 - a0) * i) / n, ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
+      out.push(...this.tp(x + ex * c - ey * s, y + ex * s + ey * c));
+    }
+    this.P.push(out);
+  }
+  /** @param {number} x @param {number} y @param {number} r @param {number} a0 @param {number} a1 */
+  arc(x, y, r, a0, a1) { this.ellipse(x, y, r, r, 0, a0, a1); }
+  /** @param {any} [path] */
+  fill(path) {
+    const c = colorOf(this.fillStyle);
+    if (path || !c) { this.ok = false; return; }
+    for (const p of this.P) {
+      if (p.length < 6) continue;
+      const T = [];
+      for (let i = 2; i + 3 < p.length; i += 2) T.push(p[0], p[1], 0, 0, p[i], p[i + 1], 0, 0, p[i + 2], p[i + 3], 0, 0);
+      if (T.length) this.g.push(null, T, c, this.globalAlpha * c[3], this.d);
+    }
+  }
+  /** @param {any} [path] */
+  stroke(path) {
+    const c = colorOf(this.strokeStyle);
+    if (path || !c) { this.ok = false; return; }
+    const m = this.m, w = (this.lineWidth * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]))) / 2, T = [];
+    for (const p of this.P) for (let i = 0; i + 3 < p.length; i += 2) {
+      const x0 = p[i], y0 = p[i + 1], x1 = p[i + 2], y1 = p[i + 3], L = Math.hypot(x1 - x0, y1 - y0) || 1;
+      const nx = (-(y1 - y0) / L) * w, ny = ((x1 - x0) / L) * w;
+      T.push(x0 + nx, y0 + ny, 0, 0, x1 + nx, y1 + ny, 0, 0, x1 - nx, y1 - ny, 0, 0,
+          x0 + nx, y0 + ny, 0, 0, x1 - nx, y1 - ny, 0, 0, x0 - nx, y0 - ny, 0, 0);
+    }
+    if (T.length) this.g.push(null, T, c, this.globalAlpha * c[3], this.d);
+  }
+}
+
+/** @type {WeakMap<HTMLCanvasElement, Int16Array & { h?: number }>} */
+const PROF = new WeakMap();
+/**
+ * Each column of a picture: the first and last rows drawn in it (-1, -1 where none), with the picture's height as h.
+ * Read once a picture. @param {HTMLCanvasElement} c
+ */
+function profileOf(c) {
+  let P = PROF.get(c);
+  if (P) return P;
+  const w = c.width, h = c.height;
+  P = /** @type {Int16Array & { h?: number }} */ (new Int16Array(2 * w).fill(-1));
+  P.h = h;
+  const x = c.getContext('2d');
+  if (!x || !w || !h) { for (let i = 0; i < w; i++) { P[2 * i] = 0; P[2 * i + 1] = h - 1; } PROF.set(c, P); return P; }
+  const d = x.getImageData(0, 0, w, h).data;
+  for (let i = 0; i < w; i++) {
+    let t = -1, b = -1;
+    for (let j = 0; j < h; j++) if (d[(j * w + i) * 4 + 3] >= 128) { if (t < 0) t = j; b = j; }
+    P[2 * i] = t; P[2 * i + 1] = b;
+  }
+  PROF.set(c, P);
+  return P;
 }
 
 /** the land's colour at a world point, between its corners @param {import('./aerialTerrain.js').Terrain} T @param
