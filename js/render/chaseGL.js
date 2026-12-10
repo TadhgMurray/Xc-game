@@ -16,7 +16,7 @@ import { GROUND_COL } from './aerialWorld.js';
 import { TP, makeTiles } from './chaseBaked.js';
 import { cached } from './bakeCache.js';
 import { ROPE, inF } from './chaseProps.js';
-import { mtsacFenced } from './mtsacProps.js';
+import { mtsacFenced, mtsacTrails } from './mtsacProps.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./ground.js').Ground} Ground */
@@ -365,6 +365,8 @@ export class GroundGL {
     if (v.terrain) this.meshes.push(this.landMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]));
     this.meshes.push(this.groundMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]));
     this.meshes.push(this.courseMesh([tex.trample, tex.dirt, tex.mud, tex.grit]));
+    const trails = mtsacTrails(v);
+    if (trails.length) this.meshes.push(this.trailMesh(trails, [tex.trample, tex.dirt, tex.mud, tex.grit]));
     const rails = this.railMesh(tex.grit);
     if (rails) this.meshes.push(rails);
     const rope = this.ropeMesh([tex.verge, tex.verge, tex.verge, tex.verge]);
@@ -460,6 +462,44 @@ export class GroundGL {
       for (let t = 0; t < 6; t++) keep.push(I[k + t]);
     }
     return { ...this.mesh(V, Uint32Array.from(keep), tex, /** @type {[number, number]} */ ([-0.001, -0.02])), back: true };
+  }
+
+  /**
+   * Trails off the course (one no longer raced): a strip of worn dirt 2.4 m wide, grass coming back into it, on the
+   * land as drawn. @param {number[][][]} lines world points @param {WebGLTexture[]} tex
+   */
+  trailMesh(lines, tex) {
+    const v = this.v, G = /** @type {Ground} */ (v.gnd), T = v.terrain, th = v.sc.theme;
+    const xa = G.x0 + 60, xb = G.x0 + G.nx * G.C - 60, ya = G.y0 + 60, yb = G.y0 + G.ny * G.C - 60;
+    /** the land as drawn: the one ground's mesh, the venue's land past it @param {number} x @param {number} y */
+    const hz = (x, y) => (!T || (x >= xa && x <= xb && y >= ya && y <= yb) ? meshZ(G, x, y) : terrainZ(T, x, y));
+    /** @type {number[]} */ const V = [];
+    /** @type {number[]} */ const I = [];
+    const OFF = [-1.2, -0.5, 0, 0.5, 1.2];
+    for (const pts of lines) {
+      // every metre along it, smoothly
+      const S = [];
+      for (let k = 0; k + 1 < pts.length; k++) {
+        const [x0, y0] = pts[k], [x1, y1] = pts[k + 1], n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0)));
+        for (let t = 0; t < n; t++) S.push([x0 + ((x1 - x0) * t) / n, y0 + ((y1 - y0) * t) / n]);
+      }
+      S.push(pts[pts.length - 1]);
+      const base = V.length / 13;
+      S.forEach(([x, y], k) => {
+        const a = S[Math.max(0, k - 2)], b = S[Math.min(S.length - 1, k + 2)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
+        for (const o of OFF) {
+          const px = x + nx * o, py = y + ny * o, worn = 1 - Math.abs(o) / 1.4; // the middle worn bare, its edges grassed over
+          const c = rgb(mix(th.rough, mix(th.dirt, '#b89a72', 0.3), 0.35 + 0.45 * worn));
+          V.push(px, py, hz(px, py), c[0], c[1], c[2], 1 - worn * 0.6, worn * 0.6, 0, 0, 0, 0, 1);
+        }
+        if (k) for (let j = 0; j + 1 < OFF.length; j++) {
+          const p = base + (k - 1) * OFF.length + j, q = p + OFF.length;
+          I.push(p, p + 1, q, p + 1, q + 1, q);
+        }
+      });
+    }
+    return this.mesh(Float32Array.from(V), Uint32Array.from(I), tex, [0.003, 0.05]);
   }
 
   /** The course: its surface across its width, on the ground, the whole of it @param {WebGLTexture[]} tex */

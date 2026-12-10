@@ -63,6 +63,17 @@ function onOtherStretch(v, m, side) {
   return hit;
 }
 
+/** the trail up Poop Out Hill, no longer raced (it lies in the closed ground on the 10/08/24 map): from the Valley
+ * Loop's west side up over the hill to the path round the foot of Reservoir Hill, in map metres */
+const POOP_OUT = [[391.1, 607.9], [362.9, 619.1], [340.4, 623.6], [314.2, 624.4], [287.9, 622.1], [265.4, 618.4],
+  [242.9, 613.5], [220.4, 606.0], [201.7, 596.6], [184.8, 587.2], [167.9, 577.9], [154.8, 569.6], [142.4, 561.4]];
+/** Mt. SAC's trails off the course, as world lines @param {View} v @returns {number[][][]} */
+export function mtsacTrails(v) {
+  if (v.sc.course.id !== 'mtsac') return [];
+  const pl = v.placed ?? { k: v.mk, ox: 0, oy: 0 };
+  return [POOP_OUT.map(([mx, my]) => [mx * pl.k + pl.ox, -my * pl.k + pl.oy])];
+}
+
 /** Video-accurate tree density for Mt. SAC: lush groves in shaded cuts, open chaparral on hills, none in stadium.
  * @param {number} p @returns {number[][]} */
 export function mtsacTreeTries(p) {
