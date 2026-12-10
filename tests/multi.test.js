@@ -41,7 +41,8 @@ function scripted(cid, div, seed) {
 test('a one-person race runs exactly as it did before multiplayer', () => {
   // (muddy courses: as raced once the ground churned across its width as well as along it)
   assert.deepEqual(scripted('vcp', 'hsB', 11), { sum: 61076.499, pt: 925.183, pp: 62 });
-  assert.deepEqual(scripted('lavern', 'colW', 12), { sum: 90762.34, pt: 1319.713, pp: 51 });
+  // (LaVern Gibson as re-laid on its mapped course path, with its real heights)
+  assert.deepEqual(scripted('lavern', 'colW', 12), { sum: 90722.9, pt: 1328.357, pp: 53 });
   // dry courses (Mt. SAC and Balboa as re-laid with their starts and finishes apart, Mt. SAC's stadium a true oval,
   // its Valley Loop and Saddle trails as narrow as they are, its line laid on the 2022 NAIP aerial photo, the stadium flat,
   // the Valley Loop run twice on the one path and the way back up the Airstrip a narrow lane down its side, the start
