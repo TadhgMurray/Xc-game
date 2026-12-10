@@ -69,18 +69,21 @@ void main() {
   float c1 = fwd * uRot.w + d.z * uRot.z;
   float c2 = fwd * uRot.z - d.z * uRot.w;
   float kx = 2.0 * uLens.w / uSize.x, ky = 2.0 * uLens.w / uSize.y;
-  float zd = c2 * (1.0 - uBias.x) - uBias.y; // the course: a little nearer than the ground it lies on
+  // (z only for the near and far planes: the depth tested is the fragment shader's)
   gl_Position = vec4((uLens.x * kx - 1.0) * c2 + uLens.z * kx * c0, (1.0 - uLens.y * ky) * c2 + uLens.z * ky * c1,
-    (zd * (${FAR.toFixed(1)} + ${NEAR}) - 2.0 * ${FAR.toFixed(1)} * ${NEAR}) / (${FAR.toFixed(1)} - ${NEAR}) * c2 / max(zd, 0.001), c2);
+    (c2 * (${FAR.toFixed(1)} + ${NEAR}) - 2.0 * ${FAR.toFixed(1)} * ${NEAR}) / (${FAR.toFixed(1)} - ${NEAR}), c2);
   vC = aC; vW = aW; vT = aP.xy / ${TP.toFixed(1)}; vD = c2; vN = aN;
 }`;
 const FS = `#version 300 es
 precision highp float;
 in vec3 vC; in vec4 vW; in vec2 vT; in float vD; in vec3 vN;
 uniform sampler2D t0; uniform sampler2D t1; uniform sampler2D t2; uniform sampler2D t3;
-uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSun; uniform vec3 uSnowC; uniform vec3 uRope;
+uniform vec2 uBias; uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSun; uniform vec3 uSnowC; uniform vec3 uRope;
 out vec4 o;
 void main() {
+  // depth on a log scale: as fine a step at 1 km as at 1 m, so the course a hair over the ground it lies on stays over it
+  // far off (the course: a little nearer than the ground)
+  gl_FragDepth = log(max(vD * (1.0 - uBias.x) - uBias.y, ${NEAR}) / ${NEAR}) / log(${FAR.toFixed(1)} / ${NEAR});
   if (uRope.z > 0.0) { // a rope line: not where the rope is drawn with the runners (uRope: from, to lap metre, lap)
     float p = mod(vW.x - uRope.x, uRope.z);
     if (p < uRope.y) discard;
@@ -264,7 +267,7 @@ export class GroundGL {
       V.set([x, y, z, ...c, 1, 0, 0, 0, nxv, nyv, 1], (b * nx + a) * 13);
     }
     void N; void near;
-    return { ...this.mesh(V, gridTris(nx, ny), tex, /** @type {[number, number]} */ ([-0.002, -0.05])), back: true };
+    return { ...this.mesh(V, gridTris(nx, ny), tex, /** @type {[number, number]} */ ([-0.001, -0.02])), back: true };
   }
 
   /** The course: its surface across its width, on the ground, the whole of it @param {WebGLTexture[]} tex */
@@ -321,7 +324,7 @@ export class GroundGL {
       }
       I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
     }
-    return this.mesh(Float32Array.from(V), Uint32Array.from(I), tex, [0.004, 0.05]);
+    return this.mesh(Float32Array.from(V), Uint32Array.from(I), tex, [0.0015, 0.02]);
   }
 
   /**
