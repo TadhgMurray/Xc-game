@@ -5,6 +5,10 @@
 // - Ambience beds (filtered noise): the crowd, rain and wind. The crowd follows how many
 //   spectators are near the camera and roars on the run-in and when the player kicks.
 // - Footsteps: one voice, stepping with the followed runner's stride, voiced by surface.
+// - Breathing: the followed runner's, in time with their stride, harder and quicker as they tire or kick, heaving
+//   after the line.
+// - The field: the feet of the runners around the one we follow, the more of them the closer the pack.
+// - The crowd's own sounds over the bed: claps, cowbells along a cross country course, a whistle at the finish.
 // - Events: the starting gun, the bell for the last lap, the finish beep.
 
 import { store, clamp } from './util.js';
@@ -32,6 +36,12 @@ import { store, clamp } from './util.js';
  * @property {number} tick  seconds since the beds last moved
  * @property {number} cheer
  * @property {number} gust
+ * @property {number} stepDt  seconds between footfalls, by their speed
+ * @property {number} breathT  seconds to the next breath
+ * @property {boolean} inhale  the next breath is in
+ * @property {number} puff  how hard they're breathing, 0..1, smoothed
+ * @property {number} doneT  seconds since they finished
+ * @property {number} crowdT  seconds to the crowd's next clap, bell or whistle
  */
 
 const PREF = 'harrier.sound';
@@ -111,6 +121,14 @@ const gainNode = (v = 0) => { const g = A().createGain(); g.gain.value = v; retu
 function loop(buf, dest, offset) {
   const s = A().createBufferSource(); s.buffer = buf; s.loop = true; s.connect(dest); s.start(A().currentTime, offset);
     return s;
+}
+/** a node that places what goes into it left or right (straight through where the browser can't pan) @param {number}
+ * pan -1..1 @param {AudioNode} dest */
+function panTo(pan, dest) {
+  const a = A();
+  if (!a.createStereoPanner) return dest;
+  const p = a.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); p.connect(dest);
+  return p;
 }
 /** a gain that rises fast from silence and dies away exponentially @param {number} at @param {number} vol @param
  * {number[]} env */
@@ -214,6 +232,98 @@ function footstep(kind, vol, dest) {
   if (p.thump) tone({ f: p.thump * r, to: p.thump * 0.6, at: t, attack: 0.002, decay: 0.06, vol: 0.5 * vol, dest });
 }
 
+// --- breathing --------------------------------------------------------------------------------
+/**
+ * One breath through the mouth: noise through the mouth's two lowest resonances, the way out harder and longer than
+ * the way in. @param {boolean} inhale @param {number} dur seconds @param {number} vol @param {AudioNode} dest
+ */
+function breath(inhale, dur, vol, dest) {
+  const t = A().currentTime + 0.01, r = 0.92 + Math.random() * 0.16;
+  const at = inhale ? dur * 0.45 : dur * 0.18, dec = Math.max(0.06, dur - at);
+  // (in: a dry hiss pulled through the teeth; out: an open "hah", lower)
+  const parts = inhale ? [[1900, 2.2, 0.5], [3400, 2.5, 0.25]] : [[780, 2.4, 0.8], [1350, 3, 0.55], [2600, 2.5, 0.2]];
+  for (const [f, q, v] of parts) {
+    burst({ f: f * r, q, at: t, attack: at, decay: dec, vol: v * vol, sweep: f * r * (inhale ? 1.12 : 0.88), dest });
+  }
+}
+/** how hard the runner is breathing, 0..1: how near their limit they're running and how empty the tank @param {Runner}
+ * r */
+function puffOf(r) {
+  const cs = r.ph?.cs || 5, eff = (r.es ?? r.vEq ?? r.v) / cs, tank = r.ph?.dprime ? 1 - clamp(r.w / r.ph.dprime, 0, 1) : 0;
+  return clamp((eff - 0.72) / 0.35, 0, 1) * 0.65 + tank * 0.35 + (r.ctrl?.surge || r.bonk ? 0.2 : 0);
+}
+/** @param {Session} S @param {Runner} focus @param {number} dt @param {number} vol @param {AudioNode} dest */
+function breathe(S, focus, dt, vol, dest) {
+  S.doneT = focus.done ? S.doneT + dt : 0;
+  // after the line: heaving, slowing as they get it back over half a minute
+  const after = focus.done ? clamp(1 - S.doneT / 30, 0, 1) : 0, want = focus.done ? 0.55 + 0.45 * after : puffOf(focus);
+  S.puff += (want - S.puff) * clamp(dt / 3, 0, 1);
+  if ((S.breathT -= dt) > 0) return;
+  if (focus.done && after <= 0) return;
+  if (!focus.done && focus.v < 0.5) { S.breathT = 0.5; return; }
+  // in for two steps and out for two at an easy pace, two and one working, one and one flat out
+  const p = S.puff, steps = focus.done ? 1.6 + (1 - after) * 1.6 : p < 0.35 ? 2 : p < 0.75 ? 1.5 : 1;
+  const dur = steps * clamp(S.stepDt, 0.24, 0.5) * (0.94 + Math.random() * 0.12);
+  breath(S.inhale, dur, vol * (0.12 + 0.5 * p) * (S.inhale ? 0.55 : 1), dest);
+  S.breathT = dur; S.inhale = !S.inhale;
+}
+
+// --- the crowd's own sounds --------------------------------------------------------------------
+/** hands clapping, a few times quickly @param {number} vol @param {AudioNode} dest */
+function claps(vol, dest) {
+  const t0 = A().currentTime + 0.02, n = 3 + Math.floor(Math.random() * 6), gap = 0.17 + Math.random() * 0.08;
+  const f = 1100 + Math.random() * 900;
+  for (let k = 0; k < n; k++) burst({ f: f * (0.95 + Math.random() * 0.1), q: 1.2, at: t0 + k * gap + Math.random() * 0.02,
+    attack: 0.001, decay: 0.035, vol: vol * (0.7 + Math.random() * 0.3), dest });
+}
+/** a cowbell shaken: two clanging partials a hit, a few hits @param {number} vol @param {AudioNode} dest */
+function cowbell(vol, dest) {
+  const t0 = A().currentTime + 0.02, n = 3 + Math.floor(Math.random() * 7), gap = 0.11 + Math.random() * 0.07;
+  const f = 540 + Math.random() * 160, bp = filt('bandpass', f * 1.5, 1.4); bp.connect(dest);
+  for (let k = 0; k < n; k++) {
+    const at = t0 + k * gap, v = vol * (k % 2 ? 0.75 : 1);
+    tone({ type: 'square', f, at, attack: 0.002, decay: 0.16, vol: v * 0.5, dest: bp });
+    tone({ type: 'square', f: f * 1.48, at, attack: 0.002, decay: 0.12, vol: v * 0.35, dest: bp });
+  }
+}
+/** a two-finger whistle, up and down @param {number} vol @param {AudioNode} dest */
+function whistle(vol, dest) {
+  const t = A().currentTime + 0.02, f = 2100 + Math.random() * 500;
+  tone({ f, to: f * 1.3, at: t, attack: 0.04, decay: 0.28, vol: vol * 0.12, dest });
+  if (Math.random() < 0.6) tone({ f: f * 1.25, to: f * 0.95, at: t + 0.36, attack: 0.03, decay: 0.4, vol: vol * 0.1, dest });
+}
+/** now and then someone in the crowd near the camera claps, rings or whistles @param {Session} S @param {number} dens
+ * @param {number} roar @param {number} dt @param {number} vol @param {AudioNode} dest */
+function crowdBits(S, dens, roar, dt, vol, dest) {
+  if ((S.crowdT -= dt) > 0) return;
+  const busy = clamp(dens * 0.8 + roar, 0.05, 1.6), xc = !S.race.course.track;
+  S.crowdT = (0.25 + Math.random() * 1.4) / busy;
+  if (dens < 0.08 && roar < 0.1) return;
+  const at = panTo((Math.random() * 2 - 1) * 0.7, dest), v = vol * (0.35 + 0.4 * Math.random()) * clamp(dens + roar, 0.3, 1);
+  const pick = Math.random();
+  if (xc && pick < 0.3) cowbell(v, at);
+  else if (pick < (roar > 0.3 ? 0.42 : 0.36)) whistle(v, at);
+  else claps(v, at);
+}
+
+// --- the field ---------------------------------------------------------------------------------
+/** the runners close around the one we follow put their feet down too: each about as often as a stride, quieter the
+ * further off, a little left or right @param {Session} S @param {Runner} focus @param {number} dt @param {number} vol
+ * @param {AudioNode} dest */
+function packSteps(S, focus, dt, vol, dest) {
+  const race = S.race;
+  let n = 0;
+  for (const r of race.runners) {
+    if (r === focus || r.done || r.v < 0.5) continue;
+    const ds = r.s - focus.s, dl = (r.l ?? 0) - (focus.l ?? 0), d = Math.hypot(ds, dl);
+    if (d > 9 || ds < -6) continue; // the lens is a few metres behind: those well behind it go unheard
+    if (n++ > 14) break;
+    if (Math.random() > dt / clamp(S.stepDt, 0.24, 0.5)) continue;
+    const kind = surfaceAt(race, clamp(r.s, 0, race.D));
+    footstep(kind, vol * 0.4 * (1 - d / 10) ** 1.5, panTo(clamp(dl / 6, -0.8, 0.8), dest));
+  }
+}
+
 // --- the ambience beds -----------------------------------------------------------------------
 function buildBeds() {
   const { white, brown } = BUF(), bus = gainNode(0), crowd = gainNode(0), srcOut = gainNode(1);
@@ -231,7 +341,8 @@ function buildBeds() {
   windG.connect(bus); wl.connect(windG);
   const src3 = loop(brown, wl, 0.31);
   const steps = gainNode(0.8); steps.connect(OUT());
-  return { bus, crowd, bands, rainG, windG, wl, steps, srcs: [src, src2, src3] };
+  const near = gainNode(0.9); near.connect(bus); // the crowd's claps and bells, the pack's feet, breathing
+  return { bus, crowd, bands, rainG, windG, wl, steps, near, srcs: [src, src2, src3] };
 }
 /** @param {AudioParam} param @param {number} v @param {number} [tc] */
 const glide = (param, v, tc = 0.3) => { try { param.setTargetAtTime(v, A().currentTime, tc); } catch { /* ignore */ } };
@@ -320,6 +431,18 @@ function frame(S, focus, P, [speed, view, dt]) {
     footstep(surfaceAt(race, clamp(focus.s, 0, race.D)),
       (view === 'chase' ? 1 : 0.6) * (speed >= 4 ? 0.5 : 1) * (focus.done ? 0.5 : 1), B.steps);
   }
+  // at race speed: breathing, the pack's feet, the crowd's claps and bells (sped up they'd be a clatter)
+  const near = view === 'chase' ? 1 : 0.6, sdt = dt * speed;
+  // a stride's half (a footfall) by their speed: about three a second, quicker as they go faster
+  if (focus.v > 0.5) S.stepDt = 1 / (2.55 + 0.13 * focus.v);
+  if (speed < 3 && race.t > 0) {
+    breathe(S, focus, sdt, near, B.near);
+    packSteps(S, focus, sdt, near, B.near);
+  }
+  if (speed < 4) {
+    const s = clamp(focus.s, 0, race.D), dens = density(race, s, race.course.theme.crowd);
+    crowdBits(S, dens, roarOf(S, focus, P, s), sdt, 0.8, B.near);
+  }
   // the beds move ten times a second
   S.tick += dt; if (S.tick < 0.1) return; S.tick = 0;
   moveBeds(S, B, focus, P, speed);
@@ -397,7 +520,8 @@ export const sound = {
     this.listen();
     sess = { race, beds: null, gun: false, bell: !!race.bellRung, pDone: !!race.player?.done,
       wDone: race.finishers.length > 0, paused: false,
-      focus: null, half: 0, lastPh: 0, stale: 0, clock: 0, lastStep: 0, tick: 1, cheer: 0, gust: 1 };
+      focus: null, half: 0, lastPh: 0, stale: 0, clock: 0, lastStep: 0, tick: 1, cheer: 0, gust: 1,
+      stepDt: 0.33, breathT: 0.5, inhale: true, puff: 0.3, doneT: 0, crowdT: 1.5 };
     if (ac?.state === 'suspended') ac.resume().catch(() => {});
   },
   // Every frame. paused: the user paused the race; speed: the sim speed multiplier.
@@ -418,7 +542,7 @@ export const sound = {
     const B = sess?.beds, a = ac;
     sess = null;
     if (!B || !a) return;
-    const drop = () => { try { B.bus.disconnect(); B.steps.disconnect(); } catch { /* ignore */ } };
+    const drop = () => { try { B.bus.disconnect(); B.steps.disconnect(); B.near.disconnect(); } catch { /* ignore */ } };
     try {
       if (a.state === 'suspended' || now) { for (const x of B.srcs) x.stop(); drop(); return; }
       glide(B.bus.gain, 0, 0.25);
