@@ -34,7 +34,7 @@ for cl in meta['clips']:
             hz, cx, roll = fr[i]['hz'], fr[i]['cx'], fr[i]['roll']
             xs = np.arange(w)
             line = hz + (xs - cx) * np.tan(roll) + 4 + np.abs(xs - cx) * abs(np.tan(roll))
-            below = mag & (np.arange(h)[:, None] > line[None, :])
+            below = mag & (np.arange(h)[:, None] > line[None, :]) & (np.arange(h)[:, None] < fr[i].get('hv', h))
             n = int(below.sum())
             if n > 12:
                 ys, xs2 = np.nonzero(below)
@@ -49,7 +49,8 @@ for cl in meta['clips']:
         p = back & jump & ~sky(prev) & ~sky(nxt) & ~sky(cur)
         hh, ww = (h // T) * T, (w // T) * T
         t = p[:hh, :ww].reshape(hh // T, T, ww // T, T).mean((1, 3))
-        t[0, :] = 0; t[:, 0] = 0; t[:, -1] = 0  # (not the picture's edges, where things come in and go)
+        t[0, :] = 0; t[:, 0] = 0; t[:, -1] = 0
+        t[int(fr[i].get('hv', h)) // T - 1:, :] = 0  # (nor under the panels, below the view)  # (not the picture's edges, where things come in and go)
         ys, xs = np.nonzero(t > 0.5)
         # two squares or more: one alone is a waving arm or the bark of a trunk sweeping past the lens
         if len(ys) >= 2:

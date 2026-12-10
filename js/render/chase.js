@@ -27,6 +27,7 @@ import { buildFields, fieldItems } from './aerialFields.js';
 import { cleanVenueOf } from './venueModel.js';
 import { buildTerrain, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
 import { agree, fitGround, groundZ } from './ground.js';
+import { GroundGL, glWanted, landOf, occluder } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
 
 // the verge in bands out from the course edge (m), each coloured as the venue's map has it
@@ -99,6 +100,7 @@ export class ChaseView {
   /** @type {[number, number] | null} the stretch of course in view this frame, from behind the camera to sMax */ span = null;
   lap = 1; /** @type {import('./ground.js').Ground | null} cross country: the one ground everything stands on */ gnd = null;
   /** @type {Float32Array} the ground's height under the centre of each lap metre */ zc = F0;
+  /** @type {GroundGL | null | undefined} cross country: the ground drawn in 3D (null: not available here) */ glv;
   yaw = 0; pitch = 0; roll = 0; lat = 0; F = 1; cx = 0; cyS = 0; cy_ = 1; sy_ = 0; cp_ = 1; sp_ = 0;
   /** @type {number | null} */ cs = null;
   /** @type {Runner | null} */ lastF = null;
@@ -862,13 +864,23 @@ export class ChaseView {
     /** @type {Frame} */
     const F = { ctx, W, H, Hv, horizon, fog, wxs, S, clip, cs, sMax, edge: (q, off, h = 0) => this.edge(q, off, h),
         dt };
-    this.ground(F, fogD);
+    const gl = this.glOn();
+    if (gl) { // the ground in 3D: the land and the whole course at once, each pixel the nearest
+      backdrop(this, F, fogD);
+      gl.draw(ctx, { fogD, fogK, snow: wxs?.snow ?? 0, ropeNear: ROPE_NEAR });
+      if (this.scn) this.scn.tufts(ctx, (s) => clip[sIndex(S, s)]);
+    } else this.ground(F, fogD);
     const G = { S, clip, low, by };
     // the rest of the course where it comes back near: the far side of a loop, an out-and-back
-    if (!sc.course.track) this.elsewhere(F, G, fogD);
+    if (!sc.course.track && !gl) this.elsewhere(F, G, fogD);
     const items = this.itemsFrom(cs, sMax);
     this.reground(items, S);
     if (!sc.course.track) this.othersOn(items, S, cs, sMax, fogD);
+    if (gl) {
+      this.glItems(F, items, Math.min(sc.opts.reach ?? 1500, 3000));
+      if (rolled) this.unroll(ctx);
+      this.s0 = cs; this.s1 = sMax; return;
+    }
     // far to near; things at the same place along the course (all the land past the far end of the stretch in view
     // sorts there) far to near by their own depth, else a near hillside could be painted over by the land behind it
     items.sort((a, b) => (b.at ?? b.s) - (a.at ?? a.s) || (b.d ?? 0) - (a.d ?? 0));
@@ -890,6 +902,53 @@ export class ChaseView {
     ctx.globalAlpha = 1;
     if (rolled) this.unroll(ctx);
     this.s0 = cs; this.s1 = sMax;
+  }
+  /** the 3D ground, made the first time it's wanted (null where WebGL 2 isn't to be had) */
+  glOn() {
+    if (this.glv === undefined) {
+      this.glv = null;
+      if (this.gnd && !this.sc.course.track && !this.indoor && typeof document !== 'undefined' && glWanted()) {
+        try { this.glv = new GroundGL(this); } catch (e) { console.warn('3D ground unavailable', e); }
+      }
+    }
+    return this.glv;
+  }
+  /**
+   * With the ground in 3D: everything that stands on it, far to near by its own distance from the lens, each hidden
+   * where the ground in front of it rises over it. @param {Frame} F @param {Item[]} items @param {number} reach
+   */
+  glItems(F, items, reach) {
+    const { ctx, W, Hv } = F, occ = occluder(this, W, Hv, (this._land ??= landOf(this)), reach);
+    for (const it of items) if (it.d == null || it.k === 'runner') {
+      const r = it.k === 'runner' ? it.r : null, a = this.at(it.s);
+      const [x, y] = r ? this.side(a, this.laneOf(r)) : [a.x, a.y];
+      it.d = this.cs3(x, y, this.z(it.s))[2];
+    }
+    // runners side by side keep last frame's order until one is clearly the nearer: at all but the same depth they
+    // swapped which was in front every few frames as they swayed across the course
+    items.sort((a, b) => {
+      const dd = (b.d ?? 0) - (a.d ?? 0);
+      if (a.k === 'runner' && b.k === 'runner' && Math.abs(dd) < 0.35) {
+        const ra = /** @type {any} */ (a.r)._ord, rb = /** @type {any} */ (b.r)._ord;
+        if (ra != null && rb != null && ra !== rb) return ra - rb;
+      }
+      return dd;
+    });
+    items.forEach((it, k) => { if (it.k === 'runner') /** @type {any} */ (it.r)._ord = k; });
+    if (this.scn) { // the trees' shadows lie on the ground, under everything that stands on it
+      if ((this.scn.wxs?.fog ?? 0) <= 0.5) for (const it of items) if (it.k === 'tree' && (it.d ?? 1e9) < 300) {
+        const { path } = occ.clipFor(/** @type {number} */ (it.d));
+        if (path) { ctx.save(); ctx.clip(path); }
+        this.scn.shadows(ctx, [{ t: it.t, z: it.z ?? it.t.z, d: /** @type {number} */ (it.d), cy: F.H }]);
+        if (path) ctx.restore();
+      }
+    }
+    for (const it of items) {
+      const { path, min } = occ.clipFor(/** @type {number} */ (it.d));
+      if (!path || it.noClip === true || this.lowest(it) < min) { this.item(it, F); continue; }
+      ctx.save(); ctx.clip(path); this.item(it, F); ctx.restore();
+    }
+    ctx.globalAlpha = 1;
   }
   /**
    * The ground: a hall or the sky and land, the strips, then the detail near the camera. @param {Frame} F @param
@@ -1169,7 +1228,7 @@ export class ChaseView {
     this.featureItems(items, cs, sMax);
     if (this.blocks.length) blockItems(this, this.blocks, cs, sMax, items); // the venue's buildings
     if (this.fields?.length) fieldItems(this, this.fields, items); // its lawns, tracks and sand
-    if (this.terrain) terrainItems(this, this.terrain, items); // its hillsides, in front of what they hide
+    if (this.terrain && !this.glv) terrainItems(this, this.terrain, items); // its hillsides, in front of what they hide
   }
   /**
    * A fan by the course at metre mm, more of them near the start and finish and on hills. @param {Item[]} items @param

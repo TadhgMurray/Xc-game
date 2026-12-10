@@ -82,7 +82,7 @@ async function inspectCourse(b, port, course) {
   const errs = [];
   pg.on('pageerror', (e) => errs.push(e.message));
   pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-  await pg.goto(`http://127.0.0.1:${port}/?film`); await pg.waitForTimeout(400);
+  await pg.goto(`http://127.0.0.1:${port}/?film${opt('q', '')}`); await pg.waitForTimeout(400);
   await pg.evaluate(() => { localStorage.setItem('harrier.viewPick', JSON.stringify('chase')); localStorage.setItem('harrier.view', JSON.stringify('chase')); localStorage.removeItem('harrier.quick'); });
   await pg.click('[data-go=quick]'); await pg.waitForTimeout(300);
   await pg.click(`[data-course=${course}]`);
@@ -105,7 +105,7 @@ async function inspectCourse(b, port, course) {
     for (let i = 0; i < frames; i++) {
       const rec = await pg.evaluate(() => { const S = globalThis.__film.screen, I = globalThis.__inspect, cv = S.scene.chase;
         I.frame = []; S.filmStep(1 / 30);
-        return { items: I.frame, cx: cv.cx, hz: cv.cyS - cv.F * Math.tan(cv.pitch), roll: cv.roll, dpr: S.scene.dpr || 1, s: (S.scene.follow ?? S.race.player).s }; });
+        return { items: I.frame, cx: cv.cx, hz: cv.cyS - cv.F * Math.tan(cv.pitch), roll: cv.roll, hv: S.scene.H - S.scene.insetBottom, dpr: S.scene.dpr || 1, s: (S.scene.follow ?? S.race.player).s }; });
       const file = path.join(dir, `f-${c}-${String(i).padStart(3, '0')}.png`);
       await cvs.screenshot({ path: file });
       fr.push({ file: path.basename(file), ...rec });
@@ -126,7 +126,7 @@ async function inspectCourse(b, port, course) {
       }
       // popping: in one frame and not the next, well inside the picture and bigger than a few pixels (not at the far
       // end of the course drawn, where things come and go small)
-      const inside = (r) => r[4] > 24 && r[6] < W - 24 && r[5] > 24 && r[7] < H - 24 && (r[6] - r[4]) * (r[7] - r[5]) > 60;
+      const hv = cl.frames[i].hv ?? H, inside = (r) => r[4] > 24 && r[6] < W - 24 && r[5] > 24 && r[7] < hv - 24 && (r[6] - r[4]) * (r[7] - r[5]) > 60;
       for (const [k, r] of B0) if (!A0.has(k) && inside(r) && cl.frames[i - 1].items.length) bad.push({ kind: 'pop in', clip: cl.clip, frame: i, key: k, box: r.slice(4) });
       for (const [k, r] of A0) if (!B0.has(k) && inside(r) && cl.frames[i].items.length) bad.push({ kind: 'pop out', clip: cl.clip, frame: i - 1, key: k, box: r.slice(4) });
     }

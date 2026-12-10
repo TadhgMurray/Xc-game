@@ -1,0 +1,511 @@
+// The behind view's ground in 3D (WebGL 2, with a depth buffer): the land and the whole course as meshes built once
+// for the race, drawn each frame from the camera. Nearer ground hides farther ground pixel by pixel, so the
+// stretches of course where they cross, a hill in front of the course and the land round it all show as they would
+// in the world: no strips sorted far to near, no clipping at crest lines, nothing that comes or goes as the camera
+// moves. The things that stand on the ground (trees, runners, props) are still drawn on the 2D canvas over it, each
+// hidden where the ground in front of it rises over it (occluder below).
+//
+// Everything stands on the one ground (ground.js): the course's surface is the ground's, the land beyond the
+// ground's own grid is the venue's land (aerialTerrain.js) where it has one, and past that the edge of the grid
+// carried on out to the haze.
+
+import { clamp, mix, shade } from '../util.js';
+import { groundZ } from './ground.js';
+import { terrainZ } from './aerialTerrain.js';
+import { GROUND_COL } from './aerialWorld.js';
+import { TP, makeTiles } from './chaseBaked.js';
+import { cached } from './bakeCache.js';
+import { ROPE, inF } from './chaseProps.js';
+import { mtsacFenced } from './mtsacProps.js';
+
+/** @typedef {import('./chase.js').ChaseView} View */
+/** @typedef {import('./ground.js').Ground} Ground */
+
+const NEAR = 0.35, FAR = 9000, OUT = 6000; // the lens's near and far planes; how far the land is carried past its grid
+/** @type {Record<string, string>} */
+const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
+
+/** whether the 3D ground is wanted: not with ?gl=0 */
+export function glWanted() {
+  try { return new URLSearchParams(globalThis.location?.search ?? '').get('gl') !== '0'; } catch { return true; }
+}
+
+/** @param {string} hex @returns {[number, number, number]} */
+function rgb(hex) {
+  const n = parseInt(hex.slice(1, 7), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+/** The ground's height straight between its corners, as the mesh has it @param {Ground} G @param {number} x @param {number} y */
+export function gridZ(G, x, y) {
+  const fx = clamp((x - G.x0) / G.C, 0, G.nx), fy = clamp((y - G.y0) / G.C, 0, G.ny);
+  const i = Math.min(G.nx - 1, Math.floor(fx)), j = Math.min(G.ny - 1, Math.floor(fy)), u = fx - i, w = fy - j;
+  const N = G.nx + 1, Z = G.Z, q = j * N + i;
+  return (Z[q] * (1 - u) + Z[q + 1] * u) * (1 - w) + (Z[q + N] * (1 - u) + Z[q + N + 1] * u) * w;
+}
+
+/**
+ * The height of the land as drawn at a world point: the one ground, and the venue's land past it.
+ * @param {View} v @returns {(x: number, y: number) => number}
+ */
+export function landOf(v) {
+  const G = /** @type {Ground} */ (v.gnd), T = v.terrain;
+  if (!T) return (x, y) => gridZ(G, x, y);
+  return (x, y) => {
+    const e = Math.min(x - G.x0, G.x0 + G.nx * G.C - x, y - G.y0, G.y0 + G.ny * G.C - y);
+    return e >= 60 ? gridZ(G, x, y) : terrainZ(T, x, y);
+  };
+}
+
+const VS = `#version 300 es
+precision highp float;
+in vec3 aP; in vec3 aC; in vec4 aW; in vec3 aN;
+uniform vec3 uCam; uniform vec4 uRot; uniform vec4 uLens; uniform vec2 uSize; uniform vec2 uBias;
+out vec3 vC; out vec4 vW; out vec2 vT; out float vD; out vec3 vN;
+void main() {
+  vec3 d = aP - uCam;
+  float fwd = d.x * uRot.x + d.y * uRot.y;
+  float c0 = d.x * uRot.y - d.y * uRot.x;
+  float c1 = fwd * uRot.w + d.z * uRot.z;
+  float c2 = fwd * uRot.z - d.z * uRot.w;
+  float kx = 2.0 * uLens.w / uSize.x, ky = 2.0 * uLens.w / uSize.y;
+  float zd = c2 * (1.0 - uBias.x) - uBias.y; // the course: a little nearer than the ground it lies on
+  gl_Position = vec4((uLens.x * kx - 1.0) * c2 + uLens.z * kx * c0, (1.0 - uLens.y * ky) * c2 + uLens.z * ky * c1,
+    (zd * (${FAR.toFixed(1)} + ${NEAR}) - 2.0 * ${FAR.toFixed(1)} * ${NEAR}) / (${FAR.toFixed(1)} - ${NEAR}) * c2 / max(zd, 0.001), c2);
+  vC = aC; vW = aW; vT = aP.xy / ${TP.toFixed(1)}; vD = c2; vN = aN;
+}`;
+const FS = `#version 300 es
+precision highp float;
+in vec3 vC; in vec4 vW; in vec2 vT; in float vD; in vec3 vN;
+uniform sampler2D t0; uniform sampler2D t1; uniform sampler2D t2; uniform sampler2D t3;
+uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSun; uniform vec3 uSnowC; uniform vec3 uRope;
+out vec4 o;
+void main() {
+  if (uRope.z > 0.0) { // a rope line: not where the rope is drawn with the runners (uRope: from, to lap metre, lap)
+    float p = mod(vW.x - uRope.x, uRope.z);
+    if (p < uRope.y) discard;
+    o = vec4(mix(vC, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
+    return;
+  }
+  vec2 uv = vec2(vT.x, -vT.y);
+  vec4 a = texture(t0, uv) * vW.x + texture(t1, uv) * vW.y + texture(t2, uv) * vW.z + texture(t3, uv) * vW.w;
+  vec3 c = vC * (1.0 - a.a) + a.rgb;
+  vec3 n = normalize(vN);
+  float k = clamp((dot(n, uSun) - uSun.z) * 0.9, -0.14, 0.14);
+  c = k > 0.0 ? mix(c, vec3(1.0), k) : c * (1.0 + k);
+  c = mix(c, uSnowC, uFog.z);
+  c = mix(c, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y);
+  o = vec4(c, 1.0);
+}`;
+
+/** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean }} Mesh */
+
+export class GroundGL {
+  /** @param {View} v */
+  constructor(v) {
+    this.v = v;
+    this.cv = document.createElement('canvas');
+    const gl = this.cv.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, depth: true, preserveDrawingBuffer: false,
+      powerPreference: 'high-performance' });
+    if (!gl) throw new Error('no webgl2');
+    this.gl = gl;
+    this.prog = this.program(VS, FS);
+    /** @type {Mesh[]} */ this.meshes = [];
+    this.land = landOf(v);
+    this.build();
+  }
+
+  /** @param {string} vs @param {string} fs */
+  program(vs, fs) {
+    const gl = this.gl, p = /** @type {WebGLProgram} */ (gl.createProgram());
+    for (const [type, src] of /** @type {[number, string][]} */ ([[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]])) {
+      const s = /** @type {WebGLShader} */ (gl.createShader(type));
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(String(gl.getShaderInfoLog(s)));
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(String(gl.getProgramInfoLog(p)));
+    /** @type {Record<string, WebGLUniformLocation | null>} */ this.u = {};
+    for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uRope', 't0', 't1', 't2', 't3']) {
+      this.u[k] = gl.getUniformLocation(p, k);
+    }
+    return p;
+  }
+
+  /** a texture from a tile canvas, repeating, mipmapped (far off it is its own average: no shimmer) @param {HTMLCanvasElement} c */
+  texture(c) {
+    const gl = this.gl, t = /** @type {WebGLTexture} */ (gl.createTexture());
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    const an = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    return t;
+  }
+
+  /**
+   * A mesh from its vertices: position, colour, texture weights and normal (3 + 3 + 4 + 3 floats each), and triangles.
+   * @param {Float32Array} V @param {Uint32Array} I @param {WebGLTexture[]} tex @param {[number, number]} bias
+   */
+  mesh(V, I, tex, bias) {
+    const gl = this.gl, vao = /** @type {WebGLVertexArrayObject} */ (gl.createVertexArray());
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, V, gl.STATIC_DRAW);
+    const st = 13 * 4;
+    for (const [name, n, off] of /** @type {[string, number, number][]} */ ([['aP', 3, 0], ['aC', 3, 3], ['aW', 4, 6], ['aN', 3, 10]])) {
+      const loc = gl.getAttribLocation(this.prog, name);
+      if (loc < 0) continue;
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, n, gl.FLOAT, false, st, off * 4);
+    }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { vao, n: I.length, tex, bias };
+  }
+
+  build() {
+    const v = this.v, sc = v.sc, th = sc.theme;
+    const T = cached(`tiles|${v.scn?.bk ?? sc.course.id}`, () => makeTiles(th, sc.gfx === 'real', v.scn?.seed ?? 1));
+    const tex = Object.fromEntries(Object.entries(T).map(([k, c]) => [k, this.texture(c)]));
+    const near = this.nearField();
+    if (v.terrain) this.meshes.push(this.landMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]));
+    this.meshes.push(this.groundMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]));
+    this.meshes.push(this.courseMesh([tex.trample, tex.dirt, tex.mud, tex.grit]));
+    const rails = this.railMesh(tex.grit);
+    if (rails) this.meshes.push(rails);
+    const rope = this.ropeMesh([tex.verge, tex.verge, tex.verge, tex.verge]);
+    if (rope) this.meshes.push(rope);
+  }
+
+  /**
+   * How near each of the ground's corners is to the course, and how much of that is woods: two grids the size of
+   * the ground's corners. @returns {{ dist: Float32Array, woods: Float32Array }}
+   */
+  nearField() {
+    const v = this.v, G = /** @type {Ground} */ (v.gnd), tr = v.sc.track, N = G.nx + 1, M = (G.nx + 1) * (G.ny + 1);
+    const dist = new Float32Array(M).fill(1e9), woods = new Float32Array(M);
+    const R = 48;
+    for (let p = 0; p < v.lap; p += 1) {
+      const x = v.X[p], y = v.Y[p], hw = v.hwL[p], s = p; // (the lap's metres: the terrain of the first lap's)
+      const terr = tr.terr[tr.idx(clamp(s, 0, tr.D - 1))], wd = terr === 'woods';
+      const i0 = Math.max(0, Math.floor((x - R - G.x0) / G.C)), i1 = Math.min(G.nx, Math.ceil((x + R - G.x0) / G.C));
+      const j0 = Math.max(0, Math.floor((y - R - G.y0) / G.C)), j1 = Math.min(G.ny, Math.ceil((y + R - G.y0) / G.C));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const q = j * N + i, d = Math.hypot(G.x0 + i * G.C - x, G.y0 + j * G.C - y) - hw;
+        if (d < dist[q]) dist[q] = d;
+        if (wd) woods[q] = Math.max(woods[q], clamp(1 - (d - 24) / 18, 0, 1));
+      }
+    }
+    return { dist, woods };
+  }
+
+  /** the field's colour at a world point, d metres from the course's edge, w of it woods @param {number} x
+   * @param {number} y @param {number} d @param {number} w @returns {[number, number, number]} */
+  fieldColor(x, y, d, w) {
+    const v = this.v, th = v.sc.theme, aw = v.scn?.aerial, T = v.terrain;
+    let col = mix(th.rough, mix(th.rough, '#2c3a22', 0.45), w);
+    if (T && d > 30) col = mix(col, terrainCol(T, x, y), clamp((d - 30) / 20, 0, 1));
+    if (aw && d < 160) {
+      const g = aw.kind(x, y), gc = g && g !== 'tree' ? GROUND_COL[g] : null;
+      if (gc) col = gc;
+    }
+    return rgb(col);
+  }
+
+  /**
+   * The one ground's grid (with the venue's land: only its inside, where the land is it), carried out past its edge
+   * to the haze. @param {{ dist: Float32Array, woods: Float32Array }} near @param {WebGLTexture[]} tex
+   */
+  groundMesh(near, tex) {
+    const v = this.v, G = /** @type {Ground} */ (v.gnd), T = v.terrain, N = G.nx + 1;
+    const cut = T ? 15 : 0; // (with the land drawn: the land from 60 m in from the grid's edge)
+    const ia = cut, ib = G.nx - cut, ja = cut, jb = G.ny - cut;
+    // the columns' and rows' positions, with one more each side far out (unless the land carries on there)
+    const xs = [], ys = [], ii = [], jj = [];
+    if (!T) { xs.push(G.x0 + ia * G.C - OUT); ii.push(ia); }
+    for (let i = ia; i <= ib; i++) { xs.push(G.x0 + i * G.C); ii.push(i); }
+    if (!T) { xs.push(G.x0 + ib * G.C + OUT); ii.push(ib); }
+    if (!T) { ys.push(G.y0 + ja * G.C - OUT); jj.push(ja); }
+    for (let j = ja; j <= jb; j++) { ys.push(G.y0 + j * G.C); jj.push(j); }
+    if (!T) { ys.push(G.y0 + jb * G.C + OUT); jj.push(jb); }
+    const nx = xs.length, ny = ys.length, V = new Float32Array(nx * ny * 13);
+    for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) {
+      const i = ii[a], j = jj[b], q = j * N + i, x = xs[a], y = ys[b], o = (b * nx + a) * 13;
+      const far = x !== G.x0 + i * G.C || y !== G.y0 + j * G.C;
+      const z = G.Z[q], dzx = G.Z[j * N + Math.min(G.nx, i + 1)] - G.Z[j * N + Math.max(0, i - 1)];
+      const dzy = G.Z[Math.min(G.ny, j + 1) * N + i] - G.Z[Math.max(0, j - 1) * N + i];
+      const w = far ? 0 : near.woods[q], c = this.fieldColor(x, y, far ? 1e3 : near.dist[q], w);
+      V.set([x, y, z, ...c, 1 - w, w, 0, 0, far ? 0 : -dzx / (2 * G.C), far ? 0 : -dzy / (2 * G.C), 1], o);
+    }
+    return this.mesh(V, gridTris(nx, ny), tex, [0, 0]);
+  }
+
+  /** the venue's land round the one ground, cells of its own size @param {{ dist: Float32Array, woods: Float32Array }}
+   * near @param {WebGLTexture[]} tex */
+  landMesh(near, tex) {
+    const T = /** @type {import('./aerialTerrain.js').Terrain} */ (this.v.terrain), N = T.nx + 1;
+    const xs = [T.x0 - OUT], ys = [T.y0 - OUT];
+    for (let i = 0; i <= T.nx; i++) xs.push(T.x0 + i * T.C);
+    for (let j = 0; j <= T.ny; j++) ys.push(T.y0 + j * T.C);
+    xs.push(T.x0 + T.nx * T.C + OUT); ys.push(T.y0 + T.ny * T.C + OUT);
+    const nx = xs.length, ny = ys.length, V = new Float32Array(nx * ny * 13), land = this.land;
+    for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) {
+      const x = xs[a], y = ys[b], cx = clamp(x, T.x0, T.x0 + T.nx * T.C), cy = clamp(y, T.y0, T.y0 + T.ny * T.C);
+      const z = land(cx, cy), e = 4, nxv = -(land(cx + e, cy) - land(cx - e, cy)) / (2 * e), nyv = -(land(cx, cy + e) - land(cx, cy - e)) / (2 * e);
+      const c = rgb(terrainCol(T, cx, cy));
+      V.set([x, y, z, ...c, 1, 0, 0, 0, nxv, nyv, 1], (b * nx + a) * 13);
+    }
+    void N; void near;
+    return { ...this.mesh(V, gridTris(nx, ny), tex, /** @type {[number, number]} */ ([-0.002, -0.05])), back: true };
+  }
+
+  /** The course: its surface across its width, on the ground, the whole of it @param {WebGLTexture[]} tex */
+  courseMesh(tex) {
+    const v = this.v, sc = v.sc, th = sc.theme, tr = sc.track, D = tr.D, G = /** @type {Ground} */ (v.gnd);
+    const open = !!v.openEnd(), s0 = open ? -40 : 0, s1 = open ? D + 70 : v.lap;
+    const OFF = [-1, -0.62, -0.3, 0, 0.3, 0.62, 1], n = OFF.length, wet = sc.lying ?? 0;
+    const lawn = th.dry && v.scn?.aerial ? GROUND_COL.lawn ?? th.grass : mix(th.grass, '#d9cf9a', 0.12);
+    const mudC = mix(th.dirt, '#3e2b1d', 0.5), water = tr.features.filter((f) => f.type === 'water');
+    /** @type {number[]} */ const V = [];
+    /** @type {number[]} */ const I = [];
+    /** @param {number} x @param {number} y @param {number[]} c @param {number[]} w */
+    const vert = (x, y, c, w) => {
+      const e = 1, z = groundZ(G, x, y);
+      V.push(x, y, z, c[0], c[1], c[2], w[0], w[1], w[2], w[3],
+          -(groundZ(G, x + e, y) - groundZ(G, x - e, y)) / (2 * e), -(groundZ(G, x, y + e) - groundZ(G, x, y - e)) / (2 * e), 1);
+    };
+    let rows = 0;
+    for (let s = s0; s <= s1 + 1e-6; s += 1) {
+      const a = v.at(s), hw = v.hw(s), i = tr.idx(clamp(s, 0, D - 1)), terr = s > D - 1 ? 'grass' : tr.terr[i];
+      const go = tr.goingAt(i), rut = go ? go.rut : tr.mudAt(i);
+      const m = clamp(rut + (terr === 'grass' ? wet * 0.4 : 0), 0, 1);
+      let base = SURF[terr] ?? th.dirt;
+      if (terr === 'grass') base = lawn;
+      if (terr === 'mud') base = mudC;
+      base = v.scn?.courseColor(/** @type {any} */ ({ s }), base) ?? base;
+      if (inF(water, s + 0.01)) base = Math.floor(s) % 3 ? '#6c7f86' : '#8ea3a8'; // a ford
+      for (const f of OFF) {
+        const [x, y] = v.side(a, f * hw), line = clamp(1 - Math.abs(f) / 0.5, 0, 1); // the racing line down the middle
+        let col = base;
+        /** @type {number[]} */ let w;
+        if (terr === 'grass') {
+          col = mix(mix(base, '#e6dca0', 0.12 * line), mudC, m * 0.6 * line);
+          w = [1 - m * 0.7 * line, 0, m * 0.7 * line, 0];
+        } else if (terr === 'woods' || terr === 'dirt') {
+          col = mix(base, mudC, m * 0.5 * line);
+          w = [0, 1 - m * line, m * line, 0];
+        } else if (terr === 'mud') w = [0, 0, 1, 0];
+        else w = [0, 0, 0, 1];
+        vert(x, y, rgb(col), w);
+      }
+      if (rows) for (let k = 0; k + 1 < n; k++) {
+        const p = (rows - 1) * n + k, q = rows * n + k;
+        I.push(p, p + 1, q, p + 1, q + 1, q);
+      }
+      rows++;
+    }
+    // the start and finish lines
+    for (const sl of open ? [0, D] : [0]) {
+      const hw = v.hw(Math.max(0, sl - 0.5)), b = V.length / 13;
+      for (const ds of [0, 0.25]) {
+        const a = v.at(sl + ds);
+        for (const f of [-1, 1]) { const [x, y] = v.side(a, f * hw); vert(x, y, rgb('#f4f1e8'), [0, 0, 0, 0]); }
+      }
+      I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+    }
+    return this.mesh(Float32Array.from(V), Uint32Array.from(I), tex, [0.004, 0.05]);
+  }
+
+  /**
+   * A bridge's kerbs, posts and rails, either side. @param {WebGLTexture} grit
+   */
+  railMesh(grit) {
+    const v = this.v, tr = v.sc.track, G = /** @type {Ground} */ (v.gnd), bridges = tr.features.filter((f) => f.type === 'bridge');
+    if (!bridges.length) return null;
+    /** @type {number[]} */ const V = [];
+    /** @type {number[]} */ const I = [];
+    const kerb = rgb('#b5b3aa'), rail = rgb('#33403b');
+    /** a quad from four world points @param {number[][]} P @param {number[]} c */
+    const quad = (P, c) => {
+      const b = V.length / 13;
+      for (const [x, y, z] of P) V.push(x, y, z, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1);
+      I.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    };
+    /** @param {number} s @param {number} off @param {number} h */
+    const at = (s, off, h) => { const [x, y] = v.side(v.at(s), off); return [x, y, groundZ(G, x, y) + h]; };
+    for (const f of bridges) {
+      const len = /** @type {number} */ (f.len ?? 0);
+      for (const side of [-1, 1]) {
+        for (let s = f.at; s < f.at + len; s += 1) {
+          const e = Math.min(f.at + len, s + 1), o0 = side * v.hw(s), o1 = side * v.hw(e);
+          quad([at(s, o0, 0), at(e, o1, 0), at(e, o1, 0.22), at(s, o0, 0.22)], kerb);
+          for (const [h, w] of [[1.1, 0.07], [0.62, 0.035]]) quad([at(s, o0, h - w / 2), at(e, o1, h - w / 2), at(e, o1, h + w / 2), at(s, o0, h + w / 2)], rail);
+        }
+        for (let s = Math.ceil(f.at / 2.5) * 2.5; s <= f.at + len; s += 2.5) {
+          const o = side * v.hw(s);
+          quad([at(s, o - 0.03, 0.2), at(s, o + 0.03, 0.2), at(s, o + 0.03, 1.12), at(s, o - 0.03, 1.12)], rail);
+        }
+      }
+    }
+    return this.mesh(Float32Array.from(V), Uint32Array.from(I), [grit, grit, grit, grit], [0, 0]);
+  }
+
+  /**
+   * The rope along both edges, far off (near the camera it is drawn with the runners, chase.js): a line a pixel wide
+   * at the rope's height, hidden by the ground in front of it. @param {WebGLTexture[]} tex
+   */
+  ropeMesh(tex) {
+    const v = this.v, tr = v.sc.track, D = tr.D, G = /** @type {Ground} */ (v.gnd), ropeTo = v.scn?.barrierFrom() ?? D;
+    const bridges = tr.features.filter((f) => f.type === 'bridge'), mtsac = v.sc.course.id === 'mtsac', c = rgb(ROPE);
+    /** @type {number[]} */ const V = [];
+    /** @type {number[]} */ const I = [];
+    for (const side of [-1, 1]) {
+      let prev = -1;
+      for (let s = 0; s < Math.min(D, ropeTo) - 2; s += 2) {
+        const terr = tr.terr[tr.idx(clamp(s, 0, D - 1))];
+        if (terr === 'track' || (mtsac && mtsacFenced(s)) || inF(bridges, s, 1)) { prev = -1; continue; }
+        const [x, y] = v.side(v.at(s), side * v.hw(s)), k = V.length / 13;
+        V.push(x, y, groundZ(G, x, y) + 0.8, c[0], c[1], c[2], v.lapPos(s), 0, 0, 0, 0, 0, 1);
+        if (prev >= 0) I.push(prev, k);
+        prev = k;
+      }
+    }
+    if (!I.length) return null;
+    return { ...this.mesh(Float32Array.from(V), Uint32Array.from(I), tex, /** @type {[number, number]} */ ([0, 0])), lines: true };
+  }
+
+  /**
+   * Draw the ground as the camera sees it, onto ctx (whose transform is the view's: css pixels at dpr). @param
+   * {CanvasRenderingContext2D} ctx @param {{ fogD: number, fogK: number, snow: number, ropeNear?: number }} o
+   */
+  draw(ctx, { fogD, fogK, snow, ropeNear = 220 }) {
+    const v = this.v, sc = v.sc, gl = this.gl, cvs = ctx.canvas, th = sc.theme;
+    if (this.cv.width !== cvs.width || this.cv.height !== cvs.height) { this.cv.width = cvs.width; this.cv.height = cvs.height; }
+    gl.viewport(0, 0, cvs.width, cvs.height);
+    const sky = rgb(th.sky[1]);
+    gl.clearColor(0, 0, 0, 0); // (the sky and the far hills behind, painted on the 2D canvas, show where no ground is)
+    gl.depthMask(true); // (clear only clears what may be written)
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(this.prog);
+    if (globalThis.__glNoDepth) gl.disable(gl.DEPTH_TEST); else { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); }
+    gl.disable(gl.CULL_FACE);
+    const u = this.u, cam = v.cam, dpr = ctx.getTransform().a || 1;
+    gl.uniform3f(u.uCam, cam.x, cam.y, cam.z);
+    gl.uniform4f(u.uRot, v.cy_, v.sy_, v.cp_, v.sp_);
+    gl.uniform4f(u.uLens, v.cx, v.cyS, v.F, dpr);
+    gl.uniform2f(u.uSize, cvs.width, cvs.height);
+    gl.uniform3f(u.uSky, sky[0], sky[1], sky[2]);
+    gl.uniform4f(u.uFog, fogD, fogK, clamp(snow * 0.8, 0, 0.8), 0);
+    const az = th.sun[0] * Math.PI * 2, el = 0.6;
+    gl.uniform3f(u.uSun, Math.cos(az) * Math.cos(el), Math.sin(az) * Math.cos(el), Math.sin(el));
+    gl.uniform3f(u.uSnowC, 0.93, 0.945, 0.965);
+    for (const m of this.meshes) {
+      gl.uniform2f(u.uBias, m.bias[0], m.bias[1]);
+      m.tex.forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[`t${k}`], k); });
+      gl.depthMask(m.bias[0] <= 0 && !m.lines); // the course lies on the ground without hiding it from itself: its
+      // stretches over each other are drawn one over the other in a fixed order, not by a depth that flickers between them
+      if (m.lines) gl.uniform3f(u.uRope, v.lapPos((v.cs ?? 0) + 2), ropeNear - 2, v.lap);
+      else gl.uniform3f(u.uRope, 0, 0, 0);
+      gl.bindVertexArray(m.vao);
+      gl.drawElements(m.lines ? gl.LINES : gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0);
+    }
+    gl.bindVertexArray(null);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(this.cv, 0, 0);
+    ctx.restore();
+  }
+}
+
+/** the land's colour at a world point, between its corners @param {import('./aerialTerrain.js').Terrain} T @param
+ * {number} x @param {number} y */
+function terrainCol(T, x, y) {
+  const fx = clamp((x - T.x0) / T.C, 0, T.nx), fy = clamp((y - T.y0) / T.C, 0, T.ny);
+  const i = Math.min(T.nx - 1, Math.floor(fx)), j = Math.min(T.ny - 1, Math.floor(fy)), u = fx - i, w = fy - j, N = T.nx + 1;
+  const c = [0, 1, 2].map((e) => {
+    const q = (/** @type {number} */ a, /** @type {number} */ b) => T.CR[(b * N + a) * 3 + e];
+    return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - w) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * w;
+  });
+  const h = (/** @type {number} */ n) => Math.round(clamp(n, 0, 255)).toString(16).padStart(2, '0');
+  return `#${h(c[0])}${h(c[1])}${h(c[2])}`;
+}
+
+/** two triangles a cell of an nx by ny grid of corners @param {number} nx @param {number} ny */
+function gridTris(nx, ny) {
+  const I = new Uint32Array((nx - 1) * (ny - 1) * 6);
+  let k = 0;
+  for (let b = 0; b + 1 < ny; b++) for (let a = 0; a + 1 < nx; a++) {
+    const p = b * nx + a, q = p + nx;
+    I[k++] = p; I[k++] = p + 1; I[k++] = q; I[k++] = p + 1; I[k++] = q + 1; I[k++] = q;
+  }
+  return I;
+}
+
+// ---------------------------------------------------------------- what hides things
+const STEP = 4, BINS = 130, BK = 14; // columns STEP css px apart; depth in bands of a fourteenth of e
+
+/**
+ * Where the ground hides things in this frame: for each column of the picture, how high on screen the ground nearer
+ * than each depth reaches (by marching out over the land along the column). Something d metres off is hidden below
+ * that line for its depth. @param {View} v @param {number} W @param {number} H @param {(x: number, y: number) =>
+ * number} land @param {number} reach
+ */
+export function occluder(v, W, H, land, reach) {
+  const n = Math.ceil(W / STEP) + 1, top = new Float32Array(n * BINS).fill(Infinity);
+  const cam = v.cam, cy = v.cy_, sy = v.sy_, cp = v.cp_, sp = v.sp_, F = v.F;
+  for (let c = 0; c < n; c++) {
+    const u = (c * STEP - v.cx) / F, row = c * BINS;
+    for (let f = 0.5; f < reach; f = f * 1.035 + 0.25) {
+      let lat = u * f * cp, dz = 0;
+      for (let it = 0; it < 2; it++) {
+        const x = cam.x + f * cy + lat * sy, y = cam.y + f * sy - lat * cy;
+        dz = land(x, y) - cam.z;
+        lat = u * (f * cp - dz * sp);
+      }
+      const c2 = f * cp - dz * sp;
+      if (c2 < NEAR) continue;
+      const c1 = f * sp + dz * cp, yS = v.cyS - (c1 * F) / c2, b = Math.min(BINS - 1, Math.max(0, Math.floor(Math.log(Math.max(1, c2)) * BK)));
+      if (yS < top[row + b]) top[row + b] = yS;
+    }
+    for (let b = 1; b < BINS; b++) if (top[row + b - 1] < top[row + b]) top[row + b] = top[row + b - 1];
+  }
+  /** @type {Map<number, { path: Path2D | null, min: number }>} */ const cache = new Map();
+  /** the band of depths that hide something d off: those well in front of it @param {number} d */
+  const bandOf = (d) => Math.floor(Math.log(Math.max(1, d * 0.95 - 1)) * BK) - 1;
+  return {
+    /** the line, as a clip of what's above it, and its highest point @param {number} d */
+    clipFor(d) {
+      const b = bandOf(d);
+      if (b < 0) return { path: null, min: Infinity };
+      let e = cache.get(b);
+      if (e) return e;
+      let min = Infinity;
+      for (let c = 0; c < n; c++) min = Math.min(min, top[c * BINS + b]);
+      let path = null;
+      if (min < H) {
+        path = new Path2D();
+        const at = (/** @type {number} */ c) => Math.min(top[c * BINS + b], 2 * H);
+        path.moveTo(-W, -H); path.lineTo(2 * W, -H); path.lineTo(2 * W, at(n - 1));
+        for (let c = n - 1; c >= 0; c--) path.lineTo(c * STEP, at(c));
+        path.lineTo(-W, at(0)); path.closePath();
+      }
+      e = { path, min };
+      cache.set(b, e);
+      return e;
+    },
+    /** the line at screen x for something d off @param {number} x @param {number} d */
+    yAt(x, d) {
+      const b = bandOf(d);
+      if (b < 0) return Infinity;
+      const c = clamp(Math.round(x / STEP), 0, n - 1);
+      return top[c * BINS + b];
+    },
+  };
+}
