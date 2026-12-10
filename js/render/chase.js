@@ -961,13 +961,17 @@ export class ChaseView {
     for (const it of items) {
       if (it.k === 'tree') {
         const d = /** @type {number} */ (it.d);
-        if (d < dF + 3) {
+        // (faded out over a few metres and toward the middle, not cut: one switched off and on as it crossed a line)
+        let fade = 1;
+        if (d < dF + 10) {
           const p = this.proj(it.t.x, it.t.y, it.z ?? it.t.z);
-          if (!p || Math.abs(p.x - W / 2) < W * 0.32) continue;
+          const mid = p ? clamp((W * 0.4 - Math.abs(p.x - W / 2)) / (W * 0.14), 0, 1) : 1;
+          fade = 1 - mid * clamp((dF + 10 - d) / 8, 0, 1);
+          if (fade < 0.04) continue;
         }
         sc.treeSink = (o, alpha) => {
-          if (o.c) gl.quad(o.c, [o.x, o.y, o.w, o.h], d - 0.6, alpha, dpr);
-          for (const [x, y, w, h, col] of o.rects) gl.quad(null, [x, y, w, h], d - 0.6, alpha, dpr, col);
+          if (o.c) gl.quad(o.c, [o.x, o.y, o.w, o.h], d - 0.6, alpha * fade, dpr);
+          for (const [x, y, w, h, col] of o.rects) gl.quad(null, [x, y, w, h], d - 0.6, alpha * fade, dpr, col);
         };
         this.item(it, F);
         sc.treeSink = null;
