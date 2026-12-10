@@ -742,3 +742,27 @@ div:has(> #a-map), div:has(> #a-prof) { box-shadow: 0 0 0 3px var(--ink), 6px 6p
 }
 /* Phones: room for an effort reading over 100% ("114.5%") */
 @media (max-width: 760px) { .gauge-row { grid-template-columns: 4.4em minmax(0, 1fr) 3.3em; } }
+
+/* the music dock: bottom left, over every screen; shut, a small bar (hidden in a race: its settings open it) */
+#music-dock { position: fixed; left: 10px; bottom: 10px; z-index: 60; max-width: min(380px, calc(100vw - 20px)); font: 600 14px/1.2 var(--text); color: var(--ink); }
+#music-dock[hidden] { display: none; }
+#music-dock .mu-ui { background: var(--paper); border: 2px solid var(--ink); box-shadow: 0 4px 0 rgba(0, 0, 0, .25); }
+#music-dock .mu-bar { display: flex; align-items: center; gap: 2px; padding: 2px 4px; }
+#music-dock .mu-now { flex: 1; min-width: 0; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
+#music-dock .mu-b { appearance: none; border: 0; background: none; font: 600 18px/1 var(--text); width: 36px; height: 36px; cursor: pointer; color: var(--ink); }
+#music-dock .mu-b:hover { background: #fff1bd; }
+#music-dock .mu-body { padding: 8px 10px 10px; border-top: 2px solid var(--ink); display: grid; gap: 8px; }
+#music-dock .mu-src, #music-dock .mu-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+#music-dock .mu-row input[type=text] { flex: 1; min-width: 0; min-height: 40px; border: 2px solid var(--ink); padding: 0 8px; font: 500 14px var(--text); }
+#music-dock .mu-row input[aria-invalid=true] { border-color: #c8102e; }
+#music-dock .mu-row input[type=range] { flex: 1; }
+#music-dock .mu-add { justify-self: start; cursor: pointer; }
+#music-dock .mu-note-t { margin: 0; font: 400 13px/1.3 var(--text); color: var(--mute); }
+#music-dock .mu-list { margin: 0; padding: 0; list-style: none; max-height: 30vh; overflow: auto; border: 1px solid rgba(0, 0, 0, .15); }
+#music-dock .mu-list li { display: flex; }
+#music-dock .mu-list li.on { background: #fff1bd; }
+#music-dock .mu-t { flex: 1; text-align: left; appearance: none; border: 0; background: none; padding: 7px 8px; font: 500 14px var(--text); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; }
+#music-dock .mu-x { appearance: none; border: 0; background: none; width: 34px; cursor: pointer; color: var(--mute); }
+#music-dock .mu-sp { display: block; width: 100%; border: 0; margin-top: 6px; border-radius: 12px; }
+#music-dock.sp-hide .mu-sp { position: fixed; left: -10000px; top: 0; width: 300px; }
+body:has(#scr-race.on) #music-dock:not(.open) .mu-ui { display: none; }

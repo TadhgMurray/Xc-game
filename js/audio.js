@@ -262,7 +262,10 @@ function breathe(S, focus, dt, vol, dest) {
   if (focus.done && after <= 0) return;
   if (!focus.done && focus.v < 0.5) { S.breathT = 0.5; return; }
   // in for two steps and out for two at an easy pace, two and one working, one and one flat out
-  const p = S.puff, steps = focus.done ? 1.6 + (1 - after) * 1.6 : p < 0.35 ? 2 : p < 0.75 ? 1.5 : 1;
+  const p = S.puff;
+  let steps = p < 0.35 ? 2 : 1.5;
+  if (p >= 0.75) steps = 1;
+  if (focus.done) steps = 1.6 + (1 - after) * 1.6;
   const dur = steps * clamp(S.stepDt, 0.24, 0.5) * (0.94 + Math.random() * 0.12);
   breath(S.inhale, dur, vol * (0.12 + 0.5 * p) * (S.inhale ? 0.55 : 1), dest);
   S.breathT = dur; S.inhale = !S.inhale;
@@ -292,9 +295,9 @@ function whistle(vol, dest) {
   tone({ f, to: f * 1.3, at: t, attack: 0.04, decay: 0.28, vol: vol * 0.12, dest });
   if (Math.random() < 0.6) tone({ f: f * 1.25, to: f * 0.95, at: t + 0.36, attack: 0.03, decay: 0.4, vol: vol * 0.1, dest });
 }
-/** now and then someone in the crowd near the camera claps, rings or whistles @param {Session} S @param {number} dens
- * @param {number} roar @param {number} dt @param {number} vol @param {AudioNode} dest */
-function crowdBits(S, dens, roar, dt, vol, dest) {
+/** now and then someone in the crowd near the camera claps, rings or whistles @param {Session} S @param {number[]} how
+ * the crowd's density and roar @param {number} dt @param {number} vol @param {AudioNode} dest */
+function crowdBits(S, [dens, roar], dt, vol, dest) {
   if ((S.crowdT -= dt) > 0) return;
   const busy = clamp(dens * 0.8 + roar, 0.05, 1.6), xc = !S.race.course.track;
   S.crowdT = (0.25 + Math.random() * 1.4) / busy;
@@ -441,7 +444,7 @@ function frame(S, focus, P, [speed, view, dt]) {
   }
   if (speed < 4) {
     const s = clamp(focus.s, 0, race.D), dens = density(race, s, race.course.theme.crowd);
-    crowdBits(S, dens, roarOf(S, focus, P, s), sdt, 0.8, B.near);
+    crowdBits(S, [dens, roarOf(S, focus, P, s)], sdt, 0.8, B.near);
   }
   // the beds move ten times a second
   S.tick += dt; if (S.tick < 0.1) return; S.tick = 0;
@@ -510,7 +513,7 @@ export const sound = {
       + `<button class="chip" data-snd-toggle>${on ? 'Mute' : 'Unmute'}</button>`
       + `<input type="range" min="0" max="100" step="1" value="${Math.round(vol * 100)}"`
       + ' data-snd-vol aria-label="Volume">'
-      + '<small>M mutes</small></div>';
+      + '<small>M mutes</small><button class="chip" data-music-open>Music</button></div>';
   },
 
   // A race opens: remember it and wait for update() calls.

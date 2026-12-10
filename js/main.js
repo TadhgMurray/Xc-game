@@ -1,5 +1,6 @@
 // Boot, title screen with a live attract-mode race, and simple screen routing.
 
+import { music } from './music.js';
 import { $, $$, esc, RNG, store, clamp } from './util.js';
 
 /**
@@ -95,6 +96,7 @@ const OLD_COACH = ['coach', 'Continue (old coach save)', 'Your own runners, from
 /** a menu button @param {string} k @param {string} t @param {string} sub @param {string} [cls] */
 const bib = (k, t, sub, cls = 'bib') =>
   `<button class="${cls}" data-go="${k}"><span class="lbl">${t}</span><span class="sub">${sub}</span></button>`;
+music.init();
 function renderMenu() {
   const cont = CONTINUE.find((c) => c.has());
   loadProfile().then((m) => { try { el('#who').innerHTML = m.whoStrip(); } catch (e) { console.warn('profiles', e); } }).catch(() => {});
@@ -103,6 +105,7 @@ function renderMenu() {
   el('#menu').innerHTML = `
     ${cont ? bib(cont.k, cont.t, '', 'bib cont') : ''}
     ${menu.map(([k, t, sub]) => bib(k, t, sub)).join('\n    ')}
+    <button class="report-link" data-music-open>Music</button>
     <button class="report-link" data-go="report">Report a problem</button>`;
 }
 /** Lazy-load side-effect UI modules once needed (pixel portraits and live league races). */

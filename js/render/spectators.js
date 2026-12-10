@@ -83,6 +83,7 @@ export function drawSpectatorFront(ctx, x, y, s, sp, t, o = {}) {
   /** @type {FrontFan} */
   const F = { ctx, sp, R, hair, style, mode, cold, hc: -h * 0.925, rx: 0.092, ry: 0.112, sh: -h * 0.8, hip: -h * 0.47,
       ph: t * 7 + seed, s };
+  if (sp.sign) { signGuy(F, x, y); return; }
   if (h * s < 18) { fanBlocks(F, x, y); return; }
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -95,6 +96,67 @@ export function drawSpectatorFront(ctx, x, y, s, sp, t, o = {}) {
   fanFace(F);
   fanHair(F);
   fanBrolly(F);
+  ctx.restore();
+}
+
+/** the board a sign guy holds, lettered once @type {HTMLCanvasElement | null} */
+let board = null;
+function signBoard() {
+  if (board || typeof document === 'undefined') return board;
+  const c = document.createElement('canvas'); c.width = 200; c.height = 260;
+  const x = c.getContext('2d');
+  if (!x) return null;
+  x.fillStyle = '#c9a46a'; x.fillRect(0, 0, 200, 260); // cardboard
+  x.fillStyle = 'rgba(90,60,25,0.25)'; for (let i = 0; i < 9; i++) x.fillRect(0, 14 + i * 29, 200, 3); // its flutes
+  x.fillStyle = '#d8b67e'; x.fillRect(0, 0, 200, 8); x.fillRect(0, 252, 200, 8);
+  x.fillStyle = '#141414'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const lines = [['RUN', 50], ['FASTER', 40], ['OR I\'LL', 34], ['DROP', 46], ['THE SIGN', 32]];
+  let y = 34;
+  for (const [t, px] of lines) { x.font = `900 ${px}px Archivo, Impact, sans-serif`; x.fillText(String(t), 100, y, 186); y += Number(px) + 6; }
+  x.strokeStyle = '#141414'; x.lineWidth = 5; x.beginPath(); x.moveTo(40, 248); x.lineTo(160, 244); x.stroke(); // underlined
+  return (board = c);
+}
+
+/**
+ * The man in nothing but a sign: bare legs and shoulders, a cardboard board held up from his chest to his knees,
+ * RUN FASTER OR I'LL DROP THE SIGN. @param {FrontFan} F @param {number} x @param {number} y
+ */
+function signGuy(F, x, y) {
+  const { ctx, sp, s, sh, hc, rx, ry } = F, h = sp.h, sk = sp.skin, skD = shade(sk, -0.14);
+  const top = sh - 0.03, bot = -h * 0.24, bw = 0.27; // the board: chest to just above the knee
+  if (h * s < 18) { // far off: skin, and a brown board
+    ctx.fillStyle = sk; ctx.fillRect(x - 0.13 * s, y - h * 0.3 * s, 0.26 * s, h * 0.3 * s);
+    ctx.fillRect(x - 0.2 * s, y - h * 0.84 * s, 0.4 * s, 0.1 * h * s);
+    ctx.fillRect(x - rx * s, y + (hc - ry) * s, rx * 2 * s, ry * 2 * s);
+    ctx.fillStyle = '#c9a46a'; ctx.fillRect(x - bw * s, y + top * s, bw * 2 * s, (bot - top) * s);
+    return;
+  }
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // bare legs and his trainers
+  fillPath(ctx, sk, [-0.14, bot - 0.05, -0.02, bot - 0.05, -0.03, -0.06, -0.12, -0.06]);
+  fillPath(ctx, skD, [0.02, bot - 0.05, 0.14, bot - 0.05, 0.12, -0.06, 0.03, -0.06]);
+  ellipses(ctx, '#f2f2ee', [[-0.085, -0.03, 0.075, 0.04], [0.085, -0.03, 0.075, 0.04]]);
+  // bare shoulders and arms out to the board's top corners
+  ctx.fillStyle = sk; ctx.beginPath(); ctx.moveTo(-0.2, top + 0.08); ctx.quadraticCurveTo(-0.2, sh - 0.03, -0.12, sh - 0.04);
+  ctx.lineTo(0.12, sh - 0.04); ctx.quadraticCurveTo(0.2, sh - 0.03, 0.2, top + 0.08); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = skD; ctx.fillRect(-0.045, hc + ry * 0.6, 0.09, sh - hc - ry * 0.4);
+  const bob = Math.sin(F.ph * 0.8) * 0.012;
+  limb(ctx, [-0.19, sh + 0.04, -bw - 0.02, top + 0.06 + bob], [0.085, 0.075], skD);
+  limb(ctx, [0.19, sh + 0.04, bw + 0.02, top + 0.06 + bob], [0.085, 0.075], skD);
+  // the board, a touch askew
+  const img = signBoard();
+  ctx.save(); ctx.translate(0, (top + bot) / 2 + bob); ctx.rotate(Math.sin(sp.seed) * 0.04);
+  const bh = bot - top;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-bw + 0.015, -bh / 2 + 0.015, bw * 2, bh);
+  if (img && s > 26) ctx.drawImage(img, -bw, -bh / 2, bw * 2, bh);
+  else {
+    ctx.fillStyle = '#c9a46a'; ctx.fillRect(-bw, -bh / 2, bw * 2, bh);
+    ctx.fillStyle = '#141414'; for (let i = 0; i < 5; i++) ctx.fillRect(-bw * 0.8, -bh / 2 + bh * (0.1 + i * 0.18), bw * 1.6, bh * 0.08);
+  }
+  ctx.restore();
+  disc(ctx, sk, -bw - 0.02, top + 0.06 + bob, 0.045); disc(ctx, sk, bw + 0.02, top + 0.06 + bob, 0.045); // his hands on it
+  fanFace({ ...F, mode: 'cheer' });
+  fanHair(F);
   ctx.restore();
 }
 

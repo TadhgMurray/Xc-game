@@ -45,7 +45,7 @@ import { drawSide, H1, TAU } from './sideView.js';
 /**
  * A spectator (runner.js draws them).
  * @typedef {{ h: number, coat: string, pants: string, skin: string, hat: string | null, umbrella: string | null,
- *   cheer: number, seed: number, build: number, flag: string[] | null }} Fan
+ *   cheer: number, seed: number, build: number, flag: string[] | null, sign?: boolean }} Fan
  */
 /** @typedef {{ k: 'mud' | 'splash' | 'breath' | 'leaf', s: number, l: number, h: number, vs: number, vl: number,
  *   vh: number, life: number, c: string, r: number }} Particle */
@@ -712,6 +712,10 @@ export class Scene {
 
   /** the spectator standing at metre m @param {number} m @returns {Fan} */
   fan(m) {
+    // one in a few hundred wears nothing but a sign
+    if (H1(m, 41) < 0.004) return { h: 1.72 + H1(m, 24) * 0.15, coat: '#c9a46a', pants: '#c9a46a', skin:
+      ['#f1c9a5', '#d19a6e', '#8d5a3b', '#e5b48f', '#5a3624'][Math.floor(H1(m, 27) * 5)], hat: null, umbrella: null,
+      cheer: 0, seed: m, build: 1, flag: null, sign: true };
     return {
       h: 1.6 + H1(m, 24) * 0.25,
       coat: COATS[Math.floor(H1(m, 25) * COATS.length)],
