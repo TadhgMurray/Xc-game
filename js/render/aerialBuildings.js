@@ -27,7 +27,9 @@ export function placeBlocks(v, at, list, zAt) {
     const cx = pts.reduce((t, q) => t + q[0], 0) / pts.length, cy = pts.reduce((t, q) => t + q[1], 0) / pts.length;
     let best = -1, bd = 160;
     for (let p = 0; p < lap; p += 4) { const d = Math.hypot(X[p] - cx, Y[p] - cy); if (d < bd) { bd = d; best = p; } }
-    if (best < 0 || nearCourse(v, pts, 9)) continue; // a footprint the course runs through (stands, a shade roof) stays flat
+    // a footprint the course runs through (stands, a shade roof) stays flat; one it only passes close by (the Champions
+    // parking structure beside the Gauntlet) stands
+    if (best < 0 || nearCourse(v, pts, 1.5)) continue;
     let area = 0;
     for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
     out.push({ pts, h, z: zAt(best), p: best, cx, cy, sign: Math.sign(area) || 1 });
@@ -74,8 +76,13 @@ export function blockItems(v, blocks, cs, sMax, items) {
   for (const b of blocks) {
     // in view by where the camera looks (any corner), not by the metre of course nearest it: round the start that
     // was the return leg's, so the buildings by the start line were never drawn
+    // (and along its walls: a long one beside the course, the Champions parking structure along the Gauntlet, crossed
+    // the view with all its corners out of it)
     let f = 0;
-    for (const [x, y] of b.pts) f = Math.max(f, v.ahead(x, y, 10));
+    for (let i = 0; i < b.pts.length; i++) {
+      const [ax, ay] = b.pts[i], [cx, cy] = b.pts[(i + 1) % b.pts.length], n = Math.ceil(Math.hypot(cx - ax, cy - ay) / 6);
+      for (let k = 0; k < n; k++) f = Math.max(f, v.ahead(ax + ((cx - ax) * k) / n, ay + ((cy - ay) * k) / n, 10));
+    }
     if (!f || Math.hypot(b.cx - v.cam.x, b.cy - v.cam.y) > Infinity) continue;
     const fc = v.ahead(b.cx, b.cy, 1e4) || f, s = v.sAtDepth(S, Math.max(4, fc));
     items.push({ s, d: Math.max(4, fc), land: true, k: 'scn', wx: b.cx, wy: b.cy, draw: (ctx, fog) => drawBlock(v, ctx, b, fog) });

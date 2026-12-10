@@ -122,14 +122,16 @@ export function fieldItems(v, tiles, items) {
   const S = v._S ?? [];
   if (!S.length) return;
   const cam = v.cam;
-  for (const t of tiles) {
+  // (the 3D ground has the fields' colours in it already, and on the land these flat tiles stood at, not on it: they
+  // came up over the course wherever the land was higher; only the raised field, on its bank, stands on its own)
+  if (!v.glv) for (const t of tiles) {
     const dist = Math.hypot(t.cx - cam.x, t.cy - cam.y);
     if (dist - t.r > Infinity) continue;
     const f = v.ahead(t.cx, t.cy, t.r + 5);
     if (!f && dist > t.r + 5) continue;
     // sorted by its far edge: the things standing on it come after
     const s = v.sAtDepth(S, Math.max(4, f + t.r * 0.7));
-    items.push({ s, d: Math.max(4, f + t.r * 0.7), k: 'scn', draw: (ctx, fog) => drawTile(v, ctx, t, fog) });
+    items.push({ s, d: Math.max(4, f + t.r * 0.7), k: 'scn', flat: true, draw: (ctx, fog) => drawTile(v, ctx, t, fog) });
   }
   for (const r of v.raised ?? []) raisedItems(v, r, items);
 }

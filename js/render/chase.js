@@ -200,7 +200,8 @@ export class ChaseView {
       this.blocks = placeBlocks(this, this.placed ?? { k: this.mk, ox: 0, oy: 0 }, AERIALS[course.id]?.buildings ?? [],
           (p) => elevLap(p) * EX);
       const T = this.terrain;
-      for (const b of this.blocks) b.z = Math.min(...b.pts.map(([x, y]) => terrainZ(T, x, y))); // on the land, its low corner
+      const land = landOf(this); // (the ground as drawn: the one ground, the venue's land past it)
+      for (const b of this.blocks) b.z = Math.min(...b.pts.map(([x, y]) => land(x, y))); // on the land, its low corner
       this.fields = buildFields(this, this.scn.aerial, T, course.id);
       for (const b of this.blocks) for (const r of this.raised) { // a building on a raised field stands on its top
         const [a, c] = r.local(b.pts.reduce((m, p) => m + p[0], 0) / b.pts.length, b.pts.reduce((m, p) => m + p[1], 0) / b.pts.length);
@@ -799,7 +800,12 @@ export class ChaseView {
       if (ain !== bin) out.push(/** @type {Vec3} */ ([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR]));
     }
     if (out.length < 3) return false;
-    out.forEach((c, i) => { const [x, y] = this.scr(c); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+    const rec = /** @type {any} */ (ctx).isRec; // (the 3D picture: each corner at its own distance)
+    out.forEach((c, i) => {
+      const [x, y] = this.scr(c);
+      if (rec) /** @type {any} */ (ctx).nextD = c[2];
+      if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    });
     ctx.closePath();
     return true;
   }
@@ -948,9 +954,17 @@ export class ChaseView {
     const gl = /** @type {GroundGL} */ (this.glv), sc = this.sc, dpr = ctx.getTransform().a || 1;
     const rec = this._rec?.g === gl ? this._rec : (this._rec = new RecCtx(gl, ctx)), F3 = { ...F, ctx: /** @type {any} */ (rec) };
     rec.real = ctx;
+    // the runner followed: a tree between the lens and them, in the middle of the picture, isn't drawn (it stood
+    // in front of the camera for seconds at a time in the woods, the picture all trunk and leaves)
+    const f = this.lastF, fp = f ? this.side(this.at(f.s), this.laneOf(f)) : null;
+    const dF = fp ? this.cs3(fp[0], fp[1], this.z(f.s))[2] : -1;
     for (const it of items) {
       if (it.k === 'tree') {
         const d = /** @type {number} */ (it.d);
+        if (d < dF + 3) {
+          const p = this.proj(it.t.x, it.t.y, it.z ?? it.t.z);
+          if (!p || Math.abs(p.x - W / 2) < W * 0.32) continue;
+        }
         sc.treeSink = (o, alpha) => {
           if (o.c) gl.quad(o.c, [o.x, o.y, o.w, o.h], d - 0.6, alpha, dpr);
           for (const [x, y, w, h, col] of o.rects) gl.quad(null, [x, y, w, h], d - 0.6, alpha, dpr, col);
@@ -961,7 +975,7 @@ export class ChaseView {
       }
       // the rest goes in too where all it draws can (sprites, rectangles, shapes), hidden by the ground the same way
       if (it.k !== 'finish') {
-        rec.begin(/** @type {number} */ (it.d) - 0.6);
+        rec.begin(/** @type {number} */ (it.d) - 0.6); rec.flat = /** @type {any} */ (it).flat === true;
         this.item(it, F3);
         if (rec.end()) continue;
       }

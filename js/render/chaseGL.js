@@ -45,6 +45,17 @@ export function gridZ(G, x, y) {
 }
 
 /**
+ * The ground's height at a world point as its mesh is drawn: each cell two triangles, split from its corner (i + 1, j)
+ * to (i, j + 1) (gridTris). @param {Ground} G @param {number} x @param {number} y
+ */
+export function meshZ(G, x, y) {
+  const fx = clamp((x - G.x0) / G.C, 0, G.nx), fy = clamp((y - G.y0) / G.C, 0, G.ny);
+  const i = Math.min(G.nx - 1, Math.floor(fx)), j = Math.min(G.ny - 1, Math.floor(fy)), u = fx - i, w = fy - j;
+  const N = G.nx + 1, Z = G.Z, q = j * N + i, z00 = Z[q], z10 = Z[q + 1], z01 = Z[q + N], z11 = Z[q + N + 1];
+  return u + w <= 1 ? z00 + u * (z10 - z00) + w * (z01 - z00) : z11 + (1 - u) * (z01 - z11) + (1 - w) * (z10 - z11);
+}
+
+/**
  * The height of the land as drawn at a world point: the one ground, and the venue's land past it.
  * @param {View} v @returns {(x: number, y: number) => number}
  */
@@ -107,23 +118,24 @@ const SVS = `#version 300 es
 precision highp float;
 in vec2 aXY; in vec2 aUV; in vec4 aC; in float aZ;
 uniform vec2 uSize;
-out vec2 vUV; out vec4 vC; flat out float vZ;
+out vec2 vUV; out vec4 vC; out float vZ;
 void main() {
   gl_Position = vec4(aXY.x / uSize.x * 2.0 - 1.0, 1.0 - aXY.y / uSize.y * 2.0, 0.0, 1.0);
   vUV = aUV; vC = aC; vZ = aZ;
 }`;
 const SFS = `#version 300 es
 precision highp float;
-in vec2 vUV; in vec4 vC; flat in float vZ;
+in vec2 vUV; in vec4 vC; in float vZ;
 uniform sampler2D t;
 out vec4 o;
 void main() {
   vec4 c = texture(t, vUV);
   if (c.a < 0.5) discard;
-  gl_FragDepth = vZ;
+  // (one over the distance goes straight across the picture, so a wall going away has its true depth at each pixel)
+  gl_FragDepth = log(max(1.0 / vZ, ${NEAR}) / ${NEAR}) / log(${FAR.toFixed(1)} / ${NEAR});
   o = vec4(c.rgb / c.a * vC.rgb, 1.0) * vC.a;
 }`;
-const SPR = 9; // floats a sprite vertex: x, y, u, v, r, g, b, a, depth
+const SPR = 9; // floats a sprite vertex: x, y, u, v, r, g, b, a, one over its distance
 /** the log depth a distance d is tested at (as the fragment shader's) @param {number} d */
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
@@ -209,9 +221,9 @@ export class GroundGL {
    * Triangles standing d from the lens: x, y (canvas pixels), u, v in fours, three a triangle; an image's (or a solid
    * colour's, with none), tinted c, at alpha. prof: the image's columns (profileOf), when the triangles are it, upright.
    * @param {HTMLCanvasElement | null} img @param {number[]} T @param {number[]} c @param {number} alpha @param {number} d
-   * @param {(Int16Array & { h?: number }) | null} [prof]
+   * @param {(Int16Array & { h?: number }) | null} [prof] @param {number[] | null} [Ds] each corner's own distance
    */
-  push(img, T, c, alpha, d, prof = null) {
+  push(img, T, c, alpha, d, prof = null, Ds = null) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let i = 0; i < T.length; i += 4) {
       x0 = Math.min(x0, T[i]); x1 = Math.max(x1, T[i]); y0 = Math.min(y0, T[i + 1]); y1 = Math.max(y1, T[i + 1]);
@@ -220,8 +232,11 @@ export class GroundGL {
     if (x1 < 0 || y1 < 0 || x0 > W || y0 > H || !(alpha > 0.003)) return;
     const tex = img ? this.spriteTex(img) : /** @type {WebGLTexture} */ (this.white), n = T.length / 4;
     while (this.sn + SPR * n > this.sv.length) { const a = new Float32Array(this.sv.length * 2); a.set(this.sv); this.sv = a; }
-    const z = logDepth(d), V = this.sv;
-    for (let i = 0; i < T.length; i += 4) { V.set([T[i], T[i + 1], T[i + 2], T[i + 3], c[0], c[1], c[2], alpha, z], this.sn); this.sn += SPR; }
+    const V = this.sv;
+    for (let i = 0; i < T.length; i += 4) {
+      const z = 1 / Math.max(Ds ? Ds[i / 4] : d, NEAR);
+      V.set([T[i], T[i + 1], T[i + 2], T[i + 3], c[0], c[1], c[2], alpha, z], this.sn); this.sn += SPR;
+    }
     const last = this.runs[this.runs.length - 1], first = this.sn / SPR - n;
     if (last && last[0] === tex && last[1] + last[2] === first) last[2] += n; else this.runs.push([tex, first, n]);
     this.boxes.push(x0, y0, x1, y1); this.profs.push(prof);
@@ -435,7 +450,16 @@ export class GroundGL {
       V.set([x, y, z, ...c, 1, 0, 0, 0, nxv, nyv, 1], (b * nx + a) * 13);
     }
     void N; void near;
-    return { ...this.mesh(V, gridTris(nx, ny), tex, /** @type {[number, number]} */ ([-0.001, -0.02])), back: true };
+    // none of it where the one ground is drawn (all but its outer 60 m): its cells are 16 m, and across them it
+    // stood over the ground (and the course on it) wherever the ground curves down, a hill over the course
+    const G = /** @type {Ground} */ (this.v.gnd), xa = G.x0 + 60, xb = G.x0 + G.nx * G.C - 60, ya = G.y0 + 60, yb = G.y0 + G.ny * G.C - 60;
+    const I = gridTris(nx, ny), keep = [];
+    for (let k = 0; k < I.length; k += 6) {
+      const p = I[k], q = I[k + 4], a0 = p % nx, b0 = Math.floor(p / nx), a1 = q % nx, b1 = Math.floor(q / nx);
+      if (xs[a0] >= xa && xs[a1] <= xb && ys[b0] >= ya && ys[b1] <= yb) continue;
+      for (let t = 0; t < 6; t++) keep.push(I[k + t]);
+    }
+    return { ...this.mesh(V, Uint32Array.from(keep), tex, /** @type {[number, number]} */ ([-0.001, -0.02])), back: true };
   }
 
   /** The course: its surface across its width, on the ground, the whole of it @param {WebGLTexture[]} tex */
@@ -449,7 +473,9 @@ export class GroundGL {
     /** @type {number[]} */ const I = [];
     /** @param {number} x @param {number} y @param {number[]} c @param {number[]} w */
     const vert = (x, y, c, w) => {
-      const e = 1, z = groundZ(G, x, y);
+      // (on the ground as its mesh is drawn, straight between its corners: on the smooth ground's curve the ground
+      // came up through it in patches wherever that bulged under the straight)
+      const e = 1, z = meshZ(G, x, y);
       V.push(x, y, z, c[0], c[1], c[2], w[0], w[1], w[2], w[3],
           -(groundZ(G, x + e, y) - groundZ(G, x - e, y)) / (2 * e), -(groundZ(G, x, y + e) - groundZ(G, x, y - e)) / (2 * e), 1);
     };
@@ -492,7 +518,7 @@ export class GroundGL {
       }
       I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
     }
-    return this.mesh(Float32Array.from(V), Uint32Array.from(I), tex, [0.0015, 0.02]);
+    return this.mesh(Float32Array.from(V), Uint32Array.from(I), tex, [0.003, 0.05]);
   }
 
   /**
@@ -632,6 +658,7 @@ export class RecCtx {
   constructor(g, real) {
     this.g = g; this.real = real; this.canvas = real.canvas;
     this.ok = true; this.d = 1; this.isRec = true;
+    /** a thing that lies flat on the ground (a lawn, a track): under the course, over the ground */ this.flat = false;
     /** @type {number[]} the transform, a b c d e f */ this.m = [1, 0, 0, 1, 0, 0];
     /** @type {any[]} */ this.st = [];
     this.globalAlpha = 1; /** @type {any} */ this.fillStyle = '#000'; /** @type {any} */ this.strokeStyle = '#000';
@@ -639,6 +666,8 @@ export class RecCtx {
     this.globalCompositeOperation = 'source-over'; this.filter = 'none'; this.font = ''; this.textAlign = 'start';
     this.textBaseline = 'alphabetic';
     /** @type {number[][]} subpaths, canvas pixels */ this.P = [];
+    /** @type {number[][]} each subpath's corners' own distances (or NaN: the thing's) */ this.PD = [];
+    /** the distance of the next corner given, if the drawing knows it (ChaseView.path) */ this.nextD = NaN;
     /** @type {any[]} */ this.mark = [];
     // anything not here: can't be put in the 3D picture
     return new Proxy(this, { get: (t, k) => (k in t ? /** @type {any} */ (t)[k] : () => { t.ok = false; }) });
@@ -649,7 +678,7 @@ export class RecCtx {
     this.mark = [g.sn, R.length, R.length ? R[R.length - 1][2] : 0, g.boxes.length, g.profs.length, [...g.dirty]];
     this.ok = true; this.d = d; this.m = [t.a, t.b, t.c, t.d, t.e, t.f]; this.st = [];
     this.globalAlpha = this.real.globalAlpha; this.fillStyle = '#000'; this.strokeStyle = '#000'; this.lineWidth = 1;
-    this.globalCompositeOperation = 'source-over'; this.filter = 'none'; this.P = [];
+    this.globalCompositeOperation = 'source-over'; this.filter = 'none'; this.P = []; this.PD = []; this.nextD = NaN;
   }
   /** done: false if it couldn't all go into the 3D picture (and none of it did) */
   end() {
@@ -706,12 +735,18 @@ export class RecCtx {
     this.g.push(null, [...A, 0, 0, ...B, 0, 0, ...C, 0, 0, ...A, 0, 0, ...C, 0, 0, ...D, 0, 0], c, this.globalAlpha * c[3], this.d);
   }
   clearRect() { this.ok = false; }
-  beginPath() { this.P = []; }
+  beginPath() { this.P = []; this.PD = []; }
   /** @param {number} x @param {number} y */
-  moveTo(x, y) { this.P.push(this.tp(x, y)); }
+  moveTo(x, y) { this.P.push(this.tp(x, y)); this.PD.push([this.nextD]); this.nextD = NaN; }
   /** @param {number} x @param {number} y */
-  lineTo(x, y) { if (!this.P.length) this.P.push([]); this.P[this.P.length - 1].push(...this.tp(x, y)); }
-  closePath() { const p = this.P[this.P.length - 1]; if (p && p.length >= 2) p.push(p[0], p[1]); }
+  lineTo(x, y) {
+    if (!this.P.length) { this.P.push([]); this.PD.push([]); }
+    this.P[this.P.length - 1].push(...this.tp(x, y)); this.PD[this.PD.length - 1].push(this.nextD); this.nextD = NaN;
+  }
+  closePath() {
+    const p = this.P[this.P.length - 1], q = this.PD[this.PD.length - 1];
+    if (p && p.length >= 2) { p.push(p[0], p[1]); q.push(q[0]); }
+  }
   /** @param {number} x @param {number} y @param {number} w @param {number} h */
   rect(x, y, w, h) { this.moveTo(x, y); this.lineTo(x + w, y); this.lineTo(x + w, y + h); this.lineTo(x, y + h); this.closePath(); }
   /** @param {number} x @param {number} y @param {number} rx @param {number} ry @param {number} rot @param {number} a0
@@ -722,7 +757,7 @@ export class RecCtx {
       const a = a0 + ((a1 - a0) * i) / n, ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
       out.push(...this.tp(x + ex * c - ey * s, y + ex * s + ey * c));
     }
-    this.P.push(out);
+    this.P.push(out); this.PD.push(out.map(() => NaN));
   }
   /** @param {number} x @param {number} y @param {number} r @param {number} a0 @param {number} a1 */
   arc(x, y, r, a0, a1) { this.ellipse(x, y, r, r, 0, a0, a1); }
@@ -730,12 +765,17 @@ export class RecCtx {
   fill(path) {
     const c = colorOf(this.fillStyle);
     if (path || !c) { this.ok = false; return; }
-    for (const p of this.P) {
-      if (p.length < 6) continue;
-      const T = [];
-      for (let i = 2; i + 3 < p.length; i += 2) T.push(p[0], p[1], 0, 0, p[i], p[i + 1], 0, 0, p[i + 2], p[i + 3], 0, 0);
-      if (T.length) this.g.push(null, T, c, this.globalAlpha * c[3], this.d);
-    }
+    this.P.forEach((p, k) => {
+      if (p.length < 6) return;
+      const T = [], q = this.PD[k], own = q.every((e) => e > 0), Ds = own ? [] : null;
+      for (let i = 2; i + 3 < p.length; i += 2) {
+        T.push(p[0], p[1], 0, 0, p[i], p[i + 1], 0, 0, p[i + 2], p[i + 3], 0, 0);
+        // (a little nearer than it is, as the things stood whole at one distance are: it stands on the ground; a thing
+        // lying on the ground only just nearer, the course nearer again: GroundGL.courseMesh)
+        if (Ds) for (const e of [q[0], q[i / 2], q[i / 2 + 1]]) Ds.push(this.flat ? e * (1 - 0.0012) - 0.015 : e - 0.3);
+      }
+      if (T.length) this.g.push(null, T, c, this.globalAlpha * c[3], this.d, null, Ds);
+    });
   }
   /** @param {any} [path] */
   stroke(path) {
