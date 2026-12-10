@@ -470,11 +470,17 @@ export function rope(v, ctx, it, fog) {
     pts.push(p.x, p.y);
   }
   if (pts.length < 4) return;
-  if (v.sc.pp) { pxLine(ctx, pts, fog(ROPE, d0), 0.016 * k0); return; }
-  ctx.beginPath(); ctx.moveTo(pts[0], pts[1]);
-  for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
-  ctx.strokeStyle = fog(ROPE, d0); ctx.lineWidth = clamp(0.016 * k0, 1, 2.4);
-  ctx.stroke();
+  // thinner than a pixel, a pixel of it faded as much: at full strength it was a white stripe painted along the edge
+  const px = 0.016 * k0 * (Math.abs(ctx.getTransform().a) || 1), a0 = ctx.globalAlpha;
+  if (px < 1) ctx.globalAlpha = a0 * Math.max(0.18, px);
+  if (v.sc.pp) pxLine(ctx, pts, fog(ROPE, d0), 0.016 * k0);
+  else {
+    ctx.beginPath(); ctx.moveTo(pts[0], pts[1]);
+    for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+    ctx.strokeStyle = fog(ROPE, d0); ctx.lineWidth = clamp(0.016 * k0, 1, 2.4);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = a0;
 }
 /**
  * a distance board on two legs beside the course @param {View} v @param {Ctx} ctx @param {number} s @param {number} n

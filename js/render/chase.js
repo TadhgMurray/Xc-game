@@ -974,9 +974,15 @@ export class ChaseView {
           fade = 1 - mid * clamp((dF + 10 - d) / 4, 0, 1);
           if (fade < 0.04) continue;
         }
+        // and one growing to fill the picture as the lens comes up on it fades out before it does, wherever it stands:
+        // close up its crown, a picture facing the lens, covered the view half see-through
+        /** @type {number | null} */ let big = null;
         sc.treeSink = (o, alpha) => {
-          if (o.c) gl.quad(o.c, [o.x, o.y, o.w, o.h], d - 0.6, alpha * fade, dpr);
-          for (const [x, y, w, h, col] of o.rects) gl.quad(null, [x, y, w, h], d - 0.6, alpha * fade, dpr, col);
+          if (o.c && big === null) big = clamp((W * 0.55 - o.w) / (W * 0.25), 0, 1);
+          const a = alpha * fade * (big ?? 1);
+          if (a < 0.03) return;
+          if (o.c) gl.quad(o.c, [o.x, o.y, o.w, o.h], d - 0.6, a, dpr);
+          for (const [x, y, w, h, col] of o.rects) gl.quad(null, [x, y, w, h], d - 0.6, a, dpr, col);
         };
         this.item(it, F);
         sc.treeSink = null;
@@ -1354,7 +1360,9 @@ export class ChaseView {
     for (let u = -2; u <= 2; u++) for (let t = -2; t <= 2; t++) for (const q of this._ropeGrid.get((cx + u) * 100003 + cy + t) ?? []) {
       const gap = Math.abs(p - q);
       if ((open ? gap : Math.min(gap, lap - gap)) < 60) continue;
-      if (Math.hypot(X[q] - x, Y[q] - y) >= hwL[q] - 0.25) continue;
+      // (on it, or near enough its edge that the rope would stand across its way in: its drawn width can be more than
+      // its own, the start's wide funnel)
+      if (Math.hypot(X[q] - x, Y[q] - y) >= hwL[q] + 1.5) continue;
       const L2 = Math.hypot(TX[q], TY[q]) || 1;
       if (Math.abs((a.tx * TX[q] + a.ty * TY[q]) / (L1 * L2)) < 0.7) r.push(q);
     }

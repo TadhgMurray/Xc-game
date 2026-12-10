@@ -16,7 +16,7 @@ import { GROUND_COL } from './aerialWorld.js';
 import { TP, makeTiles } from './chaseBaked.js';
 import { cached } from './bakeCache.js';
 import { ROPE, inF } from './chaseProps.js';
-import { mtsacFenced, mtsacTrails } from './mtsacProps.js';
+import { mtsacFenced, mtsacTrails, coursePaint } from './mtsacProps.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./ground.js').Ground} Ground */
@@ -367,6 +367,8 @@ export class GroundGL {
     this.meshes.push(this.courseMesh([tex.trample, tex.dirt, tex.mud, tex.grit]));
     const trails = mtsacTrails(v);
     if (trails.length) this.meshes.push(this.trailMesh(trails, [tex.trample, tex.dirt, tex.mud, tex.grit]));
+    const paint = this.paintMesh([tex.trample, tex.dirt, tex.mud, tex.grit]);
+    if (paint) this.meshes.push(paint);
     const rails = this.railMesh(tex.grit);
     if (rails) this.meshes.push(rails);
     const rope = this.ropeMesh([tex.verge, tex.verge, tex.verge, tex.verge]);
@@ -511,6 +513,33 @@ export class GroundGL {
     return this.mesh(Float32Array.from(V), Uint32Array.from(I), tex, [0.003, 0.05]);
   }
 
+  /**
+   * The paint on the course (mtsacProps.js coursePaint): a track's lane lines, a road's centre lines, kerbs and dashes,
+   * each a thin flat strip just over the course. @param {WebGLTexture[]} tex
+   */
+  paintMesh(tex) {
+    const v = this.v, G = /** @type {Ground} */ (v.gnd), D = v.sc.track.D;
+    /** @type {number[]} */ const V = [];
+    /** @type {number[]} */ const I = [];
+    for (const [s0, s1, off, w, col, dash] of coursePaint(v)) {
+      const c = rgb(col);
+      let prev = -1;
+      for (let s = s0; s <= s1; s += 0.5) {
+        const on = !dash || (s - s0) % dash[1] < dash[0];
+        if (!on || s < 0 || s > D) { prev = -1; continue; }
+        const a = v.at(s), o = off(s), k = V.length / 13;
+        for (const e of [-w / 2, w / 2]) {
+          const [x, y] = v.side(a, o + e);
+          V.push(x, y, meshZ(G, x, y) + 0.01, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1);
+        }
+        if (prev >= 0) I.push(prev, prev + 1, k, prev + 1, k + 1, k);
+        prev = k;
+      }
+    }
+    if (!I.length) return null;
+    return this.mesh(Float32Array.from(V), Uint32Array.from(I), tex, [0.004, 0.08]);
+  }
+
   /** The course: its surface across its width, on the ground, the whole of it @param {WebGLTexture[]} tex */
   courseMesh(tex) {
     const v = this.v, sc = v.sc, th = sc.theme, tr = sc.track, D = tr.D, G = /** @type {Ground} */ (v.gnd);
@@ -610,7 +639,9 @@ export class GroundGL {
    */
   ropeMesh(tex) {
     const v = this.v, tr = v.sc.track, D = tr.D, G = /** @type {Ground} */ (v.gnd), ropeTo = v.scn?.barrierFrom() ?? D;
-    const bridges = tr.features.filter((f) => f.type === 'bridge'), mtsac = v.sc.course.id === 'mtsac', c = rgb(ROPE);
+    // (far off a rope is a thread: a full pixel of white read as paint along the course's edges, so it's the ground's
+    // own colour, a little paler)
+    const bridges = tr.features.filter((f) => f.type === 'bridge'), mtsac = v.sc.course.id === 'mtsac', c = rgb(mix(ROPE, v.sc.theme.rough, 0.62));
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
     for (const side of [-1, 1]) {

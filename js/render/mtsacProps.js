@@ -117,6 +117,37 @@ export function xcSpecialVerge(v, F, a, b, { d, vw }) {
   return false;
 }
 
+/**
+ * The paint on the course as lines along it, for the 3D ground (chaseGL.js): the stadium track's lane lines, the
+ * roads' centre lines and kerb, and the dashed lane line beside the way back up the Airstrip (video 10:50). Each is
+ * [from, to (race metres), offset across (m, + right) at s, width (m), colour, dash: [on, every] metres or null].
+ * @param {View} v @returns {[number, number, (s: number) => number, number, string, [number, number] | null][]}
+ */
+export function coursePaint(v) {
+  const tr = v.sc.track, D = tr.D, out = /** @type {[number, number, (s: number) => number, number, string, [number, number] | null][]} */ ([]);
+  // a track run at the end of any course: eight lanes, the inside and outside lines wider
+  let t0 = -1;
+  for (let s = 0; s <= D; s++) {
+    const on = tr.terr[tr.idx(s)] === 'track';
+    if (on && t0 < 0) t0 = s;
+    if ((!on || s === D) && t0 >= 0) {
+      const t1 = s;
+      for (let k = 0; k <= 8; k++) out.push([t0, t1, (q) => v.hw(q) * (-1 + k / 4), k === 0 || k === 8 ? 0.08 : 0.05, '#f1eee6', null]);
+      t0 = -1;
+    }
+  }
+  if (v.sc.course.id !== 'mtsac') return out;
+  for (const [a, b] of ROAD_LINES) {
+    if (a === 4038) { // the lane back up the Airstrip's west side: the road's lane line dashed on its right
+      out.push([a, b, (q) => v.hw(q) + 0.15, 0.12, '#ecebe4', [3, 12]]);
+      continue;
+    }
+    for (const o of [-0.14, 0.14]) out.push([a, b, () => o, 0.1, '#e2b430', null]);
+    out.push([a, b, (q) => v.hw(q) - 0.1, 0.14, '#b83a32', null]);
+  }
+  return out;
+}
+
 /** Course-surface overlays: 8-lane track markings & inner kerb on track-finish sections, plus Mt. SAC roads & fences.
  * @param {View} v @param {Frame} F @param {Sample} a @param {Sample} b @param {number} d */
 export function xcSpecialSurface(v, F, a, b, d) {
@@ -181,7 +212,18 @@ export function mtsacItems(v, items, cs, sMax) {
   // chaparral: coyote brush, sage and buckwheat dotted over the dry hillsides off the trail
   const s1 = Math.min(sMax, TRACK0);
   for (let m = Math.ceil((cs + 3) / 5) * 5; m < s1; m += 5) {
-    if (inSpans(m, ROAD_LINES) || inSpans(m, GAUNTLET_WALL)) continue;
+    if (inSpans(m, ROAD_LINES)) continue;
+    if (inSpans(m, GAUNTLET_WALL)) { // video 11:20: thick brush and young trees on the left, a planted strip under the wall
+      for (let j = 0; j < 2; j++) {
+        const sm = m + j * 2.5 + H1(m + j, 661) * 2, off = 0.8 + H1(m + j, 662) ** 1.4 * 7, sz = 1.3 + H1(m + j, 663) * 1.6;
+        items.push({ s: sm, k: 'scn', draw: (ctx, fog) => drawShrub(v, ctx, [sm, -1, off, sz, H1(m + j, 664) * 0.66], fog) });
+      }
+      for (let j = 0; j < 3; j++) {
+        const sm = m + j * 1.7 + H1(m + j, 671) * 1.2, sz = 0.35 + H1(m + j, 672) * 0.3;
+        items.push({ s: sm, k: 'scn', draw: (ctx, fog) => drawShrub(v, ctx, [sm, 1, 0.6, sz, 0.34 + H1(m + j, 673) * 0.6], fog) });
+      }
+      continue;
+    }
     for (const side of [-1, 1]) {
       const salt = side > 0 ? 610 : 640;
       if (H1(m, salt) > (inSpans(m, TREE_GROVES) ? 0.25 : 0.6)) continue;
@@ -466,7 +508,8 @@ function worldFence(v, ctx, a, b, z, kind, fog) {
 /** Goff's Gauntlet: the white retaining wall on the right with the stadium's black iron fence on it (video 11:20).
  * @param {View} v @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {Fog} fog */
 function gauntletWall(v, ctx, s0, s1, fog) {
-  const o = (/** @type {number} */ s) => v.hw(s) + 0.35, d = far(v, s0, o(s0));
+  // (a planted strip between the path and the wall)
+  const o = (/** @type {number} */ s) => v.hw(s) + 1.2, d = far(v, s0, o(s0));
   const wall = fog('#dcd8ce', d), cap = fog('#eeebe4', d), iron = fog('#22262b', d);
   v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 0, 1.15), wall);
   v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 1.1, 1.2), cap);
