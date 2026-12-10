@@ -94,8 +94,8 @@ export class ChaseView {
   /** @type {Arr} */ X = F0; /** @type {Arr} */ Y = F0; /** @type {Arr} */ TX = F0; /** @type {Arr} */ TY = F0;
   /** @type {Arr} */ K = F0; /** @type {Arr} */ hwL = F0;
   /** @type {ArrayLike<string>} */ terrL = [];
-  /** @type {Map<number, boolean> | undefined} ropeCut's answers */ _ropeCut;
-  /** @type {Map<number, number[]> | undefined} lap metres by 12 m cell, for ropeCut */ _ropeGrid;
+  /** @type {Map<number, number[]> | undefined} ropeCrosses' answers */ _ropeX;
+  /** @type {Map<number, number[]> | undefined} lap metres by 12 m cell, for ropeCrosses */ _ropeGrid;
   /** the camera's own yaw and pitch while a frame is drawn from art-grid copies of them */
   yawS = 0; pitchS = 0; snapped = false;
   /** @type {boolean | null} openEnd's answer */ open = null;
@@ -1330,15 +1330,16 @@ export class ChaseView {
     if (mm % 1000 === 0 && mm > 0 && mm < this.sc.track.D) items.push({ s: mm, k: 'km', n: mm / 1000 });
   }
   /**
-   * Whether the edge at race metre mm on one side lies on another stretch of the course (a crossing, where it runs
-   * over the other's surface): there is no rope or stake there, a gap the other stretch's field runs through.
-   * (Edges that only touch, legs side by side, keep theirs.) @param {number} mm @param {number} side
+   * The lap metres of the other stretches of course the edge at race metre mm on one side crosses over (it lies on
+   * their surface, at an angle: one running along another, the lane back down the Airstrip's side, isn't crossing it;
+   * edges that only touch, legs side by side, aren't either). @param {number} mm @param {number} side
+   * @returns {number[]}
    */
-  ropeCut(mm, side) {
-    if (!this.gnd || mm < 0 || mm > this.sc.track.D) return false;
-    const C = (this._ropeCut ??= new Map()), key = mm * 2 + (side > 0 ? 1 : 0);
+  ropeCrosses(mm, side) {
+    if (!this.gnd || mm < 0 || mm > this.sc.track.D) return [];
+    const C = (this._ropeX ??= new Map()), key = mm * 2 + (side > 0 ? 1 : 0);
     let r = C.get(key);
-    if (r !== undefined) return r;
+    if (r) return r;
     const { X, Y, TX, TY, hwL, lap } = this, CELL = 12, open = !!this.openEnd();
     if (!this._ropeGrid) {
       const g = (this._ropeGrid = new Map());
@@ -1348,18 +1349,34 @@ export class ChaseView {
       }
     }
     const a = this.at(mm), [x, y] = this.side(a, side * (this.hw(mm) + 0.15)), p = Math.floor(this.lapPos(mm));
-    const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
-    r = false;
-    for (let u = -2; u <= 2 && !r; u++) for (let t = -2; t <= 2 && !r; t++) for (const q of this._ropeGrid.get((cx + u) * 100003 + cy + t) ?? []) {
+    const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), L1 = Math.hypot(a.tx, a.ty) || 1;
+    r = [];
+    for (let u = -2; u <= 2; u++) for (let t = -2; t <= 2; t++) for (const q of this._ropeGrid.get((cx + u) * 100003 + cy + t) ?? []) {
       const gap = Math.abs(p - q);
       if ((open ? gap : Math.min(gap, lap - gap)) < 60) continue;
       if (Math.hypot(X[q] - x, Y[q] - y) >= hwL[q] - 0.25) continue;
-      // a crossing, at an angle: one running along the other (the lane back down the Airstrip's side) keeps its rope
-      const L1 = Math.hypot(a.tx, a.ty) || 1, L2 = Math.hypot(TX[q], TY[q]) || 1;
-      if (Math.abs((a.tx * TX[q] + a.ty * TY[q]) / (L1 * L2)) < 0.7) { r = true; break; }
+      const L2 = Math.hypot(TX[q], TY[q]) || 1;
+      if (Math.abs((a.tx * TX[q] + a.ty * TY[q]) / (L1 * L2)) < 0.7) r.push(q);
     }
     C.set(key, r);
     return r;
+  }
+  /**
+   * Whether the rope or stake at race metre mm on one side is left out now: where it crosses the stretch the field
+   * near the camera is running (a gap for them to run through), and only then. The stretch being run keeps its rope
+   * across the crossing; the next time round, coming through the other way, the gap is in the other one.
+   * @param {number} mm @param {number} side
+   */
+  ropeCut(mm, side) {
+    const xs = this.ropeCrosses(mm, side);
+    if (!xs.length) return false;
+    const cs = this.cs ?? 0, lap = this.lap, off = this.sc.track.offset ?? 0, lo = cs - 25, hi = cs + ROPE_NEAR + 10;
+    for (const q of xs) {
+      // each time the race passes lap metre q
+      // (the field there before it reaches this rope: this is the later stretch, the one the field runs across)
+      for (let t = q - off + Math.ceil((lo - (q - off)) / lap) * lap; t <= hi; t += lap) if (t <= mm - 60) return true;
+    }
+    return false;
   }
   /**
    * Where on the stretch in view something d metres from the lens sorts: the course distance of

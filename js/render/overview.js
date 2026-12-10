@@ -578,8 +578,15 @@ function paintAerial({ ctx, course, sc, ox, oy, W, H }) {
 function paintBase(ctx, W, H, course, opts) {
   const full = !!opts.labels, mini = !!opts.race;
   if (course.track) return paintStadium(ctx, W, H, course, mini);
-  const path = coursePath(course), pad = mini ? 6 : 10, sc = Math.min((W - pad * 2) / 100, (H - pad * 2) / 100);
-  const ox = (W - sc * 100) / 2, oy = (H - sc * 100) / 2, L = course.lap;
+  const path = coursePath(course), pad = mini ? 6 : 10, L = course.lap;
+  // a map in its own 0-100 square, framed whole; one in metres off an aerial (Mt. SAC's), framed on the course
+  let [bx0, by0, bx1, by1] = [0, 0, 100, 100];
+  if (course.map.some(([x, y]) => x < -1 || y < -1 || x > 101 || y > 101)) {
+    [bx0, by0, bx1, by1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [x, y] of course.map) { bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x); by1 = Math.max(by1, y); }
+  }
+  const sc = Math.min((W - pad * 2) / Math.max(1, bx1 - bx0), (H - pad * 2) / Math.max(1, by1 - by0));
+  const ox = W / 2 - ((bx0 + bx1) / 2) * sc, oy = H / 2 - ((by0 + by1) / 2) * sc;
   /** @param {Pt} p @returns {Pt} */
   const P = (p) => [ox + p[0] * sc, oy + p[1] * sc];
   /** @param {number} s */

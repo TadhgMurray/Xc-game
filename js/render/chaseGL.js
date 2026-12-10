@@ -617,7 +617,7 @@ export class GroundGL {
       let prev = -1;
       for (let s = 0; s < Math.min(D, ropeTo) - 2; s += 2) {
         const terr = tr.terr[tr.idx(clamp(s, 0, D - 1))];
-        if (terr === 'track' || (mtsac && mtsacFenced(s)) || inF(bridges, s, 1) || v.ropeCut(s, side)) { prev = -1; continue; }
+        if (terr === 'track' || (mtsac && mtsacFenced(s)) || inF(bridges, s, 1) || v.ropeCrosses(s, side).length) { prev = -1; continue; }
         const [x, y] = v.side(v.at(s), side * v.hw(s)), k = V.length / 13;
         V.push(x, y, groundZ(G, x, y) + 0.8, c[0], c[1], c[2], v.lapPos(s), 0, 0, 0, 0, 0, 1);
         if (prev >= 0) I.push(prev, k);
