@@ -76,24 +76,30 @@ export function buildTerrain(v, aw, zLap, rough, gnd = null) {
   for (let p = 0; p < lap; p++) { x0 = Math.min(x0, X[p]); x1 = Math.max(x1, X[p]); y0 = Math.min(y0, Y[p]); y1 = Math.max(y1, Y[p]); }
   x0 -= PAD; y0 -= PAD; x1 += PAD; y1 += PAD;
   const nx = Math.ceil((x1 - x0) / C), ny = Math.ceil((y1 - y0) / C);
-  // the course every 4 m, in buckets of 48 m
-  const B = 48, grid = new Map();
+  // the course every 4 m, in buckets of 48 m (a flat array of buckets over the box, each point's height worked out once)
+  const B = 48, bx0 = Math.floor(x0 / B) - 6, by0 = Math.floor(y0 / B) - 6;
+  const bnx = Math.floor(x1 / B) + 7 - bx0, bny = Math.floor(y1 / B) + 7 - by0;
+  /** @type {(number[] | undefined)[]} */ const grid = new Array(bnx * bny);
+  const zP = new Float64Array(lap);
   let zSum = 0, zN = 0;
   for (let p = 0; p < lap; p += 4) {
-    const k = `${Math.floor(X[p] / B)},${Math.floor(Y[p] / B)}`;
-    let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(p);
-    zSum += zOf(p); zN++;
+    const k = (Math.floor(Y[p] / B) - by0) * bnx + Math.floor(X[p] / B) - bx0;
+    (grid[k] ??= []).push(p);
+    zP[p] = zOf(p); zSum += zP[p]; zN++;
   }
   const zMean = zSum / Math.max(1, zN), Z = new Float32Array((nx + 1) * (ny + 1)), DN = new Float32Array((nx + 1) * (ny + 1));
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
     const x = x0 + i * C, y = y0 + j * C, gx = Math.floor(x / B), gy = Math.floor(y / B);
     // the heights of the course round it, the nearest counting most; far from any of it, the venue's mean
     let w = 1 / 250 ** 2, s = zMean * w, dn = Infinity, w2 = 1e-30, s2 = 0, pn = -1;
-    for (let u = -5; u <= 5; u++) for (let t = -5; t <= 5; t++) for (const p of grid.get(`${gx + u},${gy + t}`) ?? []) {
-      const d2 = (X[p] - x) ** 2 + (Y[p] - y) ** 2, k = 1 / (d2 + 144) ** 1.3; // soft: nearest-only made cliffs between stretches
-      w += k; s += zOf(p) * k;
-      const k2 = 1 / (d2 + 36) ** 2.5; w2 += k2; s2 += zOf(p) * k2; // sharp: the nearest stretch, eased between two
-      if (d2 < dn) { dn = d2; pn = p; }
+    for (let t = -5; t <= 5; t++) for (let u = -5; u <= 5; u++) {
+      const c = grid[(gy + t - by0) * bnx + gx + u - bx0];
+      if (c) for (const p of c) {
+        const d2 = (X[p] - x) ** 2 + (Y[p] - y) ** 2, k = 1 / (d2 + 144) ** 1.3; // soft: nearest-only made cliffs between stretches
+        w += k; s += zP[p] * k;
+        const k2 = 1 / (d2 + 36) ** 2.5; w2 += k2; s2 += zP[p] * k2; // sharp: the nearest stretch, eased between two
+        if (d2 < dn) { dn = d2; pn = p; }
+      }
     }
     // by the course, its own height: smoothed, the land stood metres above the stadium's track (the camera under it,
     // the sky a wall of grass) and below a switchback's upper leg (a trail in the sky)

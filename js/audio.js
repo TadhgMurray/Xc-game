@@ -65,6 +65,8 @@ let out = null;
 let broken = false, listening = false;
 /** @type {{ white: AudioBuffer, brown: AudioBuffer, crackle: AudioBuffer } | null} */
 let bufs = null;
+/** @type {{ murmur: AudioBuffer, cheer: AudioBuffer } | null} */
+let voices = null, voicing = false;
 /** @type {Session | null} */
 let sess = null;
 
@@ -108,6 +110,73 @@ function makeBuffers(a) {
     for (let k = 0; k < len && i + k < c.length; k++) c[i + k] += amp * Math.exp(-k / (len / 4)) * (k % 2 ? -1 : 1);
   }
   return { white, brown, crackle };
+}
+
+// --- the crowd's voices -----------------------------------------------------------------------------
+// White noise through a few band-pass filters was meant for a crowd and sounded like static. These are voices, made
+// once: each a buzz at a speaking pitch through the mouth's two lowest resonances, moving from vowel to vowel a
+// syllable at a time, so many of them together are the murmur of people talking (or, louder, higher and held, people
+// cheering). Every syllable wraps round the buffer's end, so it loops without a seam.
+const VOWELS = [[730, 1090], [530, 1840], [270, 2290], [570, 840], [300, 870], [500, 1500], [660, 1700], [440, 1020]];
+/** made a voice at a time (a generator: the caller lets the page breathe between them) @param {AudioContext} a
+ * @param {{ n: number, f0: number[], syl: number[], gap: number[], vol: number, rise: number, held: number, seed: number
+ * }} o @returns {Generator<void, AudioBuffer>} */
+function* voiceBuffer(a, o) {
+  const sr = 22050, len = Math.floor(sr * 4), buf = a.createBuffer(1, len, sr), out = buf.getChannelData(0);
+  let seed = o.seed;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const between = (/** @type {number[]} */ [lo, hi]) => lo + rnd() * (hi - lo);
+  for (let v = 0; v < o.n; v++) {
+    const base = between(o.f0), amp = 0.25 + rnd() * 0.75, bright = 0.6 + rnd() * 0.4;
+    let t = Math.floor(rnd() * len), ph = 0, y1 = 0, y2 = 0, z1 = 0, z2 = 0, c1 = 0, c2 = 0;
+    const r1 = 0.965, r2 = 0.95;
+    let [F1, F2] = VOWELS[Math.floor(rnd() * VOWELS.length)];
+    while (t < len * 2) { // round the buffer and on a little, so its start is as busy as the rest
+      if (t >= len && rnd() < 0.5) break;
+      const held = rnd() < o.held, dur = Math.floor(sr * (held ? between([0.45, 1.3]) : between(o.syl)));
+      const [G1, G2] = VOWELS[Math.floor(rnd() * VOWELS.length)], f0 = base * (0.9 + rnd() * 0.2);
+      for (let k = 0; k < dur; k++) {
+        const u = k / dur, i = (t + k) % len;
+        if (!(k & 31)) { // the mouth moving to the next vowel, the resonances following
+          F1 += (G1 - F1) * 0.12; F2 += (G2 - F2) * 0.12;
+          c1 = 2 * r1 * Math.cos((2 * Math.PI * F1) / sr); c2 = 2 * r2 * Math.cos((2 * Math.PI * F2) / sr);
+        }
+        const f = f0 * (1 + o.rise * (held ? u : Math.sin(Math.PI * u) * 0.3)) * (1 + 0.01 * Math.sin(k * 0.0031 * (v + 3)));
+        ph += f / sr; if (ph >= 1) ph -= 1;
+        const x = (1 - 2 * ph) * bright + (rnd() - 0.5) * 0.25; // the buzz, a breath of air in it
+        // the two resonances (two-pole, a fixed bandwidth each)
+        const yA = x * (1 - r1) + c1 * y1 - r1 * r1 * y2; y2 = y1; y1 = yA;
+        const yB = x * (1 - r2) + c2 * z1 - r2 * r2 * z2; z2 = z1; z1 = yB;
+        const env = Math.sin(Math.PI * Math.min(1, u * (held ? 6 : 2.5), (1 - u) * (held ? 3 : 2.5)) / 2);
+        out[i] += (yA + yB * 0.6) * env * amp;
+      }
+      t += dur + Math.floor(sr * between(o.gap) * (rnd() < 0.2 ? 4 : 1)); // a pause, now and then a longer one
+    }
+    yield;
+  }
+  // the crowd's a little way off: its top end softened, then brought to a set level
+  let lp = 0, peak = 0;
+  for (let i = 0; i < len * 2; i++) { const j = i % len; lp += (out[j] - lp) * 0.45; if (i >= len) { out[j] = lp; peak = Math.max(peak, Math.abs(lp)); } }
+  for (let i = 0; i < len; i++) out[i] *= o.vol / (peak || 1);
+  return buf;
+}
+/** the crowd's voices: made the first time a race needs them, a voice at a time between frames (all at once they held
+ * up the race's first moments), then handed to `done` @param {AudioContext} a @param {() => void} done */
+function crowdVoices(a, done) {
+  if (voices) { done(); return; }
+  if (voicing) return;
+  voicing = true;
+  const m = voiceBuffer(a, { n: 16, f0: [95, 240], syl: [0.08, 0.22], gap: [0.03, 0.18], vol: 0.8, rise: 0.15, held: 0.03, seed: 9173 });
+  const c = voiceBuffer(a, { n: 26, f0: [170, 420], syl: [0.12, 0.3], gap: [0.05, 0.4], vol: 0.9, rise: 0.35, held: 0.5, seed: 4421 });
+  /** @type {AudioBuffer | null} */ let murmur = null;
+  const step = () => {
+    try {
+      if (!murmur) { const r = m.next(); if (r.done) murmur = r.value; }
+      else { const r = c.next(); if (r.done) { voices = { murmur, cheer: r.value }; voicing = false; done(); return; } }
+    } catch { voicing = false; return; }
+    setTimeout(step, 0);
+  };
+  setTimeout(step, 0);
 }
 
 // --- small builders: these run only once ctx() has made the context ------------------------
@@ -330,23 +399,34 @@ function packSteps(S, focus, dt, vol, dest) {
 
 // --- the ambience beds -----------------------------------------------------------------------
 function buildBeds() {
-  const { white, brown } = BUF(), bus = gainNode(0), crowd = gainNode(0), srcOut = gainNode(1);
-  bus.connect(OUT()); crowd.connect(bus);
-  const src = loop(white, srcOut, 0);
-  const bands = [[420, 1.1], [1000, 1.3], [2400, 1.7]].map(([f, q]) => {
-    const bp = filt('bandpass', f, q), g = gainNode(1);
-    srcOut.connect(bp); bp.connect(g); g.connect(crowd);
-    return { bp, g, f };
+  const { white, brown } = BUF(), bus = gainNode(0), amb = gainNode(1), crowd = gainNode(0);
+  amb.connect(OUT()); bus.connect(amb);
+  // the crowd: people talking, and people cheering over them; each twice, left and right, from different places in it
+  const cl = filt('lowpass', 2600, 0.5); cl.connect(crowd); crowd.connect(bus);
+  const murG = gainNode(0), cheerG = gainNode(0); murG.connect(cl); cheerG.connect(cl);
+  /** @type {AudioBufferSourceNode[]} */
+  const srcs = [];
+  const B = { bus, amb, crowd, murG, cheerG, rainG: gainNode(0), windG: gainNode(0), wl: filt('bandpass', 420, 1.6), steps: gainNode(0.8), near: gainNode(0.9), srcs, gone: false };
+  crowdVoices(A(), () => {
+    if (B.gone || !voices) return;
+    const V = voices;
+    for (const [buf, g, off, pan] of /** @type {[AudioBuffer, GainNode, number, number][]} */ ([[V.murmur, murG, 0, -0.55],
+      [V.murmur, murG, 1.9, 0.55], [V.cheer, cheerG, 0.4, -0.55], [V.cheer, cheerG, 2.6, 0.55]])) srcs.push(loop(buf, panTo(pan, g), off));
   });
-  const rainG = gainNode(0), hp = filt('highpass', 2600, 0.5), lp = filt('lowpass', 9000, 0.5);
-  rainG.connect(bus); hp.connect(lp); lp.connect(rainG);
-  const src2 = loop(white, hp, 0.73);
-  const windG = gainNode(0), wl = filt('lowpass', 420, 0.9);
-  windG.connect(bus); wl.connect(windG);
-  const src3 = loop(brown, wl, 0.31);
-  const steps = gainNode(0.8); steps.connect(OUT());
-  const near = gainNode(0.9); near.connect(bus); // the crowd's claps and bells, the pack's feet, breathing
-  return { bus, crowd, bands, rainG, windG, wl, steps, near, srcs: [src, src2, src3] };
+  // the rain: drops pattering on the grass and on jackets close by (the grit's clicks, two layers at different speeds),
+  // over a faint wash of the rest of it far off; a plain hiss of noise was static
+  const { rainG, windG, wl, steps, near } = B, { crackle } = BUF();
+  const drops = filt('bandpass', 3200, 0.6), wash = gainNode(0.18), hp = filt('highpass', 4200, 0.5), lp = filt('lowpass', 8000, 0.5);
+  rainG.connect(bus); drops.connect(rainG); wash.connect(rainG); hp.connect(lp); lp.connect(wash);
+  srcs.push(loop(white, hp, 0.73));
+  for (const [rate, off] of [[1, 0.1], [1.37, 0.55], [0.81, 0.3]]) { const d = loop(crackle, drops, off); d.playbackRate.value = rate; srcs.push(d); }
+  // the wind: a low rush that swells and falls with the gusts, a band of it moving up as they blow harder
+  const wlow = filt('lowpass', 180, 0.7);
+  windG.connect(bus); wl.connect(windG); wlow.connect(windG);
+  srcs.push(loop(brown, wl, 0.31), loop(brown, wlow, 1.27));
+  steps.connect(amb);
+  near.connect(bus); // the crowd's claps and bells, the pack's feet, breathing
+  return B;
 }
 /** @param {AudioParam} param @param {number} v @param {number} [tc] */
 const glide = (param, v, tc = 0.3) => { try { param.setTargetAtTime(v, A().currentTime, tc); } catch { /* ignore */ } };
@@ -409,17 +489,17 @@ function moveBeds(S, B, focus, P, speed) {
   const race = S.race, tr = race.track, s = clamp(focus.s, 0, race.D), i = tr.idx(s), crowd = race.course.theme.crowd;
   const dens = density(race, s, crowd), roar = roarOf(S, focus, P, s) * clamp(crowd, 0.5, 1);
   glide(B.bus.gain, [1, 0.7, 0.25][Number(speed >= 4) + Number(speed >= 8)], 0.4);
-  glide(B.crowd.gain, 0.05 + 0.55 * dens + 0.9 * roar, roar > 0.3 ? 0.25 : 0.8);
-  for (const [k, b] of B.bands.entries()) {
-    // a murmur: each band drifts on its own, brighter as it turns into a roar
-    if (Math.random() < 0.35) glide(b.g.gain, (0.45 + Math.random() * 0.55) * (k === 2 ? 0.6 + roar : 1), 0.25);
-    glide(b.bp.frequency, b.f * (1 + roar * 0.35), 0.5);
-  }
-  glide(B.rainG.gain, rainLevel(race), 1);
+  // nobody near, nobody heard: the crowd's voices only where there are people
+  glide(B.crowd.gain, 1, 0.5);
+  glide(B.murG.gain, dens < 0.06 ? 0 : 0.15 + 0.55 * dens, 0.8);
+  glide(B.cheerG.gain, 0.9 * roar * (0.5 + 0.5 * dens), roar > 0.3 ? 0.25 : 0.8);
+  // music in its place (the listener's choice): the race's own sound goes quiet, the gun and the bells still heard
+  glide(B.amb.gain, music.inRaceMusic() ? 0 : 1, 0.4);
+  glide(B.rainG.gain, rainLevel(race) * 1.4, 1);
   const wl = clamp((race.wind.speed - 3) / 4, 0, 1);
   if (Math.random() < 0.08) S.gust = 0.55 + Math.random() * 0.75;
-  glide(B.windG.gain, wl * 0.9 * S.gust * (1 + clamp(tr.head[i], 0, 4) * 0.1), 0.7);
-  glide(B.wl.frequency, 260 + 420 * S.gust * wl, 0.7);
+  glide(B.windG.gain, wl * 0.6 * S.gust * (1 + clamp(tr.head[i], 0, 4) * 0.1), 0.9);
+  glide(B.wl.frequency, 300 + 700 * S.gust * wl, 1.2);
 }
 
 /** a frame of sound @param {Session} S @param {Runner} focus @param {Runner | null | undefined} P @param {[number,
@@ -549,7 +629,8 @@ export const sound = {
     const B = sess?.beds, a = ac;
     sess = null;
     if (!B || !a) return;
-    const drop = () => { try { B.bus.disconnect(); B.steps.disconnect(); B.near.disconnect(); } catch { /* ignore */ } };
+    B.gone = true; // (the crowd's voices, if they're still being made, aren't started for it)
+    const drop = () => { try { B.amb.disconnect(); B.bus.disconnect(); B.steps.disconnect(); B.near.disconnect(); } catch { /* ignore */ } };
     try {
       if (a.state === 'suspended' || now) { for (const x of B.srcs) x.stop(); drop(); return; }
       glide(B.bus.gain, 0, 0.25);

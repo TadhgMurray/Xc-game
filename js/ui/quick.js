@@ -42,16 +42,35 @@ const fieldOf = /** @type {(rng: RNG, o: FieldOpts) => { entrants: { ath: NewAth
 const relayRace = /** @type {(o: { course: Course, divKey: DivKey, relay: string, field: FieldKey, me: NewAthlete | null, team: Team, leg: number, goalBy: Level, meetName: string }) => ReturnType<typeof quickRelay>} */ (/** @type {unknown} */ (quickRelay));
 const teamCount = /** @type {(k: string, field: FieldKey, c: Course) => number} */ (/** @type {unknown} */ (relayTeamCount));
 
+/** each course's rating at a distance, worked out once a session @type {Map<string, ReturnType<typeof courseRating> | null>} */
+const rated = new Map();
 /** @param {Course} c @param {DivKey} divKey */
-const cardRating = (c, divKey) => { try { return courseRating(c, raceDistance(c, divKey)); } catch (e) { console.warn('course rating', e); return null; } };
+const cardRating = (c, divKey) => {
+  const D = raceDistance(c, divKey), k = `${c.id}|${D}`;
+  if (!rated.has(k)) { try { rated.set(k, courseRating(c, D)); } catch (e) { console.warn('course rating', e); rated.set(k, null); } }
+  return rated.get(k) ?? null;
+};
+/** @param {ReturnType<typeof courseRating> | null} cr */
+const crateHtml = (cr) => (cr ? `<span class="crate" title="Slower than a track, for a 15:00 5K runner"><b>${secText(cr.sec5k)}</b> per 5K</span>` : '');
 /** @param {string} sel @param {DivKey} [divKey] */
 const courseCards = (sel, divKey = 'hsB') => `<div class="courses">${COURSES.map((c) => {
-  const st = courseStats(c), cr = cardRating(c, divKey);
-  return `<button class="ccard ${c.id === sel ? 'on' : ''}" data-course="${c.id}"><div class="thumb" style="background:${c.theme.grass}"><canvas data-map="${c.id}"></canvas></div><div class="meta"><h4>${esc(c.name)}</h4><div class="where">${esc(c.place)}</div><dl class="stats"><div><dt>Climb</dt><dd>${st.perKm} m/km</dd></div><div><dt>Mud</dt><dd>${Math.round(c.mud * 10)}/10</dd></div><div><dt>Race day</dt><dd>${c.temp}°C</dd></div></dl>${cr ? `<div class="stats one"><span class="crate" title="Slower than a track, for a 15:00 5K runner"><b>${secText(cr.sec5k)}</b> per 5K</span></div>` : ''}</div></button>`;
+  const st = courseStats(c), k = `${c.id}|${raceDistance(c, divKey)}`;
+  // a rating not yet worked out is filled in after the page is up (all of them at once held the page up a second)
+  return `<button class="ccard ${c.id === sel ? 'on' : ''}" data-course="${c.id}"><div class="thumb" style="background:${c.theme.grass}"><canvas data-map="${c.id}"></canvas></div><div class="meta"><h4>${esc(c.name)}</h4><div class="where">${esc(c.place)}</div><dl class="stats"><div><dt>Climb</dt><dd>${st.perKm} m/km</dd></div><div><dt>Mud</dt><dd>${Math.round(c.mud * 10)}/10</dd></div><div><dt>Race day</dt><dd>${c.temp}°C</dd></div></dl><div class="stats one" data-crate="${c.id}" data-div="${divKey}">${rated.has(k) ? crateHtml(rated.get(k) ?? null) : ''}</div></div></button>`;
 }).join('')}</div>`;
+/** one job a moment, so the page stays live while they're done @param {(() => void)[]} jobs */
+const trickle = (jobs) => { const next = () => { const j = jobs.shift(); if (!j) return; j(); setTimeout(next, 0); }; requestAnimationFrame(() => setTimeout(next, 0)); };
+/** the course maps on the cards and any ratings still to come, a card at a time */
+const paintCourseThumbs = () => trickle([
+  ...$$('canvas[data-map]').map((cv) => () => { if (cv.isConnected && cv.clientWidth) drawMap(cv, courseOf(String(cv.dataset.map)), { casing: 'rgba(255,255,255,0.55)' }); }),
+  ...$$('[data-crate]').filter((el) => !el.innerHTML).map((el) => () => {
+    if (!el.isConnected) return;
+    const c = COURSES.find((x) => x.id === el.dataset.crate);
+    if (c) el.innerHTML = crateHtml(cardRating(c, /** @type {DivKey} */ (el.dataset.div)));
+  }),
+]);
 /** @param {string} sel */
 const trackCards = (sel) => `<div class="courses">${/** @type {Course[]} */ (TRACKS).map((c) => `<button class="ccard ${c.id === sel ? 'on' : ''}" data-track="${c.id}"><div class="thumb" style="background:${c.theme.grass}"><canvas data-map="${c.id}"></canvas></div><div class="meta"><h4>${esc(c.name)}</h4><div class="where">${esc(c.place)}</div><dl class="stats"><div><dt>Track</dt><dd><i style="display:inline-block;width:10px;height:10px;vertical-align:-1px;margin-right:5px;background:${c.surface}"></i>${c.indoor ? `${c.lap} m ${c.oval?.bank ? 'banked' : 'flat'}, indoors` : '400 m outdoors'}</dd></div><div><dt>Race day</dt><dd>${c.temp}°C</dd></div></dl></div></button>`).join('')}</div>`;
-const paintCourseThumbs = () => requestAnimationFrame(() => $$('canvas[data-map]').forEach((cv) => drawMap(cv, courseOf(String(cv.dataset.map)), { casing: 'rgba(255,255,255,0.55)' })));
 
 /** @type {Record<string, Strength>} */
 export const STRENGTHS = {

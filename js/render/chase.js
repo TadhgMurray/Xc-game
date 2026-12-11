@@ -226,8 +226,9 @@ export class ChaseView {
   plantAerial(clear, elevLap) {
     const aw = /** @type {import('./aerialWorld.js').AerialWorld} */ (this.scn?.aerial), sc = this.sc;
     const { X, Y, hwL, lap } = this, G = 30, grid = new Map(), REACH = 700, NG = Math.ceil(REACH / G);
+    const KEY = (/** @type {number} */ gx, /** @type {number} */ gy) => (gx + 4096) * 8192 + gy + 4096;
     for (let p = 0; p < lap; p += 3) {
-      const k = `${Math.floor(X[p] / G)},${Math.floor(Y[p] / G)}`;
+      const k = KEY(Math.floor(X[p] / G), Math.floor(Y[p] / G));
       let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(p);
     }
     const TREE = 2, step = Math.max(1, Math.round(5 / aw.size));
@@ -237,9 +238,12 @@ export class ChaseView {
       let [cx, cy] = aw.world(i + (R(0) - 0.5) * step, j + (R(1) - 0.5) * step);
       const gx = Math.floor(cx / G), gy = Math.floor(cy / G);
       let best = -1, bd = REACH;
-      for (let u = -NG; u <= NG; u++) for (let v = -NG; v <= NG; v++) for (const p of grid.get(`${gx + u},${gy + v}`) ?? []) {
-        const dd = Math.hypot(X[p] - cx, Y[p] - cy);
-        if (dd < bd) { bd = dd; best = p; }
+      // the nearest metre of course: the grid's rings outward, done once a ring is further off than the nearest yet
+      for (let r = 0; r <= NG && (best < 0 || bd > (r - 1) * G); r++) {
+        for (let u = -r; u <= r; u++) for (let v = -r; v <= r; v += (u === -r || u === r || r === 0) ? 1 : 2 * r) {
+          const c = grid.get(KEY(gx + u, gy + v)); if (!c) continue;
+          for (const p of c) { const dd = Math.hypot(X[p] - cx, Y[p] - cy); if (dd < bd) { bd = dd; best = p; } }
+        }
       }
       if (best < 0 || bd < hwL[best] + 2 || !clear(cx, cy, 1.5)) continue;
       if (bd > 90 && R(5) > (bd > 350 ? 0.18 : bd > 170 ? 0.3 : 0.45)) continue; // the far groves thinner: past 90 m they read as a mass anyway

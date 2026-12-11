@@ -54,7 +54,23 @@ export const setBend = (b) => { GROUND_BEND = b; };
  * @param {Float64Array} pts @param {{ C?: number, pad?: number, base?: ((x: number, y: number) => number) | null,
  *   bend?: number, stretch?: number }} [o] @returns {Ground}
  */
-export function fitGround(pts, { C = 4, pad = 120, base = null, bend = GROUND_BEND, stretch = GROUND_STRETCH } = {}) {
+export function fitGround(pts, o = {}) {
+  // the same points (the same course, another race) make the same ground: kept from the last few, it's not solved again
+  let h = 2166136261;
+  for (let k = 0; k < pts.length; k++) h = Math.imul(h ^ Math.round(pts[k] * 64), 16777619);
+  const key = `${h}|${pts.length}|${o.C}|${o.pad}|${o.bend ?? GROUND_BEND}|${o.stretch ?? GROUND_STRETCH}|${o.base ? 'b' : ''}`;
+  const hit = fitted.get(key);
+  if (hit) return hit;
+  const g = solveGround(pts, o);
+  fitted.set(key, g);
+  if (fitted.size > 4) fitted.delete(/** @type {string} */ (fitted.keys().next().value));
+  return g;
+}
+/** @type {Map<string, Ground>} */
+const fitted = new Map();
+/** @param {Float64Array} pts @param {{ C?: number, pad?: number, base?: ((x: number, y: number) => number) | null,
+ *   bend?: number, stretch?: number }} [o] @returns {Ground} */
+function solveGround(pts, { C = 4, pad = 120, base = null, bend = GROUND_BEND, stretch = GROUND_STRETCH } = {}) {
   const n = pts.length / 4;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, tm = 0, wm = 0;
   for (let k = 0; k < n; k++) {

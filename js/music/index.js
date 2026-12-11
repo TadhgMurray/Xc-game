@@ -20,8 +20,11 @@ import * as SP from './spotify.js';
 /** @typedef {Race['runners'][number]} Runner */
 
 const PREF = 'harrier.music2';
-/** @type {{ src: Src, vol: number, shuffle: boolean, list: { uri: string, name: string } | null, races: boolean }} */
-const P = { src: 'game', vol: 0.5, shuffle: true, list: null, races: true, ...store.get(PREF, {}) };
+// in a race it's the music or the race's own sound (feet, breathing, the crowd), not both on top of each other
+/** @type {{ src: Src, vol: number, shuffle: boolean, list: { uri: string, name: string } | null, inRace: 'sound' | 'music' }} */
+const P = { src: 'game', vol: 0.5, shuffle: true, list: null, inRace: 'sound', ...store.get(PREF, {}) };
+if (P.inRace !== 'music') P.inRace = 'sound';
+delete /** @type {any} */ (P).races;
 const save = () => store.set(PREF, P);
 
 // --- state ------------------------------------------------------------------------------------------
@@ -104,7 +107,7 @@ async function spStart() {
 /** start, stop and swap sources to match the choice, the scene and play/pause */
 function apply() {
   if (!started) return;
-  const inRace = scene !== 'menu', on = wantPlay && (P.races || !inRace);
+  const inRace = scene !== 'menu', on = wantPlay && (P.inRace === 'music' || !inRace);
   // the game's own
   if (P.src === 'game' && on) { const s = track(); if (s) { if (ac?.state === 'suspended') ac.resume().catch(() => {}); s.play(); } }
   else st?.pause();
@@ -155,9 +158,15 @@ function hudHtml() {
   return t ? `<span class="mus-np-t">&#9835; ${esc(t)}</span>${btn('next', 'Next (N)', ICON.next, 'mus-b mus-sm')}` : '';
 }
 /** a race's settings: the source, play and skip, volume; the rest is on the Music page */
+/** in a race: its own sound, or the music */
+function raceSeg() {
+  return `<div class="seg mus-seg">${[['sound', 'Race sounds'], ['music', 'Music']].map(([v, l]) =>
+    `<button class="${P.inRace === v ? 'on' : ''}" data-mus="inrace" data-v="${v}" aria-pressed="${P.inRace === v}">${l}</button>`).join('')}</div>`;
+}
 function panelHtml() {
-  const t = nowText();
-  return `<div class="mus-panel"><span class="lbl">Music</span>${srcSeg()}
+  const t = nowText(), hear = `<span class="lbl">Hear</span>${raceSeg()}`;
+  if (P.inRace !== 'music') return `<div class="mus-panel">${hear}</div>`;
+  return `<div class="mus-panel">${hear}<span class="lbl">Music</span>${srcSeg()}
     <div class="mus-row">${transport()}<span class="mus-now">${esc(t)}</span></div>
     ${P.src === 'off' ? '' : volRow()}
     ${P.src === 'spotify' && !SP.now ? '<p class="muted">Pick a playlist on the Music page, from the main menu.</p>' : ''}
@@ -206,7 +215,7 @@ function pageHtml() {
   const body = { off: '<div class="panel"><p>No music. The race sounds (feet, breathing, the crowd) are separate: Sound, in a race\'s settings.</p></div>', game: pageGame(), files: pageFiles(), spotify: pageSpotify() }[P.src];
   return `<div class="mus-page"><div><span class="label">Play</span>${srcSeg()}</div>
     ${P.src === 'off' ? '' : volRow()}
-    ${P.src === 'off' ? '' : `<label class="mus-check"><input type="checkbox" data-mus-races ${P.races ? 'checked' : ''}> Play during races</label>`}
+    ${P.src === 'off' ? '' : `<div><span class="label">In races</span>${raceSeg()}</div>`}
     ${body}</div>`;
 }
 const VIEWS = { hud: hudHtml, panel: panelHtml, page: pageHtml };
@@ -234,6 +243,7 @@ function act(act, b) {
       wantPlay = true;
       if (P.src === 'spotify') { if (SP.now) SP.resume(); else if (P.list) void SP.playList(P.list.uri, P.shuffle).catch((e) => { spErr = e.message; refresh(); }); }
       apply(); return;
+    case 'inrace': P.inRace = b.dataset.v === 'music' ? 'music' : 'sound'; save(); apply(); return;
     case 'pause': wantPlay = false; if (P.src === 'spotify') SP.pause(); apply(); return;
     case 'next':
       if (P.src === 'game') { st?.newSong(); refresh(); } else if (P.src === 'files') fileStep(1); else if (P.src === 'spotify') SP.next();
@@ -276,7 +286,6 @@ export const music = {
     document.addEventListener('change', (e) => {
       const i = /** @type {HTMLInputElement} */ (e.target);
       if (i.dataset.musFiles != null && i.files?.length) void F.add(i.files).then(async (n) => { await loadFiles(); if (n && P.src === 'files') { wantPlay = true; apply(); } });
-      if (i.dataset.musRaces != null) { P.races = i.checked; save(); apply(); }
     });
     document.addEventListener('submit', (e) => {
       const f = /** @type {HTMLFormElement} */ (e.target);
@@ -319,6 +328,8 @@ export const music = {
   },
   /** N in a race */
   next() { act('next', /** @type {any} */ ({ dataset: {} })); },
+  /** whether music, not the race's own sound, plays in a race */
+  inRaceMusic: () => P.src !== 'off' && P.inRace === 'music' && wantPlay,
   /** for checks in the browser */
   _debug: () => ({ src: P.src, started, playing: playing(), now: nowText(), level: st?.level ?? null, scene: st?.scene ?? null, ac }),
   hud: () => '<div class="mus-np" data-mus-view="hud"></div>',
