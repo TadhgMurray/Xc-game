@@ -19,6 +19,8 @@ import { AUTUMN, TP, TPPM, makeTiles, skyPano, lines, treeSprites } from './chas
 import { thing, barrier, arch } from './chaseProps.js';
 import { courseClearGrid } from './sceneryShared.js';
 import { aerialWorld, pavedGround } from './aerialWorld.js';
+/** @type {WeakMap<object, Vec3[] & { z?: number, cv?: object }>} a tree's shade on the ground */
+const SHADE = new WeakMap();
 
 /** @typedef {CanvasRenderingContext2D} Ctx */
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -633,14 +635,19 @@ export class ChaseScenery {
    */
   treeShadow(ctx, t, z, fade) {
     const cv = this.cv, th = this.th, over = this.sc.course.weather !== 'clear' || (this.wxs?.dark ?? 0) > 0.12;
-    const az = th.sun[0] * TAU + Math.PI, r = clamp(t.h * 0.28, 1.2, 4.5);
-    const off = Math.min(4, t.h * (0.15 + (1 - th.sun[1]) * 0.25)), ra = r + off * 0.35;
-    const ex = Math.cos(az), ey = Math.sin(az), nx = -ey, ny = ex, cx = t.x + ex * off, cy = t.y + ey * off;
-    /** @type {Vec3[]} */ const pts = [];
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * TAU, u = Math.cos(a) * ra, v = Math.sin(a) * r;
-      const x = cx + ex * u + nx * v, y = cy + ey * u + ny * v;
-      pts.push([x, y, cv.groundZ(x, y, z) + 0.03]);
+    // the shade never moves (the sun stands still through a race): its outline on the ground is found once
+    let pts = SHADE.get(t);
+    if (!pts || pts.z !== z || pts.cv !== cv) {
+      const az = th.sun[0] * TAU + Math.PI, r = clamp(t.h * 0.28, 1.2, 4.5);
+      const off = Math.min(4, t.h * (0.15 + (1 - th.sun[1]) * 0.25)), ra = r + off * 0.35;
+      const ex = Math.cos(az), ey = Math.sin(az), nx = -ey, ny = ex, cx = t.x + ex * off, cy = t.y + ey * off;
+      pts = Object.assign(/** @type {Vec3[]} */ ([]), { z, cv });
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * TAU, u = Math.cos(a) * ra, v = Math.sin(a) * r;
+        const x = cx + ex * u + nx * v, y = cy + ey * u + ny * v;
+        pts.push([x, y, cv.groundZ(x, y, z) + 0.03]);
+      }
+      SHADE.set(t, pts);
     }
     cv.poly(ctx, pts, rgba(shade(this.th.rough, -0.45), (over ? 0.14 : 0.3) * fade)); // the ground's colour, darker
   }

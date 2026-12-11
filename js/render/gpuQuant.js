@@ -82,10 +82,14 @@ export class GpuQuant {
     gl.uniform1i(gl.getUniformLocation(pr, 'art'), 0); gl.uniform1i(gl.getUniformLocation(pr, 'lut'), 1);
     this.lut = new Uint8Array(512 * 512 * 4);
     this.built = false; this.dirty = false; /** @type {number | undefined} */ this.bAt = undefined;
+    this.r0 = 0; this.r1 = 511; this.lutUp = false;
     q.onKeep = (rgb) => { // a sprite's colour: its cell is left as it is
       if (!this.built) return; // build() reads keepBits at the end
       const i = cellOf(rgb) * 4;
-      if (this.lut[i + 3]) { this.lut[i + 3] = 0; this.dirty = true; }
+      if (this.lut[i + 3]) {
+        this.lut[i + 3] = 0; const y = i >> 11; // (a row: 512 cells of 4)
+        if (this.dirty) { this.r0 = Math.min(this.r0, y); this.r1 = Math.max(this.r1, y); } else { this.dirty = true; this.r0 = this.r1 = y; }
+      }
     };
   }
   /** the whole table (a fifth of a second on a laptop, once a course) */
@@ -107,7 +111,7 @@ export class GpuQuant {
       const bits = kb[j];
       if (bits) for (let k = 0; k < 8; k++) if (bits & (1 << k)) L[cellOf((j << 3) | k) * 4 + 3] = 0;
     }
-    this.built = true; this.dirty = true;
+    this.built = true; this.dirty = true; this.r0 = 0; this.r1 = 511;
     return true;
   }
   /**
@@ -123,7 +127,10 @@ export class GpuQuant {
     if (this.dirty) {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 512, 512, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.lut);
+      // the whole table once; after, only the rows a new sprite colour changed
+      if (!this.lutUp) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 512, 512, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.lut); this.lutUp = true; }
+      else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, this.r0, 512, this.r1 - this.r0 + 1, gl.RGBA, gl.UNSIGNED_BYTE,
+          this.lut.subarray(this.r0 * 2048, (this.r1 + 1) * 2048));
       this.dirty = false;
     }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.artTex);

@@ -471,8 +471,27 @@ export function flattenSide(S) {
  */
 export function pxLine(ctx, pts, col, w) {
   const m = ctx.getTransform(), A = Math.abs(m.a) || 1, n = Math.max(1, Math.round(w * A));
-  // a stand-in for the canvas that puts it in the 3D picture can't read a path: it's given the squares themselves
   const rec = /** @type {any} */ (ctx).isRec, sq = [];
+  if (rec) { // the stand-in for the canvas that puts it in the 3D picture: a strip n pixels thick a segment, which it
+    // draws in whole pixels anyway (a square a pixel was hundreds of them a rope, every frame)
+    /** @type {number[]} */ const T = [];
+    const c0 = n / 2 - (n >> 1);
+    let X0 = 0, Y0 = 0;
+    for (let i = 0; i < pts.length; i += 2) {
+      // (on the same pixels the squares were: a square n wide began n >> 1 left of the point)
+      const X1 = Math.round(m.a * pts[i] + m.e) + c0, Y1 = Math.round(m.d * pts[i + 1] + m.f) + c0;
+      if (i) {
+        const flat = Math.abs(X1 - X0) >= Math.abs(Y1 - Y0), h = n / 2;
+        const [ox, oy] = flat ? [0, h] : [h, 0], ex = flat ? h * Math.sign(X1 - X0 || 1) : 0, ey = flat ? 0 : h * Math.sign(Y1 - Y0 || 1);
+        const a0 = X0 - ex, b0 = Y0 - ey, a1 = X1 + ex, b1 = Y1 + ey;
+        T.push(a0 - ox, b0 - oy, 0, 0, a1 - ox, b1 - oy, 0, 0, a1 + ox, b1 + oy, 0, 0,
+            a0 - ox, b0 - oy, 0, 0, a1 + ox, b1 + oy, 0, 0, a0 + ox, b0 + oy, 0, 0);
+      }
+      X0 = X1; Y0 = Y1;
+    }
+    const f = ctx.fillStyle; ctx.fillStyle = col; /** @type {any} */ (ctx).fillTris(T); ctx.fillStyle = f;
+    return;
+  }
   const path = rec ? { rect: (/** @type {number[]} */ ...r) => sq.push(r) } : new Path2D();
   let X0 = 0, Y0 = 0;
   for (let i = 0; i < pts.length; i += 2) {

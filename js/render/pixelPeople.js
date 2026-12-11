@@ -78,6 +78,10 @@ export class PixelPeople {
     this.layer = this.f > 1 ? new FineLayer(this.art.width, this.art.height, this.f) : null;
     /** @type {Map<number, Sprite>} the last sprite of each fan */
     this.fans = new Map();
+    /** @type {Map<number, Sprite>} the last fan baked at each size: stands in for a fan with none yet, once this frame's
+     * fans are made */
+    this.fanAt = new Map();
+    this.ff = 0; // fans made this frame with nothing to stand in
     /** @type {(HTMLCanvasElement | undefined)[]} */
     this.ovs = [];
     this.ovk = 0;
@@ -86,7 +90,7 @@ export class PixelPeople {
   // runners coming into view never stalls a frame (a split screen's views share 2.4 ms a frame
   // between them, and each still gets one).
   tick() {
-    this.n = 0; this.bt = 0; this.waited = this.wait; this.wait = 0; this.big = 0; this.layer?.reset();
+    this.n = 0; this.ff = 0; this.bt = 0; this.waited = this.wait; this.wait = 0; this.big = 0; this.layer?.reset();
     const t = this.sc.opts?.shared?.tick;
     if (t === undefined || this.mem.btTick !== t) { this.mem.btTick = t; this.mem.bt = 0; }
   }
@@ -300,11 +304,21 @@ export class PixelPeople {
     const make = () => this.sprite(boxFor(k, f, 1.5, sp.h + 0.6),
         (x, X, Y) => drawSpectatorFront(x, X, Y, k, sp, tf, o), this.ss(k));
     let last = this.fans.get(sp.seed);
-    if (last && Math.abs((last.k ?? 0) / k - 1) > 0.3) last = undefined; // a far-off bake blown up reads as blocks
+    // a far-off bake blown up reads as blocks; at high speed (the crowd going by in a blur) a bigger step is let go
+    const lim = (this.sc.timeScale ?? 1) > 2 ? 0.6 : 0.3;
+    if (last && Math.abs((last.k ?? 0) / k - 1) > lim) last = undefined;
+    // with none, a few are made a frame; past those another fan at that size stands in until there's time
+    if (!last && this.ff >= 4 && !this.cache.has(key)) last = this.fanAt.get(k);
     // fans get what baking time the runners leave; meanwhile the last one baked stands in, scaled
-    let spr = this.cache.has(key) || !last || (!this.waited && this.bt < 0.7) ? this.get(key, make, !last) : null;
-    if (spr) { spr.k = k; if (this.fans.size > 3000) this.fans.clear(); this.fans.set(sp.seed, spr); }
-    else spr = last ?? null;
+    const had = this.cache.has(key);
+    let spr = had || !last || (!this.waited && this.bt < 0.7) ? this.get(key, make, !last) : null;
+    if (spr) {
+      spr.k = k;
+      if (!had) this.ff++;
+      this.fans.delete(sp.seed); this.fans.set(sp.seed, spr); this.fanAt.set(k, spr);
+      // the fans seen longest ago are let go (all at once, every fan was made again)
+      if (this.fans.size > 3000) for (const s of this.fans.keys()) { this.fans.delete(s); if (this.fans.size <= 2400) break; }
+    } else spr = last ?? null;
     if (!spr) return false;
     this.put(ctx, spr, x, y, kTrue);
     return true;

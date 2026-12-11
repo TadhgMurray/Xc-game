@@ -189,8 +189,9 @@ export class GroundGL {
       gl.vertexAttribPointer(loc, n, gl.FLOAT, false, SPR * 4, off * 4);
     }
     gl.bindVertexArray(null);
-    /** @type {Map<HTMLCanvasElement, WebGLTexture>} */ this.stex = new Map();
-    /** @type {Set<HTMLCanvasElement>} the sprites drawn this frame */ this.used = new Set();
+    /** @type {Map<HTMLCanvasElement, { t: WebGLTexture, f: number, px: number }>} the sprites' textures, least recently drawn first */
+    this.stex = new Map();
+    this.fno = 0; this.spx = 0;
     this.white = this.spriteTex(Object.assign(document.createElement('canvas'), { width: 1, height: 1 }), true);
     /** this flush's vertices */ this.sv = new Float32Array(SPR * 6 * 512);
     this.sn = 0;
@@ -202,17 +203,16 @@ export class GroundGL {
   }
   /** a sprite's texture, made the first time it's drawn @param {HTMLCanvasElement} c @param {boolean} [white] */
   spriteTex(c, white = false) {
-    let t = this.stex?.get(c);
-    if (t) { this.used.add(c); return t; }
-    const gl = this.gl;
-    t = /** @type {WebGLTexture} */ (gl.createTexture());
+    const e = this.stex?.get(c);
+    if (e) { if (e.f !== this.fno) { e.f = this.fno; this.stex.delete(c); this.stex.set(c, e); } return e.t; }
+    const gl = this.gl, t = /** @type {WebGLTexture} */ (gl.createTexture());
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     if (white) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
     else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
       [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    if (!white) { this.stex?.set(c, t); this.used.add(c); }
+    if (!white) { const px = c.width * c.height; this.stex?.set(c, { t, f: this.fno, px }); this.spx += px; }
     return t;
   }
   /**
@@ -242,9 +242,10 @@ export class GroundGL {
     const tex = img ? this.spriteTex(img) : /** @type {WebGLTexture} */ (this.white), n = T.length / 4;
     while (this.sn + SPR * n > this.sv.length) { const a = new Float32Array(this.sv.length * 2); a.set(this.sv); this.sv = a; }
     const V = this.sv;
-    for (let i = 0; i < T.length; i += 4) {
-      const z = 1 / Math.max(Ds ? Ds[i / 4] : d, NEAR);
-      V.set([T[i], T[i + 1], T[i + 2], T[i + 3], c[0], c[1], c[2], alpha, z], this.sn); this.sn += SPR;
+    for (let i = 0; i < T.length; i += 4) { // (written in place: an array made a corner was most of this, a frame)
+      const z = 1 / Math.max(Ds ? Ds[i / 4] : d, NEAR), o = this.sn;
+      V[o] = T[i]; V[o + 1] = T[i + 1]; V[o + 2] = T[i + 2]; V[o + 3] = T[i + 3];
+      V[o + 4] = c[0]; V[o + 5] = c[1]; V[o + 6] = c[2]; V[o + 7] = alpha; V[o + 8] = z; this.sn += SPR;
     }
     const last = this.runs[this.runs.length - 1], first = this.sn / SPR - n;
     if (last && last[0] === tex && last[1] + last[2] === first) last[2] += n; else this.runs.push([tex, first, n]);
@@ -715,11 +716,15 @@ export class GroundGL {
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this.cv, 0, 0);
     ctx.restore();
-    // sprites not drawn last frame give their textures back, once there are many
-    if (this.stex && this.stex.size > 700) {
-      for (const [c, t] of this.stex) if (!this.used.has(c)) { this.gl.deleteTexture(t); this.stex.delete(c); }
+    // once there are many, the sprites drawn longest ago give their textures back (never one drawn in the last few
+    // frames: at high speed a runner's stride runs through all its frames in a moment, and each was made again)
+    if (this.stex && (this.stex.size > 4000 || this.spx > 24e6)) {
+      for (const [c, e] of this.stex) {
+        if (this.fno - e.f < 30 || (this.stex.size <= 3000 && this.spx <= 18e6)) break;
+        this.gl.deleteTexture(e.t); this.stex.delete(c); this.spx -= e.px;
+      }
     }
-    this.used?.clear();
+    this.fno++;
     this.fresh = true; this.sn = 0; this.runs = []; this.boxes = []; this.profs = []; this.dirty = [Infinity, Infinity, -Infinity, -Infinity];
   }
 }
@@ -766,8 +771,8 @@ export class RecCtx {
     /** @type {number[][]} each subpath's corners' own distances (or NaN: the thing's) */ this.PD = [];
     /** the distance of the next corner given, if the drawing knows it (ChaseView.path) */ this.nextD = NaN;
     /** @type {any[]} */ this.mark = [];
-    // anything not here: can't be put in the 3D picture
-    return new Proxy(this, { get: (t, k) => (k in t ? /** @type {any} */ (t)[k] : () => { t.ok = false; }) });
+    // anything not here can't be put in the 3D picture: the canvas's other methods are stubs that say so (stubbed once
+    // below, on the class: a Proxy round it made every property read a frame slow)
   }
   /** start a thing d from the lens @param {number} d */
   begin(d) {
@@ -828,8 +833,16 @@ export class RecCtx {
   fillRect(x, y, w, h) {
     const c = colorOf(this.fillStyle);
     if (!c) { this.ok = false; return; }
-    const A = this.tp(x, y), B = this.tp(x + w, y), C = this.tp(x + w, y + h), D = this.tp(x, y + h);
-    this.g.push(null, [...A, 0, 0, ...B, 0, 0, ...C, 0, 0, ...A, 0, 0, ...C, 0, 0, ...D, 0, 0], c, this.globalAlpha * c[3], this.d);
+    const m = this.m, ax = m[0] * x + m[2] * y + m[4], ay = m[1] * x + m[3] * y + m[5];
+    const bx = ax + m[0] * w, by = ay + m[1] * w, dx = ax + m[2] * h, dy = ay + m[3] * h, cx = bx + m[2] * h, cy = by + m[3] * h;
+    this.g.push(null, [ax, ay, 0, 0, bx, by, 0, 0, cx, cy, 0, 0, ax, ay, 0, 0, cx, cy, 0, 0, dx, dy, 0, 0], c, this.globalAlpha * c[3], this.d);
+  }
+  /** triangles in canvas pixels (x, y, 0, 0 in fours, three a triangle) in the fill colour: pxLine's line, a strip a
+   * segment, not a square a pixel @param {number[]} T */
+  fillTris(T) {
+    const c = colorOf(this.fillStyle);
+    if (!c) { this.ok = false; return; }
+    if (T.length) this.g.push(null, T, c, this.globalAlpha * c[3], this.d);
   }
   clearRect() { this.ok = false; }
   beginPath() { this.P = []; this.PD = []; }
@@ -886,6 +899,15 @@ export class RecCtx {
           x0 + nx, y0 + ny, 0, 0, x1 - nx, y1 - ny, 0, 0, x0 - nx, y0 - ny, 0, 0);
     }
     if (T.length) this.g.push(null, T, c, this.globalAlpha * c[3], this.d);
+  }
+}
+
+if (typeof CanvasRenderingContext2D !== 'undefined') {
+  const R = /** @type {any} */ (RecCtx.prototype), C = CanvasRenderingContext2D.prototype;
+  for (const k of Object.getOwnPropertyNames(C)) {
+    if (k in R || k === 'constructor') continue;
+    const desc = Object.getOwnPropertyDescriptor(C, k);
+    if (typeof desc?.value === 'function') R[k] = function stub() { /** @type {RecCtx} */ (this).ok = false; };
   }
 }
 
