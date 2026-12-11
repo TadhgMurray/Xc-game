@@ -251,17 +251,28 @@ function trueOvals(course, [cx, cy], lap, n) {
     // (a course traced exactly: its middle found too, as the traced line most of the way round has it; the mean of
     // three quarters of a lap lies off the oval's middle, toward the quarter that's there)
     // (and which way it lies, which the spread of three quarters of a lap doesn't tell either)
+    /** how far the traced line lies off the oval started t round, going d @param {number} t @param {number} d */
+    const off = (t, d) => {
+      let e = 0;
+      for (let p = a; p < b; p += 6) { const [x, y] = ov(t + d * (p - k)); e += (x - cx[p]) ** 2 + (y - cy[p]) ** 2; }
+      return e;
+    };
     for (let pass = 0; pass < (course.exact ? 3 : 1); pass++) {
-      let best = Infinity, thB = th;
+      let best = Infinity, thB = th, tB = t0, dB = dir;
       const ths = course.exact ? Array.from({ length: 41 }, (_, i) => th + (i - 20) * (pass ? 0.005 : 0.03)) : [th];
       for (const tq of ths) {
         ux = Math.cos(tq); uy = Math.sin(tq);
-        for (const d of [1, -1]) for (let t = 0; t < L; t += 1) {
-          let e = 0;
-          for (let p = a; p < b; p += 6) { const [x, y] = ov(t + d * (p - k)); e += (x - cx[p]) ** 2 + (y - cy[p]) ** 2; }
-          if (e < best) { best = e; t0 = t; dir = d; thB = tq; }
+        // every 4 m round and then the metres either side of the best of those (every metre round, at every angle,
+        // was most of a second); once the angle's close, only near where it was and the same way round
+        for (const d of pass ? [dir] : [1, -1]) {
+          let bt = 0, be = Infinity;
+          const [lo, hi, st] = pass ? [t0 - 12, t0 + 12, 1] : [0, L, 4];
+          for (let t = lo; t < hi; t += st) { const e = off(t, d); if (e < be) { be = e; bt = t; } }
+          if (!pass) for (let t = bt - 3; t <= bt + 3; t++) { const e = off(t, d); if (e < be) { be = e; bt = t; } }
+          if (be < best) { best = be; tB = ((bt % L) + L) % L; dB = d; thB = tq; }
         }
       }
+      t0 = tB; dir = dB;
       th = thB; ux = Math.cos(th); uy = Math.sin(th);
       if (!course.exact) break;
       let dx = 0, dy = 0;

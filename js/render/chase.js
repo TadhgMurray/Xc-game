@@ -25,8 +25,8 @@ import { GROUND_COL } from './aerialWorld.js';
 import { placeBlocks, blockItems } from './aerialBuildings.js';
 import { buildFields, fieldItems } from './aerialFields.js';
 import { cleanVenueOf } from './venueModel.js';
-import { buildTerrain, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
-import { agree, fitGround, groundZ } from './ground.js';
+import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
+import { agree, drive, fitGroundSteps, groundZ } from './ground.js';
 import { GroundGL, RecCtx, glWanted, landOf, occluder } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
 
@@ -128,25 +128,32 @@ export class ChaseView {
   /** @type {Float64Array[] | undefined} */ _strips; // each strip's corners on the map, and their bounds (reground)
   /** @type {Sample[] | undefined} */ _S;
   /** @type {HTMLCanvasElement | undefined} */ _ghost;
+  /** @type {Generator<void, void> | undefined} */ _bs; // the build, begun a piece at a time (warmUp)
+  /** @type {boolean | undefined} */ glWarm;
 
   /** @param {Scene} scene */
   constructor(scene) { this.sc = scene; this.ready = false; }
 
   // ---------------------------------------------------------------- geometry
-  build() {
+  /** the geometry and all that stands on it, at once (or the rest of it, if it was begun a piece at a time) */
+  build() { drive(this._bs ??= this.buildSteps()); this._bs = undefined; }
+  /** the same, a piece at a time: a generator, yielding between pieces (warmUp drives it a few milliseconds a frame) */
+  *buildSteps() {
     const sc = this.sc, course = sc.course, plan = sc.race.plan;
     Object.assign(this, course.track ? plan : chasePlan(plan, !!course.exact)); // cross country: tight bends eased out
     this.geom = course.track ? ovalOf(course) : null;
     this.indoor = !!course.indoor;
     if (this.indoor) this.hall = this.buildHall();
     this.lms = placeLandmarks(course, this);
+    yield;
     this.scn = course.track ? null : new ChaseScenery(this); // cross country: ground, sky and race-day scenery
     // the track's trees (cross country trees are the scenery's own)
     if (this.scn) this.scn.loadTrees(sc.treeKinds);
     else this.spr = Object.fromEntries(
         sc.treeKinds.map((kd) =>
         [kd, Array.from({ length: 6 }, (_, i) => sc.makeTree(kd, new RNG(sc.seed + i * 17), 360))]));
-    this.plant();
+    yield;
+    yield* this.plantSteps();
     if (course.track) this.props = trackProps(course); // masts and the scoreboard
     this.ready = true;
   }
@@ -154,7 +161,9 @@ export class ChaseView {
   /** a test of whether a map point is clear of the course by `margin` (a coarse grid of the course) */
   clearOf() { return courseClearGrid(this.X, this.Y, this.hwL, this.lap, 2); }
   /** Where the mills stand (this.millSide) and the trees (this.buckets, by lap position, 8 m a bucket). */
-  plant() {
+  plant() { drive(this.plantSteps()); }
+  /** plant, a piece at a time @returns {Generator<void, void>} */
+  *plantSteps() {
     const sc = this.sc, tr = sc.track, course = sc.course, lap = tr.lap, { X, Y, TX, TY, hwL } = this;
     const clear = this.clearOf();
     /** a point d out to `side` of the course at p @param {number} p @param {number} side @param {number} d */
@@ -175,7 +184,8 @@ export class ChaseView {
     this.buckets = Array.from({ length: Math.ceil(lap / 8) + 1 }, () => []);
     /** @param {number} p */
     const elevRaw = (p) => tr.elev[clamp(Math.round((((p - tr.offset) % lap) + lap) % lap), 0, tr.D)];
-    if (!course.track) this.buildGround(elevRaw);
+    if (!course.track) yield* this.buildGroundSteps(elevRaw);
+    yield;
     /** the height of lap point p as drawn (the ground's under it), over EX @param {number} p */
     const elevLap = (p) => (this.gnd ? this.zc[((Math.round(p) % lap) + lap) % lap] / EX : elevRaw(p));
     /** the ground at a map point (cross country), else the course's height at the lap metre nearest @param {number} x
@@ -197,14 +207,17 @@ export class ChaseView {
       });
     }
     if (this.scn?.aerial) {
-      this.terrain = buildTerrain(this, this.scn.aerial, (p) => elevLap(p) * EX, sc.theme.rough, this.gnd);
-      this.plantAerial(clear, elevLap);
+      yield;
+      this.terrain = yield* buildTerrainSteps(this, this.scn.aerial, (p) => elevLap(p) * EX, sc.theme.rough, this.gnd);
+      yield* this.plantAerial(clear, elevLap);
       this.blocks = placeBlocks(this, this.placed ?? { k: this.mk, ox: 0, oy: 0 }, AERIALS[course.id]?.buildings ?? [],
           (p) => elevLap(p) * EX);
       const T = this.terrain;
       const land = landOf(this); // (the ground as drawn: the one ground, the venue's land past it)
       for (const b of this.blocks) b.z = Math.min(...b.pts.map(([x, y]) => land(x, y))); // on the land, its low corner
+      yield;
       this.fields = buildFields(this, this.scn.aerial, T, course.id);
+      yield;
       for (const b of this.blocks) for (const r of this.raised) { // a building on a raised field stands on its top
         const [a, c] = r.local(b.pts.reduce((m, p) => m + p[0], 0) / b.pts.length, b.pts.reduce((m, p) => m + p[1], 0) / b.pts.length);
         if (r.at(a, c)) b.z = Math.max(b.z, r.zTop);
@@ -222,8 +235,9 @@ export class ChaseView {
    * A venue with a map of its ground: a tree wherever the map has trees, out to 90 m from the
    * course, each in the bucket of the nearest metre of course.
    * @param {(x: number, y: number, m: number) => boolean} clear @param {(p: number) => number} elevLap
+   * @returns {Generator<void, void>} (it yields every few rows of the map)
    */
-  plantAerial(clear, elevLap) {
+  *plantAerial(clear, elevLap) {
     const aw = /** @type {import('./aerialWorld.js').AerialWorld} */ (this.scn?.aerial), sc = this.sc;
     const { X, Y, hwL, lap } = this, G = 30, grid = new Map(), REACH = 700, NG = Math.ceil(REACH / G);
     const KEY = (/** @type {number} */ gx, /** @type {number} */ gy) => (gx + 4096) * 8192 + gy + 4096;
@@ -233,6 +247,7 @@ export class ChaseView {
     }
     const TREE = 2, step = Math.max(1, Math.round(5 / aw.size));
     for (let j = 0; j < aw.h; j += step) for (let i = 0; i < aw.w; i += step) {
+      if (!i && !(j % (step * 6))) yield;
       if (aw.cells[j * aw.w + i] !== TREE) continue;
       const R = (/** @type {number} */ k) => H1(j * 7919 + i, 300 + k);
       let [cx, cy] = aw.world(i + (R(0) - 0.5) * step, j + (R(1) - 0.5) * step);
@@ -425,7 +440,9 @@ export class ChaseView {
    * stretches behind the start and past an open finish.
    * @param {(p: number) => number} elevRaw the profile's height at lap metre p (unexaggerated)
    */
-  buildGround(elevRaw) {
+  buildGround(elevRaw) { drive(this.buildGroundSteps(elevRaw)); }
+  /** buildGround, a piece at a time @param {(p: number) => number} elevRaw @returns {Generator<void, void>} */
+  *buildGroundSteps(elevRaw) {
     const { X, Y, TX, TY, K, hwL, lap } = this, tr = this.sc.track, open = this.openEnd();
     /** @type {number[]} */ const pts = [];
     /** @type {number[]} each point's lap metre (-1 off the lap) */ const of = [];
@@ -463,7 +480,8 @@ export class ChaseView {
       const c = agree(T, pairs, open, clamp(20 + most * 8, 40, 160));
       for (let k = 0; k < of.length; k++) if (of[k] >= 0) P[4 * k + 2] += c[of[k]];
     }
-    const G = fitGround(P, { base });
+    yield;
+    const G = yield* fitGroundSteps(P, { base });
     this.gnd = G;
     this.zc = new Float32Array(lap);
     for (let p = 0; p < lap; p++) this.zc[p] = groundZ(G, X[p], Y[p]);
@@ -547,12 +565,17 @@ export class ChaseView {
   /** Scene.warmUp: one piece of what the first frame needs a call; true once done */
   warmUp() {
     const sc = this.sc;
-    if (!this.ready) { this.build(); return false; }
+    if (!this.ready) { // a few milliseconds of it a call: all at once it was seconds of a frozen page on the way in
+      const g = (this._bs ??= this.buildSteps()), t0 = performance.now();
+      while (performance.now() - t0 < 12) if (g.next().done) { this._bs = undefined; break; }
+      return false;
+    }
     if (this.scn && !this.warmed) {
       this.lens(sc.W, sc.H - sc.insetBottom);
       if (!this.scn.warm(sc.H - sc.insetBottom)) return false;
       this.warmed = true;
     }
+    if (!this.glWarm) { this.glWarm = this.glOn(true)?.more() ?? true; return false; } // the 3D ground's meshes, before the first frame
     return true;
   }
   /** the lens for a picture W wide with Hv of it in view, aimed by setCamera @param {number} W @param {number} Hv */
@@ -923,14 +946,16 @@ export class ChaseView {
     if (rolled) this.unroll(ctx);
     this.s0 = cs; this.s1 = sMax;
   }
-  /** the 3D ground, made the first time it's wanted (null where WebGL 2 isn't to be had) */
-  glOn() {
+  /** the 3D ground, made the first time it's wanted (null where WebGL 2 isn't to be had); lazy: its meshes are made
+   * later, a piece at a time (warmUp), else any still to make are made now @param {boolean} [lazy] */
+  glOn(lazy = false) {
     if (this.glv === undefined) {
       this.glv = null;
       if (this.gnd && !this.sc.course.track && !this.indoor && typeof document !== 'undefined' && glWanted()) {
-        try { this.glv = new GroundGL(this); } catch (e) { console.warn('3D ground unavailable', e); }
+        try { this.glv = new GroundGL(this, lazy); } catch (e) { console.warn('3D ground unavailable', e); }
       }
     }
+    if (!lazy) this.glv?.finish();
     return this.glv;
   }
   /**

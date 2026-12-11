@@ -10,7 +10,7 @@
 // carried on out to the haze.
 
 import { clamp, mix, shade } from '../util.js';
-import { groundZ } from './ground.js';
+import { groundZ, drive } from './ground.js';
 import { terrainZ } from './aerialTerrain.js';
 import { GROUND_COL } from './aerialWorld.js';
 import { TP, makeTiles } from './chaseBaked.js';
@@ -142,8 +142,8 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean }} Mesh */
 
 export class GroundGL {
-  /** @param {View} v */
-  constructor(v) {
+  /** @param {View} v @param {boolean} [lazy] its meshes made later, a piece at a time (more) */
+  constructor(v, lazy = false) {
     this.v = v;
     this.cv = document.createElement('canvas');
     const gl = this.cv.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, depth: true, preserveDrawingBuffer: false,
@@ -153,8 +153,17 @@ export class GroundGL {
     this.prog = this.program(VS, FS);
     /** @type {Mesh[]} */ this.meshes = [];
     this.land = landOf(v);
-    this.build();
-    this.sprites();
+    /** @type {Generator<void, void> | null} the meshes still being made */
+    this.pend = this.buildSteps();
+    if (!lazy) this.finish();
+  }
+  /** the rest of the meshes, at once */
+  finish() { if (this.pend) { drive(this.pend); this.pend = null; this.sprites(); } }
+  /** a few milliseconds more of them: true once they're all made @param {number} [ms] */
+  more(ms = 12) {
+    const t0 = performance.now();
+    while (this.pend && performance.now() - t0 < ms) if (this.pend.next().done) { this.pend = null; this.sprites(); }
+    return !this.pend;
   }
 
   // ---------------------------------------------------------------- the things standing on the ground
@@ -357,20 +366,28 @@ export class GroundGL {
     return { vao, n: I.length, tex, bias };
   }
 
-  build() {
+  /** the ground's meshes, a piece at a time (a generator) @returns {Generator<void, void>} */
+  *buildSteps() {
     const v = this.v, sc = v.sc, th = sc.theme;
     const T = cached(`tiles|${v.scn?.bk ?? sc.course.id}`, () => makeTiles(th, sc.gfx === 'real', v.scn?.seed ?? 1));
     const tex = Object.fromEntries(Object.entries(T).map(([k, c]) => [k, this.texture(c)]));
+    yield;
     const near = this.nearField();
+    yield;
     if (v.terrain) this.meshes.push(this.landMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]));
+    yield;
     this.meshes.push(this.groundMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]));
+    yield;
     this.meshes.push(this.courseMesh([tex.trample, tex.dirt, tex.mud, tex.grit]));
+    yield;
     const trails = mtsacTrails(v);
     if (trails.length) this.meshes.push(this.trailMesh(trails, [tex.trample, tex.dirt, tex.mud, tex.grit]));
+    yield;
     const paint = this.paintMesh([tex.trample, tex.dirt, tex.mud, tex.grit]);
     if (paint) this.meshes.push(paint);
     const rails = this.railMesh(tex.grit);
     if (rails) this.meshes.push(rails);
+    yield;
     const rope = this.ropeMesh([tex.verge, tex.verge, tex.verge, tex.verge]);
     if (rope) this.meshes.push(rope);
   }

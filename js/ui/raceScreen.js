@@ -667,7 +667,10 @@ class RaceView {
   draw(dt) {
     const { state, mp, scene } = this;
     const warmUp = () => (mp?.warmUp ? mp.warmUp() : scene.warmUp());
-    if (!state.warm && $opt('.sheetc', this.root)) state.warm = warmUp();
+    // a piece a frame while the start sheet is up; through the 3, 2, 1 (still paused) a few pieces a frame; all at once
+    // only if the race is already running
+    const sheet = !!$opt('.sheetc', this.root);
+    if (!state.warm && (sheet || state.paused)) for (let k = 0; k < (sheet ? 1 : 3) && !state.warm; k++) state.warm = warmUp();
     else if (!state.warm) { while (!warmUp()); state.warm = true; }
     if (!state.warm) return;
     if (mp?.draw) mp.draw(state.paused ? 0 : dt); else scene.frame(state.paused ? 0 : dt);

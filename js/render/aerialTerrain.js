@@ -9,7 +9,7 @@ import { shade, mix, hexToRgb, rgbToHex } from '../util.js';
 import { GROUND_COL } from './aerialWorld.js';
 import { rnd as H1 } from './pixelGround.js';
 import { DEMS } from '../data/aerialDem.js';
-import { groundZ } from './ground.js';
+import { groundZ, drive } from './ground.js';
 
 /** @type {Map<string, ((x: number, y: number) => number) | null>} */
 const demCache = new Map();
@@ -64,7 +64,11 @@ const MADE = new Set(['asphalt', 'roof', 'concrete', 'water', 'track', 'sand']);
  *   it (eased to the land as below over its last 60 m), so the land, the course and all that stands on them agree
  * @returns {Terrain}
  */
-export function buildTerrain(v, aw, zLap, rough, gnd = null) {
+export const buildTerrain = (v, aw, zLap, rough, gnd = null) => drive(buildTerrainSteps(v, aw, zLap, rough, gnd));
+/** buildTerrain a few rows at a time (a generator: it yields between them)
+ * @param {View} v @param {AerialWorld} aw @param {(p: number) => number} zLap @param {string} rough
+ * @param {import('./ground.js').Ground | null} [gnd] @returns {Generator<void, Terrain>} */
+export function* buildTerrainSteps(v, aw, zLap, rough, gnd = null) {
   const { X, Y, lap } = v, dem = demOf(v.sc.course.id, v.placed);
   // with the real land's heights: the land is those (as steep as the course's are drawn), and only what
   // the course's own heights differ from them by is spread out from the course as below, so the course still
@@ -89,6 +93,7 @@ export function buildTerrain(v, aw, zLap, rough, gnd = null) {
   }
   const zMean = zSum / Math.max(1, zN), Z = new Float32Array((nx + 1) * (ny + 1)), DN = new Float32Array((nx + 1) * (ny + 1));
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+    if (!i && !(j & 3)) yield;
     const x = x0 + i * C, y = y0 + j * C, gx = Math.floor(x / B), gy = Math.floor(y / B);
     // the heights of the course round it, the nearest counting most; far from any of it, the venue's mean
     let w = 1 / 250 ** 2, s = zMean * w, dn = Infinity, w2 = 1e-30, s2 = 0, pn = -1;
@@ -125,6 +130,7 @@ export function buildTerrain(v, aw, zLap, rough, gnd = null) {
   const made = new Uint8Array(nx * ny);
   const land = new Float32Array(nx * ny * 3);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    if (!i && !(j & 7)) yield;
     /** @type {Record<string, number>} */ const n = {};
     for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
       const g = aw.kind(x0 + (i + (a + 0.5) / 3) * C, y0 + (j + (b + 0.5) / 3) * C) ?? 'dry';

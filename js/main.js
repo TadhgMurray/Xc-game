@@ -212,6 +212,8 @@ const attract = {
   tick(scene, dt) {
     const race = this.race;
     if (!race) return;
+    // a new race's scenery is made a piece a frame (the last picture held meanwhile), not in one frozen frame
+    if (!scene.warmUp()) return;
     const simDt = dt * 1.5, n = Math.max(1, Math.ceil(simDt / 0.1));
     for (let i = 0; i < n; i++) race.step(simDt / n);
     scene.timeScale = 1.5;

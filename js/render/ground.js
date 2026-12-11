@@ -54,14 +54,22 @@ export const setBend = (b) => { GROUND_BEND = b; };
  * @param {Float64Array} pts @param {{ C?: number, pad?: number, base?: ((x: number, y: number) => number) | null,
  *   bend?: number, stretch?: number }} [o] @returns {Ground}
  */
-export function fitGround(pts, o = {}) {
+export const fitGround = (pts, o = {}) => drive(fitGroundSteps(pts, o));
+/** A generator run to its end: what it returns. @template T @param {Generator<unknown, T>} g @returns {T} */
+export function drive(g) { let r; while (!(r = g.next()).done); return /** @type {T} */ (r.value); }
+/**
+ * fitGround a piece at a time: it yields between the solver's steps, so whoever drives it can let the page breathe.
+ * @param {Float64Array} pts @param {{ C?: number, pad?: number, base?: ((x: number, y: number) => number) | null,
+ *   bend?: number, stretch?: number }} [o] @returns {Generator<void, Ground>}
+ */
+export function* fitGroundSteps(pts, o = {}) {
   // the same points (the same course, another race) make the same ground: kept from the last few, it's not solved again
   let h = 2166136261;
   for (let k = 0; k < pts.length; k++) h = Math.imul(h ^ Math.round(pts[k] * 64), 16777619);
   const key = `${h}|${pts.length}|${o.C}|${o.pad}|${o.bend ?? GROUND_BEND}|${o.stretch ?? GROUND_STRETCH}|${o.base ? 'b' : ''}`;
   const hit = fitted.get(key);
   if (hit) return hit;
-  const g = solveGround(pts, o);
+  const g = yield* solveGround(pts, o);
   fitted.set(key, g);
   if (fitted.size > 4) fitted.delete(/** @type {string} */ (fitted.keys().next().value));
   return g;
@@ -69,8 +77,8 @@ export function fitGround(pts, o = {}) {
 /** @type {Map<string, Ground>} */
 const fitted = new Map();
 /** @param {Float64Array} pts @param {{ C?: number, pad?: number, base?: ((x: number, y: number) => number) | null,
- *   bend?: number, stretch?: number }} [o] @returns {Ground} */
-function solveGround(pts, { C = 4, pad = 120, base = null, bend = GROUND_BEND, stretch = GROUND_STRETCH } = {}) {
+ *   bend?: number, stretch?: number }} [o] @returns {Generator<void, Ground>} */
+function* solveGround(pts, { C = 4, pad = 120, base = null, bend = GROUND_BEND, stretch = GROUND_STRETCH } = {}) {
   const n = pts.length / 4;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, tm = 0, wm = 0;
   for (let k = 0; k < n; k++) {
@@ -160,6 +168,7 @@ function solveGround(pts, { C = 4, pad = 120, base = null, bend = GROUND_BEND, s
     for (let q = 0; q < N; q++) rz += r[q] * z[q];
     const iters = prev ? 120 : 400;
     for (let it = 0; it < iters; it++) {
+      if (!(it & 3)) yield;
       A(p, Ap);
       let pAp = 0;
       for (let q = 0; q < N; q++) pAp += p[q] * Ap[q];

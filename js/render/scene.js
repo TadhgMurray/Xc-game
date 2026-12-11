@@ -137,6 +137,7 @@ export class Scene {
     /** @type {TreeKind[]} */ this.treeKinds = [];
     /** @type {unknown} */ this.gk = null; // the pixel style's ground kit (pixelGround.js)
     this.farDone = false; this.sideDone = false;
+    /** @type {(() => void)[] | undefined} */ this._sq = undefined; // the side view's pieces, being made (warmUp)
     /** @type {(() => void)[] | null} */ this.pwQ = null; this.pwDone = false;
     // the pixel style's tree redraws (pxTree)
     /** @type {Set<Map<number, HTMLCanvasElement>>} */ this.treeMaps = new Set();
@@ -279,7 +280,7 @@ export class Scene {
     }
     // the clouds, far tree line, tree sprites and the side view's layers are made when first
     // wanted (farLayers, sideLayers): the behind view on a cross country course needs none of them
-    this.farDone = this.sideDone = false;
+    this.farDone = this.sideDone = false; this._sq = undefined;
     this.pwQ = null; this.pwDone = false; // the other view, made in the background (prewarm)
     this.side = null;
     this.treeKinds = theme.trees === 'palm' ? ['palm', 'eucalyptus'] : [theme.trees];
@@ -509,7 +510,13 @@ export class Scene {
     if (this.gq && !this.gq.buildStep()) return false;
     if (this.view === 'chase') return (this.chase ??= new ChaseView(this)).warmUp();
     if (this.sideDone) return true;
-    this.sideLayers();
+    // the side view's layers a few milliseconds a call (all at once they were half a second of a frozen page)
+    const q = (this._sq ??= this.sidePieces()), t0 = performance.now();
+    while (performance.now() - t0 < 12) {
+      const f = q.shift();
+      if (!f) { this._sq = undefined; this.sideLayers(); return true; }
+      f();
+    }
     return false;
   }
 
