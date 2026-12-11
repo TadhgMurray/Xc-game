@@ -10,6 +10,7 @@ import { GROUND_COL } from './aerialWorld.js';
 import { rnd as H1 } from './pixelGround.js';
 import { DEMS } from '../data/aerialDem.js';
 import { groundZ, drive } from './ground.js';
+import { lidarOf, lidarZ, lidarIn } from './lidar.js';
 
 /** @type {Map<string, ((x: number, y: number) => number) | null>} */
 const demCache = new Map();
@@ -19,7 +20,8 @@ const demCache = new Map();
  * @returns {((x: number, y: number) => number) | null}
  */
 export function demOf(id, placed) {
-  const key = placed ? `${id}|${placed.k}|${placed.ox}|${placed.oy}` : id;
+  const L = lidarOf(id);
+  const key = (placed ? `${id}|${placed.k}|${placed.ox}|${placed.oy}` : id) + (L ? '|L' : '');
   if (demCache.has(key)) return demCache.get(key) ?? null;
   const d = DEMS[id];
   let f = null;
@@ -37,6 +39,16 @@ export function demOf(id, placed) {
       const fx = Math.max(0, Math.min(d.nx - 1.001, (x - d.x0) / d.step)), fy = Math.max(0, Math.min(d.ny - 1.001, (y - d.y0) / d.step));
       const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, w = fy - j, q = j * d.nx + i;
       return (H[q] * (1 - u) + H[q + 1] * u) * (1 - w) + (H[q + d.nx] * (1 - u) + H[q + d.nx + 1] * u) * w;
+    };
+  }
+  // measured from the air (lidar.js, 4 m, in the same metres as the grid: no fit): that, eased into the grid at its edge
+  if (L && f && !d?.fit) {
+    const g = f;
+    f = (/** @type {number} */ x, /** @type {number} */ y) => {
+      const e = lidarIn(L, x, y);
+      if (e <= 8) return g(x, y);
+      const z = /** @type {number} */ (lidarZ(L, x, y)), w = Math.min(1, (e - 8) / 60);
+      return w >= 1 ? z : g(x, y) * (1 - w) + z * w;
     };
   }
   demCache.set(key, f);

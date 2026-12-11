@@ -21,6 +21,7 @@ import { treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
 import { flattenScene, flattenFar, flattenSide, PxBatch } from './pixelGround.js';
 import { AUTUMN, makeBackdrop, makeClouds, makeFarTrees, cartoonTree } from './backdrop.js';
 import { drawSide, H1, TAU } from './sideView.js';
+import { loadLidar } from './lidar.js';
 
 /** @typedef {CanvasRenderingContext2D} Ctx */
 /** @typedef {import('./sceneTypes.js').SceneRace} SceneRace */
@@ -171,6 +172,7 @@ export class Scene {
   setRace(race) {
     this.race = race; this.track = race.track; this.course = race.course; this.theme = race.course.theme;
     this.hasRace = true;
+    loadLidar(race.course.id); // (a venue measured from the air: its land and trees, on their way now)
     this.seed = hashStr(race.course.id);
     this.sunDir = this.theme.sun[0] < 0.5 ? -1 : 1; // which side the sun is on
     this.cold = this.course.temp <= 7;

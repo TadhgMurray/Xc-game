@@ -13,10 +13,11 @@ import { clamp, mix, shade } from '../util.js';
 import { groundZ, drive } from './ground.js';
 import { terrainZ } from './aerialTerrain.js';
 import { GROUND_COL } from './aerialWorld.js';
-import { TP, makeTiles } from './chaseBaked.js';
+import { TP, makeTiles, AUTUMN } from './chaseBaked.js';
 import { cached } from './bakeCache.js';
 import { ROPE, inF } from './chaseProps.js';
 import { mtsacFenced, mtsacTrails, coursePaint } from './mtsacProps.js';
+import { lidarOf, treeGeometry } from './lidar.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./ground.js').Ground} Ground */
@@ -77,7 +78,7 @@ const VS = `#version 300 es
 precision highp float;
 in vec3 aP; in vec3 aC; in vec4 aW; in vec3 aN;
 uniform vec3 uCam; uniform vec4 uRot; uniform vec4 uLens; uniform vec2 uSize; uniform vec2 uBias;
-out vec3 vC; out vec4 vW; out vec2 vT; out float vD; out vec3 vN;
+out vec3 vC; out vec4 vW; out vec2 vT; out float vD; out vec3 vN; out vec3 vP;
 void main() {
   vec3 d = aP - uCam;
   float fwd = d.x * uRot.x + d.y * uRot.y;
@@ -88,13 +89,14 @@ void main() {
   // (z only for the near and far planes: the depth tested is the fragment shader's)
   gl_Position = vec4((uLens.x * kx - 1.0) * c2 + uLens.z * kx * c0, (1.0 - uLens.y * ky) * c2 + uLens.z * ky * c1,
     (c2 * (${FAR.toFixed(1)} + ${NEAR}) - 2.0 * ${FAR.toFixed(1)} * ${NEAR}) / (${FAR.toFixed(1)} - ${NEAR}), c2);
-  vC = aC; vW = aW; vT = aP.xy / ${TP.toFixed(1)}; vD = c2; vN = aN;
+  vC = aC; vW = aW; vT = aP.xy / ${TP.toFixed(1)}; vD = c2; vN = aN; vP = aP;
 }`;
 const FS = `#version 300 es
 precision highp float;
-in vec3 vC; in vec4 vW; in vec2 vT; in float vD; in vec3 vN;
-uniform sampler2D t0; uniform sampler2D t1; uniform sampler2D t2; uniform sampler2D t3;
+in vec3 vC; in vec4 vW; in vec2 vT; in float vD; in vec3 vN; in vec3 vP;
+uniform sampler2D t0; uniform sampler2D t1; uniform sampler2D t2; uniform sampler2D t3; uniform sampler2D tP;
 uniform vec2 uBias; uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSun; uniform vec3 uSnowC; uniform vec3 uRope;
+uniform vec4 uPh; uniform vec4 uPg; uniform float uLace;
 out vec4 o;
 void main() {
   // depth on a log scale: as fine a step at 1 km as at 1 m, so the course a hair over the ground it lies on stays over it
@@ -106,9 +108,26 @@ void main() {
     o = vec4(mix(vC, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
     return;
   }
+  if (uLace > 0.0) { // a tree's crown: leaves and twigs with gaps between (vW.x of it filled), solid far off
+    vec3 q = floor(vP * 2.2);
+    float h = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+    if (h > mix(vW.x, 1.0, smoothstep(35.0, 140.0, vD))) discard;
+    vec3 tc = mix(vC, uSnowC, uFog.z * 0.6);
+    o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
+    return;
+  }
   vec2 uv = vec2(vT.x, -vT.y);
   vec4 a = texture(t0, uv) * vW.x + texture(t1, uv) * vW.y + texture(t2, uv) * vW.z + texture(t3, uv) * vW.w;
   vec3 c = vC * (1.0 - a.a) + a.rgb;
+  if (uPg.x > 0.0) { // the ground's colour from the aerial photograph, the tiles' grain over it
+    vec2 q = (vP.xy - uPh.xy) * uPh.zw;
+    float e = smoothstep(0.0, 0.04, min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y)));
+    if (e > 0.0) {
+      vec3 ph = texture(tP, vec2(q.x, 1.0 - q.y)).rgb * uPg.yzw;
+      float grain = dot(c, vec3(0.3, 0.59, 0.11)) / max(dot(vC, vec3(0.3, 0.59, 0.11)), 0.03);
+      c = mix(c, ph * mix(1.0, grain, 0.55), uPg.x * e);
+    }
+  }
   vec3 n = normalize(vN);
   float k = clamp((dot(n, uSun) - uSun.z) * 0.9, -0.14, 0.14);
   c = k > 0.0 ? mix(c, vec3(1.0), k) : c * (1.0 + k);
@@ -145,6 +164,7 @@ const SPR = 9; // floats a sprite vertex: x, y, u, v, r, g, b, a, one over its d
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean,
+ * photo?: boolean, lace?: boolean,
  * parts: Float32Array }} Mesh parts: its pieces, 8 numbers each (first index, how many, then the box round them: x0, y0,
  * z0, x1, y1, z1), so only those the lens can see are drawn */
 
@@ -346,7 +366,8 @@ export class GroundGL {
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(String(gl.getProgramInfoLog(p)));
     /** @type {Record<string, WebGLUniformLocation | null>} */ this.u = {};
-    for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uRope', 't0', 't1', 't2', 't3']) {
+    for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uRope', 't0', 't1', 't2', 't3', 'tP',
+      'uPh', 'uPg', 'uLace']) {
       this.u[k] = gl.getUniformLocation(p, k);
     }
     return p;
@@ -403,9 +424,13 @@ export class GroundGL {
     yield;
     const near = this.nearField();
     yield;
-    if (v.terrain) this.meshes.push(this.landMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]));
+    this.photo = this.photoOf();
+    if (v.terrain) this.meshes.push({ ...this.landMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
     yield;
-    this.meshes.push(this.groundMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]));
+    this.meshes.push({ ...this.groundMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
+    yield;
+    const trees = this.treeMesh();
+    if (trees) this.meshes.push(trees);
     yield;
     this.meshes.push(this.courseMesh([tex.trample, tex.dirt, tex.mud, tex.grit]));
     yield;
@@ -419,6 +444,57 @@ export class GroundGL {
     yield;
     const rope = this.ropeMesh([tex.verge, tex.verge, tex.verge, tex.verge]);
     if (rope) this.meshes.push(rope);
+  }
+
+  /**
+   * A venue's aerial photograph (lidar.js) as a texture the ground is coloured from, its colours brought to the race
+   * day's (a summer photograph, a November race): null without one.
+   * @returns {{ t: WebGLTexture, box: number[], k: number, g: number[] } | null}
+   */
+  photoOf() {
+    const L = lidarOf(this.v.sc.course.id), im = L?.photo;
+    if (!L || !im || globalThis.__noPhoto) return null;
+    const gl = this.gl, t = /** @type {WebGLTexture} */ (gl.createTexture());
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    // its average colour, against the day's grass
+    const c = document.createElement('canvas'); c.width = c.height = 24;
+    const x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
+    x.drawImage(im, 0, 0, 24, 24);
+    const d = x.getImageData(0, 0, 24, 24).data, m = [0, 0, 0];
+    for (let k = 0; k < d.length; k += 4) { m[0] += d[k]; m[1] += d[k + 1]; m[2] += d[k + 2]; }
+    const want = rgb(this.v.sc.theme.rough), n = d.length / 4;
+    const g = m.map((s, k) => 1 + ((want[k] * 255 * n) / Math.max(1, s) - 1) * 0.8);
+    return { t, box: L.box, k: 0.85, g };
+  }
+
+  /**
+   * The venue's trees as they stand (LiDAR, lidar.js), in 3D: null for a venue without. Bare in a November race
+   * (twigs, a gap between them), an oak here and there still holding its brown leaves.
+   * @returns {Mesh | null}
+   */
+  treeMesh() {
+    const v = this.v, th = v.sc.theme;
+    /** @type {any[]} */ const list = [];
+    for (const cell of v.aTrees?.values() ?? []) for (const t of cell) if (t.L) list.push(t);
+    if (!list.length) return null;
+    const bare = th.trees === 'bare', pal = bare ? ['#6b5f56', '#73665b', '#625a54', '#776a5f'] : ['#4f6a2e', '#5b7433', '#46612a', ...AUTUMN];
+    const oaks = ['#7d5530', '#8a6136', '#6f4b2b'];
+    const az = th.sun[0] * Math.PI * 2, el = 0.6, sun = /** @type {[number, number, number]} */ ([Math.cos(az) * Math.cos(el), Math.sin(az) * Math.cos(el), Math.sin(el)]);
+    const H = (/** @type {number} */ a, /** @type {number} */ b) => (Math.imul(a * 73856093 ^ b * 19349663, 83492791) >>> 0) / 4294967296;
+    const trees = list.map((t, i) => {
+      const oak = bare && H(i, 1) < 0.22, col = rgb((oak ? oaks : pal)[Math.floor(H(i, 2) * (oak ? oaks : pal).length)]);
+      return { x: t.x, y: t.y, z: this.land(t.x, t.y), h: t.h, base: t.L.base, r: t.L.r, near: t.L.near,
+        leafy: oak ? 0.8 : bare ? 0.42 : 0.9, col };
+    });
+    const { V, I } = treeGeometry(trees, sun, rgb('#4a4038'));
+    return { ...this.mesh(V, I, [], [0, 0]), lace: true };
   }
 
   /**
@@ -749,8 +825,15 @@ export class GroundGL {
     const az = th.sun[0] * Math.PI * 2, el = 0.6;
     gl.uniform3f(u.uSun, Math.cos(az) * Math.cos(el), Math.sin(az) * Math.cos(el), Math.sin(el));
     gl.uniform3f(u.uSnowC, 0.93, 0.945, 0.965);
+    const ph = this.photo;
+    if (ph) {
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, ph.t); gl.uniform1i(u.tP, 4);
+      gl.uniform4f(u.uPh, ph.box[0], ph.box[1], 1 / (ph.box[2] - ph.box[0]), 1 / (ph.box[3] - ph.box[1]));
+    }
     for (const m of this.meshes) {
       gl.uniform2f(u.uBias, m.bias[0], m.bias[1]);
+      gl.uniform4f(u.uPg, m.photo && ph ? ph.k : 0, ph?.g[0] ?? 1, ph?.g[1] ?? 1, ph?.g[2] ?? 1);
+      gl.uniform1f(u.uLace, m.lace ? 1 : 0);
       m.tex.forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[`t${k}`], k); });
       gl.depthMask(m.bias[0] <= 0 && !m.lines); // the course lies on the ground without hiding it from itself: its
       // stretches over each other are drawn one over the other in a fixed order, not by a depth that flickers between them

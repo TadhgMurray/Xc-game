@@ -22,7 +22,7 @@ const root = path.resolve(path.join(__dirname, '..')), out = path.resolve(opt('o
 const clips = +opt('clips', 3), frames = +opt('frames', 36), W = +opt('w', 960), H = +opt('h', 540);
 const FRACS = [0.12, 0.45, 0.78, 0.3, 0.62, 0.93].slice(0, clips);
 
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.json': 'application/json', '.webp': 'image/webp' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.json': 'application/json', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
 const srv = http.createServer((q, s) => {
   let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html';
   const f = path.join(root, p);

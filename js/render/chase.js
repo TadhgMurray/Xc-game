@@ -29,6 +29,7 @@ import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from '.
 import { agree, drive, fitGroundSteps, groundZ } from './ground.js';
 import { GroundGL, RecCtx, glWanted, landOf, occluder } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
+import { lidarOf, lidarPending, lidarTrees } from './lidar.js';
 
 // the verge in bands out from the course edge (m), each coloured as the venue's map has it
 const A_CELL = 40; // metres: the cells the map's trees are kept in
@@ -55,7 +56,8 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
 /** @typedef {import('../sim/race.js').Race} Race */
 /** @typedef {import('./scene.js').Scene} Scene the scene the view draws for */
 /** @typedef {ReturnType<import('../sim/weather.js').LiveWeather['state']>} Weather the live weather */
-/** @typedef {{ p: number, x: number, y: number, z: number, h: number, kind: string, v: number }} Tree */
+/** @typedef {{ p: number, x: number, y: number, z: number, h: number, kind: string, v: number,
+ *   L?: { base: number, r: number[], near: boolean } }} Tree L: measured (lidar.js), drawn in 3D */
 /**
  * @typedef {{ s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
  */
@@ -238,6 +240,8 @@ export class ChaseView {
    * @returns {Generator<void, void>} (it yields every few rows of the map)
    */
   *plantAerial(clear, elevLap) {
+    const L = lidarOf(this.sc.course.id);
+    if (L) { yield* this.plantLidar(L); return; }
     const aw = /** @type {import('./aerialWorld.js').AerialWorld} */ (this.scn?.aerial), sc = this.sc;
     const { X, Y, hwL, lap } = this, G = 30, grid = new Map(), REACH = 700, NG = Math.ceil(REACH / G);
     const KEY = (/** @type {number} */ gx, /** @type {number} */ gy) => (gx + 4096) * 8192 + gy + 4096;
@@ -277,6 +281,35 @@ export class ChaseView {
       const z = this.gnd ? groundZ(this.gnd, cx, cy) : this.terrain ? terrainZ(this.terrain, cx, cy) : elevLap(best) * EX; // on the land where it stands
       const t = { p: best, x: cx, y: cy, z, h, kind, v: Math.floor(R(4) * 6) }, key = this.aKey(cx, cy);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(t);
+    }
+  }
+  /**
+   * A venue measured from the air (lidar.js): every tree where it stands, as tall and wide as it is. Drawn in 3D with
+   * the ground (chaseGL.js treeMesh), not as pictures; none standing on the course (the course as drawn here can
+   * be a metre or two off the real one).
+   * @param {import('./lidar.js').Lidar} L @returns {Generator<void, void>}
+   */
+  *plantLidar(L) {
+    const { X, Y, hwL, lap } = this, G = 30, grid = new Map();
+    const KEY = (/** @type {number} */ gx, /** @type {number} */ gy) => (gx + 4096) * 8192 + gy + 4096;
+    for (let p = 0; p < lap; p += 2) {
+      const k = KEY(Math.floor(X[p] / G), Math.floor(Y[p] / G));
+      let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(p);
+    }
+    const all = lidarTrees(L);
+    for (let i = 0; i < all.length; i++) {
+      if (!(i % 800)) yield;
+      const t = all[i], gx = Math.floor(t.x / G), gy = Math.floor(t.y / G);
+      let best = -1, bd = 1e9;
+      for (let u = -4; u <= 4; u++) for (let w = -4; w <= 4; w++) {
+        const c = grid.get(KEY(gx + u, gy + w)); if (!c) continue;
+        for (const p of c) { const d = Math.hypot(X[p] - t.x, Y[p] - t.y); if (d < bd) { bd = d; best = p; } }
+      }
+      if (best >= 0 && bd < hwL[best] + 1) continue; // its stem on the course
+      const p = best >= 0 ? best : 0, z = this.gnd ? groundZ(this.gnd, t.x, t.y) : 0;
+      const tree = { p, x: t.x, y: t.y, z, h: t.h, kind: this.sc.treeKinds[i % this.sc.treeKinds.length], v: i % 6, L: { base: t.base, r: t.r, near: bd < 120 } };
+      const key = this.aKey(t.x, t.y);
+      let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(tree);
     }
   }
   /** [chance, distance out, spread] for each try at a tree at p @param {number} p @returns {number[][]} */
@@ -565,6 +598,7 @@ export class ChaseView {
   /** Scene.warmUp: one piece of what the first frame needs a call; true once done */
   warmUp() {
     const sc = this.sc;
+    if (!this.ready && lidarPending(sc.course.id)) return false; // (its land and trees still loading)
     if (!this.ready) { // a few milliseconds of it a call: all at once it was seconds of a frozen page on the way in
       const g = (this._bs ??= this.buildSteps()), t0 = performance.now();
       while (performance.now() - t0 < 12) if (g.next().done) { this._bs = undefined; break; }
@@ -706,6 +740,7 @@ export class ChaseView {
       const S = this._S ?? [];
       if (!S.length) return items;
       for (const cell of this.aTrees.values()) for (const t of cell) { // all of them: nothing pops in
+        if (t.L && this.glv) continue; // (drawn in 3D with the ground)
         const f = this.ahead(t.x, t.y, t.h);
         if (f) items.push({ s: this.sAtDepth(S, f), d: f, land: true, t, k: 'tree', wx: t.x, wy: t.y });
       }
