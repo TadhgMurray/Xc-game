@@ -111,7 +111,8 @@ void main() {
   if (uLace > 0.0) { // a tree's crown: leaves and twigs with gaps between (vW.x of it filled), solid far off
     vec3 q = floor(vP * 2.2);
     float h = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-    if (h > mix(vW.x, 1.0, smoothstep(35.0, 140.0, vD))) discard;
+    // (and thinned away right at the lens: a branch or a clump of leaves a metre off was half the picture)
+    if (h > mix(vW.x, 1.0, smoothstep(35.0, 140.0, vD)) * smoothstep(3.0, 12.0, vD)) discard;
     vec3 tc = mix(vC, uSnowC, uFog.z * 0.6);
     o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
     return;
@@ -164,7 +165,7 @@ const SPR = 9; // floats a sprite vertex: x, y, u, v, r, g, b, a, one over its d
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean,
- * photo?: boolean, lace?: boolean,
+ * photo?: boolean, lace?: boolean, wire?: boolean,
  * parts: Float32Array }} Mesh parts: its pieces, 8 numbers each (first index, how many, then the box round them: x0, y0,
  * z0, x1, y1, z1), so only those the lens can see are drawn */
 
@@ -429,8 +430,7 @@ export class GroundGL {
     yield;
     this.meshes.push({ ...this.groundMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
     yield;
-    const trees = this.treeMesh();
-    if (trees) this.meshes.push(trees);
+    for (const m of this.treeMesh()) this.meshes.push(m);
     yield;
     this.meshes.push(this.courseMesh([tex.trample, tex.dirt, tex.mud, tex.grit]));
     yield;
@@ -477,13 +477,13 @@ export class GroundGL {
   /**
    * The venue's trees as they stand (LiDAR, lidar.js), in 3D: null for a venue without. Bare in a November race
    * (twigs, a gap between them), an oak here and there still holding its brown leaves.
-   * @returns {Mesh | null}
+   * @returns {Mesh[]} the trees' wood and crowns, and their twigs
    */
   treeMesh() {
     const v = this.v, th = v.sc.theme;
     /** @type {any[]} */ const list = [];
     for (const cell of v.aTrees?.values() ?? []) for (const t of cell) if (t.L) list.push(t);
-    if (!list.length) return null;
+    if (!list.length) return [];
     const bare = th.trees === 'bare', pal = bare ? ['#6b5f56', '#73665b', '#625a54', '#776a5f'] : ['#4f6a2e', '#5b7433', '#46612a', ...AUTUMN];
     const oaks = ['#7d5530', '#8a6136', '#6f4b2b'];
     const az = th.sun[0] * Math.PI * 2, el = 0.6, sun = /** @type {[number, number, number]} */ ([Math.cos(az) * Math.cos(el), Math.sin(az) * Math.cos(el), Math.sin(el)]);
@@ -491,10 +491,12 @@ export class GroundGL {
     const trees = list.map((t, i) => {
       const oak = bare && H(i, 1) < 0.22, col = rgb((oak ? oaks : pal)[Math.floor(H(i, 2) * (oak ? oaks : pal).length)]);
       return { x: t.x, y: t.y, z: this.land(t.x, t.y), h: t.h, base: t.L.base, r: t.L.r, near: t.L.near,
-        leafy: oak ? 0.8 : bare ? 0.42 : 0.9, col };
+        leafy: oak ? 0.8 : bare ? 0.45 : 0.9, col, oak };
     });
-    const { V, I } = treeGeometry(trees, sun, rgb('#4a4038'));
-    return { ...this.mesh(V, I, [], [0, 0]), lace: true };
+    const { V, I, L } = treeGeometry(trees, sun, rgb('#4f463f'));
+    const out = [{ ...this.mesh(V, I, [], [0, 0]), lace: true }];
+    if (L.length) out.push({ ...this.mesh(V, L, [], [0, 0], 2), lace: true, wire: true });
+    return out;
   }
 
   /**
@@ -841,7 +843,7 @@ export class GroundGL {
       else gl.uniform3f(u.uRope, 0, 0, 0);
       gl.bindVertexArray(m.vao);
       // only the pieces in view (next to each other in the list: drawn in one go)
-      const P = m.parts, mode = m.lines ? gl.LINES : gl.TRIANGLES;
+      const P = m.parts, mode = m.lines || m.wire ? gl.LINES : gl.TRIANGLES;
       let a = -1, n = 0;
       for (let i = 0; i < P.length; i += 8) {
         if (!this.seen(P, i)) continue;

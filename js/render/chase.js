@@ -130,7 +130,8 @@ export class ChaseView {
   /** @type {Float64Array[] | undefined} */ _strips; // each strip's corners on the map, and their bounds (reground)
   /** @type {Sample[] | undefined} */ _S;
   /** @type {HTMLCanvasElement | undefined} */ _ghost;
-  /** @type {Generator<void, void> | undefined} */ _bs; // the build, begun a piece at a time (warmUp)
+  /** @type {Generator<void, void> | undefined} */ _bs;
+  /** @type {((x: number, y: number, m: number) => boolean) | undefined} */ _fanClr; // the build, begun a piece at a time (warmUp)
   /** @type {boolean | undefined} */ glWarm;
 
   /** @param {Scene} scene */
@@ -1406,8 +1407,18 @@ export class ChaseView {
     if (tr.terr[i] === 'track') return;
     const dens = sc.theme.crowd * 0.24 * (mm < 150 || D - mm < 350 ? 3 : 1) * (tr.grade[i] > 0.04 ? 2.2 : 1) *
         (tr.terr[i] === 'woods' ? 0.35 : 1) * crowdBy(sc.theme, mm);
-    if (H1(mm, 21) < dens && !inF(bridges, mm, 4)) items.push(
-        { s: mm + H1(mm, 23), k: 'fan', m: mm, side: H1(mm, 31) < 0.5 ? -1 : 1, off: 0.9 + H1(mm, 22) * 2.4 });
+    const it = /** @type {const} */ ({ s: mm + H1(mm, 23), k: 'fan', m: mm, side: H1(mm, 31) < 0.5 ? -1 : 1, off: 0.9 + H1(mm, 22) * 2.4 });
+    if (H1(mm, 21) < dens && !inF(bridges, mm, 4) && this.fanOK(it.s, it.side, it.off)) items.push(it);
+  }
+  /**
+   * Whether a fan off to `side` of the course at s, `off` past its edge, stands clear of the course: where two
+   * stretches run side by side, one beside the one stretch stood on the other.
+   * @param {number} s @param {number} side @param {number} off
+   */
+  fanOK(s, side, off) {
+    const c = (this._fanClr ??= courseClearGrid(this.X, this.Y, this.hwL, this.lap, 2));
+    const [x, y] = this.side(this.at(s), side * (this.hw(s) + off));
+    return c(x, y, 0.8);
   }
   /**
    * Stakes and rope on both edges at metre mm, and a km board. @param {Item[]} items @param {number} mm @param {{

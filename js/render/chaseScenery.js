@@ -694,8 +694,9 @@ export class ChaseScenery {
       for (let r = 1; r < rows; r++) {
         const salt = mm * 5 + r;
         if (H1(salt, 721) > this.th.crowd * (fin ? 0.45 : 0.19)) continue;
-        list.push({ s: mm + H1(salt, 722), k: 'fan', m: mm * 7 + r * 3, side: H1(salt, 723) < 0.5 ? -1 : 1, off: 1.1 +
+        const it = /** @type {const} */ ({ s: mm + H1(salt, 722), k: 'fan', m: mm * 7 + r * 3, side: H1(salt, 723) < 0.5 ? -1 : 1, off: 1.1 +
             r * 0.8 + H1(salt, 724) * 0.5 });
+        if (this.cv.fanOK(it.s, it.side, it.off)) list.push(it);
       }
     }
   }
@@ -713,7 +714,8 @@ export class ChaseScenery {
     const cv = this.cv, tr = this.sc.track, th = this.th, cs = cv.cs ?? 0, D = tr.D, real = this.real, per = real ?
         11 : 6;
     /** @type {Tufts} */
-    const P = { d: new Path2D(), m: new Path2D(), l: new Path2D(), y: new Path2D(), c: new Path2D(), cl: new Path2D() };
+    const P = { d: new Path2D(), m: new Path2D(), l: new Path2D(), y: new Path2D(), c: new Path2D(), cl: new Path2D(),
+      f1: new Path2D(), f2: new Path2D(), f3: new Path2D() };
     let lw = 1;
     for (let m = Math.ceil(cs + 1.5); m < cs + 80; m++) {
       const hw = cv.hw(m), i = tr.idx(clamp(m, 0, D - 1)), onT = m > D - 1 && tr.terr[i] !== 'track' ? 'grass' : tr.terr[i], cy = clipY(m);
@@ -723,7 +725,19 @@ export class ChaseScenery {
       const aw = this.aerial, at = aw ? cv.at(m) : null;
       const land = at && aw ? (/** @type {number} */ off) => { const [x, y] = cv.side(at, off); return aw.kindM(x, y); } : undefined;
       lw = Math.max(1, 0.013 * mid.k);
-      for (let j = 0; j < per; j++) this.tuft(P, m * per + j, { hw, onT, cy, bases, mid, land });
+      // by the square metre of ground in the picture, fixed to it: so many a metre of course across its whole width
+      // were thick far off and a few strays near the lens, where a row of the picture is only a few metres wide
+      const ux = Math.hypot(mid.ux, mid.uy) || 1, uSign = mid.ux >= 0 ? 1 : -1;
+      const ua = Math.max(-(hw + 6), Math.floor(Math.min(-mid.x, this.sc.W - mid.x) / ux) * uSign - 1);
+      const ub = Math.min(hw + 6, Math.ceil(Math.max(-mid.x, this.sc.W - mid.x) / ux) * uSign + 1);
+      const lo = Math.max(-(hw + 6), Math.min(ua, ub)), hi = Math.min(hw + 6, Math.max(ua, ub));
+      const keep = clamp((mid.k - 4) / (real ? 30 : 45), 0, 1), each = mid.k > 150 ? 4 : mid.k > 80 ? 3 : mid.k > 35 ? 2 : 1;
+      for (let u = Math.floor(lo); u < hi; u++) {
+        const cell = (m * 211 + u + 4096) * 4;
+        if (H1(cell, 811) > keep) continue;
+        for (let j = 0; j < each; j++) this.tuft(P, cell + j, { hw, onT, cy, bases, mid, land, at: u });
+      }
+      void per;
       // a dry country's trail runs between banks of straw-coloured grass, thick right to its edge
       if (th.dry && onT !== 'track' && onT !== 'paved') {
         for (let j = 0; j < 16; j++) this.tuft(P, 90000 + m * 16 + j, { hw, onT, cy, bases, mid, land, edge: j % 2 ? 1 : -1 });
@@ -735,6 +749,7 @@ export class ChaseScenery {
     ctx.strokeStyle = shade(g, -0.1); ctx.stroke(P.m);
     ctx.strokeStyle = mix(g, '#f1edc0', 0.3); ctx.stroke(P.l);
     ctx.strokeStyle = mix(g, '#d9c26a', 0.5); ctx.stroke(P.y);
+    ctx.fillStyle = '#8a5a2c'; ctx.fill(P.f1); ctx.fillStyle = '#b07a36'; ctx.fill(P.f2); ctx.fillStyle = '#6e4a2a'; ctx.fill(P.f3);
     ctx.fillStyle = shade(th.dirt, -0.12); ctx.fill(P.c);
     ctx.fillStyle = mix(th.dirt, '#fff2d6', 0.12); ctx.fill(P.cl);
   }
@@ -742,11 +757,11 @@ export class ChaseScenery {
    * One tuft of blades, or a clod or stone, into the batched paths.
    * @param {Tufts} P @param {number} salt
    * @param {{ hw: number, onT: string, cy: number, bases: (Basis | null)[], mid: Basis, edge?: number,
-   *   land?: (off: number) => string | null }} o
+   *   land?: (off: number) => string | null, at?: number }} o at: in the metre across from here
    */
-  tuft(P, salt, { hw, onT, cy, bases, mid, edge = 0, land }) {
+  tuft(P, salt, { hw, onT, cy, bases, mid, edge = 0, land, at }) {
     // (the edge's straw from a little off the course's edge: from right on it, the tall blades leant in over the course)
-    const off = edge ? edge * (hw + 0.4 + H1(salt, 801) ** 1.5 * 5.5) : (H1(salt, 801) * 2 - 1) * (hw + 6);
+    const off = edge ? edge * (hw + 0.4 + H1(salt, 801) ** 1.5 * 5.5) : at !== undefined ? at + H1(salt, 801) : (H1(salt, 801) * 2 - 1) * (hw + 6);
     const on = Math.abs(off) < hw, t = on ? onT : 'grass';
     if (onT === 'track' && !on && this.th.dry) return; // a stadium's mown infield and its concrete: no straw on them
     if (on && t === 'grass' && H1(salt, 806) < 0.6) return; // trampled flat on the line
@@ -759,6 +774,16 @@ export class ChaseScenery {
     const k = B.k, h2 = H1(salt, 803);
     // a dry country's verges stand knee-high (foxtail and wild oats gone to straw)
     const tall = this.th.dry && !on && onT !== 'track' && g !== 'lawn' ? (edge ? 3 + 2.6 * H1(salt, 808) : 2.6 + 2 * H1(salt, 808)) : 1; // a stadium infield is mown
+    // fallen leaves, blown out of the woods: the autumn's, and the bare trees' of a November race
+    const fall = this.th.trees === 'bare' || this.th.trees === 'autumn' || this.th.leaves;
+    if (fall && t !== 'paved' && H1(salt, 812) < (on ? 0.22 : 0.3)) {
+      const r = (0.035 + H1(salt, 813) * 0.04) * k, a = H1(salt, 814) * TAU, ca = Math.cos(a) * r, sa = Math.sin(a) * r;
+      const sq = clamp(Math.abs(B.vy) / Math.max(1, k) * 2, 0.35, 0.8);
+      const pf = [P.f1, P.f2, P.f3][rank(H1(salt, 815), [0.45, 0.75])];
+      pf.moveTo(x + ca, y + sa * sq); pf.lineTo(x - sa * 0.45, y + ca * 0.45 * sq); pf.lineTo(x - ca, y - sa * sq);
+      pf.lineTo(x + sa * 0.45, y - ca * 0.45 * sq); pf.closePath();
+      return;
+    }
     if (t === 'grass' || t === 'woods' || (t === 'dirt' && !on)) blades(
         [P.d, P.m, P.l, P.y][rank(h2, [0.4, 0.8, 0.93])], [x, y, k * tall], salt, h2);
     else if (t !== 'paved' && H1(salt, 809) < 0.25) { // now and then a clod or a stone, its shadow side
@@ -768,7 +793,7 @@ export class ChaseScenery {
     }
   }
 }
-/** @typedef {Record<'d' | 'm' | 'l' | 'y' | 'c' | 'cl', Path2D>} Tufts the batched paths of tufts() */
+/** @typedef {Record<'d' | 'm' | 'l' | 'y' | 'c' | 'cl' | 'f1' | 'f2' | 'f3', Path2D>} Tufts the batched paths of tufts() */
 /**
  * A tuft: three to five blades fanning out from (x, y), k pixels a metre there.
  * @param {Path2D} path @param {[number, number, number]} at @param {number} salt @param {number} h2 its height, 0..1
