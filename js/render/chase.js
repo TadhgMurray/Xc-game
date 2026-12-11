@@ -209,6 +209,8 @@ export class ChaseView {
         this.buckets[Math.floor(p / 8)].push({ p, x, y, z: zAt(x, y, p), h: tall, kind, v: Math.floor(R(5) * 6) });
       });
     }
+    const Lid = !course.track ? lidarOf(course.id) : null;
+    if (Lid && !this.scn?.aerial) yield* this.plantLidar(Lid); // measured from the air: its trees as they stand
     if (this.scn?.aerial) {
       yield;
       this.terrain = yield* buildTerrainSteps(this, this.scn.aerial, (p) => elevLap(p) * EX, sc.theme.rough, this.gnd);
@@ -315,6 +317,7 @@ export class ChaseView {
   }
   /** [chance, distance out, spread] for each try at a tree at p @param {number} p @returns {number[][]} */
   triesAt(p) {
+    if (!this.sc.course.track && lidarOf(this.sc.course.id)) return []; // (its trees are the ones measured: plantLidar)
     const th = this.sc.theme, woods = this.terrL[p] === 'woods';
     if (this.sc.course.track) return [[0.12, 40, 40]];
     if (this.scn?.aerial) return []; // its map says where the trees are (plantAerial)

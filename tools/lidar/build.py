@@ -21,6 +21,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument('npz'); ap.add_argument('--out', required=True); ap.add_argument('--id', default='lavern')
 ap.add_argument('--step', type=float, default=4.0)
 ap.add_argument('--box', type=float, nargs=4, help='x0 y0 x1 y1 to keep (default: the cloud)')
+ap.add_argument('--source', default='USGS 3DEP airborne LiDAR')
 o = ap.parse_args()
 
 d = np.load(o.npz)
@@ -28,8 +29,10 @@ x, y, z, c, rn, nr = (d[k] for k in ('x', 'y', 'z', 'c', 'rn', 'nr'))
 if o.box:
     k = (x >= o.box[0]) & (x < o.box[2]) & (y >= o.box[1]) & (y < o.box[3])
     x, y, z, c, rn, nr = x[k], y[k], z[k], c[k], rn[k], nr[k]
-x0, y0 = np.floor(x.min()), np.floor(y.min())
-x1, y1 = np.ceil(x.max()), np.ceil(y.max())
+if o.box: x0, y0, x1, y1 = np.floor(o.box[0]), np.floor(o.box[1]), np.ceil(o.box[2]), np.ceil(o.box[3])
+else:
+    x0, y0 = np.floor(x.min()), np.floor(y.min())
+    x1, y1 = np.ceil(x.max()), np.ceil(y.max())
 
 # ---------------------------------------------------------------- the land
 S = o.step
@@ -143,12 +146,12 @@ T[:, 3] = np.round(trees[:, 3] * 10); T[:, 4] = np.round(trees[:, 4] * 10)
 for q in range(4): T[:, 5 + q] = np.round(trees[:, 5 + q] * 10)
 dens = np.round(trees[:, 9] * 255).astype(np.uint8)
 with open(o.out, 'w') as f:
-    f.write(f"// {o.id}: the land and its trees from USGS 3DEP airborne LiDAR (tools/lidar/build.py; do not edit).\n")
-    f.write("// x east, y north in metres from the course origin. dem: rows south to north, (h - z0) * 20 as uint16.\n")
+    f.write(f"// {o.id}: the land and its trees from {o.source} (tools/lidar/build.py; do not edit).\n")
+    f.write("// x, y: the game's world metres (east, north). dem: rows south to north, (h - z0) * 20 as uint16.\n")
     f.write("// trees: int16 x 9 each: x*10, y*10, (ground - z0)*20, height*10, crown base*10, crown radius*10 at four heights.\n")
     f.write("export const LIDAR = " + json.dumps(dict(
         id=o.id, x0=float(x0), y0=float(y0), z0=z0, step=S, nx=nx, ny=ny, dem=b64(D),
-        nt=len(trees), trees=b64(T))) + ";\n")
+        nt=len(trees), trees=b64(T), box=[float(x0), float(y0), float(x1), float(y1)])) + ";\n")
 print('wrote', o.out)
 
 # a picture to check it by

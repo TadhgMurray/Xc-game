@@ -8,10 +8,14 @@
  *   T: Int16Array, nt: number, photo: HTMLCanvasElement | HTMLImageElement | null, box: [number, number, number, number] }} Lidar
  *   box: the photo's ground, x0 y0 x1 y1 */
 
-/** what each venue has, and the photo's ground (x0, y0, x1, y1 in its metres east and north) */
-const HAS = /** @type {Record<string, { mod: () => Promise<{ LIDAR: any }>, photo: string, box: [number, number, number, number] }>} */ ({
-  lavern: { mod: () => import('../data/lidar/lavern.js'), photo: 'img/lavern-aerial.jpg', box: [-900, -1190, 370, 470] },
+/** the venues measured, each its data module (esbuild makes each a chunk of its own, fetched only for a race there);
+ * its photo is img/<id>-aerial.jpg and the photo's ground (x0, y0, x1, y1 in game metres) is the module's box */
+const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
+  lavern: () => import('../data/lidar/lavern.js'),
+  mtsac: () => import('../data/lidar/mtsac.js'),
 });
+/** boxes of modules built before they carried one */
+const OLDBOX = /** @type {Record<string, [number, number, number, number]>} */ ({ lavern: [-900, -1190, 370, 470] });
 
 /** @type {Map<string, Lidar | null>} */ const DONE = new Map();
 /** @type {Map<string, Promise<void>>} */ const PEND = new Map();
@@ -24,14 +28,14 @@ export function loadLidar(id) {
     if (typeof Image === 'undefined') { res(null); return; }
     const im = new Image();
     im.onload = () => res(im); im.onerror = () => res(null);
-    try { im.src = new URL(h.photo, document.baseURI).href; } catch { res(null); }
+    try { im.src = new URL(`img/${id}-aerial.jpg`, document.baseURI).href; } catch { res(null); }
   });
-  PEND.set(id, Promise.all([h.mod(), photo]).then(([m, ph]) => {
+  PEND.set(id, Promise.all([h(), photo]).then(([m, ph]) => {
     const L = m.LIDAR, bin = (/** @type {string} */ s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
     const D = new Uint16Array(bin(L.dem)), H = new Float32Array(D.length);
     for (let k = 0; k < D.length; k++) H[k] = L.z0 + D[k] / 20;
     DONE.set(id, { x0: L.x0, y0: L.y0, z0: L.z0, step: L.step, nx: L.nx, ny: L.ny, H, T: new Int16Array(bin(L.trees)), nt: L.nt,
-      photo: /** @type {HTMLImageElement | null} */ (ph), box: h.box });
+      photo: /** @type {HTMLImageElement | null} */ (ph), box: L.box ?? OLDBOX[id] });
   }).catch((e) => { console.warn('LiDAR unavailable', e); DONE.set(id, null); }).finally(() => PEND.delete(id)));
 }
 /** whether a venue's LiDAR is still on its way @param {string} id */
@@ -172,7 +176,7 @@ export function treeGeometry(trees, sun, bark) {
       }
     }
     // the crown's shape: the haze of fine twigs (or the oak's leaves); far off the whole tree
-    const seg = t.near ? 9 : 6, rings = t.near ? 6 : 3, fill = t.near ? (t.oak ? 0.5 : 0.1) : t.leafy;
+    const seg = t.near ? 9 : 6, rings = t.near ? 6 : 3, fill = t.near && t.leafy < 0.6 ? 0.1 : t.near && t.oak ? 0.5 : t.leafy;
     const c0 = V.length / 13;
     for (let j = 0; j <= rings; j++) {
       const f = j / rings, z = base + CH * f, Rr = j === rings ? 0 : env(z);

@@ -42,7 +42,12 @@ export function demOf(id, placed) {
     };
   }
   // measured from the air (lidar.js, 4 m, in the same metres as the grid: no fit): that, eased into the grid at its edge
-  if (L && f && !d?.fit) {
+  if (L && !f) { // measured only from the air: that, its edge carried on past it
+    f = (/** @type {number} */ x, /** @type {number} */ y) => {
+      const xc = Math.min(Math.max(x, L.x0 + L.step), L.x0 + (L.nx - 1) * L.step), yc = Math.min(Math.max(y, L.y0 + L.step), L.y0 + (L.ny - 1) * L.step);
+      return /** @type {number} */ (lidarZ(L, xc, yc));
+    };
+  } else if (L && f) {
     const g = f;
     f = (/** @type {number} */ x, /** @type {number} */ y) => {
       const e = lidarIn(L, x, y);

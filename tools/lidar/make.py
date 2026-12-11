@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""
+One course from the air, end to end, in the game's own world metres:
+  - the newest USGS 3DEP LiDAR survey that covers it (resources.geojson, from github.com/hobuinc/usgs-lidar)
+  - its points round the course (fetch.py), turned into the world by the course's fit (geofit.py)
+  - the land and trees (build.py) -> js/data/lidar/<id>.js
+  - the NAIP aerial photograph, warped into the world -> img/<id>-aerial.jpg
+
+  python3 make.py --id vcp --fit fits/vcp.json --courses courses.json --resources resources.geojson --repo /path/to/harrier
+"""
+import argparse, json, math, os, re, subprocess, sys, urllib.request, io
+import numpy as np
+
+ap = argparse.ArgumentParser()
+ap.add_argument('--id', required=True); ap.add_argument('--fit', required=True); ap.add_argument('--courses', required=True)
+ap.add_argument('--resources', required=True); ap.add_argument('--repo', required=True)
+ap.add_argument('--margin', type=float, default=320); ap.add_argument('--work', default='work')
+ap.add_argument('--survey', default=None)
+o = ap.parse_args()
+HERE = os.path.dirname(os.path.abspath(__file__))
+F = json.load(open(o.fit)); C = json.load(open(o.courses))[o.id]
+A = np.array(F['A'])  # world -> metres east/north of (lat, lon)
+M, t = A[:, :2], A[:, 2]; Minv = np.linalg.inv(M)
+bx = C['bbox']; m = o.margin
+W = [bx[0] - m, bx[1] - m, bx[2] + m, bx[3] + m]  # the world box
+corners = np.array([[W[0], W[1]], [W[2], W[1]], [W[2], W[3]], [W[0], W[3]]])
+EN = corners @ M.T + t
+E = [EN[:, 0].min() - 5, EN[:, 1].min() - 5, EN[:, 0].max() + 5, EN[:, 1].max() + 5]
+lat0, lon0 = F['lat'], F['lon']
+KX = 111320 * math.cos(math.radians(lat0)); KY = 110540
+ll = [(lon0 + e / KX, lat0 + n / KY) for e, n in EN]
+
+# ---------------------------------------------------------------- the survey
+def inside(pt, ring):
+    x, y = pt; c = False
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]):
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1: c = not c
+    return c
+def covers(geom, pts):
+    polys = geom['coordinates'] if geom['type'] == 'MultiPolygon' else [geom['coordinates']]
+    return all(any(inside(p, [tuple(q) for q in poly[0]]) for poly in polys) for p in pts)
+if o.survey: name = o.survey
+else:
+    R = json.load(open(o.resources))['features']
+    cands = []
+    for f in R:
+        if covers(f['geometry'], ll):
+            nm = f['properties']['name']
+            yr = re.findall(r'(?:19|20)\d\d', nm) or [str(2000 + int(y)) for y in re.findall(r'_[A-Z](\d\d)$', nm)]
+            cands.append((int(yr[-1]) if yr else 0, f['properties']['count'], f['properties']['name']))
+    if not cands: sys.exit(f'{o.id}: no survey covers it')
+    cands.sort(reverse=True)
+    print(o.id, 'surveys', cands[:4])
+    name = cands[0][2]
+print(o.id, 'survey', name)
+os.makedirs(o.work, exist_ok=True)
+raw = os.path.join(o.work, f'{o.id}_en.npz')
+if not os.path.exists(raw):
+    subprocess.run([sys.executable, '-u', os.path.join(HERE, 'fetch.py'), '--ept', name, '--lat', str(lat0), '--lon', str(lon0),
+                    '--box', *map(str, E), '--out', raw], check=True)
+# into the world
+d = dict(np.load(raw))
+en = np.stack([d['x'] - t[0], d['y'] - t[1]], 1) @ Minv.T
+d['x'], d['y'] = en[:, 0].astype(np.float32), en[:, 1].astype(np.float32)
+wnpz = os.path.join(o.work, f'{o.id}_world.npz')
+np.savez(wnpz, **d)
+out = os.path.join(o.repo, 'js', 'data', 'lidar', f'{o.id}.js')
+subprocess.run([sys.executable, os.path.join(HERE, 'build.py'), wnpz, '--out', out, '--id', o.id, '--box', *map(str, W),
+                '--source', f'{name} (USGS 3DEP), placed by tools/lidar/geofit.py: mean {F["mean"]:.1f} m off the OSM paths'], check=True)
+try: os.replace(out + '.png', os.path.join(o.work, f'{o.id}.png'))
+except OSError: pass
+
+# ---------------------------------------------------------------- the photograph, warped into the world
+from PIL import Image
+R6 = 6378137.0
+def merc(lon, lat): return math.radians(lon) * R6, math.log(math.tan(math.pi / 4 + math.radians(lat) / 2)) * R6
+k = 1 / math.cos(math.radians(lat0))
+X0, Y0 = merc(lon0, lat0)
+res = 0.6
+pw, ph = int((E[2] - E[0]) / res), int((E[3] - E[1]) / res)
+b = (X0 + E[0] * k, Y0 + E[1] * k, X0 + E[2] * k, Y0 + E[3] * k)
+def naip(b, w, h):
+    url = ('https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?'
+           f'bbox={b[0]},{b[1]},{b[2]},{b[3]}&bboxSR=3857&imageSR=3857&size={w},{h}&format=jpgpng&f=image')
+    for k in range(4):
+        try:
+            data = urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'harrier-course-tool/1.0'}), timeout=180).read()
+            return Image.open(io.BytesIO(data)).convert('RGB')
+        except Exception as e:
+            print('  naip retry', k, e, data[:200] if 'data' in dir() else '')
+    raise SystemExit('no photo')
+# in tiles of at most 2000 px a side (the server's limit is 4000)
+T = 2000; img = Image.new('RGB', (pw, ph))
+for j0 in range(0, ph, T):
+    for i0 in range(0, pw, T):
+        w, h = min(T, pw - i0), min(T, ph - j0)
+        bb = (b[0] + (b[2] - b[0]) * i0 / pw, b[3] - (b[3] - b[1]) * (j0 + h) / ph,
+              b[0] + (b[2] - b[0]) * (i0 + w) / pw, b[3] - (b[3] - b[1]) * j0 / ph)
+        img.paste(naip(bb, w, h).resize((w, h)), (i0, j0))
+pw, ph = img.size
+# output pixel (i, j) (row 0 north) -> world (W0 + i r, W3 - j r) -> EN -> photo pixel
+r = res; ow, oh = int((W[2] - W[0]) / r), int((W[3] - W[1]) / r)
+# EN = M w + t;  photo px = ((e - E0)/res', (E3 - n)/res'')
+sx, sy = (E[2] - E[0]) / pw, (E[3] - E[1]) / ph
+a11, a12 = M[0, 0] * r / sx, -M[0, 1] * r / sx
+a13 = (M[0, 0] * W[0] + M[0, 1] * W[3] + t[0] - E[0]) / sx
+a21, a22 = -M[1, 0] * r / sy, M[1, 1] * r / sy
+a23 = (E[3] - (M[1, 0] * W[0] + M[1, 1] * W[3] + t[1])) / sy
+warped = img.transform((ow, oh), Image.AFFINE, (a11, a12, a13, a21, a22, a23), resample=Image.BILINEAR)
+jpg = os.path.join(o.repo, 'img', f'{o.id}-aerial.jpg')
+warped.save(jpg, quality=80, optimize=True)
+print(o.id, 'photo', ow, oh, os.path.getsize(jpg) // 1024, 'KB; box', [round(v, 1) for v in W])
+json.dump(dict(id=o.id, box=W, survey=name), open(os.path.join(o.work, f'{o.id}.done.json'), 'w'))

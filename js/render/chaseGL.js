@@ -475,6 +475,30 @@ export class GroundGL {
   }
 
   /**
+   * The venue's photograph as numbers (lidar.js), its colour at a world point averaged over r metres round it; null
+   * without one, or outside it. @returns {((x: number, y: number, r: number) => [number, number, number] | null) | null}
+   */
+  photoPix() {
+    const L = lidarOf(this.v.sc.course.id), im = L?.photo;
+    if (!L || !im || typeof document === 'undefined') return null;
+    const [x0, y0, x1, y1] = L.box, w = Math.min(1024, im.width), h = Math.max(1, Math.round((w * im.height) / im.width));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true }));
+    x.drawImage(im, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data, sx = w / (x1 - x0), sy = h / (y1 - y0);
+    return (px, py, r) => {
+      const ci = (px - x0) * sx, cj = (y1 - py) * sy, ri = Math.max(0, Math.round(r * sx));
+      if (ci < 0 || cj < 0 || ci >= w || cj >= h) return null;
+      const m = [0, 0, 0]; let n = 0;
+      for (let j = Math.max(0, Math.round(cj) - ri); j <= Math.min(h - 1, Math.round(cj) + ri); j++)
+        for (let i = Math.max(0, Math.round(ci) - ri); i <= Math.min(w - 1, Math.round(ci) + ri); i++) {
+          const q = (j * w + i) * 4; m[0] += d[q]; m[1] += d[q + 1]; m[2] += d[q + 2]; n++;
+        }
+      return n ? [m[0] / n / 255, m[1] / n / 255, m[2] / n / 255] : null;
+    };
+  }
+
+  /**
    * The venue's trees as they stand (LiDAR, lidar.js), in 3D: null for a venue without. Bare in a November race
    * (twigs, a gap between them), an oak here and there still holding its brown leaves.
    * @returns {Mesh[]} the trees' wood and crowns, and their twigs
@@ -484,12 +508,29 @@ export class GroundGL {
     /** @type {any[]} */ const list = [];
     for (const cell of v.aTrees?.values() ?? []) for (const t of cell) if (t.L) list.push(t);
     if (!list.length) return [];
-    const bare = th.trees === 'bare', pal = bare ? ['#6b5f56', '#73665b', '#625a54', '#776a5f'] : ['#4f6a2e', '#5b7433', '#46612a', ...AUTUMN];
+    const bare = th.trees === 'bare', fall = th.trees === 'autumn' || !!th.leaves;
+    const pal = bare ? ['#6b5f56', '#73665b', '#625a54', '#776a5f'] : th.trees === 'conifer' ? ['#2f4a2c', '#365234', '#2a4030'] :
+      th.trees === 'eucalyptus' || th.oaks ? ['#4f5c3a', '#5d6b45', '#46523a', '#3e4f2e'] : ['#4f6a2e', '#5b7433', '#46612a', ...(fall ? AUTUMN : [])];
     const oaks = ['#7d5530', '#8a6136', '#6f4b2b'];
     const az = th.sun[0] * Math.PI * 2, el = 0.6, sun = /** @type {[number, number, number]} */ ([Math.cos(az) * Math.cos(el), Math.sin(az) * Math.cos(el), Math.sin(el)]);
     const H = (/** @type {number} */ a, /** @type {number} */ b) => (Math.imul(a * 73856093 ^ b * 19349663, 83492791) >>> 0) / 4294967296;
+    // its leaves the colour the photograph has them (a summer photograph): each crown its own, a dark conifer by a pale
+    // ash; in an autumn race the broadleaves among them (the paler, yellower crowns) turned
+    const ph = this.photoPix();
     const trees = list.map((t, i) => {
-      const oak = bare && H(i, 1) < 0.22, col = rgb((oak ? oaks : pal)[Math.floor(H(i, 2) * (oak ? oaks : pal).length)]);
+      const oak = bare && H(i, 1) < 0.22;
+      let col = rgb((oak ? oaks : pal)[Math.floor(H(i, 2) * (oak ? oaks : pal).length)]);
+      const pc = !bare && ph ? ph(t.x, t.y, Math.max(1, t.L.r[1] * 0.35)) : null;
+      if (pc) {
+        // brought up to a lit crown's brightness (from above, a crown is half in its own shade), a little more colour
+        const lum = 0.3 * pc[0] + 0.55 * pc[1] + 0.15 * pc[2], lift = clamp(0.28 / Math.max(0.05, lum), 0.9, 2);
+        const own = /** @type {[number, number, number]} */ (pc.map((c) => clamp((lum + (c - lum) * 1.8) * lift, 0, 1)));
+        const broad = (pc[0] + pc[1]) / 2 - pc[2] * 0.9 + H(i, 3) * 0.12 > 0.17; // (yellow-green, not blue-black)
+        if (fall && broad && H(i, 4) < 0.85) {
+          const a = rgb(AUTUMN[Math.floor(H(i, 5) * AUTUMN.length)]);
+          col = /** @type {[number, number, number]} */ (a.map((c, k) => c * 0.75 + own[k] * 0.25));
+        } else col = /** @type {[number, number, number]} */ (own.map((c, k) => c * 0.65 + col[k] * 0.35));
+      }
       return { x: t.x, y: t.y, z: this.land(t.x, t.y), h: t.h, base: t.L.base, r: t.L.r, near: t.L.near,
         leafy: oak ? 0.8 : bare ? 0.45 : 0.9, col, oak };
     });
