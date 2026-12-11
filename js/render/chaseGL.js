@@ -25,6 +25,11 @@ const NEAR = 0.35, FAR = 9000, OUT = 6000; // the lens's near and far planes; ho
 /** @type {Record<string, string>} */
 const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 
+/** @type {Map<string, [number, number, number]>} */ const RGB = new Map();
+const WHITE = [1, 1, 1];
+/** rgb(), each colour worked out once @param {string} hex */
+const rgbOf = (hex) => { let c = RGB.get(hex); if (!c) { c = rgb(hex); if (RGB.size > 4096) RGB.clear(); RGB.set(hex, c); } return c; };
+
 /** whether the 3D ground is wanted: not with ?gl=0 */
 export function glWanted() {
   try { return new URLSearchParams(globalThis.location?.search ?? '').get('gl') !== '0'; } catch { return true; }
@@ -139,7 +144,9 @@ const SPR = 9; // floats a sprite vertex: x, y, u, v, r, g, b, a, one over its d
 /** the log depth a distance d is tested at (as the fragment shader's) @param {number} d */
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
-/** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean }} Mesh */
+/** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean,
+ * parts: Float32Array }} Mesh parts: its pieces, 8 numbers each (first index, how many, then the box round them: x0, y0,
+ * z0, x1, y1, z1), so only those the lens can see are drawn */
 
 export class GroundGL {
   /** @param {View} v @param {boolean} [lazy] its meshes made later, a piece at a time (more) */
@@ -224,7 +231,23 @@ export class GroundGL {
     const [x, y, w, h] = r, x0 = x * dpr, y0 = y * dpr, x1 = (x + w) * dpr, y1 = (y + h) * dpr;
     if (w <= 0 || h <= 0) return;
     this.push(img, [x0, y0, 0, 0, x1, y0, 1, 0, x1, y1, 1, 1, x0, y0, 0, 0, x1, y1, 1, 1, x0, y1, 0, 1],
-        col ? rgb(col) : [1, 1, 1], alpha, d, img ? profileOf(img) : null);
+        col ? rgbOf(col) : WHITE, alpha, d, img ? profileOf(img) : null);
+  }
+  /**
+   * Many solid rectangles standing d from the lens (a near tree's bark, a pixel at a time): one lot of triangles a
+   * colour. @param {[number, number, number, number, string][]} R x, y, w, h (css pixels), colour @param {number} d
+   * @param {number} alpha @param {number} dpr
+   */
+  rects(R, d, alpha, dpr) {
+    /** @type {Map<string, number[]>} */ const by = new Map();
+    for (const [x, y, w, h, col] of R) {
+      if (w <= 0 || h <= 0) continue;
+      const x0 = x * dpr, y0 = y * dpr, x1 = (x + w) * dpr, y1 = (y + h) * dpr;
+      let T = by.get(col);
+      if (!T) by.set(col, (T = []));
+      T.push(x0, y0, 0, 0, x1, y0, 1, 0, x1, y1, 1, 1, x0, y0, 0, 0, x1, y1, 1, 1, x0, y1, 0, 1);
+    }
+    for (const [col, T] of by) this.push(null, T, rgbOf(col), alpha, d, null);
   }
   /**
    * Triangles standing d from the lens: x, y (canvas pixels), u, v in fours, three a triangle; an image's (or a solid
@@ -349,7 +372,12 @@ export class GroundGL {
    * A mesh from its vertices: position, colour, texture weights and normal (3 + 3 + 4 + 3 floats each), and triangles.
    * @param {Float32Array} V @param {Uint32Array} I @param {WebGLTexture[]} tex @param {[number, number]} bias
    */
-  mesh(V, I, tex, bias) {
+  mesh(V, I, tex, bias, prim = 3) {
+    // the pieces: where the triangles may be drawn in any order (each hides what's behind it), by square of land;
+    // else (the course over itself in a fixed order, the rope's lines) in their own order, a run at a time
+    const free = prim === 3 && bias[0] <= 0;
+    const parts = pieces(V, I, prim, free);
+    I = parts.I;
     const gl = this.gl, vao = /** @type {WebGLVertexArrayObject} */ (gl.createVertexArray());
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -364,7 +392,7 @@ export class GroundGL {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    return { vao, n: I.length, tex, bias };
+    return { vao, n: I.length, tex, bias, parts: parts.P };
   }
 
   /** the ground's meshes, a piece at a time (a generator) @returns {Generator<void, void>} */
@@ -674,9 +702,28 @@ export class GroundGL {
       }
     }
     if (!I.length) return null;
-    return { ...this.mesh(Float32Array.from(V), Uint32Array.from(I), tex, /** @type {[number, number]} */ ([0, 0])), lines: true };
+    return { ...this.mesh(Float32Array.from(V), Uint32Array.from(I), tex, /** @type {[number, number]} */ ([0, 0]), 2), lines: true };
   }
 
+  /**
+   * Could the lens see any of a piece's box (P[i + 2 ..] x0, y0, z0, x1, y1, z1)? No when all of it is behind the lens,
+   * or all of it off one side of the picture, or all below its foot. @param {Float32Array} P @param {number} i
+   */
+  seen(P, i) {
+    const v = this.v, W = 2 * v.cx, H = Math.max(v.sc.H, v.cyS / 0.44), m = 0.15 * W;
+    let behind = 0, left = 0, right = 0, below = 0;
+    for (let c = 0; c < 8; c++) {
+      const x = P[i + 2 + (c & 1 ? 3 : 0)], y = P[i + 3 + (c & 2 ? 3 : 0)], z = P[i + 4 + (c & 4 ? 3 : 0)];
+      const q = v.cs3(x, y, z);
+      if (q[2] < NEAR) { behind++; continue; }
+      const sx = v.cx + (q[0] * v.F) / q[2], sy = v.cyS - (q[1] * v.F) / q[2];
+      if (sx < -m) left++; else if (sx > W + m) right++;
+      if (sy > H + m) below++;
+    }
+    if (behind === 8) return false;
+    if (behind) return true; // (part behind, part not: its corners' places on the picture say nothing)
+    return left < 8 && right < 8 && below < 8;
+  }
   /**
    * Draw the ground as the camera sees it, onto ctx (whose transform is the view's: css pixels at dpr). @param
    * {CanvasRenderingContext2D} ctx @param {{ fogD: number, fogK: number, snow: number, ropeNear?: number }} o
@@ -710,7 +757,16 @@ export class GroundGL {
       if (m.lines) gl.uniform3f(u.uRope, v.lapPos((v.cs ?? 0) + 2), ropeNear - 2, v.lap);
       else gl.uniform3f(u.uRope, 0, 0, 0);
       gl.bindVertexArray(m.vao);
-      gl.drawElements(m.lines ? gl.LINES : gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0);
+      // only the pieces in view (next to each other in the list: drawn in one go)
+      const P = m.parts, mode = m.lines ? gl.LINES : gl.TRIANGLES;
+      let a = -1, n = 0;
+      for (let i = 0; i < P.length; i += 8) {
+        if (!this.seen(P, i)) continue;
+        if (a >= 0 && a + n === P[i]) { n += P[i + 1]; continue; }
+        if (n) gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
+        a = P[i]; n = P[i + 1];
+      }
+      if (n) gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
     }
     gl.bindVertexArray(null);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -736,8 +792,16 @@ const FROZEN = new WeakSet();
 export const freeze = (c) => { FROZEN.add(c); return c; };
 
 /** @param {string} s @returns {[number, number, number, number] | null} r, g, b (0 to 1), alpha */
+/** @type {Map<string, [number, number, number, number] | null>} */ const COLS = new Map();
+/** @param {string} s @returns {[number, number, number, number] | null} r, g, b (0 to 1), alpha (each worked out once) */
 function colorOf(s) {
   if (typeof s !== 'string') return null;
+  let c = COLS.get(s);
+  if (c === undefined) { c = colorOf1(s); if (COLS.size > 8192) COLS.clear(); COLS.set(s, c); }
+  return c;
+}
+/** @param {string} s @returns {[number, number, number, number] | null} */
+function colorOf1(s) {
   if (s[0] === '#') {
     const h = s.length === 4 ? [...s.slice(1)].map((c) => c + c).join('') : s.slice(1, 7);
     const n = parseInt(h, 16);
@@ -770,15 +834,16 @@ export class RecCtx {
     /** @type {number[][]} subpaths, canvas pixels */ this.P = [];
     /** @type {number[][]} each subpath's corners' own distances (or NaN: the thing's) */ this.PD = [];
     /** the distance of the next corner given, if the drawing knows it (ChaseView.path) */ this.nextD = NaN;
-    /** @type {any[]} */ this.mark = [];
+    /** @type {any[]} */ this.mark = [0, 0, 0, 0, 0, [0, 0, 0, 0]];
     // anything not here can't be put in the 3D picture: the canvas's other methods are stubs that say so (stubbed once
     // below, on the class: a Proxy round it made every property read a frame slow)
   }
   /** start a thing d from the lens @param {number} d */
   begin(d) {
-    const g = this.g, R = g.runs, t = this.real.getTransform();
-    this.mark = [g.sn, R.length, R.length ? R[R.length - 1][2] : 0, g.boxes.length, g.profs.length, [...g.dirty]];
-    this.ok = true; this.d = d; this.m = [t.a, t.b, t.c, t.d, t.e, t.f]; this.st = [];
+    const g = this.g, R = g.runs, t = this.real.getTransform(), M = this.mark;
+    M[0] = g.sn; M[1] = R.length; M[2] = R.length ? R[R.length - 1][2] : 0; M[3] = g.boxes.length; M[4] = g.profs.length;
+    const D = /** @type {number[]} */ (M[5]); D[0] = g.dirty[0]; D[1] = g.dirty[1]; D[2] = g.dirty[2]; D[3] = g.dirty[3];
+    this.ok = true; this.d = d; this.m = [t.a, t.b, t.c, t.d, t.e, t.f]; if (this.st?.length) this.st = [];
     this.globalAlpha = this.real.globalAlpha; this.fillStyle = '#000'; this.strokeStyle = '#000'; this.lineWidth = 1;
     this.globalCompositeOperation = 'source-over'; this.filter = 'none'; this.P = []; this.PD = []; this.nextD = NaN;
   }
@@ -786,7 +851,7 @@ export class RecCtx {
   end() {
     if (this.ok && this.globalCompositeOperation === 'source-over') return true;
     const g = this.g, [sn, nr, last, nb, np, dirty] = this.mark;
-    g.sn = sn; g.runs.length = nr; if (nr) g.runs[nr - 1][2] = last; g.boxes.length = nb; g.profs.length = np; g.dirty = dirty;
+    g.sn = sn; g.runs.length = nr; if (nr) g.runs[nr - 1][2] = last; g.boxes.length = nb; g.profs.length = np; g.dirty = [...dirty];
     return false;
   }
   /** @param {number} x @param {number} y @returns {[number, number]} */
@@ -949,6 +1014,51 @@ function terrainCol(T, x, y) {
 }
 
 /** two triangles a cell of an nx by ny grid of corners @param {number} nx @param {number} ny */
+/**
+ * A mesh's pieces (Mesh.parts), and its indices put in their order. free: triangles are gathered by the square of land
+ * they're on (64 m); else they stay in order, a run of 768 indices a piece.
+ * @param {Float32Array} V @param {Uint32Array} I @param {number} prim @param {boolean} free
+ * @returns {{ I: Uint32Array, P: Float32Array }}
+ */
+function pieces(V, I, prim, free) {
+  const nT = Math.floor(I.length / prim), S = 13;
+  /** @type {number[]} each primitive's piece */ let key = [];
+  let order = Uint32Array.from({ length: nT }, (_, t) => t);
+  if (free && nT) {
+    const TS = 64;
+    let x0 = Infinity, y0 = Infinity;
+    for (let k = 0; k < I.length; k++) { x0 = Math.min(x0, V[I[k] * S]); y0 = Math.min(y0, V[I[k] * S + 1]); }
+    // (the skirt out to the haze: its own pieces, by where its first corner is clamped to)
+    const cx = new Float64Array(nT), cy = new Float64Array(nT);
+    for (let t = 0; t < nT; t++) {
+      let sx = 0, sy = 0;
+      for (let e = 0; e < prim; e++) { const o = I[t * prim + e] * S; sx += V[o]; sy += V[o + 1]; }
+      cx[t] = sx / prim; cy[t] = sy / prim;
+    }
+    const kx = (t) => Math.max(0, Math.min(255, Math.floor((cx[t] - x0) / TS)));
+    const ky = (t) => Math.max(0, Math.min(255, Math.floor((cy[t] - y0) / TS)));
+    key = Array.from({ length: nT }, (_, t) => ky(t) * 256 + kx(t));
+    order.sort((a, b) => key[a] - key[b] || a - b);
+  } else key = Array.from({ length: nT }, (_, t) => Math.floor((t * prim) / 768));
+  const J = new Uint32Array(nT * prim), P = [];
+  let start = 0;
+  for (let r = 0; r < nT; r++) {
+    const t = order[r];
+    for (let e = 0; e < prim; e++) J[r * prim + e] = I[t * prim + e];
+    const last = r === nT - 1 || key[order[r + 1]] !== key[t];
+    if (!last) continue;
+    let a = Infinity, b = Infinity, c = Infinity, d = -Infinity, f = -Infinity, g = -Infinity;
+    for (let k = start * prim; k < (r + 1) * prim; k++) {
+      const o = J[k] * S;
+      a = Math.min(a, V[o]); b = Math.min(b, V[o + 1]); c = Math.min(c, V[o + 2]);
+      d = Math.max(d, V[o]); f = Math.max(f, V[o + 1]); g = Math.max(g, V[o + 2]);
+    }
+    P.push(start * prim, (r + 1 - start) * prim, a, b, c - 1, d, f, g + 3); // (a little room: banks, the rope's lift)
+    start = r + 1;
+  }
+  return { I: J, P: Float32Array.from(P) };
+}
+
 function gridTris(nx, ny) {
   const I = new Uint32Array((nx - 1) * (ny - 1) * 6);
   let k = 0;
@@ -973,13 +1083,11 @@ export function occluder(v, W, H, land, reach) {
   const cam = v.cam, cy = v.cy_, sy = v.sy_, cp = v.cp_, sp = v.sp_, F = v.F;
   for (let c = 0; c < n; c++) {
     const u = (c * STEP - v.cx) / F, row = c * BINS;
+    // (the land's height a step back is near enough a start that one more look finds where the column meets it)
+    let dz = land(cam.x + 0.5 * cy, cam.y + 0.5 * sy) - cam.z;
     for (let f = 0.5; f < reach; f = f * 1.035 + 0.25) {
-      let lat = u * f * cp, dz = 0;
-      for (let it = 0; it < 2; it++) {
-        const x = cam.x + f * cy + lat * sy, y = cam.y + f * sy - lat * cy;
-        dz = land(x, y) - cam.z;
-        lat = u * (f * cp - dz * sp);
-      }
+      const lat = u * (f * cp - dz * sp), x = cam.x + f * cy + lat * sy, y = cam.y + f * sy - lat * cy;
+      dz = land(x, y) - cam.z;
       const c2 = f * cp - dz * sp;
       if (c2 < NEAR) continue;
       const c1 = f * sp + dz * cp, yS = v.cyS - (c1 * F) / c2, b = Math.min(BINS - 1, Math.max(0, Math.floor(Math.log(Math.max(1, c2)) * BK)));

@@ -189,11 +189,26 @@ export function mtsacItems(v, items, cs, sMax) {
   for (let m = Math.max(0, Math.floor(cs / 2) * 2); m < end; m += 2) {
     const s0 = Math.max(m, cs + 0.4), s1 = m + 2, mid = m + 1;
     if (s1 <= s0) continue;
-    for (const [side, spans] of /** @type {const} */ ([[-1, WOOD_L], [1, WOOD_R]])) {
-      if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) add(s0 + 0.01, (ctx, fog) => woodFence(v, ctx, s0, s1, side, fog));
-    }
-    for (const [side, spans] of /** @type {const} */ ([[-1, CHAIN_L], [1, CHAIN_R]])) {
-      if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) add(s0 + 0.01, (ctx, fog) => chainFence(v, ctx, s0, s1, side, fog));
+    // far off (where 8 m of fence is a few pixels) in 8 m lengths, a quarter as many to draw: each the 2 m lengths in a
+    // row that would be drawn
+    const blk = Math.floor(m / 8) * 8, farBlk = blk > cs + 8 && far(v, blk + 4, 0) > FAR8;
+    if (farBlk && m === blk) {
+      for (const [side, spans, fence] of /** @type {const} */ ([[-1, WOOD_L, woodFence], [1, WOOD_R, woodFence],
+        [-1, CHAIN_L, chainFence], [1, CHAIN_R, chainFence]])) {
+        let a = -1;
+        for (let q = m; q <= m + 8; q += 2) {
+          const on = q < m + 8 && q + 2 <= end && inSpans(q + 1, spans) && !onOtherStretch(v, q + 1, side);
+          if (on && a < 0) a = q;
+          if (!on && a >= 0) { const f0 = a, f1 = q; add(f0 + 0.01, (ctx, fog) => fence(v, ctx, f0, f1, side, fog)); a = -1; }
+        }
+      }
+    } else if (!farBlk) {
+      for (const [side, spans] of /** @type {const} */ ([[-1, WOOD_L], [1, WOOD_R]])) {
+        if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) add(s0 + 0.01, (ctx, fog) => woodFence(v, ctx, s0, s1, side, fog));
+      }
+      for (const [side, spans] of /** @type {const} */ ([[-1, CHAIN_L], [1, CHAIN_R]])) {
+        if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) add(s0 + 0.01, (ctx, fog) => chainFence(v, ctx, s0, s1, side, fog));
+      }
     }
     if (inSpans(mid, GAUNTLET_WALL)) add(s0 + 0.01, (ctx, fog) => gauntletWall(v, ctx, s0, s1, fog));
     if (inSpans(mid, IRON_L)) add(s0 + 0.01, (ctx, fog) => ironFence(v, ctx, s0, s1, -1, fog));
@@ -322,9 +337,23 @@ function drawShrub(v, ctx, [s, side, off, sz, r], fog) {
 /** a point beside the course: metre s, off metres from the middle (signed), h up @param {View} v @param {number} s
  * @param {number} off @param {number} h @returns {Vec3} */
 const W3 = (v, s, off, h) => {
-  const [x, y] = v.side(v.at(s), off), g = /** @type {any} */ (v).model ? null : v.gnd; // (on the ground where it stands)
-  return [x, y, (g ? groundZ(g, x, y) : v.z(s)) + h];
+  // (the fences are drawn 2 m at a time the length of the course in view: each corner is worked out once)
+  const model = /** @type {any} */ (v).model;
+  let M = model ? undefined : W3S.get(v);
+  if (!model && !M) W3S.set(v, (M = new Map()));
+  const k = off * 4096 + h, row = M?.get(s), hit = row?.get(k);
+  if (hit) return [hit[0], hit[1], hit[2]];
+  const [x, y] = v.side(v.at(s), off), g = model ? null : v.gnd; // (on the ground where it stands)
+  /** @type {Vec3} */ const p = [x, y, (g ? groundZ(g, x, y) : v.z(s)) + h];
+  if (M) {
+    if (M.size > 60000) M.clear();
+    if (row) row.set(k, p); else M.set(s, new Map([[k, p]]));
+  }
+  return [p[0], p[1], p[2]];
 };
+/** @type {WeakMap<object, Map<number, Map<number, Vec3>>>} */ const W3S = new WeakMap();
+/** how far off (metres) the fences go in 8 m lengths */
+const FAR8 = 120;
 /** how far the camera is from metre s, off metres out @param {View} v @param {number} s @param {number} off */
 const far = (v, s, off) => { const [x, y] = v.side(v.at(s), off); return Math.hypot(x - v.cam.x, y - v.cam.y); };
 /** a face along the course from s0 to s1, from offset o0 to o1 (at both ends), h0 to h1 up

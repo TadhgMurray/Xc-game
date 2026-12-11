@@ -118,12 +118,12 @@ function makeBuffers(a) {
 // syllable at a time, so many of them together are the murmur of people talking (or, louder, higher and held, people
 // cheering). Every syllable wraps round the buffer's end, so it loops without a seam.
 const VOWELS = [[730, 1090], [530, 1840], [270, 2290], [570, 840], [300, 870], [500, 1500], [660, 1700], [440, 1020]];
-/** made a voice at a time (a generator: the caller lets the page breathe between them) @param {AudioContext} a
+/** made a couple of milliseconds at a time (a generator: the caller lets the page breathe between) @param {AudioContext} a
  * @param {{ n: number, f0: number[], syl: number[], gap: number[], vol: number, rise: number, held: number, seed: number
  * }} o @returns {Generator<void, AudioBuffer>} */
 function* voiceBuffer(a, o) {
   const sr = 22050, len = Math.floor(sr * 4), buf = a.createBuffer(1, len, sr), out = buf.getChannelData(0);
-  let seed = o.seed;
+  let seed = o.seed, t0 = performance.now();
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const between = (/** @type {number[]} */ [lo, hi]) => lo + rnd() * (hi - lo);
   for (let v = 0; v < o.n; v++) {
@@ -151,9 +151,11 @@ function* voiceBuffer(a, o) {
         out[i] += (yA + yB * 0.6) * env * amp;
       }
       t += dur + Math.floor(sr * between(o.gap) * (rnd() < 0.2 ? 4 : 1)); // a pause, now and then a longer one
+      // a couple of milliseconds at a time (a whole voice was a dropped frame or two, mid-race)
+      if (performance.now() - t0 > 2) { yield; t0 = performance.now(); }
     }
-    yield;
   }
+  yield;
   // the crowd's a little way off: its top end softened, then brought to a set level
   let lp = 0, peak = 0;
   for (let i = 0; i < len * 2; i++) { const j = i % len; lp += (out[j] - lp) * 0.45; if (i >= len) { out[j] = lp; peak = Math.max(peak, Math.abs(lp)); } }

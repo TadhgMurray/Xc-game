@@ -768,9 +768,23 @@ export class ChaseView {
       const X = [P[0], P[2], P[4], P[6]], Y = [P[1], P[3], P[5], P[7]];
       (Q[k] ??= new Float64Array(12)).set([...P, Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y)]);
     }
+    // the strips by the squares of map (32 m) their bounds take in, each square's in order
+    /** @type {Map<number, number[]>} */ const grid = new Map(), C = 32;
+    for (let k = 0; k < n; k++) {
+      const q = Q[k], i0 = Math.floor(q[8] / C), i1 = Math.floor(q[9] / C), j0 = Math.floor(q[10] / C), j1 = Math.floor(q[11] / C);
+      if ((i1 - i0 + 1) * (j1 - j0 + 1) > 400) { (grid.get(NaN) ?? grid.set(NaN, []).get(NaN))?.push(k); continue; }
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const key = j * 65536 + i, L = grid.get(key);
+        if (L) L.push(k); else grid.set(key, [k]);
+      }
+    }
+    const huge = grid.get(NaN) ?? [];
     for (const it of items) {
       if (it.wx == null || it.wy == null) continue;
-      for (let k = 0; k < n && S[k + 1].s < it.s - gap; k++) {
+      const cell = grid.get(Math.floor(it.wy / C) * 65536 + Math.floor(it.wx / C)) ?? [];
+      const ks = huge.length ? [...cell, ...huge].sort((a, b) => a - b) : cell;
+      for (const k of ks) {
+        if (S[k + 1].s >= it.s - gap) break;
         const f = this.inStrip(it.wx, it.wy, k);
         if (f < 0) continue;
         it.s = S[k].s + (S[k + 1].s - S[k].s) * f;
@@ -1019,7 +1033,7 @@ export class ChaseView {
           const a = alpha * fade * (big ?? 1);
           if (a < 0.03) return;
           if (o.c) gl.quad(o.c, [o.x, o.y, o.w, o.h], d - 0.6, a, dpr);
-          for (const [x, y, w, h, col] of o.rects) gl.quad(null, [x, y, w, h], d - 0.6, a, dpr, col);
+          if (o.rects.length) gl.rects(o.rects, d - 0.6, a, dpr);
         };
         this.item(it, F);
         sc.treeSink = null;
