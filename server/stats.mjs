@@ -2,6 +2,10 @@
 // fast relay worker's, asked over localhost), races running, accounts, and the machine's load;
 // with a day of history (a sample every 30 s) and the most ever online, kept in DATA/stats.json.
 // Counts only: no names, ids or room codes.
+//
+// Visits: POST /api/visit { id } from every open copy of the game, when it loads and each minute while it's in view
+// (js/net/visit.js). The id is a random one the device made for itself, nothing about the person: from them, who is on
+// the site now, how many devices in the last day and week, and ever. Kept in DATA/visits.json.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,6 +23,39 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
   let keep = { peak: 0, peakAt: 0, hist: [] };
   try { if (file) keep = { ...keep, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch { /* first run */ }
   const started = Date.now();
+
+  // ---- visits: each device's random id, when first and last seen (seconds)
+  const vfile = dir ? path.join(dir, 'visits.json') : null;
+  /** @type {Map<string, [number, number]>} */ const seen = new Map();
+  try { if (vfile) for (const [id, f, l] of JSON.parse(fs.readFileSync(vfile, 'utf8')).ids ?? []) seen.set(id, [f, l]); } catch { /* first run */ }
+  let newThisMin = 0, minAt = 0, vDirty = false;
+  const ID = /^[a-z0-9]{12,32}$/;
+  /** @param {string} id */
+  const visit = (id) => {
+    const t = Math.round(Date.now() / 1000), e = seen.get(id);
+    if (e) { if (t - e[1] >= 15) { e[1] = t; vDirty = true; } return; }
+    // (new devices: at most 600 a minute, so a flood of made-up ids can't fill the file)
+    if (t - minAt >= 60) { minAt = t; newThisMin = 0; }
+    if (++newThisMin > 600 || seen.size >= 2e6) return;
+    seen.set(id, [t, t]); vDirty = true;
+  };
+  const visitCounts = () => {
+    const t = Date.now() / 1000;
+    let now = 0, day = 0, week = 0, newDay = 0;
+    for (const [f, l] of seen.values()) {
+      if (t - l <= 90) now++;
+      if (t - l <= 86400) day++;
+      if (t - l <= 7 * 86400) week++;
+      if (t - f <= 86400) newDay++;
+    }
+    return { now, day, week, newDay, ever: seen.size };
+  };
+  const saveVisits = () => {
+    if (!vfile || !vDirty) return;
+    vDirty = false;
+    try { fs.writeFileSync(vfile, JSON.stringify({ ids: [...seen].map(([id, [f, l]]) => [id, f, l]) })); }
+    catch (e) { log('visits save', /** @type {Error} */ (e).message); }
+  };
   let lastCpu = os.cpus().map((c) => c.times), cpuPct = 0;
 
   /** each worker's counts, or null if it doesn't answer in time @param {number} port */
@@ -58,7 +95,8 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
     const g = await gather(), t = Date.now(), dt = (t - at0) / 1000;
     if (last && dt > 0) rate = { msgs: Math.max(0, (g.msgs - msgs0) / dt), bytes: Math.max(0, (g.bytes - bytes0) / dt) };
     msgs0 = g.msgs; bytes0 = g.bytes; at0 = t; last = g;
-    keep.hist.push([Math.round(t / 1000), g.online, g.racing]);
+    keep.hist.push([Math.round(t / 1000), g.online, g.racing, visitCounts().now]);
+    saveVisits();
     if (keep.hist.length > KEEP) keep.hist.splice(0, keep.hist.length - KEEP);
     if (g.online > keep.peak) { keep.peak = g.online; keep.peakAt = t; }
     if (file) try { fs.writeFileSync(file, JSON.stringify(keep)); } catch (e) { log('stats save', /** @type {Error} */ (e).message); }
@@ -77,6 +115,7 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
       peak: Math.max(keep.peak, g.online), peakAt: g.online > keep.peak ? t : keep.peakAt,
       peakDay: Math.max(g.online, ...today.map((h) => h[1])),
       accounts: counts?.() ?? null,
+      visits: visitCounts(),
       server: {
         cpu: Math.round(cpuPct), cores: os.cpus().length, load: os.loadavg().map((x) => Math.round(x * 100) / 100),
         memUsed: os.totalmem() - os.freemem(), memTotal: os.totalmem(), up: Math.round(os.uptime()),
@@ -90,12 +129,22 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
 
   /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
   const handle = (req, res) => {
-    if ((req.url ?? '').split('?')[0] !== '/api/stats' || req.method !== 'GET') return false;
+    const url = (req.url ?? '').split('?')[0];
+    if (url === '/api/visit' && req.method === 'POST') {
+      let b = '';
+      req.on('data', (d) => { b += d; if (b.length > 200) req.destroy(); });
+      req.on('end', () => {
+        try { const id = JSON.parse(b)?.id; if (typeof id === 'string' && ID.test(id)) visit(id); } catch { /* not ours */ }
+        res.writeHead(204, { 'cache-control': 'no-store' }); res.end();
+      });
+      return true;
+    }
+    if (url !== '/api/stats' || req.method !== 'GET') return false;
     body().then((b) => {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       res.end(b);
     }, () => { res.writeHead(500); res.end('{}'); });
     return true;
   };
-  return Object.assign(handle, { stop: () => clearInterval(timer) });
+  return Object.assign(handle, { stop: () => { clearInterval(timer); saveVisits(); } });
 }

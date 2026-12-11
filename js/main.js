@@ -132,6 +132,8 @@ el('#menu').addEventListener('click', (e) => {
 });
 // music: started by the first tap or key; back from signing in to Spotify, straight to the Music page
 music.init().then((back) => { if (back) GO.music(app); }).catch((e) => console.warn('music', e));
+// (on the game's own server: "a device has the game open", for the stats page's visitor counts)
+import('./net/visit.js').then((m) => m.startVisits()).catch(() => {});
 el('#who').addEventListener('click', (e) => {
   const b = /** @type {Element} */ (e.target).closest('button');
   if (b) { loadExtras(); loadProfile().then((m) => m.onWho(app, b, () => renderMenu())).catch(loadFailed); }

@@ -8,12 +8,12 @@
 <style>
   :root {
     --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666; --grid: #e6e6e6;
-    --s1: #257de0; --s2: #f47230; --good: #0aac23; --bad: #dc3c3d;
+    --s1: #257de0; --s2: #f47230; --s3: #19a874; --good: #0aac23; --bad: #dc3c3d;
     color-scheme: light dark;
   }
   @media (prefers-color-scheme: dark) {
     :root { --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c; --grid: #2c2c2c;
-      --s1: #338ced; --s2: #e76624; --good: #0aac23; --bad: #eb6263; }
+      --s1: #338ced; --s2: #e76624; --s3: #2bbd86; --good: #0aac23; --bad: #eb6263; }
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; }
@@ -53,20 +53,29 @@
     <span class="muted" id="when">Loading…</span>
   </header>
 
-  <section class="tiles" aria-label="Right now">
-    <div class="tile"><div class="v" id="t-online">–</div><div class="l">online now</div></div>
+  <section class="tiles" aria-label="Visitors">
+    <div class="tile"><div class="v" id="v-now">–</div><div class="l">on the site now</div></div>
+    <div class="tile"><div class="v" id="v-day">–</div><div class="l">visitors, last 24 h</div></div>
+    <div class="tile"><div class="v" id="v-newday">–</div><div class="l">new visitors, last 24 h</div></div>
+    <div class="tile"><div class="v" id="v-week">–</div><div class="l">visitors, last 7 days</div></div>
+    <div class="tile"><div class="v" id="v-ever">–</div><div class="l">visitors ever</div></div>
+  </section>
+  <p class="muted" style="margin-top:-4px">A visitor is a device (each browser on it counts on its own) with the game open; counted from when this was added.</p>
+
+  <section class="tiles" aria-label="Online play now">
+    <div class="tile"><div class="v" id="t-online">–</div><div class="l">in online play now</div></div>
     <div class="tile"><div class="v" id="t-racing">–</div><div class="l">in a race room</div></div>
     <div class="tile"><div class="v" id="t-races">–</div><div class="l">races with 2+ players</div></div>
     <div class="tile"><div class="v" id="t-browsing">–</div><div class="l">looking for a race</div></div>
-    <div class="tile"><div class="v" id="t-peakday">–</div><div class="l">most online, last 24 h</div></div>
-    <div class="tile"><div class="v" id="t-peak">–</div><div class="l" id="t-peak-l">most online ever</div></div>
+    <div class="tile"><div class="v" id="t-peakday">–</div><div class="l">most in online play, last 24 h</div></div>
+    <div class="tile"><div class="v" id="t-peak">–</div><div class="l" id="t-peak-l">most in online play ever</div></div>
   </section>
 
   <section class="card">
-    <h2>Online over the last 24 hours</h2>
-    <div class="legend"><span><span class="key" style="background:var(--s1)"></span>Online</span><span><span class="key" style="background:var(--s2)"></span>In a race room</span></div>
+    <h2>The last 24 hours</h2>
+    <div class="legend"><span><span class="key" style="background:var(--s3)"></span>On the site</span><span><span class="key" style="background:var(--s1)"></span>In online play</span><span><span class="key" style="background:var(--s2)"></span>In a race room</span></div>
     <div class="chart" id="chart"><svg id="svg" role="img" aria-label="Players online and in race rooms over the last 24 hours"></svg><div class="tip" id="tip"></div></div>
-    <details><summary>Show as a table</summary><table id="histTable"><thead><tr><th>Time</th><th>Online</th><th>In a race room</th></tr></thead><tbody></tbody></table></details>
+    <details><summary>Show as a table</summary><table id="histTable"><thead><tr><th>Time</th><th>On the site</th><th>In online play</th><th>In a race room</th></tr></thead><tbody></tbody></table></details>
   </section>
 
   <div class="grid2">
@@ -102,7 +111,7 @@
     const L = 36, R = 64, T = 8, B = 24, pw = W - L - R, ph = H - T - B;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = '';
     if (hist.length < 2) { svg.innerHTML = `<text x="${L}" y="${T + 20}" fill="var(--ink2)" font-size="13">Not enough history yet: a point is added every 30 seconds.</text>`; return; }
-    const t0 = hist[0][0], t1 = hist[hist.length - 1][0], max = Math.max(4, ...hist.map((h) => h[1]));
+    const t0 = hist[0][0], t1 = hist[hist.length - 1][0], max = Math.max(4, ...hist.map((h) => Math.max(h[1], h[3] ?? 0)));
     const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000, 10000].find((s) => max / s <= 4) ?? 20000;
     const top = Math.ceil(max / step) * step;
     const X = (t) => L + ((t - t0) / Math.max(1, t1 - t0)) * pw, Y = (v) => T + ph - (v / top) * ph;
@@ -117,33 +126,34 @@
     }
     const line = (i, col) => el('path', { d: hist.map((h, k) => `${k ? 'L' : 'M'}${X(h[0]).toFixed(1)},${Y(h[i]).toFixed(1)}`).join(''),
       fill: 'none', stroke: col, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
-    line(2, 'var(--s2)'); line(1, 'var(--s1)');
+    for (const h of hist) h[3] ??= 0; // (points from before visits were counted)
+    line(3, 'var(--s3)'); line(2, 'var(--s2)'); line(1, 'var(--s1)');
     // names at the line ends, nudged apart when they'd overlap
     const last = hist[hist.length - 1];
-    let y1 = Y(last[1]), y2 = Y(last[2]);
-    if (Math.abs(y1 - y2) < 14) { const m = (y1 + y2) / 2; y1 = m - 7; y2 = m + 7; }
-    el('text', { x: L + pw + 6, y: y1 + 4, fill: 'var(--ink)', 'font-size': 12 }).textContent = 'Online';
-    el('text', { x: L + pw + 6, y: y2 + 4, fill: 'var(--ink)', 'font-size': 12 }).textContent = 'Racing';
+    const ends = [[Y(last[3]), 'Site'], [Y(last[1]), 'Online'], [Y(last[2]), 'Racing']].sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < ends.length; i++) ends[i][0] = Math.max(ends[i][0], ends[i - 1][0] + 14);
+    for (const [y, n] of ends) el('text', { x: L + pw + 6, y: y + 4, fill: 'var(--ink)', 'font-size': 12 }).textContent = n;
     // hover: a crosshair and the nearest sample's values
     const cross = el('line', { y1: T, y2: T + ph, stroke: 'var(--ink2)', 'stroke-width': 1, visibility: 'hidden' });
     const d1 = el('circle', { r: 4, fill: 'var(--s1)', stroke: 'var(--surface)', 'stroke-width': 2, visibility: 'hidden' });
     const d2 = el('circle', { r: 4, fill: 'var(--s2)', stroke: 'var(--surface)', 'stroke-width': 2, visibility: 'hidden' });
+    const d3 = el('circle', { r: 4, fill: 'var(--s3)', stroke: 'var(--surface)', 'stroke-width': 2, visibility: 'hidden' });
     const hit = el('rect', { x: L, y: T, width: pw, height: ph, fill: 'transparent' });
     const tip = $('tip');
     const show = (e) => {
       const x = e.clientX - box.left, t = t0 + ((x - L) / pw) * (t1 - t0);
       let best = hist[0]; for (const h of hist) if (Math.abs(h[0] - t) < Math.abs(best[0] - t)) best = h;
       const bx = X(best[0]);
-      for (const [n, v] of [[cross, null], [d1, best[1]], [d2, best[2]]]) {
+      for (const [n, v] of [[cross, null], [d1, best[1]], [d2, best[2]], [d3, best[3]]]) {
         n.setAttribute('visibility', 'visible');
         if (v == null) { n.setAttribute('x1', bx); n.setAttribute('x2', bx); } else { n.setAttribute('cx', bx); n.setAttribute('cy', Y(v)); }
       }
       tip.style.display = 'block';
-      tip.innerHTML = `${hm(best[0])}<br><span class="key" style="background:var(--s1)"></span>Online <b>${num(best[1])}</b><br><span class="key" style="background:var(--s2)"></span>In a race room <b>${num(best[2])}</b>`;
+      tip.innerHTML = `${hm(best[0])}<br><span class="key" style="background:var(--s3)"></span>On the site <b>${num(best[3])}</b><br><span class="key" style="background:var(--s1)"></span>In online play <b>${num(best[1])}</b><br><span class="key" style="background:var(--s2)"></span>In a race room <b>${num(best[2])}</b>`;
       tip.style.left = Math.min(bx + 12, W - tip.offsetWidth - 4) + 'px'; tip.style.top = T + 4 + 'px';
     };
     hit.addEventListener('pointermove', show);
-    hit.addEventListener('pointerleave', () => { tip.style.display = 'none'; for (const n of [cross, d1, d2]) n.setAttribute('visibility', 'hidden'); });
+    hit.addEventListener('pointerleave', () => { tip.style.display = 'none'; for (const n of [cross, d1, d2, d3]) n.setAttribute('visibility', 'hidden'); });
   }
 
   async function load() {
@@ -154,10 +164,12 @@
       $('when').textContent = 'Updated ' + new Date(s.at).toLocaleTimeString();
       $('when').classList.remove('err');
       for (const k of ['online', 'racing', 'races', 'browsing', 'peakDay', 'peak']) $('t-' + k.toLowerCase()).textContent = num(s[k]);
-      $('t-peak-l').textContent = s.peakAt ? `most online ever (${new Date(s.peakAt).toLocaleDateString()})` : 'most online ever';
+      $('t-peak-l').textContent = s.peakAt ? `most in online play ever (${new Date(s.peakAt).toLocaleDateString()})` : 'most in online play ever';
+      const vs = s.visits ?? {};
+      for (const k of ['now', 'day', 'newDay', 'week', 'ever']) $('v-' + k.toLowerCase()).textContent = num(vs[k]);
       hist = s.hist ?? []; draw();
       $('histTable').querySelector('tbody').innerHTML = hist.filter((_, i) => i % 20 === 0 || i === hist.length - 1).reverse()
-        .map((h) => `<tr><td>${hm(h[0])}</td><td>${num(h[1])}</td><td>${num(h[2])}</td></tr>`).join('');
+        .map((h) => `<tr><td>${hm(h[0])}</td><td>${num(h[3] ?? 0)}</td><td>${num(h[1])}</td><td>${num(h[2])}</td></tr>`).join('');
       const a = s.accounts;
       rows($('acct'), a ? [['Accounts', num(a.accounts)], ['New in the last 24 h', num(a.newToday)], ['New in the last 7 days', num(a.newWeek)],
         ['Signed in (unexpired)', num(a.signedIn)], ['Leagues', num(a.leagues)], ['Team careers', num(a.teams)]] : [['Accounts are off on this server', '']]);

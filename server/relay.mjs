@@ -188,5 +188,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const [a, b = a] = r.split('-').map(Number);
     return Number.isInteger(a) && Number.isInteger(b) && b >= a && b - a < 256 ? Array.from({ length: b - a + 1 }, (_, i) => a + i) : [];
   });
-  startRelay({ port, host: process.env.HOST || '0.0.0.0', origins, data, staticDir, trustProxy, workerPorts, log: (...a) => console.log(new Date().toISOString(), ...a) }).then(({ port: p }) => console.log(`Harrier relay listening on port ${p}${data ? `, accounts in ${data}` : ''}${staticDir ? `, static ${staticDir}` : ''}`));
+  startRelay({ port, host: process.env.HOST || '0.0.0.0', origins, data, staticDir, trustProxy, workerPorts, log: (...a) => console.log(new Date().toISOString(), ...a) }).then((r) => {
+    console.log(`Harrier relay listening on port ${r.port}${data ? `, accounts in ${data}` : ''}${staticDir ? `, static ${staticDir}` : ''}`);
+    // stopped (a restart, setup.sh run again): what's kept is written first (the stats' visits)
+    for (const sig of /** @type {const} */ (['SIGTERM', 'SIGINT'])) process.once(sig, () => { r.close().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 2000).unref(); });
+  });
 }
