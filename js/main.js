@@ -1,6 +1,6 @@
 // Boot, title screen with a live attract-mode race, and simple screen routing.
 
-import { music } from './music.js';
+import { music } from './music/index.js';
 import { $, $$, esc, RNG, store, clamp } from './util.js';
 
 /**
@@ -96,7 +96,6 @@ const OLD_COACH = ['coach', 'Continue (old coach save)', 'Your own runners, from
 /** a menu button @param {string} k @param {string} t @param {string} sub @param {string} [cls] */
 const bib = (k, t, sub, cls = 'bib') =>
   `<button class="${cls}" data-go="${k}"><span class="lbl">${t}</span><span class="sub">${sub}</span></button>`;
-music.init();
 function renderMenu() {
   const cont = CONTINUE.find((c) => c.has());
   loadProfile().then((m) => { try { el('#who').innerHTML = m.whoStrip(); } catch (e) { console.warn('profiles', e); } }).catch(() => {});
@@ -105,7 +104,7 @@ function renderMenu() {
   el('#menu').innerHTML = `
     ${cont ? bib(cont.k, cont.t, '', 'bib cont') : ''}
     ${menu.map(([k, t, sub]) => bib(k, t, sub)).join('\n    ')}
-    <button class="report-link" data-music-open>Music</button>
+    <button class="report-link" data-go="music">Music</button>
     <button class="report-link" data-go="report">Report a problem</button>`;
 }
 /** Lazy-load side-effect UI modules once needed (pixel portraits and live league races). */
@@ -121,6 +120,7 @@ const GO = {
   manager: (a) => { loadExtras().then(() => import('./ui/manager.js')).then((m) => m.managerEntry(a)).catch(loadFailed); },
   // the old coach mode only goes on with a save; a new coach starts with a team
   coach: (a) => { if (!store.get('harrier.coach')) return GO.manager(a); loadExtras().then(() => import('./ui/coach.js')).then((m) => m.coachEntry(a)).catch(loadFailed); },
+  music: (a) => { import('./ui/musicPage.js').then((m) => m.musicPage(a)).catch(loadFailed); },
   records: (a) => { import('./ui/records.js').then((m) => m.recordsPage(a)).catch(loadFailed); },
   shared: (a) => { loadExtras().then(() => import('./ui/mpCareer.js')).then((m) => m.sharedEntry(a)).catch(loadFailed); },
   report: () => { import('./ui/report.js').then((m) => m.openReport({ screen: 'title', course: attract.race?.course.id })).catch(loadFailed); },
@@ -130,6 +130,8 @@ el('#menu').addEventListener('click', (e) => {
   const go = b?.dataset.go;
   if (go && Object.hasOwn(GO, go)) GO[go](app);
 });
+// music: started by the first tap or key; back from signing in to Spotify, straight to the Music page
+music.init().then((back) => { if (back) GO.music(app); }).catch((e) => console.warn('music', e));
 el('#who').addEventListener('click', (e) => {
   const b = /** @type {Element} */ (e.target).closest('button');
   if (b) { loadExtras(); loadProfile().then((m) => m.onWho(app, b, () => renderMenu())).catch(loadFailed); }

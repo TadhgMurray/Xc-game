@@ -9,6 +9,7 @@ import { takeDial, DIP_M } from '../sim/race.js';
 import { showResults } from './results.js';
 import { realAt } from '../sim/trackEvents.js';
 import { sound } from '../audio.js';
+import { music } from '../music/index.js';
 import { openReport } from './report.js';
 import { $, $opt, $$, $canvas, hit, teamScores } from './screenTypes.js';
 import { playerHud } from './raceStatus.js';
@@ -66,6 +67,7 @@ const KEYS = {
   KeyC: (v, down) => { if (down) { v.cycleCam(1); if (v.state.spectating) v.setCam('manual', true); } },
   KeyV: (v, down) => { if (down) v.flipView(); },
   KeyM: (_v, down) => { if (down) sound.toggle(); },
+  KeyN: (_v, down) => { if (down) music.next(); },
 };
 Object.assign(KEYS, { KeyW: KEYS.ArrowUp, KeyS: KEYS.ArrowDown, Escape: KEYS.KeyP });
 /** @type {Partial<Record<Cam, string>>} */

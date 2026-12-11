@@ -12,6 +12,7 @@
 // - Events: the starting gun, the bell for the last lap, the finish beep.
 
 import { store, clamp } from './util.js';
+import { music } from './music/index.js';
 
 /** @typedef {import('./sim/race.js').Race} Race */
 /** @typedef {Race['runners'][number]} Runner */
@@ -353,9 +354,9 @@ const glide = (param, v, tc = 0.3) => { try { param.setTargetAtTime(v, A().curre
 /** the gun, the bell and the finish beeps, at any speed @param {Session} S @param {Race} race @param {Runner | null |
  * undefined} P @param {number} dt */
 function events(S, race, P, dt) {
-  if (!S.gun && race.t > 0) { S.gun = true; if (race.t < 3) gun(); }
-  if (race.course.track && !S.bell && race.bellRung) { S.bell = true; bell(); }
-  if (P && !S.pDone && P.done) { S.pDone = true; finishBeep(true); S.cheer = 1; }
+  if (!S.gun && race.t > 0) { S.gun = true; if (race.t < 3) { gun(); music.duck(1); } }
+  if (race.course.track && !S.bell && race.bellRung) { S.bell = true; bell(); music.duck(2); }
+  if (P && !S.pDone && P.done) { S.pDone = true; finishBeep(true); S.cheer = 1; music.duck(1.5); }
   if (!S.wDone && race.finishers.length) {
     S.wDone = true;
     if (P !== race.finishers[0]) { finishBeep(false); S.cheer = Math.max(S.cheer, 0.6); }
@@ -513,13 +514,14 @@ export const sound = {
       + `<button class="chip" data-snd-toggle>${on ? 'Mute' : 'Unmute'}</button>`
       + `<input type="range" min="0" max="100" step="1" value="${Math.round(vol * 100)}"`
       + ' data-snd-vol aria-label="Volume">'
-      + '<small>M mutes</small><button class="chip" data-music-open>Music</button></div>';
+      + '<small>M mutes</small></div>';
   },
 
   // A race opens: remember it and wait for update() calls.
   /** @param {Race} race */
   begin(race) {
     this.end(true);
+    music.raceBegin(race);
     this.listen();
     sess = { race, beds: null, gun: false, bell: !!race.bellRung, pDone: !!race.player?.done,
       wDone: race.finishers.length > 0, paused: false,
@@ -532,6 +534,7 @@ export const sound = {
    * dt?: number }} u */
   update({ race, focus, P, speed = 1, paused = false, view = 'side', dt = 0.016 }) {
     const S = sess;
+    if (focus && S?.race === race) music.raceTick({ race, focus, P, paused });
     if (S?.race !== race || !ac || !focus) return;
     if (paused !== S.paused) {
       S.paused = paused;
@@ -542,6 +545,7 @@ export const sound = {
   },
   // The race screen closes: fade the beds out and let them go.
   end(now = false) {
+    if (sess) music.raceEnd();
     const B = sess?.beds, a = ac;
     sess = null;
     if (!B || !a) return;
