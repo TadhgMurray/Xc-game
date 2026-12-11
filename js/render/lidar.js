@@ -13,6 +13,15 @@
 const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   lavern: () => import('../data/lidar/lavern.js'),
   mtsac: () => import('../data/lidar/mtsac.js'),
+  holmdel: () => import('../data/lidar/holmdel.js'),
+  zimmer: () => import('../data/lidar/zimmer.js'),
+  lehigh: () => import('../data/lidar/lehigh.js'),
+  ganscreek: () => import('../data/lidar/ganscreek.js'),
+  franklin: () => import('../data/lidar/franklin.js'),
+  apalachee: () => import('../data/lidar/apalachee.js'),
+  panorama: () => import('../data/lidar/panorama.js'),
+  detweiller: () => import('../data/lidar/detweiller.js'),
+  osu: () => import('../data/lidar/osu.js'),
 });
 /** boxes of modules built before they carried one */
 const OLDBOX = /** @type {Record<string, [number, number, number, number]>} */ ({ lavern: [-900, -1190, 370, 470] });
@@ -134,9 +143,10 @@ export function treeGeometry(trees, sun, bark) {
     const tw = Math.min(0.5, 0.1 + H * 0.011);
     const P = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => [x, y, t.z + z];
     // the trunk, up into the crown
-    const fork = base + CH * (t.near ? 0.08 : 0.3);
+    // (in leaf, a crown hides its limbs: only a bare one, or a thin oak, has them drawn)
+    const limbs = t.near && t.leafy < 0.85, fork = base + CH * (limbs ? 0.08 : 0.3);
     wood(P(t.x, t.y, -0.3), P(cx(fork), cy(fork), fork), tw, tw * 0.8);
-    if (t.near) {
+    if (limbs) {
       // the leader on up, and the limbs off it to the crown's edge, their branches, and the twigs at their tips
       const top = H * 0.94, mid = fork + (top - fork) * 0.55;
       const wig = [(R() - 0.5) * tw * 3, (R() - 0.5) * tw * 3];
@@ -176,7 +186,7 @@ export function treeGeometry(trees, sun, bark) {
       }
     }
     // the crown's shape: the haze of fine twigs (or the oak's leaves); far off the whole tree
-    const seg = t.near ? 9 : 6, rings = t.near ? 6 : 3, fill = t.near && t.leafy < 0.6 ? 0.1 : t.near && t.oak ? 0.5 : t.leafy;
+    const seg = limbs ? 9 : t.near ? 8 : 6, rings = limbs ? 6 : t.near ? 5 : 3, fill = t.near && t.leafy < 0.6 ? 0.1 : t.near && t.oak ? 0.5 : t.leafy;
     const c0 = V.length / 13;
     for (let j = 0; j <= rings; j++) {
       const f = j / rings, z = base + CH * f, Rr = j === rings ? 0 : env(z);

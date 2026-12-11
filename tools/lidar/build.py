@@ -54,7 +54,7 @@ def land(px, py):
     return (dem[j, i] * (1 - u) + dem[j, i + 1] * u) * (1 - w) + (dem[j + 1, i] * (1 - u) + dem[j + 1, i + 1] * u) * w
 
 # ---------------------------------------------------------------- above the land, every metre
-v = (c == 1)
+v = np.isin(c, [1, 3, 4, 5])  # unclassified, and low, medium, high vegetation where the survey sorted them
 vx, vy, vz, vrn, vnr = x[v], y[v], z[v], rn[v], nr[v]
 vh = vz - land(vx, vy)
 keep = (vh > 0.5) & (vh < 45)

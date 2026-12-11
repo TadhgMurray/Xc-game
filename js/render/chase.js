@@ -299,7 +299,7 @@ export class ChaseView {
       const k = KEY(Math.floor(X[p] / G), Math.floor(Y[p] / G));
       let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(p);
     }
-    const all = lidarTrees(L);
+    const all = lidarTrees(L), bare = this.sc.theme.trees === 'bare';
     for (let i = 0; i < all.length; i++) {
       if (!(i % 800)) yield;
       const t = all[i], gx = Math.floor(t.x / G), gy = Math.floor(t.y / G);
@@ -309,8 +309,14 @@ export class ChaseView {
         for (const p of c) { const d = Math.hypot(X[p] - t.x, Y[p] - t.y); if (d < bd) { bd = d; best = p; } }
       }
       if (best >= 0 && bd < hwL[best] + 1) continue; // its stem on the course
+      // more than 120 m into a wood, fewer (each a little wider): seen that far off and that low, the wood is one roof of leaves
+      // either way, and every crown in a forest was millions of triangles
+      const far = best < 0 ? 0.4 : 1; // (past the search's 120 m)
+      if (far < 1 && H1(i, 911) > far) continue;
+      const r = far < 1 ? t.r.map((v) => v * 1.15) : t.r;
       const p = best >= 0 ? best : 0, z = this.gnd ? groundZ(this.gnd, t.x, t.y) : 0;
-      const tree = { p, x: t.x, y: t.y, z, h: t.h, kind: this.sc.treeKinds[i % this.sc.treeKinds.length], v: i % 6, L: { base: t.base, r: t.r, near: bd < 120 } };
+      const tree = { p, x: t.x, y: t.y, z, h: t.h, kind: this.sc.treeKinds[i % this.sc.treeKinds.length], v: i % 6,
+        L: { base: t.base, r, near: bd < (bare ? 120 : 70) } };
       const key = this.aKey(t.x, t.y);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(tree);
     }
