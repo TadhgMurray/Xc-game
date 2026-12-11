@@ -104,7 +104,6 @@ function renderMenu() {
   el('#menu').innerHTML = `
     ${cont ? bib(cont.k, cont.t, '', 'bib cont') : ''}
     ${menu.map(([k, t, sub]) => bib(k, t, sub)).join('\n    ')}
-    <button class="report-link" data-go="music">Music</button>
     <button class="report-link" data-go="report">Report a problem</button>`;
 }
 /** Lazy-load side-effect UI modules once needed (pixel portraits and live league races). */
@@ -125,6 +124,7 @@ const GO = {
   shared: (a) => { loadExtras().then(() => import('./ui/mpCareer.js')).then((m) => m.sharedEntry(a)).catch(loadFailed); },
   report: () => { import('./ui/report.js').then((m) => m.openReport({ screen: 'title', course: attract.race?.course.id })).catch(loadFailed); },
 };
+el('#mus-fab').addEventListener('click', () => GO.music(app));
 el('#menu').addEventListener('click', (e) => {
   const b = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-go]'));
   const go = b?.dataset.go;

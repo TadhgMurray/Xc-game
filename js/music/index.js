@@ -218,7 +218,16 @@ function pageHtml() {
     ${P.src === 'off' ? '' : `<div><span class="label">In races</span>${raceSeg()}</div>`}
     ${body}</div>`;
 }
-const VIEWS = { hud: hudHtml, panel: panelHtml, page: pageHtml };
+// the title screen's button: a pixel pair of quavers, and a little level meter bouncing while something plays
+const NOTE = '<svg class="mus-note" viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true">'
+  + '<rect x="6" y="2" width="9" height="3"/><rect x="6" y="2" width="2" height="10"/><rect x="13" y="2" width="2" height="9"/>'
+  + '<rect x="2" y="12" width="6" height="2"/><rect x="3" y="11" width="4" height="4"/>'
+  + '<rect x="9" y="11" width="6" height="2"/><rect x="10" y="10" width="4" height="4"/></svg>';
+function fabHtml() {
+  const on = P.src !== 'off' && playing();
+  return `${NOTE}<span class="mus-eq ${on ? 'on' : ''}" aria-hidden="true"><i></i><i></i><i></i></span><span class="mus-fab-l">${P.src === 'off' ? 'Music off' : 'Music'}</span>`;
+}
+const VIEWS = { hud: hudHtml, panel: panelHtml, page: pageHtml, fab: fabHtml };
 function refresh() {
   if (typeof document === 'undefined') return;
   for (const n of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-mus-view]'))) {

@@ -779,3 +779,23 @@ div:has(> #a-map), div:has(> #a-prof) { box-shadow: 0 0 0 3px var(--ink), 6px 6p
 .mus-np:empty { display: none; }
 .mus-np-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mus-np .mus-sm { width: 26px; height: 22px; font-size: 11px; border-width: 1px; border-color: rgba(255,255,255,.35); background: transparent; color: #fff; }
+
+/* the title screen's music button: top right, over the race */
+.mus-fab { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); z-index: 3; appearance: none; cursor: pointer; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-radius: 0; padding: 0; box-shadow: 4px 4px 0 0 rgba(10, 14, 26, .55), inset 0 -4px 0 0 rgba(26, 31, 48, .14); }
+.mus-fab > span { display: grid; grid-template-columns: auto auto; align-items: center; gap: 2px 8px; padding: 8px 12px 10px 10px; }
+.mus-fab .mus-note { fill: currentColor; display: block; }
+.mus-fab .mus-fab-l { font: 700 15px/1 var(--text); font-variation-settings: "wdth" 86; grid-column: 2; grid-row: 1; }
+.mus-fab:hover { background: #fff1bd; }
+.mus-fab:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 0 rgba(10, 14, 26, .55); }
+.mus-fab:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+/* a level meter: three bars, still when nothing plays */
+.mus-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+.mus-fab > span > .mus-eq { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; height: 8px; }
+.mus-eq i { display: block; width: 4px; height: 3px; background: var(--quiet); }
+.mus-fab > span > .mus-eq i { flex: 1; width: auto; height: 2px; }
+.mus-eq.on i { background: var(--grass); animation: mus-eq .9s steps(4) infinite alternate; }
+.mus-eq.on i:nth-child(2) { animation-duration: .7s; animation-delay: -.3s; }
+.mus-eq.on i:nth-child(3) { animation-duration: 1.1s; animation-delay: -.6s; }
+@keyframes mus-eq { from { height: 2px; } to { height: 100%; } }
+@media (prefers-reduced-motion: reduce) { .mus-eq.on i { animation: none; height: 100%; } }
+@media (max-width: 560px) { .mus-fab .mus-fab-l { display: none; } .mus-fab > span { grid-template-columns: auto; padding: 8px 8px 9px; } }
