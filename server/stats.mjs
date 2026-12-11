@@ -130,6 +130,16 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
   /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
   const handle = (req, res) => {
     const url = (req.url ?? '').split('?')[0];
+    // (behind the stats page's password: Caddy) the owner's own device taken out of the counts, and not counted again
+    if (url === '/api/stats/forget' && req.method === 'POST') {
+      let b = '';
+      req.on('data', (d) => { b += d; if (b.length > 200) req.destroy(); });
+      req.on('end', () => {
+        try { const id = JSON.parse(b)?.id; if (typeof id === 'string' && seen.delete(id)) vDirty = true; } catch { /* not ours */ }
+        cache.at = 0; res.writeHead(204, { 'cache-control': 'no-store' }); res.end();
+      });
+      return true;
+    }
     if (url === '/api/visit' && req.method === 'POST') {
       let b = '';
       req.on('data', (d) => { b += d; if (b.length > 200) req.destroy(); });

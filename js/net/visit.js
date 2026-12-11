@@ -9,7 +9,8 @@ export function startVisits() {
   /** the game's own server: the relay set up for this address (not the claude.ai page, not a copy run from files) */
   let ours = false;
   try { const r = relayUrl(); ours = !!r && new URL(r).host === location.host; } catch { /* no location */ }
-  if (!ours || typeof fetch !== 'function') return;
+  // (a device the owner has opened the stats page on isn't counted: stats/index.html marks it)
+  if (!ours || typeof fetch !== 'function' || store.get('harrier.nocount') === true) return;
   let id = store.get('harrier.device');
   if (typeof id !== 'string' || !/^[a-z0-9]{12,32}$/.test(id)) {
     const b = new Uint8Array(12);

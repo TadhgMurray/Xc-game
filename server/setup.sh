@@ -134,7 +134,7 @@ $DOMAIN {
 	}
 
 	# the stats page and its numbers: user name admin, the password in /etc/harrier/stats-password
-	@stats path /stats /stats/* /api/stats
+	@stats path /stats /stats/* /api/stats /api/stats/*
 	basic_auth @stats {
 		admin $STATS_HASH
 	}

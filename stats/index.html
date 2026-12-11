@@ -60,7 +60,7 @@
     <div class="tile"><div class="v" id="v-week">–</div><div class="l">visitors, last 7 days</div></div>
     <div class="tile"><div class="v" id="v-ever">–</div><div class="l">visitors ever</div></div>
   </section>
-  <p class="muted" style="margin-top:-4px">A visitor is a device (each browser on it counts on its own) with the game open; counted from when this was added.</p>
+  <p class="muted" style="margin-top:-4px">A visitor is a device (each browser on it counts on its own) with the game open; counted from when this was added. <span id="me"></span></p>
 
   <section class="tiles" aria-label="Online play now">
     <div class="tile"><div class="v" id="t-online">–</div><div class="l">in online play now</div></div>
@@ -186,6 +186,14 @@
       $('when').classList.add('err');
     }
   }
+  // whoever opens this page is the owner: this device (this browser) is left out of the visitor counts from now on,
+  // and its visits so far are taken out (js/net/visit.js reads the mark; the game shares this site's storage)
+  try {
+    localStorage.setItem('harrier.nocount', 'true');
+    const id = JSON.parse(localStorage.getItem('harrier.device') ?? 'null');
+    if (typeof id === 'string') fetch('/api/stats/forget', { method: 'POST', body: JSON.stringify({ id }) }).then(load, () => {});
+    $('me').textContent = 'This browser is left out of the visitor counts. Open this page once on each of your devices to leave them out too.';
+  } catch { /* storage off */ }
   load(); setInterval(load, 5000);
   addEventListener('resize', draw);
 })();
