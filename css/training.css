@@ -94,6 +94,8 @@ button.wd:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
 .mibars i { display: block; background: var(--ph); }
 .mibars i.x { background: repeating-linear-gradient(45deg, var(--ph) 0 3px, transparent 3px 6px); opacity: .6; }
 .mibars small { position: absolute; top: 100%; left: 0; right: 0; text-align: center; font-size: 13px; color: var(--mute); }
+/* a long season on a phone: every other week's label, so the numbers don't run together */
+@media (max-width: 700px) { .mibars.dense small { font-size: 11px; } .mibars.dense span:nth-child(even) small { display: none; } }
 .ph-key { display: inline-block; padding: 0 5px; background: var(--ph); color: #fff; font-size: 13px; }
 
 /* ---------- manager: groups, team workouts, people ---------- */
@@ -112,7 +114,7 @@ button.wd:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
 .sore-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
 
 @media (max-width: 760px) {
-  .dopts.three { grid-template-columns: minmax(0, 1fr); }
+  .presets { flex-wrap: wrap; gap: 6px; } /* all eight in sight: a picked "Recovery" was off the edge */
   .presets { flex-wrap: nowrap; overflow-x: auto; margin-right: -14px; padding-bottom: 2px; scrollbar-width: none; }
   .presets .chip { flex: none; }
   .wd { min-height: 58px; padding: 5px 1px 4px; }

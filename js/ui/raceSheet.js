@@ -129,6 +129,14 @@ export function playerCtrls() {
 }
 
 export function keysHelp() {
+  let touch = false; try { touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; } catch { /* no window */ }
+  if (touch) return `<div class="keys">
+    <kbd>+ Push / − Ease</kbd><span>Push or ease off</span>
+    <kbd>Surge</kbd><span>A short burst</span>
+    <kbd>Follow</kbd><span>Tuck in behind</span>
+    <kbd>Auto</kbd><span>Auto-pace</span>
+    <kbd>◀ ▶</kbd><span>Steer</span>
+  </div>`;
   return `<div class="keys">
     <kbd>↑ ↓</kbd><span>Push or ease off</span>
     <kbd>Space</kbd><span>Surge</span>

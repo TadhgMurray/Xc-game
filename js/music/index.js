@@ -232,7 +232,12 @@ function refresh() {
   if (typeof document === 'undefined') return;
   for (const n of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-mus-view]'))) {
     const v = /** @type {keyof typeof VIEWS} */ (n.dataset.musView), h = VIEWS[v]?.();
-    if (h != null && n.dataset.musHtml !== h) { n.innerHTML = h; n.dataset.musHtml = h; }
+    if (h == null || n.dataset.musHtml === h) continue;
+    // the button: change it in place, so a click that began on it still lands (replacing it mid-press loses the click)
+    const eq = v === 'fab' ? n.querySelector('.mus-eq') : null, lb = eq && n.querySelector('.mus-fab-l');
+    if (eq && lb) { eq.classList.toggle('on', P.src !== 'off' && playing()); lb.textContent = P.src === 'off' ? 'Music off' : 'Music'; }
+    else n.innerHTML = h;
+    n.dataset.musHtml = h;
   }
 }
 

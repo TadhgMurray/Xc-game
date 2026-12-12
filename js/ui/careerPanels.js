@@ -60,7 +60,7 @@ export const WHY_SHORT = { injured: 'Injured', resting: 'Rested', 'not-selected'
 export function trophyCls(place) { if (place === 2) return 's'; return place >= 3 ? 'b' : ''; }
 
 /** @param {string} label @param {number} v @param {number} [max] @param {boolean} [warn] @param {string} [txt] */
-export const meter = (label, v, max = 1, warn = false, txt) => `<div class="meter"><span class="label">${label}</span><div class="bar ${warn ? 'warn' : ''}"><i style="width:${clamp(v / max, 0, 1) * 100}%"></i></div><div class="v">${txt ?? pct(v, max)}</div></div>`;
+export const meter = (label, v, max = 1, warn = false, txt) => `<div class="meter"><span class="label">${label}</span><div class="bar ${warn ? 'warn' : ''}"><i style="width:${clamp(v / max, 0, 1) * 100}%"></i></div><div class="v ${(txt?.length ?? 0) > 6 ? 'sm' : ''}">${txt ?? pct(v, max)}</div></div>`;
 
 /** the race distance at a meet: your next event on the track (a relay's key, for a relay) @param {Career} c @param {Meet} meet @returns {number | string} */
 export function meetDist(c, meet) {

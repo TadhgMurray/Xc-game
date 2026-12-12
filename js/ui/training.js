@@ -297,7 +297,7 @@ export function progressPanel(c) {
   const bar = (h) => `<span class="ph-${h.ph}" title="Week ${h.w}: ${h.mi} mi${h.x ? ` (+${h.x} cross-training)` : ''}"><i style="height:${(h.mi / max) * 100}%"></i>${h.x ? `<i class="x" style="height:${(h.x / max) * 100}%"></i>` : ''}<small>${h.mi || (h.x ? 'X' : '0')}</small></span>`;
   return `<div class="panel"><h3>What training did</h3>
     ${rows.length ? `<ul class="gains">${rows.map((r) => `<li><b>${esc(r.label)} +${r.total.toFixed(1)}</b><span>${r.src.filter((s) => s.v >= 0.05).slice(0, 3).map((s) => `${esc(SRC_LABEL[s.src] ?? s.src)} +${s.v.toFixed(1)}${s.n > 1 ? ` (${s.n} wk)` : ''}`).join(', ')}</span></li>`).join('')}</ul>` : '<p class="muted">Nothing yet this season.</p>'}
-    ${hist.length ? `<span class="label" style="margin-top:12px">Weekly mileage</span><div class="mibars" style="grid-template-columns:repeat(${Math.max(hist.length, c.sched.length)}, minmax(0, 1fr))">${hist.map(bar).join('')}</div>
+    ${hist.length ? `<span class="label" style="margin-top:12px">Weekly mileage</span><div class="mibars ${Math.max(hist.length, c.sched.length) > 12 ? 'dense' : ''}" style="grid-template-columns:repeat(${Math.max(hist.length, c.sched.length)}, minmax(0, 1fr))">${hist.map(bar).join('')}</div>
       <p class="muted" style="font-size:13px;margin:6px 0 0"><span class="ph-key ph-base">base</span> <span class="ph-key ph-build">build</span> <span class="ph-key ph-sharpen">sharpen</span> <span class="ph-key ph-taper">taper</span> <span class="ph-key ph-hold">champs</span></p>` : ''}
   </div>`;
 }

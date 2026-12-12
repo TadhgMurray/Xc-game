@@ -582,7 +582,15 @@ class RaceView {
   playerHud(P) { playerHud(this, P, this.root); }
   board() {
     const html = boardHtml(this.race, this.state.tab === 'team', this.myTeam ?? this.P?.teamId, this.myTeam);
-    if (this._hud.board !== html) { this._hud.board = html; this.el.rows.innerHTML = html; }
+    if (this._hud.board !== html) { this._hud.board = html; this.el.rows.innerHTML = html; this.boardShowMe(); }
+  }
+  /** On a phone the board scrolls: keep your own row in sight (those rows are there to show where you are). */
+  boardShowMe() {
+    const bd = this.el.rows.closest('.board'), me = this.el.rows.querySelector('.brow.me');
+    if (!(bd instanceof HTMLElement) || !(me instanceof HTMLElement) || bd.scrollHeight <= bd.clientHeight + 1) return;
+    const b = bd.getBoundingClientRect(), m = me.getBoundingClientRect();
+    if (m.bottom > b.bottom) bd.scrollTop += m.bottom - b.bottom + 4;
+    else if (m.top < b.top + 40) bd.scrollTop -= b.top + 40 - m.top;
   }
   teamList() {
     const tl = $opt('#team-list', this.root); if (!tl) return;

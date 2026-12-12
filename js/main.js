@@ -57,6 +57,7 @@ const app = {
     const m = el('#modal'); m.innerHTML = `<div class="card" role="dialog" aria-modal="true">${html}</div>`;
       m.hidden = false;
     m.onclick = (e) => { if (e.target === m) app.closeModal(); };
+    if (!m.contains(document.activeElement)) /** @type {HTMLElement | null} */ (m.querySelector('button, [href], input, select, textarea'))?.focus({ preventScroll: true });
     return m;
   },
   closeModal() { const m = el('#modal'); m.hidden = true; m.innerHTML = ''; },
@@ -124,6 +125,8 @@ const GO = {
   shared: (a) => { loadExtras().then(() => import('./ui/mpCareer.js')).then((m) => m.sharedEntry(a)).catch(loadFailed); },
   report: () => { import('./ui/report.js').then((m) => m.openReport({ screen: 'title', course: attract.race?.course.id })).catch(loadFailed); },
 };
+// Escape closes a dialog, as a click outside it does (a listener, not onkeydown: dialogs set their own)
+el('#modal').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !el('#modal').hidden) { e.stopPropagation(); app.closeModal(); } });
 el('#mus-fab').addEventListener('click', () => GO.music(app));
 el('#menu').addEventListener('click', (e) => {
   const b = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-go]'));
