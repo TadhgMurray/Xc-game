@@ -22,6 +22,8 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   panorama: () => import('../data/lidar/panorama.js'),
   detweiller: () => import('../data/lidar/detweiller.js'),
   osu: () => import('../data/lidar/osu.js'),
+  vcp: () => import('../data/lidar/vcp.js'),
+  woodward: () => import('../data/lidar/woodward.js'),
 });
 /** boxes of modules built before they carried one */
 const OLDBOX = /** @type {Record<string, [number, number, number, number]>} */ ({ lavern: [-900, -1190, 370, 470] });
