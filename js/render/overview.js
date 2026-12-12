@@ -3,6 +3,7 @@
 import { clamp, mix } from '../util.js';
 import { ovalOf, mapOval, ovalPoint, trackWidth, ovalSections } from '../data/oval.js';
 import { AERIALS, aerialCells } from '../data/aerials.js';
+import { PHOTO_MAPS } from '../data/photoMaps.js';
 
 /** @typedef {number[]} Pt  [x, y] */
 /** @typedef {{ pts: Pt[], cum: number[], len: number }} Path */
@@ -347,7 +348,7 @@ function paintHills({ ctx, W, H, course, path, sc, ox, oy, full }) {
 // and direction arrows
 /** @param {Sheet} m */
 function paintRoute(m) {
-  const { ctx, course, line, mini, thick } = m, aerial = !!AERIALS[course.id];
+  const { ctx, course, line, mini, thick } = m, aerial = fromAir(course.id);
   ctx.strokeStyle = mini || aerial ? 'rgba(30,20,10,0.6)' : 'rgba(255,255,255,0.9)'; ctx.lineWidth = thick + (mini ? 2.5 : 3);
   line(0, course.lap); ctx.stroke();
   for (const x of course.s) {
@@ -561,6 +562,35 @@ function aerialCanvas(id) {
   aerialArt.set(id, cv);
   return cv;
 }
+// A venue's own aerial photograph (USGS NAIP, made small by tools/lidar/thumbs.py), fetched once; maps drawn before
+// it comes are drawn again when it does.
+/** @type {Map<string, HTMLImageElement | null>} */ const photos = new Map();
+/** @type {Map<string, Set<() => void>>} */ const photoWait = new Map();
+/** whether the venue is drawn from the air (its photograph, or Mt. SAC's art) @param {string} id */
+const fromAir = (id) => !!AERIALS[id] || !!PHOTO_MAPS[id];
+/** the photograph, if it has come (starting it if not) @param {string} id @param {() => void} [again] */
+function photoOf(id, again) {
+  if (!PHOTO_MAPS[id] || typeof Image === 'undefined') return null;
+  const im = photos.get(id);
+  if (im?.complete && im.naturalWidth) return im;
+  if (again) { if (!photoWait.has(id)) photoWait.set(id, new Set()); photoWait.get(id)?.add(again); }
+  if (im === undefined) {
+    const n = new Image(); photos.set(id, n);
+    n.onload = () => { const w = photoWait.get(id); photoWait.delete(id); for (const f of w ?? []) f(); };
+    n.onerror = () => { photos.set(id, null); photoWait.delete(id); };
+    try { n.src = new URL(`img/thumb/${id}.jpg`, document.baseURI).href; } catch { photos.set(id, null); }
+  }
+  return null;
+}
+/** the photograph under the course @param {Sheet} m @param {HTMLImageElement} im */
+function paintPhoto({ ctx, course, sc, ox, oy, W, H }, im) {
+  ctx.fillStyle = '#6f7a52'; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.setTransform(ctx.getTransform().multiply(new DOMMatrix([sc, 0, 0, sc, ox, oy])).multiply(new DOMMatrix(PHOTO_MAPS[course.id])));
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(im, 0, 0, 1, 1);
+  ctx.restore();
+}
 /** the venue from above, under the course @param {Sheet} m */
 function paintAerial({ ctx, course, sc, ox, oy, W, H }) {
   const a = AERIALS[course.id], T = a.T;
@@ -596,8 +626,9 @@ function paintBase(ctx, W, H, course, opts) {
     boxes: [],
     line: (s0, s1, n = Math.max(12, Math.ceil(Math.abs(s1 - s0) / 6))) => trace(ctx, n, (k) => at(s0 + ((s1 - s0) * k) / n)) };
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const aerial = !!AERIALS[course.id];
-  if (aerial) paintAerial(m);
+  const aerial = fromAir(course.id), photo = photoOf(course.id);
+  if (photo) paintPhoto(m, photo);
+  else if (AERIALS[course.id]) paintAerial(m);
   else if (!mini) { paintGround(m); paintHills(m); }
   paintRoute(m); paintMarks(m);
   if (full) { if (!aerial) paintLandmarks(m); paintSectionNames(m, opts); } // from above, the landmarks are drawn
@@ -614,7 +645,8 @@ const baseByKey = new Map();
 export function drawMap(el, courseIn, opts = {}) {
   const cv = /** @type {HTMLCanvasElement} */ (el), course = /** @type {MapCourse} */ (courseIn);
   const { ctx, W, H } = setupCanvas(cv), dpr = cv.width / Math.max(1, W);
-  const key = `${course.id}|${W}|${H}|${dpr}|${!!opts.labels}|${!!opts.race}|${course.map.length}|${opts.casing ?? ''}`;
+  const ph = photoOf(course.id, () => { if (cv.isConnected) drawMap(cv, course, opts); });
+  const key = `${course.id}|${W}|${H}|${dpr}|${!!opts.labels}|${!!opts.race}|${course.map.length}|${opts.casing ?? ''}|${ph ? 1 : 0}`;
   let base = bases.get(cv);
   if (base?.key !== key) {
     // painted once for any canvas of the same size (a menu re-rendered makes new canvases)
