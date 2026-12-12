@@ -15,7 +15,7 @@ from PIL import Image
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--placed', required=True); ap.add_argument('--fits', required=True); ap.add_argument('--repo', required=True)
-ap.add_argument('--px', type=int, default=1100, help='the photo\'s width')
+ap.add_argument('--px', type=int, default=1400, help='the photo\'s width')
 ap.add_argument('--only', nargs='*')
 o = ap.parse_args()
 P = json.load(open(o.placed))
@@ -51,7 +51,7 @@ for id, c in sorted(P.items()):
     else: f = [0, 0, 100, 100]
     x0, x1, y0, y1 = f[0] * kk + ox, f[2] * kk + ox, -f[3] * kk + oy, -f[1] * kk + oy
     cx, cy, w, h = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
-    hw, hh = max(w, 3.2 * h) / 2 + 150, max(h, w) / 2 + 150
+    hw, hh = max(w, 4.4 * h) / 2 * 1.08 + 150, max(h, w) / 2 * 1.35 + 150  # cards from 2.5 : 1 to 3.4 : 1, padded
     W = [cx - hw, cy - hh, cx + hw, cy + hh]
     ow = o.px; oh = int(ow * (W[3] - W[1]) / (W[2] - W[0])); r = (W[2] - W[0]) / ow
     corners = np.array([[W[0], W[1]], [W[2], W[1]], [W[2], W[3]], [W[0], W[3]]])
