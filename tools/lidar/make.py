@@ -66,7 +66,7 @@ wnpz = os.path.join(o.work, f'{o.id}_world.npz')
 np.savez(wnpz, **d)
 out = os.path.join(o.repo, 'js', 'data', 'lidar', f'{o.id}.js')
 subprocess.run([sys.executable, os.path.join(HERE, 'build.py'), wnpz, '--out', out, '--id', o.id, '--box', *map(str, W),
-                '--source', f'{name} (USGS 3DEP), placed by tools/lidar/geofit.py: mean {F["mean"]:.1f} m off the OSM paths'], check=True)
+                '--source', (f'{name} (USGS 3DEP), placed from the {F["src"]}' if F.get('src') else f'{name} (USGS 3DEP), placed by tools/lidar/geofit.py: mean {F["mean"]:.1f} m off the OSM paths')], check=True)
 try: os.replace(out + '.png', os.path.join(o.work, f'{o.id}.png'))
 except OSError: pass
 

@@ -34,8 +34,10 @@ test('course data: sections, heights, map, landmarks, theme and source are compl
     assert.equal(c.elev[0][0], 0); assert.equal(c.elev[c.elev.length - 1][0], c.lap, `${c.id} elev covers the lap`);
     for (let i = 1; i < c.elev.length; i++) assert.ok(c.elev[i][0] > c.elev[i - 1][0], `${c.id} elev in order`);
     // a lap ends where it starts, unless the course finishes on a track away from its start (Mt. SAC)
-    const offStart = c.s[c.s.length - 1][3] === 'track';
-    assert.ok(Math.abs(c.elev[0][1] - c.elev[c.elev.length - 1][1]) < (offStart ? 6 : 1), `${c.id} closed lap`);
+    // (or on a course whose finish is away from its start: its map's ends apart, Crystal Springs)
+    const m0 = c.map[0], m1 = c.map[c.map.length - 1];
+    const offStart = c.s[c.s.length - 1][3] === 'track' || Math.hypot(m1[0] - m0[0], m1[1] - m0[1]) > 1.5;
+    assert.ok(Math.abs(c.elev[0][1] - c.elev[c.elev.length - 1][1]) < (offStart ? 8 : 1), `${c.id} closed lap`);
     assert.ok(c.map.length >= 10 && c.map.every((p) => p.length === 2 && p.every(Number.isFinite)), `${c.id} map`);
     for (const f of c.features || []) assert.ok(f.at >= 0 && f.at <= c.lap && f.type, `${c.id} feature`);
     for (const lm of c.landmarks || []) assert.ok(LANDMARKS[lm.kind], `${c.id} landmark ${lm.kind} is drawn`);
