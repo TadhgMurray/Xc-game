@@ -32,7 +32,8 @@ apt-get -o DPkg::Lock::Timeout=900 update -q
 apt-get -o DPkg::Lock::Timeout=900 install -y -q curl git ca-certificates gnupg xz-utils ufw debian-keyring debian-archive-keyring apt-transport-https
 
 say "Node $NODE_MAJOR"
-if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" != "$NODE_MAJOR" ]; then
+# (the services run /usr/local/bin/node: another Node elsewhere on the PATH doesn't count)
+if [ ! -x /usr/local/bin/node ] || [ "$(/usr/local/bin/node -p 'process.versions.node.split(".")[0]')" != "$NODE_MAJOR" ]; then
   V="$(curl -fsSL "https://nodejs.org/dist/latest-v${NODE_MAJOR}.x/SHASUMS256.txt" | grep -o "node-v[0-9.]*-linux-x64.tar.xz" | head -1)"
   curl -fsSL "https://nodejs.org/dist/latest-v${NODE_MAJOR}.x/$V" -o "/tmp/$V"
   curl -fsSL "https://nodejs.org/dist/latest-v${NODE_MAJOR}.x/SHASUMS256.txt" | grep " $V\$" | (cd /tmp && sha256sum -c -)
@@ -111,7 +112,10 @@ EOF
 # the stats page's password: kept in /etc/harrier/stats-password (only root can read it)
 mkdir -p /etc/harrier && chmod 700 /etc/harrier
 PASSFILE=/etc/harrier/stats-password
-if [ -n "${STATS_PASSWORD:-}" ]; then printf '%s' "$STATS_PASSWORD" > "$PASSFILE"
+if [ -n "${STATS_PASSWORD:-}" ]; then
+  # (letters, digits and . _ ~ - only: systemd would change quotes, backslashes and spaces on the way to the relay)
+  case "$STATS_PASSWORD" in *[!A-Za-z0-9._~-]*) echo "STATS_PASSWORD may only use letters, digits and . _ ~ -"; exit 1 ;; esac
+  printf '%s' "$STATS_PASSWORD" > "$PASSFILE"
 elif [ ! -s "$PASSFILE" ]; then head -c 18 /dev/urandom | base64 | tr -d '/+=' > "$PASSFILE"; fi
 chmod 600 "$PASSFILE"
 # handed to the relay, which checks it (the page asks for it itself: phones don't show a browser password pop-up)

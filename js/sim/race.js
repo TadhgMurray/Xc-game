@@ -313,6 +313,8 @@ export class Race {
   legStart(_r) { return 0; }
   /** @param {Runner} _r */
   legEnd(_r) { return this.D; }
+  /** how far through their own race (a relay: their leg) a runner is, 0 to 1 @param {Runner} r */
+  legFrac(r) { return r.s / this.D; }
   /** @param {Runner} r */
   remE(r) {
     const E = this.track.E;
@@ -346,7 +348,7 @@ export class Race {
     const ph = r.ph, sus = this.sustainable(r);
     let tgt = sus;
     switch (r.tactic) {
-      case 'front': tgt = sus * (r.s < this.D * 0.6 ? 1.012 : 1.0); break;
+      case 'front': tgt = sus * (this.legFrac(r) < 0.6 ? 1.012 : 1.0); break;
       case 'kick': tgt = sus * 0.975; break;
       case 'even': break;
       case 'pack': {
@@ -360,7 +362,7 @@ export class Race {
     tgt = this.cover(r, tgt, dRem);
     // strong climbers press on the hills, with reserve to spare
     const g = this.track.grade[this.track.idx(r.s)];
-    if (g > 0.03 && ph.hill > 62 && r.w > ph.dprime * (0.3 + 0.4 * (r.s / this.D))) tgt *= 1 + (ph.hill - 62) * 0.0012;
+    if (g > 0.03 && ph.hill > 62 && r.w > ph.dprime * (0.3 + 0.4 * this.legFrac(r))) tgt *= 1 + (ph.hill - 62) * 0.0012;
     if (r.order && this.t < r.order.until) tgt *= ORDER_K[r.order.type];
     return tgt;
   }
@@ -876,7 +878,8 @@ export class Race {
   dipCheck(r) {
     if (r.dipAt != null || r.done) return;
     const D = this.D;
-    if (r.isPlayer) {
+    // (a player's runner on auto, or raced for them, leans at the line as the others do)
+    if (r.isPlayer && !r.ctrl?.auto) {
       if (r.ctrl?.dip) { r.dipAt = r.s; r.ctrl.dip = false; r.dipLate = D - r.s; }
       return;
     }

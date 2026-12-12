@@ -4,10 +4,10 @@
 export const ROOM_RE = /^[A-Za-z0-9_-]{1,40}$/;
 
 /**
- * @typedef {{ id: string, room: string | null, slot: number, presence: unknown,
+ * @typedef {{ id: string, room: string | null, slot: number, presence: unknown, presenceText?: string, resume?: string | null,
  *   tokens: number, last: number, want?: string }} Peer
  * @typedef {
- *   | { t: 'join', room: string }
+ *   | { t: 'join', room: string, resume: string | null }
  *   | { t: 'msg', topic: string, data: unknown }
  *   | { t: 'presence', data: unknown }
  *   | { t: 'leave' }
@@ -41,7 +41,8 @@ function parseClientMsg(text) {
   // RangeError when relayed, which would take the whole process down): refuse it here
   if (m.data !== undefined) { try { JSON.stringify(m.data); } catch { return null; } }
   switch (m.t) {
-    case 'join': return { t: 'join', room: typeof m.room === 'string' ? m.room : '' };
+    case 'join': return { t: 'join', room: typeof m.room === 'string' ? m.room : '',
+      resume: typeof m.resume === 'string' && /^[a-z0-9]{16,40}$/.test(m.resume) ? m.resume : null };
     case 'msg': return typeof m.topic === 'string' && m.topic.length <= 40
       ? { t: 'msg', topic: m.topic, data: m.data ?? null } : null;
     case 'presence': return { t: 'presence', data: m.data ?? null };
@@ -77,11 +78,14 @@ class RoomCore {
     const set = this.rooms.get(room);
     if (set) this.tx.broadcastJson(room, { t: 'peers', peers: listOf(room, set) }, null);
   }
-  /** @param {string} room */
-  peers(room) {
-    if (!isDir(room)) { this.peersNow(room); return; }
+  /** The room's list sent round: at once to a race room when someone joins or leaves; a directory's at most once a
+   * second, and a race room's presence changes at most every quarter second (a list sent to everyone each time anyone's
+   * presence changed let one socket make the server send hundreds of times what it was sent).
+   * @param {string} room @param {boolean} [change] only someone's presence changed */
+  peers(room, change = false) {
+    if (!isDir(room) && !change) { this.peersNow(room); return; }
     if (this.dirDue.has(room)) return;
-    this.dirDue.set(room, setTimeout(() => { this.dirDue.delete(room); this.peersNow(room); }, this.dirEveryMs));
+    this.dirDue.set(room, setTimeout(() => { this.dirDue.delete(room); this.peersNow(room); }, isDir(room) ? this.dirEveryMs : 250));
   }
   /** Fair share per socket: 60 msgs/sec, burst 200. @param {Peer} p */
   spend(p) {
@@ -92,10 +96,14 @@ class RoomCore {
     p.tokens--;
     return true;
   }
-  /** @param {Peer} p @param {string} room */
-  join(p, room) {
+  /** @param {Peer} p @param {string} room @param {string | null} [resume] the client's own random token for this game */
+  join(p, room, resume = null) {
     if (!ROOM_RE.test(room) || (p.want && room !== p.want)) { this.tx.sendJson(p, { t: 'error', why: 'bad room' }); return; }
     const set = this.rooms.get(room) ?? new Set();
+    // the same client back on a new connection (its network changed, or the old one went quiet without closing): its old
+    // connection taken out of the room at once, so the others hear the new one now rather than once the old one times out
+    if (resume) for (const o of [...set]) if (o !== p && o.resume === resume) this.leave(o, true);
+    p.resume = resume;
     if (set.size >= (isDir(room) ? this.maxDir : this.maxRoom) && !set.has(p)) { this.tx.sendJson(p, { t: 'error', why: 'full' }); return; }
     this.leave(p, false);
     let slots = this.roomSlots.get(room);
@@ -115,7 +123,7 @@ class RoomCore {
   leave(p, gone) {
     const room = p.room;
     if (!room) return;
-    p.room = null;
+    p.room = null; p.presenceText = undefined; p.presence = null;
     const set = this.rooms.get(room), slots = this.roomSlots.get(room);
     if (slots && p.slot && slots[p.slot] === p) slots[p.slot] = null;
     p.slot = 0;
@@ -131,12 +139,18 @@ class RoomCore {
     const m = parseClientMsg(text);
     if (!m) return;
     switch (m.t) {
-      case 'join': this.join(p, m.room); break;
+      case 'join': this.join(p, m.room, m.resume); break;
       case 'msg':
         if (p.room) this.tx.broadcastJson(p.room, { t: 'msg', topic: m.topic, data: m.data, from: p.id }, p);
         break;
       case 'presence':
-        if (p.room) { p.presence = JSON.stringify(m.data).length <= 2048 ? m.data : null; this.peers(p.room); }
+        if (p.room) {
+          const text = JSON.stringify(m.data ?? null), data = text.length <= 2048 ? m.data : null;
+          if (text === p.presenceText && data != null) break; // (the same again: nothing to tell anyone)
+          // (a socket's first presence goes round at once: it's who the socket says it is, needed before its first messages)
+          const first = p.presenceText === undefined;
+          p.presenceText = text; p.presence = data; this.peers(p.room, !first);
+        }
         break;
       case 'leave': this.leave(p, false); break;
     }

@@ -120,8 +120,10 @@ export function buildPlan(course, tr) {
   const { hwL, terrL, ampRaw } = widths(course, tr, n);
   const bx = new Float32Array(lap), by = new Float32Array(lap);
   for (let p = 0; p < lap; p++) { const [mx, my] = pointAt(path, p / lap); bx[p] = mx * mk; by[p] = -my * mk; }
-  // a course whose map doesn't come back to the start (a gap of more than a few strides)
-  const open = !course.track && !course.oval && Math.hypot(bx[lap - 1] - bx[0], by[lap - 1] - by[0]) > 15;
+  // a course whose map doesn't come back to the start (a gap of more than a few strides). Raced further than one lap
+  // (Mt. SAC's college 8K, Glendoveer's 10K) it's run as a loop instead, the finish joined back to the start: an open
+  // line run round again would put the whole field from the finish back at the start in one stride
+  const open = !course.track && !course.oval && Math.hypot(bx[lap - 1] - bx[0], by[lap - 1] - by[0]) > 15 && tr.D <= lap;
   const wrap = wrapper(lap, open);
   // a course traced point for point off a detailed map (course.exact) keeps its bends: only the
   // jitter of the trace is smoothed out, and its trails don't wiggle

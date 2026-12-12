@@ -424,6 +424,8 @@ export class RelayRace extends Race {
   legStart(r) { const L = this.leg(r); return st(r).k > 0 || L.dist <= 800 ? -1e9 : L.start; }
   /** Keep running to the handoff. @param {Runner} r */
   legEnd(r) { const R = st(r); return R.legs[R.k].end + (R.k < R.legs.length - 1 ? ZONE / 2 : 0); }
+  /** How far through their own leg. @param {Runner} r */
+  legFrac(r) { const L = this.leg(r); return Math.min(1, Math.max(0, (r.s - L.start) / Math.max(1, L.end - L.start))); }
   /** Critical speed drifts over the leg, not the whole relay. @param {Runner} r */
   csNow(r) { return r.ph.cs * (1 - r.ph.drift * ((this.t - st(r).t0) / 60)) * (1 - (r.csPen ?? 0)); }
   /** @param {Runner} r */

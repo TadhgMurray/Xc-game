@@ -16,28 +16,43 @@ const EVERY = 30e3, KEEP = 2880; // a day of samples
 
 /**
  * @param {{ core: { stats(): Record<string, number> }, workerPorts?: number[], dir?: string | null,
- *   counts?: (() => Record<string, number>) | null, log?: (...a: unknown[]) => void }} o
+ *   counts?: (() => Record<string, number>) | null, log?: (...a: unknown[]) => void, password?: string,
+ *   trustProxy?: boolean, origins?: string[] | null }} o
  */
-export function statsApi({ core, workerPorts = [], dir = null, counts = null, log = () => {}, password = process.env.STATS_PASSWORD || '' }) {
+export function statsApi({ core, workerPorts = [], dir = null, counts = null, log = () => {}, password = process.env.STATS_PASSWORD || '',
+  trustProxy = false, origins = null }) {
   // the stats page's password, checked here (not a browser pop-up, which phones and home-screen apps don't show):
   // the page sends it in x-stats-key. No password set (running locally): open.
   const hash = (/** @type {string} */ k) => crypto.createHash('sha256').update(k).digest();
   const want = password ? hash(password) : null;
-  let tries = 0, triesAt = 0;
+  // each address's requests in the last minute (wrong passwords, new visitor ids), so one address can't lock the
+  // owner out or fill the counts; the map pruned so it can't grow without end
+  /** @type {Map<string, number[]>} */ const hits = new Map();
+  /** @param {string} key @param {number} max */
+  const over = (key, max) => {
+    const t = Date.now(), h = (hits.get(key) || []).filter((x) => t - x < 60e3);
+    if (h.length >= max) { hits.set(key, h); return true; }
+    h.push(t); hits.set(key, h);
+    if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((x) => t - x < 60e3)) hits.delete(k);
+    return false;
+  };
+  /** @param {import('node:http').IncomingMessage} req */
+  const ipOf = (req) => (trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '?';
   /** @param {import('node:http').IncomingMessage} req */
   const allowed = (req) => {
     if (!want) return true;
     const k = req.headers['x-stats-key'];
     if (typeof k !== 'string' || !k) return false;
-    const t = Date.now();
-    if (t - triesAt > 60e3) { triesAt = t; tries = 0; }
-    if (++tries > 30) return false; // (at most 30 checks a minute, so it can't be guessed quickly)
+    const ip = ipOf(req), wrongs = hits.get('pw ' + ip)?.filter((x) => Date.now() - x < 60e3).length ?? 0;
+    if (wrongs >= 30) return false; // (at most 30 wrong tries a minute from one address, so it can't be guessed quickly)
     const ok = crypto.timingSafeEqual(hash(k), want);
-    if (ok) tries--;
+    if (!ok) over('pw ' + ip, 30);
     return ok;
   };
   /** @param {import('node:http').ServerResponse} res */
   const deny = (res) => { res.writeHead(401, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end('{}'); };
+  /** written whole or not at all (a crash part way through a plain write would leave half a file, read as none) @param {string} f @param {string} text */
+  const writeAtomic = (f, text) => { const tmp = `${f}.${process.pid}.tmp`; fs.writeFileSync(tmp, text); fs.renameSync(tmp, f); };
   const file = dir ? path.join(dir, 'stats.json') : null;
   /** @type {{ peak: number, peakAt: number, hist: [number, number, number][] }} */
   let keep = { peak: 0, peakAt: 0, hist: [] };
@@ -47,16 +62,25 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
   // ---- visits: each device's random id, when first and last seen (seconds)
   const vfile = dir ? path.join(dir, 'visits.json') : null;
   /** @type {Map<string, [number, number]>} */ const seen = new Map();
-  try { if (vfile) for (const [id, f, l] of JSON.parse(fs.readFileSync(vfile, 'utf8')).ids ?? []) seen.set(id, [f, l]); } catch { /* first run */ }
+  let gone = 0; // devices not seen for a month, let go of (still counted in "ever")
+  try {
+    if (vfile) { const v = JSON.parse(fs.readFileSync(vfile, 'utf8')); for (const [id, f, l] of v.ids ?? []) seen.set(id, [f, l]); gone = +v.gone || 0; }
+  } catch { /* first run */ }
   let newThisMin = 0, minAt = 0, vDirty = false;
+  const prune = () => {
+    const t = Date.now() / 1000;
+    for (const [id, [, l]] of seen) if (t - l > 30 * 86400) { seen.delete(id); gone++; vDirty = true; }
+  };
   const ID = /^[a-z0-9]{12,32}$/;
-  /** @param {string} id */
-  const visit = (id) => {
+  /** @param {string} id @param {string} ip */
+  const visit = (id, ip) => {
     const t = Math.round(Date.now() / 1000), e = seen.get(id);
     if (e) { if (t - e[1] >= 15) { e[1] = t; vDirty = true; } return; }
     // (new devices: at most 600 a minute, so a flood of made-up ids can't fill the file)
     if (t - minAt >= 60) { minAt = t; newThisMin = 0; }
-    if (++newThisMin > 600 || seen.size >= 2e6) return;
+    // (and at most 20 a minute from one address)
+    if (newThisMin >= 600 || seen.size >= 2e6 || over('id ' + ip, 20)) return;
+    newThisMin++;
     seen.set(id, [t, t]); vDirty = true;
   };
   const visitCounts = () => {
@@ -68,12 +92,12 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
       if (t - l <= 7 * 86400) week++;
       if (t - f <= 86400) newDay++;
     }
-    return { now, day, week, newDay, ever: seen.size };
+    return { now, day, week, newDay, ever: seen.size + gone };
   };
   const saveVisits = () => {
     if (!vfile || !vDirty) return;
     vDirty = false;
-    try { fs.writeFileSync(vfile, JSON.stringify({ ids: [...seen].map(([id, [f, l]]) => [id, f, l]) })); }
+    try { writeAtomic(vfile, JSON.stringify({ ids: [...seen].map(([id, [f, l]]) => [id, f, l]), gone })); }
     catch (e) { log('visits save', /** @type {Error} */ (e).message); }
   };
   let lastCpu = os.cpus().map((c) => c.times), cpuPct = 0;
@@ -116,10 +140,10 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
     if (last && dt > 0) rate = { msgs: Math.max(0, (g.msgs - msgs0) / dt), bytes: Math.max(0, (g.bytes - bytes0) / dt) };
     msgs0 = g.msgs; bytes0 = g.bytes; at0 = t; last = g;
     keep.hist.push([Math.round(t / 1000), g.online, g.racing, visitCounts().now]);
-    saveVisits();
+    prune(); saveVisits();
     if (keep.hist.length > KEEP) keep.hist.splice(0, keep.hist.length - KEEP);
     if (g.online > keep.peak) { keep.peak = g.online; keep.peakAt = t; }
-    if (file) try { fs.writeFileSync(file, JSON.stringify(keep)); } catch (e) { log('stats save', /** @type {Error} */ (e).message); }
+    if (file) try { writeAtomic(file, JSON.stringify(keep)); } catch (e) { log('stats save', /** @type {Error} */ (e).message); }
   };
   sample();
   const timer = setInterval(sample, EVERY);
@@ -162,10 +186,14 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
       return true;
     }
     if (url === '/api/visit' && req.method === 'POST') {
+      // (only from the game's own pages, where the relay has been told which those are)
+      const o = req.headers.origin;
+      if (origins && o && !origins.includes(String(o))) { res.writeHead(403); res.end(); return true; }
+      const ip = ipOf(req);
       let b = '';
       req.on('data', (d) => { b += d; if (b.length > 200) req.destroy(); });
       req.on('end', () => {
-        try { const id = JSON.parse(b)?.id; if (typeof id === 'string' && ID.test(id)) visit(id); } catch { /* not ours */ }
+        try { const id = JSON.parse(b)?.id; if (typeof id === 'string' && ID.test(id)) visit(id, ip); } catch { /* not ours */ }
         res.writeHead(204, { 'cache-control': 'no-store' }); res.end();
       });
       return true;

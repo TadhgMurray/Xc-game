@@ -128,7 +128,6 @@
   };
   $('loginForm').addEventListener('submit', (e) => {
     e.preventDefault(); key = $('pw').value.trim();
-    try { localStorage.setItem('harrier.statsKey', key); } catch { /* storage off */ }
     load(true);
   });
 
@@ -187,8 +186,13 @@
     if (document.body.classList.contains('locked') && !tried) return;
     try {
       const r = await get('/api/stats');
-      if (r.status === 401) { lock(tried ? 'That password isn’t right.' : ''); return; }
+      if (r.status === 401) {
+        // (a wrong password kept would be sent again on every visit, and count against this device's tries)
+        try { localStorage.removeItem('harrier.statsKey'); } catch { /* storage off */ }
+        lock(tried ? 'That password isn’t right.' : ''); return;
+      }
       if (!r.ok) throw new Error(r.status);
+      if (tried) try { localStorage.setItem('harrier.statsKey', key); } catch { /* storage off */ }
       document.body.classList.remove('locked');
       if (!forgot) { forgot = true; forget(); }
       const s = await r.json();

@@ -154,6 +154,8 @@ export function wsTransport(url) {
       const L = listeners();
       let ws = /** @type {WebSocket | null} */ (null), mine = /** @type {unknown} */ (null);
       let closed = false, tries = 0, opened = false;
+      // this game's own random token, sent with each join: on a reconnect the relay drops the old connection from the room
+      const resume = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join('');
       // the relay's slot for each player in the room, both ways, plus conn id -> claimed pid
       let who = /** @type {Map<number, string>} */ (new Map()), slotOf = /** @type {Map<string, number>} */ (new Map()), idToPid = /** @type {Map<string, string>} */ (new Map());
       /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -185,10 +187,10 @@ export function wsTransport(url) {
           closed = true; clearTimeout(connT); clearTimeout(reconnT); clearSlots(); safe(() => ws?.close());
           if (!opened) reject(new Error(typeof m.why === 'string' && m.why ? m.why : 'refused'));
         } else if (m.t === 'msg') {
+          // a message speaks for a player only from the connection that player's presence is on: one that never said who
+          // it is can't make players up (each would be let into the lobby) or answer as a host
           const bound = typeof m.from === 'string' ? idToPid.get(m.from) : undefined;
-          if (bound && isMsg(m.data) && typeof m.data.from === 'string' && m.data.from !== bound) return;
-          // nor may any other connection, one that never said who it is included, speak as a player in the room
-          if (isMsg(m.data) && typeof m.data.from === 'string' && slotOf.has(m.data.from) && bound !== m.data.from) return;
+          if (isMsg(m.data) && typeof m.data.from === 'string' && m.data.from !== bound) return;
           L.hear(m.topic, m.data);
         } else if (m.t === 'peers') {
           const list = Array.isArray(m.peers) ? m.peers : [];
@@ -202,7 +204,7 @@ export function wsTransport(url) {
           const u = new URL(url); u.searchParams.set('room', 'harrier-' + code);
           ws = new WebSocket(u.href); ws.binaryType = 'arraybuffer';
         } catch (e) { clearTimeout(connT); reject(e); return; }
-        ws.onopen = () => { tries = 0; clearSlots(); send({ t: 'join', room: 'harrier-' + code }); if (mine) send({ t: 'presence', data: mine }); };
+        ws.onopen = () => { tries = 0; clearSlots(); send({ t: 'join', room: 'harrier-' + code, resume }); if (mine) send({ t: 'presence', data: mine }); };
         ws.onmessage = (e) => {
           if (e.data instanceof ArrayBuffer) { const u = unpackBin(e.data, who); if (u) L.hear(u.topic, u.data); return; }
           /** @type {unknown} */ let m; try { m = JSON.parse(String(e.data)); } catch { return; }
