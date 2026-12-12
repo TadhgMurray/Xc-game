@@ -60,6 +60,9 @@ export const hasLidar = (id) => id in HAS;
 /** boxes of modules built before they carried one */
 const OLDBOX = /** @type {Record<string, [number, number, number, number]>} */ ({ lavern: [-900, -1190, 370, 470] });
 
+/** venues with land and trees but no aerial photo (none free to use): not asked for, so there's no failed request */
+const NO_PHOTO = new Set(['abbotstown', 'belgrade', 'fukuoka', 'holyrood', 'kololo', 'moesgaard', 'parliament']);
+
 /** @type {Map<string, Lidar | null>} */ const DONE = new Map();
 /** @type {Map<string, Promise<void>>} */ const PEND = new Map();
 
@@ -68,7 +71,7 @@ export function loadLidar(id) {
   const h = HAS[id];
   if (!h || DONE.has(id) || PEND.has(id)) return;
   const photo = new Promise((res) => {
-    if (typeof Image === 'undefined') { res(null); return; }
+    if (typeof Image === 'undefined' || NO_PHOTO.has(id)) { res(null); return; }
     const im = new Image();
     im.onload = () => res(im); im.onerror = () => res(null);
     try { im.src = new URL(`img/${id}-aerial.jpg`, document.baseURI).href; } catch { res(null); }

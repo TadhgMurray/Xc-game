@@ -200,6 +200,9 @@ export class GroundGL {
       powerPreference: 'high-performance' });
     if (!gl) throw new Error('no webgl2');
     this.gl = gl;
+    // a lost context (the GPU reset, too many contexts open) is noticed, and the view goes on without it (ChaseView.frame)
+    /** @type {boolean} */ this.lost = false;
+    this.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     this.prog = this.program(VS, FS);
     /** @type {Mesh[]} */ this.meshes = [];
     this.land = landOf(v);
@@ -207,6 +210,8 @@ export class GroundGL {
     this.pend = this.buildSteps();
     if (!lazy) this.finish();
   }
+  /** its context let go of now, rather than whenever the garbage collector gets to it (a browser allows only so many) */
+  dispose() { if (!this.lost) { this.lost = true; this.gl.getExtension('WEBGL_lose_context')?.loseContext(); } }
   /** the rest of the meshes, at once */
   finish() { if (this.pend) { drive(this.pend); this.pend = null; this.sprites(); } }
   /** a few milliseconds more of them: true once they're all made @param {number} [ms] */

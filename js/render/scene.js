@@ -165,8 +165,12 @@ export class Scene {
   setGfx(g) {
     this.useStyle(g);
     store.set('harrier.gfx', this.style);
-    if (this.hasRace) { this.resize(true); this.chase = null; }
+    if (this.hasRace) { this.resize(true); this.dropChase(); }
   }
+  /** the chase view let go of, its WebGL context with it (made again when next wanted) */
+  dropChase() { this.chase?.glv?.dispose(); this.chase = null; }
+  /** everything holding a WebGL context let go of: the race is over and this scene with it */
+  dispose() { this.dropChase(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null; }
 
   /** @param {SceneRace} race */
   setRace(race) {
@@ -189,7 +193,7 @@ export class Scene {
     this.camS = (race.player ?? race.runners[0]).s;
     this.camElev = this.track.elevAt(Math.max(0, this.camS));
     this.parts = [];
-    this.chase = null;
+    this.dropChase();
     this.sunE = null; this.liftE = undefined;
     this.resize(true);
   }
@@ -288,7 +292,7 @@ export class Scene {
     this.treeKinds = theme.trees === 'palm' ? ['palm', 'eucalyptus'] : [theme.trees];
     if (theme.oaks) this.treeKinds = ['oak', theme.trees]; // live oaks among them (Mt. SAC's hills)
     const sameQ = this.quant && this.quantFor === course && !this.opts.shared;
-    if (!sameQ) { this.quant = this.quantizer(); this.gq = null; this.quantFor = course; }
+    if (!sameQ) { this.quant = this.quantizer(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null; this.quantFor = course; }
     if (!this.gq && this.quant && gpuQuantOk() && !(this.pp?.layer)) {
       const sh = this.opts.shared, q = this.quant;
       try { this.gq = sh ? (sh.gq?.q === q ? sh.gq.g : (sh.gq = { q, g: new GpuQuant(q) }).g) : new GpuQuant(q); }
@@ -625,6 +629,7 @@ export class Scene {
   /** @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} dt */
   finish(ctx, s0, s1, dt) {
     const { W, H, art, pp, quant } = this;
+    if (this.gq?.lost) { this.gq = null; if (this.opts.shared?.gq) this.opts.shared.gq = null; } // (its context lost: done below instead)
     if (art && pp && quant && this.gq && !pp.layer) { // the palette pass on the GPU (gpuQuant.js)
       const out = this.out, A = this.artPx, g = this.gq.render(art);
       out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;

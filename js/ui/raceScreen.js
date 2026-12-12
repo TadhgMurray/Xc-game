@@ -479,6 +479,7 @@ class RaceView {
     this.ro?.disconnect();
     root.onpointerdown = root.onpointerup = root.onpointercancel = root.onclick = null;
     this.release(); this.mp?.cleanup?.();
+    this.scene.dispose?.(); // (its WebGL contexts let go of now: a browser allows only so many)
   };
   onResize = () => { this.scene.resize(); this.mp?.resize?.(); };
 
@@ -623,7 +624,7 @@ class RaceView {
     const dt = Math.min(0.1, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
     if (mp?.advance) mp.advance(dt);
-    else if (!state.paused && !race.done) this.advance(dt);
+    else if (!state.paused && !race.done && state.warm) this.advance(dt); // (held at the gun until the view is ready)
     mp?.frame?.(dt);
     scene.timeScale = state.paused ? 0 : state.speed;
     // one bad frame (a view squeezed to nothing mid-rotation) mustn't end the loop
@@ -671,7 +672,9 @@ class RaceView {
     // only if the race is already running
     const sheet = !!$opt('.sheetc', this.root);
     if (!state.warm && (sheet || state.paused)) for (let k = 0; k < (sheet ? 1 : 3) && !state.warm; k++) state.warm = warmUp();
-    else if (!state.warm) { while (!warmUp()); state.warm = true; }
+    // (a running race: as much as a frame can take. Never spun on until done: while a course's land and trees are still
+    // downloading it can't be, and the download can't finish while the page is busy spinning)
+    else if (!state.warm) { const t0 = performance.now(); while (!(state.warm = warmUp()) && performance.now() - t0 < (FILM ? 20000 : 60)); }
     if (!state.warm) return;
     if (mp?.draw) mp.draw(state.paused ? 0 : dt); else scene.frame(state.paused ? 0 : dt);
   }

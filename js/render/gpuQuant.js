@@ -47,6 +47,8 @@ const cellOf = (rgb) => {
 
 export class GpuQuant {
   /** @param {Quantizer} q */
+  /** its context let go of now (a browser allows only so many) */
+  dispose() { if (!this.lost) { this.lost = true; this.gl.getExtension('WEBGL_lose_context')?.loseContext(); } }
   constructor(q) {
     this.q = q;
     const c = (this.canvas = document.createElement('canvas'));
@@ -54,6 +56,9 @@ export class GpuQuant {
       stencil: false, preserveDrawingBuffer: false });
     if (!gl) throw new Error('no webgl');
     this.gl = gl;
+    // (a lost context noticed: the scene does its palette pass without it from then on)
+    /** @type {boolean} */ this.lost = false;
+    c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     /** @param {number} type @param {string} src */
     const sh = (type, src) => {
       const s = /** @type {WebGLShader} */ (gl.createShader(type));

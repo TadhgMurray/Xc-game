@@ -945,7 +945,15 @@ export class ChaseView {
   /** @param {CanvasRenderingContext2D} ctx @param {number} dt */
   frame(ctx, dt) {
     const sc = this.sc;
+    // (switched to before the course's land and trees have arrived: wait for them, rather than build without them for good)
+    if (!this.ready && lidarPending(sc.course.id)) {
+      ctx.fillStyle = sc.theme.back ?? '#55684f'; ctx.fillRect(0, 0, sc.W, sc.H);
+      ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.font = '600 14px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Loading the course…', sc.W / 2, (sc.H - sc.insetBottom) / 2); ctx.textAlign = 'left';
+      return;
+    }
     if (!this.ready) this.build();
+    if (this.glv?.lost) this.glv = null; // (its WebGL context lost: the ground, trees and runners drawn without it)
     const { W, H, theme: th, track: tr } = sc, Hv = H - sc.insetBottom, f = this.setCamera(dt), cs = this.cs;
     if (cs == null) return;
     this.lens(W, Hv);

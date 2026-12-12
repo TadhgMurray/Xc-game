@@ -149,13 +149,15 @@ export function splitScreen({ race, root, scene: main }, locals, { panel, touch 
   const remember = () => { store.set('harrier.splitViews', views.map((v) => v.sc.view)); label(); };
 
   return {
+    // the views' WebGL contexts let go of with the race (the palette pass they share among them too)
+    cleanup() { for (const v of views) v.sc.dispose(); /** @type {{ gq?: { g?: { dispose(): void } } }} */ (shared).gq?.g?.dispose(); },
     // the race, a view at a time
     /** @param {number} dt */
     draw(dt) {
       shared.tick++;
       for (const v of views) {
         const sc = v.sc;
-        if (sc.style !== main.style) { sc.useStyle(main.style); sc.resize(true); sc.chase = null; }
+        if (sc.style !== main.style) { sc.useStyle(main.style); sc.resize(true); sc.dropChase(); }
         sc.zoomTarget = main.zoomTarget; sc.timeScale = main.timeScale;
         sc.follow = viewTarget(race, locals, v.P);
         sc.frame(dt);
