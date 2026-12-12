@@ -17,6 +17,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--placed', required=True); ap.add_argument('--fits', required=True); ap.add_argument('--repo', required=True)
 ap.add_argument('--px', type=int, default=1400, help='the photo\'s width')
 ap.add_argument('--only', nargs='*')
+ap.add_argument('--photos', default=None, help='JSON {id: GetMap URL with {b0} {b1} {b2} {b3} {w} {h}} for venues outside NAIP')
 o = ap.parse_args()
 P = json.load(open(o.placed))
 os.makedirs(os.path.join(o.repo, 'img/thumb'), exist_ok=True)
@@ -25,20 +26,24 @@ out = {}
 if os.path.exists(MAPS):
     s = open(MAPS).read(); out = json.loads(s[s.index('({') + 1:s.rindex('})') + 1])
 R6 = 6378137.0
-
+PH = json.load(open(o.photos)) if o.photos else {}
+NAIP = ('https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?'
+        'bbox={b0},{b1},{b2},{b3}&bboxSR=3857&imageSR=3857&size={w},{h}&format=jpgpng&f=image')
+cur = [None]
 def naip(b, w, h):
-    url = ('https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?'
-           f'bbox={b[0]},{b[1]},{b[2]},{b[3]}&bboxSR=3857&imageSR=3857&size={w},{h}&format=jpgpng&f=image')
+    url = (PH.get(cur[0]) or NAIP).format(b0=b[0], b1=b[1], b2=b[2], b3=b[3], w=w, h=h)
     for k in range(5):
         try:
             data = urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'harrier-course-tool/1.0'}), timeout=180).read()
             return Image.open(io.BytesIO(data)).convert('RGB')
         except Exception as e:
             print('  naip retry', k, e); time.sleep(3 * (k + 1))
-    raise SystemExit('no photo')
+    raise RuntimeError('no photo')
 
 for id, c in sorted(P.items()):
     if o.only and id not in o.only: continue
+    if PH.get(id) == 'none': continue
+    cur[0] = id
     fp = os.path.join(o.fits, f'{id}.json')
     if not os.path.exists(fp): continue
     F = json.load(open(fp)); A = np.array(F['A']); M, t = A[:, :2], A[:, 2]; lat0, lon0 = F['lat'], F['lon']
@@ -60,7 +65,8 @@ for id, c in sorted(P.items()):
     k = 1 / math.cos(math.radians(lat0))
     X0, Y0 = math.radians(lon0) * R6, math.log(math.tan(math.pi / 4 + math.radians(lat0) / 2)) * R6
     pw = min(2000, int(ow * 1.2)); ph = int(pw * (E[3] - E[1]) / (E[2] - E[0]))
-    img = naip((X0 + E[0] * k, Y0 + E[1] * k, X0 + E[2] * k, Y0 + E[3] * k), pw, ph).resize((pw, ph))
+    try: img = naip((X0 + E[0] * k, Y0 + E[1] * k, X0 + E[2] * k, Y0 + E[3] * k), pw, ph).resize((pw, ph))
+    except RuntimeError: print(id, 'no photo: skipped'); continue
     sx, sy = (E[2] - E[0]) / pw, (E[3] - E[1]) / ph
     a11, a12 = M[0, 0] * r / sx, -M[0, 1] * r / sx
     a13 = (M[0, 0] * W[0] + M[0, 1] * W[3] + t[0] - E[0]) / sx

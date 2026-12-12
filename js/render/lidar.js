@@ -1,4 +1,5 @@
-// A venue measured from the air (js/data/lidar/*.js, built by tools/lidar/build.py from USGS 3DEP airborne LiDAR):
+// A venue measured from the air (js/data/lidar/*.js, built by tools/lidar/build.py from USGS 3DEP airborne LiDAR, a
+// national survey's, or tools/lidar/synth.py's stand-in from open elevation, canopy height and building maps):
 // its land every few metres and every tree as it stands (where, how tall, how wide its crown at four heights), with
 // the aerial photograph (img/<id>-aerial.jpg, USGS NAIP) the ground is coloured from. Loaded only for a race there.
 // In the behind view the trees are 3D crowns in the one depth-tested picture with the ground (chaseGL.js treeMesh),
@@ -26,7 +27,32 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   woodward: () => import('../data/lidar/woodward.js'),
   crystal: () => import('../data/lidar/crystal.js'),
   khp: () => import('../data/lidar/khp.js'),
+  bathurst: () => import('../data/lidar/bathurst.js'),
+  moesgaard: () => import('../data/lidar/moesgaard.js'),
+  parliament: () => import('../data/lidar/parliament.js'),
+  belgrade: () => import('../data/lidar/belgrade.js'),
+  kololo: () => import('../data/lidar/kololo.js'),
+  abbotstown: () => import('../data/lidar/abbotstown.js'),
+  glendoveer: () => import('../data/lidar/glendoveer.js'),
+  tomsawyer: () => import('../data/lidar/tomsawyer.js'),
+  holyrood: () => import('../data/lidar/holyrood.js'),
+  italica: () => import('../data/lidar/italica.js'),
+  mandria: () => import('../data/lidar/mandria.js'),
+  cinque: () => import('../data/lidar/cinque.js'),
+  bydgoszcz: () => import('../data/lidar/bydgoszcz.js'),
 });
+/** where each venue's land, trees and photo come from (for the course atlas), when not USGS 3DEP LiDAR and NAIP */
+const G30 = 'Copernicus GLO-30 land, Meta/WRI canopy heights and OpenStreetMap buildings';
+export const LIDAR_CREDIT = /** @type {Record<string, string>} */ ({
+  holyrood: 'Scottish Public Sector LiDAR Phase 5 (OGL)', parliament: G30, moesgaard: G30, abbotstown: G30, belgrade: G30, kololo: G30,
+  bathurst: `${G30}; NSW Spatial Services imagery (CC BY 4.0)`, cinque: `${G30}; Geoportale Nazionale orthophoto`,
+  mandria: `${G30}; Geoportale Nazionale orthophoto`,
+  italica: 'IGN MDT05 land and PNOA orthophoto (CC BY 4.0 scne.es), Meta/WRI canopy heights, OpenStreetMap buildings',
+  bydgoszcz: 'GUGiK NMT land and orthophoto (geoportal.gov.pl), Meta/WRI canopy heights, OpenStreetMap buildings',
+  glendoveer: 'USGS 3DEP 1 m land and NAIP photo, Meta/WRI canopy heights, OpenStreetMap buildings',
+});
+/** whether a venue has land and trees measured from the air @param {string} id */
+export const hasLidar = (id) => id in HAS;
 /** boxes of modules built before they carried one */
 const OLDBOX = /** @type {Record<string, [number, number, number, number]>} */ ({ lavern: [-900, -1190, 370, 470] });
 

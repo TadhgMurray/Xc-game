@@ -10,6 +10,7 @@ import { runRace } from './raceScreen.js';
 import { factsRow } from './facts.js';
 import { RELAYS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, relayEventsFor } from '../sim/relay.js';
 import { courseRating, courseParts, secText, REF5K } from '../sim/rating.js';
+import { hasLidar, LIDAR_CREDIT } from '../render/lidar.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
@@ -278,7 +279,8 @@ export function atlas(app, sel = 'vcp') {
     /** @type {Record<string, number>} */
     const surf = {};
     for (const s of c.s) surf[s[3]] = (surf[s[3]] || 0) + (s[1] - s[0]);
-    const src = c.source ? `Map © ${esc(c.source.map)} contributors. Elevation ${esc(c.source.elev)} via OpenTopoData.${c.source.approx ? ' Approximate route.' : ''}` : 'Drawn from race descriptions.';
+    const land = hasLidar(c.id) ? ` Land and trees: ${esc(LIDAR_CREDIT[c.id] ?? 'USGS 3DEP LiDAR and NAIP photo')}.` : '';
+    const src = (c.source ? `${c.source.map === 'OpenStreetMap' ? 'Map © OpenStreetMap contributors.' : `Route from the ${esc(c.source.map)}.`} Elevation: ${esc(c.source.elev)}.${c.source.approx ? ' Approximate route.' : ''}` : 'Drawn from race descriptions.') + land;
     bandPage(app, {
       crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Course atlas',
       head: `<p class="lead">${COURSES.length} real courses, most traced from maps.</p>`, style: 'display:grid;gap:30px', screen: 'atlas', bandStyle: courseLook(c),

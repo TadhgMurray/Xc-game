@@ -16,6 +16,9 @@ ap.add_argument('--id', required=True); ap.add_argument('--fit', required=True);
 ap.add_argument('--resources', required=True); ap.add_argument('--repo', required=True)
 ap.add_argument('--margin', type=float, default=320); ap.add_argument('--work', default='work')
 ap.add_argument('--survey', default=None)
+ap.add_argument('--synth', default=None, help='no laser scan: build the cloud with synth.py from this ground model (glo30 or a URL)')
+ap.add_argument('--photo', default='naip', help='naip, none, or a WMS/ArcGIS GetMap URL with {b0} {b1} {b2} {b3} (EPSG:3857) {w} {h}')
+ap.add_argument('--credit', default=None, help='where the land, trees and photo come from, for the module\'s source line')
 o = ap.parse_args()
 HERE = os.path.dirname(os.path.abspath(__file__))
 F = json.load(open(o.fit)); C = json.load(open(o.courses))[o.id]
@@ -39,7 +42,8 @@ def inside(pt, ring):
 def covers(geom, pts):
     polys = geom['coordinates'] if geom['type'] == 'MultiPolygon' else [geom['coordinates']]
     return all(any(inside(p, [tuple(q) for q in poly[0]]) for poly in polys) for p in pts)
-if o.survey: name = o.survey
+if o.synth: name = None
+elif o.survey: name = o.survey
 else:
     R = json.load(open(o.resources))['features']
     cands = []
@@ -52,10 +56,13 @@ else:
     cands.sort(reverse=True)
     print(o.id, 'surveys', cands[:4])
     name = cands[0][2]
-print(o.id, 'survey', name)
+print(o.id, 'survey', name or o.synth)
 os.makedirs(o.work, exist_ok=True)
 raw = os.path.join(o.work, f'{o.id}_en.npz')
-if not os.path.exists(raw):
+if not os.path.exists(raw) and o.synth:
+    subprocess.run([sys.executable, '-u', os.path.join(HERE, 'synth.py'), '--fit', o.fit, '--box', *map(str, E), '--dtm', o.synth,
+                    '--osm', os.path.join(os.path.dirname(os.path.abspath(o.courses)), 'osmcache', o.id), '--out', raw], check=True)
+elif not os.path.exists(raw):
     subprocess.run([sys.executable, '-u', os.path.join(HERE, 'fetch.py'), '--ept', name, '--lat', str(lat0), '--lon', str(lon0),
                     '--box', *map(str, E), '--out', raw], check=True)
 # into the world
@@ -66,7 +73,7 @@ wnpz = os.path.join(o.work, f'{o.id}_world.npz')
 np.savez(wnpz, **d)
 out = os.path.join(o.repo, 'js', 'data', 'lidar', f'{o.id}.js')
 subprocess.run([sys.executable, os.path.join(HERE, 'build.py'), wnpz, '--out', out, '--id', o.id, '--box', *map(str, W),
-                '--source', (f'{name} (USGS 3DEP), placed from the {F["src"]}' if F.get('src') else f'{name} (USGS 3DEP), placed by tools/lidar/geofit.py: mean {F["mean"]:.1f} m off the OSM paths')], check=True)
+                '--source', o.credit or (f'{name} (USGS 3DEP), placed from the {F["src"]}' if F.get('src') else f'{name} (USGS 3DEP), placed by tools/lidar/geofit.py: mean {F["mean"]:.1f} m off the OSM paths')], check=True)
 try: os.replace(out + '.png', os.path.join(o.work, f'{o.id}.png'))
 except OSError: pass
 
@@ -79,9 +86,10 @@ X0, Y0 = merc(lon0, lat0)
 res = 0.6
 pw, ph = int((E[2] - E[0]) / res), int((E[3] - E[1]) / res)
 b = (X0 + E[0] * k, Y0 + E[1] * k, X0 + E[2] * k, Y0 + E[3] * k)
+NAIP = ('https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?'
+        'bbox={b0},{b1},{b2},{b3}&bboxSR=3857&imageSR=3857&size={w},{h}&format=jpgpng&f=image')
 def naip(b, w, h):
-    url = ('https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?'
-           f'bbox={b[0]},{b[1]},{b[2]},{b[3]}&bboxSR=3857&imageSR=3857&size={w},{h}&format=jpgpng&f=image')
+    url = (NAIP if o.photo == 'naip' else o.photo).format(b0=b[0], b1=b[1], b2=b[2], b3=b[3], w=w, h=h)
     for k in range(4):
         try:
             data = urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'harrier-course-tool/1.0'}), timeout=180).read()
@@ -89,7 +97,10 @@ def naip(b, w, h):
         except Exception as e:
             print('  naip retry', k, e, data[:200] if 'data' in dir() else '')
     raise SystemExit('no photo')
-# in tiles of at most 2000 px a side (the server's limit is 4000)
+if o.photo == 'none':
+    json.dump(dict(id=o.id, box=W, survey=name or o.synth), open(os.path.join(o.work, f'{o.id}.done.json'), 'w'))
+    sys.exit(0)
+# in tiles of at most 2000 px a side (the server's limit is 4000; some WMS allow 2048)
 T = 2000; img = Image.new('RGB', (pw, ph))
 for j0 in range(0, ph, T):
     for i0 in range(0, pw, T):
@@ -110,4 +121,4 @@ warped = img.transform((ow, oh), Image.AFFINE, (a11, a12, a13, a21, a22, a23), r
 jpg = os.path.join(o.repo, 'img', f'{o.id}-aerial.jpg')
 warped.save(jpg, quality=80, optimize=True)
 print(o.id, 'photo', ow, oh, os.path.getsize(jpg) // 1024, 'KB; box', [round(v, 1) for v in W])
-json.dump(dict(id=o.id, box=W, survey=name), open(os.path.join(o.work, f'{o.id}.done.json'), 'w'))
+json.dump(dict(id=o.id, box=W, survey=name or o.synth), open(os.path.join(o.work, f'{o.id}.done.json'), 'w'))
