@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 const EVERY = 30e3, KEEP = 2880; // a day of samples
 
@@ -17,7 +18,26 @@ const EVERY = 30e3, KEEP = 2880; // a day of samples
  * @param {{ core: { stats(): Record<string, number> }, workerPorts?: number[], dir?: string | null,
  *   counts?: (() => Record<string, number>) | null, log?: (...a: unknown[]) => void }} o
  */
-export function statsApi({ core, workerPorts = [], dir = null, counts = null, log = () => {} }) {
+export function statsApi({ core, workerPorts = [], dir = null, counts = null, log = () => {}, password = process.env.STATS_PASSWORD || '' }) {
+  // the stats page's password, checked here (not a browser pop-up, which phones and home-screen apps don't show):
+  // the page sends it in x-stats-key. No password set (running locally): open.
+  const hash = (/** @type {string} */ k) => crypto.createHash('sha256').update(k).digest();
+  const want = password ? hash(password) : null;
+  let tries = 0, triesAt = 0;
+  /** @param {import('node:http').IncomingMessage} req */
+  const allowed = (req) => {
+    if (!want) return true;
+    const k = req.headers['x-stats-key'];
+    if (typeof k !== 'string' || !k) return false;
+    const t = Date.now();
+    if (t - triesAt > 60e3) { triesAt = t; tries = 0; }
+    if (++tries > 30) return false; // (at most 30 checks a minute, so it can't be guessed quickly)
+    const ok = crypto.timingSafeEqual(hash(k), want);
+    if (ok) tries--;
+    return ok;
+  };
+  /** @param {import('node:http').ServerResponse} res */
+  const deny = (res) => { res.writeHead(401, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end('{}'); };
   const file = dir ? path.join(dir, 'stats.json') : null;
   /** @type {{ peak: number, peakAt: number, hist: [number, number, number][] }} */
   let keep = { peak: 0, peakAt: 0, hist: [] };
@@ -130,8 +150,9 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
   /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
   const handle = (req, res) => {
     const url = (req.url ?? '').split('?')[0];
-    // (behind the stats page's password: Caddy) the owner's own device taken out of the counts, and not counted again
+    // the owner's own device taken out of the counts, and not counted again
     if (url === '/api/stats/forget' && req.method === 'POST') {
+      if (!allowed(req)) { deny(res); return true; }
       let b = '';
       req.on('data', (d) => { b += d; if (b.length > 200) req.destroy(); });
       req.on('end', () => {
@@ -150,6 +171,7 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
       return true;
     }
     if (url !== '/api/stats' || req.method !== 'GET') return false;
+    if (!allowed(req)) { deny(res); return true; }
     body().then((b) => {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       res.end(b);

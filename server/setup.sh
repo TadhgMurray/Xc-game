@@ -48,7 +48,7 @@ if ! command -v caddy >/dev/null; then
   apt-get -o DPkg::Lock::Timeout=900 update -q
   apt-get -o DPkg::Lock::Timeout=900 install -y -q caddy
 else
-  # kept up to date (the stats page's password needs Caddy 2.8 or later)
+  # kept up to date
   apt-get -o DPkg::Lock::Timeout=900 install -y -q --only-upgrade caddy
 fi
 caddy version
@@ -82,6 +82,7 @@ After=network.target
 User=harrier
 WorkingDirectory=$APP
 Environment=HOST=127.0.0.1 PORT=8787 DATA=$DATA TRUST_PROXY=1 ORIGINS=$ORIGINS WORKER_PORTS=8800-$((8800 + WORKERS - 1))
+EnvironmentFile=-/etc/harrier/stats.env
 ExecStart=/usr/local/bin/node server/relay.mjs
 Restart=always
 RestartSec=2
@@ -113,7 +114,9 @@ PASSFILE=/etc/harrier/stats-password
 if [ -n "${STATS_PASSWORD:-}" ]; then printf '%s' "$STATS_PASSWORD" > "$PASSFILE"
 elif [ ! -s "$PASSFILE" ]; then head -c 18 /dev/urandom | base64 | tr -d '/+=' > "$PASSFILE"; fi
 chmod 600 "$PASSFILE"
-STATS_HASH="$(caddy hash-password --plaintext "$(cat "$PASSFILE")")"
+# handed to the relay, which checks it (the page asks for it itself: phones don't show a browser password pop-up)
+printf 'STATS_PASSWORD=%s\n' "$(cat "$PASSFILE")" > /etc/harrier/stats.env
+chmod 600 /etc/harrier/stats.env
 
 UPSTREAMS=""
 for i in $(seq 0 $((WORKERS - 1))); do UPSTREAMS="$UPSTREAMS 127.0.0.1:$((8800 + i))"; done
@@ -131,12 +134,6 @@ $DOMAIN {
 	reverse_proxy @race {
 		to$UPSTREAMS
 		lb_policy uri_hash
-	}
-
-	# the stats page and its numbers: user name admin, the password in /etc/harrier/stats-password
-	@stats path /stats /stats/* /api/stats /api/stats/*
-	basic_auth @stats {
-		admin $STATS_HASH
 	}
 
 	handle /api/* {
@@ -181,6 +178,6 @@ curl -fsS http://127.0.0.1:8787/api/hello >/dev/null && echo "accounts answer" |
 curl -fsS http://127.0.0.1:8800/ >/dev/null && echo "races answer" || echo "races don't answer: journalctl -u harrier-fast"
 echo
 echo "Done. Once $DOMAIN points at this server, https://$DOMAIN is the game (Caddy gets the certificate itself)."
-echo "Stats: https://$DOMAIN/stats  user name: admin  password: $(cat "$PASSFILE")"
+echo "Stats: https://$DOMAIN/stats  password: $(cat "$PASSFILE")"
 echo "  (change it: sudo STATS_PASSWORD='something' bash setup.sh)"
 echo "To update later, run the same command again."

@@ -44,6 +44,13 @@
   .st.up { color: var(--good); } .st.down { color: var(--bad); }
   details { margin-top: 8px; font-size: 13px; }
   .err { color: var(--bad); }
+  #login { display: none; margin: 18px 0; }
+  #login form { display: flex; gap: 8px; flex-wrap: wrap; }
+  #login input { font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--grid);
+    background: var(--surface); color: var(--ink); flex: 1 1 200px; min-width: 0; }
+  #login button { font: inherit; font-size: 16px; padding: 8px 16px; border-radius: 8px; border: 0; background: var(--s1); color: #fff; }
+  body.locked .tiles, body.locked .card, body.locked .grid2, body.locked .muted.after { display: none; }
+  body.locked #login { display: block; }
 </style>
 </head>
 <body>
@@ -53,6 +60,12 @@
     <span class="muted" id="when">Loading…</span>
   </header>
 
+  <section class="card" id="login">
+    <h2>Password</h2>
+    <form id="loginForm"><input id="pw" type="password" autocomplete="current-password" placeholder="Stats password" aria-label="Stats password"><button>Show stats</button></form>
+    <p class="muted" id="loginMsg">It's in /etc/harrier/stats-password on the server (setup.sh prints it).</p>
+  </section>
+
   <section class="tiles" aria-label="Visitors">
     <div class="tile"><div class="v" id="v-now">–</div><div class="l">on the site now</div></div>
     <div class="tile"><div class="v" id="v-day">–</div><div class="l">visitors, last 24 h</div></div>
@@ -60,7 +73,7 @@
     <div class="tile"><div class="v" id="v-week">–</div><div class="l">visitors, last 7 days</div></div>
     <div class="tile"><div class="v" id="v-ever">–</div><div class="l">visitors ever</div></div>
   </section>
-  <p class="muted" style="margin-top:-4px">A visitor is a device (each browser on it counts on its own) with the game open; counted from when this was added. <span id="me"></span></p>
+  <p class="muted after" style="margin-top:-4px">A visitor is a device (each browser on it counts on its own) with the game open; counted from when this was added. <span id="me"></span></p>
 
   <section class="tiles" aria-label="Online play now">
     <div class="tile"><div class="v" id="t-online">–</div><div class="l">in online play now</div></div>
@@ -92,7 +105,7 @@
     <h2>Race relay workers</h2>
     <table id="wk"><thead><tr><th>Worker</th><th>Status</th><th>Connected</th><th>Memory</th></tr></thead><tbody></tbody></table>
   </section>
-  <p class="muted">Counts only: no names or race codes. Updates every 5 seconds. <a href="/">Back to the game</a></p>
+  <p class="muted after">Counts only: no names or race codes. Updates every 5 seconds. <a href="/">Back to the game</a></p>
 </main>
 <script>
 (() => {
@@ -105,6 +118,19 @@
   const rows = (el, list) => { el.querySelector('tbody').innerHTML = list.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join(''); };
   const NS = 'http://www.w3.org/2000/svg';
   let hist = [];
+  // the password, kept on this device once it's right (sent with each request; the server checks it)
+  let key = ''; try { key = localStorage.getItem('harrier.statsKey') ?? ''; } catch { /* storage off */ }
+  const get = (u, o = {}) => fetch(u, { cache: 'no-store', ...o, headers: { 'x-stats-key': key } });
+  const lock = (msg) => {
+    document.body.classList.add('locked');
+    $('when').textContent = ''; $('when').classList.remove('err');
+    if (msg) { $('loginMsg').textContent = msg; $('loginMsg').classList.add('err'); }
+  };
+  $('loginForm').addEventListener('submit', (e) => {
+    e.preventDefault(); key = $('pw').value.trim();
+    try { localStorage.setItem('harrier.statsKey', key); } catch { /* storage off */ }
+    load(true);
+  });
 
   function draw() {
     const svg = $('svg'), box = svg.getBoundingClientRect(), W = box.width, H = box.height;
@@ -156,10 +182,15 @@
     hit.addEventListener('pointerleave', () => { tip.style.display = 'none'; for (const n of [cross, d1, d2, d3]) n.setAttribute('visibility', 'hidden'); });
   }
 
-  async function load() {
+  let forgot = false;
+  async function load(tried) {
+    if (document.body.classList.contains('locked') && !tried) return;
     try {
-      const r = await fetch('/api/stats', { cache: 'no-store' });
+      const r = await get('/api/stats');
+      if (r.status === 401) { lock(tried ? 'That password isn’t right.' : ''); return; }
       if (!r.ok) throw new Error(r.status);
+      document.body.classList.remove('locked');
+      if (!forgot) { forgot = true; forget(); }
       const s = await r.json();
       $('when').textContent = 'Updated ' + new Date(s.at).toLocaleTimeString();
       $('when').classList.remove('err');
@@ -188,13 +219,16 @@
   }
   // whoever opens this page is the owner: this device (this browser) is left out of the visitor counts from now on,
   // and its visits so far are taken out (js/net/visit.js reads the mark; the game shares this site's storage)
-  try {
-    localStorage.setItem('harrier.nocount', 'true');
-    const id = JSON.parse(localStorage.getItem('harrier.device') ?? 'null');
-    if (typeof id === 'string') fetch('/api/stats/forget', { method: 'POST', body: JSON.stringify({ id }) }).then(load, () => {});
-    $('me').textContent = 'This browser is left out of the visitor counts. Open this page once on each of your devices to leave them out too.';
-  } catch { /* storage off */ }
-  load(); setInterval(load, 5000);
+  // (once the password is right)
+  function forget() {
+    try {
+      localStorage.setItem('harrier.nocount', 'true');
+      const id = JSON.parse(localStorage.getItem('harrier.device') ?? 'null');
+      if (typeof id === 'string') get('/api/stats/forget', { method: 'POST', body: JSON.stringify({ id }) }).catch(() => {});
+      $('me').textContent = 'This browser is left out of the visitor counts. Open this page once on each of your devices to leave them out too.';
+    } catch { /* storage off */ }
+  }
+  load(true); setInterval(() => load(), 5000);
   addEventListener('resize', draw);
 })();
 </script>
