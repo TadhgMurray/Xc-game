@@ -352,7 +352,8 @@ export function migrateCareer(raw) {
     // ids of the fictional schools of earlier versions become real programmes
     const pools = () => Array.isArray(s.sched) && c.sched.some((e) => e.type === 'meet' && e.meet.pool);
     const upgraded = upgradeCareerIds(c) && c.tier === 'college' ? progById(c.prog) : null;
-    if (upgraded && pools()) c.sched = collegeCareerSchedule(upgraded, c.season, c.sex);
+    // (the cross country calendar only: a track season's calendar is the track's, kept as it is)
+    if (upgraded && c.part !== 'track' && pools()) c.sched = collegeCareerSchedule(upgraded, c.season, c.sex);
     if (c.tier === 'college') migrateCollege(c, s);
     if (!Array.isArray(s.sched) || !c.sched.length) c.sched = freshSchedule(c);
     c.wi = Math.min(c.wi, c.sched.length);
@@ -678,7 +679,7 @@ function turnover(c, rng) {
   const leaving = c.mates.filter((m) => (m.yr ?? 0) > 4), p = program(c);
   const fresh = p
     ? asAthletes(programFreshmen(rng, p, c.sex, leaving.length, [c.ath, ...c.mates]))
-    : makeMates(rng, c, leaving.length).map((m) => Object.assign(m, { yr: 1 }));
+    : makeMates(rng, c, leaving.length).map((m) => Object.assign(m, { yr: 1, age: 14 })); // (freshmen, all of them)
   c.mates = c.mates.filter((m) => (m.yr ?? 0) <= 4).concat(fresh);
   if (leaving.length) {
     const who = leaving.slice(0, 4).map(fullName).join(', ');

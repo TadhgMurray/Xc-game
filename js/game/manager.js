@@ -313,8 +313,11 @@ function realCollege(d) {
   }
   d.form = {};
   const wi = d.wi;
-  if (Array.isArray(/** @type {unknown} */ (d.sched))) {
-    d.sched = xcSchedule('college', d.region, d.season, collegeSchedOpts(d));
+  // the cross country calendar remade for the real programme (a track part's calendar kept), the summer's weeks still first
+  // so the week the save was on stays the same week
+  if (Array.isArray(/** @type {unknown} */ (d.sched)) && (d.part ?? 'xc') === 'xc') {
+    const summer = d.sched.filter((e) => e?.summer);
+    d.sched = [...summer, ...xcSchedule('college', d.region, d.season, collegeSchedOpts(d))];
     d.wi = Math.min(wi, d.sched.length);
   }
   saveDynasty(d);

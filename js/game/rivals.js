@@ -192,6 +192,9 @@ export function ensureRivals(c) {
     c.rivals = c.rivals.filter((/** @type {Partial<Rival> | null} */ rv) => !!rv?.ath?.a && typeof rv.ath.a === 'object'
       && !!rv.team && typeof rv.team === 'object');
     for (const rv of c.rivals) fixRival(c, rv);
+    // (not while a season-end choice is waiting: the cast is filled when the next season starts, the same with or
+    // without a reload in between)
+    if (c.phase) return c;
     // the first rival from your own region is in your league
     if (c.tier === 'hs' && !c.rivals.some((rv) => rv.league)) {
       const l = c.rivals.find((rv) => rv.team.region === c.region);
