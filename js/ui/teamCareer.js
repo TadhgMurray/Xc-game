@@ -200,7 +200,8 @@ async function makeTeam(app, st) {
 /** @param {string} code @param {string} uid */
 async function findTeam(code, uid) {
   let got;
-  try { await TS.joinTeam(code); got = await TS.getTeam(code); }
+  // a look only: joining waits for "Join the team" (a look used to make you a member, filling the team with visitors)
+  try { got = await TS.getTeam(code).catch(async (/** @type {{ status?: number }} */ err) => { if (err.status !== 403) throw err; await TS.joinTeam(code); return TS.getTeam(code); }); } // (403: an older server, members only)
   catch (err) { return /** @type {{ status?: number }} */ (err).status === 404 ? 'No team with that code.' : errText(err); }
   const rows = cleanRows(got.rows, code);
   const owners = /** @type {[string, Row & { team: TeamDef & { created: number } }][]} */ (Object.entries(rows).filter(([u, r]) => r.team && (!got.owner || u === got.owner))).sort((a, b) => a[1].team.created - b[1].team.created);
@@ -238,13 +239,18 @@ async function joinPage(app, code) {
       if (TC.loadTeams().list.length >= TC.MAX_TEAMS) { $('#tc-err').textContent = 'That is enough teams on this device.'; return; }
       /** @type {HTMLButtonElement} */ (b).disabled = true; $('#tc-err').textContent = clk.g > 20 ? 'Training the weeks so far…' : '';
       await new Promise((ok) => setTimeout(ok, 30));
+      let joined = false;
       try {
+        await TS.joinTeam(code); joined = true;
         const c = tc.startCareer(def, runnerOpts(r, others.length + 1), { uid: me.uid, g: clk.g }), who = { uid: me.uid, owner, def, c };
         /** @type {Team} */
         const T = { code, ...who, row: tc.newRow(who, { from: clk.g }), rows, at: Date.now(), dirty: true };
         TC.addTeam(T); await sync(T);
         await openTeam(app, T, [{ title: `Welcome to ${def.name}`, lines: [{ t: `${fullName(c.ath)}, ${K.classLabel(c).toLowerCase()} at ${c.team.name}.`, k: 'good' }] }]);
-      } catch (err) { /** @type {HTMLButtonElement} */ (b).disabled = false; $('#tc-err').textContent = errText(err); }
+      } catch (err) {
+        if (joined && !TC.teamByCode(code)) TS.leaveTeam(code).catch(() => {}); // (no runner made: don't keep a place)
+        /** @type {HTMLButtonElement} */ (b).disabled = false; $('#tc-err').textContent = errText(err);
+      }
     };
   };
   render();

@@ -131,6 +131,7 @@ export function simulateNow(app, T, need, { show = true, panels = null } = {}) {
   if (!show) { screens.step(app, T, panels); return; }
   shown.add(needKey(need));
   race.localId = TC.memberId(T.uid);
+  race.online = true;
   showResults(app, race, { mode: 'player', myTeam: race.teamMeet.teamId, onContinue: () => screens.step(app, T), continueLabel: 'Back to the team' });
 }
 

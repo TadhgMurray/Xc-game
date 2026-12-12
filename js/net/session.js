@@ -601,7 +601,9 @@ export class GuestSession extends Session {
     this.state = { kind: 'gone', why: 'promoted' };
     this.retire();
     const racing = L.ph === 'race';
-    const players = L.pl.filter((p) => p.pid !== from && p.pid !== this.pid)
+    // (not those the old host had stopped hearing: a guest gone already sat in the new lobby as "Not ready" until it timed
+    // out, holding up the start. One only quiet for a moment comes back with its next hello.)
+    const players = L.pl.filter((p) => p.pid !== from && p.pid !== this.pid && !(typeof p.ping === 'number' && p.ping < 0))
       .map(({ ping: _p, ...p }) => ({ ...p, ready: racing ? false : p.ready }));
     const H = new HostSession(this.chan, {
       ...this.opts(), setup: L.setup, prev: from, players,

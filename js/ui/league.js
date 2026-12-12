@@ -36,7 +36,8 @@ export function syncLeagues({ force = false } = {}) {
       for (const L of s.list) {
         if (L.uid && L.uid !== me.uid) continue; // joined from another account
         try {
-          await putLeague(L.code, { entry, results: L.results, name: L.name });
+          // (no runner yet: the table can still be read, so a failed write mustn't stop the read)
+          await putLeague(L.code, { entry: entry ?? undefined, results: L.results, name: L.name }).catch((e) => console.warn('league write', L.code, e));
           L.cache = LG.cleanLeague(await getLeague(L.code), L.code);
           if (L.cache.name) L.name = L.cache.name;
           L.uid = me.uid; L.at = Date.now();

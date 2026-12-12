@@ -65,29 +65,49 @@ const NO_PHOTO = new Set(['abbotstown', 'belgrade', 'fukuoka', 'holyrood', 'kolo
 
 /** @type {Map<string, Lidar | null>} */ const DONE = new Map();
 /** @type {Map<string, Promise<void>>} */ const PEND = new Map();
+/** Each venue loaded, compact (its heights as stored, two bytes a cell; its trees): the module's own copy, base64 text,
+ * is let go once read. DONE, the venue unpacked with its photograph (tens of MB), is kept for the last few venues
+ * only, and unpacked again from here if one comes back (a career visits dozens of courses).
+ * @type {Map<string, { L: any, D: Uint16Array, T: Int16Array }>} */
+const RAW = new Map();
+const KEEP = 4;
+
+/** @param {string} id @param {HTMLImageElement | null} ph */
+function unpack(id, ph) {
+  const r = /** @type {{ L: any, D: Uint16Array, T: Int16Array }} */ (RAW.get(id)), { L, D } = r, H = new Float32Array(D.length);
+  for (let k = 0; k < D.length; k++) H[k] = L.z0 + D[k] / 20;
+  DONE.set(id, { x0: L.x0, y0: L.y0, z0: L.z0, step: L.step, nx: L.nx, ny: L.ny, H, T: r.T, nt: L.nt, photo: ph, box: L.box ?? OLDBOX[id] });
+  for (const k of DONE.keys()) { if (DONE.size <= KEEP) break; if (k !== id) DONE.delete(k); }
+}
 
 /** start loading a venue's LiDAR (no-op without one) @param {string} id */
 export function loadLidar(id) {
   const h = HAS[id];
-  if (!h || DONE.has(id) || PEND.has(id)) return;
+  if (!h || PEND.has(id)) return;
+  if (DONE.has(id)) { const v = DONE.get(id); DONE.delete(id); DONE.set(id, /** @type {Lidar | null} */ (v)); return; } // (now the most recent)
   const photo = new Promise((res) => {
     if (typeof Image === 'undefined' || NO_PHOTO.has(id)) { res(null); return; }
     const im = new Image();
     im.onload = () => res(im); im.onerror = () => res(null);
     try { im.src = new URL(`img/${id}-aerial.jpg`, document.baseURI).href; } catch { res(null); }
   });
-  PEND.set(id, Promise.all([h(), photo]).then(([m, ph]) => {
+  const data = RAW.has(id) ? Promise.resolve(null) : h().then((m) => {
     const L = m.LIDAR, bin = (/** @type {string} */ s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
-    const D = new Uint16Array(bin(L.dem)), H = new Float32Array(D.length);
-    for (let k = 0; k < D.length; k++) H[k] = L.z0 + D[k] / 20;
-    DONE.set(id, { x0: L.x0, y0: L.y0, z0: L.z0, step: L.step, nx: L.nx, ny: L.ny, H, T: new Int16Array(bin(L.trees)), nt: L.nt,
-      photo: /** @type {HTMLImageElement | null} */ (ph), box: L.box ?? OLDBOX[id] });
-  }).catch((e) => { console.warn('LiDAR unavailable', e); DONE.set(id, null); }).finally(() => PEND.delete(id)));
+    if (typeof L.dem !== 'string') throw new Error('LiDAR module already read');
+    RAW.set(id, { L: { ...L, dem: null, trees: null }, D: new Uint16Array(bin(L.dem)), T: new Int16Array(bin(L.trees)) });
+    L.dem = null; L.trees = null; // (the text, a third bigger than what it holds)
+  });
+  PEND.set(id, Promise.all([data, photo]).then(([, ph]) => unpack(id, /** @type {HTMLImageElement | null} */ (ph)))
+    .catch((e) => { console.warn('LiDAR unavailable', e); DONE.set(id, null); }).finally(() => PEND.delete(id)));
 }
 /** whether a venue's LiDAR is still on its way @param {string} id */
 export const lidarPending = (id) => PEND.has(id);
 /** a venue's LiDAR, if it has one and it has come @param {string} id @returns {Lidar | null} */
-export const lidarOf = (id) => DONE.get(id) ?? null;
+export const lidarOf = (id) => {
+  const v = DONE.get(id);
+  if (v === undefined && RAW.has(id)) loadLidar(id); // (let go while a scene still wanted it: back shortly, from RAW)
+  return v ?? null;
+};
 
 /**
  * The land's height at a point (m), from the LiDAR's ground, or null outside it. @param {Lidar} L @param {number} x

@@ -74,13 +74,25 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ENT[c]);
 
 // --- storage (may be unavailable inside sandboxed frames) ------------------
 export const store = {
+  /** keys another tab has written since this one read them: not written over from here (that lost the other tab's weeks) */
+  frozen: /** @type {Set<string>} */ (new Set()),
   /** @template T @param {string} k @param {T} [d] @returns {T | null} what was stored (unchecked), or d, or null */
   get(k, d) {
     const fallback = /** @type {T} */ (d ?? null);
     try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fallback; } catch { return fallback; }
   },
   /** @param {string} k @param {unknown} v */
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+  set(k, v) {
+    if (this.frozen.has(k)) return false;
+    try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) {
+      // storage full (not storage missing, as in a sandboxed frame): say so, or the player loses weeks without a word
+      const name = /** @type {{ name?: string }} */ (e)?.name ?? '';
+      if (/quota/i.test(name) || /** @type {{ code?: number }} */ (e)?.code === 22) {
+        try { globalThis.dispatchEvent?.(new CustomEvent('harrier:savefail', { detail: { key: k } })); } catch { /* no window */ }
+      }
+      return false;
+    }
+  },
   /** @param {string} k */
   del(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
 };

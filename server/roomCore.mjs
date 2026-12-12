@@ -47,6 +47,7 @@ function parseClientMsg(text) {
       ? { t: 'msg', topic: m.topic, data: m.data ?? null } : null;
     case 'presence': return { t: 'presence', data: m.data ?? null };
     case 'leave': return { t: 'leave' };
+    case 'ping': return { t: 'ping' };
     default: return null;
   }
 }
@@ -153,6 +154,8 @@ class RoomCore {
         }
         break;
       case 'leave': this.leave(p, false); break;
+      // a client asking whether its own link still carries anything (a socket that has stopped can still read as open)
+      case 'ping': this.tx.sendJson(p, { t: 'pong' }); break;
     }
   }
   /** @param {Peer} p @param {Uint8Array} msg @param {boolean} [copy] */

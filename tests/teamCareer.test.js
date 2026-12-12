@@ -249,7 +249,10 @@ test('team careers on the relay: members only, one row each, only the creator\'s
     assert.equal(made.status, 201);
     const code = made.body.code;
     assert.match(code, /^[A-Z0-9]{6}$/);
-    assert.equal((await call('GET', `teams/${code}`, null, tok.bea)).status, 403, 'members only');
+    // a look before joining is allowed (the code is the key), and doesn't make you a member
+    const look = await call('GET', `teams/${code}`, null, tok.bea);
+    assert.equal(look.status, 200);
+    assert.ok(!look.body.members.includes('u_bea') && look.body.members.length === 1, 'looking is not joining');
     assert.equal((await call('PUT', `teams/${code}/row`, { row: { v: 1 } }, tok.bea)).status, 403);
     assert.equal((await call('POST', 'teams/ZZZZZZ/join', {}, tok.bea)).status, 404);
     assert.equal((await call('POST', `teams/${code}/join`, {}, tok.bea)).status, 200);

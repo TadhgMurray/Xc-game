@@ -205,9 +205,12 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
       const T = read(teamFile(tm[1]), null);
       if (!T) return [404, { error: 'No team with that code.' }];
       const member = T.members.includes(me.uid);
+      // a look before joining: the code is the key to the team anyway (anyone holding it may join)
+      if (!tm[2] && M === 'GET') return [200, { code: T.code, owner: T.owner, members: T.members, rows: T.rows }];
       if (tm[2] === '/join' && M === 'POST') {
         if (member) return [200, { ok: true }];
-        if (T.members.length >= MAX_TEAM) return [400, { error: 'That team is full.' }];
+        // full counts members with a runner: an old visit that only looked (or a join that never made one) holds no place
+        if (T.members.filter((u) => { const r = T.rows[u]; return r && !r.left; }).length >= MAX_TEAM) return [400, { error: 'That team is full.' }];
         // every team an account is in counts towards its limit, joined or made
         const mine = users.users[me.uid].teams ||= [];
         if (mine.length >= MAX_TEAMS_PER_USER) return [400, { error: 'That is enough teams for one account.' }];
@@ -229,7 +232,6 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
         } else write(teamFile(T.code), T);
         return [200, { ok: true }];
       }
-      if (!tm[2] && M === 'GET') return [200, { code: T.code, owner: T.owner, members: T.members, rows: T.rows }];
       if (tm[2] === '/row' && M === 'PUT') {
         if (!body.row || typeof body.row !== 'object' || Array.isArray(body.row) || JSON.stringify(body.row).length > MAX_ROW) return [400, { error: 'Bad row.' }];
         // only the owner's row may hold the team itself

@@ -24,7 +24,7 @@ import { holdCtrls, hostLockStep, lockStep } from '../net/lockstep.js';
  * @typedef {{ churn(a: number, b: number, l: number): void, widthAt(s: number): number, idx(s: number): number,
  *   cost(s: number, ph: Runner['ph'], l: number): number, draftK: number[] }} Track
  * @typedef {{ humans: Runner[], runners: Runner[], finishers: Runner[], order: Runner[], events: RaceEvent[],
- *   t: number, D: number, done: boolean, localId: string, track: Track, steeple?: { jumps: { at: number }[] } | null,
+ *   t: number, D: number, done: boolean, localId: string, online?: boolean, track: Track, steeple?: { jumps: { at: number }[] } | null,
  *   splitAt: number[], passT: number[], weather?: { step(dt: number): void }, course: { track?: boolean, country?: string },
  *   step(dt: number): void, log(text: string, type: import('../sim/types.js').LogType, r: Runner): void, standings(): Runner[],
  *   defaultEffort(r: Runner): number }} NetRace
@@ -97,6 +97,7 @@ export function netHooks(raceIn, session, { host, onLeave, onLobby = null, outLa
     api: null, offs: [], timers: [], H: /** @type {NetHooks} */ ({}),
   };
   if (me) race.localId = me.ath.id;
+  race.online = true;
   Object.assign(N.H, {
     /** @param {Api} a */
     attach(a) {

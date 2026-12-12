@@ -347,6 +347,7 @@ export function migrateCareer(raw) {
     migrateFields(c, s);
     migrateBodies(c, s);
     R.ensureRecruit(c);
+    if (!Array.isArray(s.sched) || !c.sched.length) c.sched = freshSchedule(c); // (before the track's state, which reads it)
     T.ensureTrack(c); // saves from before the track season have none
     rateHistory(c.history, c.sex); // saves from before performance ratings
     // ids of the fictional schools of earlier versions become real programmes

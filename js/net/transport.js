@@ -160,6 +160,12 @@ export function wsTransport(url) {
       let who = /** @type {Map<number, string>} */ (new Map()), slotOf = /** @type {Map<string, number>} */ (new Map()), idToPid = /** @type {Map<string, string>} */ (new Map());
       /** @type {ReturnType<typeof setTimeout> | undefined} */
       let reconnT;
+      // the link's own health: the relay answers a ping, so silence from it means this end has lost the link (not that
+      // the others went quiet). Only once a pong has come back: an older relay never answers.
+      let lastRx = 0, pongs = false;
+      /** @type {ReturnType<typeof setInterval> | undefined} */
+      let pingT;
+      const stale = () => pongs && Date.now() - lastRx > 4500;
       const clearSlots = () => { who = new Map(); slotOf = new Map(); idToPid = new Map(); };
       const send = (/** @type {object} */ m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
       const connT = setTimeout(() => { if (!opened) { closed = true; safe(() => ws?.close()); reject(new Error('timeout')); } }, 8000);
@@ -177,14 +183,15 @@ export function wsTransport(url) {
         on: L.on,
         presence: (state) => { mine = state; send({ t: 'presence', data: state }); },
         onPeers: L.onPeers,
-        leave: () => { closed = true; clearTimeout(connT); clearTimeout(reconnT); clearSlots(); send({ t: 'leave' }); safe(() => ws?.close()); },
-        up: () => !closed && ws?.readyState === 1,
+        leave: () => { closed = true; clearTimeout(connT); clearTimeout(reconnT); clearInterval(pingT); clearSlots(); send({ t: 'leave' }); safe(() => ws?.close()); },
+        up: () => !closed && ws?.readyState === 1 && !stale(),
       };
       /** @param {Msg} m */
       const take = (m) => {
+        if (m.t === 'pong') { pongs = true; return; }
         if (m.t === 'joined' && !opened) { opened = true; clearTimeout(connT); resolve(chan); }
         else if (m.t === 'error') {
-          closed = true; clearTimeout(connT); clearTimeout(reconnT); clearSlots(); safe(() => ws?.close());
+          closed = true; clearTimeout(connT); clearTimeout(reconnT); clearInterval(pingT); clearSlots(); safe(() => ws?.close());
           if (!opened) reject(new Error(typeof m.why === 'string' && m.why ? m.why : 'refused'));
         } else if (m.t === 'msg') {
           // a message speaks for a player only from the connection that player's presence is on: one that never said who
@@ -204,8 +211,22 @@ export function wsTransport(url) {
           const u = new URL(url); u.searchParams.set('room', 'harrier-' + code);
           ws = new WebSocket(u.href); ws.binaryType = 'arraybuffer';
         } catch (e) { clearTimeout(connT); reject(e); return; }
-        ws.onopen = () => { tries = 0; clearSlots(); send({ t: 'join', room: 'harrier-' + code, resume }); if (mine) send({ t: 'presence', data: mine }); };
+        ws.onopen = () => {
+          lastRx = Date.now(); tries = 0; clearSlots();
+          // ask every 1.5 s; nothing back for long: drop this socket, and the reconnect (with the resume token) takes over
+          clearInterval(pingT);
+          const me = ws;
+          pingT = setInterval(() => {
+            if (ws !== me || me?.readyState !== 1) { clearInterval(pingT); return; }
+            send({ t: 'ping' });
+            if (pongs && Date.now() - lastRx > 9000) { // (a dead socket's close can take a minute to come: don't wait for it)
+              clearInterval(pingT); me.onclose = null; me.onmessage = null; safe(() => me.close()); clearSlots();
+              tries++; clearTimeout(reconnT); reconnT = setTimeout(() => { if (!closed) connect(); }, 300);
+            }
+          }, 1500);
+          send({ t: 'join', room: 'harrier-' + code, resume }); if (mine) send({ t: 'presence', data: mine }); };
         ws.onmessage = (e) => {
+          lastRx = Date.now();
           if (e.data instanceof ArrayBuffer) { const u = unpackBin(e.data, who); if (u) L.hear(u.topic, u.data); return; }
           /** @type {unknown} */ let m; try { m = JSON.parse(String(e.data)); } catch { return; }
           if (isMsg(m)) take(m);

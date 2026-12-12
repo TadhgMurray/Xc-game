@@ -269,7 +269,8 @@ export function recordRace(race, opts = {}) {
   const ctx = contextOf(race, opts);
   const date = isoDate(opts.now ?? new Date()), mt = race.meetName;
   /** @param {Runner} r */
-  const mine = (r) => r.isPlayer || (ctx.m === 'manager' && !!opts.myTeam && r.teamId === opts.myTeam)
+  const me = (/** @type {Runner} */ r) => r.isPlayer && (!race.online || r.ath.id === race.localId); // online: only this screen's runner
+  const mine = (/** @type {Runner} */ r) => me(r) || (ctx.m === 'manager' && !!opts.myTeam && r.teamId === opts.myTeam)
     || (ctx.m === 'coach' && r.ath.id === 'me');
   /** @type {import('./f2types.js').RaceRatings | null} */
   let rr = null;
@@ -285,7 +286,7 @@ export function recordRace(race, opts = {}) {
         me: mine(r) ? 1 : 0, ...(rt ? { r: rt.pts } : {}) };
     },
     fm: (t) => fmtMark(t, trk),
-    who: (r) => (r.isPlayer ? 'You' : fullName(r.ath)),
+    who: (r) => (me(r) ? 'You' : fullName(r.ath)),
   };
   courseRecords(x);
   ratedRecords(x);

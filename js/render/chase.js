@@ -136,7 +136,11 @@ export class ChaseView {
   /** @type {boolean | undefined} */ glWarm;
 
   /** @param {Scene} scene */
-  constructor(scene) { this.sc = scene; this.ready = false; }
+  constructor(scene) {
+    this.sc = scene; this.ready = false;
+    /** @type {Map<number, At> | undefined} at()'s answers */ this._atC = undefined;
+    /** @type {Map<number, boolean> | undefined} fanOK()'s answers */ this._fanM = undefined;
+  }
 
   // ---------------------------------------------------------------- geometry
   /** the geometry and all that stands on it, at once (or the rest of it, if it was begun a piece at a time) */
@@ -350,6 +354,17 @@ export class ChaseView {
    * {At}
    */
   at(s) {
+    // the course's shape never changes, and a frame asks for the same metres several times over (6,800 asks for
+    // 2,500 places on Holmdel): kept, rather than a new object each time. Callers must not change what they get.
+    const C = (this._atC ??= new Map()), got = C.get(s);
+    if (got) return got;
+    if (C.size > 30000) C.clear();
+    const a = this.atRaw(s);
+    C.set(s, a);
+    return a;
+  }
+  /** at(), worked out @param {number} s @returns {At} */
+  atRaw(s) {
     if (s < 0) return this.behind(s);
     const D = this.sc.track.D;
     if (s > D - 1 && this.openEnd()) { // past the line of a course that doesn't come back to its start: straight on
@@ -854,6 +869,11 @@ export class ChaseView {
     const dx = x - this.cam.x, dy = y - this.cam.y, dz = z - this.cam.z, fwd = dx * this.cy_ + dy * this.sy_;
     return [dx * this.sy_ - dy * this.cy_, fwd * this.sp_ + dz * this.cp_, fwd * this.cp_ - dz * this.sp_];
   }
+  /** cs3()'s depth alone, with no array made @param {number} x @param {number} y @param {number} z */
+  csz(x, y, z) {
+    const dx = x - this.cam.x, dy = y - this.cam.y, dz = z - this.cam.z;
+    return (dx * this.cy_ + dy * this.sy_) * this.cp_ - dz * this.sp_;
+  }
   /** @param {Vec3} c @returns {[number, number]} */
   scr(c) { return [this.cx + (c[0] * this.F) / c[2], this.cyS - (c[1] * this.F) / c[2]]; }
   /** @param {number} x @param {number} y @param {number} z @returns {Proj | null} */
@@ -867,7 +887,9 @@ export class ChaseView {
    * {number} [h] @returns {Vec3}
    */
   edge(q, off, h = 0) {
-    return [...this.side(q.a, off), q.z + h + (this.gnd ? this.xslope(q.a, off) : this.bank(q.s ?? 0, off))];
+    const e = /** @type {Vec3} */ (/** @type {unknown} */ (this.side(q.a, off))); // (side() makes a new pair: grown in place)
+    e.push(q.z + h + (this.gnd ? this.xslope(q.a, off) : this.bank(q.s ?? 0, off)));
+    return e;
   }
   /**
    * The field's height at (x, y), `off` from the centre of a course at height z, hw wide: the course's own height
@@ -1038,8 +1060,9 @@ export class ChaseView {
     const { ctx, W, Hv } = F, occ = occluder(this, W, Hv, (this._land ??= landOf(this)), reach);
     for (const it of items) if (it.d == null || it.k === 'runner') {
       const r = it.k === 'runner' ? it.r : null, a = this.at(it.s);
-      const [x, y] = r ? this.side(a, this.laneOf(r)) : [a.x, a.y];
-      it.d = this.cs3(x, y, this.z(it.s))[2];
+      let x = a.x, y = a.y;
+      if (r) [x, y] = this.side(a, this.laneOf(r));
+      it.d = this.csz(x, y, this.z(it.s));
     }
     // runners side by side keep last frame's order until one is clearly the nearer: at all but the same depth they
     // swapped which was in front every few frames as they swayed across the course
@@ -1434,9 +1457,15 @@ export class ChaseView {
    * @param {number} s @param {number} side @param {number} off
    */
   fanOK(s, side, off) {
+    // the same answer every frame for a fan (its place is hashed from its metre): kept, keyed by all three
+    const M = (this._fanM ??= new Map()), key = s * 4 + side + off * 1e6, got = M.get(key);
+    if (got != null) return got;
+    if (M.size > 50000) M.clear();
     const c = (this._fanClr ??= courseClearGrid(this.X, this.Y, this.hwL, this.lap, 2));
     const [x, y] = this.side(this.at(s), side * (this.hw(s) + off));
-    return c(x, y, 0.8);
+    const ok = c(x, y, 0.8);
+    M.set(key, ok);
+    return ok;
   }
   /**
    * Stakes and rope on both edges at metre mm, and a km board. @param {Item[]} items @param {number} mm @param {{

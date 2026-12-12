@@ -857,12 +857,13 @@ export class GroundGL {
    */
   seen(P, i) {
     const v = this.v, W = 2 * v.cx, H = Math.max(v.sc.H, v.cyS / 0.44), m = 0.15 * W;
+    const cam = v.cam, cy = v.cy_, sy_ = v.sy_, cp = v.cp_, sp = v.sp_;
     let behind = 0, left = 0, right = 0, below = 0;
-    for (let c = 0; c < 8; c++) {
-      const x = P[i + 2 + (c & 1 ? 3 : 0)], y = P[i + 3 + (c & 2 ? 3 : 0)], z = P[i + 4 + (c & 4 ? 3 : 0)];
-      const q = v.cs3(x, y, z);
-      if (q[2] < NEAR) { behind++; continue; }
-      const sx = v.cx + (q[0] * v.F) / q[2], sy = v.cyS - (q[1] * v.F) / q[2];
+    for (let c = 0; c < 8; c++) { // (cs3() worked in place: an array a corner was 400 KB a frame)
+      const dx = P[i + 2 + (c & 1 ? 3 : 0)] - cam.x, dy = P[i + 3 + (c & 2 ? 3 : 0)] - cam.y, dz = P[i + 4 + (c & 4 ? 3 : 0)] - cam.z;
+      const fwd = dx * cy + dy * sy_, q0 = dx * sy_ - dy * cy, q1 = fwd * sp + dz * cp, q2 = fwd * cp - dz * sp;
+      if (q2 < NEAR) { behind++; continue; }
+      const sx = v.cx + (q0 * v.F) / q2, sy = v.cyS - (q1 * v.F) / q2;
       if (sx < -m) left++; else if (sx > W + m) right++;
       if (sy > H + m) below++;
     }

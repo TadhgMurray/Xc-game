@@ -92,7 +92,10 @@ const xcSchedule = (...args) => /** @type {Sched[]} */ (/** @type {unknown} */ (
 export function loadDynasty() {
   const d = migrateDynasty(/** @type {unknown} */ (store.get(KEY)));
   const m = d && /** @type {Dynasty | null} */ (CO.ensureCoaching(d));
-  return m ? ensureCareer(TM.ensureTeam(ensureLeague(m), teamOffset(m))) : null;
+  const out = m ? ensureCareer(TM.ensureTeam(ensureLeague(m), teamOffset(m))) : null;
+  // saves from before season goals: one set now (the season's end and the hub both read it)
+  if (out && !out.goal) { try { seasonGoal(out); } catch (e) { console.error('dynasty goal', e); } }
+  return out;
 }
 /** @param {Dynasty} d */
 export const saveDynasty = (d) => store.set(KEY, d);
@@ -286,6 +289,8 @@ export function bestRating(d, a) {
 function migrateDynasty(raw) {
   if (!isObj(raw) || !raw.team || !Array.isArray(raw.roster)) return null;
   const d = /** @type {Dynasty} */ (raw);
+  if (!Array.isArray(d.log)) d.log = []; // (lists a damaged save could lack, read on every page)
+  if (!Array.isArray(d.hist)) d.hist = [];
   try { if (d.tier === 'college') realCollege(d); } catch (e) { console.error('dynasty migration', e); }
   return d;
 }
@@ -380,6 +385,11 @@ function startSeason(d) {
     d.prospects = makeProspects(d, new RNG(d.seed + d.season * 6143), false);
     d.points = RP_WEEK; d.visits = VISITS;
   }
+  const rk = seasonGoal(d);
+  note(d, `Season ${d.season}, ${rk ? `ranked ${ordinal(rk)}` : 'unranked'}. Goal: ${d.goal.text}`);
+}
+/** The season's goal, from where the team is ranked; that rank. @param {Dynasty} d */
+function seasonGoal(d) {
   const rk = poll(d).findIndex((x) => x.id === d.team.id) + 1;
   d.preRank = rk;
   const champ = d.tier === 'hs' ? 'State championship' : 'NCAA Championships';
@@ -388,7 +398,7 @@ function startSeason(d) {
   d.goal = place ? { key: d.tier === 'hs' ? 'state' : 'nationals', place, text }
     : { key: 'conf', place: 3, text: 'Finish top three at the conference championship.' };
   if (d.tier === 'hs') d.goal = hsGoal(d, rk);
-  note(d, `Season ${d.season}, ${rk ? `ranked ${ordinal(rk)}` : 'unranked'}. Goal: ${d.goal.text}`);
+  return rk;
 }
 
 /**

@@ -158,6 +158,7 @@ class RaceView {
   listen() {
     const { root } = this;
     window.addEventListener('keydown', this.onKey);
+    document.addEventListener('visibilitychange', this.onHide);
     window.addEventListener('keyup', this.onKey);
     window.addEventListener('resize', this.onResize);
     root.onpointerdown = (e) => this.onPointerDown(e);
@@ -474,14 +475,19 @@ class RaceView {
     clearInterval(this._cdTimer); this._cdTimer = undefined; this.state.countdown = 0;
     cancelAnimationFrame(this.state.raf); sound.end();
     window.removeEventListener('keydown', this.onKey);
+    document.removeEventListener('visibilitychange', this.onHide);
     window.removeEventListener('keyup', this.onKey);
     window.removeEventListener('resize', this.onResize);
     this.ro?.disconnect();
     root.onpointerdown = root.onpointerup = root.onpointercancel = root.onclick = null;
     this.release(); this.mp?.cleanup?.();
     this.scene.dispose?.(); // (its WebGL contexts let go of now: a browser allows only so many)
+    // the pause sheet's handler held this view, and through it the scene, in the hidden page until the next race
+    for (const o of root.querySelectorAll('.overlay')) /** @type {HTMLElement} */ (o).onclick = null;
   };
   onResize = () => { this.scene.resize(); this.mp?.resize?.(); };
+  /** the tab put away mid-race: paused, so it's where it was on coming back (an online race can't wait, so not that) */
+  onHide = () => { if (document.hidden && !this.mp && !this.state.paused && !this.state.ended && !this.race.done) this.togglePause(); };
 
   // --- HUD updates -------------------------------------------------------
   /** @param {HTMLElement} wx */

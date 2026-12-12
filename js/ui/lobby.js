@@ -99,7 +99,7 @@ function onEntry(app, me, b) {
   if (go === 'host') return hostRace(app, me);
   if (go === 'join') {
     const code = cleanCode(val('#lb-code'));
-    if (code) joinRace(app, me, code); else app.toast('A code is four letters or numbers.');
+    if (code) joinRace(app, me, code); else app.toast('A code is four to six letters or numbers.');
   }
 }
 
@@ -496,7 +496,7 @@ function guestLobby(app, S, note = '') {
   clearPage(S);
   const me = { ...meOf(S), ready: false };
   S.setMe(me);
-  const list = (/** @type {Lobby} */ L) => setHtml(q('#lb-players'), playersList(L.pl, S.pid, { hostPing: S.now() - S.hostSeen > QUIET_MS ? -1 : 0 }));
+  const list = (/** @type {Lobby} */ L) => setHtml(q('#lb-players'), playersList(L.pl, S.pid, { hostPing: S.now() - S.hostSeen > QUIET_MS ? -1 : (L.pl.find((p) => p.pid === S.pid)?.ping ?? null) }));
   const render = () => {
     const L = /** @type {Lobby | null} */ (S.lobby);
     bandPage(app, {

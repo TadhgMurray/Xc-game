@@ -34,7 +34,7 @@ import { loadLidar } from './lidar.js';
  * screen has pixels as big as the whole screen's; near, how much closer the side view is; reach,
  * how far ahead the behind view draws (chase.js); shared, what the views of one race share, so
  * what moves runners on screen moves them once a frame, and people are baked once for all.
- * @typedef {{ res?: number, artW?: () => number, near?: number, reach?: number, shared?: Shared }} SceneOpts
+ * @typedef {{ res?: number, artW?: () => number, near?: number, reach?: number, shared?: Shared, noPrewarm?: boolean }} SceneOpts
  * @typedef {{ tick: number, laneT?: number, skipLanes?: boolean, quant?: { course: object, q: Quantizer } }} Shared
  */
 /** a tree's plan (pixelArt.js): what the pixel style redraws it from @typedef {import('./pixelArt.js').TreePlan} TreePlan
@@ -170,7 +170,11 @@ export class Scene {
   /** the chase view let go of, its WebGL context with it (made again when next wanted) */
   dropChase() { this.chase?.glv?.dispose(); this.chase = null; }
   /** everything holding a WebGL context let go of: the race is over and this scene with it */
-  dispose() { this.dropChase(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null; }
+  dispose() {
+    this.dropChase(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null;
+    // and its pictures: something on the page can still hold the scene until the next race (tens of MB of canvases)
+    this.pp = null; this.side = null; this.art = null; this.sprites = {}; this.treeMaps = new Set(); this.quant = null; this.quantFor = null;
+  }
 
   /** @param {SceneRace} race */
   setRace(race) {
@@ -358,7 +362,8 @@ export class Scene {
   // views never stalls (the side view's layers alone are a third of a second on a laptop).
   prewarm() {
     // while the start sheet is up (nothing moves yet), or once the race has settled
-    if (!this.hasRace || this.pwDone || (this.frameNo < 45 && (this.race?.t ?? 0) > 0)) return;
+    // (not for the title's race, which only ever shows the side view: it built a whole 3D view for each course it ran)
+    if (this.opts.noPrewarm || !this.hasRace || this.pwDone || (this.frameNo < 45 && (this.race?.t ?? 0) > 0)) return;
     if (this.view === 'chase') {
       const q = (this.pwQ ??= this.sidePieces()), f = q.shift();
       if (f) f(); else this.pwDone = true;

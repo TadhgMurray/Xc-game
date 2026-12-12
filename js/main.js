@@ -30,6 +30,8 @@ const app = {
   /** @param {string} name */
   show(name) {
     for (const s of $$('.screen')) s.classList.toggle('on', s.id === 'scr-' + name);
+    // a step in the browser's history once off the title, so the phone's Back button comes to the game (see popstate)
+    if (name !== 'title' && !history.state?.harrier) { try { history.pushState({ harrier: 1 }, ''); } catch { /* sandboxed */ } }
     if (name !== 'title') attract.stop();
   },
   // Render a page. Re-rendering the same view (same key) keeps the scroll position
@@ -60,7 +62,7 @@ const app = {
     if (!m.contains(document.activeElement)) /** @type {HTMLElement | null} */ (m.querySelector('button, [href], input, select, textarea'))?.focus({ preventScroll: true });
     return m;
   },
-  closeModal() { const m = el('#modal'); m.hidden = true; m.innerHTML = ''; },
+  closeModal() { const m = el('#modal'); if (m.dataset.lock) return; m.hidden = true; m.innerHTML = ''; },
   /** @param {string} msg @param {number} [ms] */
   toast(msg, ms = 2600) {
     const t = el('#toast'); t.textContent = msg; t.hidden = false;
@@ -111,22 +113,80 @@ function renderMenu() {
 let extrasP = /** @type {Promise<unknown> | null} */ (null);
 const loadExtras = () => (extrasP ??= Promise.all([import('./ui/look.js'), import('./ui/leagueLive.js')]).catch(() => {}));
 
+/**
+ * A save that won't open (damaged, or from a version this one can't read): said so, with a copy to keep and a way
+ * to start again. It used to fail without a word, and as the same buttons start a new game, the mode was locked.
+ * @param {string} key @param {string} what
+ */
+const saveBroke = (key, what) => (/** @type {unknown} */ err) => {
+  const msg = String(/** @type {Error} */ (err)?.message ?? err);
+  if (/dynamically imported module|module script failed|Importing a module|error loading dynamically/i.test(msg)) { loadFailed(err); return; }
+  console.error(err);
+  const m = app.modal(`<h3>Your ${what} won't open</h3><p>Something in the save is damaged. Keep a copy if you'd like to report it, then start again.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-sb="copy">Download a copy</button><button class="btn dark" data-sb="del">Delete it and start again</button><button class="btn ghost" data-sb="no">Not now</button></div>`);
+  m.addEventListener('click', (e) => {
+    const b = /** @type {HTMLElement} */ (e.target).closest('[data-sb]'), k = /** @type {HTMLElement | null} */ (b)?.dataset.sb;
+    if (k === 'copy') {
+      let raw = ''; try { raw = localStorage.getItem(key) ?? ''; } catch { /* none */ }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
+      a.download = `${key.replace('harrier.', 'harrier-')}-save.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    } else if (k === 'del') { store.del(key); app.closeModal(); app.toast('Deleted. Pick the mode again to start a new one.'); }
+    else if (k === 'no') app.closeModal();
+  });
+};
 /** @type {Record<string, (a: typeof app) => void>} */
 const GO = {
   quick: (a) => { import('./ui/quick.js').then((m) => m.quickRace(a)).catch(loadFailed); },
   atlas: (a) => { import('./ui/quick.js').then((m) => m.atlas(a)).catch(loadFailed); },
   multi: (a) => { import('./ui/lobby.js').then((m) => m.multiEntry(a)).catch(loadFailed); },
-  career: (a) => { loadExtras().then(() => import('./ui/career.js')).then((m) => m.careerEntry(a)).catch(loadFailed); },
-  manager: (a) => { loadExtras().then(() => import('./ui/manager.js')).then((m) => m.managerEntry(a)).catch(loadFailed); },
+  career: (a) => { loadExtras().then(() => import('./ui/career.js')).then((m) => m.careerEntry(a)).catch(saveBroke('harrier.career', 'career')); },
+  manager: (a) => { loadExtras().then(() => import('./ui/manager.js')).then((m) => m.managerEntry(a)).catch(saveBroke('harrier.dynasty', 'coaching save')); },
   // the old coach mode only goes on with a save; a new coach starts with a team
-  coach: (a) => { if (!store.get('harrier.coach')) return GO.manager(a); loadExtras().then(() => import('./ui/coach.js')).then((m) => m.coachEntry(a)).catch(loadFailed); },
+  coach: (a) => { if (!store.get('harrier.coach')) return GO.manager(a); loadExtras().then(() => import('./ui/coach.js')).then((m) => m.coachEntry(a)).catch(saveBroke('harrier.coach', 'coaching save')); },
   music: (a) => { import('./ui/musicPage.js').then((m) => m.musicPage(a)).catch(loadFailed); },
   records: (a) => { import('./ui/records.js').then((m) => m.recordsPage(a)).catch(loadFailed); },
   shared: (a) => { loadExtras().then(() => import('./ui/mpCareer.js')).then((m) => m.sharedEntry(a)).catch(loadFailed); },
   report: () => { import('./ui/report.js').then((m) => m.openReport({ screen: 'title', course: attract.race?.course.id })).catch(loadFailed); },
 };
+// a save the browser refused (its storage for the game is full): told, at most every half minute
+let saveFailAt = 0;
+window.addEventListener('harrier:savefail', () => {
+  if (Date.now() - saveFailAt < 30e3) return;
+  saveFailAt = Date.now();
+  app.toast('Couldn\'t save: the browser\'s storage for the game is full. Delete an old career or save from its page to make room.', 9000);
+});
+// A game saved by another tab of this browser: this tab's copy is out of date, and its next save would have undone the
+// other tab's play. Its saves stop, and it reloads to carry on from the other tab's.
+const GAME_KEYS = new Set(['harrier.career', 'harrier.dynasty', 'harrier.coach', 'harrier.shared', 'harrier.teams']);
+window.addEventListener('storage', (e) => {
+  if (!e.key || !GAME_KEYS.has(e.key)) return;
+  if (el('#scr-title').classList.contains('on')) { renderMenu(); return; } // (nothing open: the menu's buttons brought up to date)
+  store.frozen.add(e.key);
+  if (el('#modal').dataset.lock) return;
+  const m = app.modal('<h3>Saved in another tab</h3><p>This game was played on in another tab, so this tab is out of date. Reload to carry on from where the other tab got to.</p><div class="row" style="margin-top:12px"><button class="btn go" data-reload>Reload</button></div>');
+  m.dataset.lock = '1'; m.onclick = null;
+  /** @type {HTMLElement} */ (m.querySelector('[data-reload]')).onclick = () => location.reload();
+});
+// The browser's (or the phone's) Back button: back a screen in the game, not off the site. It does what the screen's own
+// ← button does; in a race it pauses. Where a screen has no way back (a result to go on from), it stays put.
+window.addEventListener('popstate', () => {
+  const again = () => { try { history.pushState({ harrier: 1 }, ''); } catch { /* sandboxed */ } };
+  const m = el('#modal');
+  if (!m.hidden) { if (!m.dataset.lock) app.closeModal(); again(); return; }
+  const on = $('.screen.on');
+  if (!on || on.id === 'scr-title') { history.back(); return; } // (the title: Back goes on off the site)
+  if (on.id === 'scr-race') {
+    const p = /** @type {HTMLElement | null} */ (on.querySelector('#h-pause'));
+    if (p && p.textContent?.trim() === 'Pause') p.click();
+    again(); return;
+  }
+  const back = [.../** @type {NodeListOf<HTMLElement>} */ (on.querySelectorAll('button, a'))]
+    .find((b) => b.offsetParent && /^\s*←/.test(b.textContent ?? ''));
+  back?.click();
+  if (!el('#scr-title').classList.contains('on')) again();
+});
 // Escape closes a dialog, as a click outside it does (a listener, not onkeydown: dialogs set their own)
-el('#modal').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !el('#modal').hidden) { e.stopPropagation(); app.closeModal(); } });
+el('#modal').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !el('#modal').hidden && !el('#modal').dataset.lock) { e.stopPropagation(); app.closeModal(); } });
 el('#mus-fab').addEventListener('click', () => GO.music(app));
 el('#menu').addEventListener('click', (e) => {
   const b = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-go]'));
@@ -182,7 +242,7 @@ const attract = {
           this.mods = mods;
           this.later = false;
           if (!el('#scr-title').classList.contains('on')) return; // gone from the title meanwhile
-          this.scene = new mods.Scene(/** @type {HTMLCanvasElement} */ (el('#attract')));
+          this.scene = new mods.Scene(/** @type {HTMLCanvasElement} */ (el('#attract')), { noPrewarm: true });
           this.start();
         } catch (e) { this.later = false; console.error(e); }
       }, 0));
@@ -284,6 +344,9 @@ const attract = {
   stop() {
     cancelAnimationFrame(this.raf); this.raf = 0;
     if (this.onResize) window.removeEventListener('resize', this.onResize);
+    // let the scene go (its WebGL contexts and tens of MB of pictures stayed through every race and menu): made again
+    // when the title comes back
+    this.scene?.dispose(); this.scene = null;
   },
 };
 

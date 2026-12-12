@@ -69,6 +69,11 @@ let bufs = null;
 let voices = null, voicing = false;
 /** @type {Session | null} */
 let sess = null;
+// a race's sound (the crowd, the wind) stops while the tab is put away: the race it went with isn't drawn then
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
+  if (!ac || !sess) return;
+  try { (document.hidden ? ac.suspend() : sess.paused ? Promise.resolve() : ac.resume()).catch(() => {}); } catch { /* ignore */ }
+});
 
 /** the browser's AudioContext class, if it has one */
 const AC = () => {

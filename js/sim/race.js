@@ -166,6 +166,7 @@ export class Race {
     /** @type {Runner[]} */ this.finishers = [];
     this.playerIds = new Set(playerIds);
     /** @type {string|null} the runner this screen belongs to, in an online race */ this.localId = null;
+    /** online: the other humans are other people's, not this screen's */ this.online = false;
     /** @type {(() => void)|null} */ this.onDone = null;
     /** @type {Map<Runner, { t: number, yes: Runner[], no: number }>} who went with the player's moves */
     this.moveLogs = new Map();

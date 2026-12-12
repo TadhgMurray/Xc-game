@@ -60,12 +60,19 @@ const courseCards = (sel, divKey = 'hsB') => `<div class="courses">${COURSES.map
   return `<button class="ccard ${c.id === sel ? 'on' : ''}" data-course="${c.id}"><div class="thumb" style="background:${c.theme.grass}"><canvas data-map="${c.id}"></canvas></div><div class="meta"><h4>${esc(c.name)}</h4><div class="where">${esc(c.place)}</div><dl class="stats"><div><dt>Climb</dt><dd>${st.perKm} m/km</dd></div><div><dt>Mud</dt><dd>${Math.round(c.mud * 10)}/10</dd></div><div><dt>Race day</dt><dd>${c.temp}°C</dd></div></dl><div class="stats one" data-crate="${c.id}" data-div="${divKey}">${rated.has(k) ? crateHtml(rated.get(k) ?? null) : ''}</div></div></button>`;
 }).join('')}</div>`;
 /** one job a moment, so the page stays live while they're done @param {(() => void)[]} jobs */
-const trickle = (jobs) => { const next = () => { const j = jobs.shift(); if (!j) return; j(); setTimeout(next, 0); }; requestAnimationFrame(() => setTimeout(next, 0)); };
+let trickleGen = 0;
+/** (a new page's jobs stop the last page's; and none are done once the page is hidden: a race had started over them)
+ * @param {(() => void)[]} jobs */
+const trickle = (jobs) => {
+  const gen = ++trickleGen;
+  const next = () => { if (gen !== trickleGen) return; const j = jobs.shift(); if (!j) return; j(); setTimeout(next, 0); };
+  requestAnimationFrame(() => setTimeout(next, 0));
+};
 /** the course maps on the cards and any ratings still to come, a card at a time */
 const paintCourseThumbs = () => trickle([
-  ...$$('canvas[data-map]').map((cv) => () => { if (cv.isConnected && cv.clientWidth) drawMap(cv, courseOf(String(cv.dataset.map)), { casing: 'rgba(255,255,255,0.55)' }); }),
+  ...$$('canvas[data-map]').map((cv) => () => { if (cv.isConnected && cv.clientWidth && cv.offsetParent) drawMap(cv, courseOf(String(cv.dataset.map)), { casing: 'rgba(255,255,255,0.55)' }); }),
   ...$$('[data-crate]').filter((el) => !el.innerHTML).map((el) => () => {
-    if (!el.isConnected) return;
+    if (!el.isConnected || !el.offsetParent) return; // (hidden: worked out when the page is back)
     const c = COURSES.find((x) => x.id === el.dataset.crate);
     if (c) el.innerHTML = crateHtml(cardRating(c, /** @type {DivKey} */ (el.dataset.div)));
   }),
