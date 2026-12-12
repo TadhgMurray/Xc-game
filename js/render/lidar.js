@@ -37,6 +37,9 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   tomsawyer: () => import('../data/lidar/tomsawyer.js'),
   holyrood: () => import('../data/lidar/holyrood.js'),
   italica: () => import('../data/lidar/italica.js'),
+  elgoibar: () => import('../data/lidar/elgoibar.js'),
+  fukuoka: () => import('../data/lidar/fukuoka.js'),
+  balboa: () => import('../data/lidar/balboa.js'),
   mandria: () => import('../data/lidar/mandria.js'),
   cinque: () => import('../data/lidar/cinque.js'),
   bydgoszcz: () => import('../data/lidar/bydgoszcz.js'),
@@ -44,10 +47,11 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
 /** where each venue's land, trees and photo come from (for the course atlas), when not USGS 3DEP LiDAR and NAIP */
 const G30 = 'Copernicus GLO-30 land, Meta/WRI canopy heights and OpenStreetMap buildings';
 export const LIDAR_CREDIT = /** @type {Record<string, string>} */ ({
-  holyrood: 'Scottish Public Sector LiDAR Phase 5 (OGL)', parliament: G30, moesgaard: G30, abbotstown: G30, belgrade: G30, kololo: G30,
+  holyrood: 'Scottish Public Sector LiDAR Phase 5 (OGL)', parliament: G30, fukuoka: G30, moesgaard: G30, abbotstown: G30, belgrade: G30, kololo: G30,
   bathurst: `${G30}; NSW Spatial Services imagery (CC BY 4.0)`, cinque: `${G30}; Geoportale Nazionale orthophoto`,
   mandria: `${G30}; Geoportale Nazionale orthophoto`,
   italica: 'IGN MDT05 land and PNOA orthophoto (CC BY 4.0 scne.es), Meta/WRI canopy heights, OpenStreetMap buildings',
+  elgoibar: 'IGN MDT05 land and PNOA orthophoto (CC BY 4.0 scne.es), Meta/WRI canopy heights, OpenStreetMap buildings',
   bydgoszcz: 'GUGiK NMT land and orthophoto (geoportal.gov.pl), Meta/WRI canopy heights, OpenStreetMap buildings',
   glendoveer: 'USGS 3DEP 1 m land and NAIP photo, Meta/WRI canopy heights, OpenStreetMap buildings',
 });
