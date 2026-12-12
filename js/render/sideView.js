@@ -301,7 +301,9 @@ function backObjects(sc, ctx, s0, s1) {
     // (the title screen's picture is shorter still). The woods keep their canopy overhead.
     const spr = it.spr;
     let hpx = it.h * ppm * dsc;
-    if (!it.woods) hpx = Math.min(hpx, Math.max(ppm * 4, y - (sc.H - sc.insetBottom) * 0.03));
+    // (capped by the picture's height alone: capped by how far below the top its foot stood, a tree grew and shrank
+    // as the land under it rose and fell past the lens)
+    if (!it.woods) hpx = Math.min(hpx, (sc.H - sc.insetBottom) * 0.62);
     const wpx = hpx * spr.width / spr.height;
     if (x + wpx < 0 || x - wpx > sc.W) continue;
     ctx.fillStyle = 'rgba(20,25,15,0.12)';
@@ -748,7 +750,7 @@ function foreground(sc, ctx, s0, s1) {
   for (const it of nearItems(sc, s0, s1)) {
     const x = sc.sx(it.s), y = sc.ly(it.s, it.d), k = sc.depthScale(it.d) * ppm;
     if (it.k === 'trunk') { trunk(sc, ctx, Math.round(it.s), [x, y], k); continue; }
-    ctx.save(); ctx.globalAlpha = 0.95;
+    ctx.save();
     drawSpectator(ctx, x, y, k, { ...it.sp, coat: shade(it.sp.coat, -0.35), pants: '#15171b', skin: shade(it.sp.skin,
       -0.3) }, sc.time);
     ctx.restore();

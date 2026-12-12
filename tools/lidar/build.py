@@ -121,6 +121,25 @@ for t in range(len(pk)):
         if rr[q - 1] < 0.5 * rr[q]: rr[q - 1] = 0.5 * rr[q]
     dense = float((vnr[idx] > 1).mean())
     trees.append((sx, sy, float(land(np.array([sx]), np.array([sy]))[0]), H, base, *rr, dense))
+# ---------------------------------------------------------------- shrubs: the low growth between the crowns
+# (0.5 to 3.5 m over the land, outside every crown and roof): a clump for each 3 m square that is mostly scrub,
+# written as a tree whose crown starts at the ground (base 0)
+low = ndi.median_filter(chm, 3)
+scrub = (low > 0.5) & (low < 3.5) & (seg == 0) & ~ndi.binary_dilation(roof, iterations=2) & ~ndi.binary_dilation(veg, iterations=1)
+B = 3
+hb, wb = my // B, mx // B
+sb = scrub[:hb * B, :wb * B].reshape(hb, B, wb, B)
+frac_s = sb.mean(axis=(1, 3))
+hgt = np.where(scrub, low, 0)[:hb * B, :wb * B].reshape(hb, B, wb, B).max(axis=(1, 3))
+nsh = 0
+rng = np.random.default_rng(7)
+for (bj, bi) in zip(*np.nonzero(frac_s > 0.4)):
+    hh_ = float(np.clip(hgt[bj, bi], 0.6, 3.4))
+    rr_ = float(np.clip(np.sqrt(frac_s[bj, bi] * B * B / np.pi) * 1.15, 0.7, 2.2))
+    sx = x0 + (bi + 0.5) * B + (rng.random() - 0.5) * 1.5; sy = y0 + (bj + 0.5) * B + (rng.random() - 0.5) * 1.5
+    trees.append((sx, sy, float(land(np.array([sx]), np.array([sy]))[0]), hh_, 0.0, rr_ * 0.9, rr_, rr_ * 0.85, rr_ * 0.55, 0.9))
+    nsh += 1
+print('shrubs', nsh)
 trees = np.array(trees)
 print('kept', len(trees), 'h', np.percentile(trees[:, 3], [10, 50, 90]), 'r', np.percentile(trees[:, 6], [10, 50, 90]))
 

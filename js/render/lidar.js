@@ -89,7 +89,7 @@ const hh = (a, b) => (Math.imul((a * 374761393 + b * 668265263) ^ 0x5bd1e995, 22
 
 /**
  * @typedef {{ x: number, y: number, z: number, h: number, base: number, r: number[], near: boolean, leafy: number,
- *   col: [number, number, number], oak?: boolean }} TreeIn
+ *   col: [number, number, number], oak?: boolean, shrub?: boolean }} TreeIn
  */
 const UP = [0, 0, 1];
 // an icosahedron: a clump of leaves' ball
@@ -142,6 +142,23 @@ export function treeGeometry(trees, sun, bark) {
 
   trees.forEach((t, k) => {
     let ctr = 0; const R = () => hh(k * 7919 + ctr++, 4242);
+    if (t.shrub) {
+      // scrub: a few low rounded clumps sitting on the ground, no stem, in leaf whatever the season (coyote brush,
+      // gorse, bramble, chaparral)
+      const n = t.near ? 2 + Math.floor(R() * 2) : 1, rr = Math.max(...t.r, 0.6), H = Math.max(t.h, 0.6);
+      for (let c = 0; c < n; c++) {
+        const a = R() * Math.PI * 2, d = c ? rr * (0.35 + R() * 0.4) : 0, rc = rr * (c ? 0.55 + R() * 0.25 : 0.8);
+        const x = t.x + Math.cos(a) * d, y = t.y + Math.sin(a) * d, hz = Math.min(H * (c ? 0.7 : 1), rc * 1.6) * 0.5;
+        const o = V.length / 13;
+        for (const [ux, uy, uz] of ICO) {
+          const j = 0.85 + 0.3 * R(), px = ux * rc * j, py = uy * rc * j, pz = Math.max(uz * hz * j, -0.15);
+          const nl = Math.hypot(ux, uy, uz * 1.4) || 1;
+          vtx(x + px, y + py, t.z + hz * 0.85 + pz, t.col, 0.95, 1, clampN(0.5 + uz * 0.5, 0, 1), [ux / nl, uy / nl, uz * 1.4 / nl]);
+        }
+        for (const [p, q, r] of ICO_F) I.push(o + p, o + q, o + r);
+      }
+      return;
+    }
     const H = Math.max(t.h, 3), base = clampN(t.base, 1.2, H * 0.6), CH = H - base;
     /** the crown's radius at height z over the ground (0 at the top), from the four measured @param {number} z */
     const env = (z) => {

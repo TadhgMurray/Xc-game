@@ -63,7 +63,7 @@ test('the newer courses: real distances, sources and records', () => {
   assert.equal(D('kololo', 'proM'), 9858); assert.equal(D('kololo', 'proW'), 9858);
   assert.equal(D('fukuoka', 'proM'), 12000); assert.equal(D('fukuoka', 'proW'), 8000);
   assert.equal(D('bydgoszcz', 'proM'), 11148); assert.equal(D('bydgoszcz', 'proW'), 7488);
-  assert.equal(D('mandria', 'proM'), 9672); assert.equal(D('mandria', 'proW'), 7662);
+  assert.equal(D('mandria', 'proM'), 9572); assert.equal(D('mandria', 'proW'), 7662);
   assert.equal(courseById('kololo').alt, 1200);
   for (const id of ['crystal', 'ganscreek', 'lehigh', 'italica', 'elgoibar', 'panorama', 'detweiller']) assert.ok(courseById(id).source && !courseById(id).source.approx, `${id} is traced`);
   for (const id of ['abbotstown', 'tomsawyer', 'woodward', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria']) assert.ok(courseById(id).source?.approx, `${id} is marked as a hand-laid loop`);

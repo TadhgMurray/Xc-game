@@ -132,8 +132,8 @@ export function sideCanopy(sc, ctx, s0, s1) {
   if (!pat) return;
   const ramp = 25, z = sc.ppm / sc.basePpm, k0 = z / sc.dpr, x0 = sc.sx(0);
   const hh = canopyDepth(sc, s0, s1), Hv = sc.H - sc.insetBottom;
-  // squeezed to a sliver it reads as a smear along the top: fade it out instead
-  const fade = clamp((hh - Hv * 0.05) / (Hv * 0.05), 0, 1);
+  // squeezed to a sliver it reads as a smear along the top: not drawn (faded, the leaves were see-through)
+  const fade = hh > Hv * 0.07 ? 1 : 0;
   if (fade <= 0) return;
   const ga = ctx.globalAlpha, ky = hh / ((S.canopy.height / sc.dpr) * z); // squashed, not cut: the edge stays an edge
   ctx.globalAlpha = ga * fade;

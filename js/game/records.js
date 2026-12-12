@@ -117,7 +117,7 @@ const REAL_ROWS = [
   ['fukuoka', 'proW', 8000, 1521, 'Tirunesh Dibaba (Ethiopia)', 'Winning time, 2006 World Cross Country Championships'],
   ['bydgoszcz', 'proM', 11148, 1965, 'Japheth Korir (Kenya)', 'Winning time, 2013 World Cross Country Championships, in snow'],
   ['bydgoszcz', 'proW', 7488, 1464, 'Emily Chebet (Kenya)', 'Winning time, 2013 World Cross Country Championships, in snow'],
-  ['mandria', 'proM', 9672, 1773, 'Jakob Ingebrigtsen (Norway)', 'Winning time, 2022 European Championships'],
+  ['mandria', 'proM', 9572, 1773, 'Jakob Ingebrigtsen (Norway)', 'Winning time, 2022 European Championships'],
   ['mandria', 'proW', 7662, 1585, 'Karoline Bjerkeli Grøvdal (Norway)', 'Winning time, 2022 European Championships'],
 ];
 export const REAL_RECORDS = REAL_ROWS.map(([venue, div, D, t, who, what]) => ({ venue, div, D, t, who, what }));

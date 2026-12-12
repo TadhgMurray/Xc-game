@@ -313,10 +313,12 @@ export class ChaseView {
       // either way, and every crown in a forest was millions of triangles
       const far = best < 0 ? 0.4 : 1; // (past the search's 120 m)
       if (far < 1 && H1(i, 911) > far) continue;
+      const shrub = t.base === 0; // (scrub: only by the course, where it's seen as more than a stain on the hillside)
+      if (shrub && (best < 0 || bd > 90)) continue;
       const r = far < 1 ? t.r.map((v) => v * 1.15) : t.r;
       const p = best >= 0 ? best : 0, z = this.gnd ? groundZ(this.gnd, t.x, t.y) : 0;
       const tree = { p, x: t.x, y: t.y, z, h: t.h, kind: this.sc.treeKinds[i % this.sc.treeKinds.length], v: i % 6,
-        L: { base: t.base, r, near: bd < (bare ? 120 : 70) } };
+        L: { base: t.base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), shrub } };
       const key = this.aKey(t.x, t.y);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(tree);
     }

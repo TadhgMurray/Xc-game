@@ -553,8 +553,8 @@ export class GroundGL {
           col = /** @type {[number, number, number]} */ (a.map((c, k) => c * 0.75 + own[k] * 0.25));
         } else col = /** @type {[number, number, number]} */ (own.map((c, k) => c * 0.65 + col[k] * 0.35));
       }
-      return { x: t.x, y: t.y, z: this.land(t.x, t.y), h: t.h, base: t.L.base, r: t.L.r, near: t.L.near,
-        leafy: oak ? 0.8 : bare ? 0.45 : 0.9, col, oak };
+      return { x: t.x, y: t.y, z: this.land(t.x, t.y), h: t.h, base: t.L.base, r: t.L.r, near: t.L.near, shrub: !!t.L.shrub,
+        leafy: oak ? 0.8 : bare ? 0.45 : 0.9, col: t.L.shrub && !pc ? rgb(['#56603b', '#4d5a36', '#626a42'][i % 3]) : col, oak };
     });
     const { V, I, L } = treeGeometry(trees, sun, rgb('#4f463f'));
     const out = [{ ...this.mesh(V, I, [], [0, 0]), lace: true }];
