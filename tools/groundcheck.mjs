@@ -14,6 +14,7 @@
 import { RNG } from '../js/util.js';
 import { COURSES, raceDistance } from '../js/data/courses.js';
 import { Race } from '../js/sim/race.js';
+import { elevAtLap } from '../js/sim/track.js';
 import { makeField, scoringFor } from '../js/game/fields.js';
 import { ChaseView, EX } from '../js/render/chase.js';
 import { demOf } from '../js/render/aerialTerrain.js';
@@ -40,7 +41,7 @@ export function viewOf(course, withGround = true) {
   let ms = 0;
   if (withGround) {
     const t0 = performance.now();
-    cv.buildGround((/** @type {number} */ p) => tr.elev[Math.max(0, Math.min(tr.D, Math.round((((p - tr.offset) % lap) + lap) % lap)))]);
+    cv.buildGround((/** @type {number} */ p) => { const i = Math.round((((p - tr.offset) % lap) + lap) % lap); return i <= tr.D ? tr.elev[i] : elevAtLap(course, p); });
     ms = performance.now() - t0;
   }
   return { cv, tr, ms };
@@ -84,13 +85,13 @@ export function check(course) {
       if (!w || dz > w[2]) spots.set(key, [s, s2, dz]);
     }
   }
-  let shape = 0, kink = 0, own = 0, prevG = null, prevP = null;
+  let shape = 0, kink = 0, kinkAt = 0, own = 0, prevG = null, prevP = null;
   for (let s = 0; s < D - 1; s += 1) {
     shape = Math.max(shape, Math.abs(cv.z(s) - tr.elevAt(s) * EX));
     const g = cv.z(s + 1) - cv.z(s), gp = (tr.elevAt(s + 1) - tr.elevAt(s)) * EX;
     // (not round a hairpin, a turn of a radian in 6 m: the course turns back on itself across the slope of the ground)
     const h0 = cv.at(Math.max(0, s - 3)), h1 = cv.at(s + 3), turn = Math.acos(Math.max(-1, Math.min(1, h0.tx * h1.tx + h0.ty * h1.ty)));
-    if (prevG != null && turn < 1) kink = Math.max(kink, Math.abs(g - prevG));
+    if (prevG != null && turn < 1 && Math.abs(g - prevG) > kink) { kink = Math.abs(g - prevG); kinkAt = s; }
     if (prevP != null) own = Math.max(own, Math.abs(gp - prevP));
     prevG = g; prevP = gp;
   }
@@ -106,7 +107,7 @@ export function check(course) {
     }
   }
   const top = [...spots.values()].sort((a, b) => b[2] - a[2]).slice(0, 3).map(([a, b, d]) => `s${Math.round(a)}&${Math.round(b)}:${d.toFixed(2)}`);
-  return { id: course.id, meet: worst, meanMeet: n ? sum / n : 0, overlaps: n, bad, shape, kink, own, wild, ms, top };
+  return { id: course.id, meet: worst, meanMeet: n ? sum / n : 0, overlaps: n, bad, shape, kink, kinkAt, own, wild, ms, top };
 }
 
 const isMain = import.meta.url === `file://${process.argv[1]}`;

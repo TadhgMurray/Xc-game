@@ -18,7 +18,7 @@ test('course data: sections, heights, map, landmarks, theme and source are compl
   for (const c of COURSES) {
     assert.ok(!ids.has(c.id), `duplicate id ${c.id}`); ids.add(c.id);
     for (const k of ['name', 'place', 'country', 'region', 'blurb', 'meets', 'weather']) assert.equal(typeof c[k], 'string', `${c.id}.${k}`);
-    assert.ok(c.lap > 300 && c.lap < 6000, `${c.id} lap`);
+    assert.ok(c.lap > 300 && c.lap < 8500, `${c.id} lap`); // (Lehigh's 8 km is one open route)
     assert.ok(c.mud >= 0 && c.mud <= 1 && Number.isFinite(c.temp), `${c.id} mud/temp`);
     // sections run end to end from 0 to the lap
     assert.equal(c.s[0][0], 0, `${c.id} first section starts at 0`);
@@ -133,6 +133,7 @@ test('the re-traced courses have no folds or jumps in their plans', () => {
     let kmax = 0;
     for (let p = 0; p < P.lap; p++) {
       kmax = Math.max(kmax, Math.abs(P.K[p]));
+      if (P.open && p === P.lap - 1) break; // an open course: its finish is not joined to its start
       const q = (p + 1) % P.lap;
       // the centre line advances a metre at a time
       const step = Math.hypot(P.X[q] - P.X[p], P.Y[q] - P.Y[p]);

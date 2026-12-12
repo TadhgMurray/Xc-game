@@ -35,7 +35,7 @@ export function gradeFactor(g, upK, downK) {
 }
 
 /** Elevation at lap metre p, eased between the keypoints. @param {Course} course @param {number} p */
-function elevAtLap(course, p) {
+export function elevAtLap(course, p) {
   const e = course.elev;
   for (let k = 0; k < e.length - 1; k++) {
     const [x0, y0] = e[k], [x1, y1] = e[k + 1];

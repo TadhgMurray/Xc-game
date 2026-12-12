@@ -7,6 +7,7 @@
 import { clamp, mix, shade, RNG } from '../util.js';
 import { angDiff } from '../sim/plan.js';
 import { figuresOf } from '../sim/relay.js';
+import { elevAtLap } from '../sim/track.js';
 import { placeLandmarks } from './landmarks.js';
 import { trackProps } from './stadium.js';
 import { ovalOf, bankLift, bankAmount } from '../data/oval.js';
@@ -186,7 +187,8 @@ export class ChaseView {
     }
     this.buckets = Array.from({ length: Math.ceil(lap / 8) + 1 }, () => []);
     /** @param {number} p */
-    const elevRaw = (p) => tr.elev[clamp(Math.round((((p - tr.offset) % lap) + lap) % lap), 0, tr.D)];
+    // (a race shorter than an open route runs only its end: the rest of the route keeps the course's own heights)
+    const elevRaw = (p) => { const i = Math.round((((p - tr.offset) % lap) + lap) % lap); return i <= tr.D ? tr.elev[i] : elevAtLap(course, p); };
     if (!course.track) yield* this.buildGroundSteps(elevRaw);
     yield;
     /** the height of lap point p as drawn (the ground's under it), over EX @param {number} p */
@@ -508,7 +510,8 @@ export class ChaseView {
     // course's run-in behind its start is its own last stretch, already there)
     if (open) {
       const z0 = tr.elevAt(0) * EX, z1 = tr.elevAt(tr.D) * EX;
-      for (let s = -200; s < 0; s += 2) across(this.at(s), z0, this.hw(0) * 0.5, 0.15, -1);
+      // (a race shorter than the route starts part way along it: behind its start is the route itself, already there)
+      if (!(tr.offset > 0)) for (let s = -200; s < 0; s += 2) across(this.at(s), z0, this.hw(0) * 0.5, 0.15, -1);
       for (let s = tr.D; s < tr.D + 200; s += 2) across(this.at(s), z1, this.hw(tr.D) * 0.5, 0.15, -1);
     }
     const dem = demOf(this.sc.course.id, this.placed), base = dem ? (/** @type {number} */ x, /** @type {number} */ y) => dem(x, y) : null;
