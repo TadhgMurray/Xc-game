@@ -91,6 +91,15 @@ const hh = (a, b) => (Math.imul((a * 374761393 + b * 668265263) ^ 0x5bd1e995, 22
  * @typedef {{ x: number, y: number, z: number, h: number, base: number, r: number[], near: boolean, leafy: number,
  *   col: [number, number, number], oak?: boolean }} TreeIn
  */
+const UP = [0, 0, 1];
+// an icosahedron: a clump of leaves' ball
+const ICO = (() => {
+  const g = (1 + Math.sqrt(5)) / 2, v = [[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g],
+    [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]];
+  return v.map(([x, y, z]) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; });
+})();
+const ICO_F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+  [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
 /**
  * The 3D trees. Near the course each is grown: a trunk, limbs and branches out to the crown's measured edge, twigs
  * at their tips (lines a pixel wide), and a faint haze of the twigs too fine to draw filling the crown; an oak still
@@ -105,8 +114,9 @@ export function treeGeometry(trees, sun, bark) {
   /** @type {number[]} */ const V = [];
   /** @type {number[]} */ const I = [];
   /** @type {number[]} */ const L = [];
-  const vtx = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z, /** @type {number[]} */ c, /** @type {number} */ fill) => {
-    V.push(x, y, z, c[0], c[1], c[2], fill, 0, 0, 0, 0, 0, 1);
+  const vtx = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z, /** @type {number[]} */ c, /** @type {number} */ fill,
+    leaf = 0, f = 0, n = UP) => {
+    V.push(x, y, z, c[0], c[1], c[2], fill, leaf, f, 0, n[0], n[1], n[2]);
     return V.length / 13 - 1;
   };
   const twig = [bark[0] * 1.25, bark[1] * 1.22, bark[2] * 1.2];
@@ -189,8 +199,39 @@ export function treeGeometry(trees, sun, bark) {
         }
       }
     }
-    // the crown's shape: the haze of fine twigs (or the oak's leaves); far off the whole tree
-    const seg = limbs ? 9 : t.near ? 8 : 6, rings = limbs ? 6 : t.near ? 5 : 3, fill = t.near && t.leafy < 0.6 ? 0.1 : t.near && t.oak ? 0.5 : t.leafy;
+    const fill = t.near && t.leafy < 0.6 ? 0.1 : t.near && t.oak ? 0.55 : t.leafy;
+    if (fill >= 0.5) {
+      // in leaf: the crown a heap of rounded clumps of leaves inside its measured shape, each shaded as a ball and
+      // the whole as one (the shader steps the light into a few tones, and ruffles the clumps' edges into leaves)
+      const rMax = Math.max(...t.r, 0.6), n = t.near ? 6 + Math.floor(R() * 4) : 2 + Math.floor(R() * 2);
+      const mz = base + CH * 0.5, top = H;
+      /** @type {number[][]} */ const cl = [];
+      // the top clump, then the rest round and down the crown
+      const tz = base + CH * 0.74, tr = Math.max(CH * 0.26, env(tz) * 0.8);
+      cl.push([cx(tz), cy(tz), tz, Math.min(tr, rMax * 0.95)]);
+      const a0 = R() * Math.PI * 2;
+      for (let i = 1; i < n; i++) {
+        const u = (i - 0.5) / (n - 1), z = base + CH * (0.18 + 0.5 * (1 - u) * (0.7 + R() * 0.5)) ;
+        const er = env(Math.min(z, top - 0.3)), rc = Math.max(0.5, er * (0.5 + R() * 0.22), CH * 0.16);
+        const az = a0 + i * 2.39996 + (R() - 0.5) * 0.6, off = Math.max(0, er - rc * 0.85);
+        cl.push([cx(z) + Math.cos(az) * off, cy(z) + Math.sin(az) * off, z, rc]);
+      }
+      for (const [x, y, z, rc] of cl) {
+        const o = V.length / 13, sq = 0.85 + R() * 0.15;
+        for (const [ux, uy, uz] of ICO) {
+          const j = 0.86 + 0.28 * R(), px = ux * rc * j, py = uy * rc * j, pz = uz * rc * j * sq;
+          // the normal: the ball's, leant to the whole crown's (one light side, one shade side to the tree)
+          let nx = ux + (x + px - cx(z)) / rMax * 0.8, ny = uy + (y + py - cy(z)) / rMax * 0.8, nz = uz + (z + pz - mz) / CH * 1.2;
+          const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+          const f = clampN((z + pz - base) / CH, 0, 1);
+          vtx(x + px, y + py, t.z + z + pz, t.col, fill, 1, f, [nx, ny, nz]);
+        }
+        for (const [p, q, r] of ICO_F) I.push(o + p, o + q, o + r);
+      }
+      return;
+    }
+    // bare: the crown's shape, the haze of fine twigs
+    const seg = limbs ? 9 : t.near ? 8 : 6, rings = limbs ? 6 : t.near ? 5 : 3;
     const c0 = V.length / 13;
     for (let j = 0; j <= rings; j++) {
       const f = j / rings, z = base + CH * f, Rr = j === rings ? 0 : env(z);

@@ -182,6 +182,12 @@ export class ChaseScenery {
     if (!pu || !pv) return null;
     return { x: p.x, y: p.y, ux: pu.x - p.x, uy: pu.y - p.y, vx: pv.x - p.x, vy: pv.y - p.y, d: p.d, k: p.k, s, off };
   }
+  /** the screen point of the ground at s, off m across, exactly (as basis() puts it) @param {number} s @param {number} off */
+  groundPt(s, off) {
+    const cv = this.cv, A = cv.at(s), [x0, y0] = cv.side(A, off), land = !!cv.terrain;
+    const p = cv.proj(x0, y0, land ? cv.vz(x0, y0, cv.z(s), off, cv.hw(s)) : cv.z(s));
+    return p && p.d > 0.3 ? p : null;
+  }
   /**
    * A blob on the ground: centre (u, v) metres from the basis, radius r, a wobbly outline of n points.
    * @param {Ctx | Path2D | { moveTo(x: number, y: number): void, lineTo(x: number, y: number): void, closePath(): void
@@ -717,9 +723,11 @@ export class ChaseScenery {
     const P = { d: new Path2D(), m: new Path2D(), l: new Path2D(), y: new Path2D(), c: new Path2D(), cl: new Path2D(),
       f1: new Path2D(), f2: new Path2D(), f3: new Path2D() };
     let lw = 1;
-    for (let m = Math.ceil(cs + 1.5); m < cs + 80; m++) {
+    // from just behind the lens (looking down a hill or round a bend, ground a metre or two ahead is well up the
+    // picture at the sides): each tuft is kept or dropped by where it lands, not by its row
+    for (let m = Math.ceil(cs - 2); m < cs + 80; m++) {
       const hw = cv.hw(m), i = tr.idx(clamp(m, 0, D - 1)), onT = m > D - 1 && tr.terr[i] !== 'track' ? 'grass' : tr.terr[i], cy = clipY(m);
-      const bases = [-1, 0, 1].map((k) => this.basis(m, k * (hw + 3))), mid = bases[1];
+      const bases = [-1, 0, 1].map((k) => this.basis(m, k * (hw + 3), 0.4)), mid = bases[1] ?? bases[0] ?? bases[2];
       if (!mid || mid.k < 1.2) continue;
       // what the land is beside the course there (a venue's aerial): no straw on a road, a car park or a lawn
       const aw = this.aerial, at = aw ? cv.at(m) : null;
@@ -727,15 +735,19 @@ export class ChaseScenery {
       lw = Math.max(1, 0.013 * mid.k);
       // by the square metre of ground in the picture, fixed to it: so many a metre of course across its whole width
       // were thick far off and a few strays near the lens, where a row of the picture is only a few metres wide
-      const ux = Math.hypot(mid.ux, mid.uy) || 1, uSign = mid.ux >= 0 ? 1 : -1;
-      const ua = Math.max(-(hw + 6), Math.floor(Math.min(-mid.x, this.sc.W - mid.x) / ux) * uSign - 1);
-      const ub = Math.min(hw + 6, Math.ceil(Math.max(-mid.x, this.sc.W - mid.x) / ux) * uSign + 1);
-      const lo = Math.max(-(hw + 6), Math.min(ua, ub)), hi = Math.min(hw + 6, Math.max(ua, ub));
-      const keep = clamp((mid.k - 4) / (real ? 30 : 45), 0, 1), each = mid.k > 150 ? 4 : mid.k > 80 ? 3 : mid.k > 35 ? 2 : 1;
+      // the whole width each row, each tuft kept or not by where it lands (a straight-line guess at the row's part in
+      // the picture, from its middle, disagreed with the three-point placing out at the sides: tufts went at the edges)
+      const lo = -(hw + 6), hi = hw + 6;
+      // thicker nearer: each tuft of a square metre comes in at its own nearness (all of them at once at fixed steps
+      // went in sets when the camera swung round and the row's nearness wavered)
+      const keep = clamp((mid.k - 4) / (real ? 30 : 45), 0, 1), STEP = [0, 35, 80, 150];
       for (let u = Math.floor(lo); u < hi; u++) {
         const cell = (m * 211 + u + 4096) * 4;
         if (H1(cell, 811) > keep) continue;
-        for (let j = 0; j < each; j++) this.tuft(P, cell + j, { hw, onT, cy, bases, mid, land, at: u });
+        for (let j = 0; j < 4; j++) {
+          if (j && mid.k < STEP[j] * (0.6 + 0.8 * H1(cell + j, 899))) continue;
+          this.tuft(P, cell + j, { hw, onT, cy, bases, mid, land, at: u });
+        }
       }
       void per;
       // a dry country's trail runs between banks of straw-coloured grass, thick right to its edge
@@ -769,9 +781,11 @@ export class ChaseScenery {
     if (g && (pavedGround(g) || g === 'water' || g === 'sand')) return;
     const i = Number(off >= -hw * 0.5) + Number(off > hw * 0.5), B = bases[i] ?? mid;
     const du = off - (i - 1) * (hw + 3), dv = H1(salt, 802);
-    const x = B.x + B.ux * du + B.vx * dv, y = B.y + B.uy * du + B.vy * dv;
-    if (y > cy || x < -20 || x > this.sc.W + 20) return;
-    const k = B.k, h2 = H1(salt, 803);
+    let x = B.x + B.ux * du + B.vx * dv, y = B.y + B.uy * du + B.vy * dv, k = B.k;
+    // near the lens the straight-line map from three points is far out: there each tuft is put exactly
+    if (B.d < 8) { const p = this.groundPt(B.s + dv, off); if (!p) return; x = p.x; y = p.y; k = p.k; }
+    if (y > cy || y < -40 || x < -20 || x > this.sc.W + 20) return;
+    const h2 = H1(salt, 803);
     // a dry country's verges stand knee-high (foxtail and wild oats gone to straw)
     const tall = this.th.dry && !on && onT !== 'track' && g !== 'lawn' ? (edge ? 3 + 2.6 * H1(salt, 808) : 2.6 + 2 * H1(salt, 808)) : 1; // a stadium infield is mown
     // fallen leaves, blown out of the woods: the autumn's, and the bare trees' of a November race

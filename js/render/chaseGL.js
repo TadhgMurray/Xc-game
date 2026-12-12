@@ -96,8 +96,14 @@ precision highp float;
 in vec3 vC; in vec4 vW; in vec2 vT; in float vD; in vec3 vN; in vec3 vP;
 uniform sampler2D t0; uniform sampler2D t1; uniform sampler2D t2; uniform sampler2D t3; uniform sampler2D tP;
 uniform vec2 uBias; uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSun; uniform vec3 uSnowC; uniform vec3 uRope;
-uniform vec4 uPh; uniform vec4 uPg; uniform float uLace;
+uniform vec4 uPh; uniform vec4 uPg; uniform float uLace; uniform vec3 uCam;
 out vec4 o;
+float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float vnoise(vec3 p) { // value noise: soft blobs a unit across
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
 void main() {
   // depth on a log scale: as fine a step at 1 km as at 1 m, so the course a hair over the ground it lies on stays over it
   // far off (the course: a little nearer than the ground)
@@ -106,6 +112,22 @@ void main() {
     float p = mod(vW.x - uRope.x, uRope.z);
     if (p < uRope.y) discard;
     o = vec4(mix(vC, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
+    return;
+  }
+  if (uLace > 0.0 && vW.y > 0.5) { // a crown in leaf: clumps of leaves, lit in a few steps, their edges ruffled
+    vec3 n = normalize(vN), e = normalize(uCam - vP);
+    float far = smoothstep(60.0, 260.0, vD);
+    float lf = vnoise(vP * 1.7), lf2 = vnoise(vP * 4.1 + 7.3);
+    float leaf = mix(lf * 0.65 + lf2 * 0.35, 0.5, far);
+    // the rim, where a clump turns away from the lens: leaves against the sky, gaps between them
+    float rim = 1.0 - abs(dot(n, e));
+    if (leaf + (1.0 - vW.x) * 0.9 < smoothstep(0.55, 1.0, rim) * (1.0 - far) * 0.95 + (1.0 - vW.x) * 0.35) discard;
+    if (vD < 12.0 && hash3(floor(vP * 2.2)) > smoothstep(3.0, 12.0, vD)) discard;
+    float l = dot(n, uSun) + (leaf - 0.5) * 1.1 + (vW.z - 0.5) * 0.5;
+    vec3 c = vC;
+    vec3 tc = l > 0.55 ? c * 1.28 + vec3(0.05, 0.05, 0.0) : l > 0.1 ? c * 1.02 : l > -0.3 ? c * 0.74 : c * vec3(0.48, 0.52, 0.58);
+    tc = mix(tc, uSnowC, uFog.z * 0.6 * step(0.1, l));
+    o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
     return;
   }
   if (uLace > 0.0) { // a tree's crown: leaves and twigs with gaps between (vW.x of it filled), solid far off

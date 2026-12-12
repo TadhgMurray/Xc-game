@@ -645,6 +645,7 @@ const baseByKey = new Map();
 export function drawMap(el, courseIn, opts = {}) {
   const cv = /** @type {HTMLCanvasElement} */ (el), course = /** @type {MapCourse} */ (courseIn);
   const { ctx, W, H } = setupCanvas(cv), dpr = cv.width / Math.max(1, W);
+  if (!cv.width || !cv.height) return; // (hidden: drawn when shown)
   const ph = photoOf(course.id, () => { if (cv.isConnected) drawMap(cv, course, opts); });
   const key = `${course.id}|${W}|${H}|${dpr}|${!!opts.labels}|${!!opts.race}|${course.map.length}|${opts.casing ?? ''}|${ph ? 1 : 0}`;
   let base = bases.get(cv);

@@ -1376,7 +1376,8 @@ export class ChaseView {
     if (D > cs && D < sMax) items.push({ s: D, k: 'finish' });
     for (const r of race.runners) r._sx = null;
     for (const r of [...race.runners, ...figuresOf(race)]) { // (figures: relay runners in the exchange zone)
-      if (r.s > cs + 0.8 && r.s < sMax) items.push({ s: r.s, k: 'runner', r });
+      // from just behind the lens: one alongside is still in the picture at its side (each is left out by where it lands)
+      if (r.s > cs - 3 && r.s < sMax) items.push({ s: r.s, k: 'runner', r });
     }
     return items;
   }
@@ -1387,14 +1388,9 @@ export class ChaseView {
   courseItems(items, cs, sMax) {
     const tr = this.sc.track, D = tr.D, bridges = featuresOf(tr, 'bridge'), ropeTo = this.scn?.barrierFrom() ?? D;
     const mtsac = this.sc.course.id === 'mtsac';
-    // the lengths of rope that reach on past the lens from behind it (the loop below starts 2 m ahead: the nearest
-    // length, big at the side of the picture, went as soon as it started behind the camera)
-    for (let mm = Math.ceil(cs - 2); mm < Math.ceil(cs + 2); mm++) {
-      if (mm % 2 || mm < 0 || mm >= Math.min(D, ropeTo) - 2 || inF(bridges, mm, 1) || inF(bridges, mm + 2, 1)) continue;
-      if (tr.terr[tr.idx(clamp(mm, 0, D - 1))] === 'track' || (mtsac && mtsacFenced(mm))) continue;
-      this.edgeItems(items, mm, { stake: false, rope: true });
-    }
-    for (let mm = Math.ceil(cs + 2); mm < sMax && mm <= D + 40; mm++) {
+    // from just behind the lens: the rope's nearest length, a stake or a fan beside it, is still big at the picture's side
+    for (let mm = Math.ceil(cs - 3); mm < sMax && mm <= D + 40; mm++) {
+      if (mm < 0) continue;
       this.fanAt(items, mm, bridges);
       const fenced = tr.terr[tr.idx(clamp(mm, 0, D - 1))] === 'track' || (mtsac && mtsacFenced(mm));
       // the rope in 2 m lengths, sorted with the runners so it passes behind and in front of them properly

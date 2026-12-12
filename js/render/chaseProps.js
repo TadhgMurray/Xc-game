@@ -419,8 +419,9 @@ function stadiumProp(v, ctx, it) {
  */
 export function fan(v, ctx, it) {
   const sc = v.sc, p = v.pt(spot(v, it.s), it.side * (v.hw(it.s) + it.off));
-  if (!p || p.k < 1.2 || p.d < 5.5 || p.x < -p.k || p.x > sc.W + p.k) return;
-  if (sc.pp && p.k * 1.8 > (sc.H - sc.insetBottom) * 0.5) return; // a giant of blocks half cut off by the frame
+  // drawn until they leave the picture (dropped at 5.5 m, or once half the view tall, they went in plain sight at its
+  // side); only one right at the lens is left out
+  if (!p || p.k < 1.2 || p.d < 2.5 || p.x < -p.k * 1.5 || p.x > sc.W + p.k * 1.5) return;
   spectator(v, ctx, p, sc.fan(it.m));
 }
 /**

@@ -166,14 +166,14 @@ export class PixelPeople {
     lasts.set(r, last);
     const stand = () => {
       const o = last[view + fr];
-      return o && Math.abs((o.k ?? 0) - k) < k * 0.25 ? o : null;
+      return o && Math.abs((o.k ?? 0) - k) < k * 0.12 ? o : null;
     };
     // a runner is never left to the plain (cartoon) drawing: with no room to bake this frame, the
     // same stride frame at another size stands in, scaled to size; with none at all, it bakes now
     const sb = stand() ?? last[view + fr] ?? null;
     // a stand-in much smaller than wanted, blown up, reads as a few big blocks (a runner the camera comes up on
     // fast): baked now instead
-    const coarse = !!sb && (sb.k ?? 0) < k * 0.7;
+    const coarse = !!sb && Math.abs((sb.k ?? 0) / k - 1) > 0.12;
     const s = this.get(key, make, !sb || coarse || r === this.sc.follow || !!r.isPlayer);
     if (!s) return sb;
     s.k = k; last[view + fr] = s;
@@ -295,7 +295,6 @@ export class PixelPeople {
     // jumps as the camera comes up on them; never left to the plain drawing, which looks different
     const f = this.f, kTrue = s * this.sc.dpr * f, kArt = kTrue / f;
     if (kArt * sp.h < 2) return false; // under two pixels tall: a dot either way
-    if (kArt * sp.h > this.art.height * 0.55) return true; // right against the lens: left out, not a wall of blocks
     const k = (this.tooBig(kArt) ? pband(this.art.height * 0.78) : pband(kArt)) * f;
     const ph = t * 7 + sp.seed, fr = ((Math.floor((ph / (Math.PI * 2)) * 6) % 6) + 6) % 6;
     const tf = (((fr + 0.5) / 6) * Math.PI * 2 - sp.seed) / 7;
@@ -307,11 +306,13 @@ export class PixelPeople {
     // a far-off bake blown up reads as blocks; at high speed (the crowd going by in a blur) a bigger step is let go
     const lim = (this.sc.timeScale ?? 1) > 2 ? 0.6 : 0.3;
     if (last && Math.abs((last.k ?? 0) / k - 1) > lim) last = undefined;
-    // with none, a few are made a frame; past those another fan at that size stands in until there's time
-    if (!last && this.ff >= 4 && !this.cache.has(key)) last = this.fanAt.get(k);
-    // fans get what baking time the runners leave; meanwhile the last one baked stands in, scaled
+    // a fan big enough to see is baked now, never stood in for: a stand-in (another fan, or this one at another size or
+    // moment of the cheer) swapped for the real one a moment later was the crowd visibly drawing itself in. Only specks
+    // far off wait their turn: there another fan at that size stands in
+    const px = kArt * sp.h, must = px >= 6;
+    if (!last && !must && px < 4 && this.ff >= 4 && !this.cache.has(key)) last = this.fanAt.get(k);
     const had = this.cache.has(key);
-    let spr = had || !last || (!this.waited && this.bt < 0.7) ? this.get(key, make, !last) : null;
+    let spr = had || !last || must || (!this.waited && this.bt < 0.7) ? this.get(key, make, !last || must) : null;
     if (spr) {
       spr.k = k;
       if (!had) this.ff++;
