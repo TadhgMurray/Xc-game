@@ -18,6 +18,9 @@ ap.add_argument('--lat', type=float, required=True); ap.add_argument('--lon', ty
 ap.add_argument('--reach', type=float, default=1600); ap.add_argument('--out', required=True)
 ap.add_argument('--cache', default='osmcache')
 ap.add_argument('--affine', type=int, default=1)
+ap.add_argument('--dem', default=None, help='dem.py grid round the same lat/lon: the course must also climb where the land does')
+ap.add_argument('--elev', default=None, help='JSON {id: {lap, elev: [[d, z], ...]}}: the course\'s own height profile')
+ap.add_argument('--elevw', type=float, default=1.5, help='how much a metre of height misfit counts against a metre off a path')
 ap.add_argument('--park', default=None, help='a regex of the park the course is in: outside it counts against a fit')
 ap.add_argument('--turn', type=float, default=10); ap.add_argument('--smin', type=float, default=0.86); ap.add_argument('--smax', type=float, default=1.14)
 o = ap.parse_args()
@@ -131,8 +134,32 @@ _, (IJ, II) = ndi.distance_transform_edt(P & Rd, return_indices=True)  # each ce
 
 # ---------------------------------------------------------------- the course's line (world metres; y north)
 X = np.array(C['line'][0]); Y = np.array(C['line'][1])
+# its height at each point, by its distance round (the line's length is the lap)
+EL = None
+if o.elev and o.dem:
+    PRF = json.load(open(o.elev))[o.id]
+    cum = np.concatenate([[0], np.cumsum(np.hypot(np.diff(X), np.diff(Y)))])
+    pr = np.array(PRF['elev'], float)
+    EL = np.interp(cum / cum[-1] * PRF['lap'], pr[:, 0], pr[:, 1])
 step = max(1, len(X) // 600); X, Y = X[::step], Y[::step]
+if EL is not None: EL = EL[::step] - EL[::step].mean()
 cx, cy = X.mean(), Y.mean(); X0, Y0 = X - cx, Y - cy
+# the land's height on the same grid as the paths' (dem.py; holes filled from round about)
+ZG = None
+if EL is not None:
+    from scipy.ndimage import map_coordinates
+    dz = np.load(o.dem); Zd = dz['Z'].astype(float)
+    if np.isnan(Zd).any():
+        _, (aj, ai) = ndi.distance_transform_edt(np.isnan(Zd), return_indices=True); Zd = Zd[aj, ai]
+    cc = (-R + (np.arange(N) + 0.5) * G - float(dz['x0'])) / float(dz['step'])
+    JJ, II_ = np.meshgrid(cc, cc, indexing='ij')
+    ZG = map_coordinates(Zd, [JJ, II_], order=1, mode='nearest'); ZG -= ZG.mean()
+    ZG2 = ZG ** 2
+    print('dem', Zd.shape, 'course climbs', round(float(EL.max() - EL.min()), 1), 'm')
+def elev_rms(K, Ke, n):
+    A = fftconvolve(ZG2, K[::-1, ::-1], mode='valid'); B = fftconvolve(ZG, Ke[::-1, ::-1], mode='valid')
+    Cc = fftconvolve(ZG, K[::-1, ::-1], mode='valid')
+    return np.sqrt(np.maximum(A - 2 * B + float((EL ** 2).sum()) - Cc ** 2 / n, 0) / n)
 
 def place(th, s):
     c, sn = math.cos(th), math.sin(th)
@@ -145,6 +172,9 @@ def best_shift(th, s):
     i -= i.min(); j -= j.min()
     K = np.zeros((j.max() + 1, i.max() + 1)); np.add.at(K, (j, i), 1)
     S = fftconvolve(D, K[::-1, ::-1], mode='valid') / len(u)
+    if ZG is not None:
+        Ke = np.zeros_like(K); np.add.at(Ke, (j, i), EL)
+        S = S + o.elevw * elev_rms(K, Ke, len(u))
     jj, ii = np.unravel_index(np.argmin(S), S.shape)
     # the line's centre there, in metres from the origin
     tx = (ii + (u.mean() - (u / G).round().min() * 0) / G * 0) * G
@@ -202,9 +232,14 @@ mean, within = score(A)[:2]
 # and as before: the plain distance to the nearest path or road
 _, _, e, i, j, d = score(A)
 dt = np.minimum(np.minimum(DP, DR - 6), 40)[j, i]; mean, within = float(dt.mean()), float((dt < 5).mean())
+erms = None
+if ZG is not None:
+    ef = np.interp(np.arange(len(XA)) * (len(X) / len(XA)), np.arange(len(X)), EL)
+    zz = ZG[j, i]; erms = float(np.sqrt((((zz - zz.mean()) - (ef - ef.mean())) ** 2).mean()))
+    print(f'height misfit {erms:.1f} m')
 sv = np.linalg.svd(A[:, :2], compute_uv=False)
 print(f'{o.id}: mean {mean:.1f} m, within 5 m {within:.0%}, turn {math.degrees(th):.2f} deg, scale {s:.3f}, stretch {sv[0] / sv[1]:.3f}')
 A = A.tolist()
 os.makedirs(os.path.dirname(o.out) or '.', exist_ok=True)
 json.dump(dict(id=o.id, lat=lat0, lon=lon0, A=A, mean=float(mean), within5=float(within), turn=math.degrees(th), scale=float(s),
-               ways=len(lines)), open(o.out, 'w'))
+               ways=len(lines), elev_rms=erms), open(o.out, 'w'))
