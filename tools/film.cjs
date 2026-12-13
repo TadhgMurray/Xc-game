@@ -32,6 +32,7 @@ const srv = http.createServer((q, s) => {
   // the same race every run: Math.random seeded (--seed), so two films can be compared
   await pg.addInitScript((seed) => { let a = seed >>> 0; globalThis.__reseed = (n) => { a = n >>> 0; }; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }, +opt('seed', 1));
+  if (opt('nophoto', '')) await pg.addInitScript(() => { globalThis.__noPhoto = 1; });
   const errs = [];
   pg.on('pageerror', (e) => errs.push(e.message));
   pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });

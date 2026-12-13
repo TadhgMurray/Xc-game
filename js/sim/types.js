@@ -160,6 +160,7 @@
  * @property {number} noise
  * @property {number} laneBias
  * @property {number} passT
+ * @property {number} [steerT] race time the player last steered
  * @property {boolean} blocked
  * @property {boolean} draft
  * @property {boolean} bonk

@@ -650,7 +650,9 @@ export class ChaseView {
       if (most > 0) this.yaw += most * Math.tanh(angDiff(yawT, this.yaw) * ease(5) / most); // eased into the limit
       this.pitch += (pitchT - this.pitch) * ease(4);
       const off = angDiff(this.yaw, toF); // never let the runner we follow swing out of shot on a bend
-      if (Math.abs(off) > 0.42) this.yaw = toF + Math.sign(off) * 0.42;
+      // (eased into that limit: a hard stop at it turned the camera at a jolt half way round a hairpin)
+      const ao = Math.abs(off);
+      if (ao > 0.24) this.yaw = toF + Math.sign(off) * (0.24 + 0.18 * Math.tanh((ao - 0.24) / 0.18));
     }
     // roll with the bank: smoothly into and out of each bend
     const bankAt = (/** @type {number} */ s) => (g ? bankAmount(g, this.lapPos(s)) : 0);

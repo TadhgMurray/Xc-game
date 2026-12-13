@@ -129,18 +129,23 @@ void main() {
   if (uLace > 0.0 && vW.y > 0.5) { // a crown in leaf: clumps of leaves, lit in a few steps, their edges ruffled
     vec3 n = normalize(vN), e = normalize(uCam - vP);
     float far = smoothstep(60.0, 260.0, vD);
-    float lf = vnoise(vP * 1.7), lf2 = vnoise(vP * 4.1 + 7.3);
-    float leaf = mix(lf * 0.65 + lf2 * 0.35, 0.5, far);
+    float lf = vnoise(vP * 1.7), lf2 = vnoise(vP * 4.1 + 7.3), lf3 = vnoise(vP * 9.3 + 2.1);
+    // (near, a finer grain of leaves too: a clump's few big facets read as flat slabs of one colour)
+    float near = 1.0 - smoothstep(15.0, 70.0, vD);
+    float leaf = mix(mix(lf * 0.65 + lf2 * 0.35, lf * 0.45 + lf2 * 0.3 + lf3 * 0.25, near), 0.5, far);
     // the rim, where a clump turns away from the lens: leaves against the sky, gaps between them
     float rim = 1.0 - abs(dot(n, e));
     // (a clump's inside, seen with the lens in it or under it: its far faces were big dark facets across the sky and
     // the ground. Near the lens a clump shows only the side turned to it)
     if (dot(n, e) < 0.0 && hash3(floor(vP * 2.2) + 3.1) > smoothstep(25.0, 50.0, vD)) discard;
-    if (leaf + (1.0 - vW.x) * 0.9 < smoothstep(0.55, 1.0, rim) * (1.0 - far) * 0.95 + (1.0 - vW.x) * 0.35) discard;
+    if (leaf + (1.0 - vW.x) * 0.9 < smoothstep(0.38 - 0.12 * near, 1.0, rim) * (1.0 - far) * 0.95 + (1.0 - vW.x) * 0.35) discard;
     if (vD < 12.0 && hash3(floor(vP * 2.2)) > smoothstep(3.0, 12.0, vD)) discard;
     float l = dot(n, uSun) + (leaf - 0.5) * 1.1 + (vW.z - 0.5) * 0.5;
     vec3 c = vC;
-    vec3 tc = l > 0.55 ? c * 1.28 + vec3(0.05, 0.05, 0.0) : l > 0.1 ? c * 1.02 : l > -0.3 ? c * 0.74 : c * vec3(0.48, 0.52, 0.58);
+    // (the shade no darker than the sky lets it be: at 0.48 a crown's shaded side was a black lump)
+    vec3 tc = l > 0.55 ? c * 1.24 + vec3(0.05, 0.05, 0.0) : l > 0.1 ? c * 1.02 : l > -0.3 ? c * 0.82 : c * vec3(0.62, 0.66, 0.7);
+    // (a grain of lighter and darker leaves across each step: one flat colour a step read as a cut-out slab)
+    tc *= mix(0.84 + 0.32 * (lf2 * 0.5 + lf3 * 0.5), 1.0, far);
     tc = mix(tc, uSnowC, uFog.z * 0.6 * step(0.1, l));
     o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
     return;
@@ -162,6 +167,10 @@ void main() {
     float e = smoothstep(0.0, 0.04, min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y)));
     if (e > 0.0) {
       vec3 ph = texture(tP, vec2(q.x, 1.0 - q.y)).rgb * uPg.yzw;
+      // (its light and dark held near the ground's own: the photograph's tree shadows and dark patches, cast at its
+      // hour and laid flat, were big dark shapes on the open grass with hard pixel edges)
+      float pl = dot(ph, vec3(0.3, 0.59, 0.11)), bl = dot(vC, vec3(0.3, 0.59, 0.11));
+      ph *= clamp(pl, bl * 0.86, bl * 1.18) / max(pl, 0.01);
       float grain = dot(c, vec3(0.3, 0.59, 0.11)) / max(dot(vC, vec3(0.3, 0.59, 0.11)), 0.03);
       c = mix(c, ph * mix(1.0, grain, 0.55), uPg.x * e);
     }

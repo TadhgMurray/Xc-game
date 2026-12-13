@@ -63,7 +63,9 @@ export function drawSkyline(v, F, sky) {
     if (line[line.length - 1][0] < W) line.push([W + 4, line[line.length - 1][1]]);
     const dMean = dSum / line.length, t = clamp(dMean / vis, 0, 1);
     if (t >= 0.98) continue;
-    ctx.fillStyle = mix(th.back, haze, clamp(0.12 + 0.88 * Math.sqrt(t), 0, 0.97));
+    // far hills go blue-grey with distance, as the air between does, never all the way to the sky at the horizon: in
+    // its pale cream they were a flat band right across the picture, read as a stripe of sky
+    ctx.fillStyle = mix(th.back, mix(haze, th.sky[0], 0.55), clamp(0.12 + 0.75 * Math.sqrt(t), 0, 0.82));
     ctx.beginPath(); ctx.moveTo(line[0][0], foot); ctx.lineTo(line[0][0], line[0][1]);
     for (let i = 1; i < line.length - 1; i++) {
       const [x, y] = line[i], [nx, ny] = line[i + 1];

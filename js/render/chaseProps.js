@@ -428,7 +428,14 @@ export function fan(v, ctx, it) {
   // drawn until they leave the picture (dropped at 5.5 m, or once half the view tall, they went in plain sight at its
   // side); only one right at the lens is left out
   if (!p || p.k < 1.2 || p.d < 2.5 || p.x < -p.k * 1.5 || p.x > sc.W + p.k * 1.5) return;
+  // one coming up beside the lens fades away as they grow past a third of the picture's height, rather than stand
+  // there cut off by its edge, a giant beside the runners
+  const big = clamp((sc.H * 0.5 - p.k * 1.75) / (sc.H * 0.18), 0, 1);
+  if (big < 0.04) return;
+  const a0 = ctx.globalAlpha;
+  if (big < 1) ctx.globalAlpha = a0 * big;
   spectator(v, ctx, p, sc.fan(it.m));
+  ctx.globalAlpha = a0;
 }
 /**
  * a spectator facing the course at p @param {View} v @param {Ctx} ctx @param {import('./chase.js').Proj} p @param
@@ -478,8 +485,9 @@ export function rope(v, ctx, it, fog) {
   }
   if (pts.length < 4) return;
   // thinner than a pixel, a pixel of it faded as much: at full strength it was a white stripe painted along the edge
+  // (near the lens, though, a whole pixel at full strength: faded there, the palette pass broke it into a dotted line)
   const px = 0.016 * k0 * (Math.abs(ctx.getTransform().a) || 1), a0 = ctx.globalAlpha;
-  if (px < 1) ctx.globalAlpha = a0 * Math.max(0.18, px);
+  if (px < 1) ctx.globalAlpha = a0 * Math.max(0.18, px, clamp((45 - d0) / 25, 0, 1));
   if (v.sc.pp) pxLine(ctx, pts, fog(ROPE, d0), 0.016 * k0);
   else {
     ctx.beginPath(); ctx.moveTo(pts[0], pts[1]);

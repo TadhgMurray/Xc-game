@@ -242,13 +242,14 @@ export function sky(scn, ctx, W, Hv, horizon) {
   if (/** @type {any} */ (globalThis).__inspect?.sky) { ctx.fillStyle = '#ff00ff'; ctx.fillRect(-W, -Hv, 3 * W, 3 * Hv); return; }
   const cv = scn.cv, th = scn.th, F = cv.F, sc = scn.sc, dark = scn.wxs?.dark ?? 0, fogK = fogOf(scn);
   const g = ctx.createLinearGradient(0, horizon - Hv * 0.75, 0, horizon), mid = mix(th.sky[0], th.sky[1], 0.55);
-  const top = mix(th.sky[0], '#3c4a5c', 0.12 + dark * 0.4), low = mix(th.sky[1], '#ffffff', 0.12);
+  const top = mix(th.sky[0], '#3c4a5c', 0.12 + dark * 0.4), low = mix(mix(th.sky[1], th.sky[0], 0.18), '#ffffff', 0.08);
   /** @type {[number, string][]} */
   const stops = [[0, mix(top, '#8a9098', fogK * 0.6)], [0.62, mix(mid, '#9aa0a6', dark * 0.35 + fogK * 0.5)],
       [1, mix(low, '#c8ccd0', dark * 0.3)]];
   for (const [t, col] of stops) g.addColorStop(t, col);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, Math.max(0, horizon + 2));
-  if (sc.pixel) bandFill(ctx, stops, horizon - Hv * 0.75, horizon, W, 9, 0, Math.max(0, horizon + 2), sc.dpr);
+  // (in many narrow bands: in nine, the palest, cream at the horizon, stood as one wide stripe over the hills)
+  if (sc.pixel) bandFill(ctx, stops, horizon - Hv * 0.75, horizon, W, 18, 0, Math.max(0, horizon + 2), sc.dpr);
   if (fogK > 0.6) return;
   const P = skyPano(scn, F, Hv), r = P.q, pw = P.c.width / r, ph = P.c.height / r;
   const x0 = ((((cv.cx + cv.yaw * F + sc.time * 3) % pw) + pw) % pw) - pw, y = Math.round((horizon + 2 - ph) * r) / r;

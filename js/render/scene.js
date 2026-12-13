@@ -930,13 +930,19 @@ export class Scene {
     ctx.font = `700 ${fs}px "Barlow Condensed", sans-serif`;
     /** @type {[number, number, number][]} */
     const placed = [];
-    for (const [r, kind] of this.tagged(s0, s1)) {
+    // your own tag goes down first, over your runner; the others find room round it
+    const tags = [...this.tagged(s0, s1)].sort((a, b) => Number(!!b[0].isPlayer) - Number(!!a[0].isPlayer));
+    for (const [r, kind] of tags) {
       const pos = kind === 'lead' && r === leader ? '1st' : String(r.done ? r.place : r.curPlace);
       const name = `${pos} · ${shortName(r.ath).toUpperCase()}`, tw = ctx.measureText(name).width + 12;
       const x = r._sx ?? 0, sy = r._sy ?? 0;
       let y = sy - th / 2 - 4, up = 0;
-      for (const p of placed) if (Math.abs(p[0] - x) < (tw + p[2]) / 2 && Math.abs(p[1] - y) < th) { y = p[1] - th - 2;
-        up++; }
+      // (looked at again after each move: a tag lifted off one could land on another placed before it)
+      for (let moved = true, k = 0; moved && k < 6; k++) {
+        moved = false;
+        for (const p of placed) if (Math.abs(p[0] - x) < (tw + p[2]) / 2 + 2 && Math.abs(p[1] - y) < th + 1) { y = p[1] - th - 3;
+          up++; moved = true; }
+      }
       if (many && up > 1) continue;
       placed.push([x, y, tw]);
       // stacked labels glide to their slot instead of hopping between slots (kept per view: with

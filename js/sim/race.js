@@ -552,7 +552,10 @@ export class Race {
     const c = tr.cost(sPos, r.ph, rl - w * 0.5) * (draft ? tr.draftK[tr.idx(sPos)] : 1);
     let v = r.vEq / c;
     r.blocked = false;
-    const steering = r.isPlayer && !r.ctrl?.auto; // the player picks their own way round
+    // the player picks their own way round while they steer; not steering (for a few seconds), they run a line and look
+    // for gaps as anyone would: left alone they sat on a back for a mile, or ran the tape on their own, and sank
+    if (r.ctrl?.steer) r.steerT = this.t;
+    const steering = r.isPlayer && !r.ctrl?.auto && this.t - (r.steerT ?? -9) < 3;
     if (frontV >= 0 && v > frontV) {
       // try to go round; if there's no room, you're stuck at their pace
       if (r.passT <= 0 && !steering) this.choosePass(r, i, w);
@@ -672,10 +675,13 @@ export class Race {
    */
   aiLine(r, w, wa, lo, hi) {
     r.laneBias = clamp(r.laneBias + this.rng.normal(0, 0.02), 0, 1);
+    const mud = !!this.track.lines;
     // on the track everyone cuts in to lane one after the break and stays within a lane
     // or so of the kerb: running wide on the bends costs metres
     const span = this.course.track ? Math.min(wa - 0.8, lerp(wa - 0.8, 1.5, smooth(clamp((r.s - 20) / 110, 0, 1))))
-      : Math.min(wa - 0.8, lerp(wa - 0.8, 2.5 + wa * 0.22, smooth(clamp(r.s / 700, 0, 1))));
+      // (the field spread over the course: held to its inside it was one long blob down the near edge. On a muddy
+      // course it keeps to the inside till that churns, and the mud lines send runners wide)
+      : Math.min(wa - 0.8, lerp(wa - 0.8, mud ? 2.5 + wa * 0.22 : 3 + wa * 0.4, smooth(clamp(r.s / 700, 0, 1))));
     r.lt = lo + 0.1 + r.laneBias * (span > 0 ? span : 0);
     // the inside line: a bend coming up pulls runners towards its inside, the sharper the
     // bend and the better their racecraft, the more
@@ -683,7 +689,7 @@ export class Race {
     const ab = bend < 0 ? -bend : bend;
     if (ab <= 0.003 || r.s <= 200) return;
     r.lt = lerp(r.lt, bend > 0 ? lo + 0.3 : hi - 0.3,
-        clamp((ab - 0.003) * 90, 0, 1) * (0.25 + 0.55 * (r.ath.a.iq || 50) / 100));
+        clamp((ab - 0.003) * 90, 0, 1) * (mud ? 0.25 + 0.55 * (r.ath.a.iq || 50) / 100 : 0.15 + 0.4 * (r.ath.a.iq || 50) / 100));
     if (r.mudO != null) r.lt = lerp(r.lt, w * 0.5 + r.mudO, 0.85); // mud lines: the firmer outside
   }
 
