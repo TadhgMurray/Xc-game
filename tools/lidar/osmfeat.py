@@ -10,7 +10,9 @@ draws past the course (a motorway in the valley below, the houses along the ridg
   module and its photo were built with (tools/lidar/fits/<id>.json).
 --osm: OSM XML files (the API's map calls or Overpass with nodes; overlapping files are fine, a way is taken once).
 --plan: the course's world line ({X: [...], Y: [...]}), to keep only what lies within --reach metres of it
-  (buildings within --breach, default --reach; smaller than --minarea m2 dropped).
+  (streets within --sreach and buildings within --breach, both by default --reach; buildings smaller than
+  --minarea m2 dropped). Buildings are closed ways and the closed outer rings of multipolygon relations.
+Railways (rail, light rail, narrow gauge; not in tunnels, yards or sidings) go to a key of their own, rails.
 What lies on the course itself is left out: buildings within --clear metres of its line, and the stretches of a road
 or railway (not a bridge) that come within its half width plus --rclear of it (where it crosses or runs along it).
 Writes OSM = { roads: [[kind, width, flags, x0, y0, x1, y1, ...]], blds: [[height, x0, y0, ...]],
@@ -27,11 +29,12 @@ ap.add_argument('--id', required=True); ap.add_argument('--fit', required=True)
 ap.add_argument('--osm', nargs='+', required=True); ap.add_argument('--plan', required=True)
 ap.add_argument('--reach', type=float, default=2500); ap.add_argument('--out', required=True)
 ap.add_argument('--breach', type=float, default=None, help='buildings only within this of the course (default --reach)')
+ap.add_argument('--sreach', type=float, default=None, help='streets (kind s) only within this of the course (default --reach)')
 ap.add_argument('--minarea', type=float, default=0, help='drop buildings smaller than this (m2)')
 ap.add_argument('--clear', type=float, default=8, help='buildings: keep this clear of the course line (m)')
-ap.add_argument('--rclear', type=float, default=5, help='roads, railways: keep their edge this clear of the course line (m)')
+ap.add_argument('--rclear', type=float, default=3, help='roads, railways: keep their edge this clear of the course line (m)')
 o = ap.parse_args()
-breach = o.breach or o.reach
+breach = o.breach or o.reach; sreach = o.sreach or o.reach
 
 F = json.load(open(o.fit)); lat0, lon0 = F['lat'], F['lon']
 A = np.array(F['A'], float)
@@ -82,6 +85,26 @@ RAIL = ('rail', 'light_rail', 'narrow_gauge')
 
 r1 = lambda pts: [round(c, 1) for p in pts for c in p]
 roads, blds, rails, seen = [], [], [], set()
+
+
+def building(wid, t, pts):
+    """a building's walls onto blds, unless it is on the course or too small; None if it is out of reach (or not whole)"""
+    d = dist(pts)
+    if d.min() > breach: return None
+    if d.min() < o.clear: return False  # on the course (or a building it runs through)
+    area = 0.5 * abs(sum(pts[i][0] * pts[i + 1][1] - pts[i + 1][0] * pts[i][1] for i in range(len(pts) - 1)))
+    if area < o.minarea: return False
+    h = None
+    try: h = float(t.get('height', '').replace('m', '').strip())
+    except ValueError: pass
+    if not h and t.get('building:levels'):
+        try: h = 3.0 * float(t['building:levels']) + 1.0
+        except ValueError: pass
+    # a house's walls (its roof is drawn on top); bigger blocks taller
+    if not h: h = {'garage': 3, 'shed': 2.5, 'garages': 3, 'apartments': 10, 'school': 7, 'commercial': 8}.get(t['building'], 5.5 if area < 400 else 8)
+    blds.append([round(h, 1)] + r1(pts[:-1]))
+    return True
+
 for f in o.osm:
     root = ET.parse(f).getroot()
     nodes = {nd.get('id'): (float(nd.get('lon')), float(nd.get('lat'))) for nd in root.iter('node')}
@@ -98,7 +121,7 @@ for f in o.osm:
         pts = [world(*nodes[r]) for r in refs]
         bridge = t.get('bridge') not in (None, 'no')
         if hw in KIND and t.get('tunnel') not in ('yes', 'building_passage') and t.get('area') != 'yes':
-            if dist(pts).min() > o.reach: continue
+            if dist(pts).min() > (sreach if KIND[hw] == 's' else o.reach): continue
             seen.add(wid)
             oneway = t.get('oneway') == 'yes' or hw in ('motorway', 'motorway_link')
             try: lanes = int(t.get('lanes', '').split(';')[0])
@@ -114,21 +137,20 @@ for f in o.osm:
                 rails.append([2 if bridge else 0] + r1(run))
         elif isb:
             if refs[0] != refs[-1] or len(refs) < 4: continue
-            d = dist(pts)
-            if d.min() > breach: continue
-            seen.add(wid)
-            if d.min() < o.clear: continue  # on the course (or a building it runs through)
-            area = 0.5 * abs(sum(pts[i][0] * pts[i + 1][1] - pts[i + 1][0] * pts[i][1] for i in range(len(pts) - 1)))
-            if area < o.minarea: continue
-            h = None
-            try: h = float(t.get('height', '').replace('m', '').strip())
-            except ValueError: pass
-            if not h and t.get('building:levels'):
-                try: h = 3.0 * float(t['building:levels']) + 1.0
-                except ValueError: pass
-            # a house's walls (its roof is drawn on top); bigger blocks taller
-            if not h: h = {'garage': 3, 'shed': 2.5, 'garages': 3, 'apartments': 10, 'school': 7, 'commercial': 8}.get(t['building'], 5.5 if area < 400 else 8)
-            blds.append([round(h, 1)] + r1(pts[:-1]))
+            if building(wid, t, pts) is not None: seen.add(wid)
+    # buildings mapped as multipolygons: each closed outer ring
+    ways = None
+    for rel in root.iter('relation'):
+        t = {x.get('k'): x.get('v') for x in rel.iter('tag')}
+        if t.get('type') != 'multipolygon' or 'building' not in t or t.get('building') in ('no', 'roof', 'construction') \
+                or t.get('location') == 'underground' or 'r' + rel.get('id') in seen: continue
+        if ways is None: ways = {w.get('id'): [n.get('ref') for n in w.iter('nd')] for w in root.iter('way')}
+        done = False
+        for m in rel.iter('member'):
+            refs = ways.get(m.get('ref')) if m.get('type') == 'way' and m.get('role') == 'outer' else None
+            if not refs or refs[0] != refs[-1] or len(refs) < 4 or any(r not in nodes for r in refs): continue
+            done |= building('r' + rel.get('id'), t, [world(*nodes[r]) for r in refs]) is not None
+        if done: seen.add('r' + rel.get('id'))
 
 out = dict(roads=roads, blds=blds)
 if rails: out['rails'] = rails
