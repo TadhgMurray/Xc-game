@@ -6,26 +6,38 @@ draws past the course (a motorway in the valley below, the houses along the ridg
   python3 tools/lidar/osmfeat.py --id crystal --fit fits/crystal.json --osm a.osm b.osm --reach 2500 \
       --plan crystal-plan.json --out js/data/osm/crystal.js
 
---fit: geofit.py's fit (lat/lon of an origin and A, world -> metres east/north of it).
---plan: the course's world line ({X: [...], Y: [...]}), to keep only what lies within --reach metres of it.
-Writes OSM = { roads: [[kind, width, flags, x0, y0, x1, y1, ...]], blds: [[height, x0, y0, ...]] }, coordinates
-rounded to 0.1 m; flags: 1 one-way, 2 a bridge (its height from its ends, not the land under it).
+--fit: geofit.py's fit (lat/lon of an origin and A, world -> metres east/north of it): the one the venue's LiDAR
+  module and its photo were built with (tools/lidar/fits/<id>.json).
+--osm: OSM XML files (the API's map calls or Overpass with nodes; overlapping files are fine, a way is taken once).
+--plan: the course's world line ({X: [...], Y: [...]}), to keep only what lies within --reach metres of it
+  (buildings within --breach, default --reach; smaller than --minarea m2 dropped).
+What lies on the course itself is left out: buildings within --clear metres of its line, and the stretches of a road
+or railway (not a bridge) that come within its half width plus --clear of it (where it crosses or runs along it).
+Writes OSM = { roads: [[kind, width, flags, x0, y0, x1, y1, ...]], blds: [[height, x0, y0, ...]],
+  rails: [[flags, x0, y0, ...]] (only when there are any) }, coordinates rounded to 0.1 m;
+flags: 1 one-way, 2 a bridge (its height from its ends, not the land under it).
 """
 import argparse, json, math
 import xml.etree.ElementTree as ET
 import numpy as np
+from scipy.spatial import cKDTree
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--id', required=True); ap.add_argument('--fit', required=True)
 ap.add_argument('--osm', nargs='+', required=True); ap.add_argument('--plan', required=True)
 ap.add_argument('--reach', type=float, default=2500); ap.add_argument('--out', required=True)
+ap.add_argument('--breach', type=float, default=None, help='buildings only within this of the course (default --reach)')
+ap.add_argument('--minarea', type=float, default=0, help='drop buildings smaller than this (m2)')
+ap.add_argument('--clear', type=float, default=8, help='keep this clear of the course line (m)')
 o = ap.parse_args()
+breach = o.breach or o.reach
 
 F = json.load(open(o.fit)); lat0, lon0 = F['lat'], F['lon']
 A = np.array(F['A'], float)
 M = np.linalg.inv(np.vstack([A, [0, 0, 1]]))  # metres east/north -> world
 KX = 111320 * math.cos(math.radians(lat0)); KY = 110540
-P = json.load(open(o.plan)); PX, PY = np.array(P['X'])[::10], np.array(P['Y'])[::10]
+P = json.load(open(o.plan))
+LINE = cKDTree(np.c_[P['X'], P['Y']])  # the course, every metre
 
 
 def world(lon, lat):
@@ -33,10 +45,27 @@ def world(lon, lat):
     return M[0, 0] * e + M[0, 1] * n + M[0, 2], M[1, 0] * e + M[1, 1] * n + M[1, 2]
 
 
-def near(pts):
-    a = np.array(pts)
-    d = np.hypot(a[:, None, 0] - PX[None, :], a[:, None, 1] - PY[None, :]).min()
-    return d <= o.reach
+def dist(pts): return LINE.query(np.asarray(pts))[0]
+
+
+def clear_runs(pts, gap):
+    """the stretches of a line further than gap from the course: [[(x, y), ...], ...] (its own vertices, plus where
+    it comes to and leaves the course's clearance, found every 2 m)"""
+    d = dist(pts)
+    if d.min() > gap + 2: return [pts]
+    s, vert = [], []  # every 2 m, and whether a vertex of its own
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        n = max(1, int(math.hypot(x1 - x0, y1 - y0) / 2))
+        s += [(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n) for k in range(n)]; vert += [True] + [False] * (n - 1)
+    s.append(pts[-1]); vert.append(True)
+    ok = dist(s) > gap
+    runs, cur = [], []
+    for k, p in enumerate(s):
+        if ok[k] and (vert[k] or not cur or k + 1 == len(s) or not ok[k + 1]): cur.append(p)
+        if not ok[k] and cur: runs.append(cur); cur = []
+    if cur: runs.append(cur)
+    # a stretch shorter than 6 m is a stub by the course: dropped
+    return [r for r in runs if len(r) > 1 and sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(r, r[1:])) > 6]
 
 
 # lanes and widths (m) by kind; a motorway's carriageway with its shoulders
@@ -48,8 +77,10 @@ LANES = {'motorway': 3, 'trunk': 2, 'primary': 2, 'secondary': 2, 'tertiary': 2,
 KIND = {'motorway': 'm', 'trunk': 'm', 'motorway_link': 'l', 'trunk_link': 'l', 'primary': 'p', 'primary_link': 'l',
         'secondary': 'p', 'secondary_link': 'l', 'tertiary': 's', 'tertiary_link': 'l', 'residential': 's',
         'unclassified': 's', 'living_street': 's'}
+RAIL = ('rail', 'light_rail', 'narrow_gauge')
 
-roads, blds, seen = [], [], set()
+r1 = lambda pts: [round(c, 1) for p in pts for c in p]
+roads, blds, rails, seen = [], [], [], set()
 for f in o.osm:
     root = ET.parse(f).getroot()
     nodes = {nd.get('id'): (float(nd.get('lon')), float(nd.get('lat'))) for nd in root.iter('node')}
@@ -57,23 +88,37 @@ for f in o.osm:
         wid = w.get('id')
         if wid in seen: continue
         t = {x.get('k'): x.get('v') for x in w.iter('tag')}
+        hw, rw = t.get('highway'), t.get('railway')
+        isb = 'building' in t and t.get('building') not in ('no', 'roof', 'construction', 'storage_tank') \
+            and t.get('location') != 'underground' and t.get('man_made') != 'storage_tank'  # (tanks: the venue's landmarks)
+        if not (hw in KIND or rw in RAIL or isb): continue
         refs = [n.get('ref') for n in w.iter('nd')]
         if any(r not in nodes for r in refs) or len(refs) < 2: continue
         pts = [world(*nodes[r]) for r in refs]
-        hw = t.get('highway')
+        bridge = t.get('bridge') not in (None, 'no')
         if hw in KIND and t.get('tunnel') not in ('yes', 'building_passage') and t.get('area') != 'yes':
-            if not near(pts): continue
+            if dist(pts).min() > o.reach: continue
             seen.add(wid)
             oneway = t.get('oneway') == 'yes' or hw in ('motorway', 'motorway_link')
             try: lanes = int(t.get('lanes', '').split(';')[0])
             except ValueError: lanes = LANES.get(hw, 1) // (2 if oneway and hw != 'motorway' else 1) or 1
             width = lanes * WIDTH[hw] + (3.5 if hw in ('motorway', 'trunk') else 1.0)
-            flags = (1 if oneway else 0) | (2 if t.get('bridge') not in (None, 'no') else 0)
-            roads.append([KIND[hw], round(width, 1), flags] + [round(c, 1) for p in pts for c in p])
-        elif ('building' in t and t.get('building') not in ('no', 'roof', 'construction', 'storage_tank')
-              and t.get('location') != 'underground' and t.get('man_made') != 'storage_tank'):  # (tanks: the venue's landmarks)
-            if refs[0] != refs[-1] or len(refs) < 4 or not near(pts): continue
+            flags = (1 if oneway else 0) | (2 if bridge else 0)
+            for run in ([pts] if bridge else clear_runs(pts, width / 2 + o.clear)):
+                roads.append([KIND[hw], round(width, 1), flags] + r1(run))
+        elif rw in RAIL and t.get('tunnel') in (None, 'no') and t.get('service') not in ('yard', 'siding', 'crossover'):
+            if dist(pts).min() > o.reach: continue
             seen.add(wid)
+            for run in ([pts] if bridge else clear_runs(pts, 2 + o.clear)):
+                rails.append([2 if bridge else 0] + r1(run))
+        elif isb:
+            if refs[0] != refs[-1] or len(refs) < 4: continue
+            d = dist(pts)
+            if d.min() > breach: continue
+            seen.add(wid)
+            if d.min() < o.clear: continue  # on the course (or a building it runs through)
+            area = 0.5 * abs(sum(pts[i][0] * pts[i + 1][1] - pts[i + 1][0] * pts[i][1] for i in range(len(pts) - 1)))
+            if area < o.minarea: continue
             h = None
             try: h = float(t.get('height', '').replace('m', '').strip())
             except ValueError: pass
@@ -81,13 +126,15 @@ for f in o.osm:
                 try: h = 3.0 * float(t['building:levels']) + 1.0
                 except ValueError: pass
             # a house's walls (its roof is drawn on top); bigger blocks taller
-            area = 0.5 * abs(sum(pts[i][0] * pts[i + 1][1] - pts[i + 1][0] * pts[i][1] for i in range(len(pts) - 1)))
             if not h: h = {'garage': 3, 'shed': 2.5, 'garages': 3, 'apartments': 10, 'school': 7, 'commercial': 8}.get(t['building'], 5.5 if area < 400 else 8)
-            blds.append([round(h, 1)] + [round(c, 1) for p in pts[:-1] for c in p])
+            blds.append([round(h, 1)] + r1(pts[:-1]))
 
+out = dict(roads=roads, blds=blds)
+if rails: out['rails'] = rails
 with open(o.out, 'w') as f:
     f.write(f"// {o.id}: the roads and buildings round the course from OpenStreetMap (ODbL, (c) OpenStreetMap contributors),\n")
     f.write("// in the game's world metres (tools/lidar/osmfeat.py; do not edit). roads: [kind (m motorway, l slip road, p main road,\n")
-    f.write("// s street), width (m), flags (1 one-way, 2 bridge), x0, y0, x1, y1, ...]; blds: [walls' height (m), x0, y0, ...].\n")
-    f.write("export const OSM = " + json.dumps(dict(roads=roads, blds=blds), separators=(',', ':')) + ";\n")
-print(o.id, 'roads', len(roads), 'buildings', len(blds))
+    f.write("// s street), width (m), flags (1 one-way, 2 bridge), x0, y0, x1, y1, ...]; blds: [walls' height (m), x0, y0, ...]")
+    f.write(";\n// rails: [flags (2 bridge), x0, y0, ...].\n" if rails else ".\n")
+    f.write("export const OSM = " + json.dumps(out, separators=(',', ':')) + ";\n")
+print(o.id, 'roads', len(roads), 'buildings', len(blds), 'rails', len(rails))

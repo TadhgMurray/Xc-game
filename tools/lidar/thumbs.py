@@ -17,7 +17,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--placed', required=True); ap.add_argument('--fits', required=True); ap.add_argument('--repo', required=True)
 ap.add_argument('--px', type=int, default=1400, help='the photo\'s width')
 ap.add_argument('--only', nargs='*')
-ap.add_argument('--photos', default=None, help='JSON {id: GetMap URL with {b0} {b1} {b2} {b3} {w} {h}} for venues outside NAIP')
+ap.add_argument('--photos', default=None, help='JSON {id: GetMap URL with {b0} {b1} {b2} {b3} {w} {h}, or a Web Mercator tile URL with {z} {x} {y}} for venues outside NAIP')
 o = ap.parse_args()
 P = json.load(open(o.placed))
 os.makedirs(os.path.join(o.repo, 'img/thumb'), exist_ok=True)
@@ -30,8 +30,24 @@ PH = json.load(open(o.photos)) if o.photos else {}
 NAIP = ('https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?'
         'bbox={b0},{b1},{b2},{b3}&bboxSR=3857&imageSR=3857&size={w},{h}&format=jpgpng&f=image')
 cur = [None]
+def tiles(tpl, b, w, h):  # a mosaic of Web Mercator tiles, cropped to b, at the zoom just finer than w x h asks
+    S0 = 2 * math.pi * R6; z = min(18, max(0, math.ceil(math.log2(S0 * w / (256 * (b[2] - b[0]))))))
+    S = S0 / 2 ** z; tx0, tx1 = int((b[0] + S0 / 2) // S), int((b[2] + S0 / 2) // S); ty0, ty1 = int((S0 / 2 - b[3]) // S), int((S0 / 2 - b[1]) // S)
+    mos = Image.new('RGB', ((tx1 - tx0 + 1) * 256, (ty1 - ty0 + 1) * 256))
+    for ty in range(ty0, ty1 + 1):
+        for tx in range(tx0, tx1 + 1):
+            data = urllib.request.urlopen(urllib.request.Request(tpl.format(z=z, x=tx, y=ty), headers={'User-Agent': 'harrier-course-tool/1.0'}), timeout=60).read()
+            mos.paste(Image.open(io.BytesIO(data)).convert('RGB').resize((256, 256)), ((tx - tx0) * 256, (ty - ty0) * 256)); time.sleep(0.05)
+    px = 256 / S; mx0, my1 = tx0 * S - S0 / 2, S0 / 2 - ty0 * S
+    return mos.crop((round((b[0] - mx0) * px), round((my1 - b[3]) * px), round((b[2] - mx0) * px), round((my1 - b[1]) * px))).resize((w, h), Image.LANCZOS)
 def naip(b, w, h):
-    url = (PH.get(cur[0]) or NAIP).format(b0=b[0], b1=b[1], b2=b[2], b3=b[3], w=w, h=h)
+    tpl = PH.get(cur[0]) or NAIP
+    if '{z}' in tpl:
+        for k in range(3):
+            try: return tiles(tpl, b, w, h)
+            except Exception as e: print('  tiles retry', k, e); time.sleep(3 * (k + 1))
+        raise RuntimeError('no photo')
+    url = tpl.format(b0=b[0], b1=b[1], b2=b[2], b3=b[3], w=w, h=h)
     for k in range(5):
         try:
             data = urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'harrier-course-tool/1.0'}), timeout=180).read()

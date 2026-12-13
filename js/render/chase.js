@@ -1541,9 +1541,13 @@ export class ChaseView {
       if ((open ? gap : Math.min(gap, lap - gap)) < 60) continue;
       // (on it, or near enough its edge that the rope would stand across its way in: its drawn width can be more than
       // its own, the start's wide funnel)
-      if (Math.hypot(X[q] - x, Y[q] - y) >= hwL[q] + 1.5) continue;
+      const d = Math.hypot(X[q] - x, Y[q] - y);
+      if (d >= hwL[q] + 1.5) continue;
       const L2 = Math.hypot(TX[q], TY[q]) || 1;
       if (Math.abs((a.tx * TX[q] + a.ty * TY[q]) / (L1 * L2)) < 0.7) r.push(q);
+      // and one well inside another's way at a shallow angle (a wide start's funnel over the path back past it):
+      // never there, whichever is being run (a rope shared by legs side by side lies on their edges, not inside)
+      else if (d < hwL[q] - 1.5) { r.push(q); /** @type {any} */ (r).inside = true; }
     }
     C.set(key, r);
     return r;
@@ -1557,6 +1561,7 @@ export class ChaseView {
   ropeCut(mm, side) {
     const xs = this.ropeCrosses(mm, side);
     if (!xs.length) return false;
+    if (/** @type {any} */ (xs).inside) return true;
     const cs = this.cs ?? 0, lap = this.lap, off = this.sc.track.offset ?? 0, lo = cs - 25, hi = cs + ROPE_NEAR + 10;
     for (const q of xs) {
       // each time the race passes lap metre q

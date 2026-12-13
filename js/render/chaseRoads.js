@@ -8,7 +8,7 @@ import { rnd as H1 } from './pixelGround.js';
 
 const S = 13;
 const ASPHALT = { m: '#55585b', l: '#5c5f62', p: '#5f6164', s: '#696a6b' };
-const WALLS = ['#d8cfbd', '#c9b79d', '#e4ddcf', '#b9ab95', '#d6c6a6', '#a9a49a', '#cfc4b4'];
+const WALLS = ['#cbbd9f', '#b59c7a', '#d9cdb5', '#a7967c', '#c4ab84', '#9a958a', '#bfae94', '#c9c2b2', '#8f9a92'];
 const ROOFS = ['#6f5446', '#5b5c60', '#7d6352', '#4b4e54', '#8a6b55', '#67625c'];
 const CARS = ['#e9e9e6', '#1d1f22', '#8e9296', '#b8bcbf', '#7d1d1d', '#24365a', '#e3e0d6', '#3b3f44', '#5d6f7d', '#a33a2a'];
 
@@ -103,7 +103,7 @@ export function bldGeom(osm, hz) {
   /** @type {number[]} */ const V = [];
   /** @type {number[]} */ const I = [];
   osm.blds.forEach((b, n) => {
-    const h = b[0], m = (b.length - 1) / 2, px = [], py = [];
+    const h = b[0], m = (b.length - 1) / 2, /** @type {number[]} */ px = [], /** @type {number[]} */ py = [];
     for (let k = 0; k < m; k++) { px.push(b[1 + 2 * k]); py.push(b[2 + 2 * k]); }
     // wound anticlockwise, so each wall's outward normal is to its right
     let area = 0;
@@ -112,7 +112,10 @@ export function bldGeom(osm, hz) {
     area = Math.abs(area) / 2;
     let zl = Infinity, zh = -Infinity, cx = 0, cy = 0;
     for (let k = 0; k < m; k++) { const z = hz(px[k], py[k]); zl = Math.min(zl, z); zh = Math.max(zh, z); cx += px[k] / m; cy += py[k] / m; }
-    const zb = zl - 0.4, zt = zh + h * (zh - zl > 3 ? 0.8 : 1);
+    // the roof: hipped up to its middle on a house, flat (a parapet's worth of edge) on a block; a house's height
+    // is to its ridge, so its walls are that less the roof
+    const flat = area > 700 || h > 9 || m > 12, rise = flat ? 0 : clamp(Math.sqrt(area) * 0.22, 1.2, 3.2);
+    const zb = zl - 0.4, zt = zh + Math.max(2.6, h - rise) * (zh - zl > 3 ? 0.8 : 1);
     const wc = rgb(WALLS[Math.floor(H1(n, 71) * WALLS.length)]), rc = rgb(ROOFS[Math.floor(H1(n, 72) * ROOFS.length)]);
     for (let k = 0; k < m; k++) {
       const k1 = (k + 1) % m, ex = px[k1] - px[k], ey = py[k1] - py[k], d = Math.hypot(ex, ey) || 1, nx = ey / d, ny = -ex / d;
@@ -121,15 +124,32 @@ export function bldGeom(osm, hz) {
       for (const [x, y, z] of [[px[k], py[k], zb], [px[k1], py[k1], zb], [px[k1], py[k1], zt], [px[k], py[k], zt]])
         V.push(x, y, z, c[0], c[1], c[2], 0, 0, 0, 0, nx, ny, 0.15);
       I.push(o, o + 1, o + 2, o, o + 2, o + 3);
+      // windows, a row a storey, and a dark band at the foot: a house reads as one close up, not a slab
+      const tx = ex / d, ty = ey / d, q = 0.06, fl = Math.max(1, Math.round(h / 2.9)), zf = Math.max(hz(px[k], py[k]), hz(px[k1], py[k1]));
+      const quad = (/** @type {number} */ a0, /** @type {number} */ a1, /** @type {number} */ z0, /** @type {number} */ z1, /** @type {number[]} */ cc) => {
+        const p = V.length / S;
+        for (const [a, z] of [[a0, z0], [a1, z0], [a1, z1], [a0, z1]])
+          V.push(px[k] + tx * a + nx * q, py[k] + ty * a + ny * q, z, cc[0], cc[1], cc[2], 0, 0, 0, 0, nx, ny, 0.15);
+        I.push(p, p + 1, p + 2, p, p + 2, p + 3);
+      };
+      quad(0, d, zb, zf + 0.35, c.map((v) => v * 0.62));
+      if (d >= 2.4 && zt - zf > 2.2) {
+        const nw = Math.max(1, Math.floor((d - 0.8) / 3)), gap = d / nw, win = c.map((v, i) => [0.16, 0.2, 0.26][i] + v * 0.12);
+        for (let f = 0; f < fl; f++) {
+          const z0 = zf + 1 + f * 2.9, z1 = z0 + 1.25;
+          if (z1 > zt - 0.3) break;
+          for (let w = 0; w < nw; w++) { if (H1(n * 31 + k * 7 + w, 73 + f) < 0.2) continue;
+            const m0 = gap * (w + 0.5); quad(m0 - 0.55, m0 + 0.55, z0, z1, win); }
+        }
+      }
     }
-    // the roof: hipped up to its middle on a house, flat (a parapet's worth of edge) on a block
-    const flat = area > 700 || h > 9 || m > 12, rise = flat ? 0 : clamp(Math.sqrt(area) * 0.22, 1.2, 3.2), apex = V.length / S;
+    const apex = V.length / S;
     V.push(cx, cy, zt + rise, rc[0], rc[1], rc[2], 0, 0, 0, 0, 0, 0, 1);
     for (let k = 0; k < m; k++) {
       const k1 = (k + 1) % m, o = V.length / S, ex = px[k1] - px[k], ey = py[k1] - py[k], d = Math.hypot(ex, ey) || 1;
       const nx = (ey / d) * (rise > 0 ? 0.6 : 0), ny = (-ex / d) * (rise > 0 ? 0.6 : 0), c = flat ? rc.map((v) => v * 0.9 + 0.08) : rc;
       // (the eaves just past the walls)
-      const ox = (px[k] - cx) * 0.04, oy = (py[k] - cy) * 0.04, ox1 = (px[k1] - cx) * 0.04, oy1 = (py[k1] - cy) * 0.04;
+      const e = flat ? 0.02 : 0.07, ox = (px[k] - cx) * e, oy = (py[k] - cy) * e, ox1 = (px[k1] - cx) * e, oy1 = (py[k1] - cy) * e;
       V.push(px[k] + ox, py[k] + oy, zt, c[0], c[1], c[2], 0, 0, 0, 0, nx, ny, 1);
       V.push(px[k1] + ox1, py[k1] + oy1, zt, c[0], c[1], c[2], 0, 0, 0, 0, nx, ny, 1);
       I.push(apex, o, o + 1);

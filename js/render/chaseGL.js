@@ -23,6 +23,8 @@ import { roadGeom, bldGeom, Traffic } from './chaseRoads.js';
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./ground.js').Ground} Ground */
 
+/** how far off (m) a square of land's trees are drawn grown in full, rather than as their crowns' shapes */
+const TREE_NEAR = 140;
 const NEAR = 0.35, FAR = 9000, OUT = 6000; // the lens's near and far planes; how far the land is carried past its grid
 /** @type {Record<string, string>} */
 const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
@@ -197,8 +199,9 @@ const SPR = 9; // floats a sprite vertex: x, y, u, v, r, g, b, a, one over its d
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean,
- * photo?: boolean, lace?: boolean, wire?: boolean,
- * parts: Float32Array }} Mesh parts: its pieces, 8 numbers each (first index, how many, then the box round them: x0, y0,
+ * photo?: boolean, lace?: boolean, wire?: boolean, lod?: 1 | 2, keys?: Int32Array,
+ * parts: Float32Array }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
+ * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box round them: x0, y0,
  * z0, x1, y1, z1), so only those the lens can see are drawn */
 
 export class GroundGL {
@@ -215,6 +218,7 @@ export class GroundGL {
     this.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     this.prog = this.program(VS, FS);
     /** @type {Mesh[]} */ this.meshes = [];
+    /** @type {number[] | null} the fixed grid's corner the trees' squares are counted from (treeMesh) */ this.treeO = null;
     /** @type {{ T: Traffic, vao: WebGLVertexArrayObject, buf: WebGLBuffer | null } | null} the motorways' cars */ this.traffic = null;
     this.land = landOf(v);
     /** @type {Generator<void, void> | null} the meshes still being made */
@@ -432,11 +436,12 @@ export class GroundGL {
    * A mesh from its vertices: position, colour, texture weights and normal (3 + 3 + 4 + 3 floats each), and triangles.
    * @param {Float32Array} V @param {Uint32Array} I @param {WebGLTexture[]} tex @param {[number, number]} bias
    */
-  mesh(V, I, tex, bias, prim = 3) {
+  mesh(V, I, tex, bias, prim = 3, origin = /** @type {number[] | null} */ (null)) {
     // the pieces: where the triangles may be drawn in any order (each hides what's behind it), by square of land;
     // else (the course over itself in a fixed order, the rope's lines) in their own order, a run at a time
-    const free = prim === 3 && bias[0] <= 0;
-    const parts = pieces(V, I, prim, free);
+    // (origin: by square of a fixed grid, whatever it is, so two meshes' pieces line up square for square)
+    const free = (prim === 3 && bias[0] <= 0) || !!origin;
+    const parts = pieces(V, I, prim, free, origin);
     I = parts.I;
     const gl = this.gl, vao = /** @type {WebGLVertexArrayObject} */ (gl.createVertexArray());
     gl.bindVertexArray(vao);
@@ -452,7 +457,7 @@ export class GroundGL {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    return { vao, n: I.length, tex, bias, parts: parts.P };
+    return { vao, n: I.length, tex, bias, parts: parts.P, keys: parts.K };
   }
 
   /** the ground's meshes, a piece at a time (a generator) @returns {Generator<void, void>} */
@@ -604,9 +609,21 @@ export class GroundGL {
       return { x: t.x, y: t.y, z: this.land(t.x, t.y), h: t.h, base: t.L.base, r: t.L.r, near: t.L.near, shrub: !!t.L.shrub,
         leafy: oak ? 0.8 : bare ? 0.45 : 0.9, col: t.L.shrub ? scrubCol(i, pc) : col, oak };
     });
-    const { V, I, L } = treeGeometry(trees, sun, rgb('#4f463f'));
-    const out = [{ ...this.mesh(V, I, [], [0, 0]), lace: true }];
-    if (L.length) out.push({ ...this.mesh(V, L, [], [0, 0], 2), lace: true, wire: true });
+    // the trees by the course grown in full (limbs, branches, twigs) only in the squares of land near the lens, their
+    // crowns' shapes alone past them; the rest are crowns' shapes everywhere. A square switches whole, at TREE_NEAR
+    // metres, where a twig is less than a pixel: nothing seen changes
+    const bark = rgb('#4f463f'), gd = /** @type {Ground} */ (this.v.gnd), O = this.treeO = [Math.floor(gd.x0) - 8192, Math.floor(gd.y0) - 8192];
+    /** @type {Mesh[]} */ const out = [];
+    const add = (/** @type {any[]} */ ts, /** @type {0 | 1 | 2} */ lod) => {
+      if (!ts.length) return;
+      const { V, I, L } = treeGeometry(ts, sun, bark);
+      if (I.length) out.push({ ...this.mesh(V, I, [], [0, 0], 3, lod ? O : null), lace: true, ...(lod ? { lod } : {}) });
+      if (L.length) out.push({ ...this.mesh(V, L, [], [0, 0], 2, lod ? O : null), lace: true, wire: true, ...(lod ? { lod } : {}) });
+    };
+    const near = trees.filter((t) => t.near);
+    add(trees.filter((t) => !t.near), 0);
+    add(near, 1);
+    add(near.map((t) => ({ ...t, near: false })), 2);
     return out;
   }
 
@@ -955,9 +972,13 @@ export class GroundGL {
       else gl.uniform3f(u.uRope, 0, 0, 0);
       gl.bindVertexArray(m.vao);
       // only the pieces in view (next to each other in the list: drawn in one go)
-      const P = m.parts, mode = m.lines || m.wire ? gl.LINES : gl.TRIANGLES;
+      const P = m.parts, mode = m.lines || m.wire ? gl.LINES : gl.TRIANGLES, lod = m.lod, K = m.keys, O = this.treeO;
       let a = -1, n = 0;
       for (let i = 0; i < P.length; i += 8) {
+        if (lod && K && O) { // (its square's middle near the lens or not)
+          const key = K[i / 8], d = Math.hypot(O[0] + ((key & 255) + 0.5) * 64 - cam.x, O[1] + ((key >> 8) + 0.5) * 64 - cam.y);
+          if ((d < TREE_NEAR) !== (lod === 1)) continue;
+        }
         if (!this.seen(P, i)) continue;
         if (a >= 0 && a + n === P[i]) { n += P[i + 1]; continue; }
         if (n) gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
@@ -1225,16 +1246,17 @@ function terrainCol(T, x, y) {
  * A mesh's pieces (Mesh.parts), and its indices put in their order. free: triangles are gathered by the square of land
  * they're on (64 m); else they stay in order, a run of 768 indices a piece.
  * @param {Float32Array} V @param {Uint32Array} I @param {number} prim @param {boolean} free
- * @returns {{ I: Uint32Array, P: Float32Array }}
+ * @param {number[] | null} [origin] @returns {{ I: Uint32Array, P: Float32Array, K?: Int32Array }}
  */
-function pieces(V, I, prim, free) {
+function pieces(V, I, prim, free, origin = /** @type {number[] | null} */ (null)) {
   const nT = Math.floor(I.length / prim), S = 13;
   /** @type {number[]} each primitive's piece */ let key = [];
   let order = Uint32Array.from({ length: nT }, (_, t) => t);
   if (free && nT) {
     const TS = 64;
     let x0 = Infinity, y0 = Infinity;
-    for (let k = 0; k < I.length; k++) { x0 = Math.min(x0, V[I[k] * S]); y0 = Math.min(y0, V[I[k] * S + 1]); }
+    if (origin) [x0, y0] = origin;
+    else for (let k = 0; k < I.length; k++) { x0 = Math.min(x0, V[I[k] * S]); y0 = Math.min(y0, V[I[k] * S + 1]); }
     // (the skirt out to the haze: its own pieces, by where its first corner is clamped to)
     const cx = new Float64Array(nT), cy = new Float64Array(nT);
     for (let t = 0; t < nT; t++) {
@@ -1247,7 +1269,7 @@ function pieces(V, I, prim, free) {
     key = Array.from({ length: nT }, (_, t) => ky(t) * 256 + kx(t));
     order.sort((a, b) => key[a] - key[b] || a - b);
   } else key = Array.from({ length: nT }, (_, t) => Math.floor((t * prim) / 768));
-  const J = new Uint32Array(nT * prim), P = [];
+  const J = new Uint32Array(nT * prim), P = [], K = [];
   let start = 0;
   for (let r = 0; r < nT; r++) {
     const t = order[r];
@@ -1261,9 +1283,10 @@ function pieces(V, I, prim, free) {
       d = Math.max(d, V[o]); f = Math.max(f, V[o + 1]); g = Math.max(g, V[o + 2]);
     }
     P.push(start * prim, (r + 1 - start) * prim, a, b, c - 1, d, f, g + 3); // (a little room: banks, the rope's lift)
+    K.push(key[t]);
     start = r + 1;
   }
-  return { I: J, P: Float32Array.from(P) };
+  return { I: J, P: Float32Array.from(P), K: Int32Array.from(K) };
 }
 
 function gridTris(nx, ny) {

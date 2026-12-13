@@ -49,11 +49,15 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
 /** the venues whose roads and buildings round the course are drawn (OpenStreetMap), each its data module */
 const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ ({
   crystal: () => import('../data/osm/crystal.js'),
+  glendoveer: () => import('../data/osm/glendoveer.js'),
+  khp: () => import('../data/osm/khp.js'),
+  lehigh: () => import('../data/osm/lehigh.js'),
+  zimmer: () => import('../data/osm/zimmer.js'),
 });
 /** where each venue's land, trees and photo come from (for the course atlas), when not USGS 3DEP LiDAR and NAIP */
 const G30 = 'Copernicus GLO-30 land, Meta/WRI canopy heights and OpenStreetMap buildings';
 export const LIDAR_CREDIT = /** @type {Record<string, string>} */ ({
-  holyrood: 'Scottish Public Sector LiDAR Phase 5 (OGL)', parliament: G30, fukuoka: G30, moesgaard: G30, abbotstown: G30, belgrade: G30, kololo: G30,
+  holyrood: 'Scottish Public Sector LiDAR Phase 5 (OGL)', parliament: G30, fukuoka: `${G30}; GSI Japan seamless aerial photo (出典: 国土地理院, maps.gsi.go.jp)`, moesgaard: G30, abbotstown: G30, belgrade: G30, kololo: G30,
   bathurst: `${G30}; NSW Spatial Services imagery (CC BY 4.0)`, cinque: `${G30}; Geoportale Nazionale orthophoto`,
   mandria: `${G30}; Geoportale Nazionale orthophoto`,
   italica: 'IGN MDT05 land and PNOA orthophoto (CC BY 4.0 scne.es), Meta/WRI canopy heights, OpenStreetMap buildings',
@@ -67,7 +71,7 @@ export const hasLidar = (id) => id in HAS;
 const OLDBOX = /** @type {Record<string, [number, number, number, number]>} */ ({ lavern: [-900, -1190, 370, 470] });
 
 /** venues with land and trees but no aerial photo (none free to use): not asked for, so there's no failed request */
-const NO_PHOTO = new Set(['abbotstown', 'belgrade', 'fukuoka', 'holyrood', 'kololo', 'moesgaard', 'parliament']);
+const NO_PHOTO = new Set(['abbotstown', 'belgrade', 'holyrood', 'kololo', 'moesgaard', 'parliament']);
 
 /** @type {Map<string, Lidar | null>} */ const DONE = new Map();
 /** @type {Map<string, Promise<void>>} */ const PEND = new Map();
