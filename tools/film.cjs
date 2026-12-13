@@ -84,6 +84,13 @@ const srv = http.createServer((q, s) => {
     }
     const top = (m) => [...m].sort((a, b) => b[1] - a[1]).slice(0, +(opt("top", 30))).map(([k, v]) => `${(100 * v / all).toFixed(1).padStart(5)}%  ${k}`).join('\n');
     console.log('SELF\n' + top(self) + '\n\nTOTAL\n' + top(tot));
+    // --callers NAME: who calls the native or page function NAME, by its own samples
+    if (opt('callers', '')) {
+      const by = new Map();
+      for (const [id, c] of cnt) { const n = byId.get(id); if ((n.callFrame.functionName || '') !== opt('callers', '')) continue;
+        const p = byId.get(parent.get(id)); const k = p ? name(p) : '?'; by.set(k, (by.get(k) ?? 0) + c); }
+      console.log('\nCALLERS of ' + opt('callers', '') + '\n' + top(by));
+    }
     await b.close(); srv.close(); return;
   }
   // --probe FILE: a function body run in the page once the race is under way (S: the race screen); what it

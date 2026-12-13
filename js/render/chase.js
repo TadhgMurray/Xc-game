@@ -139,7 +139,9 @@ export class ChaseView {
   /** @param {Scene} scene */
   constructor(scene) {
     this.sc = scene; this.ready = false;
-    /** @type {Map<number, At> | undefined} at()'s answers */ this._atC = undefined;
+    /** @type {Float64Array | undefined} at()'s table: the metres asked */ this._atK = undefined;
+    /** @type {At[] | undefined} and its answers */ this._atV = undefined;
+    /** @type {{ gl: boolean, sig: number, L: any[] } | undefined} treeItems' list of trees */ this._flatT = undefined;
     /** @type {Map<number, boolean> | undefined} fanOK()'s answers */ this._fanM = undefined;
   }
 
@@ -381,11 +383,13 @@ export class ChaseView {
   at(s) {
     // the course's shape never changes, and a frame asks for the same metres several times over (6,800 asks for
     // 2,500 places on Holmdel): kept, rather than a new object each time. Callers must not change what they get.
-    const C = (this._atC ??= new Map()), got = C.get(s);
-    if (got) return got;
-    if (C.size > 30000) C.clear();
+    // (a fixed table, a slot for each sixteenth of a metre round 512 m: a Map of 30,000 fractional keys cost more to
+    // look in than working one out)
+    const K = (this._atK ??= new Float64Array(8192).fill(NaN)), V = (this._atV ??= new Array(8192));
+    const h = ((s * 16) | 0) & 8191;
+    if (K[h] === s) return V[h];
     const a = this.atRaw(s);
-    C.set(s, a);
+    K[h] = s; V[h] = a;
     return a;
   }
   /** at(), worked out @param {number} s @returns {At} */
@@ -806,8 +810,15 @@ export class ChaseView {
     if (this.aTrees?.size) { // a venue with a map: its trees by where the camera looks
       const S = this._S ?? [];
       if (!S.length) return items;
-      for (const cell of this.aTrees.values()) for (const t of cell) { // all of them: nothing pops in
-        if (t.L && this.glv) continue; // (drawn in 3D with the ground)
+      // all of them, nothing pops in, but for those drawn in 3D with the ground (listed once, not looked over each frame)
+      const gl = !!this.glv;
+      let sig = this.aTrees.size; for (const cell of this.aTrees.values()) sig += cell.length * 4099; // (made over several frames)
+      if (!this._flatT || this._flatT.gl !== gl || this._flatT.sig !== sig) {
+        /** @type {any[]} */ const L = [];
+        for (const cell of this.aTrees.values()) for (const t of cell) if (!(t.L && gl)) L.push(t);
+        this._flatT = { gl, sig, L };
+      }
+      for (const t of this._flatT.L) {
         const f = this.ahead(t.x, t.y, t.h);
         if (f) items.push({ s: this.sAtDepth(S, f), d: f, land: true, t, k: 'tree', wx: t.x, wy: t.y });
       }
@@ -1096,7 +1107,15 @@ export class ChaseView {
   glItems(F, items, reach) {
     const { ctx, W, Hv } = F;
     /** @type {ReturnType<typeof occluder> | null} */ let occ0 = null; // (worked out only if something needs it: a march over the land)
-    const occ = { clipFor: (/** @type {number} */ d) => (occ0 ??= occluder(this, W, Hv, (this._land ??= landOf(this)), reach)).clipFor(d) };
+    // (marched only as far out as the first thing asking: things come far to near, so none later needs it further)
+    let occR = 0;
+    const occ = { clipFor: (/** @type {number} */ d) => {
+      if (!occ0 || (d * 1.05 + 5 > occR && occR < reach)) {
+        occR = Math.min(reach, Math.max(occR, d) * 1.3 + 10);
+        occ0 = occluder(this, W, Hv, (this._land ??= landOf(this)), occR);
+      }
+      return occ0.clipFor(d);
+    } };
     for (const it of items) if (it.d == null || it.k === 'runner') {
       const r = it.k === 'runner' ? it.r : null, a = this.at(it.s);
       let x = a.x, y = a.y;
@@ -1488,7 +1507,7 @@ export class ChaseView {
     if (tr.terr[i] === 'track') return;
     const dens = sc.theme.crowd * 0.24 * (mm < 150 || D - mm < 350 ? 3 : 1) * (tr.grade[i] > 0.04 ? 2.2 : 1) *
         (tr.terr[i] === 'woods' ? 0.35 : 1) * crowdBy(sc.theme, mm);
-    const it = /** @type {const} */ ({ s: mm + H1(mm, 23), k: 'fan', m: mm, side: H1(mm, 31) < 0.5 ? -1 : 1, off: 1.5 + H1(mm, 22) * 2.2 }); // (a step back from the rope, not on it)
+    const it = /** @type {const} */ ({ s: mm + H1(mm, 23), k: 'fan', m: mm, side: H1(mm, 31) < 0.5 ? -1 : 1, off: 1.1 + H1(mm, 22) * 2.2 }); // (a little back from the rope, not on it)
     if (H1(mm, 21) < dens && !inF(bridges, mm, 4) && this.fanOK(it.s, it.side, it.off)) items.push(it);
   }
   /**

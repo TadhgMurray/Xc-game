@@ -700,7 +700,7 @@ export class ChaseScenery {
       for (let r = 1; r < rows; r++) {
         const salt = mm * 5 + r;
         if (H1(salt, 721) > this.th.crowd * (fin ? 0.45 : 0.19)) continue;
-        const it = /** @type {const} */ ({ s: mm + H1(salt, 722), k: 'fan', m: mm * 7 + r * 3, side: H1(salt, 723) < 0.5 ? -1 : 1, off: 1.5 +
+        const it = /** @type {const} */ ({ s: mm + H1(salt, 722), k: 'fan', m: mm * 7 + r * 3, side: H1(salt, 723) < 0.5 ? -1 : 1, off: 1.2 +
             r * 0.8 + H1(salt, 724) * 0.5 });
         if (this.cv.fanOK(it.s, it.side, it.off)) list.push(it);
       }

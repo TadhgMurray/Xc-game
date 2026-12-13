@@ -9,7 +9,8 @@
 
 /** @typedef {import('./pixel.js').Quantizer} Quantizer */
 
-const VS = 'attribute vec2 p;varying vec2 uv;void main(){uv=p*0.5+0.5;gl_Position=vec4(p,0.0,1.0);}';
+// (the art's rows top down, as the canvas has them: turned over here, not on each upload, where it was a slow copy)
+const VS = 'attribute vec2 p;varying vec2 uv;void main(){uv=vec2(p.x*0.5+0.5,0.5-p.y*0.5);gl_Position=vec4(p,0.0,1.0);}';
 const FS = `precision mediump float;
 uniform sampler2D art;uniform sampler2D lut;uniform vec2 px;varying vec2 uv;
 // an edge's smoothed pixel, part one side and part the other, given to the side it is nearer (pixel.js snapEdges)
@@ -58,6 +59,7 @@ export class GpuQuant {
     this.gl = gl;
     // (a lost context noticed: the scene does its palette pass without it from then on)
     /** @type {boolean} */ this.lost = false;
+    /** @type {number} the art texture's size as last made */ this.artW = 0; /** @type {number} */ this.artH = 0;
     c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     /** @param {number} type @param {string} src */
     const sh = (type, src) => {
@@ -139,8 +141,12 @@ export class GpuQuant {
       this.dirty = false;
     }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.artTex);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, art);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    // (RGBA, the canvas's own layout, into storage kept from frame to frame: RGB made each upload a repacking copy)
+    if (this.artW !== art.width || this.artH !== art.height) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art);
+      this.artW = art.width; this.artH = art.height;
+    } else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, art);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return c;
   }
