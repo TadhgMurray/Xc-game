@@ -179,7 +179,7 @@ export function chooseMudLine(race, r) {
   const sVal = sense(r);
   if (sVal >= (baseShare + 0.15) * leadMul) return;
   const b = scanBend(tr, i, r.s, bend, r.ph.mudK);
-  if (b.gain < 0.004 || b.best.o === b.inO) return;
+  if (b.gain < 0.003 || b.best.o === b.inO) return;
   const share = (baseShare + (b.gain > 0.02 ? 0.15 : 0)) * leadMul;
   if (sVal < share) r.mudO = b.best.o;
 }

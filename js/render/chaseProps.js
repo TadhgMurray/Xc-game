@@ -67,7 +67,7 @@ export function landmarks(v, F) {
     const sy = 1 + (EX - 1) * Math.min(1, 40 / lm.def.h);
     // a building is a flat silhouette, which only works while it is small in the view: it fades
     // as it grows past most of the screen's width (hills and skylines don't)
-    const show = lm.def.h >= 150 ? 1 : clamp((1.2 - (lm.def.w * p.k * z) / W) / 0.5, 0, 1);
+    const show = lm.def.h >= 150 ? 1 : clamp((4 - (lm.def.w * p.k * z) / W) / 0.5, 0, 1);
     if (!show) continue;
     ctx.save(); ctx.globalAlpha = show; ctx.translate(p.x, p.y); ctx.scale(1, sy); ctx.translate(-p.x, -p.y);
     lm.def.draw(ctx, p.x, p.y, p.k * z, (/** @type {string} */ c) => mix(c, sc.theme.sky[1], t), lm);
@@ -357,10 +357,9 @@ export function trackFinish(v, ctx, s, fog) {
   const b0 = pt(Q, off - 0.5, 0), b1 = pt(Q, off + 0.5, 0), tl = pt(Q, off - 0.85, 2.75), br = pt(Q, off + 0.85, 1.9);
   if (!b0 || !b1 || !tl || !br) return;
   const d = b0.d, k = b0.k, w = br.x - tl.x, h = br.y - tl.y;
-  // as the lens passes right by it (just after the line) it fades out before it fills the picture
-  const fade = clamp((v.sc.W * 0.3 - Math.abs(w)) / (v.sc.W * 0.12), 0, 1);
-  if (fade < 0.03) return;
-  const a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * fade;
+  // (solid till it leaves the picture: no fading as the lens passes it)
+  if (Math.abs(w) > v.sc.W * 3) return;
+  const a0 = ctx.globalAlpha;
   ctx.strokeStyle = fog('#3b3f44', d); ctx.lineWidth = Math.max(1, 0.09 * k);
   ctx.beginPath(); ctx.moveTo(b0.x, b0.y); ctx.lineTo(b0.x, br.y); ctx.moveTo(b1.x, b1.y); ctx.lineTo(b1.x, br.y);
   ctx.stroke();
@@ -428,14 +427,8 @@ export function fan(v, ctx, it) {
   // drawn until they leave the picture (dropped at 5.5 m, or once half the view tall, they went in plain sight at its
   // side); only one right at the lens is left out
   if (!p || p.k < 1.2 || p.d < 2.5 || p.x < -p.k * 1.5 || p.x > sc.W + p.k * 1.5) return;
-  // one coming up beside the lens fades away as they grow past a third of the picture's height, rather than stand
-  // there cut off by its edge, a giant beside the runners
-  const big = clamp((sc.H * 0.5 - p.k * 1.75) / (sc.H * 0.18), 0, 1);
-  if (big < 0.04) return;
-  const a0 = ctx.globalAlpha;
-  if (big < 1) ctx.globalAlpha = a0 * big;
+  // (no fading as they come up beside the lens: they stay solid till they leave the picture)
   spectator(v, ctx, p, sc.fan(it.m));
-  ctx.globalAlpha = a0;
 }
 /**
  * a spectator facing the course at p @param {View} v @param {Ctx} ctx @param {import('./chase.js').Proj} p @param

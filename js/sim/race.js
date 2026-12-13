@@ -675,13 +675,11 @@ export class Race {
    */
   aiLine(r, w, wa, lo, hi) {
     r.laneBias = clamp(r.laneBias + this.rng.normal(0, 0.02), 0, 1);
-    const mud = !!this.track.lines;
     // on the track everyone cuts in to lane one after the break and stays within a lane
     // or so of the kerb: running wide on the bends costs metres
     const span = this.course.track ? Math.min(wa - 0.8, lerp(wa - 0.8, 1.5, smooth(clamp((r.s - 20) / 110, 0, 1))))
-      // (the field spread over the course: held to its inside it was one long blob down the near edge. On a muddy
-      // course it keeps to the inside till that churns, and the mud lines send runners wide)
-      : Math.min(wa - 0.8, lerp(wa - 0.8, mud ? 2.5 + wa * 0.22 : 3 + wa * 0.4, smooth(clamp(r.s / 700, 0, 1))));
+      // (the field spread over the course on the straights: held to one side it was one long blob down the near edge)
+      : Math.min(wa - 0.8, lerp(wa - 0.8, 3 + wa * 0.4, smooth(clamp(r.s / 700, 0, 1))));
     r.lt = lo + 0.1 + r.laneBias * (span > 0 ? span : 0);
     // the inside line: a bend coming up pulls runners towards its inside, the sharper the
     // bend and the better their racecraft, the more
@@ -689,7 +687,7 @@ export class Race {
     const ab = bend < 0 ? -bend : bend;
     if (ab <= 0.003 || r.s <= 200) return;
     r.lt = lerp(r.lt, bend > 0 ? lo + 0.3 : hi - 0.3,
-        clamp((ab - 0.003) * 90, 0, 1) * (mud ? 0.25 + 0.55 * (r.ath.a.iq || 50) / 100 : 0.15 + 0.4 * (r.ath.a.iq || 50) / 100));
+        clamp((ab - 0.003) * 90, 0, 1) * (0.25 + 0.55 * (r.ath.a.iq || 50) / 100));
     if (r.mudO != null) r.lt = lerp(r.lt, w * 0.5 + r.mudO, 0.85); // mud lines: the firmer outside
   }
 

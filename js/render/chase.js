@@ -652,7 +652,7 @@ export class ChaseView {
       const off = angDiff(this.yaw, toF); // never let the runner we follow swing out of shot on a bend
       // (eased into that limit: a hard stop at it turned the camera at a jolt half way round a hairpin)
       const ao = Math.abs(off);
-      if (ao > 0.24) this.yaw = toF + Math.sign(off) * (0.24 + 0.18 * Math.tanh((ao - 0.24) / 0.18));
+      if (ao > 0.1) this.yaw = toF + Math.sign(off) * (0.1 + 0.36 * Math.tanh((ao - 0.1) / 0.36));
     }
     // roll with the bank: smoothly into and out of each bend
     const bankAt = (/** @type {number} */ s) => (g ? bankAmount(g, this.lapPos(s)) : 0);
@@ -1149,7 +1149,8 @@ export class ChaseView {
         // close up its crown, a picture facing the lens, covered the view half see-through
         /** @type {number | null} */ let big = null;
         sc.treeSink = (o, alpha) => {
-          if (o.c && big === null) big = clamp((W * 0.42 - o.w) / (W * 0.14), 0, 1) ** 2;
+          // (only once it is far bigger than the picture: at under half its width it went in plain sight)
+          if (o.c && big === null) big = clamp((W * 2.5 - o.w) / W, 0, 1);
           const a = alpha * fade * (big ?? 1);
           if (a < 0.03) return;
           if (o.c) gl.quad(o.c, [o.x, o.y, o.w, o.h], d - 0.6, a, dpr);
@@ -1487,7 +1488,7 @@ export class ChaseView {
     if (tr.terr[i] === 'track') return;
     const dens = sc.theme.crowd * 0.24 * (mm < 150 || D - mm < 350 ? 3 : 1) * (tr.grade[i] > 0.04 ? 2.2 : 1) *
         (tr.terr[i] === 'woods' ? 0.35 : 1) * crowdBy(sc.theme, mm);
-    const it = /** @type {const} */ ({ s: mm + H1(mm, 23), k: 'fan', m: mm, side: H1(mm, 31) < 0.5 ? -1 : 1, off: 0.9 + H1(mm, 22) * 2.4 });
+    const it = /** @type {const} */ ({ s: mm + H1(mm, 23), k: 'fan', m: mm, side: H1(mm, 31) < 0.5 ? -1 : 1, off: 1.5 + H1(mm, 22) * 2.2 }); // (a step back from the rope, not on it)
     if (H1(mm, 21) < dens && !inF(bridges, mm, 4) && this.fanOK(it.s, it.side, it.off)) items.push(it);
   }
   /**

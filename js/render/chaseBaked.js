@@ -249,9 +249,29 @@ export function sky(scn, ctx, W, Hv, horizon) {
   for (const [t, col] of stops) g.addColorStop(t, col);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, Math.max(0, horizon + 2));
   // (in many narrow bands: in nine, the palest, cream at the horizon, stood as one wide stripe over the hills)
-  if (sc.pixel) bandFill(ctx, stops, horizon - Hv * 0.75, horizon, W, 18, 0, Math.max(0, horizon + 2), sc.dpr);
+  if (sc.pixel) {
+    bandFill(ctx, stops, horizon - Hv * 0.75, horizon, W, 18, 0, Math.max(0, horizon + 2), sc.dpr);
+    // (each band's colour kept by the palette pass: snapped to the scene's palette the eighteen came out as two, a
+    // blue-grey sky over a hard-edged cream stripe)
+    const q = /** @type {any} */ (sc).quant;
+    if (q) for (let k = 0; k <= 18; k++) {
+      const t = k / 18; let i = 0;
+      while (i < stops.length - 2 && t > stops[i + 1][0]) i++;
+      const c = mix(stops[i][1], stops[i + 1][1], clamp((t - stops[i][0]) / Math.max(1e-6, stops[i + 1][0] - stops[i][0]), 0, 1));
+      q.keep(parseInt(c.slice(1, 7), 16));
+    }
+  }
   if (fogK > 0.6) return;
   const P = skyPano(scn, F, Hv), r = P.q, pw = P.c.width / r, ph = P.c.height / r;
+  // (and the clouds' own colours: snapped to the palette, white clouds came out as dull blue-grey bars)
+  const qk = /** @type {any} */ (sc).quant;
+  if (sc.pixel && qk && /** @type {any} */ (P).kept !== qk) {
+    /** @type {any} */ (P).kept = qk;
+    const d = /** @type {CanvasRenderingContext2D} */ (P.c.getContext('2d', { willReadFrequently: true })).getImageData(0, 0, P.c.width, P.c.height).data;
+    const seen = new Set();
+    for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 8) seen.add((d[k] << 16) | (d[k + 1] << 8) | d[k + 2]);
+    if (seen.size < 4000) for (const c of seen) qk.keep(c);
+  }
   const x0 = ((((cv.cx + cv.yaw * F + sc.time * 3) % pw) + pw) % pw) - pw, y = Math.round((horizon + 2 - ph) * r) / r;
   // it turns, and drifts slowly
   ctx.globalAlpha = 1 - fogK * 0.8;
@@ -273,6 +293,7 @@ export function skyPano(scn, F, Hv) {
     const { c, x } = canvas(Math.round((S.c.width / S.q) * r), Math.round((S.c.height / S.q) * r));
     x.drawImage(S.c, 0, 0, c.width, c.height);
     if (scn.sc.pixel) posterize(c, 5, { alpha: [0, 0.3, 0.6, 1] }); // flat clouds with stepped edges
+    veil(scn, x, c.width, c.height);
     return { c, q: r };
   }));
 }
@@ -287,11 +308,13 @@ function makeSky(scn, F, Hv) {
   const shadow = mix(th.sky[0], over ? '#4a5058' : '#77808c', [0.4, 0.45, 0.6][Number(over) + Number(over && rain)]);
   const tmp = canvas(1, 1);
   for (const cl of cloudsOf(R, over, pw, ph)) {
-    const w = cl.w, depth = cl.up / ph, hgt = w * (over ? 0.13 : 0.3) * (0.45 + 0.55 * depth), bx = w * 0.6;
+    // (low ones, far off, pale with the air and not so flat: thin and dark-based they read as blue-grey bars)
+    const w = cl.w, depth = cl.up / ph, hgt = w * (over ? 0.13 : 0.3) * (0.7 + 0.3 * depth), bx = w * 0.6;
     const by = hgt * 1.9;
     const cw = Math.ceil(w * 1.2 * q) + 4, ch = Math.ceil(hgt * 2.3 * q) + 4;
     tmp.c.width = cw; tmp.c.height = ch; tmp.x.setTransform(q, 0, 0, q, 0, 0);
-    cloud(tmp.x, new RNG(cl.seed), { w, hgt, bx, by, over, real, lit, shadow });
+    const air = clamp(1 - depth * 2.5, 0, 1) * 0.75;
+    cloud(tmp.x, new RNG(cl.seed), { w, hgt, bx, by, over, real, lit: mix(lit, haze, air * 0.5), shadow: mix(shadow, haze, air) });
     x.globalAlpha = (over ? 0.55 : 0.75) + 0.25 * depth; // far clouds sink into the haze
     for (const dx of [-pw, 0, pw]) {
       const X = cl.u + dx - bx;
@@ -300,12 +323,21 @@ function makeSky(scn, F, Hv) {
     }
     x.globalAlpha = 1;
   }
-  // a veil of haze, thicker towards the horizon; overcast, a grey deck over it all
-  const v = x.createLinearGradient(0, 0, 0, ph);
+  return { c, q };
+}
+/**
+ * The veil of haze over the clouds, thicker towards the horizon (overcast, a grey deck over it all), only where there
+ * is cloud. Laid on after the clouds are cut to flat tones: cut with them, its fade to the horizon came out as a
+ * hard-edged cream stripe across the whole sky.
+ * @param {Scn} scn @param {Ctx} x @param {number} w @param {number} h
+ */
+function veil(scn, x, w, h) {
+  const th = scn.th, over = scn.sc.course.weather !== 'clear', haze = mix(th.sky[1], '#ffffff', 0.1);
+  const v = x.createLinearGradient(0, 0, 0, h);
   v.addColorStop(0, rgba(over ? mix(th.sky[0], '#b8bcc0', 0.3) : haze, over ? 0.18 : 0));
   v.addColorStop(0.75, rgba(haze, over ? 0.2 : 0.08)); v.addColorStop(1, rgba(haze, 0.55));
-  x.fillStyle = v; x.fillRect(0, 0, pw, ph);
-  return { c, q };
+  x.globalCompositeOperation = 'source-atop'; x.fillStyle = v; x.fillRect(0, 0, w, h);
+  x.globalCompositeOperation = 'source-over';
 }
 /**
  * Many small, flat clouds low down (they are far off), fewer big ones overhead: where each is

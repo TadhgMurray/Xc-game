@@ -137,9 +137,9 @@ void main() {
     float rim = 1.0 - abs(dot(n, e));
     // (a clump's inside, seen with the lens in it or under it: its far faces were big dark facets across the sky and
     // the ground. Near the lens a clump shows only the side turned to it)
-    if (dot(n, e) < 0.0 && hash3(floor(vP * 2.2) + 3.1) > smoothstep(25.0, 50.0, vD)) discard;
+    if (dot(n, e) < 0.0 && hash3(floor(vP * 2.2) + 3.1) > smoothstep(8.0, 20.0, vD)) discard;
     if (leaf + (1.0 - vW.x) * 0.9 < smoothstep(0.38 - 0.12 * near, 1.0, rim) * (1.0 - far) * 0.95 + (1.0 - vW.x) * 0.35) discard;
-    if (vD < 12.0 && hash3(floor(vP * 2.2)) > smoothstep(3.0, 12.0, vD)) discard;
+    if (vD < 4.0 && hash3(floor(vP * 2.2)) > smoothstep(1.5, 4.0, vD)) discard;
     float l = dot(n, uSun) + (leaf - 0.5) * 1.1 + (vW.z - 0.5) * 0.5;
     vec3 c = vC;
     // (the shade no darker than the sky lets it be: at 0.48 a crown's shaded side was a black lump)
@@ -154,7 +154,7 @@ void main() {
     vec3 q = floor(vP * 2.2);
     float h = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
     // (and thinned away right at the lens: a branch or a clump of leaves a metre off was half the picture)
-    if (h > mix(vW.x, 1.0, smoothstep(35.0, 140.0, vD)) * smoothstep(3.0, 12.0, vD)) discard;
+    if (h > mix(vW.x, 1.0, smoothstep(35.0, 140.0, vD)) * smoothstep(1.5, 4.0, vD)) discard;
     vec3 tc = mix(vC, uSnowC, uFog.z * 0.6);
     o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
     return;
@@ -813,6 +813,19 @@ export class GroundGL {
     const OFF = [-1, -0.62, -0.3, 0, 0.3, 0.62, 1], n = OFF.length, wet = sc.lying ?? 0;
     const lawn = th.dry && v.scn?.aerial ? GROUND_COL.lawn ?? th.grass : mix(th.grass, '#d9cf9a', 0.12);
     const mudC = mix(th.dirt, '#3e2b1d', 0.5), water = tr.features.filter((f) => f.type === 'water');
+    // the grass the course crosses coloured as the ground round it is (from the aerial photograph, as the ground's
+    // shader does it): in one flat lawn colour, the wide start field showed as a big flat shape with hard straight
+    // edges, past the rope, wherever the race came back across it
+    const pix = this.photoPix(), pg = this.photo?.g ?? [1, 1, 1], lawnRGB = rgb(lawn);
+    const lum = (/** @type {number[]} */ c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11, lawnL = lum(lawnRGB);
+    /** @param {number} x @param {number} y */
+    const grassAt = (x, y) => {
+      const q = pix?.(x, y, 1.5);
+      if (!q) return lawn;
+      const c = q.map((u, k) => u * pg[k]), l = lum(c), m = clamp(l, lawnL * 0.86, lawnL * 1.18) / Math.max(l, 0.01);
+      const h = (/** @type {number} */ u) => Math.round(clamp(u * m, 0, 1) * 255).toString(16).padStart(2, '0');
+      return mix(`#${h(c[0])}${h(c[1])}${h(c[2])}`, lawn, 0.15);
+    };
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
     /** @param {number} x @param {number} y @param {number[]} c @param {number[]} w */
@@ -838,7 +851,8 @@ export class GroundGL {
         let col = base;
         /** @type {number[]} */ let w;
         if (terr === 'grass') {
-          col = mix(mix(base, '#e6dca0', 0.12 * line), mudC, m * 0.6 * line);
+          if (base === lawn) col = grassAt(x, y);
+          col = mix(mix(col, '#e6dca0', 0.12 * line), mudC, m * 0.6 * line);
           w = [1 - m * 0.7 * line, 0, m * 0.7 * line, 0];
         } else if (terr === 'woods' || terr === 'dirt') {
           col = mix(base, mudC, m * 0.5 * line);
