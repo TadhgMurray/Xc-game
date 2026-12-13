@@ -467,13 +467,13 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
   .res-hero { grid-template-columns: minmax(0, 1fr); padding: 16px; }
   .hud-top { flex-wrap: wrap; row-gap: 2px; padding: 8px 10px; gap: 0; }
   .timer { margin-right: auto; }
-  .clock { font-size: 40px; padding: 6px 10px 2px; }
+  .clock { font-size: 40px; padding: 6px 10px 2px; min-width: 5.75ch; } /* (as wide at 9:59 as at 10:00: the buttons beside it don't jump to the next row as the clock passes 10 minutes) */
   .dist { padding: 7px 10px 4px 9px; }
   .dist b { font-size: 26px; }
   .hud-where { order: 9; flex-basis: auto; max-width: 100%; border-left: 0; padding: 5px 10px 6px; margin-top: 2px; }
   .hud-where .c { display: none; }
   .hud-where .s { font-size: 20px; margin-top: 0; }
-  .hud-top .iconbtn { padding: 0 10px; font-size: 15px; }
+  .hud-top .iconbtn { padding: 0 9px; font-size: 15px; }
   .gauge-row { grid-template-columns: 4.4em minmax(0, 1fr) 2.6em; gap: 8px; }
   .band { padding-bottom: calc(18px + 26px); }
   .band::before { height: 18px; -webkit-mask-size: 192px 18px; mask-size: 192px 18px; }

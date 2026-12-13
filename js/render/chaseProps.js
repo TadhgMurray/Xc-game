@@ -357,15 +357,21 @@ export function trackFinish(v, ctx, s, fog) {
   const b0 = pt(Q, off - 0.5, 0), b1 = pt(Q, off + 0.5, 0), tl = pt(Q, off - 0.85, 2.75), br = pt(Q, off + 0.85, 1.9);
   if (!b0 || !b1 || !tl || !br) return;
   const d = b0.d, k = b0.k, w = br.x - tl.x, h = br.y - tl.y;
+  // as the lens passes right by it (just after the line) it fades out before it fills the picture
+  const fade = clamp((v.sc.W * 0.3 - Math.abs(w)) / (v.sc.W * 0.12), 0, 1);
+  if (fade < 0.03) return;
+  const a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * fade;
   ctx.strokeStyle = fog('#3b3f44', d); ctx.lineWidth = Math.max(1, 0.09 * k);
   ctx.beginPath(); ctx.moveTo(b0.x, b0.y); ctx.lineTo(b0.x, br.y); ctx.moveTo(b1.x, b1.y); ctx.lineTo(b1.x, br.y);
   ctx.stroke();
   ctx.fillStyle = fog('#16181b', d); ctx.fillRect(tl.x, tl.y, w, h);
   ctx.strokeStyle = fog('#565b61', d); ctx.lineWidth = Math.max(1, 0.05 * k); ctx.strokeRect(tl.x, tl.y, w, h);
-  if (h <= 5) return;
-  ctx.fillStyle = '#ffcf3a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = `700 ${Math.max(5, h * 0.62)}px "Barlow Condensed", monospace`;
-  ctx.fillText(fmtTime(Math.max(0, v.sc.race.t), 1), tl.x + w / 2, tl.y + h * 0.54, w * 0.9);
+  if (h > 5) {
+    ctx.fillStyle = '#ffcf3a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `700 ${Math.max(5, h * 0.62)}px "Barlow Condensed", monospace`;
+    ctx.fillText(fmtTime(Math.max(0, v.sc.race.t), 1), tl.x + w / 2, tl.y + h * 0.54, w * 0.9);
+  }
+  ctx.globalAlpha = a0;
   // it runs on after the winner, as real ones do
 }
 
