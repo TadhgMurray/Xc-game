@@ -635,6 +635,9 @@ class RaceView {
     const { state, race, scene, mp, P } = this;
     // ?film (tools/film.cjs): the page is driven a frame at a time by filmStep, never by the clock
     if (FILM) { FILM.screen = this; if (FILM.hold) { this.lastFrame = now; state.raf = requestAnimationFrame(this.frame); return; } }
+    // on a screen faster than 60 a second (120 Hz phones and laptops), every other one: twice the work for nothing
+    // to see, and a frame that took more than its 8 ms made the picture judder
+    if (now - this.lastFrame < 10 && now >= this.lastFrame) { state.raf = requestAnimationFrame(this.frame); return; }
     const dt = Math.min(0.1, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
     if (mp?.advance) mp.advance(dt);

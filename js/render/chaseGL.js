@@ -202,7 +202,7 @@ const SPR = 9; // floats a sprite vertex: x, y, u, v, r, g, b, a, one over its d
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean,
- * photo?: boolean, lace?: boolean, wire?: boolean, lod?: 1 | 2, keys?: Int32Array,
+ * photo?: boolean, lace?: boolean, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number,
  * parts: Float32Array }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box round them: x0, y0,
  * z0, x1, y1, z1), so only those the lens can see are drawn */
@@ -497,7 +497,9 @@ export class GroundGL {
       const hz = (/** @type {number} */ x, /** @type {number} */ y) => meshZ(G, x, y), none = [tex.verge, tex.verge, tex.verge, tex.verge];
       const R = roadGeom(osm, hz);
       if (R.road.I.length) this.meshes.push(this.mesh(R.road.V, R.road.I, none, [0.002, 0.035]));
-      if (R.paint.I.length) this.meshes.push(this.mesh(R.paint.V, R.paint.I, none, [0.0026, 0.045]));
+      // (its lines are a few centimetres wide: past a couple of hundred metres under a tenth of a pixel, specks that came
+      // and went, and a good part of the triangles drawn; so drawn only nearer than that)
+      if (R.paint.I.length) this.meshes.push({ ...this.mesh(R.paint.V, R.paint.I, none, [0.0026, 0.045]), near: 260 });
       yield;
       const B = bldGeom(osm, hz);
       if (B.I.length) this.meshes.push(this.mesh(B.V, B.I, none, [0, 0]));
@@ -975,13 +977,14 @@ export class GroundGL {
       else gl.uniform3f(u.uRope, 0, 0, 0);
       gl.bindVertexArray(m.vao);
       // only the pieces in view (next to each other in the list: drawn in one go)
-      const P = m.parts, mode = m.lines || m.wire ? gl.LINES : gl.TRIANGLES, lod = m.lod, K = m.keys, O = this.treeO;
+      const P = m.parts, mode = m.lines || m.wire ? gl.LINES : gl.TRIANGLES, lod = m.lod, K = m.keys, O = this.treeO, near = m.near ?? 0;
       let a = -1, n = 0;
       for (let i = 0; i < P.length; i += 8) {
         if (lod && K && O) { // (its square's middle near the lens or not)
           const key = K[i / 8], d = Math.hypot(O[0] + ((key & 255) + 0.5) * 64 - cam.x, O[1] + ((key >> 8) + 0.5) * 64 - cam.y);
           if ((d < TREE_NEAR) !== (lod === 1)) continue;
         }
+        if (near && Math.hypot(Math.max(P[i + 2] - cam.x, 0, cam.x - P[i + 5]), Math.max(P[i + 3] - cam.y, 0, cam.y - P[i + 6])) > near) continue;
         if (!this.seen(P, i)) continue;
         if (a >= 0 && a + n === P[i]) { n += P[i + 1]; continue; }
         if (n) gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
@@ -991,7 +994,7 @@ export class GroundGL {
     }
     const tf = this.traffic;
     if (tf) { // the cars where they are now (the race's clock)
-      const nb = tf.T.update(sc.race?.t ?? 0), u = /** @type {any} */ (this.u);
+      const nb = tf.T.update(sc.race?.t ?? 0, cam, v.F * dpr), u = /** @type {any} */ (this.u);
       gl.uniform2f(u.uBias, 0, 0); gl.uniform4f(u.uPg, 0, 1, 1, 1); gl.uniform1f(u.uLace, 0); gl.uniform3f(u.uRope, 0, 0, 0);
       gl.depthMask(true);
       gl.bindVertexArray(tf.vao);

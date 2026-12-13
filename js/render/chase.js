@@ -1092,7 +1092,9 @@ export class ChaseView {
    * where the ground in front of it rises over it. @param {Frame} F @param {Item[]} items @param {number} reach
    */
   glItems(F, items, reach) {
-    const { ctx, W, Hv } = F, occ = occluder(this, W, Hv, (this._land ??= landOf(this)), reach);
+    const { ctx, W, Hv } = F;
+    /** @type {ReturnType<typeof occluder> | null} */ let occ0 = null; // (worked out only if something needs it: a march over the land)
+    const occ = { clipFor: (/** @type {number} */ d) => (occ0 ??= occluder(this, W, Hv, (this._land ??= landOf(this)), reach)).clipFor(d) };
     for (const it of items) if (it.d == null || it.k === 'runner') {
       const r = it.k === 'runner' ? it.r : null, a = this.at(it.s);
       let x = a.x, y = a.y;

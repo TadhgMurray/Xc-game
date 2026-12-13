@@ -65,6 +65,9 @@ const srv = http.createServer((q, s) => {
   // --profile N: a CPU profile of N frames drawn from --at; prints the functions taking the most time (self and total)
   if (opt('profile', '')) {
     await seek(at); await settle();
+    // --nogl 1: the GL draw calls made to do nothing, so what is left is the page's own work
+    if (opt('nogl', '')) await pg.evaluate(() => { const ch = globalThis.__film.screen.scene.chase;
+      for (const k of Object.keys(ch)) { const o = ch[k]; if (o && o.meshes && o.gl) { o.gl.drawElements = () => {}; o.gl.drawArrays = () => {}; } } });
     const cdp = await pg.context().newCDPSession(pg);
     await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start');
     await pg.evaluate((n) => { const S = globalThis.__film.screen; for (let k = 0; k < n; k++) S.filmStep(1 / 30); }, +opt('profile', 30));
@@ -78,7 +81,7 @@ const srv = http.createServer((q, s) => {
       all += c; const n = byId.get(id); self.set(name(n), (self.get(name(n)) ?? 0) + c);
       const seen = new Set(); for (let q = id; q != null; q = parent.get(q)) { const nm = name(byId.get(q)); if (!seen.has(nm)) { seen.add(nm); tot.set(nm, (tot.get(nm) ?? 0) + c); } }
     }
-    const top = (m) => [...m].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, v]) => `${(100 * v / all).toFixed(1).padStart(5)}%  ${k}`).join('\n');
+    const top = (m) => [...m].sort((a, b) => b[1] - a[1]).slice(0, +(opt("top", 30))).map(([k, v]) => `${(100 * v / all).toFixed(1).padStart(5)}%  ${k}`).join('\n');
     console.log('SELF\n' + top(self) + '\n\nTOTAL\n' + top(tot));
     await b.close(); srv.close(); return;
   }
@@ -110,7 +113,7 @@ const srv = http.createServer((q, s) => {
       await settle();
       await shot(i); meta.push({ i, t: rt });
       if (await pg.evaluate(() => globalThis.__film.screen.race.done)) break;
-      if (i > 200) break;
+      if (i > 200 || (opt('until', '') && rt >= +opt('until', ''))) break;
     }
   } else {
     const rt = opt('probe', '') ? at : await seek(at);

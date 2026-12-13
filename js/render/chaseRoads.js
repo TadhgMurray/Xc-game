@@ -47,6 +47,33 @@ function sample(xy, bridge, hz) {
 }
 
 /**
+ * The sampled line with only the points it needs: where it is straight and even, a point every 2 m drew the same strip
+ * as one every 40 (a long way of road was most of the 3D picture's triangles). A point is kept where the line through
+ * it bends, or the land under it does, by more than a few centimetres. @param {ReturnType<typeof sample>} q
+ * @returns {ReturnType<typeof sample>}
+ */
+function thin(q) {
+  const m = q.x.length, keep = [0];
+  let i = 0;
+  while (i < m - 1) {
+    let j = i + 1;
+    for (let t = i + 2; t < m && q.L[t] - q.L[i] <= 40; t++) {
+      const dx = q.x[t] - q.x[i], dy = q.y[t] - q.y[i], d = Math.hypot(dx, dy) || 1, dz = q.z[t] - q.z[i];
+      let ok = true;
+      for (let k = i + 1; k < t && ok; k++) {
+        const f = (q.L[k] - q.L[i]) / ((q.L[t] - q.L[i]) || 1);
+        if (Math.abs(((q.x[k] - q.x[i]) * dy - (q.y[k] - q.y[i]) * dx) / d) > 0.08 || Math.abs(q.z[k] - (q.z[i] + dz * f)) > 0.06) ok = false;
+      }
+      if (!ok) break;
+      j = t;
+    }
+    keep.push(j); i = j;
+  }
+  const pick = (/** @type {number[]} */ a) => keep.map((k) => a[k]);
+  return { x: pick(q.x), y: pick(q.y), z: pick(q.z), nx: pick(q.nx), ny: pick(q.ny), L: pick(q.L) };
+}
+
+/**
  * The roads' asphalt and their paint, and the railways. @param {{ roads: any[][], rails?: number[][] }} osm @param {(x: number, y: number) => number} hz
  * @returns {{ road: { V: Float32Array, I: Uint32Array }, paint: { V: Float32Array, I: Uint32Array }, lanes: Lane[] }}
  */
@@ -71,7 +98,7 @@ export function roadGeom(osm, hz) {
   };
   const white = rgb('#e8e6de'), yellow = rgb('#d9b23a'), shoulder = rgb('#7a7a76');
   for (const r of osm.roads) {
-    const [kind, w, flags] = r, xy = r.slice(3), q = sample(xy, !!(flags & 2), hz), hw = w / 2;
+    const [kind, w, flags] = r, xy = r.slice(3), q0 = sample(xy, !!(flags & 2), hz), q = thin(q0), hw = w / 2;
     const col = rgb(/** @type {Record<string, string>} */ (ASPHALT)[kind] ?? ASPHALT.s);
     // the asphalt, a little wider than its lanes: a verge of gravel either side
     strip(q, -hw - 0.8, -hw, shoulder, 0, V, I);
@@ -82,8 +109,8 @@ export function roadGeom(osm, hz) {
       // (one-way: traffic along the way; on the right, its left edge yellow)
       strip(q, hw - sh - 0.08, hw - sh + 0.08, white, 0, PV, PI);
       strip(q, -hw + sh - 0.08, -hw + sh + 0.08, yellow, 0, PV, PI);
-      for (let i = 1; i < n; i++) { const o = -hw + sh + i * lw; strip(q, o - 0.07, o + 0.07, white, 0, PV, PI, [3, 12]); }
-      if (kind === 'm') for (let i = 0; i < n; i++) lanes.push({ q, off: hw - sh - (i + 0.5) * lw, fast: i === n - 1, i });
+      for (let i = 1; i < n; i++) { const o = -hw + sh + i * lw; strip(q0, o - 0.07, o + 0.07, white, 0, PV, PI, [3, 12]); }
+      if (kind === 'm') for (let i = 0; i < n; i++) lanes.push({ q: q0, off: hw - sh - (i + 0.5) * lw, fast: i === n - 1, i });
     } else if (kind === 'p') {
       strip(q, -0.2, -0.06, yellow, 0, PV, PI); strip(q, 0.06, 0.2, yellow, 0, PV, PI);
     }
@@ -91,12 +118,12 @@ export function roadGeom(osm, hz) {
   // the railways: a bed of ballast, the sleepers' dark band and two steel rails on it
   const ballast = rgb('#8e8a84'), sleepers = rgb('#5b4c40'), steel = rgb('#cfd2d6');
   for (const r of osm.rails ?? []) {
-    const q = sample(r.slice(1), !!(r[0] & 2), hz);
+    const q0 = sample(r.slice(1), !!(r[0] & 2), hz), q = thin(q0);
     strip(q, -1.9, 1.9, ballast, 0, V, I);
-    strip(q, -1.25, 1.25, sleepers, 0, PV, PI);
+    strip(q, -1.25, 1.25, sleepers, 0.03, V, I); // (with the asphalt: wide enough to see from afar, where the paint is left out)
     strip(q, -0.8, -0.68, steel, 0, PV, PI); strip(q, 0.68, 0.8, steel, 0, PV, PI);
     // a train now and then on a long enough line
-    if (q.L[q.L.length - 1] > 600) lanes.push({ q, off: 0, fast: false, i: lanes.length, train: true });
+    if (q.L[q.L.length - 1] > 600) lanes.push({ q: q0, off: 0, fast: false, i: lanes.length, train: true });
   }
   return { road: { V: Float32Array.from(V), I: Uint32Array.from(I) }, paint: { V: Float32Array.from(PV), I: Uint32Array.from(PI) }, lanes };
 }
@@ -176,7 +203,7 @@ export function bldGeom(osm, hz) {
 export class Traffic {
   /** @param {Lane[]} lanes */
   constructor(lanes) {
-    /** @type {{ lane: Lane, at: number, v: number, len: number, wid: number, hgt: number, c: [number, number, number], lorry: boolean, back?: number, gap?: number }[]} */
+    /** @type {{ lane: Lane, at: number, v: number, len: number, wid: number, hgt: number, c: [number, number, number], lorry: boolean, back?: number, gap?: number, c2?: [number, number, number] }[]} */
     this.cars = [];
     lanes.forEach((ln, li) => {
       const T = ln.q.L[ln.q.L.length - 1];
@@ -195,7 +222,6 @@ export class Traffic {
       }
     });
     const n = this.cars.length;
-    /** where the next vertex goes in V */ this._o = 0;
     this.V = new Float32Array(n * 2 * 20 * S);
     this.I = new Uint32Array(n * 2 * 30);
     for (let b = 0; b < n * 2; b++) for (let f = 0; f < 5; f++) {
@@ -203,32 +229,36 @@ export class Traffic {
       this.I.set([o, o + 1, o + 2, o, o + 2, o + 3], k);
     }
   }
-  /** every car's boxes at race time t, into V @param {number} t */
-  update(t) {
+  /**
+   * every car's boxes at race time t, into V; a car too far off to cover a pixel (cam: the lens, px: its size in
+   * pixels a metre away) is left out. @param {number} t @param {{ x: number, y: number } | null} [cam] @param {number} [px]
+   */
+  update(t, cam = null, px = 0) {
     const V = this.V;
-    let b = 0;
+    let b = 0, o = 0;
+    // (written in place: the arrays a corner made were most of a frame's time)
+    let cr = 0, cg = 0, cb = 0, nx = 0, ny = 0, nz = 0;
+    const put = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => {
+      V[o] = x; V[o + 1] = y; V[o + 2] = z; V[o + 3] = cr; V[o + 4] = cg; V[o + 5] = cb;
+      V[o + 6] = 0; V[o + 7] = 0; V[o + 8] = 0; V[o + 9] = 0; V[o + 10] = nx; V[o + 11] = ny; V[o + 12] = nz + 0.2; o += S;
+    };
+    /** a face: its shade, outward normal, then corners */
+    const face = (/** @type {number[]} */ c, /** @type {number} */ sh, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => {
+      cr = c[0] * sh; cg = c[1] * sh; cb = c[2] * sh; nx = x; ny = y; nz = z;
+    };
     const box = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z, /** @type {number} */ fx,
       /** @type {number} */ fy, /** @type {number} */ l, /** @type {number} */ w, /** @type {number} */ z0, /** @type {number} */ z1,
       /** @type {[number, number, number]} */ c) => {
-      const lx = -fy, ly = fx, hl = l / 2, hw = w / 2;
-      const P = (/** @type {number} */ a, /** @type {number} */ s) => [x + fx * a * hl + lx * s * hw, y + fy * a * hl + ly * s * hw];
-      const [p00, p10, p11, p01] = [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)];
-      const faces = [ // top, then the four sides: corners and outward normal
-        [[p00, z1], [p10, z1], [p11, z1], [p01, z1], 0, 0, 1, 1.12],
-        [[p10, z0], [p11, z0], [p11, z1], [p10, z1], fx, fy, 0, 0.95],
-        [[p01, z0], [p00, z0], [p00, z1], [p01, z1], -fx, -fy, 0, 0.8],
-        [[p11, z0], [p01, z0], [p01, z1], [p11, z1], lx, ly, 0, 0.9],
-        [[p00, z0], [p10, z0], [p10, z1], [p00, z1], -lx, -ly, 0, 0.75],
-      ];
-      for (const [a, b1, c1, d, nx, ny, nz, sh] of /** @type {any[]} */ (faces)) {
-        for (const [[px, py], pz] of [a, b1, c1, d]) {
-          V.set([px, py, z + pz, c[0] * sh, c[1] * sh, c[2] * sh, 0, 0, 0, 0, nx, ny, nz + 0.2], this._o);
-          this._o += S;
-        }
-      }
+      const lx = -fy, ly = fx, hl = l / 2, hw = w / 2, Z0 = z + z0, Z1 = z + z1;
+      const x00 = x - fx * hl - lx * hw, y00 = y - fy * hl - ly * hw, x10 = x + fx * hl - lx * hw, y10 = y + fy * hl - ly * hw;
+      const x11 = x + fx * hl + lx * hw, y11 = y + fy * hl + ly * hw, x01 = x - fx * hl + lx * hw, y01 = y - fy * hl + ly * hw;
+      face(c, 1.12, 0, 0, 1); put(x00, y00, Z1); put(x10, y10, Z1); put(x11, y11, Z1); put(x01, y01, Z1); // top, then the sides
+      face(c, 0.95, fx, fy, 0); put(x10, y10, Z0); put(x11, y11, Z0); put(x11, y11, Z1); put(x10, y10, Z1);
+      face(c, 0.8, -fx, -fy, 0); put(x01, y01, Z0); put(x00, y00, Z0); put(x00, y00, Z1); put(x01, y01, Z1);
+      face(c, 0.9, lx, ly, 0); put(x11, y11, Z0); put(x01, y01, Z0); put(x01, y01, Z1); put(x11, y11, Z1);
+      face(c, 0.75, -lx, -ly, 0); put(x00, y00, Z0); put(x10, y10, Z0); put(x10, y10, Z1); put(x00, y00, Z1);
       b++;
     };
-    this._o = 0;
     for (const car of this.cars) {
       const q = car.lane.q, T = q.L[q.L.length - 1];
       let a;
@@ -244,15 +274,16 @@ export class Traffic {
       const nx = q.nx[k], ny = q.ny[k], fx = ny, fy = -nx; // (along the way: the left normal turned right)
       const x = q.x[k] + (q.x[k + 1] - q.x[k]) * f + nx * car.lane.off, y = q.y[k] + (q.y[k + 1] - q.y[k]) * f + ny * car.lane.off;
       const z = q.z[k] + (q.z[k + 1] - q.z[k]) * f;
+      if (cam && px && Math.max(car.len, 3 * car.hgt) * px < Math.hypot(x - cam.x, y - cam.y)) continue; // (under a pixel: specks)
       if (car.gap) {
         box(x, y, z, fx, fy, car.len, car.wid, 0.6, car.hgt - 0.5, car.c);
-        box(x, y, z, fx, fy, car.len * 0.96, car.wid * 0.8, car.hgt - 0.5, car.hgt, /** @type {[number, number, number]} */ (mixc(car.c, [0.55, 0.56, 0.58], 0.7)));
+        box(x, y, z, fx, fy, car.len * 0.96, car.wid * 0.8, car.hgt - 0.5, car.hgt, (car.c2 ??= /** @type {[number, number, number]} */ (mixc(car.c, [0.55, 0.56, 0.58], 0.7))));
       } else if (car.lorry) {
         box(x - fx * 2, y - fy * 2, z, fx, fy, car.len - 4, car.wid, 0.5, car.hgt, car.c);
-        box(x + fx * (car.len / 2 - 1.2), y + fy * (car.len / 2 - 1.2), z, fx, fy, 2.4, car.wid, 0.5, 3.1, /** @type {[number, number, number]} */ (car.c.map((v) => v * 0.7)));
+        box(x + fx * (car.len / 2 - 1.2), y + fy * (car.len / 2 - 1.2), z, fx, fy, 2.4, car.wid, 0.5, 3.1, (car.c2 ??= /** @type {[number, number, number]} */ (car.c.map((v) => v * 0.7))));
       } else {
         box(x, y, z, fx, fy, car.len, car.wid, 0.25, 0.85, car.c);
-        box(x - fx * 0.3, y - fy * 0.3, z, fx, fy, car.len * 0.5, car.wid * 0.88, 0.85, car.hgt, /** @type {[number, number, number]} */ (mixc(car.c, [0.12, 0.14, 0.17], 0.6)));
+        box(x - fx * 0.3, y - fy * 0.3, z, fx, fy, car.len * 0.5, car.wid * 0.88, 0.85, car.hgt, (car.c2 ??= /** @type {[number, number, number]} */ (mixc(car.c, [0.12, 0.14, 0.17], 0.6))));
       }
     }
     return b;
