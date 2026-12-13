@@ -315,7 +315,7 @@ function makeSky(scn, F, Hv) {
   const tmp = canvas(1, 1);
   for (const cl of cloudsOf(R, over, pw, ph)) {
     // (low ones, far off, pale with the air and not so flat: thin and dark-based they read as blue-grey bars)
-    const w = cl.w, depth = cl.up / ph, hgt = w * (over ? 0.13 : 0.3) * (0.7 + 0.3 * depth), bx = w * 0.6;
+    const w = cl.w, depth = cl.up / ph, hgt = w * (over ? 0.2 : 0.3) * (0.7 + 0.3 * depth), bx = w * 0.6;
     const by = hgt * 1.9;
     const cw = Math.ceil(w * 1.2 * q) + 4, ch = Math.ceil(hgt * 2.3 * q) + 4;
     tmp.c.width = cw; tmp.c.height = ch; tmp.x.setTransform(q, 0, 0, q, 0, 0);
@@ -353,7 +353,7 @@ function veil(scn, x, w, h) {
 function cloudsOf(R, over, pw, ph) {
   return Array.from({ length: over ? 120 : 34 }, () => {
     const up = 3 + Math.pow(R.next(), over ? 1.15 : 1.5) * ph * 0.97;
-    return { u: R.next() * pw, up, w: up * R.range(over ? 2.2 : 1.3, over ? 4.5 : 2.6), seed: R.int(0, 1e6) };
+    return { u: R.next() * pw, up, w: up * R.range(over ? 1.8 : 1.3, over ? 3.4 : 2.6), seed: R.int(0, 1e6) };
   }).sort((a, b) => a.up - b.up);
 }
 /**
@@ -363,8 +363,8 @@ function cloudsOf(R, over, pw, ph) {
  *   }} o
  */
 function cloud(t, r2, { w, hgt, bx, by, over, real, lit, shadow }) {
-  for (let k = 0; k < (over ? 9 : 11); k++) {
-    const f = r2.range(0.04, 0.96), bump = Math.sin(f * Math.PI) ** 0.7;
+  for (let k = 0; k < (over ? 16 : 11); k++) {
+    const f = r2.range(0.04, 0.96), bump = Math.sin(f * Math.PI) ** (over ? 1.4 : 0.7);
     const r = hgt * (0.3 + bump * r2.range(0.35, 0.75)), px = bx - w / 2 + f * w, py = by - r * r2.range(0.45, 0.9);
     t.fillStyle = '#fff';
     if (real) {
@@ -381,6 +381,12 @@ function cloud(t, r2, { w, hgt, bx, by, over, real, lit, shadow }) {
   t.fillStyle = real ? g : lit; t.fillRect(0, 0, w * 1.2, hgt * 2.3);
   if (!real) { t.fillStyle = shadow; t.fillRect(0, by - hgt * 0.35, w * 1.2, hgt); }
   t.globalCompositeOperation = 'destination-out';
+  // a grey deck's base fades out: cut straight, the thin streaks read as hard grey slabs
+  if (over) {
+    const cut = t.createLinearGradient(0, by - hgt * 0.45, 0, by);
+    cut.addColorStop(0, 'rgba(0,0,0,0)'); cut.addColorStop(1, '#000');
+    t.fillStyle = cut; t.fillRect(0, by - hgt * 0.45, w * 1.2, hgt * 0.45);
+  }
   t.fillStyle = '#000'; t.fillRect(0, by - hgt * 0.04, w * 1.2, hgt * 2);
   t.globalCompositeOperation = 'source-over';
 }

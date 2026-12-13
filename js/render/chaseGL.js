@@ -45,8 +45,10 @@ export function glWanted() {
 function scrubCol(i, pc) {
   const base = rgb(['#4f6232', '#56693a', '#46592e', '#5d6c3c'][i % 4]);
   if (!pc) return base;
-  const lum = 0.3 * pc[0] + 0.55 * pc[1] + 0.15 * pc[2], k = clamp(0.36 / Math.max(0.05, lum), 0.7, 1.4);
-  return /** @type {[number, number, number]} */ (base.map((c, j) => clamp(c * 0.75 + pc[j] * k * 0.25, 0, 1)));
+  // (a bush's lit side, most of it, comes out a quarter over this: at the grass's own brightness, it was a pale
+  // ghost on the lawn; a bush stands darker than the grass round it)
+  const lum = 0.3 * pc[0] + 0.55 * pc[1] + 0.15 * pc[2], k = clamp(0.3 / Math.max(0.05, lum), 0.6, 1.2);
+  return /** @type {[number, number, number]} */ (base.map((c, j) => clamp((c * 0.75 + pc[j] * k * 0.25) * 0.8, 0, 1)));
 }
 /** @param {string} hex @returns {[number, number, number]} */
 function rgb(hex) {

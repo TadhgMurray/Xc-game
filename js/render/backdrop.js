@@ -334,6 +334,8 @@ export function makeBackdrop(sc, w, h, kind, realHills = false) {
           y0 - amp * (0.5 + wave + rough * 0.12 * Math.sin(t * TAU * 13 + ph[2]) + rough * 0.06 * (r2.next() - 0.5))]);
       }
       if (!realHills) wrap(() => poly(x, col, 0, h, ...pts.flat(), w, h));
+      // with the real hills behind, there is no painted ridge: what stands on one stands at the foot
+      else for (const p of pts) p[1] = h - (h - p[1]) * 0.2;
       return pts;
     },
     buildings: (col, hmin, hmax, windows, tanks = false) => {
