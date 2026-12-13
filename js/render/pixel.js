@@ -75,6 +75,16 @@ export function scenePalette(theme, course = {}) {
     [theme.back, 7, 0.6, 0.5], [mix(theme.back, theme.sky[1], 0.5), 5, 0.5, 0.5]];
   for (const [h, n, d, l] of ramps) ramp(h, n, d, l).forEach(add);
   for (let i = 0; i <= 6; i++) add(hexToRgb(mix(theme.sky[0], theme.sky[1], i / 6)));
+  // the sky as it is drawn (chaseBaked.js sky(): from a darker top through the middle to a paler foot), and that with
+  // the sun's glow and the clouds' white over it: snapped to the nearest of the few sky colours above, the glow and the
+  // clouds' soft edges came out as a lavender band and streaks of strong blue
+  const top = mix(theme.sky[0], '#3c4a5c', 0.12), mid = mix(mix(theme.sky[0], '#ffffff', 0.4), theme.sky[1], 0.3); // (chaseBaked skyMid)
+  const low = mix(mix(theme.sky[1], theme.sky[0], 0.18), '#ffffff', 0.08);
+  for (let i = 0; i <= 10; i++) {
+    const c = i <= 6 ? mix(top, mid, i / 6) : mix(mid, low, (i - 6) / 4);
+    for (const [w, a] of [['#ffffff', 0], ['#fffae6', 0.2], ['#fffae6', 0.45], ['#ffffff', 0.3], ['#ffffff', 0.6], ['#c8ccd4', 0.4]])
+      add(hexToRgb(mix(c, /** @type {string} */ (w), /** @type {number} */ (a))));
+  }
   ramp(theme.sky[0], 5, 0.55, 0.5).forEach(add);
   ramp(mix(theme.sky[1], '#ffffff', 0.5), 5, 0.55, 0.6).forEach(add);
   for (const [h, n] of NATURAL) ramp(h, n).forEach(add);

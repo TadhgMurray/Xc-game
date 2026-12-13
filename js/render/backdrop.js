@@ -146,12 +146,14 @@ const KINDS = {
   },
   raceway: ({ x, w, h, haze, far, mid, ridge, seed, dots }) => {
     ridge(far, h * 0.8, h * 0.2, 0.3, seed);
-    const mx = w * 0.5; x.fillStyle = mid;
-    x.beginPath(); x.moveTo(mx - 600, h); x.quadraticCurveTo(mx - 200, h * 0.1, mx + 80, h * 0.12);
-    x.quadraticCurveTo(mx + 400, h * 0.2, mx + 700, h); x.fill();
-    x.strokeStyle = mix('#cfcabd', haze, 0.3); x.lineWidth = 3;
-    polyline(x, mx - 500, h * 0.9, mx - 150, h * 0.55, mx - 260, h * 0.4, mx + 40, h * 0.18, mx + 300, h * 0.42,
-      mx + 120, h * 0.6, mx + 560, h * 0.92);
+    // (the mountain the circuit climbs as high as it stands from a few kilometres off, its road a thin pale line: up
+    // to nine tenths of the strip it was a great flat slope with straight edges over the course, a white zigzag on it)
+    const mx = w * 0.5, Y = (/** @type {number} */ f) => h - (1 - f) * h * 0.45; x.fillStyle = mid;
+    x.beginPath(); x.moveTo(mx - 600, h); x.quadraticCurveTo(mx - 200, Y(0.1), mx + 80, Y(0.12));
+    x.quadraticCurveTo(mx + 400, Y(0.2), mx + 700, h); x.fill();
+    x.strokeStyle = mix('#cfcabd', haze, 0.55); x.lineWidth = 1.5;
+    polyline(x, mx - 500, Y(0.9), mx - 150, Y(0.55), mx - 260, Y(0.4), mx + 40, Y(0.18), mx + 300, Y(0.42),
+      mx + 120, Y(0.6), mx + 560, Y(0.92));
     dots(shade(mid, -0.1), 0.85);
     x.fillStyle = mix('#e8e4da', haze, 0.3); x.fillRect(w * 0.15, h * 0.86, 120, h * 0.1);
     x.fillStyle = mix('#b33', haze, 0.4); x.fillRect(w * 0.15, h * 0.84, 120, 4);
@@ -164,12 +166,14 @@ const KINDS = {
       wrap(() => { x.fillStyle = wall; x.fillRect(fx, h - fh, fw, fh); poly(x, roof, fx - 4, h - fh, fx + fw / 2,
         h - fh - 12, fx + fw + 4, h - fh); });
     }
-    const tx = w * 0.55; x.fillStyle = wall; x.fillRect(tx, h * 0.35, 18, h * 0.65);
-    poly(x, roof, tx - 2, h * 0.35, tx + 9, h * 0.26, tx + 20, h * 0.35);
-    x.fillStyle = shade(wall, -0.2); x.fillRect(tx + 6, h * 0.4, 6, 9);
+    // (the church tower and the poplars of the windbreaks as tall as they stand kilometres off: at half the strip's
+    // height and more, they were pale spikes standing up into the sky all round)
+    const tx = w * 0.55, t0 = h * 0.78; x.fillStyle = wall; x.fillRect(tx, t0, 10, h - t0);
+    poly(x, roof, tx - 1, t0, tx + 5, t0 - h * 0.05, tx + 11, t0);
+    x.fillStyle = shade(wall, -0.2); x.fillRect(tx + 3, t0 + 3, 4, 5);
     for (let i = 0; i < 40; i++) {
-      const px = R.range(0, w), ph2 = R.range(0.3, 0.55) * h;
-      wrap(() => { x.fillStyle = mix('#6b6a5a', haze, 0.5); x.beginPath(); x.ellipse(px, h - ph2 / 2, 5, ph2 / 2, 0, 0,
+      const px = R.range(0, w), ph2 = R.range(0.08, 0.16) * h;
+      wrap(() => { x.fillStyle = mix('#6b6a5a', haze, 0.5); x.beginPath(); x.ellipse(px, h - ph2 / 2, 2.5, ph2 / 2, 0, 0,
         TAU); x.fill(); });
     }
   },
@@ -179,11 +183,13 @@ const KINDS = {
     const trunk = mix(shade(th.back, -0.3), haze, 0.35), crown = mix(shade(th.back, -0.12), haze, 0.3),
       crown2 = mix(shade(th.back, -0.22), haze, 0.3);
     for (let i = 0; i < 170; i++) {
-      const px = R.range(0, w), tall = R.range(0.38, 0.78) * h, cw = R.range(7, 16), lean = R.range(-3, 3);
-      const tufts = [0, 1, 2, 3].map(() => [R.range(-cw * 0.7, cw * 0.7), R.range(-3, 7), cw * R.range(0.3, 0.55),
-        R.range(2.5, 5), R.chance(0.5)]);
+      // (as tall as the wood's own trees stand on the skyline, a kilometre and more off: at three or four times that,
+      // their crowns were scattered green blobs up the whole sky)
+      const px = R.range(0, w), tall = R.range(0.14, 0.26) * h, cw = R.range(4, 8), lean = R.range(-1, 1);
+      const tufts = [0, 1, 2, 3].map(() => [R.range(-cw * 0.6, cw * 0.6), R.range(-1.5, 3), cw * R.range(0.35, 0.6),
+        R.range(1.5, 3), R.chance(0.5)]);
       wrap(() => {
-        x.strokeStyle = trunk; x.lineWidth = 1.4; polyline(x, px, h, px + lean, h - tall);
+        x.strokeStyle = trunk; x.lineWidth = 1; polyline(x, px, h, px + lean, h - tall);
         for (const [dx, dy, rx, ry, dk] of tufts) {
           x.fillStyle = dk ? crown2 : crown; x.beginPath();
           x.ellipse(px + lean + Number(dx), h - tall + Number(dy), Number(rx), Number(ry), 0, 0, TAU); x.fill();

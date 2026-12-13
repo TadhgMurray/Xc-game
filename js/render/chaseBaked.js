@@ -232,6 +232,8 @@ function shine({ x, R, real, wrap }, sky, n) {
 /** how foggy it is (0..1) @param {Scn} scn */
 const fogOf = (scn) => scn.wxs?.fog ?? (scn.sc.course.weather === 'fog' ? 1 : 0);
 
+/** the sky's middle colour, between its blue and its pale foot @param {{ sky: string[] }} th */
+export const skyMid = (th) => mix(mix(th.sky[0], '#ffffff', 0.4), th.sky[1], 0.3);
 /**
  * The sky: a gradient (in flat steps in the pixel style), then the cloud panorama, darkened in rain.
  * @param {Scn} scn @param {Ctx} ctx @param {number} W @param {number} Hv @param {number} horizon
@@ -241,7 +243,9 @@ export function sky(scn, ctx, W, Hv, horizon) {
   // shows below the horizon afterwards the land has a hole in it
   if (/** @type {any} */ (globalThis).__inspect?.sky) { ctx.fillStyle = '#ff00ff'; ctx.fillRect(-W, -Hv, 3 * W, 3 * Hv); return; }
   const cv = scn.cv, th = scn.th, F = cv.F, sc = scn.sc, dark = scn.wxs?.dark ?? 0, fogK = fogOf(scn);
-  const g = ctx.createLinearGradient(0, horizon - Hv * 0.75, 0, horizon), mid = mix(th.sky[0], th.sky[1], 0.55);
+  // (the middle of the sky the blue paled with white, then warmed: straight from the blue to the cream it went
+  // through a grey lavender, a band of it across the sky)
+  const g = ctx.createLinearGradient(0, horizon - Hv * 0.75, 0, horizon), mid = skyMid(th);
   const top = mix(th.sky[0], '#3c4a5c', 0.12 + dark * 0.4), low = mix(mix(th.sky[1], th.sky[0], 0.18), '#ffffff', 0.08);
   /** @type {[number, string][]} */
   const stops = [[0, mix(top, '#8a9098', fogK * 0.6)], [0.62, mix(mid, '#9aa0a6', dark * 0.35 + fogK * 0.5)],
@@ -305,7 +309,9 @@ function makeSky(scn, F, Hv) {
   x.scale(q, q);
   const over = wx !== 'clear', rain = wx === 'rain' || wx === 'drizzle', haze = mix(th.sky[1], '#ffffff', 0.1);
   const lit = mix(th.sky[1], '#ffffff', over ? 0.3 : 0.65);
-  const shadow = mix(th.sky[0], over ? '#4a5058' : '#77808c', [0.4, 0.45, 0.6][Number(over) + Number(over && rain)]);
+  // (a fair-weather cloud's base a soft grey of the sky round it: of the deep blue overhead, it was a streak of strong
+  // blue under each cloud, low down in the pale sky)
+  const shadow = over ? mix(th.sky[0], '#4a5058', rain ? 0.6 : 0.45) : mix(mix(th.sky[0], th.sky[1], 0.5), '#9aa2ac', 0.5);
   const tmp = canvas(1, 1);
   for (const cl of cloudsOf(R, over, pw, ph)) {
     // (low ones, far off, pale with the air and not so flat: thin and dark-based they read as blue-grey bars)

@@ -861,8 +861,12 @@ export class GroundGL {
       let base = SURF[terr] ?? th.dirt;
       if (terr === 'grass') base = lawn;
       if (terr === 'mud') base = mudC;
-      base = v.scn?.courseColor(/** @type {any} */ ({ s }), base) ?? base;
-      if (inF(water, s + 0.01)) base = Math.floor(s) % 3 ? '#6c7f86' : '#8ea3a8'; // a ford
+      // (the grass told by its kind, not by its colour: shaded a little metre by metre below, it was never the lawn's
+      // colour exactly, and so never took the photograph's: a green course across a dry country's beige field)
+      let lawnHere = terr === 'grass';
+      const sh = v.scn ? (/** @type {string} */ c) => v.scn?.courseColor(/** @type {any} */ ({ s }), c) ?? c : (/** @type {string} */ c) => c;
+      base = sh(base);
+      if (inF(water, s + 0.01)) { base = Math.floor(s) % 3 ? '#6c7f86' : '#8ea3a8'; lawnHere = false; } // a ford
       for (const f of OFF) {
         // the racing line down the middle: a few metres, however wide the course (by half its width, the wide start
         // field was a pale shape the size of a field, crossed again later, with hard straight sides)
@@ -872,7 +876,7 @@ export class GroundGL {
         let col = base;
         /** @type {number[]} */ let w;
         if (terr === 'grass') {
-          if (base === lawn) col = grassAt(x, y, 1 - line * 0.5, s);
+          if (lawnHere) col = sh(grassAt(x, y, 1 - line * 0.5, s));
           col = mix(mix(col, '#e6dca0', 0.12 * line), mudC, m * 0.6 * line);
           w = [1 - m * 0.7 * line, 0, m * 0.7 * line, 0];
         } else if (terr === 'woods' || terr === 'dirt') {
