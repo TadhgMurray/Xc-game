@@ -757,10 +757,14 @@ export class ChaseScenery {
     }
     const g = th.rough;
     ctx.lineCap = 'round'; ctx.lineWidth = lw * (real ? 1 : 1.5);
-    ctx.strokeStyle = shade(g, real ? -0.32 : -0.25); ctx.stroke(P.d);
+    // half see-through, so each takes the ground's own colour under it (solid, in the theme's one grass colour, over the
+    // photograph's ground they read as dark specks, dirt scattered on the grass)
+    ctx.globalAlpha = 0.5;
+    ctx.strokeStyle = shade(g, real ? -0.17 : -0.2); ctx.stroke(P.d);
     ctx.strokeStyle = shade(g, -0.1); ctx.stroke(P.m);
     ctx.strokeStyle = mix(g, '#f1edc0', 0.3); ctx.stroke(P.l);
     ctx.strokeStyle = mix(g, '#d9c26a', 0.5); ctx.stroke(P.y);
+    ctx.globalAlpha = 1;
     ctx.fillStyle = '#8a5a2c'; ctx.fill(P.f1); ctx.fillStyle = '#b07a36'; ctx.fill(P.f2); ctx.fillStyle = '#6e4a2a'; ctx.fill(P.f3);
     ctx.fillStyle = shade(th.dirt, -0.12); ctx.fill(P.c);
     ctx.fillStyle = mix(th.dirt, '#fff2d6', 0.12); ctx.fill(P.cl);
@@ -818,7 +822,7 @@ export class ChaseScenery {
       return;
     }
     if (t === 'grass' || t === 'woods' || (t === 'dirt' && !on)) blades(
-        [P.d, P.m, P.l, P.y][rank(h2, [0.4, 0.8, 0.93])], [x, y, k * tall], salt, h2);
+        [P.d, P.m, P.l, P.y][rank(h2, [0.22, 0.72, 0.9])], [x, y, k * tall], salt, h2);
     else if (t !== 'paved' && H1(salt, 809) < 0.25) { // now and then a clod or a stone, its shadow side
       const r = (0.02 + h2 * 0.035) * k, ry = r * clamp(Math.abs(B.vy) / Math.max(1, k) * 2.2, 0.3, 0.7);
       const pc = h2 < 0.5 ? P.c : P.cl;
