@@ -23,7 +23,7 @@ import * as TUT from './tutorial.js';
 import { setCareerOwner } from '../game/profiles.js';
 import { setBookCareer } from '../game/records.js';
 import { $, $$, $opt, hit, courseOf, DIVS, teamScores } from './screenTypes.js';
-import { onPage, ask, bandPage, panel, tableHtml, BIG } from './pageKit.js';
+import { onPage, ask, bandPage, panel, tableHtml, BIG, plural } from './pageKit.js';
 import { createCareer } from './careerCreate.js';
 import {
   stars, potStars, pct, sgn, wks, newsLines, roundA, WHY_SHORT, trophyCls, flashPanel, meter, formGuide, formChart,
@@ -477,7 +477,7 @@ function summary(app, c) {
   const rows = c.history.map((x) => `<tr><td>${x.s}</td><td>${LEVEL[x.tier]}</td><td>${esc(x.meet)}</td><td>${raceCol(x)}</td><td class="r">${x.place ? ordinal(x.place) + ' / ' + x.of : 'DNS'}</td><td class="r">${x.time ? fmtTime(x.time, x.track ? 2 : 1) : '—'}</td></tr>`).join('');
   bandPage(app, {
     crumbs: '<span class="tag">Career complete</span>', title: esc(fullName(c.ath)),
-    head: `<p class="lead">${c.season} seasons, ${h.length} races, ${wins} wins, ${titles.length} titles, peak ${peak} OVR</p>`, style: 'display:grid;gap:24px',
+    head: `<p class="lead">${plural(c.season, 'season')}, ${plural(h.length, 'race')}, ${plural(wins, 'win')}, ${plural(titles.length, 'title')}, peak ${peak} OVR</p>`, style: 'display:grid;gap:24px',
     body: `<div class="chips">${trophyChips(c) || '<span class="muted">No championship podiums.</span>'}</div>${honoursPanel(c)}${bestsPanel(c, { all: true })}${trackRecordsPanel(c, { all: true })}${panel('Head to head', h2hTable(c))}${bodySeasonPanel(c, bodyHist(c).filter((x) => x.kind === 'injury'), 'Injury history', { career: true })}${tableHtml(['Season', 'Level', 'Meet', 'Race', ['Place', 'class="r"'], ['Time', 'class="r"']], rows, 'res')}<div class="btn-row">${c.mp ? '<button class="btn go" data-x="mp">Continue</button>' : '<button class="btn go" data-x="new">Start a new career</button><button class="btn" data-x="menu">Menu</button>'}</div>`,
   });
   onPage({ sel: '[data-x]', click: (b) => { const x = b.dataset.x; if (x === 'mp') return hub(app, c); K.deleteCareer(); if (x === 'new') createCareer(app, (nc) => hub(app, nc)); else app.home(); } });

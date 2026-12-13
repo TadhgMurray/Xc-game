@@ -133,6 +133,9 @@ void main() {
     float leaf = mix(lf * 0.65 + lf2 * 0.35, 0.5, far);
     // the rim, where a clump turns away from the lens: leaves against the sky, gaps between them
     float rim = 1.0 - abs(dot(n, e));
+    // (a clump's inside, seen with the lens in it or under it: its far faces were big dark facets across the sky and
+    // the ground. Near the lens a clump shows only the side turned to it)
+    if (dot(n, e) < 0.0 && hash3(floor(vP * 2.2) + 3.1) > smoothstep(25.0, 50.0, vD)) discard;
     if (leaf + (1.0 - vW.x) * 0.9 < smoothstep(0.55, 1.0, rim) * (1.0 - far) * 0.95 + (1.0 - vW.x) * 0.35) discard;
     if (vD < 12.0 && hash3(floor(vP * 2.2)) > smoothstep(3.0, 12.0, vD)) discard;
     float l = dot(n, uSun) + (leaf - 0.5) * 1.1 + (vW.z - 0.5) * 0.5;

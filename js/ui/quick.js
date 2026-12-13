@@ -142,7 +142,7 @@ function quickState(s, preset) {
   return {
     kind, track: preset.track ?? s.track ?? 'hayward', ev: s.ev ?? {}, course: preset.course ?? s.course ?? 'vcp', div: s.div ?? 'hsB',
     field: s.field ?? 'inv', role: s.role ?? 'race', level: s.level ?? 'star', str: s.str && s.str in STRENGTHS ? s.str : 'allround',
-    name: s.name ?? 'Jordan Reyes', players: clamp(Number(s.players) || 1, 1, 4), mp: localPlayers(s.mp), screen: s.screen,
+    name: s.name ?? 'Jordan Reyes', leg: s.leg, players: clamp(Number(s.players) || 1, 1, 4), mp: localPlayers(s.mp), screen: s.screen,
   };
 }
 /** @param {QuickState} st */

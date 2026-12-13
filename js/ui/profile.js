@@ -6,7 +6,7 @@ import { KITS } from '../game/multi.js';
 import * as P from '../game/profiles.js';
 import { backend, whoAmI, signIn, signUp, signOut, pullProfile, pushProfile } from '../net/account.js';
 import { factsRow } from './facts.js';
-import { q, val, hit, onPage, ask, kitDot, kitButtons, or, bandPage, panel, tableHtml } from './pageKit.js';
+import { q, val, hit, onPage, ask, kitDot, kitButtons, or, bandPage, panel, tableHtml, plural } from './pageKit.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {ReturnType<typeof P.activeProfile>} Profile */
@@ -38,7 +38,7 @@ export function onWho(app, b, rerender) {
 export function switchModal(app, done) {
   const st = P.loadProfiles();
   const m = app.modal(`<h3>Who's playing?</h3>
-    <div class="pf-pick">${st.list.map((/** @type {Profile} */ p) => `<button class="pf-row ${p.id === st.active ? 'on' : ''}" data-pid="${esc(p.id)}">${kitDot(p.kit)}<b>${esc(p.name)}</b><small>${P.totals(p.stats).races} races</small></button>`).join('')}</div>
+    <div class="pf-pick">${st.list.map((/** @type {Profile} */ p) => `<button class="pf-row ${p.id === st.active ? 'on' : ''}" data-pid="${esc(p.id)}">${kitDot(p.kit)}<b>${esc(p.name)}</b><small>${plural(P.totals(p.stats).races, 'race')}</small></button>`).join('')}</div>
     ${st.list.length < P.MAX_PROFILES ? `<div class="pf-new"><label class="label" for="pf-nn">New player</label><div class="mp-join-row"><input type="text" id="pf-nn" maxlength="24" autocomplete="off" placeholder="Name"><button class="btn" data-add="1">Add</button></div></div>` : ''}
     <div class="btn-row"><button class="btn ghost" data-x="1">Close</button></div>`);
   m.onclick = (e) => {
@@ -73,7 +73,7 @@ function recentRow(r) {
   return `<li><span>${esc(r.what)}${sub}</span><span class="r">${ordinal(r.pl)} of ${r.of}<small>${fmtTime(r.t)}${r.mode ? `, ${esc(MODE[r.mode] ?? '')}` : ''}</small></span></li>`;
 }
 /** @param {{ name: string, kind: string, line?: string, over?: boolean, races?: number, wins?: number, titles?: number }} x */
-const saveRow = (x) => `<li><span>${esc(x.name)}<small>${esc(KIND[x.kind] ?? '')}${x.line ? `, ${esc(x.line)}` : ''}${x.over ? ', finished' : ''}</small></span><span class="r">${x.races ? `${x.races} races` : ''}<small>${x.wins ? `${x.wins} wins` : ''}${x.titles ? `${x.wins ? ', ' : ''}${x.titles} titles` : ''}</small></span></li>`;
+const saveRow = (x) => `<li><span>${esc(x.name)}<small>${esc(KIND[x.kind] ?? '')}${x.line ? `, ${esc(x.line)}` : ''}${x.over ? ', finished' : ''}</small></span><span class="r">${x.races ? plural(x.races, 'race') : ''}<small>${x.wins ? plural(x.wins, 'win') : ''}${x.titles ? `${x.wins ? ', ' : ''}${plural(x.titles, 'title')}` : ''}</small></span></li>`;
 
 // shared careers (and the career code under them) load with the profile page, not with the menu
 /** @type {typeof import('../game/mpCareer.js') | null} */
