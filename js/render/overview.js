@@ -582,9 +582,11 @@ function photoOf(id, again) {
   }
   return null;
 }
+/** venues whose card picture is a map drawn from their LiDAR (land shaded, contours, each tree), no photo being free */
+const RELIEF = new Set(['abbotstown', 'belgrade', 'fukuoka', 'holyrood', 'kololo', 'moesgaard', 'parliament']);
 /** the photograph under the course @param {Sheet} m @param {HTMLImageElement} im */
 function paintPhoto({ ctx, course, sc, ox, oy, W, H }, im) {
-  ctx.fillStyle = '#6f7a52'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = RELIEF.has(course.id) ? '#d6deb2' : '#6f7a52'; ctx.fillRect(0, 0, W, H);
   ctx.save();
   ctx.setTransform(ctx.getTransform().multiply(new DOMMatrix([sc, 0, 0, sc, ox, oy])).multiply(new DOMMatrix(PHOTO_MAPS[course.id])));
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
@@ -611,11 +613,14 @@ function paintBase(ctx, W, H, course, opts) {
   const path = coursePath(course), pad = mini ? 6 : 10, L = course.lap;
   // a map in its own 0-100 square, framed whole; one in metres off an aerial (Mt. SAC's), framed on the course
   let [bx0, by0, bx1, by1] = [0, 0, 100, 100];
-  if (course.map.some(([x, y]) => x < -1 || y < -1 || x > 101 || y > 101)) {
+  // a card (small, no labels) on a photograph: framed on the course itself, the photo filling round it (framed on the
+  // map's whole square, a long thin course was a sliver in the middle of a wide card)
+  const tight = !full && !mini && !!photoOf(course.id);
+  if (tight || course.map.some(([x, y]) => x < -1 || y < -1 || x > 101 || y > 101)) {
     [bx0, by0, bx1, by1] = [Infinity, Infinity, -Infinity, -Infinity];
     for (const [x, y] of course.map) { bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x); by1 = Math.max(by1, y); }
   }
-  const sc = Math.min((W - pad * 2) / Math.max(1, bx1 - bx0), (H - pad * 2) / Math.max(1, by1 - by0));
+  const sc = Math.min((W - pad * 2) / Math.max(1, bx1 - bx0), (H - pad * 2) / Math.max(1, by1 - by0)) * (tight ? 0.92 : 1);
   const ox = W / 2 - ((bx0 + bx1) / 2) * sc, oy = H / 2 - ((by0 + by1) / 2) * sc;
   /** @param {Pt} p @returns {Pt} */
   const P = (p) => [ox + p[0] * sc, oy + p[1] * sc];
