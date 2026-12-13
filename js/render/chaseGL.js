@@ -493,8 +493,8 @@ export class GroundGL {
     if (osm) {
       const hz = (/** @type {number} */ x, /** @type {number} */ y) => meshZ(G, x, y), none = [tex.verge, tex.verge, tex.verge, tex.verge];
       const R = roadGeom(osm, hz);
-      if (R.road.I.length) this.meshes.push(this.mesh(R.road.V, R.road.I, none, [0.003, 0.05]));
-      if (R.paint.I.length) this.meshes.push(this.mesh(R.paint.V, R.paint.I, none, [0.004, 0.08]));
+      if (R.road.I.length) this.meshes.push(this.mesh(R.road.V, R.road.I, none, [0.002, 0.035]));
+      if (R.paint.I.length) this.meshes.push(this.mesh(R.paint.V, R.paint.I, none, [0.0026, 0.045]));
       yield;
       const B = bldGeom(osm, hz);
       if (B.I.length) this.meshes.push(this.mesh(B.V, B.I, none, [0, 0]));

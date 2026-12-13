@@ -14,7 +14,7 @@ draws past the course (a motorway in the valley below, the houses along the ridg
   --minarea m2 dropped). Buildings are closed ways and the closed outer rings of multipolygon relations.
 Railways (rail, light rail, narrow gauge; not in tunnels, yards or sidings) go to a key of their own, rails.
 What lies on the course itself is left out: buildings within --clear metres of its line, and the stretches of a road
-or railway (not a bridge) that come within its half width plus --rclear of it (where it crosses or runs along it).
+or railway (not a bridge) that run along it within its half width plus --rclear (one crossing it is kept whole).
 Writes OSM = { roads: [[kind, width, flags, x0, y0, x1, y1, ...]], blds: [[height, x0, y0, ...]],
   rails: [[flags, x0, y0, ...]] (only when there are any) }, coordinates rounded to 0.1 m;
 flags: 1 one-way, 2 a bridge (its height from its ends, not the land under it).
@@ -62,7 +62,16 @@ def clear_runs(pts, gap):
         n = max(1, int(math.hypot(x1 - x0, y1 - y0) / 2))
         s += [(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n) for k in range(n)]; vert += [True] + [False] * (n - 1)
     s.append(pts[-1]); vert.append(True)
-    ok = dist(s) > gap
+    # only where it runs along the course is it cut; where it crosses (at an angle) it goes on under the course,
+    # which is drawn over it (a gap there showed as a road stopping short either side)
+    dd, ii = LINE.query(np.asarray(s))
+    ok = dd > gap
+    for k in np.nonzero(~ok)[0]:
+        a, b = s[max(0, k - 1)], s[min(len(s) - 1, k + 1)]
+        j = ii[k]; j0, j1 = max(0, j - 3), min(len(P['X']) - 1, j + 3)
+        rx, ry = b[0] - a[0], b[1] - a[1]; cx, cy = P['X'][j1] - P['X'][j0], P['Y'][j1] - P['Y'][j0]
+        n = math.hypot(rx, ry) * math.hypot(cx, cy)
+        if n > 0 and abs(rx * cx + ry * cy) / n < 0.6: ok[k] = True  # more than 53 degrees across it
     runs, cur = [], []
     for k, p in enumerate(s):
         if ok[k] and (vert[k] or not cur or k + 1 == len(s) or not ok[k + 1]): cur.append(p)

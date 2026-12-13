@@ -47,7 +47,7 @@ function sample(xy, bridge, hz) {
 }
 
 /**
- * The roads' asphalt and their paint. @param {{ roads: any[][] }} osm @param {(x: number, y: number) => number} hz
+ * The roads' asphalt and their paint, and the railways. @param {{ roads: any[][], rails?: number[][] }} osm @param {(x: number, y: number) => number} hz
  * @returns {{ road: { V: Float32Array, I: Uint32Array }, paint: { V: Float32Array, I: Uint32Array }, lanes: Lane[] }}
  */
 export function roadGeom(osm, hz) {
@@ -88,10 +88,20 @@ export function roadGeom(osm, hz) {
       strip(q, -0.2, -0.06, yellow, 0, PV, PI); strip(q, 0.06, 0.2, yellow, 0, PV, PI);
     }
   }
+  // the railways: a bed of ballast, the sleepers' dark band and two steel rails on it
+  const ballast = rgb('#8e8a84'), sleepers = rgb('#5b4c40'), steel = rgb('#cfd2d6');
+  for (const r of osm.rails ?? []) {
+    const q = sample(r.slice(1), !!(r[0] & 2), hz);
+    strip(q, -1.9, 1.9, ballast, 0, V, I);
+    strip(q, -1.25, 1.25, sleepers, 0, PV, PI);
+    strip(q, -0.8, -0.68, steel, 0, PV, PI); strip(q, 0.68, 0.8, steel, 0, PV, PI);
+    // a train now and then on a long enough line
+    if (q.L[q.L.length - 1] > 600) lanes.push({ q, off: 0, fast: false, i: lanes.length, train: true });
+  }
   return { road: { V: Float32Array.from(V), I: Uint32Array.from(I) }, paint: { V: Float32Array.from(PV), I: Uint32Array.from(PI) }, lanes };
 }
 
-/** @typedef {{ q: ReturnType<typeof sample>, off: number, fast: boolean, i: number }} Lane a motorway lane: its road's
+/** @typedef {{ q: ReturnType<typeof sample>, off: number, fast: boolean, i: number, train?: boolean }} Lane a motorway lane: its road's
  * line, how far right of its middle (on the way's left normal: negative is right) and whether it's the fast lane */
 
 /**
@@ -166,10 +176,16 @@ export function bldGeom(osm, hz) {
 export class Traffic {
   /** @param {Lane[]} lanes */
   constructor(lanes) {
-    /** @type {{ lane: Lane, at: number, v: number, len: number, wid: number, hgt: number, c: [number, number, number], lorry: boolean }[]} */
+    /** @type {{ lane: Lane, at: number, v: number, len: number, wid: number, hgt: number, c: [number, number, number], lorry: boolean, back?: number, gap?: number }[]} */
     this.cars = [];
     lanes.forEach((ln, li) => {
       const T = ln.q.L[ln.q.L.length - 1];
+      if (ln.train) { // a train of 3 to 6 coaches, along the line and gone, then back again a while later
+        const nc = 3 + Math.floor(H1(li, 9) * 4), c = rgb(['#c8312b', '#2f5d8a', '#e3e1d8', '#3d6b3f', '#d9a72e'][Math.floor(H1(li, 10) * 5)]);
+        const at = H1(li, 11) * (T + 4000), v = 22 + H1(li, 12) * 10;
+        for (let j = 0; j < nc; j++) this.cars.push({ lane: ln, at, v, len: 19.5, wid: 2.9, hgt: 3.9, c: j ? c : /** @type {[number, number, number]} */ (c.map((x) => x * 0.82)), lorry: false, back: j * 20.5, gap: 4000 });
+        return;
+      }
       // a car every 45 m or so on average, bunched (the fast lane busier)
       for (let a = H1(li, 5) * 40; a < T; a += 18 + H1(li * 977 + Math.round(a), 6) * (ln.fast ? 40 : 70)) {
         const r = H1(li * 131 + Math.round(a), 7), lorry = !ln.fast && r < 0.14;
@@ -215,8 +231,11 @@ export class Traffic {
     this._o = 0;
     for (const car of this.cars) {
       const q = car.lane.q, T = q.L[q.L.length - 1];
-      let a = (car.at + car.v * t) % T;
-      if (a < 0) a += T;
+      let a;
+      if (car.gap) { // a train's coach: not drawn while the train is away
+        a = ((car.at + car.v * t) % (T + car.gap)) - (car.back ?? 0);
+        if (a < 10 || a > T - 10) continue;
+      } else { a = (car.at + car.v * t) % T; if (a < 0) a += T; }
       // the sample it's on (the line is every 2 m)
       let k = Math.min(q.L.length - 2, Math.floor((a / T) * (q.L.length - 1)));
       while (k > 0 && q.L[k] > a) k--;
@@ -225,7 +244,10 @@ export class Traffic {
       const nx = q.nx[k], ny = q.ny[k], fx = ny, fy = -nx; // (along the way: the left normal turned right)
       const x = q.x[k] + (q.x[k + 1] - q.x[k]) * f + nx * car.lane.off, y = q.y[k] + (q.y[k + 1] - q.y[k]) * f + ny * car.lane.off;
       const z = q.z[k] + (q.z[k + 1] - q.z[k]) * f;
-      if (car.lorry) {
+      if (car.gap) {
+        box(x, y, z, fx, fy, car.len, car.wid, 0.6, car.hgt - 0.5, car.c);
+        box(x, y, z, fx, fy, car.len * 0.96, car.wid * 0.8, car.hgt - 0.5, car.hgt, /** @type {[number, number, number]} */ (mixc(car.c, [0.55, 0.56, 0.58], 0.7)));
+      } else if (car.lorry) {
         box(x - fx * 2, y - fy * 2, z, fx, fy, car.len - 4, car.wid, 0.5, car.hgt, car.c);
         box(x + fx * (car.len / 2 - 1.2), y + fy * (car.len / 2 - 1.2), z, fx, fy, 2.4, car.wid, 0.5, 3.1, /** @type {[number, number, number]} */ (car.c.map((v) => v * 0.7)));
       } else {
