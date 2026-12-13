@@ -21,6 +21,7 @@ import * as RV from './rivals.js';
 import { partHonours, honourText } from './awards.js';
 import { markNew as markTour } from './tutorial.js';
 import { endInjury, calmBody, trainMode } from './careerWeek.js';
+import { packRow, packResults, unpackResults } from './savePack.js';
 
 export { recruitScore } from './recruiting.js';
 export * from './careerWeek.js';
@@ -251,8 +252,22 @@ export const setSharedSave = (fn) => { sharedSaves.push(fn); };
 /** @param {Career} c */
 export const saveCareer = (c) => {
   if (c.coached) return false;
-  return c.mp ? sharedSaves.some((fn) => !!fn(c)) : store.set(KEY, c);
+  return c.mp ? sharedSaves.some((fn) => !!fn(c)) : store.set(KEY, packCareer(c));
 };
+/**
+ * The career as written to a save (its own, or a shared, team or coach save): `results` point into
+ * `history`, times to the hundredth, and high school recruiting cut down once it is over
+ * (savePack.js). migrateCareer reads it back. The career itself is left alone.
+ * @param {Career} c @returns {Career}
+ */
+export function packCareer(c) {
+  if (!isObj(c) || !Array.isArray(c.history) || !isObj(c.results)) return c;
+  /** @type {Career} */
+  const out = { ...c, history: c.history.map(packRow),
+    results: /** @type {Career['results']} */ (packResults(c.results, c.history)) };
+  if (c.tier !== 'hs' && isObj(c.recruit)) out.recruit = R.packRecruit(c.recruit);
+  return out;
+}
 export const deleteCareer = () => store.del(KEY);
 
 /** @type {Record<Archetype, {label:string, sub:string, mod:Partial<Attrs>}>} */
@@ -375,6 +390,7 @@ function migrateFields(c, s) {
   for (const p of PROGRAMS) c.coaches[p.id] ||= p.coach;
   for (const k of OBJ_KEYS) if (!isObj(s[k])) c[k] = {};
   for (const k of LIST_KEYS) if (!Array.isArray(s[k])) c[k] = [];
+  unpackResults(c.results, c.history); // results saved as places in the history
   if (!isObj(s.plan)) c.plan = { focus: 'base', miles: MILES[c.tier].def };
   if (!Object.hasOwn(FOCUS, c.plan.focus)) c.plan.focus = 'base';
   W.ensurePlan(c); W.ensureWk(c); // saves from before workouts: the plan stays as it was

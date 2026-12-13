@@ -18,6 +18,7 @@ import { cached } from './bakeCache.js';
 import { ROPE, inF } from './chaseProps.js';
 import { mtsacFenced, mtsacTrails, coursePaint } from './mtsacProps.js';
 import { lidarOf, treeGeometry } from './lidar.js';
+import { roadGeom, bldGeom, Traffic } from './chaseRoads.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./ground.js').Ground} Ground */
@@ -36,6 +37,15 @@ export function glWanted() {
   try { return new URLSearchParams(globalThis.location?.search ?? '').get('gl') !== '0'; } catch { return true; }
 }
 
+/** scrub's green (coyote brush, gorse, chaparral: darker and greener than the dry grass round it), a little of the
+ * photograph's own colour in it (a grey photo pixel made the scrub grey lumps) @param {number} i @param {number[] | null} pc
+ * @returns {[number, number, number]} */
+function scrubCol(i, pc) {
+  const base = rgb(['#4f6232', '#56693a', '#46592e', '#5d6c3c'][i % 4]);
+  if (!pc) return base;
+  const lum = 0.3 * pc[0] + 0.55 * pc[1] + 0.15 * pc[2], k = clamp(0.36 / Math.max(0.05, lum), 0.7, 1.4);
+  return /** @type {[number, number, number]} */ (base.map((c, j) => clamp(c * 0.75 + pc[j] * k * 0.25, 0, 1)));
+}
 /** @param {string} hex @returns {[number, number, number]} */
 function rgb(hex) {
   const n = parseInt(hex.slice(1, 7), 16);
@@ -205,6 +215,7 @@ export class GroundGL {
     this.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     this.prog = this.program(VS, FS);
     /** @type {Mesh[]} */ this.meshes = [];
+    /** @type {{ T: Traffic, vao: WebGLVertexArrayObject, buf: WebGLBuffer | null } | null} the motorways' cars */ this.traffic = null;
     this.land = landOf(v);
     /** @type {Generator<void, void> | null} the meshes still being made */
     this.pend = this.buildSteps();
@@ -471,6 +482,38 @@ export class GroundGL {
     yield;
     const rope = this.ropeMesh([tex.verge, tex.verge, tex.verge, tex.verge]);
     if (rope) this.meshes.push(rope);
+    yield;
+    // the roads and houses round the course (OpenStreetMap), on the land as drawn, and the traffic on the motorways
+    const osm = lidarOf(sc.course.id)?.osm, G = /** @type {any} */ (v.gnd);
+    if (osm) {
+      const hz = (/** @type {number} */ x, /** @type {number} */ y) => meshZ(G, x, y), none = [tex.verge, tex.verge, tex.verge, tex.verge];
+      const R = roadGeom(osm, hz);
+      if (R.road.I.length) this.meshes.push(this.mesh(R.road.V, R.road.I, none, [0.003, 0.05]));
+      if (R.paint.I.length) this.meshes.push(this.mesh(R.paint.V, R.paint.I, none, [0.004, 0.08]));
+      yield;
+      const B = bldGeom(osm, hz);
+      if (B.I.length) this.meshes.push(this.mesh(B.V, B.I, none, [0, 0]));
+      if (R.lanes.length) this.traffic = this.trafficMesh(new Traffic(R.lanes));
+    }
+  }
+
+  /** the traffic's mesh: one buffer, filled afresh each frame @param {Traffic} T */
+  trafficMesh(T) {
+    const gl = this.gl, vao = /** @type {WebGLVertexArrayObject} */ (gl.createVertexArray());
+    gl.bindVertexArray(vao);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, T.V.byteLength, gl.DYNAMIC_DRAW);
+    for (const [name, n, off] of /** @type {[string, number, number][]} */ ([['aP', 3, 0], ['aC', 3, 3], ['aW', 4, 6], ['aN', 3, 10]])) {
+      const loc = gl.getAttribLocation(this.prog, name);
+      if (loc < 0) continue;
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 13 * 4, off * 4);
+    }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, T.I, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { T, vao, buf };
   }
 
   /**
@@ -559,7 +602,7 @@ export class GroundGL {
         } else col = /** @type {[number, number, number]} */ (own.map((c, k) => c * 0.65 + col[k] * 0.35));
       }
       return { x: t.x, y: t.y, z: this.land(t.x, t.y), h: t.h, base: t.L.base, r: t.L.r, near: t.L.near, shrub: !!t.L.shrub,
-        leafy: oak ? 0.8 : bare ? 0.45 : 0.9, col: t.L.shrub && !pc ? rgb(['#56603b', '#4d5a36', '#626a42'][i % 3]) : col, oak };
+        leafy: oak ? 0.8 : bare ? 0.45 : 0.9, col: t.L.shrub ? scrubCol(i, pc) : col, oak };
     });
     const { V, I, L } = treeGeometry(trees, sun, rgb('#4f463f'));
     const out = [{ ...this.mesh(V, I, [], [0, 0]), lace: true }];
@@ -921,6 +964,16 @@ export class GroundGL {
         a = P[i]; n = P[i + 1];
       }
       if (n) gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
+    }
+    const tf = this.traffic;
+    if (tf) { // the cars where they are now (the race's clock)
+      const nb = tf.T.update(sc.race?.t ?? 0), u = /** @type {any} */ (this.u);
+      gl.uniform2f(u.uBias, 0, 0); gl.uniform4f(u.uPg, 0, 1, 1, 1); gl.uniform1f(u.uLace, 0); gl.uniform3f(u.uRope, 0, 0, 0);
+      gl.depthMask(true);
+      gl.bindVertexArray(tf.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, tf.buf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, tf.T.V, 0, nb * 20 * 13);
+      gl.drawElements(gl.TRIANGLES, nb * 30, gl.UNSIGNED_INT, 0);
     }
     gl.bindVertexArray(null);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);

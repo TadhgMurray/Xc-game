@@ -5,9 +5,11 @@
 // In the behind view the trees are 3D crowns in the one depth-tested picture with the ground (chaseGL.js treeMesh),
 // so a crown is never cut by a sprite's edge and hides, and is hidden by, the land and other crowns pixel by pixel.
 
+/** @typedef {{ roads: any[][], blds: number[][] }} OsmFeat the roads and buildings round a venue (js/data/osm, tools/lidar/osmfeat.py) */
 /** @typedef {{ x0: number, y0: number, z0: number, step: number, nx: number, ny: number, H: Float32Array,
- *   T: Int16Array, nt: number, photo: HTMLCanvasElement | HTMLImageElement | null, box: [number, number, number, number] }} Lidar
- *   box: the photo's ground, x0 y0 x1 y1 */
+ *   T: Int16Array, nt: number, photo: HTMLCanvasElement | HTMLImageElement | null, box: [number, number, number, number],
+ *   osm: OsmFeat | null }} Lidar
+ *   box: the photo's ground, x0 y0 x1 y1; osm: its roads and buildings, where they've been gathered */
 
 /** the venues measured, each its data module (esbuild makes each a chunk of its own, fetched only for a race there);
  * its photo is img/<id>-aerial.jpg and the photo's ground (x0, y0, x1, y1 in game metres) is the module's box */
@@ -44,6 +46,10 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   cinque: () => import('../data/lidar/cinque.js'),
   bydgoszcz: () => import('../data/lidar/bydgoszcz.js'),
 });
+/** the venues whose roads and buildings round the course are drawn (OpenStreetMap), each its data module */
+const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ ({
+  crystal: () => import('../data/osm/crystal.js'),
+});
 /** where each venue's land, trees and photo come from (for the course atlas), when not USGS 3DEP LiDAR and NAIP */
 const G30 = 'Copernicus GLO-30 land, Meta/WRI canopy heights and OpenStreetMap buildings';
 export const LIDAR_CREDIT = /** @type {Record<string, string>} */ ({
@@ -68,15 +74,15 @@ const NO_PHOTO = new Set(['abbotstown', 'belgrade', 'fukuoka', 'holyrood', 'kolo
 /** Each venue loaded, compact (its heights as stored, two bytes a cell; its trees): the module's own copy, base64 text,
  * is let go once read. DONE, the venue unpacked with its photograph (tens of MB), is kept for the last few venues
  * only, and unpacked again from here if one comes back (a career visits dozens of courses).
- * @type {Map<string, { L: any, D: Uint16Array, T: Int16Array }>} */
+ * @type {Map<string, { L: any, D: Uint16Array, T: Int16Array, O: OsmFeat | null }>} */
 const RAW = new Map();
 const KEEP = 4;
 
 /** @param {string} id @param {HTMLImageElement | null} ph */
 function unpack(id, ph) {
-  const r = /** @type {{ L: any, D: Uint16Array, T: Int16Array }} */ (RAW.get(id)), { L, D } = r, H = new Float32Array(D.length);
+  const r = /** @type {{ L: any, D: Uint16Array, T: Int16Array, O: OsmFeat | null }} */ (RAW.get(id)), { L, D } = r, H = new Float32Array(D.length);
   for (let k = 0; k < D.length; k++) H[k] = L.z0 + D[k] / 20;
-  DONE.set(id, { x0: L.x0, y0: L.y0, z0: L.z0, step: L.step, nx: L.nx, ny: L.ny, H, T: r.T, nt: L.nt, photo: ph, box: L.box ?? OLDBOX[id] });
+  DONE.set(id, { x0: L.x0, y0: L.y0, z0: L.z0, step: L.step, nx: L.nx, ny: L.ny, H, T: r.T, nt: L.nt, photo: ph, box: L.box ?? OLDBOX[id], osm: r.O });
   for (const k of DONE.keys()) { if (DONE.size <= KEEP) break; if (k !== id) DONE.delete(k); }
 }
 
@@ -91,10 +97,11 @@ export function loadLidar(id) {
     im.onload = () => res(im); im.onerror = () => res(null);
     try { im.src = new URL(`img/${id}-aerial.jpg`, document.baseURI).href; } catch { res(null); }
   });
-  const data = RAW.has(id) ? Promise.resolve(null) : h().then((m) => {
+  const osm = RAW.has(id) || !OSM_HAS[id] ? Promise.resolve(null) : OSM_HAS[id]().then((m) => m.OSM).catch(() => null);
+  const data = RAW.has(id) ? Promise.resolve(null) : Promise.all([h(), osm]).then(([m, O]) => {
     const L = m.LIDAR, bin = (/** @type {string} */ s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
     if (typeof L.dem !== 'string') throw new Error('LiDAR module already read');
-    RAW.set(id, { L: { ...L, dem: null, trees: null }, D: new Uint16Array(bin(L.dem)), T: new Int16Array(bin(L.trees)) });
+    RAW.set(id, { L: { ...L, dem: null, trees: null }, D: new Uint16Array(bin(L.dem)), T: new Int16Array(bin(L.trees)), O });
     L.dem = null; L.trees = null; // (the text, a third bigger than what it holds)
   });
   PEND.set(id, Promise.all([data, photo]).then(([, ph]) => unpack(id, /** @type {HTMLImageElement | null} */ (ph)))
@@ -153,6 +160,21 @@ const ICO = (() => {
 })();
 const ICO_F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
   [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+/** the icosahedron once subdivided (42 corners): a near clump of scrub, round rather than faceted */
+const ICO2 = (() => {
+  const v = ICO.map((p) => [...p]), F = [], mid = new Map();
+  const m = (/** @type {number} */ a, /** @type {number} */ b) => {
+    const k = a < b ? a * 64 + b : b * 64 + a;
+    let i = mid.get(k);
+    if (i === undefined) {
+      const x = v[a][0] + v[b][0], y = v[a][1] + v[b][1], z = v[a][2] + v[b][2], l = Math.hypot(x, y, z);
+      i = v.length; v.push([x / l, y / l, z / l]); mid.set(k, i);
+    }
+    return i;
+  };
+  for (const [a, b, c] of ICO_F) { const ab = m(a, b), bc = m(b, c), ca = m(c, a); F.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]); }
+  return { v, F };
+})();
 /**
  * The 3D trees. Near the course each is grown: a trunk, limbs and branches out to the crown's measured edge, twigs
  * at their tips (lines a pixel wide), and a faint haze of the twigs too fine to draw filling the crown; an oak still
@@ -198,17 +220,24 @@ export function treeGeometry(trees, sun, bark) {
     if (t.shrub) {
       // scrub: a few low rounded clumps sitting on the ground, no stem, in leaf whatever the season (coyote brush,
       // gorse, bramble, chaparral)
-      const n = t.near ? 2 + Math.floor(R() * 2) : 1, rr = Math.max(...t.r, 0.6), H = Math.max(t.h, 0.6);
+      // (near: a few round clumps, each its own shade; far: one, of the plain icosahedron)
+      // (a wide one is several mounds, not one flat cake)
+      const rr = Math.max(...t.r, 0.6), H = Math.max(t.h, 0.6), n = t.near ? 1 + Math.min(3, Math.floor(rr / 1.1)) : 1;
       for (let c = 0; c < n; c++) {
-        const a = R() * Math.PI * 2, d = c ? rr * (0.35 + R() * 0.4) : 0, rc = rr * (c ? 0.55 + R() * 0.25 : 0.8);
-        const x = t.x + Math.cos(a) * d, y = t.y + Math.sin(a) * d, hz = Math.min(H * (c ? 0.7 : 1), rc * 1.6) * 0.5;
+        const shape = t.near && !c ? ICO2 : { v: ICO, F: ICO_F };
+        const a = (c / Math.max(1, n - 1)) * Math.PI * 2 + R() * 1.2, d = c ? rr * (0.4 + R() * 0.3) : 0;
+        const rc = n > 1 ? rr * (c ? 0.45 + R() * 0.2 : 0.6) : rr * 0.78;
+        const x = t.x + Math.cos(a) * d, y = t.y + Math.sin(a) * d;
+        const hz = Math.max(Math.min(H * (c ? 0.8 : 1), rc * 1.7) * 0.55, Math.min(rc * 0.5, H * 0.75));
+        const tone = 0.88 + R() * 0.24, col = [t.col[0] * tone, t.col[1] * tone, t.col[2] * tone];
         const o = V.length / 13;
-        for (const [ux, uy, uz] of ICO) {
-          const j = 0.85 + 0.3 * R(), px = ux * rc * j, py = uy * rc * j, pz = Math.max(uz * hz * j, -0.15);
+        for (const [ux, uy, uz] of shape.v) {
+          const j = 0.9 + 0.2 * R(), px = ux * rc * j, py = uy * rc * j, pz = Math.max(uz * hz * j, -0.1);
           const nl = Math.hypot(ux, uy, uz * 1.4) || 1;
-          vtx(x + px, y + py, t.z + hz * 0.85 + pz, t.col, 0.95, 1, clampN(0.5 + uz * 0.5, 0, 1), [ux / nl, uy / nl, uz * 1.4 / nl]);
+          // (sunk a little into the ground: no gap of light under it on a slope)
+          vtx(x + px, y + py, t.z + hz * 0.8 + pz - 0.12, col, 0.97, 1, clampN(0.5 + uz * 0.5, 0, 1), [ux / nl, uy / nl, uz * 1.4 / nl]);
         }
-        for (const [p, q, r] of ICO_F) I.push(o + p, o + q, o + r);
+        for (const [p, q, r] of shape.F) I.push(o + p, o + q, o + r);
       }
       return;
     }

@@ -766,6 +766,23 @@ export class ChaseScenery {
     ctx.fillStyle = mix(th.dirt, '#fff2d6', 0.12); ctx.fill(P.cl);
   }
   /**
+   * Whether a tuft at lap metre s, off from the middle, is in a bush or behind one from the lens (a bush taller than
+   * the line from the lens to the tuft's top where it stands). @param {number} s @param {number} off @param {number} th
+   */
+  hidByScrub(s, off, th) {
+    const cv = this.cv, [x, y] = cv.side(cv.at(s), off);
+    if (cv.scrubAt(x, y) > 0) return true;
+    const c = cv.cam, dx = c.x - x, dy = c.y - y, D = Math.hypot(dx, dy);
+    if (D < 1.5) return false;
+    const camH = Math.max(0.5, c.z - cv.z(s)), ux = dx / D, uy = dy / D;
+    for (const a of [0.8, 1.6, 2.6, 4]) {
+      if (a >= D - 0.5) break;
+      const h = cv.scrubAt(x + ux * a, y + uy * a);
+      if (h > 0 && h > th + (camH - th) * (a / D)) return true;
+    }
+    return false;
+  }
+  /**
    * One tuft of blades, or a clod or stone, into the batched paths.
    * @param {Tufts} P @param {number} salt
    * @param {{ hw: number, onT: string, cy: number, bases: (Basis | null)[], mid: Basis, edge?: number,
@@ -781,6 +798,8 @@ export class ChaseScenery {
     if (g && (pavedGround(g) || g === 'water' || g === 'sand')) return;
     const i = Number(off >= -hw * 0.5) + Number(off > hw * 0.5), B = bases[i] ?? mid;
     const du = off - (i - 1) * (hw + 3), dv = H1(salt, 802);
+    // not in the scrub, nor behind a bush from the lens (they're drawn over the 3D picture, the bushes in it)
+    if (this.cv.scrub && !on && this.hidByScrub(B.s + dv, off, tall0(this.th, on, onT, g, edge))) return;
     let x = B.x + B.ux * du + B.vx * dv, y = B.y + B.uy * du + B.vy * dv, k = B.k;
     // near the lens the straight-line map from three points is far out: there each tuft is put exactly
     if (B.d < 8) { const p = this.groundPt(B.s + dv, off); if (!p) return; x = p.x; y = p.y; k = p.k; }
@@ -808,6 +827,9 @@ export class ChaseScenery {
   }
 }
 /** @typedef {Record<'d' | 'm' | 'l' | 'y' | 'c' | 'cl' | 'f1' | 'f2' | 'f3', Path2D>} Tufts the batched paths of tufts() */
+/** about how tall a tuft stands (m), for whether a bush hides it @param {any} th @param {boolean} on @param {string} onT
+ * @param {string | null} g @param {number} edge */
+const tall0 = (th, on, onT, g, edge) => (th.dry && !on && onT !== 'track' && g !== 'lawn' ? (edge ? 0.6 : 0.5) : 0.2);
 /**
  * A tuft: three to five blades fanning out from (x, y), k pixels a metre there.
  * @param {Path2D} path @param {[number, number, number]} at @param {number} salt @param {number} h2 its height, 0..1

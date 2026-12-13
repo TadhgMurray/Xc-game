@@ -201,6 +201,7 @@ export function ensureRivals(c) {
       if (l) l.league = true;
     }
     for (const [id, h] of Object.entries(c.h2h)) fixH2H(c, id, h);
+    trimRecords(c); // saves from before the caps
     if (c.rivals.length < CAST) fillCast(c, new RNG(hashStr(c.seed + ':cast:' + c.season)));
   } catch (e) { console.error('rivals migration', e); }
   return c;
@@ -245,7 +246,27 @@ export function yearEnd(c, rng) {
     retire(c, rv, pro ? 'retired' : 'stopped running');
     news.push(`Your rival ${fullName(rv.ath)} has ${pro ? 'retired from racing' : 'stopped running'}.`);
   }
+  trimRecords(c);
   return news;
+}
+
+// What is kept of the past (the save has room for a long career): the latest former rivals, and the
+// head-to-heads with them, your rivals and team-mates, plus the most-raced of everyone else.
+export const EX_MAX = 12;
+export const H2H_MAX = 60;
+/** @param {Career} c */
+export function trimRecords(c) {
+  if (c.exRivals.length > EX_MAX) c.exRivals = c.exRivals.slice(-EX_MAX);
+  const ids = Object.keys(c.h2h);
+  if (ids.length <= H2H_MAX) return;
+  const keep = new Set([...c.rivals, ...c.exRivals].flatMap((/** @type {Rival | null} */ rv) => (rv?.ath ? [rv.ath.id] : []))
+    .concat(c.mates.map((m) => m.id)));
+  /** @param {string} id */
+  const n = (id) => { const h = c.h2h[id]; return h ? h.w + h.l : 0; };
+  /** @param {string} id */
+  const last = (id) => c.h2h[id]?.last?.s ?? 0;
+  const rest = ids.filter((id) => !keep.has(id)).sort((a, b) => n(b) - n(a) || last(b) - last(a));
+  for (const id of rest.slice(Math.max(0, H2H_MAX - (ids.length - rest.length)))) delete c.h2h[id];
 }
 /** @param {Career} c @param {Rival[]} added */
 export function fillNews(c, added) {

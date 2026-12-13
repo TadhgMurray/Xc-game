@@ -52,6 +52,24 @@ export function ensureRecruit(c) {
   return c.recruit;
 }
 
+/**
+ * Recruiting as saved once high school is over: where you committed and signed, your offers and
+ * official visits (the transfer portal's cards still show them); not the coaches' letters, their
+ * interest or the inbox. ensureRecruit fills those back in, empty.
+ * @param {Recruit} r @returns {Recruit}
+ */
+export function packRecruit(r) {
+  /** @type {Record<string, Visit>} */
+  const visits = {};
+  for (const [pid, v] of Object.entries(r.visits)) {
+    const { lines, ...rest } = v;
+    void lines;
+    visits[pid] = rest;
+  }
+  return /** @type {Recruit} */ ({ committed: r.committed ?? null, signed: r.signed ?? null,
+    ...(r.signingDone ? { signingDone: true } : {}), offers: r.offers, visits, visitsLeft: r.visitsLeft, seq: r.seq });
+}
+
 /** @param {Career} c @param {Partial<Msg> & { title: string, text: string }} m */
 function msg(c, m) {
   const r = ensureRecruit(c);

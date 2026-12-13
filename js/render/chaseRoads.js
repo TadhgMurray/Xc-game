@@ -1,0 +1,221 @@
+// The roads and buildings round a course (OpenStreetMap, js/data/osm via lidar.js) for the 3D behind view: asphalt
+// strips on the land as drawn with their lane lines, houses as walls and a hipped roof, and traffic on the motorways.
+// Each is vertices of the ground's mesh format (chaseGL.js): position, colour, texture weights (none: plain colour),
+// normal, 13 floats.
+
+import { clamp } from '../util.js';
+import { rnd as H1 } from './pixelGround.js';
+
+const S = 13;
+const ASPHALT = { m: '#55585b', l: '#5c5f62', p: '#5f6164', s: '#696a6b' };
+const WALLS = ['#d8cfbd', '#c9b79d', '#e4ddcf', '#b9ab95', '#d6c6a6', '#a9a49a', '#cfc4b4'];
+const ROOFS = ['#6f5446', '#5b5c60', '#7d6352', '#4b4e54', '#8a6b55', '#67625c'];
+const CARS = ['#e9e9e6', '#1d1f22', '#8e9296', '#b8bcbf', '#7d1d1d', '#24365a', '#e3e0d6', '#3b3f44', '#5d6f7d', '#a33a2a'];
+
+/** @param {string} hex @returns {[number, number, number]} */
+function rgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+/**
+ * A road's line, every 2 m, each point with its height (on the land, or a bridge's straight span between its ends)
+ * and the unit normal to its left. @param {number[]} xy @param {boolean} bridge @param {(x: number, y: number) => number} hz
+ * @returns {{ x: number[], y: number[], z: number[], nx: number[], ny: number[], L: number[] }}
+ */
+function sample(xy, bridge, hz) {
+  const x = [], y = [];
+  for (let k = 0; k + 3 < xy.length; k += 2) {
+    const x0 = xy[k], y0 = xy[k + 1], x1 = xy[k + 2], y1 = xy[k + 3], n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 2));
+    for (let t = 0; t < n; t++) { x.push(x0 + ((x1 - x0) * t) / n); y.push(y0 + ((y1 - y0) * t) / n); }
+  }
+  x.push(xy[xy.length - 2]); y.push(xy[xy.length - 1]);
+  const m = x.length, L = [0], z = [], nx = [], ny = [];
+  for (let k = 1; k < m; k++) L.push(L[k - 1] + Math.hypot(x[k] - x[k - 1], y[k] - y[k - 1]));
+  for (let k = 0; k < m; k++) {
+    const a = Math.max(0, k - 2), b = Math.min(m - 1, k + 2), dx = x[b] - x[a], dy = y[b] - y[a], d = Math.hypot(dx, dy) || 1;
+    nx.push(-dy / d); ny.push(dx / d);
+  }
+  if (bridge) {
+    const z0 = hz(x[0], y[0]), z1 = hz(x[m - 1], y[m - 1]), T = L[m - 1] || 1;
+    for (let k = 0; k < m; k++) z.push(z0 + ((z1 - z0) * L[k]) / T);
+  } else {
+    // across its width the land is levelled to its middle (a road is cut and filled flat across)
+    for (let k = 0; k < m; k++) z.push(hz(x[k], y[k]));
+  }
+  return { x, y, z, nx, ny, L };
+}
+
+/**
+ * The roads' asphalt and their paint. @param {{ roads: any[][] }} osm @param {(x: number, y: number) => number} hz
+ * @returns {{ road: { V: Float32Array, I: Uint32Array }, paint: { V: Float32Array, I: Uint32Array }, lanes: Lane[] }}
+ */
+export function roadGeom(osm, hz) {
+  /** @type {number[]} */ const V = [];
+  /** @type {number[]} */ const I = [];
+  /** @type {number[]} */ const PV = [];
+  /** @type {number[]} */ const PI = [];
+  /** @type {Lane[]} */ const lanes = [];
+  /** a strip along a sampled line between two offsets from its middle, onto (V, I) @param {ReturnType<typeof sample>} q
+   * @param {number} o0 @param {number} o1 @param {[number, number, number]} c @param {number} lift @param {number[]} VV
+   * @param {number[]} II @param {number[] | null} dash [on, period] metres */
+  const strip = (q, o0, o1, c, lift, VV, II, dash = null) => {
+    let prev = -1;
+    for (let k = 0; k < q.x.length; k++) {
+      if (dash && (q.L[k] % dash[1]) > dash[0] && k) { prev = -1; continue; }
+      const b = VV.length / S;
+      for (const o of [o0, o1]) VV.push(q.x[k] + q.nx[k] * o, q.y[k] + q.ny[k] * o, q.z[k] + lift, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1);
+      if (prev >= 0) II.push(prev, prev + 1, b, prev + 1, b + 1, b);
+      prev = b;
+    }
+  };
+  const white = rgb('#e8e6de'), yellow = rgb('#d9b23a'), shoulder = rgb('#7a7a76');
+  for (const r of osm.roads) {
+    const [kind, w, flags] = r, xy = r.slice(3), q = sample(xy, !!(flags & 2), hz), hw = w / 2;
+    const col = rgb(/** @type {Record<string, string>} */ (ASPHALT)[kind] ?? ASPHALT.s);
+    // the asphalt, a little wider than its lanes: a verge of gravel either side
+    strip(q, -hw - 0.8, -hw, shoulder, 0, V, I);
+    strip(q, -hw, hw, col, 0, V, I);
+    strip(q, hw, hw + 0.8, shoulder, 0, V, I);
+    if (kind === 'm' || kind === 'l') {
+      const sh = kind === 'm' ? 1.8 : 0.6, n = Math.max(1, Math.round((w - 2 * sh) / 3.7)), lw = (w - 2 * sh) / n;
+      // (one-way: traffic along the way; on the right, its left edge yellow)
+      strip(q, hw - sh - 0.08, hw - sh + 0.08, white, 0, PV, PI);
+      strip(q, -hw + sh - 0.08, -hw + sh + 0.08, yellow, 0, PV, PI);
+      for (let i = 1; i < n; i++) { const o = -hw + sh + i * lw; strip(q, o - 0.07, o + 0.07, white, 0, PV, PI, [3, 12]); }
+      if (kind === 'm') for (let i = 0; i < n; i++) lanes.push({ q, off: hw - sh - (i + 0.5) * lw, fast: i === n - 1, i });
+    } else if (kind === 'p') {
+      strip(q, -0.2, -0.06, yellow, 0, PV, PI); strip(q, 0.06, 0.2, yellow, 0, PV, PI);
+    }
+  }
+  return { road: { V: Float32Array.from(V), I: Uint32Array.from(I) }, paint: { V: Float32Array.from(PV), I: Uint32Array.from(PI) }, lanes };
+}
+
+/** @typedef {{ q: ReturnType<typeof sample>, off: number, fast: boolean, i: number }} Lane a motorway lane: its road's
+ * line, how far right of its middle (on the way's left normal: negative is right) and whether it's the fast lane */
+
+/**
+ * The buildings: walls from the land's lowest corner up, a hipped roof (a flat one on a big block).
+ * @param {{ blds: number[][] }} osm @param {(x: number, y: number) => number} hz
+ * @returns {{ V: Float32Array, I: Uint32Array }}
+ */
+export function bldGeom(osm, hz) {
+  /** @type {number[]} */ const V = [];
+  /** @type {number[]} */ const I = [];
+  osm.blds.forEach((b, n) => {
+    const h = b[0], m = (b.length - 1) / 2, px = [], py = [];
+    for (let k = 0; k < m; k++) { px.push(b[1 + 2 * k]); py.push(b[2 + 2 * k]); }
+    // wound anticlockwise, so each wall's outward normal is to its right
+    let area = 0;
+    for (let k = 0; k < m; k++) { const k1 = (k + 1) % m; area += px[k] * py[k1] - px[k1] * py[k]; }
+    if (area < 0) { px.reverse(); py.reverse(); }
+    area = Math.abs(area) / 2;
+    let zl = Infinity, zh = -Infinity, cx = 0, cy = 0;
+    for (let k = 0; k < m; k++) { const z = hz(px[k], py[k]); zl = Math.min(zl, z); zh = Math.max(zh, z); cx += px[k] / m; cy += py[k] / m; }
+    const zb = zl - 0.4, zt = zh + h * (zh - zl > 3 ? 0.8 : 1);
+    const wc = rgb(WALLS[Math.floor(H1(n, 71) * WALLS.length)]), rc = rgb(ROOFS[Math.floor(H1(n, 72) * ROOFS.length)]);
+    for (let k = 0; k < m; k++) {
+      const k1 = (k + 1) % m, ex = px[k1] - px[k], ey = py[k1] - py[k], d = Math.hypot(ex, ey) || 1, nx = ey / d, ny = -ex / d;
+      // a wall's shade by which way it faces (the sun's side lighter), a little on top of the lighting
+      const c = wc.map((v) => v * (0.86 + 0.14 * (nx * 0.5 + ny * 0.8))), o = V.length / S;
+      for (const [x, y, z] of [[px[k], py[k], zb], [px[k1], py[k1], zb], [px[k1], py[k1], zt], [px[k], py[k], zt]])
+        V.push(x, y, z, c[0], c[1], c[2], 0, 0, 0, 0, nx, ny, 0.15);
+      I.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    }
+    // the roof: hipped up to its middle on a house, flat (a parapet's worth of edge) on a block
+    const flat = area > 700 || h > 9 || m > 12, rise = flat ? 0 : clamp(Math.sqrt(area) * 0.22, 1.2, 3.2), apex = V.length / S;
+    V.push(cx, cy, zt + rise, rc[0], rc[1], rc[2], 0, 0, 0, 0, 0, 0, 1);
+    for (let k = 0; k < m; k++) {
+      const k1 = (k + 1) % m, o = V.length / S, ex = px[k1] - px[k], ey = py[k1] - py[k], d = Math.hypot(ex, ey) || 1;
+      const nx = (ey / d) * (rise > 0 ? 0.6 : 0), ny = (-ex / d) * (rise > 0 ? 0.6 : 0), c = flat ? rc.map((v) => v * 0.9 + 0.08) : rc;
+      // (the eaves just past the walls)
+      const ox = (px[k] - cx) * 0.04, oy = (py[k] - cy) * 0.04, ox1 = (px[k1] - cx) * 0.04, oy1 = (py[k1] - cy) * 0.04;
+      V.push(px[k] + ox, py[k] + oy, zt, c[0], c[1], c[2], 0, 0, 0, 0, nx, ny, 1);
+      V.push(px[k1] + ox1, py[k1] + oy1, zt, c[0], c[1], c[2], 0, 0, 0, 0, nx, ny, 1);
+      I.push(apex, o, o + 1);
+    }
+  });
+  return { V: Float32Array.from(V), I: Uint32Array.from(I) };
+}
+
+/**
+ * Traffic on the motorways' lanes: cars and now and then a lorry, each a box with a cab, moving at motorway speed;
+ * where one is at time t is worked out afresh each frame (so a seek or a replay has them where they'd be).
+ * @param {Lane[]} lanes
+ */
+export class Traffic {
+  /** @param {Lane[]} lanes */
+  constructor(lanes) {
+    /** @type {{ lane: Lane, at: number, v: number, len: number, wid: number, hgt: number, c: [number, number, number], lorry: boolean }[]} */
+    this.cars = [];
+    lanes.forEach((ln, li) => {
+      const T = ln.q.L[ln.q.L.length - 1];
+      // a car every 45 m or so on average, bunched (the fast lane busier)
+      for (let a = H1(li, 5) * 40; a < T; a += 18 + H1(li * 977 + Math.round(a), 6) * (ln.fast ? 40 : 70)) {
+        const r = H1(li * 131 + Math.round(a), 7), lorry = !ln.fast && r < 0.14;
+        this.cars.push({ lane: ln, at: a, v: (ln.fast ? 31 : 27) + H1(li, Math.round(a)) * 3 - (lorry ? 4 : 0),
+          len: lorry ? 15 : 4.4 + r * 0.8, wid: lorry ? 2.5 : 1.85, hgt: lorry ? 3.8 : 1.45,
+          c: lorry ? rgb(['#e9e9e6', '#c9c9c4', '#8d2a22', '#2b4f7a'][Math.floor(r * 28) % 4]) : rgb(CARS[Math.floor(H1(li * 7 + Math.round(a), 8) * CARS.length)]), lorry });
+      }
+    });
+    const n = this.cars.length;
+    /** where the next vertex goes in V */ this._o = 0;
+    this.V = new Float32Array(n * 2 * 20 * S);
+    this.I = new Uint32Array(n * 2 * 30);
+    for (let b = 0; b < n * 2; b++) for (let f = 0; f < 5; f++) {
+      const o = b * 20 + f * 4, k = b * 30 + f * 6;
+      this.I.set([o, o + 1, o + 2, o, o + 2, o + 3], k);
+    }
+  }
+  /** every car's boxes at race time t, into V @param {number} t */
+  update(t) {
+    const V = this.V;
+    let b = 0;
+    const box = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z, /** @type {number} */ fx,
+      /** @type {number} */ fy, /** @type {number} */ l, /** @type {number} */ w, /** @type {number} */ z0, /** @type {number} */ z1,
+      /** @type {[number, number, number]} */ c) => {
+      const lx = -fy, ly = fx, hl = l / 2, hw = w / 2;
+      const P = (/** @type {number} */ a, /** @type {number} */ s) => [x + fx * a * hl + lx * s * hw, y + fy * a * hl + ly * s * hw];
+      const [p00, p10, p11, p01] = [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)];
+      const faces = [ // top, then the four sides: corners and outward normal
+        [[p00, z1], [p10, z1], [p11, z1], [p01, z1], 0, 0, 1, 1.12],
+        [[p10, z0], [p11, z0], [p11, z1], [p10, z1], fx, fy, 0, 0.95],
+        [[p01, z0], [p00, z0], [p00, z1], [p01, z1], -fx, -fy, 0, 0.8],
+        [[p11, z0], [p01, z0], [p01, z1], [p11, z1], lx, ly, 0, 0.9],
+        [[p00, z0], [p10, z0], [p10, z1], [p00, z1], -lx, -ly, 0, 0.75],
+      ];
+      for (const [a, b1, c1, d, nx, ny, nz, sh] of /** @type {any[]} */ (faces)) {
+        for (const [[px, py], pz] of [a, b1, c1, d]) {
+          V.set([px, py, z + pz, c[0] * sh, c[1] * sh, c[2] * sh, 0, 0, 0, 0, nx, ny, nz + 0.2], this._o);
+          this._o += S;
+        }
+      }
+      b++;
+    };
+    this._o = 0;
+    for (const car of this.cars) {
+      const q = car.lane.q, T = q.L[q.L.length - 1];
+      let a = (car.at + car.v * t) % T;
+      if (a < 0) a += T;
+      // the sample it's on (the line is every 2 m)
+      let k = Math.min(q.L.length - 2, Math.floor((a / T) * (q.L.length - 1)));
+      while (k > 0 && q.L[k] > a) k--;
+      while (k < q.L.length - 2 && q.L[k + 1] < a) k++;
+      const f = clamp((a - q.L[k]) / ((q.L[k + 1] - q.L[k]) || 1), 0, 1);
+      const nx = q.nx[k], ny = q.ny[k], fx = ny, fy = -nx; // (along the way: the left normal turned right)
+      const x = q.x[k] + (q.x[k + 1] - q.x[k]) * f + nx * car.lane.off, y = q.y[k] + (q.y[k + 1] - q.y[k]) * f + ny * car.lane.off;
+      const z = q.z[k] + (q.z[k + 1] - q.z[k]) * f;
+      if (car.lorry) {
+        box(x - fx * 2, y - fy * 2, z, fx, fy, car.len - 4, car.wid, 0.5, car.hgt, car.c);
+        box(x + fx * (car.len / 2 - 1.2), y + fy * (car.len / 2 - 1.2), z, fx, fy, 2.4, car.wid, 0.5, 3.1, /** @type {[number, number, number]} */ (car.c.map((v) => v * 0.7)));
+      } else {
+        box(x, y, z, fx, fy, car.len, car.wid, 0.25, 0.85, car.c);
+        box(x - fx * 0.3, y - fy * 0.3, z, fx, fy, car.len * 0.5, car.wid * 0.88, 0.85, car.hgt, /** @type {[number, number, number]} */ (mixc(car.c, [0.12, 0.14, 0.17], 0.6)));
+      }
+    }
+    return b;
+  }
+}
+
+/** @param {number[]} a @param {number[]} b @param {number} k */
+const mixc = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);

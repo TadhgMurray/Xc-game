@@ -43,7 +43,11 @@ export function loadShared() {
 }
 export const loadMpCareers = () => { const g = loadShared(); return g ? [g] : []; };
 export const hasShared = () => !!loadShared();
-export function saveShared(g = cur) { if (!g) return false; cur = g; return store.set(KEY, g); }
+export function saveShared(g = cur) {
+  if (!g) return false;
+  cur = g;
+  return store.set(KEY, { ...g, players: g.players.map((p) => ({ ...p, c: K.packCareer(p.c) })) }); // (careers packed: career.js)
+}
 export function deleteShared() { cur = null; store.del(KEY); }
 export const forgetShared = () => { cur = null; }; // tests: read the save again
 // when one of these careers saves itself, the whole shared save is written

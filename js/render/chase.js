@@ -117,6 +117,7 @@ export class ChaseView {
   /** @type {Map<number, Tree[]>} a venue with a map: its trees, in cells of A_CELL metres (aKey) */ aTrees = new Map();
   /** @type {import('./aerialBuildings.js').Block[]} */ blocks = [];
   /** @type {import('./aerialTerrain.js').Terrain | null} */ terrain = null;
+  /** @type {{ x0: number, y0: number, nx: number, ny: number, H: Uint8Array } | null} where the scrub stands (plantLidar) */ scrub = null;
   /** @type {import('./aerialFields.js').Tile[]} */ fields = [];
   /** @type {Float32Array | null} each map cell's lift (a raised field), by aerialFields.js */ fieldLift = null;
   /** @type {Uint8Array | null} each map cell's field kind (0 none; 99 a raised field's dirt track) */ fieldKind = null;
@@ -306,6 +307,7 @@ export class ChaseView {
       let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(p);
     }
     const all = lidarTrees(L), bare = this.sc.theme.trees === 'bare';
+    /** @type {number[]} the scrub by the course: x, y, radius, height */ const scrub = [];
     for (let i = 0; i < all.length; i++) {
       if (!(i % 800)) yield;
       const t = all[i], gx = Math.floor(t.x / G), gy = Math.floor(t.y / G);
@@ -317,17 +319,40 @@ export class ChaseView {
       if (best >= 0 && bd < hwL[best] + 1) continue; // its stem on the course
       // more than 120 m into a wood, fewer (each a little wider): seen that far off and that low, the wood is one roof of leaves
       // either way, and every crown in a forest was millions of triangles
-      const far = best < 0 ? 0.4 : 1; // (past the search's 120 m)
+      // (scrub too, all the way out: thinned past 90 m, each clump a little bigger, so a hillside of it reads as one
+      // far off and never ends at a line)
+      const shrub = t.base === 0, far = best < 0 ? 0.4 : shrub && bd > 90 ? 0.5 : 1; // (past the search's 120 m)
       if (far < 1 && H1(i, 911) > far) continue;
-      const shrub = t.base === 0; // (scrub: only by the course, where it's seen as more than a stain on the hillside)
-      if (shrub && (best < 0 || bd > 90)) continue;
-      const r = far < 1 ? t.r.map((v) => v * 1.15) : t.r;
+      const r = far < 1 ? t.r.map((v) => v * (shrub ? 1.25 : 1.15)) : t.r;
       const p = best >= 0 ? best : 0, z = this.gnd ? groundZ(this.gnd, t.x, t.y) : 0;
       const tree = { p, x: t.x, y: t.y, z, h: t.h, kind: this.sc.treeKinds[i % this.sc.treeKinds.length], v: i % 6,
         L: { base: t.base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), shrub } };
       const key = this.aKey(t.x, t.y);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(tree);
+      if (shrub && bd < 90) scrub.push(t.x, t.y, Math.max(...r) * 0.85, t.h);
     }
+    // where the scrub by the course stands, a metre at a time (its height, decimetres): no grass tuft is drawn in it or
+    // behind it (the tufts are drawn over the 3D picture: one in a bush showed through it)
+    if (scrub.length) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let k = 0; k < scrub.length; k += 4) { x0 = Math.min(x0, scrub[k]); y0 = Math.min(y0, scrub[k + 1]); x1 = Math.max(x1, scrub[k]); y1 = Math.max(y1, scrub[k + 1]); }
+      x0 = Math.floor(x0 - 4); y0 = Math.floor(y0 - 4);
+      const nx = Math.ceil(x1 + 4 - x0), ny = Math.ceil(y1 + 4 - y0), H = new Uint8Array(nx * ny);
+      for (let k = 0; k < scrub.length; k += 4) {
+        const cx = scrub[k] - x0, cy = scrub[k + 1] - y0, rr = scrub[k + 2], h = Math.min(255, Math.round(scrub[k + 3] * 10));
+        for (let j = Math.max(0, Math.floor(cy - rr)); j <= Math.min(ny - 1, Math.ceil(cy + rr)); j++)
+          for (let i = Math.max(0, Math.floor(cx - rr)); i <= Math.min(nx - 1, Math.ceil(cx + rr)); i++)
+            if (Math.hypot(i + 0.5 - cx, j + 0.5 - cy) <= rr && H[j * nx + i] < h) H[j * nx + i] = h;
+      }
+      this.scrub = { x0, y0, nx, ny, H };
+    }
+  }
+  /** how tall the scrub is at a world point (m; 0 where there's none) @param {number} x @param {number} y */
+  scrubAt(x, y) {
+    const S = this.scrub;
+    if (!S) return 0;
+    const i = Math.floor(x - S.x0), j = Math.floor(y - S.y0);
+    return i < 0 || j < 0 || i >= S.nx || j >= S.ny ? 0 : S.H[j * S.nx + i] / 10;
   }
   /** [chance, distance out, spread] for each try at a tree at p @param {number} p @returns {number[][]} */
   triesAt(p) {
@@ -544,7 +569,17 @@ export class ChaseView {
       for (let k = 0; k < of.length; k++) if (of[k] >= 0) P[4 * k + 2] += c[of[k]];
     }
     yield;
-    const G = yield* fitGroundSteps(P, { base });
+    // with the land measured from the air, the ground reaches its edge (up to 600 m past the course): the hills, roads
+    // and houses round the course stand on the land as it is, not on the course's ground carried on flat
+    const Lm = lidarOf(this.sc.course.id);
+    let pad = 120;
+    if (Lm && base) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let k = 0; k < P.length; k += 4) { x0 = Math.min(x0, P[k]); x1 = Math.max(x1, P[k]); y0 = Math.min(y0, P[k + 1]); y1 = Math.max(y1, P[k + 1]); }
+      const lx0 = Lm.x0 + 8, lx1 = Lm.x0 + Lm.nx * Lm.step - 8, ly0 = Lm.y0 + 8, ly1 = Lm.y0 + Lm.ny * Lm.step - 8;
+      pad = clamp(Math.max(x0 - lx0, lx1 - x1, y0 - ly0, ly1 - y1), 120, 600);
+    }
+    const G = yield* fitGroundSteps(P, { base, pad });
     this.gnd = G;
     this.zc = new Float32Array(lap);
     for (let p = 0; p < lap; p++) this.zc[p] = groundZ(G, X[p], Y[p]);

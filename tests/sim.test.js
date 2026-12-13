@@ -197,3 +197,5 @@ await import('./mudLines.test.js');
 await import('./managerTrack.test.js');
 await import('./lockstep.test.js');
 await import('./ground.test.js');
+// smaller saves: results kept as places in the history, times to the hundredth, caps; old saves still load
+await import('./saves.test.js');

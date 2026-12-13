@@ -212,6 +212,9 @@ const t2 = (t) => +t.toFixed(2);
 let bookCareer = null;
 /** @param {Career | null | undefined} c */
 export const setBookCareer = (c) => { bookCareer = c?.ath ? c : null; };
+// The career on screen: the one the hub set, else the one-player save (the hub's runner, the results' rating note).
+/** @returns {Career | null} */
+export const shownCareer = () => bookCareer ?? store.get('harrier.career');
 
 /**
  * @typedef {{ mode?: string, myTeam?: string | null, now?: Date, career?: Career | null,
@@ -234,7 +237,7 @@ function contextOf(race, o) {
   }
   if (race.cfg.raceDay) return { m: 'quick', season: '', career: null };
   /** @type {Career | null} */
-  const career = o.career !== undefined ? o.career : bookCareer ?? store.get('harrier.career');
+  const career = o.career !== undefined ? o.career : shownCareer();
   const season = career?.ath ? `${TIER_LABEL[career.tier]} year ${career.year || 1}`.trim() : '';
   return { m: 'career', season, career };
 }

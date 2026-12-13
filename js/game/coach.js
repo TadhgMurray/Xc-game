@@ -54,7 +54,7 @@ const KEY = 'harrier.coach';
 /** @returns {Coach | null} */
 export const loadCoach = () => { const g = store.get(KEY); return g ? migrateCoach(g) : null; };
 /** @param {Coach} g */
-export const saveCoach = (g) => store.set(KEY, g);
+export const saveCoach = (g) => store.set(KEY, { ...g, squad: g.squad.map((e) => ({ ...e, c: K.packCareer(e.c) })) }); // (careers packed: career.js)
 export const deleteCoach = () => store.del(KEY);
 
 export const MAX_ATHLETES = 4;

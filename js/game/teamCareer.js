@@ -738,7 +738,7 @@ function loadTeam(x) {
 export function saveTeams(s = cur) {
   if (!s) return false;
   cur = s;
-  return store.set(KEY, { list: s.list.map(({ name, ...t }) => (void name, t)) });
+  return store.set(KEY, { list: s.list.map(({ name, ...t }) => (void name, { ...t, c: K.packCareer(t.c) })) }); // (careers packed: career.js)
 }
 /** @param {string} code */
 export const teamByCode = (code) => loadTeams().list.find((t) => t.code === code) ?? null;

@@ -1,9 +1,9 @@
 // Results sheet: the finish, the podium, team scores, splits and a written race report.
 
-import { $, esc, fmtTime, ordinal, fmtPace, store } from '../util.js';
+import { $, esc, fmtTime, ordinal, fmtPace } from '../util.js';
 import { eventName, xcDist } from '../data/courses.js';
 import { fullName, shortName } from '../sim/athlete.js';
-import { recordRace } from '../game/records.js';
+import { recordRace, shownCareer } from '../game/records.js';
 import { noteRace } from '../game/profiles.js';
 import { photoGroup, drawPhotoFinish } from '../render/photofinish.js';
 import { showRelayResults } from './relayResults.js';
@@ -203,7 +203,7 @@ function recLines({ race, myTeam, P, myRt }, mode) {
   try { recs = record(race, { mode, myTeam }).lines; } catch (e) { console.warn('records', e); }
   try { if (noteRace(race, { mode }).length) void import('./profile.js').then((m) => m.autoSync()); } catch (e) { console.warn('profiles', e); }
   if (myRt && P && !race.cfg.raceDay && P.isPlayer && P.ath.id === 'me') {
-    const c = store.get('harrier.career');
+    const c = shownCareer(); // the career on screen: a shared or team career's, not the one-player save's
     if (c?.history && !(race.cseed != null && race.cseed !== c.seed)) { const b = bestNote(c, myRt.pts); recs.unshift({ k: b.k, t: `Rating ${myRt.pts}. ${b.t}` }); }
   }
   try { recs.push(...watchLines(race).map((/** @type {{ won: boolean, t: string }} */ x) => ({ k: x.won ? 'good' : '', t: x.t }))); } catch (e) { console.warn('rivals', e); }

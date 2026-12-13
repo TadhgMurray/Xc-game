@@ -7,8 +7,9 @@
 
 import { computePose, drawRunnerFigure, kitFor } from '../render/runner.js';
 import { bake, phaseOf, FRAMES } from '../render/pixel.js';
-import { store, shade, mix } from '../util.js';
+import { shade, mix } from '../util.js';
 import { kitOf } from '../game/multi.js';
+import { shownCareer } from '../game/records.js';
 
 /** @typedef {import('./screenTypes.js').Look} Look */
 /** @typedef {{ id: string, colors: string[], kitStyle?: import('../sim/types.js').KitStyle }} Kit */
@@ -72,8 +73,9 @@ export function runnerFrames(look, team, k) {
 /** who a data-sprite canvas shows @param {HTMLCanvasElement} cv @returns {{ look: Look, team: Kit }} */
 function whoFor(cv) {
   if (cv.dataset.sprite === 'career') {
+    // the career on screen (a shared or team career's own runner, not the one-player save's)
     /** @type {{ ath?: { look?: Look }, team: Kit } | null} */
-    const c = store.get('harrier.career');
+    const c = shownCareer();
     if (c?.ath?.look) return { look: c.ath.look, team: c.team };
   }
   const kit = kitOf(cv.dataset.kit ?? 'red');

@@ -19,6 +19,7 @@ import * as CO from './coaching.js'; // training groups, team workouts, buy-in, 
 import { markNew as markTour } from './tutorial.js';
 import * as TM from './managerTrack.js'; // indoor and outdoor track, redshirts, transfers, rivals, honours
 import * as HL from './hsLeague.js'; // the high-school league: states, conferences, sectionals
+import { packRow, packResults, unpackResults } from './savePack.js';
 
 /**
  * @typedef {import('./track.js').TrackMeet} TrackMeet
@@ -98,7 +99,17 @@ export function loadDynasty() {
   return out;
 }
 /** @param {Dynasty} d */
-export const saveDynasty = (d) => store.set(KEY, d);
+export const saveDynasty = (d) => store.set(KEY, packDynasty(d));
+/**
+ * The save as written: `results` point into `history`, and the runners' race times are to the
+ * hundredth (savePack.js); migrateDynasty reads it back. The dynasty itself is left alone.
+ * @param {Dynasty} d @returns {Dynasty}
+ */
+export function packDynasty(d) {
+  if (!isObj(d.results) || !Array.isArray(d.history) || !Array.isArray(d.roster)) return d;
+  const roster = d.roster.map((a) => (isObj(a) && Array.isArray(a.th) ? { ...a, th: a.th.map(packRow) } : a));
+  return { ...d, roster, results: /** @type {Dynasty['results']} */ (packResults(d.results, d.history, (r) => r)) };
+}
 export const deleteDynasty = () => store.del(KEY);
 
 export const BUILDS = {
@@ -291,6 +302,8 @@ function migrateDynasty(raw) {
   const d = /** @type {Dynasty} */ (raw);
   if (!Array.isArray(d.log)) d.log = []; // (lists a damaged save could lack, read on every page)
   if (!Array.isArray(d.hist)) d.hist = [];
+  if (!Array.isArray(d.history)) d.history = [];
+  if (isObj(d.results)) unpackResults(d.results, d.history); // results saved as places in the history
   try { if (d.tier === 'college') realCollege(d); } catch (e) { console.error('dynasty migration', e); }
   return d;
 }
