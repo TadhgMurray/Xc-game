@@ -189,7 +189,7 @@ export * from './careerMeet.js';
  * @property {Record<string, import('./rivals.js').H2H | undefined>} h2h
  * @property {Rival[]} rivals
  * @property {Rival[]} exRivals
- * @property {{s:number, w:number, t?:1, fit:number, fat:number, f:number}[]} formHist
+ * @property {{s:number, w:number, t?:1, i?:1, fit:number, fat:number, f:number}[]} formHist
  * @property {string[]} news
  * @property {Phase|null} [phase]
  * @property {boolean} [coached] an athlete in a coach's save (coach.js), which saves it

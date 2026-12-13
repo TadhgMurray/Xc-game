@@ -109,7 +109,8 @@ export function advanceWeek(c) {
   if (ev) { ev.f(a); note(c, ev.t, ev.k); report.events.push(ev.t); }
   collegeLife(c, cp, report);
   a.fatigue = clamp(a.fatigue, 0, 1.6); a.fitness = clamp(a.fitness, 0, 1.3); a.morale = clamp(a.morale, 0, 1);
-  const t = c.part === 'track' ? { t: /** @type {const} */ (1) } : {};
+  // (indoor weeks marked: the indoor and outdoor calendars both count from week 1, and the form chart finds races by week)
+  const t = c.part === 'track' ? { t: /** @type {const} */ (1), ...(isIndoor(c) ? { i: /** @type {const} */ (1) } : {}) } : {};
   c.formHist.push({
     s: c.season, w: wkNo, ...t, fit: +a.fitness.toFixed(3), fat: +a.fatigue.toFixed(3), f: +freshness(a).toFixed(4),
   });

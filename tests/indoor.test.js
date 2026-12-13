@@ -226,3 +226,33 @@ test('indoor: saves from before the indoor season still load', () => {
   assert.ok(T.inTrack(c) && !T.isIndoorSeason(c));
   assert.deepEqual(T.seasonEvents(c), [1600]);
 });
+
+test('indoor: the form chart keeps indoor races off the outdoor weeks with the same numbers', async () => {
+  const { formChart } = await import('../js/ui/careerPanels.js');
+  const c = make({ seed: 3 });
+  c.wi = c.sched.length;
+  const week = () => { const e = K.current(c); K.advanceWeek(c); if (e.type === 'meet' && !K.meetSkipped(c, e)) T.simMeet(c, e.meet, 1); return K.nextWeek(c); };
+  assert.ok(T.startIndoor(c, null));
+  while (week() === 'ok');
+  assert.ok(c.formHist.some((p) => p.i), 'indoor weeks are marked');
+  assert.ok(T.startTrack(c, null));
+  for (let i = 0; i < 2; i++) week(); // outdoor weeks 1 and 2: no races
+  assert.ok(c.history.some((h) => h.indoor && h.place && h.week === 2), 'an indoor race in week 2');
+  const titles = [...formChart(c).matchAll(/<title>([^<]*)<\/title>/g)].map((m) => m[1]);
+  const indoorRaces = c.formHist.filter((p) => p.i && c.history.some((h) => h.indoor && h.place && h.s === p.s && h.week === p.w)).length;
+  assert.equal(titles.length, indoorRaces, `one dot per race raced: ${titles}`);
+});
+
+test("indoor: outdoor week 1's workouts are only that week's, not indoor week 1's as well", async () => {
+  const { workoutPanel } = await import('../js/ui/training.js');
+  const c = make({ seed: 3 });
+  c.wi = c.sched.length;
+  const week = () => { const e = K.current(c); K.advanceWeek(c); if (e.type === 'meet' && !K.meetSkipped(c, e)) T.simMeet(c, e.meet, 1); return K.nextWeek(c); };
+  assert.ok(T.startIndoor(c, null));
+  while (week() === 'ok');
+  assert.ok(T.startTrack(c, null));
+  week();
+  const lw = c.wk.last;
+  assert.ok(lw.n > 0 && c.wk.log.filter((x) => x.s === lw.s && x.part === lw.part && x.w === lw.w).length > lw.n, 'indoor week 1 is still in the log');
+  assert.equal((workoutPanel(c).match(/class="wo-feel"/g) ?? []).length, lw.n);
+});

@@ -189,7 +189,7 @@ function hero(S) {
   const teams = teamScores(S.race);
   if (S.myTeam && teams.length) {
     const m = teams.find((x) => x.teamId === S.myTeam);
-    const scorers = m ? m.runners.slice(0, 5).map((/** @type {{ place: number }} */ x) => x.place).join(' ') : '';
+    const scorers = m ? m.runners.slice(0, S.race.scoring.scorers).map((/** @type {{ place: number }} */ x) => x.place).join(' ') : '';
     return heroHtml(m ? m.place : '—', m ? sup(m.place) : '', m ? m.score + ' points' : 'Incomplete team', factsRow([['Team', S.race.teams[S.myTeam].name], ['Scorers', scorers]]), S.label);
   }
   return heroHtml(1, 'st', fmtTime(S.W.time), factsRow([['Winner', fullName(S.W.ath)], ['Team', S.W.team?.name ?? '']]), S.label);
@@ -204,7 +204,11 @@ function recLines({ race, myTeam, P, myRt }, mode) {
   try { if (noteRace(race, { mode }).length) void import('./profile.js').then((m) => m.autoSync()); } catch (e) { console.warn('profiles', e); }
   if (myRt && P && !race.cfg.raceDay && P.isPlayer && P.ath.id === 'me') {
     const c = shownCareer(); // the career on screen: a shared or team career's, not the one-player save's
-    if (c?.history && !(race.cseed != null && race.cseed !== c.seed)) { const b = bestNote(c, myRt.pts); recs.unshift({ k: b.k, t: `Rating ${myRt.pts}. ${b.t}` }); }
+    if (c?.history && !(race.cseed != null && race.cseed !== c.seed)) {
+      // the race is usually in the history already (recorded before the sheet shows): not a best to beat
+      const self = [...c.history].reverse().find((h) => h.rating?.pts === myRt.pts && h.time != null && Math.abs(h.time - (P.time ?? 0)) < 0.01) ?? null;
+      const b = bestNote(c, myRt.pts, c.season, self); recs.unshift({ k: b.k, t: `Rating ${myRt.pts}. ${b.t}` });
+    }
   }
   try { recs.push(...watchLines(race).map((/** @type {{ won: boolean, t: string }} */ x) => ({ k: x.won ? 'good' : '', t: x.t }))); } catch (e) { console.warn('rivals', e); }
   return recs;
@@ -218,7 +222,7 @@ function teamTable({ race, myTeam, P }) {
     const T = race.teams[t.teamId];
     return `<tr class="${t.teamId === mine ? 'me' : ''}"><td class="pl">${t.place}</td><td><span class="swatch" style="background:${T.colors[0]}"></span>${esc(T.name)}</td><td class="r"><b>${t.score}</b></td><td class="num sc">${t.runners.slice(0, n).map((/** @type {{ place: number }} */ x) => x.place).join(' ')}</td><td class="num muted opt">${t.runners.slice(n).map((/** @type {{ place: number }} */ x) => `(${x.place})`).join(' ')}</td><td class="r opt">${t.spread != null ? fmtTime(t.spread, 0) : '—'}</td></tr>`;
   }).join('');
-  return secHead('Team scores', tableHtml(['Pl', 'Team', ['Pts', 'class="r"'], 'Scorers', ['Displacers', 'class="opt"'], ['1–5 spread', 'class="r opt"']], rows, 'res'));
+  return secHead('Team scores', tableHtml(['Pl', 'Team', ['Pts', 'class="r"'], 'Scorers', ['Displacers', 'class="opt"'], [`1–${n} spread`, 'class="r opt"']], rows, 'res'));
 }
 
 /** @param {Sheet} S @param {Runner} r */

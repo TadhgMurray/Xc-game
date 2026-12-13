@@ -114,7 +114,7 @@ export function formChart(c) {
   const x = (/** @type {number} */ i) => 6 + (i * (W - 12)) / (n - 1), y = (/** @type {number} */ v) => H - 8 - clamp(v, 0, 1) * (H - 16);
   const line = (/** @type {'fit' | 'fat'} */ k, /** @type {number} */ max) => h.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[k] / max).toFixed(1)}`).join('');
   const races = h.flatMap((p, i) => {
-    const r = c.history.find((q) => q.s === p.s && q.week === p.w && !!q.track === !!p.t && q.place);
+    const r = c.history.find((q) => q.s === p.s && q.week === p.w && !!q.track === !!p.t && !!q.indoor === !!p.i && q.place);
     return r?.place ? [{ i, r, place: r.place }] : [];
   });
   const last = h[n - 1], first = h[0];
