@@ -84,7 +84,7 @@ export function drawSpectatorFront(ctx, x, y, s, sp, t, o = {}) {
   const F = { ctx, sp, R, hair, style, mode, cold, hc: -h * 0.925, rx: 0.092, ry: 0.112, sh: -h * 0.8, hip: -h * 0.47,
       ph: t * 7 + seed, s };
   if (sp.sign) { signGuy(F, x, y); return; }
-  if (h * s < 18) { fanBlocks(F, x, y); return; }
+  if (h * s < 10) { fanBlocks(F, x, y); return; } // (only specks: at 18 px tall the blocks read as a grey box with a hand)
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   // body type: the body is drawn wider or narrower, the head as it is
@@ -230,7 +230,7 @@ function fanArms({ ctx, sp, R, mode, cold, sh, hip, ph, s }) {
     case 'cheer': {
       const w = Math.sin(ph) * 0.06, lift = Math.max(0, Math.sin(ph * 0.5)) * 0.05;
       arm(1, [0.3, sh - 0.16, 0.3 + w, sh - 0.4 - lift]);
-      arm(-1, R(6) < 0.35 ? [-0.24, hip + 0.16, -0.2, hip + 0.02] : [-0.3, sh - 0.16, -0.3 - w, sh - 0.4 - lift]);
+      arm(-1, R(6) < 0.35 ? [-0.25, sh + 0.27, -0.21, hip + 0.02] : [-0.3, sh - 0.16, -0.3 - w, sh - 0.4 - lift]);
       break;
     }
     case 'clap': {

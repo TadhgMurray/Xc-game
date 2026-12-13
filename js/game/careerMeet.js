@@ -348,8 +348,8 @@ function champLines(c, meet, place) {
   const Name = meet.name.toUpperCase().slice(0, 1) + meet.name.slice(1);
   if (place === 1) note(c, `${Name}. You're the ${label.toLowerCase()}.`, 'good');
 }
-// Through to the next round: as a team, an at-large bid on the poll, or on your own (at college,
-// the top few who are not on a qualifying team).
+// Through to the next round: as a team, an at-large bid on the poll, or on your own (the top few
+// who are not on a qualifying team).
 /**
  * @param {Career} c @param {NonNullable<Meet['qualify']>} q
  * @param {{P:RaceRunner|undefined, res:{place:number, r:RaceRunner}[], teams:TeamScore[], tRes:TeamScore|undefined}} r
@@ -360,10 +360,10 @@ function qualifyHow(c, q, { P, res, teams, tRes }) {
   if (tRes && tRes.place <= nTeams) return 'team';
   if (atLarge && tRes && pollRank(c) <= atLarge) return 'atlarge';
   if (!P) return null;
-  if (!atLarge) return P.place <= indiv ? 'indiv' : null;
-  const poll = collegePoll(c);
+  // the individual places go to the best runners not on a team that's through (as at every level)
+  const poll = atLarge ? collegePoll(c) : [];
   const rank = (/** @type {string} */ id) => poll.find((r) => r.id === id)?.rank ?? 99;
-  const inTeams = new Set(teams.filter((t) => t.place <= nTeams || rank(t.teamId) <= atLarge).map((t) => t.teamId));
+  const inTeams = new Set(teams.filter((t) => t.place <= nTeams || (atLarge && rank(t.teamId) <= atLarge)).map((t) => t.teamId));
   return res.filter((x) => x.place < P.place && !inTeams.has(x.r.teamId)).length < indiv ? 'indiv' : null;
 }
 

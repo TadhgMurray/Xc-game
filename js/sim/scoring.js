@@ -29,11 +29,12 @@ export function scoreTeams(ordered, { scorers = 5, max = 7 } = {}) {
     const last = p.length >= scorers ? p[scorers - 1].r.time : null;
     return {
       teamId: id, score: p.slice(0, scorers).reduce((s, x) => s + x.place, 0), tieb: p[scorers]?.place ?? 9999,
-      runners: p,
+      // (neither with a runner past the scorers: the better last scorer)
+      tieb2: p[scorers - 1]?.place ?? 9999, runners: p,
       spread: last != null ? last - (p[0].r.time ?? 0) : null, place: 0,
     };
   });
-  out.sort((a, b) => a.score - b.score || a.tieb - b.tieb);
+  out.sort((a, b) => a.score - b.score || a.tieb - b.tieb || a.tieb2 - b.tieb2);
   out.forEach((x, i) => (x.place = i + 1));
   return out;
 }

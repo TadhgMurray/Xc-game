@@ -517,7 +517,12 @@ export class Race {
     if (this._pendingFin > 0) {
       const pending = this.finishers.filter((f) => !f.place).sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
       let p = this.finishers.length - pending.length;
-      for (const f of pending) { f.place = ++p; this.onFinish(f); }
+      // (the run-out past the line is added at each runner's own speed: never ahead of someone placed a step before)
+      const last = p > 0 ? Math.max(...this.finishers.filter((f) => f.place).map((f) => f.time ?? 0)) : -Infinity;
+      for (const f of pending) {
+        if ((f.time ?? 0) < last) f.time = last + 0.001;
+        f.place = ++p; this.onFinish(f);
+      }
       this._pendingFin = 0;
     }
     commentary(this);

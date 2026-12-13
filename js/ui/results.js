@@ -94,7 +94,8 @@ function teamLines(race, myTeam) {
   if (!teams.length && race.multi && !race.course.track && race.runners.length > 1) return [`No team scores: a team needs ${scorers} finishers.`];
   if (teams.length < 2) return [];
   const [a, b] = teams;
-  const tie = b.score === a.score ? ` on the ${ordinal(scorers + 1)}-runner tiebreak` : '';
+  const tie = b.score !== a.score ? '' : a.tieb < 9999 ? ` on the ${ordinal(scorers + 1)}-runner tiebreak` :
+    ` on the tiebreak, its ${ordinal(scorers)} runner ahead`;
   const spread = a.spread != null ? `, with a ${fmtTime(a.spread, 0)} spread` : '';
   const out = [`${race.teams[a.teamId].name} won the team title, ${a.score} to ${race.teams[b.teamId].name}'s ${b.score}${tie}${spread}.`];
   const m = myTeam && a.teamId !== myTeam ? teams.find((x) => x.teamId === myTeam) : null;

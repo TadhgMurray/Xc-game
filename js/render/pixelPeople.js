@@ -306,6 +306,9 @@ export class PixelPeople {
     // a far-off bake blown up reads as blocks; at high speed (the crowd going by in a blur) a bigger step is let go
     const lim = (this.sc.timeScale ?? 1) > 2 ? 0.6 : 0.3;
     if (last && Math.abs((last.k ?? 0) / k - 1) > lim) last = undefined;
+    // nor a far-off one baked as a few blocks (spectators.js fanBlocks) blown up for one now drawn in full: a grey
+    // box with a hand
+    if (last && ((last.k ?? 0) * sp.h < 10) !== (k * sp.h < 10)) last = undefined;
     // a fan big enough to see is baked now, never stood in for: a stand-in (another fan, or this one at another size or
     // moment of the cheer) swapped for the real one a moment later was the crowd visibly drawing itself in. Only specks
     // far off wait their turn: there another fan at that size stands in

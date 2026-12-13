@@ -291,8 +291,10 @@ export function progressPanel(c) {
   const w = W.ensureWk(c), by = /** @type {Record<string, Gain>} */ (W.seasonGains(c)), part = or(c.part, 'xc');
   /** @typedef {{ total: number, src: { src: string, v: number, n: number }[] }} Gain */
   const rows = ATTRS.map((x) => ({ k: x.k, label: x.label, .../** @type {Gain} */ (by[x.k] ?? { total: 0, src: [] }) })).filter((r) => r.total >= 0.05).sort((a, b) => b.total - a.total);
-  /** @typedef {{ s: number, part: string, w: number, mi: number, x: number, ph: string }} Hist */
-  const hist = w.hist.filter((/** @type {Hist} */ h) => h.s === c.season && h.part === part);
+  /** @typedef {{ s: number, part: string, w: number, mi: number, x: number, ph: string, i?: number }} Hist */
+  // (indoor and outdoor are both the track part: only the one under way now)
+  const ind = part === 'track' && /** @type {any} */ (c).track?.season === 'indoor';
+  const hist = w.hist.filter((/** @type {Hist} */ h) => h.s === c.season && h.part === part && !!h.i === ind);
   const max = Math.max(MILES[c.tier].max * 0.7, ...hist.map((/** @type {Hist} */ h) => h.mi + h.x));
   /** @param {Hist} h */
   const bar = (h) => `<span class="ph-${h.ph}" title="Week ${h.w}: ${h.mi} mi${h.x ? ` (+${h.x} cross-training)` : ''}"><i style="height:${(h.mi / max) * 100}%"></i>${h.x ? `<i class="x" style="height:${(h.x / max) * 100}%"></i>` : ''}<small>${h.mi || (h.x ? 'X' : '0')}</small></span>`;

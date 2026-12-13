@@ -311,7 +311,7 @@ export const PHASES = {
  * @typedef {{ key: string, id: DecisionId | null, choice: string | null }} WeekEvent
  * @typedef {{ s: number, part: string, w: number, day?: string, key: string, avg: number, target: number | null,
  *   reps: number[], feel: string, tone: string, shape: number | null, dist: number | null, mate: string | null }} LogRow
- * @typedef {{ s: number, part: string, w: number, mi: number, x: number, ph: Phase, k: number, f: string, sh: number }} HistWeek
+ * @typedef {{ s: number, part: string, w: number, mi: number, x: number, ph: Phase, k: number, f: string, sh: number, i?: number }} HistWeek
  * @typedef {{ s: number, part: string, w: number, n: number }} LastWeek
  * @typedef {{ log: LogRow[], hist: HistWeek[], gains: Record<string, Record<string, Partial<Record<string, number>>>>,
  *   count: Record<string, Partial<Record<string, number>>>, target: Partial<Record<string, string>>,
@@ -603,7 +603,9 @@ export function careerWeek(c, { week, train, rng, report, mode = 'train' }) {
   logWorkouts(c, w, out, wkNo);
   addGains(c, w, train, train && mode !== 'rest' ? week : null);
   w.hist = [...w.hist, { s: c.season, part, w: wkNo, mi: ran ? ran.miles : 0, x: mode === 'cross' ? Math.round(week.miles * 0.7) : 0,
-    ph: phaseAt(c, wkNo), k: week.k, f: c.plan.focus, sh: +shape5k(a).toFixed(1) }].slice(-60);
+    ph: phaseAt(c, wkNo), k: week.k, f: c.plan.focus, sh: +shape5k(a).toFixed(1),
+    // (indoor weeks marked: indoor and outdoor both count from week 1)
+    ...(part === 'track' && /** @type {any} */ (c).track?.season === 'indoor' ? { i: 1 } : {}) }].slice(-60);
   const sl = sharpenWeek(a, ran);
   if (sl) report.body.push(sl);
   report.workouts = out;
