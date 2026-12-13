@@ -166,13 +166,18 @@ void main() {
     vec2 q = (vP.xy - uPh.xy) * uPh.zw;
     float e = smoothstep(0.0, 0.04, min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y)));
     if (e > 0.0) {
-      vec3 ph = texture(tP, vec2(q.x, 1.0 - q.y)).rgb * uPg.yzw;
+      vec3 raw = texture(tP, vec2(q.x, 1.0 - q.y)).rgb, ph = raw * uPg.yzw;
       // (its light and dark held near the ground's own: the photograph's tree shadows and dark patches, cast at its
       // hour and laid flat, were big dark shapes on the open grass with hard pixel edges)
       float pl = dot(ph, vec3(0.3, 0.59, 0.11)), bl = dot(vC, vec3(0.3, 0.59, 0.11));
+      // (where it is far darker than the ground, it is the tops of trees seen from above, not the floor under them:
+      // lifted to the ground's light, a wood's floor was a flat blue-grey. There the ground keeps its own colour)
+      // (a wood's crowns from above are a blue, dark green: little red, as much blue as green, as the grass isn't)
+      float rg = raw.r / max(raw.g, 0.01), bg = raw.b / max(raw.g, 0.01);
+      float own = smoothstep(bl * 0.4, bl * 0.7, pl) * (1.0 - (1.0 - smoothstep(0.78, 0.84, rg)) * smoothstep(0.92, 0.97, bg));
       ph *= clamp(pl, bl * 0.86, bl * 1.18) / max(pl, 0.01);
       float grain = dot(c, vec3(0.3, 0.59, 0.11)) / max(dot(vC, vec3(0.3, 0.59, 0.11)), 0.03);
-      c = mix(c, ph * mix(1.0, grain, 0.55), uPg.x * e);
+      c = mix(c, ph * mix(1.0, grain, 0.55), uPg.x * e * own);
     }
   }
   vec3 n = normalize(vN);
@@ -487,7 +492,9 @@ export class GroundGL {
     yield;
     for (const m of this.treeMesh()) this.meshes.push(m);
     yield;
-    this.meshes.push(this.courseMesh([tex.trample, tex.dirt, tex.mud, tex.grit]));
+    // (its grass in the ground's own grain: in the trampled grass's, lighter, the course was a fifth brighter than the
+    // field round it, a pale band with hard edges)
+    this.meshes.push(this.courseMesh([tex.verge, tex.dirt, tex.mud, tex.grit]));
     yield;
     const trails = mtsacTrails(v);
     if (trails.length) this.meshes.push(this.trailMesh(trails, [tex.trample, tex.dirt, tex.mud, tex.grit]));
@@ -819,12 +826,23 @@ export class GroundGL {
     const pix = this.photoPix(), pg = this.photo?.g ?? [1, 1, 1], lawnRGB = rgb(lawn);
     const lum = (/** @type {number[]} */ c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11, lawnL = lum(lawnRGB);
     /** @param {number} x @param {number} y */
-    const grassAt = (x, y) => {
-      const q = pix?.(x, y, 1.5);
-      if (!q) return lawn;
-      const c = q.map((u, k) => u * pg[k]), l = lum(c), m = clamp(l, lawnL * 0.86, lawnL * 1.18) / Math.max(l, 0.01);
+    // (as light as the ground beside it is drawn, but on its worn line: in the mown course's own lighter colour right
+    // out to its edge, it showed as a pale shape with hard straight sides, short of the rope)
+    // (how much woods the ground there is drawn with, as nearGrid() has it: the course beside it, so far along)
+    const woodsAt = (/** @type {number} */ s) => {
+      let w = 0;
+      for (let k = -42; k <= 42; k += 3) if (tr.terr[tr.idx(clamp(s + k, 0, D - 1))] === 'woods') w = Math.max(w, clamp(1 - (Math.abs(k) - 24) / 18, 0, 1));
+      return w;
+    };
+    const hex = (/** @type {number[]} */ c) => '#' + c.map((u) => Math.round(clamp(u, 0, 1) * 255).toString(16).padStart(2, '0')).join('');
+    /** @param {number} x @param {number} y @param {number} e 0 in the middle, 1 at its edges @param {number} s */
+    const grassAt = (x, y, e, s) => {
+      const gnd = e ? hex(this.fieldColor(x, y, 0, woodsAt(s))) : lawn, ref = mix(lawn, gnd, e);
+      const q = pix?.(x, y, 1.5), rL = lum(rgb(ref));
+      if (!q) return ref;
+      const c = q.map((u, k) => u * pg[k]), l = lum(c), m = clamp(l, rL * 0.86, rL * 1.18) / Math.max(l, 0.01);
       const h = (/** @type {number} */ u) => Math.round(clamp(u * m, 0, 1) * 255).toString(16).padStart(2, '0');
-      return mix(`#${h(c[0])}${h(c[1])}${h(c[2])}`, lawn, 0.15);
+      return mix(`#${h(c[0])}${h(c[1])}${h(c[2])}`, ref, 0.15);
     };
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
@@ -847,11 +865,15 @@ export class GroundGL {
       base = v.scn?.courseColor(/** @type {any} */ ({ s }), base) ?? base;
       if (inF(water, s + 0.01)) base = Math.floor(s) % 3 ? '#6c7f86' : '#8ea3a8'; // a ford
       for (const f of OFF) {
-        const [x, y] = v.side(a, f * hw), line = clamp(1 - Math.abs(f) / 0.5, 0, 1); // the racing line down the middle
+        // the racing line down the middle: a few metres, however wide the course (by half its width, the wide start
+        // field was a pale shape the size of a field, crossed again later, with hard straight sides)
+        // (and none at its open ends: the ground it runs on there; its end was a hard straight edge across the field)
+        const [x, y] = v.side(a, f * hw), line = clamp(1 - Math.abs(f * hw) / Math.min(hw * 0.5, 2.5), 0, 1) *
+          (open ? clamp(Math.min(s - s0, s1 - s) / 25, 0, 1) : 1);
         let col = base;
         /** @type {number[]} */ let w;
         if (terr === 'grass') {
-          if (base === lawn) col = grassAt(x, y);
+          if (base === lawn) col = grassAt(x, y, 1 - line * 0.5, s);
           col = mix(mix(col, '#e6dca0', 0.12 * line), mudC, m * 0.6 * line);
           w = [1 - m * 0.7 * line, 0, m * 0.7 * line, 0];
         } else if (terr === 'woods' || terr === 'dirt') {
