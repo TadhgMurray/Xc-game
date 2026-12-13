@@ -823,9 +823,8 @@ export class GroundGL {
     // the grass the course crosses coloured as the ground round it is (from the aerial photograph, as the ground's
     // shader does it): in one flat lawn colour, the wide start field showed as a big flat shape with hard straight
     // edges, past the rope, wherever the race came back across it
-    const pix = this.photoPix(), pg = this.photo?.g ?? [1, 1, 1], lawnRGB = rgb(lawn);
-    const lum = (/** @type {number[]} */ c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11, lawnL = lum(lawnRGB);
-    /** @param {number} x @param {number} y */
+    const pix = this.photoPix(), pg = this.photo?.g ?? [1, 1, 1];
+    const lum = (/** @type {number[]} */ c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
     // (as light as the ground beside it is drawn, but on its worn line: in the mown course's own lighter colour right
     // out to its edge, it showed as a pale shape with hard straight sides, short of the rope)
     // (how much woods the ground there is drawn with, as nearGrid() has it: the course beside it, so far along)
