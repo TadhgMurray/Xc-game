@@ -12,7 +12,7 @@ draws past the course (a motorway in the valley below, the houses along the ridg
 --plan: the course's world line ({X: [...], Y: [...]}), to keep only what lies within --reach metres of it
   (buildings within --breach, default --reach; smaller than --minarea m2 dropped).
 What lies on the course itself is left out: buildings within --clear metres of its line, and the stretches of a road
-or railway (not a bridge) that come within its half width plus --clear of it (where it crosses or runs along it).
+or railway (not a bridge) that come within its half width plus --rclear of it (where it crosses or runs along it).
 Writes OSM = { roads: [[kind, width, flags, x0, y0, x1, y1, ...]], blds: [[height, x0, y0, ...]],
   rails: [[flags, x0, y0, ...]] (only when there are any) }, coordinates rounded to 0.1 m;
 flags: 1 one-way, 2 a bridge (its height from its ends, not the land under it).
@@ -28,7 +28,8 @@ ap.add_argument('--osm', nargs='+', required=True); ap.add_argument('--plan', re
 ap.add_argument('--reach', type=float, default=2500); ap.add_argument('--out', required=True)
 ap.add_argument('--breach', type=float, default=None, help='buildings only within this of the course (default --reach)')
 ap.add_argument('--minarea', type=float, default=0, help='drop buildings smaller than this (m2)')
-ap.add_argument('--clear', type=float, default=8, help='keep this clear of the course line (m)')
+ap.add_argument('--clear', type=float, default=8, help='buildings: keep this clear of the course line (m)')
+ap.add_argument('--rclear', type=float, default=5, help='roads, railways: keep their edge this clear of the course line (m)')
 o = ap.parse_args()
 breach = o.breach or o.reach
 
@@ -104,12 +105,12 @@ for f in o.osm:
             except ValueError: lanes = LANES.get(hw, 1) // (2 if oneway and hw != 'motorway' else 1) or 1
             width = lanes * WIDTH[hw] + (3.5 if hw in ('motorway', 'trunk') else 1.0)
             flags = (1 if oneway else 0) | (2 if bridge else 0)
-            for run in ([pts] if bridge else clear_runs(pts, width / 2 + o.clear)):
+            for run in ([pts] if bridge else clear_runs(pts, width / 2 + o.rclear)):
                 roads.append([KIND[hw], round(width, 1), flags] + r1(run))
         elif rw in RAIL and t.get('tunnel') in (None, 'no') and t.get('service') not in ('yard', 'siding', 'crossover'):
             if dist(pts).min() > o.reach: continue
             seen.add(wid)
-            for run in ([pts] if bridge else clear_runs(pts, 2 + o.clear)):
+            for run in ([pts] if bridge else clear_runs(pts, 2 + o.rclear)):
                 rails.append([2 if bridge else 0] + r1(run))
         elif isb:
             if refs[0] != refs[-1] or len(refs) < 4: continue
