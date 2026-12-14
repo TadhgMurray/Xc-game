@@ -5,7 +5,7 @@ import { esc, clamp, fmtTime, fmtPace, ordinal, store } from '../util.js';
 import { Scene } from '../render/scene.js';
 import { drawProfile, drawMap } from '../render/overview.js';
 import { shortName } from '../sim/athlete.js';
-import { takeDial, DIP_M } from '../sim/race.js';
+import { takeDial, DIP_M, GO_M } from '../sim/race.js';
 import { showResults } from './results.js';
 import { realAt } from '../sim/trackEvents.js';
 import { sound } from '../audio.js';
@@ -13,6 +13,7 @@ import { music } from '../music/index.js';
 import { openReport } from './report.js';
 import { $, $opt, $$, $canvas, hit, teamScores } from './screenTypes.js';
 import { playerHud } from './raceStatus.js';
+import { MomentCard, offersMoments } from './raceMoment.js';
 
 /** @type {{ hold?: boolean, screen?: unknown } | null} the frame-by-frame hook for tools/film.cjs (?film in the URL) */
 const FILM = typeof location !== 'undefined' && /[?&]film\b/.test(location.search) ? ((/** @type {any} */ (globalThis)).__film = { hold: true }) : null;
@@ -68,8 +69,12 @@ const KEYS = {
   KeyV: (v, down) => { if (down) v.flipView(); },
   KeyM: (_v, down) => { if (down) sound.toggle(); },
   KeyN: (_v, down) => { if (down) music.next(); },
+  KeyY: (v, down) => { if (down) v.answer(true); },
+  KeyX: (v, down) => { if (down) v.answer(false); },
 };
 Object.assign(KEYS, { KeyW: KEYS.ArrowUp, KeyS: KEYS.ArrowDown, Escape: KEYS.KeyP });
+/** a call to one of your runners @param {string | undefined} o @returns {o is 'push' | 'settle' | 'go'} */
+const isOrder = (o) => o === 'push' || o === 'settle' || o === 'go';
 /** @type {Partial<Record<Cam, string>>} */
 const CAM_TAG = { dir: 'Director', team: 'Your team', leader: 'Leader' };
 
@@ -84,7 +89,7 @@ const MODE_CTRLS = {
 /** @type {Record<Mode, (v: RaceView) => string>} */
 const MODE_HOW = {
   player: (v) => v.controlsSec(),
-  manager: () => '<div class="st-sec"><h4>Your runners</h4><p style="margin:0 0 8px">Tap a name to follow them. You can tell a runner to <b>Push</b> for 75 s, or to <b>Settle</b>.</p></div>',
+  manager: () => '<div class="st-sec"><h4>Your runners</h4><p style="margin:0 0 8px">Tap a name to follow them. You can tell a runner to <b>Push</b> for 75 s, or to <b>Settle</b>. In the last 1200 m Push becomes <b>Go</b>: they kick for the line from there, on whatever their reserve (the bar) holds.</p></div>',
   coach: (v) => `<div class="st-sec"><h4>From the side</h4><p style="margin:0 0 8px">${esc(v.opts.coach?.intro ?? '')}</p></div>`,
   watch: () => '',
 };
@@ -119,6 +124,8 @@ class RaceView {
     this.holdTimer = undefined;
     /** @type {number | undefined} */
     this._cdTimer = undefined;
+    race.moments = offersMoments(race, mode, this.mp); // the race's questions (sim/moments.js)
+    this.card = new MomentCard(this.root);
     this.mineId = this.myTeam ?? this.P?.teamId ?? null;
     this.hasMine = !!this.mineId && race.runners.filter((r) => r.teamId === this.mineId).length > 1;
     /** @type {ResizeObserver | null} */
@@ -198,6 +205,7 @@ class RaceView {
     const { ctrl } = this;
     if (!ctrl || (k === 'auto' && this.assist !== 'full')) return;
     this.touch(); ctrl[k] = !ctrl[k]; ctrl[k === 'auto' ? 'follow' : 'auto'] = false;
+    ctrl.kick = false; if (this.P) this.P.cover = null; // a move you went with, or the kick: over
   }
   /** @param {number} dir */
   steer(dir) { if (!this.ctrl) return; this.ctrl.steer = dir; if (dir && this.ctrl.auto) { this.touch(); this.ctrl.auto = false; } if (!dir && this.P) this.P.lt = this.P.l; }
@@ -246,6 +254,7 @@ class RaceView {
     if (d.sp) this.setSpeed(Number(d.sp));
     if (d.act === 'follow' || d.act === 'auto') this.toggle(d.act);
     if (d.assist) this.pickAssist(b, d.assist);
+    if (d.mo) this.answer(d.mo === 'yes');
     if (d.cam) this.setCam(/** @type {Cam} */ (d.cam));
     if (b.id === 'h-pause') this.togglePause();
     if (d.o2 === 'res') this.finishNow();
@@ -269,10 +278,10 @@ class RaceView {
   boardClick(e, b) {
     const { race, state, scene } = this, order = b.dataset.order;
     const byId = (/** @type {string | undefined} */ id) => race.runners.find((x) => x.ath.id === id) ?? null;
-    if (order === 'push' || order === 'settle') {
+    if (isOrder(order)) {
       const r = byId(b.dataset.rid);
-      if (this.mode === 'coach') this.opts.coach?.call?.(order);
-      else if (r) r.order = { type: order, until: race.t + 75 };
+      if (this.mode === 'coach' && order !== 'go') this.opts.coach?.call?.(order);
+      else if (r) race.call(r, order);
       state.boardT = 0;
     }
     const tr = hit(e, '.trow');
@@ -394,6 +403,7 @@ class RaceView {
   }
   spectate = () => {
     this.mp?.spectate?.(); this.state.spectating = true;
+    this.card.clear();
     const c = $opt('.console .ctrls', this.root);
     if (c) c.outerHTML = watchCtrls(this.race, this.myTeam ?? this.P?.teamId);
     this.setSpeed(4); this.setView('side'); this.setCam('dir');
@@ -585,7 +595,9 @@ class RaceView {
     }
   }
   /** @param {Runner} P */
-  playerHud(P) { playerHud(this, P, this.root); }
+  playerHud(P) { playerHud(this, P, this.root); this.card.update(this.race, P, this.assist, !this.state.spectating); }
+  /** the answer to the race's question: a tap on its card, or Y / X @param {boolean} yes */
+  answer(yes) { if (this.P && !this.state.paused) this.card.answer(this.race, this.P, yes); }
   board() {
     const html = boardHtml(this.race, this.state.tab === 'team', this.myTeam ?? this.P?.teamId, this.myTeam);
     if (this._hud.board !== html) { this._hud.board = html; this.el.rows.innerHTML = html; this.boardShowMe(); }
@@ -606,7 +618,8 @@ class RaceView {
     const cl = coachR ? $opt('#calls-left', this.root) : null;
     if (cl) cl.textContent = left ? `${left} call${left > 1 ? 's' : ''} left` : 'no calls left';
     const rows = /** @type {HTMLElement[]} */ ([...tl.children]);
-    if (rows.length === mine.length && mine.every((r, k) => rows[k].dataset.rid === r.ath.id && !r.done && !$opt('small', rows[k]))) {
+    if (rows.length === mine.length && mine.every((r, k) => rows[k].dataset.rid === r.ath.id && !r.done && !$opt('small', rows[k])
+        && rows[k].dataset.go === String(this.goNow(r)))) {
       mine.forEach((r, k) => this.teamRowUpdate(rows[k], r, left));
       return;
     }
@@ -614,6 +627,8 @@ class RaceView {
   }
   /** @param {Runner} r */
   orderOf(r) { return r.order && this.race.t < r.order.until ? r.order.type : ''; }
+  /** In the last GO_M a manager's Push becomes Go: the kick, from here. @param {Runner} r */
+  goNow(r) { return this.mode === 'manager' && !r.done && this.race.legEnd(r) - r.s < GO_M; }
   /** @param {HTMLElement} row @param {Runner} r @param {number} left */
   teamRowUpdate(row, r, left) {
     const o = this.orderOf(r);
@@ -625,8 +640,9 @@ class RaceView {
   /** @param {Runner} r @param {number} left */
   teamRow(r, left) {
     const i = this.race.order.indexOf(r), o = this.orderOf(r), dis = left ? '' : ' disabled';
-    return `<div class="trow ${this.scene.follow === r ? 'on' : ''}" data-rid="${r.ath.id}"><span class="p">${r.done ? r.place : i + 1}</span><span class="nm">${esc(shortName(r.ath))}</span><span class="tk"><i style="width:${(r.w / r.ph.dprime) * 100}%"></i></span>
-        <span class="ob">${r.done ? `<small>${fmtTime(r.time)}</small>` : `<button data-order="push" data-rid="${r.ath.id}" class="${o === 'push' ? 'on' : ''}"${dis}>Push</button><button data-order="settle" data-rid="${r.ath.id}" class="${o === 'settle' ? 'on' : ''}"${dis}>Settle</button>`}</span></div>`;
+    const go = this.goNow(r), push = go ? ['go', 'Go'] : ['push', 'Push'];
+    return `<div class="trow ${this.scene.follow === r ? 'on' : ''}" data-rid="${r.ath.id}" data-go="${go}"><span class="p">${r.done ? r.place : i + 1}</span><span class="nm">${esc(shortName(r.ath))}</span><span class="tk"><i style="width:${(r.w / r.ph.dprime) * 100}%"></i></span>
+        <span class="ob">${r.done ? `<small>${fmtTime(r.time)}</small>` : `<button data-order="${push[0]}" data-rid="${r.ath.id}" class="${o === push[0] ? 'on' : ''}${go ? ' go' : ''}"${dis} title="${go ? 'Kick for the line from here' : 'Push for 75 s'}">${push[1]}</button><button data-order="settle" data-rid="${r.ath.id}" class="${o === 'settle' ? 'on' : ''}"${dis}>Settle</button>`}</span></div>`;
   }
 
   // --- loop --------------------------------------------------------------

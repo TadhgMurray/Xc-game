@@ -130,7 +130,8 @@
 /**
  * A human runner's controls.
  * @typedef {{ auto: boolean, effort: number, surge: boolean, follow: boolean, touched?: boolean,
- *   dialSet?: boolean, base?: number, steer?: number, dip?: boolean, held?: boolean }} Ctrl
+ *   dialSet?: boolean, base?: number, steer?: number, dip?: boolean, held?: boolean, kick?: boolean }} Ctrl
+ * (kick: the finishing kick, latched: top speed to the line, moments.js)
  */
 
 /** @typedef {{ t0: number, dur: number, side: number }} Fall */
@@ -175,7 +176,10 @@
  * @property {number} phase stride phase, for drawing
  * @property {number} hop
  * @property {Ctrl|null} ctrl
- * @property {{ type: 'push'|'settle', until: number }|null} order a coach's call
+ * @property {{ type: 'push'|'settle'|'go', until: number }|null} order a coach's call
+ * @property {import('./moments.js').Moment|null} [moment] a question the race is asking the player (moments.js)
+ * @property {boolean} [kickNo] the player said not yet to the kick
+ * @property {import('./moments.js').Tally} [tally] what the race kept for the breakdown (moments.js)
  * @property {string|null} packLeader
  * @property {number} curPlace
  * @property {number} contact

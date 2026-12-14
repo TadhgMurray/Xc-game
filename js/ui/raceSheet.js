@@ -143,6 +143,7 @@ export function keysHelp() {
     <kbd>F</kbd><span>Tuck in</span>
     <kbd>A</kbd><span>Auto-pace</span>
     <kbd>← →</kbd><span>Steer</span>
+    <kbd>Y / X</kbd><span>Yes / no when the race asks</span>
     <kbd>V</kbd><span>Camera</span>
     <kbd>1–6</kbd><span>Speed</span><kbd>P</kbd><span>Pause</span>
   </div>`;

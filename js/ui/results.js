@@ -15,6 +15,7 @@ import { watchLines } from '../game/rivals.js';
 import { courseLook } from './look.js';
 import { teamScores, $canvas } from './screenTypes.js';
 import { bandPage, tableHtml } from './pageKit.js';
+import { breakdown, debrief } from '../sim/moments.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('./screenTypes.js').Line} Line */
@@ -256,6 +257,20 @@ const podium = ({ race, res, P, W, focus }) => `<h3 style="font-size:26px;margin
   <p class="muted" style="margin:0 0 6px;font-size:14px"><span class="swatch" style="background:var(--flag)"></span>${esc(P?.isPlayer ? 'You' : shortName(focus.ath))} <span class="swatch" style="background:var(--ink);margin-left:10px"></span>${esc(shortName(W.ath))} (winner)</p>
   <div class="splits-fig" id="splits"></div>`;
 
+/**
+ * Where the race went: the player's breakdown (places, draft, boxes, the kick, the moves), or a
+ * line for each of a coach's runners. Empty when the race kept no tally.
+ * @param {Sheet} S
+ */
+function whereHtml({ race, P, myTeam }) {
+  if (P?.isPlayer && race.humans.length === 1) {
+    const L = breakdown(race, P);
+    return L.length ? secHead('Where your race went', `<div class="report where">${L.map((x) => `<p class="${x.k}">${esc(x.t)}</p>`).join('')}</div>`) : '';
+  }
+  const mine = myTeam ? race.results().filter((x) => x.r.teamId === myTeam && x.r.tally).map((x) => x.r) : [];
+  return mine.length ? secHead('Your runners', `<div class="report where">${mine.map((r) => `<p>${esc(debrief(race, r))}</p>`).join('')}</div>`) : '';
+}
+
 /** @param {Race} race */
 export const raceTitle = (race) => race.meetName || race.course.name;
 
@@ -267,6 +282,7 @@ export function showResults(app, race, o = {}) {
   const body = `${hero(S)}
     ${photo ? `<div class="photo-finish"><h3 style="font-size:26px;margin-bottom:10px">Photo finish</h3><canvas id="photo"></canvas><p class="muted">${esc(photoCaption(photo))}</p></div>` : ''}
     ${recs.length ? `<div class="rec-lines">${recs.map((x) => `<p class="${x.k === 'good' ? 'good' : ''}">${esc(x.t)}</p>`).join('')}</div>` : ''}
+    ${whereHtml(S)}
     <div class="grid2">${secHead('Race report', `<div class="report">${raceReport(race, S.myTeam).map((p) => `<p>${esc(p)}</p>`).join('')}</div>`)}<div>${podium(S)}</div></div>
     ${teamTable(S)}${fullTable(S)}
     <div class="btn-row"><button class="btn go" id="res-go2">${esc(S.label)}</button></div>`;

@@ -15,6 +15,7 @@ import { runRace } from './raceScreen.js';
 import { animateRunner, fcText, fcMore } from './career.js';
 import * as TR from './training.js';
 import * as CO from '../game/coaching.js';
+import * as CE from '../game/coachEvents.js';
 import * as W from '../game/workouts.js';
 import * as TUT from './tutorial.js';
 import * as TM from '../game/managerTrack.js';
@@ -251,7 +252,8 @@ function hub(app, d, flash) {
 }
 /** @param {Dynasty} d @param {HTMLElement} b */
 function onHubClick(d, b) {
-  const { grp, talk, ease } = b.dataset;
+  const { grp, talk, ease, ev } = b.dataset;
+  if (ev) { const l = CE.answerEvent(d, ev === 'yes'); if (l) D.note(d, l.t, l.k ?? ''); return true; }
   if (grp) UI.grp = grp === 'jv' ? 'jv' : 'v';
   else if (talk) CO.setTalk(d, CO.talkFor(d) === talk ? null : talk);
   else if (ease) { const a = D.rosterAth(d, ease); a.load = a.load === 'easy' ? 'normal' : 'easy'; }
@@ -431,7 +433,7 @@ function weekTab(d, e, raceWeek, skipped) {
   const meet = D.meetOf(e), g = UI.grp, v = g === 'v', plan = CO.planOf(d, g), rw = raceWeek && v;
   const wk = W.buildWeek(plan, { raceWeek: rw, through: plan.through }), notes = d.log.slice(0, 8);
   const grps = [['v', `Varsity, ${d.lineup.length}`], ['jv', `JV, ${d.roster.length - d.lineup.length}`]];
-  return `<div class="hub"><div class="week-card">${TUT.link('manager')}${weekHead(d, e, raceWeek, skipped)}${raceWeek && meet?.champ ? talkCard(d) : ''}${soreCard(d)}
+  return `<div class="hub"><div class="week-card">${TUT.link('manager')}${weekHead(d, e, raceWeek, skipped)}${eventCard(d)}${raceWeek && meet?.champ ? talkCard(d) : ''}${soreCard(d)}
     <div class="tplan" style="margin-top:14px">${TR.seasonStrip(d)}<div class="seg grp-tabs">${grps.map(([k, l]) => `<button data-grp="${k}" class="${g === k ? 'on' : ''}">${l}</button>`).join('')}</div>${TR.planEditor(mgCtx(d, g), wk, { raceWeek: rw, champ: !!meet?.champ, label: v ? "The racing seven's week" : "Everyone else's week" })}</div>
     <div class="muted" style="font-size:14px" id="risk">${riskLine(d)}</div><div class="btn-row" style="margin-top:16px">${weekButtons(d, raceWeek)}</div></div>
     <div style="display:grid;gap:18px;align-content:start">${TM.inTrack(d) ? MT.entriesPanel(d) + MT.listPanel(d) : ''}${sevenPanel(d)}${teamWorkoutPanel(d)}<div><h3 style="font-size:22px;margin-bottom:8px">Notebook</h3>${logHtml(notes.map((/** @type {{ kind: string, text: string }} */ l) => ({ t: l.text, k: l.kind })))}</div></div></div>`;
@@ -452,6 +454,13 @@ function talkCard(d) {
   for (const a of sevenOf(d)) n.set(a.pers, (n.get(a.pers) ?? 0) + 1);
   const mix = [...n].map(([p, c]) => { const P = /** @type {Pers} */ (PERS[p]); return `${c} ${c > 1 ? P.many : P.label.toLowerCase()}`; }).join(', ');
   return `<div class="decide"><span class="label">Team talk</span><p>${esc(mix)}</p><div class="dopts three">${Object.entries(TALKS).map(([t, o]) => `<button class="plan ${k === t ? 'on' : ''}" data-talk="${t}"><b>${esc(o.label)}</b><span>${esc(o.sub)}</span></button>`).join('')}</div></div>`;
+}
+/** This week's question (game/coachEvents.js): two answers, and leaving it is a no. @param {Dynasty} d */
+function eventCard(d) {
+  const ev = CE.eventOf(d), c = ev && CE.eventCard(d, ev);
+  if (!c) return '';
+  const opt = (/** @type {string} */ k, /** @type {[string, string]} */ [b, sub]) => `<button class="plan" data-ev="${k}"><b>${esc(b)}</b><span>${esc(sub)}</span></button>`;
+  return `<div class="decide"><span class="label">${esc(c.label)}</span><p>${esc(c.text)} <span class="muted">Leave it and it's a no.</span></p><div class="dopts">${opt('yes', c.yes)}${opt('no', c.no)}</div></div>`;
 }
 /** @param {Dynasty} d */
 function soreCard(d) {

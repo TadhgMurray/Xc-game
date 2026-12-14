@@ -199,3 +199,5 @@ await import('./lockstep.test.js');
 await import('./ground.test.js');
 // smaller saves: results kept as places in the history, times to the hundredth, caps; old saves still load
 await import('./saves.test.js');
+// moments in a race: go with a move, bring a team-mate, the kick, the breakdown; a coach's Go and questions between weeks
+await import('./moments.test.js');

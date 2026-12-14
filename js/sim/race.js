@@ -15,6 +15,7 @@ import { eventPlan, setupEvent, steepleStep, laneGrid, laneStep, waterfallGrid, 
 import { Track, gradeFactor } from './track.js';
 import { talkState, commentary, introText } from './commentary.js';
 import { scoreTeams } from './scoring.js';
+import { nextMoment, holdPlayerCover, tallyStep, newTally } from './moments.js';
 
 export { Track, gradeFactor, VENUE_WIND, scoreTeams };
 
@@ -64,8 +65,10 @@ export function meetForecast(course, seed, key = '') {
 const FALL_RATE = 0.0004, PILE_RATE = 0.9; // per second of full contact; per second right behind a runner who is down
 /** @type {Record<import('./types.js').Tactic, number>} how hard each style goes out */
 const START_PUSH = { front: 1.05, kick: 0.97, pack: 1, even: 1 };
-/** @type {Record<'push'|'settle', number>} a coach's call */
-const ORDER_K = { push: 1.04, settle: 0.965 };
+/** @type {Record<'push'|'settle'|'go', number>} a coach's call (go: a push until it's time to kick, then the kick) */
+const ORDER_K = { push: 1.04, settle: 0.965, go: 1.04 };
+/** a coach's "go" sends a runner for the line from this far out */
+export const GO_M = 1200;
 /** @param {Runner} r */
 const iqOf = (r) => (r.ath.a.iq || 50) / 100;
 /** Race-day wind: the venue's usual strength, varied, from any direction. @param {Course} course @param {RNG} rng */
@@ -99,6 +102,11 @@ function splitPoints(course, tr) {
 }
 
 /**
+ * Is the pace being run something other than the dial's: auto-pace, following, a covered move, the
+ * kick, or a dial never set? @param {Runner} r @param {import('./types.js').Ctrl} c
+ */
+const offDial = (r, c) => c.auto || c.follow || !!c.kick || !!r.cover || !c.dialSet;
+/**
  * Before the player moves the effort dial: if the pace on screen is not the dial's (the start
  * sprint, auto-pace or following), the dial starts from the pace being run, so the first press
  * is a small step from there and not a jump.
@@ -111,13 +119,13 @@ export function takeDial(race, r) {
     // in the start sprint: the press is a step from the pace you'll settle into after it
     if (c.base == null) { c.base = race.defaultEffort(r); if (!c.dialSet) c.effort = c.base; }
   } else {
-    if ((c.auto || c.follow || !c.dialSet) && !c.surge && r.target > 0) {
+    if (offDial(r, c) && !c.surge && r.target > 0) {
       const ref = race.effortRef(r);
       if (ref > 0) c.effort = clamp(Math.round((r.target / ref) * 200) / 200, 0.7, 1.4);
     }
     c.touched = true;
   }
-  c.dialSet = true; c.auto = false; c.follow = false;
+  c.dialSet = true; c.auto = false; c.follow = false; c.kick = false; r.cover = null; // the dial is yours again
 }
 
 /** how readily each tactic covers a move, before the late-race default @type {Record<string, number>} */
@@ -170,6 +178,8 @@ export class Race {
     /** @type {(() => void)|null} */ this.onDone = null;
     /** @type {Map<Runner, { t: number, yes: Runner[], no: number }>} who went with the player's moves */
     this.moveLogs = new Map();
+    /** offer the player moments (moments.js): a one-player race on this screen (ui/raceScreen.js) */
+    this.moments = false;
     this.talk = talkState();
     this._pendingFin = 0;
     this._lo = 0;
@@ -249,6 +259,7 @@ export class Race {
       fall: null, fallT0: undefined, falls: undefined, fallAt: undefined, hurt: undefined,
       csPen: undefined, bonks: undefined, dipAt: undefined, dipLate: undefined, dive: undefined,
       finL: undefined, photo: undefined, moveSaid: undefined, ref800: undefined, accK: undefined,
+      moment: null, kickNo: undefined, tally: isPlayer ? newTally() : undefined,
     };
   }
 
@@ -270,6 +281,18 @@ export class Race {
       r.laneBias = clamp((r.l - 0.45) / Math.max(1, w - 0.8), 0, 1);
       r.s = -row * 0.9;
     });
+  }
+
+  /** Keep the tally (moments.js) for a team's runners too: a coach's debrief. @param {string} teamId */
+  tallyTeam(teamId) { for (const r of this.runners) if (r.teamId === teamId) r.tally ??= newTally(); }
+  /**
+   * A coach's call to one runner: push or settle for 75 s, or go (push, then kick from GO_M out).
+   * @param {Runner} r @param {'push'|'settle'|'go'} type
+   */
+  call(r, type) {
+    if (r.done) return;
+    r.order = { type, until: this.t + (type === 'go' ? 1e9 : 75) };
+    if (type === 'go' && r.tally) r.tally.go = this.legEnd(r) - r.s;
   }
 
   /** @param {string} text @param {import('./types.js').LogType} type @param {Runner|null} who */
@@ -338,6 +361,7 @@ export class Race {
     let tgt;
     if (r.s - this.legStart(r) < 180 + ph.startBoost * 40) tgt = cs * ph.startBoost * START_PUSH[r.tactic];
     else if (this.kickFeasible(r) && dRem < 900) tgt = ph.vmax;
+    else if (r.order?.type === 'go' && dRem < GO_M) tgt = ph.vmax; // the coach says go: all of it, whatever's left
     else tgt = this.cruise(r, dRem);
     if (isShortEv(this.ev)) tgt = pace800(this, r, tgt);
     if (this.track.lines) chooseMudLine(this, r); // the inside of a muddy bend or the firmer outside
@@ -445,7 +469,8 @@ export class Race {
   /** @param {Runner} r */
   playerTarget(r) {
     const c = /** @type {import('./types.js').Ctrl} */ (r.ctrl), cs = this.csNow(r), ref = this.effortRef(r);
-    if (c.surge) return r.ph.vmax;
+    if (c.surge || c.kick) return r.ph.vmax;
+    if (this.moments) nextMoment(this, r);
     if (!c.touched) {
       // the start sprint runs itself until you take over (steering doesn't count); the dial
       // moves it by as much as it moves the pace you settle into after it
@@ -458,8 +483,9 @@ export class Race {
     }
     if (c.auto) { this.decide(r); return r.target; }
     const ahead = c.follow ? this.groupAhead(r, 12) : null;
-    if (ahead) return Math.min(r.ph.vmax, ahead.v * this.track.cost(r.s, r.ph) * 1.008);
-    return ref * c.effort;
+    const own = ahead ? Math.min(r.ph.vmax, ahead.v * this.track.cost(r.s, r.ph) * 1.008) : ref * c.effort;
+    const cov = holdPlayerCover(this, r); // a move you went with: his pace, or yours if that's quicker
+    return cov != null ? Math.max(cov, own) : own;
   }
 
   /** @param {Runner} r */
@@ -551,6 +577,7 @@ export class Race {
     const sPos = rs > 0 ? rs : 0;
     const c = tr.cost(sPos, r.ph, rl - w * 0.5) * (draft ? tr.draftK[tr.idx(sPos)] : 1);
     let v = r.vEq / c;
+    const v0 = v;
     r.blocked = false;
     // the player picks their own way round while they steer; not steering (for a few seconds), they run a line and look
     // for gaps as anyone would: left alone they sat on a back for a mile, or ran the tape on their own, and sank
@@ -562,6 +589,7 @@ export class Race {
       if (fds < 0.85) { v = Math.max(Math.min(v, frontV), v * 0.86); r.blocked = true; }
     }
     if (r.fall) v = this.getUp(r, v, cs, dt);
+    if (r.tally) tallyStep(this, r, dt, { draft, v0, v });
     // energy is spent on the effort actually run, not the effort intended
     this.spend(r, v * c - cs, dt);
     r.draft = draft;
@@ -621,7 +649,9 @@ export class Race {
     const F = /** @type {import('./types.js').Fall} */ (r.fall), ft = this.t - F.t0, up = F.dur * 0.72;
     if (ft >= F.dur) {
       r.fall = null;
-      if (r.isPlayer) this.log(`Back up, ${Math.round(this.t - (r.fallT0 ?? 0) + 1.5)} s lost.`, 'player', r);
+      const lost = this.t - (r.fallT0 ?? 0) + 1.5;
+      if (r.tally) r.tally.fall += lost;
+      if (r.isPlayer) this.log(`Back up, ${Math.round(lost)} s lost.`, 'player', r);
       return v;
     }
     r.vEq = Math.min(r.vEq, cs * 0.55);
@@ -812,6 +842,8 @@ export class Race {
     r.done = true;
     r.time = this.t + clamp((D - a0) / Math.max(0.01, a1 - a0), 0, 1) * dt + this.extraD / Math.max(1, v);
     r.finL = r.l;
+    r.moment = null;
+    if (r.tally) r.tally.wEnd = r.w / r.ph.dprime;
     if (r.dive) r.fall = { t0: r.time, dur: 2.6, side: this.rng.next() < 0.5 ? -1 : 1 };
     r.s = D + 0.01;
     r.lt = 2 + this.rng.next() * 3;

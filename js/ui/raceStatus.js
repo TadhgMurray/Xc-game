@@ -36,8 +36,8 @@ function hillAhead(tr, s) {
 /** the speed the dial asks for @param {Runner} P @param {number} ref */
 function dialSpeed(P, ref) {
   const c = ctrlOf(P);
-  if (c.surge) return P.ph.vmax;
-  return c.auto || c.follow || (!c.touched && P.s < 150) ? P.target : ref * c.effort;
+  if (c.surge || c.kick) return P.ph.vmax;
+  return c.auto || c.follow || P.cover || (!c.touched && P.s < 150) ? P.target : ref * c.effort;
 }
 
 /** The gauge, the tank, the status line and the buttons. @param {Ctx} c @param {Runner} P @param {HTMLElement} root */
@@ -58,7 +58,7 @@ export function playerHud(c, P, root) {
   for (const b of $$('[data-act=follow]', root)) b.classList.toggle('on', !!k.follow);
   for (const b of $$('[data-act=auto]', root)) b.classList.toggle('on', !!k.auto);
   for (const b of $$('[data-act=surge]', root)) {
-    b.classList.toggle('on', !!k.surge);
+    b.classList.toggle('on', !!(k.surge || k.kick));
     if (b.dataset.dip === String(dipNow)) continue;
     b.dataset.dip = String(dipNow);
     if (b.firstChild) b.firstChild.textContent = dipNow ? 'Dip' : 'Surge';
@@ -82,6 +82,9 @@ function status(c, P, cs) {
   }
   if (ctrlOf(P).auto) st.push('<span>Auto-pace</span>');
   if (ctrlOf(P).follow) st.push('<span>Following</span>');
+  // a moment answered (sim/moments.js): the move you went with, the kick
+  if (P.cover && !ctrlOf(P).auto) st.unshift(`<span class="kick">With ${esc(shortName(P.cover.who.ath))}'s move</span>`);
+  if (ctrlOf(P).kick) st.unshift('<span class="kick">Kicking for home, Ease to stop</span>');
   return st;
 }
 
@@ -121,7 +124,7 @@ function lasting({ state, race }, key, on, secs) {
 /** the kick, the dip, the reserve @param {Ctx} c @param {Runner} P @param {string[]} st @param {boolean} autoStart @param {number} cs */
 function closing(c, P, st, autoStart, cs) {
   const { race, assist } = c;
-  if (assist === 'full' && race.kickFeasible(P) && race.legEnd(P) - P.s < 900 && !ctrlOf(P).surge) st.push('<span class="kick">Kick now</span>');
+  if (assist === 'full' && race.kickFeasible(P) && race.legEnd(P) - P.s < 900 && !ctrlOf(P).surge && !ctrlOf(P).kick) st.push('<span class="kick">Kick now</span>');
   if (assist !== 'none' && race.D - P.s < 30 && P.dipAt == null && race.runners.some((q) => q !== P && Math.abs(q.s - P.s) < 2.5)) {
     st.push('<span class="kick">It\'s close: tap Dip a stride out</span>');
   }
