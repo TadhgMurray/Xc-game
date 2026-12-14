@@ -75,11 +75,11 @@ const EVENTS = [
   { p: 0.04, t: 'Pasta dinner at a teammate\'s house on Friday.', f: cheer(0.08), k: 'good', tiers: ['hs', 'college'] },
   { p: 0.03, t: 'Your new spikes came.', f: cheer(0.05), k: 'good' },
   {
-    p: 0.03, t: 'The long run turned into a race. You hung on.', f: (a) => { a.a.end += 0.3; a.fatigue += 0.08; },
+    p: 0.03, t: 'The long run turned into a race. You hung on.', f: (a) => { Body.liftEnd(a, 0.3); a.fatigue += 0.08; },
     k: 'good',
   },
   {
-    p: 0.025, t: 'You spent the week training at altitude.', f: (a) => { a.a.end += 0.5; a.fatigue += 0.1; }, k: 'good',
+    p: 0.025, t: 'You spent the week training at altitude.', f: (a) => { Body.liftEnd(a, 0.5); a.fatigue += 0.1; }, k: 'good',
     tiers: ['pro'],
   },
   { p: 0.03, t: 'The local paper ran a profile on you.', f: cheer(0.06), k: 'good', need: (a) => ovr(a.a) > 66 },
@@ -120,7 +120,7 @@ export function advanceWeek(c) {
   for (const m of c.mates) {
     trainWeek(m, { focus: rng.pick(FOCI), miles, tier, rng, devMul, bias: mods.bias, riskMul: mods.riskMul ?? 1 });
   }
-  for (const rv of c.rivals) trainWeek(rv.ath, { focus: rng.pick(FOCI), miles: miles * 1.05, tier, rng, devMul: 1.05 });
+  for (const rv of c.rivals) trainWeek(rv.ath, { focus: rng.pick(FOCI), miles: miles * 1.05, tier, rng, devMul: 1.05, life: true });
   return report;
 }
 // A week of training (not injured): the week's load on each site is judged on the mileage and
@@ -130,7 +130,7 @@ function trainedWeek(c, rng, mods, report) {
   const a = c.ath, mode = trainMode(c), wk = thisWeek(c), focus = c.plan.focus, tier = c.tier, miles = wk.miles;
   const inputs = B.bodyInputs(a, { miles, focus, tier, week: wk });
   const r = trainWeek(a, {
-    focus, miles, tier, rng, week: wk, bias: mods.bias, riskMul: mods.riskMul, devMul: mods.devMul ?? 1, mode,
+    focus, miles, tier, rng, week: wk, bias: mods.bias, riskMul: mods.riskMul, devMul: mods.devMul ?? 1, mode, life: true,
   });
   report.gains = r.gains; report.src = r.src;
   bodyWeek(c, inputs, rng, report);

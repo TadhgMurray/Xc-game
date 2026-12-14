@@ -96,12 +96,28 @@ const HS_NEAR = {
 /** @param {string} hsRegion @param {string} region */
 export const isLocal = (hsRegion, region) => (HS_NEAR[hsRegion]?.close ?? [hsRegion]).includes(region);
 
-// Home courses stay mapped to the game's courses by region.
+// Home courses: the programme's own course where the game has it (Wisconsin's Zimmer, Oklahoma
+// State's Greenwood, Virginia's Panorama Farms, Louisville's Tom Sawyer Park, Florida State's
+// Apalachee, Lehigh's for Penn State, Belmont Plateau for Philadelphia), else the nearest the game
+// has. A programme not listed takes its region's, in turn.
+/** @type {Partial<Record<string, string>>} */
+const HOME = {
+  ORE: 'glendoveer', UW: 'glendoveer', WIS: 'zimmer', MICH: 'lavern', MSU: 'lavern', IND: 'lavern', IOWA: 'detweiller',
+  MINN: 'zimmer', PSU: 'lehigh', BYU: 'mtsac', OKST: 'osu', ISU: 'detweiller', COLO: 'osu', UTAH: 'mtsac',
+  WVU: 'panorama', TTU: 'osu', ASU: 'mtsac', ARK: 'osu', ALA: 'apalachee', MISS: 'apalachee', TEX: 'osu',
+  TAMU: 'osu', FLA: 'apalachee', TENN: 'khp', ND: 'lavern', SYR: 'vcp', STAN: 'crystal', NCST: 'mcalpine',
+  WAKE: 'mcalpine', UVA: 'panorama', LOU: 'tomsawyer', UNC: 'mcalpine', DUKE: 'mcalpine', FSU: 'apalachee',
+  GTWN: 'panorama', NOVA: 'belmont', PROV: 'franklin', BUT: 'lavern', UCON: 'franklin', HARV: 'franklin',
+  PRIN: 'holmdel', COR: 'vcp', YALE: 'vcp', CLMB: 'vcp', PENN: 'belmont', NAU: 'mtsac', MTST: 'glendoveer',
+  WEB: 'mtsac', UNCO: 'osu', MONT: 'glendoveer', CLST: 'osu', GONZ: 'glendoveer', USU: 'mtsac', BOIS: 'glendoveer',
+  WAST: 'glendoveer', ORST: 'glendoveer', UNM: 'mtsac', AFA: 'osu', WYO: 'osu', UTEP: 'mtsac', UCD: 'crystal',
+  TLSA: 'osu', TULN: 'osu', RICE: 'osu', WICH: 'osu', UTSA: 'osu',
+};
 /** @type {Record<string, string[] | undefined>} */
 const HOME_COURSES = {
-  Northeast: ['vcp', 'franklin'], 'Mid-Atlantic': ['holmdel', 'vcp'], Southeast: ['franklin', 'holmdel'],
-    South: ['holmdel', 'franklin'],
-  'Great Lakes': ['lavern', 'zimmer'], Midwest: ['zimmer', 'lavern'], 'South Central': ['lavern', 'mtsac'],
+  Northeast: ['vcp', 'franklin'], 'Mid-Atlantic': ['holmdel', 'belmont'], Southeast: ['panorama', 'mcalpine'],
+    South: ['apalachee'],
+  'Great Lakes': ['lavern', 'zimmer'], Midwest: ['zimmer', 'lavern'], 'South Central': ['osu'],
     Mountain: ['mtsac', 'balboa'], West: ['glendoveer', 'balboa', 'mtsac'],
 };
 // programmes that live and train at altitude (roughly 4,300 ft and up)
@@ -127,7 +143,7 @@ function build([name, short, c1, c2, prM, prF, region, conf], i) {
   /** @type {CultureKey} */
   const culture = rng.pick(['tight', 'competitive', 'relaxed', 'driven']);
   return { id: 'c' + short, name, short, colors: [c1, c2], prestige, pr: { M: prM, F: prF }, region, conf, coach, phil,
-    culture, facilities, altitude: ALTITUDE.includes(short), home: homes[i % homes.length] };
+    culture, facilities, altitude: ALTITUDE.includes(short), home: HOME[short] ?? homes[i % homes.length] };
 }
 
 export const PROGRAMS = ROWS.map(build);

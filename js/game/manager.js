@@ -9,7 +9,7 @@ import { Race, meetForecast } from '../sim/race.js';
 import { courseById, courseFor, raceDistance } from '../data/courses.js';
 import { HS_TEAMS, COLLEGES } from '../data/names.js';
 import { makeField, scoringFor, teamFromTuple, BASE_LEVEL } from './fields.js';
-import { seasonSchedule } from './schedule.js';
+import { seasonSchedule, meetMonth } from './schedule.js';
 import { programById, conferenceOf, confMembers, regionPrefer, isLocal, currentId } from './programs.js';
 import { ensureTrainingState, freshness, offseasonGrowth, MILES, injuryRisk, isObj } from './training.js';
 import { divFor } from './career.js';
@@ -43,7 +43,7 @@ import { packRow, packResults, unpackResults } from './savePack.js';
  *   bestRt?: BestRt | null, sore: string | null, tr?: boolean, from?: string, interest?: number,
  *   offered?: boolean, scouted?: boolean, tal: number, resp?: number, mcap?: number, qr?: number, grit?: number, dur?: number, base?: number, peak?: number, qual?: number, fed?: number, qHist?: number[], fHist?: string[], wks?: number,
  *   plan?: import('./coaching.js').OwnPlan, est0?: { s: number, v: number },
- *   committed?: boolean, gone?: string, called?: number, visited?: boolean }} Member a runner on the roster (or a prospect); coaching.js
+ *   committed?: boolean, gone?: string, called?: number, calls?: number, visited?: boolean }} Member a runner on the roster (or a prospect); coaching.js
  *   fills in pers, buy, sore and est when a runner joins
  * @typedef {{ t: string, k?: string }} Line
  * @typedef {{ s: number, label: string, place: number, indiv?: boolean }} Trophy
@@ -591,7 +591,8 @@ export function nextWeek(d) {
  * @param {Dynasty} d @param {DMeet | null | undefined} meet
  */
 export const meetForecastFor = (d, meet) =>
-  (meet ? meetForecast(courseById(meet.course), d.seed + d.season * 7919, `${meet.key}:${meet.name}`) : null);
+  (meet ? meetForecast(courseById(meet.course), d.seed + d.season * 7919, `${meet.key}:${meet.name}`,
+    meetMonth(d.tier, d.sched, meet)) : null);
 
 /** @param {Dynasty} d @param {DMeet} meet */
 export function buildMeet(d, meet) {
@@ -857,8 +858,11 @@ export function beginOffseason(d) {
 
 /** @param {Dynasty} d @param {boolean} met @param {number} rank */
 function prestigeAfter(d, met, rank) {
-  if (d.tier !== 'college') return clamp(Math.round(d.prestige + (met ? 3 : -2)), 30, 99);
-  return clamp(Math.round(d.prestige + (met ? 2 : -1) + (rank && rank <= 5 ? 2 : 0)), 50, 99);
+  // a programme's standing follows its results over years: a point or two a good season (a title, a
+  // top-five finish), so a contender takes the best part of a decade to become a powerhouse
+  if (d.tier !== 'college') return clamp(Math.round(d.prestige + (met ? 2 : -2)), 30, 99);
+  const title = d.trophies.some((t) => t.s === d.season && t.place === 1 && !t.indiv && /NCAA/.test(t.label ?? ''));
+  return clamp(Math.round(d.prestige + (met ? 1 : -1) + (rank && rank <= 5 ? 1 : 0) + (title ? 1 : 0)), 50, 99);
 }
 /**
  * A recruiting class, and transfers in the portal (college, in the off-season). High school: the
@@ -911,12 +915,17 @@ export const weekKeyOf = (d) => d.season * 1000 + (['xc', 'indoor', 'outdoor'].i
 export const live = (p) => !p.committed && !p.gone;
 /** @param {Dynasty} d @param {string} id */
 const prospect = (d, id) => d.prospects?.find((x) => x.id === id && live(x));
-/** A call: a little more interest, once a week. @param {Dynasty} d @param {string} id */
+/**
+ * A call: a little more interest, once a week, and less each time (the first calls matter, the
+ * twentieth hardly does: calling everyone every week used to win over any recruit at all).
+ * @param {Dynasty} d @param {string} id
+ */
 export function call(d, id) {
   const p = prospect(d, id);
   if (!p || d.points < 1 || p.called === weekKeyOf(d)) return false;
   d.points--; p.called = weekKeyOf(d);
-  p.interest = clamp((p.interest ?? 0) + 0.05, 0, 0.97);
+  p.interest = clamp((p.interest ?? 0) + 0.05 / (1 + 0.5 * (p.calls ?? 0)), 0, 0.97);
+  p.calls = (p.calls ?? 0) + 1;
   return true;
 }
 /**
@@ -958,7 +967,7 @@ function joinCommits(d) {
 }
 /** A prospect joins the roster. @param {Dynasty} d @param {Member} p */
 function signOn(d, p) {
-  for (const k of /** @type {const} */ (['offered', 'interest', 'from', 'committed', 'called', 'visited', 'gone'])) delete p[k];
+  for (const k of /** @type {const} */ (['offered', 'interest', 'from', 'committed', 'called', 'calls', 'visited', 'gone'])) delete p[k];
   p.scout = p.pot;
   d.roster.push(p);
 }
@@ -1079,15 +1088,20 @@ function judgeSeason(d, rev) {
   // a high school is judged on where it stands in its state
   const rk = (d.tier === 'hs' ? rev.srank : rev.rank) || 99; // unranked
   const titles = d.trophies.filter((t) => t.s === d.season && t.place === 1 && !t.indiv).length;
-  const delta = (rev.met ? 4 : -4) + (RANK_REP.find(([lim]) => rk <= lim)?.[1] ?? -1) + Math.min(4, titles * 2);
+  // what the season showed: the job's level, the goal, the final ranking and the titles. Reputation
+  // goes part of the way there each year, so winning at a small programme makes a name slowly, and
+  // a powerhouse coach's name takes years of winning at the top. (It used to add up to 8 a season
+  // for any goal met, so a coach reached 94 to 99 within four seasons wherever they were.)
+  const shown = levelNow(d) + (rev.met ? 4 : -4) + (RANK_REP.find(([lim]) => rk <= lim)?.[1] ?? -1) + Math.min(6, titles * 2);
+  const delta = (shown - d.rep) * 0.3 + (rev.met ? 1 : -1);
   const prev = (d.hist ?? []).filter((h) => h.s < d.season).at(-1);
   const poor = !rev.met && rk > 15;
   const flop = poor && !!d.preRank && d.preRank <= 8;
   const again = !!prev && !prev.met && (prev.team ?? d.team.name) === d.team.name;
-  return { delta: clamp(delta, -6, 8), fired: poor && (flop || again) };
+  return { delta: clamp(Math.round(delta), -6, 6), fired: poor && (flop || again) };
 }
 /** Final national ranking → reputation. */
-const RANK_REP = [[3, 5], [8, 3], [15, 1]];
+const RANK_REP = [[1, 12], [3, 9], [8, 6], [15, 3]];
 /**
  * The off-season's job offers: a few programmes near the coach's reputation, more and better after
  * a good season; after a sacking, only a step down (and the coach must take one).

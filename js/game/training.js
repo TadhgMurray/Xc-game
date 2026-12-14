@@ -75,13 +75,30 @@ export function injuryRisk(a, miles, focus, tier, riskMul = 1) {
 }
 
 /**
+ * `life`: `pot` is a lifetime ceiling (a career runner and their rivals), reached by age (reachAt).
  * @typedef {{ focus: string, miles: number, tier: Tier, rng: RNG, raceWeek?: boolean, devMul?: number,
  *   bias?: Partial<Record<Attr, number>> | null, riskMul?: number, mode?: 'run'|'cross'|'rest',
- *   week?: SessionWeek | null }} WeekOpts
+ *   week?: SessionWeek | null, life?: boolean }} WeekOpts
  * @typedef {{ gains: Partial<Record<Attr, number>>, src: Record<string, Partial<Record<Attr, number>>>,
  *   injured: number, risk: number }} WeekResult
  */
 const AGE_K = /** @type {[number, number][]} */ ([[17, 1.25], [21, 1.0], [27, 0.7], [31, 0.35]]);
+// A career runner's `pot` is their lifetime ceiling, and it isn't all there to be had young: how far
+// below it they can be at each age, all of it from about 25. So a phenom is the best in the country
+// at 17 without running a professional's times, and keeps improving through college. (Without it a
+// phenom reached a world-class endurance at 17 and ran a 3:55 1600 and an 8:24 3200.) A coach mode
+// runner's `pot` is their ceiling now, as their training has made it (coaching.js), so it isn't used.
+const AGE_GAP = /** @type {[number, number][]} */ ([[14, 18], [15, 14], [16, 10], [17, 7], [18, 5.5], [19, 4], [20, 3],
+  [21, 2], [22, 1.2], [23, 0.6], [24, 0.2]]);
+/** The most of a lifetime ceiling a runner can have at an age. @param {number} pot @param {number} age */
+export const reachAt = (pot, age) => pot - step(AGE_GAP, age, 0);
+/**
+ * A one-off lift in endurance (a hard week, altitude), as far as the runner's age lets them reach.
+ * @param {{ a: { end: number }, pot: number, age: number }} a @param {number} d
+ */
+export function liftEnd(a, d) {
+  a.a.end = Math.min(99, Math.max(a.a.end, Math.min(a.a.end + d, reachAt(a.pot, a.age))));
+}
 
 /**
  * One week. `bias` scales single ratings (a coach's philosophy). `mode`: 'cross' keeps ~70% of the
@@ -122,13 +139,13 @@ export function trainWeek(a0, o) {
 }
 
 /** @param {TrainAthlete} a @param {WeekOpts} o @param {number} miles @param {number} loadN @param {WeekResult} out */
-function addGains(a, { focus, tier, rng, devMul = 1, bias = null, mode = 'run', week = null }, miles, loadN, out) {
+function addGains(a, { focus, tier, rng, devMul = 1, bias = null, mode = 'run', week = null, life = false }, miles, loadN, out) {
   const ageK = step(AGE_K, a.age, 0.1); // faster when young and far from the ceiling
-  const cross = mode === 'cross';
+  const cross = mode === 'cross', top = life ? reachAt(a.pot, a.age) : a.pot;
   /** @param {Attr} k @param {number} d @param {string} src */
   const add = (k, d, src) => {
     if (d <= 0) return;
-    const room = clamp((a.pot + (k === 'end' ? 0 : 4) - a.a[k]) / 30, 0, 1);
+    const room = clamp((top + (k === 'end' ? 0 : 4) - a.a[k]) / 30, 0, 1);
     const g = d * ageK * room * devMul * (bias?.[k] ?? 1) * (0.8 + rng.next() * 0.4);
     a.a[k] = clamp(a.a[k] + g, 1, 99);
     out.gains[k] = (out.gains[k] ?? 0) + g;
@@ -157,11 +174,17 @@ export function freshness(a) {
 /** @type {Partial<Record<Attr, number>>} */
 const GROW_W = { end: 1, iq: 0.8 };
 const MATURITY = /** @type {[number, number][]} */ ([[15, 3.2], [17, 2.4], [19, 1.7], [22, 1.0], [27, 0.3], [30, -0.2]]);
-/** Year-on-year maturity, applied in the off-season. @param {TrainAthlete} a @param {RNG} rng */
-export function offseasonGrowth(a, rng) {
-  const mat = step(MATURITY, a.age, -1.1);
+/**
+ * Year-on-year maturity, applied in the off-season. `life`: `pot` is a lifetime ceiling (see reachAt),
+ * and growing up takes a runner no further than a year older can reach.
+ * @param {TrainAthlete} a @param {RNG} rng @param {boolean} [life]
+ */
+export function offseasonGrowth(a, rng, life = false) {
+  const mat = step(MATURITY, a.age, -1.1), top = reachAt(a.pot, a.age + 1);
   for (const k of /** @type {Attr[]} */ (Object.keys(a.a))) {
-    a.a[k] = clamp(a.a[k] + mat * (GROW_W[k] ?? 0.6) * (0.6 + rng.next() * 0.8) * (a.a[k] < a.pot ? 1 : 0.3), 1, 99);
+    const g = mat * (GROW_W[k] ?? 0.6) * (0.6 + rng.next() * 0.8), cap = top + (k === 'end' ? 0 : 4);
+    if (!life) a.a[k] = clamp(a.a[k] + g * (a.a[k] < a.pot ? 1 : 0.3), 1, 99);
+    else a.a[k] = clamp(g > 0 ? Math.min(a.a[k] + g, Math.max(a.a[k], cap)) : a.a[k] + g, 1, 99);
   }
   if (a.age >= 28) a.pot = Math.max(a.pot - 1, 40);
   a.age++;

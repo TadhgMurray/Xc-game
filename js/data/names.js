@@ -49,12 +49,12 @@ export const COLLEGES = [
   ['Penn State', 'PSU', '#041e42', '#ffffff', 81, 83, 'Mid-Atlantic', 'b1g'],
   // Big 12
   ['BYU', 'BYU', '#002e5d', '#ffffff', 95, 96, 'Mountain', 'big12'],
-  ['Oklahoma State', 'OKST', '#ff7300', '#000000', 94, 88, 'Midwest', 'big12'],
+  ['Oklahoma State', 'OKST', '#ff7300', '#000000', 94, 88, 'South Central', 'big12'],
   ['Iowa State', 'ISU', '#c8102e', '#f1be48', 91, 86, 'Midwest', 'big12'],
   ['Colorado', 'COLO', '#000000', '#cfb87c', 91, 86, 'Mountain', 'big12'],
   ['Utah', 'UTAH', '#cc0000', '#ffffff', 0, 85, 'Mountain', 'big12'],
   ['West Virginia', 'WVU', '#002855', '#eaaa00', 0, 93, 'Mid-Atlantic', 'big12'],
-  ['Texas Tech', 'TTU', '#cc0000', '#000000', 78, 76, 'Mountain', 'big12'],
+  ['Texas Tech', 'TTU', '#cc0000', '#000000', 78, 76, 'South Central', 'big12'],
   ['Arizona State', 'ASU', '#8c1d40', '#ffc627', 72, 75, 'West', 'big12'],
   // SEC
   ['Arkansas', 'ARK', '#9d2235', '#ffffff', 89, 87, 'South Central', 'sec'],
@@ -98,7 +98,7 @@ export const COLLEGES = [
   ['Colorado State', 'CLST', '#1e4d2b', '#c8c372', 81, 79, 'Mountain', 'pac12'],
   ['Gonzaga', 'GONZ', '#041e42', '#c8102e', 81, 76, 'West', 'pac12'],
   ['Utah State', 'USU', '#0f2439', '#8a8d8f', 78, 79, 'Mountain', 'pac12'],
-  ['Boise State', 'BOIS', '#0033a0', '#d64309', 77, 84, 'West', 'pac12'],
+  ['Boise State', 'BOIS', '#0033a0', '#d64309', 77, 84, 'Mountain', 'pac12'],
   ['Washington State', 'WAST', '#981e32', '#5e6a71', 76, 83, 'West', 'pac12'],
   ['Oregon State', 'ORST', '#dc4405', '#000000', 0, 78, 'West', 'pac12'],
   // Mountain West
@@ -108,7 +108,7 @@ export const COLLEGES = [
   ['UTEP', 'UTEP', '#041e42', '#ff8200', 76, 70, 'Mountain', 'mw'],
   ['UC Davis', 'UCD', '#022851', '#ffbf00', 70, 72, 'West', 'mw'],
   // American
-  ['Tulsa', 'TLSA', '#002d72', '#c8102e', 84, 76, 'Midwest', 'american'],
+  ['Tulsa', 'TLSA', '#002d72', '#c8102e', 84, 76, 'South Central', 'american'],
   ['Tulane', 'TULN', '#006747', '#418fde', 82, 80, 'South Central', 'american'],
   ['Rice', 'RICE', '#00205b', '#c1c6c8', 73, 73, 'South Central', 'american'],
   ['Wichita State', 'WICH', '#000000', '#ffc217', 72, 72, 'Midwest', 'american'],

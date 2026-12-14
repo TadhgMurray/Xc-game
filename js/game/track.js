@@ -73,9 +73,12 @@ const colLate = (r) => (['Northeast', 'Mid-Atlantic', 'Southeast', 'South'].incl
 // the state university's track.
 /** @type {Partial<Record<string, string>>} */
 const HS_STATE = { West: 'hilmer', Northwest: 'hayward', Midwest: 'drake' };
-// The NCAA outdoor First Round is split East and West.
+// The NCAA outdoor First Round is split East and West by the cross country regions: the West takes
+// the Midwest, Mountain, South Central and West regions (so Iowa State and Oklahoma State go West),
+// the East the Great Lakes, Mid-Atlantic, Northeast, South and Southeast. (A high school region
+// passed in: the Northwest goes West.)
 /** @param {string | undefined} r */
-export const ncaaRegion = (r) => (['West', 'Mountain', 'South Central', 'Northwest'].includes(r ?? '') ? 'West' : 'East');
+export const ncaaRegion = (r) => (['West', 'Mountain', 'South Central', 'Midwest', 'Northwest'].includes(r ?? '') ? 'West' : 'East');
 
 /** Qualifying standards, in seconds: a time this fast gets you through without the place. */
 /** @type {Record<string, Record<string, Partial<Record<number, number>>>>} */
@@ -268,7 +271,9 @@ function collegeSchedule(c) {
       course: host.short === 'ORE' ? 'hayward' : homeTrack(host.region),
       venue: host.short === 'ORE' ? null : { name: `${host.name} track`, place: host.region }, n: 14, teams: 12, lvl: 4,
       depth: 2, double: true, champ: 'Conference', pool: 'conf', events: COL_EV }),
-    M(12, { key: 'tregional', name: `NCAA ${R} First Round`, course: R === 'West' ? 'hilmer' : 'drake', n: final, teams: 24,
+    // the real First Round runs at southern campuses (West: College Station or Fayetteville; East:
+    // Jacksonville or Lexington); the nearest stadiums the game has are Austin's and Philadelphia's
+    M(12, { key: 'tregional', name: `NCAA ${R} First Round`, course: R === 'West' ? 'myers' : 'franklinfield', n: final, teams: 24,
       lvl: 6, depth: 2, double: true, champ: 'Regional', needs: 'tlist', pool: 'region',
       qualify: { top: { 800: 3, 1500: 3, [SC3000]: 4, 5000: 6, 10000: 12 } }, events: COL_EV }),
     M(14, { key: 'tncaa', name: 'NCAA Outdoor Championships', course: 'hayward', n: final, teams: 24, lvl: 9, depth: 2,

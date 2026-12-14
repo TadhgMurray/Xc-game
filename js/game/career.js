@@ -282,8 +282,10 @@ export const ARCHETYPES = {
 export const TALENT = {
   walkon: { label: 'Walk-on', sub: 'Starts in the pack', lvl: 38, pot: [76, 84] },
   prospect: { label: 'Prospect', sub: 'Varsity from day one', lvl: 45, pot: [84, 91] },
-  phenom: { label: 'Phenom', sub: 'The one to beat', lvl: 52, pot: [91, 98] },
+  phenom: { label: 'Phenom', sub: 'The one to beat', lvl: 52, pot: [89, 96] },
 };
+// (a phenom's ceiling at the top end, 96, is a world-record holder's: the real ones in
+// js/data/stars.js sit at about 94 to 97, and a 96 at their best runs close to the records)
 
 const CLASS = ['Freshman', 'Sophomore', 'Junior', 'Senior'];
 /** @type {Record<Tier, [DivKey, DivKey]>} */
@@ -317,7 +319,8 @@ export function newCareer(o) {
     ath.a[key] = clamp(ath.a[key] + Number(d), 15, 99);
   }
   ath.a.end = tal.lvl + rng.range(-1, 1);
-  ath.pot = Math.round(rng.range(tal.pot[0], tal.pot[1]));
+  // the top of the range is rare: most phenoms become very good pros, a few world-beaters
+  ath.pot = Math.round(tal.pot[0] + (tal.pot[1] - tal.pot[0]) * rng.next() ** 1.4);
   Object.assign(ath.look, o.look ?? {});
   const me = Object.assign(ath, { body: ensureBody(ath) });
   me.body.part = 'xc';
@@ -661,12 +664,12 @@ export function endSeason(c) {
   // a decision still pending from an earlier call (e.g. after a reload): don't grow everyone a second time
   if (c.phase) return c.phase;
   const rng = new RNG(c.seed + c.season * 7919);
-  offseasonGrowth(c.ath, rng);
+  offseasonGrowth(c.ath, rng, true); // (a lifetime ceiling, reached by age)
   c.ath.injury = 0; // the summer heals (nearly) everything
   ensureBody(c.ath);
   endInjury(c, { quiet: true });
   calmBody(c.ath, 0.2, 'xc');
-  for (const rv of c.rivals) offseasonGrowth(rv.ath, rng);
+  for (const rv of c.rivals) offseasonGrowth(rv.ath, rng, true);
   c.news = [...RV.yearEnd(c, rng)]; // rivals stay near your level; some stop
   if (c.tier === 'hs' && c.year === 3) c.news.push(...R.earlyOffers(c));
   const phase = decision(c);

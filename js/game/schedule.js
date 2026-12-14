@@ -228,7 +228,7 @@ export const DRIFT = 0.15; // field level gained per week of a college season
 /** @type {Partial<Record<string, string>>} */
 const REGIONAL_COURSE = {
   Northeast: 'franklin', 'Mid-Atlantic': 'holmdel', Southeast: 'khp', South: 'apalachee', 'Great Lakes': 'lavern',
-  Midwest: 'osu', 'South Central': 'lavern', Mountain: 'mtsac', West: 'glendoveer',
+  Midwest: 'detweiller', 'South Central': 'osu', Mountain: 'mtsac', West: 'glendoveer',
 };
 
 /**
@@ -279,4 +279,25 @@ export function collegeCareerSchedule(prog, season, sex = null) {
       needs: 'regional', champDist: true, pool: 'best',
     }),
   ];
+}
+
+// --- the calendar ------------------------------------------------------------------
+// When a cross country season's weeks fall, as days of the year: its first week and its last
+// meet (high school: late August to the first weekend of December; college: to the NCAA
+// championships before Thanksgiving; pros: the winter, from Christmas to the World Championships
+// in March). The weeks between are spread evenly.
+/** @type {Record<string, [number, number]>} */
+const XC_DAYS = { hs: [240, 340], college: [240, 326], pro: [-11, 81] };
+/**
+ * The month a cross country meet falls in (1 = January, fractions within the month), from its
+ * week in the season's calendar; null when the meet isn't on it.
+ * @param {string} tier @param {{ week: number, type: string, meet?: { key: string } }[]} sched
+ * @param {{ key: string } | null | undefined} meet
+ */
+export function meetMonth(tier, sched, meet) {
+  const days = XC_DAYS[tier], e = meet ? sched.find((x) => x.meet === meet) ?? sched.find((x) => x.meet?.key === meet.key) : null;
+  if (!days || !e) return null;
+  const last = Math.max(...sched.flatMap((x) => (x.type === 'meet' && x.week > 0 ? [x.week] : [])), 2);
+  const doy = days[0] + ((days[1] - days[0]) * (Math.max(1, e.week) - 1)) / (last - 1);
+  return 1 + ((((doy % 365) + 365) % 365) / 30.44);
 }

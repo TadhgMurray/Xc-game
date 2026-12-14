@@ -316,7 +316,8 @@ function onAct(app, d, act, meet) {
     let n = 0;
     while (D.inSummer(d)) { lines.push(...weekLines(D.advanceWeek(d), d).filter((l) => l.k === 'bad')); D.nextWeek(d); n++; }
     D.saveDynasty(d);
-    return hub(app, d, { title: `${plural(n, 'summer week')} done`, lines: lines.length ? lines.slice(-12) : [{ t: 'A quiet summer.', k: 'good' }] });
+    const said = summerLines(lines, n);
+    return hub(app, d, { title: `${plural(n, 'summer week')} done`, lines: said.length ? said.slice(-12) : [{ t: 'A quiet summer.', k: 'good' }] });
   }
   if (act === 'quit') return ask(app, `<h3>Retire from coaching?</h3><p>This ends your coaching career and deletes the save.</p>`, ['Retire', 'Keep coaching'], () => { D.deleteDynasty(); app.home(); });
   if (!meet) return;
@@ -377,6 +378,22 @@ const REP_LINES = [
   ['fedUp', (a) => `${fullName(a)} is fed up with the training. Ease off or they may quit.`, 'bad'],
   ['quit', (a) => `${fullName(a)} quit the team.`, 'bad'],
 ];
+/**
+ * The summer's bad news, once each: a line that came up week after week (a freelancer running the
+ * easy days too fast, the same sore shin) is said once, with how often.
+ * @param {Line[]} lines @param {number} weeks @returns {Line[]}
+ */
+export function summerLines(lines, weeks) {
+  /** @type {Map<string, Line & { n: number }>} */
+  const seen = new Map();
+  for (const l of lines) { const x = seen.get(l.t); if (x) { seen.delete(l.t); x.n++; seen.set(l.t, x); } else seen.set(l.t, { ...l, n: 1 }); }
+  return [...seen.values()].map(({ n, ...l }) => {
+    if (n < 2) return l;
+    const often = n >= weeks * 0.6 ? 'most weeks' : `in ${n} of the ${weeks} weeks`;
+    const fast = / ran the easy days too fast again\.$/;
+    return { ...l, t: fast.test(l.t) ? l.t.replace(fast, ` ran the easy days too fast ${often}.`) : `${l.t.replace(/\.$/, '')} (${often}).` };
+  });
+}
 /** @param {Rep} rep @param {Dynasty} d @returns {Line[]} */
 function weekLines(rep, d) {
   /** @type {Line[]} */
