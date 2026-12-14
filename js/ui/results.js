@@ -263,6 +263,7 @@ const podium = ({ race, res, P, W, focus }) => `<h3 style="font-size:26px;margin
  * @param {Sheet} S
  */
 function whereHtml({ race, P, myTeam }) {
+  if (race.relay) return ''; // (one Runner runs every leg: its tally would mix four runners' races)
   if (P?.isPlayer && race.humans.length === 1) {
     const L = breakdown(race, P);
     return L.length ? secHead('Where your race went', `<div class="report where">${L.map((x) => `<p class="${x.k}">${esc(x.t)}</p>`).join('')}</div>`) : '';

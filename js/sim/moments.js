@@ -43,7 +43,7 @@ export const newTally = () => ({ draft: 0, box: 0, fall: 0, bonkT: 0, kickAt: nu
 export function nextMoment(race, r) {
   const m = r.moment, c = r.ctrl;
   if (m) {
-    if (race.t <= m.until && !m.who?.done && !r.done) return;
+    if (race.t <= m.until && !m.who?.done && !r.done && !c?.auto) return; // (auto pace answers nothing)
     expire(r, m);
   }
   if (r.done || r.fall || !c || c.auto) return;
@@ -60,7 +60,8 @@ export function nextMoment(race, r) {
  * KICK_LATE out in any case.
  * @param {Race} race @param {Runner} r @param {number} dRem
  */
-const kickDue = (race, r, dRem) => !r.ctrl?.kick && !r.kickNo && (dRem < KICK_LATE || (dRem < 900 && race.kickFeasible(r)));
+const kickDue = (race, r, dRem) => !r.ctrl?.kick && (r.kickNo == null || (r.kickNo >= KICK_LATE && dRem < KICK_LATE))
+  && (dRem < KICK_LATE || (dRem < 900 && race.kickFeasible(r)));
 /** @param {Race} race @param {Runner} r @param {number} dRem */
 function packAsk(race, r, dRem) {
   const q = packMate(race, r, dRem);
@@ -127,7 +128,7 @@ export function answerMoment(race, r, yes) {
     T.pack.push({ id: who.ath.id, s: r.s, place: who.curPlace });
     race.log(`${shortName(who.ath)} is coming with you.`, 'player', r);
   } else if (m.k === 'kick') {
-    if (!yes) { r.kickNo = true; return; }
+    if (!yes) { r.kickNo = race.legEnd(r) - r.s; return; } // (asked again at KICK_LATE if refused further out)
     c.kick = true; c.follow = false; c.touched = true;
     race.log(`You kick for home, ${Math.round(race.legEnd(r) - r.s)} m out.`, 'player', r);
   }
@@ -191,8 +192,15 @@ function placesLine(race, r) {
   if (kp.length < 2) return null;
   let best = 0, bi = -1;
   for (let i = 1; i < P.length; i++) if (Math.abs(P[i - 1] - P[i]) > Math.abs(best)) { best = P[i - 1] - P[i]; bi = i; }
-  if (bi < 0 || Math.abs(best) < 3) return { t: `You held your place: ${ordinal(kp[0])} at the first split, ${ordinal(r.place)} at the line.`, k: '' };
-  const tr = race.course.track, last = bi === P.length - 1;
+  const net = kp[0] - r.place, tr = race.course.track;
+  if (Math.abs(net) < 3 && (bi < 0 || Math.abs(best) < 3)) return { t: `You held your place: ${ordinal(kp[0])} at the first split, ${ordinal(r.place)} at the line.`, k: '' };
+  if (bi < 0 || Math.abs(best) < 3) {
+    return net > 0 ? { t: `You moved up steadily: ${ordinal(kp[0])} at the first split, ${ordinal(r.place)} at the line.`, k: 'good' }
+      : { t: `You slipped back steadily: ${ordinal(kp[0])} at the first split, ${ordinal(r.place)} at the line.`, k: 'bad' };
+  }
+  // (a split at the line itself: the stretch before it is the last lap or km)
+  const atLine = (race.splitAt[kp.length - 1] ?? 0) >= race.D - 1;
+  const last = bi === P.length - 1 || (atLine && bi === P.length - 2);
   let where = tr ? `on lap ${bi + 1}` : `between ${bi} and ${bi + 1} km`;
   if (last) where = tr ? 'on the last lap' : 'from the last marker to the line';
   return best > 0 ? { t: `Most of your ground came ${where}: ${best} places.`, k: 'good' }

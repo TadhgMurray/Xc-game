@@ -192,3 +192,22 @@ test("coach: the week report gives the seven's 5K shape, and the race keeps each
   assert.ok(line, 'a shape line in season');
   assert.match(line.t, /since the season began/);
 });
+
+test('moments: "not yet" to an early kick is asked again in the last 200 m', () => {
+  let again = 0;
+  for (const seed of [1, 2, 3]) {
+    const race = playerRace(seed), P = race.player, asked = [];
+    runWith(race, (m) => { if (m.k !== 'kick') return null; asked.push(race.legEnd(P) - P.s); return asked.length > 1; });
+    if (asked.length && asked[0] >= MO.KICK_LATE) { assert.ok(asked.length >= 2, `asked once at ${asked[0]} m`); assert.ok(asked[1] < MO.KICK_LATE); again++; }
+  }
+  assert.ok(again >= 1, 'an early kick was offered');
+});
+
+test('breakdown: a steady slide is not "held your place"', () => {
+  const race = { course: { track: false }, D: 8000, splitAt: [1000, 2000, 3000, 4000, 5000, 6000, 7000], csNow: () => 5 };
+  const r = { kmPlace: [10, 12, 14, 16, 18, 20, 22], place: 24, time: 1500, ph: { vmax: 7, kickEff: 1, dprime: 300 }, bonks: 0,
+    tally: MO.newTally(), ath: { id: 'x' } };
+  const L = MO.breakdown(race, r).map((x) => x.t).join(' ');
+  assert.ok(!/held your place/.test(L), L);
+  assert.ok(/slipped back/.test(L), L);
+});

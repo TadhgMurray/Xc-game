@@ -292,7 +292,7 @@ export class Race {
   call(r, type) {
     if (r.done) return;
     r.order = { type, until: this.t + (type === 'go' ? 1e9 : 75) };
-    if (type === 'go' && r.tally) r.tally.go = this.legEnd(r) - r.s;
+    if (r.tally) r.tally.go = type === 'go' ? this.legEnd(r) - r.s : null; // (called off: not sent from anywhere)
   }
 
   /** @param {string} text @param {import('./types.js').LogType} type @param {Runner|null} who */
@@ -469,8 +469,8 @@ export class Race {
   /** @param {Runner} r */
   playerTarget(r) {
     const c = /** @type {import('./types.js').Ctrl} */ (r.ctrl), cs = this.csNow(r), ref = this.effortRef(r);
+    if (this.moments) nextMoment(this, r); // (before the surge: a held Space mustn't freeze the clock on a question)
     if (c.surge || c.kick) return r.ph.vmax;
-    if (this.moments) nextMoment(this, r);
     if (!c.touched) {
       // the start sprint runs itself until you take over (steering doesn't count); the dial
       // moves it by as much as it moves the pace you settle into after it

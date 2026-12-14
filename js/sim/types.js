@@ -178,7 +178,7 @@
  * @property {Ctrl|null} ctrl
  * @property {{ type: 'push'|'settle'|'go', until: number }|null} order a coach's call
  * @property {import('./moments.js').Moment|null} [moment] a question the race is asking the player (moments.js)
- * @property {boolean} [kickNo] the player said not yet to the kick
+ * @property {number} [kickNo] metres to go when the player said not yet to the kick
  * @property {import('./moments.js').Tally} [tally] what the race kept for the breakdown (moments.js)
  * @property {string|null} packLeader
  * @property {number} curPlace

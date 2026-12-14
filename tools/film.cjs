@@ -39,7 +39,9 @@ const srv = http.createServer((q, s) => {
   await pg.goto(`http://127.0.0.1:${port}/?film`); await pg.waitForTimeout(500);
   await pg.evaluate((v) => { localStorage.setItem('harrier.viewPick', JSON.stringify(v)); localStorage.setItem('harrier.view', JSON.stringify(v)); localStorage.removeItem('harrier.quick'); }, view);
   await pg.click('[data-go=quick]'); await pg.waitForTimeout(300);
-  await pg.click(`[data-course=${course}]`);
+  // (a track: the menu's Track tab, then the venue)
+  if (await pg.locator(`[data-course=${course}]`).count()) await pg.click(`[data-course=${course}]`);
+  else { await pg.click('[data-k=kind] [data-v=track]'); await pg.waitForTimeout(200); await pg.click(`[data-track=${course}]`); }
   await pg.evaluate((n) => globalThis.__reseed(n), +opt('seed', 1)); // the menu's own race used up a varying share
   await pg.click('#q-go'); await pg.waitForTimeout(400);
   await pg.click('[data-o=go]');
