@@ -19,6 +19,7 @@ import { ROPE, inF } from './chaseProps.js';
 import { mtsacFenced, mtsacTrails, coursePaint } from './mtsacProps.js';
 import { lidarOf, treeGeometry } from './lidar.js';
 import { roadGeom, bldGeom, Traffic } from './chaseRoads.js';
+import { gridLodSteps, gridLodPick, gridLodGather, LV } from './groundLod.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./ground.js').Ground} Ground */
@@ -26,6 +27,8 @@ import { roadGeom, bldGeom, Traffic } from './chaseRoads.js';
 /** how far off (m) a square of land's trees are drawn grown in full, rather than as their crowns' shapes */
 const TREE_NEAR = 140;
 const NEAR = 0.35, FAR = 9000, OUT = 6000; // the lens's near and far planes; how far the land is carried past its grid
+/** how far (pixels of the picture) the land drawn coarse far off may stray from the full grid's (groundLod.js) */
+const LOD_TOL = 0.3;
 /** @type {Record<string, string>} */
 const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 
@@ -66,7 +69,7 @@ export function gridZ(G, x, y) {
 
 /**
  * The ground's height at a world point as its mesh is drawn: each cell two triangles, split from its corner (i + 1, j)
- * to (i, j + 1) (gridTris). @param {Ground} G @param {number} x @param {number} y
+ * to (i, j + 1) (groundLod.js). @param {Ground} G @param {number} x @param {number} y
  */
 export function meshZ(G, x, y) {
   const fx = clamp((x - G.x0) / G.C, 0, G.nx), fy = clamp((y - G.y0) / G.C, 0, G.ny);
@@ -125,6 +128,10 @@ uniform sampler2D t0; uniform sampler2D t1; uniform sampler2D t2; uniform sample
 uniform vec2 uBias; uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSun; uniform vec3 uSnowC; uniform vec3 uRope;
 uniform vec4 uPh; uniform vec4 uPg; uniform float uLace; uniform vec3 uCam;
 uniform vec4 uUse; // which of the four tiles the pieces drawn have any of anywhere (Mesh.use)
+// (the land drawn coarse far off: its colour, tiles' weights and slope where each pixel falls worked out from the full
+// grid's corners, as the full grid would have them, not from the coarse corners: x, y of its first corner, one over
+// its cell, on. gA: colour, first weight; gB: second weight, slope. groundLod.js)
+uniform vec4 uGrid; uniform highp sampler2D gA; uniform highp sampler2D gB;
 out vec4 o;
 float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float vnoise(vec3 p) { // value noise: soft blobs a unit across
@@ -175,15 +182,27 @@ void main() {
     o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
     return;
   }
+  vec3 gC = vC; vec4 gW = vW; vec3 gN = vN;
+  if (uGrid.w > 0.0) { // (the cell's triangle the pixel is on, split as the grid's are: corner (i + 1, j) to (i, j + 1))
+    vec2 g = (vP.xy - uGrid.xy) * uGrid.z, top = vec2(textureSize(gA, 0) - 2);
+    vec2 c = clamp(floor(g), vec2(0.0), top), f = clamp(g - c, 0.0, 1.0);
+    ivec2 i0 = ivec2(c);
+    bool up = f.x + f.y > 1.0;
+    ivec2 p0 = up ? i0 + ivec2(1, 1) : i0, p1 = i0 + ivec2(1, 0), p2 = i0 + ivec2(0, 1);
+    vec3 b = up ? vec3(f.x + f.y - 1.0, 1.0 - f.y, 1.0 - f.x) : vec3(1.0 - f.x - f.y, f.x, f.y);
+    vec4 A = texelFetch(gA, p0, 0) * b.x + texelFetch(gA, p1, 0) * b.y + texelFetch(gA, p2, 0) * b.z;
+    vec4 B = texelFetch(gB, p0, 0) * b.x + texelFetch(gB, p1, 0) * b.y + texelFetch(gB, p2, 0) * b.z;
+    gC = A.rgb; gW = vec4(A.a, B.x, 0.0, 0.0); gN = vec3(B.y, B.z, 1.0);
+  }
   vec2 uv = vec2(vT.x, -vT.y);
   // (a tile none of the corners drawn has any of isn't looked up: its weight is nothing at every pixel, so the sum is
   // what it was. Most of the ground is one or two of the four, and each look-up, filtered across its mipmaps, was most
   // of the cost of a pixel)
-  vec4 a = uUse.x > 0.0 ? texture(t0, uv) * vW.x : vec4(0.0);
-  if (uUse.y > 0.0) a += texture(t1, uv) * vW.y;
-  if (uUse.z > 0.0) a += texture(t2, uv) * vW.z;
-  if (uUse.w > 0.0) a += texture(t3, uv) * vW.w;
-  vec3 c = vC * (1.0 - a.a) + a.rgb;
+  vec4 a = uUse.x > 0.0 ? texture(t0, uv) * gW.x : vec4(0.0);
+  if (uUse.y > 0.0) a += texture(t1, uv) * gW.y;
+  if (uUse.z > 0.0) a += texture(t2, uv) * gW.z;
+  if (uUse.w > 0.0) a += texture(t3, uv) * gW.w;
+  vec3 c = gC * (1.0 - a.a) + a.rgb;
   if (uPg.x > 0.0) { // the ground's colour from the aerial photograph, the tiles' grain over it
     vec2 q = (vP.xy - uPh.xy) * uPh.zw;
     float e = smoothstep(0.0, 0.04, min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y)));
@@ -191,18 +210,18 @@ void main() {
       vec3 raw = texture(tP, vec2(q.x, 1.0 - q.y)).rgb, ph = raw * uPg.yzw;
       // (its light and dark held near the ground's own: the photograph's tree shadows and dark patches, cast at its
       // hour and laid flat, were big dark shapes on the open grass with hard pixel edges)
-      float pl = dot(ph, vec3(0.3, 0.59, 0.11)), bl = dot(vC, vec3(0.3, 0.59, 0.11));
+      float pl = dot(ph, vec3(0.3, 0.59, 0.11)), bl = dot(gC, vec3(0.3, 0.59, 0.11));
       // (where it is far darker than the ground, it is the tops of trees seen from above, not the floor under them:
       // lifted to the ground's light, a wood's floor was a flat blue-grey. There the ground keeps its own colour)
       // (a wood's crowns from above are a blue, dark green: little red, as much blue as green, as the grass isn't)
       float rg = raw.r / max(raw.g, 0.01), bg = raw.b / max(raw.g, 0.01);
       float own = smoothstep(bl * 0.4, bl * 0.7, pl) * (1.0 - (1.0 - smoothstep(0.78, 0.84, rg)) * smoothstep(0.92, 0.97, bg));
       ph *= clamp(pl, bl * 0.86, bl * 1.18) / max(pl, 0.01);
-      float grain = dot(c, vec3(0.3, 0.59, 0.11)) / max(dot(vC, vec3(0.3, 0.59, 0.11)), 0.03);
+      float grain = dot(c, vec3(0.3, 0.59, 0.11)) / max(dot(gC, vec3(0.3, 0.59, 0.11)), 0.03);
       c = mix(c, ph * mix(1.0, grain, 0.55), uPg.x * e * own);
     }
   }
-  vec3 n = normalize(vN);
+  vec3 n = normalize(gN);
   float k = clamp((dot(n, uSun) - uSun.z) * 0.9, -0.14, 0.14);
   c = k > 0.0 ? mix(c, vec3(1.0), k) : c * (1.0 + k);
   c = mix(c, uSnowC, uFog.z);
@@ -239,9 +258,18 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
 
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean,
  * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number,
- * parts: Float32Array }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
+ * parts: Float32Array, grid?: Grid }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box round them: x0, y0,
- * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits) */
+ * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits);
+ * grid: a grid of the land drawn coarser far off (gridMesh) */
+
+/** @typedef {{ L: import('./groundLod.js').GridLod, V: Float32Array | null, mark: Uint8Array, lev: Int8Array, vao: WebGLVertexArrayObject, eb: WebGLBuffer | null,
+ * buf: Uint32Array, tA: WebGLTexture | null, tB: WebGLTexture | null, x0: number, y0: number, C: number, nx: number, ny: number,
+ * o: { nx: number, ny: number, even: number[], draw: (a: number, b: number) => boolean, B: number } }} Grid
+ * a grid of the land drawn coarser far off (gridMesh): its levels, its corners (until the decals are known: mark,
+ * the cells something lies on; none if it is to be drawn only in full), each block's level this frame, the indices
+ * drawn this frame (eb, buf), the full grid's colours and slopes as textures (uGrid), where its first corner would be
+ * on its spacing, its spacing; how its levels are made */
 
 export class GroundGL {
   /** @param {View} v @param {boolean} [lazy] its meshes made later, a piece at a time (more) */
@@ -450,7 +478,7 @@ export class GroundGL {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(String(gl.getProgramInfoLog(p)));
     /** @type {Record<string, WebGLUniformLocation | null>} */ this.u = {};
     for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uRope', 't0', 't1', 't2', 't3', 'tP',
-      'uPh', 'uPg', 'uLace', 'uUse']) {
+      'uPh', 'uPg', 'uLace', 'uUse', 'uGrid', 'gA', 'gB']) {
       this.u[k] = gl.getUniformLocation(p, k);
     }
     return p;
@@ -481,6 +509,7 @@ export class GroundGL {
     // else (the course over itself in a fixed order, the rope's lines) in their own order, a run at a time
     // (origin: by square of a fixed grid, whatever it is, so two meshes' pieces line up square for square)
     const free = (prim === 3 && bias[0] <= 0) || !!origin;
+    if (prim === 3 && bias[0] > 0) this.lies(V, I);
     const parts = pieces(V, I, prim, free, origin);
     I = parts.I;
     const gl = this.gl, vao = /** @type {WebGLVertexArrayObject} */ (gl.createVertexArray());
@@ -508,6 +537,121 @@ export class GroundGL {
     return { vao, n: I.length, tex, bias, parts: P, keys: parts.K, use };
   }
 
+  /**
+   * A grid of the land as a mesh drawn coarser far off (groundLod.js): its corners V (nx by ny, C metres apart on
+   * its spacing), which cells are on the grid's spacing (even: a0, b0, a1, b1; the rest drawn in full), which are drawn.
+   * Its indices are this frame's, put together as it is drawn (drawGrid).
+   * @param {Float32Array} V @param {{ nx: number, ny: number, C: number, even: number[], draw: (a: number, b: number) => boolean }} o
+   * @param {WebGLTexture[]} tex @param {[number, number]} bias @returns {Generator<void, Mesh>}
+   */
+  *gridMesh(V, o, tex, bias) {
+    const { nx, ny, C, even } = o, gl = this.gl, B = Math.max(2, Math.min(16, 2 ** Math.round(Math.log2(64 / C)))); // (blocks about 64 m across)
+    // (only the full grid, until where things lie on it is known: buildSteps makes the rest)
+    const L = yield* gridLodSteps(V, { ...o, mark: null, B, full: true });
+    const vao = /** @type {WebGLVertexArrayObject} */ (gl.createVertexArray());
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, V, gl.STATIC_DRAW);
+    for (const [name, n, off] of /** @type {[string, number, number][]} */ ([['aP', 3, 0], ['aC', 3, 3], ['aW', 4, 6], ['aN', 3, 10]])) {
+      const loc = gl.getAttribLocation(this.prog, name);
+      if (loc < 0) continue;
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 13 * 4, off * 4);
+    }
+    const P = L.P, NB = P.length / 8, eb = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb);
+    gl.bindVertexArray(null);
+    const vb = new Uint8Array(nx * ny), use = new Uint8Array(NB);
+    for (let j = 0, o = 6; j < vb.length; j++, o += 13) vb[j] = (V[o] ? 1 : 0) | (V[o + 1] ? 2 : 0) | (V[o + 2] ? 4 : 0) | (V[o + 3] ? 8 : 0);
+    for (let i = 0; i < P.length; i += 8) {
+      let b = 0;
+      for (let k = P[i], end = P[i] + P[i + 1]; k < end; k++) b |= vb[L.I[k]];
+      use[i / 8] = b;
+    }
+    const t = this.gridTextures(V, nx, ny), e = even[0], f = even[1];
+    const grid = { L, V: /** @type {Float32Array | null} */ (t ? V : null), mark: new Uint8Array((nx - 1) * (ny - 1)),
+      lev: new Int8Array(NB), vao, eb, buf: new Uint32Array(0), tA: t?.[0] ?? null, tB: t?.[1] ?? null,
+      x0: V[(f * nx + e) * 13] - e * C, y0: V[(f * nx + e) * 13 + 1] - f * C, C, nx, ny, o: { ...o, B } };
+    this.room(grid);
+    return { vao, n: L.I.length, tex, bias, parts: P, use, grid };
+  }
+
+  /**
+   * A grid's colours, weights and slopes as two textures, for the shader to work out a coarse block's pixels from as
+   * the full grid has them (uGrid): null if a corner has more than the two weights and the upright the shader takes
+   * for granted, or the grid is too big for a texture (then it is drawn only in full).
+   * @param {Float32Array} V @param {number} nx @param {number} ny @returns {WebGLTexture[] | null}
+   */
+  gridTextures(V, nx, ny) {
+    const gl = this.gl, A = new Float32Array(nx * ny * 4), B = new Float32Array(nx * ny * 4);
+    if (Math.max(nx, ny) > gl.getParameter(gl.MAX_TEXTURE_SIZE)) return null;
+    for (let j = 0, o = 0; j < nx * ny; j++, o += 13) {
+      A[j * 4] = V[o + 3]; A[j * 4 + 1] = V[o + 4]; A[j * 4 + 2] = V[o + 5]; A[j * 4 + 3] = V[o + 6];
+      B[j * 4] = V[o + 7]; B[j * 4 + 1] = V[o + 10]; B[j * 4 + 2] = V[o + 11];
+      if (V[o + 8] || V[o + 9] || V[o + 12] !== 1) return null;
+    }
+    return [A, B].map((d) => {
+      const t = /** @type {WebGLTexture} */ (gl.createTexture());
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); // (numbers, not colours: as they are)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, nx, ny, 0, gl.RGBA, gl.FLOAT, d);
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+      return t;
+    });
+  }
+
+  /** room in a grid's buffer of indices for the most a frame can draw: every block at its largest level, and a
+   * filler along each side @param {Grid} g */
+  room(g) {
+    const gl = this.gl, L = g.L, NB = L.kind.length;
+    let most = 0;
+    for (let bi = 0; bi < NB; bi++) {
+      let m = 0;
+      for (let k = 0; k < L.nv[bi]; k++) m = Math.max(m, L.at[(bi * LV + k) * 2 + 1]);
+      most += m + 12 * g.o.B;
+    }
+    g.buf = new Uint32Array(most);
+    gl.bindVertexArray(g.vao);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.eb);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, most * 4, gl.DYNAMIC_DRAW);
+    gl.bindVertexArray(null);
+  }
+
+  /** mark the venue's land's cells (a grid, landMesh) where the one ground is drawn over it @param {Grid} g */
+  under(g) {
+    const G = /** @type {Ground} */ (/** @type {unknown} */ (this.v.gnd)), cx = g.nx - 1, cy = g.ny - 1;
+    const a0 = Math.floor((G.x0 - g.x0) / g.C) - 1, a1 = Math.floor((G.x0 + G.nx * G.C - g.x0) / g.C) + 1;
+    const b0 = Math.floor((G.y0 - g.y0) / g.C) - 1, b1 = Math.floor((G.y0 + G.ny * G.C - g.y0) / g.C) + 1;
+    for (let b = Math.max(0, b0); b <= Math.min(cy - 1, b1); b++) for (let a = Math.max(0, a0); a <= Math.min(cx - 1, a1); a++) g.mark[b * cx + a] = 1;
+  }
+
+  /**
+   * Mark the land's cells that something lies on (the course, a trail, a road: a decal, Mesh.bias), so no coarse
+   * square stands over it there (groundLod.js). @param {Float32Array} V @param {Uint32Array} I
+   */
+  lies(V, I) {
+    for (const m of this.meshes) {
+      const g = m.grid;
+      if (!g?.V) continue;
+      const cx = g.nx - 1, cy = g.ny - 1;
+      for (let k = 0; k + 2 < I.length; k += 3) {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (let t = 0; t < 3; t++) {
+          const o = I[k + t] * 13, x = V[o], y = V[o + 1];
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+        // (row by row of cells, the cells it crosses, and one each side)
+        const b0 = Math.max(0, Math.floor((y0 - g.y0) / g.C) - 1), b1 = Math.min(cy - 1, Math.floor((y1 - g.y0) / g.C) + 1);
+        for (let b = b0; b <= b1; b++) {
+          const [xa, xb] = across(V, I, k, g.y0 + (b - 1) * g.C, g.y0 + (b + 2) * g.C);
+          const a0 = Math.max(0, Math.floor((xa - g.x0) / g.C) - 1), a1 = Math.min(cx - 1, Math.floor((xb - g.x0) / g.C) + 1);
+          for (let a = a0; a <= a1; a++) g.mark[b * cx + a] = 1;
+        }
+      }
+    }
+  }
+
   /** the ground's meshes, a piece at a time (a generator) @returns {Generator<void, void>} */
   *buildSteps() {
     const v = this.v, sc = v.sc, th = sc.theme;
@@ -517,9 +661,9 @@ export class GroundGL {
     const near = this.nearField();
     yield;
     this.photo = this.photoOf();
-    if (v.terrain) this.meshes.push({ ...this.landMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
+    if (v.terrain) this.meshes.push({ ...yield* this.landMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
     yield;
-    this.meshes.push({ ...this.groundMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
+    this.meshes.push({ ...yield* this.groundMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
     yield;
     for (const m of this.treeMesh()) this.meshes.push(m);
     yield;
@@ -549,8 +693,25 @@ export class GroundGL {
       if (R.paint.I.length) this.meshes.push({ ...this.mesh(R.paint.V, R.paint.I, none, [0.0026, 0.045]), near: 260 });
       yield;
       const B = bldGeom(osm, hz);
+      // (each a closed box wound outward but for its foot, under the ground: its far sides never show)
       if (B.I.length) this.meshes.push(this.mesh(B.V, B.I, none, [0, 0]));
       if (R.lanes.length) this.traffic = this.trafficMesh(new Traffic(R.lanes));
+    }
+    yield* this.gridLevels();
+  }
+
+  /** the land's coarser levels, now that where things lie on it is known (and the venue's land: not over the one
+   * ground's, where they overlap, which is drawn in front of it) @returns {Generator<void, void>} */
+  *gridLevels() {
+    for (const m of this.meshes) {
+      const g = m.grid;
+      if (!g?.V) continue;
+      if (m.back) this.under(g);
+      const L = yield* gridLodSteps(g.V, { ...g.o, mark: g.mark });
+      // (the same blocks: the tiles each looks up as before)
+      g.L = L; g.lev = new Int8Array(L.kind.length); g.V = null;
+      m.n = L.I.length;
+      this.room(g);
     }
   }
 
@@ -727,7 +888,7 @@ export class GroundGL {
    * The one ground's grid (with the venue's land: only its inside, where the land is it), carried out past its edge
    * to the haze. @param {{ dist: Float32Array, woods: Float32Array }} near @param {WebGLTexture[]} tex
    */
-  groundMesh(near, tex) {
+  *groundMesh(near, tex) {
     const v = this.v, G = /** @type {Ground} */ (v.gnd), T = v.terrain, N = G.nx + 1;
     const cut = T ? 15 : 0; // (with the land drawn: the land from 60 m in from the grid's edge)
     const ia = cut, ib = G.nx - cut, ja = cut, jb = G.ny - cut;
@@ -748,12 +909,14 @@ export class GroundGL {
       const w = far ? 0 : near.woods[q], c = this.fieldColor(x, y, far ? 1e3 : near.dist[q], w);
       V.set([x, y, z, ...c, 1 - w, w, 0, 0, far ? 0 : -dzx / (2 * G.C), far ? 0 : -dzy / (2 * G.C), 1], o);
     }
-    return this.mesh(V, gridTris(nx, ny), tex, [0, 0]);
+    // (its cells on the grid's spacing: all but those out to the haze, which are drawn in full)
+    const e = T ? 0 : 1;
+    return yield* this.gridMesh(V, { nx, ny, C: G.C, even: [e, e, nx - 1 - e, ny - 1 - e], draw: () => true }, tex, [0, 0]);
   }
 
   /** the venue's land round the one ground, cells of its own size @param {{ dist: Float32Array, woods: Float32Array }}
    * near @param {WebGLTexture[]} tex */
-  landMesh(near, tex) {
+  *landMesh(near, tex) {
     const T = /** @type {import('./aerialTerrain.js').Terrain} */ (this.v.terrain), N = T.nx + 1;
     const xs = [T.x0 - OUT], ys = [T.y0 - OUT];
     for (let i = 0; i <= T.nx; i++) xs.push(T.x0 + i * T.C);
@@ -770,13 +933,8 @@ export class GroundGL {
     // none of it where the one ground is drawn (all but its outer 60 m): its cells are 16 m, and across them it
     // stood over the ground (and the course on it) wherever the ground curves down, a hill over the course
     const G = /** @type {Ground} */ (this.v.gnd), xa = G.x0 + 60, xb = G.x0 + G.nx * G.C - 60, ya = G.y0 + 60, yb = G.y0 + G.ny * G.C - 60;
-    const I = gridTris(nx, ny), keep = [];
-    for (let k = 0; k < I.length; k += 6) {
-      const p = I[k], q = I[k + 4], a0 = p % nx, b0 = Math.floor(p / nx), a1 = q % nx, b1 = Math.floor(q / nx);
-      if (xs[a0] >= xa && xs[a1] <= xb && ys[b0] >= ya && ys[b1] <= yb) continue;
-      for (let t = 0; t < 6; t++) keep.push(I[k + t]);
-    }
-    return { ...this.mesh(V, Uint32Array.from(keep), tex, /** @type {[number, number]} */ ([-0.001, -0.02])), back: true };
+    const draw = (/** @type {number} */ a, /** @type {number} */ b) => !(xs[a] >= xa && xs[a + 1] <= xb && ys[b] >= ya && ys[b + 1] <= yb);
+    return { ...yield* this.gridMesh(V, { nx, ny, C: T.C, even: [1, 1, nx - 2, ny - 2], draw }, tex, [-0.001, -0.02]), back: true };
   }
 
   /**
@@ -997,23 +1155,76 @@ export class GroundGL {
 
   /**
    * Could the lens see any of a piece's box (P[i + 2 ..] x0, y0, z0, x1, y1, z1)? No when all of it is behind the lens,
-   * or all of it off one side of the picture, or all below its foot. @param {Float32Array} P @param {number} i
+   * or all of it off one side of the picture, or all below its foot: all its corners past one of those planes (each
+   * through the lens, but the near one: a box partly behind the lens is still away to one side if all of it is).
+   * @param {Float32Array} P @param {number} i
    */
   seen(P, i) {
-    const v = this.v, W = 2 * v.cx, H = Math.max(v.sc.H, v.cyS / 0.44), m = 0.15 * W;
+    const v = this.v, W = 2 * v.cx, H = Math.max(v.sc.H, v.cyS / 0.44), m = 0.15 * W, F = v.F;
     const cam = v.cam, cy = v.cy_, sy_ = v.sy_, cp = v.cp_, sp = v.sp_;
+    // (a corner (q0 across, q1 up, q2 ahead) is left of the picture where q0 F / q2 < -(cx + m): q0 F + (cx + m) q2 < 0)
+    const kl = v.cx + m, kr = W + m - v.cx, kb = H + m - v.cyS;
     let behind = 0, left = 0, right = 0, below = 0;
     for (let c = 0; c < 8; c++) { // (cs3() worked in place: an array a corner was 400 KB a frame)
       const dx = P[i + 2 + (c & 1 ? 3 : 0)] - cam.x, dy = P[i + 3 + (c & 2 ? 3 : 0)] - cam.y, dz = P[i + 4 + (c & 4 ? 3 : 0)] - cam.z;
       const fwd = dx * cy + dy * sy_, q0 = dx * sy_ - dy * cy, q1 = fwd * sp + dz * cp, q2 = fwd * cp - dz * sp;
-      if (q2 < NEAR) { behind++; continue; }
-      const sx = v.cx + (q0 * v.F) / q2, sy = v.cyS - (q1 * v.F) / q2;
-      if (sx < -m) left++; else if (sx > W + m) right++;
-      if (sy > H + m) below++;
+      if (q2 < NEAR) behind++;
+      if (q0 * F + kl * q2 < 0) left++;
+      if (kr * q2 - q0 * F < 0) right++;
+      if (q1 * F + kb * q2 < 0) below++;
     }
-    if (behind === 8) return false;
-    if (behind) return true; // (part behind, part not: its corners' places on the picture say nothing)
-    return left < 8 && right < 8 && below < 8;
+    return behind < 8 && left < 8 && right < 8 && below < 8;
+  }
+  /**
+   * A grid of the land (gridMesh), each block seen at the coarsest level that strays well under a pixel from the
+   * full grid (groundLod.js), its VAO bound. @param {Mesh} m @param {Parameters<typeof gridLodPick>[2]} lens the lens
+   * (its F in the picture's pixels)
+   */
+  drawGrid(m, lens) {
+    const gl = this.gl, g = /** @type {NonNullable<Mesh['grid']>} */ (m.grid), L = g.L, u = /** @type {any} */ (this.u), P = L.P;
+    gridLodPick(L, g.lev, lens, LOD_TOL);
+    const { n, groups } = gridLodGather(L, g.lev, (bi) => this.seen(P, bi * 8), /** @type {Uint8Array} */ (m.use), g.buf);
+    if (!n) return;
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.eb);
+    gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, g.buf, 0, n);
+    if (g.tA) {
+      gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, g.tA); gl.uniform1i(u.gA, 5);
+      gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, g.tB); gl.uniform1i(u.gB, 6);
+    }
+    for (let k = 0; k < groups.length; k += 4) {
+      const ub = groups[k + 2];
+      gl.uniform4f(u.uUse, ub & 1, (ub >> 1) & 1, (ub >> 2) & 1, (ub >> 3) & 1);
+      gl.uniform4f(u.uGrid, g.x0, g.y0, 1 / g.C, groups[k + 3]);
+      gl.drawElements(gl.TRIANGLES, groups[k + 1], gl.UNSIGNED_INT, groups[k] * 4);
+    }
+    gl.uniform4f(u.uGrid, 0, 0, 0, 0);
+  }
+  /**
+   * A mesh's pieces in view, its VAO bound (next to each other in the list: drawn in one go). @param {Mesh} m
+   */
+  drawParts(m) {
+    const v = this.v, gl = this.gl, cam = v.cam;
+    const P = m.parts, mode = m.lines || m.wire ? gl.LINES : gl.TRIANGLES, lod = m.lod, K = m.keys, O = this.treeO, near = m.near ?? 0;
+    // (pieces drawn together only if they look up the same tiles)
+    const Us = m.use, uUse = /** @type {WebGLUniformLocation} */ (this.u?.uUse);
+    let a = -1, n = 0, ub = -1, set = -1;
+    const go = () => {
+      if (ub !== set) { set = ub; gl.uniform4f(uUse, ub & 1, (ub >> 1) & 1, (ub >> 2) & 1, (ub >> 3) & 1); }
+      gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
+    };
+    for (let i = 0; i < P.length; i += 8) {
+      if (lod && K && O) { // (its square's middle near the lens or not)
+        const key = K[i / 8], d = Math.hypot(O[0] + ((key & 255) + 0.5) * 64 - cam.x, O[1] + ((key >> 8) + 0.5) * 64 - cam.y);
+        if ((d < TREE_NEAR) !== (lod === 1)) continue;
+      }
+      if (near && Math.hypot(Math.max(P[i + 2] - cam.x, 0, cam.x - P[i + 5]), Math.max(P[i + 3] - cam.y, 0, cam.y - P[i + 6])) > near) continue;
+      if (!this.seen(P, i)) continue;
+      const b = Us ? Us[i / 8] : 15;
+      if (a >= 0 && a + n === P[i] && b === ub) { n += P[i + 1]; continue; }
+      if (n) go();
+      a = P[i]; n = P[i + 1]; ub = b;
+    }
+    if (n) go();
   }
   /**
    * Draw the ground as the camera sees it, onto ctx (whose transform is the view's: css pixels at dpr). @param
@@ -1055,28 +1266,8 @@ export class GroundGL {
       if (m.lines) gl.uniform3f(u.uRope, v.lapPos((v.cs ?? 0) + 2), ropeNear - 2, v.lap);
       else gl.uniform3f(u.uRope, 0, 0, 0);
       gl.bindVertexArray(m.vao);
-      // only the pieces in view (next to each other in the list: drawn in one go)
-      const P = m.parts, mode = m.lines || m.wire ? gl.LINES : gl.TRIANGLES, lod = m.lod, K = m.keys, O = this.treeO, near = m.near ?? 0;
-      // (pieces drawn together only if they look up the same tiles)
-      const Us = m.use, uUse = /** @type {WebGLUniformLocation} */ (this.u?.uUse);
-      let a = -1, n = 0, ub = -1, set = -1;
-      const go = () => {
-        if (ub !== set) { set = ub; gl.uniform4f(uUse, ub & 1, (ub >> 1) & 1, (ub >> 2) & 1, (ub >> 3) & 1); }
-        gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
-      };
-      for (let i = 0; i < P.length; i += 8) {
-        if (lod && K && O) { // (its square's middle near the lens or not)
-          const key = K[i / 8], d = Math.hypot(O[0] + ((key & 255) + 0.5) * 64 - cam.x, O[1] + ((key >> 8) + 0.5) * 64 - cam.y);
-          if ((d < TREE_NEAR) !== (lod === 1)) continue;
-        }
-        if (near && Math.hypot(Math.max(P[i + 2] - cam.x, 0, cam.x - P[i + 5]), Math.max(P[i + 3] - cam.y, 0, cam.y - P[i + 6])) > near) continue;
-        if (!this.seen(P, i)) continue;
-        const b = Us ? Us[i / 8] : 15;
-        if (a >= 0 && a + n === P[i] && b === ub) { n += P[i + 1]; continue; }
-        if (n) go();
-        a = P[i]; n = P[i + 1]; ub = b;
-      }
-      if (n) go();
+      if (m.grid) { this.drawGrid(m, { cam, cy: v.cy_, sy: v.sy_, cp: v.cp_, sp: v.sp_, px: v.F * dpr }); continue; }
+      this.drawParts(m);
     }
     const tf = this.traffic;
     if (tf) { // the cars where they are now (the race's clock)
@@ -1110,6 +1301,26 @@ export class GroundGL {
 const FROZEN = new WeakSet();
 /** mark a picture as never changing again @template {object} T @param {T} c @returns {T} */
 export const freeze = (c) => { FROZEN.add(c); return c; };
+
+/**
+ * How far across a triangle (I[k ..], corners in V) reaches between two lines of y: [Infinity, -Infinity] if not at all.
+ * @param {Float32Array} V @param {Uint32Array} I @param {number} k @param {number} ya @param {number} yb @returns {[number, number]}
+ */
+function across(V, I, k, ya, yb) {
+  let lo = Infinity, hi = -Infinity;
+  for (let t = 0; t < 3; t++) {
+    const p = I[k + t] * 13, q = I[k + ((t + 1) % 3)] * 13, x0 = V[p], y0 = V[p + 1], x1 = V[q], y1 = V[q + 1];
+    // (the part of each side between the lines)
+    let u0 = 0, u1 = 1;
+    if (y1 !== y0) {
+      const ua = (ya - y0) / (y1 - y0), ub = (yb - y0) / (y1 - y0);
+      u0 = Math.max(0, Math.min(ua, ub)); u1 = Math.min(1, Math.max(ua, ub));
+    } else if (y0 < ya || y0 > yb) continue;
+    if (u0 > u1) continue;
+    for (const u of [u0, u1]) { const x = x0 + (x1 - x0) * u; if (x < lo) lo = x; if (x > hi) hi = x; }
+  }
+  return [lo, hi];
+}
 
 /** @param {string} s @returns {[number, number, number, number] | null} r, g, b (0 to 1), alpha */
 /** @type {Map<string, [number, number, number, number] | null>} */ const COLS = new Map();
@@ -1381,7 +1592,6 @@ function terrainCol(T, x, y) {
   return `#${h(c[0])}${h(c[1])}${h(c[2])}`;
 }
 
-/** two triangles a cell of an nx by ny grid of corners @param {number} nx @param {number} ny */
 /**
  * A mesh's pieces (Mesh.parts), and its indices put in their order. free: triangles are gathered by the square of land
  * they're on (64 m); else they stay in order, a run of 768 indices a piece.
@@ -1429,15 +1639,6 @@ function pieces(V, I, prim, free, origin = /** @type {number[] | null} */ (null)
   return { I: J, P: Float32Array.from(P), K: Int32Array.from(K) };
 }
 
-function gridTris(nx, ny) {
-  const I = new Uint32Array((nx - 1) * (ny - 1) * 6);
-  let k = 0;
-  for (let b = 0; b + 1 < ny; b++) for (let a = 0; a + 1 < nx; a++) {
-    const p = b * nx + a, q = p + nx;
-    I[k++] = p; I[k++] = p + 1; I[k++] = q; I[k++] = p + 1; I[k++] = q + 1; I[k++] = q;
-  }
-  return I;
-}
 
 // ---------------------------------------------------------------- what hides things
 const STEP = 4, BINS = 130, BK = 14; // columns STEP css px apart; depth in bands of a fourteenth of e
