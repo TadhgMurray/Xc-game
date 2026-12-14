@@ -29,6 +29,8 @@ const TREE_NEAR = 140;
 const NEAR = 0.35, FAR = 9000, OUT = 6000; // the lens's near and far planes; how far the land is carried past its grid
 /** how far (pixels of the picture) the land drawn coarse far off may stray from the full grid's (groundLod.js) */
 const LOD_TOL = 0.3;
+/** how far off (m) a tree's crown has no gaps in it at all (the shader's lace: from 260 m), so its far sides never show */
+const SOLID = 270;
 /** @type {Record<string, string>} */
 const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 
@@ -152,23 +154,28 @@ void main() {
   if (uLace > 0.0 && vW.y > 0.5) { // a crown in leaf: clumps of leaves, lit in a few steps, their edges ruffled
     vec3 n = normalize(vN), e = normalize(uCam - vP);
     float far = smoothstep(60.0, 260.0, vD);
-    float lf = vnoise(vP * 1.7), lf2 = vnoise(vP * 4.1 + 7.3), lf3 = vnoise(vP * 9.3 + 2.1);
-    // (near, a finer grain of leaves too: a clump's few big facets read as flat slabs of one colour)
-    float near = 1.0 - smoothstep(15.0, 70.0, vD);
-    float leaf = mix(mix(lf * 0.65 + lf2 * 0.35, lf * 0.45 + lf2 * 0.3 + lf3 * 0.25, near), 0.5, far);
-    // the rim, where a clump turns away from the lens: leaves against the sky, gaps between them
-    float rim = 1.0 - abs(dot(n, e));
     // (a clump's inside, seen with the lens in it or under it: its far faces were big dark facets across the sky and
     // the ground. Near the lens a clump shows only the side turned to it)
+    // (these first: they need no leaves worked out, and most of a near clump's pixels go here)
     if (dot(n, e) < 0.0 && hash3(floor(vP * 2.2) + 3.1) > smoothstep(8.0, 20.0, vD)) discard;
-    if (leaf + (1.0 - vW.x) * 0.9 < smoothstep(0.38 - 0.12 * near, 1.0, rim) * (1.0 - far) * 0.95 + (1.0 - vW.x) * 0.35) discard;
     if (vD < 4.0 && hash3(floor(vP * 2.2)) > smoothstep(1.5, 4.0, vD)) discard;
+    // (near, a finer grain of leaves too: a clump's few big facets read as flat slabs of one colour)
+    float near = 1.0 - smoothstep(15.0, 70.0, vD);
+    // (far off the leaves are an even grain: not worked out at all, the same as mixed all the way to it)
+    float lf = 0.5, lf2 = 0.5, lf3 = 0.5, leaf = 0.5;
+    if (far < 1.0) {
+      lf = vnoise(vP * 1.7); lf2 = vnoise(vP * 4.1 + 7.3); lf3 = vnoise(vP * 9.3 + 2.1);
+      leaf = mix(mix(lf * 0.65 + lf2 * 0.35, lf * 0.45 + lf2 * 0.3 + lf3 * 0.25, near), 0.5, far);
+    }
+    // the rim, where a clump turns away from the lens: leaves against the sky, gaps between them
+    float rim = 1.0 - abs(dot(n, e));
+    if (leaf + (1.0 - vW.x) * 0.9 < smoothstep(0.38 - 0.12 * near, 1.0, rim) * (1.0 - far) * 0.95 + (1.0 - vW.x) * 0.35) discard;
     float l = dot(n, uSun) + (leaf - 0.5) * 1.1 + (vW.z - 0.5) * 0.5;
     vec3 c = vC;
     // (the shade no darker than the sky lets it be: at 0.48 a crown's shaded side was a black lump)
     vec3 tc = l > 0.55 ? c * 1.24 + vec3(0.05, 0.05, 0.0) : l > 0.1 ? c * 1.02 : l > -0.3 ? c * 0.82 : c * vec3(0.62, 0.66, 0.7);
     // (a grain of lighter and darker leaves across each step: one flat colour a step read as a cut-out slab)
-    tc *= mix(0.84 + 0.32 * (lf2 * 0.5 + lf3 * 0.5), 1.0, far);
+    if (far < 1.0) tc *= mix(0.84 + 0.32 * (lf2 * 0.5 + lf3 * 0.5), 1.0, far);
     tc = mix(tc, uSnowC, uFog.z * 0.6 * step(0.1, l));
     o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
     return;
@@ -258,10 +265,10 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
 
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean,
  * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number,
- * parts: Float32Array, grid?: Grid }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
+ * parts: Float32Array, grid?: Grid, solid?: boolean }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box round them: x0, y0,
  * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits);
- * grid: a grid of the land drawn coarser far off (gridMesh) */
+ * grid: a grid of the land drawn coarser far off (gridMesh); solid: closed and wound outward, its far sides not drawn */
 
 /** @typedef {{ L: import('./groundLod.js').GridLod, V: Float32Array | null, mark: Uint8Array, lev: Int8Array, vao: WebGLVertexArrayObject, eb: WebGLBuffer | null,
  * buf: Uint32Array, tA: WebGLTexture | null, tB: WebGLTexture | null, x0: number, y0: number, C: number, nx: number, ny: number,
@@ -694,7 +701,7 @@ export class GroundGL {
       yield;
       const B = bldGeom(osm, hz);
       // (each a closed box wound outward but for its foot, under the ground: its far sides never show)
-      if (B.I.length) this.meshes.push(this.mesh(B.V, B.I, none, [0, 0]));
+      if (B.I.length) this.meshes.push({ ...this.mesh(B.V, B.I, none, [0, 0]), solid: true });
       if (R.lanes.length) this.traffic = this.trafficMesh(new Traffic(R.lanes));
     }
     yield* this.gridLevels();
@@ -1201,8 +1208,9 @@ export class GroundGL {
   }
   /**
    * A mesh's pieces in view, its VAO bound (next to each other in the list: drawn in one go). @param {Mesh} m
+   * @param {0 | 1 | 2} only all of them (0), those nearer than SOLID (1), the rest (2)
    */
-  drawParts(m) {
+  drawParts(m, only) {
     const v = this.v, gl = this.gl, cam = v.cam;
     const P = m.parts, mode = m.lines || m.wire ? gl.LINES : gl.TRIANGLES, lod = m.lod, K = m.keys, O = this.treeO, near = m.near ?? 0;
     // (pieces drawn together only if they look up the same tiles)
@@ -1218,6 +1226,7 @@ export class GroundGL {
         if ((d < TREE_NEAR) !== (lod === 1)) continue;
       }
       if (near && Math.hypot(Math.max(P[i + 2] - cam.x, 0, cam.x - P[i + 5]), Math.max(P[i + 3] - cam.y, 0, cam.y - P[i + 6])) > near) continue;
+      if (only && (this.depth(P, i) >= SOLID) !== (only === 2)) continue;
       if (!this.seen(P, i)) continue;
       const b = Us ? Us[i / 8] : 15;
       if (a >= 0 && a + n === P[i] && b === ub) { n += P[i + 1]; continue; }
@@ -1225,6 +1234,16 @@ export class GroundGL {
       a = P[i]; n = P[i + 1]; ub = b;
     }
     if (n) go();
+  }
+  /** how far in front of the lens a piece's box's nearest corner is (P[i + 2 ..]) @param {Float32Array} P @param {number} i */
+  depth(P, i) {
+    const v = this.v, cam = v.cam;
+    let q = Infinity;
+    for (let c = 0; c < 8; c++) {
+      const dx = P[i + 2 + (c & 1 ? 3 : 0)] - cam.x, dy = P[i + 3 + (c & 2 ? 3 : 0)] - cam.y, dz = P[i + 4 + (c & 4 ? 3 : 0)] - cam.z;
+      q = Math.min(q, (dx * v.cy_ + dy * v.sy_) * v.cp_ - dz * v.sp_);
+    }
+    return q;
   }
   /**
    * Draw the ground as the camera sees it, onto ctx (whose transform is the view's: css pixels at dpr). @param
@@ -1266,9 +1285,15 @@ export class GroundGL {
       if (m.lines) gl.uniform3f(u.uRope, v.lapPos((v.cs ?? 0) + 2), ropeNear - 2, v.lap);
       else gl.uniform3f(u.uRope, 0, 0, 0);
       gl.bindVertexArray(m.vao);
+      if (m.solid) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
       if (m.grid) { this.drawGrid(m, { cam, cy: v.cy_, sy: v.sy_, cp: v.cp_, sp: v.sp_, px: v.F * dpr }); continue; }
-      this.drawParts(m);
+      // (a tree's crowns far off are solid, no gaps in their leaves or twigs (the shader's lace): each closed and
+      // wound outward, their far sides never show, and aren't drawn)
+      const split = !!m.lace && !m.wire;
+      this.drawParts(m, split ? 1 : 0);
+      if (split) { gl.enable(gl.CULL_FACE); this.drawParts(m, 2); }
     }
+    gl.disable(gl.CULL_FACE);
     const tf = this.traffic;
     if (tf) { // the cars where they are now (the race's clock)
       const nb = tf.T.update(sc.race?.t ?? 0, cam, v.F * dpr), u = /** @type {any} */ (this.u);
