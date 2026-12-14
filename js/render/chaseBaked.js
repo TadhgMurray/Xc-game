@@ -7,7 +7,8 @@
 import { clamp, mix, shade, rgba, RNG } from '../util.js';
 import { posterize } from './pixel.js';
 import { bandFill, rnd as H1 } from './pixelGround.js';
-import { cached } from './bakeCache.js';
+import { cached, cachedSteps } from './bakeCache.js';
+import { drive } from './ground.js';
 import { angDiff } from '../sim/plan.js';
 import { sunGlow, easeTo } from './skyEase.js';
 import { landmarks } from './chaseProps.js';
@@ -288,21 +289,27 @@ export function sky(scn, ctx, W, Hv, horizon) {
  * then scaled once to screen pixels, so each frame is a plain copy at whole pixels.
  * @param {Scn} scn @param {number} F @param {number} Hv
  */
-export function skyPano(scn, F, Hv) {
+export function skyPano(scn, F, Hv) { return drive(skyPanoSteps(scn, F, Hv)); }
+/** skyPano a piece at a time: a cloud a step (ChaseScenery.warm) @param {Scn} scn @param {number} F @param {number} Hv
+ * @returns {Generator<unknown, { c: HTMLCanvasElement, q: number }>} */
+export function* skyPanoSteps(scn, F, Hv) {
   const key = `${Math.round(F)}:${Math.round(Hv)}`;
   if (scn.skyKey === key && scn.pano) return scn.pano;
-  scn.skyKey = key;
-  return (scn.pano = cached(`sky|${scn.bk}|${key}`, () => {
-    const S = makeSky(scn, F, Hv), r = Math.min(2, scn.sc.dpr || 1);
+  // (not made yet: kept, under its key, only once it is)
+  const pano = yield* cachedSteps(`sky|${scn.bk}|${key}`, function* () {
+    const S = yield* makeSky(scn, F, Hv), r = Math.min(2, scn.sc.dpr || 1);
+    yield;
     const { c, x } = canvas(Math.round((S.c.width / S.q) * r), Math.round((S.c.height / S.q) * r));
     x.drawImage(S.c, 0, 0, c.width, c.height);
     if (scn.sc.pixel) posterize(c, 5, { alpha: [0, 0.3, 0.6, 1] }); // flat clouds with stepped edges
     veil(scn, x, c.width, c.height);
     return { c, q: r };
-  }));
+  });
+  scn.skyKey = key;
+  return (scn.pano = pano);
 }
-/** @param {Scn} scn @param {number} F @param {number} Hv */
-function makeSky(scn, F, Hv) {
+/** the clouds, one a step @param {Scn} scn @param {number} F @param {number} Hv @returns {Generator<void, { c: HTMLCanvasElement, q: number }>} */
+function* makeSky(scn, F, Hv) {
   const th = scn.th, real = scn.real, wx = scn.sc.course.weather, q = real ? 0.5 : 0.75, pw = Math.round(TAU * F),
       ph = Math.round(Hv * 0.8);
   const { c, x } = canvas(Math.round(pw * q), Math.round(ph * q)), R = new RNG(scn.seed + 41);
@@ -314,6 +321,7 @@ function makeSky(scn, F, Hv) {
   const shadow = over ? mix(th.sky[0], '#4a5058', rain ? 0.6 : 0.45) : mix(mix(th.sky[0], th.sky[1], 0.5), '#9aa2ac', 0.5);
   const tmp = canvas(1, 1);
   for (const cl of cloudsOf(R, over, pw, ph)) {
+    yield;
     // (low ones, far off, pale with the air and not so flat: thin and dark-based they read as blue-grey bars)
     const w = cl.w, depth = cl.up / ph, hgt = w * (over ? 0.2 : 0.3) * (0.7 + 0.3 * depth), bx = w * 0.6;
     const by = hgt * 1.9;

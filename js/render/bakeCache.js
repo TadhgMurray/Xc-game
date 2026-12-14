@@ -18,6 +18,16 @@ export function cached(key, make) {
   return v;
 }
 
+/**
+ * cached, its value made a piece at a time (a generator): kept, and the most recent, once made.
+ * @template T @param {string} key @param {() => Generator<unknown, T>} make @returns {Generator<unknown, T>}
+ */
+export function* cachedSteps(key, make) {
+  if (keep.has(key)) return cached(key, () => /** @type {T} */ (keep.get(key)));
+  const v = yield* make();
+  return cached(key, () => v);
+}
+
 /** A key for what a course's look depends on: its id, theme and weather.
  * @param {{ id?: string, name?: string, weather: string, theme: object }} course */
 export const lookKey = (course) => `${course.id ?? course.name}|${course.weather}|${JSON.stringify(course.theme)}`;

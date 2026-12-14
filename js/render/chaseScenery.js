@@ -15,7 +15,7 @@
 import { clamp, mix, shade, rgba, RNG, hashStr } from '../util.js';
 import { PxBatch, pxChaseStrip, rnd as H1 } from './pixelGround.js';
 import { cached, lookKey } from './bakeCache.js';
-import { AUTUMN, TP, TPPM, makeTiles, skyPano, lines, treeSprites } from './chaseBaked.js';
+import { AUTUMN, TP, TPPM, makeTiles, skyPanoSteps, lines, treeSprites } from './chaseBaked.js';
 import { thing, barrier, arch } from './chaseProps.js';
 import { courseClearGrid } from './sceneryShared.js';
 import { aerialWorld, pavedGround } from './aerialWorld.js';
@@ -130,6 +130,7 @@ export class ChaseScenery {
   /** @type {Ctx | null} */ lctx = null;
   /** @type {Ctx | null} */ lx = null;
   lq = 1; lW = 0; lHv = 0; lTop = 0; warmK = 0;
+  /** @type {Generator<unknown, void> | undefined} what warm makes, under way */ warmG;
   /** @type {{ a: Sample, b: Sample, o: Near } | null} */ pend = null;
   /** @type {Thing[] | null} */ things = null;
   /** @type {string | null} */ skyKey = null;
@@ -579,11 +580,18 @@ export class ChaseScenery {
    * @param {number} Hv
    */
   warm(Hv) {
-    const k = (this.warmK += 1);
-    if (k > 3) return true;
-    if (k === 1 && this.sc.course.weather !== 'fog') skyPano(this, this.cv.F, Hv);
-    else lines(this, Hv, k === 3 ? 1 : 0);
-    return false;
+    const g = (this.warmG ??= this.warmSteps(Hv));
+    return !!g.next().done;
+  }
+  /** what warm makes, a piece a step (the sky a cloud at a time) @param {number} Hv @returns {Generator<unknown, void>} */
+  *warmSteps(Hv) {
+    for (let k = 1; k <= 3; k++) {
+      this.warmK = k;
+      if (k === 1 && this.sc.course.weather !== 'fog') yield* skyPanoSteps(this, this.cv.F, Hv);
+      else lines(this, Hv, k === 3 ? 1 : 0);
+      yield;
+    }
+    this.warmK = 4;
   }
   /** @param {import('../sim/types.js').TreeKind[]} kinds */
   loadTrees(kinds) { this.spr = treeSprites(this, kinds); }
