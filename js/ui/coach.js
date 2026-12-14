@@ -226,7 +226,7 @@ function meetCard(c) {
 function planHtml(c, raceWeek, injured) {
   const wk = K.thisWeek(c), ev = K.weekNow(c), p = K.program(c), meet = K.meetOf(ev), pf = K.projectForm(c);
   const collegeCoach = p && K.coachPlanFor(c) ? { why: `Follows ${p.coach}'s plan at ${p.name}: ${PHIL[p.phil].label}.` } : null;
-  const temp = meet && (meet.track ? T.venueCourse(meet) : courseById(meet.course))?.temp;
+  const temp = meet && ((meet.track ? null : K.meetForecastFor(c, meet)?.temp) ?? (meet.track ? T.venueCourse(meet) : courseById(meet.course))?.temp);
   let rs = c.redshirt ? '<p class="selline">Redshirting this season.</p>' : '';
   if (K.canRedshirt(c)) rs = '<p class="selline">A redshirt year: they train, race only open meets and keep the year of eligibility. <button class="btn small ghost" data-rs="1" style="min-height:30px;padding:2px 10px">Ask them to redshirt</button></p>';
   const form = pf ? `<p class="kc-form ${pf.tone}">Race-day form <b>${sgn(pf.f)}</b>, ${esc(pf.label.toLowerCase())}.${pf.fat > 1.05 ? ' Too tired.' : ''}</p>` : '';

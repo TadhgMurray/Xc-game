@@ -38,6 +38,36 @@ export const CLIMATE = {
   hershey: { rain: 0.25 }, obetz: { rain: 0.25, snow: 0.05 }, rimrock: { rain: 0.2, snow: 0.05 },
   westwindsor: { rain: 0.3, snow: 0.05 }, watts: { rain: 0.15 },
 };
+// The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
+// (1 is January, 10.5 mid-October: the month of the meet it is best known for); `swing` is half the
+// gap between its warmest and coldest months, °C (negative south of the equator), from the local
+// climate normals. A meet's forecast starts from the venue's temperature in the meet's own month,
+// so an early September meet in Philadelphia is warm and the same course in November is cold.
+// A course not listed keeps its `temp` all year.
+/** @type {Record<string, [number, number]>} */
+export const SEASON = {
+  vcp: [12.3, 10.5], mtsac: [5.5, 10.5], franklin: [12.5, 10.8], holmdel: [12, 11], balboa: [4, 12],
+  glendoveer: [8.5, 12], lavern: [13, 11.6], zimmer: [14, 10.1], parliament: [6.5, 2.7], holyrood: [5.5, 1.3],
+  moesgaard: [8, 3.9], bathurst: [-8, 2.6], cinque: [11, 1.6], apalachee: [7.5, 11.6], osu: [12.5, 11.5],
+  khp: [11.5, 11], belgrade: [11, 3.8], crystal: [4.5, 10], lehigh: [12, 9.9], ganscreek: [13, 11.6],
+  abbotstown: [5, 12.3], italica: [8, 1.6], elgoibar: [7, 1.7], panorama: [11.5, 11.6], tomsawyer: [12, 11],
+  woodward: [9.5, 11.8], detweiller: [13.5, 11.1], kololo: [0.8, 3.9], fukuoka: [9.5, 4.1], bydgoszcz: [10, 3.4],
+  mandria: [11, 12.4], belmont: [12.3, 11], mcalpine: [10.5, 11], dannehl: [13, 11.6],
+  hershey: [12.5, 11], obetz: [13, 11], rimrock: [14, 11.4], westwindsor: [12.3, 10.9], watts: [9.5, 11.4],
+};
+const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
+/** How far into the year's swing a month is: 1 at the warmest, -1 at the coldest. @param {number} m */
+const yearCos = (m) => Math.cos((2 * Math.PI * (m - WARMEST)) / 12);
+/**
+ * The usual race-day temperature at a venue in a month (1 = January; fractions are fine).
+ * @param {Pick<Course, 'id' | 'temp'>} course @param {number | null | undefined} month
+ */
+export function seasonTemp(course, month) {
+  const s = SEASON[course.id];
+  if (!s || month == null || !Number.isFinite(month)) return course.temp;
+  return course.temp + s[0] * (yearCos(month) - yearCos(s[1]));
+}
+
 // how hard it usually rains on race day at a venue whose usual sky is wet: the calibrated
 // times were run in it, so only rain above (or below) this changes the ground
 /** @type {Partial<Record<string, number>>} */
@@ -98,15 +128,16 @@ function skyAtStart(course, raining, rng, pr) {
 }
 /**
  * The start of the day: rain, sky, temperature, the ground, and the day's chance of rain.
- * @param {Course} course @param {RNG} rng
+ * `month`: the meet's (see seasonTemp); without one, the course's usual day.
+ * @param {Course} course @param {RNG} rng @param {number | null} month
  */
-function morning(course, rng) {
+function morning(course, rng, month) {
   const cl = climate(course), B = TYPICAL[course.weather] ?? 0, pr = cl.rain;
   // already raining at the start? Likelier where it usually rains on race day.
   const wetVenue = course.weather === 'rain' || course.weather === 'drizzle';
   const raining = rng.chance(wetVenue ? 0.55 : pr * 0.35);
   const rain0 = raining ? clamp(rng.normal(wetVenue ? B + 0.05 : 0.25, 0.12), 0.1, 0.75) : 0;
-  const temp = Math.round(course.temp + rng.normal(0, 2.6) - (raining ? 1.5 : 0));
+  const temp = Math.round(seasonTemp(course, month) + rng.normal(0, 2.6) - (raining ? 1.5 : 0));
   const pFrozen = frozenChance(cl.snow ?? 0, temp);
   const kind0 = raining ? precip(pFrozen > 0.4 && rng.chance(pFrozen), temp) : null;
   const sky = skyAtStart(course, raining, rng, pr);
@@ -119,11 +150,12 @@ function morning(course, rng) {
 
 /**
  * @param {Course} course @param {RNG} rng
- * @param {{ wind?: Wind|null, typicalWind?: number }} o wind: the race's wind if it's already known
+ * @param {{ wind?: Wind|null, typicalWind?: number, month?: number|null }} o wind: the race's wind if
+ *   it's already known; month: the meet's month (1 = January), for the time of year's temperature
  * @returns {Forecast}
  */
-export function makeForecast(course, rng, { wind = null, typicalWind = 2 } = {}) {
-  const { B, raining, rain0, temp, pFrozen, kind0, sky, ground, q } = morning(course, rng);
+export function makeForecast(course, rng, { wind = null, typicalWind = 2, month = null } = {}) {
+  const { B, raining, rain0, temp, pFrozen, kind0, sky, ground, q } = morning(course, rng, month);
   const chances = raining
     ? { pHeavier: round(clamp(0.2 + q * 0.4 + rng.normal(0, 0.08), 0.05, 0.6)),
         pEase: round(clamp(0.35 - q * 0.3 + rng.normal(0, 0.08), 0.05, 0.5)) }

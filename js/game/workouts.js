@@ -3,7 +3,7 @@
 import { clamp, RNG, fmtTime } from '../util.js';
 import { eventName } from '../data/courses.js';
 import { physiology, fullName } from '../sim/athlete.js';
-import { FOCUS, MILES, freshness, isObj } from './training.js';
+import { FOCUS, MILES, freshness, isObj, liftEnd } from './training.js';
 
 /** @typedef {import('./training.js').Tier} Tier */
 /** @typedef {import('./training.js').Attr} Attr */
@@ -454,7 +454,7 @@ export const DECISIONS = {
       const r = out.find((x) => x.group);
       if (ch !== 'join' || !r) return;
       if (r.faded) { a.fatigue += 0.1; a.morale -= 0.04; say('The top group dropped you, and you finished tired and a bit rattled.', 'bad'); }
-      else { a.fatigue += 0.06; a.morale += 0.03; a.a.end += 0.15; a.a.spd += 0.1; say('Hung on with the top group. Endurance +0.2, Speed +0.1.', 'good'); }
+      else { a.fatigue += 0.06; a.morale += 0.03; liftEnd(a, 0.15); a.a.spd = Math.min(99, a.a.spd + 0.1); say('Hung on with the top group. Endurance +0.2, Speed +0.1.', 'good'); }
     },
   },
   heavy: {
@@ -501,7 +501,7 @@ export const DECISIONS = {
     text: () => 'Your group is off to Flagstaff for altitude.',
     opts: { go: { label: 'Go to altitude', sub: 'Bigger gains, hard first week' }, stay: { label: 'Stay home', sub: '' } },
     def: 'go',
-    apply: (a, ch, say) => { if (ch === 'go') { a.a.end += 0.5; a.fatigue += 0.12; say('The altitude trip to Flagstaff is done: Endurance +0.5.', 'good'); } },
+    apply: (a, ch, say) => { if (ch === 'go') { liftEnd(a, 0.5); a.fatigue += 0.12; say('The altitude trip to Flagstaff is done: Endurance +0.5.', 'good'); } },
   },
 };
 /** @typedef {keyof typeof DECISIONS} DecisionId */
@@ -570,14 +570,14 @@ export function warmupEffect(k, temp) {
   if (temp <= 8) return fx[0];
   return temp >= 22 ? fx[2] : fx[1];
 }
-/** @template {{ runners?: { isPlayer?: boolean, ath: { id: string }, csPen?: number, relay?: { legs?: { ath: { id: string }, ph: { cs: number } }[] } }[], course?: { temp?: number } } | null | undefined} R
+/** @template {{ runners?: { isPlayer?: boolean, ath: { id: string }, csPen?: number, relay?: { legs?: { ath: { id: string }, ph: { cs: number } }[] } }[], course?: { temp?: number }, forecast?: { temp: number } | null } | null | undefined} R
  * @param {WCareer} c @param {R} race @returns {R} */
 export function applyWarmup(c, race) {
   const P = race?.runners?.find((r) => r.isPlayer && (r.ath.id === 'me' || r.relay?.legs?.some((L) => L.ath.id === 'me')));
   const k = ensureWk(c).warm;
   c.raceWarm = null;
   if (!P) return race;
-  const temp = race?.course?.temp ?? 12, eff = warmupEffect(k, temp);
+  const temp = race?.forecast?.temp ?? race?.course?.temp ?? 12, eff = warmupEffect(k, temp); // the day's, where there's a forecast
   c.raceWarm = { k, eff, temp };
   if (eff) {
     const leg = P.relay?.legs?.find((L) => L.ath.id === 'me');

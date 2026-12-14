@@ -52,13 +52,14 @@ export const DIP_M = 8;
 
 /**
  * A meet's forecast before the race exists (the career and team-manager previews): seeded by
- * the save and the meet, so the preview and the race agree. Cross country only.
- * @param {Course|null|undefined} course @param {number} seed
+ * the save and the meet, so the preview and the race agree. Cross country only. `month`: the
+ * meet's (schedule.js meetMonth), for the time of year's temperature.
+ * @param {Course|null|undefined} course @param {number} seed @param {number|null} [month]
  */
-export function meetForecast(course, seed, key = '') {
+export function meetForecast(course, seed, key = '', month = null) {
   if (!course || course.track) return null;
   return makeForecast(course, new RNG((seed + hashStr(String(key))) >>> 0),
-      { typicalWind: VENUE_WIND[course.id] ?? 2 });
+      { typicalWind: VENUE_WIND[course.id] ?? 2, month });
 }
 // Falls. Every shoulder-to-shoulder contact and every clipped heel carries a small chance
 // of going down, per second of contact. Calibrated so a big championship field loses a

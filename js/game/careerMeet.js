@@ -16,6 +16,7 @@ import {
   hooks, note, saveCareer, current, program, divFor, depthChart, ensureCol, collegePoll, pollRank, formSeconds,
 } from './career.js';
 import { applyRaceHurt, injure, wks, B } from './careerWeek.js';
+import { meetMonth } from './schedule.js';
 
 /**
  * @typedef {import('./career.js').Career} Career
@@ -95,7 +96,8 @@ function collegeSquad(c, meet, injured, out) {
 // (a shared or team career's runners all go by the save's seed, `c.mp.fseed`, so everyone's preview is the race's)
 /** @param {Career} c @param {Meet|null} [meet] */
 export const meetForecastFor = (c, meet) => (meet && !meet.track
-  ? meetForecast(courseById(meet.course), (c.mp?.fseed ?? c.seed) + c.season * 7919, `${meet.key}:${meet.name}`)
+  ? meetForecast(courseById(meet.course), (c.mp?.fseed ?? c.seed) + c.season * 7919, `${meet.key}:${meet.name}`,
+      meetMonth(c.tier, c.sched, meet))
   : null);
 
 // Who runs for a career at a meet, and how they come into it: the squad, the teams to put in the

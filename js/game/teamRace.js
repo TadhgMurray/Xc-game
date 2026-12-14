@@ -8,6 +8,7 @@ import { NameBook } from '../sim/naming.js';
 import { courseFor, raceDistance } from '../data/courses.js';
 import { Race, meetForecast } from '../sim/race.js';
 import { makeField, BASE_LEVEL, scoringFor } from './fields.js';
+import { meetMonth } from './schedule.js';
 import { programById, confMembers, regionPrefer, seasonStrengths } from './programs.js';
 import * as K from './career.js';
 import * as R from './recruiting.js';
@@ -213,7 +214,8 @@ export function buildTeamRace(def, inp) {
   const race = new Race({
     course, divKey: div, distance: meet.champDist && sex === 'M' ? 10000 : raceDistance(course, div),
     entrants: field.entrants, teams: field.teams, playerIds: humanIds(inp, uids), scoring: scoringFor(tier),
-    meetName: meet.name, forecast: meetForecast(course, def.seed + pos.season * 7919, `${meet.key}:${meet.name}`),
+    meetName: meet.name, forecast: meetForecast(course, def.seed + pos.season * 7919, `${meet.key}:${meet.name}`,
+      meetMonth(tier, teamSchedule(def, pos.season, sex, pos.part), meet)),
     seed: inp.seed,
   });
   return Object.assign(race, { teamMeet: { code: def.code, g: inp.g, div, teamId: team.id } });

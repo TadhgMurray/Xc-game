@@ -184,7 +184,8 @@ function weekButtons(c, W, mp) {
 /** @param {Career} c @param {Week} W @param {Flash | null | undefined} flash @param {Turn | null} mp */
 function weekCard(c, W, flash, mp) {
   const a = c.ath, { meet, raceWeek, trk, sq, pending, cp, prog, onPlan } = W, ready = freshness(a), hs = healthMeter(c);
-  const wk = K.thisWeek(c), temp = raceWeek && meet ? (trk ? T.venueCourse(meet) : courseOf(meet.course))?.temp ?? 12 : null;
+  // (a cross country meet's own forecast: the time of year's temperature, not the course's usual)
+  const wk = K.thisWeek(c), temp = raceWeek && meet ? (trk ? null : K.meetForecastFor(c, meet)?.temp) ?? (trk ? T.venueCourse(meet) : courseOf(meet.course))?.temp ?? 12 : null;
   const collegeCoach = cp && prog ? { why: `Coach ${coachName(prog)}'s plan. ${PHIL[prog.phil].label}: ${PHIL[prog.phil].sub}` } : null;
   const coachHtml = cp && prog ? `<div class="coachplan ${onPlan ? 'on' : ''}"><span>Coach ${esc(coachName(prog))}'s plan: <b>${esc(FOCI[cp.focus].label)}, ${cp.miles} mi</b>${onPlan ? ' <span class="tag green">Following</span>' : ''}<small class="muted">${onPlan ? '' : esc(PHIL[prog.phil].label)}</small></span>${onPlan ? '' : '<button class="btn small" data-act="coach">Use this plan</button>'}</div>` : '';
   const pend = pending ? `<p class="selline out" style="margin-top:14px">${pending === 'rehab' ? 'Pick a rehab plan first.' : `Decide about your ${esc(siteName(a, a.body.flare?.site))} first.`}</p>` : '';
