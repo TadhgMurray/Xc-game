@@ -84,7 +84,7 @@ test('career schedules only use real courses, and the new ones appear', () => {
     for (const p of PROGRAMS) for (const m of collegeCareerSchedule(p, season).filter((e) => e.meet)) used.add(m.meet.course);
   }
   for (const id of used) assert.ok(courseById(id), `scheduled course ${id} exists`);
-  for (const id of ['crystal', 'lehigh', 'ganscreek', 'italica', 'elgoibar', 'abbotstown', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria']) assert.ok(used.has(id), `${id} is on a career calendar`);
+  for (const id of ['crystal', 'lehigh', 'ganscreek', 'italica', 'elgoibar', 'abbotstown', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl']) assert.ok(used.has(id), `${id} is on a career calendar`);
   assert.ok([1, 2, 3, 4, 5].some((s) => ncaaCourse(s) === 'ganscreek'), 'Gans Creek hosts the NCAA final in the rotation');
   for (const id of ['panorama', 'tomsawyer']) assert.ok([1, 2, 3, 4, 5, 6, 7].some((s) => ncaaCourse(s) === id), `${id} hosts the NCAA final in the rotation`);
   assert.equal(REGIONS.West.state, 'woodward', 'California state meet at Woodward Park');
@@ -126,8 +126,8 @@ test('the newer courses are calibrated to real winning times', () => {
 // do: no bend so tight that the course's edges fold back on themselves or jump from one metre
 // to the next, which would make runners there skip across the screen.
 test('the re-traced courses have no folds or jumps in their plans', () => {
-  for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria']) {
-    const course = courseById(id), div = ['lehigh', 'panorama', 'tomsawyer'].includes(id) ? 'colM' : ['woodward', 'detweiller'].includes(id) ? 'hsB' : 'proM';
+  for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl']) {
+    const course = courseById(id), div = ['lehigh', 'panorama', 'tomsawyer'].includes(id) ? 'colM' : ['woodward', 'detweiller', 'belmont', 'mcalpine', 'dannehl'].includes(id) ? 'hsB' : 'proM';
     const f = makeField(new RNG(3), { divKey: div, nTeams: 5, level: 60 });
     const P = new Race({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('pro'), seed: 1, weather: false }).plan;
     let kmax = 0;
@@ -153,4 +153,26 @@ test('the re-traced courses have no folds or jumps in their plans', () => {
     }
     assert.ok(1 / kmax > 6, `${id} tightest bend ${(1 / kmax).toFixed(1)} m`);
   }
+});
+
+// The three US high-school courses from lidar: Belmont Plateau (traced from its OpenStreetMap
+// route), McAlpine and Dannehl (official maps laid on the park paths by hand).
+test('Belmont Plateau, McAlpine and Dannehl: 5K courses, sources, calendars and times', () => {
+  for (const id of ['belmont', 'mcalpine', 'dannehl']) {
+    const c = courseById(id);
+    for (const div of ['hsB', 'hsG']) assert.equal(raceDistance(c, div), 5000, `${id} ${div}`);
+    assert.equal(c.source?.elev, 'USGS 3DEP LiDAR', `${id} heights from lidar`);
+    assert.ok(c.elev.length >= 240, `${id} heights every 20 m`);
+  }
+  assert.ok(!courseById('belmont').source.approx, 'Belmont is traced');
+  for (const id of ['mcalpine', 'dannehl']) assert.ok(courseById(id).source.approx, `${id} is laid out by hand`);
+  assert.equal(REGIONS.Northeast.invite, 'belmont');
+  assert.equal(REGIONS.Midwest.regional, 'dannehl', 'the Midwest regional at Kenosha, as Foot Locker Midwest');
+  const se = PROGRAMS.find((p) => p.region === 'Southeast');
+  assert.equal(collegeCareerSchedule(se, 1).find((e) => e.meet?.key === 'early').meet.course, 'mcalpine');
+  // a top state field: the hilly Plateau and Dannehl run slower than flat McAlpine (Foot Locker
+  // South winners run 14:30 to 15:00 there)
+  const t = Object.fromEntries(['belmont', 'mcalpine', 'dannehl'].map((id) => [id, champWinner(id, 'hsB', null, 63)]));
+  assert.ok(t.mcalpine > 14 * 60 + 15 && t.mcalpine < 15 * 60, `McAlpine ${t.mcalpine.toFixed(1)} s`);
+  for (const id of ['belmont', 'dannehl']) assert.ok(t[id] > t.mcalpine && t[id] < 15 * 60 + 40, `${id} ${t[id].toFixed(1)} s`);
 });

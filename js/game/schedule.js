@@ -23,8 +23,8 @@ const turn = (list, season) => list[(((season | 0) % list.length) + list.length)
 /** @type {Record<string, Region>} */
 export const REGIONS = {
   Northeast: {
-    label: 'Northeast', courses: ['vcp', 'franklin', 'holmdel'],
-    invite: 'franklin', big: 'vcp', conf: 'franklin', state: 'holmdel', regional: 'vcp',
+    label: 'Northeast', courses: ['vcp', 'franklin', 'holmdel', 'belmont'],
+    invite: 'belmont', big: 'vcp', conf: 'franklin', state: 'holmdel', regional: 'vcp',
   },
   West: {
     label: 'West', courses: ['mtsac', 'balboa', 'crystal', 'woodward'],
@@ -35,8 +35,8 @@ export const REGIONS = {
     invite: 'glendoveer', big: 'mtsac', conf: 'glendoveer', state: 'glendoveer', regional: 'glendoveer',
   },
   Midwest: {
-    label: 'Midwest', courses: ['zimmer', 'lavern', 'khp', 'ganscreek', 'detweiller'],
-    invite: 'zimmer', big: 'lavern', conf: 'detweiller', state: 'ganscreek', regional: 'zimmer',
+    label: 'Midwest', courses: ['zimmer', 'lavern', 'khp', 'ganscreek', 'detweiller', 'dannehl'],
+    invite: 'zimmer', big: 'lavern', conf: 'detweiller', state: 'ganscreek', regional: 'dannehl',
   },
 };
 // college home courses by NCAA region (team manager)
@@ -216,7 +216,7 @@ function proSchedule(season) {
 const EARLY = {
   Northeast: { course: 'vcp', name: 'Bronx Collegiate Invitational' },
   'Mid-Atlantic': { course: 'lehigh', name: 'Paul Short Run' },
-  Southeast: { course: 'panorama', name: 'Blue Ridge Collegiate Open' },
+  Southeast: { course: 'mcalpine', name: 'Queen City Invitational' },
   South: { course: 'apalachee', name: 'Panhandle Invitational' },
   'Great Lakes': { course: 'lavern', name: 'Wabash Valley Opener' },
   Midwest: { course: 'zimmer', name: 'Prairie Collegiate Open' },

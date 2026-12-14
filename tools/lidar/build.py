@@ -54,7 +54,10 @@ def land(px, py):
     return (dem[j, i] * (1 - u) + dem[j, i + 1] * u) * (1 - w) + (dem[j + 1, i] * (1 - u) + dem[j + 1, i + 1] * u) * w
 
 # ---------------------------------------------------------------- above the land, every metre
-v = np.isin(c, [1, 3, 4, 5])  # unclassified, and low, medium, high vegetation where the survey sorted them
+# a survey that kept no return counts (every pulse its first and only return: NC Phase 4) can't tell leaves from
+# roofs by how pulses split; its classes do: vegetation (3-5) and buildings (6)
+single = not (nr > 1).any() and (c == 6).any()
+v = np.isin(c, [3, 4, 5] if single else [1, 3, 4, 5])  # unclassified, and low, medium, high vegetation where the survey sorted them
 vx, vy, vz, vrn, vnr = x[v], y[v], z[v], rn[v], nr[v]
 vh = vz - land(vx, vy)
 keep = (vh > 0.5) & (vh < 45)
@@ -67,6 +70,25 @@ np.add.at(tot, (cj, ci), 1); np.add.at(many, (cj, ci), (vnr > 1).astype(float))
 # a 3 m patch: leaves where a good share of pulses split, roof where they didn't
 frac = ndi.uniform_filter(many, 3) / np.maximum(ndi.uniform_filter(tot, 3), 1e-6)
 roof = (chm > 2.5) & (frac < 0.12) & (ndi.uniform_filter(tot, 3) > 1.5)
+if not (nr > 1).any() and not single:
+    # no return counts and no classes but ground (Kenosha 2017): a roof is smooth, its points within a metre all at
+    # one height, where the pulses into a crown stop at every depth through it
+    lo = np.full((my, mx), np.inf); np.minimum.at(lo, (cj, ci), vh)
+    spread = np.where(tot > 0, chm - lo, 0)
+    spread3 = ndi.uniform_filter(spread, 3); tot3 = ndi.uniform_filter(tot, 3)
+    flat = ndi.uniform_filter(np.abs(chm - ndi.median_filter(chm, 3)), 3)
+    roof = (chm > 2.5) & (spread3 < 0.5) & (flat < 0.25) & (tot3 > 1.5)
+    roof = ndi.binary_opening(roof, iterations=1)
+    lab, nb = ndi.label(roof)
+    sizes = ndi.sum(roof, lab, range(1, nb + 1))
+    roof = np.isin(lab, 1 + np.nonzero(sizes >= 25)[0])
+    roof = ndi.binary_closing(roof, iterations=1)
+if single:
+    b = c == 6; bh = z[b] - land(x[b], y[b])
+    roof = np.zeros((my, mx), bool)
+    roof[np.clip((y[b][bh > 2.5] - y0).astype(int), 0, my - 1), np.clip((x[b][bh > 2.5] - x0).astype(int), 0, mx - 1)] = True
+    roof = ndi.binary_closing(roof, iterations=1)
+    np.maximum.at(chm, (np.clip((y[b] - y0).astype(int), 0, my - 1), np.clip((x[b] - x0).astype(int), 0, mx - 1)), np.clip(bh, 0, 45))
 roof = ndi.binary_opening(roof, iterations=1)
 lab, nb = ndi.label(roof)
 sizes = ndi.sum(roof, lab, range(1, nb + 1))

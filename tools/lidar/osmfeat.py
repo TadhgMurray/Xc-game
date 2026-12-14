@@ -33,6 +33,7 @@ ap.add_argument('--sreach', type=float, default=None, help='streets (kind s) onl
 ap.add_argument('--minarea', type=float, default=0, help='drop buildings smaller than this (m2)')
 ap.add_argument('--clear', type=float, default=8, help='buildings: keep this clear of the course line (m)')
 ap.add_argument('--rclear', type=float, default=3, help='roads, railways: keep their edge this clear of the course line (m)')
+ap.add_argument('--merc', action='store_true', help='the fit is in fetch.py\'s metres (local web mercator), as a fit made from the course\'s own lat/lon is')
 o = ap.parse_args()
 breach = o.breach or o.reach; sreach = o.sreach or o.reach
 
@@ -44,8 +45,10 @@ P = json.load(open(o.plan))
 LINE = cKDTree(np.c_[P['X'], P['Y']])  # the course, every metre
 
 
+MY0 = math.log(math.tan(math.pi / 4 + math.radians(lat0) / 2))
 def world(lon, lat):
     e, n = (lon - lon0) * KX, (lat - lat0) * KY
+    if o.merc: n = (math.log(math.tan(math.pi / 4 + math.radians(lat) / 2)) - MY0) * 6378137.0 * math.cos(math.radians(lat0))
     return M[0, 0] * e + M[0, 1] * n + M[0, 2], M[1, 0] * e + M[1, 1] * n + M[1, 2]
 
 

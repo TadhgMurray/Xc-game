@@ -211,6 +211,40 @@ export const LANDMARKS = {
     for (const a of [-700, 360, 1450]) { ctx.beginPath(); ctx.moveTo(x + a * k, y); ctx.lineTo(x + a * k, y - 120 * k);
       ctx.moveTo(x + (a - 25) * k, y - 118 * k); ctx.lineTo(x + (a + 70) * k, y - 118 * k); ctx.stroke(); }
   } },
+  // Center City Philadelphia from Belmont Plateau, 5 km south-east: City Hall's tower among the glass towers
+  // (each at its place across the view and its real height, west of the Schuylkill the FMC Tower and Cira Centre)
+  philly: { w: 2400, h: 345, draw(ctx, x, y, k, C) {
+    const p = pen(ctx, x, y, k);
+    const low = C('#66707a'), mid = C('#525c66'), dark = C('#454e58'), glass = C('#5b6b7a'), stone = C('#6e6a62');
+    // mid-rise blocks across the city's width
+    const rnd = lcg(19);
+    for (let a = -760; a < 1120;) {
+      const w = 30 + rnd() * 70, h = (a > -450 && a < 420 ? 70 : 25) + rnd() * (a > -450 && a < 420 ? 80 : 40);
+      p.rect(a, 0, w, h, low); a += w + rnd() * 25;
+    }
+    // City Hall: the building, its tower, the clock stage, the dome and William Penn
+    p.rect(-255, 0, 150, 45, stone); p.rect(-192, 45, 24, 80, stone); p.rect(-195, 118, 30, 14, stone);
+    p.poly([[-192, 132], [-168, 132], [-172, 152], [-188, 152]], stone); p.rect(-182, 152, 4, 15, C('#5f5848'));
+    // Comcast Center: the tall glass obelisk
+    p.poly([[-64, 0], [-10, 0], [-12, 282], [-37, 297], [-62, 282]], glass);
+    // Three Logan Square
+    p.poly([[-2, 0], [38, 0], [38, 205], [18, 225], [-2, 205]], mid);
+    // Comcast Technology Center: the tallest, flat-topped
+    p.rect(102, 0, 52, 330, dark); p.rect(108, 330, 40, 12, mid);
+    // One Liberty Place and its spire, Two Liberty Place
+    p.rect(66, 0, 48, 190, glass); p.poly([[70, 190], [110, 190], [100, 230], [80, 230]], glass);
+    p.poly([[82, 230], [98, 230], [91, 288], [89, 288]], glass);
+    p.rect(186, 0, 40, 200, mid); p.poly([[186, 200], [226, 200], [214, 248], [206, 258], [198, 248]], mid);
+    // BNY Mellon Center with its stepped top
+    p.rect(254, 0, 44, 214, dark); p.poly([[254, 214], [298, 214], [282, 241], [270, 241]], dark);
+    // across the river: Cira Centre and the FMC Tower
+    p.poly([[728, 0], [772, 0], [772, 120], [728, 133]], glass);
+    p.rect(850, 0, 44, 223, mid);
+    // cranes
+    ctx.strokeStyle = dark; ctx.lineWidth = Math.max(1, 3 * k);
+    for (const a of [-420, 520]) { ctx.beginPath(); ctx.moveTo(x + a * k, y); ctx.lineTo(x + a * k, y - 140 * k);
+      ctx.moveTo(x + (a - 25) * k, y - 138 * k); ctx.lineTo(x + (a + 70) * k, y - 138 * k); ctx.stroke(); }
+  } },
   // a stadium: grandstand, roof and light towers (Hilmer Lodge, White Stadium)
   stadium: { w: 200, h: 40, draw(ctx, x, y, k, C) {
     const p = pen(ctx, x, y, k);

@@ -256,7 +256,7 @@ export const VENUE_WIND = {
   moesgaard: 5, bathurst: 3, cinque: 0.8, apalachee: 2.5, osu: 6, khp: 3.5, belgrade: 2.5, crystal: 3, lehigh: 3,
   ganscreek: 4,
   abbotstown: 5, italica: 2, elgoibar: 1.5, panorama: 3, tomsawyer: 3.5, woodward: 1.5, detweiller: 4.5, kololo: 2.5,
-  fukuoka: 4,
+  fukuoka: 4, belmont: 3, mcalpine: 2, dannehl: 4.5,
   bydgoszcz: 4, mandria: 1.5, hayward: 2, drake: 5, hilmer: 2, franklinfield: 3, myers: 3.5, stanford: 2, arcadia: 1.5,
   icahn: 4,
   bislett: 2, louis2: 1.5, letzigrund: 1.5,

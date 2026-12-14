@@ -45,6 +45,9 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   mandria: () => import('../data/lidar/mandria.js'),
   cinque: () => import('../data/lidar/cinque.js'),
   bydgoszcz: () => import('../data/lidar/bydgoszcz.js'),
+  belmont: () => import('../data/lidar/belmont.js'),
+  mcalpine: () => import('../data/lidar/mcalpine.js'),
+  dannehl: () => import('../data/lidar/dannehl.js'),
 });
 /** the venues whose roads and buildings round the course are drawn (OpenStreetMap), each its data module */
 const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ ({
@@ -77,6 +80,9 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   vcp: () => import('../data/osm/vcp.js'),
   woodward: () => import('../data/osm/woodward.js'),
   abbotstown: () => import('../data/osm/abbotstown.js'),
+  belmont: () => import('../data/osm/belmont.js'),
+  mcalpine: () => import('../data/osm/mcalpine.js'),
+  dannehl: () => import('../data/osm/dannehl.js'),
 });
 /** where each venue's land, trees and photo come from (for the course atlas), when not USGS 3DEP LiDAR and NAIP */
 const G30 = 'Copernicus GLO-30 land, Meta/WRI canopy heights and OpenStreetMap buildings';
