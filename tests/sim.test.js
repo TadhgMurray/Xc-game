@@ -203,3 +203,5 @@ await import('./saves.test.js');
 await import('./moments.test.js');
 // bugs found playing long careers and coaching saves: workouts panel, recruiting letters, ...
 await import('./bughunt.test.js');
+// on the course: a coach's spots, the jog between them and the shouts; the climbs a player is asked about
+await import('./onCourse.test.js');

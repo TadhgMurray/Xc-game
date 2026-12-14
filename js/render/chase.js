@@ -20,6 +20,7 @@ import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, arch,
   railings } from './chaseProps.js';
 import { drawRunner } from './chaseRunner.js';
 import { courseClearGrid, crowdBy } from './sceneryShared.js';
+import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems } from './mtsacProps.js';
 import { GROUND_COL } from './aerialWorld.js';
@@ -65,7 +66,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
 /**
  * Something drawn among the runners, far to near.
  * @typedef {Place & ({ k: 'tree', t: Tree } | { k: 'runner', r: Drawn } | { k: 'mast' | 'board', p: number }
- *   | { k: 'fan', m: number, side: number, off: number } | { k: 'stake' | 'rope', side: number }
+ *   | { k: 'fan', m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string } | { k: 'stake' | 'rope', side: number }
  *   | { k: 'km', n: number } | { k: 'hay' | 'mill', f: Feature }
  *   | { k: 'scn', draw: (ctx: CanvasRenderingContext2D, fog: Fog, it: Place) => void }
  *   | { k: 'steeple', J: import('./steeple.js').Jump } | { k: 'cage' | 'wbar' } | { k: 'finish' })} Item
@@ -1505,6 +1506,11 @@ export class ChaseView {
       this.edgeItems(items, mm, { stake: !fenced && mm % 6 === 0 && mm < ropeTo && !inF(bridges, mm, 1), rope });
     }
     this.featureItems(items, cs, sMax);
+    const coach = coachFan(this.sc.race), cc = this.sc.race.onCourse; // the coach, if you're one, by the tape
+    if (coach && cc?.at != null) {
+      const tag = this.sc.race.teams[cc.teamId]?.colors[0] ?? '#fff', side = cc.spots[cc.at].side;
+      for (const s of coachAt(this.sc.race, cs + 2, sMax)) items.push({ s, k: 'fan', m: 0, side, off: 1.4, who: coach, tag });
+    }
     if (this.blocks.length) blockItems(this, this.blocks, cs, sMax, items); // the venue's buildings
     if (this.fields?.length) fieldItems(this, this.fields, items); // its lawns, tracks and sand
     if (this.terrain && !this.glv) terrainItems(this, this.terrain, items); // its hillsides, in front of what they hide

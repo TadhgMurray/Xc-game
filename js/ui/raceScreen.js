@@ -14,6 +14,8 @@ import { openReport } from './report.js';
 import { $, $opt, $$, $canvas, hit, teamScores } from './screenTypes.js';
 import { playerHud } from './raceStatus.js';
 import { MomentCard, offersMoments } from './raceMoment.js';
+import { CoachDesk, coachCtrls, coachHow } from './raceCoach.js';
+import { setupCoach } from '../sim/coachSpot.js';
 
 /** @type {{ hold?: boolean, screen?: unknown } | null} the frame-by-frame hook for tools/film.cjs (?film in the URL) */
 const FILM = typeof location !== 'undefined' && /[?&]film\b/.test(location.search) ? ((/** @type {any} */ (globalThis)).__film = { hold: true }) : null;
@@ -82,14 +84,14 @@ const CAM_TAG = { dir: 'Director', team: 'Your team', leader: 'Leader' };
 const MODE_CTRLS = {
   player: (v) => v.mp?.consoleHtml?.() ?? playerCtrls(),
   coach: () => teamCtrls('Call from the side: <b id="calls-left"></b>'),
-  manager: () => teamCtrls('Your runners'),
+  manager: (v) => (v.race.onCourse ? coachCtrls(v.race) : teamCtrls('Your runners')),
   watch: (v) => watchCtrls(v.race, v.myTeam),
 };
 
 /** @type {Record<Mode, (v: RaceView) => string>} */
 const MODE_HOW = {
   player: (v) => v.controlsSec(),
-  manager: () => '<div class="st-sec"><h4>Your runners</h4><p style="margin:0 0 8px">Tap a name to follow them. You can tell a runner to <b>Push</b> for 75 s, or to <b>Settle</b>. In the last 1200 m Push becomes <b>Go</b>: they kick for the line from there, on whatever their reserve (the bar) holds.</p></div>',
+  manager: (v) => v.race.onCourse ? coachHow(v.race) : '<div class="st-sec"><h4>Your runners</h4><p style="margin:0 0 8px">Tap a name to follow them. You can tell a runner to <b>Push</b> for 75 s, or to <b>Settle</b>. In the last 1200 m Push becomes <b>Go</b>: they kick for the line from there, on whatever their reserve (the bar) holds.</p></div>',
   coach: (v) => `<div class="st-sec"><h4>From the side</h4><p style="margin:0 0 8px">${esc(v.opts.coach?.intro ?? '')}</p></div>`,
   watch: () => '',
 };
@@ -106,6 +108,10 @@ class RaceView {
     /** @type {Runner | null} */
     this.P = race.player;
     this.mp = opts.multi ?? null;
+    // a team you coach: you're out on the course, at one spot (sim/coachSpot.js); a track meet keeps the calls from the side
+    if (mode === 'manager' && this.myTeam && !race.onCourse && race.t === 0) setupCoach(race, this.myTeam, store.get(`harrier.coachSpot.${race.course.id}`) ?? undefined);
+    /** @type {CoachDesk | null} */
+    this.desk = mode === 'manager' && race.onCourse ? new CoachDesk(this) : null;
     this.root.innerHTML = raceHtml(race, this.unit, MODE_CTRLS[mode](this));
     app.show('race');
     this.scene = /** @type {RaceScene} */ (new Scene($canvas('.race-cv', this.root)));
@@ -205,7 +211,7 @@ class RaceView {
     const { ctrl } = this;
     if (!ctrl || (k === 'auto' && this.assist !== 'full')) return;
     this.touch(); ctrl[k] = !ctrl[k]; ctrl[k === 'auto' ? 'follow' : 'auto'] = false;
-    ctrl.kick = false; if (this.P) this.P.cover = null; // a move you went with, or the kick: over
+    ctrl.kick = false; if (this.P) { this.P.cover = null; this.P.hillAtk = null; } // a move you went with, a climb attacked, or the kick: over
   }
   /** @param {number} dir */
   steer(dir) { if (!this.ctrl) return; this.ctrl.steer = dir; if (dir && this.ctrl.auto) { this.touch(); this.ctrl.auto = false; } if (!dir && this.P) this.P.lt = this.P.l; }
@@ -251,6 +257,7 @@ class RaceView {
   onClick(e) {
     const b = hit(e); if (!b) return;
     const d = b.dataset;
+    if (this.desk?.click(b)) { if (d.spot != null && this.race.t === 0) store.set(`harrier.coachSpot.${this.race.course.id}`, Number(d.spot)); return; }
     if (d.sp) this.setSpeed(Number(d.sp));
     if (d.act === 'follow' || d.act === 'auto') this.toggle(d.act);
     if (d.assist) this.pickAssist(b, d.assist);
@@ -527,6 +534,7 @@ class RaceView {
     }
     state.boardT -= dt;
     if (state.boardT <= 0) { state.boardT = 0.25; this.panels(focus); }
+    this.desk?.update(dt);
     this.ticker();
   }
   /** @param {Runner} focus */
@@ -578,8 +586,9 @@ class RaceView {
     if (el.wx) this.wxChip(el.wx);
     if (mode === 'manager' || mode === 'coach') this.teamList();
     if (this.state.spectating) this.spectateHud();
-    drawProfile(el.prof, { track: race.track, race, focus, highlightTeam: myTeam, labels: el.prof.clientWidth > 420 });
-    if (el.mini.offsetParent) drawMap(el.mini, race.course, { race, highlightTeam: myTeam });
+    const coach = race.onCourse ?? undefined;
+    drawProfile(el.prof, { track: race.track, race, focus, highlightTeam: myTeam, labels: el.prof.clientWidth > 420, coach });
+    if (el.mini.offsetParent) drawMap(el.mini, race.course, { race, highlightTeam: myTeam, coach });
   }
   ticker() {
     const { race, state, el } = this;
@@ -641,6 +650,7 @@ class RaceView {
   teamRow(r, left) {
     const i = this.race.order.indexOf(r), o = this.orderOf(r), dis = left ? '' : ' disabled';
     const go = this.goNow(r), push = go ? ['go', 'Go'] : ['push', 'Push'];
+    if (this.race.onCourse) return `<div class="trow ${this.scene.follow === r ? 'on' : ''}" data-rid="${r.ath.id}" data-go="${go}"><span class="p">${r.done ? r.place : i + 1}</span><span class="nm">${esc(shortName(r.ath))}</span><span class="tk"><i style="width:${(r.w / r.ph.dprime) * 100}%"></i></span><span class="ob">${r.done ? `<small>${fmtTime(r.time)}</small>` : ''}</span></div>`;
     return `<div class="trow ${this.scene.follow === r ? 'on' : ''}" data-rid="${r.ath.id}" data-go="${go}"><span class="p">${r.done ? r.place : i + 1}</span><span class="nm">${esc(shortName(r.ath))}</span><span class="tk"><i style="width:${(r.w / r.ph.dprime) * 100}%"></i></span>
         <span class="ob">${r.done ? `<small>${fmtTime(r.time)}</small>` : `<button data-order="${push[0]}" data-rid="${r.ath.id}" class="${o === push[0] ? 'on' : ''}${go ? ' go' : ''}"${dis} title="${go ? 'Kick for the line from here' : 'Push for 75 s'}">${push[1]}</button><button data-order="settle" data-rid="${r.ath.id}" class="${o === 'settle' ? 'on' : ''}"${dis}>Settle</button>`}</span></div>`;
   }
@@ -688,6 +698,7 @@ class RaceView {
   /** @param {number} dt */
   advance(dt) {
     const { state, race } = this;
+    if (this.desk?.held()) return; // stopped at a pass: the race waits for your call
     if (state.spectating && state.cam === 'dir') { state.pickT -= dt; if (state.pickT <= 0) { state.pickT = 0.5; this.directorTick(); } }
     const focus = this.scene.follow ?? this.P;
     const userSped = state.userSpeedAt > 0 && race.t - state.userSpeedAt < 20;

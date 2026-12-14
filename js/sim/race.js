@@ -15,7 +15,8 @@ import { eventPlan, setupEvent, steepleStep, laneGrid, laneStep, waterfallGrid, 
 import { Track, gradeFactor } from './track.js';
 import { talkState, commentary, introText } from './commentary.js';
 import { scoreTeams } from './scoring.js';
-import { nextMoment, holdPlayerCover, tallyStep, newTally } from './moments.js';
+import { nextMoment, holdPlayerCover, tallyStep, newTally, hillPace, HILL_BURN } from './moments.js';
+import { coachStep } from './coachSpot.js';
 
 export { Track, gradeFactor, VENUE_WIND, scoreTeams };
 
@@ -105,7 +106,7 @@ function splitPoints(course, tr) {
  * Is the pace being run something other than the dial's: auto-pace, following, a covered move, the
  * kick, or a dial never set? @param {Runner} r @param {import('./types.js').Ctrl} c
  */
-const offDial = (r, c) => c.auto || c.follow || !!c.kick || !!r.cover || !c.dialSet;
+const offDial = (r, c) => c.auto || c.follow || !!c.kick || !!r.cover || !!r.hillAtk || !c.dialSet;
 /**
  * Before the player moves the effort dial: if the pace on screen is not the dial's (the start
  * sprint, auto-pace or following), the dial starts from the pace being run, so the first press
@@ -125,7 +126,7 @@ export function takeDial(race, r) {
     }
     c.touched = true;
   }
-  c.dialSet = true; c.auto = false; c.follow = false; c.kick = false; r.cover = null; // the dial is yours again
+  c.dialSet = true; c.auto = false; c.follow = false; c.kick = false; r.cover = null; r.hillAtk = null; // the dial is yours again
 }
 
 /** how readily each tactic covers a move, before the late-race default @type {Record<string, number>} */
@@ -180,6 +181,8 @@ export class Race {
     this.moveLogs = new Map();
     /** offer the player moments (moments.js): a one-player race on this screen (ui/raceScreen.js) */
     this.moments = false;
+    /** @type {import('./coachSpot.js').Coach | null} a team's coach standing on the course (coachSpot.js) */
+    this.onCourse = null;
     this.talk = talkState();
     this._pendingFin = 0;
     this._lo = 0;
@@ -259,7 +262,7 @@ export class Race {
       fall: null, fallT0: undefined, falls: undefined, fallAt: undefined, hurt: undefined,
       csPen: undefined, bonks: undefined, dipAt: undefined, dipLate: undefined, dive: undefined,
       finL: undefined, photo: undefined, moveSaid: undefined, ref800: undefined, accK: undefined,
-      moment: null, kickNo: undefined, tally: isPlayer ? newTally() : undefined,
+      moment: null, kickNo: undefined, tally: isPlayer ? newTally() : undefined, tuck: null, tuckOn: null, hillAtk: null, lift: null,
     };
   }
 
@@ -329,7 +332,10 @@ export class Race {
    * you lose a little of it for good (that is what going into the red costs).
    * @param {Runner} r
    */
-  csNow(r) { return r.ph.cs * (1 - r.ph.drift * (this.t / 60)) * (1 - (r.csPen ?? 0)); }
+  csNow(r) {
+    const lift = r.lift && this.t < r.lift.until ? 1 + r.lift.k : 1; // the coach's voice (coachSpot.js)
+    return r.ph.cs * (1 - r.ph.drift * (this.t / 60)) * (1 - (r.csPen ?? 0)) * lift;
+  }
   // Relay hooks (RelayRace overrides these): where this runner's own race starts and ends. In
   // an individual race that is the gun and the finish line; on a relay leg it is the leg's
   // exchange zones, so pacing, the kick and blow-ups follow the leg.
@@ -383,13 +389,29 @@ export class Race {
       }
     }
     tgt = this.packWith(r, tgt, sus);
+    tgt = this.tuckIn(r, tgt, sus); // the coach said tuck in (coachSpot.js)
     // a move from just ahead: go with it, or let it go
     tgt = this.cover(r, tgt, dRem);
     // strong climbers press on the hills, with reserve to spare
     const g = this.track.grade[this.track.idx(r.s)];
     if (g > 0.03 && ph.hill > 62 && r.w > ph.dprime * (0.3 + 0.4 * this.legFrac(r))) tgt *= 1 + (ph.hill - 62) * 0.0012;
-    if (r.order && this.t < r.order.until) tgt *= ORDER_K[r.order.type];
+    if (r.order && this.t < r.order.until) tgt *= r.order.k ?? ORDER_K[r.order.type];
     return tgt;
+  }
+  /**
+   * Told to tuck in: sit on the runner just ahead, at their pace (unless that's well over what they
+   * can sustain), and in their shelter (aiLine). @param {Runner} r @param {number} tgt @param {number} sus
+   */
+  tuckIn(r, tgt, sus) {
+    r.tuckOn = null;
+    if (!r.tuck) return tgt;
+    if (this.t > r.tuck.until) { r.tuck = null; return tgt; }
+    const a = this.groupAhead(r, 15);
+    if (!a) return tgt;
+    r.tuckOn = a;
+    const need = a.v * this.track.cost(r.s, r.ph) * (a.s - r.s > 2.5 ? 1.02 : 1.0);
+    if (need < sus * 0.97) { r.tuck = null; r.tuckOn = null; return tgt; } // they've dropped off: go by
+    return need < sus * 1.03 ? need : tgt;
   }
   /** Pack running with a teammate. @param {Runner} r @param {number} tgt @param {number} sus */
   packWith(r, tgt, sus) {
@@ -483,7 +505,7 @@ export class Race {
     }
     if (c.auto) { this.decide(r); return r.target; }
     const ahead = c.follow ? this.groupAhead(r, 12) : null;
-    const own = ahead ? Math.min(r.ph.vmax, ahead.v * this.track.cost(r.s, r.ph) * 1.008) : ref * c.effort;
+    const own = hillPace(this, r, ahead ? Math.min(r.ph.vmax, ahead.v * this.track.cost(r.s, r.ph) * 1.008) : ref * c.effort); // (attacking a climb: harder)
     const cov = holdPlayerCover(this, r); // a move you went with: his pace, or yours if that's quicker
     return cov != null ? Math.max(cov, own) : own;
   }
@@ -539,6 +561,7 @@ export class Race {
       }
     }
     this.t += dt;
+    if (this.onCourse) coachStep(this);
     // settle finish order by exact time
     if (this._pendingFin > 0) {
       const pending = this.finishers.filter((f) => !f.place).sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
@@ -664,7 +687,7 @@ export class Race {
    * @param {Runner} r @param {number} ex above critical speed @param {number} dt
    */
   spend(r, ex, dt) {
-    if (ex > 0) r.w -= ex * dt * (this.legEnd(r) - r.s < 650 ? r.ph.kickEff : 1);
+    if (ex > 0) r.w -= ex * dt * (this.legEnd(r) - r.s < 650 ? r.ph.kickEff : 1) * (r.hillAtk ? HILL_BURN : 1);
     else { const nw = r.w - ex * 0.55 * dt; r.w = nw < r.ph.dprime ? nw : r.ph.dprime; }
     if (r.w > 0) {
       if (r.bonk && r.w > r.ph.dprime * 0.35) r.bonk = false;
@@ -713,6 +736,7 @@ export class Race {
     r.lt = lo + 0.1 + r.laneBias * (span > 0 ? span : 0);
     // the inside line: a bend coming up pulls runners towards its inside, the sharper the
     // bend and the better their racecraft, the more
+    if (r.tuckOn && !r.tuckOn.done) { r.lt = lerp(r.lt, r.tuckOn.l, 0.8); return; } // tucked in: right behind them
     const bend = this.track.bendAhead[this.track.idx(r.s)];
     const ab = bend < 0 ? -bend : bend;
     if (ab <= 0.003 || r.s <= 200) return;

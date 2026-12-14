@@ -16,6 +16,7 @@ import { courseLook } from './look.js';
 import { teamScores, $canvas } from './screenTypes.js';
 import { bandPage, tableHtml } from './pageKit.js';
 import { breakdown, debrief } from '../sim/moments.js';
+import { shoutLines } from '../sim/coachSpot.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('./screenTypes.js').Line} Line */
@@ -269,7 +270,9 @@ function whereHtml({ race, P, myTeam }) {
     return L.length ? secHead('Where your race went', `<div class="report where">${L.map((x) => `<p class="${x.k}">${esc(x.t)}</p>`).join('')}</div>`) : '';
   }
   const mine = myTeam ? race.results().filter((x) => x.r.teamId === myTeam && x.r.tally).map((x) => x.r) : [];
-  return mine.length ? secHead('Your runners', `<div class="report where">${mine.map((r) => `<p>${esc(debrief(race, r))}</p>`).join('')}</div>`) : '';
+  const sh = race.onCourse?.teamId === myTeam ? shoutLines(race) : []; // on the course (sim/coachSpot.js)
+  return (mine.length ? secHead('Your runners', `<div class="report where">${mine.map((r) => `<p>${esc(debrief(race, r))}</p>`).join('')}</div>`) : '')
+    + (sh.length ? secHead('On the course', `<div class="report where">${sh.map((x) => `<p class="${x.k}">${esc(x.t)}</p>`).join('')}</div>`) : '');
 }
 
 /** @param {Race} race */

@@ -36,6 +36,7 @@ import { PHOTO_MAPS } from '../data/photoMaps.js';
  * @property {string} [labelInk]
  * @property {string} [casing]  accepted, not used
  * @property {boolean} [thick]  accepted, not used
+ * @property {import('../sim/coachSpot.js').Coach} [coach]  a coach on the course: the spots, and where the coach is
  */
 /** @typedef {{ P: (p: Pt) => Pt, at?: (pos: number, lane?: number) => Pt }} Placer */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -676,6 +677,31 @@ export function drawMap(el, courseIn, opts = {}) {
   const pos = (r) => (at ? at(tr.lapPos(Math.max(0, r.s)), r.l) : P(pointAt(path, tr.lapPos(Math.max(0,
     r.s)) / course.lap)));
   mapField(ctx, race, pos, opts.highlightTeam, u);
+  if (opts.coach) {
+    /** @param {number} p */
+    const lp = (p) => (at ? at(p, 0) : P(pointAt(path, p / course.lap)));
+    mapCoach(ctx, opts.coach, lp, race.teams[opts.coach.teamId]?.colors ?? ['#fff', '#000'], [u, race.t]);
+  }
+}
+
+/**
+ * The places a coach can stand as small rings, and the coach as a diamond in the team's colour
+ * (on the move: part way across, as the crow flies).
+ * @param {Ctx} ctx @param {import('../sim/coachSpot.js').Coach} c @param {(p: number) => Pt} lp @param {string[]} col
+ * @param {[number, number]} ut the scale, and the race clock
+ */
+function mapCoach(ctx, c, lp, col, [u, t]) {
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.2 * u;
+  for (const s of c.spots) { const [x, y] = lp(s.p); dot(ctx, x, y, 3 * u); ctx.stroke(); }
+  let [x, y] = lp(c.spots[c.at ?? c.move?.to ?? 0].p);
+  if (c.move) {
+    const from = lp(c.spots[c.stood.at(-1) ?? 0].p), to = lp(c.spots[c.move.to].p);
+    const k = clamp((t - c.move.t0) / Math.max(0.1, c.move.t1 - c.move.t0), 0, 1);
+    x = from[0] + (to[0] - from[0]) * k; y = from[1] + (to[1] - from[1]) * k;
+  }
+  const r = 5.5 * u;
+  ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath();
+  ctx.fillStyle = col[0]; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6 * u; ctx.stroke();
 }
 
 /** the field as dots, the leader ringed, the humans in their colours
@@ -711,6 +737,7 @@ function mapField(ctx, race, pos, mine, u) {
  * @property {string} [ink]
  * @property {string} [mute]
  * @property {string} [labelInk]
+ * @property {import('../sim/coachSpot.js').Coach} [coach]  a coach on the course: where they'll see the runners go by
  */
 /** @typedef {{ start: number, end: number, name: string }} Span */
 
@@ -754,7 +781,23 @@ export function drawProfile(el, opts) {
   ctx.fillStyle = mute;
   kmTicks(ctx, X, [D, W, H, bottom], !!opts.axis);
   if (opts.labels) profileLabels(ctx, secs, [X, top, base], [opts.labelInk, ink]);
+  if (opts.coach) profileCoach(ctx, opts.coach, [X, top, base]);
   if (opts.race) profileField(ctx, opts.race, opts, [X, Y, D]);
+}
+/**
+ * Where the coach stands, on the profile: a flag at each place the runners go by them (on the
+ * move, at the spot they're heading for, hollow).
+ * @param {Ctx} ctx @param {import('../sim/coachSpot.js').Coach} c @param {[(s: number) => number, number, number]} frame
+ */
+function profileCoach(ctx, c, [X, top, base]) {
+  const i = c.at ?? c.move?.to;
+  if (i == null) return;
+  for (const s of c.spots[i].passes) {
+    const x = Math.round(X(s));
+    ctx.fillStyle = 'rgba(242,194,48,0.9)'; ctx.fillRect(x, top, 1.5, base - top);
+    ctx.beginPath(); ctx.moveTo(x + 1.5, top); ctx.lineTo(x + 8, top + 3); ctx.lineTo(x + 1.5, top + 6); ctx.closePath();
+    if (c.move) { ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 1; ctx.stroke(); } else ctx.fill();
+  }
 }
 
 /**
