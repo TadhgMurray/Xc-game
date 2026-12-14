@@ -720,7 +720,7 @@ export class GroundGL {
     const osmJ = osm ? this.job('osmGeom', [osm, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }]) : null;
     const im = lidarOf(sc.course.id)?.photo, noPhoto = !im || /** @type {any} */ (globalThis).__noPhoto;
     const photoJ = !noPhoto && 'src' in im ? this.job('photoBytes', [im.src]) : null;
-    if (!noPhoto) this.photoTint(); // (first: photoPix, for the trees, changes it)
+    if (!noPhoto) yield* this.photoTintSteps(); // (first: photoPix, for the trees, changes it)
     const treeJ = yield* this.treeJob();
     const T = cached(`tiles|${v.scn?.bk ?? sc.course.id}`, () => makeTiles(th, sc.gfx === 'real', v.scn?.seed ?? 1));
     yield;
@@ -841,12 +841,16 @@ export class GroundGL {
   }
   /** the photograph's average colour against the day's grass (made once: before photoPix, whose picture drawn small
    * changes how the browser draws this one, and the ground's colour by a shade) @returns {number[]} */
-  photoTint() {
+  photoTint() { return this._tint ?? drive(this.photoTintSteps()); }
+  /** photoTint, read back a frame after it's drawn (the two at once were a long wait) @returns {Generator<void, number[]>} */
+  *photoTintSteps() {
     if (this._tint) return this._tint;
     const im = /** @type {HTMLImageElement | HTMLCanvasElement} */ (lidarOf(this.v.sc.course.id)?.photo);
     const c = document.createElement('canvas'); c.width = c.height = 24;
     const x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
     x.drawImage(im, 0, 0, 24, 24);
+    yield;
+    if (this._tint) return this._tint;
     const d = x.getImageData(0, 0, 24, 24).data, m = [0, 0, 0];
     for (let k = 0; k < d.length; k += 4) { m[0] += d[k]; m[1] += d[k + 1]; m[2] += d[k + 2]; }
     const want = rgb(this.v.sc.theme.rough), n = d.length / 4;
@@ -857,15 +861,16 @@ export class GroundGL {
    * The venue's photograph as numbers (lidar.js), its colour at a world point averaged over r metres round it; null
    * without one, or outside it (made once). @returns {((x: number, y: number, r: number) => [number, number, number] | null) | null}
    */
-  photoPix() { return this._pix === undefined ? (this._pix = this.photoPixOf()) : this._pix; }
-  /** @returns {((x: number, y: number, r: number) => [number, number, number] | null) | null} */
-  photoPixOf() {
+  photoPix() { return this._pix === undefined ? (this._pix = drive(this.photoPixOf())) : this._pix; }
+  /** (read back a frame after it's drawn) @returns {Generator<void, ((x: number, y: number, r: number) => [number, number, number] | null) | null>} */
+  *photoPixOf() {
     const L = lidarOf(this.v.sc.course.id), im = L?.photo;
     if (!L || !im || typeof document === 'undefined') return null;
     const [x0, y0, x1, y1] = L.box, w = Math.min(1024, im.width), h = Math.max(1, Math.round((w * im.height) / im.width));
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true }));
     x.drawImage(im, 0, 0, w, h);
+    yield;
     const d = x.getImageData(0, 0, w, h).data, sx = w / (x1 - x0), sy = h / (y1 - y0);
     return (px, py, r) => {
       const ci = (px - x0) * sx, cj = (y1 - py) * sy, ri = Math.max(0, Math.round(r * sx));
@@ -898,7 +903,8 @@ export class GroundGL {
     const H = (/** @type {number} */ a, /** @type {number} */ b) => (Math.imul(a * 73856093 ^ b * 19349663, 83492791) >>> 0) / 4294967296;
     // its leaves the colour the photograph has them (a summer photograph): each crown its own, a dark conifer by a pale
     // ash; in an autumn race the broadleaves among them (the paler, yellower crowns) turned
-    const ph = this.photoPix();
+    if (this._pix === undefined) this._pix = yield* this.photoPixOf();
+    const ph = this._pix;
     /** @type {import('./lidar.js').TreeIn[]} */ const trees = [];
     const one = (/** @type {any} */ t, /** @type {number} */ i) => {
       const oak = bare && H(i, 1) < 0.22;

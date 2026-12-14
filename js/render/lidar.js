@@ -140,7 +140,8 @@ export function loadLidar(id) {
   const photo = new Promise((res) => {
     if (typeof Image === 'undefined' || NO_PHOTO.has(id)) { res(null); return; }
     const im = new Image();
-    im.onload = () => res(im); im.onerror = () => res(null);
+    // (decoded off the page's thread before it's handed on: drawn first, it was decoded there, 50 ms and more)
+    im.onload = () => { im.decode().then(() => res(im), () => res(im)); }; im.onerror = () => res(null);
     try { im.src = new URL(`img/${id}-aerial.jpg`, document.baseURI).href; } catch { res(null); }
   });
   const osm = RAW.has(id) || !OSM_HAS[id] ? Promise.resolve(null) : OSM_HAS[id]().then((m) => m.OSM).catch(() => null);

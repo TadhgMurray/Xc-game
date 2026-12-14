@@ -18,8 +18,8 @@ import { PixelPeople } from './pixelPeople.js';
 import { cached, lookKey } from './bakeCache.js';
 import { skyline } from './horizon.js';
 import { treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
-import { flattenScene, flattenFar, flattenSide, PxBatch } from './pixelGround.js';
-import { AUTUMN, makeBackdrop, makeClouds, makeFarTrees, cartoonTree } from './backdrop.js';
+import { flattenScene, flattenFar, flattenSide, flattenSideSteps, PxBatch } from './pixelGround.js';
+import { AUTUMN, makeBackdrop, makeClouds, makeFarTrees, farTreeSteps, cartoonTree } from './backdrop.js';
 import { drawSide, H1, TAU } from './sideView.js';
 import { loadLidar } from './lidar.js';
 
@@ -138,8 +138,8 @@ export class Scene {
     /** @type {TreeKind[]} */ this.treeKinds = [];
     /** @type {unknown} */ this.gk = null; // the pixel style's ground kit (pixelGround.js)
     this.farDone = false; this.sideDone = false;
-    /** @type {(() => void)[] | undefined} */ this._sq = undefined; // the side view's pieces, being made (warmUp)
-    /** @type {(() => void)[] | null} */ this.pwQ = null; this.pwDone = false;
+    /** @type {(() => void | boolean)[] | undefined} */ this._sq = undefined; // the side view's pieces, being made (warmUp)
+    /** @type {(() => void | boolean)[] | null} */ this.pwQ = null; this.pwDone = false;
     // the pixel style's tree redraws (pxTree)
     /** @type {Set<Map<number, HTMLCanvasElement>>} */ this.treeMaps = new Set();
     this.treePx = 0; this.treeAt = -1; this.treeMs = 0; this.treeBig = false;
@@ -366,18 +366,25 @@ export class Scene {
     // (not for the title's race, which only ever shows the side view: it built a whole 3D view for each course it ran)
     if (this.opts.noPrewarm || !this.hasRace || this.pwDone || (this.frameNo < 45 && (this.race?.t ?? 0) > 0)) return;
     if (this.view === 'chase') {
-      const q = (this.pwQ ??= this.sidePieces()), f = q.shift();
-      if (f) f(); else this.pwDone = true;
+      const q = (this.pwQ ??= this.sidePieces()), f = q[0];
+      if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)
     } else if ((this.chase ??= new ChaseView(this)).warmUp()) this.pwDone = true;
   }
-  /** sideLayers in pieces, a tree at a time @returns {(() => void)[]} */
+  /** sideLayers in pieces, a tree at a time (a piece that returns false has more to do: called again) @returns {(() => void | boolean)[]} */
   sidePieces() {
     if (this.sideDone) return [];
     const hPx = Math.round(this.basePpm * 13 * this.dpr);
     /** @type {HTMLCanvasElement | null} */ let clouds = null, far = null;
+    /** @type {Generator<void, HTMLCanvasElement> | null} */ let farG = null;
+    /** @type {Generator<void, void> | null} */ let flatG = null;
     // farLayers in three pieces: the clouds, the far tree line, then their finish
     const P = [() => { if (!this.farDone) clouds = makeClouds(this, TILE_W, Math.round(this.H * 0.4)); },
-      () => { if (!this.farDone) far = makeFarTrees(this, TILE_W, Math.round(this.H * 0.12)); },
+      () => { // (a few dozen of its crowns a piece)
+        if (this.farDone) return true;
+        const r = (farG ??= farTreeSteps(this, TILE_W, Math.round(this.H * 0.12))).next();
+        if (r.done) far = r.value;
+        return r.done;
+      },
       () => {
         if (this.farDone || !clouds || !far) return;
         this.cloudTile = clouds; this.farTreeTile = far; this.farDone = true;
@@ -392,7 +399,12 @@ export class Scene {
     /** @type {(() => void)[] | null} */ let steps = null;
     for (let i = 0; i < 11; i++) P.push(() => { if (!this.sideDone) { steps ??= sideSteps(this); steps.shift()?.(); } });
     P.push(() => { if (!this.sideDone) while (steps?.length) steps.shift()?.(); });
-    P.push(() => { if (!this.sideDone) { if (this.pixel) flattenSide(this.side); this.sideDone = true; } });
+    P.push(() => { // (a tile a piece)
+      if (this.sideDone) return true;
+      if (this.pixel && !(flatG ??= flattenSideSteps(this.side)).next().done) return false;
+      this.sideDone = true;
+      return true;
+    });
     return P;
   }
 
@@ -519,15 +531,17 @@ export class Scene {
   // (on a phone that's most of a second in all), so the sheet shows at once. True when done.
   warmUp() {
     if (!this.hasRace) return true;
-    if (this.gq && !this.gq.buildStep()) return false;
-    if (this.view === 'chase') return (this.chase ??= new ChaseView(this)).warmUp();
+    const lut = !this.gq || this.gq.buildStep();
+    // (the 3D view's course alongside the palette's table: its meshes are mostly made on a worker meanwhile)
+    if (this.view === 'chase') return (this.chase ??= new ChaseView(this)).warmUp() && lut;
+    if (!lut) return false;
     if (this.sideDone) return true;
     // the side view's layers a few milliseconds a call (all at once they were half a second of a frozen page)
     const q = (this._sq ??= this.sidePieces()), t0 = performance.now();
     while (performance.now() - t0 < 12) {
-      const f = q.shift();
+      const f = q[0];
       if (!f) { this._sq = undefined; this.sideLayers(); return true; }
-      f();
+      if (f() !== false) q.shift();
     }
     return false;
   }

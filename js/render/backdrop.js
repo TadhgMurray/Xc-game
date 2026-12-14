@@ -408,6 +408,14 @@ export function makeClouds(sc, w, h) {
 
 /** The far tree line: two hazy rows of the theme's trees. @param {Scene} sc @param {number} w @param {number} h */
 export function makeFarTrees(sc, w, h) {
+  const g = farTreeSteps(sc, w, h);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+/**
+ * makeFarTrees a few dozen crowns at a time (Scene.prewarm: the whole of it was a long frame mid-race)
+ * @param {Scene} sc @param {number} w @param {number} h @returns {Generator<void, HTMLCanvasElement>}
+ */
+export function* farTreeSteps(sc, w, h) {
   const [c, x] = sc.canvas(w, h), R = new RNG(sc.seed + 21), haze = sc.theme.sky[1], k = sc.theme.trees;
   /** @type {Record<string, string | undefined>} */
   const cols = { autumn: '#9a6a3a', conifer: '#2c4632', bare: '#6a6058', poplar: '#6a6058', palm: '#6b7a4a' };
@@ -417,7 +425,8 @@ export function makeFarTrees(sc, w, h) {
     const kit = { x, w, h, R, col, yb, layer, fog, baseCol, haze, sc };
     if (k === 'conifer') farFirs(kit);
     else if (k === 'bare' || k === 'poplar') farBare(kit, k === 'poplar' ? 0.12 : 0.35);
-    else farCanopy(kit, k);
+    else yield* farCanopy(kit, k);
+    yield;
   }
   return c;
 }
@@ -446,10 +455,12 @@ function farBare({ x, w, h, R, col, yb, layer }, sp) {
     x.ellipse(px, yb - th * 0.55, th * sp, th * 0.42, 0, 0, TAU); x.fill(); x.globalAlpha = 1;
   }
 }
-/** a continuous canopy: overlapping crowns along an undulating line @param {FarKit} f @param {string} k */
-function farCanopy({ x, w, h, R, col, yb, layer, fog, baseCol, haze, sc }, k) {
+/** a continuous canopy: overlapping crowns along an undulating line @param {FarKit} f @param {string} k
+ * @returns {Generator<void, void>} */
+function* farCanopy({ x, w, h, R, col, yb, layer, fog, baseCol, haze, sc }, k) {
   x.fillStyle = col; x.fillRect(0, yb - h * 0.25, w, h * 0.25);
-  for (let px = -20; px < w + 20; px += R.range(6, 12)) {
+  for (let px = -20, n = 1; px < w + 20; px += R.range(6, 12), n++) {
+    if (!(n % 40)) yield;
     const r = R.range(0.16, 0.34) * h * (layer ? 0.9 : 1);
     const tc = k === 'autumn' ? mix(R.pick(AUTUMN), haze, fog) : mix(baseCol, haze, fog + R.range(-0.06, 0.06));
     const cy = yb - h * 0.25 - r * 0.2 + Math.sin(px / 90) * h * 0.08;

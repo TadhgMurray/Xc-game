@@ -719,8 +719,9 @@ class RaceView {
     if (!state.warm && (sheet || state.paused)) for (let k = 0; k < (sheet ? 1 : 3) && !state.warm; k++) state.warm = warmUp();
     // (a running race: as much as a frame can take. Never spun on until done: while a course's land and trees are still
     // downloading it can't be, and the download can't finish while the page is busy spinning)
-    // (nor once it is waiting on the worker: nothing for the page to do but draw meanwhile)
-    else if (!state.warm) { const t0 = performance.now(); while (!(state.warm = warmUp()) && performance.now() - t0 < (FILM ? 20000 : 60) && !waitedSince(t0)); }
+    // (nor once it is waiting on the worker: nothing for the page to do but draw meanwhile; and a frame's worth, not
+    // more: sixty milliseconds a frame was a page that stuttered while it waited)
+    else if (!state.warm) { const t0 = performance.now(); while (!(state.warm = warmUp()) && performance.now() - t0 < (FILM ? 20000 : 16) && !waitedSince(t0)); }
     if (!state.warm) return;
     if (!state.warmMarked) { state.warmMarked = true; globalThis.performance?.mark?.('harrier-warm'); } // (for tools timing the way in)
     if (mp?.draw) mp.draw(state.paused ? 0 : dt); else scene.frame(state.paused ? 0 : dt);

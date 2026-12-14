@@ -129,16 +129,16 @@ export class GpuQuant {
   }
   /** the whole table (a fifth of a second on a laptop, once a course) */
   build() { while (!this.buildStep()); }
-  /** an eighth of the table a call (Scene.warmUp, while the start sheet shows); true once built */
+  /** a thirty-second of the table a call (Scene.warmUp, while the start sheet shows; an eighth was a long task); true once built */
   buildStep() {
     if (this.built) return true;
     const q = this.q, L = this.lut, b0 = (this.bAt ??= 0);
-    for (let b = b0; b < b0 + 8; b++) for (let g = 0; g < 64; g++) for (let r = 0; r < 64; r++) {
+    for (let b = b0; b < b0 + 2; b++) for (let g = 0; g < 64; g++) for (let r = 0; r < 64; r++) {
       const v = q.nearest(r * 4 + 2, g * 4 + 2, b * 4 + 2), i = (((b >> 3) * 64 + g) * 512 + (b & 7) * 64 + r) * 4;
       if (v === -2) { L[i + 3] = 0; continue; }
       L[i] = (v >>> 16) & 255; L[i + 1] = (v >>> 8) & 255; L[i + 2] = v & 255; L[i + 3] = 255;
     }
-    this.bAt = b0 + 8;
+    this.bAt = b0 + 2;
     if (this.bAt < 64) return false;
     // the sprite colours kept so far
     const kb = q.keepBits;

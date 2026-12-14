@@ -452,15 +452,17 @@ function rim(c) {
  *   blobs: Record<string, HTMLCanvasElement[]>, shadow?: HTMLCanvasElement[] | null, soil?: HTMLCanvasElement[] | null
  *   } | null} S
  */
-export function flattenSide(S) {
+export function flattenSide(S) { const g = flattenSideSteps(S); while (!g.next().done); }
+/** flattenSide a tile at a time (Scene.prewarm) @param {Parameters<typeof flattenSide>[0]} S @returns {Generator<void, void>} */
+export function* flattenSideSteps(S) {
   if (!S) return;
-  posterize(S.clouds, 3, { alpha: [0, 0.5, 1] });
-  posterize(S.mid, 4);
-  posterize(S.canopy, 6);
-  for (const k in S.blobs) S.blobs[k].forEach((c) => posterize(rim(c), 1, { alpha: [0, 0.2, 0.4] }));
+  posterize(S.clouds, 3, { alpha: [0, 0.5, 1] }); yield;
+  posterize(S.mid, 4); yield;
+  posterize(S.canopy, 6); yield;
+  for (const k in S.blobs) for (const c of S.blobs[k]) { posterize(rim(c), 1, { alpha: [0, 0.2, 0.4] }); yield; }
   S.litter = null; // leaves lie as pixel flecks instead (pxFieldSide)
-  S.shadow?.forEach((c) => posterize(rim(c), 1, { alpha: [0, 0.15, 0.3] })); // rimmed, or each tree shadow lay as a box
-  S.soil?.forEach((c) => posterize(rim(c), 1, { alpha: [0, 0.2, 0.35] }));
+  for (const c of S.shadow ?? []) { posterize(rim(c), 1, { alpha: [0, 0.15, 0.3] }); yield; } // rimmed, or each tree shadow lay as a box
+  for (const c of S.soil ?? []) posterize(rim(c), 1, { alpha: [0, 0.2, 0.35] });
 }
 /** pxLine's triangles for the 3D picture's stand-in canvas, kept from line to line */
 let PXT = new Float64Array(1024);
