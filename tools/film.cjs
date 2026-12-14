@@ -107,6 +107,39 @@ const srv = http.createServer((q, s) => {
     }
     await b.close(); srv.close(); return;
   }
+  // --alloc N: what N frames drawn from --at allocate, by the function allocating (sampled: a sample each 16 KB)
+  if (opt('alloc', '')) {
+    await seek(at); await settle();
+    const cdp = await pg.context().newCDPSession(pg);
+    await cdp.send('HeapProfiler.enable');
+    await cdp.send('HeapProfiler.startSampling', { samplingInterval: 16384, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+    await pg.evaluate((n) => { const S = globalThis.__film.screen; for (let k = 0; k < n; k++) S.filmStep(1 / 30); }, +opt('alloc', ''));
+    const { profile } = await cdp.send('HeapProfiler.stopSampling');
+    const by = new Map(); let all = 0;
+    const walk = (n) => { const k = `${n.callFrame.functionName || '(anon)'} ${n.callFrame.url.split('/').slice(-1)[0]}:${n.callFrame.lineNumber + 1}`;
+      by.set(k, (by.get(k) ?? 0) + n.selfSize); all += n.selfSize; for (const c of n.children) walk(c); };
+    walk(profile.head);
+    console.log(`${(all / 1e6 / +opt('alloc', '')).toFixed(2)} MB a frame\n` + [...by].sort((a, b) => b[1] - a[1]).slice(0, +opt('top', 30))
+      .map(([k, v]) => `${(v / 1e3 / +opt('alloc', '')).toFixed(0).padStart(7)} KB  ${k}`).join('\n'));
+    await b.close(); srv.close(); return;
+  }
+  // --heap N: the race run on from --at, drawn, N times 300 frames at --speed; the heap after a collection each time
+  // (does anything grow as a long race goes on?)
+  if (opt('heap', '')) {
+    await seek(at); await settle();
+    const cdp = await pg.context().newCDPSession(pg);
+    await cdp.send('HeapProfiler.enable');
+    for (let i = 0; i <= +opt('heap', ''); i++) {
+      if (i) await pg.evaluate(() => { const S = globalThis.__film.screen; for (let k = 0; k < 300 && !S.race.done; k++) S.filmStep(1 / 30); });
+      await cdp.send('HeapProfiler.collectGarbage');
+      const { usedSize } = await cdp.send('Runtime.getHeapUsage');
+      const info = await pg.evaluate(() => { const S = globalThis.__film.screen, sc = S.scene, g = sc.chase?.glv;
+        return { t: Math.round(S.race.t), sprites: sc.pp?.cache.size, spritePx: Math.round((sc.pp?.mem.px ?? 0) / 1e6),
+          tex: g?.stex?.size, texPx: Math.round((g?.spx ?? 0) / 1e6), dom: document.getElementsByTagName('*').length }; });
+      console.log(`heap ${(usedSize / 1e6).toFixed(1)} MB`, JSON.stringify(info));
+    }
+    await b.close(); srv.close(); return;
+  }
   // --probe FILE: a function body run in the page once the race is under way (S: the race screen); what it
   // returns is written to probe.json
   if (opt('probe', '')) {
