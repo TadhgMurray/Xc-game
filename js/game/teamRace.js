@@ -479,7 +479,7 @@ export function seasonBreak(c, def) {
     K.goToCollege(c, { progId: pid, schol: offer?.schol ?? 'none', walkOn: !offer });
     lines.push(`The team goes to ${collegeProg(def).name} together.`);
   } else if (st === 'offseason' || st === 'portal') K.stayInSchool(c);
-  else if (st === 'pro-decision') { K.turnPro(c); lines.push(`The team turns pro together, as ${def.name}.`); }
+  else if (st === 'pro-decision') { K.turnPro(c, { team: clubOf(def) }); lines.push(`The team turns pro together, as ${def.name}.`); }
   else if (st === 'retire') { c.over = true; lines.push('Time to retire.'); }
   if (!c.over) {
     if (c.tier === 'pro') c.team = clubOf(def);

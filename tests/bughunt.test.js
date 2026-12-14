@@ -50,3 +50,20 @@ test('recruiting: one more letter is "one more programme", not "1 more programme
   assert.ok(r.inbox.some((m) => m.title === 'One more programme wrote'));
   assert.ok(!news.some((t) => /\b1 more programmes\b/.test(t)) && !r.inbox.some((m) => /\b1 more programmes\b/.test(m.title)));
 });
+
+test('turning pro without an offer: the diary says unsponsored, not "signed a professional contract"', () => {
+  const weak = make({ seed: 21 });
+  for (const k of Object.keys(weak.ath.a)) weak.ath.a[k] = 55;
+  K.goToCollege(weak, { progId: programsFor('M').at(-1).id, schol: 'none' });
+  assert.equal(K.proOffer(weak).sponsored, false);
+  K.turnPro(weak);
+  const said = (c) => c.log.map((x) => x.text ?? x.t ?? '').join(' / ');
+  assert.match(said(weak), /unsponsored/);
+  assert.ok(!/signed a professional contract/.test(said(weak)), said(weak));
+  const star = make({ seed: 22 });
+  for (const k of Object.keys(star.ath.a)) star.ath.a[k] = 80;
+  K.goToCollege(star, { progId: programsFor('M')[0].id, schol: 'full' });
+  assert.equal(K.proOffer(star).sponsored, true);
+  K.turnPro(star);
+  assert.match(said(star), /signed a professional contract/);
+});

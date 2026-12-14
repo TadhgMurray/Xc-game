@@ -821,16 +821,19 @@ export function returnFromPortal(c) {
 }
 
 // --- the senior ranks ---------------------------------------------------------
-/** @param {Career} c */
-export function turnPro(c) {
+/** @param {Career} c @param {{ team?: Team }} [o] `team`: the club (a team career's own; otherwise one is drawn) */
+export function turnPro(c, { team } = {}) {
   const rng = new RNG(c.seed + 9001);
+  const sponsored = proOffer(c).sponsored;
   c.tier = 'pro'; c.year = 1; c.season++;
   c.redshirt = false;
-  c.team = teamFromTuple(PRO_CLUBS[Math.floor(rng.next() * PRO_CLUBS.length)], 'p');
+  const drawn = teamFromTuple(PRO_CLUBS[Math.floor(rng.next() * PRO_CLUBS.length)], 'p');
+  c.team = team ?? drawn;
   c.mates = makeMates(rng, c, 7);
   c.plan.miles = MILES.pro.def;
   const rvNews = RV.toPro(c); // some college rivals stop; runners from abroad join the cast
-  note(c, `You signed a professional contract with ${c.team.name}.`, 'good');
+  // without an offer you still race, for a club, but nobody is paying you to
+  note(c, sponsored ? `You signed a professional contract with ${c.team.name}.` : `You keep running after college, unsponsored, with ${c.team.name}.`, 'good');
   startSeason(c);
   for (const t of rvNews) note(c, t);
 }
