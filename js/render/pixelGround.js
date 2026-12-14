@@ -462,6 +462,8 @@ export function flattenSide(S) {
   S.shadow?.forEach((c) => posterize(rim(c), 1, { alpha: [0, 0.15, 0.3] })); // rimmed, or each tree shadow lay as a box
   S.soil?.forEach((c) => posterize(rim(c), 1, { alpha: [0, 0.2, 0.35] }));
 }
+/** pxLine's triangles for the 3D picture's stand-in canvas, kept from line to line */
+let PXT = new Float64Array(1024);
 /**
  * A line in whole device pixels, at least one wide, for the pixel style: a stroked hairline is
  * thinner than a pixel there, and the palette pass broke it into dashes that crawled as the
@@ -474,22 +476,25 @@ export function pxLine(ctx, pts, col, w) {
   const rec = /** @type {any} */ (ctx).isRec, sq = [];
   if (rec) { // the stand-in for the canvas that puts it in the 3D picture: a strip n pixels thick a segment, which it
     // draws in whole pixels anyway (a square a pixel was hundreds of them a rope, every frame)
-    /** @type {number[]} */ const T = [];
-    const c0 = n / 2 - (n >> 1);
-    let X0 = 0, Y0 = 0;
+    // (into a scratch array kept from line to line, its numbers handed on: an array a line was much of a frame's garbage)
+    if (PXT.length < pts.length * 12) PXT = new Float64Array(Math.max(pts.length * 12, PXT.length * 2));
+    const T = PXT, c0 = n / 2 - (n >> 1);
+    let X0 = 0, Y0 = 0, k = 0;
     for (let i = 0; i < pts.length; i += 2) {
       // (on the same pixels the squares were: a square n wide began n >> 1 left of the point)
       const X1 = Math.round(m.a * pts[i] + m.e) + c0, Y1 = Math.round(m.d * pts[i + 1] + m.f) + c0;
       if (i) {
         const flat = Math.abs(X1 - X0) >= Math.abs(Y1 - Y0), h = n / 2;
-        const [ox, oy] = flat ? [0, h] : [h, 0], ex = flat ? h * Math.sign(X1 - X0 || 1) : 0, ey = flat ? 0 : h * Math.sign(Y1 - Y0 || 1);
+        const ox = flat ? 0 : h, oy = flat ? h : 0, ex = flat ? h * Math.sign(X1 - X0 || 1) : 0, ey = flat ? 0 : h * Math.sign(Y1 - Y0 || 1);
         const a0 = X0 - ex, b0 = Y0 - ey, a1 = X1 + ex, b1 = Y1 + ey;
-        T.push(a0 - ox, b0 - oy, 0, 0, a1 - ox, b1 - oy, 0, 0, a1 + ox, b1 + oy, 0, 0,
-            a0 - ox, b0 - oy, 0, 0, a1 + ox, b1 + oy, 0, 0, a0 + ox, b0 + oy, 0, 0);
+        T[k] = a0 - ox; T[k + 1] = b0 - oy; T[k + 2] = 0; T[k + 3] = 0; T[k + 4] = a1 - ox; T[k + 5] = b1 - oy; T[k + 6] = 0; T[k + 7] = 0;
+        T[k + 8] = a1 + ox; T[k + 9] = b1 + oy; T[k + 10] = 0; T[k + 11] = 0; T[k + 12] = a0 - ox; T[k + 13] = b0 - oy; T[k + 14] = 0;
+        T[k + 15] = 0; T[k + 16] = a1 + ox; T[k + 17] = b1 + oy; T[k + 18] = 0; T[k + 19] = 0; T[k + 20] = a0 + ox; T[k + 21] = b0 + oy;
+        T[k + 22] = 0; T[k + 23] = 0; k += 24;
       }
       X0 = X1; Y0 = Y1;
     }
-    const f = ctx.fillStyle; ctx.fillStyle = col; /** @type {any} */ (ctx).fillTris(T); ctx.fillStyle = f;
+    const f = ctx.fillStyle; ctx.fillStyle = col; /** @type {any} */ (ctx).fillTris(T, k); ctx.fillStyle = f;
     return;
   }
   const path = rec ? { rect: (/** @type {number[]} */ ...r) => sq.push(r) } : new Path2D();
