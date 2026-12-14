@@ -7,6 +7,7 @@ import { groundZ } from './ground.js';
 import { clamp, mix, shade, rgba, fmtTime } from '../util.js';
 import { standAt, standKind, drawMast, drawBoard, boardInfo } from './stadium.js';
 import { drawSpectatorFront, kitFor } from './runner.js';
+import { coachMark } from './coachFigure.js';
 import { chaseBarrier, standPush } from './steeple.js';
 import { drawInfieldItem, hallBanners, lampGlow } from './trackScenery.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
@@ -420,7 +421,7 @@ function stadiumProp(v, ctx, it) {
 
 /**
  * A fan by the course (the nearest are skipped: beside the lens they'd fill half the screen).
- * @param {View} v @param {Ctx} ctx @param {{ s: number, m: number, side: number, off: number }} it
+ * @param {View} v @param {Ctx} ctx @param {{ s: number, m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string }} it
  */
 export function fan(v, ctx, it) {
   const sc = v.sc, p = v.pt(spot(v, it.s), it.side * (v.hw(it.s) + it.off));
@@ -428,7 +429,8 @@ export function fan(v, ctx, it) {
   // side); only one right at the lens is left out
   if (!p || p.k < 1.2 || p.d < 2.5 || p.x < -p.k * 1.5 || p.x > sc.W + p.k * 1.5) return;
   // (no fading as they come up beside the lens: they stay solid till they leave the picture)
-  spectator(v, ctx, p, sc.fan(it.m));
+  spectator(v, ctx, p, it.who ?? sc.fan(it.m));
+  if (it.tag) coachMark(ctx, p.x, p.y, p.k, it.tag); // the coach: you
 }
 /**
  * a spectator facing the course at p @param {View} v @param {Ctx} ctx @param {import('./chase.js').Proj} p @param

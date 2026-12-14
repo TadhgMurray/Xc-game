@@ -30,6 +30,11 @@ function cardHtml(m, P, assist) {
     const team = o.team && o.team !== P.team ? ` <small>${esc(o.team.short)}</small>` : '';
     return `<p>${nm}${team} makes a move.</p>${btns(`Go with ${him(o.ath)}`, `Let ${him(o.ath)} go`)}<i class="mo-t"></i>`;
   }
+  if (m.k === 'hill' && m.hill) {
+    const h = m.hill, e = m.est;
+    const cost = e && assist !== 'none' ? `<small>Attacking it: about ${Math.max(1, Math.round(e.saved))} s quicker up it, for ${Math.max(1, Math.round(e.cost * 100))}% of your reserve.</small>` : '';
+    return `<p><b>${esc(h.name)}</b> ahead: ${Math.round(h.len / 10) * 10} m, up ${Math.round(h.rise)} m.${cost ? `<br>${cost}` : ''}</p>${btns('Attack it', 'Run it even')}<i class="mo-t"></i>`;
+  }
   if (m.k === 'pack' && o) return `<p>Team-mate ${nm} is on your shoulder.</p>${btns(`Bring ${him(o.ath)}`, 'Own race')}<i class="mo-t"></i>`;
   const why = assist === 'full' ? ', and your reserve lasts a sprint from here' : '';
   return `<p><span class="mo-d"></span> m to go${why}.</p>${btns('Kick for home', 'Not yet')}`;

@@ -11,14 +11,21 @@
 
 import { clamp, fmtTime, ordinal } from '../util.js';
 import { shortName } from './athlete.js';
+import { climbsOf } from './climbs.js';
 
 /** @typedef {import('./types.js').Runner} Runner */
 /** @typedef {import('./race.js').Race} Race */
 /**
- * @typedef {{ k: 'move' | 'pack' | 'kick', who: Runner | null, t: number, until: number }} Moment
+ * @typedef {import('./climbs.js').Climb} Climb
+ * @typedef {{ k: 'move' | 'pack' | 'kick' | 'hill', who: Runner | null, t: number, until: number, hill?: Climb,
+ *   est?: { saved: number, cost: number } }} Moment (hill: the climb ahead; est: what attacking it is worth, and costs)
+ * @typedef {{ name: string, s: number, crest: number, att: boolean, p0: number | null, p1: number | null, w0: number | null,
+ *   w1: number | null, t0: number | null, t1: number | null }} HillRun a climb you were asked about: attacked or run even, the
+ *   place, reserve and clock at its foot and over the top
  * @typedef {{ draft: number, box: number, fall: number, bonkT: number, kickAt: number | null, dry: number | null, off: number,
  *   wEnd: number | null, moves: { id: string, went: boolean, s: number }[], pack: { id: string, s: number, place: number }[],
- *   go: number | null, asked: string[], mt: number }} Tally (mt: when the last move was offered)
+ *   go: number | null, asked: string[], mt: number, hills: HillRun[], ht: number }} Tally (mt: when the last move was offered;
+ *   ht: the last climb)
  */
 
 /** race seconds to answer a move or a team-mate before it's gone */
@@ -29,10 +36,16 @@ const COVER_HOLD = 40;
 const MOVE_FROM = 600, MOVE_GAP = 60, MOVE_MAX = 8;
 /** the kick is offered once the reserve would last a sprint to the line, or this close in any case */
 export const KICK_LATE = 200;
+/** climbs: asked about this far before the foot, two minutes at least between two, four a race at most */
+const HILL_SEE = 140, HILL_GAP = 120, HILL_MAX = 4;
+/** attacking a climb: this much harder than the dial, from the foot to this far over the top */
+export const HILL_K = 1.06, HILL_OVER = 40;
+/** a climb run hard floods the legs: the effort over critical speed costs this much more while attacking */
+export const HILL_BURN = 1.12;
 
 /** @returns {Tally} */
 export const newTally = () => ({ draft: 0, box: 0, fall: 0, bonkT: 0, kickAt: null, dry: null, off: 0, wEnd: null,
-  moves: [], pack: [], go: null, asked: [], mt: -1e9 });
+  moves: [], pack: [], go: null, asked: [], mt: -1e9, hills: [], ht: -1e9 });
 
 /**
  * Called on the player's every step (race.js playerTarget) when the race offers moments
@@ -53,7 +66,7 @@ export function nextMoment(race, r) {
     (r.tally ??= newTally()).mt = race.t;
     r.moment = { k: 'move', who: o, t: race.t, until: race.t + MOVE_WINDOW };
   } else if (kickDue(race, r, dRem)) r.moment = { k: 'kick', who: null, t: race.t, until: Infinity };
-  else packAsk(race, r, dRem);
+  else if (!hillAsk(race, r, dRem)) packAsk(race, r, dRem);
 }
 /**
  * The kick, once: from where the reserve would last a sprint to the line (900 m at most), or
@@ -74,6 +87,57 @@ function packAsk(race, r, dRem) {
 function expire(r, m) {
   r.moment = null;
   if (m.k === 'move' && m.who && !r.done) (r.tally ??= newTally()).moves.push({ id: m.who.ath.id, went: false, s: r.s });
+  if (m.k === 'hill' && m.hill && !r.done) (r.tally ??= newTally()).hills.push(hillRun(m.hill, false));
+}
+
+// --- the climbs: attack it, or run it even ------------------------------------------------------
+/** @param {Climb} h @param {boolean} att @returns {HillRun} */
+const hillRun = (h, att) => ({ name: h.name, s: h.foot, crest: h.crest, att, p0: null, p1: null, w0: null, w1: null, t0: null, t1: null });
+/**
+ * A climb coming up (cross country, not in the first 400 m, cresting before the last 400), two
+ * minutes at least since the last, and not right after another question. Asked once each, four
+ * a race at most. @param {Race} race @param {Runner} r @param {number} dRem
+ */
+function hillAsk(race, r, dRem) {
+  if (race.course.track || race.relay || r.s < 400 || dRem < 500) return false;
+  const T = (r.tally ??= newTally());
+  if (race.t - T.ht < HILL_GAP || race.t - T.mt < 20 || T.hills.length >= HILL_MAX) return false;
+  const h = climbsOf(race.track).find((c) => c.foot - r.s > 25 && c.foot - r.s < HILL_SEE && c.crest < race.legEnd(r) - 400);
+  if (!h) return false;
+  T.ht = race.t;
+  const until = race.t + clamp((h.foot + 10 - r.s) / Math.max(2, r.v), 6, 30);
+  r.moment = { k: 'hill', who: null, t: race.t, until, hill: h, est: hillEstimate(race, r, h) };
+  return true;
+}
+/**
+ * What attacking a climb is worth, by the race's own cost model: at the effort you're running now,
+ * the seconds up it (and over the top) saved by running it HILL_K harder, and what that costs in
+ * reserve (a share of the tank). A climb run hard costs more than the same effort on the flat
+ * (HILL_BURN), and easing back below critical speed refills only at 55%.
+ * @param {Race} race @param {Runner} r @param {Climb} h @returns {{ saved: number, cost: number }}
+ */
+export function hillEstimate(race, r, h) {
+  const tr = race.track, cs = race.csNow(r), vE = Math.max(1, r.vEq || r.target);
+  let t = 0;
+  for (let s = h.foot; s < Math.min(race.D, h.crest + HILL_OVER); s += 2) t += (2 * tr.cost(s, r.ph)) / vE;
+  const ta = t / HILL_K, spend = (/** @type {number} */ x, /** @type {number} */ dt) => (x > 0 ? x * dt : x * 0.55 * dt);
+  const extra = spend(vE * HILL_K - cs, ta) * (vE * HILL_K > cs ? HILL_BURN : 1) - spend(vE - cs, t);
+  return { saved: t - ta, cost: clamp(extra / r.ph.dprime, 0, 1) };
+}
+/**
+ * Attacking a climb: the dial's pace (or the group's you follow) HILL_K harder until HILL_OVER
+ * past the top. Over once you're there, your tank is nearly dry, or you touch the dial.
+ * @param {Race} race @param {Runner} r @param {number} own the pace you'd run otherwise
+ */
+export function hillPace(race, r, own) {
+  const h = r.hillAtk;
+  if (!h) return own;
+  if (r.s > h.to || r.w < r.ph.dprime * 0.12) {
+    r.hillAtk = null;
+    if (r.s <= h.to) race.log('You ease off near the top: the tank is nearly dry.', 'player', r);
+    return own;
+  }
+  return Math.min(r.ph.vmax, own * h.k);
 }
 
 /** A move from just ahead (the same eye the field has: race.js moveAhead). @param {Race} race @param {Runner} r @param {number} dRem */
@@ -127,6 +191,12 @@ export function answerMoment(race, r, yes) {
     who.packLeader = r.ath.id;
     T.pack.push({ id: who.ath.id, s: r.s, place: who.curPlace });
     race.log(`${shortName(who.ath)} is coming with you.`, 'player', r);
+  } else if (m.k === 'hill' && m.hill) {
+    T.hills.push(hillRun(m.hill, yes));
+    if (!yes) return;
+    r.hillAtk = { to: m.hill.crest + HILL_OVER, k: HILL_K };
+    c.touched = true;
+    race.log(`You attack ${m.hill.name}.`, 'player', r);
   } else if (m.k === 'kick') {
     if (!yes) { r.kickNo = race.legEnd(r) - r.s; return; } // (asked again at KICK_LATE if refused further out)
     c.kick = true; c.follow = false; c.touched = true;
@@ -167,6 +237,11 @@ export function tallyStep(race, r, dt, { draft, v0, v }) {
   if (dk < 1 && !r.blocked) T.draft += (1 - dk) * dt; // the same effort runs that much faster
   if (r.blocked && v0 > 0.5) T.box += clamp(1 - v / v0, 0, 1) * dt;
   if (r.bonk) T.bonkT += dt;
+  const h = T.hills.at(-1);
+  if (h && h.p1 == null) {
+    if (h.p0 == null && r.s >= h.s) { h.p0 = r.curPlace; h.w0 = r.w / r.ph.dprime; h.t0 = race.t; }
+    if (h.p0 != null && r.s >= h.crest + HILL_OVER) { h.p1 = r.curPlace; h.w1 = r.w / r.ph.dprime; h.t1 = race.t; }
+  }
   // the kick: the last all-out push for the line, from where it started (a surge that stops isn't one)
   tallyKick(r, T, dt, dRem, c && !c.auto ? c.surge || !!c.kick : r.target >= r.ph.vmax * 0.97);
 }
@@ -244,6 +319,18 @@ function moveLines(race, r, T) {
   return out;
 }
 
+/** The climbs you were asked about: attacked or run even, places made up them and the reserve it took. @param {Race} race @param {Tally} T */
+function hillLines(race, T) {
+  return T.hills.filter((h) => h.p0 != null && h.p1 != null).slice(0, 3).map((h) => {
+    const d = (h.p0 ?? 0) - (h.p1 ?? 0), used = Math.round(((h.w0 ?? 0) - (h.w1 ?? 0)) * 100);
+    let pl = 'no places either way', res = '', k = '';
+    if (d !== 0) pl = d > 0 ? `${many(d, 'place')} made` : `${many(-d, 'place')} lost`;
+    if (used !== 0) res = used > 0 ? `, ${used}% of your reserve` : `, ${-used}% of your reserve back`;
+    if (Math.abs(d) > 1) k = d > 0 ? 'good' : 'bad';
+    return { t: `${h.att ? 'You attacked' : 'You ran'} ${h.name}${h.att ? '' : ' even'} at ${at(race, h.s)}: ${pl} up it${res}.`, k };
+  });
+}
+
 /**
  * Where the player's race was won and lost, for the results page: the places, the draft, the
  * boxes and falls, blowing up, the kick, the moves and the team-mates brought along.
@@ -259,7 +346,7 @@ export function breakdown(race, r) {
   if (T.box >= 1) out.push({ t: `Boxed in, you lost about ${Math.round(T.box)} s: steer out (◀ ▶) to find room.`, k: 'bad' });
   if (T.fall >= 1) out.push({ t: `${(r.falls ?? 0) > 1 ? 'Your falls' : 'Your fall'} cost about ${Math.round(T.fall)} s.`, k: 'bad' });
   if (r.bonks) out.push({ t: `You blew up${r.bonks > 1 ? ` ${r.bonks} times` : ''} and ran ${Math.round(T.bonkT)} s on empty, and each time cost you 2% for the rest of the race.`, k: 'bad' });
-  out.push(kickLine(race, r, T), ...moveLines(race, r, T));
+  out.push(kickLine(race, r, T), ...moveLines(race, r, T), ...hillLines(race, T));
   for (const p of T.pack) {
     const q = byId(race, p.id);
     if (q?.time != null) out.push({ t: `${shortName(q.ath)} came with you at ${at(race, p.s)} in ${ordinal(p.place)} and finished ${ordinal(q.place)}.`, k: q.place < p.place ? 'good' : '' });

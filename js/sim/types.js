@@ -176,7 +176,11 @@
  * @property {number} phase stride phase, for drawing
  * @property {number} hop
  * @property {Ctrl|null} ctrl
- * @property {{ type: 'push'|'settle'|'go', until: number }|null} order a coach's call
+ * @property {{ type: 'push'|'settle'|'go', until: number, k?: number }|null} order a coach's call (k: how hard, when not the usual)
+ * @property {{ until: number }|null} [tuck] told to tuck in behind the runner ahead (coachSpot.js)
+ * @property {Runner|null} [tuckOn] who they're tucked in behind
+ * @property {{ k: number, until: number }|null} [lift] a lift from the coach's voice: critical speed up by k (coachSpot.js)
+ * @property {{ to: number, k: number }|null} [hillAtk] attacking a climb, to this metre (moments.js)
  * @property {import('./moments.js').Moment|null} [moment] a question the race is asking the player (moments.js)
  * @property {number} [kickNo] metres to go when the player said not yet to the kick
  * @property {import('./moments.js').Tally} [tally] what the race kept for the breakdown (moments.js)

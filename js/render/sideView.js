@@ -2,6 +2,7 @@
 // the course and its features, the runners, and what passes in front of the lens. The scene
 // (scene.js) owns the camera and the projection (sx, gy, ly); these draw with it.
 
+import { sideCoach } from './coachFigure.js';
 import { clamp, mix, shade, rgba } from '../util.js';
 import { computePose, drawRunnerFigure, drawSpectator, kitFor, fallAmount } from './runner.js';
 import { sideItems, runnerShift, jumpPose, jumpLegs, splashFx, hayHop } from './steeple.js';
@@ -291,7 +292,7 @@ function backObjects(sc, ctx, s0, s1) {
   /** @type {BackItem[]} */
   const items = [];
   if (isXc(sc)) { items.push(...sideTreeList(sc, s0, s1)); sideCrowd(sc, s0, s1, items); sideFurniture(sc, s0, s1,
-    items); items.push(...sideBuildings(sc, s0, s1)); }
+    items); items.push(...sideBuildings(sc, s0, s1)); sideCoach(sc, s0, s1, items); }
   items.sort((a, b) => b.d - a.d);
   for (const it of items) {
     const x = sc.sx(it.s), y = sc.ly(it.s, it.d), dsc = sc.depthScale(sc.vd(it.s, it.d));

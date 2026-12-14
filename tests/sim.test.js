@@ -201,3 +201,5 @@ await import('./ground.test.js');
 await import('./saves.test.js');
 // moments in a race: go with a move, bring a team-mate, the kick, the breakdown; a coach's Go and questions between weeks
 await import('./moments.test.js');
+// on the course: a coach's spots, the jog between them and the shouts; the climbs a player is asked about
+await import('./onCourse.test.js');
