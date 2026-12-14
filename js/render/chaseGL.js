@@ -318,7 +318,13 @@ export class GroundGL {
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     if (white) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
-    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    else {
+      // (from the pixels it was made from where they're kept: not copied out of the canvas)
+      const px = PIX.get(c);
+      if (px) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, c.width, c.height, 0, gl.RGBA, gl.UNSIGNED_BYTE,
+          new Uint8Array(px.buffer, px.byteOffset, px.length * 4));
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    }
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
       [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     if (!white) { const px = c.width * c.height; this.stex?.set(c, { t, f: this.fno, px }); this.spx += px; }
@@ -1351,13 +1357,17 @@ function profileOf(c) {
   return P;
 }
 
+/** @type {WeakMap<HTMLCanvasElement, Uint32Array>} the pixels a picture was made from (profileFrom) */
+const PIX = new WeakMap();
 /**
  * A picture's columns (as profileOf) from the pixels it was made from (RGBA, w by h, as a Uint32Array: alpha the top
- * byte), so they needn't be read back from it. @param {HTMLCanvasElement} c @param {Uint32Array} px
+ * byte), so they needn't be read back from it; and the pixels kept, for its texture to go up from (each wholly see-
+ * through or wholly not, so the same texture as from the canvas). @param {HTMLCanvasElement} c @param {Uint32Array} px
  */
 export function profileFrom(c, px) {
   const w = c.width, h = c.height;
   if (px.length !== w * h || PROF.has(c)) return;
+  PIX.set(c, px);
   const P = /** @type {Int16Array & { h?: number }} */ (new Int16Array(2 * w).fill(-1));
   P.h = h;
   for (let i = 0; i < w; i++) {

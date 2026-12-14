@@ -250,8 +250,12 @@ export function outline(px, w, h, k = 0.62) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x;
     if (px[i] >>> 24) continue;
-    const v = [x > 0 && px[i - 1], x < w - 1 && px[i + 1], y < h - 1 && px[i + w], y > 0 && px[i - w]]
-      .find((c) => c !== false && c >>> 24);
+    // the first of left, right, below and above that is drawn (tried in turn, with no array made a pixel)
+    let v = 0;
+    if (x > 0 && px[i - 1] >>> 24) v = px[i - 1];
+    else if (x < w - 1 && px[i + 1] >>> 24) v = px[i + 1];
+    else if (y < h - 1 && px[i + w] >>> 24) v = px[i + w];
+    else if (y > 0 && px[i - w] >>> 24) v = px[i - w];
     if (!v) continue;
     out[i] = (0xff000000 | dk(v, 16, ink[2]) | dk(v, 8, ink[1]) | dk(v, 0, ink[0])) >>> 0;
   }
