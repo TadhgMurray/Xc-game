@@ -16,6 +16,7 @@ import { divFor } from './career.js';
 import { ratingOf } from './bests.js';
 import { rate, usualDay } from '../sim/rating.js';
 import * as CO from './coaching.js'; // training groups, team workouts, buy-in, talks
+import * as CE from './coachEvents.js'; // now and then, something to decide between weeks
 import { markNew as markTour } from './tutorial.js';
 import * as TM from './managerTrack.js'; // indoor and outdoor track, redshirts, transfers, rivals, honours
 import * as HL from './hsLeague.js'; // the high-school league: states, conferences, sectionals
@@ -41,7 +42,7 @@ import { packRow, packResults, unpackResults } from './savePack.js';
  *   rsYrs?: number, buy: number, pers: import('./coaching.js').Pers, est: number, walk?: boolean,
  *   bestRt?: BestRt | null, sore: string | null, tr?: boolean, from?: string, interest?: number,
  *   offered?: boolean, scouted?: boolean, tal: number, resp?: number, mcap?: number, qr?: number, grit?: number, dur?: number, base?: number, peak?: number, qual?: number, fed?: number, qHist?: number[], fHist?: string[], wks?: number,
- *   plan?: import('./coaching.js').OwnPlan,
+ *   plan?: import('./coaching.js').OwnPlan, est0?: { s: number, v: number },
  *   committed?: boolean, gone?: string, called?: number, visited?: boolean }} Member a runner on the roster (or a prospect); coaching.js
  *   fills in pers, buy, sore and est when a runner joins
  * @typedef {{ t: string, k?: string }} Line
@@ -72,7 +73,8 @@ import { packRow, packResults, unpackResults } from './savePack.js';
  *   rep: number, career: Stint[], jobs?: Jobs | null,
  *   project: string | null, auto: boolean, turnout?: keyof typeof TURNOUT, visits?: number, tut?: import('./tutorial.js').Tut | null, jv: import('./coaching.js').Plan,
  *   tw: { s: number, w: number, groups: Partial<Record<import('./coaching.js').Group, import('./coaching.js').GroupSheet>> }
- *     | null, talk?: { key: string, k: import('./coaching.js').TalkKey } | null }} Dynasty
+ *     | null, talk?: { key: string, k: import('./coaching.js').TalkKey } | null,
+ *   ev?: import('./coachEvents.js').CoachEvent | null, evAt?: string }} Dynasty ev: this week's question (coachEvents.js)
  * @typedef {{ id: string, name: string, colors: string[], tier: DTier, sex: 'M'|'F', from: number, to?: number,
  *   why?: string }} Stint a spell in one job, seasons from..to (to unset: the job now)
  * @typedef {{ id: string, tier: DTier, region: string, idx: number, name: string, colors: string[], prestige: number,
@@ -495,6 +497,9 @@ export function advanceWeek(d) {
   /** @type {Partial<Record<string, unknown>>} */
   const weeks = {};
   CO.ensureCoaching(d);
+  const lapsed = CE.answerEvent(d, false); // a question left unanswered is a no
+  if (lapsed) note(d, lapsed.t, lapsed.k ?? '');
+  const shape = shapeOf(d); // before the week (the workout re-reads it)
   for (const a of d.roster) {
     const was = a.injury, before = ovr(a.a), sore = a.sore;
     // each runner trains on their group's week (varsity or JV), scaled by their load
@@ -510,6 +515,8 @@ export function advanceWeek(d) {
   }
   rep.tw = CO.teamWorkouts(d, rng, weeks);
   rep.news = d.tier === 'college' && d.phase === 'season' ? recruitWeek(d, new RNG(d.seed + weekKeyOf(d) * 31 + 5)) : []; // its own draws
+  const sh = shapeLine(d, shape);
+  if (sh) rep.news.unshift(sh);
   for (const a of rep.sore) note(d, `${fullName(a)} has a sore ${a.sore}.`, 'bad');
   for (const a of rep.fedUp) note(d, `${fullName(a)} is fed up with the training. Ease off or they may quit.`, 'bad');
   for (const a of rep.quit) { // gone: off the roster and out of the seven
@@ -525,6 +532,39 @@ export function advanceWeek(d) {
   benchInjured(d);
   return rep;
 }
+/**
+ * The seven's 5K shapes (each runner's workout-read estimate) before the week, and where each
+ * stood when the season began (kept on the runner the first week they're in the seven).
+ * @param {Dynasty} d @returns {Map<Member, number>}
+ */
+function shapeOf(d) {
+  /** @type {Map<Member, number>} */
+  const m = new Map();
+  for (const id of d.lineup) {
+    const a = byId(d, id);
+    if (!a) continue;
+    const v = CO.est5k(a);
+    if (a.est0?.s !== d.season) a.est0 = { s: d.season, v };
+    m.set(a, v);
+  }
+  return m;
+}
+/**
+ * What the week's training did, in the number a coach watches: the seven's 5K shape, against last
+ * week and the start of the season, runner by runner. Only after a week with a varsity workout
+ * (the shape is read from workouts), in cross country season.
+ * @param {Dynasty} d @param {Map<Member, number>} before @returns {Line | null}
+ */
+function shapeLine(d, before) {
+  if (before.size < 5 || TM.inTrack(d) || inSummer(d) || !d.tw?.groups.v) return null;
+  let now = 0, wk = 0, all = 0;
+  for (const [a, v] of before) { const e = CO.est5k(a); now += e; wk += v - e; all += (a.est0?.v ?? v) - e; }
+  const n = before.size, W = Math.round(wk / n), A = Math.round(all / n);
+  const dir = (/** @type {number} */ x) => (x === 0 ? 'no change' : `${Math.abs(x)} s ${x > 0 ? 'quicker' : 'slower'}`);
+  let k = '';
+  if (W !== 0) k = W > 0 ? 'good' : 'bad';
+  return { t: `The seven's 5K shape: ${fmtTime(now / n, 0)} on average, ${dir(W)} this week, ${dir(A)} since the season began.`, k };
+}
 /** An injured runner falls out of the seven automatically. @param {Dynasty} d */
 function benchInjured(d) {
   const hurt = (/** @type {string} */ id) => !!byId(d, id)?.injury;
@@ -539,6 +579,9 @@ export function nextWeek(d) {
   d.wi++;
   if (d.wi >= d.sched.length) return 'season-end';
   CO.applyTeamAuto(d);
+  const e = current(d), m = e.type === 'meet' && !meetSkipped(d, e) && !indivOf(d, e.meet).length ? e.meet : null;
+  CE.rollEvent(d, { season: d.phase === 'season' && !TM.inTrack(d) && !inSummer(d), meet: m,
+    jv: d.roster.filter((a) => !d.lineup.includes(a.id) && !TM.isRedshirt(d, a)) });
   return 'ok';
 }
 
@@ -572,8 +615,10 @@ export function buildMeet(d, meet) {
     region: local ? d.region : null, strength: d.strength, best, include: [{ team: d.team, athletes: seven, extra }],
     exclude: [d.team.id], ...opts });
   const field = makeField(rng, cfg);
-  return new Race({ course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: [],
+  const race = new Race({ course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: [],
     scoring: scoringFor(d.tier), meetName: meet.name, forecast: meetForecastFor(d, meet) ?? undefined });
+  race.tallyTeam(d.team.id); // for the results page: each runner's race in a line (sim/moments.js)
+  return race;
 }
 /**
  * High school: who's at the meet. The early meets draw on the state and the region; the

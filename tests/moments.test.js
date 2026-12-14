@@ -1,0 +1,194 @@
+// Moments in a race (sim/moments.js): go with a move, bring a team-mate, kick for home, and the
+// breakdown afterwards; a coach's Go call; and coach mode's questions between weeks (coachEvents.js).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const { RNG } = await import('../js/util.js');
+const { COURSES, raceDistance } = await import('../js/data/courses.js');
+const { Race, GO_M } = await import('../js/sim/race.js');
+const { makeField, scoringFor } = await import('../js/game/fields.js');
+const MO = await import('../js/sim/moments.js');
+const M = await import('../js/game/manager.js');
+const CE = await import('../js/game/coachEvents.js');
+const { HS_TEAMS } = await import('../js/data/names.js');
+
+/** a 5K at LaVern Gibson with the player one of the field, everyone fresh */
+function playerRace(seed, moments = true) {
+  const rng = new RNG(seed), course = COURSES.find((c) => c.id === 'lavern');
+  const f = makeField(rng, { divKey: 'hsB', nTeams: 12 });
+  const race = new Race({ course, divKey: 'hsB', distance: raceDistance(course, 'hsB'), entrants: f.entrants, teams: f.teams,
+    scoring: scoringFor('hs'), seed, playerIds: [f.entrants[5].ath.id], raceDay: true });
+  race.moments = moments;
+  return race;
+}
+/** run it, answering each moment with policy(moment) (null: leave it) */
+function runWith(race, policy) {
+  const P = race.player, seen = { move: 0, pack: 0, kick: 0 };
+  for (let g = 0; !race.done && g < 20000; g++) {
+    if (P.moment) {
+      const m = P.moment, y = policy(m);
+      if (!m.seen) { m.seen = true; seen[m.k]++; }
+      if (y != null) MO.answerMoment(race, P, y);
+    }
+    race.step(0.25);
+  }
+  return seen;
+}
+
+test('moments: none unless the race offers them, and few enough not to nag', () => {
+  const off = playerRace(1, false);
+  runWith(off, () => true);
+  assert.ok(off.player.tally, 'the player keeps a tally');
+  assert.equal(off.player.tally.moves.length, 0);
+  const on = playerRace(1);
+  const seen = runWith(on, () => null);
+  assert.ok(seen.move >= 1 && seen.move <= 8, `moves offered: ${seen.move}`);
+  assert.equal(seen.kick, 1, 'one kick offer');
+  // a move left alone is let go
+  assert.ok(on.player.tally.moves.every((x) => !x.went));
+});
+
+test('moments: kicking when offered beats not kicking, through the race model', () => {
+  let better = 0;
+  for (const seed of [1, 2, 3]) {
+    const a = playerRace(seed), b = playerRace(seed);
+    runWith(a, (m) => (m.k === 'kick' ? true : null));
+    runWith(b, (m) => (m.k === 'kick' ? false : null));
+    assert.ok(a.player.tally.kickAt != null, 'the kick is tallied');
+    assert.equal(b.player.tally.kickAt, null);
+    if (a.player.time < b.player.time) better++;
+  }
+  assert.ok(better >= 2, `the kick paid in ${better} of 3`);
+});
+
+test('moments: going with a move holds his pace, bringing a team-mate makes you their pack leader', () => {
+  const race = playerRace(3), P = race.player;
+  let covered = false, packed = null, closing = 0;
+  for (let g = 0; !race.done && g < 20000; g++) {
+    const m = P.moment;
+    if (m?.k === 'move' && !covered) {
+      MO.answerMoment(race, P, true);
+      assert.ok(P.cover && P.cover.who === m.who, 'covering him');
+      covered = true;
+    } else if (m?.k === 'pack' && !packed) { packed = m.who; MO.answerMoment(race, P, true); }
+    else if (m) MO.answerMoment(race, P, false);
+    if (P.cover && !P.done && P.cover.who.s - P.s > 3 && !P.ctrl.surge) {
+      // closing on him: never slower than the dial asks, and quicker when he's getting away
+      const t = race.playerTarget(P), dial = race.effortRef(P) * P.ctrl.effort;
+      assert.ok(t >= dial - 1e-9, 'not slower than the dial');
+      if (t > dial + 1e-6) closing++;
+    }
+    race.step(0.25);
+  }
+  assert.ok(covered, 'a move came');
+  assert.ok(closing > 0, 'went after him');
+  if (packed) assert.equal(packed.packLeader, P.ath.id);
+  const lines = MO.breakdown(race, P).map((x) => x.t).join('\n');
+  assert.match(lines, /Moves: you went with/);
+});
+
+test('moments: the dial takes back over from a covered move or the kick', async () => {
+  const { takeDial } = await import('../js/sim/race.js');
+  const race = playerRace(2), P = race.player;
+  for (let g = 0; g < 1200; g++) race.step(0.25);
+  P.ctrl.kick = true;
+  P.cover = { who: race.order[0], until: race.t + 40 };
+  takeDial(race, P);
+  assert.equal(P.ctrl.kick, false);
+  assert.equal(P.cover, null);
+});
+
+test('breakdown: places, the kick and the reserve, and a coach debrief per runner', () => {
+  const race = playerRace(4);
+  runWith(race, (m) => (m.k === 'kick'));
+  const L = MO.breakdown(race, race.player);
+  assert.ok(L.length >= 2);
+  assert.ok(L.some((x) => /kick/i.test(x.t)), L.map((x) => x.t).join(' / '));
+  const team = race.runners[10].teamId;
+  const r2 = playerRace(4, false);
+  r2.tallyTeam(team);
+  r2.simulateToEnd(0.25);
+  for (const r of r2.runners.filter((x) => x.teamId === team)) assert.match(MO.debrief(r2, r), /, \d+(st|nd|rd|th)/);
+});
+
+test("a coach's Go: top speed from 1200 m out, and it costs a runner sent too soon", () => {
+  const race = playerRace(5, false);
+  const r = race.runners[20];
+  while (race.legEnd(r) - r.s > GO_M - 100) race.step(0.25);
+  race.call(r, 'go');
+  race.decide(r);
+  assert.ok(r.target > r.ph.vmax * 0.95, `going: ${r.target} of ${r.ph.vmax}`);
+  // sent at 3 km out it's a push, not the kick
+  const b = playerRace(5, false), q = b.runners[20];
+  while (b.legEnd(q) - q.s > 3000) b.step(0.25);
+  b.call(q, 'go');
+  b.decide(q);
+  assert.ok(q.target < q.ph.vmax * 0.95);
+});
+
+// a programme made from a fixed seed (newDynasty draws its seed from Math.random)
+function dyn(seed = 7) {
+  const r = new RNG(seed), keep = Math.random;
+  Math.random = () => r.next();
+  try { return M.newDynasty({ tier: 'hs', sex: 'M', region: 'West', team: HS_TEAMS.West[0], build: 'contender', coach: 'Coach Test' }); } finally { Math.random = keep; }
+}
+
+test('coach events: now and then, never two weeks running, and the answers count', () => {
+  const d = dyn();
+  // heavy legs: cutting the session freshens the seven at a little fitness
+  d.ev = { k: 'flat', key: `${d.season}:${d.part ?? 'xc'}:${d.wi}` };
+  const a = d.roster.find((x) => d.lineup.includes(x.id) && !x.injury);
+  a.fatigue = 0.9;
+  const fit = a.fitness;
+  CE.answerEvent(d, true);
+  assert.ok(Math.abs(a.fatigue - 0.75) < 1e-9 && a.fitness < fit);
+  // left alone, a question is a no when the week is trained
+  d.ev = { k: 'teamRun', key: `${d.season}:${d.part ?? 'xc'}:${d.wi}` };
+  const lead = d.roster.find((x) => x.pers === 'leader');
+  M.advanceWeek(d);
+  assert.equal(CE.eventOf(d), null);
+  if (lead) assert.ok(d.log.some((l) => /stayed on the roads/.test(l.text)));
+  M.nextWeek(d);
+  const kinds = new Set();
+  let n = 0, prev = false, raceUp = null;
+  for (let g = 0; g < 40 && M.current(d); g++) {
+    const ev = CE.eventOf(d);
+    if (ev) {
+      assert.ok(!prev, 'not two weeks running');
+      kinds.add(ev.k); n++;
+      assert.ok(CE.eventCard(d, ev), 'a card for it');
+      if (ev.k === 'raceUp' && !raceUp) {
+        raceUp = ev;
+        const a = d.roster.find((x) => x.id === ev.id), buy = a.buy;
+        CE.answerEvent(d, true);
+        assert.ok(d.lineup.includes(ev.id) && !d.lineup.includes(ev.out), 'in the seven, in for the weakest');
+        assert.ok(a.buy > buy);
+        assert.equal(CE.eventOf(d), null, 'answered');
+      }
+    }
+    prev = !!ev;
+    const e = M.current(d);
+    M.advanceWeek(d);
+    if (e.type === 'meet' && !M.meetSkipped(d, e)) { const r = M.buildMeet(d, e.meet); r.simulateToEnd(0.5); M.recordMeet(d, r, e.meet); }
+    if (M.nextWeek(d) !== 'ok') break;
+  }
+  assert.ok(n >= 2, `events in a season: ${n}`);
+});
+
+test("coach: the week report gives the seven's 5K shape, and the race keeps each runner's tally", () => {
+  const d = dyn(9);
+  let line = null;
+  for (let g = 0; g < 30 && !line; g++) {
+    const e = M.current(d);
+    const rep = M.advanceWeek(d);
+    line = rep.news.find((l) => /5K shape/.test(l.t)) ?? null;
+    if (e.type === 'meet' && !M.meetSkipped(d, e)) {
+      const r = M.buildMeet(d, e.meet);
+      assert.ok(r.runners.filter((x) => x.teamId === d.team.id).every((x) => x.tally));
+      r.simulateToEnd(0.5); M.recordMeet(d, r, e.meet);
+    }
+    M.nextWeek(d);
+  }
+  assert.ok(line, 'a shape line in season');
+  assert.match(line.t, /since the season began/);
+});

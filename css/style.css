@@ -263,6 +263,15 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .ticker div:last-child { color: #fff; border-left-color: #fff; }
 .ticker div.ev-player { border-left-color: var(--flag); }
 .ticker div.ev-win { border-left-color: #fff; background: var(--flag); color: #fff; }
+/* a moment (sim/moments.js): the race asks, above the console on the right; it goes by itself */
+.moment { position: absolute; right: 12px; bottom: calc(var(--console-h, 150px) + 10px); width: min(340px, calc(100vw - 24px)); z-index: 3; background: var(--board); border-left: 4px solid var(--gold); box-shadow: 3px 3px 0 0 #070a14; padding: 8px 10px 10px 12px; animation: tick .3s steps(3) both; }
+.moment p { margin: 0 0 7px; font: 600 15px/1.3 var(--text); }
+.moment p small { color: var(--dim); font-weight: 500; }
+.moment .mo-b { display: flex; gap: 6px; }
+.moment .mo-b .cbtn { flex: 1 1 0; min-height: 40px; padding: 6px 8px 8px; }
+.moment .mo-t { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); width: 100%; }
+.moment.mo-pack { border-left-color: #8ec3d4; }
+.moment.mo-pack .mo-t { background: #8ec3d4; }
 @keyframes tick { from { opacity: 0; transform: translateY(6px); } }
 .console { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; background: var(--board); display: grid; grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr) 128px; gap: 10px 20px; padding: 10px 14px; align-items: center; border-top: 3px solid var(--board3); box-shadow: 0 -3px 0 0 #070a14; }
 /* your place: your bib, pinned to the console */
@@ -323,6 +332,7 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .trow .ob { display: flex; gap: 3px; }
 .trow .ob button { appearance: none; border: 2px solid #4a5580; background: var(--board2); color: #fff; font: 700 13px var(--text); border-radius: 0; padding: 2px 8px; cursor: pointer; min-height: 32px; box-shadow: inset 0 -3px 0 0 rgba(0, 0, 0, .4); }
 .trow .ob button.on { background: var(--paper); color: var(--ink); box-shadow: inset 0 3px 0 0 rgba(26, 31, 48, .2); }
+.trow .ob button.go:not(.on) { border-color: var(--gold); color: var(--gold); }
 /* overlays on the race: the start sheet, pause, the finish */
 .overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(10, 14, 26, .62); z-index: 5; padding: 16px; }
 .overlay .card { background: var(--paper); color: var(--ink); border-radius: 0; padding: 22px 24px; max-width: 580px; width: 100%; max-height: 100%; overflow-y: auto; --sh: 8px 8px 0 0 #070a14; }
@@ -378,6 +388,9 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .splits-fig svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .splits-fig text { font: 600 13px var(--text); fill: var(--mute); }
 .report { font-size: 17px; max-width: 70ch; }
+.report.where p { margin: 0 0 6px; padding-left: 10px; border-left: 4px solid var(--line); }
+.report.where p.good { border-left-color: var(--good); }
+.report.where p.bad { border-left-color: var(--flag); }
 .page-in > div > h3, .grid2 > div > h3 { margin-bottom: 10px; }
 
 /* modal + toast */
@@ -459,6 +472,9 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
   .ticker { max-width: calc(100vw - 24px); }
   .ticker div:not(:last-child) { display: none; }
   .hud:has(.board:not(.hidden-sm)) .ticker { display: none; }
+  .hud:has(.moment) .ticker { display: none; }
+  .moment { left: 12px; right: 12px; width: auto; }
+  .moment .mo-b .cbtn kbd { display: none; }
   .console { grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 10px; }
   .pl-place { margin: -10px 0 0 -10px; min-width: 78px; padding: 6px 8px 4px; }
   .mini { display: none; }
