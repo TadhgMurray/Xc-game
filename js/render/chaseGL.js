@@ -1464,21 +1464,31 @@ export function occluder(v, W, H, land, reach, hi = Infinity) {
   // (a column stops once no land as high as the highest there is could come up over the line it has so far: the rest
   // of its bands get that line all the same, below. Land above the lens shows lower on the picture the further off
   // it is; land below it never comes over the horizon)
-  const Hh = hi - cam.z, yHor = v.cyS - (F * sp) / cp;
+  const Hh = hi - cam.z, cyS = v.cyS, yHor = cyS - (F * sp) / cp;
+  // (every column steps out the same distances: each step's own numbers worked out once, not once a column, the same
+  // numbers in the same order; and where the column may stop there, the line it stops under: NaN, it can't)
+  let K = 0;
+  for (let f = 0.5; f < reach; f = f * 1.035 + 0.25) K++;
+  const FS = new Float64Array(K), FC = new Float64Array(K), FY = new Float64Array(K), FX = new Float64Array(K), BR = new Float64Array(K);
+  for (let f = 0.5, k = 0; k < K; f = f * 1.035 + 0.25, k++) {
+    FS[k] = f * sp; FC[k] = f * cp; FX[k] = f * cy; FY[k] = f * sy; BR[k] = NaN;
+    if (hi < Infinity) {
+      const den = f * cp - Hh * sp;
+      if (den > NEAR) BR[k] = Hh > 0 ? cyS - (F * (f * sp + Hh * cp)) / den : yHor;
+    }
+  }
+  const cx0 = cam.x, cy0 = cam.y, cz = cam.z;
   for (let c = 0; c < n; c++) {
     const u = (c * STEP - v.cx) / F, row = c * BINS;
     // (the land's height a step back is near enough a start that one more look finds where the column meets it)
-    let dz = land(cam.x + 0.5 * cy, cam.y + 0.5 * sy) - cam.z, lo = Infinity;
-    for (let f = 0.5; f < reach; f = f * 1.035 + 0.25) {
-      if (lo < Infinity && hi < Infinity) {
-        const den = f * cp - Hh * sp;
-        if (den > NEAR && lo <= (Hh > 0 ? v.cyS - (F * (f * sp + Hh * cp)) / den : yHor)) break;
-      }
-      const lat = u * (f * cp - dz * sp), x = cam.x + f * cy + lat * sy, y = cam.y + f * sy - lat * cy;
-      dz = land(x, y) - cam.z;
-      const c2 = f * cp - dz * sp;
+    let dz = land(cx0 + 0.5 * cy, cy0 + 0.5 * sy) - cz, lo = Infinity;
+    for (let k = 0; k < K; k++) {
+      if (lo < Infinity && lo <= BR[k]) break;
+      const fc = FC[k], lat = u * (fc - dz * sp), x = cx0 + FX[k] + lat * sy, y = cy0 + FY[k] - lat * cy;
+      dz = land(x, y) - cz;
+      const c2 = fc - dz * sp;
       if (c2 < NEAR) continue;
-      const c1 = f * sp + dz * cp, yS = v.cyS - (c1 * F) / c2, b = Math.min(BINS - 1, Math.max(0, Math.floor(Math.log(Math.max(1, c2)) * BK)));
+      const c1 = FS[k] + dz * cp, yS = cyS - (c1 * F) / c2, b = Math.min(BINS - 1, Math.max(0, Math.floor(Math.log(Math.max(1, c2)) * BK)));
       if (yS < top[row + b]) top[row + b] = yS;
       if (yS < lo) lo = yS;
     }
