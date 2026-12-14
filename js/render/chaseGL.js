@@ -30,7 +30,7 @@ const NEAR = 0.35, FAR = 9000, OUT = 6000; // the lens's near and far planes; ho
 const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 
 /** @type {Map<string, [number, number, number]>} */ const RGB = new Map();
-const WHITE = [1, 1, 1];
+const WHITE = [1, 1, 1], ALL = [1, 1, 1, 1];
 /** rgb(), each colour worked out once @param {string} hex */
 const rgbOf = (hex) => { let c = RGB.get(hex); if (!c) { c = rgb(hex); if (RGB.size > 4096) RGB.clear(); RGB.set(hex, c); } return c; };
 
@@ -124,6 +124,7 @@ in vec3 vC; in vec4 vW; in vec2 vT; in float vD; in vec3 vN; in vec3 vP;
 uniform sampler2D t0; uniform sampler2D t1; uniform sampler2D t2; uniform sampler2D t3; uniform sampler2D tP;
 uniform vec2 uBias; uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSun; uniform vec3 uSnowC; uniform vec3 uRope;
 uniform vec4 uPh; uniform vec4 uPg; uniform float uLace; uniform vec3 uCam;
+uniform vec4 uUse; // which of the four tiles the mesh has any of anywhere (Mesh.use)
 out vec4 o;
 float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float vnoise(vec3 p) { // value noise: soft blobs a unit across
@@ -175,7 +176,13 @@ void main() {
     return;
   }
   vec2 uv = vec2(vT.x, -vT.y);
-  vec4 a = texture(t0, uv) * vW.x + texture(t1, uv) * vW.y + texture(t2, uv) * vW.z + texture(t3, uv) * vW.w;
+  // (a tile none of the mesh's corners has any of isn't looked up: its weight is nothing at every pixel, so the sum is
+  // what it was. Most of the ground is one or two of the four, and each look-up, filtered across its mipmaps, was most
+  // of the cost of a pixel)
+  vec4 a = uUse.x > 0.0 ? texture(t0, uv) * vW.x : vec4(0.0);
+  if (uUse.y > 0.0) a += texture(t1, uv) * vW.y;
+  if (uUse.z > 0.0) a += texture(t2, uv) * vW.z;
+  if (uUse.w > 0.0) a += texture(t3, uv) * vW.w;
   vec3 c = vC * (1.0 - a.a) + a.rgb;
   if (uPg.x > 0.0) { // the ground's colour from the aerial photograph, the tiles' grain over it
     vec2 q = (vP.xy - uPh.xy) * uPh.zw;
@@ -231,7 +238,7 @@ const SPR = 9; // floats a sprite vertex: x, y, u, v, r, g, b, a, one over its d
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean,
- * photo?: boolean, lace?: boolean, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number,
+ * photo?: boolean, lace?: boolean, use?: number[], wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number,
  * parts: Float32Array }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box round them: x0, y0,
  * z0, x1, y1, z1), so only those the lens can see are drawn */
@@ -442,7 +449,7 @@ export class GroundGL {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(String(gl.getProgramInfoLog(p)));
     /** @type {Record<string, WebGLUniformLocation | null>} */ this.u = {};
     for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uRope', 't0', 't1', 't2', 't3', 'tP',
-      'uPh', 'uPg', 'uLace']) {
+      'uPh', 'uPg', 'uLace', 'uUse']) {
       this.u[k] = gl.getUniformLocation(p, k);
     }
     return p;
@@ -489,7 +496,10 @@ export class GroundGL {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    return { vao, n: I.length, tex, bias, parts: parts.P, keys: parts.K };
+    // which of the four tiles any corner has some of (the rest aren't looked up: uUse)
+    const use = [0, 0, 0, 0];
+    for (let o = 6; o < V.length; o += 13) for (let k = 0; k < 4; k++) if (V[o + k] !== 0) use[k] = 1;
+    return { vao, n: I.length, tex, bias, parts: parts.P, keys: parts.K, use };
   }
 
   /** the ground's meshes, a piece at a time (a generator) @returns {Generator<void, void>} */
@@ -1033,6 +1043,7 @@ export class GroundGL {
       gl.uniform2f(u.uBias, m.bias[0], m.bias[1]);
       gl.uniform4f(u.uPg, m.photo && ph ? ph.k : 0, ph?.g[0] ?? 1, ph?.g[1] ?? 1, ph?.g[2] ?? 1);
       gl.uniform1f(u.uLace, m.lace ? 1 : 0);
+      gl.uniform4fv(/** @type {WebGLUniformLocation} */ (this.u?.uUse), m.use ?? ALL);
       m.tex.forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[`t${k}`], k); });
       gl.depthMask(m.bias[0] <= 0 && !m.lines); // the course lies on the ground without hiding it from itself: its
       // stretches over each other are drawn one over the other in a fixed order, not by a depth that flickers between them
@@ -1058,7 +1069,7 @@ export class GroundGL {
     const tf = this.traffic;
     if (tf) { // the cars where they are now (the race's clock)
       const nb = tf.T.update(sc.race?.t ?? 0, cam, v.F * dpr), u = /** @type {any} */ (this.u);
-      gl.uniform2f(u.uBias, 0, 0); gl.uniform4f(u.uPg, 0, 1, 1, 1); gl.uniform1f(u.uLace, 0); gl.uniform3f(u.uRope, 0, 0, 0);
+      gl.uniform4fv(u.uUse, ALL); gl.uniform2f(u.uBias, 0, 0); gl.uniform4f(u.uPg, 0, 1, 1, 1); gl.uniform1f(u.uLace, 0); gl.uniform3f(u.uRope, 0, 0, 0);
       gl.depthMask(true);
       gl.bindVertexArray(tf.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, tf.buf);
