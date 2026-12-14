@@ -8,7 +8,7 @@
 import { computePose, drawRunnerFigure, drawRunnerBack, drawSpectator, drawSpectatorFront, kitFor } from './runner.js';
 import { bake, bakePx, outline, spriteColours, band, frameOf, phaseOf } from './pixel.js';
 import { FineLayer, proxyOf, shadeSprite } from './pixelFine.js';
-import { freeze } from './chaseGL.js';
+import { freeze, profileFrom } from './chaseGL.js';
 
 /** @typedef {import('./runner.js').Pose} Pose */
 /** @typedef {import('./runner.js').BackOpts} BackOpts */
@@ -121,7 +121,7 @@ export class PixelPeople {
     const cv = document.createElement('canvas'); cv.width = wc; cv.height = hc;
     const img = new ImageData(new Uint8ClampedArray(pp.slice().buffer), wc, hc);
     cv.getContext('2d', { willReadFrequently: true })?.putImageData(img, 0, 0);
-    freeze(cv);
+    freeze(cv); profileFrom(cv, pp); // (its columns from its pixels here, not read back from the canvas when first drawn)
     const dt = performance.now() - t0;
     this.bt += dt; this.mem.bt = (this.mem.bt ?? 0) + dt;
     return { px, w, h, pp, pw: wc, ph: hc, cv, ox, oy, size: w * h + wc * hc };

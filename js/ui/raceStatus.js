@@ -40,20 +40,26 @@ function dialSpeed(P, ref) {
   return c.auto || c.follow || P.cover || (!c.touched && P.s < 150) ? P.target : ref * c.effort;
 }
 
+/** @type {WeakMap<HTMLElement, Record<string, string>>} what playerHud last wrote, by the console's status line (made again with the console) */
+const memo = new WeakMap();
 /** The gauge, the tank, the status line and the buttons. @param {Ctx} c @param {Runner} P @param {HTMLElement} root */
 export function playerHud(c, P, root) {
   const { race } = c, cs = race.csNow(P);
   const ref = race.effortRef(P); // a relay's 400 or 800 leg: % of the leg's even pace
   const sus = race.sustainable(P) / ref, eff = dialSpeed(P, ref) / ref;
   const pos = (/** @type {number} */ e) => clamp((e - 0.7) / 0.7, 0, 1) * 100 + '%';
-  $('.gauge .mk', root).style.left = pos(eff);
-  $('.gauge .sus', root).style.left = pos(sus);
-  $('#c-eff', root).textContent = effPct(eff);
+  // (each written only when it changes: the status line's html set afresh every frame was its nodes made again and the
+  // console laid out again, sixty times a second, for the same words)
+  const st = $('#c-status', root), m = memo.get(st) ?? /** @type {Record<string, string>} */ (memo.set(st, {}).get(st)), put = (/** @type {string} */ k, /** @type {string} */ v, /** @type {(v: string) => void} */ f) => {
+    if (m[k] !== v) { m[k] = v; f(v); } };
+  put('mk', pos(eff), (v) => { $('.gauge .mk', root).style.left = v; });
+  put('sus', pos(sus), (v) => { $('.gauge .sus', root).style.left = v; });
+  put('eff', effPct(eff), (v) => { $('#c-eff', root).textContent = v; });
   const g = P.w / P.ph.dprime, tank = $('.tank', root);
-  $('i', tank).style.width = g * 100 + '%';
+  put('tank', g * 100 + '%', (v) => { $('i', tank).style.width = v; });
   tank.classList.toggle('low', g < 0.35); tank.classList.toggle('empty', g < 0.08);
-  $('#c-gas', root).textContent = Math.round(g * 100) + '%';
-  $('#c-status', root).innerHTML = statusHtml(status(c, P, cs));
+  put('gas', Math.round(g * 100) + '%', (v) => { $('#c-gas', root).textContent = v; });
+  put('status', statusHtml(status(c, P, cs)), (v) => { st.innerHTML = v; });
   const k = ctrlOf(P), dipNow = !P.done && race.D - P.s < DIP_M && P.dipAt == null;
   for (const b of $$('[data-act=follow]', root)) b.classList.toggle('on', !!k.follow);
   for (const b of $$('[data-act=auto]', root)) b.classList.toggle('on', !!k.auto);

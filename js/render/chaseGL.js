@@ -30,7 +30,7 @@ const NEAR = 0.35, FAR = 9000, OUT = 6000; // the lens's near and far planes; ho
 const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 
 /** @type {Map<string, [number, number, number]>} */ const RGB = new Map();
-const WHITE = [1, 1, 1];
+const WHITE = [1, 1, 1], ALL = [1, 1, 1, 1];
 /** rgb(), each colour worked out once @param {string} hex */
 const rgbOf = (hex) => { let c = RGB.get(hex); if (!c) { c = rgb(hex); if (RGB.size > 4096) RGB.clear(); RGB.set(hex, c); } return c; };
 
@@ -124,6 +124,7 @@ in vec3 vC; in vec4 vW; in vec2 vT; in float vD; in vec3 vN; in vec3 vP;
 uniform sampler2D t0; uniform sampler2D t1; uniform sampler2D t2; uniform sampler2D t3; uniform sampler2D tP;
 uniform vec2 uBias; uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSun; uniform vec3 uSnowC; uniform vec3 uRope;
 uniform vec4 uPh; uniform vec4 uPg; uniform float uLace; uniform vec3 uCam;
+uniform vec4 uUse; // which of the four tiles the pieces drawn have any of anywhere (Mesh.use)
 out vec4 o;
 float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float vnoise(vec3 p) { // value noise: soft blobs a unit across
@@ -175,7 +176,13 @@ void main() {
     return;
   }
   vec2 uv = vec2(vT.x, -vT.y);
-  vec4 a = texture(t0, uv) * vW.x + texture(t1, uv) * vW.y + texture(t2, uv) * vW.z + texture(t3, uv) * vW.w;
+  // (a tile none of the corners drawn has any of isn't looked up: its weight is nothing at every pixel, so the sum is
+  // what it was. Most of the ground is one or two of the four, and each look-up, filtered across its mipmaps, was most
+  // of the cost of a pixel)
+  vec4 a = uUse.x > 0.0 ? texture(t0, uv) * vW.x : vec4(0.0);
+  if (uUse.y > 0.0) a += texture(t1, uv) * vW.y;
+  if (uUse.z > 0.0) a += texture(t2, uv) * vW.z;
+  if (uUse.w > 0.0) a += texture(t3, uv) * vW.w;
   vec3 c = vC * (1.0 - a.a) + a.rgb;
   if (uPg.x > 0.0) { // the ground's colour from the aerial photograph, the tiles' grain over it
     vec2 q = (vP.xy - uPh.xy) * uPh.zw;
@@ -231,10 +238,10 @@ const SPR = 9; // floats a sprite vertex: x, y, u, v, r, g, b, a, one over its d
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean,
- * photo?: boolean, lace?: boolean, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number,
+ * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number,
  * parts: Float32Array }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box round them: x0, y0,
- * z0, x1, y1, z1), so only those the lens can see are drawn */
+ * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits) */
 
 export class GroundGL {
   /** @param {View} v @param {boolean} [lazy] its meshes made later, a piece at a time (more) */
@@ -347,20 +354,21 @@ export class GroundGL {
   /**
    * Triangles standing d from the lens: x, y (canvas pixels), u, v in fours, three a triangle; an image's (or a solid
    * colour's, with none), tinted c, at alpha. prof: the image's columns (profileOf), when the triangles are it, upright.
-   * @param {HTMLCanvasElement | null} img @param {number[]} T @param {number[]} c @param {number} alpha @param {number} d
-   * @param {(Int16Array & { h?: number }) | null} [prof] @param {number[] | null} [Ds] each corner's own distance
+   * @param {HTMLCanvasElement | null} img @param {ArrayLike<number>} T @param {ArrayLike<number>} c @param {number} alpha @param {number} d
+   * @param {(Int16Array & { h?: number }) | null} [prof] @param {ArrayLike<number> | null} [Ds] each corner's own distance
+   * @param {number} [nT] how many of T's numbers are the triangles' (all of them)
    */
-  push(img, T, c, alpha, d, prof = null, Ds = null) {
+  push(img, T, c, alpha, d, prof = null, Ds = null, nT = T.length) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (let i = 0; i < T.length; i += 4) {
+    for (let i = 0; i < nT; i += 4) {
       x0 = Math.min(x0, T[i]); x1 = Math.max(x1, T[i]); y0 = Math.min(y0, T[i + 1]); y1 = Math.max(y1, T[i + 1]);
     }
     const W = this.cv.width, H = this.cv.height;
     if (x1 < 0 || y1 < 0 || x0 > W || y0 > H || !(alpha > 0.003)) return;
-    const tex = img ? this.spriteTex(img) : /** @type {WebGLTexture} */ (this.white), n = T.length / 4;
+    const tex = img ? this.spriteTex(img) : /** @type {WebGLTexture} */ (this.white), n = nT / 4;
     while (this.sn + SPR * n > this.sv.length) { const a = new Float32Array(this.sv.length * 2); a.set(this.sv); this.sv = a; }
     const V = this.sv;
-    for (let i = 0; i < T.length; i += 4) { // (written in place: an array made a corner was most of this, a frame)
+    for (let i = 0; i < nT; i += 4) { // (written in place: an array made a corner was most of this, a frame)
       const z = 1 / Math.max(Ds ? Ds[i / 4] : d, NEAR), o = this.sn;
       V[o] = T[i]; V[o + 1] = T[i + 1]; V[o + 2] = T[i + 2]; V[o + 3] = T[i + 3];
       V[o + 4] = c[0]; V[o + 5] = c[1]; V[o + 6] = c[2]; V[o + 7] = alpha; V[o + 8] = z; this.sn += SPR;
@@ -442,7 +450,7 @@ export class GroundGL {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(String(gl.getProgramInfoLog(p)));
     /** @type {Record<string, WebGLUniformLocation | null>} */ this.u = {};
     for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uRope', 't0', 't1', 't2', 't3', 'tP',
-      'uPh', 'uPg', 'uLace']) {
+      'uPh', 'uPg', 'uLace', 'uUse']) {
       this.u[k] = gl.getUniformLocation(p, k);
     }
     return p;
@@ -489,7 +497,15 @@ export class GroundGL {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    return { vao, n: I.length, tex, bias, parts: parts.P, keys: parts.K };
+    // which of the four tiles each piece's corners have any of, a bit each (the rest aren't looked up: uUse)
+    const vb = new Uint8Array(V.length / 13), P = parts.P, use = new Uint8Array(P.length / 8);
+    for (let j = 0, o = 6; j < vb.length; j++, o += 13) vb[j] = (V[o] ? 1 : 0) | (V[o + 1] ? 2 : 0) | (V[o + 2] ? 4 : 0) | (V[o + 3] ? 8 : 0);
+    for (let i = 0; i < P.length; i += 8) {
+      let b = 0;
+      for (let k = P[i], e = P[i] + P[i + 1]; k < e; k++) b |= vb[I[k]];
+      use[i / 8] = b;
+    }
+    return { vao, n: I.length, tex, bias, parts: P, keys: parts.K, use };
   }
 
   /** the ground's meshes, a piece at a time (a generator) @returns {Generator<void, void>} */
@@ -1041,7 +1057,13 @@ export class GroundGL {
       gl.bindVertexArray(m.vao);
       // only the pieces in view (next to each other in the list: drawn in one go)
       const P = m.parts, mode = m.lines || m.wire ? gl.LINES : gl.TRIANGLES, lod = m.lod, K = m.keys, O = this.treeO, near = m.near ?? 0;
-      let a = -1, n = 0;
+      // (pieces drawn together only if they look up the same tiles)
+      const Us = m.use, uUse = /** @type {WebGLUniformLocation} */ (this.u?.uUse);
+      let a = -1, n = 0, ub = -1, set = -1;
+      const go = () => {
+        if (ub !== set) { set = ub; gl.uniform4f(uUse, ub & 1, (ub >> 1) & 1, (ub >> 2) & 1, (ub >> 3) & 1); }
+        gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
+      };
       for (let i = 0; i < P.length; i += 8) {
         if (lod && K && O) { // (its square's middle near the lens or not)
           const key = K[i / 8], d = Math.hypot(O[0] + ((key & 255) + 0.5) * 64 - cam.x, O[1] + ((key >> 8) + 0.5) * 64 - cam.y);
@@ -1049,16 +1071,17 @@ export class GroundGL {
         }
         if (near && Math.hypot(Math.max(P[i + 2] - cam.x, 0, cam.x - P[i + 5]), Math.max(P[i + 3] - cam.y, 0, cam.y - P[i + 6])) > near) continue;
         if (!this.seen(P, i)) continue;
-        if (a >= 0 && a + n === P[i]) { n += P[i + 1]; continue; }
-        if (n) gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
-        a = P[i]; n = P[i + 1];
+        const b = Us ? Us[i / 8] : 15;
+        if (a >= 0 && a + n === P[i] && b === ub) { n += P[i + 1]; continue; }
+        if (n) go();
+        a = P[i]; n = P[i + 1]; ub = b;
       }
-      if (n) gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
+      if (n) go();
     }
     const tf = this.traffic;
     if (tf) { // the cars where they are now (the race's clock)
       const nb = tf.T.update(sc.race?.t ?? 0, cam, v.F * dpr), u = /** @type {any} */ (this.u);
-      gl.uniform2f(u.uBias, 0, 0); gl.uniform4f(u.uPg, 0, 1, 1, 1); gl.uniform1f(u.uLace, 0); gl.uniform3f(u.uRope, 0, 0, 0);
+      gl.uniform4fv(u.uUse, ALL); gl.uniform2f(u.uBias, 0, 0); gl.uniform4f(u.uPg, 0, 1, 1, 1); gl.uniform1f(u.uLace, 0); gl.uniform3f(u.uRope, 0, 0, 0);
       gl.depthMask(true);
       gl.bindVertexArray(tf.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, tf.buf);
@@ -1110,6 +1133,15 @@ function colorOf1(s) {
   return [p[0] / 255, p[1] / 255, p[2] / 255, p.length > 3 ? p[3] : 1];
 }
 
+/** scratch for the triangles (and their corners' distances) RecCtx hands to GroundGL.push: the same numbers it built in
+ * a new array each shape, kept from shape to shape (a few hundred kilobytes of garbage a frame) */
+let TS = new Float64Array(4096), DS = new Float64Array(1024);
+/** TS with room for n numbers (and DS for n / 4), what is in them kept @param {number} n */
+const room = (n) => {
+  if (n > TS.length) { const a = new Float64Array(Math.max(n, TS.length * 2)); a.set(TS); TS = a; }
+  if (n / 4 > DS.length) { const a = new Float64Array(Math.max(n / 4, DS.length * 2)); a.set(DS); DS = a; }
+};
+
 /**
  * A stand-in for the canvas a thing draws itself on, that puts what it draws into the 3D picture instead, at the
  * thing's distance (GroundGL.push): its pictures (sprites that never change), rectangles, and filled or stroked
@@ -1143,7 +1175,8 @@ export class RecCtx {
     M[0] = g.sn; M[1] = R.length; M[2] = R.length ? R[R.length - 1][2] : 0; M[3] = g.boxes.length; M[4] = g.profs.length;
     const D = /** @type {number[]} */ (M[5]); D[0] = g.dirty[0]; D[1] = g.dirty[1]; D[2] = g.dirty[2]; D[3] = g.dirty[3];
     this.ok = true; this.d = d;
-    if (this.base) this.m = [...this.base];
+    const m = this.m, B = this.base;
+    if (B) { m[0] = B[0]; m[1] = B[1]; m[2] = B[2]; m[3] = B[3]; m[4] = B[4]; m[5] = B[5]; } // (in place: save() keeps a copy)
     else { const t = this.real.getTransform(); this.m = [t.a, t.b, t.c, t.d, t.e, t.f]; } if (this.st?.length) this.st = [];
     this.globalAlpha = this.real.globalAlpha; this.fillStyle = '#000'; this.strokeStyle = '#000'; this.lineWidth = 1;
     this.globalCompositeOperation = 'source-over'; this.filter = 'none'; this.P = []; this.PD = []; this.nextD = NaN;
@@ -1190,11 +1223,16 @@ export class RecCtx {
     if (a.length === 2) [dx, dy] = a;
     else if (a.length === 4) [dx, dy, dw, dh] = a;
     else [sx, sy, sw, sh, dx, dy, dw, dh] = a;
-    const u0 = sx / W, v0 = sy / H, u1 = (sx + sw) / W, v1 = (sy + sh) / H;
-    const A = this.tp(dx, dy), B = this.tp(dx + dw, dy), C = this.tp(dx + dw, dy + dh), D = this.tp(dx, dy + dh);
-    const upright = !this.m[1] && !this.m[2] && sx === 0 && sy === 0 && sw === W && sh === H;
-    this.g.push(img, [...A, u0, v0, ...B, u1, v0, ...C, u1, v1, ...A, u0, v0, ...C, u1, v1, ...D, u0, v1], [1, 1, 1],
-        this.globalAlpha, this.d, upright ? profileOf(img) : null);
+    const u0 = sx / W, v0 = sy / H, u1 = (sx + sw) / W, v1 = (sy + sh) / H, m = this.m;
+    // (the corners as tp() has them: A, B, C, D)
+    const ax = m[0] * dx + m[2] * dy + m[4], ay = m[1] * dx + m[3] * dy + m[5];
+    const bx = m[0] * (dx + dw) + m[2] * dy + m[4], by = m[1] * (dx + dw) + m[3] * dy + m[5];
+    const cx = m[0] * (dx + dw) + m[2] * (dy + dh) + m[4], cy = m[1] * (dx + dw) + m[3] * (dy + dh) + m[5];
+    const qx = m[0] * dx + m[2] * (dy + dh) + m[4], qy = m[1] * dx + m[3] * (dy + dh) + m[5];
+    const upright = !m[1] && !m[2] && sx === 0 && sy === 0 && sw === W && sh === H, T = TS;
+    T[0] = ax; T[1] = ay; T[2] = u0; T[3] = v0; T[4] = bx; T[5] = by; T[6] = u1; T[7] = v0; T[8] = cx; T[9] = cy; T[10] = u1; T[11] = v1;
+    T[12] = ax; T[13] = ay; T[14] = u0; T[15] = v0; T[16] = cx; T[17] = cy; T[18] = u1; T[19] = v1; T[20] = qx; T[21] = qy; T[22] = u0; T[23] = v1;
+    this.g.push(img, T, WHITE, this.globalAlpha, this.d, upright ? profileOf(img) : null, null, 24);
   }
   /** @param {number} x @param {number} y @param {number} w @param {number} h */
   fillRect(x, y, w, h) {
@@ -1202,14 +1240,17 @@ export class RecCtx {
     if (!c) { this.ok = false; return; }
     const m = this.m, ax = m[0] * x + m[2] * y + m[4], ay = m[1] * x + m[3] * y + m[5];
     const bx = ax + m[0] * w, by = ay + m[1] * w, dx = ax + m[2] * h, dy = ay + m[3] * h, cx = bx + m[2] * h, cy = by + m[3] * h;
-    this.g.push(null, [ax, ay, 0, 0, bx, by, 0, 0, cx, cy, 0, 0, ax, ay, 0, 0, cx, cy, 0, 0, dx, dy, 0, 0], c, this.globalAlpha * c[3], this.d);
+    const T = TS;
+    T[0] = ax; T[1] = ay; T[2] = 0; T[3] = 0; T[4] = bx; T[5] = by; T[6] = 0; T[7] = 0; T[8] = cx; T[9] = cy; T[10] = 0; T[11] = 0;
+    T[12] = ax; T[13] = ay; T[14] = 0; T[15] = 0; T[16] = cx; T[17] = cy; T[18] = 0; T[19] = 0; T[20] = dx; T[21] = dy; T[22] = 0; T[23] = 0;
+    this.g.push(null, T, c, this.globalAlpha * c[3], this.d, null, null, 24);
   }
   /** triangles in canvas pixels (x, y, 0, 0 in fours, three a triangle) in the fill colour: pxLine's line, a strip a
-   * segment, not a square a pixel @param {number[]} T */
-  fillTris(T) {
+   * segment, not a square a pixel @param {ArrayLike<number>} T @param {number} [n] how many of its numbers (all) */
+  fillTris(T, n = T.length) {
     const c = colorOf(this.fillStyle);
     if (!c) { this.ok = false; return; }
-    if (T.length) this.g.push(null, T, c, this.globalAlpha * c[3], this.d);
+    if (n) this.g.push(null, T, c, this.globalAlpha * c[3], this.d, null, null, n);
   }
   clearRect() { this.ok = false; }
   beginPath() { this.P = []; this.PD = []; }
@@ -1242,17 +1283,25 @@ export class RecCtx {
   fill(path) {
     const c = colorOf(this.fillStyle);
     if (path || !c) { this.ok = false; return; }
-    this.P.forEach((p, k) => {
-      if (p.length < 6) return;
-      const T = [], q = this.PD[k], own = q.every((e) => e > 0), Ds = own ? [] : null;
+    const flat = this.flat;
+    /** a corner's own distance as drawn @param {number} e */
+    const dOf = (e) => (flat ? e * (1 - 0.0012) - 0.015 : e - 0.3);
+    for (let k = 0; k < this.P.length; k++) {
+      const p = this.P[k];
+      if (p.length < 6) continue;
+      const q = this.PD[k], own = q.every((e) => e > 0);
+      room(((p.length - 4) / 2) * 12);
+      const T = TS, Ds = DS;
+      let n = 0, nd = 0;
       for (let i = 2; i + 3 < p.length; i += 2) {
-        T.push(p[0], p[1], 0, 0, p[i], p[i + 1], 0, 0, p[i + 2], p[i + 3], 0, 0);
+        T[n] = p[0]; T[n + 1] = p[1]; T[n + 2] = 0; T[n + 3] = 0; T[n + 4] = p[i]; T[n + 5] = p[i + 1]; T[n + 6] = 0; T[n + 7] = 0;
+        T[n + 8] = p[i + 2]; T[n + 9] = p[i + 3]; T[n + 10] = 0; T[n + 11] = 0; n += 12;
         // (a little nearer than it is, as the things stood whole at one distance are: it stands on the ground; a thing
         // lying on the ground only just nearer, the course nearer again: GroundGL.courseMesh)
-        if (Ds) for (const e of [q[0], q[i / 2], q[i / 2 + 1]]) Ds.push(this.flat ? e * (1 - 0.0012) - 0.015 : e - 0.3);
+        if (own) { Ds[nd] = dOf(q[0]); Ds[nd + 1] = dOf(q[i / 2]); Ds[nd + 2] = dOf(q[i / 2 + 1]); nd += 3; }
       }
-      if (T.length) this.g.push(null, T, c, this.globalAlpha * c[3], this.d, null, Ds);
-    });
+      if (n) this.g.push(null, T, c, this.globalAlpha * c[3], this.d, null, own ? Ds : null, n);
+    }
   }
   /** @param {any} [path] */
   stroke(path) {
@@ -1300,6 +1349,23 @@ function profileOf(c) {
   }
   PROF.set(c, P);
   return P;
+}
+
+/**
+ * A picture's columns (as profileOf) from the pixels it was made from (RGBA, w by h, as a Uint32Array: alpha the top
+ * byte), so they needn't be read back from it. @param {HTMLCanvasElement} c @param {Uint32Array} px
+ */
+export function profileFrom(c, px) {
+  const w = c.width, h = c.height;
+  if (px.length !== w * h || PROF.has(c)) return;
+  const P = /** @type {Int16Array & { h?: number }} */ (new Int16Array(2 * w).fill(-1));
+  P.h = h;
+  for (let i = 0; i < w; i++) {
+    let t = -1, b = -1;
+    for (let j = 0; j < h; j++) if (px[j * w + i] >>> 24 >= 128) { if (t < 0) t = j; b = j; }
+    P[2 * i] = t; P[2 * i + 1] = b;
+  }
+  PROF.set(c, P);
 }
 
 /** the land's colour at a world point, between its corners @param {import('./aerialTerrain.js').Terrain} T @param

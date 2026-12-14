@@ -33,20 +33,29 @@ const srv = http.createServer((q, s) => {
   await pg.addInitScript((seed) => { let a = seed >>> 0; globalThis.__reseed = (n) => { a = n >>> 0; }; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }, +opt('seed', 1));
   if (opt('nophoto', '')) await pg.addInitScript(() => { globalThis.__noPhoto = 1; });
+  // --detclock 1: the page's clock counts its own reads (a fiftieth of a microsecond each), not time: whatever is done
+  // within a time budget (sprites baked a frame, the view made a few milliseconds at a time) is then the same every run,
+  // so two films of the same seed can be compared pixel for pixel
+  if (opt('detclock', '')) await pg.addInitScript(() => { let c = 0; performance.now = () => (c += 0.02); });
   const errs = [];
   pg.on('pageerror', (e) => errs.push(e.message));
   pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-  await pg.goto(`http://127.0.0.1:${port}/?film`); await pg.waitForTimeout(500);
+  await pg.goto(`http://127.0.0.1:${port}/?film`); await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(500);
   await pg.evaluate((v) => { localStorage.setItem('harrier.viewPick', JSON.stringify(v)); localStorage.setItem('harrier.view', JSON.stringify(v)); localStorage.removeItem('harrier.quick'); }, view);
-  await pg.click('[data-go=quick]'); await pg.waitForTimeout(300);
+  await pg.click('[data-go=quick]'); await pg.waitForSelector('[data-course], [data-track]', { timeout: 20000 }); await pg.waitForTimeout(300);
   // (a track: the menu's Track tab, then the venue)
   await pg.waitForSelector('[data-course]');
   if (await pg.locator(`[data-course=${course}]`).count()) await pg.click(`[data-course=${course}]`);
   else { await pg.click('[data-k=kind] [data-v=track]'); await pg.waitForTimeout(200); await pg.click(`[data-track=${course}]`); }
-  await pg.evaluate((n) => globalThis.__reseed(n), +opt('seed', 1)); // the menu's own race used up a varying share
-  await pg.click('#q-go'); await pg.waitForTimeout(400);
-  await pg.click('[data-o=go]');
+  // (reseeded in the same task as each click: the menu's own race, running behind it, uses up a varying share between)
+  const click = (sel) => pg.evaluate(([sel, n]) => { globalThis.__reseed(n); /** @type {HTMLElement} */ (document.querySelector(sel)).click(); }, [sel, +opt('seed', 1)]);
+  await click('#q-go'); await pg.waitForSelector('[data-o=go]'); await pg.waitForTimeout(400);
+  await click('[data-o=go]');
   await pg.waitForFunction(() => globalThis.__film?.screen, null, { timeout: 20000 });
+  // each step of the race from its own seed: what the page does between steps (the view made a piece at a time, as
+  // much as fits a few milliseconds) takes varying numbers from Math.random, and the race after it differed run to run
+  await pg.evaluate((seed) => { const S = globalThis.__film.screen, f = S.filmStep.bind(S); let k = 0;
+    S.filmStep = (dt, seek) => { globalThis.__reseed((Math.imul(seed, 1000003) + k++) >>> 0); return f(dt, seek); }; }, +opt('seed', 1));
   // the race moves only when filmStep says (the page holds it from the start), so each run is the same
   await pg.evaluate((sp) => { const S = globalThis.__film.screen; S.state.speed = sp; for (let k = 0; k < 40; k++) S.filmStep(0); }, speed);
   // seek: the race run on at 0.1 s steps without drawing
@@ -59,6 +68,9 @@ const srv = http.createServer((q, s) => {
   const camOf = () => pg.evaluate(() => { const S = globalThis.__film.screen.scene, c = S.chase, f = S.follow ?? S.race.player;
     return c ? { yaw: +c.yaw.toFixed(5), pitch: +c.pitch.toFixed(5), roll: +c.roll.toFixed(5), cs: +(c.cs ?? 0).toFixed(2), lat: +c.lat.toFixed(3), fs: +(f?.s ?? 0).toFixed(2), fl: +(f?.vl ?? 0).toFixed(3) } : { camS: S.camS }; });
   // --bare 1: the picture alone, no HUD over it (for the share card and the thumbnail)
+  // --noticker 1: the race's news lines hidden (each goes after 9 real seconds, so which show differs run to run), and
+  // the page's transitions off (they run on the real clock)
+  if (opt('noticker', '')) await pg.addStyleTag({ content: '#ticker{visibility:hidden!important} *,*::before,*::after{transition:none!important;animation:none!important}' });
   const shot = async (i) => {
     const file = path.join(out, `f-${String(i).padStart(3, '0')}.png`);
     if (!opt('bare', '')) return pg.screenshot({ path: file });
@@ -93,6 +105,39 @@ const srv = http.createServer((q, s) => {
       for (const [id, c] of cnt) { const n = byId.get(id); if ((n.callFrame.functionName || '') !== opt('callers', '')) continue;
         const p = byId.get(parent.get(id)); const k = p ? name(p) : '?'; by.set(k, (by.get(k) ?? 0) + c); }
       console.log('\nCALLERS of ' + opt('callers', '') + '\n' + top(by));
+    }
+    await b.close(); srv.close(); return;
+  }
+  // --alloc N: what N frames drawn from --at allocate, by the function allocating (sampled: a sample each 16 KB)
+  if (opt('alloc', '')) {
+    await seek(at); await settle();
+    const cdp = await pg.context().newCDPSession(pg);
+    await cdp.send('HeapProfiler.enable');
+    await cdp.send('HeapProfiler.startSampling', { samplingInterval: 16384, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+    await pg.evaluate((n) => { const S = globalThis.__film.screen; for (let k = 0; k < n; k++) S.filmStep(1 / 30); }, +opt('alloc', ''));
+    const { profile } = await cdp.send('HeapProfiler.stopSampling');
+    const by = new Map(); let all = 0;
+    const walk = (n) => { const k = `${n.callFrame.functionName || '(anon)'} ${n.callFrame.url.split('/').slice(-1)[0]}:${n.callFrame.lineNumber + 1}`;
+      by.set(k, (by.get(k) ?? 0) + n.selfSize); all += n.selfSize; for (const c of n.children) walk(c); };
+    walk(profile.head);
+    console.log(`${(all / 1e6 / +opt('alloc', '')).toFixed(2)} MB a frame\n` + [...by].sort((a, b) => b[1] - a[1]).slice(0, +opt('top', 30))
+      .map(([k, v]) => `${(v / 1e3 / +opt('alloc', '')).toFixed(0).padStart(7)} KB  ${k}`).join('\n'));
+    await b.close(); srv.close(); return;
+  }
+  // --heap N: the race run on from --at, drawn, N times 300 frames at --speed; the heap after a collection each time
+  // (does anything grow as a long race goes on?)
+  if (opt('heap', '')) {
+    await seek(at); await settle();
+    const cdp = await pg.context().newCDPSession(pg);
+    await cdp.send('HeapProfiler.enable');
+    for (let i = 0; i <= +opt('heap', ''); i++) {
+      if (i) await pg.evaluate(() => { const S = globalThis.__film.screen; for (let k = 0; k < 300 && !S.race.done; k++) S.filmStep(1 / 30); });
+      await cdp.send('HeapProfiler.collectGarbage');
+      const { usedSize } = await cdp.send('Runtime.getHeapUsage');
+      const info = await pg.evaluate(() => { const S = globalThis.__film.screen, sc = S.scene, g = sc.chase?.glv;
+        return { t: Math.round(S.race.t), sprites: sc.pp?.cache.size, spritePx: Math.round((sc.pp?.mem.px ?? 0) / 1e6),
+          tex: g?.stex?.size, texPx: Math.round((g?.spx ?? 0) / 1e6), dom: document.getElementsByTagName('*').length }; });
+      console.log(`heap ${(usedSize / 1e6).toFixed(1)} MB`, JSON.stringify(info));
     }
     await b.close(); srv.close(); return;
   }
