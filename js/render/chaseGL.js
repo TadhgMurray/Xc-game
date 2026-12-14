@@ -88,6 +88,19 @@ export function landOf(v) {
   };
 }
 
+/** No land as drawn higher than this (m): the highest corner of the ground and the land past it, and a little for
+ * the curve between corners @param {View} v */
+export function landHi(v) {
+  const G = /** @type {any} */ (v.gnd), T = /** @type {any} */ (v.terrain), was = HI.get(v);
+  if (was && was.G === G && was.T === T) return was.hi;
+  let hi = -Infinity;
+  for (const Z of [G?.Z, T?.Z]) if (Z) for (let k = 0; k < Z.length; k++) if (Z[k] > hi) hi = Z[k];
+  hi = hi === -Infinity ? Infinity : hi + 3;
+  HI.set(v, { G, T, hi });
+  return hi;
+}
+/** @type {WeakMap<object, { G: any, T: any, hi: number }>} */ const HI = new WeakMap();
+
 const VS = `#version 300 es
 precision highp float;
 in vec3 aP; in vec3 aC; in vec4 aW; in vec3 aN;
@@ -1107,6 +1120,8 @@ export class RecCtx {
   /** @param {GroundGL} g @param {CanvasRenderingContext2D} real */
   constructor(g, real) {
     this.g = g; this.real = real; this.canvas = real.canvas;
+    /** the real canvas's matrix this frame (ChaseView.glItems) @type {number[] | null} */
+    this.base = null;
     this.ok = true; this.d = 1; this.isRec = true;
     /** a thing that lies flat on the ground (a lawn, a track): under the course, over the ground */ this.flat = false;
     /** @type {number[]} the transform, a b c d e f */ this.m = [1, 0, 0, 1, 0, 0];
@@ -1124,10 +1139,12 @@ export class RecCtx {
   }
   /** start a thing d from the lens @param {number} d */
   begin(d) {
-    const g = this.g, R = g.runs, t = this.real.getTransform(), M = this.mark;
+    const g = this.g, R = g.runs, M = this.mark;
     M[0] = g.sn; M[1] = R.length; M[2] = R.length ? R[R.length - 1][2] : 0; M[3] = g.boxes.length; M[4] = g.profs.length;
     const D = /** @type {number[]} */ (M[5]); D[0] = g.dirty[0]; D[1] = g.dirty[1]; D[2] = g.dirty[2]; D[3] = g.dirty[3];
-    this.ok = true; this.d = d; this.m = [t.a, t.b, t.c, t.d, t.e, t.f]; if (this.st?.length) this.st = [];
+    this.ok = true; this.d = d;
+    if (this.base) this.m = [...this.base];
+    else { const t = this.real.getTransform(); this.m = [t.a, t.b, t.c, t.d, t.e, t.f]; } if (this.st?.length) this.st = [];
     this.globalAlpha = this.real.globalAlpha; this.fillStyle = '#000'; this.strokeStyle = '#000'; this.lineWidth = 1;
     this.globalCompositeOperation = 'source-over'; this.filter = 'none'; this.P = []; this.PD = []; this.nextD = NaN;
   }
@@ -1145,7 +1162,8 @@ export class RecCtx {
     const s = this.st.pop();
     if (s) [this.m, this.globalAlpha, this.fillStyle, this.strokeStyle, this.lineWidth, this.globalCompositeOperation] = s;
   }
-  getTransform() { return new DOMMatrix(this.m); }
+  // (a plain object with the matrix's numbers, all that's read of it: a DOMMatrix an item was a lot of garbage a frame)
+  getTransform() { const m = this.m; return /** @type {DOMMatrix} */ (/** @type {unknown} */ ({ a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] })); }
   /** @param {any[]} a */
   setTransform(...a) {
     const m = a.length === 1 ? a[0] : null;
@@ -1362,22 +1380,31 @@ const STEP = 4, BINS = 130, BK = 14; // columns STEP css px apart; depth in band
  * Where the ground hides things in this frame: for each column of the picture, how high on screen the ground nearer
  * than each depth reaches (by marching out over the land along the column). Something d metres off is hidden below
  * that line for its depth. @param {View} v @param {number} W @param {number} H @param {(x: number, y: number) =>
- * number} land @param {number} reach
+ * number} land @param {number} reach @param {number} [hi] no land higher than this (m)
  */
-export function occluder(v, W, H, land, reach) {
+export function occluder(v, W, H, land, reach, hi = Infinity) {
   const n = Math.ceil(W / STEP) + 1, top = new Float32Array(n * BINS).fill(Infinity);
   const cam = v.cam, cy = v.cy_, sy = v.sy_, cp = v.cp_, sp = v.sp_, F = v.F;
+  // (a column stops once no land as high as the highest there is could come up over the line it has so far: the rest
+  // of its bands get that line all the same, below. Land above the lens shows lower on the picture the further off
+  // it is; land below it never comes over the horizon)
+  const Hh = hi - cam.z, yHor = v.cyS - (F * sp) / cp;
   for (let c = 0; c < n; c++) {
     const u = (c * STEP - v.cx) / F, row = c * BINS;
     // (the land's height a step back is near enough a start that one more look finds where the column meets it)
-    let dz = land(cam.x + 0.5 * cy, cam.y + 0.5 * sy) - cam.z;
+    let dz = land(cam.x + 0.5 * cy, cam.y + 0.5 * sy) - cam.z, lo = Infinity;
     for (let f = 0.5; f < reach; f = f * 1.035 + 0.25) {
+      if (lo < Infinity && hi < Infinity) {
+        const den = f * cp - Hh * sp;
+        if (den > NEAR && lo <= (Hh > 0 ? v.cyS - (F * (f * sp + Hh * cp)) / den : yHor)) break;
+      }
       const lat = u * (f * cp - dz * sp), x = cam.x + f * cy + lat * sy, y = cam.y + f * sy - lat * cy;
       dz = land(x, y) - cam.z;
       const c2 = f * cp - dz * sp;
       if (c2 < NEAR) continue;
       const c1 = f * sp + dz * cp, yS = v.cyS - (c1 * F) / c2, b = Math.min(BINS - 1, Math.max(0, Math.floor(Math.log(Math.max(1, c2)) * BK)));
       if (yS < top[row + b]) top[row + b] = yS;
+      if (yS < lo) lo = yS;
     }
     for (let b = 1; b < BINS; b++) if (top[row + b - 1] < top[row + b]) top[row + b] = top[row + b - 1];
   }

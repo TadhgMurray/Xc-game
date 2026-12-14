@@ -28,7 +28,7 @@ import { buildFields, fieldItems } from './aerialFields.js';
 import { cleanVenueOf } from './venueModel.js';
 import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
 import { agree, drive, fitGroundSteps, groundZ } from './ground.js';
-import { GroundGL, RecCtx, glWanted, landOf, occluder } from './chaseGL.js';
+import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
 import { lidarOf, lidarPending, lidarTrees } from './lidar.js';
 
@@ -1118,8 +1118,10 @@ export class ChaseView {
     let occR = 0;
     const occ = { clipFor: (/** @type {number} */ d) => {
       if (!occ0 || (d * 1.05 + 5 > occR && occR < reach)) {
-        occR = Math.min(reach, Math.max(occR, d) * 1.3 + 10);
-        occ0 = occluder(this, W, Hv, (this._land ??= landOf(this)), occR);
+        // (out to the farthest thing there is at once: it was marched again, further, each time a farther thing asked,
+        // up to three times a frame, and the march's steps grow with distance, so the far part costs little)
+        occR = Math.min(reach, Math.max(occR, d, far) * 1.3 + 10);
+        occ0 = occluder(this, W, Hv, (this._land ??= landOf(this)), occR, landHi(this));
       }
       return occ0.clipFor(d);
     } };
@@ -1140,6 +1142,7 @@ export class ChaseView {
       return dd;
     });
     items.forEach((it, k) => { if (it.k === 'runner') /** @type {any} */ (it.r)._ord = k; });
+    const far = items.length ? (items[0].d ?? 0) : 0;
     if (this.scn) { // the trees' shadows lie on the ground, under everything that stands on it
       if ((this.scn.wxs?.fog ?? 0) <= 0.5) for (const it of items) if (it.k === 'tree' && (it.d ?? 1e9) < 300) {
         const { path } = occ.clipFor(/** @type {number} */ (it.d));
@@ -1153,6 +1156,7 @@ export class ChaseView {
     const gl = /** @type {GroundGL} */ (this.glv), sc = this.sc, dpr = ctx.getTransform().a || 1;
     const rec = this._rec?.g === gl ? this._rec : (this._rec = new RecCtx(gl, ctx)), F3 = { ...F, ctx: /** @type {any} */ (rec) };
     rec.real = ctx;
+    { const t = ctx.getTransform(); rec.base = [t.a, t.b, t.c, t.d, t.e, t.f]; } // (the same for every item: read once)
     // the runner followed: a tree between the lens and them, in the middle of the picture, isn't drawn (it stood
     // in front of the camera for seconds at a time in the woods, the picture all trunk and leaves)
     const f = this.lastF, fp = f ? this.side(this.at(f.s), this.laneOf(f)) : null;

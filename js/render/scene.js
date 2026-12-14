@@ -246,7 +246,8 @@ export class Scene {
       Object.defineProperty(this.ctx, 'lineWidth', {
         configurable: true,
         get() { return get.call(this); },
-        set(v) { set.call(this, Math.max(v, 1 / (Math.abs(this.getTransform().a) || 1))); },
+        // (a line 2 px or more wide is never under an art pixel at the scales drawn: no matrix made for it)
+        set(v) { set.call(this, v >= 2 ? v : Math.max(v, 1 / (Math.abs(this.getTransform().a) || 1))); },
       });
     }
     // people are drawn on the same art grid as the world: true pixel art in both views, and a
