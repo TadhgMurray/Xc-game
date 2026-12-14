@@ -134,6 +134,9 @@ uniform vec4 uUse; // which of the four tiles the pieces drawn have any of anywh
 // grid's corners, as the full grid would have them, not from the coarse corners: x, y of its first corner, one over
 // its cell, on. gA: colour, first weight; gB: second weight, slope. groundLod.js)
 uniform vec4 uGrid; uniform highp sampler2D gA; uniform highp sampler2D gB;
+// (tZ: the depth once the ground is drawn, and the near crowns' leaves where they surely hide what is behind them
+// (ZFS): a pixel well behind that is let go before its colour is worked out. GroundGL.zPass)
+uniform float uZ; uniform highp sampler2D tZ;
 out vec4 o;
 float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float vnoise(vec3 p) { // value noise: soft blobs a unit across
@@ -144,7 +147,11 @@ float vnoise(vec3 p) { // value noise: soft blobs a unit across
 void main() {
   // depth on a log scale: as fine a step at 1 km as at 1 m, so the course a hair over the ground it lies on stays over it
   // far off (the course: a little nearer than the ground)
-  gl_FragDepth = log(max(vD * (1.0 - uBias.x) - uBias.y, ${NEAR}) / ${NEAR}) / log(${FAR.toFixed(1)} / ${NEAR});
+  float z = log(max(vD * (1.0 - uBias.x) - uBias.y, ${NEAR}) / ${NEAR}) / log(${FAR.toFixed(1)} / ${NEAR});
+  gl_FragDepth = z;
+  // (a few steps of the depth's 24 bits behind them: the depth test turns it away, whatever each rounds to. Its colour
+  // isn't worked out: a GPU drawing in software works out the rest of the shader after a discard all the same)
+  if (uZ > 0.0 && z * 16777215.0 > texelFetch(tZ, ivec2(gl_FragCoord.xy), 0).r * 16777215.0 + 4.0) { o = vec4(0.0); return; }
   if (uRope.z > 0.0) { // a rope line: not where the rope is drawn with the runners (uRope: from, to lap metre, lap)
     float p = mod(vW.x - uRope.x, uRope.z);
     if (p < uRope.y) discard;
@@ -236,6 +243,24 @@ void main() {
   o = vec4(c, 1.0);
 }`;
 
+// The crowns' leaves where they surely hide what is behind them, their depth alone: where FS surely keeps the pixel,
+// whatever its leaves come to (its leaf: 0 to 1), with a margin for a sum worked out a hair differently here. Only
+// past the near clumps' thinning (20 m), and where the leaves can't open a gap; none of the rest
+const ZFS = `#version 300 es
+precision highp float;
+in vec3 vC; in vec4 vW; in vec2 vT; in float vD; in vec3 vN; in vec3 vP;
+uniform vec3 uCam;
+out vec4 o;
+void main() {
+  if (vW.y < 0.9 || vD < 21.0) discard;
+  vec3 n = normalize(vN), e = normalize(uCam - vP);
+  float far = smoothstep(60.0, 260.0, vD), near = 1.0 - smoothstep(15.0, 70.0, vD), rim = 1.0 - abs(dot(n, e));
+  float lim = smoothstep(0.38 - 0.12 * near, 1.0, rim) * (1.0 - far) * 0.95 + (1.0 - vW.x) * 0.35;
+  if ((1.0 - vW.x) * 0.9 < lim + 1e-4) discard;
+  gl_FragDepth = log(max(vD, ${NEAR}) / ${NEAR}) / log(${FAR.toFixed(1)} / ${NEAR});
+  o = vec4(0.0);
+}`;
+
 // things standing on the ground, drawn as pictures facing the lens at their own distance: hidden pixel by pixel by
 // the ground in front of them
 const SVS = `#version 300 es
@@ -291,6 +316,10 @@ export class GroundGL {
     /** @type {boolean} */ this.lost = false;
     this.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     this.prog = this.program(VS, FS);
+    /** @type {{ p: WebGLProgram, u: Record<string, WebGLUniformLocation | null> } | null} ZFS (zPass) */
+    this.zp = null;
+    /** @type {{ fb: WebGLFramebuffer, t: WebGLTexture, w: number, h: number } | null | undefined} where zPass draws */
+    this.zs = undefined;
     /** @type {Mesh[]} */ this.meshes = [];
     /** @type {number[] | null} the fixed grid's corner the trees' squares are counted from (treeMesh) */ this.treeO = null;
     /** @type {{ T: Traffic, vao: WebGLVertexArrayObject, buf: WebGLBuffer | null } | null} the motorways' cars */ this.traffic = null;
@@ -491,7 +520,7 @@ export class GroundGL {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(String(gl.getProgramInfoLog(p)));
     /** @type {Record<string, WebGLUniformLocation | null>} */ this.u = {};
     for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uRope', 't0', 't1', 't2', 't3', 'tP',
-      'uPh', 'uPg', 'uLace', 'uUse', 'uGrid', 'gA', 'gB']) {
+      'uPh', 'uPg', 'uLace', 'uUse', 'uGrid', 'gA', 'gB', 'uZ', 'tZ']) {
       this.u[k] = gl.getUniformLocation(p, k);
     }
     return p;
@@ -1215,15 +1244,16 @@ export class GroundGL {
   /**
    * A mesh's pieces in view, its VAO bound (next to each other in the list: drawn in one go). @param {Mesh} m
    * @param {0 | 1 | 2} only all of them (0), those nearer than SOLID (1), the rest (2)
+   * @param {boolean} [pre] drawn with ZFS (zPass): its tiles not set
    */
-  drawParts(m, only) {
+  drawParts(m, only, pre = false) {
     const v = this.v, gl = this.gl, cam = v.cam;
     const P = m.parts, mode = m.lines || m.wire ? gl.LINES : gl.TRIANGLES, lod = m.lod, K = m.keys, O = this.treeO, near = m.near ?? 0;
     // (pieces drawn together only if they look up the same tiles)
     const Us = m.use, uUse = /** @type {WebGLUniformLocation} */ (this.u?.uUse);
     let a = -1, n = 0, ub = -1, set = -1;
     const go = () => {
-      if (ub !== set) { set = ub; gl.uniform4f(uUse, ub & 1, (ub >> 1) & 1, (ub >> 2) & 1, (ub >> 3) & 1); }
+      if (ub !== set && !pre) { set = ub; gl.uniform4f(uUse, ub & 1, (ub >> 1) & 1, (ub >> 2) & 1, (ub >> 3) & 1); }
       gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
     };
     for (let i = 0; i < P.length; i += 8) {
@@ -1240,6 +1270,64 @@ export class GroundGL {
       a = P[i]; n = P[i + 1]; ub = b;
     }
     if (n) go();
+  }
+  /**
+   * Once the ground is drawn, a copy of the depth, and over it the near trees' crowns where their leaves surely hide
+   * what is behind them (ZFS): the rest of the picture's pixels well behind that are let go before their colours are
+   * worked out (FS: uZ), the near crowns' own among them, many deep. Only ever as near as what the picture ends up with
+   * there, or nearer: the picture is the same. The crowns' far sides not drawn (wound outward). @param {number} w
+   * @param {number} h @param {number} dpr @returns {{ fb: WebGLFramebuffer, t: WebGLTexture, w: number, h: number } |
+   * null} null where it can't be made (all is drawn as it comes)
+   */
+  zPass(w, h, dpr) {
+    const gl = this.gl, v = this.v;
+    if (this.zs === null) return null;
+    if (this.zs?.w !== w || this.zs?.h !== h) {
+      if (this.zs) { gl.deleteFramebuffer(this.zs.fb); gl.deleteTexture(this.zs.t); }
+      const t = /** @type {WebGLTexture} */ (gl.createTexture()), fb = /** @type {WebGLFramebuffer} */ (gl.createFramebuffer());
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH24_STENCIL8, w, h);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.TEXTURE_2D, t, 0);
+      while (gl.getError()) { /* (earlier ones, not the copy's) */ }
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+      gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+      const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE && !gl.getError();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (!ok) { gl.deleteFramebuffer(fb); gl.deleteTexture(t); this.zs = null; return null; }
+      this.zs = { fb, t, w, h };
+    }
+    if (!this.zp) { // (its corners where FS's are: the same VAOs)
+      const p = /** @type {WebGLProgram} */ (gl.createProgram());
+      for (const [type, src] of /** @type {[number, string][]} */ ([[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, ZFS]])) {
+        const sh = /** @type {WebGLShader} */ (gl.createShader(type));
+        gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(p, sh);
+      }
+      for (const a of ['aP', 'aC', 'aW', 'aN']) { const loc = gl.getAttribLocation(this.prog, a); if (loc >= 0) gl.bindAttribLocation(p, loc, a); }
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { this.zs = null; return null; }
+      /** @type {Record<string, WebGLUniformLocation | null>} */ const u = {};
+      for (const k of ['uCam', 'uRot', 'uLens', 'uSize']) u[k] = gl.getUniformLocation(p, k);
+      this.zp = { p, u };
+    }
+    const zs = this.zs, { p, u } = this.zp, cam = v.cam;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, zs.fb);
+    gl.depthMask(true);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    const near = this.meshes.filter((m) => m.lace && !m.wire && m.lod === 1);
+    if (!near.length) { gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); return zs; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, zs.fb);
+    gl.useProgram(p);
+    gl.uniform3f(u.uCam, cam.x, cam.y, cam.z);
+    gl.uniform4f(u.uRot, v.cy_, v.sy_, v.cp_, v.sp_);
+    gl.uniform4f(u.uLens, v.cx, v.cyS, v.F, dpr);
+    gl.uniform2f(u.uSize, w, h);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.CULL_FACE);
+    for (const m of near) { gl.bindVertexArray(m.vao); this.drawParts(m, 0, true); }
+    gl.disable(gl.CULL_FACE); gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return zs;
   }
   /** how far in front of the lens a piece's box's nearest corner is (P[i + 2 ..]) @param {Float32Array} P @param {number} i */
   depth(P, i) {
@@ -1263,10 +1351,13 @@ export class GroundGL {
     gl.clearColor(0, 0, 0, 0); // (the sky and the far hills behind, painted on the 2D canvas, show where no ground is)
     gl.depthMask(true); // (clear only clears what may be written)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const dpr = ctx.getTransform().a || 1;
     gl.useProgram(this.prog);
-    if (globalThis.__glNoDepth) gl.disable(gl.DEPTH_TEST); else { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); }
+    const depth = () => { if (globalThis.__glNoDepth) gl.disable(gl.DEPTH_TEST); else { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); } };
+    depth();
     gl.disable(gl.CULL_FACE);
-    const u = this.u, cam = v.cam, dpr = ctx.getTransform().a || 1;
+    const u = this.u, cam = v.cam, U = /** @type {any} */ (u);
+    gl.uniform1f(U.uZ, 0);
     gl.uniform3f(u.uCam, cam.x, cam.y, cam.z);
     gl.uniform4f(u.uRot, v.cy_, v.sy_, v.cp_, v.sp_);
     gl.uniform4f(u.uLens, v.cx, v.cyS, v.F, dpr);
@@ -1281,7 +1372,14 @@ export class GroundGL {
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, ph.t); gl.uniform1i(u.tP, 4);
       gl.uniform4f(u.uPh, ph.box[0], ph.box[1], 1 / (ph.box[2] - ph.box[0]), 1 / (ph.box[3] - ph.box[1]));
     }
+    let ground = true;
     for (const m of this.meshes) {
+      if (ground && !m.grid) { // (the ground drawn: what it and the near trees surely hide, for the rest)
+        ground = false;
+        const zs = this.zPass(cvs.width, cvs.height, dpr);
+        gl.useProgram(this.prog); depth();
+        if (zs) { gl.uniform1f(U.uZ, 1); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, zs.t); gl.uniform1i(U.tZ, 7); }
+      }
       gl.uniform2f(u.uBias, m.bias[0], m.bias[1]);
       gl.uniform4f(u.uPg, m.photo && ph ? ph.k : 0, ph?.g[0] ?? 1, ph?.g[1] ?? 1, ph?.g[2] ?? 1);
       gl.uniform1f(u.uLace, m.lace ? 1 : 0);
@@ -1300,6 +1398,7 @@ export class GroundGL {
       if (split) { gl.enable(gl.CULL_FACE); this.drawParts(m, 2); }
     }
     gl.disable(gl.CULL_FACE);
+    gl.uniform1f(U.uZ, 0);
     const tf = this.traffic;
     if (tf) { // the cars where they are now (the race's clock)
       const nb = tf.T.update(sc.race?.t ?? 0, cam, v.F * dpr), u = /** @type {any} */ (this.u);
