@@ -1265,7 +1265,9 @@ export class RecCtx {
   /** @param {number} x @param {number} y */
   lineTo(x, y) {
     if (!this.P.length) { this.P.push([]); this.PD.push([]); }
-    this.P[this.P.length - 1].push(...this.tp(x, y)); this.PD[this.PD.length - 1].push(this.nextD); this.nextD = NaN;
+    const m = this.m; // (tp() worked in place: a pair made and spread a corner)
+    this.P[this.P.length - 1].push(m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]);
+    this.PD[this.PD.length - 1].push(this.nextD); this.nextD = NaN;
   }
   closePath() {
     const p = this.P[this.P.length - 1], q = this.PD[this.PD.length - 1];
@@ -1276,12 +1278,13 @@ export class RecCtx {
   /** @param {number} x @param {number} y @param {number} rx @param {number} ry @param {number} rot @param {number} a0
    * @param {number} a1 */
   ellipse(x, y, rx, ry, rot, a0, a1) {
-    const n = 20, c = Math.cos(rot), s = Math.sin(rot), out = [];
+    const n = 20, c = Math.cos(rot), s = Math.sin(rot), out = [], m = this.m;
     for (let i = 0; i <= n; i++) {
       const a = a0 + ((a1 - a0) * i) / n, ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
-      out.push(...this.tp(x + ex * c - ey * s, y + ex * s + ey * c));
+      const px = x + ex * c - ey * s, py = y + ex * s + ey * c;
+      out.push(m[0] * px + m[2] * py + m[4], m[1] * px + m[3] * py + m[5]);
     }
-    this.P.push(out); this.PD.push(out.map(() => NaN));
+    this.P.push(out); this.PD.push(new Array(out.length).fill(NaN));
   }
   /** @param {number} x @param {number} y @param {number} r @param {number} a0 @param {number} a1 */
   arc(x, y, r, a0, a1) { this.ellipse(x, y, r, r, 0, a0, a1); }
@@ -1295,7 +1298,9 @@ export class RecCtx {
     for (let k = 0; k < this.P.length; k++) {
       const p = this.P[k];
       if (p.length < 6) continue;
-      const q = this.PD[k], own = q.every((e) => e > 0);
+      const q = this.PD[k];
+      let own = true;
+      for (let i = 0; i < q.length; i++) if (!(q[i] > 0)) { own = false; break; }
       room(((p.length - 4) / 2) * 12);
       const T = TS, Ds = DS;
       let n = 0, nd = 0;

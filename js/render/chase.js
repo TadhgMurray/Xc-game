@@ -980,11 +980,11 @@ export class ChaseView {
     }
     if (out.length < 3) return false;
     const rec = /** @type {any} */ (ctx).isRec; // (the 3D picture: each corner at its own distance)
-    out.forEach((c, i) => {
-      const [x, y] = this.scr(c);
+    for (let i = 0; i < out.length; i++) { // (scr() worked in place)
+      const c = out[i], x = this.cx + (c[0] * this.F) / c[2], y = this.cyS - (c[1] * this.F) / c[2];
       if (rec) /** @type {any} */ (ctx).nextD = c[2];
       if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-    });
+    }
     ctx.closePath();
     return true;
   }
