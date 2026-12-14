@@ -84,7 +84,7 @@ test('career schedules only use real courses, and the new ones appear', () => {
     for (const p of PROGRAMS) for (const m of collegeCareerSchedule(p, season).filter((e) => e.meet)) used.add(m.meet.course);
   }
   for (const id of used) assert.ok(courseById(id), `scheduled course ${id} exists`);
-  for (const id of ['crystal', 'lehigh', 'ganscreek', 'italica', 'elgoibar', 'abbotstown', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl']) assert.ok(used.has(id), `${id} is on a career calendar`);
+  for (const id of ['crystal', 'lehigh', 'ganscreek', 'italica', 'elgoibar', 'abbotstown', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'rimrock', 'westwindsor', 'watts']) assert.ok(used.has(id), `${id} is on a career calendar`);
   assert.ok([1, 2, 3, 4, 5].some((s) => ncaaCourse(s) === 'ganscreek'), 'Gans Creek hosts the NCAA final in the rotation');
   for (const id of ['panorama', 'tomsawyer']) assert.ok([1, 2, 3, 4, 5, 6, 7].some((s) => ncaaCourse(s) === id), `${id} hosts the NCAA final in the rotation`);
   assert.equal(REGIONS.West.state, 'woodward', 'California state meet at Woodward Park');
@@ -126,8 +126,8 @@ test('the newer courses are calibrated to real winning times', () => {
 // do: no bend so tight that the course's edges fold back on themselves or jump from one metre
 // to the next, which would make runners there skip across the screen.
 test('the re-traced courses have no folds or jumps in their plans', () => {
-  for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl']) {
-    const course = courseById(id), div = ['lehigh', 'panorama', 'tomsawyer'].includes(id) ? 'colM' : ['woodward', 'detweiller', 'belmont', 'mcalpine', 'dannehl'].includes(id) ? 'hsB' : 'proM';
+  for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'rimrock', 'westwindsor', 'watts']) {
+    const course = courseById(id), div = ['lehigh', 'panorama', 'tomsawyer', 'rimrock', 'westwindsor', 'watts'].includes(id) ? 'colM' : ['woodward', 'detweiller', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz'].includes(id) ? 'hsB' : 'proM';
     const f = makeField(new RNG(3), { divKey: div, nTeams: 5, level: 60 });
     const P = new Race({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('pro'), seed: 1, weather: false }).plan;
     let kmax = 0;
@@ -175,4 +175,31 @@ test('Belmont Plateau, McAlpine and Dannehl: 5K courses, sources, calendars and 
   const t = Object.fromEntries(['belmont', 'mcalpine', 'dannehl'].map((id) => [id, champWinner(id, 'hsB', null, 63)]));
   assert.ok(t.mcalpine > 14 * 60 + 15 && t.mcalpine < 15 * 60, `McAlpine ${t.mcalpine.toFixed(1)} s`);
   for (const id of ['belmont', 'dannehl']) assert.ok(t[id] > t.mcalpine && t[id] < 15 * 60 + 40, `${id} ${t[id].toFixed(1)} s`);
+});
+
+// Five more US courses from lidar: the Pennsylvania and Ohio state meet courses (Hershey traced from
+// its mapped course paths, Obetz laid out by hand from the state meet map) and three NCAA regional
+// courses laid out by hand on their mapped lanes (Rim Rock Farm, West Windsor, Dale Watts).
+test('Hershey, Obetz, Rim Rock, West Windsor and Watts: distances, sources, calendars and times', () => {
+  const D = (id, div) => raceDistance(courseById(id), div);
+  for (const id of ['hershey', 'obetz', 'rimrock', 'westwindsor', 'watts']) {
+    const c = courseById(id);
+    assert.equal(D(id, 'hsB'), 5000, `${id} hsB`);
+    assert.equal(c.source?.elev, 'USGS 3DEP LiDAR', `${id} heights from lidar`);
+    assert.ok(c.elev.length * 20 >= c.lap * 0.95, `${id} heights every 20 m`);
+  }
+  for (const id of ['rimrock', 'watts']) { assert.equal(D(id, 'colM'), 10000); assert.equal(D(id, 'colW'), 6000); }
+  assert.equal(D('westwindsor', 'colM'), 8000);
+  assert.ok(!courseById('hershey').source.approx, 'Hershey follows its mapped course paths');
+  for (const id of ['obetz', 'rimrock', 'westwindsor', 'watts']) assert.ok(courseById(id).source.approx, `${id} is laid out by hand`);
+  assert.equal(REGIONS.Northeast.state, 'hershey', 'the PIAA championships at Hershey');
+  assert.equal(REGIONS.Midwest.state, 'obetz', 'the OHSAA championships at Fortress Obetz');
+  const reg = (region) => collegeCareerSchedule(PROGRAMS.find((p) => p.region === region), 1).find((e) => e.meet?.key === 'regional')?.meet.course;
+  assert.equal(reg('Midwest'), 'rimrock', 'NCAA Midwest regional at Rim Rock Farm');
+  assert.equal(reg('Mid-Atlantic'), 'westwindsor', 'NCAA Mid-Atlantic regional at West Windsor');
+  assert.equal(reg('South Central'), 'watts', 'NCAA South Central regional at the Dale Watts course');
+  // a top state field: the hilly Hershey course runs slower than flat Obetz
+  const h = champWinner('hershey', 'hsB', null, 63), o = champWinner('obetz', 'hsB', null, 63);
+  assert.ok(o > 14 * 60 + 40 && o < 15 * 60 + 20, `Obetz ${o.toFixed(1)} s`);
+  assert.ok(h > o && h < 15 * 60 + 40, `Hershey ${h.toFixed(1)} s`);
 });

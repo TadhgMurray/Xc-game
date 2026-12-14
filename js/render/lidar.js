@@ -48,6 +48,11 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   belmont: () => import('../data/lidar/belmont.js'),
   mcalpine: () => import('../data/lidar/mcalpine.js'),
   dannehl: () => import('../data/lidar/dannehl.js'),
+  hershey: () => import('../data/lidar/hershey.js'),
+  obetz: () => import('../data/lidar/obetz.js'),
+  rimrock: () => import('../data/lidar/rimrock.js'),
+  westwindsor: () => import('../data/lidar/westwindsor.js'),
+  watts: () => import('../data/lidar/watts.js'),
 });
 /** the venues whose roads and buildings round the course are drawn (OpenStreetMap), each its data module */
 const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ ({
@@ -83,6 +88,11 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   belmont: () => import('../data/osm/belmont.js'),
   mcalpine: () => import('../data/osm/mcalpine.js'),
   dannehl: () => import('../data/osm/dannehl.js'),
+  hershey: () => import('../data/osm/hershey.js'),
+  obetz: () => import('../data/osm/obetz.js'),
+  rimrock: () => import('../data/osm/rimrock.js'),
+  westwindsor: () => import('../data/osm/westwindsor.js'),
+  watts: () => import('../data/osm/watts.js'),
 });
 /** where each venue's land, trees and photo come from (for the course atlas), when not USGS 3DEP LiDAR and NAIP */
 const G30 = 'Copernicus GLO-30 land, Meta/WRI canopy heights and OpenStreetMap buildings';

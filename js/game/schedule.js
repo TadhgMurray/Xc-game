@@ -23,8 +23,8 @@ const turn = (list, season) => list[(((season | 0) % list.length) + list.length)
 /** @type {Record<string, Region>} */
 export const REGIONS = {
   Northeast: {
-    label: 'Northeast', courses: ['vcp', 'franklin', 'holmdel', 'belmont'],
-    invite: 'belmont', big: 'vcp', conf: 'franklin', state: 'holmdel', regional: 'vcp',
+    label: 'Northeast', courses: ['vcp', 'franklin', 'holmdel', 'belmont', 'hershey'],
+    invite: 'belmont', big: 'vcp', conf: 'holmdel', state: 'hershey', regional: 'vcp',
   },
   West: {
     label: 'West', courses: ['mtsac', 'balboa', 'crystal', 'woodward'],
@@ -35,8 +35,8 @@ export const REGIONS = {
     invite: 'glendoveer', big: 'mtsac', conf: 'glendoveer', state: 'glendoveer', regional: 'glendoveer',
   },
   Midwest: {
-    label: 'Midwest', courses: ['zimmer', 'lavern', 'khp', 'ganscreek', 'detweiller', 'dannehl'],
-    invite: 'zimmer', big: 'lavern', conf: 'detweiller', state: 'ganscreek', regional: 'dannehl',
+    label: 'Midwest', courses: ['zimmer', 'lavern', 'khp', 'ganscreek', 'detweiller', 'dannehl', 'obetz'],
+    invite: 'zimmer', big: 'lavern', conf: 'detweiller', state: 'obetz', regional: 'dannehl',
   },
 };
 // college home courses by NCAA region (team manager)
@@ -227,8 +227,8 @@ const EARLY = {
 export const DRIFT = 0.15; // field level gained per week of a college season
 /** @type {Partial<Record<string, string>>} */
 const REGIONAL_COURSE = {
-  Northeast: 'franklin', 'Mid-Atlantic': 'holmdel', Southeast: 'khp', South: 'apalachee', 'Great Lakes': 'lavern',
-  Midwest: 'osu', 'South Central': 'lavern', Mountain: 'mtsac', West: 'glendoveer',
+  Northeast: 'franklin', 'Mid-Atlantic': 'westwindsor', Southeast: 'khp', South: 'apalachee', 'Great Lakes': 'lavern',
+  Midwest: 'rimrock', 'South Central': 'watts', Mountain: 'mtsac', West: 'glendoveer',
 };
 
 /**
