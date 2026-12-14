@@ -1,6 +1,7 @@
 // For each venue: placed (map -> world), the map, and the LiDAR grid + trees, as raw files for relief.py
 import fs from 'node:fs';
-const R = '/home/user/harrier/js';
+const R = new URL('../../js', import.meta.url).pathname; // this checkout's game code
+// node tools/lidar/reliefDump.mjs <outdir> <id>...   then   python3 tools/lidar/relief.py <outdir> <repo> <id>...
 const { courseById } = await import(`${R}/data/courses.js`);
 const { Track } = await import(`${R}/sim/track.js`);
 const { buildPlan } = await import(`${R}/sim/plan.js`);
