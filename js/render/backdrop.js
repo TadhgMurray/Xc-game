@@ -88,10 +88,11 @@ const KINDS = {
   plains: ({ x, w, h, far, mid, ridge, seed, dots }) => {
     ridge(far, h * 0.94, h * 0.08, 0.2, seed);
     dots(mid, 0.96);
-    const wt = w * 0.4; x.fillStyle = mid; x.fillRect(wt - 1, h * 0.62, 2, h * 0.32);
-    x.fillRect(wt + 10, h * 0.62, 2, h * 0.32);
-    x.beginPath(); x.ellipse(wt + 6, h * 0.58, 16, 9, 0, 0, TAU); x.fill();
-    x.fillRect(w * 0.75, h * 0.7, 12, h * 0.3); x.beginPath(); x.arc(w * 0.75 + 6, h * 0.7, 6, Math.PI, TAU); x.fill();
+    // (water tower and silo as tall as they stand kilometres off: at half the strip they towered over the course)
+    const wt = w * 0.4; x.fillStyle = mid; x.fillRect(wt + 1, h * 0.8, 1.5, h * 0.18);
+    x.fillRect(wt + 8, h * 0.8, 1.5, h * 0.18);
+    x.beginPath(); x.ellipse(wt + 5, h * 0.78, 8, 5, 0, 0, TAU); x.fill();
+    x.fillRect(w * 0.75, h * 0.84, 7, h * 0.16); x.beginPath(); x.arc(w * 0.75 + 3.5, h * 0.84, 3.5, Math.PI, TAU); x.fill();
   },
   london: ({ x, w, h, far, mid, near, ridge, buildings, seed }) => {
     ridge(far, h * 0.92, h * 0.06, 0.2, seed);
@@ -221,14 +222,16 @@ function prairie({ x, w, h, R, haze, far, th, ridge, seed, wrap }) {
     base + 1, px, base - ch, px + 3, base + 1)); }
   const tc = mix('#dcd8cf', haze, 0.45), wt = w * 0.62;
   x.strokeStyle = tc; x.lineWidth = 1.5;
-  for (const d of [-10, -3, 3, 10]) polyline(x, wt + d, base, wt + d * 0.5, h * 0.5);
-  x.fillStyle = tc; x.fillRect(wt - 1.5, h * 0.5, 3, base - h * 0.5);
-  x.beginPath(); x.ellipse(wt, h * 0.44, 17, 10, 0, 0, TAU); x.fill();
-  x.fillStyle = mix('#e07a2a', haze, 0.45); x.fillRect(wt - 15, h * 0.43, 30, 3);
+  // (as tall as they stand kilometres off, like the farms' church: at half the strip they towered over the course)
+  x.lineWidth = 1;
+  for (const d of [-5, -1.5, 1.5, 5]) polyline(x, wt + d, base, wt + d * 0.5, h * 0.76);
+  x.fillStyle = tc; x.fillRect(wt - 1, h * 0.76, 2, base - h * 0.76);
+  x.beginPath(); x.ellipse(wt, h * 0.73, 9, 5.5, 0, 0, TAU); x.fill();
+  x.fillStyle = mix('#e07a2a', haze, 0.45); x.fillRect(wt - 8, h * 0.725, 16, 2);
   const ge = w * 0.2;
   x.fillStyle = mix('#c9c3b5', haze, 0.45);
-  for (let j = 0; j < 4; j++) x.fillRect(ge + j * 9, h * 0.6, 8, base - h * 0.6);
-  x.fillRect(ge + 12, h * 0.5, 12, h * 0.1);
+  for (let j = 0; j < 4; j++) x.fillRect(ge + j * 5, h * 0.8, 4.5, base - h * 0.8);
+  x.fillRect(ge + 6, h * 0.75, 7, h * 0.05);
   x.strokeStyle = mix('#a8653f', haze, 0.25); x.lineWidth = 1;
   for (let px = 0; px < w; px += 2.2) { const gh = R.range(3, 10); polyline(x, px, h, px + R.range(-2, 2), h - gh); }
 }
