@@ -231,7 +231,8 @@ export function buildUp(d, a) {
 function rampOn(d, a) {
   if (!a.plan?.ramp || a.injury) return;
   const g = planOf(d, groupOf(d, a)), m = a.plan.miles, peak = Math.max(20, a.peak ?? m); // (20 a week: anyone)
-  const next = Math.min(g.miles, m < peak ? Math.min(peak, m + Math.max(2, Math.round(m / 6))) : m + Math.max(1, Math.round(m * 0.05)));
+  // (whole miles: the peak is a fading average, and a build-up capped at it showed "25.04235839008765 mi")
+  const next = Math.round(Math.min(g.miles, m < peak ? Math.min(Math.ceil(peak), m + Math.max(2, Math.round(m / 6))) : m + Math.max(1, Math.round(m * 0.05))));
   if (next >= g.miles) delete a.plan; else a.plan.miles = next;
 }
 

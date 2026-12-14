@@ -67,3 +67,24 @@ test('turning pro without an offer: the diary says unsponsored, not "signed a pr
   K.turnPro(star);
   assert.match(said(star), /signed a professional contract/);
 });
+
+test('coach: a runner building up to the group\'s miles is on whole miles (was "25.04235839008765 mi")', async () => {
+  const M = await import('../js/game/manager.js');
+  const { RNG } = await import('../js/util.js');
+  let bad = [], ramps = 0;
+  for (const seed of [5, 6, 7]) {
+    const r = new RNG(seed), keep = Math.random;
+    Math.random = () => r.next();
+    let d;
+    try { d = M.newDynasty({ tier: 'hs', sex: 'F', region: 'Northeast', team: HS_TEAMS.Northeast[2], build: 'contender', coach: 'T' }); } finally { Math.random = keep; }
+    for (let w = 0; w < 14; w++) {
+      const e = M.current(d);
+      M.advanceWeek(d);
+      if (e.type === 'meet' && !M.meetSkipped(d, e)) { const race = M.buildMeet(d, e.meet); race.simulateToEnd(0.8); M.recordMeet(d, race, e.meet); }
+      M.nextWeek(d);
+      for (const a of d.roster) if (a.plan?.ramp) { ramps++; if (!Number.isInteger(a.plan.miles)) bad.push(a.plan.miles); }
+    }
+  }
+  assert.ok(ramps > 0, 'some runners were building up');
+  assert.deepEqual(bad, []);
+});
