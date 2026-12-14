@@ -30,6 +30,28 @@ void main(){
   vec4 m=texture2D(lut,(cell+0.5)/512.0);
   gl_FragColor=vec4(m.a>0.5?m.rgb:o,1.0);
 }`;
+// (the same with WebGL 2, where a texel is read by its place: no filtering worked out for each of the six looks a pixel,
+// a fifth of the pass's time with a software GPU; the art's rows top down, as above, the edges held as CLAMP_TO_EDGE had)
+const VS2 = '#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.0,1.0);}';
+const FS2 = `#version 300 es
+precision mediump float;
+uniform sampler2D art;uniform sampler2D lut;uniform ivec2 sz;out vec4 fc;
+vec3 side(vec3 c,vec3 a,vec3 b,inout float best,inout vec3 o){
+  vec3 e=b-a;float L=dot(e,e);
+  if(L<0.0225||L<=best)return o;
+  float t=dot(c-a,e)/L;
+  if(t<0.08||t>0.92||length(c-(a+t*e))>0.06)return o;
+  best=L;return t<0.5?a:b;
+}
+void main(){
+  ivec2 q=ivec2(int(gl_FragCoord.x),sz.y-1-int(gl_FragCoord.y));
+  vec4 c=texelFetch(art,q,0);float best=0.0;vec3 o=c.rgb;
+  o=side(c.rgb,texelFetch(art,ivec2(max(q.x-1,0),q.y),0).rgb,texelFetch(art,ivec2(min(q.x+1,sz.x-1),q.y),0).rgb,best,o);
+  o=side(c.rgb,texelFetch(art,ivec2(q.x,max(q.y-1,0)),0).rgb,texelFetch(art,ivec2(q.x,min(q.y+1,sz.y-1)),0).rgb,best,o);
+  vec3 i=floor(floor(o*255.0+0.5)/4.0);
+  vec4 m=texelFetch(lut,ivec2(int(mod(i.b,8.0)*64.0+i.r),int(floor(i.b/8.0)*64.0+i.g)),0);
+  fc=vec4(m.a>0.5?m.rgb:o,1.0);
+}`;
 
 let ok = /** @type {boolean | null} */ (null);
 /** whether this browser can run the pass (checked once) */
@@ -53,10 +75,12 @@ export class GpuQuant {
   constructor(q) {
     this.q = q;
     const c = (this.canvas = document.createElement('canvas'));
-    const gl = c.getContext('webgl', { alpha: false, antialias: false, premultipliedAlpha: false, depth: false,
-      stencil: false, preserveDrawingBuffer: false });
+    const attrs = { alpha: false, antialias: false, premultipliedAlpha: false, depth: false, stencil: false, preserveDrawingBuffer: false };
+    // (WebGL 2 where there is one, else WebGL 1: the same pass, pixel for pixel)
+    const gl = /** @type {WebGLRenderingContext | null} */ (c.getContext('webgl2', attrs) ?? c.getContext('webgl', attrs));
     if (!gl) throw new Error('no webgl');
     this.gl = gl;
+    this.gl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
     // (a lost context noticed: the scene does its palette pass without it from then on)
     /** @type {boolean} */ this.lost = false;
     /** @type {number} the art texture's size as last made */ this.artW = 0; /** @type {number} */ this.artH = 0;
@@ -69,7 +93,7 @@ export class GpuQuant {
       return s;
     };
     const pr = /** @type {WebGLProgram} */ (gl.createProgram());
-    gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, this.gl2 ? VS2 : VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, this.gl2 ? FS2 : FS));
     gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('link');
     gl.useProgram(pr);
@@ -85,7 +109,7 @@ export class GpuQuant {
       return t;
     };
     this.artTex = tex(0); this.lutTex = tex(1);
-    this.pxLoc = gl.getUniformLocation(pr, 'px');
+    this.pxLoc = gl.getUniformLocation(pr, this.gl2 ? 'sz' : 'px');
     gl.uniform1i(gl.getUniformLocation(pr, 'art'), 0); gl.uniform1i(gl.getUniformLocation(pr, 'lut'), 1);
     this.lut = new Uint8Array(512 * 512 * 4);
     this.built = false; this.dirty = false; /** @type {number | undefined} */ this.bAt = undefined;
@@ -134,7 +158,7 @@ export class GpuQuant {
     if (!this.built) this.build();
     if (c.width !== art.width || c.height !== art.height) { c.width = art.width; c.height = art.height; }
     gl.viewport(0, 0, c.width, c.height);
-    gl.uniform2f(this.pxLoc, 1 / c.width, 1 / c.height);
+    if (this.gl2) gl.uniform2i(this.pxLoc, c.width, c.height); else gl.uniform2f(this.pxLoc, 1 / c.width, 1 / c.height);
     if (this.dirty) {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);

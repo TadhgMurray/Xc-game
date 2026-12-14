@@ -16,7 +16,7 @@ import { ChaseScenery } from './chaseScenery.js';
 import { chasePlan } from './chasePlan.js';
 import { backdrop } from './chaseBaked.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
-import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, arch, ROPE, EX, inF, dropAt, underBridge,
+import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, arch, ROPE, EX, inF, dropAt, underBridge,
   railings } from './chaseProps.js';
 import { drawRunner } from './chaseRunner.js';
 import { courseClearGrid, crowdBy } from './sceneryShared.js';
@@ -980,11 +980,11 @@ export class ChaseView {
     }
     if (out.length < 3) return false;
     const rec = /** @type {any} */ (ctx).isRec; // (the 3D picture: each corner at its own distance)
-    out.forEach((c, i) => {
-      const [x, y] = this.scr(c);
+    for (let i = 0; i < out.length; i++) { // (scr() worked in place)
+      const c = out[i], x = this.cx + (c[0] * this.F) / c[2], y = this.cyS - (c[1] * this.F) / c[2];
       if (rec) /** @type {any} */ (ctx).nextD = c[2];
       if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-    });
+    }
     ctx.closePath();
     return true;
   }
@@ -1208,8 +1208,8 @@ export class ChaseView {
     ctx.globalAlpha = 1;
   }
   /**
-   * About where on the picture a runner, a fan, a stake or a length of rope is drawn (css pixels, with room to spare),
-   * or null: anything else, or too near to say. @param {Item} it @returns {number[] | null}
+   * About where on the picture a runner, a fan, a stake, a length of rope or a distance board is drawn (css pixels, with
+   * room to spare), or null: anything else, or too near to say. @param {Item} it @returns {number[] | null}
    */
   boxOf(it) {
     const k = it.k;
@@ -1220,6 +1220,8 @@ export class ChaseView {
       const w = k === 'stake' ? 0.3 : k === 'fan' ? 1.4 : 1.1, up = k === 'stake' ? 1.4 : k === 'fan' ? 2.8 : 2.5;
       return [p.x - w * p.k - 3, p.y - up * p.k - 3, p.x + w * p.k + 3, p.y + 0.5 * p.k + 3];
     }
+    // (a distance board: what it draws, worked out as it draws it; not with the picture turned, as the rest isn't)
+    if (k === 'km') return Math.abs(this.roll) > 1e-4 ? null : kmBox(this, it.s);
     if (k === 'rope') {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const t of [0, 2]) {

@@ -353,7 +353,13 @@ export class GroundGL {
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     if (white) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
-    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    else {
+      // (from the pixels it was made from where they're kept: not copied out of the canvas)
+      const px = PIX.get(c);
+      if (px) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, c.width, c.height, 0, gl.RGBA, gl.UNSIGNED_BYTE,
+          new Uint8Array(px.buffer, px.byteOffset, px.length * 4));
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    }
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
       [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     if (!white) { const px = c.width * c.height; this.stex?.set(c, { t, f: this.fno, px }); this.spx += px; }
@@ -1495,7 +1501,9 @@ export class RecCtx {
   /** @param {number} x @param {number} y */
   lineTo(x, y) {
     if (!this.P.length) { this.P.push([]); this.PD.push([]); }
-    this.P[this.P.length - 1].push(...this.tp(x, y)); this.PD[this.PD.length - 1].push(this.nextD); this.nextD = NaN;
+    const m = this.m; // (tp() worked in place: a pair made and spread a corner)
+    this.P[this.P.length - 1].push(m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]);
+    this.PD[this.PD.length - 1].push(this.nextD); this.nextD = NaN;
   }
   closePath() {
     const p = this.P[this.P.length - 1], q = this.PD[this.PD.length - 1];
@@ -1506,12 +1514,13 @@ export class RecCtx {
   /** @param {number} x @param {number} y @param {number} rx @param {number} ry @param {number} rot @param {number} a0
    * @param {number} a1 */
   ellipse(x, y, rx, ry, rot, a0, a1) {
-    const n = 20, c = Math.cos(rot), s = Math.sin(rot), out = [];
+    const n = 20, c = Math.cos(rot), s = Math.sin(rot), out = [], m = this.m;
     for (let i = 0; i <= n; i++) {
       const a = a0 + ((a1 - a0) * i) / n, ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
-      out.push(...this.tp(x + ex * c - ey * s, y + ex * s + ey * c));
+      const px = x + ex * c - ey * s, py = y + ex * s + ey * c;
+      out.push(m[0] * px + m[2] * py + m[4], m[1] * px + m[3] * py + m[5]);
     }
-    this.P.push(out); this.PD.push(out.map(() => NaN));
+    this.P.push(out); this.PD.push(new Array(out.length).fill(NaN));
   }
   /** @param {number} x @param {number} y @param {number} r @param {number} a0 @param {number} a1 */
   arc(x, y, r, a0, a1) { this.ellipse(x, y, r, r, 0, a0, a1); }
@@ -1525,7 +1534,9 @@ export class RecCtx {
     for (let k = 0; k < this.P.length; k++) {
       const p = this.P[k];
       if (p.length < 6) continue;
-      const q = this.PD[k], own = q.every((e) => e > 0);
+      const q = this.PD[k];
+      let own = true;
+      for (let i = 0; i < q.length; i++) if (!(q[i] > 0)) { own = false; break; }
       room(((p.length - 4) / 2) * 12);
       const T = TS, Ds = DS;
       let n = 0, nd = 0;
@@ -1587,13 +1598,17 @@ function profileOf(c) {
   return P;
 }
 
+/** @type {WeakMap<HTMLCanvasElement, Uint32Array>} the pixels a picture was made from (profileFrom) */
+const PIX = new WeakMap();
 /**
  * A picture's columns (as profileOf) from the pixels it was made from (RGBA, w by h, as a Uint32Array: alpha the top
- * byte), so they needn't be read back from it. @param {HTMLCanvasElement} c @param {Uint32Array} px
+ * byte), so they needn't be read back from it; and the pixels kept, for its texture to go up from (each wholly see-
+ * through or wholly not, so the same texture as from the canvas). @param {HTMLCanvasElement} c @param {Uint32Array} px
  */
 export function profileFrom(c, px) {
   const w = c.width, h = c.height;
   if (px.length !== w * h || PROF.has(c)) return;
+  PIX.set(c, px);
   const P = /** @type {Int16Array & { h?: number }} */ (new Int16Array(2 * w).fill(-1));
   P.h = h;
   for (let i = 0; i < w; i++) {
@@ -1680,21 +1695,31 @@ export function occluder(v, W, H, land, reach, hi = Infinity) {
   // (a column stops once no land as high as the highest there is could come up over the line it has so far: the rest
   // of its bands get that line all the same, below. Land above the lens shows lower on the picture the further off
   // it is; land below it never comes over the horizon)
-  const Hh = hi - cam.z, yHor = v.cyS - (F * sp) / cp;
+  const Hh = hi - cam.z, cyS = v.cyS, yHor = cyS - (F * sp) / cp;
+  // (every column steps out the same distances: each step's own numbers worked out once, not once a column, the same
+  // numbers in the same order; and where the column may stop there, the line it stops under: NaN, it can't)
+  let K = 0;
+  for (let f = 0.5; f < reach; f = f * 1.035 + 0.25) K++;
+  const FS = new Float64Array(K), FC = new Float64Array(K), FY = new Float64Array(K), FX = new Float64Array(K), BR = new Float64Array(K);
+  for (let f = 0.5, k = 0; k < K; f = f * 1.035 + 0.25, k++) {
+    FS[k] = f * sp; FC[k] = f * cp; FX[k] = f * cy; FY[k] = f * sy; BR[k] = NaN;
+    if (hi < Infinity) {
+      const den = f * cp - Hh * sp;
+      if (den > NEAR) BR[k] = Hh > 0 ? cyS - (F * (f * sp + Hh * cp)) / den : yHor;
+    }
+  }
+  const cx0 = cam.x, cy0 = cam.y, cz = cam.z;
   for (let c = 0; c < n; c++) {
     const u = (c * STEP - v.cx) / F, row = c * BINS;
     // (the land's height a step back is near enough a start that one more look finds where the column meets it)
-    let dz = land(cam.x + 0.5 * cy, cam.y + 0.5 * sy) - cam.z, lo = Infinity;
-    for (let f = 0.5; f < reach; f = f * 1.035 + 0.25) {
-      if (lo < Infinity && hi < Infinity) {
-        const den = f * cp - Hh * sp;
-        if (den > NEAR && lo <= (Hh > 0 ? v.cyS - (F * (f * sp + Hh * cp)) / den : yHor)) break;
-      }
-      const lat = u * (f * cp - dz * sp), x = cam.x + f * cy + lat * sy, y = cam.y + f * sy - lat * cy;
-      dz = land(x, y) - cam.z;
-      const c2 = f * cp - dz * sp;
+    let dz = land(cx0 + 0.5 * cy, cy0 + 0.5 * sy) - cz, lo = Infinity;
+    for (let k = 0; k < K; k++) {
+      if (lo < Infinity && lo <= BR[k]) break;
+      const fc = FC[k], lat = u * (fc - dz * sp), x = cx0 + FX[k] + lat * sy, y = cy0 + FY[k] - lat * cy;
+      dz = land(x, y) - cz;
+      const c2 = fc - dz * sp;
       if (c2 < NEAR) continue;
-      const c1 = f * sp + dz * cp, yS = v.cyS - (c1 * F) / c2, b = Math.min(BINS - 1, Math.max(0, Math.floor(Math.log(Math.max(1, c2)) * BK)));
+      const c1 = FS[k] + dz * cp, yS = cyS - (c1 * F) / c2, b = Math.min(BINS - 1, Math.max(0, Math.floor(Math.log(Math.max(1, c2)) * BK)));
       if (yS < top[row + b]) top[row + b] = yS;
       if (yS < lo) lo = yS;
     }

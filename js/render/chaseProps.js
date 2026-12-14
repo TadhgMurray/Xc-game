@@ -496,8 +496,8 @@ export function rope(v, ctx, it, fog) {
  * a distance board on two legs beside the course @param {View} v @param {Ctx} ctx @param {number} s @param {number} n
  */
 export function kmPost(v, ctx, s, n) {
-  const p = v.pt(spot(v, s), -(v.hw(s) + 0.6));
-  if (!p || p.k < 2 || p.d < 3) return;
+  const p = kmAt(v, s);
+  if (!p) return;
   const k = p.k, w = 1.1 * k, h = 0.75 * k, top = p.y - 2.2 * k;
   ctx.fillStyle = '#c9c5ba';
   ctx.fillRect(p.x - w * 0.42, top + h, 0.06 * k, p.y - top - h);
@@ -508,6 +508,20 @@ export function kmPost(v, ctx, s, n) {
   ctx.fillStyle = '#16181b'; ctx.font = `800 ${Math.max(6, 0.42 * k)}px ${FONT}`; ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(`${n} KM`, p.x, top + h * 0.62, w * 0.9);
+}
+
+/** where a distance board at s stands on the picture, or null if it isn't drawn @param {View} v @param {number} s */
+const kmAt = (v, s) => { const p = v.pt(spot(v, s), -(v.hw(s) + 0.6)); return !p || p.k < 2 || p.d < 3 ? null : p; };
+/**
+ * All a distance board at s draws on the picture is in this box (css pixels, with room to spare: its legs, board,
+ * edge and number, whose type may stand out past a small board), or an empty one off the picture if it draws nothing.
+ * @param {View} v @param {number} s @returns {number[]}
+ */
+export function kmBox(v, s) {
+  const p = kmAt(v, s);
+  if (!p) return [-1e9, -1e9, -1e9, -1e9];
+  const k = p.k, w = 1.1 * k, h = 0.75 * k, top = p.y - 2.2 * k, f = Math.max(6, 0.42 * k), m = Math.max(1, 0.03 * k) + 3;
+  return [p.x - w / 2 - m, Math.min(top, top + h * 0.62 - f) - m, p.x + w / 2 + m, Math.max(p.y, top + h * 0.62 + f) + m];
 }
 
 // ------------------------------------------------------------ race day
