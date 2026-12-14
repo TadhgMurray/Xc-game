@@ -325,10 +325,17 @@ export class ChaseView {
       // far off and never ends at a line)
       const shrub = t.base === 0, far = best < 0 ? 0.4 : shrub && bd > 90 ? 0.5 : 1; // (past the search's 120 m)
       if (far < 1 && H1(i, 911) > far) continue;
-      const r = far < 1 ? t.r.map((v) => v * (shrub ? 1.25 : 1.15)) : t.r;
+      let r = far < 1 ? t.r.map((v) => v * (shrub ? 1.25 : 1.15)) : t.r, base = t.base;
+      // a crown out over the course: the runners go under it, so it starts above their heads (low, the lens was in
+      // it and the runners behind it); a bush stops at the course's edge
+      const room = best >= 0 ? bd - hwL[best] - 0.3 : 1e9;
+      if (room < Math.max(...r)) {
+        if (shrub) r = r.map((v) => Math.min(v, Math.max(0.6, room)));
+        else if (base < 5) base = Math.min(Math.max(base, 5), t.h * 0.6);
+      }
       const p = best >= 0 ? best : 0, z = this.gnd ? groundZ(this.gnd, t.x, t.y) : 0;
       const tree = { p, x: t.x, y: t.y, z, h: t.h, kind: this.sc.treeKinds[i % this.sc.treeKinds.length], v: i % 6,
-        L: { base: t.base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), shrub } };
+        L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), shrub } };
       const key = this.aKey(t.x, t.y);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(tree);
       if (shrub && bd < 90) scrub.push(t.x, t.y, Math.max(...r) * 0.85, t.h);
