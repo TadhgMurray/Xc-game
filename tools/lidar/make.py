@@ -7,6 +7,24 @@ One course from the air, end to end, in the game's own world metres:
   - the NAIP aerial photograph, warped into the world -> img/<id>-aerial.jpg
 
   python3 make.py --id vcp --fit fits/vcp.json --courses courses.json --resources resources.geojson --repo /path/to/harrier
+
+Outside the US, use the best open data there, in this order (open licence, no account, key or token, nothing behind bot checks;
+User-Agent harrier-course-tool/1.0; never Esri imagery, which may only be looked at to check alignment):
+  1. an airborne laser scan's point cloud (real ground, real trees and crowns): fetch it with lazfetch.py --crs <national grid>
+     into <work>/<id>_en.npz, then run this with --survey <name> --credit "..." (it skips the fetch when that file is there).
+     England: Environment Agency National LIDAR Programme (OGL); Scotland: srsp-open-data on S3 (OGL; Phase 5, NLP 10 ppm);
+     see lazfetch.py for where their tiles are listed.
+  2. else a national/regional lidar ground model (DTM) with Meta/WRI canopy heights for the trees: --synth <kind or GDAL path>
+     (synth.py's national(): es IGN MDT05, pl GUGiK NMT, it-pie Piedmont ICE DTM 5 m, jp GSI DEM5A, au-nsw NSW lidar
+     contours, us 3DEP; or a downloaded GeoTIFF such as /vsizip/OPW_3118.zip/OPW_3118_DTM.tif for Ireland's OPW/GSI lidar).
+  3. else --synth glo30 (Copernicus 30 m surface model, the canopy partly taken off).
+  Photos: a national/regional orthophoto WMS/ArcGIS GetMap (--photo URL) or XYZ tiles (photo.py --xyz); none open in IE, UK,
+  DK, RS, UG at the time of writing (then the venue is in lidar.js NO_PHOTO and gets a relief map thumbnail, relief.py).
+  For synth, OSM buildings are read from <courses dir>/osmcache/<id>_*.xml (geofit.py's cache, or any OSM API map download).
+  Keep the course's fit (fits/<id>.json) and world box as they were, so its route stays put: give a courses.json whose bbox
+  is the old module's box less --margin. Then: the course's elev in js/data/xcCourses*.js from the new land (elevline.mjs
+  <id> --write) and its source.elev; lidar.js LIDAR_CREDIT; reliefDump.mjs + relief.py
+  for venues without a photo; tools/groundcheck.mjs <id>; and film it (tools/film.cjs) before and after.
 """
 import argparse, json, math, os, re, subprocess, sys, urllib.request, io
 import numpy as np

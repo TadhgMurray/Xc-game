@@ -5,9 +5,14 @@ x, y in metres east and north of lat/lon (local web mercator, as fetch.py), z, c
 
   python3 lazfetch.py --crs EPSG:27700 --lat 55.9456 --lon -3.1638 --box E0 N0 E1 N1 --out work/holyrood_en.npz URL ...
 
-Each URL is one tile (any it doesn't overlap costs only its download). Scotland's: srsp-open-data on S3 (OGL).
+Each URL is one tile (any it doesn't overlap costs only its download); a local path works too, and a .zip is read for
+the .laz/.las files inside it. Scotland's: srsp-open-data on S3 (OGL). England's: the Environment Agency's National LIDAR
+Programme (OGL), 5 km zips from https://environment.data.gov.uk/tiles/collections/survey/national_lidar_programme_point_cloud/<year>/1/<tile>
+(find the tiles by POSTing a GeoJSON polygon to https://environment.data.gov.uk/tiles/collections/survey/search).
+PROJ_NETWORK is on, so national grids get their datum shift grid (OSTN15 for EPSG:27700: ~2 m otherwise).
 """
-import argparse, io, math, sys, urllib.request
+import argparse, io, math, os, sys, urllib.request, zipfile
+os.environ.setdefault('PROJ_NETWORK', 'ON')
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np, laspy
 from rasterio.warp import transform
@@ -27,12 +32,20 @@ sx, sy = transform('EPSG:3857', o.crs, cx, cy)
 SB = (min(sx) - 5, min(sy) - 5, max(sx) + 5, max(sy) + 5)
 
 def get(u):
+    if os.path.exists(u): return open(u, 'rb').read()
     for i in range(4):
         try: return urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'harrier-course-tool/1.0'}), timeout=300).read()
         except Exception as e:
             if i == 3: raise
 def piece(u):
-    las = laspy.read(io.BytesIO(get(u)))
+    data = get(u)
+    if data[:2] == b'PK':  # a zip of tiles
+        z = zipfile.ZipFile(io.BytesIO(data)); rs = [piece1(f'{u}:{n}', z.read(n)) for n in z.namelist() if n.lower().endswith(('.laz', '.las'))]
+        rs = [r for r in rs if r is not None]
+        return tuple(np.concatenate([r[j] for r in rs]) for j in range(6)) if rs else None
+    return piece1(u, data)
+def piece1(u, data):
+    las = laspy.read(io.BytesIO(data))
     X, Y = np.asarray(las.x), np.asarray(las.y)
     m = (X >= SB[0]) & (X <= SB[2]) & (Y >= SB[1]) & (Y <= SB[3])
     if o.thin > 1: m &= (np.arange(X.size) % o.thin) == 0

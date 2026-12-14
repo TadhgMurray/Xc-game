@@ -2,7 +2,8 @@
 """
 A course with no open airborne laser scan (most outside the US): the same cloud fetch.py would give
 (x east, y north in metres from the fit's lat/lon, z, class, return number, number of returns), made from
-  - the land: the best open elevation model of the ground there (--dtm: a national one, or Copernicus GLO-30)
+  - the land: the best open elevation model of the ground there (--dtm: a national one by its key in national() below,
+    any GDAL-readable path or URL, or Copernicus GLO-30; see make.py's docstring for the order to try them in)
   - the trees: Meta and WRI's global canopy height map (1 m, from satellite photos and GEDI lidar)
   - the buildings: OpenStreetMap's footprints (from geofit.py's cache), as tall as they're tagged or 7 m
 so make.py builds its land, trees and roofs exactly as for a scanned one.
@@ -78,11 +79,74 @@ def national(kind):
         b = (cx[0], cy[0], cx[1], cy[1]); w, h = int((E1 - E0 + 120) / GS), int((N1 - N0 + 120) / GS)
         url = ('https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?'
                f'bbox={b[0]},{b[1]},{b[2]},{b[3]}&bboxSR=3857&imageSR=3857&size={w},{h}&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image')
+    elif kind == 'it-pie':  # Piedmont: RIPRESA AEREA ICE 2009-2011 DTM 5 m from airborne lidar (CC BY 4.0, geoportale.piemonte.it)
+        x, y = transform('EPSG:3857', 'EPSG:32632', [cx[0], cx[1], cx[1], cx[0]], [cy[0], cy[0], cy[1], cy[1]])
+        b = (int(min(x)) // 5 * 5, int(min(y)) // 5 * 5, int(max(x)) // 5 * 5 + 5, int(max(y)) // 5 * 5 + 5)
+        url = ('https://geomap.reteunitaria.piemonte.it/ws/taims/rp-01/taimsdtmwcs/wcs_ice_2009_2011_dtm?service=WCS&request=GetCoverage&version=1.0.0'
+               f'&COVERAGE=DTM&CRS=EPSG:32632&BBOX={b[0]},{b[1]},{b[2]},{b[3]}&RESX=5&RESY=5&FORMAT=image/tiff')
+    elif kind == 'au-nsw':  # NSW: Spatial Services' 2 m contours (from its lidar, CC BY 4.0), the land between them interpolated
+        return nsw_contours(cx, cy)
+    elif kind == 'jp':  # GSI 5 m DEM (DEM5A laser survey, then DEM5B photogrammetry, then the 10 m DEM10B), elevation PNG tiles
+        return gsi_tiles(cx, cy)
     else: return warp(kind, GS)
     f = tempfile.NamedTemporaryFile(suffix='.tif', delete=False).name
     open(f, 'wb').write(urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'harrier-course-tool/1.0'}), timeout=300).read())
     z = warp(f, GS); z[(z < -100) | (z > 9000)] = np.nan
     return z
+def nsw_contours(cx, cy):
+    """NSW: no anonymous DEM download (Elvis is an emailed order), but the Elevation and Depth theme's contours (2 m, drawn from
+    its lidar) can be queried: their vertices, every metre or two, triangulated and interpolated onto the grid"""
+    import urllib.request, json as _json
+    from scipy.interpolate import griddata
+    U = 'https://portal.spatial.nsw.gov.au/server/rest/services/NSW_Elevation_and_Depth_Theme/MapServer/2/query'
+    px, py, pz = [], [], []; off = 0
+    while True:
+        q = (f'{U}?geometry={cx[0]},{cy[0]},{cx[1]},{cy[1]}&geometryType=esriGeometryEnvelope&inSR=3857&outSR=3857&spatialRel=esriSpatialRelIntersects'
+             f'&outFields=elevation&returnGeometry=true&resultOffset={off}&resultRecordCount=1000&f=json')
+        d = _json.loads(urllib.request.urlopen(urllib.request.Request(q, headers={'User-Agent': 'harrier-course-tool/1.0'}), timeout=120).read())
+        for f in d.get('features', []):
+            z = f['attributes']['elevation']
+            for path in f['geometry'].get('paths', []):
+                a = np.array(path)
+                for (x0, y0), (x1, y1) in zip(a[:-1], a[1:]):
+                    n = max(1, int(math.hypot(x1 - x0, y1 - y0) / 2)); t = np.arange(n) / n
+                    px.extend(x0 + (x1 - x0) * t); py.extend(y0 + (y1 - y0) * t); pz.extend([z] * n)
+        if not d.get('exceededTransferLimit'): break
+        off += len(d['features'])
+    print('  contours: points', len(pz), 'heights %g..%g' % (min(pz), max(pz)), flush=True)
+    _, w, h, ee, nn = grid(GS)
+    X, Y = np.meshgrid(mx0 + ee * k, my0 + nn * k)
+    Z = griddata((np.array(px), np.array(py)), np.array(pz, np.float32), (X, Y), method='linear').astype(np.float32)
+    from scipy import ndimage as ndi
+    m = np.isnan(Z); Zf = np.where(m, np.nanmean(Z), Z)
+    return np.where(m, np.nan, ndi.gaussian_filter(Zf, 4)).astype(np.float32)  # (8 m: no creases along each line)
+def gsi_tiles(cx, cy):
+    """Japan: GSI's elevation tiles (cyberjapandata.gsi.go.jp/xyz/dem5a_png, 出典: 国土地理院, terms compatible with CC BY 4.0):
+    RGB = round(h * 100) as a 24-bit signed integer, (128, 0, 0) where there's none. The finest that covers each cell wins."""
+    import urllib.request, tempfile, io as _io
+    S0 = 2 * math.pi * R
+    out = None
+    for name, z in (('dem5a_png', 15), ('dem5b_png', 15), ('dem_png', 14)):
+        T = S0 / 2 ** z
+        tx0, tx1 = int((cx[0] + S0 / 2) // T), int((cx[1] + S0 / 2) // T); ty0, ty1 = int((S0 / 2 - cy[1]) // T), int((S0 / 2 - cy[0]) // T)
+        H = np.full(((ty1 - ty0 + 1) * 256, (tx1 - tx0 + 1) * 256), np.nan, np.float32)
+        for ty in range(ty0, ty1 + 1):
+            for tx in range(tx0, tx1 + 1):
+                try: data = urllib.request.urlopen(urllib.request.Request(f'https://cyberjapandata.gsi.go.jp/xyz/{name}/{z}/{tx}/{ty}.png',
+                                                                          headers={'User-Agent': 'harrier-course-tool/1.0'}), timeout=60).read()
+                except Exception: continue
+                a = np.asarray(Image.open(_io.BytesIO(data)).convert('RGB')).astype(np.int64)
+                v = (a[..., 0] << 16) + (a[..., 1] << 8) + a[..., 2]
+                h = np.where(v < 2 ** 23, v, v - 2 ** 24).astype(np.float32) * 0.01; h[v == 2 ** 23] = np.nan
+                H[(ty - ty0) * 256:(ty - ty0 + 1) * 256, (tx - tx0) * 256:(tx - tx0 + 1) * 256] = h
+        f = tempfile.NamedTemporaryFile(suffix='.tif', delete=False).name
+        with rasterio.open(f, 'w', driver='GTiff', width=H.shape[1], height=H.shape[0], count=1, dtype='float32', crs='EPSG:3857',
+                           transform=from_origin(tx0 * T - S0 / 2, S0 / 2 - ty0 * T, T / 256, T / 256), nodata=np.nan) as ds: ds.write(H, 1)
+        zz = warp(f, GS)
+        print('  ', name, 'covers %.0f%%' % (100 * np.isfinite(zz).mean()), flush=True)
+        out = zz if out is None else np.where(np.isnan(out), zz, out)
+        if not np.isnan(out).any(): break
+    return out
 Z = glo30() if o.dtm == 'glo30' else national(o.dtm)
 if np.isnan(Z).all(): sys.exit('no land')
 if np.isnan(Z).any():  # (holes: the nearest)
