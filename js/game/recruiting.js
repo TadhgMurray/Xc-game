@@ -296,8 +296,9 @@ function letters(c, r, s, entry) {
   });
   const rest = fresh.slice(3).map((p) => p.name);
   if (rest.length) {
-    msg(c, { kind: 'letter', title: `${rest.length} more programmes wrote`, text: `Letters from ${rest.join(', ')}.` });
-    news.push(`Letters from ${rest.length} more programmes.`);
+    const more = rest.length === 1 ? 'one more programme' : `${rest.length} more programmes`;
+    msg(c, { kind: 'letter', title: `${more[0].toUpperCase()}${more.slice(1)} wrote`, text: `${rest.length === 1 ? 'A letter' : 'Letters'} from ${rest.join(', ')}.` });
+    news.push(`${rest.length === 1 ? 'A letter' : 'Letters'} from ${more}.`);
   }
   return news;
 }

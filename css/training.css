@@ -115,7 +115,6 @@ button.wd:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
 
 @media (max-width: 760px) {
   .presets { flex-wrap: wrap; gap: 6px; } /* all eight in sight: a picked "Recovery" was off the edge */
-  .presets { flex-wrap: nowrap; overflow-x: auto; margin-right: -14px; padding-bottom: 2px; scrollbar-width: none; }
   .presets .chip { flex: none; }
   .wd { min-height: 58px; padding: 5px 1px 4px; }
   .wd b { font-size: 13px; }

@@ -260,16 +260,22 @@ function workoutRows(list, ath, event) {
 /** @param {Career} c */
 export function workoutPanel(c) {
   const w = W.ensureWk(c), ev = evOf(c), part = or(c.part, 'xc');
-  const lw = w.last;
-  // (the newest lw.n, or all for a save without it: indoor and outdoor track are one part whose weeks both count from 1)
-  const last = lw ? w.log.filter((x) => x.s === lw.s && x.part === lw.part && x.w === lw.w).slice(0, lw.n).reverse() : [];
+  // The newest week of this season's part with workouts in it (a race week, an injured week or one
+  // from last season has none: they used to leave "Week 14" over "Nothing yet this season").
+  // (the newest lw.n of a week, or all for a save without it: indoor and outdoor track are one part whose weeks both count from 1)
+  const lw = w.last?.n && w.last.s === c.season && w.last.part === part ? w.last : null;
+  const i0 = lw ? -1 : w.log.findIndex((x) => x.s === c.season && x.part === part);
+  const run = i0 < 0 ? [] : w.log.slice(i0);
+  const n = run.findIndex((x) => x.s !== run[0].s || x.part !== run[0].part || x.w !== run[0].w);
+  const last = (lw ? w.log.filter((x) => x.s === lw.s && x.part === lw.part && x.w === lw.w).slice(0, lw.n) : run.slice(0, n < 0 ? undefined : n)).reverse();
+  const wkNo = lw?.w ?? run[0]?.w;
   const shapes = w.log.flatMap((x) => (x.shape && x.s === c.season && x.part === part ? [x.shape] : [])).reverse();
   const pred = W.shape5k(c.ath);
   let evs = c.tier === 'hs' ? [1600, 3200] : [1500, 10000];
   if (c.part === 'track') evs = c.track?.events ?? [];
   const body = last.length ? workoutRows(last.map((x) => ({ ...x, label: sessionLabel(x.key), n: x.reps.length, d: x.key === 'racepace' ? W.racepaceSpec(ev).d : REP_D[x.key] ?? 0 })), c.ath, ev)
     : `<p class="muted">Nothing yet this season.</p>`;
-  return `<div class="panel wopanel"><div class="fc-h"><h3>Workouts</h3>${w.last ? `<span class="muted" style="font-size:14px">Week ${w.last.w}</span>` : ''}</div>
+  return `<div class="panel wopanel"><div class="fc-h"><h3>Workouts</h3>${last.length ? `<span class="muted" style="font-size:14px">Week ${wkNo}</span>` : ''}</div>
     ${body}
     <div class="shape"><span class="label">Rested, you'd run</span><p><b class="num">${fmtTime(Math.round(pred), 0)}</b> 5K${evs.map((/** @type {number} */ d) => `, <b class="num">${fmtTime(W.equiv(c.ath, pred, d), d < 3000 ? 1 : 0)}</b> ${d}`).join('')}</p>
     ${shapes.length >= 2 ? `${spark(shapes)}<p class="muted" style="font-size:13px;margin:4px 0 0">${fmtTime(shapes[0], 0)} → ${fmtTime(shapes[shapes.length - 1], 0)}</p>` : ''}</div>

@@ -201,3 +201,5 @@ await import('./ground.test.js');
 await import('./saves.test.js');
 // moments in a race: go with a move, bring a team-mate, the kick, the breakdown; a coach's Go and questions between weeks
 await import('./moments.test.js');
+// bugs found playing long careers and coaching saves: workouts panel, recruiting letters, ...
+await import('./bughunt.test.js');
