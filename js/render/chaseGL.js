@@ -124,7 +124,7 @@ in vec3 vC; in vec4 vW; in vec2 vT; in float vD; in vec3 vN; in vec3 vP;
 uniform sampler2D t0; uniform sampler2D t1; uniform sampler2D t2; uniform sampler2D t3; uniform sampler2D tP;
 uniform vec2 uBias; uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSun; uniform vec3 uSnowC; uniform vec3 uRope;
 uniform vec4 uPh; uniform vec4 uPg; uniform float uLace; uniform vec3 uCam;
-uniform vec4 uUse; // which of the four tiles the mesh has any of anywhere (Mesh.use)
+uniform vec4 uUse; // which of the four tiles the pieces drawn have any of anywhere (Mesh.use)
 out vec4 o;
 float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float vnoise(vec3 p) { // value noise: soft blobs a unit across
@@ -176,7 +176,7 @@ void main() {
     return;
   }
   vec2 uv = vec2(vT.x, -vT.y);
-  // (a tile none of the mesh's corners has any of isn't looked up: its weight is nothing at every pixel, so the sum is
+  // (a tile none of the corners drawn has any of isn't looked up: its weight is nothing at every pixel, so the sum is
   // what it was. Most of the ground is one or two of the four, and each look-up, filtered across its mipmaps, was most
   // of the cost of a pixel)
   vec4 a = uUse.x > 0.0 ? texture(t0, uv) * vW.x : vec4(0.0);
@@ -238,10 +238,10 @@ const SPR = 9; // floats a sprite vertex: x, y, u, v, r, g, b, a, one over its d
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean,
- * photo?: boolean, lace?: boolean, use?: number[], wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number,
+ * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number,
  * parts: Float32Array }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box round them: x0, y0,
- * z0, x1, y1, z1), so only those the lens can see are drawn */
+ * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits) */
 
 export class GroundGL {
   /** @param {View} v @param {boolean} [lazy] its meshes made later, a piece at a time (more) */
@@ -496,10 +496,15 @@ export class GroundGL {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    // which of the four tiles any corner has some of (the rest aren't looked up: uUse)
-    const use = [0, 0, 0, 0];
-    for (let o = 6; o < V.length; o += 13) for (let k = 0; k < 4; k++) if (V[o + k] !== 0) use[k] = 1;
-    return { vao, n: I.length, tex, bias, parts: parts.P, keys: parts.K, use };
+    // which of the four tiles each piece's corners have any of, a bit each (the rest aren't looked up: uUse)
+    const vb = new Uint8Array(V.length / 13), P = parts.P, use = new Uint8Array(P.length / 8);
+    for (let j = 0, o = 6; j < vb.length; j++, o += 13) vb[j] = (V[o] ? 1 : 0) | (V[o + 1] ? 2 : 0) | (V[o + 2] ? 4 : 0) | (V[o + 3] ? 8 : 0);
+    for (let i = 0; i < P.length; i += 8) {
+      let b = 0;
+      for (let k = P[i], e = P[i] + P[i + 1]; k < e; k++) b |= vb[I[k]];
+      use[i / 8] = b;
+    }
+    return { vao, n: I.length, tex, bias, parts: P, keys: parts.K, use };
   }
 
   /** the ground's meshes, a piece at a time (a generator) @returns {Generator<void, void>} */
@@ -1043,7 +1048,6 @@ export class GroundGL {
       gl.uniform2f(u.uBias, m.bias[0], m.bias[1]);
       gl.uniform4f(u.uPg, m.photo && ph ? ph.k : 0, ph?.g[0] ?? 1, ph?.g[1] ?? 1, ph?.g[2] ?? 1);
       gl.uniform1f(u.uLace, m.lace ? 1 : 0);
-      gl.uniform4fv(/** @type {WebGLUniformLocation} */ (this.u?.uUse), m.use ?? ALL);
       m.tex.forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[`t${k}`], k); });
       gl.depthMask(m.bias[0] <= 0 && !m.lines); // the course lies on the ground without hiding it from itself: its
       // stretches over each other are drawn one over the other in a fixed order, not by a depth that flickers between them
@@ -1052,7 +1056,13 @@ export class GroundGL {
       gl.bindVertexArray(m.vao);
       // only the pieces in view (next to each other in the list: drawn in one go)
       const P = m.parts, mode = m.lines || m.wire ? gl.LINES : gl.TRIANGLES, lod = m.lod, K = m.keys, O = this.treeO, near = m.near ?? 0;
-      let a = -1, n = 0;
+      // (pieces drawn together only if they look up the same tiles)
+      const Us = m.use, uUse = /** @type {WebGLUniformLocation} */ (this.u?.uUse);
+      let a = -1, n = 0, ub = -1, set = -1;
+      const go = () => {
+        if (ub !== set) { set = ub; gl.uniform4f(uUse, ub & 1, (ub >> 1) & 1, (ub >> 2) & 1, (ub >> 3) & 1); }
+        gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
+      };
       for (let i = 0; i < P.length; i += 8) {
         if (lod && K && O) { // (its square's middle near the lens or not)
           const key = K[i / 8], d = Math.hypot(O[0] + ((key & 255) + 0.5) * 64 - cam.x, O[1] + ((key >> 8) + 0.5) * 64 - cam.y);
@@ -1060,11 +1070,12 @@ export class GroundGL {
         }
         if (near && Math.hypot(Math.max(P[i + 2] - cam.x, 0, cam.x - P[i + 5]), Math.max(P[i + 3] - cam.y, 0, cam.y - P[i + 6])) > near) continue;
         if (!this.seen(P, i)) continue;
-        if (a >= 0 && a + n === P[i]) { n += P[i + 1]; continue; }
-        if (n) gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
-        a = P[i]; n = P[i + 1];
+        const b = Us ? Us[i / 8] : 15;
+        if (a >= 0 && a + n === P[i] && b === ub) { n += P[i + 1]; continue; }
+        if (n) go();
+        a = P[i]; n = P[i + 1]; ub = b;
       }
-      if (n) gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
+      if (n) go();
     }
     const tf = this.traffic;
     if (tf) { // the cars where they are now (the race's clock)
