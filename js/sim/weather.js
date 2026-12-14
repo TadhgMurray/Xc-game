@@ -35,6 +35,8 @@ export const CLIMATE = {
   kololo: { rain: 0.3 }, fukuoka: { rain: 0.2 }, bydgoszcz: { rain: 0.3, snow: 0.3 },
   mandria: { rain: 0.15, snow: 0.1 },
   belmont: { rain: 0.22 }, mcalpine: { rain: 0.15 }, dannehl: { rain: 0.25, snow: 0.1 },
+  hershey: { rain: 0.25 }, obetz: { rain: 0.25, snow: 0.05 }, rimrock: { rain: 0.2, snow: 0.05 },
+  westwindsor: { rain: 0.3, snow: 0.05 }, watts: { rain: 0.15 },
 };
 // how hard it usually rains on race day at a venue whose usual sky is wet: the calibrated
 // times were run in it, so only rain above (or below) this changes the ground
