@@ -382,10 +382,17 @@ function cloud(t, r2, { w, hgt, bx, by, over, real, lit, shadow }) {
   if (!real) { t.fillStyle = shadow; t.fillRect(0, by - hgt * 0.35, w * 1.2, hgt); }
   t.globalCompositeOperation = 'destination-out';
   // a grey deck's base fades out: cut straight, the thin streaks read as hard grey slabs
+  // (and not along one straight line: faded on a level, a big one overhead still ended in a ruled grey edge)
   if (over) {
-    const cut = t.createLinearGradient(0, by - hgt * 0.45, 0, by);
-    cut.addColorStop(0, 'rgba(0,0,0,0)'); cut.addColorStop(1, '#000');
-    t.fillStyle = cut; t.fillRect(0, by - hgt * 0.45, w * 1.2, hgt * 0.45);
+    const n = 40, sw = (w * 1.2) / n, p1 = r2.range(0, TAU), p2 = r2.range(0, TAU);
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n, end = Math.sin(u * Math.PI);
+      const lift = hgt * (0.1 + 0.3 * (0.5 + 0.3 * Math.sin(u * 7 + p1) + 0.2 * Math.sin(u * 17 + p2)) + 0.35 * (1 - end));
+      const top = by - lift - hgt * 0.4, cut = t.createLinearGradient(0, top, 0, by - lift);
+      cut.addColorStop(0, 'rgba(0,0,0,0)'); cut.addColorStop(1, '#000');
+      t.fillStyle = cut; t.fillRect(i * sw - 0.5, top, sw + 1, hgt * 0.4);
+      t.fillStyle = '#000'; t.fillRect(i * sw - 0.5, by - lift, sw + 1, hgt * 2);
+    }
   }
   t.fillStyle = '#000'; t.fillRect(0, by - hgt * 0.04, w * 1.2, hgt * 2);
   t.globalCompositeOperation = 'source-over';
