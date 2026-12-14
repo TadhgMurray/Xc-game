@@ -256,7 +256,10 @@ export function* solveGround(pts, { C = 4, pad = 120, base = null, bend = GROUND
  * @param {Float64Array} T @param {number[]} pairs @param {boolean} open @param {number} [ease] metres the change
  *   dies away over @returns {Float64Array} the change, by lap metre
  */
-export function agree(T, pairs, open, ease = 40) {
+export function agree(T, pairs, open, ease = 40) { return drive(agreeSteps(T, pairs, open, ease)); }
+/** agree, a few dozen of its steps at a time (or on the worker: buildJobs.js) @param {Float64Array} T
+ * @param {number[]} pairs @param {boolean} open @param {number} [ease] @returns {Generator<void, Float64Array>} */
+export function* agreeSteps(T, pairs, open, ease = 40) {
   const n = T.length, W = 1e3, al = ease ** 4 / 16, np = pairs.length / 3;
   const idx = (/** @type {number} */ p) => (open ? p : ((p % n) + n) % n);
   /** out = A c: the pairs' disagreement, the bending, and the pull to no change @param {Float64Array} c @param {Float64Array} out */
@@ -285,6 +288,7 @@ export function agree(T, pairs, open, ease = 40) {
   for (let i = 0; i < n; i++) { z[i] = r[i] / D[i]; p[i] = z[i]; rz += r[i] * z[i]; bn += b[i] * b[i]; }
   if (!(bn > 0)) return c;
   for (let it = 0; it < 4000; it++) {
+    if (!(it % 32)) yield;
     A(p, Ap);
     let pAp = 0;
     for (let i = 0; i < n; i++) pAp += p[i] * Ap[i];

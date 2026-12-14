@@ -518,17 +518,31 @@ function farTree({ x, R, real, sun, px, r, col, h, yb, cy, salt }, k, ox) {
  * empty canvas round the trunk isn't drawn. The pixel style: the scene's pixel trees.
  * @param {Scn} scn @param {import('../sim/types.js').TreeKind[]} kinds @returns {Record<string, TreeSprite[]>}
  */
-export function treeSprites(scn, kinds) {
+export function treeSprites(scn, kinds) { return drive(treeSpriteSteps(scn, kinds)); }
+/** treeSprites, a tree at a time (Chase.buildSteps) @param {Scn} scn @param {import('../sim/types.js').TreeKind[]} kinds
+ * @returns {Generator<unknown, Record<string, TreeSprite[]>>} */
+export function* treeSpriteSteps(scn, kinds) {
   const sc = scn.sc;
-  return cached(`trees|${scn.bk}|${kinds.join(',')}`, () =>
-      Object.fromEntries(kinds.map((kd) => [kd, Array.from({ length: 6 }, (_, i) => {
-    if (sc.pixel) return { px: sc.makeTree(kd, new RNG(sc.seed + i * 17 + 5), 120) };
-    /** @param {number} hPx */
-    const mk = (hPx) =>
-        (kd === 'autumn' || kd === 'eucalyptus' ? makeTree(scn, kd, new RNG(sc.seed + i * 17 + 5), hPx) :
-        sc.makeTree(kd, new RNG(sc.seed + i * 17), hPx));
-    return { lo: bands(mk(240)), hi: bands(mk(620)) };
-  })])));
+  return yield* cachedSteps(`trees|${scn.bk}|${kinds.join(',')}`, function* () {
+    /** @type {Record<string, TreeSprite[]>} */ const out = {};
+    for (const kd of kinds) {
+      const all = (out[kd] = /** @type {TreeSprite[]} */ ([]));
+      for (let i = 0; i < 6; i++) {
+        if (sc.pixel) all.push({ px: sc.makeTree(kd, new RNG(sc.seed + i * 17 + 5), 120) });
+        else {
+          /** @param {number} hPx */
+          const mk = (hPx) =>
+              (kd === 'autumn' || kd === 'eucalyptus' ? makeTree(scn, kd, new RNG(sc.seed + i * 17 + 5), hPx) :
+              sc.makeTree(kd, new RNG(sc.seed + i * 17), hPx));
+          const lo = bands(mk(240));
+          yield;
+          all.push({ lo, hi: bands(mk(620)) });
+        }
+        yield;
+      }
+    }
+    return out;
+  });
 }
 /**
  * split a sprite into horizontal bands, each with the x extent of what is drawn in it @param {HTMLCanvasElement} c

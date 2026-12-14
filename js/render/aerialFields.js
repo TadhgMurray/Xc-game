@@ -30,8 +30,18 @@ const DIRT = '#c4a274';
  * @returns {Tile[]}
  */
 export function buildFields(v, aw, T, venue) {
+  const g = buildFieldSteps(v, aw, T, venue);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+/**
+ * buildFields, a few rows of the map at a time (ChaseView.plantSteps) @param {View} v
+ * @param {import('./aerialWorld.js').AerialWorld} aw @param {import('./aerialTerrain.js').Terrain} T @param {string} venue
+ * @returns {Generator<void, Tile[]>}
+ */
+export function* buildFieldSteps(v, aw, T, venue) {
   const { w, h, cells } = aw, N = w * h, kind = new Uint8Array(N), lift = new Float32Array(N);
   for (let k = 0; k < N; k++) if (cells[k] === FIELD.lawn || cells[k] === FIELD.track || cells[k] === FIELD.sand) kind[k] = cells[k];
+  yield;
   // a raised field: the lawn round the point, squared off into a flat bank with a small track on it
   /** @type {Raised[]} */ const raised = [];
   for (const [ci, cj, up, ring] of RAISED[venue] ?? []) {
@@ -39,6 +49,7 @@ export function buildFields(v, aw, T, venue) {
     if (!f) continue;
     raised.push(f);
     for (let k = 0; k < N; k++) {
+      if (!(k % 5000)) yield;
       const i = k % w, j = (k - i) / w, [x, y] = aw.world(i, j), [a, b] = f.local(x, y), g = f.at(a, b);
       if (g) { lift[k] = up; kind[k] = g; }
     }
@@ -52,7 +63,9 @@ export function buildFields(v, aw, T, venue) {
     const key = Math.floor(X[p] / B) * 65536 + Math.floor(Y[p] / B);
     let c = grid.get(key); if (!c) grid.set(key, (c = [])); c.push(p);
   }
-  for (let k = 0; k < N; k++) if (kind[k]) {
+  for (let k = 0; k < N; k++) {
+    if (!(k % 5000)) yield;
+    if (!kind[k]) continue;
     const i = k % w, j = (k - i) / w, [x, y] = aw.world(i, j), gx = Math.floor(x / B), gy = Math.floor(y / B);
     for (let u = -2; u <= 2 && kind[k]; u++) for (let t = -2; t <= 2 && kind[k]; t++) for (const p of grid.get((gx + u) * 65536 + gy + t) ?? []) {
       if (Math.hypot(X[p] - x, Y[p] - y) < hwL[p] + 2.5) { kind[k] = 0; break; }
@@ -64,6 +77,7 @@ export function buildFields(v, aw, T, venue) {
   const corner = (i, j) => aw.world(i - 0.5, j - 0.5);
   /** @type {Tile[]} */ const tiles = [];
   for (let tj = 0; tj < h; tj += TILE) for (let ti = 0; ti < w; ti += TILE) {
+    if (!ti) yield;
     /** @type {Tile} */ const tile = { cx: 0, cy: 0, rects: [], walls: [], zMax: -Infinity, r: 0 };
     // runs along each row, merged down the rows while they match
     /** @type {Map<string, { i0: number, i1: number, j0: number, j1: number, g: number }>} */ let open = new Map();

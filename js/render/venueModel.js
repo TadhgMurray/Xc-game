@@ -87,6 +87,12 @@ function courseIndex(v) {
  * @returns {string[]}
  */
 export function cleanVenue(v, near, G0) {
+  const g = cleanVenueSteps(v, near, G0);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+/** cleanVenue, a few buildings or trees at a time @param {View} v @param {ReturnType<typeof courseIndex>} near
+ * @param {(x: number, y: number) => number} G0 @returns {Generator<void, string[]>} */
+export function* cleanVenueSteps(v, near, G0) {
   const notes = /** @type {string[]} */ ([]), f = v.raised?.[0], B = v.blocks ?? [];
   const area = (/** @type {number[][]} */ pts) => {
     let a = 0;
@@ -96,6 +102,7 @@ export function cleanVenue(v, near, G0) {
   const drop = new Set();
   const order = [...B.keys()].sort((a, b) => area(B[b].pts) - area(B[a].pts));
   for (const [k, i] of order.entries()) {
+    if (!(k % 2)) yield;
     const b = B[i], pts = /** @type {[number, number][]} */ (b.pts), sp = samplePoly(pts);
     if (order.slice(0, k).some((j) => !drop.has(j) && (sp.some(([x, y]) => inPoly(B[j].pts, x, y)) ||
         samplePoly(B[j].pts).some(([x, y]) => inPoly(pts, x, y))))) { drop.add(i); notes.push(`a building inside a bigger one: left out`); continue; }
@@ -108,7 +115,9 @@ export function cleanVenue(v, near, G0) {
   }
   if (v.blocks) v.blocks = B.filter((_, i) => !drop.has(i));
   let trees = 0;
+  let cells = 0;
   for (const [key, ts] of v.aTrees ?? []) {
+    if (!(++cells % 16)) yield;
     const keep = ts.filter((t) => {
       const n = near(t.x, t.y, 30);
       return !((n && n[1] < v.hwL[Math.min(v.lap - 1, Math.round(n[0]))] + 0.8) || (f && inPoly(f.top, t.x, t.y)) ||
@@ -123,6 +132,14 @@ export function cleanVenue(v, near, G0) {
 
 /** cleanVenue() for the view, as it sets the venue up (chase.js) @param {View} v */
 export function cleanVenueOf(v) { const near = courseIndex(v); return cleanVenue(v, near, groundOf(v, near)); }
+/** cleanVenueOf, a piece at a time @param {View} v @returns {Generator<void, string[]>} */
+export function* cleanVenueOfSteps(v) {
+  const near = courseIndex(v);
+  yield;
+  const G0 = groundOf(v, near);
+  yield;
+  return yield* cleanVenueSteps(v, near, G0);
+}
 
 /**
  * The ground graded as a site is: a level pad under each building (its footprint's middling height), banked

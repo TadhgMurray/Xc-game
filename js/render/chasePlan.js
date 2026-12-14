@@ -45,15 +45,21 @@ function bendsOf(X, Y, lap, n, open = false) {
 }
 
 // a course traced line for line off a map (Mt. SAC) keeps the corners the tracing made where a road meets a
-// road: there every bend is eased to a radius of at least 2.6 half-widths, and never under 10 m
-let traced = false;
-/** how far a bend at p is from being wide enough (> 0: too tight) @param {Arr} K @param {Arr} hwL @param {number} p */
-const over = (K, hwL, p) => Math.abs(K[p]) * (traced ? Math.max(hwL[p] * 2.6, 10) : hwL[p] * MARGIN) - 1;
+// road (traced): there every bend is eased to a radius of at least 2.6 half-widths, and never under 10 m
+/** how far a bend at p is from being wide enough (> 0: too tight) @param {Arr} K @param {Arr} hwL @param {number} p
+ * @param {boolean} traced */
+const over = (K, hwL, p, traced) => Math.abs(K[p]) * (traced ? Math.max(hwL[p] * 2.6, 10) : hwL[p] * MARGIN) - 1;
 
 /** @param {Plan} plan @param {boolean} [exact] a course traced off its map, corners and all @returns {Plan} */
 export function chasePlan(plan, exact = false) {
+  const g = chasePlanSteps(plan, exact);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+/** chasePlan, a few of its passes at a time (ChaseView.buildSteps) @param {Plan} plan @param {boolean} [exact]
+ * @returns {Generator<void, Plan>} */
+export function* chasePlanSteps(plan, exact = false) {
   let P = plans.get(plan);
-  if (!P) { traced = exact; plans.set(plan, (P = ease(plan))); traced = false; }
+  if (!P) { P = yield* ease(plan, exact); plans.set(plan, P); }
   return P;
 }
 
@@ -84,12 +90,12 @@ function smoothPass(X, Y, w, k, { rad, open }) {
   return respace(nx, ny, lap, lap, { open });
 }
 
-/** @param {Plan} plan @returns {Plan} */
-function ease(plan) {
+/** @param {Plan} plan @param {boolean} traced @returns {Generator<void, Plan>} */
+function* ease(plan, traced) {
   const { lap, n, hwL } = plan, open = !!plan.open;
   if (!(lap > 60)) return plan;
   let tight = false;
-  for (let p = 0; p < lap && !tight; p++) tight = over(plan.K, hwL, p) > 0;
+  for (let p = 0; p < lap && !tight; p++) tight = over(plan.K, hwL, p, traced) > 0;
   if (!tight) return plan;
   const wrap = wrapper(lap, open);
   /** @type {Arr} */ let X = Float64Array.from(plan.X.subarray(0, lap));
@@ -106,11 +112,12 @@ function ease(plan) {
     rad[p] = Math.round(Math.min(40, Math.max(4, m / 51)));
   }
   for (let it = 0; it < (traced ? 600 : 200); it++) {
+    yield;
     // fully near a bend that's too tight, tapering off over a course width or two either side
     w.fill(0);
     let any = false;
     for (let p = 0; p < lap; p++) {
-      if (over(K, hwL, p) <= 0) continue;
+      if (over(K, hwL, p, traced) <= 0) continue;
       any = true;
       const R = Math.round(Math.max(12, hwL[p] * 2.5));
       for (let j = -R; j <= R; j++) {
@@ -121,11 +128,14 @@ function ease(plan) {
     if (!any) break;
     for (let p = 0; p < lap; p++) used[p] = Math.max(used[p], w[p]);
     [X, Y] = smoothPass(X, Y, w, 0.6, { rad, open });
+    yield;
     K = bendsOf(X, Y, lap, lap, open).K;
   }
   // a last light pass where the line was eased takes out any ripple the passes left
   for (let it = 0; it < 2; it++) [X, Y] = smoothPass(X, Y, used, 1, { rad: new Int32Array(lap).fill(4), open });
+  yield;
   const [OX, OY] = respace(X, Y, lap, n, { T: Float32Array, open });
+  yield;
   return { ...plan, X: OX, Y: OY, ...bendsOf(OX, OY, lap, n, open) };
 }
 

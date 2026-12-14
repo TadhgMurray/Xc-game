@@ -15,7 +15,7 @@
 import { clamp, mix, shade, rgba, RNG, hashStr } from '../util.js';
 import { PxBatch, pxChaseStrip, rnd as H1 } from './pixelGround.js';
 import { cached, lookKey } from './bakeCache.js';
-import { AUTUMN, TP, TPPM, makeTiles, skyPanoSteps, lines, treeSprites } from './chaseBaked.js';
+import { AUTUMN, TP, TPPM, makeTiles, skyPanoSteps, lines, treeSprites, treeSpriteSteps } from './chaseBaked.js';
 import { thing, barrier, arch } from './chaseProps.js';
 import { courseClearGrid } from './sceneryShared.js';
 import { aerialWorld, pavedGround } from './aerialWorld.js';
@@ -595,6 +595,8 @@ export class ChaseScenery {
   }
   /** @param {import('../sim/types.js').TreeKind[]} kinds */
   loadTrees(kinds) { this.spr = treeSprites(this, kinds); }
+  /** loadTrees, a tree at a time @param {import('../sim/types.js').TreeKind[]} kinds @returns {Generator<unknown, void>} */
+  *loadTreeSteps(kinds) { this.spr = yield* treeSpriteSteps(this, kinds); }
   /**
    * Draw one tree (from chase.js): the sprite in bands (its shadow goes down with the ground, shadows()).
    * @param {Ctx} ctx @param {Tree} t @param {Proj} p

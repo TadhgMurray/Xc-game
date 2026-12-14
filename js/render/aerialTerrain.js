@@ -177,6 +177,7 @@ export function* buildTerrainSteps(v, aw, zLap, rough, gnd = null) {
   // olive across each far hillside
   /** @type {string[][]} */ const col = new Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    if (!i && !(j & 7)) yield;
     let r = 0, g = 0, b = 0, w = 0;
     for (let t = -2; t <= 2; t++) for (let u = -2; u <= 2; u++) {
       const a = i + u, c = j + t;
@@ -193,6 +194,7 @@ export function* buildTerrainSteps(v, aw, zLap, rough, gnd = null) {
   // and each cell's colour as the 3 by 3 round it: cell by cell, a far hillside was a stack of flat slabs
   /** @type {string[][]} */ const soft = new Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    if (!i && !(j & 7)) yield;
     soft[j * nx + i] = Array.from({ length: FAR }, (_, s) => {
       let r = 0, g = 0, b = 0, w = 0;
       for (let t = -1; t <= 1; t++) for (let u = -1; u <= 1; u++) {
@@ -212,7 +214,9 @@ export function* buildTerrainSteps(v, aw, zLap, rough, gnd = null) {
   // each corner's colour close by, the cells round it averaged: near cells are drawn in pieces shaded between their
   // corners, as one flat colour each a hillside beside the trail was a wall of hard-edged boxes
   const CR = new Float32Array(N1 * (ny + 1) * 3);
+  yield;
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+    if (!i && !(j & 15)) yield;
     let r = 0, g = 0, b = 0, w = 0;
     for (const [a, c] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) {
       if (a < 0 || c < 0 || a >= nx || c >= ny) continue;
@@ -222,6 +226,7 @@ export function* buildTerrainSteps(v, aw, zLap, rough, gnd = null) {
   }
   // the far colours as numbers, for the pieces a middle-distance cell is shaded in between its corners
   const RGB = new Uint8Array(nx * ny * FAR * 3);
+  yield;
   for (let k = 0; k < nx * ny; k++) for (let s = 0; s < FAR; s++) RGB.set(hexToRgb(soft[k][s]), (k * FAR + s) * 3);
   return { x0, y0, C, nx, ny, Z, col: soft, off, CR, RGB, gnd };
 }

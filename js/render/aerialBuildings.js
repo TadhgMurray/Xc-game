@@ -19,8 +19,17 @@ const ROOF = '#a9a59b', GLASS = '#4a5561';
  * @returns {Block[]}
  */
 export function placeBlocks(v, at, list, zAt) {
+  const g = placeBlockSteps(v, at, list, zAt);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+/** placeBlocks, a few buildings at a time (ChaseView.plantSteps) @param {View} v
+ * @param {{ k: number, ox: number, oy: number }} at @param {number[][]} list @param {(p: number) => number} zAt
+ * @returns {Generator<void, Block[]>} */
+export function* placeBlockSteps(v, at, list, zAt) {
   const { X, Y, lap } = v, out = [];
+  let n = 0;
   for (const [h, ...c] of list) {
+    if (!(++n % 16)) yield;
     /** @type {[number, number][]} */
     const pts = [];
     for (let i = 0; i < c.length; i += 2) pts.push([c[i] * at.k + at.ox, -c[i + 1] * at.k + at.oy]);

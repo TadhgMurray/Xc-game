@@ -5,7 +5,7 @@
 // numbers either way.
 
 import { clamp } from '../util.js';
-import { solveGround, meshZ } from './ground.js';
+import { solveGround, agreeSteps, meshZ } from './ground.js';
 import { gridLodSteps } from './groundLod.js';
 import { treeGeometry } from './lidar.js';
 import { roadGeom, bldGeom } from './chaseRoads.js';
@@ -200,7 +200,7 @@ export async function photoPixels(url) {
 
 /** the jobs, by name: each a generator of the numbers asked for */
 export const JOBS = /** @type {Record<string, (...a: any[]) => Generator<unknown, any>>} */ ({
-  parts, treeMeshes, gridJob, nearField, osmGeom, solveGround, photoBytes,
+  parts, treeMeshes, gridJob, nearField, osmGeom, solveGround, agree: agreeSteps, photoBytes,
 });
 /** those the worker makes its own way (async) */
 export const ASYNC = /** @type {Record<string, (...a: any[]) => Promise<any>>} */ ({ photoBytes: photoPixels });

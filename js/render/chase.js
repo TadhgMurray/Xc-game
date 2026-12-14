@@ -13,7 +13,7 @@ import { trackProps } from './stadium.js';
 import { ovalOf, bankLift, bankAmount } from '../data/oval.js';
 import { chaseGround, chaseItems, runnerShift } from './steeple.js';
 import { ChaseScenery } from './chaseScenery.js';
-import { chasePlan } from './chasePlan.js';
+import { chasePlanSteps } from './chasePlan.js';
 import { backdrop } from './chaseBaked.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, arch, ROPE, EX, inF, dropAt, underBridge,
@@ -24,11 +24,11 @@ import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems } from './mtsacProps.js';
 import { GROUND_COL } from './aerialWorld.js';
-import { placeBlocks, blockItems } from './aerialBuildings.js';
-import { buildFields, fieldItems } from './aerialFields.js';
-import { cleanVenueOf } from './venueModel.js';
+import { placeBlockSteps, blockItems } from './aerialBuildings.js';
+import { buildFieldSteps, fieldItems } from './aerialFields.js';
+import { cleanVenueOfSteps } from './venueModel.js';
 import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
-import { agree, drive, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
+import { drive, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
 import { job, wait, WAIT } from './buildPool.js';
 import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
@@ -153,7 +153,7 @@ export class ChaseView {
   /** the same, a piece at a time: a generator, yielding between pieces (warmUp drives it a few milliseconds a frame) */
   *buildSteps() {
     const sc = this.sc, course = sc.course, plan = sc.race.plan;
-    Object.assign(this, course.track ? plan : chasePlan(plan, !!course.exact)); // cross country: tight bends eased out
+    Object.assign(this, course.track ? plan : yield* chasePlanSteps(plan, !!course.exact)); // cross country: tight bends eased out
     this.geom = course.track ? ovalOf(course) : null;
     this.indoor = !!course.indoor;
     if (this.indoor) this.hall = this.buildHall();
@@ -161,7 +161,7 @@ export class ChaseView {
     yield;
     this.scn = course.track ? null : new ChaseScenery(this); // cross country: ground, sky and race-day scenery
     // the track's trees (cross country trees are the scenery's own)
-    if (this.scn) this.scn.loadTrees(sc.treeKinds);
+    if (this.scn) yield* this.scn.loadTreeSteps(sc.treeKinds);
     else this.spr = Object.fromEntries(
         sc.treeKinds.map((kd) =>
         [kd, Array.from({ length: 6 }, (_, i) => sc.makeTree(kd, new RNG(sc.seed + i * 17), 360))]));
@@ -226,13 +226,13 @@ export class ChaseView {
       yield;
       this.terrain = yield* buildTerrainSteps(this, this.scn.aerial, (p) => elevLap(p) * EX, sc.theme.rough, this.gnd);
       yield* this.plantAerial(clear, elevLap);
-      this.blocks = placeBlocks(this, this.placed ?? { k: this.mk, ox: 0, oy: 0 }, AERIALS[course.id]?.buildings ?? [],
+      this.blocks = yield* placeBlockSteps(this, this.placed ?? { k: this.mk, ox: 0, oy: 0 }, AERIALS[course.id]?.buildings ?? [],
           (p) => elevLap(p) * EX);
       const T = this.terrain;
       const land = landOf(this); // (the ground as drawn: the one ground, the venue's land past it)
       for (const b of this.blocks) b.z = Math.min(...b.pts.map(([x, y]) => land(x, y))); // on the land, its low corner
       yield;
-      this.fields = buildFields(this, this.scn.aerial, T, course.id);
+      this.fields = yield* buildFieldSteps(this, this.scn.aerial, T, course.id);
       yield;
       for (const b of this.blocks) for (const r of this.raised) { // a building on a raised field stands on its top
         const [a, c] = r.local(b.pts.reduce((m, p) => m + p[0], 0) / b.pts.length, b.pts.reduce((m, p) => m + p[1], 0) / b.pts.length);
@@ -244,7 +244,7 @@ export class ChaseView {
       }
       // as the venue's model has it (venueModel.js): no building inside another or half on the field, none half buried
       // in a slope by the course, no tree on the course or in a building
-      cleanVenueOf(this);
+      yield* cleanVenueOfSteps(this);
     }
   }
   /**
@@ -314,7 +314,7 @@ export class ChaseView {
     const all = lidarTrees(L), bare = this.sc.theme.trees === 'bare';
     /** @type {number[]} the scrub by the course: x, y, radius, height */ const scrub = [];
     for (let i = 0; i < all.length; i++) {
-      if (!(i % 200)) yield;
+      if (!(i % 50)) yield;
       const t = all[i], gx = Math.floor(t.x / G), gy = Math.floor(t.y / G);
       let best = -1, bd = 1e9;
       for (let u = -4; u <= 4; u++) for (let w = -4; w <= 4; w++) {
@@ -575,12 +575,14 @@ export class ChaseView {
     // 15 m; fitted as they are, the ground went between them with a sharp bend in each (a crease across the
     // course). So first their heights are made to agree, by the least smooth change along each (ground.js agree):
     // the rest of the course keeps its own heights.
+    yield;
     const pairs = this.sharedGround();
+    yield;
     if (pairs.length) {
       // the more they disagree, the longer the change is spread: a 15 m step eased in over 40 m was a crease
       let most = 0;
       for (let k = 0; k < pairs.length; k += 3) most = Math.max(most, Math.abs(T[pairs[k]] - T[pairs[k + 1]]) * pairs[k + 2]);
-      const c = agree(T, pairs, open, clamp(20 + most * 8, 40, 160));
+      const c = /** @type {Float64Array} */ (yield* wait(job('agree', [T, pairs, open, clamp(20 + most * 8, 40, 160)]))); // (on the worker)
       for (let k = 0; k < of.length; k++) if (of[k] >= 0) P[4 * k + 2] += c[of[k]];
     }
     yield;
