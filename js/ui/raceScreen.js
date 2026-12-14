@@ -3,6 +3,7 @@
 
 import { esc, clamp, fmtTime, fmtPace, ordinal, store } from '../util.js';
 import { Scene } from '../render/scene.js';
+import { waitedSince } from '../render/buildPool.js';
 import { drawProfile, drawMap } from '../render/overview.js';
 import { shortName } from '../sim/athlete.js';
 import { takeDial, DIP_M, GO_M } from '../sim/race.js';
@@ -33,7 +34,7 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
  * @typedef {{ cam: Cam | null, camT: number, pickT: number, spectating: boolean, speed: number, paused: boolean, acc: number,
  *   lastEv: number, raf: number, ended: boolean, autoSlowed: boolean, boardT: number, tab: string, playerDoneShown: boolean,
  *   userSpeedAt: number, countdown: number, contact: number, viewBefore?: string, wxText?: string, ch?: number,
- *   startOver?: boolean, roomT?: number | null, lasting?: Partial<Record<string, number>>, warm?: boolean, doneAt?: number,
+ *   startOver?: boolean, roomT?: number | null, lasting?: Partial<Record<string, number>>, warm?: boolean, warmMarked?: boolean, doneAt?: number,
  *   turnPaused?: boolean }} State
  * @typedef {{ app: App, race: Race, root: HTMLElement, scene: RaceScene, state: State, overlay: (html: string) => HTMLElement,
  *   closeOverlay: () => void, setSpeed: (s: number, user?: boolean) => void, end: () => void, finishNow: () => void,
@@ -718,8 +719,10 @@ class RaceView {
     if (!state.warm && (sheet || state.paused)) for (let k = 0; k < (sheet ? 1 : 3) && !state.warm; k++) state.warm = warmUp();
     // (a running race: as much as a frame can take. Never spun on until done: while a course's land and trees are still
     // downloading it can't be, and the download can't finish while the page is busy spinning)
-    else if (!state.warm) { const t0 = performance.now(); while (!(state.warm = warmUp()) && performance.now() - t0 < (FILM ? 20000 : 60)); }
+    // (nor once it is waiting on the worker: nothing for the page to do but draw meanwhile)
+    else if (!state.warm) { const t0 = performance.now(); while (!(state.warm = warmUp()) && performance.now() - t0 < (FILM ? 20000 : 60) && !waitedSince(t0)); }
     if (!state.warm) return;
+    if (!state.warmMarked) { state.warmMarked = true; globalThis.performance?.mark?.('harrier-warm'); } // (for tools timing the way in)
     if (mp?.draw) mp.draw(state.paused ? 0 : dt); else scene.frame(state.paused ? 0 : dt);
   }
   playerDone() {

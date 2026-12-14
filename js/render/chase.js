@@ -28,7 +28,8 @@ import { placeBlocks, blockItems } from './aerialBuildings.js';
 import { buildFields, fieldItems } from './aerialFields.js';
 import { cleanVenueOf } from './venueModel.js';
 import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
-import { agree, drive, fitGroundSteps, groundZ } from './ground.js';
+import { agree, drive, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
+import { job, wait, WAIT } from './buildPool.js';
 import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
 import { lidarOf, lidarPending, lidarTrees } from './lidar.js';
@@ -133,7 +134,7 @@ export class ChaseView {
   /** @type {Float64Array[] | undefined} */ _strips; // each strip's corners on the map, and their bounds (reground)
   /** @type {Sample[] | undefined} */ _S;
   /** @type {HTMLCanvasElement | undefined} */ _ghost;
-  /** @type {Generator<void, void> | undefined} */ _bs;
+  /** @type {Generator<unknown, void> | undefined} */ _bs;
   /** @type {((x: number, y: number, m: number) => boolean) | undefined} */ _fanClr; // the build, begun a piece at a time (warmUp)
   /** @type {boolean | undefined} */ glWarm;
 
@@ -174,7 +175,7 @@ export class ChaseView {
   clearOf() { return courseClearGrid(this.X, this.Y, this.hwL, this.lap, 2); }
   /** Where the mills stand (this.millSide) and the trees (this.buckets, by lap position, 8 m a bucket). */
   plant() { drive(this.plantSteps()); }
-  /** plant, a piece at a time @returns {Generator<void, void>} */
+  /** plant, a piece at a time @returns {Generator<unknown, void>} */
   *plantSteps() {
     const sc = this.sc, tr = sc.track, course = sc.course, lap = tr.lap, { X, Y, TX, TY, hwL } = this;
     const clear = this.clearOf();
@@ -309,10 +310,11 @@ export class ChaseView {
       const k = KEY(Math.floor(X[p] / G), Math.floor(Y[p] / G));
       let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(p);
     }
+    yield;
     const all = lidarTrees(L), bare = this.sc.theme.trees === 'bare';
     /** @type {number[]} the scrub by the course: x, y, radius, height */ const scrub = [];
     for (let i = 0; i < all.length; i++) {
-      if (!(i % 800)) yield;
+      if (!(i % 200)) yield;
       const t = all[i], gx = Math.floor(t.x / G), gy = Math.floor(t.y / G);
       let best = -1, bd = 1e9;
       for (let u = -4; u <= 4; u++) for (let w = -4; w <= 4; w++) {
@@ -349,6 +351,7 @@ export class ChaseView {
       x0 = Math.floor(x0 - 4); y0 = Math.floor(y0 - 4);
       const nx = Math.ceil(x1 + 4 - x0), ny = Math.ceil(y1 + 4 - y0), H = new Uint8Array(nx * ny);
       for (let k = 0; k < scrub.length; k += 4) {
+        if (!(k % 4000)) yield;
         const cx = scrub[k] - x0, cy = scrub[k + 1] - y0, rr = scrub[k + 2], h = Math.min(255, Math.round(scrub[k + 3] * 10));
         for (let j = Math.max(0, Math.floor(cy - rr)); j <= Math.min(ny - 1, Math.ceil(cy + rr)); j++)
           for (let i = Math.max(0, Math.floor(cx - rr)); i <= Math.min(nx - 1, Math.ceil(cx + rr)); i++)
@@ -540,7 +543,7 @@ export class ChaseView {
    * @param {(p: number) => number} elevRaw the profile's height at lap metre p (unexaggerated)
    */
   buildGround(elevRaw) { drive(this.buildGroundSteps(elevRaw)); }
-  /** buildGround, a piece at a time @param {(p: number) => number} elevRaw @returns {Generator<void, void>} */
+  /** buildGround, a piece at a time @param {(p: number) => number} elevRaw @returns {Generator<unknown, void>} */
   *buildGroundSteps(elevRaw) {
     const { X, Y, TX, TY, K, hwL, lap } = this, tr = this.sc.track, open = this.openEnd();
     /** @type {number[]} */ const pts = [];
@@ -591,7 +594,11 @@ export class ChaseView {
       const lx0 = Lm.x0 + 8, lx1 = Lm.x0 + Lm.nx * Lm.step - 8, ly0 = Lm.y0 + 8, ly1 = Lm.y0 + Lm.ny * Lm.step - 8;
       pad = clamp(Math.max(x0 - lx0, lx1 - x1, y0 - ly0, ly1 - y1), 120, 600);
     }
-    const G = yield* fitGroundSteps(P, { base, pad });
+    // (solved on the worker, the base's heights it needs worked out here first: buildPool.js)
+    const G = yield* fitGroundSteps(P, { base, pad, *solve(pts, o) {
+      const at = yield* groundBase(pts, o);
+      return yield* wait(job('solveGround', [pts, { C: o.C, pad: o.pad, bend: o.bend ?? GROUND_BEND, stretch: o.stretch ?? GROUND_STRETCH, at }]));
+    } });
     this.gnd = G;
     this.zc = new Float32Array(lap);
     for (let p = 0; p < lap; p++) this.zc[p] = groundZ(G, X[p], Y[p]);
@@ -679,17 +686,28 @@ export class ChaseView {
     const sc = this.sc;
     if (!this.ready && lidarPending(sc.course.id)) return false; // (its land and trees still loading)
     if (!this.ready) { // a few milliseconds of it a call: all at once it was seconds of a frozen page on the way in
+      // (none more this call once it waits on the worker: buildPool.js)
       const g = (this._bs ??= this.buildSteps()), t0 = performance.now();
-      while (performance.now() - t0 < 12) if (g.next().done) { this._bs = undefined; break; }
+      while (performance.now() - t0 < 8) {
+        const r = g.next();
+        if (r.done) { this._bs = undefined; break; }
+        // (waiting on the worker: the sky and the tree lines meanwhile, which don't need what it makes)
+        if (r.value === WAIT) { this.warmScn(t0); break; }
+      }
       return false;
     }
-    if (this.scn && !this.warmed) {
-      this.lens(sc.W, sc.H - sc.insetBottom);
-      if (!this.scn.warm(sc.H - sc.insetBottom)) return false;
-      this.warmed = true;
-    }
+    if (this.scn && !this.warmScn(performance.now())) return false;
     if (!this.glWarm) { this.glWarm = this.glOn(true)?.more() ?? true; return false; } // the 3D ground's meshes, before the first frame
     return true;
+  }
+  /** the scenery's pictures the first frame needs (the sky a cloud at a time, the tree lines), as many as fit a few
+   * milliseconds from t0: true once they're all made @param {number} t0 */
+  warmScn(t0) {
+    const sc = this.sc, scn = this.scn;
+    if (!scn || this.warmed) return true;
+    this.lens(sc.W, sc.H - sc.insetBottom);
+    while (!(this.warmed = scn.warm(sc.H - sc.insetBottom)) && performance.now() - t0 < 8);
+    return this.warmed;
   }
   /** the lens for a picture W wide with Hv of it in view, aimed by setCamera @param {number} W @param {number} Hv */
   lens(W, Hv) {

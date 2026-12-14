@@ -57,7 +57,8 @@ for (const d of ['img', 'fonts', 'stats']) copyTree(path.join(ROOT, d), path.joi
 
 // the game: js/main.js and everything it imports, with each mode's own code split off
 await esbuild.build({
-  entryPoints: [path.join(ROOT, 'js/main.js')], outdir: path.join(DIST, 'js'), bundle: true, splitting: true,
+  // (and the worker the behind view is made on, its own entry: render/buildPool.js finds it by the page's link to it)
+  entryPoints: [path.join(ROOT, 'js/main.js'), path.join(ROOT, 'js/buildWorker.js')], outdir: path.join(DIST, 'js'), bundle: true, splitting: true,
   format: 'esm', minify: true, target: ['es2022'], legalComments: 'none', chunkNames: 'c/[hash]', logLevel: 'warning',
 });
 // the stylesheets, each on its own (the page loads most of them after first paint)

@@ -1,0 +1,107 @@
+// The behind view's making, the heavy number work of it (buildJobs.js), sent to a worker (js/buildWorker.js) so the page
+// goes on drawing meanwhile: a job is started, and whoever wants its answer waits on it a frame at a time (wait). With
+// no worker to be had (none in this browser, it failed to load or to run, a test in Node, a film: tools/film.cjs drives
+// the page on its own clock), or when the answer is wanted at once (sync), the job runs here instead, as it always did:
+// the same numbers either way.
+
+import { JOBS } from './buildJobs.js';
+import { driving } from './ground.js';
+
+/** yielded by a making that is waiting on the worker: nothing more to do this frame (GroundGL.more, ChaseView.warmUp) */
+export const WAIT = Symbol('wait');
+
+/** @typedef {{ name: string, args: any[], done: boolean, value?: any, sent: boolean, t0: number }} Job */
+
+const Q = typeof location !== 'undefined' ? location.search : '';
+// (a film: the page is driven a step at a time on its own clock and spins until each piece is made; ?worker films it
+// with one all the same, ?noworker plays without)
+let off = typeof Worker === 'undefined' || /[?&]noworker\b/.test(Q) || (/[?&]film\b/.test(Q) && !/[?&]worker\b/.test(Q));
+/** how many workers at most: two, so the trees and the land are made side by side, where there are cores for them */
+const MAX = Math.max(1, Math.min(2, ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2) - 1));
+/** how long (ms) a job is waited for before it is made here after all (a worker that never answers) */
+const PATIENCE = 30000;
+/** @type {{ w: Worker, n: number }[]} the workers, and how many jobs each has */ const ws = [];
+/** @type {Map<number, Job & { at: { n: number } }>} */ const pend = new Map();
+let seq = 0;
+
+/** the worker's script: as the page names it (the build gives it a version: scripts/build.mjs), else beside main.js */
+function workerUrl() {
+  const el = typeof document !== 'undefined' ? document.getElementById('build-worker') : null;
+  return new URL(el?.getAttribute('href') ?? 'js/buildWorker.js', typeof document !== 'undefined' ? document.baseURI : location.href);
+}
+
+/** no worker from now on: the jobs sent and not yet answered are made here when waited on */
+function fail(/** @type {unknown} */ e) {
+  if (!off) console.warn('build worker unavailable, building in the page', e);
+  off = true;
+  for (const j of pend.values()) j.sent = false;
+  pend.clear();
+  for (const o of ws.splice(0)) o.w.terminate();
+}
+
+/** a worker for the next job: the one with fewest on hand, or a new one if they're all busy @returns {{ w: Worker, n: number } | null} */
+function worker() {
+  if (off) return null;
+  const free = ws.reduce((a, o) => (!a || o.n < a.n ? o : a), /** @type {{ w: Worker, n: number } | null} */ (null));
+  if (free && (!free.n || ws.length >= MAX)) return free;
+  try {
+    const o = { w: new Worker(workerUrl(), { type: 'module' }), n: 0 };
+    o.w.onmessage = (e) => {
+      const { id, r, err } = e.data, j = pend.get(id);
+      if (!j) return;
+      pend.delete(id); j.at.n--;
+      if (err) { j.sent = false; console.warn('build job failed on the worker, made in the page', err); return; }
+      j.value = r; j.done = true;
+    };
+    o.w.onerror = (e) => { e.preventDefault?.(); fail(e.message || 'error'); };
+    o.w.onmessageerror = (e) => fail(e);
+    ws.push(o);
+    return o;
+  } catch (e) { fail(e); }
+  return null;
+}
+
+/**
+ * Start a job (buildJobs.js JOBS[name] with args): on a worker if there is one (its arguments copied to it, so they
+ * stay here, unchanged, for the page to make it with should the worker fail). @param {string} name @param {any[]} args
+ * @returns {Job}
+ */
+export function job(name, args) {
+  /** @type {Job} */ const j = { name, args, done: false, sent: false, t0: performance.now() };
+  const o = driving() ? null : worker(); // (wanted at once: made here when waited on)
+  if (o) {
+    const id = ++seq;
+    try { o.w.postMessage({ id, name, args }); j.sent = true; o.n++; pend.set(id, Object.assign(j, { at: o })); } catch (e) { console.warn('build job not sent', e); }
+  }
+  return j;
+}
+
+/**
+ * A job's answer: waited for a frame at a time (yielding WAIT) while the worker makes it; made here, a piece at a time,
+ * if it can't be, or at once if it's wanted at once (the making is being driven to its end: ground.js drive).
+ * @param {Job} j @returns {Generator<unknown, any>}
+ */
+export function* wait(j) {
+  while (!j.done && j.sent && !driving() && performance.now() - j.t0 < PATIENCE) { WAITED = performance.now(); yield WAIT; }
+  if (j.done) return j.value;
+  j.sent = false;
+  return yield* JOBS[j.name](...j.args);
+}
+let WAITED = -Infinity;
+/** whether a making waited on the worker since t (performance.now()): no use spinning on it (raceScreen.js) @param {number} t */
+export const waitedSince = (t) => WAITED >= t;
+
+/** a job started and waited on @param {string} name @param {any[]} args */
+export function* run(name, args) { return yield* wait(job(name, args)); }
+
+/** whether jobs go to a worker (not in a film, nor where there is none) */
+export const workerOn = () => !off;
+
+/** the typed arrays' buffers in a job's answer (to move to the page, not copy) @param {any} v @param {Set<ArrayBuffer>} [out] */
+export function buffersOf(v, out = new Set(), depth = 0) {
+  if (!v || typeof v !== 'object' || depth > 6) return out;
+  if (ArrayBuffer.isView(v)) { if (v.buffer instanceof ArrayBuffer) out.add(v.buffer); return out; }
+  if (Array.isArray(v)) { for (const x of v) if (x && typeof x === 'object') buffersOf(x, out, depth + 1); return out; }
+  for (const k in v) buffersOf(v[k], out, depth + 1);
+  return out;
+}

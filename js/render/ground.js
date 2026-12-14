@@ -10,6 +10,8 @@
 // smooth (a thin plate) everywhere else; where two stretches that touch disagree it takes the height
 // between them, eased in along each. Only the picture: the race runs on the profile.
 
+import { clamp } from '../util.js';
+
 /** @typedef {{ x0: number, y0: number, C: number, nx: number, ny: number, Z: Float32Array }} Ground
  *   nx by ny cells of C metres from (x0, y0); Z the height at each of the (nx + 1) by (ny + 1) corners */
 
@@ -38,6 +40,25 @@ export function groundZ(G, x, y) {
   return z;
 }
 
+/** The ground's height straight between its corners, as the mesh has it @param {Ground} G @param {number} x @param {number} y */
+export function gridZ(G, x, y) {
+  const fx = clamp((x - G.x0) / G.C, 0, G.nx), fy = clamp((y - G.y0) / G.C, 0, G.ny);
+  const i = Math.min(G.nx - 1, Math.floor(fx)), j = Math.min(G.ny - 1, Math.floor(fy)), u = fx - i, w = fy - j;
+  const N = G.nx + 1, Z = G.Z, q = j * N + i;
+  return (Z[q] * (1 - u) + Z[q + 1] * u) * (1 - w) + (Z[q + N] * (1 - u) + Z[q + N + 1] * u) * w;
+}
+
+/**
+ * The ground's height at a world point as its mesh is drawn: each cell two triangles, split from its corner (i + 1, j)
+ * to (i, j + 1) (groundLod.js). @param {Ground} G @param {number} x @param {number} y
+ */
+export function meshZ(G, x, y) {
+  const fx = clamp((x - G.x0) / G.C, 0, G.nx), fy = clamp((y - G.y0) / G.C, 0, G.ny);
+  const i = Math.min(G.nx - 1, Math.floor(fx)), j = Math.min(G.ny - 1, Math.floor(fy)), u = fx - i, w = fy - j;
+  const N = G.nx + 1, Z = G.Z, q = j * N + i, z00 = Z[q], z10 = Z[q + 1], z01 = Z[q + N], z11 = Z[q + N + 1];
+  return u + w <= 1 ? z00 + u * (z10 - z00) + w * (z01 - z00) : z11 + (1 - u) * (z01 - z11) + (1 - w) * (z10 - z11);
+}
+
 /** the ground's stiffness against bending (against the course's heights): tools/groundcheck.mjs tries others */
 export let GROUND_BEND = 30;
 /** and against stretching: bending alone carried every slope on out from the course for ever (the land 700 m up
@@ -56,11 +77,21 @@ export const setBend = (b) => { GROUND_BEND = b; };
  */
 export const fitGround = (pts, o = {}) => drive(fitGroundSteps(pts, o));
 /** A generator run to its end: what it returns. @template T @param {Generator<unknown, T>} g @returns {T} */
-export function drive(g) { let r; while (!(r = g.next()).done); return /** @type {T} */ (r.value); }
+export function drive(g) {
+  DRIVING++;
+  try { let r; while (!(r = g.next()).done); return /** @type {T} */ (r.value); } finally { DRIVING--; }
+}
+let DRIVING = 0;
+/** whether a generator is being run to its end now (drive): what it waits on must be made at once (buildPool.js) */
+export const driving = () => DRIVING > 0;
+/** @typedef {{ C?: number, pad?: number, base?: ((x: number, y: number) => number) | null, bend?: number, stretch?: number,
+ *   at?: { pts: Float64Array, grid: Float64Array } | null,
+ *   solve?: (pts: Float64Array, o: GroundOpts) => Generator<unknown, Ground> }} GroundOpts
+ * at: the base's heights at the points and at the finest grid's corners, worked out beforehand (groundBase), instead of
+ * base; solve: what solves it (a worker, buildPool.js), else solveGround here */
 /**
  * fitGround a piece at a time: it yields between the solver's steps, so whoever drives it can let the page breathe.
- * @param {Float64Array} pts @param {{ C?: number, pad?: number, base?: ((x: number, y: number) => number) | null,
- *   bend?: number, stretch?: number }} [o] @returns {Generator<void, Ground>}
+ * @param {Float64Array} pts @param {GroundOpts} [o] @returns {Generator<unknown, Ground>}
  */
 export function* fitGroundSteps(pts, o = {}) {
   // the same points (the same course, another race) make the same ground: kept from the last few, it's not solved again
@@ -69,27 +100,50 @@ export function* fitGroundSteps(pts, o = {}) {
   const key = `${h}|${pts.length}|${o.C}|${o.pad}|${o.bend ?? GROUND_BEND}|${o.stretch ?? GROUND_STRETCH}|${o.base ? 'b' : ''}`;
   const hit = fitted.get(key);
   if (hit) return hit;
-  const g = yield* solveGround(pts, o);
+  const g = yield* (o.solve ?? solveGround)(pts, o);
   fitted.set(key, g);
   if (fitted.size > 4) fitted.delete(/** @type {string} */ (fitted.keys().next().value));
   return g;
 }
 /** @type {Map<string, Ground>} */
 const fitted = new Map();
-/** @param {Float64Array} pts @param {{ C?: number, pad?: number, base?: ((x: number, y: number) => number) | null,
- *   bend?: number, stretch?: number }} [o] @returns {Generator<void, Ground>} */
-function* solveGround(pts, { C = 4, pad = 120, base = null, bend = GROUND_BEND, stretch = GROUND_STRETCH } = {}) {
+/** the box the ground is solved over: the points' with pad round them @param {Float64Array} pts @param {number} pad */
+function boxOf(pts, pad) {
   const n = pts.length / 4;
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, tm = 0, wm = 0;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (let k = 0; k < n; k++) {
     const x = pts[4 * k], y = pts[4 * k + 1];
     x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
   }
-  x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+  return [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
+}
+/**
+ * The base's heights where solveGround wants them (o.at): at each point, and at each corner of the finest grid, the
+ * same numbers it would ask base for (a generator: it yields every few rows). @param {Float64Array} pts
+ * @param {GroundOpts} o @returns {Generator<void, { pts: Float64Array, grid: Float64Array } | null>}
+ */
+export function* groundBase(pts, { C = 4, pad = 120, base = null } = {}) {
+  if (!base) return null;
+  const n = pts.length / 4, [x0, y0, x1, y1] = boxOf(pts, pad), P = new Float64Array(n);
+  for (let k = 0; k < n; k++) { P[k] = base(pts[4 * k], pts[4 * k + 1]); if (!(k % 20000)) yield; }
+  const nx = Math.ceil((x1 - x0) / C), ny = Math.ceil((y1 - y0) / C), N1 = nx + 1, G = new Float64Array(N1 * (ny + 1));
+  for (let j = 0; j <= ny; j++) {
+    for (let i = 0; i <= nx; i++) G[j * N1 + i] = base(x0 + i * C, y0 + j * C);
+    if (!(j % 40)) yield;
+  }
+  return { pts: P, grid: G };
+}
+/** @param {Float64Array} pts @param {GroundOpts} [o] @returns {Generator<void, Ground>} */
+export function* solveGround(pts, { C = 4, pad = 120, base = null, bend = GROUND_BEND, stretch = GROUND_STRETCH, at = null } = {}) {
+  const n = pts.length / 4;
+  const [x0, y0, x1, y1] = boxOf(pts, pad);
+  let tm = 0, wm = 0;
   // what the points want over the base
   const t = new Float64Array(n), w = new Float64Array(n);
   for (let k = 0; k < n; k++) {
-    t[k] = pts[4 * k + 2] - (base ? base(pts[4 * k], pts[4 * k + 1]) : 0); w[k] = pts[4 * k + 3];
+    let b = 0;
+    if (at) b = at.pts[k]; else if (base) b = base(pts[4 * k], pts[4 * k + 1]);
+    t[k] = pts[4 * k + 2] - b; w[k] = pts[4 * k + 3];
     tm += t[k] * w[k]; wm += w[k];
   }
   tm /= wm || 1;
@@ -188,7 +242,9 @@ function* solveGround(pts, { C = 4, pad = 120, base = null, bend = GROUND_BEND, 
   const Z = new Float32Array(N1 * (P.ny + 1));
   for (let j = 0; j <= P.ny; j++) for (let i = 0; i <= P.nx; i++) {
     const q = j * N1 + i, x = x0 + i * P.c, y = y0 + j * P.c;
-    Z[q] = P.R[q] + tm + (base ? base(x, y) : 0);
+    let b = 0;
+    if (at) b = at.grid[q]; else if (base) b = base(x, y);
+    Z[q] = P.R[q] + tm + b;
   }
   return { x0, y0, C: P.c, nx: P.nx, ny: P.ny, Z };
 }
