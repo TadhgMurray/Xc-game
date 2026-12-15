@@ -303,9 +303,14 @@ export class GroundGL {
     // a lost context (the GPU reset, too many contexts open) is noticed, and the view goes on without it (ChaseView.frame)
     /** @type {boolean} */ this.lost = false;
     this.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
+    // (where the browser compiles shaders off the page's thread, its programs are compiled and linked now, all of
+    // them, and asked about only once they're done (linkSteps), while the meshes are made: asking at once waited on each)
+    /** @type {{ COMPLETION_STATUS_KHR: number } | null} */ this.par = lazy ? gl.getExtension('KHR_parallel_shader_compile') : null;
     this.prog = this.program(VS, FS);
+    /** @type {WebGLProgram | null} the sprites' program, begun (sprites) */ this.sp0 = this.par ? this.link(SVS, SFS) : null;
     /** @type {{ p: WebGLProgram, u: Record<string, WebGLUniformLocation | null> } | null} ZFS (zPass) */
     this.zp = null;
+    /** @type {WebGLProgram | null | undefined} its program, begun (linkSteps) */ this.zp0 = undefined;
     /** @type {{ fb: WebGLFramebuffer, t: WebGLTexture, w: number, h: number } | null | undefined} where zPass draws */
     this.zs = undefined;
     /** @type {Mesh[]} */ this.meshes = [];
@@ -319,14 +324,14 @@ export class GroundGL {
   /** its context let go of now, rather than whenever the garbage collector gets to it (a browser allows only so many) */
   dispose() { if (!this.lost) { this.lost = true; this.gl.getExtension('WEBGL_lose_context')?.loseContext(); } }
   /** the rest of the meshes, at once */
-  finish() { if (this.pend) { drive(this.pend); this.pend = null; this.sprites(); } }
+  finish() { if (this.pend) { drive(this.pend); this.pend = null; if (!this.lost) this.sprites(); } }
   /** a few milliseconds more of them: true once they're all made (none more this call once they wait on the worker)
    * @param {number} [ms] */
   more(ms = 8) {
     const t0 = performance.now();
     while (this.pend && performance.now() - t0 < ms) {
       const r = this.pend.next();
-      if (r.done) { this.pend = null; this.sprites(); } else if (r.value === WAIT) break;
+      if (r.done) { this.pend = null; if (!this.lost) this.sprites(); } else if (r.value === WAIT) break;
     }
     return !this.pend;
   }
@@ -378,15 +383,7 @@ export class GroundGL {
 
   // ---------------------------------------------------------------- the things standing on the ground
   sprites() {
-    const gl = this.gl, p = /** @type {WebGLProgram} */ (gl.createProgram());
-    for (const [type, src] of /** @type {[number, string][]} */ ([[gl.VERTEX_SHADER, SVS], [gl.FRAGMENT_SHADER, SFS]])) {
-      const sh = /** @type {WebGLShader} */ (gl.createShader(type));
-      gl.shaderSource(sh, src); gl.compileShader(sh);
-      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(String(gl.getShaderInfoLog(sh)));
-      gl.attachShader(p, sh);
-    }
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(String(gl.getProgramInfoLog(p)));
+    const gl = this.gl, p = this.linked(this.sp0 ?? this.link(SVS, SFS));
     this.sprog = p;
     this.su = { uSize: gl.getUniformLocation(p, 'uSize'), t: gl.getUniformLocation(p, 't') };
     this.svao = /** @type {WebGLVertexArrayObject} */ (gl.createVertexArray());
@@ -544,23 +541,64 @@ export class GroundGL {
     this.sn = 0; this.runs = []; this.boxes = []; this.profs = []; this.dirty = [Infinity, Infinity, -Infinity, -Infinity];
   }
 
-  /** @param {string} vs @param {string} fs */
-  program(vs, fs) {
+  /**
+   * A program compiled and linked, not yet asked whether that worked (linked does). @param {string} vs @param {string} fs
+   * @param {(p: WebGLProgram) => void} [bind] before it's linked (its attributes' places)
+   */
+  link(vs, fs, bind) {
     const gl = this.gl, p = /** @type {WebGLProgram} */ (gl.createProgram());
     for (const [type, src] of /** @type {[number, string][]} */ ([[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]])) {
       const s = /** @type {WebGLShader} */ (gl.createShader(type));
       gl.shaderSource(s, src); gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(String(gl.getShaderInfoLog(s)));
       gl.attachShader(p, s);
     }
+    bind?.(p);
     gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(String(gl.getProgramInfoLog(p)));
+    return p;
+  }
+  /** a program begun by link, once it's checked: its shaders compiled and it linked, else an error with why
+   * @param {WebGLProgram} p */
+  linked(p) {
+    const gl = this.gl;
+    if (gl.getProgramParameter(p, gl.LINK_STATUS)) return p;
+    for (const s of gl.getAttachedShaders(p) ?? []) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(String(gl.getShaderInfoLog(s)));
+    throw new Error(String(gl.getProgramInfoLog(p)));
+  }
+  /** whether a program begun by link is done compiling and linking (always, where that can't be asked) @param {WebGLProgram} p */
+  done(p) { return !this.par || !!this.gl.getProgramParameter(p, this.par.COMPLETION_STATUS_KHR); }
+  /** @param {string} vs @param {string} fs */
+  program(vs, fs) {
+    const p = this.link(vs, fs);
+    if (!this.par) this.uniforms(this.linked(p)); // (else once it's done: linkSteps)
+    return p;
+  }
+  /** the ground's program's uniforms, once it's linked @param {WebGLProgram} p */
+  uniforms(p) {
+    const gl = this.gl;
     /** @type {Record<string, WebGLUniformLocation | null>} */ this.u = {};
     for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uRope', 't0', 't1', 't2', 't3', 'tP',
       'uPh', 'uPg', 'uLace', 'uUse', 'uGrid', 'gA', 'gB', 'uZ', 'tZ']) {
       this.u[k] = gl.getUniformLocation(p, k);
     }
-    return p;
+  }
+  /**
+   * The programs compiled off the page's thread (par), waited for a frame at a time while they're compiled, then checked
+   * (an error, as compiling at once would have thrown, ends the 3D ground: drawn without it); and the depth pass's
+   * program begun too, its corners where the ground's are. @returns {Generator<unknown, boolean>} false: it failed
+   */
+  *linkSteps() {
+    if (!this.par) return true;
+    while (!this.done(this.prog)) yield WAIT;
+    try { this.uniforms(this.linked(this.prog)); } catch (e) { console.warn('3D ground unavailable', e); this.lost = true; return false; }
+    this.zp0 ??= this.zLink();
+    return true;
+  }
+  /** the depth pass's program begun (zPass), its corners where the ground's program has them */
+  zLink() {
+    const gl = this.gl;
+    return this.link(VS, ZFS, (p) => {
+      for (const a of ['aP', 'aC', 'aW', 'aN']) { const loc = gl.getAttribLocation(this.prog, a); if (loc >= 0) gl.bindAttribLocation(p, loc, a); }
+    });
   }
 
   /** a texture from a tile canvas, repeating, mipmapped (far off it is its own average: no shimmer) @param {HTMLCanvasElement} c */
@@ -729,6 +767,7 @@ export class GroundGL {
     for (const [k, c] of Object.entries(T)) { tex[k] = this.texture(c); yield; }
     this.photo = yield* this.photoOf(photoJ);
     yield;
+    if (!(yield* this.linkSteps())) return; // (the programs, before the first mesh's corners are laid out for them)
     const near = yield* this.wait(nearJ);
     if (v.terrain) this.meshes.push({ ...yield* this.landMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
     yield;
@@ -1358,13 +1397,7 @@ export class GroundGL {
       this.zs = { fb, t, w, h };
     }
     if (!this.zp) { // (its corners where FS's are: the same VAOs)
-      const p = /** @type {WebGLProgram} */ (gl.createProgram());
-      for (const [type, src] of /** @type {[number, string][]} */ ([[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, ZFS]])) {
-        const sh = /** @type {WebGLShader} */ (gl.createShader(type));
-        gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(p, sh);
-      }
-      for (const a of ['aP', 'aC', 'aW', 'aN']) { const loc = gl.getAttribLocation(this.prog, a); if (loc >= 0) gl.bindAttribLocation(p, loc, a); }
-      gl.linkProgram(p);
+      const p = this.zp0 ?? this.zLink();
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { this.zs = null; return null; }
       /** @type {Record<string, WebGLUniformLocation | null>} */ const u = {};
       for (const k of ['uCam', 'uRot', 'uLens', 'uSize']) u[k] = gl.getUniformLocation(p, k);
