@@ -7,9 +7,10 @@
 
 /** @typedef {{ roads: any[][], blds: number[][], rails?: number[][] }} OsmFeat the roads, buildings and railways round a venue (js/data/osm, tools/lidar/osmfeat.py) */
 /** @typedef {{ x0: number, y0: number, z0: number, step: number, nx: number, ny: number, H: Float32Array,
- *   T: Int16Array, nt: number, photo: HTMLCanvasElement | HTMLImageElement | null, box: [number, number, number, number],
- *   osm: OsmFeat | null }} Lidar
- *   box: the photo's ground, x0 y0 x1 y1; osm: its roads and buildings, where they've been gathered */
+ *   T: Int16Array, nt: number, photo: HTMLCanvasElement | HTMLImageElement | null, bytes: Blob | null,
+ *   box: [number, number, number, number], osm: OsmFeat | null }} Lidar
+ *   box: the photo's ground, x0 y0 x1 y1; osm: its roads and buildings, where they've been gathered; bytes: the photo's
+ *   file as it came, for the worker to decode its pixels from (chaseGL.js photoOf) without fetching it again */
 
 /** the venues measured, each its data module (esbuild makes each a chunk of its own, fetched only for a race there);
  * its photo is img/<id>-aerial.jpg and the photo's ground (x0, y0, x1, y1 in game metres) is the module's box */
@@ -124,11 +125,11 @@ const NO_PHOTO = new Set(['abbotstown', 'belgrade', 'holyrood', 'kololo', 'moesg
 const RAW = new Map();
 const KEEP = 4;
 
-/** @param {string} id @param {HTMLImageElement | null} ph */
-function unpack(id, ph) {
+/** @param {string} id @param {HTMLImageElement | null} ph @param {Blob | null} [bytes] */
+function unpack(id, ph, bytes = null) {
   const r = /** @type {{ L: any, D: Uint16Array, T: Int16Array, O: OsmFeat | null }} */ (RAW.get(id)), { L, D } = r, H = new Float32Array(D.length);
   for (let k = 0; k < D.length; k++) H[k] = L.z0 + D[k] / 20;
-  DONE.set(id, { x0: L.x0, y0: L.y0, z0: L.z0, step: L.step, nx: L.nx, ny: L.ny, H, T: r.T, nt: L.nt, photo: ph, box: L.box ?? OLDBOX[id], osm: r.O });
+  DONE.set(id, { x0: L.x0, y0: L.y0, z0: L.z0, step: L.step, nx: L.nx, ny: L.ny, H, T: r.T, nt: L.nt, photo: ph, bytes, box: L.box ?? OLDBOX[id], osm: r.O });
   for (const k of DONE.keys()) { if (DONE.size <= KEEP) break; if (k !== id) DONE.delete(k); }
 }
 
@@ -137,12 +138,25 @@ export function loadLidar(id) {
   const h = HAS[id];
   if (!h || PEND.has(id)) return;
   if (DONE.has(id)) { const v = DONE.get(id); DONE.delete(id); DONE.set(id, /** @type {Lidar | null} */ (v)); return; } // (now the most recent)
+  /** @type {Promise<[HTMLImageElement, Blob | null] | null>} */
   const photo = new Promise((res) => {
     if (typeof Image === 'undefined' || NO_PHOTO.has(id)) { res(null); return; }
-    const im = new Image();
-    // (decoded off the page's thread before it's handed on: drawn first, it was decoded there, 50 ms and more)
-    im.onload = () => { im.decode().then(() => res(im), () => res(im)); }; im.onerror = () => res(null);
-    try { im.src = new URL(`img/${id}-aerial.jpg`, document.baseURI).href; } catch { res(null); }
+    let url = '';
+    try { url = new URL(`img/${id}-aerial.jpg`, document.baseURI).href; } catch { res(null); return; }
+    /** @param {string} src @param {Blob | null} bytes */
+    const picture = (src, bytes) => {
+      const im = new Image(), done = () => { if (bytes) URL.revokeObjectURL(src); res([im, bytes]); };
+      // (decoded off the page's thread before it's handed on: drawn first, it was decoded there, 50 ms and more)
+      im.onload = () => { im.decode().then(done, done); };
+      im.onerror = () => { if (bytes) URL.revokeObjectURL(src); res(null); };
+      im.src = src;
+    };
+    // (fetched once, its bytes kept: the picture is made from them, and the worker that decodes its pixels for the 3D
+    // ground is handed the same bytes. Each fetching it, it came down twice, two megabytes and more. Where it can't be
+    // fetched so (a page opened from a file), the picture fetches it itself, as before)
+    if (typeof fetch !== 'function' || typeof URL.createObjectURL !== 'function') { picture(url, null); return; }
+    fetch(url).then((r) => (r.ok ? r.blob() : null)).then((b) => { if (b) picture(URL.createObjectURL(b), b); else res(null); },
+      () => picture(url, null));
   });
   const osm = RAW.has(id) || !OSM_HAS[id] ? Promise.resolve(null) : OSM_HAS[id]().then((m) => m.OSM).catch(() => null);
   const data = RAW.has(id) ? Promise.resolve(null) : Promise.all([h(), osm]).then(([m, O]) => {
@@ -151,7 +165,7 @@ export function loadLidar(id) {
     RAW.set(id, { L: { ...L, dem: null, trees: null }, D: new Uint16Array(bin(L.dem)), T: new Int16Array(bin(L.trees)), O });
     L.dem = null; L.trees = null; // (the text, a third bigger than what it holds)
   });
-  PEND.set(id, Promise.all([data, photo]).then(([, ph]) => unpack(id, /** @type {HTMLImageElement | null} */ (ph)))
+  PEND.set(id, Promise.all([data, photo]).then(([, ph]) => unpack(id, ph?.[0] ?? null, ph?.[1] ?? null))
     .catch((e) => { console.warn('LiDAR unavailable', e); DONE.set(id, null); }).finally(() => PEND.delete(id)));
 }
 /** whether a venue's LiDAR is still on its way @param {string} id */

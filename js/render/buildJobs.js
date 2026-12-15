@@ -180,16 +180,21 @@ export function* osmGeom(osm, G) {
 /**
  * The venue's photograph's pixels (RGBA, as WebGL would have them from the picture: GroundGL.photoOf), decoded off the
  * page's thread: only on the worker (photoPixels); here, none, and the photograph goes up from the picture itself.
- * @param {string} url @returns {Generator<void, { w: number, h: number, px: Uint8Array } | null>}
+ * @param {string | Blob} src its address, or its file's bytes as the page fetched them (lidar.js)
+ * @returns {Generator<void, { w: number, h: number, px: Uint8Array } | null>}
  */
 // eslint-disable-next-line require-yield
-export function* photoBytes(url) { void url; return null; }
-/** photoBytes on the worker @param {string} url @returns {Promise<{ w: number, h: number, px: Uint8Array } | null>} */
-export async function photoPixels(url) {
+export function* photoBytes(src) { void src; return null; }
+/** photoBytes on the worker @param {string | Blob} src @returns {Promise<{ w: number, h: number, px: Uint8Array } | null>} */
+export async function photoPixels(src) {
   if (typeof OffscreenCanvas === 'undefined' || typeof globalThis.createImageBitmap === 'undefined') return null;
-  const r = await fetch(url);
-  if (!r.ok) return null;
-  const bm = await globalThis.createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'default' });
+  let blob = typeof src === 'string' ? null : src;
+  if (!blob) {
+    const r = await fetch(/** @type {string} */ (src));
+    if (!r.ok) return null;
+    blob = await r.blob();
+  }
+  const bm = await globalThis.createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'default' });
   const w = bm.width, h = bm.height, c = new OffscreenCanvas(w, h), x = c.getContext('2d');
   if (!x) return null;
   x.drawImage(bm, 0, 0);

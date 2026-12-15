@@ -718,8 +718,9 @@ export class GroundGL {
     // corners are to the course, the roads and buildings round it (OpenStreetMap), the trees)
     const nearJ = this.nearJob(), osm = lidarOf(sc.course.id)?.osm;
     const osmJ = osm ? this.job('osmGeom', [osm, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }]) : null;
-    const im = lidarOf(sc.course.id)?.photo, noPhoto = !im || /** @type {any} */ (globalThis).__noPhoto;
-    const photoJ = !noPhoto && 'src' in im ? this.job('photoBytes', [im.src]) : null;
+    const Lp = lidarOf(sc.course.id), im = Lp?.photo, noPhoto = !im || /** @type {any} */ (globalThis).__noPhoto;
+    // (the photo's bytes as the page fetched them, where it kept them: not fetched again)
+    const photoJ = !noPhoto && 'src' in im ? this.job('photoBytes', [Lp?.bytes ?? im.src]) : null;
     if (!noPhoto) yield* this.photoTintSteps(); // (first: photoPix, for the trees, changes it)
     const treeJ = yield* this.treeJob();
     const T = cached(`tiles|${v.scn?.bk ?? sc.course.id}`, () => makeTiles(th, sc.gfx === 'real', v.scn?.seed ?? 1));
