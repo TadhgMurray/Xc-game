@@ -226,16 +226,54 @@ function blockMode(src, at, B) {
  * @returns {Uint32Array<ArrayBuffer>} w x h
  */
 export function modeDown(src, w, h, ss, cover) {
-  const W = w * ss, out = new Uint32Array(w * h);
+  return modeDownInto(src, [w, h, ss, cover], new Uint32Array(w * h));
+}
+/**
+ * modeDown into out (at least w * h long; its first w * h written, clear where nothing shows): the one and two
+ * subpixel blocks the sprites are baked at worked out directly, with no scratch lists.
+ * @template {Uint32Array} T
+ * @param {Uint32Array} src @param {number[]} size [w, h, ss, cover] @param {T} out @returns {T}
+ */
+export function modeDownInto(src, [w, h, ss, cover], out) {
+  const W = w * ss, n = w * h;
+  if (cover > ss * ss) { out.fill(0, 0, n); return out; }
+  if (ss === 1 && cover >= 1) {
+    for (let i = 0; i < n; i++) { const v = src[i]; out[i] = v >>> 24 < 128 ? 0 : (v | 0xff000000) >>> 0; }
+    return out;
+  }
+  if (ss === 2 && cover >= 1) {
+    for (let py = 0, b = 0; py < h; py++) {
+      for (let px = 0, at = 2 * py * W; px < w; px++, b++, at += 2) out[b] = mode4(src[at], src[at + 1], src[at + W], src[at + W + 1], cover);
+    }
+    return out;
+  }
   const B = { W, ss, cover, cols: new Uint32Array(ss * ss), cnt: new Uint8Array(ss * ss) };
   for (let py = 0, b = 0; py < h; py++) {
     const row0 = py * ss * W;
-    for (let px = 0; px < w; px++, b++) {
-      const c = blockMode(src, row0 + px * ss, B);
-      if (c) out[b] = c;
-    }
+    for (let px = 0; px < w; px++, b++) out[b] = blockMode(src, row0 + px * ss, B);
   }
   return out;
+}
+/**
+ * blockMode of a 2 x 2 block (a, c above d, e): the commonest of those at least half opaque, the first seen of those
+ * as common, or 0 with fewer than cover of them
+ * @param {number} a @param {number} c @param {number} d @param {number} e @param {number} cover
+ */
+// eslint-disable-next-line max-params -- the block's four, kept in registers
+function mode4(a, c, d, e, cover) {
+  const ia = a >>> 24 >= 128, ic = c >>> 24 >= 128, id = d >>> 24 >= 128, ie = e >>> 24 >= 128;
+  if (+ia + +ic + +id + +ie < cover) return 0;
+  const oa = (a | 0xff000000) >>> 0, oc = (c | 0xff000000) >>> 0, od = (d | 0xff000000) >>> 0, oe = (e | 0xff000000) >>> 0;
+  // each in turn, counted against all four; a later one only if more common
+  const na = ia ? 1 + +(ic && oc === oa) + +(id && od === oa) + +(ie && oe === oa) : 0;
+  const nc = ic ? +(ia && oa === oc) + 1 + +(id && od === oc) + +(ie && oe === oc) : 0;
+  const nd = id ? +(ia && oa === od) + +(ic && oc === od) + 1 + +(ie && oe === od) : 0;
+  const ne = ie ? +(ia && oa === oe) + +(ic && oc === oe) + +(id && od === oe) + 1 : 0;
+  let best = oa, bn = na;
+  if (nc > bn) { best = oc; bn = nc; }
+  if (nd > bn) { best = od; bn = nd; }
+  if (ne > bn) best = oe;
+  return best;
 }
 
 /**
@@ -244,11 +282,18 @@ export function modeDown(src, w, h, ss, cover) {
  * @param {Uint32Array} px @param {number} w @param {number} h @param {number} [k] @returns {Uint32Array<ArrayBuffer>}
  */
 export function outline(px, w, h, k = 0.62) {
-  const out = px.slice(), ink = [26, 20, 28];
-  /** @param {number} v @param {number} sh @param {number} c */
-  const dk = (v, sh, c) => Math.round(((v >> sh) & 255) + (c - ((v >> sh) & 255)) * k) << sh;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x;
+  return outlineInto(px, w, h, px.slice(), k);
+}
+/**
+ * outline into out (w * h long, not px): px's first w * h copied into it, and the edge put round them.
+ * @template {Uint32Array} T
+ * @param {Uint32Array} px @param {number} w @param {number} h @param {T} out @param {number} [k] @returns {T}
+ */
+// eslint-disable-next-line max-params -- outline's, and where to
+export function outlineInto(px, w, h, out, k = 0.62) {
+  if (out !== px) out.set(px.length === w * h ? px : px.subarray(0, w * h));
+  const T = inkFor(k), TR = T[0], TG = T[1], TB = T[2];
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
     if (px[i] >>> 24) continue;
     // the first of left, right, below and above that is drawn (tried in turn, with no array made a pixel)
     let v = 0;
@@ -257,9 +302,23 @@ export function outline(px, w, h, k = 0.62) {
     else if (y < h - 1 && px[i + w] >>> 24) v = px[i + w];
     else if (y > 0 && px[i - w] >>> 24) v = px[i - w];
     if (!v) continue;
-    out[i] = (0xff000000 | dk(v, 16, ink[2]) | dk(v, 8, ink[1]) | dk(v, 0, ink[0])) >>> 0;
+    out[i] = (0xff000000 | (TB[(v >> 16) & 255] << 16) | (TG[(v >> 8) & 255] << 8) | TR[v & 255]) >>> 0;
   }
   return out;
+}
+/** @type {Map<number, Uint8Array[]>} each outline darkness's channel tables */
+const INK = new Map();
+/**
+ * each channel's value (0 to 255) taken k of the way to the outline's ink: red, green, blue tables @param {number} k
+ * @returns {Uint8Array[]}
+ */
+function inkFor(k) {
+  let T = INK.get(k);
+  if (T) return T;
+  const ink = [26, 20, 28];
+  T = ink.map((c) => Uint8Array.from({ length: 256 }, (_, v) => Math.round(v + (c - v) * k)));
+  INK.set(k, T);
+  return T;
 }
 
 /** rgb (0xRRGGBB) of every opaque colour in a sprite @param {Uint32Array} px */
@@ -290,6 +349,12 @@ export function bake(w, h, draw, o = {}) {
  * @param {number} w @param {number} h @param {(x: CanvasRenderingContext2D) => void} draw @param {BakeOpts} [o]
  */
 export function bakePx(w, h, draw, { ss = 3, cover = 3, line = true } = {}) {
+  const px = modeDown(rasterize(w, h, draw, ss), w, h, ss, cover);
+  return line ? outline(px, w, h) : px;
+}
+/** w x h drawn at ss subpixels a pixel on the scratch canvas: its subpixels, RGBA little-endian @param {number} w
+ * @param {number} h @param {(x: CanvasRenderingContext2D) => void} draw @param {number} ss */
+function rasterize(w, h, draw, ss) {
   const W = w * ss, H = h * ss;
   if (!scratch || scratch.canvas.width < W || scratch.canvas.height < H) {
     const c = document.createElement('canvas');
@@ -300,8 +365,23 @@ export function bakePx(w, h, draw, { ss = 3, cover = 3, line = true } = {}) {
   x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H);
   x.setTransform(ss, 0, 0, ss, 0, 0);
   x.save(); draw(x); x.restore();
-  const px = modeDown(new Uint32Array(x.getImageData(0, 0, W, H).data.buffer), w, h, ss, cover);
-  return line ? outline(px, w, h) : px;
+  return new Uint32Array(x.getImageData(0, 0, W, H).data.buffer);
+}
+/** @type {Uint32Array} */
+let tmp = new Uint32Array(4096);
+/**
+ * bakePx with no outline, with no array made for it: at one subpixel a pixel, in the array the canvas's pixels were read
+ * into (own: the caller's, w * h long, to keep or use again), else in a scratch array kept from bake to bake, good only
+ * until the next bakeTemp (its first w * h are the pixels). For a sprite worked on further and kept as an array of its
+ * own, with none made and let go each bake.
+ * @param {number} w @param {number} h @param {(x: CanvasRenderingContext2D) => void} draw @param {{ ss: number, cover: number }} o
+ * @returns {{ px: Uint32Array, own: boolean }}
+ */
+export function bakeTemp(w, h, draw, { ss, cover }) {
+  const src = rasterize(w, h, draw, ss);
+  if (ss === 1) return { px: modeDownInto(src, [w, h, ss, cover], src), own: true }; // (each pixel from its own subpixel)
+  if (tmp.length < w * h) tmp = new Uint32Array(Math.max(w * h, tmp.length * 2));
+  return { px: modeDownInto(src, [w, h, ss, cover], tmp), own: false };
 }
 
 // --- the run cycle --------------------------------------------------------------------------

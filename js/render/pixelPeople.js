@@ -6,18 +6,18 @@
 // read. Unusual poses (a fall, a dip, a barrier) are baked fresh each frame.
 
 import { computePose, drawRunnerFigure, drawRunnerBack, drawSpectator, drawSpectatorFront, kitFor } from './runner.js';
-import { bake, bakePx, outline, band, frameOf, phaseOf } from './pixel.js';
-import { FineLayer, proxyOf, shadeSprite } from './pixelFine.js';
-import { freeze, profileFrom } from './chaseGL.js';
+import { bake, bakeTemp, outlineInto, frameOf, phaseOf } from './pixel.js';
+import { FineLayer, proxyOf, shadeInto } from './pixelFine.js';
+import { PixelImage } from './chaseGL.js';
 
 /** @typedef {import('./runner.js').Pose} Pose */
 /** @typedef {import('./runner.js').BackOpts} BackOpts */
 /** @typedef {import('./sceneryShared.js').Fan} Fan */
 /** @typedef {import('./sceneryShared.js').DrawnRunner} DrawnRunner */
 /**
- * A baked sprite: fine pixels, the proxy and its canvas, the origin (art pixels) and the size it
- * was baked for (k, fine pixels a metre).
- * @typedef {import('./pixelFine.js').FineSprite & { cv: HTMLCanvasElement, ox: number, oy: number,
+ * A baked sprite: fine pixels, the proxy as the 3D picture draws it (cv) and its canvas once one is wanted, the origin
+ * (art pixels) and the size it was baked for (k, fine pixels a metre).
+ * @typedef {import('./pixelFine.js').FineSprite & { cv: PixelImage, canvas?: HTMLCanvasElement, ox: number, oy: number,
  *   size: number, k?: number }} Sprite
  */
 /** @typedef {{ cache: Map<string, Sprite>, px: number, bt?: number, btTick?: number }} Shared */
@@ -36,6 +36,15 @@ import { freeze, profileFrom } from './chaseGL.js';
 
 /** runner -> an id for sprite keys, and the sprites they last had by frame of the stride */
 const ids = new WeakMap(), lasts = new WeakMap();
+/** @type {WeakMap<DrawnRunner, number>} the size each runner was last drawn at from behind */
+const sizes = new WeakMap();
+/** sprites made ahead are kept this many frames for whoever wanted them, and no more than this many pixels of them */
+const AHEAD_FRAMES = 90, AHEAD_PX = 3e6;
+/**
+ * A sprite to make ahead: its cache key and size (fine pixels a metre), box, drawing and supersampling.
+ * @typedef {{ key: string, k: number, box: number[], draw: DrawFine, o: { ss: number, cover: number } }} Plan
+ */
+/** @typedef {{ px: Uint32Array, pp: Uint32Array, at: number }} Ahead pixels made ahead, and the frame they were made */
 let nextId = 1;
 /** @param {DrawnRunner} r @returns {number} */
 const idOf = (r) => ids.get(r) ?? (ids.set(r, nextId), nextId++);
@@ -58,16 +67,20 @@ const boxFor = (k, f, wide, tall) => {
   return [wc, hc, Math.ceil(wc / 2), hc - 2];
 };
 
-/** @type {WeakMap<HTMLCanvasElement, Uint32Array>} sprites' canvases not filled yet, and their pixels */
-const UNFILLED = new WeakMap();
-/** a sprite's canvas, its pixels put on it if they aren't yet @param {HTMLCanvasElement} cv */
-function fill(cv) {
-  const px = UNFILLED.get(cv);
-  if (!px) return;
-  UNFILLED.delete(cv);
+/** a sprite's shaded pixels before their outline, kept from bake to bake */
+let SHADED = new Uint32Array(4096);
+/**
+ * a sprite's proxy on a canvas, made the first time it is drawn on a canvas (the 3D picture's texture goes up from the
+ * pixels, so in the chase view most never are) @param {Sprite} spr @returns {HTMLCanvasElement}
+ */
+function canvasOf(spr) {
+  if (spr.canvas) return spr.canvas;
+  const cv = document.createElement('canvas'), px = spr.pp;
+  cv.width = spr.pw; cv.height = spr.ph;
   cv.getContext('2d', { willReadFrequently: true })?.putImageData(
       new ImageData(new Uint8ClampedArray(/** @type {ArrayBuffer} */ (px.buffer), px.byteOffset, px.length * 4), cv.width, cv.height),
       0, 0);
+  return (spr.canvas = cv);
 }
 
 export class PixelPeople {
@@ -97,11 +110,21 @@ export class PixelPeople {
     /** @type {(HTMLCanvasElement | undefined)[]} */
     this.ovs = [];
     this.ovk = 0;
+    /** @type {Map<string, Ahead>} sprites' pixels made ahead, in the page's spare time, before anything asked for them */
+    this.ahead = new Map();
+    this.aheadPx = 0;
+    /** @type {Plan[]} the sprites this frame's runners will most likely want next (made ahead if there is time) */
+    this.plans = [];
+    this.idle = 0; this.idleAt = 0; // a spare-time callback asked for, and the frame it was asked in
+    this.hits = 0; // sprites taken from those made ahead (for tools)
+    this.frameNo = 0;
   }
   // Called once a frame: sprites are baked within a budget of baking time, so a crowd of new
   // runners coming into view never stalls a frame (a split screen's views share 2.4 ms a frame
   // between them, and each still gets one).
   tick() {
+    this.frameNo++;
+    if (!this.idle) this.plans.length = 0; // (kept while the spare time asked for hasn't come)
     this.n = 0; this.ff = 0; this.bt = 0; this.waited = this.wait; this.wait = 0; this.big = 0; this.layer?.reset();
     const t = this.sc.opts?.shared?.tick;
     if (t === undefined || this.mem.btTick !== t) { this.mem.btTick = t; this.mem.bt = 0; }
@@ -137,23 +160,71 @@ export class PixelPeople {
    * fine pixels with the origin at (X, Y).
    * @param {number[]} box @param {DrawFine} draw @param {{ ss: number, cover: number }} o @returns {Sprite}
    */
-  sprite([wc, hc, ox, oy], draw, o) {
+  sprite([wc, hc, ox, oy], draw, o, key = '') {
     this.n++;
     const t0 = performance.now(), f = this.f, w = wc * f, h = hc * f;
-    const px = outline(shadeSprite(bakePx(w, h,
-        (/** @type {CanvasRenderingContext2D} */ x) => draw(x, ox * f, oy * f, f), { ...o,
-            line: false }), w, h, this.sc.sunDir ?? 1), w, h);
-    const pp = f > 1 ? proxyOf(px, w, h, f) : px;
+    // (made ahead in spare time: the same pixels, not drawn again now)
+    const got = key ? this.ahead.get(key) : undefined;
+    if (got) { this.ahead.delete(key); this.aheadPx -= got.px.length; this.hits++; }
+    const { px, pp } = got ?? this.pixels([wc, hc, ox, oy], draw, o);
     this.keepPx(pp);
-    // (the canvas is only filled the first time it is drawn on a canvas (put): the 3D picture's texture goes up from
-    // the pixels, so in the chase view most never are, and a canvas with a drawing context each, made and let go many
-    // a frame at high speed, was hundreds of megabytes waiting on a collection)
-    const cv = document.createElement('canvas'); cv.width = wc; cv.height = hc;
-    UNFILLED.set(cv, pp);
-    freeze(cv); profileFrom(cv, pp); // (its columns from its pixels here, not read back from the canvas when first drawn)
+    // (no canvas until one is wanted (put): the 3D picture's texture goes up from the pixels, so in the chase view most
+    // never are, and a canvas with a drawing context each, made and let go many a frame at high speed, was hundreds of
+    // megabytes waiting on a collection)
+    const cv = new PixelImage(wc, hc, pp);
     const dt = performance.now() - t0;
     this.bt += dt; this.mem.bt = (this.mem.bt ?? 0) + dt;
     return { px, w, h, pp, pw: wc, ph: hc, cv, ox, oy, size: w * h + wc * hc };
+  }
+  /**
+   * A sprite's pixels (fine) and its proxy's (art pixels): drawn, shaded and outlined, the first two in scratch arrays
+   * kept bake to bake, only the outlined pixels kept.
+   * @param {number[]} box @param {DrawFine} draw @param {{ ss: number, cover: number }} o @returns {{ px: Uint32Array, pp: Uint32Array }}
+   */
+  pixels([wc, hc, ox, oy], draw, o) {
+    const f = this.f, w = wc * f, h = hc * f;
+    const { px: raw, own } = bakeTemp(w, h, (/** @type {CanvasRenderingContext2D} */ x) => draw(x, ox * f, oy * f, f), o);
+    if (SHADED.length < w * h) SHADED = new Uint32Array(Math.max(w * h, SHADED.length * 2));
+    shadeInto(raw, w, h, this.sc.sunDir ?? 1, SHADED);
+    // (outlined into the array the canvas was read into, where that is free now and its size: no new one)
+    const px = outlineInto(SHADED, w, h, own ? raw : new Uint32Array(w * h));
+    return { px, pp: f > 1 ? proxyOf(px, w, h, f) : px };
+  }
+  /**
+   * A sprite to make ahead, if the page has time to spare before the next frame: one a runner is about to want (the
+   * next frame of their stride, or the next size as they come nearer or drop back). Made the same as when asked for
+   * (sprite), and taken from those made ahead only when it would have been made then: what is drawn is the same, only
+   * sooner ready. @param {Plan} plan
+   */
+  plan(plan) {
+    if (!this.planning() || this.cache.has(plan.key) || this.ahead.has(plan.key)) return;
+    this.plans.push(plan);
+    if (!this.idle) { this.idle = globalThis.requestIdleCallback((d) => this.makeAhead(d)); this.idleAt = this.frameNo; }
+  }
+  /**
+   * whether sprites are planned this frame: not while the spare time asked for a frame or more ago hasn't come (a page
+   * with none to spare does no more work for it), nor where there is no asking for it
+   */
+  planning() { return !!globalThis.requestIdleCallback && (!this.idle || this.idleAt === this.frameNo); }
+  /** the planned sprites made, the nearest runners' first, while the page has time to spare @param {IdleDeadline} d */
+  makeAhead(d) {
+    this.idle = 0;
+    // (those not taken within a second or so are let go, and never more than a few million pixels kept)
+    for (const [k, a] of this.ahead) {
+      if (this.frameNo - a.at < AHEAD_FRAMES && this.aheadPx <= AHEAD_PX) break;
+      this.ahead.delete(k); this.aheadPx -= a.px.length;
+    }
+    const P = this.plans;
+    P.sort((a, b) => b.k - a.k);
+    let i = 0;
+    for (; i < P.length && d.timeRemaining() > 2; i++) {
+      const p = P[i];
+      if (this.cache.has(p.key) || this.ahead.has(p.key)) continue;
+      const a = /** @type {Ahead} */ (this.pixels(p.box, p.draw, p.o));
+      a.at = this.frameNo;
+      this.ahead.set(p.key, a); this.aheadPx += a.px.length;
+    }
+    P.length = 0;
   }
   /**
    * A sprite sized in CSS pixels whose drawing code works in CSS pixels.
@@ -221,9 +292,10 @@ export class PixelPeople {
     // within 12% of target size, keep 1:1 so the sprite stays on the crisp FineLayer instead of dropping to coarse proxy
     const sc = Math.abs(ratio - 1) > 0.03 ? ratio : 1; // never shown at a size not its own
     const X = Math.round(x * a) - spr.ox * sc, Y = Math.round(y * a) - spr.oy * sc;
-    if (!(/** @type {any} */ (ctx).isRec)) fill(spr.cv); // (onto a canvas: its pixels needed now)
+    // (onto a canvas: its pixels needed on one now)
+    const img = /** @type {CanvasImageSource} */ (/** @type {any} */ (ctx).isRec ? spr.cv : canvasOf(spr));
     const L = this.layer, ga = ctx.globalAlpha, m = ctx.getTransform();
-    const draw = () => ctx.drawImage(spr.cv, X / a, Y / a, (spr.pw * sc) / a, (spr.ph * sc) / a);
+    const draw = () => ctx.drawImage(img, X / a, Y / a, (spr.pw * sc) / a, (spr.ph * sc) / a);
     // the fine grid needs the sprite square to the art grid at its own size
     const square = sc === 1 && !m.b && !m.c && Math.abs(m.a - a) < 1e-6 && Math.abs(m.d - a) < 1e-6
       && Number.isInteger(m.e) && Number.isInteger(m.f);
@@ -310,6 +382,24 @@ export class PixelPeople {
     this.put(ctx, spr, x, y, kTrue);
     return true;
   }
+  /**
+   * What a runner seen from behind will want next, planned: the next frame of the stride, at this size and at the next
+   * size the way they're going. @param {DrawnRunner} r @param {number[]} at [k, fr] their size and frame now
+   * @param {(at: number, kk: number) => string} keyAt @param {(at: number, kk: number) => DrawFine} drawAt
+   */
+  planNext(r, [k, fr], keyAt, drawAt) {
+    const f = this.f, nx = (fr + 1) % 8, was = sizes.get(r), dir = was === undefined || was === k ? 0 : Math.sign(k - was);
+    sizes.set(r, k);
+    if (!this.planning()) return;
+    this.plan({ key: keyAt(nx, k), k, box: boxFor(k, f, 0.95, 2.05), draw: drawAt(nx, k), o: this.ss(k) });
+    const k2 = dir ? this.nextBand(k / f, dir) * f : 0;
+    if (k2 > 0 && !this.tooBig(k2 / f)) this.plan({ key: keyAt(nx, k2), k: k2, box: boxFor(k2, f, 0.95, 2.05), draw: drawAt(nx, k2), o: this.ss(k2) });
+  }
+  /** the size band (art pixels a metre) next after kb going up (dir 1) or down (-1) @param {number} kb @param {number} dir */
+  nextBand(kb, dir) {
+    for (let t = kb, i = 0; i < 40; i++) { t *= dir > 0 ? 1.02 : 1 / 1.02; const b = pband(t); if (b !== kb) return b; }
+    return 0;
+  }
   /** an unusual pose, baked fresh if there is room @param {() => Sprite} make */
   fresh(make) { return this.room() ? make() : null; }
 
@@ -394,15 +484,19 @@ export class PixelPeople {
     const k = (this.tooBig(kTrue / f) ? pband(this.art.height * 0.78) : pband(kTrue / f)) * f;
     const fr = frameOf(r.phase), odd = !!o.hurdle;
     /** @param {number} at the stride frame */
-    const makeAt = (at) => () => this.sprite(boxFor(k, f, odd ? 1.5 : 0.95, 2.05), (x, X, Y) => drawRunnerBack(x, X, Y,
-      k, odd ? r.phase : phaseOf(at), look, kit, { ...o, head: 1.1, px: 1 / k, headband: headband(r) }), this.ss(k));
+    /** @param {number} at the stride frame @param {number} kk the size */
+    const drawAt = (at, kk = k) => (/** @type {CanvasRenderingContext2D} */ x, /** @type {number} */ X, /** @type {number} */ Y) =>
+      drawRunnerBack(x, X, Y, kk, odd ? r.phase : phaseOf(at), look, kit, { ...o, head: 1.1, px: 1 / kk, headband: headband(r) });
     const flags = `${o.bonk ? 1 : 0}${o.gloves ? 1 : 0}${o.bib ? 1 : 0}`;
+    /** @param {number} at @param {number} kk */
+    const keyAt = (at, kk = k) => `b${idOf(r)}|${kk}|${at}|${o.turn ?? 0}|${flags}|${o.baton ?? ''}`;
     /** @param {number} at */
-    const keyAt = (at) => `b${idOf(r)}|${k}|${at}|${o.turn ?? 0}|${flags}|${o.baton ?? ''}`;
+    const makeAt = (at) => () => this.sprite(boxFor(k, f, odd ? 1.5 : 0.95, 2.05), drawAt(at), this.ss(k), odd ? '' : keyAt(at));
     const make = makeAt(fr), key = keyAt(fr);
     const spr = odd ? (this.fresh(make) ?? make()) : this.held(r, { view: 'b', fr, k, key }, make);
     if (!spr) return false;
     this.put(ctx, spr, x, y, kTrue);
+    if (!odd && !this.tooBig(kTrue / f)) this.planNext(r, [k, fr], keyAt, drawAt);
     // before the gun (the start sheet up), the rest of the stride is made, so the start has
     // nothing new to make all at once
     if (!odd && this.sc.race?.t === 0 && this.bt < 6) {

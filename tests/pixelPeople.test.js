@@ -143,3 +143,83 @@ test('pixel people: baking keeps to its time budget, the followed runner first',
   assert.equal(pp.waited, 1, 'next frame knows a runner waited, so fans hold back');
   assert.ok(pp.get('b', make), 'and the one that waited gets its turn');
 });
+
+test('pixel people: the quick sprite passes give exactly what the plain ones gave', async () => {
+  const P = await import('../js/render/pixel.js');
+  // the passes as they were first written (one block, pixel or cell at a time, with lists and a Map), to hold the
+  // quick ones to
+  const modeRef = (src, w, h, ss, cover) => {
+    const W = w * ss, out = new Uint32Array(w * h);
+    for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+      const cols = [], cnt = []; let n = 0;
+      for (let dy = 0; dy < ss; dy++) for (let dx = 0; dx < ss; dx++) {
+        const v = src[(py * ss + dy) * W + px * ss + dx];
+        if (v >>> 24 < 128) continue;
+        n++; const o = (v | 0xff000000) >>> 0, f = cols.indexOf(o);
+        if (f >= 0) cnt[f]++; else { cols.push(o); cnt.push(1); }
+      }
+      if (n < cover) continue;
+      let bi = 0; for (let f = 1; f < cols.length; f++) if (cnt[f] > cnt[bi]) bi = f;
+      out[py * w + px] = cols[bi];
+    }
+    return out;
+  };
+  const ch = [(v) => v & 255, (v) => (v >>> 8) & 255, (v) => (v >>> 16) & 255];
+  const tint = (v, to, k) => { const c = ch.map((f) => Math.round(f(v) + (f(to) - f(v)) * k));
+    return ((v & 0xff000000) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0; };
+  const shadeRef = (px, w, h, lx) => {
+    const out = px.slice();
+    const edge = (v, x, y) => { const u = x < 0 || y < 0 || x >= w || y >= h ? 0 : px[y * w + x];
+      if (!(u >>> 24)) return true; const d = ch.map((f) => f(v) - f(u)); return 2 * d[0] ** 2 + 4 * d[1] ** 2 + 3 * d[2] ** 2 > 3000; };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const v = px[y * w + x]; if (!(v >>> 24)) continue;
+      const lit = edge(v, x + lx, y) || edge(v, x, y - 1), sh = edge(v, x - lx, y) || edge(v, x, y + 1);
+      if (lit !== sh) out[y * w + x] = lit ? tint(v, 0xffd6f6ff, 0.2) : tint(v, 0xff341a18, 0.2);
+    }
+    return out;
+  };
+  const outlineRef = (px, w, h, k = 0.62) => {
+    const out = px.slice(), ink = [26, 20, 28];
+    const dk = (v, s, c) => Math.round(((v >> s) & 255) + (c - ((v >> s) & 255)) * k) << s;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x; if (px[i] >>> 24) continue;
+      const nb = [x > 0 ? px[i - 1] : 0, x < w - 1 ? px[i + 1] : 0, y < h - 1 ? px[i + w] : 0, y > 0 ? px[i - w] : 0];
+      const v = nb.find((u) => u >>> 24) ?? 0; if (!v) continue;
+      out[i] = (0xff000000 | dk(v, 16, ink[2]) | dk(v, 8, ink[1]) | dk(v, 0, ink[0])) >>> 0;
+    }
+    return out;
+  };
+  const proxyRef = (px, w, h, f) => {
+    const pw = w / f, ph = h / f, out = new Uint32Array(pw * ph), cnt = new Map();
+    for (let cy = 0; cy < ph; cy++) for (let cx = 0; cx < pw; cx++) {
+      cnt.clear();
+      for (let k = 0; k < f * f; k++) { const v = px[(cy * f + ((k / f) | 0)) * w + cx * f + (k % f)]; if (v >>> 24) cnt.set(v, (cnt.get(v) ?? 0) + 1); }
+      let best = 0, bn = 0; for (const [v, n] of cnt) if (n > bn) { best = v; bn = n; }
+      out[cy * pw + cx] = best;
+    }
+    return out;
+  };
+  let seed = 7;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 4294967296; };
+  // a few colours, near and far apart, some see-through: blocks with ties, blends and edges
+  const pal = [0, 0, 0xff2020e0, 0xff2222e0, 0xffe02020, 0x80e02020, 0x7f202020, 0xff808080, 0x40ffffff, 0xff10f0a0];
+  const pick = () => pal[Math.floor(rnd() * pal.length)];
+  for (let t = 0; t < 60; t++) {
+    const w = 1 + Math.floor(rnd() * 13), h = 1 + Math.floor(rnd() * 11);
+    for (const ss of [1, 2, 3]) for (const cover of [1, 2, 3]) {
+      const src = Uint32Array.from({ length: w * h * ss * ss }, pick);
+      const want = modeRef(src, w, h, ss, cover);
+      assert.deepEqual(P.modeDown(src, w, h, ss, cover), want, `modeDown ${w}x${h} ss ${ss} cover ${cover}`);
+      const into = P.modeDownInto(src, [w, h, ss, cover], new Uint32Array(w * h + 5).fill(9));
+      assert.deepEqual(into.subarray(0, w * h), want);
+    }
+    const px = Uint32Array.from({ length: w * h }, () => (rnd() < 0.3 ? 0 : (pick() | 0xff000000) >>> 0));
+    for (const lx of [1, -1]) assert.deepEqual(shadeSprite(px, w, h, lx), shadeRef(px, w, h, lx), `shade ${w}x${h} ${lx}`);
+    assert.deepEqual(P.outlineInto(new Uint32Array([...px, 5, 6]), w, h, new Uint32Array(w * h).fill(3)), outlineRef(px, w, h));
+    assert.deepEqual(P.outline(px, w, h), outlineRef(px, w, h));
+    for (const f of [2, 3]) {
+      const fx = Uint32Array.from({ length: w * f * h * f }, pick);
+      assert.deepEqual(proxyOf(fx, w * f, h * f, f), proxyRef(fx, w * f, h * f, f));
+    }
+  }
+});

@@ -45,19 +45,27 @@ export function fineFactor(A, dpr = 1) {
  */
 export function proxyOf(px, w, h, f) {
   const pw = w / f, ph = h / f, out = new Uint32Array(pw * ph);
-  /** @type {Map<number, number>} */
-  const cnt = new Map();
-  for (let cy = 0; cy < ph; cy++) for (let cx = 0; cx < pw; cx++) {
-    cnt.clear();
-    for (let k = 0; k < f * f; k++) {
-      const v = px[(cy * f + ((k / f) | 0)) * w + cx * f + (k % f)];
-      if (opaque(v)) cnt.set(v, (cnt.get(v) ?? 0) + 1);
-    }
-    let best = 0, bn = 0;
-    for (const [v, n] of cnt) if (n > bn) { best = v; bn = n; } // the first seen wins a tie
-    out[cy * pw + cx] = best;
-  }
+  // (the colours of a cell in the order first seen, and how many of each: a Map cleared each cell cost more)
+  const C = { cols: new Uint32Array(f * f), cnt: new Uint16Array(f * f) };
+  for (let cy = 0; cy < ph; cy++) for (let cx = 0; cx < pw; cx++) out[cy * pw + cx] = cellMode(px, (cy * f) * w + cx * f, [w, f], C);
   return out;
+}
+/**
+ * the commonest opaque colour of the f x f cell at px[at] (rows w apart), the first seen winning a tie; 0 if none
+ * @param {Uint32Array} px @param {number} at @param {number[]} wf [w, f] @param {{ cols: Uint32Array, cnt: Uint16Array }} C scratch
+ */
+function cellMode(px, at, [w, f], { cols, cnt }) {
+  let k = 0;
+  for (let dy = 0; dy < f; dy++) for (let dx = 0; dx < f; dx++) {
+    const v = px[at + dy * w + dx];
+    if (!opaque(v)) continue;
+    let j = 0;
+    while (j < k && cols[j] !== v) j++;
+    if (j < k) cnt[j]++; else { cols[k] = v; cnt[k++] = 1; }
+  }
+  let best = 0, bn = 0;
+  for (let j = 0; j < k; j++) if (cnt[j] > bn) { best = cols[j]; bn = cnt[j]; }
+  return best;
 }
 
 /**
@@ -263,6 +271,7 @@ const WARM = 0xffd6f6ff, COOL = 0xff341a18; // (255, 246, 214) and (24, 26, 52)
  * @param {{ light?: number, dark?: number }} [o] @returns {Uint32Array}
  */
 export function shadeSprite(px, w, h, lx = 1, { light = 0.2, dark = 0.2 } = {}) {
+  if (light === 0.2 && dark === 0.2 && (lx === 1 || lx === -1)) return shadeInto(px, w, h, lx, new Uint32Array(w * h));
   const out = px.slice();
   /** @param {number} v @param {number} x @param {number} y */
   const edge = (v, x, y) => {
@@ -276,6 +285,36 @@ export function shadeSprite(px, w, h, lx = 1, { light = 0.2, dark = 0.2 } = {}) 
     if (!opaque(v)) continue;
     const lit = edge(v, x + lx, y) || edge(v, x, y - 1), shade = edge(v, x - lx, y) || edge(v, x, y + 1);
     if (lit !== shade) out[y * w + x] = lit ? tint(v, WARM, light) : tint(v, COOL, dark);
+  }
+  return out;
+}
+/** each channel (0 to 255) moved a fifth of the way to the light's and the shade's: [warm r, g, b, cool r, g, b] */
+const TINT = [R8(WARM), G8(WARM), B8(WARM), R8(COOL), G8(COOL), B8(COOL)].map((t) =>
+  Uint8Array.from({ length: 256 }, (_, c) => Math.round(c + (t - c) * 0.2)));
+/** is u (a pixel beside v, 0 off the sprite) the edge of v's patch: clear, or a colour far from v's @param {number} v @param {number} u */
+const edgeOf = (v, u) => {
+  if (!(u >>> 24)) return true;
+  const dr = (v & 255) - (u & 255), dg = ((v >>> 8) & 255) - ((u >>> 8) & 255), db = ((v >>> 16) & 255) - ((u >>> 16) & 255);
+  return 2 * dr * dr + 4 * dg * dg + 3 * db * db > 3000;
+};
+/**
+ * shadeSprite (light and shade a fifth each, the light from one side, lx 1 or -1) into out, at least w * h long; px's
+ * first w * h are the sprite's pixels (px may be longer). Returns out.
+ * @template {Uint32Array} T
+ * @param {Uint32Array} px @param {number} w @param {number} h @param {number} lx @param {T} out @returns {T}
+ */
+export function shadeInto(px, w, h, lx, out) {
+  const [wr, wg, wb, cr, cg, cb] = TINT;
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    const v = px[i];
+    out[i] = v;
+    if (!(v >>> 24)) continue;
+    const xl = x + lx, xs = x - lx;
+    const lit = edgeOf(v, xl >= 0 && xl < w ? px[i + lx] : 0) || edgeOf(v, y > 0 ? px[i - w] : 0);
+    const shade = edgeOf(v, xs >= 0 && xs < w ? px[i - lx] : 0) || edgeOf(v, y < h - 1 ? px[i + w] : 0);
+    if (lit === shade) continue;
+    const R = lit ? wr : cr, G = lit ? wg : cg, B = lit ? wb : cb;
+    out[i] = ((v & 0xff000000) | (B[(v >>> 16) & 255] << 16) | (G[(v >>> 8) & 255] << 8) | R[v & 255]) >>> 0;
   }
   return out;
 }
