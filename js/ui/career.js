@@ -25,6 +25,7 @@ import { setBookCareer } from '../game/records.js';
 import { $, $$, $opt, hit, courseOf, DIVS, teamScores } from './screenTypes.js';
 import { onPage, ask, bandPage, panel, tableHtml, BIG, plural } from './pageKit.js';
 import { createCareer } from './careerCreate.js';
+import { slotPicker } from './slots.js';
 import {
   stars, potStars, pct, sgn, wks, newsLines, roundA, WHY_SHORT, trophyCls, flashPanel, meter, formGuide, formChart,
   selectionLine, recruitPanel, programPanel, pollPanel, riskLine, nextMeetLine, gainLines, healthMeter, hurtLine,
@@ -63,11 +64,26 @@ const careerCtx = /** @type {(c: Career, o: { autoFn: () => void }) => ReturnTyp
 const board = /** @type {(app: App, c: Career, o: { signing?: boolean, back?: () => void, onSign?: () => void }) => void} */ (/** @type {unknown} */ (recruitingBoard));
 
 export const hasCareer = () => !!K.loadCareer();
-/** @param {App} app */
-export function careerEntry(app) {
+/** the career being played, or an error for the menu to report (main.js) @param {App} app */
+function openCareer(app) {
   const c = K.loadCareer();
-  if (!c) { createCareer(app, (nc) => hub(app, nc)); return; }
+  if (!c) throw new Error('The career save won\'t read');
   careerScreen(app, c);
+}
+/** the new career form; its back button goes to `back` @param {App} app @param {() => void} [back] */
+const startCareer = (app, back) => createCareer(app, (nc) => hub(app, nc), back);
+/** Career on the menu: the saved careers to pick from, or (with none) a new one. @param {App} app */
+export function careerEntry(app) {
+  slotPicker(app, { slots: K.careerSlots, title: 'Career', noun: 'career', newLabel: 'New career', screen: 'career-slots',
+    lead: 'Carry on with one of your runners, or start someone new. Each career is saved on its own.',
+    newSub: 'A new runner, starting as a high school freshman.',
+    open: () => openCareer(app), create: (back) => startCareer(app, back) });
+}
+/** Continue career on the menu: straight into the career played last. @param {App} app */
+export function continueCareer(app) {
+  const s = K.careerSlots.latest();
+  if (!s || !K.careerSlots.activate(s.id)) { careerEntry(app); return; }
+  openCareer(app);
 }
 /** @type {Route | null} */
 let sharedRoute = null;
@@ -291,7 +307,7 @@ const ACTS = new Map(Object.entries({
   tactic: tacticModal,
   retire: (app, c) => {
     const pro = c.tier === 'pro';
-    ask(app, `<h3>${pro ? 'Hang up the spikes?' : 'Abandon this career?'}</h3><p>${pro ? 'Your career ends here.' : 'This deletes the save for good.'}</p>`, [pro ? 'Retire' : 'Delete career', 'Keep going'], () => (pro ? summary(app, c) : (K.deleteCareer(), app.home())));
+    ask(app, `<h3>${pro ? 'Hang up the spikes?' : 'Abandon this career?'}</h3><p>${pro ? 'Your career ends here.' : `This deletes the save for good.${K.careerSlots.list().length > 1 ? ' Your other careers stay.' : ''}`}</p>`, [pro ? 'Retire' : 'Delete career', 'Keep going'], () => (pro ? summary(app, c) : (K.deleteCareer(c.slot), app.home())));
   },
 }));
 
@@ -472,7 +488,7 @@ const LEVEL = { hs: 'High school', college: 'College', pro: 'Senior' };
 function raceCol(x) { if (x.track) return `${esc(eventName(x.event))} (track)`; return x.dist ? `${(x.dist / 1000).toFixed(x.dist % 1000 ? 1 : 0)}K XC` : ''; }
 /** @param {App} app @param {Career} c */
 function summary(app, c) {
-  if (c.mp) { c.over = true; K.saveCareer(c); } else K.deleteCareer();
+  if (c.mp) { c.over = true; K.saveCareer(c); } else K.deleteCareer(c.slot); // (only this career's slot: the others stay)
   const peak = Math.max(c.peak ?? 0, ovr(roundA(c.ath))), h = c.history.filter((x) => x.place);
   const wins = h.filter((x) => x.place === 1).length, titles = c.trophies.filter((t) => t.place === 1);
   const rows = c.history.map((x) => `<tr><td>${x.s}</td><td>${LEVEL[x.tier]}</td><td>${esc(x.meet)}</td><td>${raceCol(x)}</td><td class="r">${x.place ? ordinal(x.place) + ' / ' + x.of : 'DNS'}</td><td class="r">${x.time ? fmtTime(x.time, x.track ? 2 : 1) : '—'}</td></tr>`).join('');
@@ -481,5 +497,5 @@ function summary(app, c) {
     head: `<p class="lead">${plural(c.season, 'season')}, ${plural(h.length, 'race')}, ${plural(wins, 'win')}, ${plural(titles.length, 'title')}, peak ${peak} OVR</p>`, style: 'display:grid;gap:24px',
     body: `<div class="chips">${trophyChips(c) || '<span class="muted">No championship podiums.</span>'}</div>${honoursPanel(c)}${bestsPanel(c, { all: true })}${trackRecordsPanel(c, { all: true })}${panel('Head to head', h2hTable(c))}${bodySeasonPanel(c, bodyHist(c).filter((x) => x.kind === 'injury'), 'Injury history', { career: true })}${tableHtml(['Season', 'Level', 'Meet', 'Race', ['Place', 'class="r"'], ['Time', 'class="r"']], rows, 'res')}<div class="btn-row">${c.mp ? '<button class="btn go" data-x="mp">Continue</button>' : '<button class="btn go" data-x="new">Start a new career</button><button class="btn" data-x="menu">Menu</button>'}</div>`,
   });
-  onPage({ sel: '[data-x]', click: (b) => { const x = b.dataset.x; if (x === 'mp') return hub(app, c); K.deleteCareer(); if (x === 'new') createCareer(app, (nc) => hub(app, nc)); else app.home(); } });
+  onPage({ sel: '[data-x]', click: (b) => { const x = b.dataset.x; if (x === 'mp') return hub(app, c); if (x === 'new') startCareer(app); else app.home(); } });
 }

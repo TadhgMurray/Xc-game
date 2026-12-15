@@ -83,8 +83,15 @@ export const store = {
   },
   /** @param {string} k @param {unknown} v */
   set(k, v) {
+    let s; try { s = JSON.stringify(v); } catch { return false; }
+    return this.setRaw(k, s);
+  },
+  /** the stored text itself, unread (null when there's none) @param {string} k */
+  raw(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  /** @param {string} k @param {string} v text as stored */
+  setRaw(k, v) {
     if (this.frozen.has(k)) return false;
-    try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) {
+    try { localStorage.setItem(k, v); return true; } catch (e) {
       // storage full (not storage missing, as in a sandboxed frame): say so, or the player loses weeks without a word
       const name = /** @type {{ name?: string }} */ (e)?.name ?? '';
       if (/quota/i.test(name) || /** @type {{ code?: number }} */ (e)?.code === 22) {

@@ -2,6 +2,7 @@
 
 import { music } from './music/index.js';
 import { $, $$, esc, RNG, store, clamp } from './util.js';
+import { hasSave, readIndex, byRecent, isSlotKey } from './game/slots.js';
 
 /**
  * A screen's code failed to load: after a new version goes up, a page from before can ask for a
@@ -80,10 +81,12 @@ function focusSelector(el, root) {
   return at ? `${el.tagName.toLowerCase()}[${at.name}="${CSS.escape(at.value)}"]` : null;
 }
 
-/** the saved games to go on with, most important first */
+/** the save played last of a mode with save slots, for the Continue button's second line @param {string} key */
+const lastSave = (key) => { const s = byRecent(readIndex(key))[0]; return s ? [s.name, s.more].filter(Boolean).join(', ') : ''; };
+/** the saved games to go on with, most important first (career and coaching: the save played last, not the picker) */
 const CONTINUE = [
-  { has: () => !!store.get('harrier.career'), k: 'career', t: 'Continue career' },
-  { has: () => !!store.get('harrier.dynasty'), k: 'manager', t: 'Continue coaching' },
+  { has: () => hasSave('harrier.career'), k: 'careerLast', t: 'Continue career', sub: () => lastSave('harrier.career') },
+  { has: () => hasSave('harrier.dynasty'), k: 'managerLast', t: 'Continue coaching', sub: () => lastSave('harrier.dynasty') },
   { has: () => !!store.get('harrier.coach'), k: 'coach', t: 'Continue (old coach save)' },
   { has: () => !!store.get('harrier.shared'), k: 'shared', t: 'Continue shared career' },
 ];
@@ -105,7 +108,7 @@ function renderMenu() {
   // an old coach save that isn't the main "continue" still gets its own entry, after Coach
   const menu = store.get('harrier.coach') && cont?.k !== 'coach' ? [...MENU.slice(0, 2), OLD_COACH, ...MENU.slice(2)] : MENU;
   el('#menu').innerHTML = `
-    ${cont ? bib(cont.k, cont.t, '', 'bib cont') : ''}
+    ${cont ? bib(cont.k, cont.t, esc(cont.sub?.() ?? ''), 'bib cont') : ''}
     ${menu.map(([k, t, sub]) => bib(k, t, sub)).join('\n    ')}
     <button class="report-link" data-go="report">Report a problem</button>`;
 }
@@ -140,7 +143,9 @@ const GO = {
   atlas: (a) => { import('./ui/quick.js').then((m) => m.atlas(a)).catch(loadFailed); },
   multi: (a) => { import('./ui/lobby.js').then((m) => m.multiEntry(a)).catch(loadFailed); },
   career: (a) => { loadExtras().then(() => import('./ui/career.js')).then((m) => m.careerEntry(a)).catch(saveBroke('harrier.career', 'career')); },
+  careerLast: (a) => { loadExtras().then(() => import('./ui/career.js')).then((m) => m.continueCareer(a)).catch(saveBroke('harrier.career', 'career')); },
   manager: (a) => { loadExtras().then(() => import('./ui/manager.js')).then((m) => m.managerEntry(a)).catch(saveBroke('harrier.dynasty', 'coaching save')); },
+  managerLast: (a) => { loadExtras().then(() => import('./ui/manager.js')).then((m) => m.continueDynasty(a)).catch(saveBroke('harrier.dynasty', 'coaching save')); },
   // the old coach mode only goes on with a save; a new coach starts with a team
   coach: (a) => { if (!store.get('harrier.coach')) return GO.manager(a); loadExtras().then(() => import('./ui/coach.js')).then((m) => m.coachEntry(a)).catch(saveBroke('harrier.coach', 'coaching save')); },
   music: (a) => { import('./ui/musicPage.js').then((m) => m.musicPage(a)).catch(loadFailed); },
@@ -157,9 +162,10 @@ window.addEventListener('harrier:savefail', () => {
 });
 // A game saved by another tab of this browser: this tab's copy is out of date, and its next save would have undone the
 // other tab's play. Its saves stop, and it reloads to carry on from the other tab's.
+// (and the careers and coaching saves waiting in their slots, and the slots' index: slots.js)
 const GAME_KEYS = new Set(['harrier.career', 'harrier.dynasty', 'harrier.coach', 'harrier.shared', 'harrier.teams']);
 window.addEventListener('storage', (e) => {
-  if (!e.key || !GAME_KEYS.has(e.key)) return;
+  if (!e.key || !(GAME_KEYS.has(e.key) || isSlotKey(e.key))) return;
   if (el('#scr-title').classList.contains('on')) { renderMenu(); return; } // (nothing open: the menu's buttons brought up to date)
   store.frozen.add(e.key);
   if (el('#modal').dataset.lock) return;
@@ -365,11 +371,15 @@ const SAVES = ['shared', 'profiles', 'teams', 'career', 'dynasty', 'coach'];
  *   data?: Saves }} Hot */
 try {
   const hot = /** @type {{ claude?: { hot?: Hot } }} */ (/** @type {unknown} */ (window)).claude?.hot;
-  hot?.snapshot?.(() => Object.fromEntries(SAVES.map((k) => [k,
-    store.get(`harrier.${k}`)])));
+  // (with the careers and coaching saves waiting in their slots, as stored)
+  const slotKeys = () => { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && isSlotKey(k)) out.push(k); } } catch { /* none */ } return out; };
+  hot?.snapshot?.(() => ({ ...Object.fromEntries(SAVES.map((k) => [k, store.get(`harrier.${k}`)])),
+    slots: Object.fromEntries(slotKeys().map((k) => [k, store.raw(k)])) }));
   /** @param {Record<string, unknown>} [data] */
   const boot = (data = {}) => {
     for (const k of SAVES) if (data[k] && !store.get(`harrier.${k}`)) store.set(`harrier.${k}`, data[k]);
+    const slots = /** @type {Record<string, unknown>} */ (data.slots ?? {});
+    for (const [k, v] of Object.entries(slots)) if (isSlotKey(k) && typeof v === 'string' && store.raw(k) == null) store.setRaw(k, v);
     app.home();
     // a team career invitation: ?team=CODE
     const params = new URLSearchParams(location.search);

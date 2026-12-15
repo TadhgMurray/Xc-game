@@ -22,6 +22,7 @@ import { partHonours, honourText } from './awards.js';
 import { markNew as markTour } from './tutorial.js';
 import { endInjury, calmBody, trainMode } from './careerWeek.js';
 import { packRow, packResults, unpackResults } from './savePack.js';
+import { slotsFor } from './slots.js';
 
 export { recruitScore } from './recruiting.js';
 export * from './careerWeek.js';
@@ -218,6 +219,7 @@ export * from './careerMeet.js';
  * @property {boolean} [over]
  * @property {string|null} [profile]
  * @property {number} [joinedAt]
+ * @property {string} [slot] the save slot it lives in (slots.js)
  * @property {import('./tutorial.js').Tut} [tut]
  * @property {import('./recruiting.js').Recruit} recruit high school recruiting (recruiting.js)
  * @property {number|null} [coachRest] a coach's athlete sitting out this season (coach.js)
@@ -237,8 +239,19 @@ export * from './careerMeet.js';
  */
 
 const KEY = 'harrier.career';
-/** @returns {Career|null} */
-export const loadCareer = () => migrateCareer(store.get(KEY));
+/** A line about a career for the save picker. @param {Saved<Career> | null} c
+ * @returns {import('./slots.js').SlotSum | null} */
+function slotSummary(c) {
+  const ath = c?.ath, team = c?.team;
+  if (!isObj(ath) || !isObj(team)) return null;
+  const level = c?.over || c?.phase === 'retire' ? 'Retired' : classLabel(/** @type {Career} */ (c));
+  return { name: fullName(ath), line: String(team.name), more: `${level}, season ${Number(c?.season) || 1}`,
+    color: team.colors[0], prof: c?.profile ?? null };
+}
+/** the player's careers: up to five, one at a time under KEY (slots.js) */
+export const careerSlots = slotsFor(KEY, slotSummary);
+/** the career being played (each loaded career knows its slot, so it saves back there) @returns {Career|null} */
+export const loadCareer = () => migrateCareer(careerSlots.mark(store.get(KEY)));
 // Other modules join in on meets: `field` adds runners to a cross country field before it is filled
 // (league.js); `recorded` hears a result.
 /** @type {{field: ((c:Career, meet:Meet, include:Include[], o:{divKey:string, team:Team}) => void) | null,
@@ -252,7 +265,7 @@ export const setSharedSave = (fn) => { sharedSaves.push(fn); };
 /** @param {Career} c */
 export const saveCareer = (c) => {
   if (c.coached) return false;
-  return c.mp ? sharedSaves.some((fn) => !!fn(c)) : store.set(KEY, packCareer(c));
+  return c.mp ? sharedSaves.some((fn) => !!fn(c)) : careerSlots.save(c, () => packCareer(c));
 };
 /**
  * The career as written to a save (its own, or a shared, team or coach save): `results` point into
@@ -268,7 +281,9 @@ export function packCareer(c) {
   if (c.tier !== 'hs' && isObj(c.recruit)) out.recruit = R.packRecruit(c.recruit);
   return out;
 }
-export const deleteCareer = () => store.del(KEY);
+/** delete a career (the one being played, unless another slot is named); the other slots stay
+ * @param {string | null} [slot] */
+export const deleteCareer = (slot = careerSlots.activeId()) => careerSlots.remove(slot);
 
 /** @type {Record<Archetype, {label:string, sub:string, mod:Partial<Attrs>}>} */
 export const ARCHETYPES = {

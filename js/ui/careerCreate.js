@@ -80,8 +80,8 @@ export function animateRunner(cv, getAth, getTeam, bg = '#0f3d2e') {
   requestAnimationFrame(loop);
 }
 
-/** @param {Choice} st */
-function createHtml(st) {
+/** @param {Choice} st @param {string} [backLabel] where the back button goes */
+function createHtml(st, backLabel = 'Menu') {
   const schools = SCHOOLS[st.region];
   const T = TALENT[st.talent], A = ARCHETYPES[st.archetype];
   /** @type {Record<string, number>} */
@@ -89,7 +89,7 @@ function createHtml(st) {
   for (const [k, d] of Object.entries(A.mod)) est[k] += d;
   return `
       <div class="band"><div class="band-in">
-        <div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button></div>
+        <div class="crumbs"><button class="btn ghost small" data-nav="home">← ${backLabel}</button></div>
         <h2>New career</h2>
         <p class="lead">Four years of high school, four of college, then the pros.</p>
       </div></div>
@@ -125,15 +125,15 @@ function createHtml(st) {
 }
 
 /**
- * The new career form. `start`: what to do with the new career (the hub).
- * @param {App} app @param {(c: import('./screenTypes.js').Career) => void} start
+ * The new career form. `start`: what to do with the new career (the hub); `back`: where its back button goes.
+ * @param {App} app @param {(c: import('./screenTypes.js').Career) => void} start @param {() => void} [back]
  */
-export function createCareer(app, start) {
+export function createCareer(app, start, back) {
   /** @type {Choice} */
   const st = { first: 'Jordan', last: 'Reyes', sex: 'M', region: 'Northeast', school: 0, archetype: 'balanced', talent: 'prospect', tactic: 'pack', look: { skin: '#d19a6e', hair: '#2e211a', hairStyle: 'short', height: 1.78, shoe: '#ff5a36', sock: '#ffffff', gait: 1, arm: 1 } };
   const teamOf = () => { const t = SCHOOLS[st.region][st.school]; return { id: 'preview' + t[1], name: t[0], short: t[1], colors: [t[2], t[3]], kitStyle: /** @type {const} */ ('sash') }; };
   const render = () => {
-    app.page(createHtml(st), 'career-create');
+    app.page(createHtml(st, back ? 'Saved careers' : 'Menu'), 'career-create');
     animateRunner(/** @type {HTMLCanvasElement} */ ($('#c-prev')), () => ({ look: st.look }), teamOf);
   };
   render();
@@ -150,7 +150,7 @@ export function createCareer(app, start) {
   };
   page.onclick = (e) => {
     const b = hit(e); if (!b) return;
-    if (b.dataset.nav === 'home') { app.home(); return; }
+    if (b.dataset.nav === 'home') { if (back) back(); else app.home(); return; }
     sync();
     if (b.id === 'c-go') { start(K.newCareer({ ...st, school: SCHOOLS[st.region][st.school] })); return; }
     if (choose(st, b)) render();

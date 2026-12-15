@@ -21,6 +21,7 @@ import { markNew as markTour } from './tutorial.js';
 import * as TM from './managerTrack.js'; // indoor and outdoor track, redshirts, transfers, rivals, honours
 import * as HL from './hsLeague.js'; // the high-school league: states, conferences, sectionals
 import { packRow, packResults, unpackResults } from './savePack.js';
+import { slotsFor } from './slots.js';
 
 /**
  * @typedef {import('./track.js').TrackMeet} TrackMeet
@@ -74,7 +75,8 @@ import { packRow, packResults, unpackResults } from './savePack.js';
  *   project: string | null, auto: boolean, turnout?: keyof typeof TURNOUT, visits?: number, tut?: import('./tutorial.js').Tut | null, jv: import('./coaching.js').Plan,
  *   tw: { s: number, w: number, groups: Partial<Record<import('./coaching.js').Group, import('./coaching.js').GroupSheet>> }
  *     | null, talk?: { key: string, k: import('./coaching.js').TalkKey } | null,
- *   ev?: import('./coachEvents.js').CoachEvent | null, evAt?: string }} Dynasty ev: this week's question (coachEvents.js)
+ *   ev?: import('./coachEvents.js').CoachEvent | null, evAt?: string, slot?: string, profile?: string | null }} Dynasty
+ *   ev: this week's question (coachEvents.js); slot: the save slot it lives in (slots.js)
  * @typedef {{ id: string, name: string, colors: string[], tier: DTier, sex: 'M'|'F', from: number, to?: number,
  *   why?: string }} Stint a spell in one job, seasons from..to (to unset: the job now)
  * @typedef {{ id: string, tier: DTier, region: string, idx: number, name: string, colors: string[], prestige: number,
@@ -91,9 +93,22 @@ const SCHOOLS = /** @type {Record<string, School[]>} */ (/** @type {unknown} */ 
 /** The cross country calendar. @param {Parameters<typeof seasonSchedule>} args @returns {Sched[]} */
 const xcSchedule = (...args) => /** @type {Sched[]} */ (/** @type {unknown} */ (seasonSchedule(...args)));
 
-/** @returns {Dynasty | null} */
+/** A line about a coaching save for the save picker. @param {Partial<Dynasty> | null} d
+ * @returns {import('./slots.js').SlotSum | null} */
+function slotSummary(d) {
+  const team = d?.team;
+  if (!isObj(team) || !Array.isArray(d?.roster)) return null;
+  const hs = d.tier === 'hs', F = d.sex === 'F';
+  const who = hs ? ['boys', 'girls'] : ['men', 'women'];
+  return { name: String(team.name), line: `${hs ? 'High school' : 'College'} ${who[F ? 1 : 0]}`,
+    more: `${String(d.coach)}, season ${Number(d.season) || 1}`, color: team.colors[0], prof: d.profile ?? null };
+}
+/** the player's coaching saves: up to five, one at a time under KEY (slots.js) */
+export const dynastySlots = slotsFor(KEY, slotSummary);
+
+/** the coaching save being played (it knows its slot, so it saves back there) @returns {Dynasty | null} */
 export function loadDynasty() {
-  const d = migrateDynasty(/** @type {unknown} */ (store.get(KEY)));
+  const d = migrateDynasty(dynastySlots.mark(/** @type {unknown} */ (store.get(KEY))));
   const m = d && /** @type {Dynasty | null} */ (CO.ensureCoaching(d));
   const out = m ? ensureCareer(TM.ensureTeam(ensureLeague(m), teamOffset(m))) : null;
   // saves from before season goals: one set now (the season's end and the hub both read it)
@@ -101,7 +116,7 @@ export function loadDynasty() {
   return out;
 }
 /** @param {Dynasty} d */
-export const saveDynasty = (d) => store.set(KEY, packDynasty(d));
+export const saveDynasty = (d) => dynastySlots.save(d, () => packDynasty(d));
 /**
  * The save as written: `results` point into `history`, and the runners' race times are to the
  * hundredth (savePack.js); migrateDynasty reads it back. The dynasty itself is left alone.
@@ -112,7 +127,9 @@ export function packDynasty(d) {
   const roster = d.roster.map((a) => (isObj(a) && Array.isArray(a.th) ? { ...a, th: a.th.map(packRow) } : a));
   return { ...d, roster, results: /** @type {Dynasty['results']} */ (packResults(d.results, d.history, (r) => r)) };
 }
-export const deleteDynasty = () => store.del(KEY);
+/** delete a coaching save (the one being played, unless another slot is named); the other slots stay
+ * @param {string | null} [slot] */
+export const deleteDynasty = (slot = dynastySlots.activeId()) => dynastySlots.remove(slot);
 
 export const BUILDS = {
   rebuild: { label: 'Rebuild', sub: 'Thin roster', off: -4 },
