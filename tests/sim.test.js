@@ -200,6 +200,8 @@ await import('./ground.test.js');
 await import('./groundLod.test.js');
 // smaller saves: results kept as places in the history, times to the hundredth, caps; old saves still load
 await import('./saves.test.js');
+// save slots: several careers and coaching saves side by side; old single saves become the first
+await import('./slots.test.js');
 // moments in a race: go with a move, bring a team-mate, the kick, the breakdown; a coach's Go and questions between weeks
 await import('./moments.test.js');
 // bugs found playing long careers and coaching saves: workouts panel, recruiting letters, ...
