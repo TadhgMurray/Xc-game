@@ -58,6 +58,17 @@ const boxFor = (k, f, wide, tall) => {
   return [wc, hc, Math.ceil(wc / 2), hc - 2];
 };
 
+/** @type {WeakMap<HTMLCanvasElement, Uint32Array>} sprites' canvases not filled yet, and their pixels */
+const UNFILLED = new WeakMap();
+/** a sprite's canvas, its pixels put on it if they aren't yet @param {HTMLCanvasElement} cv */
+function fill(cv) {
+  const px = UNFILLED.get(cv);
+  if (!px) return;
+  UNFILLED.delete(cv);
+  cv.getContext('2d', { willReadFrequently: true })?.putImageData(
+      new ImageData(new Uint8ClampedArray(px.buffer, px.byteOffset, px.length * 4), cv.width, cv.height), 0, 0);
+}
+
 export class PixelPeople {
   /** @param {PeopleScene} sc */
   constructor(sc) {
@@ -118,9 +129,11 @@ export class PixelPeople {
             line: false }), w, h, this.sc.sunDir ?? 1), w, h);
     const pp = f > 1 ? proxyOf(px, w, h, f) : px;
     this.keep(spriteColours(pp));
+    // (the canvas is only filled the first time it is drawn on a canvas (put): the 3D picture's texture goes up from
+    // the pixels, so in the chase view most never are, and a canvas with a drawing context each, made and let go many
+    // a frame at high speed, was hundreds of megabytes waiting on a collection)
     const cv = document.createElement('canvas'); cv.width = wc; cv.height = hc;
-    const img = new ImageData(new Uint8ClampedArray(pp.slice().buffer), wc, hc);
-    cv.getContext('2d', { willReadFrequently: true })?.putImageData(img, 0, 0);
+    UNFILLED.set(cv, pp);
     freeze(cv); profileFrom(cv, pp); // (its columns from its pixels here, not read back from the canvas when first drawn)
     const dt = performance.now() - t0;
     this.bt += dt; this.mem.bt = (this.mem.bt ?? 0) + dt;
@@ -192,6 +205,7 @@ export class PixelPeople {
     // within 12% of target size, keep 1:1 so the sprite stays on the crisp FineLayer instead of dropping to coarse proxy
     const sc = Math.abs(ratio - 1) > 0.03 ? ratio : 1; // never shown at a size not its own
     const X = Math.round(x * a) - spr.ox * sc, Y = Math.round(y * a) - spr.oy * sc;
+    if (!(/** @type {any} */ (ctx).isRec)) fill(spr.cv); // (onto a canvas: its pixels needed now)
     const L = this.layer, ga = ctx.globalAlpha, m = ctx.getTransform();
     const draw = () => ctx.drawImage(spr.cv, X / a, Y / a, (spr.pw * sc) / a, (spr.ph * sc) / a);
     // the fine grid needs the sprite square to the art grid at its own size
