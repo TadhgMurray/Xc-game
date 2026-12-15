@@ -505,6 +505,7 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
   .bib.cont { min-height: 50px; }
   .bib.cont .lbl { font-size: 30px; }
   .bib .sub { display: none; }
+  .bib.cont .sub:not(:empty) { display: block; font-size: 12px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* (whose save it goes on with) */
   .board { width: auto; left: 12px; right: 12px; top: auto; bottom: calc(var(--console-h, 150px) + 8px); max-height: 38vh; overflow-y: auto; z-index: 2; }
   .ticker { max-width: calc(100vw - 24px); }
   .ticker div:not(:last-child) { display: none; }
