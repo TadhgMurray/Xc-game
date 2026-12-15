@@ -567,17 +567,21 @@ function aerialCanvas(id) {
 // it comes are drawn again when it does.
 /** @type {Map<string, HTMLImageElement | null>} */ const photos = new Map();
 /** @type {Map<string, Set<() => void>>} */ const photoWait = new Map();
+/** @type {WeakSet<HTMLImageElement>} the photographs decoded (or that couldn't be): ready to draw */ const decoded = new WeakSet();
 /** whether the venue is drawn from the air (its photograph, or Mt. SAC's art) @param {string} id */
 const fromAir = (id) => !!AERIALS[id] || !!PHOTO_MAPS[id];
 /** the photograph, if it has come (starting it if not) @param {string} id @param {() => void} [again] */
 function photoOf(id, again) {
   if (!PHOTO_MAPS[id] || typeof Image === 'undefined') return null;
   const im = photos.get(id);
-  if (im?.complete && im.naturalWidth) return im;
+  if (im && decoded.has(im) && im.complete && im.naturalWidth) return im;
   if (again) { if (!photoWait.has(id)) photoWait.set(id, new Set()); photoWait.get(id)?.add(again); }
   if (im === undefined) {
     const n = new Image(); photos.set(id, n);
-    n.onload = () => { const w = photoWait.get(id); photoWait.delete(id); for (const f of w ?? []) f(); };
+    // (decoded off the page's thread before the maps waiting for it are drawn again: drawn first, it was decoded there, in
+    // the middle of the menu's first second)
+    const ready = () => { decoded.add(n); const w = photoWait.get(id); photoWait.delete(id); for (const f of w ?? []) f(); };
+    n.onload = () => { n.decode().then(ready, ready); };
     n.onerror = () => { photos.set(id, null); photoWait.delete(id); };
     try { n.src = new URL(`img/thumb/${id}.jpg`, document.baseURI).href; } catch { photos.set(id, null); }
   }

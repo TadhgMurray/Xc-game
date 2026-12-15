@@ -319,6 +319,7 @@ export class GroundGL {
     this.land = landOf(v);
     /** @type {Generator<unknown, void> | null} the meshes still being made */
     this.pend = this.buildSteps();
+    /** @type {WebGLSync | null} set when preDraw's picture is begun */ this.fence = null;
     if (!lazy) this.finish();
   }
   /** its context let go of now, rather than whenever the garbage collector gets to it (a browser allows only so many) */
@@ -334,6 +335,45 @@ export class GroundGL {
       if (r.done) { this.pend = null; if (!this.lost) this.sprites(); } else if (r.value === WAIT) break;
     }
     return !this.pend;
+  }
+  /**
+   * The first frame's picture drawn once before it, unseen (draw's pre), and a picture with the sprites' program: the
+   * GPU's first use of each program, texture and way of drawing (its shaders made ready for each, the textures sent
+   * up), most of half a second with a software GPU, done while the start sheet shows rather than in the first frame.
+   * A fence after it: preDone says when the GPU has finished. @param {CanvasRenderingContext2D} ctx
+   * @param {{ fogD: number, fogK: number, snow: number, ropeNear?: number }} o
+   */
+  preDraw(ctx, o) {
+    if (this.lost || this.pend) return;
+    this.draw(ctx, o, true);
+    const { sprog, su, svao, white } = this;
+    if (sprog && su && svao && white) { // (a square of the white picture, as flush draws: then cleared, as the first flush clears)
+      const gl = this.gl, W = this.cv.width, H = this.cv.height, V = new Float32Array(SPR * 6);
+      [[0, 0], [8, 0], [0, 8], [8, 0], [8, 8], [0, 8]].forEach(([x, y], k) => V.set([x, y, 0, 0, 1, 1, 1, 1, 1], k * SPR));
+      gl.viewport(0, 0, W, H);
+      gl.useProgram(sprog);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.uniform2f(su.uSize, W, H);
+      gl.activeTexture(gl.TEXTURE0); gl.uniform1i(su.t, 0);
+      gl.bindVertexArray(svao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.sbuf ?? null);
+      gl.bufferData(gl.ARRAY_BUFFER, V, gl.STREAM_DRAW);
+      gl.bindTexture(gl.TEXTURE_2D, white); gl.drawArrays(gl.TRIANGLES, 0, 6);
+      gl.bindVertexArray(null);
+      gl.disable(gl.BLEND);
+      gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    this.fence = this.gl.fenceSync(this.gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    this.gl.flush();
+  }
+  /** whether the GPU is done with preDraw's picture (never waited on) */
+  preDone() {
+    const gl = this.gl, f = this.fence;
+    if (!f || this.lost) return true;
+    if (gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+    gl.deleteSync(f); this.fence = null;
+    return true;
   }
   /** a job started (buildPool.js): on the worker, or made here when waited on @param {string} name @param {any[]} args */
   job(name, args) { return job(name, args); }
@@ -963,7 +1003,8 @@ export class GroundGL {
       return { x: t.x, y: t.y, z: this.land(t.x, t.y), h: t.h, base: t.L.base, r: t.L.r, near: t.L.near, shrub: !!t.L.shrub,
         leafy: oak ? 0.8 : bare ? 0.45 : 0.9, col: t.L.shrub ? scrubCol(i, pc) : col, oak };
     };
-    for (let i = 0; i < list.length; i++) { trees.push(one(list[i], i)); if (!((i + 1) % 1500)) yield; }
+    // (500 a step: 1500 were a long task)
+    for (let i = 0; i < list.length; i++) { trees.push(one(list[i], i)); if (!((i + 1) % 500)) yield; }
     // the trees by the course grown in full (limbs, branches, twigs) only in the squares of land near the lens, their
     // crowns' shapes alone past them; the rest are crowns' shapes everywhere. A square switches whole, at TREE_NEAR
     // metres, where a twig is less than a pixel: nothing seen changes
@@ -1043,7 +1084,7 @@ export class GroundGL {
     if (!T) { ys.push(G.y0 + jb * G.C + OUT); jj.push(jb); }
     const nx = xs.length, ny = ys.length, V = new Float32Array(nx * ny * 13);
     for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) {
-      if (!a && b && !(b % 24)) yield; // (a few rows a step)
+      if (!a && b && !(b % 6)) yield; // (a few rows a step: each of its corners a colour mixed, 24 rows were a long task)
       const i = ii[a], j = jj[b], q = j * N + i, x = xs[a], y = ys[b], o = (b * nx + a) * 13;
       const far = x !== G.x0 + i * G.C || y !== G.y0 + j * G.C;
       const z = G.Z[q], dzx = G.Z[j * N + Math.min(G.nx, i + 1)] - G.Z[j * N + Math.max(0, i - 1)];
@@ -1440,8 +1481,9 @@ export class GroundGL {
   /**
    * Draw the ground as the camera sees it, onto ctx (whose transform is the view's: css pixels at dpr). @param
    * {CanvasRenderingContext2D} ctx @param {{ fogD: number, fogK: number, snow: number, ropeNear?: number }} o
+   * @param {boolean} [pre] only on the GPU, not put on ctx, and not counted a frame (preDraw)
    */
-  draw(ctx, { fogD, fogK, snow, ropeNear = 220 }) {
+  draw(ctx, { fogD, fogK, snow, ropeNear = 220 }, pre = false) {
     const v = this.v, sc = v.sc, gl = this.gl, cvs = ctx.canvas, th = sc.theme;
     if (this.cv.width !== cvs.width || this.cv.height !== cvs.height) { this.cv.width = cvs.width; this.cv.height = cvs.height; }
     gl.viewport(0, 0, cvs.width, cvs.height);
@@ -1508,6 +1550,7 @@ export class GroundGL {
       gl.drawElements(gl.TRIANGLES, nb * 30, gl.UNSIGNED_INT, 0);
     }
     gl.bindVertexArray(null);
+    if (pre) return;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this.cv, 0, 0);
     ctx.restore();

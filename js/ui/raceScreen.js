@@ -716,7 +716,11 @@ class RaceView {
     // a piece a frame while the start sheet is up; through the 3, 2, 1 (still paused) a few pieces a frame; all at once
     // only if the race is already running
     const sheet = !!$opt('.sheetc', this.root);
-    if (!state.warm && (sheet || state.paused)) for (let k = 0; k < (sheet ? 1 : 3) && !state.warm; k++) state.warm = warmUp();
+    // (the 3, 2, 1: no further piece once a frame has had 20 ms of them: three of the longer ones made a long task)
+    if (!state.warm && (sheet || state.paused)) {
+      const t0 = performance.now();
+      for (let k = 0; k < (sheet ? 1 : 3) && !state.warm && (!k || performance.now() - t0 < 20); k++) state.warm = warmUp();
+    }
     // (a running race: as much as a frame can take. Never spun on until done: while a course's land and trees are still
     // downloading it can't be, and the download can't finish while the page is busy spinning)
     // (nor once it is waiting on the worker: nothing for the page to do but draw meanwhile; and a frame's worth, not

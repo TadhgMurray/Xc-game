@@ -83,6 +83,7 @@ export class GpuQuant {
     this.gl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
     // (a lost context noticed: the scene does its palette pass without it from then on)
     /** @type {boolean} */ this.lost = false;
+    /** @type {boolean} run once unseen, before the first frame (Scene.warmUp) */ this.pre = false;
     /** @type {number} the art texture's size as last made */ this.artW = 0; /** @type {number} */ this.artH = 0;
     c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     /** @param {number} type @param {string} src */
@@ -148,6 +149,17 @@ export class GpuQuant {
     }
     this.built = true; this.dirty = true; this.lutUp = false; // (all of it goes up)
     return true;
+  }
+  /**
+   * The pass run once, unseen, before the first frame (Scene.warmUp): its first run (the shaders made ready for it, the
+   * table and the art's texture sent up) was a good part of the first frame's time. Sent to the GPU now (flush): a
+   * canvas that isn't on the page has its work kept back until something waits on it, the first frame.
+   * @param {HTMLCanvasElement} art
+   */
+  warm(art) {
+    this.pre = true;
+    this.render(art);
+    this.gl.flush();
   }
   /**
    * The art canvas through the palette, onto this.canvas (art-sized); draw that on screen in the

@@ -102,6 +102,8 @@ export function* wait(j) {
 let WAITED = -Infinity;
 /** whether a making waited on the worker since t (performance.now()): no use spinning on it (raceScreen.js) @param {number} t */
 export const waitedSince = (t) => WAITED >= t;
+/** a making waiting on something off the page (the GPU: chase.js warmUp), as on the worker: not spun on either */
+export const waitOff = () => { WAITED = performance.now(); };
 
 /** a job started and waited on @param {string} name @param {any[]} args */
 export function* run(name, args) { return yield* wait(job(name, args)); }

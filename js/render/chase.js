@@ -29,7 +29,7 @@ import { buildFieldSteps, fieldItems } from './aerialFields.js';
 import { cleanVenueOfSteps } from './venueModel.js';
 import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
 import { drive, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
-import { job, wait, WAIT } from './buildPool.js';
+import { job, wait, WAIT, waitOff, workerOn } from './buildPool.js';
 import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
 import { lidarOf, lidarPending, lidarTrees } from './lidar.js';
@@ -137,6 +137,7 @@ export class ChaseView {
   /** @type {Generator<unknown, void> | undefined} */ _bs;
   /** @type {((x: number, y: number, m: number) => boolean) | undefined} */ _fanClr; // the build, begun a piece at a time (warmUp)
   /** @type {boolean | undefined} */ glWarm;
+  /** @type {number | undefined} when the first picture was drawn unseen (warmUp) */ glPre;
 
   /** @param {Scene} scene */
   constructor(scene) {
@@ -700,7 +701,27 @@ export class ChaseView {
     }
     if (this.scn && !this.warmScn(performance.now())) return false;
     if (!this.glWarm) { this.glWarm = this.glOn(true)?.more() ?? true; return false; } // the 3D ground's meshes, before the first frame
-    return true;
+    // then its first picture drawn unseen, and waited for while the GPU makes it (preDraw): the first frame waited as
+    // long on the GPU, the page frozen; this way the 3, 2, 1 goes on meanwhile. (Not waited for where there's no worker,
+    // a film: nothing is waited for there)
+    if (this.glPre === undefined) { this.glPre = performance.now(); this.preDraw(); return false; }
+    if (!this.glv || !workerOn() || this.glv.preDone() || performance.now() - this.glPre > 2000) return true;
+    waitOff();
+    return false;
+  }
+  /** the 3D ground drawn once as the first frame will see it, not shown (GroundGL.preDraw): the camera's state as it was
+   * after, so the first frame is just as it would have been */
+  preDraw() {
+    const gl = this.glv, sc = this.sc;
+    if (!gl || gl.lost) return;
+    const keys = /** @type {const} */ (['lastF', 'cs', 'lat', 'yaw', 'pitch', 'roll', 'cam', 'F', 'cx', 'cyS', 'cy_', 'sy_', 'cp_', 'sp_']);
+    const o = /** @type {any} */ (this), was = keys.map((k) => o[k]);
+    try {
+      this.setCamera(0);
+      this.lens(sc.W, sc.H - sc.insetBottom);
+      if (this.cs != null) gl.preDraw(sc.ctx, { fogD: 1000, fogK: 0.3, snow: 0, ropeNear: ROPE_NEAR });
+    } catch (e) { console.warn(e); }
+    keys.forEach((k, i) => { o[k] = was[i]; });
   }
   /** the scenery's pictures the first frame needs (the sky a cloud at a time, the tree lines), as many as fit a few
    * milliseconds from t0: true once they're all made @param {number} t0 */

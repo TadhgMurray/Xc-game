@@ -535,6 +535,9 @@ export class Scene {
   warmUp() {
     if (!this.hasRace) return true;
     const lut = !this.gq || this.gq.buildStep();
+    // (the palette pass run once on the GPU as soon as its table is made, unseen: its first run, its shaders made ready
+    // and the table sent up, was a good part of the first frame)
+    if (lut && this.gq && !this.gq.pre && this.art && this.pp && this.quant && !this.pp.layer) this.gq.warm(this.art);
     // (the 3D view's course alongside the palette's table: its meshes are mostly made on a worker meanwhile)
     if (this.view === 'chase') return (this.chase ??= new ChaseView(this)).warmUp() && lut;
     if (!lut) return false;
