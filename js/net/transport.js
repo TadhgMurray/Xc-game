@@ -58,23 +58,68 @@ export function roomApi() {
   })();
   return roomP;
 }
+// The room delivers each moment as { topic, data, peer, isMe, sameTab, ... } and each change of who is here as
+// { peers, joined, left, updated }; an older one gave the data and the list themselves. Both are read.
+/** @param {unknown} m @returns {unknown} */
+export const roomData = (m) => (isMsg(m) && 'topic' in m && 'peer' in m ? m.data : m);
+/** @param {unknown} c @returns {unknown} */
+const roomPeers = (c) => (isMsg(c) && Array.isArray(c.peers) ? c.peers : c);
+// A moment may be at most 4 KiB of JSON: a bigger one (a full lobby's list, the results near the end) goes in parts,
+// put back together on arrival. A part lost loses that message only; the senders send their state again anyway.
+const PART = 3000;
+/** the parts of data to send: [data] when it fits @param {unknown} data @param {() => string} id @returns {unknown[]} */
+export function splitMsg(data, id) {
+  const s = JSON.stringify(data ?? null);
+  if (s.length <= PART) return [data];
+  const k = id(), n = Math.ceil(s.length / PART);
+  return Array.from({ length: n }, (_, i) => ({ _p: k, i, n, s: s.slice(i * PART, (i + 1) * PART) }));
+}
+/** what puts the parts back together: a message as it is, or once its last part is in, the whole; null meanwhile */
+export function joiner() {
+  const open = /** @type {Map<string, { got: string[], n: number, left: number, at: number }>} */ (new Map());
+  return (/** @type {unknown} */ d, /** @type {string} */ from = '') => {
+    if (!isMsg(d) || typeof d._p !== 'string') return d;
+    const n = Number(d.n), i = Number(d.i);
+    if (!(n > 1 && n <= 64 && i >= 0 && i < n && Number.isInteger(i) && typeof d.s === 'string')) return null;
+    const key = from + '/' + d._p, now = Date.now();
+    for (const [k, o] of open) if (now - o.at > 10000) open.delete(k); // (parts of a message that never all came)
+    let o = open.get(key);
+    if (!o || o.n !== n) { o = { got: [], n, left: n, at: now }; open.set(key, o); }
+    if (o.got[i] == null) { o.got[i] = d.s; o.left--; }
+    if (o.left) return null;
+    open.delete(key);
+    try { return JSON.parse(o.got.join('')); } catch { return null; }
+  };
+}
+let partNo = 0;
+const partId = () => (Date.now() % 1e8).toString(36) + (partNo++).toString(36);
 /** @param {RoomApi} ch @returns {Chan} */
 function wrapRoom(ch) {
-  const offs = /** @type {unknown[]} */ ([]);
+  const offs = /** @type {unknown[]} */ ([]), join = joiner();
   return {
     kind: 'room',
-    emit: (topic, data) => safe(() => ch.emit(topic, data)),
-    on: (topic, fn) => { offs.push(safe(() => ch.on(topic, (data) => fn(data)))); },
-    presence: (state) => safe(() => ch.presence(state)),
-    onPeers: (fn) => { offs.push(safe(() => ch.onPeers((peers) => fn(normPeers(peers))))); },
+    emit: (topic, data) => { for (const part of splitMsg(data, partId)) safe(() => Promise.resolve(ch.emit(topic, part)).catch((e) => console.warn('room', topic, e))); },
+    on: (topic, fn) => {
+      offs.push(safe(() => ch.on(topic, (m) => {
+        if (isMsg(m) && m.sameTab === true) return; // (our own, back)
+        const d = join(roomData(m), isMsg(m) && typeof m.peer === 'string' ? m.peer : '');
+        if (d != null) fn(d);
+      })));
+    },
+    presence: (state) => safe(() => Promise.resolve(ch.presence(/** @type {Record<string, unknown>} */ (state))).catch((e) => console.warn('room presence', e))),
+    onPeers: (fn) => { offs.push(safe(() => ch.onPeers((c) => fn(normPeers(roomPeers(c)))))); },
     leave: () => { for (const o of offs) if (typeof o === 'function') safe(/** @type {() => void} */ (o)); safe(() => ch.leave?.()); },
   };
 }
+/** (tests: the game's channel over a room as the platform hands it over) @param {RoomApi} ch */
+export const wrapRoomForTest = (ch) => wrapRoom(ch);
+/** a room's name: lower case letters, digits, - _ . only (the room refuses any other) @param {string} code */
+export const roomName = (code) => ('harrier-' + code).toLowerCase().replace(/[^a-z0-9_.-]/g, '-').slice(0, 48);
 /** @returns {Promise<Transport | null>} */
 async function roomTransport() {
   const room = await roomApi();
   if (typeof room?.emit !== 'function') return null;
-  return { kind: 'room', open: async (code) => wrapRoom(room.join ? await room.join('harrier-' + code) : room) };
+  return { kind: 'room', open: async (code) => wrapRoom(room.join ? await room.join(roomName(code)) : room) };
 }
 
 /** Who the player is on claude.ai, for a default name. Names may be empty. */

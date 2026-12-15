@@ -206,3 +206,4 @@ await import('./moments.test.js');
 await import('./bughunt.test.js');
 // on the course: a coach's spots, the jog between them and the shouts; the climbs a player is asked about
 await import('./onCourse.test.js');
+await import('./room.test.js');
