@@ -66,7 +66,8 @@ function fill(cv) {
   if (!px) return;
   UNFILLED.delete(cv);
   cv.getContext('2d', { willReadFrequently: true })?.putImageData(
-      new ImageData(new Uint8ClampedArray(px.buffer, px.byteOffset, px.length * 4), cv.width, cv.height), 0, 0);
+      new ImageData(new Uint8ClampedArray(/** @type {ArrayBuffer} */ (px.buffer), px.byteOffset, px.length * 4), cv.width, cv.height),
+      0, 0);
 }
 
 export class PixelPeople {
