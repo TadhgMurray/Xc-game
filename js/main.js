@@ -224,6 +224,7 @@ const attract = {
   raf: 0, t0: 0, idx: Math.floor(Math.random() * 100), age: 0, fade: 0, cap: '', later: false,
   /** @type {Scene | null} */ scene: null,
   /** @type {Race | null} */ race: null,
+  /** @type {Generator<void, void> | null} the next race, made a piece at a time (nextSteps) */ pend: null,
   /** @type {Awaited<ReturnType<typeof loadAttractMods>> | null} */ mods: null,
   /** @type {ResizeObserver | null} */ ro: null,
   /** @type {HTMLCanvasElement | null} */ snap: null,
@@ -258,11 +259,14 @@ const attract = {
     };
     fit();
     if (!this.ro && wrap) { this.ro = new ResizeObserver(fit); this.ro.observe(wrap); }
-    this.next(scene);
+    // (made a few milliseconds a frame by the loop: all at once it was a fifth of a second of a frozen menu)
+    this.pend = this.nextSteps(scene);
     let last = performance.now();
     /** @param {number} now */
     const loop = (now) => {
       this.raf = requestAnimationFrame(loop);
+      // the next race, a few milliseconds of it every frame (the one on screen runs on meanwhile)
+      for (const t0 = performance.now(); this.pend && performance.now() - t0 < 8;) if (this.pend.next().done) this.pend = null;
       // drawn at 30 frames a second: it's behind the menu, and half the work keeps a phone
       // sitting on the title cool
       if (now - last < 1000 / 30 - 4) return;
@@ -277,16 +281,16 @@ const attract = {
   /** @param {Scene} scene @param {number} dt */
   tick(scene, dt) {
     const race = this.race;
-    if (!race) return;
+    if (!race || !scene.hasRace) return;
     // a new race's scenery is made a piece a frame (the last picture held meanwhile), not in one frozen frame
     if (!scene.warmUp()) return;
     const simDt = dt * 1.5, n = Math.max(1, Math.ceil(simDt / 0.1));
-    for (let i = 0; i < n; i++) race.step(simDt / n);
+    for (let i = 0; i < n && !race.done; i++) race.step(simDt / n);
     scene.timeScale = 1.5;
     scene.frame(dt);
     this.fadeOut(scene.cv, dt);
     this.age += dt;
-    if (this.age > 24 || race.done) this.next(scene);
+    if ((this.age > 24 || race.done) && !this.pend) this.pend = this.nextSteps(scene);
     const L = scene.follow;
     if (!L) return;
     const c = race.course, cap = `${c.name}, ${c.place}|${race.track.sectionAt(Math.max(0, L.s)).name}`;
@@ -313,19 +317,21 @@ const attract = {
     x.drawImage(this.snap, 0, 0, cv.width, cv.height); x.restore();
     this.fade -= dt / 1.2;
   },
-  /** @param {Scene} scene */
-  next(scene) {
+  /** the next race, a piece at a time (a generator: tick runs it a few milliseconds a frame), then on screen
+   * @param {Scene} scene @returns {Generator<void, void>} */
+  *nextSteps(scene) {
     if (!this.mods) return;
     const { Race, makeField, scoringFor, COURSES, raceDistance } = this.mods;
-    this.hold(scene.cv);
     const rng = new RNG(), course = COURSES[this.idx++ % COURSES.length];
     const divKey = rng.pick(DIV_KEYS), tier = TIER_OF[divKey];
     // fields.js infers its options from the defaults, so the optional ones need the cast
     const field = makeField(rng, /** @type {Parameters<typeof makeField>[1]} */ (/** @type {unknown} */ ({ divKey,
       nTeams: tier === 'pro' ? 10 : 12 })));
     const D = raceDistance(course, divKey);
+    yield;
     const race = new Race({ course, divKey, distance: D, entrants: field.entrants, teams: field.teams,
       scoring: scoringFor(tier) });
+    yield;
     // jump into the race at an interesting moment: the start of a named hill or a random point
     const tr = race.track;
     const hills = tr.sections.filter((s) => s.start > 300 && s.start < D - 600
@@ -334,7 +340,8 @@ const attract = {
     // takes most of a second on a phone, before the first picture
     let target = rng.range(150, 350);
     if (this.race) target = hills.length && rng.chance(0.7) ? rng.pick(hills).start - 120 : rng.range(250, D * 0.8);
-    while (race.order[0].s < target && !race.done) race.step(0.5);
+    while (race.order[0].s < target && !race.done) { race.step(0.5); yield; }
+    this.hold(scene.cv);
     this.race = race; this.age = 0;
     scene.setRace(race);
     const pack = race.order.slice(0, 12);
@@ -343,7 +350,7 @@ const attract = {
     scene.snapCamera();
   },
   stop() {
-    cancelAnimationFrame(this.raf); this.raf = 0;
+    cancelAnimationFrame(this.raf); this.raf = 0; this.pend = null;
     if (this.onResize) window.removeEventListener('resize', this.onResize);
     // let the scene go (its WebGL contexts and tens of MB of pictures stayed through every race and menu): made again
     // when the title comes back
