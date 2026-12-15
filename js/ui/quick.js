@@ -10,7 +10,8 @@ import { runRace } from './raceScreen.js';
 import { factsRow } from './facts.js';
 import { RELAYS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, relayEventsFor } from '../sim/relay.js';
 import { courseRating, courseParts, secText, REF5K } from '../sim/rating.js';
-import { hasLidar, LIDAR_CREDIT } from '../render/lidar.js';
+import { hasLidar, LIDAR_CREDIT, loadLidar } from '../render/lidar.js';
+import { warmWorkers } from '../render/buildPool.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
@@ -195,6 +196,9 @@ export function quickRace(app, preset = {}) {
     });
     paintCourseThumbs();
     $('#q-sum').innerHTML = factsRow(summary(st, s));
+    // (a hand on the way to the start line: the course picked is fetched now, if it wasn't when it was picked)
+    const go = $('#q-go'), ahead = () => { if (st.kind !== 'track') ready(st.course); };
+    go.addEventListener('pointerenter', ahead, { once: true }); go.addEventListener('focus', ahead, { once: true });
   };
   render();
   const page = $('#scr-page'), typed = () => /** @type {HTMLInputElement | null} */ ($opt('#q-name'))?.value ?? '';
@@ -202,7 +206,7 @@ export function quickRace(app, preset = {}) {
     const { nav, course, track, v } = b.dataset, grp = b.closest('[data-k]');
     if (nav === 'home') return app.home();
     if (course || track) { readNames(st, page); st.name = typed().trim() || st.name; }
-    if (course) st.course = course;
+    if (course) { st.course = course; ready(course); }
     else if (track) st.track = track;
     else {
       readNames(st, page);
@@ -220,6 +224,13 @@ export function quickRace(app, preset = {}) {
     render();
   } });
 }
+
+/**
+ * What a race at a cross country course will want before its first picture, on its way as soon as the course is picked
+ * rather than once the start sheet is up: the venue's land, trees and photo from the air (lidar.js), and the workers
+ * the behind view is made on (buildPool.js). @param {string} id
+ */
+function ready(id) { loadLidar(id); warmWorkers(); }
 
 /** @param {App} app @param {QuickState} st */
 function start(app, st) {

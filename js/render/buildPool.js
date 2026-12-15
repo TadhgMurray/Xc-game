@@ -44,6 +44,10 @@ function worker() {
   if (off) return null;
   const free = ws.reduce((a, o) => (!a || o.n < a.n ? o : a), /** @type {{ w: Worker, n: number } | null} */ (null));
   if (free && (!free.n || ws.length >= MAX)) return free;
+  return spawn();
+}
+/** a new worker, or null if there can be none @returns {{ w: Worker, n: number } | null} */
+function spawn() {
   try {
     const o = { w: new Worker(workerUrl(), { type: 'module' }), n: 0 };
     o.w.onmessage = (e) => {
@@ -59,6 +63,14 @@ function worker() {
     return o;
   } catch (e) { fail(e); }
   return null;
+}
+
+/**
+ * The workers started ahead of their first job (a course picked, a race about to be): each loads its script while
+ * nothing waits on it, not after the first job is sent.
+ */
+export function warmWorkers() {
+  while (!off && ws.length < MAX) if (!spawn()) break;
 }
 
 /**
