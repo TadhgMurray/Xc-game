@@ -95,14 +95,16 @@ export function* parts(V, I, prim, free, origin) {
  * Each group its triangles and its twigs (lines), sharing the group's corners.
  * @param {import('./lidar.js').TreeIn[]} trees @param {[number, number, number]} sun @param {[number, number, number]} bark
  * @param {number[]} O the fixed grid's corner the squares are counted from
+ * @param {0 | 1 | 2} [part] all the groups (0), or only the far trees' (1) or only the near trees' two (2): the far and
+ *   the near made side by side, on two workers
  * @returns {Generator<void, { V: Float32Array, prim: number, lod: 0 | 1 | 2, r: MeshParts }[]>}
  */
-export function* treeMeshes(trees, sun, bark, O) {
+export function* treeMeshes(trees, sun, bark, O, part = 0) {
   /** @type {{ V: Float32Array, prim: number, lod: 0 | 1 | 2, r: MeshParts }[]} */ const out = [];
   const near = trees.filter((t) => t.near);
   for (const [ts, lod] of /** @type {[import('./lidar.js').TreeIn[], 0 | 1 | 2][]} */ ([[trees.filter((t) => !t.near), 0], [near, 1],
     [near.map((t) => ({ ...t, near: false })), 2]])) {
-    if (!ts.length) continue;
+    if (!ts.length || (part === 1 && lod) || (part === 2 && !lod)) continue;
     const { V, I, L } = treeGeometry(ts, sun, bark), origin = lod ? O : null;
     yield;
     // (as GroundGL.mesh makes them: bias none, so triangles free; lines free only on the fixed grid)

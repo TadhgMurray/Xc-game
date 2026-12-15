@@ -928,7 +928,7 @@ export class GroundGL {
    * The venue's trees as they stand (LiDAR, lidar.js), in 3D: null for a venue without. Bare in a November race
    * (twigs, a gap between them), an oak here and there still holding its brown leaves.
    * Their numbers worked out here, a few thousand trees a step; their meshes made by the worker (buildJobs.js treeMeshes):
-   * the job, or null. @returns {Generator<unknown, import('./buildPool.js').Job | null>}
+   * the jobs, or null. @returns {Generator<unknown, import('./buildPool.js').Job[] | null>}
    */
   *treeJob() {
     const v = this.v, th = v.sc.theme;
@@ -968,18 +968,24 @@ export class GroundGL {
     // crowns' shapes alone past them; the rest are crowns' shapes everywhere. A square switches whole, at TREE_NEAR
     // metres, where a twig is less than a pixel: nothing seen changes
     const bark = rgb('#4f463f'), gd = /** @type {Ground} */ (this.v.gnd), O = this.treeO = [Math.floor(gd.x0) - 8192, Math.floor(gd.y0) - 8192];
-    return this.job('treeMeshes', [trees, sun, bark, O]);
+    // (two jobs, the far trees' and the near ones', so two workers make them side by side: the same meshes, in the same
+    // order, as one job made them)
+    const far = trees.filter((t) => !t.near), near = trees.filter((t) => t.near);
+    /** @type {import('./buildPool.js').Job[]} */ const js = [];
+    if (far.length) js.push(this.job('treeMeshes', [far, sun, bark, O, 1]));
+    if (near.length) js.push(this.job('treeMeshes', [near, sun, bark, O, 2]));
+    return js;
   }
   /**
-   * The trees' meshes, from their job (treeJob): their wood and crowns, and their twigs, each group's corners sent up
-   * once for both. @param {import('./buildPool.js').Job | null} j @returns {Generator<unknown, Mesh[]>}
+   * The trees' meshes, from their jobs (treeJob): their wood and crowns, and their twigs, each group's corners sent up
+   * once for both. @param {import('./buildPool.js').Job[] | null} js @returns {Generator<unknown, Mesh[]>}
    */
-  *treeMeshes(j) {
-    if (!j) return [];
+  *treeMeshes(js) {
+    if (!js) return [];
     /** @type {Mesh[]} */ const out = [];
     /** @type {Float32Array | null} */ let last = null;
     /** @type {WebGLBuffer | null} */ let vb = null;
-    for (const g of yield* this.wait(j)) {
+    for (const j of js) for (const g of /** @type {{ V: Float32Array, prim: number, lod: 0 | 1 | 2, r: any }[]} */ (yield* this.wait(j))) {
       const m = /** @type {Mesh & { vb: WebGLBuffer }} */ (yield* this.meshOf(g.V, g.r, [], [0, 0], g.V === last ? vb : null));
       last = g.V; vb = m.vb;
       out.push({ ...m, lace: true, ...(g.prim === 2 ? { wire: true } : {}), ...(g.lod ? { lod: g.lod } : {}) });
