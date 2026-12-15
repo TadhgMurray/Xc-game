@@ -134,3 +134,16 @@
 .rv-main small { display: block; font-size: 14px; line-height: 1.35; margin-top: 2px; }
 .rv-rec { font: 400 28px var(--lcd); white-space: nowrap; }
 table.h2h td small { font-size: 13px; }
+
+/* ---------- the save picker: Career and Coach once there's a save (js/ui/slots.js) ---------- */
+.slot-new { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-bottom: 24px; }
+.slot-new p { margin: 0; font-size: 15px; }
+.slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 18px; align-items: start; }
+.slot-card.last { --bd: var(--ink); --bw: 3px; }
+.slot-body { min-width: 0; }
+.slot-body p { margin: 0; line-height: 1.35; }
+.slot-card .pc-h { margin-bottom: 4px; }
+.slot-card h4 { overflow-wrap: anywhere; }
+.slot-line { font-weight: 700; }
+.slot-when { font-size: 14px; margin-top: 6px !important; }
+.slot-act { margin-top: 14px; }

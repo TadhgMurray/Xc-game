@@ -23,6 +23,7 @@ import * as MT from './managerTrack.js';
 import * as HL from '../game/hsLeague.js';
 import { onPage, ask, q, val, flashHtml, logHtml, segButtons, or, plural, BIG, bandPage, panel, tabBar, tableHtml } from './pageKit.js';
 import { results } from './results.js';
+import { slotPicker } from './slots.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {import('./pageKit.js').Dynasty} Dynasty */
@@ -55,10 +56,23 @@ const UI = { tab: 'week', grp: 'v', sel: new Set(), focus: 'base', miles: 0,
 const FOCI = /** @type {Record<string, { label: string }>} */ (FOCUS);
 
 export const hasDynasty = () => !!D.loadDynasty();
-/** @param {App} app */
+/** Coach on the menu: the saved programmes to pick from, or (with none) a new one. @param {App} app */
 export function managerEntry(app) {
+  slotPicker(app, { slots: D.dynastySlots, title: 'Coach', noun: 'coaching save', newLabel: 'New programme', screen: 'mgr-slots',
+    lead: 'Carry on with one of your programmes, or take over a new one. Each is saved on its own.',
+    newSub: 'A high school or college team of your choosing.',
+    open: () => openDynasty(app), create: (back) => setup(app, back) });
+}
+/** Continue coaching on the menu: straight into the programme coached last. @param {App} app */
+export function continueDynasty(app) {
+  const s = D.dynastySlots.latest();
+  if (!s || !D.dynastySlots.activate(s.id)) { managerEntry(app); return; }
+  openDynasty(app);
+}
+/** the programme being coached, or an error for the menu to report (main.js) @param {App} app */
+function openDynasty(app) {
   const d = D.loadDynasty();
-  if (!d) return setup(app);
+  if (!d) throw new Error('The coaching save won\'t read');
   if (d.phase === 'jobs') return jobs(app, d);
   if (d.phase === 'recruit') return recruiting(app, d);
   if (d.wi >= d.sched.length) return partEnd(app, d);
@@ -154,8 +168,8 @@ function schoolPicker(st, cPr) {
     .map(([c, i]) => `<option value="${i}" ${i === st.college ? 'selected' : ''}>${esc(c[0])}, ${esc(CONFS[c[7]].short)}, ${esc(c[6])}, prestige ${cPr(c)}</option>`).join('');
   return `<div class="full"><label class="label" for="m-col">University</label><select id="m-col">${opts}</select></div>`;
 }
-/** @param {App} app @param {Setup} st */
-function setupPage(app, st) {
+/** @param {App} app @param {Setup} st @param {string} backLabel where the back button goes */
+function setupPage(app, st, backLabel) {
   const isHS = st.tier === 'hs', F = st.sex === 'F';
   const cPr = (/** @type {School} */ c) => c[F ? 5 : 4];
   if (!cPr(COLS[st.college])) st.college = michigan();
@@ -165,7 +179,7 @@ function setupPage(app, st) {
   if (isHS) div = F ? 'hsG' : 'hsB';
   const builds = Object.entries(D.BUILDS).map(([k, b]) => `<button class="plan ${st.build === k ? 'on' : ''}" data-build="${k}"><b>${b.label}</b><span>${b.sub}</span></button>`).join('');
   bandPage(app, {
-    crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Take over a programme',
+    crumbs: `<button class="btn ghost small" data-nav="home">← ${backLabel}</button>`, title: 'Take over a programme',
     head: '<p class="lead">You are the coach. Seven run at each meet and the first five score. Win, and bigger programmes call between seasons.</p>', screen: 'mgr-setup',
     body: `<div class="grid2" style="align-items:start"><div style="display:grid;gap:20px"><div class="form-grid">
       <div><span class="label">Level</span><div class="seg" data-k="tier">${segButtons([['hs', 'High school'], ['college', 'College']], st.tier)}</div></div>
@@ -180,17 +194,17 @@ function setupPage(app, st) {
   const look = { skin: '#b57a50', hair: '#2e211a', hairStyle: F ? 'pony' : 'short', height: F ? 1.66 : 1.78, shoe: '#ffffff', sock: '#ffffff' };
   animateRunner(/** @type {HTMLCanvasElement} */ (q('#m-prev')), () => ({ look }), () => team, team.colors[0]);
 }
-/** @param {App} app */
-function setup(app) {
+/** the new programme form; its back button goes to `back` (none: the menu) @param {App} app @param {() => void} [back] */
+function setup(app, back) {
   /** @type {Setup} */
   const st = { tier: 'hs', sex: 'M', region: 'Northeast', school: 0, college: michigan(), build: 'contender', coach: 'Coach Reyes' };
-  const render = () => setupPage(app, st);
+  const render = () => setupPage(app, st, back ? 'Saved programmes' : 'Menu');
   render();
   const sync = () => { st.coach = val('#m-coach').trim() || st.coach; };
   onPage({
     change: (t) => { sync(); if (t.id === 'm-school') { st.school = +t.value; render(); } if (t.id === 'm-col') { st.college = +t.value; render(); } },
     click: (b) => {
-      if (b.dataset.nav === 'home') return app.home();
+      if (b.dataset.nav === 'home') return back ? back() : app.home();
       sync();
       const k = b.closest('[data-k]')?.getAttribute('data-k'), v = b.dataset.v;
       if (k === 'tier' && (v === 'hs' || v === 'college')) { st.tier = v; return render(); }
@@ -319,7 +333,7 @@ function onAct(app, d, act, meet) {
     const said = summerLines(lines, n);
     return hub(app, d, { title: `${plural(n, 'summer week')} done`, lines: said.length ? said.slice(-12) : [{ t: 'A quiet summer.', k: 'good' }] });
   }
-  if (act === 'quit') return ask(app, `<h3>Retire from coaching?</h3><p>This ends your coaching career and deletes the save.</p>`, ['Retire', 'Keep coaching'], () => { D.deleteDynasty(); app.home(); });
+  if (act === 'quit') return ask(app, `<h3>Retire from coaching?</h3><p>This ends your coaching career here and deletes the save.${D.dynastySlots.list().length > 1 ? ' Your other programmes stay.' : ''}</p>`, ['Retire', 'Keep coaching'], () => { D.deleteDynasty(d.slot); app.home(); });
   if (!meet) return;
   if (act === 'meet') { const rep = D.advanceWeek(d); TM.beginMeet(d, meet); D.saveDynasty(d); return meetDay(app, d, weekLines(rep, d)); }
   if (act === 'simmeet') { const rep = D.advanceWeek(d); return next(app, d, { title: meet.name, lines: [...TM.simMeet(d, meet, 0.4), ...weekLines(rep, d)] }, { raced: true }); }
