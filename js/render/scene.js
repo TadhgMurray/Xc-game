@@ -33,8 +33,11 @@ import { loadLidar } from './lidar.js';
  * the pixel style); artW(), the width whose art pixels the pixel style uses, so a view of a split
  * screen has pixels as big as the whole screen's; near, how much closer the side view is; reach,
  * how far ahead the behind view draws (chase.js); shared, what the views of one race share, so
- * what moves runners on screen moves them once a frame, and people are baked once for all.
- * @typedef {{ res?: number, artW?: () => number, near?: number, reach?: number, shared?: Shared, noPrewarm?: boolean }} SceneOpts
+ * what moves runners on screen moves them once a frame, and people are baked once for all. sideOnly: the view is
+ * never the behind one (the title's race), so a venue's land, trees and photo from the air (lidar.js), which only the
+ * behind view draws, are never fetched for it.
+ * @typedef {{ res?: number, artW?: () => number, near?: number, reach?: number, shared?: Shared, noPrewarm?: boolean,
+ *   sideOnly?: boolean }} SceneOpts
  * @typedef {{ tick: number, laneT?: number, skipLanes?: boolean, quant?: { course: object, q: Quantizer } }} Shared
  */
 /** a tree's plan (pixelArt.js): what the pixel style redraws it from @typedef {import('./pixelArt.js').TreePlan} TreePlan
@@ -180,7 +183,7 @@ export class Scene {
   setRace(race) {
     this.race = race; this.track = race.track; this.course = race.course; this.theme = race.course.theme;
     this.hasRace = true;
-    loadLidar(race.course.id); // (a venue measured from the air: its land and trees, on their way now)
+    if (!this.opts.sideOnly) loadLidar(race.course.id); // (a venue measured from the air: its land and trees, on their way now)
     this.seed = hashStr(race.course.id);
     this.sunDir = this.theme.sun[0] < 0.5 ? -1 : 1; // which side the sun is on
     this.cold = this.course.temp <= 7;

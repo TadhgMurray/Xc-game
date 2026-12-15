@@ -242,7 +242,8 @@ const attract = {
           this.mods = mods;
           this.later = false;
           if (!el('#scr-title').classList.contains('on')) return; // gone from the title meanwhile
-          this.scene = new mods.Scene(/** @type {HTMLCanvasElement} */ (el('#attract')), { noPrewarm: true });
+          // (only ever the side view: none of the megabytes of a venue's land and photo the behind view draws)
+          this.scene = new mods.Scene(/** @type {HTMLCanvasElement} */ (el('#attract')), { noPrewarm: true, sideOnly: true });
           this.start();
         } catch (e) { this.later = false; console.error(e); }
       }, 0));
