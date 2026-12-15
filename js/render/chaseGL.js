@@ -396,7 +396,7 @@ export class GroundGL {
       gl.vertexAttribPointer(loc, n, gl.FLOAT, false, SPR * 4, off * 4);
     }
     gl.bindVertexArray(null);
-    /** @type {Map<HTMLCanvasElement, { t: WebGLTexture, f: number, px: number }>} the sprites' textures, least recently drawn first */
+    /** @type {Map<HTMLCanvasElement | PixelImage, { t: WebGLTexture, f: number, px: number }>} the sprites' textures, least recently drawn first */
     this.stex = new Map();
     this.fno = 0; this.spx = 0;
     this.white = this.spriteTex(Object.assign(document.createElement('canvas'), { width: 1, height: 1 }), true);
@@ -408,7 +408,7 @@ export class GroundGL {
     /** @type {number[]} the pictures waiting, each its box (canvas pixels) */ this.boxes = [];
     /** @type {(Int16Array | null)[]} and the rows each column of it is drawn between (null: all of the box) */ this.profs = [];
   }
-  /** a sprite's texture, made the first time it's drawn @param {HTMLCanvasElement} c @param {boolean} [white] */
+  /** a sprite's texture, made the first time it's drawn @param {HTMLCanvasElement | PixelImage} c @param {boolean} [white] */
   spriteTex(c, white = false) {
     const e = this.stex?.get(c);
     if (e) { if (e.f !== this.fno) { e.f = this.fno; this.stex.delete(c); this.stex.set(c, e); } return e.t; }
@@ -418,10 +418,10 @@ export class GroundGL {
     if (white) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
     else {
       // (from the pixels it was made from where they're kept: not copied out of the canvas)
-      const px = PIX.get(c);
+      const px = c instanceof PixelImage ? c.px : null;
       if (px) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, c.width, c.height, 0, gl.RGBA, gl.UNSIGNED_BYTE,
           new Uint8Array(px.buffer, px.byteOffset, px.length * 4));
-      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, /** @type {HTMLCanvasElement} */ (c));
     }
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
       [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
@@ -458,7 +458,7 @@ export class GroundGL {
   /**
    * Triangles standing d from the lens: x, y (canvas pixels), u, v in fours, three a triangle; an image's (or a solid
    * colour's, with none), tinted c, at alpha. prof: the image's columns (profileOf), when the triangles are it, upright.
-   * @param {HTMLCanvasElement | null} img @param {ArrayLike<number>} T @param {ArrayLike<number>} c @param {number} alpha @param {number} d
+   * @param {HTMLCanvasElement | PixelImage | null} img @param {ArrayLike<number>} T @param {ArrayLike<number>} c @param {number} alpha @param {number} d
    * @param {(Int16Array & { h?: number }) | null} [prof] @param {ArrayLike<number> | null} [Ds] each corner's own distance
    * @param {number} [nT] how many of T's numbers are the triangles' (all of them)
    */
@@ -1525,10 +1525,6 @@ export class GroundGL {
 }
 
 // ---------------------------------------------------------------- drawing things into the 3D picture
-/** @type {WeakSet<object>} pictures that never change once made (a sprite): only those go into the 3D picture */
-const FROZEN = new WeakSet();
-/** mark a picture as never changing again @template {object} T @param {T} c @returns {T} */
-export const freeze = (c) => { FROZEN.add(c); return c; };
 
 /**
  * How far across a triangle (I[k ..], corners in V) reaches between two lines of y: [Infinity, -Infinity] if not at all.
@@ -1656,7 +1652,7 @@ export class RecCtx {
   rotate(a) { const c = Math.cos(a), s = Math.sin(a); this.transform(c, s, -s, c, 0, 0); }
   /** @param {any} img @param {number[]} a */
   drawImage(img, ...a) {
-    if (!FROZEN.has(img)) { this.ok = false; return; }
+    if (!(img instanceof PixelImage)) { this.ok = false; return; } // (only pictures that never change: a sprite)
     const W = img.width, H = img.height;
     let [sx, sy, sw, sh, dx, dy, dw, dh] = [0, 0, W, H, 0, 0, W, H];
     if (a.length === 2) [dx, dy] = a;
@@ -1775,9 +1771,10 @@ if (typeof CanvasRenderingContext2D !== 'undefined') {
 const PROF = new WeakMap();
 /**
  * Each column of a picture: the first and last rows drawn in it (-1, -1 where none), with the picture's height as h.
- * Read once a picture. @param {HTMLCanvasElement} c
+ * Read once a picture. @param {HTMLCanvasElement | PixelImage} c
  */
 function profileOf(c) {
+  if (c instanceof PixelImage) return c.prof;
   let P = PROF.get(c);
   if (P) return P;
   const w = c.width, h = c.height;
@@ -1795,25 +1792,28 @@ function profileOf(c) {
   return P;
 }
 
-/** @type {WeakMap<HTMLCanvasElement, Uint32Array>} the pixels a picture was made from (profileFrom) */
-const PIX = new WeakMap();
 /**
- * A picture's columns (as profileOf) from the pixels it was made from (RGBA, w by h, as a Uint32Array: alpha the top
- * byte), so they needn't be read back from it; and the pixels kept, for its texture to go up from (each wholly see-
- * through or wholly not, so the same texture as from the canvas). @param {HTMLCanvasElement} c @param {Uint32Array} px
+ * P: each column of w x h pixels, the first and last rows at least half opaque in it (-1 where none) @param {Int16Array}
+ * P @param {Uint32Array} px @param {number} w @param {number} h
  */
-export function profileFrom(c, px) {
-  const w = c.width, h = c.height;
-  if (px.length !== w * h || PROF.has(c)) return;
-  PIX.set(c, px);
-  const P = /** @type {Int16Array & { h?: number }} */ (new Int16Array(2 * w).fill(-1));
-  P.h = h;
-  for (let i = 0; i < w; i++) {
-    let t = -1, b = -1;
-    for (let j = 0; j < h; j++) if (px[j * w + i] >>> 24 >= 128) { if (t < 0) t = j; b = j; }
-    P[2 * i] = t; P[2 * i + 1] = b;
+function columns(P, px, w, h) {
+  // (row by row, the way the pixels lie)
+  for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) if (px[k] >>> 24 >= 128) { if (P[2 * i] < 0) P[2 * i] = j; P[2 * i + 1] = j; }
+}
+/**
+ * A picture known by its pixels alone (a baked sprite: w x h, RGBA little-endian) that the 3D picture draws as it would a
+ * frozen canvas of them (drawImage), with no canvas made for it: a canvas a sprite, and three weak tables' entries each,
+ * made and let go many a frame at speed, were much of what the page's collections had to go through.
+ */
+export class PixelImage {
+  /** @param {number} w @param {number} h @param {Uint32Array} px */
+  constructor(w, h, px) {
+    this.width = w; this.height = h; this.px = px;
+    const P = /** @type {Int16Array & { h?: number }} */ (new Int16Array(2 * w).fill(-1));
+    P.h = h;
+    columns(P, px, w, h);
+    this.prof = P;
   }
-  PROF.set(c, P);
 }
 
 /** the land's colour at a world point, between its corners @param {import('./aerialTerrain.js').Terrain} T @param
@@ -1831,6 +1831,8 @@ function terrainCol(T, x, y) {
 
 // ---------------------------------------------------------------- what hides things
 const STEP = 4, BINS = 130, BK = 14; // columns STEP css px apart; depth in bands of a fourteenth of e
+/** the occluder's lines, kept from one to the next */
+let OCC = new Float32Array(0);
 
 /**
  * Where the ground hides things in this frame: for each column of the picture, how high on screen the ground nearer
@@ -1839,7 +1841,11 @@ const STEP = 4, BINS = 130, BK = 14; // columns STEP css px apart; depth in band
  * number} land @param {number} reach @param {number} [hi] no land higher than this (m)
  */
 export function occluder(v, W, H, land, reach, hi = Infinity) {
-  const n = Math.ceil(W / STEP) + 1, top = new Float32Array(n * BINS).fill(Infinity);
+  // (in an array kept from frame to frame: a new one a frame, a few hundred kilobytes, was much of what the page let go
+  // of each frame at speed; what was worked out from the last one is let go before the next is asked for)
+  const n = Math.ceil(W / STEP) + 1;
+  if (OCC.length < n * BINS) OCC = new Float32Array(n * BINS);
+  const top = OCC.subarray(0, n * BINS).fill(Infinity);
   const cam = v.cam, cy = v.cy_, sy = v.sy_, cp = v.cp_, sp = v.sp_, F = v.F;
   // (a column stops once no land as high as the highest there is could come up over the line it has so far: the rest
   // of its bands get that line all the same, below. Land above the lens shows lower on the picture the further off
