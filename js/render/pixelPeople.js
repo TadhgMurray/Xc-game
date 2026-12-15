@@ -6,7 +6,7 @@
 // read. Unusual poses (a fall, a dip, a barrier) are baked fresh each frame.
 
 import { computePose, drawRunnerFigure, drawRunnerBack, drawSpectator, drawSpectatorFront, kitFor } from './runner.js';
-import { bake, bakePx, outline, spriteColours, band, frameOf, phaseOf } from './pixel.js';
+import { bake, bakePx, outline, band, frameOf, phaseOf } from './pixel.js';
 import { FineLayer, proxyOf, shadeSprite } from './pixelFine.js';
 import { freeze, profileFrom } from './chaseGL.js';
 
@@ -58,6 +58,18 @@ const boxFor = (k, f, wide, tall) => {
   return [wc, hc, Math.ceil(wc / 2), hc - 2];
 };
 
+/** @type {WeakMap<HTMLCanvasElement, Uint32Array>} sprites' canvases not filled yet, and their pixels */
+const UNFILLED = new WeakMap();
+/** a sprite's canvas, its pixels put on it if they aren't yet @param {HTMLCanvasElement} cv */
+function fill(cv) {
+  const px = UNFILLED.get(cv);
+  if (!px) return;
+  UNFILLED.delete(cv);
+  cv.getContext('2d', { willReadFrequently: true })?.putImageData(
+      new ImageData(new Uint8ClampedArray(/** @type {ArrayBuffer} */ (px.buffer), px.byteOffset, px.length * 4), cv.width, cv.height),
+      0, 0);
+}
+
 export class PixelPeople {
   /** @param {PeopleScene} sc */
   constructor(sc) {
@@ -104,6 +116,21 @@ export class PixelPeople {
   }
   /** @param {Iterable<number>} cols */
   keep(cols) { const q = this.sc.quant; if (q) for (const c of cols) q.keep(c); }
+  /**
+   * each opaque colour of a sprite's pixels kept, first seen first (as keep(spriteColours(px)), with no set of them made
+   * a sprite: the palette's keep already passes over a colour it has) @param {Uint32Array} px
+   */
+  keepPx(px) {
+    const q = this.sc.quant;
+    if (!q) return;
+    let last = -1;
+    for (let i = 0; i < px.length; i++) {
+      const v = px[i];
+      if (!(v >>> 24)) continue;
+      const c = ((v & 255) << 16) | (v & 0xff00) | ((v >> 16) & 255);
+      if (c !== last) { last = c; q.keep(c); }
+    }
+  }
 
   /**
    * A sprite in box [w, h, ox, oy] (art pixels, origin at ox, oy). draw(ctx, X, Y, f) draws it in
@@ -117,10 +144,12 @@ export class PixelPeople {
         (/** @type {CanvasRenderingContext2D} */ x) => draw(x, ox * f, oy * f, f), { ...o,
             line: false }), w, h, this.sc.sunDir ?? 1), w, h);
     const pp = f > 1 ? proxyOf(px, w, h, f) : px;
-    this.keep(spriteColours(pp));
+    this.keepPx(pp);
+    // (the canvas is only filled the first time it is drawn on a canvas (put): the 3D picture's texture goes up from
+    // the pixels, so in the chase view most never are, and a canvas with a drawing context each, made and let go many
+    // a frame at high speed, was hundreds of megabytes waiting on a collection)
     const cv = document.createElement('canvas'); cv.width = wc; cv.height = hc;
-    const img = new ImageData(new Uint8ClampedArray(pp.slice().buffer), wc, hc);
-    cv.getContext('2d', { willReadFrequently: true })?.putImageData(img, 0, 0);
+    UNFILLED.set(cv, pp);
     freeze(cv); profileFrom(cv, pp); // (its columns from its pixels here, not read back from the canvas when first drawn)
     const dt = performance.now() - t0;
     this.bt += dt; this.mem.bt = (this.mem.bt ?? 0) + dt;
@@ -192,6 +221,7 @@ export class PixelPeople {
     // within 12% of target size, keep 1:1 so the sprite stays on the crisp FineLayer instead of dropping to coarse proxy
     const sc = Math.abs(ratio - 1) > 0.03 ? ratio : 1; // never shown at a size not its own
     const X = Math.round(x * a) - spr.ox * sc, Y = Math.round(y * a) - spr.oy * sc;
+    if (!(/** @type {any} */ (ctx).isRec)) fill(spr.cv); // (onto a canvas: its pixels needed now)
     const L = this.layer, ga = ctx.globalAlpha, m = ctx.getTransform();
     const draw = () => ctx.drawImage(spr.cv, X / a, Y / a, (spr.pw * sc) / a, (spr.ph * sc) / a);
     // the fine grid needs the sprite square to the art grid at its own size
