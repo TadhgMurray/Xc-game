@@ -56,11 +56,24 @@ for (const f of ['index.html', 'manifest.webmanifest', 'robots.txt', 'sitemap.xm
 for (const d of ['img', 'fonts', 'stats']) copyTree(path.join(ROOT, d), path.join(DIST, d));
 
 // the game: js/main.js and everything it imports, with each mode's own code split off
-await esbuild.build({
+const { metafile } = await esbuild.build({
   // (and the worker the behind view is made on, its own entry: render/buildPool.js finds it by the page's link to it)
   entryPoints: [path.join(ROOT, 'js/main.js'), path.join(ROOT, 'js/buildWorker.js')], outdir: path.join(DIST, 'js'), bundle: true, splitting: true,
-  format: 'esm', minify: true, target: ['es2022'], legalComments: 'none', chunkNames: 'c/[hash]', logLevel: 'warning',
+  format: 'esm', minify: true, target: ['es2022'], legalComments: 'none', chunkNames: 'c/[hash]', logLevel: 'warning', metafile: true,
 });
+// the chunks main.js imports before it can run (not those it loads later, when a mode is opened): named in the page, so
+// the browser fetches them alongside main.js rather than only once it has main.js and has read what it imports
+/** @type {string[]} */
+const first = [];
+const outRel = (/** @type {string} */ f) => path.relative(DIST, path.resolve(ROOT, f)).split(path.sep).join('/');
+/** @param {string} f an output's path as the metafile has it */
+const walkStatic = (f) => {
+  for (const im of metafile.outputs[f]?.imports ?? []) {
+    if (im.kind !== 'import-statement' || im.external || first.includes(outRel(im.path))) continue;
+    first.push(outRel(im.path)); walkStatic(im.path);
+  }
+};
+walkStatic(Object.keys(metafile.outputs).find((f) => outRel(f) === 'js/main.js') ?? '');
 // the stylesheets, each on its own (the page loads most of them after first paint)
 const css = fs.readdirSync(path.join(ROOT, 'css')).filter((f) => f.endsWith('.css')).map((f) => path.join(ROOT, 'css', f));
 await esbuild.build({
@@ -74,7 +87,10 @@ const hash = (/** @type {string} */ rel) =>
   crypto.createHash('sha256').update(fs.readFileSync(path.join(DIST, rel))).digest('hex').slice(0, 10);
 const page = path.join(DIST, 'index.html');
 fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace(/(href|src)="((?:css|js)\/[\w-]+\.(?:css|js))"/g,
-    (m, a, rel) => (fs.existsSync(path.join(DIST, rel)) ? `${a}="${rel}?v=${hash(rel)}"` : m)));
+    (m, a, rel) => (fs.existsSync(path.join(DIST, rel)) ? `${a}="${rel}?v=${hash(rel)}"` : m))
+  // (each chunk's name is its contents' hash already: no ?v= wanted, and none put, so the page's link and main.js's
+  // import are the one address)
+  .replace(/(<script type="module" src="js\/main\.js[^"]*"><\/script>)/, (m) => first.map((f) => `<link rel="modulepreload" href="${f}">`).join('\n') + (first.length ? '\n' : '') + m));
 
 const t = compressTree(DIST), kb = (/** @type {number} */ n) => (n / 1024).toFixed(1) + ' KB';
 console.log(`dist/: ${t.files} text files, ${kb(t.raw)} raw, ${kb(t.gz)} gzip, ${kb(t.br)} brotli`);
