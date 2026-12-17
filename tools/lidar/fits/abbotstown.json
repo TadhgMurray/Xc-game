@@ -1,1 +1,1 @@
-{"id": "abbotstown", "lat": 53.3935, "lon": -6.37, "A": [[0.992546151641322, 0.12186934340514748, 414.4903290305282], [-0.12186934340514748, 0.992546151641322, 224.60335480076827]], "mean": 0, "src": "official course map, fitted by eye on aerial photos"}
+{"id": "abbotstown", "lat": 53.3935, "lon": -6.37, "A": [[1.0288092810810174, 0, 669.9640554281411], [0, 1.0288092810810174, -181.12976434983045]], "mean": 0, "scale": 1.0288092810810174, "src": "official course map (European Athletics 2021 VIP guide), its aerial photo matched to the ground"}
