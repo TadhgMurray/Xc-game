@@ -65,7 +65,7 @@ test('team careers with track: one calendar for everyone, cross country then ind
   assert.deepEqual([pos.season, pos.wi, pos.part], [1, 0, 'indoor']);
   assert.equal(TC.stepOf(1, 3, 'outdoor', def), TC.stepOf(1, 0, 'outdoor', def) + 3);
   // a region with no high school indoor season goes straight to outdoor
-  const west = TC.newTeamDef({ code: 'WST234', name: 'W', region: 'West', school: 0, rule: { kind: 'manual' }, seed: 3, now: T0, track: true });
+  const west = TC.newTeamDef({ code: 'WST234', name: 'W', region: 'Southwest', school: 0, rule: { kind: 'manual' }, seed: 3, now: T0, track: true });
   assert.deepEqual(TC.partsOf(west, 1), ['xc', 'outdoor']);
 });
 

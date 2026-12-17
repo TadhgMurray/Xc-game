@@ -183,7 +183,7 @@ test('race-day warm-up: a long one helps in the cold, a short one in the heat', 
   K.advanceWeek(c);
   const race = K.buildMeet(c, e.meet);
   assert.equal(c.raceWarm.k, 'long');
-  assert.equal(c.raceWarm.eff, W.warmupEffect('long', race.course?.temp ?? 12));
+  assert.equal(c.raceWarm.eff, W.warmupEffect('long', race.forecast?.temp ?? race.course?.temp ?? 12)); // (the day's, where there's a forecast)
 });
 
 test('old career saves without the new training fields load and play', () => {

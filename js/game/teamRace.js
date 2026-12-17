@@ -243,9 +243,9 @@ function xcFieldOpts(def, meet, pos, sex) {
   const p = pos.tier === 'college' ? programById(collegeOf(def)) : null;
   if (!p) return {};
   /** @type {Partial<FieldOpts>} */
-  const opts = { strength: seasonStrengths(def.seed, pos.season, sex) };
+  const opts = { strength: seasonStrengths(def.seed, pos.season, sex), div: p.div };
   if (meet.pool === 'conf') opts.only = confMembers(p, sex);
-  if (meet.pool === 'region') Object.assign(opts, regionPrefer(meet.region ?? p.region, sex));
+  if (meet.pool === 'region') Object.assign(opts, regionPrefer(meet.region ?? (p.div === 'D1' ? p.region : p.dreg), sex, p.div));
   if (meet.pool === 'best') opts.best = true;
   return opts;
 }

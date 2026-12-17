@@ -51,7 +51,7 @@ test('cross country team scoring: five score, six and seven displace, tiebreak o
 });
 
 test('a career season plays from week 1 to the off-season', () => {
-  const c = K.newCareer({ first: 'Test', last: 'Runner', sex: 'F', region: 'West', school: HS_TEAMS.West[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack' });
+  const c = K.newCareer({ first: 'Test', last: 'Runner', sex: 'F', region: 'Southwest', school: HS_TEAMS.Southwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack' });
   let st = 'ok', meets = 0;
   while (st === 'ok') {
     const e = K.current(c);
@@ -86,7 +86,7 @@ test('a manager season, then graduation and recruiting', () => {
 });
 
 test('career: injury is judged at the start of race week, and season-end growth happens once', () => {
-  const c = K.newCareer({ first: 'Test', last: 'Runner', sex: 'M', region: 'West', school: HS_TEAMS.West[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack' });
+  const c = K.newCareer({ first: 'Test', last: 'Runner', sex: 'M', region: 'Southwest', school: HS_TEAMS.Southwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack' });
   while (K.current(c).type !== 'meet') { K.advanceWeek(c); K.nextWeek(c); }
   c.ath.injury = 1;
   K.advanceWeek(c); // training heals the last week
@@ -102,7 +102,7 @@ test('career: injury is judged at the start of race week, and season-end growth 
 });
 
 test('manager: meet times and course bests are recorded', () => {
-  const d = M.newDynasty({ tier: 'hs', sex: 'F', team: HS_TEAMS.West[0], build: 'contender', coach: 'T' });
+  const d = M.newDynasty({ tier: 'hs', sex: 'F', team: HS_TEAMS.Southwest[0], build: 'contender', coach: 'T' });
   while (M.current(d).type !== 'meet' || M.meetSkipped(d, M.current(d))) { M.advanceWeek(d); M.nextWeek(d); }
   const e = M.current(d);
   M.advanceWeek(d);
@@ -211,3 +211,5 @@ await import('./onCourse.test.js');
 await import('./room.test.js');
 // never stuck: a way on in every race (the finished card, the results) and every week, careers played at random
 await import('./stuck.test.js');
+// regions, divisions and schools: the Nike regions, Division II, III and NAIA, school attributes, old saves
+await import('./schools.test.js');

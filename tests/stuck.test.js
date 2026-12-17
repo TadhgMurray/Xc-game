@@ -154,7 +154,7 @@ function betweenSeasons(c, rng, why) {
 }
 
 test('stuck: careers played at random always have a way on, week after week, season after season', () => {
-  const regions = ['Northeast', 'West', 'Midwest', 'Northwest'], talents = ['walkon', 'prospect', 'phenom'];
+  const regions = ['Northeast', 'California', 'Southwest', 'Midwest', 'Northwest'], talents = ['walkon', 'prospect', 'phenom'];
   let weeks = 0, seasons = 0;
   for (let i = 0; i < (LONG || 3); i++) {
     const rng = new RNG(900 + i), region = regions[i % regions.length];

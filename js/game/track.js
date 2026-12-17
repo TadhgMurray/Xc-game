@@ -15,7 +15,7 @@ import { RelayRace } from '../sim/relay.js';
 import { runAs, isSteeple, evMetres, MILE, TWO_MILE, SC2000, SC3000 } from '../data/events.js';
 import { eventFit, specialize, hurdling } from '../sim/trackEvents.js';
 import { makeField, BASE_LEVEL, scoringFor, teamPool, teamFromTuple } from './fields.js';
-import { PROGRAMS, programsFor, confMembers, conferenceOf } from './programs.js';
+import { PROGRAMS, programsFor, confMembers, conferenceOf, divOf, divName } from './programs.js';
 import { freshness, formLabel, isObj } from './training.js';
 import * as K from './career.js';
 import { UNATTACHED } from './careerMeet.js';
@@ -56,12 +56,15 @@ export const fmtMark = (t) => fmtTime(t, 2);
 // a 400 m oval near home: local meets run on the nearest stadium's layout, renamed
 /** @type {Partial<Record<string, string>>} */
 const HOME_TRACK = { West: 'hilmer', Mountain: 'hilmer', Northwest: 'hayward', Northeast: 'franklinfield',
-  'Mid-Atlantic': 'franklinfield', South: 'myers', 'South Central': 'myers', Southeast: 'myers' };
+  'Mid-Atlantic': 'franklinfield', South: 'myers', 'South Central': 'myers', Southeast: 'myers', California: 'hilmer',
+  Southwest: 'hilmer', Heartland: 'drake' };
 /** @param {string} region */
 const homeTrack = (region) => HOME_TRACK[region] ?? 'drake';
 /** @type {Partial<Record<string, [string, string]>>} */
 const HS_BIG = { West: ['hilmer', 'Mt. SAC Relays'], Northwest: ['hayward', 'Hayward Field Invitational'],
-  Midwest: ['drake', 'Drake Relays'], Northeast: ['franklinfield', 'Penn Relays'] };
+  Midwest: ['drake', 'Drake Relays'], Northeast: ['franklinfield', 'Penn Relays'], California: ['hilmer', 'Mt. SAC Relays'],
+  Southwest: ['hilmer', 'Mt. SAC Relays'], Heartland: ['drake', 'Drake Relays'], South: ['myers', 'Texas Relays'],
+  Southeast: ['franklinfield', 'Penn Relays'] };
 // College relays: early on the West goes to Mt. SAC and the rest to Austin; on the last weekend of
 // April the East goes to the Penn Relays and the rest to Drake.
 /** @param {string} r @returns {[string, string]} */
@@ -69,16 +72,18 @@ const colEarly = (r) => (['West', 'Mountain', 'Northwest'].includes(r) ? ['hilme
 /** @param {string} r @returns {[string, string, string]} */
 const colLate = (r) => (['Northeast', 'Mid-Atlantic', 'Southeast', 'South'].includes(r)
   ? ['franklinfield', 'Penn Relays', 'tpenn'] : ['drake', 'Drake Relays', 'tdrake']);
-// Iowa's state meet is at Drake, Oregon's at Hayward, Southern California's at Mt. SAC; elsewhere
-// the state university's track.
+// Iowa's state meet is at Drake, Oregon's at Hayward, Southern California's at Mt. SAC, Texas's at
+// Mike A. Myers Stadium; elsewhere the state university's track.
 /** @type {Partial<Record<string, string>>} */
-const HS_STATE = { West: 'hilmer', Northwest: 'hayward', Midwest: 'drake' };
+const HS_STATE = { West: 'hilmer', California: 'hilmer', Northwest: 'hayward', Midwest: 'drake', Heartland: 'drake',
+  South: 'myers' };
 // The NCAA outdoor First Round is split East and West by the cross country regions: the West takes
 // the Midwest, Mountain, South Central and West regions (so Iowa State and Oklahoma State go West),
 // the East the Great Lakes, Mid-Atlantic, Northeast, South and Southeast. (A high school region
 // passed in: the Northwest goes West.)
 /** @param {string | undefined} r */
-export const ncaaRegion = (r) => (['West', 'Mountain', 'South Central', 'Midwest', 'Northwest'].includes(r ?? '') ? 'West' : 'East');
+export const ncaaRegion = (r) => (['West', 'Mountain', 'South Central', 'Midwest', 'Northwest', 'California', 'Southwest',
+  'Heartland'].includes(r ?? '') ? 'West' : 'East');
 
 /** Qualifying standards, in seconds: a time this fast gets you through without the place. */
 /** @type {Record<string, Record<string, Partial<Record<number, number>>>>} */
@@ -259,7 +264,11 @@ function collegeSchedule(c) {
   const final = { 800: 8, 1500: 12, [SC3000]: 12, 5000: 16, 10000: 24 };
   const [earlyId, earlyName] = colEarly(prog.region), [lateId, lateName, lateKey] = colLate(prog.region);
   const big = { n: 16, teams: 20, open: true, big: true, events: COL_EV };
-  return calendar([
+  const div = divOf(prog);
+  // Division II, III and the NAIA: the same spring, their own qualifier and championships
+  const named = (/** @type {SchedEntry[]} */ list) => list.map((e) => (e.type === 'meet' && div !== 'D1'
+    ? { ...e, meet: { ...e.meet, name: divName(e.meet.name, div) } } : e));
+  return named(calendar([
     M(3, { key: 'topen', name: `${prog.name} Spring Opener`, course: atHayward ? 'hayward' : homeTrack(prog.region),
       venue: atHayward ? null : { name: `${prog.name} track`, place: prog.region }, n: 14, teams: 10, lvl: -1, open: true,
       double: true, pool: 'home', events: OPEN_EV }),
@@ -278,7 +287,7 @@ function collegeSchedule(c) {
       qualify: { top: { 800: 3, 1500: 3, [SC3000]: 4, 5000: 6, 10000: 12 } }, events: COL_EV }),
     M(14, { key: 'tncaa', name: 'NCAA Outdoor Championships', course: 'hayward', n: final, teams: 24, lvl: 9, depth: 2,
       double: true, champ: 'NCAA', needs: 'tregional', pool: 'best', events: COL_EV }),
-  ]);
+  ]));
 }
 
 /** The stadium a meet is run in: the real one, or a local track on its layout. @param {TrackMeet} meet */
@@ -535,11 +544,12 @@ export function trackEntrants(rng, { tier, sex, meet, ev, include, myTeam, regio
  * @param {TrackMeet} meet @param {K.Sex} sex @param {FieldOpts['prog']} prog @param {FieldOpts['strength']} strength
  */
 function collegePool(meet, sex, prog, strength) {
-  /** @type {Pick<import('./fields.js').FieldOpts, 'strength' | 'only' | 'prefer' | 'best'>} */
-  const o = strength ? { strength } : {};
+  const div = divOf(prog);
+  /** @type {Pick<import('./fields.js').FieldOpts, 'strength' | 'only' | 'prefer' | 'best' | 'div'>} */
+  const o = strength ? { strength, div } : { div };
   if (prog && meet.pool === 'conf') o.only = confMembers(prog, sex);
-  if (prog && meet.pool === 'region') o.prefer = programsFor(sex).filter((p) => ncaaRegion(p.region) === ncaaRegion(prog.region)).map((p) => p.id);
-  if (prog && meet.pool === 'home') o.prefer = programsFor(sex).filter((p) => p.region === prog.region).map((p) => p.id);
+  if (prog && meet.pool === 'region') o.prefer = programsFor(sex, div).filter((p) => ncaaRegion(p.region) === ncaaRegion(prog.region)).map((p) => p.id);
+  if (prog && meet.pool === 'home') o.prefer = programsFor(sex, div).filter((p) => p.region === prog.region).map((p) => p.id);
   if (meet.pool === 'best') o.best = !!o.strength;
   return o;
 }

@@ -50,9 +50,11 @@ test('recruiting: offers scale with results', () => {
   assert.ok(real(star).length >= 8, `a star gets many offers (${real(star).length})`);
   assert.ok(real(star).length > real(mid).length, 'more offers for better results');
   assert.ok(full(star) > full(mid), 'and more full scholarships');
-  assert.ok(real(weak).length <= 1, `a weak senior gets few or none (${real(weak).length})`);
+  // (Division II, III and NAIA schools recruit further down: a weak senior hears from them, and from few in Division I)
+  const d1 = (c) => real(c).filter((o) => programById(o.pid).div === 'D1');
+  assert.ok(d1(weak).length <= 1, `a weak senior gets few Division I offers or none (${d1(weak).length})`);
   const wk = R.signingOptions(weak);
-  assert.ok(wk.length >= 2 && wk.some((o) => o.walkOn), 'but always has a walk-on option');
+  assert.ok(wk.length >= 2 && (wk.some((o) => o.walkOn) || real(weak).length >= 3), 'but always has somewhere to go (a walk-on spot if few offers)');
   assert.ok(Math.max(...real(star).map((o) => programById(o.pid).prestige)) > Math.max(0, ...real(mid).map((o) => programById(o.pid).prestige)), 'the best programmes want the star');
   assert.ok(star.recruit.inbox.some((m) => m.kind === 'letter') && star.recruit.inbox.some((m) => m.kind === 'offer'), 'letters and offers land in the inbox');
 });
@@ -104,7 +106,7 @@ test('a senior high school season, signing day and a full college season simulat
   K.goToCollege(c, opts[0]);
   assert.equal(c.sched.length, 14);
   assert.ok(K.mySpot(c) >= 1);
-  assert.ok(K.collegePoll(c).length === programsFor('F').length);
+  assert.ok(K.collegePoll(c).length === programsFor('F', programById(c.prog).div).length, 'the poll is the division\'s');
   assert.equal(playSeason(c), 'season-end');
   const rows = K.seasonSummary(c);
   assert.ok(rows.length >= 6, `college meets recorded (${rows.length})`);
@@ -138,7 +140,7 @@ test('college: redshirting keeps a year of eligibility', () => {
 });
 
 test('the transfer portal moves you to a new programme', () => {
-  const c = make({ region: 'West', school: HS_TEAMS.West[0] });
+  const c = make({ region: 'Southwest', school: HS_TEAMS.Southwest[0] });
   c.year = 4; c.wi = c.sched.length;
   K.endSeason(c);
   const low = [...PROGRAMS].sort((a, b) => a.prestige - b.prestige)[0];
@@ -287,7 +289,8 @@ test('college programmes are real: every school has a real conference and NCAA r
   }
   assert.ok(!names.has('Mesa Alta') && !names.has('Cascade State'), 'the fictional schools are gone');
   for (const r of NCAA_REGIONS) assert.ok(PROGRAMS.some((p) => p.region === r), `someone in the ${r} region`);
-  for (const [k, conf] of Object.entries(CONFERENCES)) assert.ok(conf.members.length >= 5, `${k} has members`);
+  // (a Division II, III or NAIA conference is here with three or four of its members)
+  for (const [k, conf] of Object.entries(CONFERENCES)) assert.ok(conf.members.length >= (programById('c' + conf.members[0]).div === 'D1' ? 5 : 3), `${k} has members`);
   // every old fictional id maps to a real programme with men's and women's teams
   for (const [old, id] of Object.entries(LEGACY_IDS)) { const p = programById(id); assert.ok(p && hasTeam(p, 'M') && hasTeam(p, 'F'), old); assert.equal(programById(old), p); }
   // the altitude programmes
@@ -305,7 +308,7 @@ test('conference meets have enough teams, for men and for women', () => {
     for (const [k, conf] of Object.entries(CONFERENCES)) {
       const p = programById('c' + conf.members[0]);
       const ids = confMembers(p, sex);
-      assert.ok(ids.length >= 5, `${k} ${sex}: ${ids.length} teams`);
+      assert.ok(ids.length >= (p.div === 'D1' ? 5 : 3), `${k} ${sex}: ${ids.length} teams`);
       // the field a conference championship draws is exactly the conference
       const f = makeField(new RNG(3), { divKey: sex === 'F' ? 'colW' : 'colM', nTeams: ids.length, only: ids, perTeam: 7 });
       assert.deepEqual(Object.keys(f.teams).sort(), [...ids].sort());
@@ -331,7 +334,8 @@ test('conference meets have enough teams, for men and for women', () => {
 
 test('men and women see their own programmes', () => {
   const m = make({ sex: 'M' }), w = make({ sex: 'F' });
-  for (const c of [m, w]) { c.year = 4; c.wi = c.sched.length; K.endSeason(c); K.goToCollege(c, K.collegeOffers(c)[0]); }
+  // (to a Division I school: the poll is the division's)
+  for (const c of [m, w]) { c.year = 4; c.wi = c.sched.length; K.endSeason(c); K.goToCollege(c, K.collegeOffers(c).find((o) => programById(o.progId).div === 'D1') ?? { progId: 'cMICH', schol: 'none' }); }
   assert.ok(!K.collegePoll(m).some((r) => r.id === 'cWVU'));
   assert.ok(K.collegePoll(w).some((r) => r.id === 'cWVU'));
   assert.ok(hasTeam(programById(m.prog), 'M'));

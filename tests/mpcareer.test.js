@@ -7,7 +7,7 @@ const K = await import('../js/game/career.js');
 const S = await import('../js/game/mpCareer.js');
 const { HS_TEAMS } = await import('../js/data/names.js');
 
-const ath = (first, sex = 'F', school = HS_TEAMS.West[0]) => ({ first, last: 'Tester', sex, talent: 'prospect', archetype: 'balanced', tactic: 'pack', school, prof: 'p' + first.toLowerCase(), kit: first === 'Ana' ? 'red' : 'blue' });
+const ath = (first, sex = 'F', school = HS_TEAMS.Southwest[0]) => ({ first, last: 'Tester', sex, talent: 'prospect', archetype: 'balanced', tactic: 'pack', school, prof: 'p' + first.toLowerCase(), kit: first === 'Ana' ? 'red' : 'blue' });
 
 // a player's turn, done the way the hub does it: a training week, or ready for a shared race
 function playTurn(g) {
@@ -30,7 +30,7 @@ function playTurn(g) {
 test('a shared career: turns go round, both progress, a shared meet is raced and recorded by both', () => {
   globalThis.localStorage.removeItem('harrier.shared'); S.forgetShared();
   const single = globalThis.localStorage.getItem('harrier.career');
-  const g = S.newShared({ mode: 'team', region: 'West', seed: 777, players: [ath('Ana'), ath('Bea')] });
+  const g = S.newShared({ mode: 'team', region: 'Southwest', seed: 777, players: [ath('Ana'), ath('Bea')] });
   assert.equal(g.players.length, 2);
   assert.equal(g.players[0].c.team.id, g.players[1].c.team.id, 'one school');
   assert.ok(g.players.every((x) => x.c.mp && x.c.profile && x.c.ath.id === 'me'));
@@ -74,7 +74,7 @@ test('a shared career: turns go round, both progress, a shared meet is raced and
 
 test('a shared career on rival teams: two schools in one race', () => {
   globalThis.localStorage.removeItem('harrier.shared'); S.forgetShared();
-  const g = S.newShared({ mode: 'rivals', region: 'West', seed: 4242, players: [ath('Ana'), ath('Bea', 'F', HS_TEAMS.West[1])] });
+  const g = S.newShared({ mode: 'rivals', region: 'Southwest', seed: 4242, players: [ath('Ana'), ath('Bea', 'F', HS_TEAMS.Southwest[1])] });
   assert.notEqual(g.players[0].c.team.id, g.players[1].c.team.id);
   let shared = null;
   for (let k = 0; k < 40 && !shared; k++) { shared = playTurn(g); S.endTurn(g); }
@@ -88,7 +88,7 @@ test('a shared career on rival teams: two schools in one race', () => {
 
 test('different divisions are raced apart', () => {
   globalThis.localStorage.removeItem('harrier.shared'); S.forgetShared();
-  const g = S.newShared({ mode: 'team', region: 'West', seed: 99, players: [ath('Ana'), ath('Cal', 'M')] });
+  const g = S.newShared({ mode: 'team', region: 'Southwest', seed: 99, players: [ath('Ana'), ath('Cal', 'M')] });
   const [a, b] = g.players;
   for (let k = 0; k < 12; k++) { assert.equal(S.partners(g, a).length, 0); playTurn(g); S.endTurn(g); }
   assert.ok(a.c.history.length > 0 && b.c.history.length > 0, 'both still race their own meets');
@@ -97,7 +97,7 @@ test('different divisions are raced apart', () => {
 
 test('a shared career: every player\'s rivals turn up in the shared race, and the forecast is the same for everyone', () => {
   globalThis.localStorage.removeItem('harrier.shared'); S.forgetShared();
-  const g = S.newShared({ mode: 'team', region: 'West', seed: 77, players: [ath('Ana'), ath('Bea')] });
+  const g = S.newShared({ mode: 'team', region: 'Southwest', seed: 77, players: [ath('Ana'), ath('Bea')] });
   const [a, b] = g.players;
   assert.equal(a.c.mp.fseed, b.c.mp.fseed);
   let seen = 0;

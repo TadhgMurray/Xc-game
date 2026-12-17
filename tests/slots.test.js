@@ -22,7 +22,7 @@ async function clean(fn) {
   globalThis.localStorage = LS = fresh();
   try { await fn(); } finally { globalThis.localStorage = was; }
 }
-const career = (first, seed) => K.newCareer({ first, last: 'Slot', sex: 'F', region: 'West', school: HS_TEAMS.West[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed });
+const career = (first, seed) => K.newCareer({ first, last: 'Slot', sex: 'F', region: 'Southwest', school: HS_TEAMS.Southwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed });
 const dynasty = (coach, tier = 'hs') => M.newDynasty({ tier, sex: 'M', region: 'Northeast', team: tier === 'hs' ? HS_TEAMS.Northeast[0] : COLLEGES[0], build: 'contender', coach });
 const raw = (k) => LS.getItem(k);
 const waiting = (key) => Object.keys(LS.s).filter((k) => k.startsWith(`${key}.slot.`));

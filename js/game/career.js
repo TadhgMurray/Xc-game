@@ -12,8 +12,11 @@ import {
 import * as W from './workouts.js'; // weeks of real sessions, workouts and the season plan
 import {
   PROGRAMS, programsFor, programById, programTeam, upgradeCareerIds, trainingMods, coachPlan, programRoster,
-  programFreshmen, seasonStrengths, rosterStrength, scholLabel, coachNames, legacyCoachNames,
+  programFreshmen, seasonStrengths, rosterStrength, scholLabel, coachNames, legacyCoachNames, adjusted, divOf,
+  DIVISIONS,
 } from './programs.js';
+import { hsRegion } from './regions.js';
+import { schoolSeason, ALL_AMERICAN, hsSchool, FAC_RISK } from './schools.js';
 import * as R from './recruiting.js';
 import * as T from './track.js';
 import { rateHistory } from './bests.js';
@@ -223,6 +226,8 @@ export * from './careerMeet.js';
  * @property {import('./tutorial.js').Tut} [tut]
  * @property {import('./recruiting.js').Recruit} recruit high school recruiting (recruiting.js)
  * @property {number|null} [coachRest] a coach's athlete sitting out this season (coach.js)
+ * @property {Partial<Record<string, import('./programs.js').SchoolAdj>>} [schools] how colleges have changed in
+ *   this save (prestige, facilities, academics, campus life), by programme id: schools.js
  * @property {{k:string, eff:number, temp:number}|null} [raceWarm] the warm-up before this week's race (workouts.js)
  */
 /**
@@ -325,8 +330,10 @@ export function newCareer(o) {
   const seed = o.seed ?? (Math.random() * 1e9) | 0;
   const rng = new RNG(seed);
   const tal = TALENT[o.talent];
+  // (an old 'West' is California or the Southwest, by the school)
+  const region = hsRegion(o.region, String(o.school[0])) ?? 'Northeast';
   const ath = newAthlete(rng, {
-    sex: o.sex, level: tal.lvl, tactic: o.tactic, first: o.first, last: o.last, age: 14, region: o.region,
+    sex: o.sex, level: tal.lvl, tactic: o.tactic, first: o.first, last: o.last, age: 14, region,
   }, 'hs');
   ath.id = 'me';
   for (const [k, d] of Object.entries(ARCHETYPES[o.archetype].mod)) {
@@ -339,19 +346,19 @@ export function newCareer(o) {
   Object.assign(ath.look, o.look ?? {});
   const me = Object.assign(ath, { body: ensureBody(ath) });
   me.body.part = 'xc';
-  const school = { ...teamFromTuple(o.school, 'h'), region: o.region, kitStyle: /** @type {KitStyle} */ ('sash') };
+  const school = { ...teamFromTuple(o.school, 'h'), region, kitStyle: /** @type {KitStyle} */ ('sash') };
   /** @type {Career} */
   const c = {
-    v: 2, seed, ath: me, sex: o.sex, region: o.region, archetype: o.archetype, talent: o.talent,
+    v: 2, seed, ath: me, sex: o.sex, region, archetype: o.archetype, talent: o.talent,
     tier: 'hs', year: 1, season: 1, wi: 0, part: 'xc',
     team: school, mates: [], coaches: coachNames(),
     plan: { focus: 'base', miles: MILES.hs.def },
-    sched: seasonSchedule('hs', o.region, 1),
+    sched: seasonSchedule('hs', region, 1),
     results: {}, qual: {}, prs: {}, history: [], trophies: [], log: [], h2h: {},
     rivals: [], exRivals: [], formHist: [], news: [],
     ...(o.coached ? { coached: true } : {}),
     ...(o.mp ? { mp: o.mp } : {}),
-    recruit: R.newRecruit(),
+    recruit: R.newRecruit(), schools: {},
   };
   c.mates = makeMates(rng, c, 9);
   W.ensurePlan(c, { auto: true }); W.ensureWk(c); W.applyAuto(c);
@@ -412,8 +419,13 @@ function migrateFields(c, s) {
   if (!isObj(s.plan)) c.plan = { focus: 'base', miles: MILES[c.tier].def };
   if (!Object.hasOwn(FOCUS, c.plan.focus)) c.plan.focus = 'base';
   W.ensurePlan(c); W.ensureWk(c); // saves from before workouts: the plan stays as it was
-  const home = [s.region, s.team?.region].find((r) => r && Object.hasOwn(HS_TEAMS, r));
+  // the high school region; an old 'West' becomes California or the Southwest by the school
+  const school = c.tier === 'hs' ? s.team?.name ?? null : null;
+  const home = [s.region, c.tier === 'hs' ? s.team?.region : null].map((r) => hsRegion(r, school)).find((r) => !!r)
+    ?? [s.team?.region].find((r) => r && Object.hasOwn(HS_TEAMS, r));
   c.region = home ?? 'Northeast';
+  if (c.tier === 'hs' && c.team && c.team.region !== c.region) c.team.region = c.region;
+  if (!isObj(s.schools)) c.schools = {}; // saves from before schools changed
 }
 /** @param {Career} c @param {Saved<Career>} s */
 function migrateBodies(c, s) {
@@ -451,7 +463,7 @@ const scholOf = (label) => {
   return label.startsWith('Partial') ? 'partial' : 'none';
 };
 /** @param {Career} c */
-const newCol = (c) => { c.col = { season: c.season, str: seasonStrengths(c.seed, c.season, c.sex), adj: {} }; };
+const newCol = (c) => { c.col = { season: c.season, str: seasonStrengths(c.seed, c.season, c.sex, c.schools), adj: {} }; };
 /** @param {Career} c @returns {SchedEntry[]} */
 function freshSchedule(c) {
   const p = program(c);
@@ -480,7 +492,8 @@ const asAthletes = (list) => /** @type {Athlete[]} */ (list);
 function makeMates(rng, c, n) {
   const prestige = c.team.prestige ?? 75;
   const base = {
-    hs: BASE_LEVEL.hs - 2, college: BASE_LEVEL.college - 2 + (prestige - 75) * 0.25, pro: BASE_LEVEL.pro - 3,
+    // a high school's program: a strong one has a stronger team around you
+    hs: BASE_LEVEL.hs - 2 + (hsSchool(c.team.short).prestige - 60) * 0.06, college: BASE_LEVEL.college - 2 + (prestige - 75) * 0.25, pro: BASE_LEVEL.pro - 3,
   }[c.tier];
   const book = new NameBook([c.ath, ...c.mates, ...RV.active(c).map((/** @type {Rival} */ rv) => rv.ath)]);
   return Array.from({ length: n }, (_, i) => {
@@ -525,10 +538,18 @@ export const skipKey = (c, e) => {
   const part = c.part === 'track' ? c.track?.season ?? 'outdoor' : 'xc';
   return `${c.season}:${part}:${e.meet.key}`;
 };
-/** @param {{tier:Tier, prog?:string|null}} c */
-export const program = (c) => (c.tier === 'college' ? progById(c.prog) : null);
+/** @param {{tier:Tier, prog?:string|null, schools?:Career['schools'], sex?:Sex}} c */
+export const program = (c) => {
+  const p = c.tier === 'college' ? progById(c.prog) : null;
+  return p ? adjusted(p, c.schools, c.sex ?? null) : null; // as it is in this save
+};
 /** @param {Career} c @returns {{bias?:Record<string, number>, riskMul?:number, devMul?:number}} */
-export const progMods = (c) => { const p = program(c); return p ? trainingMods(p, { redshirt: !!c.redshirt }) : {}; };
+export const progMods = (c) => {
+  const p = program(c);
+  if (p) return trainingMods(p, { redshirt: !!c.redshirt });
+  // a high school's facilities: better ones, fewer injuries
+  return c.tier === 'hs' ? { riskMul: FAC_RISK[hsSchool(c.team.short).facilities] } : {};
+};
 
 /** @param {Pick<Athlete, 'a' | 'sex'>} ath */
 export function flat5k(ath) {
@@ -644,7 +665,7 @@ export function collegePoll(c) {
   const wk = c.phase ? 1 : c.sched[Math.min(c.wi, c.sched.length - 1)]?.week ?? 1;
   const squad = [...(c.ath.injury || c.redshirt ? [] : [c.ath]), ...c.mates];
   const mine = col.str[me] + rosterStrength(squad) - (col.base ?? 0) - (wk - 1) * DRIFT;
-  const rows = programsFor(c.sex).map((p) => ({
+  const rows = programsFor(c.sex, divOf(program(c))).map((p) => ({
     id: p.id, name: p.name, colors: p.colors, me: p.id === me, rank: 0,
     pts: (p.id === me ? mine : col.str[p.id]) + (col.adj[p.id] || 0),
   }));
@@ -686,6 +707,7 @@ export function endSeason(c) {
   calmBody(c.ath, 0.2, 'xc');
   for (const rv of c.rivals) offseasonGrowth(rv.ath, rng, true);
   c.news = [...RV.yearEnd(c, rng)]; // rivals stay near your level; some stop
+  if (c.tier === 'college') c.news.push(...schoolYear(c));
   if (c.tier === 'hs' && c.year === 3) c.news.push(...R.earlyOffers(c));
   const phase = decision(c);
   if (phase) return (c.phase = phase);
@@ -698,6 +720,29 @@ export function endSeason(c) {
   recenterRoster(c);
   return (c.phase = 'offseason');
 }
+/**
+ * Your college's season, as the school sees it: success moves its prestige, pays for facilities and
+ * (after a title) lifts academics and campus life; years without it let prestige slip (schools.js).
+ * @param {Career} c @returns {string[]} what changed, in words
+ */
+export function schoolYear(c) {
+  const p = program(c);
+  if (!p) return [];
+  c.schools ??= {};
+  const adj = (c.schools[p.id] ??= {});
+  const res = (/** @type {string} */ k) => /** @type {XcResult | undefined} */ (c.results[`${c.season}:${k}`]);
+  const nats = res('nationals'), conf = res('conf'), div = divOf(p);
+  const mine = nats?.place ?? null;
+  const out = schoolSeason(adj, { name: p.name, prestige: p.pr[c.sex] || p.prestige, facilities: p.facilities, div,
+    season: { team: nats?.teamPlace ?? null, conf: conf?.teamPlace ?? null, best: mine,
+      aa: mine && mine <= ALL_AMERICAN[div] ? 1 : 0, rank: pollRank(c) } });
+  if (out.dp || out.df) c.team = { ...programTeam(/** @type {Program} */ (program(c)), c.sex), kitStyle: c.team.kitStyle ?? 'stripe' };
+  for (const t of out.lines) note(c, t, out.dp < 0 ? 'bad' : 'good');
+  return out.lines;
+}
+/** The division's championship, by name. @param {Career} c */
+export const champName = (c) => DIVISIONS[divOf(program(c))].champ;
+
 // the end of high school, of college eligibility, or of a pro career
 /** @param {Career} c @returns {Phase|null} */
 function decision(c) {
@@ -762,8 +807,9 @@ export function collegeOffers(c) {
   });
 }
 
-/** @param {Career} c @param {Program} p @param {Schol} schol */
-function joinProgram(c, p, schol) {
+/** @param {Career} c @param {Program} p0 @param {Schol} schol */
+function joinProgram(c, p0, schol) {
+  const p = adjusted(p0, c.schools, c.sex);
   Object.assign(c, { prog: p.id, team: { ...programTeam(p, c.sex), kitStyle: 'stripe' }, schol });
   c.mates = asAthletes(programRoster(c.seed, p, c.sex, c.season));
   c.colStart = c.season;

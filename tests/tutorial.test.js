@@ -11,7 +11,7 @@ const G = await import('../js/game/tutorial.js');
 const { STEP_COUNT } = await import('../js/ui/tutorial.js');
 const { HS_TEAMS, COLLEGES } = await import('../js/data/names.js');
 
-const newCareer = () => K.newCareer({ first: 'Tour', last: 'Runner', sex: 'F', region: 'West', school: HS_TEAMS.West[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack' });
+const newCareer = () => K.newCareer({ first: 'Tour', last: 'Runner', sex: 'F', region: 'Southwest', school: HS_TEAMS.Southwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack' });
 const reload = (key, load, x) => { localStorage.setItem(key, JSON.stringify(x)); return load(); };
 
 test('training tour: a brand new career starts it, and it survives a reload', () => {

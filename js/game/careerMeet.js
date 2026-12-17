@@ -8,7 +8,7 @@ import { Race, meetForecast } from '../sim/race.js';
 import { makeField, BASE_LEVEL, scoringFor } from './fields.js';
 import { freshness, formLabel } from './training.js';
 import * as W from './workouts.js';
-import { confMembers, regionPrefer } from './programs.js';
+import { confMembers, regionPrefer, divOf } from './programs.js';
 import * as T from './track.js';
 import { ratingOf, ratingLines } from './bests.js';
 import * as RV from './rivals.js';
@@ -140,12 +140,13 @@ function joinMore(o, meet, include, humans) {
 function fieldOpts(c, meet) {
   const prog = program(c);
   if (!prog) return {};
-  const strength = ensureCol(c).str;
+  // the field comes from your own division (Division II, III and the NAIA race their own seasons)
+  const strength = ensureCol(c).str, div = divOf(prog);
   switch (meet.pool) {
-    case 'conf': return { strength, only: confMembers(prog, c.sex) };
-    case 'region': return { strength, ...regionPrefer(meet.region ?? prog.region, c.sex) };
-    case 'best': return { strength: Object.fromEntries(collegePoll(c).map((r) => [r.id, r.pts])), best: true };
-    case 'home': case undefined: return { strength };
+    case 'conf': return { strength, div, only: confMembers(prog, c.sex) };
+    case 'region': return { strength, div, ...regionPrefer(meet.region ?? prog.region, c.sex, div) };
+    case 'best': return { strength: Object.fromEntries(collegePoll(c).map((r) => [r.id, r.pts])), best: true, div };
+    case 'home': case undefined: return { strength, div };
   }
 }
 

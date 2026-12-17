@@ -99,7 +99,7 @@ test('manager: a college year, cross country, indoors, outdoors, then recruiting
 });
 
 test('manager: high school without winter track goes straight outdoors, with the 4x800', () => {
-  const d = dyn({ tier: 'hs', sex: 'F', region: 'West', team: HS_TEAMS.West[1], build: 'power' }, 3);
+  const d = dyn({ tier: 'hs', sex: 'F', region: 'Southwest', team: HS_TEAMS.Southwest[1], build: 'power' }, 3);
   runPart(d);
   assert.equal(TM.canStart(d, 'indoor'), false, 'no indoor season in the West');
   assert.ok(TM.noIndoorWhy(d));
@@ -248,7 +248,7 @@ test('coach: relays, the week\'s decision, redshirts, the portal and honours', (
 });
 
 test('coach: job offers between seasons, moving up to college, staying, and the sack', () => {
-  const d = dyn({ tier: 'hs', sex: 'M', region: 'West', team: HS_TEAMS.West[0], build: 'power' }, 5);
+  const d = dyn({ tier: 'hs', sex: 'M', region: 'Southwest', team: HS_TEAMS.Southwest[0], build: 'power' }, 5);
   assert.equal(d.career.length, 1);
   assert.equal(d.career[0].name, d.team.name);
   assert.ok(d.rep > 0);
@@ -278,7 +278,7 @@ test('coach: job offers between seasons, moving up to college, staying, and the 
   assert.ok(d.roster.every((a) => a.yr >= 2));
   assert.ok(!Object.hasOwn(d.strength, 'cMICH') && Object.keys(d.strength).every((k) => k.startsWith('c')), 'the college league');
   assert.ok(d.trophies.some((t) => t.label === 'Test trophy'), 'trophies go with the coach');
-  assert.deepEqual(d.career.map((c) => [c.name, c.from, c.to]), [[HS_TEAMS.West[0][0], 1, s], ['Michigan', s + 1, undefined]]);
+  assert.deepEqual(d.career.map((c) => [c.name, c.from, c.to]), [[HS_TEAMS.Southwest[0][0], 1, s], ['Michigan', s + 1, undefined]]);
   assert.ok(d.log.some((l) => l.text.includes('takes over at Michigan')));
   d.prospects.slice(0, M.slots(d)).forEach((p) => (p.offered = true));
   M.signingDay(d);

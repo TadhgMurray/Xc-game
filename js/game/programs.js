@@ -1,9 +1,12 @@
 // College programmes for career mode: conferences, coaches and their training philosophies, team
 // culture, facilities, rosters and the season's national poll. The schools, conferences and regions
-// are real (2026 season); coaches, their philosophies and every athlete are invented.
+// are real (2026 season); coaches, their philosophies and every athlete are invented. Division I
+// programs and real Division II, Division III and NAIA ones (each division races its own season).
+// A school's attributes (prestige, academics, campus life, facilities, climate) can move in a save:
+// see schoolAdj and adjusted, and js/game/schools.js for how success changes them.
 
 import { RNG, clamp, hashStr } from '../util.js';
-import { COLLEGES } from '../data/names.js';
+import { COLLEGES, SMALL_COLLEGES, SCHOOL_TRAITS } from '../data/names.js';
 import { OLD_POOLS } from '../data/legacyNames.js';
 import { makeAthlete, ovr } from '../sim/athlete.js';
 import { NameBook, coachName } from '../sim/naming.js';
@@ -16,10 +19,36 @@ import { ensureTrainingState, MILES } from './training.js';
 /** @typedef {'mileage' | 'speed' | 'strength' | 'balanced' | 'development'} PhilKey */
 /** @typedef {'tight' | 'competitive' | 'relaxed' | 'driven'} CultureKey */
 /**
+ * @typedef {'D1' | 'D2' | 'D3' | 'NAIA'} Div
  * @typedef {{ id: string, name: string, short: string, colors: string[], prestige: number,
  *   pr: Record<Sex, number>, region: string, conf: string, coach: string, phil: PhilKey,
- *   culture: CultureKey, facilities: number, altitude: boolean, home: string }} Program
+ *   culture: CultureKey, facilities: number, altitude: boolean, home: string, div: Div, dreg: string,
+ *   acad: number, life: number }} Program
+ *   div: the division; dreg: its region in the division (Division I: the NCAA region; NAIA: none);
+ *   acad, life: academics and campus life, 1-100; facilities: 1 (basic) to 4 (elite)
  */
+
+// The divisions: what they're called, their championship, and what aid they give. Division III gives
+// no athletic scholarships (aid is academic and need-based), and the NAIA has no regionals: its
+// conference meets send teams straight to its national championship.
+/** @type {Record<Div, { label: string, short: string, champ: string, ncaa: boolean, regionals: boolean,
+ *   aid: string }>} */
+export const DIVISIONS = {
+  D1: { label: 'NCAA Division I', short: 'D-I', champ: 'NCAA Championships', ncaa: true, regionals: true,
+    aid: 'Athletic scholarships' },
+  D2: { label: 'NCAA Division II', short: 'D-II', champ: 'NCAA Division II Championships', ncaa: true,
+    regionals: true, aid: 'Partial athletic scholarships, mostly' },
+  D3: { label: 'NCAA Division III', short: 'D-III', champ: 'NCAA Division III Championships', ncaa: true,
+    regionals: true, aid: 'No athletic scholarships: academic and need-based aid' },
+  NAIA: { label: 'NAIA', short: 'NAIA', champ: 'NAIA Championships', ncaa: false, regionals: false,
+    aid: 'Athletic scholarships, mostly partial' },
+};
+/** @param {Program | null | undefined} p @returns {Div} */
+export const divOf = (p) => p?.div ?? 'D1';
+/** An NCAA meet's name for a division ("NCAA Outdoor Championships": "NAIA Outdoor Championships").
+ * @param {string} name @param {Div} div */
+export const divName = (name, div) => (div === 'D1' ? name
+  : name.replace(/^NCAA /, `${DIVISIONS[div].label} `).replace('First Round', 'Qualifier'));
 
 // How a coach trains you: `bias` multiplies weekly gains in each rating, `miles` shifts the
 // prescribed mileage, `risk` scales injury risk.
@@ -54,10 +83,10 @@ export const CULTURE = {
 };
 
 /**
- * @typedef {[string, string, string, string, number, number, string, string]} CollegeRow
- *   name, short, colours, prestige M/F, region, conf
+ * @typedef {[string, string, string, string, number, number, string, string, Div?, string?]} CollegeRow
+ *   name, short, colours, prestige M/F, region, conf, division (Division I if missing), division region
  */
-const ROWS = /** @type {CollegeRow[]} */ (COLLEGES);
+const ROWS = /** @type {CollegeRow[]} */ ([...COLLEGES, ...SMALL_COLLEGES]);
 
 // Real conferences for the 2026 season, after realignment. `meet` names the championship where it
 // isn't "<short> Championship"; `members` are programme shorts.
@@ -70,6 +99,22 @@ export const CONFERENCES = Object.fromEntries(Object.entries({
   ivy: ['Ivy League', 'Ivy League', 'Ivy League Heptagonals'], bigsky: ['Big Sky Conference', 'Big Sky'],
   pac12: ['Pac-12 Conference', 'Pac-12'], mw: ['Mountain West Conference', 'Mountain West'],
   american: ['American Conference', 'American'],
+  // Division II
+  rmac: ['Rocky Mountain Athletic Conference', 'RMAC'], gliac: ['Great Lakes Intercollegiate Athletic Conference', 'GLIAC'],
+  gmac: ['Great Midwest Athletic Conference', 'G-MAC'], nsic: ['Northern Sun Intercollegiate Conference', 'NSIC'],
+  miaa: ['Mid-America Intercollegiate Athletics Association', 'MIAA'],
+  ccaa: ['California Collegiate Athletic Association', 'CCAA'], gnac: ['Great Northwest Athletic Conference', 'GNAC'],
+  psac: ['Pennsylvania State Athletic Conference', 'PSAC'], gsc: ['Gulf South Conference', 'Gulf South'],
+  // Division III
+  nescac: ['New England Small College Athletic Conference', 'NESCAC'], uaa: ['University Athletic Association', 'UAA'],
+  centennial: ['Centennial Conference', 'Centennial'], miac: ['Minnesota Intercollegiate Athletic Conference', 'MIAC'],
+  wiac: ['Wisconsin Intercollegiate Athletic Conference', 'WIAC'],
+  sciac: ['Southern California Intercollegiate Athletic Conference', 'SCIAC'],
+  miaam: ['Michigan Intercollegiate Athletic Association', 'MIAA (Mich.)'],
+  cciw: ['College Conference of Illinois and Wisconsin', 'CCIW'], arc: ['American Rivers Conference', 'American Rivers'],
+  // NAIA
+  ccc: ['Cascade Collegiate Conference', 'Cascade'], crossroads: ['Crossroads League', 'Crossroads'],
+  gpac: ['Great Plains Athletic Conference', 'GPAC'], midsouth: ['Mid-South Conference', 'Mid-South'],
 }).map(([k, [name, short, meet]]) => [k, { name, short, ...(meet ? { meet } : {}),
   members: ROWS.filter((t) => t[7] === k).map((t) => t[1]) }]));
 /** @param {Pick<Conference, 'short' | 'meet'>} conf */
@@ -89,9 +134,14 @@ const NEAR = {
 /** @type {Record<string, { close: string[], drive: string[] } | undefined>} */
 const HS_NEAR = {
   Northeast: { close: ['Northeast', 'Mid-Atlantic'], drive: ['Southeast', 'Great Lakes'] },
-  West: { close: ['West'], drive: ['Mountain'] },
+  California: { close: ['West'], drive: ['Mountain'] },
+  Southwest: { close: ['Mountain'], drive: ['West', 'South Central'] },
   Northwest: { close: ['West'], drive: ['Mountain'] },
-  Midwest: { close: ['Midwest', 'Great Lakes'], drive: ['South Central', 'Mid-Atlantic', 'South'] },
+  Heartland: { close: ['Midwest'], drive: ['Great Lakes', 'South Central', 'Mountain'] },
+  Midwest: { close: ['Great Lakes', 'Midwest'], drive: ['South Central', 'Mid-Atlantic', 'South'] },
+  South: { close: ['South Central'], drive: ['South', 'Midwest', 'Mountain'] },
+  Southeast: { close: ['Southeast', 'South'], drive: ['Mid-Atlantic', 'Great Lakes', 'South Central'] },
+  West: { close: ['West'], drive: ['Mountain'] }, // (saves from before the Nike regions)
 };
 /** @param {string} hsRegion @param {string} region */
 export const isLocal = (hsRegion, region) => (HS_NEAR[hsRegion]?.close ?? [hsRegion]).includes(region);
@@ -121,7 +171,15 @@ const HOME_COURSES = {
     Mountain: ['mtsac', 'balboa'], West: ['glendoveer', 'balboa', 'mtsac'],
 };
 // programmes that live and train at altitude (roughly 4,300 ft and up)
-const ALTITUDE = ['NAU', 'AFA', 'WYO', 'COLO', 'UNM', 'CLST', 'BYU', 'UTAH', 'MTST', 'UNCO', 'USU', 'WEB'];
+const ALTITUDE = ['NAU', 'AFA', 'WYO', 'COLO', 'UNM', 'CLST', 'BYU', 'UTAH', 'MTST', 'UNCO', 'USU', 'WEB', 'ADST', 'CSM',
+  'WCU', 'CSUP'];
+// what the weather is like, from the region (and the altitude)
+/** @type {Record<string, string>} */
+const CLIMATE = { Northeast: 'Cold, snowy winters', 'Mid-Atlantic': 'Four seasons', Southeast: 'Warm, humid',
+  South: 'Hot and humid', 'Great Lakes': 'Cold, snowy winters', Midwest: 'Cold winters, hot summers',
+  'South Central': 'Hot summers, mild winters', Mountain: 'Dry and sunny', West: 'Mild' };
+/** @param {Program} p */
+export const climateOf = (p) => (p.altitude ? 'High altitude, cold winters' : CLIMATE[p.region] ?? 'Mild');
 
 const COACHES = new NameBook(); // no two programmes share a coach's name or surname
 /**
@@ -129,7 +187,7 @@ const COACHES = new NameBook(); // no two programmes share a coach's name or sur
  * @param {number} i
  * @returns {Program}
  */
-function build([name, short, c1, c2, prM, prF, region, conf], i) {
+function build([name, short, c1, c2, prM, prF, region, conf, div = 'D1', dreg = region], i) {
   const prestige = Math.max(prM, prF);
   const rng = new RNG(hashStr('programme:' + short));
   // the very best programmes lean to volume or balance; small ones are more varied
@@ -142,8 +200,10 @@ function build([name, short, c1, c2, prM, prF, region, conf], i) {
   const facilities = clamp(Math.round((prestige - 58) / 13 + rng.range(-0.6, 0.6)), 1, 3);
   /** @type {CultureKey} */
   const culture = rng.pick(['tight', 'competitive', 'relaxed', 'driven']);
+  const [acad, life] = SCHOOL_TRAITS[short] ?? [60, 60];
   return { id: 'c' + short, name, short, colors: [c1, c2], prestige, pr: { M: prM, F: prF }, region, conf, coach, phil,
-    culture, facilities, altitude: ALTITUDE.includes(short), home: HOME[short] ?? homes[i % homes.length] };
+    culture, facilities, altitude: ALTITUDE.includes(short), home: HOME[short] ?? homes[i % homes.length], div, dreg,
+    acad, life };
 }
 
 export const PROGRAMS = ROWS.map(build);
@@ -188,22 +248,33 @@ export const conferenceOf = (p) => CONFERENCES[p.conf];
 export const prestigeOf = (p, sex) => (sex ? p.pr[sex] : p.prestige);
 /** @param {Program} p @param {Sex | null} [sex] */
 export const hasTeam = (p, sex) => !sex || prestigeOf(p, sex) > 0;
-/** @param {Sex | null} [sex] */
-export const programsFor = (sex) => PROGRAMS.filter((p) => hasTeam(p, sex));
+/**
+ * The programmes with a team of this sex, in one division (Division I unless told; null: every division).
+ * @param {Sex | null} [sex] @param {Div | null} [div]
+ */
+export const programsFor = (sex, div = 'D1') => PROGRAMS.filter((p) => hasTeam(p, sex) && (!div || p.div === div));
 /** @param {Program} p @param {Sex | null} [sex] */
 export const confMembers = (p, sex) => conferenceOf(p).members.flatMap((s) => {
   const q = BY_ID['c' + s];
   return q && hasTeam(q, sex) ? [q.id] : [];
 });
 /**
- * A regional field: the region's programmes first, then its neighbours'.
+ * A regional field: the region's programmes first, then its neighbours'. In Division II and III the
+ * region is the division's own (`region` is then a division region: dreg), the neighbours those
+ * nearby on the map; the NAIA has none, so its fields draw on the map.
  * @param {string} region
  * @param {Sex | null} [sex]
+ * @param {Div} [div]
  */
-export function regionPrefer(region, sex) {
+export function regionPrefer(region, sex, div = 'D1') {
+  const all = programsFor(sex, div);
   /** @param {string[]} rs */
-  const ids = (rs) => programsFor(sex).filter((p) => rs.includes(p.region)).map((p) => p.id);
-  return { prefer: ids([region]), near: ids(NEAR[region] ?? []) };
+  const ids = (rs) => all.filter((p) => rs.includes(p.region)).map((p) => p.id);
+  if (div === 'D1') return { prefer: ids([region]), near: ids(NEAR[region] ?? []) };
+  const mine = all.filter((p) => p.dreg === region || p.region === region);
+  const geo = [...new Set(mine.map((p) => p.region))];
+  const prefer = mine.map((p) => p.id);
+  return { prefer, near: ids(geo.flatMap((r) => [r, ...(NEAR[r] ?? [])])).filter((id) => !prefer.includes(id)) };
 }
 
 /**
@@ -213,8 +284,43 @@ export function regionPrefer(region, sex) {
  */
 export function programTeam(p, sex) {
   return { id: p.id, name: p.name, short: p.short, colors: [...p.colors], prestige: prestigeOf(p, sex) || p.prestige,
-    region: p.region, conf: p.conf };
+    region: p.region, conf: p.conf, ...(p.div !== 'D1' ? { div: p.div } : {}) };
 }
+
+// --- a school's attributes in a save ---------------------------------------------------------------
+/**
+ * How a school has changed in one save: deltas on its prestige (for the save's team), academics and
+ * campus life, and its facilities level. `bank`: success not yet spent on facilities; `bad`: poor
+ * seasons in a row (prestige drifts down after two). See schools.js.
+ * @typedef {{ p?: number, a?: number, l?: number, f?: number, bank?: number, bad?: number }} SchoolAdj
+ */
+/**
+ * The programme as it is in a save: its prestige (for `sex`, or both teams), academics, campus life and
+ * facilities moved by what has happened there. The programme itself if nothing has.
+ * @param {Program} p @param {Partial<Record<string, SchoolAdj>> | null | undefined} adj @param {Sex | null} [sex]
+ * @returns {Program}
+ */
+export function adjusted(p, adj, sex = null) {
+  const a = adj?.[p.id];
+  if (!a) return p;
+  const dp = a.p ?? 0;
+  /** @param {number} v */
+  const pr = (v) => (v > 0 ? clamp(Math.round(v + dp), 30, 99) : 0);
+  const prM = !sex || sex === 'M' ? pr(p.pr.M) : p.pr.M, prF = !sex || sex === 'F' ? pr(p.pr.F) : p.pr.F;
+  return { ...p, pr: { M: prM, F: prF }, prestige: Math.max(prM, prF), acad: clamp(Math.round(p.acad + (a.a ?? 0)), 1, 99),
+    life: clamp(Math.round(p.life + (a.l ?? 0)), 1, 99), facilities: clamp(p.facilities + (a.f ?? 0), 1, 4) };
+}
+/** @param {number} f 1-4 */
+export const facilitiesLabel = (f) => ['Basic', 'Basic', 'Good', 'Excellent', 'Elite'][clamp(Math.round(f), 0, 4)];
+/** A 1-100 rating in words. @param {number} x */
+export const gradeLabel = (x) => {
+  if (x >= 93) return 'Elite';
+  if (x >= 82) return 'Excellent';
+  if (x >= 70) return 'Good';
+  return x >= 58 ? 'Average' : 'Modest';
+};
+/** Campus life's weekly lift (or drag) on morale. @param {Program} p */
+export const lifeMorale = (p) => (p.life - 70) * 0.00025;
 
 /** @param {string} homeRegion @param {Program} p */
 export function distanceFromHome(homeRegion, p) {
@@ -277,7 +383,7 @@ export function trainingMods(p, { redshirt = false } = {}) {
   const ph = PHILOSOPHY[p.phil];
   const bias = { ...ph.bias };
   if (p.altitude) bias.end *= 1.08;
-  return { bias, riskMul: ph.risk * [1, 1, 0.93, 0.85][p.facilities],
+  return { bias, riskMul: ph.risk * [1, 1, 0.93, 0.85, 0.8][p.facilities],
     devMul: CULTURE[p.culture].dev * (redshirt ? 1.12 : 1) };
 }
 
@@ -310,7 +416,7 @@ export const scholLabel = (k) => SCHOL[k ?? 'none'] ?? 'No scholarship';
  * @param {Schol} k
  * @returns {Schol}
  */
-export const scholFor = (p, k) => (p?.conf === 'ivy' ? 'need' : k);
+export const scholFor = (p, k) => (p?.conf === 'ivy' || p?.div === 'D3' ? 'need' : k);
 
 /** @param {Program} p @param {Sex} sex */
 const programLevel = (p, sex) => BASE_LEVEL.college - 1 + (prestigeOf(p, sex) - 75) * 0.25;
@@ -373,11 +479,14 @@ export function projectedSpot(ath, roster) {
  * @param {number} seed
  * @param {number} season
  * @param {Sex | null} [sex]
+ * @param {Partial<Record<string, SchoolAdj>> | null} [adj] the save's changes to schools
  * @returns {Record<string, number>}
  */
-export function seasonStrengths(seed, season, sex) {
+export function seasonStrengths(seed, season, sex, adj = null) {
   const rng = new RNG((seed + season * 313 + (sex === 'F' ? 7919 : 0)) >>> 0);
-  return Object.fromEntries(programsFor(sex).map((p) => [p.id, (prestigeOf(p, sex) - 75) * 0.25 + rng.normal(0, 1)]));
+  // every division (Division I first, so its draws are as they always were); a school's prestige as it is in the save
+  return Object.fromEntries(programsFor(sex, null).map((p) => [p.id,
+    (prestigeOf(adjusted(p, adj, sex ?? null), sex) - 75) * 0.25 + rng.normal(0, 1)]));
 }
 
 /**

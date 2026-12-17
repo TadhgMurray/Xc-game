@@ -9,7 +9,8 @@ import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
 import * as T from '../game/track.js';
 import { isRelayKey, relayLegMetres, relayLine, relayShort } from '../game/careerRelay.js';
-import { programById, PHILOSOPHY, CULTURE, scholLabel, coachOf } from '../game/programs.js';
+import { programById, PHILOSOPHY, CULTURE, scholLabel, coachOf, DIVISIONS, prestigeOf, gradeLabel, facilitiesLabel, climateOf } from '../game/programs.js';
+import { UPGRADE } from '../game/schools.js';
 import { inboxHtml } from './recruiting.js';
 import * as TR from './training.js';
 import { courseOf, DIVS } from './screenTypes.js';
@@ -163,6 +164,17 @@ function redshirtRow(c) {
   return c.redshirt && !c.history.some((h) => h.s === c.season && h.place && !h.unattached) ? '<div class="btn-row" style="margin-top:10px"><button class="btn small ghost" data-act="unredshirt">Cancel redshirt</button></div>' : '';
 }
 /** @typedef {{ ath: Athlete, me?: boolean, out?: string }} DepthRow */
+/**
+ * The school in a line: division, prestige, academics, campus life, facilities (and the fund toward the next
+ * upgrade) and climate, as they are in this career.
+ * @param {Career} c @param {import('../game/programs.js').Program} p
+ */
+function schoolLine(c, p) {
+  const bank = c.schools?.[p.id]?.bank ?? 0;
+  const fund = p.facilities < 4 && bank > 0 ? `, ${Math.min(99, Math.round((bank / UPGRADE) * 100))}% funded toward an upgrade` : '';
+  return `${DIVISIONS[p.div].label}. Prestige ${prestigeOf(p, c.sex)}, academics ${gradeLabel(p.acad).toLowerCase()} (${p.acad}), `
+    + `campus life ${gradeLabel(p.life).toLowerCase()} (${p.life}), facilities ${facilitiesLabel(p.facilities).toLowerCase()}${fund}. ${climateOf(p)}.`;
+}
 /** @param {Career} c @param {import('../game/programs.js').Program} p */
 export function programPanel(c, p) {
   const ph = PHILOSOPHY[p.phil], cu = CULTURE[p.culture];
@@ -179,6 +191,7 @@ export function programPanel(c, p) {
   return panel('', `<div class="fc-h"><h3>${esc(p.name)}</h3><span class="tag">${ordinal(K.pollRank(c))} nationally</span></div>
     <p class="pmeta">Coach ${esc(coachOf(c, p))}, <b>${esc(ph.label)}</b>, ${esc(cu.label)} team, ${esc(scholLabel(c.schol))}${c.transfers ? ', transfer' : ''}</p>
     <p class="muted" style="font-size:14px;margin:4px 0 10px">${esc(ph.detail)}</p>
+    <p class="muted" style="font-size:14px;margin:0 0 10px" data-school>${esc(schoolLine(c, p))}</p>
     <span class="label">Depth chart</span><ol class="depth">${show.map(li).join('')}</ol>${redshirtRow(c)}`);
 }
 

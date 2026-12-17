@@ -18,7 +18,7 @@ test('the first profile is made from what is on the device, and old saves are ba
   try {
     LS.setItem('harrier.quick', JSON.stringify({ name: 'Old Quick' }));
     // an old career save with some races, from before profiles
-    const c = K.newCareer({ first: 'Kim', last: 'Old', sex: 'F', region: 'West', school: HS_TEAMS.West[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: 3 });
+    const c = K.newCareer({ first: 'Kim', last: 'Old', sex: 'F', region: 'Southwest', school: HS_TEAMS.Southwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: 3 });
     c.history.push({ s: 1, tier: 'hs', key: 'm1', meet: 'Meet One', course: 'vcp', dist: 4000, place: 1, time: 900, of: 100 }, { s: 1, tier: 'hs', key: 'm2', meet: 'Meet Two', course: 'vcp', dist: 4000, place: 5, time: 880, of: 100 }, { s: 1, tier: 'hs', key: 'm3', meet: 'Meet Three', course: 'vcp', dist: 4000, place: null, why: 'injured' });
     c.prs['vcp:4000'] = { time: 880, s: 1, meet: 'Meet Two' };
     delete c.profile;

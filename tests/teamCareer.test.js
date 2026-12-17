@@ -20,7 +20,7 @@ const T0 = Date.UTC(2026, 0, 5, 9);
 const runner = (first, sex) => ({ first, last: 'Test', sex, talent: 'prospect', archetype: 'balanced', tactic: 'pack' });
 const wire = (x) => JSON.parse(JSON.stringify(x));
 function makeTeam({ rule = { kind: 'daily', at: 20 * 60 }, people = [['ua', 'Ana', 'F'], ['ub', 'Bea', 'F'], ['uc', 'Cal', 'M']] } = {}) {
-  const def = TC.newTeamDef({ code: 'ABC234', name: 'Hill Harriers', region: 'West', school: 2, rule, seed: 99, now: T0 });
+  const def = TC.newTeamDef({ code: 'ABC234', name: 'Hill Harriers', region: 'Southwest', school: 2, rule, seed: 99, now: T0 });
   const Ts = people.map(([uid, first, sex]) => {
     const T = { code: def.code, uid, owner: 'ua', def: wire(def), c: TC.startCareer(def, runner(first, sex), { uid, g: 0, now: T0 }), row: null, rows: {} };
     T.row = TC.newRow(T, { now: T0 });

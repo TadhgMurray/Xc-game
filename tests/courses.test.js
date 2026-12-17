@@ -87,7 +87,7 @@ test('career schedules only use real courses, and the new ones appear', () => {
   for (const id of ['crystal', 'lehigh', 'ganscreek', 'italica', 'elgoibar', 'abbotstown', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'rimrock', 'westwindsor', 'watts']) assert.ok(used.has(id), `${id} is on a career calendar`);
   assert.ok([1, 2, 3, 4, 5].some((s) => ncaaCourse(s) === 'ganscreek'), 'Gans Creek hosts the NCAA final in the rotation');
   for (const id of ['panorama', 'tomsawyer']) assert.ok([1, 2, 3, 4, 5, 6, 7].some((s) => ncaaCourse(s) === id), `${id} hosts the NCAA final in the rotation`);
-  assert.equal(REGIONS.West.state, 'woodward', 'California state meet at Woodward Park');
+  assert.equal(REGIONS.California.state, 'woodward', 'California state meet at Woodward Park');
   const penn = PROGRAMS.find((p) => p.region === 'Mid-Atlantic');
   assert.equal(collegeCareerSchedule(penn, 1).find((e) => e.meet?.key === 'early').meet.course, 'lehigh', 'Mid-Atlantic colleges open at the Paul Short Run');
 });
@@ -167,7 +167,8 @@ test('Belmont Plateau, McAlpine and Dannehl: 5K courses, sources, calendars and 
   assert.ok(!courseById('belmont').source.approx, 'Belmont is traced');
   for (const id of ['mcalpine', 'dannehl']) assert.ok(courseById(id).source.approx, `${id} is laid out by hand`);
   assert.equal(REGIONS.Northeast.invite, 'belmont');
-  assert.equal(REGIONS.Midwest.regional, 'dannehl', 'the Midwest regional at Kenosha, as Foot Locker Midwest');
+  assert.equal(REGIONS.Heartland.regional, 'dannehl', 'the Heartland regional at Kenosha (Wisconsin is in the Heartland)');
+  assert.equal(REGIONS.Midwest.regional, 'lavern', 'the Midwest regional at LaVern Gibson, as Nike Cross Midwest');
   const se = PROGRAMS.find((p) => p.region === 'Southeast');
   assert.equal(collegeCareerSchedule(se, 1).find((e) => e.meet?.key === 'early').meet.course, 'mcalpine');
   // a top state field: the hilly Plateau and Dannehl run slower than flat McAlpine (Foot Locker

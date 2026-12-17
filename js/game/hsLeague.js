@@ -1,25 +1,31 @@
-// The high-school league for coach mode: real states in each region, each with 48 schools in the
-// division (the named schools from names.js plus invented ones), split into conferences of 8 and
-// sectionals of 12. The post-season goes conference, sectional (top 5 teams to State), State
-// (top 4 to the regional), regional (top 2 to nationals, plus at-large bids). Everything here is
-// fixed: the same schools, conferences and sectionals in every save.
+// The high-school league for coach mode: the real states in each region (the Nike Cross Regionals
+// map, regions.js), each with its schools in the division (the named schools from names.js plus
+// invented ones: 72 in California, 48 a state in regions of up to five states, 24 a state in the
+// bigger regions), split into conferences of 8 and sectionals of 12. The post-season goes
+// conference, sectional (top 5 teams to State), State (the top teams to the regional: enough that
+// every regional has about two dozen teams), regional (top 2 to nationals, plus at-large bids).
+// Everything here is fixed: the same schools, conferences and sectionals in every save.
 
 import { RNG, hashStr } from '../util.js';
 import { HS_TEAMS } from '../data/names.js';
+import { REGION_STATES } from './regions.js';
 
 /** @typedef {{ id: string, name: string, short: string, colors: string[], region: string, state: string,
  *   conf: number, sect: number, named: boolean }} School */
 
 /** @type {Record<string, [string, string][]>} */
-export const STATES = {
-  Northeast: [['NY', 'New York'], ['NJ', 'New Jersey'], ['PA', 'Pennsylvania'], ['MA', 'Massachusetts']],
-  West: [['CA', 'California'], ['AZ', 'Arizona'], ['NV', 'Nevada']],
-  Northwest: [['OR', 'Oregon'], ['WA', 'Washington'], ['ID', 'Idaho']],
-  Midwest: [['IL', 'Illinois'], ['IN', 'Indiana'], ['MI', 'Michigan'], ['OH', 'Ohio']],
-};
+export const STATES = REGION_STATES;
 export const PER_STATE = 48, CONF_SIZE = 8, SECT_SIZE = 12;
-/** Teams through from each round. */
+/** Teams through from each round (from State: stateAdvance, by region). */
 export const ADVANCE = { sectional: 5, state: 4, regional: 2 };
+/** Schools in each state of a region. @param {string} region */
+export function perState(region) {
+  const n = (STATES[region] ?? STATES.Northeast).length;
+  if (n <= 1) return 72;
+  return n <= 5 ? PER_STATE : 24;
+}
+/** Teams through from each State to the regional: about two dozen at every regional. @param {string} region */
+export const stateAdvance = (region) => Math.max(2, Math.min(16, Math.round(24 / (STATES[region] ?? STATES.Northeast).length)));
 export const NATS_TEAMS = 22;
 
 const PRE = ['Ash', 'Birch', 'Cedar', 'Clear', 'Deer', 'Eagle', 'Fair', 'Glen', 'Green', 'Hart', 'High', 'Lake', 'Maple',
@@ -48,12 +54,14 @@ function build() {
       /** @type {Omit<School, 'conf' | 'sect'>[]} */
       const list = named.filter((_, i) => i % states.length === si).map((t) => ({ id: `h${t[1]}`, name: t[0], short: t[1],
         colors: [t[2], t[3]], region, state: code, named: true }));
-      for (let n = 0; list.length < PER_STATE; n++) {
+      for (let n = 0; list.length < perState(region); n++) {
         let name = rng.pick(PRE) + rng.pick(SUF) + rng.pick(TAIL);
         while (used.has(name)) name = rng.pick(PRE) + rng.pick(SUF) + rng.pick(TAIL);
         used.add(name);
         let short = name.replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 4);
-        for (let k = 0; shorts.has(short); k++) short = short.slice(0, 3) + 'ABCDEFGHJKLMNPRSTUVWXYZ'[k % 23];
+        // (past 23 schools on one three-letter start, two letters of the alphabet after two of the name)
+        const L = 'ABCDEFGHJKLMNPRSTUVWXYZ', stem = short;
+        for (let k = 0; shorts.has(short); k++) short = k < 23 ? stem.slice(0, 3) + L[k] : stem.slice(0, 2) + L[Math.floor(k / 23) % 23] + L[k % 23];
         shorts.add(short);
         list.push({ id: `hg${code}${n}`, name, short, colors: [...rng.pick(KITS)], region, state: code, named: false });
       }

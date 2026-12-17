@@ -7,10 +7,13 @@ import { makeAthlete, ovr, dayFormRoll, fullName, shortName } from '../sim/athle
 import { NameBook } from '../sim/naming.js';
 import { Race, meetForecast } from '../sim/race.js';
 import { courseById, courseFor, raceDistance } from '../data/courses.js';
-import { HS_TEAMS, COLLEGES } from '../data/names.js';
+import { HS_TEAMS, COLLEGES, SMALL_COLLEGES } from '../data/names.js';
 import { makeField, scoringFor, teamFromTuple, BASE_LEVEL } from './fields.js';
 import { seasonSchedule, meetMonth } from './schedule.js';
-import { programById, conferenceOf, confMembers, regionPrefer, isLocal, currentId } from './programs.js';
+import { programById, conferenceOf, confMembers, regionPrefer, isLocal, currentId, divOf as progDiv, DIVISIONS, adjusted,
+  climateOf } from './programs.js';
+import { schoolSeason, seasonSuccess, hsSchool, FAC_RISK, ALL_AMERICAN } from './schools.js';
+import { hsRegion, migrateHsSchool } from './regions.js';
 import { ensureTrainingState, freshness, offseasonGrowth, MILES, injuryRisk, isObj } from './training.js';
 import { divFor } from './career.js';
 import { ratingOf } from './bests.js';
@@ -75,20 +78,32 @@ import { slotsFor } from './slots.js';
  *   project: string | null, auto: boolean, turnout?: keyof typeof TURNOUT, visits?: number, tut?: import('./tutorial.js').Tut | null, jv: import('./coaching.js').Plan,
  *   tw: { s: number, w: number, groups: Partial<Record<import('./coaching.js').Group, import('./coaching.js').GroupSheet>> }
  *     | null, talk?: { key: string, k: import('./coaching.js').TalkKey } | null,
- *   ev?: import('./coachEvents.js').CoachEvent | null, evAt?: string, slot?: string, profile?: string | null }} Dynasty
- *   ev: this week's question (coachEvents.js); slot: the save slot it lives in (slots.js)
+ *   ev?: import('./coachEvents.js').CoachEvent | null, evAt?: string, slot?: string, profile?: string | null,
+ *   school?: SchoolAdj, schoolNews?: string[] }} Dynasty
+ *   ev: this week's question (coachEvents.js); slot: the save slot it lives in (slots.js); school: how the
+ *   school has changed under this coach (facilities, academics, campus life; prestige is d.prestige), reset
+ *   on a move; schoolNews: the last off-season's changes, in words
  * @typedef {{ id: string, name: string, colors: string[], tier: DTier, sex: 'M'|'F', from: number, to?: number,
  *   why?: string }} Stint a spell in one job, seasons from..to (to unset: the job now)
  * @typedef {{ id: string, tier: DTier, region: string, idx: number, name: string, colors: string[], prestige: number,
- *   level: number, conf?: string }} Offer a job offer from another programme (idx: in HS_TEAMS[region] or COLLEGES)
+ *   level: number, conf?: string, div?: import('./programs.js').Div }} Offer a job offer from another programme (idx: in HS_TEAMS[region] or COLLEGES)
  * @typedef {{ offers: Offer[], fired: boolean, delta: number, was: number }} Jobs the off-season's job market
  * @typedef {{ teamId: string, place: number, score: number }} TeamScore
- * @typedef {[string, string, string, string, number, number, string, string]} College a college in names.js
+ * @typedef {[string, string, string, string, number, number, string, string, import('./programs.js').Div?, string?]} College
+ *   a college in names.js (Division I, or SMALL_COLLEGES with its division and division region)
+ * @typedef {import('./programs.js').SchoolAdj} SchoolAdj
  * @typedef {[string, string, string, string]} School a high school in names.js
  */
 
 const KEY = 'harrier.dynasty';
-const COLS = /** @type {College[]} */ (/** @type {unknown} */ (COLLEGES));
+// every college: Division I first, so a saved offer's index into COLLEGES still finds the same school
+const COLS = /** @type {College[]} */ (/** @type {unknown} */ ([...COLLEGES, ...SMALL_COLLEGES]));
+/** A row from names.js as teamFromTuple reads it. @param {College | School} x @returns {(string | number)[]} */
+const row = (x) => /** @type {(string | number)[]} */ (x.slice(0, 8));
+/** A college's division. @param {College} x */
+const colDiv = (x) => x[8] ?? 'D1';
+/** The division the coach's team races in (high school: none, so Division I's). @param {Pick<Dynasty, 'tier' | 'team'>} d */
+export const divNow = (d) => (d.tier === 'college' ? progDiv(programById(d.team.id)) : 'D1');
 const SCHOOLS = /** @type {Record<string, School[]>} */ (/** @type {unknown} */ (HS_TEAMS));
 /** The cross country calendar. @param {Parameters<typeof seasonSchedule>} args @returns {Sched[]} */
 const xcSchedule = (...args) => /** @type {Sched[]} */ (/** @type {unknown} */ (seasonSchedule(...args)));
@@ -236,14 +251,17 @@ function priorTraining(rng, tier, yr) {
  */
 function collegeTeam(team, sex) {
   const prestige = team[sex === 'F' ? 5 : 4] || Math.max(team[4], team[5]);
-  return { ...teamFromTuple(team, 'c'), prestige, region: team[6], conf: team[7], kitStyle: /** @type {const} */ ('stripe') };
+  return { ...teamFromTuple(row(team), 'c'), prestige, region: team[6], conf: team[7], kitStyle: /** @type {const} */ ('stripe'),
+    ...(team[8] && team[8] !== 'D1' ? { div: team[8] } : {}) };
 }
 /** @param {Rng} rng @param {Dynasty} d */
 function leaguePool(rng, d) {
   const side = d.sex === 'F' ? 5 : 4;
   if (d.tier !== 'hs') {
     const level = (/** @type {College} */ x) => (x[side] - 75) * 0.25;
-    return COLS.filter((x) => x[side] > 0).map((x) => ({ id: `c${x[1]}`, s: level(x) + rng.normal(0, 1.4) }));
+    // the teams in the coach's division (Division I's draws as they always were)
+    const div = divNow(d);
+    return COLS.filter((x) => x[side] > 0 && colDiv(x) === div).map((x) => ({ id: `c${x[1]}`, s: level(x) + rng.normal(0, 1.4) }));
   }
   // every school in every state: the named ones are a little stronger on average
   return HL.schools().map((x) => ({ id: x.id, s: rng.normal(x.named ? 0.5 : -1, 4.2) }));
@@ -257,6 +275,12 @@ function ensureLeague(d) {
   if (d.tier !== 'hs' || !isObj(/** @type {unknown} */ (d.strength))) return d;
   const rng = new RNG(d.seed + 4242);
   d.lbase ??= {};
+  // schools that are no longer in the league (the old West's split into California and the Southwest)
+  for (const id of Object.keys(d.strength)) {
+    if (HL.schoolById(id)) continue;
+    delete d.strength[id]; delete d.lbase[id]; delete d.form?.[id];
+  }
+  if (Array.isArray(d.rivals)) d.rivals = d.rivals.filter((r) => !isObj(r) || r.id === d.team.id || !!HL.schoolById(r.id));
   for (const x of HL.schools()) {
     if (x.id === d.team.id || x.id in d.strength) continue;
     d.strength[x.id] = +rng.normal(x.named ? 0.5 : -1, 4.2).toFixed(2);
@@ -284,9 +308,15 @@ export function stateTable(d, n = 20) {
 function collegeSchedOpts(d) {
   const prog = programById(d.team.id);
   if (!prog) throw new Error(`no programme ${d.team.id}`);
-  const { prefer, near } = regionPrefer(d.region, d.sex);
+  const div = progDiv(prog), { prefer, near } = regionField(d, prog);
   return { teamMode: true, conf: conferenceOf(prog), confTeams: confMembers(prog, d.sex).length,
-    regionTeams: new Set([...prefer, ...near, d.team.id]).size };
+    regionTeams: new Set([...prefer, ...near, d.team.id]).size, div, dreg: prog.dreg };
+}
+/** The programme's regional field: its NCAA region (Division II and III: the division's region), and the nearby ones.
+ * @param {Dynasty} d @param {import('./programs.js').Program} prog */
+function regionField(d, prog) {
+  const div = progDiv(prog);
+  return regionPrefer(div === 'D1' ? d.region : prog.dreg || prog.region, d.sex, div);
 }
 
 /**
@@ -323,8 +353,27 @@ function migrateDynasty(raw) {
   if (!Array.isArray(d.hist)) d.hist = [];
   if (!Array.isArray(d.history)) d.history = [];
   if (isObj(d.results)) unpackResults(d.results, d.history); // results saved as places in the history
-  try { if (d.tier === 'college') realCollege(d); } catch (e) { console.error('dynasty migration', e); }
+  try { if (d.tier === 'college') realCollege(d); else nikeRegion(d); } catch (e) { console.error('dynasty migration', e); }
+  if (!isObj(d.school)) d.school = {}; // saves from before school attributes: the school as it was
   return d;
+}
+/**
+ * Saves from before the Nike regions: a West school is in California or the Southwest now, and so is its
+ * team (stints and job offers keep their names). Never throws.
+ * @param {Dynasty} d
+ */
+function nikeRegion(d) {
+  if (d.region !== 'West') return;
+  d.region = hsRegion('West', d.team?.name) ?? 'California';
+  if (isObj(d.team)) d.team.region = d.region;
+  const jobs = /** @type {unknown} */ (d.jobs);
+  if (isObj(jobs) && Array.isArray(jobs.offers)) {
+    for (const o of /** @type {Offer[]} */ (jobs.offers)) {
+      if (o?.tier !== 'hs') continue;
+      const m = migrateHsSchool(o.region, o.idx);
+      if (m) Object.assign(o, m);
+    }
+  }
 }
 /** @param {Dynasty} d */
 function realCollege(d) {
@@ -334,7 +383,9 @@ function realCollege(d) {
   const raw = /** @type {unknown} */ (d.strength);
   const was = /** @type {Partial<Record<string, number>>} */ (isObj(raw) ? raw : {});
   const gone = Object.keys(was).some((k) => !COLS.some((x) => `c${x[1]}` === k));
-  const stale = id !== d.team.id || d.region !== tuple[6] || gone;
+  const div = colDiv(tuple);
+  const other = Object.keys(was).some((k) => { const x = COLS.find((y) => `c${y[1]}` === currentId(k)); return !!x && colDiv(x) !== div; });
+  const stale = id !== d.team.id || d.region !== tuple[6] || gone || other;
   if (!stale) return;
   d.team = collegeTeam(tuple, d.sex);
   d.region = tuple[6];
@@ -367,7 +418,7 @@ function realCollege(d) {
 export function newDynasty({ tier, sex, region, team, build, coach }) {
   const seed = (Math.random() * 1e9) | 0;
   const rng = new RNG(seed);
-  const t = tier === 'hs' ? { ...teamFromTuple(team, 'h'), region, kitStyle: /** @type {const} */ ('sash') }
+  const t = tier === 'hs' ? { ...teamFromTuple(row(team), 'h'), region, kitStyle: /** @type {const} */ ('sash') }
     : collegeTeam(/** @type {College} */ (team), sex);
   const prestige = t.prestige ?? 0;
   const off = tier === 'hs' ? BUILDS[build].off : (prestige - 75) * 0.25 + BUILDS[build].off * 0.5;
@@ -377,7 +428,7 @@ export function newDynasty({ tier, sex, region, team, build, coach }) {
     season: 1, wi: 0, prestige: tier === 'college' ? prestige : 60 + BUILDS[build].off * 4,
     roster: [], lineup: [], packLeader: null,
     plan: { focus: 'base', miles: MILES[tier].def },
-    sched: null, results: {}, qual: {}, history: [], trophies: [], log: [], form: {}, strength: {}, phase: 'season',
+    sched: null, results: {}, qual: {}, history: [], trophies: [], log: [], form: {}, strength: {}, phase: 'season', school: {},
   }));
   const n = tier === 'hs' ? 16 : ROSTER_MAX[tier] - 1;
   for (let i = 0; i < n; i++) d.roster.push(freshAthlete(rng, d, (i % 4) + 1, off));
@@ -424,7 +475,7 @@ function startSeason(d) {
 function seasonGoal(d) {
   const rk = poll(d).findIndex((x) => x.id === d.team.id) + 1;
   d.preRank = rk;
-  const champ = d.tier === 'hs' ? 'State championship' : 'NCAA Championships';
+  const champ = d.tier === 'hs' ? 'State championship' : DIVISIONS[divNow(d)].champ;
   const place = rk > 0 ? GOALS.find(([lim]) => rk <= lim)?.[1] : undefined;
   const text = place === 1 ? `Win the ${champ}.` : `Top ${place} at the ${champ}.`;
   d.goal = place ? { key: d.tier === 'hs' ? 'state' : 'nationals', place, text }
@@ -484,7 +535,7 @@ export function teamName(d, id) {
   const h = HL.schoolById(id);
   if (h) return hsTeam(h);
   const c = COLS.find((x) => `c${x[1]}` === currentId(id));
-  return c ? teamFromTuple(c, 'c') : { id, name: id, colors: ['#888', '#fff'] };
+  return c ? teamFromTuple(row(c), 'c') : { id, name: id, colors: ['#888', '#fff'] };
 }
 
 /** A league school as a team for a race. @param {HL.School} h @returns {Team} */
@@ -517,11 +568,14 @@ export function advanceWeek(d) {
   const lapsed = CE.answerEvent(d, false); // a question left unanswered is a no
   if (lapsed) note(d, lapsed.t, lapsed.k ?? '');
   const shape = shapeOf(d); // before the week (the workout re-reads it)
+  // the school: better facilities, fewer injuries; a lively campus, happier runners
+  const sch = schoolNow(d);
+  const mods = { fac: FAC_RISK[sch.facilities] ?? 1, life: sch.life ? (sch.life - 70) * 0.0004 : 0 };
   for (const a of d.roster) {
     const was = a.injury, before = ovr(a.a), sore = a.sore;
     // each runner trains on their group's week (varsity or JV), scaled by their load
     /** @type {{ r: { injured?: number }, wk: unknown, g: string }} */
-    const { r, wk, g } = CO.runnerWeek(d, a, { rng, raceWeek, rep });
+    const { r, wk, g } = CO.runnerWeek(d, a, { rng, raceWeek, rep, ...mods });
     weeks[g] ??= wk;
     if (r.injured) {
       rep.injuries.push(a);
@@ -668,7 +722,7 @@ function hsField(d, meet, rng, solo) {
     case 'conf': ids = C.conf; break;
     case 'sectional': ids = C.sect; break;
     case 'state': ids = rounds('sectional', (s) => `${s.sect}`, C.state.filter((id) => HL.schoolById(id)?.state === me.state), HL.ADVANCE.sectional); break;
-    case 'regional': ids = rounds('state', (s) => s.state, C.region, HL.ADVANCE.state); break;
+    case 'regional': ids = rounds('state', (s) => s.state, C.region, HL.stateAdvance(d.region)); break;
     case 'nationals': {
       const all = HL.schools().map((s) => s.id).filter((id) => id !== d.team.id);
       const auto = rounds('regional', (s) => s.region, all, HL.ADVANCE.regional);
@@ -688,17 +742,18 @@ function hsField(d, meet, rng, solo) {
  */
 function fieldOpts(d, meet, n) {
   const prog = d.tier === 'college' ? programById(d.team.id) : null;
-  /** @type {{ only?: string[], prefer?: string[], near?: string[] }} */
+  /** @type {{ only?: string[], prefer?: string[], near?: string[], div?: import('./programs.js').Div }} */
   const opts = {};
   let nTeams = n;
   if (!prog) return { opts, nTeams };
+  opts.div = progDiv(prog); // the teams of the programme's division
   if (meet.key === 'conf') {
     const only = confMembers(prog, d.sex).filter((/** @type {string} */ id) => id !== d.team.id);
     opts.only = only;
     nTeams = only.length;
   }
   if (meet.key !== 'regional' && meet.key !== 'dual') return { opts, nTeams };
-  const { prefer, near } = regionPrefer(d.region, d.sex);
+  const { prefer, near } = regionField(d, prog);
   Object.assign(opts, { prefer, near });
   if (meet.key === 'regional') nTeams = Math.min(nTeams, prefer.filter((id) => id !== d.team.id).length + near.length);
   return { opts, nTeams };
@@ -836,7 +891,10 @@ export function seasonReview(d) {
 export function beginOffseason(d) {
   const rng = new RNG(d.seed + d.season * 7717);
   const rev = seasonReview(d);
+  const was = d.prestige;
   d.prestige = prestigeAfter(d, rev.met, rev.rank);
+  d.schoolNews = schoolAfter(d, was, rev.met);
+  for (const t of d.schoolNews) note(d, t, /slipped|fell/.test(t) ? 'bad' : 'good');
   TM.closePart(d); // the honours of the part just finished
   const grads = d.roster.filter((a) => a.yr >= 4);
   d.roster = d.roster.filter((a) => a.yr < 4);
@@ -873,12 +931,53 @@ export function beginOffseason(d) {
   return { grads, rev, left };
 }
 
+/**
+ * The school as it is under this coach: its prestige (d.prestige), academics, campus life, facilities and
+ * climate. A high school has no academics or campus life to speak of here: only facilities.
+ * @param {Dynasty} d
+ */
+export function schoolNow(d) {
+  const adj = isObj(d.school) ? d.school : {};
+  if (d.tier === 'hs') {
+    const f = Math.min(4, hsSchool(d.team.short).facilities + (adj.f ?? 0));
+    return { prestige: d.prestige, facilities: f, acad: 0, life: 0, climate: '', div: null };
+  }
+  const p = programById(d.team.id);
+  if (!p) return { prestige: d.prestige, facilities: 2, acad: 70, life: 70, climate: '', div: null };
+  const q = adjusted(p, { [p.id]: { ...adj, p: 0 } });
+  return { prestige: d.prestige, facilities: q.facilities, acad: q.acad, life: q.life, climate: climateOf(q), div: q.div };
+}
+/**
+ * The off-season's change to the school (facilities, and after a national title academics and campus
+ * life), with a line on the prestige change: what changed, and why. College only.
+ * @param {Dynasty} d @param {number} was prestige before the season's change @param {boolean} goalMet
+ * @returns {string[]}
+ */
+function schoolAfter(d, was, goalMet) {
+  if (d.tier !== 'college') return [];
+  d.school ??= {};
+  const div = divNow(d), now = schoolNow(d);
+  const rows = d.history.filter((h) => h.s === d.season && !h.track);
+  const nat = rows.find((h) => h.key === 'nationals'), conf = rows.find((h) => h.key === 'conf');
+  const best = nat?.top?.place ?? null;
+  const season = { team: nat?.teamPlace ?? null, conf: conf?.teamPlace ?? null, best,
+    aa: best && best <= ALL_AMERICAN[div] ? 1 : 0, rank: poll(d).findIndex((x) => x.me) + 1 || 0 };
+  const { lines } = schoolSeason(d.school, { name: d.team.name, prestige: was, facilities: now.facilities, div, season,
+    prestigeMoves: false });
+  const dp = d.prestige - was;
+  const { why } = seasonSuccess(season, div);
+  const good = [goalMet ? 'the season goal met' : '', ...why].filter(Boolean).join(', ');
+  if (dp > 0) lines.unshift(`${d.team.name}'s prestige rose from ${was} to ${d.prestige}${good ? `: ${good}` : ''}.`);
+  if (dp < 0) lines.unshift(`${d.team.name}'s prestige slipped from ${was} to ${d.prestige}: the season fell short of its goal${why.length ? ` (despite ${why.join(', ')})` : ''}.`);
+  if (!dp) lines.unshift(`${d.team.name}'s prestige holds at ${was}: ${goalMet ? 'the season goal met' : 'the season goal missed'}${why.length ? `, with ${why.join(', ')}` : ''}.`);
+  return lines;
+}
 /** @param {Dynasty} d @param {boolean} met @param {number} rank */
 function prestigeAfter(d, met, rank) {
   // a programme's standing follows its results over years: a point or two a good season (a title, a
   // top-five finish), so a contender takes the best part of a decade to become a powerhouse
   if (d.tier !== 'college') return clamp(Math.round(d.prestige + (met ? 2 : -2)), 30, 99);
-  const title = d.trophies.some((t) => t.s === d.season && t.place === 1 && !t.indiv && /NCAA/.test(t.label ?? ''));
+  const title = d.trophies.some((t) => t.s === d.season && t.place === 1 && !t.indiv && /NCAA|NAIA/.test(t.label ?? ''));
   return clamp(Math.round(d.prestige + (met ? 1 : -1) + (rank && rank <= 5 ? 1 : 0) + (title ? 1 : 0)), 50, 99);
 }
 /**
@@ -916,7 +1015,19 @@ function interest(d, p, rng) {
   // a big name draws everyone; the best prospects have the most choice
   const pull = (d.prestige - 70) / 60 - (ovr(p.a) - BASE_LEVEL[d.tier] + 13) * 0.05;
   const local = !p.tr && isLocal(p.from ?? '', d.region) ? 0.1 : 0;
-  return clamp(0.5 + pull + local + rng.normal(0, 0.1), 0.05, 0.95);
+  return clamp(0.5 + pull + local + acadPull(d, p) + rng.normal(0, 0.1), 0.05, 0.95);
+}
+/**
+ * Academics: some prospects care a lot about the school's academics, some hardly at all. Each prospect
+ * has a fixed weight on it (from their id); a strong school draws those who care, a weak one puts them off.
+ * @param {Dynasty} d @param {Member} p
+ */
+export function acadPull(d, p) {
+  if (d.tier !== 'college') return 0;
+  let h = 7;
+  for (const ch of p.id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const care = ((h >>> 0) % 100) / 100; // 0: doesn't care; 1: chooses on academics
+  return (schoolNow(d).acad - 72) * 0.006 * care;
 }
 /** @param {Dynasty} d */
 export const slots = (d) => Math.max(0, rosterMax(d) - d.roster.length);
@@ -955,7 +1066,8 @@ function recruitWeek(d, rng) {
   const mood = clamp(d.form[d.team.id] ?? 0, -1.5, 1.5);
   /** @type {Line[]} */
   const out = [];
-  const others = COLS.filter((x) => `c${x[1]}` !== d.team.id && x[d.sex === 'F' ? 5 : 4] > 0);
+  const div = divNow(d); // a prospect who goes elsewhere goes to a school in the same division
+  const others = COLS.filter((x) => `c${x[1]}` !== d.team.id && x[d.sex === 'F' ? 5 : 4] > 0 && colDiv(x) === div);
   for (const p of d.prospects ?? []) {
     if (!live(p)) continue;
     p.interest = clamp((p.interest ?? 0) + (p.offered ? 0.012 : 0) + mood * 0.012 + rng.normal(0, 0.015), 0.02, 0.97);
@@ -1091,8 +1203,9 @@ function allJobs(d) {
   COLS.forEach((t, idx) => {
     const prestige = t[side];
     if (!prestige) return;
+    // a smaller division's job sits a little lower on the coach's scale than its prestige says
     out.push({ id: `c${t[1]}`, tier: 'college', region: t[6], idx, name: t[0], colors: [t[2], t[3]], prestige,
-      level: prestige + JOB_LEVEL.college, conf: t[7] });
+      level: prestige + JOB_LEVEL.college - (colDiv(t) === 'D1' ? 0 : 4), conf: t[7], div: colDiv(t) });
   });
   return out.filter((o) => o.id !== d.team.id);
 }
@@ -1186,7 +1299,7 @@ export function takeJob(d, i) {
     tier: o.tier, region: t.region, team: t, prestige: o.prestige, build,
     roster: [], lineup: [], packLeader: null, project: null, tw: null, talk: null,
     form: {}, qual: {}, strength: {}, lbase: {}, h2h: {}, rivals: [], relays: {}, tq: {}, closed: {}, tm: null, rest: null,
-    part: 'xc', grads: [], left: [], jobs: null,
+    part: 'xc', grads: [], left: [], jobs: null, school: {}, schoolNews: [],
   });
   const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (d));
   delete raw.plan; delete raw.jv; // ensureCoaching makes plans for the new level
