@@ -71,6 +71,13 @@ else
   rm -rf "$APP"
   git clone -q --branch "$BRANCH" "$REPO" "$APP"
 fi
+# an older copy of this script (one saved by an earlier run) carries on as the one just fetched, so the
+# server settings below are always the current ones
+if [ -z "${HARRIER_SETUP_FRESH:-}" ] && ! cmp -s "$0" "$APP/server/setup.sh"; then
+  say "Carrying on with the newest setup.sh"
+  case "$0" in *.sh) [ -f "$0" ] && cp "$APP/server/setup.sh" "$0" 2>/dev/null || true ;; esac
+  DOMAIN="$DOMAIN" WORKERS="$WORKERS" REPO="$REPO" BRANCH="$BRANCH" HARRIER_SETUP_FRESH=1 exec bash "$APP/server/setup.sh"
+fi
 # the game's relay address, for this domain
 sed -i "s|^export const RELAY_URL = .*|export const RELAY_URL = 'wss://$DOMAIN/ws';|" "$APP/js/net/config.js"
 chown -R harrier:harrier "$APP" "$DATA"
