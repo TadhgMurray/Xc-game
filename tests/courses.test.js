@@ -123,7 +123,7 @@ test('the newer courses are calibrated to real winning times', () => {
 });
 
 // The traced Lehigh, Itálica and Elgoibar loops (and the Abbotstown and Gans Creek ones) turn where their paths
-// do: no bend so tight that the course's edges fold back on themselves or jump from one metre
+// do: no bend so tight that the course's edges fold back on themselves or jump from one meter
 // to the next, which would make runners there skip across the screen.
 test('the re-traced courses have no folds or jumps in their plans', () => {
   for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'rimrock', 'westwindsor', 'watts']) {
@@ -135,9 +135,9 @@ test('the re-traced courses have no folds or jumps in their plans', () => {
       kmax = Math.max(kmax, Math.abs(P.K[p]));
       if (P.open && p === P.lap - 1) break; // an open course: its finish is not joined to its start
       const q = (p + 1) % P.lap;
-      // the centre line advances a metre at a time
+      // the center line advances a meter at a time
       const step = Math.hypot(P.X[q] - P.X[p], P.Y[q] - P.Y[p]);
-      assert.ok(step > 0.5 && step < 1.6, `${id} centre line step ${step.toFixed(2)} m at ${p}`);
+      assert.ok(step > 0.5 && step < 1.6, `${id} center line step ${step.toFixed(2)} m at ${p}`);
       // the edges, squeezed on the inside of a bend as the chase camera does, keep moving forward
       for (const s of [-1, 1]) {
         const at = (i) => {

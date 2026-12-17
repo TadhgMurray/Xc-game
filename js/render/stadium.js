@@ -1,11 +1,11 @@
-// Track stadiums: what stands round the oval, for both cameras.
+// Track stadiums: what stands around the oval, for both cameras.
 //
 // A venue's `stands` are [p0, p1, depth, height, kind] by lap position (0 = the finish line at
 // the end of the home straight). Kinds: grand (a covered main grandstand), open (uncovered
-// tiered seating), bleach (low aluminium bleachers), berm (a grass bank with people sitting on
+// tiered seating), bleach (low aluminum bleachers), berm (a grass bank with people sitting on
 // it), arena (indoor seating: steep rows close to the rail under the roof). Anywhere without a
 // stand there is a fence, with the venue's backdrop beyond. Every track has the padded wall
-// with ad boards round the outside of the apron; `theme.lights` adds floodlight masts and
+// with ad boards around the outside of the apron; `theme.lights` adds floodlight masts and
 // `theme.board` puts the scoreboard at that lap position.
 
 import { RNG, mix, shade, fmtTime } from '../util.js';
@@ -60,7 +60,7 @@ export function trackProps(course) {
 // ------------------------------------------------------------------ side view tiles
 /**
  * What a stand tile's painters share: the tile and its thin overlay, its size, the height of the
- * wall along its foot, pixels a metre, the venue's seat colours and the haze.
+ * wall along its foot, pixels a meter, the venue's seat colors and the haze.
  * @typedef {{ x: CanvasRenderingContext2D, ov: CanvasRenderingContext2D, w: number, h: number,
  *   wallH: number, pxm: number, seats: { c: string[], mosaic?: boolean }, seatC: string[],
  *   seed: number, R: RNG, theme: Theme, hz: (col: string, t?: number) => string }} Tile
@@ -103,7 +103,7 @@ const TILES = {
   },
   bleach({ x, ov, w, h, wallH, pxm, seed, hz }) {
     const top = h * 0.62, bot = h - wallH;
-    // aluminium rows on an open frame, a scatter of people
+    // aluminum rows on an open frame, a scatter of people
     x.strokeStyle = hz('#6d757d', 0.15); x.lineWidth = 2;
     for (let sx = 10; sx < w; sx += 40) {
       x.beginPath();
@@ -176,7 +176,7 @@ const TILES = {
  * the stand across the infield is thinner (away from the finish).
  * @param {(w: number, h: number) => CanvasPair} canvasFn @param {number} w @param {number} h
  * @param {StandKind} kind @param {Theme} theme @param {number} seed
- * @param {{ course?: SceneCourse, pxm?: number }} [opt] pxm: pixels a metre along the stand
+ * @param {{ course?: SceneCourse, pxm?: number }} [opt] pxm: pixels a meter along the stand
  * @returns {HTMLCanvasElement & { thin?: HTMLCanvasElement }}
  */
 // eslint-disable-next-line max-params -- the call shape scene.js uses

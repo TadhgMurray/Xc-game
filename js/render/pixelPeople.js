@@ -1,7 +1,7 @@
 // Pixel sprites of the runners (and anyone else drawn as a figure) for the pixel style.
 // People are drawn on a finer pixel grid than the ground: f fine pixels to an art pixel, about
 // one CSS pixel each (pixelFine.js), so a runner on a phone is some 40 pixels tall rather than
-// 18. Each runner's look and kit is baked once per frame of the run cycle and size band, using
+// 18. Each runner's look and uniform is baked once per frame of the run cycle and size band, using
 // the same figures as the other styles (runner.js), so falls, dips, hills and barriers still
 // read. Unusual poses (a fall, a dip, a barrier) are baked fresh each frame.
 
@@ -17,7 +17,7 @@ import { drawOf, spritePixels } from './spriteBake.js';
 /** @typedef {import('./sceneryShared.js').DrawnRunner} DrawnRunner */
 /**
  * A baked sprite: fine pixels, the proxy as the 3D picture draws it (cv) and its canvas once one is wanted, the origin
- * (art pixels) and the size it was baked for (k, fine pixels a metre).
+ * (art pixels) and the size it was baked for (k, fine pixels a meter).
  * @typedef {import('./pixelFine.js').FineSprite & { cv: PixelImage, canvas?: HTMLCanvasElement, ox: number, oy: number,
  *   size: number, k?: number }} Sprite
  */
@@ -43,14 +43,14 @@ const sizes = new WeakMap();
 /** sprites made ahead are kept this many frames for whoever wanted them, and no more than this many pixels of them */
 const AHEAD_FRAMES = 90, AHEAD_PX = 3e6;
 /**
- * A sprite to make ahead: its cache key and size (fine pixels a metre), box, what it is and supersampling.
+ * A sprite to make ahead: its cache key and size (fine pixels a meter), box, what it is and supersampling.
  * @typedef {{ key: string, k: number, box: number[], spec: Spec, o: { ss: number, cover: number } }} Plan
  */
 /** @typedef {{ px: Uint32Array, pp: Uint32Array, at: number }} Ahead pixels made ahead, and the frame they were made */
 let nextId = 1;
 /** @param {DrawnRunner} r @returns {number} */
 const idOf = (r) => ids.get(r) ?? (ids.set(r, nextId), nextId++);
-/** some runners wear a headband in their second kit colour (not with a cap) @param {DrawnRunner} r */
+/** some runners wear a headband in their second uniform color (not with a cap) @param {DrawnRunner} r */
 /**
  * Runner sprite sizes come in 12% steps (half as many bakes as the scenery's 6%); each is put
  * down scaled to the runner's true size, so a runner never jumps a step as they come nearer.
@@ -61,7 +61,7 @@ const headband = (r) => r.ath.look.hairStyle !== 'cap' && hash(r.ath.id ?? r.ath
 /** @param {string} s */
 function hash(s) { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
 /**
- * A sprite's box for a figure tall x wide metres at k fine pixels a metre: [w, h, ox, oy] art pixels.
+ * A sprite's box for a figure tall x wide meters at k fine pixels a meter: [w, h, ox, oy] art pixels.
  * @param {number} k @param {number} f @param {number} wide @param {number} tall @returns {number[]}
  */
 const boxFor = (k, f, wide, tall) => {
@@ -192,8 +192,8 @@ export class PixelPeople {
   /** @param {Iterable<number>} cols */
   keep(cols) { const q = this.sc.quant; if (q) for (const c of cols) q.keep(c); }
   /**
-   * each opaque colour of a sprite's pixels kept, first seen first (as keep(spriteColours(px)), with no set of them made
-   * a sprite: the palette's keep already passes over a colour it has) @param {Uint32Array} px
+   * each opaque color of a sprite's pixels kept, first seen first (as keep(spriteColors(px)), with no set of them made
+   * a sprite: the palette's keep already passes over a color it has) @param {Uint32Array} px
    */
   keepPx(px) {
     const q = this.sc.quant;
@@ -315,7 +315,7 @@ export class PixelPeople {
     const a = this.sc.dpr, t0 = performance.now();
     this.n++;
     const c = bake(w * a, h * a, (/** @type {CanvasRenderingContext2D} */ x) => { x.scale(a, a); draw(x); },
-        { onColours: (c) => this.keep(c) });
+        { onColors: (c) => this.keep(c) });
     this.bt += performance.now() - t0;
     return c;
   }
@@ -427,7 +427,7 @@ export class PixelPeople {
   }
 
   /**
-   * The side view: (x, y) the ground below the hip, kpx CSS pixels per metre. False if it is left
+   * The side view: (x, y) the ground below the hip, kpx CSS pixels per meter. False if it is left
    * to the plain drawing.
    * @param {CanvasRenderingContext2D} ctx @param {DrawnRunner} r @param {number} x @param {number} y
    * @param {number} kpx @param {SideOpts} o @param {() => Pose} poseFn the unusual pose
@@ -435,7 +435,7 @@ export class PixelPeople {
   // eslint-disable-next-line max-params -- the call shape scene.js uses
   side(ctx, r, x, y, kpx, o, poseFn) {
     const f = this.f, look = r.ath.look, kit = kitFor(r.team);
-    const kTrue = kpx * this.sc.dpr * f; // fine pixels per metre
+    const kTrue = kpx * this.sc.dpr * f; // fine pixels per meter
     const k = (this.tooBig(kTrue / f) ? pband(this.art.height * 0.78) : pband(kTrue / f)) * f; // huge: baked smaller, scaled up
     const odd = [o.down, o.dip, o.jp].some(Boolean), fr = frameOf(o.phase);
     let sprint = 1;
@@ -475,7 +475,7 @@ export class PixelPeople {
     const k2 = dir ? this.nextBand(k / f, dir) * f : 0;
     if (k2 > 0 && !this.tooBig(k2 / f)) this.plan({ key: keyAt(nx, k2), k: k2, box: boxFor(k2, f, 0.95, 2.05), spec: specAt(nx, k2), o: this.ss(k2) });
   }
-  /** the size band (art pixels a metre) next after kb going up (dir 1) or down (-1) @param {number} kb @param {number} dir */
+  /** the size band (art pixels a meter) next after kb going up (dir 1) or down (-1) @param {number} kb @param {number} dir */
   nextBand(kb, dir) {
     for (let t = kb, i = 0; i < 40; i++) { t *= dir > 0 ? 1.02 : 1 / 1.02; const b = pband(t); if (b !== kb) return b; }
     return 0;
@@ -484,7 +484,7 @@ export class PixelPeople {
   fresh(make) { return this.room() ? make() : null; }
 
   /**
-   * A spectator facing the camera (the camera behind): (x, y) the feet, s CSS pixels per metre.
+   * A spectator facing the camera (the camera behind): (x, y) the feet, s CSS pixels per meter.
    * Six frames of clapping, cheering or waving.
    * @param {CanvasRenderingContext2D} ctx @param {number} x @param {number} y @param {number} s
    * @param {Fan} sp @param {number} t @param {{ cold?: boolean }} o
@@ -507,7 +507,7 @@ export class PixelPeople {
     // a far-off bake blown up reads as blocks; at high speed (the crowd going by in a blur) a bigger step is let go
     const lim = (this.sc.timeScale ?? 1) > 2 ? 0.6 : 0.3;
     if (last && Math.abs((last.k ?? 0) / k - 1) > lim) last = undefined;
-    // nor a far-off one baked as a few blocks (spectators.js fanBlocks) blown up for one now drawn in full: a grey
+    // nor a far-off one baked as a few blocks (spectators.js fanBlocks) blown up for one now drawn in full: a gray
     // box with a hand
     if (last && ((last.k ?? 0) * sp.h < 10) !== (k * sp.h < 10)) last = undefined;
     // a fan big enough to see is baked now, never stood in for: a stand-in (another fan, or this one at another size or
@@ -557,7 +557,7 @@ export class PixelPeople {
   }
 
   /**
-   * A fan in a side-view crowd: at [x, y, s] the feet and CSS pixels per metre; the fan, the
+   * A fan in a side-view crowd: at [x, y, s] the feet and CSS pixels per meter; the fan, the
    * moment of their cheer and a key naming the pair (sideScenery.js). Near the course they face
    * the camera; far back they are small side-on figures.
    * @param {CanvasRenderingContext2D} ctx @param {number[]} at @param {{ sp: Fan, t: number, key: number }} P
@@ -581,7 +581,7 @@ export class PixelPeople {
   }
 
   /**
-   * The camera behind: (x, y) the ground between the feet, s CSS pixels per metre.
+   * The camera behind: (x, y) the ground between the feet, s CSS pixels per meter.
    * @param {CanvasRenderingContext2D} ctx @param {DrawnRunner} r @param {number} x @param {number} y
    * @param {number} s @param {BackOpts} o
    */

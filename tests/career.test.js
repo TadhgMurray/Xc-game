@@ -53,7 +53,7 @@ test('recruiting: offers scale with results', () => {
   assert.ok(real(weak).length <= 1, `a weak senior gets few or none (${real(weak).length})`);
   const wk = R.signingOptions(weak);
   assert.ok(wk.length >= 2 && wk.some((o) => o.walkOn), 'but always has a walk-on option');
-  assert.ok(Math.max(...real(star).map((o) => programById(o.pid).prestige)) > Math.max(0, ...real(mid).map((o) => programById(o.pid).prestige)), 'the best programmes want the star');
+  assert.ok(Math.max(...real(star).map((o) => programById(o.pid).prestige)) > Math.max(0, ...real(mid).map((o) => programById(o.pid).prestige)), 'the best programs want the star');
   assert.ok(star.recruit.inbox.some((m) => m.kind === 'letter') && star.recruit.inbox.some((m) => m.kind === 'offer'), 'letters and offers land in the inbox');
 });
 
@@ -137,7 +137,7 @@ test('college: redshirting keeps a year of eligibility', () => {
   assert.match(K.classLabel(c), /^Redshirt freshman/);
 });
 
-test('the transfer portal moves you to a new programme', () => {
+test('the transfer portal moves you to a new program', () => {
   const c = make({ region: 'West', school: HS_TEAMS.West[0] });
   c.year = 4; c.wi = c.sched.length;
   K.endSeason(c);
@@ -149,7 +149,7 @@ test('the transfer portal moves you to a new programme', () => {
   assert.equal(K.endSeason(c), 'offseason');
   const portal = K.enterPortal(c);
   assert.equal(c.phase, 'portal');
-  assert.ok(portal.offers.length >= 3, 'other programmes want a breakout runner');
+  assert.ok(portal.offers.length >= 3, 'other programs want a breakout runner');
   assert.ok(!portal.offers.some((o) => o.pid === low.id));
   const target = portal.offers.map((o) => programById(o.pid)).find((p) => p.region !== low.region && p.phil !== low.phil) || programById(portal.offers[0].pid);
   const oldMates = c.mates.map((m) => m.last).join();
@@ -211,7 +211,7 @@ test('old saves load: missing fields are filled in and nothing crashes', () => {
   K.turnPro(b);
   assert.equal(b.tier, 'pro');
 
-  // a save from the college-programme version, mid-season at a fictional school
+  // a save from the college-program version, mid-season at a fictional school
   const v2 = make();
   v2.year = 4; v2.wi = v2.sched.length; K.endSeason(v2);
   K.goToCollege(v2, K.collegeOffers(v2)[0]);
@@ -229,7 +229,7 @@ test('old saves load: missing fields are filled in and nothing crashes', () => {
   assert.deepEqual(Object.keys(g.recruit.offers).sort(), ['cBYU', 'cNAU']);
   assert.equal(g.rivals[0].team.name, 'Oregon');
   assert.equal(g.wi, 4);
-  assert.ok(g.sched.filter((e) => e.meet?.pool === 'region').every((e) => e.meet.region === 'Mountain'), 'the calendar is rebuilt for the real programme');
+  assert.ok(g.sched.filter((e) => e.meet?.pool === 'region').every((e) => e.meet.region === 'Mountain'), 'the calendar is rebuilt for the real program');
   assert.ok(g.sched.some((e) => e.meet?.name === 'Big Sky Championship'));
   assert.ok(K.collegePoll(g).some((r) => r.me && Number.isFinite(r.pts)));
   const ge = g.sched.find((x) => x.type === 'meet' && x.meet.key === 'conf');
@@ -271,8 +271,8 @@ test('fitness shows up on race day', () => {
   assert.ok(out.lines.some((l) => /Race-day form/.test(l)));
 });
 
-test('college programmes are real: every school has a real conference and NCAA region', () => {
-  assert.ok(COLLEGES.length >= 40 && COLLEGES.length <= 70, `${COLLEGES.length} programmes`);
+test('college programs are real: every school has a real conference and NCAA region', () => {
+  assert.ok(COLLEGES.length >= 40 && COLLEGES.length <= 70, `${COLLEGES.length} programs`);
   const shorts = new Set(), names = new Set();
   for (const t of COLLEGES) {
     const [name, short, c1, c2, prM, prF, region, conf] = t;
@@ -288,9 +288,9 @@ test('college programmes are real: every school has a real conference and NCAA r
   assert.ok(!names.has('Mesa Alta') && !names.has('Cascade State'), 'the fictional schools are gone');
   for (const r of NCAA_REGIONS) assert.ok(PROGRAMS.some((p) => p.region === r), `someone in the ${r} region`);
   for (const [k, conf] of Object.entries(CONFERENCES)) assert.ok(conf.members.length >= 5, `${k} has members`);
-  // every old fictional id maps to a real programme with men's and women's teams
+  // every old fictional id maps to a real program with men's and women's teams
   for (const [old, id] of Object.entries(LEGACY_IDS)) { const p = programById(id); assert.ok(p && hasTeam(p, 'M') && hasTeam(p, 'F'), old); assert.equal(programById(old), p); }
-  // the altitude programmes
+  // the altitude programs
   for (const s of ['NAU', 'BYU', 'COLO', 'AFA', 'UNM', 'UTAH', 'CLST', 'MTST', 'WYO']) assert.ok(programById('c' + s).altitude, s);
   assert.ok(!programById('cSTAN').altitude);
   // strength reflects real results, separately for men and women
@@ -310,7 +310,7 @@ test('conference meets have enough teams, for men and for women', () => {
       const f = makeField(new RNG(3), { divKey: sex === 'F' ? 'colW' : 'colM', nTeams: ids.length, only: ids, perTeam: 7 });
       assert.deepEqual(Object.keys(f.teams).sort(), [...ids].sort());
     }
-    // and every programme's career calendar has a real conference meet and regional
+    // and every program's career calendar has a real conference meet and regional
     for (const p of programsFor(sex)) {
       const { collegeCareerSchedule } = SCHED;
       const sched = collegeCareerSchedule(p, 3, sex).filter((e) => e.type === 'meet').map((e) => e.meet);
@@ -319,17 +319,17 @@ test('conference meets have enough teams, for men and for women', () => {
       assert.equal(sched.find((m) => m.key === 'regional').name, `${p.region} Regional`);
     }
   }
-  // regionals fill from the region first, then its neighbours
+  // regionals fill from the region first, then its neighbors
   const { prefer, near } = regionPrefer('Southeast', 'M');
   const f = makeField(new RNG(5), { divKey: 'colM', nTeams: 14, prefer, near });
   const ids = Object.keys(f.teams);
   assert.ok(prefer.every((id) => ids.includes(id)), 'the whole region runs');
   assert.ok(ids.every((id) => prefer.includes(id) || near.includes(id)), 'topped up from next door');
-  // a men's race never has a women-only programme in it
+  // a men's race never has a women-only program in it
   for (let s = 1; s < 6; s++) assert.ok(!Object.keys(makeField(new RNG(s), { divKey: 'colM', nTeams: 40 }).teams).some((id) => ['cWVU', 'cUTAH', 'cORST'].includes(id)));
 });
 
-test('men and women see their own programmes', () => {
+test('men and women see their own programs', () => {
   const m = make({ sex: 'M' }), w = make({ sex: 'F' });
   for (const c of [m, w]) { c.year = 4; c.wi = c.sched.length; K.endSeason(c); K.goToCollege(c, K.collegeOffers(c)[0]); }
   assert.ok(!K.collegePoll(m).some((r) => r.id === 'cWVU'));
@@ -338,7 +338,7 @@ test('men and women see their own programmes', () => {
   assert.ok(m.rivals.every((rv) => hasTeam(programById(rv.team.id), 'M')), 'rivals go to schools with a men\'s team');
 });
 
-test('an old team-manager save with a fictional college loads as a real programme', () => {
+test('an old team-manager save with a fictional college loads as a real program', () => {
   const d = M.newDynasty({ tier: 'college', sex: 'F', team: COLLEGES.find((x) => x[1] === 'WICH'), build: 'contender', coach: 'T' });
   // make it look like an old save at Mesa Alta
   d.team = { id: 'cMAU', name: 'Mesa Alta', short: 'MAU', colors: ['#7c2d12', '#fde68a'], prestige: 94, region: 'West', kitStyle: 'stripe' };
@@ -351,7 +351,7 @@ test('an old team-manager save with a fictional college loads as a real programm
   assert.equal(b.team.name, 'Northern Arizona');
   assert.equal(b.region, 'Mountain');
   assert.equal(b.wi, 3);
-  assert.equal(b.strength.cORE, 3, 'old league strengths carry over to the mapped programmes');
+  assert.equal(b.strength.cORE, 3, 'old league strengths carry over to the mapped programs');
   assert.ok(Object.keys(b.strength).every((id) => programById(id) && hasTeam(programById(id), 'F')));
   assert.ok(M.teamName(b, 'cCSU').name === 'Oregon');
   const conf = b.sched.find((e) => e.type === 'meet' && e.meet.key === 'conf').meet;
@@ -490,7 +490,7 @@ test('body: injury types and their time out', () => {
   let stress = 0, calm = 0;
   for (let s = 0; s < 400; s++) { if (B.injuryType(tired, 'shin', new RNG(s)) === 'stress') stress++; if (B.injuryType(a, 'shin', new RNG(s)) === 'stress') calm++; }
   assert.ok(stress > 100 && calm < 25, `stress fractures come from high load and low freshness (${stress}/400 vs ${calm}/400)`);
-  // rehab: the physio gets you back sooner, cross-training later
+  // rehab: physical therapy gets you back sooner, cross-training later
   const back = (plan) => {
     const c = make();
     c.seed = 42; c.ath.morale = 0.6; c.ath.fitness = 0.7;
@@ -502,7 +502,7 @@ test('body: injury types and their time out', () => {
   const rest = back('rest'), physio = back('physio'), cross = back('cross');
   assert.equal(rest.w, 6, 'six weeks of rest for a bad Achilles');
   assert.ok(physio.w < rest.w && cross.w > rest.w, `physio ${physio.w}, rest ${rest.w}, cross ${cross.w}`);
-  assert.ok(physio.c.ath.morale < rest.c.ath.morale, 'the physio costs campus-job (or part-time job) pay');
+  assert.ok(physio.c.ath.morale < rest.c.ath.morale, 'physical therapy costs campus-job (or part-time job) pay');
   assert.ok(cross.c.ath.fitness > rest.c.ath.fitness, 'cross-training keeps fitness');
   assert.equal(rest.c.ath.body.hist.at(-1).out, 6);
   // a fall: an ankle sprain, 1-3 weeks

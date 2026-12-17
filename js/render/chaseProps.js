@@ -27,11 +27,11 @@ const STAKE = 6;
 const FONT = '"Barlow Condensed", sans-serif';
 export const EX = 1.8; // the behind view's vertical exaggeration
 
-/** where a feature lies: bridges are centred on `at`; roofs and water start there @param {Feature} x */
+/** where a feature lies: bridges are centered on `at`; roofs and water start there @param {Feature} x */
 const spanOf = (x) =>
     (x.type === 'bridge' ? [x.at - (x.len ?? 20) / 2, x.at + (x.len ?? 20) / 2] : [x.at, x.at + (x.len ?? 15)]);
 /**
- * whether s is on one of the features (pad metres either side) @param {Feature[]} list @param {number} s @param
+ * whether s is on one of the features (pad meters either side) @param {Feature[]} list @param {number} s @param
  * {number} [pad]
  */
 export const inF = (list, s, pad = 0) =>
@@ -77,7 +77,7 @@ export function landmarks(v, F) {
 }
 
 // ------------------------------------------------------------ bridges
-/** @type {[number, string, number][]} the road under a bridge: its lines' offsets, colours and whether dashed */
+/** @type {[number, string, number][]} the road under a bridge: its lines' offsets, colors and whether dashed */
 const LANES = [[-8, '#e8e6dc', 1], [-4, '#e8e6dc', 1], [-0.25, '#e2b331', 0], [0.25, '#e2b331', 0], [4, '#e8e6dc', 1],
     [8, '#e8e6dc', 1]];
 /**
@@ -114,15 +114,15 @@ function roadLine(v, ctx, { sm, dash, vw, bridges }, [col, w]) {
   ctx.stroke();
 }
 /**
- * A bridge's railings: a concrete kerb, posts every 2.5 m, a top rail and a mid rail. @param {View} v @param {Frame} F
+ * A bridge's railings: a concrete curb, posts every 2.5 m, a top rail and a mid rail. @param {View} v @param {Frame} F
  * @param {Sample} a @param {Sample} b
  */
 export function railings(v, F, a, b) {
   const ctx = F.ctx, d = (a.c ?? b.c)?.d ?? 1, rail = F.fog('#33403b', d);
   for (const side of [-1, 1]) {
-    const kerb = [v.edge(a, side * a.hw, 0), v.edge(b, side * b.hw, 0), v.edge(b, side * b.hw, 0.22),
+    const curb = [v.edge(a, side * a.hw, 0), v.edge(b, side * b.hw, 0), v.edge(b, side * b.hw, 0.22),
         v.edge(a, side * a.hw, 0.22)];
-    v.poly(ctx, kerb, F.fog('#b5b3aa', d));
+    v.poly(ctx, curb, F.fog('#b5b3aa', d));
     ctx.strokeStyle = rail;
     for (let ps = Math.ceil(a.s / 2.5) * 2.5; ps < b.s; ps += 2.5) {
       const q = v.spot(ps), hwp = v.hw(ps);
@@ -188,7 +188,7 @@ const bilinear = ([p00, p10, p01, p11]) => (u, v) => [
 ];
 
 /**
- * A row of small square straw bales across the course: 0.5 m high, 0.56 m deep, about a metre
+ * A row of small square straw bales across the course: 0.5 m high, 0.56 m deep, about a meter
  * long, with straw texture, twine and shading.
  * @param {View} v @param {Ctx} ctx @param {number} at @param {Fog} fog
  */
@@ -244,7 +244,7 @@ function baleDetail(ctx, i, fr, tp, wpx) {
     }
     ctx.stroke();
   }
-  // two strands of twine round the bale
+  // two strands of twine around the bale
   ctx.strokeStyle = 'rgba(95,66,24,0.75)'; ctx.lineWidth = Math.max(0.8, wpx * 0.012); ctx.beginPath();
   for (const u of [0.26, 0.74]) { ctx.moveTo(...fr(u, 0)); ctx.lineTo(...fr(u, 1)); ctx.lineTo(...tp(u, 1)); }
   ctx.stroke();
@@ -292,7 +292,7 @@ export function mill(v, ctx, f, fog) {
     quad([[2, -1.6, 0.03], [7.5, -1.6, 0.03], [7.5, 0, 0.03], [2, 0, 0.03]], fog('#3f504e', d)); // the mill race
     millWheel(v, ctx, P, fog('#4b3b2b', d));
   }
-  // the roof slope towards the course, with rows of tiles; seen from below, the eave's shadow
+  // the roof slope toward the course, with rows of tiles; seen from below, the eave's shadow
   const eave = [-L / 2 - 0.4, L / 2 + 0.4];
   if (v.cam.z - z0 > Hw + (cv * (Hr - Hw)) / (Wd / 2)) {
     quad([[eave[0], -0.5, Hw - 0.35], [eave[1], -0.5, Hw - 0.35], [eave[1], Wd / 2, Hr], [eave[0], Wd / 2, Hr]],
@@ -353,7 +353,7 @@ export function trackFinish(v, ctx, s, fog) {
     ctx.fillStyle = fog('#111', b.d); ctx.beginPath();
     ctx.arc(t.x - 0.36 * t.k, t.y - 0.04 * t.k, Math.max(1, 0.1 * t.k), 0, TAU); ctx.fill();
   }
-  // the race clock, a couple of metres past the line, facing the runners
+  // the race clock, a couple of meters past the line, facing the runners
   const Q = { a: v.at(s + 2), z: v.z(s + 2) }, off = -(v.hw(s + 2) + 1.6);
   const b0 = pt(Q, off - 0.5, 0), b1 = pt(Q, off + 0.5, 0), tl = pt(Q, off - 0.85, 2.75), br = pt(Q, off + 0.85, 1.9);
   if (!b0 || !b1 || !tl || !br) return;
@@ -442,7 +442,7 @@ function spectator(v, ctx, p, who) {
       sc.time, { cold: sc.cold });
 }
 /**
- * A thin fibreglass stake, a little taller than the rope, with a flag on some.
+ * A thin fiberglass stake, a little taller than the rope, with a flag on some.
  * @param {View} v @param {Ctx} ctx @param {{ s: number, side: number }} it @param {Fog} fog
  */
 export function stake(v, ctx, it, fog) {
@@ -463,7 +463,7 @@ export function stake(v, ctx, it, fog) {
   ctx.fill();
 }
 /**
- * Two metres of rope along an edge, sagging between the stakes.
+ * Two meters of rope along an edge, sagging between the stakes.
  * @param {View} v @param {Ctx} ctx @param {{ s: number, side: number }} it @param {Fog} fog
  */
 export function rope(v, ctx, it, fog) {
@@ -526,18 +526,18 @@ export function kmBox(v, s) {
 
 // ------------------------------------------------------------ race day
 /** @typedef {import('./chaseScenery.js').Thing} Thing */
-/** @typedef {{ side: string, end: string, top: string }} BoxColours */
+/** @typedef {{ side: string, end: string, top: string }} BoxColors */
 /**
- * A box on the ground: centre (x, y), long axis (ax, ay), size [length, width, z0, z1]; the faces
- * towards the camera, shaded by the light.
+ * A box on the ground: center (x, y), long axis (ax, ay), size [length, width, z0, z1]; the faces
+ * toward the camera, shaded by the light.
  * @param {View} v @param {Ctx} ctx @param {{ x: number, y: number, ax: number, ay: number }} at
- * @param {[number, number, number, number]} size @param {{ cols: BoxColours, fog: Fog, d: number }} o
+ * @param {[number, number, number, number]} size @param {{ cols: BoxColors, fog: Fog, d: number }} o
  */
 function box(v, ctx, { x, y, ax, ay }, [L, Wd, z0, z1], { cols, fog, d }) {
   const nx = ay, ny = -ax, hl = L / 2, hw = Wd / 2, cam = v.cam, sunAz = v.sc.theme.sun[0] * TAU;
   /** @param {number} u @param {number} w @param {number} z @returns {Vec3} */
   const C = (u, w, z) => [x + ax * u + nx * w, y + ay * u + ny * w, z];
-  /** @type {[number, number, number, number, string][]} [u, w] of the face's centre, its normal, its colour */
+  /** @type {[number, number, number, number, string][]} [u, w] of the face's center, its normal, its color */
   const faces = [[0, -hw, -nx, -ny, cols.side], [0, hw, nx, ny, cols.side], [-hl, 0, -ax, -ay, cols.end],
       [hl, 0, ax, ay, cols.end]];
   for (const [u, w, nX, nY, col] of faces) {
@@ -594,8 +594,8 @@ function busWindows(v, ctx, t, C, { z, d, fog }) {
   }
 }
 /**
- * A pop-up canopy in team colours: shade beneath, a couple of people, four legs, a peaked roof and
- * a valance with the team's colour band.
+ * A pop-up canopy in team colors: shade beneath, a couple of people, four legs, a peaked roof and
+ * a valance with the team's color band.
  * @param {View} v @param {Ctx} ctx @param {Thing} t @param {{ z: number, k: number, d: number, fog: Fog }} o
  */
 function tent(v, ctx, t, { z, k, d, fog }) {
@@ -667,7 +667,7 @@ export function barrier(v, ctx, s, side, fog) {
 
 /**
  * An inflatable arch over the course, a banner across the top.
- * @param {View} v @param {Ctx} ctx @param {number} s @param {[string, string]} sign [text, colour] @param {Fog} fog
+ * @param {View} v @param {Ctx} ctx @param {number} s @param {[string, string]} sign [text, color] @param {Fog} fog
  */
 export function arch(v, ctx, s, [text, col], fog) {
   const q = { a: v.at(s), z: v.z(s) }, hw = v.hw(s - 0.5) + 0.7;

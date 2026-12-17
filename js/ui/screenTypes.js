@@ -15,7 +15,7 @@ import { makeAthlete } from '../sim/athlete.js';
  * }} App
  */
 
-/** A line of a report panel: `k` colours it ('good', 'bad'). @typedef {{ t: string, k?: string }} Line */
+/** A line of a report panel: `k` colors it ('good', 'bad'). @typedef {{ t: string, k?: string }} Line */
 /** @typedef {{ title: string, lines: Line[] }} Flash */
 
 /** @typedef {import('../sim/types.js').Look} Look */

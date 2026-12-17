@@ -1,13 +1,13 @@
 // A venue model (venueModel.js) drawn as a CAD program draws one: every triangle into a depth buffer, so
 // what is nearer hides what is behind it at every pixel (no painter's order to get wrong), each face
-// lit flat by the sun, the ground's own colour looked up where each pixel lands, and a dark line round
+// lit flat by the sun, the ground's own color looked up where each pixel lands, and a dark line round
 // each thing and along each fold. What it draws is what the model is: a hole in it shows as the backdrop.
 
 /** @typedef {import('./venueModel.js').Model} Model */
 /**
  * @typedef {{ eye: number[], at: number[], fov?: number, ortho?: number, up?: number[], W: number, H: number,
  *   back?: number, lines?: boolean }} Cam
- *   fov: degrees down the height (perspective); ortho: pixels a metre (looking straight along at - eye)
+ *   fov: degrees down the height (perspective); ortho: pixels a meter (looking straight along at - eye)
  */
 
 const SUN = norm([-0.45, 0.35, 0.82]);
@@ -105,7 +105,7 @@ function renderRaw(m, cam) {
       }
     }
   }
-  // the backdrop, haze, and the lines: round each thing, and where the depth jumps (a fold or a skyline)
+  // the backdrop, haze, and the lines: around each thing, and where the depth jumps (a fold or a skyline)
   const back = cam.back ?? 0xe9eef2;
   let holes = 0, drawn = 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {

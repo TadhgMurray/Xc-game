@@ -18,7 +18,7 @@ const TEAMS = [{ colors: ['#1f3b63', '#ffffff'] }, { colors: ['#8c1c22', '#fffff
 export function makeClusters(sc, S) {
   const tr = sc.track, lap = tr.lap, off = tr.offset || 0;
   const terrAtLap = (/** @type {number} */ p) => tr.terr[tr.idx(Math.min((((p - off) % lap) + lap) % lap, tr.D))];
-  const fs = sc.basePpm * 0.3; // px per metre out there
+  const fs = sc.basePpm * 0.3; // px per meter out there
   /** @type {Cluster[]} */
   const out = [];
   /** @param {number} p @param {(R: RNG, f: number) => HTMLCanvasElement} make @param {number} salt */
@@ -37,7 +37,7 @@ export function makeClusters(sc, S) {
 }
 
 /**
- * Someone standing at the far edge, f px a metre.
+ * Someone standing at the far edge, f px a meter.
  * @param {CanvasRenderingContext2D} x @param {[number, number, number]} at px, ground y, f @param {RNG} R
  * @param {string} coat
  */
@@ -80,10 +80,10 @@ function tentRow(sc, S, R, f) {
   return c;
 }
 /**
- * One tent, wm metres wide at px: shade inside, the back legs, gear and people under the canopy,
+ * One tent, wm meters wide at px: shade inside, the back legs, gear and people under the canopy,
  * then the front legs, the valance and the peaked roof (lit on the sun side), and maybe a flag.
- * @param {CanvasRenderingContext2D} x @param {[number, number, number, number]} at px, ground y, f, width in metres
- * @param {[string, string]} cols the team's colours
+ * @param {CanvasRenderingContext2D} x @param {[number, number, number, number]} at px, ground y, f, width in meters
+ * @param {[string, string]} cols the team's colors
  * @param {{ R: RNG, air: (col: string) => string, people: [number, string][], sun: number }} o
  */
 function tent(x, [px, gy, f, wm], [c1, c2], { R, air, people, sun }) {

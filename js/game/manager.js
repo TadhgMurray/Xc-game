@@ -1,6 +1,6 @@
-// Coach mode (saved as the "dynasty"): coach a high-school or college programme season after
+// Coach mode (saved as the "dynasty"): coach a high-school or college program season after
 // season. Roster, lineup, training, meets, rankings, graduation and recruiting, and between
-// seasons job offers from other programmes: a coach can move schools, or up to college.
+// seasons job offers from other programs: a coach can move schools, or up to college.
 
 import { RNG, clamp, store, fmtTime, ordinal } from '../util.js';
 import { makeAthlete, ovr, dayFormRoll, fullName, shortName } from '../sim/athlete.js';
@@ -18,7 +18,7 @@ import { rate, usualDay } from '../sim/rating.js';
 import * as CO from './coaching.js'; // training groups, team workouts, buy-in, talks
 import * as CE from './coachEvents.js'; // now and then, something to decide between weeks
 import { markNew as markTour } from './tutorial.js';
-import * as TM from './managerTrack.js'; // indoor and outdoor track, redshirts, transfers, rivals, honours
+import * as TM from './managerTrack.js'; // indoor and outdoor track, redshirts, transfers, rivals, honors
 import * as HL from './hsLeague.js'; // the high-school league: states, conferences, sectionals
 import { packRow, packResults, unpackResults } from './savePack.js';
 import { slotsFor } from './slots.js';
@@ -32,7 +32,7 @@ import { slotsFor } from './slots.js';
  * @typedef {'xc'|'indoor'|'outdoor'} Part
  * @typedef {'easy'|'normal'|'push'} Load
  * @typedef {TrackMeet & { relays?: string[], relayLvl?: number, nTeams: number, champDist?: boolean,
- *   qualify?: { teams?: number } }} DMeet a meet on the programme's calendar (cross country or track)
+ *   qualify?: { teams?: number } }} DMeet a meet on the program's calendar (cross country or track)
  * @typedef {{ week: number, type: 'train', summer?: boolean } | { week: number, type: 'meet', meet: DMeet }} Sched
  * @typedef {{ time: number, s: number, meet: string, venue?: string }} TrkPR
  * @typedef {{ events: number[], ievents: number[], prs: Partial<Record<number, TrkPR>>, season: string }} Trk
@@ -54,7 +54,7 @@ import { slotsFor } from './slots.js';
  *   n?: number, prs?: number }} Result
  * @typedef {{ w: number, l: number, last?: { s: number, meet: string, won: boolean } }} H2H
  * @typedef {{ s: number, part: Part, id: string | null, name: string, label: string, kind: string,
- *   meet?: string | null, place?: number | null, ev?: number | null, pts?: number, tier?: string }} Honour
+ *   meet?: string | null, place?: number | null, ev?: number | null, pts?: number, tier?: string }} Honor
  * @typedef {import('./managerTrack.js').MeetDay} MeetDay
  * @typedef {{ v: number, seed: number, tier: DTier, sex: 'M'|'F', region: string, team: Team & { prestige?: number },
  *   coach: string, build: string, season: number, wi: number, prestige: number, roster: Member[], lineup: string[],
@@ -66,7 +66,7 @@ import { slotsFor } from './slots.js';
  *   phase: 'season'|'recruit'|'jobs', part?: Part, tm: MeetDay | null, rest: { k: string, ids: string[] } | null,
  *   tq: Partial<Record<string, boolean>>, relays: Partial<Record<string, string[]>>,
  *   h2h: Partial<Record<string, H2H>>, recs: Partial<Record<string, Rec>>,
- *   closed: Partial<Record<string, { n: number } | true>>, honours: Honour[], rivals: { id: string, kind: string }[],
+ *   closed: Partial<Record<string, { n: number } | true>>, honours: Honor[], rivals: { id: string, kind: string }[],
  *   preRank?: number, goal: { key: string, place: number, text: string }, grads?: { name: string, ovr: number }[],
  *   left?: { name: string, ovr: number }[], prospects: Member[] | null, points: number,
  *   hist?: { s: number, rank: number, goal: string, met: boolean, team?: string,
@@ -80,7 +80,7 @@ import { slotsFor } from './slots.js';
  * @typedef {{ id: string, name: string, colors: string[], tier: DTier, sex: 'M'|'F', from: number, to?: number,
  *   why?: string }} Stint a spell in one job, seasons from..to (to unset: the job now)
  * @typedef {{ id: string, tier: DTier, region: string, idx: number, name: string, colors: string[], prestige: number,
- *   level: number, conf?: string }} Offer a job offer from another programme (idx: in HS_TEAMS[region] or COLLEGES)
+ *   level: number, conf?: string }} Offer a job offer from another program (idx: in HS_TEAMS[region] or COLLEGES)
  * @typedef {{ offers: Offer[], fired: boolean, delta: number, was: number }} Jobs the off-season's job market
  * @typedef {{ teamId: string, place: number, score: number }} TeamScore
  * @typedef {[string, string, string, string, number, number, string, string]} College a college in names.js
@@ -215,7 +215,7 @@ function freshAthlete(rng, d, yr, off, avoid = []) {
 
 /**
  * The miles a week a new runner has been doing, and how good their work has been (0.3: none to speak
- * of, 0.8: a good programme). Most high school freshmen haven't run at all; a few have run a lot.
+ * of, 0.8: a good program). Most high school freshmen haven't run at all; a few have run a lot.
  * @param {Rng} rng @param {DTier} tier @param {number} yr @returns {[number, number]}
  */
 function priorTraining(rng, tier, yr) {
@@ -264,7 +264,7 @@ function ensureLeague(d) {
   }
   return d;
 }
-/** A team's strength now: the programme plus this season's form. @param {Dynasty} d @param {string} id */
+/** A team's strength now: the program plus this season's form. @param {Dynasty} d @param {string} id */
 const nowStr = (d, id) => (id === d.team.id ? teamOffset(d) : d.strength[id] ?? -99) + (d.form[id] ?? 0);
 /** The best `n` of these teams. @param {Dynasty} d @param {string[]} ids @param {number} n */
 const bestOf = (d, ids, n) => [...ids].sort((a, b) => nowStr(d, b) - nowStr(d, a)).slice(0, n);
@@ -283,7 +283,7 @@ export function stateTable(d, n = 20) {
 /** The real conference and region sizes, for the season calendar. @param {Dynasty} d */
 function collegeSchedOpts(d) {
   const prog = programById(d.team.id);
-  if (!prog) throw new Error(`no programme ${d.team.id}`);
+  if (!prog) throw new Error(`no program ${d.team.id}`);
   const { prefer, near } = regionPrefer(d.region, d.sex);
   return { teamMode: true, conf: conferenceOf(prog), confTeams: confMembers(prog, d.sex).length,
     regionTeams: new Set([...prefer, ...near, d.team.id]).size };
@@ -312,7 +312,7 @@ export function bestRating(d, a) {
 }
 
 /**
- * Saves from before the real programmes: the fictional college becomes a real one (see
+ * Saves from before the real programs: the fictional college becomes a real one (see
  * LEGACY_IDS), and the league is rebuilt around it. Never throws.
  * @param {unknown} raw @returns {Dynasty | null}
  */
@@ -350,7 +350,7 @@ function realCollege(d) {
   }
   d.form = {};
   const wi = d.wi;
-  // the cross country calendar remade for the real programme (a track part's calendar kept), the summer's weeks still first
+  // the cross country calendar remade for the real program (a track part's calendar kept), the summer's weeks still first
   // so the week the save was on stays the same week
   if (Array.isArray(/** @type {unknown} */ (d.sched)) && (d.part ?? 'xc') === 'xc') {
     const summer = d.sched.filter((e) => e?.summer);
@@ -381,7 +381,7 @@ export function newDynasty({ tier, sex, region, team, build, coach }) {
   }));
   const n = tier === 'hs' ? 16 : ROSTER_MAX[tier] - 1;
   for (let i = 0; i < n; i++) d.roster.push(freshAthlete(rng, d, (i % 4) + 1, off));
-  // the league: every other programme gets a persistent strength
+  // the league: every other program gets a persistent strength
   const pool = leaguePool(rng, d);
   d.lbase = {};
   for (const p of pool) {
@@ -395,7 +395,7 @@ export function newDynasty({ tier, sex, region, team, build, coach }) {
   startSeason(d);
   for (const a of d.roster) CO.buildUp(d, a);
   note(d, `${d.coach} takes over at ${t.name}. ${BUILDS[build].sub}.`, 'good');
-  markTour(d); // a brand new programme gets the training tour
+  markTour(d); // a brand new program gets the training tour
   saveDynasty(d);
   return d;
 }
@@ -683,7 +683,7 @@ function hsField(d, meet, rng, solo) {
 }
 /**
  * College: the conference meet is the real conference, and regionals draw on the NCAA region
- * first (the region and its neighbours, nobody from across the country).
+ * first (the region and its neighbors, nobody from across the country).
  * @param {Dynasty} d @param {DMeet} meet @param {number} n
  */
 function fieldOpts(d, meet, n) {
@@ -717,7 +717,7 @@ export function recordMeet(d, race, meet) {
   const lead = ours.at(0);
   const led = lead && `${fullName(lead.r.ath)} led the team, ${ordinal(lead.place)} in ${fmtTime(lead.r.time)}.`;
   if (led) lines.push({ t: led });
-  lines.push(...TM.recordXC(d, race, meet)); // each runner's result, programme records, rivals
+  lines.push(...TM.recordXC(d, race, meet)); // each runner's result, program records, rivals
   if (meet.champ) lines.push(...xcTitles(d, meet, mine, ours));
   if (meet.qualify) lines.push(...xcQualify(d, race, meet, teams, mine));
   xcEntry(d, meet, teams.length, mine, lead);
@@ -725,7 +725,7 @@ export function recordMeet(d, race, meet) {
   return lines;
 }
 /**
- * The meet in the programme's history and the notebook.
+ * The meet in the program's history and the notebook.
  * @param {Dynasty} d @param {DMeet} meet @param {number} of @param {TeamScore | undefined} mine
  * @param {{ place: number, r: import('../sim/types.js').Runner } | undefined} lead
  */
@@ -837,7 +837,7 @@ export function beginOffseason(d) {
   const rng = new RNG(d.seed + d.season * 7717);
   const rev = seasonReview(d);
   d.prestige = prestigeAfter(d, rev.met, rev.rank);
-  TM.closePart(d); // the honours of the part just finished
+  TM.closePart(d); // the honors of the part just finished
   const grads = d.roster.filter((a) => a.yr >= 4);
   d.roster = d.roster.filter((a) => a.yr < 4);
   const left = TM.portalOut(d, rng); // college: a few unhappy runners transfer out
@@ -848,7 +848,7 @@ export function beginOffseason(d) {
     Object.assign(a, { injury: 0, sore: null, sharp: 0, stale: 0, sharpRun: 0 });
   }
   if (d.project && !d.roster.some((a) => a.id === d.project)) d.project = null;
-  // league churn: everyone regresses toward their programme's level a little
+  // league churn: everyone regresses toward their program's level a little
   for (const id of Object.keys(d.strength)) {
     const b = d.lbase?.[id] ?? 0;
     d.strength[id] = +(b + (d.strength[id] - 0.9 - b) * 0.65 + rng.normal(0, 1.8)).toFixed(2);
@@ -875,7 +875,7 @@ export function beginOffseason(d) {
 
 /** @param {Dynasty} d @param {boolean} met @param {number} rank */
 function prestigeAfter(d, met, rank) {
-  // a programme's standing follows its results over years: a point or two a good season (a title, a
+  // a program's standing follows its results over years: a point or two a good season (a title, a
   // top-five finish), so a contender takes the best part of a decade to become a powerhouse
   if (d.tier !== 'college') return clamp(Math.round(d.prestige + (met ? 2 : -2)), 30, 99);
   const title = d.trophies.some((t) => t.s === d.season && t.place === 1 && !t.indiv && /NCAA/.test(t.label ?? ''));
@@ -883,7 +883,7 @@ function prestigeAfter(d, met, rank) {
 }
 /**
  * A recruiting class, and transfers in the portal (college, in the off-season). High school: the
- * freshmen who turn out, more at a bigger programme.
+ * freshmen who turn out, more at a bigger program.
  * @param {Dynasty} d @param {Rng} rng @param {boolean} [portalToo] @param {boolean} [portalOnly]
  */
 function makeProspects(d, rng, portalToo = true, portalOnly = false) {
@@ -911,7 +911,7 @@ function makeProspects(d, rng, portalToo = true, portalOnly = false) {
   }
   return out.sort((a, b) => ovr(b.a) - ovr(a.a));
 }
-/** How keen a prospect is on the programme. @param {Dynasty} d @param {Member} p @param {Rng} rng */
+/** How keen a prospect is on the program. @param {Dynasty} d @param {Member} p @param {Rng} rng */
 function interest(d, p, rng) {
   // a big name draws everyone; the best prospects have the most choice
   const pull = (d.prestige - 70) / 60 - (ovr(p.a) - BASE_LEVEL[d.tier] + 13) * 0.05;
@@ -970,7 +970,7 @@ function recruitWeek(d, rng) {
     const hot = clamp((ovr(p.a) - BASE_LEVEL.college + 14) / 14, 0, 1);
     if (rng.chance((0.01 + 0.04 * hot) * (1.15 - (p.interest ?? 0)) * (p.offered ? 0.7 : 1))) {
       const t = rng.pick(others);
-      p.gone = t ? t[0] : 'another programme';
+      p.gone = t ? t[0] : 'another program';
       if (p.offered || (p.interest ?? 0) > 0.45) out.push({ t: `${fullName(p)} committed to ${p.gone}.`, k: 'bad' });
     }
   }
@@ -1051,7 +1051,7 @@ export function signingDay(d) {
   return { signed, lost, walk };
 }
 
-// --- the coach's career: reputation, job offers, moving programmes ------------------------
+// --- the coach's career: reputation, job offers, moving programs ------------------------
 /** A job's level on the one scale reputation is measured on: colleges sit above most high schools. */
 const JOB_LEVEL = { hs: -10, college: -8 };
 /** The level of the coach's job now. @param {Dynasty} d */
@@ -1059,7 +1059,7 @@ const levelNow = (d) => d.prestige + JOB_LEVEL[d.tier];
 /** A stint for the job the coach holds. @param {Dynasty} d @param {number} from @returns {Stint} */
 const stintOf = (d, from) => ({ id: d.team.id, name: d.team.name, colors: [...d.team.colors], tier: d.tier, sex: d.sex, from });
 /**
- * Saves from before job moves: the coach's reputation starts at their programme's level, and the
+ * Saves from before job moves: the coach's reputation starts at their program's level, and the
  * career so far is one job. Never throws.
  * @param {Dynasty} d
  */
@@ -1077,7 +1077,7 @@ function hsPrestige(d, id) {
   for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   return 42 + new RNG(h).int(0, 38); // 42 to 80
 }
-/** Every other programme with a team of the coach's sex, as an offer. @param {Dynasty} d @returns {Offer[]} */
+/** Every other program with a team of the coach's sex, as an offer. @param {Dynasty} d @returns {Offer[]} */
 function allJobs(d) {
   const side = d.sex === 'F' ? 5 : 4;
   /** @type {Offer[]} */
@@ -1106,7 +1106,7 @@ function judgeSeason(d, rev) {
   const rk = (d.tier === 'hs' ? rev.srank : rev.rank) || 99; // unranked
   const titles = d.trophies.filter((t) => t.s === d.season && t.place === 1 && !t.indiv).length;
   // what the season showed: the job's level, the goal, the final ranking and the titles. Reputation
-  // goes part of the way there each year, so winning at a small programme makes a name slowly, and
+  // goes part of the way there each year, so winning at a small program makes a name slowly, and
   // a powerhouse coach's name takes years of winning at the top. (It used to add up to 8 a season
   // for any goal met, so a coach reached 94 to 99 within four seasons wherever they were.)
   const shown = levelNow(d) + (rev.met ? 4 : -4) + (RANK_REP.find(([lim]) => rk <= lim)?.[1] ?? -1) + Math.min(6, titles * 2);
@@ -1120,7 +1120,7 @@ function judgeSeason(d, rev) {
 /** Final national ranking → reputation. */
 const RANK_REP = [[1, 12], [3, 9], [8, 6], [15, 3]];
 /**
- * The off-season's job offers: a few programmes near the coach's reputation, more and better after
+ * The off-season's job offers: a few programs near the coach's reputation, more and better after
  * a good season; after a sacking, only a step down (and the coach must take one).
  * @param {Dynasty} d @param {ReturnType<typeof seasonReview>} rev @param {Rng} rng @returns {Jobs}
  */
@@ -1139,7 +1139,7 @@ export function jobMarket(d, rev, rng) {
   /** @type {Offer[]} */
   const offers = [];
   while (offers.length < n && pool.length) {
-    // better programmes come first, with some luck in who calls
+    // better programs come first, with some luck in who calls
     const ranked = pool.map((o) => ({ o, w: o.level + rng.normal(0, 6) })).sort((a, b) => b.w - a.w);
     const pick = ranked[Math.min(ranked.length - 1, rng.int(0, 2))].o;
     offers.push(pick);
@@ -1169,9 +1169,9 @@ function jobTeam(d, o) {
   return { t, off, build };
 }
 /**
- * Take a job: a new programme, its roster and its league, at its level (a high school coach can go
- * up to college). The coach keeps their name, reputation, career, trophies, honours and records.
- * The off-season goes on with recruiting for the new programme.
+ * Take a job: a new program, its roster and its league, at its level (a high school coach can go
+ * up to college). The coach keeps their name, reputation, career, trophies, honors and records.
+ * The off-season goes on with recruiting for the new program.
  * @param {Dynasty} d @param {number} i the offer's index in d.jobs.offers
  */
 export function takeJob(d, i) {

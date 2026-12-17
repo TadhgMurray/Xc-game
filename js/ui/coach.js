@@ -13,7 +13,7 @@ import * as R from '../game/recruiting.js';
 import * as C from '../game/coach.js';
 import { PHILOSOPHY, scholLabel } from '../game/programs.js';
 import * as TR from './training.js';
-import { rivalsPanel, honoursPanel } from './rivals.js';
+import { rivalsPanel, honorsPanel } from './rivals.js';
 import { onPage, ask, q, flashHtml, stars, segButtons, plural, BIG, bandPage, panel } from './pageKit.js';
 import { meter } from './careerPanels.js';
 import * as CY from './coachYear.js';
@@ -171,7 +171,7 @@ function winterCard(e) {
   let track = ind ? 'Skip indoors' : 'Track season';
   if (!win) track = 'Outdoor season';
   return `<div class="decide"><span class="label">${win ? 'Cross country over' : 'Indoors over'}</span><p>Best event: <b>${esc(eventName(T.eventOutlook(c, c.ath, ind)[0].ev))}</b>.</p>
-    <div class="dopts three">${ind ? '<button class="plan" data-season="indoor"><b>Indoor season</b><span>200 m tracks</span></button>' : ''}<button class="plan" data-season="track"><b>${track}</b><span>${win ? 'Rest, then spring' : ''}</span></button><button class="plan" data-season="rest"><b>Done for the year</b><span>No more racing until next autumn.</span></button></div></div>`;
+    <div class="dopts three">${ind ? '<button class="plan" data-season="indoor"><b>Indoor season</b><span>200 m tracks</span></button>' : ''}<button class="plan" data-season="track"><b>${track}</b><span>${win ? 'Rest, then spring' : ''}</span></button><button class="plan" data-season="rest"><b>Done for the year</b><span>No more racing until next fall.</span></button></div></div>`;
 }
 
 /** @param {Ath} e */
@@ -309,7 +309,7 @@ function runPanel(g, act, over) {
   return `<div class="kc-run">${blocked.length ? `<p class="selline out">${blocked.map((x) => `${esc(shortName(x.c.ath))}: ${pendingFor(x) === 'rehab' ? 'pick a rehab plan' : 'decide about the niggle'}`).join('. ')}.</p>` : ''}${!over && !act.length && waiting.length ? `<p class="selline">${waiting.map((x) => esc(shortName(x.c.ath))).join(' and ')}: choose what's next.</p>` : ''}<div class="btn-row">${over ? `<button class="btn go" data-act="year" ${BIG}>End the year</button>` : run}</div></div>`;
 }
 /** @param {Ath} e */
-const athPanels = (e) => `${e.c.coachRest !== e.c.season ? schedPanel(e) : ''}${recruitPanel(e)}${C.stage(e.c) === 'season' ? TR.workoutPanel(e.c) : ''}${recordsPanel(e)}${C.themify(e.c, rivalsPanel(e.c, ''))}${honoursPanel(e.c)}`;
+const athPanels = (e) => `${e.c.coachRest !== e.c.season ? schedPanel(e) : ''}${recruitPanel(e)}${C.stage(e.c) === 'season' ? TR.workoutPanel(e.c) : ''}${recordsPanel(e)}${C.themify(e.c, rivalsPanel(e.c, ''))}${honorsPanel(e.c)}`;
 
 /** @param {App} app @param {Coach} g @param {Flash | null} [flash] */
 export function office(app, g, flash) {

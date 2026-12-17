@@ -2,13 +2,13 @@
 // indoor ("short track") ovals with their tight, often banked, turns.
 //
 // Lap position 0 is the finish line at the end of the home straight. Runners go
-// anticlockwise: turn one, the back straight, turn two, the home straight. A course
+// counterclockwise: turn one, the back straight, turn two, the home straight. A course
 // without `oval` data is a standard 400 m track. An indoor venue carries
-// `oval: { str, lanes, laneW, bank }` (straight length in metres, lane count and width, bank
+// `oval: { str, lanes, laneW, bank }` (straight length in meters, lane count and width, bank
 // angle in degrees, 0 for a flat track); the bends take up the rest of the lap.
 //
 // World Athletics' standard short track (marking plan, Facilities Manual 8.3.6): a 200 m
-// lap measured 0.2 m out from the kerb, 35.368 m straights, bends banked at 10 degrees,
+// lap measured 0.2 m out from the curb, 35.368 m straights, bends banked at 10 degrees,
 // six lanes at least 0.90 m wide. The bends there are arcs of 17.5 m radius joined to the
 // straights by transition curves; here each bend is one arc of the same length (about
 // 64.6 m, an equivalent radius of 20.6 m), which keeps lap distances exact.
@@ -22,7 +22,7 @@
  *   indoor: boolean }} Oval
  */
 /**
- * An oval drawn on a map: scale, bend radius and centres, in map units.
+ * An oval drawn on a map: scale, bend radius and centers, in map units.
  * @typedef {{ k: number, r: number, cx0: number, cx1: number, cy: number, bend: number, str: number,
  *   lap: number }} MapOval
  */
@@ -73,14 +73,14 @@ function intoBend(g, p, wrapEnd) {
 }
 
 // How far into a bend lap position p is: 0 on a straight, 1 in a bend, easing over a few
-// metres either side of where the bend starts (what the turn costs a runner).
+// meters either side of where the bend starts (what the turn costs a runner).
 /** @param {Oval} g @param {number} p */
 export function bendAmount(g, p) {
   const ramp = 6, t = Math.min(1, Math.max(0, (intoBend(g, p, true) + ramp) / (2 * ramp)));
   return t * t * (3 - 2 * t);
 }
 // How far up its bank the track is at lap position p, for drawing: 0 on the straights, 1
-// through the middle of each bend. The bank rises over the first BANK_EASE metres of the bend
+// through the middle of each bend. The bank rises over the first BANK_EASE meters of the bend
 // and falls over its last ones (the transition curve), on a curve with no kink in its slope or
 // its bend, so the surface never shows a crease. The finish line stays flat.
 export const BANK_EASE = 14;
@@ -90,17 +90,17 @@ export function bankAmount(g, p) {
   const t = Math.min(1, Math.max(0, intoBend(g, p, false) / Math.min(BANK_EASE, g.bend / 2)));
   return t * t * t * (t * (t * 6 - 15) + 10);
 }
-// Height of the track surface above the kerb at `fromKerb` metres out, on a banked bend
+// Height of the track surface above the curb at `fromCurb` meters out, on a banked bend
 // (beyond the outside lane it stays at the height of the outer edge).
-/** @param {Oval} g @param {number} p @param {number} fromKerb */
-export function bankLift(g, p, fromKerb) {
+/** @param {Oval} g @param {number} p @param {number} fromCurb */
+export function bankLift(g, p, fromCurb) {
   const k = bankAmount(g, p);
   if (!k) return 0;
-  return Math.min(Math.max(0, fromKerb), g.lanes * g.laneW) * Math.tan((g.bank * Math.PI) / 180) * k;
+  return Math.min(Math.max(0, fromCurb), g.lanes * g.laneW) * Math.tan((g.bank * Math.PI) / 180) * k;
 }
 
 /**
- * The oval drawn into map units (0-100, y down), centred, anticlockwise from the finish.
+ * The oval drawn into map units (0-100, y down), centered, counterclockwise from the finish.
  * @param {number} st straight @param {number} R bend radius @returns {[number, number][]}
  */
 export function ovalMapPts(st, R) {

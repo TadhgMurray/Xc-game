@@ -1,5 +1,5 @@
 // The side view's ground where the venue has a map of it (js/data/aerials.js): the field behind and
-// in front of the course in the colours of what the map has there (a lawn, a car park, the stadium's
+// in front of the course in the colors of what the map has there (a lawn, a parking lot, the stadium's
 // track, a roof's concrete edge), a raised field up on its bank, and the buildings behind as fronts.
 // Without it the side view's background was the same dry field everywhere, whatever stood there.
 
@@ -10,7 +10,7 @@ import { GROUND_COL } from './aerialWorld.js';
 /** @typedef {CanvasRenderingContext2D} Ctx */
 
 const SHOWN = new Set(['lawn', 'asphalt', 'concrete', 'roof', 'track', 'sand', 'water']);
-const DIRT = '#c4a274', DL = 1.5; // metres a row across
+const DIRT = '#c4a274', DL = 1.5; // meters a row across
 
 /** the venue's map in the behind view's world, once that view is built @param {Scene} sc */
 function mapOf(sc) {
@@ -93,7 +93,7 @@ export function sideBuildings(sc, s0, s1) {
   const pts = [];
   for (let m = m0; m <= m1; m += 2) pts.push({ m, a: cv.at(clamp(m, 0, D)) });
   for (const b of cv.blocks) {
-    // each corner as (metre of course, metres across to the far side)
+    // each corner as (meter of course, meters across to the far side)
     let sA = Infinity, sB = -Infinity, near = Infinity, ok = true;
     for (const [x, y] of b.pts) {
       let best = null, bd = Infinity;

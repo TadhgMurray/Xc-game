@@ -18,7 +18,7 @@ import * as R from './recruiting.js';
 import * as T from './track.js';
 import { rateHistory } from './bests.js';
 import * as RV from './rivals.js';
-import { partHonours, honourText } from './awards.js';
+import { partHonors, honorText } from './awards.js';
 import { markNew as markTour } from './tutorial.js';
 import { endInjury, calmBody, trainMode } from './careerWeek.js';
 import { packRow, packResults, unpackResults } from './savePack.js';
@@ -38,7 +38,7 @@ export * from './careerMeet.js';
  * @typedef {import('../sim/types.js').Tactic} Tactic
  * @typedef {'xc'|'track'} Part
  * @typedef {'recruit'|'pro-decision'|'retire'|'offseason'|'portal'} Phase what the end of a season waits on
- * @typedef {'good'|'bad'|''} Mood a diary line's colour
+ * @typedef {'good'|'bad'|''} Mood a diary line's color
  * @typedef {'injured'|'resting'} Out not racing this week: hurt, or resting a niggle
  * @typedef {Out|'redshirt'|'not-selected'|'unattached'|'indiv'} RaceWhy
  * @typedef {'train'|'cross'|'rest'} NiggleMode
@@ -178,7 +178,7 @@ export * from './careerMeet.js';
  * @property {Part} part
  * @property {Team} team
  * @property {Athlete[]} mates
- * @property {Record<string, string>} coaches college coaches' names, by programme
+ * @property {Record<string, string>} coaches college coaches' names, by program
  * @property {Plan} plan
  * @property {SchedEntry[]} sched
  * @property {Partial<Record<string, MeetResult>>} results by `season:meet key`
@@ -195,10 +195,10 @@ export * from './careerMeet.js';
  * @property {Phase|null} [phase]
  * @property {boolean} [coached] an athlete in a coach's save (coach.js), which saves it
  * @property {SharedLink|TeamLink} [mp]
- * @property {string|null} [prog] the college programme
+ * @property {string|null} [prog] the college program
  * @property {Schol} [schol]
  * @property {{season:number, str:Record<string, number>, adj:Record<string, number>, base?:number,
- *   baseFor?:string}|null} [col] the season's programme strengths and poll adjustments
+ *   baseFor?:string}|null} [col] the season's program strengths and poll adjustments
  * @property {number} [colSeasons]
  * @property {number} [colStart]
  * @property {boolean} [redshirt]
@@ -383,7 +383,7 @@ export function migrateCareer(raw) {
     if (!Array.isArray(s.sched) || !c.sched.length) c.sched = freshSchedule(c); // (before the track's state, which reads it)
     T.ensureTrack(c); // saves from before the track season have none
     rateHistory(c.history, c.sex); // saves from before performance ratings
-    // ids of the fictional schools of earlier versions become real programmes
+    // ids of the fictional schools of earlier versions become real programs
     const pools = () => Array.isArray(s.sched) && c.sched.some((e) => e.type === 'meet' && e.meet.pool);
     const upgraded = upgradeCareerIds(c) && c.tier === 'college' ? progById(c.prog) : null;
     // (the cross country calendar only: a track season's calendar is the track's, kept as it is)
@@ -602,7 +602,7 @@ export function canRedshirt(c) {
 export function redshirt(c, on = true) {
   if (on ? !canRedshirt(c) : !c.redshirt) return false;
   c.redshirt = on; c.rsUsed = on;
-  note(c, on ? 'Redshirting this season.' : 'Redshirt cancelled.', 'good');
+  note(c, on ? 'Redshirting this season.' : 'Redshirt canceled.', 'good');
   saveCareer(c);
   return true;
 }
@@ -626,8 +626,8 @@ export function coachPlanFor(c) {
   return plan;
 }
 
-// The season's programme strengths, plus `base`: what a typical roster at your
-// programme is worth, so your team is ranked by how much better (or worse) it is.
+// The season's program strengths, plus `base`: what a typical roster at your
+// program is worth, so your team is ranked by how much better (or worse) it is.
 /** @param {Career} c */
 export function ensureCol(c) {
   if (c.col?.season !== c.season) newCol(c);
@@ -656,13 +656,13 @@ export function collegePoll(c) {
 export const pollRank = (c, id = c.prog) => collegePoll(c).find((r) => r.id === id)?.rank ?? 99;
 
 // --- seasons -----------------------------------------------------------------
-// The end of a season part (cross country, indoors, outdoors): the honours, in the diary,
+// The end of a season part (cross country, indoors, outdoors): the honors, in the diary,
 // and the rivals' marks from the races you didn't see.
 /** @param {Career} c */
 export function endPart(c) {
   RV.endPart(c);
-  const hon = partHonours(c, c.season, c.part === 'track' ? trackPart(c) : 'xc');
-  if (hon.length) note(c, `Honours: ${hon.map((h) => honourText(h)).join('; ')}.`, 'good');
+  const hon = partHonors(c, c.season, c.part === 'track' ? trackPart(c) : 'xc');
+  if (hon.length) note(c, `Honors: ${hon.map((h) => honorText(h)).join('; ')}.`, 'good');
 }
 /** @param {Career} c */
 const trackPart = (c) => (T.isIndoorSeason(c) ? 'indoor' : 'outdoor');
@@ -736,8 +736,8 @@ function startSeason(c) {
   saveCareer(c);
 }
 
-// Programmes stay roughly where their reputation puts them: teammates still grow,
-// but most of a roster's drift away from a typical one for the programme is undone
+// Programs stay roughly where their reputation puts them: teammates still grow,
+// but most of a roster's drift away from a typical one for the program is undone
 // each year (graduations, recruiting classes, coaching changes).
 /** @param {Career} c */
 function recenterRoster(c) {
@@ -751,7 +751,7 @@ function recenterRoster(c) {
 
 // --- recruiting, signing and the jump to college ------------------------------
 /** @typedef {{progId?:string, pid?:string, id?:string, schol?:Schol, walkOn?:boolean, scholarship?:string}} Offer */
-// Offers you can sign (kept for older callers): programme teams with a scholarship label.
+// Offers you can sign (kept for older callers): program teams with a scholarship label.
 /** @param {Career} c */
 export function collegeOffers(c) {
   if (c.tier === 'hs' && c.year >= 4) R.signingDay(c);

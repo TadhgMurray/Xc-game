@@ -96,7 +96,7 @@ const MENU = [
   ['career', 'Career', 'High school to the pros'], ['manager', 'Coach', 'Coach a high school or college team'],
   ['quick', 'Quick race', 'Any course, any field'],
   ['multi', 'Race friends', 'One screen or online'], ['atlas', 'Course atlas', 'Real XC & track courses, mapped'],
-  ['records', 'Records', 'Top 10s and PBs'],
+  ['records', 'Records', 'Top 10s and PRs'],
 ];
 const OLD_COACH = ['coach', 'Continue (old coach save)', 'Your own runners, from before'];
 /** a menu button @param {string} k @param {string} t @param {string} sub @param {string} [cls] */

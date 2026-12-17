@@ -1,4 +1,4 @@
-// Career screens for rivals, head-to-head records and honours (the logic is in
+// Career screens for rivals, head-to-head records and honors (the logic is in
 // js/game/rivals.js and js/game/awards.js).
 
 import { esc, fmtTime, ordinal } from '../util.js';
@@ -6,7 +6,7 @@ import { fullName } from '../sim/athlete.js';
 import { eventName } from '../data/courses.js';
 import { programById } from '../game/programs.js';
 import * as RV from '../game/rivals.js';
-import { partHonours, careerHonours, performanceOf, honourText, PART_NAME } from '../game/awards.js';
+import { partHonors, careerHonors, performanceOf, honorText, PART_NAME } from '../game/awards.js';
 import { onPage, bandPage, panel, tableHtml } from './pageKit.js';
 
 /** @typedef {import('./pageKit.js').Career} Career */
@@ -21,10 +21,10 @@ const wl = (h) => `${h.w}–${h.l}`;
 const muted = (t) => `<p class="muted" style="margin:0">${t}</p>`;
 const H2H_BTN = '<button class="btn small" data-act="h2h">Head to head</button>';
 /** @type {Record<string, string>} */
-const WHO = { rival: 'Rival', former: 'Former rival', mate: 'Team-mate' };
+const WHO = { rival: 'Rival', former: 'Former rival', mate: 'Teammate' };
 /** @type {Record<string, string>} */
 const PART = PART_NAME;
-/** @type {Record<string, string>} the trophy's colour by honour */
+/** @type {Record<string, string>} the trophy's color by honor */
 const TROPHY = { aa: '', team: '', state: 's', dl: 's' };
 
 /** @param {Career} c @param {Rival} rv */
@@ -68,27 +68,27 @@ export function rivalsHere(c, meet) {
 }
 
 /**
- * The honours of one part of a season, and its performance of the season (season-end screen)
+ * The honors of one part of a season, and its performance of the season (season-end screen)
  * @param {Career} c @param {number} s @param {keyof typeof PART_NAME} part
  */
-export function partHonoursPanel(c, s, part) {
-  const hon = partHonours(c, s, part), perf = performanceOf(c, s, part);
+export function partHonorsPanel(c, s, part) {
+  const hon = partHonors(c, s, part), perf = performanceOf(c, s, part);
   if (!hon.length && !perf) return '';
-  const chips = hon.map((x) => `<span class="trophy ${TROPHY[String(x.kind)] ?? 'b'}"><i></i>${esc(honourText(x))}</span>`).join('');
-  return `<div class="panel"><h3>${esc(PART_NAME[part])} honours</h3>
-    ${hon.length ? `<div class="chips">${chips}</div>` : muted('No honours this time.')}
+  const chips = hon.map((x) => `<span class="trophy ${TROPHY[String(x.kind)] ?? 'b'}"><i></i>${esc(honorText(x))}</span>`).join('');
+  return `<div class="panel"><h3>${esc(PART_NAME[part])} honors</h3>
+    ${hon.length ? `<div class="chips">${chips}</div>` : muted('No honors this time.')}
     ${perf ? `<p style="margin:10px 0 0">Best race: <b>${perf.pts}</b> at the ${esc(perf.h.meet)}${perf.h.track ? `, ${esc(eventName(perf.h.event))}` : ''}.${perf.careerBest ? ' <span class="tag green">Career best</span>' : ''}</p>` : ''}
   </div>`;
 }
 
-/** Every honour of the career (hub and career summary); nothing until a championship goes well @param {Career} c */
-export function honoursPanel(c) {
-  const all = careerHonours(c);
+/** Every honor of the career (hub and career summary); nothing until a championship goes well @param {Career} c */
+export function honorsPanel(c) {
+  const all = careerHonors(c);
   if (!all.length) return '';
-  return `<div class="panel"><h3>Honours</h3><ul class="sched">${all.map((x) => `<li><span class="wk">S${x.s}</span><span class="t">${esc(x.label)}${x.ev ? `, ${esc(eventName(x.ev))}` : ''}<small>${esc(PART[x.part])}${x.place ? `, ${ordinal(x.place)} at the ${esc(x.meet)}` : ''}</small></span></li>`).join('')}</ul></div>`;
+  return `<div class="panel"><h3>Honors</h3><ul class="sched">${all.map((x) => `<li><span class="wk">S${x.s}</span><span class="t">${esc(x.label)}${x.ev ? `, ${esc(eventName(x.ev))}` : ''}<small>${esc(PART[x.part])}${x.place ? `, ${ordinal(x.place)} at the ${esc(x.meet)}` : ''}</small></span></li>`).join('')}</ul></div>`;
 }
 
-/** Everyone you've raced more than once: rivals, former rivals and team-mates @param {Career} c */
+/** Everyone you've raced more than once: rivals, former rivals and teammates @param {Career} c */
 export function h2hTable(c) {
   const rows = RV.h2hRows(c);
   if (!rows.length) return '<p class="muted">Nobody you\'ve raced twice yet.</p>';

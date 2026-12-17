@@ -1,6 +1,6 @@
 // Mud lines: the going varies across the course as well as along it.
 //
-// Each lap metre of ground that can churn is split into strips STRIP metres wide, counted
+// Each lap meter of ground that can churn is split into strips STRIP meters wide, counted
 // from the middle of the course. A runner's feet churn the strip they're on, shared with
 // the next one by how close they are to it. On a bend whose inside is cut up, the outside
 // is firmer but longer; AI weighs the two over the next 40 m with its own feel for mud.
@@ -10,7 +10,7 @@
 /** @typedef {import('./types.js').Runner} Runner */
 /** @typedef {{ n: Float32Array, c: Float32Array }} Lines passes per strip, churn per strip (0..1, more when wet) */
 
-export const STRIP = 1.5; // metres
+export const STRIP = 1.5; // meters
 export const BANDS = 20; // strips across: 30 m, and anything wider counts as the edge strip
 const RATE = 2.6;
 const DEPTH = 2.2;
@@ -31,7 +31,7 @@ const lapP = (tr, i) => {
   const lap = tr.lapI || Math.round(tr.lap);
   return (((tr.offset + i) % lap) + lap) % lap;
 };
-/** @param {number} o metres right of the middle */
+/** @param {number} o meters right of the middle */
 const stripX = (o) => Math.min(MAX_BAND, Math.max(0, o / STRIP + HALF_BANDS_MINUS));
 
 /** @param {Lines} L @param {number} p @param {number} o */
@@ -47,7 +47,7 @@ function addPass(L, j, w, rk, cw) {
   L.c[j] = (1 - Math.exp((-L.n[j] * RATE / 300) * rk)) * cw;
 }
 
-/** One runner crosses race metre m, o metres right of the middle. @param {Track} tr @param {Lines} L @param {number} m @param {number} o */
+/** One runner crosses race meter m, o meters right of the middle. @param {Track} tr @param {Lines} L @param {number} m @param {number} o */
 export function churnStrip(tr, L, m, o) {
   const k = lapP(tr, m) * BANDS, wet = tr.wet;
   const x = stripX(o), b0 = x | 0, f = x - b0;
@@ -58,7 +58,7 @@ export function churnStrip(tr, L, m, o) {
   if (f) addPass(L, k + (b0 < MAX_BAND ? b0 + 1 : MAX_BAND), f, rk, cw);
 }
 
-/** The going at race metre i, o metres right of the middle. @param {Track} tr @param {number} i @param {number} o */
+/** The going at race meter i, o meters right of the middle. @param {Track} tr @param {number} i @param {number} o */
 export function mudAtO(tr, i, o) {
   const L = tr.lines, cap = tr.churnCap[i];
   if (!L || !cap) return tr.mudAt(i);
@@ -133,7 +133,7 @@ function evalSamples(Lc, wet, o, mudK, count) {
   return c;
 }
 
-/** What a line costs over the next `ahead` metres, `o` metres right of the middle.
+/** What a line costs over the next `ahead` meters, `o` meters right of the middle.
  * @param {Track} tr @param {number} s @param {number} o @param {number} mudK */
 export function lineCost(tr, s, o, mudK, ahead = 40) {
   const count = Math.ceil(ahead / 4);
@@ -193,7 +193,7 @@ export function mudCue(race, P) {
   return wide ? 'You\'re out wide on the firmer ground' : 'Inside\'s cut up, wider is firmer';
 }
 
-/** For drawing: where the churned line runs at race metre i. @param {Track} tr @param {number} i */
+/** For drawing: where the churned line runs at race meter i. @param {Track} tr @param {number} i */
 export function going(tr, i) {
   const L = tr.lines;
   if (!L || !tr.churnCap[i]) return null;

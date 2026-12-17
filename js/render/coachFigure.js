@@ -1,5 +1,5 @@
 // The coach on the course (sim/coachSpot.js), drawn as a spectator by the tape: in the team's
-// colours with a cap, arms up while shouting, and a small COACH tag over the head. The chase view
+// colors with a cap, arms up while shouting, and a small COACH tag over the head. The chase view
 // stands them among its fans; the side view behind the far tape, just in front of the crowd.
 
 import { clamp } from '../util.js';
@@ -21,7 +21,7 @@ export function coachFan(race) {
   return { h: 1.8, coat: col[0], pants: '#23262c', skin: '#e5b48f', hat: col[1] && col[1] !== col[0] ? col[1] : '#1a1a1a', umbrella: null,
     cheer: shouting ? 1 : 0.2, seed: 31337, build: 1.12, flag: null };
 }
-/** The race metres where the coach stands, between a and b. @param {Race} race @param {number} a @param {number} b */
+/** The race meters where the coach stands, between a and b. @param {Race} race @param {number} a @param {number} b */
 export function coachAt(race, a, b) {
   const c = race.onCourse;
   if (c?.at == null || c.move) return [];
@@ -29,8 +29,8 @@ export function coachAt(race, a, b) {
 }
 /**
  * The chase view's mark over the coach's head (its 3D picture takes shapes but not text): a gold
- * marker edged in the team colour.
- * @param {CanvasRenderingContext2D} ctx @param {number} x @param {number} y the feet @param {number} s px a metre @param {string} col
+ * marker edged in the team color.
+ * @param {CanvasRenderingContext2D} ctx @param {number} x @param {number} y the feet @param {number} s px a meter @param {string} col
  */
 export function coachMark(ctx, x, y, s, col) {
   if (s < 8) return;
@@ -42,7 +42,7 @@ export function coachMark(ctx, x, y, s, col) {
 }
 /**
  * The small COACH label over the coach's head, once they're big enough to see.
- * @param {CanvasRenderingContext2D} ctx @param {number} x @param {number} y the feet @param {number} s px a metre @param {string} col
+ * @param {CanvasRenderingContext2D} ctx @param {number} x @param {number} y the feet @param {number} s px a meter @param {string} col
  */
 export function coachTag(ctx, x, y, s, col) {
   if (s < 8) return;

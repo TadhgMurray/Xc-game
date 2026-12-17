@@ -1,5 +1,5 @@
 // The pure-number parts of making a race's behind view (chase.js, chaseGL.js): the ground's fit, how near each of its
-// corners is to the course, the trees' meshes, the land's coarser levels far off, the roads and buildings round the
+// corners is to the course, the trees' meshes, the land's coarser levels far off, the roads and buildings around the
 // course, and every mesh's pieces. Run on a worker where there is one (buildPool.js, js/buildWorker.js), so the page
 // doesn't freeze while they're made; else here, a piece at a time, as before. Numbers in, typed arrays out: the same
 // numbers either way.
@@ -116,7 +116,7 @@ export function* treeMeshes(trees, sun, bark, O, part = 0) {
 
 /**
  * A grid of the land's blocks and their levels (groundLod.js), and on the first making of it which tiles each block
- * looks up and its colours, weights and slopes as two textures' numbers (GroundGL.gridMesh, gridTextures).
+ * looks up and its colors, weights and slopes as two textures' numbers (GroundGL.gridMesh, gridTextures).
  * @param {Float32Array} V @param {{ nx: number, ny: number, even: number[], B: number, mark: Uint8Array | null, full?: boolean,
  *   mask: Uint8Array | null, first?: boolean, maxTex?: number }} o mask: per cell, whether it is drawn (none: all of them);
  *   first: the use and the textures too; maxTex: the largest texture there may be
@@ -130,7 +130,7 @@ export function* gridJob(V, o) {
   const use = pieceUse(cornerUse(V, nx * ny), L.I, L.P);
   return { L, use, tex: Math.max(nx, ny) > (o.maxTex ?? 0) ? null : gridTex(V, nx, ny) };
 }
-/** a grid's colours, weights and slopes as two textures' numbers (GroundGL.gridTextures): null where a corner has more
+/** a grid's colors, weights and slopes as two textures' numbers (GroundGL.gridTextures): null where a corner has more
  * than the shader takes for granted @param {Float32Array} V @param {number} nx @param {number} ny */
 function gridTex(V, nx, ny) {
   const A = new Float32Array(nx * ny * 4), B = new Float32Array(nx * ny * 4);
@@ -145,7 +145,7 @@ function gridTex(V, nx, ny) {
 /**
  * How near each of the ground's corners is to the course, and how much of that is woods (GroundGL.nearField).
  * @param {{ X: ArrayLike<number>, Y: ArrayLike<number>, hwL: ArrayLike<number>, lap: number, wd: Uint8Array }} c the
- * course's middle and half width, a lap metre each, and whether each lap metre is in the woods
+ * course's middle and half width, a lap meter each, and whether each lap meter is in the woods
  * @param {{ x0: number, y0: number, C: number, nx: number, ny: number }} G
  * @returns {Generator<void, { dist: Float32Array, woods: Float32Array }>}
  */
@@ -168,7 +168,7 @@ export function* nearField({ X, Y, hwL, lap, wd }, G) {
 }
 
 /**
- * The roads and buildings round the course (chaseRoads.js) on the one ground as its mesh is drawn.
+ * The roads and buildings around the course (chaseRoads.js) on the one ground as its mesh is drawn.
  * @param {import('./lidar.js').OsmFeat} osm @param {import('./ground.js').Ground} G
  * @returns {Generator<void, { R: ReturnType<typeof roadGeom>, B: ReturnType<typeof bldGeom> }>}
  */

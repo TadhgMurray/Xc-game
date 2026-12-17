@@ -1,6 +1,6 @@
 // The behind view's ground in 3D (WebGL 2, with a depth buffer): the land and the whole course as meshes built once
 // for the race, drawn each frame from the camera. Nearer ground hides farther ground pixel by pixel, so the
-// stretches of course where they cross, a hill in front of the course and the land round it all show as they would
+// stretches of course where they cross, a hill in front of the course and the land around it all show as they would
 // in the world: no strips sorted far to near, no clipping at crest lines, nothing that comes or goes as the camera
 // moves. The things that stand on the ground (trees, runners, props) are still drawn on the 2D canvas over it, each
 // hidden where the ground in front of it rises over it (occluder below).
@@ -41,7 +41,7 @@ const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5
 
 /** @type {Map<string, [number, number, number]>} */ const RGB = new Map();
 const WHITE = [1, 1, 1], ALL = [1, 1, 1, 1];
-/** rgb(), each colour worked out once @param {string} hex */
+/** rgb(), each color worked out once @param {string} hex */
 const rgbOf = (hex) => { let c = RGB.get(hex); if (!c) { c = rgb(hex); if (RGB.size > 4096) RGB.clear(); RGB.set(hex, c); } return c; };
 
 /** whether the 3D ground is wanted: not with ?gl=0 */
@@ -49,14 +49,14 @@ export function glWanted() {
   try { return new URLSearchParams(globalThis.location?.search ?? '').get('gl') !== '0'; } catch { return true; }
 }
 
-/** scrub's green (coyote brush, gorse, chaparral: darker and greener than the dry grass round it), a little of the
- * photograph's own colour in it (a grey photo pixel made the scrub grey lumps) @param {number} i @param {number[] | null} pc
+/** scrub's green (coyote brush, gorse, chaparral: darker and greener than the dry grass around it), a little of the
+ * photograph's own color in it (a gray photo pixel made the scrub gray lumps) @param {number} i @param {number[] | null} pc
  * @returns {[number, number, number]} */
 function scrubCol(i, pc) {
   const base = rgb(['#4f6232', '#56693a', '#46592e', '#5d6c3c'][i % 4]);
   if (!pc) return base;
   // (a bush's lit side, most of it, comes out a quarter over this: at the grass's own brightness, it was a pale
-  // ghost on the lawn; a bush stands darker than the grass round it)
+  // ghost on the lawn; a bush stands darker than the grass around it)
   const lum = 0.3 * pc[0] + 0.55 * pc[1] + 0.15 * pc[2], k = clamp(0.3 / Math.max(0.05, lum), 0.6, 1.2);
   return /** @type {[number, number, number]} */ (base.map((c, j) => clamp((c * 0.75 + pc[j] * k * 0.25) * 0.8, 0, 1)));
 }
@@ -118,12 +118,12 @@ uniform sampler2D t0; uniform sampler2D t1; uniform sampler2D t2; uniform sample
 uniform vec2 uBias; uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSun; uniform vec3 uSnowC; uniform vec3 uRope;
 uniform vec4 uPh; uniform vec4 uPg; uniform float uLace; uniform vec3 uCam;
 uniform vec4 uUse; // which of the four tiles the pieces drawn have any of anywhere (Mesh.use)
-// (the land drawn coarse far off: its colour, tiles' weights and slope where each pixel falls worked out from the full
+// (the land drawn coarse far off: its color, tiles' weights and slope where each pixel falls worked out from the full
 // grid's corners, as the full grid would have them, not from the coarse corners: x, y of its first corner, one over
-// its cell, on. gA: colour, first weight; gB: second weight, slope. groundLod.js)
+// its cell, on. gA: color, first weight; gB: second weight, slope. groundLod.js)
 uniform vec4 uGrid; uniform highp sampler2D gA; uniform highp sampler2D gB;
 // (tZ: the depth once the ground is drawn, and the near crowns' leaves where they surely hide what is behind them
-// (ZFS): a pixel well behind that is let go before its colour is worked out. GroundGL.zPass)
+// (ZFS): a pixel well behind that is let go before its color is worked out. GroundGL.zPass)
 uniform float uZ; uniform highp sampler2D tZ;
 out vec4 o;
 float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
@@ -137,10 +137,10 @@ void main() {
   // far off (the course: a little nearer than the ground)
   float z = log(max(vD * (1.0 - uBias.x) - uBias.y, ${NEAR}) / ${NEAR}) / log(${FAR.toFixed(1)} / ${NEAR});
   gl_FragDepth = z;
-  // (a few steps of the depth's 24 bits behind them: the depth test turns it away, whatever each rounds to. Its colour
+  // (a few steps of the depth's 24 bits behind them: the depth test turns it away, whatever each rounds to. Its color
   // isn't worked out: a GPU drawing in software works out the rest of the shader after a discard all the same)
   if (uZ > 0.0 && z * 16777215.0 > texelFetch(tZ, ivec2(gl_FragCoord.xy), 0).r * 16777215.0 + 4.0) { o = vec4(0.0); return; }
-  if (uRope.z > 0.0) { // a rope line: not where the rope is drawn with the runners (uRope: from, to lap metre, lap)
+  if (uRope.z > 0.0) { // a rope line: not where the rope is drawn with the runners (uRope: from, to lap meter, lap)
     float p = mod(vW.x - uRope.x, uRope.z);
     if (p < uRope.y) discard;
     o = vec4(mix(vC, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
@@ -154,7 +154,7 @@ void main() {
     // (these first: they need no leaves worked out, and most of a near clump's pixels go here)
     if (dot(n, e) < 0.0 && hash3(floor(vP * 2.2) + 3.1) > smoothstep(8.0, 20.0, vD)) discard;
     if (vD < 4.0 && hash3(floor(vP * 2.2)) > smoothstep(1.5, 4.0, vD)) discard;
-    // (near, a finer grain of leaves too: a clump's few big facets read as flat slabs of one colour)
+    // (near, a finer grain of leaves too: a clump's few big facets read as flat slabs of one color)
     float near = 1.0 - smoothstep(15.0, 70.0, vD);
     // (far off the leaves are an even grain: not worked out at all, the same as mixed all the way to it)
     float lf = 0.5, lf2 = 0.5, lf3 = 0.5, leaf = 0.5;
@@ -169,7 +169,7 @@ void main() {
     vec3 c = vC;
     // (the shade no darker than the sky lets it be: at 0.48 a crown's shaded side was a black lump)
     vec3 tc = l > 0.55 ? c * 1.24 + vec3(0.05, 0.05, 0.0) : l > 0.1 ? c * 1.02 : l > -0.3 ? c * 0.82 : c * vec3(0.62, 0.66, 0.7);
-    // (a grain of lighter and darker leaves across each step: one flat colour a step read as a cut-out slab)
+    // (a grain of lighter and darker leaves across each step: one flat color a step read as a cut-out slab)
     if (far < 1.0) tc *= mix(0.84 + 0.32 * (lf2 * 0.5 + lf3 * 0.5), 1.0, far);
     tc = mix(tc, uSnowC, uFog.z * 0.6 * step(0.1, l));
     o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
@@ -178,7 +178,7 @@ void main() {
   if (uLace > 0.0) { // a tree's crown: leaves and twigs with gaps between (vW.x of it filled), solid far off
     vec3 q = floor(vP * 2.2);
     float h = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-    // (and thinned away right at the lens: a branch or a clump of leaves a metre off was half the picture)
+    // (and thinned away right at the lens: a branch or a clump of leaves a meter off was half the picture)
     if (h > mix(vW.x, 1.0, smoothstep(35.0, 140.0, vD)) * smoothstep(1.5, 4.0, vD)) discard;
     vec3 tc = mix(vC, uSnowC, uFog.z * 0.6);
     o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
@@ -205,7 +205,7 @@ void main() {
   if (uUse.z > 0.0) a += texture(t2, uv) * gW.z;
   if (uUse.w > 0.0) a += texture(t3, uv) * gW.w;
   vec3 c = gC * (1.0 - a.a) + a.rgb;
-  if (uPg.x > 0.0) { // the ground's colour from the aerial photograph, the tiles' grain over it
+  if (uPg.x > 0.0) { // the ground's color from the aerial photograph, the tiles' grain over it
     vec2 q = (vP.xy - uPh.xy) * uPh.zw;
     float e = smoothstep(0.0, 0.04, min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y)));
     if (e > 0.0) {
@@ -214,7 +214,7 @@ void main() {
       // hour and laid flat, were big dark shapes on the open grass with hard pixel edges)
       float pl = dot(ph, vec3(0.3, 0.59, 0.11)), bl = dot(gC, vec3(0.3, 0.59, 0.11));
       // (where it is far darker than the ground, it is the tops of trees seen from above, not the floor under them:
-      // lifted to the ground's light, a wood's floor was a flat blue-grey. There the ground keeps its own colour)
+      // lifted to the ground's light, a wood's floor was a flat blue-gray. There the ground keeps its own color)
       // (a wood's crowns from above are a blue, dark green: little red, as much blue as green, as the grass isn't)
       float rg = raw.r / max(raw.g, 0.01), bg = raw.b / max(raw.g, 0.01);
       float own = smoothstep(bl * 0.4, bl * 0.7, pl) * (1.0 - (1.0 - smoothstep(0.78, 0.84, rg)) * smoothstep(0.92, 0.97, bg));
@@ -279,7 +279,7 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean,
  * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number,
  * parts: Float32Array, grid?: Grid, solid?: boolean }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
- * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box round them: x0, y0,
+ * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box around them: x0, y0,
  * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits);
  * grid: a grid of the land drawn coarser far off (gridMesh); solid: closed and wound outward, its far sides not drawn */
 
@@ -288,7 +288,7 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
  * o: { nx: number, ny: number, even: number[], mask: Uint8Array | null, B: number } }} Grid
  * a grid of the land drawn coarser far off (gridMesh): its levels, its corners (until the decals are known: mark,
  * the cells something lies on; none if it is to be drawn only in full), each block's level this frame, the indices
- * drawn this frame (eb, buf), the full grid's colours and slopes as textures (uGrid), where its first corner would be
+ * drawn this frame (eb, buf), the full grid's colors and slopes as textures (uGrid), where its first corner would be
  * on its spacing, its spacing; how its levels are made */
 
 export class GroundGL {
@@ -315,7 +315,7 @@ export class GroundGL {
     this.zs = undefined;
     /** @type {Mesh[]} */ this.meshes = [];
     /** @type {number[] | null} the fixed grid's corner the trees' squares are counted from (treeMesh) */ this.treeO = null;
-    /** @type {{ T: Traffic, vao: WebGLVertexArrayObject, buf: WebGLBuffer | null } | null} the motorways' cars */ this.traffic = null;
+    /** @type {{ T: Traffic, vao: WebGLVertexArrayObject, buf: WebGLBuffer | null } | null} the highways' cars */ this.traffic = null;
     this.land = landOf(v);
     /** @type {Generator<unknown, void> | null} the meshes still being made */
     this.pend = this.buildSteps();
@@ -469,7 +469,7 @@ export class GroundGL {
     return t;
   }
   /**
-   * A picture standing d from the lens: an image (or, with none, a solid colour) put at x, y, w by h css pixels.
+   * A picture standing d from the lens: an image (or, with none, a solid color) put at x, y, w by h css pixels.
    * @param {HTMLCanvasElement | null} img @param {number[]} r x, y, w, h @param {number} d @param {number} alpha
    * @param {string} [col] @param {number} dpr
    */
@@ -481,7 +481,7 @@ export class GroundGL {
   }
   /**
    * Many solid rectangles standing d from the lens (a near tree's bark, a pixel at a time): one lot of triangles a
-   * colour. @param {[number, number, number, number, string][]} R x, y, w, h (css pixels), colour @param {number} d
+   * color. @param {[number, number, number, number, string][]} R x, y, w, h (css pixels), color @param {number} d
    * @param {number} alpha @param {number} dpr
    */
   rects(R, d, alpha, dpr) {
@@ -497,7 +497,7 @@ export class GroundGL {
   }
   /**
    * Triangles standing d from the lens: x, y (canvas pixels), u, v in fours, three a triangle; an image's (or a solid
-   * colour's, with none), tinted c, at alpha. prof: the image's columns (profileOf), when the triangles are it, upright.
+   * color's, with none), tinted c, at alpha. prof: the image's columns (profileOf), when the triangles are it, upright.
    * @param {HTMLCanvasElement | PixelImage | null} img @param {ArrayLike<number>} T @param {ArrayLike<number>} c @param {number} alpha @param {number} d
    * @param {(Int16Array & { h?: number }) | null} [prof] @param {ArrayLike<number> | null} [Ds] each corner's own distance
    * @param {number} [nT] how many of T's numbers are the triangles' (all of them)
@@ -658,7 +658,7 @@ export class GroundGL {
   }
 
   /**
-   * A mesh from its vertices: position, colour, texture weights and normal (3 + 3 + 4 + 3 floats each), and triangles.
+   * A mesh from its vertices: position, color, texture weights and normal (3 + 3 + 4 + 3 floats each), and triangles.
    * @param {Float32Array} V @param {Uint32Array} I @param {WebGLTexture[]} tex @param {[number, number]} bias
    */
   mesh(V, I, tex, bias, prim = 3, origin = /** @type {number[] | null} */ (null)) { return drive(this.meshSteps(V, I, tex, bias, prim, origin)); }
@@ -688,7 +688,7 @@ export class GroundGL {
   }
 
   /**
-   * A grid of the land as a mesh drawn coarser far off (groundLod.js): its corners V (nx by ny, C metres apart on
+   * A grid of the land as a mesh drawn coarser far off (groundLod.js): its corners V (nx by ny, C meters apart on
    * its spacing), which cells are on the grid's spacing (even: a0, b0, a1, b1; the rest drawn in full), which are drawn.
    * Its indices are this frame's, put together as it is drawn (drawGrid).
    * @param {Float32Array} V @param {{ nx: number, ny: number, C: number, even: number[], mask: Uint8Array | null }} o mask: per cell, whether it is drawn (none: every one)
@@ -712,7 +712,7 @@ export class GroundGL {
   }
 
   /**
-   * A grid's colours, weights and slopes as two textures (from buildJobs.js gridJob's numbers), for the shader to work
+   * A grid's colors, weights and slopes as two textures (from buildJobs.js gridJob's numbers), for the shader to work
    * out a coarse block's pixels from as the full grid has them (uGrid), sent up a slice of rows at a time.
    * @param {Float32Array[]} AB @param {number} nx @param {number} ny @returns {Generator<unknown, WebGLTexture[]>}
    */
@@ -721,7 +721,7 @@ export class GroundGL {
     for (const d of AB) {
       const t = /** @type {WebGLTexture} */ (gl.createTexture());
       gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); // (numbers, not colours: as they are)
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); // (numbers, not colors: as they are)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, nx, ny, 0, gl.RGBA, gl.FLOAT, null);
       for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
       for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
@@ -793,7 +793,7 @@ export class GroundGL {
   *buildSteps() {
     const v = this.v, sc = v.sc, th = sc.theme, G = /** @type {any} */ (v.gnd);
     // (the worker's jobs first (buildJobs.js), so it works on them while the page makes the rest: how near the ground's
-    // corners are to the course, the roads and buildings round it (OpenStreetMap), the trees)
+    // corners are to the course, the roads and buildings around it (OpenStreetMap), the trees)
     const nearJ = this.nearJob(), osm = lidarOf(sc.course.id)?.osm;
     const osmJ = osm ? this.job('osmGeom', [osm, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }]) : null;
     const Lp = lidarOf(sc.course.id), im = Lp?.photo, noPhoto = !im || /** @type {any} */ (globalThis).__noPhoto;
@@ -816,7 +816,7 @@ export class GroundGL {
     for (const m of yield* this.treeMeshes(treeJ)) this.meshes.push(m);
     yield;
     // (its grass in the ground's own grain: in the trampled grass's, lighter, the course was a fifth brighter than the
-    // field round it, a pale band with hard edges)
+    // field around it, a pale band with hard edges)
     this.meshes.push(yield* this.courseMesh([tex.verge, tex.dirt, tex.mud, tex.grit]));
     yield;
     const trails = mtsacTrails(v);
@@ -830,12 +830,12 @@ export class GroundGL {
     const rope = yield* this.ropeMesh([tex.verge, tex.verge, tex.verge, tex.verge]);
     if (rope) this.meshes.push(rope);
     yield;
-    // the roads and houses round the course (OpenStreetMap), on the land as drawn, and the traffic on the motorways
+    // the roads and houses around the course (OpenStreetMap), on the land as drawn, and the traffic on the highways
     if (osmJ) {
       const none = [tex.verge, tex.verge, tex.verge, tex.verge];
       const { R, B } = yield* this.wait(osmJ);
       if (R.road.I.length) this.meshes.push(yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]));
-      // (its lines are a few centimetres wide: past a couple of hundred metres under a tenth of a pixel, specks that came
+      // (its lines are a few centimeters wide: past a couple of hundred meters under a tenth of a pixel, specks that came
       // and went, and a good part of the triangles drawn; so drawn only nearer than that)
       if (R.paint.I.length) this.meshes.push({ ...yield* this.meshSteps(R.paint.V, R.paint.I, none, [0.0026, 0.045]), near: 260 });
       yield;
@@ -888,7 +888,7 @@ export class GroundGL {
   }
 
   /**
-   * A venue's aerial photograph (lidar.js) as a texture the ground is coloured from, its colours brought to the race
+   * A venue's aerial photograph (lidar.js) as a texture the ground is colored from, its colors brought to the race
    * day's (a summer photograph, a November race): null without one.
    * Its pixels decoded by the worker (buildJobs.js photoBytes) are sent up a band of rows at a time; else the picture
    * at once. @param {import('./buildPool.js').Job | null} j
@@ -919,8 +919,8 @@ export class GroundGL {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     return { t, box: L.box, k: 0.85, g: this.photoTint() };
   }
-  /** the photograph's average colour against the day's grass (made once: before photoPix, whose picture drawn small
-   * changes how the browser draws this one, and the ground's colour by a shade) @returns {number[]} */
+  /** the photograph's average color against the day's grass (made once: before photoPix, whose picture drawn small
+   * changes how the browser draws this one, and the ground's color by a shade) @returns {number[]} */
   photoTint() { return this._tint ?? drive(this.photoTintSteps()); }
   /** photoTint, read back a frame after it's drawn (the two at once were a long wait) @returns {Generator<void, number[]>} */
   *photoTintSteps() {
@@ -938,7 +938,7 @@ export class GroundGL {
   }
 
   /**
-   * The venue's photograph as numbers (lidar.js), its colour at a world point averaged over r metres round it; null
+   * The venue's photograph as numbers (lidar.js), its color at a world point averaged over r meters around it; null
    * without one, or outside it (made once). @returns {((x: number, y: number, r: number) => [number, number, number] | null) | null}
    */
   photoPix() { return this._pix === undefined ? (this._pix = drive(this.photoPixOf())) : this._pix; }
@@ -981,8 +981,8 @@ export class GroundGL {
     const oaks = ['#7d5530', '#8a6136', '#6f4b2b'];
     const az = th.sun[0] * Math.PI * 2, el = 0.6, sun = /** @type {[number, number, number]} */ ([Math.cos(az) * Math.cos(el), Math.sin(az) * Math.cos(el), Math.sin(el)]);
     const H = (/** @type {number} */ a, /** @type {number} */ b) => (Math.imul(a * 73856093 ^ b * 19349663, 83492791) >>> 0) / 4294967296;
-    // its leaves the colour the photograph has them (a summer photograph): each crown its own, a dark conifer by a pale
-    // ash; in an autumn race the broadleaves among them (the paler, yellower crowns) turned
+    // its leaves the color the photograph has them (a summer photograph): each crown its own, a dark conifer by a pale
+    // ash; in a fall race the broadleaves among them (the paler, yellower crowns) turned
     if (this._pix === undefined) this._pix = yield* this.photoPixOf();
     const ph = this._pix;
     /** @type {import('./lidar.js').TreeIn[]} */ const trees = [];
@@ -991,7 +991,7 @@ export class GroundGL {
       let col = rgb((oak ? oaks : pal)[Math.floor(H(i, 2) * (oak ? oaks : pal).length)]);
       const pc = !bare && ph ? ph(t.x, t.y, Math.max(1, t.L.r[1] * 0.35)) : null;
       if (pc) {
-        // brought up to a lit crown's brightness (from above, a crown is half in its own shade), a little more colour
+        // brought up to a lit crown's brightness (from above, a crown is half in its own shade), a little more color
         const lum = 0.3 * pc[0] + 0.55 * pc[1] + 0.15 * pc[2], lift = clamp(0.28 / Math.max(0.05, lum), 0.9, 2);
         const own = /** @type {[number, number, number]} */ (pc.map((c) => clamp((lum + (c - lum) * 1.8) * lift, 0, 1)));
         const broad = (pc[0] + pc[1]) / 2 - pc[2] * 0.9 + H(i, 3) * 0.12 > 0.17; // (yellow-green, not blue-black)
@@ -1007,7 +1007,7 @@ export class GroundGL {
     for (let i = 0; i < list.length; i++) { trees.push(one(list[i], i)); if (!((i + 1) % 500)) yield; }
     // the trees by the course grown in full (limbs, branches, twigs) only in the squares of land near the lens, their
     // crowns' shapes alone past them; the rest are crowns' shapes everywhere. A square switches whole, at TREE_NEAR
-    // metres, where a twig is less than a pixel: nothing seen changes
+    // meters, where a twig is less than a pixel: nothing seen changes
     const bark = rgb('#4f463f'), gd = /** @type {Ground} */ (this.v.gnd), O = this.treeO = [Math.floor(gd.x0) - 8192, Math.floor(gd.y0) - 8192];
     // (two jobs, the far trees' and the near ones', so two workers make them side by side: the same meshes, in the same
     // order, as one job made them)
@@ -1040,18 +1040,18 @@ export class GroundGL {
    */
   nearJob() {
     const v = this.v, G = /** @type {Ground} */ (v.gnd), tr = v.sc.track, wd = new Uint8Array(v.lap);
-    for (let p = 0; p < v.lap; p++) wd[p] = tr.terr[tr.idx(clamp(p, 0, tr.D - 1))] === 'woods' ? 1 : 0; // (the lap's metres: the terrain of the first lap's)
+    for (let p = 0; p < v.lap; p++) wd[p] = tr.terr[tr.idx(clamp(p, 0, tr.D - 1))] === 'woods' ? 1 : 0; // (the lap's meters: the terrain of the first lap's)
     return this.job('nearField', [{ X: v.X, Y: v.Y, hwL: v.hwL, lap: v.lap, wd }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny }]);
   }
 
-  /** the field's colour at a world point, d metres from the course's edge, w of it woods @param {number} x
+  /** the field's color at a world point, d meters from the course's edge, w of it woods @param {number} x
    * @param {number} y @param {number} d @param {number} w @returns {[number, number, number]} */
   fieldColor(x, y, d, w) {
     const v = this.v, th = v.sc.theme, aw = v.scn?.aerial, T = v.terrain;
     let col = mix(th.rough, mix(th.rough, '#2c3a22', 0.45), w);
     if (T && d > 30) col = mix(col, terrainCol(T, x, y), clamp((d - 30) / 20, 0, 1));
     if (aw && d < 160) {
-      // the kind most of the cells round it are, blended in by how many: a lone cell of another kind (a speck of
+      // the kind most of the cells around it are, blended in by how many: a lone cell of another kind (a speck of
       // lawn on the hillside, of road in the scrub) isn't drawn, and the edge between two kinds is soft
       /** @type {Map<string, number>} */ const n = new Map();
       const e = aw.size;
@@ -1084,7 +1084,7 @@ export class GroundGL {
     if (!T) { ys.push(G.y0 + jb * G.C + OUT); jj.push(jb); }
     const nx = xs.length, ny = ys.length, V = new Float32Array(nx * ny * 13);
     for (let b = 0; b < ny; b++) for (let a = 0; a < nx; a++) {
-      if (!a && b && !(b % 6)) yield; // (a few rows a step: each of its corners a colour mixed, 24 rows were a long task)
+      if (!a && b && !(b % 6)) yield; // (a few rows a step: each of its corners a color mixed, 24 rows were a long task)
       const i = ii[a], j = jj[b], q = j * N + i, x = xs[a], y = ys[b], o = (b * nx + a) * 13;
       const far = x !== G.x0 + i * G.C || y !== G.y0 + j * G.C;
       const z = G.Z[q], dzx = G.Z[j * N + Math.min(G.nx, i + 1)] - G.Z[j * N + Math.max(0, i - 1)];
@@ -1097,7 +1097,7 @@ export class GroundGL {
     return yield* this.gridMesh(V, { nx, ny, C: G.C, even: [e, e, nx - 1 - e, ny - 1 - e], mask: null }, tex, [0, 0]);
   }
 
-  /** the venue's land round the one ground, cells of its own size @param {{ dist: Float32Array, woods: Float32Array }}
+  /** the venue's land around the one ground, cells of its own size @param {{ dist: Float32Array, woods: Float32Array }}
    * near @param {WebGLTexture[]} tex */
   *landMesh(near, tex) {
     const T = /** @type {import('./aerialTerrain.js').Terrain} */ (this.v.terrain), N = T.nx + 1;
@@ -1136,7 +1136,7 @@ export class GroundGL {
     /** @type {number[]} */ const I = [];
     const OFF = [-1.2, -0.5, 0, 0.5, 1.2];
     for (const pts of lines) {
-      // every metre along it, smoothly
+      // every meter along it, smoothly
       const S = [];
       for (let k = 0; k + 1 < pts.length; k++) {
         const [x0, y0] = pts[k], [x1, y1] = pts[k + 1], n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0)));
@@ -1162,7 +1162,7 @@ export class GroundGL {
   }
 
   /**
-   * The paint on the course (mtsacProps.js coursePaint): a track's lane lines, a road's centre lines, kerbs and dashes,
+   * The paint on the course (mtsacProps.js coursePaint): a track's lane lines, a road's center lines, curbs and dashes,
    * each a thin flat strip just over the course. @param {WebGLTexture[]} tex
    */
   *paintMesh(tex) {
@@ -1195,12 +1195,12 @@ export class GroundGL {
     const OFF = [-1, -0.62, -0.3, 0, 0.3, 0.62, 1], n = OFF.length, wet = sc.lying ?? 0;
     const lawn = th.dry && v.scn?.aerial ? GROUND_COL.lawn ?? th.grass : mix(th.grass, '#d9cf9a', 0.12);
     const mudC = mix(th.dirt, '#3e2b1d', 0.5), water = tr.features.filter((f) => f.type === 'water');
-    // the grass the course crosses coloured as the ground round it is (from the aerial photograph, as the ground's
-    // shader does it): in one flat lawn colour, the wide start field showed as a big flat shape with hard straight
+    // the grass the course crosses colored as the ground around it is (from the aerial photograph, as the ground's
+    // shader does it): in one flat lawn color, the wide start field showed as a big flat shape with hard straight
     // edges, past the rope, wherever the race came back across it
     const pix = this.photoPix(), pg = this.photo?.g ?? [1, 1, 1];
     const lum = (/** @type {number[]} */ c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
-    // (as light as the ground beside it is drawn, but on its worn line: in the mown course's own lighter colour right
+    // (as light as the ground beside it is drawn, but on its worn line: in the mown course's own lighter color right
     // out to its edge, it showed as a pale shape with hard straight sides, short of the rope)
     // (how much woods the ground there is drawn with, as nearGrid() has it: the course beside it, so far along)
     const woodsAt = (/** @type {number} */ s) => {
@@ -1230,21 +1230,21 @@ export class GroundGL {
     };
     let rows = 0;
     for (let s = s0; s <= s1 + 1e-6; s += 1) {
-      if (rows && !(rows % 200)) yield; // (a couple of hundred metres a step)
+      if (rows && !(rows % 200)) yield; // (a couple of hundred meters a step)
       const a = v.at(s), hw = v.hw(s), i = tr.idx(clamp(s, 0, D - 1)), terr = s > D - 1 ? 'grass' : tr.terr[i];
       const go = tr.goingAt(i), rut = go ? go.rut : tr.mudAt(i);
       const m = clamp(rut + (terr === 'grass' ? wet * 0.4 : 0), 0, 1);
       let base = SURF[terr] ?? th.dirt;
       if (terr === 'grass') base = lawn;
       if (terr === 'mud') base = mudC;
-      // (the grass told by its kind, not by its colour: shaded a little metre by metre below, it was never the lawn's
-      // colour exactly, and so never took the photograph's: a green course across a dry country's beige field)
+      // (the grass told by its kind, not by its color: shaded a little meter by meter below, it was never the lawn's
+      // color exactly, and so never took the photograph's: a green course across a dry country's beige field)
       let lawnHere = terr === 'grass';
       const sh = v.scn ? (/** @type {string} */ c) => v.scn?.courseColor(/** @type {any} */ ({ s }), c) ?? c : (/** @type {string} */ c) => c;
       base = sh(base);
       if (inF(water, s + 0.01)) { base = Math.floor(s) % 3 ? '#6c7f86' : '#8ea3a8'; lawnHere = false; } // a ford
       for (const f of OFF) {
-        // the racing line down the middle: a few metres, however wide the course (by half its width, the wide start
+        // the racing line down the middle: a few meters, however wide the course (by half its width, the wide start
         // field was a pale shape the size of a field, crossed again later, with hard straight sides)
         // (and none at its open ends: the ground it runs on there; its end was a hard straight edge across the field)
         const [x, y] = v.side(a, f * hw), line = clamp(1 - Math.abs(f * hw) / Math.min(hw * 0.5, 2.5), 0, 1) *
@@ -1281,14 +1281,14 @@ export class GroundGL {
   }
 
   /**
-   * A bridge's kerbs, posts and rails, either side. @param {WebGLTexture} grit
+   * A bridge's curbs, posts and rails, either side. @param {WebGLTexture} grit
    */
   *railMesh(grit) {
     const v = this.v, tr = v.sc.track, G = /** @type {Ground} */ (v.gnd), bridges = tr.features.filter((f) => f.type === 'bridge');
     if (!bridges.length) return null;
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
-    const kerb = rgb('#b5b3aa'), rail = rgb('#33403b');
+    const curb = rgb('#b5b3aa'), rail = rgb('#33403b');
     /** a quad from four world points @param {number[][]} P @param {number[]} c */
     const quad = (P, c) => {
       const b = V.length / 13;
@@ -1302,7 +1302,7 @@ export class GroundGL {
       for (const side of [-1, 1]) {
         for (let s = f.at; s < f.at + len; s += 1) {
           const e = Math.min(f.at + len, s + 1), o0 = side * v.hw(s), o1 = side * v.hw(e);
-          quad([at(s, o0, 0), at(e, o1, 0), at(e, o1, 0.22), at(s, o0, 0.22)], kerb);
+          quad([at(s, o0, 0), at(e, o1, 0), at(e, o1, 0.22), at(s, o0, 0.22)], curb);
           for (const [h, w] of [[1.1, 0.07], [0.62, 0.035]]) quad([at(s, o0, h - w / 2), at(e, o1, h - w / 2), at(e, o1, h + w / 2), at(s, o0, h + w / 2)], rail);
         }
         for (let s = Math.ceil(f.at / 2.5) * 2.5; s <= f.at + len; s += 2.5) {
@@ -1321,7 +1321,7 @@ export class GroundGL {
   *ropeMesh(tex) {
     const v = this.v, tr = v.sc.track, D = tr.D, G = /** @type {Ground} */ (v.gnd), ropeTo = v.scn?.barrierFrom() ?? D;
     // (far off a rope is a thread: a full pixel of white read as paint along the course's edges, so it's the ground's
-    // own colour, a little paler)
+    // own color, a little paler)
     const bridges = tr.features.filter((f) => f.type === 'bridge'), mtsac = v.sc.course.id === 'mtsac', c = rgb(mix(ROPE, v.sc.theme.rough, 0.62));
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
@@ -1418,7 +1418,7 @@ export class GroundGL {
   }
   /**
    * Once the ground is drawn, a copy of the depth, and over it the near trees' crowns where their leaves surely hide
-   * what is behind them (ZFS): the rest of the picture's pixels well behind that are let go before their colours are
+   * what is behind them (ZFS): the rest of the picture's pixels well behind that are let go before their colors are
    * worked out (FS: uZ), the near crowns' own among them, many deep. Only ever as near as what the picture ends up with
    * there, or nearer: the picture is the same. The crowns' far sides not drawn (wound outward). @param {number} w
    * @param {number} h @param {number} dpr @returns {{ fb: WebGLFramebuffer, t: WebGLTexture, w: number, h: number } |
@@ -1645,7 +1645,7 @@ export class RecCtx {
     /** the distance of the next corner given, if the drawing knows it (ChaseView.path) */ this.nextD = NaN;
     /** @type {any[]} */ this.mark = [0, 0, 0, 0, 0, [0, 0, 0, 0]];
     // anything not here can't be put in the 3D picture: the canvas's other methods are stubs that say so (stubbed once
-    // below, on the class: a Proxy round it made every property read a frame slow)
+    // below, on the class: a Proxy around it made every property read a frame slow)
   }
   /** start a thing d from the lens @param {number} d */
   begin(d) {
@@ -1723,7 +1723,7 @@ export class RecCtx {
     T[12] = ax; T[13] = ay; T[14] = 0; T[15] = 0; T[16] = cx; T[17] = cy; T[18] = 0; T[19] = 0; T[20] = dx; T[21] = dy; T[22] = 0; T[23] = 0;
     this.g.push(null, T, c, this.globalAlpha * c[3], this.d, null, null, 24);
   }
-  /** triangles in canvas pixels (x, y, 0, 0 in fours, three a triangle) in the fill colour: pxLine's line, a strip a
+  /** triangles in canvas pixels (x, y, 0, 0 in fours, three a triangle) in the fill color: pxLine's line, a strip a
    * segment, not a square a pixel @param {ArrayLike<number>} T @param {number} [n] how many of its numbers (all) */
   fillTris(T, n = T.length) {
     const c = colorOf(this.fillStyle);
@@ -1859,7 +1859,7 @@ export class PixelImage {
   }
 }
 
-/** the land's colour at a world point, between its corners @param {import('./aerialTerrain.js').Terrain} T @param
+/** the land's color at a world point, between its corners @param {import('./aerialTerrain.js').Terrain} T @param
  * {number} x @param {number} y */
 function terrainCol(T, x, y) {
   const fx = clamp((x - T.x0) / T.C, 0, T.nx), fy = clamp((y - T.y0) / T.C, 0, T.ny);
@@ -1879,7 +1879,7 @@ let OCC = new Float32Array(0);
 
 /**
  * Where the ground hides things in this frame: for each column of the picture, how high on screen the ground nearer
- * than each depth reaches (by marching out over the land along the column). Something d metres off is hidden below
+ * than each depth reaches (by marching out over the land along the column). Something d meters off is hidden below
  * that line for its depth. @param {View} v @param {number} W @param {number} H @param {(x: number, y: number) =>
  * number} land @param {number} reach @param {number} [hi] no land higher than this (m)
  */

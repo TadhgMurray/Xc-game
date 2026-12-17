@@ -6,7 +6,7 @@ import { esc, clamp, fmtTime } from '../util.js';
 import { ATTRS } from '../sim/athlete.js';
 import { FOCUS, MILES } from '../game/training.js';
 import * as W from '../game/workouts.js';
-import { evMetres, evShort, isSteeple } from '../data/events.js';
+import { evMeters, evShort, isSteeple } from '../data/events.js';
 import { hit, or } from './pageKit.js';
 export const peakLine = W.peakLine; // the race-flash review after the race you peaked for
 
@@ -22,7 +22,7 @@ export const peakLine = W.peakLine; // the race-flash review after the race you 
 /**
  * What the plan editor and its clicks work on: a career's plan, or a training group's.
  * @typedef {object} PlanCtx
- * @property {WPlanner} owner the career or the programme
+ * @property {WPlanner} owner the career or the program
  * @property {Career | null} career the career, when it is one (its weekly decisions)
  * @property {Plan} plan
  * @property {Tier} tier
@@ -64,7 +64,7 @@ const sessionLabel = (k) => (W.isSession(k) ? SESSIONS[k].label : k);
 const isKey = (s) => !!SESSIONS[s].key || SESSIONS[s].slot === 'long';
 
 // --- the season plan -----------------------------------------------------------------------
-/** @param {import('../game/workouts.js').WPlanner} c a career or a programme */
+/** @param {import('../game/workouts.js').WPlanner} c a career or a program */
 export function seasonStrip(c) {
   const sp = W.seasonPlan(c);
   if (!sp.target) return '';
@@ -279,7 +279,7 @@ export function workoutPanel(c) {
     : `<p class="muted">Nothing yet this season.</p>`;
   return `<div class="panel wopanel"><div class="fc-h"><h3>Workouts</h3>${last.length ? `<span class="muted" style="font-size:14px">Week ${wkNo}</span>` : ''}</div>
     ${body}
-    <div class="shape"><span class="label">Rested, you'd run</span><p><b class="num">${fmtTime(Math.round(pred), 0)}</b> 5K${evs.map((/** @type {number} */ d) => `, <b class="num">${fmtTime(W.equiv(c.ath, pred, evMetres(d)), d < 3000 ? 1 : 0)}</b> ${esc(evShort(d))}`).join('')}</p>
+    <div class="shape"><span class="label">Rested, you'd run</span><p><b class="num">${fmtTime(Math.round(pred), 0)}</b> 5K${evs.map((/** @type {number} */ d) => `, <b class="num">${fmtTime(W.equiv(c.ath, pred, evMeters(d)), d < 3000 ? 1 : 0)}</b> ${esc(evShort(d))}`).join('')}</p>
     ${shapes.length >= 2 ? `${spark(shapes)}<p class="muted" style="font-size:13px;margin:4px 0 0">${fmtTime(shapes[0], 0)} → ${fmtTime(shapes[shapes.length - 1], 0)}</p>` : ''}</div>
   </div>`;
 }

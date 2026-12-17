@@ -1,5 +1,5 @@
 // The save picker: what Career and Coach on the menu open once there's a save. A card for each saved career (or
-// programme) with a Continue button, a New button, and a way to delete one. The slots themselves are js/game/slots.js.
+// program) with a Continue button, a New button, and a way to delete one. The slots themselves are js/game/slots.js.
 
 import { esc } from '../util.js';
 import { MAX_SLOTS } from '../game/slots.js';
@@ -15,7 +15,7 @@ import { onPage, ask, bandPage, or } from './pageKit.js';
  * @property {import('../game/slots.js').Slots} slots
  * @property {string} title the page's heading
  * @property {string} lead the line under it
- * @property {string} noun what one save is ('career', 'programme')
+ * @property {string} noun what one save is ('career', 'program')
  * @property {string} newLabel the new-save button
  * @property {string} newSub what a new one starts as
  * @property {string} screen the page's key

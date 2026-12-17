@@ -7,7 +7,7 @@ import { canvas, linGrad } from './sceneryShared.js';
 /** @param {HTMLCanvasElement} c */
 const ctx2d = (c) => /** @type {Ctx} */ (c.getContext('2d'));
 
-/** Clouds: bright tops, grey flat bases. @param {HTMLCanvasElement} c */
+/** Clouds: bright tops, gray flat bases. @param {HTMLCanvasElement} c */
 export function lightClouds(c) {
   const x = ctx2d(c);
   x.save(); x.globalCompositeOperation = 'source-atop';
@@ -17,7 +17,7 @@ export function lightClouds(c) {
   return c;
 }
 
-// Distance: tint a far layer towards the sky's haze.
+// Distance: tint a far layer toward the sky's haze.
 /** @param {HTMLCanvasElement} c @param {number} px @param {string | null} [haze] @param {number} [amt] */
 export function soften(c, px, haze = null, amt = 0) {
   const [o, x] = canvas(c.width, c.height);

@@ -1,5 +1,5 @@
 // What the menu screens share: the app they draw into, the page's event handlers, and the bits
-// of markup every screen repeats (a log of lines, a kit dot, a row of choices, stars).
+// of markup every screen repeats (a log of lines, a uniform dot, a row of choices, stars).
 import { esc } from '../util.js';
 import { KITS, kitOf } from '../game/multi.js';
 
@@ -73,16 +73,16 @@ export const flashHtml = (f, attrs = '') => `<div class="panel"${attrs}><h3>${es
 
 /** @param {number} n @param {number} [of] */
 export const stars = (n, of = 5) => '★'.repeat(n) + '☆'.repeat(of - n);
-/** @param {string} k a kit */
+/** @param {string} k a uniform */
 export const kitDot = (k) => { const K = kitOf(k); return `<i class="kit-dot" style="--k1:${K.colors[0]};--k2:${K.colors[1]}"></i>`; };
 /**
- * The kit picker's buttons.
- * @param {string} on the chosen kit
+ * The uniform picker's buttons.
+ * @param {string} on the chosen uniform
  * @param {string} attr the attribute that carries a kit's key
  * @param {string} [extra] more attributes for each button
  */
 export const kitButtons = (on, attr, extra = '') => KITS.map((k) => `<button class="kit ${on === k.k ? 'on' : ''}" \
-  ${attr}="${k.k}" title="${k.label}" aria-label="${k.label} kit" style="--k1:${k.colors[0]};--k2:${k.colors[1]}"${extra}></button>`).join('');
+  ${attr}="${k.k}" title="${k.label}" aria-label="${k.label} uniform" style="--k1:${k.colors[0]};--k2:${k.colors[1]}"${extra}></button>`).join('');
 /**
  * Buttons for a choice, the chosen one on: `<button data-v>` each.
  * @param {ReadonlyArray<readonly [string | number, string]>} opts value and label

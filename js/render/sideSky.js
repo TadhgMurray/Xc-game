@@ -32,7 +32,7 @@ function blurCopy(S, c, px) {
 
 // ------------------------------------------------------------------ clouds
 /**
- * Clouds with shape: fair-weather cumulus (bright heaped tops, flat grey bases) under a clear
+ * Clouds with shape: fair-weather cumulus (bright heaped tops, flat gray bases) under a clear
  * sky; a deck of stratocumulus cells with darker undersides when it's overcast, lower and darker
  * in rain. Smaller and flatter toward the horizon.
  * @param {XcScene} sc @param {SideState} S @param {number} w @param {number} h
@@ -82,7 +82,7 @@ function cumulus(sc, S, x, [R, w, h]) {
         g.addColorStop(1, rgba(shadow, 0.9));
         x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill();
       }
-      const bg = x.createLinearGradient(0, yb - size * 0.35, 0, yb); // the flat grey base
+      const bg = x.createLinearGradient(0, yb - size * 0.35, 0, yb); // the flat gray base
       bg.addColorStop(0, rgba(shadow, 0)); bg.addColorStop(1, rgba(shade(shadow, -0.08), 0.55));
       x.globalCompositeOperation = 'source-atop'; x.fillStyle = bg;
       x.fillRect(cx - size * 3, yb - size * 0.35, size * 6, size * 0.35); x.globalCompositeOperation = 'source-over';
@@ -91,7 +91,7 @@ function cumulus(sc, S, x, [R, w, h]) {
   });
 }
 /**
- * An overcast deck: broad darker masses first, so it isn't one even grey, then lumpy cells
+ * An overcast deck: broad darker masses first, so it isn't one even gray, then lumpy cells
  * gathered in drifts with breaks between, the far ones first so the ones overhead overlap them.
  * @param {XcScene} sc @param {CanvasRenderingContext2D} x @param {[RNG, number, number]} tile @param {number} rain
  */
@@ -244,7 +244,7 @@ function bareTree({ x, h: base, air, R }, px, ht, pop) {
   x.globalAlpha = 1;
 }
 /**
- * A broadleaf: autumn colours, eucalyptus grey-green, or plain green. @param {MidTree} T @param {number} px
+ * A broadleaf: fall colors, eucalyptus gray-green, or plain green. @param {MidTree} T @param {number} px
  * @param {number} ht @param {string} k2
  */
 function broadleaf(T, px, ht, k2) {
@@ -324,7 +324,7 @@ function canopyPalette(th) {
 }
 /**
  * Gaps where the sky shows through the canopy: small and gathered in loose clusters, where it is thin.
- * @param {CanvasRenderingContext2D} x @param {[number, number, boolean]} tile width, pixels a metre, real style
+ * @param {CanvasRenderingContext2D} x @param {[number, number, boolean]} tile width, pixels a meter, real style
  * @param {(px: number) => number} edge @param {RNG} R
  */
 function canopyGaps(x, [w, ppm, real], edge, R) {
@@ -341,7 +341,7 @@ function canopyGaps(x, [w, ppm, real], edge, R) {
 }
 /**
  * Winter: limbs reaching in from above, a tangle of twigs.
- * @param {CanvasRenderingContext2D} x @param {[number, number, number]} tile w, h, pixels a metre @param {RNG} R
+ * @param {CanvasRenderingContext2D} x @param {[number, number, number]} tile w, h, pixels a meter @param {RNG} R
  */
 function winterLimbs(x, [w, h, ppm], R) {
   /**
@@ -369,7 +369,7 @@ function winterLimbs(x, [w, h, ppm], R) {
 
 // ------------------------------------------------------------------ on the ground
 /**
- * Soft patches of soil colour for the trails. @param {SideState} S @param {string} col @param {number} a
+ * Soft patches of soil color for the trails. @param {SideState} S @param {string} col @param {number} a
  * @param {number} seed @param {number} blur
  */
 export function softBlob(S, col, a, seed, blur) {
@@ -378,7 +378,7 @@ export function softBlob(S, col, a, seed, blur) {
   return blurCopy(S, c, blur);
 }
 /**
- * n ellipses of a colour scattered over a disc d wide (by the canvas's middle, scaled sx by sy),
+ * n ellipses of a color scattered over a disc d wide (by the canvas's middle, scaled sx by sy),
  * each rx0..rx1 by ry0..ry1, turned if rot.
  * @param {CanvasRenderingContext2D} x @param {RNG} R @param {string} col @param {number[]} spread n, d, sx, sy
  * @param {number[]} size rx0, rx1, ry0, ry1, and 1 to turn them
@@ -394,7 +394,7 @@ function scatter(x, R, col, [n, D, sx, sy], [rx0, rx1, ry0, ry1, rot]) {
   }
 }
 /**
- * Soft patches of a colour for the field, two of each kind: drawn scaled, many times, anywhere.
+ * Soft patches of a color for the field, two of each kind: drawn scaled, many times, anywhere.
  * @param {XcScene} sc @param {SideState} S @returns {Record<BlobKind, HTMLCanvasElement[]>}
  */
 export function makeBlobs(sc, S) {

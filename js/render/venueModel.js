@@ -16,7 +16,7 @@ import { mtsacGeometry } from './mtsacProps.js';
  * @typedef {{ P: Float32Array, col: Uint32Array, id: Uint32Array, n: number, solid: number, G: (x: number, y: number) => number,
  *   closed: Set<number>, matAt: (x: number, y: number, px?: number) => number, box: [number, number, number, number, number, number], parts: Record<string, number>,
  *   issues: string[] }} Model
- *   P: 9 numbers a triangle; col: its colour as 0xRRGGBB (0: the ground's own, from matAt); id: what it is part of;
+ *   P: 9 numbers a triangle; col: its color as 0xRRGGBB (0: the ground's own, from matAt); id: what it is part of;
  *   the first `solid` triangles are the closed shell (ground, field, skirt), the rest the things on it
  */
 
@@ -43,7 +43,7 @@ function courseIndex(v) {
     const k = Math.floor(X[p] / B) * 100003 + Math.floor(Y[p] / B);
     let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(p);
   }
-  /** onto the segment either side of p: [lap metre (fractional), distance] @param {number} p @param {number} x @param {number} y */
+  /** onto the segment either side of p: [lap meter (fractional), distance] @param {number} p @param {number} x @param {number} y */
   const onto = (p, x, y) => {
     let out = /** @type {[number, number]} */ ([p, Math.hypot(X[p] - x, Y[p] - y)]);
     for (const q of [p - 1, p]) {
@@ -58,7 +58,7 @@ function courseIndex(v) {
    * @returns {[number, number][]} */
   const all = (x, y, r = 48) => {
     // each stretch's nearest point is where the distance along the course stops falling and starts rising (a hairpin's
-    // two legs, metres apart on the map, are two such points however near they are along the course)
+    // two legs, meters apart on the map, are two such points however near they are along the course)
     const gx = Math.floor(x / B), gy = Math.floor(y / B), n = Math.ceil(r / B), r2 = r * r;
     const d2 = (/** @type {number} */ p) => { const q = ((p % lap) + lap) % lap; return (X[q] - x) ** 2 + (Y[q] - y) ** 2; };
     const mins = /** @type {number[]} */ ([]);
@@ -143,8 +143,8 @@ export function* cleanVenueOfSteps(v) {
 
 /**
  * The ground graded as a site is: a level pad under each building (its footprint's middling height), banked
- * back to the land round it, and the land round the raised field kept at least a wall's height under its top,
- * so the field stands up on its wall all round (never cut into a slope). None of it touches the course, whose
+ * back to the land around it, and the land around the raised field kept at least a wall's height under its top,
+ * so the field stands up on its wall all around (never cut into a slope). None of it touches the course, whose
  * height is the race's own. @param {View} v @param {ReturnType<typeof courseIndex>} near
  * @param {(x: number, y: number) => number} G0 @returns {{ G: (x: number, y: number) => number, pads: number[] }}
  */
@@ -199,7 +199,7 @@ export function landZ(T, x, y) {
 const hwCache = new WeakMap();
 /**
  * The course's half width eased along it: the course's widths change in steps (a 6 m trail to a 12 m one in a
- * metre), which drawn as they are made a stepped, blocky edge; a real course tapers. @param {View} v
+ * meter), which drawn as they are made a stepped, blocky edge; a real course tapers. @param {View} v
  */
 export function smoothHw(v) {
   let out = hwCache.get(v.hwL);
@@ -249,7 +249,7 @@ function groundOf(v, near) {
 }
 
 /**
- * What the ground is at a map point, as a colour: the raised field's paint, the course's surface, else the map's.
+ * What the ground is at a map point, as a color: the raised field's paint, the course's surface, else the map's.
  * @param {View} v @param {ReturnType<typeof courseIndex>} near
  */
 function materialOf(v, near) {
@@ -269,7 +269,7 @@ function materialOf(v, near) {
     }
     return best;
   };
-  // how far past the course's edge a point is (negative on it), on a half-metre grid made as needed and read
+  // how far past the course's edge a point is (negative on it), on a half-meter grid made as needed and read
   // between its corners, so the edge is a smooth line, not the steps of a grid
   const E = 0.5, TS = 32, tiles = new Map(), hwAt = (/** @type {number} */ p) => {
     const i = Math.floor(p), t = p - i; return hwL[Math.min(lap - 1, i)] * (1 - t) + hwL[Math.min(lap - 1, i + 1)] * t;
@@ -288,7 +288,7 @@ function materialOf(v, near) {
     }
     return [t.e[q], t.p[q]];
   };
-  /** @param {number} x @param {number} y @param {number} [px] how many metres a pixel covers there */
+  /** @param {number} x @param {number} y @param {number} [px] how many meters a pixel covers there */
   return (x, y, px = 0.1) => {
     if (f && inPoly(f.top, x, y)) {
       if (inPoly(f.inner, x, y)) {
@@ -313,20 +313,20 @@ function materialOf(v, near) {
 
 /**
  * The map's kinds of ground as smooth fields, one a kind: specks of a few cells (the map's noise: a patch of dirt
- * in a car park, a lone square of lawn) given to the kind round them, then each kind's cells blurred, so where two
+ * in a parking lot, a lone square of lawn) given to the kind around them, then each kind's cells blurred, so where two
  * meet is the smooth curve between their middles, not the map's staircase. @param {import('./aerialWorld.js').AerialWorld} aw
  * @param {(x: number, y: number, r?: number) => [number, number] | null} near @returns {[string, Float32Array][]}
  */
 function smoothKinds(aw, near) {
   const { w, h } = aw, N = w * h, c = Uint8Array.from(aw.cells), MIN = 10;
-  // the map's own trace of the trail (sand, a few metres off the course as it is laid): the course is drawn where it
-  // runs, so its sand is the dry ground round it (else a second, blocky trail beside the first)
+  // the map's own trace of the trail (sand, a few meters off the course as it is laid): the course is drawn where it
+  // runs, so its sand is the dry ground around it (else a second, blocky trail beside the first)
   const SAND = GROUND_NAME.indexOf('sand'), DRY = Math.max(0, GROUND_NAME.indexOf('dry'));
   if (SAND >= 0) for (let k = 0; k < N; k++) if (c[k] === SAND) {
     const i = k % w, [x, y] = aw.world(i, (k - i) / w), n = near(x, y, 20);
     if (n && n[1] < 16) c[k] = DRY;
   }
-  // specks: each joined patch of one kind smaller than MIN cells takes the kind most round its edge
+  // specks: each joined patch of one kind smaller than MIN cells takes the kind most around its edge
   for (let pass = 0; pass < 2; pass++) {
     const seen = new Uint8Array(N);
     for (let k = 0; k < N; k++) {
@@ -521,7 +521,7 @@ export function buildVenueModel(v) {
   const wallCol = rgb('#b9b2a3');
   let n0 = M.n;
   // near the field each triangle is cut in two passes: first into its pieces (outside each edge of the field, and
-  // inside it), then each piece given the points its neighbours' cuts made along their shared edges, so no piece
+  // inside it), then each piece given the points its neighbors' cuts made along their shared edges, so no piece
   // has an edge that runs past a corner of the one beside it (a crack, however thin, is a gap in the shell)
   const PAD = 3 * STEP, cand = (/** @type {number[]} */ xs, /** @type {number[]} */ ys) =>
     !(Math.max(...xs) < tb[0] - PAD || Math.min(...xs) > tb[1] + PAD || Math.max(...ys) < tb[2] - PAD || Math.min(...ys) > tb[3] + PAD);
@@ -568,14 +568,14 @@ export function buildVenueModel(v) {
     }
     const q = withCorners(pc, /** @type {[number, number][]} */ (near2.map((p) => [p[0], p[1]])));
     if (q.length === 3) M.tri(q[0], q[1], q[2], 0, GROUND);
-    else { // round its middle: a fan from a corner makes slivers of no area along an edge with points on it
+    else { // around its middle: a fan from a corner makes slivers of no area along an edge with points on it
       const m = /** @type {V3} */ ([0, 1, 2].map((e) => q.reduce((t, p) => t + p[e], 0) / q.length));
       for (let i = 0; i < q.length; i++) M.tri(m, q[i], q[(i + 1) % q.length], 0, GROUND);
     }
   }
   if (lowWall > 0) issues.push(`raised field: the land stands up to ${lowWall.toFixed(1)} m over its top along part of its edge`);
   count('ground and field', n0);
-  // the skirt round the edge and the base under it: a closed slab, as a model of a site is
+  // the skirt around the edge and the base under it: a closed slab, as a model of a site is
   n0 = M.n;
   let zMin = Infinity;
   for (let k = 0; k < Z.length; k++) zMin = Math.min(zMin, Z[k]);
@@ -606,7 +606,7 @@ export function buildVenueModel(v) {
     let gMin = Infinity, gMax = -Infinity;
     const pts = /** @type {[number, number][]} */ (b.pts), pad = pads[bi];
     for (const [x, y] of samplePoly(pts)) { const g = G(x, y); gMin = Math.min(gMin, g); gMax = Math.max(gMax, g); }
-    // on its pad: the ground graded level under it (graded()), the block set half a metre into it
+    // on its pad: the ground graded level under it (graded()), the block set half a meter into it
     const z0 = gMin - 0.5, z1 = pad + b.h;
     if (gMax - gMin > 0.5) issues.push(`building ${id}: the ground under it is ${(gMax - gMin).toFixed(1)} m out of level (the course too near to grade it)`);
     closed.add(id);

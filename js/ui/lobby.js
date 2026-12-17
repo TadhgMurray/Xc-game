@@ -155,7 +155,7 @@ function meEditor(me, locked = false) {
   const off = locked ? ' disabled' : '';
   return `<div class="mp-me${locked ? ' locked' : ''}">
     <div><label class="label" for="lb-name">Your name</label><input type="text" id="lb-name" value="${esc(me.name)}" maxlength="24" autocomplete="off"${off}></div>
-    <div><span class="label">Kit</span><div class="kits">${kitButtons(me.kit, 'data-kit', off)}</div></div>
+    <div><span class="label">Uniform</span><div class="kits">${kitButtons(me.kit, 'data-kit', off)}</div></div>
     <div><span class="label">Level</span><div class="seg">${LVLS().map((l) => `<button data-lvl="${l.k}" class="${me.level === l.k ? 'on' : ''}"${off}>${l.label}</button>`).join('')}</div></div>
     <div><span class="label">Strength</span><div class="chips">${Object.entries(STRENGTHS).map(([k, t]) => `<button class="chip ${me.str === k ? 'on' : ''}" data-str="${k}" title="${esc(t.sub)}"${off}>${t.label}</button>`).join('')}</div></div>
   </div>`;
@@ -316,7 +316,7 @@ function playersList(list, myPid, { kick = false, hostPing = null, arm = null } 
     const [cls, word] = stateOf(p), out = `Take ${esc(p.name)} out of the race`;
     return `<li class="${p.pid === myPid ? 'me' : ''}">${pingDot(p.host ? hostPing : p.ping)}${kitDot(p.kit)}<span class="mp-lrow"><b>${esc(p.name)}</b><small>${esc(lvlLabel(p.level))}, ${esc(STRS()[p.str]?.label ?? '')}</small></span><span class="mp-state ${cls}">${word}</span>${kick && !p.host ? `<button class="mp-kick${arm === p.pid ? ' arm' : ''}" data-kick="${esc(p.pid)}" title="${out}" aria-label="${out}">${arm === p.pid ? 'Out?' : '✕'}</button>` : ''}</li>`;
   };
-  return `<ul class="mp-list">${list.map(li).join('')}</ul><p class="muted mp-small">${list.length} of ${MAX_ONLINE} places taken, ${ready} ready. Runners in the same kit race as one team.</p>`;
+  return `<ul class="mp-list">${list.map(li).join('')}</ul><p class="muted mp-small">${list.length} of ${MAX_ONLINE} places taken, ${ready} ready. Runners in the same uniform race as one team.</p>`;
 }
 /** @param {Setup} s */
 function setupFacts(s) {
@@ -381,7 +381,7 @@ function setupHtml(S) {
     <div><label class="label" for="lb-place">${trk ? 'Stadium' : 'Course'}</label><select id="lb-place">${(trk ? TRACKS : COURSES).map((x) => `<option value="${x.id}" ${x.id === s.place ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
     <div><span class="label">Division</span>${seg('div', Object.entries(DIVISIONS).map(([k, d]) => [k, esc(d.short)]), s.div)}</div>
     ${trk ? `<div><span class="label">Event</span>${seg('ev', eventsFor(tier, c).map((d) => [d, evShort(d)]), s.ev)}</div>` : ''}
-    <div><span class="label">Field</span>${seg('field', onlineFields(tier, trk, c).map((f) => [f.k, esc(f.label)]), s.field)}${s.field === 'people' ? `<p class="muted mp-small">No computer runners: just the people here.${trk ? '' : ' A kit needs five runners to score as a team.'}</p>` : ''}</div>
+    <div><span class="label">Field</span>${seg('field', onlineFields(tier, trk, c).map((f) => [f.k, esc(f.label)]), s.field)}${s.field === 'people' ? `<p class="muted mp-small">No computer runners: just the people here.${trk ? '' : ' A uniform needs five runners to score as a team.'}</p>` : ''}</div>
     ${trk ? '' : `<div><span class="label">Weather</span>${seg('weather', [['live', 'Could change'], ['settled', 'Settled']], s.weather === 'settled' ? 'settled' : 'live')}</div>`}
     <div><span class="label">Who can join</span>${seg('pub', [['0', 'With the code'], ['1', 'Anyone']], S.lobby.pub ? '1' : '0')}<p class="muted mp-small">${S.lobby.pub ? 'Your race is in the list of open races.' : 'Only people with the code or the link can join.'}</p></div>
     <div><label class="label" for="lb-lname">Race name</label><input type="text" id="lb-lname" maxlength="24" autocomplete="off" value="${esc(S.lobby.name)}" placeholder="${esc(`${meOf(S).name}'s race`)}"></div>

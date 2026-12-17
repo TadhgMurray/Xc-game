@@ -22,9 +22,9 @@ import { shortName } from '../sim/athlete.js';
 /** @typedef {import('./raceScreen.js').ViewKind} View */
 
 // By the number of views (Scene opts): the share of the device's resolution drawn at (res, not
-// the pixel style); how far ahead the behind view draws the course (reach, metres: a quarter
+// the pixel style); how far ahead the behind view draws the course (reach, meters: a quarter
 // of the screen shows little of the last stretch, and leaving it out saves a third of the time
-// a view takes); and how much closer the side view is (near: fewer metres of course to draw,
+// a view takes); and how much closer the side view is (near: fewer meters of course to draw,
 // and bigger runners in a small view).
 const RES = [1, 1, 0.85, 0.75, 0.75], REACH = [0, 0, 0, 230, 230], NEAR = [0, 0, 0, 1.3, 1.3];
 

@@ -17,7 +17,7 @@ import { okUid, okId, cleanEntry, cleanEvKey, DIVS, isDiv, MAX_MEMBERS } from '.
 // --- sheets: a meet's race and its results --------------------------------------------------------------
 // Cross country: one per meet and division, `g|div` (v1, which an older game reads). Track: one
 // per meet, division and event, `g|div|ev` (v2; an older game drops them), `ev` an event in
-// metres or a relay's key. A relay's sheet also says who ran each leg (`legs`).
+// meters or a relay's key. A relay's sheet also says who ran each leg (`legs`).
 /** @param {number} g @param {import('../sim/types.js').DivKey} div @param {EvKey|null} [ev] */
 export const sheetKey = (g, div, ev) => (ev != null && ev !== '' ? `${g}|${div}|${ev}` : `${g}|${div}`);
 /** @param {unknown} x @param {import('../sim/types.js').DivKey} div @returns {Record<string, Entry>} the members' entries in a race */

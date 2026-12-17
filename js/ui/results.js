@@ -10,7 +10,7 @@ import { showRelayResults } from './relayResults.js';
 import { factsRow } from './facts.js';
 import { rateRace, courseLine, courseParts, dayParts, flatText } from '../sim/rating.js';
 import { bestNote } from '../game/bests.js';
-import { evMetres } from '../data/events.js';
+import { evMeters } from '../data/events.js';
 import { watchLines } from '../game/rivals.js';
 import { courseLook } from './look.js';
 import { teamScores, $canvas } from './screenTypes.js';
@@ -32,7 +32,7 @@ import { shoutLines } from '../sim/coachSpot.js';
 /** @param {Race} race */
 const unit = (race) => (race.course.track
   ? { lap: true, first: 'the first lap', title: 'Lap splits', none: 'No full laps.', drop: race.splitAt[0] < 150 ? 1 : 0 }
-  : { lap: false, first: '1K', title: 'Kilometre splits', none: 'No full kilometres.', drop: 0 });
+  : { lap: false, first: '1K', title: 'Kilometer splits', none: 'No full kilometers.', drop: 0 });
 /** @typedef {ReturnType<typeof unit>} Unit */
 
 /** @param {Race} race @returns {string} */
@@ -85,7 +85,7 @@ function yourLine(race, P) {
   const sp = legs(P).slice(U.drop);
   if (sp.length >= 2) {
     const f = sp[0], l = sp[sp.length - 1];
-    s += (trk ? `. Laps ${f.toFixed(1)} to ${l.toFixed(1)}` : `. Kilometres ${fmtTime(f, 0)} to ${fmtTime(l, 0)}`) + (l < f ? ', negative split' : '');
+    s += (trk ? `. Laps ${f.toFixed(1)} to ${l.toFixed(1)}` : `. Kilometers ${fmtTime(f, 0)} to ${fmtTime(l, 0)}`) + (l < f ? ', negative split' : '');
   }
   return s + '.';
 }
@@ -147,7 +147,7 @@ export const heroHtml = (place, sup, big, facts, label) => `<div class="res-hero
 
 /** @param {Race} race @param {'mi' | 'km'} pu */
 function paceFn(race, pu) {
-  const lap = race.lapReal ?? race.course.lap, D = evMetres(race.ev ?? race.D);
+  const lap = race.lapReal ?? race.course.lap, D = evMeters(race.ev ?? race.D);
   return (/** @type {number} */ t) => (race.course.track ? `${((lap * t) / D).toFixed(1)}/lap` : fmtPace(race.D / t, pu));
 }
 /** @param {Race} race @param {ResultsOpts} o */

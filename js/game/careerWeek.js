@@ -509,7 +509,7 @@ export function returnEarly(c) {
   return early;
 }
 
-// What the physio costs: a week's campus-job (or part-time job) pay before you turn pro, money after.
+// What physical therapy costs: a week's campus-job (or part-time job) pay before you turn pro, money after.
 /** @param {Career} c */
 export function physioCost(c) {
   if (c.tier !== 'pro') return { text: 'extra shifts at your job, so more tired', cash: 0, morale: 0.03, fat: 0.04 };

@@ -1,9 +1,9 @@
-// The course plan: where the course goes on the ground, one point per metre of a lap.
+// The course plan: where the course goes on the ground, one point per meter of a lap.
 // Shared by the race engine (bends make the inside line shorter) and the chase camera.
 //
 // It starts from the course map drawing, smoothed as a closed loop (the finish meets the
 // start without a kink) with every bend wider than the course is there, so the inside tape
-// never folds over itself, then resampled so a metre of race is a metre of ground. Narrow
+// never folds over itself, then resampled so a meter of race is a meter of ground. Narrow
 // trails get gentle wiggles, the way woodland paths wind.
 
 import { clamp, RNG, hashStr } from '../util.js';
@@ -15,8 +15,8 @@ import { ovalOf, ovalPoint } from '../data/oval.js';
 /**
  * @typedef {{ lap: number, n: number, open?: boolean, X: Float32Array, Y: Float32Array, TX: Float32Array, TY: Float32Array,
  *   K: Float32Array, hwL: Float32Array, terrL: Terrain[], mk: number, placed?: { k: number, ox: number, oy: number } }} Plan
- * n points (a lap and one); X, Y: the centre line (m); TX, TY: unit direction; K: signed curvature
- * (left positive); hwL: the widest half-width at each lap metre; terrL: its ground; mk: metres per map unit;
+ * n points (a lap and one); X, Y: the center line (m); TX, TY: unit direction; K: signed curvature
+ * (left positive); hwL: the widest half-width at each lap meter; terrL: its ground; mk: meters per map unit;
  * placed: where a map point (mx, my) lands, at (mx * k + ox, -my * k + oy).
  */
 
@@ -29,7 +29,7 @@ export const angDiff = (a, b) =>
     { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 
 /**
- * A box blur round the loop: entry p of the result is the mean of src over p - r(p) .. p + r(p).
+ * A box blur around the loop: entry p of the result is the mean of src over p - r(p) .. p + r(p).
  * Uses a Float64 prefix sum over three copies of the lap so arbitrary radii are O(1) per point.
  * @param {ArrayLike<number>} src @param {number} len @param {number} lap @param {(p: number) => number} r
  */
@@ -65,7 +65,7 @@ function loopBlur(src, len, lap, r) {
 }
 
 /**
- * An index on the lap: round the loop, or held at the ends of a course that finishes somewhere
+ * An index on the lap: around the loop, or held at the ends of a course that finishes somewhere
  * other than where it starts (Mt. SAC starts on the Airstrip and finishes in the stadium).
  * @param {number} lap @param {boolean} [open]
  */
@@ -122,7 +122,7 @@ export function buildPlan(course, tr) {
   for (let p = 0; p < lap; p++) { const [mx, my] = pointAt(path, p / lap); bx[p] = mx * mk; by[p] = -my * mk; }
   // a course whose map doesn't come back to the start (a gap of more than a few strides). Raced further than one lap
   // (Mt. SAC's college 8K, Glendoveer's 10K) it's run as a loop instead, the finish joined back to the start: an open
-  // line run round again would put the whole field from the finish back at the start in one stride
+  // line run around again would put the whole field from the finish back at the start in one stride
   const open = !course.track && !course.oval && Math.hypot(bx[lap - 1] - bx[0], by[lap - 1] - by[0]) > 15 && tr.D <= lap;
   const wrap = wrapper(lap, open);
   // a course traced point for point off a detailed map (course.exact) keeps its bends: only the
@@ -135,7 +135,7 @@ export function buildPlan(course, tr) {
   if (!course.track && !exact) amp = open ? openBlur(ampRaw, n, () => 30, false) : loopBlur(ampRaw, n, lap, () => 30);
   const [X, Y] = wiggle(course.id, [cx, cy], amp, { lap, n, open });
   // direction along the course, over a long enough span that the tapes 25 m out from the
-  // centre run smooth rather than zigzagging
+  // center run smooth rather than zigzagging
   const tx0 = new Float32Array(n), ty0 = new Float32Array(n);
   for (let p = 0; p < n; p++) { const a = wrap(p - 6), b = wrap(p + 6); tx0[p] = X[b] - X[a]; ty0[p] = Y[b] - Y[a]; }
   const TX = new Float32Array(n), TY = new Float32Array(n);
@@ -144,7 +144,7 @@ export function buildPlan(course, tr) {
     const L = Math.hypot(tx, ty) || 1; TX[p] = tx / L; TY[p] = ty / L;
   }
   // signed curvature (left turns positive), lightly smoothed: used to keep offsets on the
-  // inside of a tight bend from crossing its centre
+  // inside of a tight bend from crossing its center
   const Kr = new Float32Array(n);
   for (let p = 0; p < n; p++) {
     const a = wrap(p - 5), b = wrap(p + 5);
@@ -158,7 +158,7 @@ export function buildPlan(course, tr) {
 }
 
 /**
- * The widest the course gets at each lap metre (the start funnel included), and how far a trail
+ * The widest the course gets at each lap meter (the start funnel included), and how far a trail
  * there wiggles (none on a bridge).
  * @param {Course} course @param {{ lap: number, D: number, offset: number, width: ArrayLike<number> }} tr
  * @param {number} n
@@ -220,7 +220,7 @@ function ovalLine(course, n) {
 /**
  * A cross country course that runs onto a track (Mt. SAC's finish in Hilmer Lodge Stadium) gets a
  * true 400 m oval there: two 84.39 m straights and two half circles, laid where the traced line
- * goes round, the course's centre line as far out from the kerb as it is wide. A traced line of
+ * goes around, the course's center line as far out from the curb as it is wide. A traced line of
  * map points wobbled through the bends and kinked on the straights. Eased in from the trail.
  * @param {Course} course @param {[Float32Array, Float32Array]} line @param {number} lap @param {number} n
  */
@@ -236,7 +236,7 @@ function trueOvals(course, [cx, cy], lap, n) {
     for (let p = a; p < b; p++) { const dx = cx[p] - mx, dy = cy[p] - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
     let th = 0.5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(th), uy = Math.sin(th);
     const str = 84.39, R = 36.8 + w / 2, L = 2 * str + 2 * Math.PI * R;
-    /** the oval's point t metres round from the start of the far end's bend @param {number} t @returns {[number, number]} */
+    /** the oval's point t meters around from the start of the far end's bend @param {number} t @returns {[number, number]} */
     const ov = (t) => {
       t = ((t % L) + L) % L;
       let u, v;
@@ -247,10 +247,10 @@ function trueOvals(course, [cx, cy], lap, n) {
       else { u = -str / 2 + (t - 2 * Math.PI * R - str); v = -R; }
       return [mx + u * ux - v * uy, my + u * uy + v * ux];
     };
-    // the way round and starting point that lie closest to the traced line all the way round
+    // the way around and starting point that lie closest to the traced line all the way around
     const k = a;
     let t0 = 0, dir = 1;
-    // (a course traced exactly: its middle found too, as the traced line most of the way round has it; the mean of
+    // (a course traced exactly: its middle found too, as the traced line most of the way around has it; the mean of
     // three quarters of a lap lies off the oval's middle, toward the quarter that's there)
     // (and which way it lies, which the spread of three quarters of a lap doesn't tell either)
     /** how far the traced line lies off the oval started t round, going d @param {number} t @param {number} d */
@@ -264,8 +264,8 @@ function trueOvals(course, [cx, cy], lap, n) {
       const ths = course.exact ? Array.from({ length: 41 }, (_, i) => th + (i - 20) * (pass ? 0.005 : 0.03)) : [th];
       for (const tq of ths) {
         ux = Math.cos(tq); uy = Math.sin(tq);
-        // every 4 m round and then the metres either side of the best of those (every metre round, at every angle,
-        // was most of a second); once the angle's close, only near where it was and the same way round
+        // every 4 m around and then the meters either side of the best of those (every meter round, at every angle,
+        // was most of a second); once the angle's close, only near where it was and the same way around
         for (const d of pass ? [dir] : [1, -1]) {
           let bt = 0, be = Infinity;
           const [lo, hi, st] = pass ? [t0 - 12, t0 + 12, 1] : [0, L, 4];
@@ -322,7 +322,7 @@ function easeOval(cx, cy, [a, b], ov, end) {
 }
 
 /**
- * Narrow trails wind: an offset across the line of amp metres, two waves of whole numbers per
+ * Narrow trails wind: an offset across the line of amp meters, two waves of whole numbers per
  * lap (so the wiggle meets itself where the lap wraps), their phases seeded by the course.
  * @param {string} id @param {[Float32Array, Float32Array]} line @param {Float32Array} amp
  * @param {{ lap: number, n: number, open: boolean }} at @returns {[Float32Array, Float32Array]}

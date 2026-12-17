@@ -4,7 +4,7 @@
 //   meet  where two stretches of the course lie over each other (a crossing, a start and finish on one straight,
 //         legs side by side), how far apart in height their two surfaces are drawn at the same spot (m): should be 0
 //   shape how far the drawn course strays from its profile (m, exaggerated as drawn): the hills kept
-//   kink  the sharpest bend in the drawn course's height along it (change of grade per metre): no creases, none
+//   kink  the sharpest bend in the drawn course's height along it (change of grade per meter): no creases, none
 //         sharper than the profile's own
 //   wild  how far the ground anywhere strays outside the course's own range of heights (m): 0
 //   ms    how long the ground takes to build
@@ -50,7 +50,7 @@ export function viewOf(course, withGround = true) {
 /** @param {any} course */
 export function check(course) {
   const { cv, tr, ms } = viewOf(course, !old), D = tr.D, lap = cv.lap;
-  // the course's surface, a point every metre along and across, in cells of a metre
+  // the course's surface, a point every meter along and across, in cells of a meter
   const CELL = 1, grid = new Map(), pts = [];
   for (let s = 0; s < D; s += 1) {
     const a = cv.at(s), z = cv.z(s), hw = cv.hw(s), p = cv.lapPos(s);
@@ -89,7 +89,7 @@ export function check(course) {
   for (let s = 0; s < D - 1; s += 1) {
     shape = Math.max(shape, Math.abs(cv.z(s) - tr.elevAt(s) * EX));
     const g = cv.z(s + 1) - cv.z(s), gp = (tr.elevAt(s + 1) - tr.elevAt(s)) * EX;
-    // (not round a hairpin, a turn of a radian in 6 m: the course turns back on itself across the slope of the ground)
+    // (not around a hairpin, a turn of a radian in 6 m: the course turns back on itself across the slope of the ground)
     const h0 = cv.at(Math.max(0, s - 3)), h1 = cv.at(s + 3), turn = Math.acos(Math.max(-1, Math.min(1, h0.tx * h1.tx + h0.ty * h1.ty)));
     if (prevG != null && turn < 1 && Math.abs(g - prevG) > kink) { kink = Math.abs(g - prevG); kinkAt = s; }
     if (prevP != null) own = Math.max(own, Math.abs(gp - prevP));

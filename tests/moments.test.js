@@ -1,5 +1,5 @@
-// Moments in a race (sim/moments.js): go with a move, bring a team-mate, kick for home, and the
-// breakdown afterwards; a coach's Go call; and coach mode's questions between weeks (coachEvents.js).
+// Moments in a race (sim/moments.js): go with a move, bring a teammate, kick for home, and the
+// breakdown afterward; a coach's Go call; and coach mode's questions between weeks (coachEvents.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -61,7 +61,7 @@ test('moments: kicking when offered beats not kicking, through the race model', 
   assert.ok(better >= 2, `the kick paid in ${better} of 3`);
 });
 
-test('moments: going with a move holds his pace, bringing a team-mate makes you their pack leader', () => {
+test('moments: going with a move holds his pace, bringing a teammate makes you their pack leader', () => {
   const race = playerRace(3), P = race.player;
   let covered = false, packed = null, closing = 0;
   for (let g = 0; !race.done && g < 20000; g++) {
@@ -126,7 +126,7 @@ test("a coach's Go: top speed from 1200 m out, and it costs a runner sent too so
   assert.ok(q.target < q.ph.vmax * 0.95);
 });
 
-// a programme made from a fixed seed (newDynasty draws its seed from Math.random)
+// a program made from a fixed seed (newDynasty draws its seed from Math.random)
 function dyn(seed = 7) {
   const r = new RNG(seed), keep = Math.random;
   Math.random = () => r.next();

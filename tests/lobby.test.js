@@ -184,7 +184,7 @@ test('a host who comes back to find the lobby moved on joins it as a guest; a gu
   assert.ok(H2.list().some((p) => p.pid === 'host1'), 'and is in the new lobby');
   assert.ok(H2.live() === H2 && H2.isHost);
 
-  // the other way round: g1's own connection drops, so it thinks the host has gone
+  // the other way around: g1's own connection drops, so it thinks the host has gone
   const n2 = memNet(); now = 1000;
   const A = host(n2, 'hostA'), a1 = guest(n2, 'a1'), a2 = guest(n2, 'a2');
   tickAll(A, a1, a2);
@@ -251,7 +251,7 @@ test('lost and late messages: a guest never goes backwards, and results still ar
   const net = memNet(); now = 1000;
   const H = host(net), g = guest(net, 'g1');
   g.setMe({ ready: true }); tickAll(H, g);
-  // the next two lobbies arrive late and the wrong way round
+  // the next two lobbies arrive late and the wrong way around
   net.hold((topic) => topic === 'lobby');
   H.broadcast(); H.start(3);
   net.hold(null); net.flush(); // the start, then the older lobby
@@ -388,7 +388,7 @@ test('opening a room gives up when the transport never answers', async () => {
   assert.deepEqual(await openRoom(ok, 'ABCD', 1000), { id: 1 });
 });
 
-test('races with only the people in them: no computer runners, team scores by kit, any size', () => {
+test('races with only the people in them: no computer runners, team scores by uniform, any size', () => {
   const H = (n, kits) => Array.from({ length: n }, (_, i) => ({ pid: 'p' + i, name: 'Runner ' + i, kit: kits[i % kits.length], level: 'star', str: 'allround' }));
   const people = { ...SETUP, field: 'people' };
   assert.deepEqual(P.cleanSetup(people, CHECKS), people);
@@ -398,14 +398,14 @@ test('races with only the people in them: no computer runners, team scores by ki
   assert.equal(two.runners.length, 2); assert.ok(two.runners.every((r) => r.isPlayer));
   assert.equal(raceCheck(two), raceCheck(buildMpRace(people, H(2, ['red', 'blue']))));
   two.simulateToEnd(0.25);
-  assert.ok(two.done); assert.equal(two.teamScores().length, 0, 'a kit of one has no team score');
+  assert.ok(two.done); assert.equal(two.teamScores().length, 0, 'a uniform of one has no team score');
   assert.ok(raceReport(two).some((l) => /No team scores/.test(l)));
   assert.match(two.events[0].text, /2 starters/);
   // one person on their own
   const one = buildMpRace(people, H(1, ['red'])); one.simulateToEnd(0.25);
   assert.ok(one.done); assert.match(one.events[0].text, /1 starter\./);
   assert.match(raceReport(one)[0], /running alone/);
-  // twelve in two kits of six: both teams score, five each
+  // twelve in two uniforms of six: both teams score, five each
   const twelve = buildMpRace(people, H(12, ['red', 'blue']));
   assert.equal(twelve.runners.length, 12);
   twelve.simulateToEnd(0.25);

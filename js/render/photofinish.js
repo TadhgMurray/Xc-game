@@ -26,7 +26,7 @@ export function photoGroup(race) {
 
 /**
  * A runner as a pixel sprite, drawn by the race's sprite code (pixel.js bake): k art pixels to
- * the metre, leaning into the line. hx, hy: where the hip is in the sprite.
+ * the meter, leaning into the line. hx, hy: where the hip is in the sprite.
  * @param {PhotoRunner} r @param {number} k @param {number} lean
  */
 function photoSprite(r, k, lean) {
@@ -98,7 +98,7 @@ export function drawPhotoFinish(canvas, race, group) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
   ctx.drawImage(art, 0, 0, aw * D, ah * D);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  // time scale: a tick every hundredth, labelled every five
+  // time scale: a tick every hundredth, labeled every five
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, 22);
   ctx.font = '600 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (let t = Math.ceil(tMin * 100) / 100; t <= tMax; t += 0.01) {

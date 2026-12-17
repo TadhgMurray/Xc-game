@@ -1,6 +1,6 @@
 // The guided first week (the training tour): whether it is running and at which step.
 //
-// The state lives on the save, as `save.tut`. Only a brand new career or programme gets `on: true`
+// The state lives on the save, as `save.tut`. Only a brand new career or program gets `on: true`
 // (newCareer / newDynasty call markNew). Saves from before the tour have no `tut` and never start
 // it by themselves; anyone can replay it from the hub.
 

@@ -105,7 +105,7 @@ test('pixel people: a faded runner is mixed with what is behind them, and still 
   // the art frame as the canvas would have it: the proxy laid over the grass at half strength
   const art = new Uint32Array(36).fill(GRASS);
   for (let y = 0; y < 4; y++) for (let x = 0; x < 2; x++) art[(1 + y) * 6 + 2 + x] = blend(s.pp[y * 2 + x], GRASS, 0.5);
-  art[4 * 6 + 2] = TAPE; // something drawn over one cell afterwards
+  art[4 * 6 + 2] = TAPE; // something drawn over one cell afterward
   L.look(art); L.compose(art);
   const at = (x, y) => L.buf[y * 12 + x];
   assert.equal(at(4, 6), blend(RED, GRASS, 0.5), 'the body, half and half with the grass');
@@ -113,7 +113,7 @@ test('pixel people: a faded runner is mixed with what is behind them, and still 
   assert.equal(at(4, 8), 0, 'the covered cell is left to the art frame');
 });
 
-test('pixel people: shading lights the edge towards the sun and shades the far one', () => {
+test('pixel people: shading lights the edge toward the sun and shades the far one', () => {
   // a 4 x 3 block of red on clear, light from the right
   const w = 6, h = 5, px = new Uint32Array(w * h);
   for (let y = 1; y < 4; y++) for (let x = 1; x < 5; x++) px[y * w + x] = RED;
@@ -121,7 +121,7 @@ test('pixel people: shading lights the edge towards the sun and shades the far o
   const lum = (v) => (v & 255) * 0.3 + ((v >>> 8) & 255) * 0.59 + ((v >>> 16) & 255) * 0.11;
   assert.ok(lum(out[1 * w + 4]) > lum(RED), 'the top right corner is lit');
   assert.ok(lum(out[3 * w + 1]) < lum(RED), 'the bottom left corner is shaded');
-  assert.equal(out[2 * w + 2], RED, 'the middle keeps its colour');
+  assert.equal(out[2 * w + 2], RED, 'the middle keeps its color');
   assert.equal(out[0], 0, 'clear stays clear');
   // a limb two pixels wide: a lit side and a shaded side
   const thin = new Uint32Array(4 * 5); for (let y = 0; y < 5; y++) { thin[y * 4 + 1] = RED; thin[y * 4 + 2] = RED; }
@@ -201,7 +201,7 @@ test('pixel people: the quick sprite passes give exactly what the plain ones gav
   };
   let seed = 7;
   const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 4294967296; };
-  // a few colours, near and far apart, some see-through: blocks with ties, blends and edges
+  // a few colors, near and far apart, some see-through: blocks with ties, blends and edges
   const pal = [0, 0, 0xff2020e0, 0xff2222e0, 0xffe02020, 0x80e02020, 0x7f202020, 0xff808080, 0x40ffffff, 0xff10f0a0];
   const pick = () => pal[Math.floor(rnd() * pal.length)];
   for (let t = 0; t < 60; t++) {

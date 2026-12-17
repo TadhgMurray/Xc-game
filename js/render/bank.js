@@ -1,6 +1,6 @@
 // Banked indoor ovals in the side view. The heights themselves come from Scene.ly() and
-// Scene.bankY() (scene.js): on a bend the near track's outer edge lifts towards the camera
-// while its kerb stays on the floor with the infield, and the far side's outer edge lifts
+// Scene.bankY() (scene.js): on a bend the near track's outer edge lifts toward the camera
+// while its curb stays on the floor with the infield, and the far side's outer edge lifts
 // too. This file draws what that reveals: the outer face of the near bank standing up off
 // the floor, the slope's shading, and the far side of the oval as a band that rises on its
 // bends. Flat tracks never come here.
@@ -54,7 +54,7 @@ export function sideBankFace(sc, ctx, s0, s1, yFloor) {
   ctx.stroke();
 }
 
-// The slope of a near bend faces away from the camera, towards the infield: it is seen at a
+// The slope of a near bend faces away from the camera, toward the infield: it is seen at a
 // lower angle and catches less of the light, so it darkens a little with the bank.
 /** @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b @param {number} w */
 export function sideBankShade(sc, ctx, a, b, w) {
@@ -71,8 +71,8 @@ export function sideBankShade(sc, ctx, a, b, w) {
   }
 }
 
-// The far side of the oval across the infield, kerb (f0) to outer edge (f1): its surface,
-// lane one's wear, the lane lines and the kerb, following the far bank as it rises.
+// The far side of the oval across the infield, curb (f0) to outer edge (f1): its surface,
+// lane one's wear, the lane lines and the curb, following the far bank as it rises.
 /** @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b @param {number} f0 @param {number} f1
  * @param {string} surf */
 // eslint-disable-next-line max-params -- trackScenery.js (another group's) calls it with these, in this order
@@ -97,8 +97,8 @@ export function sideFarTrack(sc, ctx, a, b, f0, f1, surf) {
   line(f0, '#f4f4f0', 2);
 }
 
-// The boards in front of the far stand, cut into strips two metres wide, each sheared to meet
-// its neighbours, so they ride up with the far bank's outer edge without a step. Draws the
+// The boards in front of the far stand, cut into strips two meters wide, each sheared to meet
+// its neighbors, so they ride up with the far bank's outer edge without a step. Draws the
 // ads canvas `cv` tiled every `tw` px from x `ax`.
 /** @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b @param {number} bd
  * @param {HTMLCanvasElement} cv

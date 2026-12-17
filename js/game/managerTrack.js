@@ -1,13 +1,13 @@
-// Team manager: the rest of the year. After cross country a programme runs an indoor season
+// Team manager: the rest of the year. After cross country a program runs an indoor season
 // (where there is one: see indoor.js) and an outdoor track season on the career's calendars and
 // meet rules (track.js), with its whole roster: each runner picks one or two events, the meet's
 // entry rules decide who runs what, qualifying goes runner by runner and event by event, and the
-// programme enters relays at the meets that hold them. Also here: redshirts, transfers, rival
-// programmes, personal and programme records (honours and coach of the year: managerHonours.js).
+// program enters relays at the meets that hold them. Also here: redshirts, transfers, rival
+// programs, personal and program records (honors and coach of the year: managerHonours.js).
 //
 // The career's code works on a career object (`c`, with `c.ath` the runner). A rostered runner
 // gets a view in that shape (runnerView), so the career's entry rules, season bests, lists and
-// honours work on it unchanged.
+// honors work on it unchanged.
 //
 // Entry rules: two individual events a runner where a meet allows a double, else one; at most
 // three a team in an event (four at a college invitational), the best suited first. Championship
@@ -18,7 +18,7 @@ import { dayFormRoll, fullName, shortName } from '../sim/athlete.js';
 import { Race } from '../sim/race.js';
 import { RelayRace } from '../sim/relay.js';
 import { eventFit, hurdling } from '../sim/trackEvents.js';
-import { evMetres } from '../data/events.js';
+import { evMeters } from '../data/events.js';
 import { eventName, courseById } from '../data/courses.js';
 import { COLLEGES } from '../data/names.js';
 import * as HL from './hsLeague.js';
@@ -34,7 +34,7 @@ import * as CR from './careerRelay.js';
 import { closePart } from './managerHonours.js';
 import * as CO from './coaching.js';
 
-export { partHonours, closePart, honoursFor, honourText } from './managerHonours.js';
+export { partHonors, closePart, honorsFor, honorText } from './managerHonours.js';
 
 /**
  * @typedef {import('./manager.js').Dynasty} Dynasty
@@ -43,7 +43,7 @@ export { partHonours, closePart, honoursFor, honourText } from './managerHonours
  * @typedef {import('./track.js').TCareer} TCareer
  * @typedef {import('./manager.js').Part} Part
  * @typedef {import('./manager.js').Line} Line
- * @typedef {import('./manager.js').Honour} Honour
+ * @typedef {import('./manager.js').Honor} Honor
  * @typedef {import('./manager.js').DMeet} DMeet
  * @typedef {{ k: string, ev: number, ids: string[], relay?: undefined }
  *   | { k: string, relay: string, ids: string[], ev?: undefined }} Slot a race of the meet: an event or a relay
@@ -70,10 +70,10 @@ const POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
 const good = (t) => ({ t, k: 'good' });
 /** An individual (or relay) title on the trophy shelf. @param {Dynasty} d @param {string} label */
 export const title = (d, label) => d.trophies.push({ s: d.season, label, place: 1, indiv: true });
-const TH_MAX = 120; // a runner's results kept (honours, season bests, PRs)
+const TH_MAX = 120; // a runner's results kept (honors, season bests, PRs)
 
 // --- views in the career's shape -------------------------------------------------------------
-/** The programme as a career without a runner. @param {Dynasty} d */
+/** The program as a career without a runner. @param {Dynasty} d */
 function teamView(d) {
   const part = partOf(d);
   const track = { season: part === 'indoor' ? 'indoor' : 'outdoor', prs: {}, events: [], ievents: [] };
@@ -139,8 +139,8 @@ export function toggleEvent(d, a, ev) {
   return setEvents(d, a, cur.length < 2 ? [...cur, ev] : [cur[0], ev]);
 }
 
-// --- the programme's state ---------------------------------------------------------------------
-/** Old saves, damaged ones and brand new programmes. `mine`: the team's rating (for rivals). @param {Dynasty} d */
+// --- the program's state ---------------------------------------------------------------------
+/** Old saves, damaged ones and brand new programs. `mine`: the team's rating (for rivals). @param {Dynasty} d */
 export function ensureTeam(d, mine = 0) {
   const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (d));
   if (!Array.isArray(raw.roster)) return d;
@@ -169,7 +169,7 @@ function fixMeetDay(d, raw) {
 /** @type {Partial<Record<string, number>>} */
 const HS_RELAY_LVL = { tconf: -1, tsect: -1, tstate: 1, tnats: 4 };
 /**
- * The career's calendars, plus the relays a programme runs outdoors: the 4×800 at the high school
+ * The career's calendars, plus the relays a program runs outdoors: the 4×800 at the high school
  * league, sectional, state and nationals, and the DMR and 4×800 at the Penn Relays.
  * @param {Dynasty} d @param {Part} part
  */
@@ -203,7 +203,7 @@ export function startPart(d, part) {
   if (!canStart(d, part)) return false;
   // a break after cross country (weeks healed, fatigue cap, fitness kept); none going on from indoors
   const [heal, fat, fit] = BREAK[part === 'outdoor' && partOf(d) === 'indoor' ? 'none' : part];
-  closePart(d); // honours for the part that just ended
+  closePart(d); // honors for the part that just ended
   Object.assign(d, { part, wi: 0, tm: null, rest: null, tq: {}, qual: {} });
   d.sched = partSchedule(d, part);
   for (const a of d.roster) {
@@ -335,7 +335,7 @@ export function buildRace(d, meet, k) {
   return Object.assign(race, { mgrKey: k });
 }
 /**
- * The career's relay, with the programme's four and nobody steering.
+ * The career's relay, with the program's four and nobody steering.
  * @param {Dynasty} d @param {TrackMeet} meet @param {string} k @param {string} key @param {string[]} ids
  */
 function buildRelay(d, meet, k, key, ids) {
@@ -355,7 +355,7 @@ function buildRelay(d, meet, k, key, ids) {
 }
 
 /**
- * After one race of the meet: results, PRs, season bests, programme records, distance points.
+ * After one race of the meet: results, PRs, season bests, program records, distance points.
  * @param {Dynasty} d @param {TrackMeet} meet @param {NonNullable<ReturnType<typeof buildRace>>} built
  */
 export function recordRace(d, meet, built) {
@@ -390,7 +390,7 @@ function recordRelay(d, meet, race, key, ids) {
   for (const id of ids) { const a = byId(d, id); if (a) a.fatigue = clamp(a.fatigue + 0.04, 0, 1.6); }
   if (d.tier === 'college' && P.time <= relayStd(d, key)) d.tq[`relay:${key}`] = true;
   if (meet.champ && P.place === 1) title(d, `${meet.name}: ${CR.relayName(key)}`);
-  if (relayRecord(d, meet, key, ids, P.time)) lines.push(good(`Programme record in the ${CR.relayShort(key)}.`));
+  if (relayRecord(d, meet, key, ids, P.time)) lines.push(good(`Program record in the ${CR.relayShort(key)}.`));
   return { lines, done };
 }
 /**
@@ -404,18 +404,18 @@ function relayLegText(d, sp, key, ids) {
   return ids.map((id, i) => `${who(id)} ${split(sp[i] ?? 0)} (${L[i]})`).join(', ');
 }
 /**
- * Keeps the programme's relay record; true if one was broken (not just set).
+ * Keeps the program's relay record; true if one was broken (not just set).
  * @param {Dynasty} d @param {TrackMeet} meet @param {string} key @param {string[]} ids @param {number} time
  */
 function relayRecord(d, meet, key, ids, time) {
   const name = ids.map((id) => shortName(byId(d, id) ?? { first: '?', last: '' })).join(', ');
-  return programmeRecord(d, `${d.part === 'indoor' ? 'i' : 'o'}:${key}`, { time, name, s: d.season, meet: meet.name });
+  return programRecord(d, `${d.part === 'indoor' ? 'i' : 'o'}:${key}`, { time, name, s: d.season, meet: meet.name });
 }
 /**
- * Keeps a programme record: true if one was broken (not just set).
+ * Keeps a program record: true if one was broken (not just set).
  * @param {Dynasty} d @param {string} rk @param {import('./manager.js').Rec} mark
  */
-function programmeRecord(d, rk, mark) {
+function programRecord(d, rk, mark) {
   const rec = d.recs[rk];
   if (rec && mark.time >= rec.time) return false;
   d.recs[rk] = mark;
@@ -443,7 +443,7 @@ function recordEvent(d, meet, race, ev, ids) {
   return { lines, done: { rows } };
 }
 /**
- * One runner's race: history, PR or season best, the career's race effects, programme record.
+ * One runner's race: history, PR or season best, the career's race effects, program record.
  * @param {Dynasty} d @param {TrackMeet} meet @param {MRace} race @param {Member} a
  * @param {{ ev: number, place: number, time: number, of: number, r: import('../sim/types.js').Runner, rows: DoneRow[] }} o
  * @returns {Line}
@@ -456,12 +456,12 @@ function recordRunner(d, meet, race, a, { ev, place, time, of, r, rows }) {
   if (rt && (!a.bestRt || rt.pts > a.bestRt.pts)) a.bestRt = bestRt(rt, meet, ev, d.season);
   T.applyTrackRaceEffects(a, race, ev, place);
   const rk = `${d.part === 'indoor' ? 'i' : 'o'}:${ev}`;
-  const broke = programmeRecord(d, rk, { time, name: nm, s: d.season, meet: meet.name });
+  const broke = programRecord(d, rk, { time, name: nm, s: d.season, meet: meet.name });
   rows.push({ id: a.id, place, time, pr: !!h.pr });
   if (meet.champ && place === 1) title(d, `${meet.name}: ${nm}, ${eventName(ev)}`);
   let mark = h.sb ? 'season best' : '';
   if (h.pr) mark = prev ? `PR by ${(prev.time - time).toFixed(2)} s` : 'first PR';
-  const bits = [mark, broke ? 'programme record' : ''].filter(Boolean).map((b) => `, ${b}`).join('');
+  const bits = [mark, broke ? 'program record' : ''].filter(Boolean).map((b) => `, ${b}`).join('');
   const t = `${eventName(ev)}: ${nm} ${ordinal(place)} of ${of} in ${fmtTime(time, 2)}${bits}.`;
   return { t, k: place <= 3 || broke ? 'good' : '' };
 }
@@ -489,7 +489,7 @@ function markBest(d, meet, a, h, { ev, time }) {
  */
 function histRow(d, meet, a, { ev, place, time, of, rt }) {
   return { s: d.season, tier: d.tier, year: a.yr, week: d.sched.at(d.wi)?.week ?? 0, meet: meet.name, key: meet.key,
-    course: meet.course, venue: T.venueName(meet), dist: Math.round(evMetres(ev)), event: ev, track: true,
+    course: meet.course, venue: T.venueName(meet), dist: Math.round(evMeters(ev)), event: ev, track: true,
     ...(d.part === 'indoor' ? { indoor: true } : {}), ...(meet.open ? { open: true } : {}),
     ...(isRedshirt(d, a) ? { unattached: true } : {}), place, time, of,
     ...(rt ? { rating: { pts: rt.pts, flat: rt.flat, ev: rt.ev } } : {}) };
@@ -530,7 +530,7 @@ export function finishMeet(d, meet) {
   return lines;
 }
 /**
- * The meet in the programme's history: distance points, the best place, PRs.
+ * The meet in the program's history: distance points, the best place, PRs.
  * @param {Dynasty} d @param {TrackMeet} meet @param {MeetDay} tm
  * @param {{ place: number | null, of: number, score: number } | null} pts
  */
@@ -615,7 +615,7 @@ function collegeList(d) {
   return on.length ? [good(`On the ${indoor ? 'NCAA Indoor' : 'First Round'} list now: ${on.join(', ')}.`)] : [];
 }
 /**
- * Distance points at a championship, and the rival programmes head to head.
+ * Distance points at a championship, and the rival programs head to head.
  * @param {Dynasty} d @param {TrackMeet} meet @param {MeetDay} tm @param {Line[]} lines
  */
 function distancePoints(d, meet, tm, lines) {
@@ -649,7 +649,7 @@ export function simMeet(d, meet, dt = 0.5) {
   return [...finishMeet(d, meet), ...lines];
 }
 
-// --- cross country results, kept per runner (honours, the athlete card) --------------------------
+// --- cross country results, kept per runner (honors, the athlete card) --------------------------
 /**
  * @param {Dynasty} d @param {MRace} race @param {{ name: string, key: string, course: string }} meet @returns {Line[]}
  */
@@ -664,8 +664,8 @@ export function recordXC(d, race, meet) {
       dist: race.D, place: x.place, time: x.r.time, of: res.length,
       ...(rt ? { rating: { pts: rt.pts, flat: rt.flat, ev: rt.ev } } : {}) });
     const mark = { time: x.r.time, name: fullName(a), s: d.season, meet: meet.name };
-    const broke = programmeRecord(d, `xc:${meet.course}:${race.D}`, mark);
-    if (broke) lines.push(good(`${fullName(a)} set a programme record for the course.`));
+    const broke = programRecord(d, `xc:${meet.course}:${race.D}`, mark);
+    if (broke) lines.push(good(`${fullName(a)} set a program record for the course.`));
   }
   const teams = race.teamScores(), mine = teams.find((t) => t.teamId === d.team.id);
   for (const rv of mine ? d.rivals : []) {
@@ -675,11 +675,11 @@ export function recordXC(d, race, meet) {
   return lines;
 }
 
-// --- rival programmes ----------------------------------------------------------------------------
+// --- rival programs ----------------------------------------------------------------------------
 /** @type {(id: string) => ReturnType<typeof programById> | undefined} */
 const progOf = programById;
 /**
- * Three programmes you measure yourself against: the nearest in strength in your league or
+ * Three programs you measure yourself against: the nearest in strength in your league or
  * conference, one more from your region, and one of the country's best near your level.
  * @param {Dynasty} d @param {number} mine
  */
@@ -800,7 +800,7 @@ export const prList = (a) => Object.entries(a.trk?.prs ?? {}).map(([ev, p]) => (
   .sort((x, y) => x.ev - y.ev);
 /** "1.5 km", "800 m" @param {number} m */
 const distLabel = (m) => (m >= 1000 ? `${(m / 1000).toFixed(m % 1000 ? 1 : 0)} km` : `${m} m`);
-/** The programme's records: { label, time, name, s, meet }. @param {Dynasty} d */
+/** The program's records: { label, time, name, s, meet }. @param {Dynasty} d */
 export function recordList(d) {
   /** @type {(import('./manager.js').Rec & { k: string, part: string, label: string, ev?: number })[]} */
   const out = [];

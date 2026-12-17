@@ -1,6 +1,6 @@
-// The buildings round a venue that has a map of its ground (js/data/aerials.js): each footprint
+// The buildings around a venue that has a map of its ground (js/data/aerials.js): each footprint
 // raised to its height as a plain block, its walls lit by which way they face, a band of windows on
-// the taller ones, sorted in with the trees and runners by the metre of course nearest it.
+// the taller ones, sorted in with the trees and runners by the meter of course nearest it.
 
 import { shade } from '../util.js';
 
@@ -12,10 +12,10 @@ import { shade } from '../util.js';
 const ROOF = '#a9a59b', GLASS = '#4a5561';
 
 /**
- * The venue's buildings in the world, each with the metre of course nearest it (or none, if the
+ * The venue's buildings in the world, each with the meter of course nearest it (or none, if the
  * course never comes within 160 m).
  * @param {View} v @param {{ k: number, ox: number, oy: number }} at where map points land @param {number[][]} list
- * @param {(p: number) => number} zAt the ground's height by the course at lap metre p
+ * @param {(p: number) => number} zAt the ground's height by the course at lap meter p
  * @returns {Block[]}
  */
 export function placeBlocks(v, at, list, zAt) {
@@ -36,23 +36,23 @@ export function* placeBlockSteps(v, at, list, zAt) {
     const cx = pts.reduce((t, q) => t + q[0], 0) / pts.length, cy = pts.reduce((t, q) => t + q[1], 0) / pts.length;
     let best = -1, bd = 160;
     for (let p = 0; p < lap; p += 4) { const d = Math.hypot(X[p] - cx, Y[p] - cy); if (d < bd) { bd = d; best = p; } }
-    // a footprint on the course, or at its edge (the course as wide as it's drawn, and a few metres more), is no
+    // a footprint on the course, or at its edge (the course as wide as it's drawn, and a few meters more), is no
     // building to stand there: stands, a shade roof, a finish tent the map has as a building; one the course only passes
     // close by (the Champions parking structure beside the Gauntlet) stands
     if (best < 0 || nearCourse(v, pts, 4)) continue;
     let area = 0;
     for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
-    // a footprint of a few square metres is no building (LaVern Gibson's camera and announcer stands, mapped as tiny
+    // a footprint of a few square meters is no building (LaVern Gibson's camera and announcer stands, mapped as tiny
     // buildings): drawn as blocks they were pillars on the course, so they're left out
     const A = Math.abs(area) / 2;
     if (A < 25) continue;
-    // a big footprint a few storeys high is a parking structure (the Champions one): open decks, not offices
+    // a big footprint a few stories high is a parking structure (the Champions one): open decks, not offices
     out.push({ pts, h, z: zAt(best), p: best, cx, cy, sign: Math.sign(area) || 1, deck: A > 6000 && h >= 9 });
   }
   return out;
 }
 
-/** whether the course (as wide as it's drawn) reaches inside the footprint or within m metres of its edge
+/** whether the course (as wide as it's drawn) reaches inside the footprint or within m meters of its edge
  * @param {View} v @param {[number, number][]} pts @param {number} m */
 function nearCourse(v, pts, m) {
   const { X, Y, lap } = v;
@@ -82,7 +82,7 @@ function edgeDist(pts, x, y) {
 }
 
 /**
- * The blocks whose walls are in view, as items: each wall that faces the camera in strips a bay or a few metres wide,
+ * The blocks whose walls are in view, as items: each wall that faces the camera in strips a bay or a few meters wide,
  * each sorted by its own depth, and the roof by the middle. (Sorted whole by the middle, a block beside the course
  * stood in front of the rope, the banners and the fans by its near end: its near half was nearer than its middle.)
  * @param {View} v @param {Block[]} blocks @param {number} cs @param {number} sMax @param {Item[]} items
@@ -92,7 +92,7 @@ export function blockItems(v, blocks, cs, sMax, items) {
   if (!S.length) return;
   const cam = v.cam;
   for (const b of blocks) {
-    // in view by where the camera looks (any corner), not by the metre of course nearest it: round the start that
+    // in view by where the camera looks (any corner), not by the meter of course nearest it: around the start that
     // was the return leg's, so the buildings by the start line were never drawn
     // (and along its walls: a long one beside the course, the Champions parking structure along the Gauntlet, crossed
     // the view with all its corners out of it)
@@ -120,7 +120,7 @@ export function blockItems(v, blocks, cs, sMax, items) {
 }
 
 /** @typedef {{ a: [number, number], c: [number, number], lit: number, len: number, n: [number, number] }} Wall n: its outward
- * normal, a metre long */
+ * normal, a meter long */
 /** the walls that face the camera @param {Block} b @param {{ x: number, y: number }} cam @returns {Wall[]} */
 function wallsOf(b, cam) {
   const { pts } = b, n = pts.length, walls = [];
@@ -134,12 +134,12 @@ function wallsOf(b, cam) {
   return walls;
 }
 
-// Mt. SAC's buildings: cream and white stucco, tan block, a few in grey concrete; dark glass in bands
+// Mt. SAC's buildings: cream and white stucco, tan block, a few in gray concrete; dark glass in bands
 const WALLS = ['#c9b99a', '#b8ab95', '#a89478', '#bfb4a2', '#c4a882']; // stucco and block in sun: paler ones read as ghosts against the haze
 /** @param {Block} b */
 const wallOf = (b) => WALLS[Math.abs(Math.round(b.cx * 7.31 + b.cy * 3.17)) % WALLS.length];
 
-/** a strip of a wall, u0 to u1 of its length: the wall, its storeys of windows (the bays in it), the cornice, the plinth
+/** a strip of a wall, u0 to u1 of its length: the wall, its stories of windows (the bays in it), the cornice, the plinth
  * @param {View} v @param {CanvasRenderingContext2D} ctx @param {Block} b @param {Wall} w @param {number} bays
  * @param {number} u0 @param {number} u1 @param {number} d @param {Fog} fog */
 function wallStrip(v, ctx, b, w, bays, u0, u1, d, fog) {
@@ -149,12 +149,12 @@ function wallStrip(v, ctx, b, w, bays, u0, u1, d, fog) {
   // what's on the wall stands a little out from it: in the 3D picture, laid in its plane, each window fought the wall
   // for which was nearer and came out cut corner to corner (by 15 cm, the same at every distance: it changed with distance and the windows crept as the lens came on)
   const out = 0.15;
-  /** @param {number} u @param {number} t @param {number} [o] metres out from the wall @returns {[number, number, number]} */
+  /** @param {number} u @param {number} t @param {number} [o] meters out from the wall @returns {[number, number, number]} */
   const P = (u, t, o = 0) => [w.a[0] + dx * u + w.n[0] * o, w.a[1] + dy * u + w.n[1] * o, z + t];
   v.poly(ctx, [P(e0, 0), P(e1, 0), P(e1, h), P(e0, h)], fog(col, d));
   if (w.len >= 4) {
     const glass = fog(shade(GLASS, w.lit * 0.18), d), ins = Math.min(0.12, 1.2 / w.len);
-    for (let f = 0; f < floors; f++) { // a band of windows a storey, broken by piers every 3.5 m up close
+    for (let f = 0; f < floors; f++) { // a band of windows a story, broken by piers every 3.5 m up close
       const t0 = f * fh + fh * 0.32, t1 = f * fh + fh * 0.78;
       for (let k = 0; k < bays; k++) {
         const a0 = ins + ((1 - 2 * ins) * k) / bays, a1 = ins + ((1 - 2 * ins) * (k + 1)) / bays, g = bays > 1 ? (a1 - a0) * 0.14 : 0;

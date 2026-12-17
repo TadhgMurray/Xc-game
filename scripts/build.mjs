@@ -113,7 +113,7 @@ await esbuild.build({
 
 for (const [f, b] of old) { const p = path.join(CHUNKS, f); if (!fs.existsSync(p)) fs.writeFileSync(p, b); }
 // the page names its script and stylesheets with a hash of what's in them, so a browser never pairs
-// a new page with an old cached script, or the other way round
+// a new page with an old cached script, or the other way around
 const hash = (/** @type {string} */ rel) =>
   crypto.createHash('sha256').update(fs.readFileSync(path.join(DIST, rel))).digest('hex').slice(0, 10);
 const page = path.join(DIST, 'index.html');

@@ -60,7 +60,7 @@ export function raceHtml(race, unit, ctrls) {
 export const teamCtrls = (label) => `<div class="ctrls"><div class="label" style="color:rgba(255,255,255,.75);margin:0">${label}</div><div class="team-list" id="team-list"></div></div>`;
 
 /**
- * The leaderboard: the first eight, then you and your team-mates further back; or the team scores.
+ * The leaderboard: the first eight, then you and your teammates further back; or the team scores.
  * @param {Race} race @param {boolean} teams @param {string | null | undefined} mine your team
  * @param {string | null} myTeam the team you manage
  */
@@ -76,7 +76,7 @@ export function boardHtml(race, teams, mine, myTeam) {
   const W0 = race.finishers.length ? race.results()[0].r : null, shown = new Set();
   /** @param {Runner} r @param {number} i */
   const add = (r, i) => {
-    if (shown.has(r)) return; // a team-mate right beside you is listed once
+    if (shown.has(r)) return; // a teammate right beside you is listed once
     shown.add(r);
     let cls = myTeam && r.teamId === myTeam ? 'mine' : '';
     if (r.isPlayer) cls = 'me';
@@ -219,7 +219,7 @@ export function watchBrief(race, P) {
 export function briefing(race) {
   const P = race.player, tr = race.track;
   if (!P) throw new Error('raceSheet: a briefing with no player');
-  // the strongest on other teams; in a small online race all in one kit, the strongest others
+  // the strongest on other teams; in a small online race all in one uniform, the strongest others
   const others = race.runners.filter((/** @type {Runner} */ r) => r !== P), away = others.filter((/** @type {Runner} */ r) => r.teamId !== P.teamId);
   const rivals = (away.length ? away : others).sort((/** @type {Runner} */ a, /** @type {Runner} */ b) => b.ph.cs - a.ph.cs).slice(0, 3);
   if (race.course.indoor) return briefHtml(race, indoorNote(race.course), rivals);

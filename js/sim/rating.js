@@ -5,7 +5,7 @@
 //
 // - A **course rating**: how much slower a course runs than a flat, firm 400 m track,
 //   measured with the race engine's own cost model (js/sim/race.js). A reference runner
-//   runs the course at an even effort, metre by metre, paying for grade, surface, the
+//   runs the course at an even effort, meter by meter, paying for grade, surface, the
 //   course's usual mud and the hay bales and water, and gaining on the inside of the
 //   bends; then runs a standard track at the same effort. The ratio is the course factor.
 //   For a 15:00 5K runner it reads as seconds per 5 km.
@@ -29,7 +29,7 @@ import { buildPlan } from './plan.js';
 import { physiology, trackPhysiology } from './athlete.js';
 import { courseById, DIVISIONS, eventName } from '../data/courses.js';
 import { altitudeCS } from '../data/oval.js';
-import { isSteeple, evMetres } from '../data/events.js';
+import { isSteeple, evMeters } from '../data/events.js';
 import { clamp, lerp, smooth, fmtTime } from '../util.js';
 
 /** @typedef {import('./types.js').Course} Course */
@@ -38,7 +38,7 @@ import { clamp, lerp, smooth, fmtTime } from '../util.js';
 /** @typedef {import('./types.js').Division} Division */
 /** @typedef {import('./race.js').Race} Race */
 /**
- * The course at a distance as the engine builds it, metre by metre: grade, the track's own
+ * The course at a distance as the engine builds it, meter by meter: grade, the track's own
  * surface cost, ordinary mud, obstacles and the racing line; and the work tables made from it.
  * @typedef {{ course: Course, D: number, plan: import('./plan.js').Plan, g: Float32Array, ground: Float32Array,
  *   mud: Float32Array, obst: Float32Array, line: Float32Array, tabs: Map<string, Tab>, venue?: number }} Profile
@@ -72,7 +72,7 @@ function simK(track, D) {
   if (track) return 1 + SIM_TRACK * (clamp(D, 800, 15000) / 1000 - 5);
   return 1 + SIM_XC * (clamp(D, 1000, 15000) / 1000 - 5.6);
 }
-// the standard track: a 400 m oval in cool, still air, run on the kerb
+// the standard track: a 400 m oval in cool, still air, run on the curb
 const STD_TRACK = 'hayward';
 // WA scoring tables, men's 5000 m: points = A (B − t)²
 const WA_A = 0.002778, WA_B = 1440;
@@ -90,13 +90,13 @@ const XS = Array.from({ length: 23 }, (_, i) => -60 + i * 10);
 const refAth = (x, sex) =>
     ({ sex, a: { end: x, spd: x - 4, hil: x - 3, mud: x - 6, kck: x - 5, iq: x - 8, con: x - 6 } });
 
-// --- the course, metre by metre --------------------------------------------------------
+// --- the course, meter by meter --------------------------------------------------------
 /** @type {Map<string, Profile>} */
 const cache = new Map();
 
 /**
  * Where an average runner in the pack runs across the course, as the race AI chooses it: the
- * middle of the pack's spread, pulled to the inside of bends. On the track, the kerb.
+ * middle of the pack's spread, pulled to the inside of bends. On the track, the curb.
  * @param {Track} tr @param {number} i
  */
 function lineAt(tr, i) {
@@ -143,7 +143,7 @@ function profile(course, dist) {
 }
 
 /**
- * Equivalent metres of flat-track work over the race for a runner of ability x, with parts of
+ * Equivalent meters of flat-track work over the race for a runner of ability x, with parts of
  * the cost switched off (to see what each part is worth).
  * @param {Profile} p @param {number} x @param {WorkOpts} o @returns {number}
  */
@@ -158,12 +158,12 @@ function work(p, x, { noGrade, noMud, noObst, noLine, noGround, mud = null, heat
   return E * heat * venueOf(p);
 }
 
-// Indoors the race costs more than the metres show: tight turns, crowded racing on a 200 m
+// Indoors the race costs more than the meters show: tight turns, crowded racing on a 200 m
 // lap and, at Albuquerque, thin air. The factor is what the engine measures for the same
 // fields against a 400 m track (banked about 1.1% slower, flat about 1.7%; altitude costs
 // more the longer the race), so an indoor time rates like the outdoor time it equals.
 const ALT_W = [[1609, 0.06], [3000, 0.38], [5000, 0.54]];
-/** How much of the thin air's cost a race of D metres pays. @param {number} D */
+/** How much of the thin air's cost a race of D meters pays. @param {number} D */
 function altWeight(D) {
   const i = ALT_W.findIndex(([d]) => d >= D);
   if (i === 0) return ALT_W[0][1];
@@ -181,8 +181,8 @@ function venueOf(p) {
   return (p.venue = T / raw);
 }
 
-// the standard track's work per metre (the kerb line on the bends included)
-// at distance D: a 1500 starts part-way round, so its share of bends differs a little,
+// the standard track's work per meter (the curb line on the bends included)
+// at distance D: a 1500 starts part-way around, so its share of bends differs a little,
 // and any track's own event rates as itself on a cool, still day
 /** @type {Map<number, number>} */
 const trackPerM = new Map();
@@ -214,7 +214,7 @@ function windOf(p, course, wind) {
 }
 
 /**
- * A wind that changed during the race (weather.js): each metre gets the wind that was blowing
+ * A wind that changed during the race (weather.js): each meter gets the wind that was blowing
  * when the field got there, by the leader's fraction run.
  * @param {Profile} p @param {Course} course @param {WindAt[]} winds
  */
@@ -360,7 +360,7 @@ export function conditions(c, D, day) {
 
 // --- ability, times and points -------------------------------------------------------
 /**
- * Even-effort time for a runner of ability x over E equivalent metres, on the track or not
+ * Even-effort time for a runner of ability x over E equivalent meters, on the track or not
  * (track, D: the event), with a division's own track calibration. Critical speed drifts down
  * through a race (ph.drift per minute), and the anaerobic tank W′ pays for the rest:
  * E − W′ = cs (T − drift T² / 120).
@@ -451,7 +451,7 @@ export function rate(time, o) {
  */
 function eventK(D, evCode, sex) {
   const s = sex === 'F' ? 'F' : 'M', sc = evCode ?? D;
-  if (isSteeple(sc)) return { k: STEEPLE_K[s], D: evMetres(sc), ev: sc };
+  if (isSteeple(sc)) return { k: STEEPLE_K[s], D: evMeters(sc), ev: sc };
   const d = Math.round(D);
   if ((d === 800 || d === 1000) && evCode !== 0) return { k: (d === 800 ? K800 : K1000)[s], D };
   return null;

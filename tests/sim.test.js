@@ -131,7 +131,7 @@ await import('./weather.test.js');
 await import('./events.test.js');
 // training weeks, workouts, the season plan and team coaching
 await import('./training.test.js');
-// rivals, head-to-head records and season honours in the career
+// rivals, head-to-head records and season honors in the career
 await import('./rivals.test.js');
 // the training tour for new players: who gets it, and its state on the save
 await import('./tutorial.test.js');
@@ -150,7 +150,7 @@ await import('./chaseTrees.test.js');
 await import('./chaseCamera.test.js');
 // trees in the side view stand on the field; the woods' canopy stays a band clear of the runners
 await import('./sideTrees.test.js');
-// the stadiums' scenery: marks on the oval, crowds, seat colours, the water jump
+// the stadiums' scenery: marks on the oval, crowds, seat colors, the water jump
 await import('./trackScenery.test.js');
 // banked indoor ovals as drawn: level straights, smooth easements, the outside raised in both cameras
 await import('./bank.test.js');
@@ -171,7 +171,7 @@ await import('./multi.test.js');
 // online lobbies: no hangs (hosts leaving, drops, lost and late messages), the lobby handed on,
 // public races and quick join, taking a player out, chat, connection dots, races of people only
 await import('./lobby.test.js');
-// player profiles: stats, PBs, head-to-heads, merging two devices, old saves attached and counted
+// player profiles: stats, PRs, head-to-heads, merging two devices, old saves attached and counted
 await import('./profiles.test.js');
 // shared careers: turns on one device, meets raced together, both careers record them
 await import('./mpcareer.test.js');
@@ -187,13 +187,13 @@ await import('./teamTrack.test.js');
 // bug fixes: controls that do what the console says, online guests' first press, rival hosts,
 // simming the rest of a race, careers and saves
 await import('./fixes.test.js');
-// the menus look: course strip colours and text contrast
+// the menus look: course strip colors and text contrast
 await import('./look.test.js');
 // split screen for players on one screen: layout, defaults, and views that share their work
 await import('./split.test.js');
 // mud lines: the churned inside of the bends against the firmer, longer outside
 await import('./mudLines.test.js');
-// team manager track seasons, transfers, rivals, honours; coach relays, portal and redshirts
+// team manager track seasons, transfers, rivals, honors; coach relays, portal and redshirts
 await import('./managerTrack.test.js');
 await import('./lockstep.test.js');
 await import('./ground.test.js');
@@ -202,7 +202,7 @@ await import('./groundLod.test.js');
 await import('./saves.test.js');
 // save slots: several careers and coaching saves side by side; old single saves become the first
 await import('./slots.test.js');
-// moments in a race: go with a move, bring a team-mate, the kick, the breakdown; a coach's Go and questions between weeks
+// moments in a race: go with a move, bring a teammate, the kick, the breakdown; a coach's Go and questions between weeks
 await import('./moments.test.js');
 // bugs found playing long careers and coaching saves: workouts panel, recruiting letters, ...
 await import('./bughunt.test.js');
@@ -211,3 +211,5 @@ await import('./onCourse.test.js');
 await import('./room.test.js');
 // never stuck: a way on in every race (the finished card, the results) and every week, careers played at random
 await import('./stuck.test.js');
+// American spelling and usage everywhere the player reads, in the comments and the README (tools/usspell.mjs)
+await import('./usspell.test.js');

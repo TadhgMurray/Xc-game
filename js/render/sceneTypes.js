@@ -4,8 +4,8 @@
 /** @typedef {import('../sim/types.js').TreeKind} TreeKind */
 /**
  * @typedef {object} SceneTheme
- * @property {[string, string]} sky  top and horizon colours
- * @property {[number, number, string]} sun  x, y (fractions of the view) and colour
+ * @property {[string, string]} sky  top and horizon colors
+ * @property {[number, number, string]} sun  x, y (fractions of the view) and color
  * @property {string} backdrop
  * @property {string} back
  * @property {TreeKind} trees

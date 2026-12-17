@@ -252,7 +252,7 @@ export const CAUSES = {
 export const REHAB = {
   rest: { label: 'Rest', doing: 'rest', heal: 1, fit: -0.06, unload: 1.2 },
   cross: { label: 'Cross-train', doing: 'cross-training', heal: 0.7, fit: -0.015, unload: 0.8 },
-  physio: { label: 'See the physio', doing: 'physio rehab', heal: 1.5, fit: -0.045, unload: 1.5 },
+  physio: { label: 'Physical therapy', doing: 'physical therapy', heal: 1.5, fit: -0.045, unload: 1.5 },
 };
 
 /** @typedef {Partial<Record<Site, number>>} SiteMap per unit of a load source: how much lands on each site */
@@ -386,7 +386,7 @@ export function bodyInputs(a, { miles, focus, tier, raceWeek = false, week = nul
 /**
  * One race's load. `downhill` and `hard` (0 to about 2) come from the course; `b2b` when you raced
  * the week before or earlier at the same meet.
- * `event`: metres, or a relay's key (which reads as neither short nor long).
+ * `event`: meters, or a relay's key (which reads as neither short nor long).
  * @param {{ track?: boolean, event?: number | string, downhill?: number, hard?: number, falls?: number, b2b?: boolean }} o
  */
 export function raceInputs({ track = false, event = 0, downhill = 0, hard = 0, falls = 0, b2b = false }) {

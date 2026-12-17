@@ -32,8 +32,8 @@ const SCHOOLS = /** @type {Record<Region, [string, string, string, string][]>} *
 /**
  * An animated runner on a small canvas, in the race's pixel art: the picture is drawn at a low art
  * resolution (the runner is the race's own baked sprite, look.js runnerFrames) and put on screen
- * a whole number of device pixels per art pixel, unsmoothed. The look and kit are read every
- * frame, so a change of skin, hair or kit shows at once. It stops itself when the canvas leaves
+ * a whole number of device pixels per art pixel, unsmoothed. The look and uniform are read every
+ * frame, so a change of skin, hair or uniform shows at once. It stops itself when the canvas leaves
  * the page.
  * @param {HTMLCanvasElement} cv @param {() => { look: Omit<Look, 'gait' | 'arm'> & { gait?: number, arm?: number } }} getAth
  * @param {() => import('../render/sceneryShared.js').TeamLook} getTeam @param {string} [bg]
@@ -113,7 +113,7 @@ function createHtml(st, backLabel = 'Menu') {
               <div style="position:absolute;left:16px;bottom:12px;color:#fff"><div style="font:800 30px/1 var(--cond)" id="c-pname">${esc(st.first)} ${esc(st.last)}</div><div style="opacity:.8">${esc(schools[st.school][0])}, Class of ${new Date().getFullYear() + 4}</div></div></div>
             <div style="display:grid;gap:10px">
               <div><span class="label">Skin</span><div class="chips">${SKINS.map((c) => `<button class="chip ${st.look.skin === c ? 'on' : ''}" data-skin="${c}" aria-label="Skin tone" style="width:40px;padding:0;background:${c};border-color:${st.look.skin === c ? 'var(--ink)' : 'transparent'}"></button>`).join('')}</div></div>
-              <div><span class="label">Hair</span><div class="chips">${HAIRS.map((c) => `<button class="chip" data-hair="${c}" aria-label="Hair colour" style="width:40px;padding:0;background:${c};border-color:${st.look.hair === c ? 'var(--flag)' : 'transparent'};border-width:3px"></button>`).join('')}</div></div>
+              <div><span class="label">Hair</span><div class="chips">${HAIRS.map((c) => `<button class="chip" data-hair="${c}" aria-label="Hair color" style="width:40px;padding:0;background:${c};border-color:${st.look.hair === c ? 'var(--flag)' : 'transparent'};border-width:3px"></button>`).join('')}</div></div>
               <div class="chips">${STYLES[st.sex].map((h) => `<button class="chip ${st.look.hairStyle === h ? 'on' : ''}" data-style="${h}">${STYLE_LABEL[h]}</button>`).join('')}</div>
             </div>
             <div class="panel"><h3 style="font-size:20px">Starting ratings</h3><div class="ratings">${ATTRS.map((x) => `<div class="rating"><span>${x.label}</span><span class="bar"><i style="width:${clamp(est[x.k], 0, 99)}%"></i></span><span class="v">${Math.round(est[x.k])}</span></div>`).join('')}</div>

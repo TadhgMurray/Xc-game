@@ -37,7 +37,7 @@ export { sgn };
 const TACT = /** @type {Record<string, { label: string } | undefined>} */ (TACTICS);
 const PLANS = /** @type {Record<string, { label: string, tip: string }>} */ (C.PLANS);
 const PHIL = /** @type {Record<string, { label: string }>} */ (PHILOSOPHY);
-const prog = (/** @type {string} */ id) => { const p = programById(id); if (!p) throw new Error(`no programme ${id}`); return p; };
+const prog = (/** @type {string} */ id) => { const p = programById(id); if (!p) throw new Error(`no program ${id}`); return p; };
 /** @param {Coach} g */
 export const save = (g) => C.saveCoach(g);
 

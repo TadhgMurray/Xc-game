@@ -1,6 +1,6 @@
-// The course as the race engine sees it: one entry per race metre for the ground, the
-// gradient, the width, the cost of a metre and the pacing integral. Narrow sections box
-// runners in; hills, mud, heat, wind and the bends change what a metre costs.
+// The course as the race engine sees it: one entry per race meter for the ground, the
+// gradient, the width, the cost of a meter and the pacing integral. Narrow sections box
+// runners in; hills, mud, heat, wind and the bends change what a meter costs.
 
 import { TERRAIN } from '../data/courses.js';
 import { clamp, lerp, smooth } from '../util.js';
@@ -14,7 +14,7 @@ import { initLines, churnStrip, mudAtO, going } from './mudLines.js';
 /** @typedef {import('./types.js').Wind} Wind */
 /** @typedef {import('./plan.js').Plan} Plan */
 /**
- * A run of one section in race metres.
+ * A run of one section in race meters.
  * @typedef {{ k: number, start: number, end: number, name: string, terrain: Terrain }} SectionRun
  */
 
@@ -34,7 +34,7 @@ export function gradeFactor(g, upK, downK) {
   return Math.max(0.84, 1 + ge * downK);
 }
 
-/** Elevation at lap metre p, eased between the keypoints. @param {Course} course @param {number} p */
+/** Elevation at lap meter p, eased between the keypoints. @param {Course} course @param {number} p */
 export function elevAtLap(course, p) {
   const e = course.elev;
   for (let k = 0; k < e.length - 1; k++) {
@@ -96,7 +96,7 @@ export class Track {
     this.wet = 0; this.wxK = 1;
     this.heat = course.temp > 18 ? 1 + (course.temp - 18) * 0.004 : 1;
     /** @type {Float32Array|null} */
-    this.detour = null; // a steeple's water-jump detour: what a metre of the oval is worth there
+    this.detour = null; // a steeple's water-jump detour: what a meter of the oval is worth there
     this.curv = new Float32Array(N); this.bendAhead = new Float32Array(N);
     this.head = new Float32Array(N); this.draftK = new Float32Array(N).fill(1 - 0.75 * AIR);
     /** @type {Wind|null} */
@@ -134,7 +134,7 @@ export class Track {
         this.grade[i] = clamp((this.elev[i + 6 < N ? i + 6 : N - 1] - this.elev[i > 6 ? i - 6 : 0]) / 12, -0.3, 0.3);
       }
       this.obst = new Float32Array(N).fill(1);
-      /** @type {Feature[]} obstacles and features in race metres */
+      /** @type {Feature[]} obstacles and features in race meters */
       this.features = this.placeFeatures(N);
       this.sections = this.sectionRuns(N);
       let minE = Infinity, maxE = -Infinity;
@@ -169,7 +169,7 @@ export class Track {
   }
 
   /**
-   * Each metre's ground from the course's sections: the going, how far it can churn, its cost;
+   * Each meter's ground from the course's sections: the going, how far it can churn, its cost;
    * the raw elevation and width to smooth.
    * @param {number} N
    */
@@ -189,7 +189,7 @@ export class Track {
       // start it a little firmer, so churning shifts the cost onto later laps and the back
       // of the field rather than slowing everyone
       this.mudness[i] = Math.max(0, this.mudness[i] - this.churnCap[i] * 0.45);
-      this.tcost[i] = T.cost * (T.track ? 1 : XC_BASE) * (course.rough ?? 1); // rough: tussocks and plough
+      this.tcost[i] = T.cost * (T.track ? 1 : XC_BASE) * (course.rough ?? 1); // rough: tussocks and plow
       if (ov) this.tcost[i] *= turnCost(ov, p); // a 200 m oval's tight turns
       this.soak[i] = soft ? Math.min(1, T.mudBase * 1.2) : 0;
     }
@@ -208,7 +208,7 @@ export class Track {
     }
     return w;
   }
-  /** Every lap's features in race metres; hay bales and water slow the metres they're on. @param {number} N */
+  /** Every lap's features in race meters; hay bales and water slow the meters they're on. @param {number} N */
   placeFeatures(N) {
     const lap = this.lap, nl = Math.ceil((this.offset + this.D) / lap) + 1, out = [];
     /** @param {number} a @param {number} b @param {number} k */
@@ -224,7 +224,7 @@ export class Track {
     }
     return out;
   }
-  /** The sections as runs of race metres. @param {number} N @returns {SectionRun[]} */
+  /** The sections as runs of race meters. @param {number} N @returns {SectionRun[]} */
   sectionRuns(N) {
     /** @type {SectionRun[]} */
     const runs = [];
@@ -265,7 +265,7 @@ export class Track {
     return gf * this.tcost[i] * (1 + this.mudAt(i) * 0.13) * this.heat * this.obst[i] * this.wxK;
   }
   /**
-   * What a metre costs this runner, o metres right of the middle (the mud lines), against flat grass.
+   * What a meter costs this runner, o meters right of the middle (the mud lines), against flat grass.
    * @param {number} s @param {Physiology} ph @param {number} [o]
    */
   cost(s, ph, o) {
@@ -317,7 +317,7 @@ export class Track {
   /** @param {number} s */
   aheadWidth(s) { return this.wAhead[(s <= 0 ? 0 : Math.min(this.D1, s | 0))]; }
   /**
-   * Signed curvature per race metre (left bends positive), and the average over the next
+   * Signed curvature per race meter (left bends positive), and the average over the next
    * 40 m: what a runner looking ahead for the inside line sees coming.
    * @param {Plan} plan
    */
@@ -332,7 +332,7 @@ export class Track {
     }
   }
   /**
-   * How much ground a metre along the centre line covers for someone `off` metres to its
+   * How much ground a meter along the center line covers for someone `off` meters to its
    * right: less on the inside of a bend, more on the outside. (Damped and capped: on a wide
    * field nobody runs the very edge, and the tapes are set so a tight line is worth seconds.)
    * @param {number} s @param {number} off
@@ -355,10 +355,10 @@ export class Track {
   /** @param {number} s */
   lapPos(s) { return (this.offset + clamp(s, 0, this.D)) % this.lap; }
   /**
-   * Evolving mud: every runner who crosses a metre of soft ground cuts it up a little more,
+   * Evolving mud: every runner who crosses a meter of soft ground cuts it up a little more,
    * and it saturates after a few hundred pairs of spikes. On a lapped course the same ground
-   * comes round again, so later laps run heavier than the first.
-   * @param {number} a from @param {number} b to @param {number} [o] metres right of the middle
+   * comes around again, so later laps run heavier than the first.
+   * @param {number} a from @param {number} b to @param {number} [o] meters right of the middle
    */
   churn(a, b, o) {
     const m0 = Math.max(0, Math.floor(a) + 1), e = Math.min(this.D, Math.floor(b));

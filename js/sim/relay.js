@@ -652,7 +652,7 @@ export class RelayRace extends Race {
         F.v = Math.max(0, F.v - 3 * dt);
         F.vEq = F.v * TRACK_COST;
         F.s += F.v * dt;
-        F.l += clamp(0.25 - F.l, -0.8 * dt, 0.8 * dt); // easing in to the kerb, out of the way
+        F.l += clamp(0.25 - F.l, -0.8 * dt, 0.8 * dt); // easing in to the curb, out of the way
         F.ttl -= dt;
         if (F.ttl <= 0) { figs.splice(i, 1); continue; }
       } else if (F.state === 'go') this.runToBeCaught(F, dt);

@@ -1,6 +1,6 @@
 // Race-day weather: a forecast before the gun, and weather that can change while the race
 // is on. Rain soaks the soft ground (and the field churns it up faster), wind can freshen
-// or swing round, the temperature drops when the rain comes, and at the cold venues it can
+// or swing around, the temperature drops when the rain comes, and at the cold venues it can
 // fall as sleet or snow.
 //
 // The forecast is honest: its percentages are the chances the race actually uses. A forecast
@@ -79,7 +79,7 @@ const climate = (c) => CLIMATE[c.id] ?? { rain: SKY_RAIN[c.weather] ?? 0.15 };
 
 // How fast the ground responds: an hour of heavy rain turns a firm course soft.
 const SOAK = 6e-4; // ground wetness per second at full intensity above the venue's usual
-const RAIN_COST = 0.004; // wet kit, cold hands, water in the eyes: per unit of intensity
+const RAIN_COST = 0.004; // wet uniform, cold hands, water in the eyes: per unit of intensity
 const SNOW_COST = 0.06; // a full cover of snow on the grass
 
 /** @param {number} r */
@@ -162,7 +162,7 @@ export function makeForecast(course, rng, { wind = null, typicalWind = 2, month 
     : { pRain: round(Math.round(q * 20) / 20) };
   const early = rng.chance(0.4);
   const peak = round(clamp(rng.normal(0.3 + q * 0.4, 0.12), 0.15, 0.9)), tempDrop = Math.round(rng.range(1, 4));
-  // wind: today's strength, and whether it might freshen or swing round
+  // wind: today's strength, and whether it might freshen or swing around
   const w = wind ?? { speed: typicalWind * rng.range(0.4, 1.35), to: rng.range(0, Math.PI * 2) };
   const pWind = round(clamp(0.12 + typicalWind * 0.03 + (q > 0.4 ? 0.12 : 0) + rng.normal(0, 0.05), 0.05, 0.5));
   return {
@@ -196,7 +196,7 @@ export function forecastLines(fc, _course) {
     groundLine(fc.ground),
     rain,
     fc.pWind >= 0.2
-      ? `${pct(fc.pWind)} chance the wind ${fc.windKind === 'up' ? 'picks up' : 'swings round'}.`
+      ? `${pct(fc.pWind)} chance the wind ${fc.windKind === 'up' ? 'picks up' : 'swings around'}.`
       : 'The wind should stay steady.',
   ];
 }
@@ -243,7 +243,7 @@ export function realise(fc, rng) {
   return ev.sort((a, b) => a.f - b.f);
 }
 
-/** The wind picks up or swings round. @param {Forecast} fc @param {RNG} rng @returns {WeatherEvent} */
+/** The wind picks up or swings around. @param {Forecast} fc @param {RNG} rng @returns {WeatherEvent} */
 function windEvent(fc, rng) {
   const f = rng.range(0.2, 0.8), w = fc.wind;
   if (fc.windKind === 'up') return { f, wind: { speed: Math.max(w.speed + 2, w.speed * rng.range(1.5, 2.1)),
@@ -359,7 +359,7 @@ export class LiveWeather {
       case 'easing': return `The ${kindWord(this.kind, this.rain)} is easing off.`;
       case 'stops': return `The ${kindWord(this.kind, this.rain)} has stopped.`;
       case 'windup': return `The wind's up to ${Math.round(e.wind.speed)} m/s.${this.exposed(e.wind)}`;
-      case 'swing': return `The wind's swung round to the ${windFrom(e.wind.to)}.${this.exposed(e.wind)}`;
+      case 'swing': return `The wind's swung around to the ${windFrom(e.wind.to)}.${this.exposed(e.wind)}`;
     }
   }
   /** The soft stretch the field will feel the rain on: the most cut-up so far, else the lowest. */
@@ -459,7 +459,7 @@ export class LiveWeather {
     const w0 = first.wind, w1 = last.wind;
     let wind = w1 - w0 > 1.5 ?
         `wind rising from ${Math.round(w0)} to ${Math.round(w1)} m/s` : `wind ${Math.round(w0)} m/s`;
-    if (Math.abs(last.to - first.to) > 1) wind = `wind swung round to the ${windFrom(last.to)}, ${Math.round(w1)} m/s`;
+    if (Math.abs(last.to - first.to) > 1) wind = `wind swung around to the ${windFrom(last.to)}, ${Math.round(w1)} m/s`;
     const ground = this.ground(['firm ground', 'soft ground', 'heavy ground', 'snow on the ground'],
         this.fc.ground < -0.12);
     return [rain, Math.abs(t1 - t0) >= 2 ? `${t0}°C falling to ${t1}°C` : `${t0}°C`, wind].join(' · ') + ground;

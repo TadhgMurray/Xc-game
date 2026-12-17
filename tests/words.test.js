@@ -120,7 +120,7 @@ function clipped(t) {
 
 test('words: no strings of clipped fragments or slogan tricolons', () => {
   for (const t of ['Heavy legs. Ease off.', 'Open meet. Everyone races.', 'Exams week. Less sleep, more stress.', 'More miles, more fitness, more fatigue.']) assert.ok(clipped(t), t);
-  for (const t of ['You\'re 4th, 15:21.', 'Bell. Kipkemoi leads with a lap to go.', 'Your legs are heavy. An easier week would help.', 'Same kit, same team.']) assert.ok(!clipped(t), t);
+  for (const t of ['You\'re 4th, 15:21.', 'Bell. Kipkemoi leads with a lap to go.', 'Your legs are heavy. An easier week would help.', 'Same uniform, same team.']) assert.ok(!clipped(t), t);
   const bad = [];
   for (const dir of ['ui', 'game', 'sim', 'data']) {
     for (const f of readdirSync(new URL(`../js/${dir}/`, import.meta.url))) {

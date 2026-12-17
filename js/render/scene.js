@@ -1,7 +1,7 @@
 // Broadcast-style view of a race: the side view (sideView.js), or the behind view (chase.js).
 // Oblique projection: distance along the course runs left→right, lateral position on the
 // course runs into the screen. Far scenery is parallax tiles (backdrop.js); everything on the
-// course (trees, fans, tape, features) is world-locked and seeded per metre.
+// course (trees, fans, tape, features) is world-locked and seeded per meter.
 
 import { clamp, rgba, hashStr, RNG, luminance, store } from '../util.js';
 import { lightClouds, soften, lightLeak } from './realism.js';
@@ -73,12 +73,12 @@ const ctx2d = (c, o) => /** @type {Ctx} */ (c.getContext('2d', o));
 // a phone held upright shows less of the course, closer: 42 m across was ants on a 390 px screen
 // (and closer still in the pixel style, where a runner needs some 40 pixels to have a face); a
 // small view of a split screen is a little closer, so less to draw and bigger runners
-/** pixels a metre @param {boolean} track @param {boolean} pixel @param {number} W @param {number} H */
+/** pixels a meter @param {boolean} track @param {boolean} pixel @param {number} W @param {number} H */
 function basePpm(track, pixel, W, H) {
   const across = track ? [26, 15] : [33, pixel ? 16 : 19], [d, lo, hi] = track ? [13, 12, 52] : [17, 10, 42];
   return clamp(Math.min(W / across[Number(W < H)], H / d), lo, hi);
 }
-/** a tag's background and text: r.tag is each player's own colour when several people race
+/** a tag's background and text: r.tag is each player's own color when several people race
  * (multiplayer) @param {SceneRunner} r @param {TagKind} kind */
 function tagColors(r, kind) {
   const bg = { player: r.tag ?? '#e2231a', team: r.team?.colors[0] ?? '#222', lead: 'rgba(255,255,255,0.92)' }[kind];
@@ -139,7 +139,7 @@ export class Scene {
     /** @type {{ k: string, p: number }[]} */ this.props = [];
     /** @type {Record<string, TreeSprite[]>} */ this.sprites = {};
     /** @type {TreeKind[]} */ this.treeKinds = [];
-    /** @type {unknown} */ this.gk = null; // the pixel style's ground kit (pixelGround.js)
+    /** @type {unknown} */ this.gk = null; // the pixel style's ground set (pixelGround.js)
     this.farDone = false; this.sideDone = false;
     /** @type {(() => void | boolean)[] | undefined} */ this._sq = undefined; // the side view's pieces, being made (warmUp)
     /** @type {(() => void | boolean)[] | null} */ this.pwQ = null; this.pwDone = false;
@@ -268,7 +268,7 @@ export class Scene {
       let c = makeBackdrop(this, TILE_W, Math.round(H * 0.34),
         theme.backdrop === 'stadium' ? 'rolling' : theme.backdrop);
       if (this.gfx === 'real') c = soften(c, 0, theme.sky[1], 0.1);
-      if (this.pixel) flattenScene(c); // flat colour, hard edges (pixelGround.js)
+      if (this.pixel) flattenScene(c); // flat color, hard edges (pixelGround.js)
       return c;
     });
     // the behind view draws the real hills itself (horizon.js), so its tile keeps only the venue's
@@ -329,7 +329,7 @@ export class Scene {
     this.flakes = Array.from({ length: live ? 260 : 0 }, () => ({ x: Math.random() * W, y: Math.random() * H,
       r: 1.4 + Math.random() * 2.4, v: 40 + Math.random() * 60, p: Math.random() * TAU }));
   }
-  // the pixel style's palette (the views of a split screen share one: the colours kept for
+  // the pixel style's palette (the views of a split screen share one: the colors kept for
   // people baked in one view are kept in all of them, as they share those people: pixelPeople.js)
   quantizer() {
     if (!this.pixel) return null;
@@ -463,7 +463,7 @@ export class Scene {
   }
   /**
    * How a tree is drawn in the pixel style, x, yb its foot and hCss its height (css pixels): its drawing (c, put at
-   * x, y, w, h) and the rectangles of a big trunk drawn again at the art resolution (x, y, w, h, colour), all in css
+   * x, y, w, h) and the rectangles of a big trunk drawn again at the art resolution (x, y, w, h, color), all in css
    * pixels; null for none. @param {TreeSprite} spr @param {number} x @param {number} yb @param {number} hCss
    * @param {object | null} [who] the tree, for it to keep its drawing
    * @returns {{ c: HTMLCanvasElement | null, x: number, y: number, w: number, h: number,
@@ -635,7 +635,7 @@ export class Scene {
     const ppm = (this.ppm = this.basePpm * this.zoom);
     this.dpm = ppm * (this.course.track ? 0.3 : 0.42); // a flatter look across a flat track
     const tgt = this.fixedS ?? f.s + (W * 0.12) / ppm;
-    // the camera eases in race time, so at 16x it trails the runner by the same metres as at 1x
+    // the camera eases in race time, so at 16x it trails the runner by the same meters as at 1x
     const k = 1 - Math.exp(-dt * (Math.abs(tgt - this.camS) > 120 ? 30 : 5) * Math.max(1, this.timeScale));
     this.camS += (tgt - this.camS) * k;
     const s0 = this.camS - W / 2 / ppm - 4, s1 = this.camS + W / 2 / ppm + 4;
@@ -669,7 +669,7 @@ export class Scene {
       // the dither pattern moves with the ground in the side view, so it doesn't crawl
       const ox = this.view === 'chase' ? 0 : Math.round(this.camS * this.ppm * this.dpr);
       pp.look(img); // where people still show, before the palette pass
-      snapEdges(img); // crisp edges, no fringe of in-between colours
+      snapEdges(img); // crisp edges, no fringe of in-between colors
       quant.apply(img, ox & 3, 0);
       ctx.putImageData(img, 0, 0);
       const out = this.out, A = this.artPx;
@@ -720,9 +720,9 @@ export class Scene {
   /** where on the lap race position s is @param {number} s */
   lapAt(s) { const L = this.geom?.lap ?? 400; return (((this.track.offset + s) % L) + L) % L; }
   // On a banked bend the track rises to the outside. The camera is outside the near track, so
-  // its outer edge (depth 0, nearest) lifts towards the camera and the kerb stays on the floor
+  // its outer edge (depth 0, nearest) lifts toward the camera and the curb stays on the floor
   // with the infield: the surface tilts away, and its outer face shows as a wall below it. The
-  // far side of the oval, across the infield, tilts towards the camera: its outer edge (the
+  // far side of the oval, across the infield, tilts toward the camera: its outer edge (the
   // top of its band) rises, so a far bend reads as a raised band. This camera looks down at
   // a shallow angle (depth is drawn at 0.3 of height), from which a bank at its true height
   // would squash the near lanes to a sliver, so heights are drawn at BANK_SIDE of life.
@@ -745,12 +745,12 @@ export class Scene {
     return this.track.features.some((f) => f.type === 'bridge' && Math.abs(s - f.at) < (f.len ?? 0) / 2 + pad);
   }
 
-  /** whether metre s is on a roof the course runs over (nothing grows on the glass front below) @param {number} s */
+  /** whether meter s is on a roof the course runs over (nothing grows on the glass front below) @param {number} s */
   onRoof(s) {
     return this.track.features.some((f) => f.type === 'roof' && s >= f.at && s < f.at + (f.len ?? 0));
   }
 
-  /** the spectator standing at metre m @param {number} m @returns {Fan} */
+  /** the spectator standing at meter m @param {number} m @returns {Fan} */
   fan(m) {
     // one in a few hundred wears nothing but a sign
     if (H1(m, 41) < 0.004) return { h: 1.72 + H1(m, 24) * 0.15, coat: '#c9a46a', pants: '#c9a46a', skin:
@@ -766,7 +766,7 @@ export class Scene {
         33) * 5)] : null,
       cheer: H1(m, 34), seed: m,
       build: [0.86, 1, 1, 1.1, 1.22][Math.floor(H1(m, 35) * 5)], // slight to stocky
-      flag: H1(m, 36) < 0.07 ? this.fanFlag(m) : null, // a small flag in club colours
+      flag: H1(m, 36) < 0.07 ? this.fanFlag(m) : null, // a small flag in club colors
     };
   }
   /** @param {number} m */
@@ -951,7 +951,7 @@ export class Scene {
     ctx.font = `700 ${fs}px "Barlow Condensed", sans-serif`;
     /** @type {[number, number, number][]} */
     const placed = [];
-    // your own tag goes down first, over your runner; the others find room round it
+    // your own tag goes down first, over your runner; the others find room around it
     const tags = [...this.tagged(s0, s1)].sort((a, b) => Number(!!b[0].isPlayer) - Number(!!a[0].isPlayer));
     for (const [r, kind] of tags) {
       const pos = kind === 'lead' && r === leader ? '1st' : String(r.done ? r.place : r.curPlace);

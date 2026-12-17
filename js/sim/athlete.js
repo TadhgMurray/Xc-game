@@ -117,7 +117,7 @@ function naturalTactic(rng, a) {
 }
 
 /**
- * Ratings -> physiology. Speeds in m/s, W' in metres.
+ * Ratings -> physiology. Speeds in m/s, W' in meters.
  * @param {{ a: Ratings, sex: string }} ath @param {{ dayForm?: number, freshness?: number }} o
  * @returns {Physiology}
  */

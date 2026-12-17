@@ -1,9 +1,9 @@
 // The pixel graphics style (the default). The race is drawn at a low "art" resolution, then put on
 // screen with hard square pixels. Every pixel of the frame is snapped to a natural palette built
-// from the course's own colours (ramps that go cooler into shadow and warmer into light). People
-// are baked into pixel sprites: drawn large, then each art pixel takes the commonest colour under
-// it, with a darker outline. Sprite colours are left alone by the palette pass, so every team
-// keeps its own kit. Name tags are drawn afterwards at full resolution (scene.js).
+// from the course's own colors (ramps that go cooler into shadow and warmer into light). People
+// are baked into pixel sprites: drawn large, then each art pixel takes the commonest color under
+// it, with a darker outline. Sprite colors are left alone by the palette pass, so every team
+// keeps its own uniform. Name tags are drawn afterward at full resolution (scene.js).
 
 import { hexToRgb, mix } from '../util.js';
 
@@ -30,7 +30,7 @@ export function artScale(cssW, dpr = 1) {
 /** @type {RGB} */
 const COOL = [22, 28, 48], WARM = [255, 243, 204];
 /**
- * A ramp of n shades of a colour, dark to light: shadows lean blue and lights lean warm.
+ * A ramp of n shades of a color, dark to light: shadows lean blue and lights lean warm.
  * @param {string} hex @param {number} [n] @param {number} [dark] @param {number} [light] @returns {RGB[]}
  */
 export function ramp(hex, n = 7, dark = 0.8, light = 0.6) {
@@ -44,16 +44,16 @@ export function ramp(hex, n = 7, dark = 0.8, light = 0.6) {
   });
 }
 
-/** @type {[string, number][]} colours a race picture is made of, whatever the course */
+/** @type {[string, number][]} colors a race picture is made of, whatever the course */
 const NATURAL = [
   ['#4a3a2c', 5], ['#7a6650', 4], ['#d8cfbd', 3], // bark, pale bark (eucalyptus, birch)
   ['#2c4632', 5], ['#4c6e4a', 4], ['#7d8b6a', 4], // conifer, leaf, eucalyptus
-  ['#c8641e', 4], ['#d98b2b', 4], ['#b8452a', 4], ['#e2b13c', 4], ['#8a8f3a', 4], // autumn
+  ['#c8641e', 4], ['#d98b2b', 4], ['#b8452a', 4], ['#e2b13c', 4], ['#8a8f3a', 4], // fall
   ['#d8b75a', 4], ['#6c7f86', 5], ['#eef2f8', 4], // straw, water, snow
-  ['#8e8e88', 5], ['#5a5e60', 4], ['#3e2b1d', 4], // paving, tarmac, wet mud
+  ['#8e8e88', 5], ['#5a5e60', 4], ['#3e2b1d', 4], // paving, asphalt, wet mud
 ];
 
-/** weighted colour distance, squared @param {ArrayLike<number>} a @param {ArrayLike<number>} b */
+/** weighted color distance, squared @param {ArrayLike<number>} a @param {ArrayLike<number>} b */
 export function dist2(a, b) {
   const dr = a[0] - b[0], dg = a[1] - b[1], db = a[2] - b[2];
   return 2 * dr * dr + 4 * dg * dg + 3 * db * db;
@@ -76,7 +76,7 @@ export function scenePalette(theme, course = {}) {
   for (const [h, n, d, l] of ramps) ramp(h, n, d, l).forEach(add);
   for (let i = 0; i <= 6; i++) add(hexToRgb(mix(theme.sky[0], theme.sky[1], i / 6)));
   // the sky as it is drawn (chaseBaked.js sky(): from a darker top through the middle to a paler foot), and that with
-  // the sun's glow and the clouds' white over it: snapped to the nearest of the few sky colours above, the glow and the
+  // the sun's glow and the clouds' white over it: snapped to the nearest of the few sky colors above, the glow and the
   // clouds' soft edges came out as a lavender band and streaks of strong blue
   const top = mix(theme.sky[0], '#3c4a5c', 0.12), mid = mix(mix(theme.sky[0], '#ffffff', 0.4), theme.sky[1], 0.3); // (chaseBaked skyMid)
   const low = mix(mix(theme.sky[1], theme.sky[0], 0.18), '#ffffff', 0.08);
@@ -97,8 +97,8 @@ export function scenePalette(theme, course = {}) {
 }
 
 /**
- * Snaps a frame to the palette. Colours far from every palette colour (an advert, a tent, a kit)
- * are left as they are; colours marked with keep() (the sprites') are never touched.
+ * Snaps a frame to the palette. Colors far from every palette color (an ad, a tent, a uniform)
+ * are left as they are; colors marked with keep() (the sprites') are never touched.
  */
 export class Quantizer {
   /** @param {RGB[]} pal */
@@ -127,7 +127,7 @@ export class Quantizer {
     this.onKeep?.(rgb);
   }
   /**
-   * the palette colour for (r, g, b) as 0xRRGGBB, or -2 to leave it @param {number} r @param {number} g @param
+   * the palette color for (r, g, b) as 0xRRGGBB, or -2 to leave it @param {number} r @param {number} g @param
    * {number} b
    */
   nearest(r, g, b) {
@@ -141,7 +141,7 @@ export class Quantizer {
     return best;
   }
   /**
-   * Whole pixels at a time, and a run of one colour is looked up once.
+   * Whole pixels at a time, and a run of one color is looked up once.
    * @template {Pixels} T @param {T} img @param {number} [_ox] @param {number} [_oy] (unused) @returns {T}
    */
   apply(img, _ox, _oy) {
@@ -166,10 +166,10 @@ export class Quantizer {
 }
 
 /**
- * An edge drawn smoothed leaves pixels part one side and part the other; at the art's scale those in-between colours
+ * An edge drawn smoothed leaves pixels part one side and part the other; at the art's scale those in-between colors
  * show as a fringe along every edge. Each such pixel (on the line between its left and right, or upper and lower,
- * neighbours, and they far apart) is given the colour of the side it is nearer. A lone pixel unlike both its
- * neighbours (a blade, a stone) is left. Done in place. @param {Pixels} img
+ * neighbors, and they far apart) is given the color of the side it is nearer. A lone pixel unlike both its
+ * neighbors (a blade, a stone) is left. Done in place. @param {Pixels} img
  */
 export function snapEdges(img) {
   const { width: W, height: H } = img, d = img.data, src = new Uint8ClampedArray(d);
@@ -193,7 +193,7 @@ export function snapEdges(img) {
 
 // --- sprites --------------------------------------------------------------------------------
 /**
- * The commonest opaque colour in one ss x ss block starting at `at` (rows W apart), or 0 when
+ * The commonest opaque color in one ss x ss block starting at `at` (rows W apart), or 0 when
  * fewer than `cover` subpixels are covered. cols and cnt are scratch, ss * ss long.
  * @param {Uint32Array} src @param {number} at
  * @param {{ W: number, ss: number, cover: number, cols: Uint32Array, cnt: Uint8Array }} B
@@ -219,7 +219,7 @@ function blockMode(src, at, B) {
 }
 
 /**
- * The commonest colour among each block of ss x ss subpixels, if at least `cover` of them are
+ * The commonest color among each block of ss x ss subpixels, if at least `cover` of them are
  * covered: a downsample with no blending, so thin limbs stay one pixel wide and solid.
  * @param {Uint32Array} src RGBA little-endian, (w*ss) x (h*ss)
  * @param {number} w @param {number} h @param {number} ss @param {number} cover
@@ -277,15 +277,15 @@ function mode4(a, c, d, e, cover) {
 }
 
 /**
- * A darker edge round a sprite: each empty pixel next to the figure takes a deep shade of the
- * colour beside it, so the figure reads against grass, mud or track.
+ * A darker edge around a sprite: each empty pixel next to the figure takes a deep shade of the
+ * color beside it, so the figure reads against grass, mud or track.
  * @param {Uint32Array} px @param {number} w @param {number} h @param {number} [k] @returns {Uint32Array<ArrayBuffer>}
  */
 export function outline(px, w, h, k = 0.62) {
   return outlineInto(px, w, h, px.slice(), k);
 }
 /**
- * outline into out (w * h long, not px): px's first w * h copied into it, and the edge put round them.
+ * outline into out (w * h long, not px): px's first w * h copied into it, and the edge put around them.
  * @template {Uint32Array} T
  * @param {Uint32Array} px @param {number} w @param {number} h @param {T} out @param {number} [k] @returns {T}
  */
@@ -321,15 +321,15 @@ function inkFor(k) {
   return T;
 }
 
-/** rgb (0xRRGGBB) of every opaque colour in a sprite @param {Uint32Array} px */
-export function spriteColours(px) {
+/** rgb (0xRRGGBB) of every opaque color in a sprite @param {Uint32Array} px */
+export function spriteColors(px) {
   /** @type {Set<number>} */
   const s = new Set();
   for (const v of px) if (v >>> 24) s.add(((v & 255) << 16) | (v & 0xff00) | ((v >> 16) & 255));
   return s;
 }
 
-/** @typedef {{ ss?: number, cover?: number, line?: boolean, onColours?: (c: Set<number>) => void }} BakeOpts */
+/** @typedef {{ ss?: number, cover?: number, line?: boolean, onColors?: (c: Set<number>) => void }} BakeOpts */
 /** @type {CanvasRenderingContext2D | null} */
 let scratch = null;
 /**
@@ -339,7 +339,7 @@ let scratch = null;
 export function bake(w, h, draw, o = {}) {
   w = Math.max(1, Math.ceil(w)); h = Math.max(1, Math.ceil(h));
   const px = bakePx(w, h, draw, o);
-  o.onColours?.(spriteColours(px));
+  o.onColors?.(spriteColors(px));
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   c.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(px.buffer), w, h), 0, 0);
   return c;
@@ -393,7 +393,7 @@ export const frameOf = (phase) => (((Math.floor((phase / (Math.PI * 2)) * FRAMES
 /** the phase frame f is drawn at @param {number} f */
 export const phaseOf = (f) => ((f + 0.5) / FRAMES) * Math.PI * 2;
 /**
- * Sprite sizes come in bands (art pixels per metre), so a runner a little nearer or further
+ * Sprite sizes come in bands (art pixels per meter), so a runner a little nearer or further
  * re-uses a sprite rather than being scaled into mush.
  * @param {number} k
  */
@@ -402,9 +402,9 @@ export function band(k) {
   return Math.round(14 * 1.06 ** Math.round(Math.log(k / 14) / Math.log(1.06)));
 }
 
-// --- flat colour ----------------------------------------------------------------------------
+// --- flat color ----------------------------------------------------------------------------
 /**
- * k-means colours for a sample S (sorted light to dark), starting from its own spread.
+ * k-means colors for a sample S (sorted light to dark), starting from its own spread.
  * @param {RGB[]} S @param {number} n
  */
 function kmeans(S, n) {
@@ -430,7 +430,7 @@ function kmeans(S, n) {
 }
 
 /**
- * Flatten a picture (a cloud tile, a far tree line, a sky) into n flat colours with hard edges,
+ * Flatten a picture (a cloud tile, a far tree line, a sky) into n flat colors with hard edges,
  * as a pixel artist would paint it, by k-means; each pixel's alpha is snapped to the nearest of
  * `alpha` (so a soft edge becomes a step). Works on the pixel data in place.
  * @param {Uint8ClampedArray} d @param {number} n @param {{ alpha?: number[] }} [o]
@@ -450,7 +450,7 @@ export function posterizeData(d, n, { alpha = [0, 1] } = {}) {
   const lum = (p) => p[0] * 0.3 + p[1] * 0.59 + p[2] * 0.11;
   S.sort((p, q) => lum(p) - lum(q));
   const { C, near } = kmeans(S, n);
-  // each colour met is looked up once
+  // each color met is looked up once
   /** @type {Map<number, RGB>} */
   const seen = new Map();
   for (let k = 0; k < m; k++) {

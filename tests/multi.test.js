@@ -48,7 +48,7 @@ test('a one-person race runs exactly as it did before multiplayer', () => {
   // dry courses (Mt. SAC as re-laid with its start and finish apart, Balboa as two laps of the Foot Locker nationals loop, Mt. SAC's stadium a true oval,
   // its Valley Loop and Saddle trails as narrow as they are, its line laid on the 2022 NAIP aerial photo, the stadium flat,
   // the Valley Loop run twice on the one path and the way back up the Airstrip a narrow lane down its side, the start
-  // funnelled to the Valley Loop's width by the Airstrip's end)
+  // funneled to the Valley Loop's width by the Airstrip's end)
   assert.deepEqual(scripted('mtsac', 'hsG', 13), { sum: 87835.606, pt: 1243.271, pp: 28 });
   assert.deepEqual(scripted('balboa', 'colM', 14), { sum: 109113.031, pt: 1559.766, pp: 36 });
 });
@@ -64,8 +64,8 @@ test('a multiplayer race is the same race on every machine', () => {
   assert.deepEqual(a.humans.map((r) => r.ath.id), ['h0', 'h1']);
   assert.deepEqual(a.humans.map((r) => r.pid), ['pa', 'pb']);
   assert.equal(shortName(a.humans[1].ath), 'Ben', 'a one-word name is shown as that word');
-  assert.ok(a.humans.every((r) => r.tag && r.ctrl), 'each person has a tag colour and controls');
-  // same kit, same team, made up to seven
+  assert.ok(a.humans.every((r) => r.tag && r.ctrl), 'each person has a tag color and controls');
+  // same uniform, same team, made up to seven
   const c = buildMpRace(SETUP, [HUM[0], { ...HUM[1], kit: 'red' }]);
   assert.equal(c.humans[0].teamId, c.humans[1].teamId);
   assert.equal(c.runners.filter((r) => r.teamId === c.humans[0].teamId).length, 7);
@@ -89,7 +89,7 @@ test('several people race at once, each on their own controls', () => {
   const x = run(0.9, 1.0), y = run(1.0, 0.9);
   assert.ok(x.race.done && y.race.done);
   assert.ok(x.A.time > y.A.time + 5, `easing off costs A time: ${x.A.time} vs ${y.A.time}`);
-  assert.ok(x.B.time + 5 < y.B.time, `and B the other way round: ${x.B.time} vs ${y.B.time}`);
+  assert.ok(x.B.time + 5 < y.B.time, `and B the other way around: ${x.B.time} vs ${y.B.time}`);
   // the local player is whoever the screen says
   x.race.localId = 'h1';
   assert.equal(x.race.player, x.B);

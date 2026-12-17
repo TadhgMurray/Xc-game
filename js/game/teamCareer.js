@@ -83,7 +83,7 @@ import { cleanSheet, sheetKey, allSheets } from './teamSheets.js';
  * @typedef {{kind:'daily', at:number} | {kind:'manual'}} DeadlineRule `at`: minutes after midnight UTC
  * @typedef {{from:number, indoor:boolean}} TrackSeasons track seasons from season `from`
  * @typedef {'xc'|'indoor'|'outdoor'} TeamPart
- * @typedef {number|string} EvKey an event in metres, or a relay's key
+ * @typedef {number|string} EvKey an event in meters, or a relay's key
  * @typedef {{v:1, code:string, name:string, region:string, school:number, seed:number, created:number,
  *   rule:DeadlineRule, college:string|null, go:Record<number, number>, tk?:TrackSeasons}} TeamDef
  *   `go`: when the creator moved each step on
@@ -190,7 +190,7 @@ function cleanGo(x) {
   for (const k of numKeys(x)) { const t = num(rec(x)?.[k], 0, 1e14, NaN); if (isFinite(t)) go[k] = t; }
   return newest(go, KEEP_GO);
 }
-/** @param {import('./career.js').Program} p a programme with a men's and a women's team */
+/** @param {import('./career.js').Program} p a program with a men's and a women's team */
 const bothTeams = (p) => hasTeam(p, 'M') && hasTeam(p, 'F');
 /** @param {TeamDef} def */
 export const schoolOf = (def) => HS[def.region][def.school];
@@ -199,7 +199,7 @@ export function tierOf(season) {
   if (season <= 4) return 'hs';
   return season <= 8 ? 'college' : 'pro';
 }
-// programmes the team can go to: those with a men's and a women's team
+// programs the team can go to: those with a men's and a women's team
 export const collegeChoices = () => PROGRAMS.filter(bothTeams);
 /** @type {Partial<Record<string, string[]>>} */
 const NEAR_NCAA = {
@@ -215,10 +215,10 @@ function defaultCollege(def) {
 // (a member's calendar always has its college)
 /** @param {CalDef} def @returns {string} */
 export const collegeOf = (def) => def.college ?? defaultCollege(/** @type {TeamDef} */ (def));
-/** the team's college programme (the default one if none was picked) @param {TeamDef} def */
+/** the team's college program (the default one if none was picked) @param {TeamDef} def */
 export const collegeProg = (def) => {
   const p = programById(collegeOf(def));
-  if (!p) throw new Error(`no programme ${collegeOf(def)}`);
+  if (!p) throw new Error(`no program ${collegeOf(def)}`);
   return p;
 };
 // the creator can pick the college until the last week of senior year opens

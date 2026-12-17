@@ -1,4 +1,4 @@
-// Reading the course: the climbs a race goes up, in race metres, each with its foot, its crest,
+// Reading the course: the climbs a race goes up, in race meters, each with its foot, its crest,
 // how far it rises and the name of the ground it's on. Shared by the race's hill moments
 // (moments.js) and the places a coach can stand (coachSpot.js).
 

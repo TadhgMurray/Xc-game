@@ -1,6 +1,6 @@
 // The land drawn coarser far off (js/render/groundLod.js): each level strays from the full grid by no more than it
 // says, never stands over the ground where something lies on it, and whatever levels the blocks are drawn at, the
-// land has no cracks (every side of every triangle is met by another, but round the grid's own edge).
+// land has no cracks (every side of every triangle is met by another, but around the grid's own edge).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gridLodSteps, gridLodGather, LV } from '../js/render/groundLod.js';

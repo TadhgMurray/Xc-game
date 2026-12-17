@@ -28,7 +28,7 @@
 //   POST /api/teams/<code>/join            { ok }
 //   POST /api/teams/<code>/leave           { ok }
 //   GET  /api/teams/<code>                 { code, owner, members, rows }
-//   PUT  /api/teams/<code>/row   { row }   your row in the team (js/game/teamCareer.js)
+//   PUT  /api/teams/<code>/row   { row }   your row on the team (js/game/teamCareer.js)
 // Shared data holds account ids only; usernames come from /api/names.
 
 import fs from 'node:fs';
@@ -211,7 +211,7 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
         if (member) return [200, { ok: true }];
         // full counts members with a runner: an old visit that only looked (or a join that never made one) holds no place
         if (T.members.filter((u) => { const r = T.rows[u]; return r && !r.left; }).length >= MAX_TEAM) return [400, { error: 'That team is full.' }];
-        // every team an account is in counts towards its limit, joined or made
+        // every team an account is in counts toward its limit, joined or made
         const mine = users.users[me.uid].teams ||= [];
         if (mine.length >= MAX_TEAMS_PER_USER) return [400, { error: 'That is enough teams for one account.' }];
         T.members.push(me.uid); write(teamFile(T.code), T);

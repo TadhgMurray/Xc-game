@@ -11,7 +11,7 @@
 //
 // Where a square meets smaller ones (inside a block, or across to the next block at another level) the gap between
 // its edge and their corners is filled (a fan of thin upright triangles in the line between them): no crack shows.
-// Colours, tiles' weights and light come from the full grid where each pixel falls (the shader: GroundGL uGrid), so
+// Colors, tiles' weights and light come from the full grid where each pixel falls (the shader: GroundGL uGrid), so
 // only the land's height changes, by a fraction of a pixel.
 
 /**
@@ -222,7 +222,7 @@ function cellsOf(blk, draw) {
   return sq;
 }
 
-/** the box round a block's cells drawn (x0, y0, z0, x1, y1, z1, with the room Mesh.parts has), x0 Infinity if none
+/** the box around a block's cells drawn (x0, y0, z0, x1, y1, z1, with the room Mesh.parts has), x0 Infinity if none
  * @param {Float32Array} V @param {number} nx @param {number[]} blk A, Bq, w, h @param {(a: number, b: number) => boolean} draw */
 function boxOf(V, nx, blk, draw) {
   const [A, Bq, w, h] = blk;
@@ -241,7 +241,7 @@ function boxOf(V, nx, blk, draw) {
  * Each block's level this frame: the coarsest that strays less than tol pixels at its distance.
  * @param {GridLod} L @param {Int8Array} out each block's level
  * @param {{ cam: { x: number, y: number, z: number }, cy: number, sy: number, cp: number, sp: number, px: number }} lens
- *   where it is, which way it looks (cos, sin of its yaw and pitch), pixels a metre at a metre off (F)
+ *   where it is, which way it looks (cos, sin of its yaw and pitch), pixels a meter at a meter off (F)
  * @param {number} tol pixels
  */
 export function gridLodPick(L, out, lens, tol) {

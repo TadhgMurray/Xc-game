@@ -148,7 +148,7 @@ class RoomCore {
         if (p.room) {
           const text = JSON.stringify(m.data ?? null), data = text.length <= 2048 ? m.data : null;
           if (text === p.presenceText && data != null) break; // (the same again: nothing to tell anyone)
-          // (a socket's first presence goes round at once: it's who the socket says it is, needed before its first messages)
+          // (a socket's first presence goes around at once: it's who the socket says it is, needed before its first messages)
           const first = p.presenceText === undefined;
           p.presenceText = text; p.presence = data; this.peers(p.room, !first);
         }

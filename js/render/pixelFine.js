@@ -5,9 +5,9 @@
 // person is drawn again from the fine sprite, only where their proxy still shows in the
 // finished art frame:
 // - a cell (art pixel) belongs to the last person whose proxy was put there (`id`), and still
-//   shows them if its colour is the one the proxy put there (`col`);
+//   shows them if its color is the one the proxy put there (`col`);
 // - a fine pixel of the person in their own showing cell is drawn; a clear one there gets the
-//   colour of the nearest cell beside it that isn't them, or keeps someone behind them;
+//   color of the nearest cell beside it that isn't them, or keeps someone behind them;
 // - a fine pixel that spills into a cell that isn't theirs is drawn if that cell shows something
 //   drawn before them and a cell beside it shows them.
 // Pure array work, so it is tested without a canvas (tests/pixelPeople.test.js).
@@ -40,18 +40,18 @@ export function fineFactor(A, dpr = 1) {
 }
 
 /**
- * The proxy of a fine sprite: each art pixel takes the commonest colour of the fine pixels in it.
+ * The proxy of a fine sprite: each art pixel takes the commonest color of the fine pixels in it.
  * @param {Uint32Array} px @param {number} w @param {number} h @param {number} f @returns {Uint32Array}
  */
 export function proxyOf(px, w, h, f) {
   const pw = w / f, ph = h / f, out = new Uint32Array(pw * ph);
-  // (the colours of a cell in the order first seen, and how many of each: a Map cleared each cell cost more)
+  // (the colors of a cell in the order first seen, and how many of each: a Map cleared each cell cost more)
   const C = { cols: new Uint32Array(f * f), cnt: new Uint16Array(f * f) };
   for (let cy = 0; cy < ph; cy++) for (let cx = 0; cx < pw; cx++) out[cy * pw + cx] = cellMode(px, (cy * f) * w + cx * f, [w, f], C);
   return out;
 }
 /**
- * the commonest opaque colour of the f x f cell at px[at] (rows w apart), the first seen winning a tie; 0 if none
+ * the commonest opaque color of the f x f cell at px[at] (rows w apart), the first seen winning a tie; 0 if none
  * @param {Uint32Array} px @param {number} at @param {number[]} wf [w, f] @param {{ cols: Uint32Array, cnt: Uint16Array }} C scratch
  */
 function cellMode(px, at, [w, f], { cols, cnt }) {
@@ -101,7 +101,7 @@ export class FineLayer {
     this.buf = new Uint32Array(w * f * h * f); // the fine picture of the people, cleared after use
     /** @type {FineRec[]} */
     this.recs = [];
-    /** @type {Box[]} the fine pixels touched this frame, in a few boxes round the people */
+    /** @type {Box[]} the fine pixels touched this frame, in a few boxes around the people */
     this.boxes = [];
     /** @type {Uint32Array} */
     this.art = this.col; // while composing: the art frame, and the person being drawn
@@ -141,7 +141,7 @@ export class FineLayer {
     }
   }
   /**
-   * The colour of a cell beside q (fine pixel (gx, gy) in it) that doesn't show person idx,
+   * The color of a cell beside q (fine pixel (gx, gy) in it) that doesn't show person idx,
    * nearest first, or -1.
    * @param {Uint32Array} art @param {number} q @param {number} gx @param {number} gy @param {number} idx
    */
@@ -233,7 +233,7 @@ export class FineLayer {
 
 /**
  * Boxes that overlap or nearly touch, merged: the people in a few boxes that together cover
- * much less than the one box round them all.
+ * much less than the one box around them all.
  * @param {Box[]} boxes @param {number} [gap] @returns {Box[]}
  */
 function merge(boxes, gap = 6) {
@@ -264,7 +264,7 @@ const near3 = (a, b) => Math.abs(R8(a) - R8(b)) <= 3 && Math.abs(G8(a) - G8(b)) 
 
 const WARM = 0xffd6f6ff, COOL = 0xff341a18; // (255, 246, 214) and (24, 26, 52)
 /**
- * Pixel shading for a sprite, as a pixel artist would put it in by hand: each patch of colour
+ * Pixel shading for a sprite, as a pixel artist would put it in by hand: each patch of color
  * gets a light edge on the side the light comes from (lx: -1 from the left, 1 from the right, and
  * from above) and a shaded edge on the far side. Returns a new array.
  * @param {Uint32Array} px @param {number} w @param {number} h @param {number} [lx]
@@ -291,7 +291,7 @@ export function shadeSprite(px, w, h, lx = 1, { light = 0.2, dark = 0.2 } = {}) 
 /** each channel (0 to 255) moved a fifth of the way to the light's and the shade's: [warm r, g, b, cool r, g, b] */
 const TINT = [R8(WARM), G8(WARM), B8(WARM), R8(COOL), G8(COOL), B8(COOL)].map((t) =>
   Uint8Array.from({ length: 256 }, (_, c) => Math.round(c + (t - c) * 0.2)));
-/** is u (a pixel beside v, 0 off the sprite) the edge of v's patch: clear, or a colour far from v's @param {number} v @param {number} u */
+/** is u (a pixel beside v, 0 off the sprite) the edge of v's patch: clear, or a color far from v's @param {number} v @param {number} u */
 const edgeOf = (v, u) => {
   if (!(u >>> 24)) return true;
   const dr = (v & 255) - (u & 255), dg = ((v >>> 8) & 255) - ((u >>> 8) & 255), db = ((v >>> 16) & 255) - ((u >>> 16) & 255);

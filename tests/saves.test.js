@@ -121,7 +121,7 @@ test('saves: former rivals and head-to-heads are capped', () => {
   assert.equal(c.exRivals.length, RV.EX_MAX);
   assert.equal(c.exRivals.at(-1).ath.id, 'old29', 'the latest kept');
   assert.ok(Object.keys(c.h2h).length <= RV.H2H_MAX + c.rivals.length + c.mates.length + RV.EX_MAX);
-  for (const id of mine) assert.ok(c.h2h[id], 'rivals and team-mates keep theirs');
+  for (const id of mine) assert.ok(c.h2h[id], 'rivals and teammates keep theirs');
   assert.ok(c.h2h.x4 && !c.h2h.x0, 'the most-raced of the rest');
   // an old save with no caps is trimmed as it loads
   const old = wire(c); old.exRivals.push(...old.exRivals); for (let i = 0; i < 99; i++) old.h2h['y' + i] = { w: 1, l: 0, k: 'mate' };

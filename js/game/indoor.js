@@ -2,7 +2,7 @@
 // outdoor track season. Only some places have one:
 //   High school: the Northeast and the Midwest, where winter track is a school sport with
 //     league and state indoor meets. The West and Northwest keep a winter break.
-//   College: programmes whose conference holds an indoor championship (every conference in
+//   College: programs whose conference holds an indoor championship (every conference in
 //     the game except the Pac-12, whose schools have no conference indoor meet).
 //   Pros: an optional run of meets (the New Balance Indoor Grand Prix, the Millrose Games,
 //     the Valentine Invitational at BU, then the US Indoor Championships). Skip it and the

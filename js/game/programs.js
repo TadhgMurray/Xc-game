@@ -1,4 +1,4 @@
-// College programmes for career mode: conferences, coaches and their training philosophies, team
+// College programs for career mode: conferences, coaches and their training philosophies, team
 // culture, facilities, rosters and the season's national poll. The schools, conferences and regions
 // are real (2026 season); coaches, their philosophies and every athlete are invented.
 
@@ -55,12 +55,12 @@ export const CULTURE = {
 
 /**
  * @typedef {[string, string, string, string, number, number, string, string]} CollegeRow
- *   name, short, colours, prestige M/F, region, conf
+ *   name, short, colors, prestige M/F, region, conf
  */
 const ROWS = /** @type {CollegeRow[]} */ (COLLEGES);
 
 // Real conferences for the 2026 season, after realignment. `meet` names the championship where it
-// isn't "<short> Championship"; `members` are programme shorts.
+// isn't "<short> Championship"; `members` are program shorts.
 /** @typedef {{ name: string, short: string, meet?: string, members: string[] }} Conference */
 /** @type {Record<string, Conference>} */
 export const CONFERENCES = Object.fromEntries(Object.entries({
@@ -96,10 +96,10 @@ const HS_NEAR = {
 /** @param {string} hsRegion @param {string} region */
 export const isLocal = (hsRegion, region) => (HS_NEAR[hsRegion]?.close ?? [hsRegion]).includes(region);
 
-// Home courses: the programme's own course where the game has it (Wisconsin's Zimmer, Oklahoma
+// Home courses: the program's own course where the game has it (Wisconsin's Zimmer, Oklahoma
 // State's Greenwood, Virginia's Panorama Farms, Louisville's Tom Sawyer Park, Florida State's
 // Apalachee, Lehigh's for Penn State, Belmont Plateau for Philadelphia), else the nearest the game
-// has. A programme not listed takes its region's, in turn.
+// has. A program not listed takes its region's, in turn.
 /** @type {Partial<Record<string, string>>} */
 const HOME = {
   ORE: 'glendoveer', UW: 'glendoveer', WIS: 'zimmer', MICH: 'lavern', MSU: 'lavern', IND: 'lavern', IOWA: 'detweiller',
@@ -120,10 +120,10 @@ const HOME_COURSES = {
   'Great Lakes': ['lavern', 'zimmer'], Midwest: ['zimmer', 'lavern'], 'South Central': ['osu'],
     Mountain: ['mtsac', 'balboa'], West: ['glendoveer', 'balboa', 'mtsac'],
 };
-// programmes that live and train at altitude (roughly 4,300 ft and up)
+// programs that live and train at altitude (roughly 4,300 ft and up)
 const ALTITUDE = ['NAU', 'AFA', 'WYO', 'COLO', 'UNM', 'CLST', 'BYU', 'UTAH', 'MTST', 'UNCO', 'USU', 'WEB'];
 
-const COACHES = new NameBook(); // no two programmes share a coach's name or surname
+const COACHES = new NameBook(); // no two programs share a coach's name or surname
 /**
  * @param {CollegeRow} t
  * @param {number} i
@@ -131,8 +131,8 @@ const COACHES = new NameBook(); // no two programmes share a coach's name or sur
  */
 function build([name, short, c1, c2, prM, prF, region, conf], i) {
   const prestige = Math.max(prM, prF);
-  const rng = new RNG(hashStr('programme:' + short));
-  // the very best programmes lean to volume or balance; small ones are more varied
+  const rng = new RNG(hashStr('programme:' + short)); // (the old spelling kept: it seeds the rosters old saves have seen)
+  // the very best programs lean to volume or balance; small ones are more varied
   /** @type {PhilKey[]} */
   const phils = prestige >= 86 ? ['mileage', 'balanced', 'mileage', 'strength', 'speed']
     : ['mileage', 'speed', 'strength', 'balanced', 'development'];
@@ -166,7 +166,7 @@ export function legacyCoachNames() {
   }));
 }
 
-// The fictional schools of earlier versions, mapped to a real programme like them, so old saves load.
+// The fictional schools of earlier versions, mapped to a real program like them, so old saves load.
 /** @type {Record<string, string | undefined>} */
 export const LEGACY_IDS = {
   cCSU: 'cORE', cBRU: 'cWIS', cPTU: 'cSTAN', cMAU: 'cNAU', cBGA: 'cLOU', cAVU: 'cUNC', cGLU: 'cMICH', cOCU: 'cHARV',
@@ -196,7 +196,7 @@ export const confMembers = (p, sex) => conferenceOf(p).members.flatMap((s) => {
   return q && hasTeam(q, sex) ? [q.id] : [];
 });
 /**
- * A regional field: the region's programmes first, then its neighbours'.
+ * A regional field: the region's programs first, then its neighbors'.
  * @param {string} region
  * @param {Sex | null} [sex]
  */
@@ -224,8 +224,8 @@ export function distanceFromHome(homeRegion, p) {
 }
 
 /**
- * Bring a career save's programme ids up to date (the fictional schools of earlier versions become
- * real programmes). Returns true if anything changed.
+ * Bring a career save's program ids up to date (the fictional schools of earlier versions become
+ * real programs). Returns true if anything changed.
  * @param {Career} c
  */
 export function upgradeCareerIds(c) {
@@ -269,7 +269,7 @@ export function upgradeCareerIds(c) {
 }
 
 /**
- * Risk and gain modifiers for training under this programme.
+ * Risk and gain modifiers for training under this program.
  * @param {Program} p
  * @param {{ redshirt?: boolean }} [o]
  */
@@ -305,7 +305,7 @@ const SCHOL = { full: 'Full scholarship', partial: 'Partial scholarship', none: 
 /** @param {string | null | undefined} k */
 export const scholLabel = (k) => SCHOL[k ?? 'none'] ?? 'No scholarship';
 /**
- * What a programme can actually offer: Ivy League schools give no athletic scholarships.
+ * What a program can actually offer: Ivy League schools give no athletic scholarships.
  * @param {Program | null} p
  * @param {Schol} k
  * @returns {Schol}
@@ -326,7 +326,7 @@ function collegian(rng, { p, sex, level, yr, book }) {
 }
 
 /**
- * A programme's roster in a given season. Deterministic: the roster you saw on a visit is the one you join.
+ * A program's roster in a given season. Deterministic: the roster you saw on a visit is the one you join.
  * @param {number} seed
  * @param {Program} p
  * @param {Sex} sex
@@ -344,7 +344,7 @@ export function programRoster(seed, p, sex, season, n = 13) {
 }
 
 /**
- * Incoming freshmen for a programme, after its seniors graduate (`roster`: who they join).
+ * Incoming freshmen for a program, after its seniors graduate (`roster`: who they join).
  * @param {RNG} rng
  * @param {Program} p
  * @param {Sex} sex
@@ -368,8 +368,8 @@ export function projectedSpot(ath, roster) {
 }
 
 /**
- * Season strength for every programme, fixed for the season so results line up with the poll.
- * The men's and women's polls are separate; with no sex, each programme is ranked on its best team.
+ * Season strength for every program, fixed for the season so results line up with the poll.
+ * The men's and women's polls are separate; with no sex, each program is ranked on its best team.
  * @param {number} seed
  * @param {number} season
  * @param {Sex | null} [sex]

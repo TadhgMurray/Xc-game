@@ -121,7 +121,7 @@ function makeBuffers(a) {
 // White noise through a few band-pass filters was meant for a crowd and sounded like static. These are voices, made
 // once: each a buzz at a speaking pitch through the mouth's two lowest resonances, moving from vowel to vowel a
 // syllable at a time, so many of them together are the murmur of people talking (or, louder, higher and held, people
-// cheering). Every syllable wraps round the buffer's end, so it loops without a seam.
+// cheering). Every syllable wraps around the buffer's end, so it loops without a seam.
 const VOWELS = [[730, 1090], [530, 1840], [270, 2290], [570, 840], [300, 870], [500, 1500], [660, 1700], [440, 1020]];
 /** made a couple of milliseconds at a time (a generator: the caller lets the page breathe between) @param {AudioContext} a
  * @param {{ n: number, f0: number[], syl: number[], gap: number[], vol: number, rise: number, held: number, seed: number
@@ -136,7 +136,7 @@ function* voiceBuffer(a, o) {
     let t = Math.floor(rnd() * len), ph = 0, y1 = 0, y2 = 0, z1 = 0, z2 = 0, c1 = 0, c2 = 0;
     const r1 = 0.965, r2 = 0.95;
     let [F1, F2] = VOWELS[Math.floor(rnd() * VOWELS.length)];
-    while (t < len * 2) { // round the buffer and on a little, so its start is as busy as the rest
+    while (t < len * 2) { // around the buffer and on a little, so its start is as busy as the rest
       if (t >= len && rnd() < 0.5) break;
       const held = rnd() < o.held, dur = Math.floor(sr * (held ? between([0.45, 1.3]) : between(o.syl)));
       const [G1, G2] = VOWELS[Math.floor(rnd() * VOWELS.length)], f0 = base * (0.9 + rnd() * 0.2);
@@ -396,7 +396,7 @@ function packSteps(S, focus, dt, vol, dest) {
   for (const r of race.runners) {
     if (r === focus || r.done || r.v < 0.5) continue;
     const ds = r.s - focus.s, dl = (r.l ?? 0) - (focus.l ?? 0), d = Math.hypot(ds, dl);
-    if (d > 9 || ds < -6) continue; // the lens is a few metres behind: those well behind it go unheard
+    if (d > 9 || ds < -6) continue; // the lens is a few meters behind: those well behind it go unheard
     if (n++ > 14) break;
     if (Math.random() > dt / clamp(S.stepDt, 0.24, 0.5)) continue;
     const kind = surfaceAt(race, clamp(r.s, 0, race.D));

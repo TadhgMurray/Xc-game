@@ -1,7 +1,7 @@
 // The indoor venues: 200 m ovals under a roof, for the winter season and quick races.
 // They join TRACKS (see courses.js) with `indoor: true` and an `oval` (see oval.js): the
 // straight length, six lanes and the bank angle. `alt` is the venue's height above sea
-// level in metres; distance races at altitude are slower (see sim/race.js).
+// level in meters; distance races at altitude are slower (see sim/race.js).
 //
 // What is checked and what is assumed (see the README):
 //   The Armory: a banked six-lane 200 m Mondo track on the third floor of the Fort
@@ -19,7 +19,7 @@
 //   The TRACK at New Balance: a hydraulically banked 200 m track in Brighton, Boston; New
 //     Balance Nationals Indoor and the 2024 NCAA Indoor Championships.
 // Bank angles other than Albuquerque's are World Athletics' standard 10 degrees; lane widths
-// are 36 inches (0.915 m) except Albuquerque's 42 inches. Track colours are not claimed.
+// are 36 inches (0.915 m) except Albuquerque's 42 inches. Track colors are not claimed.
 
 import { ovalOf, ovalSections, ovalMapPts } from './oval.js';
 import { MILE, TWO_MILE } from './events.js';
@@ -30,7 +30,7 @@ export { MILE, TWO_MILE };
 /** @typedef {import('../sim/types.js').Stand} Stand */
 /** @typedef {import('../sim/types.js').Theme} Theme */
 
-// lap metres, turn one 0-64.6, back straight 64.6-100, turn two 100-164.6, home 164.6-200
+// lap meters, turn one 0-64.6, back straight 64.6-100, turn two 100-164.6, home 164.6-200
 /** @type {Stand[]} */
 const SEAT = [[164.6, 200, 13, 8, 'arena'], [0, 64.6, 8, 6, 'arena'], [64.6, 100, 13, 8, 'arena'],
     [100, 164.6, 8, 6, 'arena']];

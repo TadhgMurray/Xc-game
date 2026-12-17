@@ -24,7 +24,7 @@ const DIVS = /** @type {Record<string, {sex:Sex, tier:Tier}>} */ (DIVISIONS);
 const HS = HS_TEAMS;
 
 /**
- * @param {(string|number)[]} t a [name, short, colour, colour, ...] row from names.js @param {string} [idPrefix]
+ * @param {(string|number)[]} t a [name, short, color, color, ...] row from names.js @param {string} [idPrefix]
  * @returns {Team}
  */
 export function teamFromTuple(t, idPrefix = 't') {

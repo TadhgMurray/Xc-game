@@ -1,5 +1,5 @@
 // The look of the screens around the race: the pixel runner drawn with the race's own sprite
-// code (the career hub's player card, the profile), and a course's colours for the pixel strip
+// code (the career hub's player card, the profile), and a course's colors for the pixel strip
 // at the foot of its page header and start sheet (css/style.css: .band, .st-head).
 //
 // A page asks for a runner with <canvas class="sprite" data-sprite="career|profile">. A watcher
@@ -18,7 +18,7 @@ import { shownCareer } from '../game/records.js';
  * @typedef {{ theme?: { grass?: string, back?: string, trees?: string }, indoor?: boolean, track?: boolean, surface?: string }} CourseLookOf
  */
 
-// trees in the strip, by the course's tree type: the colour the race draws them in, roughly
+// trees in the strip, by the course's tree type: the color the race draws them in, roughly
 /** @type {Record<string, string>} */
 const TREE = { autumn: '#9a5a2c', bare: '#6b5a4a', conifer: '#2f5a3a', eucalyptus: '#6f8466', palm: '#4f7a3a', poplar: '#4c7a34' };
 
@@ -40,7 +40,7 @@ export function courseLook(c) {
 const PLAIN = { skin: '#c68a5e', hair: '#2e211a', hairStyle: 'short', height: 1.74, shoe: '#ff5a36', sock: '#ffffff', gait: 1, arm: 1 };
 
 /** @typedef {{ w: number, h: number, frames: (HTMLCanvasElement | OffscreenCanvas)[] }} Frames */
-// The frames of a runner's stride as pixel sprites, k art pixels to the metre, drawn by the
+// The frames of a runner's stride as pixel sprites, k art pixels to the meter, drawn by the
 // race's own sprite code. Every screen that shows a runner outside the race uses these (the
 // career card and profile here, the animated previews in careerCreate.js).
 /** @type {Map<string, Frames>} */

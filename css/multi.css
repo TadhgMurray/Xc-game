@@ -1,7 +1,7 @@
 /* Multiplayer: the players' rows on the quick race sheet, the lobby, and the race console with
    more than one person in it (js/ui/quickMulti.js, lobby.js, multi.js). */
 
-/* ---------- kits ---------- */
+/* ---------- uniforms ---------- */
 .kits { display: flex; flex-wrap: wrap; gap: 6px; }
 .kit { appearance: none; width: 38px; height: 38px; padding: 0; border: 2px solid var(--ink); border-radius: 0; cursor: pointer; background: linear-gradient(135deg, var(--k1) 0 62%, var(--k2) 62%); }
 .kit.on { outline: 3px solid var(--ink); outline-offset: 2px; }
@@ -103,7 +103,7 @@ span.mp-name { font-weight: 700; }
 .mp-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: auto; }
 .mp-btns .cbtn { min-height: 48px; font-size: 16px; padding: 4px; touch-action: none; }
 .mp-btns .cbtn.on { background: #fff; color: var(--ink); }
-.mp-side.r .mp-btns { direction: rtl; } /* mirrored: the same buttons, the other way round */
+.mp-side.r .mp-btns { direction: rtl; } /* mirrored: the same buttons, the other way around */
 .mp-touch .hud-top { left: var(--sw); right: var(--sw); }
 .mp-touch .console { left: var(--sw); right: var(--sw); grid-template-columns: minmax(0, 1fr); padding: 4px 8px; gap: 4px; }
 .mp-touch .console .pl-place, .mp-touch .console .mini, .mp-touch .console .mp-panels { display: none; }

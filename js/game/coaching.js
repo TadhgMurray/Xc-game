@@ -162,7 +162,7 @@ const QUAL = /** @type {Record<string, number>} */ ({ base: 0.5, threshold: 0.9,
  * @param {'hs' | 'college' | 'pro'} tier @param {{ base: number, qual: number, mix?: number, resp: number, qr: number }} o
  */
 export function trainLift(tier, { base, qual, mix = 0, resp, qr }) {
-  const M = MILES[tier], ref = M.def * 0.65, hi = M.def * 1.5; // ref: about what a usual programme builds
+  const M = MILES[tier], ref = M.def * 0.65, hi = M.def * 1.5; // ref: about what a usual program builds
   const eff = base <= hi ? base : hi + (base - hi) * 0.5;
   const miles = (eff - ref) * MPW_POT[tier] * resp, work = ((qual - 0.6) * 14 + mix) * qr;
   return { miles, work, lift: clamp(miles + work, -20, 26) };
@@ -190,7 +190,7 @@ export function mileCeiling(a, tier) {
  * workouts less. But only partly, and each by their own share, so the fast, well-trained runner is
  * usually still the better one, and now and then the raw one passes them.
  * @param {TeamRunner} a @param {'hs' | 'college' | 'pro'} tier @param {RNG} rng @param {number} mi their miles a week
- * @param {number} q the quality of their work till now (0.3 none to 0.8 a good programme)
+ * @param {number} q the quality of their work till now (0.3 none to 0.8 a good program)
  */
 export function background(a, tier, rng, mi, q) {
   ensureRunner(a);
@@ -236,7 +236,7 @@ function rampOn(d, a) {
   if (next >= g.miles) delete a.plan; else a.plan.miles = next;
 }
 
-// The coach's plan for each group, by phase towards the championship being peaked for; on the
+// The coach's plan for each group, by phase toward the championship being peaked for; on the
 // track the sharp end is track sessions, as in the career.
 /** @typedef {'base' | 'build' | 'sharpen' | 'taper' | 'hold'} Phase */
 /** @type {Record<Phase, string[]>} */
@@ -295,7 +295,7 @@ const LOAD_Q = { easy: 0.85, normal: 1, push: 1.08 };
 const recent = (a) => { const h = (a.miHist ?? []).slice(-4); return h.length ? h.reduce((s, x) => s + x, 0) / h.length : mpw(a); };
 /**
  * How big a jump this week's miles are, 1.25 and up a risk (15 a week counts as nothing: anyone can start
- * there). Back up towards their peak, half as much again as the last month is safe; past it, only about
+ * there). Back up toward their peak, half as much again as the last month is safe; past it, only about
  * a twentieth more a week.
  * @param {TeamRunner} a @param {number} miles
  */

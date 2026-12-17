@@ -286,7 +286,7 @@ function livePage(app, title, body, onLeave) {
 const setBody = (html) => { const b = q('#lv-body'); if (b) b.innerHTML = html; };
 
 /** @typedef {{ pid: string, host?: boolean, ready?: boolean, name: string, kit: string }} LobbyPlayer */
-/** this game's kit, as its session has it @param {{ me: { kit: string } | null }} S */
+/** this game's uniform, as its session has it @param {{ me: { kit: string } | null }} S */
 const myKit = (S) => /** @type {{ kit: string }} */ (S.me).kit;
 /** @typedef {Race & { _done?: boolean }} LiveRace a league race, once it has been recorded (_done) */
 /**

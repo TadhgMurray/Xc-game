@@ -242,7 +242,7 @@ export function collegeCareerSchedule(prog, season, sex = null) {
   const host = /** @type {Program} */ (members[season % members.length]);
   const early = Object.hasOwn(EARLY, prog.region) ? EARLY[prog.region] : EARLY.Northeast;
   const ncaa = ncaaCourse(season), region = prog.region;
-  // teams get fitter through the autumn, as yours does: fields are a little stronger every week
+  // teams get fitter through the fall, as yours does: fields are a little stronger every week
   /** @param {number} week @param {number} x */
   const L = (week, x) => +(x + (week - 1) * DRIFT).toFixed(2);
   return [

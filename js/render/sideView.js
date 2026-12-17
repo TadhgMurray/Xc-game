@@ -53,7 +53,7 @@ export function drawSide(sc, ctx, s0, s1, dt) {
   drawWet(sc, ctx, s0, s1);
   drawFeatures(sc, ctx, s0, s1, 'back');
   drawRunners(sc, ctx, s0, s1, dt);
-  // the front verge: a soft bank of grass below the course edge, and the near tape
+  // the front shoulder: a soft bank of grass below the course edge, and the near tape
   if (!sc.course.track) {
     ctx.fillStyle = rgba(shade(sc.theme.rough, -0.35), 0.35);
     ctx.beginPath();
@@ -238,7 +238,7 @@ function ground(sc, ctx, s0, s1) {
   ctx.beginPath(); ctx.moveTo(0, H);
   for (let s = s0; s <= s1 + step; s += step) ctx.lineTo(sc.sx(s), topY(s));
   ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
-  if (isXc(sc)) sideMapGround(sc, ctx, s0, s1); // a venue with a map: its lawns, car parks, raised field
+  if (isXc(sc)) sideMapGround(sc, ctx, s0, s1); // a venue with a map: its lawns, parking lots, raised field
   if (isXc(sc)) sideField(sc, ctx, s0, s1); // patches, mown stripes, fallen leaves
   if (sc.side && sc.pixel) pxFieldSide(sc, ctx, s0, s1); // tufts, clover, bare spots (pixelGround.js)
   if (isXc(sc)) xcTrackGround(sc, ctx, s0, s1);
@@ -254,7 +254,7 @@ function ground(sc, ctx, s0, s1) {
   if (!sc.pixel) grass(sc, ctx, s0, s1); // (the pixel style has its own tufts)
 }
 
-/** Where a cross country course finishes on a track: the infield's mown turf beyond it, the grey apron before it.
+/** Where a cross country course finishes on a track: the infield's mown turf beyond it, the gray apron before it.
  * @param {Scene} sc @param {Ctx} ctx @param {number} s0 @param {number} s1 */
 function xcTrackGround(sc, ctx, s0, s1) {
   const tr = sc.track, D = tr.D, top = sc.topDepth;
@@ -323,7 +323,7 @@ function backObjects(sc, ctx, s0, s1) {
 }
 
 /** a bridge railing: steel posts every 2.5 m, a top rail and a mid rail, standing on the deck
- * edge at depth d(s) (or on the parapet, lifted by `lift` metres) @param {Scene} sc @param {Ctx} ctx
+ * edge at depth d(s) (or on the parapet, lifted by `lift` meters) @param {Scene} sc @param {Ctx} ctx
  * @param {import('./sceneTypes.js').SceneFeature} f @param {(s: number) => number} depthFn
  * @param {[number, number]} lh  the lift and the railing's height */
 export function drawRailing(sc, ctx, f, depthFn, [lift, ht]) {
@@ -351,7 +351,7 @@ export function drawRailing(sc, ctx, f, depthFn, [lift, ht]) {
 /** the course tape on its posts, with a flag on some @param {Scene} sc @param {Ctx} ctx
  * @param {[number, number]} range @param {DepthFn} depthFn0 @param {boolean} back */
 function drawTape(sc, ctx, [s0, s1], depthFn0, back) {
-  if (sc.course.track) return; // a track has kerbs and lane lines, not tape
+  if (sc.course.track) return; // a track has curbs and lane lines, not tape
   // at Mt. SAC its own fences and walls stand where they are, and the tape only where there are none
   const mtsac = sc.course.id === 'mtsac', side = back ? -1 : 1;
   /** @type {DepthFn} */
@@ -395,7 +395,7 @@ function drawTape(sc, ctx, [s0, s1], depthFn0, back) {
  * @param {DepthFn} depthFn @param {number} side */
 function sideFences(sc, ctx, [s0, s1], depthFn, side) {
   const ppm = sc.ppm;
-  /** a run of one kind as screen points at height h (metres) @param {string} kind @param {number} h */
+  /** a run of one kind as screen points at height h (meters) @param {string} kind @param {number} h */
   const runsOf = (kind, h) => {
     const runs = /** @type {number[][]} */ ([[]]);
     for (let s = Math.floor(s0) - 1; s <= s1 + 1; s += 0.5) {
@@ -456,7 +456,7 @@ function sideFences(sc, ctx, [s0, s1], depthFn, side) {
 }
 
 // ------------------------------------------------------------------ the course
-/** the colour of the ground at slice i, shaded by its grade unless `graded` is false @param {Scene} sc
+/** the color of the ground at slice i, shaded by its grade unless `graded` is false @param {Scene} sc
  * @param {number} i @param {boolean} [graded] */
 function surfaceColor(sc, i, graded = true) {
   const tr = sc.track, th = sc.theme, t = tr.terr[i];
@@ -471,17 +471,17 @@ function surfaceColor(sc, i, graded = true) {
   if (t === 'grass' && mud > 0.15) c = mix(c, '#5a4330', mud * 0.5);
   return graded ? shade(c, clamp(tr.grade[i] * 1.6 * -sc.sunDir, -0.16, 0.16)) : c;
 }
-/** the course's surface, a slice a metre, feathered between surfaces
+/** the course's surface, a slice a meter, feathered between surfaces
  * @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b */
 function surface(sc, ctx, a, b) {
   const tr = sc.track, D = tr.D, bank = !!sc.geom?.bank;
   for (let s = a; s < b; s++) {
     const i = tr.idx(clamp(s, 0, D)), w = tr.widthAt(clamp(s, 0, D)), w2 = tr.widthAt(clamp(s + 1, 0, D));
-    // (in the pixel style no five-metre mowing bands and no shading by grade: each metre's slightly
-    // different colour was snapped to the palette as a hard-edged block on the course)
+    // (in the pixel style no five-meter mowing bands and no shading by grade: each meter's slightly
+    // different color was snapped to the palette as a hard-edged block on the course)
     let c = surfaceColor(sc, i, !sc.pixel);
     if (!sc.pixel && tr.terr[i] === 'grass' && Math.floor(s / 5) % 2) c = shade(c, 0.045);
-    // feather a change of surface over a few metres rather than a ruled edge
+    // feather a change of surface over a few meters rather than a ruled edge
     for (let k = 1; k <= 3; k++) {
       const j = [tr.idx(clamp(s - k, 0, D)), tr.idx(clamp(s + k, 0, D))].find((q) => tr.terr[q] !== tr.terr[i]);
       if (j !== undefined) { c = mix(c, surfaceColor(sc, j, !sc.pixel), 0.5 * (1 - (k - 0.5) / 3.5)); break; }
@@ -499,16 +499,16 @@ function drawCourse(sc, ctx, s0, s1) {
   surface(sc, ctx, a, b);
   if (isXc(sc)) sideCourse(sc, ctx, a, b); // the running line: trampled, worn, muddy
   if (sc.side && sc.pixel) pxCourseSide(sc, ctx, a, b);
-  // the track: its grain and wear, lane lines and the kerb, the painted marks, the infield
+  // the track: its grain and wear, lane lines and the curb, the painted marks, the infield
   // with its field-event areas, and the far side of the oval (trackScenery.js)
   if (sc.course.track) sideTrack(sc, ctx, a, b, s0, s1);
-  else xcTrackLanes(sc, ctx, a, b); // a cross country finish on a track (Mt. SAC): its lane lines and kerb
+  else xcTrackLanes(sc, ctx, a, b); // a cross country finish on a track (Mt. SAC): its lane lines and curb
   for (let m = a; m < b; m++) courseDetail(sc, ctx, m);
   woodsShade(sc, ctx, s0, s1);
   lines(sc, ctx, s0, s1);
 }
 
-/** The lane lines of a track a cross country course finishes on, and the white kerb inside lane one (the far edge).
+/** The lane lines of a track a cross country course finishes on, and the white curb inside lane one (the far edge).
  * @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b */
 function xcTrackLanes(sc, ctx, a, b) {
   const tr = sc.track, D = tr.D;
@@ -523,7 +523,7 @@ function xcTrackLanes(sc, ctx, a, b) {
   }
 }
 
-/** a metre's detail: mud ruts and puddles, leaf litter, paving @param {Scene} sc @param {Ctx} ctx @param {number} m */
+/** a meter's detail: mud ruts and puddles, leaf litter, paving @param {Scene} sc @param {Ctx} ctx @param {number} m */
 function courseDetail(sc, ctx, m) {
   const tr = sc.track, ppm = sc.ppm, th = sc.theme, i = tr.idx(clamp(m, 0, tr.D)), w = tr.widthAt(clamp(m, 0, tr.D));
   const mud = tr.goingAt(i)?.firm ?? tr.mudAt(i), t = tr.terr[i]; // the churned line itself is sideCourse's

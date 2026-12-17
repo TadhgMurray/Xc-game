@@ -9,7 +9,7 @@ export { AUTUMN };
 /** @typedef {CanvasRenderingContext2D} Ctx */
 /**
  * What every backdrop draws with: the context, the tile's size, its random stream, the three
- * hazes of the theme's colour and helpers for a ridge line, a row of buildings and wrapping.
+ * hazes of the theme's color and helpers for a ridge line, a row of buildings and wrapping.
  * @typedef {object} Kit
  * @property {Ctx} x
  * @property {number} w
@@ -88,7 +88,7 @@ const KINDS = {
   plains: ({ x, w, h, far, mid, ridge, seed, dots }) => {
     ridge(far, h * 0.94, h * 0.08, 0.2, seed);
     dots(mid, 0.96);
-    // (water tower and silo as tall as they stand kilometres off: at half the strip they towered over the course)
+    // (water tower and silo as tall as they stand kilometers off: at half the strip they towered over the course)
     const wt = w * 0.4; x.fillStyle = mid; x.fillRect(wt + 1, h * 0.8, 1.5, h * 0.18);
     x.fillRect(wt + 8, h * 0.8, 1.5, h * 0.18);
     x.beginPath(); x.ellipse(wt + 5, h * 0.78, 8, 5, 0, 0, TAU); x.fill();
@@ -147,7 +147,7 @@ const KINDS = {
   },
   raceway: ({ x, w, h, haze, far, mid, ridge, seed, dots }) => {
     ridge(far, h * 0.8, h * 0.2, 0.3, seed);
-    // (the mountain the circuit climbs as high as it stands from a few kilometres off, its road a thin pale line: up
+    // (the mountain the circuit climbs as high as it stands from a few kilometers off, its road a thin pale line: up
     // to nine tenths of the strip it was a great flat slope with straight edges over the course, a white zigzag on it)
     const mx = w * 0.5, Y = (/** @type {number} */ f) => h - (1 - f) * h * 0.45; x.fillStyle = mid;
     x.beginPath(); x.moveTo(mx - 600, h); x.quadraticCurveTo(mx - 200, Y(0.1), mx + 80, Y(0.12));
@@ -167,8 +167,8 @@ const KINDS = {
       wrap(() => { x.fillStyle = wall; x.fillRect(fx, h - fh, fw, fh); poly(x, roof, fx - 4, h - fh, fx + fw / 2,
         h - fh - 12, fx + fw + 4, h - fh); });
     }
-    // (the church tower and the poplars of the windbreaks as tall as they stand kilometres off: at half the strip's
-    // height and more, they were pale spikes standing up into the sky all round)
+    // (the church tower and the poplars of the windbreaks as tall as they stand kilometers off: at half the strip's
+    // height and more, they were pale spikes standing up into the sky all around)
     const tx = w * 0.55, t0 = h * 0.78; x.fillStyle = wall; x.fillRect(tx, t0, 10, h - t0);
     poly(x, roof, tx - 1, t0, tx + 5, t0 - h * 0.05, tx + 11, t0);
     x.fillStyle = shade(wall, -0.2); x.fillRect(tx + 3, t0 + 3, 4, 5);
@@ -184,7 +184,7 @@ const KINDS = {
     const trunk = mix(shade(th.back, -0.3), haze, 0.35), crown = mix(shade(th.back, -0.12), haze, 0.3),
       crown2 = mix(shade(th.back, -0.22), haze, 0.3);
     for (let i = 0; i < 170; i++) {
-      // (as tall as the wood's own trees stand on the skyline, a kilometre and more off: at three or four times that,
+      // (as tall as the wood's own trees stand on the skyline, a kilometer and more off: at three or four times that,
       // their crowns were scattered green blobs up the whole sky)
       const px = R.range(0, w), tall = R.range(0.14, 0.26) * h, cw = R.range(4, 8), lean = R.range(-1, 1);
       const tufts = [0, 1, 2, 3].map(() => [R.range(-cw * 0.6, cw * 0.6), R.range(-1.5, 3), cw * R.range(0.35, 0.6),
@@ -222,7 +222,7 @@ function prairie({ x, w, h, R, haze, far, th, ridge, seed, wrap }) {
     base + 1, px, base - ch, px + 3, base + 1)); }
   const tc = mix('#dcd8cf', haze, 0.45), wt = w * 0.62;
   x.strokeStyle = tc; x.lineWidth = 1.5;
-  // (as tall as they stand kilometres off, like the farms' church: at half the strip they towered over the course)
+  // (as tall as they stand kilometers off, like the farms' church: at half the strip they towered over the course)
   x.lineWidth = 1;
   for (const d of [-5, -1.5, 1.5, 5]) polyline(x, wt + d, base, wt + d * 0.5, h * 0.76);
   x.fillStyle = tc; x.fillRect(wt - 1, h * 0.76, 2, base - h * 0.76);
@@ -370,7 +370,7 @@ export function makeBackdrop(sc, w, h, kind, realHills = false) {
   return c;
 }
 
-/** The sky's clouds, a tile that wraps: puffs on a clear day, grey streaks otherwise.
+/** The sky's clouds, a tile that wraps: puffs on a clear day, gray streaks otherwise.
  * @param {Scene} sc @param {number} w @param {number} h */
 export function makeClouds(sc, w, h) {
   const [c, x] = sc.canvas(w, h), R = new RNG(sc.seed + 3), wx = sc.course.weather;

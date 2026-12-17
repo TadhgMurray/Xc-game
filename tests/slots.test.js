@@ -134,7 +134,7 @@ test('slots: coaching saves the same way', () => clean(() => {
   assert.ok(M.dynastySlots.activate(a.slot));
   assert.equal(M.loadDynasty().coach, 'Coach A');
   assert.equal(M.dynastySlots.latest()?.id, a.slot);
-  M.deleteDynasty(); // Retire from coaching: this programme only
+  M.deleteDynasty(); // Retire from coaching: this program only
   assert.deepEqual(M.dynastySlots.list().map((s) => s.id), [b.slot]);
   assert.ok(M.dynastySlots.activate(b.slot));
   assert.equal(M.loadDynasty().coach, 'Coach B');

@@ -1,7 +1,7 @@
 // The course surface in the cross country side view: grass outside the trail where a start
 // field or a funnel widens it, mown stripes, the running line trampled pale and worn to earth on
 // climbs and bends, churned to dark wet mud with shine, footprints and water in the ruts, and on
-// trails grass creeping in at the edges, a packed centre, roots in the woods. And puddles.
+// trails grass creeping in at the edges, a packed center, roots in the woods. And puddles.
 
 import { clamp, lerp, mix, shade, rgba } from '../util.js';
 import { TAU, hash, vn } from './sceneryShared.js';
@@ -9,7 +9,7 @@ import { TAU, hash, vn } from './sceneryShared.js';
 /** @typedef {import('./sideScenery.js').XcScene} XcScene */
 /** @typedef {import('./sceneryShared.js').SceneTrack} SceneTrack */
 /**
- * A metre of the course: position, width, the running line, terrain, mud and wear, grade,
+ * A meter of the course: position, width, the running line, terrain, mud and wear, grade,
  * whether a start field or funnel widens a trail here, and the trail's own width.
  * @typedef {{ s: number, w: number, lc: number, t: string, mud: number, k: number, g: number, wide: boolean,
  *   nat: number }} Pt
@@ -31,7 +31,7 @@ const ROUGH = new Set(['holyrood', 'parliament', 'elgoibar', 'italica', 'bathurs
  */
 export const mown = (sc,
     s) => !ROUGH.has(sc.course.id) && sc.track.terr[sc.track.idx(clamp(s, 0, sc.track.D))] === 'grass';
-const OFF = 1e9; // a band edge that leaves a metre out
+const OFF = 1e9; // a band edge that leaves a meter out
 /** The line most runners take: wanders a little across the course. @param {number} s @param {number} w */
 export const lineC = (s, w) => w * 0.5 + (vn(s / 27, 401) - 0.5) * Math.min(w * 0.35, 5);
 /**
@@ -50,7 +50,7 @@ export function lineAt(tr, m, w, i) {
 }
 
 /**
- * Over the course surface (after its colour and texture, before the ruts, puddles and leaves).
+ * Over the course surface (after its color and texture, before the ruts, puddles and leaves).
  * @param {XcScene} sc @param {CanvasRenderingContext2D} ctx @param {number} a @param {number} b
  */
 export function sideCourse(sc, ctx, a, b) {
@@ -117,7 +117,7 @@ function widened(C) {
   const trail = [(p) => p.lc - half(p), (p) => p.lc + half(p)];
   bandWhere(C, th.dirt, wide, trail);
 }
-/** Mown stripes on the grass: the stripe that crosses each metre, sampled across it. @param {Surface} C */
+/** Mown stripes on the grass: the stripe that crosses each meter, sampled across it. @param {Surface} C */
 function stripes({ sc, ctx, pts }) {
   if (sc.pixel) return; // the palette pass turns faint stripes into hard-edged boxes
   const B = 4.5, T = 0.85, n = 6, ppm = sc.ppm;
@@ -273,7 +273,7 @@ function mud(C) {
   ruts(C);
 }
 /**
- * Streaks of shine on one metre, out to `reach` either side of the line.
+ * Streaks of shine on one meter, out to `reach` either side of the line.
  * @param {Surface} C @param {Pt} p @param {[number, number, number]} o reach, streak height, first streak
  */
 function shine({ sc, ctx, wetNow }, p, [reach, wd, n0]) {
@@ -332,7 +332,7 @@ export function drawPuddle(sc, ctx, x, y, rx, ry, n, rain = 0) {
   };
   ctx.fillStyle = 'rgba(30,21,14,0.4)'; blob(x, y + ry * 0.35, rx * 1.06, ry * 1.15); ctx.fill(); // the wet near bank
   const g = ctx.createLinearGradient(0, y - ry, 0, y + ry);
-  // muddy water: the sky in it darkened toward the ground (pale, it read as a grey slab)
+  // muddy water: the sky in it darkened toward the ground (pale, it read as a gray slab)
   g.addColorStop(0, rgba(mix(mix(th.sky[1], '#5a6058', 0.45), th.dirt, 0.3), 0.8));
   g.addColorStop(1, rgba(mix(mix(th.sky[0], '#262c30', 0.6), th.dirt, 0.3), 0.8));
   ctx.fillStyle = g; blob(x, y, rx, ry); ctx.fill();

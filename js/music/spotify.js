@@ -58,7 +58,7 @@ export async function finishSignIn() {
   sessionStorage.removeItem('harrier.spv');
   history.replaceState(null, '', redirectUri() + location.hash);
   if (!saved || saved.state !== state) return code ? 'That sign-in came back without the request it answers. Try again.' : 'none';
-  if (err) return err === 'access_denied' ? 'Spotify sign-in was cancelled.' : `Spotify said: ${err}`;
+  if (err) return err === 'access_denied' ? 'Spotify sign-in was canceled.' : `Spotify said: ${err}`;
   const r = await fetch(TOKEN, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'authorization_code', code: /** @type {string} */ (code), redirect_uri: redirectUri(), client_id: clientId(), code_verifier: saved.v }) });
   if (!r.ok) return `Spotify didn't accept the sign-in (${r.status}). Check the client ID and that ${redirectUri()} is a redirect URI of the app.`;

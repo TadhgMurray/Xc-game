@@ -1,11 +1,11 @@
 // The pixel style's palette pass on the GPU. Each frame of art pixels is snapped to the scene's
-// palette (pixel.js Quantizer) by a WebGL shader looking colours up in a 64x64x64 table, instead
+// palette (pixel.js Quantizer) by a WebGL shader looking colors up in a 64x64x64 table, instead
 // of reading the frame back and remapping it pixel by pixel in JavaScript. Reading back forced
 // the art canvas to be drawn on the CPU and stalled every frame; with this it stays on the GPU.
-// The table holds, for each colour cell (6 bits a channel), its palette colour, or "leave it"
-// (alpha 0) where the colour is far from every palette colour or a sprite's own colour lies in
+// The table holds, for each color cell (6 bits a channel), its palette color, or "leave it"
+// (alpha 0) where the color is far from every palette color or a sprite's own color lies in
 // the cell (Quantizer.keep). First a smoothed edge pixel is given to one side of its edge, so edges
-// stay crisp instead of fringed with in-between colours. Without WebGL the JavaScript pass stays (scene.js finish).
+// stay crisp instead of fringed with in-between colors. Without WebGL the JavaScript pass stays (scene.js finish).
 
 /** @typedef {import('./pixel.js').Quantizer} Quantizer */
 
@@ -62,7 +62,7 @@ export function gpuQuantOk() {
   return ok;
 }
 
-/** the table index of colour 0xRRGGBB @param {number} rgb */
+/** the table index of color 0xRRGGBB @param {number} rgb */
 const cellOf = (rgb) => {
   const r = (rgb >>> 18) & 63, g = (rgb >>> 10) & 63, b = (rgb >>> 2) & 63;
   return ((b >> 3) * 64 + g) * 512 + (b & 7) * 64 + r;
@@ -115,10 +115,10 @@ export class GpuQuant {
     this.lut = new Uint8Array(512 * 512 * 4);
     this.built = false; this.dirty = false; /** @type {number | undefined} */ this.bAt = undefined;
     this.lutUp = false;
-    // the table's rows a new sprite colour changed since the last upload (only those go up: the span from the first to
+    // the table's rows a new sprite color changed since the last upload (only those go up: the span from the first to
     // the last of them was often most of the table, half a megabyte a frame while new sprites were being made)
     this.rowDirty = new Uint8Array(512); this.rows = /** @type {number[]} */ ([]);
-    q.onKeep = (rgb) => { // a sprite's colour: its cell is left as it is
+    q.onKeep = (rgb) => { // a sprite's color: its cell is left as it is
       if (!this.built) return; // build() reads keepBits at the end
       const i = cellOf(rgb) * 4;
       if (this.lut[i + 3]) {
@@ -141,7 +141,7 @@ export class GpuQuant {
     }
     this.bAt = b0 + 2;
     if (this.bAt < 64) return false;
-    // the sprite colours kept so far
+    // the sprite colors kept so far
     const kb = q.keepBits;
     for (let j = 0; j < kb.length; j++) {
       const bits = kb[j];
@@ -174,7 +174,7 @@ export class GpuQuant {
     if (this.dirty) {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      // the whole table once; after, only the rows a new sprite colour changed, a run of rows near each other at a time
+      // the whole table once; after, only the rows a new sprite color changed, a run of rows near each other at a time
       if (!this.lutUp) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 512, 512, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.lut); this.lutUp = true; }
       else {
         const R = this.rows.sort((a, b) => a - b);

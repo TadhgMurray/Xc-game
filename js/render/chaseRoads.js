@@ -1,6 +1,6 @@
-// The roads and buildings round a course (OpenStreetMap, js/data/osm via lidar.js) for the 3D behind view: asphalt
-// strips on the land as drawn with their lane lines, houses as walls and a hipped roof, and traffic on the motorways.
-// Each is vertices of the ground's mesh format (chaseGL.js): position, colour, texture weights (none: plain colour),
+// The roads and buildings around a course (OpenStreetMap, js/data/osm via lidar.js) for the 3D behind view: asphalt
+// strips on the land as drawn with their lane lines, houses as walls and a hipped roof, and traffic on the highways.
+// Each is vertices of the ground's mesh format (chaseGL.js): position, color, texture weights (none: plain color),
 // normal, 13 floats.
 
 import { clamp } from '../util.js';
@@ -40,7 +40,7 @@ function sample(xy, bridge, hz) {
     const z0 = hz(x[0], y[0]), z1 = hz(x[m - 1], y[m - 1]), T = L[m - 1] || 1;
     for (let k = 0; k < m; k++) z.push(z0 + ((z1 - z0) * L[k]) / T);
   } else {
-    // across its width the land is levelled to its middle (a road is cut and filled flat across)
+    // across its width the land is leveled to its middle (a road is cut and filled flat across)
     for (let k = 0; k < m; k++) z.push(hz(x[k], y[k]));
   }
   return { x, y, z, nx, ny, L };
@@ -49,7 +49,7 @@ function sample(xy, bridge, hz) {
 /**
  * The sampled line with only the points it needs: where it is straight and even, a point every 2 m drew the same strip
  * as one every 40 (a long way of road was most of the 3D picture's triangles). A point is kept where the line through
- * it bends, or the land under it does, by more than a few centimetres. @param {ReturnType<typeof sample>} q
+ * it bends, or the land under it does, by more than a few centimeters. @param {ReturnType<typeof sample>} q
  * @returns {ReturnType<typeof sample>}
  */
 function thin(q) {
@@ -74,7 +74,7 @@ function thin(q) {
 }
 
 /**
- * The roads' asphalt and their paint, and the railways. @param {{ roads: any[][], rails?: number[][] }} osm @param {(x: number, y: number) => number} hz
+ * The roads' asphalt and their paint, and the railroads. @param {{ roads: any[][], rails?: number[][] }} osm @param {(x: number, y: number) => number} hz
  * @returns {{ road: { V: Float32Array, I: Uint32Array }, paint: { V: Float32Array, I: Uint32Array }, lanes: Lane[] }}
  */
 export function roadGeom(osm, hz) {
@@ -85,7 +85,7 @@ export function roadGeom(osm, hz) {
   /** @type {Lane[]} */ const lanes = [];
   /** a strip along a sampled line between two offsets from its middle, onto (V, I) @param {ReturnType<typeof sample>} q
    * @param {number} o0 @param {number} o1 @param {[number, number, number]} c @param {number} lift @param {number[]} VV
-   * @param {number[]} II @param {number[] | null} dash [on, period] metres */
+   * @param {number[]} II @param {number[] | null} dash [on, period] meters */
   const strip = (q, o0, o1, c, lift, VV, II, dash = null) => {
     let prev = -1;
     for (let k = 0; k < q.x.length; k++) {
@@ -100,7 +100,7 @@ export function roadGeom(osm, hz) {
   for (const r of osm.roads) {
     const [kind, w, flags] = r, xy = r.slice(3), q0 = sample(xy, !!(flags & 2), hz), q = thin(q0), hw = w / 2;
     const col = rgb(/** @type {Record<string, string>} */ (ASPHALT)[kind] ?? ASPHALT.s);
-    // the asphalt, a little wider than its lanes: a verge of gravel either side
+    // the asphalt, a little wider than its lanes: a shoulder of gravel either side
     strip(q, -hw - 0.8, -hw, shoulder, 0, V, I);
     strip(q, -hw, hw, col, 0, V, I);
     strip(q, hw, hw + 0.8, shoulder, 0, V, I);
@@ -115,7 +115,7 @@ export function roadGeom(osm, hz) {
       strip(q, -0.2, -0.06, yellow, 0, PV, PI); strip(q, 0.06, 0.2, yellow, 0, PV, PI);
     }
   }
-  // the railways: a bed of ballast, the sleepers' dark band and two steel rails on it
+  // the railroads: a bed of ballast, the sleepers' dark band and two steel rails on it
   const ballast = rgb('#8e8a84'), sleepers = rgb('#5b4c40'), steel = rgb('#cfd2d6');
   for (const r of osm.rails ?? []) {
     const q0 = sample(r.slice(1), !!(r[0] & 2), hz), q = thin(q0);
@@ -128,7 +128,7 @@ export function roadGeom(osm, hz) {
   return { road: { V: Float32Array.from(V), I: Uint32Array.from(I) }, paint: { V: Float32Array.from(PV), I: Uint32Array.from(PI) }, lanes };
 }
 
-/** @typedef {{ q: ReturnType<typeof sample>, off: number, fast: boolean, i: number, train?: boolean }} Lane a motorway lane: its road's
+/** @typedef {{ q: ReturnType<typeof sample>, off: number, fast: boolean, i: number, train?: boolean }} Lane a highway lane: its road's
  * line, how far right of its middle (on the way's left normal: negative is right) and whether it's the fast lane */
 
 /**
@@ -142,7 +142,7 @@ export function bldGeom(osm, hz) {
   osm.blds.forEach((b, n) => {
     const h = b[0], m = (b.length - 1) / 2, /** @type {number[]} */ px = [], /** @type {number[]} */ py = [];
     for (let k = 0; k < m; k++) { px.push(b[1 + 2 * k]); py.push(b[2 + 2 * k]); }
-    // wound anticlockwise, so each wall's outward normal is to its right
+    // wound counterclockwise, so each wall's outward normal is to its right
     let area = 0;
     for (let k = 0; k < m; k++) { const k1 = (k + 1) % m; area += px[k] * py[k1] - px[k1] * py[k]; }
     if (area < 0) { px.reverse(); py.reverse(); }
@@ -161,7 +161,7 @@ export function bldGeom(osm, hz) {
       for (const [x, y, z] of [[px[k], py[k], zb], [px[k1], py[k1], zb], [px[k1], py[k1], zt], [px[k], py[k], zt]])
         V.push(x, y, z, c[0], c[1], c[2], 0, 0, 0, 0, nx, ny, 0.15);
       I.push(o, o + 1, o + 2, o, o + 2, o + 3);
-      // windows, a row a storey, and a dark band at the foot: a house reads as one close up, not a slab
+      // windows, a row a story, and a dark band at the foot: a house reads as one close up, not a slab
       const tx = ex / d, ty = ey / d, q = 0.06, fl = Math.max(1, Math.round(h / 2.9)), zf = Math.max(hz(px[k], py[k]), hz(px[k1], py[k1]));
       const quad = (/** @type {number} */ a0, /** @type {number} */ a1, /** @type {number} */ z0, /** @type {number} */ z1, /** @type {number[]} */ cc) => {
         const p = V.length / S;
@@ -196,7 +196,7 @@ export function bldGeom(osm, hz) {
 }
 
 /**
- * Traffic on the motorways' lanes: cars and now and then a lorry, each a box with a cab, moving at motorway speed;
+ * Traffic on the highways' lanes: cars and now and then a truck, each a box with a cab, moving at highway speed;
  * where one is at time t is worked out afresh each frame (so a seek or a replay has them where they'd be).
  * @param {Lane[]} lanes
  */
@@ -231,7 +231,7 @@ export class Traffic {
   }
   /**
    * every car's boxes at race time t, into V; a car too far off to cover a pixel (cam: the lens, px: its size in
-   * pixels a metre away) is left out. @param {number} t @param {{ x: number, y: number } | null} [cam] @param {number} [px]
+   * pixels a meter away) is left out. @param {number} t @param {{ x: number, y: number } | null} [cam] @param {number} [px]
    */
   update(t, cam = null, px = 0) {
     const V = this.V;

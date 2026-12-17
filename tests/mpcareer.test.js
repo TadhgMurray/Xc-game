@@ -27,7 +27,7 @@ function playTurn(g) {
   return null;
 }
 
-test('a shared career: turns go round, both progress, a shared meet is raced and recorded by both', () => {
+test('a shared career: turns go around, both progress, a shared meet is raced and recorded by both', () => {
   globalThis.localStorage.removeItem('harrier.shared'); S.forgetShared();
   const single = globalThis.localStorage.getItem('harrier.career');
   const g = S.newShared({ mode: 'team', region: 'West', seed: 777, players: [ath('Ana'), ath('Bea')] });
@@ -62,7 +62,7 @@ test('a shared career: turns go round, both progress, a shared meet is raced and
     assert.ok(o.lines.some((l) => /Beat|ahead/.test(l.t)), 'and a line about the other player');
   }
   assert.notEqual(out[0].x.c.history.at(-1).place, out[1].x.c.history.at(-1).place);
-  // both careers are on the same week afterwards
+  // both careers are on the same week afterward
   assert.equal(g.players[0].c.wi, g.players[1].c.wi);
   // the save reloads with both careers
   S.forgetShared();

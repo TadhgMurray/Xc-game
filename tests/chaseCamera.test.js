@@ -3,8 +3,8 @@
 // every cross country course the pack through the sharpest bends, over the sharpest crest and
 // to the finish, frame by frame on a phone. Its heading, its position, the horizon and where
 // the runner it follows stands on screen may not jump from one frame to the next. (At Mt. SAC
-// the plan bent tighter than the start field is wide: the camera swung round by most of a
-// right angle a few metres after the gun, then snapped back, and runners slid across the field.)
+// the plan bent tighter than the start field is wide: the camera swung around by most of a
+// right angle a few meters after the gun, then snapped back, and runners slid across the field.)
 // Imported by sim.test.js. Only the parts that don't need a canvas.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -82,7 +82,7 @@ function ride(race, cv, f, secs) {
 
 // for a frame at 30 a second, run at 2x: a change of 0.05 radians a frame in how fast the
 // camera turns, or turning more than a quarter of a radian in a frame; a change of 3 px a
-// frame in how fast the horizon moves; the camera a third of a metre past the runner; a
+// frame in how fast the horizon moves; the camera a third of a meter past the runner; a
 // change of 25 px a frame in how fast the runner moves on screen
 const LIMIT = { yaw: 0.05, turn: 0.25, hor: 3, cam: 0.35, px: 25 };
 
@@ -123,7 +123,7 @@ function check(course, divs, what) {
   return bad;
 }
 
-test('behind view: the camera runs smoothly from the gun round the sharpest bends, over the sharpest crest and to the finish, every cross country course', () => {
+test('behind view: the camera runs smoothly from the gun around the sharpest bends, over the sharpest crest and to the finish, every cross country course', () => {
   const bad = [];
   for (const course of COURSES) bad.push(...check(course, ['hsB', 'colM']));
   assert.deepEqual(bad, []);

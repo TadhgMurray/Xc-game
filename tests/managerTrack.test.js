@@ -1,5 +1,5 @@
 // Team manager: the indoor and outdoor seasons, entries, qualifying, relays, redshirts,
-// transfers, rival programmes, honours and records; old saves; and coach mode's additions.
+// transfers, rival programs, honors and records; old saves; and coach mode's additions.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage ??= { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } };
@@ -12,7 +12,7 @@ const T = await import('../js/game/track.js');
 const { HS_TEAMS, COLLEGES } = await import('../js/data/names.js');
 const { RNG } = await import('../js/util.js');
 
-// a programme made from a fixed seed (newDynasty draws its seed from Math.random)
+// a program made from a fixed seed (newDynasty draws its seed from Math.random)
 function dyn(o, seed = 7) {
   const r = new RNG(seed), keep = Math.random;
   Math.random = () => r.next();
@@ -54,15 +54,15 @@ function entryRules(d, meet, en) {
 test('manager: a college year, cross country, indoors, outdoors, then recruiting with transfers', () => {
   const d = dyn({ tier: 'college', sex: 'M', team: COLLEGES.find((x) => x[0] === 'Michigan') });
   assert.equal(d.part, 'xc');
-  assert.equal(d.rivals.length, 3, 'three rival programmes');
+  assert.equal(d.rivals.length, 3, 'three rival programs');
   assert.ok(d.rivals.some((r) => r.kind === 'conf'));
   runPart(d);
   assert.equal(TM.canStart(d, 'indoor'), true, 'the Big Ten has an indoor season');
-  const xcHon = TM.partHonours(d, 'xc');
+  const xcHon = TM.partHonors(d, 'xc');
   assert.ok(xcHon.perf, 'a performance of the season');
   assert.ok(TM.startPart(d, 'indoor'));
   assert.equal(d.part, 'indoor');
-  assert.ok(d.honours.some((h) => h.part === 'xc'), 'cross country honours kept when the part closed');
+  assert.ok(d.honours.some((h) => h.part === 'xc'), 'cross country honors kept when the part closed');
   assert.ok(d.sched.every((e) => e.type !== 'meet' || e.meet.indoor));
   const relays = [];
   const meets = runPart(d, (dd, meet, en) => { entryRules(dd, meet, en); relays.push(...en.races.filter((r) => r.relay).map((r) => `${meet.key}:${r.relay}`)); });
@@ -72,17 +72,17 @@ test('manager: a college year, cross country, indoors, outdoors, then recruiting
   assert.ok(raced.length >= 8, 'most of the roster raced indoors');
   for (const a of raced) for (const [ev, p] of Object.entries(a.trk.prs)) assert.ok(p.time > 0 && a.th.some((h) => h.event === +ev && h.time === p.time), 'every PR is a result');
   assert.ok(d.history.some((h) => h.key === 'iconf' && h.teamPlace), 'distance points at the conference meet');
-  assert.ok(TM.recordList(d).some((r) => r.part === 'indoor'), 'programme records');
+  assert.ok(TM.recordList(d).some((r) => r.part === 'indoor'), 'program records');
   assert.ok(TM.startPart(d, 'outdoor'));
   runPart(d, entryRules);
   assert.ok(d.history.some((h) => h.key === 'tconf' && h.track), 'the outdoor conference meet');
   assert.ok(d.roster.some((a) => a.th.some((h) => h.key === 'tregional')) === !!d.qual.tlist || d.qual.tlist, 'the First Round only from the list');
   for (const a of d.roster) for (const h of a.th.filter((x) => x.key === 'tregional')) assert.ok(a.tq['tlist:' + h.event] || Object.keys(a.tq).some((k) => k.startsWith('tlist:') && a.tq[k]), 'on the list');
-  assert.ok(Object.values(d.h2h).some((h) => h.w + h.l > 0), 'a record against a rival programme');
-  // the off-season: honours closed, graduation, a few transfers out, transfers in the portal
+  assert.ok(Object.values(d.h2h).some((h) => h.w + h.l > 0), 'a record against a rival program');
+  // the off-season: honors closed, graduation, a few transfers out, transfers in the portal
   const n = d.roster.length;
   const r = M.beginOffseason(d);
-  assert.ok(d.honours.some((h) => h.part === 'outdoor' || h.part === 'indoor'), 'track honours');
+  assert.ok(d.honours.some((h) => h.part === 'outdoor' || h.part === 'indoor'), 'track honors');
   assert.equal(d.roster.length, n - r.grads.length - r.left.length);
   assert.ok(r.left.length <= 2);
   const tr = d.prospects.filter((p) => p.tr);
@@ -196,7 +196,7 @@ test('manager: a save in the middle of a meet, and old saves', () => {
   localStorage.removeItem('harrier.dynasty');
 });
 
-test('coach: relays, the week\'s decision, redshirts, the portal and honours', () => {
+test('coach: relays, the week\'s decision, redshirts, the portal and honors', () => {
   const g = C.newCoach({ region: 'Northeast', seed: 2 });
   const e = C.signProspect(g, g.prospects[0].id);
   for (const k of Object.keys(e.c.ath.a)) e.c.ath.a[k] = 80; // good enough for the school's relays

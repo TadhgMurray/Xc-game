@@ -1,4 +1,4 @@
-// Multiplayer: the kits players race in. Players in the same kit run for the same team.
+// Multiplayer: the uniforms players race in. Players in the same uniform run for the same team.
 // (The races themselves are built in js/ui/quickMulti.js; the network is js/net.)
 
 /** @typedef {{k:string, label:string, colors:[string, string], kitStyle:import('./career.js').KitStyle}} Kit */
@@ -16,13 +16,13 @@ export const KITS = [
 export const KIT_KEYS = KITS.map((k) => k.k);
 /** @param {string|null|undefined} k */
 export const kitOf = (k) => KITS.find((x) => x.k === k) ?? KITS[0];
-// a team for a kit: generic club names, one per colour
+// a team for a kit: generic club names, one per color
 /** @param {string|null|undefined} k @param {import('./career.js').Tier} [tier] */
 export const kitTeam = (k, tier) => {
   const K = kitOf(k);
   const name = `${K.label} ${tier === 'pro' ? 'Athletic' : 'Harriers'}`;
   return { id: 'k-' + K.k, name, short: K.label.slice(0, 3).toUpperCase(), colors: K.colors, kitStyle: K.kitStyle };
 };
-// the colour of a player's name tag and ring: their kit's main colour
+// the color of a player's name tag and ring: their kit's main color
 /** @param {string|null|undefined} k */
 export const tagColor = (k) => kitOf(k).colors[0];

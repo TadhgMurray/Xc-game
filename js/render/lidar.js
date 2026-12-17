@@ -1,11 +1,11 @@
 // A venue measured from the air (js/data/lidar/*.js, built by tools/lidar/build.py from USGS 3DEP airborne LiDAR, a
 // national survey's, or tools/lidar/synth.py's stand-in from open elevation, canopy height and building maps):
-// its land every few metres and every tree as it stands (where, how tall, how wide its crown at four heights), with
-// the aerial photograph (img/<id>-aerial.jpg, USGS NAIP) the ground is coloured from. Loaded only for a race there.
+// its land every few meters and every tree as it stands (where, how tall, how wide its crown at four heights), with
+// the aerial photograph (img/<id>-aerial.jpg, USGS NAIP) the ground is colored from. Loaded only for a race there.
 // In the behind view the trees are 3D crowns in the one depth-tested picture with the ground (chaseGL.js treeMesh),
 // so a crown is never cut by a sprite's edge and hides, and is hidden by, the land and other crowns pixel by pixel.
 
-/** @typedef {{ roads: any[][], blds: number[][], rails?: number[][] }} OsmFeat the roads, buildings and railways round a venue (js/data/osm, tools/lidar/osmfeat.py) */
+/** @typedef {{ roads: any[][], blds: number[][], rails?: number[][] }} OsmFeat the roads, buildings and railroads around a venue (js/data/osm, tools/lidar/osmfeat.py) */
 /** @typedef {{ x0: number, y0: number, z0: number, step: number, nx: number, ny: number, H: Float32Array,
  *   T: Int16Array, nt: number, photo: HTMLCanvasElement | HTMLImageElement | null, bytes: Blob | null,
  *   box: [number, number, number, number], osm: OsmFeat | null }} Lidar
@@ -13,7 +13,7 @@
  *   file as it came, for the worker to decode its pixels from (chaseGL.js photoOf) without fetching it again */
 
 /** the venues measured, each its data module (esbuild makes each a chunk of its own, fetched only for a race there);
- * its photo is img/<id>-aerial.jpg and the photo's ground (x0, y0, x1, y1 in game metres) is the module's box */
+ * its photo is img/<id>-aerial.jpg and the photo's ground (x0, y0, x1, y1 in game meters) is the module's box */
 const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   lavern: () => import('../data/lidar/lavern.js'),
   mtsac: () => import('../data/lidar/mtsac.js'),
@@ -55,7 +55,7 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   westwindsor: () => import('../data/lidar/westwindsor.js'),
   watts: () => import('../data/lidar/watts.js'),
 });
-/** the venues whose roads and buildings round the course are drawn (OpenStreetMap), each its data module */
+/** the venues whose roads and buildings around the course are drawn (OpenStreetMap), each its data module */
 const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ ({
   crystal: () => import('../data/osm/crystal.js'),
   glendoveer: () => import('../data/osm/glendoveer.js'),
@@ -240,10 +240,10 @@ const ICO2 = (() => {
  * The 3D trees. Near the course each is grown: a trunk, limbs and branches out to the crown's measured edge, twigs
  * at their tips (lines a pixel wide), and a faint haze of the twigs too fine to draw filling the crown; an oak still
  * in leaf has its crown thick with brown leaves. Farther off a tree is its crown's shape (the haze filled in,
- * as the woods look from across a field) on a trunk. Vertices as chaseGL's meshes have them (position, colour,
+ * as the woods look from across a field) on a trunk. Vertices as chaseGL's meshes have them (position, color,
  * texture weights, normal: 13 floats), the first weight the fill (how much of a crown is twigs rather than gaps, for
  * the shader's lace; 1 for wood). Triangles (I) and lines (L) share the vertices.
- * @param {TreeIn[]} trees @param {[number, number, number]} sun (unit, towards the sun) @param {[number, number, number]} bark
+ * @param {TreeIn[]} trees @param {[number, number, number]} sun (unit, toward the sun) @param {[number, number, number]} bark
  * @returns {{ V: Float32Array, I: Uint32Array, L: Uint32Array }}
  */
 export function treeGeometry(trees, sun, bark) {
@@ -366,7 +366,7 @@ export function treeGeometry(trees, sun, bark) {
       const rMax = Math.max(...t.r, 0.6), n = t.near ? 6 + Math.floor(R() * 4) : 2 + Math.floor(R() * 2);
       const mz = base + CH * 0.5, top = H;
       /** @type {number[][]} */ const cl = [];
-      // the top clump, then the rest round and down the crown
+      // the top clump, then the rest around and down the crown
       const tz = base + CH * 0.74, tr = Math.max(CH * 0.26, env(tz) * 0.8);
       cl.push([cx(tz), cy(tz), tz, Math.min(tr, rMax * 0.95)]);
       const a0 = R() * Math.PI * 2;
@@ -380,7 +380,7 @@ export function treeGeometry(trees, sun, bark) {
         const o = V.length / 13, sq = 0.85 + R() * 0.15;
         for (const [ux, uy, uz] of ICO) {
           const j = 0.86 + 0.28 * R(), px = ux * rc * j, py = uy * rc * j, pz = uz * rc * j * sq;
-          // the normal: the ball's, leant to the whole crown's (one light side, one shade side to the tree)
+          // the normal: the ball's, leaned to the whole crown's (one light side, one shade side to the tree)
           let nx = ux + (x + px - cx(z)) / rMax * 0.8, ny = uy + (y + py - cy(z)) / rMax * 0.8, nz = uz + (z + pz - mz) / CH * 1.2;
           const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
           const f = clampN((z + pz - base) / CH, 0, 1);

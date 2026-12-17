@@ -1,6 +1,6 @@
 // Team manager screens for the rest of the year: the track week's entries (events, relays,
 // rest), meet day (each race watched or simulated), the end of the indoor and outdoor
-// seasons, and the panels for honours, programme records, rival programmes and the lists.
+// seasons, and the panels for honors, program records, rival programs and the lists.
 
 import { esc, fmtTime, ordinal } from '../util.js';
 import { eventName, courseById } from '../data/courses.js';
@@ -165,8 +165,8 @@ export function meetDay(app, d, { lines0 = [], done }) {
 }
 
 // ---------------------------------------------------------------- the end of a track season
-/** @param {import('../game/manager.js').Honour[]} hon */
-const honoursHtml = (hon) => (hon.length ? panel('Honours', `<ul class="mt-hon">${hon.map((h) => `<li>${esc(TM.honourText(h))}</li>`).join('')}</ul>`) : '');
+/** @param {import('../game/manager.js').Honor[]} hon */
+const honorsHtml = (hon) => (hon.length ? panel('Honors', `<ul class="mt-hon">${hon.map((h) => `<li>${esc(TM.honorText(h))}</li>`).join('')}</ul>`) : '');
 /** @typedef {ReturnType<typeof TM.recordList>[number]} Rec */
 /** @param {Rec[]} recs */
 const recsHtml = (recs) => (recs.length ? `<ul class="mt-hon">${recs.map((r) => `<li>${esc(r.label)}: <b class="num">${fmtTime(r.time, 2)}</b>, ${esc(r.name)}</li>`).join('')}</ul>` : '<p class="muted">None broken.</p>');
@@ -174,15 +174,15 @@ const recsHtml = (recs) => (recs.length ? `<ul class="mt-hon">${recs.map((r) => 
 export function partEnd(app, d, flash, { offseason, start }) {
   const part = TM.partOf(d); TM.closePart(d); D.saveDynasty(d);
   const rows = d.history.filter((h) => h.s === d.season && h.track && h.part === part);
-  const hon = TM.honoursFor(d, d.season, part), recs = TM.recordList(d).filter((r) => r.s === d.season && r.part === part);
+  const hon = TM.honorsFor(d, d.season, part), recs = TM.recordList(d).filter((r) => r.s === d.season && r.part === part);
   const prs = rows.reduce((s, h) => s + (h.prs ?? 0), 0), canOut = part === 'indoor';
   const tbl = tableHtml(['Wk', 'Meet', ['Points', 'class="r"'], 'Best result'], rows.map((h) => `<tr><td>${h.week}</td><td>${esc(h.meet)}</td><td class="r">${h.teamPlace ? `${ordinal(h.teamPlace)} / ${h.of}` : '—'}</td><td>${h.top ? `${esc(h.top.name)}, ${esc(evShort(h.top.ev))} (${ordinal(h.top.place)})` : '—'}</td></tr>`).join(''), 'res');
   bandPage(app, {
     crumbs: `<button class="btn ghost small" id="m-menu">← Menu</button><span class="tag">Season ${d.season}</span>`,
     title: canOut ? 'Indoor season over' : 'Track season over',
-    head: `<p class="lead">${plural(rows.length, 'meet')}, ${plural(prs, 'PR')}${recs.length ? `, ${plural(recs.length, 'programme record')}` : ''}.</p>`,
+    head: `<p class="lead">${plural(rows.length, 'meet')}, ${plural(prs, 'PR')}${recs.length ? `, ${plural(recs.length, 'program record')}` : ''}.</p>`,
     style: 'display:grid;gap:22px', screen: 'mgr-partend',
-    body: `${flash ? flashHtml(flash) : ''}${tbl}<div class="grid2" style="align-items:start">${honoursHtml(hon)}${panel('Programme records', recsHtml(recs))}</div><div class="btn-row">${canOut ? `<button class="btn go" data-x="outdoor" ${BIG}>Outdoor season</button>` : ''}<button class="btn ${canOut ? '' : 'go'}" data-x="off" ${canOut ? '' : BIG}>Graduation and recruiting</button></div>`,
+    body: `${flash ? flashHtml(flash) : ''}${tbl}<div class="grid2" style="align-items:start">${honorsHtml(hon)}${panel('Program records', recsHtml(recs))}</div><div class="btn-row">${canOut ? `<button class="btn go" data-x="outdoor" ${BIG}>Outdoor season</button>` : ''}<button class="btn ${canOut ? '' : 'go'}" data-x="off" ${canOut ? '' : BIG}>Graduation and recruiting</button></div>`,
   });
   /** @type {HTMLElement} */ (q('#m-menu')).onclick = (e) => { e.stopPropagation(); app.home(); };
   onPage({ sel: '[data-x]', click: (b) => (b.dataset.x === 'outdoor' ? start('outdoor') : offseason()) });
@@ -201,7 +201,7 @@ export function xcEnd(app, d, flash, { offseason, start }) {
     title: rev.met ? 'Goal met' : 'Goal missed',
     head: `<p class="lead">${esc(d.team.name)} finish the year ranked ${rev.rank ? ordinal(rev.rank) : 'outside the top 25'}. Goal: ${esc(rev.goal.text)}</p>`,
     style: 'display:grid;gap:22px',
-    body: `${flash ? flashHtml(flash) : ''}${tbl}${honoursHtml(TM.honoursFor(d, d.season, 'xc'))}<div class="btn-row">${xcEndButtons(d)}</div>`,
+    body: `${flash ? flashHtml(flash) : ''}${tbl}${honorsHtml(TM.honorsFor(d, d.season, 'xc'))}<div class="btn-row">${xcEndButtons(d)}</div>`,
   });
   /** @type {HTMLElement} */ (q('#m-menu')).onclick = (e) => { e.stopPropagation(); app.home(); };
   /** @type {HTMLElement} */ (q('#m-off')).onclick = offseason;
@@ -210,15 +210,15 @@ export function xcEnd(app, d, flash, { offseason, start }) {
 
 // ---------------------------------------------------------------- panels
 /** @param {Dynasty} d */
-export function honoursPanel(d) {
+export function honorsPanel(d) {
   const list = [...d.honours].reverse().slice(0, 24);
-  return list.length ? panel('Honours', `<ul class="mt-hon">${list.map((h) => `<li><span class="muted">S${h.s}, ${esc(PART_NAME[h.part] ?? '')}:</span> ${esc(TM.honourText(h))}</li>`).join('')}</ul>`) : '';
+  return list.length ? panel('Honors', `<ul class="mt-hon">${list.map((h) => `<li><span class="muted">S${h.s}, ${esc(PART_NAME[h.part] ?? '')}:</span> ${esc(TM.honorText(h))}</li>`).join('')}</ul>`) : '';
 }
 /** @param {Dynasty} d */
 export function recordsPanel(d) {
   const list = TM.recordList(d);
   const rows = list.map((r) => `<tr><td>${esc(r.label)}</td><td class="r num">${fmtTime(r.time, r.part === 'xc' ? 1 : 2)}</td><td>${esc(r.name)}</td><td class="opt muted">S${r.s}, ${esc(r.meet)}</td></tr>`).join('');
-  return panel('Programme records', list.length ? tableHtml(['Event', ['Mark', 'class="r"'], 'Who', ['When', 'class="opt"']], rows, 'res') : '<p class="muted">Set as you race.</p>');
+  return panel('Program records', list.length ? tableHtml(['Event', ['Mark', 'class="r"'], 'Who', ['When', 'class="opt"']], rows, 'res') : '<p class="muted">Set as you race.</p>');
 }
 /** @typedef {{ w: number, l: number, last?: { won: boolean, meet: string } }} H2H */
 /** @param {Dynasty} d */
@@ -231,7 +231,7 @@ export function rivalsPanel(d) {
     const last = h.last ? `, last: ${h.last.won ? 'ahead' : 'behind'} at the ${esc(h.last.meet)}` : '';
     return `<li><span class="wk"><span class="swatch" style="background:${t.colors?.[0] ?? '#888'};width:10px;height:18px"></span></span><span class="t">${esc(TM.rivalName(d, r.id))}<small>${esc(RIVAL_KIND[r.kind] ?? '')}${last}</small></span><span class="rs"><b>${h.w}–${h.l}</b></span></li>`;
   };
-  return panel('Rival programmes', `<ul class="sched">${rv.map(row).join('')}</ul><p class="muted" style="font-size:13px;margin:6px 0 0">Ahead or behind on team score in cross country and on distance points at track championships.</p>`);
+  return panel('Rival programs', `<ul class="sched">${rv.map(row).join('')}</ul><p class="muted" style="font-size:13px;margin:6px 0 0">Ahead or behind on team score in cross country and on distance points at track championships.</p>`);
 }
 /** @param {Dynasty} d */
 export function listPanel(d) {
@@ -249,7 +249,7 @@ export function athleteTrack(d, a) {
   const hon = d.honours.filter((h) => h.id === a.id).slice(-6).reverse(), evs = TM.eventsOf(d, a);
   return `<p style="margin:8px 0 4px;font-size:14px"><b>Events</b>: ${evs.map((ev) => esc(eventName(ev))).join(', ')}${d.part === 'indoor' ? ' (indoors)' : ''}.</p>
     ${prs.length ? `<p style="${SM}"><b>PRs</b>: ${marks(prs, 'time')}</p>` : ''}${sbs.length ? `<p style="${SM}"><b>Season bests</b>: ${marks(sbs, 'sb')}</p>` : ''}
-    ${hon.length ? `<p class="muted" style="${SM}">${hon.map((h) => esc(TM.honourText(h).replace(`${h.name}: `, ''))).join('; ')}</p>` : ''}`;
+    ${hon.length ? `<p class="muted" style="${SM}">${hon.map((h) => esc(TM.honorText(h).replace(`${h.name}: `, ''))).join('; ')}</p>` : ''}`;
 }
 
 // ---------------------------------------------------------------- recruiting
@@ -261,9 +261,9 @@ const RSORTS = { mpw: (a, b) => CO.mpw(b) - CO.mpw(a), fast: (a, b) => CO.est5k(
 /** @param {number} n */
 const fresh = (n) => `${n} ${n === 1 ? 'freshman' : 'freshmen'}`;
 /** @param {number} i */
-function interestColour(i) { if (i > 0.6) return 'var(--turf)'; return i > 0.35 ? 'var(--gold)' : 'var(--flag)'; }
+function interestColor(i) { if (i > 0.6) return 'var(--turf)'; return i > 0.35 ? 'var(--gold)' : 'var(--flag)'; }
 /** @param {Ath} p */
-const interestBar = (p) => `<span class="bar" style="display:inline-block;width:70px;height:8px;background:var(--chalk);overflow:hidden;vertical-align:middle"><i style="display:block;height:100%;width:${(p.interest ?? 0) * 100}%;background:${interestColour(p.interest ?? 0)}"></i></span> ${Math.round((p.interest ?? 0) * 100)}%`;
+const interestBar = (p) => `<span class="bar" style="display:inline-block;width:70px;height:8px;background:var(--chalk);overflow:hidden;vertical-align:middle"><i style="display:block;height:100%;width:${(p.interest ?? 0) * 100}%;background:${interestColor(p.interest ?? 0)}"></i></span> ${Math.round((p.interest ?? 0) * 100)}%`;
 /** @param {Dynasty} d @param {Ath} p */
 function prospectStatus(d, p) {
   if (p.committed) return '<span class="tag green">Committed</span>';
@@ -336,7 +336,7 @@ export function recruiting(app, d, grads, signed) {
     if (b.id !== 'sign') return;
     const r = /** @type {{ signed: Ath[], lost: Ath[], walk: Ath[] }} */ (D.signingDay(d));
     const cut = r.lost.length ? [{ t: `${fresh(r.lost.length)} didn't make the team.` }] : [];
-    const lost = isC ? r.lost.map((p) => ({ t: `${fullName(p)} chose another programme.`, k: 'bad' })) : cut;
+    const lost = isC ? r.lost.map((p) => ({ t: `${fullName(p)} chose another program.`, k: 'bad' })) : cut;
     signed({ title: isC ? 'Signing day' : 'Roster set', lines: [...r.signed.map((p) => ({ t: `${fullName(p)} ${isC ? 'signed' : 'made the team'}. 5K ${CO.shapeText(p)}, ${CO.mpw(p)} miles a week.`, k: 'good' })), ...lost, ...(r.walk.length ? [{ t: `${plural(r.walk.length, 'walk-on')} joined.` }] : []), { t: `Season ${d.season}: ${d.goal.text}` }] });
   } });
 }

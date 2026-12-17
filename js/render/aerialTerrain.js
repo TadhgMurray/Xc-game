@@ -1,6 +1,6 @@
-// The ground of a venue that has a map of it (js/data/aerials.js), as a mesh round the whole course in
-// the behind view: its height worked out from the course's own heights near each point, its colour
-// from the map (lawns, car parks, the track, dry hillside). The course and its verge are drawn on
+// The ground of a venue that has a map of it (js/data/aerials.js), as a mesh around the whole course in
+// the behind view: its height worked out from the course's own heights near each point, its color
+// from the map (lawns, parking lots, the track, dry hillside). The course and its shoulder are drawn on
 // top of it. Without it the view had ground only along the course itself, so where the course comes
 // back near itself (the stadium seen from the Return Airstrip, Reservoir Hill from the Valley Loop)
 // the far stretch, its stands and its finish arch hung in the sky with nothing under them.
@@ -41,7 +41,7 @@ export function demOf(id, placed) {
       return (H[q] * (1 - u) + H[q + 1] * u) * (1 - w) + (H[q + d.nx] * (1 - u) + H[q + d.nx + 1] * u) * w;
     };
   }
-  // measured from the air (lidar.js, 4 m, in the same metres as the grid: no fit): that, eased into the grid at its edge
+  // measured from the air (lidar.js, 4 m, in the same meters as the grid: no fit): that, eased into the grid at its edge
   if (L && !f) { // measured only from the air: that, its edge carried on past it
     f = (/** @type {number} */ x, /** @type {number} */ y) => {
       const xc = Math.min(Math.max(x, L.x0 + L.step), L.x0 + (L.nx - 1) * L.step), yc = Math.min(Math.max(y, L.y0 + L.step), L.y0 + (L.ny - 1) * L.step);
@@ -65,18 +65,18 @@ export function demOf(id, placed) {
 /**
  * @typedef {{ x0: number, y0: number, C: number, nx: number, ny: number, Z: Float32Array, col: string[][], off: Uint8Array,
  *   CR: Float32Array, RGB: Uint8Array, gnd?: import('./ground.js').Ground | null }} Terrain
- *   nx by ny cells of C metres from (x0, y0); Z the height at each of the (nx + 1) by (ny + 1) corners; col each
- *   cell's colour in FAR steps, from its own near by to the land's far off
+ *   nx by ny cells of C meters from (x0, y0); Z the height at each of the (nx + 1) by (ny + 1) corners; col each
+ *   cell's color in FAR steps, from its own near by to the land's far off
  */
 
 const LAND_EX = 1.0, C = 16, PAD = 420, REACH = 3000, FAR = 10, NEAR_D = 140, FAR_D = 420;
-// paved and built-on ground far off: one flat grey cell seen edge-on was a long grey bar across the
-// hills, so from NEAR_D to FAR_D a cell eases to the land round it
+// paved and built-on ground far off: one flat gray cell seen edge-on was a long gray bar across the
+// hills, so from NEAR_D to FAR_D a cell eases to the land around it
 const MADE = new Set(['asphalt', 'roof', 'concrete', 'water', 'track', 'sand']);
 
 /**
- * @param {View} v @param {AerialWorld} aw @param {(p: number) => number} zLap the drawn height of the course at lap metre p
- * @param {string} rough the dry ground's colour
+ * @param {View} v @param {AerialWorld} aw @param {(p: number) => number} zLap the drawn height of the course at lap meter p
+ * @param {string} rough the dry ground's color
  * @param {import('./ground.js').Ground | null} [gnd] the venue's one ground (ground.js): where it reaches, the land is
  *   it (eased to the land as below over its last 60 m), so the land, the course and all that stands on them agree
  * @returns {Terrain}
@@ -112,7 +112,7 @@ export function* buildTerrainSteps(v, aw, zLap, rough, gnd = null) {
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
     if (!i && !(j & 3)) yield;
     const x = x0 + i * C, y = y0 + j * C, gx = Math.floor(x / B), gy = Math.floor(y / B);
-    // the heights of the course round it, the nearest counting most; far from any of it, the venue's mean
+    // the heights of the course around it, the nearest counting most; far from any of it, the venue's mean
     let w = 1 / 250 ** 2, s = zMean * w, dn = Infinity, w2 = 1e-30, s2 = 0, pn = -1;
     for (let t = -5; t <= 5; t++) for (let u = -5; u <= 5; u++) {
       const c = grid[(gy + t - by0) * bnx + gx + u - bx0];
@@ -123,7 +123,7 @@ export function* buildTerrainSteps(v, aw, zLap, rough, gnd = null) {
         if (d2 < dn) { dn = d2; pn = p; }
       }
     }
-    // by the course, its own height: smoothed, the land stood metres above the stadium's track (the camera under it,
+    // by the course, its own height: smoothed, the land stood meters above the stadium's track (the camera under it,
     // the sky a wall of grass) and below a switchback's upper leg (a trail in the sky)
     const zs = w2 > 1e-29 ? s2 / w2 : s / w;
     DN[j * (nx + 1) + i] = Math.sqrt(dn);
@@ -142,7 +142,7 @@ export function* buildTerrainSteps(v, aw, zLap, rough, gnd = null) {
       if (k > 0) Z[j * (nx + 1) + i] += (groundZ(gnd, x, y) - Z[j * (nx + 1) + i]) * k;
     }
   }
-  // a cell's colour: what most of the map under it is, a shade either way so the land isn't one flat sheet
+  // a cell's color: what most of the map under it is, a shade either way so the land isn't one flat sheet
   /** @type {string[]} */ const own = new Array(nx * ny);
   const made = new Uint8Array(nx * ny);
   const land = new Float32Array(nx * ny * 3);
@@ -162,18 +162,18 @@ export function* buildTerrainSteps(v, aw, zLap, rough, gnd = null) {
     own[k] = shade(c, jit); made[k] = MADE.has(best) ? 1 : 0;
     land.set(hexToRgb(MADE.has(best) ? mix(rough, '#7d7a4a', (n.tree ?? 0) / 9) : c), k * 3);
   }
-  // each cell lit by its slope against the sun: one flat colour, a hillside read as a wall
+  // each cell lit by its slope against the sun: one flat color, a hillside read as a wall
   const az = (v.sc.theme.sun?.[0] ?? 0.3) * Math.PI * 2, el = 0.55, N1 = nx + 1;
   const Lx = Math.cos(az) * Math.cos(el), Ly = Math.sin(az) * Math.cos(el), Lz = Math.sin(el);
   /** @param {number} i @param {number} j */
-  const light = (i, j) => { // the slope over the cells round it: cell by cell the shading was a patchwork of slabs
+  const light = (i, j) => { // the slope over the cells around it: cell by cell the shading was a patchwork of slabs
     const ia = Math.max(0, i - 2), ib = Math.min(nx, i + 3), ja = Math.max(0, j - 2), jb = Math.min(ny, j + 3);
     const gx = (Z[j * N1 + ib] + Z[(j + 1) * N1 + ib] - Z[j * N1 + ia] - Z[(j + 1) * N1 + ia]) / (2 * (ib - ia) * C);
     const gy = (Z[jb * N1 + i] + Z[jb * N1 + i + 1] - Z[ja * N1 + i] - Z[ja * N1 + i + 1]) / (2 * (jb - ja) * C);
     const L = Math.hypot(gx, gy, 1);
     return Math.max(-0.22, Math.min(0.16, ((-gx * Lx - gy * Ly + Lz) / L - Lz) * 0.7));
   };
-  // far off, the land's colour spread over 5 by 5 cells: cell by cell it was stripes of gold and
+  // far off, the land's color spread over 5 by 5 cells: cell by cell it was stripes of gold and
   // olive across each far hillside
   /** @type {string[][]} */ const col = new Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
@@ -186,12 +186,12 @@ export function* buildTerrainSteps(v, aw, zLap, rough, gnd = null) {
       r += land[q] * kw; g += land[q + 1] * kw; b += land[q + 2] * kw; w += kw;
     }
     const k = j * nx + i, far = rgbToHex(r / w, g / w, b / w), lit = light(i, j);
-    // a field or a grove is half the land round it even close by: its own colour alone, square by square, was a
-    // hillside of hard-edged blocks; a car park or the track keeps more of its own
+    // a field or a grove is half the land around it even close by: its own color alone, square by square, was a
+    // hillside of hard-edged blocks; a parking lot or the track keeps more of its own
     const k0 = made[k] ? 0.3 : 0.55;
     col[k] = Array.from({ length: FAR }, (_, s) => shade(mix(own[k], far, k0 + (1 - k0) * s / (FAR - 1)), lit));
   }
-  // and each cell's colour as the 3 by 3 round it: cell by cell, a far hillside was a stack of flat slabs
+  // and each cell's color as the 3 by 3 round it: cell by cell, a far hillside was a stack of flat slabs
   /** @type {string[][]} */ const soft = new Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     if (!i && !(j & 7)) yield;
@@ -206,13 +206,13 @@ export function* buildTerrainSteps(v, aw, zLap, rough, gnd = null) {
       return rgbToHex(r / w, g / w, b / w);
     });
   }
-  // the cells well clear of the course (not under its verge), which may stand up in front of what is behind them
+  // the cells well clear of the course (not under its shoulder), which may stand up in front of what is behind them
   const off = new Uint8Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     off[j * nx + i] = Math.min(DN[j * N1 + i], DN[j * N1 + i + 1], DN[(j + 1) * N1 + i], DN[(j + 1) * N1 + i + 1]) > 34 ? 1 : 0;
   }
-  // each corner's colour close by, the cells round it averaged: near cells are drawn in pieces shaded between their
-  // corners, as one flat colour each a hillside beside the trail was a wall of hard-edged boxes
+  // each corner's color close by, the cells around it averaged: near cells are drawn in pieces shaded between their
+  // corners, as one flat color each a hillside beside the trail was a wall of hard-edged boxes
   const CR = new Float32Array(N1 * (ny + 1) * 3);
   yield;
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
@@ -224,7 +224,7 @@ export function* buildTerrainSteps(v, aw, zLap, rough, gnd = null) {
     }
     CR.set([r / w, g / w, b / w], (j * N1 + i) * 3);
   }
-  // the far colours as numbers, for the pieces a middle-distance cell is shaded in between its corners
+  // the far colors as numbers, for the pieces a middle-distance cell is shaded in between its corners
   const RGB = new Uint8Array(nx * ny * FAR * 3);
   yield;
   for (let k = 0; k < nx * ny; k++) for (let s = 0; s < FAR; s++) RGB.set(hexToRgb(soft[k][s]), (k * FAR + s) * 3);
@@ -233,7 +233,7 @@ export function* buildTerrainSteps(v, aw, zLap, rough, gnd = null) {
 
 const MARK_D = 220, MARKS = 12, LOD_D = 260, SHRUB_D = 620, BLEND_D = 650;
 
-/** A corner's far colour (step st), the cells round it averaged @param {Terrain} T @param {number} a @param {number} b
+/** A corner's far color (step st), the cells around it averaged @param {Terrain} T @param {number} a @param {number} b
  * @param {number} st @returns {number[]} */
 function cornerRGB(T, a, b, st) {
   const { nx, ny, RGB } = T, o = [0, 0, 0];
@@ -247,7 +247,7 @@ function cornerRGB(T, a, b, st) {
 } // past LOD_D the land in cells of 2 by 2
 /**
  * Scrub, dry grass and stones dotted over a near cell, fixed to the ground (seeded by the cell), so
- * a hillside isn't one flat sheet of colour: more of them show as the cell comes nearer.
+ * a hillside isn't one flat sheet of color: more of them show as the cell comes nearer.
  * @param {View} v @param {CanvasRenderingContext2D} ctx @param {Terrain} T @param {number} i @param {number} j
  * @param {number} d @param {(col: string, d: number) => string} fog
  */
@@ -307,7 +307,7 @@ function terrainMesh(T, x, y) {
 }
 
 /**
- * The land in view, far cells first, hazed with distance; the course and its verge go down over it.
+ * The land in view, far cells first, hazed with distance; the course and its shoulder go down over it.
  * @param {View} v @param {CanvasRenderingContext2D} ctx @param {Terrain} T @param {(col: string, d: number) => string} fog
  */
 export function drawTerrain(v, ctx, T, fog) {
@@ -352,7 +352,7 @@ function lod(T, i, j, cam) {
 function cell(v, ctx, T, i, j, d, fog, k) {
   const { x0, y0, nx, Z, col } = T, N = nx + 1, xa = x0 + i * C, ya = y0 + j * C, kC = k * C;
   const n = d < 40 ? 4 : d < NEAR_D ? 2 : 1;
-  if (n > 1) { // in n by n pieces, each its corners' colours and heights eased between
+  if (n > 1) { // in n by n pieces, each its corners' colors and heights eased between
     const { CR } = T, q = (/** @type {number} */ a, /** @type {number} */ b) => (b * N + a) * 3;
     const c00 = q(i, j), c10 = q(i + 1, j), c01 = q(i, j + 1), c11 = q(i + 1, j + 1);
     for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
@@ -367,7 +367,7 @@ function cell(v, ctx, T, i, j, d, fog, k) {
     }
   } else {
     const st = Math.round(Math.max(0, Math.min(1, (d - NEAR_D) / (FAR_D - NEAR_D))) * (FAR - 1));
-    if (d < BLEND_D) { // in 2 by 2 pieces, each shaded between the corners: one flat colour a cell, a green field on
+    if (d < BLEND_D) { // in 2 by 2 pieces, each shaded between the corners: one flat color a cell, a green field on
       // a gold hillside was a hard-edged square
       const c4 = [[i, j], [i + k, j], [i, j + k], [i + k, j + k]].map(([a, b]) => cornerRGB(T, a, b, st));
       for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
@@ -388,8 +388,8 @@ function cell(v, ctx, T, i, j, d, fog, k) {
 }
 
 /**
- * Past the near marks, the chaparral: a few dark bushes on each cell, metres across, so a far hillside reads as
- * the dry grass dotted with scrub it is, not one sheet of colour. @param {View} v @param {CanvasRenderingContext2D} ctx
+ * Past the near marks, the chaparral: a few dark bushes on each cell, meters across, so a far hillside reads as
+ * the dry grass dotted with scrub it is, not one sheet of color. @param {View} v @param {CanvasRenderingContext2D} ctx
  * @param {Terrain} T @param {number} i @param {number} j @param {number} k cells across (2 past LOD_D)
  * @param {number} d @param {(col: string, d: number) => string} fog
  */
@@ -414,7 +414,7 @@ function shrubs(v, ctx, T, i, j, k, d, fog) {
  * @param {number} i @param {number} j @param {number} d @param {number} cx @param {number} cy
  */
 function stands(v, T, i, j, d, cx, cy) {
-  // all of it (a crest hides what is past it as much as a steep face does), but under the verge: that lies on it
+  // all of it (a crest hides what is past it as much as a steep face does), but under the shoulder: that lies on it
   return !!T.off[j * T.nx + i] && d >= 6 && cx * v.cy_ + cy * v.sy_ >= -C;
 }
 

@@ -7,7 +7,7 @@ import { TAU, hash, fillPath, strokePath, ellipses, disc, limb, roundRect } from
 /** @typedef {import('./sceneryShared.js').Fan} Fan */
 
 /**
- * A simple standing fan side-on: (x, y) the feet, s px per metre.
+ * A simple standing fan side-on: (x, y) the feet, s px per meter.
  * @param {CanvasRenderingContext2D} ctx @param {number} x @param {number} y @param {number} s
  * @param {Fan} sp @param {number} t
  */
@@ -54,15 +54,15 @@ const FAN_SCARF = [['#c8102e', '#ffffff'], ['#13294b', '#f2a900'], ['#1d6b3c', '
 /** @type {[number, FanHair][]} */
 const HAIR_ODDS = [[0.36, 'short'], [0.56, 'long'], [0.64, 'bald'], [0.8, 'cap']];
 /**
- * What a facing fan's parts share: their random draws R, the head centre hc and size rx, ry
- * (metres), the shoulder and hip heights, and s px per metre.
+ * What a facing fan's parts share: their random draws R, the head center hc and size rx, ry
+ * (meters), the shoulder and hip heights, and s px per meter.
  * @typedef {{ ctx: CanvasRenderingContext2D, sp: Fan, R: (k: number) => number, hair: string,
  *   style: FanHair, mode: FanMode, cold: boolean, hc: number, rx: number, ry: number,
  *   sh: number, hip: number, ph: number, s: number }} FrontFan
  */
 
 /**
- * A spectator facing the camera, for the chase view. x, y = feet, s = px per metre. Hair or a
+ * A spectator facing the camera, for the chase view. x, y = feet, s = px per meter. Hair or a
  * hat, a hint of a face, arms that clap, cheer or hold an umbrella, now and then a club scarf.
  * @param {CanvasRenderingContext2D} ctx @param {number} x @param {number} y @param {number} s
  * @param {Fan} sp @param {number} t @param {{ cold?: boolean }} [o]
@@ -84,7 +84,7 @@ export function drawSpectatorFront(ctx, x, y, s, sp, t, o = {}) {
   const F = { ctx, sp, R, hair, style, mode, cold, hc: -h * 0.925, rx: 0.092, ry: 0.112, sh: -h * 0.8, hip: -h * 0.47,
       ph: t * 7 + seed, s };
   if (sp.sign) { signGuy(F, x, y); return; }
-  if (h * s < 10) { fanBlocks(F, x, y); return; } // (only specks: at 18 px tall the blocks read as a grey box with a hand)
+  if (h * s < 10) { fanBlocks(F, x, y); return; } // (only specks: at 18 px tall the blocks read as a gray box with a hand)
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   // body type: the body is drawn wider or narrower, the head as it is
@@ -132,7 +132,7 @@ function signGuy(F, x, y) {
     return;
   }
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  // bare legs and his trainers
+  // bare legs and his running shoes
   fillPath(ctx, sk, [-0.14, bot - 0.05, -0.02, bot - 0.05, -0.03, -0.06, -0.12, -0.06]);
   fillPath(ctx, skD, [0.02, bot - 0.05, 0.14, bot - 0.05, 0.12, -0.06, 0.03, -0.06]);
   ellipses(ctx, '#f2f2ee', [[-0.085, -0.03, 0.075, 0.04], [0.085, -0.03, 0.075, 0.04]]);
@@ -247,7 +247,7 @@ function fanArms({ ctx, sp, R, mode, cold, sh, hip, ph, s }) {
   }
 }
 
-/** a small flag in club colours, waved in a raised hand @param {FrontFan} F */
+/** a small flag in club colors, waved in a raised hand @param {FrontFan} F */
 function fanFlag({ ctx, sp, mode, sh, ph }) {
   if (!sp.flag || mode !== 'cheer') return;
   const fx = 0.3 * (sp.build ?? 1) + Math.sin(ph) * 0.06, fy = sh - 0.42, wv = Math.sin(ph * 1.7) * 0.04;

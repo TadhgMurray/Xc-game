@@ -3,7 +3,7 @@
 //   'claude'  on claude.ai: you are already signed in (window.claude.use('user')), and data goes
 //             in the page's database (window.claude.use('db')):
 //               data/users/<id>/profile             your profile and stats (only you)
-//               profiles/<id>                       a public summary: kit and counts, no name
+//               profiles/<id>                       a public summary: uniform and counts, no name
 //               members/<id>                        your leagues: { codes: [code], leagues: { code: {..} } }
 //             Shared docs hold ids, never names; names come from user.profiles() when shown.
 //   'relay'   on a website with a relay that has accounts turned on (server/accounts.mjs):

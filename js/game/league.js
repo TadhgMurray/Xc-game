@@ -203,7 +203,7 @@ let liveFriend = null;
 /** @param {string|null} uid @param {LeagueEntry|null} [e] */
 export const setLive = (uid, e = null) => { liveFriend = uid && e ? { uid, e } : null; };
 // Put the friends who would be at this meet into the field (as individuals, with their team's
-// colours; at your own school, as your teammate).
+// colors; at your own school, as your teammate).
 /**
  * @param {Career} c @param {Meet} meet @param {Include[]} include @param {{team?:Team}} [o]
  * @param {Map<string, LeagueEntry>} [friends]

@@ -1,8 +1,8 @@
-// The fields round a venue that has a map of its ground (js/data/aerials.js): its lawns, tracks and
-// sand as surfaces of their own, drawn over the land and the course's verge, in tiles sorted in with
+// The fields around a venue that has a map of its ground (js/data/aerials.js): its lawns, tracks and
+// sand as surfaces of their own, drawn over the land and the course's shoulder, in tiles sorted in with
 // the trees and runners (a lawn behind a crest stays hidden behind it). Under the land's blended
-// colour and the verge's dry grass a playing field never showed. A field the venue raises on a bank
-// (Mt. SAC's field by the start, with its dirt track round it) stands on its bank.
+// color and the shoulder's dry grass a playing field never showed. A field the venue raises on a bank
+// (Mt. SAC's field by the start, with its dirt track around it) stands on its bank.
 
 import { shade, mix } from '../util.js';
 import { GROUND_COL } from './aerialWorld.js';
@@ -18,9 +18,9 @@ import { terrainZ } from './aerialTerrain.js';
  */
 
 const FIELD = { lawn: 1, track: 7, sand: 8 }, TILE = 20; // cells a tile across (about 54 m)
-/** fields raised on a bank: [venue, map cell inside it, lift over the land's mean (m), cells added round the lawn] */
+/** fields raised on a bank: [venue, map cell inside it, lift over the land's mean (m), cells added around the lawn] */
 const RAISED = /** @type {Record<string, [number, number, number, number][]>} */ ({
-  mtsac: [[202.7, 218.6, 1.9, 4]], // the field beside the start line, its dirt track round the edge
+  mtsac: [[202.7, 218.6, 1.9, 4]], // the field beside the start line, its dirt track around the edge
 });
 const DIRT = '#c4a274';
 
@@ -42,7 +42,7 @@ export function* buildFieldSteps(v, aw, T, venue) {
   const { w, h, cells } = aw, N = w * h, kind = new Uint8Array(N), lift = new Float32Array(N);
   for (let k = 0; k < N; k++) if (cells[k] === FIELD.lawn || cells[k] === FIELD.track || cells[k] === FIELD.sand) kind[k] = cells[k];
   yield;
-  // a raised field: the lawn round the point, squared off into a flat bank with a small track on it
+  // a raised field: the lawn around the point, squared off into a flat bank with a small track on it
   /** @type {Raised[]} */ const raised = [];
   for (const [ci, cj, up, ring] of RAISED[venue] ?? []) {
     const f = raisedField(v, aw, T, kind, ci, cj, up, ring);
@@ -57,7 +57,7 @@ export function* buildFieldSteps(v, aw, T, venue) {
   v.raised = raised;
   v.fieldLift = lift.slice(); v.fieldKind = kind.slice(); // for the side view (sideAerial.js)
   for (let k = 0; k < N; k++) if (lift[k]) { kind[k] = 0; lift[k] = 0; } // drawn whole, below (drawRaised)
-  // not on the course or just beside it: the field stops at its verge
+  // not on the course or just beside it: the field stops at its shoulder
   const { X, Y, hwL, lap } = v, B = 12, grid = new Map();
   for (let p = 0; p < lap; p += 2) {
     const key = Math.floor(X[p] / B) * 65536 + Math.floor(Y[p] / B);
@@ -118,7 +118,7 @@ export function* buildFieldSteps(v, aw, T, venue) {
         const pA = di === 1 ? corner(i + 1, j) : di === -1 ? corner(i, j + 1) : dj === 1 ? corner(i + 1, j + 1) : corner(i, j);
         const pB = di === 1 ? corner(i + 1, j + 1) : di === -1 ? corner(i, j) : dj === 1 ? corner(i, j + 1) : corner(i + 1, j);
         const [ox, oy] = aw.world(a, b), [mx, my] = aw.world(i, j), L = Math.hypot(ox - mx, oy - my) || 1;
-        // the bank slopes out a little: its foot a metre and a half out from the top edge
+        // the bank slopes out a little: its foot a meter and a half out from the top edge
         const fx = ((ox - mx) / L) * 1.6, fy = ((oy - my) / L) * 1.6;
         tile.walls.push({ a: pA, b: pB, z0: terrainZ(T, (pA[0] + pB[0]) / 2 + fx, (pA[1] + pB[1]) / 2 + fy), z1:
           terrainZ(T, (pA[0] + pB[0]) / 2, (pA[1] + pB[1]) / 2) + up, nx: fx, ny: fy });
@@ -136,7 +136,7 @@ export function fieldItems(v, tiles, items) {
   const S = v._S ?? [];
   if (!S.length) return;
   const cam = v.cam;
-  // (the 3D ground has the fields' colours in it already, and on the land these flat tiles stood at, not on it: they
+  // (the 3D ground has the fields' colors in it already, and on the land these flat tiles stood at, not on it: they
   // came up over the course wherever the land was higher; only the raised field, on its bank, stands on its own)
   if (!v.glv) for (const t of tiles) {
     const dist = Math.hypot(t.cx - cam.x, t.cy - cam.y);
@@ -173,8 +173,8 @@ function drawTile(v, ctx, t, fog) {
 const TRACK = '#b9714c', LAWN_TOP = '#679a3c', MARGIN = '#7f9450', BANK = '#b9b2a3', COPING = '#d6d0c2';
 
 /**
- * A raised field: the lawn round a map cell, squared off along its long side, kept clear of the course,
- * lifted flat on a bank with a small dirt track round its infield and a chain-link fence along its edge.
+ * A raised field: the lawn around a map cell, squared off along its long side, kept clear of the course,
+ * lifted flat on a bank with a small dirt track around its infield and a chain-link fence along its edge.
  * @param {View} v @param {import('./aerialWorld.js').AerialWorld} aw @param {import('./aerialTerrain.js').Terrain} T
  * @param {Uint8Array} kind @param {number} ci @param {number} cj @param {number} up @param {number} ring
  * @returns {Raised | null}
@@ -347,7 +347,7 @@ function drawTop(v, ctx, f, fog) {
   v.poly(ctx, f.inner, fog(LAWN_TOP, d), true);
   for (const s of f.stripes) v.poly(ctx, s, fog(shade(LAWN_TOP, 0.07), d));
   ctx.beginPath();
-  if (v.path(ctx, f.lane)) { // a lane line round the middle of the track
+  if (v.path(ctx, f.lane)) { // a lane line around the middle of the track
     ctx.strokeStyle = fog('#efe6d6', d); ctx.lineWidth = Math.max(1, (0.12 * v.F) / Math.max(4, d)); ctx.stroke();
   }
 }

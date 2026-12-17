@@ -1,6 +1,6 @@
-// LaVern Gibson's land: its height every 16 m over 2.1 by 2.3 km round the course, from USGS NED 10 m (OpenTopoData),
-// on a grid in the course's own metres (east, north of lat 39.46024, lon -87.26064), so it needs no fit.
-// Mt. SAC's land from the air: its height every 16 m over 3.6 km round the course, from the
+// LaVern Gibson's land: its height every 16 m over 2.1 by 2.3 km around the course, from USGS NED 10 m (OpenTopoData),
+// on a grid in the course's own meters (east, north of lat 39.46024, lon -87.26064), so it needs no fit.
+// Mt. SAC's land from the air: its height every 16 m over 3.6 km around the course, from the
 // AWS Terrain Tiles (Mapzen terrarium, USGS NED where it covers), placed by fitting the course's own height
 // profile to them (lat 34.04690, lon -117.84130 at the world's origin, turned -1.0 degrees;
 // 4 m RMS along the course). Rows run south to north (y up), each value (height - 100 m) * 10 as a
@@ -9,7 +9,7 @@
 /** @typedef {{ x0: number, y0: number, step: number, nx: number, ny: number, b64: string,
  *   fit?: [number, number, number, number, number, number] }} Dem
  *   fit: where a point of the course's map lies on this grid (x = a mx + b my + e, y = c mx + d my + f), so the
- *   land stands under the map point that is over it; Mt. SAC's map is in metres east and south of the origin,
+ *   land stands under the map point that is over it; Mt. SAC's map is in meters east and south of the origin,
  *   and the grid turned 1 degree off north (checked against USGS heights at 100 points: 2.9 m RMS) */
 
 /** @type {Record<string, Dem>} */

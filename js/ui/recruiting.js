@@ -47,7 +47,7 @@ function pcard(c, pid, { schol, walkOn = false, actions = '', spotOf = null, sea
   const v = R.programCard(c, pid, { season }), p = v.p, sc = schol ?? v.offer?.schol, visited = !!v.visit;
   const facts = [
     ['Conference', esc(v.conf.name)],
-    ['Programme', `${stars(clamp(Math.round((v.prestige - 55) / 8), 1, 5))}, ${ordinal(v.rank)} in the preseason poll`],
+    ['Program', `${stars(clamp(Math.round((v.prestige - 55) / 8), 1, 5))}, ${ordinal(v.rank)} in the preseason poll`],
     ['Coach', `${esc(coachOf(c, p))}, <b>${esc(v.phil.label)}</b><br><span class="muted">${esc(v.phil.sub)}</span>`],
     ['Where', `${esc(p.region)} region, ${esc(v.dist.label)}, home course ${esc(v.home?.name)}`],
     ['Roster', visited || spotOf != null ? `<b>#${spotOf ?? v.spot} of ${v.of}</b>` : esc(v.depth)],
@@ -109,7 +109,7 @@ export function recruitingBoard(app, c, { signing = false, back, onSign } = {}) 
     title: signing ? 'Signing day' : 'Recruiting', head: `<p class="lead">${esc(leadLine(c, signing, opts))}</p>`,
     pageCls: 'rgrid', screen: signing ? 'career-signing' : 'career-recruit',
     body: `<div class="rcol"><section><h3 class="sec-h">${signing ? 'Your options' : 'Offers'} <span class="muted">${signing ? opts.length : opts.filter((o) => !o.walkOn).length}</span></h3>${opts.length ? opts.map((o) => pcard(c, o.pid, { schol: o.schol, walkOn: o.walkOn, actions: actFor(o) })).join('') : '<p class="muted">No offers yet.</p>'}</section>
-      ${!signing && watching.length ? `<section><h3 class="sec-h">Programmes watching you <span class="muted">${watching.length}</span></h3><div class="watch">${watching.map(watchRow).join('')}</div></section>` : ''}</div>
+      ${!signing && watching.length ? `<section><h3 class="sec-h">Programs watching you <span class="muted">${watching.length}</span></h3><div class="watch">${watching.map(watchRow).join('')}</div></section>` : ''}</div>
       <div class="rcol">${profileHtml(c)}${panel('Inbox', inboxHtml(c))}</div>`,
   });
   const again = () => recruitingBoard(app, c, { signing, back, onSign });
@@ -135,7 +135,7 @@ export function recruitingBoard(app, c, { signing = false, back, onSign } = {}) 
 /** @param {Career} c */
 function offLead(c) {
   const p = myProg(c), portal = c.phase === 'portal' ? c.portal : null;
-  if (portal) return `${portal.offers.length ? `${portal.offers.length} programme${portal.offers.length > 1 ? 's want' : ' wants'} you.` : 'No calls yet.'} ${portal.back === c.schol ? `${p.name} would still take you back.` : `${p.name} would take you back with ${scholLabel(portal.back).toLowerCase()}.`}`;
+  if (portal) return `${portal.offers.length ? `${portal.offers.length} program${portal.offers.length > 1 ? 's want' : ' wants'} you.` : 'No calls yet.'} ${portal.back === c.schol ? `${p.name} would still take you back.` : `${p.name} would take you back with ${scholLabel(portal.back).toLowerCase()}.`}`;
   const left = 4 - (c.colSeasons ?? 0), best = bestResult(c.history.filter((h) => h.s === c.season - 1 && h.tier === 'college'));
   return `${plural(left, 'year')} of eligibility left. ${best ? `Best result last season: ${ordinal(best.place ?? 0)}${best.track ? ` in the ${eventName(best.event)}` : ''} at the ${best.meet}.` : ''}`;
 }
@@ -147,7 +147,7 @@ export function offseasonScreen(app, c, { onDone }) {
     ? `<section><h3 class="sec-h">Transfer offers <span class="muted">${portal.offers.length}</span></h3>${portal.offers.length ? portal.offers.map(offer).join('') : '<p class="muted">No offers.</p>'}</section><div class="btn-row"><button class="btn dark" data-x="return">Go back to ${esc(p.name)}</button></div>`
     : `<div class="choice2">
       <div class="choice"><span class="label">Stay</span><h3>${esc(p.name)}</h3><p>${esc(conferenceOf(p).name)}, Coach ${esc(coachOf(c, p))} (${esc(PHIL[p.phil].label.toLowerCase())}), ${esc(scholLabel(c.schol))}</p><p>About <b>#${spot}</b> on the depth chart. Team ranked ${ordinal(K.pollRank(c))}.</p><button class="btn go" data-x="stay">Stay at ${esc(p.name)}</button></div>
-      <div class="choice"><span class="label">Transfer portal</span><h3>See who wants you</h3><p>Programmes make offers based on your college results and ability. A new coach brings a new philosophy, new teammates and a new region.</p><p class="muted">${esc(spot <= 5 ? 'You could come back on the same terms.' : `You're #${spot}. Come back and you may lose the scholarship.`)}</p><button class="btn" data-x="portal">Enter the transfer portal</button></div></div>`;
+      <div class="choice"><span class="label">Transfer portal</span><h3>See who wants you</h3><p>Programs make offers based on your college results and ability. A new coach brings a new philosophy, new teammates and a new region.</p><p class="muted">${esc(spot <= 5 ? 'You could come back on the same terms.' : `You're #${spot}. Come back and you may lose the scholarship.`)}</p><button class="btn" data-x="portal">Enter the transfer portal</button></div></div>`;
   bandPage(app, {
     crumbs: `<span class="tag">${portal ? 'Transfer portal' : 'Off-season'}</span><span style="opacity:.85">${esc(fullName(c.ath))}, ${esc(c.team.name)}</span>`,
     title: portal ? 'In the transfer portal' : 'Stay or go?', head: `<p class="lead">${offLead(c)}</p>`,

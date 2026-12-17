@@ -155,7 +155,7 @@ function sectionCall(race, L) {
 }
 
 /**
- * The split's label: a lap, a distance (a 1500 or 5000 starts part-way round), a kilometre or
+ * The split's label: a lap, a distance (a 1500 or 5000 starts part-way around), a kilometer or
  * a relay leg ("Leg 2 done", or "Leg 3, 400 m" part-way through a long leg).
  * @param {Race} race @param {number} k @param {number} at @param {boolean} partial
  */
@@ -183,7 +183,7 @@ function frontWords(race, L) {
   return ['runs alone', 'Nobody with them'];
 }
 
-/** @typedef {{ k: number, lab: string, at: number, partial: boolean }} Split the split's number, label, real metres */
+/** @typedef {{ k: number, lab: string, at: number, partial: boolean }} Split the split's number, label, real meters */
 /**
  * The leader's split. On the track, every lap of a mile; in longer races about six times,
  * plus the last laps.

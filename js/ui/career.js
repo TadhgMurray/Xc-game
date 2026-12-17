@@ -18,7 +18,7 @@ import { showResults } from './results.js';
 import { bestsPanel } from './bests.js';
 import { bestResult } from '../game/bests.js';
 import * as TR from './training.js';
-import { rivalsPanel, rivalsHere, partHonoursPanel, honoursPanel, rivalsPage, h2hTable } from './rivals.js';
+import { rivalsPanel, rivalsHere, partHonorsPanel, honorsPanel, rivalsPage, h2hTable } from './rivals.js';
 import * as TUT from './tutorial.js';
 import { setCareerOwner } from '../game/profiles.js';
 import { setBookCareer } from '../game/records.js';
@@ -245,7 +245,7 @@ const trophyChips = (c) => c.trophies.map((t) => `<span class="trophy ${trophyCl
 const sideHtml = (c, { prog, trk, e }) => `${bodyPanel(c)}${formChart(c)}${TR.workoutPanel(c)}${TR.progressPanel(c)}
   ${trk ? eventsPanel(c) : ''}${c.tier === 'hs' ? recruitPanel(c) : ''}${prog ? programPanel(c, prog) : ''}${ratingsPanel(c.ath)}
   ${trk ? trackSchedPanel(c, e) : xcSchedPanel(c, e)}${prog && !trk ? pollPanel(c) : ''}${rivalsPanel(c)}${bestsPanel(c)}${trackRecordsPanel(c)}${coursePrsPanel(c)}
-  ${c.trophies.length ? panel('Trophy case', `<div class="chips">${trophyChips(c)}</div>`) : ''}${honoursPanel(c)}
+  ${c.trophies.length ? panel('Trophy case', `<div class="chips">${trophyChips(c)}</div>`) : ''}${honorsPanel(c)}
   ${c.mp && c.tier !== 'pro' ? '' : `<div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button></div>`}`;
 
 /** The hub's week and its buttons, for tests/stuck.test.js (every week has a way on). */
@@ -440,7 +440,7 @@ function seasonEnd(app, c, flash) {
   bandPage(app, {
     crumbs: `${c.mp ? '' : '<button class="btn ghost small" id="s-menu">← Menu</button>'}<span class="tag">${esc(K.classLabel(c))}</span>`,
     title: seasonTitle(c, { trk, toTrack, indoor }), head: `<p class="lead">${esc(c.team.name)}, ${esc(fullName(c.ath))}</p>`, style: 'display:grid;gap:24px',
-    body: `${flash ? flashPanel(flash) : ''}${trk ? trackTable(rows) : xcTable(rows)}${line ? `<p>${line}</p>` : ''}${partHonoursPanel(c, c.season, part)}${bestsPanel(c, { season: true, part })}${bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries and niggles')}${trk ? trackRecordsPanel(c) : ''}<div class="btn-row">${seasonButtons(toIndoor, toTrack, indoor, nextLabelOf(c))}</div>`,
+    body: `${flash ? flashPanel(flash) : ''}${trk ? trackTable(rows) : xcTable(rows)}${line ? `<p>${line}</p>` : ''}${partHonorsPanel(c, c.season, part)}${bestsPanel(c, { season: true, part })}${bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries and niggles')}${trk ? trackRecordsPanel(c) : ''}<div class="btn-row">${seasonButtons(toIndoor, toTrack, indoor, nextLabelOf(c))}</div>`,
   });
   if (!c.mp) $('#s-menu').onclick = (e) => { e.stopPropagation(); app.home(); };
   if (toTrack) $('#s-track').onclick = () => eventPicker(app, c, { indoor: false, onDone: () => hub(app, c, { title: 'The track season', lines: [{ t: `${T.seasonEvents(c).map(eventName).join(' and ')}.`, k: 'good' }] }) });
@@ -498,7 +498,7 @@ function summary(app, c) {
   bandPage(app, {
     crumbs: '<span class="tag">Career complete</span>', title: esc(fullName(c.ath)),
     head: `<p class="lead">${plural(c.season, 'season')}, ${plural(h.length, 'race')}, ${plural(wins, 'win')}, ${plural(titles.length, 'title')}, peak ${peak} OVR</p>`, style: 'display:grid;gap:24px',
-    body: `<div class="chips">${trophyChips(c) || '<span class="muted">No championship podiums.</span>'}</div>${honoursPanel(c)}${bestsPanel(c, { all: true })}${trackRecordsPanel(c, { all: true })}${panel('Head to head', h2hTable(c))}${bodySeasonPanel(c, bodyHist(c).filter((x) => x.kind === 'injury'), 'Injury history', { career: true })}${tableHtml(['Season', 'Level', 'Meet', 'Race', ['Place', 'class="r"'], ['Time', 'class="r"']], rows, 'res')}<div class="btn-row">${c.mp ? '<button class="btn go" data-x="mp">Continue</button>' : '<button class="btn go" data-x="new">Start a new career</button><button class="btn" data-x="menu">Menu</button>'}</div>`,
+    body: `<div class="chips">${trophyChips(c) || '<span class="muted">No championship podiums.</span>'}</div>${honorsPanel(c)}${bestsPanel(c, { all: true })}${trackRecordsPanel(c, { all: true })}${panel('Head to head', h2hTable(c))}${bodySeasonPanel(c, bodyHist(c).filter((x) => x.kind === 'injury'), 'Injury history', { career: true })}${tableHtml(['Season', 'Level', 'Meet', 'Race', ['Place', 'class="r"'], ['Time', 'class="r"']], rows, 'res')}<div class="btn-row">${c.mp ? '<button class="btn go" data-x="mp">Continue</button>' : '<button class="btn go" data-x="new">Start a new career</button><button class="btn" data-x="menu">Menu</button>'}</div>`,
   });
   onPage({ sel: '[data-x]', click: (b) => { const x = b.dataset.x; if (x === 'mp') return hub(app, c); if (x === 'new') startCareer(app); else app.home(); } });
 }

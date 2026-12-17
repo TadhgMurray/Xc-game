@@ -1,10 +1,10 @@
 // Career mode: rivals and head-to-head records.
 //
 // A cast of five named runners grows up alongside you, each with a style and a level near yours:
-// they train as you do, and each summer are pulled part of the way back towards you. They turn up
+// they train as you do, and each summer are pulled part of the way back toward you. They turn up
 // where they would really race (see RULES), and at a qualifiers-only meet only if they made it
 // through the round before. When you move on they do too; a rival who stops is kept, with the record.
-// Head-to-heads (c.h2h, by athlete id) are kept for the rivals and your own team-mates.
+// Head-to-heads (c.h2h, by athlete id) are kept for the rivals and your own teammates.
 
 import { RNG, clamp, hashStr, ordinal, fmtTime } from '../util.js';
 import { makeAthlete, ovr, fullName } from '../sim/athlete.js';
@@ -251,7 +251,7 @@ export function yearEnd(c, rng) {
 }
 
 // What is kept of the past (the save has room for a long career): the latest former rivals, and the
-// head-to-heads with them, your rivals and team-mates, plus the most-raced of everyone else.
+// head-to-heads with them, your rivals and teammates, plus the most-raced of everyone else.
 export const EX_MAX = 12;
 export const H2H_MAX = 60;
 /** @param {Career} c */
@@ -431,7 +431,7 @@ export function attending(c, meet) {
  *  strength?: Partial<Record<string, number>> | null, myTeam: Team, skip?: string[] | null, seen?: Set<string> | null }} XCOpts
  */
 /**
- * Cross country: each rival comes with their team (team-mates made for the day, as strong as the programme), or alone
+ * Cross country: each rival comes with their team (teammates made for the day, as strong as the program), or alone
  * if only they qualified. US rivals at an international meet run for the US team, as you do. Adds to `include` (see
  * career.js buildMeet). `skip`: team ids whose rivals stay away (in a shared career, another player's school).
  * @param {Career} c @param {Meet} meet @param {Entry[]} include @param {RNG} rng @param {XCOpts} o
@@ -451,7 +451,7 @@ export function includeXC(c, meet, include, rng, o) {
   return include;
 }
 /**
- * A rival's team-mates for the day: from the programme's field, topped up with made-up runners.
+ * A rival's teammates for the day: from the program's field, topped up with made-up runners.
  * @param {Career} c @param {Rival} rv @param {Entry[]} include @param {RNG} rng @param {XCOpts & { clubs: boolean }} o
  */
 function teamMates(c, rv, include, rng, { divKey, level, strength = null, clubs }) {
@@ -546,7 +546,7 @@ export const bestText = (h) => (h.best ? `${gap(h.best.d, h.best.t)} at the ${h.
 
 /**
  * After any race in your career: rivals' places (for qualifying), their PRs and best ratings, and the head-to-head with
- * every rival and team-mate in it. Returns result lines.
+ * every rival and teammate in it. Returns result lines.
  * @param {Career} c @param {Race} race @param {Meet} meet @param {number | null} [ev] the track event, if it was one
  */
 export function afterRace(c, race, meet, ev = null) {
@@ -593,7 +593,7 @@ function h2hAfter(c, race, meet, ev, { P, time, byId }) {
 }
 
 /**
- * Count one meeting in the head-to-head record with a rival or team-mate.
+ * Count one meeting in the head-to-head record with a rival or teammate.
  * @param {Career} c @param {import('../sim/types.js').Athlete} ath @param {Rival | undefined} rv
  * @param {{ won: boolean, d: number, me: number, th: number, ev: number | null, m: string }} x
  */

@@ -1,19 +1,19 @@
-// The one ground of a cross-country venue, for the behind view: a height grid round the whole course that
-// the course, its verges, the trees, the buildings and the land all stand on. Each used to take its own
-// height (the course its profile, a tree the profile at the nearest metre of course, the land its own
+// The one ground of a cross-country venue, for the behind view: a height grid around the whole course that
+// the course, its shoulders, the trees, the buildings and the land all stand on. Each used to take its own
+// height (the course its profile, a tree the profile at the nearest meter of course, the land its own
 // blend of them), so where the course passed over or beside itself its two stretches were drawn at
 // different heights, a tree could stand on one stretch's height and then the other's, and the land
 // showed through between them. With one ground there is one height at any spot: two stretches that meet
 // meet, and anything standing anywhere stands on the same land.
 //
-// The grid is fitted to the course: its profile at the centre line and across the course's width, eased
+// The grid is fitted to the course: its profile at the center line and across the course's width, eased
 // smooth (a thin plate) everywhere else; where two stretches that touch disagree it takes the height
 // between them, eased in along each. Only the picture: the race runs on the profile.
 
 import { clamp } from '../util.js';
 
 /** @typedef {{ x0: number, y0: number, C: number, nx: number, ny: number, Z: Float32Array }} Ground
- *   nx by ny cells of C metres from (x0, y0); Z the height at each of the (nx + 1) by (ny + 1) corners */
+ *   nx by ny cells of C meters from (x0, y0); Z the height at each of the (nx + 1) by (ny + 1) corners */
 
 /** Catmull-Rom weights at t in [0, 1] @param {number} t @param {Float64Array} o */
 function cr(t, o) {
@@ -62,7 +62,7 @@ export function meshZ(G, x, y) {
 /** the ground's stiffness against bending (against the course's heights): tools/groundcheck.mjs tries others */
 export let GROUND_BEND = 30;
 /** and against stretching: bending alone carried every slope on out from the course for ever (the land 700 m up
- * at the edge of the venue); stretching keeps it between the heights round it */
+ * at the edge of the venue); stretching keeps it between the heights around it */
 export let GROUND_STRETCH = 0.5;
 /** @param {number} m */
 export const setStretch = (m) => { GROUND_STRETCH = m; };
@@ -107,7 +107,7 @@ export function* fitGroundSteps(pts, o = {}) {
 }
 /** @type {Map<string, Ground>} */
 const fitted = new Map();
-/** the box the ground is solved over: the points' with pad round them @param {Float64Array} pts @param {number} pad */
+/** the box the ground is solved over: the points' with pad around them @param {Float64Array} pts @param {number} pad */
 function boxOf(pts, pad) {
   const n = pts.length / 4;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -172,7 +172,7 @@ export function* solveGround(pts, { C = 4, pad = 120, base = null, bend = GROUND
       const i = Math.min(nx - 1, Math.floor(fx)), j = Math.min(ny - 1, Math.floor(fy));
       I[k] = j * N1 + i; U[k] = fx - i; V[k] = fy - j;
     }
-    // bending against fitting: the same stiffness in metres whatever the size of cell
+    // bending against fitting: the same stiffness in meters whatever the size of cell
     const lam = bend / (c * c), mu = stretch, eps = 1e-6;
     const Lap = new Float64Array(N);
     /** out = A r: the points' fit, the bending (the laplacian's square), and a whisker pulling to the mean */
@@ -250,11 +250,11 @@ export function* solveGround(pts, { C = 4, pad = 120, base = null, bend = GROUND
 }
 
 /**
- * The least change to a course's heights T (by lap metre) that makes the pairs of lap metres that share ground
+ * The least change to a course's heights T (by lap meter) that makes the pairs of lap meters that share ground
  * agree, smooth along the course (no bend sharper than the change needs) and nothing far from them: solved at once
- * (conjugate gradients). pairs: p, q, weight in threes. open: the course doesn't come round to its start.
- * @param {Float64Array} T @param {number[]} pairs @param {boolean} open @param {number} [ease] metres the change
- *   dies away over @returns {Float64Array} the change, by lap metre
+ * (conjugate gradients). pairs: p, q, weight in threes. open: the course doesn't come around to its start.
+ * @param {Float64Array} T @param {number[]} pairs @param {boolean} open @param {number} [ease] meters the change
+ *   dies away over @returns {Float64Array} the change, by lap meter
  */
 export function agree(T, pairs, open, ease = 40) { return drive(agreeSteps(T, pairs, open, ease)); }
 /** agree, a few dozen of its steps at a time (or on the worker: buildJobs.js) @param {Float64Array} T

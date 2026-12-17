@@ -7,7 +7,7 @@
 .tut-card { position: fixed; left: 0; top: 0; pointer-events: auto; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-top-width: 6px; padding: 12px 14px; box-shadow: 6px 6px 0 var(--ink); }
 .tut-card:focus { outline: none; }
 .tut-card:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-/* the arrow towards the target */
+/* the arrow toward the target */
 .tut-card::before { content: ""; position: absolute; width: 14px; height: 14px; background: var(--paper); border: 2px solid var(--ink); transform: rotate(45deg); }
 .tut-card[data-place="below"]::before { top: -9px; left: calc(var(--ax, 50%) - 7px); border-right: 0; border-bottom: 0; }
 .tut-card[data-place="above"]::before { bottom: -9px; left: calc(var(--ax, 50%) - 7px); border-left: 0; border-top: 0; }

@@ -379,7 +379,7 @@ export const nextJob = (g) => g.pending?.jobs.find((j) => !j.done) ?? null;
 /** @param {Coach} g @param {Job} job */
 export const jobAthlete = (g, job) => {
   const e = byId(g, job.id);
-  if (!e) throw new Error(`job for ${job.id}, who is not in the squad`); // a job is always one of the squad's
+  if (!e) throw new Error(`job for ${job.id}, who is not on the team`); // a job is always one of the squad's
   return e;
 };
 /** A job's athlete and meet. @param {Coach} g @param {Job} job */
@@ -620,14 +620,14 @@ const SCHOL_V = { full: 3, need: 2.5, partial: 2, none: 1 };
 /** @type {Record<string, number>} */
 const SCHOL_REP = { full: 4, need: 3, partial: 2.5, none: 1 };
 /**
- * How much they like a school: ambitious runners want the best programme, others the money. `here` and
+ * How much they like a school: ambitious runners want the best program, others the money. `here` and
  * `back` are what they'd give up (the school and scholarship they have).
  * @param {Member} e @param {{ prestige: number, schol: string }} o
  */
 const appeal = (e, o, here = 0, back = 0) =>
   (o.prestige - here) * (0.3 + e.ambition) / 10 + (SCHOL_V[o.schol] - back) * (1.4 - e.ambition);
 /** The one they like most. @template T @param {T[]} opts @param {(o: T) => number} score */
-const favourite = (opts, score) => [...opts].sort((a, b) => score(b) - score(a)).at(0);
+const favorite = (opts, score) => [...opts].sort((a, b) => score(b) - score(a)).at(0);
 
 /**
  * How they take a year-end choice. `own` is their pick, `ok` says if advice is a real option, `act` carries out
@@ -678,12 +678,12 @@ export function collegeOptions(g, id) {
   return offers.map((o) => ({ ...o, prestige: prestige(o.progId, e.c.sex) }));
 }
 /**
- * The athlete's own favourite: ambitious runners go for the best programme, others for the money and home.
+ * The athlete's own favorite: ambitious runners go for the best program, others for the money and home.
  * @param {Coach} g @param {string} id
  */
 export function ownPick(g, id) {
   const e = byId(g, id); if (!e) return null;
-  return favourite(collegeOptions(g, id), (o) => appeal(e, o) - (o.walkOn ? 1 : 0)
+  return favorite(collegeOptions(g, id), (o) => appeal(e, o) - (o.walkOn ? 1 : 0)
     + (isLocal(e.c.region, programById(o.progId)?.region ?? '') ? 0.8 * (1 - e.ambition) : 0)) ?? null;
 }
 /** @param {Coach} g @param {string} id @param {string} [advisedPid] */
@@ -749,7 +749,7 @@ export function portalOptions(g, id) {
   return (e.c.portal?.offers ?? []).map((o) => ({ ...o, prestige: prestige(o.pid, e.c.sex) }));
 }
 /**
- * Their own pick: ambitious runners go for the best programme, others for the money.
+ * Their own pick: ambitious runners go for the best program, others for the money.
  * @param {Coach} g @param {string} id
  */
 export function ownPortalPick(g, id) {
@@ -757,10 +757,10 @@ export function ownPortalPick(g, id) {
   const here = prestige(e.c.prog, e.c.sex), back = SCHOL_V[e.c.portal?.back ?? 'none'];
   /** @param {ReturnType<typeof portalOptions>[number]} o */
   const score = (o) => appeal(e, o, here, back);
-  const best = favourite(portalOptions(g, id), score);
+  const best = favorite(portalOptions(g, id), score);
   return best && score(best) > 0.4 ? best.pid : 'stay';
 }
-/** @param {Coach} g @param {string} id @param {string} [advice] 'stay' or a programme id */
+/** @param {Coach} g @param {string} id @param {string} [advice] 'stay' or a program id */
 export function decidePortal(g, id, advice = 'stay') {
   return decide(g, id, 'portal', advice, {
     own: () => ownPortalPick(g, id), ok: (a) => a === 'stay' || portalOptions(g, id).some((o) => o.pid === a),

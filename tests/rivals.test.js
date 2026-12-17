@@ -1,4 +1,4 @@
-// Career mode: rivals who grow up with you, head-to-head records and season honours.
+// Career mode: rivals who grow up with you, head-to-head records and season honors.
 // Imported by sim.test.js (so `npm test` runs it); also runs on its own with node.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -114,7 +114,7 @@ test('head to head: counts, last meeting, best margin and the lines after the ra
   assert.match(lines[1][0], /You beat .* for the first time, by 2\.5 s\. 1–1 against her now\./);
   assert.match(lines[2][0], /2–1 against her now/);
   assert.match(lines[3][0], /beat you by 1\.0 s.*2–2/);
-  // team-mates count too, silently
+  // teammates count too, silently
   const m = c.h2h[c.mates[0].id];
   assert.equal(m.w, 5); assert.equal(m.k, 'mate');
   assert.deepEqual(RV.h2hRows(c).map((x) => x.k), ['rival', 'mate'], 'rivals first');
@@ -142,10 +142,10 @@ test('head to head: a simulated season adds up', () => {
   assert.equal(Object.keys(c.h2h).length, Object.keys(want).length, 'only runners you really raced');
 });
 
-test('honours: the rules for each level', () => {
+test('honors: the rules for each level', () => {
   const c = make();
   const H = (tier, key, place, o = {}) => ({ s: 1, tier, key, meet: key, place, time: 900, of: 100, ...o });
-  const labels = (s, part) => AW.partHonours(c, s, part).map((x) => x.label);
+  const labels = (s, part) => AW.partHonors(c, s, part).map((x) => x.label);
   c.history = [H('hs', 'conf', 7), H('hs', 'state', 15), H('hs', 'nationals', 16)];
   assert.deepEqual(labels(1, 'xc'), ['All-League, first team', 'All-State']);
   c.history = [H('hs', 'conf', 8), H('hs', 'state', 16), H('hs', 'nationals', 15)];
@@ -153,13 +153,13 @@ test('honours: the rules for each level', () => {
   c.history = [H('hs', 'tconf', 3, { track: true, event: 1600 }), H('hs', 'tstate', 7, { track: true, event: 1600 }), H('hs', 'istate', 6, { track: true, indoor: true, event: 1609 })];
   assert.deepEqual(labels(1, 'outdoor'), ['All-League']);
   assert.deepEqual(labels(1, 'indoor'), ['All-State']);
-  assert.equal(AW.honourText(AW.partHonours(c, 1, 'indoor')[0]), 'All-State, Mile (6th, istate)');
+  assert.equal(AW.honorText(AW.partHonors(c, 1, 'indoor')[0]), 'All-State, Mile (6th, istate)');
   c.history = [H('college', 'conf', 14), H('college', 'regional', 25), H('college', 'nationals', 40), H('college', 'tncaa', 8, { track: true, event: 5000 }), H('college', 'incaa', 9, { track: true, indoor: true, event: 3000 })];
   assert.deepEqual(labels(1, 'xc'), ['All-Conference, second team', 'All-Region', 'NCAA All-American']);
   assert.deepEqual(labels(1, 'outdoor'), ['NCAA All-American, first team']);
   assert.deepEqual(labels(1, 'indoor'), ['NCAA All-American, second team']);
   c.history = [H('college', 'nationals', 41), H('college', 'tncaa', 17, { track: true, event: 5000 })];
-  assert.equal(AW.careerHonours(c).length, 0, '41st and 17th miss out');
+  assert.equal(AW.careerHonors(c).length, 0, '41st and 17th miss out');
   c.history = [H('pro', 'trials', 6), H('pro', 'worlds', 2), H('pro', 'tpre', 1, { track: true, event: 5000 }), H('pro', 'tbislett', 8, { track: true, event: 5000 }), H('pro', 'tzurich', 1, { track: true, event: 5000 }), H('pro', 'tusa', 4, { track: true, event: 5000 })];
   assert.deepEqual(labels(1, 'xc'), ['US team for the World Cross Country Championships', 'World Cross Country medal (silver)']);
   assert.deepEqual(labels(1, 'outdoor'), ['Diamond League podium', 'Diamond League podium', 'Diamond League champion', 'Diamond League points: 9 from 2 meetings']);
@@ -168,12 +168,12 @@ test('honours: the rules for each level', () => {
   assert.equal(AW.performanceOf(c, 1, 'xc').pts, 700);
 });
 
-test('honours and rivals: a season part ends with honours in the diary; old saves get rivals on load', () => {
+test('honors and rivals: a season part ends with honors in the diary; old saves get rivals on load', () => {
   const c = make();
   c.history.push({ s: c.season, tier: 'hs', key: 'state', meet: 'State championship', place: 4, time: 1000, of: 150 });
   c.wi = c.sched.length - 1;
   assert.equal(K.nextWeek(c), 'season-end');
-  assert.ok(c.log.some((l) => /Honours: All-State \(4th, State championship\)/.test(l.text)));
+  assert.ok(c.log.some((l) => /Honors: All-State \(4th, State championship\)/.test(l.text)));
   // a save from before the cast: three rivals with no style, and a bare head-to-head
   const old = JSON.parse(JSON.stringify(make()));
   old.rivals = old.rivals.slice(0, 3).map((rv) => ({ ath: rv.ath, team: rv.team }));

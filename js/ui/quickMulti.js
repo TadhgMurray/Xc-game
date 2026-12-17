@@ -62,7 +62,7 @@ function humanAthlete(rng, h, { div, tier, L, trk }) {
 }
 
 /**
- * The people, a team for each kit. Players in one kit are one team; on the country the team is
+ * The people, a team for each uniform. Players in one uniform are one team; on the country the team is
  * made up to a full seven (six for the pros) with runners near the players' level.
  * @param {RNG} rng @param {Human[]} humans
  * @param {{ div: Division, tier: Tier, trk: boolean, people: boolean, lvl: number }} o
@@ -190,7 +190,7 @@ class="${n === k ? 'on' : ''}" ${k > max ? 'disabled title="Plug in a controller
 ${segButtons([['shared', 'Shared view'], ['split', 'Split screen']], split ? 'split' : 'shared')}</div>` : ''}
     <div class="muted" style="font-size:14px;margin-top:6px">${playersNote(n, max, split)}</div></div>
     ${n > 1 ? `<div class="mp-rows">${st.mp.slice(0, n).map(playerRow(st, trk)).join('')}<div class="muted" style="font-size:14px">\
-Runners in the same kit race as one team.</div></div>` : ''}`;
+Runners in the same uniform race as one team.</div></div>` : ''}`;
 }
 /** read the typed names back before a re-render @param {object} st @param {ParentNode} root */
 export function readNames(st, root) {
@@ -199,7 +199,7 @@ export function readNames(st, root) {
     mp[Number(inp.dataset.pi)].name = inp.value;
   }
 }
-/** a tap on a player's kit, level or strength; true when handled @param {object} st @param {HTMLElement} b */
+/** a tap on a player's uniform, level or strength; true when handled @param {object} st @param {HTMLElement} b */
 export function onPlayersClick(st, b) {
   const g = /** @type {HTMLElement | null} */ (b.closest('[data-pk]'));
   if (!g || !b.dataset.v) return false;

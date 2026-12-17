@@ -1,6 +1,6 @@
-// Season honours, worked out from c.history at the end of each part of a season (so a save from
-// before honours has them all), and the performance of the season by rating. The rules are the
-// game's, modelled on the usual ones; see RULES. Diamond League: points for the top 8 at each
+// Season honors, worked out from c.history at the end of each part of a season (so a save from
+// before honors has them all), and the performance of the season by rating. The rules are the
+// game's, modeled on the usual ones; see RULES. Diamond League: points for the top 8 at each
 // meeting, and the title for winning the final in Zürich.
 
 import { ordinal } from '../util.js';
@@ -9,12 +9,12 @@ import { eventName } from '../data/courses.js';
 /** @typedef {import('./f2types.js').HistoryEntry} HistoryEntry */
 /** @typedef {import('./f2types.js').Tier} Tier */
 /** @typedef {'xc' | 'indoor' | 'outdoor'} Part */
-/** @typedef {'league' | 'state' | 'aa' | 'team' | 'dl'} HonourKind */
+/** @typedef {'league' | 'state' | 'aa' | 'team' | 'dl'} HonorKind */
 /**
- * @typedef {{ s: number, part: Part, tier: Tier, label: string, kind: HonourKind, meet: string | null,
- *   place: number | null, ev: number | string | null, pts?: number }} Honour
+ * @typedef {{ s: number, part: Part, tier: Tier, label: string, kind: HonorKind, meet: string | null,
+ *   place: number | null, ev: number | string | null, pts?: number }} Honor
  */
-/** @typedef {{ history?: HistoryEntry[] }} HonouredCareer */
+/** @typedef {{ history?: HistoryEntry[] }} HonoredCareer */
 
 /** @param {HistoryEntry} h @returns {Part} */
 export const partOf = (h) => {
@@ -25,7 +25,7 @@ export const partOf = (h) => {
 export const PART_NAME = { xc: 'Cross country', indoor: 'Indoor track', outdoor: 'Outdoor track' };
 
 const DL = ['tpre', 'tbislett', 'tnyc', 'tmonaco', 'tzurich'];
-/** @type {[Tier, string[], number, number, string, HonourKind][]} tier, meet keys, places from–to, honour */
+/** @type {[Tier, string[], number, number, string, HonorKind][]} tier, meet keys, places from–to, honor */
 const RULES = [
   ['hs', ['conf'], 1, 7, 'All-League, first team', 'league'],
   ['hs', ['conf'], 8, 14, 'All-League, second team', 'league'],
@@ -51,15 +51,15 @@ const RULES = [
 const MEDAL = ['gold', 'silver', 'bronze'];
 
 /**
- * The honours for one part of one season.
- * @param {HonouredCareer} c
+ * The honors for one part of one season.
+ * @param {HonoredCareer} c
  * @param {number} s
  * @param {Part} part
- * @returns {Honour[]}
+ * @returns {Honor[]}
  */
-export function partHonours(c, s, part) {
+export function partHonors(c, s, part) {
   const rows = (c.history ?? []).filter((h) => h.s === s && h.place && partOf(h) === part);
-  /** @type {Honour[]} */
+  /** @type {Honor[]} */
   const out = [];
   for (const h of rows) {
     const place = h.place ?? 0;
@@ -79,7 +79,7 @@ export function partHonours(c, s, part) {
 
 /**
  * The best-rated race of a part, and whether it beat every earlier season.
- * @param {HonouredCareer} c
+ * @param {HonoredCareer} c
  * @param {number} s
  * @param {Part} part
  */
@@ -94,14 +94,14 @@ export function performanceOf(c, s, part) {
 }
 
 /**
- * Every honour of the career, newest first.
- * @param {HonouredCareer} c
+ * Every honor of the career, newest first.
+ * @param {HonoredCareer} c
  */
-export function careerHonours(c) {
+export function careerHonors(c) {
   const parts = new Set((c.history ?? []).filter((h) => h.place).map((h) => `${h.s}:${partOf(h)}`));
   return [...parts].flatMap((k) => {
     const [s, part] = k.split(':');
-    return partHonours(c, +s, /** @type {Part} */ (part));
+    return partHonors(c, +s, /** @type {Part} */ (part));
   }).sort((a, b) => b.s - a.s);
 }
 
@@ -109,6 +109,6 @@ export function careerHonours(c) {
  * "All-State, 1600 m (4th, State championship)"
  * @param {{ label: string, ev?: number | string | null, place?: number | null, meet?: string | null }} x
  */
-export function honourText(x) {
+export function honorText(x) {
   return `${x.label}${x.ev ? `, ${eventName(x.ev)}` : ''}${x.place ? ` (${ordinal(x.place)}, ${x.meet ?? ''})` : ''}`;
 }

@@ -1,9 +1,9 @@
-// Profiles: who plays on this device, and their stats (races, wins, podiums, PBs, best placings,
+// Profiles: who plays on this device, and their stats (races, wins, podiums, PRs, best placings,
 // recent results, head-to-heads against other profiles, a summary of each save they own).
 //
 // Stats are built to merge when a profile is synced through an account (js/net/account.js): counts
-// are kept per device and merged by the larger count, so no race counts twice; PBs and placings by
-// the better one; recent results by race id; names, kits and save summaries by the latest change.
+// are kept per device and merged by the larger count, so no race counts twice; PRs and placings by
+// the better one; recent results by race id; names, uniforms and save summaries by the latest change.
 
 import { store } from '../util.js';
 import { courseById, eventName, xcDist } from '../data/courses.js';
@@ -107,7 +107,7 @@ function firstStore() {
   /** @type {{ name?: string } | null} */
   const mp = store.get('harrier.mp');
   const p = newProfile(cleanName((mp?.name ?? '') || (q?.name ?? '') || 'Player 1'));
-  p.nameAt = p.kitAt = 0; // not chosen yet: an account's name and kit win
+  p.nameAt = p.kitAt = 0; // not chosen yet: an account's name and uniform win
   backfill(p, savesNow());
   return /** @type {ProfileStore} */ ({ v: 1, device: 'd' + rid36(), active: p.id, list: [p], fresh: true });
 }
@@ -350,7 +350,7 @@ function careerProfile(race, st) {
   const id = race.cfg.raceDay ? null : careerOwner ?? store.get('harrier.career')?.profile;
   return id && st.list.some((p) => p.id === id) ? id : st.active;
 }
-/** The PB key, place and name of a race. @param {import('./f2types.js').Race} race */
+/** The PR key, place and name of a race. @param {import('./f2types.js').Race} race */
 function raceInfo(race) {
   const trk = !!race.course.track, D = trk ? race.ev ?? race.D : race.D;
   return { key: race.relay ? null : pbKey(race.course.id, D, trk), where: race.course.name,
@@ -432,7 +432,7 @@ const SUMMARY = {
     return { kind: 'coach', name: cleanName(s.name, 'Coach'),
       line: `Year ${(s.year ?? 0) || 1}, ${n} athlete${n === 1 ? '' : 's'}`, races: 0, wins: 0, titles: 0 };
   },
-  manager: (s) => (s.team ? { kind: 'manager', name: (s.team.name ?? '') || 'Programme',
+  manager: (s) => (s.team ? { kind: 'manager', name: (s.team.name ?? '') || 'Program',
     line: `Season ${(s.season ?? 0) || 1}`, races: 0, wins: 0,
     titles: Array.isArray(s.trophies) ? s.trophies.length : 0 } : null),
 };
@@ -465,7 +465,7 @@ export function refreshSaves(p, saves = savesNow(), shared = []) {
 
 // --- backfill: stats from saves made before profiles ------------------------------------------
 /**
- * Career races are counted from the career's history (as one device, 'saved'); PBs come from the
+ * Career races are counted from the career's history (as one device, 'saved'); PRs come from the
  * career and the records book. Quick races before profiles weren't kept one by one.
  * @param {Profile} p
  * @param {{ career?: OldCareer | null, book?: import('./records.js').Book | null }} saves

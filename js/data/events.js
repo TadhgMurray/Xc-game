@@ -1,5 +1,5 @@
 // Track events. An event is a number, and for most events it is simply the distance in
-// metres. Four are not: the mile (1609, run over 1609.344 m) and the two mile (3219,
+// meters. Four are not: the mile (1609, run over 1609.344 m) and the two mile (3219,
 // 3218.688 m), and the steeplechases, which need their own codes so a 3000 m steeple
 // never shares a PR or a records list with a flat 3000 (2001 is the 2000 m steeplechase,
 // 3001 the 3000 m steeplechase). Nothing here imports anything, so any module can use it.
@@ -29,7 +29,7 @@ export const EVENTS = {
 };
 
 /** @param {number|string} ev */
-export const evMetres = (ev) => EVENTS[+ev]?.m ?? +ev;
+export const evMeters = (ev) => EVENTS[+ev]?.m ?? +ev;
 /** @param {number|string} ev */
 export const isSteeple = (ev) => !!EVENTS[+ev]?.steeple;
 // relays in a career's results (the race engine's own table is in sim/relay.js): [name, short]

@@ -24,9 +24,9 @@ import { GO_M } from './race.js';
 /** @typedef {import('./race.js').Race} Race */
 /** @typedef {'up' | 'hold' | 'tuck' | 'go'} ShoutKind */
 /**
- * A place to stand: label (a word or two, for a button), name (in full), p its lap metre, x, y
- * where the coach stands (plan metres, beside the tape), side (-1 left of the running line, 1
- * right), passes: the race metres where the runners go by it (more than one on a lapped course).
+ * A place to stand: label (a word or two, for a button), name (in full), p its lap meter, x, y
+ * where the coach stands (plan meters, beside the tape), side (-1 left of the running line, 1
+ * right), passes: the race meters where the runners go by it (more than one on a lapped course).
  * @typedef {{ label: string, name: string, p: number, x: number, y: number, side: number, passes: number[] }} Spot
  */
 /**
@@ -44,7 +44,7 @@ import { GO_M } from './race.js';
 export const EAR_BEFORE = 35, EAR_AFTER = 12;
 /** a runner this far out is coming up: the screen gets ready (m) */
 export const SEE = 130;
-/** the coach's jog across the infield (m/s), the way round anything in it, and getting going */
+/** the coach's jog across the infield (m/s), the way around anything in it, and getting going */
 const JOG = 3.4, DETOUR = 1.15, SETOFF = 5;
 /** how long a call lasts, race seconds */
 const UP_T = 60, HOLD_T = 50, TUCK_T = 60;
@@ -127,8 +127,8 @@ export function courseSpots(race) {
   return out.filter((x) => x.passes.length).sort((a, b) => a.passes[0] - b.passes[0]);
 }
 /**
- * Where the coach stands for lap metre p: beside the tape on the inside of the loop (the infield
- * they cross to get anywhere), a couple of metres back.
+ * Where the coach stands for lap meter p: beside the tape on the inside of the loop (the infield
+ * they cross to get anywhere), a couple of meters back.
  * @param {Race} race @param {number} p
  */
 function stand(race, p) {
@@ -141,7 +141,7 @@ function stand(race, p) {
   const off = (P.hwL[i] ?? 3) + 2.5;
   return { x: P.X[i] + nx * into * off, y: P.Y[i] + ny * into * off, side: into };
 }
-/** The race metres where the field passes lap metre p. @param {Race} race @param {number} p */
+/** The race meters where the field passes lap meter p. @param {Race} race @param {number} p */
 function passesAt(race, p) {
   const tr = race.track, lap = tr.lap, out = [];
   for (let s = p - tr.offset; s <= race.D - 30; s += lap) if (s >= 60) out.push(s);
@@ -315,7 +315,7 @@ function apply(race, r, kind, pers, ahead) {
   else if (kind === 'tuck' && ahead) { r.tuck = { until: race.t + TUCK_T }; r.order = null; }
 }
 
-// --- afterwards -------------------------------------------------------------------------------------
+// --- afterward -------------------------------------------------------------------------------------
 /** @param {number} s */
 const km = (s) => `${(Math.max(0, s) / 1000).toFixed(1)} km`;
 

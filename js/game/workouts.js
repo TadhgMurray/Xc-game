@@ -46,7 +46,7 @@ export const SESSIONS = {
   tempo: S(['Tempo run', 'Tempo', 1.45, 1.3], '20 minutes, comfortably hard.', 'threshold:0.5', { ...KEY, sharp: 0.05 }),
   cruise: S(['Cruise intervals', 'Cruise', 1.45, 1.3], '4 × 1 mile, 1 min jog.', 'threshold:0.5', { ...KEY, sharp: 0.05 }),
   dthresh: S(['Double threshold', 'Double T', 1.85, 1.6], 'Threshold reps morning and afternoon.', 'threshold:0.85', { ...KEY, sharp: 0.08 }),
-  vo2: S(['5K-pace kilometres', '6×1K', 1.75, 1.3], '6 × 1 km at 5K pace.', 'intervals:0.5', { ...KEY, sharp: 0.5 }),
+  vo2: S(['5K-pace kilometers', '6×1K', 1.75, 1.3], '6 × 1 km at 5K pace.', 'intervals:0.5', { ...KEY, sharp: 0.5 }),
   fast: S(['3K-pace 400s', '10×400', 1.6, 1.3], '10 × 400 m at 3K pace.', 'speed:0.3 intervals:0.2', { ...KEY, sharp: 0.5 }),
   hills: S(['Hill repeats', 'Hills', 1.6, 1.3], '8 × 300 m uphill.', 'hills:0.5', { ...KEY, sharp: 0.15 }),
   fartlek: S(['Fartlek', 'Fartlek', 1.35, 1.3], '1 min on, 1 min steady, on grass.', 'threshold:0.2 intervals:0.15 terrain:0.1', { ...KEY, sharp: 0.15 }),
@@ -85,7 +85,7 @@ export const isSlot = (s) => s === 'k1' || s === 'k2' || s === 'long';
 export const PRESETS = {
   base: { k1: 'fartlek', k2: 'strides', long: 'long', why: 'Miles and a fartlek.' },
   threshold: { k1: 'tempo', k2: 'cruise', long: 'long', why: 'Two tempo sessions.' },
-  intervals: { k1: 'vo2', k2: 'tempo', long: 'long', why: 'Kilometres and a tempo.' },
+  intervals: { k1: 'vo2', k2: 'tempo', long: 'long', why: 'Kilometers and a tempo.' },
   hills: { k1: 'hills', k2: 'fartlek', long: 'long', why: 'Hills and a fartlek.' },
   speed: { k1: 'fast', k2: 'strides', long: 'long', why: '400s and strides.' },
   terrain: { k1: 'fartlek', k2: 'strides', long: 'trail', why: 'Grass and trails.' },

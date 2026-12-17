@@ -93,7 +93,7 @@ export const STRENGTHS = {
 /** @type {Record<Level, number>} */
 const GOAL = { varsity: 0.25, star: 0.08, phenom: 0 };
 /** @type {{ k: Level, label: string, off: number, sub: string }[]} */
-export const LEVELS = [{ k: 'varsity', label: 'Varsity', off: 0, sub: '' }, { k: 'star', label: 'Star', off: 9, sub: 'Top ten' }, { k: 'phenom', label: 'Phenom', off: 18, sub: 'Favourite' }];
+export const LEVELS = [{ k: 'varsity', label: 'Varsity', off: 0, sub: '' }, { k: 'star', label: 'Star', off: 9, sub: 'Top ten' }, { k: 'phenom', label: 'Phenom', off: 18, sub: 'Favorite' }];
 const levelOff = (/** @type {Level} */ k) => LEVELS.find((l) => l.k === k)?.off ?? 0;
 
 /** @type {Record<Tier, Field[]>} */

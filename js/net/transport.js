@@ -1,5 +1,5 @@
 // Ways to reach other players. Each one opens a channel for a room code with the same five
-// calls, modelled on the claude.ai room:
+// calls, modeled on the claude.ai room:
 //   emit(topic, data)  send to everyone else in the room (may be lost)
 //   on(topic, fn)      hear what others send: fn(data)
 //   presence(state)    set this player's own state, which newcomers also get

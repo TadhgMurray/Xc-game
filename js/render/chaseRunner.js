@@ -62,7 +62,7 @@ function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
   const haze = 1 - clamp((p.d - 140) / 700, 0, 1) * 0.35, covers = fade < 0.995; // keep pack runners solid and crisp
   if (sc.pp) {
     // the pixel style: a baked sprite, always solid (a see-through runner read as a glitch, two
-    // figures smeared into each other); from off to one side, or round a bend, three-quarter on
+    // figures smeared into each other); from off to one side, or around a bend, three-quarter on
     ctx.globalAlpha = 1;
     const [wx, wy] = v.side(q.a, off);
     const ang = angDiff(Math.atan2(q.a.ty, q.a.tx), Math.atan2(wy - v.cam.y, wx - v.cam.x));
@@ -106,7 +106,7 @@ function shadow(sc, ctx, r, { x, y, k, fade }) {
 }
 /**
  * The whole figure faded as one layer: faded shape by shape, every limb showed through the body
- * behind it as a grey box.
+ * behind it as a gray box.
  * @param {Scene} sc @param {Ctx} ctx @param {Runner} r @param {Proj} p @param {{ fade: number, opts: Opts }} o
  */
 function ghost(sc, ctx, r, p, { fade, opts }) {

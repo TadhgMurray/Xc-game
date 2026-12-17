@@ -1,15 +1,15 @@
 // Event rules on the track: the 800 m (a one-bend stagger in lanes, then the break), the
-// mile and two mile (their odd fractions of a metre), and the steeplechase (barriers, the
+// mile and two mile (their odd fractions of a meter), and the steeplechase (barriers, the
 // water jump and its detour off the oval, the barrier-free part-lap from the start).
 //
 // The race engine measures distance along lane one of the oval. A steeplechase lap is not
 // the oval: the runners leave it on the second bend for the water jump, inside the bend
 // (a shorter lap, about 396 m on a 400 m track) or outside it (about 419 m). The engine
 // keeps its oval coordinates and its laps, and the detour is a stretch of the second bend
-// where a metre of oval is worth more or less than a metre of running. So lap counts,
+// where a meter of oval is worth more or less than a meter of running. So lap counts,
 // splits, the bell and both cameras work unchanged, and the times are for the real course.
 
-import { EVENTS, isSteeple, evMetres, barrierHeight } from '../data/events.js';
+import { EVENTS, isSteeple, evMeters, barrierHeight } from '../data/events.js';
 import { clamp, smooth, hashStr } from '../util.js';
 import { shortName } from './athlete.js';
 import { ovalOf } from '../data/oval.js';
@@ -49,7 +49,7 @@ function lastBend(course) {
 
 /**
  * How the course is laid out for an event, before the Track is built: the distance in engine
- * (oval) metres, and for a steeple where its water jump and barriers are.
+ * (oval) meters, and for a steeple where its water jump and barriers are.
  * @param {Course|null|undefined} course @param {number} ev
  * @returns {EventPlan|null}
  */
@@ -75,7 +75,7 @@ export function eventPlan(course, ev, { relay = false } = {}) {
 }
 
 // --- the steeplechase -------------------------------------------------------------------
-/** Oval lap position to distance round the steeplechase lap. @param {SteeplePlan} S @param {number} p */
+/** Oval lap position to distance around the steeplechase lap. @param {SteeplePlan} S @param {number} p */
 function toX(S, p) {
   if (p <= S.a) return p;
   return p >= S.b ? p + S.delta : S.a + (p - S.a) * ((S.b - S.a + S.delta) / (S.b - S.a));
@@ -86,7 +86,7 @@ function toP(S, x) {
   return x >= S.b + S.delta ? x - S.delta : S.a + (x - S.a) * ((S.b - S.a) / (S.b - S.a + S.delta));
 }
 /**
- * Lateral offset of the path off lane one at lap position p, metres (negative: into the
+ * Lateral offset of the path off lane one at lap position p, meters (negative: into the
  * infield). The pit sits at the deepest point.
  * @param {SteeplePlan} S @param {number} p
  */
@@ -98,7 +98,7 @@ export function detourDepth(S, p) {
 
 // Time and effort over a barrier. Seconds lost by a runner with a hurdling rating of 60,
 // fresh and with a clear view; the water jump costs well over twice a barrier.
-// pre/post: the metres of the run-in and the landing the time is lost over; w: the tank;
+// pre/post: the meters of the run-in and the landing the time is lost over; w: the tank;
 // blind: the cost of seeing it late; fall: the chance of falling, relative.
 const JUMP = { fall: 0.00018, wet: 0.994, wetM: 25, f: 0.85 };
 const KIND = {
@@ -128,7 +128,7 @@ export function setupEvent(race, plan) {
 }
 
 /**
- * Every barrier position in race metres, then the last ones: the part-lap from the start has
+ * Every barrier position in race meters, then the last ones: the part-lap from the start has
  * none (or, in a 2000 m with the water inside, only the last few of the lap).
  * @param {import('./track.js').Track} tr @param {SteeplePlan} S
  */
@@ -207,7 +207,7 @@ export function realAt(race, s) {
 
 /**
  * The jump a runner is in the air over (for the renderers): u runs 0..1 across it, h is the
- * height of the hips' lift in metres, water says it's the water jump, and wade is how deep in
+ * height of the hips' lift in meters, water says it's the water jump, and wade is how deep in
  * the pit the feet are.
  * @param {Race} race @param {{ s: number, done: boolean, nj?: number }} r a runner, or a relay runner waiting
  * @returns {{ u: number, h: number, water: boolean, on?: boolean, wade?: number }|null}
@@ -268,7 +268,7 @@ function cleared(race, r, J0) {
 /**
  * The run-in: barriers span lanes one to three, so everyone funnels in; a runner whose view
  * of the barrier is blocked by the back in front moves to see it.
- * @param {Race} race @param {Runner} r @param {number} d metres to the barrier
+ * @param {Race} race @param {Runner} r @param {number} d meters to the barrier
  */
 function runIn(race, r, d) {
   const view = race.runners.some((q) => q !== r && !q.done && q.s - r.s > 0.3 && q.s - r.s < 2.0 &&
@@ -406,7 +406,7 @@ function setupLanes(race) {
 /**
  * Every track race not run in lanes starts on a waterfall: one curved line across the track,
  * each spot far enough ahead of the one inside it to make up the ground it gives away cutting
- * in to the kerb (the engine's own bend geometry, run to the end of the first bend). A big
+ * in to the curb (the engine's own bend geometry, run to the end of the first bend). A big
  * field (more than 12) is split as the rules allow for distance races: about two thirds on the
  * main line, the rest on a second waterfall across the outer half of the track, set forward by
  * the stagger for the outer half over that first bend; that group keeps to the outer half
@@ -417,18 +417,18 @@ function setupLanes(race) {
 export function waterfallGrid(race) {
   const tr = race.track, w = tr.widthAt(0), n = race.runners.length;
   if (!race.course.track || n < 2 || w < 2) return false;
-  // the first bend run properly (a 1500 starts with the last few metres of one)
+  // the first bend run properly (a 1500 starts with the last few meters of one)
   const bend = tr.sections.find((x) => /turn|bend/i.test(x.name) && x.end - Math.max(0, x.start) > 40);
   const B = Math.min(bend ? bend.end : 115.6, tr.D * 0.5), C = Math.max(30, B);
   const lo = 0.45, half = w * 0.5;
-  /** ground covered from offset l0 (from the inside edge), running straight in to `to` by C metres, then on round the bend there
+  /** ground covered from offset l0 (from the inside edge), running straight in to `to` by C meters, then on around the bend there
    * @param {number} l0 @param {number} to */
   const ground = (l0, to) => {
     let m = 0;
     for (let s = 0; s < C; s += 0.5) m += 0.5 * tr.lineFactor(s, to + (l0 - to) * (1 - s / C) - half);
     return m + Math.hypot(C, l0 - to) - C;
   };
-  /** how far ahead a spot at l0 starts, against the kerb's spot on the same line @param {number} l0 @param {number} to */
+  /** how far ahead a spot at l0 starts, against the curb's spot on the same line @param {number} l0 @param {number} to */
   const ahead = (l0, to) => Math.max(0, ground(l0, to) - ground(to, to));
   // the outer group's line: set forward by the ground the outer half gives away over the bend
   /** @param {number} o */
@@ -546,7 +546,7 @@ export function eventPhysiology(race, ph, ath) {
  * @param {Athlete} ath @param {number|string} ev
  */
 export function eventFit(ath, ev) {
-  const a = ath.a, m = evMetres(ev);
+  const a = ath.a, m = evMeters(ev);
   const short = (a.spd + a.kck) / 2 - a.end;
   let k = a.end;
   if (m <= 800) k += 0.6 * short;
@@ -563,7 +563,7 @@ const HRD = { hs: 48, college: 64, pro: 72 };
  * @param {Athlete} ath @param {number|string} ev @param {RNG} rng
  */
 export function specialize(ath, ev, rng, tier = 'college') {
-  const a = ath.a, m = evMetres(ev);
+  const a = ath.a, m = evMeters(ev);
   /** @param {number} x */
   const c = (x) => clamp(Math.round(x), 20, 99);
   if (m <= 800) { a.spd = c(a.spd + 4 + rng.normal(0, 2)); a.kck = c(a.kck + 4 + rng.normal(0, 2)); }

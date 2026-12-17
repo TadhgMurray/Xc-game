@@ -1,4 +1,4 @@
-/* Career mode: form guide, recruiting board, programme cards, depth chart, off-season.
+/* Career mode: form guide, recruiting board, program cards, depth chart, off-season.
    Built on the tokens and components in style.css (panels, tags, buttons, the meet-program look). */
 
 /* ---------- form guide (week card) ---------- */
@@ -62,7 +62,7 @@
 .rprof b { font: 400 34px/1 var(--lcd); }
 .big-stars { font-size: 22px; }
 
-/* a programme card */
+/* a program card */
 .pcard { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 14px; --bd: var(--quiet); --bw: 2px; border: 0; padding: 14px 16px 14px 14px; background: var(--paper); }
 .pcard .cl { align-self: stretch; }
 .pc-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
@@ -79,7 +79,7 @@
 .roster-peek li b { font: 700 15px var(--cond); margin-left: 6px; }
 .roster-peek li.me { color: var(--flag); font-weight: 700; }
 
-/* programmes watching you */
+/* programs watching you */
 .watch { display: grid; gap: 2px; }
 .wrow { display: grid; grid-template-columns: 14px minmax(0, 1fr) minmax(60px, 120px) auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .wrow .swatch { margin: 0; }
@@ -89,7 +89,7 @@
 .ibar i { display: block; height: 100%; background: var(--flag); }
 .wv { font: 700 15px var(--cond); min-width: 4em; text-align: right; }
 
-/* ---------- college: programme panel, depth chart, poll ---------- */
+/* ---------- college: program panel, depth chart, poll ---------- */
 .pmeta { margin: 0; font-size: 15px; }
 .depth { list-style: none; margin: 0; padding: 0; }
 .depth li { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) 10px 2.2em; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 15px; }

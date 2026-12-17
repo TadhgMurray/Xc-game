@@ -49,14 +49,14 @@ test('training tour: old saves do not get it', () => {
   assert.ok(!G.active(null) && !G.active(undefined));
 });
 
-test('training tour: new programmes get it, old ones do not; the manager tour is shorter', () => {
+test('training tour: new programs get it, old ones do not; the manager tour is shorter', () => {
   const d = M.newDynasty({ tier: 'college', sex: 'M', region: 'Northeast', team: COLLEGES.find((x) => x[0] === 'Michigan'), build: 'contender', coach: 'Coach Tour' });
-  assert.ok(G.active(d), 'a new programme starts the tour');
+  assert.ok(G.active(d), 'a new program starts the tour');
   const b = reload('harrier.dynasty', M.loadDynasty, d);
   assert.ok(G.active(b));
   delete b.tut;
   const o = reload('harrier.dynasty', M.loadDynasty, b);
-  assert.ok(!G.active(o), 'an old programme does not start the tour');
+  assert.ok(!G.active(o), 'an old program does not start the tour');
   assert.ok(STEP_COUNT.career >= 5 && STEP_COUNT.career <= 8, `career tour: ${STEP_COUNT.career} steps`);
   assert.ok(STEP_COUNT.manager < STEP_COUNT.career, `manager tour: ${STEP_COUNT.manager} steps`);
 });

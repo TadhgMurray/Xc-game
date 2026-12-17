@@ -1,5 +1,5 @@
-// Name pools and programmes. Every athlete, coach, high school and club is invented;
-// the college programmes are real schools (see COLLEGES).
+// Name pools and programs. Every athlete, coach, high school and club is invented;
+// the college programs are real schools (see COLLEGES).
 
 // Elite national teams (their runners' names: NATION_NAMES in namePools.js).
 export const NATIONS = {
@@ -31,9 +31,9 @@ export const HS_TEAMS = {
     ['Bur Oak', 'BURO', '#166534', '#fef9c3'], ['Elm Valley', 'ELMV', '#1e40af', '#ffffff'], ['Sandhill', 'SAND', '#a16207', '#1c1917'], ['Fairview Central', 'FAIR', '#9f1239', '#fde68a'], ['Lake Holloway', 'LKHL', '#0c4a6e', '#bae6fd'], ['Ironwood', 'IRON', '#27272a', '#ef4444'], ['Bluestem', 'BLST', '#1d4ed8', '#facc15'], ['Twin Lakes', 'TWNL', '#0f766e', '#ffffff']],
 };
 
-// Real NCAA Division I cross country programmes (2026 season). Names and school
-// colours only: no logos or nicknames. Coaches and athletes are invented.
-// [name, short, colour1, colour2, men's prestige, women's prestige, NCAA region, conference]
+// Real NCAA Division I cross country programs (2026 season). Names and school
+// colors only: no logos or nicknames. Coaches and athletes are invented.
+// [name, short, color1, color2, men's prestige, women's prestige, NCAA region, conference]
 // Prestige is 1–100 and follows recent results; 0 means the school has no team
 // of that sex (West Virginia, Utah and Oregon State run women's cross country only).
 export const COLLEGES = [

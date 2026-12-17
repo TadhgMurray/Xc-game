@@ -1,13 +1,13 @@
 // Moments: the few times in a race when the race asks the player something. A rival ahead makes
-// a move (go with him, or let him go), a team-mate is on your shoulder (bring them with you), the
+// a move (go with him, or let him go), a teammate is on your shoulder (bring them with you), the
 // line is close enough to kick for (go now). Each is one tap or one key, and ignoring it is an
-// answer too: a move not covered is let go, a team-mate not called runs their own race. The
+// answer too: a move not covered is let go, a teammate not called runs their own race. The
 // choices work through the race model (race.js): covering a move is the pace it takes to stay
-// with him, a team-mate brought along runs off you the way pack runners follow a pack leader,
+// with him, a teammate brought along runs off you the way pack runners follow a pack leader,
 // and the kick is top speed to the line on whatever is left in the tank.
 //
 // Also here: the tally a race keeps for the player (and a coach's runners) and what it says
-// afterwards, where the race was won and lost.
+// afterward, where the race was won and lost.
 
 import { clamp, fmtTime, ordinal } from '../util.js';
 import { shortName } from './athlete.js';
@@ -28,7 +28,7 @@ import { climbsOf } from './climbs.js';
  *   ht: the last climb)
  */
 
-/** race seconds to answer a move or a team-mate before it's gone */
+/** race seconds to answer a move or a teammate before it's gone */
 export const MOVE_WINDOW = 10, PACK_WINDOW = 12;
 /** how long you stay with a move you've covered, race seconds */
 const COVER_HOLD = 40;
@@ -152,7 +152,7 @@ function moveFor(race, r, dRem) {
 }
 
 /**
- * A team-mate right behind you in the middle of a cross country race, not asked about before
+ * A teammate right behind you in the middle of a cross country race, not asked about before
  * (two asks a race at most).
  * @param {Race} race @param {Runner} r @param {number} dRem
  */
@@ -255,7 +255,7 @@ function tallyKick(r, T, dt, dRem, hard) {
   if (T.kickAt != null && T.dry == null && r.w <= 0) T.dry = dRem;
 }
 
-// --- afterwards -------------------------------------------------------------------------------
+// --- afterward -------------------------------------------------------------------------------
 /** @param {Race} race @param {number} s */
 const at = (race, s) => (race.course.track ? `${Math.round(s)} m` : `${(Math.max(0, s) / 1000).toFixed(1)} km`);
 /** @param {number} n @param {string} w */
@@ -333,7 +333,7 @@ function hillLines(race, T) {
 
 /**
  * Where the player's race was won and lost, for the results page: the places, the draft, the
- * boxes and falls, blowing up, the kick, the moves and the team-mates brought along.
+ * boxes and falls, blowing up, the kick, the moves and the teammates brought along.
  * @param {Race} race @param {Runner} r @returns {{ t: string, k: string }[]}
  */
 export function breakdown(race, r) {

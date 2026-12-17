@@ -111,7 +111,7 @@ test('names: a NameBook steps past names in use, and no invented runner has a re
   // a Kenyan woman called Beatrice, with every surname but Chebet taken, still isn't Beatrice Chebet
   const taken = P.NATION_NAMES.KEN.last.F.filter((l) => l !== 'Chebet').map((last) => ({ first: 'X', last }));
   for (let i = 0; i < 20; i++) assert.notEqual(full(N.pickName(new RNG(i), { nation: 'KEN', sex: 'F', book: new N.NameBook(taken), first: 'Beatrice' })), 'Beatrice Chebet');
-  // coaches: every programme has its own
+  // coaches: every program has its own
   const coaches = PROGRAMS.map((p) => p.coach);
   assert.equal(dupes(coaches), 0);
   assert.equal(dupes(coaches.map((c) => c.split(' ').slice(1).join(' '))), 0, 'and its own surname');
@@ -192,7 +192,7 @@ test('names: real runners race in senior fields, for their own team, in their ow
 });
 
 test('names: a college coach keeps the name a save first showed', () => {
-  // a new career saves every programme's coach
+  // a new career saves every program's coach
   const c = K.newCareer({ first: 'Test', last: 'Runner', sex: 'F', region: 'West', school: HS_TEAMS.West[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: 7 });
   assert.equal(Object.keys(c.coaches).length, PROGRAMS.length);
   for (const p of PROGRAMS) assert.equal(coachOf(c, p), p.coach);

@@ -1,5 +1,5 @@
 // The career hub's panels (career.js): form, the body (niggles, injuries, rehab), the
-// college programme and the poll, recruiting, and the small helpers they share.
+// college program and the poll, recruiting, and the small helpers they share.
 
 import { esc, clamp, ordinal } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
@@ -8,7 +8,7 @@ import { freshness, formLabel, SITES, INJURIES, REHAB, CAUSES, NIGGLE_WORD, nigg
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
 import * as T from '../game/track.js';
-import { isRelayKey, relayLegMetres, relayLine, relayShort } from '../game/careerRelay.js';
+import { isRelayKey, relayLegMeters, relayLine, relayShort } from '../game/careerRelay.js';
 import { programById, PHILOSOPHY, CULTURE, scholLabel, coachOf } from '../game/programs.js';
 import { inboxHtml } from './recruiting.js';
 import * as TR from './training.js';
@@ -56,7 +56,7 @@ export const roundA = (ath) => {
 };
 /** @type {Partial<Record<string, string>>} */
 export const WHY_SHORT = { injured: 'Injured', resting: 'Rested', 'not-selected': 'Not picked', redshirt: 'Redshirt' };
-/** a trophy's colour @param {number} place */
+/** a trophy's color @param {number} place */
 export function trophyCls(place) { if (place === 2) return 's'; return place >= 3 ? 'b' : ''; }
 
 /** @param {string} label @param {number} v @param {number} [max] @param {boolean} [warn] @param {string} [txt] */
@@ -93,9 +93,9 @@ export function formGuide(c, e, raceWeek) {
   const d = raceWeek && meet ? meetDist(c, meet) : 0;
   // a relay: over your leg of it (a relay's name as a distance was NaN)
   const pick = isRelayKey(d) && meet ? T.meetInProgress(c, meet)?.relay ?? null : null;
-  const metres = isRelayKey(d) ? relayLegMetres(d, pick) : Number(d);
-  const sec = raceWeek ? K.formSeconds(pf.f, metres, c.sex, c.tier) : 0;
-  let over = xcDist(metres);
+  const meters = isRelayKey(d) ? relayLegMeters(d, pick) : Number(d);
+  const sec = raceWeek ? K.formSeconds(pf.f, meters, c.sex, c.tier) : 0;
+  let over = xcDist(meters);
   if (isRelayKey(d)) over = pick ? esc(relayLine(pick)) : `your leg of the ${esc(relayShort(d))}`;
   else if (meet?.track) over = `the ${esc(eventName(d))}`;
   const raceBit = raceWeek ? `<b>${sec >= 0 ? '−' : '+'}${Math.abs(sec)} s</b> over ${over}. ` : '';
@@ -315,7 +315,7 @@ export function bodyPanel(c) {
   }).join('');
   const season = bodyHist(c, { s: c.season, part: c.part }).filter((h) => h.kind === 'injury');
   const modNote = prog && (m.mul < 0.95 || m.mul > 1.05) ? `<p class="muted" style="font-size:13px;margin:8px 0 0">Niggles build ${m.mul < 0.95 ? 'slower' : 'faster'} here.</p>` : '';
-  const foot = `${b.spent ? `<p class="muted" style="font-size:13px;margin:6px 0 0">Physio: $${b.spent.toLocaleString('en-US')}</p>` : ''}${season.length ? `<p class="muted" style="font-size:13px;margin:6px 0 0">This season: ${season.map((h) => `${esc(injuryName(h.type))} (W${h.w})`).join(', ')}.</p>` : ''}`;
+  const foot = `${b.spent ? `<p class="muted" style="font-size:13px;margin:6px 0 0">Physical therapy: $${b.spent.toLocaleString('en-US')}</p>` : ''}${season.length ? `<p class="muted" style="font-size:13px;margin:6px 0 0">This season: ${season.map((h) => `${esc(injuryName(h.type))} (W${h.w})`).join(', ')}.</p>` : ''}`;
   return `<div class="panel body-panel"><div class="fc-h"><h3>Body</h3>${bodyTag(b.load, sites, !!inj)}</div>
     ${injLine(a, inj)}${rows || (inj ? '' : '<p class="muted" style="margin:0">Nothing sore.</p>')}${modeLine(a, b, !!inj)}${modNote}${foot}
     <details class="roster-peek" style="margin-top:8px"><summary>How niggles work</summary><p class="muted" style="font-size:13px;margin:6px 0 0">Hard, fast or sudden training adds to a niggle and easy weeks take it away. When one gets to 3 you decide what to do about it, and at 5 it's an injury.</p></details>
@@ -350,5 +350,5 @@ const niggleLi = (h) => `<li><span class="wk">W${h.w}</span><span class="t">${es
 export function bodySeasonPanel(c, list, title, { career = false } = {}) {
   if (!list.length) return career ? '' : panel(esc(title), '<p class="muted" style="margin:0">Healthy all season.</p>');
   const out = list.filter((h) => h.kind === 'injury').reduce((s, h) => s + (h.out ?? h.weeks ?? 0), 0);
-  return panel('', `<div class="fc-h"><h3>${esc(title)}</h3>${out ? `<span class="tag red">${wks(out)} out</span>` : ''}</div><ul class="sched">${list.map((h) => (h.kind === 'injury' ? injuryLi(h, career) : niggleLi(h))).join('')}</ul>${career && c.ath.body.spent ? `<p class="muted" style="font-size:13px;margin:6px 0 0">Physio bills: $${c.ath.body.spent.toLocaleString('en-US')}.</p>` : ''}`);
+  return panel('', `<div class="fc-h"><h3>${esc(title)}</h3>${out ? `<span class="tag red">${wks(out)} out</span>` : ''}</div><ul class="sched">${list.map((h) => (h.kind === 'injury' ? injuryLi(h, career) : niggleLi(h))).join('')}</ul>${career && c.ath.body.spent ? `<p class="muted" style="font-size:13px;margin:6px 0 0">Physical therapy bills: $${c.ath.body.spent.toLocaleString('en-US')}.</p>` : ''}`);
 }

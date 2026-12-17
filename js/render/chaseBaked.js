@@ -29,7 +29,7 @@ export { AUTUMN };
 const canvas = (w, h) => { const [c, x] = makeCanvas(w, h); return { c, x }; };
 
 // ------------------------------------------------------------ ground textures
-export const TP = 2, TPPM = 112; // texture tiles: TP metres square at TPPM pixels a metre
+export const TP = 2, TPPM = 112; // texture tiles: TP meters square at TPPM pixels a meter
 const TS = TP * TPPM;
 /**
  * @typedef {{ x: Ctx, R: RNG, real: boolean, wrap: (px: number, py: number, r: number, draw: (qx: number, qy: number)
@@ -50,7 +50,7 @@ function tile(R, real, fn) {
   return c;
 }
 /**
- * blades of grass standing up (in texture space +y is towards the camera) @param {Brush} B @param {string} base @param
+ * blades of grass standing up (in texture space +y is toward the camera) @param {Brush} B @param {string} base @param
  * {[number, number, number, number, number]} o n, len0, len1, alpha, width
  */
 function blades({ x, R, wrap }, base, [n, l0, l1, alpha, w]) {
@@ -66,7 +66,7 @@ function blades({ x, R, wrap }, base, [n, l0, l1, alpha, w]) {
   }
 }
 /**
- * flattened dots of colour @param {Brush} B @param {string[]} cols @param {[number, number, number, number?]} o n, r0,
+ * flattened dots of color @param {Brush} B @param {string[]} cols @param {[number, number, number, number?]} o n, r0,
  * r1, flat
  */
 function dots({ x, R, wrap }, cols, [n, r0, r1, flat = 0.7]) {
@@ -108,7 +108,7 @@ function leaves({ x, R, real, wrap }, n, cols, size) {
   }
 }
 /**
- * soft patches a few centimetres to a few decimetres across @param {Brush} B @param {string[]} cols @param {[number,
+ * soft patches a few centimeters to a few decimeters across @param {Brush} B @param {string[]} cols @param {[number,
  * number, number]} o n, r0, r1
  */
 function mottle({ x, R, real, wrap }, cols, [n, r0, r1]) {
@@ -126,7 +126,7 @@ function mottle({ x, R, real, wrap }, cols, [n, r0, r1]) {
 }
 /**
  * Short strokes lying flat at random angles: pine needles (angle drawn first, length in pixels)
- * or trampled blades (length in metres, then angle and a shade).
+ * or trampled blades (length in meters, then angle and a shade).
  * @param {Brush} B @param {number} n @param {(i: number, t: number) => string} col
  * @param {[boolean, number, number, number, number]} o needles, len0, len span, flat, width
  */
@@ -148,8 +148,8 @@ const litterOf = (th) => {
 };
 
 /**
- * Ground detail tiles, drawn over a flat base of about the same colour (so they can fade out with
- * distance without changing the colour of the ground).
+ * Ground detail tiles, drawn over a flat base of about the same color (so they can fade out with
+ * distance without changing the color of the ground).
  * @param {import('./chase.js').Theme} th @param {boolean} real @param {number} seed @returns {Record<string,
  *   HTMLCanvasElement>}
  */
@@ -233,19 +233,19 @@ function shine({ x, R, real, wrap }, sky, n) {
 /** how foggy it is (0..1) @param {Scn} scn */
 const fogOf = (scn) => scn.wxs?.fog ?? (scn.sc.course.weather === 'fog' ? 1 : 0);
 
-/** the sky's middle colour, between its blue and its pale foot @param {{ sky: string[] }} th */
+/** the sky's middle color, between its blue and its pale foot @param {{ sky: string[] }} th */
 export const skyMid = (th) => mix(mix(th.sky[0], '#ffffff', 0.4), th.sky[1], 0.3);
 /**
  * The sky: a gradient (in flat steps in the pixel style), then the cloud panorama, darkened in rain.
  * @param {Scn} scn @param {Ctx} ctx @param {number} W @param {number} Hv @param {number} horizon
  */
 export function sky(scn, ctx, W, Hv, horizon) {
-  // tools/inspect.cjs: the whole picture one colour no scenery has before anything is drawn, so wherever it still
-  // shows below the horizon afterwards the land has a hole in it
+  // tools/inspect.cjs: the whole picture one color no scenery has before anything is drawn, so wherever it still
+  // shows below the horizon afterward the land has a hole in it
   if (/** @type {any} */ (globalThis).__inspect?.sky) { ctx.fillStyle = '#ff00ff'; ctx.fillRect(-W, -Hv, 3 * W, 3 * Hv); return; }
   const cv = scn.cv, th = scn.th, F = cv.F, sc = scn.sc, dark = scn.wxs?.dark ?? 0, fogK = fogOf(scn);
   // (the middle of the sky the blue paled with white, then warmed: straight from the blue to the cream it went
-  // through a grey lavender, a band of it across the sky)
+  // through a gray lavender, a band of it across the sky)
   const g = ctx.createLinearGradient(0, horizon - Hv * 0.75, 0, horizon), mid = skyMid(th);
   const top = mix(th.sky[0], '#3c4a5c', 0.12 + dark * 0.4), low = mix(mix(th.sky[1], th.sky[0], 0.18), '#ffffff', 0.08);
   /** @type {[number, string][]} */
@@ -256,8 +256,8 @@ export function sky(scn, ctx, W, Hv, horizon) {
   // (in many narrow bands: in nine, the palest, cream at the horizon, stood as one wide stripe over the hills)
   if (sc.pixel) {
     bandFill(ctx, stops, horizon - Hv * 0.75, horizon, W, 18, 0, Math.max(0, horizon + 2), sc.dpr);
-    // (each band's colour kept by the palette pass: snapped to the scene's palette the eighteen came out as two, a
-    // blue-grey sky over a hard-edged cream stripe)
+    // (each band's color kept by the palette pass: snapped to the scene's palette the eighteen came out as two, a
+    // blue-gray sky over a hard-edged cream stripe)
     const q = /** @type {any} */ (sc).quant;
     if (q) for (let k = 0; k <= 18; k++) {
       const t = k / 18; let i = 0;
@@ -268,7 +268,7 @@ export function sky(scn, ctx, W, Hv, horizon) {
   }
   if (fogK > 0.6) return;
   const P = skyPano(scn, F, Hv), r = P.q, pw = P.c.width / r, ph = P.c.height / r;
-  // (and the clouds' own colours: snapped to the palette, white clouds came out as dull blue-grey bars)
+  // (and the clouds' own colors: snapped to the palette, white clouds came out as dull blue-gray bars)
   const qk = /** @type {any} */ (sc).quant;
   if (sc.pixel && qk && /** @type {any} */ (P).kept !== qk) {
     /** @type {any} */ (P).kept = qk;
@@ -316,13 +316,13 @@ function* makeSky(scn, F, Hv) {
   x.scale(q, q);
   const over = wx !== 'clear', rain = wx === 'rain' || wx === 'drizzle', haze = mix(th.sky[1], '#ffffff', 0.1);
   const lit = mix(th.sky[1], '#ffffff', over ? 0.3 : 0.65);
-  // (a fair-weather cloud's base a soft grey of the sky round it: of the deep blue overhead, it was a streak of strong
+  // (a fair-weather cloud's base a soft gray of the sky around it: of the deep blue overhead, it was a streak of strong
   // blue under each cloud, low down in the pale sky)
   const shadow = over ? mix(th.sky[0], '#4a5058', rain ? 0.6 : 0.45) : mix(mix(th.sky[0], th.sky[1], 0.5), '#9aa2ac', 0.5);
   const tmp = canvas(1, 1);
   for (const cl of cloudsOf(R, over, pw, ph)) {
     yield;
-    // (low ones, far off, pale with the air and not so flat: thin and dark-based they read as blue-grey bars)
+    // (low ones, far off, pale with the air and not so flat: thin and dark-based they read as blue-gray bars)
     const w = cl.w, depth = cl.up / ph, hgt = w * (over ? 0.2 : 0.3) * (0.7 + 0.3 * depth), bx = w * 0.6;
     const by = hgt * 1.9;
     const cw = Math.ceil(w * 1.2 * q) + 4, ch = Math.ceil(hgt * 2.3 * q) + 4;
@@ -340,7 +340,7 @@ function* makeSky(scn, F, Hv) {
   return { c, q };
 }
 /**
- * The veil of haze over the clouds, thicker towards the horizon (overcast, a grey deck over it all), only where there
+ * The veil of haze over the clouds, thicker toward the horizon (overcast, a gray deck over it all), only where there
  * is cloud. Laid on after the clouds are cut to flat tones: cut with them, its fade to the horizon came out as a
  * hard-edged cream stripe across the whole sky.
  * @param {Scn} scn @param {Ctx} x @param {number} w @param {number} h
@@ -355,7 +355,7 @@ function veil(scn, x, w, h) {
 }
 /**
  * Many small, flat clouds low down (they are far off), fewer big ones overhead: where each is
- * (u round the panorama, up from the horizon), how wide, and its seed; low ones first.
+ * (u around the panorama, up from the horizon), how wide, and its seed; low ones first.
  * @param {RNG} R @param {boolean} over @param {number} pw @param {number} ph
  */
 function cloudsOf(R, over, pw, ph) {
@@ -365,7 +365,7 @@ function cloudsOf(R, over, pw, ph) {
   }).sort((a, b) => a.up - b.up);
 }
 /**
- * One cloud into its own canvas: puffs, then light from above and a grey flat base.
+ * One cloud into its own canvas: puffs, then light from above and a gray flat base.
  * @param {Ctx} t @param {RNG} r2
  * @param {{ w: number, hgt: number, bx: number, by: number, over: boolean, real: boolean, lit: string, shadow: string
  *   }} o
@@ -389,8 +389,8 @@ function cloud(t, r2, { w, hgt, bx, by, over, real, lit, shadow }) {
   t.fillStyle = real ? g : lit; t.fillRect(0, 0, w * 1.2, hgt * 2.3);
   if (!real) { t.fillStyle = shadow; t.fillRect(0, by - hgt * 0.35, w * 1.2, hgt); }
   t.globalCompositeOperation = 'destination-out';
-  // a grey deck's base fades out: cut straight, the thin streaks read as hard grey slabs
-  // (and not along one straight line: faded on a level, a big one overhead still ended in a ruled grey edge)
+  // a gray deck's base fades out: cut straight, the thin streaks read as hard gray slabs
+  // (and not along one straight line: faded on a level, a big one overhead still ended in a ruled gray edge)
   if (over) {
     const n = 40, sw = (w * 1.2) / n, p1 = r2.range(0, TAU), p2 = r2.range(0, TAU);
     for (let i = 0; i < n; i++) {
@@ -513,9 +513,9 @@ function farTree({ x, R, real, sun, px, r, col, h, yb, cy, salt }, k, ox) {
 
 // ------------------------------------------------------------ trees
 /**
- * Broadleaf trees (autumn and eucalyptus) drawn whole, with the crown starting low, as trees beside
+ * Broadleaf trees (fall and eucalyptus) drawn whole, with the crown starting low, as trees beside
  * a course do; other kinds come from the scene. Two sizes each, and each split into bands so the
- * empty canvas round the trunk isn't drawn. The pixel style: the scene's pixel trees.
+ * empty canvas around the trunk isn't drawn. The pixel style: the scene's pixel trees.
  * @param {Scn} scn @param {import('../sim/types.js').TreeKind[]} kinds @returns {Record<string, TreeSprite[]>}
  */
 export function treeSprites(scn, kinds) { return drive(treeSpriteSteps(scn, kinds)); }
@@ -565,7 +565,7 @@ function bands(c, n = 12) {
 }
 /**
  * A broadleaf tree hPx high: a trunk lit on the sun's side, limbs from the fork up into the crown,
- * and clumps of leaves round the limb ends.
+ * and clumps of leaves around the limb ends.
  * @param {Scn} scn @param {string} kind @param {RNG} R @param {number} hPx
  */
 function makeTree(scn, kind, R, hPx) {
@@ -608,7 +608,7 @@ function makeTree(scn, kind, R, hPx) {
   return c;
 }
 /**
- * The crown: clumps of leaves round the limb ends and through the crown, back to front, lit from
+ * The crown: clumps of leaves around the limb ends and through the crown, back to front, lit from
  * above and the sun's side, with a few gaps so sky and limbs show through.
  * @param {Ctx} x @param {RNG} R
  * @param {{ euc: boolean, real: boolean, sunDir: number, limbs: number[][], cx: number, wPx: number, hPx: number,
@@ -637,7 +637,7 @@ function crown(x, R, { euc, real, sunDir, limbs, cx, wPx, hPx, fork }) {
 /**
  * A little speckle so the cartoon crown isn't a flat blob.
  * @param {Ctx} x @param {RNG} R @param {string} col @param {[number, number, number, number, number]} e the crown's
- *   centre and radii, the dot size
+ *   center and radii, the dot size
  */
 function speckle(x, R, col, [cx, cy, rx, ry, r]) {
   for (let i = 0; i < 60; i++) {
@@ -647,8 +647,8 @@ function speckle(x, R, col, [cx, cy, rx, ry, r]) {
   }
 }
 /**
- * Where the crown's clumps go: round the limb ends and through the crown, inside the canvas, with
- * a few left out; and the crown's centre height, radii and the clumps' size.
+ * Where the crown's clumps go: around the limb ends and through the crown, inside the canvas, with
+ * a few left out; and the crown's center height, radii and the clumps' size.
  * @param {RNG} R @param {boolean} euc
  * @param {{ limbs: number[][], cx: number, wPx: number, hPx: number, fork: number }} o
  */
@@ -708,7 +708,7 @@ export function backdrop(v, F, fogD) {
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, horizon + 4);
   }
   if (!scn) { sc.farLayers(); strip(v, F, sc.cloudTile, [0.5, horizon - Hv * 0.05, sc.time * 5]); }
-  // the real hills round the course where they are known, then the venue's own skyline in front
+  // the real hills around the course where they are known, then the venue's own skyline in front
   const real = skyline(sc.course.id ?? '');
   if (real) drawSkyline(v, F, real);
   strip(v, F, (real && sc.backTileChase) || sc.backTile, [0.85, horizon + 4]);

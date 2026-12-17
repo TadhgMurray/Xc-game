@@ -61,7 +61,7 @@ export function vn(t, salt) {
 }
 /**
  * Coarse 25 m spatial hash of the course loop: returns a test of whether (x, y) is clear of the
- * course by `margin` metres.
+ * course by `margin` meters.
  * @param {ArrayLike<number>} X @param {ArrayLike<number>} Y @param {ArrayLike<number>} hw
  * @param {number} lap @param {number} [radius]
  */
@@ -112,7 +112,7 @@ export function ellipses(ctx, col, es) {
 /** @param {CanvasRenderingContext2D} ctx @param {string} col @param {number} x @param {number} y @param {number} r */
 export function disc(ctx, col, x, y, r) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
 /**
- * Fill rectangles [x, y, w, h] in one colour.
+ * Fill rectangles [x, y, w, h] in one color.
  * @param {CanvasRenderingContext2D} ctx @param {string | CanvasGradient | CanvasPattern} col @param {...number[]} rs
  */
 export function boxes(ctx, col, ...rs) {
@@ -166,7 +166,7 @@ export function roundRect(ctx, x, y, w, h, r) {
  *   height: number, gait: number, arm?: number }} Look
  */
 /**
- * A spectator (Scene.fan): h their height in metres, cheer 0..1.
+ * A spectator (Scene.fan): h their height in meters, cheer 0..1.
  * @typedef {{ h: number, coat: string, pants: string, skin: string, hat: string | null,
  *   umbrella: string | null, cheer: number, seed: number, build?: number,
  *   flag?: string[] | null, sign?: boolean }} Fan
@@ -190,13 +190,13 @@ export function roundRect(ctx, x, y, w, h, r) {
 /** @typedef {import('../sim/race.js').Race} SceneRace */
 /**
  * What the side camera (scene.js) offers the scenery: screen x of race position s, screen y of
- * a point l metres across the course, the depth that point is drawn at and its scale.
+ * a point l meters across the course, the depth that point is drawn at and its scale.
  * @typedef {{ race: SceneRace, track: SceneTrack, course: SceneCourse, ppm: number, W: number,
  *   time: number, sx(s: number): number, ly(s: number, l: number): number, vd(s: number, l: number): number,
  *   depthScale(l: number): number, emit(kind: string, r: DrawnRunner, n: number): void }} SideCam
  */
 /**
- * The rest of the side camera the scenery uses: the ground line gy at s, pixels a metre of depth,
+ * The rest of the side camera the scenery uses: the ground line gy at s, pixels a meter of depth,
  * the camera's position, the top of the visible depth, the venue's look and its textures.
  * @typedef {SideCam & { H: number, theme: Theme, camS: number, topDepth: number, farTreeBase: number,
  *   dpm: number, dpr: number, gfx: string, ctx: CanvasRenderingContext2D, geom: Oval | null,
@@ -220,7 +220,7 @@ export function roundRect(ctx, x, y, w, h, r) {
 /** @typedef {(q: { a: PathPt, z: number, s?: number }, off: number, h?: number) => P3} Edge */
 
 /**
- * How thick the crowd is at course metre m against the course's usual: its theme's crowdBy spans
+ * How thick the crowd is at course meter m against the course's usual: its theme's crowdBy spans
  * ([from, to, times]), 1 where none says. @param {{ crowdBy?: number[][] }} theme @param {number} m
  */
 export function crowdBy(theme, m) {

@@ -14,19 +14,19 @@ import { TAU, hash } from './sceneryShared.js';
 /** @typedef {PlanBase & { form: 'palm', bend: number, fronds: { a: number, L: number, droop: number }[] }} PalmPlan */
 /** @typedef {PlanBase & { form: 'bare', fork: number, limbs: Limb[] }} BarePlan */
 /**
- * A broadleaf crown: leaf clumps [x, y, r] and holes [x, y, r] in plan units, two leaf colours.
+ * A broadleaf crown: leaf clumps [x, y, r] and holes [x, y, r] in plan units, two leaf colors.
  * @typedef {PlanBase & { form: 'crown', fork: number, limbs: Limb[], crown: { crx: number, cry: number, ccy: number },
  *   clumps: number[][], holes: number[][], cols: string[], altK: number, salt: number }} CrownPlan
  */
 /** @typedef {ConiferPlan | PalmPlan | BarePlan | CrownPlan} TreePlan */
-/** @typedef {(x: number, y: number, u: number) => number} Shader colour at (x, y), u across the line -1..1 */
+/** @typedef {(x: number, y: number, u: number) => number} Shader color at (x, y), u across the line -1..1 */
 
 const AUTUMN = ['#c8641e', '#d98b2b', '#b8452a', '#e2b13c', '#a8662a', '#c97a2c', '#9a7a2a'];
 const SUMMER = ['#5d7f3a', '#6b8a3e', '#4f7436', '#7c8f3e'];
-// 2x2 ordered dither, centred on zero
+// 2x2 ordered dither, centered on zero
 const B2 = [-0.375, 0.125, 0.375, -0.125];
 const b2 = (/** @type {number} */ x, /** @type {number} */ y) => B2[((y & 1) << 1) | (x & 1)];
-/** packed colour for a Uint32Array over ImageData (little-endian RGBA) @param {number[]} rgb */
+/** packed color for a Uint32Array over ImageData (little-endian RGBA) @param {number[]} rgb */
 const pk = (rgb) => (0xff000000 | (rgb[2] << 16) | (rgb[1] << 8) | rgb[0]) >>> 0;
 /** @param {string} hex @param {number} n @param {number} dark @param {number} light @returns {number[]} */
 const tones = (hex, n, dark, light) => ramp(hex, n, dark, light).map(pk);
@@ -57,7 +57,7 @@ class Pix {
   /** @param {number} x @param {number} y */
   get(x, y) { x |= 0; y |= 0; return x >= 0 && y >= 0 && x < this.w && y < this.h ? this.d[y * this.w + x] : 0; }
   /**
-   * a line wd pixels thick, in a fixed colour or one from a shader @param {Seg} s @param {number} wd
+   * a line wd pixels thick, in a fixed color or one from a shader @param {Seg} s @param {number} wd
    * @param {number | Shader} col
    */
   line([x0, y0, x1, y1], wd, col) {
@@ -144,8 +144,8 @@ export function treePlan(kind, seed, autumn) {
 }
 
 /**
- * The crown: leaf clumps round the limb ends and through it, holes, and leaf colours (autumn
- * colours where the course has autumn trees, else greens).
+ * The crown: leaf clumps around the limb ends and through it, holes, and leaf colors (fall
+ * colors where the course has fall trees, else greens).
  * @param {RNG} R @param {{ kind: string, wk: number, cx: number, fork: number, limbs: Limb[] }} P
  * @param {boolean} autumn
  */
@@ -191,7 +191,7 @@ export function pixelTree(P, h, sunDir = 1) {
   /** @type {Shader} */
   const barkAt = (x, y, u) => {
     let t = 1.6 + u * sunDir * 1.3 + (hash(x >> 0, y >> 1, 7) - 0.5) * 0.9;
-    if (P.kind === 'eucalyptus' && hash(x >> 1, y >> 2, 9) < 0.4) t -= 1.2; // peeling bark, grey and tan strips
+    if (P.kind === 'eucalyptus' && hash(x >> 1, y >> 2, 9) < 0.4) t -= 1.2; // peeling bark, gray and tan strips
     return bark[clamp(Math.round(t), 0, 3)];
   };
   switch (P.form) {
@@ -227,7 +227,7 @@ function conifer(px, P, sunDir, barkAt) {
   px.rim(leaf[0], -sunDir, 1);
 }
 
-/** @param {Pix} px @param {PalmPlan} P @param {number} sunDir @param {[number, Shader]} bark [ring colour, shader] */
+/** @param {Pix} px @param {PalmPlan} P @param {number} sunDir @param {[number, Shader]} bark [ring color, shader] */
 function palm(px, P, sunDir, [ring, barkAt]) {
   const { w, h } = px, leaf = tones('#5f7a3a', 5, 0.7, 0.5);
   const tx = (/** @type {number} */ v) => w / 2 + Math.sin(v * 2.2) * P.bend * h;
@@ -250,7 +250,7 @@ function palm(px, P, sunDir, [ring, barkAt]) {
 }
 
 /**
- * The trunk and limbs; a bare tree also gets a haze of fine twigs round its outer branches.
+ * The trunk and limbs; a bare tree also gets a haze of fine twigs around its outer branches.
  * @param {Pix} px @param {BarePlan | CrownPlan} P @param {Shader} barkAt @param {number} twig
  */
 function limbsOf(px, P, barkAt, twig) {
@@ -337,7 +337,7 @@ function holes(px, P) {
  * The trunk of a tree right beside the camera, drawn straight at the art resolution over the
  * tree's sprite: a lit edge on the sun's side, a shadow side, and bark lines laid out as
  * fractions of the trunk, so they keep their place as the tree grows on screen. (cx, yb): the
- * foot of the trunk in art pixels; hA: the tree's height. Returns rectangles [x, y, w, h, colour].
+ * foot of the trunk in art pixels; hA: the tree's height. Returns rectangles [x, y, w, h, color].
  * @param {TreePlan} P @param {number} cx @param {number} yb @param {number} hA @param {number} [sunDir]
  * @returns {[number, number, number, number, string][]}
  */

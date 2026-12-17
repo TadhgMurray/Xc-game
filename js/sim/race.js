@@ -31,7 +31,7 @@ export { Track, gradeFactor, VENUE_WIND, scoreTeams };
  * @typedef {object} RaceConfig
  * @property {Course} course
  * @property {import('./types.js').DivKey} divKey
- * @property {number} distance metres, or a track event's code
+ * @property {number} distance meters, or a track event's code
  * @property {(Entrant & { legs?: import('./types.js').Athlete[] })[]} entrants
  * @property {Record<string, import('./types.js').Team>} [teams]
  * @property {number} [seed]
@@ -46,7 +46,7 @@ export { Track, gradeFactor, VENUE_WIND, scoreTeams };
  * @property {Forecast|null} [forecast] a forecast made earlier (the career meet preview)
  */
 
-// The player's dip works in the last few metres: the Surge button reads Dip only there, so a
+// The player's dip works in the last few meters: the Surge button reads Dip only there, so a
 // surge for the line a little further out stays a surge.
 export const DIP_M = 8;
 
@@ -90,7 +90,7 @@ function heels(r, q, adl) {
   return { pile: 0, contact: ahead < 0.4 && adl < 0.3 && r.v > q.v + 0.2 ? 1.2 * (1 - adl / 0.3) : 0 };
 }
 /**
- * Split points: every kilometre, or on a track every time the runners cross the line (a 1500
+ * Split points: every kilometer, or on a track every time the runners cross the line (a 1500
  * starts 100 m round, so its first split is at 300 m).
  * @param {Course} course @param {Track} tr
  */
@@ -456,7 +456,7 @@ export class Race {
         r.w < ph.dprime * 0.12) { r.cover = null; return null; }
     return Math.max(tgt, Math.min(ph.vmax, o.v * this.track.cost(r.s, ph) * (gap > 3 ? 1.035 : 1.0)));
   }
-  /** The nearest runner a few metres ahead who has just surged, unless already seen. @param {Runner} r */
+  /** The nearest runner a few meters ahead who has just surged, unless already seen. @param {Runner} r */
   moveAhead(r) {
     const ord = this.order, cp = r.curPlace - 1;
     let j = (cp >= 0 && ord[cp] === r ? cp : ord.indexOf(r)) - 1;
@@ -470,7 +470,7 @@ export class Race {
     return null;
   }
 
-  /** What a rival looks like from a few metres away. @param {Runner} r */
+  /** What a rival looks like from a few meters away. @param {Runner} r */
   condition(r) {
     if (r.done) return { label: 'Finished', k: '' };
     if (r.bonk) return { label: 'Blown up', k: 'bad' };
@@ -603,12 +603,12 @@ export class Race {
     let v = r.vEq / c;
     const v0 = v;
     r.blocked = false;
-    // the player picks their own way round while they steer; not steering (for a few seconds), they run a line and look
+    // the player picks their own way around while they steer; not steering (for a few seconds), they run a line and look
     // for gaps as anyone would: left alone they sat on a back for a mile, or ran the tape on their own, and sank
     if (r.ctrl?.steer) r.steerT = this.t;
     const steering = r.isPlayer && !r.ctrl?.auto && this.t - (r.steerT ?? -9) < 3;
     if (frontV >= 0 && v > frontV) {
-      // try to go round; if there's no room, you're stuck at their pace
+      // try to go around; if there's no room, you're stuck at their pace
       if (r.passT <= 0 && !steering) this.choosePass(r, i, w);
       if (fds < 0.85) { v = Math.max(Math.min(v, frontV), v * 0.86); r.blocked = true; }
     }
@@ -637,7 +637,7 @@ export class Race {
   }
 
   /**
-   * Pick the pace and pick up (or lose) speed towards it; returns critical speed now.
+   * Pick the pace and pick up (or lose) speed toward it; returns critical speed now.
    * @param {Runner} r @param {number} dt
    */
   accelerate(r, dt) {
@@ -654,7 +654,7 @@ export class Race {
     return cs;
   }
   /** Who is right in front (and blocking), and whether there's a draft. @param {Runner} r @param {number} i */
-  neighbours(r, i) {
+  neighbors(r, i) {
     const o = this.order;
     let front = null, fds = 9, draft = false;
     for (let j = i - 1; j >= 0; j--) {
@@ -716,7 +716,7 @@ export class Race {
     r.passT -= dt;
     const steer = r.ctrl?.steer;
     if (steering && steer) r.lt = r.l + steer * 1.4;
-    // drift in to the kerb
+    // drift in to the curb
     else if (steering) { if (this.course.track && r.s > 60) r.lt = Math.max(lo + 0.4, r.lt - 0.35 * dt); }
     else if (r.passT <= 0) this.aiLine(r, w, wa, lo, hi);
     r.lt = Math.min(hi, Math.max(lo, r.lt));
@@ -730,12 +730,12 @@ export class Race {
   aiLine(r, w, wa, lo, hi) {
     r.laneBias = clamp(r.laneBias + this.rng.normal(0, 0.02), 0, 1);
     // on the track everyone cuts in to lane one after the break and stays within a lane
-    // or so of the kerb: running wide on the bends costs metres
+    // or so of the curb: running wide on the bends costs meters
     const span = this.course.track ? Math.min(wa - 0.8, lerp(wa - 0.8, 1.5, smooth(clamp((r.s - 20) / 110, 0, 1))))
       // (the field spread over the course on the straights: held to one side it was one long blob down the near edge)
       : Math.min(wa - 0.8, lerp(wa - 0.8, 3 + wa * 0.4, smooth(clamp(r.s / 700, 0, 1))));
     r.lt = lo + 0.1 + r.laneBias * (span > 0 ? span : 0);
-    // the inside line: a bend coming up pulls runners towards its inside, the sharper the
+    // the inside line: a bend coming up pulls runners toward its inside, the sharper the
     // bend and the better their racecraft, the more
     if (r.tuckOn && !r.tuckOn.done) { r.lt = lerp(r.lt, r.tuckOn.l, 0.8); return; } // tucked in: right behind them
     const bend = this.track.bendAhead[this.track.idx(r.s)];
@@ -831,7 +831,7 @@ export class Race {
 
   /**
    * The dip: in a close finish, throw the chest at the line. Too early and you run the last
-   * metres off balance; too late and you're still upright when the torso crosses.
+   * meters off balance; too late and you're still upright when the torso crosses.
    * @param {Runner} r @param {number} v
    */
   dip(r, v) {
@@ -876,9 +876,9 @@ export class Race {
     this._pendingFin++;
   }
 
-  /** Go round the runner in front, if there's room. @param {Runner} r @param {number} i @param {number} w */
+  /** Go around the runner in front, if there's room. @param {Runner} r @param {number} i @param {number} w */
   choosePass(r, i, w) {
-    // on a 200 m oval's tight turn, going round costs metres and the bank pushes you back in: most
+    // on a 200 m oval's tight turn, going around costs meters and the bank pushes you back in: most
     // wait for the straight
     if (this.course.oval && Math.abs(this.track.curv[this.track.idx(r.s)]) > 0.03 &&
         this.rng.chance(0.75)) { r.passT = 0.5; return; }

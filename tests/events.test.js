@@ -8,7 +8,7 @@ globalThis.localStorage ??= { s: {}, getItem(k) { return this.s[k] ?? null; }, s
 
 const { RNG } = await import('../js/util.js');
 const { TRACKS, TRACK_EVENTS, courseById, eventName } = await import('../js/data/courses.js');
-const { EVENTS, MILE, TWO_MILE, SC2000, SC3000, runAs, evMetres, isSteeple } = await import('../js/data/events.js');
+const { EVENTS, MILE, TWO_MILE, SC2000, SC3000, runAs, evMeters, isSteeple } = await import('../js/data/events.js');
 const { Race } = await import('../js/sim/race.js');
 const { makeField, scoringFor } = await import('../js/game/fields.js');
 const E = await import('../js/sim/trackEvents.js');
@@ -33,8 +33,8 @@ test('events: the event table and the lists per level', () => {
   assert.ok(TRACK_EVENTS.hs.includes(800) && TRACK_EVENTS.hs.includes(MILE) && TRACK_EVENTS.hs.includes(TWO_MILE) && TRACK_EVENTS.hs.includes(SC2000));
   assert.ok(TRACK_EVENTS.college.includes(800) && TRACK_EVENTS.college.includes(SC3000));
   assert.ok(TRACK_EVENTS.pro.includes(MILE) && TRACK_EVENTS.pro.includes(3000) && TRACK_EVENTS.pro.includes(SC3000));
-  assert.equal(evMetres(MILE), 1609.344);
-  assert.equal(evMetres(TWO_MILE), 3218.688);
+  assert.equal(evMeters(MILE), 1609.344);
+  assert.equal(evMeters(TWO_MILE), 3218.688);
   assert.equal(eventName(SC3000), '3000 m steeplechase');
   assert.deepEqual(EVENTS[SC3000].steeple, { barriers: 28, water: 7 });
   assert.deepEqual(EVENTS[SC2000].steeple, { barriers: 18, water: 5 });
@@ -57,9 +57,9 @@ test('events: steeplechase barriers, water jumps and laps at every stadium', () 
     if (ev === SC3000 || !S.out) assert.ok(S.jumps[0].at >= S.firstLine - 0.5, `${tag}: a barrier on the part-lap (${S.jumps[0].at.toFixed(0)} < ${S.firstLine.toFixed(0)})`);
     assert.ok(S.jumps.every((j, i) => j.at > 0 && j.at < r.D && (!i || j.at > S.jumps[i - 1].at + 50)), `${tag}: spacing`);
     // the run, detours included, is the event's distance, and a lap is the steeplechase lap
-    assert.ok(Math.abs(E.realAt(r, r.D) - evMetres(ev)) < 0.05, `${tag}: ${E.realAt(r, r.D)} m`);
+    assert.ok(Math.abs(E.realAt(r, r.D) - evMeters(ev)) < 0.05, `${tag}: ${E.realAt(r, r.D)} m`);
     let sum = 0; for (let i = 0; i < r.D; i++) sum += r.track.detour[i] || 1;
-    assert.ok(Math.abs(sum - evMetres(ev)) < 1.5, `${tag}: detour sum ${sum}`);
+    assert.ok(Math.abs(sum - evMeters(ev)) < 1.5, `${tag}: detour sum ${sum}`);
     if (c.lap === 400) assert.ok(Math.abs(S.L - (S.out ? 419.4 : 396.1)) < 0.2, `${tag}: lap ${S.L}`);
     // a water jump on every full lap, the fourth jump of the five
     if (ev === SC3000) assert.equal(Math.floor(r.D / r.track.lap), info.water, `${tag}: laps`);
@@ -114,7 +114,7 @@ test('events: the 800 in lanes to the break, and the mile\'s extra 0.344 m', () 
       if (x.s > r.lanes.B + 60 && x.lane >= 3 && x.l < 1.5) cut = true;
     }
   }
-  assert.ok(ok, 'everyone stays in lane round the first bend');
+  assert.ok(ok, 'everyone stays in lane around the first bend');
   assert.ok(cut, 'and cuts in after the break');
   const m = race('hayward', 'proM', MILE, { n: 4 });
   assert.equal(m.D, 1609);

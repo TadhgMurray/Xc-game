@@ -1,4 +1,4 @@
-// Things that made the race picture flash: the pixel palette pass must give the same colours
+// Things that made the race picture flash: the pixel palette pass must give the same colors
 // for the same picture every frame; the sun dims as the weather turns instead of switching
 // off; and in the behind view, ground marks next to the camera stay on the ground instead of
 // being thrown across the sky. Imported by sim.test.js. Only the parts that don't need a canvas.
@@ -12,7 +12,7 @@ const { ChaseScenery, NEAR_BASIS } = await import('../js/render/chaseScenery.js'
 const { COURSES, TRACKS } = await import('../js/data/courses.js');
 const { RNG } = await import('../js/util.js');
 
-// a frame's worth of colours: the palette's own, ones between them, and some far from all of them
+// a frame's worth of colors: the palette's own, ones between them, and some far from all of them
 function picture(pal, seed, n = 4000) {
   const R = new RNG(seed), d = new Uint8ClampedArray(n * 4);
   for (let i = 0; i < n; i++) {
@@ -32,7 +32,7 @@ test('pixel palette: fixed for a course, and the same picture always comes out t
     const once = q.apply({ ...A, data: A.data.slice() }).data;
     q.apply({ ...B, data: B.data.slice() }); // another frame in between fills the look-up cache
     const again = q.apply({ ...A, data: A.data.slice() }).data;
-    assert.deepEqual(again, once, `${c.id}: a frame's colours don't depend on the frames before it`);
+    assert.deepEqual(again, once, `${c.id}: a frame's colors don't depend on the frames before it`);
     assert.deepEqual(fresh.apply({ ...A, data: A.data.slice() }).data, once, `${c.id}: nor on the quantizer's history`);
   }
 });

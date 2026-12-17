@@ -1,5 +1,5 @@
 // The stadiums' scenery data: the painted marks on the oval, how full the stands are, seat
-// colours for every venue, and where the water jump lies. Imported by sim.test.js.
+// colors for every venue, and where the water jump lies. Imported by sim.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -24,7 +24,7 @@ test('track marks lie on the lap, in real lanes, sorted by lap position', () => 
   }
 });
 
-test('the 400 m start is staggered outwards from the finish line', () => {
+test('the 400 m start is staggered outward from the finish line', () => {
   const m = trackMarks(TRACKS.find((c) => c.id === 'hayward')).filter((k) => k.kind === 'line' && k.col === '#ffffff' && k.p < 60);
   assert.equal(m.find((k) => k.k === 1), undefined, 'lane 1 starts on the finish line itself');
   for (const k of m) assert.ok(Math.abs(k.p - 7.04 * (k.k - 1)) < 1e-9, `lane ${k.k}: ${k.p}`);
@@ -42,7 +42,7 @@ test('the stands are fullest by the finish and never empty', () => {
   }
 });
 
-test('every venue has seat colours', () => {
+test('every venue has seat colors', () => {
   for (const c of [...VENUES, { id: 'somewhere-else' }]) {
     const s = seatsFor(c);
     assert.ok(Array.isArray(s.c) && s.c.length >= 2, c.id);

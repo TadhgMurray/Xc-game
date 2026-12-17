@@ -1,7 +1,7 @@
 /* Training: the season plan, the week of sessions, decisions, workouts and what training did.
    Shared by the career hub and the team manager. Built on the tokens in style.css. */
 
-/* phase colours: base dark grey, build a lighter grey, sharpen gold, taper the flag, champs ink */
+/* phase colors: base dark gray, build a lighter gray, sharpen gold, taper the flag, champs ink */
 .ph-base { --ph: #3a4466; } .ph-build { --ph: var(--sel); } .ph-sharpen { --ph: #e0ad00; } .ph-taper { --ph: var(--flag); } .ph-hold { --ph: var(--ink); }
 
 /* ---------- season plan ---------- */

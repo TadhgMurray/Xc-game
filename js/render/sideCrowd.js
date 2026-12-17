@@ -12,7 +12,7 @@ import { TAU, hash, roundRect, boxes, fillPath, strokePath, crowdBy } from './sc
 /** @typedef {'cheer' | 'clap' | 'brolly' | 'idle'} FanMode */
 /**
  * A crowd slot: one of the prototype fans (pi) in a pose, with an umbrella (umb, an index, or
- * -1), the phase of their arm swing and maybe a flag in team colours.
+ * -1), the phase of their arm swing and maybe a flag in team colors.
  * @typedef {{ type: 'fan', s: number, d: number, pi: number, mode: FanMode, umb: number, ph: number,
  *   flag: string[] | null, draw: typeof drawFan }} FanItem
  */
@@ -38,7 +38,7 @@ function modeOf(umb, cheer) {
 /**
  * Fans behind the far tape: one row along most of the course, two to four deep at the start, the
  * finish and on the climbs. They cheer as the runners come past; brollies in the rain, a few
- * flags in team colours, children at the front.
+ * flags in team colors, children at the front.
  * @param {XcScene} sc @param {number} s0 @param {number} s1 @param {object[]} items
  */
 export function sideCrowd(sc, s0, s1, items) {
@@ -272,7 +272,7 @@ function drawBanner(sc, ctx, _x, _y, _dsc, it) {
   if (xB < 0 || xA > sc.W) return;
   const lo = 0.12, hi = 0.88, dark = hash(it.k, 623) < 0.5;
   /**
-   * the band of the banner from height a to b (metres, in its own scale) @param {string} col @param {number} a
+   * the band of the banner from height a to b (meters, in its own scale) @param {string} col @param {number} a
    * @param {number} b
    */
   const strip = (col, a, b) => fillPath(ctx, col, [xA, yA - a * kA, xB, yB - a * kB, xB, yB - b * kB, xA, yA - b * kA]);

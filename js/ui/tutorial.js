@@ -15,7 +15,7 @@ import { $, $opt, $$ } from './screenTypes.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {'career' | 'manager'} Kind */
-/** The career or the programme: the tour keeps its place on it (js/game/tutorial.js).
+/** The career or the program: the tour keeps its place on it (js/game/tutorial.js).
  * @typedef {import('../game/career.js').Career | import('../game/manager.js').Dynasty} Save */
 /** Elements to ring. @typedef {() => HTMLElement[]} Target */
 /**
@@ -49,7 +49,7 @@ const linesLike = (re) => $$('#flash .log p').filter((p) => re.test(p.textConten
 const flash = () => $$('#flash');
 const FOCUS_LABEL = /** @type {Record<string, { label: string } | undefined>} */ (FOCUS);
 
-/** the career tour's step on the coach's plan (a programme has no such step) @param {Save} c @returns {Card | null} */
+/** the career tour's step on the coach's plan (a program has no such step) @param {Save} c @returns {Card | null} */
 function coachStep(c) {
   if (!('ath' in c)) return null;
   const cp = K.coachPlanFor(c) ?? W.coachWeek(c);
@@ -172,7 +172,7 @@ export const link = (kind) => `<button type="button" class="tut-link" data-tut="
 
 /**
  * Call at the end of every hub render.
- * @param {App} app @param {Save} save the career or the programme @param {Kind} kind @param {() => void} saveFn stores it
+ * @param {App} app @param {Save} save the career or the program @param {Kind} kind @param {() => void} saveFn stores it
  */
 export function onHub(app, save, kind, saveFn) {
   const b = $opt(`#scr-page [data-tut="${kind}"]`);

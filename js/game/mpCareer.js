@@ -185,7 +185,7 @@ function asMe(grp, x, fn) {
 const restore = (grp) => { for (const y of grp) y.c.ath.id = 'me'; };
 
 // The race for a group (after each has had K.advanceWeek). The players are runners 'h' + slot,
-// with their name tags, profiles and kits.
+// with their name tags, profiles and uniforms.
 /** @param {Player[]} grp @param {Meet} meet */
 export function buildShared(grp, meet) {
   const [lead, ...rest] = grp;

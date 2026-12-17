@@ -77,7 +77,7 @@ const REAL_ROWS = [
   ['stanford', 'colW', 10000, 1878.07, 'Lisa Koll (Iowa State)', 'Collegiate record, Stanford Invitational 2010'],
   ['louis2', 'proM', 1500, 206.69, 'Asbel Kiprop (Kenya)', 'Herculis 2015. Jakob Ingebrigtsen came within 0.04 s of it here in 2024 (3:26.73).'],
   ['louis2', 'proW', 1500, 230.07, 'Genzebe Dibaba (Ethiopia)', 'World record, Herculis 2015'],
-  ['louis2', 'proW', 3001, 524.32, 'Beatrice Chepkoech (Kenya)', 'World record, Herculis 2018 (20 July), more than eight seconds under the old record'],
+  ['louis2', 'proW', 3001, 524.32, 'Beatrice Chepkoech (Kenya)', 'World record, Herculis 2018 (July 20), more than eight seconds under the old record'],
   ['louis2', 'proM', 5000, 755.36, 'Joshua Cheptegei (Uganda)', 'World record, Herculis 2020'],
   ['bislett', 'proM', 1500, 207.95, 'Jakob Ingebrigtsen (Norway)', "European record, Bislett Games 2023. The Dream Mile record is Hicham El Guerrouj's 3:44.90 (1997)."],
   ['bislett', 'proW', 5000, 851.15, 'Tirunesh Dibaba (Ethiopia)', 'World record, Bislett Games 2008'],
@@ -207,7 +207,7 @@ const isoDate = (x) => `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getD
 const t2 = (t) => +t.toFixed(2);
 
 // The career whose races are being recorded (the hub sets it): a shared or team career's runner
-// keeps their own PBs, not the one-player save's.
+// keeps their own PRs, not the one-player save's.
 /** @type {Career | null} */
 let bookCareer = null;
 /** @param {Career | null | undefined} c */
@@ -380,8 +380,8 @@ function personalBest(x, P) {
     o.rows[pk] = { t: t2(P.time), d: date, mt, y: ctx.season, venue, vn: where, pl: P.place, div, D: Math.round(D) };
     out.pb = true;
     const by = pp ? `by ${(pp.t - P.time).toFixed(1)} s` : 'your first';
-    out.lines.push({ k: 'good', t: `PB. ${fm(P.time)} for ${thing}, ${by}.` });
-  } else out.lines.push({ k: '', t: `PB still ${fm(pp.t)}.` });
+    out.lines.push({ k: 'good', t: `PR. ${fm(P.time)} for ${thing}, ${by}.` });
+  } else out.lines.push({ k: '', t: `PR still ${fm(pp.t)}.` });
   const rt = rr?.by.get(P.ath.id);
   if (rt && ctx.m !== 'career') bestRating(x, o, rt, P);
 }
@@ -445,7 +445,7 @@ export function venueList(book = loadBook()) {
 }
 
 /**
- * PBs for one venue, division and distance from everyone in the book, with the current career's
+ * PRs for one venue, division and distance from everyone in the book, with the current career's
  * own PRs (kept in its save) merged in.
  * @param {string} venue
  * @param {string} div
@@ -470,7 +470,7 @@ export function pbsFor(venue, div, D, { track = false, career = store.get('harri
 }
 
 /**
- * The career's own PR for a venue, division and distance, as a row of the PB list.
+ * The career's own PR for a venue, division and distance, as a row of the PR list.
  * @param {SavedCareer} career
  * @param {string} venue
  * @param {string} div

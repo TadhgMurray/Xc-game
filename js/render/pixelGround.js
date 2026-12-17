@@ -2,7 +2,7 @@
 // clover, thin bare spots, pebbles and roots on the trails, mud clods with water in the ruts, and
 // fallen leaves as flecks. Each mark is a few whole art pixels in 3-5 tones of its material,
 // seeded by where it lies on the course, so it stays put as the ground goes by. Big areas stay
-// flat colour: the patches and mown stripes come from sideScenery.js and chaseScenery.js.
+// flat color: the patches and mown stripes come from sideScenery.js and chaseScenery.js.
 
 import { clamp, mix, rgbToHex } from '../util.js';
 import { ramp, posterize } from './pixel.js';
@@ -36,7 +36,7 @@ export const rnd = (i, salt) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 
-/** Pixels collected by colour and filled in one path each: (X, Y) are whole art pixels. */
+/** Pixels collected by color and filled in one path each: (X, Y) are whole art pixels. */
 export class PxBatch {
   constructor() { /** @type {Map<string, number[]>} */ this.m = new Map(); }
   /** @param {number} X @param {number} Y @param {string} col @param {number} [w] @param {number} [h] */
@@ -74,8 +74,8 @@ function makeKit(theme) {
     dirt: [dt[1], dt[2], dt[4], dt[6], dt[7]],
     mud: [md[0], md[1], md[2], md[4]],
     water: [r(mix(theme.sky[1], '#59646e', 0.35), 3)[1], r(mix(theme.sky[1], '#ffffff', 0.4), 3)[1]],
-    // a dry country's stones are the trail's own decomposed granite, not grey
-    stone: [dt[2], dt[5], dt[7]], // the ground's own tones, never a grey square on it
+    // a dry country's stones are the trail's own decomposed granite, not gray
+    stone: [dt[2], dt[5], dt[7]], // the ground's own tones, never a gray square on it
     scrub: r(mix(theme.rough, '#6f7d5a', 0.7), 5, 0.6, 0.4), // sage and buckwheat
     root: ['#33261c', '#54443a', '#7a6650'],
     lawn: r('#5d8a38', 5, 0.55, 0.45), // watered turf, whatever the country
@@ -162,7 +162,7 @@ const DRAW = {
 const mark = (B, th, kind, p) => DRAW[kind](B, kitOf(th), p);
 
 /**
- * Patches: smooth noise over the ground (s along the course, l across it, in metres), so marks
+ * Patches: smooth noise over the ground (s along the course, l across it, in meters), so marks
  * gather in clumps and drifts rather than lying evenly like static.
  * @param {number} s @param {number} l @param {number} salt
  */
@@ -295,7 +295,7 @@ export function pxCourseSide(sc, ctx, a0, b0) {
  */
 /**
  * One strip of ground near the camera, into the scenery's art-resolution layer x. Marks are
- * seeded by metre and slot, and more slots open as the ground comes nearer, so marks never jump
+ * seeded by meter and slot, and more slots open as the ground comes nearer, so marks never jump
  * about: a strip just gains detail as it approaches.
  * @param {ChaseScenery} scn @param {CanvasRenderingContext2D | null} x @param {Sample} a @param {Sample} b
  * @param {{ woods: boolean, fade: number, reach: number, zones?: 'both' | 'field' | 'course', into?: PxBatch | null,
@@ -308,7 +308,7 @@ export function pxChaseStrip(scn, x, a, b, { woods, fade, reach, zones = 'both',
   /** @type {Strip} */
   const S = {
     scn, a, q, W: scn.sc.W * q, woods, B: into ?? new PxBatch(), snow: clamp(wxs?.snow ?? 0, 0, 1),
-    // the ground beside the course where the venue's map says what it is (a lawn, a car park, trees)
+    // the ground beside the course where the venue's map says what it is (a lawn, a parking lot, trees)
     gk: aw ? (m, off) => { const [x0, y0] = scn.cv.side(scn.cv.at(m), off); return aw.kindM(x0, y0); } : null,
     // marks below the view (under the console) aren't made, nor those a nearer crest hides
     Hl: Math.min((scn.layer?.height ?? Infinity) + 3, cy * q),
@@ -318,9 +318,9 @@ export function pxChaseStrip(scn, x, a, b, { woods, fade, reach, zones = 'both',
   for (let m = Math.ceil(a.s); m < b.s; m++) {
     if (zones !== 'field') zoneMarks(S, m, 0, 0, a.hw);
     if (zones === 'course') continue;
-    // the field either side in bands a few metres across, each with its own share of marks (one
+    // the field either side in bands a few meters across, each with its own share of marks (one
     // wide zone ran out of marks close up and left the field bare)
-    // (far off a metre holds few marks: one band takes the whole field)
+    // (far off a meter holds few marks: one band takes the whole field)
     const B0 = S.scn.basis(m, a.hw), ppa = B0 ? B0.k * q : 0;
     const bw = clamp(400 / Math.max(1, Math.min(60, (ppa * ppa) / DENS)), 6, Math.max(6, reach));
     for (const side of [-1, 1]) for (let k = 0, o0 = 0; o0 < reach; k++, o0 += bw) {
@@ -330,8 +330,8 @@ export function pxChaseStrip(scn, x, a, b, { woods, fade, reach, zones = 'both',
   }
   if (x) { x.globalAlpha = fade; S.B.draw(x, q); x.globalAlpha = 1; }
 }
-// marks are drawn full size wherever a metre is more than a few art pixels across: switching to
-// specks of a pixel at 14 made the ground near the camera look unlike the rest (a box round it)
+// marks are drawn full size wherever a meter is more than a few art pixels across: switching to
+// specks of a pixel at 14 made the ground near the camera look unlike the rest (a box around it)
 const BIG_PPA = 4;
 // one mark to this many art pixels of ground, near or far
 const DENS = 70;
@@ -347,19 +347,19 @@ function groundKind(gk, r, [s, l, woods], g) {
   return fieldKind(r, s, l, woods, g.leaves, g.dry);
 }
 /**
- * The marks on metre m of one zone across: the course (0), or a band of the field either side (-1, 1 next
+ * The marks on meter m of one zone across: the course (0), or a band of the field either side (-1, 1 next
  * to the course, then -2, 2 and on outward).
- * @param {Strip} S @param {number} m @param {number} zone @param {number} off its centre @param {number} half its half
+ * @param {Strip} S @param {number} m @param {number} zone @param {number} off its center @param {number} half its half
  *   width
  */
 function zoneMarks(S, m, zone, off, half) {
   const { scn, a, q, g } = S, Bs = scn.basis(m, off);
   if (!Bs) return;
   const ppa = Bs.k * q, n = Math.min(Math.round(Math.min(60, (ppa * ppa) / DENS) * half * 2), 400);
-  // close to the camera one straight-line map can't reach across the whole zone: each metre
+  // close to the camera one straight-line map can't reach across the whole zone: each meter
   // across gets its own
   /** @type {Map<number, import('./chaseScenery.js').Basis | null> | null} */
-  // nor across a wide band of field: bending onto the land and round the bends, its far marks came off
+  // nor across a wide band of field: bending onto the land and around the bends, its far marks came off
   // the ground into the sky
   const cells = Bs.d < Math.min(half * 4, 30) || (zone && half > 4) ? new Map() : null;
   if (!cells && Math.min(Bs.y - Math.abs(Bs.uy) * half, Bs.y - Math.abs(Bs.uy) * half + Bs.vy) * q > S.Hl) return;
@@ -370,7 +370,7 @@ function zoneMarks(S, m, zone, off, half) {
       if (Math.max(...xs) < -3 || Math.min(...xs) > S.W + 3) return;
     }
   }
-  /** the art pixel (u, v) from the zone's centre lands on, if in view @param {number} u @param {number} v */
+  /** the art pixel (u, v) from the zone's center lands on, if in view @param {number} u @param {number} v */
   const pixel = (u, v) => {
     const c0 = Math.round(off + u);
     if (cells && !cells.has(c0)) cells.set(c0, scn.basis(m, c0));
@@ -389,7 +389,7 @@ function zoneMarks(S, m, zone, off, half) {
     g.onLine = Math.abs(u) < a.hw * 0.4; g.edge = Math.abs(u) > a.hw * 0.7;
     g.mud = (g.onLine ? S.rut : S.mud) > 0.6 ? 1 : 0;
     const kind = zone ? groundKind(gk, r, [s, l, woods], g) : courseKind(r, s, l, g);
-    // close up, flecks of earth on a trail are flat squares of nearly its own colour, and a full
+    // close up, flecks of earth on a trail are flat squares of nearly its own color, and a full
     // cover of them reads as a blotchy grid: keep one in five
     if ((kind === 'earthD' || kind === 'earthL' || kind === 'pebble') && !zone && rnd(key, 7) > 0.08) continue;
     if (kind) mark(S.B, scn.sc.theme, kind, { X: P[0], Y: P[1], u: rnd(key, 4), v: rnd(key, 5), big: ppa > BIG_PPA });
@@ -398,7 +398,7 @@ function zoneMarks(S, m, zone, off, half) {
 
 // --- sky and distance -----------------------------------------------------------------------
 /**
- * A gradient as n flat bands (stops: [t, colour] from y0 to y1), filling rows top..bottom, band
+ * A gradient as n flat bands (stops: [t, color] from y0 to y1), filling rows top..bottom, band
  * edges on whole art pixels (a: art pixels per unit).
  * @param {CanvasRenderingContext2D} ctx @param {[number, string][]} stops @param {number} y0 @param {number} y1
  * @param {[W: number, n: number, top: number, bottom: number, a?: number]} rest

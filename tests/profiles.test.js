@@ -78,7 +78,7 @@ test('merging two copies of a profile never counts a race twice', () => {
   P.recordResult(p, res('r4', 1, 899, 4), 'dA'); // A carries on meanwhile
   const m1 = P.mergeStats(p.stats, onB.stats), m2 = P.mergeStats(onB.stats, p.stats);
   assert.deepEqual(P.totals(m1), { races: 4, wins: 2, pods: 3 });
-  assert.deepEqual(P.totals(m1), P.totals(m2), 'either way round');
+  assert.deepEqual(P.totals(m1), P.totals(m2), 'either way around');
   // merging again (a second sync) changes nothing
   assert.deepEqual(P.totals(P.mergeStats(m1, m2)), P.totals(m1));
   assert.equal(m1.pb['x|vcp|4000'].t, 885);

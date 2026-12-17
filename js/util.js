@@ -1,4 +1,4 @@
-// Small shared helpers: math, seeded randomness, formatting, DOM, storage, colour.
+// Small shared helpers: math, seeded randomness, formatting, DOM, storage, color.
 
 /** @type {(x: number, a: number, b: number) => number} */
 export const clamp = (x, a, b) => { if (x < a) return a; return x > b ? b : x; };
@@ -104,8 +104,8 @@ export const store = {
   del(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
 };
 
-// --- colour ---------------------------------------------------------------
-// colours are mixed thousands of times a frame: each hex string is read once and kept (a few
+// --- color ---------------------------------------------------------------
+// colors are mixed thousands of times a frame: each hex string is read once and kept (a few
 // thousand at most), and bytes are written from a table
 /** @typedef {[number, number, number]} RGB */
 /** @type {Map<string, RGB>} */

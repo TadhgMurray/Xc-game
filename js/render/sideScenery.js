@@ -215,7 +215,7 @@ function treeDensity(woods, bare, clump) {
 }
 /**
  * The woods go back in rows behind the trees by the course.
- * @param {XcScene} sc @param {[number, number, number]} at metre, place on the course, course width
+ * @param {XcScene} sc @param {[number, number, number]} at meter, place on the course, course width
  * @param {TreeItem[]} list
  */
 function woodsRows(sc, [m, sc0, w], list) {
@@ -237,12 +237,12 @@ function woodsRows(sc, [m, sc0, w], list) {
 export const groundTop = (sc, s) => Math.min(sc.gy(s) - sc.topDepth * sc.dpm, sc.farTreeBase + 2);
 
 /**
- * A tree's foot must be on the field. Trees are planted up to a few metres past the far edge of
+ * A tree's foot must be on the field. Trees are planted up to a few meters past the far edge of
  * the picture's ground (topDepth), and where the land in view rises above the camera the field's
  * top edge comes nearer still: a tree out there stood in the air. Such a tree is brought forward
  * to the edge of the field, so trees gather along a skyline instead of popping in and out as the
  * camera rises and falls. False if even that would put it in among the tapes, or it is there
- * already (planted by the width a few metres back, where a start field widens).
+ * already (planted by the width a few meters back, where a start field widens).
  * @param {XcScene} sc @param {{ s: number, d: number }} t @param {number} w
  */
 export function onGround(sc, t, w) {
@@ -261,7 +261,7 @@ export function onGround(sc, t, w) {
 }
 
 /**
- * Patches of colour, mown stripes and fallen leaves on the ground either side of the course.
+ * Patches of color, mown stripes and fallen leaves on the ground either side of the course.
  * Called from Scene.drawGround before the distance haze, so the far field fades.
  * @param {XcScene} sc @param {CanvasRenderingContext2D} ctx @param {number} s0 @param {number} s1
  */
@@ -321,12 +321,12 @@ const OPEN_PATCHES = [[0.3, 'dry'], [0.55, 'lush'], [0.7, 'clover'], [0.84, 'bar
 const WOOD_PATCHES = [[0.5, 'damp'], [0.8, 'bare'], [1, 'lush']];
 /** @param {number} u @param {boolean} woods @param {boolean} cold @param {boolean} [dry] @returns {import('./sideSky.js').BlobKind} */
 function patchKind(u, woods, cold, dry = false) {
-  if (dry) return u < 0.6 ? 'dry' : 'bare'; // no green or damp ground in a dry country's autumn
+  if (dry) return u < 0.6 ? 'dry' : 'bare'; // no green or damp ground in a dry country's fall
   const kind = ((woods ? WOOD_PATCHES : OPEN_PATCHES).find(([b]) => u < b) ?? [1, 'bare'])[1];
   return !woods && cold && u >= 0.7 && u < 0.84 ? 'damp' : kind; // cold ground lies damp rather than bare
 }
 /**
- * Fallen leaves under autumn trees, and blown along the edges of the course.
+ * Fallen leaves under fall trees, and blown along the edges of the course.
  * @param {XcScene} sc @param {CanvasRenderingContext2D} ctx @param {[number, number]} span
  * @param {HTMLCanvasElement[]} litter
  */
@@ -352,7 +352,7 @@ function fieldLeaves(sc, ctx, [s0, s1], litter) {
 /**
  * The trees' shadows on a clear day: each a crisp patch of shade at the tree's foot, the crown's shadow just
  * toward the camera and joined to the trunk's, so every patch plainly belongs to the tree above it. (Thrown the
- * full length of a low sun, they landed as soft blobs on the course metres from any tree.) Under the runners.
+ * full length of a low sun, they landed as soft blobs on the course meters from any tree.) Under the runners.
  * @param {XcScene} sc @param {CanvasRenderingContext2D} ctx @param {number} s0 @param {number} s1
  */
 export function sideShadows(sc, ctx, s0, s1) {
@@ -363,7 +363,7 @@ export function sideShadows(sc, ctx, s0, s1) {
       1);
   if (k <= 0.05) return;
   const ppm = sc.ppm, lean = sc.sunDir * 0.3, tw = Math.max(1, 0.14 * ppm);
-  ctx.fillStyle = rgba(shade(sc.theme.rough, -0.45), 0.3 * k); // the ground's own colour, darker: not a grey film
+  ctx.fillStyle = rgba(shade(sc.theme.rough, -0.45), 0.3 * k); // the ground's own color, darker: not a gray film
   ctx.beginPath();
   for (const t of sideTreeList(sc, s0, s1)) {
     if (t.woods) continue;
@@ -405,7 +405,7 @@ export function sideNear(sc, ctx, s0, s1) {
 }
 /**
  * Three blades of a clump of long grass, added to the path.
- * @param {XcScene} sc @param {CanvasRenderingContext2D} ctx @param {number} k @param {[number, number]} at metre,
+ * @param {XcScene} sc @param {CanvasRenderingContext2D} ctx @param {number} k @param {[number, number]} at meter,
  *   offset (the pale tips sit a pixel over)
  */
 function grassClump(sc, ctx, k, [m, salt]) {

@@ -1,5 +1,5 @@
 // The records book: pick a course or stadium and a division, see the record, the all-time
-// top 10 from your races, meet records, your PBs, the real-world mark where it's known, and
+// top 10 from your races, meet records, your PRs, the real-world mark where it's known, and
 // your career's championship history.
 
 import { esc, store, ordinal, fmtTime } from '../util.js';
@@ -63,9 +63,9 @@ function body(st) {
           : `<p class="muted" style="margin:6px 0 0">No ${esc(what)} races here yet.</p>`}
         ${real ? `<div class="rec-real"><span class="label">Real world</span><b class="num">${real.t % 1 ? fm(real.t) : fmtTime(real.t, 0)}</b> ${esc(real.who)}<div class="muted" style="font-size:14px">${esc(real.what)}</div></div>` : ''}
       </div>
-      <div>${h3('Your PBs', table(['Runner', ['Time', 'class="r"'], 'Where', ['When', 'class="opt"']],
+      <div>${h3('Your PRs', table(['Runner', ['Time', 'class="r"'], 'Where', ['When', 'class="opt"']],
         pbs.map((p) => `<tr ${me(p.owner.startsWith('c:') && p.name === cname)}><td>${esc(p.name)} <small class="muted">${p.kind === 'career' ? 'Career' : 'Quick race'}</small></td><td class="r">${fm(p.t)}</td><td>${esc([trk ? p.vn : '', p.mt].filter(Boolean).join(', ') || '—')}</td><td class="opt muted when">${esc(when(p) || '—')}</td></tr>`),
-        muted('No PBs yet.')))}</div>
+        muted('No PRs yet.')))}</div>
     </div>
     ${lists(div.short, { top, meets, cname, fm, rated: R.ratedList(st.div, book) })}
     <div class="btn-row"><button class="btn" data-nav="home">Menu</button>${top.length || pbs.length || meets.length ? '<button class="btn ghost" data-clear>Clear records</button>' : ''}</div>`;

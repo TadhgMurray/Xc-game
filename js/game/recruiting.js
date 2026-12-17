@@ -26,7 +26,7 @@ import { lookup } from './f2types.js';
 export const VISITS = 5;
 /** @type {Record<string, number>} */
 const SCHOL_RANK = { full: 3, need: 2.5, partial: 2, none: 1 };
-/** Best programme first, for your sex. @param {Career} c @returns {(a: Program, b: Program) => number} */
+/** Best program first, for your sex. @param {Career} c @returns {(a: Program, b: Program) => number} */
 const byPrestige = (c) => (a, b) => prestigeOf(b, c.sex) - prestigeOf(a, c.sex);
 
 // how much slower a course runs than a flat, fast one (measured from simulated fields)
@@ -185,14 +185,14 @@ export function recruitScore(c) {
 /** @param {number} s */
 export const recruitStars = (s) => 1 + [55, 66, 77, 88].filter((x) => s >= x).length;
 
-// The score a programme needs to see before it recruits you (each recruits for its own men's or
+// The score a program needs to see before it recruits you (each recruits for its own men's or
 // women's team; schools close to home have a small edge).
 /** @param {Career} c @param {Program} p */
 const wantScore = (c, p) => prestigeOf(p, c.sex) - 10 - (isLocal(c.region, p.region) ? 2 : 0);
-// not every programme has a spot for your class
+// not every program has a spot for your class
 /** @param {Career} c @param {Program} p */
 const hasNeed = (c, p, salt = 'class') => hashStr(`${c.seed}:${p.id}:${salt}`) % 100 < 55;
-// how many offers a recruit collects: the best get more, and from the best programmes first
+// how many offers a recruit collects: the best get more, and from the best programs first
 /** @param {number} s */
 const offerCap = (s) => Math.round(6 + Math.max(0, s - 60) / 2);
 
@@ -204,7 +204,7 @@ function interestTarget(c, p, s) {
   return hasNeed(c, p) ? t : Math.min(t, 45);
 }
 
-/** The scholarship a margin over what a programme wants earns. @param {number} m @returns {'full'|'partial'|'none'} */
+/** The scholarship a margin over what a program wants earns. @param {number} m @returns {'full'|'partial'|'none'} */
 const schol = (m, full = 9, partial = 4) => {
   if (m >= full) return 'full';
   return m >= partial ? 'partial' : 'none';
@@ -272,7 +272,7 @@ function watchCall(c, r) {
   return [`${p.name} will watch you at the ${e.meet.name}.`];
 }
 /**
- * Interest grows towards what each programme thinks of you; new letters from the ones that pass 25.
+ * Interest grows toward what each program thinks of you; new letters from the ones that pass 25.
  * @param {Career} c @param {Recruit} r @param {number} s @param {MeetResult | null} entry
  */
 function letters(c, r, s, entry) {
@@ -281,7 +281,7 @@ function letters(c, r, s, entry) {
   const fresh = [];
   for (const p of programsFor(c.sex)) {
     const tgt = interestTarget(c, p, s);
-    // sophomores only hear from programmes that are well below their level
+    // sophomores only hear from programs that are well below their level
     if (c.year === 2 && s - wantScore(c, p) < 5) continue;
     const cur = r.interest[p.id] || 0;
     r.interest[p.id] = clamp(cur + (tgt - cur) * Math.min(1, rate), 0, 100);
@@ -296,7 +296,7 @@ function letters(c, r, s, entry) {
   });
   const rest = fresh.slice(3).map((p) => p.name);
   if (rest.length) {
-    const more = rest.length === 1 ? 'one more programme' : `${rest.length} more programmes`;
+    const more = rest.length === 1 ? 'one more program' : `${rest.length} more programs`;
     msg(c, { kind: 'letter', title: `${more[0].toUpperCase()}${more.slice(1)} wrote`, text: `${rest.length === 1 ? 'A letter' : 'Letters'} from ${rest.join(', ')}.` });
     news.push(`${rest.length === 1 ? 'A letter' : 'Letters'} from ${more}.`);
   }
@@ -310,7 +310,7 @@ function makeOffers(c, s, threshold, late = false) {
   const out = [];
   for (const p of programsFor(c.sex).sort(byPrestige(c))) {
     if (lookup(r.offers, p.id) || !hasNeed(c, p) || (r.interest[p.id] || 0) < threshold) continue;
-    // once a recruit has plenty of offers, only programmes better than all of them still offer
+    // once a recruit has plenty of offers, only programs better than all of them still offer
     const have = Object.keys(r.offers).flatMap((id) => programById(id) ?? []);
     if (have.length >= offerCap(s) && have.some((q) => prestigeOf(q, c.sex) >= prestigeOf(p, c.sex))) continue;
     const kind = scholFor(p, schol(s - wantScore(c, p)));
@@ -445,7 +445,7 @@ export function decommit(c) {
 }
 
 /**
- * Everything you could sign on signing day, best first. Walk-on tryouts at the smallest programmes
+ * Everything you could sign on signing day, best first. Walk-on tryouts at the smallest programs
  * are always there for anyone short of offers.
  * @param {Career} c
  */
@@ -469,7 +469,7 @@ const DEPTH = ['Top five', 'Top seven', 'Outside the seven', 'Deep roster'];
 /** @param {number} spot */
 const depthWord = (spot) => DEPTH[[5, 7, 10].filter((x) => spot > x).length];
 /**
- * The card the UI shows for a programme: what you know and what a visit reveals.
+ * The card the UI shows for a program: what you know and what a visit reveals.
  * @param {Career} c
  * @param {string} pid
  * @param {{ season?: number, visited?: Visit | null }} [o]
@@ -513,7 +513,7 @@ function collegeBonus(c) {
 }
 
 /**
- * The programmes that want you in the transfer portal, best first (six at most).
+ * The programs that want you in the transfer portal, best first (six at most).
  * @param {Career} c
  */
 export function portalOffers(c) {

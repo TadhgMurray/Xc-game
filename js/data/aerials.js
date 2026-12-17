@@ -1,12 +1,12 @@
-// Mt. SAC and LaVern Gibson from above: the ground round the course as a grid of 3 m cells, each one kind of ground
+// Mt. SAC and LaVern Gibson from above: the ground around the course as a grid of 3 m cells, each one kind of ground
 // (classified from the USGS NAIP aerial photograph of April 2022, public domain): dry hill grass, lawn,
 // trees, asphalt, roof, concrete, water, track, sand. Rows run north to south; T places cell (i, j) in
-// the course's map units, which for Mt. SAC are metres east and south of lat 34.04690, lon -117.84130.
+// the course's map units, which for Mt. SAC are meters east and south of lat 34.04690, lon -117.84130.
 // Its buildings are traced from the same photograph (the Champions parking structure, then being built,
 // from its site and later photos).
 // LaVern Gibson's grid is from the NAIP photograph of June 2022 with OpenStreetMap's outlines (ponds, buildings,
-// car parks, roads, the course's meadow and its mown trails), in metres east and south of lat 39.46024,
-// lon -87.26064 (the far end of the long straight): the meadow is the tall prairie grass round the mown trails.
+// parking lots, roads, the course's meadow and its mown trails), in meters east and south of lat 39.46024,
+// lon -87.26064 (the far end of the long straight): the meadow is the tall prairie grass around the mown trails.
 
 /**
  * @typedef {{ w: number, h: number, T: number[], rle: string, buildings: number[][] }} Aerial
@@ -59,7 +59,7 @@ export const AERIALS = {
       [5, 323.8, 487.6, 328.5, 498.7, 310.7, 509.4, 306.1, 498.2],
       [15, -1.2, 98.1, 106.8, 40.4, 144.4, 113.4, 35.6, 155.7], // Gateway Parking Structure
       [13, 189.2, 107.7, 280.5, 107.7, 280.5, 251.8, 266.9, 251.8], // Champions Parking Structure
-      [8, 184.4, 251.8, 206.8, 240.3, 221.2, 271.0, 195.6, 283.5], // the grey-roofed warehouse
+      [8, 184.4, 251.8, 206.8, 240.3, 221.2, 271.0, 195.6, 283.5], // the gray-roofed warehouse
       [7, 386.9, 67.3, 405.3, 67.3, 405.3, 206.6, 386.9, 206.6], // the grandstand, its seats
       [5, 503.7, 76.9, 515.7, 76.9, 515.7, 221.0, 503.7, 221.0]], // the east bleachers
     w: 338, h: 444, T: [3,  0,  0,  3,  -249.21,  -345.8],

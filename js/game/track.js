@@ -3,7 +3,7 @@
 // the championship path (high school: sectional, state, outdoor nationals; college: conference,
 // the NCAA First Round and the championships at Hayward; pros: the Diamond League, the US
 // championships and the final in Zurich). You pick one event or a double; PRs and season bests are
-// kept per event. Each meet holds the events it really holds; where yours isn't on the programme
+// kept per event. Each meet holds the events it really holds; where yours isn't on the program
 // you run the nearest one (a 1600 runner runs the mile).
 
 import { RNG, clamp, fmtTime, ordinal, hashStr } from '../util.js';
@@ -12,7 +12,7 @@ import { courseById, courseFor, eventName } from '../data/courses.js';
 import { PRO_CLUBS } from '../data/names.js';
 import { Race } from '../sim/race.js';
 import { RelayRace } from '../sim/relay.js';
-import { runAs, isSteeple, evMetres, MILE, TWO_MILE, SC2000, SC3000 } from '../data/events.js';
+import { runAs, isSteeple, evMeters, MILE, TWO_MILE, SC2000, SC3000 } from '../data/events.js';
 import { eventFit, specialize, hurdling } from '../sim/trackEvents.js';
 import { makeField, BASE_LEVEL, scoringFor, teamPool, teamFromTuple } from './fields.js';
 import { PROGRAMS, programsFor, confMembers, conferenceOf } from './programs.js';
@@ -30,7 +30,7 @@ export { estimate };
 
 /**
  * @typedef {import('./career.js').Tier} Tier
- * @typedef {number | string} Ev an event in metres, or a relay key
+ * @typedef {number | string} Ev an event in meters, or a relay key
  * @typedef {{ name: string, place?: string }} Venue
  * @typedef {import('./career.js').Qualify} Qualify
  * @typedef {import('./career.js').Meet} TrackMeet
@@ -196,7 +196,7 @@ function calendar(meets) {
 const M = (week, meet) => ({ week, type: 'meet', meet: { track: true, double: false, depth: 1, ...meet } });
 // High school meets run the 800, 1600 and 3200; outdoor nationals the 800, mile, two mile, 5000
 // and 2000 m steeple. College meets the 800, 1500, steeple, 5000 and 10,000 (no 10,000 at a home
-// opener). The Diamond League meets each hold their own programme.
+// opener). The Diamond League meets each hold their own program.
 const HS_EV = [800, 1600, 3200], NATS_EV = [800, MILE, TWO_MILE, 5000, SC2000];
 const COL_EV = [800, 1500, SC3000, 5000, 10000], OPEN_EV = [800, 1500, SC3000, 5000];
 const DL_EV = { M: [800, MILE, SC3000, 5000], F: [800, 1500, SC3000, 5000] };
@@ -426,8 +426,8 @@ function rivalTeam(c, rv) {
  */
 export function rivalEvent(c, ath, indoor = false) {
   if (indoor) {
-    const m = evMetres(rivalEvent(c, ath));
-    return /** @type {number[]} */ (I.indoorEvents(c)).reduce((a, b) => (Math.abs(evMetres(b) - m) < Math.abs(evMetres(a) - m) ? b : a));
+    const m = evMeters(rivalEvent(c, ath));
+    return /** @type {number[]} */ (I.indoorEvents(c)).reduce((a, b) => (Math.abs(evMeters(b) - m) < Math.abs(evMeters(a) - m) ? b : a));
   }
   const lean = (ath.a.spd + ath.a.kck) / 2 - ath.a.end;
   if (lean > 4) return 800;
@@ -492,7 +492,7 @@ function mySide(c, cur, ev) {
  *   region?: string, prog?: ReturnType<typeof K.program>, strength?: Partial<Record<string, number>> | null }} FieldOpts
  */
 /**
- * The same field from a career-like object (the team manager passes its programme as one).
+ * The same field from a career-like object (the team manager passes its program as one).
  * @param {{ tier: Tier, sex: K.Sex, team: Team, region?: string, prog?: string | null, col?: TCareer['col'] }} c
  * @param {TrackMeet} meet @param {number} ev @param {Include[]} include @param {RNG} rng
  */
@@ -596,7 +596,7 @@ export function recordTrackRace(c, race, meet, ev0) {
   const P = race.runners.find((r) => r.ath.id === 'me');
   const res = race.results();
   /** @type {K.TrackResult} */
-  const entry = { ...rowBase(c, meet), dist: Math.round(evMetres(ev)), event: ev, of: res.length, win: res[0]?.r.time ?? null,
+  const entry = { ...rowBase(c, meet), dist: Math.round(evMeters(ev)), event: ev, of: res.length, win: res[0]?.r.time ?? null,
     teamPlace: null, teams: 0 };
   /** @type {TrackOutcome} */
   const result = { lines: [], ev };
@@ -665,7 +665,7 @@ function formLine(c, D, what, entry, o) {
   entry.form = +f.toFixed(4);
   o.form = { f, label: L.label, sec };
   o.lines.push(`Race-day form: ${f >= 0 ? '+' : ''}${(f * 100).toFixed(1)}% (${L.label}), worth about ${Math.abs(sec)} s `
-    + `${sec >= 0 ? 'in your favour' : 'against you'}.`);
+    + `${sec >= 0 ? 'in your favor' : 'against you'}.`);
   c.lastRaceForm = { ...rf, s: c.season, w: K.current(c)?.week ?? 0, meet: what, t: 1 };
 }
 /** @param {TCareer} c @param {TrackMeet} meet @param {number} ev @param {number} place */

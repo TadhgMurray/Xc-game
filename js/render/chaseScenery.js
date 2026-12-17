@@ -1,5 +1,5 @@
 // The camera behind, cross country: what makes it look like a TV camera following the
-// runners round a real course. chase.js draws the course as strips, far to near, and calls
+// runners around a real course. chase.js draws the course as strips, far to near, and calls
 // in here for each one:
 //  - the ground: mown stripes and patches of paler, darker and bare grass across the
 //    field, and near the camera a real texture (chaseBaked.js) mapped onto the ground in
@@ -34,7 +34,7 @@ const SHADE = new WeakMap();
 /** @typedef {import('./chaseBaked.js').TreeSprite} TreeSprite */
 /** @typedef {import('./chaseBaked.js').Banded} Banded */
 /**
- * A point on the ground and the screen vectors for a metre across (u) and along (v) the course there.
+ * A point on the ground and the screen vectors for a meter across (u) and along (v) the course there.
  * @typedef {{ x: number, y: number, ux: number, uy: number, vx: number, vy: number, d: number, k: number,
  *   s: number, off: number }} Basis
  */
@@ -43,7 +43,7 @@ const SHADE = new WeakMap();
  * @typedef {{ p: number, x: number, y: number, tx: number, ty: number, side: number, kind: 'tent' | 'bus' | 'car',
  *   team: Parameters<typeof import('./runner.js').kitFor>[0] | null, seed: number, margin: number }} Thing
  */
-/** @typedef {{ d: number, col: string, fog: Fog, cy?: number }} Look how a strip is drawn: its depth, colour and haze (cy: the crest line it is hidden below) */
+/** @typedef {{ d: number, col: string, fog: Fog, cy?: number }} Look how a strip is drawn: its depth, color and haze (cy: the crest line it is hidden below) */
 /** @typedef {Look & { woods: boolean, vw: number, dA: number, dB: number, special: boolean }} Verge */
 /** @typedef {{ woods: boolean, vw: number, dA: number, dB: number, special: boolean }} Near */
 
@@ -53,13 +53,13 @@ const noise1 = (x, salt) => {
   const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f);
   return H1(i, salt) * (1 - u) + H1(i + 1, salt) * u;
 };
-const TEX_NEAR = 20; // metres ahead the ground texture reaches (fading over the last 40%)
+const TEX_NEAR = 20; // meters ahead the ground texture reaches (fading over the last 40%)
 // in the pixel style the marks go all the way out, beyond TEX_NEAR straight onto the picture: the
-// ground looks the same however far off (stopping short left a box round the course near the camera)
+// ground looks the same however far off (stopping short left a box around the course near the camera)
 const TEX_PIXEL = 600;
 // the nearest ground marks are placed from (the camera sees the ground from about 4 m out)
 export const NEAR_BASIS = 2;
-// A shape r metres across can be laid on the ground with basis() (a straight-line map from one
+// A shape r meters across can be laid on the ground with basis() (a straight-line map from one
 // point) only while it is small against its distance; close up, the map throws its far side up
 // the screen (patches drawn as wedges across the sky), so blob() projects each point of a near one.
 /** @param {Basis} B @param {number} r */
@@ -73,7 +73,7 @@ const courseTex = (terr, mud) => {
   return terr === 'woods' || terr === 'dirt' ? 'dirt' : 'grit';
 };
 /**
- * The racing line at a sample: how worn (I), half its width and its centre. It hugs the inside of
+ * The racing line at a sample: how worn (I), half its width and its center. It hugs the inside of
  * bends, and where the field has cut a line into soft ground (mud lines) it follows that.
  * @param {Sample} q @param {number} mud
  */
@@ -88,10 +88,10 @@ function lineAt(q, mud) {
 }
 
 // Where the race-day things stand: rows of team tents along the run-in and by the start, and
-// buses (USA) or cars parked further out. g is the course loop sampled every metre: X, Y, the
+// buses (USA) or cars parked further out. g is the course loop sampled every meter: X, Y, the
 // unit tangent TX, TY, the half width hw, the loop length lap and the loop positions of the
 // finish and start. Nothing is placed within its margin of any part of the course, so a row
-// along one leg never lands on a neighbouring leg. Deterministic for a given seed.
+// along one leg never lands on a neighboring leg. Deterministic for a given seed.
 /**
  * @param {{ X: ArrayLike<number>, Y: ArrayLike<number>, TX: ArrayLike<number>, TY: ArrayLike<number>,
  *   hw: ArrayLike<number>, lap: number, finish: number, start: number, teams?: Thing['team'][], seed?: number,
@@ -168,7 +168,7 @@ export class ChaseScenery {
     return Math.max(now, (this.sc.lying ?? 0) * 0.6);
   }
   /**
-   * Screen point and screen vectors for one metre across (u) and one metre along (v) the course.
+   * Screen point and screen vectors for one meter across (u) and one meter along (v) the course.
    * None for ground nearer the camera than `near` m (by default NEAR_BASIS: below the bottom of
    * the picture, where the straight-line map is so steep that marks placed with it land all over).
    * @param {number} s @param {number} off @param {number} [near] @returns {Basis | null}
@@ -176,7 +176,7 @@ export class ChaseScenery {
   basis(s, off, near = NEAR_BASIS) {
     const cv = this.cv, A = cv.at(s), B = cv.at(s + 1), z0 = cv.z(s), z1 = cv.z(s + 1);
     const [x0, y0] = cv.side(A, off), [x1, y1] = cv.side(A, off + 1), [x2, y2] = cv.side(B, off), land = !!cv.terrain, hA = land ? cv.hw(s) : 0;
-    // on the field as the verge is drawn: bent onto the land far out
+    // on the field as the shoulder is drawn: bent onto the land far out
     const p = cv.proj(x0, y0, land ? cv.vz(x0, y0, z0, off, hA) : z0); if (!p || p.d < near) return null;
     const pu = cv.proj(x1, y1, land ? cv.vz(x1, y1, z0, off + 1, hA) : z0),
       pv = cv.proj(x2, y2, land ? cv.vz(x2, y2, z1, off, cv.hw(s + 1)) : z1);
@@ -190,7 +190,7 @@ export class ChaseScenery {
     return p && p.d > 0.3 ? p : null;
   }
   /**
-   * A blob on the ground: centre (u, v) metres from the basis, radius r, a wobbly outline of n points.
+   * A blob on the ground: center (u, v) meters from the basis, radius r, a wobbly outline of n points.
    * @param {Ctx | Path2D | { moveTo(x: number, y: number): void, lineTo(x: number, y: number): void, closePath(): void
    *   }} ctx
    * @param {Basis} B @param {[number, number, number]} at u, v, r @param {number} salt @param {number} [n]
@@ -234,7 +234,7 @@ export class ChaseScenery {
       const A = (px1 * vy - px2 * uy) / det, C = (px2 * ux - px1 * vx) / det;
       const Bm = (py1 * vy - py2 * uy) / det, D = (py2 * ux - py1 * vx) / det;
       if (!isFinite(A + C + Bm + D)) continue;
-      // grow the triangle a hair about its centre so neighbours overlap instead of leaving seams
+      // grow the triangle a hair about its center so neighbors overlap instead of leaving seams
       const cxT = (t0[0] + t1[0] + t2[0]) / 3, cyT = (t0[1] + t1[1] + t2[1]) / 3;
       const sz = Math.max(4,
           Math.min(Math.hypot(px1, py1), Math.hypot(px2, py2), Math.hypot(p2.x - p1.x, p2.y - p1.y)));
@@ -254,7 +254,7 @@ export class ChaseScenery {
 
   // ------------------------------------------------------------ the field beside the course
   /**
-   * One strip of verge (already filled flat by chase.js): stripes, patches, snow, and texture near.
+   * One strip of shoulder (already filled flat by chase.js): stripes, patches, snow, and texture near.
    * @param {Ctx} ctx @param {Sample} a @param {Sample} b @param {Verge} o
    */
   verge(ctx, a, b, o) {
@@ -273,7 +273,7 @@ export class ChaseScenery {
   }
   /**
    * Mown stripes across open grass, at a fixed angle on the map, so they don't follow the course
-   * round its bends; they fade into the haze.
+   * around its bends; they fade into the haze.
    * @param {Ctx} ctx @param {Sample} a @param {Sample} b @param {Verge} o @param {number} near
    */
   stripes(ctx, a, b, o, near) {
@@ -311,7 +311,7 @@ export class ChaseScenery {
     ctx.lineWidth = 1 / (ctx.getTransform().a || 1); ctx.stroke(); // no seam where it meets the next strip's piece
   }
   /**
-   * Patches: yellow-green, deep green, damp and thin bare ground, seeded per metre; one path per
+   * Patches: yellow-green, deep green, damp and thin bare ground, seeded per meter; one path per
    * kind of patch for the strip.
    * @param {Ctx} ctx @param {Sample} a @param {Sample} b @param {Verge} o @param {number} near
    */
@@ -392,7 +392,7 @@ export class ChaseScenery {
     this.lx = null;
   }
   /**
-   * One near strip of ground into the layer. Strips come far to near; two neighbours are drawn as
+   * One near strip of ground into the layer. Strips come far to near; two neighbors are drawn as
    * one (fewer, bigger fills).
    * @param {Ctx} x @param {Sample} a @param {Sample} b @param {Near} o
    */
@@ -450,8 +450,8 @@ export class ChaseScenery {
     this.puddles(x, a, b, wet, (c) => c);
   }
   /**
-   * Leaves lying on the ground between two offsets (both sides), seeded per metre.
-   * @param {Ctx} ctx @param {Sample} a @param {Sample} b @param {[number, number, number]} o per metre, o0, o1 @param
+   * Leaves lying on the ground between two offsets (both sides), seeded per meter.
+   * @param {Ctx} ctx @param {Sample} a @param {Sample} b @param {[number, number, number]} o per meter, o0, o1 @param
    *   {number} fade
    */
   leafScatter(ctx, a, b, [perM, o0, o1], fade) {
@@ -482,7 +482,7 @@ export class ChaseScenery {
   }
 
   // ------------------------------------------------------------ the course
-  /** the colour of a strip of course before its detail (chase.js's flat fill) @param {Sample} a @param {string} base */
+  /** the color of a strip of course before its detail (chase.js's flat fill) @param {Sample} a @param {string} base */
   courseColor(a, base) { return shade(base, (noise1(a.s / 9, 501) - 0.5) * 0.06); }
   /**
    * one strip of the course (already filled flat by chase.js, inside its crest clip) @param {Ctx} ctx @param {Sample}
@@ -545,7 +545,7 @@ export class ChaseScenery {
       /** @param {[number, number, number]} at @param {number} salt @param {number} n @param {string} col */
       const blob = (at, salt, n, col) =>
           { ctx.beginPath(); this.blob(ctx, B, at, salt, n); ctx.fillStyle = col; ctx.fill(); };
-      // a grey sky seen in muddy water, darker than the sky itself: paler, puddles read as slabs
+      // a gray sky seen in muddy water, darker than the sky itself: paler, puddles read as slabs
       blob([0, 0, r * 1.12], k, 16, fog(mix(th.dirt, '#20160e', 0.55), B.d));
       blob([0, 0.04, r], k, 16, fog(mix(mix(th.sky[1], '#3e464e', 0.6), mix(th.dirt, '#20160e', 0.4), 0.45), B.d));
       if (B.k > 8) blob([-r * 0.2, -r * 0.25, r * 0.4], k + 5, 12, rgba(mix(th.sky[1], '#ffffff', 0.3), 0.3));
@@ -665,7 +665,7 @@ export class ChaseScenery {
       }
       SHADE.set(t, pts);
     }
-    cv.poly(ctx, pts, rgba(shade(this.th.rough, -0.45), (over ? 0.14 : 0.3) * fade)); // the ground's colour, darker
+    cv.poly(ctx, pts, rgba(shade(this.th.rough, -0.45), (over ? 0.14 : 0.3) * fade)); // the ground's color, darker
   }
 
   // ------------------------------------------------------------ race day
@@ -698,7 +698,7 @@ export class ChaseScenery {
         { s: 0, k: 'scn', draw: (ctx, fog) => arch(cv, ctx, 0, ['START', '#1f4f9e'], fog) });
   }
   /**
-   * crowds several deep on the hills and in the last few hundred metres @param {Item[]} list @param {number} cs @param
+   * crowds several deep on the hills and in the last few hundred meters @param {Item[]} list @param {number} cs @param
    * {number} sMax
    */
   crowds(list, cs, sMax) {
@@ -723,7 +723,7 @@ export class ChaseScenery {
   /**
    * Grass blades and tufts stand up from the ground (they don't flatten with distance, so they
    * read as grass where a texture can't); clods and stones on a trail. Fixed to the ground by the
-   * metre, drawn in a few batched paths.
+   * meter, drawn in a few batched paths.
    * @param {Ctx} ctx @param {(s: number) => number} clipY
    */
   tufts(ctx, clipY) {
@@ -733,23 +733,23 @@ export class ChaseScenery {
     const P = { d: new Path2D(), m: new Path2D(), l: new Path2D(), y: new Path2D(), c: new Path2D(), cl: new Path2D(),
       f1: new Path2D(), f2: new Path2D(), f3: new Path2D() };
     let lw = 1;
-    // from just behind the lens (looking down a hill or round a bend, ground a metre or two ahead is well up the
+    // from just behind the lens (looking down a hill or around a bend, ground a meter or two ahead is well up the
     // picture at the sides): each tuft is kept or dropped by where it lands, not by its row
     for (let m = Math.ceil(cs - 2); m < cs + 80; m++) {
       const hw = cv.hw(m), i = tr.idx(clamp(m, 0, D - 1)), onT = m > D - 1 && tr.terr[i] !== 'track' ? 'grass' : tr.terr[i], cy = clipY(m);
       const bases = [-1, 0, 1].map((k) => this.basis(m, k * (hw + 3), 0.4)), mid = bases[1] ?? bases[0] ?? bases[2];
       if (!mid || mid.k < 1.2) continue;
-      // what the land is beside the course there (a venue's aerial): no straw on a road, a car park or a lawn
+      // what the land is beside the course there (a venue's aerial): no straw on a road, a parking lot or a lawn
       const aw = this.aerial, at = aw ? cv.at(m) : null;
       const land = at && aw ? (/** @type {number} */ off) => { const [x, y] = cv.side(at, off); return aw.kindM(x, y); } : undefined;
       lw = Math.max(1, 0.013 * mid.k);
-      // by the square metre of ground in the picture, fixed to it: so many a metre of course across its whole width
-      // were thick far off and a few strays near the lens, where a row of the picture is only a few metres wide
+      // by the square meter of ground in the picture, fixed to it: so many a meter of course across its whole width
+      // were thick far off and a few strays near the lens, where a row of the picture is only a few meters wide
       // the whole width each row, each tuft kept or not by where it lands (a straight-line guess at the row's part in
       // the picture, from its middle, disagreed with the three-point placing out at the sides: tufts went at the edges)
       const lo = -(hw + 6), hi = hw + 6;
-      // thicker nearer: each tuft of a square metre comes in at its own nearness (all of them at once at fixed steps
-      // went in sets when the camera swung round and the row's nearness wavered)
+      // thicker nearer: each tuft of a square meter comes in at its own nearness (all of them at once at fixed steps
+      // went in sets when the camera swung around and the row's nearness wavered)
       const keep = clamp((mid.k - 4) / (real ? 30 : 45), 0, 1), STEP = [0, 35, 80, 150];
       for (let u = Math.floor(lo); u < hi; u++) {
         const cell = (m * 211 + u + 4096) * 4;
@@ -760,14 +760,14 @@ export class ChaseScenery {
         }
       }
       void per;
-      // a dry country's trail runs between banks of straw-coloured grass, thick right to its edge
+      // a dry country's trail runs between banks of straw-colored grass, thick right to its edge
       if (th.dry && onT !== 'track' && onT !== 'paved') {
         for (let j = 0; j < 16; j++) this.tuft(P, 90000 + m * 16 + j, { hw, onT, cy, bases, mid, land, edge: j % 2 ? 1 : -1 });
       }
     }
     const g = th.rough;
     ctx.lineCap = 'round'; ctx.lineWidth = lw * (real ? 1 : 1.5);
-    // half see-through, so each takes the ground's own colour under it (solid, in the theme's one grass colour, over the
+    // half see-through, so each takes the ground's own color under it (solid, in the theme's one grass color, over the
     // photograph's ground they read as dark specks, dirt scattered on the grass)
     ctx.globalAlpha = 0.5;
     ctx.strokeStyle = shade(g, real ? -0.17 : -0.2); ctx.stroke(P.d);
@@ -780,7 +780,7 @@ export class ChaseScenery {
     ctx.fillStyle = mix(th.dirt, '#fff2d6', 0.12); ctx.fill(P.cl);
   }
   /**
-   * Whether a tuft at lap metre s, off from the middle, is in a bush or behind one from the lens (a bush taller than
+   * Whether a tuft at lap meter s, off from the middle, is in a bush or behind one from the lens (a bush taller than
    * the line from the lens to the tuft's top where it stands). @param {number} s @param {number} off @param {number} th
    */
   hidByScrub(s, off, th) {
@@ -800,10 +800,10 @@ export class ChaseScenery {
    * One tuft of blades, or a clod or stone, into the batched paths.
    * @param {Tufts} P @param {number} salt
    * @param {{ hw: number, onT: string, cy: number, bases: (Basis | null)[], mid: Basis, edge?: number,
-   *   land?: (off: number) => string | null, at?: number }} o at: in the metre across from here
+   *   land?: (off: number) => string | null, at?: number }} o at: in the meter across from here
    */
   tuft(P, salt, { hw, onT, cy, bases, mid, edge = 0, land, at }) {
-    // (the edge's straw from a little off the course's edge: from right on it, the tall blades leant in over the course)
+    // (the edge's straw from a little off the course's edge: from right on it, the tall blades leaned in over the course)
     const off = edge ? edge * (hw + 0.4 + H1(salt, 801) ** 1.5 * 5.5) : at !== undefined ? at + H1(salt, 801) : (H1(salt, 801) * 2 - 1) * (hw + 6);
     const on = Math.abs(off) < hw, t = on ? onT : 'grass';
     if (onT === 'track' && !on && this.th.dry) return; // a stadium's mown infield and its concrete: no straw on them
@@ -819,9 +819,9 @@ export class ChaseScenery {
     if (B.d < 8) { const p = this.groundPt(B.s + dv, off); if (!p) return; x = p.x; y = p.y; k = p.k; }
     if (y > cy || y < -40 || x < -20 || x > this.sc.W + 20) return;
     const h2 = H1(salt, 803);
-    // a dry country's verges stand knee-high (foxtail and wild oats gone to straw)
+    // a dry country's shoulders stand knee-high (foxtail and wild oats gone to straw)
     const tall = this.th.dry && !on && onT !== 'track' && g !== 'lawn' ? (edge ? 3 + 2.6 * H1(salt, 808) : 2.6 + 2 * H1(salt, 808)) : 1; // a stadium infield is mown
-    // fallen leaves, blown out of the woods: the autumn's, and the bare trees' of a November race
+    // fallen leaves, blown out of the woods: the fall's, and the bare trees' of a November race
     const fall = this.th.trees === 'bare' || this.th.trees === 'autumn' || this.th.leaves;
     if (fall && t !== 'paved' && H1(salt, 812) < (on ? 0.22 : 0.3)) {
       const r = (0.035 + H1(salt, 813) * 0.04) * k, a = H1(salt, 814) * TAU, ca = Math.cos(a) * r, sa = Math.sin(a) * r;
@@ -845,7 +845,7 @@ export class ChaseScenery {
  * @param {string | null} g @param {number} edge */
 const tall0 = (th, on, onT, g, edge) => (th.dry && !on && onT !== 'track' && g !== 'lawn' ? (edge ? 0.6 : 0.5) : 0.2);
 /**
- * A tuft: three to five blades fanning out from (x, y), k pixels a metre there.
+ * A tuft: three to five blades fanning out from (x, y), k pixels a meter there.
  * @param {Path2D} path @param {[number, number, number]} at @param {number} salt @param {number} h2 its height, 0..1
  */
 function blades(path, [x, y, k], salt, h2) {

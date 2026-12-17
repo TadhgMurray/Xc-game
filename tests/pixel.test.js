@@ -49,12 +49,12 @@ test('pixel style: art pixels are whole device pixels, about 300-480 across', ()
   assert.equal(P.artScale(1280, 1), 3);
 });
 
-test('pixel style: ramps darken towards blue and lighten towards warm', () => {
+test('pixel style: ramps darken toward blue and lighten toward warm', () => {
   for (const hex of ['#6f8f3f', '#8a6a48', '#b5523b', '#7fa9d6']) {
     const r = P.ramp(hex, 9);
     assert.equal(r.length, 9);
     for (let i = 1; i < r.length; i++) assert.ok(lum(r[i]) > lum(r[i - 1]), `${hex} gets lighter step by step`);
-    // against plain darkening and lightening (towards black and white) by the same amount
+    // against plain darkening and lightening (toward black and white) by the same amount
     const mid = hexToRgb(hex), dark = r[0], light = r[8];
     const black = mid.map((v) => v * 0.2), white = mid.map((v) => v + (255 - v) * 0.6);
     assert.ok(dark[2] - dark[0] > black[2] - black[0], `${hex}: the shadow leans blue`);
@@ -62,10 +62,10 @@ test('pixel style: ramps darken towards blue and lighten towards warm', () => {
   }
 });
 
-test('pixel style: every course gets a limited natural palette that covers its own colours', () => {
+test('pixel style: every course gets a limited natural palette that covers its own colors', () => {
   for (const c of [...COURSES, ...(TRACKS || [])]) {
     const pal = P.scenePalette(c.theme, c);
-    assert.ok(pal.length >= 40 && pal.length <= 200, `${c.id}: ${pal.length} colours`);
+    assert.ok(pal.length >= 40 && pal.length <= 200, `${c.id}: ${pal.length} colors`);
     for (const k of ['grass', 'rough', 'dirt']) {
       const want = hexToRgb(c.theme[k]);
       const best = Math.min(...pal.map((q) => P.dist2(q, want)));
@@ -75,7 +75,7 @@ test('pixel style: every course gets a limited natural palette that covers its o
   }
 });
 
-test('pixel style: the palette pass snaps, leaves kit colours alone and is the same every time', () => {
+test('pixel style: the palette pass snaps, leaves uniform colors alone and is the same every time', () => {
   const c = COURSES[0];
   const Q = new P.Quantizer(P.scenePalette(c.theme, c));
   const img = (px) => ({ width: px.length, height: 1, data: Uint8ClampedArray.from(px.flatMap((p) => [...p, 255])) });
@@ -83,21 +83,21 @@ test('pixel style: the palette pass snaps, leaves kit colours alone and is the s
   const near = grass.map((v) => v + 3);
   const a = Q.apply(img([near, [250, 10, 200], [12, 200, 30]]));
   const out = [...a.data];
-  // a near-grass colour lands on a palette colour
+  // a near-grass color lands on a palette color
   const got = out.slice(0, 3);
   assert.ok(Q.pal.some((q) => q[0] === got[0] && q[1] === got[1] && q[2] === got[2]), 'snapped to the palette');
-  // a loud colour far from anything natural is left as it is
+  // a loud color far from anything natural is left as it is
   assert.deepEqual(out.slice(4, 7), [250, 10, 200]);
-  // kept (sprite) colours are never touched
+  // kept (sprite) colors are never touched
   Q.keep((12 << 16) | (200 << 8) | 30);
   const b = Q.apply(img([near, [250, 10, 200], [12, 200, 30]]));
   assert.deepEqual([...b.data].slice(8, 11), [12, 200, 30]);
   assert.deepEqual([...b.data].slice(0, 3), got, 'the same answer every time');
-  // palette colours map to themselves
+  // palette colors map to themselves
   for (const q of Q.pal.slice(0, 40)) assert.deepEqual([...Q.apply(img([q])).data].slice(0, 3), q.map((v) => v), `${q}`);
 });
 
-test('pixel style: sprite baking keeps thin limbs, picks the commonest colour and outlines', () => {
+test('pixel style: sprite baking keeps thin limbs, picks the commonest color and outlines', () => {
   const ss = 3, w = 6, h = 4, W = w * ss;
   const src = new Uint32Array(W * h * ss);
   const RED = 0xff2020e0, BLUE = 0xffe02020, BLEND = 0xff808080;
@@ -108,13 +108,13 @@ test('pixel style: sprite baking keeps thin limbs, picks the commonest colour an
   src[ss * W + 4 * ss] = BLEND;
   const px = P.modeDown(src, w, h, ss, 3);
   for (let y = 0; y < h; y++) assert.equal(px[y * w + 2], RED, 'the thin limb stays solid');
-  assert.equal(px[1 * w + 4], BLUE, 'the commonest colour wins over a blend');
+  assert.equal(px[1 * w + 4], BLUE, 'the commonest color wins over a blend');
   assert.equal(px[0], 0, 'empty stays empty');
   const o = P.outline(px, w, h);
   assert.ok(o[1] >>> 24 && o[1] !== RED, 'a darker edge beside the limb');
   const r = o[1] & 255, rr = RED & 255;
   assert.ok(r < rr, 'the edge is darker than the limb');
-  assert.equal(P.spriteColours(px).size, 2);
+  assert.equal(P.spriteColors(px).size, 2);
 });
 
 test('pixel style: an 8-frame run cycle that shows both legs forward', () => {
@@ -126,7 +126,7 @@ test('pixel style: an 8-frame run cycle that shows both legs forward', () => {
   const front = [];
   for (let f = 0; f < P.FRAMES; f++) { const p = computePose(P.phaseOf(f), o); front.push(p.legs[0].fx > p.legs[1].fx ? 0 : 1); }
   assert.ok(front.includes(0) && front.includes(1), 'each leg leads in some frames');
-  // neighbouring frames differ: the cycle moves every frame
+  // neighboring frames differ: the cycle moves every frame
   for (let f = 0; f < P.FRAMES; f++) {
     const a = computePose(P.phaseOf(f), o), b = computePose(P.phaseOf((f + 1) % P.FRAMES), o);
     let d = 0;

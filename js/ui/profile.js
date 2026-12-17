@@ -100,9 +100,9 @@ export function profilePage(app, o = {}) {
         </div>
         <div style="display:grid;gap:22px;align-content:start">
           ${panel('Saves', saves.length ? `<ul class="pf-list">${saves.map(saveRow).join('')}</ul>` : muted('No saves yet.'))}
-          ${panel('Name and kit', `
+          ${panel('Name and uniform', `
             <div class="mp-me"><div><label class="label" for="pf-name">Name</label><input type="text" id="pf-name" value="${esc(p.name)}" maxlength="24" autocomplete="off"></div>
-            <div><span class="label">Kit</span><div class="kits">${kitButtons(p.kit, 'data-kit')}</div></div></div>`)}
+            <div><span class="label">Uniform</span><div class="kits">${kitButtons(p.kit, 'data-kit')}</div></div></div>`)}
           ${panel('Account', '<p class="muted">Checking…</p>', ' id="pf-acct"')}
           ${panel('Players on this device', `<ul class="pf-list">${st.list.map((/** @type {Profile} */ x) => `<li class="${x.id === p.id ? 'me' : ''}"><span>${kitDot(x.kit)} ${esc(x.name)}</span><span class="r">${x.id === p.id ? '<small>Playing</small>' : `<button class="btn small" data-use="${esc(x.id)}">Play as</button>`}</span></li>`).join('')}</ul>
             <div class="btn-row"><button class="btn small" data-o="switch">Add a player</button>${st.list.length > 1 ? '<button class="btn small ghost" data-o="del">Remove this profile</button>' : ''}</div>`)}

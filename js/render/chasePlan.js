@@ -2,7 +2,7 @@
 // the course is there. The plan (sim/plan.js) can bend tighter than a wide field (Mt. SAC's
 // start: a 16 m radius on a 45 m field), and squeezing offsets on the inside of such a bend
 // (ChaseView.side) swung the camera round and slid runners across the field. Here those bends
-// are eased out on the map, and the lap measured out again a metre a sample. Only the picture
+// are eased out on the map, and the lap measured out again a meter a sample. Only the picture
 // uses this; the race runs on the plan as it is.
 
 import { angDiff, wrapper } from '../sim/plan.js';
@@ -64,7 +64,7 @@ export function* chasePlanSteps(plan, exact = false) {
 }
 
 /**
- * Each point eased toward the average of its neighbours rad[p] round it, by w[p] times k.
+ * Each point eased toward the average of its neighbors rad[p] around it, by w[p] times k.
  * @param {Arr} X @param {Arr} Y @param {Float32Array} w @param {number} k
  * @param {{ rad: Int32Array, open: boolean }} o
  */
@@ -86,7 +86,7 @@ function smoothPass(X, Y, w, k, { rad, open }) {
     nx[p] = X[p] + (sx / (2 * rp + 1) - X[p]) * wp * k; ny[p] = Y[p] + (sy / (2 * rp + 1) - Y[p]) * wp * k;
   }
   // easing cuts the corner and bunches the points there: measured out again, so the curvature
-  // is per metre (bunched points hid how tight a bend still was)
+  // is per meter (bunched points hid how tight a bend still was)
   return respace(nx, ny, lap, lap, { open });
 }
 
@@ -141,7 +141,7 @@ function* ease(plan, traced) {
 
 /**
  * The lap measured out again evenly from point 0, n points, keeping its length in samples (the
- * few metres the eased corners cut are spread over the whole lap).
+ * few meters the eased corners cut are spread over the whole lap).
  * @param {Arr} X @param {Arr} Y @param {number} lap @param {number} n
  * @param {{ T?: Float64ArrayConstructor | Float32ArrayConstructor, open?: boolean }} [o]
  * @returns {[Arr, Arr]}

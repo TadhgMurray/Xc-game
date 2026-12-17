@@ -33,22 +33,22 @@ test('workouts panel: after a week without workouts it shows the last week that 
   assert.ok(!/>Week \d+</.test(h2), 'no week number over an empty panel');
 });
 
-test('recruiting: one more letter is "one more programme", not "1 more programmes"', () => {
+test('recruiting: one more letter is "one more program", not "1 more programs"', () => {
   const c = make({ seed: 5 });
   for (const k of Object.keys(c.ath.a)) c.ath.a[k] = 75;
   c.year = 3;
   for (const [key, place] of [['state', 1], ['nationals', 2], ['big', 1]]) c.history.push({ s: c.season, tier: 'hs', year: 3, week: 9, meet: key, key, course: 'lavern', dist: 5000, of: 150, place, time: 900 });
   const r = R.ensureRecruit(c);
-  // every programme but four has written already; the four are about to (interest just under 25)
+  // every program but four has written already; the four are about to (interest just under 25)
   const all = programsFor(c.sex);
   const four = all.slice(-4).map((p) => p.id);
   for (const p of all) { if (four.includes(p.id)) r.interest[p.id] = 24.99; else r.letters[p.id] = true; }
   const news = R.recruitWeek(c);
   const fresh = four.filter((id) => r.letters[id]).length;
   assert.equal(fresh, 4, 'four new letters this week');
-  assert.ok(news.includes('A letter from one more programme.'), news.join(' / '));
-  assert.ok(r.inbox.some((m) => m.title === 'One more programme wrote'));
-  assert.ok(!news.some((t) => /\b1 more programmes\b/.test(t)) && !r.inbox.some((m) => /\b1 more programmes\b/.test(m.title)));
+  assert.ok(news.includes('A letter from one more program.'), news.join(' / '));
+  assert.ok(r.inbox.some((m) => m.title === 'One more program wrote'));
+  assert.ok(!news.some((t) => /\b1 more programs\b/.test(t)) && !r.inbox.some((m) => /\b1 more programs\b/.test(m.title)));
 });
 
 test('turning pro without an offer: the diary says unsponsored, not "signed a professional contract"', () => {
@@ -154,7 +154,7 @@ test('weather: a meet\'s temperature follows the time of year at its venue, and 
   assert.ok(pro > 3 && pro < 4, `the World Championships in March (${pro})`);
 });
 
-test('programmes: real NCAA regions, First Round halves and home courses near home', async () => {
+test('programs: real NCAA regions, First Round halves and home courses near home', async () => {
   const T = await import('../js/game/track.js');
   const { PROGRAMS, programById } = await import('../js/game/programs.js');
   const { courseById } = await import('../js/data/courses.js');

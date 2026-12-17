@@ -1,4 +1,4 @@
-// People drawn in metres: the articulated runner side-on (facing +x, y up), the runner from
+// People drawn in meters: the articulated runner side-on (facing +x, y up), the runner from
 // behind for the chase camera (y down), and spectators side-on and facing the camera.
 // The gait is a two-segment leg with a sinusoidal hip and a knee that folds in early swing;
 // arms counter-swing. Hip height comes from the stance leg so the body rises and falls.
@@ -18,7 +18,7 @@ export { drawSpectator, drawSpectatorFront } from './spectators.js';
 /** @typedef {{ kx: number, ky: number, ax: number, ay: number, fx: number, fy: number, drop: number }} Leg */
 /** @typedef {{ ex: number, ey: number, hx: number, hy: number, sa: number, ef: number }} Arm */
 /**
- * A pose in metres relative to the ground point under the hip; legs[0] and arms[1] are the near ones.
+ * A pose in meters relative to the ground point under the hip; legs[0] and arms[1] are the near ones.
  * @typedef {{ k: number, hipY: number, legs: Leg[], arms: Arm[], sx: number, sy: number,
  *   lean: number, headTilt: number, torso: number }} Pose
  */
@@ -27,7 +27,7 @@ export { drawSpectator, drawSpectatorFront } from './spectators.js';
  *   bonk?: boolean, walk?: boolean }} PoseOpts
  */
 /**
- * px (the pixel style): metres per pixel; head: head size; baton: its colour.
+ * px (the pixel style): meters per pixel; head: head size; baton: its color.
  * @typedef {{ px?: number, gloves?: boolean, phase?: number, noBib?: boolean, baton?: string | null,
  *   head?: number, headband?: boolean }} FigureOpts
  */
@@ -143,7 +143,7 @@ export function shoulderOf(pose, k) {
 }
 
 /**
- * What the side-on figure's parts share: k the drawing scale, u metres per pixel (0 off the
+ * What the side-on figure's parts share: k the drawing scale, u meters per pixel (0 off the
  * pixel style), S the shoulder.
  * @typedef {{ ctx: CanvasRenderingContext2D, pose: Pose, look: FigureLook, kit: Kit, opts: FigureOpts,
  *   k: number, u: number, S: { x: number, y: number } }} Fig
@@ -166,7 +166,7 @@ function figureLeg({ ctx, pose: { hipY }, look, kit, k, u }, L, far) {
   quad(ctx, [-L.kx * 0.05, hipY + 0.02 - L.ky * 0.05, hx, hy], [0.215 * k, 0.165 * k],
       far ? shade(kit.shorts, -0.2) : kit.shorts);
   if (!u || far) return;
-  // the pixel style: a trim in the second kit colour round the hem
+  // the pixel style: a trim in the second uniform color around the hem
   const dx = hx + L.kx * 0.05, dy = hy - hipY - 0.02 + L.ky * 0.05, dl = Math.hypot(dx, dy) || 1;
   const t = Math.max(0.022, u * 0.9);
   quad(ctx, [hx - (dx / dl) * t, hy - (dy / dl) * t, hx, hy], [0.17 * k, 0.17 * k], kit.secondary);
@@ -187,7 +187,7 @@ function figureArm({ ctx, look, kit, opts, k, S }, A, far) {
   strokePath(ctx, far ? shade(kit.primary, -0.25) : kit.primary, 0.1 * k, [S.x, S.y, S.x + A.ex * 0.18, S.y + A.ey * 0.18]);
 }
 
-/** The singlet with its kit pattern, the shading and the bib; then the shorts' seat. @param {Fig} F */
+/** The singlet with its uniform pattern, the shading and the bib; then the shorts' seat. @param {Fig} F */
 function figureTorso({ ctx, pose, kit, opts, k }) {
   const { hipY, sx, sy } = pose;
   const nx = Math.cos(pose.lean), ny = -Math.sin(pose.lean); // perpendicular (front)
@@ -206,7 +206,7 @@ function figureTorso({ ctx, pose, kit, opts, k }) {
     case 'stripe': strokePath(ctx, c2, 0.05 * k, [0, hipY, sx, hipY + sy]); break;
     case 'band': strokePath(ctx, c2, 0.08 * k, [-0.3, hipY + sy * 0.55 - 0.02, 0.4, hipY + sy * 0.55 + 0.02]); break;
     case 'yoke': ctx.fillStyle = c2; ctx.fillRect(-0.4, hipY + sy * 0.72, 0.9, 0.4); break;
-    case 'plain': case 'hoops': break; // hoops are not drawn: a plain vest
+    case 'plain': case 'hoops': break; // hoops are not drawn: a plain singlet
   }
   // shading on the back half
   fillPath(ctx, 'rgba(0,0,0,0.16)',
@@ -225,7 +225,7 @@ function figureTorso({ ctx, pose, kit, opts, k }) {
 }
 
 /**
- * The side-on runner. ctx is pre-transformed so that 1 unit = 1 metre, origin at the ground
+ * The side-on runner. ctx is pre-transformed so that 1 unit = 1 meter, origin at the ground
  * below the hip, y up.
  * @param {CanvasRenderingContext2D} ctx @param {Pose} pose @param {FigureLook} look @param {Kit} kit
  * @param {FigureOpts} [opts]
@@ -312,7 +312,7 @@ function drawHead(ctx, [x, y, r], look, kit, opts) {
 }
 
 /**
- * What the runner from behind shares: px the size in pixels a metre, the bob and sway of the
+ * What the runner from behind shares: px the size in pixels a meter, the bob and sway of the
  * stride, the hip and shoulder heights, and the three-quarter turn (at its size, tsd its side).
  * @typedef {{ ctx: CanvasRenderingContext2D, look: Look, kit: Kit, o: BackOpts, px: number,
  *   sn: number, sway: number, hipY: number, sh: number, at: number, tsd: number }} Back
@@ -321,7 +321,7 @@ function drawHead(ctx, [x, y, r], look, kit, opts) {
 
 /**
  * Runner seen from behind, for the chase camera. x, y = point on the ground between the feet;
- * s = pixels per metre. Drawn in metres with y pointing down.
+ * s = pixels per meter. Drawn in meters with y pointing down.
  * @param {CanvasRenderingContext2D} ctx @param {number} x @param {number} y @param {number} s
  * @param {number} phase @param {Look} look @param {Kit} kit @param {BackOpts} [o]
  */
@@ -370,8 +370,8 @@ function backBlocks(ctx, [x, y, px, phase], look, kit) {
 /**
  * The legs from behind, [the one lifted more, the other]. The stance leg is long and nearly
  * straight; the swing leg's knee drives away from us (so it reads higher) while the heel kicks
- * up towards the camera. Over a barrier the lead leg reaches away and the trail leg's knee comes
- * round and out to the side, the foot tucked up behind it.
+ * up toward the camera. Over a barrier the lead leg reaches away and the trail leg's knee comes
+ * around and out to the side, the foot tucked up behind it.
  * @param {Back} B @returns {BackLeg[]}
  */
 function backLegs({ sn, sway, hipY, o }) {
@@ -424,7 +424,7 @@ function backLower({ ctx, look, kit, px }, { kx, kneeY, fx, fy, L, side }) {
     if (L > 0.12) ellipses(ctx, sole, [[fx, fy - 0.01, 0.052, 0.018]]);
     return;
   }
-  // sole towards the camera: heel at the ankle, toes hanging below it
+  // sole toward the camera: heel at the ankle, toes hanging below it
   const h = 0.11 + (L - 0.35) * 0.14, y0 = ay - 0.01;
   /** @param {number} s @param {string} col */
   const solePath = (s, col) => {
@@ -501,7 +501,7 @@ function backSinglet({ ctx, look, kit, o, px, sway, hipY, sh, at, tsd }) {
     case 'band': ctx.fillRect(X(-0.3), top + h * 0.3, 0.6, h * 0.18); break;
     case 'yoke': ctx.fillRect(X(-0.3), top, 0.6, h * 0.26); break;
     case 'plain': ctx.fillRect(X(-0.3), hipY - 0.07, 0.6, 0.04); break;
-    case 'hoops': break; // not drawn: the vest without the plain one's waistband
+    case 'hoops': break; // not drawn: the singlet without the plain one's waistband
   }
   // shading: light from one side, the hollow of the spine, the lower back in shadow
   ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(X(-0.3), top, 0.2, h);
@@ -564,7 +564,7 @@ function backHead(B, [hx, hy, rx, ry], phase) {
   const back = Math.max(0, sn), bx = 0.205 + sway + back * 0.02, by = sh + 0.43 - back * 0.16;
   ctx.lineCap = 'butt';
   strokePath(ctx, o.baton, 0.05, [bx - 0.01, by - 0.08, bx + 0.025, by + 0.1]);
-  disc(ctx, look.skin, bx, by - 0.01, 0.04); // the fist round it
+  disc(ctx, look.skin, bx, by - 0.01, 0.04); // the fist around it
 }
 /**
  * The hair over the head from behind, a headband, a cheek when turned, a ponytail, braid or bun.

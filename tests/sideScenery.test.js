@@ -34,7 +34,7 @@ test('side view: the sky follows the forecast, else the course', () => {
   assert.equal(skyKind(sc(null, 'cloudy')), 'overcast');
 });
 
-test('side view: distance boards in miles in the US, kilometres elsewhere; banners only near the start and finish', () => {
+test('side view: distance boards in miles in the US, kilometers elsewhere; banners only near the start and finish', () => {
   const items = (sc, s0, s1) => { const a = []; sideFurniture(sc, s0, s1, a); return a; };
   const km = items(fakeScene(), 990, 1010).filter((i) => i.type === 'board');
   assert.deepEqual(km.map((i) => i.label), ['1 KM']);

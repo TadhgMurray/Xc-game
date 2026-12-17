@@ -1,7 +1,7 @@
-// What both cameras paint at a track: the seating of a stand row by row (seat colours by
+// What both cameras paint at a track: the seating of a stand row by row (seat colors by
 // section, the crowd, stairs, vomitories under a concourse, the roof's shadow), the advertising
 // boards with their made-up wordmarks, the painted marks on the oval, how full the stands are
-// round the lap, and the soft light sprites under an indoor roof. Everything is seeded, so
+// around the lap, and the soft light sprites under an indoor roof. Everything is seeded, so
 // nothing shimmers.
 
 import { RNG, clamp, hashStr } from '../util.js';
@@ -14,10 +14,10 @@ import { TAU, hash, boxes, canvas } from './sceneryShared.js';
 /** @typedef {import('./sceneryShared.js').WaterPlan} WaterPlan */
 /** @typedef {{ c: string[], mosaic?: boolean }} Seats */
 /** @typedef {'line' | 'bar' | 'tri'} MarkKind */
-/** A painted mark: lap position, lane, colour and kind. */
+/** A painted mark: lap position, lane, color and kind. */
 /** @typedef {{ p: number, k: number, col: string, kind: MarkKind }} Mark */
 
-// what a crowd wears, seen from across a stadium: mostly dark and neutral, some colour
+// what a crowd wears, seen from across a stadium: mostly dark and neutral, some color
 export const SHIRTS = ['#2a2f3a', '#1e2230', '#3b3f47', '#55606e', '#e6e2d8', '#c9c3b6', '#8f2a2a', '#2c4f86',
   '#c08a2a', '#3f6b45', '#d8d2c4', '#5a4a6a', '#b0402e', '#1f2a44', '#eeebe4', '#704030', '#6d7680', '#c8102e',
   '#f2c230', '#4f86c0'];
@@ -28,7 +28,7 @@ const WORDS = ['HARRIER', 'ATHLETICS', 'RUN CLUB', 'SPIKES', 'TRACK', 'TIMING', 
   'CITY BANK', 'RADIO'];
 export const SAND = '#d9c08e', MAT_BLUE = '#2b5fa8', MAT_RED = '#b8322e', SURFACE = '#b5523b';
 
-// Seat colours by venue: two colours that alternate by section, or a mosaic of them.
+// Seat colors by venue: two colors that alternate by section, or a mosaic of them.
 // These are a look for each stadium, not a record of its real seats.
 /** @type {Record<string, Seats>} */
 const SEATS = {
@@ -57,7 +57,7 @@ export function seatsFor(course) {
 
 /**
  * How full the stands are at lap position p: fullest along the home straight and the finish,
- * thinner round the far side; a small meet is thinner everywhere.
+ * thinner around the far side; a small meet is thinner everywhere.
  * @param {SceneCourse} course @param {number} p
  */
 export function crowdAt(course, p) {
@@ -77,8 +77,8 @@ export const thinAt = (course, p) => 1 - crowdAt(course, p);
 
 // ------------------------------------------------------------------ stands, painted
 /**
- * How to paint a stand: the rectangle, pixels a metre, rows, seat colours, section width
- * (metres), whether there are stairs, how full it is (density) and how many leave with the
+ * How to paint a stand: the rectangle, pixels a meter, rows, seat colors, section width
+ * (meters), whether there are stairs, how full it is (density) and how many leave with the
  * thin overlay (drop), a concourse row (as a share of the rows), the roof's shadow and the
  * indoor gloom (as shares of the height and its darkness).
  * @typedef {{ x0: number, y0: number, w: number, h: number, pxm: number, rows: number, seed: number,
@@ -95,7 +95,7 @@ export const thinAt = (course, p) => 1 - crowdAt(course, p);
 
 /**
  * One stand's seating seen face on: rows from the back (top) to the front (bottom), seat backs
- * coloured by section, the crowd, stairs between sections, vomitories under a concourse, and the
+ * colored by section, the crowd, stairs between sections, vomitories under a concourse, and the
  * roof's shadow over the upper rows. `ov`, if given, gets the seats some of those people sit in,
  * drawn empty: laid over the full crowd it thins it out.
  * @param {CanvasRenderingContext2D} x @param {StandPaint} o @param {CanvasRenderingContext2D | null} [ov]
@@ -141,7 +141,7 @@ function standGeom(o) {
   };
 }
 /**
- * One row's seat backs in their section colours (a mosaic scatters the other colour), and the
+ * One row's seat backs in their section colors (a mosaic scatters the other color), and the
  * shadow of the row in front.
  * @param {CanvasRenderingContext2D} x @param {StandGeom} G @param {number} r
  */
@@ -228,10 +228,10 @@ function standLight(c, G) {
 }
 
 /**
- * Advertising boards along the edge of the track: panels of colour with a wordmark.
+ * Advertising boards along the edge of the track: panels of color with a wordmark.
  * @param {CanvasRenderingContext2D} x @param {[number, number, number, number]} rect x0, y0, w, h
  * @param {{ pxm: number, seed: number, hz?: (col: string) => string, boardM?: number }} o
- *   hz: the haze over a colour; boardM: metres a board
+ *   hz: the haze over a color; boardM: meters a board
  */
 export function paintAds(x, [x0, y0, w, h], { pxm, seed, hz = (c) => c, boardM = 6 }) {
   const R = new RNG(seed | 0);
@@ -277,14 +277,14 @@ function adWord(x, [px, y0, bw, h], word, ink, hz) {
 /**
  * Painted marks by lap position for each lane. A rough copy of a real marking plan, kept simple:
  * the 400 m and 200 m starts are staggered, the 800 m break line crosses lanes 2 to 8 where the
- * back straight begins, relay changeover zones are marked by coloured bars.
+ * back straight begins, relay changeover zones are marked by colored bars.
  * @param {SceneCourse} course @returns {Mark[]}
  */
 export function trackMarks(course) {
   const g = ovalOf(course), L = g.lap, f = L / 400;
   /** @type {Mark[]} */
   const out = [];
-  /** [lap position of lane 1, metres added per lane outwards, colour, kind, first lane] */
+  /** [lap position of lane 1, meters added per lane outward, color, kind, first lane] */
   /** @type {[number, number, string, MarkKind, number?][]} */
   const plan = g.indoor
     ? [
@@ -317,7 +317,7 @@ export function waterJump(course) {
 // ------------------------------------------------------------------ light sprites
 /** @type {Record<'glow' | 'pool', HTMLCanvasElement | undefined>} */
 const SPRITES = { glow: undefined, pool: undefined };
-/** The glow round a lamp under the hall's roof, drawn once. */
+/** The glow around a lamp under the hall's roof, drawn once. */
 export function lampGlow() {
   return (SPRITES.glow ??= radial(64, 48, [32, 16, 1, 32], [[0, 'rgba(255,248,224,0.4)'], [1, 'rgba(255,248,224,0)']]));
 }
@@ -327,7 +327,7 @@ export function poolSprite() {
     [0.5, 'rgba(255,246,222,0.1)'], [1, 'rgba(255,246,222,0)']]));
 }
 /**
- * A canvas filled with a radial gradient centred at (cx, cy) from radius r0 to r1.
+ * A canvas filled with a radial gradient centered at (cx, cy) from radius r0 to r1.
  * @param {number} w @param {number} h @param {[number, number, number, number]} circle cx, cy, r0, r1
  * @param {[number, string][]} stops
  */

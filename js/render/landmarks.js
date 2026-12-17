@@ -1,14 +1,14 @@
-// Landmarks: the things you'd recognise from each venue, drawn as distant silhouettes.
+// Landmarks: the things you'd recognize from each venue, drawn as distant silhouettes.
 // Each course lists them in its data with a place on the course map, so they sit in the
 // right direction in the camera behind the runner and pass by in the broadcast view.
 //
 // A landmark's `at` is in course-map units (the 0–100 drawing in courses.js), or it is
-// `dir` (compass degrees, 0 = north/up the map) and `dist` (metres) from the map centre.
-// `base` is the ground height under it in metres. `open` marks a far one seen across open
+// `dir` (compass degrees, 0 = north/up the map) and `dist` (meters) from the map center.
+// `base` is the ground height under it in meters. `open` marks a far one seen across open
 // ground, with no tree line in front of it in the broadcast view.
 //
-// Draw functions work in metres about the landmark's base centre (y up) and take k, the
-// pixels per metre at that distance, and C, which hazes a colour for the distance.
+// Draw functions work in meters about the landmark's base center (y up) and take k, the
+// pixels per meter at that distance, and C, which hazes a color for the distance.
 
 const TAU = Math.PI * 2;
 
@@ -16,8 +16,8 @@ const TAU = Math.PI * 2;
 /** @typedef {[number, number][]} Pts */
 /**
  * @typedef {object} Landmark
- * @property {number} w  width in metres
- * @property {number} h  height in metres
+ * @property {number} w  width in meters
+ * @property {number} h  height in meters
  * @property {(ctx: Ctx, x: number, y: number, k: number, C: (c: string) => string, o: Placed) => void} draw
  */
 /** @typedef {ReturnType<typeof pen>} Pen */
@@ -59,7 +59,7 @@ function crags({ ctx, x, y, k }, hy, rnd, [face, cleft, scree], [a0, a1, h0, h1]
   }
 }
 
-/** a pen for one landmark: shapes in metres about its base centre (y up) @param {Ctx} ctx @param {number} x
+/** a pen for one landmark: shapes in meters about its base center (y up) @param {Ctx} ctx @param {number} x
  * @param {number} y @param {number} k */
 function pen(ctx, x, y, k) {
   return {
@@ -212,7 +212,7 @@ export const LANDMARKS = {
       ctx.moveTo(x + (a - 25) * k, y - 118 * k); ctx.lineTo(x + (a + 70) * k, y - 118 * k); ctx.stroke(); }
   } },
   // Center City Philadelphia from Belmont Plateau, 5 km south-east: City Hall's tower among the glass towers
-  // (each at its place across the view and its real height, west of the Schuylkill the FMC Tower and Cira Centre)
+  // (each at its place across the view and its real height, west of the Schuylkill the FMC Tower and Cira Center)
   philly: { w: 2400, h: 345, draw(ctx, x, y, k, C) {
     const p = pen(ctx, x, y, k);
     const low = C('#66707a'), mid = C('#525c66'), dark = C('#454e58'), glass = C('#5b6b7a'), stone = C('#6e6a62');
@@ -237,7 +237,7 @@ export const LANDMARKS = {
     p.rect(186, 0, 40, 200, mid); p.poly([[186, 200], [226, 200], [214, 248], [206, 258], [198, 248]], mid);
     // BNY Mellon Center with its stepped top
     p.rect(254, 0, 44, 214, dark); p.poly([[254, 214], [298, 214], [282, 241], [270, 241]], dark);
-    // across the river: Cira Centre and the FMC Tower
+    // across the river: Cira Center and the FMC Tower
     p.poly([[728, 0], [772, 0], [772, 120], [728, 133]], glass);
     p.rect(850, 0, 44, 223, mid);
     // cranes
@@ -268,7 +268,7 @@ export const LANDMARKS = {
       ctx.fill();
     p.poly([[18, 14], [82, 14], [76, 19], [24, 19]], roof);
   } },
-  // a two-storey Georgian stone house with a hipped roof (Van Cortlandt House, Moesgaard manor)
+  // a two-story Georgian stone house with a hipped roof (Van Cortlandt House, Moesgaard manor)
   // eslint-disable-next-line max-params -- chase.js (another group's) and sideView.js pass the landmark sixth
   house: { w: 30, h: 15, draw(ctx, x, y, k, C, o) {
     const p = pen(ctx, x, y, k);
@@ -356,7 +356,7 @@ export const LANDMARKS = {
     p.poly([[2.2, 5.3], [2.9, 4.3], [2.7, 3.9], [2.0, 5.0]], bronze);
   } },
   // the Usce towers across the road from Friendship Park: two glass office towers, the
-  // older one with its antenna mast, and the shopping centre at their feet
+  // older one with its antenna mast, and the shopping center at their feet
   usce: { w: 170, h: 141, draw(ctx, x, y, k, C) {
     const p = pen(ctx, x, y, k);
     const glass = C('#4d6274'), glass2 = C('#5d7486'), frame = C('#a9b2b8'), mall = C('#c9c4ba');
@@ -385,7 +385,7 @@ export const LANDMARKS = {
     }
     p.rect(-26, 0, 52, 1.2, C('#8a7d5e'));
   } },
-  // the Roman amphitheatre at Italica: the long, low oval of stone tiers, broken in places,
+  // the Roman amphitheater at Italica: the long, low oval of stone tiers, broken in places,
   // with the arched entrances along the outer wall
   amphi: { w: 160, h: 20, draw(ctx, x, y, k, C) {
     const p = pen(ctx, x, y, k);
@@ -397,7 +397,7 @@ export const LANDMARKS = {
     p.poly([[30, 16], [40, 15], [37, 18]], C('#a58e6a'));
   } },
   // the National Aquatic Centre beside the Sport Ireland Campus: a long, low glass hall under
-  // a pale wave roof (dark glass, so it reads against a grey sky)
+  // a pale wave roof (dark glass, so it reads against a gray sky)
   aquatic: { w: 150, h: 22, draw(ctx, x, y, k, C) {
     const p = pen(ctx, x, y, k);
     p.rect(-75, 0, 150, 12, C('#4f6470'));
@@ -408,7 +408,7 @@ export const LANDMARKS = {
     ctx.lineTo(x + 77 * k, y - 12.6 * k); ctx.closePath(); ctx.fill();
   } },
   // the Castello della Mandria at La Mandria: a long, low royal farm palace of pale ochre
-  // plaster under terracotta roofs, a taller centre block and rows of windows
+  // plaster under terracotta roofs, a taller center block and rows of windows
   mandria: { w: 150, h: 20, draw(ctx, x, y, k, C) {
     const p = pen(ctx, x, y, k);
     p.rect(-75, 0, 150, 10, C('#c9ad7e'));
@@ -422,7 +422,7 @@ export const LANDMARKS = {
   } },
 };
 
-// Map units and directions to world metres, given the plan's metres-per-map-unit.
+// Map units and directions to world meters, given the plan's meters-per-map-unit.
 /** @typedef {{ mk?: number, lap: number, X: ArrayLike<number>, Y: ArrayLike<number> }} MapPlan */
 /** @param {{ landmarks?: Spot[] }} course @param {MapPlan} plan
  * @returns {Placed[]} */

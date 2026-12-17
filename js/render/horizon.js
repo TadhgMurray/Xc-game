@@ -1,4 +1,4 @@
-// The behind view's real skyline: the hills round a cross country course as they stand, from
+// The behind view's real skyline: the hills around a cross country course as they stand, from
 // elevation data (data/horizons.js), in three bands by distance, each hazed by the air between.
 // Drawn at true angles (no vertical stretch), so a flat fen stays flat and the Pennines stand up.
 
@@ -32,7 +32,7 @@ export function skyline(id) {
   return out;
 }
 
-/** how far one can see, in metres, for the course's weather @param {string} weather @param {number} fog live fog, 0-1 */
+/** how far one can see, in meters, for the course's weather @param {string} weather @param {number} fog live fog, 0-1 */
 function visibility(weather, fog) {
   const base = ({ fog: 2500, rain: 9000, snow: 6000, overcast: 22000, cloudy: 26000 })[weather] ?? 32000;
   return base * (1 - 0.92 * clamp(fog, 0, 1));
@@ -63,7 +63,7 @@ export function drawSkyline(v, F, sky) {
     if (line[line.length - 1][0] < W) line.push([W + 4, line[line.length - 1][1]]);
     const dMean = dSum / line.length, t = clamp(dMean / vis, 0, 1);
     if (t >= 0.98) continue;
-    // far hills go blue-grey with distance, as the air between does, never all the way to the sky at the horizon: in
+    // far hills go blue-gray with distance, as the air between does, never all the way to the sky at the horizon: in
     // its pale cream they were a flat band right across the picture, read as a stripe of sky
     ctx.fillStyle = mix(th.back, mix(haze, th.sky[0], 0.55), clamp(0.12 + 0.75 * Math.sqrt(t), 0, 0.82));
     ctx.beginPath(); ctx.moveTo(line[0][0], foot); ctx.lineTo(line[0][0], line[0][1]);

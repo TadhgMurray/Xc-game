@@ -1,6 +1,6 @@
 // The cross country courses, Van Cortlandt to Gans Creek. Split from courses.js only to keep files small;
-// courses.js puts them together in this order as COURSES. Each profile is a stylised
-// approximation of the real venue: named sections, elevation keypoints (metres) and
+// courses.js puts them together in this order as COURSES. Each profile is a stylized
+// approximation of the real venue: named sections, elevation keypoints (meters) and
 // surface, laid out over one lap. s: [start, end, name, terrain, width(m)]
 
 /** @type {import('../sim/types.js').Course[]} */
@@ -303,7 +303,7 @@ export const XC_COURSES = [
     theme: { sky: ['#4a86c8', '#cfd8d8'], sun: [0.3, 0.18, '#fff7e0'], backdrop: 'mountains', back: '#7d7a72',
       trees: 'eucalyptus', oaks: true, grass: '#c49d5a', rough: '#b89254', dirt: '#c6a581', crowd: 1, heat: true, dry: true,
       // how thick the crowd is by place, as on race day: deep on the Switchbacks and Reservoir Hill's climb, thin
-      // round the far side of the Valley Loop and along the Corridor (the start and the Gauntlet are deep anyway)
+      // around the far side of the Valley Loop and along the Corridor (the start and the Gauntlet are deep anyway)
       crowdBy: [[159, 1607, 0.6], [1607, 1872, 2], [1872, 2572, 0.5], [2572, 2689, 1.5], [2689, 2933, 0.8],
         [2933, 3450, 1.2], [3450, 3650, 2], [3650, 3820, 1.2], [3820, 4038, 0.7], [4038, 4262, 1.3]] },
   },
@@ -411,7 +411,7 @@ export const XC_COURSES = [
     s: [[0, 169, 'Start Straight', 'grass', 25],
       [169, 575, 'Dog Park Loop', 'dirt', 10],
       [575, 852, 'Along the Tennis Courts', 'grass', 10],
-      [852, 1079, 'Round the Pool', 'grass', 8],
+      [852, 1079, 'Around the Pool', 'grass', 8],
       [1079, 1249, 'Past Meet HQ', 'grass', 8],
       [1249, 1513, 'South Loop', 'grass', 8],
       [1513, 1701, 'Up Across Jacaranda', 'grass', 8],
@@ -738,7 +738,7 @@ export const XC_COURSES = [
   },
   {
     id: 'holyrood', exact: true, name: 'Holyrood Park', place: 'Edinburgh, Scotland', country: 'GBR', region: 'Europe',
-    blurb: 'Up Haggis Knowe, round the crags, through Hunter\'s Bog.',
+    blurb: 'Up Haggis Knowe, around the crags, through Hunter\'s Bog.',
     meets: 'Great Edinburgh Cross Country (2005–2018)',
     lap: 1500, mud: 0.6, temp: 3, weather: 'clear',
     elev: [[0, 35.7], [10, 35.4], [20, 35.3], [30, 35.2], [40, 35.2], [50, 35.2], [60, 35.2], [70, 35.1], [80, 35.0], [90, 34.9],
@@ -886,7 +886,7 @@ export const XC_COURSES = [
       [980, 1330, 'The Winery', 'grass', 8],
       [1330, 1420, 'Private Property Bushland', 'dirt', 8],
       [1420, 1690, 'Mountain Straight', 'grass', 8],
-      [1690, 1730, 'Entry into Chicanes (tyre U-turn)', 'grass', 8],
+      [1690, 1730, 'Entry into Chicanes (tire U-turn)', 'grass', 8],
       [1730, 1860, 'Chicanes', 'grass', 8],
       [1860, 2000, 'To Relay Changeover', 'grass', 8]],
     features: [{ at: 760, type: 'hay' }, { at: 840, type: 'hay' }, { at: 1400, type: 'water', len: 18 }],
@@ -911,7 +911,7 @@ export const XC_COURSES = [
     id: 'cinque', exact: true, name: 'Cinque Mulini', place: 'San Vittore Olona, Italy', country: 'ITA', region: 'Europe',
     blurb: 'Run through the old mills since 1933, on mud and cobbles.',
     meets: 'Campaccio-season classic · World Athletics cross country tour',
-    lap: 1610, rough: 1.04, mud: 0.45, temp: 4, weather: 'fog', // rough: mill yards, cobbles and ploughed field
+    lap: 1610, rough: 1.04, mud: 0.45, temp: 4, weather: 'fog', // rough: mill yards, cobbles and plowed field
     elev: [[0, 192], [258, 193], [335, 190], [451, 191], [837, 195], [966, 193], [1288, 196], [1417, 192], [1610, 192]],
     s: [[0, 50, 'Il Vallo', 'grass', 8],
       [50, 90, 'Il Muro', 'grass', 8],
@@ -1225,7 +1225,7 @@ export const XC_COURSES = [
   },
   {
     id: 'ganscreek', name: 'Gans Creek', place: 'Columbia, Missouri', country: 'USA', region: 'Midwest',
-    blurb: 'Broad grass loops round ponds, almost flat.',
+    blurb: 'Broad grass loops around ponds, almost flat.',
     meets: 'NCAA Championships 2025 · Missouri state high school championships',
     lap: 3200, rough: 0.99, mud: 0.3, temp: 6, weather: 'overcast',
     elev: [[0, 245], [99, 246], [199, 244], [318, 244], [417, 242], [477, 243], [557, 243], [636, 246], [735, 246],

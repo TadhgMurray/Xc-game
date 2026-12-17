@@ -1,12 +1,12 @@
 /* VOICE   meet day in a pixel-art sports game: the race's own palette and pixels, off the course too
    IDEA    every screen sits on the infield grass (pale, mowed in stripes) under a night-blue header
-           whose foot is a pixel tree line in the course's colours. Things you read are cards of
-           programme paper; the one thing that matters on a screen has a heavy pixel-stepped frame and
+           whose foot is a pixel tree line in the course's colors. Things you read are cards of
+           program paper; the one thing that matters on a screen has a heavy pixel-stepped frame and
            a hard shadow, the rest are unframed sheets under a ruled head, and nothing framed sits inside them. Buttons are chunky keys
            that sit on a 4 px drop and go down when pressed. Times are on a timing board (LED
            numerals on a dotted board); results tables are a printed meet sheet (monospaced
            columns, your line in highlighter); menu choices and your player card are race bibs
-   COLOUR  night #151b2e, programme paper #fffbef, ink #1a1f30, infield grass, track red #c4361f for
+   COLOR  night #151b2e, program paper #fffbef, ink #1a1f30, infield grass, track red #c4361f for
            you and for go, deep grass #2a6a2c for what's picked, gold for the kick and the LEDs
    TYPE    Jersey 15 (pixel) for headings and big numbers, Archivo for reading, the system
            monospace for results columns
@@ -36,7 +36,7 @@
   --cond: var(--text);
   --lcd: "Jersey 15", Archivo, monospace;
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
-  /* pixel silhouettes for the header strips (masks, so any colour can fill them) */
+  /* pixel silhouettes for the header strips (masks, so any color can fill them) */
   --strip-trees: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 16' shape-rendering='crispEdges'%3E%3Cpath d='M0 10h1v6h-1zM1 7h1v9h-1zM2 5h2v11h-2zM4 4h3v12h-3zM7 5h2v11h-2zM9 7h1v9h-1zM10 10h1v6h-1zM11 8h1v8h-1zM12 7h2v9h-2zM14 6h1v10h-1zM15 7h2v9h-2zM17 4h1v12h-1zM18 1h2v15h-2zM20 3h5v13h-5zM25 4h1v12h-1zM26 5h1v11h-1zM27 6h1v10h-1zM28 10h1v6h-1zM29 9h5v7h-5zM34 7h1v9h-1zM35 5h2v11h-2zM37 4h3v12h-3zM40 5h2v11h-2zM42 7h1v9h-1zM43 10h2v6h-2zM45 9h2v7h-2zM47 8h1v8h-1zM48 9h2v7h-2zM50 5h1v11h-1zM51 4h1v12h-1zM52 3h1v13h-1zM53 2h5v14h-5zM58 3h1v13h-1zM59 4h1v12h-1zM60 1h2v15h-2zM62 4h1v12h-1zM63 7h1v9h-1zM64 6h1v10h-1zM65 7h3v9h-3zM68 5h2v11h-2zM70 4h3v12h-3zM73 5h2v11h-2zM75 7h1v9h-1zM76 10h1v6h-1zM77 12h1v4h-1zM78 9h4v7h-4zM82 6h1v10h-1zM83 5h1v11h-1zM84 4h1v12h-1zM85 3h5v13h-5zM90 4h1v12h-1zM91 5h1v11h-1zM92 6h1v10h-1zM93 7h2v9h-2zM95 6h1v10h-1z'/%3E%3C/svg%3E");
   --strip-hills: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 12' shape-rendering='crispEdges'%3E%3Cpath d='M0 5h3v7h-3zM3 4h12v8h-12zM15 5h3v7h-3zM18 6h12v6h-12zM30 5h6v7h-6zM36 4h3v8h-3zM39 3h3v9h-3zM42 2h6v10h-6zM48 3h6v9h-6zM54 4h3v8h-3zM57 6h3v6h-3zM60 7h3v5h-3zM63 8h3v4h-3zM66 9h3v3h-3zM69 10h9v2h-9zM78 9h6v3h-6zM84 8h12v4h-12zM96 9h3v3h-3zM99 10h3v2h-3zM102 11h15v1h-15zM117 10h3v2h-3zM120 9h3v3h-3zM123 7h3v5h-3zM126 6h2v6h-2z'/%3E%3C/svg%3E");
   --strip-step: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 2' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h16v2h-16z'/%3E%3C/svg%3E");
@@ -58,7 +58,7 @@ h2, h3, .px { font-family: var(--lcd); font-weight: 400; font-variation-settings
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 
 /* ---------- pixel frames: a 3 px line on each side drawn as shadows, so the corners notch ----------
-   --bd the line's colour, --bw its width, --sh whatever goes with it (a drop, a lip, a shadow) */
+   --bd the line's color, --bw its width, --sh whatever goes with it (a drop, a lip, a shadow) */
 .btn, .bib, .panel, .week-card, .ccard, .res-hero, .rec-card, .overlay .card, .modal .card, .toast, .tut-card, .me-card, .q-go, .tbl-wrap, .log, .rec-lines, .podium, .choice, .pcard, .kc-card, .offer {
   --bd: var(--ink); --bw: 3px; --sh: 0 0 transparent;
   box-shadow: 0 calc(var(--bw) * -1) 0 0 var(--bd), 0 var(--bw) 0 0 var(--bd), calc(var(--bw) * -1) 0 0 0 var(--bd), var(--bw) 0 0 0 var(--bd), var(--sh);
@@ -94,7 +94,7 @@ h2, h3, .px { font-family: var(--lcd); font-weight: 400; font-variation-settings
 .title-sub { color: var(--dim); font-size: 15px; line-height: 1.35; margin: 14px 0 0; max-width: 44ch; min-height: 2.7em; }
 .title-sub .cap-c { display: block; color: #fff; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .title-sub .cap-s { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* a race bib for each way in: a kit-coloured band across the top, a safety pin at each corner */
+/* a race bib for each way in: a kit-colored band across the top, a safety pin at each corner */
 .bibs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; padding: 4px 0 2px; }
 .bib { --strip: var(--grass); --pin: #8d93a6; --dp: 4px; position: relative; display: grid; align-content: center; text-align: left; color: var(--ink); border: 0; border-top: 7px solid var(--strip); border-radius: 0; padding: 9px 22px 8px; min-height: 62px; cursor: pointer; font: inherit;
   background: linear-gradient(var(--pin), var(--pin)) 6px 5px / 4px 4px no-repeat, linear-gradient(var(--pin), var(--pin)) calc(100% - 6px) 5px / 4px 4px no-repeat, linear-gradient(var(--pin), var(--pin)) 6px calc(100% - 5px) / 4px 4px no-repeat, linear-gradient(var(--pin), var(--pin)) calc(100% - 6px) calc(100% - 5px) / 4px 4px no-repeat, var(--paper);
@@ -111,7 +111,7 @@ h2, h3, .px { font-family: var(--lcd); font-weight: 400; font-variation-settings
 .bib.cont .lbl { font-size: 40px; }
 .bib.cont .sub { color: rgba(255, 255, 255, .92); }
 
-/* ---------- page header: night sky over a pixel tree line, in the course's colours where there is one ---------- */
+/* ---------- page header: night sky over a pixel tree line, in the course's colors where there is one ---------- */
 .band, .st-head { position: relative; background: linear-gradient(180deg, #10152a 0 30%, #151b2e 30% 62%, #1b2340 62% 100%); color: #fff; }
 .band { padding: clamp(14px, 2.4vw, 26px) max(4vw, 16px) calc(clamp(18px, 2.6vw, 30px) + 34px); border-bottom: 8px solid var(--c-grass, var(--grass)); box-shadow: 0 6px 0 0 var(--c-lane, transparent); }
 .band::before, .band::after, .st-head::before, .st-head::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; }
@@ -128,7 +128,7 @@ h2, h3, .px { font-family: var(--lcd); font-weight: 400; font-variation-settings
 .page { padding: clamp(22px, 3vw, 36px) max(4vw, 16px) 64px; }
 .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px 40px; }
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-/* a panel: a sheet of programme paper with a rule across its head. No frame, so the main card is the
+/* a panel: a sheet of program paper with a rule across its head. No frame, so the main card is the
    only framed thing on the page; lists and tables inside a panel lose their own frames */
 .panel { --bd: transparent; --bw: 0px; border: 0; border-top: 3px solid var(--ink); border-radius: 0; padding: 10px 16px 14px; background: var(--paper); }
 .panel .log, .panel .tbl-wrap, .panel .rec-lines, .panel .podium, .panel .offer, .panel .pcard, .panel .choice { --bd: transparent; --sh: 0 0 transparent; }
@@ -167,7 +167,7 @@ h2, h3, .px { font-family: var(--lcd); font-weight: 400; font-variation-settings
 input[type=text], input[type=search], input[type=password], select { border: 3px solid var(--ink); border-radius: 0; min-height: 44px; padding: 8px 12px; font-size: 16px; background: var(--paper); color: var(--ink); width: 100%; box-shadow: inset 0 3px 0 0 rgba(26, 31, 48, .1); }
 input[type=range] { width: 100%; accent-color: var(--flag); height: 28px; }
 
-/* course cards: a map plate and its entry in the programme */
+/* course cards: a map plate and its entry in the program */
 .courses { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 24px 22px; }
 .ccard { --bd: var(--quiet); --bw: 2px; appearance: none; text-align: left; border: 0; background: var(--paper); border-radius: 0; padding: 0; cursor: pointer; display: flex; flex-direction: column; color: var(--ink); font: inherit; }
 .ccard .thumb { height: 140px; position: relative; background: var(--chalk); image-rendering: pixelated; }
@@ -404,7 +404,7 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .assist .chip.on small { color: #e3efd9; }
 [data-assist=hints] .gauge .sus, [data-assist=none] .gauge .sus, [data-assist=hints] [data-act=auto], [data-assist=none] [data-act=auto] { display: none; }
 .keys kbd { font: 700 14px var(--text); background: var(--paper); border: 2px solid var(--ink); border-bottom-width: 5px; border-radius: 0; padding: 1px 7px; white-space: nowrap; }
-.countdown { font: 400 clamp(110px, 22vw, 240px)/1 var(--lcd); color: var(--led); text-shadow: 6px 6px 0 #000; pointer-events: none; transform: translateY(calc(var(--console-h, 0px) * -0.5 - 8vh)); } /* centred on the race, above the console and the commentary */
+.countdown { font: 400 clamp(110px, 22vw, 240px)/1 var(--lcd); color: var(--led); text-shadow: 6px 6px 0 #000; pointer-events: none; transform: translateY(calc(var(--console-h, 0px) * -0.5 - 8vh)); } /* centered on the race, above the console and the commentary */
 
 /* ---------- results: the finish on the timing board, then the printed sheet ---------- */
 .res-hero, .rec-card { background: radial-gradient(#232c49 1.2px, transparent 1.6px) 0 0 / 6px 6px, var(--board); color: #fff; --bd: #070a14; --sh: 8px 8px 0 0 var(--shade); }
@@ -741,7 +741,7 @@ table.res td.when { white-space: nowrap; font-size: 14px; }
 .hud-where .wx { display: block; margin-top: 3px; padding: 0; background: none; font: 600 13px/1.3 var(--text); color: var(--dim); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .hud-where .wx.wet { color: #9fd0ff; }
 .hud-where .wx.cold { color: #d6e8ff; }
-.hud-where .wx.flash { animation: wxflash 2s ease-out; } /* a change of weather: the line brightens, then settles (no block of colour) */
+.hud-where .wx.flash { animation: wxflash 2s ease-out; } /* a change of weather: the line brightens, then settles (no block of color) */
 @keyframes wxflash { 0%, 25% { color: #fff; } }
 .ticker div.ev-weather { border-left-color: #6fb2ff; }
 .forecast { margin: 0; padding: 0; font-size: 15px; line-height: 1.4; }

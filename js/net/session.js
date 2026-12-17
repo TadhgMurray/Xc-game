@@ -224,7 +224,7 @@ export class HostSession extends Session {
       if (this.lobby.ph !== 'race' && this.players.delete(d.from)) this.changed();
       return;
     }
-    // stripped race keepalive (no name/kit): refresh liveness/RTT without clobbering identity
+    // stripped race keepalive (no name/uniform): refresh liveness/RTT without clobbering identity
     if (typeof d.name !== 'string') {
       const had = this.players.get(d.from);
       if (had) { const now = this.now(); this.measure(had, d, now); had.seen = now; this.back(had.pid); }

@@ -1,5 +1,5 @@
 // The steeplechase on screen, in both cameras: the barriers (white with black stripes on a heavy
-// frame, across lanes one to three and a little over the kerb), the water jump (a fixed
+// frame, across lanes one to three and a little over the curb), the water jump (a fixed
 // barrier, then a pit that is deepest under the barrier and slopes up to track level), the path
 // off the oval to it, and the runners' hurdling and water-jump poses. The pit and its path are
 // there on every lap; the barriers only on the laps that are run over them.
@@ -22,9 +22,9 @@ import { fillPath } from './sceneryShared.js';
 /** @typedef {{ u: number, h: number, water: boolean, on?: boolean, wade?: number }} JumpPose */
 /** @typedef {{ at: number, water?: boolean }} Jump */
 
-const PATH_W = 3.66; // the water jump and its path, metres across (the pit is 3.66 m square)
+const PATH_W = 3.66; // the water jump and its path, meters across (the pit is 3.66 m square)
 const PIT_L = 3.66;
-/** @type {[number, number]} a barrier, from just over the kerb to past lane three */
+/** @type {[number, number]} a barrier, from just over the curb to past lane three */
 const BAR = [-0.3, 3.64];
 const RAIL = 0.127; // the top bar is 127 mm square
 // The side camera looks across the track from the outside, so an outside water jump comes
@@ -51,7 +51,7 @@ export function runnerShift(race, s, side) {
   return side && race.steeple?.out ? d * SIDE_OUT : d;
 }
 /**
- * Each lap's water-jump stretch between s0 and s1 in race metres: [path start, barrier, path end].
+ * Each lap's water-jump stretch between s0 and s1 in race meters: [path start, barrier, path end].
  * @param {SceneRace} race @param {number} s0 @param {number} s1 @returns {[number, number, number][]}
  */
 function waters(race, s0, s1) {
@@ -67,7 +67,7 @@ function waters(race, s0, s1) {
   return out;
 }
 /**
- * The two ends of a barrier across the track, metres from the kerb.
+ * The two ends of a barrier across the track, meters from the curb.
  * @param {SceneRace} race @param {Jump} J @param {boolean} side @returns {[number, number]}
  */
 function barEnds(race, J, side) {
@@ -215,7 +215,7 @@ export function sideItems(sc, s0, s1) {
   });
 }
 // Seen from the side a barrier runs straight away from the camera; leaning its far end a little
-// towards the middle of the screen, as a lens would, makes it read as a bar across the track.
+// toward the middle of the screen, as a lens would, makes it read as a bar across the track.
 const SKEW = 0.14;
 /**
  * One length of a barrier's top bar at s, from depth dA (far) to dB (near), with its upright if any.

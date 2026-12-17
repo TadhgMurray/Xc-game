@@ -56,12 +56,12 @@ test('indoor: the 200 m ovals and the 400 m track', () => {
   // the bank rises out of the straights and is level along them
   assert.equal(bendAmount(arm, 30), 1); assert.equal(bendAmount(arm, 82), 0); assert.equal(bendAmount(arm, 190), 0);
   assert.equal(bankLift(arm, 82, 5), 0);
-  assert.ok(Math.abs(bankLift(arm, 30, 5.49) - 5.49 * Math.tan(Math.PI / 18)) < 1e-6, 'a 10-degree bank lifts the outside lane about a metre');
+  assert.ok(Math.abs(bankLift(arm, 30, 5.49) - 5.49 * Math.tan(Math.PI / 18)) < 1e-6, 'a 10-degree bank lifts the outside lane about a meter');
   assert.equal(turnCost(OUTDOOR_OVAL, 30), 1, 'no turn cost on a 400 m track');
   const flat = localIndoor(courseById('armory'), { name: 'Fieldhouse' });
   assert.equal(ovalOf(flat).bank, 0);
   assert.ok(turnCost(ovalOf(flat), 30) > turnCost(arm, 30), 'a flat turn costs more than a banked one');
-  // the map oval: the finish line at the end of the home straight, anticlockwise
+  // the map oval: the finish line at the end of the home straight, counterclockwise
   const ov = mapOval(arm), [x0, y0] = ovalPoint(ov, 0), [x1, y1] = ovalPoint(ov, arm.bend);
   assert.ok(Math.abs(x0 - ov.cx1) < 1e-9 && y0 > 50 && Math.abs(x1 - ov.cx1) < 1e-9 && y1 < 50);
 });

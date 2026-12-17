@@ -152,7 +152,7 @@ const srv = http.createServer((q, s) => {
     // --shoot: then film as usual from here (the probe can switch parts of the view off, to see what draws what)
     if (!opt('shoot', '')) { await b.close(); srv.close(); return; }
   }
-  // --s a,b,c: one still as the runner followed reaches each of these metres of course (to set beside a
+  // --s a,b,c: one still as the runner followed reaches each of these meters of course (to set beside a
   // film of the real course at the same places); written f-000.png... in that order
   if (opt('s', '')) {
     const list = opt('s', '').split(',').map(Number);

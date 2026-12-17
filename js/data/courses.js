@@ -1,6 +1,6 @@
-// The courses. Each profile is a stylised approximation of the real venue:
-// named sections, elevation keypoints (metres) and surface, laid out over one lap.
-// Races longer than a lap run extra laps; shorter ones start part-way round so
+// The courses. Each profile is a stylized approximation of the real venue:
+// named sections, elevation keypoints (meters) and surface, laid out over one lap.
+// Races longer than a lap run extra laps; shorter ones start part-way around so
 // every race finishes in the same chute.
 
 import { INDOOR_TRACKS } from './indoor.js';
@@ -32,7 +32,7 @@ export const COURSES = [...XC_COURSES, ...XC_COURSES_2];
 
 // ---- tracks ---------------------------------------------------------------
 // A standard 400 m outdoor track: two 84.39 m straights and two bends of 36.5 m radius
-// (lane 1 measured 0.3 m out), eight 1.22 m lanes. Runners go anticlockwise. Lap
+// (lane 1 measured 0.3 m out), eight 1.22 m lanes. Runners go counterclockwise. Lap
 // position 0 is the finish line, at the end of the home straight, so a 1600 or 10,000
 // starts on the line, a 1500 starts 100 m round (the back straight) and a 5000 at the
 // 200 m start, as on a real track.
@@ -62,10 +62,10 @@ export function xcDist(D) {
 /** @param {number|string} d */
 export const eventName = (d) => EVENTS[+d]?.name ?? RELAY_NAMES[d]?.[0] ?? `${d} m`;
 
-// The stadiums. stands: [p0, p1, depth, height, kind] in lap metres (0 is the finish, at the
+// The stadiums. stands: [p0, p1, depth, height, kind] in lap meters (0 is the finish, at the
 // end of the home straight, 315.6–400; turn one 0–115.6, back straight 115.6–200, turn two
-// 200–315.6), depth and height in metres; kind is 'grand' (a covered grandstand), 'open'
-// (uncovered tiers), 'bleach' (low aluminium bleachers) or 'berm' (a grass bank). Gaps are
+// 200–315.6), depth and height in meters; kind is 'grand' (a covered grandstand), 'open'
+// (uncovered tiers), 'bleach' (low aluminum bleachers) or 'berm' (a grass bank). Gaps are
 // open ends. theme.lights: floodlight masts; theme.board: the scoreboard's lap position.
 /** @type {Course[]} */
 export const TRACKS = [
@@ -176,7 +176,7 @@ export const TRACKS = [
   {
     id: 'louis2', name: 'Stade Louis II', place: 'Fontvieille, Monaco', country: 'MON', region: 'Europe', track: true,
     surface: '#c0563a',
-    blurb: 'Built on top of a car park. Warm nights here have brought world records.',
+    blurb: 'Built on top of a parking lot. Warm nights here have brought world records.',
     meets: 'Herculis (Diamond League)',
     lap: 400, mud: 0, temp: 25, weather: 'clear',
     elev: [[0, 15], [400, 15]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
@@ -204,7 +204,7 @@ TRACKS.push(...INDOOR_TRACKS);
 
 /** @param {string} id */
 export const courseById = (id) => COURSES.find((c) => c.id === id) ?? TRACKS.find((c) => c.id === id);
-/** A course the game itself names (a meet's, a programme's home), so it is there. @param {string} id @returns {Course} */
+/** A course the game itself names (a meet's, a program's home), so it is there. @param {string} id @returns {Course} */
 export function courseFor(id) {
   const c = courseById(id);
   if (!c) throw new Error(`no course ${id}`);

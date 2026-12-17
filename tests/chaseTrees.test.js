@@ -1,7 +1,7 @@
 // Trees in the behind view stand on the ground. Along every cross country course, on a phone
 // and on a laptop, the camera follows a runner and every tree in view is checked: where its
 // foot is hidden, what hides it must be ground in front of it. (Trees were listed and cut off
-// by their own stretch of course; where the course bends round or comes back past a tree, it
+// by their own stretch of course; where the course bends around or comes back past a tree, it
 // was cut off along the line of ground far beyond it and hung in the air.) Imported by
 // sim.test.js. Only the parts that don't need a canvas.
 import test from 'node:test';

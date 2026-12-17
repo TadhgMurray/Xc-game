@@ -1,5 +1,5 @@
 // Track and indoor venues seen from the side camera (scene.js): the surface (a fine rubber
-// grain, lane one worn darker), its markings (the kerb, lane lines, lane numbers, staggered
+// grain, lane one worn darker), its markings (the curb, lane lines, lane numbers, staggered
 // starts, the 800 m break line and relay zones) and the infield (mown stripes, long-jump and
 // pole-vault runways, the high-jump fan, the javelin arc, the discus cage and throwing sectors,
 // the water jump; indoors a straightaway, runways and mats on the arena floor). The stands'
@@ -24,7 +24,7 @@ export {
 /** @typedef {import('./trackPaint.js').Mark} Mark */
 /**
  * Something in the infield, by the lap position of the near track (p, or p0..p1) and how far
- * across the infield it lies (fr: 0 at the near kerb, 1 at the far one).
+ * across the infield it lies (fr: 0 at the near curb, 1 at the far one).
  * @typedef {{ k: 'runway', p0: number, p1: number, fr: number, w: number, pit?: number, boards?: number[],
  *     mat?: number, arc?: boolean }
  *   | { k: 'fan', p: number, fr: number, r: number, rf: number }
@@ -129,7 +129,7 @@ export function sideTrackGround(sc, ctx, s0, s1) {
     // the palette pass turned into hard light and dark slabs
     pxInfield(sc, ctx, [s0, s1], [yF, yK]);
   } else {
-    for (let s = Math.floor(s0 / 5) * 5; s < s1 + 5; s += 5) { // mown stripes, five metres wide, fixed to the ground
+    for (let s = Math.floor(s0 / 5) * 5; s < s1 + 5; s += 5) { // mown stripes, five meters wide, fixed to the ground
       const x0 = sc.sx(s), x1 = sc.sx(s + 5);
       boxes(ctx, Math.floor(s / 5) % 2 ? 'rgba(10,30,5,0.06)' : 'rgba(255,250,215,0.1)',
           [x0, yF, x1 - x0, yK - yF + 2]);
@@ -151,7 +151,7 @@ export function sideTrackGround(sc, ctx, s0, s1) {
 }
 
 /**
- * The track itself from the side: grain and wear, lane lines and the kerb, the marks and lane
+ * The track itself from the side: grain and wear, lane lines and the curb, the marks and lane
  * numbers, then the infield's field-event areas and the far side of the oval.
  * @param {SideScene} sc @param {CanvasRenderingContext2D} ctx @param {number} a @param {number} b
  * @param {number} s0 @param {number} s1
@@ -167,11 +167,11 @@ export function sideTrack(sc, ctx, a, b, s0, s1) {
     for (let s = b; s >= a; s -= 2) ctx.lineTo(sc.sx(s), sc.ly(s, d1));
     ctx.closePath(); ctx.fill();
   };
-  // lane one is darker and more worn (it is at the top, along the kerb), lane two a little
+  // lane one is darker and more worn (it is at the top, along the curb), lane two a little
   band(w - lw, w, rgba(dark, 0.16));
   band(w - lw * 0.75, w - lw * 0.25, rgba(dark, 0.08));
   band(w - 2 * lw, w - lw, rgba(dark, 0.06));
-  // the rubber's grain, fixed to the track (the cartoon style keeps the flat colour)
+  // the rubber's grain, fixed to the track (the cartoon style keeps the flat color)
   if (sc.gfx === 'real' && C.grain) {
     const k = clamp(ppm / 40, 0.5, 1.5), prevSmooth = ctx.imageSmoothingEnabled;
     C.grain.setTransform(new DOMMatrix().translate(-((sc.camS * ppm) % 128), sc.gy(sc.camS)).scale(k, k * 0.45));
@@ -183,7 +183,7 @@ export function sideTrack(sc, ctx, a, b, s0, s1) {
     for (let s = a; s <= b; s += 2) pts.push(sc.sx(s), sc.ly(s, k * lw));
     strokePath(ctx, 'rgba(255,255,255,0.92)', Math.max(1, ppm * 0.035), pts);
   }
-  // the inside line is the kerb, raised and white with its shadow
+  // the inside line is the curb, raised and white with its shadow
   band(w, w + 0.18, 'rgba(0,0,0,0.25)');
   band(w - 0.02, w + 0.1, '#f4f4f0');
   ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1;
@@ -250,7 +250,7 @@ function sideMarks(sc, ctx, marks, [a, b, w, lw]) {
 // ------------------------------------------------------------------ the infield, side view
 /**
  * What the infield painters share: the camera, the visible stretch a..b, the track's width, the
- * infield's width inW between the kerbs, how much indoors squeezes things laid on it (kz),
+ * infield's width inW between the curbs, how much indoors squeezes things laid on it (kz),
  * depth of a share of the infield (dOf) and the mirror for the far side (P, F).
  * @typedef {{ sc: SideScene, ctx: CanvasRenderingContext2D, a: number, b: number, w: number, L: number,
  *   inW: number, kz: number, surf: string, indoor: boolean, dOf: (fr: number) => number,
@@ -269,7 +269,7 @@ function sideInfield(sc, ctx, C, [a, b, w]) {
   /** @type {Field} */
   const Fd = {
     sc, ctx, a, b, w, L, inW, indoor, surf: sc.course.surface ?? SURFACE,
-    // the infield is squeezed into the band between the kerbs, so a pit or mat scales with inW
+    // the infield is squeezed into the band between the curbs, so a pit or mat scales with inW
     // and stays well clear of the running lanes on both indoor and outdoor tracks
     kz: clamp(inW / (indoor ? 2 * g.R : 22), 0.25, 1),
     dOf: (fr) => w + 0.3 + fr * inW,
@@ -301,19 +301,19 @@ function rect({ sc, ctx }, [s0, s1, d0, d1], col) {
 }
 /**
  * Indoors the straightaway and runways are laid on the arena floor: a little of the floor's
- * dimness over them and a dark seam round them, so they sit in it rather than float on it.
+ * dimness over them and a dark seam around them, so they sit in it rather than float on it.
  * @param {Field} Fd @param {Box} bx
  */
 function laid({ sc, ctx, indoor }, [s0, s1, d0, d1]) {
   if (!indoor) return;
   const x0 = Math.min(sc.sx(s0), sc.sx(s1)), x1 = Math.max(sc.sx(s0), sc.sx(s1)), y0 = sc.ly(s0, d1);
   const y1 = sc.ly(s0, d0);
-  // dimmed toward the floor, with no seam: an outline round them read as a raised slab
+  // dimmed toward the floor, with no seam: an outline around them read as a raised slab
   boxes(ctx, 'rgba(40,44,52,0.34)', [x0, y0, x1 - x0, y1 - y0]);
 }
 /**
  * A landing mat: its top hpx above the floor, its front face down to the floor (a band of the
- * base colour along the bottom if given), and its shadow on the floor.
+ * base color along the bottom if given), and its shadow on the floor.
  * @param {Field} Fd @param {Box} bx s0, s1, front and back depth @param {number} hpx
  * @param {[string, string, string?]} cols top, front, base
  */
@@ -399,7 +399,7 @@ function runway(Fd, it, { P, F }) {
 /**
  * A sand pit `len` long past the runway's end sB, raked, and the take-off boards.
  * @param {Field} Fd @param {[number, number, number, number]} at sB, direction, depth, the runway's half width
- * @param {number} len @param {number[]} boards metres before the pit
+ * @param {number} len @param {number[]} boards meters before the pit
  */
 function sandPit(Fd, [sB, dir, d, half], len, boards) {
   const { sc, ctx, kz } = Fd, s2 = sB + dir * len, lo = Math.min(sB, s2), hi = Math.max(sB, s2);
@@ -431,7 +431,7 @@ function spot(Fd, it, [s, fr]) {
       ctx.ellipse(x, y, it.r * ppm, it.rf * inW * sc.dpm, 0, 0, TAU);
       ctx.fill();
       if (Fd.indoor) { ctx.fillStyle = 'rgba(40,44,52,0.34)'; ctx.fill(); } // laid on the arena floor
-      else { ctx.fillStyle = rgba(sc.theme.grass, 0.18); ctx.fill(); } // weathered into the grass round it
+      else { ctx.fillStyle = rgba(sc.theme.grass, 0.18); ctx.fill(); } // weathered into the grass around it
       return;
     case 'mat': return Fd.vis(s - 4, s + 4) ? jumpMat(Fd, it, [s, d]) : undefined;
     case 'sector': {
@@ -477,7 +477,7 @@ function jumpMat(Fd, it, [s, d]) {
 /**
  * The steeplechase water jump inside the second bend, when this race doesn't use it (the race's
  * own pit is drawn with its path in a steeplechase): the pit and its fixed barrier, a striped bar
- * on three legs, leaning a little towards the middle of the screen as a lens would show it.
+ * on three legs, leaning a little toward the middle of the screen as a lens would show it.
  * @param {Field} Fd @param {WaterPlan} S
  */
 function sideWaterJump(Fd, S) {
@@ -505,7 +505,7 @@ function sideWaterJump(Fd, S) {
   }
 }
 /**
- * The discus cage: a net on poles round the circle, open towards the middle of the infield.
+ * The discus cage: a net on poles around the circle, open toward the middle of the infield.
  * @param {Field} Fd @param {Extract<Item, { k: 'circle' }>} it @param {Mirror} M
  */
 function sideCage(Fd, it, { P, F }) {
@@ -538,8 +538,8 @@ function sideCage(Fd, it, { P, F }) {
   }
 }
 /**
- * The far side of the oval (its lanes, its kerb on the infield side) and the boards in front of
- * the far stand: 40 m of them, laid out at 8 px a metre and stretched to the width they are
+ * The far side of the oval (its lanes, its curb on the infield side) and the boards in front of
+ * the far stand: 40 m of them, laid out at 8 px a meter and stretched to the width they are
  * drawn at, which keeps the words sharp.
  * @param {Field} Fd @param {Cache} C @param {[number, number]} far f0, f1: the far track's depths
  */

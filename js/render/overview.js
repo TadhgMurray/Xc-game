@@ -14,13 +14,13 @@ import { PHOTO_MAPS } from '../data/photoMaps.js';
  * @property {string} id
  * @property {number} lap
  * @property {number[][]} map  points in map units (0-100)
- * @property {number[][]} elev  [lap metres, height] keypoints
+ * @property {number[][]} elev  [lap meters, height] keypoints
  * @property {Array<[number, number, string, string, number]>} s  sections: start, end, name, terrain, width
  * @property {boolean} [track]
  * @property {{ type: string, at: number, len?: number }[]} [features]
  * @property {Mark[]} [landmarks]
  * @property {Grid} [grid]
- * @property {number[][]} [stands]  [p0, p1, depth, height] in lap metres
+ * @property {number[][]} [stands]  [p0, p1, depth, height] in lap meters
  * @property {{ grass?: string }} [theme]
  * @property {string} [surface]
  * @property {import('../sim/types.js').Course['oval']} [oval]
@@ -126,7 +126,7 @@ function spreadHeight(course) {
     let ws = 0, zs = 0, dmin = Infinity;
     for (const q of smp) { const d2 = (q[0] - x) ** 2 + (q[1] - y) ** 2 + 4, w = 1 / (d2 * d2); ws += w;
       zs += w * q[2]; dmin = Math.min(dmin, d2); }
-    // far from the course, settle towards the lowest ground rather than inventing hills
+    // far from the course, settle toward the lowest ground rather than inventing hills
     const far = clamp((Math.sqrt(dmin) - 10) / 30, 0, 1);
     return (zs / ws) * (1 - far * 0.6) + lo * far * 0.6;
   };
@@ -194,13 +194,13 @@ const OPEN = '#f2e7a6', FOREST = '#cfe3b4', THICK = '#9fc98a', WATER = '#8fc6e6'
 // --- the stadium, for track venues ---------------------------------------------------
 // The oval in map units (course.map): straights 48.08 long, bends of radius 20.96 about
 // (25.96, 50) and (74.04, 50), so 1 m = 0.5697 units. Lap position 0 is the finish line at
-// the end of the home straight (bottom right); the race runs anticlockwise from there.
-// `off` is metres-in-map-units outward from the measured line. Returns [x, y, nx, ny].
+// the end of the home straight (bottom right); the race runs counterclockwise from there.
+// `off` is meters-in-map-units outward from the measured line. Returns [x, y, nx, ny].
 const OV = mapOval(ovalOf(null));
 /** @param {number} pos @param {number} [off] @param {ReturnType<typeof mapOval>} [ov] */
 export const ovalAt = (pos, off = 0, ov = OV) => ovalPoint(ov, pos, off);
 
-// A stadium from above: the oval in its surface colour with lane lines, the infield, and the
+// A stadium from above: the oval in its surface color with lane lines, the infield, and the
 // stands, framed on the oval with the stands running off the edges of a small canvas.
 /** @param {Ctx} ctx @param {number} W @param {number} H @param {MapCourse} course @param {boolean} mini @returns
  * {Placer} */
@@ -250,7 +250,7 @@ function laneLines(ctx, ring, [inner, outer, lw], [lanes, sc, mini]) {
 
 // stands: concrete tiers, darker the higher they rise, with a line per few rows and a roof edge
 /** @param {Ctx} ctx @param {number[][]} stands @param {[(pos: number, off: number) => Pt, number, number]} frame
- *  placer, first row's offset, map units a metre @param {boolean} mini */
+ *  placer, first row's offset, map units a meter @param {boolean} mini */
 function paintStands(ctx, stands, [on, o0, k], mini) {
   /** @param {number} p0 @param {number} p1 @param {number} a @param {number} b */
   const band = (p0, p1, a, b) => {
@@ -616,9 +616,9 @@ function paintBase(ctx, W, H, course, opts) {
   const full = !!opts.labels, mini = !!opts.race;
   if (course.track) return paintStadium(ctx, W, H, course, mini);
   const path = coursePath(course), pad = mini ? 6 : 10, L = course.lap;
-  // a map in its own 0-100 square, framed whole; one in metres off an aerial (Mt. SAC's), framed on the course
+  // a map in its own 0-100 square, framed whole; one in meters off an aerial (Mt. SAC's), framed on the course
   let [bx0, by0, bx1, by1] = [0, 0, 100, 100];
-  // a card (small, no labels) on a photograph: framed on the course itself, the photo filling round it (framed on the
+  // a card (small, no labels) on a photograph: framed on the course itself, the photo filling around it (framed on the
   // map's whole square, a long thin course was a sliver in the middle of a wide card)
   const tight = !full && !mini && !!photoOf(course.id);
   if (tight || course.map.some(([x, y]) => x < -1 || y < -1 || x > 101 || y > 101)) {
@@ -689,7 +689,7 @@ export function drawMap(el, courseIn, opts = {}) {
 }
 
 /**
- * The places a coach can stand as small rings, and the coach as a diamond in the team's colour
+ * The places a coach can stand as small rings, and the coach as a diamond in the team's color
  * (on the move: part way across, as the crow flies).
  * @param {Ctx} ctx @param {import('../sim/coachSpot.js').Coach} c @param {(p: number) => Pt} lp @param {string[]} col
  * @param {[number, number]} ut the scale, and the race clock
@@ -708,7 +708,7 @@ function mapCoach(ctx, c, lp, col, [u, t]) {
   ctx.fillStyle = col[0]; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6 * u; ctx.stroke();
 }
 
-/** the field as dots, the leader ringed, the humans in their colours
+/** the field as dots, the leader ringed, the humans in their colors
  *  @param {Ctx} ctx @param {Race} race @param {(r: Runner) => Pt} pos @param {unknown} mine @param {number} u */
 function mapField(ctx, race, pos, mine, u) {
   for (const r of race.runners) {
@@ -735,8 +735,8 @@ function mapField(ctx, race, pos, mine, u) {
  * @property {Runner | null} [focus]
  * @property {unknown} [highlightTeam]
  * @property {boolean} [labels]  section names
- * @property {boolean} [axis]  metre and km axes
- * @property {boolean} [surface]  the fill coloured by surface
+ * @property {boolean} [axis]  meter and km axes
+ * @property {boolean} [surface]  the fill colored by surface
  * @property {string} [bg]
  * @property {string} [ink]
  * @property {string} [mute]
@@ -817,12 +817,12 @@ function profileCoach(ctx, c, [X, top, base]) {
  * @property {number} W
  * @property {string} bg
  * @property {string} ink  the line
- * @property {boolean} surface  colour the fill by surface
+ * @property {boolean} surface  color the fill by surface
  */
 /** @param {Ctx} ctx @param {ProfileFrame} f */
 function profileFill(ctx, { D, elev, terr, X, Y, base, strip, ml, W, bg, ink, surface }) {
   // fill by surface down to a strip along the bottom that always shows the ground underfoot;
-  // without surface colours, one translucent shape (overlapping slivers would stripe it)
+  // without surface colors, one translucent shape (overlapping slivers would stripe it)
   if (W - ml <= 0) return; // hidden (split screen): nothing to fill
   const step = Math.max(2, D / (W - ml));
   if (!surface) {
@@ -844,7 +844,7 @@ function profileFill(ctx, { D, elev, terr, X, Y, base, strip, ml, W, bg, ink, su
 }
 
 /** the height range to draw, at least 15 m so a flat course is a low band rather than a hairline,
- *  and the metre ticks on it @param {(s: number) => number} elev @param {number} D */
+ *  and the meter ticks on it @param {(s: number) => number} elev @param {number} D */
 function heights(elev, D) {
   let lo = Infinity, hi = -Infinity;
   for (let s = 0; s <= D; s += 10) { const v = elev(s); lo = Math.min(lo, v); hi = Math.max(hi, v); }

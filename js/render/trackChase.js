@@ -39,9 +39,9 @@ function ovalOfView(view) {
   return view.geom;
 }
 /**
- * The infield's frame: the kerb's outline, the centre, unit vectors along (u) and across (n) the
- * straights, the radius inside the kerb, half a straight and the ground's height.
- * @typedef {{ kerb: [number, number][], cx: number, cy: number, ux: number, uy: number, nx: number,
+ * The infield's frame: the curb's outline, the center, unit vectors along (u) and across (n) the
+ * straights, the radius inside the curb, half a straight and the ground's height.
+ * @typedef {{ curb: [number, number][], cx: number, cy: number, ux: number, uy: number, nx: number,
  *   ny: number, Rk: number, sh: number, z: number, stripes?: P3[][] }} Infield
  */
 /** What a venue keeps per camera. */
@@ -62,7 +62,7 @@ function cacheOf(view) {
 const M = typeof DOMMatrix !== 'undefined' ? new DOMMatrix() : null;
 /**
  * Fill the screen quad Q with a pattern, mapping the texture points t (px) to the screen points P,
- * growing it by just over half a pixel so neighbouring quads leave no seam.
+ * growing it by just over half a pixel so neighboring quads leave no seam.
  * @param {CanvasRenderingContext2D} ctx @param {CanvasPattern} pat @param {Proj[]} Q
  * @param {[{ x: number, y: number }, { x: number, y: number }, { x: number, y: number }]} P
  * @param {[[number, number], [number, number], [number, number]]} t
@@ -85,7 +85,7 @@ function quadTex(ctx, pat, Q, [P0, P1, P2], [t0, t1, t2]) {
   ctx.closePath(); ctx.fill();
 }
 // A plane between two lines along a segment of track [a, b], textured: the line (o1, h1) gets
-// texture row v1, the line (o2, h2) row v2; u runs along the lap at PXM px a metre.
+// texture row v1, the line (o2, h2) row v2; u runs along the lap at PXM px a meter.
 const PXM = 24, TEXM = 40, TEXW = PXM * TEXM;
 /**
  * A plane's placing: the strip ends, the two lines (offset and height each), their texture rows,
@@ -216,7 +216,7 @@ function adsTex(view, ctx) {
 // ------------------------------------------------------------------ trackside
 /**
  * What the trackside painters share along one strip: its ends and distance, the stand there, how
- * far an outside water jump pushes it back, a plane between two lines in one colour (quad), haze
+ * far an outside water jump pushes it back, a plane between two lines in one color (quad), haze
  * far away, and a textured plane (tex) that says whether it could be drawn.
  * @typedef
  *   {{ d: number, lp: number, o0: number, quad: (o1: number, h1: number, o2: number, h2: number, col: string) => void,
@@ -226,7 +226,7 @@ function adsTex(view, ctx) {
  */
 /**
  * Outside the track along one segment: the apron, then the stand (or a fence), with the padded
- * wall and its ad boards in front. Drawn far to near with the verges.
+ * wall and its ad boards in front. Drawn far to near with the shoulders.
  * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {StripEnd} a @param {StripEnd} b
  * @param {number} d @param {Edge} edge @param {Fog} fog
  */
@@ -269,7 +269,7 @@ export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
     quad(o0 + 1.5, 0, o0 + 1.5, 2.3, rgba('#46505a', 0.28));
     quad(o0 + 1.5, 2.25, o0 + 1.5, 2.4, fog('#6c757e', d));
   }
-  // the padded wall with ad boards, all the way round
+  // the padded wall with ad boards, all the way around
   const ads = { a, b, lines: /** @type {[number, number, number, number]} */ ([o0, 0, o0, 1.0]),
       v: /** @type {[number, number]} */ ([48, 0]),
     push: /** @type {[number, number]} */ ([pA, pB]), bands: 1, flip: true };
@@ -280,7 +280,7 @@ export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
 }
 /**
  * One kind of stand along a strip, from the camera behind: its seating as a textured plane near
- * the camera (a flat colour far off), and what it has round it.
+ * the camera (a flat color far off), and what it has around it.
  * @param {Side} S @param {StandKind} kind @param {Stand} st @param {StandTex} t
  */
 function standSide({ d, lp, o0, quad, haze, tex, fog }, kind, st, t) {
@@ -335,20 +335,20 @@ function infieldOf(view) {
   const g = ovalOfView(view), lap = view.lap, off = view.sc.track.offset;
   const at = (/** @type {number} */ p) => view.at((((p - off) % lap) + lap) % lap);
   /** @type {[number, number][]} */
-  const kerb = [];
+  const curb = [];
   for (let p = 0; p < lap; p += 2) {
     const s = (((p - off) % lap) + lap) % lap;
-    kerb.push(view.side(view.at(s), -view.hw(Math.max(0, s)) - 0.05));
+    curb.push(view.side(view.at(s), -view.hw(Math.max(0, s)) - 0.05));
   }
-  // the frame: centre between the middles of the straights, along the straights, across them
+  // the frame: center between the middles of the straights, along the straights, across them
   const hm = at(lap - g.str / 2), bm = at(g.bend + g.str / 2), f = at(0);
   const cx = (hm.x + bm.x) / 2, cy = (hm.y + bm.y) / 2, nl = Math.hypot(bm.x - hm.x, bm.y - hm.y);
   const nx = (bm.x - hm.x) / nl, ny = (bm.y - hm.y) / nl, flip = (f.x - cx) * -ny + (f.y - cy) * nx < 0 ? -1 : 1;
-  C.inf = { kerb, cx, cy, ux: -ny * flip, uy: nx * flip, nx, ny, Rk: nl / 2 - view.hw(0), sh: g.str / 2, z: view.z(0) };
+  C.inf = { curb, cx, cy, ux: -ny * flip, uy: nx * flip, nx, ny, Rk: nl / 2 - view.hw(0), sh: g.str / 2, z: view.z(0) };
   return C.inf;
 }
 /**
- * Every other 5.5 m stripe across the infield, as polygons cut to the kerb.
+ * Every other 5.5 m stripe across the infield, as polygons cut to the curb.
  * @param {Infield} I @param {number} Lmax @returns {P3[][]}
  */
 function stripesOf(I, Lmax) {
@@ -374,7 +374,7 @@ function stripesOf(I, Lmax) {
   I.stripes = [];
   for (let al = -Lmax, i = 0; al < Lmax; al += 5.5, i++) {
     if (i % 2) continue;
-    const poly = cut(cut(I.kerb, al, 1), al + 5.5, -1);
+    const poly = cut(cut(I.curb, al, 1), al + 5.5, -1);
     if (poly.length >= 3) I.stripes.push(poly.map(([x, y]) => [x, y, I.z + 0.006]));
   }
   return I.stripes;
@@ -432,25 +432,25 @@ function lineW(view, ctx, pts, col, wid) {
 
 /**
  * What the infield painters share: the camera, the frame, a filled polygon fogged by its first
- * point's distance, a line on the ground at `z` (a, b in the frame), and the surface colour.
+ * point's distance, a line on the ground at `z` (a, b in the frame), and the surface color.
  * @typedef {{ view: ChaseCam, ctx: CanvasRenderingContext2D, I: Infield, fog: Fog, surf: string, z: number,
  *   fogP: (q: P3[], col: string) => void,
  *   line: (p: [number, number, number, number], col: string, wid: number, dz?: number) => void }} Ground
  */
 /**
- * The infield, in world space: the kerb's oval filled with mown stripes (indoors, the arena floor)
- * and the field-event areas, clipped to the kerb.
+ * The infield, in world space: the curb's oval filled with mown stripes (indoors, the arena floor)
+ * and the field-event areas, clipped to the curb.
  * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {Fog} fog @param {unknown} [_horizon] (unused)
  */
 export function chaseInfield(view, ctx, fog, _horizon) {
   const sc = view.sc, I = infieldOf(view), th = sc.theme, z = I.z + 0.005;
-  // the kerb's outline, projected and clipped at the near plane
+  // the curb's outline, projected and clipped at the near plane
   /** @type {P3[]} */
-  const kerb = I.kerb.map(([x, y]) => [x, y, z]);
-  if (!view.poly(ctx, kerb, view.indoor ? th.grass : shade(th.grass, -0.04))) return;
+  const curb = I.curb.map(([x, y]) => [x, y, z]);
+  if (!view.poly(ctx, curb, view.indoor ? th.grass : shade(th.grass, -0.04))) return;
   ctx.save();
   ctx.beginPath();
-  if (view.path?.(ctx, kerb)) ctx.clip();
+  if (view.path?.(ctx, curb)) ctx.clip();
   /** @type {Ground} */
   const G = {
     view, ctx, I, fog, z, surf: sc.course.surface ?? SURFACE,
@@ -477,7 +477,7 @@ function fieldOutdoors(G, Lmax) {
   const { view, ctx, I, fog, surf, fogP, line } = G, sh = I.sh, Rk = I.Rk, th = view.sc.theme;
   const light = mix(th.grass, '#f6f1c4', 0.1); // the lighter stripes over the darker grass
   for (const q of stripesOf(I, Lmax)) fogP(q, light);
-  for (const dir of [-1, 1]) { // long and triple jump along both straights, well clear of the kerb
+  for (const dir of [-1, 1]) { // long and triple jump along both straights, well clear of the curb
     const c = dir * (Rk - 4.4), a0 = -dir * 34, a1 = dir * 12, ap = dir * 21;
     fogP(rectW(I, [Math.min(a0, a1), Math.max(a0, a1), c - 0.61, c + 0.61], 0.01), surf);
     line([a0, c - 0.61, a1, c - 0.61], fog('#ffffff', 60), 0.05);
@@ -592,7 +592,7 @@ function infieldWater({ view, I, surf, fogP }, S) {
 // ------------------------------------------------------------------ the lanes
 /**
  * The track along one segment: lane one's wear, the painted marks, the lane numbers, then the
- * lane lines and the kerb. (The surface itself is drawn by the caller.)
+ * lane lines and the curb. (The surface itself is drawn by the caller.)
  * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {StripEnd} a @param {StripEnd} b
  * @param {number} d @param {Edge} edge @param {Fog} fog
  */
@@ -604,13 +604,13 @@ export function chaseLanes(view, ctx, a, b, d, edge, fog) {
     edge(b, -b.hw + l1 * lwB, 0.025), edge(a, -a.hw + l1 * lwA, 0.025)], col);
   if (d < 160) strip(0.12, 0.88, fog(shade(sc.course.surface ?? SURFACE, -0.08), d));
   const L = view.lap, pa = view.lapPos(a.s), len = b.s - a.s;
-  const ahead = (/** @type {number} */ p) => (p - pa < 0 ? p - pa + L : p - pa); // metres from a to lap position p
+  const ahead = (/** @type {number} */ p) => (p - pa < 0 ? p - pa + L : p - pa); // meters from a to lap position p
   if (d < 220) laneMarks(view, ctx, { a, b, d, edge, fog, lw: [lwA, lwB], ahead });
   for (const pN of view.indoor ? [2.5] : [2.5, 202.5]) { // lane numbers just past the finish, read by a runner
     const u = ahead(pN);
     if (u < len && d <= 90) laneNumbers(view, ctx, edge, [a, a.s + u, lwA]);
   }
-  // lane lines, stroked together; lane 1's inside line is the kerb: white, raised, with a shadow inside it
+  // lane lines, stroked together; lane 1's inside line is the curb: white, raised, with a shadow inside it
   ctx.beginPath();
   let kk = 0;
   for (let k = 1; k <= nl; k++) {
@@ -720,7 +720,7 @@ export function chaseInfieldItems(view, cs, sMax) {
   return out;
 }
 /**
- * The discus cage (a net on poles, open towards the middle) or the water jump's barrier.
+ * The discus cage (a net on poles, open toward the middle) or the water jump's barrier.
  * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {Fog} fog @param {{ k: 'cage' | 'wbar' }} it
  */
 export function drawInfieldItem(view, ctx, fog, it) {

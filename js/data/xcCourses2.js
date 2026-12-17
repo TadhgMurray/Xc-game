@@ -1,7 +1,7 @@
 // The cross country courses, Abbotstown to La Mandria, then Belmont Plateau, McAlpine and Dannehl.
 // Split from courses.js only to keep files small; courses.js puts them together in this order
-// as COURSES. Each profile is a stylised approximation of the real venue: named sections,
-// elevation keypoints (metres) and surface, laid out over one lap. s: [start, end, name, terrain, width(m)]
+// as COURSES. Each profile is a stylized approximation of the real venue: named sections,
+// elevation keypoints (meters) and surface, laid out over one lap. s: [start, end, name, terrain, width(m)]
 
 /** @type {import('../sim/types.js').Course[]} */
 export const XC_COURSES_2 = [
@@ -41,7 +41,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'italica', exact: true, name: 'Itálica', place: 'Santiponce, Seville', country: 'ESP', region: 'Europe',
-    blurb: 'Laps round a Roman amphitheatre on firm, fast ground.',
+    blurb: 'Laps around a Roman amphitheater on firm, fast ground.',
     meets: 'Cross Internacional de Itálica (World Athletics Cross Country Tour Gold)',
     // both races 9.55 km in 2026
     lap: 2290, dist: { proM: 9550, proW: 9550 }, rough: 1.068, mud: 0.15, temp: 17, weather: 'clear',
@@ -71,14 +71,14 @@ export const XC_COURSES_2 = [
     s: [[0, 290, 'Southern Bend', 'grass', 10],
       [290, 370, 'Back into the Ruins', 'grass', 8],
       [370, 650, 'Roman Street North', 'dirt', 8],
-      [650, 750, 'Up to the Amphitheatre', 'grass', 8],
-      [750, 980, 'Round the Amphitheatre', 'grass', 8],
+      [650, 750, 'Up to the Amphitheater', 'grass', 8],
+      [750, 980, 'Around the Amphitheater', 'grass', 8],
       [980, 1200, 'East Loop', 'grass', 8],
       [1200, 1540, 'Northern Edge', 'grass', 8],
-      [1540, 1840, 'Round the Lake', 'grass', 8],
+      [1540, 1840, 'Around the Lake', 'grass', 8],
       [1840, 2290, 'Below the Wall (West Straight)', 'grass', 12]],
     features: [],
-    landmarks: [{ kind: 'amphi', at: [75, 59], base: 17, name: 'Amphitheatre' }],
+    landmarks: [{ kind: 'amphi', at: [75, 59], base: 17, name: 'Amphitheater' }],
     map: [[11.2, 58.3], [11.9, 59], [12.6, 59.6], [13.4, 60.1], [14.2, 60.5], [15.2, 60.8], [16.2, 61], [17.1, 61.2], [18.2, 61.3],
       [19.4, 61.2], [20.5, 61.1], [21.5, 61], [22.6, 60.9], [23.5, 60.8], [24.4, 60.5], [25.2, 60], [26, 59.5], [26.8, 59],
       [27.7, 58.5], [28.6, 57.9], [29.5, 57.4], [30.4, 56.9], [31.2, 56.4], [32.1, 55.8], [32.9, 55.3], [33.7, 54.9], [34.4, 54.4],
@@ -134,7 +134,7 @@ export const XC_COURSES_2 = [
       [2001, 97.9], [2011, 97.6], [2021, 97.3], [2031, 97.1], [2041, 97.0], [2051, 97.0], [2061, 97.0], [2071, 97.0], [2081, 97.0], [2086, 97.0]],
     s: [[0, 64, 'Under the Pines', 'mud', 8],
       [64, 249, 'Forest Edge Drag', 'grass', 8],
-      [249, 348, 'Car Park Hairpin', 'grass', 8],
+      [249, 348, 'Parking Lot Hairpin', 'grass', 8],
       [348, 490, 'Top Road Bank', 'grass', 8],
       [490, 653, 'Behind the Stand', 'grass', 8],
       [653, 842, 'Hillside Traverse', 'grass', 8],
@@ -142,7 +142,7 @@ export const XC_COURSES_2 = [
       [958, 1042, 'Bottom Wiggle', 'grass', 8],
       [1042, 1179, 'Meadow Flat', 'grass', 8],
       [1179, 1537, 'On the Track', 'track', 8],
-      [1537, 1741, 'Round the Pool', 'grass', 8],
+      [1537, 1741, 'Around the Pool', 'grass', 8],
       [1741, 2086, 'Lower Meadow Loop', 'grass', 8]],
     features: [],
     landmarks: [{ kind: 'church', at: [11.2, 0.8], base: 116, name: 'San Roke hermitage' }],
@@ -206,7 +206,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'panorama', exact: true, name: 'Panorama Farms', place: 'Earlysville, Virginia', country: 'USA', region: 'South',
-    blurb: 'Farm lanes and hay fields round a pond north of Charlottesville, with long climbs.',
+    blurb: 'Farm lanes and hay fields around a pond north of Charlottesville, with long climbs.',
     meets: 'NCAA Championships 2023',
     lap: 2808, rough: 0.985, mud: 0.35, temp: 9, weather: 'clear',
     elev: [[0, 155], [61, 154], [122, 153], [183, 150], [244, 148], [305, 145], [366, 143], [427, 145], [488, 147], [549, 147],
@@ -255,7 +255,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'tomsawyer', exact: true, name: 'E.P. Tom Sawyer Park', place: 'Louisville, Kentucky', country: 'USA', region: 'South',
-    blurb: 'Two laps of the park: past the pool, through the woods to the mile by the airstrip, down by the creek, round the BMX track and back along the north fence.',
+    blurb: 'Two laps of the park: past the pool, through the woods to the mile by the airstrip, down by the creek, around the BMX track and back along the north fence.',
     meets: 'NCAA Championships 2012',
     // the 2012 NCAA 10K loop from the official course map in the meet's fan guide, traced on the NAIP photo
     // (4914 m traced, shrunk 1.7% to the 4830 m that two laps and the start straight make up to 10K); the lap starts at the finish line
@@ -291,12 +291,12 @@ export const XC_COURSES_2 = [
       [560, 864, 'Top of the Big Field', 'grass', 8],
       [864, 1442, 'The Woods Trail', 'dirt', 4],
       [1442, 1567, 'The Mile Corner', 'grass', 6],
-      [1567, 1830, 'Round the Airstrip', 'grass', 8],
+      [1567, 1830, 'Around the Airstrip', 'grass', 8],
       [1830, 2289, 'Along the Park Path', 'grass', 8],
       [2289, 2598, 'Down by the Creek', 'grass', 6],
       [2598, 2876, 'Back Up the Field Edge', 'grass', 6],
       [2876, 3200, 'Past the Tennis Courts', 'grass', 8],
-      [3200, 3829, 'Round the BMX Track', 'grass', 6],
+      [3200, 3829, 'Around the BMX Track', 'grass', 6],
       [3829, 4223, 'Along Freys Hill Road', 'grass', 8],
       [4223, 4689, 'The North Fence', 'grass', 8],
       [4689, 4830, 'Finish Straight', 'grass', 15]],
@@ -338,10 +338,10 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'woodward', exact: true, name: 'Woodward Park', place: 'Fresno, California', country: 'USA', region: 'West',
-    blurb: 'Out round the lake, up the Roller Coaster Hills beside Highway 41, over Killer Hill and back the same way: home of the California state meet.',
+    blurb: 'Out around the lake, up the Roller Coaster Hills beside Highway 41, over Killer Hill and back the same way: home of the California state meet.',
     meets: 'CIF State Championships; Clovis Invitational',
     // 5K: the Clovis Invitational / CIF course map and the coaches\' course breakdown, traced on the NAIP photo (4946 m traced, stretched 1.1%);
-    // the first 226 m close the loop round the start field, run only in races longer than 5K: the 5K starts 226 m in
+    // the first 226 m close the loop around the start field, run only in races longer than 5K: the 5K starts 226 m in
     lap: 5226, dist: { hs: 5000 }, rough: 0.985, mud: 0.05, temp: 17, weather: 'clear',
     elev: [[0, 108.8], [20, 107.4], [40, 106.3], [60, 106.6], [80, 107.1], [100, 106.5], [120, 105.5], [140, 105.3], [160, 105.5], [180, 106.2],
       [200, 109.1], [220, 110.0], [240, 110.0], [260, 109.9], [280, 109.9], [300, 110.0], [320, 110.1], [340, 110.0], [360, 109.7], [380, 109.6],
@@ -370,7 +370,7 @@ export const XC_COURSES_2 = [
       [4800, 112.5], [4820, 112.3], [4840, 112.1], [4860, 111.7], [4880, 111.3], [4900, 111.0], [4920, 110.8], [4940, 110.7], [4960, 110.6], [4980, 110.4],
       [5000, 110.1], [5020, 109.7], [5040, 109.4], [5060, 109.5], [5080, 109.5], [5100, 109.6], [5120, 109.7], [5140, 109.9], [5160, 109.7], [5180, 109.6],
       [5200, 109.3], [5220, 109.0], [5226, 108.8]],
-    s: [[0, 226, 'Round the Start Field', 'grass', 20],
+    s: [[0, 226, 'Around the Start Field', 'grass', 20],
       [226, 340, 'Start Field', 'grass', 40],
       [340, 709, 'The Lake Road', 'paved', 10],
       [709, 793, 'Christmas Tree Turn', 'grass', 8],
@@ -460,7 +460,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'kololo', exact: true, name: 'Kololo Airstrip', place: 'Kampala, Uganda', country: 'UGA', region: 'Africa',
-    blurb: 'Laps round a grass airstrip in the middle of Kampala, 1,200 m up and usually hot.',
+    blurb: 'Laps around a grass airstrip in the middle of Kampala, 1,200 m up and usually hot.',
     meets: 'World Cross Country Championships 2017',
     // both senior races 9.858 km in 2017
     lap: 2000, dist: { proM: 9858, proW: 9858 }, alt: 1200, rough: 0.99, mud: 0.05, temp: 27, weather: 'clear',
@@ -495,7 +495,7 @@ export const XC_COURSES_2 = [
       [93.6, 14.7], [96.7, 11.3], [98, 7.7], [95.2, 6.6], [92.9, 9.7], [89.9, 10.3], [89.2, 6], [87.4, 2.9], [83.5, 2.9],
       [80, 4.7], [77.3, 7.5], [73.2, 9.3], [69.4, 9.1], [65.7, 7.9], [62.1, 6.2], [57.7, 6.2], [53.8, 6.6], [50.2, 5.1],
       [47, 2.7], [43.3, 2.5], [39.4, 4.8], [35.6, 5.1], [32.1, 5.5]],
-    source: { map: 'official course map in the IAAF 2017 team manual, placed on the roads round the grounds', elev: 'Copernicus GLO-30 along the line' },
+    source: { map: 'official course map in the IAAF 2017 team manual, placed on the roads around the grounds', elev: 'Copernicus GLO-30 along the line' },
     theme: { sky: ['#6fa2d8', '#efe6cf'], sun: [0.3, 0.2, '#fff4d6'], backdrop: 'city', back: '#8a9478', trees: 'palm',
       grass: '#7f9c48', rough: '#9a9457', dirt: '#a0603e', crowd: 1, heat: true },
   },
