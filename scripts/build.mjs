@@ -20,22 +20,52 @@ function copyTree(from, to) {
   }
 }
 
+// Compressing is most of the build's time, so each file's .br and .gz are kept in .cache/compress/ by a
+// hash of its contents: a rebuild only compresses what changed (the chunks and pictures mostly haven't),
+// and does that on several threads at once (zlib's async calls run on libuv's thread pool).
+const CACHE = path.join(ROOT, '.cache', 'compress');
+const brotli = (/** @type {Buffer} */ raw) => new Promise((res, rej) => zlib.brotliCompress(raw,
+  { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: raw.length } },
+  (e, b) => (e ? rej(e) : res(b))));
+const gzip = (/** @type {Buffer} */ raw) => new Promise((res, rej) => zlib.gzip(raw, { level: 9 }, (e, b) => (e ? rej(e) : res(b))));
+
 /** @param {string} dir */
-function compressTree(dir) {
-  const t = { files: 0, raw: 0, br: 0, gz: 0 };
+async function compressTree(dir) {
+  const t = { files: 0, raw: 0, br: 0, gz: 0, fresh: 0 };
+  /** @type {string[]} */
+  const files = [];
   const walk = (/** @type {string} */ d) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const p = path.join(d, e.name);
-      if (e.isDirectory()) { walk(p); continue; }
-      if (!COMPRESS.has(path.extname(e.name))) continue;
-      const raw = fs.readFileSync(p);
-      const br = zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: raw.length } });
-      const gz = zlib.gzipSync(raw, { level: 9 });
-      fs.writeFileSync(p + '.br', br); fs.writeFileSync(p + '.gz', gz);
-      t.files++; t.raw += raw.length; t.br += br.length; t.gz += gz.length;
+      if (e.isDirectory()) walk(p); else if (COMPRESS.has(path.extname(e.name))) files.push(p);
     }
   };
   walk(dir);
+  fs.mkdirSync(CACHE, { recursive: true });
+  const one = async (/** @type {string} */ p) => {
+    const raw = fs.readFileSync(p), h = crypto.createHash('sha256').update(raw).digest('hex');
+    const cb = path.join(CACHE, h + '.br'), cg = path.join(CACHE, h + '.gz');
+    let br, gz;
+    if (fs.existsSync(cb) && fs.existsSync(cg)) { br = fs.readFileSync(cb); gz = fs.readFileSync(cg); } else {
+      [br, gz] = /** @type {[Buffer, Buffer]} */ (await Promise.all([brotli(raw), gzip(raw)]));
+      fs.writeFileSync(cb, br); fs.writeFileSync(cg, gz); t.fresh++;
+      const now = new Date(); fs.utimesSync(cb, now, now);
+    }
+    fs.writeFileSync(p + '.br', br); fs.writeFileSync(p + '.gz', gz);
+    t.files++; t.raw += raw.length; t.br += br.length; t.gz += gz.length;
+    return h;
+  };
+  // biggest first, so one large file doesn't start last and hold everything up
+  files.sort((a, b) => fs.statSync(b).size - fs.statSync(a).size);
+  const used = new Set(), N = 8;
+  let i = 0;
+  await Promise.all(Array.from({ length: N }, async () => { while (i < files.length) used.add(await one(files[i++])); }));
+  // forget what no file has used for 30 days
+  for (const f of fs.readdirSync(CACHE)) {
+    const q = path.join(CACHE, f);
+    if (!used.has(f.slice(0, 64)) && Date.now() - fs.statSync(q).mtimeMs > 30 * 864e5) fs.rmSync(q, { force: true });
+  }
+  for (const h of used) for (const x of ['.br', '.gz']) { const q = path.join(CACHE, h + x); const now = new Date(); try { fs.utimesSync(q, now, now); } catch { /* gone */ } }
   return t;
 }
 
@@ -92,5 +122,5 @@ fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace(/(href|src)="((?:cs
   // import are the one address)
   .replace(/(<script type="module" src="js\/main\.js[^"]*"><\/script>)/, (m) => first.map((f) => `<link rel="modulepreload" href="${f}">`).join('\n') + (first.length ? '\n' : '') + m));
 
-const t = compressTree(DIST), kb = (/** @type {number} */ n) => (n / 1024).toFixed(1) + ' KB';
-console.log(`dist/: ${t.files} text files, ${kb(t.raw)} raw, ${kb(t.gz)} gzip, ${kb(t.br)} brotli`);
+const t = await compressTree(DIST), kb = (/** @type {number} */ n) => (n / 1024).toFixed(1) + ' KB';
+console.log(`dist/: ${t.files} text files (${t.fresh} compressed, the rest unchanged), ${kb(t.raw)} raw, ${kb(t.gz)} gzip, ${kb(t.br)} brotli`);

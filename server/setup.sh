@@ -27,9 +27,14 @@ export DEBIAN_FRONTEND=noninteractive
 say() { printf '\n== %s\n' "$*"; }
 
 say "Packages"
+PKGS="curl git ca-certificates gnupg xz-utils ufw debian-keyring debian-archive-keyring apt-transport-https"
+# the package lists are refreshed at most once a day (the slow part of a re-run), or when something is missing.
 # Ubuntu's automatic updates can hold the package lock for a few minutes after boot: wait for them
-apt-get -o DPkg::Lock::Timeout=900 update -q
-apt-get -o DPkg::Lock::Timeout=900 install -y -q curl git ca-certificates gnupg xz-utils ufw debian-keyring debian-archive-keyring apt-transport-https
+STAMP=/var/lib/harrier-apt-updated
+if ! dpkg -s $PKGS >/dev/null 2>&1 || [ -z "$(find "$STAMP" -mmin -1440 2>/dev/null)" ]; then
+  apt-get -o DPkg::Lock::Timeout=900 update -q && touch "$STAMP"
+  apt-get -o DPkg::Lock::Timeout=900 install -y -q $PKGS
+fi
 
 say "Node $NODE_MAJOR"
 # (the services run /usr/local/bin/node: another Node elsewhere on the PATH doesn't count)
@@ -49,8 +54,8 @@ if ! command -v caddy >/dev/null; then
   apt-get -o DPkg::Lock::Timeout=900 update -q
   apt-get -o DPkg::Lock::Timeout=900 install -y -q caddy
 else
-  # kept up to date
-  apt-get -o DPkg::Lock::Timeout=900 install -y -q --only-upgrade caddy
+  # kept up to date (with the package lists from the last refresh)
+  apt-get -o DPkg::Lock::Timeout=900 install -y -q --only-upgrade caddy >/dev/null
 fi
 caddy version
 
@@ -69,7 +74,11 @@ fi
 # the game's relay address, for this domain
 sed -i "s|^export const RELAY_URL = .*|export const RELAY_URL = 'wss://$DOMAIN/ws';|" "$APP/js/net/config.js"
 chown -R harrier:harrier "$APP" "$DATA"
-sudo -u harrier -H bash -c "cd '$APP' && npm ci --no-audit --no-fund --loglevel=error && npm run build"
+# packages are installed again only when package-lock.json has changed since the last time; the build keeps
+# each file's compressed copies in .cache/, so a re-run only compresses what changed
+sudo -u harrier -H bash -c "cd '$APP' && L=\$(sha256sum package-lock.json | cut -c1-64) && \
+  if [ \"\$(cat node_modules/.lock-hash 2>/dev/null)\" != \"\$L\" ]; then npm ci --no-audit --no-fund --loglevel=error && echo \$L > node_modules/.lock-hash; fi && \
+  npm run build"
 node -e "require('$APP/node_modules/uWebSockets.js')" >/dev/null 2>&1 || { echo "uWebSockets.js didn't load"; exit 1; }
 
 say "Services ($WORKERS race workers on $CORES cores)"
@@ -133,11 +142,14 @@ www.$DOMAIN {
 }
 
 $DOMAIN {
-	# races: one room, one address (/ws?room=...), one worker
+	# races: one room, one address (/ws?room=...), one worker. In a handle of its own: Caddy runs
+	# handle blocks before a bare reverse_proxy, so outside one the catch-all below took /ws (a 404)
 	@race path /ws
-	reverse_proxy @race {
-		to$UPSTREAMS
-		lb_policy uri_hash
+	handle @race {
+		reverse_proxy {
+			to$UPSTREAMS
+			lb_policy uri_hash
+		}
 	}
 
 	handle /api/* {

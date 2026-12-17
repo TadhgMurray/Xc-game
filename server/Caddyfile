@@ -11,11 +11,15 @@
 harrierxc.com, www.harrierxc.com {
 	# races: everyone in a room has the same address (/ws?room=...), so uri_hash sends them all
 	# to the same process
+	# (in a handle of its own: Caddy runs handle blocks before a bare reverse_proxy, so the
+	# catch-all handle below would otherwise take /ws)
 	@race path /ws
-	reverse_proxy @race {
-		to 127.0.0.1:8800 127.0.0.1:8801 127.0.0.1:8802 127.0.0.1:8803
-		to 127.0.0.1:8804 127.0.0.1:8805 127.0.0.1:8806 127.0.0.1:8807
-		lb_policy uri_hash
+	handle @race {
+		reverse_proxy {
+			to 127.0.0.1:8800 127.0.0.1:8801 127.0.0.1:8802 127.0.0.1:8803
+			to 127.0.0.1:8804 127.0.0.1:8805 127.0.0.1:8806 127.0.0.1:8807
+			lb_policy uri_hash
+		}
 	}
 
 	# the stats page's numbers need its password: the relay checks it (STATS_PASSWORD, set by setup.sh)
