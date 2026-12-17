@@ -248,6 +248,9 @@ const sideHtml = (c, { prog, trk, e }) => `${bodyPanel(c)}${formChart(c)}${TR.wo
   ${c.trophies.length ? panel('Trophy case', `<div class="chips">${trophyChips(c)}</div>`) : ''}${honoursPanel(c)}
   ${c.mp && c.tier !== 'pro' ? '' : `<div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button></div>`}`;
 
+/** The hub's week and its buttons, for tests/stuck.test.js (every week has a way on). */
+export const hubParts = { weekOf, weekButtons, pendingOf, acts: () => [...ACTS.keys()] };
+
 /** @param {App} app @param {Career} c @param {Flash | null} [flash] @param {Turn | null} [mp] */
 export function hub(app, c, flash, mp = null) {
   const route = c.mp && 'team' in c.mp ? teamRoute : sharedRoute;

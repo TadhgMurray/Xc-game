@@ -97,7 +97,8 @@ const MODE_HOW = {
   watch: () => '',
 };
 
-class RaceView {
+/** (exported for tests/stuck.test.js) */
+export class RaceView {
   /** @param {App} app @param {RaceOpts} opts */
   constructor(app, opts) {
     const race = opts.race, mode = opts.mode ?? 'player';
@@ -433,7 +434,8 @@ class RaceView {
     if (this.mp?.menu) { this.mp.menu(); return; }
     state.paused = !state.paused;
     $('#h-pause', root).textContent = state.paused ? 'Play' : 'Pause';
-    if (!state.paused) { this.closeOverlay(); return; }
+    // (the pause sheet took the place of the finished card, See results and Watch the rest: back it comes)
+    if (!state.paused) { this.closeOverlay(); if (state.playerDoneShown && !state.spectating) this.playerDone(); return; }
     const { race, mode, scene } = this;
     const ov = this.overlay(pauseHtml(race, mode === 'player' ? this.controlsSec() : ''));
     ov.onclick = (e) => {
@@ -658,7 +660,9 @@ class RaceView {
 
   // --- loop --------------------------------------------------------------
   /** @param {number} now */
-  frame = (now) => {
+  frame = (now) => { this.tick(now); };
+  /** @param {number} now */
+  tick(now) {
     const { state, race, scene, mp, P } = this;
     // ?film (tools/film.cjs): the page is driven a frame at a time by filmStep, never by the clock
     if (FILM) { FILM.screen = this; if (FILM.hold) { this.lastFrame = now; state.raf = requestAnimationFrame(this.frame); return; } }
@@ -667,16 +671,19 @@ class RaceView {
     if (now - this.lastFrame < 10 && now >= this.lastFrame) { state.raf = requestAnimationFrame(this.frame); return; }
     const dt = Math.min(0.1, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
-    if (mp?.advance) mp.advance(dt);
-    else if (!state.paused && !race.done && state.warm) this.advance(dt); // (held at the gun until the view is ready)
-    mp?.frame?.(dt);
+    // one bad frame (a view squeezed to nothing mid-rotation, a HUD line that threw) mustn't end the loop: with it went the
+    // race's end, and with that the way on to the results (a race left frozen, with no button to go on)
+    try {
+      if (mp?.advance) mp.advance(dt);
+      else if (!state.paused && !race.done && state.warm) this.advance(dt); // (held at the gun until the view is ready)
+      mp?.frame?.(dt);
+    } catch (e) { console.error(e); }
     scene.timeScale = state.paused ? 0 : state.speed;
-    // one bad frame (a view squeezed to nothing mid-rotation) mustn't end the loop
     try { this.draw(dt); } catch (e) { console.error(e); }
-    this.hud(dt);
-    sound.update({ race, focus: scene.follow ?? P ?? race.order[0], P, speed: state.speed, paused: state.paused && race.t > 0, view: scene.view, dt });
+    try { this.hud(dt); } catch (e) { console.error(e); }
+    try { sound.update({ race, focus: scene.follow ?? P ?? race.order[0], P, speed: state.speed, paused: state.paused && race.t > 0, view: scene.view, dt }); } catch (e) { console.error(e); }
     if (this.afterFrame(now)) state.raf = requestAnimationFrame(this.frame);
-  };
+  }
   /**
    * One frame of exactly dt seconds at the race's speed (tools/film.cjs); seek runs the race on
    * without drawing. @param {number} dt @param {boolean} [seek]

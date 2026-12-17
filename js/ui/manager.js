@@ -339,12 +339,23 @@ function onAct(app, d, act, meet) {
   if (act === 'simmeet') { const rep = D.advanceWeek(d); return next(app, d, { title: meet.name, lines: [...TM.simMeet(d, meet, 0.4), ...weekLines(rep, d)] }, { raced: true }); }
   if (act === 'watch' || act === 'sim') return checkSeven(app, d, act, meet);
 }
-/** @param {App} app @param {Dynasty} d @param {string} act @param {XMeet} meet */
-function checkSeven(app, d, act, meet) {
+/** (exported for tests/stuck.test.js) @param {App} app @param {Dynasty} d @param {string} act @param {XMeet} meet */
+export function checkSeven(app, d, act, meet) {
   if (D.indivOf(d, meet).length) return runMeet(app, d, act, meet);
   if (d.lineup.filter((/** @type {string} */ id) => !D.byId(d, id)?.injury).length >= 5) return runMeet(app, d, act, meet);
-  const fit = d.roster.filter((/** @type {Ath} */ x) => !x.injury).length;
-  if (fit >= 5) return app.toast('You need five healthy runners in your seven.');
+  // (a redshirt can't be in the seven: counted, five healthy runners who couldn't be picked left only a toast, every time)
+  const fit = d.roster.filter((/** @type {Ath} */ x) => !x.injury && !TM.isRedshirt(d, x)).length;
+  if (fit >= 5) {
+    // a toast alone was easy to miss, and the week looked as if it wouldn't move on: say so, with the fix a tap away
+    const m = app.modal(`<h3>Your seven are short</h3><p>Fewer than five of your seven are healthy. A team needs five finishers to score.</p><div class="btn-row"><button class="btn go" data-x="best">Put in the best healthy seven</button><button class="btn" data-x="pick">Let me pick</button></div>`);
+    m.onclick = (/** @type {MouseEvent} */ e2) => {
+      const x = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e2.target).closest('[data-x]'))?.dataset.x;
+      if (e2.target === m || x === 'pick') { app.closeModal(); return; }
+      if (x !== 'best') return;
+      app.closeModal(); D.autoLineup(d); D.saveDynasty(d); runMeet(app, d, act, meet);
+    };
+    return;
+  }
   const m = app.modal(`<h3>Only ${plural(fit, 'healthy runner')}</h3><p>A team needs five finishers to score.</p><div class="btn-row">${fit ? '<button class="btn go" data-x="race">Race them anyway</button>' : ''}<button class="btn ${fit ? '' : 'go'}" data-x="skip">Skip the meet</button></div>`);
   m.onclick = (e2) => {
     const x = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e2.target).closest('[data-x]'))?.dataset.x;

@@ -209,3 +209,5 @@ await import('./bughunt.test.js');
 // on the course: a coach's spots, the jog between them and the shouts; the climbs a player is asked about
 await import('./onCourse.test.js');
 await import('./room.test.js');
+// never stuck: a way on in every race (the finished card, the results) and every week, careers played at random
+await import('./stuck.test.js');
