@@ -3,7 +3,6 @@
 // race day team tents, buses, cars, crowd barriers and inflatable arches. Each is drawn in 3D
 // through the view's camera.
 
-import { groundZ } from './ground.js';
 import { clamp, mix, shade, rgba, fmtTime } from '../util.js';
 import { standAt, standKind, drawMast, drawBoard, boardInfo } from './stadium.js';
 import { drawSpectatorFront, kitFor } from './runner.js';
@@ -56,7 +55,8 @@ export function landmarks(v, F) {
   if (v.terrain) return;
   const lmp = [];
   for (const lm of v.lms ?? []) {
-    const p = v.proj(lm.x, lm.y, (lm.base ?? sc.track.minE) * EX), z = lm.zoom ?? 1;
+    // (on the one ground, standing on the land drawn under it: at its own height it hung over a hollow, or sank into a rise)
+    const p = v.proj(lm.x, lm.y, v.gnd ? v.landZ(lm.x, lm.y) : (lm.base ?? sc.track.minE) * EX), z = lm.zoom ?? 1;
     if (p && p.d >= 40 && p.x + (lm.def.w / 2) * p.k * z >= 0 && p.x - (lm.def.w / 2) * p.k * z <= W) lmp.push(
         { p, lm, z });
   }
@@ -193,10 +193,11 @@ const bilinear = ([p00, p10, p01, p11]) => (u, v) => [
  * @param {View} v @param {Ctx} ctx @param {number} at @param {Fog} fog
  */
 export function hay(v, ctx, at, fog) {
-  const H = 0.5, A = { a: v.at(at - 0.28), z: v.z(at - 0.28) }, B = { a: v.at(at + 0.28), z: v.z(at + 0.28) };
+  const H = 0.5, A = { a: v.at(at - 0.28), z: v.z(at - 0.28), s: at - 0.28 }, B = { a: v.at(at + 0.28), z: v.z(at + 0.28), s: at + 0.28 };
   const hw = v.hw(at);
-  /** @param {{ a: import('./chase.js').At, z: number }} Q @param {number} off @param {number} h @returns {Vec3} */
-  const e = (Q, off, h) => [...v.side(Q.a, off), Q.z + h];
+  /** (on the ground across the course where each bale stands, as the course is drawn: edge())
+   * @param {import('./chase.js').Spot} Q @param {number} off @param {number} h @returns {Vec3} */
+  const e = (Q, off, h) => v.edge(Q, off, h);
   const pc = v.proj(...e(A, v.lat, 0));
   if (!pc) return;
   const n = Math.max(1, Math.round((2 * hw) / 1.05)), bl = (2 * hw) / n, d = pc.d;
@@ -556,7 +557,7 @@ function box(v, ctx, { x, y, ax, ay }, [L, Wd, z0, z1], { cols, fog, d }) {
  * @param {View} v @param {Ctx} ctx @param {Thing} t @param {number} s @param {Fog} fog
  */
 export function thing(v, ctx, t, s, fog) {
-  const z = v.gnd ? groundZ(v.gnd, t.x, t.y) : v.z(s), p = v.proj(t.x, t.y, z);
+  const z = v.gnd ? v.landZ(t.x, t.y) : v.z(s), p = v.proj(t.x, t.y, z);
   if (!p || p.d < 3 || p.k < 0.25 || p.x < -12 * p.k || p.x > v.sc.W + 12 * p.k) return;
   const d = p.d, at = { x: t.x, y: t.y, ax: t.tx, ay: t.ty };
   switch (t.kind) {
@@ -646,10 +647,11 @@ function tent(v, ctx, t, { z, k, d, fog }) {
  * @param {number} side @param {Fog} fog
  */
 export function barrier(v, ctx, s, side, fog) {
-  const q = { a: v.at(s), z: v.z(s) }, q2 = { a: v.at(s + 2.4), z: v.z(s + 2.4) }, o = side * (v.hw(s) + 0.2);
+  const q = spot(v, s), q2 = spot(v, s + 2.4), o = side * (v.hw(s) + 0.2);
   const o2 = side * (v.hw(s + 2.4) + 0.2);
-  /** @param {{ a: import('./chase.js').At, z: number }} Q @param {number} off @param {number} h @returns {Vec3} */
-  const P = (Q, off, h) => [...v.side(Q.a, off), Q.z + h];
+  /** (its feet on the ground beside the course, not at the course's middle's height: edge())
+   * @param {import('./chase.js').Spot} Q @param {number} off @param {number} h @returns {Vec3} */
+  const P = (Q, off, h) => v.edge(Q, off, h);
   /** @param {number} h0 @param {number} h1 */
   const panel = (h0, h1) => [P(q, o, h0), P(q2, o2, h0), P(q2, o2, h1), P(q, o, h1)];
   const p = v.proj(...P(q, o, 0));
@@ -670,9 +672,9 @@ export function barrier(v, ctx, s, side, fog) {
  * @param {View} v @param {Ctx} ctx @param {number} s @param {[string, string]} sign [text, color] @param {Fog} fog
  */
 export function arch(v, ctx, s, [text, col], fog) {
-  const q = { a: v.at(s), z: v.z(s) }, hw = v.hw(s - 0.5) + 0.7;
-  /** @param {number} off @param {number} h */
-  const P = (off, h) => { const [x, y] = v.side(q.a, off); return v.proj(x, y, q.z + h); };
+  const q = spot(v, s), hw = v.hw(s - 0.5) + 0.7;
+  /** (each leg on the ground where it stands: edge()) @param {number} off @param {number} h */
+  const P = (off, h) => v.pt(q, off, h);
   const L0 = P(-hw, 0), R0 = P(hw, 0), L1 = P(-hw, 4.6), R1 = P(hw, 4.6);
   if (!L0 || !R0 || !L1 || !R1) return;
   const k = (L0.k + R0.k) / 2, d = L0.d, tube = 1.0 * k, bh = 0.75 * k;

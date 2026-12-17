@@ -205,7 +205,7 @@ export class ChaseView {
     const elevLap = (p) => (this.gnd ? this.zc[((Math.round(p) % lap) + lap) % lap] / EX : elevRaw(p));
     /** the ground at a map point (cross country), else the course's height at the lap meter nearest @param {number} x
      * @param {number} y @param {number} p */
-    const zAt = (x, y, p) => (this.gnd ? groundZ(this.gnd, x, y) : elevLap(p) * EX);
+    const zAt = (x, y, p) => (this.gnd ? this.landZ(x, y) : elevLap(p) * EX);
     for (let p = 0; p < lap; p += 3) for (const side of [-1, 1]) {
       // the track: no trees in the infield, by the stands, or under a roof
       if (course.track && (side < 0 || this.inBowl(p) || course.indoor)) continue;
@@ -293,7 +293,7 @@ export class ChaseView {
         cx = X[best] + (cx - X[best]) * k; cy = Y[best] + (cy - Y[best]) * k;
         if (!clear(cx, cy, 1.5)) continue;
       }
-      const z = this.gnd ? groundZ(this.gnd, cx, cy) : this.terrain ? terrainZ(this.terrain, cx, cy) : elevLap(best) * EX; // on the land where it stands
+      const z = this.gnd ? this.landZ(cx, cy) : this.terrain ? terrainZ(this.terrain, cx, cy) : elevLap(best) * EX; // on the land where it stands
       const t = { p: best, x: cx, y: cy, z, h, kind, v: Math.floor(R(4) * 6) }, key = this.aKey(cx, cy);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(t);
     }
@@ -337,7 +337,7 @@ export class ChaseView {
         if (shrub) r = r.map((v) => Math.min(v, Math.max(0.6, room)));
         else if (base < 5) base = Math.min(Math.max(base, 5), t.h * 0.6);
       }
-      const p = best >= 0 ? best : 0, z = this.gnd ? groundZ(this.gnd, t.x, t.y) : 0;
+      const p = best >= 0 ? best : 0, z = this.gnd ? this.landZ(t.x, t.y) : 0;
       const tree = { p, x: t.x, y: t.y, z, h: t.h, kind: this.sc.treeKinds[i % this.sc.treeKinds.length], v: i % 6,
         L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), shrub } };
       const key = this.aKey(t.x, t.y);
@@ -495,14 +495,17 @@ export class ChaseView {
   }
   /**
    * How much higher the ground is `off` across the course from its center (cross country): the course lies on the
-   * ground across its width as well as along it, so where two stretches overlap their surfaces are one.
+   * ground across its width as well as along it, so where two stretches overlap their surfaces are one. The ground
+   * there as it is drawn (landZ: the mesh's triangles, straight between its corners), so what stands on it stands on
+   * what is seen: on the smooth ground's curve a stake, a fan or a runner's feet were up to a few tenths of a meter off
+   * the drawn ground where it bent most.
    * @param {At} a @param {number} off
    */
   xslope(a, off) {
     const G = this.gnd;
-    if (!G || !off) return 0;
-    const [x, y] = this.side(a, off);
-    return groundZ(G, x, y) - groundZ(G, a.x, a.y);
+    if (!G) return 0;
+    const [x, y] = off ? this.side(a, off) : [a.x, a.y];
+    return this.landZ(x, y) - groundZ(G, a.x, a.y);
   }
   /**
    * The pairs of lap meters on different stretches that run over each other (a crossing, a start on the finish
@@ -905,6 +908,7 @@ export class ChaseView {
    * @param {number} x @param {number} y @param {number} near
    */
   groundZ(x, y, near) {
+    if (this.gnd) return this.landZ(x, y); // (on the one ground: the land as drawn, not the course's height beside it)
     const S = this._S ?? [];
     let best = near, bd = Infinity;
     for (let k = 0; k < S.length - 1 && this._strips?.[k]; k++) {
@@ -999,6 +1003,27 @@ export class ChaseView {
     const T = this.terrain, k = T ? clamp((Math.abs(off) - hw - 20) / 50, 0, 1) : 0;
     return k > 0 && T ? z + (terrainZ(T, x, y) - z) * k : z;
   }
+  /**
+   * The ground's height at (x, y) as it is drawn, for what lies or stands on it there (grass tufts, leaves, puddles):
+   * on the one ground (cross country), the land as the 3D picture draws it, whatever the course's height beside it;
+   * else the field as vz() lays it. (Off the course's center line its own height is not the ground's: across a
+   * hillside, tufts laid at it hung in the air over the downhill side.)
+   * @param {number} x @param {number} y @param {number} z the course's height there @param {number} off @param {number} hw
+   */
+  fieldZ(x, y, z, off, hw) {
+    return this.gnd ? this.landZ(x, y) : this.vz(x, y, z, off, hw);
+  }
+  /** the land's height at a world point as drawn (chaseGL.js landOf) @param {number} x @param {number} y */
+  landZ(x, y) { return this.landFn()(x, y); }
+  /** landZ() as a function, kept while the ground and the land are the same @returns {(x: number, y: number) => number} */
+  landFn() {
+    const L = this._landAt;
+    if (L?.G === this.gnd && L.T === this.terrain) return L.f;
+    const f = landOf(this);
+    this._landAt = { G: this.gnd, T: this.terrain, f };
+    return f;
+  }
+  /** @type {{ G: any, T: any, f: (x: number, y: number) => number } | undefined} */ _landAt;
   /** edge(), on the field as vz() lays it @param {Spot} q @param {number} off @param {number} [h] @returns {Vec3} */
   vedge(q, off, h = 0) {
     const e = this.edge(q, off, h);
@@ -1119,7 +1144,7 @@ export class ChaseView {
     // sorts there) far to near by their own depth, else a near hillside could be painted over by the land behind it
     items.sort((a, b) => (b.at ?? b.s) - (a.at ?? a.s) || (b.d ?? 0) - (a.d ?? 0));
     // where the runner we follow sits on screen: anyone between them and the lens who covers them fades out
-    const fp = this.proj(...this.side(this.at(f.s), this.laneOf(f)), this.z(f.s));
+    const fp = this.pt({ a: this.at(f.s), z: this.z(f.s), s: f.s }, this.laneOf(f));
     this.focusP = fp && { x: fp.x, y: fp.y, k: fp.k, d: fp.d };
     if (this.scn) { // the trees' shadows lie on the ground, under everything that stands on it
       const sh = [];
@@ -1163,7 +1188,7 @@ export class ChaseView {
         // (out to the farthest thing there is at once: it was marched again, further, each time a farther thing asked,
         // up to three times a frame, and the march's steps grow with distance, so the far part costs little)
         occR = Math.min(reach, Math.max(occR, d, far) * 1.3 + 10);
-        occ0 = occluder(this, W, Hv, (this._land ??= landOf(this)), occR, landHi(this));
+        occ0 = occluder(this, W, Hv, this.landFn(), occR, landHi(this));
       }
       return occ0.clipFor(d);
     } };

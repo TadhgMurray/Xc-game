@@ -126,6 +126,8 @@ export function raceDayLayout(g) {
 
 export class ChaseScenery {
   /** @type {Weather | undefined} */ wxs = undefined;
+  /** @type {((s: number, off: number, x: number, y: number, k: number) => void) | undefined} each grass tuft's spot and
+   * where on the picture it stands, as it is drawn (tools/groundcheck.mjs) */ probe = undefined;
   /** @type {HTMLCanvasElement | null} */ layer = null;
   /** @type {Ctx | null} */ lctx = null;
   /** @type {Ctx | null} */ lx = null;
@@ -176,17 +178,18 @@ export class ChaseScenery {
   basis(s, off, near = NEAR_BASIS) {
     const cv = this.cv, A = cv.at(s), B = cv.at(s + 1), z0 = cv.z(s), z1 = cv.z(s + 1);
     const [x0, y0] = cv.side(A, off), [x1, y1] = cv.side(A, off + 1), [x2, y2] = cv.side(B, off), land = !!cv.terrain, hA = land ? cv.hw(s) : 0;
-    // on the field as the shoulder is drawn: bent onto the land far out
-    const p = cv.proj(x0, y0, land ? cv.vz(x0, y0, z0, off, hA) : z0); if (!p || p.d < near) return null;
-    const pu = cv.proj(x1, y1, land ? cv.vz(x1, y1, z0, off + 1, hA) : z0),
-      pv = cv.proj(x2, y2, land ? cv.vz(x2, y2, z1, off, cv.hw(s + 1)) : z1);
+    // on the ground as it is drawn there (fieldZ): at the course's own height, a tuft beside it across a hillside hung
+    // in the air over the downhill side
+    const p = cv.proj(x0, y0, cv.fieldZ(x0, y0, z0, off, hA)); if (!p || p.d < near) return null;
+    const pu = cv.proj(x1, y1, cv.fieldZ(x1, y1, z0, off + 1, hA)),
+      pv = cv.proj(x2, y2, cv.fieldZ(x2, y2, z1, off, land ? cv.hw(s + 1) : 0));
     if (!pu || !pv) return null;
     return { x: p.x, y: p.y, ux: pu.x - p.x, uy: pu.y - p.y, vx: pv.x - p.x, vy: pv.y - p.y, d: p.d, k: p.k, s, off };
   }
   /** the screen point of the ground at s, off m across, exactly (as basis() puts it) @param {number} s @param {number} off */
   groundPt(s, off) {
-    const cv = this.cv, A = cv.at(s), [x0, y0] = cv.side(A, off), land = !!cv.terrain;
-    const p = cv.proj(x0, y0, land ? cv.vz(x0, y0, cv.z(s), off, cv.hw(s)) : cv.z(s));
+    const cv = this.cv, A = cv.at(s), [x0, y0] = cv.side(A, off);
+    const p = cv.proj(x0, y0, cv.fieldZ(x0, y0, cv.z(s), off, cv.terrain ? cv.hw(s) : 0));
     return p && p.d > 0.3 ? p : null;
   }
   /**
@@ -201,7 +204,7 @@ export class ChaseScenery {
       const a = (i / n) * TAU, rr = r * (0.72 + 0.5 * H1(salt * 13 + i, 17));
       const du = u + Math.cos(a) * rr, dv = v + Math.sin(a) * rr * 0.8;
       if (!exact) { pts.push(B.x + B.ux * du + B.vx * dv, B.y + B.uy * du + B.vy * dv); continue; }
-      const [x, y] = cv.side(cv.at(B.s + dv), B.off + du), p = cv.proj(x, y, cv.z(B.s + dv));
+      const s = B.s + dv, off = B.off + du, [x, y] = cv.side(cv.at(s), off), p = cv.proj(x, y, cv.fieldZ(x, y, cv.z(s), off, cv.terrain ? cv.hw(s) : 0));
       if (!p) return; // reaching behind the camera: off the bottom of the picture anyway
       pts.push(p.x, p.y);
     }
@@ -811,13 +814,16 @@ export class ChaseScenery {
     const g = on ? null : land?.(off) ?? null;
     if (g && (pavedGround(g) || g === 'water' || g === 'sand')) return;
     const i = Number(off >= -hw * 0.5) + Number(off > hw * 0.5), B = bases[i] ?? mid;
-    const du = off - (i - 1) * (hw + 3), dv = H1(salt, 802);
+    const dv = H1(salt, 802);
     // not in the scrub, nor behind a bush from the lens (they're drawn over the 3D picture, the bushes in it)
     if (this.cv.scrub && !on && this.hidByScrub(B.s + dv, off, tall0(this.th, on, onT, g, edge))) return;
-    let x = B.x + B.ux * du + B.vx * dv, y = B.y + B.uy * du + B.vy * dv, k = B.k;
-    // near the lens the straight-line map from three points is far out: there each tuft is put exactly
-    if (B.d < 8) { const p = this.groundPt(B.s + dv, off); if (!p) return; x = p.x; y = p.y; k = p.k; }
+    // each put exactly where its spot of ground is drawn: the straight-line map from three points across the course
+    // (bases) strayed off it by a meter or more where the ground bends across a wide field or a hillside, and around
+    // a bend (the course's sides squeezed on its inside), so tufts stood in the air or sank into the ground there
+    const p = this.groundPt(B.s + dv, off); if (!p) return;
+    const x = p.x, y = p.y, k = p.k;
     if (y > cy || y < -40 || x < -20 || x > this.sc.W + 20) return;
+    this.probe?.(B.s + dv, off, x, y, k); // (tools/groundcheck.mjs: where each lands, against the ground drawn there)
     const h2 = H1(salt, 803);
     // a dry country's shoulders stand knee-high (foxtail and wild oats gone to straw)
     const tall = this.th.dry && !on && onT !== 'track' && g !== 'lawn' ? (edge ? 3 + 2.6 * H1(salt, 808) : 2.6 + 2 * H1(salt, 808)) : 1; // a stadium infield is mown
