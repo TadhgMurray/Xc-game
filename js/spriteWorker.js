@@ -1,0 +1,15 @@
+// Sprites made ahead off the page's thread (render/spriteBake.js): a description in, its pixels back, moved rather
+// than copied. Drawn on a canvas of the worker's own, the same way the page draws them.
+
+import { drawOf, spritePixels } from './render/spriteBake.js';
+
+globalThis.onmessage = (/** @type {MessageEvent} */ e) => {
+  const { id, box, f, o, sun, spec } = e.data;
+  try {
+    const { px, pp } = spritePixels(box, f, drawOf(spec), o, sun);
+    // (px is the array the canvas was read into, or one of its own: never shared with the next bake; pp is px at f 1)
+    globalThis.postMessage({ id, px, pp: pp === px ? null : pp }, { transfer: pp === px ? [px.buffer] : [px.buffer, pp.buffer] });
+  } catch (err) {
+    globalThis.postMessage({ id, err: String(/** @type {any} */ (err)?.stack ?? err) });
+  }
+};
