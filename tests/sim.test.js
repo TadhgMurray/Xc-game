@@ -211,5 +211,7 @@ await import('./onCourse.test.js');
 await import('./room.test.js');
 // never stuck: a way on in every race (the finished card, the results) and every week, careers played at random
 await import('./stuck.test.js');
+// steering: Manual holds your line until you steer, Assist hands it to the AI when you let go
+await import('./steer.test.js');
 // American spelling and usage everywhere the player reads, in the comments and the README (tools/usspell.mjs)
 await import('./usspell.test.js');

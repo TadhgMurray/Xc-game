@@ -24,7 +24,7 @@ export function holdCtrls(race) {
 
 /** what the host sends for a runner's controls @param {Ctrl} c */
 export function packCtrl(c) {
-  const sw = (c.surge ? 1 : 0) | (c.follow ? 2 : 0) | (c.auto ? 4 : 0) | (c.touched ? 8 : 0) | (c.dip ? 16 : 0);
+  const sw = (c.surge ? 1 : 0) | (c.follow ? 2 : 0) | (c.auto ? 4 : 0) | (c.touched ? 8 : 0) | (c.dip ? 16 : 0) | (c.steerAssist === false ? 32 : 0);
   const effort = c.dialSet ? Math.round((c.effort ?? 1) * 1000) : -1;
   const steer = Math.sign(c.steer ?? 0);
   return { effort, sw, steer, key: `${effort}|${sw}|${steer}` };
@@ -41,7 +41,7 @@ export function applyLockChanges(race, rid, chs) {
     applyInput(/** @type {any} */ (race), /** @type {any} */ (r), {
       rid, effort: ch.effort >= 0 ? ch.effort / 1000 : null,
       surge: !!(ch.sw & 1), follow: !!(ch.sw & 2), auto: !!(ch.sw & 4),
-      touched: !!(ch.sw & 8), dip: !!(ch.sw & 16), steer: ch.steer, resync: false,
+      touched: !!(ch.sw & 8), dip: !!(ch.sw & 16), steer: ch.steer, resync: false, steerAssist: !(ch.sw & 32),
     });
   }
 }

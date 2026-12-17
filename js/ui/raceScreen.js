@@ -97,6 +97,9 @@ const MODE_HOW = {
   watch: () => '',
 };
 
+/** The steering setting: manual unless the assist was picked. @returns {'manual' | 'assist'} */
+export const steerPref = () => (store.get('harrier.steer') === 'assist' ? 'assist' : 'manual');
+
 /** (exported for tests/stuck.test.js) */
 export class RaceView {
   /** @param {App} app @param {RaceOpts} opts */
@@ -128,6 +131,10 @@ export class RaceView {
     this.ctrl = this.P?.ctrl;
     this.assist = /** @type {Assist | null} */ (store.get('harrier.assist')) ?? 'full';
     this.applyAssist();
+    /** steering: 'manual' (the default: your runner holds its line until you steer) or 'assist' (the AI picks the line
+     * once you've let go for a few seconds) */
+    this.steerMode = steerPref();
+    this.applySteer();
     /** @type {number | undefined} */
     this.holdTimer = undefined;
     /** @type {number | undefined} */
@@ -264,6 +271,7 @@ export class RaceView {
     if (d.sp) this.setSpeed(Number(d.sp));
     if (d.act === 'follow' || d.act === 'auto') this.toggle(d.act);
     if (d.assist) this.pickAssist(b, d.assist);
+    if (d.steermode) this.pickSteer(d.steermode);
     if (d.mo) this.answer(d.mo === 'yes');
     if (d.cam) this.setCam(/** @type {Cam} */ (d.cam));
     if (b.id === 'h-pause') this.togglePause();
@@ -277,6 +285,18 @@ export class RaceView {
   pickAssist(b, a) {
     this.assist = /** @type {Assist} */ (a); store.set('harrier.assist', a); this.applyAssist();
     for (const x of $$('[data-assist]', this.root)) x.classList.toggle('on', x === b);
+  }
+  /** @param {string} m */
+  pickSteer(m) {
+    this.steerMode = m === 'assist' ? 'assist' : 'manual'; store.set('harrier.steer', this.steerMode); this.applySteer();
+    for (const x of $$('[data-steermode]', this.root)) x.classList.toggle('on', x.dataset.steermode === this.steerMode);
+  }
+  /** The steering setting on the runners this screen moves (each human in a race on one screen; online, your own:
+   * the others' come with their inputs). The sim reads it from the runner's ctrl. */
+  applySteer() {
+    if (this.mode !== 'player') return;
+    const { race } = this, on = this.steerMode === 'assist';
+    for (const r of race.humans) if (r.ctrl && (!race.online || r.ath.id === race.localId)) r.ctrl.steerAssist = on;
   }
   /** @param {HTMLElement} b @param {string} t */
   pickTab(b, t) {
@@ -438,7 +458,7 @@ export class RaceView {
     // (the pause sheet took the place of the finished card, See results and Watch the rest: back it comes)
     if (!state.paused) { this.closeOverlay(); if (state.playerDoneShown && !state.spectating) this.playerDone(); return; }
     const { race, mode, scene } = this;
-    const ov = this.overlay(pauseHtml(race, mode === 'player' ? this.controlsSec() : ''));
+    const ov = this.overlay(pauseHtml(race, mode === 'player' ? this.controlsSec() : '', mode === 'player' ? this.steerMode : null));
     ov.onclick = (e) => {
       const o = hit(e, '[data-o]')?.dataset.o;
       if (o === 'resume') this.togglePause();
@@ -456,7 +476,7 @@ export class RaceView {
   startSequence() {
     const player = this.mode === 'player';
     const intro = this.overlay(startHtml(this.race, { brief: this.brief(), how: MODE_HOW[this.mode](this), assist: player ? this.assist : null,
-      sim: !player }));
+      steer: player ? this.steerMode : null, sim: !player }));
     intro.onclick = (e) => {
       const o = hit(e, '[data-o]')?.dataset.o; if (!o) return;
       if (o === 'sim') { this.closeOverlay(); this.finishNow(); return; }

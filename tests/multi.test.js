@@ -117,7 +117,7 @@ test('snapshots and controls survive the trip and are checked on arrival', () =>
   assert.equal(P.decodeWireFrame('nope', race.runners.length), null);
   // controls: only what a runner may change, clamped
   const inp = P.decodeInput(JSON.parse(JSON.stringify(P.encodeInput(3, { effortSet: true, effort: 1.23, surge: true, steer: -1, touched: true }))));
-  assert.deepEqual(inp, { rid: 3, effort: 1.23, surge: true, follow: false, auto: false, touched: true, dip: false, steer: -1, resync: false });
+  assert.deepEqual(inp, { rid: 3, effort: 1.23, surge: true, follow: false, auto: false, touched: true, dip: false, steer: -1, resync: false, steerAssist: true });
   assert.equal(P.decodeInput(P.encodeInput(3, { resync: true })).resync, true, 'a guest that has drifted asks for snapshots');
   assert.equal('rs' in P.encodeInput(3, { surge: true }), false, 'and only then: no extra bytes otherwise');
   // over the relay: controls and a racing guest's hello as a few bytes, read back the same
@@ -262,7 +262,7 @@ for (const [kind, start] of RELAYS) test(`${kind}: the relay passes messages bet
     G.sendInput(P.encodeInput(lobby.rid, { effortSet: true, effort: 1.02, surge: true, steer: 1, resync: true }));
     await until(() => frames.length && inputs.length);
     assert.deepEqual(frames[0], { rid: lobby.rid, tick: 42, cd: 0, sp: 2, ck: 0xbeef, changes: [{ tick: 41, idx: 3, effort: 1025, sw: 9, steer: -1 }] });
-    assert.deepEqual(inputs[0], { rid: lobby.rid, effort: 1.02, surge: true, follow: false, auto: false, touched: false, dip: false, steer: 1, resync: true });
+    assert.deepEqual(inputs[0], { rid: lobby.rid, effort: 1.02, surge: true, follow: false, auto: false, touched: false, dip: false, steer: 1, resync: true, steerAssist: true });
     for (let i = 0; i < 4; i++) G.hello();
     await until(() => spyBin.some((u) => u[0] === 0x80));
     await new Promise((r) => setTimeout(r, 100));

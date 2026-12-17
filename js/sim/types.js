@@ -130,8 +130,9 @@
 /**
  * A human runner's controls.
  * @typedef {{ auto: boolean, effort: number, surge: boolean, follow: boolean, touched?: boolean,
- *   dialSet?: boolean, base?: number, steer?: number, dip?: boolean, held?: boolean, kick?: boolean }} Ctrl
- * (kick: the finishing kick, latched: top speed to the line, moments.js)
+ *   dialSet?: boolean, base?: number, steer?: number, dip?: boolean, held?: boolean, kick?: boolean, steerAssist?: boolean }} Ctrl
+ * (kick: the finishing kick, latched: top speed to the line, moments.js; steerAssist: false for manual steering,
+ * the runner holds its line until steered; unset or true, the AI picks the line after a few seconds without steering)
  */
 
 /** @typedef {{ t0: number, dur: number, side: number }} Fall */

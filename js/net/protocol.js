@@ -17,7 +17,7 @@ import { clamp } from '../util.js';
 /** @typedef {{ ph: Phase, pl: Player[], setup: Setup, rid: number, res: { rid: number, fin: number[] } | null, ck: number,
  *   code: string, name: string, pub: boolean, out: string[], chat: ChatLine[], prev?: string }} Lobby */
 /** @typedef {{ auto?: boolean, follow?: boolean, surge?: boolean, touched?: boolean, effort?: number, steer?: number,
- *   base?: number, dialSet?: boolean, dip?: boolean }} Ctrl */
+ *   base?: number, dialSet?: boolean, dip?: boolean, steerAssist?: boolean }} Ctrl */
 /** @typedef {{ idx: number, s: number, l: number, lt?: number, v: number, w: number, ph: { dprime: number }, done: boolean,
  *   bonk: boolean, fall?: { side: number } | null, blocked: boolean, draft: boolean, lean?: number, ctrl: Ctrl | null,
  *   target?: number, contact?: number, bonks?: number, dipAt?: number | null }} NetRunner */
@@ -400,12 +400,15 @@ export function encodeLockstepFrame({ rid, tick, cd = null, sp = null, ck = 0, c
     W.uv(list.length);
     for (const ch of list) {
       W.uv(Math.max(0, tick - ch.tick)); W.uv(ch.idx); W.sv(ch.effort);
-      W.u8((ch.sw & 0x1f) | (((Math.sign(ch.steer) + 1) & 3) << 5));
+      // (bit 7: sw 32, manual steering; a client a version older reads the low bits only)
+      W.u8((ch.sw & 0x1f) | (((Math.sign(ch.steer) + 1) & 3) << 5) | (ch.sw & 32 ? 128 : 0));
     }
   }
   return W.finish();
 }
 
+/** a change's switches from its wire byte (bit 7: manual steering, sw 32) @param {number} b */
+const swOf = (b) => (b & 0x1f) | (b & 128 ? 32 : 0);
 /** @param {Uint8Array} bytes @param {number} n @returns {LockFrame | null} */
 function decodeLockBytes(bytes, n) {
   if (bytes.length < 6 || bytes[0] !== LOCKSTEP_MAGIC) return null;
@@ -422,7 +425,7 @@ function decodeLockBytes(bytes, n) {
     if (R.isBad()) return null;
     const st = ((b >> 5) & 3) - 1;
     if (idx < n && back <= tick) {
-      changes.push({ tick: tick - back, idx, effort: eff >= 0 ? int(eff, 700, 1400, 1000) : -1, sw: b & 0x1f, steer: st === 1 || st === -1 ? st : 0 });
+      changes.push({ tick: tick - back, idx, effort: eff >= 0 ? int(eff, 700, 1400, 1000) : -1, sw: swOf(b), steer: st === 1 || st === -1 ? st : 0 });
     }
   }
   return { rid, tick, cd, sp, ck, changes };
@@ -451,7 +454,8 @@ export function decodeWireFrame(m, n) {
 /** @param {number} rid @param {Partial<Ctrl> & { effortSet?: boolean, resync?: boolean }} c */
 export function encodeInput(rid, c) {
   const b = (c.surge ? 1 : 0) | (c.follow ? 2 : 0) | (c.auto ? 4 : 0) | (c.touched ? 8 : 0) | (c.dip ? 16 : 0);
-  const m = { v: PROTO, rid, e: c.effortSet ? Math.round((c.effort ?? 1) * 1000) : -1, b, st: Math.sign(c.steer ?? 0) };
+  const m = { v: PROTO, rid, e: c.effortSet ? Math.round((c.effort ?? 1) * 1000) : -1, b, st: Math.sign(c.steer ?? 0),
+    ...(c.steerAssist === false ? { sm: 1 } : {}) }; // sm: manual steering (absent, from an older client: the assist)
   return c.resync ? { ...m, rs: 1 } : m;
 }
 /** @param {{ to: string, e?: number, ed?: number }} h */
@@ -476,7 +480,7 @@ export function unpackHello(u) {
 /** @param {ReturnType<typeof encodeInput>} m */
 export function packInput(m) {
   const W = new BinWriter(12);
-  W.u8(INPUT_MAGIC); W.uv(m.rid); W.sv(m.e); W.u8((m.b & 31) | ('rs' in m && m.rs ? 32 : 0)); W.u8(m.st + 1);
+  W.u8(INPUT_MAGIC); W.uv(m.rid); W.sv(m.e); W.u8((m.b & 31) | ('rs' in m && m.rs ? 32 : 0) | ('sm' in m && m.sm ? 64 : 0)); W.u8(m.st + 1);
   return W.finish();
 }
 /** @param {Uint8Array} u */
@@ -484,7 +488,7 @@ export function unpackInput(u) {
   if (u.length < 5 || u[0] !== INPUT_MAGIC) return null;
   const R = new BinReader(u); R.u8();
   const rid = R.uv(), e = R.sv(), b = R.u8(), st = R.u8() - 1;
-  return R.isBad() ? null : { v: PROTO, rid, e, b: b & 31, st, ...(b & 32 ? { rs: 1 } : {}) };
+  return R.isBad() ? null : { v: PROTO, rid, e, b: b & 31, st, ...(b & 32 ? { rs: 1 } : {}), ...(b & 64 ? { sm: 1 } : {}) };
 }
 /** @typedef {NonNullable<ReturnType<typeof decodeInput>>} Input */
 /** @param {unknown} m */
@@ -494,6 +498,7 @@ export function decodeInput(m) {
   return {
     rid: /** @type {number} */ (m.rid), effort, surge: !!(b & 1), follow: !!(b & 2), auto: !!(b & 4),
     touched: !!(b & 8), dip: !!(b & 16), steer: m.st === 1 || m.st === -1 ? m.st : 0, resync: m.rs === 1,
+    steerAssist: m.sm !== 1,
   };
 }
 /** @param {Parameters<typeof applyInput>[0]} race @param {NetRunner} r @param {Ctrl} c @param {number} e */
@@ -510,4 +515,5 @@ export function applyInput(race, r, inp) {
   c.surge = inp.surge; c.follow = inp.follow && !inp.auto; c.auto = inp.auto;
   if (inp.steer !== (c.steer ?? 0)) { c.steer = inp.steer; if (!inp.steer) r.lt = r.l; }
   if (inp.dip && race.D - r.s < 8 && r.dipAt == null) c.dip = true;
+  c.steerAssist = inp.steerAssist !== false;
 }

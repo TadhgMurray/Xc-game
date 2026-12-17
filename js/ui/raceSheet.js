@@ -154,28 +154,31 @@ const chips = (lbl, attr, o, cur) => `<div class="assist"><span class="lbl">${lb
 /** @param {string} cur */
 const assistPicker = (cur) => chips('Assists', 'assist', [['full', 'Full', 'Pace arrow, auto-pace'], ['hints', 'Hints', 'Warnings only'], ['none', 'None', 'Gauge only']], cur);
 
+/** Steering: manual (the default) or the assist. @param {string} cur */
+export const steerPicker = (cur) => chips('Steering', 'steermode', [['manual', 'Manual', 'Holds your line until you steer'], ['assist', 'Assist', 'Picks a line and gaps when you let go']], cur);
+
 /** @param {Race} race @param {Runner} P */
 export const doneHtml = (race, P) => `<div class="card done"><h3><span class="lcd">${ordinal(P.place)}</span> <span class="lcd">${fmtTime(P.time)}</span></h3><p>${P.place === 1 ? 'You won.' : `${fmtTime((P.time ?? 0) - (race.results()[0].r.time ?? 0))} behind the winner.`} ${race.runners.length - race.finishers.length} still running.</p>
         <div class="btn-row"><button class="btn go" data-o="res">See results</button><button class="btn" data-o="watch">Watch the rest</button></div></div>`;
 
-/** @param {Race} race @param {string} controls the controls section, for a player */
-export const pauseHtml = (race, controls) => `<div class="card sheetc"><div class="st-head"><h3>Paused</h3>${factsRow([['Clock', fmtTime(race.t, 0)], ['Race', `${race.div.short} ${distLabel(race)}`], ['Where', race.course.name]])}</div>
-        <div class="st-body">${controls}<div class="st-sec"><h4>Settings</h4>${sound.panel()}${music.panel()}</div></div>
+/** @param {Race} race @param {string} controls the controls section, for a player @param {string | null} [steer] the steering setting, for a player */
+export const pauseHtml = (race, controls, steer = null) => `<div class="card sheetc"><div class="st-head"><h3>Paused</h3>${factsRow([['Clock', fmtTime(race.t, 0)], ['Race', `${race.div.short} ${distLabel(race)}`], ['Where', race.course.name]])}</div>
+        <div class="st-body">${controls}<div class="st-sec"><h4>Settings</h4>${steer ? steerPicker(steer) : ''}${sound.panel()}${music.panel()}</div></div>
         <div class="st-foot"><button class="btn go" data-o="resume">Resume</button><button class="btn" data-o="sim">Sim to finish</button><button class="btn ghost" data-o="quit">Leave race</button><button class="report-link" data-o="report">Report a problem</button></div></div>`;
 
 /**
  * The start sheet: the race in a header strip, what to know on the left, how to run it on the right.
- * @param {Race} race @param {{ brief: string, how: string, assist: string | null, sim: boolean }} o
- * assist: the assist picker's choice, for a player
+ * @param {Race} race @param {{ brief: string, how: string, assist: string | null, steer?: string | null, sim: boolean }} o
+ * assist: the assist picker's choice, for a player; steer: the steering setting, for a player
  */
-export function startHtml(race, { brief, how, assist, sim }) {
+export function startHtml(race, { brief, how, assist, steer = null, sim }) {
   const note = courseNote(race);
   return `<div class="card sheetc">
       <div class="st-head" style="${courseLook(race.course)}"><h3>${esc(race.course.name)}</h3>
         ${factsRow([['Where', race.course.place], ['Race', `${race.div.label}, ${distLabel(race)}`], ['Starters', race.runners.length], ['Weather', race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`]])}</div>
       <div class="st-body">
         <div>${brief}${race.forecast || note ? `<div class="st-sec"><h4>Course</h4>${race.forecast ? forecastBlock(race.forecast) : ''}${note}</div>` : ''}</div>
-        <div>${how}<div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${sound.panel()}${music.panel()}</div></div>
+        <div>${how}<div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${steer ? steerPicker(steer) : ''}${sound.panel()}${music.panel()}</div></div>
       </div>
       <div class="st-foot"><button class="btn go" data-o="go">To the line</button>${sim ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`;
 }
