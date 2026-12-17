@@ -1,1 +1,1 @@
-{"id": "dannehl", "lat": 42.642, "lon": -87.866, "A": [[0.9906628942830736, 0, -888.7977259283081], [0, 0.9906628942830736, 280.4403670826548]], "mean": 0, "scale": 0.9906628942830736, "src": "official 5K course map, placed on the roads round it and snapped to OpenStreetMap's paths"}
+{"id": "dannehl", "lat": 42.642, "lon": -87.866, "A": [[0.9762613643546165, 0, -862.066744935769], [0, 0.9762613643546165, 280.1921965913366]], "mean": 0, "scale": 0.9762613643546165, "src": "UW-Parkside 5K course map, placed on the lanes and paths on the ground"}

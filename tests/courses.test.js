@@ -156,7 +156,7 @@ test('the re-traced courses have no folds or jumps in their plans', () => {
 });
 
 // The three US high-school courses from lidar: Belmont Plateau (traced from its OpenStreetMap
-// route), McAlpine and Dannehl (official maps laid on the park paths by hand).
+// route), McAlpine and Dannehl (traced in the order of their official course maps).
 test('Belmont Plateau, McAlpine and Dannehl: 5K courses, sources, calendars and times', () => {
   for (const id of ['belmont', 'mcalpine', 'dannehl']) {
     const c = courseById(id);
@@ -165,7 +165,7 @@ test('Belmont Plateau, McAlpine and Dannehl: 5K courses, sources, calendars and 
     assert.ok(c.elev.length >= 240, `${id} heights every 20 m`);
   }
   assert.ok(!courseById('belmont').source.approx, 'Belmont is traced');
-  for (const id of ['mcalpine', 'dannehl']) assert.ok(courseById(id).source.approx, `${id} is laid out by hand`);
+  for (const id of ['mcalpine', 'dannehl']) assert.ok(!courseById(id).source.approx, `${id} is traced from its course map`);
   assert.equal(REGIONS.Northeast.invite, 'belmont');
   assert.equal(REGIONS.Midwest.regional, 'dannehl', 'the Midwest regional at Kenosha, as Foot Locker Midwest');
   const se = PROGRAMS.find((p) => p.region === 'Southeast');
@@ -178,7 +178,7 @@ test('Belmont Plateau, McAlpine and Dannehl: 5K courses, sources, calendars and 
 });
 
 // Five more US courses from lidar: the Pennsylvania and Ohio state meet courses (Hershey traced from
-// its mapped course paths, Obetz laid out by hand from the state meet map) and three NCAA regional
+// its mapped course paths, Obetz traced from the state meet map) and three NCAA regional
 // courses laid out by hand on their mapped lanes (Rim Rock Farm, West Windsor, Dale Watts).
 test('Hershey, Obetz, Rim Rock, West Windsor and Watts: distances, sources, calendars and times', () => {
   const D = (id, div) => raceDistance(courseById(id), div);
@@ -191,7 +191,8 @@ test('Hershey, Obetz, Rim Rock, West Windsor and Watts: distances, sources, cale
   for (const id of ['rimrock', 'watts']) { assert.equal(D(id, 'colM'), 10000); assert.equal(D(id, 'colW'), 6000); }
   assert.equal(D('westwindsor', 'colM'), 8000);
   assert.ok(!courseById('hershey').source.approx, 'Hershey follows its mapped course paths');
-  for (const id of ['obetz', 'rimrock', 'westwindsor', 'watts']) assert.ok(courseById(id).source.approx, `${id} is laid out by hand`);
+  assert.ok(!courseById('obetz').source.approx, 'Obetz is traced from the state meet course map');
+  for (const id of ['rimrock', 'westwindsor', 'watts']) assert.ok(courseById(id).source.approx, `${id} is laid out by hand`);
   assert.equal(REGIONS.Northeast.state, 'hershey', 'the PIAA championships at Hershey');
   assert.equal(REGIONS.Midwest.state, 'obetz', 'the OHSAA championships at Fortress Obetz');
   const reg = (region) => collegeCareerSchedule(PROGRAMS.find((p) => p.region === region), 1).find((e) => e.meet?.key === 'regional')?.meet.course;
