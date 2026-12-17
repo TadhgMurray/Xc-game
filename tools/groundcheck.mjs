@@ -8,9 +8,12 @@
 //         sharper than the profile's own
 //   wild  how far the ground anywhere strays outside the course's own range of heights (m): 0
 //   ms    how long the ground takes to build
+//   tuft  the grass tuft (stone, leaf) drawn furthest off the ground drawn under it, the camera behind a runner every
+//         40 m round the course (m at its distance, + above the ground, - sunk into it): 0 (details())
+//   edge  how far off the ground under it anything standing at the course's edge or beside it stands (m): 0
 // --old: as drawn without the shared ground (each stretch on its own profile), to compare.
-// Exits 1 if any course fails: meet over 0.05 m, a kink over 0.05 that is also sharper than the profile's own, or
-// wild over 2 m.
+// Exits 1 if any course fails: meet over 0.05 m, a kink over 0.05 that is also sharper than the profile's own,
+// wild over 2 m, or a tuft or edge over 0.05 m.
 import { RNG } from '../js/util.js';
 import { COURSES, raceDistance } from '../js/data/courses.js';
 import { Race } from '../js/sim/race.js';
@@ -19,7 +22,8 @@ import { makeField, scoringFor } from '../js/game/fields.js';
 import { ChaseView, EX } from '../js/render/chase.js';
 import { demOf } from '../js/render/aerialTerrain.js';
 import { chasePlan } from '../js/render/chasePlan.js';
-import { setBend, setStretch } from '../js/render/ground.js';
+import { setBend, setStretch, meshZ } from '../js/render/ground.js';
+import { ChaseScenery } from '../js/render/chaseScenery.js';
 
 const args = process.argv.slice(2), old = args.includes('--old'), json = args.includes('--json');
 const bi = args.indexOf('--bend');
@@ -110,15 +114,61 @@ export function check(course) {
   return { id: course.id, meet: worst, meanMeet: n ? sum / n : 0, overlaps: n, bad, shape, kink, kinkAt, own, wild, ms, top };
 }
 
+/**
+ * What lies and stands on the ground near the lens, against the ground drawn under it, the camera behind a runner every
+ * `step` meters round the course: each grass tuft, stone and leaf (drawn over the 3D picture, ChaseScenery.tufts) where
+ * it lands on the picture, and the ground's own point there (the one ground's mesh, as chaseGL.js draws it), the
+ * difference in meters at its distance (+: standing in the air above the ground, -: sunk into it); and the stakes,
+ * rope, fans, barriers and arches standing at the course's edge (ChaseView.edge) against the mesh under them.
+ * @param {any} course @param {number} [step]
+ */
+export function details(course, step = 40) {
+  const { cv, tr } = viewOf(course), D = tr.D, G = cv.gnd, W = 1280, Hv = 548;
+  if (!G) return { id: course.id, n: 0, worst: 0, worstAt: '', edge: 0, mean: 0 };
+  // (nothing drawn: the paths and the picture only take what's put on them)
+  const g = /** @type {any} */ (globalThis);
+  g.Path2D ??= class { moveTo() {} lineTo() {} quadraticCurveTo() {} closePath() {} ellipse() {} };
+  const ctx = /** @type {any} */ (new Proxy({}, { get: (_o, k) => (k === 'getTransform' ? () => ({ a: 1 }) : () => {}), set: () => true }));
+  Object.assign(cv.sc, { W, H: 720, insetBottom: 720 - Hv });
+  const scn = /** @type {any} */ (Object.create(ChaseScenery.prototype));
+  Object.assign(scn, { cv, sc: cv.sc, th: course.theme, real: false, aerial: null });
+  cv.scn = scn; cv.scrub = null;
+  let worst = 0, worstAt = '', n = 0, sum = 0, cam = 0;
+  scn.probe = (/** @type {number} */ s, /** @type {number} */ off, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ k) => {
+    const [wx, wy] = cv.side(cv.at(s), off), p = cv.proj(wx, wy, meshZ(G, wx, wy));
+    if (!p || p.d < 2) return; // (right at the lens: below the picture)
+    const dz = (p.y - y) / k; // meters above the ground drawn there
+    n++; sum += Math.abs(dz);
+    if (Math.abs(dz) > Math.abs(worst)) { worst = dz; worstAt = `cam ${cam} s ${s.toFixed(1)} off ${off.toFixed(1)}`; }
+  };
+  for (cam = 20; cam < D - 10; cam += step) {
+    cv.sc.follow = { s: cam, l: cv.hw(cam) };
+    cv.lastF = null; cv.setCamera(0); cv.lens(W, Hv);
+    scn.tufts(ctx, () => Hv);
+  }
+  // what stands at the course's edge, and beside it
+  let edge = 0;
+  for (let s = 0; s < D; s += 1) {
+    const q = { a: cv.at(s), z: cv.z(s), s }, hw = cv.hw(s);
+    for (const o of [hw, hw + 0.2, hw + 0.7, hw + 1.2, hw + 2.5, hw + 4]) for (const sd of [-1, 1]) {
+      const [x, y, z] = cv.edge(q, sd * o);
+      edge = Math.max(edge, Math.abs(z - meshZ(G, x, y)));
+    }
+  }
+  return { id: course.id, n, worst, worstAt, mean: n ? sum / n : 0, edge };
+}
+
 const isMain = import.meta.url === `file://${process.argv[1]}`;
 const out = [];
 let fail = false;
 for (const c of isMain ? courses : []) {
   const r = check(c);
   out.push(r);
-  const ok = r.meet <= 0.05 && r.kink <= Math.max(0.05, r.own * 1.1) && r.wild <= 2;
+  const d = old ? null : details(c);
+  Object.assign(r, d ? { tuft: d.worst, tuftAt: d.worstAt, edge: d.edge } : {});
+  const ok = r.meet <= 0.05 && r.kink <= Math.max(0.05, r.own * 1.1) && r.wild <= 2 && (!d || (Math.abs(d.worst) <= 0.05 && d.edge <= 0.05));
   if (!ok) fail = true;
-  if (!json) console.log(`${ok ? 'ok  ' : 'FAIL'} ${r.id.padEnd(11)} meet ${r.meet.toFixed(2)} (mean ${r.meanMeet.toFixed(3)}, ${r.bad}/${r.overlaps} over 5 cm)  shape ${r.shape.toFixed(2)}  kink ${r.kink.toFixed(3)} (profile ${r.own.toFixed(3)})  wild ${r.wild.toFixed(1)}  ${Math.round(r.ms)} ms  ${r.top.join(' ')}`);
+  if (!json) console.log(`${ok ? 'ok  ' : 'FAIL'} ${r.id.padEnd(11)} meet ${r.meet.toFixed(2)} (mean ${r.meanMeet.toFixed(3)}, ${r.bad}/${r.overlaps} over 5 cm)  shape ${r.shape.toFixed(2)}  kink ${r.kink.toFixed(3)} (profile ${r.own.toFixed(3)})  wild ${r.wild.toFixed(1)}${d ? `  tuft ${d.worst.toFixed(2)}  edge ${d.edge.toFixed(2)}` : ''}  ${Math.round(r.ms)} ms  ${r.top.join(' ')}`);
 }
 if (json && isMain) console.log(JSON.stringify(out));
 if (isMain) process.exitCode = fail ? 1 : 0;

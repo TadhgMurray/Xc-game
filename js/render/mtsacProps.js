@@ -6,7 +6,6 @@
 
 import { shade } from '../util.js';
 import { rnd as H1 } from './pixelGround.js';
-import { groundZ } from './ground.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Frame} Frame */
@@ -344,7 +343,7 @@ const W3 = (v, s, off, h) => {
   const k = off * 4096 + h, row = M?.get(s), hit = row?.get(k);
   if (hit) return [hit[0], hit[1], hit[2]];
   const [x, y] = v.side(v.at(s), off), g = model ? null : v.gnd; // (on the ground where it stands)
-  /** @type {Vec3} */ const p = [x, y, (g ? groundZ(g, x, y) : v.z(s)) + h];
+  /** @type {Vec3} */ const p = [x, y, (g ? v.landZ(x, y) : v.z(s)) + h];
   if (M) {
     if (M.size > 60000) M.clear();
     if (row) row.set(k, p); else M.set(s, new Map([[k, p]]));
@@ -486,10 +485,10 @@ function worldFences(v) {
     for (let k = 0; k < m; k++) {
       const p = [a[0] + ((b[0] - a[0]) * k) / m, a[1] + ((b[1] - a[1]) * k) / m];
       const q = [a[0] + ((b[0] - a[0]) * (k + 1)) / m, a[1] + ((b[1] - a[1]) * (k + 1)) / m];
-      const zz = G ? groundZ(G, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2) : z;
+      const zz = G ? v.landZ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) : z;
       if (!open(p[0], p[1]) && !open(q[0], q[1])) out.push([p, q, zz, 'chain']);
     }
-    out.push([a, a, G ? groundZ(G, a[0], a[1]) : z, 'pole']);
+    out.push([a, a, G ? v.landZ(a[0], a[1]) : z, 'pole']);
   }
   fenceCache.set(v, out);
   return out;

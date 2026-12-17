@@ -74,10 +74,12 @@ export { gridZ, meshZ }; // (ground.js: the worker making the roads (buildJobs.j
  */
 export function landOf(v) {
   const G = /** @type {Ground} */ (v.gnd), T = v.terrain;
-  if (!T) return (x, y) => gridZ(G, x, y);
+  // (the mesh's own triangles, as meshZ has them: straight across each cell between its four corners, the middle of a
+  // cell on a bending slope was a few centimeters off the triangles drawn there)
+  if (!T) return (x, y) => meshZ(G, x, y);
   return (x, y) => {
     const e = Math.min(x - G.x0, G.x0 + G.nx * G.C - x, y - G.y0, G.y0 + G.ny * G.C - y);
-    return e >= 60 ? gridZ(G, x, y) : terrainZ(T, x, y);
+    return e >= 60 ? meshZ(G, x, y) : terrainZ(T, x, y);
   };
 }
 
