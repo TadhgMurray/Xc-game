@@ -5,6 +5,9 @@ import { esc, clamp } from '../util.js';
 import { ATTRS, TACTICS } from '../sim/athlete.js';
 import { HS_TEAMS } from '../data/names.js';
 import { REGIONS } from '../game/schedule.js';
+import { statesLine } from '../game/regions.js';
+import { hsSchool } from '../game/schools.js';
+import { facilitiesLabel } from '../game/programs.js';
 import * as K from '../game/career.js';
 import { frameOf } from '../render/pixel.js';
 import { runnerFrames } from './look.js';
@@ -80,6 +83,14 @@ export function animateRunner(cv, getAth, getTeam, bg = '#0f3d2e') {
   requestAnimationFrame(loop);
 }
 
+/** A high school's program and facilities, in words. @param {string} short */
+function hsLine(short) {
+  const h = hsSchool(short);
+  const prog = h.prestige >= 70 ? 'Strong program' : h.prestige >= 56 ? 'Solid program' : 'Small program';
+  return `${prog} (prestige ${h.prestige}): ${h.prestige >= 63 ? 'a stronger team around you' : 'you may be its best runner'}. `
+    + `Facilities: ${facilitiesLabel(h.facilities).toLowerCase()}${h.facilities >= 3 ? ' (fewer injuries)' : ''}.`;
+}
+
 /** @param {Choice} st @param {string} [backLabel] where the back button goes */
 function createHtml(st, backLabel = 'Menu') {
   const schools = SCHOOLS[st.region];
@@ -100,9 +111,11 @@ function createHtml(st, backLabel = 'Menu') {
               <div><label class="label" for="c-first">First name</label><input type="text" id="c-first" value="${esc(st.first)}" maxlength="16"></div>
               <div><label class="label" for="c-last">Last name</label><input type="text" id="c-last" value="${esc(st.last)}" maxlength="18"></div>
               <div><span class="label">Division</span><div class="seg" data-k="sex"><button data-v="M" class="${st.sex === 'M' ? 'on' : ''}">Boys</button><button data-v="F" class="${st.sex === 'F' ? 'on' : ''}">Girls</button></div></div>
-              <div><span class="label">Region</span><div class="seg" data-k="region">${Object.keys(REGIONS).map((r) => `<button data-v="${r}" class="${st.region === r ? 'on' : ''}">${r}</button>`).join('')}</div></div>
+              <div><label class="label" for="c-region">Region</label><select id="c-region">${Object.keys(REGIONS).map((r) => `<option value="${r}" ${st.region === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+              <div class="full muted" style="font-size:14px;margin-top:-6px">${esc(statesLine(st.region))}</div>
               <div class="full"><label class="label" for="c-school">High school</label><select id="c-school">${schools.map((s, i) => `<option value="${i}" ${i === st.school ? 'selected' : ''}>${esc(s[0])}</option>`).join('')}</select>
-                <div class="muted" style="font-size:14px;margin-top:6px">Home courses: ${REGIONS[st.region].courses.map((id) => courseOf(id)?.name).join(', ')}</div></div>
+                <div class="muted" style="font-size:14px;margin-top:6px">${hsLine(schools[st.school][1])}</div>
+                <div class="muted" style="font-size:14px;margin-top:4px">Home courses: ${REGIONS[st.region].courses.map((id) => courseOf(id)?.name).join(', ')}</div></div>
             </div>
             <div><span class="label">Talent</span><div class="plan-grid">${Object.entries(TALENT).map(([k, t]) => `<button class="plan ${st.talent === k ? 'on' : ''}" data-talent="${k}"><b>${t.label}</b><span>${t.sub}</span></button>`).join('')}</div></div>
             <div><span class="label">Type of runner</span><div class="plan-grid">${Object.entries(ARCHETYPES).map(([k, t]) => `<button class="plan ${st.archetype === k ? 'on' : ''}" data-arch="${k}"><b>${t.label}</b><span>${t.sub}</span></button>`).join('')}</div></div>
@@ -143,6 +156,7 @@ export function createCareer(app, start, back) {
   page.onchange = (e) => {
     const t = /** @type {HTMLSelectElement} */ (e.target);
     if (t.id === 'c-school') { sync(); st.school = Number(t.value); render(); }
+    if (t.id === 'c-region' && Object.hasOwn(REGIONS, t.value)) { sync(); st.region = /** @type {Region} */ (t.value); st.school = 0; render(); }
   };
   page.oninput = (e) => {
     const id = /** @type {HTMLElement} */ (e.target).id;

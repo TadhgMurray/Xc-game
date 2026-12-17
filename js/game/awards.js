@@ -49,6 +49,14 @@ const RULES = [
   ['pro', ['tzurich'], 1, 1, 'Diamond League champion', 'aa'],
 ];
 const MEDAL = ['gold', 'silver', 'bronze'];
+// a Division II, III or NAIA championship's honors carry its name
+/** @param {string} label @param {string | null | undefined} meet */
+const divLabel = (label, meet) => {
+  if (!label.startsWith('NCAA')) return label;
+  if (/^NAIA/.test(meet ?? '')) return label.replace('NCAA', 'NAIA');
+  const m = /^NCAA (Division III?)\b/.exec(meet ?? '');
+  return m ? label.replace('NCAA', `NCAA ${m[1]}`) : label;
+};
 
 /**
  * The honors for one part of one season.
@@ -66,7 +74,7 @@ export function partHonors(c, s, part) {
     for (const [tier, keys, from, to, label, kind] of RULES) {
       if (h.tier !== tier || !keys.includes(h.key) || place < from || place > to) continue;
       const medal = h.key === 'worlds' ? ` (${MEDAL[place - 1]})` : '';
-      out.push({ s, part, tier, label: label + medal, kind, meet: h.meet, place,
+      out.push({ s, part, tier, label: divLabel(label, h.meet) + medal, kind, meet: h.meet, place,
         ev: h.track ? h.event : null });
     }
   }

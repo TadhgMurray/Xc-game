@@ -9,7 +9,7 @@ import * as Body from './training.js';
 import * as W from './workouts.js';
 import * as R from './recruiting.js';
 import { isIndoor } from './indoor.js';
-import { CULTURE, distanceFromHome } from './programs.js';
+import { CULTURE, distanceFromHome, lifeMorale } from './programs.js';
 import {
   note, saveCareer, current, program, progMods, thisWeek, coachPlanFor, autoPlan, copyAth, proOffer, endPart,
 } from './career.js';
@@ -136,13 +136,16 @@ function trainedWeek(c, rng, mods, report) {
   bodyWeek(c, inputs, rng, report);
   W.careerWeek(c, { week: wk, train: r, rng, report, mode: mode === 'run' ? 'train' : mode });
 }
-// college life: the team's culture, being far from home, a campus job if you have no scholarship,
-// and doing what the coach asked
+// college life: the team's culture, campus life, the classes (a harder school is a heavier load, and a
+// little more pride), being far from home, a campus job if you have no scholarship, and doing what the
+// coach asked
 /** @param {Career} c @param {{focus:string, miles:number}|null} cp the coach's plan @param {WeekReport} report */
 function collegeLife(c, cp, report) {
   const prog = program(c), a = c.ath;
   if (!prog) return;
-  a.morale += CULTURE[/** @type {keyof typeof CULTURE} */ (prog.culture)].morale;
+  a.morale += CULTURE[/** @type {keyof typeof CULTURE} */ (prog.culture)].morale + lifeMorale(prog)
+    + (prog.acad - 75) * 0.0001;
+  a.fatigue += Math.max(0, prog.acad - 75) * 0.0003;
   if (c.season === c.colStart) a.morale += distanceFromHome(c.region, prog).morale;
   a.fatigue += (c.schol && JOB_FATIGUE[c.schol]) ?? 0;
   if (cp?.focus === c.plan.focus && Math.abs(cp.miles - c.plan.miles) <= 5) { a.morale += 0.012; report.coach = true; }

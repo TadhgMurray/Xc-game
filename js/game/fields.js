@@ -4,7 +4,7 @@ import { clamp, hashStr } from '../util.js';
 import { makeAthlete } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
 import { pickStars } from '../sim/stars.js';
-import { HS_TEAMS, COLLEGES, NATIONS, PRO_CLUBS } from '../data/names.js';
+import { HS_TEAMS, COLLEGES, SMALL_COLLEGES, NATIONS, PRO_CLUBS } from '../data/names.js';
 import { DIVISIONS } from '../data/courses.js';
 
 /**
@@ -31,9 +31,10 @@ export function teamFromTuple(t, idPrefix = 't') {
   return { id: idPrefix + t[1], name: String(t[0]), short: String(t[1]), colors: [String(t[2]), String(t[3])] };
 }
 
-// `sex` limits the college pool to schools with a team of that sex.
-/** @param {Tier} tier @param {string|null} [region] @param {Sex|null} [sex] @returns {Team[]} */
-export function teamPool(tier, region, sex) {
+// `sex` limits the college pool to schools with a team of that sex, and `div` to a division (Division I
+// unless told; null: every division).
+/** @param {Tier} tier @param {string|null} [region] @param {Sex|null} [sex] @param {string|null} [div] @returns {Team[]} */
+export function teamPool(tier, region, sex, div = 'D1') {
   if (tier === 'hs') {
     const regions = region && Object.hasOwn(HS, region) ? [region] : Object.keys(HS);
     return regions.flatMap((r) => HS[r].map((t) => ({ ...teamFromTuple(t, 'h'), region: r })));
@@ -43,7 +44,8 @@ export function teamPool(tier, region, sex) {
       .map(([k, n]) => ({ id: 'n' + k, name: n.name, short: k, colors: n.colors.slice(0, 2), nation: k }));
   }
   const pr = { M: 4, F: 5 };
-  return COLLEGES.filter((c) => !sex || Number(c[pr[sex]]) > 0).map((c) => ({
+  const rows = /** @type {(string|number)[][]} */ (div === 'D1' ? COLLEGES : [...COLLEGES, ...SMALL_COLLEGES]);
+  return rows.filter((c) => (!sex || Number(c[pr[sex]]) > 0) && (!div || (c[8] ?? 'D1') === div)).map((c) => ({
     ...teamFromTuple(c, 'c'), prestige: sex ? Number(c[pr[sex]]) : Math.max(Number(c[4]), Number(c[5])),
     region: String(c[6]), conf: String(c[7]),
   }));
@@ -94,6 +96,7 @@ function teamStrength(rng, t, tier, clubs, strength) {
  * @property {Athlete[]} [avoid] runners who race alongside but are added later (a track or relay field)
  * @property {number|null} [event] a track event; null for cross country
  * @property {boolean} [stars]
+ * @property {string|null} [div] a college field's division (Division I unless told)
  */
 // Build a field. Names in the field never repeat, and stay clear of `include` and `avoid`.
 // In a senior field a team can bring real runners (js/data/stars.js) who race `event`: they take
@@ -157,7 +160,7 @@ function fieldPool(rng, o, div) {
   /** @param {string|null|undefined} r */
   const all = (r) => (clubs
     ? PRO_CLUBS.map((t) => ({ ...teamFromTuple(t, 'p'), nation: 'USA' }))
-    : teamPool(div.tier, r, div.sex)).filter((t) => !exclude.includes(t.id));
+    : teamPool(div.tier, r, div.sex, only ? null : o.div ?? 'D1')).filter((t) => !exclude.includes(t.id));
   let pool = only ? all(null).filter((t) => only.includes(t.id)) : all(o.region);
   if (!only && !clubs && pool.length < nTeams) pool = all(null);
   rng.shuffle(pool);

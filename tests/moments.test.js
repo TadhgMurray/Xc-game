@@ -130,7 +130,7 @@ test("a coach's Go: top speed from 1200 m out, and it costs a runner sent too so
 function dyn(seed = 7) {
   const r = new RNG(seed), keep = Math.random;
   Math.random = () => r.next();
-  try { return M.newDynasty({ tier: 'hs', sex: 'M', region: 'West', team: HS_TEAMS.West[0], build: 'contender', coach: 'Coach Test' }); } finally { Math.random = keep; }
+  try { return M.newDynasty({ tier: 'hs', sex: 'M', region: 'Southwest', team: HS_TEAMS.Southwest[0], build: 'contender', coach: 'Coach Test' }); } finally { Math.random = keep; }
 }
 
 test('coach events: now and then, never two weeks running, and the answers count', () => {

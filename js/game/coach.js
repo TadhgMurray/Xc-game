@@ -8,6 +8,7 @@
 import { RNG, clamp, store, ordinal, fmtTime } from '../util.js';
 import { ovr, fullName, shortName } from '../sim/athlete.js';
 import { HS_TEAMS } from '../data/names.js';
+import { hsRegion } from './regions.js';
 import { eventName } from '../data/courses.js';
 import * as K from './career.js';
 import * as T from './track.js';
@@ -125,7 +126,7 @@ const hasCareer = (e) => !!(/** @type {{ c?: { ath?: unknown } } | null} */ (e))
 function migrateFields(g, raw) {
   g.v = 1;
   g.seed = raw.seed ?? 1;
-  if (!SCHOOLS[g.region]) g.region = 'Northeast';
+  g.region = hsRegion(g.region) ?? 'Northeast'; // (an old West: California)
   g.year = g.year || 1; g.rep = clamp(+g.rep || START_REP, 0, 100); g.weeks = g.weeks || 0;
   g.repYear = raw.repYear ?? g.rep;
   for (const k of /** @type {const} */ (['squad', 'prospects', 'alumni', 'log'])) if (!Array.isArray(raw[k])) g[k] = [];

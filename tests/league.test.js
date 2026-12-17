@@ -8,7 +8,7 @@ const K = await import('../js/game/career.js');
 const G = await import('../js/game/league.js');
 const { HS_TEAMS } = await import('../js/data/names.js');
 
-const make = (o = {}) => K.newCareer({ first: 'Test', last: 'Runner', sex: 'F', region: 'West', school: HS_TEAMS.West[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: 41, ...o });
+const make = (o = {}) => K.newCareer({ first: 'Test', last: 'Runner', sex: 'F', region: 'Southwest', school: HS_TEAMS.Southwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: 41, ...o });
 
 // the first cross country meet in the schedule, with the weeks before it played
 function toFirstMeet(c) {
@@ -22,7 +22,7 @@ function toFirstMeet(c) {
 
 test('league: entries are checked, a friend is in the field, results and the table', () => {
   globalThis.localStorage.removeItem('harrier.leagues');
-  const mine = make(), theirs = make({ first: 'Fran', last: 'Friend', school: HS_TEAMS.West[1], seed: 42 });
+  const mine = make(), theirs = make({ first: 'Fran', last: 'Friend', school: HS_TEAMS.Southwest[1], seed: 42 });
   const e = G.entryFromCareer(theirs);
   // an entry survives the trip through JSON and the checks; bad ones are refused
   const clean = G.cleanEntry(JSON.parse(JSON.stringify(e)));

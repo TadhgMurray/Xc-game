@@ -11,6 +11,8 @@ import * as TM from '../game/managerTrack.js';
 import * as T from '../game/track.js';
 import * as CR from '../game/careerRelay.js';
 import * as CO from '../game/coaching.js';
+import { DIVISIONS as SCHOOL_DIVS, CONFERENCES, facilitiesLabel, gradeLabel } from '../game/programs.js';
+import { UPGRADE } from '../game/schools.js';
 import { factsRow } from './facts.js';
 import { runRace } from './raceScreen.js';
 import { onPage, q, flashHtml, logHtml, or, plural, BIG, bandPage, panel, tableHtml } from './pageKit.js';
@@ -312,6 +314,29 @@ export function recruitTab(d) {
     <p class="muted" style="margin:0;font-size:14px">5 points a week (12 at most). A call is 1 point, once a week; an official visit 3, five a year. Offer, and a keen prospect may commit. Good results lift everyone's interest. Others are recruiting them too: the best go first.</p>
     ${prospectTable(d, [...live, ...com, ...pros.filter((p) => p.gone)])}</div>`;
 }
+/**
+ * The school as it stands under the coach: its division and conference, prestige, academics, campus life,
+ * facilities (and the fund toward the next upgrade) and climate, with the last off-season's changes and why.
+ * @param {Dynasty} d @param {boolean} [news] show the off-season's changes
+ */
+export function schoolPanel(d, news = false) {
+  const s = D.schoolNow(d), adj = d.school ?? {};
+  const conf = d.team.conf ? /** @type {Record<string, { short: string } | undefined>} */ (CONFERENCES)[d.team.conf]?.short : '';
+  const fund = s.facilities < 4 ? `, ${Math.min(99, Math.round(((adj.bank ?? 0) / UPGRADE) * 100))}% of the way to an upgrade` : '';
+  /** @type {[string, string][]} */
+  const rows = [
+    ...(/** @type {[string, string][]} */ (s.div ? [['Division', `${SCHOOL_DIVS[s.div].label}${conf ? `, ${conf}` : ''}`]] : [])),
+    ['Prestige', `${s.prestige}: the recruits it draws and the respect it gets`],
+    ...(/** @type {[string, string][]} */ (s.acad ? [['Academics', `${gradeLabel(s.acad)} (${s.acad}): draws recruits who care about it`],
+      ['Campus life', `${gradeLabel(s.life)} (${s.life}): ${s.life >= 70 ? 'lifts' : 'weighs on'} morale`]] : [])),
+    ['Facilities', `${facilitiesLabel(s.facilities)}${s.facilities >= 3 ? ' (fewer injuries)' : ''}${fund}`],
+    ...(/** @type {[string, string][]} */ (s.climate ? [['Climate', s.climate]] : [])),
+  ];
+  const said = (d.schoolNews ?? []).filter((t) => !t.startsWith('Facilities fund')); // (the fund is in the table)
+  const lines = news && said.length ? `<div style="margin-top:10px">${said.map((t) => `<p style="margin:4px 0">${esc(t)}</p>`).join('')}</div>` : '';
+  return panel('The school', `<div style="display:grid;gap:4px">${rows.map(([k, v]) => `<div><b>${esc(k)}</b> ${esc(v)}</div>`).join('')}</div>${lines}`,
+    ' data-school');
+}
 /** @param {App} app @param {Dynasty} d @param {Ath[] | undefined} grads @param {(flash: Flash) => void} signed */
 export function recruiting(app, d, grads, signed) {
   const isC = d.tier === 'college', pros = (d.prospects ?? []).filter(D.live), slots = D.slots(d);
@@ -326,7 +351,7 @@ export function recruiting(app, d, grads, signed) {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">Off-season ${d.season}</span>`,
     title: isC ? 'Late signing' : 'Turnout', head: `<p class="lead">${head}</p>`,
     style: 'display:grid;gap:16px', screen: 'mgr-recruit',
-    body: `${policy}<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">${isC ? `<span ${tag}>${plural(d.points, 'visit point')}</span>` : ''}${isC || pol === 'pick' ? `<span ${tag}>${plural(offers, isC ? 'offer' : 'pick')}, ${plural(slots, 'spot')}</span>` : ''}</div>${prospectTable(d, pros)}<div class="btn-row"><button class="btn go" id="sign" ${BIG}>${isC ? 'Signing day' : 'Set the roster'}</button></div>`,
+    body: `${d.schoolNews?.length ? schoolPanel(d, true) : ''}${policy}<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">${isC ? `<span ${tag}>${plural(d.points, 'visit point')}</span>` : ''}${isC || pol === 'pick' ? `<span ${tag}>${plural(offers, isC ? 'offer' : 'pick')}, ${plural(slots, 'spot')}</span>` : ''}</div>${prospectTable(d, pros)}<div class="btn-row"><button class="btn go" id="sign" ${BIG}>${isC ? 'Signing day' : 'Set the roster'}</button></div>`,
   });
   const again = () => recruiting(app, d, grads, signed);
   onPage({ click: (b) => {

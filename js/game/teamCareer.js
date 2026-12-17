@@ -53,6 +53,7 @@ import { makeAthlete, ovr } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
 import { DIVISIONS } from '../data/courses.js';
 import { HS_TEAMS } from '../data/names.js';
+import { migrateHsSchool } from './regions.js';
 import { BASE_LEVEL, teamFromTuple } from './fields.js';
 import { seasonSchedule, collegeCareerSchedule } from './schedule.js';
 import { freshness, ensureTrainingState } from './training.js';
@@ -167,12 +168,14 @@ export function newTeamDef({
 function cleanDef(x, code) {
   const d = rec(x);
   if (d?.code !== code || !okCode(code)) return null;
-  const region = typeof d.region === 'string' && Object.hasOwn(HS, d.region) ? d.region : null;
-  if (!region) return null;
+  // a team from before the Nike regions: an old West school is in California or the Southwest now
+  const was = typeof d.region === 'string' ? migrateHsSchool(d.region, int(d.school, 0, 99, 0)) : null;
+  const region = was && Object.hasOwn(HS, was.region) ? was.region : null;
+  if (!was || !region) return null;
   const p = K.progById(typeof d.college === 'string' ? d.college : null);
   const tk = rec(d.tk);
   return {
-    v: 1, code, name: cleanText(d.name, 'Team'), region, school: int(d.school, 0, HS[region].length - 1, 0),
+    v: 1, code, name: cleanText(d.name, 'Team'), region, school: int(was.idx, 0, HS[region].length - 1, 0),
     seed: int(d.seed, 0, 2 ** 31 - 1, 1), created: num(d.created, 0, 1e14, 0), rule: cleanRule(d.rule),
     college: p && bothTeams(p) ? p.id : null, go: cleanGo(d.go),
     ...(tk ? { tk: { from: int(tk.from, 1, 99, 1), indoor: !!tk.indoor } } : {}),
@@ -203,12 +206,13 @@ export function tierOf(season) {
 export const collegeChoices = () => PROGRAMS.filter(bothTeams);
 /** @type {Partial<Record<string, string[]>>} */
 const NEAR_NCAA = {
-  Northeast: ['Northeast', 'Mid-Atlantic'], West: ['West', 'Mountain'], Northwest: ['West', 'Mountain'],
-  Midwest: ['Midwest', 'Great Lakes'],
+  Northeast: ['Northeast', 'Mid-Atlantic'], California: ['West', 'Mountain'], Northwest: ['West', 'Mountain'],
+  Southwest: ['Mountain', 'West'], Midwest: ['Midwest', 'Great Lakes'], Heartland: ['Midwest', 'Great Lakes'],
+  South: ['South Central', 'South'], Southeast: ['Southeast', 'South'],
 };
 /** @param {TeamDef} def */
 function defaultCollege(def) {
-  const all = collegeChoices(), near = all.filter((p) => (NEAR_NCAA[def.region] ?? []).includes(p.region));
+  const all = collegeChoices().filter((p) => p.div === 'D1'), near = all.filter((p) => (NEAR_NCAA[def.region] ?? []).includes(p.region));
   const list = near.length ? near : all;
   return list[hashStr(def.code + ':' + def.seed) % list.length].id;
 }

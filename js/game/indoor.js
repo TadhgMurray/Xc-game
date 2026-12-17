@@ -15,7 +15,7 @@ import { clamp, hashStr } from '../util.js';
 import { INDOOR_EVENTS, MILE, TWO_MILE } from '../data/indoor.js';
 import { eventName } from '../data/courses.js';
 import { teamPool } from './fields.js';
-import { PROGRAMS, conferenceOf, confMembers } from './programs.js';
+import { PROGRAMS, conferenceOf, confMembers, divOf, divName } from './programs.js';
 import * as K from './career.js';
 import { at } from './netCheck.js';
 
@@ -203,7 +203,7 @@ function collegeSchedule(c) {
     T(9),
     // the top 16 on the national list in each event; the mile has a final of 10
     M(10, {
-      key: 'incaa', name: 'NCAA Indoor Championships', course: 'tyson', n: { 800: 8, [MILE]: 10, 3000: 16, 5000: 16 },
+      key: 'incaa', name: divName('NCAA Indoor Championships', divOf(prog)), course: 'tyson', n: { 800: 8, [MILE]: 10, 3000: 16, 5000: 16 },
       teams: 24, lvl: 9, depth: 2, double: true, champ: 'NCAA', needs: 'ilist', pool: 'best', relays: ['dmr'],
       relayLvl: 5,
     }),

@@ -641,6 +641,10 @@ export const US_MIX = Object.fromEntries(Object.entries(/** @type {Record<string
   Mountain: [[0.57, 'us'], [0.12, 'euro'], [0.22, 'hisp'], [0.05, 'asian'], [0.03, 'african'], [0.01, 'ar']],
   West: [[0.4, 'us'], [0.08, 'euro'], [0.34, 'hisp'], [0.13, 'asian'], [0.03, 'african'], [0.02, 'ar']],
   Northwest: [[0.57, 'us'], [0.16, 'euro'], [0.14, 'hisp'], [0.09, 'asian'], [0.03, 'african'], [0.01, 'ar']],
+  // the high school regions that aren't NCAA regions too (the Nike Cross Regionals map)
+  California: [[0.36, 'us'], [0.07, 'euro'], [0.38, 'hisp'], [0.15, 'asian'], [0.03, 'african'], [0.01, 'ar']],
+  Southwest: [[0.5, 'us'], [0.1, 'euro'], [0.32, 'hisp'], [0.04, 'asian'], [0.03, 'african'], [0.01, 'ar']],
+  Heartland: [[0.5, 'us'], [0.32, 'euro'], [0.07, 'hisp'], [0.06, 'asian'], [0.04, 'african'], [0.01, 'ar']],
 })).map(([k, mix]) => [k, split(mix)]));
 
 // College rosters also have runners from abroad, weighted by where NCAA runners come from.

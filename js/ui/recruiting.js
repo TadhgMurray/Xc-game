@@ -7,7 +7,7 @@ import { courseById, eventName } from '../data/courses.js';
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
 import { bestResult } from '../game/bests.js';
-import { programById, programRoster, projectedSpot, scholLabel, PHILOSOPHY, conferenceOf, distanceFromHome, prestigeOf, coachOf } from '../game/programs.js';
+import { programById, programRoster, projectedSpot, scholLabel, PHILOSOPHY, conferenceOf, distanceFromHome, prestigeOf, coachOf, DIVISIONS } from '../game/programs.js';
 import { onPage, ask, stars, logHtml, or, bandPage, panel, plural } from './pageKit.js';
 
 /** @typedef {import('./pageKit.js').App} App */
@@ -45,13 +45,15 @@ function offerTag(walkOn, sc) {
 /** @param {Career} c @param {string} pid @param {CardOpts} [o] */
 function pcard(c, pid, { schol, walkOn = false, actions = '', spotOf = null, season } = {}) {
   const v = R.programCard(c, pid, { season }), p = v.p, sc = schol ?? v.offer?.schol, visited = !!v.visit;
+  const a = v.attrs;
   const facts = [
-    ['Conference', esc(v.conf.name)],
-    ['Program', `${stars(clamp(Math.round((v.prestige - 55) / 8), 1, 5))}, ${ordinal(v.rank)} in the preseason poll`],
+    ['Conference', `${esc(v.conf.name)}${p.div !== 'D1' ? `, <b>${esc(v.div.label)}</b>` : ''}`],
+    ['Program', `${stars(clamp(Math.round((v.prestige - 40) / 11), 1, 5))} prestige ${v.prestige}, ${ordinal(v.rank)} in the ${p.div === 'D1' ? '' : `${esc(v.div.short)} `}preseason poll`],
+    ['School', `Academics ${esc(a.academics)}, campus life ${esc(a.life)}, facilities ${esc(a.facilities)}<br><span class="muted">${esc(a.climate)}. ${esc(a.aid)}.</span>`],
     ['Coach', `${esc(coachOf(c, p))}, <b>${esc(v.phil.label)}</b><br><span class="muted">${esc(v.phil.sub)}</span>`],
     ['Where', `${esc(p.region)} region, ${esc(v.dist.label)}, home course ${esc(v.home?.name)}`],
     ['Roster', visited || spotOf != null ? `<b>#${spotOf ?? v.spot} of ${v.of}</b>` : esc(v.depth)],
-    ...(visited ? [['Team', `${esc(v.culture.label)}: ${esc(v.culture.sub)}, facilities ${stars(p.facilities, 3)}${p.altitude ? ', trains at altitude' : ''}`]] : []),
+    ...(visited ? [['Team', `${esc(v.culture.label)}: ${esc(v.culture.sub)}${p.altitude ? ', trains at altitude' : ''}`]] : []),
   ];
   const me = { me: true, a: c.ath.a, first: c.ath.first, last: c.ath.last, yr: 0 };
   const roster = visited && v.roster ? `<details class="roster-peek"><summary>Roster next season</summary><ol>${[...v.roster, me].sort((x, y) => ovr(y.a) - ovr(x.a)).map((/** @type {{ me?: boolean, a: K.Attrs, first: string, last: string, yr?: number }} */ m) => `<li class="${m.me ? 'me' : ''}"><span>${esc(m.first)} ${esc(m.last)}${m.me ? ' (you)' : ` <small class="muted">${YEAR[Math.min(4, Math.max(1, m.yr ?? 0))]}</small>`}</span><b>${ovr(m.a)}</b></li>`).join('')}</ol></details>` : '';
@@ -101,7 +103,7 @@ export function recruitingBoard(app, c, { signing = false, back, onSign } = {}) 
   const watchRow = (/** @type {[string, number]} */ [pid, v]) => {
     const p = prog(pid);
     let heat = 'Curious'; if (v >= 60) heat = 'Hot'; else if (v >= 40) heat = 'Warm';
-    return `<div class="wrow"><span class="swatch" style="background:${p.colors[0]}"></span><span class="wn"><b>${esc(p.name)}</b><small class="muted">${esc(conferenceOf(p).short)}, ${esc(PHIL[p.phil].label)}</small></span><span class="ibar"><i style="width:${Math.round(v)}%"></i></span>${R.canVisit(c, pid) ? `<button class="btn small" data-visit="${pid}">Visit</button>` : `<span class="muted wv">${heat}</span>`}</div>`;
+    return `<div class="wrow"><span class="swatch" style="background:${p.colors[0]}"></span><span class="wn"><b>${esc(p.name)}</b><small class="muted">${esc(conferenceOf(p).short)}${p.div !== 'D1' ? ` (${esc(DIVISIONS[p.div].short)})` : ''}, ${esc(PHIL[p.phil].label)}</small></span><span class="ibar"><i style="width:${Math.round(v)}%"></i></span>${R.canVisit(c, pid) ? `<button class="btn small" data-visit="${pid}">Visit</button>` : `<span class="muted wv">${heat}</span>`}</div>`;
   };
   R.markRead(c); K.saveCareer(c);
   bandPage(app, {

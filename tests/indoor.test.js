@@ -142,7 +142,7 @@ function play(c) {
 }
 
 test('indoor: only some places have a winter season', () => {
-  const ne = make(), west = make({ region: 'West', school: HS_TEAMS.West[0] }), mw = make({ region: 'Midwest', school: HS_TEAMS.Midwest[0] });
+  const ne = make(), west = make({ region: 'Southwest', school: HS_TEAMS.Southwest[0] }), mw = make({ region: 'Midwest', school: HS_TEAMS.Midwest[0] });
   for (const c of [ne, west, mw]) c.wi = c.sched.length;
   assert.ok(T.canStartIndoor(ne) && T.canStartIndoor(mw));
   assert.ok(!T.canStartIndoor(west), 'California schools take a winter break');

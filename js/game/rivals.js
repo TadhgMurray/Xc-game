@@ -11,7 +11,8 @@ import { makeAthlete, ovr, fullName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
 import { HS_TEAMS, PRO_CLUBS, NATIONS } from '../data/names.js';
 import { teamFromTuple, makeField, BASE_LEVEL } from './fields.js';
-import { programsFor, programById, programTeam, confMembers } from './programs.js';
+import { programsFor, programById, programTeam, confMembers, divOf } from './programs.js';
+import { hsRegion } from './regions.js';
 import { ensureTrainingState } from './training.js';
 import { ratingOf } from './bests.js';
 import { eventName } from '../data/courses.js';
@@ -114,7 +115,7 @@ function teamFor(c, scope, rng) {
   }
   if (c.tier === 'college') {
     const me = programById(c.prog) ?? programById(c.team.id);
-    const all = programsFor(c.sex).filter((p) => p.id !== c.team.id);
+    const all = programsFor(c.sex, divOf(me)).filter((p) => p.id !== c.team.id); // rivals in your division
     const conf = me ? confMembers(me, c.sex) : [];
     const pool = all.filter((p) => {
       if (scope === 'conf') return conf.includes(p.id);
@@ -225,6 +226,8 @@ function fixRival(c, rv) {
   old.since ??= 1;
   rv.ath.id ||= 'rv' + hashStr(fullName(rv.ath) + c.seed).toString(36);
   /** @type {Partial<Rival['team']>} */ (rv.team).colors ??= ['#555555', '#dddddd'];
+  // a high school rival from before the Nike regions: the old West is California or the Southwest
+  if (rv.team.region === 'West' && rv.team.id.startsWith('h')) rv.team.region = hsRegion('West', rv.team.name) ?? 'California';
   // pros from before the cast: an American rival ran for the US team (yours); now for a club
   const club = rv.team.id.startsWith('p') && rv.team.id !== c.team.id;
   if (c.tier === 'pro' && scopeOf(c, rv) === 'usa' && !club) rv.team = teamFor(c, 'usa', new RNG(hashStr(rv.ath.id)));
@@ -294,7 +297,7 @@ export function toCollege(c, p) {
   const conf = confMembers(p, c.sex).filter((id) => id !== p.id);
   for (const rv of active(c)) {
     const rp = programById(rv.commit);
-    const q = rp && rp.id !== p.id ? rp : rng.pick(programsFor(c.sex).filter((x) => x.id !== p.id));
+    const q = rp && rp.id !== p.id ? rp : rng.pick(programsFor(c.sex, divOf(p)).filter((x) => x.id !== p.id));
     rv.commit = q.id;
     rv.team = programTeam(q, c.sex);
     rv.league = false;
@@ -416,9 +419,13 @@ function teamIn(c, rv, meet) {
 export function attending(c, meet) {
   const rule = RULES[c.tier][meet.key];
   if (!rule) return [];
+  // a college rival in another division meets you only at open meets, never at a championship
+  const mine = c.tier === 'college' ? divOf(programById(c.prog) ?? programById(c.team.id)) : null;
+  const closed = !!meet.champ || !!rule.need || !!rule.same || ['conf', 'tconf', 'iconf', 'regional', 'nationals', 'prenats'].includes(meet.key);
   return active(c).filter((rv) => {
     const p = rule[scopeOf(c, rv)] ?? 0;
     if (rv.team.id === c.team.id || p <= 0) return false;
+    if (mine && closed && divOf(programById(rv.team.id)) !== mine) return false;
     if (rule.same === 'region' && rv.team.region !== c.team.region) return false;
     if (rule.same === 'half' && T.ncaaRegion(rv.team.region) !== T.ncaaRegion(c.team.region)) return false;
     if (p < 1 && hash01(rv.ath.id, c.season, meet.key) >= p) return false;

@@ -192,8 +192,8 @@ test('names: real runners race in senior fields, for their own team, in their ow
 });
 
 test('names: a college coach keeps the name a save first showed', () => {
-  // a new career saves every program's coach
-  const c = K.newCareer({ first: 'Test', last: 'Runner', sex: 'F', region: 'West', school: HS_TEAMS.West[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: 7 });
+  // a new career saves every programme's coach
+  const c = K.newCareer({ first: 'Test', last: 'Runner', sex: 'F', region: 'Southwest', school: HS_TEAMS.Southwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: 7 });
   assert.equal(Object.keys(c.coaches).length, PROGRAMS.length);
   for (const p of PROGRAMS) assert.equal(coachOf(c, p), p.coach);
   const again = K.migrateCareer(JSON.parse(JSON.stringify(c)));

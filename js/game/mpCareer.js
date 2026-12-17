@@ -12,7 +12,7 @@
 
 import { RNG, store, ordinal, fmtTime } from '../util.js';
 import { fullName } from '../sim/athlete.js';
-import { HS_TEAMS } from '../data/names.js';
+import { hsRegion } from './regions.js';
 import * as K from './career.js';
 import * as W from './workouts.js';
 import { tagColor, KIT_KEYS } from './multi.js';
@@ -73,6 +73,8 @@ export function migrateShared(x) {
     if (players.length < 2) return null;
     players.forEach((p, i) => { p.slot = i; if (p.c.mp && 'slot' in p.c.mp) p.c.mp.slot = i; });
     g.mode = g.mode === 'rivals' ? 'rivals' : 'team';
+    // (before the Nike regions: an old West is where the first player's school is now)
+    if (hsRegion(g.region) !== g.region) g.region = hsRegion(players[0].c.region) ?? 'California';
     g.round = Number(g.round) || 1;
     g.turn = Number.isInteger(g.turn) && Number(g.turn) >= 0 && Number(g.turn) < players.length ? g.turn : 0;
     g.turnStart = Number(g.turnStart) || 0;
@@ -89,7 +91,7 @@ export function migrateShared(x) {
 /** @param {{mode?:string, region:string, seed?:number, players:NewPlayer[]}} o */
 export function newShared(o) {
   const seed = o.seed ?? (Math.random() * 1e9) | 0;
-  const region = Object.hasOwn(HS_TEAMS, o.region) ? o.region : 'Northeast';
+  const region = hsRegion(o.region) ?? 'Northeast';
   /** @type {Shared} */
   const g = {
     v: 1, id: 'g' + (seed >>> 0).toString(36), seed, mode: o.mode === 'rivals' ? 'rivals' : 'team', region,

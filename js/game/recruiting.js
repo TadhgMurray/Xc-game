@@ -6,7 +6,8 @@ import { ovr, fullName } from '../sim/athlete.js';
 import { courseById, eventName } from '../data/courses.js';
 import { programsFor, prestigeOf, isLocal, programById, programTeam, conferenceOf, PHILOSOPHY, CULTURE,
   distanceFromHome,
-  scholLabel, scholFor, programRoster, projectedSpot, seasonStrengths, nationalRank, coachOf } from './programs.js';
+  scholLabel, scholFor, programRoster, projectedSpot, seasonStrengths, nationalRank, coachOf, DIVISIONS, divOf, climateOf,
+  facilitiesLabel, gradeLabel, adjusted } from './programs.js';
 import { lookup } from './f2types.js';
 
 /** @typedef {import('./f2types.js').Career} Career */
@@ -200,6 +201,9 @@ const offerCap = (s) => Math.round(6 + Math.max(0, s - 60) / 2);
 function interestTarget(c, p, s) {
   const m = s - wantScore(c, p);
   if (m < -4) return 0;
+  // Division II, III and NAIA coaches recruit the runners Division I passes over, and don't waste
+  // letters on the ones they know they can't get
+  if (p.div !== 'D1' && m > 22) return Math.max(0, 100 - (m - 22) * 12);
   const t = clamp(38 + m * 5.5, 0, 100);
   return hasNeed(c, p) ? t : Math.min(t, 45);
 }
@@ -264,7 +268,7 @@ export function recruitWeek(c, entry = null) {
 function watchCall(c, r) {
   const e = c.sched.at(c.wi + 1);
   if (e?.type !== 'meet' || !(e.meet.champ || e.meet.big)) return [];
-  const p = programsFor(c.sex).filter((q) => (r.interest[q.id] || 0) >= 45 && !lookup(r.offers, q.id))
+  const p = programsFor(c.sex, null).filter((q) => (r.interest[q.id] || 0) >= 45 && !lookup(r.offers, q.id))
     .sort(byPrestige(c)).at(0);
   if (!p) return [];
   msg(c, { kind: 'call', pid: p.id, title: `${p.name} will be watching`,
@@ -279,7 +283,7 @@ function letters(c, r, s, entry) {
   const rate = ({ 2: 0.1, 3: 0.22 }[c.year] ?? 0.32) * (notable(entry) ? 2 : 1);
   /** @type {Program[]} */
   const fresh = [];
-  for (const p of programsFor(c.sex)) {
+  for (const p of programsFor(c.sex, null)) {
     const tgt = interestTarget(c, p, s);
     // sophomores only hear from programs that are well below their level
     if (c.year === 2 && s - wantScore(c, p) < 5) continue;
@@ -308,7 +312,7 @@ function makeOffers(c, s, threshold, late = false) {
   const r = ensureRecruit(c);
   /** @type {string[]} */
   const out = [];
-  for (const p of programsFor(c.sex).sort(byPrestige(c))) {
+  for (const p of programsFor(c.sex, null).sort(byPrestige(c))) {
     if (lookup(r.offers, p.id) || !hasNeed(c, p) || (r.interest[p.id] || 0) < threshold) continue;
     // once a recruit has plenty of offers, only programs better than all of them still offer
     const have = Object.keys(r.offers).flatMap((id) => programById(id) ?? []);
@@ -316,7 +320,7 @@ function makeOffers(c, s, threshold, late = false) {
     const kind = scholFor(p, schol(s - wantScore(c, p)));
     r.offers[p.id] = { schol: kind, s: c.season, year: c.year, late };
     msg(c, { kind: 'offer', pid: p.id, title: `Offer: ${p.name}`,
-      text: `${scholLabel(kind)}. ${PHILOSOPHY[p.phil].label}, ${conferenceOf(p).name}.` });
+      text: `${scholLabel(kind)}. ${PHILOSOPHY[p.phil].label}, ${conferenceOf(p).name}${p.div !== 'D1' ? ` (${DIVISIONS[p.div].label})` : ''}.` });
     out.push(`${p.name} offered you a spot, ${scholLabel(kind).toLowerCase()}.`);
   }
   return out;
@@ -345,7 +349,7 @@ export function signingDay(c) {
   r.signingDone = true;
   const s = recruitScore(c);
   // saves from before recruiting existed have no interest yet: coaches catch up at once
-  for (const p of programsFor(c.sex)) r.interest[p.id] = Math.max(r.interest[p.id] || 0, interestTarget(c, p, s));
+  for (const p of programsFor(c.sex, null)) r.interest[p.id] = Math.max(r.interest[p.id] || 0, interestTarget(c, p, s));
   const news = r.committed ? [] : makeOffers(c, s, 48, true);
   const q = programById(r.committed);
   if (r.committed && q && !lookup(r.offers, r.committed)) {
@@ -358,7 +362,7 @@ export function signingDay(c) {
 /** @param {Career} c */
 function rivalCommits(c) {
   const r = ensureRecruit(c);
-  const all = programsFor(c.sex);
+  const all = programsFor(c.sex, null);
   return c.rivals.filter((rv) => !rv.commit).map((rv) => {
     const sc = ovr(rv.ath.a) + 8;
     const rng = new RNG(hashStr(rv.ath.id + ':' + c.seed));
@@ -383,7 +387,7 @@ export function canVisit(c, pid) {
 /** @param {Career} c @param {string} pid @returns {Visit | null} */
 export function takeVisit(c, pid) {
   const r = ensureRecruit(c);
-  const p = programById(pid);
+  const p0 = programById(pid), p = p0 && adjusted(p0, c.schools, c.sex); // as it is in this save
   if (!p || !canVisit(c, pid)) return null;
   r.visitsLeft--;
   const rng = new RNG(hashStr(`${c.seed}:visit:${pid}`));
@@ -455,7 +459,7 @@ export function signingOptions(c) {
   const opts = Object.entries(r.offers).filter(([pid]) => programById(pid))
     .map(([pid, o]) => ({ pid, schol: o.schol, walkOn: false }));
   if (opts.length < 3) {
-    const small = programsFor(c.sex).sort((a, b) => prestigeOf(a, c.sex) - prestigeOf(b, c.sex))
+    const small = programsFor(c.sex, null).sort((a, b) => prestigeOf(a, c.sex) - prestigeOf(b, c.sex))
       .filter((p) => !lookup(r.offers, p.id));
     for (const p of small.slice(0, 3 - opts.length)) opts.push({ pid: p.id, schol: 'none', walkOn: true });
   }
@@ -475,18 +479,30 @@ const depthWord = (spot) => DEPTH[[5, 7, 10].filter((x) => spot > x).length];
  * @param {{ season?: number, visited?: Visit | null }} [o]
  */
 export function programCard(c, pid, { season = c.season + 1, visited = null } = {}) {
-  const p = /** @type {Program} */ (programById(pid));
+  const p = adjusted(/** @type {Program} */ (programById(pid)), c.schools, c.sex); // as it is in this save
   const r = ensureRecruit(c);
   const v = visited ?? lookup(r.visits, pid) ?? null;
   const roster = programRoster(c.seed, p, c.sex, season);
   const spot = projectedSpot(c.ath, roster);
+  // ranked within its own division
+  const str = seasonStrengths(c.seed, c.season, c.sex);
+  const same = Object.fromEntries(Object.entries(str).filter(([id]) => divOf(programById(id)) === divOf(p)));
   return {
     p, team: programTeam(p, c.sex), prestige: prestigeOf(p, c.sex), conf: conferenceOf(p),
-    rank: nationalRank(seasonStrengths(c.seed, c.season, c.sex), pid),
+    rank: nationalRank(same, pid), div: DIVISIONS[divOf(p)], attrs: schoolAttrs(p),
     dist: distanceFromHome(c.region, p), phil: PHILOSOPHY[p.phil], culture: CULTURE[p.culture],
     offer: lookup(r.offers, pid) ?? null, interest: Math.round(r.interest[pid] || 0), visit: v,
     spot, of: roster.length + 1, roster: v ? roster : null, home: courseById(p.home), depth: depthWord(spot),
   };
+}
+
+/**
+ * A school's attributes, in words, for the cards where schools are compared.
+ * @param {Program} p
+ */
+export function schoolAttrs(p) {
+  return { academics: `${gradeLabel(p.acad)} (${p.acad})`, life: `${gradeLabel(p.life)} (${p.life})`,
+    facilities: facilitiesLabel(p.facilities), climate: climateOf(p), aid: DIVISIONS[divOf(p)].aid };
 }
 
 // --- the transfer portal -------------------------------------------------------------
@@ -518,7 +534,7 @@ function collegeBonus(c) {
  */
 export function portalOffers(c) {
   const s = Math.round(ovr(c.ath.a) + collegeBonus(c));
-  return programsFor(c.sex).sort(byPrestige(c)).flatMap((p) => {
+  return programsFor(c.sex, null).sort(byPrestige(c)).flatMap((p) => {
     const m = s - (69 + (prestigeOf(p, c.sex) - 75) * 0.3 - 3);
     if (p.id === c.prog || !hasNeed(c, p, 'portal' + c.season) || m < 0) return [];
     return [{ pid: p.id, schol: scholFor(p, schol(m, 6, 2)) }];
