@@ -87,8 +87,9 @@ for (const d of ['img', 'fonts', 'stats']) copyTree(path.join(ROOT, d), path.joi
 
 // the game: js/main.js and everything it imports, with each mode's own code split off
 const { metafile } = await esbuild.build({
-  // (and the worker the behind view is made on, its own entry: render/buildPool.js finds it by the page's link to it)
-  entryPoints: [path.join(ROOT, 'js/main.js'), path.join(ROOT, 'js/buildWorker.js')], outdir: path.join(DIST, 'js'), bundle: true, splitting: true,
+  // (and the workers the behind view is made on and its sprites made ahead on, each its own entry: render/buildPool.js
+  // and render/pixelPeople.js find them by the page's links to them)
+  entryPoints: [path.join(ROOT, 'js/main.js'), path.join(ROOT, 'js/buildWorker.js'), path.join(ROOT, 'js/spriteWorker.js')], outdir: path.join(DIST, 'js'), bundle: true, splitting: true,
   format: 'esm', minify: true, target: ['es2022'], legalComments: 'none', chunkNames: 'c/[hash]', logLevel: 'warning', metafile: true,
 });
 // the chunks main.js imports before it can run (not those it loads later, when a mode is opened): named in the page, so

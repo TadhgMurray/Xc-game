@@ -357,8 +357,10 @@ export function bakePx(w, h, draw, { ss = 3, cover = 3, line = true } = {}) {
 function rasterize(w, h, draw, ss) {
   const W = w * ss, H = h * ss;
   if (!scratch || scratch.canvas.width < W || scratch.canvas.height < H) {
-    const c = document.createElement('canvas');
-    c.width = Math.max(W, scratch?.canvas.width ?? 0, 64); c.height = Math.max(H, scratch?.canvas.height ?? 0, 64);
+    // (on the sprite worker, js/spriteWorker.js, a canvas of its own with no page)
+    const cw = Math.max(W, scratch?.canvas.width ?? 0, 64), ch = Math.max(H, scratch?.canvas.height ?? 0, 64);
+    const c = typeof document === 'undefined' ? new OffscreenCanvas(cw, ch) : document.createElement('canvas');
+    c.width = cw; c.height = ch;
     scratch = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true }));
   }
   const x = scratch;

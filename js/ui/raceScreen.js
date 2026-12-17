@@ -142,6 +142,7 @@ export class RaceView {
     this.roOn = false;
     /** @type {Record<string, string>} */
     this._hud = {};
+    this.showMe = false; // (your row on the board to be put in sight: board, hud)
     this.el = this.bindElements();
     this.listen();
     if (mode === 'watch') queueMicrotask(() => { this.setView('side'); this.setCam('dir'); });
@@ -526,17 +527,20 @@ export class RaceView {
   /** @param {number} dt */
   hud(dt) {
     const { race, el, state, P } = this, focus = this.scene.follow ?? P ?? race.order[0];
+    // what is read of the page's layout first, then what is written: a read after a write had the page laid out again
+    // there and then (a millisecond or two, each quarter second the board and the course's profile were redrawn)
+    if (this.showMe) { this.showMe = false; this.boardShowMe(); }
+    this.fitConsole();
+    state.boardT -= dt;
+    if (state.boardT <= 0) { state.boardT = 0.25; this.panels(focus); }
     this.where(focus);
     this.setTxt('clock', el.clock, fmtTime(race.t, 0));
     const pf = state.spectating && P ? P : focus;
     this.setTxt('place', el.place, String(pf.done ? pf.place : pf.curPlace));
     this.setTxt('pace', el.pace, focus.done ? `${shortName(focus.ath)}, ${fmtTime(focus.time)}` : `${focus.isPlayer ? 'Pace' : shortName(focus.ath)} ${this.pace(focus.v)}`);
-    this.fitConsole();
     if (this.mode === 'player' && P && !state.spectating) {
       if (this.mp?.hud) this.mp.hud(dt); else this.playerHud(P);
     }
-    state.boardT -= dt;
-    if (state.boardT <= 0) { state.boardT = 0.25; this.panels(focus); }
     this.desk?.update(dt);
     this.ticker();
   }
@@ -585,13 +589,14 @@ export class RaceView {
   /** @param {Runner} focus */
   panels(focus) {
     const { el, mode, race, myTeam } = this;
+    // (the two drawings first: each reads its size off the page, still laid out from the last frame)
+    const coach = race.onCourse ?? undefined;
+    drawProfile(el.prof, { track: race.track, race, focus, highlightTeam: myTeam, labels: el.prof.clientWidth > 420, coach });
+    if (el.mini.offsetParent) drawMap(el.mini, race.course, { race, highlightTeam: myTeam, coach });
     this.board();
     if (el.wx) this.wxChip(el.wx);
     if (mode === 'manager' || mode === 'coach') this.teamList();
     if (this.state.spectating) this.spectateHud();
-    const coach = race.onCourse ?? undefined;
-    drawProfile(el.prof, { track: race.track, race, focus, highlightTeam: myTeam, labels: el.prof.clientWidth > 420, coach });
-    if (el.mini.offsetParent) drawMap(el.mini, race.course, { race, highlightTeam: myTeam, coach });
   }
   ticker() {
     const { race, state, el } = this;
@@ -612,7 +617,9 @@ export class RaceView {
   answer(yes) { if (this.P && !this.state.paused) this.card.answer(this.race, this.P, yes); }
   board() {
     const html = boardHtml(this.race, this.state.tab === 'team', this.myTeam ?? this.P?.teamId, this.myTeam);
-    if (this._hud.board !== html) { this._hud.board = html; this.el.rows.innerHTML = html; this.boardShowMe(); }
+    // (your row put in sight at the start of the next frame, before anything is written: read now, just after the rows
+    // were, the page was laid out again there and then, a millisecond or two every quarter second)
+    if (this._hud.board !== html) { this._hud.board = html; this.el.rows.innerHTML = html; this.showMe = true; }
   }
   /** On a phone the board scrolls: keep your own row in sight (those rows are there to show where you are). */
   boardShowMe() {
@@ -675,7 +682,8 @@ export class RaceView {
     // race's end, and with that the way on to the results (a race left frozen, with no button to go on)
     try {
       if (mp?.advance) mp.advance(dt);
-      else if (!state.paused && !race.done && state.warm) this.advance(dt); // (held at the gun until the view is ready)
+      else if (!state.paused && !race.done && state.warm) this.advance(this.paced(dt)); // (held at the gun until the view is ready)
+      else state.acc = 0;
       mp?.frame?.(dt);
     } catch (e) { console.error(e); }
     scene.timeScale = state.paused ? 0 : state.speed;
@@ -683,6 +691,17 @@ export class RaceView {
     try { this.hud(dt); } catch (e) { console.error(e); }
     try { sound.update({ race, focus: scene.follow ?? P ?? race.order[0], P, speed: state.speed, paused: state.paused && race.t > 0, view: scene.view, dt }); } catch (e) { console.error(e); }
     if (this.afterFrame(now)) state.raf = requestAnimationFrame(this.frame);
+  }
+  /**
+   * How much of the race a frame moves on: its own time, but no more than SIM_FRAME of it, the rest owed and made up
+   * over the next frames (never more than SIM_OWED owed). At 32x a frame the page took long over (a hitch, a camera
+   * cut's new sprites) moved the race on three seconds at once, a jump on screen and more new sprites again the next
+   * frame; now it catches up over a few. @param {number} dt
+   */
+  paced(dt) {
+    const { state } = this, want = state.acc + dt, take = Math.min(want, SIM_FRAME);
+    state.acc = Math.min(want - take, SIM_OWED);
+    return take;
   }
   /**
    * One frame of exactly dt seconds at the race's speed (tools/film.cjs); seek runs the race on
@@ -750,6 +769,8 @@ export class RaceView {
   }
 }
 
+/** the most real time (s) of the race a frame moves on, and the most owed to later frames (raceScreen.paced) */
+const SIM_FRAME = 0.05, SIM_OWED = 0.25;
 /** @param {Mode} mode @param {number} [speed] @returns {State} */
 const initState = (mode, speed) => ({ cam: mode === 'watch' ? 'dir' : null, camT: 0, pickT: 0, spectating: mode === 'watch',
   speed: speed ?? (mode === 'player' ? 2 : 4), paused: true, acc: 0, lastEv: 0, raf: 0, ended: false, autoSlowed: false,
