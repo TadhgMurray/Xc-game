@@ -22,6 +22,7 @@ import { loadProfiles, activeProfile } from '../game/profiles.js';
 import { publicId } from './profile.js';
 import { browseRaces, quickJoin } from './browse.js';
 import { onPage, q, val, kitDot, kitButtons, segButtons, or, bandPage } from './pageKit.js';
+import { teamsBlock, editTeams, teamPicker, teamsFact, groupByTeam, moveBox, teamDot, teamsOf } from './lobbyTeams.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {HostSession | GuestSession} Session */
@@ -29,7 +30,8 @@ import { onPage, q, val, kitDot, kitButtons, segButtons, or, bandPage } from './
 /** @typedef {import('../net/session.js').Events} Events */
 /** @typedef {{ name: string, kit: string, level: string, str: string, ready: boolean, prof?: string }} Me */
 /** @typedef {import('./quickMulti.js').Setup} Setup */
-/** @typedef {{ pid: string, name: string, kit: string, level: string, str: string, host?: boolean, ready?: boolean, ping?: number | null }} Player */
+/** @typedef {{ pid: string, name: string, kit: string, level: string, str: string, host?: boolean, ready?: boolean, ping?: number | null, tm?: string }} Player */
+/** @typedef {import('../net/protocol.js').Team} Team */
 /** @typedef {{ i: number, p: string, nm: string, t: string }} Chat */
 /** @typedef {{ ph: string, rid: number, ck?: number, name: string, setup: Setup, pl: Player[], chat: Chat[], pub?: boolean }} Lobby */
 /** @typedef {{ label: string, sub: string, track?: boolean }} Strength */
@@ -150,12 +152,12 @@ export function inviteLink(code) {
   try { const u = new URL(location.href); u.hash = ''; u.searchParams.set('join', code); return u.href; } catch { return ''; }
 }
 
-/** @param {Me} me @param {boolean} [locked] */
-function meEditor(me, locked = false) {
+/** @param {Me} me @param {boolean} [locked] @param {boolean} [teamsOn] the host has made teams: no uniform to pick */
+function meEditor(me, locked = false, teamsOn = false) {
   const off = locked ? ' disabled' : '';
   return `<div class="mp-me${locked ? ' locked' : ''}">
     <div><label class="label" for="lb-name">Your name</label><input type="text" id="lb-name" value="${esc(me.name)}" maxlength="24" autocomplete="off"${off}></div>
-    <div><span class="label">Uniform</span><div class="kits">${kitButtons(me.kit, 'data-kit', off)}</div></div>
+    <div class="mp-kitrow"${teamsOn ? ' hidden' : ''}><span class="label">Uniform</span><div class="kits">${kitButtons(me.kit, 'data-kit', off)}</div></div>
     <div><span class="label">Level</span><div class="seg">${LVLS().map((l) => `<button data-lvl="${l.k}" class="${me.level === l.k ? 'on' : ''}"${off}>${l.label}</button>`).join('')}</div></div>
     <div><span class="label">Strength</span><div class="chips">${Object.entries(STRENGTHS).map(([k, t]) => `<button class="chip ${me.str === k ? 'on' : ''}" data-str="${k}" title="${esc(t.sub)}"${off}>${t.label}</button>`).join('')}</div></div>
   </div>`;
@@ -309,20 +311,25 @@ function pingDot(ms) {
 }
 /** @param {Player} p */
 function stateOf(p) { if (p.host) return ['host', 'Host']; return p.ready ? ['ready', 'Ready'] : ['', 'Not ready']; }
-/** @param {Player[]} list @param {string} myPid @param {{ kick?: boolean, hostPing?: number | null, arm?: string | null }} [o] */
-function playersList(list, myPid, { kick = false, hostPing = null, arm = null } = {}) {
+/**
+ * @param {Player[]} list @param {string} myPid
+ * @param {{ kick?: boolean, hostPing?: number | null, arm?: string | null, teams?: Team[], move?: boolean }} [o]
+ */
+function playersList(list, myPid, { kick = false, hostPing = null, arm = null, teams = [], move = false } = {}) {
   const ready = list.filter((p) => p.ready).length;
+  const dot = (/** @type {Player} */ p) => { const t = teams.length ? teams.find((x) => x.id === p.tm) ?? teams[0] : null; return t ? teamDot(t) : kitDot(p.kit); };
   const li = (/** @type {Player} */ p) => {
     const [cls, word] = stateOf(p), out = `Take ${esc(p.name)} out of the race`;
-    return `<li class="${p.pid === myPid ? 'me' : ''}">${pingDot(p.host ? hostPing : p.ping)}${kitDot(p.kit)}<span class="mp-lrow"><b>${esc(p.name)}</b><small>${esc(lvlLabel(p.level))}, ${esc(STRS()[p.str]?.label ?? '')}</small></span><span class="mp-state ${cls}">${word}</span>${kick && !p.host ? `<button class="mp-kick${arm === p.pid ? ' arm' : ''}" data-kick="${esc(p.pid)}" title="${out}" aria-label="${out}">${arm === p.pid ? 'Out?' : '✕'}</button>` : ''}</li>`;
+    return `<li class="${p.pid === myPid ? 'me' : ''}">${pingDot(p.host ? hostPing : p.ping)}${dot(p)}<span class="mp-lrow"><b>${esc(p.name)}</b><small>${esc(lvlLabel(p.level))}, ${esc(STRS()[p.str]?.label ?? '')}</small></span>${move && teams.length > 1 ? moveBox(p, teams) : ''}<span class="mp-state ${cls}">${word}</span>${kick && !p.host ? `<button class="mp-kick${arm === p.pid ? ' arm' : ''}" data-kick="${esc(p.pid)}" title="${out}" aria-label="${out}">${arm === p.pid ? 'Out?' : '✕'}</button>` : ''}</li>`;
   };
-  return `<ul class="mp-list">${list.map(li).join('')}</ul><p class="muted mp-small">${list.length} of ${MAX_ONLINE} places taken, ${ready} ready. Runners in the same uniform race as one team.</p>`;
+  const how = teams.length ? 'Everyone races for their team.' : 'Runners in the same uniform race as one team.';
+  return `<ul class="mp-list${teams.length ? ' teams' : ''}">${groupByTeam(list, teams, li)}</ul><p class="muted mp-small">${list.length} of ${MAX_ONLINE} places taken, ${ready} ready. ${how}</p>`;
 }
 /** @param {Setup} s */
 function setupFacts(s) {
   const c = course(s.place), D = DIVISIONS[s.div], trk = s.kind === 'track';
   const fl = onlineFields(D.tier, trk, courseById(s.place)).find((x) => x.k === s.field)?.label ?? '';
-  return factsRow([[trk ? 'Stadium' : 'Course', c.name], ['Race', `${D.label}${trk ? `, ${eventName(s.ev)}` : ''}`], ['Field', fl], ...(trk ? [] : [/** @type {import('./facts.js').Fact} */ (['Weather', s.weather === 'settled' ? 'Settled' : 'Could change'])])]);
+  return factsRow([[trk ? 'Stadium' : 'Course', c.name], ['Race', `${D.label}${trk ? `, ${eventName(s.ev)}` : ''}`], ['Field', fl], ...(trk ? [] : [/** @type {import('./facts.js').Fact} */ (['Weather', s.weather === 'settled' ? 'Settled' : 'Could change'])]), ['Teams', teamsFact(s)]]);
 }
 /** @param {Session} S */
 function codeBlock(S) {
@@ -381,7 +388,8 @@ function setupHtml(S) {
     <div><label class="label" for="lb-place">${trk ? 'Stadium' : 'Course'}</label><select id="lb-place">${(trk ? TRACKS : COURSES).map((x) => `<option value="${x.id}" ${x.id === s.place ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
     <div><span class="label">Division</span>${seg('div', Object.entries(DIVISIONS).map(([k, d]) => [k, esc(d.short)]), s.div)}</div>
     ${trk ? `<div><span class="label">Event</span>${seg('ev', eventsFor(tier, c).map((d) => [d, evShort(d)]), s.ev)}</div>` : ''}
-    <div><span class="label">Field</span>${seg('field', onlineFields(tier, trk, c).map((f) => [f.k, esc(f.label)]), s.field)}${s.field === 'people' ? `<p class="muted mp-small">No computer runners: just the people here.${trk ? '' : ' A uniform needs five runners to score as a team.'}</p>` : ''}</div>
+    <div><span class="label">Field</span>${seg('field', onlineFields(tier, trk, c).map((f) => [f.k, esc(f.label)]), s.field)}${s.field === 'people' ? '<p class="muted mp-small">No computer runners: just the people here.</p>' : ''}</div>
+    ${teamsBlock(s, tier)}
     ${trk ? '' : `<div><span class="label">Weather</span>${seg('weather', [['live', 'Could change'], ['settled', 'Settled']], s.weather === 'settled' ? 'settled' : 'live')}</div>`}
     <div><span class="label">Who can join</span>${seg('pub', [['0', 'With the code'], ['1', 'Anyone']], S.lobby.pub ? '1' : '0')}<p class="muted mp-small">${S.lobby.pub ? 'Your race is in the list of open races.' : 'Only people with the code or the link can join.'}</p></div>
     <div><label class="label" for="lb-lname">Race name</label><input type="text" id="lb-lname" maxlength="24" autocomplete="off" value="${esc(S.lobby.name)}" placeholder="${esc(`${meOf(S).name}'s race`)}"></div>
@@ -401,13 +409,64 @@ function newSetup(cur, k, v) {
   return s;
 }
 
+/**
+ * The host's handlers for the teams: making them, editing them, picking one's own, moving people.
+ * @param {HostSession} S @param {() => void} render @param {() => void} list
+ */
+function hostTeams(S, render, list) {
+  /** @param {Parameters<typeof editTeams>[2]} a */
+  const edit = (a, redraw = true) => {
+    S.setSetup(editTeams(setupOf(S.lobby), DIVISIONS[setupOf(S.lobby).div].tier, a));
+    store.set(MY, { ...mine(), setup: S.lobby.setup });
+    if (redraw) render(); else list();
+  };
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let nameT;
+  return {
+    /** @param {string} k @param {string} v */
+    seg(k, v) {
+      if (k === 'teams') edit({ k: 'mode', on: v === 'set' });
+      else if (k === 'fill') edit({ k: 'fill', on: v !== '0' });
+      else return false;
+      return true;
+    },
+    /** @param {HTMLElement} b */
+    click(b) {
+      const d = b.dataset;
+      if (d.tadd) edit({ k: 'add', preset: d.tadd });
+      else if (d.tdel) edit({ k: 'del', id: d.tdel });
+      else if (d.team) { S.pickTeam(d.team); list(); } else return false;
+      return true;
+    },
+    /** @param {HTMLInputElement} t */
+    change(t) {
+      const d = t.dataset;
+      if (d.move) S.moveTo(d.move, t.value);
+      else if (d.tc && d.tid) edit({ k: 'color', id: d.tid, i: +d.tc, c: t.value });
+      else if (d.tst) edit({ k: 'style', id: d.tst, st: t.value });
+    },
+    /** a team's name, as it is typed @param {HTMLInputElement} t */
+    input(t) {
+      const id = t.dataset.tname;
+      if (!id) return false;
+      clearTimeout(nameT);
+      nameT = setTimeout(() => { if (!S.closed && q('.mp-teams')) edit({ k: 'name', id, name: t.value }, false); }, 400);
+      return true;
+    },
+  };
+}
+
 /** @param {App} app @param {HostSession} S @param {string} [note] */
 function hostLobby(app, S, note = '') {
   clearPage(S); syncListing(S);
   const me = { ...meOf(S) };
   /** @type {string | null} */
   let arm = null;
-  const list = () => setHtml(q('#lb-players'), playersList(/** @type {Player[]} */ (S.list()), S.pid, { kick: S.lobby.ph !== 'race', arm }));
+  const list = () => {
+    const teams = teamsOf(S.lobby.setup), open = S.lobby.ph !== 'race';
+    setHtml(q('#lb-players'), playersList(/** @type {Player[]} */ (S.list()), S.pid, { kick: open, arm, teams, move: open }));
+    setHtml(q('#lb-myteam'), teamPicker(teams, S.me.tm, false));
+  };
   const waitLine = () => {
     const ok = S.allReady(), w = q('#lb-wait'), go = /** @type {HTMLButtonElement | null} */ (q('#lb-start')), n = S.list().length;
     if (go) go.disabled = !ok;
@@ -420,14 +479,16 @@ function hostLobby(app, S, note = '') {
       crumbs: '<button class="btn ghost small" data-o="leave">← Leave</button>', title: esc(or(S.lobby.name, 'Your race')),
       head: codeBlock(S), pageCls: 'mp-lobby', screen: 'mp-host',
       body: `<p class="mp-note" id="lb-note"${note ? '' : ' hidden'}>${esc(note)}</p>
-        <div class="grid2"><div><h3>The race</h3>${setupHtml(S)}</div><div><h3>Runners</h3><div id="lb-players"></div><div id="lb-me">${meEditor(me)}</div></div></div>
+        <div class="grid2"><div><h3>The race</h3>${setupHtml(S)}</div><div><h3>Runners</h3><div id="lb-players"></div><div id="lb-myteam"></div><div id="lb-me">${meEditor(me, false, !!teamsOf(S.lobby.setup).length)}</div></div></div>
         ${chatBlock(S.lobby.ph !== 'race')}
         <div class="q-go"><button class="btn go" id="lb-start">${S.lobby.rid ? 'Race again' : 'Start the race'}</button><span id="lb-wait" class="muted"></span></div>`,
     });
     list(); waitLine(); chatLines(S.chat, S.pid);
   };
+  const T = hostTeams(S, render, list);
   const change = (/** @type {string} */ k, /** @type {string} */ v) => {
     if (k === 'pub') { S.setPublic(v === '1'); syncListing(S); return render(); }
+    if (T.seg(k, v)) return;
     S.setSetup(newSetup(setupOf(S.lobby), k, v));
     store.set(MY, { ...mine(), setup: S.lobby.setup });
     render();
@@ -448,15 +509,20 @@ function hostLobby(app, S, note = '') {
   const page = lobbyPage(app, S, (b) => {
     if (b.dataset.o === 'leave') { clearPage(S); closeSession(S); return multiEntry(app); }
     if (b.dataset.kick) return kick(b.dataset.kick);
+    if (T.click(b)) return;
     const g = /** @type {HTMLElement | null} */ (b.closest('[data-s]'));
     if (g && b.dataset.v) return change(String(g.dataset.s), b.dataset.v);
     if (meClick(me, b)) { saveMe(me); S.setMe(me); setMe(me); return; }
     if (b.id === 'lb-start' && S.allReady()) { readName(me); S.setMe(me); startHost(app, S); }
   });
-  page.onchange = (e) => { const t = /** @type {HTMLInputElement} */ (e.target); if (t.id === 'lb-place') change('place', t.value); };
+  page.onchange = (e) => {
+    const t = /** @type {HTMLInputElement} */ (e.target);
+    if (t.id === 'lb-place') change('place', t.value); else T.change(t);
+  };
   page.oninput = (e) => {
     const t = /** @type {HTMLInputElement} */ (e.target), u = ui(S);
     if (t.id === 'lb-name') typedName(S, me);
+    if (T.input(t)) return;
     if (t.id !== 'lb-lname') return;
     clearTimeout(u.lnameT);
     u.lnameT = setTimeout(() => {
@@ -496,7 +562,12 @@ function guestLobby(app, S, note = '') {
   clearPage(S);
   const me = { ...meOf(S), ready: false };
   S.setMe(me);
-  const list = (/** @type {Lobby} */ L) => setHtml(q('#lb-players'), playersList(L.pl, S.pid, { hostPing: S.now() - S.hostSeen > QUIET_MS ? -1 : (L.pl.find((p) => p.pid === S.pid)?.ping ?? null) }));
+  const list = (/** @type {Lobby} */ L) => {
+    const teams = teamsOf(L.setup);
+    setHtml(q('#lb-players'), playersList(L.pl, S.pid, { teams, hostPing: S.now() - S.hostSeen > QUIET_MS ? -1 : (L.pl.find((p) => p.pid === S.pid)?.ping ?? null) }));
+    setHtml(q('#lb-myteam'), teamPicker(teams, S.me.tm, me.ready || L.ph === 'race'));
+    const kr = /** @type {HTMLElement | null} */ (q('#lb-me .mp-kitrow')); if (kr) kr.hidden = !!teams.length;
+  };
   const render = () => {
     const L = /** @type {Lobby | null} */ (S.lobby);
     bandPage(app, {
@@ -504,7 +575,7 @@ function guestLobby(app, S, note = '') {
       head: codeBlock(S), pageCls: 'mp-lobby', screen: 'mp-guest',
       body: `<p class="mp-note" id="lb-note"${note ? '' : ' hidden'}>${esc(note)}</p>
         ${L ? `<div class="grid2"><div><h3>The race</h3><div id="lb-setup">${setupFacts(L.setup)}</div><p class="muted" id="lb-phase">${phaseLine(L, S.pid)}</p><div id="lb-watch">${watchBtn(L, S.pid)}</div></div>
-          <div><h3>Runners</h3><div id="lb-players"></div><div id="lb-me">${meEditor(me, me.ready)}</div></div></div>
+          <div><h3>Runners</h3><div id="lb-players"></div><div id="lb-myteam"></div><div id="lb-me">${meEditor(me, me.ready, !!teamsOf(L.setup).length)}</div></div></div>
           ${chatBlock(L.ph !== 'race')}<div class="q-go"><button class="btn go ${me.ready ? 'on' : ''}" id="lb-ready">${readyLabel(me, L)}</button></div>`
         : `<p class="mp-wait-line"><span class="mp-spin"></span>Looking for race <b>${esc(S.code)}</b>…</p>`}`,
     });
@@ -540,6 +611,7 @@ function guestLobby(app, S, note = '') {
   const page = lobbyPage(app, S, (b) => {
     if (b.dataset.o === 'leave') return out('');
     if (b.dataset.o === 'watch' && S.lobby) return watchRace(app, S, S.lobby);
+    if (b.dataset.team && !me.ready) { if (S.pickTeam(b.dataset.team) && S.lobby) list(S.lobby); return; }
     if (!me.ready && meClick(me, b)) { saveMe(me); S.setMe(me); setMe(me); return; }
     if (b.id === 'lb-ready') { readName(me); me.ready = !me.ready; saveMe(me); S.setMe(me); render(); }
   });

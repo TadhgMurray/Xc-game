@@ -9,7 +9,7 @@ import { INDOOR_QUICK } from '../data/indoor.js';
 import { makeAthlete } from '../sim/athlete.js';
 import { Race } from '../sim/race.js';
 import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
-import { KITS, kitTeam, tagColor } from '../game/multi.js';
+import { KITS, kitTeam, tagColor, hostTeam, shortScoring } from '../game/multi.js';
 import { gameChecks } from '../net/session.js';
 import { STRENGTHS, LEVELS, fieldsFor, trackN, trackField } from './quick.js';
 import { gamepads } from './multi.js';
@@ -22,7 +22,8 @@ import { kitButtons, segButtons, or } from './pageKit.js';
 /** @typedef {import('../sim/types.js').Course} Course */
 /** @typedef {import('../sim/types.js').Division} Division */
 /** @typedef {import('../sim/types.js').Athlete} Athlete */
-/** @typedef {{ pid: string, name: string, kit: string, level: string, str: string, prof?: string }} Human a person in the race */
+/** @typedef {{ pid: string, name: string, kit: string, level: string, str: string, prof?: string, tm?: string }} Human a person in the race */
+/** @typedef {import('../net/protocol.js').Team} HostTeam */
 /** @typedef {{ name: string, kit: string, level: string, str: string }} Local a player on this screen */
 /** @typedef {import('./quick.js').QuickState} QuickState */
 /** @typedef {import('./quick.js').Strength} Strength */
@@ -61,26 +62,32 @@ function humanAthlete(rng, h, { div, tier, L, trk }) {
   return me;
 }
 
+/** the team a person races for: the host's team they are on, or with no teams set, their uniform's
+ * @param {Human} h @param {HostTeam[]} teams */
+const teamKey = (h, teams) => (teams.length ? (teams.find((t) => t.id === h.tm) ?? teams[0]).id : h.kit);
 /**
- * The people, a team for each uniform. Players in one uniform are one team; on the country the team is
- * made up to a full seven (six for the pros) with runners near the players' level.
+ * The people, a team for each of the host's teams (or with none set, for each uniform). On the country
+ * a team is made up to a full seven (six for the pros) with runners near the players' level, unless
+ * the host left short teams short (fill: false) or the field is only people.
  * @param {RNG} rng @param {Human[]} humans
- * @param {{ div: Division, tier: Tier, trk: boolean, people: boolean, lvl: number }} o
+ * @param {{ div: Division, tier: Tier, trk: boolean, people: boolean, lvl: number, teams: HostTeam[], fill: boolean }} o
  */
-function kitTeams(rng, humans, { div, tier, trk, people, lvl }) {
+function kitTeams(rng, humans, { div, tier, trk, people, lvl, teams, fill }) {
   /** @type {Map<string, Athlete[]>} */
-  const byKit = new Map();
+  const byKey = new Map();
   humans.forEach((h, i) => {
     const L = lvl + (LVLS().find((l) => l.k === h.level) ?? LVLS()[1]).off;
     const ath = humanAthlete(rng, h, { div, tier, L, trk });
     ath.id = 'h' + i;
-    byKit.set(h.kit, [...(byKit.get(h.kit) ?? []), ath]);
+    const k = teamKey(h, teams);
+    byKey.set(k, [...(byKey.get(k) ?? []), ath]);
   });
   const nation = tier === 'pro' ? 'USA' : null;
-  return [...byKit].map(([kit, aths]) => {
-    const per = trk || people ? aths.length : Math.max(aths.length, tier === 'pro' ? 6 : 7), mates = [];
-    for (let k = 0; k < per - aths.length; k++) mates.push(makeAthlete(rng, { sex: div.sex, level: lvl + 1 - k * 1.5, nation }));
-    return { team: kitTeam(kit, tier), athletes: [...aths, ...mates] };
+  return [...byKey].map(([k, aths]) => {
+    const per = trk || people || !fill ? aths.length : Math.max(aths.length, tier === 'pro' ? 6 : 7), mates = [];
+    for (let j = 0; j < per - aths.length; j++) mates.push(makeAthlete(rng, { sex: div.sex, level: lvl + 1 - j * 1.5, nation }));
+    const T = teams.find((t) => t.id === k);
+    return { team: T ? hostTeam(T) : kitTeam(k, tier), athletes: [...aths, ...mates], people: aths.length };
   });
 }
 /**
@@ -100,7 +107,10 @@ export function buildMpRace(setup, humans) {
   const D = trk ? setup.ev : raceDistance(course, setup.div);
   const lvl = BASE_LEVEL[tier] + f.lvl;
   // the fields' options are typed by their defaults
-  const teams = kitTeams(rng, humans, { div, tier, trk, people, lvl }), include = teams;
+  const hostTeams = setup.teams ?? [], fill = !people && setup.fill !== false;
+  const teams = kitTeams(rng, humans, { div, tier, trk, people, lvl, teams: hostTeams, fill }), include = teams;
+  // short teams left short score on what they have (game/multi.js); full teams as usual
+  const scoring = trk || fill ? scoringFor(tier) : shortScoring(teams.map((t) => t.people), scoringFor(tier));
   const field = trk
     ? trackField(rng, D, tier, { divKey: setup.div, nTeams: people ? 0 : Math.max(0, trackN(f, D, course) - humans.length),
       perTeam: 1, level: lvl, include })
@@ -109,15 +119,26 @@ export function buildMpRace(setup, humans) {
   field.entrants.forEach((e, i) => { if (!/^h\d+$/.test(e.ath.id)) e.ath.id = 'n' + i; });
   const name = course.name;
   const race = new Race({ course, divKey: setup.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds: humans.map((_, i) => 'h' + i),
-    scoring: scoringFor(tier), meetName: people ? name : `${name} ${f.label}`, raceDay: true, seed: setup.seed,
+    scoring, meetName: people ? name : `${name} ${f.label}`, raceDay: true, seed: setup.seed,
     ...(setup.weather === 'settled' ? { weather: false } : {}) });
   for (const r of race.runners) {
     if (!r.isPlayer) continue;
     const h = humans[+r.ath.id.slice(1)];
-    Object.assign(r, { tag: tagColor(h.kit), pid: h.pid, pname: h.name }, h.prof ? { prof: h.prof } : {});
+    Object.assign(r, { tag: hostTeams.length ? (r.team?.colors[0] ?? '#e2231a') : tagColor(h.kit), pid: h.pid, pname: h.name }, h.prof ? { prof: h.prof } : {});
   }
-  Object.assign(race, { multi: true });
+  Object.assign(race, { multi: true, teamNote: teamNote(teams, scoring, scoringFor(tier), trk) });
   return race;
+}
+/**
+ * what the results say about how short teams scored, or null when they scored as usual
+ * @param {{ team: { name: string }, people: number }[]} teams @param {{ scorers: number }} sc @param {{ scorers: number }} base @param {boolean} trk
+ */
+function teamNote(teams, sc, base, trk) {
+  if (trk || teams.length < 2 || sc.scorers >= base.scorers) return null;
+  const out = teams.filter((t) => t.people < sc.scorers).map((t) => t.team.name);
+  const few = out.length ? ` ${out.join(' and ')} had too few to score.` : '';
+  const n = ['', 'one', 'two', 'three', 'four'][sc.scorers] ?? String(sc.scorers);
+  return `Short teams weren't filled out, so each team scored its first ${n}, as the smallest team had ${n}.${few}`;
 }
 /**
  * a fingerprint of a built race, so a guest can tell they built the same one as the host

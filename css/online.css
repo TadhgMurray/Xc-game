@@ -54,3 +54,26 @@
 .mp-lag { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 25; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); background: rgba(12, 13, 12, .92); color: #fff; border-left: 4px solid var(--gold); padding: 8px 10px; font: 600 15px/1.25 var(--text); }
 .mp-lag .cbtn { min-height: 34px; flex: none; }
 .mp-wait .btn-row { margin-top: 10px; }
+
+/* teams the host makes (js/ui/lobbyTeams.js): a row per team, the ready-made ones to add, the
+   player's own pick, and the runners list grouped by team */
+.mp-teams { display: grid; gap: 8px; margin-top: 10px; }
+.mp-trow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.mp-tkit { width: 30px; height: 30px; border: 2px solid var(--ink); background: linear-gradient(135deg, var(--k1) 0 62%, var(--k2) 62%); flex: none; }
+.mp-tname { flex: 1 1 140px; min-width: 0; max-width: 260px; }
+.mp-tcol { display: inline-flex; flex: none; }
+.mp-tcol input { width: 40px; height: 36px; padding: 2px; border: 1px solid var(--line); background: var(--paper); cursor: pointer; }
+.mp-trow select { flex: none; width: auto; min-width: 0; min-height: 36px; }
+.mp-tadd { margin-top: 10px; }
+.mp-tadd .kits { align-items: center; }
+.mp-tadd .kit { width: 32px; height: 32px; }
+.mp-myteam { margin-top: 14px; }
+.mp-myteam.locked { opacity: .6; }
+.mp-tpick { display: flex; flex-wrap: wrap; gap: 6px; }
+.mp-tpick .chip { display: inline-flex; align-items: center; gap: 6px; }
+.mp-list li.mp-thead { background: var(--chalk); padding: 6px 4px; border-bottom: 2px solid var(--ink); }
+.mp-list li.mp-thead small { margin-left: auto; font: 700 14px/1 var(--text); color: var(--ink); }
+.mp-move { flex: 0 1 auto; max-width: 9.5em; min-height: 32px; padding: 2px 4px; font-size: 14px; }
+.mp-list.teams li .mp-move + .mp-state { margin-left: 0; }
+.mp-list.teams li .mp-lrow { flex: 1 1 auto; }
+.mp-tpeople { font-size: 14px; line-height: 1.35; }

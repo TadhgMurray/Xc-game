@@ -19,7 +19,7 @@
 //          'host' (the HostSession this game is now) when it is this one's turn
 //   both:  'peers' (presence list)
 
-import { PROTO, TOPICS, cleanPlayer, cleanLobby, cleanSetup, cleanName, cleanChat, decodeInput, packInput, unpackInput, packHello, unpackHello, okPid, MAX_ONLINE, CHAT_KEEP, bytesToB64 }
+import { PROTO, TOPICS, cleanPlayer, cleanLobby, cleanSetup, cleanName, cleanChat, decodeInput, packInput, unpackInput, packHello, unpackHello, okPid, MAX_ONLINE, CHAT_KEEP, bytesToB64, teamFor }
   from './protocol.js';
 
 /** @typedef {import('./protocol.js').Msg} Msg */
@@ -215,6 +215,7 @@ export class HostSession extends Session {
       this.emit('tick');
     });
     this.lastSaid = /** @type {Map<string, string>} */ (new Map());
+    this.assignTeams();
     for (const p of this.players.values()) this.lastSaid.set(p.pid, key(p));
     this.presence();
   }
@@ -240,6 +241,8 @@ export class HostSession extends Session {
     if (had) this.measure(had, d, now);
     else if (this.players.size >= MAX_ONLINE || racing) { if (racing) this._needFull = true; return; }
     if (had && racing) { had.seen = now; this.back(p.pid); return; }
+    // the player's own pick of team stands unless the host has moved them since (a higher tv)
+    if (had && (had.tv ?? 0) > (p.tv ?? 0)) Object.assign(p, { tm: had.tm, tv: had.tv });
     const entry = had ? Object.assign(had, p, { seen: now }) : { ...p, seen: now };
     this.players.set(p.pid, entry);
     if (d.say) this.hearSay(entry, d.say, now);
@@ -294,6 +297,7 @@ export class HostSession extends Session {
     return true;
   }
   changed() {
+    this.assignTeams();
     this.lastSaid = new Map([...this.players.values()].map((p) => [p.pid, key(p)]));
     this.emit('players', this.list()); this.broadcast();
   }
@@ -307,6 +311,31 @@ export class HostSession extends Session {
     return [...this.players.values()].map(({ seen, grace: _g, rtt, sayI: _i, sayAt: _a, ping: _p, ...p }) =>
       (p.pid === this.pid ? p : { ...p, ping: now - seen > QUIET_MS ? -1 : Math.round(rtt ?? 0) }));
   }
+  /** With teams set, everyone is on one: a player who hasn't picked one (or whose team has gone, or an
+   * older game that doesn't know teams) goes on the smallest. Not mid-race: the race's teams are fixed. */
+  assignTeams() {
+    const teams = teamsIn(this.lobby.setup);
+    if (!teams.length || this.lobby.ph === 'race') return;
+    const all = [...this.players.values()];
+    for (const p of all) {
+      if (p.tm && teams.some((t) => t.id === p.tm)) continue;
+      p.tm = teamFor(all.filter((x) => x !== p), teams);
+      p.tv = (p.tv ?? 0) + 1;
+      if (p.pid === this.pid) Object.assign(this.me, { tm: p.tm, tv: p.tv });
+    }
+  }
+  /** the host puts a player (or itself) on a team, before the race @param {string} pid @param {string} tm */
+  moveTo(pid, tm) {
+    const p = this.players.get(pid);
+    if (!p || this.lobby.ph === 'race' || !this.lobby.setup.teams?.some((t) => t.id === tm)) return false;
+    if (p.tm === tm) return true;
+    p.tm = tm; p.tv = (p.tv ?? 0) + 1;
+    if (pid === this.pid) Object.assign(this.me, { tm, tv: p.tv });
+    this.changed();
+    return true;
+  }
+  /** @param {string} tm */
+  pickTeam(tm) { return this.moveTo(this.pid, tm); }
   /** @param {boolean} full */
   skipRaceBroadcast(full) {
     if (full || this._needFull || this.lobby.ph !== 'race' || this.movedTo) return false;
@@ -343,11 +372,19 @@ export class HostSession extends Session {
   }
   /** @param {Partial<Player>} me */
   setMe(me) {
-    Object.assign(this.me, cleanPlayer({ ...this.me, ...me, pid: this.pid }, this.kits), { host: true, ready: true });
+    // (teams change only by pickTeam and moveTo)
+    Object.assign(this.me, cleanPlayer({ ...this.me, ...noTeam(me), pid: this.pid }, this.kits), { host: true, ready: true });
     this.players.set(this.pid, { ...this.me, seen: Infinity }); this.presence(); this.changed();
   }
   /** @param {unknown} s */
-  setSetup(s) { const c = cleanSetup(s, this.ok); if (c) { this.lobby.setup = c; this.broadcast(); } return c; }
+  setSetup(s) {
+    const c = cleanSetup(s, this.ok);
+    if (!c) return c;
+    const was = JSON.stringify(teamsIn(this.lobby.setup));
+    this.lobby.setup = c;
+    if (JSON.stringify(c.teams ?? []) !== was) this.changed(); else this.broadcast();
+    return c;
+  }
   /** @param {unknown} name */
   setName(name) { this.lobby.name = cleanName(name, ''); this.broadcast(); }
   /** @param {unknown} on */
@@ -414,8 +451,14 @@ export class HostSession extends Session {
     this.hear(T.lobby, (d) => { if (!said && this.lobby.ph === 'lobby' && d.from < this.pid) { said = true; fn(d.from); } });
   }
 }
+/** the host's teams (none before the lobby has settings) @param {Setup | null | undefined} s */
+const teamsIn = (s) => s?.teams ?? [];
+/** what a player says of their team in a hello @param {Player} me */
+const teamOf = (me) => (me.tm ? { tm: me.tm, tv: me.tv ?? 0 } : {});
+/** a player's details without their team @param {Partial<Player>} me */
+const noTeam = (me) => { const o = { ...me }; delete o.tm; delete o.tv; return o; };
 /** @param {Player} p */
-const key = (p) => `${p.name}|${p.kit}|${p.level}|${p.str}|${p.ready}|${p.prof ?? ''}`;
+const key = (p) => `${p.name}|${p.kit}|${p.level}|${p.str}|${p.ready}|${p.prof ?? ''}|${p.tm ?? ''}|${p.tv ?? 0}`;
 
 /**
  * @typedef {
@@ -523,10 +566,25 @@ export class GuestSession extends Session {
     if (typeof d.t === 'number' && isFinite(d.t)) { this.lastT = d.t; this.lastAt = now; }
     if (prev.kind === 'handoff') this.emit('newHost', d.from);
     if (L.out.includes(this.pid)) { if (!next.saidKicked) { next.saidKicked = true; this.emit('kicked'); } return; }
+    this.takeTeam(L);
     if (this.pending && L.chat.some((c) => c.p === this.pid && c.si === this.pending?.i)) this.pending = null;
     this.lobby = L;
     this.emit('lobby', L);
     if (fresh) this.hello();
+  }
+  /** the host moved this player to another team (or put them on one): take it @param {Lobby} L */
+  takeTeam(L) {
+    const mine = L.pl.find((p) => p.pid === this.pid);
+    if (mine?.tm && (mine.tv ?? 0) > (this.me.tv ?? 0)) Object.assign(this.me, { tm: mine.tm, tv: mine.tv });
+  }
+  /** this player picks a team, before the race @param {string} tm */
+  pickTeam(tm) {
+    const L = this.lobby;
+    if (!L?.setup.teams?.some((t) => t.id === tm) || L.ph === 'race') return false;
+    const seen = L.pl.find((p) => p.pid === this.pid)?.tv ?? 0;
+    Object.assign(this.me, { tm, tv: Math.max(this.me.tv ?? 0, seen) + 1 });
+    this.hello();
+    return true;
   }
   /** @param {number} now */
   slept(now) {
@@ -555,12 +613,13 @@ export class GuestSession extends Session {
     const me = this.me;
     this.send(T.hello, {
       name: me.name, kit: me.kit, level: me.level, str: me.str, ready: me.ready,
-      ...(me.prof ? { prof: me.prof } : {}), ...(to ? { to } : {}), ...echo, ...(say ? { say } : {}),
+      ...(me.prof ? { prof: me.prof } : {}), ...teamOf(me), ...(to ? { to } : {}), ...echo, ...(say ? { say } : {}),
     });
   }
   /** @param {Partial<Player>} me */
   setMe(me) {
-    this.me = /** @type {Player} */ (cleanPlayer({ ...this.me, ...me, pid: this.pid }, this.kits));
+    // (teams change only by pickTeam and the host's moves)
+    this.me = /** @type {Player} */ (cleanPlayer({ ...this.me, ...noTeam(me), pid: this.pid }, this.kits));
     this.presence(); this.hello();
   }
   /** @param {string} text */

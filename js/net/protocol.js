@@ -8,10 +8,17 @@ import { clamp } from '../util.js';
 /** @typedef {import('../sim/types.js').DivKey} DivKey */
 /** @typedef {{ course(id: string): boolean, track(id: string): boolean, div(k: unknown): k is DivKey,
  *   event(div: DivKey, place: string, D: number): boolean }} Checks */
-/** @typedef {{ kind: 'xc' | 'track', place: string, div: DivKey, ev: number, field: string,
- *   weather: 'settled' | 'live', seed: number }} Setup */
-/** @typedef {{ pid: string, name: string, kit: string, level: string, str: string, ready: boolean, host: boolean,
- *   prof?: string, ping?: number }} Player */
+/** A team the host made: an id, a name, two colors and the singlet's pattern.
+ * @typedef {{ id: string, name: string, c: [string, string], st: KitStyle }} Team */
+/** @typedef {import('../sim/types.js').KitStyle} KitStyle */
+/** The race's settings. teams: the host's teams (none: teams by uniform, as before). fill: false to leave
+ * short teams short and score them on what they have (absent: fill them with computer runners).
+ * @typedef {{ kind: 'xc' | 'track', place: string, div: DivKey, ev: number, field: string,
+ *   weather: 'settled' | 'live', seed: number, teams?: Team[], fill?: false }} Setup */
+/** tm: the player's team (one of setup.teams), tv: how many times it has been set, so the host's move
+ * and the player's own pick don't undo each other (the higher wins)
+ * @typedef {{ pid: string, name: string, kit: string, level: string, str: string, ready: boolean, host: boolean,
+ *   prof?: string, ping?: number, tm?: string, tv?: number }} Player */
 /** @typedef {{ i: number, p: string, nm: string, t: string, si: number }} ChatLine */
 /** @typedef {'lobby' | 'race' | 'done'} Phase */
 /** @typedef {{ ph: Phase, pl: Player[], setup: Setup, rid: number, res: { rid: number, fin: number[] } | null, ck: number,
@@ -40,6 +47,8 @@ export const CHAT_LEN = 80;
 export const CHAT_KEEP = 12;
 export const MAX_ONLINE = 64;
 export const PER = 5;
+export const MAX_TEAMS = 8;
+export const KIT_STYLES = /** @type {const} */ (['plain', 'sash', 'band', 'stripe', 'yoke', 'hoops']);
 export const LOCKSTEP_DT = 0.1;
 export const LOCKSTEP_MAGIC = 0x4d;
 
@@ -95,10 +104,38 @@ export function cleanPlayer(p, kits) {
     str: oneOf(p.str, STRENGTH_KEYS, 'allround'), ready: !!p.ready, host: !!p.host,
     ...(okProf(p.prof) ? { prof: p.prof } : {}),
     ...(typeof p.ping === 'number' && isFinite(p.ping) ? { ping: int(p.ping, -1, 9999) } : {}),
+    ...(okTeamId(p.tm) ? { tm: p.tm } : {}), ...(Number.isInteger(p.tv) ? { tv: int(p.tv, 0, 1e6) } : {}),
   };
 }
+/** @param {unknown} s @returns {s is string} */
+export const okTeamId = (s) => typeof s === 'string' && /^[a-z0-9]{1,8}$/.test(s);
+/** @param {unknown} s @returns {s is string} */
+const okColor = (s) => typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s);
+/** the team a newcomer goes on: the one with fewest players, the first of those on a tie
+ * @param {{ tm?: string }[]} players the others @param {Team[]} teams */
+export function teamFor(players, teams) {
+  let best = teams[0].id, n = Infinity;
+  for (const t of teams) {
+    const k = players.filter((p) => p.tm === t.id).length;
+    if (k < n) { n = k; best = t.id; }
+  }
+  return best;
+}
+/** the host's teams, checked: at most MAX_TEAMS, ids unique, names cleaned, colors #rrggbb
+ * @param {unknown} a @returns {Team[]} */
+export function cleanTeams(a) {
+  /** @type {Team[]} */
+  const out = [];
+  for (const t of Array.isArray(a) ? a.slice(0, MAX_TEAMS) : []) {
+    if (!isMsg(t) || !okTeamId(t.id) || out.some((x) => x.id === t.id)) continue;
+    const c = Array.isArray(t.c) ? t.c : [];
+    out.push({ id: t.id, name: cleanName(t.name, 'Team ' + (out.length + 1)), c: [okColor(c[0]) ? c[0].toLowerCase() : '#888888',
+      okColor(c[1]) ? c[1].toLowerCase() : '#ffffff'], st: oneOf(t.st, KIT_STYLES, 'plain') });
+  }
+  return out;
+}
 /** @param {Player | null | undefined} a @param {Player | null | undefined} b */
-export const samePlayer = (a, b) => !!a && !!b && /** @type {const} */ (['name', 'kit', 'level', 'str', 'ready', 'prof'])
+export const samePlayer = (a, b) => !!a && !!b && /** @type {const} */ (['name', 'kit', 'level', 'str', 'ready', 'prof', 'tm'])
   .every((k) => a[k] === b[k]);
 
 /** @param {unknown} a @returns {ChatLine[]} */
@@ -120,9 +157,11 @@ export function cleanSetup(s, ok) {
   if (!(kind === 'track' ? ok.track(place) : ok.course(place)) || !ok.div(s.div)) return null;
   const div = s.div, ev = kind === 'track' ? int(s.ev, 0, 20000) : 0;
   if (kind === 'track' && !ok.event(div, place, ev)) return null;
+  const teams = cleanTeams(s.teams);
   return {
     kind, place, div, ev, field: oneOf(s.field, FIELD_KEYS, 'inv'),
     weather: s.weather === 'settled' ? 'settled' : 'live', seed: int(s.seed, 0, 2 ** 31 - 1, 1),
+    ...(teams.length ? { teams } : {}), ...(s.fill === false ? { fill: false } : {}),
   };
 }
 

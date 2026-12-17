@@ -17,6 +17,7 @@ import { teamScores, $canvas } from './screenTypes.js';
 import { bandPage, tableHtml } from './pageKit.js';
 import { breakdown, debrief } from '../sim/moments.js';
 import { shoutLines } from '../sim/coachSpot.js';
+import { teamStandings, TRACK_POINTS } from '../game/multi.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('./screenTypes.js').Line} Line */
@@ -92,6 +93,11 @@ function yourLine(race, P) {
 
 /** @param {Race} race @param {string | null} myTeam @returns {string[]} */
 function teamLines(race, myTeam) {
+  const note = /** @type {{ teamNote?: string | null }} */ (race).teamNote, lines = scoreLines(race, myTeam);
+  return note && teamScores(race).length ? [note, ...lines] : lines;
+}
+/** @param {Race} race @param {string | null} myTeam @returns {string[]} */
+function scoreLines(race, myTeam) {
   const teams = teamScores(race), scorers = race.scoring.scorers;
   if (!teams.length && race.multi && !race.course.track && race.runners.length > 1) return [`No team scores: a team needs ${scorers} finishers.`];
   if (teams.length < 2) return [];
@@ -228,6 +234,21 @@ function teamTable({ race, myTeam, P }) {
   return secHead('Team scores', tableHtml(['Pl', 'Team', ['Pts', 'class="r"'], 'Scorers', ['Displacers', 'class="opt"'], [`1–${n} spread`, 'class="r opt"']], rows, 'res'));
 }
 
+/**
+ * The teams people raced for (online or on one screen): on the country their place among the
+ * teams and points, on the track points for the first eight; then each team's people.
+ * @param {Sheet} S
+ */
+function peopleTeams({ race, P }) {
+  if (!race.multi) return '';
+  const rows = teamStandings(race), trk = race.course.track;
+  if (!rows.length) return '';
+  const who = (/** @type {Runner & { pname?: string }} */ r) => `${esc(r.pname ?? shortName(r.ath))} <span class="muted">${r.time != null ? ordinal(r.place) : 'DNF'}</span>`;
+  const body = rows.map((t) => `<tr class="${t.teamId === P?.teamId ? 'me' : ''}"><td class="pl">${trk || t.scored ? t.place : '—'}</td><td><span class="swatch" style="background:${t.team.colors[0]}"></span>${esc(t.team.name)}</td><td class="r"><b>${trk || t.scored ? t.score : '—'}</b></td><td class="mp-tpeople">${t.people.map((r) => who(/** @type {Runner} */ (r))).join(', ')}</td></tr>`).join('');
+  const how = trk ? `Points for the first eight places: ${TRACK_POINTS.join(', ')}.` : 'Place among all the teams in the race, and points (lowest wins).';
+  return secHead(trk ? 'Team points' : 'Your teams', tableHtml(['Pl', 'Team', ['Pts', 'class="r"'], 'People'], body, 'res') + `<p class="muted mp-small">${how}</p>`);
+}
+
 /** @param {Sheet} S @param {Runner} r */
 function rowCls({ P, myTeam }, r) {
   if (r.isPlayer || r === P) return 'me';
@@ -288,7 +309,7 @@ export function showResults(app, race, o = {}) {
     ${recs.length ? `<div class="rec-lines">${recs.map((x) => `<p class="${x.k === 'good' ? 'good' : ''}">${esc(x.t)}</p>`).join('')}</div>` : ''}
     ${whereHtml(S)}
     <div class="grid2">${secHead('Race report', `<div class="report">${raceReport(race, S.myTeam).map((p) => `<p>${esc(p)}</p>`).join('')}</div>`)}<div>${podium(S)}</div></div>
-    ${teamTable(S)}${fullTable(S)}
+    ${peopleTeams(S)}${teamTable(S)}${fullTable(S)}
     <div class="btn-row"><button class="btn go" id="res-go2">${esc(S.label)}</button></div>`;
   bandPage(app, { title: esc(raceTitle(race)), head, body, style: 'display:grid;gap:34px', bandStyle: courseLook(race.course) });
   continueButtons(app, race, o.onContinue);
