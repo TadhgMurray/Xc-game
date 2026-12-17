@@ -65,8 +65,8 @@ test('the newer courses: real distances, sources and records', () => {
   assert.equal(D('bydgoszcz', 'proM'), 11148); assert.equal(D('bydgoszcz', 'proW'), 7488);
   assert.equal(D('mandria', 'proM'), 9572); assert.equal(D('mandria', 'proW'), 7662);
   assert.equal(courseById('kololo').alt, 1200);
-  for (const id of ['crystal', 'ganscreek', 'lehigh', 'italica', 'elgoibar', 'panorama', 'detweiller', 'woodward', 'tomsawyer']) assert.ok(courseById(id).source && !courseById(id).source.approx, `${id} is traced`);
-  for (const id of ['abbotstown', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria']) assert.ok(courseById(id).source?.approx, `${id} is marked as a hand-laid loop`);
+  for (const id of ['crystal', 'ganscreek', 'lehigh', 'italica', 'elgoibar', 'panorama', 'detweiller', 'woodward', 'tomsawyer', 'abbotstown', 'kololo']) assert.ok(courseById(id).source && !courseById(id).source.approx, `${id} is traced`);
+  for (const id of ['fukuoka', 'bydgoszcz', 'mandria']) assert.ok(courseById(id).source?.approx, `${id} is marked as a hand-laid loop`);
   // every real-world mark is on a course and distance the game races
   for (const r of REAL_RECORDS) {
     const c = courseById(r.venue);
