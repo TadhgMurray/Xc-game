@@ -83,7 +83,7 @@ const meCard = (me, p) => `<div class="card done"><h3><span class="lcd">${ordina
 <span class="lcd">${fmtTime(me.time)}</span></h3><p>${p}</p>
         <div class="btn-row"><button class="btn go" data-o="watch">Watch the rest</button></div></div>`;
 const KEYS = [['↑ ↓', 'Push or ease your effort.'], ['Space', 'Hold to surge. Near the line it\'s the dip.'],
-  ['F', 'Follow the runner ahead.'], ['A', 'Auto-pace (full assists only).'], ['← →', 'Hold to steer.'],
+  ['F', 'Follow the runner ahead.'], ['A', 'Auto-pace (full assists only).'], ['← →', 'Hold to steer. On Manual steering, let go and you hold that line.'],
   ['V', 'Side view or behind.'], ['Esc', 'Leave the race. It doesn\'t pause: the others are still running.']];
 
 /** @param {object} raceIn @param {object} session @param {NetOpts} opts @returns {NetHooks} */

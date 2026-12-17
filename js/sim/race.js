@@ -603,10 +603,12 @@ export class Race {
     let v = r.vEq / c;
     const v0 = v;
     r.blocked = false;
-    // the player picks their own way around while they steer; not steering (for a few seconds), they run a line and look
-    // for gaps as anyone would: left alone they sat on a back for a mile, or ran the tape on their own, and sank
+    // the player picks their own way around while they steer. With the steering assist (ctrl.steerAssist, the
+    // sim's default), not steering for a few seconds hands the line to the AI: it looks for gaps as anyone would
+    // (left alone they sat on a back for a mile, or ran the tape on their own, and sank). Manual steering
+    // (steerAssist false) never does: the runner holds the line it's left on, boxed in or not, until steered.
     if (r.ctrl?.steer) r.steerT = this.t;
-    const steering = r.isPlayer && !r.ctrl?.auto && this.t - (r.steerT ?? -9) < 3;
+    const steering = r.isPlayer && !!r.ctrl && !r.ctrl.auto && (r.ctrl.steerAssist === false || this.t - (r.steerT ?? -9) < 3);
     if (frontV >= 0 && v > frontV) {
       // try to go around; if there's no room, you're stuck at their pace
       if (r.passT <= 0 && !steering) this.choosePass(r, i, w);
@@ -716,8 +718,8 @@ export class Race {
     r.passT -= dt;
     const steer = r.ctrl?.steer;
     if (steering && steer) r.lt = r.l + steer * 1.4;
-    // drift in to the curb
-    else if (steering) { if (this.course.track && r.s > 60) r.lt = Math.max(lo + 0.4, r.lt - 0.35 * dt); }
+    // drift in to the curb (the assist; manual steering holds the line)
+    else if (steering) { if (this.course.track && r.s > 60 && r.ctrl?.steerAssist !== false) r.lt = Math.max(lo + 0.4, r.lt - 0.35 * dt); }
     else if (r.passT <= 0) this.aiLine(r, w, wa, lo, hi);
     r.lt = Math.min(hi, Math.max(lo, r.lt));
     this._lo = lo;
