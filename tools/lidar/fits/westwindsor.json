@@ -1,1 +1,1 @@
-{"id": "westwindsor", "lat": 40.3362, "lon": -74.6385, "A": [[0.9973145204942699, 0, -262.2735283918222], [0, 0.9973145204942699, 329.4297804868129]], "mean": 0, "scale": 0.9973145204942699, "src": "OpenStreetMap course paths, lap order by hand"}
+{"id": "westwindsor", "lat": 40.3362, "lon": -74.6385, "A": [[0.9816903732118673, 0, -263.06381323548095], [0, 0.9816903732118673, 333.08589733610853]], "mean": 0, "scale": 0.9816903732118673, "src": "official 8K course map (2024 Ivy League Heptagonals), traced on NAIP and the OSM course lanes"}

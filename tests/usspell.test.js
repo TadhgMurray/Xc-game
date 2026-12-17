@@ -7,8 +7,8 @@ import { readFileSync } from 'node:fs';
 const { check, hits } = await import('../tools/usspell.mjs');
 
 // Not yet checked: courses and README paragraphs being rewritten elsewhere. Empty these once they're in.
-const PENDING_COURSES = ['rimrock', 'watts', 'westwindsor', 'obetz', 'dannehl', 'mcalpine'];
-const PENDING_README = ['Three US high school 5K courses were added after that', 'Five more US courses were added after that'];
+const PENDING_COURSES = [];
+const PENDING_README = [];
 
 /** the lines of a file that are pending: [from, to] line numbers @param {string} f */
 function pendingLines(f) {
