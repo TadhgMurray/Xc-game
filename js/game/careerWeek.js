@@ -576,9 +576,17 @@ export function weekRisk(c, plan = c.plan, { mode = null } = {}) {
   const { start, ch } = weekLoad({ ...c, plan }, a, inputs, null);
   const up = mostRisen(b, start), p = B.totalChance(ch);
   const site = Object.keys(ch).sort((x, y) => ch[y] - ch[x])[0] ?? null;
-  if (!up) return { p, site, up: null };
+  // the most loaded spot after this week, and the chance of an injury over the next four weeks if
+  // you keep this plan and train through any flare (an injury only ever comes after a flare, so the
+  // week's own chance is 0 until something is that sore)
+  const top = B.worstNiggle(a);
+  const most = top ? { site: top.site, load: top.load, name: B.siteName(a, top.site) } : null;
+  let q = 1 - p;
+  for (let w = 1; w < 4; w++) { b.mode = 'train'; q *= 1 - B.totalChance(weekLoad({ ...c, plan }, a, inputs, null).ch); }
+  const ahead = 1 - q;
+  if (!up) return { p, site, up: null, most, ahead };
   const why = B.topCauses(a, up.site, 1).map(cause)[0] ?? null;
-  return { p, site, up: { ...up, name: B.siteName(a, up.site), why } };
+  return { p, site, up: { ...up, name: B.siteName(a, up.site), why }, most, ahead };
 }
 
 // About how many weeks of resting or cross-training (on the current plan) until a site settles.

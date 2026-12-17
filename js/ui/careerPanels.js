@@ -197,11 +197,17 @@ function riskLevel(r) {
   if (r < 0.06) return 'Moderate';
   return r < 0.12 ? 'High' : 'Very high';
 }
-/** @param {{ p: number, up?: { to: number, name: string } | null } | null} wr */
+/** @param {{ p: number, up?: { to: number, name: string } | null, most?: { load: number, name: string } | null, ahead?: number } | null} wr */
 export function riskLine(wr) {
   if (!wr) return 'Injured.';
   const up = wr.up && wr.up.to >= 1.5 ? ` ${cap(wr.up.name)} goes to ${niggleLevel(wr.up.to)} of 5.` : '';
-  return `Injury risk this week: ${riskLevel(wr.p)} (${(wr.p * 100).toFixed(1)}%).${up}`;
+  if (wr.p > 0) return `Injury risk this week: ${riskLevel(wr.p)} (${(wr.p * 100).toFixed(1)}%).${up}`;
+  // nothing can give way this week: an injury always comes after a niggle flares (3 of 5)
+  const ahead = wr.ahead ?? 0;
+  const next = ahead >= 0.9 ? ' Keep this plan and an injury is likely within four weeks.'
+    : ahead >= 0.005 ? ` Keep this plan and it's about ${(ahead * 100).toFixed(0)}% over the next four weeks.` : '';
+  const most = wr.most && wr.most.load >= 1 && !up ? ` Most loaded: ${wr.most.name}, ${niggleLevel(wr.most.load)} of 5.` : '';
+  return `Injury risk this week: none (a niggle flares at 3 of 5 and warns you first).${up}${most}${next}`;
 }
 /** @param {Career} c */
 export function nextMeetLine(c) {
