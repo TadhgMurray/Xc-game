@@ -171,6 +171,9 @@ await import('./multi.test.js');
 // online lobbies: no hangs (hosts leaving, drops, lost and late messages), the lobby handed on,
 // public races and quick join, taking a player out, chat, connection dots, races of people only
 await import('./lobby.test.js');
+// online teams: made by the host, picked or moved, kept through drops and a new host, scored
+// the cross country way (short teams filled or scored on what they have) and on the track
+await import('./mpTeams.test.js');
 // player profiles: stats, PRs, head-to-heads, merging two devices, old saves attached and counted
 await import('./profiles.test.js');
 // shared careers: turns on one device, meets raced together, both careers record them
