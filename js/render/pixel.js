@@ -197,24 +197,27 @@ export function snapEdges(img) {
       const cv = src32[p];
       const lv = src32[p - 1], rv = src32[p + 1];
       const uv = src32[p - W], dv = src32[p + W];
-      if (lv === rv && uv === dv) continue;
+      const hOk = lv !== rv && cv !== lv && cv !== rv;
+      const vOk = uv !== dv && cv !== uv && cv !== dv;
+      if (!hOk && !vOk) continue;
       const c0 = src[i], c1 = src[i + 1], c2 = src[i + 2];
       let best = SNAP_MIN_L, pick = -1;
-      if (lv !== rv && cv !== lv && cv !== rv) {
+      if (hOk) {
         const a = i - 4, b = i + 4;
         const a0 = src[a], a1 = src[a + 1], a2 = src[a + 2];
         const er = src[b] - a0, eg = src[b + 1] - a1, eb = src[b + 2] - a2;
         const L = er * er + eg * eg + eb * eb;
         if (L > best) {
           const cr = c0 - a0, cg = c1 - a1, cb = c2 - a2;
-          const t = (cr * er + cg * eg + cb * eb) / L;
-          if (t >= 0.08 && t <= 0.92) {
+          const dot = cr * er + cg * eg + cb * eb;
+          if (dot >= 0.08 * L && dot <= 0.92 * L) {
+            const t = dot / L;
             const rr = cr - t * er, rg = cg - t * eg, rb = cb - t * eb;
-            if (rr * rr + rg * rg + rb * rb <= SNAP_MAX_R2) { best = L; pick = t < 0.5 ? p - 1 : p + 1; }
+            if (rr * rr + rg * rg + rb * rb <= SNAP_MAX_R2) { best = L; pick = dot + dot < L ? p - 1 : p + 1; }
           }
         }
       }
-      if (uv !== dv && cv !== uv && cv !== dv) {
+      if (vOk) {
         const a = i - stride, b = i + stride;
         const a0 = src[a], a1 = src[a + 1], a2 = src[a + 2];
         const er = src[b] - a0, eg = src[b + 1] - a1, eb = src[b + 2] - a2;

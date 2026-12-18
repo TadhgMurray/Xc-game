@@ -28,16 +28,16 @@ export { PixelImage };
 /** @typedef {import('./ground.js').Ground} Ground */
 
 /** how far off (m) a square of land's trees are drawn grown in full, rather than as their crowns' shapes */
-const TREE_NEAR = 110;
+const TREE_NEAR = 75;
 const NEAR = 0.35, FAR = 9000, OUT = 6000; // the lens's near and far planes; how far the land is carried past its grid
 /** how far (pixels of the picture) the land drawn coarse far off may stray from the full grid's (groundLod.js) */
-const LOD_TOL = 1.1;
+const LOD_TOL = 2.2;
 /** bytes sent up to the GPU a step (GroundGL.fill): a big buffer all at once was a long freeze of its own */
 const UPLOAD = 1 << 20;
 /** and of the venue's photograph, a band of its rows at a time (GroundGL.photoOf) */
 const PHOTO_UP = 4 << 20;
-/** how far off (m) a tree's crown has no gaps in it at all (the shader's lace: from 175 m), so its far sides never show */
-const SOLID = 180;
+/** how far off (m) a tree's crown has no gaps in it at all (the shader's lace: from 125 m), so its far sides never show */
+const SOLID = 125;
 /** @type {Record<string, string>} */
 const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 

@@ -383,7 +383,7 @@ export class PixelPeople {
     const f = this.f;
     const rec = { spr, cx: X + m.e, cy: Y + m.f, fx: Math.round((x * a + m.e) * f) - spr.ox * f,
         fy: Math.round((y * a + m.f) * f) - spr.oy * f };
-    if (ga >= 0.94) {
+    if (ga >= 0.78) {
       ctx.globalAlpha = 1; // a hint of haze is dropped rather than lose the detail
       draw();
       ctx.globalAlpha = ga;
