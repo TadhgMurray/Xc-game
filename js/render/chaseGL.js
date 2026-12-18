@@ -28,16 +28,16 @@ export { PixelImage };
 /** @typedef {import('./ground.js').Ground} Ground */
 
 /** how far off (m) a square of land's trees are drawn grown in full, rather than as their crowns' shapes */
-const TREE_NEAR = 75;
+const TREE_NEAR = 115;
 const NEAR = 0.35, FAR = 9000, OUT = 6000; // the lens's near and far planes; how far the land is carried past its grid
 /** how far (pixels of the picture) the land drawn coarse far off may stray from the full grid's (groundLod.js) */
-const LOD_TOL = 5.0;
+const LOD_TOL = 1.5;
 /** bytes sent up to the GPU a step (GroundGL.fill): a big buffer all at once was a long freeze of its own */
 const UPLOAD = 1 << 20;
 /** and of the venue's photograph, a band of its rows at a time (GroundGL.photoOf) */
 const PHOTO_UP = 4 << 20;
-/** how far off (m) a tree's crown has no gaps in it at all (the shader's lace: from 125 m), so its far sides never show */
-const SOLID = 125;
+/** how far off (m) a tree's crown has no gaps in it at all (the shader's lace: from 165 m), so its far sides never show */
+const SOLID = 165;
 /** @type {Record<string, string>} */
 const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 
@@ -163,16 +163,13 @@ void main() {
     vec4 B = texture(gB, uvG);
     gC = A.rgb; gW = vec4(A.a, B.x, 0.0, 0.0); gN = vec3(B.y, B.z, 1.0);
   }
-  vec3 c = gC;
-  if (vD < 260.0) {
-    vec2 uv = vec2(vT.x, -vT.y);
-    vec4 a = uUse.x > 0.0 && gW.x > 0.004 ? texture(t0, uv) * gW.x : vec4(0.0);
-    if (uUse.y > 0.0 && gW.y > 0.004) a += texture(t1, uv) * gW.y;
-    if (uUse.z > 0.0 && gW.z > 0.004) a += texture(t2, uv) * gW.z;
-    if (uUse.w > 0.0 && gW.w > 0.004) a += texture(t3, uv) * gW.w;
-    c = gC * (1.0 - a.a) + a.rgb;
-  }
-  if (uPg.x > 0.0 && vD < 260.0) { // the ground's color from the aerial photograph, the tiles' grain over it
+  vec2 uv = vec2(vT.x, -vT.y);
+  vec4 a = uUse.x > 0.0 && gW.x > 0.004 ? texture(t0, uv) * gW.x : vec4(0.0);
+  if (uUse.y > 0.0 && gW.y > 0.004) a += texture(t1, uv) * gW.y;
+  if (uUse.z > 0.0 && gW.z > 0.004) a += texture(t2, uv) * gW.z;
+  if (uUse.w > 0.0 && gW.w > 0.004) a += texture(t3, uv) * gW.w;
+  vec3 c = gC * (1.0 - a.a) + a.rgb;
+  if (uPg.x > 0.0) { // the ground's color from the aerial photograph, the tiles' grain over it
     vec2 q = (vP.xy - uPh.xy) * uPh.zw;
     float e = smoothstep(0.0, 0.04, min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y)));
     if (e > 0.0) {
@@ -225,7 +222,7 @@ void main() {
   }
   if (vW.y > 0.5) { // a crown in leaf: clumps of leaves, lit in a few steps, their edges ruffled
     vec3 n = normalize(vN), e = normalize(uCam - vP);
-    float far = smoothstep(45.0, 125.0, vD);
+    float far = smoothstep(50.0, 165.0, vD);
     if (vD < 4.0 && hash3(floor(vP * 2.2)) > smoothstep(1.5, 4.0, vD)) discard;
     float near = 1.0 - smoothstep(12.0, 38.0, vD);
     float rim = 1.0 - abs(dot(n, e));
@@ -952,13 +949,13 @@ export class GroundGL {
     if (osmJ) {
       const none = [tex.verge, tex.verge, tex.verge, tex.verge];
       const { R, B } = yield* this.wait(osmJ);
-      if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), near: 360 });
+      if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), near: 650 });
       // (its lines are a few centimeters wide: past a couple of hundred meters under a tenth of a pixel, specks that came
       // and went, and a good part of the triangles drawn; so drawn only nearer than that)
-      if (R.paint.I.length) this.meshes.push({ ...yield* this.meshSteps(R.paint.V, R.paint.I, none, [0.0026, 0.045]), near: 200 });
+      if (R.paint.I.length) this.meshes.push({ ...yield* this.meshSteps(R.paint.V, R.paint.I, none, [0.0026, 0.045]), near: 260 });
       yield;
       // (each a closed box wound outward but for its foot, under the ground: its far sides never show)
-      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: 380 });
+      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: 550 });
       if (R.lanes.length) this.traffic = this.trafficMesh(new Traffic(R.lanes));
     }
     for (const m of treeMeshes) this.meshes.push(m);
@@ -1317,7 +1314,7 @@ export class GroundGL {
   *courseMesh(tex) {
     const v = this.v, sc = v.sc, th = sc.theme, tr = sc.track, D = tr.D, G = /** @type {Ground} */ (v.gnd);
     const open = !!v.openEnd(), s0 = open ? -40 : 0, s1 = open ? D + 70 : v.lap;
-    const OFF = [-1, 0, 1], n = OFF.length, wet = sc.lying ?? 0;
+    const OFF = [-1, -0.5, 0, 0.5, 1], n = OFF.length, wet = sc.lying ?? 0;
     const lawn = th.dry && v.scn?.aerial ? GROUND_COL.lawn ?? th.grass : mix(th.grass, '#d9cf9a', 0.12);
     const mudC = mix(th.dirt, '#3e2b1d', 0.5), water = tr.features.filter((f) => f.type === 'water');
     // the grass the course crosses colored as the ground around it is (from the aerial photograph, as the ground's
@@ -1654,7 +1651,7 @@ export class GroundGL {
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, ph.t); gl.uniform1i(u.tP, 4);
       gl.uniform4f(u.uPh, ph.box[0], ph.box[1], 1 / (ph.box[2] - ph.box[0]), 1 / (ph.box[3] - ph.box[1]));
     }
-    const maxTreeD = Math.min(600, Math.max(420, fogD * 1.05));
+    const maxTreeD = Math.max(950, fogD * 1.35);
     for (const m of this.meshes) {
       gl.depthMask(m.bias[0] <= 0 && !m.lines); // the course lies on the ground without hiding it from itself: its
       // stretches over each other are drawn one over the other in a fixed order, not by a depth that flickers between them

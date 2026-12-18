@@ -440,7 +440,7 @@ export class PixelPeople {
     const kTrue = kpx * this.sc.dpr * f; // fine pixels per meter
     const k = (this.tooBig(kTrue / f) ? pband(this.art.height * 0.78) : pband(kTrue / f)) * f; // huge: baked smaller, scaled up
     const odd = [o.down, o.dip, o.jp].some(Boolean), rawFr = frameOf(o.phase);
-    const fr = this.sc.timeScale >= 8 ? (rawFr & ~1) : rawFr;
+    const fr = this.sc.timeScale >= 16 ? (rawFr & ~1) : rawFr;
     let sprint = 1;
     if (o.intensity > 1.3) sprint = 1.45;
     else if (o.intensity > 1.08) sprint = 1.22;
@@ -589,7 +589,7 @@ export class PixelPeople {
     const f = this.f, look = r.ath.look, kit = kitFor(r.team), kTrue = s * this.sc.dpr * f;
     // right by the lens: baked at the biggest size that fits and scaled up, so still pixel art
     const k = (this.tooBig(kTrue / f) ? pband(this.art.height * 0.78) : pband(kTrue / f)) * f;
-    const rawFr = frameOf(r.phase), fr = this.sc.timeScale >= 8 ? (rawFr & ~1) : rawFr, odd = !!o.hurdle, hb = headband(r);
+    const rawFr = frameOf(r.phase), fr = this.sc.timeScale >= 16 ? (rawFr & ~1) : rawFr, odd = !!o.hurdle, hb = headband(r);
     /** @param {number} at the stride frame @param {number} kk the size @returns {Spec} */
     const specAt = (at, kk) => ({ kind: 'b', k: kk, at, look, kit, o: { ...o, head: 1.1, px: 1 / kk, headband: hb } });
     /** @param {number} at the stride frame @param {number} kk the size @returns {DrawFine} */
