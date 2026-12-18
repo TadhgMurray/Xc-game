@@ -135,6 +135,9 @@ export class RaceView {
      * once you've let go for a few seconds) */
     this.steerMode = steerPref();
     this.applySteer();
+    this.showFps = store.get('harrier.fps') === 'on';
+    this._fpsN = 0; this._fpsT = this.lastFrame;
+    this.applyFps();
     /** @type {number | undefined} */
     this.holdTimer = undefined;
     /** @type {number | undefined} */
@@ -272,6 +275,7 @@ export class RaceView {
     if (d.act === 'follow' || d.act === 'auto') this.toggle(d.act);
     if (d.assist) this.pickAssist(b, d.assist);
     if (d.steermode) this.pickSteer(d.steermode);
+    if (d.fps) this.pickFps(d.fps);
     if (d.mo) this.answer(d.mo === 'yes');
     if (d.cam) this.setCam(/** @type {Cam} */ (d.cam));
     if (b.id === 'h-pause') this.togglePause();
@@ -290,6 +294,16 @@ export class RaceView {
   pickSteer(m) {
     this.steerMode = m === 'assist' ? 'assist' : 'manual'; store.set('harrier.steer', this.steerMode); this.applySteer();
     for (const x of $$('[data-steermode]', this.root)) x.classList.toggle('on', x.dataset.steermode === this.steerMode);
+  }
+  /** @param {string} v */
+  pickFps(v) {
+    this.showFps = v === 'on'; store.set('harrier.fps', this.showFps ? 'on' : 'off'); this.applyFps();
+    for (const x of $$('[data-fps]', this.root)) x.classList.toggle('on', x.dataset.fps === (this.showFps ? 'on' : 'off'));
+  }
+  applyFps() {
+    const n = $opt('#h-fps', this.root);
+    if (n) { n.hidden = !this.showFps; if (!this.showFps) n.textContent = ''; }
+    this._fpsN = 0; this._fpsT = performance.now();
   }
   /** The steering setting on the runners this screen moves (each human in a race on one screen; online, your own:
    * the others' come with their inputs). The sim reads it from the runner's ctrl. */
@@ -458,7 +472,7 @@ export class RaceView {
     // (the pause sheet took the place of the finished card, See results and Watch the rest: back it comes)
     if (!state.paused) { this.closeOverlay(); if (state.playerDoneShown && !state.spectating) this.playerDone(); return; }
     const { race, mode, scene } = this;
-    const ov = this.overlay(pauseHtml(race, mode === 'player' ? this.controlsSec() : '', mode === 'player' ? this.steerMode : null));
+    const ov = this.overlay(pauseHtml(race, mode === 'player' ? this.controlsSec() : '', mode === 'player' ? this.steerMode : null, this.showFps));
     ov.onclick = (e) => {
       const o = hit(e, '[data-o]')?.dataset.o;
       if (o === 'resume') this.togglePause();
@@ -476,7 +490,7 @@ export class RaceView {
   startSequence() {
     const player = this.mode === 'player';
     const intro = this.overlay(startHtml(this.race, { brief: this.brief(), how: MODE_HOW[this.mode](this), assist: player ? this.assist : null,
-      steer: player ? this.steerMode : null, sim: !player }));
+      steer: player ? this.steerMode : null, showFps: this.showFps, sim: !player }));
     intro.onclick = (e) => {
       const o = hit(e, '[data-o]')?.dataset.o; if (!o) return;
       if (o === 'sim') { this.closeOverlay(); this.finishNow(); return; }
@@ -709,6 +723,16 @@ export class RaceView {
     scene.timeScale = state.paused ? 0 : state.speed;
     try { this.draw(dt); } catch (e) { console.error(e); }
     try { this.hud(dt); } catch (e) { console.error(e); }
+    if (this.showFps) {
+      this._fpsN++;
+      const el = now - this._fpsT;
+      if (el >= 350) {
+        const fps = Math.round((this._fpsN * 1000) / el), ms = Math.round(el / this._fpsN);
+        const node = $opt('#h-fps', this.root);
+        if (node) node.textContent = `${fps} FPS · ${ms} ms`;
+        this._fpsN = 0; this._fpsT = now;
+      }
+    }
     try { sound.update({ race, focus: scene.follow ?? P ?? race.order[0], P, speed: state.speed, paused: state.paused && race.t > 0, view: scene.view, dt }); } catch (e) { console.error(e); }
     if (this.afterFrame(now)) state.raf = requestAnimationFrame(this.frame);
   }
