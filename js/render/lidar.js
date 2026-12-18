@@ -460,7 +460,7 @@ export function treeGeometry(trees, sun, bark) {
     // the trunk, up into the crown
     // (in leaf, a crown hides its limbs: only a bare one, or a thin oak, has them drawn)
     const limbs = t.near && t.leafy < 0.85, fork = base + CH * (limbs ? 0.08 : 0.3);
-    wood(P(t.x, t.y, -0.3), P(cx(fork), cy(fork), fork), tw, tw * 0.8);
+    if (t.near || t.leafy < 0.5) wood(P(t.x, t.y, -0.3), P(cx(fork), cy(fork), fork), tw, tw * 0.8);
     if (limbs) {
       // the leader on up, and the limbs off it to the crown's edge, their branches, and the twigs at their tips
       const top = H * 0.94, mid = fork + (top - fork) * 0.55;
@@ -504,7 +504,7 @@ export function treeGeometry(trees, sun, bark) {
     if (fill >= 0.5) {
       // in leaf: the crown a heap of rounded clumps of leaves inside its measured shape, each shaded as a ball and
       // the whole as one (the shader steps the light into a few tones, and ruffles the clumps' edges into leaves)
-      const rMax = Math.max(...t.r, 0.6), n = t.near ? 4 : 1 + (R() < 0.4 ? 1 : 0);
+      const rMax = Math.max(...t.r, 0.6), n = t.near ? 4 : 1;
       const Vshape = t.near ? ICO : OCT, Fshape = t.near ? ICO_F : OCT_F;
       const mz = base + CH * 0.5, top = H;
       /** @type {number[][]} */ const cl = [];

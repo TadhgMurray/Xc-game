@@ -308,7 +308,7 @@ export class Scene {
     if (theme.oaks) this.treeKinds = ['oak', theme.trees]; // live oaks among them (Mt. SAC's hills)
     const sameQ = this.quant && this.quantFor === course && !this.opts.shared;
     if (!sameQ) { this.quant = this.quantizer(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null; this.quantFor = course; }
-    if (!this.gq && this.quant && gpuQuantOk() && !(this.pp?.layer)) {
+    if (!this.gq && this.quant && gpuQuantOk()) {
       const sh = this.opts.shared, q = this.quant;
       try { this.gq = sh ? (sh.gq?.q === q ? sh.gq.g : (sh.gq = { q, g: new GpuQuant(q) }).g) : new GpuQuant(q); }
       catch { this.gq = null; }
@@ -551,7 +551,7 @@ export class Scene {
     const lut = !this.gq || this.gq.buildStep();
     // (the palette pass run once on the GPU as soon as its table is made, unseen: its first run, its shaders made ready
     // and the table sent up, was a good part of the first frame)
-    if (lut && this.gq && !this.gq.pre && this.art && this.pp && this.quant && !this.pp.layer) this.gq.warm(this.art);
+    if (lut && this.gq && !this.gq.pre && this.art && this.pp && this.quant) this.gq.warm(this.art);
     // (the 3D view's course alongside the palette's table: its meshes are mostly made on a worker meanwhile)
     if (this.view === 'chase') {
       const ch = this.ensureChase();
@@ -678,7 +678,7 @@ export class Scene {
   finish(ctx, s0, s1, dt) {
     const { W, H, art, pp, quant } = this;
     if (this.gq?.lost) { this.gq = null; if (this.opts.shared?.gq) this.opts.shared.gq = null; } // (its context lost: done below instead)
-    if (art && pp && quant && this.gq && !pp.layer) { // the palette pass on the GPU (gpuQuant.js)
+    if (art && pp && quant && this.gq && (!pp.layer || !pp.layer.recs.length)) { // the palette pass on the GPU (gpuQuant.js)
       const out = this.out, A = this.artPx, g = this.gq.render(art);
       out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
       this.blit(out, g, art.width * A, art.height * A);

@@ -31,7 +31,7 @@ export { PixelImage };
 const TREE_NEAR = 75;
 const NEAR = 0.35, FAR = 9000, OUT = 6000; // the lens's near and far planes; how far the land is carried past its grid
 /** how far (pixels of the picture) the land drawn coarse far off may stray from the full grid's (groundLod.js) */
-const LOD_TOL = 2.2;
+const LOD_TOL = 3.5;
 /** bytes sent up to the GPU a step (GroundGL.fill): a big buffer all at once was a long freeze of its own */
 const UPLOAD = 1 << 20;
 /** and of the venue's photograph, a band of its rows at a time (GroundGL.photoOf) */
@@ -156,25 +156,21 @@ void main() {
     return;
   }
   vec3 gC = vC; vec4 gW = vW; vec3 gN = vN;
-  if (uGrid.w > 0.0) { // (the cell's triangle the pixel is on, split as the grid's are: corner (i + 1, j) to (i, j + 1))
-    vec2 g = (vP.xy - uGrid.xy) * uGrid.z, top = vec2(textureSize(gA, 0) - 2);
-    vec2 c = clamp(floor(g), vec2(0.0), top), f = clamp(g - c, 0.0, 1.0);
-    ivec2 i0 = ivec2(c);
-    bool up = f.x + f.y > 1.0;
-    ivec2 p0 = up ? i0 + ivec2(1, 1) : i0, p1 = i0 + ivec2(1, 0), p2 = i0 + ivec2(0, 1);
-    vec3 b = up ? vec3(f.x + f.y - 1.0, 1.0 - f.y, 1.0 - f.x) : vec3(1.0 - f.x - f.y, f.x, f.y);
-    vec4 A = texelFetch(gA, p0, 0) * b.x + texelFetch(gA, p1, 0) * b.y + texelFetch(gA, p2, 0) * b.z;
-    vec4 B = texelFetch(gB, p0, 0) * b.x + texelFetch(gB, p1, 0) * b.y + texelFetch(gB, p2, 0) * b.z;
+  if (uGrid.w > 0.0) { // (coarse ground block: hardware-bilinear lookup into RGBA16F gA/gB replaces 6 texelFetches)
+    vec2 sz = vec2(textureSize(gA, 0));
+    vec2 uvG = (clamp((vP.xy - uGrid.xy) * uGrid.z, vec2(0.0), sz - 1.0) + 0.5) / sz;
+    vec4 A = texture(gA, uvG);
+    vec4 B = texture(gB, uvG);
     gC = A.rgb; gW = vec4(A.a, B.x, 0.0, 0.0); gN = vec3(B.y, B.z, 1.0);
   }
   vec2 uv = vec2(vT.x, -vT.y);
   // (a tile none of the corners drawn has any of isn't looked up: its weight is nothing at every pixel, so the sum is
   // what it was. Most of the ground is one or two of the four, and each look-up, filtered across its mipmaps, was most
   // of the cost of a pixel)
-  vec4 a = uUse.x > 0.0 ? texture(t0, uv) * gW.x : vec4(0.0);
-  if (uUse.y > 0.0) a += texture(t1, uv) * gW.y;
-  if (uUse.z > 0.0) a += texture(t2, uv) * gW.z;
-  if (uUse.w > 0.0) a += texture(t3, uv) * gW.w;
+  vec4 a = uUse.x > 0.0 && gW.x > 0.004 ? texture(t0, uv) * gW.x : vec4(0.0);
+  if (uUse.y > 0.0 && gW.y > 0.004) a += texture(t1, uv) * gW.y;
+  if (uUse.z > 0.0 && gW.z > 0.004) a += texture(t2, uv) * gW.z;
+  if (uUse.w > 0.0 && gW.w > 0.004) a += texture(t3, uv) * gW.w;
   vec3 c = gC * (1.0 - a.a) + a.rgb;
   if (uPg.x > 0.0) { // the ground's color from the aerial photograph, the tiles' grain over it
     vec2 q = (vP.xy - uPh.xy) * uPh.zw;
@@ -229,19 +225,17 @@ void main() {
   }
   if (vW.y > 0.5) { // a crown in leaf: clumps of leaves, lit in a few steps, their edges ruffled
     vec3 n = normalize(vN), e = normalize(uCam - vP);
-    float far = smoothstep(50.0, 175.0, vD);
-    // (a clump's inside, seen with the lens in it or under it: its far faces were big dark facets across the sky and
-    // the ground. Near the lens a clump shows only the side turned to it)
-    if (dot(n, e) < 0.0 && hash3(floor(vP * 2.2) + 3.1) > smoothstep(8.0, 20.0, vD)) discard;
+    float far = smoothstep(45.0, 125.0, vD);
     if (vD < 4.0 && hash3(floor(vP * 2.2)) > smoothstep(1.5, 4.0, vD)) discard;
-    float near = 1.0 - smoothstep(15.0, 65.0, vD);
+    float near = 1.0 - smoothstep(12.0, 38.0, vD);
     float rim = 1.0 - abs(dot(n, e));
     float thr = smoothstep(0.38 - 0.12 * near, 1.0, rim) * (1.0 - far) * 0.95 + (1.0 - vW.x) * 0.35;
     float fillBonus = (1.0 - vW.x) * 0.9;
     float lf = 0.5, lf2 = 0.5, lf3 = 0.5, leaf = 0.5;
     if (far < 1.0) {
       if (1.0 + fillBonus < thr) discard;
-      lf = vnoise(vP * 1.7); lf2 = vnoise(vP * 4.1 + 7.3);
+      lf = vnoise(vP * 1.7);
+      lf2 = vD < 85.0 ? vnoise(vP * 4.1 + 7.3) : lf;
       lf3 = near > 0.01 ? vnoise(vP * 9.3 + 2.1) : lf2;
       leaf = mix(mix(lf * 0.65 + lf2 * 0.35, lf * 0.45 + lf2 * 0.3 + lf3 * 0.25, near), 0.5, far);
     }
@@ -315,6 +309,9 @@ export class GroundGL {
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
     const rend = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
     this.softGL = /swiftshader|llvmpipe|software|softpipe|basic render/i.test(rend);
+    /** @type {any} */ this.md = gl.getExtension('WEBGL_multi_draw');
+    this._mdCnt = new Int32Array(256);
+    this._mdOff = new Int32Array(256);
     this.noiseTex = this.makeNoiseTex();
     // a lost context (the GPU reset, too many contexts open) is noticed, and the view goes on without it (ChaseView.frame)
     /** @type {boolean} */ this.lost = false;
@@ -576,7 +573,11 @@ export class GroundGL {
     gl.activeTexture(gl.TEXTURE0); gl.uniform1i(this.su.t, 0);
     gl.bindVertexArray(this.svao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.sbuf);
-    gl.bufferData(gl.ARRAY_BUFFER, this.sv.subarray(0, this.sn), gl.STREAM_DRAW);
+    if ((this._sbufCap ?? 0) < this.sn) {
+      this._sbufCap = Math.max(this.sn, (this._sbufCap ?? 0) * 2, 16384);
+      gl.bufferData(gl.ARRAY_BUFFER, this._sbufCap * 4, gl.STREAM_DRAW);
+    }
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.sv, 0, this.sn);
     for (const [t, f, n] of this.runs) { gl.bindTexture(gl.TEXTURE_2D, t); gl.drawArrays(gl.TRIANGLES, f, n); }
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND);
@@ -605,7 +606,10 @@ export class GroundGL {
       return;
     }
     const gl = this.gl, H = this.cv.height, n = w * h * 4;
-    if (!this._rb || this._rb.length < n) this._rb = new Uint8Array(n);
+    if (!this._rb || this._rb.length < n) {
+      this._rb = new Uint8Array(n);
+      this._rb32 = new Uint32Array(this._rb.buffer);
+    }
     gl.readPixels(x0, H - y0 - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, this._rb);
     let st = this._st;
     if (!st || st.width < w || st.height < h) {
@@ -613,20 +617,21 @@ export class GroundGL {
       st.width = Math.max(w, this.cv.width); st.height = Math.max(h, this.cv.height);
       this._stx = /** @type {CanvasRenderingContext2D} */ (st.getContext('2d', { willReadFrequently: true }));
       this._sti = this._stx.createImageData(st.width, st.height);
+      this._sti32 = new Uint32Array(this._sti.data.buffer);
     }
-    const dst = /** @type {ImageData} */ (this._sti).data, src = this._rb, sw = st.width;
+    const dst32 = /** @type {Uint32Array} */ (this._sti32), src32 = /** @type {Uint32Array} */ (this._rb32), sw = st.width;
     for (let r = 0; r < h; r++) {
-      let si = (h - 1 - r) * w * 4, di = r * sw * 4;
-      for (let c = 0; c < w; c++, si += 4, di += 4) {
-        const a = src[si + 3];
-        if (a === 255) { dst[di] = src[si]; dst[di + 1] = src[si + 1]; dst[di + 2] = src[si + 2]; dst[di + 3] = 255; }
-        else if (a === 0) { dst[di] = dst[di + 1] = dst[di + 2] = dst[di + 3] = 0; }
+      let si = (h - 1 - r) * w, di = r * sw;
+      for (let c = 0; c < w; c++, si++, di++) {
+        const v = src32[si], a = v >>> 24;
+        if (a === 255) { dst32[di] = v; }
+        else if (a === 0) { dst32[di] = 0; }
         else {
           const k = 255 / a;
-          dst[di] = Math.min(255, (src[si] * k + 0.5) | 0);
-          dst[di + 1] = Math.min(255, (src[si + 1] * k + 0.5) | 0);
-          dst[di + 2] = Math.min(255, (src[si + 2] * k + 0.5) | 0);
-          dst[di + 3] = a;
+          const rr = Math.min(255, ((v & 255) * k + 0.5) | 0);
+          const gg = Math.min(255, (((v >>> 8) & 255) * k + 0.5) | 0);
+          const bb = Math.min(255, (((v >>> 16) & 255) * k + 0.5) | 0);
+          dst32[di] = (a << 24) | (bb << 16) | (gg << 8) | rr;
         }
       }
     }
@@ -805,8 +810,8 @@ export class GroundGL {
       const t = /** @type {WebGLTexture} */ (gl.createTexture());
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); // (numbers, not colors: as they are)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, nx, ny, 0, gl.RGBA, gl.FLOAT, null);
-      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, nx, ny, 0, gl.RGBA, gl.FLOAT, null);
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
       for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
       for (let j = 0; j < ny; j += rows) {
         const h = Math.min(rows, ny - j);
@@ -892,11 +897,11 @@ export class GroundGL {
     yield;
     if (!(yield* this.linkSteps())) return; // (the programs, before the first mesh's corners are laid out for them)
     const near = yield* this.wait(nearJ);
-    if (v.terrain) this.meshes.push({ ...yield* this.landMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
-    yield;
     this.meshes.push({ ...yield* this.groundMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
     yield;
-    for (const m of yield* this.treeMeshes(treeJ)) this.meshes.push(m);
+    if (v.terrain) this.meshes.push({ ...yield* this.landMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
+    yield;
+    const treeMeshes = yield* this.treeMeshes(treeJ);
     yield;
     // (its grass in the ground's own grain: in the trampled grass's, lighter, the course was a fifth brighter than the
     // field around it, a pale band with hard edges)
@@ -907,12 +912,6 @@ export class GroundGL {
     yield;
     const paint = yield* this.paintMesh([tex.trample, tex.dirt, tex.mud, tex.grit]);
     if (paint) this.meshes.push(paint);
-    const rails = yield* this.railMesh(tex.grit);
-    if (rails) this.meshes.push(rails);
-    yield;
-    const rope = yield* this.ropeMesh([tex.verge, tex.verge, tex.verge, tex.verge]);
-    if (rope) this.meshes.push(rope);
-    yield;
     // the roads and houses around the course (OpenStreetMap), on the land as drawn, and the traffic on the highways
     if (osmJ) {
       const none = [tex.verge, tex.verge, tex.verge, tex.verge];
@@ -926,6 +925,13 @@ export class GroundGL {
       if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: 550 });
       if (R.lanes.length) this.traffic = this.trafficMesh(new Traffic(R.lanes));
     }
+    for (const m of treeMeshes) this.meshes.push(m);
+    const rails = yield* this.railMesh(tex.grit);
+    if (rails) this.meshes.push(rails);
+    yield;
+    const rope = yield* this.ropeMesh([tex.verge, tex.verge, tex.verge, tex.verge]);
+    if (rope) this.meshes.push(rope);
+    yield;
     yield* this.gridLevels();
   }
 
@@ -1509,6 +1515,21 @@ export class GroundGL {
         }
         list[j + 2] = pi; list[j + 3] = pd;
       }
+      if (this.md) {
+        let cnt = this._mdCnt, off = this._mdOff, dc = 0, a = -1, n = 0;
+        const maxD = list.length >> 1;
+        if (cnt.length < maxD) { cnt = this._mdCnt = new Int32Array(maxD); off = this._mdOff = new Int32Array(maxD); }
+        for (let k = 0; k < list.length; k += 2) {
+          const i = list[k], st = P[i], c = P[i + 1];
+          if (a >= 0 && a + n === st) { n += c; continue; }
+          if (n) { cnt[dc] = n; off[dc] = a * 4; dc++; }
+          a = st; n = c;
+        }
+        if (n) { cnt[dc] = n; off[dc] = a * 4; dc++; }
+        if (dc === 1) gl.drawElements(mode, cnt[0], gl.UNSIGNED_INT, off[0]);
+        else if (dc > 1) this.md.multiDrawElementsWEBGL(mode, cnt, 0, gl.UNSIGNED_INT, off, 0, dc);
+        return;
+      }
       let a = -1, n = 0;
       for (let k = 0; k < list.length; k += 2) {
         const i = list[k], st = P[i], cnt = P[i + 1];
@@ -1949,7 +1970,7 @@ function terrainCol(T, x, y) {
 }
 
 // ---------------------------------------------------------------- what hides things
-const STEP = 4, BINS = 130, BK = 14; // columns STEP css px apart; depth in bands of a fourteenth of e
+const STEP = 8, BINS = 130, BK = 14; // columns STEP css px apart; depth in bands of a fourteenth of e
 /** the occluder's lines, kept from one to the next */
 let OCC = new Float32Array(0);
 
@@ -1973,9 +1994,9 @@ export function occluder(v, W, H, land, reach, hi = Infinity) {
   // (every column steps out the same distances: each step's own numbers worked out once, not once a column, the same
   // numbers in the same order; and where the column may stop there, the line it stops under: NaN, it can't)
   let K = 0;
-  for (let f = 0.5; f < reach; f = f * 1.035 + 0.25) K++;
+  for (let f = 0.5; f < reach; f = f * 1.06 + 0.35) K++;
   const FS = new Float64Array(K), FC = new Float64Array(K), FY = new Float64Array(K), FX = new Float64Array(K), BR = new Float64Array(K);
-  for (let f = 0.5, k = 0; k < K; f = f * 1.035 + 0.25, k++) {
+  for (let f = 0.5, k = 0; k < K; f = f * 1.06 + 0.35, k++) {
     FS[k] = f * sp; FC[k] = f * cp; FX[k] = f * cy; FY[k] = f * sy; BR[k] = NaN;
     if (hi < Infinity) {
       const den = f * cp - Hh * sp;
