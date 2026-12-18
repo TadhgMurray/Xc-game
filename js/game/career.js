@@ -251,7 +251,7 @@ function slotSummary(c) {
   if (!isObj(ath) || !isObj(team)) return null;
   const level = c?.over || c?.phase === 'retire' ? 'Retired' : classLabel(/** @type {Career} */ (c));
   return { name: fullName(ath), line: String(team.name), more: `${level}, season ${Number(c?.season) || 1}`,
-    color: team.colors[0], prof: c?.profile ?? null };
+    color: team.colors?.[0] ?? '#222', prof: c?.profile ?? null };
 }
 /** the player's careers: up to five, one at a time under KEY (slots.js) */
 export const careerSlots = slotsFor(KEY, slotSummary);
@@ -387,7 +387,7 @@ export function migrateCareer(raw) {
     migrateFields(c, s);
     migrateBodies(c, s);
     R.ensureRecruit(c);
-    if (!Array.isArray(s.sched) || !c.sched.length) c.sched = freshSchedule(c); // (before the track's state, which reads it)
+    if (!Array.isArray(s.sched) || !c.sched.length) { c.part = 'xc'; c.sched = freshSchedule(c); } // (before the track's state, which reads it)
     T.ensureTrack(c); // saves from before the track season have none
     rateHistory(c.history, c.sex); // saves from before performance ratings
     // ids of the fictional schools of earlier versions become real programs
@@ -396,8 +396,8 @@ export function migrateCareer(raw) {
     // (the cross country calendar only: a track season's calendar is the track's, kept as it is)
     if (upgraded && c.part !== 'track' && pools()) c.sched = collegeCareerSchedule(upgraded, c.season, c.sex);
     if (c.tier === 'college') migrateCollege(c, s);
-    if (!Array.isArray(s.sched) || !c.sched.length) c.sched = freshSchedule(c);
-    c.wi = Math.min(c.wi, c.sched.length);
+    if (!Array.isArray(s.sched) || !c.sched.length) { c.part = 'xc'; c.sched = freshSchedule(c); }
+    c.wi = Math.max(0, Math.min(Math.floor(c.wi), c.sched.length));
     RV.ensureRivals(c); // saves from before the cast of rivals: rivals are made on load
     c.v = 2;
   } catch (e) { console.error('career migration', e); }
@@ -405,10 +405,15 @@ export function migrateCareer(raw) {
 }
 /** @param {unknown} x @param {number} d */
 const numOr = (x, d) => Number(x) || d;
+/** Phases valid for each tier; any other truthy c.phase would trap endSeason() from advancing. */
+const TIER_PHASES = { hs: ['recruit'], college: ['offseason', 'portal', 'pro-decision'], pro: ['retire'] };
 /** @param {Career} c @param {Saved<Career>} s the same save, as read */
 function migrateFields(c, s) {
   if (!['hs', 'college', 'pro'].includes(c.tier)) c.tier = 'hs';
-  c.year = numOr(s.year, 1); c.season = numOr(s.season, 1); c.wi = numOr(s.wi, 0);
+  c.year = numOr(s.year, 1); c.season = numOr(s.season, 1); c.wi = Math.max(0, Math.floor(numOr(s.wi, 0)));
+  if (c.part !== 'xc' && c.part !== 'track') c.part = 'xc';
+  if (c.phase != null && !TIER_PHASES[c.tier].includes(c.phase)) c.phase = null;
+  if (c.phase === 'recruit' && c.year < 4) c.phase = null;
   c.seed = s.seed ?? 12345;
   // college coaches' names: a save from before they were saved gets the names it showed then
   if (!isObj(s.coaches)) c.coaches = legacyCoachNames();
@@ -698,7 +703,8 @@ export function seasonSummary(c) {
 /** @param {Career} c @returns {Phase|'next'} */
 export function endSeason(c) {
   // a decision still pending from an earlier call (e.g. after a reload): don't grow everyone a second time
-  if (c.phase) return c.phase;
+  if (c.phase && TIER_PHASES[c.tier]?.includes(c.phase) && (c.phase !== 'recruit' || c.year >= 4)) return c.phase;
+  c.phase = null;
   const rng = new RNG(c.seed + c.season * 7919);
   offseasonGrowth(c.ath, rng, true); // (a lifetime ceiling, reached by age)
   c.ath.injury = 0; // the summer heals (nearly) everything

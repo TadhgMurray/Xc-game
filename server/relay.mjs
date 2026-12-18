@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import { accountApi } from './accounts.mjs';
 import { statsApi } from './stats.mjs';
@@ -19,8 +20,11 @@ const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png',
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2',
   '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.xml': 'application/xml', '.txt': 'text/plain; charset=utf-8',
+  '.bin': 'application/octet-stream', '.gz': 'application/gzip',
 };
+const COMPRESSIBLE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.webmanifest', '.xml', '.txt', '.bin']);
 
 /** @param {number} op @param {Uint8Array} payload */
 function frame(op, payload) {
@@ -36,9 +40,14 @@ function frame(op, payload) {
 }
 
 function pickEncoding(ae, abs) {
-  if (ae.includes('br') && fs.existsSync(abs + '.br')) return { enc: 'br', file: abs + '.br' };
-  if (ae.includes('gzip') && fs.existsSync(abs + '.gz')) return { enc: 'gzip', file: abs + '.gz' };
-  return { enc: '', file: abs };
+  if (ae.includes('br') && fs.existsSync(abs + '.br')) return { enc: 'br', file: abs + '.br', dyn: false };
+  if (ae.includes('gzip') && fs.existsSync(abs + '.gz')) return { enc: 'gzip', file: abs + '.gz', dyn: false };
+  const ext = path.extname(abs);
+  if (COMPRESSIBLE.has(ext)) {
+    if (ae.includes('br')) return { enc: 'br', file: abs, dyn: true };
+    if (ae.includes('gzip')) return { enc: 'gzip', file: abs, dyn: true };
+  }
+  return { enc: '', file: abs, dyn: false };
 }
 
 function makeStatic(dir) {
@@ -49,20 +58,27 @@ function makeStatic(dir) {
     const rawPath = new URL(req.url, 'http://x').pathname;
     const abs = path.resolve(root, (rawPath.endsWith('/') ? rawPath + 'index.html' : rawPath).replace(/^\/+/, ''));
     if (!abs.startsWith(root + path.sep) && abs !== root) return false;
-    const { enc, file } = pickEncoding(String(req.headers['accept-encoding'] || ''), abs);
+    const { enc, file, dyn } = pickEncoding(String(req.headers['accept-encoding'] || ''), abs);
     if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return false;
-    let entry = cache.get(file);
+    const key = dyn ? `${file}|${enc}` : file;
+    let entry = cache.get(key);
     if (!entry) {
-      const buf = fs.readFileSync(file);
-      entry = { buf, etag: '"' + crypto.createHash('sha1').update(buf).digest('base64url').slice(0, 16) + '"' };
-      if (cache.size > 512) cache.clear();
-      cache.set(file, entry);
+      let buf = fs.readFileSync(file);
+      if (dyn && buf.length >= 256) {
+        buf = enc === 'br'
+          ? zlib.brotliCompressSync(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: buf.length } })
+          : zlib.gzipSync(buf, { level: 6 });
+      }
+      entry = { buf, enc: dyn && buf.length < 256 ? '' : enc, etag: '"' + crypto.createHash('sha1').update(buf).digest('base64url').slice(0, 16) + '"' };
+      if (cache.size > 1024) cache.clear();
+      cache.set(key, entry);
     }
     const ext = path.extname(abs);
+    const hashed = rawPath.startsWith('/js/c/') || rawPath.includes('?v=');
     const head = {
       'content-type': MIME[ext] || 'application/octet-stream',
-      'cache-control': ext === '.html' ? 'public, max-age=300' : 'public, max-age=86400',
-      etag: entry.etag, vary: 'Accept-Encoding', ...(enc ? { 'content-encoding': enc } : {}),
+      'cache-control': ext === '.html' ? 'public, max-age=300' : hashed ? 'public, max-age=31536000, immutable' : 'public, max-age=86400',
+      etag: entry.etag, vary: 'Accept-Encoding', ...(entry.enc ? { 'content-encoding': entry.enc } : {}),
     };
     if (req.headers['if-none-match'] === entry.etag) { res.writeHead(304, head); res.end(); return true; }
     res.writeHead(200, head);

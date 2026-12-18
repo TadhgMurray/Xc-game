@@ -14,7 +14,7 @@ export const AUTUMN = ['#c8641e', '#d98b2b', '#b8452a', '#e2b13c', '#8a8f3a', '#
 export function canvas(w, h) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
-  return [c, /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'))];
+  return [c, /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true }))];
 }
 /** Draw `fn` three times, `w` px apart, so a tile wraps horizontally without a seam.
  * @param {CanvasRenderingContext2D} x @param {number} w @param {() => void} fn */

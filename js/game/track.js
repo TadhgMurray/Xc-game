@@ -339,6 +339,8 @@ export function startTrack(c, events) {
     if (!fromIndoor) m.injury = Math.max(0, m.injury - 4);
     m.fatigue = Math.min(m.fatigue, 0.3);
   }
+  K.syncBody(c);
+  if (a.body) K.calmBody(a, fromIndoor ? 0.8 : 0.4, 'track');
   c.sched = trackSchedule(c);
   K.note(c, `Track season, the ${t.events.map(eventName).join(' and ')}.`, 'good');
   K.saveCareer(c);

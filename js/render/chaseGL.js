@@ -21,21 +21,23 @@ import { lidarOf } from './lidar.js';
 import { Traffic } from './chaseRoads.js';
 import { gridLodPick, gridLodGather, LV } from './groundLod.js';
 import { job, wait, WAIT } from './buildPool.js';
+import { PixelImage } from './pixelImage.js';
+export { PixelImage };
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./ground.js').Ground} Ground */
 
 /** how far off (m) a square of land's trees are drawn grown in full, rather than as their crowns' shapes */
-const TREE_NEAR = 140;
+const TREE_NEAR = 110;
 const NEAR = 0.35, FAR = 9000, OUT = 6000; // the lens's near and far planes; how far the land is carried past its grid
 /** how far (pixels of the picture) the land drawn coarse far off may stray from the full grid's (groundLod.js) */
-const LOD_TOL = 0.3;
+const LOD_TOL = 1.1;
 /** bytes sent up to the GPU a step (GroundGL.fill): a big buffer all at once was a long freeze of its own */
 const UPLOAD = 1 << 20;
 /** and of the venue's photograph, a band of its rows at a time (GroundGL.photoOf) */
 const PHOTO_UP = 4 << 20;
-/** how far off (m) a tree's crown has no gaps in it at all (the shader's lace: from 260 m), so its far sides never show */
-const SOLID = 270;
+/** how far off (m) a tree's crown has no gaps in it at all (the shader's lace: from 175 m), so its far sides never show */
+const SOLID = 180;
 /** @type {Record<string, string>} */
 const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 
@@ -96,9 +98,14 @@ export function landHi(v) {
 }
 /** @type {WeakMap<object, { G: any, T: any, hi: number }>} */ const HI = new WeakMap();
 
+const Z_A = ((FAR + NEAR) / (FAR - NEAR)).toFixed(8);
+const Z_B = ((2 * FAR * NEAR) / (FAR - NEAR)).toFixed(8);
 const VS = `#version 300 es
 precision highp float;
-in vec3 aP; in vec3 aC; in vec4 aW; in vec3 aN;
+layout(location = 0) in vec3 aP;
+layout(location = 1) in vec3 aC;
+layout(location = 2) in vec4 aW;
+layout(location = 3) in vec3 aN;
 uniform vec3 uCam; uniform vec4 uRot; uniform vec4 uLens; uniform vec2 uSize; uniform vec2 uBias;
 out vec3 vC; out vec4 vW; out vec2 vT; out float vD; out vec3 vN; out vec3 vP;
 void main() {
@@ -108,81 +115,43 @@ void main() {
   float c1 = fwd * uRot.w + d.z * uRot.z;
   float c2 = fwd * uRot.z - d.z * uRot.w;
   float kx = 2.0 * uLens.w / uSize.x, ky = 2.0 * uLens.w / uSize.y;
-  // (z only for the near and far planes: the depth tested is the fragment shader's)
+  // Hardware perspective depth in VS (no gl_FragDepth in FS -> Early-Z enabled across GPU & SwiftShader).
+  float zClip = c2 * ${Z_A} - ${Z_B};
+  if (uBias.x > 0.0 || uBias.y > 0.0) {
+    float cPos = max(c2, ${NEAR});
+    float cb = max(cPos * (1.0 - uBias.x) - uBias.y, ${NEAR});
+    zClip -= ${Z_B} * (1.0 / cb - 1.0 / cPos) * max(c2, 0.0);
+  }
   gl_Position = vec4((uLens.x * kx - 1.0) * c2 + uLens.z * kx * c0, (1.0 - uLens.y * ky) * c2 + uLens.z * ky * c1,
-    (c2 * (${FAR.toFixed(1)} + ${NEAR}) - 2.0 * ${FAR.toFixed(1)} * ${NEAR}) / (${FAR.toFixed(1)} - ${NEAR}), c2);
+    zClip, c2);
   vC = aC; vW = aW; vT = aP.xy / ${TP.toFixed(1)}; vD = c2; vN = aN; vP = aP;
 }`;
+// Solid pass (ground, course, roads, buildings, traffic, and distant solid trees >= SOLID):
+// NO discard and NO gl_FragDepth -> full hardware & software Early-Z test + write.
 const FS = `#version 300 es
 precision highp float;
 in vec3 vC; in vec4 vW; in vec2 vT; in float vD; in vec3 vN; in vec3 vP;
 uniform sampler2D t0; uniform sampler2D t1; uniform sampler2D t2; uniform sampler2D t3; uniform sampler2D tP;
-uniform vec2 uBias; uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSun; uniform vec3 uSnowC; uniform vec3 uRope;
-uniform vec4 uPh; uniform vec4 uPg; uniform float uLace; uniform vec3 uCam;
+uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSun; uniform vec3 uSnowC;
+uniform vec4 uPh; uniform vec4 uPg; uniform float uLace;
 uniform vec4 uUse; // which of the four tiles the pieces drawn have any of anywhere (Mesh.use)
 // (the land drawn coarse far off: its color, tiles' weights and slope where each pixel falls worked out from the full
 // grid's corners, as the full grid would have them, not from the coarse corners: x, y of its first corner, one over
 // its cell, on. gA: color, first weight; gB: second weight, slope. groundLod.js)
 uniform vec4 uGrid; uniform highp sampler2D gA; uniform highp sampler2D gB;
-// (tZ: the depth once the ground is drawn, and the near crowns' leaves where they surely hide what is behind them
-// (ZFS): a pixel well behind that is let go before its color is worked out. GroundGL.zPass)
-uniform float uZ; uniform highp sampler2D tZ;
 out vec4 o;
-float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
-float vnoise(vec3 p) { // value noise: soft blobs a unit across
-  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
-    mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
 void main() {
-  // depth on a log scale: as fine a step at 1 km as at 1 m, so the course a hair over the ground it lies on stays over it
-  // far off (the course: a little nearer than the ground)
-  float z = log(max(vD * (1.0 - uBias.x) - uBias.y, ${NEAR}) / ${NEAR}) / log(${FAR.toFixed(1)} / ${NEAR});
-  gl_FragDepth = z;
-  // (a few steps of the depth's 24 bits behind them: the depth test turns it away, whatever each rounds to. Its color
-  // isn't worked out: a GPU drawing in software works out the rest of the shader after a discard all the same)
-  if (uZ > 0.0 && z * 16777215.0 > texelFetch(tZ, ivec2(gl_FragCoord.xy), 0).r * 16777215.0 + 4.0) { o = vec4(0.0); return; }
-  if (uRope.z > 0.0) { // a rope line: not where the rope is drawn with the runners (uRope: from, to lap meter, lap)
-    float p = mod(vW.x - uRope.x, uRope.z);
-    if (p < uRope.y) discard;
-    o = vec4(mix(vC, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
-    return;
-  }
-  if (uLace > 0.0 && vW.y > 0.5) { // a crown in leaf: clumps of leaves, lit in a few steps, their edges ruffled
-    vec3 n = normalize(vN), e = normalize(uCam - vP);
-    float far = smoothstep(60.0, 260.0, vD);
-    // (a clump's inside, seen with the lens in it or under it: its far faces were big dark facets across the sky and
-    // the ground. Near the lens a clump shows only the side turned to it)
-    // (these first: they need no leaves worked out, and most of a near clump's pixels go here)
-    if (dot(n, e) < 0.0 && hash3(floor(vP * 2.2) + 3.1) > smoothstep(8.0, 20.0, vD)) discard;
-    if (vD < 4.0 && hash3(floor(vP * 2.2)) > smoothstep(1.5, 4.0, vD)) discard;
-    // (near, a finer grain of leaves too: a clump's few big facets read as flat slabs of one color)
-    float near = 1.0 - smoothstep(15.0, 70.0, vD);
-    // (far off the leaves are an even grain: not worked out at all, the same as mixed all the way to it)
-    float lf = 0.5, lf2 = 0.5, lf3 = 0.5, leaf = 0.5;
-    if (far < 1.0) {
-      lf = vnoise(vP * 1.7); lf2 = vnoise(vP * 4.1 + 7.3); lf3 = vnoise(vP * 9.3 + 2.1);
-      leaf = mix(mix(lf * 0.65 + lf2 * 0.35, lf * 0.45 + lf2 * 0.3 + lf3 * 0.25, near), 0.5, far);
+  if (uLace > 0.0) { // distant solid tree (>= SOLID): no gaps, no noise, full Early-Z
+    vec3 tc;
+    if (vW.y > 0.5) {
+      vec3 n = normalize(vN);
+      float l = dot(n, uSun) + (vW.z - 0.5) * 0.5;
+      vec3 c = vC;
+      tc = l > 0.55 ? c * 1.24 + vec3(0.05, 0.05, 0.0) : l > 0.1 ? c * 1.02 : l > -0.3 ? c * 0.82 : c * vec3(0.62, 0.66, 0.7);
+      tc = mix(tc, uSnowC, uFog.z * 0.6 * step(0.1, l));
+    } else {
+      tc = mix(vC, uSnowC, uFog.z * 0.6);
     }
-    // the rim, where a clump turns away from the lens: leaves against the sky, gaps between them
-    float rim = 1.0 - abs(dot(n, e));
-    if (leaf + (1.0 - vW.x) * 0.9 < smoothstep(0.38 - 0.12 * near, 1.0, rim) * (1.0 - far) * 0.95 + (1.0 - vW.x) * 0.35) discard;
-    float l = dot(n, uSun) + (leaf - 0.5) * 1.1 + (vW.z - 0.5) * 0.5;
-    vec3 c = vC;
-    // (the shade no darker than the sky lets it be: at 0.48 a crown's shaded side was a black lump)
-    vec3 tc = l > 0.55 ? c * 1.24 + vec3(0.05, 0.05, 0.0) : l > 0.1 ? c * 1.02 : l > -0.3 ? c * 0.82 : c * vec3(0.62, 0.66, 0.7);
-    // (a grain of lighter and darker leaves across each step: one flat color a step read as a cut-out slab)
-    if (far < 1.0) tc *= mix(0.84 + 0.32 * (lf2 * 0.5 + lf3 * 0.5), 1.0, far);
-    tc = mix(tc, uSnowC, uFog.z * 0.6 * step(0.1, l));
-    o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
-    return;
-  }
-  if (uLace > 0.0) { // a tree's crown: leaves and twigs with gaps between (vW.x of it filled), solid far off
-    vec3 q = floor(vP * 2.2);
-    float h = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-    // (and thinned away right at the lens: a branch or a clump of leaves a meter off was half the picture)
-    if (h > mix(vW.x, 1.0, smoothstep(35.0, 140.0, vD)) * smoothstep(1.5, 4.0, vD)) discard;
-    vec3 tc = mix(vC, uSnowC, uFog.z * 0.6);
     o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
     return;
   }
@@ -233,22 +202,64 @@ void main() {
   o = vec4(c, 1.0);
 }`;
 
-// The crowns' leaves where they surely hide what is behind them, their depth alone: where FS surely keeps the pixel,
-// whatever its leaves come to (its leaf: 0 to 1), with a margin for a sum worked out a hair differently here. Only
-// past the near clumps' thinning (20 m), and where the leaves can't open a gap; none of the rest
-const ZFS = `#version 300 es
+// Alpha-tested pass (near/mid trees < SOLID and rope): no gl_FragDepth so Early-Z test still rejects occluded pixels.
+const FS_LACE = `#version 300 es
 precision highp float;
 in vec3 vC; in vec4 vW; in vec2 vT; in float vD; in vec3 vN; in vec3 vP;
-uniform vec3 uCam;
+uniform sampler2D tN;
+uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSun; uniform vec3 uSnowC; uniform vec3 uRope; uniform vec3 uCam;
 out vec4 o;
+float hash3(vec3 p) {
+  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+float vnoise(vec3 p) { // value noise: soft blobs a unit across (1-fetch 3D lookup via tN)
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  vec2 uv = (i.xy + vec2(37.0, 17.0) * i.z + f.xy + 0.5) * (1.0 / 64.0);
+  vec2 rg = texture(tN, uv).rg;
+  return mix(rg.x, rg.y, f.z);
+}
 void main() {
-  if (vW.y < 0.9 || vD < 21.0) discard;
-  vec3 n = normalize(vN), e = normalize(uCam - vP);
-  float far = smoothstep(60.0, 260.0, vD), near = 1.0 - smoothstep(15.0, 70.0, vD), rim = 1.0 - abs(dot(n, e));
-  float lim = smoothstep(0.38 - 0.12 * near, 1.0, rim) * (1.0 - far) * 0.95 + (1.0 - vW.x) * 0.35;
-  if ((1.0 - vW.x) * 0.9 < lim + 1e-4) discard;
-  gl_FragDepth = log(max(vD, ${NEAR}) / ${NEAR}) / log(${FAR.toFixed(1)} / ${NEAR});
-  o = vec4(0.0);
+  if (uRope.z > 0.0) { // a rope line: not where the rope is drawn with the runners (uRope: from, to lap meter, lap)
+    float p = mod(vW.x - uRope.x, uRope.z);
+    if (p < uRope.y) discard;
+    o = vec4(mix(vC, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
+    return;
+  }
+  if (vW.y > 0.5) { // a crown in leaf: clumps of leaves, lit in a few steps, their edges ruffled
+    vec3 n = normalize(vN), e = normalize(uCam - vP);
+    float far = smoothstep(50.0, 175.0, vD);
+    // (a clump's inside, seen with the lens in it or under it: its far faces were big dark facets across the sky and
+    // the ground. Near the lens a clump shows only the side turned to it)
+    if (dot(n, e) < 0.0 && hash3(floor(vP * 2.2) + 3.1) > smoothstep(8.0, 20.0, vD)) discard;
+    if (vD < 4.0 && hash3(floor(vP * 2.2)) > smoothstep(1.5, 4.0, vD)) discard;
+    float near = 1.0 - smoothstep(15.0, 65.0, vD);
+    float rim = 1.0 - abs(dot(n, e));
+    float thr = smoothstep(0.38 - 0.12 * near, 1.0, rim) * (1.0 - far) * 0.95 + (1.0 - vW.x) * 0.35;
+    float fillBonus = (1.0 - vW.x) * 0.9;
+    float lf = 0.5, lf2 = 0.5, lf3 = 0.5, leaf = 0.5;
+    if (far < 1.0) {
+      if (1.0 + fillBonus < thr) discard;
+      lf = vnoise(vP * 1.7); lf2 = vnoise(vP * 4.1 + 7.3);
+      lf3 = near > 0.01 ? vnoise(vP * 9.3 + 2.1) : lf2;
+      leaf = mix(mix(lf * 0.65 + lf2 * 0.35, lf * 0.45 + lf2 * 0.3 + lf3 * 0.25, near), 0.5, far);
+    }
+    if (leaf + fillBonus < thr) discard;
+    float l = dot(n, uSun) + (leaf - 0.5) * 1.1 + (vW.z - 0.5) * 0.5;
+    vec3 c = vC;
+    vec3 tc = l > 0.55 ? c * 1.24 + vec3(0.05, 0.05, 0.0) : l > 0.1 ? c * 1.02 : l > -0.3 ? c * 0.82 : c * vec3(0.62, 0.66, 0.7);
+    if (far < 1.0) tc *= mix(0.84 + 0.32 * (lf2 * 0.5 + lf3 * 0.5), 1.0, far);
+    tc = mix(tc, uSnowC, uFog.z * 0.6 * step(0.1, l));
+    o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
+    return;
+  }
+  // a tree's crown: leaves and twigs with gaps between (vW.x of it filled), solid far off
+  vec3 q = floor(vP * 2.2);
+  float h = hash3(q);
+  if (h > mix(vW.x, 1.0, smoothstep(35.0, 140.0, vD)) * smoothstep(1.5, 4.0, vD)) discard;
+  vec3 tc = mix(vC, uSnowC, uFog.z * 0.6);
+  o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
 }`;
 
 // things standing on the ground, drawn as pictures facing the lens at their own distance: hidden pixel by pixel by
@@ -257,21 +268,20 @@ const SVS = `#version 300 es
 precision highp float;
 in vec2 aXY; in vec2 aUV; in vec4 aC; in float aZ;
 uniform vec2 uSize;
-out vec2 vUV; out vec4 vC; out float vZ;
+out vec2 vUV; out vec4 vC;
 void main() {
-  gl_Position = vec4(aXY.x / uSize.x * 2.0 - 1.0, 1.0 - aXY.y / uSize.y * 2.0, 0.0, 1.0);
-  vUV = aUV; vC = aC; vZ = aZ;
+  // aZ is 1 / d, so perspective NDC depth (Z_A - Z_B * aZ) interpolates linearly in screen space with zero bowing
+  gl_Position = vec4(aXY.x / uSize.x * 2.0 - 1.0, 1.0 - aXY.y / uSize.y * 2.0, ${Z_A} - ${Z_B} * aZ, 1.0);
+  vUV = aUV; vC = aC;
 }`;
 const SFS = `#version 300 es
 precision highp float;
-in vec2 vUV; in vec4 vC; in float vZ;
+in vec2 vUV; in vec4 vC;
 uniform sampler2D t;
 out vec4 o;
 void main() {
   vec4 c = texture(t, vUV);
   if (c.a < 0.5) discard;
-  // (one over the distance goes straight across the picture, so a wall going away has its true depth at each pixel)
-  gl_FragDepth = log(max(1.0 / vZ, ${NEAR}) / ${NEAR}) / log(${FAR.toFixed(1)} / ${NEAR});
   o = vec4(c.rgb / c.a * vC.rgb, 1.0) * vC.a;
 }`;
 const SPR = 9; // floats a sprite vertex: x, y, u, v, r, g, b, a, one over its distance
@@ -302,19 +312,20 @@ export class GroundGL {
       powerPreference: 'high-performance' });
     if (!gl) throw new Error('no webgl2');
     this.gl = gl;
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const rend = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
+    this.softGL = /swiftshader|llvmpipe|software|softpipe|basic render/i.test(rend);
+    this.noiseTex = this.makeNoiseTex();
     // a lost context (the GPU reset, too many contexts open) is noticed, and the view goes on without it (ChaseView.frame)
     /** @type {boolean} */ this.lost = false;
     this.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     // (where the browser compiles shaders off the page's thread, its programs are compiled and linked now, all of
     // them, and asked about only once they're done (linkSteps), while the meshes are made: asking at once waited on each)
     /** @type {{ COMPLETION_STATUS_KHR: number } | null} */ this.par = lazy ? gl.getExtension('KHR_parallel_shader_compile') : null;
-    this.prog = this.program(VS, FS);
+    this.prog = this.program(VS, FS, false);
+    this.progL = this.program(VS, FS_LACE, true);
     /** @type {WebGLProgram | null} the sprites' program, begun (sprites) */ this.sp0 = this.par ? this.link(SVS, SFS) : null;
-    /** @type {{ p: WebGLProgram, u: Record<string, WebGLUniformLocation | null> } | null} ZFS (zPass) */
-    this.zp = null;
-    /** @type {WebGLProgram | null | undefined} its program, begun (linkSteps) */ this.zp0 = undefined;
-    /** @type {{ fb: WebGLFramebuffer, t: WebGLTexture, w: number, h: number } | null | undefined} where zPass draws */
-    this.zs = undefined;
+    /** @type {number[] | null} scratch buffer for front-to-back tree piece sorting */ this._sortBuf = null;
     /** @type {Mesh[]} */ this.meshes = [];
     /** @type {number[] | null} the fixed grid's corner the trees' squares are counted from (treeMesh) */ this.treeO = null;
     /** @type {{ T: Traffic, vao: WebGLVertexArrayObject, buf: WebGLBuffer | null } | null} the highways' cars */ this.traffic = null;
@@ -573,14 +584,56 @@ export class GroundGL {
     const D = this.dirty, x0 = Math.max(0, Math.floor(D[0])), y0 = Math.max(0, Math.floor(D[1]));
     const x1 = Math.min(W, Math.ceil(D[2])), y1 = Math.min(H, Math.ceil(D[3]));
     if (x1 > x0 && y1 > y0) {
-      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
-      ctx.drawImage(this.cv, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
-      ctx.restore();
+      this.blitGL(ctx, x0, y0, x1 - x0, y1 - y0);
       gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, H - y1, x1 - x0, y1 - y0);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.disable(gl.SCISSOR_TEST);
     }
     this.sn = 0; this.runs = []; this.boxes = []; this.profs = []; this.dirty = [Infinity, Infinity, -Infinity, -Infinity];
+  }
+  /**
+   * Copy region [x0, y0, w, h] (top-down canvas pixels) from the WebGL canvas onto ctx.
+   * On software WebGL, readPixels into a pure-CPU staging canvas so drawing onto Scene.art
+   * does not permanently promote art into Chromium OOP-R GPU mode (which made getImageData 50x slower).
+   * @param {CanvasRenderingContext2D} ctx @param {number} x0 @param {number} y0 @param {number} w @param {number} h
+   */
+  blitGL(ctx, x0, y0, w, h) {
+    if (!this.softGL) {
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+      ctx.drawImage(this.cv, x0, y0, w, h, x0, y0, w, h);
+      ctx.restore();
+      return;
+    }
+    const gl = this.gl, H = this.cv.height, n = w * h * 4;
+    if (!this._rb || this._rb.length < n) this._rb = new Uint8Array(n);
+    gl.readPixels(x0, H - y0 - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, this._rb);
+    let st = this._st;
+    if (!st || st.width < w || st.height < h) {
+      st = this._st = document.createElement('canvas');
+      st.width = Math.max(w, this.cv.width); st.height = Math.max(h, this.cv.height);
+      this._stx = /** @type {CanvasRenderingContext2D} */ (st.getContext('2d', { willReadFrequently: true }));
+      this._sti = this._stx.createImageData(st.width, st.height);
+    }
+    const dst = /** @type {ImageData} */ (this._sti).data, src = this._rb, sw = st.width;
+    for (let r = 0; r < h; r++) {
+      let si = (h - 1 - r) * w * 4, di = r * sw * 4;
+      for (let c = 0; c < w; c++, si += 4, di += 4) {
+        const a = src[si + 3];
+        if (a === 255) { dst[di] = src[si]; dst[di + 1] = src[si + 1]; dst[di + 2] = src[si + 2]; dst[di + 3] = 255; }
+        else if (a === 0) { dst[di] = dst[di + 1] = dst[di + 2] = dst[di + 3] = 0; }
+        else {
+          const k = 255 / a;
+          dst[di] = Math.min(255, (src[si] * k + 0.5) | 0);
+          dst[di + 1] = Math.min(255, (src[si + 1] * k + 0.5) | 0);
+          dst[di + 2] = Math.min(255, (src[si + 2] * k + 0.5) | 0);
+          dst[di + 3] = a;
+        }
+      }
+    }
+    /** @type {CanvasRenderingContext2D} */ (this._stx).putImageData(/** @type {ImageData} */ (this._sti), 0, 0, 0, 0, w, h);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+    ctx.drawImage(st, 0, 0, w, h, x0, y0, w, h);
+    ctx.restore();
   }
 
   /**
@@ -608,39 +661,65 @@ export class GroundGL {
   }
   /** whether a program begun by link is done compiling and linking (always, where that can't be asked) @param {WebGLProgram} p */
   done(p) { return !this.par || !!this.gl.getProgramParameter(p, this.par.COMPLETION_STATUS_KHR); }
-  /** @param {string} vs @param {string} fs */
-  program(vs, fs) {
+  /** @param {string} vs @param {string} fs @param {boolean} [lace] */
+  program(vs, fs, lace = false) {
     const p = this.link(vs, fs);
-    if (!this.par) this.uniforms(this.linked(p)); // (else once it's done: linkSteps)
+    if (!this.par) this.uniforms(this.linked(p), lace); // (else once it's done: linkSteps)
     return p;
   }
-  /** the ground's program's uniforms, once it's linked @param {WebGLProgram} p */
-  uniforms(p) {
+  /** the ground's program's uniforms, once it's linked @param {WebGLProgram} p @param {boolean} [lace] */
+  uniforms(p, lace = false) {
     const gl = this.gl;
+    if (lace) {
+      /** @type {Record<string, WebGLUniformLocation | null>} */ this.uL = {};
+      for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uRope', 'tN']) {
+        this.uL[k] = gl.getUniformLocation(p, k);
+      }
+      return;
+    }
     /** @type {Record<string, WebGLUniformLocation | null>} */ this.u = {};
-    for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uRope', 't0', 't1', 't2', 't3', 'tP',
-      'uPh', 'uPg', 'uLace', 'uUse', 'uGrid', 'gA', 'gB', 'uZ', 'tZ']) {
+    for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 't0', 't1', 't2', 't3', 'tP',
+      'uPh', 'uPg', 'uLace', 'uUse', 'uGrid', 'gA', 'gB']) {
       this.u[k] = gl.getUniformLocation(p, k);
     }
   }
+  /** 64x64 tiled RGBA noise texture for 1-fetch 3D value noise in FS_LACE (G stores next z-slice at +37,+17) */
+  makeNoiseTex() {
+    const gl = this.gl, N = 64, base = new Uint8Array(N * N), data = new Uint8Array(N * N * 4);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      let h = Math.imul((x * 374761393 + y * 668265263) ^ 0x5bd1e995, 2246822519) >>> 0;
+      h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+      base[y * N + x] = (h >>> 24) & 255;
+    }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const o = (y * N + x) * 4;
+      data[o] = base[y * N + x];
+      data[o + 1] = base[((y + 17) & 63) * N + ((x + 37) & 63)];
+      data[o + 2] = 0; data[o + 3] = 255;
+    }
+    const t = /** @type {WebGLTexture} */ (gl.createTexture());
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    return t;
+  }
   /**
    * The programs compiled off the page's thread (par), waited for a frame at a time while they're compiled, then checked
-   * (an error, as compiling at once would have thrown, ends the 3D ground: drawn without it); and the depth pass's
-   * program begun too, its corners where the ground's are. @returns {Generator<unknown, boolean>} false: it failed
+   * (an error, as compiling at once would have thrown, ends the 3D ground: drawn without it).
+   * @returns {Generator<unknown, boolean>} false: it failed
    */
   *linkSteps() {
     if (!this.par) return true;
-    while (!this.done(this.prog)) yield WAIT;
-    try { this.uniforms(this.linked(this.prog)); } catch (e) { console.warn('3D ground unavailable', e); this.lost = true; return false; }
-    this.zp0 ??= this.zLink();
+    while (!this.done(this.prog) || !this.done(this.progL)) yield WAIT;
+    try {
+      this.uniforms(this.linked(this.prog), false);
+      this.uniforms(this.linked(this.progL), true);
+    } catch (e) { console.warn('3D ground unavailable', e); this.lost = true; return false; }
     return true;
-  }
-  /** the depth pass's program begun (zPass), its corners where the ground's program has them */
-  zLink() {
-    const gl = this.gl;
-    return this.link(VS, ZFS, (p) => {
-      for (const a of ['aP', 'aC', 'aW', 'aN']) { const loc = gl.getAttribLocation(this.prog, a); if (loc >= 0) gl.bindAttribLocation(p, loc, a); }
-    });
   }
 
   /** a texture from a tile canvas, repeating, mipmapped (far off it is its own average: no shimmer) @param {HTMLCanvasElement} c */
@@ -652,10 +731,12 @@ export class GroundGL {
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, this.softGL ? gl.LINEAR_MIPMAP_NEAREST : gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    const an = gl.getExtension('EXT_texture_filter_anisotropic');
-    if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    if (!this.softGL) {
+      const an = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    }
     return t;
   }
 
@@ -836,13 +917,13 @@ export class GroundGL {
     if (osmJ) {
       const none = [tex.verge, tex.verge, tex.verge, tex.verge];
       const { R, B } = yield* this.wait(osmJ);
-      if (R.road.I.length) this.meshes.push(yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]));
+      if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), near: 650 });
       // (its lines are a few centimeters wide: past a couple of hundred meters under a tenth of a pixel, specks that came
       // and went, and a good part of the triangles drawn; so drawn only nearer than that)
       if (R.paint.I.length) this.meshes.push({ ...yield* this.meshSteps(R.paint.V, R.paint.I, none, [0.0026, 0.045]), near: 260 });
       yield;
       // (each a closed box wound outward but for its foot, under the ground: its far sides never show)
-      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true });
+      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: 550 });
       if (R.lanes.length) this.traffic = this.trafficMesh(new Traffic(R.lanes));
     }
     yield* this.gridLevels();
@@ -929,7 +1010,7 @@ export class GroundGL {
     if (this._tint) return this._tint;
     const im = /** @type {HTMLImageElement | HTMLCanvasElement} */ (lidarOf(this.v.sc.course.id)?.photo);
     const c = document.createElement('canvas'); c.width = c.height = 24;
-    const x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
+    const x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true }));
     x.drawImage(im, 0, 0, 24, 24);
     yield;
     if (this._tint) return this._tint;
@@ -1194,7 +1275,7 @@ export class GroundGL {
   *courseMesh(tex) {
     const v = this.v, sc = v.sc, th = sc.theme, tr = sc.track, D = tr.D, G = /** @type {Ground} */ (v.gnd);
     const open = !!v.openEnd(), s0 = open ? -40 : 0, s1 = open ? D + 70 : v.lap;
-    const OFF = [-1, -0.62, -0.3, 0, 0.3, 0.62, 1], n = OFF.length, wet = sc.lying ?? 0;
+    const OFF = [-1, -0.5, 0, 0.5, 1], n = OFF.length, wet = sc.lying ?? 0;
     const lawn = th.dry && v.scn?.aerial ? GROUND_COL.lawn ?? th.grass : mix(th.grass, '#d9cf9a', 0.12);
     const mudC = mix(th.dirt, '#3e2b1d', 0.5), water = tr.features.filter((f) => f.type === 'water');
     // the grass the course crosses colored as the ground around it is (from the aerial photograph, as the ground's
@@ -1231,8 +1312,8 @@ export class GroundGL {
           -(groundZ(G, x + e, y) - groundZ(G, x - e, y)) / (2 * e), -(groundZ(G, x, y + e) - groundZ(G, x, y - e)) / (2 * e), 1);
     };
     let rows = 0;
-    for (let s = s0; s <= s1 + 1e-6; s += 1) {
-      if (rows && !(rows % 200)) yield; // (a couple of hundred meters a step)
+    for (let s = s0; ; ) {
+      if (rows && !(rows % 120)) yield; // (a couple of hundred meters a step)
       const a = v.at(s), hw = v.hw(s), i = tr.idx(clamp(s, 0, D - 1)), terr = s > D - 1 ? 'grass' : tr.terr[i];
       const go = tr.goingAt(i), rut = go ? go.rut : tr.mudAt(i);
       const m = clamp(rut + (terr === 'grass' ? wet * 0.4 : 0), 0, 1);
@@ -1269,6 +1350,8 @@ export class GroundGL {
         I.push(p, p + 1, q, p + 1, q + 1, q);
       }
       rows++;
+      if (s >= s1 - 1e-6) break;
+      s = Math.min(s1, s + 2);
     }
     // the start and finish lines
     for (const sl of open ? [0, D] : [0]) {
@@ -1393,21 +1476,55 @@ export class GroundGL {
    * @param {0 | 1 | 2} only all of them (0), those nearer than SOLID (1), the rest (2)
    * @param {boolean} [pre] drawn with ZFS (zPass): its tiles not set
    */
-  drawParts(m, only, pre = false) {
+  drawParts(m, only, pre = false, maxD = 0) {
     const v = this.v, gl = this.gl, cam = v.cam;
     const P = m.parts, mode = m.lines || m.wire ? gl.LINES : gl.TRIANGLES, lod = m.lod, K = m.keys, O = this.treeO, near = m.near ?? 0;
     // (pieces drawn together only if they look up the same tiles)
-    const Us = m.use, uUse = /** @type {WebGLUniformLocation} */ (this.u?.uUse);
+    const Us = m.use, uUse = /** @type {WebGLUniformLocation | null} */ (pre ? null : this.u?.uUse);
+    // For trees (m.lace), sort visible pieces front-to-back so Early-Z rejects occluded woods behind nearer crowns
+    if (m.lace) {
+      const list = (this._sortBuf ??= []);
+      list.length = 0;
+      for (let i = 0; i < P.length; i += 8) {
+        if (lod && K && O) { // (its square's middle near the lens or not)
+          const key = K[i / 8], d = Math.hypot(O[0] + ((key & 255) + 0.5) * 64 - cam.x, O[1] + ((key >> 8) + 0.5) * 64 - cam.y);
+          if ((d < TREE_NEAR) !== (lod === 1)) continue;
+        }
+        const zMin = this.depth(P, i);
+        if (maxD && zMin > maxD) continue;
+        if (only && (zMin >= SOLID) !== (only === 2)) continue;
+        if (near && Math.hypot(Math.max(P[i + 2] - cam.x, 0, cam.x - P[i + 5]), Math.max(P[i + 3] - cam.y, 0, cam.y - P[i + 6])) > near) continue;
+        if (!this.seen(P, i)) continue;
+        list.push(i, zMin);
+      }
+      if (!list.length) return;
+      // Sort by 96m distance ring (front-to-back for Early-Z), then by index offset to coalesce adjacent chunks
+      for (let k = 2; k < list.length; k += 2) {
+        const pi = list[k], pd = list[k + 1], pb = (pd / 96) | 0;
+        let j = k - 2;
+        while (j >= 0) {
+          const jb = (list[j + 1] / 96) | 0;
+          if (jb < pb || (jb === pb && P[list[j]] <= P[pi])) break;
+          list[j + 2] = list[j]; list[j + 3] = list[j + 1]; j -= 2;
+        }
+        list[j + 2] = pi; list[j + 3] = pd;
+      }
+      let a = -1, n = 0;
+      for (let k = 0; k < list.length; k += 2) {
+        const i = list[k], st = P[i], cnt = P[i + 1];
+        if (a >= 0 && a + n === st) { n += cnt; continue; }
+        if (n) gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
+        a = st; n = cnt;
+      }
+      if (n) gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
+      return;
+    }
     let a = -1, n = 0, ub = -1, set = -1;
     const go = () => {
-      if (ub !== set && !pre) { set = ub; gl.uniform4f(uUse, ub & 1, (ub >> 1) & 1, (ub >> 2) & 1, (ub >> 3) & 1); }
+      if (ub !== set && uUse) { set = ub; gl.uniform4f(uUse, ub & 1, (ub >> 1) & 1, (ub >> 2) & 1, (ub >> 3) & 1); }
       gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
     };
     for (let i = 0; i < P.length; i += 8) {
-      if (lod && K && O) { // (its square's middle near the lens or not)
-        const key = K[i / 8], d = Math.hypot(O[0] + ((key & 255) + 0.5) * 64 - cam.x, O[1] + ((key >> 8) + 0.5) * 64 - cam.y);
-        if ((d < TREE_NEAR) !== (lod === 1)) continue;
-      }
       if (near && Math.hypot(Math.max(P[i + 2] - cam.x, 0, cam.x - P[i + 5]), Math.max(P[i + 3] - cam.y, 0, cam.y - P[i + 6])) > near) continue;
       if (only && (this.depth(P, i) >= SOLID) !== (only === 2)) continue;
       if (!this.seen(P, i)) continue;
@@ -1417,58 +1534,6 @@ export class GroundGL {
       a = P[i]; n = P[i + 1]; ub = b;
     }
     if (n) go();
-  }
-  /**
-   * Once the ground is drawn, a copy of the depth, and over it the near trees' crowns where their leaves surely hide
-   * what is behind them (ZFS): the rest of the picture's pixels well behind that are let go before their colors are
-   * worked out (FS: uZ), the near crowns' own among them, many deep. Only ever as near as what the picture ends up with
-   * there, or nearer: the picture is the same. The crowns' far sides not drawn (wound outward). @param {number} w
-   * @param {number} h @param {number} dpr @returns {{ fb: WebGLFramebuffer, t: WebGLTexture, w: number, h: number } |
-   * null} null where it can't be made (all is drawn as it comes)
-   */
-  zPass(w, h, dpr) {
-    const gl = this.gl, v = this.v;
-    if (this.zs === null) return null;
-    if (this.zs?.w !== w || this.zs?.h !== h) {
-      if (this.zs) { gl.deleteFramebuffer(this.zs.fb); gl.deleteTexture(this.zs.t); }
-      const t = /** @type {WebGLTexture} */ (gl.createTexture()), fb = /** @type {WebGLFramebuffer} */ (gl.createFramebuffer());
-      gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH24_STENCIL8, w, h);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.TEXTURE_2D, t, 0);
-      while (gl.getError()) { /* (earlier ones, not the copy's) */ }
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
-      gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
-      const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE && !gl.getError();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      if (!ok) { gl.deleteFramebuffer(fb); gl.deleteTexture(t); this.zs = null; return null; }
-      this.zs = { fb, t, w, h };
-    }
-    if (!this.zp) { // (its corners where FS's are: the same VAOs)
-      const p = this.zp0 ?? this.zLink();
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { this.zs = null; return null; }
-      /** @type {Record<string, WebGLUniformLocation | null>} */ const u = {};
-      for (const k of ['uCam', 'uRot', 'uLens', 'uSize']) u[k] = gl.getUniformLocation(p, k);
-      this.zp = { p, u };
-    }
-    const zs = this.zs, { p, u } = this.zp, cam = v.cam;
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, zs.fb);
-    gl.depthMask(true);
-    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
-    const near = this.meshes.filter((m) => m.lace && !m.wire && m.lod === 1);
-    if (!near.length) { gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); return zs; }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, zs.fb);
-    gl.useProgram(p);
-    gl.uniform3f(u.uCam, cam.x, cam.y, cam.z);
-    gl.uniform4f(u.uRot, v.cy_, v.sy_, v.cp_, v.sp_);
-    gl.uniform4f(u.uLens, v.cx, v.cyS, v.F, dpr);
-    gl.uniform2f(u.uSize, w, h);
-    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.CULL_FACE);
-    for (const m of near) { gl.bindVertexArray(m.vao); this.drawParts(m, 0, true); }
-    gl.disable(gl.CULL_FACE); gl.bindVertexArray(null);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    return zs;
   }
   /** how far in front of the lens a piece's box's nearest corner is (P[i + 2 ..]) @param {Float32Array} P @param {number} i */
   depth(P, i) {
@@ -1494,57 +1559,92 @@ export class GroundGL {
     gl.depthMask(true); // (clear only clears what may be written)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const dpr = ctx.getTransform().a || 1;
-    gl.useProgram(this.prog);
     const depth = () => { if (globalThis.__glNoDepth) gl.disable(gl.DEPTH_TEST); else { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); } };
     depth();
     gl.disable(gl.CULL_FACE);
-    const u = this.u, cam = v.cam, U = /** @type {any} */ (u);
-    gl.uniform1f(U.uZ, 0);
-    gl.uniform3f(u.uCam, cam.x, cam.y, cam.z);
-    gl.uniform4f(u.uRot, v.cy_, v.sy_, v.cp_, v.sp_);
-    gl.uniform4f(u.uLens, v.cx, v.cyS, v.F, dpr);
-    gl.uniform2f(u.uSize, cvs.width, cvs.height);
-    gl.uniform3f(u.uSky, sky[0], sky[1], sky[2]);
-    gl.uniform4f(u.uFog, fogD, fogK, clamp(snow * 0.8, 0, 0.8), 0);
-    const az = th.sun[0] * Math.PI * 2, el = 0.6;
-    gl.uniform3f(u.uSun, Math.cos(az) * Math.cos(el), Math.sin(az) * Math.cos(el), Math.sin(el));
-    gl.uniform3f(u.uSnowC, 0.93, 0.945, 0.965);
+    const cam = v.cam, az = th.sun[0] * Math.PI * 2, el = 0.6;
+    const sx = Math.cos(az) * Math.cos(el), sy = Math.sin(az) * Math.cos(el), sz = Math.sin(el);
+    const sn = clamp(snow * 0.8, 0, 0.8);
+    /** @param {Record<string, WebGLUniformLocation | null>} U */
+    const setCommon = (U) => {
+      gl.uniform3f(U.uCam, cam.x, cam.y, cam.z);
+      gl.uniform4f(U.uRot, v.cy_, v.sy_, v.cp_, v.sp_);
+      gl.uniform4f(U.uLens, v.cx, v.cyS, v.F, dpr);
+      gl.uniform2f(U.uSize, cvs.width, cvs.height);
+      gl.uniform3f(U.uSky, sky[0], sky[1], sky[2]);
+      gl.uniform4f(U.uFog, fogD, fogK, sn, 0);
+      gl.uniform3f(U.uSun, sx, sy, sz);
+      gl.uniform3f(U.uSnowC, 0.93, 0.945, 0.965);
+    };
+    const u = this.u, uL = this.uL;
+    let curP = this.prog;
+    gl.useProgram(curP);
+    setCommon(u);
+    let laceInit = false;
+    const useSolid = () => { if (curP !== this.prog) { curP = this.prog; gl.useProgram(curP); } };
+    const useLace = () => {
+      if (curP !== this.progL) {
+        curP = this.progL; gl.useProgram(curP);
+        if (!laceInit) {
+          laceInit = true;
+          setCommon(uL);
+          gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, this.noiseTex); gl.uniform1i(uL.tN, 8);
+        }
+      }
+    };
     const ph = this.photo;
     if (ph) {
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, ph.t); gl.uniform1i(u.tP, 4);
       gl.uniform4f(u.uPh, ph.box[0], ph.box[1], 1 / (ph.box[2] - ph.box[0]), 1 / (ph.box[3] - ph.box[1]));
     }
-    let ground = true;
+    const maxTreeD = Math.max(1050, fogD * 1.4);
     for (const m of this.meshes) {
-      if (ground && !m.grid) { // (the ground drawn: what it and the near trees surely hide, for the rest)
-        ground = false;
-        const zs = this.zPass(cvs.width, cvs.height, dpr);
-        gl.useProgram(this.prog); depth();
-        if (zs) { gl.uniform1f(U.uZ, 1); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, zs.t); gl.uniform1i(U.tZ, 7); }
-      }
-      gl.uniform2f(u.uBias, m.bias[0], m.bias[1]);
-      gl.uniform4f(u.uPg, m.photo && ph ? ph.k : 0, ph?.g[0] ?? 1, ph?.g[1] ?? 1, ph?.g[2] ?? 1);
-      gl.uniform1f(u.uLace, m.lace ? 1 : 0);
-      m.tex.forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[`t${k}`], k); });
       gl.depthMask(m.bias[0] <= 0 && !m.lines); // the course lies on the ground without hiding it from itself: its
       // stretches over each other are drawn one over the other in a fixed order, not by a depth that flickers between them
-      if (m.lines) gl.uniform3f(u.uRope, v.lapPos((v.cs ?? 0) + 2), ropeNear - 2, v.lap);
-      else gl.uniform3f(u.uRope, 0, 0, 0);
       gl.bindVertexArray(m.vao);
+      if (m.lines) {
+        useLace();
+        gl.disable(gl.CULL_FACE);
+        gl.uniform2f(uL.uBias, m.bias[0], m.bias[1]);
+        gl.uniform3f(uL.uRope, v.lapPos((v.cs ?? 0) + 2), ropeNear - 2, v.lap);
+        this.drawParts(m, 0, true);
+        continue;
+      }
+      if (m.lace) {
+        // Near/mid trees (< SOLID) use alpha-tested FS_LACE; far trees (>= SOLID) use discard-free Early-Z FS_SOLID.
+        useLace();
+        gl.uniform2f(uL.uBias, 0, 0);
+        gl.uniform3f(uL.uRope, 0, 0, 0);
+        gl.disable(gl.CULL_FACE);
+        const split = !m.wire;
+        this.drawParts(m, split ? 1 : 0, true, maxTreeD);
+        if (split) {
+          useSolid();
+          gl.uniform2f(u.uBias, 0, 0);
+          gl.uniform4f(u.uPg, 0, 1, 1, 1);
+          gl.uniform1f(u.uLace, 1);
+          gl.uniform4f(u.uGrid, 0, 0, 0, 0);
+          gl.enable(gl.CULL_FACE);
+          this.drawParts(m, 2, true, maxTreeD);
+        }
+        continue;
+      }
+      useSolid();
+      gl.uniform2f(u.uBias, m.bias[0], m.bias[1]);
+      gl.uniform4f(u.uPg, m.photo && ph ? ph.k : 0, ph?.g[0] ?? 1, ph?.g[1] ?? 1, ph?.g[2] ?? 1);
+      gl.uniform1f(u.uLace, 0);
+      m.tex.forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[`t${k}`], k); });
       if (m.solid) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
       if (m.grid) { this.drawGrid(m, { cam, cy: v.cy_, sy: v.sy_, cp: v.cp_, sp: v.sp_, px: v.F * dpr }); continue; }
-      // (a tree's crowns far off are solid, no gaps in their leaves or twigs (the shader's lace): each closed and
-      // wound outward, their far sides never show, and aren't drawn)
-      const split = !!m.lace && !m.wire;
-      this.drawParts(m, split ? 1 : 0);
-      if (split) { gl.enable(gl.CULL_FACE); this.drawParts(m, 2); }
+      this.drawParts(m, 0);
     }
     gl.disable(gl.CULL_FACE);
-    gl.uniform1f(U.uZ, 0);
     const tf = this.traffic;
     if (tf) { // the cars where they are now (the race's clock)
-      const nb = tf.T.update(sc.race?.t ?? 0, cam, v.F * dpr), u = /** @type {any} */ (this.u);
-      gl.uniform4fv(u.uUse, ALL); gl.uniform2f(u.uBias, 0, 0); gl.uniform4f(u.uPg, 0, 1, 1, 1); gl.uniform1f(u.uLace, 0); gl.uniform3f(u.uRope, 0, 0, 0);
+      useSolid();
+      const nb = tf.T.update(sc.race?.t ?? 0, cam, v.F * dpr);
+      gl.uniform4fv(u.uUse, ALL); gl.uniform2f(u.uBias, 0, 0); gl.uniform4f(u.uPg, 0, 1, 1, 1); gl.uniform1f(u.uLace, 0);
+      gl.uniform4f(u.uGrid, 0, 0, 0, 0);
       gl.depthMask(true);
       gl.bindVertexArray(tf.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, tf.buf);
@@ -1553,9 +1653,7 @@ export class GroundGL {
     }
     gl.bindVertexArray(null);
     if (pre) return;
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(this.cv, 0, 0);
-    ctx.restore();
+    this.blitGL(ctx, 0, 0, this.cv.width, this.cv.height);
     // once there are many, the sprites drawn longest ago give their textures back (never one drawn in the last few
     // frames: at high speed a runner's stride runs through all its frames in a moment, and each was made again)
     if (this.stex && (this.stex.size > 4000 || this.spx > 24e6)) {
@@ -1835,30 +1933,6 @@ function profileOf(c) {
   }
   PROF.set(c, P);
   return P;
-}
-
-/**
- * P: each column of w x h pixels, the first and last rows at least half opaque in it (-1 where none) @param {Int16Array}
- * P @param {Uint32Array} px @param {number} w @param {number} h
- */
-function columns(P, px, w, h) {
-  // (row by row, the way the pixels lie)
-  for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) if (px[k] >>> 24 >= 128) { if (P[2 * i] < 0) P[2 * i] = j; P[2 * i + 1] = j; }
-}
-/**
- * A picture known by its pixels alone (a baked sprite: w x h, RGBA little-endian) that the 3D picture draws as it would a
- * frozen canvas of them (drawImage), with no canvas made for it: a canvas a sprite, and three weak tables' entries each,
- * made and let go many a frame at speed, were much of what the page's collections had to go through.
- */
-export class PixelImage {
-  /** @param {number} w @param {number} h @param {Uint32Array} px */
-  constructor(w, h, px) {
-    this.width = w; this.height = h; this.px = px;
-    const P = /** @type {Int16Array & { h?: number }} */ (new Int16Array(2 * w).fill(-1));
-    P.h = h;
-    columns(P, px, w, h);
-    this.prof = P;
-  }
 }
 
 /** the land's color at a world point, between its corners @param {import('./aerialTerrain.js').Terrain} T @param

@@ -51,9 +51,8 @@ export class PxBatch {
     for (const [col, r] of this.m) {
       const len = r.length;
       if (!len) continue;
-      ctx.fillStyle = col; ctx.beginPath();
-      for (let i = 0; i < len; i += 4) ctx.rect(r[i] * invA, r[i + 1] * invA, r[i + 2] * invA, r[i + 3] * invA);
-      ctx.fill();
+      ctx.fillStyle = col;
+      for (let i = 0; i < len; i += 4) ctx.fillRect(r[i] * invA, r[i + 1] * invA, r[i + 2] * invA, r[i + 3] * invA);
       r.length = 0;
     }
   }

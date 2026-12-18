@@ -18,16 +18,18 @@ vec3 side(vec3 c,vec3 a,vec3 b,inout float best,inout vec3 o){
   vec3 e=b-a;float L=dot(e,e);
   if(L<0.0225||L<=best)return o;
   float t=dot(c-a,e)/L;
-  if(t<0.08||t>0.92||length(c-(a+t*e))>0.06)return o;
+  if(t<0.08||t>0.92)return o;
+  vec3 r=c-(a+t*e);
+  if(dot(r,r)>0.0036)return o;
   best=L;return t<0.5?a:b;
 }
 void main(){
   vec4 c=texture2D(art,uv);float best=0.0;vec3 o=c.rgb;
   o=side(c.rgb,texture2D(art,uv-vec2(px.x,0.0)).rgb,texture2D(art,uv+vec2(px.x,0.0)).rgb,best,o);
   o=side(c.rgb,texture2D(art,uv-vec2(0.0,px.y)).rgb,texture2D(art,uv+vec2(0.0,px.y)).rgb,best,o);
-  vec3 i=floor(floor(o*255.0+0.5)/4.0);
-  vec2 cell=vec2(mod(i.b,8.0)*64.0+i.r,floor(i.b/8.0)*64.0+i.g);
-  vec4 m=texture2D(lut,(cell+0.5)/512.0);
+  vec3 i=floor(floor(o*255.0+0.5)*0.25);
+  vec2 cell=vec2(mod(i.b,8.0)*64.0+i.r,floor(i.b*0.125)*64.0+i.g);
+  vec4 m=texture2D(lut,(cell+0.5)*(1.0/512.0));
   gl_FragColor=vec4(m.a>0.5?m.rgb:o,1.0);
 }`;
 // (the same with WebGL 2, where a texel is read by its place: no filtering worked out for each of the six looks a pixel,
@@ -40,7 +42,9 @@ vec3 side(vec3 c,vec3 a,vec3 b,inout float best,inout vec3 o){
   vec3 e=b-a;float L=dot(e,e);
   if(L<0.0225||L<=best)return o;
   float t=dot(c-a,e)/L;
-  if(t<0.08||t>0.92||length(c-(a+t*e))>0.06)return o;
+  if(t<0.08||t>0.92)return o;
+  vec3 r=c-(a+t*e);
+  if(dot(r,r)>0.0036)return o;
   best=L;return t<0.5?a:b;
 }
 void main(){
@@ -48,16 +52,26 @@ void main(){
   vec4 c=texelFetch(art,q,0);float best=0.0;vec3 o=c.rgb;
   o=side(c.rgb,texelFetch(art,ivec2(max(q.x-1,0),q.y),0).rgb,texelFetch(art,ivec2(min(q.x+1,sz.x-1),q.y),0).rgb,best,o);
   o=side(c.rgb,texelFetch(art,ivec2(q.x,max(q.y-1,0)),0).rgb,texelFetch(art,ivec2(q.x,min(q.y+1,sz.y-1)),0).rgb,best,o);
-  vec3 i=floor(floor(o*255.0+0.5)/4.0);
-  vec4 m=texelFetch(lut,ivec2(int(mod(i.b,8.0)*64.0+i.r),int(floor(i.b/8.0)*64.0+i.g)),0);
+  ivec3 i=ivec3(o*255.0+0.5)>>2;
+  vec4 m=texelFetch(lut,ivec2(((i.b&7)<<6)+i.r,((i.b>>3)<<6)+i.g),0);
   fc=vec4(m.a>0.5?m.rgb:o,1.0);
 }`;
 
 let ok = /** @type {boolean | null} */ (null);
-/** whether this browser can run the pass (checked once) */
+/** whether this browser can run the pass on a hardware GPU (checked once; on software WebGL the CPU LUT pass is much faster) */
 export function gpuQuantOk() {
   if (ok === null) {
-    try { ok = !!document.createElement('canvas').getContext('webgl'); } catch { ok = false; }
+    try {
+      const c = document.createElement('canvas');
+      const gl = /** @type {WebGLRenderingContext | null} */ (c.getContext('webgl2') ?? c.getContext('webgl'));
+      if (!gl) { ok = false; }
+      else {
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        const rend = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
+        ok = !/swiftshader|llvmpipe|software|softpipe|basic render/i.test(rend);
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
+    } catch { ok = false; }
   }
   return ok;
 }
@@ -168,9 +182,11 @@ export class GpuQuant {
   render(art) {
     const gl = this.gl, c = this.canvas;
     if (!this.built) this.build();
-    if (c.width !== art.width || c.height !== art.height) { c.width = art.width; c.height = art.height; }
-    gl.viewport(0, 0, c.width, c.height);
-    if (this.gl2) gl.uniform2i(this.pxLoc, c.width, c.height); else gl.uniform2f(this.pxLoc, 1 / c.width, 1 / c.height);
+    if (c.width !== art.width || c.height !== art.height) {
+      c.width = art.width; c.height = art.height;
+      gl.viewport(0, 0, c.width, c.height);
+      if (this.gl2) gl.uniform2i(this.pxLoc, c.width, c.height); else gl.uniform2f(this.pxLoc, 1 / c.width, 1 / c.height);
+    }
     if (this.dirty) {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);

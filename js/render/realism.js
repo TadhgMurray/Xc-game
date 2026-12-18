@@ -5,7 +5,7 @@ import { canvas, linGrad } from './sceneryShared.js';
 
 /** @typedef {CanvasRenderingContext2D} Ctx */
 /** @param {HTMLCanvasElement} c */
-const ctx2d = (c) => /** @type {Ctx} */ (c.getContext('2d'));
+const ctx2d = (c) => /** @type {Ctx} */ (c.getContext('2d', { willReadFrequently: true }));
 
 /** Clouds: bright tops, gray flat bases. @param {HTMLCanvasElement} c */
 export function lightClouds(c) {

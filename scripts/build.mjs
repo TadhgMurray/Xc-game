@@ -83,7 +83,7 @@ fs.mkdirSync(DIST, { recursive: true });
 for (const f of ['index.html', 'manifest.webmanifest', 'robots.txt', 'sitemap.xml']) {
   if (fs.existsSync(path.join(ROOT, f))) fs.copyFileSync(path.join(ROOT, f), path.join(DIST, f));
 }
-for (const d of ['img', 'fonts', 'stats']) copyTree(path.join(ROOT, d), path.join(DIST, d));
+for (const d of ['img', 'fonts', 'stats', 'data']) if (fs.existsSync(path.join(ROOT, d))) copyTree(path.join(ROOT, d), path.join(DIST, d));
 
 // the game: js/main.js and everything it imports, with each mode's own code split off
 const { metafile } = await esbuild.build({

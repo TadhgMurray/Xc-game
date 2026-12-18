@@ -171,12 +171,12 @@ export function bldGeom(osm, hz) {
       };
       quad(0, d, zb, zf + 0.35, c.map((v) => v * 0.62));
       if (d >= 2.4 && zt - zf > 2.2) {
-        const nw = Math.max(1, Math.floor((d - 0.8) / 3)), gap = d / nw, win = c.map((v, i) => [0.16, 0.2, 0.26][i] + v * 0.12);
+        const win = c.map((v, i) => [0.16, 0.2, 0.26][i] + v * 0.12);
+        const pad = Math.min(0.6, d * 0.14);
         for (let f = 0; f < fl; f++) {
-          const z0 = zf + 1 + f * 2.9, z1 = z0 + 1.25;
+          const z0 = zf + 1 + f * 2.9, z1 = z0 + 1.2;
           if (z1 > zt - 0.3) break;
-          for (let w = 0; w < nw; w++) { if (H1(n * 31 + k * 7 + w, 73 + f) < 0.2) continue;
-            const m0 = gap * (w + 0.5); quad(m0 - 0.55, m0 + 0.55, z0, z1, win); }
+          quad(pad, d - pad, z0, z1, win);
         }
       }
     }

@@ -115,6 +115,7 @@ export class Quantizer {
       this.palHex[i] = (q[0] << 16) | (q[1] << 8) | q[2];
     }
     this.lut = new Int32Array(1 << 18).fill(-1);
+    this.lutPx = new Uint32Array(1 << 18);
     this.keepBits = new Uint8Array(1 << 21);
     /** @type {((rgb: number) => void) | null} the GPU pass's table follows (gpuQuant.js) */
     this.onKeep = null;
@@ -146,9 +147,9 @@ export class Quantizer {
    */
   apply(img, _ox, _oy) {
     const px = new Uint32Array(img.data.buffer, img.data.byteOffset, img.width * img.height);
-    const lut = this.lut, kb = this.keepBits;
+    const lut = this.lut, lutPx = this.lutPx, kb = this.keepBits;
     let last = -1, put = -1;
-    for (let i = 0; i < px.length; i++) {
+    for (let i = 0, len = px.length; i < len; i++) {
       const v = px[i];
       if (v === last) { if (put !== -1) px[i] = put; continue; }
       last = v; put = -1;
@@ -156,14 +157,22 @@ export class Quantizer {
       if (kb[rgb >>> 3] & (1 << (rgb & 7))) continue;
       const key = ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2);
       let q = lut[key];
-      if (q === -1) q = lut[key] = this.nearest((r & 252) + 2, (g & 252) + 2, (b & 252) + 2);
+      if (q === -1) {
+        q = lut[key] = this.nearest((r & 252) + 2, (g & 252) + 2, (b & 252) + 2);
+        lutPx[key] = q === -2 ? 0 : (((q & 255) << 16) | (q & 0xff00) | (q >>> 16)) >>> 0;
+      }
       if (q === -2) continue;
-      put = ((v & 0xff000000) | ((q & 255) << 16) | (q & 0xff00) | (q >>> 16)) >>> 0;
+      put = ((v & 0xff000000) | lutPx[key]) >>> 0;
       px[i] = put;
     }
     return img;
   }
 }
+
+let snapBuf = new Uint8ClampedArray(0);
+let snapBuf32 = new Uint32Array(snapBuf.buffer);
+const SNAP_MIN_L = 0.0225 * 65025;
+const SNAP_MAX_R2 = 0.0036 * 65025;
 
 /**
  * An edge drawn smoothed leaves pixels part one side and part the other; at the art's scale those in-between colors
@@ -172,22 +181,55 @@ export class Quantizer {
  * neighbors (a blade, a stone) is left. Done in place. @param {Pixels} img
  */
 export function snapEdges(img) {
-  const { width: W, height: H } = img, d = img.data, src = new Uint8ClampedArray(d);
-  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-    const i = (y * W + x) * 4;
-    let best = 0.0225 * 65025, pick = -1;
-    for (const st of [4, W * 4]) {
-      const a = i - st, b = i + st;
-      const er = src[b] - src[a], eg = src[b + 1] - src[a + 1], eb = src[b + 2] - src[a + 2], L = er * er + eg * eg + eb * eb;
-      if (L <= best) continue;
-      const cr = src[i] - src[a], cg = src[i + 1] - src[a + 1], cb = src[i + 2] - src[a + 2];
-      const t = (cr * er + cg * eg + cb * eb) / L;
-      if (t < 0.08 || t > 0.92) continue;
-      const rr = cr - t * er, rg = cg - t * eg, rb = cb - t * eb;
-      if (rr * rr + rg * rg + rb * rb > 0.0036 * 65025) continue;
-      best = L; pick = t < 0.5 ? a : b;
+  const W = img.width, H = img.height, d = img.data, nBytes = W * H * 4;
+  if (snapBuf.length < nBytes) {
+    snapBuf = new Uint8ClampedArray(nBytes);
+    snapBuf32 = new Uint32Array(snapBuf.buffer);
+  }
+  const src = snapBuf, src32 = snapBuf32;
+  const dst32 = new Uint32Array(d.buffer, d.byteOffset, W * H);
+  src32.set(dst32);
+  const stride = W * 4;
+  for (let y = 1; y < H - 1; y++) {
+    let p = y * W + 1;
+    let i = p * 4;
+    for (let x = 1; x < W - 1; x++, p++, i += 4) {
+      const cv = src32[p];
+      const lv = src32[p - 1], rv = src32[p + 1];
+      const uv = src32[p - W], dv = src32[p + W];
+      if (lv === rv && uv === dv) continue;
+      const c0 = src[i], c1 = src[i + 1], c2 = src[i + 2];
+      let best = SNAP_MIN_L, pick = -1;
+      if (lv !== rv && cv !== lv && cv !== rv) {
+        const a = i - 4, b = i + 4;
+        const a0 = src[a], a1 = src[a + 1], a2 = src[a + 2];
+        const er = src[b] - a0, eg = src[b + 1] - a1, eb = src[b + 2] - a2;
+        const L = er * er + eg * eg + eb * eb;
+        if (L > best) {
+          const cr = c0 - a0, cg = c1 - a1, cb = c2 - a2;
+          const t = (cr * er + cg * eg + cb * eb) / L;
+          if (t >= 0.08 && t <= 0.92) {
+            const rr = cr - t * er, rg = cg - t * eg, rb = cb - t * eb;
+            if (rr * rr + rg * rg + rb * rb <= SNAP_MAX_R2) { best = L; pick = t < 0.5 ? p - 1 : p + 1; }
+          }
+        }
+      }
+      if (uv !== dv && cv !== uv && cv !== dv) {
+        const a = i - stride, b = i + stride;
+        const a0 = src[a], a1 = src[a + 1], a2 = src[a + 2];
+        const er = src[b] - a0, eg = src[b + 1] - a1, eb = src[b + 2] - a2;
+        const L = er * er + eg * eg + eb * eb;
+        if (L > best) {
+          const cr = c0 - a0, cg = c1 - a1, cb = c2 - a2;
+          const t = (cr * er + cg * eg + cb * eb) / L;
+          if (t >= 0.08 && t <= 0.92) {
+            const rr = cr - t * er, rg = cg - t * eg, rb = cb - t * eb;
+            if (rr * rr + rg * rg + rb * rb <= SNAP_MAX_R2) { pick = t < 0.5 ? p - W : p + W; }
+          }
+        }
+      }
+      if (pick >= 0) dst32[p] = (cv & 0xff000000) | (src32[pick] & 0x00ffffff);
     }
-    if (pick >= 0) { d[i] = src[pick]; d[i + 1] = src[pick + 1]; d[i + 2] = src[pick + 2]; }
   }
 }
 
@@ -341,7 +383,7 @@ export function bake(w, h, draw, o = {}) {
   const px = bakePx(w, h, draw, o);
   o.onColors?.(spriteColors(px));
   const c = document.createElement('canvas'); c.width = w; c.height = h;
-  c.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(px.buffer), w, h), 0, 0);
+  c.getContext('2d', { willReadFrequently: true })?.putImageData(new ImageData(new Uint8ClampedArray(px.buffer), w, h), 0, 0);
   return c;
 }
 /**

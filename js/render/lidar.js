@@ -133,6 +133,119 @@ function unpack(id, ph, bytes = null) {
   for (const k of DONE.keys()) { if (DONE.size <= KEEP) break; if (k !== id) DONE.delete(k); }
 }
 
+/** Decompress a gzipped ArrayBuffer using browser/Node DecompressionStream @param {ArrayBuffer} buf */
+async function gunzip(buf) {
+  const ds = new DecompressionStream('gzip');
+  const w = ds.writable.getWriter();
+  w.write(new Uint8Array(buf));
+  w.close();
+  return new Uint8Array(await new Response(ds.readable).arrayBuffer());
+}
+/** Decode LDR1/LDR2 binary LiDAR payload @param {Uint8Array} u */
+function decodeLidarBin(u) {
+  const v2 = u[0] === 76 && u[1] === 68 && u[2] === 82 && u[3] === 50;
+  if (!v2 && !(u[0] === 76 && u[1] === 68 && u[2] === 82 && u[3] === 49)) throw new Error('bad lidar magic');
+  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength);
+  const jlen = dv.getUint32(4, true);
+  const L = JSON.parse(new TextDecoder().decode(u.subarray(8, 8 + jlen)));
+  let p = 8 + jlen;
+  const nx = L.nx, ny = L.ny, nDem = nx * ny, nt = L.nt;
+  const D = new Uint16Array(nDem);
+  const loD = u.subarray(p, p + nDem), hiD = u.subarray(p + nDem, p + nDem * 2);
+  p += nDem * 2;
+  for (let j = 0; j < ny; j++) {
+    const row = j * nx;
+    for (let i = 0; i < nx; i++) {
+      const idx = row + i;
+      const pred = v2
+        ? (i > 0 && j > 0 ? (D[idx - 1] + D[idx - nx] - D[idx - nx - 1]) & 0xffff : i > 0 ? D[idx - 1] : j > 0 ? D[idx - nx] : 0)
+        : (i > 0 ? D[idx - 1] : j > 0 ? D[idx - nx] : 0);
+      D[idx] = (pred + (loD[idx] | (hiD[idx] << 8))) & 0xffff;
+    }
+  }
+  const T = new Int16Array(nt * 9);
+  const COLS = [0, 1, 3, 4, 5, 6, 7, 8];
+  for (let ci = 0; ci < COLS.length; ci++) {
+    const col = COLS[ci], lo = u.subarray(p, p + nt), hi = u.subarray(p + nt, p + nt * 2);
+    p += nt * 2;
+    let prev = 0;
+    for (let k = 0; k < nt; k++) {
+      const raw = lo[k] | (hi[k] << 8);
+      if (ci < 2) {
+        prev = (prev + raw) & 0xffff;
+        T[k * 9 + col] = (prev << 16) >> 16;
+      } else if (v2 && (ci === 3 || ci >= 5)) {
+        const refCol = COLS[ci - 1];
+        const sum = (T[k * 9 + refCol] + raw) & 0xffff;
+        T[k * 9 + col] = (sum << 16) >> 16;
+      } else {
+        T[k * 9 + col] = (raw << 16) >> 16;
+      }
+    }
+  }
+  return { L, D, T };
+}
+/** Decode OSM1 binary road/building/rail payload @param {Uint8Array} u @returns {OsmFeat} */
+function decodeOsmBin(u) {
+  if (u[0] !== 79 || u[1] !== 83 || u[2] !== 77 || u[3] !== 49) throw new Error('bad osm magic');
+  const dv = new DataView(u.buffer, u.byteOffset, u.byteLength);
+  const nRoads = dv.getUint32(4, true), nBlds = dv.getUint32(8, true), nRails = dv.getUint32(12, true);
+  let p = 16;
+  const readVar = () => {
+    let res = 0, shift = 0;
+    for (;;) {
+      const b = u[p++];
+      res |= (b & 0x7f) << shift;
+      if (!(b & 0x80)) break;
+      shift += 7;
+    }
+    return (res >>> 1) ^ -(res & 1);
+  };
+  const roads = new Array(nRoads);
+  for (let i = 0; i < nRoads; i++) {
+    const kind = String.fromCharCode(u[p++]);
+    const w10 = dv.getUint16(p, true); p += 2;
+    const flags = u[p++];
+    const npts = dv.getUint16(p, true); p += 2;
+    const row = new Array(3 + npts * 2);
+    row[0] = kind; row[1] = w10 / 10; row[2] = flags;
+    let px = 0, py = 0;
+    for (let j = 0; j < npts; j++) {
+      px += readVar(); py += readVar();
+      row[3 + j * 2] = px / 10; row[4 + j * 2] = py / 10;
+    }
+    roads[i] = row;
+  }
+  const blds = new Array(nBlds);
+  for (let i = 0; i < nBlds; i++) {
+    const h10 = dv.getUint16(p, true); p += 2;
+    const npts = dv.getUint16(p, true); p += 2;
+    const row = new Array(1 + npts * 2);
+    row[0] = h10 / 10;
+    let px = 0, py = 0;
+    for (let j = 0; j < npts; j++) {
+      px += readVar(); py += readVar();
+      row[1 + j * 2] = px / 10; row[2 + j * 2] = py / 10;
+    }
+    blds[i] = row;
+  }
+  const rails = new Array(nRails);
+  for (let i = 0; i < nRails; i++) {
+    const flags = u[p++];
+    const npts = dv.getUint16(p, true); p += 2;
+    const row = new Array(1 + npts * 2);
+    row[0] = flags;
+    let px = 0, py = 0;
+    for (let j = 0; j < npts; j++) {
+      px += readVar(); py += readVar();
+      row[1 + j * 2] = px / 10; row[2 + j * 2] = py / 10;
+    }
+    rails[i] = row;
+  }
+  return rails.length ? { roads, blds, rails } : { roads, blds };
+}
+const canBin = () => typeof fetch === 'function' && typeof DecompressionStream === 'function' && typeof document !== 'undefined';
+
 /** start loading a venue's LiDAR (no-op without one) @param {string} id */
 export function loadLidar(id) {
   const h = HAS[id];
@@ -141,25 +254,50 @@ export function loadLidar(id) {
   /** @type {Promise<[HTMLImageElement, Blob | null] | null>} */
   const photo = new Promise((res) => {
     if (typeof Image === 'undefined' || NO_PHOTO.has(id)) { res(null); return; }
-    let url = '';
-    try { url = new URL(`img/${id}-aerial.jpg`, document.baseURI).href; } catch { res(null); return; }
-    /** @param {string} src @param {Blob | null} bytes */
-    const picture = (src, bytes) => {
+    let url = '', fallbackUrl = '';
+    try {
+      url = new URL(`img/${id}-aerial.webp`, document.baseURI).href;
+      fallbackUrl = new URL(`img/${id}-aerial.jpg`, document.baseURI).href;
+    } catch { res(null); return; }
+    /** @param {string} src @param {Blob | null} bytes @param {() => void} [onFail] */
+    const picture = (src, bytes, onFail) => {
       const im = new Image(), done = () => { if (bytes) URL.revokeObjectURL(src); res([im, bytes]); };
       // (decoded off the page's thread before it's handed on: drawn first, it was decoded there, 50 ms and more)
       im.onload = () => { im.decode().then(done, done); };
-      im.onerror = () => { if (bytes) URL.revokeObjectURL(src); res(null); };
+      im.onerror = () => { if (bytes) URL.revokeObjectURL(src); if (onFail) onFail(); else res(null); };
       im.src = src;
     };
     // (fetched once, its bytes kept: the picture is made from them, and the worker that decodes its pixels for the 3D
     // ground is handed the same bytes. Each fetching it, it came down twice, two megabytes and more. Where it can't be
     // fetched so (a page opened from a file), the picture fetches it itself, as before)
-    if (typeof fetch !== 'function' || typeof URL.createObjectURL !== 'function') { picture(url, null); return; }
-    fetch(url).then((r) => (r.ok ? r.blob() : null)).then((b) => { if (b) picture(URL.createObjectURL(b), b); else res(null); },
-      () => picture(url, null));
+    if (typeof fetch !== 'function' || typeof URL.createObjectURL !== 'function') { picture(url, null, () => picture(fallbackUrl, null)); return; }
+    fetch(url).then((r) => (r.ok ? r.blob() : fetch(fallbackUrl).then((r2) => (r2.ok ? r2.blob() : null))))
+      .then((b) => { if (b) picture(URL.createObjectURL(b), b); else res(null); },
+        () => picture(url, null, () => picture(fallbackUrl, null)));
   });
-  const osm = RAW.has(id) || !OSM_HAS[id] ? Promise.resolve(null) : OSM_HAS[id]().then((m) => m.OSM).catch(() => null);
-  const data = RAW.has(id) ? Promise.resolve(null) : Promise.all([h(), osm]).then(([m, O]) => {
+  const fetchOsm = () => {
+    if (!OSM_HAS[id]) return Promise.resolve(null);
+    if (canBin()) {
+      try {
+        const u = new URL(`data/osm/${id}.bin.gz`, document.baseURI).href;
+        return fetch(u).then((r) => (r.ok ? r.arrayBuffer().then(gunzip).then(decodeOsmBin) : OSM_HAS[id]().then((m) => m.OSM))).catch(() => OSM_HAS[id]().then((m) => m.OSM).catch(() => null));
+      } catch { /* fallback below */ }
+    }
+    return OSM_HAS[id]().then((m) => m.OSM).catch(() => null);
+  };
+  const fetchLidar = () => {
+    if (canBin()) {
+      try {
+        const u = new URL(`data/lidar/${id}.bin.gz`, document.baseURI).href;
+        return fetch(u).then((r) => (r.ok ? r.arrayBuffer().then(gunzip).then(decodeLidarBin) : null)).catch(() => null);
+      } catch { /* fallback below */ }
+    }
+    return Promise.resolve(null);
+  };
+  const osm = RAW.has(id) || !OSM_HAS[id] ? Promise.resolve(null) : fetchOsm();
+  const data = RAW.has(id) ? Promise.resolve(null) : Promise.all([fetchLidar(), osm]).then(async ([dec, O]) => {
+    if (dec) { RAW.set(id, { L: dec.L, D: dec.D, T: dec.T, O }); return; }
+    const m = await h();
     const L = m.LIDAR, bin = (/** @type {string} */ s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
     if (typeof L.dem !== 'string') throw new Error('LiDAR module already read');
     RAW.set(id, { L: { ...L, dem: null, trees: null }, D: new Uint16Array(bin(L.dem)), T: new Int16Array(bin(L.trees)), O });
@@ -221,6 +359,9 @@ const ICO = (() => {
 })();
 const ICO_F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
   [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+// an octahedron (8 faces): used for distant tree crowns and shrubs that are only a few art pixels across
+const OCT = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const OCT_F = [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]];
 /** the icosahedron once subdivided (42 corners): a near clump of scrub, round rather than faceted */
 const ICO2 = (() => {
   const v = ICO.map((p) => [...p]), F = [], mid = new Map();
@@ -281,11 +422,11 @@ export function treeGeometry(trees, sun, bark) {
     if (t.shrub) {
       // scrub: a few low rounded clumps sitting on the ground, no stem, in leaf whatever the season (coyote brush,
       // gorse, bramble, chaparral)
-      // (near: a few round clumps, each its own shade; far: one, of the plain icosahedron)
+      // (near: a few round clumps, each its own shade; far: one octahedron)
       // (a wide one is several mounds, not one flat cake)
-      const rr = Math.max(...t.r, 0.6), H = Math.max(t.h, 0.6), n = t.near ? 1 + Math.min(3, Math.floor(rr / 1.1)) : 1;
+      const rr = Math.max(...t.r, 0.6), H = Math.max(t.h, 0.6), n = t.near ? 1 + Math.min(2, Math.floor(rr / 1.2)) : 1;
       for (let c = 0; c < n; c++) {
-        const shape = t.near && !c ? ICO2 : { v: ICO, F: ICO_F };
+        const shape = t.near ? (c ? { v: ICO, F: ICO_F } : ICO2) : { v: OCT, F: OCT_F };
         const a = (c / Math.max(1, n - 1)) * Math.PI * 2 + R() * 1.2, d = c ? rr * (0.4 + R() * 0.3) : 0;
         const rc = n > 1 ? rr * (c ? 0.45 + R() * 0.2 : 0.6) : rr * 0.78;
         const x = t.x + Math.cos(a) * d, y = t.y + Math.sin(a) * d;
@@ -363,22 +504,24 @@ export function treeGeometry(trees, sun, bark) {
     if (fill >= 0.5) {
       // in leaf: the crown a heap of rounded clumps of leaves inside its measured shape, each shaded as a ball and
       // the whole as one (the shader steps the light into a few tones, and ruffles the clumps' edges into leaves)
-      const rMax = Math.max(...t.r, 0.6), n = t.near ? 6 + Math.floor(R() * 4) : 2 + Math.floor(R() * 2);
+      const rMax = Math.max(...t.r, 0.6), n = t.near ? 4 + Math.floor(R() * 3) : 1 + (R() < 0.7 ? 1 : 0);
+      const Vshape = t.near ? ICO : OCT, Fshape = t.near ? ICO_F : OCT_F;
       const mz = base + CH * 0.5, top = H;
       /** @type {number[][]} */ const cl = [];
       // the top clump, then the rest around and down the crown
-      const tz = base + CH * 0.74, tr = Math.max(CH * 0.26, env(tz) * 0.8);
-      cl.push([cx(tz), cy(tz), tz, Math.min(tr, rMax * 0.95)]);
+      const tz = n === 1 ? base + CH * 0.52 : base + CH * 0.74;
+      const tr = n === 1 ? Math.max(CH * 0.48, rMax * 0.92) : Math.max(CH * 0.26, env(tz) * 0.8);
+      cl.push([cx(tz), cy(tz), tz, Math.min(tr, rMax * 1.05)]);
       const a0 = R() * Math.PI * 2;
       for (let i = 1; i < n; i++) {
-        const u = (i - 0.5) / (n - 1), z = base + CH * (0.18 + 0.5 * (1 - u) * (0.7 + R() * 0.5)) ;
-        const er = env(Math.min(z, top - 0.3)), rc = Math.max(0.5, er * (0.5 + R() * 0.22), CH * 0.16);
+        const u = (i - 0.5) / (n - 1), z = base + CH * (0.18 + 0.5 * (1 - u) * (0.7 + R() * 0.5));
+        const er = env(Math.min(z, top - 0.3)), rc = Math.max(0.5, er * (0.55 + R() * 0.22), CH * 0.18);
         const az = a0 + i * 2.39996 + (R() - 0.5) * 0.6, off = Math.max(0, er - rc * 0.85);
         cl.push([cx(z) + Math.cos(az) * off, cy(z) + Math.sin(az) * off, z, rc]);
       }
       for (const [x, y, z, rc] of cl) {
-        const o = V.length / 13, sq = 0.85 + R() * 0.15;
-        for (const [ux, uy, uz] of ICO) {
+        const o = V.length / 13, sq = n === 1 ? Math.max(0.85, (CH * 0.52) / Math.max(0.5, rc)) : 0.85 + R() * 0.15;
+        for (const [ux, uy, uz] of Vshape) {
           const j = 0.86 + 0.28 * R(), px = ux * rc * j, py = uy * rc * j, pz = uz * rc * j * sq;
           // the normal: the ball's, leaned to the whole crown's (one light side, one shade side to the tree)
           let nx = ux + (x + px - cx(z)) / rMax * 0.8, ny = uy + (y + py - cy(z)) / rMax * 0.8, nz = uz + (z + pz - mz) / CH * 1.2;
@@ -386,12 +529,12 @@ export function treeGeometry(trees, sun, bark) {
           const f = clampN((z + pz - base) / CH, 0, 1);
           vtx(x + px, y + py, t.z + z + pz, t.col, fill, 1, f, [nx, ny, nz]);
         }
-        for (const [p, q, r] of ICO_F) I.push(o + p, o + q, o + r);
+        for (const [p, q, r] of Fshape) I.push(o + p, o + q, o + r);
       }
       return;
     }
     // bare: the crown's shape, the haze of fine twigs
-    const seg = limbs ? 9 : t.near ? 8 : 6, rings = limbs ? 6 : t.near ? 5 : 3;
+    const seg = limbs ? 8 : t.near ? 7 : 5, rings = limbs ? 5 : t.near ? 4 : 2;
     const c0 = V.length / 13;
     for (let j = 0; j <= rings; j++) {
       const f = j / rings, z = base + CH * f, Rr = j === rings ? 0 : env(z);

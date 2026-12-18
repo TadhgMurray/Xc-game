@@ -69,15 +69,35 @@ const trickle = (jobs) => {
   const next = () => { if (gen !== trickleGen) return; const j = jobs.shift(); if (!j) return; j(); setTimeout(next, 0); };
   requestAnimationFrame(() => setTimeout(next, 0));
 };
-/** the course maps on the cards and any ratings still to come, a card at a time */
-const paintCourseThumbs = () => trickle([
-  ...$$('canvas[data-map]').map((cv) => () => { if (cv.isConnected && cv.clientWidth && cv.offsetParent) drawMap(cv, courseOf(String(cv.dataset.map)), { casing: 'rgba(255,255,255,0.55)' }); }),
-  ...$$('[data-crate]').filter((el) => !el.innerHTML).map((el) => () => {
-    if (!el.isConnected || !el.offsetParent) return; // (hidden: worked out when the page is back)
-    const c = COURSES.find((x) => x.id === el.dataset.crate);
-    if (c) el.innerHTML = crateHtml(cardRating(c, /** @type {DivKey} */ (el.dataset.div)));
-  }),
-]);
+/** @type {IntersectionObserver | null} */
+let thumbObs = null;
+/** the course maps on the cards (lazy-loaded as cards near the viewport) and ratings for visible cards */
+const paintCourseThumbs = () => {
+  thumbObs?.disconnect();
+  const cvs = $$('canvas[data-map]');
+  const paintOne = (/** @type {HTMLCanvasElement} */ cv) => {
+    if (cv.dataset.painted || !cv.isConnected || !cv.clientWidth || !cv.offsetParent) return;
+    cv.dataset.painted = '1';
+    drawMap(cv, courseOf(String(cv.dataset.map)), { casing: 'rgba(255,255,255,0.55)' });
+    const card = cv.closest('.ccard'), el = card?.querySelector('[data-crate]');
+    if (el instanceof HTMLElement && !el.innerHTML) {
+      const c = COURSES.find((x) => x.id === el.dataset.crate);
+      if (c) el.innerHTML = crateHtml(cardRating(c, /** @type {DivKey} */ (el.dataset.div)));
+    }
+  };
+  if (typeof IntersectionObserver === 'function') {
+    thumbObs = new IntersectionObserver((entries, obs) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        obs.unobserve(e.target);
+        paintOne(/** @type {HTMLCanvasElement} */ (e.target));
+      }
+    }, { rootMargin: '160px' });
+    for (const cv of cvs) thumbObs.observe(cv);
+  } else {
+    trickle(cvs.map((cv) => () => paintOne(/** @type {HTMLCanvasElement} */ (cv))));
+  }
+};
 /** @param {string} sel */
 const trackCards = (sel) => `<div class="courses">${/** @type {Course[]} */ (TRACKS).map((c) => `<button class="ccard ${c.id === sel ? 'on' : ''}" data-track="${c.id}"><div class="thumb" style="background:${c.theme.grass}"><canvas data-map="${c.id}"></canvas></div><div class="meta"><h4>${esc(c.name)}</h4><div class="where">${esc(c.place)}</div><dl class="stats"><div><dt>Track</dt><dd><i style="display:inline-block;width:10px;height:10px;vertical-align:-1px;margin-right:5px;background:${c.surface}"></i>${c.indoor ? `${c.lap} m ${c.oval?.bank ? 'banked' : 'flat'}, indoors` : '400 m outdoors'}</dd></div><div><dt>Race day</dt><dd>${c.temp}°C</dd></div></dl></div></button>`).join('')}</div>`;
 

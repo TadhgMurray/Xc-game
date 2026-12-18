@@ -74,7 +74,7 @@ class Pix {
   }
   canvas() {
     const c = document.createElement('canvas'); c.width = this.w; c.height = this.h;
-    c.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(this.d.buffer), this.w, this.h), 0, 0);
+    c.getContext('2d', { willReadFrequently: true })?.putImageData(new ImageData(new Uint8ClampedArray(this.d.buffer), this.w, this.h), 0, 0);
     return c;
   }
   /**

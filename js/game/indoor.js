@@ -299,6 +299,8 @@ export function startIndoor(c, events, { ensureTrack, suggest }) {
   c.part = 'track'; c.wi = 0; c.qual = {}; c.weekInjured = null; t.cur = null;
   const a = c.ath;
   a.injury = Math.max(0, (a.injury || 0) - 2);
+  K.syncBody(c);
+  if (a.body) K.calmBody(a, 0.4, 'track');
   a.fatigue = Math.min(or(a.fatigue, 0.2), 0.35);
   a.fitness = clamp(or(a.fitness, 0.5) * 0.96, 0.3, 1.3);
   for (const m of [...c.mates, ...c.rivals.map((rv) => rv.ath)]) {

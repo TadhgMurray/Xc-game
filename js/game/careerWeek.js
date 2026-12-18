@@ -217,7 +217,10 @@ export function syncBody(c) {
   const a = c.ath, b = bodyOf(a);
   b.part ??= c.part;
   if (b.part !== c.part) calmBody(a, 0.4, c.part); // the winter break between cross country and track
-  if (!b.inj) return b;
+  if (!b.inj) {
+    if (a.injury > 0) b.inj = { type: 'knock', site: null, side: null, left: a.injury, total: a.injury, done: 0, plan: 'rest', chosen: true, s: c.season };
+    return b;
+  }
   if (!(a.injury > 0)) endInjury(c, { quiet: true });
   else if (Math.ceil(b.inj.left - 1e-6) !== a.injury) b.inj.left = a.injury;
   return b;
@@ -275,7 +278,8 @@ function bodyWeek(c, inputs, rng, report) {
 // One injured week under the rehab plan you chose.
 /** @param {Career} c @param {WeekReport} report */
 function rehab(c, report) {
-  const a = c.ath, b = a.body, inj = /** @type {Injury} */ (b.inj);
+  const a = c.ath, b = syncBody(c), inj = /** @type {Injury} */ (b.inj);
+  if (!inj) { a.injury = 0; return; }
   const plan = Object.hasOwn(B.REHAB, inj.plan) ? inj.plan : 'rest';
   if (plan === 'physio') {
     const cost = physioCost(c);
@@ -285,7 +289,7 @@ function rehab(c, report) {
   }
   inj.plans = { ...inj.plans, [plan]: (inj.plans?.[plan] ?? 0) + 1 };
   B.rehabWeek(a, { tier: c.tier, miles: c.plan.miles });
-  const label = B.INJURIES[inj.type].label;
+  const label = (B.INJURIES[inj.type] ?? B.INJURIES.knock).label;
   if (a.injury <= 0) { endInjury(c); report.healed = true; report.body.push({ t: `${label} has healed.`, k: 'good' }); }
   else report.body.push({ t: `${label}: a week of ${B.REHAB[plan].doing}. About ${wks(a.injury)} to go.` });
 }

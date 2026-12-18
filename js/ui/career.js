@@ -54,7 +54,9 @@ export { fcText, fcMore } from './careerTrack.js';
 /** @typedef {import('../game/careerMeet.js').Squad} Squad */
 
 /** @param {string} id */
-const courseAt = (id) => /** @type {Course} */ (courseOf(id));
+const courseAt = (id) => /** @type {Course | undefined} */ (courseOf(id));
+/** @param {string | undefined} id */
+const courseName = (id) => courseOf(String(id ?? ''))?.name ?? String(id ?? 'Course');
 const INJ = /** @type {Partial<Record<string, { label: string }>>} */ (INJURIES);
 const FOCI = /** @type {Record<string, { label: string }>} */ (FOCUS);
 const PHIL = /** @type {Record<string, { label: string, sub: string, detail: string }>} */ (PHILOSOPHY);
@@ -167,7 +169,7 @@ function weekHead(c, W) {
   if (W.trk && W.raceWeek) return trackMeetHead(c, meet, W.ten, W.going);
   if (W.raceWeek) {
     const course = courseAt(meet.course), fc = K.meetForecastFor(c, meet);
-    return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)}, ${meet.nTeams} teams, ${fcText(fc, course)}${meet.champ ? ', <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? `, <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''}</p>${fcMore(fc, course)}`;
+    return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(course.place)}` : ''}, ${meet.nTeams} teams, ${fcText(fc, course ?? { temp: 12, weather: 'clear' })}${meet.champ ? ', <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? `, <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''}</p>${course ? fcMore(fc, course) : ''}`;
   }
   return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0" class="muted">Not qualified. Training week.</p>`;
 }
@@ -232,11 +234,11 @@ function xcResult(c, x, e) {
   return res.place ? `${ordinal(res.place)}, ${fmtTime(res.time, 0)}` : (res.why ? WHY_SHORT[res.why] : undefined) ?? 'DNS';
 }
 /** @param {Career} c @param {SchedEntry} e */
-const xcSchedPanel = (c, e) => panel('Schedule', `<ul class="sched">${c.sched.filter((x) => x.type === 'meet').map((x) => `<li class="${weekCls(x.week, e.week)}"><span class="wk">W${x.week}</span><span class="t">${esc(x.meet.name)}<small>${esc(courseAt(x.meet.course).name)}${x.meet.needs ? ', qualifier needed' : ''}</small></span><span class="rs">${xcResult(c, x, e)}</span></li>`).join('')}</ul>`);
+const xcSchedPanel = (c, e) => panel('Schedule', `<ul class="sched">${c.sched.filter((x) => x.type === 'meet').map((x) => `<li class="${weekCls(x.week, e.week)}"><span class="wk">W${x.week}</span><span class="t">${esc(x.meet.name)}<small>${esc(courseName(x.meet.course))}${x.meet.needs ? ', qualifier needed' : ''}</small></span><span class="rs">${xcResult(c, x, e)}</span></li>`).join('')}</ul>`);
 /** @param {Career} c */
 function coursePrsPanel(c) {
-  const prs = Object.entries(c.prs).map(([k, v]) => { const [cid, d] = k.split(':'); return { c: courseAt(cid), d: +d, ...v }; }).sort((x, y) => x.d - y.d || x.time - y.time);
-  return prs.length ? panel('Course records', tableHtml(['Course', ['Dist', 'class="r"'], ['Best', 'class="r"']], prs.map((p) => `<tr><td>${esc(p.c.name)}</td><td class="r">${(p.d / 1000).toFixed(p.d % 1000 ? 2 : 0)}K</td><td class="r"><b>${fmtTime(p.time)}</b></td></tr>`).join(''), 'res')) : '';
+  const prs = Object.entries(c.prs).map(([k, v]) => { const [cid, d] = k.split(':'); return { name: courseName(cid), d: +d, ...v }; }).sort((x, y) => x.d - y.d || x.time - y.time);
+  return prs.length ? panel('Course records', tableHtml(['Course', ['Dist', 'class="r"'], ['Best', 'class="r"']], prs.map((p) => `<tr><td>${esc(p.name)}</td><td class="r">${(p.d / 1000).toFixed(p.d % 1000 ? 2 : 0)}K</td><td class="r"><b>${fmtTime(p.time)}</b></td></tr>`).join(''), 'res')) : '';
 }
 /** @param {Career} c */
 const trophyChips = (c) => c.trophies.map((t) => `<span class="trophy ${trophyCls(t.place)}"><i></i>${esc(t.label)}, S${t.s}</span>`).join('');
@@ -400,7 +402,7 @@ function backEarly(app, c) {
 // ---------------------------------------------------------------- season transitions
 /** @param {HistoryEntry[]} rows */
 const xcTable = (rows) => tableHtml([['Wk', 'class="opt"'], 'Meet', 'Course', ['Place', 'class="r"'], ['Time', 'class="r"'], ['Form', 'class="r opt"'], ['Team', 'class="r"']],
-  rows.map((h) => `<tr><td class="opt">${h.week}</td><td>${esc(h.meet)}</td><td>${esc(courseAt(h.course).name)}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : (h.why ? WHY_SHORT[h.why] : undefined) ?? 'DNS'}</td><td class="r">${h.time ? fmtTime(h.time) : '—'}</td><td class="r opt">${h.form != null ? sgn(h.form) : '—'}${h.hurt ? ' <small class="muted" title="Raced hurt">hurt</small>' : ''}</td><td class="r">${h.teamPlace ? ordinal(h.teamPlace) : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No races this season.</td></tr>', 'res');
+  rows.map((h) => `<tr><td class="opt">${h.week}</td><td>${esc(h.meet)}</td><td>${esc(courseName(h.course))}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : (h.why ? WHY_SHORT[h.why] : undefined) ?? 'DNS'}</td><td class="r">${h.time ? fmtTime(h.time) : '—'}</td><td class="r opt">${h.form != null ? sgn(h.form) : '—'}${h.hurt ? ' <small class="muted" title="Raced hurt">hurt</small>' : ''}</td><td class="r">${h.teamPlace ? ordinal(h.teamPlace) : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No races this season.</td></tr>', 'res');
 
 /** @param {Career} c @param {{ trk: boolean, toTrack: boolean, indoor: boolean }} o */
 function seasonTitle(c, { trk, toTrack, indoor }) {
@@ -442,10 +444,15 @@ function seasonEnd(app, c, flash) {
     title: seasonTitle(c, { trk, toTrack, indoor }), head: `<p class="lead">${esc(c.team.name)}, ${esc(fullName(c.ath))}</p>`, style: 'display:grid;gap:24px',
     body: `${flash ? flashPanel(flash) : ''}${trk ? trackTable(rows) : xcTable(rows)}${line ? `<p>${line}</p>` : ''}${partHonorsPanel(c, c.season, part)}${bestsPanel(c, { season: true, part })}${bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries and niggles')}${trk ? trackRecordsPanel(c) : ''}<div class="btn-row">${seasonButtons(toIndoor, toTrack, indoor, nextLabelOf(c))}</div>`,
   });
-  if (!c.mp) $('#s-menu').onclick = (e) => { e.stopPropagation(); app.home(); };
-  if (toTrack) $('#s-track').onclick = () => eventPicker(app, c, { indoor: false, onDone: () => hub(app, c, { title: 'The track season', lines: [{ t: `${T.seasonEvents(c).map(eventName).join(' and ')}.`, k: 'good' }] }) });
-  if (toIndoor) $('#s-indoor').onclick = () => eventPicker(app, c, { indoor: true, onDone: () => hub(app, c, { title: 'The indoor season', lines: [{ t: `${T.seasonEvents(c).map(eventName).join(' and ')} on 200 m tracks.`, k: 'good' }, { t: 'The turns are tight, so most passing happens on the straights.' }] }) });
-  $('#s-next').onclick = () => nextSeason(app, c);
+  const goNext = once(() => nextSeason(app, c));
+  const goTrack = once(() => eventPicker(app, c, { indoor: false, onDone: () => (c.wi < c.sched.length ? hub(app, c, { title: 'The track season', lines: [{ t: `${T.seasonEvents(c).map(eventName).join(' and ')}.`, k: 'good' }] }) : careerScreen(app, c)) }));
+  const goIndoor = once(() => eventPicker(app, c, { indoor: true, onDone: () => (c.wi < c.sched.length ? hub(app, c, { title: 'The indoor season', lines: [{ t: `${T.seasonEvents(c).map(eventName).join(' and ')} on 200 m tracks.`, k: 'good' }, { t: 'The turns are tight, so most passing happens on the straights.' }] }) : careerScreen(app, c)) }));
+  onPage({ click: (b) => {
+    if (b.id === 's-menu' && !c.mp) return app.home();
+    if (b.id === 's-track' && toTrack) return goTrack();
+    if (b.id === 's-indoor' && toIndoor) return goIndoor();
+    if (b.id === 's-next') return goNext();
+  } });
 }
 /** @param {App} app @param {Career} c */
 function nextSeason(app, c) {

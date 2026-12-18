@@ -7,7 +7,6 @@ import { clamp, rgba, hashStr, RNG, luminance, store } from '../util.js';
 import { lightClouds, soften, lightLeak } from './realism.js';
 import { roundRect } from './runner.js';
 import { shortName } from '../sim/athlete.js';
-import { ChaseView } from './chase.js';
 import { GpuQuant, gpuQuantOk } from './gpuQuant.js';
 import { standKind, trackProps, makeStandTile } from './stadium.js';
 import { ovalOf, bankLift, acrossOn, trackWidth } from '../data/oval.js';
@@ -21,7 +20,12 @@ import { treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
 import { flattenScene, flattenFar, flattenSide, flattenSideSteps, PxBatch } from './pixelGround.js';
 import { AUTUMN, makeBackdrop, makeClouds, makeFarTrees, farTreeSteps, cartoonTree } from './backdrop.js';
 import { drawSide, H1, TAU } from './sideView.js';
-import { loadLidar } from './lidar.js';
+
+/** @type {(typeof import('./chase.js').ChaseView) | null} */
+let ChaseViewCtor = null;
+/** @type {Promise<typeof import('./chase.js')> | null} */
+let chaseModP = null;
+const loadChaseMod = () => (chaseModP ??= import('./chase.js').then((m) => { ChaseViewCtor = m.ChaseView; return m; }));
 
 /** @typedef {CanvasRenderingContext2D} Ctx */
 /** @typedef {import('./sceneTypes.js').SceneRace} SceneRace */
@@ -103,7 +107,7 @@ export class Scene {
     /** @type {SceneRunner | null} */ this.follow = null;
     /** @type {string | null} */ this.highlightTeam = null;
     /** @type {number | null} */ this.fixedS = null;
-    /** @type {ChaseView | null} */ this.chase = null;
+    /** @type {import('./chase.js').ChaseView | null} */ this.chase = null;
     /** @type {import('./sideScenery.js').SideState | null} */ this.side = null;
     /** @type {Record<string, number>} */ this.kindW = {};
     /** @type {number | null} */ this.sunE = null; /** @type {number | undefined} */ this.liftE = undefined;
@@ -183,7 +187,10 @@ export class Scene {
   setRace(race) {
     this.race = race; this.track = race.track; this.course = race.course; this.theme = race.course.theme;
     this.hasRace = true;
-    if (!this.opts.sideOnly) loadLidar(race.course.id); // (a venue measured from the air: its land and trees, on their way now)
+    if (!this.opts.sideOnly) {
+      import('./lidar.js').then((m) => m.loadLidar(race.course.id)).catch(() => {});
+      void loadChaseMod().catch(() => {});
+    }
     this.seed = hashStr(race.course.id);
     this.sunDir = this.theme.sun[0] < 0.5 ? -1 : 1; // which side the sun is on
     this.cold = this.course.temp <= 7;
@@ -273,7 +280,7 @@ export class Scene {
     });
     // the behind view draws the real hills itself (horizon.js), so its tile keeps only the venue's
     // buildings and trees, not the made-up ridges
-    this.backTileChase = skyline(course.id ?? '') ? cached(`backc|${lookKey(course)}|${this.style}|${this.gfx}|${H}|${dpr}`, () => {
+    this.backTileChase = !this.opts.sideOnly && skyline(course.id ?? '') ? cached(`backc|${lookKey(course)}|${this.style}|${this.gfx}|${H}|${dpr}`, () => {
       let c = makeBackdrop(this, TILE_W, Math.round(H * 0.34),
         theme.backdrop === 'stadium' ? 'rolling' : theme.backdrop, true);
       if (this.gfx === 'real') c = soften(c, this.pixel ? 0 : 1.4 * dpr, theme.sky[1], 0.1);
@@ -362,16 +369,23 @@ export class Scene {
     if (this.pixel) flattenSide(this.side);
   }
 
+  /** ensure ChaseView instance exists if chase module is loaded */
+  ensureChase() {
+    if (this.chase) return this.chase;
+    if (!ChaseViewCtor) { void loadChaseMod().catch(() => {}); return null; }
+    return (this.chase = new ChaseViewCtor(this));
+  }
   // The view not on show is made a piece a frame once the race is under way, so switching
   // views never stalls (the side view's layers alone are a third of a second on a laptop).
   prewarm() {
     // while the start sheet is up (nothing moves yet), or once the race has settled
     // (not for the title's race, which only ever shows the side view: it built a whole 3D view for each course it ran)
-    if (this.opts.noPrewarm || !this.hasRace || this.pwDone || (this.frameNo < 45 && (this.race?.t ?? 0) > 0)) return;
+    if (this.opts.noPrewarm || this.opts.sideOnly || !this.hasRace || this.pwDone || (this.frameNo < 45 && (this.race?.t ?? 0) > 0)) return;
+    if ((this.race?.t ?? 0) > 0 && this.dtLast > 0.04) return;
     if (this.view === 'chase') {
       const q = (this.pwQ ??= this.sidePieces()), f = q[0];
       if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)
-    } else if ((this.chase ??= new ChaseView(this)).warmUp()) this.pwDone = true;
+    } else if (this.ensureChase()?.warmUp()) this.pwDone = true;
   }
   /** sideLayers in pieces, a tree at a time (a piece that returns false has more to do: called again) @returns {(() => void | boolean)[]} */
   sidePieces() {
@@ -416,7 +430,7 @@ export class Scene {
   canvas(w, h) {
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(w * this.dpr)); c.height = Math.max(1, Math.round(h * this.dpr));
-    const x = ctx2d(c); x.scale(this.dpr, this.dpr);
+    const x = ctx2d(c, { willReadFrequently: true }); x.scale(this.dpr, this.dpr);
     return [c, x];
   }
 
@@ -539,7 +553,10 @@ export class Scene {
     // and the table sent up, was a good part of the first frame)
     if (lut && this.gq && !this.gq.pre && this.art && this.pp && this.quant && !this.pp.layer) this.gq.warm(this.art);
     // (the 3D view's course alongside the palette's table: its meshes are mostly made on a worker meanwhile)
-    if (this.view === 'chase') return (this.chase ??= new ChaseView(this)).warmUp() && lut;
+    if (this.view === 'chase') {
+      const ch = this.ensureChase();
+      return !!ch && ch.warmUp() && lut;
+    }
     if (!lut) return false;
     if (this.sideDone) return true;
     // the side view's layers a few milliseconds a call (all at once they were half a second of a frozen page)
@@ -567,15 +584,20 @@ export class Scene {
     this.prewarm();
     this.easeLanes(dt);
     if (this.view === 'chase') {
-      this.chase ??= new ChaseView(this);
+      const ch = this.ensureChase();
+      if (!ch) {
+        ctx.fillStyle = this.theme.back ?? '#55684f'; ctx.fillRect(0, 0, this.W, this.H);
+        this.finish(ctx, 0, 0, dt);
+        return;
+      }
       this.ppm ||= this.basePpm;
       const hid = this.hideClip(ctx);
       this.sub = [0, 0];
-      this.chase.frame(ctx, dt);
+      ch.frame(ctx, dt);
       this.drawWeather(ctx, dt);
       if (hid) ctx.restore();
-      this.chase.unsnap();
-      this.finish(ctx, this.chase.s0 ?? 0, this.chase.s1 ?? 0, dt);
+      ch.unsnap();
+      this.finish(ctx, ch.s0 ?? 0, ch.s1 ?? 0, dt);
       return;
     }
     this.sideLayers();

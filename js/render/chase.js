@@ -1133,7 +1133,14 @@ export class ChaseView {
     // the rest of the course where it comes back near: the far side of a loop, an out-and-back
     if (!sc.course.track && !gl) this.elsewhere(F, G, fogD);
     const items = this.itemsFrom(cs, sMax);
-    this.reground(items, S);
+    if (!gl) this.reground(items, S);
+    else {
+      for (const it of items) {
+        if (it.wx == null || it.wy == null) continue;
+        const z = it.z ?? ('t' in it ? it.t.z : this.gnd ? groundZ(this.gnd, it.wx, it.wy) : this.z(it.s));
+        it.d = this.csz(it.wx, it.wy, z);
+      }
+    }
     if (!sc.course.track) this.othersOn(items, S, cs, sMax, fogD);
     if (gl) {
       this.glItems(F, items, Math.min(sc.opts.reach ?? 1500, 3000));

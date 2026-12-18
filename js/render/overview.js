@@ -2,8 +2,19 @@
 
 import { clamp, mix } from '../util.js';
 import { ovalOf, mapOval, ovalPoint, trackWidth, ovalSections } from '../data/oval.js';
-import { AERIALS, aerialCells } from '../data/aerials.js';
 import { PHOTO_MAPS } from '../data/photoMaps.js';
+
+const AERIAL_IDS = new Set(['mtsac', 'lavern']);
+/** @type {typeof import('../data/aerials.js') | null} */
+let aerialMod = null;
+/** @type {Promise<void> | null} */
+let aerialModP = null;
+function loadAerials(again) {
+  if (aerialMod) return aerialMod;
+  if (!aerialModP) aerialModP = import('../data/aerials.js').then((m) => { aerialMod = m; }).catch(() => {});
+  if (again) aerialModP.then(() => { if (aerialMod) again(); });
+  return null;
+}
 
 /** @typedef {number[]} Pt  [x, y] */
 /** @typedef {{ pts: Pt[], cum: number[], len: number }} Path */
@@ -534,7 +545,9 @@ const aerialArt = new Map();
 function aerialCanvas(id) {
   const hit = aerialArt.get(id);
   if (hit) return hit;
-  const a = AERIALS[id], { w, h } = a, g = aerialCells(a), kinds = Object.keys(AER_PAL);
+  const mod = aerialMod;
+  if (!mod) return null;
+  const a = mod.AERIALS[id], { w, h } = a, g = mod.aerialCells(a), kinds = Object.keys(AER_PAL);
   const order = ['dry', 'lawn', 'tree', 'asphalt', 'roof', 'concrete', 'water', 'track', 'sand'];
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const x = /** @type {Ctx} */ (cv.getContext('2d')), img = x.createImageData(w, h), px = img.data;
@@ -569,7 +582,7 @@ function aerialCanvas(id) {
 /** @type {Map<string, Set<() => void>>} */ const photoWait = new Map();
 /** @type {WeakSet<HTMLImageElement>} the photographs decoded (or that couldn't be): ready to draw */ const decoded = new WeakSet();
 /** whether the venue is drawn from the air (its photograph, or Mt. SAC's art) @param {string} id */
-const fromAir = (id) => !!AERIALS[id] || !!PHOTO_MAPS[id];
+const fromAir = (id) => AERIAL_IDS.has(id) || !!PHOTO_MAPS[id];
 /** the photograph, if it has come (starting it if not) @param {string} id @param {() => void} [again] */
 function photoOf(id, again) {
   if (!PHOTO_MAPS[id] || typeof Image === 'undefined') return null;
@@ -581,9 +594,16 @@ function photoOf(id, again) {
     // (decoded off the page's thread before the maps waiting for it are drawn again: drawn first, it was decoded there, in
     // the middle of the menu's first second)
     const ready = () => { decoded.add(n); const w = photoWait.get(id); photoWait.delete(id); for (const f of w ?? []) f(); };
+    let triedJpg = false;
     n.onload = () => { n.decode().then(ready, ready); };
-    n.onerror = () => { photos.set(id, null); photoWait.delete(id); };
-    try { n.src = new URL(`img/thumb/${id}.jpg`, document.baseURI).href; } catch { photos.set(id, null); }
+    n.onerror = () => {
+      if (!triedJpg) {
+        triedJpg = true;
+        try { n.src = new URL(`img/thumb/${id}.jpg`, document.baseURI).href; return; } catch { /* fall through */ }
+      }
+      photos.set(id, null); photoWait.delete(id);
+    };
+    try { n.src = new URL(`img/thumb/${id}.webp`, document.baseURI).href; } catch { photos.set(id, null); }
   }
   return null;
 }
@@ -600,12 +620,14 @@ function paintPhoto({ ctx, course, sc, ox, oy, W, H }, im) {
 }
 /** the venue from above, under the course @param {Sheet} m */
 function paintAerial({ ctx, course, sc, ox, oy, W, H }) {
-  const a = AERIALS[course.id], T = a.T;
+  const mod = aerialMod, a = mod?.AERIALS[course.id], art = a ? aerialCanvas(course.id) : null;
+  if (!a || !art) return;
+  const T = a.T;
   ctx.fillStyle = AER_PAL.dry[0]; ctx.fillRect(0, 0, W, H);
   ctx.save();
   ctx.setTransform(ctx.getTransform().multiply(new DOMMatrix([sc, 0, 0, sc, ox, oy])).multiply(new DOMMatrix(T)));
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(aerialCanvas(course.id), 0, 0);
+  ctx.drawImage(art, 0, 0);
   ctx.restore();
 }
 
@@ -638,8 +660,9 @@ function paintBase(ctx, W, H, course, opts) {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const aerial = fromAir(course.id), photo = photoOf(course.id);
   if (photo) paintPhoto(m, photo);
-  else if (AERIALS[course.id]) paintAerial(m);
+  else if (AERIAL_IDS.has(course.id) && aerialMod) paintAerial(m);
   else if (!mini) { paintGround(m); paintHills(m); }
+  if (!photo && AERIAL_IDS.has(course.id) && !aerialMod) loadAerials();
   paintRoute(m); paintMarks(m);
   if (full) { if (!aerial) paintLandmarks(m); paintSectionNames(m, opts); } // from above, the landmarks are drawn
   return { P };
@@ -755,37 +778,56 @@ function profileOf({ track, course: c }) {
     secs: course.s.map((x) => ({ start: x[0], end: x[1], name: x[2] })) };
 }
 
+/** @type {WeakMap<HTMLCanvasElement, { key: string, c: HTMLCanvasElement, ml: number, base: number, top: number, lo: number, span: number }>} */
+const profBases = new WeakMap();
+
 // Elevation profile across the whole race (or one lap for the atlas). On a track there is
 // nothing to profile, so the race console gets the lap strip instead.
 /** @param {Element | null} el @param {ProfileOpts} opts */
 export function drawProfile(el, opts) {
   if (opts.race?.course.track) { drawLapStrip(el, opts); return; }
   const cv = /** @type {HTMLCanvasElement} */ (el), { ctx, W, H } = setupCanvas(cv);
-  ctx.clearRect(0, 0, W, H);
+  if (!cv.width || !cv.height) return;
+  const dpr = cv.width / Math.max(1, W);
   const { D, elev, terr, secs } = profileOf(opts), ink = opts.ink ?? '#fff',
     mute = opts.mute ?? 'rgba(255,255,255,0.55)';
   const [bottom, strip] = opts.axis ? [18, 8] : [4, 6], top = opts.labels ? 22 : 6, bg = opts.bg ?? '#0c241a';
-  const { lo, span, yTicks } = heights(elev, D);
-  ctx.font = '600 11px Barlow, sans-serif';
-  const ml = opts.axis ? Math.ceil(Math.max(20, ...yTicks.map((v) => ctx.measureText(`${v} m`).width))) + 8 : 0;
-  const base = H - bottom - strip;
-  /** @param {number} s */
-  const X = (s) => ml + (s / D) * (W - ml);
-  /** @param {number} e */
-  const Y = (e) => top + (base - top) * (1 - (e - lo) / span);
-  if (opts.axis) {
-    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-    for (const v of yTicks) {
-      const y = Y(v); if (y < top - 2 || y > base + 1) continue;
-      ctx.fillStyle = 'rgba(255,255,255,0.09)'; ctx.fillRect(ml, Math.round(y), W - ml, 1);
-      ctx.fillStyle = mute; ctx.fillText(`${v} m`, ml - 6, y);
+  const cid = opts.race?.course.id ?? /** @type {MapCourse | undefined} */ (opts.course)?.id ?? '';
+  const key = `${cid}|${D}|${W}|${H}|${dpr}|${!!opts.axis}|${!!opts.labels}|${!!opts.surface}|${bg}|${ink}|${mute}|${opts.labelInk ?? ''}`;
+  let pb = profBases.get(cv);
+  if (pb?.key !== key) {
+    const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
+    const x = /** @type {Ctx} */ (c.getContext('2d')); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const { lo, span, yTicks } = heights(elev, D);
+    x.font = '600 11px Barlow, sans-serif';
+    const ml = opts.axis ? Math.ceil(Math.max(20, ...yTicks.map((v) => x.measureText(`${v} m`).width))) + 8 : 0;
+    const base = H - bottom - strip;
+    /** @param {number} s */
+    const X = (s) => ml + (s / D) * (W - ml);
+    /** @param {number} e */
+    const Y = (e) => top + (base - top) * (1 - (e - lo) / span);
+    if (opts.axis) {
+      x.textAlign = 'right'; x.textBaseline = 'middle';
+      for (const v of yTicks) {
+        const y = Y(v); if (y < top - 2 || y > base + 1) continue;
+        x.fillStyle = 'rgba(255,255,255,0.09)'; x.fillRect(ml, Math.round(y), W - ml, 1);
+        x.fillStyle = mute; x.fillText(`${v} m`, ml - 6, y);
+      }
     }
+    profileFill(x, { D, elev, terr, X, Y, base, strip, ml, W, bg, ink, surface: !!opts.surface });
+    x.fillStyle = mute;
+    kmTicks(x, X, [D, W, H, bottom], !!opts.axis);
+    if (opts.labels) profileLabels(x, secs, [X, top, base], [opts.labelInk, ink]);
+    pb = { key, c, ml, base, top, lo, span };
+    profBases.set(cv, pb);
   }
-  profileFill(ctx, { D, elev, terr, X, Y, base, strip, ml, W, bg, ink, surface: !!opts.surface });
-  ctx.fillStyle = mute;
-  kmTicks(ctx, X, [D, W, H, bottom], !!opts.axis);
-  if (opts.labels) profileLabels(ctx, secs, [X, top, base], [opts.labelInk, ink]);
-  if (opts.coach) profileCoach(ctx, opts.coach, [X, top, base]);
+  ctx.clearRect(0, 0, W, H);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(pb.c, 0, 0); ctx.restore();
+  /** @param {number} s */
+  const X = (s) => pb.ml + (s / D) * (W - pb.ml);
+  /** @param {number} e */
+  const Y = (e) => pb.top + (pb.base - pb.top) * (1 - (e - pb.lo) / pb.span);
+  if (opts.coach) profileCoach(ctx, opts.coach, [X, pb.top, pb.base]);
   if (opts.race) profileField(ctx, opts.race, opts, [X, Y, D]);
 }
 /**

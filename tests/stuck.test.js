@@ -205,3 +205,36 @@ test('stuck: a toast never takes the tap meant for the button under it', () => {
   const css = fs.readFileSync(new URL('../css/style.css', import.meta.url), 'utf8');
   assert.match(css, /\.toast \{[^}]*pointer-events: none/);
 });
+
+test('stuck: season 1 progression recovers from invalid phase, stale flare/injury across track transitions, and missing body.inj', () => {
+  const c = K.newCareer({ first: 'Sam', last: 'Test', sex: 'M', region: 'Northeast', school: HS_TEAMS.Northeast[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: 42 });
+  // 1) Invalid truthy c.phase at end of season 1 must not trap endSeason()
+  c.wi = c.sched.length;
+  c.phase = /** @type {any} */ ('season');
+  const migrated = K.migrateCareer(JSON.parse(JSON.stringify(c)));
+  assert.equal(migrated?.phase, null, 'migrateCareer clears invalid phase');
+  // Also test in-memory invalid phase (e.g. hs year 1 with recruit or offseason)
+  c.phase = /** @type {any} */ ('offseason');
+  const st = K.endSeason(c);
+  assert.equal(st, 'next', 'endSeason self-heals invalid phase and advances');
+  assert.equal(c.season, 2, 'career advanced to season 2');
+  assert.equal(c.wi, 0, 'week index reset for season 2');
+
+  // 2) Stale XC niggle flare + injury across XC -> indoor -> outdoor track
+  const c2 = K.newCareer({ first: 'Alex', last: 'Track', sex: 'F', region: 'Northeast', school: HS_TEAMS.Northeast[1], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: 99 });
+  c2.wi = c2.sched.length;
+  c2.ath.body.flare = { site: 'shin', level: 3, s: 1, wi: 11 };
+  c2.ath.injury = 2;
+  c2.ath.body.inj = { type: 'shin', site: 'shin', side: 'left', left: 2, total: 2, done: 0, plan: 'rest', chosen: true, s: 1 };
+  assert.equal(T.startIndoor(c2), true);
+  assert.equal(c2.ath.injury, 0);
+  assert.equal(c2.ath.body.inj, null, 'indoor break clears healed injury object');
+  assert.equal(c2.ath.body.flare, null, 'indoor break clears stale XC flare');
+
+  // 3) Injury count without body.inj never crashes rehab/advanceWeek
+  c2.ath.injury = 2;
+  c2.ath.body.inj = null;
+  const rep = K.advanceWeek(c2);
+  assert.ok(rep && c2.ath.injury < 2, 'rehab recovers safely when body.inj was missing');
+});
+

@@ -8,7 +8,7 @@
 import { computePose, drawRunnerFigure, drawRunnerBack, drawSpectator, drawSpectatorFront, kitFor } from './runner.js';
 import { bake, frameOf, phaseOf } from './pixel.js';
 import { FineLayer } from './pixelFine.js';
-import { PixelImage } from './chaseGL.js';
+import { PixelImage } from './pixelImage.js';
 import { drawOf, spritePixels } from './spriteBake.js';
 
 /** @typedef {import('./runner.js').Pose} Pose */
@@ -412,7 +412,7 @@ export class PixelPeople {
     if (ov?.width !== FW || ov.height !== FH) {
       ov = this.ovs[k] = document.createElement('canvas'); ov.width = FW; ov.height = FH;
     }
-    const ox = /** @type {CanvasRenderingContext2D} */ (ov.getContext('2d')), s = A / f;
+    const ox = /** @type {CanvasRenderingContext2D} */ (ov.getContext('2d', { willReadFrequently: true })), s = A / f;
     // box by box (people far apart are in boxes of their own): only what they cover is copied
     for (const [x0, y0, x1, y1] of L.boxes) {
       const w = x1 - x0, h = y1 - y0, part = new ImageData(w, h), d = new Uint32Array(part.data.buffer);
