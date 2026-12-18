@@ -359,6 +359,13 @@ export class Scene {
   // crowd and furniture (sideScenery.js)
   sideLayers() {
     if (this.sideDone) return;
+    if (this.pwQ?.length) {
+      while (this.pwQ.length && !this.sideDone) {
+        const f = this.pwQ[0];
+        if (f() !== false) this.pwQ.shift();
+      }
+      if (this.sideDone) return;
+    }
     this.farLayers();
     this.sideDone = true;
     this.sprites = {};
@@ -380,8 +387,9 @@ export class Scene {
   prewarm() {
     // while the start sheet is up (nothing moves yet), or once the race has settled
     // (not for the title's race, which only ever shows the side view: it built a whole 3D view for each course it ran)
-    if (this.opts.noPrewarm || this.opts.sideOnly || !this.hasRace || this.pwDone || (this.frameNo < 45 && (this.race?.t ?? 0) > 0)) return;
-    if ((this.race?.t ?? 0) > 0 && this.dtLast > 0.04) return;
+    if (this.opts.noPrewarm || this.opts.sideOnly || !this.hasRace || this.pwDone) return;
+    if ((this.race?.t ?? 0) > 0 && this.frameNo < 20) return;
+    if ((this.race?.t ?? 0) > 0 && this.dtLast > 0.04 && (this.frameNo % 4 !== 0)) return;
     if (this.view === 'chase') {
       const q = (this.pwQ ??= this.sidePieces()), f = q[0];
       if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)

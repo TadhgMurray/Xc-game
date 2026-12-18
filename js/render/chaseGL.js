@@ -521,7 +521,7 @@ export class GroundGL {
     const [x, y, w, h] = r, x0 = x * dpr, y0 = y * dpr, x1 = (x + w) * dpr, y1 = (y + h) * dpr;
     if (w <= 0 || h <= 0) return;
     this.push(img, [x0, y0, 0, 0, x1, y0, 1, 0, x1, y1, 1, 1, x0, y0, 0, 0, x1, y1, 1, 1, x0, y1, 0, 1],
-        col ? rgbOf(col) : WHITE, alpha, d, img ? profileOf(img) : null);
+        col ? rgbOf(col) : WHITE, alpha, d, /** @type {any} */ (img));
   }
   /**
    * Many solid rectangles standing d from the lens (a near tree's bark, a pixel at a time): one lot of triangles a
@@ -580,8 +580,9 @@ export class GroundGL {
     const B = this.boxes;
     for (let i = 0; i < B.length; i += 4) {
       if (x1 < B[i] || x0 > B[i + 2] || y1 < B[i + 1] || y0 > B[i + 3]) continue;
-      const P = this.profs[i >> 2];
+      let P = /** @type {any} */ (this.profs[i >> 2]);
       if (!P) return true;
+      if (!(P instanceof Int16Array)) { P = profileOf(P); this.profs[i >> 2] = P; }
       // only where the picture is drawn: the columns of a tree its box takes in, between their top and bottom
       const n = P.length >> 1, sx = n / (B[i + 2] - B[i]), sy = (B[i + 3] - B[i + 1]);
       const ih = P.h ?? 1, c0 = Math.max(0, Math.floor((x0 - B[i]) * sx)), c1 = Math.min(n - 1, Math.ceil((x1 - B[i]) * sx));

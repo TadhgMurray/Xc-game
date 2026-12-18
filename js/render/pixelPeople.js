@@ -349,14 +349,16 @@ export class PixelPeople {
       return o && Math.abs((o.k ?? 0) - k) < k * 0.12 ? o : null;
     };
     // a runner is never left to the plain (cartoon) drawing: with no room to bake this frame, the
-    // same stride frame at another size stands in, scaled to size; with none at all, it bakes now
+    // same stride frame at another size (or any cached frame of this runner in this view) stands in,
+    // scaled to size; only the followed/player runner bypasses the per-frame bake time cap so
+    // switching views or running at 8x-32x never freezes the main thread.
     const sb = stand() ?? last[view + fr] ?? null;
-    // a stand-in much smaller than wanted, blown up, reads as a few big blocks (a runner the camera comes up on
-    // fast): baked now instead
     const coarse = !!sb && Math.abs((sb.k ?? 0) / k - 1) > 0.12;
-    const s = this.get(key, make, !sb || coarse || r === this.sc.follow || !!r.isPlayer);
-    if (!s) return sb;
-    s.k = k; last[view + fr] = s;
+    const hero = r === this.sc.follow || !!r.isPlayer;
+    const wantBake = hero || (this.bt < 3.5 && (!sb || coarse));
+    const s = this.get(key, make, wantBake);
+    if (!s) return sb ?? last[view + '*'] ?? null;
+    s.k = k; last[view + fr] = s; last[view + '*'] = s;
     return s;
   }
   /**
@@ -437,7 +439,8 @@ export class PixelPeople {
     const f = this.f, look = r.ath.look, kit = kitFor(r.team);
     const kTrue = kpx * this.sc.dpr * f; // fine pixels per meter
     const k = (this.tooBig(kTrue / f) ? pband(this.art.height * 0.78) : pband(kTrue / f)) * f; // huge: baked smaller, scaled up
-    const odd = [o.down, o.dip, o.jp].some(Boolean), fr = frameOf(o.phase);
+    const odd = [o.down, o.dip, o.jp].some(Boolean), rawFr = frameOf(o.phase);
+    const fr = this.sc.timeScale >= 8 ? (rawFr & ~1) : rawFr;
     let sprint = 1;
     if (o.intensity > 1.3) sprint = 1.45;
     else if (o.intensity > 1.08) sprint = 1.22;
@@ -496,7 +499,7 @@ export class PixelPeople {
     const f = this.f, kTrue = s * this.sc.dpr * f, kArt = kTrue / f;
     if (kArt * sp.h < 2) return false; // under two pixels tall: a dot either way
     const k = (this.tooBig(kArt) ? pband(this.art.height * 0.78) : pband(kArt)) * f;
-    const ph = t * 7 + sp.seed, fr = ((Math.floor((ph / (Math.PI * 2)) * 6) % 6) + 6) % 6;
+    const ph = t * 7 + sp.seed, fr = this.sc.timeScale >= 8 ? 0 : (((Math.floor((ph / (Math.PI * 2)) * 6) % 6) + 6) % 6);
     const cold = { cold: o.cold }, keyAt = (/** @type {number} */ kk, /** @type {number} */ at) => `f${sp.seed}|${kk}|${sp.cheer > 0.4 ? at : 0}|${o.cold ? 1 : 0}|`
       + [sp.umbrella, sp.hat, sp.coat].join('|');
     /** @param {number} kk @param {number} at @returns {Spec} */
@@ -510,20 +513,16 @@ export class PixelPeople {
     // nor a far-off one baked as a few blocks (spectators.js fanBlocks) blown up for one now drawn in full: a gray
     // box with a hand
     if (last && ((last.k ?? 0) * sp.h < 10) !== (k * sp.h < 10)) last = undefined;
-    // a fan big enough to see is baked now, never stood in for: a stand-in (another fan, or this one at another size or
-    // moment of the cheer) swapped for the real one a moment later was the crowd visibly drawing itself in. Only specks
-    // far off wait their turn: there another fan at that size stands in
-    const px = kArt * sp.h, must = px >= 6;
-    if (!last && !must && px < 4 && this.ff >= 4 && !this.cache.has(key)) last = this.fanAt.get(k);
     const had = this.cache.has(key);
-    let spr = had || !last || must || (!this.waited && this.bt < 0.7) ? this.get(key, make, !last || must) : null;
+    const canBake = this.bt < 2.5;
+    let spr = had || canBake ? this.get(key, make, canBake) : null;
     if (spr) {
       spr.k = k;
       if (!had) this.ff++;
       this.fans.delete(sp.seed); this.fans.set(sp.seed, spr); this.fanAt.set(k, spr);
       // the fans seen longest ago are let go (all at once, every fan was made again)
       if (this.fans.size > 3000) for (const s of this.fans.keys()) { this.fans.delete(s); if (this.fans.size <= 2400) break; }
-    } else spr = last ?? null;
+    } else spr = last ?? this.fanAt.get(k) ?? null;
     if (!spr) return false;
     this.put(ctx, spr, x, y, kTrue);
     if (!sp.sign && !this.tooBig(kArt)) this.planFan(sp, k, fr, keyAt, specAt);
@@ -569,12 +568,12 @@ export class PixelPeople {
     const front = sp.h * s >= 20, cold = !!this.sc.cold, ck = `c${key}|${k}|${front ? 1 : 0}|${cold ? 1 : 0}`;
     let last = this.fans.get(-1 - key);
     if (last && Math.abs((last.k ?? 0) / k - 1) > 0.3) last = undefined;
-    const ok = this.cache.has(ck) || !last || (!this.waited && this.bt < 0.7); // the runners come first
-    let spr = ok ? this.get(ck, () => this.sprite(boxFor(k, f, 1.5, sp.h + 0.75), (x, X, Y) => {
+    const had = this.cache.has(ck), canBake = this.bt < 2.5;
+    let spr = had || canBake ? this.get(ck, () => this.sprite(boxFor(k, f, 1.5, sp.h + 0.75), (x, X, Y) => {
       if (front) drawSpectatorFront(x, X, Y, k, sp, t, { cold });
       else drawSpectator(x, X, Y, k, sp, t);
-    }, this.ss(k)), !last) : null;
-    if (spr) { spr.k = k; this.fans.set(-1 - key, spr); } else spr = last ?? null;
+    }, this.ss(k)), canBake) : null;
+    if (spr) { spr.k = k; this.fans.set(-1 - key, spr); this.fanAt.set(k, spr); } else spr = last ?? this.fanAt.get(k) ?? null;
     if (!spr) return false;
     this.put(ctx, spr, x, y, kTrue);
     return true;
@@ -590,7 +589,7 @@ export class PixelPeople {
     const f = this.f, look = r.ath.look, kit = kitFor(r.team), kTrue = s * this.sc.dpr * f;
     // right by the lens: baked at the biggest size that fits and scaled up, so still pixel art
     const k = (this.tooBig(kTrue / f) ? pband(this.art.height * 0.78) : pband(kTrue / f)) * f;
-    const fr = frameOf(r.phase), odd = !!o.hurdle, hb = headband(r);
+    const rawFr = frameOf(r.phase), fr = this.sc.timeScale >= 8 ? (rawFr & ~1) : rawFr, odd = !!o.hurdle, hb = headband(r);
     /** @param {number} at the stride frame @param {number} kk the size @returns {Spec} */
     const specAt = (at, kk) => ({ kind: 'b', k: kk, at, look, kit, o: { ...o, head: 1.1, px: 1 / kk, headband: hb } });
     /** @param {number} at the stride frame @param {number} kk the size @returns {DrawFine} */
