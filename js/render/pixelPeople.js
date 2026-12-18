@@ -353,11 +353,12 @@ export class PixelPeople {
     // scaled to size; only the followed/player runner bypasses the per-frame bake time cap so
     // switching views or running at 8x-32x never freezes the main thread.
     const sb = stand() ?? last[view + fr] ?? null;
+    const anyCached = sb ?? last[view + '*'] ?? null;
     const coarse = !!sb && Math.abs((sb.k ?? 0) / k - 1) > 0.12;
     const hero = r === this.sc.follow || !!r.isPlayer;
-    const wantBake = hero || (this.bt < 3.5 && (!sb || coarse));
+    const wantBake = hero || !anyCached || (this.bt < 4.0 && (!sb || coarse));
     const s = this.get(key, make, wantBake);
-    if (!s) return sb ?? last[view + '*'] ?? null;
+    if (!s) return anyCached;
     s.k = k; last[view + fr] = s; last[view + '*'] = s;
     return s;
   }
@@ -513,8 +514,8 @@ export class PixelPeople {
     // nor a far-off one baked as a few blocks (spectators.js fanBlocks) blown up for one now drawn in full: a gray
     // box with a hand
     if (last && ((last.k ?? 0) * sp.h < 10) !== (k * sp.h < 10)) last = undefined;
-    const had = this.cache.has(key);
-    const canBake = this.bt < 2.5;
+    const had = this.cache.has(key), nearFan = kArt * sp.h >= 6;
+    const canBake = this.bt < (nearFan && !last ? 4.0 : 2.5);
     let spr = had || canBake ? this.get(key, make, canBake) : null;
     if (spr) {
       spr.k = k;
@@ -522,7 +523,7 @@ export class PixelPeople {
       this.fans.delete(sp.seed); this.fans.set(sp.seed, spr); this.fanAt.set(k, spr);
       // the fans seen longest ago are let go (all at once, every fan was made again)
       if (this.fans.size > 3000) for (const s of this.fans.keys()) { this.fans.delete(s); if (this.fans.size <= 2400) break; }
-    } else spr = last ?? this.fanAt.get(k) ?? null;
+    } else spr = last ?? (nearFan ? null : this.fanAt.get(k)) ?? null;
     if (!spr) return false;
     this.put(ctx, spr, x, y, kTrue);
     if (!sp.sign && !this.tooBig(kArt)) this.planFan(sp, k, fr, keyAt, specAt);

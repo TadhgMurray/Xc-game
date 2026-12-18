@@ -359,9 +359,9 @@ const ICO = (() => {
 })();
 const ICO_F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
   [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
-// an octahedron (8 faces): used for distant tree crowns and shrubs that are only a few art pixels across
-const OCT = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-const OCT_F = [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]];
+// a rounded 12-face hexagonal bipyramid (8 verts, 12 tris): round silhouette for distant crowns, 40% fewer tris than ICO
+const HEX12 = [[0, 0, 0.85], [0, 0, -0.85], [1, 0, 0], [0.5, 0.866, 0], [-0.5, 0.866, 0], [-1, 0, 0], [-0.5, -0.866, 0], [0.5, -0.866, 0]];
+const HEX12_F = [[0, 2, 3], [0, 3, 4], [0, 4, 5], [0, 5, 6], [0, 6, 7], [0, 7, 2], [1, 3, 2], [1, 4, 3], [1, 5, 4], [1, 6, 5], [1, 7, 6], [1, 2, 7]];
 /** the icosahedron once subdivided (42 corners): a near clump of scrub, round rather than faceted */
 const ICO2 = (() => {
   const v = ICO.map((p) => [...p]), F = [], mid = new Map();
@@ -426,7 +426,7 @@ export function treeGeometry(trees, sun, bark) {
       // (a wide one is several mounds, not one flat cake)
       const rr = Math.max(...t.r, 0.6), H = Math.max(t.h, 0.6), n = t.near ? 1 + Math.min(2, Math.floor(rr / 1.2)) : 1;
       for (let c = 0; c < n; c++) {
-        const shape = t.near ? (c ? { v: ICO, F: ICO_F } : ICO2) : { v: OCT, F: OCT_F };
+        const shape = t.near ? (c ? { v: ICO, F: ICO_F } : ICO2) : { v: ICO, F: ICO_F };
         const a = (c / Math.max(1, n - 1)) * Math.PI * 2 + R() * 1.2, d = c ? rr * (0.4 + R() * 0.3) : 0;
         const rc = n > 1 ? rr * (c ? 0.45 + R() * 0.2 : 0.6) : rr * 0.78;
         const x = t.x + Math.cos(a) * d, y = t.y + Math.sin(a) * d;
@@ -460,7 +460,7 @@ export function treeGeometry(trees, sun, bark) {
     // the trunk, up into the crown
     // (in leaf, a crown hides its limbs: only a bare one, or a thin oak, has them drawn)
     const limbs = t.near && t.leafy < 0.85, fork = base + CH * (limbs ? 0.08 : 0.3);
-    wood(P(t.x, t.y, -0.3), P(cx(fork), cy(fork), fork), tw, tw * 0.8);
+    if (t.near || t.leafy < 0.5) wood(P(t.x, t.y, -0.3), P(cx(fork), cy(fork), fork), tw, tw * 0.8);
     if (limbs) {
       // the leader on up, and the limbs off it to the crown's edge, their branches, and the twigs at their tips
       const top = H * 0.94, mid = fork + (top - fork) * 0.55;
@@ -504,8 +504,8 @@ export function treeGeometry(trees, sun, bark) {
     if (fill >= 0.5) {
       // in leaf: the crown a heap of rounded clumps of leaves inside its measured shape, each shaded as a ball and
       // the whole as one (the shader steps the light into a few tones, and ruffles the clumps' edges into leaves)
-      const rMax = Math.max(...t.r, 0.6), n = t.near ? 5 + (R() < 0.5 ? 1 : 0) : 2;
-      const Vshape = ICO, Fshape = ICO_F;
+      const rMax = Math.max(...t.r, 0.6), n = t.near ? 4 : 1;
+      const Vshape = t.near ? ICO : HEX12, Fshape = t.near ? ICO_F : HEX12_F;
       const mz = base + CH * 0.5, top = H;
       /** @type {number[][]} */ const cl = [];
       // the top clump, then the rest around and down the crown

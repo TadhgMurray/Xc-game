@@ -28,16 +28,16 @@ export { PixelImage };
 /** @typedef {import('./ground.js').Ground} Ground */
 
 /** how far off (m) a square of land's trees are drawn grown in full, rather than as their crowns' shapes */
-const TREE_NEAR = 115;
+const TREE_NEAR = 100;
 const NEAR = 0.35, FAR = 9000, OUT = 6000; // the lens's near and far planes; how far the land is carried past its grid
 /** how far (pixels of the picture) the land drawn coarse far off may stray from the full grid's (groundLod.js) */
-const LOD_TOL = 1.5;
+const LOD_TOL = 2.4;
 /** bytes sent up to the GPU a step (GroundGL.fill): a big buffer all at once was a long freeze of its own */
 const UPLOAD = 1 << 20;
 /** and of the venue's photograph, a band of its rows at a time (GroundGL.photoOf) */
 const PHOTO_UP = 4 << 20;
-/** how far off (m) a tree's crown has no gaps in it at all (the shader's lace: from 165 m), so its far sides never show */
-const SOLID = 165;
+/** how far off (m) a tree's crown has no gaps in it at all (the shader's lace: from 145 m), so its far sides never show */
+const SOLID = 145;
 /** @type {Record<string, string>} */
 const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 
@@ -163,12 +163,15 @@ void main() {
     vec4 B = texture(gB, uvG);
     gC = A.rgb; gW = vec4(A.a, B.x, 0.0, 0.0); gN = vec3(B.y, B.z, 1.0);
   }
-  vec2 uv = vec2(vT.x, -vT.y);
-  vec4 a = uUse.x > 0.0 && gW.x > 0.004 ? texture(t0, uv) * gW.x : vec4(0.0);
-  if (uUse.y > 0.0 && gW.y > 0.004) a += texture(t1, uv) * gW.y;
-  if (uUse.z > 0.0 && gW.z > 0.004) a += texture(t2, uv) * gW.z;
-  if (uUse.w > 0.0 && gW.w > 0.004) a += texture(t3, uv) * gW.w;
-  vec3 c = gC * (1.0 - a.a) + a.rgb;
+  vec3 c = gC;
+  if (vD < 340.0) {
+    vec2 uv = vec2(vT.x, -vT.y);
+    vec4 a = uUse.x > 0.0 && gW.x > 0.004 ? texture(t0, uv) * gW.x : vec4(0.0);
+    if (uUse.y > 0.0 && gW.y > 0.004) a += texture(t1, uv) * gW.y;
+    if (uUse.z > 0.0 && gW.z > 0.004) a += texture(t2, uv) * gW.z;
+    if (uUse.w > 0.0 && gW.w > 0.004) a += texture(t3, uv) * gW.w;
+    c = gC * (1.0 - a.a) + a.rgb;
+  }
   if (uPg.x > 0.0) { // the ground's color from the aerial photograph, the tiles' grain over it
     vec2 q = (vP.xy - uPh.xy) * uPh.zw;
     float e = smoothstep(0.0, 0.04, min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y)));
@@ -222,7 +225,8 @@ void main() {
   }
   if (vW.y > 0.5) { // a crown in leaf: clumps of leaves, lit in a few steps, their edges ruffled
     vec3 n = normalize(vN), e = normalize(uCam - vP);
-    float far = smoothstep(50.0, 165.0, vD);
+    float far = smoothstep(50.0, 145.0, vD);
+    if (dot(n, e) < 0.0 && hash3(floor(vP * 2.2) + 3.1) > smoothstep(8.0, 20.0, vD)) discard;
     if (vD < 4.0 && hash3(floor(vP * 2.2)) > smoothstep(1.5, 4.0, vD)) discard;
     float near = 1.0 - smoothstep(12.0, 38.0, vD);
     float rim = 1.0 - abs(dot(n, e));
@@ -1494,10 +1498,25 @@ export class GroundGL {
   drawGrid(m, lens) {
     const gl = this.gl, g = /** @type {NonNullable<Mesh['grid']>} */ (m.grid), L = g.L, u = /** @type {any} */ (this.u), P = L.P;
     gridLodPick(L, g.lev, lens, LOD_TOL);
-    const { n, groups } = gridLodGather(L, g.lev, (bi) => this.seen(P, bi * 8), /** @type {Uint8Array} */ (m.use), g.buf);
-    if (!n) return;
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.eb);
-    gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, g.buf, 0, n);
+    const NB = L.kind.length;
+    if (!g._lastLev || g._lastLev.length !== NB) { g._lastLev = new Int8Array(NB).fill(-2); g._vis = new Uint8Array(NB); g._groups = null; g._n = 0; }
+    let dirty = !g._groups;
+    for (let bi = 0; bi < NB; bi++) {
+      const s = L.kind[bi] >= 0 && this.seen(P, bi * 8) ? 1 : 0;
+      const lv = s ? g.lev[bi] : -1;
+      if (lv !== g._lastLev[bi]) { g._lastLev[bi] = lv; dirty = true; }
+      g._vis[bi] = s;
+    }
+    if (dirty) {
+      const { n, groups } = gridLodGather(L, g.lev, (bi) => g._vis[bi] === 1, /** @type {Uint8Array} */ (m.use), g.buf);
+      g._n = n; g._groups = groups;
+      if (n) {
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.eb);
+        gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, g.buf, 0, n);
+      }
+    }
+    if (!g._n) return;
+    const groups = g._groups;
     if (g.tA) {
       gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, g.tA); gl.uniform1i(u.gA, 5);
       gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, g.tB); gl.uniform1i(u.gB, 6);
@@ -1651,7 +1670,7 @@ export class GroundGL {
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, ph.t); gl.uniform1i(u.tP, 4);
       gl.uniform4f(u.uPh, ph.box[0], ph.box[1], 1 / (ph.box[2] - ph.box[0]), 1 / (ph.box[3] - ph.box[1]));
     }
-    const maxTreeD = Math.max(950, fogD * 1.35);
+    const maxTreeD = Math.max(720, fogD * 1.15);
     for (const m of this.meshes) {
       gl.depthMask(m.bias[0] <= 0 && !m.lines); // the course lies on the ground without hiding it from itself: its
       // stretches over each other are drawn one over the other in a fixed order, not by a depth that flickers between them
@@ -1669,8 +1688,8 @@ export class GroundGL {
         useLace();
         gl.uniform2f(uL.uBias, 0, 0);
         gl.uniform3f(uL.uRope, 0, 0, 0);
+        gl.disable(gl.CULL_FACE);
         const split = !m.wire;
-        if (split) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
         this.drawParts(m, split ? 1 : 0, true, maxTreeD);
         if (split) {
           useSolid();
