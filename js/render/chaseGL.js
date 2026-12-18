@@ -31,7 +31,7 @@ export { PixelImage };
 const TREE_NEAR = 75;
 const NEAR = 0.35, FAR = 9000, OUT = 6000; // the lens's near and far planes; how far the land is carried past its grid
 /** how far (pixels of the picture) the land drawn coarse far off may stray from the full grid's (groundLod.js) */
-const LOD_TOL = 3.5;
+const LOD_TOL = 5.0;
 /** bytes sent up to the GPU a step (GroundGL.fill): a big buffer all at once was a long freeze of its own */
 const UPLOAD = 1 << 20;
 /** and of the venue's photograph, a band of its rows at a time (GroundGL.photoOf) */
@@ -446,10 +446,21 @@ export class GroundGL {
       gl.vertexAttribPointer(loc, n, gl.FLOAT, false, SPR * 4, off * 4);
     }
     gl.bindVertexArray(null);
-    /** @type {Map<HTMLCanvasElement | PixelImage, { t: WebGLTexture, f: number, px: number }>} the sprites' textures, least recently drawn first */
+    /** @type {Map<HTMLCanvasElement | PixelImage, { t: WebGLTexture, u0: number, v0: number, su: number, sv: number, f: number, px: number, atlas: boolean }>} */
     this.stex = new Map();
     this.fno = 0; this.spx = 0;
-    this.white = this.spriteTex(Object.assign(document.createElement('canvas'), { width: 1, height: 1 }), true);
+    const ASZ = (this.atlasSz = 2048);
+    const at = (this.atlasTex = /** @type {WebGLTexture} */ (gl.createTexture()));
+    gl.bindTexture(gl.TEXTURE_2D, at);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, ASZ, ASZ, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 2, 2, gl.RGBA, gl.UNSIGNED_BYTE,
+        new Uint8Array([255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255]));
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    this.ax = 4; this.ay = 0; this.aRowH = 0; this.atlasFull = false;
+    this.whiteEntry = { t: at, u0: 0.5 / ASZ, v0: 0.5 / ASZ, su: 0, sv: 0, f: 0, px: 0, atlas: true };
+    this.white = at;
     /** this flush's vertices */ this.sv = new Float32Array(SPR * 6 * 512);
     this.sn = 0;
     /** @type {[WebGLTexture, number, number][]} runs of one texture: it, first vertex, vertices */ this.runs = [];
@@ -458,25 +469,48 @@ export class GroundGL {
     /** @type {number[]} the pictures waiting, each its box (canvas pixels) */ this.boxes = [];
     /** @type {(Int16Array | null)[]} and the rows each column of it is drawn between (null: all of the box) */ this.profs = [];
   }
-  /** a sprite's texture, made the first time it's drawn @param {HTMLCanvasElement | PixelImage} c @param {boolean} [white] */
-  spriteTex(c, white = false) {
+  /** a sprite's texture & atlas UV region, packed into the 2048x2048 atlas when it fits @param {HTMLCanvasElement | PixelImage} c */
+  spriteEntry(c) {
     const e = this.stex?.get(c);
-    if (e) { if (e.f !== this.fno) { e.f = this.fno; this.stex.delete(c); this.stex.set(c, e); } return e.t; }
-    const gl = this.gl, t = /** @type {WebGLTexture} */ (gl.createTexture());
+    if (e) { if (e.f !== this.fno) { e.f = this.fno; this.stex.delete(c); this.stex.set(c, e); } return e; }
+    const gl = this.gl, w = c.width, h = c.height, ASZ = this.atlasSz;
+    const px = c instanceof PixelImage ? c.px : null;
+    if (w > 0 && h > 0 && w <= 512 && h <= 512 && !this.atlasFull) {
+      const pw = w + 1, ph = h + 1;
+      if (this.ax + pw > ASZ) { this.ax = 0; this.ay += this.aRowH; this.aRowH = 0; }
+      if (this.ay + ph > ASZ) {
+        if (this.sn === 0) {
+          for (const [k, ent] of this.stex) if (ent.atlas) this.stex.delete(k);
+          this.ax = 4; this.ay = 0; this.aRowH = 0;
+        } else {
+          this.atlasFull = true;
+        }
+      }
+      if (!this.atlasFull && this.ay + ph <= ASZ) {
+        const x = this.ax, y = this.ay;
+        this.ax += pw; if (ph > this.aRowH) this.aRowH = ph;
+        gl.bindTexture(gl.TEXTURE_2D, this.atlasTex);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        if (px) gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE,
+            new Uint8Array(px.buffer, px.byteOffset, px.length * 4));
+        else gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, /** @type {HTMLCanvasElement} */ (c));
+        const ent = { t: this.atlasTex, u0: x / ASZ, v0: y / ASZ, su: w / ASZ, sv: h / ASZ, f: this.fno, px: 0, atlas: true };
+        this.stex?.set(c, ent);
+        return ent;
+      }
+    }
+    const t = /** @type {WebGLTexture} */ (gl.createTexture());
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    if (white) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
-    else {
-      // (from the pixels it was made from where they're kept: not copied out of the canvas)
-      const px = c instanceof PixelImage ? c.px : null;
-      if (px) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, c.width, c.height, 0, gl.RGBA, gl.UNSIGNED_BYTE,
-          new Uint8Array(px.buffer, px.byteOffset, px.length * 4));
-      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, /** @type {HTMLCanvasElement} */ (c));
-    }
+    if (px) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE,
+        new Uint8Array(px.buffer, px.byteOffset, px.length * 4));
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, /** @type {HTMLCanvasElement} */ (c));
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
       [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    if (!white) { const px = c.width * c.height; this.stex?.set(c, { t, f: this.fno, px }); this.spx += px; }
-    return t;
+    const area = w * h;
+    const ent = { t, u0: 0, v0: 0, su: 1, sv: 1, f: this.fno, px: area, atlas: false };
+    this.stex?.set(c, ent); this.spx += area;
+    return ent;
   }
   /**
    * A picture standing d from the lens: an image (or, with none, a solid color) put at x, y, w by h css pixels.
@@ -519,12 +553,13 @@ export class GroundGL {
     }
     const W = this.cv.width, H = this.cv.height;
     if (x1 < 0 || y1 < 0 || x0 > W || y0 > H || !(alpha > 0.003)) return;
-    const tex = img ? this.spriteTex(img) : /** @type {WebGLTexture} */ (this.white), n = nT / 4;
+    const ent = img ? this.spriteEntry(img) : this.whiteEntry, tex = ent.t;
+    const u0 = ent.u0, v0 = ent.v0, su = ent.su, sv = ent.sv, n = nT / 4;
     while (this.sn + SPR * n > this.sv.length) { const a = new Float32Array(this.sv.length * 2); a.set(this.sv); this.sv = a; }
     const V = this.sv;
     for (let i = 0; i < nT; i += 4) { // (written in place: an array made a corner was most of this, a frame)
       const z = 1 / Math.max(Ds ? Ds[i / 4] : d, NEAR), o = this.sn;
-      V[o] = T[i]; V[o + 1] = T[i + 1]; V[o + 2] = T[i + 2]; V[o + 3] = T[i + 3];
+      V[o] = T[i]; V[o + 1] = T[i + 1]; V[o + 2] = u0 + T[i + 2] * su; V[o + 3] = v0 + T[i + 3] * sv;
       V[o + 4] = c[0]; V[o + 5] = c[1]; V[o + 6] = c[2]; V[o + 7] = alpha; V[o + 8] = z; this.sn += SPR;
     }
     const last = this.runs[this.runs.length - 1], first = this.sn / SPR - n;
@@ -1677,9 +1712,14 @@ export class GroundGL {
     this.blitGL(ctx, 0, 0, this.cv.width, this.cv.height);
     // once there are many, the sprites drawn longest ago give their textures back (never one drawn in the last few
     // frames: at high speed a runner's stride runs through all its frames in a moment, and each was made again)
-    if (this.stex && (this.stex.size > 4000 || this.spx > 24e6)) {
+    if (this.atlasFull && this.stex) {
+      for (const [c, e] of this.stex) if (e.atlas) this.stex.delete(c);
+      this.ax = 4; this.ay = 0; this.aRowH = 0; this.atlasFull = false;
+    }
+    if (this.stex && this.spx > 24e6) {
       for (const [c, e] of this.stex) {
-        if (this.fno - e.f < 30 || (this.stex.size <= 3000 && this.spx <= 18e6)) break;
+        if (e.atlas) continue;
+        if (this.fno - e.f < 30 || this.spx <= 18e6) break;
         this.gl.deleteTexture(e.t); this.stex.delete(c); this.spx -= e.px;
       }
     }

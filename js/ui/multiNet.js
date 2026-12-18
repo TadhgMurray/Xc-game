@@ -108,7 +108,7 @@ export function netHooks(raceIn, session, { host, onLeave, onLobby = null, outLa
       const pb = find(a, '#h-pause'); if (pb) { pb.textContent = 'Leave'; pb.title = 'Leave the race (Esc)'; }
     },
     /** @param {KeyboardEvent} e */
-    onKey: (e) => /^Digit[1-6]$/.test(e.code),
+    onKey: (e) => !host && /^Digit[1-6]$/.test(e.code),
     keysHtml: () => `<div class="keys">${KEYS.map(([k, t]) => `<kbd>${k}</kbd><span>${t}</span>`).join('')}</div>`,
     /** @param {RaceEvent} ev */
     evText: (ev) => ((ev.type === 'player' && ev.who && ev.who !== race.localId) || (ev.net && (ev.type === 'weather' || ev.type === 'info')) ? null : ev.text),
@@ -144,7 +144,7 @@ function hostStepLockstep(N, out, wallDt) {
   const { race } = N, st = A(N).state;
   if (st.paused || st.countdown || race.done) return;
   out.simAcc += wallDt * st.speed;
-  for (let steps = 0; out.simAcc >= LOCKSTEP_DT && !over(race) && steps < 20; steps++) {
+  for (let steps = 0; out.simAcc >= LOCKSTEP_DT && !over(race) && steps < 40; steps++) {
     out.simAcc -= LOCKSTEP_DT;
     out.tick++;
     hostLockStep(/** @type {import('../net/lockstep.js').LockRace} */ (/** @type {unknown} */ (race)), N.held, N.rid, out);
@@ -216,9 +216,10 @@ function sendSnapshot(N, out, cd, sp) {
 function hostSend(N, out, dt) {
   const { race } = N, api = A(N), st = api.state;
   out.acc += dt * 1000;
-  if (!out.fast && race.humans.every((r) => r.done) && !race.done) out.fast = true;
-  const want = out.fast ? 8 : 2;
-  if (st.speed !== want) api.setSpeed(want, false);
+  if (!out.fast && race.humans.every((r) => r.done) && !race.done) {
+    out.fast = true;
+    if (st.speed < 8) api.setSpeed(8, false);
+  }
   if (out.acc < SNAP_MS) return;
   out.acc = 0; out.q++;
   emitHostFrame(N, out, st.countdown ?? 0, st.paused || st.countdown ? 0 : st.speed);
@@ -393,7 +394,7 @@ function advanceLockstep(N, G, mode, dt) {
   if (!G.started || over(race)) return;
   const behind = mode.hostTick - mode.tick;
   mode.acc += dt * (rate || 2) * (behind > 6 ? Math.min(10, 1.5 + behind / 40) : 1);
-  for (let steps = 0; mode.acc >= LOCKSTEP_DT && mode.tick < mode.hostTick && !over(race) && steps < 20; steps++) {
+  for (let steps = 0; mode.acc >= LOCKSTEP_DT && mode.tick < mode.hostTick && !over(race) && steps < 40; steps++) {
     if (!stepLockTick(N, G, mode)) return;
   }
   if (mode.tick >= mode.hostTick && mode.acc > LOCKSTEP_DT) mode.acc = LOCKSTEP_DT;

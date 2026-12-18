@@ -76,7 +76,8 @@ const paintCourseThumbs = () => {
   thumbObs?.disconnect();
   const cvs = $$('canvas[data-map]');
   const paintOne = (/** @type {HTMLCanvasElement} */ cv) => {
-    if (cv.dataset.painted || !cv.isConnected || !cv.clientWidth || !cv.offsetParent) return;
+    if (cv.dataset.painted) return true;
+    if (!cv.isConnected || !cv.clientWidth || !cv.offsetParent) return false;
     cv.dataset.painted = '1';
     drawMap(cv, courseOf(String(cv.dataset.map)), { casing: 'rgba(255,255,255,0.55)' });
     const card = cv.closest('.ccard'), el = card?.querySelector('[data-crate]');
@@ -84,18 +85,28 @@ const paintCourseThumbs = () => {
       const c = COURSES.find((x) => x.id === el.dataset.crate);
       if (c) el.innerHTML = crateHtml(cardRating(c, /** @type {DivKey} */ (el.dataset.div)));
     }
+    return true;
   };
   if (typeof IntersectionObserver === 'function') {
     thumbObs = new IntersectionObserver((entries, obs) => {
       for (const e of entries) {
         if (!e.isIntersecting) continue;
-        obs.unobserve(e.target);
-        paintOne(/** @type {HTMLCanvasElement} */ (e.target));
+        const cv = /** @type {HTMLCanvasElement} */ (e.target);
+        if (paintOne(cv)) obs.unobserve(cv);
       }
-    }, { rootMargin: '160px' });
+    }, { rootMargin: '200px' });
     for (const cv of cvs) thumbObs.observe(cv);
+    // Paint any cards already visible once layout settles (handles screen-switch timing)
+    requestAnimationFrame(() => {
+      const vh = window.innerHeight || 900;
+      for (const cv of cvs) {
+        if (cv.dataset.painted || !cv.isConnected) continue;
+        const r = cv.getBoundingClientRect();
+        if (r.width > 0 && r.bottom >= -200 && r.top <= vh + 200 && paintOne(cv)) thumbObs?.unobserve(cv);
+      }
+    });
   } else {
-    trickle(cvs.map((cv) => () => paintOne(/** @type {HTMLCanvasElement} */ (cv))));
+    trickle(cvs.map((cv) => () => { paintOne(/** @type {HTMLCanvasElement} */ (cv)); }));
   }
 };
 /** @param {string} sel */

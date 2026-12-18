@@ -251,12 +251,15 @@ export function gridLodPick(L, out, lens, tol) {
     if (kind[bi] !== 1 || nv[bi] < 2) continue;
     // (a height off by e at depth q in front of the lens is about e F / q pixels: the box's nearest corner's depth)
     const i = bi * 8;
+    const cx = (P[i + 2] + P[i + 5]) * 0.5 - cam.x, cy0 = (P[i + 3] + P[i + 6]) * 0.5 - cam.y, cz = (P[i + 4] + P[i + 7]) * 0.5 - cam.z;
+    const qc = (cx * cy + cy0 * sy) * cp - cz * sp;
     let q = Infinity;
     for (let c = 0; c < 8; c++) {
       const ex = P[i + 2 + (c & 1 ? 3 : 0)] - cam.x, ey = P[i + 3 + (c & 2 ? 3 : 0)] - cam.y, ez = P[i + 4 + (c & 4 ? 3 : 0)] - cam.z;
       q = Math.min(q, (ex * cy + ey * sy) * cp - ez * sp);
     }
-    const lim = (tol * q) / (px * 1.05);
+    const dEff = Math.max(q, qc * 0.65, 10);
+    const lim = (tol * dEff) / (px * 1.05);
     for (let k = nv[bi] - 1; k > 0; k--) if (err[bi * LV + k] <= lim) { out[bi] = k; break; }
   }
 }
