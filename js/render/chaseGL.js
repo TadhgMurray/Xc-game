@@ -163,16 +163,16 @@ void main() {
     vec4 B = texture(gB, uvG);
     gC = A.rgb; gW = vec4(A.a, B.x, 0.0, 0.0); gN = vec3(B.y, B.z, 1.0);
   }
-  vec2 uv = vec2(vT.x, -vT.y);
-  // (a tile none of the corners drawn has any of isn't looked up: its weight is nothing at every pixel, so the sum is
-  // what it was. Most of the ground is one or two of the four, and each look-up, filtered across its mipmaps, was most
-  // of the cost of a pixel)
-  vec4 a = uUse.x > 0.0 && gW.x > 0.004 ? texture(t0, uv) * gW.x : vec4(0.0);
-  if (uUse.y > 0.0 && gW.y > 0.004) a += texture(t1, uv) * gW.y;
-  if (uUse.z > 0.0 && gW.z > 0.004) a += texture(t2, uv) * gW.z;
-  if (uUse.w > 0.0 && gW.w > 0.004) a += texture(t3, uv) * gW.w;
-  vec3 c = gC * (1.0 - a.a) + a.rgb;
-  if (uPg.x > 0.0) { // the ground's color from the aerial photograph, the tiles' grain over it
+  vec3 c = gC;
+  if (vD < 260.0) {
+    vec2 uv = vec2(vT.x, -vT.y);
+    vec4 a = uUse.x > 0.0 && gW.x > 0.004 ? texture(t0, uv) * gW.x : vec4(0.0);
+    if (uUse.y > 0.0 && gW.y > 0.004) a += texture(t1, uv) * gW.y;
+    if (uUse.z > 0.0 && gW.z > 0.004) a += texture(t2, uv) * gW.z;
+    if (uUse.w > 0.0 && gW.w > 0.004) a += texture(t3, uv) * gW.w;
+    c = gC * (1.0 - a.a) + a.rgb;
+  }
+  if (uPg.x > 0.0 && vD < 260.0) { // the ground's color from the aerial photograph, the tiles' grain over it
     vec2 q = (vP.xy - uPh.xy) * uPh.zw;
     float e = smoothstep(0.0, 0.04, min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y)));
     if (e > 0.0) {
@@ -951,13 +951,13 @@ export class GroundGL {
     if (osmJ) {
       const none = [tex.verge, tex.verge, tex.verge, tex.verge];
       const { R, B } = yield* this.wait(osmJ);
-      if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), near: 650 });
+      if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), near: 360 });
       // (its lines are a few centimeters wide: past a couple of hundred meters under a tenth of a pixel, specks that came
       // and went, and a good part of the triangles drawn; so drawn only nearer than that)
-      if (R.paint.I.length) this.meshes.push({ ...yield* this.meshSteps(R.paint.V, R.paint.I, none, [0.0026, 0.045]), near: 260 });
+      if (R.paint.I.length) this.meshes.push({ ...yield* this.meshSteps(R.paint.V, R.paint.I, none, [0.0026, 0.045]), near: 200 });
       yield;
       // (each a closed box wound outward but for its foot, under the ground: its far sides never show)
-      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: 550 });
+      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: 380 });
       if (R.lanes.length) this.traffic = this.trafficMesh(new Traffic(R.lanes));
     }
     for (const m of treeMeshes) this.meshes.push(m);
@@ -1316,7 +1316,7 @@ export class GroundGL {
   *courseMesh(tex) {
     const v = this.v, sc = v.sc, th = sc.theme, tr = sc.track, D = tr.D, G = /** @type {Ground} */ (v.gnd);
     const open = !!v.openEnd(), s0 = open ? -40 : 0, s1 = open ? D + 70 : v.lap;
-    const OFF = [-1, -0.5, 0, 0.5, 1], n = OFF.length, wet = sc.lying ?? 0;
+    const OFF = [-1, 0, 1], n = OFF.length, wet = sc.lying ?? 0;
     const lawn = th.dry && v.scn?.aerial ? GROUND_COL.lawn ?? th.grass : mix(th.grass, '#d9cf9a', 0.12);
     const mudC = mix(th.dirt, '#3e2b1d', 0.5), water = tr.features.filter((f) => f.type === 'water');
     // the grass the course crosses colored as the ground around it is (from the aerial photograph, as the ground's

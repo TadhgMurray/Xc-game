@@ -226,7 +226,7 @@ export class Scene {
 
   /** @param {boolean} [force] */
   resize(force) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2) * (this.pixel ? 1 : this.opts.res ?? 1);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.pixel ? 2 : 1.25) * (this.pixel ? 1 : this.opts.res ?? 1);
     const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 450;
     if (!force && W === this.W && H === this.H && dpr === this.devDpr) return;
     this.W = W; this.H = H; this.dpr = this.devDpr = dpr;

@@ -1116,14 +1116,14 @@ export class ChaseView {
     if (this.scn) this.scn.wxs = wxs;
     // the ground goes on until the haze has it all, so it never ends in plain view (a small view of
     // a split screen: less far)
-    const sMax = Math.min(cs + (sc.opts.reach ?? 1500), tr.D + 70);
+    const gl = this.glOn();
+    const sMax = Math.min(cs + (sc.opts.reach ?? (gl ? 650 : 1500)), tr.D + 70);
     this.span = [cs - 25, sMax];
     const S = this.samples(cs, sMax), { clip, low, by } = this.crests(S, H);
     this._S = S; // for sAtDepth, as things are listed
     /** @type {Frame} */
     const F = { ctx, W, H, Hv, horizon, fog, wxs, S, clip, cs, sMax, edge: (q, off, h = 0) => this.edge(q, off, h),
         dt };
-    const gl = this.glOn();
     if (gl) { // the ground in 3D: the land and the whole course at once, each pixel the nearest
       backdrop(this, F, fogD);
       gl.draw(ctx, { fogD, fogK, snow: wxs?.snow ?? 0, ropeNear: ROPE_NEAR });
@@ -1218,7 +1218,7 @@ export class ChaseView {
     items.forEach((it, k) => { if (it.k === 'runner') /** @type {any} */ (it.r)._ord = k; });
     const far = items.length ? (items[0].d ?? 0) : 0;
     if (this.scn) { // the trees' shadows lie on the ground, under everything that stands on it
-      if ((this.scn.wxs?.fog ?? 0) <= 0.5) for (const it of items) if (it.k === 'tree' && (it.d ?? 1e9) < 300) {
+      if ((this.scn.wxs?.fog ?? 0) <= 0.5) for (const it of items) if (it.k === 'tree' && (it.d ?? 1e9) < 120) {
         const { path } = occ.clipFor(/** @type {number} */ (it.d));
         if (path) { ctx.save(); ctx.clip(path); }
         this.scn.shadows(ctx, [{ t: it.t, z: it.z ?? it.t.z, d: /** @type {number} */ (it.d), cy: F.H }]);
