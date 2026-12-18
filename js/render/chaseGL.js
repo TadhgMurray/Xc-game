@@ -186,7 +186,7 @@ void main() {
       float rg = raw.r / max(raw.g, 0.01), bg = raw.b / max(raw.g, 0.01);
       float own = smoothstep(bl * 0.4, bl * 0.7, pl) * (1.0 - (1.0 - smoothstep(0.78, 0.84, rg)) * smoothstep(0.92, 0.97, bg));
       ph *= clamp(pl, bl * 0.86, bl * 1.18) / max(pl, 0.01);
-      float grain = dot(c, vec3(0.3, 0.59, 0.11)) / max(dot(gC, vec3(0.3, 0.59, 0.11)), 0.03);
+      float grain = dot(c, vec3(0.3, 0.59, 0.11)) / max(bl, 0.03);
       c = mix(c, ph * mix(1.0, grain, 0.55), uPg.x * e * own);
     }
   }
@@ -1474,21 +1474,33 @@ export class GroundGL {
    * through the lens, but the near one: a box partly behind the lens is still away to one side if all of it is).
    * @param {Float32Array} P @param {number} i
    */
-  seen(P, i) {
+  /** Precompute frustum plane normals once per frame for fast O(1) AABB culling in seen() and depth(). */
+  prepFrustum() {
     const v = this.v, W = 2 * v.cx, H = Math.max(v.sc.H, v.cyS / 0.44), m = 0.15 * W, F = v.F;
-    const cam = v.cam, cy = v.cy_, sy_ = v.sy_, cp = v.cp_, sp = v.sp_;
-    // (a corner (q0 across, q1 up, q2 ahead) is left of the picture where q0 F / q2 < -(cx + m): q0 F + (cx + m) q2 < 0)
+    const cy = v.cy_, sy_ = v.sy_, cp = v.cp_, sp = v.sp_;
     const kl = v.cx + m, kr = W + m - v.cx, kb = H + m - v.cyS;
-    let behind = 0, left = 0, right = 0, below = 0;
-    for (let c = 0; c < 8; c++) { // (cs3() worked in place: an array a corner was 400 KB a frame)
-      const dx = P[i + 2 + (c & 1 ? 3 : 0)] - cam.x, dy = P[i + 3 + (c & 2 ? 3 : 0)] - cam.y, dz = P[i + 4 + (c & 4 ? 3 : 0)] - cam.z;
-      const fwd = dx * cy + dy * sy_, q0 = dx * sy_ - dy * cy, q1 = fwd * sp + dz * cp, q2 = fwd * cp - dz * sp;
-      if (q2 < NEAR) behind++;
-      if (q0 * F + kl * q2 < 0) left++;
-      if (kr * q2 - q0 * F < 0) right++;
-      if (q1 * F + kb * q2 < 0) below++;
-    }
-    return behind < 8 && left < 8 && right < 8 && below < 8;
+    const fx = cy * cp, fy = sy_ * cp, fz = -sp;
+    const pl = (this._pl ??= new Float64Array(15));
+    pl[0] = v.cam.x; pl[1] = v.cam.y; pl[2] = v.cam.z;
+    pl[3] = fx; pl[4] = fy; pl[5] = fz; // forward (q2)
+    pl[6] = sy_ * F + kl * fx; pl[7] = -cy * F + kl * fy; pl[8] = kl * fz; // left
+    pl[9] = kr * fx - sy_ * F; pl[10] = kr * fy + cy * F; pl[11] = kr * fz; // right
+    const bxy = sp * F + kb * cp;
+    pl[12] = cy * bxy; pl[13] = sy_ * bxy; pl[14] = cp * F + kb * fz; // bottom
+  }
+  seen(P, i) {
+    const pl = this._pl;
+    if (!pl) { this.prepFrustum(); return this.seen(P, i); }
+    const cx = pl[0], cy = pl[1], cz = pl[2];
+    const x0 = P[i + 2] - cx, y0 = P[i + 3] - cy, z0 = P[i + 4] - cz;
+    const x1 = P[i + 5] - cx, y1 = P[i + 6] - cy, z1 = P[i + 7] - cz;
+    // Near plane: max(q2) >= NEAR
+    if (pl[3] * (pl[3] >= 0 ? x1 : x0) + pl[4] * (pl[4] >= 0 ? y1 : y0) + pl[5] * (pl[5] >= 0 ? z1 : z0) < NEAR) return false;
+    // Left, right, bottom planes: max(n . d) >= 0
+    if (pl[6] * (pl[6] >= 0 ? x1 : x0) + pl[7] * (pl[7] >= 0 ? y1 : y0) + pl[8] * (pl[8] >= 0 ? z1 : z0) < 0) return false;
+    if (pl[9] * (pl[9] >= 0 ? x1 : x0) + pl[10] * (pl[10] >= 0 ? y1 : y0) + pl[11] * (pl[11] >= 0 ? z1 : z0) < 0) return false;
+    if (pl[12] * (pl[12] >= 0 ? x1 : x0) + pl[13] * (pl[13] >= 0 ? y1 : y0) + pl[14] * (pl[14] >= 0 ? z1 : z0) < 0) return false;
+    return true;
   }
   /**
    * A grid of the land (gridMesh), each block seen at the coarsest level that strays well under a pixel from the
@@ -1610,13 +1622,12 @@ export class GroundGL {
   }
   /** how far in front of the lens a piece's box's nearest corner is (P[i + 2 ..]) @param {Float32Array} P @param {number} i */
   depth(P, i) {
-    const v = this.v, cam = v.cam;
-    let q = Infinity;
-    for (let c = 0; c < 8; c++) {
-      const dx = P[i + 2 + (c & 1 ? 3 : 0)] - cam.x, dy = P[i + 3 + (c & 2 ? 3 : 0)] - cam.y, dz = P[i + 4 + (c & 4 ? 3 : 0)] - cam.z;
-      q = Math.min(q, (dx * v.cy_ + dy * v.sy_) * v.cp_ - dz * v.sp_);
-    }
-    return q;
+    const pl = this._pl;
+    if (!pl) { this.prepFrustum(); return this.depth(P, i); }
+    const fx = pl[3], fy = pl[4], fz = pl[5];
+    return fx * ((fx >= 0 ? P[i + 2] : P[i + 5]) - pl[0])
+      + fy * ((fy >= 0 ? P[i + 3] : P[i + 6]) - pl[1])
+      + fz * ((fz >= 0 ? P[i + 4] : P[i + 7]) - pl[2]);
   }
   /**
    * Draw the ground as the camera sees it, onto ctx (whose transform is the view's: css pixels at dpr). @param
@@ -1625,6 +1636,7 @@ export class GroundGL {
    */
   draw(ctx, { fogD, fogK, snow, ropeNear = 220 }, pre = false) {
     const v = this.v, sc = v.sc, gl = this.gl, cvs = ctx.canvas, th = sc.theme;
+    this.prepFrustum();
     if (this.cv.width !== cvs.width || this.cv.height !== cvs.height) { this.cv.width = cvs.width; this.cv.height = cvs.height; }
     gl.viewport(0, 0, cvs.width, cvs.height);
     const sky = rgb(th.sky[1]);

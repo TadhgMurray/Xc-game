@@ -86,7 +86,7 @@ const jobs = new Map();
 let jobSeq = 0;
 /** at most this many sprites on the worker at once for a view (each well under a millisecond): what is asked for is
  * never long out of date when it is made */
-const IN_FLIGHT = 24;
+const IN_FLIGHT = 48;
 /** the worker's script: as the page names it (the build gives it a version: scripts/build.mjs), else beside main.js */
 function spriteWorkerUrl() {
   const el = typeof document !== 'undefined' ? document.getElementById('sprite-worker') : null;
@@ -249,7 +249,7 @@ export class PixelPeople {
     if (!this.idle) { this.idle = globalThis.requestIdleCallback((d) => this.makeAhead(d)); this.idleAt = this.frameNo; }
   }
   /** whether sprites of this kind ('b' a runner, 'f' a fan) are made on the worker @param {string} kind */
-  toWorker(kind) { return kind === 'f' && !!spriteWorker(); }
+  toWorker(kind) { return (kind === 'f' || kind === 'b') && !!spriteWorker(); }
   /**
    * whether sprites of this kind are planned this frame: on the worker, while it has room for more; else not while the
    * spare time asked for a frame or more ago hasn't come (a page with none to spare does no more work for it), nor
@@ -259,11 +259,11 @@ export class PixelPeople {
     if (this.toWorker(kind)) return this.going.size < IN_FLIGHT;
     return !!globalThis.requestIdleCallback && (!this.idle || this.idleAt === this.frameNo);
   }
-  /** this frame's fans to the worker, the nearest first, as many as it has room for */
+  /** this frame's runners and fans to the worker, runners first then nearest first, as many as it has room for */
   send() {
     this.sendQ = false;
     const P = this.sends, w = spriteWorker();
-    P.sort((a, b) => b.k - a.k);
+    P.sort((a, b) => (a.spec.kind === 'b' ? 0 : 1) - (b.spec.kind === 'b' ? 0 : 1) || b.k - a.k);
     for (let i = 0; w && i < P.length && this.going.size < IN_FLIGHT; i++) {
       const p = P[i];
       if (this.cache.has(p.key) || this.ahead.has(p.key) || this.going.has(p.key)) continue;
