@@ -1615,8 +1615,8 @@ export class GroundGL {
         useLace();
         gl.uniform2f(uL.uBias, 0, 0);
         gl.uniform3f(uL.uRope, 0, 0, 0);
-        gl.disable(gl.CULL_FACE);
         const split = !m.wire;
+        if (split) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
         this.drawParts(m, split ? 1 : 0, true, maxTreeD);
         if (split) {
           useSolid();
