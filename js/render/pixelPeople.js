@@ -346,29 +346,39 @@ export class PixelPeople {
     /** @type {Record<string, Sprite | undefined>} */
     const last = lasts.get(r) ?? {};
     lasts.set(r, last);
+    const f = this.f || 1;
+    const sizeOk = (/** @type {Sprite | null | undefined} */ o) => !!o && (o.k ?? 0) > 0 && k / (o.k ?? 1) <= 1.6 && (o.k ?? 1) / k <= 1.6;
     const stand = () => {
       const o = last[view + fr];
       return o && Math.abs((o.k ?? 0) - k) < k * 0.12 ? o : null;
     };
-    const sb = stand() ?? last[view + fr] ?? null;
-    const anyCached = sb ?? last[view + '*'] ?? null;
+    const sb = stand() ?? (sizeOk(last[view + fr]) ? last[view + fr] : null) ?? null;
+    const anyCached = sb ?? (sizeOk(last[view + '*']) ? last[view + '*'] : null) ?? null;
     const coarse = !!sb && Math.abs((sb.k ?? 0) / k - 1) > 0.12;
     const hero = r === this.sc.follow || !!r.isPlayer;
-    // Same-team outlined pixel stand-in avoids BOTH the 200-runner main-thread freeze AND plain-cartoon flash
-    // while the worker finishes baking this runner's exact sprite.
-    const tKey = teamKey ? `${view}|${teamKey}` : '';
+    // Same-team outlined pixel stand-in keyed by size band (<=1.4x step) avoids BOTH the
+    // 200-runner main-thread freeze, plain-cartoon flash, AND tiny far sprites blowing up 10-20x
+    // into giant dark/black boxy silhouettes.
+    const kb = Math.round(Math.log2(Math.max(2, k / f)) * 2);
+    const tKey = teamKey ? `${view}|${kb}|${teamKey}` : '';
     const tfKey = tKey ? `${tKey}|${fr}` : '';
-    const teamStand = !anyCached && tKey ? (this.teamAt.get(tfKey) ?? this.teamAt.get(tKey) ?? null) : null;
+    const rawTeam = !anyCached && tKey ? (this.teamAt.get(tfKey) ?? this.teamAt.get(tKey) ?? null) : null;
+    const teamStand = sizeOk(rawTeam) ? rawTeam : null;
     const hasStand = anyCached ?? teamStand;
-    const budget = hero ? Infinity : hasStand ? 4.0 : 8.0;
+    const near = k / f >= 18;
+    const budget = hero ? Infinity : hasStand ? 4.0 : (near ? 12.0 : 8.0);
     const wantBake = hero || (this.bt < budget && (!sb || coarse));
     const s = this.get(key, make, wantBake);
     if (!s) {
       if (queue && !anyCached) queue();
       return hasStand;
     }
-    s.k = k; last[view + fr] = s; last[view + '*'] = s;
-    if (tKey) { this.teamAt.set(tfKey, s); this.teamAt.set(tKey, s); }
+    if (s.k == null) s.k = k;
+    last[view + fr] = s; last[view + '*'] = s;
+    if (tKey) {
+      if (this.teamAt.size > 512) this.teamAt.clear();
+      this.teamAt.set(tfKey, s); this.teamAt.set(tKey, s);
+    }
     return s;
   }
   /**
@@ -381,7 +391,9 @@ export class PixelPeople {
   put(ctx, spr, x, y, kWant = spr.k) {
     const a = this.sc.dpr;
     const ratio = kWant && spr.k ? kWant / spr.k : 1;
-    // within 12% of target size, keep 1:1 so the sprite stays on the crisp FineLayer instead of dropping to coarse proxy
+    // Never blow up a tiny far sprite across the screen (only intentional tooBig sprites scale past 2.5x).
+    if (ratio > 3 && spr.k && spr.k < this.art.height * 0.5) return;
+    // within 3% of target size, keep 1:1 so the sprite stays on the crisp FineLayer instead of dropping to coarse proxy
     const sc = Math.abs(ratio - 1) > 0.03 ? ratio : 1; // never shown at a size not its own
     const X = Math.round(x * a) - spr.ox * sc, Y = Math.round(y * a) - spr.oy * sc;
     // (onto a canvas: its pixels needed on one now)

@@ -583,14 +583,16 @@ function aerialCanvas(id) {
 /** @type {WeakSet<HTMLImageElement>} the photographs decoded (or that couldn't be): ready to draw */ const decoded = new WeakSet();
 /** whether the venue is drawn from the air (its photograph, or Mt. SAC's art) @param {string} id */
 const fromAir = (id) => AERIAL_IDS.has(id) || !!PHOTO_MAPS[id];
-/** the photograph, if it has come (starting it if not) @param {string} id @param {() => void} [again] */
-function photoOf(id, again) {
+/** the photograph, if it has come (starting it if not) @param {string} id @param {() => void} [again] @param {boolean} [prio] */
+function photoOf(id, again, prio = false) {
   if (!PHOTO_MAPS[id] || typeof Image === 'undefined') return null;
   const im = photos.get(id);
   if (im && decoded.has(im) && im.complete && im.naturalWidth) return im;
   if (again) { if (!photoWait.has(id)) photoWait.set(id, new Set()); photoWait.get(id)?.add(again); }
   if (im === undefined) {
     const n = new Image(); photos.set(id, n);
+    n.decoding = 'async';
+    if (prio && 'fetchPriority' in n) /** @type {any} */ (n).fetchPriority = 'high';
     // (decoded off the page's thread before the maps waiting for it are drawn again: drawn first, it was decoded there, in
     // the middle of the menu's first second)
     const ready = () => { decoded.add(n); const w = photoWait.get(id); photoWait.delete(id); for (const f of w ?? []) f(); };
@@ -606,6 +608,19 @@ function photoOf(id, again) {
     try { n.src = new URL(`img/thumb/${id}.webp`, document.baseURI).href; } catch { photos.set(id, null); }
   }
   return null;
+}
+/** Prefetch course thumbnail images in gentle batches so scrolling reveals loaded art immediately. @param {string[]} ids */
+export function preloadThumbs(ids) {
+  if (typeof Image === 'undefined') return;
+  const queue = ids.filter((id) => PHOTO_MAPS[id] && photos.get(id) === undefined);
+  if (!queue.length) return;
+  let i = 0;
+  const pump = () => {
+    const end = Math.min(queue.length, i + 6);
+    for (; i < end; i++) photoOf(queue[i]);
+    if (i < queue.length) setTimeout(pump, 60);
+  };
+  setTimeout(pump, 40);
 }
 /** venues whose card picture is a map drawn from their LiDAR (land shaded, contours, each tree), no photo being free */
 const RELIEF = new Set(['abbotstown', 'belgrade', 'fukuoka', 'holyrood', 'kololo', 'moesgaard', 'parliament']);
@@ -679,7 +694,7 @@ export function drawMap(el, courseIn, opts = {}) {
   const cv = /** @type {HTMLCanvasElement} */ (el), course = /** @type {MapCourse} */ (courseIn);
   const { ctx, W, H } = setupCanvas(cv), dpr = cv.width / Math.max(1, W);
   if (!cv.width || !cv.height) return; // (hidden: drawn when shown)
-  const ph = photoOf(course.id, () => { if (cv.isConnected) drawMap(cv, course, opts); });
+  const ph = photoOf(course.id, () => { if (cv.isConnected) drawMap(cv, course, opts); }, !opts.race);
   const aer = AERIAL_IDS.has(course.id);
   if (!ph && aer && !aerialMod) loadAerials(() => { if (cv.isConnected) drawMap(cv, course, opts); });
   const key = `${course.id}|${W}|${H}|${dpr}|${!!opts.labels}|${!!opts.race}|${course.map.length}|${opts.casing ?? ''}|${ph ? 1 : 0}|${aer && aerialMod ? 1 : 0}`;

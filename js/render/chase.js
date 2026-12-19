@@ -691,11 +691,11 @@ export class ChaseView {
   /** Scene.warmUp: one piece of what the first frame needs a call; true once done */
   warmUp() {
     const sc = this.sc;
-    if (!this.ready && lidarPending(sc.course.id)) return false; // (its land and trees still loading)
-    if (!this.ready) { // a few milliseconds of it a call: all at once it was seconds of a frozen page on the way in
+    if (!this.ready && lidarPending(sc.course.id)) { waitOff(); return false; } // (its land and trees still loading)
+    if (!this.ready) { // build in slices so warm-up completes fast without starving input or rendering
       // (none more this call once it waits on the worker: buildPool.js)
       const g = (this._bs ??= this.buildSteps()), t0 = performance.now();
-      while (performance.now() - t0 < 8) {
+      while (performance.now() - t0 < 16) {
         const r = g.next();
         if (r.done) { this._bs = undefined; break; }
         // (waiting on the worker: the sky and the tree lines meanwhile, which don't need what it makes)

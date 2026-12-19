@@ -117,7 +117,11 @@ export class RaceView {
     if (mode === 'manager' && this.myTeam && !race.onCourse && race.t === 0) setupCoach(race, this.myTeam, store.get(`harrier.coachSpot.${race.course.id}`) ?? undefined);
     /** @type {CoachDesk | null} */
     this.desk = mode === 'manager' && race.onCourse ? new CoachDesk(this) : null;
-    this.root.innerHTML = raceHtml(race, this.unit, MODE_CTRLS[mode](this));
+    this.root.innerHTML = raceHtml(race, this.unit, MODE_CTRLS[mode](this))
+      + '<div class="race-load" id="race-load" hidden>Loading course\u2026</div>';
+    const th = race.course.theme;
+    this.root.style.setProperty('--load-sky', th?.sky?.[1] ?? '#24334a');
+    this.root.style.setProperty('--load-grass', th?.grass ?? '#3b5330');
     app.show('race');
     this.scene = /** @type {RaceScene} */ (new Scene($canvas('.race-cv', this.root)));
     this.scene.setRace(race);
@@ -783,20 +787,19 @@ export class RaceView {
   draw(dt) {
     const { state, mp, scene } = this;
     const warmUp = () => (mp?.warmUp ? mp.warmUp() : scene.warmUp());
-    // a piece a frame while the start sheet is up; through the 3, 2, 1 (still paused) a few pieces a frame; all at once
-    // only if the race is already running
+    // Warm aggressively while the start sheet is up (24 ms/frame) so the course is usually ready
+    // before the player clicks "To the line"; stop immediately when waiting on a worker/GPU.
     const sheet = !!$opt('.sheetc', this.root);
-    // (the 3, 2, 1: no further piece once a frame has had 20 ms of them: three of the longer ones made a long task)
-    if (!state.warm && (sheet || state.paused)) {
-      const t0 = performance.now();
-      for (let k = 0; k < (sheet ? 1 : 3) && !state.warm && (!k || performance.now() - t0 < 20); k++) state.warm = warmUp();
+    if (!state.warm) {
+      const t0 = performance.now(), lim = FILM ? 20000 : (sheet || state.paused ? 24 : 20);
+      while (!(state.warm = warmUp()) && performance.now() - t0 < lim && !waitedSince(t0));
     }
-    // (a running race: as much as a frame can take. Never spun on until done: while a course's land and trees are still
-    // downloading it can't be, and the download can't finish while the page is busy spinning)
-    // (nor once it is waiting on the worker: nothing for the page to do but draw meanwhile; and a frame's worth, not
-    // more: sixty milliseconds a frame was a page that stuttered while it waited)
-    else if (!state.warm) { const t0 = performance.now(); while (!(state.warm = warmUp()) && performance.now() - t0 < (FILM ? 20000 : 16) && !waitedSince(t0)); }
-    if (!state.warm) return;
+    const ld = $opt('#race-load', this.root);
+    if (!state.warm) {
+      if (ld) ld.hidden = sheet;
+      return;
+    }
+    if (ld && !ld.hidden) ld.hidden = true;
     if (!state.warmMarked) { state.warmMarked = true; globalThis.performance?.mark?.('harrier-warm'); } // (for tools timing the way in)
     if (mp?.draw) mp.draw(state.paused ? 0 : dt); else scene.frame(state.paused ? 0 : dt);
   }

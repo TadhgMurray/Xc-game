@@ -5,7 +5,7 @@ import { COURSES, TRACKS, TRACK_EVENTS, eventName, xcDist, courseStats, raceDist
 import { NameBook } from '../sim/naming.js';
 import { Race } from '../sim/race.js';
 import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
-import { drawMap, drawProfile } from '../render/overview.js';
+import { drawMap, drawProfile, preloadThumbs } from '../render/overview.js';
 import { runRace } from './raceScreen.js';
 import { factsRow } from './facts.js';
 import { RELAYS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, relayEventsFor } from '../sim/relay.js';
@@ -75,6 +75,19 @@ let thumbObs = null;
 const paintCourseThumbs = () => {
   thumbObs?.disconnect();
   const cvs = $$('canvas[data-map]');
+  /** @type {HTMLElement[]} */ const rateQueue = [];
+  let rateTimer = 0;
+  const pumpRates = () => {
+    rateTimer = 0;
+    const t0 = performance.now();
+    while (rateQueue.length && performance.now() - t0 < 8) {
+      const el = rateQueue.shift();
+      if (!el?.isConnected || el.innerHTML) continue;
+      const c = COURSES.find((x) => x.id === el.dataset.crate);
+      if (c) el.innerHTML = crateHtml(cardRating(c, /** @type {DivKey} */ (el.dataset.div)));
+    }
+    if (rateQueue.length) rateTimer = window.setTimeout(pumpRates, 16);
+  };
   const paintOne = (/** @type {HTMLCanvasElement} */ cv) => {
     if (cv.dataset.painted) return true;
     if (!cv.isConnected || !cv.clientWidth || !cv.offsetParent) return false;
@@ -82,8 +95,8 @@ const paintCourseThumbs = () => {
     drawMap(cv, courseOf(String(cv.dataset.map)), { casing: 'rgba(255,255,255,0.55)' });
     const card = cv.closest('.ccard'), el = card?.querySelector('[data-crate]');
     if (el instanceof HTMLElement && !el.innerHTML) {
-      const c = COURSES.find((x) => x.id === el.dataset.crate);
-      if (c) el.innerHTML = crateHtml(cardRating(c, /** @type {DivKey} */ (el.dataset.div)));
+      rateQueue.push(el);
+      if (!rateTimer) rateTimer = window.setTimeout(pumpRates, 0);
     }
     return true;
   };
@@ -94,7 +107,7 @@ const paintCourseThumbs = () => {
         const cv = /** @type {HTMLCanvasElement} */ (e.target);
         if (paintOne(cv)) obs.unobserve(cv);
       }
-    }, { rootMargin: '200px' });
+    }, { rootMargin: '600px' });
     for (const cv of cvs) thumbObs.observe(cv);
     // Paint any cards already visible once layout settles (handles screen-switch timing)
     requestAnimationFrame(() => {
@@ -102,8 +115,10 @@ const paintCourseThumbs = () => {
       for (const cv of cvs) {
         if (cv.dataset.painted || !cv.isConnected) continue;
         const r = cv.getBoundingClientRect();
-        if (r.width > 0 && r.bottom >= -200 && r.top <= vh + 200 && paintOne(cv)) thumbObs?.unobserve(cv);
+        if (r.width > 0 && r.bottom >= -600 && r.top <= vh + 600 && paintOne(cv)) thumbObs?.unobserve(cv);
       }
+      // Gently prefetch the remaining course thumbnails so scrolling shows images instantly
+      preloadThumbs(cvs.map((cv) => String(cv.dataset.map)));
     });
   } else {
     trickle(cvs.map((cv) => () => { paintOne(/** @type {HTMLCanvasElement} */ (cv)); }));

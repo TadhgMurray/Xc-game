@@ -222,8 +222,10 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .band-in:has(> .me-card) { align-items: end !important; }
 
 /* ---------- race HUD: the timing board ---------- */
-#scr-race { background: #000; }
+#scr-race { background: linear-gradient(180deg, var(--load-sky, #24334a) 0%, var(--load-sky, #24334a) 44%, var(--load-grass, #3b5330) 44%, var(--load-grass, #3b5330) 100%); }
 .race-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.race-load { position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%); background: rgba(21, 27, 46, .88); color: #fff; font: 700 15px/1 var(--text); letter-spacing: .04em; text-transform: uppercase; padding: 10px 16px; border: 2px solid #070a14; box-shadow: 4px 4px 0 0 #070a14; pointer-events: none; z-index: 3; }
+.race-load[hidden] { display: none; }
 .hud { position: absolute; inset: 0; pointer-events: none; color: #fff; font-family: var(--text); }
 .hud > * { pointer-events: auto; }
 .hud-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: flex-start; gap: 0; padding: 10px 12px; pointer-events: none; user-select: none; -webkit-user-select: none; }
