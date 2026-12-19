@@ -356,7 +356,7 @@ export class PixelPeople {
     const anyCached = sb ?? last[view + '*'] ?? null;
     const coarse = !!sb && Math.abs((sb.k ?? 0) / k - 1) > 0.12;
     const hero = r === this.sc.follow || !!r.isPlayer;
-    const wantBake = hero || (this.bt < 4.0 && (!sb || coarse)) || (!anyCached && this.n < 4);
+    const wantBake = hero || !anyCached || (this.bt < 4.0 && (!sb || coarse));
     const s = this.get(key, make, wantBake);
     if (!s) return anyCached;
     s.k = k; last[view + fr] = s; last[view + '*'] = s;
