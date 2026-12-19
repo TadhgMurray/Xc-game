@@ -56,29 +56,12 @@ void main(){
   vec4 m=texelFetch(lut,ivec2(((i.b&7)<<6)+i.r,((i.b>>3)<<6)+i.g),0);
   fc=vec4(m.a>0.5?m.rgb:o,1.0);
 }`;
-// WebGL 2 fused snapEdges + palette LUT + FineLayer runner composite (eliminates getImageData/putImageData
-// GPU->CPU stall in Chase/Side views on real GPUs whenever fine-pixel runners are on screen).
-const FS2_FINE = `#version 300 es
+// WebGL 2 fine-runner composite pass (runs after FS2 writes quantized+snapped art pixels into quantFBO,
+// cutting snapEdges + LUT texture work by f*f = 9x on real GPUs while keeping zero readback).
+const FS2_COMP = `#version 300 es
 precision mediump float;
-uniform sampler2D art;uniform sampler2D lut;uniform sampler2D proxy;uniform sampler2D fine;
+uniform sampler2D art;uniform sampler2D quant;uniform sampler2D proxy;uniform sampler2D fine;
 uniform ivec2 sz;uniform int f;out vec4 fc;
-vec3 side(vec3 c,vec3 a,vec3 b,inout float best,inout vec3 o){
-  vec3 e=b-a;float L=dot(e,e);
-  if(L<0.0225||L<=best)return o;
-  float t=dot(c-a,e)/L;
-  if(t<0.08||t>0.92)return o;
-  vec3 r=c-(a+t*e);
-  if(dot(r,r)>0.0036)return o;
-  best=L;return t<0.5?a:b;
-}
-vec3 quantAt(ivec2 q){
-  vec3 c=texelFetch(art,q,0).rgb;float best=0.0;vec3 o=c;
-  o=side(c,texelFetch(art,ivec2(max(q.x-1,0),q.y),0).rgb,texelFetch(art,ivec2(min(q.x+1,sz.x-1),q.y),0).rgb,best,o);
-  o=side(c,texelFetch(art,ivec2(q.x,max(q.y-1,0)),0).rgb,texelFetch(art,ivec2(q.x,min(q.y+1,sz.y-1)),0).rgb,best,o);
-  ivec3 i=ivec3(o*255.0+0.5)>>2;
-  vec4 m=texelFetch(lut,ivec2(((i.b&7)<<6)+i.r,((i.b>>3)<<6)+i.g),0);
-  return m.a>0.5?m.rgb:o;
-}
 bool cellVis(ivec2 q){
   vec4 p=texelFetch(proxy,q,0);
   if(p.a<0.5)return false;
@@ -88,6 +71,8 @@ bool cellVis(ivec2 q){
 void main(){
   ivec2 fq=ivec2(int(gl_FragCoord.x),sz.y*f-1-int(gl_FragCoord.y));
   ivec2 q=fq/f;
+  // Pass 1 (quantFBO) stores art rows flipped vertically relative to gl_FragCoord.y in Pass 2
+  ivec2 qq=ivec2(q.x,sz.y-1-q.y);
   vec4 fn=texelFetch(fine,fq,0);
   vec4 p=texelFetch(proxy,q,0);
   bool vis=p.a>0.5&&all(lessThanEqual(abs(texelFetch(art,q,0).rgb-p.rgb),vec3(0.012)));
@@ -99,7 +84,6 @@ void main(){
       if(adj){fc=vec4(fn.rgb,1.0);return;}
     }
   } else if(vis){
-    // Transparent fine pixel inside a runner's own art cell: pull nearest non-self neighbor
     ivec2 sub=fq-q*f;
     int dx=sub.x*2+1<f?-1:1, dy=sub.y*2+1<f?-1:1;
     int ex=dx<0?sub.x:(f-1-sub.x), ey=dy<0?sub.y:(f-1-sub.y);
@@ -108,10 +92,10 @@ void main(){
     ivec2 cand[5]=ivec2[5](q+n1,q+n2,q+ivec2(dx,dy),q-n1,q-n2);
     for(int k=0;k<5;k++){
       ivec2 c=cand[k];
-      if(c.x>=0&&c.y>=0&&c.x<sz.x&&c.y<sz.y&&!cellVis(c)){fc=vec4(quantAt(c),1.0);return;}
+      if(c.x>=0&&c.y>=0&&c.x<sz.x&&c.y<sz.y&&!cellVis(c)){fc=texelFetch(quant,ivec2(c.x,sz.y-1-c.y),0);return;}
     }
   }
-  fc=vec4(quantAt(q),1.0);
+  fc=texelFetch(quant,qq,0);
 }`;
 
 let ok = /** @type {boolean | null} */ (null);
@@ -182,6 +166,9 @@ export class GpuQuant {
     };
     this.pr = pr; this.buf = buf; this.sh = sh;
     /** @type {WebGLProgram | null} */ this.prF = null;
+    /** @type {WebGLFramebuffer | null} */ this.quantFBO = null;
+    /** @type {WebGLTexture | null} */ this.quantTex = null;
+    this.quantW = 0; this.quantH = 0;
     /** @type {WebGLTexture | null} */ this.proxyTex = null;
     /** @type {WebGLTexture | null} */ this.fineTex = null;
     this.proxyW = 0; this.proxyH = 0; this.fineW = 0; this.fineH = 0;
@@ -268,6 +255,7 @@ export class GpuQuant {
   render(art) {
     const gl = this.gl, c = this.canvas;
     if (!this.built) this.build();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.useProgram(this.pr);
     if (c.width !== art.width || c.height !== art.height) {
       c.width = art.width; c.height = art.height;
@@ -285,8 +273,9 @@ export class GpuQuant {
     return c;
   }
   /**
-   * Fused WebGL 2 snapEdges + palette LUT + FineLayer compositing onto this.canvas (art.width*f x art.height*f).
-   * Eliminates getImageData/putImageData GPU->CPU stalls in Chase/Side views on real GPUs when runners are visible.
+   * 2-pass WebGL 2 pipeline onto this.canvas (art.width*f x art.height*f):
+   *   Pass 1 (art res): FS2 runs snapEdges + palette LUT once per art pixel into quantFBO (f*f = 9x less work).
+   *   Pass 2 (fine res): FS2_COMP composites crisp FineLayer runners over pre-quantized quantTex with exact occlusion.
    * Caller must ensure this.gl2 is true and all records in L.recs have alpha === 1.
    * @param {HTMLCanvasElement} art @param {import('./pixelFine.js').FineLayer} L @returns {HTMLCanvasElement}
    */
@@ -297,7 +286,7 @@ export class GpuQuant {
     if (!this.prF) {
       const pr = /** @type {WebGLProgram} */ (gl.createProgram());
       gl.attachShader(pr, this.sh(gl.VERTEX_SHADER, VS2));
-      gl.attachShader(pr, this.sh(gl.FRAGMENT_SHADER, FS2_FINE));
+      gl.attachShader(pr, this.sh(gl.FRAGMENT_SHADER, FS2_COMP));
       gl.linkProgram(pr);
       if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr) ?? 'fine link');
       gl.useProgram(pr);
@@ -305,7 +294,7 @@ export class GpuQuant {
       const loc = gl.getAttribLocation(pr, 'p');
       gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
       gl.uniform1i(gl.getUniformLocation(pr, 'art'), 0);
-      gl.uniform1i(gl.getUniformLocation(pr, 'lut'), 1);
+      gl.uniform1i(gl.getUniformLocation(pr, 'quant'), 1);
       gl.uniform1i(gl.getUniformLocation(pr, 'proxy'), 2);
       gl.uniform1i(gl.getUniformLocation(pr, 'fine'), 3);
       this.fSzLoc = gl.getUniformLocation(pr, 'sz');
@@ -316,13 +305,12 @@ export class GpuQuant {
         for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
         return t;
       };
-      this.proxyTex = mkTex(2); this.fineTex = mkTex(3);
+      this.quantTex = mkTex(4);
+      this.proxyTex = mkTex(2);
+      this.fineTex = mkTex(3);
+      this.quantFBO = gl.createFramebuffer();
       this.prF = pr;
     }
-    gl.useProgram(this.prF);
-    if (c.width !== FW || c.height !== FH) { c.width = FW; c.height = FH; }
-    gl.viewport(0, 0, FW, FH);
-    gl.uniform2i(this.fSzLoc, W, H); gl.uniform1i(this.fFLoc, f);
     this.syncLut();
     // Upload art texture GPU->GPU (zero readback)
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.artTex);
@@ -331,7 +319,22 @@ export class GpuQuant {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art);
       this.artW = W; this.artH = H;
     } else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, art);
-    // Write fine pixels (opaque only, back-to-front) into L.buf and clear previous frame's proxy/fine dirty rows
+    // Ensure quantFBO storage matches art resolution
+    if (this.quantW !== W || this.quantH !== H) {
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.quantTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.quantFBO);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.quantTex, 0);
+      this.quantW = W; this.quantH = H;
+    }
+    // Pass 1: quantize + snapEdges once per art pixel into quantFBO
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.quantFBO);
+    gl.viewport(0, 0, W, H);
+    gl.useProgram(this.pr);
+    gl.uniform2i(this.pxLoc, W, H);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // Write fine pixels (opaque only, back-to-front) into L.buf and touched proxy cells into proxyBuf
     const id = L.id, col = L.col, buf = L.buf;
     if (!this.proxyBuf || this.proxyBuf.length !== W * H) this.proxyBuf = new Uint32Array(W * H);
     const pBuf = this.proxyBuf;
@@ -363,11 +366,18 @@ export class GpuQuant {
         }
       }
     }
-    // Expand upload span to also wipe previous frame's rows on the GPU
+    // Pass 2: composite fine runners over pre-quantized art at fine resolution
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (c.width !== FW || c.height !== FH) { c.width = FW; c.height = FH; }
+    gl.viewport(0, 0, FW, FH);
+    gl.useProgram(this.prF);
+    gl.uniform2i(this.fSzLoc, W, H); gl.uniform1i(this.fFLoc, f);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.quantTex);
     const pUp0 = Math.min(ay0, this.proxyRows[0]), pUp1 = Math.max(ay1, this.proxyRows[1]);
     const fUp0 = Math.min(fy0, this.fineRows[0]), fUp1 = Math.max(fy1, this.fineRows[1]);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.proxyTex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     if (this.proxyW !== W || this.proxyH !== H) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(pBuf.buffer));
       this.proxyW = W; this.proxyH = H;
