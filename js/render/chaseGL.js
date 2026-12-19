@@ -962,15 +962,13 @@ export class GroundGL {
     const nearJ = this.nearJob(), osm = lidarOf(sc.course.id)?.osm;
     const osmJ = osm ? this.job('osmGeom', [osm, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }]) : null;
     const Lp = lidarOf(sc.course.id), im = Lp?.photo, noPhoto = !im || /** @type {any} */ (globalThis).__noPhoto;
-    // (the photo's bytes as the page fetched them, where it kept them: not fetched again)
-    const photoJ = !noPhoto && 'src' in im ? this.job('photoBytes', [Lp.bytes ?? im.src]) : null;
     if (!noPhoto) yield* this.photoTintSteps(); // (first: photoPix, for the trees, changes it)
     const treeJ = yield* this.treeJob();
     const T = cached(`tiles|${v.scn?.bk ?? sc.course.id}`, () => makeTiles(th, sc.gfx === 'real', v.scn?.seed ?? 1));
     yield;
     /** @type {Record<string, WebGLTexture>} */ const tex = {};
     for (const [k, c] of Object.entries(T)) { tex[k] = this.texture(c); yield; }
-    this.photo = yield* this.photoOf(photoJ);
+    this.photo = yield* this.photoOf(null);
     yield;
     if (!(yield* this.linkSteps())) return; // (the programs, before the first mesh's corners are laid out for them)
     const near = yield* this.wait(nearJ);

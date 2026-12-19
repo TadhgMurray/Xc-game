@@ -12,6 +12,7 @@ import { RELAYS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, 
 import { courseRating, courseParts, secText, REF5K } from '../sim/rating.js';
 import { hasLidar, LIDAR_CREDIT, loadLidar } from '../render/lidar.js';
 import { warmWorkers } from '../render/buildPool.js';
+import { preloadChase } from '../render/scene.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
@@ -245,6 +246,7 @@ export function quickRace(app, preset = {}) {
     // (a hand on the way to the start line: the course picked is fetched now, if it wasn't when it was picked)
     const go = $('#q-go'), ahead = () => { if (st.kind !== 'track') ready(st.course); };
     go.addEventListener('pointerenter', ahead, { once: true }); go.addEventListener('focus', ahead, { once: true });
+    if (st.kind !== 'track') preloadChase();
   };
   render();
   const page = $('#scr-page'), typed = () => /** @type {HTMLInputElement | null} */ ($opt('#q-name'))?.value ?? '';
@@ -273,10 +275,10 @@ export function quickRace(app, preset = {}) {
 
 /**
  * What a race at a cross country course will want before its first picture, on its way as soon as the course is picked
- * rather than once the start sheet is up: the venue's land, trees and photo from the air (lidar.js), and the workers
- * the behind view is made on (buildPool.js). @param {string} id
+ * rather than once the start sheet is up: the venue's land, trees and photo from the air (lidar.js), the 3D chase
+ * modules (scene.js), and the workers the behind view is made on (buildPool.js). @param {string} id
  */
-function ready(id) { loadLidar(id); warmWorkers(); }
+function ready(id) { loadLidar(id); preloadChase(); warmWorkers(); }
 
 /** @param {App} app @param {QuickState} st */
 function start(app, st) {

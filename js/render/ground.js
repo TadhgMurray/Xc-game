@@ -165,62 +165,64 @@ export function* solveGround(pts, { C = 4, pad = 120, base = null, bend = GROUND
             (P.R[(b + 1) * M + a] * (1 - u) + P.R[(b + 1) * M + a + 1] * u) * v;
       }
     }
-    // each point's corners and their shares
-    const I = new Int32Array(n), U = new Float64Array(n), V = new Float64Array(n);
+    // each point's corners and their precomputed bilinear weights
+    const I = new Int32Array(n), A0 = new Float64Array(n), A1 = new Float64Array(n), A2 = new Float64Array(n), A3 = new Float64Array(n);
+    const b = new Float64Array(N), D = new Float64Array(N);
     for (let k = 0; k < n; k++) {
       const fx = (pts[4 * k] - x0) / c, fy = (pts[4 * k + 1] - y0) / c;
       const i = Math.min(nx - 1, Math.floor(fx)), j = Math.min(ny - 1, Math.floor(fy));
-      I[k] = j * N1 + i; U[k] = fx - i; V[k] = fy - j;
+      const u = fx - i, v = fy - j, q = j * N1 + i, wk = w[k], ft = wk * t[k];
+      const a0 = (1 - u) * (1 - v), a1 = u * (1 - v), a2 = (1 - u) * v, a3 = u * v;
+      I[k] = q; A0[k] = a0; A1[k] = a1; A2[k] = a2; A3[k] = a3;
+      b[q] += ft * a0; b[q + 1] += ft * a1; b[q + N1] += ft * a2; b[q + N1 + 1] += ft * a3;
+      D[q] += wk * a0 * a0; D[q + 1] += wk * a1 * a1; D[q + N1] += wk * a2 * a2; D[q + N1 + 1] += wk * a3 * a3;
     }
     // bending against fitting: the same stiffness in meters whatever the size of cell
-    const lam = bend / (c * c), mu = stretch, eps = 1e-6;
+    const lam = bend / (c * c), mu = stretch, eps = 1e-6, diag = 20 * lam + 4 * mu + eps;
+    for (let q = 0; q < N; q++) D[q] = 1 / (D[q] + diag);
     const Lap = new Float64Array(N);
     /** out = A r: the points' fit, the bending (the laplacian's square), and a whisker pulling to the mean */
     const A = (/** @type {Float64Array} */ r, /** @type {Float64Array} */ out) => {
       out.fill(0);
       for (let k = 0; k < n; k++) {
-        const q = I[k], u = U[k], v = V[k], a = (1 - u) * (1 - v), b = u * (1 - v), cc = (1 - u) * v, d = u * v;
-        const f = w[k] * (a * r[q] + b * r[q + 1] + cc * r[q + N1] + d * r[q + N1 + 1]);
-        out[q] += f * a; out[q + 1] += f * b; out[q + N1] += f * cc; out[q + N1 + 1] += f * d;
+        const q = I[k], a0 = A0[k], a1 = A1[k], a2 = A2[k], a3 = A3[k];
+        const f = w[k] * (a0 * r[q] + a1 * r[q + 1] + a2 * r[q + N1] + a3 * r[q + N1 + 1]);
+        out[q] += f * a0; out[q + 1] += f * a1; out[q + N1] += f * a2; out[q + N1 + 1] += f * a3;
       }
-      Lap.fill(0);
-      for (let j = 1; j < ny; j++) for (let i = 1; i < nx; i++) {
-        const q = j * N1 + i;
-        Lap[q] = r[q - 1] + r[q + 1] + r[q - N1] + r[q + N1] - 4 * r[q];
+      for (let j = 1; j < ny; j++) {
+        let q = j * N1 + 1;
+        const end = q + nx - 1;
+        for (; q < end; q++) Lap[q] = (r[q - 1] + r[q + 1] + r[q - N1] + r[q + N1] - 4 * r[q]) * lam;
       }
-      for (let j = 1; j < ny; j++) for (let i = 1; i < nx; i++) {
-        const q = j * N1 + i, L = Lap[q] * lam;
-        out[q] -= 4 * L; out[q - 1] += L; out[q + 1] += L; out[q - N1] += L; out[q + N1] += L;
+      for (let j = 1; j < ny; j++) {
+        let q = j * N1 + 1;
+        const end = q + nx - 1;
+        for (; q < end; q++) {
+          const L = Lap[q];
+          out[q] -= 4 * L; out[q - 1] += L; out[q + 1] += L; out[q - N1] += L; out[q + N1] += L;
+        }
       }
-      for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { // stretching: each edge between corners
-        const q = j * N1 + i;
-        if (i < nx) { const e = mu * (r[q] - r[q + 1]); out[q] += e; out[q + 1] -= e; }
-        if (j < ny) { const e = mu * (r[q] - r[q + N1]); out[q] += e; out[q + N1] -= e; }
+      for (let j = 0; j <= ny; j++) {
+        let q = j * N1;
+        const end = q + nx;
+        for (; q < end; q++) { const e = mu * (r[q] - r[q + 1]); out[q] += e; out[q + 1] -= e; }
+      }
+      for (let j = 0; j < ny; j++) {
+        let q = j * N1;
+        const end = q + N1;
+        for (; q < end; q++) { const e = mu * (r[q] - r[q + N1]); out[q] += e; out[q + N1] -= e; }
       }
       for (let q = 0; q < N; q++) out[q] += eps * r[q];
     };
-    const b = new Float64Array(N);
-    for (let k = 0; k < n; k++) {
-      const q = I[k], u = U[k], v = V[k], f = w[k] * t[k];
-      b[q] += f * (1 - u) * (1 - v); b[q + 1] += f * u * (1 - v); b[q + N1] += f * (1 - u) * v; b[q + N1 + 1] += f * u * v;
-    }
     // conjugate gradients, Jacobi-preconditioned
-    const D = new Float64Array(N);
-    { // the diagonal: the points' share squared, the bending's 20 (fewer at the edge)
-      for (let k = 0; k < n; k++) {
-        const q = I[k], u = U[k], v = V[k];
-        D[q] += w[k] * ((1 - u) * (1 - v)) ** 2; D[q + 1] += w[k] * (u * (1 - v)) ** 2;
-        D[q + N1] += w[k] * ((1 - u) * v) ** 2; D[q + N1 + 1] += w[k] * (u * v) ** 2;
-      }
-      for (let q = 0; q < N; q++) D[q] += 20 * lam + 4 * mu + eps;
-    }
     const r = new Float64Array(N), z = new Float64Array(N), p = new Float64Array(N), Ap = new Float64Array(N);
     A(R, Ap);
-    let bn = 0;
-    for (let q = 0; q < N; q++) { r[q] = b[q] - Ap[q]; z[q] = r[q] / D[q]; p[q] = z[q]; bn += b[q] * b[q]; }
-    let rz = 0;
-    for (let q = 0; q < N; q++) rz += r[q] * z[q];
-    const iters = prev ? 120 : 400;
+    let bn = 0, rz = 0;
+    for (let q = 0; q < N; q++) {
+      const rq = b[q] - Ap[q], zq = rq * D[q];
+      r[q] = rq; z[q] = zq; p[q] = zq; bn += b[q] * b[q]; rz += rq * zq;
+    }
+    const iters = !prev ? 400 : (c === C && N > 40000 ? 24 : 120), stop = 1e-10 * (bn || 1);
     for (let it = 0; it < iters; it++) {
       if (!(it & 3)) yield;
       A(p, Ap);
@@ -229,10 +231,10 @@ export function* solveGround(pts, { C = 4, pad = 120, base = null, bend = GROUND
       if (!(pAp > 0)) break;
       const al = rz / pAp;
       let rn = 0;
-      for (let q = 0; q < N; q++) { R[q] += al * p[q]; r[q] -= al * Ap[q]; rn += r[q] * r[q]; }
-      if (rn < 1e-12 * (bn || 1)) break;
+      for (let q = 0; q < N; q++) { R[q] += al * p[q]; const rq = r[q] - al * Ap[q]; r[q] = rq; rn += rq * rq; }
+      if (rn < stop) break;
       let rz2 = 0;
-      for (let q = 0; q < N; q++) { z[q] = r[q] / D[q]; rz2 += r[q] * z[q]; }
+      for (let q = 0; q < N; q++) { const zq = r[q] * D[q]; z[q] = zq; rz2 += r[q] * zq; }
       const be = rz2 / rz; rz = rz2;
       for (let q = 0; q < N; q++) p[q] = z[q] + be * p[q];
     }

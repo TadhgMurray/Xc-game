@@ -33,7 +33,7 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
 /**
  * @typedef {{ cam: Cam | null, camT: number, pickT: number, spectating: boolean, speed: number, paused: boolean, acc: number,
  *   lastEv: number, raf: number, ended: boolean, autoSlowed: boolean, boardT: number, tab: string, playerDoneShown: boolean,
- *   userSpeedAt: number, countdown: number, contact: number, viewBefore?: string, wxText?: string, ch?: number,
+ *   userSpeedAt: number, countdown: number, pendingCountdown?: boolean, contact: number, viewBefore?: string, wxText?: string, ch?: number,
  *   startOver?: boolean, roomT?: number | null, lasting?: Partial<Record<string, number>>, warm?: boolean, warmMarked?: boolean, doneAt?: number,
  *   turnPaused?: boolean }} State
  * @typedef {{ app: App, race: Race, root: HTMLElement, scene: RaceScene, state: State, overlay: (html: string) => HTMLElement,
@@ -504,7 +504,16 @@ export class RaceView {
   countdown() {
     const { state, root } = this;
     clearInterval(this._cdTimer);
-    if (FILM) { this.closeOverlay(); state.countdown = 0; state.paused = false; return; } // a film runs on its own clock: no 3, 2, 1 over it
+    if (FILM) { this.closeOverlay(); state.pendingCountdown = false; state.countdown = 0; state.paused = false; return; } // a film runs on its own clock: no 3, 2, 1 over it
+    if (!state.warm) {
+      this.closeOverlay();
+      state.pendingCountdown = true;
+      state.countdown = 0;
+      const ld = $opt('#race-load', root);
+      if (ld) ld.hidden = false;
+      return;
+    }
+    state.pendingCountdown = false;
     state.countdown = 3;
     const ov = this.overlay(`<div class="countdown">3</div>`); ov.style.background = 'transparent';
     const t = window.setInterval(() => {
@@ -520,6 +529,7 @@ export class RaceView {
   }
   finishNow = () => {
     if (this.mp?.canFinish && !this.mp.canFinish()) return;
+    this.state.pendingCountdown = false;
     this.state.paused = true; autoRest(this.race); this.race.simulateToEnd(0.25); this.end();
   };
   end = () => {
@@ -531,7 +541,7 @@ export class RaceView {
   };
   cleanup = () => {
     const { root } = this;
-    clearInterval(this._cdTimer); this._cdTimer = undefined; this.state.countdown = 0;
+    clearInterval(this._cdTimer); this._cdTimer = undefined; this.state.pendingCountdown = false; this.state.countdown = 0;
     cancelAnimationFrame(this.state.raf); sound.end();
     window.removeEventListener('keydown', this.onKey);
     document.removeEventListener('visibilitychange', this.onHide);
@@ -802,6 +812,7 @@ export class RaceView {
     if (ld && !ld.hidden) ld.hidden = true;
     if (!state.warmMarked) { state.warmMarked = true; globalThis.performance?.mark?.('harrier-warm'); } // (for tools timing the way in)
     if (mp?.draw) mp.draw(state.paused ? 0 : dt); else scene.frame(state.paused ? 0 : dt);
+    if (state.pendingCountdown) this.countdown();
   }
   playerDone() {
     const { state, race, P, mp } = this;
@@ -821,7 +832,7 @@ const SIM_FRAME = 0.05, SIM_OWED = 0.25;
 /** @param {Mode} mode @param {number} [speed] @returns {State} */
 const initState = (mode, speed) => ({ cam: mode === 'watch' ? 'dir' : null, camT: 0, pickT: 0, spectating: mode === 'watch',
   speed: speed ?? (mode === 'player' ? 2 : 4), paused: true, acc: 0, lastEv: 0, raf: 0, ended: false, autoSlowed: false,
-  boardT: 0, tab: 'ind', playerDoneShown: false, userSpeedAt: 0, countdown: 0, contact: 0 });
+  boardT: 0, tab: 'ind', playerDoneShown: false, userSpeedAt: 0, countdown: 0, pendingCountdown: false, contact: 0 });
 /** @param {HTMLElement} b @param {PointerEvent} e */
 const capture = (b, e) => { if ('setPointerCapture' in b) b.setPointerCapture(e.pointerId); };
 

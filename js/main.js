@@ -227,7 +227,7 @@ const loadAttractMods = () => (attractModsP ??= Promise.all([
 })));
 
 const attract = {
-  raf: 0, t0: 0, idx: Math.floor(Math.random() * 100), age: 0, fade: 0, cap: '', later: false,
+  raf: 0, t0: 0, idx: Math.floor(Math.random() * 100), age: 0, fade: 0, cap: '', later: false, shown: false,
   /** @type {Scene | null} */ scene: null,
   /** @type {Race | null} */ race: null,
   /** @type {Generator<void, void> | null} the next race, made a piece at a time (nextSteps) */ pend: null,
@@ -237,23 +237,19 @@ const attract = {
   /** @type {(() => void) | null} */ onResize: null,
   start() {
     if (this.raf) return;
-    // the first time, once the menu is on screen: getting a race to its first picture takes
-    // most of a second on a phone, and the menu needn't wait for it
+    // Start importing attract modules immediately (async, non-blocking) so the title scene appears fast.
     const scene = this.scene;
     if (!scene || !this.mods) {
       if (this.later) return;
       this.later = true;
-      requestAnimationFrame(() => setTimeout(async () => {
-        try {
-          const mods = await loadAttractMods();
-          this.mods = mods;
-          this.later = false;
-          if (!el('#scr-title').classList.contains('on')) return; // gone from the title meanwhile
-          // (only ever the side view: none of the megabytes of a venue's land and photo the behind view draws)
-          this.scene = new mods.Scene(/** @type {HTMLCanvasElement} */ (el('#attract')), { noPrewarm: true, sideOnly: true });
-          this.start();
-        } catch (e) { this.later = false; console.error(e); }
-      }, 0));
+      loadAttractMods().then((mods) => {
+        this.mods = mods;
+        this.later = false;
+        if (!el('#scr-title').classList.contains('on')) return; // gone from the title meanwhile
+        // (only ever the side view: none of the megabytes of a venue's land and photo the behind view draws)
+        this.scene = new mods.Scene(/** @type {HTMLCanvasElement} */ (el('#attract')), { noPrewarm: true, sideOnly: true });
+        this.start();
+      }).catch((e) => { this.later = false; console.error(e); });
       return;
     }
     // frame the race in the part of the screen the menu panel leaves showing, so nobody is cut
@@ -267,15 +263,16 @@ const attract = {
     if (!this.ro && wrap) { this.ro = new ResizeObserver(fit); this.ro.observe(wrap); }
     // (made a few milliseconds a frame by the loop: all at once it was a fifth of a second of a frozen menu)
     this.pend = this.nextSteps(scene);
+    this.shown = false;
     let last = performance.now();
     /** @param {number} now */
     const loop = (now) => {
       this.raf = requestAnimationFrame(loop);
-      // the next race, a few milliseconds of it every frame (the one on screen runs on meanwhile)
-      for (const t0 = performance.now(); this.pend && performance.now() - t0 < 8;) if (this.pend.next().done) this.pend = null;
-      // drawn at 30 frames a second: it's behind the menu, and half the work keeps a phone
-      // sitting on the title cool
-      if (now - last < 1000 / 30 - 4) return;
+      // Use a generous slice until the first frame is on screen; then drop back to 8 ms background building.
+      const buildMs = this.shown ? 8 : 20;
+      for (const t0 = performance.now(); this.pend && performance.now() - t0 < buildMs;) if (this.pend.next().done) this.pend = null;
+      // Once the first frame has drawn, cap to 30 FPS to keep phones cool behind the menu.
+      if (this.shown && now - last < 1000 / 30 - 4) return;
       // a frame stamped before start() ran is not a step back
       const dt = clamp((now - last) / 1000, 0, 0.1); last = now;
       this.tick(scene, dt);
@@ -288,12 +285,17 @@ const attract = {
   tick(scene, dt) {
     const race = this.race;
     if (!race || !scene.hasRace) return;
-    // a new race's scenery is made a piece a frame (the last picture held meanwhile), not in one frozen frame
-    if (!scene.warmUp()) return;
+    // Before the first paint, warm multiple steps per frame (up to 24 ms) so the live scene appears quickly.
+    if (!this.shown) {
+      let ok = false;
+      for (const t0 = performance.now(); !(ok = scene.warmUp()) && performance.now() - t0 < 24;);
+      if (!ok) return;
+    } else if (!scene.warmUp()) return;
     const simDt = dt * 1.5, n = Math.max(1, Math.ceil(simDt / 0.1));
     for (let i = 0; i < n && !race.done; i++) race.step(simDt / n);
     scene.timeScale = 1.5;
     scene.frame(dt);
+    this.shown = true;
     this.fadeOut(scene.cv, dt);
     this.age += dt;
     if ((this.age > 24 || race.done) && !this.pend) this.pend = this.nextSteps(scene);
@@ -330,9 +332,10 @@ const attract = {
     const { Race, makeField, scoringFor, COURSES, raceDistance } = this.mods;
     const rng = new RNG(), course = COURSES[this.idx++ % COURSES.length];
     const divKey = rng.pick(DIV_KEYS), tier = TIER_OF[divKey];
+    const first = !this.race;
     // fields.js infers its options from the defaults, so the optional ones need the cast
     const field = makeField(rng, /** @type {Parameters<typeof makeField>[1]} */ (/** @type {unknown} */ ({ divKey,
-      nTeams: tier === 'pro' ? 10 : 12 })));
+      nTeams: first ? 6 : (tier === 'pro' ? 10 : 12) })));
     const D = raceDistance(course, divKey);
     yield;
     const race = new Race({ course, divKey, distance: D, entrants: field.entrants, teams: field.teams,
@@ -342,10 +345,9 @@ const attract = {
     const tr = race.track;
     const hills = tr.sections.filter((s) => s.start > 300 && s.start < D - 600
       && tr.grade[Math.floor((s.start + s.end) / 2)] > 0.02);
-    // the first race of a visit starts near the line, since running a race on to its middle
-    // takes most of a second on a phone, before the first picture
-    let target = rng.range(150, 350);
-    if (this.race) target = hills.length && rng.chance(0.7) ? rng.pick(hills).start - 120 : rng.range(250, D * 0.8);
+    // the first race of a visit starts near the line, so the live title screen paints quickly
+    let target = rng.range(60, 140);
+    if (!first) target = hills.length && rng.chance(0.7) ? rng.pick(hills).start - 120 : rng.range(250, D * 0.8);
     while (race.order[0].s < target && !race.done) { race.step(0.5); yield; }
     this.hold(scene.cv);
     this.race = race; this.age = 0;

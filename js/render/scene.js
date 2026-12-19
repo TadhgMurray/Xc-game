@@ -26,6 +26,8 @@ let ChaseViewCtor = null;
 /** @type {Promise<typeof import('./chase.js')> | null} */
 let chaseModP = null;
 const loadChaseMod = () => (chaseModP ??= import('./chase.js').then((m) => { ChaseViewCtor = m.ChaseView; return m; }));
+/** Start downloading the 3D chase modules early (e.g. while picking a course). */
+export const preloadChase = () => { void loadChaseMod().catch(() => {}); };
 
 /** @typedef {CanvasRenderingContext2D} Ctx */
 /** @typedef {import('./sceneTypes.js').SceneRace} SceneRace */
@@ -403,8 +405,9 @@ export class Scene {
     /** @type {HTMLCanvasElement | null} */ let clouds = null, far = null;
     /** @type {Generator<void, HTMLCanvasElement> | null} */ let farG = null;
     /** @type {Generator<void, void> | null} */ let flatG = null;
-    // farLayers in three pieces: the clouds, the far tree line, then their finish
-    const P = [() => { if (!this.farDone) clouds = makeClouds(this, TILE_W, Math.round(this.H * 0.4)); },
+    const needCloud = !!(this.course.track || this.course.indoor);
+    // farLayers in three pieces: the clouds (only track/indoor; XC side view uses S.clouds), the far tree line, then their finish
+    const P = [() => { if (!this.farDone && needCloud) clouds = makeClouds(this, TILE_W, Math.round(this.H * 0.4)); },
       () => { // (a few dozen of its crowns a piece)
         if (this.farDone) return true;
         const r = (farG ??= farTreeSteps(this, TILE_W, Math.round(this.H * 0.12))).next();
@@ -412,9 +415,10 @@ export class Scene {
         return r.done;
       },
       () => {
-        if (this.farDone || !clouds || !far) return;
-        this.cloudTile = clouds; this.farTreeTile = far; this.farDone = true;
-        if (this.gfx === 'real') lightClouds(this.cloudTile);
+        if (this.farDone || (needCloud && !clouds) || !far) return;
+        if (clouds) this.cloudTile = clouds;
+        this.farTreeTile = far; this.farDone = true;
+        if (this.gfx === 'real' && this.cloudTile) lightClouds(this.cloudTile);
         if (this.pixel) flattenFar(this);
       },
       () => { this.farLayers(); this.sprites = {}; }];
@@ -559,7 +563,12 @@ export class Scene {
   // (on a phone that's most of a second in all), so the sheet shows at once. True when done.
   warmUp() {
     if (!this.hasRace) return true;
-    const lut = !this.gq || this.gq.buildStep();
+    const tLut = performance.now();
+    let lut = !this.gq || this.gq.built;
+    while (!lut && this.gq) {
+      lut = this.gq.buildStep();
+      if (performance.now() - tLut >= (this.view === 'chase' ? 8 : 12)) break;
+    }
     // (the palette pass run once on the GPU as soon as its table is made, unseen: its first run, its shaders made ready
     // and the table sent up, was a good part of the first frame)
     if (lut && this.gq && !this.gq.pre && this.art && this.pp && this.quant) this.gq.warm(this.art);
@@ -572,7 +581,7 @@ export class Scene {
     if (this.sideDone) return true;
     // the side view's layers a few milliseconds a call (all at once they were half a second of a frozen page)
     const q = (this._sq ??= this.sidePieces()), t0 = performance.now();
-    while (performance.now() - t0 < 12) {
+    while (performance.now() - t0 < 16) {
       const f = q[0];
       if (!f) { this._sq = undefined; this.sideLayers(); return true; }
       if (f() !== false) q.shift();

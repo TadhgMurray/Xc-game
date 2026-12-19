@@ -704,7 +704,7 @@ export class ChaseView {
       return false;
     }
     if (this.scn && !this.warmScn(performance.now())) return false;
-    if (!this.glWarm) { this.glWarm = this.glOn(true)?.more() ?? true; return false; } // the 3D ground's meshes, before the first frame
+    if (!this.glWarm) { this.glWarm = this.glOn(true)?.more(20) ?? true; return false; } // the 3D ground's meshes, before the first frame
     // then its first picture drawn unseen, and waited for while the GPU makes it (preDraw): the first frame waited as
     // long on the GPU, the page frozen; this way the 3, 2, 1 goes on meanwhile. (Not waited for where there's no worker,
     // a film: nothing is waited for there)
@@ -733,7 +733,7 @@ export class ChaseView {
     const sc = this.sc, scn = this.scn;
     if (!scn || this.warmed) return true;
     this.lens(sc.W, sc.H - sc.insetBottom);
-    while (!(this.warmed = scn.warm(sc.H - sc.insetBottom)) && performance.now() - t0 < 8);
+    while (!(this.warmed = scn.warm(sc.H - sc.insetBottom)) && performance.now() - t0 < 16);
     return this.warmed;
   }
   /** the lens for a picture W wide with Hv of it in view, aimed by setCamera @param {number} W @param {number} Hv */
