@@ -150,6 +150,8 @@ export class PixelPeople {
     /** @type {Map<number, Sprite>} the last fan baked at each size: stands in for a fan with none yet, once this frame's
      * fans are made */
     this.fanAt = new Map();
+    /** @type {Map<string, Sprite>} same-team cached pixel sprites per view/uniform/frame: stand in for unseen runners while worker bakes their exact sprite (no cartoon flash, no 200-runner freeze) */
+    this.teamAt = new Map();
     this.ff = 0; // fans made this frame with nothing to stand in
     /** @type {(HTMLCanvasElement | undefined)[]} */
     this.ovs = [];
@@ -337,10 +339,10 @@ export class PixelPeople {
    * at the exact same frame of the stride stands in if it's close in size. Never substitutes a
    * different stride frame (which froze runners' arms and legs); visible mid/near runners with no
    * cached stand-in bake immediately (up to 6/frame) so they don't flash to unoutlined live drawing.
-   * @param {DrawnRunner} r @param {{ view: string, fr: number, k: number, key: string }} at
+   * @param {DrawnRunner} r @param {{ view: string, fr: number, k: number, key: string, teamKey?: string, queue?: () => void }} at
    * @param {() => Sprite} make @returns {Sprite | null}
    */
-  held(r, { view, fr, k, key }, make) {
+  held(r, { view, fr, k, key, teamKey, queue }, make) {
     /** @type {Record<string, Sprite | undefined>} */
     const last = lasts.get(r) ?? {};
     lasts.set(r, last);
@@ -348,18 +350,25 @@ export class PixelPeople {
       const o = last[view + fr];
       return o && Math.abs((o.k ?? 0) - k) < k * 0.12 ? o : null;
     };
-    // a runner is never left to the plain (cartoon) drawing: with no room to bake this frame, the
-    // same stride frame at another size (or any cached frame of this runner in this view) stands in,
-    // scaled to size; only the followed/player runner bypasses the per-frame bake time cap so
-    // switching views or running at 8x-32x never freezes the main thread.
     const sb = stand() ?? last[view + fr] ?? null;
     const anyCached = sb ?? last[view + '*'] ?? null;
     const coarse = !!sb && Math.abs((sb.k ?? 0) / k - 1) > 0.12;
     const hero = r === this.sc.follow || !!r.isPlayer;
-    const wantBake = hero || !anyCached || (this.bt < 4.0 && (!sb || coarse));
+    // Same-team outlined pixel stand-in avoids BOTH the 200-runner main-thread freeze AND plain-cartoon flash
+    // while the worker finishes baking this runner's exact sprite.
+    const tKey = teamKey ? `${view}|${teamKey}` : '';
+    const tfKey = tKey ? `${tKey}|${fr}` : '';
+    const teamStand = !anyCached && tKey ? (this.teamAt.get(tfKey) ?? this.teamAt.get(tKey) ?? null) : null;
+    const hasStand = anyCached ?? teamStand;
+    const budget = hero ? Infinity : hasStand ? 4.0 : 8.0;
+    const wantBake = hero || (this.bt < budget && (!sb || coarse));
     const s = this.get(key, make, wantBake);
-    if (!s) return anyCached;
+    if (!s) {
+      if (queue && !anyCached) queue();
+      return hasStand;
+    }
     s.k = k; last[view + fr] = s; last[view + '*'] = s;
+    if (tKey) { this.teamAt.set(tfKey, s); this.teamAt.set(tKey, s); }
     return s;
   }
   /**
@@ -461,7 +470,8 @@ export class PixelPeople {
     };
     const flags = `${o.bonk ? 1 : 0}${o.walk ? 1 : 0}${o.gloves ? 1 : 0}`;
     const key = `s${idOf(r)}|${k}|${fr}|${leanB.toFixed(2)}|${sprint}|${flags}|${r.baton ?? ''}`;
-    const spr = odd ? (this.fresh(make) ?? make()) : this.held(r, { view: 's', fr, k, key }, make);
+    const teamKey = `${kit.primary}|${kit.secondary}`;
+    const spr = odd ? (this.fresh(make) ?? make()) : this.held(r, { view: 's', fr, k, key, teamKey }, make);
     if (!spr) return false;
     this.put(ctx, spr, x, y, kTrue);
     return true;
@@ -601,14 +611,18 @@ export class PixelPeople {
     const keyAt = (at, kk = k) => `b${idOf(r)}|${kk}|${at}|${o.turn ?? 0}|${flags}|${o.baton ?? ''}`;
     /** @param {number} at */
     const makeAt = (at) => () => this.sprite(boxFor(k, f, odd ? 1.5 : 0.95, 2.05), drawAt(at), this.ss(k), odd ? '' : keyAt(at));
-    const make = makeAt(fr), key = keyAt(fr);
-    const spr = odd ? (this.fresh(make) ?? make()) : this.held(r, { view: 'b', fr, k, key }, make);
+    const make = makeAt(fr), key = keyAt(fr), teamKey = `${kit.primary}|${kit.secondary}`;
+    const queue = () => {
+      if (odd || this.tooBig(kTrue / f)) return;
+      this.plan({ key, k, box: boxFor(k, f, 0.95, 2.05), spec: specAt(fr, k), o: this.ss(k) });
+    };
+    const spr = odd ? (this.fresh(make) ?? make()) : this.held(r, { view: 'b', fr, k, key, teamKey, queue }, make);
     if (!spr) return false;
     this.put(ctx, spr, x, y, kTrue);
     if (!odd && !this.tooBig(kTrue / f)) this.planNext(r, [k, fr], keyAt, specAt);
     // before the gun (the start sheet up), the rest of the stride is made, so the start has
     // nothing new to make all at once
-    if (!odd && this.sc.race?.t === 0 && this.bt < 6) {
+    if (!odd && this.sc.race?.t === 0 && this.bt < 4) {
       for (let j = 1; j < 8; j++) {
         const at = (fr + j) % 8, kk = keyAt(at);
         if (this.cache.has(kk)) continue;

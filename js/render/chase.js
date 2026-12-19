@@ -393,15 +393,16 @@ export class ChaseView {
    * {At}
    */
   at(s) {
-    // the course's shape never changes, and a frame asks for the same meters several times over (6,800 asks for
-    // 2,500 places on Holmdel): kept, rather than a new object each time. Callers must not change what they get.
-    // (a fixed table, a slot for each sixteenth of a meter round 512 m: a Map of 30,000 fractional keys cost more to
-    // look in than working one out)
-    const K = (this._atK ??= new Float64Array(8192).fill(NaN)), V = (this._atV ??= new Array(8192));
+    if (s === this._atLS) return /** @type {At} */ (this._atLV);
+    let K = this._atK, V = this._atV;
+    if (!K || !V) {
+      K = this._atK = new Float64Array(8192).fill(NaN);
+      V = this._atV = new Array(8192);
+    }
     const h = ((s * 16) | 0) & 8191;
-    if (K[h] === s) return V[h];
-    const a = this.atRaw(s);
-    K[h] = s; V[h] = a;
+    let a = K[h] === s ? V[h] : null;
+    if (!a) { a = this.atRaw(s); K[h] = s; V[h] = a; }
+    this._atLS = s; this._atLV = a;
     return a;
   }
   /** at(), worked out @param {number} s @returns {At} */
@@ -1265,7 +1266,7 @@ export class ChaseView {
         continue;
       }
       // the rest goes in too where all it draws can (sprites, rectangles, shapes), hidden by the ground the same way
-      if (it.k !== 'finish') {
+      if (it.k !== 'finish' || !this.sc.course.track) {
         rec.begin(/** @type {number} */ (it.d) - 0.6); rec.flat = /** @type {any} */ (it).flat === true;
         this.item(it, F3);
         if (rec.end()) continue;

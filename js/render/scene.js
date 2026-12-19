@@ -389,7 +389,8 @@ export class Scene {
     // (not for the title's race, which only ever shows the side view: it built a whole 3D view for each course it ran)
     if (this.opts.noPrewarm || this.opts.sideOnly || !this.hasRace || this.pwDone) return;
     if ((this.race?.t ?? 0) > 0 && this.frameNo < 20) return;
-    if ((this.race?.t ?? 0) > 0 && this.dtLast > 0.04 && (this.frameNo % 4 !== 0)) return;
+    if ((this.race?.t ?? 0) > 0 && this.dtLast > 0.1) return;
+    if ((this.race?.t ?? 0) > 0 && this.dtLast > 0.04 && (this.frameNo % 8 !== 0)) return;
     if (this.view === 'chase') {
       const q = (this.pwQ ??= this.sidePieces()), f = q[0];
       if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)
@@ -472,8 +473,10 @@ export class Scene {
     // that has nothing near its size yet (a near tree is never left waiting behind the small far
     // ones, which come first).
     if (this.treeAt !== this.frameNo) { this.treeAt = this.frameNo; this.treeMs = -1; this.treeBig = false; }
-    if (this.treeMs >= 3 && (bs <= 0.6 || this.treeBig)) return best;
-    if (this.treeMs >= 3) this.treeBig = true;
+    const cap = this.timeScale >= 8 ? 1.5 : 3;
+    const close = this.timeScale >= 8 ? 0.85 : 0.6;
+    if (this.treeMs >= cap && (bs <= close || this.treeBig)) return best;
+    if (this.treeMs >= cap) this.treeBig = true;
     const t0 = performance.now();
     /** @type {PixelPeople} */ (this.pp).n += b > 120 ? 2 : 1;
     // all the trees' redrawn sizes together are kept to about 12 million pixels

@@ -36,9 +36,12 @@ export function drawRunner(v, F, r, s) {
   // kept until it leaves the picture, but for one right at the lens (dropped at 3.6 m, or once half the view tall, a
   // runner went in plain sight at its side)
   if (!focus && p.d < 1.8) return;
-  const fade = focus ? 1 : fadeFor(v.focusP, p), base =
-      v.pt(q, off, sc.hays.some((hb) => Math.abs(r.s - hb.at) < 0.3) ? 0.5 : 0);
-  if (base && p.k > 3) shadow(sc, F.ctx, r, { x: base.x, y: base.y, k: p.k, fade });
+  const fade = focus ? 1 : fadeFor(v.focusP, p);
+  if (p.k > 4.5) {
+    const onHay = sc.hays.length > 0 && sc.hays.some((hb) => Math.abs(r.s - hb.at) < 0.3);
+    const base = onHay || hop !== 0 ? v.pt(q, off, onHay ? 0.5 : 0) : p;
+    if (base) shadow(sc, F.ctx, r, { x: base.x, y: base.y, k: p.k, fade });
+  }
   figure(v, F.ctx, r, { s, q, off, hop, p, fade, hurdle: hurdleAmount(jp) });
 }
 /** move a runner's legs on @param {Scene} sc @param {Runner} r @param {number} dt */
@@ -55,15 +58,20 @@ function stride(sc, r, dt) {
 function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
   const sc = v.sc, opts = { gloves: sc.cold, bonk: !!r.bonk && !r.done, bib: r.isPlayer, baton: r.baton, hurdle };
   const down = fallAmount(r, sc.race.t), lean = v.bankLean(s, q, off, hop, p);
-  ctx.save();
-  if (lean) { ctx.translate(p.x, p.y); ctx.rotate(lean); ctx.translate(-p.x, -p.y); } // square to a banked bend
-  if (down) { ctx.translate(p.x, p.y); ctx.rotate((r.fall?.side ?? 0) * down * 0.35); ctx.scale(1 + down * 0.15, 1 -
-      down * 0.7); ctx.translate(-p.x, -p.y); }
+  const xform = !!(lean || down);
+  if (xform) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    if (lean) ctx.rotate(lean); // square to a banked bend
+    if (down) { ctx.rotate((r.fall?.side ?? 0) * down * 0.35); ctx.scale(1 + down * 0.15, 1 - down * 0.7); }
+    ctx.translate(-p.x, -p.y);
+  }
   const haze = 1 - clamp((p.d - 140) / 700, 0, 1) * 0.35, covers = fade < 0.995; // keep pack runners solid and crisp
+  const a0 = ctx.globalAlpha;
   if (sc.pp) {
     // the pixel style: a baked sprite, always solid (a see-through runner read as a glitch, two
     // figures smeared into each other); from off to one side, or around a bend, three-quarter on
-    ctx.globalAlpha = 1;
+    if (a0 !== 1) ctx.globalAlpha = 1;
     const [wx, wy] = v.side(q.a, off);
     const ang = angDiff(Math.atan2(q.a.ty, q.a.tx), Math.atan2(wy - v.cam.y, wx - v.cam.x));
     const turn = p.k < 24 ? 0 : Math.round(clamp(ang / 0.45, -1, 1));
@@ -74,8 +82,8 @@ function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
     ctx.globalAlpha = haze;
     drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look, kitFor(r.team), opts);
   }
-  ctx.restore();
-  ctx.globalAlpha = 1;
+  if (xform) ctx.restore();
+  if (ctx.globalAlpha !== 1) ctx.globalAlpha = 1;
   r._sx = p.x; r._sy = p.y - (r.ath.look.height + 0.2) * (1 - down * 0.7) * p.k;
 }
 /**
@@ -95,14 +103,14 @@ function fadeFor(F, p) {
  * k: number, fade: number }} at
  */
 function shadow(sc, ctx, r, { x, y, k, fade }) {
-  ctx.globalAlpha = fade;
+  if (ctx.globalAlpha !== fade) ctx.globalAlpha = fade;
   ctx.fillStyle = 'rgba(15,20,10,0.22)'; ctx.beginPath(); ctx.ellipse(x, y, 0.32 * k, 0.07 * k, 0, 0, TAU); ctx.fill();
   if (r.isPlayer || (sc.highlightTeam && r.teamId === sc.highlightTeam)) {
     ctx.strokeStyle = r.isPlayer ? (r.tag ?? '#e2231a') : 'rgba(255,255,255,0.85)';
     ctx.lineWidth = Math.max(1.5, 0.05 * k);
     ctx.beginPath(); ctx.ellipse(x, y, 0.42 * k, 0.1 * k, 0, 0, TAU); ctx.stroke();
   }
-  ctx.globalAlpha = 1;
+  if (ctx.globalAlpha !== 1) ctx.globalAlpha = 1;
 }
 /**
  * The whole figure faded as one layer: faded shape by shape, every limb showed through the body

@@ -189,23 +189,20 @@ export function snapEdges(img) {
   const src = snapBuf, src32 = snapBuf32;
   const dst32 = new Uint32Array(d.buffer, d.byteOffset, W * H);
   src32.set(dst32);
-  const stride = W * 4;
   for (let y = 1; y < H - 1; y++) {
     let p = y * W + 1;
-    let i = p * 4;
-    for (let x = 1; x < W - 1; x++, p++, i += 4) {
+    for (let x = 1; x < W - 1; x++, p++) {
       const cv = src32[p];
       const lv = src32[p - 1], rv = src32[p + 1];
       const uv = src32[p - W], dv = src32[p + W];
       const hOk = lv !== rv && cv !== lv && cv !== rv;
       const vOk = uv !== dv && cv !== uv && cv !== dv;
       if (!hOk && !vOk) continue;
-      const c0 = src[i], c1 = src[i + 1], c2 = src[i + 2];
+      const c0 = cv & 255, c1 = (cv >>> 8) & 255, c2 = (cv >>> 16) & 255;
       let best = SNAP_MIN_L, pick = -1;
       if (hOk) {
-        const a = i - 4, b = i + 4;
-        const a0 = src[a], a1 = src[a + 1], a2 = src[a + 2];
-        const er = src[b] - a0, eg = src[b + 1] - a1, eb = src[b + 2] - a2;
+        const a0 = lv & 255, a1 = (lv >>> 8) & 255, a2 = (lv >>> 16) & 255;
+        const er = (rv & 255) - a0, eg = ((rv >>> 8) & 255) - a1, eb = ((rv >>> 16) & 255) - a2;
         const L = er * er + eg * eg + eb * eb;
         if (L > best) {
           const cr = c0 - a0, cg = c1 - a1, cb = c2 - a2;
@@ -213,25 +210,25 @@ export function snapEdges(img) {
           if (dot >= 0.08 * L && dot <= 0.92 * L) {
             const t = dot / L;
             const rr = cr - t * er, rg = cg - t * eg, rb = cb - t * eb;
-            if (rr * rr + rg * rg + rb * rb <= SNAP_MAX_R2) { best = L; pick = dot + dot < L ? p - 1 : p + 1; }
+            if (rr * rr + rg * rg + rb * rb <= SNAP_MAX_R2) { best = L; pick = dot + dot < L ? lv : rv; }
           }
         }
       }
       if (vOk) {
-        const a = i - stride, b = i + stride;
-        const a0 = src[a], a1 = src[a + 1], a2 = src[a + 2];
-        const er = src[b] - a0, eg = src[b + 1] - a1, eb = src[b + 2] - a2;
+        const a0 = uv & 255, a1 = (uv >>> 8) & 255, a2 = (uv >>> 16) & 255;
+        const er = (dv & 255) - a0, eg = ((dv >>> 8) & 255) - a1, eb = ((dv >>> 16) & 255) - a2;
         const L = er * er + eg * eg + eb * eb;
         if (L > best) {
           const cr = c0 - a0, cg = c1 - a1, cb = c2 - a2;
-          const t = (cr * er + cg * eg + cb * eb) / L;
-          if (t >= 0.08 && t <= 0.92) {
+          const dot = cr * er + cg * eg + cb * eb;
+          if (dot >= 0.08 * L && dot <= 0.92 * L) {
+            const t = dot / L;
             const rr = cr - t * er, rg = cg - t * eg, rb = cb - t * eb;
-            if (rr * rr + rg * rg + rb * rb <= SNAP_MAX_R2) { pick = t < 0.5 ? p - W : p + W; }
+            if (rr * rr + rg * rg + rb * rb <= SNAP_MAX_R2) { pick = dot + dot < L ? uv : dv; }
           }
         }
       }
-      if (pick >= 0) dst32[p] = (cv & 0xff000000) | (src32[pick] & 0x00ffffff);
+      if (pick !== -1) dst32[p] = (cv & 0xff000000) | (pick & 0x00ffffff);
     }
   }
 }

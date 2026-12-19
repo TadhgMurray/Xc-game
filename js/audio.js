@@ -34,6 +34,7 @@ import { music } from './music/index.js';
  * @property {number} stale  seconds since their stride last moved
  * @property {number} clock  our own cadence, when nobody animates them
  * @property {number} lastStep
+ * @property {number} lastPack
  * @property {number} tick  seconds since the beds last moved
  * @property {number} cheer
  * @property {number} gust
@@ -238,6 +239,7 @@ function burst({ buf = BUF().white, type = 'bandpass', f = 1000, q = 0.8, at, at
   s.buffer = buf; s.playbackRate.value = rate;
   if (sweep) fl.frequency.exponentialRampToValueAtTime(sweep, at + decay);
   s.connect(fl); fl.connect(g); g.connect(dest);
+  s.onended = () => { try { s.disconnect(); fl.disconnect(); g.disconnect(); } catch { /* ignore */ } };
   s.start(at, Math.random() * (buf.duration - decay - 0.1), attack + decay + 0.05);
 }
 /** @typedef {{ type?: OscillatorType, f: number, at: number, attack?: number, decay?: number, vol?: number,
@@ -391,17 +393,22 @@ function crowdBits(S, [dens, roar], dt, vol, dest) {
  * further off, a little left or right @param {Session} S @param {Runner} focus @param {number} dt @param {number} vol
  * @param {AudioNode} dest */
 function packSteps(S, focus, dt, vol, dest) {
-  const race = S.race;
-  let n = 0;
+  const race = S.race, now = A().currentTime;
+  if (now - (S.lastPack ?? 0) < 0.045) return;
+  const maxSteps = 3;
+  let n = 0, fired = 0;
+  const p = Math.min(1, dt / clamp(S.stepDt, 0.24, 0.5));
   for (const r of race.runners) {
     if (r === focus || r.done || r.v < 0.5) continue;
     const ds = r.s - focus.s, dl = (r.l ?? 0) - (focus.l ?? 0), d = Math.hypot(ds, dl);
     if (d > 9 || ds < -6) continue; // the lens is a few meters behind: those well behind it go unheard
     if (n++ > 14) break;
-    if (Math.random() > dt / clamp(S.stepDt, 0.24, 0.5)) continue;
+    if (Math.random() > p) continue;
     const kind = surfaceAt(race, clamp(r.s, 0, race.D));
     footstep(kind, vol * 0.4 * (1 - d / 10) ** 1.5, panTo(clamp(dl / 6, -0.8, 0.8), dest));
+    if (++fired >= maxSteps) break;
   }
+  if (fired) S.lastPack = now;
 }
 
 // --- the ambience beds -----------------------------------------------------------------------
@@ -523,7 +530,7 @@ function frame(S, focus, P, [speed, view, dt]) {
       (view === 'chase' ? 1 : 0.6) * (speed >= 4 ? 0.5 : 1) * (focus.done ? 0.5 : 1), B.steps);
   }
   // at race speed: breathing, the pack's feet, the crowd's claps and bells (sped up they'd be a clatter)
-  const near = view === 'chase' ? 1 : 0.6, sdt = dt * speed;
+  const near = view === 'chase' ? 1 : 0.6, sdt = Math.min(dt * speed, 0.08);
   // a stride's half (a footfall) by their speed: about three a second, quicker as they go faster
   if (focus.v > 0.5) S.stepDt = 1 / (2.55 + 0.13 * focus.v);
   if (speed < 3 && race.t > 0) {
@@ -612,7 +619,7 @@ export const sound = {
     this.listen();
     sess = { race, beds: null, gun: false, bell: !!race.bellRung, pDone: !!race.player?.done,
       wDone: race.finishers.length > 0, paused: false,
-      focus: null, half: 0, lastPh: 0, stale: 0, clock: 0, lastStep: 0, tick: 1, cheer: 0, gust: 1,
+      focus: null, half: 0, lastPh: 0, stale: 0, clock: 0, lastStep: 0, lastPack: 0, tick: 1, cheer: 0, gust: 1,
       stepDt: 0.33, breathT: 0.5, inhale: true, puff: 0.3, doneT: 0, crowdT: 1.5 };
     if (ac?.state === 'suspended') ac.resume().catch(() => {});
   },

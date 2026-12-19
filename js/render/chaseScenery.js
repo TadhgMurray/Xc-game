@@ -188,7 +188,13 @@ export class ChaseScenery {
   }
   /** the screen point of the ground at s, off m across, exactly (as basis() puts it) @param {number} s @param {number} off */
   groundPt(s, off) {
-    const cv = this.cv, A = cv.at(s), [x0, y0] = cv.side(A, off);
+    const cv = this.cv, A = cv.at(s);
+    let o = off;
+    if (o * A.k < 0) {
+      const lim = 0.75 / Math.abs(A.k), u = Math.abs(o), knee = lim * 0.5;
+      if (u > knee) o = (o < 0 ? -1 : 1) * (knee + (lim - knee) * Math.tanh((u - knee) / (lim - knee)));
+    }
+    const x0 = A.x + A.ty * o, y0 = A.y - A.tx * o;
     const p = cv.proj(x0, y0, cv.fieldZ(x0, y0, cv.z(s), off, cv.terrain ? cv.hw(s) : 0));
     return p && p.d > 0.3 ? p : null;
   }
@@ -736,30 +742,34 @@ export class ChaseScenery {
     const P = { d: new Path2D(), m: new Path2D(), l: new Path2D(), y: new Path2D(), c: new Path2D(), cl: new Path2D(),
       f1: new Path2D(), f2: new Path2D(), f3: new Path2D() };
     let lw = 1;
+    /** @type {(Basis | null)[]} */ const bases = [null, null, null];
     // from just behind the lens (looking down a hill or around a bend, ground a meter or two ahead is well up the
     // picture at the sides): each tuft is kept or dropped by where it lands, not by its row
     for (let m = Math.ceil(cs - 2); m < cs + 80; m++) {
-      const hw = cv.hw(m), i = tr.idx(clamp(m, 0, D - 1)), onT = m > D - 1 && tr.terr[i] !== 'track' ? 'grass' : tr.terr[i], cy = clipY(m);
-      const bases = [-1, 0, 1].map((k) => this.basis(m, k * (hw + 3), 0.4)), mid = bases[1] ?? bases[0] ?? bases[2];
-      if (!mid || mid.k < 1.2) continue;
+      const mid0 = this.basis(m, 0, 0.4);
+      if (!mid0 || mid0.k < 1.2) continue;
+      const keep = clamp((mid0.k - 4) / (real ? 30 : 45), 0, 1);
+      if (keep <= 0 && !th.dry) continue;
+      const hw = cv.hw(m), i = tr.idx(clamp(m, 0, D - 1)), onT = m > D - 1 && tr.terr[i] !== 'track' ? 'grass' : tr.terr[i];
+      if (keep <= 0 && (onT === 'track' || onT === 'paved')) continue;
+      const cy = clipY(m);
+      bases[0] = this.basis(m, -(hw + 3), 0.4);
+      bases[1] = mid0;
+      bases[2] = this.basis(m, hw + 3, 0.4);
+      const mid = mid0;
       // what the land is beside the course there (a venue's aerial): no straw on a road, a parking lot or a lawn
       const aw = this.aerial, at = aw ? cv.at(m) : null;
       const land = at && aw ? (/** @type {number} */ off) => { const [x, y] = cv.side(at, off); return aw.kindM(x, y); } : undefined;
       lw = Math.max(1, 0.013 * mid.k);
-      // by the square meter of ground in the picture, fixed to it: so many a meter of course across its whole width
-      // were thick far off and a few strays near the lens, where a row of the picture is only a few meters wide
-      // the whole width each row, each tuft kept or not by where it lands (a straight-line guess at the row's part in
-      // the picture, from its middle, disagreed with the three-point placing out at the sides: tufts went at the edges)
-      const lo = -(hw + 6), hi = hw + 6;
-      // thicker nearer: each tuft of a square meter comes in at its own nearness (all of them at once at fixed steps
-      // went in sets when the camera swung around and the row's nearness wavered)
-      const keep = clamp((mid.k - 4) / (real ? 30 : 45), 0, 1), STEP = [0, 35, 80, 150];
-      for (let u = Math.floor(lo); u < hi; u++) {
-        const cell = (m * 211 + u + 4096) * 4;
-        if (H1(cell, 811) > keep) continue;
-        for (let j = 0; j < 4; j++) {
-          if (j && mid.k < STEP[j] * (0.6 + 0.8 * H1(cell + j, 899))) continue;
-          this.tuft(P, cell + j, { hw, onT, cy, bases, mid, land, at: u });
+      if (keep > 0) {
+        const lo = -(hw + 6), hi = hw + 6, STEP = [0, 35, 80, 150];
+        for (let u = Math.floor(lo); u < hi; u++) {
+          const cell = (m * 211 + u + 4096) * 4;
+          if (H1(cell, 811) > keep) continue;
+          for (let j = 0; j < 4; j++) {
+            if (j && mid.k < STEP[j] * (0.6 + 0.8 * H1(cell + j, 899))) continue;
+            this.tuft(P, cell + j, { hw, onT, cy, bases, mid, land, at: u });
+          }
         }
       }
       void per;

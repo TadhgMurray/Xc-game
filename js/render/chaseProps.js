@@ -10,6 +10,7 @@ import { coachMark } from './coachFigure.js';
 import { chaseBarrier, standPush } from './steeple.js';
 import { drawInfieldItem, hallBanners, lampGlow } from './trackScenery.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
+import { PixelImage } from './pixelImage.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Fog} Fog */
@@ -25,6 +26,38 @@ export const ROPE = '#f1eee6';
 const STAKE = 6;
 const FONT = '"Barlow Condensed", sans-serif';
 export const EX = 1.8; // the behind view's vertical exaggeration
+
+/** @type {Map<string, PixelImage>} cached text sprites so km posts and arches record cleanly into WebGL */
+const LABEL_IMGS = new Map();
+/** @type {HTMLCanvasElement | null} */
+let labelCv = null;
+/**
+ * Render a text label once into a PixelImage so it can go through RecCtx into the 3D sprite batch
+ * without triggering fillText / mid-frame WebGL flushes.
+ * @param {string} text @param {string} col @param {number} px @param {number} maxW
+ */
+function labelSprite(text, col, px, maxW) {
+  const fsz = Math.max(8, Math.min(64, Math.round(px / 4) * 4));
+  const key = `${text}|${col}|${fsz}|${Math.round(maxW / fsz * 10)}`;
+  let img = LABEL_IMGS.get(key);
+  if (img) return img;
+  const cv = (labelCv ??= document.createElement('canvas'));
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  if (!cx) return null;
+  const font = `800 ${fsz}px ${FONT}`;
+  cx.font = font;
+  const tw = Math.ceil(Math.min(maxW > 0 ? Math.max(fsz * 0.5, (maxW / px) * fsz) : 1e9, cx.measureText(text).width));
+  const w = Math.max(2, tw + 4), h = Math.max(2, Math.ceil(fsz * 1.15));
+  if (cv.width < w || cv.height < h) { cv.width = Math.max(cv.width, w); cv.height = Math.max(cv.height, h); }
+  cx.clearRect(0, 0, w, h);
+  cx.font = font; cx.fillStyle = col; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.fillText(text, w / 2, h / 2, w - 2);
+  const d = cx.getImageData(0, 0, w, h).data;
+  img = new PixelImage(w, h, new Uint32Array(d.buffer.slice(0)));
+  if (LABEL_IMGS.size > 256) LABEL_IMGS.clear();
+  LABEL_IMGS.set(key, img);
+  return img;
+}
 
 /** where a feature lies: bridges are centered on `at`; roofs and water start there @param {Feature} x */
 const spanOf = (x) =>
@@ -499,16 +532,29 @@ export function rope(v, ctx, it, fog) {
 export function kmPost(v, ctx, s, n) {
   const p = kmAt(v, s);
   if (!p) return;
-  const k = p.k, w = 1.1 * k, h = 0.75 * k, top = p.y - 2.2 * k;
+  const k = p.k, w = 1.1 * k, h = 0.75 * k, top = p.y - 2.2 * k, lw = Math.max(1, 0.03 * k);
   ctx.fillStyle = '#c9c5ba';
   ctx.fillRect(p.x - w * 0.42, top + h, 0.06 * k, p.y - top - h);
   ctx.fillRect(p.x + w * 0.36, top + h, 0.06 * k, p.y - top - h);
   ctx.fillStyle = '#f4f2ec'; ctx.fillRect(p.x - w / 2, top, w, h);
   ctx.fillStyle = '#c8102e'; ctx.fillRect(p.x - w / 2, top, w, h * 0.22);
-  ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = Math.max(1, 0.03 * k); ctx.strokeRect(p.x - w / 2, top, w, h);
-  ctx.fillStyle = '#16181b'; ctx.font = `800 ${Math.max(6, 0.42 * k)}px ${FONT}`; ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(p.x - w / 2, top, w, lw);
+  ctx.fillRect(p.x - w / 2, top + h - lw, w, lw);
+  ctx.fillRect(p.x - w / 2, top, lw, h);
+  ctx.fillRect(p.x + w / 2 - lw, top, lw, h);
+  const fpx = Math.max(6, 0.42 * k), text = `${n} KM`;
+  if (/** @type {any} */ (ctx).isRec) {
+    const img = labelSprite(text, '#16181b', fpx, w * 0.9);
+    if (img) {
+      const dh = fpx * 1.15, dw = Math.min(w * 0.9, (img.width / img.height) * dh);
+      ctx.drawImage(/** @type {any} */ (img), p.x - dw / 2, top + h * 0.62 - dh / 2, dw, dh);
+      return;
+    }
+  }
+  ctx.fillStyle = '#16181b'; ctx.font = `800 ${fpx}px ${FONT}`; ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`${n} KM`, p.x, top + h * 0.62, w * 0.9);
+  ctx.fillText(text, p.x, top + h * 0.62, w * 0.9);
 }
 
 /** where a distance board at s stands on the picture, or null if it isn't drawn @param {View} v @param {number} s */
@@ -694,8 +740,19 @@ export function arch(v, ctx, s, [text, col], fog) {
     ctx.lineTo(P0.x + sx * tube * 0.5, P0.y + (sy * bh) / 2);
   }
   ctx.fill();
-  ctx.fillStyle = fog(shade(col, -0.2), d); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = `800 ${Math.max(7, bh * 0.82)}px ${FONT}`;
-  ctx.fillText(text, (L1.x + R1.x) / 2, (L1.y + R1.y) / 2 + bh * 0.04, Math.abs(R1.x - L1.x) * 0.8);
+  const tcol = fog(shade(col, -0.2), d), fpx = Math.max(7, bh * 0.82), maxW = Math.abs(R1.x - L1.x) * 0.8;
+  const cx = (L1.x + R1.x) / 2, cy = (L1.y + R1.y) / 2 + bh * 0.04;
+  if (/** @type {any} */ (ctx).isRec) {
+    const img = labelSprite(text, tcol, fpx, maxW);
+    if (img) {
+      const dh = fpx * 1.15, dw = Math.min(maxW, (img.width / img.height) * dh);
+      ctx.drawImage(/** @type {any} */ (img), cx - dw / 2, cy - dh / 2, dw, dh);
+      ctx.lineCap = 'butt';
+      return;
+    }
+  }
+  ctx.fillStyle = tcol; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `800 ${fpx}px ${FONT}`;
+  ctx.fillText(text, cx, cy, maxW);
   ctx.lineCap = 'butt';
 }

@@ -627,7 +627,8 @@ export class GroundGL {
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.disable(gl.SCISSOR_TEST);
     }
-    this.sn = 0; this.runs = []; this.boxes = []; this.profs = []; this.dirty = [Infinity, Infinity, -Infinity, -Infinity];
+    this.sn = 0; this.runs.length = 0; this.boxes.length = 0; this.profs.length = 0;
+    const D0 = this.dirty; D0[0] = Infinity; D0[1] = Infinity; D0[2] = -Infinity; D0[3] = -Infinity;
   }
   /**
    * Copy region [x0, y0, w, h] (top-down canvas pixels) from the WebGL canvas onto ctx.
@@ -1753,7 +1754,8 @@ export class GroundGL {
       }
     }
     this.fno++;
-    this.fresh = true; this.sn = 0; this.runs = []; this.boxes = []; this.profs = []; this.dirty = [Infinity, Infinity, -Infinity, -Infinity];
+    this.fresh = true; this.sn = 0; this.runs.length = 0; this.boxes.length = 0; this.profs.length = 0;
+    const D0 = this.dirty; D0[0] = Infinity; D0[1] = Infinity; D0[2] = -Infinity; D0[3] = -Infinity;
   }
 }
 
@@ -1826,12 +1828,13 @@ export class RecCtx {
     /** a thing that lies flat on the ground (a lawn, a track): under the course, over the ground */ this.flat = false;
     /** @type {number[]} the transform, a b c d e f */ this.m = [1, 0, 0, 1, 0, 0];
     /** @type {any[]} */ this.st = [];
+    this.sp = 0;
     this.globalAlpha = 1; /** @type {any} */ this.fillStyle = '#000'; /** @type {any} */ this.strokeStyle = '#000';
     this.lineWidth = 1; this.imageSmoothingEnabled = false; this.lineJoin = 'miter'; this.lineCap = 'butt';
     this.globalCompositeOperation = 'source-over'; this.filter = 'none'; this.font = ''; this.textAlign = 'start';
     this.textBaseline = 'alphabetic';
     /** @type {number[][]} subpaths, canvas pixels */ this.P = [];
-    /** @type {number[][]} each subpath's corners' own distances (or NaN: the thing's) */ this.PD = [];
+    /** @type {(number[] | null)[]} each subpath's corners' own distances (null or NaN: the thing's) */ this.PD = [];
     /** the distance of the next corner given, if the drawing knows it (ChaseView.path) */ this.nextD = NaN;
     /** @type {any[]} */ this.mark = [0, 0, 0, 0, 0, [0, 0, 0, 0]];
     // anything not here can't be put in the 3D picture: the canvas's other methods are stubs that say so (stubbed once
@@ -1842,40 +1845,51 @@ export class RecCtx {
     const g = this.g, R = g.runs, M = this.mark;
     M[0] = g.sn; M[1] = R.length; M[2] = R.length ? R[R.length - 1][2] : 0; M[3] = g.boxes.length; M[4] = g.profs.length;
     const D = /** @type {number[]} */ (M[5]); D[0] = g.dirty[0]; D[1] = g.dirty[1]; D[2] = g.dirty[2]; D[3] = g.dirty[3];
-    this.ok = true; this.d = d;
+    this.ok = true; this.d = d; this.sp = 0;
     const m = this.m, B = this.base;
-    if (B) { m[0] = B[0]; m[1] = B[1]; m[2] = B[2]; m[3] = B[3]; m[4] = B[4]; m[5] = B[5]; } // (in place: save() keeps a copy)
-    else { const t = this.real.getTransform(); this.m = [t.a, t.b, t.c, t.d, t.e, t.f]; } if (this.st?.length) this.st = [];
+    if (B) { m[0] = B[0]; m[1] = B[1]; m[2] = B[2]; m[3] = B[3]; m[4] = B[4]; m[5] = B[5]; }
+    else { const t = this.real.getTransform(); m[0] = t.a; m[1] = t.b; m[2] = t.c; m[3] = t.d; m[4] = t.e; m[5] = t.f; }
     this.globalAlpha = this.real.globalAlpha; this.fillStyle = '#000'; this.strokeStyle = '#000'; this.lineWidth = 1;
-    this.globalCompositeOperation = 'source-over'; this.filter = 'none'; this.P = []; this.PD = []; this.nextD = NaN;
+    this.globalCompositeOperation = 'source-over'; this.filter = 'none'; this.P.length = 0; this.PD.length = 0; this.nextD = NaN;
   }
   /** done: false if it couldn't all go into the 3D picture (and none of it did) */
   end() {
     if (this.ok && this.globalCompositeOperation === 'source-over') return true;
     const g = this.g, [sn, nr, last, nb, np, dirty] = this.mark;
-    g.sn = sn; g.runs.length = nr; if (nr) g.runs[nr - 1][2] = last; g.boxes.length = nb; g.profs.length = np; g.dirty = [...dirty];
+    g.sn = sn; g.runs.length = nr; if (nr) g.runs[nr - 1][2] = last; g.boxes.length = nb; g.profs.length = np;
+    const D = g.dirty; D[0] = dirty[0]; D[1] = dirty[1]; D[2] = dirty[2]; D[3] = dirty[3];
     return false;
   }
   /** @param {number} x @param {number} y @returns {[number, number]} */
   tp(x, y) { const m = this.m; return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]; }
-  save() { this.st.push([[...this.m], this.globalAlpha, this.fillStyle, this.strokeStyle, this.lineWidth, this.globalCompositeOperation]); }
+  save() {
+    const m = this.m, sp = this.sp++;
+    let s = this.st[sp];
+    if (!s) s = this.st[sp] = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, ga: 1, fs: '', ss: '', lw: 1, op: '' };
+    s.a = m[0]; s.b = m[1]; s.c = m[2]; s.d = m[3]; s.e = m[4]; s.f = m[5];
+    s.ga = this.globalAlpha; s.fs = this.fillStyle; s.ss = this.strokeStyle; s.lw = this.lineWidth; s.op = this.globalCompositeOperation;
+  }
   restore() {
-    const s = this.st.pop();
-    if (s) [this.m, this.globalAlpha, this.fillStyle, this.strokeStyle, this.lineWidth, this.globalCompositeOperation] = s;
+    if (this.sp <= 0) return;
+    const s = this.st[--this.sp], m = this.m;
+    m[0] = s.a; m[1] = s.b; m[2] = s.c; m[3] = s.d; m[4] = s.e; m[5] = s.f;
+    this.globalAlpha = s.ga; this.fillStyle = s.fs; this.strokeStyle = s.ss; this.lineWidth = s.lw; this.globalCompositeOperation = s.op;
   }
   // (a plain object with the matrix's numbers, all that's read of it: a DOMMatrix an item was a lot of garbage a frame)
   getTransform() { const m = this.m; return /** @type {DOMMatrix} */ (/** @type {unknown} */ ({ a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] })); }
   /** @param {any[]} a */
   setTransform(...a) {
-    const m = a.length === 1 ? a[0] : null;
-    this.m = m ? [m.a, m.b, m.c, m.d, m.e, m.f] : /** @type {number[]} */ (a.slice(0, 6));
+    const m = this.m, o = a.length === 1 ? a[0] : null;
+    if (o) { m[0] = o.a; m[1] = o.b; m[2] = o.c; m[3] = o.d; m[4] = o.e; m[5] = o.f; }
+    else { m[0] = a[0]; m[1] = a[1]; m[2] = a[2]; m[3] = a[3]; m[4] = a[4]; m[5] = a[5]; }
   }
-  resetTransform() { this.m = [1, 0, 0, 1, 0, 0]; }
+  resetTransform() { const m = this.m; m[0] = 1; m[1] = 0; m[2] = 0; m[3] = 1; m[4] = 0; m[5] = 0; }
   /** @param {number} a @param {number} b @param {number} c @param {number} d @param {number} e @param {number} f */
   transform(a, b, c, d, e, f) {
-    const m = this.m;
-    this.m = [m[0] * a + m[2] * b, m[1] * a + m[3] * b, m[0] * c + m[2] * d, m[1] * c + m[3] * d,
-      m[0] * e + m[2] * f + m[4], m[1] * e + m[3] * f + m[5]];
+    const m = this.m, m0 = m[0], m1 = m[1], m2 = m[2], m3 = m[3], m4 = m[4], m5 = m[5];
+    m[0] = m0 * a + m2 * b; m[1] = m1 * a + m3 * b;
+    m[2] = m0 * c + m2 * d; m[3] = m1 * c + m3 * d;
+    m[4] = m0 * e + m2 * f + m4; m[5] = m1 * e + m3 * f + m5;
   }
   /** @param {number} x @param {number} y */
   translate(x, y) { this.transform(1, 0, 0, 1, x, y); }
@@ -1900,7 +1914,7 @@ export class RecCtx {
     const upright = !m[1] && !m[2] && sx === 0 && sy === 0 && sw === W && sh === H, T = TS;
     T[0] = ax; T[1] = ay; T[2] = u0; T[3] = v0; T[4] = bx; T[5] = by; T[6] = u1; T[7] = v0; T[8] = cx; T[9] = cy; T[10] = u1; T[11] = v1;
     T[12] = ax; T[13] = ay; T[14] = u0; T[15] = v0; T[16] = cx; T[17] = cy; T[18] = u1; T[19] = v1; T[20] = qx; T[21] = qy; T[22] = u0; T[23] = v1;
-    this.g.push(img, T, WHITE, this.globalAlpha, this.d, upright ? profileOf(img) : null, null, 24);
+    this.g.push(img, T, WHITE, this.globalAlpha, this.d, upright ? /** @type {any} */ (img) : null, null, 24);
   }
   /** @param {number} x @param {number} y @param {number} w @param {number} h */
   fillRect(x, y, w, h) {
@@ -1921,32 +1935,37 @@ export class RecCtx {
     if (n) this.g.push(null, T, c, this.globalAlpha * c[3], this.d, null, null, n);
   }
   clearRect() { this.ok = false; }
-  beginPath() { this.P = []; this.PD = []; }
+  beginPath() { this.P.length = 0; this.PD.length = 0; }
   /** @param {number} x @param {number} y */
-  moveTo(x, y) { this.P.push(this.tp(x, y)); this.PD.push([this.nextD]); this.nextD = NaN; }
+  moveTo(x, y) { this.P.push(this.tp(x, y)); this.PD.push(Number.isNaN(this.nextD) ? null : [this.nextD]); this.nextD = NaN; }
   /** @param {number} x @param {number} y */
   lineTo(x, y) {
-    if (!this.P.length) { this.P.push([]); this.PD.push([]); }
-    const m = this.m; // (tp() worked in place: a pair made and spread a corner)
-    this.P[this.P.length - 1].push(m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]);
-    this.PD[this.PD.length - 1].push(this.nextD); this.nextD = NaN;
+    if (!this.P.length) { this.P.push([]); this.PD.push(Number.isNaN(this.nextD) ? null : []); }
+    const m = this.m, i = this.P.length - 1;
+    this.P[i].push(m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]);
+    const q = this.PD[i];
+    if (q) { if (Number.isNaN(this.nextD)) this.PD[i] = null; else q.push(this.nextD); }
+    this.nextD = NaN;
   }
   closePath() {
-    const p = this.P[this.P.length - 1], q = this.PD[this.PD.length - 1];
-    if (p && p.length >= 2) { p.push(p[0], p[1]); q.push(q[0]); }
+    const i = this.P.length - 1, p = this.P[i], q = this.PD[i];
+    if (p && p.length >= 2) { p.push(p[0], p[1]); if (q) q.push(q[0]); }
   }
   /** @param {number} x @param {number} y @param {number} w @param {number} h */
   rect(x, y, w, h) { this.moveTo(x, y); this.lineTo(x + w, y); this.lineTo(x + w, y + h); this.lineTo(x, y + h); this.closePath(); }
   /** @param {number} x @param {number} y @param {number} rx @param {number} ry @param {number} rot @param {number} a0
    * @param {number} a1 */
   ellipse(x, y, rx, ry, rot, a0, a1) {
-    const n = 20, c = Math.cos(rot), s = Math.sin(rot), out = [], m = this.m;
-    for (let i = 0; i <= n; i++) {
-      const a = a0 + ((a1 - a0) * i) / n, ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
+    const m = this.m, sc = Math.hypot(m[0], m[1]), pr = Math.max(Math.abs(rx), Math.abs(ry)) * sc;
+    const n = pr < 4 ? 6 : pr < 12 ? 8 : pr < 24 ? 12 : pr < 50 ? 16 : 20;
+    const c = Math.cos(rot), s = Math.sin(rot), out = new Array((n + 1) * 2), step = (a1 - a0) / n;
+    for (let i = 0, j = 0; i <= n; i++, j += 2) {
+      const a = a0 + step * i, ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
       const px = x + ex * c - ey * s, py = y + ex * s + ey * c;
-      out.push(m[0] * px + m[2] * py + m[4], m[1] * px + m[3] * py + m[5]);
+      out[j] = m[0] * px + m[2] * py + m[4];
+      out[j + 1] = m[1] * px + m[3] * py + m[5];
     }
-    this.P.push(out); this.PD.push(new Array(out.length).fill(NaN));
+    this.P.push(out); this.PD.push(null);
   }
   /** @param {number} x @param {number} y @param {number} r @param {number} a0 @param {number} a1 */
   arc(x, y, r, a0, a1) { this.ellipse(x, y, r, r, 0, a0, a1); }
@@ -1961,8 +1980,8 @@ export class RecCtx {
       const p = this.P[k];
       if (p.length < 6) continue;
       const q = this.PD[k];
-      let own = true;
-      for (let i = 0; i < q.length; i++) if (!(q[i] > 0)) { own = false; break; }
+      let own = !!q;
+      if (q) for (let i = 0; i < q.length; i++) if (!(q[i] > 0)) { own = false; break; }
       room(((p.length - 4) / 2) * 12);
       const T = TS, Ds = DS;
       let n = 0, nd = 0;
@@ -1971,7 +1990,7 @@ export class RecCtx {
         T[n + 8] = p[i + 2]; T[n + 9] = p[i + 3]; T[n + 10] = 0; T[n + 11] = 0; n += 12;
         // (a little nearer than it is, as the things stood whole at one distance are: it stands on the ground; a thing
         // lying on the ground only just nearer, the course nearer again: GroundGL.courseMesh)
-        if (own) { Ds[nd] = dOf(q[0]); Ds[nd + 1] = dOf(q[i / 2]); Ds[nd + 2] = dOf(q[i / 2 + 1]); nd += 3; }
+        if (own && q) { Ds[nd] = dOf(q[0]); Ds[nd + 1] = dOf(q[i / 2]); Ds[nd + 2] = dOf(q[i / 2 + 1]); nd += 3; }
       }
       if (n) this.g.push(null, T, c, this.globalAlpha * c[3], this.d, null, own ? Ds : null, n);
     }
@@ -1980,14 +1999,28 @@ export class RecCtx {
   stroke(path) {
     const c = colorOf(this.strokeStyle);
     if (path || !c) { this.ok = false; return; }
-    const m = this.m, w = (this.lineWidth * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]))) / 2, T = [];
-    for (const p of this.P) for (let i = 0; i + 3 < p.length; i += 2) {
-      const x0 = p[i], y0 = p[i + 1], x1 = p[i + 2], y1 = p[i + 3], L = Math.hypot(x1 - x0, y1 - y0) || 1;
-      const nx = (-(y1 - y0) / L) * w, ny = ((x1 - x0) / L) * w;
-      T.push(x0 + nx, y0 + ny, 0, 0, x1 + nx, y1 + ny, 0, 0, x1 - nx, y1 - ny, 0, 0,
-          x0 + nx, y0 + ny, 0, 0, x1 - nx, y1 - ny, 0, 0, x0 - nx, y0 - ny, 0, 0);
+    const m = this.m, w = (this.lineWidth * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]))) / 2;
+    let segs = 0;
+    for (let k = 0; k < this.P.length; k++) { const pl = this.P[k].length; if (pl >= 4) segs += ((pl - 2) >> 1); }
+    if (!segs) return;
+    room(segs * 24);
+    const T = TS;
+    let n = 0;
+    for (let k = 0; k < this.P.length; k++) {
+      const p = this.P[k];
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const x0 = p[i], y0 = p[i + 1], x1 = p[i + 2], y1 = p[i + 3], L = Math.hypot(x1 - x0, y1 - y0) || 1;
+        const nx = (-(y1 - y0) / L) * w, ny = ((x1 - x0) / L) * w;
+        T[n] = x0 + nx; T[n + 1] = y0 + ny; T[n + 2] = 0; T[n + 3] = 0;
+        T[n + 4] = x1 + nx; T[n + 5] = y1 + ny; T[n + 6] = 0; T[n + 7] = 0;
+        T[n + 8] = x1 - nx; T[n + 9] = y1 - ny; T[n + 10] = 0; T[n + 11] = 0;
+        T[n + 12] = x0 + nx; T[n + 13] = y0 + ny; T[n + 14] = 0; T[n + 15] = 0;
+        T[n + 16] = x1 - nx; T[n + 17] = y1 - ny; T[n + 18] = 0; T[n + 19] = 0;
+        T[n + 20] = x0 - nx; T[n + 21] = y0 - ny; T[n + 22] = 0; T[n + 23] = 0;
+        n += 24;
+      }
     }
-    if (T.length) this.g.push(null, T, c, this.globalAlpha * c[3], this.d);
+    if (n) this.g.push(null, T, c, this.globalAlpha * c[3], this.d, null, null, n);
   }
 }
 

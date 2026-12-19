@@ -305,16 +305,40 @@ const edgeOf = (v, u) => {
  */
 export function shadeInto(px, w, h, lx, out) {
   const [wr, wg, wb, cr, cg, cb] = TINT;
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
-    const v = px[i];
-    out[i] = v;
-    if (!(v >>> 24)) continue;
-    const xl = x + lx, xs = x - lx;
-    const lit = edgeOf(v, xl >= 0 && xl < w ? px[i + lx] : 0) || edgeOf(v, y > 0 ? px[i - w] : 0);
-    const shade = edgeOf(v, xs >= 0 && xs < w ? px[i - lx] : 0) || edgeOf(v, y < h - 1 ? px[i + w] : 0);
-    if (lit === shade) continue;
-    const R = lit ? wr : cr, G = lit ? wg : cg, B = lit ? wb : cb;
-    out[i] = ((v & 0xff000000) | (B[(v >>> 16) & 255] << 16) | (G[(v >>> 8) & 255] << 8) | R[v & 255]) >>> 0;
+  const w1 = w - 1, h1 = h - 1;
+  for (let y = 0, i = 0; y < h; y++) {
+    const innerY = y > 0 && y < h1;
+    for (let x = 0; x < w; x++, i++) {
+      const v = px[i];
+      if (!(v >>> 24)) { out[i] = v; continue; }
+      let lit, shade;
+      if (innerY && x > 0 && x < w1) {
+        const vr = v & 255, vg = (v >>> 8) & 255, vb = (v >>> 16) & 255;
+        let u = px[i + lx];
+        let dr = vr - (u & 255), dg = vg - ((u >>> 8) & 255), db = vb - ((u >>> 16) & 255);
+        lit = !(u >>> 24) || 2 * dr * dr + 4 * dg * dg + 3 * db * db > 3000;
+        if (!lit) {
+          u = px[i - w];
+          dr = vr - (u & 255); dg = vg - ((u >>> 8) & 255); db = vb - ((u >>> 16) & 255);
+          lit = !(u >>> 24) || 2 * dr * dr + 4 * dg * dg + 3 * db * db > 3000;
+        }
+        u = px[i - lx];
+        dr = vr - (u & 255); dg = vg - ((u >>> 8) & 255); db = vb - ((u >>> 16) & 255);
+        shade = !(u >>> 24) || 2 * dr * dr + 4 * dg * dg + 3 * db * db > 3000;
+        if (!shade) {
+          u = px[i + w];
+          dr = vr - (u & 255); dg = vg - ((u >>> 8) & 255); db = vb - ((u >>> 16) & 255);
+          shade = !(u >>> 24) || 2 * dr * dr + 4 * dg * dg + 3 * db * db > 3000;
+        }
+      } else {
+        const xl = x + lx, xs = x - lx;
+        lit = edgeOf(v, xl >= 0 && xl < w ? px[i + lx] : 0) || edgeOf(v, y > 0 ? px[i - w] : 0);
+        shade = edgeOf(v, xs >= 0 && xs < w ? px[i - lx] : 0) || edgeOf(v, y < h1 ? px[i + w] : 0);
+      }
+      if (lit === shade) { out[i] = v; continue; }
+      const R = lit ? wr : cr, G = lit ? wg : cg, B = lit ? wb : cb;
+      out[i] = ((v & 0xff000000) | (B[(v >>> 16) & 255] << 16) | (G[(v >>> 8) & 255] << 8) | R[v & 255]) >>> 0;
+    }
   }
   return out;
 }
