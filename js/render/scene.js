@@ -689,13 +689,24 @@ export class Scene {
   finish(ctx, s0, s1, dt) {
     const { W, H, art, pp, quant } = this;
     if (this.gq?.lost) { this.gq = null; if (this.opts.shared?.gq) this.opts.shared.gq = null; } // (its context lost: done below instead)
-    if (art && pp && quant && this.gq && (!pp.layer || !pp.layer.recs.length)) { // the palette pass on the GPU (gpuQuant.js)
-      const out = this.out, A = this.artPx, g = this.gq.render(art);
-      out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
-      this.blit(out, g, art.width * A, art.height * A);
-      out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
-      this.drawLabels(out, s0, s1, dt);
-      return;
+    if (art && pp && quant && this.gq) { // the palette pass + optional fine-pixel runners on GPU (gpuQuant.js)
+      const L = pp.layer, hasFine = !!(L && L.recs.length);
+      if (!hasFine) {
+        const out = this.out, A = this.artPx, g = this.gq.render(art);
+        out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
+        this.blit(out, g, art.width * A, art.height * A);
+        out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
+        this.drawLabels(out, s0, s1, dt);
+        return;
+      }
+      if (this.gq.gl2 && L.recs.every((r) => r.alpha >= 1)) {
+        const out = this.out, A = this.artPx, g = this.gq.renderWithFine(art, L);
+        out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
+        this.blit(out, g, art.width * A, art.height * A);
+        out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
+        this.drawLabels(out, s0, s1, dt);
+        return;
+      }
     }
     if (art && pp && quant) {
       const img = ctx.getImageData(0, 0, art.width, art.height);

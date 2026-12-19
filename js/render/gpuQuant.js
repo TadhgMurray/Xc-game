@@ -56,6 +56,63 @@ void main(){
   vec4 m=texelFetch(lut,ivec2(((i.b&7)<<6)+i.r,((i.b>>3)<<6)+i.g),0);
   fc=vec4(m.a>0.5?m.rgb:o,1.0);
 }`;
+// WebGL 2 fused snapEdges + palette LUT + FineLayer runner composite (eliminates getImageData/putImageData
+// GPU->CPU stall in Chase/Side views on real GPUs whenever fine-pixel runners are on screen).
+const FS2_FINE = `#version 300 es
+precision mediump float;
+uniform sampler2D art;uniform sampler2D lut;uniform sampler2D proxy;uniform sampler2D fine;
+uniform ivec2 sz;uniform int f;out vec4 fc;
+vec3 side(vec3 c,vec3 a,vec3 b,inout float best,inout vec3 o){
+  vec3 e=b-a;float L=dot(e,e);
+  if(L<0.0225||L<=best)return o;
+  float t=dot(c-a,e)/L;
+  if(t<0.08||t>0.92)return o;
+  vec3 r=c-(a+t*e);
+  if(dot(r,r)>0.0036)return o;
+  best=L;return t<0.5?a:b;
+}
+vec3 quantAt(ivec2 q){
+  vec3 c=texelFetch(art,q,0).rgb;float best=0.0;vec3 o=c;
+  o=side(c,texelFetch(art,ivec2(max(q.x-1,0),q.y),0).rgb,texelFetch(art,ivec2(min(q.x+1,sz.x-1),q.y),0).rgb,best,o);
+  o=side(c,texelFetch(art,ivec2(q.x,max(q.y-1,0)),0).rgb,texelFetch(art,ivec2(q.x,min(q.y+1,sz.y-1)),0).rgb,best,o);
+  ivec3 i=ivec3(o*255.0+0.5)>>2;
+  vec4 m=texelFetch(lut,ivec2(((i.b&7)<<6)+i.r,((i.b>>3)<<6)+i.g),0);
+  return m.a>0.5?m.rgb:o;
+}
+bool cellVis(ivec2 q){
+  vec4 p=texelFetch(proxy,q,0);
+  if(p.a<0.5)return false;
+  vec3 a=texelFetch(art,q,0).rgb;
+  return all(lessThanEqual(abs(a-p.rgb),vec3(0.012)));
+}
+void main(){
+  ivec2 fq=ivec2(int(gl_FragCoord.x),sz.y*f-1-int(gl_FragCoord.y));
+  ivec2 q=fq/f;
+  vec4 fn=texelFetch(fine,fq,0);
+  vec4 p=texelFetch(proxy,q,0);
+  bool vis=p.a>0.5&&all(lessThanEqual(abs(texelFetch(art,q,0).rgb-p.rgb),vec3(0.012)));
+  if(fn.a>0.5){
+    if(vis){fc=vec4(fn.rgb,1.0);return;}
+    if(p.a<0.5){
+      bool adj=(q.x>0&&cellVis(q+ivec2(-1,0)))||(q.x<sz.x-1&&cellVis(q+ivec2(1,0)))
+        ||(q.y>0&&cellVis(q+ivec2(0,-1)))||(q.y<sz.y-1&&cellVis(q+ivec2(0,1)));
+      if(adj){fc=vec4(fn.rgb,1.0);return;}
+    }
+  } else if(vis){
+    // Transparent fine pixel inside a runner's own art cell: pull nearest non-self neighbor
+    ivec2 sub=fq-q*f;
+    int dx=sub.x*2+1<f?-1:1, dy=sub.y*2+1<f?-1:1;
+    int ex=dx<0?sub.x:(f-1-sub.x), ey=dy<0?sub.y:(f-1-sub.y);
+    ivec2 n1=ex<=ey?ivec2(dx,0):ivec2(0,dy);
+    ivec2 n2=ex<=ey?ivec2(0,dy):ivec2(dx,0);
+    ivec2 cand[5]=ivec2[5](q+n1,q+n2,q+ivec2(dx,dy),q-n1,q-n2);
+    for(int k=0;k<5;k++){
+      ivec2 c=cand[k];
+      if(c.x>=0&&c.y>=0&&c.x<sz.x&&c.y<sz.y&&!cellVis(c)){fc=vec4(quantAt(c),1.0);return;}
+    }
+  }
+  fc=vec4(quantAt(q),1.0);
+}`;
 
 let ok = /** @type {boolean | null} */ (null);
 /** whether this browser can run the pass on a hardware GPU (checked once; on software WebGL the CPU LUT pass is much faster) */
@@ -123,6 +180,14 @@ export class GpuQuant {
       for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
       return t;
     };
+    this.pr = pr; this.buf = buf; this.sh = sh;
+    /** @type {WebGLProgram | null} */ this.prF = null;
+    /** @type {WebGLTexture | null} */ this.proxyTex = null;
+    /** @type {WebGLTexture | null} */ this.fineTex = null;
+    this.proxyW = 0; this.proxyH = 0; this.fineW = 0; this.fineH = 0;
+    /** @type {Uint32Array | null} */ this.proxyBuf = null;
+    this.proxyRows = [0, 0]; this.fineRows = [0, 0];
+    this.fSzLoc = null; this.fFLoc = null;
     this.artTex = tex(0); this.lutTex = tex(1);
     this.pxLoc = gl.getUniformLocation(pr, this.gl2 ? 'sz' : 'px');
     gl.uniform1i(gl.getUniformLocation(pr, 'art'), 0); gl.uniform1i(gl.getUniformLocation(pr, 'lut'), 1);
@@ -164,6 +229,27 @@ export class GpuQuant {
     this.built = true; this.dirty = true; this.lutUp = false; // (all of it goes up)
     return true;
   }
+  /** Upload any dirty palette LUT rows to texture unit 1. */
+  syncLut() {
+    if (!this.dirty) return;
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    if (!this.lutUp) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 512, 512, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.lut); this.lutUp = true; }
+    else {
+      const R = this.rows.sort((a, b) => a - b);
+      for (let k = 0; k < R.length;) {
+        let e = k;
+        while (e + 1 < R.length && R[e + 1] <= R[e] + 8) e++;
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, R[k], 512, R[e] - R[k] + 1, gl.RGBA, gl.UNSIGNED_BYTE,
+            this.lut.subarray(R[k] * 2048, (R[e] + 1) * 2048));
+        k = e + 1;
+      }
+    }
+    for (const y of this.rows) this.rowDirty[y] = 0;
+    this.rows.length = 0;
+    this.dirty = false;
+  }
   /**
    * The pass run once, unseen, before the first frame (Scene.warmUp): its first run (the shaders made ready for it, the
    * table and the art's texture sent up) was a good part of the first frame's time. Sent to the GPU now (flush): a
@@ -182,38 +268,127 @@ export class GpuQuant {
   render(art) {
     const gl = this.gl, c = this.canvas;
     if (!this.built) this.build();
+    gl.useProgram(this.pr);
     if (c.width !== art.width || c.height !== art.height) {
       c.width = art.width; c.height = art.height;
       gl.viewport(0, 0, c.width, c.height);
       if (this.gl2) gl.uniform2i(this.pxLoc, c.width, c.height); else gl.uniform2f(this.pxLoc, 1 / c.width, 1 / c.height);
-    }
-    if (this.dirty) {
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      // the whole table once; after, only the rows a new sprite color changed, a run of rows near each other at a time
-      if (!this.lutUp) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 512, 512, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.lut); this.lutUp = true; }
-      else {
-        const R = this.rows.sort((a, b) => a - b);
-        for (let k = 0; k < R.length;) {
-          let e = k;
-          while (e + 1 < R.length && R[e + 1] <= R[e] + 8) e++; // (rows a few apart: the ones between go too, one call)
-          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, R[k], 512, R[e] - R[k] + 1, gl.RGBA, gl.UNSIGNED_BYTE,
-              this.lut.subarray(R[k] * 2048, (R[e] + 1) * 2048));
-          k = e + 1;
-        }
-      }
-      for (const y of this.rows) this.rowDirty[y] = 0;
-      this.rows.length = 0;
-      this.dirty = false;
-    }
+    } else gl.viewport(0, 0, c.width, c.height);
+    this.syncLut();
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.artTex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    // (RGBA, the canvas's own layout, into storage kept from frame to frame: RGB made each upload a repacking copy)
     if (this.artW !== art.width || this.artH !== art.height) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art);
       this.artW = art.width; this.artH = art.height;
     } else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, art);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return c;
+  }
+  /**
+   * Fused WebGL 2 snapEdges + palette LUT + FineLayer compositing onto this.canvas (art.width*f x art.height*f).
+   * Eliminates getImageData/putImageData GPU->CPU stalls in Chase/Side views on real GPUs when runners are visible.
+   * Caller must ensure this.gl2 is true and all records in L.recs have alpha === 1.
+   * @param {HTMLCanvasElement} art @param {import('./pixelFine.js').FineLayer} L @returns {HTMLCanvasElement}
+   */
+  renderWithFine(art, L) {
+    const gl = /** @type {WebGL2RenderingContext} */ (this.gl), c = this.canvas;
+    const W = art.width, H = art.height, f = L.f, FW = W * f, FH = H * f;
+    if (!this.built) this.build();
+    if (!this.prF) {
+      const pr = /** @type {WebGLProgram} */ (gl.createProgram());
+      gl.attachShader(pr, this.sh(gl.VERTEX_SHADER, VS2));
+      gl.attachShader(pr, this.sh(gl.FRAGMENT_SHADER, FS2_FINE));
+      gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr) ?? 'fine link');
+      gl.useProgram(pr);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+      const loc = gl.getAttribLocation(pr, 'p');
+      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      gl.uniform1i(gl.getUniformLocation(pr, 'art'), 0);
+      gl.uniform1i(gl.getUniformLocation(pr, 'lut'), 1);
+      gl.uniform1i(gl.getUniformLocation(pr, 'proxy'), 2);
+      gl.uniform1i(gl.getUniformLocation(pr, 'fine'), 3);
+      this.fSzLoc = gl.getUniformLocation(pr, 'sz');
+      this.fFLoc = gl.getUniformLocation(pr, 'f');
+      const mkTex = (/** @type {number} */ unit) => {
+        const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+        for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
+        for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
+        return t;
+      };
+      this.proxyTex = mkTex(2); this.fineTex = mkTex(3);
+      this.prF = pr;
+    }
+    gl.useProgram(this.prF);
+    if (c.width !== FW || c.height !== FH) { c.width = FW; c.height = FH; }
+    gl.viewport(0, 0, FW, FH);
+    gl.uniform2i(this.fSzLoc, W, H); gl.uniform1i(this.fFLoc, f);
+    this.syncLut();
+    // Upload art texture GPU->GPU (zero readback)
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.artTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    if (this.artW !== W || this.artH !== H) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art);
+      this.artW = W; this.artH = H;
+    } else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, art);
+    // Write fine pixels (opaque only, back-to-front) into L.buf and clear previous frame's proxy/fine dirty rows
+    const id = L.id, col = L.col, buf = L.buf;
+    if (!this.proxyBuf || this.proxyBuf.length !== W * H) this.proxyBuf = new Uint32Array(W * H);
+    const pBuf = this.proxyBuf;
+    let fy0 = FH, fy1 = 0, ay0 = H, ay1 = 0;
+    for (let idx = 0; idx < L.recs.length; idx++) {
+      const { spr, cx, cy, fx, fy } = L.recs[idx], { px, w: sw, h: sh, pw, ph, pp } = spr;
+      const a0 = Math.max(0, -fx), a1 = Math.min(sw, FW - fx), b0 = Math.max(0, -fy), b1 = Math.min(sh, FH - fy);
+      if (a0 < a1 && b0 < b1) {
+        if (fy + b0 < fy0) fy0 = fy + b0;
+        if (fy + b1 > fy1) fy1 = fy + b1;
+        for (let j = b0; j < b1; j++) {
+          const di = (fy + j) * FW + fx, si = j * sw;
+          for (let i = a0; i < a1; i++) {
+            const v = px[si + i];
+            if (v >>> 24) buf[di + i] = v;
+          }
+        }
+      }
+      const pa0 = Math.max(0, -cx), pa1 = Math.min(pw, W - cx), pb0 = Math.max(0, -cy), pb1 = Math.min(ph, H - cy);
+      if (pa0 < pa1 && pb0 < pb1) {
+        if (cy + pb0 < ay0) ay0 = cy + pb0;
+        if (cy + pb1 > ay1) ay1 = cy + pb1;
+        for (let j = pb0; j < pb1; j++) {
+          const row = (cy + j) * W + cx, sr = j * pw;
+          for (let i = pa0; i < pa1; i++) {
+            const q = row + i;
+            if (id[q] >= 0 && (pp[sr + i] >>> 24)) pBuf[q] = col[q];
+          }
+        }
+      }
+    }
+    // Expand upload span to also wipe previous frame's rows on the GPU
+    const pUp0 = Math.min(ay0, this.proxyRows[0]), pUp1 = Math.max(ay1, this.proxyRows[1]);
+    const fUp0 = Math.min(fy0, this.fineRows[0]), fUp1 = Math.max(fy1, this.fineRows[1]);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.proxyTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    if (this.proxyW !== W || this.proxyH !== H) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(pBuf.buffer));
+      this.proxyW = W; this.proxyH = H;
+    } else if (pUp1 > pUp0) {
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, pUp0, W, pUp1 - pUp0, gl.RGBA, gl.UNSIGNED_BYTE,
+          new Uint8Array(pBuf.buffer, pUp0 * W * 4, (pUp1 - pUp0) * W * 4));
+    }
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.fineTex);
+    if (this.fineW !== FW || this.fineH !== FH) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, FW, FH, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(buf.buffer));
+      this.fineW = FW; this.fineH = FH;
+    } else if (fUp1 > fUp0) {
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, fUp0, FW, fUp1 - fUp0, gl.RGBA, gl.UNSIGNED_BYTE,
+          new Uint8Array(buf.buffer, fUp0 * FW * 4, (fUp1 - fUp0) * FW * 4));
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // Clear CPU staging ranges in place for next frame
+    if (ay1 > ay0) pBuf.fill(0, ay0 * W, ay1 * W);
+    if (fy1 > fy0) buf.fill(0, fy0 * FW, fy1 * FW);
+    this.proxyRows[0] = ay0; this.proxyRows[1] = ay1;
+    this.fineRows[0] = fy0; this.fineRows[1] = fy1;
     return c;
   }
 }
