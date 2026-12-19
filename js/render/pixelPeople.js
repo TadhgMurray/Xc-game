@@ -41,7 +41,7 @@ const ids = new WeakMap(), lasts = new WeakMap();
 /** @type {WeakMap<DrawnRunner, number>} the size each runner was last drawn at from behind */
 const sizes = new WeakMap();
 /** sprites made ahead are kept this many frames for whoever wanted them, and no more than this many pixels of them */
-const AHEAD_FRAMES = 90, AHEAD_PX = 3e6;
+const AHEAD_FRAMES = 180, AHEAD_PX = 6e6;
 /**
  * A sprite to make ahead: its cache key and size (fine pixels a meter), box, what it is and supersampling.
  * @typedef {{ key: string, k: number, box: number[], spec: Spec, o: { ss: number, cover: number } }} Plan
