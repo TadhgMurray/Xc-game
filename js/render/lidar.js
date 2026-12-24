@@ -358,8 +358,9 @@ export function lidarTrees(L) {
 const hh = (a, b) => (Math.imul((a * 374761393 + b * 668265263) ^ 0x5bd1e995, 2246822519) >>> 0) / 4294967296;
 
 /**
- * @typedef {{ x: number, y: number, z: number, h: number, base: number, r: number[], near: boolean, leafy: number,
- *   col: [number, number, number], oak?: boolean, shrub?: boolean }} TreeIn
+ * @typedef {{ x: number, y: number, z: number, h: number, base: number, r: number[], near: boolean, open?: boolean, leafy: number,
+ *   col: [number, number, number], oak?: boolean, shrub?: boolean }} TreeIn near: beside the course, grown in full;
+ *   open: in the open or at a wood's edge, so its crown's shape is seen
  */
 const UP = [0, 0, 1];
 // an icosahedron: a clump of leaves' ball
@@ -370,9 +371,6 @@ const ICO = (() => {
 })();
 const ICO_F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
   [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
-// a rounded 12-face hexagonal bipyramid (8 verts, 12 tris): round silhouette for distant crowns, 40% fewer tris than ICO
-const HEX12 = [[0, 0, 0.85], [0, 0, -0.85], [1, 0, 0], [0.5, 0.866, 0], [-0.5, 0.866, 0], [-1, 0, 0], [-0.5, -0.866, 0], [0.5, -0.866, 0]];
-const HEX12_F = [[0, 2, 3], [0, 3, 4], [0, 4, 5], [0, 5, 6], [0, 6, 7], [0, 7, 2], [1, 3, 2], [1, 4, 3], [1, 5, 4], [1, 6, 5], [1, 7, 6], [1, 2, 7]];
 /** the icosahedron once subdivided (42 corners): a near clump of scrub, round rather than faceted */
 const ICO2 = (() => {
   const v = ICO.map((p) => [...p]), F = [], mid = new Map();
@@ -515,8 +513,9 @@ export function treeGeometry(trees, sun, bark) {
     if (fill >= 0.5) {
       // in leaf: the crown a heap of rounded clumps of leaves inside its measured shape, each shaded as a ball and
       // the whole as one (the shader steps the light into a few tones, and ruffles the clumps' edges into leaves)
-      const rMax = Math.max(...t.r, 0.6), n = t.near ? 4 : 1;
-      const Vshape = t.near ? ICO : HEX12, Fshape = t.near ? ICO_F : HEX12_F;
+      const rMax = Math.max(...t.r, 0.6), n = t.near ? 4 : t.open ? 3 : 1;
+      // (in a wood past the near ones, one ball, rounder: a clump's rough edges on a whole crown made it a cut stone)
+      const rough = n === 1 ? 0.07 : 0.14;
       const mz = base + CH * 0.5, top = H;
       /** @type {number[][]} */ const cl = [];
       // the top clump, then the rest around and down the crown
@@ -524,23 +523,24 @@ export function treeGeometry(trees, sun, bark) {
       const tr = n === 1 ? Math.max(CH * 0.48, rMax * 0.92) : Math.max(CH * 0.26, env(tz) * 0.8);
       cl.push([cx(tz), cy(tz), tz, Math.min(tr, rMax * 1.05)]);
       const a0 = R() * Math.PI * 2;
+      // (three are the near tree's four without its last: a tree by the course keeps its shape as the lens leaves it)
       for (let i = 1; i < n; i++) {
-        const u = (i - 0.5) / (n - 1), z = base + CH * (0.18 + 0.5 * (1 - u) * (0.7 + R() * 0.5));
+        const u = (i - 0.5) / 3, z = base + CH * (0.18 + 0.5 * (1 - u) * (0.7 + R() * 0.5));
         const er = env(Math.min(z, top - 0.3)), rc = Math.max(0.5, er * (0.55 + R() * 0.22), CH * 0.18);
         const az = a0 + i * 2.39996 + (R() - 0.5) * 0.6, off = Math.max(0, er - rc * 0.85);
         cl.push([cx(z) + Math.cos(az) * off, cy(z) + Math.sin(az) * off, z, rc]);
       }
       for (const [x, y, z, rc] of cl) {
         const o = V.length / 13, sq = n === 1 ? Math.max(0.85, (CH * 0.52) / Math.max(0.5, rc)) : 0.85 + R() * 0.15;
-        for (const [ux, uy, uz] of Vshape) {
-          const j = 0.86 + 0.28 * R(), px = ux * rc * j, py = uy * rc * j, pz = uz * rc * j * sq;
+        for (const [ux, uy, uz] of ICO) {
+          const j = 1 - rough + 2 * rough * R(), px = ux * rc * j, py = uy * rc * j, pz = uz * rc * j * sq;
           // the normal: the ball's, leaned to the whole crown's (one light side, one shade side to the tree)
           let nx = ux + (x + px - cx(z)) / rMax * 0.8, ny = uy + (y + py - cy(z)) / rMax * 0.8, nz = uz + (z + pz - mz) / CH * 1.2;
           const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
           const f = clampN((z + pz - base) / CH, 0, 1);
           vtx(x + px, y + py, t.z + z + pz, t.col, fill, 1, f, [nx, ny, nz]);
         }
-        for (const [p, q, r] of Fshape) I.push(o + p, o + q, o + r);
+        for (const [p, q, r] of ICO_F) I.push(o + p, o + q, o + r);
       }
       return;
     }

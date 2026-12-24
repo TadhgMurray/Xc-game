@@ -1228,7 +1228,11 @@ export class GroundGL {
           col = /** @type {[number, number, number]} */ (a.map((c, k) => c * 0.75 + own[k] * 0.25));
         } else col = /** @type {[number, number, number]} */ (own.map((c, k) => c * 0.65 + col[k] * 0.35));
       }
-      return { x: t.x, y: t.y, z: this.land(t.x, t.y), h: t.h, base: t.L.base, r: t.L.r, near: t.L.near, shrub: !!t.L.shrub,
+      if (!bare && !t.L.shrub) { // each its own shade: a wood of one green had no trees in it
+        const k = 0.86 + 0.42 * H(i, 7), warm = 0.94 + 0.16 * H(i, 8);
+        col = [Math.min(1, col[0] * k * warm), Math.min(1, col[1] * k), Math.min(1, col[2] * k)];
+      }
+      return { x: t.x, y: t.y, z: this.land(t.x, t.y), h: t.h, base: t.L.base, r: t.L.r, near: t.L.near, open: t.L.open, shrub: !!t.L.shrub,
         leafy: oak ? 0.8 : bare ? 0.45 : 0.9, col: t.L.shrub ? scrubCol(i, pc) : col, oak };
     };
     // (500 a step: 1500 were a long task)
