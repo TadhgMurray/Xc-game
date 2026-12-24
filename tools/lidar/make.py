@@ -15,7 +15,7 @@ User-Agent harrier-course-tool/1.0; never Esri imagery, which may only be looked
      England: Environment Agency National LIDAR Programme (OGL); Scotland: srsp-open-data on S3 (OGL; Phase 5, NLP 10 ppm);
      see lazfetch.py for where their tiles are listed.
   2. else a national/regional lidar ground model (DTM) with Meta/WRI canopy heights for the trees: --synth <kind or GDAL path>
-     (synth.py's national(): es IGN MDT05, pl GUGiK NMT, it-pie Piedmont ICE DTM 5 m, jp GSI DEM5A, au-nsw NSW lidar
+     (synth.py's national(): es IGN MDT05, us-nc North Carolina DEM03, pl GUGiK NMT, it-pie Piedmont ICE DTM 5 m, jp GSI DEM5A, au-nsw NSW lidar
      contours, it-lom Lombardy DTM 5X5, dk and uk (their national lidar ground models, read from Mapterhorn's tiles),
      us 3DEP; or a downloaded GeoTIFF such as /vsizip/OPW_3118.zip/OPW_3118_DTM.tif for Ireland's OPW/GSI lidar).
   3. else --synth glo30 (Copernicus 30 m surface model, the canopy partly taken off).

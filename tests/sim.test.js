@@ -218,6 +218,14 @@ await import('./stuck.test.js');
 await import('./steer.test.js');
 // your ghost (game/ghost.js): your best run, drawn and nothing more
 await import('./ghost.test.js');
+// your rival in a race (game/raceRival.js)
+await import('./raceRival.test.js');
+// small targets in a race (game/targets.js)
+await import('./targets.test.js');
+// timing the jumps (sim/jumpTiming.js)
+await import('./jumpTiming.test.js');
+// calling your team (sim/packCall.js)
+await import('./packCall.test.js');
 // American spelling and usage everywhere the player reads, in the comments and the README (tools/usspell.mjs)
 await import('./usspell.test.js');
 // regions, divisions and schools: the Nike regions, Division II, III and NAIA, school attributes, old saves

@@ -61,7 +61,7 @@ export const preloadChase = () => { void loadChaseMod().catch(() => {}); };
  *   vh: number, life: number, c: string, r: number }} Particle */
 /** @typedef {{ x: number, y: number, l: number, v: number }} Drop */
 /** @typedef {{ x: number, y: number, r: number, v: number, p: number }} Flake */
-/** @typedef {'player' | 'team' | 'lead' | 'ghost'} TagKind */
+/** @typedef {'player' | 'team' | 'lead' | 'ghost' | 'rival'} TagKind */
 
 const BANK_SIDE = 0.7; // how much of a bank's true height the side view draws (see bankY)
 const COATS = ['#1f3a5f', '#8b1e2d', '#2f5d3a', '#d4a017', '#3a3a3a', '#6b4c9a', '#c4512d', '#e8e4da', '#1b6b73',
@@ -87,8 +87,8 @@ function basePpm(track, pixel, W, H) {
 /** a tag's background and text: r.tag is each player's own color when several people race
  * (multiplayer) @param {SceneRunner} r @param {TagKind} kind */
 function tagColors(r, kind) {
-  const bg = { player: r.tag ?? '#e2231a', team: r.team?.colors[0] ?? '#222', lead: 'rgba(255,255,255,0.92)', ghost: 'rgba(205,222,240,0.85)' }[kind];
-  return [bg, kind === 'lead' || kind === 'ghost' || ((kind === 'team' || !!r.tag) && luminance(bg) > 0.6) ? '#111' : '#fff'];
+  const bg = { player: r.tag ?? '#e2231a', team: r.team?.colors[0] ?? '#222', lead: 'rgba(255,255,255,0.92)', ghost: 'rgba(205,222,240,0.85)', rival: '#f2c230' }[kind];
+  return [bg, kind === 'lead' || kind === 'ghost' || kind === 'rival' || ((kind === 'team' || !!r.tag) && luminance(bg) > 0.6) ? '#111' : '#fff'];
 }
 
 export class Scene {
@@ -109,6 +109,7 @@ export class Scene {
     /** @type {SceneRunner | null} */ this.follow = null;
     /** @type {string | null} */ this.highlightTeam = null;
     /** @type {SceneRunner | null} your own best run, drawn and nothing more (js/game/ghost.js) */ this.ghost = null;
+    /** @type {SceneRunner | null} the one to beat, tagged (js/game/raceRival.js) */ this.rival = null;
     /** @type {number | null} */ this.fixedS = null;
     /** @type {import('./chase.js').ChaseView | null} */ this.chase = null;
     /** @type {import('./sideScenery.js').SideState | null} */ this.side = null;
@@ -964,6 +965,7 @@ export class Scene {
     for (const r of race.runners) {
       if (r._sx == null || r.s < s0 || r.s > s1) continue;
       if (r.isPlayer && (!many || rank.has(r))) show.push([r, 'player']);
+      else if (r === this.rival) show.push([r, 'rival']);
       else if (this.highlightTeam && r.teamId === this.highlightTeam) show.push([r, 'team']);
       else if (r === leader || r === this.follow) show.push([r, 'lead']);
     }
@@ -1010,7 +1012,7 @@ export class Scene {
     // your own tag goes down first, over your runner; the others find room around it
     const tags = [...this.tagged(s0, s1)].sort((a, b) => Number(!!b[0].isPlayer) - Number(!!a[0].isPlayer));
     for (const [r, kind] of tags) {
-      const pos = kind === 'lead' && r === leader ? '1st' : String(r.done ? r.place : r.curPlace);
+      const pos = kind !== 'player' && r === leader ? '1st' : String(r.done ? r.place : r.curPlace);
       const name = kind === 'ghost' ? 'YOUR BEST' : `${pos} · ${shortName(r.ath).toUpperCase()}`, tw = ctx.measureText(name).width + 12;
       const x = r._sx ?? 0, sy = r._sy ?? 0;
       let y = sy - th / 2 - 4, up = 0;

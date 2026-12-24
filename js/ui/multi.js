@@ -10,6 +10,9 @@
 
 import { esc, clamp, fmtTime, ordinal, effPct } from '../util.js';
 import { takeDial, DIP_M } from '../sim/race.js';
+import { callPack, hasCalls } from '../sim/packCall.js';
+import { callButtons, callSaid } from './raceCall.js';
+import { hasJumps, jumpButton, jumpCue, tapSaid } from './raceJump.js';
 import { statusHtml } from './facts.js';
 import { splitScreen } from './splitScreen.js';
 import { nameOf } from './multiNet.js';
@@ -24,7 +27,7 @@ export { netHooks, AUTO_GO_S, START_SLOW_MS, START_GIVEUP_MS, LAG_MS, LAG_GIVEUP
  * @typedef {import('./raceScreen.js').HookApi} Api
  * @typedef {ReturnType<typeof splitScreen>} Split
  * @typedef {{ effort(d: number): void, steer(dir: number): void, surge(on: boolean): void, follow(): void,
- *   auto(): void }} Controls
+ *   auto(): void, jump(): void, call(kind: 'up' | 'go'): void }} Controls
  * @typedef {{ i: number, act: string, b: Element, t?: number }} Ptr
  * @typedef {Record<string, boolean>} Pad
  * @typedef {{ race: Race, locals: Runner[], n: number, touchMode: boolean, split: boolean, api: Api | null,
@@ -77,9 +80,11 @@ function paceStatus(race, P, assist) {
 /** @type {Record<string, string[]>[]} */
 export const KEYMAPS = [
   { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
-    surge: ['Space', 'Enter', 'NumpadEnter'], follow: ['ShiftRight'], auto: ['Slash'] },
+    surge: ['Space', 'Enter', 'NumpadEnter'], follow: ['ShiftRight'], auto: ['Slash'], jump: ['Period'],
+    callup: ['Comma'], callgo: ['KeyL'] },
   { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
-    surge: ['ShiftLeft'], follow: ['KeyQ'], auto: ['KeyE'] },
+    surge: ['ShiftLeft'], follow: ['KeyQ'], auto: ['KeyE'], jump: ['KeyR'],
+    callup: ['KeyT'], callgo: ['KeyG'] },
 ];
 const KEYHELP = [
   [['↑ ↓', 'effort'], ['← →', 'steer'], ['Space', 'surge, dip'], ['R Shift', 'follow'], ['/', 'auto']],
@@ -105,6 +110,8 @@ function controls(race, P, assistOf) {
     surge(on) { touch(); c.surge = on; if (on && !P.done && race.D - P.s < DIP_M && P.dipAt == null) c.dip = true; },
     follow() { touch(); c.follow = !c.follow; c.auto = false; },
     auto() { if (assistOf() !== 'full') return; touch(); c.auto = !c.auto; c.follow = false; },
+    jump() { if (jumpCue(race, P)) c.jump = true; },
+    call(kind) { callPack(race, P, kind); }, // (your team: sim/packCall.js)
   };
 }
 // a key or button goes down
@@ -114,6 +121,8 @@ function press(c, a) {
   else if (isSteer(a)) c.steer(DIR[a]);
   else if (a === 'surge') c.surge(true);
   else if (a === 'follow') c.follow();
+  else if (a === 'jump') c.jump();
+  else if (a === 'callup' || a === 'callgo') c.call(a === 'callup' ? 'up' : 'go');
   else c.auto();
 }
 
@@ -127,7 +136,9 @@ function keyOwner(L, code) {
 
 /** @param {Local} L @param {Runner} P @param {number} i */
 function panel(L, P, i) {
-  const keys = (KEYHELP.at(i) ?? KEYHELP[2]).map(([k, w]) => `<span><kbd>${esc(k)}</kbd>${esc(w)}</span>`).join('');
+  const help = [...(KEYHELP.at(i) ?? KEYHELP[2]), ...(hasJumps(L.race) ? [[['.', 'R'].at(i) ?? 'B', 'jump']] : []),
+    ...(hasCalls(L.race, P) ? [[[', L', 'T G'].at(i) ?? 'LB RB', 'team up, go']] : [])];
+  const keys = help.map(([k, w]) => `<span><kbd>${esc(k)}</kbd>${esc(w)}</span>`).join('');
   return `<div class="mp-pl" data-pi="${i}" style="--tag:${P.tag}">
       <div class="mp-top"><b class="mp-tag">P${i + 1}</b><span class="mp-nm">${esc(nameOf(P))}</span>\
 <span class="mp-place num">—</span></div>
@@ -135,18 +146,18 @@ function panel(L, P, i) {
 <span class="v num mp-eff">100%</span></div>
       <div class="mp-g"><div class="tank"><i></i></div><span class="v num mp-gas">100%</span></div>
       <div class="mp-st"></div>
-      ${L.touchMode ? touchBtns(i) : `<div class="mp-keys">${keys}</div>`}
+      ${L.touchMode ? touchBtns(i, hasJumps(L.race), hasCalls(L.race, P)) : `<div class="mp-keys">${keys}</div>`}
     </div>`;
 }
-/** @param {number} i */
-const touchBtns = (i) => {
+/** @param {number} i @param {boolean} jumps the course has jumps to time @param {boolean} team and you a team to call */
+const touchBtns = (i, jumps, team) => {
   /** @param {string} act @param {string} label */
-  const b = (act, label, more = '') => `<button class="cbtn${act === 'surge' ? ' surge' : ''}" data-mact="${act}" \
+  const b = (act, label, more = '', cls = act === 'surge' ? 'surge' : '') => `<button class="cbtn ${cls}" data-mact="${act}" \
 data-pi="${i}"${more}>${label}</button>`;
   return `<div class="mp-btns">
       ${b('up', '+ Push')}${b('down', '− Ease')}
       ${b('left', '◀', ' aria-label="Steer left"')}${b('right', '▶', ' aria-label="Steer right"')}
-      ${b('surge', 'Surge')}${b('follow', 'Follow')}
+      ${b('surge', 'Surge')}${b('follow', 'Follow')}${team ? b('callup', 'Team up', '', 'off') + b('callgo', 'Team go', '', 'off') : ''}${jumps ? b('jump', 'Jump', '', 'off') : ''}
     </div>`;
 };
 /** @param {Local} L */
@@ -308,10 +319,13 @@ function hudOne(L, i, assist) {
   /** @type {HTMLElement} */ (tank.querySelector('i')).style.width = g.gas * 100 + '%';
   tank.classList.toggle('low', g.gas < 0.35); tank.classList.toggle('empty', g.gas < 0.08);
   at('.mp-gas').textContent = Math.round(g.gas * 100) + '%';
-  const m = L.msgs[i], st = m && m.until > performance.now() ? m.text : shortStatus(race, P, assist), se = at('.mp-st');
+  const m = L.msgs[i], cue = jumpCue(race, P), jt = cue?.text ?? tapSaid(race, P); // (a jump to time comes first: sim/jumpTiming.js)
+  const st = jt || (m && m.until > performance.now() ? m.text : callSaid(race, P)?.text ?? shortStatus(race, P, assist)), se = at('.mp-st');
   if (se.dataset.t !== st) { se.dataset.t = st; se.innerHTML = st ? statusHtml([`<span>${esc(st)}</span>`]) : ''; }
   el.classList.toggle('done', P.done);
   for (const b of el.querySelectorAll('[data-mact=follow]')) b.classList.toggle('on', ctrlOf(P).follow);
+  jumpButton(/** @type {HTMLElement} */ (el), cue);
+  callButtons(/** @type {HTMLElement} */ (el), race, P);
   const dip = !P.done && race.D - P.s < DIP_M && P.dipAt == null;
   for (const b of el.querySelectorAll('[data-mact=surge]')) b.textContent = dip ? 'Dip' : 'Surge';
 }
@@ -325,7 +339,10 @@ function keysHtml(L) {
     : [['P1', '↑ ↓ effort, ← → steer, Space to surge (and dip at the line), right Shift to follow, '
         + '/ for auto-pace.'],
       ['P2', 'W S effort, A D steer, left Shift to surge (and dip), Q to follow, E for auto-pace.']];
-  const pads = 'Controllers: stick or d-pad for effort and steering, A to surge, X to follow, Y for auto-pace.';
+  const jumps = hasJumps(L.race);
+  const pads = `Controllers: stick or d-pad for effort and steering, A to surge, X to follow, Y for auto-pace${jumps ? ', B to time a jump' : ''}.`;
+  if (jumps) rows.push(['Jumps', L.touchMode ? 'Tap Jump as you reach one to time it, or leave it.' : 'P1 . and P2 R as you reach one to time it, or leave it.']);
+  if (L.locals.some((P) => hasCalls(L.race, P))) rows.push(['Team', L.touchMode ? 'Team up and Team go call your teammates, twice a race.' : 'Call your teammates, twice a race: P1 , up to you and L go now; P2 T and G; controllers LB and RB.']);
   if (L.n > 2) rows.push(['P3 P4', pads]);
   if (L.split) rows.push(['V',
     'Every view from the side or from behind. Each view\'s own button turns just that one.']);
@@ -380,7 +397,7 @@ function padState(gp) {
   /** @param {number} k */
   const ax = (k) => gp.axes.at(k) ?? 0;
   return { up: btn(12) || ax(1) < -0.5, down: btn(13) || ax(1) > 0.5, left: btn(14) || ax(0) < -0.5,
-    right: btn(15) || ax(0) > 0.5, surge: btn(0) || btn(7), follow: btn(2), auto: btn(3), view: btn(8) };
+    right: btn(15) || ax(0) > 0.5, surge: btn(0) || btn(7), follow: btn(2), auto: btn(3), jump: btn(1), callup: btn(4), callgo: btn(5), view: btn(8) };
 }
 /** @param {Local} L @param {number} dt */
 function readPads(L, dt) {
@@ -391,6 +408,9 @@ function readPads(L, dt) {
     if (now.surge !== !!prev.surge) c.surge(now.surge);
     if (now.follow && !prev.follow) c.follow();
     if (now.auto && !prev.auto) c.auto();
+    if (now.jump && !prev.jump) c.jump();
+    if (now.callup && !prev.callup) c.call('up');
+    if (now.callgo && !prev.callgo) c.call('go');
     if (now.view && !prev.view) L.sv?.toggle(2 + j); // Back (Select): this player's own view
     L.pads[j] = now;
   }

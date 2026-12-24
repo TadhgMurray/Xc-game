@@ -2,8 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const mem = new Map();
-globalThis.localStorage ??= /** @type {any} */ ({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) });
+// (one storage for every test in the process, whoever made it first: npm test runs them all in one)
+const own = new Map();
+globalThis.localStorage ??= /** @type {any} */ ({ getItem: (k) => own.get(k) ?? null, setItem: (k, v) => own.set(k, String(v)), removeItem: (k) => own.delete(k) });
+const mem = { get: (k) => localStorage.getItem(k), set: (k, v) => localStorage.setItem(k, v), delete: (k) => localStorage.removeItem(k) };
 const G = await import('../js/game/ghost.js');
 const { RNG } = await import('../js/util.js');
 const { COURSES } = await import('../js/data/courses.js');
