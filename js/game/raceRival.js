@@ -18,7 +18,7 @@ export const offersRival = (race) => !!race.player && race.humans.length === 1 &
 export function pickRival(race) {
   const P = race.player;
   if (!P) return null;
-  const all = race.runners.filter((r) => r !== P), away = all.filter((r) => r.teamId == null || r.teamId !== P.teamId);
+  const all = race.runners.filter((r) => r !== P), away = all.filter((r) => r.teamId !== P.teamId);
   const ids = new Set((race.watch ?? []).map((x) => x.id));
   const known = all.filter((r) => ids.has(r.ath.id)), from = [known, away, all].find((x) => x.length) ?? [];
   // (a touch better than you: someone to reach for, not to look back at)
