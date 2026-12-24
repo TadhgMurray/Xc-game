@@ -344,7 +344,15 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 /* the buttons that come and go (a jump, the two calls to your team): over the right of the status line, which makes room; on a phone among the rest */
 .ctrls:has(.calls) { position: relative; }
 .calls { position: absolute; right: 0; bottom: 0; display: flex; gap: 5px; z-index: 1; }
-.btns:has(.calls .cbtn:not(.off)) + .status { margin-right: 208px; } .btns:has(.calls .c-jump:not(.off)) + .status { margin-right: 290px; } .btns:not(.team):has(.calls .cbtn:not(.off)) + .status { margin-right: 92px; }
+.calls .cbtn { padding-left: 8px; padding-right: 8px; } .calls kbd { margin-left: 4px; }
+.btns:has(.calls .cbtn:not(.off)) + .status { margin-right: 186px; } .btns:has(.calls .c-jump:not(.off)) + .status { margin-right: 268px; } .btns:not(.team):has(.calls .cbtn:not(.off)) + .status { margin-right: 86px; }
+/* a narrow desktop or a tablet: tighter buttons and more of the width for them, so they keep to one row and the status line its room */
+@media (min-width: 1001px) and (max-width: 1240px) and (min-height: 521px) {
+  .console:has(.btns) { grid-template-columns: auto minmax(0, 2.1fr) minmax(0, 1fr) 128px; }
+  .btns .cbtn { padding-left: 7px; padding-right: 7px; font-size: 14px; font-variation-settings: "wdth" 76; } .btns .cbtn kbd { margin-left: 3px; font-size: 12px; }
+  .btns [data-act=left], .btns [data-act=right] { min-width: 40px; } .btns .calls kbd { display: none; }
+  .btns.btns:has(.calls .cbtn:not(.off)) + .status { margin-right: 126px; } .btns.btns:has(.calls .c-jump:not(.off)) + .status { margin-right: 182px; } .btns.btns:not(.team):has(.calls .cbtn:not(.off)) + .status { margin-right: 58px; }
+}
 .cbtn.surge { background: var(--flag); border-color: #e0583f; box-shadow: inset 0 -4px 0 0 var(--flag2); }
 .cbtn.surge kbd { color: rgba(255, 255, 255, .85); }
 .cbtn.surge.on { background: var(--paper); color: var(--flag); }
