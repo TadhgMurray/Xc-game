@@ -126,8 +126,8 @@ export function playerCtrls(jumps = false, team = false) {
       <button class="cbtn surge" data-act="surge">Surge<kbd>Space</kbd></button>
       <button class="cbtn" data-act="follow">Follow<kbd>F</kbd></button>
       <button class="cbtn" data-act="auto">Auto<kbd>A</kbd></button>
-      <button class="cbtn" data-act="left" aria-label="Move out">◀</button><button class="cbtn" data-act="right" aria-label="Move in">▶</button>${jumps ? '\n      <button class="cbtn off" data-act="jump">Jump<kbd>J</kbd></button>' : ''}${team ? `
-      <span class="calls"><button class="cbtn off c-up" data-act="callup" aria-label="Call your team up to you">Team up<kbd>T</kbd></button><button class="cbtn off c-go" data-act="callgo" aria-label="Tell your team to go now">Team go<kbd>G</kbd></button></span>` : ''}
+      <button class="cbtn" data-act="left" aria-label="Move out">◀</button><button class="cbtn" data-act="right" aria-label="Move in">▶</button>${jumps || team ? `
+      <span class="calls">${jumps ? '<button class="cbtn off c-jump" data-act="jump">Jump<kbd>J</kbd></button>' : ''}${team ? `<button class="cbtn off c-up" data-act="callup" aria-label="Call your team up to you">Team up<kbd>T</kbd></button><button class="cbtn off c-go" data-act="callgo" aria-label="Tell your team to go now">Team go<kbd>G</kbd></button>` : ''}</span>` : ''}
     </div>
     <div class="status" id="c-status"></div>
   </div>`;
