@@ -99,9 +99,9 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
 const G30 = 'Copernicus GLO-30 land, Meta/WRI canopy heights and OpenStreetMap buildings';
 export const LIDAR_CREDIT = /** @type {Record<string, string>} */ ({
   holyrood: 'Scottish Public Sector LiDAR Phase 5 (OGL)', parliament: 'Environment Agency National LIDAR Programme 2017-18 (OGL)',
-  fukuoka: 'GSI 5 m DEM and seamless aerial photo (出典: 国土地理院, maps.gsi.go.jp), Meta/WRI canopy heights, OpenStreetMap buildings', moesgaard: G30,
+  fukuoka: 'GSI 5 m DEM and seamless aerial photo (出典: 国土地理院, maps.gsi.go.jp), Meta/WRI canopy heights, OpenStreetMap buildings', moesgaard: 'Danmarks Højdemodel/Terræn, Klimadatastyrelsen (CC BY 4.0, via Mapterhorn), Meta/WRI canopy heights, OpenStreetMap buildings',
   abbotstown: 'OPW lidar DTM: contains Irish Public Sector Data (Geological Survey Ireland & the Office of Public Works) licensed under CC BY 4.0; Meta/WRI canopy heights, OpenStreetMap buildings', belgrade: G30, kololo: G30,
-  bathurst: 'NSW Spatial Services lidar contours and imagery (CC BY 4.0), Meta/WRI canopy heights, OpenStreetMap buildings', cinque: `${G30}; Geoportale Nazionale orthophoto`,
+  bathurst: 'NSW Spatial Services lidar contours and imagery (CC BY 4.0), Meta/WRI canopy heights, OpenStreetMap buildings', cinque: 'DTM 5X5, Regione Lombardia (CC BY 4.0), Meta/WRI canopy heights, OpenStreetMap buildings; Geoportale Nazionale orthophoto',
   mandria: 'Regione Piemonte ICE 2009-2011 lidar DTM 5 m (CC BY 4.0), Meta/WRI canopy heights, OpenStreetMap buildings; Geoportale Nazionale orthophoto',
   italica: 'IGN MDT05 land and PNOA orthophoto (CC BY 4.0 scne.es), Meta/WRI canopy heights, OpenStreetMap buildings',
   elgoibar: 'IGN MDT05 land and PNOA orthophoto (CC BY 4.0 scne.es), Meta/WRI canopy heights, OpenStreetMap buildings',

@@ -115,12 +115,12 @@ print('trees', len(pk))
 pseg = seg[cj, ci]
 order = np.argsort(pseg, kind='stable'); ps = pseg[order]
 starts = np.searchsorted(ps, np.arange(1, len(pk) + 2))
+cells = np.bincount(seg.ravel(), minlength=len(pk) + 1)  # each crown's m²
 trees = []
 for t in range(len(pk)):
     a, b = starts[t], starts[t + 1]
     idx = order[a:b]
     j, i = pk[t]
-    area = float((seg == t + 1).sum()) if b - a < 4 else None
     if b - a < 6: continue
     px, py, ph = vx[idx], vy[idx], vh[idx]
     top = np.argmax(ph)
@@ -136,7 +136,7 @@ for t in range(len(pk)):
         lo = base + (H - base) * q / 4; hi = base + (H - base) * (q + 1) / 4
         s = (ph >= lo) & (ph < hi + 1e-6)
         rr.append(float(np.percentile(dd[s], 90)) if s.sum() >= 3 else 0.0)
-    rmax = float(np.sqrt((seg == t + 1).sum() / np.pi))
+    rmax = float(np.sqrt(cells[t + 1] / np.pi))
     rr = [min(max(r_, 0.4), rmax * 1.25 + 0.5) for r_ in rr]
     # leaf-off survey: few returns low in the crown; a crown with nothing in its lower part is fuller than that
     for q in range(3, 0, -1):
