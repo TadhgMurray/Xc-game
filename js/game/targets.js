@@ -10,7 +10,7 @@ import { shortName } from '../sim/athlete.js';
 /** @typedef {import('../sim/types.js').Runner} Runner */
 /** @typedef {'up' | 'pace' | 'lead' | 'rival' | 'hold'} Kind */
 /**
- * @typedef {{ k: Kind, from: number, to: number, where: string, t0: number, place: number, n: number, v: number, who: Runner | null,
+ * @typedef {{ k: Kind, from: number, to: number, t0: number, place: number, n: number, v: number, who: Runner | null,
  *   res: 'made' | 'missed' | null, at: number }} Target from, to: the stretch of course; n: places to make up; v: the speed to
  *   average; at: when it was made or missed
  */
@@ -83,22 +83,21 @@ export class Targets {
   /** the average so far over the stretch, m/s @param {Runner} P */
   pace(P) { const g = this.cur; return g ? (P.s - g.from) / Math.max(0.5, this.race.t - g.t0) : 0; }
 
-  /** where to: the end of the section, the next marker or lap line, or so many meters on @param {Runner} P @returns {[number, string]} */
+  /** where to: the end of the section, the next marker or lap line, or so many meters on @param {Runner} P @returns {number} */
   stretch(P) {
     const { race } = this, at = race.splitAt.findIndex((x) => x - P.s > NEAR && x - P.s < FAR);
-    if (race.course.track) return at >= 0 ? [race.splitAt[at], `by the end of lap ${at + 1}`] : [P.s + 400, 'in the next 400 m'];
+    if (race.course.track) return at >= 0 ? race.splitAt[at] : P.s + 400;
     const x = /** @type {{ name: string, start: number } | null} */ (race.track.nextSection(P.s));
-    if (x && x.start - P.s > NEAR && x.start - P.s < FAR) return [x.start, `before ${x.name.replace(/^The /, 'the ')}`];
-    if (at >= 0) return [race.splitAt[at], `by the ${at + 1} km mark`];
-    return [P.s + 400, 'in the next 400 m'];
+    if (x && x.start - P.s > NEAR && x.start - P.s < FAR) return x.start;
+    return at >= 0 ? race.splitAt[at] : P.s + 400;
   }
   /** One you can make from here, or null. @param {Runner} P @returns {Target | null} */
   offer(P) {
-    const { race } = this, [to, where] = this.stretch(P);
+    const { race } = this, to = this.stretch(P);
     if (race.D - to < 300) return null;
     const L = worth(race, P, P.s, to), best = quickest(race, P, L, SHARE);
     /** @type {Target} */
-    const g = { k: 'up', from: P.s, to, where, t0: race.t, place: P.curPlace, n: 0, v: 0, who: null, res: null, at: 0 };
+    const g = { k: 'up', from: P.s, to, t0: race.t, place: P.curPlace, n: 0, v: 0, who: null, res: null, at: 0 };
     /** @type {Record<Kind, () => Target | null>} */
     const kinds = { rival: () => this.rivalT(P, g, best), up: () => this.upT(P, g, best), lead: () => this.leadT(P, g, best), pace: () => this.paceT(P, g, L, best), hold: () => this.holdT(P, g, best, L) };
     // your rival and the leaders come first, when there's something in it; the rest take turns, by where you are and not
@@ -149,15 +148,15 @@ export class Targets {
     const { race } = this;
     return race.course.track ? `${((race.lapReal ?? race.course.lap) / v).toFixed(1)} a lap` : fmtPace(v, race.course.country === 'USA' ? 'mi' : 'km');
   }
-  /** what it asks, and how it's going @param {Target} g @returns {[string, string]} */
+  /** what it asks, and how it's going: short, for a phone's one line @param {Target} g @returns {[string, string]} */
   words(g) {
-    const P = /** @type {Runner} */ (this.race.player), left = `${Math.max(0, Math.round((g.to - P.s) / 10) * 10)} m left`, w = g.where;
+    const P = /** @type {Runner} */ (this.race.player), left = `${Math.max(0, Math.round((g.to - P.s) / 10) * 10)} m left`;
     switch (g.k) {
-      case 'up': return [`Move up ${g.n === 1 ? 'a place' : `${g.n} places`} ${w}`, `${clamp(g.place - P.curPlace, 0, g.n)} of ${g.n}, ${left}`];
-      case 'rival': return [`Pass ${g.who ? shortName(g.who.ath) : ''} ${w}`, left];
-      case 'lead': return [`Stay with the leaders ${w.replace(/^before|^by/, 'to')}`, left];
-      case 'hold': return [`Let nobody past ${w.replace(/^by/, 'before')}`, left];
-      case 'pace': return [`Average ${this.paceText(g.v)} ${w.replace(/^before|^by/, 'to')}`, `${P.s - g.from > 40 ? `${this.paceText(this.pace(P))} so far, ` : ''}${left}`];
+      case 'up': return [`Move up ${g.n === 1 ? 'a place' : `${g.n} places`}`, `${g.n > 1 ? `${clamp(g.place - P.curPlace, 0, g.n)} so far, ` : ''}${left}`];
+      case 'rival': return [`Pass ${g.who ? shortName(g.who.ath) : ''}`, left];
+      case 'lead': return ['Stay with the leaders', left];
+      case 'hold': return ['Let nobody past', left];
+      case 'pace': return [`Average ${this.paceText(g.v)}`, `${P.s - g.from > 40 ? `${this.paceText(this.pace(P)).replace(/ a lap|\/\w+$/, '')} so far, ` : ''}${left}`];
     }
   }
   /** The results' line. @returns {{ k: '' | 'good', t: string }[]} */
