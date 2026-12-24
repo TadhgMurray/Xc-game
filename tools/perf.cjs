@@ -1,0 +1,169 @@
+// Time the page's own work a frame in the behind view, and count what it sends the GPU: the worst frames above all.
+//
+//   node tools/perf.cjs [--course vcp,mtsac,crystal] [--only bend84,fast200x32] [--frames 240] [--root .] [--seed 1]
+//                       [--runs 1] [--json out.json] [--worst 3] [--cpu 1] [--profile 12]
+//
+// --worst N: the N longest frames of each, taken apart; --profile N: the N functions taking most of the slowest twentieth of
+// the frames (and of all of them); --cpu N: the page's processor slowed N times (Chrome's own throttling).
+//
+// For each course and field (84 and 200-odd runners): the start crush, the sharpest bend, and 8x, 16x and 32x. The race
+// is the same every run (Math.random seeded), driven a sixtieth of a second a frame, a frame each time the page is asked
+// for one. Compare two versions of the game with --root pointing at a checkout of each.
+//
+// What is real here and what isn't. A machine with no GPU draws WebGL in software, tens of times slower than any phone,
+// and the game takes another way round there. So the page is told it has a GPU (the way players' machines go), and every
+// call that would draw or copy a picture on the GPU is counted and not made. What is left is the page's own time: the
+// race, the sprites baked, the lists made, garbage collected. GPU time is NOT measured; draw calls, triangles and bytes
+// sent up stand in for it. The page's own time varies from run to run: --runs N keeps each frame's median.
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+
+const A = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(Boolean).map((s) => { const [k, ...v] = s.trim().split(/\s+/); return [k, v.join(' ')]; }));
+const opt = (k, d) => (k in A ? A[k] : d);
+const root = path.resolve(opt('root', path.join(__dirname, '..'))), seed = +opt('seed', 1), N = +opt('frames', 240), runs = +opt('runs', 1);
+const courses = opt('course', 'vcp,mtsac,crystal').split(','), only = opt('only', '').split(',').filter(Boolean), nWorst = +opt('worst', 0);
+/** field: the quick race's division and field; at: 'start', 'bend' or race seconds; speed */
+const SCEN = [
+  { k: 'start84', n: 84, at: 'start', speed: 1 }, { k: 'fast84x8', n: 84, at: 100, speed: 8 }, { k: 'fast84x16', n: 84, at: 100, speed: 16 },
+  { k: 'fast84x32', n: 84, at: 100, speed: 32 }, { k: 'bend84', n: 84, at: 'bend', speed: 2 },
+  { k: 'start200', n: 200, at: 'start', speed: 1 }, { k: 'fast200x8', n: 200, at: 100, speed: 8 }, { k: 'fast200x16', n: 200, at: 100, speed: 16 },
+  { k: 'fast200x32', n: 200, at: 100, speed: 32 }, { k: 'bend200', n: 200, at: 'bend', speed: 2 },
+].filter((s) => !only.length || only.includes(s.k));
+const FIELD = { 84: { div: 'hsB', field: 'inv' }, 200: { div: opt('div', 'colM'), field: 'champ' } };
+
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.json': 'application/json', '.webp': 'image/webp' };
+const srv = http.createServer((q, s) => {
+  let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html';
+  const f = path.join(root, p);
+  if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end(); }
+  s.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(s);
+}).listen(0, '127.0.0.1');
+
+/** in the page before anything else: the random numbers seeded, the GPU's calls counted and (once K.stub) not made */
+function patch(seed) {
+  let a = seed >>> 0; globalThis.__reseed = (n) => { a = n >>> 0; };
+  Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  try { localStorage.setItem('harrier.steer', JSON.stringify('assist')); } catch { /* */ }
+  const K = (globalThis.__K = { stub: false, draws: 0, tris: 0, tex: 0, texB: 0, lut: 0, newTex: 0, buf: 0, blits: 0 });
+  const G = WebGL2RenderingContext.prototype, o = {};
+  for (const k of ['getParameter', 'getExtension', 'drawElements', 'drawArrays', 'texImage2D', 'texSubImage2D', 'bufferData', 'bufferSubData', 'clear', 'readPixels', 'createTexture', 'flush']) o[k] = G[k];
+  G.getParameter = function (p) { return p === 0x9246 || p === 0x1f01 ? 'A GPU (tools/perf.cjs)' : o.getParameter.call(this, p); };
+  const count = (mode, n) => { K.draws++; K.tris += mode === 4 ? n / 3 : 0; };
+  G.drawElements = function (m, n, t, f) { count(m, n); if (!K.stub) o.drawElements.call(this, m, n, t, f); };
+  G.drawArrays = function (m, f, n) { count(m, n); if (!K.stub) o.drawArrays.call(this, m, f, n); };
+  G.clear = function (b) { if (!K.stub) o.clear.call(this, b); };
+  G.flush = function () { if (!K.stub) o.flush.call(this); };
+  G.createTexture = function () { K.newTex++; return o.createTexture.call(this); };
+  G.getExtension = function (n) {
+    const e = o.getExtension.call(this, n);
+    if (n !== 'WEBGL_multi_draw' || !e || e.__c) return e;
+    const f = e.multiDrawElementsWEBGL.bind(e);
+    return { __c: 1, multiDrawElementsWEBGL: (m, c, co, t, of, oo, n) => { K.draws++; if (m === 4) for (let i = 0; i < n; i++) K.tris += c[co + i] / 3; if (!K.stub) f(m, c, co, t, of, oo, n); } };
+  };
+  // (numbers sent up are really sent: copying them is the page's own time; a canvas sent up is the GPU's)
+  const size = (x) => (x?.byteLength ?? (x?.width ? x.width * x.height * 4 : 0));
+  const canvas = (x) => x instanceof HTMLCanvasElement;
+  for (const k of ['texImage2D', 'texSubImage2D']) G[k] = function (...v) { const x = v[v.length - 1]; if (k === 'texSubImage2D' && v[4] === 512 && v[2] === 0) K.lut += size(x); K.tex++; K.texB += canvas(x) ? 0 : size(x); if (!(K.stub && canvas(x))) o[k].apply(this, v); };
+  for (const k of ['bufferData', 'bufferSubData']) G[k] = function (...v) { const x = v.find((y) => ArrayBuffer.isView(y)); if (x) K.buf += k === 'bufferSubData' && v[4] ? v[4] * x.BYTES_PER_ELEMENT : x.byteLength; o[k].apply(this, v); };
+  const C = CanvasRenderingContext2D.prototype, di = C.drawImage, isGL = new WeakSet(), gc = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (t, ...r) { if (/webgl/.test(t)) isGL.add(this); return gc.call(this, t, ...r); };
+  C.drawImage = function (i, ...r) { if (isGL.has(i)) { K.blits++; if (K.stub) return; } di.call(this, i, ...r); };
+}
+
+const q = (v, p) => { const s = [...v].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * p))]; };
+
+/** the functions a profile's slowest frames spent their time in: a frame is a stretch of samples with filmStep under them */
+function slowest(P, title, n) {
+  const by = new Map(P.nodes.map((x) => [x.id, x])), up = new Map(); for (const x of P.nodes) for (const c of x.children ?? []) up.set(c, x.id);
+  const name = (x) => `${x.callFrame.functionName || '(anon)'} ${x.callFrame.url.split('/').pop()}:${x.callFrame.lineNumber + 1}`;
+  const stack = new Map(), of = (id) => { let r = stack.get(id); if (!r) { r = []; for (let k = id; k != null; k = up.get(k)) r.push(name(by.get(k))); stack.set(id, r); } return r; };
+  const fr = []; let cur = null;
+  P.samples.forEach((id, i) => { const st = of(id), gc = st[0].startsWith('(garbage'), on = st.some((x) => x.startsWith('S.filmStep ')); if (!on && !(gc && cur)) { cur = null; return; } if (!cur) fr.push(cur = { t: 0, s: [] }); const d = (P.timeDeltas[i + 1] ?? 0) / 1000; cur.t += d; cur.s.push([st, d]); });
+  const F = fr.slice(-n), top = +opt('profile', 0), sl = [...F].sort((a, b) => b.t - a.t).slice(0, Math.ceil(F.length / 20));
+  const sum = (L) => { const self = new Map(), tot = new Map(); for (const f of L) for (const [st, d] of f.s) { self.set(st[0], (self.get(st[0]) ?? 0) + d / L.length); for (const k of new Set(st)) tot.set(k, (tot.get(k) ?? 0) + d / L.length); } return { self, tot }; };
+  const a = sum(sl), z = sum(F);
+  for (const k of ['self', 'tot']) console.log(`-- ${title}, ${k}: ms a frame, slowest ${sl.length} | all ${F.length}\n` + [...a[k]].sort((x, y) => y[1] - x[1]).slice(0, k === 'tot' ? top * 2 : top).map(([nm, v]) => `   ${v.toFixed(2).padStart(6)} | ${(z[k].get(nm) ?? 0).toFixed(2).padStart(6)}  ${nm}`).join('\n'));
+}
+
+(async () => {
+  await new Promise((r) => (srv.listening ? r() : srv.once('listening', r)));
+  const url = `http://127.0.0.1:${srv.address().port}/?film&worker`, all = [], T0 = Date.now();
+  const b = await chromium.launch({ args: ['--enable-precise-memory-info'] });
+  console.log(`${root}\n${N} frames each${runs > 1 ? `, each frame the median of ${runs} runs` : ''}. Page time only (ms); no GPU time.\n`);
+  console.log('course    scenario     runners    p50    p95    p99    max   >8ms  | worst: sim  draw   hud  | bakes/f max  tex KB/f max   newTex  draws  tris k');
+  for (const course of courses) for (const n of [84, 200]) {
+    const S = SCEN.filter((s) => s.n === n); if (!S.length) continue;
+    const got = new Map(S.map((s) => [s.k, []])); let field = 0;
+    for (let run = 0; run < runs; run++) {
+      const pg = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+      const errs = []; pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+      await pg.addInitScript(patch, seed);
+      await pg.addInitScript(([q]) => { for (const [k, v] of Object.entries({ viewPick: 'chase', view: 'chase', quick: q })) localStorage.setItem(`harrier.${k}`, JSON.stringify(v)); }, [{ kind: 'xc', course, ...FIELD[n] }]);
+      await pg.goto(url); await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(300);
+      await pg.click('[data-go=quick]'); await pg.waitForSelector(`[data-course=${course}]`, { timeout: 20000 });
+      await pg.click(`[data-course=${course}]`);
+      const click = (sel) => pg.evaluate(([sel, n]) => { globalThis.__reseed(n); document.querySelector(sel).click(); }, [sel, seed]);
+      await click('#q-go'); await pg.waitForSelector('[data-o=go]'); await pg.waitForTimeout(300); await click('[data-o=go]');
+      await pg.waitForFunction(() => globalThis.__film?.screen, null, { timeout: 20000 });
+      const cdp = Number(opt('cpu', 1)) > 1 ? await pg.context().newCDPSession(pg) : null;
+      field = await pg.evaluate(async (seed) => {
+        const S = globalThis.__film.screen, f = S.filmStep.bind(S), nap = () => new Promise((r) => requestAnimationFrame(r));
+        let k = 0; S.filmStep = (dt, seek) => { globalThis.__reseed((Math.imul(seed, 1000003) + k++) >>> 0); return f(dt, seek); };
+        for (let i = 0; i < 3000 && !S.state.warm; i++) { S.filmStep(0); await nap(); }
+        if (!S.state.warm) throw new Error('never warm');
+        globalThis.__K.stub = true;
+        for (let i = 0; i < 40; i++) { S.filmStep(0); await nap(); }
+        return S.race.runners.length;
+      }, seed);
+      if (cdp) await cdp.send('Emulation.setCPUThrottlingRate', { rate: +opt('cpu', 1) });
+      // (in the order they come in the race: the start, 100 s, the bend, wherever it is after that)
+      for (const s of S) {
+        const pc = +opt('profile', 0) ? await pg.context().newCDPSession(pg) : null;
+        if (pc) { await pc.send('Profiler.enable'); await pc.send('Profiler.setSamplingInterval', { interval: 100 }); await pc.send('Profiler.start'); }
+        const fr = await pg.evaluate(async ({ at, speed, N }) => {
+          const S = globalThis.__film.screen, K = globalThis.__K, sc = S.scene, race = S.race, tr = race.track, nap = () => new Promise((r) => requestAnimationFrame(r));
+          const f = () => sc.follow ?? race.player, seek = (ok) => { S.state.speed = 1; let n = 0; while (!ok() && !race.done && n++ < 40000) S.filmStep(0.1, true); };
+          if (at === 'bend') { // the most the course turns within 40 m, somewhere ahead
+            const v = sc.chase; let best = 0, bs = 0;
+            const hd = (s) => { const a = v.at(s); return Math.atan2(a.ty, a.tx); };
+            for (let s = Math.max(500, f().s + 60); s < tr.D - 500; s += 5) { let t = 0; for (let k = 0; k < 40; k += 5) { let d = hd(s + k + 5) - hd(s + k); d = Math.atan2(Math.sin(d), Math.cos(d)); t += d; } if (Math.abs(t) > best) { best = Math.abs(t); bs = s; } }
+            seek(() => f().s >= bs - 15); globalThis.__bend = [Math.round(bs), Math.round(best * 57.3)];
+          } else if (at !== 'start') seek(() => race.t >= at);
+          S.state.speed = speed; S.state.autoSlowed = true;
+          if (at !== 'start') for (let i = 0; i < 45; i++) { S.filmStep(1 / 60); await nap(); }
+          const T = { sim: 0, draw: 0, hud: 0 }, w = {};
+          for (const [k, m] of [['sim', 'advance'], ['draw', 'draw'], ['hud', 'hud']]) { w[m] = S[m]; S[m] = function (...a) { const t = performance.now(); w[m].apply(S, a); T[k] += performance.now() - t; }; }
+          const R = [];
+          for (let i = 0; i < N && !race.done; i++) {
+            await nap();
+            T.sim = T.draw = T.hud = 0; for (const k of ['draws', 'tris', 'tex', 'texB', 'lut', 'newTex', 'buf', 'blits']) K[k] = 0;
+            const g = sc.chase?.glv, ay = g ? g.ay * 4096 + g.ax : 0, t0 = performance.now();
+            S.filmStep(1 / 60);
+            const ms = performance.now() - t0;
+            R.push({ ms, ...T, bakes: sc.pp.n, bt: sc.pp.bt, hits: sc.pp.hits, draws: K.draws, tris: K.tris, tex: K.tex, texB: K.texB, lut: K.lut, newTex: K.newTex, buf: K.buf, blits: K.blits, reset: g && g.ay * 4096 + g.ax < ay ? 1 : 0, s: Math.round(f().s), t: +race.t.toFixed(1) });
+          }
+          for (const m of Object.keys(w)) S[m] = w[m];
+          return { R, bend: at === 'bend' ? globalThis.__bend : null };
+        }, { at: s.at, speed: s.speed, N });
+        if (pc) { slowest((await pc.send('Profiler.stop')).profile, `${course} ${s.k}`, fr.R.length); await pc.detach(); }
+        got.get(s.k).push(fr.R); s.bend = fr.bend;
+      }
+      if (errs.length) console.log(`PAGE ERRORS (${course}): ${[...new Set(errs)].slice(0, 5).join(' | ')}`);
+      await pg.context().close();
+    }
+    for (const s of S) {
+      const rs = got.get(s.k), len = Math.min(...rs.map((r) => r.length));
+      const F = Array.from({ length: len }, (_, i) => { const x = rs.map((r) => r[i]).sort((p, q) => p.ms - q.ms); return x[(x.length - 1) >> 1]; });
+      const ms = F.map((x) => x.ms), avg = (k) => F.reduce((t, x) => t + x[k], 0) / len, max = (k) => Math.max(...F.map((x) => x[k]));
+      const W = [...F].sort((x, y) => y.ms - x.ms), slow = W.slice(0, Math.max(3, Math.ceil(len / 100))), wa = (k) => slow.reduce((t, x) => t + x[k], 0) / slow.length;
+      const r = { course, scenario: s.k, runners: field, frames: len, p50: q(ms, 0.5), p95: q(ms, 0.95), p99: q(ms, 0.99), max: W[0].ms, over8: ms.filter((x) => x > 8).length, bend: s.bend, bakes: avg('bakes'), bakesMax: max('bakes'), texB: avg('texB'), texBMax: max('texB'), newTex: F.reduce((t, x) => t + x.newTex, 0), draws: avg('draws'), tris: avg('tris'), frames_: F };
+      all.push(r);
+      const p = (x, n = 6, d = 1) => x.toFixed(d).padStart(n);
+      console.log(`${course.padEnd(9)} ${s.k.padEnd(12)} ${String(field).padStart(6)} ${p(r.p50, 7)} ${p(r.p95)} ${p(r.p99)} ${p(r.max)} ${String(r.over8).padStart(6)}  | ${p(wa('sim'), 9)} ${p(wa('draw'), 5)} ${p(wa('hud'), 5)}  | ${p(r.bakes, 5)} ${p(r.bakesMax, 4, 0)}   ${p(r.texB / 1024, 6, 0)} ${p(r.texBMax / 1024, 6, 0)}   ${String(r.newTex).padStart(6)} ${p(r.draws, 6, 0)} ${p(r.tris / 1000, 6, 0)}${s.bend ? `   (${s.bend[1]} degrees at ${s.bend[0]} m)` : ''}`);
+      for (const x of W.slice(0, nWorst)) console.log(`      ${x.ms.toFixed(1)} ms: sim ${x.sim.toFixed(1)}, draw ${x.draw.toFixed(1)} (sprites ${x.bt.toFixed(1)}), hud ${x.hud.toFixed(1)}; ${x.bakes} bakes, ${x.tex} uploads ${(x.texB / 1024).toFixed(0)} KB (palette ${(x.lut / 1024).toFixed(0)}), ${x.newTex} new textures${x.reset ? ', atlas emptied' : ''}, ${x.draws} draws; frame ${F.indexOf(x)}, ${x.t} s, ${x.s} m`);
+    }
+  }
+  if (opt('json', '')) fs.writeFileSync(opt('json', ''), JSON.stringify(all));
+  console.log(`\n${((Date.now() - T0) / 1000).toFixed(0)} s`);
+  await b.close(); srv.close();
+})().catch((e) => { console.error(e); process.exit(1); });
