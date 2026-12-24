@@ -1,0 +1,125 @@
+// Your ghost: your own fastest run on this course and distance, run again beside you as a pale figure.
+//
+// It is a picture and nothing else. The race never hears of it: it isn't in race.runners, so there's no draft
+// behind it, nothing to bump into, and no place, score or line on the board. Off unless picked (Settings, Ghost).
+// Every run of your own to the line is timed as you go, whether it's on or not, so there's one to race when you
+// turn it on; the fastest is kept, in some 700 bytes, and the KEEP last set are.
+
+import { store, clamp, fmtTime } from '../util.js';
+import { activeProfile } from './profiles.js';
+
+/** @typedef {import('../sim/types.js').Race} Race */
+/** @typedef {import('../sim/types.js').Runner} Runner */
+/**
+ * A run as kept: who and where (k), the distance, the time, and at N even steps of the course the hundredths since
+ * the step before (t) and how far across it, in tenths of a meter (l).
+ * @typedef {{ k: string, D: number, T: number, t: number[], l: number[] }} Run
+ */
+
+const KEY = 'harrier.ghosts', KEEP = 40;
+export const N = 100;
+
+/** Only a race of your own: one of you, on this screen, and not a relay or over barriers (it would run through them).
+ * @param {Race} race */
+export const offersGhost = (race) => !!race.player && race.humans.length === 1 && !race.online && !race.relay && !race.steeple;
+export const ghostOn = () => store.get('harrier.ghost') === 'on';
+/** @param {boolean} on */
+export const setGhost = (on) => store.set('harrier.ghost', on ? 'on' : 'off');
+
+/** whose run, on which course, in which division and event @param {Race} race */
+const keyOf = (race) => [activeProfile().id, race.course.id, race.divKey, race.ev ?? Math.round(race.D)].join('|');
+/** @param {unknown} a @returns {a is number[]} */
+const nums = (a) => Array.isArray(a) && a.length === N && a.every((x) => Number.isFinite(x));
+/** @param {any} g @returns {g is Run} */
+const good = (g) => typeof g?.k === 'string' && g.D > 0 && g.T > 0 && nums(g.t) && nums(g.l) && g.t.every((/** @type {number} */ x) => x > 0);
+/** the runs kept, newest first: anything that isn't one is passed over @returns {Run[]} */
+function runs() {
+  const s = /** @type {any} */ (store.get(KEY));
+  return Array.isArray(s?.list) ? s.list.filter(good) : [];
+}
+/** The run to race, or null. (A course measured again since is another course: not that one's.) @param {Race} race */
+export function bestRun(race) {
+  const k = keyOf(race);
+  return runs().find((g) => g.k === k && Math.abs(g.D - race.D) < 1) ?? null;
+}
+
+/** Your run, noted as you go. */
+export class Recorder {
+  /** @param {Race} race */
+  constructor(race) {
+    this.race = race;
+    /** @type {number[]} */ this.at = [];
+    /** @type {number[]} */ this.l = [];
+    this.t0 = 0; this.s0 = 0;
+    this.ok = race.t === 0; // (from the gun, or not at all)
+    /** @type {Run | null} */ this.run = null;
+  }
+  /** After each step of the race. True as you cross the line. */
+  note() {
+    const { race, at, l } = this, P = race.player, t = race.t;
+    if (!P || !this.ok || this.run) return false;
+    for (let k = at.length + 1; k <= N && (race.D * k) / N <= P.s; k++) {
+      const f = clamp(((race.D * k) / N - this.s0) / Math.max(1e-6, P.s - this.s0), 0, 1);
+      at.push(k === N ? P.time ?? t : this.t0 + (t - this.t0) * f); l.push(P.l);
+    }
+    this.t0 = t; this.s0 = P.s;
+    if (P.time == null) return false;
+    if (at.length !== N) { this.ok = false; return false; }
+    at[N - 1] = P.time;
+    this.run = { k: keyOf(race), D: race.D, T: P.time, t: at.map((x, i) => Math.max(1, Math.round(x * 100) - Math.round((i ? at[i - 1] : 0) * 100))),
+      l: l.map((x) => Math.round(x * 10)) };
+    return true;
+  }
+}
+
+/** Keep a run if it's your fastest here. @param {Race} race @param {Run} run */
+export function keepRun(race, run) {
+  const old = bestRun(race);
+  if (old && old.T <= run.T) return false;
+  store.set(KEY, { v: 1, list: [run, ...runs().filter((g) => g.k !== run.k)].slice(0, KEEP) });
+  return true;
+}
+
+const KIT = { primary: '#dfeaf6', secondary: '#a9bfd8', style: 'plain', shorts: '#b9cbe0' };
+/** The figure: a runner to the drawing code, and to nothing else. */
+export class Ghost {
+  /** @param {Race} race @param {Run} run */
+  constructor(race, run) {
+    const P = /** @type {Runner} */ (race.player), look = P.ath.look;
+    this.run = run;
+    this.pts = [0]; for (const d of run.t) this.pts.push(this.pts[this.pts.length - 1] + d / 100);
+    this.gun = P.s; // (from where you start)
+    const ath = { ...P.ath, id: 'ghost', look: { ...look, skin: '#d5e2f0', hair: '#b4c7dc', shoes: '#eef4fb', socks: '#eef4fb' } };
+    /** @type {import('../render/sceneTypes.js').SceneRunner} */
+    this.r = /** @type {any} */ ({ ghost: true, idx: 9999, ath, team: { id: 'ghost', name: '', colors: [KIT.primary, KIT.secondary], kit: KIT },
+      ph: P.ph, phase: 1.7, s: P.s, l: P.l, vl: P.l, v: 0, vEq: P.ph.cs, done: false, fall: null, bonk: false, curPlace: 0 });
+  }
+  get done() { return this.r.done; }
+  /** Where it was t seconds in. @param {number} t */
+  to(t) {
+    const { r, run, pts } = this, step = run.D / N;
+    let i = Math.min(this.i ?? 0, N - 1);
+    if (pts[i] > t) i = 0;
+    while (i < N - 1 && pts[i + 1] <= t) i++;
+    this.i = i;
+    const a = i ? i * step : Math.min(this.gun, 0), f = clamp((t - pts[i]) / Math.max(0.01, pts[i + 1] - pts[i]), 0, 1);
+    r.s = a + ((i + 1) * step - a) * f;
+    r.v = t > 0 && t < run.T ? step / Math.max(0.01, pts[i + 1] - pts[i]) : 0;
+    const l0 = (i ? run.l[i - 1] : run.l[0]) / 10, l1 = run.l[i] / 10;
+    r.l = r.vl = l0 + (l1 - l0) * f;
+    r.done = t >= run.T;
+    return r;
+  }
+  /** How it's going, for the console. @param {number} s how far you've gone */
+  text(s) {
+    if (this.r.done) return `Ghost finished, ${fmtTime(this.run.T)}`;
+    const g = Math.round(this.r.s - s);
+    return g === 0 ? 'Ghost beside you' : `Ghost ${Math.abs(g)} m ${g > 0 ? 'ahead' : 'behind'}`;
+  }
+}
+/** The results' line on it. @param {Run} old @param {number} T your time now @returns {{ k: '' | 'good', t: string }} */
+export function ghostLine(old, T) {
+  const d = Math.abs(T - old.T), by = d < 0.05 ? '' : ` by ${d.toFixed(1)} s`;
+  if (T < old.T) return { k: 'good', t: `You beat your ghost${by}. This run is the one to beat now.` };
+  return { k: '', t: `Your ghost beat you${by}: ${fmtTime(old.T)} is still the one to beat.` };
+}

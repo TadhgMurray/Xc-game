@@ -19,6 +19,9 @@ const TAU = Math.PI * 2;
 /** @type {HTMLCanvasElement | null} */
 let ghostC = null;
 
+/** how solid your ghost is drawn (js/game/ghost.js) */
+export const GHOST_A = 0.6;
+
 /**
  * A runner from behind at s.
  * @param {View} v @param {Frame} F @param {Runner} r @param {number} s
@@ -37,7 +40,7 @@ export function drawRunner(v, F, r, s) {
   // runner went in plain sight at its side)
   if (!focus && p.d < 1.8) return;
   const fade = focus ? 1 : fadeFor(v.focusP, p);
-  if (p.k > 4.5) {
+  if (p.k > 4.5 && r !== sc.ghost) {
     const onHay = sc.hays.length > 0 && sc.hays.some((hb) => Math.abs(r.s - hb.at) < 0.3);
     const base = onHay || hop !== 0 ? v.pt(q, off, onHay ? 0.5 : 0) : p;
     if (base) shadow(sc, F.ctx, r, { x: base.x, y: base.y, k: p.k, fade });
@@ -72,6 +75,7 @@ function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
     // the pixel style: a baked sprite, always solid (a see-through runner read as a glitch, two
     // figures smeared into each other); from off to one side, or around a bend, three-quarter on
     if (a0 !== 1) ctx.globalAlpha = 1;
+    if (r === sc.ghost) ctx.globalAlpha = GHOST_A;
     const [wx, wy] = v.side(q.a, off);
     const ang = angDiff(Math.atan2(q.a.ty, q.a.tx), Math.atan2(wy - v.cam.y, wx - v.cam.x));
     const turn = p.k < 24 ? 0 : Math.round(clamp(ang / 0.45, -1, 1));
@@ -79,7 +83,7 @@ function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
         kitFor(r.team), opts);
   } else if (covers) ghost(sc, ctx, r, p, { fade, opts });
   else {
-    ctx.globalAlpha = haze;
+    ctx.globalAlpha = r === sc.ghost ? GHOST_A : haze;
     drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look, kitFor(r.team), opts);
   }
   if (xform) ctx.restore();
