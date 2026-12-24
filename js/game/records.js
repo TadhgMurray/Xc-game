@@ -119,6 +119,8 @@ const REAL_ROWS = [
   ['bydgoszcz', 'proW', 7488, 1464, 'Emily Chebet (Kenya)', 'Winning time, 2013 World Cross Country Championships, in snow'],
   ['agripark', 'colM', 10000, 1718.8, 'Patrick Kiprop (Arkansas)', 'Winning time, 2023 NCAA South Central Regional'],
   ['agripark', 'colW', 6000, 1173.6, 'Elizabeth Khatevi (Texas A&M-Corpus Christi)', 'Winning time, 2025 NCAA South Central Regional'],
+  ['mis', 'hsB', 5000, 850.4, 'Dathan Ritzenhein (Rockford)', 'MHSAA Finals record, 2000'],
+  ['mis', 'hsG', 5000, 969.5, 'Natasza Dudek (Ann Arbor Pioneer)', 'MHSAA Finals record, 2025'],
   ['mandria', 'proM', 9572, 1773, 'Jakob Ingebrigtsen (Norway)', 'Winning time, 2022 European Championships'],
   ['mandria', 'proW', 7662, 1585, 'Karoline Bjerkeli Grøvdal (Norway)', 'Winning time, 2022 European Championships'],
 ];

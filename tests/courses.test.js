@@ -126,8 +126,8 @@ test('the newer courses are calibrated to real winning times', () => {
 // do: no bend so tight that the course's edges fold back on themselves or jump from one meter
 // to the next, which would make runners there skip across the screen.
 test('the re-traced courses have no folds or jumps in their plans', () => {
-  for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'rimrock', 'westwindsor', 'watts', 'agripark']) {
-    const course = courseById(id), div = ['lehigh', 'panorama', 'tomsawyer', 'rimrock', 'westwindsor', 'watts', 'agripark'].includes(id) ? 'colM' : ['woodward', 'detweiller', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz'].includes(id) ? 'hsB' : 'proM';
+  for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'rimrock', 'westwindsor', 'watts', 'agripark', 'mis']) {
+    const course = courseById(id), div = ['lehigh', 'panorama', 'tomsawyer', 'rimrock', 'westwindsor', 'watts', 'agripark'].includes(id) ? 'colM' : ['woodward', 'detweiller', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'mis'].includes(id) ? 'hsB' : 'proM';
     const f = makeField(new RNG(3), { divKey: div, nTeams: 5, level: 60 });
     const P = new Race({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('pro'), seed: 1, weather: false }).plan;
     let kmax = 0;
@@ -215,4 +215,13 @@ test('Agri Park: distances, source, calendar and times', () => {
   assert.equal(REGIONS.South.invite, 'agripark');
   assert.ok(Math.abs(champWinner('agripark', 'colM', null, 76) / 1718.8 - 1) < 0.03, 'men 10K (28:38.8 in 2023)');
   assert.ok(Math.abs(champWinner('agripark', 'colW', null, 76) / 1173.6 - 1) < 0.03, 'women 6K (19:33.6 in 2025)');
+});
+
+test('Michigan International Speedway: distances, source, calendar and times', () => {
+  const c = courseById('mis');
+  for (const d of ['hsB', 'hsG']) assert.equal(raceDistance(c, d), 5000);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.equal(REGIONS.Midwest.invite, 'mis');
+  assert.ok(Math.abs(champWinner('mis', 'hsB', null, 63) / 850.4 - 1) < 0.04, 'boys 5K (finals record 14:10.4)');
+  assert.ok(Math.abs(champWinner('mis', 'hsG', null, 63) / 969.5 - 1) < 0.04, 'girls 5K (finals record 16:09.5)');
 });
