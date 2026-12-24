@@ -216,6 +216,8 @@ await import('./room.test.js');
 await import('./stuck.test.js');
 // steering: Manual holds your line until you steer, Assist hands it to the AI when you let go
 await import('./steer.test.js');
+// the forest floor drawn where the woods are, in a race starting partway around the lap too
+await import('./woodsGround.test.js');
 // your ghost (game/ghost.js): your best run, drawn and nothing more
 await import('./ghost.test.js');
 // American spelling and usage everywhere the player reads, in the comments and the README (tools/usspell.mjs)
