@@ -26,12 +26,13 @@ const turn = (list, season) => list[(((season | 0) % list.length) + list.length)
 // Southern California courses its teams travel to (the game has no Arizona or Colorado course); the
 // Heartland at Madison, the Twin Cities, Lawrence and the Dannehl course in Kenosha; the Midwest's opener at Michigan
 // International Speedway, its state meet at Obetz and its regional at LaVern Gibson; the South on the Texas, Oklahoma and Arkansas courses; the
-// Southeast's state meet at the Kentucky Horse Park, as Kentucky's is, and its regional at McAlpine.
+// Southeast's state meet at the Kentucky Horse Park, as Kentucky's is, and its regional at McAlpine;
+// the Northeast's regional at Bowdoin Park, as Nike Cross Northeast's is.
 /** @type {Record<string, Region>} */
 export const REGIONS = {
   Northeast: {
-    label: 'Northeast', courses: ['vcp', 'franklin', 'holmdel', 'belmont', 'hershey'],
-    invite: 'belmont', big: 'vcp', conf: 'holmdel', state: 'hershey', regional: 'vcp',
+    label: 'Northeast', courses: ['vcp', 'franklin', 'holmdel', 'belmont', 'hershey', 'bowdoin'],
+    invite: 'belmont', big: 'vcp', conf: 'holmdel', state: 'hershey', regional: 'bowdoin',
   },
   California: {
     label: 'California', courses: ['mtsac', 'balboa', 'crystal', 'woodward'],
