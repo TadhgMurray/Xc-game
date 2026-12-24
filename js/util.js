@@ -110,13 +110,29 @@ export const store = {
 };
 
 // --- color ---------------------------------------------------------------
-// colors are mixed thousands of times a frame: each hex string is read once and kept (a few
-// thousand at most), and bytes are written from a table
+// colors are mixed thousands of times a frame: bytes are read and written from tables ('#rrggbb', nearly all of them:
+// most are new each frame, the haze changing with distance, and looking one up cost more than reading it), and any
+// other string is read once and kept
 /** @typedef {[number, number, number]} RGB */
 /** @type {Map<string, RGB>} */
 const RGBS = new Map();
+/** each hex digit's value by its character code, -1 for anything else */ const HEXV = new Int8Array(128).fill(-1);
+for (let i = 0; i < 16; i++) for (const c of [i.toString(16), i.toString(16).toUpperCase()]) HEXV[c.charCodeAt(0)] = i;
+/** a '#rrggbb' as one number, or -1 if it isn't one @param {string} s */
+export function hexInt(s) {
+  if (s.length !== 7 || s.charCodeAt(0) !== 35) return -1;
+  let n = 0;
+  for (let i = 1; i < 7; i++) {
+    const c = s.charCodeAt(i), h = c < 128 ? HEXV[c] : -1;
+    if (h < 0) return -1;
+    n = n * 16 + h;
+  }
+  return n;
+}
 /** @param {string} hex @returns {RGB} */
 function rgbOf(hex) {
+  const v = typeof hex === 'string' ? hexInt(hex) : -1;
+  if (v >= 0) return [v >> 16, (v >> 8) & 255, v & 255];
   let c = RGBS.get(hex);
   if (c) return c;
   let h = hex.replace('#', '');
