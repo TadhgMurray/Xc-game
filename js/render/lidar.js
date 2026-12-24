@@ -54,6 +54,11 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   rimrock: () => import('../data/lidar/rimrock.js'),
   westwindsor: () => import('../data/lidar/westwindsor.js'),
   watts: () => import('../data/lidar/watts.js'),
+  atapuerca: () => import('../data/lidar/atapuerca.js'),
+  bowdoin: () => import('../data/lidar/bowdoin.js'),
+  griak: () => import('../data/lidar/griak.js'),
+  mis: () => import('../data/lidar/mis.js'),
+  agripark: () => import('../data/lidar/agripark.js'),
 });
 /** the venues whose roads and buildings around the course are drawn (OpenStreetMap), each its data module */
 const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ ({
@@ -94,18 +99,24 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   rimrock: () => import('../data/osm/rimrock.js'),
   westwindsor: () => import('../data/osm/westwindsor.js'),
   watts: () => import('../data/osm/watts.js'),
+  atapuerca: () => import('../data/osm/atapuerca.js'),
+  bowdoin: () => import('../data/osm/bowdoin.js'),
+  griak: () => import('../data/osm/griak.js'),
+  mis: () => import('../data/osm/mis.js'),
+  agripark: () => import('../data/osm/agripark.js'),
 });
 /** where each venue's land, trees and photo come from (for the course atlas), when not USGS 3DEP LiDAR and NAIP */
 const G30 = 'Copernicus GLO-30 land, Meta/WRI canopy heights and OpenStreetMap buildings';
 export const LIDAR_CREDIT = /** @type {Record<string, string>} */ ({
   holyrood: 'Scottish Public Sector LiDAR Phase 5 (OGL)', parliament: 'Environment Agency National LIDAR Programme 2017-18 (OGL)',
-  fukuoka: 'GSI 5 m DEM and seamless aerial photo (出典: 国土地理院, maps.gsi.go.jp), Meta/WRI canopy heights, OpenStreetMap buildings', moesgaard: G30,
+  fukuoka: 'GSI 5 m DEM and seamless aerial photo (出典: 国土地理院, maps.gsi.go.jp), Meta/WRI canopy heights, OpenStreetMap buildings', moesgaard: 'Danmarks Højdemodel/Terræn, Klimadatastyrelsen (CC BY 4.0, via Mapterhorn), Meta/WRI canopy heights, OpenStreetMap buildings',
   abbotstown: 'OPW lidar DTM: contains Irish Public Sector Data (Geological Survey Ireland & the Office of Public Works) licensed under CC BY 4.0; Meta/WRI canopy heights, OpenStreetMap buildings', belgrade: G30, kololo: G30,
-  bathurst: 'NSW Spatial Services lidar contours and imagery (CC BY 4.0), Meta/WRI canopy heights, OpenStreetMap buildings', cinque: `${G30}; Geoportale Nazionale orthophoto`,
+  bathurst: 'NSW Spatial Services lidar contours and imagery (CC BY 4.0), Meta/WRI canopy heights, OpenStreetMap buildings', cinque: 'DTM 5X5, Regione Lombardia (CC BY 4.0), Meta/WRI canopy heights, OpenStreetMap buildings; Geoportale Nazionale orthophoto',
   mandria: 'Regione Piemonte ICE 2009-2011 lidar DTM 5 m (CC BY 4.0), Meta/WRI canopy heights, OpenStreetMap buildings; Geoportale Nazionale orthophoto',
   italica: 'IGN MDT05 land and PNOA orthophoto (CC BY 4.0 scne.es), Meta/WRI canopy heights, OpenStreetMap buildings',
   elgoibar: 'IGN MDT05 land and PNOA orthophoto (CC BY 4.0 scne.es), Meta/WRI canopy heights, OpenStreetMap buildings',
   bydgoszcz: 'GUGiK NMT land and orthophoto (geoportal.gov.pl), Meta/WRI canopy heights, OpenStreetMap buildings',
+  atapuerca: 'IGN MDT05 land and PNOA orthophoto (CC BY 4.0 scne.es), Meta/WRI canopy heights, OpenStreetMap buildings',
   glendoveer: 'USGS 3DEP 1 m land and NAIP photo, Meta/WRI canopy heights, OpenStreetMap buildings',
 });
 /** whether a venue has land and trees measured from the air @param {string} id */

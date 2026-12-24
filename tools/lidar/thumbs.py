@@ -27,7 +27,7 @@ if os.path.exists(MAPS):
     s = open(MAPS).read(); out = json.loads(s[s.index('({') + 1:s.rindex('})') + 1])
 R6 = 6378137.0
 PH = json.load(open(o.photos)) if o.photos else {}
-NAIP = ('https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?'
+NAIP = ('https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?'
         'bbox={b0},{b1},{b2},{b3}&bboxSR=3857&imageSR=3857&size={w},{h}&format=jpgpng&f=image')
 cur = [None]
 def tiles(tpl, b, w, h):  # a mosaic of Web Mercator tiles, cropped to b, at the zoom just finer than w x h asks
@@ -81,6 +81,7 @@ for id, c in sorted(P.items()):
     k = 1 / math.cos(math.radians(lat0))
     X0, Y0 = math.radians(lon0) * R6, math.log(math.tan(math.pi / 4 + math.radians(lat0) / 2)) * R6
     pw = min(2000, int(ow * 1.2)); ph = int(pw * (E[3] - E[1]) / (E[2] - E[0]))
+    if ph > 2000: pw, ph = int(pw * 2000 / ph), 2000  # (a turned venue's box is tall; the servers stop at 2048)
     try: img = naip((X0 + E[0] * k, Y0 + E[1] * k, X0 + E[2] * k, Y0 + E[3] * k), pw, ph).resize((pw, ph))
     except RuntimeError: print(id, 'no photo: skipped'); continue
     sx, sy = (E[2] - E[0]) / pw, (E[3] - E[1]) / ph

@@ -16,15 +16,17 @@ User-Agent harrier-course-tool/1.0; never Esri imagery, which may only be looked
      see lazfetch.py for where their tiles are listed.
   2. else a national/regional lidar ground model (DTM) with Meta/WRI canopy heights for the trees: --synth <kind or GDAL path>
      (synth.py's national(): es IGN MDT05, pl GUGiK NMT, it-pie Piedmont ICE DTM 5 m, jp GSI DEM5A, au-nsw NSW lidar
-     contours, us 3DEP; or a downloaded GeoTIFF such as /vsizip/OPW_3118.zip/OPW_3118_DTM.tif for Ireland's OPW/GSI lidar).
+     contours, it-lom Lombardy DTM 5X5, dk and uk (their national lidar ground models, read from Mapterhorn's tiles),
+     us 3DEP; or a downloaded GeoTIFF such as /vsizip/OPW_3118.zip/OPW_3118_DTM.tif for Ireland's OPW/GSI lidar).
   3. else --synth glo30 (Copernicus 30 m surface model, the canopy partly taken off).
   Photos: a national/regional orthophoto WMS/ArcGIS GetMap (--photo URL) or XYZ tiles (photo.py --xyz); none open in IE, UK,
   DK, RS, UG at the time of writing (then the venue is in lidar.js NO_PHOTO and gets a relief map thumbnail, relief.py).
-  For synth, OSM buildings are read from <courses dir>/osmcache/<id>_*.xml (geofit.py's cache, or any OSM API map download).
+  For synth, OSM buildings are read from <courses dir>/osmcache/<id>_*.xml (geofit.py's cache, or osmget.py's download).
   Keep the course's fit (fits/<id>.json) and world box as they were, so its route stays put: give a courses.json whose bbox
-  is the old module's box less --margin. Then: the course's elev in js/data/xcCourses*.js from the new land (elevline.mjs
-  <id> --write) and its source.elev; lidar.js LIDAR_CREDIT; reliefDump.mjs + relief.py
-  for venues without a photo; tools/groundcheck.mjs <id>; and film it (tools/film.cjs) before and after.
+  is the old module's box less --margin (plan.mjs courses <id> --keep). Then: the course's elev in js/data/xcCourses*.js from the new land (elevline.mjs
+  <id> --write) and its source.elev; lidar.js LIDAR_CREDIT; horizon.py <id> --write (the skyline); reliefDump.mjs + relief.py
+  for venues without a photo; pack.mjs <id> and webp.py <id> (the game loads data/lidar/<id>.bin.gz, data/osm/<id>.bin.gz
+  and the .webp pictures first: rebuild them each time); tools/groundcheck.mjs <id>; and film it (tools/film.cjs) before and after.
 """
 import argparse, json, math, os, re, subprocess, sys, urllib.request, io
 import numpy as np
@@ -37,11 +39,13 @@ ap.add_argument('--survey', default=None)
 ap.add_argument('--synth', default=None, help='no laser scan: build the cloud with synth.py from this ground model (glo30 or a URL)')
 ap.add_argument('--photo', default='naip', help='naip, none, or a WMS/ArcGIS GetMap URL with {b0} {b1} {b2} {b3} (EPSG:3857) {w} {h}')
 ap.add_argument('--credit', default=None, help='where the land, trees and photo come from, for the module\'s source line')
+ap.add_argument('--wires', action='store_true', help='build.py --wires: no trees where power lines are')
 o = ap.parse_args()
 HERE = os.path.dirname(os.path.abspath(__file__))
 F = json.load(open(o.fit)); C = json.load(open(o.courses))[o.id]
 A = np.array(F['A'])  # world -> metres east/north of (lat, lon)
 M, t = A[:, :2], A[:, 2]; Minv = np.linalg.inv(M)
+CLEAR = [((np.array(q) - t) @ Minv.T).round(1).tolist() for q in F.get('clear', [])]  # places with no trees (build.py --clear), in the fit's metres
 bx = C['bbox']; m = o.margin
 W = [bx[0] - m, bx[1] - m, bx[2] + m, bx[3] + m]  # the world box
 corners = np.array([[W[0], W[1]], [W[2], W[1]], [W[2], W[3]], [W[0], W[3]]])
@@ -90,7 +94,7 @@ d['x'], d['y'] = en[:, 0].astype(np.float32), en[:, 1].astype(np.float32)
 wnpz = os.path.join(o.work, f'{o.id}_world.npz')
 np.savez(wnpz, **d)
 out = os.path.join(o.repo, 'js', 'data', 'lidar', f'{o.id}.js')
-subprocess.run([sys.executable, os.path.join(HERE, 'build.py'), wnpz, '--out', out, '--id', o.id, '--box', *map(str, W),
+subprocess.run([sys.executable, os.path.join(HERE, 'build.py'), wnpz, '--out', out, '--id', o.id, '--box', *map(str, W), *(['--wires'] if o.wires else []), *(['--clear', json.dumps(CLEAR)] if CLEAR else []),
                 '--source', o.credit or (f'{name} (USGS 3DEP), placed from the {F["src"]}' if F.get('src') else f'{name} (USGS 3DEP), placed by tools/lidar/geofit.py: mean {F["mean"]:.1f} m off the OSM paths')], check=True)
 try: os.replace(out + '.png', os.path.join(o.work, f'{o.id}.png'))
 except OSError: pass
@@ -104,7 +108,7 @@ X0, Y0 = merc(lon0, lat0)
 res = 0.6
 pw, ph = int((E[2] - E[0]) / res), int((E[3] - E[1]) / res)
 b = (X0 + E[0] * k, Y0 + E[1] * k, X0 + E[2] * k, Y0 + E[3] * k)
-NAIP = ('https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?'
+NAIP = ('https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?'
         'bbox={b0},{b1},{b2},{b3}&bboxSR=3857&imageSR=3857&size={w},{h}&format=jpgpng&f=image')
 def naip(b, w, h):
     url = (NAIP if o.photo == 'naip' else o.photo).format(b0=b[0], b1=b[1], b2=b[2], b3=b[3], w=w, h=h)

@@ -216,6 +216,8 @@ await import('./room.test.js');
 await import('./stuck.test.js');
 // steering: Manual holds your line until you steer, Assist hands it to the AI when you let go
 await import('./steer.test.js');
+// your ghost (game/ghost.js): your best run, drawn and nothing more
+await import('./ghost.test.js');
 // American spelling and usage everywhere the player reads, in the comments and the README (tools/usspell.mjs)
 await import('./usspell.test.js');
 // regions, divisions and schools: the Nike regions, Division II, III and NAIA, school attributes, old saves
