@@ -125,6 +125,8 @@ const REAL_ROWS = [
   ['griak', 'colW', 6000, 1227.6, 'Greta Karinauskaite (California Baptist)', 'Winning time, 2023 Roy Griak Invitational'],
   ['chamberscreek', 'colM', 8000, 1350, 'Eduardo Herrera (Colorado)', 'Winning time, 2020 Pac-12 Championships (held in 2021)'],
   ['chamberscreek', 'colW', 6000, 1142.5, 'Haley Herberg (Washington)', 'Winning time, 2020 Pac-12 Championships (held in 2021)'],
+  ['capdecouverte', 'proM', 9920, 1953, 'Michaël Gras (France)', 'French champion, 2024'],
+  ['capdecouverte', 'proW', 9190, 2060, 'Cécile Jarousseau (France)', 'French champion, 2024'],
   ['chamberscreek', 'proM', 10000, 1868.6, 'Kenneth Rooks', 'Winning time, 2024 USATF Club Championships'],
   ['wakemed', 'hsB', 5000, 863.26, 'Keegan Smith (Knoxville Catholic)', 'Winning time, Nike Cross Southeast 2024'],
   ['wakemed', 'hsG', 5000, 962.1, 'Irene Riggs (Morgantown)', 'Winning time, Nike Cross Southeast 2022'],
