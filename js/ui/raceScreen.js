@@ -19,6 +19,7 @@ import { MomentCard, offersMoments } from './raceMoment.js';
 import { CoachDesk, coachCtrls, coachHow } from './raceCoach.js';
 import { setupCoach } from '../sim/coachSpot.js';
 import { Ghost, Recorder, bestRun, ghostLine, ghostOn, keepRun, offersGhost, setGhost } from '../game/ghost.js';
+import { hasJumps, jumpCue } from './raceJump.js';
 import { Targets, offersTargets } from '../game/targets.js';
 import { Rival, offersRival, pickRival } from '../game/raceRival.js';
 
@@ -77,6 +78,7 @@ const KEYS = {
   KeyM: (_v, down) => { if (down) sound.toggle(); },
   KeyN: (_v, down) => { if (down) music.next(); },
   KeyY: (v, down) => { if (down) v.answer(true); },
+  KeyJ: (v, down) => { if (down) v.jump(); },
   KeyX: (v, down) => { if (down) v.answer(false); },
 };
 Object.assign(KEYS, { KeyW: KEYS.ArrowUp, KeyS: KEYS.ArrowDown, Escape: KEYS.KeyP });
@@ -87,7 +89,7 @@ const CAM_TAG = { dir: 'Director', team: 'Your team', leader: 'Leader' };
 
 /** @type {Record<Mode, (v: RaceView) => string>} */
 const MODE_CTRLS = {
-  player: (v) => v.mp?.consoleHtml?.() ?? playerCtrls(),
+  player: (v) => v.mp?.consoleHtml?.() ?? playerCtrls(hasJumps(v.race)),
   coach: () => teamCtrls('Call from the side: <b id="calls-left"></b>'),
   manager: (v) => (v.race.onCourse ? coachCtrls(v.race) : teamCtrls('Your runners')),
   watch: (v) => watchCtrls(v.race, v.myTeam),
@@ -247,6 +249,8 @@ export class RaceView {
   /** @param {() => void} fn */
   hold(fn) { fn(); this.release(); this.holdTimer = window.setInterval(fn, 90); }
   release() { window.clearInterval(this.holdTimer); this.holdTimer = undefined; }
+  /** a tap to time the jump ahead (sim/jumpTiming.js), while its button is up */
+  jump() { if (this.ctrl && this.race.player && !this.state.paused && jumpCue(this.race, this.race.player, this.state.speed)) this.ctrl.jump = true; }
   tryDip() {
     const P = this.race.player;
     if (this.ctrl && P && !P.done && this.race.D - P.s < DIP_M && P.dipAt == null) this.ctrl.dip = true;
@@ -269,6 +273,7 @@ export class RaceView {
     const a = b.dataset.act;
     if (a === 'up' || a === 'down') this.hold(() => this.effortBy(a === 'up' ? 0.005 : -0.005));
     else if (a === 'surge' && this.ctrl) { this.touch(); this.ctrl.surge = true; this.tryDip(); capture(b, e); }
+    else if (a === 'jump') this.jump();
     else if (a === 'left' || a === 'right') { this.steer(a === 'left' ? -1 : 1); capture(b, e); }
   }
   /** @param {PointerEvent} e */
@@ -493,7 +498,7 @@ export class RaceView {
     return ov;
   };
   closeOverlay = () => { $opt('.overlay', this.root)?.remove(); };
-  controlsSec() { return `<div class="st-sec"><h4>Controls</h4>${this.mp?.keysHtml?.() ?? keysHelp()}</div>`; }
+  controlsSec() { return `<div class="st-sec"><h4>Controls</h4>${this.mp?.keysHtml?.() ?? keysHelp(hasJumps(this.race))}</div>`; }
   togglePause() {
     const { state, root } = this;
     if (state.ended || state.countdown || $opt('.overlay [data-o=go]', root)) return;

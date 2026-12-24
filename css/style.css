@@ -340,6 +340,7 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .cbtn:active { box-shadow: inset 0 4px 0 0 rgba(0, 0, 0, .4); padding: 8px 12px 6px; }
 .cbtn.on { background: var(--paper); color: var(--ink); border-color: var(--paper); box-shadow: inset 0 4px 0 0 rgba(26, 31, 48, .2); }
 .cbtn.on kbd { color: var(--mute); }
+.cbtn.off { visibility: hidden; } .cbtn.now { background: #2f7d3c; border-color: #8fdc8a; } /* (the Jump button: away, and at the takeoff spot) */
 .cbtn.surge { background: var(--flag); border-color: #e0583f; box-shadow: inset 0 -4px 0 0 var(--flag2); }
 .cbtn.surge kbd { color: rgba(255, 255, 255, .85); }
 .cbtn.surge.on { background: var(--paper); color: var(--flag); }
