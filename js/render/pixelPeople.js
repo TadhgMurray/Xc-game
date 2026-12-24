@@ -244,12 +244,14 @@ export class PixelPeople {
    */
   plan(plan) {
     const toW = this.toWorker(plan.spec.kind);
-    if (!this.planning(plan.spec.kind) || this.cache.has(plan.key) || this.ahead.has(plan.key) || this.going.has(plan.key)) return;
+    if (!this.planning(plan.spec.kind) || !this.wanting(plan.key)) return;
     // (a fan's to the worker once the frame is drawn, the nearest first; else made here in the page's spare time)
     if (toW) { this.sends.push(plan); if (!this.sendQ) { this.sendQ = true; queueMicrotask(() => this.send()); } return; }
     this.plans.push(plan);
     if (!this.idle) { this.idle = globalThis.requestIdleCallback((d) => this.makeAhead(d)); this.idleAt = this.frameNo; }
   }
+  /** whether a sprite is neither made nor being made @param {string} key */
+  wanting(key) { return !this.cache.has(key) && !this.ahead.has(key) && !this.going.has(key); }
   /** whether sprites of this kind ('b' a runner, 'f' a fan) are made on the worker @param {string} kind */
   toWorker(kind) { return (kind === 'f' || kind === 'b') && !!spriteWorker(); }
   /**
@@ -494,12 +496,17 @@ export class PixelPeople {
    * @param {(at: number, kk: number) => string} keyAt @param {(at: number, kk: number) => Spec} specAt
    */
   planNext(r, [k, fr], keyAt, specAt) {
-    const f = this.f, nx = (fr + 1) % 8, was = sizes.get(r), dir = was === undefined || was === k ? 0 : Math.sign(k - was);
+    // (at 16x and over the stride goes two frames at a time (back): the frame after this one is never asked for)
+    const f = this.f, nx = (fr + ((this.sc.timeScale ?? 1) >= 16 ? 2 : 1)) % 8, was = sizes.get(r), dir = was === undefined || was === k ? 0 : Math.sign(k - was);
     sizes.set(r, k);
     if (!this.planning('b')) return;
-    this.plan({ key: keyAt(nx, k), k, box: boxFor(k, f, 0.95, 2.05), spec: specAt(nx, k), o: this.ss(k) });
+    const next = (/** @type {number} */ kk) => {
+      const key = keyAt(nx, kk);
+      if (this.wanting(key)) this.plan({ key, k: kk, box: boxFor(kk, f, 0.95, 2.05), spec: specAt(nx, kk), o: this.ss(kk) });
+    };
+    next(k);
     const k2 = dir ? this.nextBand(k / f, dir) * f : 0;
-    if (k2 > 0 && !this.tooBig(k2 / f)) this.plan({ key: keyAt(nx, k2), k: k2, box: boxFor(k2, f, 0.95, 2.05), spec: specAt(nx, k2), o: this.ss(k2) });
+    if (k2 > 0 && !this.tooBig(k2 / f)) next(k2);
   }
   /** the size band (art pixels a meter) next after kb going up (dir 1) or down (-1) @param {number} kb @param {number} dir */
   nextBand(kb, dir) {
@@ -575,7 +582,8 @@ export class PixelPeople {
       if (!(kk > 0) || this.tooBig(kk / f)) break;
       this.plan({ key: keyAt(kk, fr), k: kk, box: box(kk), spec: specAt(kk, fr), o: this.ss(kk) });
     }
-    if (cheer) this.plan({ key: keyAt(k, (fr + 1) % 6), k, box: box(k), spec: specAt(k, (fr + 1) % 6), o: this.ss(k) });
+    // (at 8x and over they hold one moment of it: fan)
+    if (cheer && !(this.sc.timeScale >= 8)) this.plan({ key: keyAt(k, (fr + 1) % 6), k, box: box(k), spec: specAt(k, (fr + 1) % 6), o: this.ss(k) });
   }
 
   /**
