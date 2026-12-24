@@ -1,6 +1,8 @@
 """A map of a venue's land and trees from its LiDAR (no aerial photo free to use there): hill shading, contours every
-few metres, each tree's crown. Writes img/thumb/<id>.jpg and the venue's PHOTO_MAPS entry (unit square -> map units)."""
-import json, sys, math, numpy as np
+few metres, each tree's crown. Writes img/thumb/<id>.jpg and the venue's PHOTO_MAPS entry (unit square -> map units).
+  python3 tools/lidar/relief.py <dump dir> <repo> <id>[:<pixels a map unit>]...   (1400 px wide, or as sharp as asked: a wide
+picture needs more pixels to be as sharp over the course; give webp.py the same)"""
+import json, os, sys, math, numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 src, repo = sys.argv[1], sys.argv[2]
@@ -8,6 +10,7 @@ ids = sys.argv[3:]
 MAPS = f'{repo}/js/data/photoMaps.js'
 s = open(MAPS).read(); head, out = s[:s.index('({') + 1], json.loads(s[s.index('({') + 1:s.rindex('})') + 1])
 for id in ids:
+    id, _, ppu = id.partition(':')
     M = json.load(open(f'{src}/{id}.json'))
     nx, ny, st = M['nx'], M['ny'], M['step']
     D = np.frombuffer(open(f'{src}/{id}.dem', 'rb').read(), dtype='<u2').reshape(ny, nx).astype(np.float32) / 20 + M['z0']
@@ -15,7 +18,9 @@ for id in ids:
     T[:, 0] += 6553.6 * (T[:, 0] < M['x0'] - 1)  # (int16 tenths run out at 3276 m; a wide box can go on past it)
     # grid row j is world y0 + (j + .5) step, north up the rows: the picture runs south down, so flipped
     Z = D[::-1]
-    W = min(nx * 3, 1400); S = W / nx  # picture pixels a grid cell
+    flat = f'{src}/{id}.flat'  # (reliefDump.mjs --mod: the wide land as it was)
+    Zw = np.frombuffer(open(flat, 'rb').read(), dtype='<u2').reshape(ny, nx).astype(np.float32)[::-1] / 20 + M['z0'] if os.path.exists(flat) else Z
+    W = math.ceil(float(ppu) * nx * st / M['placed']['k']) if ppu else min(nx * 3, 1400); S = W / nx  # picture pixels a grid cell
     H = round(ny * S)
     Zb = np.array(Image.fromarray(Z).resize((W, H), Image.BICUBIC))
     gy, gx = np.gradient(Zb, st / S)
@@ -27,11 +32,11 @@ for id in ids:
     img = np.ones((H, W, 3), np.float32) * base
     img *= (1 + shade)[..., None]
     # open water: a survey's lakes and sea are one level to the centimetre, over a hectare or more
-    f = ndi.binary_opening((ndi.maximum_filter(Z, 3) - ndi.minimum_filter(Z, 3)) < 0.06, iterations=2)
+    f = ndi.binary_opening((ndi.maximum_filter(Zw, 3) - ndi.minimum_filter(Zw, 3)) < 0.06, iterations=2)
     lab, n = ndi.label(f)
     if n:
         big = 1 + np.nonzero(ndi.sum(f, lab, range(1, n + 1)) * st * st > 1e4)[0]
-        wet = ndi.binary_dilation(np.isin(lab, [b for b in big if np.ptp(Z[lab == b]) < 0.4]), iterations=2)
+        wet = ndi.binary_dilation(np.isin(lab, [b for b in big if np.ptp(Zw[lab == b]) < 0.4]), iterations=2)
         w = np.array(Image.fromarray(wet.astype(np.uint8) * 255).resize((W, H), Image.BICUBIC)) > 127
         img[w] = [150, 186, 204]
     pic = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
