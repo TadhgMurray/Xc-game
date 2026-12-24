@@ -123,6 +123,8 @@ const REAL_ROWS = [
   ['mis', 'hsG', 5000, 969.5, 'Natasza Dudek (Ann Arbor Pioneer)', 'MHSAA Finals record, 2025'],
   ['griak', 'colM', 8000, 1416.4, 'Habtom Samuel (New Mexico)', 'Winning time, 2023 Roy Griak Invitational'],
   ['griak', 'colW', 6000, 1227.6, 'Greta Karinauskaite (California Baptist)', 'Winning time, 2023 Roy Griak Invitational'],
+  ['wakemed', 'hsB', 5000, 863.26, 'Keegan Smith (Knoxville Catholic)', 'Winning time, Nike Cross Southeast 2024'],
+  ['wakemed', 'hsG', 5000, 962.1, 'Irene Riggs (Morgantown)', 'Winning time, Nike Cross Southeast 2022'],
   ['bowdoin', 'hsB', 5000, 909.6, 'Bocelli Howland-Vlahakis (Phillips Exeter)', 'Course record, Nike Cross Northeast 2026'],
   ['bowdoin', 'hsG', 5000, 1020.6, 'Blair Bartlett (Lawrenceville)', 'Winning time, Nike Cross Northeast 2025'],
   ['atapuerca', 'proM', 6821, 1205, 'Mathew Kipsang (Kenya)', 'Winning time, Cross de Atapuerca 2025'],

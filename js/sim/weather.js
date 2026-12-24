@@ -42,6 +42,7 @@ export const CLIMATE = {
   griak: { rain: 0.2 },
   bowdoin: { rain: 0.25, snow: 0.05 },
   atapuerca: { rain: 0.25, snow: 0.04 },
+  wakemed: { rain: 0.18 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
 // (1 is January, 10.5 mid-October: the month of the meet it is best known for); `swing` is half the
@@ -64,6 +65,7 @@ export const SEASON = {
   griak: [15.5, 9.8],
   bowdoin: [13, 10.9],
   atapuerca: [8.5, 10.9],
+  wakemed: [10.5, 10.1],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
 /** How far into the year's swing a month is: 1 at the warmest, -1 at the coldest. @param {number} m */
