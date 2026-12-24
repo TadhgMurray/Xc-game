@@ -12,10 +12,11 @@ import { jumpPose, hurdleAmount, hayHop } from './steeple.js';
 /** @typedef {import('./chase.js').Drawn} Runner */
 /** @typedef {import('./chase.js').Proj} Proj */
 /** @typedef {import('./chase.js').Spot} Spot */
+/** @typedef {import('./chase.js').Vec3} Vec3 */
 /** @typedef {CanvasRenderingContext2D} Ctx */
 /** @typedef {{ gloves: boolean, bonk: boolean, bib: boolean | undefined, baton: string | null | undefined, hurdle: number }} Opts */
 
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2, NEAR = 0.35; // (NEAR: chase.js's)
 /** @type {HTMLCanvasElement | null} */
 let ghostC = null;
 
@@ -52,8 +53,20 @@ const SUN_K = 16;
 /** the shadow of a runner lying on the ground: along it (0 the feet, 1 the head) and across it, m */
 const TRUNK = [[0.5, -0.15], [0.6, -0.25], [0.8, -0.22], [0.85, -0.08], [0.88, -0.11], [0.96, -0.11], [1, 0], [0.96, 0.11], [0.88, 0.11],
   [0.85, 0.08], [0.8, 0.22], [0.6, 0.25], [0.5, 0.15]];
-/** @type {{ of: Frame | null, k: number, ex: number, ey: number }} the sun this frame: how clear, and which way shadows fall */
-const SUN = { of: null, k: 0, ex: 0, ey: 0 };
+/**
+ * The sun this frame: how clear (k), its shade, which way shadows fall (ex, ey), and as the lens has them (right, up,
+ * depth) a meter that way (A), a meter across it (B) and a meter up (Z).
+ * @type {{ of: Frame | null, k: number, col: string, ex: number, ey: number, A: Vec3, B: Vec3, Z: Vec3 }}
+ */
+const SUN = { of: null, k: 0, col: '', ex: 0, ey: 0, A: [0, 0, 0], B: [0, 0, 0], Z: [0, 0, 0] };
+/** the trunk's triangles, along and across in pairs, @param {number[][]} P a shape its first corner sees all of */
+const fan = (P) => new Float64Array(P.slice(1, -1).flatMap((p, i) => [...P[0], ...p, ...P[i + 2]]));
+/** whole, and with fewer corners for one too small for the rest to show (FINE_K pixels to the meter) */
+const FULL = fan(TRUNK), FEW = new Float64Array([...fan([[0.5, -0.15], [0.6, -0.25], [0.8, -0.22], [0.8, 0.22], [0.6, 0.25], [0.5, 0.15]]),
+  ...fan([[0.8, -0.1], [0.97, -0.09], [0.97, 0.09], [0.8, 0.1]])]), FINE_K = 45;
+/** a shadow's corners on the screen, x, y, 0, 0 in fours, three a triangle: the two legs' and the trunk's; and the legs'
+ * along and across, in pairs */
+const ST = new Float64Array(24 * 2 + FULL.length * 2), LEGS = new Float64Array(24);
 /** how clear the sun is: 1 in a clear sky, 0 under cloud, in rain or fog, or indoors @param {Scene} sc */
 export function sunClear(sc) {
   if (sc.course.indoor) return 0;
@@ -61,37 +74,82 @@ export function sunClear(sc) {
   if (!st) return sc.course.weather === 'clear' ? 1 : 0;
   return clamp(1 - st.dark / 0.15, 0, 1) * clamp(1 - st.fog * 2, 0, 1);
 }
+/** @param {View} v @param {Frame} F */
+function sunNow(v, F) {
+  const az = v.sc.theme.sun[0] * TAU + Math.PI, ex = Math.cos(az), ey = Math.sin(az), k = sunClear(v.sc);
+  const o = v.cs3(0, 0, 0), by = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => {
+    const c = v.cs3(x, y, z);
+    return /** @type {Vec3} */ ([c[0] - o[0], c[1] - o[1], c[2] - o[2]]);
+  };
+  Object.assign(SUN, { of: F, k, col: `rgba(14,20,34,${(0.34 * k).toFixed(3)})`, ex, ey, A: by(ex, ey, 0), B: by(-ey, ex, 0), Z: by(0, 0, 1) });
+}
 /**
- * On a clear day, the shadow a runner throws away from the sun, legs and all, moving with their stride.
+ * On a clear day, the shadow a runner throws away from the sun, legs and all, moving with their stride: one shape,
+ * its corners worked out from where they stand (a field of 200 has a hundred in the picture).
  * @param {View} v @param {Frame} F @param {Runner} r @param {Spot} q @param {Proj} foot where they stand, on the screen
  * @returns {number} how much of their shadow it was (the oval is the rest)
  */
 function sunShadow(v, F, r, q, foot) {
-  const sc = v.sc;
-  if (SUN.of !== F) {
-    const az = sc.theme.sun[0] * TAU + Math.PI;
-    SUN.of = F; SUN.k = sunClear(sc); SUN.ex = Math.cos(az); SUN.ey = Math.sin(az);
-  }
-  const { k, ex, ey } = SUN;
+  if (SUN.of !== F) sunNow(v, F);
+  const { k, A, B, Z } = SUN;
   if (k < 0.05 || foot.k < SUN_K) return 0;
-  const [wx, wy] = v.side(q.a, v.laneOf(r)), L = r.ath.look.height * 0.95;
-  // laid on the slope it falls across (no steeper than it can be: at a bank's edge it was thrown into the air)
-  const dz = v.gnd ? clamp(v.landZ(wx + ex * L, wy + ey * L) - v.landZ(wx, wy), -0.6, 0.6) : 0;
-  const T = v.proj(wx + ex * L, wy + ey * L, q.z + dz), S = v.proj(wx - ey, wy + ex, q.z);
-  if (!T || !S) return 0;
-  const { ctx } = F, ax = T.x - foot.x, ay = T.y - foot.y, bx = S.x - foot.x, by = S.y - foot.y, g = T.k / foot.k - 1;
+  const L = r.ath.look.height * 0.95, dz = v.gnd ? slopeOut(v, r, q, L, foot.k > 60 ? 1 : 3) : 0;
+  // the head's end and a meter to the side, as the lens has them, from the feet's
+  const cx = (foot.x - v.cx) / foot.k, cy = (v.cyS - foot.y) / foot.k, td = foot.d + A[2] * L + Z[2] * dz, sd = foot.d + B[2];
+  if (td < NEAR || sd < NEAR) return 0;
+  const tk = v.F / td, sk = v.F / sd, g = tk / foot.k - 1;
+  const ax = v.cx + (cx + A[0] * L + Z[0] * dz) * tk - foot.x, ay = v.cyS - (cy + A[1] * L + Z[1] * dz) * tk - foot.y;
+  const bx = v.cx + (cx + B[0]) * sk - foot.x, by = v.cyS - (cy + B[1]) * sk - foot.y;
+  const { ctx } = F, sw = Math.sin(r.phase) * 0.17;
+  if (/** @type {any} */ (ctx).isRec) {
+    const M = /** @type {any} */ (ctx).m, X = M[0] * foot.x + M[2] * foot.y + M[4], Y = M[1] * foot.x + M[3] * foot.y + M[5];
+    const aX = M[0] * ax + M[2] * ay, aY = M[1] * ax + M[3] * ay, bX = M[0] * bx + M[2] * by, bY = M[1] * bx + M[3] * by;
+    for (let leg = 0, n = 0; leg < 2; leg++) { // a leg each side of the hip, the feet a stride apart
+      const f = leg ? -sw : sw, w = leg ? 0 : -0.14, G = LEGS;
+      G[n++] = 0.02; G[n++] = f - 0.06; G[n++] = 0.5; G[n++] = w; G[n++] = 0.5; G[n++] = w + 0.14;
+      G[n++] = 0.02; G[n++] = f - 0.06; G[n++] = 0.5; G[n++] = w + 0.14; G[n++] = 0.02; G[n++] = f + 0.06;
+    }
+    const body = foot.k < FINE_K ? FEW : FULL;
+    let n = 0;
+    for (let part = 0; part < 2; part++) {
+      const P = part ? body : LEGS;
+      for (let i = 0; i < P.length; i += 2) {
+        const t = P[i], u = P[i + 1] * (1 + g * t);
+        ST[n] = X + aX * t + bX * u; ST[n + 1] = Y + aY * t + bY * u; n += 4;
+      }
+    }
+    ctx.fillStyle = SUN.col;
+    /** @type {any} */ (ctx).fillTris(ST, n);
+    return k;
+  }
   /** @param {number} t @param {number} w @param {boolean} [first] */
   const to = (t, w, first) => {
     const u = w * (1 + g * t), x = foot.x + ax * t + bx * u, y = foot.y + ay * t + by * u;
     if (first) ctx.moveTo(x, y); else ctx.lineTo(x, y);
   };
-  const sw = Math.sin(r.phase) * 0.17;
-  ctx.fillStyle = `rgba(14,20,34,${(0.34 * k).toFixed(3)})`;
-  for (const [f, w0] of [[sw, -0.14], [-sw, 0]]) { // a leg each side of the hip, the feet a stride apart
+  ctx.fillStyle = SUN.col;
+  for (const [f, w0] of [[sw, -0.14], [-sw, 0]]) {
     ctx.beginPath(); to(0.02, f - 0.06, true); to(0.5, w0); to(0.5, w0 + 0.14); to(0.02, f + 0.06); ctx.closePath(); ctx.fill();
   }
   ctx.beginPath(); TRUNK.forEach(([t, w], i) => to(t, w, !i)); ctx.closePath(); ctx.fill();
   return k;
+}
+/** @type {WeakMap<Runner, { s: number, to: number, dz: number }>} */
+const SLOPES = new WeakMap();
+/**
+ * How far the land rises to the head of a runner's shadow, so it lies on the slope it falls across (no steeper than it
+ * can be: at a bank's edge it was thrown into the air): looked up as they come `every` so many meters, and eased to.
+ * @param {View} v @param {Runner} r @param {Spot} q @param {number} L @param {number} every
+ */
+function slopeOut(v, r, q, L, every) {
+  let c = SLOPES.get(r);
+  if (!c || Math.abs(r.s - c.s) > every) {
+    const [x, y] = v.side(q.a, v.laneOf(r)), to = clamp(v.landZ(x + SUN.ex * L, y + SUN.ey * L) - v.landZ(x, y), -0.6, 0.6);
+    if (!c || Math.abs(r.s - c.s) > 12) SLOPES.set(r, (c = { s: r.s, to, dz: to }));
+    c.s = r.s; c.to = to;
+  }
+  c.dz += (c.to - c.dz) * 0.35;
+  return c.dz;
 }
 /** move a runner's legs on @param {Scene} sc @param {Runner} r @param {number} dt */
 function stride(sc, r, dt) {
