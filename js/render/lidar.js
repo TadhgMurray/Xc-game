@@ -518,7 +518,7 @@ export function treeGeometry(trees, sun, bark) {
     if (fill >= 0.5) {
       // in leaf: the crown a heap of rounded clumps of leaves inside its measured shape, each shaded as a ball and
       // the whole as one (the shader steps the light into a few tones, and ruffles the clumps' edges into leaves)
-      const rMax = Math.max(...t.r, 0.6), n = t.near ? 4 : t.open ? 3 : 1;
+      const rMax = Math.max(...t.r, 0.6), few = t.open ? 3 : 1, n = t.near ? 4 : few;
       // (in a wood past the near ones, one ball, rounder: a clump's rough edges on a whole crown made it a cut stone)
       const rough = n === 1 ? 0.07 : 0.14;
       const mz = base + CH * 0.5, top = H;
