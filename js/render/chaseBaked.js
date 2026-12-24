@@ -455,7 +455,7 @@ function makeTreeLine(scn, h, haze, salt) {
   x.scale(q, q);
   const blueHaze = mix(hz, '#8fa3b8', 0.35), greens = GREENS[k] ?? ['#4f6b34', '#5d7a3a', '#3f5a2c'];
   /** @param {string} col @param {number} [t] */
-  const tint = (col, t = 0) => mix(col, blueHaze, clamp(haze + t, 0, 1));
+  const tint = (col, t = 0) => mix(col, blueHaze, clamp(haze * (k === 'conifer' ? 0.72 : 1) + t, 0, 1)); // (dark woods show through it)
   const pal = k === 'autumn' ? [...AUTUMN, ...greens] : greens;
   x.fillStyle = tint(pal[0], 0.05); x.fillRect(0, H - h * 0.28, w, h * 0.3);
   // a solid band so the line has no gaps at its foot
@@ -484,12 +484,15 @@ function makeTreeLine(scn, h, haze, salt) {
 function farTree({ x, R, real, sun, px, r, col, h, yb, cy, salt }, k, ox) {
   const X = px + ox, foot = yb - h * 0.2;
   if (k === 'conifer') {
-    const hh = r * R.range(2.2, 3.4);
-    x.fillStyle = col; x.beginPath(); x.moveTo(X - r * 0.55, foot); x.lineTo(X, foot - hh);
-    x.lineTo(X + r * 0.55, foot); x.fill();
-    if (real) { x.fillStyle =
-        rgba('#ffffff', 0.06); x.beginPath(); x.moveTo(X, foot - hh); x.lineTo(X + r * 0.55 * sun, foot); x.lineTo(X,
-        foot); x.fill(); }
+    // three tiers of boughs, each wider than the one over it, closing into a wood at the foot (one thin triangle each,
+    // the line read as a city's towers in the haze)
+    const hh = r * R.range(1.7, 2.5), wd = r * 0.95;
+    x.fillStyle = col;
+    for (const [top, bot, w] of [[1, 0.55, 0.5], [0.78, 0.28, 0.78], [0.5, 0, 1]]) {
+      x.beginPath(); x.moveTo(X - wd * w, foot - hh * bot); x.lineTo(X, foot - hh * top); x.lineTo(X + wd * w, foot - hh * bot); x.fill();
+    }
+    x.fillRect(X - wd, foot - 1, wd * 2, h);
+    if (real) { x.fillStyle = rgba('#ffffff', 0.06); x.beginPath(); x.moveTo(X, foot - hh); x.lineTo(X + wd * sun, foot); x.lineTo(X, foot); x.fill(); }
   } else if (k === 'bare' || k === 'poplar') {
     const tall = k === 'poplar' ? 2.6 : 1.4;
     x.fillStyle = rgba(col, 0.5); x.beginPath();

@@ -1,7 +1,8 @@
 // The race view: canvas scene + broadcast HUD + controls for the player,
 // coaching calls for the manager, or a plain broadcast to watch.
 
-import { esc, clamp, fmtTime, fmtPace, ordinal, store } from '../util.js';
+import { Lows } from './lows.js';
+import { esc, clamp, fmtGap, fmtTime, fmtPace, ordinal, store } from '../util.js';
 import { Scene } from '../render/scene.js';
 import { waitedSince } from '../render/buildPool.js';
 import { drawProfile, drawMap } from '../render/overview.js';
@@ -17,6 +18,7 @@ import { playerHud } from './raceStatus.js';
 import { MomentCard, offersMoments } from './raceMoment.js';
 import { CoachDesk, coachCtrls, coachHow } from './raceCoach.js';
 import { setupCoach } from '../sim/coachSpot.js';
+import { Ghost, Recorder, bestRun, ghostLine, ghostOn, keepRun, offersGhost, setGhost } from '../game/ghost.js';
 
 /** @type {{ hold?: boolean, screen?: unknown } | null} the frame-by-frame hook for tools/film.cjs (?film in the URL) */
 const FILM = typeof location !== 'undefined' && /[?&]film\b/.test(location.search) ? ((/** @type {any} */ (globalThis)).__film = { hold: true }) : null;
@@ -140,8 +142,9 @@ export class RaceView {
     this.steerMode = steerPref();
     this.applySteer();
     this.showFps = store.get('harrier.fps') === 'on';
-    this._fpsN = 0; this._fpsT = this.lastFrame;
+    this._fpsN = 0; this._fpsT = this.lastFrame; this.lows = new Lows();
     this.applyFps();
+    this.setupGhost();
     /** @type {number | undefined} */
     this.holdTimer = undefined;
     /** @type {number | undefined} */
@@ -280,6 +283,7 @@ export class RaceView {
     if (d.assist) this.pickAssist(b, d.assist);
     if (d.steermode) this.pickSteer(d.steermode);
     if (d.fps) this.pickFps(d.fps);
+    if (d.ghost) this.pickGhost(d.ghost);
     if (d.mo) this.answer(d.mo === 'yes');
     if (d.cam) this.setCam(/** @type {Cam} */ (d.cam));
     if (b.id === 'h-pause') this.togglePause();
@@ -304,10 +308,27 @@ export class RaceView {
     this.showFps = v === 'on'; store.set('harrier.fps', this.showFps ? 'on' : 'off'); this.applyFps();
     for (const x of $$('[data-fps]', this.root)) x.classList.toggle('on', x.dataset.fps === (this.showFps ? 'on' : 'off'));
   }
+  /** your own best run here, to race (js/game/ghost.js): a picture on the scene, not a runner in the race */
+  setupGhost() {
+    const { race } = this, on = this.mode === 'player' && !this.mp && offersGhost(race);
+    this.rec = on ? new Recorder(race) : null;
+    this.best = on ? bestRun(race) : null;
+    this.applyGhost();
+  }
+  applyGhost() {
+    this.ghost = this.rec && this.best && ghostOn() ? new Ghost(this.race, this.best) : null;
+    this.scene.ghost = this.ghost?.to(this.race.t) ?? null;
+  }
+  /** @param {string} v */
+  pickGhost(v) {
+    setGhost(v === 'on'); this.applyGhost();
+    for (const x of $$('[data-ghost]', this.root)) x.classList.toggle('on', x.dataset.ghost === v);
+  }
+  ghostPick() { return this.rec ? { on: ghostOn(), best: this.best?.T ?? null } : null; }
   applyFps() {
     const n = $opt('#h-fps', this.root);
     if (n) { n.hidden = !this.showFps; if (!this.showFps) n.textContent = ''; }
-    this._fpsN = 0; this._fpsT = performance.now();
+    this._fpsN = 0; this._fpsT = performance.now(); this.lows = new Lows();
   }
   /** The steering setting on the runners this screen moves (each human in a race on one screen; online, your own:
    * the others' come with their inputs). The sim reads it from the runner's ctrl. */
@@ -439,7 +460,7 @@ export class RaceView {
       let cls = '';
       if (r.isPlayer) cls = 'me';
       else if (this.hasMine && r.teamId === this.mineId) cls = 'mine';
-      return `<div class="fr ${cls}"><span class="p">${r.place}</span><span class="sw" style="background:${r.team?.colors[0] ?? '#888'}"></span><span class="nm">${esc(shortName(r.ath))} <small>${esc(r.team?.short ?? '')}</small></span><span class="t">${r === W0 ? fmtTime(r.time) : '+' + fmtTime((r.time ?? 0) - (W0.time ?? 0))}</span></div>`;
+      return `<div class="fr ${cls}"><span class="p">${r.place}</span><span class="sw" style="background:${r.team?.colors[0] ?? '#888'}"></span><span class="nm">${esc(shortName(r.ath))} <small>${esc(r.team?.short ?? '')}</small></span><span class="t">${r === W0 ? fmtTime(r.time) : '+' + fmtGap((r.time ?? 0) - (W0.time ?? 0))}</span></div>`;
     }).join('');
   }
   teamsLine() {
@@ -476,7 +497,7 @@ export class RaceView {
     // (the pause sheet took the place of the finished card, See results and Watch the rest: back it comes)
     if (!state.paused) { this.closeOverlay(); if (state.playerDoneShown && !state.spectating) this.playerDone(); return; }
     const { race, mode, scene } = this;
-    const ov = this.overlay(pauseHtml(race, mode === 'player' ? this.controlsSec() : '', mode === 'player' ? this.steerMode : null, this.showFps));
+    const ov = this.overlay(pauseHtml(race, mode === 'player' ? this.controlsSec() : '', mode === 'player' ? this.steerMode : null, this.showFps, this.ghostPick()));
     ov.onclick = (e) => {
       const o = hit(e, '[data-o]')?.dataset.o;
       if (o === 'resume') this.togglePause();
@@ -494,7 +515,7 @@ export class RaceView {
   startSequence() {
     const player = this.mode === 'player';
     const intro = this.overlay(startHtml(this.race, { brief: this.brief(), how: MODE_HOW[this.mode](this), assist: player ? this.assist : null,
-      steer: player ? this.steerMode : null, showFps: this.showFps, sim: !player }));
+      steer: player ? this.steerMode : null, showFps: this.showFps, ghost: this.ghostPick(), sim: !player }));
     intro.onclick = (e) => {
       const o = hit(e, '[data-o]')?.dataset.o; if (!o) return;
       if (o === 'sim') { this.closeOverlay(); this.finishNow(); return; }
@@ -537,8 +558,13 @@ export class RaceView {
     this.state.ended = true; this.cleanup(); this.mp?.ended?.();
     const { app, race, mode, myTeam, opts } = this;
     opts.onEnd?.(race);
-    showResults(app, race, { mode, myTeam, focusId: this.coachR?.ath.id, onContinue: opts.onDone, continueLabel: opts.continueLabel });
+    showResults(app, race, { mode, myTeam, focusId: this.coachR?.ath.id, notes: this.notes(), onContinue: opts.onDone, continueLabel: opts.continueLabel });
   };
+  /** lines of this screen's own for the results */
+  notes() {
+    const run = this.rec?.run;
+    return run && this.ghost ? [ghostLine(this.ghost.run, run.T)] : [];
+  }
   cleanup = () => {
     const { root } = this;
     clearInterval(this._cdTimer); this._cdTimer = undefined; this.state.pendingCountdown = false; this.state.countdown = 0;
@@ -739,11 +765,12 @@ export class RaceView {
     try { this.hud(dt); } catch (e) { console.error(e); }
     if (this.showFps) {
       this._fpsN++;
+      this.lows.add(now);
       const el = now - this._fpsT;
       if (el >= 350) {
         const fps = Math.round((this._fpsN * 1000) / el), ms = Math.round(el / this._fpsN);
         const node = $opt('#h-fps', this.root);
-        if (node) node.textContent = `${fps} FPS · ${ms} ms`;
+        if (node) node.textContent = `${fps} FPS · ${ms} ms${this.lows.text()}`;
         this._fpsN = 0; this._fpsT = now;
       }
     }
@@ -791,7 +818,10 @@ export class RaceView {
       state.autoSlowed = true; this.setSpeed(2, false);
     }
     const simDt = dt * state.speed, n = Math.max(1, Math.ceil(simDt / 0.1));
-    for (let i = 0; i < n && !race.done; i++) race.step(simDt / n);
+    for (let i = 0; i < n && !race.done; i++) {
+      race.step(simDt / n);
+      if (this.rec?.note() && this.rec.run) keepRun(race, this.rec.run);
+    }
   }
   /** @param {number} dt */
   draw(dt) {
@@ -811,6 +841,7 @@ export class RaceView {
     }
     if (ld && !ld.hidden) ld.hidden = true;
     if (!state.warmMarked) { state.warmMarked = true; globalThis.performance?.mark?.('harrier-warm'); } // (for tools timing the way in)
+    this.ghost?.to(this.race.t);
     if (mp?.draw) mp.draw(state.paused ? 0 : dt); else scene.frame(state.paused ? 0 : dt);
     if (state.pendingCountdown) this.countdown();
   }

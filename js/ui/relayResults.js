@@ -1,7 +1,7 @@
 // Relay results: team times, each leg's runner and split, the fastest split on each leg.
 
 import { factsRow } from './facts.js';
-import { esc, fmtTime as fmtRaw, ordinal } from '../util.js';
+import { esc, fmtGap as gapRaw, fmtTime as fmtRaw, ordinal } from '../util.js';
 import { shortName } from '../sim/athlete.js';
 import { heroHtml, continueButtons, weatherText, raceTitle } from './results.js';
 import { bandPage, tableHtml } from './pageKit.js';
@@ -17,6 +17,8 @@ import { bandPage, tableHtml } from './pageKit.js';
  * @param {number} t
  */
 const fmtTime = (t) => fmtRaw(Math.sign(t) * Math.ceil(Math.abs(t) * 100 - 1e-6) / 100, 2);
+/** a gap behind the winners, in hundredths as the times are @param {number} t */
+const fmtGap = (t) => gapRaw(Math.ceil(t * 100 - 1e-6) / 100, 2);
 /** @param {number | null | undefined} t */
 const split = (t) => {
   if (t == null) return '—';
@@ -76,7 +78,7 @@ export function showRelayResults(app, race, { onContinue, continueLabel = 'Conti
   const winners = esc(W?.team?.name ?? '');
   const hero = P?.time
     ? heroHtml(P.place, ordinal(P.place).replace(/\d+/, ''), fmtTime(P.time), `<div class="muted">${esc(P.team?.name ?? '')}, ${
-      P.place === 1 ? 'Winners' : `+${fmtTime(P.time - (W?.time ?? 0))} to ${winners}`}${mine >= 0 ? `, your leg ${split(legs(P)[mine])}` : ''}</div>`, continueLabel)
+      P.place === 1 ? 'Winners' : `+${fmtGap(P.time - (W?.time ?? 0))} to ${winners}`}${mine >= 0 ? `, your leg ${split(legs(P)[mine])}` : ''}</div>`, continueLabel)
     : heroHtml(1, 'st', `${winners}, ${W ? fmtTime(W.time ?? 0) : fmtRaw(undefined, 2)}`, `<div class="muted">${esc(R.name)}</div>`, continueLabel);
   /** @type {(string | readonly [string, string])[]} */
   const cols = ['Pl', 'Team', ['Time', 'class="r"'], ['Gap', 'class="r"'],
@@ -87,7 +89,7 @@ export function showRelayResults(app, race, { onContinue, continueLabel = 'Conti
       const me = race.playerIds.has(L.ath.id), fast = sp[k] != null && sp[k] === best[k];
       return `<td class="r" style="white-space:nowrap${me ? ';color:var(--flag);font-weight:700' : ''}"><small>${esc(shortName(L.ath))}</small><br><b class="num">${split(sp[k])}</b>${fast ? ' <small title="Fastest split on this leg">★</small>' : ''}</td>`;
     }).join('');
-    return `<tr class="${r.isPlayer ? 'me' : ''}"><td class="pl">${place}</td><td><span class="swatch" style="background:${r.team?.colors[0] ?? '#888'}"></span>${esc(r.team?.name ?? '')}${slotOf(r).drops ? ' <small class="muted">(dropped baton)</small>' : ''}</td><td class="r"><b>${fmtTime(r.time ?? 0)}</b></td><td class="r muted">${place === 1 ? '' : '+' + fmtTime((r.time ?? 0) - (W?.time ?? 0))}</td>${cells}</tr>`;
+    return `<tr class="${r.isPlayer ? 'me' : ''}"><td class="pl">${place}</td><td><span class="swatch" style="background:${r.team?.colors[0] ?? '#888'}"></span>${esc(r.team?.name ?? '')}${slotOf(r).drops ? ' <small class="muted">(dropped baton)</small>' : ''}</td><td class="r"><b>${fmtTime(r.time ?? 0)}</b></td><td class="r muted">${place === 1 ? '' : '+' + fmtGap((r.time ?? 0) - (W?.time ?? 0))}</td>${cells}</tr>`;
   }).join('');
   bandPage(app, {
     style: 'display:grid;gap:34px',
