@@ -4,7 +4,7 @@
 // Narrow sections physically box runners in, so position matters.
 
 import { DIVISIONS, VENUE_WIND } from '../data/courses.js';
-import { clamp, lerp, RNG, smooth, ordinal, fmtTime, hashStr } from '../util.js';
+import { clamp, lerp, RNG, smooth, ordinal, fmtTime, goalText, hashStr } from '../util.js';
 import { physiology, trackPhysiology, dayFormRoll, shortName } from './athlete.js';
 import { buildPlan } from './plan.js';
 import { altitudeCS, altitudeReserve } from '../data/oval.js';
@@ -989,7 +989,7 @@ export class Race {
     if (late != null) this.log(late > 3 ?
         'Dipped too early.' : `${late < 0.6 ? 'Dipped late.' : 'Good dip.'}`, 'player', r);
     if (this.goal) this.log(r.place <= this.goal ?
-        `Goal made, top ${this.goal}.` : `Goal missed, top ${this.goal}.`, 'player', r);
+        `Goal made, ${goalText(this.goal)}.` : `Goal missed, ${goalText(this.goal)}.`, 'player', r);
   }
 
   // --- results -----------------------------------------------------------

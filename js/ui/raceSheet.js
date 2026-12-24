@@ -1,7 +1,7 @@
 // The race screen's markup (raceScreen.js): the HUD and its consoles, the start sheet with
 // the briefing, the pause sheet, and the card when you're over the line.
 
-import { esc, fmtTime, ordinal } from '../util.js';
+import { esc, fmtGap, fmtTime, ordinal } from '../util.js';
 import { teamScores } from './screenTypes.js';
 import { shortName } from '../sim/athlete.js';
 import { distLabel } from './results.js';
@@ -100,7 +100,7 @@ export function boardHtml(race, teams, mine, myTeam) {
 /** the clock by the leader, a gap by the rest @param {Race} race @param {Runner} r @param {number} i @param {Runner | null} W0 */
 function gap(race, r, i, W0) {
   if (i === 0) return r.done ? fmtTime(r.time) : fmtTime(race.t, 0);
-  return r.done ? '+' + fmtTime((r.time ?? 0) - (W0?.time ?? 0)) : '+' + race.gapAt(r).toFixed(1);
+  return r.done ? '+' + fmtGap((r.time ?? 0) - (W0?.time ?? 0)) : '+' + race.gapAt(r).toFixed(1);
 }
 
 /** @param {Race} race @param {string | null | undefined} mine */

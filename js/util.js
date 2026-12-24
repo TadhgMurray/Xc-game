@@ -57,6 +57,11 @@ export const fmtPace = (mps, unit = 'mi') => (!(mps >= 0.5) ?
 /** @param {number} n */
 export const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd'],
     v = n % 100; return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`; };
+/** a finishing goal in words: win, or a top so many @param {number} g */
+export const goalText = (g) => (g === 1 ? 'win' : `top ${g}`);
+/** how far behind the winner someone finished: 5.9, 1:05.9 (no 0: in front of the seconds alone) @param {number} sec
+ * @param {number} [dec] decimals */
+export const fmtGap = (sec, dec = 1) => (sec < 60 - 0.5 / 10 ** dec ? Math.max(0, sec).toFixed(dec) : fmtTime(sec, dec));
 // an effort as the dial shows it: whole percents, with the half steps the buttons move in
 /** @param {number} e */
 export const effPct = (e) =>
