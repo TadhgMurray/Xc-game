@@ -17,7 +17,8 @@ import { $, $$, ctrlOf } from './screenTypes.js';
  * What the status line remembers between frames.
  * @typedef {{ contact: number, startOver?: boolean, roomT?: number | null, lasting?: Partial<Record<string, number>> }} Memo
  */
-/** @typedef {{ race: Race, state: Memo, assist: Assist, ghost?: import('../game/ghost.js').Ghost | null }} Ctx */
+/** @typedef {{ race: Race, state: Memo, assist: Assist, ghost?: import('../game/ghost.js').Ghost | null,
+ *   rival?: import('../game/raceRival.js').Rival | null }} Ctx */
 
 // The climb or descent you're on: how steep, and how far to the top or bottom.
 /** @param {Race['track']} tr @param {number} s */
@@ -79,11 +80,13 @@ function status(c, P, cs) {
   const autoStart = !ctrlOf(P).touched && P.s < 150; // the automatic start sprint, until you take over
   const st = trouble(c, P, autoStart);
   if (rs) st.push(`<span class="${rs.cls}">${esc(rs.text)}</span>`);
+  if (c.rival && !autoStart) st.push(`<span class="rival">${esc(c.rival.text(P))}</span>`);
   if (c.ghost) st.push(`<span class="ghost">${c.ghost.text(P.s)}</span>`);
   closing(c, P, st, autoStart, cs);
   ahead(c, P, st);
   // the rivals around you
   for (const [o, gap] of rivalsNear(c.race, P)) {
+    if (o === c.rival?.r) continue; // (there already, with the gap)
     const k = c.race.condition(o);
     st.push(`<span class="riv ${k.k}">${gap > 0 ? '▲' : '▼'} ${esc(shortName(o.ath))} ${Math.abs(gap).toFixed(0)} m, ${k.label.toLowerCase()}</span>`);
   }
