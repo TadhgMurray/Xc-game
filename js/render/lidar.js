@@ -54,6 +54,7 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   rimrock: () => import('../data/lidar/rimrock.js'),
   westwindsor: () => import('../data/lidar/westwindsor.js'),
   watts: () => import('../data/lidar/watts.js'),
+  agripark: () => import('../data/lidar/agripark.js'),
 });
 /** the venues whose roads and buildings around the course are drawn (OpenStreetMap), each its data module */
 const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ ({
@@ -94,6 +95,7 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   rimrock: () => import('../data/osm/rimrock.js'),
   westwindsor: () => import('../data/osm/westwindsor.js'),
   watts: () => import('../data/osm/watts.js'),
+  agripark: () => import('../data/osm/agripark.js'),
 });
 /** where each venue's land, trees and photo come from (for the course atlas), when not USGS 3DEP LiDAR and NAIP */
 const G30 = 'Copernicus GLO-30 land, Meta/WRI canopy heights and OpenStreetMap buildings';

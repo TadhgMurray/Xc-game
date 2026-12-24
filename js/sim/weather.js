@@ -37,6 +37,7 @@ export const CLIMATE = {
   belmont: { rain: 0.22 }, mcalpine: { rain: 0.15 }, dannehl: { rain: 0.25, snow: 0.1 },
   hershey: { rain: 0.25 }, obetz: { rain: 0.25, snow: 0.05 }, rimrock: { rain: 0.2, snow: 0.05 },
   westwindsor: { rain: 0.3, snow: 0.05 }, watts: { rain: 0.15 },
+  agripark: { rain: 0.22 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
 // (1 is January, 10.5 mid-October: the month of the meet it is best known for); `swing` is half the
@@ -54,6 +55,7 @@ export const SEASON = {
   woodward: [9.5, 11.8], detweiller: [13.5, 11.1], kololo: [0.8, 3.9], fukuoka: [9.5, 4.1], bydgoszcz: [10, 3.4],
   mandria: [11, 12.4], belmont: [12.3, 11], mcalpine: [10.5, 11], dannehl: [13, 11.6],
   hershey: [12.5, 11], obetz: [13, 11], rimrock: [14, 11.4], westwindsor: [12.3, 10.9], watts: [9.5, 11.4],
+  agripark: [12, 11.4],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
 /** How far into the year's swing a month is: 1 at the warmest, -1 at the coldest. @param {number} m */

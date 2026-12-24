@@ -27,7 +27,7 @@ if os.path.exists(MAPS):
     s = open(MAPS).read(); out = json.loads(s[s.index('({') + 1:s.rindex('})') + 1])
 R6 = 6378137.0
 PH = json.load(open(o.photos)) if o.photos else {}
-NAIP = ('https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?'
+NAIP = ('https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?'
         'bbox={b0},{b1},{b2},{b3}&bboxSR=3857&imageSR=3857&size={w},{h}&format=jpgpng&f=image')
 cur = [None]
 def tiles(tpl, b, w, h):  # a mosaic of Web Mercator tiles, cropped to b, at the zoom just finer than w x h asks
