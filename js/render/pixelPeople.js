@@ -24,7 +24,7 @@ import { drawOf, spritePixels } from './spriteBake.js';
 /** @typedef {{ cache: Map<string, Sprite>, px: number, bt?: number, btTick?: number }} Shared */
 /**
  * What of the scene the people need; opts.shared is a split screen's shared store.
- * @typedef {{ fine?: number, dpr: number, sunDir?: number, cold?: boolean, follow?: unknown,
+ * @typedef {{ timeScale: number, race?: { t: number } | null, fine?: number, dpr: number, sunDir?: number, cold?: boolean, follow?: unknown,
  *   art: { width: number, height: number } | null, quant?: { keep(c: number): void } | null,
  *   opts?: { shared?: { tick?: number, people?: Record<number, Shared> } } }} PeopleScene
  */

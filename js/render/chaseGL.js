@@ -314,6 +314,11 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
  * on its spacing, its spacing; how its levels are made */
 
 export class GroundGL {
+  /** the frustum's planes this frame (prepFrustum) @type {Float64Array | undefined} */ _pl = undefined;
+  // the sprites' atlas (sprites)
+  atlasSz = 2048; atlasH = 2048; fno = 0; spx = 0; sn = 0;
+  /** where the next goes @type {number} */ ax = 4; /** @type {number} */ ay = 0;
+  /** @type {{ y0: number, y1: number, on: (HTMLCanvasElement | PixelImage)[] }[]} */ shelves = [];
   /** @param {View} v @param {boolean} [lazy] its meshes made later, a piece at a time (more) */
   constructor(v, lazy = false) {
     this.v = v;
@@ -1601,7 +1606,7 @@ export class GroundGL {
   /** whether nothing within r meters of (x, y, z) can be in this frame's picture (behind the lens, or off to a side)
    * @param {number} x @param {number} y @param {number} z @param {number} r */
   out(x, y, z, r) {
-    const pl = /** @type {any} */ (this)._pl;
+    const pl = this._pl;
     if (!pl) return false;
     const dx = x - pl[0], dy = y - pl[1], dz = z - pl[2];
     return pl[3] * dx + pl[4] * dy + pl[5] * dz < -r || pl[6] * dx + pl[7] * dy + pl[8] * dz < -r * Math.hypot(pl[6], pl[7], pl[8])

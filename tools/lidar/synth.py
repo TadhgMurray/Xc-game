@@ -79,6 +79,10 @@ def national(kind):
         b = (cx[0], cy[0], cx[1], cy[1]); w, h = int((E1 - E0 + 120) / GS), int((N1 - N0 + 120) / GS)
         url = ('https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?'
                f'bbox={b[0]},{b[1]},{b[2]},{b[3]}&bboxSR=3857&imageSR=3857&size={w},{h}&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image')
+    elif kind == 'us-nc':  # North Carolina: NC OneMap's DEM03 (3 ft cells from the state's 2014-2017 lidar, in US feet): newer than 3DEP in Wake County
+        b = (cx[0], cy[0], cx[1], cy[1]); w, h = int((E1 - E0 + 120) / GS), int((N1 - N0 + 120) / GS)
+        url = ('https://services.nconemap.gov/secure/rest/services/Elevation/DEM03/ImageServer/exportImage?'
+               f'bbox={b[0]},{b[1]},{b[2]},{b[3]}&bboxSR=3857&imageSR=3857&size={w},{h}&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image')
     elif kind == 'it-pie':  # Piedmont: RIPRESA AEREA ICE 2009-2011 DTM 5 m from airborne lidar (CC BY 4.0, geoportale.piemonte.it)
         x, y = transform('EPSG:3857', 'EPSG:32632', [cx[0], cx[1], cx[1], cx[0]], [cy[0], cy[0], cy[1], cy[1]])
         b = (int(min(x)) // 5 * 5, int(min(y)) // 5 * 5, int(max(x)) // 5 * 5 + 5, int(max(y)) // 5 * 5 + 5)
@@ -97,6 +101,7 @@ def national(kind):
     f = tempfile.NamedTemporaryFile(suffix='.tif', delete=False).name
     open(f, 'wb').write(urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'harrier-course-tool/1.0'}), timeout=300).read())
     z = warp(f, GS); z[(z < -100) | (z > 9000)] = np.nan
+    if kind == 'us-nc': z *= 1200 / 3937
     return z
 def nsw_contours(cx, cy):
     """NSW: no anonymous DEM download (Elvis is an emailed order), but the Elevation and Depth theme's contours (2 m, drawn from

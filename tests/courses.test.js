@@ -126,8 +126,8 @@ test('the newer courses are calibrated to real winning times', () => {
 // do: no bend so tight that the course's edges fold back on themselves or jump from one meter
 // to the next, which would make runners there skip across the screen.
 test('the re-traced courses have no folds or jumps in their plans', () => {
-  for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'rimrock', 'westwindsor', 'watts', 'agripark', 'mis', 'griak', 'bowdoin', 'atapuerca']) {
-    const course = courseById(id), div = ['lehigh', 'panorama', 'tomsawyer', 'rimrock', 'westwindsor', 'watts', 'agripark', 'griak'].includes(id) ? 'colM' : ['woodward', 'detweiller', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'mis', 'bowdoin'].includes(id) ? 'hsB' : 'proM';
+  for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'rimrock', 'westwindsor', 'watts', 'agripark', 'mis', 'griak', 'bowdoin', 'wakemed', 'chamberscreek', 'atapuerca']) {
+    const course = courseById(id), div = ['lehigh', 'panorama', 'tomsawyer', 'rimrock', 'westwindsor', 'watts', 'agripark', 'griak', 'chamberscreek'].includes(id) ? 'colM' : ['woodward', 'detweiller', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'mis', 'bowdoin', 'wakemed'].includes(id) ? 'hsB' : 'proM';
     const f = makeField(new RNG(3), { divKey: div, nTeams: 5, level: 60 });
     const P = new Race({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('pro'), seed: 1, weather: false }).plan;
     let kmax = 0;
@@ -253,4 +253,21 @@ test('Atapuerca: distances, source, calendar and times', () => {
   assert.ok(!c.source.approx && c.elev.length * 20 >= c.lap * 0.95);
   assert.ok(Math.abs(champWinner('atapuerca', 'proM', null, 88) / 1205 - 1) < 0.03, 'men (20:05 in 2025)');
   assert.ok(Math.abs(champWinner('atapuerca', 'proW', null, 88) / 1341 - 1) < 0.04, 'women (22:21 in 2025)');
+});
+
+test('WakeMed: distances, source and times', () => {
+  const c = courseById('wakemed');
+  for (const d of ['hsB', 'hsG']) assert.equal(raceDistance(c, d), 5000);
+  assert.ok(!c.source.approx && c.source.elev === 'NC OneMap LiDAR DEM' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('wakemed', 'hsB', null, 63) / 878 - 1) < 0.03, 'boys 5K (14:38 in 2026)');
+  assert.ok(Math.abs(champWinner('wakemed', 'hsG', null, 63) / 1011 - 1) < 0.03, 'girls 5K (16:51 in 2026)');
+});
+
+test('Chambers Creek: distances, loops, source and times', () => {
+  const c = courseById('chamberscreek');
+  assert.deepEqual(['proM', 'colM', 'colW'].map((d) => raceDistance(c, d)), [10000, 8000, 6000]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.equal(c.features.filter((f) => f.type === 'hay').length, 2, 'the hay bale, once in each 3 km loop');
+  assert.ok(Math.abs(champWinner('chamberscreek', 'colM', null, 76) / 1360.2 - 1) < 0.03, 'men 8K (22:40.2 in 2023)');
+  assert.ok(Math.abs(champWinner('chamberscreek', 'colW', null, 76) / 1149.7 - 1) < 0.03, 'women 6K (19:09.7 in 2023)');
 });

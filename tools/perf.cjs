@@ -2,6 +2,7 @@
 //
 //   node tools/perf.cjs [--course vcp,mtsac,crystal] [--only bend84,fast200x32] [--frames 240] [--root .] [--seed 1]
 //                       [--runs 1] [--vs checkout] [--json out.json] [--worst 3] [--cpu 1] [--profile 12]
+//                       [--seeds 1]
 //
 // --worst N: the N longest frames of each, taken apart; --profile N: the N functions taking most of the slowest twentieth of
 // the frames (and of all of them); --cpu N: the page's processor slowed N times (Chrome's own throttling).
@@ -10,6 +11,10 @@
 // is the same every run (Math.random seeded), driven a sixtieth of a second a frame, a frame each time the page is asked
 // for one. --vs DIR times the game in that folder too (a git worktree of main, say), the two taking turns run by run: the
 // machine's own speed drifts by half over some minutes, so two versions timed one after the other can't be compared.
+//
+// --seeds N: N races (seeds --seed and up), --runs of each, their frames taken together. A bend with the pack bunched makes
+// three times the sprites of one with it strung out, so one race says little about bends. Every run of a seed is the same
+// race, and a line says so if one wasn't (the two checkouts' races then differ: their sim does).
 //
 // What is real here and what isn't. A machine with no GPU draws WebGL in software, tens of times slower than any phone,
 // and the game takes another way round there. So the page is told it has a GPU (the way players' machines go), and every
@@ -21,7 +26,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 
 const A = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(Boolean).map((s) => { const [k, ...v] = s.trim().split(/\s+/); return [k, v.join(' ')]; }));
 const opt = (k, d) => (k in A ? A[k] : d);
-const roots = [opt('vs', ''), opt('root', path.join(__dirname, '..'))].filter(Boolean).map((r) => path.resolve(r)), seed = +opt('seed', 1), N = +opt('frames', 240), runs = +opt('runs', 1);
+const roots = [opt('vs', ''), opt('root', path.join(__dirname, '..'))].filter(Boolean).map((r) => path.resolve(r)), seed0 = +opt('seed', 1), seeds = +opt('seeds', 1), N = +opt('frames', 240), runs = +opt('runs', 1);
 const courses = opt('course', 'vcp,mtsac,crystal').split(','), only = opt('only', '').split(',').filter(Boolean), nWorst = +opt('worst', 0);
 /** field: the quick race's division and field; at: 'start', 'bend' or race seconds; speed */
 const SCEN = [
@@ -96,8 +101,10 @@ function slowest(P, title, n) {
   for (const course of courses) for (const n of [84, 200]) {
     const S = SCEN.filter((s) => s.n === n); if (!S.length) continue;
     const got = new Map(roots.flatMap((r) => S.map((s) => [r + s.k, []]))); let field = 0;
-    for (let run = 0; run < runs * roots.length; run++) {
-      root = roots[run % roots.length];
+    for (let i = 0; i < seeds * runs * roots.length; i++) {
+      // (each race in turn, run by run, the two checkouts swapping which goes first)
+      const turn = Math.floor(i / roots.length), side = (i + turn) % roots.length, seed = seed0 + Math.floor(turn / runs);
+      root = roots[side];
       const pg = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
       const errs = []; pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
       await pg.addInitScript(patch, seed);
@@ -112,9 +119,12 @@ function slowest(P, title, n) {
       field = await pg.evaluate(async (seed) => {
         const S = globalThis.__film.screen, f = S.filmStep.bind(S), nap = () => new Promise((r) => requestAnimationFrame(r));
         let k = 0; S.filmStep = (dt, seek) => { globalThis.__reseed((Math.imul(seed, 1000003) + k++) >>> 0); return f(dt, seek); };
-        for (let i = 0; i < 3000 && !S.state.warm; i++) { S.filmStep(0); await nap(); }
+        // (drawn only, the race not stepped: a step of no time still takes from the race's own random numbers, and warming takes
+        // a varying number of them, so every run was another race: a bend with the pack bunched or strung out)
+        for (let i = 0; i < 3000 && !S.state.warm; i++) { S.draw(0); await nap(); }
         if (!S.state.warm) throw new Error('never warm');
         globalThis.__K.stub = true;
+        k = 0;
         for (let i = 0; i < 40; i++) { S.filmStep(0); await nap(); }
         return S.race.runners.length;
       }, seed);
@@ -143,20 +153,27 @@ function slowest(P, title, n) {
             const g = sc.chase?.glv, ay = g ? g.ay * 4096 + g.ax : 0, t0 = performance.now();
             S.filmStep(1 / 60);
             const ms = performance.now() - t0;
-            R.push({ ms, ...T, bakes: sc.pp.n, bt: sc.pp.bt, hits: sc.pp.hits, draws: K.draws, tris: K.tris, tex: K.tex, texB: K.texB, lut: K.lut, newTex: K.newTex, buf: K.buf, blits: K.blits, reset: g && g.ay * 4096 + g.ax < ay ? 1 : 0, s: Math.round(f().s), t: +race.t.toFixed(1) });
+            R.push({ pack: race.runners.reduce((t, r) => t + r.s, 0), ms, ...T, bakes: sc.pp.n, bt: sc.pp.bt, hits: sc.pp.hits, draws: K.draws, tris: K.tris, tex: K.tex, texB: K.texB, lut: K.lut, newTex: K.newTex, buf: K.buf, blits: K.blits, reset: g && g.ay * 4096 + g.ax < ay ? 1 : 0, s: Math.round(f().s), t: +race.t.toFixed(1) });
           }
           for (const m of Object.keys(w)) S[m] = w[m];
           return { R, bend: at === 'bend' ? globalThis.__bend : null };
         }, { at: s.at, speed: s.speed, N });
         if (pc) { slowest((await pc.send('Profiler.stop')).profile, `${course} ${s.k}`, fr.R.length); await pc.detach(); }
-        got.get(root + s.k).push(fr.R); s.bend = fr.bend;
+        got.get(root + s.k).push({ seed, R: fr.R }); s.bend = fr.bend;
       }
       if (errs.length) console.log(`PAGE ERRORS (${course}): ${[...new Set(errs)].slice(0, 5).join(' | ')}`);
       await pg.context().close();
     }
     for (const s of S) for (const [ri, from] of roots.entries()) {
-      const rs = got.get(from + s.k), len = Math.min(...rs.map((r) => r.length));
-      const F = Array.from({ length: len }, (_, i) => { const x = rs.map((r) => r[i]).sort((p, q) => p.ms - q.ms); return x[(x.length - 1) >> 1]; });
+      const F = []; // (each race's frames, each the median of its runs, one race after another)
+      for (let sd = seed0; sd < seed0 + seeds; sd++) {
+        const rs = got.get(from + s.k).filter((r) => r.seed === sd).map((r) => r.R), n1 = Math.min(...rs.map((r) => r.length));
+        for (let i = 0; i < n1; i++) { const x = rs.map((r) => r[i]).sort((p, q) => p.ms - q.ms); F.push(x[(x.length - 1) >> 1]); }
+        // the same race in every run, or the times can't be compared: where all the runners are at the last frame
+        const all1 = roots.flatMap((q) => got.get(q + s.k)).filter((r) => r.seed === sd).map((r) => r.R[r.R.length - 1].pack);
+        if (ri === 0 && new Set(all1).size > 1) console.log(`NOT THE SAME RACE in every run: ${course} ${s.k}, seed ${sd}`);
+      }
+      const len = F.length;
       const ms = F.map((x) => x.ms), avg = (k) => F.reduce((t, x) => t + x[k], 0) / len, max = (k) => Math.max(...F.map((x) => x[k]));
       const W = [...F].sort((x, y) => y.ms - x.ms), slow = W.slice(0, Math.max(3, Math.ceil(len / 100))), wa = (k) => slow.reduce((t, x) => t + x[k], 0) / slow.length;
       const r = { course, root: from, scenario: s.k, runners: field, frames: len, p50: q(ms, 0.5), p95: q(ms, 0.95), p99: q(ms, 0.99), max: W[0].ms, over8: ms.filter((x) => x > 8).length, bend: s.bend, bakes: avg('bakes'), bakesMax: max('bakes'), texB: avg('texB'), texBMax: max('texB'), newTex: F.reduce((t, x) => t + x.newTex, 0), draws: avg('draws'), tris: avg('tris'), frames_: F };
