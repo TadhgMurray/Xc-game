@@ -14,6 +14,7 @@ import { shortName } from './athlete.js';
 import { climbsOf } from './climbs.js';
 import { tapLine } from './jumpTiming.js';
 import { callLine } from './packCall.js';
+import { rollLine } from './downhill.js';
 
 /** @typedef {import('./types.js').Runner} Runner */
 /** @typedef {import('./race.js').Race} Race */
@@ -348,7 +349,7 @@ export function breakdown(race, r) {
   if (T.box >= 1) out.push({ t: `Boxed in, you lost about ${Math.round(T.box)} s: steer out (◀ ▶) to find room.`, k: 'bad' });
   if (T.fall >= 1) out.push({ t: `${(r.falls ?? 0) > 1 ? 'Your falls' : 'Your fall'} cost about ${Math.round(T.fall)} s.`, k: 'bad' });
   if (r.bonks) out.push({ t: `You blew up${r.bonks > 1 ? ` ${r.bonks} times` : ''} and ran ${Math.round(T.bonkT)} s on empty, and each time cost you 2% for the rest of the race.`, k: 'bad' });
-  out.push(callLine(r), tapLine(r), kickLine(race, r, T), ...moveLines(race, r, T), ...hillLines(race, T));
+  out.push(callLine(r), tapLine(r), rollLine(r), kickLine(race, r, T), ...moveLines(race, r, T), ...hillLines(race, T));
   for (const p of T.pack) {
     const q = byId(race, p.id);
     if (q?.time != null) out.push({ t: `${shortName(q.ath)} came with you at ${at(race, p.s)} in ${ordinal(p.place)} and finished ${ordinal(q.place)}.`, k: q.place < p.place ? 'good' : '' });

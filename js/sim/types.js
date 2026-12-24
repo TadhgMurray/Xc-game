@@ -130,8 +130,8 @@
 /**
  * A human runner's controls.
  * @typedef {{ auto: boolean, effort: number, surge: boolean, follow: boolean, touched?: boolean,
- *   dialSet?: boolean, base?: number, steer?: number, dip?: boolean, held?: boolean, kick?: boolean, steerAssist?: boolean, jump?: boolean }} Ctrl
- * (jump: a tap to time the jump ahead, jumpTiming.js; kick: the finishing kick, latched: top speed to the line, moments.js; steerAssist: false for manual steering,
+ *   dialSet?: boolean, base?: number, steer?: number, dip?: boolean, held?: boolean, kick?: boolean, steerAssist?: boolean, jump?: boolean, letgo?: boolean }} Ctrl
+ * (letgo: held, letting go down a hill, downhill.js; jump: a tap to time the jump ahead, jumpTiming.js; kick: the finishing kick, latched: top speed to the line, moments.js; steerAssist: false for manual steering,
  * the runner holds its line until steered; unset or true, the AI picks the line after a few seconds without steering)
  */
 
@@ -183,6 +183,7 @@
  * @property {{ k: number, until: number }|null} [lift] a lift from the coach's voice: critical speed up by k (coachSpot.js)
  * @property {{ to: number, k: number }|null} [hillAtk] attacking a climb, to this meter (moments.js)
  * @property {import('./moments.js').Moment|null} [moment] a question the race is asking the player (moments.js)
+ * @property {import('./downhill.js').Rolling} [roll] letting go down the hills: the balance gone and what it won (downhill.js)
  * @property {import('./jumpTiming.js').Tap | null} [tap] the last jump they timed (jumpTiming.js)
  * @property {import('./jumpTiming.js').TapTally} [taps] and all of them
  * @property {import('./packCall.js').PackCall[]} [calls] the calls they made to their team (packCall.js)
