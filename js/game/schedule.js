@@ -25,7 +25,7 @@ const turn = (list, season) => list[(((season | 0) % list.length) + list.length)
 // California on its own courses, ending at Woodward Park (the CIF state meet); the Southwest on the
 // Southern California courses its teams travel to (the game has no Arizona or Colorado course); the
 // Heartland at Madison, Lawrence and the Dannehl course in Kenosha; the Midwest's state meet at
-// Obetz and its regional at LaVern Gibson; the South on the Texas and Oklahoma courses; the
+// Obetz and its regional at LaVern Gibson; the South on the Texas, Oklahoma and Arkansas courses; the
 // Southeast's state meet at the Kentucky Horse Park, as Kentucky's is, and its regional at McAlpine.
 /** @type {Record<string, Region>} */
 export const REGIONS = {
@@ -54,8 +54,8 @@ export const REGIONS = {
     invite: 'ganscreek', big: 'lavern', conf: 'detweiller', state: 'obetz', regional: 'lavern',
   },
   South: {
-    label: 'South', courses: ['watts', 'osu'],
-    invite: 'osu', big: 'watts', conf: 'watts', state: 'watts', regional: 'osu',
+    label: 'South', courses: ['watts', 'osu', 'agripark'],
+    invite: 'agripark', big: 'watts', conf: 'watts', state: 'watts', regional: 'osu',
   },
   Southeast: {
     label: 'Southeast', courses: ['mcalpine', 'tomsawyer', 'khp', 'panorama', 'apalachee'],
