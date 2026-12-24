@@ -1,6 +1,7 @@
 // The race view: canvas scene + broadcast HUD + controls for the player,
 // coaching calls for the manager, or a plain broadcast to watch.
 
+import { Lows } from './lows.js';
 import { esc, clamp, fmtGap, fmtTime, fmtPace, ordinal, store } from '../util.js';
 import { Scene } from '../render/scene.js';
 import { waitedSince } from '../render/buildPool.js';
@@ -144,7 +145,7 @@ export class RaceView {
     this.steerMode = steerPref();
     this.applySteer();
     this.showFps = store.get('harrier.fps') === 'on';
-    this._fpsN = 0; this._fpsT = this.lastFrame;
+    this._fpsN = 0; this._fpsT = this.lastFrame; this.lows = new Lows();
     this.applyFps();
     this.setupGhost();
     const rv = mode === 'player' && !this.mp && offersRival(race) ? pickRival(race) : null;
@@ -335,7 +336,7 @@ export class RaceView {
   applyFps() {
     const n = $opt('#h-fps', this.root);
     if (n) { n.hidden = !this.showFps; if (!this.showFps) n.textContent = ''; }
-    this._fpsN = 0; this._fpsT = performance.now();
+    this._fpsN = 0; this._fpsT = performance.now(); this.lows = new Lows();
   }
   /** The steering setting on the runners this screen moves (each human in a race on one screen; online, your own:
    * the others' come with their inputs). The sim reads it from the runner's ctrl. */
@@ -775,11 +776,12 @@ export class RaceView {
     try { this.hud(dt); } catch (e) { console.error(e); }
     if (this.showFps) {
       this._fpsN++;
+      this.lows.add(now);
       const el = now - this._fpsT;
       if (el >= 350) {
         const fps = Math.round((this._fpsN * 1000) / el), ms = Math.round(el / this._fpsN);
         const node = $opt('#h-fps', this.root);
-        if (node) node.textContent = `${fps} FPS · ${ms} ms`;
+        if (node) node.textContent = `${fps} FPS · ${ms} ms${this.lows.text()}`;
         this._fpsN = 0; this._fpsT = now;
       }
     }

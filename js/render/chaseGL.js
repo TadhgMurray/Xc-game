@@ -32,6 +32,8 @@ const TREE_NEAR = 100;
 const NEAR = 0.35, FAR = 9000, OUT = 6000; // the lens's near and far planes; how far the land is carried past its grid
 /** how far (pixels of the picture) the land drawn coarse far off may stray from the full grid's (groundLod.js) */
 const LOD_TOL = 2.4;
+/** how much of the sprites' atlas (its rows) is kept free for a frame's new sprites (GroundGL.atlasAhead) */
+const ATLAS_AHEAD = 384;
 /** bytes sent up to the GPU a step (GroundGL.fill): a big buffer all at once was a long freeze of its own */
 const UPLOAD = 1 << 20;
 /** and of the venue's photograph, a band of its rows at a time (GroundGL.photoOf) */
@@ -464,17 +466,27 @@ export class GroundGL {
     /** @type {Map<HTMLCanvasElement | PixelImage, { t: WebGLTexture, u0: number, v0: number, su: number, sv: number, f: number, px: number, atlas: boolean }>} */
     this.stex = new Map();
     this.fno = 0; this.spx = 0;
-    const ASZ = (this.atlasSz = 2048);
+    // (twice as tall as wide where it can be, as nearly everywhere: two hundred runners' strides, each a sprite at each of
+    // its frames, are a little more than a square of 2048 holds, and went up again and again)
+    const ASZ = (this.atlasSz = 2048), AH = (this.atlasH = gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 4096 ? 4096 : 2048);
     const at = (this.atlasTex = /** @type {WebGLTexture} */ (gl.createTexture()));
     gl.bindTexture(gl.TEXTURE_2D, at);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, ASZ, ASZ, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, ASZ, AH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 2, 2, gl.RGBA, gl.UNSIGNED_BYTE,
         new Uint8Array([255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255]));
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
       [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    this.ax = 4; this.ay = 0; this.aRowH = 0; this.atlasFull = false;
-    this.whiteEntry = { t: at, u0: 0.5 / ASZ, v0: 0.5 / ASZ, su: 0, sv: 0, f: 0, px: 0, atlas: true };
+    // filled a shelf at a time from the top, then around again, each new shelf over the oldest ones there (atlasRoom);
+    // (its first corner is the white square)
+    /** @type {number} */ this.ax = 4; /** @type {number} */ this.ay = 0;
+    /** the shelves on it, oldest first: the rows each takes, and the sprites on it
+     * @type {{ y0: number, y1: number, on: (HTMLCanvasElement | PixelImage)[] }[]} */
+    this.shelves = [{ y0: 0, y1: 0, on: [] }];
+    /** rows with nothing left on them: down to clean from the newest shelf, and to cleanTop from the top, for once around */
+    this.clean = AH; this.cleanTop = 0;
+    this.atlasFBO = null;
+    this.whiteEntry = { t: at, u0: 0.5 / ASZ, v0: 0.5 / AH, su: 0, sv: 0, f: 0, px: 0, atlas: true };
     this.white = at;
     /** this flush's vertices */ this.sv = new Float32Array(SPR * 6 * 512);
     this.sn = 0;
@@ -484,36 +496,85 @@ export class GroundGL {
     /** @type {number[]} the pictures waiting, each its box (canvas pixels) */ this.boxes = [];
     /** @type {(Int16Array | null)[]} and the rows each column of it is drawn between (null: all of the box) */ this.profs = [];
   }
-  /** a sprite's texture & atlas UV region, packed into the 2048x2048 atlas when it fits @param {HTMLCanvasElement | PixelImage} c */
+  /**
+   * Room on the atlas for w by h pixels: this.ax, this.ay is where, on the newest shelf or a new one after it. The atlas
+   * goes around: a shelf's rows are taken from the oldest shelves there, a few sprites at a time, and those still seen
+   * go up again as they're next drawn. (Emptied all at once when full, every sprite in view went up again in one frame,
+   * and until then each new one had a texture of its own, a draw call or two each.) False if a sprite waiting to be
+   * drawn is in the way: more in one picture than it holds. @param {number} w @param {number} h
+   */
+  atlasRoom(w, h) {
+    const Q = this.shelves, W = this.atlasSz, H = this.atlasH;
+    let y = this.ay, x = this.ax, sh = Q[Q.length - 1];
+    const fresh = x + w > W;
+    if (fresh) { x = 0; y = sh.y1; }
+    const wrap = y + h > H;
+    if (wrap) { x = 4; y = 0; }
+    // (going around, the shelves left below this one's end are the oldest: they go first)
+    let n = 0;
+    for (; n < Q.length - (fresh || wrap ? 0 : 1); n++) {
+      const o = Q[n];
+      if (!(o.y0 < y + h && o.y1 > y) && !(wrap && o.y0 >= sh.y0 && o !== sh)) break;
+      if (this.sn && o.on.some((c) => { const e = this.stex?.get(c); return e?.atlas && e.f === this.fno; })) return false;
+    }
+    this.dropShelves(n);
+    if (fresh || wrap) Q.push(sh = { y0: y, y1: y, on: [] });
+    if (wrap) { this.clean = this.cleanTop; this.cleanTop = 0; }
+    if (y + h > this.clean) { this.wipe(this.clean, y + h); this.clean = y + h; }
+    this.ax = x; this.ay = y; sh.y1 = Math.max(sh.y1, y + h);
+    return true;
+  }
+  /** the n oldest shelves taken off the atlas @param {number} n */
+  dropShelves(n) { for (const o of this.shelves.splice(0, n)) for (const c of o.on) if (this.stex?.get(c)?.atlas) this.stex.delete(c); }
+  /** the atlas's rows y0 to y1 made empty: a sprite's edge can land a hair past it, in the pixel left between it and the
+   * next, and what an old sprite left there showed as a stray line beside it (the white corner kept)
+   * @param {number} y0 @param {number} y1 */
+  wipe(y0, y1) {
+    const gl = this.gl;
+    if (!this.atlasFBO) {
+      this.atlasFBO = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.atlasFBO);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.atlasTex, 0);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.atlasFBO);
+    gl.enable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0);
+    if (y0 < 2) { gl.scissor(2, y0, this.atlasSz - 2, 2 - y0); gl.clear(gl.COLOR_BUFFER_BIT); y0 = 2; }
+    if (y1 > y0) { gl.scissor(0, y0, this.atlasSz, y1 - y0); gl.clear(gl.COLOR_BUFFER_BIT); }
+    gl.disable(gl.SCISSOR_TEST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  /** the shelves just ahead of the newest let go, ATLAS_AHEAD rows of them, and wiped, while nothing waits to be drawn
+   * (once a frame): a frame's new sprites then have room without one of its own sprites in the way */
+  atlasAhead() {
+    const Q = this.shelves, sh = Q[Q.length - 1], y0 = sh.y1, y1 = y0 + ATLAS_AHEAD, SZ = this.atlasH;
+    let n = 0;
+    for (; n < Q.length - 1; n++) {
+      const o = Q[n];
+      if (!(o.y0 >= sh.y0 && o.y0 < y1) && !(y1 > SZ && o.y0 < sh.y0 && o.y0 < y1 - SZ)) break;
+    }
+    this.dropShelves(n);
+    const down = Math.min(y1, SZ), top = y1 - SZ;
+    if (down > this.clean) { this.wipe(this.clean, down); this.clean = down; }
+    if (top > this.cleanTop) { this.wipe(this.cleanTop, top); this.cleanTop = top; }
+  }
+  /** a sprite's texture & atlas UV region, packed into the atlas when it fits @param {HTMLCanvasElement | PixelImage} c */
   spriteEntry(c) {
     const e = this.stex?.get(c);
-    if (e) { if (e.f !== this.fno) { e.f = this.fno; this.stex.delete(c); this.stex.set(c, e); } return e; }
-    const gl = this.gl, w = c.width, h = c.height, ASZ = this.atlasSz;
+    if (e) { if (e.f !== this.fno) { e.f = this.fno; if (!e.atlas) { this.stex.delete(c); this.stex.set(c, e); } } return e; }
+    const gl = this.gl, w = c.width, h = c.height, ASZ = this.atlasSz, AH = this.atlasH;
     const px = c instanceof PixelImage ? c.px : null;
-    if (w > 0 && h > 0 && w <= 512 && h <= 512 && !this.atlasFull) {
-      const pw = w + 1, ph = h + 1;
-      if (this.ax + pw > ASZ) { this.ax = 0; this.ay += this.aRowH; this.aRowH = 0; }
-      if (this.ay + ph > ASZ) {
-        if (this.sn === 0) {
-          for (const [k, ent] of this.stex) if (ent.atlas) this.stex.delete(k);
-          this.ax = 4; this.ay = 0; this.aRowH = 0;
-        } else {
-          this.atlasFull = true;
-        }
-      }
-      if (!this.atlasFull && this.ay + ph <= ASZ) {
-        const x = this.ax, y = this.ay;
-        this.ax += pw; if (ph > this.aRowH) this.aRowH = ph;
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, this.atlasTex);
-        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-        if (px) gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE,
-            new Uint8Array(px.buffer, px.byteOffset, px.length * 4));
-        else gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, /** @type {HTMLCanvasElement} */ (c));
-        const ent = { t: this.atlasTex, u0: x / ASZ, v0: y / ASZ, su: w / ASZ, sv: h / ASZ, f: this.fno, px: 0, atlas: true };
-        this.stex?.set(c, ent);
-        return ent;
-      }
+    if (w > 0 && h > 0 && w <= 512 && h <= 512 && this.atlasRoom(w + 1, h + 1)) {
+      const x = this.ax, y = this.ay;
+      this.ax += w + 1; this.shelves[this.shelves.length - 1].on.push(c);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.atlasTex);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      if (px) gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE,
+          new Uint8Array(px.buffer, px.byteOffset, px.length * 4));
+      else gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, /** @type {HTMLCanvasElement} */ (c));
+      const ent = { t: this.atlasTex, u0: x / ASZ, v0: y / AH, su: w / ASZ, sv: h / AH, f: this.fno, px: 0, atlas: true };
+      this.stex?.set(c, ent);
+      return ent;
     }
     const t = /** @type {WebGLTexture} */ (gl.createTexture());
     gl.activeTexture(gl.TEXTURE0);
@@ -566,19 +627,22 @@ export class GroundGL {
   push(img, T, c, alpha, d, prof = null, Ds = null, nT = T.length) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let i = 0; i < nT; i += 4) {
-      x0 = Math.min(x0, T[i]); x1 = Math.max(x1, T[i]); y0 = Math.min(y0, T[i + 1]); y1 = Math.max(y1, T[i + 1]);
+      const x = T[i], y = T[i + 1];
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
     }
     const W = this.cv.width, H = this.cv.height;
     if (x1 < 0 || y1 < 0 || x0 > W || y0 > H || !(alpha > 0.003)) return;
     const ent = img ? this.spriteEntry(img) : this.whiteEntry, tex = ent.t;
     const u0 = ent.u0, v0 = ent.v0, su = ent.su, sv = ent.sv, n = nT / 4;
     while (this.sn + SPR * n > this.sv.length) { const a = new Float32Array(this.sv.length * 2); a.set(this.sv); this.sv = a; }
-    const V = this.sv;
+    const V = this.sv, r = c[0], g = c[1], b = c[2], z1 = 1 / Math.max(d, NEAR);
+    let o = this.sn;
     for (let i = 0; i < nT; i += 4) { // (written in place: an array made a corner was most of this, a frame)
-      const z = 1 / Math.max(Ds ? Ds[i / 4] : d, NEAR), o = this.sn;
       V[o] = T[i]; V[o + 1] = T[i + 1]; V[o + 2] = u0 + T[i + 2] * su; V[o + 3] = v0 + T[i + 3] * sv;
-      V[o + 4] = c[0]; V[o + 5] = c[1]; V[o + 6] = c[2]; V[o + 7] = alpha; V[o + 8] = z; this.sn += SPR;
+      V[o + 4] = r; V[o + 5] = g; V[o + 6] = b; V[o + 7] = alpha; V[o + 8] = Ds ? 1 / Math.max(Ds[i / 4], NEAR) : z1;
+      o += SPR;
     }
+    this.sn = o;
     const last = this.runs[this.runs.length - 1], first = this.sn / SPR - n;
     if (last && last[0] === tex && last[1] + last[2] === first) last[2] += n; else this.runs.push([tex, first, n]);
     this.boxes.push(x0, y0, x1, y1); this.profs.push(prof);
@@ -1530,6 +1594,15 @@ export class GroundGL {
     const bxy = sp * F + kb * cp;
     pl[12] = cy * bxy; pl[13] = sy_ * bxy; pl[14] = cp * F + kb * fz; // bottom
   }
+  /** whether nothing within r meters of (x, y, z) can be in this frame's picture (behind the lens, or off to a side)
+   * @param {number} x @param {number} y @param {number} z @param {number} r */
+  out(x, y, z, r) {
+    const pl = /** @type {any} */ (this)._pl;
+    if (!pl) return false;
+    const dx = x - pl[0], dy = y - pl[1], dz = z - pl[2];
+    return pl[3] * dx + pl[4] * dy + pl[5] * dz < -r || pl[6] * dx + pl[7] * dy + pl[8] * dz < -r * Math.hypot(pl[6], pl[7], pl[8])
+      || pl[9] * dx + pl[10] * dy + pl[11] * dz < -r * Math.hypot(pl[9], pl[10], pl[11]);
+  }
   seen(P, i) {
     const pl = this._pl;
     if (!pl) { this.prepFrustum(); return this.seen(P, i); }
@@ -1709,6 +1782,7 @@ export class GroundGL {
     if (this.cv.width !== cvs.width || this.cv.height !== cvs.height) { this.cv.width = cvs.width; this.cv.height = cvs.height; }
     gl.viewport(0, 0, cvs.width, cvs.height);
     const sky = rgb(th.sky[1]);
+    if (this.stex && !this.sn) this.atlasAhead(); // (first: it draws to the atlas, and a picture begun would have to be set aside)
     gl.clearColor(0, 0, 0, 0); // (the sky and the far hills behind, painted on the 2D canvas, show where no ground is)
     gl.depthMask(true); // (clear only clears what may be written)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -1800,7 +1874,7 @@ export class GroundGL {
     const tf = this.traffic;
     if (tf) { // the cars where they are now (the race's clock)
       useSolid();
-      const nb = tf.T.update(sc.race?.t ?? 0, cam, v.F * dpr);
+      const nb = tf.T.update(sc.race?.t ?? 0, cam, v.F * dpr, this._pl);
       gl.uniform4fv(u.uUse, ALL); gl.uniform2f(u.uBias, 0, 0); gl.uniform4f(u.uPg, 0, 1, 1, 1);
       gl.uniform4f(u.uGrid, 0, 0, 0, 0);
       gl.depthMask(true);
@@ -1814,10 +1888,6 @@ export class GroundGL {
     this.blitGL(ctx, 0, 0, this.cv.width, this.cv.height);
     // once there are many, the sprites drawn longest ago give their textures back (never one drawn in the last few
     // frames: at high speed a runner's stride runs through all its frames in a moment, and each was made again)
-    if (this.atlasFull && this.stex) {
-      for (const [c, e] of this.stex) if (e.atlas) this.stex.delete(c);
-      this.ax = 4; this.ay = 0; this.aRowH = 0; this.atlasFull = false;
-    }
     if (this.stex && this.spx > 24e6) {
       for (const [c, e] of this.stex) {
         if (e.atlas) continue;
@@ -1855,16 +1925,25 @@ function across(V, I, k, ya, yb) {
 
 /** @param {string} s @returns {[number, number, number, number] | null} r, g, b (0 to 1), alpha */
 /** @type {Map<string, [number, number, number, number] | null>} */ const COLS = new Map();
+/** the last one asked for */ let lastS = '#000', /** @type {[number, number, number, number] | null} */ lastC = [0, 0, 0, 1];
 /** @param {string} s @returns {[number, number, number, number] | null} r, g, b (0 to 1), alpha (each worked out once) */
 function colorOf(s) {
+  if (s === lastS) return lastC; // (a thing's shapes mostly come several to a color)
   if (typeof s !== 'string') return null;
   let c = COLS.get(s);
   if (c === undefined) { c = colorOf1(s); if (COLS.size > 8192) COLS.clear(); COLS.set(s, c); }
+  lastS = s; lastC = c;
   return c;
 }
+/** each hex digit's value by its character code */ const HEX = new Uint8Array(128);
+for (let i = 0; i < 16; i++) for (const c of [i.toString(16), i.toString(16).toUpperCase()]) HEX[c.charCodeAt(0)] = i;
 /** @param {string} s @returns {[number, number, number, number] | null} */
 function colorOf1(s) {
   if (s[0] === '#') {
+    if (s.length === 7) { // (nearly all of them, thousands a second as the haze changes with distance)
+      const at = (/** @type {number} */ i) => HEX[s.charCodeAt(i)] * 16 + HEX[s.charCodeAt(i + 1)];
+      return [at(1) / 255, at(3) / 255, at(5) / 255, 1];
+    }
     const h = s.length === 4 ? [...s.slice(1)].map((c) => c + c).join('') : s.slice(1, 7);
     const n = parseInt(h, 16);
     return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, s.length === 9 ? parseInt(s.slice(7), 16) / 255 : 1];
@@ -1877,6 +1956,7 @@ function colorOf1(s) {
 
 /** scratch for the triangles (and their corners' distances) RecCtx hands to GroundGL.push: the same numbers it built in
  * a new array each shape, kept from shape to shape (a few hundred kilobytes of garbage a frame) */
+/** corners' places and distances (RecCtx.world) @type {number[]} */ const PX = [];
 let TS = new Float64Array(4096), DS = new Float64Array(1024);
 /** TS with room for n numbers (and DS for n / 4), what is in them kept @param {number} n */
 const room = (n) => {
@@ -2041,6 +2121,31 @@ export class RecCtx {
   }
   /** @param {number} x @param {number} y @param {number} r @param {number} a0 @param {number} a1 */
   arc(x, y, r, a0, a1) { this.ellipse(x, y, r, r, 0, a0, a1); }
+  /**
+   * A flat shape filled col: its corners as the lens has them (right, up, depth, m numbers of B), the picture's middle
+   * and the lens's F. As moveTo, lineTo, closePath and fill of it, with no path made (ChaseView.poly).
+   * @param {number[]} B @param {number} m @param {number} cx @param {number} cy @param {number} F @param {any} col
+   */
+  // eslint-disable-next-line max-params -- called hundreds of times a frame
+  world(B, m, cx, cy, F, col) {
+    this.beginPath(); this.fillStyle = col;
+    const c = colorOf(col);
+    if (!c) { this.ok = false; return; }
+    const M = this.m, flat = this.flat, X = PX;
+    room((m / 3) * 12);
+    const T = TS, Ds = DS;
+    for (let i = 0; i < m; i += 3) {
+      const d = B[i + 2], x = cx + (B[i] * F) / d, y = cy - (B[i + 1] * F) / d;
+      X[i] = M[0] * x + M[2] * y + M[4]; X[i + 1] = M[1] * x + M[3] * y + M[5]; X[i + 2] = flat ? d * (1 - 0.0012) - 0.015 : d - 0.3;
+    }
+    let n = 0, nd = 0;
+    for (let i = 3; i + 5 < m; i += 3) {
+      T[n] = X[0]; T[n + 1] = X[1]; T[n + 2] = 0; T[n + 3] = 0; T[n + 4] = X[i]; T[n + 5] = X[i + 1]; T[n + 6] = 0; T[n + 7] = 0;
+      T[n + 8] = X[i + 3]; T[n + 9] = X[i + 4]; T[n + 10] = 0; T[n + 11] = 0; n += 12;
+      Ds[nd] = X[2]; Ds[nd + 1] = X[i + 2]; Ds[nd + 2] = X[i + 5]; nd += 3;
+    }
+    this.g.push(null, T, c, this.globalAlpha * c[3], this.d, null, Ds, n);
+  }
   /** @param {any} [path] */
   fill(path) {
     const c = colorOf(this.fillStyle);

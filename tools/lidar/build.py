@@ -22,6 +22,8 @@ ap.add_argument('npz'); ap.add_argument('--out', required=True); ap.add_argument
 ap.add_argument('--step', type=float, default=4.0)
 ap.add_argument('--box', type=float, nargs=4, help='x0 y0 x1 y1 to keep (default: the cloud)')
 ap.add_argument('--source', default='USGS 3DEP airborne LiDAR')
+ap.add_argument('--wires', action='store_true', help='take out what is power lines rather than trees (tall, narrow, nothing in the lower half, few trees by it)')
+ap.add_argument('--clear', type=json.loads, default=[], help='JSON [[[x, y], ...], ...]: places with no trees, where stands, fences or parked trucks were taken for them')
 o = ap.parse_args()
 
 d = np.load(o.npz)
@@ -115,12 +117,12 @@ print('trees', len(pk))
 pseg = seg[cj, ci]
 order = np.argsort(pseg, kind='stable'); ps = pseg[order]
 starts = np.searchsorted(ps, np.arange(1, len(pk) + 2))
+cells = np.bincount(seg.ravel(), minlength=len(pk) + 1)  # each crown's m²
 trees = []
 for t in range(len(pk)):
     a, b = starts[t], starts[t + 1]
     idx = order[a:b]
     j, i = pk[t]
-    area = float((seg == t + 1).sum()) if b - a < 4 else None
     if b - a < 6: continue
     px, py, ph = vx[idx], vy[idx], vh[idx]
     top = np.argmax(ph)
@@ -136,7 +138,7 @@ for t in range(len(pk)):
         lo = base + (H - base) * q / 4; hi = base + (H - base) * (q + 1) / 4
         s = (ph >= lo) & (ph < hi + 1e-6)
         rr.append(float(np.percentile(dd[s], 90)) if s.sum() >= 3 else 0.0)
-    rmax = float(np.sqrt((seg == t + 1).sum() / np.pi))
+    rmax = float(np.sqrt(cells[t + 1] / np.pi))
     rr = [min(max(r_, 0.4), rmax * 1.25 + 0.5) for r_ in rr]
     # leaf-off survey: few returns low in the crown; a crown with nothing in its lower part is fuller than that
     for q in range(3, 0, -1):
@@ -163,6 +165,18 @@ for (bj, bi) in zip(*np.nonzero(frac_s > 0.4)):
     nsh += 1
 print('shrubs', nsh)
 trees = np.array(trees)
+for q in o.clear:
+    q = np.array(q); inn = np.zeros(len(trees), bool)
+    for (xa, ya), (xb, yb) in zip(q, np.roll(q, -1, 0)):
+        up = (ya > trees[:, 1]) != (yb > trees[:, 1])
+        inn[up] ^= trees[up, 0] < xa + (trees[up, 1] - ya) * (xb - xa) / (yb - ya)
+    trees = trees[~inn]; print('cleared', int(inn.sum()))
+if o.wires:
+    from scipy.spatial import cKDTree
+    tall = trees[trees[:, 3] > 4][:, :2]
+    by = np.array([len(q) - 1 for q in cKDTree(tall).query_ball_point(trees[:, :2], 15)])  # (itself aside)
+    wire = (trees[:, 3] > 9) & (trees[:, 4] >= 0.6 * trees[:, 3]) & (trees[:, 5:9].max(1) < 3.2) & (by <= 3)
+    trees = trees[~wire]; print('wires', int(wire.sum()))
 print('kept', len(trees), 'h', np.percentile(trees[:, 3], [10, 50, 90]), 'r', np.percentile(trees[:, 6], [10, 50, 90]))
 
 # ---------------------------------------------------------------- roofs

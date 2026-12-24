@@ -231,10 +231,14 @@ export class Traffic {
   }
   /**
    * every car's boxes at race time t, into V; a car too far off to cover a pixel (cam: the lens, px: its size in
-   * pixels a meter away) is left out. @param {number} t @param {{ x: number, y: number } | null} [cam] @param {number} [px]
+   * pixels a meter away) is left out, and one the lens can't see (pl: GroundGL.prepFrustum's planes: most of a highway is off
+   * to the sides or behind). @param {number} t @param {{ x: number, y: number } | null} [cam] @param {number} [px]
+   * @param {Float64Array | null} [pl]
    */
-  update(t, cam = null, px = 0) {
+  update(t, cam = null, px = 0, pl = null) {
     const V = this.V;
+    // (each side's plane's length: a car's middle no further past any than its own length is in view)
+    const nl = pl ? Math.hypot(pl[6], pl[7], pl[8]) : 0, nr = pl ? Math.hypot(pl[9], pl[10], pl[11]) : 0;
     let b = 0, o = 0;
     // (written in place: the arrays a corner made were most of a frame's time)
     let cr = 0, cg = 0, cb = 0, nx = 0, ny = 0, nz = 0;
@@ -275,6 +279,11 @@ export class Traffic {
       const x = q.x[k] + (q.x[k + 1] - q.x[k]) * f + nx * car.lane.off, y = q.y[k] + (q.y[k + 1] - q.y[k]) * f + ny * car.lane.off;
       const z = q.z[k] + (q.z[k + 1] - q.z[k]) * f;
       if (cam && px && Math.max(car.len, 3 * car.hgt) * px < Math.hypot(x - cam.x, y - cam.y)) continue; // (under a pixel: specks)
+      if (pl) {
+        const dx = x - pl[0], dy = y - pl[1], dz = z - pl[2], r = car.len;
+        if (pl[3] * dx + pl[4] * dy + pl[5] * dz < -r || pl[6] * dx + pl[7] * dy + pl[8] * dz < -r * nl
+          || pl[9] * dx + pl[10] * dy + pl[11] * dz < -r * nr) continue;
+      }
       if (car.gap) {
         box(x, y, z, fx, fy, car.len, car.wid, 0.6, car.hgt - 0.5, car.c);
         box(x, y, z, fx, fy, car.len * 0.96, car.wid * 0.8, car.hgt - 0.5, car.hgt, (car.c2 ??= /** @type {[number, number, number]} */ (mixc(car.c, [0.55, 0.56, 0.58], 0.7))));

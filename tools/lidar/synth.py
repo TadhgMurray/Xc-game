@@ -88,6 +88,11 @@ def national(kind):
         return nsw_contours(cx, cy)
     elif kind == 'jp':  # GSI 5 m DEM (DEM5A laser survey, then DEM5B photogrammetry, then the 10 m DEM10B), elevation PNG tiles
         return gsi_tiles(cx, cy)
+    elif kind == 'it-lom':  # Lombardy: DTM 5X5 (ed. 2015, CC BY 4.0, Regione Lombardia), from its image service
+        b = (cx[0], cy[0], cx[1], cy[1]); w, h = int((E1 - E0 + 120) / 5), int((N1 - N0 + 120) / 5)
+        url = ('https://www.cartografia.servizirl.it/arcgis2/rest/services/BaseMap/DTM5_RL_img/ImageServer/exportImage?'
+               f'bbox={b[0]},{b[1]},{b[2]},{b[3]}&bboxSR=3857&imageSR=3857&size={w},{h}&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image')
+    elif kind in ('dk', 'uk'): return terrarium('https://tiles.mapterhorn.com/{z}/{x}/{y}.webp', 15, cx, cy)
     else: return warp(kind, GS)
     f = tempfile.NamedTemporaryFile(suffix='.tif', delete=False).name
     open(f, 'wb').write(urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'harrier-course-tool/1.0'}), timeout=300).read())
@@ -120,6 +125,30 @@ def nsw_contours(cx, cy):
     from scipy import ndimage as ndi
     m = np.isnan(Z); Zf = np.where(m, np.nanmean(Z), Z)
     return np.where(m, np.nan, ndi.gaussian_filter(Zf, 4)).astype(np.float32)  # (8 m: no creases along each line)
+def terrarium(url, z, cx, cy):
+    """elevation tiles of 512 px (terrarium: R * 256 + G + B / 256 - 32768). Denmark: the national lidar ground model (DHM/Terræn,
+    0.4 m, CC BY 4.0, Klimadatastyrelsen; its own servers want an account), as mapterhorn.com serves it openly: zoom 15 is 1.3 m there.
+    The UK: the Environment Agency's 1 m composite and Scotland's lidar (OGL), the same way (used for the relief maps' surroundings).
+    Only where Mapterhorn's source is a real survey: elsewhere it stops at zoom 12, Copernicus GLO-30 again"""
+    import urllib.request, tempfile, io as _io
+    from concurrent.futures import ThreadPoolExecutor
+    S0 = 2 * math.pi * R; T = S0 / 2 ** z
+    tx0, tx1 = int((cx[0] + S0 / 2) // T), int((cx[1] + S0 / 2) // T); ty0, ty1 = int((S0 / 2 - cy[1]) // T), int((S0 / 2 - cy[0]) // T)
+    H = np.full(((ty1 - ty0 + 1) * 512, (tx1 - tx0 + 1) * 512), np.nan, np.float32)
+    def one(q):
+        tx, ty = q
+        u = url.format(z=z, x=tx, y=ty)
+        try: data = urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'harrier-course-tool/1.0'}), timeout=60).read()
+        except urllib.error.HTTPError as ex:
+            if ex.code == 404: return  # (no survey there)
+            raise
+        a = np.asarray(Image.open(_io.BytesIO(data)).convert('RGB')).astype(np.float32)
+        H[(ty - ty0) * 512:(ty - ty0 + 1) * 512, (tx - tx0) * 512:(tx - tx0 + 1) * 512] = a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
+    with ThreadPoolExecutor(6) as ex: list(ex.map(one, [(x, y) for x in range(tx0, tx1 + 1) for y in range(ty0, ty1 + 1)]))
+    f = tempfile.NamedTemporaryFile(suffix='.tif', delete=False).name
+    with rasterio.open(f, 'w', driver='GTiff', width=H.shape[1], height=H.shape[0], count=1, dtype='float32', crs='EPSG:3857',
+                       transform=from_origin(tx0 * T - S0 / 2, S0 / 2 - ty0 * T, T / 512, T / 512), nodata=np.nan) as ds: ds.write(H, 1)
+    return warp(f, GS, rs=Resampling.average if T / 512 < GS * k else Resampling.bilinear)
 def gsi_tiles(cx, cy):
     """Japan: GSI's elevation tiles (cyberjapandata.gsi.go.jp/xyz/dem5a_png, 出典: 国土地理院, terms compatible with CC BY 4.0):
     RGB = round(h * 100) as a 24-bit signed integer, (128, 0, 0) where there's none. The finest that covers each cell wins."""
@@ -149,6 +178,8 @@ def gsi_tiles(cx, cy):
     return out
 Z = glo30() if o.dtm == 'glo30' else national(o.dtm)
 if np.isnan(Z).all(): sys.exit('no land')
+if np.isnan(Z).mean() > 0.001 and o.dtm in ('dk', 'uk'):
+    print('land: %.0f%% has no survey, from GLO-30' % (100 * np.isnan(Z).mean())); Z = np.where(np.isnan(Z), glo30(), Z)
 if np.isnan(Z).any():  # (holes: the nearest)
     from scipy import ndimage as ndi
     _, (ii, jj) = ndi.distance_transform_edt(np.isnan(Z), return_indices=True); Z = Z[ii, jj]

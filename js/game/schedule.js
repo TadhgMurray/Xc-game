@@ -24,14 +24,15 @@ const turn = (list, season) => list[(((season | 0) % list.length) + list.length)
 // The eight Nike Cross Regionals regions (regions.js), each on the game's courses nearest its own:
 // California on its own courses, ending at Woodward Park (the CIF state meet); the Southwest on the
 // Southern California courses its teams travel to (the game has no Arizona or Colorado course); the
-// Heartland at Madison, Lawrence and the Dannehl course in Kenosha; the Midwest's state meet at
-// Obetz and its regional at LaVern Gibson; the South on the Texas and Oklahoma courses; the
-// Southeast's state meet at the Kentucky Horse Park, as Kentucky's is, and its regional at McAlpine.
+// Heartland at Madison, the Twin Cities, Lawrence and the Dannehl course in Kenosha; the Midwest's opener at Michigan
+// International Speedway, its state meet at Obetz and its regional at LaVern Gibson; the South on the Texas, Oklahoma and Arkansas courses; the
+// Southeast's state meet at the Kentucky Horse Park, as Kentucky's is, and its regional at McAlpine;
+// the Northeast's regional at Bowdoin Park, as Nike Cross Northeast's is.
 /** @type {Record<string, Region>} */
 export const REGIONS = {
   Northeast: {
-    label: 'Northeast', courses: ['vcp', 'franklin', 'holmdel', 'belmont', 'hershey'],
-    invite: 'belmont', big: 'vcp', conf: 'holmdel', state: 'hershey', regional: 'vcp',
+    label: 'Northeast', courses: ['vcp', 'franklin', 'holmdel', 'belmont', 'hershey', 'bowdoin'],
+    invite: 'belmont', big: 'vcp', conf: 'holmdel', state: 'hershey', regional: 'bowdoin',
   },
   California: {
     label: 'California', courses: ['mtsac', 'balboa', 'crystal', 'woodward'],
@@ -46,16 +47,16 @@ export const REGIONS = {
     invite: 'glendoveer', big: 'mtsac', conf: 'glendoveer', state: 'glendoveer', regional: 'glendoveer',
   },
   Heartland: {
-    label: 'Heartland', courses: ['zimmer', 'rimrock', 'dannehl'],
-    invite: 'rimrock', big: 'zimmer', conf: 'rimrock', state: 'zimmer', regional: 'dannehl',
+    label: 'Heartland', courses: ['zimmer', 'rimrock', 'dannehl', 'griak'],
+    invite: 'rimrock', big: 'griak', conf: 'rimrock', state: 'zimmer', regional: 'dannehl',
   },
   Midwest: {
-    label: 'Midwest', courses: ['lavern', 'ganscreek', 'detweiller', 'obetz'],
-    invite: 'ganscreek', big: 'lavern', conf: 'detweiller', state: 'obetz', regional: 'lavern',
+    label: 'Midwest', courses: ['lavern', 'ganscreek', 'detweiller', 'obetz', 'mis'],
+    invite: 'mis', big: 'lavern', conf: 'detweiller', state: 'obetz', regional: 'lavern',
   },
   South: {
-    label: 'South', courses: ['watts', 'osu'],
-    invite: 'osu', big: 'watts', conf: 'watts', state: 'watts', regional: 'osu',
+    label: 'South', courses: ['watts', 'osu', 'agripark'],
+    invite: 'agripark', big: 'watts', conf: 'watts', state: 'watts', regional: 'osu',
   },
   Southeast: {
     label: 'Southeast', courses: ['mcalpine', 'tomsawyer', 'khp', 'panorama', 'apalachee'],
@@ -86,6 +87,7 @@ const BIG_NAME = {
   vcp: 'Van Cortlandt Invitational', mtsac: 'Mt. SAC Invitational', lavern: 'Terre Haute Invitational',
   franklin: 'Franklin Park Classic', tomsawyer: 'Louisville Classic', zimmer: 'Madison Invitational',
   watts: 'Brazos Valley Invitational',
+  griak: 'Twin Cities Invitational',
 };
 const WORLDS = ['belgrade', 'bathurst', 'moesgaard', 'kololo', 'fukuoka', 'bydgoszcz'];
 
@@ -244,8 +246,8 @@ function smallTeamSchedule(region, season, { conf = null, confTeams = 10, region
   ];
 }
 
-// the tour meets alternate by season: Itálica and Elgoibar (World Athletics tour) in odd
-// seasons, Cinque Mulini and Edinburgh in even ones; the Europeans every third, at
+// the tour meets alternate by season: Itálica (every other time Atapuerca) and Elgoibar (World
+// Athletics tour) in odd seasons, Cinque Mulini and Edinburgh in even ones; the Europeans every third, at
 // Abbotstown and La Mandria in turn
 /** @param {number} season @returns {SchedEntry[]} */
 function proSchedule(season) {
@@ -254,10 +256,13 @@ function proSchedule(season) {
   /** @type {Meet} */
   const euro = { key: 'euro', name: 'European Cross Country', course: euroCourse, nTeams: 10, lvl: 0 };
   /** @type {Meet} */
+  const spain = (season | 0) % 4 === 3 ? { key: 'atapuerca', name: 'Cross de Atapuerca', course: 'atapuerca', nTeams: 9, lvl: 0 }
+    : { key: 'italica', name: 'Cross de Itálica', course: 'italica', nTeams: 9, lvl: 0 };
+  /** @type {Meet} */
   const parliament = { key: 'parliament', name: 'Parliament Hill National', course: 'parliament', nTeams: 8, lvl: -1 };
   return [
     T(1),
-    M(2, odd ? { key: 'italica', name: 'Cross de Itálica', course: 'italica', nTeams: 9, lvl: 0 }
+    M(2, odd ? spain
       : { key: 'cinque', name: 'Cinque Mulini', course: 'cinque', nTeams: 9, lvl: 0 }),
     T(3),
     M(4, odd ? { key: 'elgoibar', name: 'Cross de Elgoibar', course: 'elgoibar', nTeams: 9, lvl: 1 }
