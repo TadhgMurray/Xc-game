@@ -115,7 +115,8 @@ export function watchCtrls(race, mine) {
   </div>`;
 }
 
-export function playerCtrls() {
+/** @param {boolean} [jumps] there are jumps to time (raceJump.js) */
+export function playerCtrls(jumps = false) {
   return `<div class="ctrls">
     <div class="gauge-row"><span>Effort</span><div class="gauge" title="Your effort"><div class="sus"></div><div class="mk"></div></div><span class="v" id="c-eff">100%</span></div>
     <div class="gauge-row"><span>Reserve</span><div class="tank" title="Reserve"><i></i></div><span class="v" id="c-gas">100%</span></div>
@@ -125,27 +126,28 @@ export function playerCtrls() {
       <button class="cbtn surge" data-act="surge">Surge<kbd>Space</kbd></button>
       <button class="cbtn" data-act="follow">Follow<kbd>F</kbd></button>
       <button class="cbtn" data-act="auto">Auto<kbd>A</kbd></button>
-      <button class="cbtn" data-act="left" aria-label="Move out">◀</button><button class="cbtn" data-act="right" aria-label="Move in">▶</button>
+      <button class="cbtn" data-act="left" aria-label="Move out">◀</button><button class="cbtn" data-act="right" aria-label="Move in">▶</button>${jumps ? '\n      <button class="cbtn off" data-act="jump">Jump<kbd>J</kbd></button>' : ''}
     </div>
     <div class="status" id="c-status"></div>
   </div>`;
 }
 
-export function keysHelp() {
+/** @param {boolean} [jumps] there are jumps to time (sim/jumpTiming.js) */
+export function keysHelp(jumps = false) {
   let touch = false; try { touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; } catch { /* no window */ }
   if (touch) return `<div class="keys">
     <kbd>+ Push / − Ease</kbd><span>Push or ease off</span>
     <kbd>Surge</kbd><span>A short burst</span>
     <kbd>Follow</kbd><span>Tuck in behind</span>
     <kbd>Auto</kbd><span>Auto-pace</span>
-    <kbd>◀ ▶</kbd><span>Steer</span>
+    <kbd>◀ ▶</kbd><span>Steer</span>${jumps ? '\n    <kbd>Jump</kbd><span>As you reach it, to time a jump (or leave it)</span>' : ''}
   </div>`;
   return `<div class="keys">
     <kbd>↑ ↓</kbd><span>Push or ease off</span>
     <kbd>Space</kbd><span>Surge</span>
     <kbd>F</kbd><span>Tuck in</span>
     <kbd>A</kbd><span>Auto-pace</span>
-    <kbd>← →</kbd><span>Steer</span>
+    <kbd>← →</kbd><span>Steer</span>${jumps ? '\n    <kbd>J</kbd><span>Time a jump, as you reach it (or leave it)</span>' : ''}
     <kbd>Y / X</kbd><span>Yes / no when the race asks</span>
     <kbd>V</kbd><span>Camera</span>
     <kbd>1–6</kbd><span>Speed</span><kbd>P</kbd><span>Pause</span>

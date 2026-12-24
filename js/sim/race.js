@@ -15,6 +15,7 @@ import { eventPlan, setupEvent, steepleStep, laneGrid, laneStep, waterfallGrid, 
 import { Track, gradeFactor } from './track.js';
 import { talkState, commentary, introText } from './commentary.js';
 import { scoreTeams } from './scoring.js';
+import { tapStep } from './jumpTiming.js';
 import { nextMoment, holdPlayerCover, tallyStep, newTally, hillPace, HILL_BURN } from './moments.js';
 import { coachStep } from './coachSpot.js';
 
@@ -630,6 +631,7 @@ export class Race {
     if (this.lanes) laneStep(this, r);
     if (this.start) alleyStep(this, r);
     if (this.steeple) v = steepleStep(this, r, v, dt); // barriers and the water jump
+    if (r.tap || r.ctrl?.jump) v = tapStep(this, r, v); // a jump you timed (jumpTiming.js)
     // advance: the inside of a bend is shorter
     const prev = r.s, off = r.l - w * 0.5;
     r.s += (v * dt) / tr.lineFactor(r.s, off);
