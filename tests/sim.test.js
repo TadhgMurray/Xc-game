@@ -220,6 +220,8 @@ await import('./steer.test.js');
 await import('./ghost.test.js');
 // your rival in a race (game/raceRival.js)
 await import('./raceRival.test.js');
+// small targets in a race (game/targets.js)
+await import('./targets.test.js');
 // American spelling and usage everywhere the player reads, in the comments and the README (tools/usspell.mjs)
 await import('./usspell.test.js');
 // regions, divisions and schools: the Nike regions, Division II, III and NAIA, school attributes, old saves

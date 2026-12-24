@@ -18,6 +18,8 @@ import { MomentCard, offersMoments } from './raceMoment.js';
 import { CoachDesk, coachCtrls, coachHow } from './raceCoach.js';
 import { setupCoach } from '../sim/coachSpot.js';
 import { Ghost, Recorder, bestRun, ghostLine, ghostOn, keepRun, offersGhost, setGhost } from '../game/ghost.js';
+import { TargetCard } from './raceTarget.js';
+import { Targets, offersTargets } from '../game/targets.js';
 import { Rival, offersRival, pickRival } from '../game/raceRival.js';
 
 /** @type {{ hold?: boolean, screen?: unknown } | null} the frame-by-frame hook for tools/film.cjs (?film in the URL) */
@@ -148,6 +150,8 @@ export class RaceView {
     const rv = mode === 'player' && !this.mp && offersRival(race) ? pickRival(race) : null;
     this.rival = rv && new Rival(race, rv); // (js/game/raceRival.js)
     this.scene.rival = rv;
+    this.targets = mode === 'player' && !this.mp && offersTargets(race) ? new Targets(race, { rival: rv }) : null; // (js/game/targets.js)
+    this.tcard = new TargetCard(this.root);
     /** @type {number | undefined} */
     this.holdTimer = undefined;
     /** @type {number | undefined} */
@@ -475,7 +479,7 @@ export class RaceView {
   }
   spectate = () => {
     this.mp?.spectate?.(); this.state.spectating = true;
-    this.card.clear();
+    this.card.clear(); this.tcard.clear();
     const c = $opt('.console .ctrls', this.root);
     if (c) c.outerHTML = watchCtrls(this.race, this.myTeam ?? this.P?.teamId);
     this.setSpeed(4); this.setView('side'); this.setCam('dir');
@@ -567,7 +571,7 @@ export class RaceView {
   /** lines of this screen's own for the results */
   notes() {
     const run = this.rec?.run;
-    return [...(this.rival?.lines() ?? []), ...(run && this.ghost ? [ghostLine(this.ghost.run, run.T)] : [])];
+    return [...(this.rival?.lines() ?? []), ...(this.targets?.lines() ?? []), ...(run && this.ghost ? [ghostLine(this.ghost.run, run.T)] : [])];
   }
   cleanup = () => {
     const { root } = this;
@@ -690,7 +694,9 @@ export class RaceView {
     }
   }
   /** @param {Runner} P */
-  playerHud(P) { playerHud(this, P, this.root); this.card.update(this.race, P, this.assist, !this.state.spectating); }
+  playerHud(P) { playerHud(this, P, this.root); this.card.update(this.race, P, this.assist, !this.state.spectating);
+    if (this.targets) this.tcard.update(this.targets, !this.card.el && !P.done && !this.state.spectating);
+  }
   /** the answer to the race's question: a tap on its card, or Y / X @param {boolean} yes */
   answer(yes) { if (this.P && !this.state.paused) this.card.answer(this.race, this.P, yes); }
   board() {
@@ -824,6 +830,7 @@ export class RaceView {
     for (let i = 0; i < n && !race.done; i++) {
       race.step(simDt / n);
       this.rival?.note();
+      this.targets?.note(this.assist !== 'none');
       if (this.rec?.note() && this.rec.run) keepRun(race, this.rec.run);
     }
   }
