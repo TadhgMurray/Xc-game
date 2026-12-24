@@ -15,6 +15,7 @@ export { AUTUMN };
  * @property {number} w
  * @property {number} h
  * @property {RNG} R
+ * @property {string} id  the course's
  * @property {number} seed
  * @property {string} haze
  * @property {string} far
@@ -140,7 +141,8 @@ const KINDS = {
     x.strokeStyle = rgba('#ffffff', 0.25); x.lineWidth = 1;
     glints(k, 60, h * 0.74, h * 0.25, [10, 40]);
     k.ridge(far, h * 0.72, h * 0.1, 0.2, k.seed);
-    // museum wedge in the distance
+    if (k.id !== 'moesgaard') return;
+    // the museum's sloping roof in the distance (Moesgaard's own: no other shore has it)
     const mx = w * 0.6;
     poly(x, mix('#6f8b4f', haze, 0.35), mx - 160, h * 0.98, mx + 60, h * 0.6, mx + 70, h * 0.98);
     x.fillStyle = mix('#3b4652', haze, 0.3); x.fillRect(mx + 58, h * 0.6, 12, h * 0.38);
@@ -325,7 +327,7 @@ export function makeBackdrop(sc, w, h, kind, realHills = false) {
   const wrap = (fn) => wrapX(x, w, fn);
   /** @type {Kit} */
   const k = {
-    x, w, h, R, seed: sc.seed, haze, th, far: mix(th.back, haze, 0.55), mid: mix(th.back, haze, 0.25), near: th.back,
+    x, w, h, R, id: sc.course.id ?? '', seed: sc.seed, haze, th, far: mix(th.back, haze, 0.55), mid: mix(th.back, haze, 0.25), near: th.back,
       wrap,
     ridge: (col, y0, amp, rough, seed) => {
       const r2 = new RNG(seed), ph = [r2.range(0, 6), r2.range(0, 6), r2.range(0, 6)];
