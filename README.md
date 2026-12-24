@@ -319,6 +319,8 @@ Touching the effort dial, Follow or Auto ends a covered move, a hill attack or t
 
 In local multiplayer the setting is shared by everyone on the screen. Online, each player's own setting travels with their controls.
 
+**Your rival.** Every race of your own has one runner to beat, picked before the gun and the same to the line: a rival from your career if one is in the field, else the runner nearest your level, from another team if there is one. They're on the start sheet, wear a gold tag, and are marked on the board; the console keeps the gap, and the results say who won and where it turned. They run exactly as they would have. Not in multiplayer or relays.
+
 **Ghost** (under Steering on the start screen and in the pause sheet, remembered; Off by default): your own fastest run on this course and distance runs again beside you, a pale see-through figure tagged Your best, with the gap on the console and a line in the results. It's only a picture: no draft, no contact, no place, and nothing on the board. Your fastest run on each course is kept as you race, whether the ghost is on or not (the last 40, some 700 bytes each). Not in multiplayer, relays or the steeplechase.
 
 Status lines go once they've said their piece: the start hint once the scramble is over (you take control, you get a second of clear running, or 15 s pass), "reserve refilling" after 20 s, the bend warnings after two laps of a track race.

@@ -19,10 +19,11 @@ import { MomentCard, offersMoments } from './raceMoment.js';
 import { CoachDesk, coachCtrls, coachHow } from './raceCoach.js';
 import { setupCoach } from '../sim/coachSpot.js';
 import { Ghost, Recorder, bestRun, ghostLine, ghostOn, keepRun, offersGhost, setGhost } from '../game/ghost.js';
+import { Rival, offersRival, pickRival } from '../game/raceRival.js';
 
 /** @type {{ hold?: boolean, screen?: unknown } | null} the frame-by-frame hook for tools/film.cjs (?film in the URL) */
 const FILM = typeof location !== 'undefined' && /[?&]film\b/.test(location.search) ? ((/** @type {any} */ (globalThis)).__film = { hold: true }) : null;
-import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtml, pauseHtml, boardHtml, startHtml, briefing, watchBrief } from './raceSheet.js';
+import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtml, pauseHtml, boardHtml, startHtml, briefing, watchBrief, rivalBrief } from './raceSheet.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('./screenTypes.js').Race} Race */
@@ -145,6 +146,9 @@ export class RaceView {
     this._fpsN = 0; this._fpsT = this.lastFrame; this.lows = new Lows();
     this.applyFps();
     this.setupGhost();
+    const rv = mode === 'player' && !this.mp && offersRival(race) ? pickRival(race) : null;
+    this.rival = rv && new Rival(race, rv); // (js/game/raceRival.js)
+    this.scene.rival = rv;
     /** @type {number | undefined} */
     this.holdTimer = undefined;
     /** @type {number | undefined} */
@@ -509,8 +513,9 @@ export class RaceView {
   brief() {
     const { race } = this;
     if (this.mode !== 'player') return '';
-    if (race.cfg.raceDay) return briefing(race);
-    return race.watch && race.player ? watchBrief(race, race.player) : '';
+    const rv = this.rival?.r ?? null, top = rv ? rivalBrief(race, rv) : '';
+    if (race.cfg.raceDay) return top + briefing(race, rv);
+    return top + (race.watch && race.player ? watchBrief(race, race.player, rv) : '');
   }
   startSequence() {
     const player = this.mode === 'player';
@@ -563,7 +568,7 @@ export class RaceView {
   /** lines of this screen's own for the results */
   notes() {
     const run = this.rec?.run;
-    return run && this.ghost ? [ghostLine(this.ghost.run, run.T)] : [];
+    return [...(this.rival?.lines() ?? []), ...(run && this.ghost ? [ghostLine(this.ghost.run, run.T)] : [])];
   }
   cleanup = () => {
     const { root } = this;
@@ -690,7 +695,7 @@ export class RaceView {
   /** the answer to the race's question: a tap on its card, or Y / X @param {boolean} yes */
   answer(yes) { if (this.P && !this.state.paused) this.card.answer(this.race, this.P, yes); }
   board() {
-    const html = boardHtml(this.race, this.state.tab === 'team', this.myTeam ?? this.P?.teamId, this.myTeam);
+    const html = boardHtml(this.race, this.state.tab === 'team', this.myTeam ?? this.P?.teamId, this.myTeam, this.rival?.r);
     // (your row put in sight at the start of the next frame, before anything is written: read now, just after the rows
     // were, the page was laid out again there and then, a millisecond or two every quarter second)
     if (this._hud.board !== html) { this._hud.board = html; this.el.rows.innerHTML = html; this.showMe = true; }
@@ -820,6 +825,7 @@ export class RaceView {
     const simDt = dt * state.speed, n = Math.max(1, Math.ceil(simDt / 0.1));
     for (let i = 0; i < n && !race.done; i++) {
       race.step(simDt / n);
+      this.rival?.note();
       if (this.rec?.note() && this.rec.run) keepRun(race, this.rec.run);
     }
   }
