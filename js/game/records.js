@@ -123,6 +123,8 @@ const REAL_ROWS = [
   ['mis', 'hsG', 5000, 969.5, 'Natasza Dudek (Ann Arbor Pioneer)', 'MHSAA Finals record, 2025'],
   ['griak', 'colM', 8000, 1416.4, 'Habtom Samuel (New Mexico)', 'Winning time, 2023 Roy Griak Invitational'],
   ['griak', 'colW', 6000, 1227.6, 'Greta Karinauskaite (California Baptist)', 'Winning time, 2023 Roy Griak Invitational'],
+  ['bowdoin', 'hsB', 5000, 909.6, 'Bocelli Howland-Vlahakis (Phillips Exeter)', 'Course record, Nike Cross Northeast 2026'],
+  ['bowdoin', 'hsG', 5000, 1020.6, 'Blair Bartlett (Lawrenceville)', 'Winning time, Nike Cross Northeast 2025'],
   ['mandria', 'proM', 9572, 1773, 'Jakob Ingebrigtsen (Norway)', 'Winning time, 2022 European Championships'],
   ['mandria', 'proW', 7662, 1585, 'Karoline Bjerkeli Grøvdal (Norway)', 'Winning time, 2022 European Championships'],
 ];
