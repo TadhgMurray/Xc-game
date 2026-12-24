@@ -24,7 +24,7 @@ const turn = (list, season) => list[(((season | 0) % list.length) + list.length)
 // The eight Nike Cross Regionals regions (regions.js), each on the game's courses nearest its own:
 // California on its own courses, ending at Woodward Park (the CIF state meet); the Southwest on the
 // Southern California courses its teams travel to (the game has no Arizona or Colorado course); the
-// Heartland at Madison, Lawrence and the Dannehl course in Kenosha; the Midwest's opener at Michigan
+// Heartland at Madison, the Twin Cities, Lawrence and the Dannehl course in Kenosha; the Midwest's opener at Michigan
 // International Speedway, its state meet at Obetz and its regional at LaVern Gibson; the South on the Texas, Oklahoma and Arkansas courses; the
 // Southeast's state meet at the Kentucky Horse Park, as Kentucky's is, and its regional at McAlpine.
 /** @type {Record<string, Region>} */
@@ -46,8 +46,8 @@ export const REGIONS = {
     invite: 'glendoveer', big: 'mtsac', conf: 'glendoveer', state: 'glendoveer', regional: 'glendoveer',
   },
   Heartland: {
-    label: 'Heartland', courses: ['zimmer', 'rimrock', 'dannehl'],
-    invite: 'rimrock', big: 'zimmer', conf: 'rimrock', state: 'zimmer', regional: 'dannehl',
+    label: 'Heartland', courses: ['zimmer', 'rimrock', 'dannehl', 'griak'],
+    invite: 'rimrock', big: 'griak', conf: 'rimrock', state: 'zimmer', regional: 'dannehl',
   },
   Midwest: {
     label: 'Midwest', courses: ['lavern', 'ganscreek', 'detweiller', 'obetz', 'mis'],
@@ -86,6 +86,7 @@ const BIG_NAME = {
   vcp: 'Van Cortlandt Invitational', mtsac: 'Mt. SAC Invitational', lavern: 'Terre Haute Invitational',
   franklin: 'Franklin Park Classic', tomsawyer: 'Louisville Classic', zimmer: 'Madison Invitational',
   watts: 'Brazos Valley Invitational',
+  griak: 'Twin Cities Invitational',
 };
 const WORLDS = ['belgrade', 'bathurst', 'moesgaard', 'kololo', 'fukuoka', 'bydgoszcz'];
 
