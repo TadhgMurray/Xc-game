@@ -273,9 +273,6 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .moment .mo-b { display: flex; gap: 6px; }
 .moment .mo-b .cbtn { flex: 1 1 0; min-height: 40px; padding: 6px 8px 8px; }
 .moment .mo-t { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); width: 100%; }
-.target { position: absolute; right: 12px; bottom: calc(var(--console-h, 150px) + 10px); width: min(340px, calc(100vw - 24px)); z-index: 3; background: var(--board); border-left: 4px solid #9fb6e8; box-shadow: 3px 3px 0 0 #070a14; padding: 7px 10px 8px 12px; pointer-events: none; }
-.target p { margin: 0; font: 600 15px/1.3 var(--text); } .target b { color: #9fb6e8; margin-right: 4px; } .target small { color: var(--dim); font: 500 14px/1.3 var(--text); }
-.target.made { border-left-color: #6fbf6a; } .target.made b { color: #8fdc8a; } .target.missed { border-left-color: #8a94b8; } .target.missed b { color: var(--dim); }
 .moment.mo-pack { border-left-color: #8ec3d4; }
 .moment.mo-pack .mo-t { background: #8ec3d4; }
 .moment.mo-hill { border-left-color: #c9a15a; }
@@ -355,6 +352,8 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .status .now.hill { border-left-color: #c8a27a; }
 .status .now.hill.down { border-left-color: #8ec3d4; }
 .status .now.jump { border-left-color: #8ec3d4; }
+.status .now.tgt { border-left-color: #9fb6e8; } .status .tgt small { color: var(--dim); font: 500 14px/1.2 var(--text); margin-left: 8px; }
+.status .now.made { border-left-color: #6fbf6a; color: #8fdc8a; } .status .now.missed { border-left-color: #8a94b8; color: var(--dim); }
 /* (one line: what doesn't fit whole wraps below it, out of sight, and isn't cut in the middle of a name) */
 .status .more { font: 500 14px/1.3 var(--text); color: var(--dim); display: flex; flex-wrap: wrap; height: 1.3em; overflow: hidden; padding-left: 14px; }
 .status .more span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -524,8 +523,7 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
   .ticker { max-width: calc(100vw - 24px); }
   .ticker div:not(:last-child) { display: none; }
   .hud:has(.board:not(.hidden-sm)) .ticker { display: none; }
-  .hud:has(.moment) .ticker, .hud:has(.target) .ticker { display: none; }
-  .target { left: 12px; right: 12px; width: auto; }
+  .hud:has(.moment) .ticker { display: none; }
   .moment { left: 12px; right: 12px; width: auto; }
   .moment .mo-b .cbtn kbd { display: none; }
   .console { grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 10px; }

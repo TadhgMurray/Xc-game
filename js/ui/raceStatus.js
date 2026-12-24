@@ -8,6 +8,7 @@ import { DIP_M } from '../sim/race.js';
 import { statusHtml } from './facts.js';
 import { steepleCue } from '../sim/trackEvents.js';
 import { mudCue } from '../sim/mudLines.js';
+import { targetSpan } from './raceTarget.js';
 import { $, $$, ctrlOf } from './screenTypes.js';
 
 /** @typedef {import('./screenTypes.js').Race} Race */
@@ -15,10 +16,10 @@ import { $, $$, ctrlOf } from './screenTypes.js';
 /** @typedef {import('./raceScreen.js').Assist} Assist */
 /**
  * What the status line remembers between frames.
- * @typedef {{ contact: number, startOver?: boolean, roomT?: number | null, lasting?: Partial<Record<string, number>> }} Memo
+ * @typedef {{ contact: number, startOver?: boolean, roomT?: number | null, lasting?: Partial<Record<string, number>>, speed?: number }} Memo
  */
 /** @typedef {{ race: Race, state: Memo, assist: Assist, ghost?: import('../game/ghost.js').Ghost | null,
- *   rival?: import('../game/raceRival.js').Rival | null }} Ctx */
+ *   rival?: import('../game/raceRival.js').Rival | null, targets?: import('../game/targets.js').Targets | null }} Ctx */
 
 // The climb or descent you're on: how steep, and how far to the top or bottom.
 /** @param {Race['track']} tr @param {number} s */
@@ -90,6 +91,8 @@ function status(c, P, cs) {
     const k = c.race.condition(o);
     st.push(`<span class="riv ${k.k}">${gap > 0 ? '▲' : '▼'} ${esc(shortName(o.ath))} ${Math.abs(gap).toFixed(0)} m, ${k.label.toLowerCase()}</span>`);
   }
+  const tgt = P.moment ? '' : targetSpan(c.targets); // (not while the race is asking something)
+  if (tgt) st.push(tgt);
   if (ctrlOf(P).auto) st.push('<span>Auto-pace</span>');
   if (ctrlOf(P).follow) st.push('<span>Following</span>');
   // a moment answered (sim/moments.js): the move you went with, the kick

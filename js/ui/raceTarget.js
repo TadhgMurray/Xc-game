@@ -1,28 +1,15 @@
-// The small target on screen (js/game/targets.js): a card where the race's questions go, above the console on the
-// right, and never with one of them: while a question is up the card is away, and it comes back after.
+// The small target on screen (js/game/targets.js): the console's status line, and never while one of the race's
+// questions is up or a jump is coming: it goes, and is back after.
 
 import { esc } from '../util.js';
-import { $ } from './screenTypes.js';
 
 /** @typedef {import('../game/targets.js').Targets} Targets */
 
-export class TargetCard {
-  /** @param {HTMLElement} root the race screen */
-  constructor(root) {
-    this.root = root;
-    /** @type {HTMLElement | null} */ this.el = null;
-    this.html = '';
-  }
-  clear() { this.el?.remove(); this.el = null; this.html = ''; }
-  /** @param {Targets} T @param {boolean} on nothing else is up, and you're still running */
-  update(T, on) {
-    const g = on ? T.cur : null;
-    if (!g) { if (this.el) this.clear(); return; }
-    const [what, how] = T.words(g), word = g.res === 'made' ? 'Made it' : 'Missed';
-    const html = `<p><b>${g.res ? word : 'Target'}</b> ${esc(what)}</p>${g.res ? '' : `<small>${esc(how)}</small>`}`;
-    if (!this.el) { this.el = document.createElement('div'); $('.hud', this.root).appendChild(this.el); }
-    if (this.html === html) return;
-    this.html = html; this.el.innerHTML = html;
-    this.el.className = `target${g.res ? ` ${g.res}` : ''}`;
-  }
+/** @param {Targets | null | undefined} T @returns {string} '' for nothing to say */
+export function targetSpan(T) {
+  const g = T?.cur;
+  if (!T || !g) return '';
+  const [what, how] = T.words(g);
+  if (g.res) return `<span class="tgt ${g.res}">${g.res === 'made' ? 'Made it' : 'Missed'}: ${esc(what[0].toLowerCase() + what.slice(1))}</span>`;
+  return `<span class="tgt">${esc(what)} <small>${esc(how)}</small></span>`;
 }

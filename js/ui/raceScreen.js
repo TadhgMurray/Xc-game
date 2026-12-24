@@ -19,7 +19,6 @@ import { MomentCard, offersMoments } from './raceMoment.js';
 import { CoachDesk, coachCtrls, coachHow } from './raceCoach.js';
 import { setupCoach } from '../sim/coachSpot.js';
 import { Ghost, Recorder, bestRun, ghostLine, ghostOn, keepRun, offersGhost, setGhost } from '../game/ghost.js';
-import { TargetCard } from './raceTarget.js';
 import { Targets, offersTargets } from '../game/targets.js';
 import { Rival, offersRival, pickRival } from '../game/raceRival.js';
 
@@ -152,7 +151,6 @@ export class RaceView {
     this.rival = rv && new Rival(race, rv); // (js/game/raceRival.js)
     this.scene.rival = rv;
     this.targets = mode === 'player' && !this.mp && offersTargets(race) ? new Targets(race, { rival: rv }) : null; // (js/game/targets.js)
-    this.tcard = new TargetCard(this.root);
     /** @type {number | undefined} */
     this.holdTimer = undefined;
     /** @type {number | undefined} */
@@ -480,7 +478,7 @@ export class RaceView {
   }
   spectate = () => {
     this.mp?.spectate?.(); this.state.spectating = true;
-    this.card.clear(); this.tcard.clear();
+    this.card.clear();
     const c = $opt('.console .ctrls', this.root);
     if (c) c.outerHTML = watchCtrls(this.race, this.myTeam ?? this.P?.teamId);
     this.setSpeed(4); this.setView('side'); this.setCam('dir');
@@ -696,7 +694,6 @@ export class RaceView {
   }
   /** @param {Runner} P */
   playerHud(P) { playerHud(this, P, this.root); this.card.update(this.race, P, this.assist, !this.state.spectating);
-    if (this.targets) this.tcard.update(this.targets, !this.card.el && !P.done && !this.state.spectating);
   }
   /** the answer to the race's question: a tap on its card, or Y / X @param {boolean} yes */
   answer(yes) { if (this.P && !this.state.paused) this.card.answer(this.race, this.P, yes); }
