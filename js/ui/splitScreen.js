@@ -11,7 +11,7 @@
 // be, so two views together draw about as many as one full screen; the other styles draw at a
 // share of the device's resolution (RES).
 
-import { esc, store, ordinal, fmtTime } from '../util.js';
+import { esc, store, ordinal, fmtGap, fmtTime } from '../util.js';
 import { $, $opt, $canvas } from './screenTypes.js';
 import { Scene } from '../render/scene.js';
 import { drawMap } from '../render/overview.js';
@@ -69,7 +69,7 @@ function info(cell, race) {
   /** @param {Runner} r @param {number} i */
   const row = (r, i) => {
     let g = i === 0 ? fmtTime(race.t, 0) : '+' + race.gapAt(r).toFixed(1);
-    if (r.done) g = i === 0 ? fmtTime(r.time) : '+' + fmtTime((r.time ?? 0) - (W0?.time ?? 0));
+    if (r.done) g = i === 0 ? fmtTime(r.time) : '+' + fmtGap((r.time ?? 0) - (W0?.time ?? 0));
     const me = r.isPlayer;
     return `<div class="brow ${me ? 'me' : ''}" style="${me ? `--tag:${r.tag}` : ''}"><span class="p">${i + 1}</span><span class="sw" style="background:${me ? r.tag : r.team?.colors[0] ?? '#888'}"></span><span class="nm">${esc(me ? nameOf(r) : shortName(r.ath))}<small>${esc(r.team?.short ?? '')}</small></span><span class="g">${g}</span></div>`;
   };

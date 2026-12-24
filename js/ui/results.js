@@ -1,6 +1,6 @@
 // Results sheet: the finish, the podium, team scores, splits and a written race report.
 
-import { $, esc, fmtTime, ordinal, fmtPace } from '../util.js';
+import { $, esc, fmtGap, fmtTime, ordinal, fmtPace } from '../util.js';
 import { eventName, xcDist } from '../data/courses.js';
 import { fullName, shortName } from '../sim/athlete.js';
 import { recordRace, shownCareer } from '../game/records.js';
@@ -172,8 +172,8 @@ function sheetOf(race, o) {
 /** @param {Sheet} S */
 function playerHero({ res, P, W, paceOf, label, myRt }) {
   const p = /** @type {Runner} */ (P), pt = p.time ?? 0;
-  const ahead = res[1] ? `by ${fmtTime((res[1].r.time ?? 0) - pt)}` : 'on your own';
-  const gap = p.place === 1 ? ahead : `+${fmtTime(pt - (W.time ?? 0))} to ${shortName(W.ath)}`;
+  const ahead = res[1] ? `by ${fmtGap((res[1].r.time ?? 0) - pt)}` : 'on your own';
+  const gap = p.place === 1 ? ahead : `+${fmtGap(pt - (W.time ?? 0))} to ${shortName(W.ath)}`;
   /** @type {import('./facts.js').Fact[]} */
   const rt = myRt ? [['Rating', `${myRt.pts}, worth ${flatText(myRt)} on a flat track`]] : [];
   return heroHtml(p.place, sup(p.place), fmtTime(p.time), factsRow([[p.place === 1 ? 'Winner' : 'Behind the winner', gap], ['Average', paceOf(pt)], ...rt]), label);
@@ -258,7 +258,7 @@ function rowCls({ P, myTeam }, r) {
 function resultRow(S, rivals, { place, r }) {
   const rt = S.rtOf(r);
   const rating = S.rr ? `<td class="r" title="${rt ? esc(`Worth ${flatText(rt)} on a flat track`) : ''}">${rt ? rt.pts : '—'}</td>` : '';
-  const gap = place === 1 ? '' : '+' + fmtTime((r.time ?? 0) - (S.W.time ?? 0));
+  const gap = place === 1 ? '' : '+' + fmtGap((r.time ?? 0) - (S.W.time ?? 0));
   const riv = rivals.has(r.ath.id) ? ' <span class="tag red">Rival</span>' : '';
   return `<tr class="${rowCls(S, r)}"><td class="pl">${place}</td><td>${esc(fullName(r.ath))}${riv}</td><td><span class="swatch" style="background:${r.team?.colors[0] ?? '#888'}"></span>${esc(r.team?.name ?? '')}</td><td class="r">${fmtTime(r.time)}</td><td class="r muted opt">${gap}</td>${rating}<td class="r muted opt">${S.paceOf(r.time ?? 0).split('/')[0]}</td></tr>`;
 }

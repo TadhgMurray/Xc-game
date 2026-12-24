@@ -268,7 +268,7 @@ function placesLine(race, r) {
   let best = 0, bi = -1;
   for (let i = 1; i < P.length; i++) if (Math.abs(P[i - 1] - P[i]) > Math.abs(best)) { best = P[i - 1] - P[i]; bi = i; }
   const net = kp[0] - r.place, tr = race.course.track;
-  if (Math.abs(net) < 3 && (bi < 0 || Math.abs(best) < 3)) return { t: `You held your place: ${ordinal(kp[0])} at the first split, ${ordinal(r.place)} at the line.`, k: '' };
+  if (Math.abs(net) < 3 && (bi < 0 || Math.abs(best) < 3)) return { t: `${net ? 'Your place hardly changed' : 'You held your place'}: ${ordinal(kp[0])} at the first split, ${ordinal(r.place)} at the line.`, k: '' };
   if (bi < 0 || Math.abs(best) < 3) {
     return net > 0 ? { t: `You moved up steadily: ${ordinal(kp[0])} at the first split, ${ordinal(r.place)} at the line.`, k: 'good' }
       : { t: `You slipped back steadily: ${ordinal(kp[0])} at the first split, ${ordinal(r.place)} at the line.`, k: 'bad' };
