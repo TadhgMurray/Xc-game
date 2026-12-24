@@ -1594,6 +1594,15 @@ export class GroundGL {
     const bxy = sp * F + kb * cp;
     pl[12] = cy * bxy; pl[13] = sy_ * bxy; pl[14] = cp * F + kb * fz; // bottom
   }
+  /** whether nothing within r meters of (x, y, z) can be in this frame's picture (behind the lens, or off to a side)
+   * @param {number} x @param {number} y @param {number} z @param {number} r */
+  out(x, y, z, r) {
+    const pl = /** @type {any} */ (this)._pl;
+    if (!pl) return false;
+    const dx = x - pl[0], dy = y - pl[1], dz = z - pl[2];
+    return pl[3] * dx + pl[4] * dy + pl[5] * dz < -r || pl[6] * dx + pl[7] * dy + pl[8] * dz < -r * Math.hypot(pl[6], pl[7], pl[8])
+      || pl[9] * dx + pl[10] * dy + pl[11] * dz < -r * Math.hypot(pl[9], pl[10], pl[11]);
+  }
   seen(P, i) {
     const pl = this._pl;
     if (!pl) { this.prepFrustum(); return this.seen(P, i); }

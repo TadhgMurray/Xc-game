@@ -304,6 +304,7 @@ function drawShrub(v, ctx, [s, side, off, sz, r], fog) {
   const m = ctx.getTransform(), A = Math.abs(m.a) || 1;
   const k = p.k * A, w = Math.max(1, sz * 1.5 * k), h = Math.max(1, sz * 0.95 * k), pal = SHRUB[Math.floor(r * 3)];
   const x0 = Math.round(m.a * p.x + m.e - w / 2), y0 = Math.round(m.d * p.y + m.f);
+  if (x0 + w + 2 < 0 || x0 - 2 > ctx.canvas.width) return; // (off to the side)
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   // a fixed grid of cells scaled to the shrub, so its pattern never reshuffles as it comes nearer;
   // up close the cells stay small rather than growing into blocks
@@ -323,12 +324,16 @@ function drawShrub(v, ctx, [s, side, off, sz, r], fog) {
   for (let i = 0; i < NC; i++) {
     const u = (i + 0.5) / NC * 2 - 1, col = Math.round(i * 40 / NC);
     const rows = Math.round(NR * prof(u) * (0.85 + 0.3 * H1(col + r * 97, 77)));
+    let j0 = 0, c0 = -1; // (cells of one color in a column drawn as one)
     for (let j = 0; j < rows; j++) {
       const t = (j + 0.5) / Math.max(1, rows), row = Math.round(j * 40 / NC);
       const lit = u * sun * 0.9 + t * 1.3 + (H1((col >> 1) * 31 + (row >> 1), 78 + r) - 0.5) * 0.7;
-      ctx.fillStyle = fc[Math.max(0, Math.min(3, Math.round(0.6 + lit)))];
-      ctx.fillRect(X(i), Y(j + 1), X(i + 1) - X(i), Y(j) - Y(j + 1));
+      const cc = Math.max(0, Math.min(3, Math.round(0.6 + lit)));
+      if (cc === c0) continue;
+      if (c0 >= 0) { ctx.fillStyle = fc[c0]; ctx.fillRect(X(i), Y(j), X(i + 1) - X(i), Y(j0) - Y(j)); }
+      c0 = cc; j0 = j;
     }
+    if (c0 >= 0) { ctx.fillStyle = fc[c0]; ctx.fillRect(X(i), Y(rows), X(i + 1) - X(i), Y(j0) - Y(rows)); }
   }
   ctx.restore();
 }
@@ -359,6 +364,13 @@ const far = (v, s, off) => { const [x, y] = v.side(v.at(s), off); return Math.hy
  * @param {View} v @param {number} s0 @param {number} s1 @param {number} o0 @param {number} o1 @param {number} h0
  * @param {number} h1 @returns {Vec3[]} */
 const along = (v, s0, s1, o0, o1, h0, h1) => [W3(v, s0, o0, h0), W3(v, s1, o1, h0), W3(v, s1, o1, h1), W3(v, s0, o0, h1)];
+/** whether a length of fence from (s0, o0) to (s1, o1), h high, is wholly out of the picture: at a bend most are, and each
+ * was a few dozen shapes worked out to show nothing @param {View} v @param {number} s0 @param {number} s1
+ * @param {number} o0 @param {number} o1 @param {number} h */
+const unseen = (v, s0, s1, o0, o1, h) => /** @type {any} */ (v).model ? false : ballOut(v, W3(v, s0, o0, 0), W3(v, s1, o1, 0), h);
+/** @param {View} v @param {number[]} a @param {number[]} b @param {number} h */
+const ballOut = (v, a, b, h) => !!v.glv && !/** @type {any} */ (v).model && v.glv.out((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + h / 2,
+  Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 2 + h / 2 + 1);
 /** a post: a square column w wide at meter s, offset off, from the ground to h, its sides that face the lens
  * @param {View} v @param {Ctx} ctx @param {number} s @param {number} off @param {number} w @param {number} h
  * @param {string} col @param {number} [h0] */
@@ -379,7 +391,7 @@ function post(v, ctx, s, off, w, h, col, h0 = 0) {
  * @param {View} v @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} side @param {Fog} fog */
 function woodFence(v, ctx, s0, s1, side, fog) {
   const o = (/** @type {number} */ s) => side * (v.hw(s) + 0.45), d = far(v, s0, o(s0));
-  if (d > Infinity) return;
+  if (unseen(v, s0, s1, o(s0), o(s1), 1.2)) return;
   const rail = fog('#a77a4a', d), lit = fog('#c19463', d), postC = fog('#8a6238', d);
   for (const h of [0.5, 0.98]) {
     v.poly(ctx, along(v, s0, s1, o(s0), o(s1), h - 0.06, h + 0.06), rail);
@@ -393,7 +405,7 @@ function woodFence(v, ctx, s0, s1, side, fog) {
  * @param {View} v @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} side @param {Fog} fog */
 function chainFence(v, ctx, s0, s1, side, fog) {
   const o = (/** @type {number} */ s) => side * (v.hw(s) + 0.5), d = far(v, s0, o(s0));
-  if (d > Infinity) return;
+  if (unseen(v, s0, s1, o(s0), o(s1), 2.1)) return;
   // the mesh is a faint dark veil, as chain-link is through a camera: pale and half opaque it was a white slab
   const mesh = fog('#5f686e', d), steel = fog('#9aa2a8', d);
   ctx.globalAlpha = 0.16 + 0.14 * Math.min(1, d / 120);
@@ -409,6 +421,7 @@ function chainFence(v, ctx, s0, s1, side, fog) {
  * @param {View} v @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} side @param {Fog} fog */
 function ironFence(v, ctx, s0, s1, side, fog) {
   const o = (/** @type {number} */ s) => side * (v.hw(s) + LAWN_W), d = far(v, s0, o(s0));
+  if (unseen(v, s0, s1, o(s0), o(s1), 1.9)) return;
   const iron = fog('#24282d', d);
   ctx.globalAlpha = 0.42;
   v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 0.1, 1.75), iron);
@@ -435,6 +448,7 @@ const RAIL = 0.9;
  * @param {View} v @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {Fog} fog */
 function trackRail(v, ctx, s0, s1, fog) {
   const o = (/** @type {number} */ s) => v.hw(s) + RAIL, d = far(v, s0, o(s0)), iron = fog('#23272c', d);
+  if (unseen(v, s0, s1, o(s0), o(s1), 1.2)) return;
   for (const h of [0.55, 1.07]) v.poly(ctx, along(v, s0, s1, o(s0), o(s1), h - 0.04, h + 0.04), iron);
   for (let p = Math.ceil(s0 / 2.5) * 2.5; p < s1; p += 2.5) post(v, ctx, p, o(p), 0.06, 1.12, iron);
 }
@@ -497,6 +511,7 @@ function worldFences(v) {
 /** a length of fence (or a light pole) at world points a to b @param {View} v @param {Ctx} ctx @param {number[]} a
  * @param {number[]} b @param {number} z @param {string} kind @param {Fog} fog */
 function worldFence(v, ctx, a, b, z, kind, fog) {
+  if (ballOut(v, [a[0], a[1], z], [b[0], b[1], z], kind === 'pole' ? 22 : 2.5)) return;
   const d = Math.hypot(a[0] - v.cam.x, a[1] - v.cam.y);
   /** @param {number[]} p @param {number} h @returns {Vec3} */
   const P = (p, h) => [p[0], p[1], z + h];
@@ -538,6 +553,7 @@ function worldFence(v, ctx, a, b, z, kind, fog) {
 function gauntletWall(v, ctx, s0, s1, fog) {
   // (a planted strip between the path and the wall)
   const o = (/** @type {number} */ s) => v.hw(s) + 1.2, d = far(v, s0, o(s0));
+  if (unseen(v, s0, s1, o(s0), o(s1), 2.7)) return;
   const wall = fog('#dcd8ce', d), cap = fog('#eeebe4', d), iron = fog('#22262b', d);
   v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 0, 1.15), wall);
   v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 1.1, 1.2), cap);
