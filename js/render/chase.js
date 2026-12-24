@@ -95,6 +95,14 @@ const featuresOf = (tr, type) => tr.features.filter((x) => x.type === type);
 /** @param {Sample} a @param {Sample} b */
 const depthOf = (a, b) => (a.c ?? b.c)?.d ?? 1;
 
+/** a shape's corners as the lens has them (right, up, depth), and what the near plane leaves of it (ChaseView.path)
+ * @type {number[]} */
+const CPS = [], /** @type {number[]} */ CLIP = [];
+
+/** what glItems sorts, one a thing drawn, kept from frame to frame
+ * @type {{ d: number, run: boolean, ord: number, it: Item | null }[]} */
+const ORDER = [];
+
 export class ChaseView {
   /** @type {Arr} */ X = F0; /** @type {Arr} */ Y = F0; /** @type {Arr} */ TX = F0; /** @type {Arr} */ TY = F0;
   /** @type {Arr} */ K = F0; /** @type {Arr} */ hwL = F0;
@@ -1038,18 +1046,26 @@ export class ChaseView {
    * @param {CanvasRenderingContext2D | Path2D} ctx @param {Vec3[]} pts
    */
   path(ctx, pts) {
-    const cps = pts.map((p) => this.cs3(p[0], p[1], p[2])), out = [];
-    for (let i = 0; i < cps.length; i++) {
-      const a = cps[i], b = cps[(i + 1) % cps.length], ain = a[2] >= NEAR, bin = b[2] >= NEAR;
-      const t = (NEAR - a[2]) / (b[2] - a[2]);
-      if (ain) out.push(a);
-      if (ain !== bin) out.push(/** @type {Vec3} */ ([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR]));
+    // (cs3() and scr() worked in place, in arrays kept from shape to shape: a mesh fence is hundreds of these a frame)
+    const cam = this.cam, cy = this.cy_, sy = this.sy_, cp = this.cp_, sp = this.sp_, A = CPS, B = CLIP, n = pts.length;
+    for (let i = 0, o = 0; i < n; i++) {
+      const p = pts[i], dx = p[0] - cam.x, dy = p[1] - cam.y, dz = p[2] - cam.z, fwd = dx * cy + dy * sy;
+      A[o++] = dx * sy - dy * cy; A[o++] = fwd * sp + dz * cp; A[o++] = fwd * cp - dz * sp;
     }
-    if (out.length < 3) return false;
+    let m = 0;
+    for (let i = 0; i < n; i++) {
+      const a = i * 3, b = ((i + 1) % n) * 3, za = A[a + 2], zb = A[b + 2], ain = za >= NEAR;
+      if (ain) { B[m++] = A[a]; B[m++] = A[a + 1]; B[m++] = za; }
+      if (ain !== zb >= NEAR) {
+        const t = (NEAR - za) / (zb - za);
+        B[m++] = A[a] + (A[b] - A[a]) * t; B[m++] = A[a + 1] + (A[b + 1] - A[a + 1]) * t; B[m++] = NEAR;
+      }
+    }
+    if (m < 9) return false;
     const rec = /** @type {any} */ (ctx).isRec; // (the 3D picture: each corner at its own distance)
-    for (let i = 0; i < out.length; i++) { // (scr() worked in place)
-      const c = out[i], x = this.cx + (c[0] * this.F) / c[2], y = this.cyS - (c[1] * this.F) / c[2];
-      if (rec) /** @type {any} */ (ctx).nextD = c[2];
+    for (let i = 0; i < m; i += 3) {
+      const d = B[i + 2], x = this.cx + (B[i] * this.F) / d, y = this.cyS - (B[i + 1] * this.F) / d;
+      if (rec) /** @type {any} */ (ctx).nextD = d;
       if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
     }
     ctx.closePath();
@@ -1208,15 +1224,24 @@ export class ChaseView {
     }
     // runners side by side keep last frame's order until one is clearly the nearer: at all but the same depth they
     // swapped which was in front every few frames as they swayed across the course
-    items.sort((a, b) => {
-      const dd = (b.d ?? 0) - (a.d ?? 0);
-      if (a.k === 'runner' && b.k === 'runner' && Math.abs(dd) < 0.35) {
-        const ra = /** @type {any} */ (a.r)._ord, rb = /** @type {any} */ (b.r)._ord;
-        if (ra != null && rb != null && ra !== rb) return ra - rb;
-      }
-      return dd;
+    // (sorted as plain numbers of one shape, kept from frame to frame: the items are of a dozen shapes, and reading
+    // their distances some thousands of times a frame was most of the sort)
+    const O = ORDER;
+    while (O.length < items.length) O.push({ d: 0, run: false, ord: -1, it: null });
+    const Q = O.slice(0, items.length);
+    for (let i = 0; i < Q.length; i++) {
+      const it = items[i], q = Q[i], run = it.k === 'runner';
+      q.d = it.d ?? 0; q.run = run; q.ord = run ? /** @type {any} */ (it.r)._ord ?? -1 : -1; q.it = it;
+    }
+    Q.sort((a, b) => {
+      const dd = b.d - a.d;
+      return a.run && b.run && Math.abs(dd) < 0.35 && a.ord >= 0 && b.ord >= 0 && a.ord !== b.ord ? a.ord - b.ord : dd;
     });
-    items.forEach((it, k) => { if (it.k === 'runner') /** @type {any} */ (it.r)._ord = k; });
+    for (let k = 0; k < Q.length; k++) {
+      const q = Q[k], it = /** @type {Item} */ (q.it);
+      items[k] = it; q.it = null;
+      if (it.k === 'runner') /** @type {any} */ (it.r)._ord = k;
+    }
     const far = items.length ? (items[0].d ?? 0) : 0;
     if (this.scn) { // the trees' shadows lie on the ground, under everything that stands on it
       if ((this.scn.wxs?.fog ?? 0) <= 0.5) for (const it of items) if (it.k === 'tree' && (it.d ?? 1e9) < 120) {

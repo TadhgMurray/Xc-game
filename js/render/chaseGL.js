@@ -627,19 +627,22 @@ export class GroundGL {
   push(img, T, c, alpha, d, prof = null, Ds = null, nT = T.length) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let i = 0; i < nT; i += 4) {
-      x0 = Math.min(x0, T[i]); x1 = Math.max(x1, T[i]); y0 = Math.min(y0, T[i + 1]); y1 = Math.max(y1, T[i + 1]);
+      const x = T[i], y = T[i + 1];
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
     }
     const W = this.cv.width, H = this.cv.height;
     if (x1 < 0 || y1 < 0 || x0 > W || y0 > H || !(alpha > 0.003)) return;
     const ent = img ? this.spriteEntry(img) : this.whiteEntry, tex = ent.t;
     const u0 = ent.u0, v0 = ent.v0, su = ent.su, sv = ent.sv, n = nT / 4;
     while (this.sn + SPR * n > this.sv.length) { const a = new Float32Array(this.sv.length * 2); a.set(this.sv); this.sv = a; }
-    const V = this.sv;
+    const V = this.sv, r = c[0], g = c[1], b = c[2], z1 = 1 / Math.max(d, NEAR);
+    let o = this.sn;
     for (let i = 0; i < nT; i += 4) { // (written in place: an array made a corner was most of this, a frame)
-      const z = 1 / Math.max(Ds ? Ds[i / 4] : d, NEAR), o = this.sn;
       V[o] = T[i]; V[o + 1] = T[i + 1]; V[o + 2] = u0 + T[i + 2] * su; V[o + 3] = v0 + T[i + 3] * sv;
-      V[o + 4] = c[0]; V[o + 5] = c[1]; V[o + 6] = c[2]; V[o + 7] = alpha; V[o + 8] = z; this.sn += SPR;
+      V[o + 4] = r; V[o + 5] = g; V[o + 6] = b; V[o + 7] = alpha; V[o + 8] = Ds ? 1 / Math.max(Ds[i / 4], NEAR) : z1;
+      o += SPR;
     }
+    this.sn = o;
     const last = this.runs[this.runs.length - 1], first = this.sn / SPR - n;
     if (last && last[0] === tex && last[1] + last[2] === first) last[2] += n; else this.runs.push([tex, first, n]);
     this.boxes.push(x0, y0, x1, y1); this.profs.push(prof);
@@ -1913,16 +1916,25 @@ function across(V, I, k, ya, yb) {
 
 /** @param {string} s @returns {[number, number, number, number] | null} r, g, b (0 to 1), alpha */
 /** @type {Map<string, [number, number, number, number] | null>} */ const COLS = new Map();
+/** the last one asked for */ let lastS = '#000', /** @type {[number, number, number, number] | null} */ lastC = [0, 0, 0, 1];
 /** @param {string} s @returns {[number, number, number, number] | null} r, g, b (0 to 1), alpha (each worked out once) */
 function colorOf(s) {
+  if (s === lastS) return lastC; // (a thing's shapes mostly come several to a color)
   if (typeof s !== 'string') return null;
   let c = COLS.get(s);
   if (c === undefined) { c = colorOf1(s); if (COLS.size > 8192) COLS.clear(); COLS.set(s, c); }
+  lastS = s; lastC = c;
   return c;
 }
+/** each hex digit's value by its character code */ const HEX = new Uint8Array(128);
+for (let i = 0; i < 16; i++) for (const c of [i.toString(16), i.toString(16).toUpperCase()]) HEX[c.charCodeAt(0)] = i;
 /** @param {string} s @returns {[number, number, number, number] | null} */
 function colorOf1(s) {
   if (s[0] === '#') {
+    if (s.length === 7) { // (nearly all of them, thousands a second as the haze changes with distance)
+      const at = (/** @type {number} */ i) => HEX[s.charCodeAt(i)] * 16 + HEX[s.charCodeAt(i + 1)];
+      return [at(1) / 255, at(3) / 255, at(5) / 255, 1];
+    }
     const h = s.length === 4 ? [...s.slice(1)].map((c) => c + c).join('') : s.slice(1, 7);
     const n = parseInt(h, 16);
     return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, s.length === 9 ? parseInt(s.slice(7), 16) / 255 : 1];
