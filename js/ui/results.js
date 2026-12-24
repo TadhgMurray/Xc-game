@@ -27,7 +27,7 @@ import { teamStandings, TRACK_POINTS } from '../game/multi.js';
 /** @typedef {import('./screenTypes.js').Ratings} Ratings */
 /**
  * @typedef {{ mode?: string, myTeam?: string | null, focusId?: string | null, onContinue?: (race: Race) => void,
- *   continueLabel?: string }} ResultsOpts
+ *   continueLabel?: string, notes?: Line[] }} ResultsOpts notes: the race screen's own lines (your ghost)
  */
 
 /** @param {Race} race */
@@ -302,7 +302,7 @@ export const raceTitle = (race) => race.meetName || race.course.name;
 /** @param {App} app @param {Race} race @param {ResultsOpts} [o] */
 export function showResults(app, race, o = {}) {
   if (race.relay) { showRelayResults(app, race, o); return; }
-  const S = sheetOf(race, o), recs = recLines(S, o.mode), photo = photoGroup(race);
+  const S = sheetOf(race, o), recs = [...recLines(S, o.mode), ...(o.notes ?? [])], photo = photoGroup(race);
   const head = `${factsRow([['Course', race.course.name], ['Where', race.course.place], ['Race', `${race.div.short} ${distLabel(race)}`], ['Finishers', S.res.length], ['Weather', weatherText(race)]])}${S.rr ? `<p class="rate-note">${rateNote(race, S.rr)}</p>` : ''}`;
   const body = `${hero(S)}
     ${photo ? `<div class="photo-finish"><h3 style="font-size:26px;margin-bottom:10px">Photo finish</h3><canvas id="photo"></canvas><p class="muted">${esc(photoCaption(photo))}</p></div>` : ''}

@@ -5,6 +5,7 @@
 import { sideCoach } from './coachFigure.js';
 import { clamp, mix, shade, rgba } from '../util.js';
 import { computePose, drawRunnerFigure, drawSpectator, kitFor, fallAmount } from './runner.js';
+import { GHOST_A } from './chaseRunner.js';
 import { sideItems, runnerShift, jumpPose, jumpLegs, splashFx, hayHop } from './steeple.js';
 import { placeLandmarks } from './landmarks.js';
 import { standAt, standKind, across, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
@@ -621,7 +622,7 @@ function lines(sc, ctx, s0, s1) {
 function drawRunners(sc, ctx, s0, s1, dt) {
   const race = sc.race, tr = sc.track;
   // relays: + runners waiting in the exchange zone
-  const vis = [...race.runners, ...figuresOf(race)].filter((r) => r.s > s0 - 2 && r.s < s1 + 2);
+  const vis = [...race.runners, ...figuresOf(race), ...(sc.ghost && !sc.ghost.done ? [sc.ghost] : [])].filter((r) => r.s > s0 - 2 && r.s < s1 + 2);
   // depth from the near tape. Runners run left to right across the screen, so their left-hand
   // side is the far side: lane 0 (the left tape) is drawn at the back.
   for (const r of vis) r.dep = Math.max(0, tr.widthAt(r.s) - (r.vl ?? r.l)) - (race.steeple ? runnerShift(race, r.s,
@@ -693,7 +694,7 @@ function motion(sc, r, dt) {
 function runner(sc, ctx, r, dt) {
   const race = sc.race, dep = r.dep ?? 0, x = sc.sx(r.s), y = sc.ly(r.s, dep), look = r.ath.look;
   const kpx = sc.ppm * sc.depthScale(sc.vd(r.s, dep)), { intensity, walk, lean, hop, jp, bonk } = motion(sc, r, dt);
-  ring(sc, ctx, r, [x, y], kpx);
+  if (r === sc.ghost) ctx.globalAlpha = GHOST_A; else ring(sc, ctx, r, [x, y], kpx);
   const pose = jumpLegs(computePose(r.phase, { height: look.height, gait: look.gait, arm: look.arm, intensity, lean,
     bonk, walk }), jp);
   const down = fallAmount(r, race.t), dx = x + down * 0.35 * kpx, dy = y - hop * kpx, gloves = sc.cold;
@@ -707,8 +708,9 @@ function runner(sc, ctx, r, dt) {
     drawRunnerFigure(ctx, pose, look, kitFor(r.team), { gloves, phase: r.phase, noBib: kpx < 14, baton: r.baton });
     ctx.restore();
   }
+  if (r === sc.ghost) ctx.globalAlpha = 1;
   r._sx = x; r._sy = y - ((look.height + 0.25) * (1 - down * 0.75) + hop) * kpx;
-  if (!r.done && Math.abs(x - sc.W / 2) < sc.W * 0.6) kick(sc, r, dt);
+  if (!r.done && r !== sc.ghost && Math.abs(x - sc.W / 2) < sc.W * 0.6) kick(sc, r, dt);
 }
 
 /** a runner's shadow, and a ring round you or your team @param {Scene} sc @param {Ctx} ctx @param {Drawn} r

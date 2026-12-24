@@ -1595,7 +1595,8 @@ export class ChaseView {
     if (race.steeple) items.push(...chaseItems(this, cs, sMax));
     if (D > cs && D < sMax) items.push({ s: D, k: 'finish' });
     for (const r of race.runners) r._sx = null;
-    for (const r of [...race.runners, ...figuresOf(race)]) { // (figures: relay runners in the exchange zone)
+    if (sc.ghost) sc.ghost._sx = null;
+    for (const r of [...race.runners, ...figuresOf(race), ...(sc.ghost && !sc.ghost.done ? [sc.ghost] : [])]) { // (figures: relay runners in the exchange zone)
       // from just behind the lens: one alongside is still in the picture at its side (each is left out by where it lands)
       if (r.s > cs - 3 && r.s < sMax) items.push({ s: r.s, k: 'runner', r });
     }
