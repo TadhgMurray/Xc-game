@@ -185,6 +185,7 @@
  * @property {import('./moments.js').Moment|null} [moment] a question the race is asking the player (moments.js)
  * @property {import('./jumpTiming.js').Tap | null} [tap] the last jump they timed (jumpTiming.js)
  * @property {import('./jumpTiming.js').TapTally} [taps] and all of them
+ * @property {import('./packCall.js').PackCall[]} [calls] the calls they made to their team (packCall.js)
  * @property {number} [kickNo] meters to go when the player said not yet to the kick
  * @property {import('./moments.js').Tally} [tally] what the race kept for the breakdown (moments.js)
  * @property {string|null} packLeader

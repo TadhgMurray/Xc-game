@@ -224,6 +224,8 @@ await import('./raceRival.test.js');
 await import('./targets.test.js');
 // timing the jumps (sim/jumpTiming.js)
 await import('./jumpTiming.test.js');
+// calling your team (sim/packCall.js)
+await import('./packCall.test.js');
 // American spelling and usage everywhere the player reads, in the comments and the README (tools/usspell.mjs)
 await import('./usspell.test.js');
 // regions, divisions and schools: the Nike regions, Division II, III and NAIA, school attributes, old saves

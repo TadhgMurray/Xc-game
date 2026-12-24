@@ -12,8 +12,8 @@ export const factsRow = (xs) => `<dl class="facts-row">${xs
   .join('')}</dl>`;
 
 // The status lines with a pecking order: a warning first, then a call to kick, then the ground
-// under you (a jump to time, a small target, hill, barrier), then whatever came first. That one is shown big; the rest share a line.
-const RANK = [/class="[^"]*warn/, /class="[^"]*kick/, /class="jump tap/, /class="tgt/, /class="[^"]*(hill|jump|water)/];
+// under you (a jump to time, your team's answer, a small target, hill, barrier), then whatever came first. That one is shown big; the rest share a line.
+const RANK = [/class="[^"]*warn/, /class="[^"]*kick/, /class="jump tap/, /class="call news/, /class="tgt/, /class="[^"]*(hill|jump|water)/];
 /** @param {string[]} st */
 export function statusHtml(st) {
   if (!st.length) return '';

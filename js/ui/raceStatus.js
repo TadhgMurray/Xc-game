@@ -9,6 +9,7 @@ import { statusHtml } from './facts.js';
 import { steepleCue } from '../sim/trackEvents.js';
 import { mudCue } from '../sim/mudLines.js';
 import { jumpButton, jumpCue, tapSaid } from './raceJump.js';
+import { callButtons, callSaid } from './raceCall.js';
 import { targetSpan } from './raceTarget.js';
 import { $, $$, ctrlOf } from './screenTypes.js';
 
@@ -63,6 +64,7 @@ export function playerHud(c, P, root) {
   tank.classList.toggle('low', g < 0.35); tank.classList.toggle('empty', g < 0.08);
   put('gas', Math.round(g * 100) + '%', (v) => { $('#c-gas', root).textContent = v; });
   jumpButton(root, jumpCue(race, P, c.state.speed));
+  callButtons(root, race, P);
   put('status', statusHtml(status(c, P, cs)), (v) => { st.innerHTML = v; });
   const k = ctrlOf(P), dipNow = !P.done && race.D - P.s < DIP_M && P.dipAt == null;
   for (const b of $$('[data-act=follow]', root)) b.classList.toggle('on', !!k.follow);
@@ -83,6 +85,8 @@ function status(c, P, cs) {
   const autoStart = !ctrlOf(P).touched && P.s < 150; // the automatic start sprint, until you take over
   const st = trouble(c, P, autoStart);
   if (rs) st.push(`<span class="${rs.cls}">${esc(rs.text)}</span>`);
+  const called = callSaid(c.race, P);
+  if (called) st.push(`<span class="call${called.news ? ' news' : ''}">${called.text}</span>`);
   if (c.rival && !autoStart) st.push(`<span class="rival">${esc(c.rival.text(P))}</span>`);
   if (c.ghost) st.push(`<span class="ghost">${c.ghost.text(P.s)}</span>`);
   closing(c, P, st, autoStart, cs);
