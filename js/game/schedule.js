@@ -24,8 +24,8 @@ const turn = (list, season) => list[(((season | 0) % list.length) + list.length)
 // The eight Nike Cross Regionals regions (regions.js), each on the game's courses nearest its own:
 // California on its own courses, ending at Woodward Park (the CIF state meet); the Southwest on the
 // Southern California courses its teams travel to (the game has no Arizona or Colorado course); the
-// Heartland at Madison, Lawrence and the Dannehl course in Kenosha; the Midwest's state meet at
-// Obetz and its regional at LaVern Gibson; the South on the Texas, Oklahoma and Arkansas courses; the
+// Heartland at Madison, Lawrence and the Dannehl course in Kenosha; the Midwest's opener at Michigan
+// International Speedway, its state meet at Obetz and its regional at LaVern Gibson; the South on the Texas, Oklahoma and Arkansas courses; the
 // Southeast's state meet at the Kentucky Horse Park, as Kentucky's is, and its regional at McAlpine.
 /** @type {Record<string, Region>} */
 export const REGIONS = {
@@ -50,8 +50,8 @@ export const REGIONS = {
     invite: 'rimrock', big: 'zimmer', conf: 'rimrock', state: 'zimmer', regional: 'dannehl',
   },
   Midwest: {
-    label: 'Midwest', courses: ['lavern', 'ganscreek', 'detweiller', 'obetz'],
-    invite: 'ganscreek', big: 'lavern', conf: 'detweiller', state: 'obetz', regional: 'lavern',
+    label: 'Midwest', courses: ['lavern', 'ganscreek', 'detweiller', 'obetz', 'mis'],
+    invite: 'mis', big: 'lavern', conf: 'detweiller', state: 'obetz', regional: 'lavern',
   },
   South: {
     label: 'South', courses: ['watts', 'osu', 'agripark'],
