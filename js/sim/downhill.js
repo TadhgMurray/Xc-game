@@ -1,9 +1,9 @@
 // Letting go on a downhill: held, the legs roll and the hill does the work, a little speed for nothing out of the
 // reserve; but balance goes while you hold, quicker the steeper it is, in mud and among other runners, and with it
 // going the legs are braking to stay up, slower than if they'd been left alone, and there's a chance of a fall. Let up
-// and it comes back. Held in bursts it wins a few seconds on a hilly course; held all the way down it wins nothing. Leave it alone and the race is the same to the last
-// hundredth: nothing here runs. The computer's runners never do it, nor auto pace. (Not online: the controls sent
-// there have no room for it.)
+// and it comes back. Held in bursts it wins a few seconds on a hilly course; held all the way down it wins next to
+// nothing, or loses. Leave it alone and the race is the same to the last hundredth: nothing here runs. The computer's
+// runners never do it, nor auto pace. (Not online: the controls sent there have no room for it.)
 
 import { clamp } from '../util.js';
 
