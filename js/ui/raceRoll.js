@@ -44,5 +44,6 @@ export function rollSaid(race, P, speed = 1) {
   const R = P.roll;
   if (!R || P.fall || race.t - R.last > 2 * speed) return null;
   if (R.b > SAFE && ctrlOf(P).letgo) return { text: 'Off balance: ease off', bad: true };
+  if (!ctrlOf(P).letgo && Math.abs(R.s) < 0.05) return null; // (nothing in it: no news)
   return { text: ctrlOf(P).letgo ? 'Rolling down it' : `${Math.abs(R.s).toFixed(1)} s ${R.s < 0 ? 'lost' : 'won'} on the downhills`, bad: false };
 }
