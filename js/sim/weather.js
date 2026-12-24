@@ -39,6 +39,7 @@ export const CLIMATE = {
   westwindsor: { rain: 0.3, snow: 0.05 }, watts: { rain: 0.15 },
   agripark: { rain: 0.22 },
   mis: { rain: 0.28, snow: 0.08 },
+  griak: { rain: 0.2 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
 // (1 is January, 10.5 mid-October: the month of the meet it is best known for); `swing` is half the
@@ -58,6 +59,7 @@ export const SEASON = {
   hershey: [12.5, 11], obetz: [13, 11], rimrock: [14, 11.4], westwindsor: [12.3, 10.9], watts: [9.5, 11.4],
   agripark: [12, 11.4],
   mis: [13, 11.1],
+  griak: [15.5, 9.8],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
 /** How far into the year's swing a month is: 1 at the warmest, -1 at the coldest. @param {number} m */
