@@ -1956,6 +1956,7 @@ function colorOf1(s) {
 
 /** scratch for the triangles (and their corners' distances) RecCtx hands to GroundGL.push: the same numbers it built in
  * a new array each shape, kept from shape to shape (a few hundred kilobytes of garbage a frame) */
+/** corners' places and distances (RecCtx.world) @type {number[]} */ const PX = [];
 let TS = new Float64Array(4096), DS = new Float64Array(1024);
 /** TS with room for n numbers (and DS for n / 4), what is in them kept @param {number} n */
 const room = (n) => {
@@ -2120,6 +2121,31 @@ export class RecCtx {
   }
   /** @param {number} x @param {number} y @param {number} r @param {number} a0 @param {number} a1 */
   arc(x, y, r, a0, a1) { this.ellipse(x, y, r, r, 0, a0, a1); }
+  /**
+   * A flat shape filled col: its corners as the lens has them (right, up, depth, m numbers of B), the picture's middle
+   * and the lens's F. As moveTo, lineTo, closePath and fill of it, with no path made (ChaseView.poly).
+   * @param {number[]} B @param {number} m @param {number} cx @param {number} cy @param {number} F @param {any} col
+   */
+  // eslint-disable-next-line max-params -- called hundreds of times a frame
+  world(B, m, cx, cy, F, col) {
+    this.beginPath(); this.fillStyle = col;
+    const c = colorOf(col);
+    if (!c) { this.ok = false; return; }
+    const M = this.m, flat = this.flat, X = PX;
+    room((m / 3) * 12);
+    const T = TS, Ds = DS;
+    for (let i = 0; i < m; i += 3) {
+      const d = B[i + 2], x = cx + (B[i] * F) / d, y = cy - (B[i + 1] * F) / d;
+      X[i] = M[0] * x + M[2] * y + M[4]; X[i + 1] = M[1] * x + M[3] * y + M[5]; X[i + 2] = flat ? d * (1 - 0.0012) - 0.015 : d - 0.3;
+    }
+    let n = 0, nd = 0;
+    for (let i = 3; i + 5 < m; i += 3) {
+      T[n] = X[0]; T[n + 1] = X[1]; T[n + 2] = 0; T[n + 3] = 0; T[n + 4] = X[i]; T[n + 5] = X[i + 1]; T[n + 6] = 0; T[n + 7] = 0;
+      T[n + 8] = X[i + 3]; T[n + 9] = X[i + 4]; T[n + 10] = 0; T[n + 11] = 0; n += 12;
+      Ds[nd] = X[2]; Ds[nd + 1] = X[i + 2]; Ds[nd + 2] = X[i + 5]; nd += 3;
+    }
+    this.g.push(null, T, c, this.globalAlpha * c[3], this.d, null, Ds, n);
+  }
   /** @param {any} [path] */
   fill(path) {
     const c = colorOf(this.fillStyle);
