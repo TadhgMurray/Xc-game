@@ -115,7 +115,7 @@ export function watchCtrls(race, mine) {
   </div>`;
 }
 
-/** @param {boolean} [jumps] there are jumps to time (raceJump.js) @param {boolean} [team] and teammates to call (raceCall.js) */
+/** @param {boolean} [jumps] there are jumps to time (raceJump.js) or hills to let go on (raceRoll.js) @param {boolean} [team] and teammates to call (raceCall.js) */
 export function playerCtrls(jumps = false, team = false) {
   return `<div class="ctrls">
     <div class="gauge-row"><span>Effort</span><div class="gauge" title="Your effort"><div class="sus"></div><div class="mk"></div></div><span class="v" id="c-eff">100%</span></div>
@@ -133,22 +133,22 @@ export function playerCtrls(jumps = false, team = false) {
   </div>`;
 }
 
-/** @param {boolean} [jumps] there are jumps to time (sim/jumpTiming.js) @param {boolean} [team] and teammates to call (sim/packCall.js) */
-export function keysHelp(jumps = false, team = false) {
+/** @param {{ jumps?: boolean, rolls?: boolean }} [ground] there are jumps to time (sim/jumpTiming.js), hills to let go on (sim/downhill.js) @param {boolean} [team] and teammates to call (sim/packCall.js) */
+export function keysHelp({ jumps = false, rolls = false } = {}, team = false) {
   let touch = false; try { touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; } catch { /* no window */ }
   if (touch) return `<div class="keys">
     <kbd>+ Push / − Ease</kbd><span>Push or ease off</span>
     <kbd>Surge</kbd><span>A short burst</span>
     <kbd>Follow</kbd><span>Tuck in behind</span>
     <kbd>Auto</kbd><span>Auto-pace</span>
-    <kbd>◀ ▶</kbd><span>Steer</span>${jumps ? '\n    <kbd>Jump</kbd><span>As you reach it, to time a jump (or leave it)</span>' : ''}${team ? '\n    <kbd>Team up</kbd><span>Teammates just behind come up to you (two calls a race)</span>\n    <kbd>Team go</kbd><span>Teammates near you go now</span>' : ''}
+    <kbd>◀ ▶</kbd><span>Steer</span>${jumps ? '\n    <kbd>Jump</kbd><span>As you reach it, to time a jump (or leave it)</span>' : ''}${rolls ? '\n    <kbd>Let go</kbd><span>Hold it on a downhill to roll faster; let up before your balance goes</span>' : ''}${team ? '\n    <kbd>Team up</kbd><span>Teammates just behind come up to you (two calls a race)</span>\n    <kbd>Team go</kbd><span>Teammates near you go now</span>' : ''}
   </div>`;
   return `<div class="keys">
     <kbd>↑ ↓</kbd><span>Push or ease off</span>
     <kbd>Space</kbd><span>Surge</span>
     <kbd>F</kbd><span>Tuck in</span>
     <kbd>A</kbd><span>Auto-pace</span>
-    <kbd>← →</kbd><span>Steer</span>${jumps ? '\n    <kbd>J</kbd><span>Time a jump, as you reach it (or leave it)</span>' : ''}${team ? '\n    <kbd>T G</kbd><span>Call your team, twice a race: come up to me, or go now</span>' : ''}
+    <kbd>← →</kbd><span>Steer</span>${jumps ? '\n    <kbd>J</kbd><span>Time a jump, as you reach it (or leave it)</span>' : ''}${rolls ? '\n    <kbd>J</kbd><span>Hold on a downhill to let go: faster, until your balance goes</span>' : ''}${team ? '\n    <kbd>T G</kbd><span>Call your team, twice a race: come up to me, or go now</span>' : ''}
     <kbd>Y / X</kbd><span>Yes / no when the race asks</span>
     <kbd>V</kbd><span>Camera</span>
     <kbd>1–6</kbd><span>Speed</span><kbd>P</kbd><span>Pause</span>

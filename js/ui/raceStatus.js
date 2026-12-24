@@ -8,7 +8,8 @@ import { DIP_M } from '../sim/race.js';
 import { statusHtml } from './facts.js';
 import { steepleCue } from '../sim/trackEvents.js';
 import { mudCue } from '../sim/mudLines.js';
-import { jumpButton, jumpCue, tapSaid } from './raceJump.js';
+import { jumpCue, tapSaid } from './raceJump.js';
+import { groundButton, rollSaid } from './raceRoll.js';
 import { callButtons, callSaid } from './raceCall.js';
 import { targetSpan } from './raceTarget.js';
 import { $, $$, ctrlOf } from './screenTypes.js';
@@ -63,7 +64,7 @@ export function playerHud(c, P, root) {
   put('tank', g * 100 + '%', (v) => { $('i', tank).style.width = v; });
   tank.classList.toggle('low', g < 0.35); tank.classList.toggle('empty', g < 0.08);
   put('gas', Math.round(g * 100) + '%', (v) => { $('#c-gas', root).textContent = v; });
-  jumpButton(root, jumpCue(race, P, c.state.speed));
+  groundButton(root, jumpCue(race, P, c.state.speed), race, P, c.state.speed);
   callButtons(root, race, P);
   put('status', statusHtml(status(c, P, cs)), (v) => { st.innerHTML = v; });
   const k = ctrlOf(P), dipNow = !P.done && race.D - P.s < DIP_M && P.dipAt == null;
@@ -108,9 +109,10 @@ function status(c, P, cs) {
 
 /** the jump to time, or how it went; else the small target, unless the race is asking something @param {Ctx} c @param {Runner} P @param {string[]} st */
 function jumpOrTarget(c, P, st) {
-  const sp = c.state.speed, J = jumpCue(c.race, P, sp), said = J ? '' : tapSaid(c.race, P, sp);
+  const sp = c.state.speed, J = jumpCue(c.race, P, sp), said = J ? '' : tapSaid(c.race, P, sp), roll = rollSaid(c.race, P, sp);
   if (J) st.unshift(`<span class="jump tap">${J.text}</span>`);
   else if (said) st.unshift(`<span class="jump tap ${(P.tap?.dt ?? 0) < 0 ? 'made' : 'missed'}">${said}</span>`);
+  else if (roll) st.unshift(`<span class="${roll.bad ? 'warn' : 'jump tap made'}">${roll.text}</span>`);
   else if (!P.moment) { const t = targetSpan(c.targets); if (t) st.push(t); }
 }
 

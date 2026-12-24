@@ -224,6 +224,8 @@ await import('./raceRival.test.js');
 await import('./targets.test.js');
 // timing the jumps (sim/jumpTiming.js)
 await import('./jumpTiming.test.js');
+// letting go on the downhills (sim/downhill.js)
+await import('./downhill.test.js');
 // calling your team (sim/packCall.js)
 await import('./packCall.test.js');
 // American spelling and usage everywhere the player reads, in the comments and the README (tools/usspell.mjs)
