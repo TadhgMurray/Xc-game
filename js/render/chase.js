@@ -120,6 +120,9 @@ export function fullCrown(kind, h, base, r, i) {
   return { base, r };
 }
 
+/** a tree this far from the course at its nearest is one round crown: its clumps can't be made out, m */
+const SHAPED = 100;
+
 export class ChaseView {
   /** @type {Arr} */ X = F0; /** @type {Arr} */ Y = F0; /** @type {Arr} */ TX = F0; /** @type {Arr} */ TY = F0;
   /** @type {Arr} */ K = F0; /** @type {Arr} */ hwL = F0;
@@ -372,7 +375,7 @@ export class ChaseView {
       } else if (!shrub) ({ base, r } = fullCrown(this.sc.theme.trees, t.h, base, r, i));
       const p = best >= 0 ? best : 0, z = this.gnd ? this.landZ(t.x, t.y) : 0;
       const tree = { p, x: t.x, y: t.y, z, h: t.h, kind: this.sc.treeKinds[i % this.sc.treeKinds.length], v: i % 6,
-        L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), open: !shrub && best >= 0 && seen(t), shrub } };
+        L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), open: !shrub && best >= 0 && bd < SHAPED && seen(t), shrub } };
       const key = this.aKey(t.x, t.y);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(tree);
       if (shrub && bd < 90) scrub.push(t.x, t.y, Math.max(...r) * 0.85, t.h);
