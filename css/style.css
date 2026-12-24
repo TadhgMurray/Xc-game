@@ -259,6 +259,7 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .brow.me { background: var(--flag); }
 .brow.me .g, .brow.me .nm small { color: #fff; }
 .brow.mine { background: #283152; }
+.brow.rival { box-shadow: inset 4px 0 0 0 #f2c230; } /* your rival in this race (js/game/raceRival.js) */
 .brow.gap { color: var(--dim); padding: 0 10px; text-align: center; display: block; font-size: 13px; min-height: 0; line-height: 1.1; }
 .ticker { position: absolute; left: 12px; bottom: calc(var(--console-h, 150px) + 10px); max-width: min(560px, 70vw); max-height: 30vh; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 2px; pointer-events: none; z-index: 1; }
 .ticker div { flex-shrink: 0; background: var(--board); color: var(--dim); padding: 5px 10px 5px 12px; border-radius: 0; font: 500 15px/1.3 var(--text); animation: tick .3s steps(3) both; border-left: 4px solid var(--board3); }
@@ -339,6 +340,19 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .cbtn:active { box-shadow: inset 0 4px 0 0 rgba(0, 0, 0, .4); padding: 8px 12px 6px; }
 .cbtn.on { background: var(--paper); color: var(--ink); border-color: var(--paper); box-shadow: inset 0 4px 0 0 rgba(26, 31, 48, .2); }
 .cbtn.on kbd { color: var(--mute); }
+.cbtn.off { visibility: hidden; } .cbtn.now { background: #2f7d3c; border-color: #8fdc8a; } .cbtn.roll, .cbtn.cbtn.cbtn.cbtn.roll.on { color: #fff; background: linear-gradient(90deg, #35618a var(--gone, 0%), var(--board2) 0); } .cbtn.roll.held, .cbtn.cbtn.cbtn.cbtn.roll.on.held { border-color: #9cc9ee; } .cbtn.roll.over, .cbtn.cbtn.cbtn.cbtn.roll.on.over { background: linear-gradient(90deg, #a8541c var(--gone, 0%), var(--board2) 0); } /* (the Jump button: away, and at the takeoff spot) */
+/* the buttons that come and go (a jump, the two calls to your team): over the right of the status line, which makes room; on a phone among the rest */
+.ctrls:has(.calls) { position: relative; }
+.calls { position: absolute; right: 0; bottom: 0; display: flex; gap: 5px; z-index: 1; }
+.calls .cbtn { padding-left: 8px; padding-right: 8px; } .calls kbd { margin-left: 4px; }
+.btns:has(.calls .cbtn:not(.off)) + .status { margin-right: 186px; } .btns:has(.calls .c-jump:not(.off)) + .status { margin-right: 268px; } .btns:not(.team):has(.calls .cbtn:not(.off)) + .status { margin-right: 86px; }
+/* a narrow desktop or a tablet: tighter buttons and more of the width for them, so they keep to one row and the status line its room */
+@media (min-width: 1001px) and (max-width: 1240px) and (min-height: 521px) {
+  .console:has(.btns) { grid-template-columns: auto minmax(0, 2.1fr) minmax(0, 1fr) 128px; }
+  .btns .cbtn { padding-left: 7px; padding-right: 7px; font-size: 14px; font-variation-settings: "wdth" 76; } .btns .cbtn kbd { margin-left: 3px; font-size: 12px; }
+  .btns [data-act=left], .btns [data-act=right] { min-width: 40px; } .btns .calls kbd { display: none; }
+  .btns.btns:has(.calls .cbtn:not(.off)) + .status { margin-right: 126px; } .btns.btns:has(.calls .c-jump:not(.off)) + .status { margin-right: 182px; } .btns.btns:not(.team):has(.calls .cbtn:not(.off)) + .status { margin-right: 58px; }
+}
 .cbtn.surge { background: var(--flag); border-color: #e0583f; box-shadow: inset 0 -4px 0 0 var(--flag2); }
 .cbtn.surge kbd { color: rgba(255, 255, 255, .85); }
 .cbtn.surge.on { background: var(--paper); color: var(--flag); }
@@ -351,12 +365,16 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .status .now.hill { border-left-color: #c8a27a; }
 .status .now.hill.down { border-left-color: #8ec3d4; }
 .status .now.jump { border-left-color: #8ec3d4; }
+.status .now.tgt { border-left-color: #9fb6e8; } .status .tgt small { color: var(--dim); font: 500 14px/1.2 var(--text); margin-left: 8px; }
+.status .now.made { border-left-color: #6fbf6a; color: #8fdc8a; } .status .now.missed { border-left-color: #8a94b8; color: var(--dim); }
 /* (one line: what doesn't fit whole wraps below it, out of sight, and isn't cut in the middle of a name) */
 .status .more { font: 500 14px/1.3 var(--text); color: var(--dim); display: flex; flex-wrap: wrap; height: 1.3em; overflow: hidden; padding-left: 14px; }
 .status .more span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .status .more span + span::before { content: ""; display: inline-block; width: 2px; height: 11px; background: var(--board3); margin: 0 10px; vertical-align: -1px; }
 .status .more .warn { color: #ff8a80; }
 .status .more .kick { color: var(--gold); }
+.status .call { color: #9fd0a0; } .status .now.call { border-left-color: #9fd0a0; }
+.status .rival { color: #f2c230; } .status .now.rival { border-left-color: #f2c230; }
 .prof-box { display: grid; gap: 4px; align-content: center; }
 .prof-box .lbl { font: 600 14px/1.1 var(--text); color: var(--dim); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .prof-box .lbl > span:first-child { color: #fff; font-weight: 600; }
@@ -519,6 +537,8 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
   .ticker { max-width: calc(100vw - 24px); }
   .ticker div:not(:last-child) { display: none; }
   .hud:has(.board:not(.hidden-sm)) .ticker { display: none; }
+  .calls { display: contents; } .btns.btns.btns:has(.calls .cbtn:not(.off)) + .status { margin-right: 0; } .calls kbd { display: none; }
+  .btns.team > *, .btns.team .cbtn { order: 3; padding-left: 9px; padding-right: 9px; } .btns.team [data-act=down], .btns.team [data-act=up] { order: 0; } .btns.team .c-up { order: 1; } .btns.team .surge, .btns.team [data-act=follow] { order: 2; } .btns.team .c-go { order: 2; }
   .hud:has(.moment) .ticker { display: none; }
   .moment { left: 12px; right: 12px; width: auto; }
   .moment .mo-b .cbtn kbd { display: none; }
@@ -777,6 +797,7 @@ table.res td.when { white-space: nowrap; font-size: 14px; }
   .title-wrap::before { height: 6px; }
   .console { grid-template-columns: auto minmax(0, 2.3fr) minmax(0, 1fr); }
   .btns { flex-wrap: nowrap; }
+  .calls { display: contents; } .btns.btns.btns:has(.calls .cbtn:not(.off)) + .status { margin-right: 0; }
   .ctrls .btns .cbtn { flex: 1 1 auto; min-width: 40px; padding: 4px 5px; font-size: 14px; font-variation-settings: "wdth" 70; }
   .speed { display: grid; grid-template-columns: repeat(3, minmax(40px, 1fr)); }
   .speed .cbtn { min-width: 40px; min-height: 40px; padding: 3px 2px; font-size: 13px; margin: -1px 0 0 -1px; }

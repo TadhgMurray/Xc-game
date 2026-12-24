@@ -8,6 +8,10 @@ import { DIP_M } from '../sim/race.js';
 import { statusHtml } from './facts.js';
 import { steepleCue } from '../sim/trackEvents.js';
 import { mudCue } from '../sim/mudLines.js';
+import { jumpCue, tapSaid } from './raceJump.js';
+import { groundButton, rollSaid } from './raceRoll.js';
+import { callButtons, callSaid } from './raceCall.js';
+import { targetSpan } from './raceTarget.js';
 import { $, $$, ctrlOf } from './screenTypes.js';
 
 /** @typedef {import('./screenTypes.js').Race} Race */
@@ -15,9 +19,10 @@ import { $, $$, ctrlOf } from './screenTypes.js';
 /** @typedef {import('./raceScreen.js').Assist} Assist */
 /**
  * What the status line remembers between frames.
- * @typedef {{ contact: number, startOver?: boolean, roomT?: number | null, lasting?: Partial<Record<string, number>> }} Memo
+ * @typedef {{ contact: number, startOver?: boolean, roomT?: number | null, lasting?: Partial<Record<string, number>>, speed?: number }} Memo
  */
-/** @typedef {{ race: Race, state: Memo, assist: Assist, ghost?: import('../game/ghost.js').Ghost | null }} Ctx */
+/** @typedef {{ race: Race, state: Memo, assist: Assist, ghost?: import('../game/ghost.js').Ghost | null,
+ *   rival?: import('../game/raceRival.js').Rival | null, targets?: import('../game/targets.js').Targets | null }} Ctx */
 
 // The climb or descent you're on: how steep, and how far to the top or bottom.
 /** @param {Race['track']} tr @param {number} s */
@@ -59,6 +64,8 @@ export function playerHud(c, P, root) {
   put('tank', g * 100 + '%', (v) => { $('i', tank).style.width = v; });
   tank.classList.toggle('low', g < 0.35); tank.classList.toggle('empty', g < 0.08);
   put('gas', Math.round(g * 100) + '%', (v) => { $('#c-gas', root).textContent = v; });
+  groundButton(root, jumpCue(race, P, c.state.speed), race, P, c.state.speed);
+  callButtons(root, race, P);
   put('status', statusHtml(status(c, P, cs)), (v) => { st.innerHTML = v; });
   const k = ctrlOf(P), dipNow = !P.done && race.D - P.s < DIP_M && P.dipAt == null;
   for (const b of $$('[data-act=follow]', root)) b.classList.toggle('on', !!k.follow);
@@ -79,20 +86,34 @@ function status(c, P, cs) {
   const autoStart = !ctrlOf(P).touched && P.s < 150; // the automatic start sprint, until you take over
   const st = trouble(c, P, autoStart);
   if (rs) st.push(`<span class="${rs.cls}">${esc(rs.text)}</span>`);
+  const called = callSaid(c.race, P);
+  if (called) st.push(`<span class="call${called.news ? ' news' : ''}">${called.text}</span>`);
+  if (c.rival && !autoStart) st.push(`<span class="rival">${esc(c.rival.text(P))}</span>`);
   if (c.ghost) st.push(`<span class="ghost">${c.ghost.text(P.s)}</span>`);
   closing(c, P, st, autoStart, cs);
   ahead(c, P, st);
   // the rivals around you
   for (const [o, gap] of rivalsNear(c.race, P)) {
+    if (o === c.rival?.r) continue; // (there already, with the gap)
     const k = c.race.condition(o);
     st.push(`<span class="riv ${k.k}">${gap > 0 ? '▲' : '▼'} ${esc(shortName(o.ath))} ${Math.abs(gap).toFixed(0)} m, ${k.label.toLowerCase()}</span>`);
   }
+  jumpOrTarget(c, P, st);
   if (ctrlOf(P).auto) st.push('<span>Auto-pace</span>');
   if (ctrlOf(P).follow) st.push('<span>Following</span>');
   // a moment answered (sim/moments.js): the move you went with, the kick
   if (P.cover && !ctrlOf(P).auto) st.unshift(`<span class="kick">With ${esc(shortName(P.cover.who.ath))}'s move</span>`);
   if (ctrlOf(P).kick) st.unshift('<span class="kick">Kicking for home, Ease to stop</span>');
   return st;
+}
+
+/** the jump to time, or how it went; else the small target, unless the race is asking something @param {Ctx} c @param {Runner} P @param {string[]} st */
+function jumpOrTarget(c, P, st) {
+  const sp = c.state.speed, J = jumpCue(c.race, P, sp), said = J ? '' : tapSaid(c.race, P, sp), roll = rollSaid(c.race, P, sp);
+  if (J) st.unshift(`<span class="jump tap">${J.text}</span>`);
+  else if (said) st.unshift(`<span class="jump tap ${(P.tap?.dt ?? 0) < 0 ? 'made' : 'missed'}">${said}</span>`);
+  else if (roll) st.unshift(`<span class="${roll.bad ? 'warn' : 'jump tap made'}">${roll.text}</span>`);
+  else if (!P.moment) { const t = targetSpan(c.targets); if (t) st.push(t); }
 }
 
 /** down, crowded, or the start @param {Ctx} c @param {Runner} P @param {boolean} autoStart */

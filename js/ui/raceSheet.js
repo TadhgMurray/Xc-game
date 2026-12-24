@@ -64,8 +64,9 @@ export const teamCtrls = (label) => `<div class="ctrls"><div class="label" style
  * The leaderboard: the first eight, then you and your teammates further back; or the team scores.
  * @param {Race} race @param {boolean} teams @param {string | null | undefined} mine your team
  * @param {string | null} myTeam the team you manage
+ * @param {Runner | null} [rival] your rival in this race
  */
-export function boardHtml(race, teams, mine, myTeam) {
+export function boardHtml(race, teams, mine, myTeam, rival) {
   if (teams) {
     return teamScores(race, true).slice(0, 12).map((x, i) => {
       const t = race.teams[x.teamId];
@@ -81,6 +82,7 @@ export function boardHtml(race, teams, mine, myTeam) {
     shown.add(r);
     let cls = myTeam && r.teamId === myTeam ? 'mine' : '';
     if (r.isPlayer) cls = 'me';
+    else if (r === rival) cls += ' rival';
     rows.push(`<div class="brow ${cls}"><span class="p">${i + 1}</span><span class="sw" style="background:${r.team?.colors[0] ?? '#888'}"></span><span class="nm">${esc(shortName(r.ath))}<small>${esc(r.team?.short ?? '')}</small></span><span class="g">${gap(race, r, i, W0)}</span></div>`);
   };
   const list = race.standings(), n = Math.min(8, list.length);
@@ -113,37 +115,40 @@ export function watchCtrls(race, mine) {
   </div>`;
 }
 
-export function playerCtrls() {
+/** @param {boolean} [jumps] there are jumps to time (raceJump.js) or hills to let go on (raceRoll.js) @param {boolean} [team] and teammates to call (raceCall.js) */
+export function playerCtrls(jumps = false, team = false) {
   return `<div class="ctrls">
     <div class="gauge-row"><span>Effort</span><div class="gauge" title="Your effort"><div class="sus"></div><div class="mk"></div></div><span class="v" id="c-eff">100%</span></div>
     <div class="gauge-row"><span>Reserve</span><div class="tank" title="Reserve"><i></i></div><span class="v" id="c-gas">100%</span></div>
-    <div class="btns">
+    <div class="btns${team ? ' team' : ''}">
       <button class="cbtn" data-act="down" aria-label="Ease off">− Ease<kbd>↓</kbd></button>
       <button class="cbtn" data-act="up" aria-label="Push harder">+ Push<kbd>↑</kbd></button>
       <button class="cbtn surge" data-act="surge">Surge<kbd>Space</kbd></button>
       <button class="cbtn" data-act="follow">Follow<kbd>F</kbd></button>
       <button class="cbtn" data-act="auto">Auto<kbd>A</kbd></button>
-      <button class="cbtn" data-act="left" aria-label="Move out">◀</button><button class="cbtn" data-act="right" aria-label="Move in">▶</button>
+      <button class="cbtn" data-act="left" aria-label="Move out">◀</button><button class="cbtn" data-act="right" aria-label="Move in">▶</button>${jumps || team ? `
+      <span class="calls">${jumps ? '<button class="cbtn off c-jump" data-act="jump">Jump<kbd>J</kbd></button>' : ''}${team ? `<button class="cbtn off c-up" data-act="callup" aria-label="Call your team up to you">Team up<kbd>T</kbd></button><button class="cbtn off c-go" data-act="callgo" aria-label="Tell your team to go now">Team go<kbd>G</kbd></button>` : ''}</span>` : ''}
     </div>
     <div class="status" id="c-status"></div>
   </div>`;
 }
 
-export function keysHelp() {
+/** @param {{ jumps?: boolean, rolls?: boolean }} [ground] there are jumps to time (sim/jumpTiming.js), hills to let go on (sim/downhill.js) @param {boolean} [team] and teammates to call (sim/packCall.js) */
+export function keysHelp({ jumps = false, rolls = false } = {}, team = false) {
   let touch = false; try { touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; } catch { /* no window */ }
   if (touch) return `<div class="keys">
     <kbd>+ Push / − Ease</kbd><span>Push or ease off</span>
     <kbd>Surge</kbd><span>A short burst</span>
     <kbd>Follow</kbd><span>Tuck in behind</span>
     <kbd>Auto</kbd><span>Auto-pace</span>
-    <kbd>◀ ▶</kbd><span>Steer</span>
+    <kbd>◀ ▶</kbd><span>Steer</span>${jumps ? '\n    <kbd>Jump</kbd><span>As you reach it, to time a jump (or leave it)</span>' : ''}${rolls ? '\n    <kbd>Let go</kbd><span>Hold it on a downhill to roll faster; let up before your balance goes</span>' : ''}${team ? '\n    <kbd>Team up</kbd><span>Teammates just behind come up to you (two calls a race)</span>\n    <kbd>Team go</kbd><span>Teammates near you go now</span>' : ''}
   </div>`;
   return `<div class="keys">
     <kbd>↑ ↓</kbd><span>Push or ease off</span>
     <kbd>Space</kbd><span>Surge</span>
     <kbd>F</kbd><span>Tuck in</span>
     <kbd>A</kbd><span>Auto-pace</span>
-    <kbd>← →</kbd><span>Steer</span>
+    <kbd>← →</kbd><span>Steer</span>${jumps ? '\n    <kbd>J</kbd><span>Time a jump, as you reach it (or leave it)</span>' : ''}${rolls ? '\n    <kbd>J</kbd><span>Hold on a downhill to let go: faster, until your balance goes</span>' : ''}${team ? '\n    <kbd>T G</kbd><span>Call your team, twice a race: come up to me, or go now</span>' : ''}
     <kbd>Y / X</kbd><span>Yes / no when the race asks</span>
     <kbd>V</kbd><span>Camera</span>
     <kbd>1–6</kbd><span>Speed</span><kbd>P</kbd><span>Pause</span>
@@ -208,30 +213,35 @@ const STYLE = { front: 'front-runner', pack: 'pack runner', even: 'even pace', k
 /** @param {Runner} r */
 const rivalRow = (r) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short ?? '')}</td><td>${best(r.ath.a)}, ${STYLE[r.tactic] ?? 'own race'}</td></tr>`;
 
+/** a career rival, with your record against them @param {Runner} r @param {NonNullable<Race['watch']>[number]} x */
+const watchRow = (r, x) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short ?? '')}</td><td><span class="tag red">${x.w + x.l ? `${x.w}–${x.l}` : 'Rival'}</span> ${esc(x.style)}${x.last ? `<small>${esc(x.last)}</small>` : ''}</td></tr>`;
+
+/** Your one rival for this race (js/game/raceRival.js) @param {Race} race @param {Runner} r */
+export function rivalBrief(race, r) {
+  const x = race.watch?.find((w) => w.id === r.ath.id);
+  return `<div class="st-sec brief"><h4>Your rival</h4><table class="startlist"><tbody>${x ? watchRow(r, x) : rivalRow(r)}</tbody></table></div>`;
+}
+
 // Career race preview: your rivals in the field with your record against each (race.watch,
 // from js/game/rivals.js), then the strongest of the rest
-/** @param {Race} race @param {Runner} P the player */
-export function watchBrief(race, P) {
+/** @param {Race} race @param {Runner} P the player @param {Runner | null} [rival] shown above already */
+export function watchBrief(race, P, rival) {
   const ids = new Map((race.watch ?? []).map((x) => [x.id, x]));
-  const riv = race.runners.filter((/** @type {Runner} */ r) => ids.has(r.ath.id));
-  const rest = race.runners.filter((/** @type {Runner} */ r) => r.teamId !== P.teamId && r !== P && !ids.has(r.ath.id))
+  const riv = race.runners.filter((/** @type {Runner} */ r) => ids.has(r.ath.id) && r !== rival);
+  const rest = race.runners.filter((/** @type {Runner} */ r) => r.teamId !== P.teamId && r !== P && r !== rival && !ids.has(r.ath.id))
     .sort((/** @type {Runner} */ a, /** @type {Runner} */ b) => b.ph.cs - a.ph.cs).slice(0, Math.max(1, 4 - riv.length));
   /** @param {Runner} r */
-  const row = (r) => {
-    const x = ids.get(r.ath.id);
-    if (!x) return '';
-    return `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short ?? '')}</td><td><span class="tag red">${x.w + x.l ? `${x.w}–${x.l}` : 'Rival'}</span> ${esc(x.style)}${x.last ? `<small>${esc(x.last)}</small>` : ''}</td></tr>`;
-  };
+  const row = (r) => { const x = ids.get(r.ath.id); return x ? watchRow(r, x) : ''; };
   return `<div class="st-sec brief"><h4>Watch for</h4><table class="startlist"><tbody>${riv.map(row).join('')}${rest.map(rivalRow).join('')}</tbody></table></div>`;
 }
 
 // Race-day briefing: the goal, the wind, and who to watch
-/** @param {Race} race */
-export function briefing(race) {
+/** @param {Race} race @param {Runner | null} [rival] shown above already */
+export function briefing(race, rival) {
   const P = race.player, tr = race.track;
   if (!P) throw new Error('raceSheet: a briefing with no player');
   // the strongest on other teams; in a small online race all in one uniform, the strongest others
-  const others = race.runners.filter((/** @type {Runner} */ r) => r !== P), away = others.filter((/** @type {Runner} */ r) => r.teamId !== P.teamId);
+  const others = race.runners.filter((/** @type {Runner} */ r) => r !== P && r !== rival), away = others.filter((/** @type {Runner} */ r) => r.teamId !== P.teamId);
   const rivals = (away.length ? away : others).sort((/** @type {Runner} */ a, /** @type {Runner} */ b) => b.ph.cs - a.ph.cs).slice(0, 3);
   if (race.course.indoor) return briefHtml(race, indoorNote(race.course), rivals);
   // where the wind is in your face, by section

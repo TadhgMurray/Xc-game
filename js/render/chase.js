@@ -60,7 +60,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
 /** @typedef {import('./scene.js').Scene} Scene the scene the view draws for */
 /** @typedef {ReturnType<import('../sim/weather.js').LiveWeather['state']>} Weather the live weather */
 /** @typedef {{ p: number, x: number, y: number, z: number, h: number, kind: string, v: number,
- *   L?: { base: number, r: number[], near: boolean } }} Tree L: measured (lidar.js), drawn in 3D */
+ *   L?: { base: number, r: number[], near: boolean, open?: boolean, shrub?: boolean } }} Tree L: measured (lidar.js), drawn in 3D */
 /**
  * @typedef {{ s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
  */
@@ -102,6 +102,26 @@ const CPS = [], /** @type {number[]} */ CLIP = [];
 /** what glItems sorts, one a thing drawn, kept from frame to frame
  * @type {{ d: number, run: boolean, ord: number, it: Item | null }[]} */
 const ORDER = [];
+
+/**
+ * A measured tree's crown, brought down to where a tree standing in the open has it, each its own (the scan sees a
+ * wood's tops and little under them: drawn as measured, a wood was rows of bare poles; all at one height, a flat wall).
+ * Not for one over the course: the runners go under that. @param {string | undefined} kind the course's trees
+ * @param {number} h @param {number} base the crown's foot, m up @param {number[]} r its radii, foot to top @param {number} i
+ */
+export function fullCrown(kind, h, base, r, i) {
+  const u = H1(i, 977), fir = kind === 'conifer';
+  base = Math.min(base, h * (fir ? 0.2 + 0.26 * u : 0.12 + 0.12 * u));
+  if (kind === 'palm') r = r.map((v, j) => v * [1, 1.3, 1.35, 1.15][j]);
+  else if (fir) { // wide at the foot, to a point
+    const w = Math.min(Math.max(...r), h * 0.2) * (0.85 + 0.3 * H1(i, 978));
+    r = [w * 1.05, w * 0.85, w * 0.58, w * 0.28];
+  }
+  return { base, r };
+}
+
+/** a tree this far from the course at its nearest is one round crown: its clumps can't be made out, m */
+const SHAPED = 100;
 
 export class ChaseView {
   /** @type {Arr} */ X = F0; /** @type {Arr} */ Y = F0; /** @type {Arr} */ TX = F0; /** @type {Arr} */ TY = F0;
@@ -322,6 +342,14 @@ export class ChaseView {
     yield;
     const all = lidarTrees(L), bare = this.sc.theme.trees === 'bare';
     /** @type {number[]} the scrub by the course: x, y, radius, height */ const scrub = [];
+    // how many trees stand in each 12 m square: one in the open or at a wood's edge (a square beside it with none) is
+    // seen whole, one inside a wood is a piece of its roof
+    /** @type {Map<number, number>} */ const stand = new Map(), sq = (/** @type {number} */ v) => Math.floor(v / 12);
+    for (const t of all) if (t.base !== 0) { const k = KEY(sq(t.x), sq(t.y)); stand.set(k, (stand.get(k) ?? 0) + 1); }
+    const seen = (/** @type {{ x: number, y: number }} */ t) => {
+      const a = sq(t.x), b = sq(t.y);
+      return !stand.has(KEY(a - 1, b)) || !stand.has(KEY(a + 1, b)) || !stand.has(KEY(a, b - 1)) || !stand.has(KEY(a, b + 1));
+    };
     for (let i = 0; i < all.length; i++) {
       if (!(i % 50)) yield;
       const t = all[i], gx = Math.floor(t.x / G), gy = Math.floor(t.y / G);
@@ -344,10 +372,10 @@ export class ChaseView {
       if (room < Math.max(...r)) {
         if (shrub) r = r.map((v) => Math.min(v, Math.max(0.6, room)));
         else if (base < 5) base = Math.min(Math.max(base, 5), t.h * 0.6);
-      }
+      } else if (!shrub) ({ base, r } = fullCrown(this.sc.theme.trees, t.h, base, r, i));
       const p = best >= 0 ? best : 0, z = this.gnd ? this.landZ(t.x, t.y) : 0;
       const tree = { p, x: t.x, y: t.y, z, h: t.h, kind: this.sc.treeKinds[i % this.sc.treeKinds.length], v: i % 6,
-        L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), shrub } };
+        L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), open: !shrub && best >= 0 && bd < SHAPED && seen(t), shrub } };
       const key = this.aKey(t.x, t.y);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(tree);
       if (shrub && bd < 90) scrub.push(t.x, t.y, Math.max(...r) * 0.85, t.h);

@@ -90,7 +90,7 @@ class Quad {
     const go = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ s) => {
       // (the full grid: no square larger than a cell measured)
       const r = s > 1 && eps < 0 ? NONE : this.get(x, y, s);
-      if (r.full && (s === 1 || (r.e <= eps && r.over <= Math.min(0.03 + eps * 0.2, 0.35)))) { sq.push([x, y, s]); err = Math.max(err, r.e); return; }
+      if (r.full && (s === 1 || (r.e <= eps && r.over <= 1e-4))) { sq.push([x, y, s]); err = Math.max(err, r.e); return; }
       if (s === 1) return;
       const h = s / 2;
       go(x, y, h); go(x + h, y, h); go(x, y + h, h); go(x + h, y + h, h);
