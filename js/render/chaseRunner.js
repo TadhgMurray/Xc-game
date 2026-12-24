@@ -43,9 +43,55 @@ export function drawRunner(v, F, r, s) {
   if (p.k > 4.5 && r !== sc.ghost) {
     const onHay = sc.hays.length > 0 && sc.hays.some((hb) => Math.abs(r.s - hb.at) < 0.3);
     const base = onHay || hop !== 0 ? v.pt(q, off, onHay ? 0.5 : 0) : p;
-    if (base) shadow(sc, F.ctx, r, { x: base.x, y: base.y, k: p.k, fade });
+    if (base) shadow(sc, F.ctx, r, { x: base.x, y: base.y, k: p.k, fade, sun: r.fall ? 0 : sunShadow(v, F, r, q, base) });
   }
   figure(v, F.ctx, r, { s, q, off, hop, p, fade, hurdle: hurdleAmount(jp) });
+}
+/** smaller than this on screen (pixels to the meter), a runner's shadow is the plain oval */
+const SUN_K = 16;
+/** the shadow of a runner lying on the ground: along it (0 the feet, 1 the head) and across it, m */
+const TRUNK = [[0.5, -0.15], [0.6, -0.25], [0.8, -0.22], [0.85, -0.08], [0.88, -0.11], [0.96, -0.11], [1, 0], [0.96, 0.11], [0.88, 0.11],
+  [0.85, 0.08], [0.8, 0.22], [0.6, 0.25], [0.5, 0.15]];
+/** @type {{ of: Frame | null, k: number, ex: number, ey: number }} the sun this frame: how clear, and which way shadows fall */
+const SUN = { of: null, k: 0, ex: 0, ey: 0 };
+/** how clear the sun is: 1 in a clear sky, 0 under cloud, in rain or fog, or indoors @param {Scene} sc */
+export function sunClear(sc) {
+  if (sc.course.indoor) return 0;
+  const st = sc.race.weather?.state();
+  if (!st) return sc.course.weather === 'clear' ? 1 : 0;
+  return clamp(1 - st.dark / 0.15, 0, 1) * clamp(1 - st.fog * 2, 0, 1);
+}
+/**
+ * On a clear day, the shadow a runner throws away from the sun, legs and all, moving with their stride.
+ * @param {View} v @param {Frame} F @param {Runner} r @param {Spot} q @param {Proj} foot where they stand, on the screen
+ * @returns {number} how much of their shadow it was (the oval is the rest)
+ */
+function sunShadow(v, F, r, q, foot) {
+  const sc = v.sc;
+  if (SUN.of !== F) {
+    const az = sc.theme.sun[0] * TAU + Math.PI;
+    SUN.of = F; SUN.k = sunClear(sc); SUN.ex = Math.cos(az); SUN.ey = Math.sin(az);
+  }
+  const { k, ex, ey } = SUN;
+  if (k < 0.05 || foot.k < SUN_K) return 0;
+  const [wx, wy] = v.side(q.a, v.laneOf(r)), L = r.ath.look.height * 0.95;
+  // laid on the slope it falls across (no steeper than it can be: at a bank's edge it was thrown into the air)
+  const dz = v.gnd ? clamp(v.landZ(wx + ex * L, wy + ey * L) - v.landZ(wx, wy), -0.6, 0.6) : 0;
+  const T = v.proj(wx + ex * L, wy + ey * L, q.z + dz), S = v.proj(wx - ey, wy + ex, q.z);
+  if (!T || !S) return 0;
+  const { ctx } = F, ax = T.x - foot.x, ay = T.y - foot.y, bx = S.x - foot.x, by = S.y - foot.y, g = T.k / foot.k - 1;
+  /** @param {number} t @param {number} w @param {boolean} [first] */
+  const to = (t, w, first) => {
+    const u = w * (1 + g * t), x = foot.x + ax * t + bx * u, y = foot.y + ay * t + by * u;
+    if (first) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  };
+  const sw = Math.sin(r.phase) * 0.17;
+  ctx.fillStyle = `rgba(14,20,34,${(0.34 * k).toFixed(3)})`;
+  for (const [f, w0] of [[sw, -0.14], [-sw, 0]]) { // a leg each side of the hip, the feet a stride apart
+    ctx.beginPath(); to(0.02, f - 0.06, true); to(0.5, w0); to(0.5, w0 + 0.14); to(0.02, f + 0.06); ctx.closePath(); ctx.fill();
+  }
+  ctx.beginPath(); TRUNK.forEach(([t, w], i) => to(t, w, !i)); ctx.closePath(); ctx.fill();
+  return k;
 }
 /** move a runner's legs on @param {Scene} sc @param {Runner} r @param {number} dt */
 function stride(sc, r, dt) {
@@ -104,11 +150,11 @@ function fadeFor(F, p) {
 }
 /**
  * shadow and ring under a runner @param {Scene} sc @param {Ctx} ctx @param {Runner} r @param {{ x: number, y: number,
- * k: number, fade: number }} at
+ * k: number, fade: number, sun: number }} at sun: how much of the shadow the sun has cast already (sunShadow)
  */
-function shadow(sc, ctx, r, { x, y, k, fade }) {
+function shadow(sc, ctx, r, { x, y, k, fade, sun }) {
   if (ctx.globalAlpha !== fade) ctx.globalAlpha = fade;
-  ctx.fillStyle = 'rgba(15,20,10,0.22)'; ctx.beginPath(); ctx.ellipse(x, y, 0.32 * k, 0.07 * k, 0, 0, TAU); ctx.fill();
+  if (sun < 1) { ctx.fillStyle = `rgba(15,20,10,${(0.22 * (1 - sun)).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(x, y, 0.32 * k, 0.07 * k, 0, 0, TAU); ctx.fill(); }
   if (r.isPlayer || (sc.highlightTeam && r.teamId === sc.highlightTeam)) {
     ctx.strokeStyle = r.isPlayer ? (r.tag ?? '#e2231a') : 'rgba(255,255,255,0.85)';
     ctx.lineWidth = Math.max(1.5, 0.05 * k);
