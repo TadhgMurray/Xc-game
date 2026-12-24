@@ -2,7 +2,7 @@
 // coaching calls for the manager, or a plain broadcast to watch.
 
 import { Lows } from './lows.js';
-import { esc, clamp, fmtTime, fmtPace, ordinal, store } from '../util.js';
+import { esc, clamp, fmtGap, fmtTime, fmtPace, ordinal, store } from '../util.js';
 import { Scene } from '../render/scene.js';
 import { waitedSince } from '../render/buildPool.js';
 import { drawProfile, drawMap } from '../render/overview.js';
@@ -440,7 +440,7 @@ export class RaceView {
       let cls = '';
       if (r.isPlayer) cls = 'me';
       else if (this.hasMine && r.teamId === this.mineId) cls = 'mine';
-      return `<div class="fr ${cls}"><span class="p">${r.place}</span><span class="sw" style="background:${r.team?.colors[0] ?? '#888'}"></span><span class="nm">${esc(shortName(r.ath))} <small>${esc(r.team?.short ?? '')}</small></span><span class="t">${r === W0 ? fmtTime(r.time) : '+' + fmtTime((r.time ?? 0) - (W0.time ?? 0))}</span></div>`;
+      return `<div class="fr ${cls}"><span class="p">${r.place}</span><span class="sw" style="background:${r.team?.colors[0] ?? '#888'}"></span><span class="nm">${esc(shortName(r.ath))} <small>${esc(r.team?.short ?? '')}</small></span><span class="t">${r === W0 ? fmtTime(r.time) : '+' + fmtGap((r.time ?? 0) - (W0.time ?? 0))}</span></div>`;
     }).join('');
   }
   teamsLine() {

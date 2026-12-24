@@ -1507,7 +1507,11 @@ export class GroundGL {
       }
       I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
     }
-    return yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.003, 0.05]);
+    // The margin the course is drawn with over the ground (meters off its distance, a share and a constant). Its cross
+    // section has five points, and between them on a wide stretch (27 m each way at Van Cortlandt) it runs up to a few
+    // decimeters under a hump of the 4 m ground grid: with a margin of centimeters the grass showed through in flat
+    // green patches.
+    return yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.03, 0.3]);
   }
 
   /**

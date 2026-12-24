@@ -17,7 +17,7 @@
 import { Race } from './race.js';
 import { physiology, trackPhysiology, dayFormRoll, makeAthlete, shortName } from './athlete.js';
 import { NameBook } from './naming.js';
-import { clamp, fmtTime, ordinal, RNG } from '../util.js';
+import { clamp, fmtTime, goalText, ordinal, RNG } from '../util.js';
 import { DIVISIONS } from '../data/courses.js';
 import { makeField, BASE_LEVEL } from '../game/fields.js';
 import { ovalOf, altitudeCS, altitudeReserve } from '../data/oval.js';
@@ -700,7 +700,7 @@ export class RelayRace extends Race {
     if (r.place === 1) this.log(`${T} win in ${fmtFin(time)}. ${shortName(r.ath)} brings it home.`, 'win', r);
     else if (r.isPlayer) this.log(`Your team finishes ${ordinal(r.place)} in ${fmtFin(time)}.`, 'player', r);
     if (r.isPlayer && this.goal) this.log(r.place <= this.goal ?
-        `Goal made, top ${this.goal}.` : `Goal missed, top ${this.goal}.`, 'player', r);
+        `Goal made, ${goalText(this.goal)}.` : `Goal missed, ${goalText(this.goal)}.`, 'player', r);
   }
 
   // --- for the HUD and results -------------------------------------------------------
