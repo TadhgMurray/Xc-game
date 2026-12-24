@@ -13,6 +13,8 @@ User-Agent harrier-course-tool/1.0; never Esri imagery, which may only be looked
   1. an airborne laser scan's point cloud (real ground, real trees and crowns): fetch it with lazfetch.py --crs <national grid>
      into <work>/<id>_en.npz, then run this with --survey <name> --credit "..." (it skips the fetch when that file is there).
      England: Environment Agency National LIDAR Programme (OGL); Scotland: srsp-open-data on S3 (OGL; Phase 5, NLP 10 ppm);
+     France: IGN LiDAR HD (Etalab 2.0 open license), EPSG:2154, tile links (url_npl) from data.geopf.fr's WFS layer
+     IGNF_LIDAR-HD_METADONNEE:metadata, photo from its WMS layer HR.ORTHOIMAGERY.ORTHOPHOTOS.
      see lazfetch.py for where their tiles are listed.
   2. else a national/regional lidar ground model (DTM) with Meta/WRI canopy heights for the trees: --synth <kind or GDAL path>
      (synth.py's national(): es IGN MDT05, us-nc North Carolina DEM03, pl GUGiK NMT, it-pie Piedmont ICE DTM 5 m, jp GSI DEM5A, au-nsw NSW lidar
@@ -40,6 +42,7 @@ ap.add_argument('--synth', default=None, help='no laser scan: build the cloud wi
 ap.add_argument('--photo', default='naip', help='naip, none, or a WMS/ArcGIS GetMap URL with {b0} {b1} {b2} {b3} (EPSG:3857) {w} {h}')
 ap.add_argument('--credit', default=None, help='where the land, trees and photo come from, for the module\'s source line')
 ap.add_argument('--wires', action='store_true', help='build.py --wires: no trees where power lines are')
+ap.add_argument('--split', action='store_true', help='build.py --split: wide crowns split into trees')
 o = ap.parse_args()
 HERE = os.path.dirname(os.path.abspath(__file__))
 F = json.load(open(o.fit)); C = json.load(open(o.courses))[o.id]
@@ -94,7 +97,7 @@ d['x'], d['y'] = en[:, 0].astype(np.float32), en[:, 1].astype(np.float32)
 wnpz = os.path.join(o.work, f'{o.id}_world.npz')
 np.savez(wnpz, **d)
 out = os.path.join(o.repo, 'js', 'data', 'lidar', f'{o.id}.js')
-subprocess.run([sys.executable, os.path.join(HERE, 'build.py'), wnpz, '--out', out, '--id', o.id, '--box', *map(str, W), *(['--wires'] if o.wires else []), *(['--clear', json.dumps(CLEAR)] if CLEAR else []),
+subprocess.run([sys.executable, os.path.join(HERE, 'build.py'), wnpz, '--out', out, '--id', o.id, '--box', *map(str, W), *(['--wires'] if o.wires else []), *(['--split'] if o.split else []), *(['--clear', json.dumps(CLEAR)] if CLEAR else []),
                 '--source', o.credit or (f'{name} (USGS 3DEP), placed from the {F["src"]}' if F.get('src') else f'{name} (USGS 3DEP), placed by tools/lidar/geofit.py: mean {F["mean"]:.1f} m off the OSM paths')], check=True)
 try: os.replace(out + '.png', os.path.join(o.work, f'{o.id}.png'))
 except OSError: pass

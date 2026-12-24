@@ -24,6 +24,7 @@ ap.add_argument('--box', type=float, nargs=4, help='x0 y0 x1 y1 to keep (default
 ap.add_argument('--source', default='USGS 3DEP airborne LiDAR')
 ap.add_argument('--wires', action='store_true', help='take out what is power lines rather than trees (tall, narrow, nothing in the lower half, few trees by it)')
 ap.add_argument('--clear', type=json.loads, default=[], help='JSON [[[x, y], ...], ...]: places with no trees, where stands, fences or parked trucks were taken for them')
+ap.add_argument('--split', action='store_true', help='split crowns too wide for their height (smooth young woods)')
 o = ap.parse_args()
 
 d = np.load(o.npz)
@@ -112,6 +113,25 @@ pk = np.array(good)
 mk = np.zeros_like(cs, dtype=int); mk[pk[:, 0], pk[:, 1]] = np.arange(1, len(pk) + 1)
 seg = watershed(-cs, mk, mask=veg)
 print('trees', len(pk))
+if o.split:
+    # smooth young woods have few peaks, and one crown took in a whole thicket (18 m out, 13 m tall: a great diamond far
+    # off): one much wider than a tree that tall grows is several, its cells shared out among as many centers
+    from scipy.cluster.vq import kmeans2
+    area = np.bincount(seg.ravel(), minlength=len(pk) + 1); extra = []; box = ndi.find_objects(seg)
+    for t in range(1, len(pk) + 1):
+        j, i = pk[t - 1]; lim = 0.36 * cs[j, i] + 1.2  # the widest a crown that tall is left, in metres
+        n = int(np.ceil(area[t] / (np.pi * lim * lim)))
+        if n < 2: continue
+        sl = box[t - 1]; J, I = np.nonzero(seg[sl] == t); J += sl[0].start; I += sl[1].start
+        _, lb = kmeans2(np.c_[J, I].astype(float), n, minit='++', seed=t)
+        for q in range(n):
+            w = np.nonzero(lb == q)[0]
+            if not len(w): continue
+            top = w[np.argmax(cs[J[w], I[w]])]
+            if q == 0: pk[t - 1] = (J[top], I[top])
+            else: extra.append((J[top], I[top])); seg[J[w], I[w]] = len(pk) + len(extra)
+    if extra: pk = np.vstack([pk, extra])
+    print('trees after wide crowns were split', len(pk))
 
 # the points of each crown, for its shape
 pseg = seg[cj, ci]
