@@ -126,7 +126,7 @@ test('the newer courses are calibrated to real winning times', () => {
 // do: no bend so tight that the course's edges fold back on themselves or jump from one meter
 // to the next, which would make runners there skip across the screen.
 test('the re-traced courses have no folds or jumps in their plans', () => {
-  for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'rimrock', 'westwindsor', 'watts', 'agripark', 'mis', 'griak', 'bowdoin']) {
+  for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'rimrock', 'westwindsor', 'watts', 'agripark', 'mis', 'griak', 'bowdoin', 'atapuerca']) {
     const course = courseById(id), div = ['lehigh', 'panorama', 'tomsawyer', 'rimrock', 'westwindsor', 'watts', 'agripark', 'griak'].includes(id) ? 'colM' : ['woodward', 'detweiller', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'mis', 'bowdoin'].includes(id) ? 'hsB' : 'proM';
     const f = makeField(new RNG(3), { divKey: div, nTeams: 5, level: 60 });
     const P = new Race({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('pro'), seed: 1, weather: false }).plan;
@@ -244,4 +244,13 @@ test('Bowdoin Park: distances, source, calendar and times', () => {
   assert.equal(REGIONS.Northeast.regional, 'bowdoin');
   assert.ok(Math.abs(champWinner('bowdoin', 'hsB', null, 63) / 909.6 - 1) < 0.03, 'boys 5K (15:09.6 in 2026)');
   assert.ok(Math.abs(champWinner('bowdoin', 'hsG', null, 63) / 1020.6 - 1) < 0.03, 'girls 5K (17:00.6 in 2025)');
+});
+
+test('Atapuerca: distances, source, calendar and times', () => {
+  const c = courseById('atapuerca');
+  assert.equal(c.lap, 2034, 'Circuito B');
+  assert.deepEqual(['proM', 'proW'].map((d) => raceDistance(c, d)), [6821, 6821]);
+  assert.ok(!c.source.approx && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('atapuerca', 'proM', null, 88) / 1205 - 1) < 0.03, 'men (20:05 in 2025)');
+  assert.ok(Math.abs(champWinner('atapuerca', 'proW', null, 88) / 1341 - 1) < 0.04, 'women (22:21 in 2025)');
 });

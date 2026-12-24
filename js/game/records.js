@@ -125,6 +125,8 @@ const REAL_ROWS = [
   ['griak', 'colW', 6000, 1227.6, 'Greta Karinauskaite (California Baptist)', 'Winning time, 2023 Roy Griak Invitational'],
   ['bowdoin', 'hsB', 5000, 909.6, 'Bocelli Howland-Vlahakis (Phillips Exeter)', 'Course record, Nike Cross Northeast 2026'],
   ['bowdoin', 'hsG', 5000, 1020.6, 'Blair Bartlett (Lawrenceville)', 'Winning time, Nike Cross Northeast 2025'],
+  ['atapuerca', 'proM', 6821, 1205, 'Mathew Kipsang (Kenya)', 'Winning time, Cross de Atapuerca 2025'],
+  ['atapuerca', 'proW', 6821, 1341, 'Nadia Battocletti (Italy)', 'Winning time, Cross de Atapuerca 2025'],
   ['mandria', 'proM', 9572, 1773, 'Jakob Ingebrigtsen (Norway)', 'Winning time, 2022 European Championships'],
   ['mandria', 'proW', 7662, 1585, 'Karoline Bjerkeli Grøvdal (Norway)', 'Winning time, 2022 European Championships'],
 ];

@@ -364,7 +364,7 @@ const RULES = {
     ityson: A(0.5), ivalentine: A(0.6), iconf: { conf: 1 }, incaa: { ...A(1), need: 1 },
   },
   pro: {
-    cinque: { intl: 0.7, usa: 0.5 }, italica: { intl: 0.7, usa: 0.5 }, elgoibar: { intl: 0.7, usa: 0.5 },
+    cinque: { intl: 0.7, usa: 0.5 }, italica: { intl: 0.7, usa: 0.5 }, atapuerca: { intl: 0.7, usa: 0.5 }, elgoibar: { intl: 0.7, usa: 0.5 },
     edinburgh: { intl: 0.7, usa: 0.5 }, parliament: { intl: 0.6, usa: 0.4 }, euro: { intl: 0.6 },
     trials: { usa: 1 }, worlds: { ...A(1), need: 1 },
     tpj: { usa: 0.6 }, tpre: { usa: 0.5, intl: 0.7 }, tbislett: { usa: 0.5, intl: 0.7 }, tnyc: { usa: 0.6, intl: 0.5 },

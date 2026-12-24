@@ -54,6 +54,7 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   rimrock: () => import('../data/lidar/rimrock.js'),
   westwindsor: () => import('../data/lidar/westwindsor.js'),
   watts: () => import('../data/lidar/watts.js'),
+  atapuerca: () => import('../data/lidar/atapuerca.js'),
   bowdoin: () => import('../data/lidar/bowdoin.js'),
   griak: () => import('../data/lidar/griak.js'),
   mis: () => import('../data/lidar/mis.js'),
@@ -98,6 +99,7 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   rimrock: () => import('../data/osm/rimrock.js'),
   westwindsor: () => import('../data/osm/westwindsor.js'),
   watts: () => import('../data/osm/watts.js'),
+  atapuerca: () => import('../data/osm/atapuerca.js'),
   bowdoin: () => import('../data/osm/bowdoin.js'),
   griak: () => import('../data/osm/griak.js'),
   mis: () => import('../data/osm/mis.js'),
@@ -114,6 +116,7 @@ export const LIDAR_CREDIT = /** @type {Record<string, string>} */ ({
   italica: 'IGN MDT05 land and PNOA orthophoto (CC BY 4.0 scne.es), Meta/WRI canopy heights, OpenStreetMap buildings',
   elgoibar: 'IGN MDT05 land and PNOA orthophoto (CC BY 4.0 scne.es), Meta/WRI canopy heights, OpenStreetMap buildings',
   bydgoszcz: 'GUGiK NMT land and orthophoto (geoportal.gov.pl), Meta/WRI canopy heights, OpenStreetMap buildings',
+  atapuerca: 'IGN MDT05 land and PNOA orthophoto (CC BY 4.0 scne.es), Meta/WRI canopy heights, OpenStreetMap buildings',
   glendoveer: 'USGS 3DEP 1 m land and NAIP photo, Meta/WRI canopy heights, OpenStreetMap buildings',
 });
 /** whether a venue has land and trees measured from the air @param {string} id */

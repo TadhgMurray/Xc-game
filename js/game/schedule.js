@@ -246,8 +246,8 @@ function smallTeamSchedule(region, season, { conf = null, confTeams = 10, region
   ];
 }
 
-// the tour meets alternate by season: Itálica and Elgoibar (World Athletics tour) in odd
-// seasons, Cinque Mulini and Edinburgh in even ones; the Europeans every third, at
+// the tour meets alternate by season: Itálica (every other time Atapuerca) and Elgoibar (World
+// Athletics tour) in odd seasons, Cinque Mulini and Edinburgh in even ones; the Europeans every third, at
 // Abbotstown and La Mandria in turn
 /** @param {number} season @returns {SchedEntry[]} */
 function proSchedule(season) {
@@ -256,10 +256,13 @@ function proSchedule(season) {
   /** @type {Meet} */
   const euro = { key: 'euro', name: 'European Cross Country', course: euroCourse, nTeams: 10, lvl: 0 };
   /** @type {Meet} */
+  const spain = (season | 0) % 4 === 3 ? { key: 'atapuerca', name: 'Cross de Atapuerca', course: 'atapuerca', nTeams: 9, lvl: 0 }
+    : { key: 'italica', name: 'Cross de Itálica', course: 'italica', nTeams: 9, lvl: 0 };
+  /** @type {Meet} */
   const parliament = { key: 'parliament', name: 'Parliament Hill National', course: 'parliament', nTeams: 8, lvl: -1 };
   return [
     T(1),
-    M(2, odd ? { key: 'italica', name: 'Cross de Itálica', course: 'italica', nTeams: 9, lvl: 0 }
+    M(2, odd ? spain
       : { key: 'cinque', name: 'Cinque Mulini', course: 'cinque', nTeams: 9, lvl: 0 }),
     T(3),
     M(4, odd ? { key: 'elgoibar', name: 'Cross de Elgoibar', course: 'elgoibar', nTeams: 9, lvl: 1 }
