@@ -1046,6 +1046,20 @@ export class ChaseView {
    * @param {CanvasRenderingContext2D | Path2D} ctx @param {Vec3[]} pts
    */
   path(ctx, pts) {
+    const m = this.nearCut(pts), B = CLIP;
+    if (!m) return false;
+    const rec = /** @type {any} */ (ctx).isRec; // (the 3D picture: each corner at its own distance)
+    for (let i = 0; i < m; i += 3) {
+      const d = B[i + 2], x = this.cx + (B[i] * this.F) / d, y = this.cyS - (B[i + 1] * this.F) / d;
+      if (rec) /** @type {any} */ (ctx).nextD = d;
+      if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    }
+    ctx.closePath();
+    return true;
+  }
+  /** a world polygon's corners as the lens has them, cut at the near plane, three numbers each in CLIP: how many
+   * numbers, or 0 if none of it shows @param {Vec3[]} pts */
+  nearCut(pts) {
     // (cs3() and scr() worked in place, in arrays kept from shape to shape: a mesh fence is hundreds of these a frame)
     const cam = this.cam, cy = this.cy_, sy = this.sy_, cp = this.cp_, sp = this.sp_, A = CPS, B = CLIP, n = pts.length;
     for (let i = 0, o = 0; i < n; i++) {
@@ -1061,15 +1075,7 @@ export class ChaseView {
         B[m++] = A[a] + (A[b] - A[a]) * t; B[m++] = A[a + 1] + (A[b + 1] - A[a + 1]) * t; B[m++] = NEAR;
       }
     }
-    if (m < 9) return false;
-    const rec = /** @type {any} */ (ctx).isRec; // (the 3D picture: each corner at its own distance)
-    for (let i = 0; i < m; i += 3) {
-      const d = B[i + 2], x = this.cx + (B[i] * this.F) / d, y = this.cyS - (B[i + 1] * this.F) / d;
-      if (rec) /** @type {any} */ (ctx).nextD = d;
-      if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-    }
-    ctx.closePath();
-    return true;
+    return m < 9 ? 0 : m;
   }
   /**
    * Fill a world polygon, clipped against the near plane. seam: also outline it in its own color
@@ -1077,6 +1083,12 @@ export class ChaseView {
    * @param {CanvasRenderingContext2D} ctx @param {Vec3[]} pts @param {string} col @param {boolean} [seam]
    */
   poly(ctx, pts, col, seam = false) {
+    if (!seam && /** @type {any} */ (ctx).isRec) { // (into the 3D picture: straight to its triangles)
+      const m = this.nearCut(pts);
+      if (!m) { ctx.beginPath(); return false; }
+      /** @type {any} */ (ctx).world(CLIP, m, this.cx, this.cyS, this.F, col);
+      return true;
+    }
     ctx.beginPath();
     if (!this.path(ctx, pts)) return false;
     ctx.fillStyle = col; ctx.fill();
