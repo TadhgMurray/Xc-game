@@ -16,7 +16,8 @@ const { makeField, scoringFor } = await import('../js/game/fields.js');
 const { ChaseView } = await import('../js/render/chase.js');
 const { chasePlan } = await import('../js/render/chasePlan.js');
 const { ovalOf } = await import('../js/data/oval.js');
-const { angDiff } = await import('../js/sim/plan.js');
+const { angDiff, buildPlan } = await import('../js/sim/plan.js');
+const { Track } = await import('../js/sim/track.js');
 
 const W = 390, Hv = 440, FPS = 30, SPEED = 2;
 
@@ -29,7 +30,7 @@ function raceOn(course, divKey) {
 function viewOf(race) {
   const course = race.course, cv = Object.create(ChaseView.prototype);
   cv.sc = { race, track: race.track, course, theme: course.theme, treeKinds: [course.theme.trees], timeScale: SPEED };
-  Object.assign(cv, course.track ? race.plan : chasePlan(race.plan), { geom: course.track ? ovalOf(course) : null, indoor: !!course.indoor });
+  Object.assign(cv, course.track ? race.plan : chasePlan(race.plan, !!course.exact), { geom: course.track ? ovalOf(course) : null, indoor: !!course.indoor });
   return cv;
 }
 // the displayed lane eases toward the simulated one, as Scene.frame does it
@@ -137,10 +138,38 @@ test('behind view: the camera runs smoothly from the gun, every track', () => {
 
 test('behind view: no bend on a cross country course is tighter than the course is wide', () => {
   for (const course of COURSES) for (const div of ['hsB', 'colM', 'proW']) {
-    const race = raceOn(course, div), P = chasePlan(race.plan);
+    const race = raceOn(course, div), P = chasePlan(race.plan, !!course.exact);
     for (let p = 0; p < P.lap; p++) {
       const r = 1 / Math.max(1e-9, Math.abs(P.K[p]));
-      assert.ok(r > P.hwL[p] * 1.25, `${course.id} ${div}: a bend of ${r.toFixed(1)} m radius ${p} m into the lap, where the course is ${(P.hwL[p] * 2).toFixed(0)} m wide`);
+      // (a bend is moved some 14 m at most, so one or two of the sharpest stay a little under what they're opened to)
+      assert.ok(r > P.hwL[p] * 1.1, `${course.id} ${div}: a bend of ${r.toFixed(1)} m radius ${p} m into the lap, where the course is ${(P.hwL[p] * 2).toFixed(0)} m wide`);
+    }
+  }
+});
+
+// Easing the bends used to shrink whole loops away (Holyrood's 1,500 m lap to 1,067 m) and then space the lap out
+// evenly again, so runners were drawn up to 870 m from where the course has them, at the wrong trees and fences.
+test('behind view: every point of a cross country course is drawn where the course has it, whatever the field', () => {
+  for (const course of COURSES) {
+    const Ds = new Set(['hsB', 'colM', 'colW', 'proM', 'proW'].map((d) => raceDistance(course, d)));
+    for (const D of Ds) for (const n of [42, 84, 217]) {
+      const plan = buildPlan(course, new Track(course, D, { startWidth: clamp(16 + n * 0.32, 24, 90) })), P = chasePlan(plan, !!course.exact), L = plan.lap;
+      const name = `${course.id} ${D} m, ${n} runners`;
+      let far = 0, at = 0, len = 0;
+      const step = (Q, p) => Math.hypot(Q.X[(p + 1) % L] - Q.X[p], Q.Y[(p + 1) % L] - Q.Y[p]);
+      // (Mt. SAC further than once around: its lap ends 90 m from its start, and that gap has to go somewhere)
+      const gap = plan.open ? 0 : Math.max(0, step(plan, L - 1) - 1);
+      for (let p = 0; p < L; p++) {
+        const d = Math.hypot(P.X[p] - plan.X[p], P.Y[p] - plan.Y[p]);
+        if (d > far) { far = d; at = p; }
+        if (p === L - 1 && plan.open) continue;
+        const e = step(P, p), e0 = step(plan, p);
+        len += e;
+        // runners keep their speed, give or take, through an opened bend
+        if (!gap) assert.ok(e > Math.min(0.7, e0 - 0.01) && e < Math.max(1.35, e0 + 0.01), `${name}: a meter drawn as ${e.toFixed(2)} at ${p} m of the lap`);
+      }
+      assert.ok(far < 15 + gap / 2, `${name}: drawn ${far.toFixed(0)} m from its place at ${at} m of the lap`);
+      assert.ok(Math.abs(len - L) < L * 0.035, `${name}: a lap of ${L} m drawn ${len.toFixed(0)} m long`);
     }
   }
 });
