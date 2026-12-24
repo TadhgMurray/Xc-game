@@ -279,4 +279,10 @@ test("Cap'Découverte: the 2024 French championships' distances, loops and sourc
   const z = c.elev.map((e) => e[1]);
   assert.ok(Math.max(...z) - Math.min(...z) > 22, 'down toward the pit and back up');
   assert.equal(c.s.filter((q) => q[2] === 'Down to the Excavator').length, 3, 'the large loop three times');
+  // the 2024 races (32:33 and 34:20) came after days of rain, in sticky clay, with a national field; the course is set
+  // for an ordinary day, so a world-class field wins faster than that, but not by more than about a tenth
+  for (const [div, real] of /** @type {[string, number][]} */ ([['proM', 1953], ['proW', 2060]])) {
+    const k = champWinner('capdecouverte', div, null, 88) / real;
+    assert.ok(k > 0.89 && k < 0.97, `${div}: ${k.toFixed(3)} of the 2024 winning time`);
+  }
 });

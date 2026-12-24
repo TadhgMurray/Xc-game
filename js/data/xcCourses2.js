@@ -2272,7 +2272,8 @@ export const XC_COURSES_2 = [
     // a start, a middle loop of 1730 m, a small one of 730 m, three large ones of 2230 m and the finish. As traced these measured
     // 1721, 733 and 2278 m; the hairpins are rounded here and the whole 9803 m stretched 1.2% to the official 9920 m. The real
     // races ran the small loop before the middle one; the shorter races here are the last part of the 9920 m
-    lap: 10397, dist: { proM: 9920, proW: 9190, hs: 4730, colM: 7690, colW: 5960 }, rough: 1.05, mud: 0.45, temp: 11, weather: 'overcast',
+    // (rough, mud: sticky clay and long grass, set for an ordinary day: 2024 followed days of rain)
+    lap: 10397, dist: { proM: 9920, proW: 9190, hs: 4730, colM: 7690, colW: 5960 }, rough: 1.1, mud: 0.75, temp: 11, weather: 'overcast',
     elev: [[0, 345.2], [20, 345.0], [40, 345.0], [60, 345.3], [80, 345.5], [100, 345.9], [120, 346.1], [140, 346.4], [160, 346.5], [180, 346.5],
       [200, 346.5], [220, 346.4], [240, 346.0], [260, 345.5], [280, 344.8], [300, 344.3], [320, 343.9], [340, 343.4], [360, 343.1], [380, 342.9],
       [400, 342.7], [420, 342.5], [440, 342.2], [460, 342.1], [480, 342.3], [500, 342.5], [520, 342.7], [540, 343.1], [560, 343.5], [580, 343.9],
