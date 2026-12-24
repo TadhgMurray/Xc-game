@@ -1,7 +1,8 @@
 """A map of a venue's land and trees from its LiDAR (no aerial photo free to use there): hill shading, contours every
 few metres, each tree's crown. Writes img/thumb/<id>.jpg and the venue's PHOTO_MAPS entry (unit square -> map units)."""
 import json, sys, math, numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
+from scipy import ndimage as ndi
 src, repo = sys.argv[1], sys.argv[2]
 ids = sys.argv[3:]
 MAPS = f'{repo}/js/data/photoMaps.js'
@@ -11,10 +12,11 @@ for id in ids:
     nx, ny, st = M['nx'], M['ny'], M['step']
     D = np.frombuffer(open(f'{src}/{id}.dem', 'rb').read(), dtype='<u2').reshape(ny, nx).astype(np.float32) / 20 + M['z0']
     T = np.frombuffer(open(f'{src}/{id}.trees', 'rb').read(), dtype='<i2').reshape(-1, 9).astype(np.float32) / 10
+    T[:, 0] += 6553.6 * (T[:, 0] < M['x0'] - 1)  # (int16 tenths run out at 3276 m; a wide box can go on past it)
     # grid row j is world y0 + (j + .5) step, north up the rows: the picture runs south down, so flipped
     Z = D[::-1]
-    S = 3  # picture pixels a grid cell
-    W, H = nx * S, ny * S
+    W = min(nx * 3, 1400); S = W / nx  # picture pixels a grid cell
+    H = round(ny * S)
     Zb = np.array(Image.fromarray(Z).resize((W, H), Image.BICUBIC))
     gy, gx = np.gradient(Zb, st / S)
     # light from the north-west
@@ -24,6 +26,14 @@ for id in ids:
     base = np.array([214, 222, 178], np.float32)  # open grass, as a map
     img = np.ones((H, W, 3), np.float32) * base
     img *= (1 + shade)[..., None]
+    # open water: a survey's lakes and sea are one level to the centimetre, over a hectare or more
+    f = ndi.binary_opening((ndi.maximum_filter(Z, 3) - ndi.minimum_filter(Z, 3)) < 0.06, iterations=2)
+    lab, n = ndi.label(f)
+    if n:
+        big = 1 + np.nonzero(ndi.sum(f, lab, range(1, n + 1)) * st * st > 1e4)[0]
+        wet = ndi.binary_dilation(np.isin(lab, [b for b in big if np.ptp(Z[lab == b]) < 0.4]), iterations=2)
+        w = np.array(Image.fromarray(wet.astype(np.uint8) * 255).resize((W, H), Image.BICUBIC)) > 127
+        img[w] = [150, 186, 204]
     pic = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
     d = ImageDraw.Draw(pic, 'RGBA')
     # trees: crowns (their widest of four radii), darker where taller
@@ -37,8 +47,7 @@ for id in ids:
     # contours: every 2, 5 or 10 m by the land's range, each fifth heavier
     lo, hi = float(np.percentile(Zb, 1)), float(np.percentile(Zb, 99))
     step = next(v for v in [1, 2, 2.5, 5, 10, 20, 25, 50] if (hi - lo) / v <= 14)
-    from scipy.ndimage import gaussian_filter
-    Zs = gaussian_filter(Zb, 2)
+    Zs = ndi.gaussian_filter(Zb, 2)
     lev = np.floor(Zs / step)
     edge = (lev[1:, 1:] != lev[:-1, 1:]) | (lev[1:, 1:] != lev[1:, :-1])
     idx = (np.round(np.maximum(lev[1:, 1:], lev[:-1, 1:]) ) % 5 == 0)

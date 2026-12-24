@@ -16,15 +16,17 @@ User-Agent harrier-course-tool/1.0; never Esri imagery, which may only be looked
      see lazfetch.py for where their tiles are listed.
   2. else a national/regional lidar ground model (DTM) with Meta/WRI canopy heights for the trees: --synth <kind or GDAL path>
      (synth.py's national(): es IGN MDT05, pl GUGiK NMT, it-pie Piedmont ICE DTM 5 m, jp GSI DEM5A, au-nsw NSW lidar
-     contours, us 3DEP; or a downloaded GeoTIFF such as /vsizip/OPW_3118.zip/OPW_3118_DTM.tif for Ireland's OPW/GSI lidar).
+     contours, it-lom Lombardy DTM 5X5, dk and uk (their national lidar ground models, read from Mapterhorn's tiles),
+     us 3DEP; or a downloaded GeoTIFF such as /vsizip/OPW_3118.zip/OPW_3118_DTM.tif for Ireland's OPW/GSI lidar).
   3. else --synth glo30 (Copernicus 30 m surface model, the canopy partly taken off).
   Photos: a national/regional orthophoto WMS/ArcGIS GetMap (--photo URL) or XYZ tiles (photo.py --xyz); none open in IE, UK,
   DK, RS, UG at the time of writing (then the venue is in lidar.js NO_PHOTO and gets a relief map thumbnail, relief.py).
-  For synth, OSM buildings are read from <courses dir>/osmcache/<id>_*.xml (geofit.py's cache, or any OSM API map download).
+  For synth, OSM buildings are read from <courses dir>/osmcache/<id>_*.xml (geofit.py's cache, or osmget.py's download).
   Keep the course's fit (fits/<id>.json) and world box as they were, so its route stays put: give a courses.json whose bbox
-  is the old module's box less --margin. Then: the course's elev in js/data/xcCourses*.js from the new land (elevline.mjs
+  is the old module's box less --margin (plan.mjs courses <id> --keep). Then: the course's elev in js/data/xcCourses*.js from the new land (elevline.mjs
   <id> --write) and its source.elev; lidar.js LIDAR_CREDIT; reliefDump.mjs + relief.py
-  for venues without a photo; tools/groundcheck.mjs <id>; and film it (tools/film.cjs) before and after.
+  for venues without a photo; pack.mjs <id> and webp.py <id> (the game loads data/lidar/<id>.bin.gz, data/osm/<id>.bin.gz
+  and the .webp pictures first: rebuild them each time); tools/groundcheck.mjs <id>; and film it (tools/film.cjs) before and after.
 """
 import argparse, json, math, os, re, subprocess, sys, urllib.request, io
 import numpy as np
