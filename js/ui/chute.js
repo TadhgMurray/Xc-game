@@ -17,7 +17,7 @@ export function wordAfter(c, race, meet, wi) {
 }
 /** @param {Word} w */
 export const chuteHtml = (w) => `<div class="chute"><h3>In the finish chute</h3><p>${esc(w.nm)} is right beside you, ${w.gap < 0.1 ? 'level with you' : `${w.gap.toFixed(1)} s ${w.won ? 'behind' : 'ahead'}`} at the line.</p>
-  <div class="says">${w.say.map((x) => `<button class="btn" data-say="${x.k}">${x.k === 'none' ? x.t : `"${esc(x.t)}"`}</button>`).join('')}</div></div>`;
+  <div class="says">${w.say.map((x) => `<button class="btn" data-say="${x.k}">${x.k === 'none' ? x.t : `“${esc(x.t)}”`}</button>`).join('')}</div></div>`;
 /** @param {Word} w */
 export function chuteClicks(w) {
   const box = $('.chute');
@@ -25,7 +25,7 @@ export function chuteClicks(w) {
     const k = /** @type {HTMLElement} */ (e.target).closest('[data-say]')?.getAttribute('data-say'), x = w.say.find((o) => o.k === k);
     if (!x) return;
     box.onclick = null;
-    $('p', box).textContent = `${x.k === 'none' ? 'You say nothing.' : `You: "${x.t}"`} ${w.pick(x.k)}`;
+    $('p', box).textContent = `${x.k === 'none' ? 'You say nothing.' : `You: “${x.t}”`} ${w.pick(x.k)}`;
     $('.says', box).remove();
   };
 }
