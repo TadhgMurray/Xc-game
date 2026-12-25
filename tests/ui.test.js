@@ -25,3 +25,23 @@ test('ui: the race status puts a warning first, then a kick call, then the groun
   assert.match(statusHtml([info, hill, kick]), /^<div class="now kick">/);
   assert.match(statusHtml([info, hill]), /^<div class="now hill">Uphill, 6%<\/div><div class="more"><span>Drafting/);
 });
+
+test('a jump to time is the big line whatever else is up, and its word gives way after', () => {
+  const warn = '<span class="warn">Boxed in</span>', kick = '<span class="kick">With a move</span>';
+  assert.match(statusHtml([kick, warn, '<span class="jump tap">Jump now</span>']), /^<div class="now jump tap">Jump now/);
+  assert.match(statusHtml([kick, warn, '<span class="jump tap made">Clean</span>']), /^<div class="now warn">/);
+});
+
+test('words that come and go in a crowd hold still', async () => {
+  const { steady } = await import('../js/ui/steady.js');
+  const P = /** @type {any} */ ({});
+  let flips = 0, was = false;
+  for (let i = 0; i < 300; i++) { const on = steady(P, 'x', i % 6 < 3, i / 30); if (on !== was) flips++; was = on; }
+  assert.equal(flips, 0, 'a blink is never said');
+  for (let i = 300; i < 330; i++) was = steady(P, 'x', true, i / 30);
+  assert.ok(was, 'said once it has lasted');
+  for (let i = 330; i < 350; i++) was = steady(P, 'x', i % 9 === 0, i / 30);
+  assert.ok(was, 'and not dropped at the first gap');
+  for (let i = 350; i < 400; i++) was = steady(P, 'x', false, i / 30);
+  assert.ok(!was, 'over once it is over');
+});

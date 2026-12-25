@@ -15,6 +15,7 @@ import { callButtons, callSaid } from './raceCall.js';
 import { hasJumps, jumpCue, tapSaid } from './raceJump.js';
 import { groundButton, hasRolls, letGo, rollSaid } from './raceRoll.js';
 import { statusHtml } from './facts.js';
+import { steady } from './steady.js';
 import { splitScreen } from './splitScreen.js';
 import { nameOf } from './multiNet.js';
 import { ctrlOf } from './screenTypes.js';
@@ -65,7 +66,7 @@ function shortStatus(race, P, assist) {
 }
 /** @param {Race} race @param {Runner} P @param {string} assist */
 function paceStatus(race, P, assist) {
-  if (P.blocked) return 'Boxed in: move out';
+  if (steady(P, 'blocked', P.blocked, race.t)) return 'Boxed in: move out';
   if (!ctrlOf(P).touched && P.s < 150) return 'Start sprint';
   const cs = race.csNow(P), m = Math.round((P.w / (P.vEq - cs)) * P.v);
   if (assist !== 'none' && P.vEq > cs * 1.002 && m < race.D - P.s) {
