@@ -168,3 +168,10 @@ test('guillotine: no records, ratings, bests or ghosts, only a list of its own',
   assert.match(cutReport(race).join(' '), /^79 went out over 7 cuts, and 5 raced for the win\. The closest was the \w+ cut/);
   mem.set('harrier.cuts', JSON.stringify({ standard: { n: 'x' }, odd: 3 })); assert.deepEqual(cutBook(), {});
 });
+
+test('guillotine on a track: a gate is up only on the lap that ends with its cut, one at a time', async () => {
+  const { gateItems } = await import('../js/render/cutGate.js');
+  const cuts = [{ s: 1200 }, { s: 2000 }, { s: 2400 }], v = /** @type {any} */ ({ sc: { race: { cuts, course: { track: {}, lap: 400 } } } });
+  const up = (/** @type {number} */ cs) => { const L = /** @type {any[]} */ ([]); gateItems(v, L, cs, cs + 1500); return L.map((it) => it.s); };
+  assert.deepEqual([395, 790, 801, 1195, 1590, 1990, 2005].map(up), [[], [], [1200], [1200], [], [2000], [2400]]);
+});
