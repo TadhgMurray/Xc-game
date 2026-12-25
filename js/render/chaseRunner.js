@@ -74,6 +74,8 @@ export function sunClear(sc) {
   if (!st) return sc.course.weather === 'clear' ? 1 : 0;
   return clamp(1 - st.dark / 0.15, 0, 1) * clamp(1 - st.fog * 2, 0, 1);
 }
+/** the last frame let go of (the view is done with): it held the view, and so its whole land, until the next was drawn */
+export function dropSun() { SUN.of = null; }
 /** @param {View} v @param {Frame} F */
 function sunNow(v, F) {
   const az = v.sc.theme.sun[0] * TAU + Math.PI, ex = Math.cos(az), ey = Math.sin(az), k = sunClear(v.sc);
