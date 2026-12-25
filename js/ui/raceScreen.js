@@ -24,6 +24,8 @@ import { CoachDesk, coachCtrls, coachHow } from './raceCoach.js';
 import { setupCoach } from '../sim/coachSpot.js';
 import { Ghost, Recorder, bestRun, ghostLine, ghostOn, keepRun, offersGhost, setGhost } from '../game/ghost.js';
 import { Tape, offersReplay } from '../game/replay.js';
+import { CourseCoach, coachPick, offersCoach, setCoachPick } from '../game/myCoach.js';
+import { CoachCall, coachPicker } from './myCoach.js';
 import { hasJumps, jumpCue } from './raceJump.js';
 import { hasRolls, letGo, TOP_SPEED } from './raceRoll.js';
 import { callPack, hasCalls } from '../sim/packCall.js';
@@ -164,6 +166,10 @@ export class RaceView {
     this.oneScene = [this.scene];
     this.setupGhost();
     this.tape = !this.mp && offersReplay(race) ? new Tape(race, (r) => this.isMine(r)) : null; // (js/game/replay.js)
+    /** you may have a coach out there (js/game/myCoach.js) */ this.coachable = mode === 'player' && !this.mp && race.t === 0 && offersCoach(race);
+    /** @type {CourseCoach | null} */ this.myCoach = null;
+    this.coachCall = new CoachCall(this.root);
+    this.setCoach();
     const rv = mode === 'player' && !this.mp && offersRival(race) ? pickRival(race) : null;
     this.rival = rv && new Rival(race, rv); // (js/game/raceRival.js)
     this.scene.rival = rv;
@@ -326,6 +332,7 @@ export class RaceView {
     if (d.fps) this.pickFps(d.fps);
     if (d.speedrep) copyReport(b, reportText(factsOf(this), this.speedLog));
     if (d.ghost) this.pickGhost(d.ghost);
+    if (d.mycoach != null) this.pickCoach(b, d.mycoach);
     if (d.mo) this.answer(d.mo === 'yes');
     if (d.cam) this.setCam(/** @type {Cam} */ (d.cam));
     if (b.id === 'h-pause') this.togglePause();
@@ -339,6 +346,11 @@ export class RaceView {
   pickAssist(b, a) {
     this.assist = /** @type {Assist} */ (a); store.set('harrier.assist', a); this.applyAssist();
     for (const x of $$('[data-assist]', this.root)) x.classList.toggle('on', x === b);
+  }
+  /** @param {HTMLElement} b @param {string} at */
+  pickCoach(b, at) {
+    setCoachPick(at); this.setCoach();
+    for (const x of $$('[data-mycoach]', this.root)) x.classList.toggle('on', x === b);
   }
   /** @param {string} m */
   pickSteer(m) {
@@ -357,6 +369,12 @@ export class RaceView {
     /** @type {LastRun | null} run again: your last run is the ghost */ this.last = on ? this.opts.last ?? null : null;
     this.best = this.last?.run ?? (on ? bestRun(race) : null);
     this.applyGhost();
+  }
+  /** your coach put where you picked, or nobody there */
+  setCoach() {
+    this.myCoach?.leave();
+    const at = this.coachable ? coachPick() : '';
+    this.myCoach = at ? new CourseCoach(this.race, at) : null;
   }
   applyGhost() {
     this.ghost = this.rec && this.best && this.ghostWanted() ? new Ghost(this.race, this.best, this.last ? 'LAST RUN' : undefined) : null;
@@ -568,7 +586,7 @@ export class RaceView {
   startSequence() {
     if (this.opts.straight) { if (!this.mp?.onGo?.()) this.countdown(); return; } // (run again: you've read the sheet)
     const player = this.mode === 'player';
-    const intro = this.overlay(startHtml(this.race, { brief: this.brief(), how: MODE_HOW[this.mode](this), assist: player ? this.assist : null,
+    const intro = this.overlay(startHtml(this.race, { brief: this.brief(), how: MODE_HOW[this.mode](this), coach: this.coachable ? coachPicker(this.race) : '', assist: player ? this.assist : null,
       steer: player ? this.steerMode : null, showFps: this.showFps, ghost: this.ghostPick(), sim: !player }));
     intro.onclick = (e) => {
       const o = hit(e, '[data-o]')?.dataset.o; if (!o) return;
@@ -673,6 +691,7 @@ export class RaceView {
       if (this.mp?.hud) this.mp.hud(dt); else this.playerHud(P);
     }
     this.desk?.update(dt);
+    if (this.myCoach) this.coachCall.show(P?.done || state.spectating ? '' : this.myCoach.text);
     this.ticker();
   }
   /** @param {Runner} focus */
@@ -903,7 +922,7 @@ export class RaceView {
     const simDt = dt * state.speed, n = Math.max(1, Math.ceil(simDt / 0.1));
     for (let i = 0; i < n && !race.done; i++) {
       race.step(simDt / n);
-      this.tape?.note(); this.rival?.note();
+      this.tape?.note(); this.myCoach?.note(state.speed); this.rival?.note();
       this.targets?.note(this.assist !== 'none');
       if (this.rec?.note() && this.rec.run) keepRun(race, this.rec.run);
     }
