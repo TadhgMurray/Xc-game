@@ -73,6 +73,7 @@ export const CLIMATE = {
   ohiontr: { rain: 0.28, snow: 0.05 },
   colfax: { rain: 0.3, snow: 0.06 },
   salem: { rain: 0.22, snow: 0.02 },
+  lockhaven: { rain: 0.28, snow: 0.05 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -126,6 +127,7 @@ export const SEASON = {
   ohiontr: [14, 10],
   colfax: [14, 10],
   salem: [14, 11],
+  lockhaven: [14, 10],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
