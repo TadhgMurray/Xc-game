@@ -330,6 +330,20 @@ test('lobby chat: one short clean line at a time, never during a race, and a los
   assert.ok(H.say('and you')); assert.equal(g.lobby.chat.at(-1).t, 'and you');
 });
 
+test('someone who comes to watch once a race is on can ask the host for it, and do nothing else', () => {
+  const net = memNet(); now = 1000;
+  const H = host(net), g = guest(net, 'g1');
+  tickAll(H, g); g.setMe({ ready: true });
+  const { rid } = H.start(5), heard = [];
+  H.on('input', (pid, inp) => heard.push([pid, inp.resync]));
+  const w = guest(net, 'late'); tickAll(H, w);
+  w.sendInput(P.encodeInput(rid, { surge: true }));
+  assert.deepEqual(heard, []);
+  w.sendInput(P.encodeInput(rid, { resync: true }));
+  assert.deepEqual(heard, [['late', true]]);
+  assert.ok(!H.list().some((p) => p.pid === 'late'), 'and is not in the race');
+});
+
 test('each player has a connection dot: a round trip, or quiet', () => {
   const net = memNet(); now = 1000;
   const H = host(net), g = guest(net, 'g1');

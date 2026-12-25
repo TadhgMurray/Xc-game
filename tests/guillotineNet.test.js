@@ -7,6 +7,7 @@ const mem = new Map();
 globalThis.localStorage ??= /** @type {any} */ ({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => { mem.set(k, String(v)); }, removeItem: (k) => { mem.delete(k); } });
 const { buildMpRace, raceCheck, cutsIn, fieldSize } = await import('../js/ui/quickMulti.js');
 const { netHooks } = await import('../js/ui/multiNet.js');
+const { keepCuts, cutBook } = await import('../js/game/cutBook.js');
 const { cutsOf, cleanCuts } = await import('../js/net/cutSync.js');
 const { cleanSetup, encodeSnapBin, decodeWireFrame } = await import('../js/net/protocol.js');
 const { CHECKS } = await import('../js/ui/quickMulti.js');
@@ -89,6 +90,13 @@ test('guillotine online: a guest, one who was away and came back, and one who ca
   assert.equal(before[0].outs.length, 79);
   for (const [idx, , at] of before[0].outs) assert.equal(at, exact.get(idx), 'the one there throughout ran the same race');
   assert.ok(before[1].outs.some(([idx, , at]) => at !== exact.get(idx)) && before[2].outs.some(([idx, , at]) => at !== exact.get(idx)), 'and the other two were told');
+});
+
+test('guillotine online: watching one adds nothing to your list; running one does', () => {
+  const { guests } = online({ ...SETUP, field: 'people' });
+  mem.clear();
+  assert.deepEqual(keepCuts(guests[2].race), []); assert.equal(cutBook().standard, undefined);
+  assert.equal(keepCuts(guests[0].race).length, 1); assert.equal(cutBook().standard?.n, 1);
 });
 
 test('guillotine online: only people, four of them, one out at a time', () => {
