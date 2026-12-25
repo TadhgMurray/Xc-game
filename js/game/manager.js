@@ -19,6 +19,7 @@ import { divFor } from './career.js';
 import { ratingOf } from './bests.js';
 import { rate, usualDay } from '../sim/rating.js';
 import * as CO from './coaching.js'; // training groups, team workouts, buy-in, talks
+import { busHome, rideOf } from './busHome.js'; // after a race that hurt, a runner has a word
 import * as CE from './coachEvents.js'; // now and then, something to decide between weeks
 import { markNew as markTour } from './tutorial.js';
 import * as TM from './managerTrack.js'; // indoor and outdoor track, redshirts, transfers, rivals, honors
@@ -79,7 +80,7 @@ import { slotsFor } from './slots.js';
  *   tw: { s: number, w: number, groups: Partial<Record<import('./coaching.js').Group, import('./coaching.js').GroupSheet>> }
  *     | null, talk?: { key: string, k: import('./coaching.js').TalkKey } | null,
  *   ev?: import('./coachEvents.js').CoachEvent | null, evAt?: string, slot?: string, profile?: string | null,
- *   summer?: { s: number, k: import('./coaching.js').SummerKey }, ran?: { name: string, seasons: number, races: number, wins: number, titles: number, peak: number, best: string[] },
+ *   bus?: import('./busHome.js').Bus, summer?: { s: number, k: import('./coaching.js').SummerKey }, ran?: { name: string, seasons: number, races: number, wins: number, titles: number, peak: number, best: string[] },
  *   school?: SchoolAdj, schoolNews?: string[] }} Dynasty
  *   summer: the one picked, and for which season (coaching.js); ran: the coach's own running career, if they had one (oldSchool.js)
  *   ev: this week's question (coachEvents.js); slot: the save slot it lives in (slots.js); school: how the
@@ -654,7 +655,7 @@ export function nextWeek(d) {
   if (d.wi >= d.sched.length) return 'season-end';
   CO.applyTeamAuto(d);
   const e = current(d), m = e.type === 'meet' && !meetSkipped(d, e) && !indivOf(d, e.meet).length ? e.meet : null;
-  CE.rollEvent(d, { season: d.phase === 'season' && !TM.inTrack(d) && !inSummer(d), meet: m,
+  CE.rollEvent(d, { season: d.phase === 'season' && !TM.inTrack(d) && !inSummer(d) && !rideOf(d), meet: m, // (one to answer at a time)
     jv: d.roster.filter((a) => !d.lineup.includes(a.id) && !TM.isRedshirt(d, a)) });
   return 'ok';
 }
@@ -783,6 +784,7 @@ export function recordMeet(d, race, meet) {
   if (meet.champ) lines.push(...xcTitles(d, meet, mine, ours));
   if (meet.qualify) lines.push(...xcQualify(d, race, meet, teams, mine));
   xcEntry(d, meet, teams.length, mine, lead);
+  busHome(d, race, meet, ours);
   saveDynasty(d);
   return lines;
 }

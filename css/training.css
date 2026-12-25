@@ -63,6 +63,9 @@ button.wd:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
 .dopts .plan { min-height: 0; padding: 8px 10px; }
 .dopts .plan b { font-size: 17px; }
 .dopts .plan small { font: 500 13px var(--text); }
+.bus .plan b { font-size: 16px; line-height: 1.25; }
+.decide .bus-q { font: 600 19px/1.35 var(--text); margin: 2px 0 12px; }
+.bus-then .up { color: var(--turf); font-weight: 600; }
 .summers .plan { display: flex; flex-direction: column; justify-content: flex-start; }
 .decide.warm { border-top: 2px dashed var(--line); background: none; padding: 10px 0 0; }
 

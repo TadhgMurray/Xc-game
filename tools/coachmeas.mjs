@@ -4,13 +4,14 @@
 //
 // --name B: every runner's buy-in raised by B at the start (a coach they have heard of). --summer K: the summer picked each
 // year. --ease 1: everyone who is sore is eased off each week. The same --from and --n are the same teams, so two runs compare
-// team by team (--json out.json keeps each team's rows).
+// team by team; --bus none|best|lift|push|rest: what is said to whoever talks on the bus home (--json out.json keeps each team's rows).
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
+const bus = arg('bus', ''), BEST = { worrier: 'lift', racer: 'push', grinder: 'push', leader: 'push', free: 'rest', steady: 'lift' };
 const n = +arg('n', 24), from = +arg('from', 1), par = +arg('par', 4), root = path.resolve(arg('root', path.join(path.dirname(fileURLToPath(import.meta.url)), '..')));
 
 /** one team's seasons */
@@ -18,7 +19,7 @@ async function team(seed) {
   globalThis.localStorage ??= { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } };
   const R = pathToFileURL(root).href + '/js/', M = await import(R + 'game/manager.js'), { RNG } = await import(R + 'util.js'), { HS_TEAMS, COLLEGES } = await import(R + 'data/names.js');
   const { ovr } = await import(R + 'sim/athlete.js');
-  const CO = await import(R + 'game/coaching.js');
+  const CO = await import(R + 'game/coaching.js'), BUS = bus ? await import(R + 'game/busHome.js') : null;
   const r = new RNG(seed); Math.random = () => r.next();
   const tier = arg('tier', 'hs'), regs = Object.keys(HS_TEAMS), reg = regs[seed % regs.length], rows = [];
   const d = M.newDynasty({ tier, sex: seed % 2 ? 'M' : 'F', region: reg, team: tier === 'hs' ? HS_TEAMS[reg][seed % HS_TEAMS[reg].length] : COLLEGES[(seed * 7) % COLLEGES.length], build: 'contender', coach: 'T' });
@@ -26,10 +27,12 @@ async function team(seed) {
   const ease = +arg('ease', 0), pick = arg('summer', '');
   for (let y = 0; y < +arg('seasons', 2); y++) {
     if (pick) CO.pickSummer(d, pick);
-    const n0 = d.roster.length, hurt = new Set(), all = d.roster.map((a) => a.id); let quit = 0, soreAt = 0, outAt = 0, weeks = 0, buyAt = 0, places = 0, meets = 0;
+    const n0 = d.roster.length, hurt = new Set(), all = d.roster.map((a) => a.id); let rides = 0, quit = 0, soreAt = 0, outAt = 0, weeks = 0, buyAt = 0, places = 0, meets = 0;
     for (let st = 'ok'; st === 'ok'; st = M.nextWeek(d)) {
       const e = M.current(d), summer = !!e.summer;
       if (!summer && !weeks) { soreAt = d.roster.filter((a) => a.sore).length; outAt = d.roster.filter((a) => a.injury > 0).length; buyAt = d.roster.reduce((s, a) => s + a.buy, 0) / d.roster.length; weeks = 1; }
+      const rd = bus && BUS?.rideOf(d);
+      if (rd) { rides++; if (bus !== 'none') BUS.answerRide(d, bus === 'best' ? BEST[rd.a.pers] : bus); }
       if (ease) for (const a of d.roster) a.load = a.sore && !a.injury ? 'easy' : 'normal';
       const w = M.advanceWeek(d);
       if (summer) for (const a of [...w.sore, ...w.injuries]) hurt.add(a.id);
@@ -40,7 +43,7 @@ async function team(seed) {
     const pos = M.stateRank(d), h = d.goal, g = d.results[`${d.season}:${h.key}`];
     const seven = d.lineup.map((id) => M.byId(d, id)).filter(Boolean);
     rows.push({ seed, y, hit: hurt.size / n0, sore: soreAt / n0, out: outAt / n0, quit, buy: buyAt, rank: pos, met: g?.teamPlace && g.teamPlace <= h.place ? 1 : 0, place: meets ? places / meets : 1,
-      ovr: seven.reduce((s, a) => s + ovr(a.a), 0) / Math.max(1, seven.length), left: all.length });
+      ovr: seven.reduce((s, a) => s + ovr(a.a), 0) / Math.max(1, seven.length), left: all.length, rides });
     M.beginOffseason(d);
     if (d.phase === 'jobs') { if (d.jobs.fired) M.takeJob(d, 0); else M.stayPut(d); }
     (d.prospects ?? []).slice(0, M.slots(d)).forEach((p) => { p.offered = true; });

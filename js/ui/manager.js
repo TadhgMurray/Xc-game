@@ -20,6 +20,8 @@ import { animateRunner, fcText, fcMore } from './career.js';
 import * as TR from './training.js';
 import * as CO from '../game/coaching.js';
 import * as CE from '../game/coachEvents.js';
+import { answerRide } from '../game/busHome.js';
+import { busCard } from './busHome.js';
 import * as W from '../game/workouts.js';
 import * as TUT from './tutorial.js';
 import * as TM from '../game/managerTrack.js';
@@ -302,7 +304,8 @@ function hub(app, d, flash) {
 }
 /** @param {Dynasty} d @param {HTMLElement} b */
 function onHubClick(d, b) {
-  const { grp, talk, ease, easeall, summer, ev } = b.dataset;
+  const { grp, talk, ease, easeall, summer, ev, bus } = b.dataset;
+  if (bus) { const l = answerRide(d, /** @type {import('../game/busHome.js').Kind} */ (bus)); if (l) D.note(d, l.t, l.k); return true; }
   if (ev) { const l = CE.answerEvent(d, ev === 'yes'); if (l) D.note(d, l.t, l.k ?? ''); return true; }
   if (grp) UI.grp = grp === 'jv' ? 'jv' : 'v';
   else if (talk) CO.setTalk(d, CO.talkFor(d) === talk ? null : talk);
@@ -514,7 +517,7 @@ function weekTab(d, e, raceWeek, skipped) {
   const meet = D.meetOf(e), g = UI.grp, v = g === 'v', plan = CO.planOf(d, g), rw = raceWeek && v;
   const wk = W.buildWeek(plan, { raceWeek: rw, through: plan.through }), notes = d.log.slice(0, 8);
   const grps = [['v', `Varsity, ${d.lineup.length}`], ['jv', `JV, ${d.roster.length - d.lineup.length}`]];
-  return `<div class="hub"><div class="week-card">${TUT.link('manager')}${weekHead(d, e, raceWeek, skipped)}${eventCard(d)}${raceWeek && meet?.champ ? talkCard(d) : ''}${soreCard(d)}
+  return `<div class="hub"><div class="week-card">${TUT.link('manager')}${weekHead(d, e, raceWeek, skipped)}${busCard(d)}${eventCard(d)}${raceWeek && meet?.champ ? talkCard(d) : ''}${soreCard(d)}
     <div class="tplan" style="margin-top:14px">${TR.seasonStrip(d)}<div class="seg grp-tabs">${grps.map(([k, l]) => `<button data-grp="${k}" class="${g === k ? 'on' : ''}">${l}</button>`).join('')}</div>${TR.planEditor(mgCtx(d, g), wk, { raceWeek: rw, champ: !!meet?.champ, label: v ? "The racing seven's week" : "Everyone else's week" })}</div>
     <div class="muted" style="font-size:14px" id="risk">${riskLine(d)}</div><div class="btn-row" style="margin-top:16px">${weekButtons(d, raceWeek)}</div></div>
     <div style="display:grid;gap:18px;align-content:start">${TM.inTrack(d) ? MT.entriesPanel(d) + MT.listPanel(d) : ''}${sevenPanel(d)}${teamWorkoutPanel(d)}<div><h3 style="font-size:22px;margin-bottom:8px">Notebook</h3>${logHtml(notes.map((/** @type {{ kind: string, text: string }} */ l) => ({ t: l.text, k: l.kind })))}</div></div></div>`;
