@@ -5,7 +5,7 @@
 // In the behind view the trees are 3D crowns in the one depth-tested picture with the ground (chaseGL.js treeMesh),
 // so a crown is never cut by a sprite's edge and hides, and is hidden by, the land and other crowns pixel by pixel.
 
-/** @typedef {{ roads: any[][], blds: number[][], rails?: number[][] }} OsmFeat the roads, buildings and railroads around a venue (js/data/osm, tools/lidar/osmfeat.py) */
+/** @typedef {{ roads: any[][], blds: number[][], rails?: number[][], water?: number[][] }} OsmFeat the roads, buildings, railroads and open water around a venue (js/data/osm, tools/lidar/osmfeat.py) */
 /** @typedef {{ x0: number, y0: number, z0: number, step: number, nx: number, ny: number, H: Float32Array,
  *   T: Int16Array, nt: number, photo: HTMLCanvasElement | HTMLImageElement | null, bytes: Blob | null,
  *   box: [number, number, number, number], osm: OsmFeat | null }} Lidar
@@ -269,7 +269,20 @@ function decodeOsmBin(u) {
     }
     rails[i] = row;
   }
-  return rails.length ? { roads, blds, rails } : { roads, blds };
+  /** @type {number[][]} */ const water = [];
+  if (p + 1 < u.length) { // (ponds and rivers, where a venue has them)
+    const n = dv.getUint16(p, true); p += 2;
+    for (let i = 0; i < n; i++) {
+      const rings = u[p++], row = [rings];
+      for (let r = 0; r < rings; r++) {
+        const npts = dv.getUint16(p, true); p += 2; row.push(npts);
+        let px = 0, py = 0;
+        for (let j = 0; j < npts; j++) { px += readVar(); py += readVar(); row.push(px / 10, py / 10); }
+      }
+      water.push(row);
+    }
+  }
+  return { roads, blds, ...(rails.length ? { rails } : null), ...(water.length ? { water } : null) };
 }
 const canBin = () => typeof fetch === 'function' && typeof DecompressionStream === 'function' && typeof document !== 'undefined';
 
