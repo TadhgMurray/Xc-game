@@ -297,7 +297,7 @@ export function recordRace(race, opts = {}) {
   /** @type {Recorded} */
   const out = { lines: [] };
   race._records = out;
-  if (race.relay) return out;
+  if (race.relay || race.cuts) return out; // (a guillotine race: its own list, game/cutBook.js)
   const res = race.results().filter((x) => x.r.time != null && isFinite(x.r.time));
   if (!res.length) return out;
   const book = loadBook();

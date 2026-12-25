@@ -19,7 +19,7 @@ const HZ = 4, PIECE = 128;
 
 /** Races it's offered on: not a relay or over barriers (their exchanges and jumps aren't on the tape).
  * @param {Race} race */
-export const offersReplay = (race) => !race.relay && !race.steeple;
+export const offersReplay = (race) => !race.relay && !race.steeple && !race.cuts;
 
 /** A piece of the tape: PIECE samples of n runners. @param {number} n */
 const piece = (n) => ({ s: new Float32Array(PIECE * n), l: new Int16Array(PIECE * n), e: new Uint8Array(PIECE * n), lean: new Uint8Array(PIECE * n), bonk: new Uint8Array(PIECE * n) });

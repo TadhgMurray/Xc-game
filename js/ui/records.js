@@ -5,6 +5,8 @@
 import { esc, store, ordinal, fmtTime } from '../util.js';
 import { DIVISIONS, eventName } from '../data/courses.js';
 import * as R from '../game/records.js';
+import { cutBook } from '../game/cutBook.js';
+import { RULES as CUT_RULES } from '../sim/guillotine.js';
 import { onPage, segButtons, bandPage, tableHtml } from './pageKit.js';
 
 /** @typedef {import('./pageKit.js').App} App */
@@ -88,7 +90,14 @@ function lists(dv, { top, meets, rated, cname, fm }) {
       meets.map((e) => `<tr ${me(!!e.me)}><td>${esc(e.meet)}</td><td class="r">${fm(e.t)}</td><td>${esc(e.n)} <small class="muted">${esc(e.tm)}</small></td><td class="opt muted when">${esc(when(e))}</td></tr>`), ''))}</div>` : ''}
     <div>${h3(`Championship history${cname ? `: ${esc(cname)}` : ''}`, table(['Season', 'Meet', ['Place', 'class="r"'], ['Time', 'class="r"'], ['Course', 'class="opt"']],
       R.championshipHistory().map((h) => `<tr ${me(h.place === 1)}><td class="muted">${h.season} <small>${esc(h.label)}</small></td><td>${esc(h.meet)}${h.track && h.event ? ` <small class="muted">${eventName(h.event)}</small>` : ''}</td><td class="r"><b>${ordinal(h.place)}</b>${h.of ? ` <small class="muted">of ${h.of}</small>` : ''}</td><td class="r">${h.time ? R.fmtMark(h.time, h.track) : '—'}</td><td class="opt">${esc(h.course)}</td></tr>`),
-      muted('No championship races yet.')))}</div>`;
+      muted('No championship races yet.')))}</div>${cutList()}`;
+}
+
+/** Guillotine races, a list of their own: nothing here until you've run one. */
+function cutList() {
+  const b = Object.entries(cutBook());
+  return b.length ? `<div>${h3('Guillotine races', table(['Rules', ['Races', 'class="r"'], ['Wins', 'class="r"'], ['Best place', 'class="r"'], ['Most cuts survived', 'class="r"']],
+    b.map(([k, t]) => (t ? `<tr><td>${CUT_RULES[/** @type {import('../sim/guillotine.js').CutRule} */ (k)].label}</td><td class="r">${t.n}</td><td class="r">${t.wins}</td><td class="r"><b>${ordinal(t.best)}</b> <small class="muted">of ${t.of}</small></td><td class="r">${t.cuts} of ${t.all}</td></tr>` : '')), ''))}</div>` : '';
 }
 
 /** @param {App} app */

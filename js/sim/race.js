@@ -43,6 +43,7 @@ export { Track, gradeFactor, VENUE_WIND, scoreTeams };
  * @property {number|null} [goal] the place the player is aiming for
  * @property {boolean} [raceDay] everyone fit and rested, no good or bad days (it's down to tactics)
  * @property {string} [relay]
+ * @property {import('./guillotine.js').CutRule} [cuts] a guillotine race (CutRace): its rules
  * @property {Wind|null} [wind]
  * @property {false} [weather] keep the weather fixed
  * @property {Forecast|null} [forecast] a forecast made earlier (the career meet preview)
@@ -328,6 +329,8 @@ export class Race {
   get leader() { return this.order.find((r) => !r.done || r.place === 1) ?? this.order[0]; }
   /** @returns {import('./relay.js').RelayDef|null} a relay's legs (RelayRace) */
   get relay() { return null; }
+  /** @returns {import('./guillotine.js').Cut[]|null} a guillotine race's cuts (CutRace) */
+  get cuts() { return null; }
 
   // --- pacing helpers ----------------------------------------------------
   /**

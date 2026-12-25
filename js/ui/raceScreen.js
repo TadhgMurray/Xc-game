@@ -32,6 +32,7 @@ import { hasJumps, jumpCue } from './raceJump.js';
 import { hasRolls, letGo, TOP_SPEED } from './raceRoll.js';
 import { callPack, hasCalls } from '../sim/packCall.js';
 import { Targets, offersTargets } from '../game/targets.js';
+import { CutHud, cutBoard, outHtml } from './cutHud.js';
 import { Rival, offersRival, pickRival } from '../game/raceRival.js';
 
 /** @type {{ hold?: boolean, screen?: unknown } | null} the frame-by-frame hook for tools/film.cjs (?film in the URL) */
@@ -185,6 +186,7 @@ export class RaceView {
     this._cdTimer = undefined;
     race.moments = offersMoments(race, mode, this.mp); // the race's questions (sim/moments.js)
     this.card = new MomentCard(this.root);
+    this.cutHud = race.cuts ? new CutHud(race, this.root) : null; // (a guillotine race)
     this.mineId = this.myTeam ?? this.P?.teamId ?? null;
     this.hasMine = !!this.mineId && race.runners.filter((r) => r.teamId === this.mineId).length > 1;
     /** @type {ResizeObserver | null} */
@@ -489,6 +491,7 @@ export class RaceView {
       if (toGo < 300) sc += 4; else if (toGo < 800) sc += 1.5;
       if (this.hasMine && r.teamId === this.mineId) sc += 2.5;
       if (i < 3) sc += 1.5;
+      if (this.cutHud) sc += this.cutHud.heat(r);
       if (r === scene.follow) sc += 1.5;
       if (sc > bs) { bs = sc; pick = r; }
     });
@@ -512,6 +515,7 @@ export class RaceView {
   }
   /** @param {Runner} r */
   why(r) {
+    if (r.out) return `out at cut ${r.out.cut.k}, ${ordinal(r.place)}`;
     if (r.done) return `finished ${ordinal(r.place)}, ${fmtTime(r.time)}`;
     if (this.battleGap(r) < 3) return `fighting for ${ordinal(r.curPlace)}`;
     if (this.race.D - r.s < 300) return `${ordinal(r.curPlace)}, closing on the line`;
@@ -530,6 +534,7 @@ export class RaceView {
   }
   feedHtml() {
     const { race } = this, last = race.finishers.slice(-4).reverse(), W0 = race.finishers[0];
+    if (!last.length && race.cuts) return outFeed(race);
     if (!last.length) return `<div class="fr gap">No finishers yet</div>`;
     return last.map((r) => {
       let cls = '';
@@ -543,7 +548,7 @@ export class RaceView {
     const live = race.order.filter((r) => !r.done).length, k = sc.findIndex((x) => x.teamId === mineId);
     return sc.slice(0, 3).map((x, i) => `<span class="${x.teamId === mineId ? 'me' : ''}"><b>${i + 1}</b> ${esc(race.teams[x.teamId].short)} ${x.score}</span>`).join('')
       + (k > 2 ? `<span class="me"><b>${k + 1}</b> ${esc(race.teams[sc[k].teamId].short)} ${sc[k].score}</span>` : '')
-      + `<span class="muted">${race.finishers.length} in, ${live} out</span>`;
+      + `<span class="muted">${race.cuts && !race.finishers.length ? `${live} still in it` : `${race.finishers.length} in, ${live} out`}</span>`;
   }
   spectate = () => {
     this.mp?.spectate?.(); this.state.spectating = true;
@@ -693,11 +698,12 @@ export class RaceView {
     this.setTxt('clock', el.clock, fmtTime(race.t, 0));
     const pf = state.spectating && P ? P : focus;
     this.setTxt('place', el.place, String(pf.done ? pf.place : pf.curPlace));
-    this.setTxt('pace', el.pace, focus.done ? `${shortName(focus.ath)}, ${fmtTime(focus.time)}` : `${focus.isPlayer ? 'Pace' : shortName(focus.ath)} ${this.pace(focus.v)}`);
+    this.setTxt('pace', el.pace, focus.done ? `${shortName(focus.ath)}, ${focus.out ? 'out' : fmtTime(focus.time)}` : `${focus.isPlayer ? 'Pace' : shortName(focus.ath)} ${this.pace(focus.v)}`);
     if (this.mode === 'player' && P && !state.spectating) {
       if (this.mp?.hud) this.mp.hud(dt); else this.playerHud(P);
     }
     this.desk?.update(dt);
+    this.cutHud?.update(P, focus, state.spectating);
     const quiet = !!P?.done || state.spectating, mine = this.plan && !quiet ? this.plan.text : '';
     if (this.plan) this.planCall.show(mine);
     if (this.myCoach) this.coachCall.show(quiet || mine ? '' : this.myCoach.text);
@@ -707,7 +713,8 @@ export class RaceView {
   where(focus) {
     const { race, el } = this, s = clamp(focus.s, 0, race.D), sec = race.track.sectionAt(s);
     let fin = null;
-    if (focus.done) fin = focus.isPlayer ? 'Finished' : `${shortName(focus.ath)} finished ${ordinal(focus.place)}`;
+    if (focus.out) fin = `Out at cut ${focus.out.cut.k}`;
+    else if (focus.done) fin = focus.isPlayer ? 'Finished' : `${shortName(focus.ath)} finished ${ordinal(focus.place)}`;
     if (race.course.track) { this.lapHud(focus, s, sec.name, fin); return; }
     this.setTxt('sec', el.sec, sec.name);
     const nx = /** @type {{ name: string, start: number } | null} */ (race.track.nextSection(s));
@@ -782,7 +789,7 @@ export class RaceView {
   /** the answer to the race's question: a tap on its card, or Y / X @param {boolean} yes */
   answer(yes) { if (this.P && !this.state.paused) this.card.answer(this.race, this.P, yes); }
   board() {
-    const html = boardHtml(this.race, this.state.tab === 'team', this.myTeam ?? this.P?.teamId, this.myTeam, this.rival?.r);
+    const html = this.cutHud ? cutBoard(this.race, this.state.spectating || !this.P ? this.scene.follow : this.P) : boardHtml(this.race, this.state.tab === 'team', this.myTeam ?? this.P?.teamId, this.myTeam, this.rival?.r);
     // (your row put in sight at the start of the next frame, before anything is written: read now, just after the rows
     // were, the page was laid out again there and then, a millisecond or two every quarter second)
     if (this._hud.board !== html) { this._hud.board = html; setHtml(this.el.rows, html); this.showMe = true; }
@@ -963,7 +970,7 @@ export class RaceView {
   playerDone() {
     const { state, race, P, mp } = this;
     state.playerDoneShown = true;
-    const ov = this.overlay(mp?.doneHtml?.() ?? doneHtml(race, /** @type {Runner} */ (P)));
+    const ov = this.overlay(mp?.doneHtml?.() ?? (P?.out ? outHtml(P) : doneHtml(race, /** @type {Runner} */ (P))));
     ov.style.background = 'rgba(6,7,6,.25)';
     ov.onclick = (e) => {
       const o = hit(e, '[data-o]')?.dataset.o;
@@ -972,6 +979,9 @@ export class RaceView {
     };
   }
 }
+
+/** the last to go out, newest first (a guillotine race, before anyone is home) @param {Race} race */
+const outFeed = (race) => race.standings().filter((r) => r.out).slice(0, 4).map((r) => `<div class="fr ${r.isPlayer ? 'me' : ''}"><span class="p">${r.place}</span><span class="sw" style="background:${r.team?.colors[0] ?? '#888'}"></span><span class="nm">${esc(shortName(r.ath))} <small>${esc(r.team?.short ?? '')}</small></span><span class="t">Cut ${r.out?.cut.k}</span></div>`).join('') || '<div class="fr gap">Nobody out yet</div>';
 
 /** the results' buttons (made here, so they don't hold on to the race's screen)
  * @param {NonNullable<RaceOpts['again']>} again @param {LastRun | null} last */

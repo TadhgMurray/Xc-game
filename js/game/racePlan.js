@@ -19,7 +19,7 @@ const WARN = 60, EARLY = 60, LATE = 180, AFTER = 400;
 const HARD = 1.1;
 
 /** One person's race with a profile to plan on. @param {Race} race */
-export const offersPlan = (race) => !!race.player && race.humans.length === 1 && !race.online && !race.relay && !race.course.track && race.D >= 1500;
+export const offersPlan = (race) => !race.cuts && !!race.player && race.humans.length === 1 && !race.online && !race.relay && !race.course.track && race.D >= 1500;
 
 /** Where a flag asked for at s goes, or null when there's no room for it. @param {Flag[]} flags the others @param {number} s @param {number} D */
 export function placeFor(flags, s, D) {

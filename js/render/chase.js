@@ -17,6 +17,7 @@ import { ChaseScenery } from './chaseScenery.js';
 import { chasePlanSteps } from './chasePlan.js';
 import { backdrop } from './chaseBaked.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
+import { gateItems } from './cutGate.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, arch, ROPE, EX, inF, dropAt, underBridge,
   railings } from './chaseProps.js';
 import { drawRunner } from './chaseRunner.js';
@@ -1727,6 +1728,7 @@ export class ChaseView {
       items.push(...chaseInfieldItems(this, cs, sMax)); // the discus cage
     } else this.courseItems(items, cs, sMax);
     if (race.steeple) items.push(...chaseItems(this, cs, sMax));
+    gateItems(this, items, cs, sMax); // a guillotine race's cuts
     if (D > cs && D < sMax) items.push({ s: D, k: 'finish' });
     for (const r of race.runners) r._sx = null;
     if (sc.ghost) sc.ghost._sx = null;
