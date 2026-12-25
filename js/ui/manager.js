@@ -604,16 +604,21 @@ function summerCard(d) {
   };
   return `<div class="decide"><span class="label">Pick a summer</span>${on ? '' : '<p class="muted">You set the miles yourself just now. Picking one puts the coach\'s plan back on.</p>'}<div class="dopts three summers">${Object.entries(CO.SUMMERS).map(opt).join('')}</div></div>`;
 }
-/** The numbers on the summers, filled in once the page is up, one a moment. @param {Dynasty} d */
+/** The numbers on the summers, filled in once the page is up, a few milliseconds' work at a time. @param {Dynasty} d */
 function guessSummers(d) {
   const el = /** @type {HTMLElement | undefined} */ ([...document.querySelectorAll('[data-guess]')].find((x) => !x.textContent));
   if (!el) return;
-  setTimeout(() => {
-    if (!el.isConnected) return;
-    const k = /** @type {import('../game/coaching.js').SummerKey} */ (el.dataset.guess), n = CO.summerGuess(d, k);
-    GUESS.set(guessKey(d, k), n); el.textContent = guessText(d, n);
+  const k = /** @type {import('../game/coaching.js').SummerKey} */ (el.dataset.guess), key = guessKey(d, k);
+  let sum = 0, i = 0;
+  const step = () => {
+    if (!el.isConnected || guessKey(d, k) !== key) return;
+    sum += CO.summerOnce(d, k, i++);
+    if (i < CO.GUESSES) { setTimeout(step, 20); return; }
+    const n = Math.round(sum / CO.GUESSES);
+    GUESS.set(key, n); el.textContent = guessText(d, n);
     guessSummers(d);
-  }, 60);
+  };
+  setTimeout(step, 40);
 }
 /** @param {Dynasty} d */
 function soreCard(d) {

@@ -297,16 +297,20 @@ export function easeOff(a, on) {
  * How many would be sore or hurt when the season starts, on one of the summers: what's left of it run a few times over on
  * copies, with luck of its own. @param {Team} d @param {SummerKey} k @param {number} [n]
  */
-export function summerGuess(d, k, n = 6) {
+export function summerGuess(d, k, n = GUESSES) {
   let out = 0;
-  for (let i = 0; i < n; i++) {
-    const rng = new RNG(hashStr(`${d.seed}:${d.season}:${d.wi}:summer:${i}`));
-    const t = /** @type {Team} */ ({ ...d, auto: true, summer: { s: d.season, k }, plan: newPlan('base', 0), jv: newPlan('base', 0),
-      roster: d.roster.map((a) => ({ ...a, a: { ...a.a }, miHist: [...(a.miHist ?? [])], ...(a.plan ? { plan: { ...a.plan } } : {}) })) });
-    for (applyTeamAuto(t); inSummer(t); t.wi++, applyTeamAuto(t)) for (const a of t.roster) runnerWeek(t, a, { rng, raceWeek: false, rep: { settled: [], freelance: [], sore: [], fedUp: [], quit: [] } });
-    out += t.roster.filter((a) => a.sore || a.injury > 0).length / n;
-  }
-  return Math.round(out);
+  for (let i = 0; i < n; i++) out += summerOnce(d, k, i);
+  return Math.round(out / n);
+}
+/** how many times over */
+export const GUESSES = 6;
+/** One of those times: how many sore or hurt at the end of it. @param {Team} d @param {SummerKey} k @param {number} i */
+export function summerOnce(d, k, i) {
+  const rng = new RNG(hashStr(`${d.seed}:${d.season}:${d.wi}:summer:${i}`));
+  const t = /** @type {Team} */ ({ ...d, auto: true, summer: { s: d.season, k }, plan: newPlan('base', 0), jv: newPlan('base', 0),
+    roster: d.roster.map((a) => ({ ...a, a: { ...a.a }, miHist: [...(a.miHist ?? [])], ...(a.plan ? { plan: { ...a.plan } } : {}) })) });
+  for (applyTeamAuto(t); inSummer(t); t.wi++, applyTeamAuto(t)) for (const a of t.roster) runnerWeek(t, a, { rng, raceWeek: false, rep: { settled: [], freelance: [], sore: [], fedUp: [], quit: [] } });
+  return t.roster.filter((a) => a.sore || a.injury > 0).length;
 }
 
 /** @param {Team} d @returns {Phase} */
