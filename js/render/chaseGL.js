@@ -398,6 +398,7 @@ export class GroundGL {
   /** the ground drawn and not yet copied over (only in a test: copyTest.js) */ owed = false;
   /** pictures paled by the shader (HAZED; null: each thing's colors worked out on the page, to compare: tools/gpucount.cjs)
    * @type {{ sky: number } | null} sky: the haze's color (hexInt), this frame's */ hazed = { sky: 0 };
+  /** what stands still drawn from its faces, worked out once (kept.js; null: drawn afresh, to compare) @type {object | null} */ kept = {};
   /** the palette pass done here too, a trial (oneGL.js) @type {import('./oneGL.js').OneGL | null} */ one = null;
   atlasSz = 2048; atlasH = 2048; fno = 0; spx = 0; sn = 0;
   /** where the next goes @type {number} */ ax = 4; /** @type {number} */ ay = 0;
@@ -866,7 +867,7 @@ export class GroundGL {
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform2f(this.su.uSize, W, H);
-    { const k = this.hazed?.sky ?? 0; gl.uniform3f(this.su.uSky, k >> 16, (k >> 8) & 255, k & 255); }
+    { const k = this.hazed?.sky ?? 0; gl.uniform3f(/** @type {any} */ (this.su).uSky, k >> 16, (k >> 8) & 255, k & 255); }
     gl.activeTexture(gl.TEXTURE0); gl.uniform1i(this.su.t, 0);
     gl.bindVertexArray(this.svao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.sbuf);

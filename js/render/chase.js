@@ -5,6 +5,7 @@
 // stand by the course in chaseProps.js, the track's scenery in trackScenery.js.
 
 import { COPY_TEST } from './copyTest.js';
+import { drawKept, keep } from './kept.js';
 import { clamp, hexInt, mix, shade, RNG } from '../util.js';
 import { angDiff } from '../sim/plan.js';
 import { figuresOf } from '../sim/relay.js';
@@ -76,7 +77,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
  * @typedef {Place & ({ k: 'tree', t: Tree } | { k: 'runner', r: Drawn } | { k: 'mast' | 'board', p: number }
  *   | { k: 'fan', m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string } | { k: 'stake' | 'rope', side: number }
  *   | { k: 'km', n: number } | { k: 'hay' | 'mill', f: Feature }
- *   | { k: 'scn', draw: (ctx: CanvasRenderingContext2D, fog: Fog, it: Place) => void }
+ *   | { k: 'scn', draw: (ctx: CanvasRenderingContext2D, fog: Fog, it?: any, w?: any) => void }
  *   | { k: 'steeple', J: import('./steeple.js').Jump } | { k: 'cage' | 'wbar' } | { k: 'finish' })} Item
  */
 /**
@@ -1590,6 +1591,11 @@ export class ChaseView {
         continue;
       }
       // the rest goes in too where all it draws can (sprites, rectangles, shapes), hidden by the ground the same way
+      const K = /** @type {any} */ (it);
+      if (K.faces && gl.kept) { // (what stands still, its faces worked out once: kept.js)
+        if (K.faces === true) K.faces = keep(this, (w, c, fg) => K.draw(c, fg, it, w));
+        if (K.faces && drawKept(gl, this, K.faces, F.fog, rec.base)) continue;
+      }
       if (it.k !== 'finish' || !this.sc.course.track) {
         rec.begin(DD[i] - 0.6); rec.flat = /** @type {any} */ (it).flat === true;
         this.item(it, F3);
