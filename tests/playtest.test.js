@@ -66,3 +66,35 @@ test('out on your own in front, the splits say how far clear you are', () => {
   assert.ok(said.length > 1, 'you led');
   assert.match(said.at(-1), /you're 1st, [\d.]+ s clear\./);
 });
+
+test('no tree or bush stands inside the tapes, on any part of the course it is near', async () => {
+  const { ChaseView } = await import('../js/render/chase.js'), { chasePlan } = await import('../js/render/chasePlan.js');
+  const { loadLidar, lidarPending, lidarOf } = await import('../js/render/lidar.js');
+  const { COURSES, raceDistance } = await import('../js/data/courses.js'), { Race } = await import('../js/sim/race.js');
+  const { makeField, scoringFor } = await import('../js/game/fields.js'), { RNG } = await import('../js/util.js');
+  // (where laps run side by side the start of one is far wider than the other: 19 trunks stood in the 5K's start here)
+  for (const [id, divKey] of [['angelmounds', 'hsB'], ['iveyredmon', 'colM'], ['wollaton', 'colW']]) {
+    loadLidar(id); while (lidarPending(id)) await new Promise((r) => setTimeout(r, 20));
+    assert.ok(lidarOf(id), id);
+    const course = COURSES.find((c) => c.id === id), f = makeField(new RNG(3), { divKey, nTeams: 4 });
+    const race = new Race({ course, divKey, distance: raceDistance(course, divKey), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: 3 });
+    const cv = Object.create(ChaseView.prototype), tr = race.track;
+    cv.sc = { race, track: tr, course, theme: course.theme, treeKinds: [course.theme.trees], follow: race.runners[0], timeScale: 1 };
+    Object.assign(cv, chasePlan(race.plan), { geom: null, indoor: false, aTrees: new Map() });
+    cv.plant();
+    let n = 0;
+    for (const cell of cv.aTrees.values()) for (const t of cell) {
+      n++;
+      for (let s = 0; s <= tr.D; s += 2) {
+        const p = (tr.offset + s) % tr.lap;
+        assert.ok(Math.hypot(cv.X[p] - t.x, cv.Y[p] - t.y) >= tr.widthAt(s) / 2, `${id}: a tree on the course at ${s} m`);
+      }
+    }
+    assert.ok(n > 1000, id);
+  }
+});
+
+test('no stretch of a course goes by a working name', async () => {
+  const { COURSES } = await import('../js/data/courses.js');
+  for (const c of COURSES) for (const x of c.s ?? []) assert.ok(!/\b[A-Z]{4,}\b/.test(x[2]), `${c.id}: ${x[2]}`);
+});
