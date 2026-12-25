@@ -2460,7 +2460,7 @@ export const XC_COURSES_2 = [
     // scale. The route is traced along those same trails, lanes and field edges on the NAIP photo and the lidar ground (4879 m traced,
     // stretched 2.5% to 5000 m). In the open fields the line between the marked trees is approximate. The first part joins the finish back
     // to the start and is run only in races longer than 5000 m
-    lap: 5452, dist: { hs: 5000 }, rough: 1.02, mud: 0.35, temp: 10, weather: 'partly',
+    lap: 5452, dist: { hs: 5000 }, rough: 1.02, mud: 0.35, temp: 10, weather: 'overcast',
     elev: [[0, 49.6], [20, 50.4], [40, 51.4], [60, 51.9], [80, 51.8], [100, 51.1], [120, 49.9], [140, 48.3], [160, 47.2], [180, 46.5],
       [200, 46.6], [220, 46.5], [240, 46.5], [260, 46.5], [280, 46.9], [300, 47.5], [320, 47.7], [340, 47.8], [360, 47.9], [380, 48.0],
       [400, 47.7], [420, 47.6], [440, 47.7], [460, 47.8], [480, 48.2], [500, 48.1], [520, 47.6], [540, 46.9], [560, 46.5], [580, 46.8],
