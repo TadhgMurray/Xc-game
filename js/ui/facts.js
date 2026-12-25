@@ -11,9 +11,9 @@ export const factsRow = (xs) => `<dl class="facts-row">${xs
   .map((x) => (x && x[1] != null && x[1] !== '' ? `<div><dt>${esc(x[0])}</dt><dd>${esc(String(x[1]))}</dd></div>` : ''))
   .join('')}</dl>`;
 
-// The status lines with a pecking order: a jump to time first (it's gone in a few strides), then a warning, then a call to kick, then the ground
+// The status lines with a pecking order: a jump to time first (it's gone in a few strides), then a warning, then a call to kick, then a cut coming up (a guillotine race), then the ground
 // under you (how a jump went, your team's answer, a small target, hill, barrier), then whatever came first. That one is shown big; the rest share a line.
-const RANK = [/class="jump tap"/, /class="[^"]*warn/, /class="[^"]*kick/, /class="jump tap/, /class="call news/, /class="tgt/, /class="[^"]*(hill|jump|water)/];
+const RANK = [/class="jump tap"/, /class="[^"]*warn/, /class="[^"]*kick/, /class="jump tap/, /class="cut near/, /class="call news/, /class="tgt/, /class="[^"]*(hill|jump|water)/];
 /** @param {string[]} st */
 export function statusHtml(st) {
   if (!st.length) return '';

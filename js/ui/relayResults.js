@@ -3,7 +3,7 @@
 import { factsRow } from './facts.js';
 import { esc, fmtGap as gapRaw, fmtTime as fmtRaw, ordinal } from '../util.js';
 import { shortName } from '../sim/athlete.js';
-import { heroHtml, continueButtons, weatherText, raceTitle } from './results.js';
+import { heroHtml, goHtml, continueButtons, weatherText, raceTitle } from './results.js';
 import { bandPage, tableHtml } from './pageKit.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
@@ -71,15 +71,15 @@ export function relayReport(race) {
   return out;
 }
 
-/** @param {App} app @param {Race} race @param {{ onContinue?: (race: Race) => void, continueLabel?: string }} o */
-export function showRelayResults(app, race, { onContinue, continueLabel = 'Continue' }) {
+/** @param {App} app @param {Race} race @param {{ onContinue?: (race: Race) => void, continueLabel?: string, again?: import('./results.js').Again }} o */
+export function showRelayResults(app, race, { onContinue, continueLabel = 'Continue', again }) {
   const { res, R, legs, P, W, mine } = relayOf(race);
   const best = R.legs.map((_d, k) => Math.min(...res.map(({ r }) => legs(r)[k] ?? Infinity)));
   const winners = esc(W?.team?.name ?? '');
   const hero = P?.time
     ? heroHtml(P.place, ordinal(P.place).replace(/\d+/, ''), fmtTime(P.time), `<div class="muted">${esc(P.team?.name ?? '')}, ${
-      P.place === 1 ? 'Winners' : `+${fmtGap(P.time - (W?.time ?? 0))} to ${winners}`}${mine >= 0 ? `, your leg ${split(legs(P)[mine])}` : ''}</div>`, continueLabel)
-    : heroHtml(1, 'st', `${winners}, ${W ? fmtTime(W.time ?? 0) : fmtRaw(undefined, 2)}`, `<div class="muted">${esc(R.name)}</div>`, continueLabel);
+      P.place === 1 ? 'Winners' : `+${fmtGap(P.time - (W?.time ?? 0))} to ${winners}`}${mine >= 0 ? `, your leg ${split(legs(P)[mine])}` : ''}</div>`, goHtml('res-go', continueLabel, again))
+    : heroHtml(1, 'st', `${winners}, ${W ? fmtTime(W.time ?? 0) : fmtRaw(undefined, 2)}`, `<div class="muted">${esc(R.name)}</div>`, goHtml('res-go', continueLabel, again));
   /** @type {(string | readonly [string, string])[]} */
   const cols = ['Pl', 'Team', ['Time', 'class="r"'], ['Gap', 'class="r"'],
     ...R.legs.map((d, k) => /** @type {const} */ ([`Leg ${k + 1}<br><small class="muted">${d} m</small>`, 'class="r"']))];
@@ -98,7 +98,7 @@ export function showRelayResults(app, race, { onContinue, continueLabel = 'Conti
     body: `${hero}
       <div><h3 style="font-size:26px;margin-bottom:10px">Race report</h3><div class="report">${relayReport(race).map((p) => `<p>${esc(p)}</p>`).join('')}</div></div>
       <div><h3 style="font-size:26px;margin-bottom:10px">Splits</h3><p class="muted" style="margin:0 0 8px;font-size:14px">★ fastest on the leg</p>${tableHtml(cols, rows, 'res')}</div>
-      <div class="btn-row"><button class="btn go" id="res-go2">${esc(continueLabel)}</button></div>`,
+      <div class="btn-row">${goHtml('res-go2', continueLabel, again)}</div>`,
   });
-  continueButtons(app, race, onContinue);
+  continueButtons(app, race, onContinue, again);
 }

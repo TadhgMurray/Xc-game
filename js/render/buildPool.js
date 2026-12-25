@@ -4,7 +4,7 @@
 // the page on its own clock), or when the answer is wanted at once (sync), the job runs here instead, as it always did:
 // the same numbers either way.
 
-import { JOBS } from './buildJobs.js';
+import { JOBS, PACK } from './buildJobs.js';
 import { driving } from './ground.js';
 
 /** yielded by a making that is waiting on the worker: nothing more to do this frame (GroundGL.more, ChaseView.warmUp) */
@@ -79,13 +79,42 @@ export function warmWorkers() {
  * @returns {Job}
  */
 export function job(name, args) {
+  const k = early.findIndex((j) => j.name === name && same(j.args, args));
+  if (k >= 0) { const [j] = early.splice(k, 1); j.t0 = performance.now(); return j; }
   /** @type {Job} */ const j = { name, args, done: false, sent: false, t0: performance.now() };
   const o = driving() ? null : worker(); // (wanted at once: made here when waited on)
   if (o) {
     const id = ++seq;
-    try { o.w.postMessage({ id, name, args }); j.sent = true; o.n++; pend.set(id, Object.assign(j, { at: o })); } catch (e) { console.warn('build job not sent', e); }
+    try {
+      // (what is packed is made for the sending, and moved; the rest is the page's, and copied)
+      const p = PACK[name]?.(args);
+      if (p) o.w.postMessage({ id, name, args: p.args, packed: true }, { transfer: p.move });
+      else o.w.postMessage({ id, name, args });
+      j.sent = true; o.n++; pend.set(id, Object.assign(j, { at: o })); } catch (e) { console.warn('build job not sent', e); }
   }
+  if (EARLY) { early.push(j); if (early.length > 8) early.shift(); }
   return j;
+}
+/** jobs started before the race that may want them (groundAhead.js), kept till one asks for the very same @type {Job[]} */
+const early = [];
+let EARLY = false;
+/** f run, the jobs it starts kept for whoever asks for the same job next @template T @param {() => T} f @returns {T} */
+export function ahead(f) { EARLY = true; try { return f(); } finally { EARLY = false; } }
+/** the jobs kept (for the tests) */
+export const jobs = () => early;
+/** the jobs kept let go */
+export const dropEarly = () => { early.length = 0; };
+/** whether two jobs' arguments are the same, number for number @param {any} a @param {any} b @returns {boolean} */
+export function same(a, b) {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || a.constructor !== b.constructor) return false;
+  if (typeof a.length === 'number') { // (an array, plain or typed)
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if ((a[i] !== b[i] || a[i] === 0) && !same(a[i], b[i])) return false; // (0 is not -0)
+    return true;
+  }
+  const ks = Object.keys(a);
+  return ks.length === Object.keys(b).length && ks.every((k) => k in b && same(a[k], b[k]));
 }
 
 /**

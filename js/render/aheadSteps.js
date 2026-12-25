@@ -1,0 +1,52 @@
+// What ahead.js does in the spare time, in a chunk of its own (it needs the whole behind view's code).
+
+import { Track } from '../sim/track.js';
+import { buildPlan } from '../sim/plan.js';
+import { clamp } from '../util.js';
+import { aerialWorld } from './aerialWorld.js';
+import { ChaseView } from './chase.js';
+import { GroundGL, landOf } from './chaseGL.js';
+import { chasePlanSteps } from './chasePlan.js';
+import { lidarOf } from './lidar.js';
+import { keepPlanted } from './planted.js';
+import { meshOfSteps } from './solids.js';
+import { treeKindsOf } from './backdrop.js';
+
+/**
+ * The course laid out and planted as ChaseView.buildSteps does it, and the jobs GroundGL.buildSteps then starts, started:
+ * a view that is never drawn. @param {any} course @param {number} D @param {number} n runners
+ * @returns {Generator<unknown, void>}
+ */
+export function* aheadSteps(course, D, n) {
+  const track = new Track(course, D, { startWidth: clamp(16 + n * 0.32, 24, 90) }); // (as Race has it)
+  yield;
+  const plan = buildPlan(course, track);
+  yield;
+  const v = Object.create(ChaseView.prototype);
+  Object.assign(v, { gnd: null, open: null, aTrees: new Map(), blocks: [], raised: [], fields: [], geom: null, indoor: false },
+    yield* chasePlanSteps(plan, !!course.exact));
+  v.sc = { course, track, race: { plan, track }, theme: course.theme, treeKinds: treeKindsOf(course.theme) };
+  v.scn = { aerial: aerialWorld(course, plan) };
+  let was = { ...v };
+  const news = () => { const o = /** @type {Record<string, any>} */ ({}); for (const k in v) if (Object.hasOwn(v, k) && v[k] !== was[k]) o[k] = v[k]; was = { ...v }; return o; };
+  yield* v.plantSteps();
+  // (handed over as soon as it is planted, and each further part once whole: the race may start at any moment)
+  /** @type {Record<string, any>} */ const made = { aTrees: v.aTrees, ...news() };
+  keepPlanted({ plan, land: lidarOf(course.id), theme: course.theme, kinds: v.sc.treeKinds, track }, made);
+  const gl = Object.create(GroundGL.prototype);
+  if (v.gnd) {
+    gl.v = v; gl._pix = undefined; gl.land = landOf(v);
+    gl.nearJob();
+    gl.osmJob();
+    yield;
+  }
+  yield* v.builtSteps();
+  Object.assign(made, news());
+  if (!v.gnd) return;
+  // (not where there is a photograph: the trees are colored from it, and drawn small for them it would be drawn by a shade
+  // differently for the ground's own color after: GroundGL.photoTint)
+  if (!lidarOf(course.id)?.photo) yield* gl.treeJob();
+  // what is built there, as meshes (last: the workers' jobs are longer)
+  const L = v.structs ?? [];
+  if (L.length) made.structM = { n: L.length, M: [yield* meshOfSteps(L, false), yield* meshOfSteps(L, true)] };
+}

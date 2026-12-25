@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 const { COURSES } = await import('../js/data/courses.js');
 const { Track } = await import('../js/sim/track.js');
-const { mtsacMeter, mtsacEdge, mtsacFenced, mtsacItems, coursePaint } = await import('../js/render/mtsacProps.js');
+const { mtsacMeter, mtsacEdge, mtsacFenced, mtsacItems, coursePaint, stadiumInfield } = await import('../js/render/mtsacProps.js');
 
 const { buildPlan } = await import('../js/sim/plan.js');
 
@@ -44,7 +44,7 @@ test('the road\'s lines are painted on the road, each time around', () => {
   }
 });
 
-test('the bridge over Lot L, the tower and the stands come at their course meters, however far into the race', () => {
+test('what is drawn beside the course comes at its course meters, however far into the race', () => {
   const at = (/** @type {number} */ D, glv = false) => {
     const tr = trackOf(D), v = /** @type {any} */ ({ sc: { track: tr, course }, lap: LAP, X: new Float32Array(LAP).fill(1e6), Y: new Float32Array(LAP), hwL: new Float32Array(LAP),
       cam: { x: 0, y: 0 }, at: () => ({ x: 0, y: 0, tx: 1, ty: 0 }), glv, side: () => [0, 0], sideTo: (/** @type {any} */ _a, /** @type {any} */ _o, /** @type {number[]} */ out) => { if (out) out[0] = out[1] = 0; return out ?? [0, 0]; }, hw: () => 5 });
@@ -58,8 +58,7 @@ test('the bridge over Lot L, the tower and the stands come at their course meter
   for (const D of RACES.slice(2)) {
     const n = at(D);
     assert.deepEqual([...at(D, true)].sort(), [...n].sort(), 'the same kept from frame to frame as made afresh');
-    // (the last lap is whole in every race: everything of the 3-mile's is there, and nothing anywhere else)
-    for (const p of [2596, 3634, 3652, 4251, 4494]) { assert.ok(hs.has(p)); assert.ok(n.has(p), `${D} m: nothing at ${p}`); }
+    // (the stands, the bridge over Lot L and the tower are solids of their own: structures.test.js)
     const extra = [...n.keys()].filter((p) => p > 2 && !hs.has(p));
     assert.deepEqual(extra.slice(0, 5), [], `${D} m: things where the 3-mile has none`);
   }
@@ -70,5 +69,19 @@ test('the course drawing\'s surface at a course meter is the one run on there, i
   for (const D of RACES) {
     const tr = trackOf(D), plan = buildPlan(course, tr);
     for (let p = 0; p < LAP; p++) if (D - LAP + p >= 0) assert.equal(plan.terrL[p], tr.terr[tr.idx(D - LAP + p)], `${D} m at course meter ${p}`);
+  }
+});
+
+test('the red ground inside the stadium\'s oval is the oval\'s, not the hills\', in every race', () => {
+  // (worked out by race meters, it once took in most of the course in the races of more than a lap)
+  for (const D of RACES) {
+    const tr = trackOf(D), P = buildPlan(course, tr);
+    const at = (/** @type {number} */ s) => { const p = tr.lapPos(s); return { x: P.X[p], y: P.Y[p], tx: P.TX[p], ty: P.TY[p] }; };
+    const v = /** @type {any} */ ({ sc: { track: tr, course }, hw: () => 5, at, side: (/** @type {any} */ a, /** @type {number} */ o) => [a.x + a.ty * o, a.y - a.tx * o] });
+    const red = /** @type {any} */ (stadiumInfield(v)).red;
+    for (const k of [0, 1]) {
+      const q = red.map((/** @type {number[]} */ r) => r[k]), size = Math.max(...q) - Math.min(...q);
+      assert.ok(size > 60 && size < 260, `${D} m: ${Math.round(size)} m across`);
+    }
   }
 });

@@ -17,7 +17,7 @@ import { SIDE } from './sceneryShared.js';
 /** @typedef {[number, number, number]} Vec3 */
 
 /** where the course comes onto the Hilmer Lodge Stadium track (lap meters) */
-const TRACK0 = 4457;
+export const TRACK0 = 4457;
 /** @param {number} s @param {[number, number][]} spans */
 function inSpans(s, spans) {
   for (let i = 0; i < spans.length; i++) if (s >= spans[i][0] && s <= spans[i][1]) return true;
@@ -49,7 +49,7 @@ const WOOD_R = /** @type {[number, number][]} */ ([[159, 181], [181, 297], [728,
 const CHAIN_L = /** @type {[number, number][]} */ ([[3031, 3171]]);
 const CHAIN_R = /** @type {[number, number][]} */ ([[2280, 2572]]);
 const ROAD_LINES = /** @type {[number, number][]} */ ([[0, 159], [2572, 2689], [4038, 4160], [4245, 4262]]);
-const GAUNTLET_WALL = /** @type {[number, number][]} */ ([[4276, 4456]]);
+export const GAUNTLET_WALL = /** @type {[number, number][]} */ ([[4276, 4456]]);
 // the black iron fence along the lawn's far side, between it and the parking lot (video 11:00)
 const IRON_L = /** @type {[number, number][]} */ ([[4160, 4245]]);
 /** the iron fence's offset past the course's edge */
@@ -89,7 +89,7 @@ const standCache = new WeakMap();
  * stadium over Goff's Gauntlet, and the stands were a wall across it.
  * @param {View} v @param {number} s @param {number} off0 @param {number} off1
  */
-function standsOnCourse(v, s, off0, off1) {
+export function onStretch(v, s, off0, off1) {
   const tr = v.sc.track;
   if (tr.D <= tr.lap) return false; // (run as it lies on the map: nothing meets)
   let c = standCache.get(tr);
@@ -97,10 +97,7 @@ function standsOnCourse(v, s, off0, off1) {
     standCache.set(tr, (c = new Map()));
     const base = tr.D - tr.lap;
     for (let p = GAUNTLET_WALL[0][0]; p <= tr.lap; p++) {
-      if (inSpans(p, GAUNTLET_WALL)) standsOnCourse(v, base + p, 1.2, 1.2);
-      if (p < TRACK0) continue;
-      if (p < tr.lap - 95) standsOnCourse(v, base + p, 3.5, 13.5); else standsOnCourse(v, base + p, 3.5, 17.5);
-      standsOnCourse(v, base + p, RAIL, RAIL);
+      if (p >= TRACK0) onStretch(v, base + p, RAIL, RAIL);
     }
   }
   const cm = mtsacMeter(tr, s), k = Math.round(cm) * 64 + Math.round(off1);
@@ -220,8 +217,9 @@ export function coursePaint(v) {
 export function stadiumInfield(v) {
   if (v.sc.course.id !== 'mtsac') return null;
   /** @type {number[][]} */ const red = [];
-  const end = Math.floor(v.sc.track.D);
-  for (let s = TRACK0 + 3; s <= end; s += 3) red.push(v.side(v.at(s), 2 - v.hw(s)));
+  // (by course meters, on the last lap: by race meters a race of more than a lap had most of the hills inside its oval)
+  const tr = v.sc.track, base = tr.D - tr.lap, end = Math.floor(tr.lap);
+  for (let p = TRACK0 + 3; p <= end; p += 3) red.push(v.side(v.at(base + p), 2 - v.hw(base + p)));
   const a = red[red.length - 1], b = red[0], c = [a[0], b[1] + 2]; // (straight on down the home straight, and around)
   for (let k = 1; k < 12; k++) {
     const t = k / 12, u = 1 - t;
@@ -259,7 +257,6 @@ export function xcSpecialSurface(v, F, a, b, d) {
 export function mtsacItems(v, items, cs, sMax) {
   if (v.sc.course.id !== 'mtsac') return;
   const keep = v.glv ? keptOf(v) : null, end = sMax, tr = v.sc.track;
-  addAll(items, keep ? (keep.marks ??= landmarks(v)) : landmarks(v), cs, sMax);
   // fences, walls and the stands in 2 m lengths, sorted in with the runners and the trees, so
   // what stands behind them is hidden and what stands in front covers them
   let blkAt = -1, blkFar = false;
@@ -300,14 +297,14 @@ export function mtsacItems(v, items, cs, sMax) {
   }
 }
 /** what stands still along Mt. SAC's course, by the length of it: made once and drawn frame after frame (made afresh, some
- * hundreds of them a frame, they were a good part of its garbage). marks: the landmarks; near: the 2 m lengths of fence,
- * far: the 8 m ones, walls: the walls, stands, berm and rail; shrubs: every 5 m; off: worldFences'
- * @typedef {{ marks: Item[] | null, near: Item[][], far: Item[][], walls: Item[][], shrubs: Item[][], off: Item[] }} Kept */
+ * hundreds of them a frame, they were a good part of its garbage). near: the 2 m lengths of fence,
+ * far: the 8 m ones, walls: the iron fence and the rail; shrubs: every 5 m; off: worldFences'
+ * @typedef {{ near: Item[][], far: Item[][], walls: Item[][], shrubs: Item[][], off: Item[] }} Kept */
 /** @type {WeakMap<View, Kept>} */ const KEPT = new WeakMap();
 /** @param {View} v @returns {Kept} */
 function keptOf(v) {
   let k = KEPT.get(v);
-  if (!k) KEPT.set(v, (k = { marks: null, near: [], far: [], walls: [], shrubs: [], off: [] }));
+  if (!k) KEPT.set(v, (k = { near: [], far: [], walls: [], shrubs: [], off: [] }));
   return k;
 }
 /** those of a list on the stretch in view @param {Item[]} items @param {Item[]} L @param {number} cs @param {number} sMax */
@@ -318,15 +315,6 @@ function addAll(items, L, cs, sMax) {
 const still = (s, draw) => ({ s, d: 0.5, kept: true, k: 'scn', draw });
 /** @param {View} v @param {[number[], number[], number, string]} w @returns {Item} */
 const offFence = (v, [a, b, z, kind]) => ({ s: 0.5, d: 0.5, k: 'scn', draw: (ctx, fog) => worldFence(v, ctx, a, b, z, kind, fog) });
-/** @param {View} v */
-function landmarks(v) {
-  const L = /** @type {Item[]} */ ([]), tr = v.sc.track;
-  /** the one at course meter p, each time around @param {number} p @param {(v: View, ctx: Ctx, s: number, fog: Fog) => void} draw */
-  const put = (p, draw) => { for (const s of timesAt(tr, p, 0, tr.D)) L.push(still(s, (ctx, fog) => draw(v, ctx, s, fog))); };
-  put(2596, drawOverpass); put(3634, drawSummitTower); put(3652, drawShade); put(4251, drawScoreboard);
-  for (let p = 4494; p <= 4809; p += 75) if (!standsOnCourse(v, tr.D - tr.lap + p, 17.5, 17.5)) put(p, drawLightTower);
-  return L;
-}
 /** the fences from meter m on (from s0, where the lens has passed m), a 2 m length @param {View} v @param {number} m @param {number} s0 */
 function nearFences(v, m, s0) {
   /** @type {Item[]} */ const L = [];
@@ -353,23 +341,23 @@ function farFences(v, m, end) {
   }
   return L;
 }
-/** the walls and all in the 2 m from meter m on (from s0) @param {View} v @param {number} m @param {number} s0 */
+/** the iron fence and the track's rail in the 2 m from meter m on (from s0) @param {View} v @param {number} m @param {number} s0 */
 function walls(v, m, s0) {
   /** @type {Item[]} */ const L = [];
   const s1 = m + 2, at = m + 1, tr = v.sc.track, L0 = tr.lap, mid = mtsacMeter(tr, at);
-  if (inSpans(mid, GAUNTLET_WALL) && !standsOnCourse(v, at, 1.2, 1.2)) L.push(still(s0 + 0.01, (ctx, fog) => gauntletWall(v, ctx, s0, s1, fog)));
   if (inSpans(mid, IRON_L)) L.push(still(s0 + 0.01, (ctx, fog) => ironFence(v, ctx, s0, s1, -1, fog)));
-  // Hilmer Lodge: the grandstand along the home straight only; around the rest of the oval a low grass berm
-  if (mid >= L0 - 95 && mid <= L0) { if (!standsOnCourse(v, at, 3.5, 17.5)) L.push(still(s0 + 0.01, (ctx, fog) => stands(v, ctx, s0, s1, fog))); }
-  else if (mid >= TRACK0 + 6 && mid < L0 - 95 && !standsOnCourse(v, at, 3.5, 13.5)) L.push(still(s0 + 0.01, (ctx, fog) => berm(v, ctx, s0, s1, fog)));
-  if (mid >= TRACK0 + 3 && mid <= L0 && !standsOnCourse(v, at, RAIL, RAIL)) L.push(still(s0 + 0.02, (ctx, fog) => trackRail(v, ctx, s0, s1, fog)));
+  if (mid >= TRACK0 + 3 && mid <= L0 && !onStretch(v, at, RAIL, RAIL)) L.push(still(s0 + 0.02, (ctx, fog) => trackRail(v, ctx, s0, s1, fog)));
   return L;
 }
 /** the chaparral of the 5 m from course meter m on, course meter 0 at race meter base @param {View} v @param {number} m @param {number} base */
 function shrubs(v, m, base) {
   /** @type {Item[]} */ const L = [];
   /** @param {[number, number, number, number, number]} o */
-  const add = (o) => { const B = shrubOf(o); L.push(still(o[0], (ctx, fog) => drawShrub(v, ctx, B, fog))); };
+  const add = (o) => {
+    const [x, y] = v.side(v.at(o[0]), o[1] * (v.hw(o[0]) + o[2]));
+    if (v.builtAt?.(x, y)) return; // (none growing through a wall)
+    const B = shrubOf(o); L.push(still(o[0], (ctx, fog) => drawShrub(v, ctx, B, fog)));
+  };
   if (inSpans(m, ROAD_LINES)) return L;
   if (inSpans(m, GAUNTLET_WALL)) { // video 11:20: thick brush and young trees on the left, a planted strip under the wall
     for (let j = 0; j < 2; j++) {
@@ -408,10 +396,10 @@ export function mtsacGeometry(v) {
   const fog = (/** @type {string} */ c) => c, tr = v.sc.track, L = tr.lap, base = tr.D - L;
   /** @param {number} s */
   const at = (s) => { const a = v.at(s); rec.cam = { x: a.x, y: a.y, z: 1e4 }; };
-  for (const [p, draw] of /** @type {const} */ ([[2596, drawOverpass], [3634, drawSummitTower], [3652, drawShade], [4251, drawScoreboard]])) {
-    at(base + p); draw(rec, ctx, base + p, fog);
+  // (what is built there: each corner's height over the ground under it)
+  for (const q of v.structs ?? []) if (q.kind !== 'building' && !['tent', 'bus', 'car'].includes(q.kind)) for (const f of q.faces) {
+    if (!f.fine) out.push({ pts: f.p.map(([x, y, z]) => [x, y, z - v.landZ(x, y)]), col: `#${f.c.map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('')}` });
   }
-  for (let p = 4494; p <= 4809; p += 75) { at(base + p); drawLightTower(rec, ctx, base + p, fog); }
   for (let m = 0; m < L; m += 2) {
     const s0 = base + m, s1 = s0 + 2, mid = m + 1;
     if (s0 < 0) continue;
@@ -422,10 +410,7 @@ export function mtsacGeometry(v) {
     for (const [side, spans] of /** @type {const} */ ([[-1, CHAIN_L], [1, CHAIN_R]])) {
       if (inSpans(mid, spans) && !onOtherStretch(v, base + mid, side)) chainFence(rec, ctx, s0, s1, side, fog);
     }
-    if (inSpans(mid, GAUNTLET_WALL)) gauntletWall(rec, ctx, s0, s1, fog);
     if (inSpans(mid, IRON_L)) ironFence(rec, ctx, s0, s1, -1, fog);
-    if (mid >= L - 95 && mid <= L) stands(rec, ctx, s0, s1, fog);
-    else if (mid >= TRACK0 + 6 && mid < L - 95) berm(rec, ctx, s0, s1, fog);
     if (mid >= TRACK0 + 3 && mid <= L) trackRail(rec, ctx, s0, s1, fog);
   }
   for (const [a, b, z, kind] of worldFences(v)) worldFence(rec, ctx, a, b, z, kind, fog);
@@ -491,9 +476,7 @@ function drawShrub(v, ctx, { s, side, off, sz, r, L }, fog) {
 }
 
 /** a point beside the course: meter s, off meters from the middle (signed), h up @param {View} v @param {number} s
- * @param {number} off @param {number} h @returns {Vec3} */
-const W3 = (v, s, off, h) => w3(v, s, off, h, [0.5, 0.5, 0.5]);
-/** W3, put in out @param {View} v @param {number} s @param {number} off @param {number} h @param {Vec3} out */
+ * @param {number} off @param {number} h @param {Vec3} out where it is put */
 function w3(v, s, off, h, out) {
   if (/** @type {any} */ (v).model) { v.sideTo(v.at(s), off); out[0] = SIDE[0]; out[1] = SIDE[1]; out[2] = v.z(s) + h; return out; }
   // (the fences are drawn 2 m at a time the length of the course in view: each corner is worked out once, for as long as
@@ -600,18 +583,6 @@ function ironFence(v, ctx, s0, s1, side, fog) {
   for (let p = Math.ceil(s0 / 2.4) * 2.4; p < s1; p += 2.4) post(v, ctx, p, o(p), 0.08, 1.85, iron);
 }
 
-/** The shade shelter by the summit tower (video 9:30): four steel posts and a flat dark roof, 8 m by 4 m,
- * 7 m off the trail on the right. @param {View} v @param {Ctx} ctx @param {number} s @param {Fog} fog */
-function drawShade(v, ctx, s, fog) {
-  const o0 = v.hw(s) + 7, o1 = o0 + 4, d = far(v, s, o0);
-  const steel = fog('#6c7176', d), roof = fog('#3b4046', d);
-  for (const ss of [s - 4, s + 4]) for (const o of [o0, o1]) post(v, ctx, ss, o, 0.1, 2.6, steel);
-  const rec = /** @type {any} */ (v).box;
-  if (rec) { rec([[s - 4.3, o0 - 0.3], [s + 4.3, o0 - 0.3], [s + 4.3, o1 + 0.3], [s - 4.3, o1 + 0.3]].map(([a, b]) => v.side(v.at(a), b)), 2.6, 2.75, '#3b4046'); return; }
-  v.poly(ctx, along(v, s - 4.3, s + 4.3, o0 - 0.3, o0 - 0.3, 2.6, 2.75), roof);
-  v.poly(ctx, [W3(v, s - 4.3, o0 - 0.3, 2.75), W3(v, s + 4.3, o0 - 0.3, 2.75), W3(v, s + 4.3, o1 + 0.3, 2.75), W3(v, s - 4.3, o1 + 0.3, 2.75)], roof);
-}
-
 /** the track's rail's offset past the course's outer edge */
 const RAIL = 0.9;
 /** The black rail around the outside of Hilmer Lodge's track: posts and two rails, waist high.
@@ -647,7 +618,7 @@ function worldFences(v) {
   cx /= n; cy /= n;
   /** where the course runs (the Gauntlet into the stadium, and around the track): the rail stops short of it */
   const open = (/** @type {number} */ x, /** @type {number} */ y) => {
-    for (let s = t0 - (D > v.sc.track.lap ? 240 : 80); s <= D; s += 1) { // (raced further than a lap, the whole Gauntlet: standsOnCourse)
+    for (let s = t0 - (D > v.sc.track.lap ? 240 : 80); s <= D; s += 1) { // (raced further than a lap, the whole Gauntlet: onStretch)
       const a = v.at(s);
       if (Math.hypot(a.x - x, a.y - y) < v.hw(s) + (s < t0 + 4 ? 1.2 : RAIL - 0.3)) return true;
     }
@@ -720,146 +691,4 @@ function column(v, ctx, p, z, w, h, col) {
     if (mx * (cam.x - x) + my * (cam.y - y) <= 0) continue;
     v.poly(ctx, face(ex, ey, fx, fy, z, 0, h), shade(col, i % 2 ? -0.12 : 0));
   }
-}
-
-/** Goff's Gauntlet: the white retaining wall on the right with the stadium's black iron fence on it (video 11:20).
- * @param {View} v @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {Fog} fog */
-function gauntletWall(v, ctx, s0, s1, fog) {
-  // (a planted strip between the path and the wall)
-  const o = (/** @type {number} */ s) => v.hw(s) + 1.2, d = far(v, s0, o(s0));
-  if (unseen(v, s0, s1, o(s0), o(s1), 2.7)) return;
-  const wall = fog('#dcd8ce', d), cap = fog('#eeebe4', d), iron = fog('#22262b', d);
-  v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 0, 1.15), wall);
-  v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 1.1, 1.2), cap);
-  for (const h of [1.85, 2.55]) v.poly(ctx, along(v, s0, s1, o(s0), o(s1), h - 0.03, h + 0.03), iron);
-  if (d < 140) for (let p = Math.ceil(s0 / 0.5) * 0.5; p < s1; p += 0.5) post(v, ctx, p, o(p), 0.03, 2.6, iron, 1.2);
-}
-
-/** The grass berm around the rest of Hilmer Lodge: a curb wall, then a low bank of dry lawn sloping up away.
- * @param {View} v @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {Fog} fog */
-function berm(v, ctx, s0, s1, fog) {
-  const o = (/** @type {number} */ s) => v.hw(s) + 3.5, d = far(v, s0, o(s0));
-  v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 0, 0.9), fog('#c8c6be', d));
-  v.poly(ctx, [W3(v, s0, o(s0), 0.9), W3(v, s1, o(s1), 0.9), W3(v, s1, o(s1) + 10, 3.4), W3(v, s0, o(s0) + 10, 3.4)],
-      fog('#8f9a55', d));
-}
-
-/** Hilmer Lodge Stadium's stands outside the home straight: a concrete wall, the blue seats raked back with red
- * aisles every 12 m, the white press box rail along the top.
- * @param {View} v @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {Fog} fog */
-function stands(v, ctx, s0, s1, fog) {
-  const o = (/** @type {number} */ s) => v.hw(s) + 3.5, d = far(v, s0, o(s0));
-  const rows = 14, wall = fog('#c8c6be', d), top = fog('#e4e2dc', d);
-  v.poly(ctx, along(v, s0, s1, o(s0), o(s1), 0, 1.8), wall);
-  for (let r = 0; r < rows; r++) { // a row: its riser, then its seats
-    const u0 = r / rows, u1 = (r + 1) / rows, x0 = 14 * u0, x1 = 14 * u1, h0 = 1.8 + 9.7 * u0, h1 = 1.8 + 9.7 * u1;
-    const aisle = Math.floor(s0 / 12) !== Math.floor(s1 / 12);
-    const seat = aisle ? '#b9473c' : r % 2 ? '#3f5878' : '#48627f';
-    v.poly(ctx, [W3(v, s0, o(s0) + x0, h0), W3(v, s1, o(s1) + x0, h0), W3(v, s1, o(s1) + x0, h1), W3(v, s0, o(s0) + x0, h1)],
-        fog(shade(seat, -0.18), d));
-    v.poly(ctx, [W3(v, s0, o(s0) + x0, h1), W3(v, s1, o(s1) + x0, h1), W3(v, s1, o(s1) + x1, h1), W3(v, s0, o(s0) + x1, h1)],
-        fog(seat, d));
-    if (!(/** @type {any} */ (v).box) && !aisle) for (let k = 0; k < 3; k++) { // the people seated in the row: most seats taken
-      const key = Math.round(s0 * 2) * 53 + r * 7 + k;
-      if (H1(key, 61) > 0.72) continue;
-      const p = s0 + (k + 0.15 + H1(key, 62) * 0.5) * (s1 - s0) / 3, ox = (x0 + x1) / 2, w = 0.25;
-      const shirt = FAN_SHIRTS[Math.floor(H1(key, 63) * FAN_SHIRTS.length)], skin = FAN_SKIN[Math.floor(H1(key, 64) * FAN_SKIN.length)];
-      v.poly(ctx, [W3(v, p - w, o(p) + ox, h1), W3(v, p + w, o(p) + ox, h1), W3(v, p + w, o(p) + ox, h1 + 0.75),
-        W3(v, p - w, o(p) + ox, h1 + 0.75)], fog(shirt, d));
-      v.poly(ctx, [W3(v, p - 0.12, o(p) + ox, h1 + 0.75), W3(v, p + 0.12, o(p) + ox, h1 + 0.75), W3(v, p + 0.12, o(p) + ox, h1 + 1.0),
-        W3(v, p - 0.12, o(p) + ox, h1 + 1.0)], fog(skin, d));
-    }
-  }
-  v.poly(ctx, [W3(v, s0, o(s0) + 14, 11.5), W3(v, s1, o(s1) + 14, 11.5), W3(v, s1, o(s1) + 14, 13.5), W3(v, s0, o(s0) + 14, 13.5)],
-      top);
-}
-
-const FAN_SHIRTS = ['#c8423a', '#2f5d8a', '#e8e4da', '#3c7a46', '#d9a63a', '#5a4a7a', '#2b2d33', '#8a8f96'];
-const FAN_SKIN = ['#e0b48e', '#c48a5e', '#8d5a3a', '#f0c8a4'];
-
-/** The blue steel truss footbridge over the Lot L road (video 5:40): a concrete pier each side, the deck between
- * them and a truss along each edge of the deck, all of it in the world, so nothing is left standing alone.
- * @param {View} v @param {Ctx} ctx @param {number} s @param {Fog} fog */
-function drawOverpass(v, ctx, s, fog) {
-  const hw = v.hw(s) + 1.5, d = far(v, s, 0), half = 1.3;
-  if (d > 700) return;
-  const pier = fog('#c4c0b6', d), pierS = fog('#a29e95', d), under = fog('#56606a', d), edge = fog('#7d8a94', d);
-  const steel = fog('#3d6c96', d), steelD = fog('#2f5578', d);
-  const camAbove = v.cam.z > v.z(s) + 5, rec = /** @type {any} */ (v).box;
-  if (rec) { // the model (mtsacGeometry): the piers and the deck as closed blocks
-    const foot = (/** @type {number} */ a, /** @type {number} */ b) =>
-      [[s - half, a], [s + half, a], [s + half, b], [s - half, b]].map(([p, o]) => v.side(v.at(p), o));
-    for (const sd of [-1, 1]) rec(foot(sd * hw, sd * (hw + 2.4)), 0, 5, '#c4c0b6');
-    rec(foot(-(hw + 2.4), hw + 2.4), 5, 5.8, '#7d8a94');
-  }
-  for (const sd of rec ? [] : [-1, 1]) { // the piers: the face toward the road, then the near face
-    const a = sd * hw, b = sd * (hw + 2.4);
-    v.poly(ctx, [W3(v, s - half, a, 0), W3(v, s + half, a, 0), W3(v, s + half, a, 5), W3(v, s - half, a, 5)], pierS);
-    v.poly(ctx, [W3(v, s - half, a, 0), W3(v, s - half, b, 0), W3(v, s - half, b, 5), W3(v, s - half, a, 5)], pier);
-  }
-  const L = -(hw + 2.4), R = hw + 2.4;
-  /** @param {number} ss @param {string} col */
-  const truss = (ss, col) => {
-    v.poly(ctx, [W3(v, ss, L, 7.4), W3(v, ss, R, 7.4), W3(v, ss, R, 7.6), W3(v, ss, L, 7.6)], col); // top chord
-    const n = 8;
-    for (let i = 0; i <= n; i++) {
-      const x = L + ((R - L) * i) / n;
-      v.poly(ctx, [W3(v, ss, x - 0.08, 5.8), W3(v, ss, x + 0.08, 5.8), W3(v, ss, x + 0.08, 7.5), W3(v, ss, x - 0.08, 7.5)], col);
-      if (i < n) {
-        const x2 = L + ((R - L) * (i + 1)) / n, [xa, xb] = i % 2 ? [x, x2] : [x2, x];
-        v.poly(ctx, [W3(v, ss, xa - 0.07, 5.8), W3(v, ss, xa + 0.07, 5.8), W3(v, ss, xb + 0.07, 7.5), W3(v, ss, xb - 0.07, 7.5)],
-            col);
-      }
-    }
-  };
-  truss(s + half, steelD); // the far truss, seen through the near one
-  if (rec) { truss(s - half, steel); return; }
-  if (camAbove) v.poly(ctx, [W3(v, s - half, L, 5.8), W3(v, s - half, R, 5.8), W3(v, s + half, R, 5.8), W3(v, s + half, L, 5.8)], edge);
-  else v.poly(ctx, [W3(v, s - half, L, 5), W3(v, s - half, R, 5), W3(v, s + half, R, 5), W3(v, s + half, L, 5)], under);
-  v.poly(ctx, [W3(v, s - half, L, 5), W3(v, s - half, R, 5), W3(v, s - half, R, 5.8), W3(v, s - half, L, 5.8)], edge);
-  truss(s - half, steel);
-}
-
-/** Reservoir Hill summit radio/cell lattice tower and shade canopy (frames 8:50–9:30).
- * @param {View} v @param {Ctx} ctx @param {number} s @param {Fog} fog */
-function drawSummitTower(v, ctx, s, fog) {
-  const rec = /** @type {any} */ (v).box;
-  if (rec) { // the model: its four legs leaning in to the top, as a tapered mast
-    const o = v.hw(s) + 12;
-    rec([[s - 0.9, o - 0.9], [s + 0.9, o - 0.9], [s + 0.9, o + 0.9], [s - 0.9, o + 0.9]].map(([a, b]) => v.side(v.at(a), b)), 0, 24, '#c2c8ce');
-    return;
-  }
-  const q = v.spot(s), hw = v.hw(s), b0 = v.pt(q, hw + 12, 0), t0 = v.pt(q, hw + 12, 24);
-  if (!b0 || !t0) return;
-  const k = b0.k, d = b0.d;
-  ctx.strokeStyle = fog('#c2c8ce', d); ctx.lineWidth = Math.max(1, 0.14 * k);
-  ctx.beginPath();
-  ctx.moveTo(b0.x - 0.9 * k, b0.y); ctx.lineTo(t0.x - 0.25 * k, t0.y);
-  ctx.moveTo(b0.x + 0.9 * k, b0.y); ctx.lineTo(t0.x + 0.25 * k, t0.y);
-  for (let i = 1; i <= 5; i++) {
-    const u = i / 6, y = b0.y + (t0.y - b0.y) * u, hwT = (0.9 - 0.65 * u) * k;
-    ctx.moveTo(b0.x - hwT, y); ctx.lineTo(b0.x + hwT, y);
-  }
-  ctx.stroke();
-}
-
-/** Hilmer Lodge Stadium's scoreboard beside the Return Airstrip (video 11:10): the board facing up the course on two
- * white legs. @param {View} v @param {Ctx} ctx @param {number} s @param {Fog} fog */
-function drawScoreboard(v, ctx, s, fog) {
-  const o = v.hw(s) + 8, d = far(v, s, o + 6);
-  if (d > 800) return;
-  const white = fog('#eceae4', d), side = fog('#c9c6bd', d), face = fog('#1a2230', d);
-  for (const x of [o + 1.2, o + 10.8]) post(v, ctx, s, x, 0.8, 8, side);
-  v.poly(ctx, [W3(v, s, o, 7.6), W3(v, s, o + 12, 7.6), W3(v, s, o + 12, 16), W3(v, s, o, 16)], white);
-  v.poly(ctx, [W3(v, s - 0.01, o + 0.7, 8.4), W3(v, s - 0.01, o + 11.3, 8.4), W3(v, s - 0.01, o + 11.3, 15.2),
-    W3(v, s - 0.01, o + 0.7, 15.2)], face);
-}
-
-/** A light tower above the stands (video 2:10-3:50 shows them over the hills): a gray mast and its lamp bank.
- * @param {View} v @param {Ctx} ctx @param {number} s @param {Fog} fog */
-function drawLightTower(v, ctx, s, fog) {
-  const o = v.hw(s) + 17.5, d = far(v, s, o);
-  if (d > Infinity) return;
-  post(v, ctx, s, o, 0.9, 36, fog('#8a9298', d)); // a mast from the ground: from far off the stands it stood on aren't drawn
-  v.poly(ctx, [W3(v, s, o - 2.6, 34), W3(v, s, o + 2.6, 34), W3(v, s, o + 2.6, 37), W3(v, s, o - 2.6, 37)], fog('#dfe5ea', d));
 }

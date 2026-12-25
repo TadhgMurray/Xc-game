@@ -124,15 +124,17 @@ const cellOf = (rgb) => {
 };
 
 export class GpuQuant {
-  /** @param {Quantizer} q */
   /** its context let go of now (a browser allows only so many) */
   dispose() { if (!this.lost) { this.lost = true; this.gl.getExtension('WEBGL_lose_context')?.loseContext(); } }
-  constructor(q) {
+  /** @param {Quantizer} q @param {{ gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, from: GpuQuant } | null} [on] to work in
+   * another's WebGL 2 context, with the table of a pass already made (oneGL.js), not one of its own */
+  constructor(q, on = null) {
     this.q = q;
-    const c = (this.canvas = document.createElement('canvas'));
+    /** the pass that works from this one's table, told of each cell changed @type {GpuQuant | null} */ this.twin = null;
+    const c = (this.canvas = on ? on.canvas : document.createElement('canvas'));
     const attrs = { alpha: false, antialias: false, premultipliedAlpha: false, depth: false, stencil: false, preserveDrawingBuffer: false };
     // (WebGL 2 where there is one, else WebGL 1: the same pass, pixel for pixel)
-    const gl = /** @type {WebGLRenderingContext | null} */ (c.getContext('webgl2', attrs) ?? c.getContext('webgl', attrs));
+    const gl = /** @type {WebGLRenderingContext | null} */ (on ? on.gl : c.getContext('webgl2', attrs) ?? c.getContext('webgl', attrs));
     if (!gl) throw new Error('no webgl');
     this.gl = gl;
     this.gl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
@@ -140,7 +142,9 @@ export class GpuQuant {
     /** @type {boolean} */ this.lost = false;
     /** @type {boolean} run once unseen, before the first frame (Scene.warmUp) */ this.pre = false;
     /** @type {number} the art texture's size as last made */ this.artW = 0; /** @type {number} */ this.artH = 0;
-    c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
+    if (!on) c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
+    /** @type {WebGLVertexArrayObject | null} its own, in another's context (bound by whoever calls) */ this.vao = on ? on.gl.createVertexArray() : null;
+    if (on) on.gl.bindVertexArray(this.vao);
     /** @param {number} type @param {string} src */
     const sh = (type, src) => {
       const s = /** @type {WebGLShader} */ (gl.createShader(type));
@@ -178,24 +182,29 @@ export class GpuQuant {
     this.artTex = tex(0); this.lutTex = tex(1);
     this.pxLoc = gl.getUniformLocation(pr, this.gl2 ? 'sz' : 'px');
     gl.uniform1i(gl.getUniformLocation(pr, 'art'), 0); gl.uniform1i(gl.getUniformLocation(pr, 'lut'), 1);
-    this.lut = new Uint8Array(512 * 512 * 4);
-    this.built = false; this.dirty = false; /** @type {number | undefined} */ this.bAt = undefined;
+    /** @type {Uint8Array<ArrayBuffer>} */ this.lut = on ? on.from.lut : new Uint8Array(512 * 512 * 4);
+    this.built = !!on; this.dirty = !!on; /** @type {number | undefined} */ this.bAt = undefined;
     this.lutUp = false;
     /** the table's cells new sprite colors changed since they last went up (x, y each): set to "leave it" on the GPU by a
      * point each (syncLut). Sent as rows of the table, they were up to 400 KB a frame while new sprites were being made */
     this.cells = new Uint16Array(8192); this.nCells = 0;
     /** @type {WebGLProgram | null} */ this.prC = null; /** @type {WebGLBuffer | null} */ this.cellBuf = null;
     /** @type {WebGLFramebuffer | null} */ this.lutFBO = null;
+    if (on) { on.gl.bindVertexArray(null); on.from.twin = this; return; }
     q.onKeep = (rgb) => { // a sprite's color: its cell is left as it is
       if (!this.built) return; // build() reads keepBits at the end
       const i = cellOf(rgb) * 4;
       if (this.lut[i + 3]) {
         this.lut[i + 3] = 0;
-        if (this.nCells * 2 === this.cells.length) { const was = this.cells; this.cells = new Uint16Array(was.length * 2); this.cells.set(was); }
-        this.cells[this.nCells * 2] = (i >> 2) & 511; this.cells[this.nCells++ * 2 + 1] = i >> 11; // (a row: 512 cells of 4)
-        this.dirty = true;
+        this.changed(i); this.twin?.changed(i);
       }
     };
+  }
+  /** a cell of the table changed, to go up @param {number} i where it is in it */
+  changed(i) {
+    if (this.nCells * 2 === this.cells.length) { const was = this.cells; this.cells = new Uint16Array(was.length * 2); this.cells.set(was); }
+    this.cells[this.nCells * 2] = (i >> 2) & 511; this.cells[this.nCells++ * 2 + 1] = i >> 11; // (a row: 512 cells of 4)
+    this.dirty = true;
   }
   /** the whole table (a fifth of a second on a laptop, once a course) */
   build() { while (!this.buildStep()); }
@@ -291,14 +300,30 @@ export class GpuQuant {
       if (this.gl2) gl.uniform2i(this.pxLoc, c.width, c.height); else gl.uniform2f(this.pxLoc, 1 / c.width, 1 / c.height);
     } else gl.viewport(0, 0, c.width, c.height);
     this.syncLut();
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.artTex);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    if (this.artW !== art.width || this.artH !== art.height) {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art);
-      this.artW = art.width; this.artH = art.height;
-    } else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, art);
+    this.sendArt(art);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return c;
+  }
+  /** the art canvas up to its texture @param {HTMLCanvasElement} art */
+  sendArt(art) {
+    const gl = this.gl, W = art.width, H = art.height;
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.artTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    if (this.artW !== W || this.artH !== H) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art);
+      this.artW = W; this.artH = H;
+    } else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, art);
+  }
+  /** the pass alone, of a picture already a texture in a WebGL 2 context (oneGL.js), its vao bound
+   * @param {WebGLTexture | null} tex @param {number} W @param {number} H */
+  plain(tex, W, H) {
+    const gl = this.gl;
+    this.syncLut();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
+    gl.useProgram(this.pr); gl.uniform2i(this.pxLoc, W, H);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   /**
    * 2-pass WebGL 2 pipeline onto this.canvas (art.width*f x art.height*f):

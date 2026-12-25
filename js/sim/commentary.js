@@ -245,14 +245,22 @@ function splitCall(race, L) {
   playerSplits(race, L, sp);
   T.nextSplit++;
 }
+/** how far clear you are when you lead: the time it would take to cover the gap @param {Race} race @param {Runner} L */
+function leadBy(race, L) {
+  const next = race.order.find((r) => r !== L && !r.done), s = next ? (L.s - next.s) / Math.max(1, L.v) : 0;
+  return s < 1 ? 'with the leaders' : `${s < 10 ? s.toFixed(1) : Math.round(s)} s clear`;
+}
 /** Where each human is at the split. @param {Race} race @param {Runner} L @param {Split} sp */
 function playerSplits(race, L, { k, lab, partial }) {
   const trk = race.course.track, st = L.splits[k - 1];
   for (const P of race.humans) {
     if (P.done || !P.splits[k - 1]) continue;
     const gap = P.splits[k - 1] - st;
-    const down = gap < 0.5 ? 'with the leaders' : `${gap < 10 ? gap.toFixed(1) : Math.round(gap)} s down`;
-    const lap = trk ? `, ${(P.splits[k - 1] - (k > 1 ? P.splits[k - 2] : 0)).toFixed(1)} lap` : '';
+    let down = `${gap < 10 ? gap.toFixed(1) : Math.round(gap)} s down`;
+    if (P === L) down = leadBy(race, L); else if (gap < 0.5) down = 'with the leaders';
+    const t = (P.splits[k - 1] - (k > 1 ? P.splits[k - 2] : 0)).toFixed(1);
+    let lap = '';
+    if (trk) lap = partial && k === 1 ? `, in ${t}` : `, ${t} lap`; // (a 5000's first split is 200 m, not a lap)
     const at = trk && !partial && !race.relay ? `Lap ${k}` : lab;
     race.log(`${at}: you're ${ordinal(P.curPlace)}, ${down}${lap}.`, 'player', P);
   }
@@ -269,7 +277,7 @@ function moveCalls(race) {
     if (P.done || race.t - (P.moveSaid ?? -99) <= 30) continue;
     P.moveSaid = race.t;
     const n = m.yes.length;
-    const who = m.yes.slice(0, 2).map((x) => shortName(x.ath)).join(' and ') + (n > 2 ? ` and ${n - 2} more` : '');
+    const two = m.yes.slice(0, 2).map((x) => shortName(x.ath)), who = n > 2 ? `${two.join(', ')} and ${n - 2} more` : two.join(' and ');
     if (n) race.log(`${who} ${n > 1 ? 'go' : 'goes'} with you.`, 'player', P);
     else if (m.no) race.log('Nobody goes with you, so you have a gap.', 'player', P);
   }

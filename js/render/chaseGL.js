@@ -21,7 +21,9 @@ import { ROPE, inF } from './chaseProps.js';
 import { mtsacFenced, mtsacTrails, coursePaint, stadiumInfield } from './mtsacProps.js';
 import { lidarOf } from './lidar.js';
 import { Traffic, BOX } from './chaseRoads.js';
+import { joined, meshOfSteps } from './solids.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
+import { GroundHide, sideOf } from './groundHide.js';
 import { job, wait, WAIT } from './buildPool.js';
 import { PixelImage } from './pixelImage.js';
 export { PixelImage };
@@ -384,9 +386,11 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
 
 export class GroundGL {
   /** the frustum's planes this frame (prepFrustum) @type {Float64Array | undefined} */ _pl = undefined;
+  /** what the ground hides this frame @type {GroundHide | null} */ hide = null;
   // the sprites' atlas (sprites)
   /** copies of its picture onto the 2D canvas, and flushes, since it was made (js/ui/speedLog.js) */ copies = 0; flushes = 0;
   /** the ground drawn and not yet copied over (only in a test: copyTest.js) */ owed = false;
+  /** the palette pass done here too, a trial (oneGL.js) @type {import('./oneGL.js').OneGL | null} */ one = null;
   atlasSz = 2048; atlasH = 2048; fno = 0; spx = 0; sn = 0;
   /** where the next goes @type {number} */ ax = 4; /** @type {number} */ ay = 0;
   /** @type {{ y0: number, y1: number, on: (HTMLCanvasElement | PixelImage)[] }[]} */ shelves = [];
@@ -841,8 +845,10 @@ export class GroundGL {
     return false;
   }
   /** the pictures since the last flush, drawn over the 2D canvas, each pixel hidden by any ground nearer @param
-   * {CanvasRenderingContext2D} ctx @param {boolean} [skipClear] true for the final flush of a frame (next frame clears all) */
-  flush(ctx, skipClear = false) {
+   * {CanvasRenderingContext2D} ctx @param {boolean} [skipClear] true for the final flush of a frame (next frame clears all)
+   * @param {boolean} [here] they stay here, for the palette pass done here too (oneGL.js) */
+  flush(ctx, skipClear = false, here = false) {
+    if (here && this.one) this.one.owed = true;
     if (!this.sn) { if (this.owed) this.whole(ctx, skipClear); return; }
     this.flushes++;
     const gl = this.gl, W = this.cv.width, H = this.cv.height;
@@ -869,7 +875,7 @@ export class GroundGL {
     const D = this.dirty, x0 = Math.max(0, Math.floor(D[0])), y0 = Math.max(0, Math.floor(D[1]));
     const x1 = Math.min(W, Math.ceil(D[2])), y1 = Math.min(H, Math.ceil(D[3]));
     if (x1 > x0 && y1 > y0) {
-      this.blitGL(ctx, x0, y0, x1 - x0, y1 - y0);
+      if (here && this.one) this.one.keep(x0, y0, x1, y1); else this.blitGL(ctx, x0, y0, x1 - x0, y1 - y0);
       if (skipClear) {
         this.fresh = true;
       } else {
@@ -1194,8 +1200,7 @@ export class GroundGL {
     const v = this.v, sc = v.sc, th = sc.theme, G = /** @type {any} */ (v.gnd);
     // (the worker's jobs first (buildJobs.js), so it works on them while the page makes the rest: how near the ground's
     // corners are to the course, the roads and buildings around it (OpenStreetMap), the trees)
-    const nearJ = this.nearJob(), osm = lidarOf(sc.course.id)?.osm;
-    const osmJ = osm ? this.job('osmGeom', [osm, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }]) : null;
+    const nearJ = this.nearJob(), osmJ = this.osmJob();
     const Lp = lidarOf(sc.course.id), im = Lp?.photo, noPhoto = !im || /** @type {any} */ (globalThis).__noPhoto;
     if (!noPhoto) yield* this.photoTintSteps(); // (first: photoPix, for the trees, changes it)
     const treeJ = yield* this.treeJob();
@@ -1237,18 +1242,20 @@ export class GroundGL {
       // and went, and a good part of the triangles drawn; so drawn only nearer than that)
       if (R.paint.I.length) this.meshes.push({ ...yield* this.meshSteps(R.paint.V, R.paint.I, none, [0.0026, 0.045]), near: 260 });
       yield;
-      // (each a closed box wound outward but for its foot, under the ground: its far sides never show)
+      // (each closed, wound outward: its far sides never show; and the bridges the roads are on)
+      if (R.held.I.length) this.meshes.push({ ...yield* this.meshSteps(R.held.V, R.held.I, none, [0, 0]), solid: true, near: 650 });
       if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: 550 });
-      if (R.lanes.length) this.traffic = this.trafficMesh(new Traffic(R.lanes));
+      if (R.lanes.length) { const clear = v.clearOf(); this.traffic = this.trafficMesh(new Traffic(R.lanes, (x, y) => !clear(x, y, 0.8))); }
     }
     for (const m of treeMeshes) this.meshes.push(m);
-    const rails = yield* this.railMesh(tex.grit);
-    if (rails) this.meshes.push(rails);
-    yield;
+    yield* this.structMesh(tex.grit); // the stands, bridges, buildings, tents
     const rope = yield* this.ropeMesh([tex.verge, tex.verge, tex.verge, tex.verge]);
     if (rope) this.meshes.push(rope);
     yield;
     yield* this.gridLevels();
+    const hide = new GroundHide(G, v.terrain ? 15 : 0); // (the ground as groundMesh draws it)
+    yield* hide.steps();
+    this.hide = hide;
   }
 
   /** the land's coarser levels, now that where things lie on it is known (and the venue's land: not over the one
@@ -1410,7 +1417,7 @@ export class GroundGL {
         const k = 0.86 + 0.42 * H(i, 7), warm = 0.94 + 0.16 * H(i, 8);
         col = [Math.min(1, col[0] * k * warm), Math.min(1, col[1] * k), Math.min(1, col[2] * k)];
       }
-      return { x: t.x, y: t.y, z: this.land(t.x, t.y), h: t.h, base: t.L.base, r: t.L.r, near: t.L.near, open: t.L.open, shrub: !!t.L.shrub,
+      return { x: t.x, y: t.y, z: this.land(t.x, t.y), h: t.h, base: t.L.base, r: t.L.r, near: t.L.near, open: t.L.open, stem: !!t.L.stem, shrub: !!t.L.shrub,
         leafy: oak ? 0.8 : bare ? 0.45 : 0.9, col: t.L.shrub ? scrubCol(i, pc) : col, oak };
     };
     // (500 a step: 1500 were a long task)
@@ -1453,6 +1460,13 @@ export class GroundGL {
     // (by lap meters, as X and Y are: a race can start partway around the lap)
     for (let p = 0; p < v.lap; p++) wd[p] = v.terrL[p] === 'woods' ? 1 : 0;
     return this.job('nearField', [{ X: v.X, Y: v.Y, hwL: v.hwL, lap: v.lap, wd }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny }]);
+  }
+
+  /** the roads, water and houses around the course (OpenStreetMap; its houses, those clear of the course) on the ground as
+   * drawn: the job (buildJobs.js osmGeom), or null where there are none */
+  osmJob() {
+    const v = this.v, G = /** @type {Ground} */ (v.gnd), osm = lidarOf(v.sc.course.id)?.osm;
+    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }]) : null;
   }
 
   /** the field's color at a world point, d meters from the course's edge, w of it woods @param {number} x
@@ -1787,37 +1801,19 @@ export class GroundGL {
   }
 
   /**
-   * A bridge's curbs, posts and rails, either side. @param {WebGLTexture} grit
+   * All that is built on the course (structures.js), as closed solids wound outward, so the card skips their far sides:
+   * their walls and roofs seen from afar, their rails, seats and people from near. Made once and never touched again.
+   * @param {WebGLTexture} grit @returns {Generator<unknown, void>}
    */
-  *railMesh(grit) {
-    const v = this.v, tr = v.sc.track, G = /** @type {Ground} */ (v.gnd), bridges = tr.features.filter((f) => f.type === 'bridge');
-    if (!bridges.length) return null;
-    /** @type {number[]} */ const V = [];
-    /** @type {number[]} */ const I = [];
-    const curb = rgb('#b5b3aa'), rail = rgb('#33403b');
-    /** a quad from four world points @param {number[][]} P @param {number[]} c */
-    const quad = (P, c) => {
-      const b = V.length / 13;
-      for (const [x, y, z] of P) V.push(x, y, z, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1);
-      I.push(b, b + 1, b + 2, b, b + 2, b + 3);
-    };
-    /** @param {number} s @param {number} off @param {number} h */
-    const at = (s, off, h) => { const [x, y] = v.side(v.at(s), off); return [x, y, groundZ(G, x, y) + h]; };
-    for (const f of bridges) {
-      const len = /** @type {number} */ (f.len ?? 0);
-      for (const side of [-1, 1]) {
-        for (let s = f.at; s < f.at + len; s += 1) {
-          const e = Math.min(f.at + len, s + 1), o0 = side * v.hw(s), o1 = side * v.hw(e);
-          quad([at(s, o0, 0), at(e, o1, 0), at(e, o1, 0.22), at(s, o0, 0.22)], curb);
-          for (const [h, w] of [[1.1, 0.07], [0.62, 0.035]]) quad([at(s, o0, h - w / 2), at(e, o1, h - w / 2), at(e, o1, h + w / 2), at(s, o0, h + w / 2)], rail);
-        }
-        for (let s = Math.ceil(f.at / 2.5) * 2.5; s <= f.at + len; s += 2.5) {
-          const o = side * v.hw(s);
-          quad([at(s, o - 0.03, 0.2), at(s, o + 0.03, 0.2), at(s, o + 0.03, 1.12), at(s, o - 0.03, 1.12)], rail);
-        }
-      }
+  *structMesh(grit) {
+    const L = this.v.structs ?? [];
+    if (!L.length) return;
+    for (const fine of [false, true]) {
+      const P = this.v.structM, M = P?.M[+fine] ?? null, rest = yield* meshOfSteps(M ? L.slice(P?.n) : L, fine), { V, I } = M ? joined(M, rest) : rest;
+      yield;
+      if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: fine ? 190 : 1600 });
+      yield;
     }
-    return yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), [grit, grit, grit, grit], [0, 0]);
   }
 
   /**
@@ -1865,6 +1861,7 @@ export class GroundGL {
     pl[9] = kr * fx - sy_ * F; pl[10] = kr * fy + cy * F; pl[11] = kr * fz; // right
     const bxy = sp * F + kb * cp;
     pl[12] = cy * bxy; pl[13] = sy_ * bxy; pl[14] = cp * F + kb * fz; // bottom
+    if (this.hide) this.hide.frame(v.cam, cy, sy_, sideOf(Math.max(kl, kr) / F, cp, sp), F * v.sc.dpr, LOD_TOL);
     pl[15] = Math.hypot(pl[6], pl[7], pl[8]); pl[16] = Math.hypot(pl[9], pl[10], pl[11]); // how long left's and right's are (out)
   }
   /** whether nothing within r meters of (x, y, z) can be in this frame's picture (behind the lens, or off to a side)
@@ -1898,7 +1895,7 @@ export class GroundGL {
   drawGrid(m, lens) {
     const gl = this.gl, g = /** @type {NonNullable<Mesh['grid']>} */ (m.grid), L = g.L, u = /** @type {any} */ (this.u), P = L.P, ix = /** @type {GridIndex} */ (g.ix);
     gridLodPick(L, g.lev, lens, LOD_TOL);
-    for (let bi = 0; bi < g.see.length; bi++) g.see[bi] = this.seen(P, bi * 8) ? 1 : 0;
+    for (let bi = 0; bi < g.see.length; bi++) g.see[bi] = this.seen(P, bi * 8) && !this.hid(P, bi * 8, 0, 0) ? 1 : 0;
     if (ix.update(g.lev, g.see)) {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.eb);
       for (let k = 0; k < ix.nUp; k += 2) gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, ix.up[k] * 4, ix.buf, ix.up[k], ix.up[k + 1] - ix.up[k]);
@@ -1925,6 +1922,7 @@ export class GroundGL {
    */
   drawParts(m, only, pre = false, maxD = 0) {
     const v = this.v, gl = this.gl, cam = v.cam;
+    const [b0, b1] = m.bias;
     const P = m.parts, mode = m.lines || m.wire ? gl.LINES : gl.TRIANGLES, lod = m.lod, K = m.keys, O = this.treeO, near = m.near ?? 0;
     // (pieces drawn together only if they look up the same tiles)
     const Us = m.use, uUse = /** @type {WebGLUniformLocation | null} */ (pre ? null : this.u?.uUse);
@@ -1942,7 +1940,7 @@ export class GroundGL {
         if (maxD && zMin > maxD) continue;
         if (only && (zMin >= SOLID) !== (only === 2)) continue;
         if (near && boxOff(P, i, cam) > near) continue;
-        if (!this.seen(P, i)) continue;
+        if (!this.seen(P, i) || this.hid(P, i, b0, b1)) continue;
         list[ln++] = i; list[ln++] = zMin;
       }
       if (!ln) return;
@@ -1997,7 +1995,7 @@ export class GroundGL {
       for (let i = 0; i < P.length; i += 8) {
         if (near && boxOff(P, i, cam) > near) continue;
         if (only && (this.depth(P, i) >= SOLID) !== (only === 2)) continue;
-        if (!this.seen(P, i)) continue;
+        if (!this.seen(P, i) || this.hid(P, i, b0, b1)) continue;
         const b = Us ? Us[i >> 3] : 15;
         if (ub >= 0 && b !== ub) flushMD();
         ub = b;
@@ -2016,7 +2014,7 @@ export class GroundGL {
     for (let i = 0; i < P.length; i += 8) {
       if (near && boxOff(P, i, cam) > near) continue;
       if (only && (this.depth(P, i) >= SOLID) !== (only === 2)) continue;
-      if (!this.seen(P, i)) continue;
+      if (!this.seen(P, i) || this.hid(P, i, b0, b1)) continue;
       const b = Us ? Us[i / 8] : 15;
       if (a >= 0 && a + n === P[i] && b === ub) { n += P[i + 1]; continue; }
       if (n) go();
@@ -2024,6 +2022,9 @@ export class GroundGL {
     }
     if (n) go();
   }
+  /** whether the ground in front of a piece's box hides all of it (groundHide.js), drawn as much nearer as its mesh is (bias)
+   * @param {Float32Array} P @param {number} i @param {number} b0 @param {number} b1 */
+  hid(P, i, b0, b1) { return !!this.hide && this.hide.hidden(P, i + 2, b0, b1); }
   /** how far in front of the lens a piece's box's nearest corner is (P[i + 2 ..]) @param {Float32Array} P @param {number} i */
   depth(P, i) {
     const pl = this._pl;

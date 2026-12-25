@@ -96,6 +96,9 @@ export function scenePalette(theme, course = {}) {
   return P;
 }
 
+/** as far off (dist2) as a color may be from the palette's and still be made one of them */
+const FAR = 9 * 34 * 34;
+
 /**
  * Snaps a frame to the palette. Colors far from every palette color (an ad, a tent, a uniform)
  * are left as they are; colors marked with keep() (the sprites') are never touched.
@@ -119,6 +122,10 @@ export class Quantizer {
     this.keepBits = new Uint8Array(1 << 21);
     /** @type {((rgb: number) => void) | null} the GPU pass's table follows (gpuQuant.js) */
     this.onKeep = null;
+    // nearest()'s row: the green and blue last asked for, and (once asked for again) the colors near enough to them to
+    // be the answer for some red: their reds, how far off the green and blue are, and which they are
+    this.rowG = -1; this.rowB = -1; this.rowN = -1;
+    this.rowR = new Int32Array(n); this.rowD = new Int32Array(n); this.rowHex = new Int32Array(n);
   }
   /** @param {number} rgb 0xRRGGBB */
   keep(rgb) {
@@ -132,12 +139,35 @@ export class Quantizer {
    * {number} b
    */
   nearest(r, g, b) {
-    let best = -2, bd = 9 * 34 * 34;
+    if (g === this.rowG && b === this.rowB) return this.inRow(r);
+    this.rowG = g; this.rowB = b; this.rowN = -1;
+    let best = -2, bd = FAR;
     const pR = this.palR, pG = this.palG, pB = this.palB, pH = this.palHex, n = pR.length;
     for (let i = 0; i < n; i++) {
       const dr = r - pR[i], dg = g - pG[i], db = b - pB[i];
       const d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
       if (d < bd) { bd = d; best = pH[i]; }
+    }
+    return best;
+  }
+  /** nearest(), for the green and blue it was last asked for (the palette's table asks for 64 reds of each: gpuQuant.js
+   * buildStep): the colors too far off in those two alone left out, the rest in the palette's order, so the answer is the
+   * same one @param {number} r */
+  inRow(r) {
+    const R = this.rowR, D = this.rowD, X = this.rowHex;
+    if (this.rowN < 0) {
+      const g = this.rowG, b = this.rowB, pG = this.palG, pB = this.palB;
+      let m = 0;
+      for (let i = 0; i < pG.length; i++) {
+        const dg = g - pG[i], db = b - pB[i], d = 4 * dg * dg + 3 * db * db;
+        if (d < FAR) { R[m] = this.palR[i]; D[m] = d; X[m++] = this.palHex[i]; }
+      }
+      this.rowN = m;
+    }
+    let best = -2, bd = FAR;
+    for (let i = 0, n = this.rowN; i < n; i++) {
+      const dr = r - R[i], d = 2 * dr * dr + D[i];
+      if (d < bd) { bd = d; best = X[i]; }
     }
     return best;
   }
@@ -336,15 +366,18 @@ export function outline(px, w, h, k = 0.62) {
 export function outlineInto(px, w, h, out, k = 0.62, box = null) {
   if (!box && out !== px) out.set(px.length === w * h ? px : px.subarray(0, w * h));
   const bx0 = box ? box[0] : 0, by0 = box ? box[1] : 0, bx1 = box ? box[2] : w, by1 = box ? box[3] : h;
-  const T = inkFor(k), TR = T[0], TG = T[1], TB = T[2];
+  const T = inkFor(k), TR = T[0], TG = T[1], TB = T[2], w1 = w - 1, h1 = h - 1;
   for (let y = by0, o = 0; y < by1; y++) for (let x = bx0, i = y * w + x; x < bx1; x++, i++, o++) {
-    if (px[i] >>> 24) { if (box) out[o] = px[i]; continue; }
+    const p = px[i];
+    if (p >>> 24) { if (box) out[o] = p; continue; }
     // the first of left, right, below and above that is drawn (tried in turn, with no array made a pixel)
+    const l = x > 0 ? px[i - 1] : 0, r = x < w1 ? px[i + 1] : 0, d = y < h1 ? px[i + w] : 0, u = y > 0 ? px[i - w] : 0;
+    if (!(l | r | d | u)) continue; // (nothing by it, as by most)
     let v = 0;
-    if (x > 0 && px[i - 1] >>> 24) v = px[i - 1];
-    else if (x < w - 1 && px[i + 1] >>> 24) v = px[i + 1];
-    else if (y < h - 1 && px[i + w] >>> 24) v = px[i + w];
-    else if (y > 0 && px[i - w] >>> 24) v = px[i - w];
+    if (l >>> 24) v = l;
+    else if (r >>> 24) v = r;
+    else if (d >>> 24) v = d;
+    else if (u >>> 24) v = u;
     if (!v) continue;
     out[o] = (0xff000000 | (TB[(v >> 16) & 255] << 16) | (TG[(v >> 8) & 255] << 8) | TR[v & 255]) >>> 0;
   }

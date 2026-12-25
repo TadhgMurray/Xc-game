@@ -50,6 +50,9 @@ export const coachCtrls = (race) => `<div class="ctrls coach-ctrls"><div class="
 export const coachHow = (race) => `<div class="st-sec"><h4>On the course</h4><p style="margin:0 0 8px">You're out on the course, at one spot. When your runners come past you can shout one thing to each: <b>Move up</b>, <b>Tuck in</b> behind the runner ahead, or <b>Hold</b> (save it), and in the last 1200 m <b>Go</b>. Only runners near you hear it, and they take it or not by personality and buy-in. A call that fits how they're running gives them a lift. Moving to another spot is a jog across the infield that takes real race time.</p>
   <div class="spots st-spots">${spotChips(race)}</div><p class="muted" style="margin:6px 0 0;font-size:13px">${esc(race.onCourse?.spots[race.onCourse.at ?? 0]?.name ?? '')}</p></div>`;
 
+/** ms: the longest a press holds the pass card as it is */
+const PRESS = 1200;
+
 export class CoachDesk {
   /** @param {View} v */
   constructor(v) {
@@ -61,6 +64,8 @@ export class CoachDesk {
     /** pause mode: holding the race at a pass; the passes already stopped for */
     this.hold = false; /** @type {Set<string>} */ this.stopped = new Set();
     this.chips = '';
+    /** a press on the card: until when it stays as it is, so the button is still there on release */
+    this.pressTo = 0;
   }
   get race() { return this.v.race; }
   /** A click on the race screen: a spot, a call, the pass setting, Go on. True if it was ours. @param {HTMLElement} b */
@@ -70,7 +75,7 @@ export class CoachDesk {
     if (d.shout && d.rid) {
       const r = race.runners.find((x) => x.ath.id === d.rid);
       if (r) shout(race, r, /** @type {ShoutKind} */ (d.shout));
-      this.html = ''; this.update(0);
+      this.html = ''; this.pressTo = 0; this.update(0);
       return true;
     }
     if (d.pass) {
@@ -106,11 +111,14 @@ export class CoachDesk {
     if (!this.el) {
       this.el = document.createElement('div');
       this.el.className = 'moment mo-coach';
+      // The card is written afresh most frames; a click needs the button it began on
+      this.el.addEventListener('pointerdown', () => { this.pressTo = performance.now() + PRESS; });
+      for (const up of ['pointerup', 'pointercancel']) this.el.addEventListener(up, () => { this.pressTo = Math.min(this.pressTo, performance.now() + 150); });
       $('.hud', this.v.root).appendChild(this.el);
     }
-    if (html !== this.html) { this.html = html; this.el.innerHTML = html; }
+    if (html !== this.html && performance.now() >= this.pressTo) { this.html = html; this.el.innerHTML = html; }
   }
-  clear() { this.el?.remove(); this.el = null; this.html = ''; }
+  clear() { this.el?.remove(); this.el = null; this.html = ''; this.pressTo = 0; }
   /**
    * The race's speed at a pass: slowed to 1x while one of yours is in earshot and not yet called
    * to, then back to the speed it was (unless you've changed it meanwhile); or stopped (pause).

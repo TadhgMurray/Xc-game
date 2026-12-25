@@ -5,6 +5,8 @@
 // In the behind view the trees are 3D crowns in the one depth-tested picture with the ground (chaseGL.js treeMesh),
 // so a crown is never cut by a sprite's edge and hides, and is hidden by, the land and other crowns pixel by pixel.
 
+import { Corners } from './corners.js';
+
 /** @typedef {{ roads: any[][], blds: number[][], rails?: number[][], water?: number[][] }} OsmFeat the roads, buildings, railroads and open water around a venue (js/data/osm, tools/lidar/osmfeat.py) */
 /** @typedef {{ x0: number, y0: number, z0: number, step: number, nx: number, ny: number, H: Float32Array,
  *   T: Int16Array, nt: number, photo: HTMLCanvasElement | HTMLImageElement | null, bytes: Blob | null,
@@ -433,9 +435,9 @@ export function lidarTrees(L) {
 const hh = (a, b) => (Math.imul((a * 374761393 + b * 668265263) ^ 0x5bd1e995, 2246822519) >>> 0) / 4294967296;
 
 /**
- * @typedef {{ x: number, y: number, z: number, h: number, base: number, r: number[], near: boolean, open?: boolean, leafy: number,
+ * @typedef {{ x: number, y: number, z: number, h: number, base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, leafy: number,
  *   col: [number, number, number], oak?: boolean, shrub?: boolean }} TreeIn near: beside the course, grown in full;
- *   open: in the open or at a wood's edge, so its crown's shape is seen
+ *   open: in the open or at a wood's edge, so its crown's shape is seen; stem: so its trunk is, however far off
  */
 const UP = [0, 0, 1];
 // an icosahedron: a clump of leaves' ball
@@ -446,6 +448,8 @@ const ICO = (() => {
 })();
 const ICO_F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
   [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+/** its two lowest corners; and its faces but the two that lie flattest underneath */
+const ICO_LOW = [6, 7], ICO_UP = ICO_F.filter((f) => f.reduce((z, i) => z + ICO[i][2], 0) > -2.2);
 /** the icosahedron once subdivided (42 corners): a near clump of scrub, round rather than faceted */
 const ICO2 = (() => {
   const v = ICO.map((p) => [...p]), F = [], mid = new Map();
@@ -472,7 +476,7 @@ const ICO2 = (() => {
  * @returns {{ V: Float32Array, I: Uint32Array, L: Uint32Array }}
  */
 export function treeGeometry(trees, sun, bark) {
-  /** @type {number[]} */ const V = [];
+  const V = new Corners(Math.max(256, trees.length * 12));
   /** @type {number[]} */ const I = [];
   /** @type {number[]} */ const L = [];
   const vtx = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z, /** @type {number[]} */ c, /** @type {number} */ fill,
@@ -497,6 +501,16 @@ export function treeGeometry(trees, sun, bark) {
       vtx(b[0] + nx * rb, b[1] + ny * rb, b[2] + nz * rb, c, 1);
     }
     for (let s = 0; s < 3; s++) { const p = o + s * 2, q = o + ((s + 1) % 3) * 2; I.push(p, q, p + 1, q, q + 1, p + 1); }
+  };
+  /** a far tree's trunk: three sides to a point up in its crown (a crown on nothing hung in the sky over a hilltop) @param {number[]} a @param {number[]} b @param {number} r */
+  const spike = (a, b, r) => {
+    const o = V.length / 13;
+    for (let s = 0; s < 3; s++) {
+      const an = (s / 3) * Math.PI * 2, ca = Math.cos(an), sa = Math.sin(an), lit = 0.7 + 0.45 * Math.max(0, ca * sun[0] + sa * sun[1]);
+      vtx(a[0] + ca * r, a[1] + sa * r, a[2], [bark[0] * lit, bark[1] * lit, bark[2] * lit], 1);
+    }
+    const top = vtx(b[0], b[1], b[2], bark, 1);
+    for (let s = 0; s < 3; s++) I.push(o + s, o + ((s + 1) % 3), top); // (wound outward: far off, backs are passed over)
   };
   /** a twig, a pixel wide @param {number[]} a @param {number[]} b */
   const line = (a, b) => { L.push(vtx(a[0], a[1], a[2], twig, 1), vtx(b[0], b[1], b[2], twig, 1)); };
@@ -605,8 +619,9 @@ export function treeGeometry(trees, sun, bark) {
         const az = a0 + i * 2.39996 + (R() - 0.5) * 0.6, off = Math.max(0, er - rc * 0.85);
         cl.push([cx(z) + Math.cos(az) * off, cy(z) + Math.sin(az) * off, z, rc]);
       }
-      for (const [x, y, z, rc] of cl) {
-        const o = V.length / 13, sq = n === 1 ? Math.max(0.85, (CH * 0.52) / Math.max(0.5, rc)) : 0.85 + R() * 0.15;
+      const sqs = cl.map(() => 0), starts = /** @type {number[]} */ ([]);
+      for (const [q0, [x, y, z, rc]] of cl.entries()) {
+        const o = V.length / 13, sq = sqs[q0] = n === 1 ? Math.max(0.85, (CH * 0.52) / Math.max(0.5, rc)) : 0.85 + R() * 0.15;
         for (const [ux, uy, uz] of ICO) {
           const j = 1 - rough + 2 * rough * R(), px = ux * rc * j, py = uy * rc * j, pz = uz * rc * j * sq;
           // the normal: the ball's, leaned to the whole crown's (one light side, one shade side to the tree)
@@ -615,7 +630,20 @@ export function treeGeometry(trees, sun, bark) {
           const f = clampN((z + pz - base) / CH, 0, 1);
           vtx(x + px, y + py, t.z + z + pz, t.col, fill, 1, f, [nx, ny, nz]);
         }
-        for (const [p, q, r] of ICO_F) I.push(o + p, o + q, o + r);
+        starts.push(o);
+      }
+      if (!t.near && t.stem) {
+        // (standing in the open, its trunk; only a crown all but on the ground comes down to it, or it was a wedge of leaves)
+        let [k, lo] = [0, Infinity];
+        cl.forEach(([, , z, rc], q) => { const b = z - rc * sqs[q] * 0.85; if (b < lo) { lo = b; k = q; } });
+        if (lo < 0.6) for (const i of ICO_LOW) V.a[(starts[k] + i) * 13 + 2] = t.z - 0.2;
+        else spike(P(t.x, t.y, -0.4), P(cx(H * 0.9), cy(H * 0.9), H * 0.9), tw * Math.min(2.2, 0.95 / (1 - base / (H * 0.9)))); // (as wide under a high crown)
+      }
+      // (a far crown's faces deep in another of its clumps are left out: never seen, and they pay for the trunks)
+      // (nor, inside a wood, a crown's underside, over the ones below it)
+      for (const [k0, o] of starts.entries()) for (const [p, q, r] of (t.near || t.stem) ? ICO_F : ICO_UP) {
+        if (!t.near && n > 1 && cl.some(([x, y, z, rc], k1) => k1 !== k0 && [p, q, r].every((i) => within(V.a, (o + i) * 13, x, y, t.z + z, rc * DEEP, sqs[k1])))) continue;
+        I.push(o + p, o + q, o + r);
       }
       return;
     }
@@ -640,7 +668,12 @@ export function treeGeometry(trees, sun, bark) {
       I.push(a, b, c, b, d, c);
     }
   });
-  return { V: Float32Array.from(V), I: Uint32Array.from(I), L: Uint32Array.from(L) };
+  return { V: V.done(), I: new Uint32Array(I), L: new Uint32Array(L) };
 }
+/** how much of a clump's radius is solid whatever its roughness: a many-sided ball's flats are at 0.79 of it, its corners pulled in to 0.86 */
+const DEEP = 0.68;
+/** whether the corner at V[o] is in a ball r wide at (x, y, z), sq as tall as wide @param {Float32Array} V */
+// eslint-disable-next-line max-params -- a corner and a ball
+function within(V, o, x, y, z, r, sq) { return (V[o] - x) ** 2 + (V[o + 1] - y) ** 2 + ((V[o + 2] - z) / sq) ** 2 < r * r; }
 /** @param {number} v @param {number} a @param {number} b */
 function clampN(v, a, b) { return v < a ? a : v > b ? b : v; }
