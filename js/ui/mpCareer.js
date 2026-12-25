@@ -1,6 +1,7 @@
 // A shared career on one device (js/game/mpCareer.js): setting it up, handing the device over
 // between turns, and race day when two or more of you are in the same race.
 
+import { aheadSoon, coming, leaveMeet } from './aheadMeet.js';
 import { once } from './settle.js';
 import { $$, esc, ordinal, store } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
@@ -220,9 +221,11 @@ function raceDay(app, g, grp) {
     if (v) { store.set('harrier.quick', { ...quickSaved(), screen: v }); for (const x of $$('[data-k="screen"] [data-v]')) x.classList.toggle('on', x === b); const n = q('#mpc-scr'); if (n) n.textContent = screenLine(v === 'split'); return; }
     if (b.dataset.o) go(app, g, { grp, meet, keys, live: b.dataset.o === 'race' });
   } });
+  if (run.length) aheadSoon(() => coming(S.sharedSetup(grp, meet)));
 }
 /** @param {App} app @param {Shared} g @param {{ grp: Player[], meet: Meet, keys: number, live: boolean }} o */
 function go(app, g, { grp, meet, keys, live }) {
+  leaveMeet();
   const reps = new Map(grp.map((y) => [y, K.advanceWeek(y.c)])), race = S.buildShared(grp, meet);
   const humans = race.runners.filter((r) => r.isPlayer).sort((a, b) => +a.ath.id.slice(1) - +b.ath.id.slice(1));
   humans.forEach((r, i) => { if (i >= keys && r.ctrl) r.ctrl.auto = true; });
