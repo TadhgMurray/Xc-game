@@ -3,7 +3,8 @@
 // race day team tents, buses, cars, crowd barriers and inflatable arches. Each is drawn in 3D
 // through the view's camera.
 
-import { clamp, mix, shade, rgba, fmtTime } from '../util.js';
+import { clamp, hexInt, mix, shade, rgba, fmtTime } from '../util.js';
+import { drawRope, drawStake } from './kept.js';
 import { standAt, standKind, drawMast, drawBoard, boardInfo } from './stadium.js';
 import { drawSpectatorFront } from './runner.js';
 import { coachMark } from './coachFigure.js';
@@ -25,6 +26,7 @@ import { millFrame } from './structures.js';
 
 const TAU = Math.PI * 2;
 export const ROPE = '#f1eee6';
+const ROPE_INT = hexInt(ROPE);
 const STAKE = 6;
 const FONT = '"Barlow Condensed", sans-serif';
 export const EX = 1.8; // the behind view's vertical exaggeration
@@ -424,12 +426,26 @@ function stadiumProp(v, ctx, it) {
   drawBoard(ctx, q2.x - w / 2, y1 - h, q2.x + w / 2, y1, q2.y, boardInfo(sc.race), { frame: mix('#3a4048', haze, fd) });
 }
 
+/** where what stands off meters across from the middle at s has its feet: pt()'s point @param {View} v @param {number} s
+ * @param {number} off @returns {Vec3} */
+function standing(v, s, off) {
+  const a = v.at(s), up = v.gnd ? v.xslope(a, off) : v.bank(s, off);
+  v.sideTo(a, off);
+  const x = SIDE[0], y = SIDE[1];
+  return [x, y, v.z(s) + 0 + up];
+}
 /**
  * A fan by the course (the nearest are skipped: beside the lens they'd fill half the screen).
- * @param {View} v @param {Ctx} ctx @param {{ s: number, m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string }} it
+ * @param {View} v @param {Ctx} ctx @param {{ s: number, m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string, kept?: boolean, at3?: Vec3, atG?: any, atT?: any }} it
  */
 export function fan(v, ctx, it) {
-  const sc = v.sc, p = v.pt(spot(v, it.s), it.side * (v.hw(it.s) + it.off));
+  const sc = v.sc;
+  let p = null;
+  if (it.kept) { // (the same one every frame: where they stand, worked out once)
+    if (!it.at3 || it.atG !== v.gnd || it.atT !== v.terrain) { it.at3 = standing(v, it.s, it.side * (v.hw(it.s) + it.off)); it.atG = v.gnd; it.atT = v.terrain; }
+    const a = it.at3;
+    p = v.proj(a[0], a[1], a[2]);
+  } else p = v.pt(spot(v, it.s), it.side * (v.hw(it.s) + it.off));
   // drawn until they leave the picture (dropped at 5.5 m, or once half the view tall, they went in plain sight at its
   // side); only one right at the lens is left out
   if (!p || p.k < 1.2 || p.d < 2.5 || p.x < -p.k * 1.5 || p.x > sc.W + p.k * 1.5) return;
@@ -461,9 +477,10 @@ export function stake(v, ctx, it, fog) {
         p.k) + m.f);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillRect(X, Yt, n, Math.max(1, Yb - Yt)); ctx.restore();
   } else ctx.fillRect(p.x - w / 2, p.y - 0.95 * p.k, w, 0.95 * p.k);
-  if (H1(it.s, 61) >= 0.35) return;
+  const flag = flagOf(it.s);
+  if (!flag) return;
   const t = p.y - 0.95 * p.k, fw = 0.26 * p.k * -it.side, wave = Math.sin(v.sc.time * 5 + it.s) * 0.03 * p.k;
-  ctx.fillStyle = fog(['#e2231a', '#f5c400', '#1f5fbf', '#f4f4f0', '#e2231a'][Math.floor(H1(it.s, 62) * 5)], d);
+  ctx.fillStyle = fog(flag, d);
   ctx.beginPath(); ctx.moveTo(p.x, t); ctx.lineTo(p.x + fw, t + 0.08 * p.k + wave); ctx.lineTo(p.x, t + 0.18 * p.k);
   ctx.fill();
 }
@@ -474,6 +491,19 @@ const ROPE_AT = [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5];
  * @typedef {{ G: any, T: any, K: Float64Array, P: Float64Array }} Ropes @type {WeakMap<object, Ropes>} */
 const ROPES = new WeakMap();
 /** where in its list ropeWorld's last answer starts */ let ROPE_O = 0;
+/** the color of the flag on the stake at meter s ('': it has none) @param {number} s */
+const flagOf = (s) => (H1(s, 61) >= 0.35 ? '' : ['#e2231a', '#f5c400', '#1f5fbf', '#f4f4f0', '#e2231a'][Math.floor(H1(s, 62) * 5)]);
+/** @param {number} s */ const flagInt = (s) => { const c = flagOf(s); return c ? hexInt(c) : -1; };
+/**
+ * A stake or a length of rope straight into the 3D picture (kept.js), as stake() and rope() would put it there: false if it has to be
+ * drawn. dd: how far off it is sorted @param {import('./chaseGL.js').GroundGL} g @param {View} v @param {any} it @param {number} dd
+ * @param {any} fog @param {number[]} M
+ */
+export function edgeQuick(g, v, it, dd, fog, M) {
+  if (it.k === 'stake') return drawStake(g, v, it, dd, fog, M, flagInt);
+  const R = ropeWorld(v, it.s, it.side);
+  return drawRope(g, v, R, ROPE_O, ROPE_INT, dd, fog, M);
+}
 /** the points of the rope from s on, on one side, in the list given back from ROPE_O
  * @param {View} v @param {number} s0 @param {number} side */
 function ropeWorld(v, s0, side) {

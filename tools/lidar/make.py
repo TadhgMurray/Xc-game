@@ -47,7 +47,8 @@ ap.add_argument('--split', action='store_true', help='build.py --split: wide cro
 o = ap.parse_args()
 HERE = os.path.dirname(os.path.abspath(__file__))
 F = json.load(open(o.fit)); C = json.load(open(o.courses))[o.id]
-A = np.array(F['A'])  # world -> metres east/north of (lat, lon)
+sys.path.insert(0, HERE); from frame import merc as inmerc
+A = inmerc(F)  # world -> metres east/north of (lat, lon), as the scan and the photograph are fetched
 M, t = A[:, :2], A[:, 2]; Minv = np.linalg.inv(M)
 CLEAR = [((np.array(q) - t) @ Minv.T).round(1).tolist() for q in F.get('clear', [])]  # places with no trees (build.py --clear), in the fit's metres
 bx = C['bbox']; m = o.margin

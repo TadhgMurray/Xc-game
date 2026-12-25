@@ -246,27 +246,49 @@ function smallTeamSchedule(region, season, { conf = null, confTeams = 10, region
   ];
 }
 
+/** The two tour weekends: the race of this season, and the one that is smaller this season. @param {number} season @returns {[[Meet, Meet], [Meet, Meet]]} */
+function proTour(season) {
+  const s = season | 0;
+  /** @type {Meet} */
+  const spain = s % 4 === 3 ? { key: 'atapuerca', name: 'Cross de Atapuerca', course: 'atapuerca', nTeams: 9, lvl: 0 }
+    : { key: 'italica', name: 'Cross de Itálica', course: 'italica', nTeams: 9, lvl: 0 };
+  /** @type {Meet} */
+  const cinque = { key: 'cinque', name: 'Cinque Mulini', course: 'cinque', nTeams: 9, lvl: 0 };
+  /** @type {Meet} */
+  const elgoibar = { key: 'elgoibar', name: 'Cross de Elgoibar', course: 'elgoibar', nTeams: 9, lvl: 1 };
+  /** @type {Meet} */
+  const edinburgh = { key: 'edinburgh', name: 'Great Edinburgh XC', course: 'holyrood', nTeams: 9, lvl: 1 };
+  return s % 2 !== 0 ? [[spain, cinque], [elgoibar, edinburgh]] : [[cinque, spain], [edinburgh, elgoibar]];
+}
+/** What a pro can do with weeks 2 and 4: the strong race, a smaller one, or stay home (proLife.js).
+ * @param {number} season @returns {Record<string, { strong: SchedEntry, weak: SchedEntry, home: SchedEntry }>} */
+export function proChoices(season) {
+  const [a, b] = proTour(season), strong = (/** @type {number} */ w, /** @type {Meet} */ m) => M(w, { ...m, purse: 'strong' });
+  const weak = (/** @type {number} */ w, /** @type {Meet} */ m, /** @type {Meet} */ big) => M(w, { ...m, lvl: WEAK, purse: 'weak', rather: big.key });
+  return {
+    2: { strong: strong(2, a[0]), weak: weak(2, a[1], a[0]),
+      home: M(2, { key: 'clubs', name: 'Club nationals', course: 'apalachee', nTeams: 9, lvl: -4, clubs: true, purse: 'home', rather: a[0].key }) },
+    4: { strong: strong(4, b[0]), weak: weak(4, b[1], b[0]), home: T(4) },
+  };
+}
+const WEAK = -4;
+
 // the tour meets alternate by season: Itálica (every other time Atapuerca) and Elgoibar (World
 // Athletics tour) in odd seasons, Cinque Mulini and Edinburgh in even ones; the Europeans every third, at
 // Abbotstown and La Mandria in turn
 /** @param {number} season @returns {SchedEntry[]} */
 function proSchedule(season) {
-  const odd = (season | 0) % 2 !== 0;
   const euroCourse = Math.floor((season | 0) / 3) % 2 ? 'mandria' : 'abbotstown';
   /** @type {Meet} */
   const euro = { key: 'euro', name: 'European Cross Country', course: euroCourse, nTeams: 10, lvl: 0 };
   /** @type {Meet} */
-  const spain = (season | 0) % 4 === 3 ? { key: 'atapuerca', name: 'Cross de Atapuerca', course: 'atapuerca', nTeams: 9, lvl: 0 }
-    : { key: 'italica', name: 'Cross de Itálica', course: 'italica', nTeams: 9, lvl: 0 };
-  /** @type {Meet} */
   const parliament = { key: 'parliament', name: 'Parliament Hill National', course: 'parliament', nTeams: 8, lvl: -1 };
+  const [first, second] = proTour(season);
   return [
     T(1),
-    M(2, odd ? spain
-      : { key: 'cinque', name: 'Cinque Mulini', course: 'cinque', nTeams: 9, lvl: 0 }),
+    M(2, first[0]),
     T(3),
-    M(4, odd ? { key: 'elgoibar', name: 'Cross de Elgoibar', course: 'elgoibar', nTeams: 9, lvl: 1 }
-      : { key: 'edinburgh', name: 'Great Edinburgh XC', course: 'holyrood', nTeams: 9, lvl: 1 }),
+    M(4, second[0]),
     T(5),
     M(6, {
       key: 'trials', name: 'National trials', course: 'franklin', nTeams: 4, lvl: -2, clubs: true, champ: 'National',
@@ -430,8 +452,8 @@ function smallCareerSchedule(prog, season, sex = null) {
 /** @type {[RegExp, string][]} */
 const SHORT = [[/^Season opener$/, 'the opener'], [/^(Conference|League) (indoor )?championship$/, 'the conference'], [/^State (indoor )?championship$/, 'State'], [/^National championship$/, 'Nationals'],
   [/^NCAA .*First Round$|^First Round$/, 'the First Round'], [/^NCAA /, 'NCAAs'], [/regional$/i, 'the regional'], [/^Sectional$/, 'the sectional'], [/^World Championships$/, 'Worlds'], [/ (Indoor )?(Invitational|Classic|Championships?|Challenge)$/i, '']];
-/** a meet's name for a button: "Van Cortlandt", "State" @param {string} name */
-export function shortMeet(name) {
+/** a meet's short name: "Van Cortlandt", "State" @param {string} name @param {number} [max] the longest a button has room for */
+export function shortMeet(name, max = 99) {
   const by = SHORT.find(([re]) => re.test(name)), t = by ? by[1] || name.replace(by[0], '') : name;
-  return t.length > 22 ? 'the next race' : t;
+  return t.length > max ? 'the next race' : t;
 }

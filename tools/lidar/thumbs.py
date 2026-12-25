@@ -11,6 +11,7 @@ mx = a*u + e, my = d*v + f.
 """
 import argparse, io, json, math, os, time, urllib.request
 import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from frame import merc as inmerc
 from PIL import Image
 
 ap = argparse.ArgumentParser()
@@ -62,7 +63,7 @@ for id, c in sorted(P.items()):
     cur[0] = id
     fp = os.path.join(o.fits, f'{id}.json')
     if not os.path.exists(fp): continue
-    F = json.load(open(fp)); A = np.array(F['A']); M, t = A[:, :2], A[:, 2]; lat0, lon0 = F['lat'], F['lon']
+    F = json.load(open(fp)); A = inmerc(F); M, t = A[:, :2], A[:, 2]; lat0, lon0 = F['lat'], F['lon']
     # the world box: round the course, wide enough for a card (about 2.6 : 1) and tall enough for a square map
     # framed as the maps frame it (overview.js paintBase): the map's own 0-100 square, or else the line
     kk, ox, oy = c['placed']['k'], c['placed']['ox'], c['placed']['oy']

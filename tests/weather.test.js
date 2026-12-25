@@ -126,6 +126,7 @@ const NORMALS = {
   ohiontr: [-1.2, 23.7], // Newark Heath Ap, OH (USW00004858)
   colfax: [-0.6, 19.8], // Pullman 2 Nw, WA (USC00456789)
   lockhaven: [-3.0, 22.8], // Lock Haven Sewage Plt, PA (USC00365109)
+  fortdodge: [-8.7, 22.4], // Ft Dodge 5NNW, IA (USC00132999)
   ames: [-6.8, 22.9], // Ames Muni Ap, IA (USW00094989)
   unm: [2.7, 26.1], // Albuquerque Intl Ap, NM (USW00023050)
   genesee: [-3.2, 22.4], // Rochester Gtr Intl Ap, NY (USW00014768)
@@ -136,7 +137,7 @@ const NORMALS = {
   thetford: [-7.9, 20.8], // Union Village Dam, VT (USC00438556)
 };
 test('every venue has a believable year: its warmest and coldest months', () => {
-  const odd = { belgrade: 'its race day was a 24 °C one in March', fortdodge: 'its month is not checked yet' };
+  const odd = { belgrade: 'its race day was a 24 °C one in March' };
   for (const [id, [swing, month]] of Object.entries(W.SEASON)) {
     const c = courseById(id), jul = W.seasonTemp(c, 7.65), jan = W.seasonTemp(c, 1.65);
     const hot = Math.max(jul, jan), cold = Math.min(jul, jan);
