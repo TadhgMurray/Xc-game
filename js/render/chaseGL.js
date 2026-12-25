@@ -358,11 +358,11 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
  * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits);
  * grid: a grid of the land drawn coarser far off (gridMesh); solid: closed and wound outward, its far sides not drawn */
 
-/** @typedef {{ L: import('./groundLod.js').GridLod, V: Float32Array | null, mark: Uint8Array, lev: Int8Array, vao: WebGLVertexArrayObject, eb: WebGLBuffer | null,
+/** @typedef {{ L: import('./groundLod.js').GridLod, V: Float32Array | null, mark: Uint8Array, lev: Int8Array, see: Uint8Array, vao: WebGLVertexArrayObject, eb: WebGLBuffer | null,
  * ix: GridIndex | null, tA: WebGLTexture | null, tB: WebGLTexture | null, x0: number, y0: number, C: number, nx: number, ny: number,
  * o: { nx: number, ny: number, even: number[], mask: Uint8Array | null, B: number } }} Grid
  * a grid of the land drawn coarser far off (gridMesh): its levels, its corners (until the decals are known: mark,
- * the cells something lies on; none if it is to be drawn only in full), each block's level this frame, the indices
+ * the cells something lies on; none if it is to be drawn only in full), each block's level this frame and whether it is seen, the indices
  * drawn (eb, ix), the full grid's colors and slopes as textures (uGrid), where its first corner would be
  * on its spacing, its spacing; how its levels are made */
 
@@ -1067,7 +1067,7 @@ export class GroundGL {
     const P = L.P, NB = P.length / 8;
     const t = t0 ? yield* this.gridTextures(t0, nx, ny) : null, e = even[0], f = even[1];
     /** @type {Grid} */ const grid = { L, V: /** @type {Float32Array | null} */ (t ? V : null), mark: new Uint8Array((nx - 1) * (ny - 1)),
-      lev: new Int8Array(NB), vao, eb, ix: null, tA: t?.[0] ?? null, tB: t?.[1] ?? null,
+      lev: new Int8Array(NB), see: new Uint8Array(NB), vao, eb, ix: null, tA: t?.[0] ?? null, tB: t?.[1] ?? null,
       x0: V[(f * nx + e) * 13] - e * C, y0: V[(f * nx + e) * 13 + 1] - f * C, C, nx, ny, o: { ...o, B } };
     // (its room for a frame's indices: once its levels are made, gridLevels; now, if it is to be drawn only in full)
     if (!t) this.room(grid, /** @type {Uint8Array} */ (use));
@@ -1227,7 +1227,7 @@ export class GroundGL {
     for (const [g, j] of jobs) {
       const { L } = yield* this.wait(j);
       // (the same blocks: the tiles each looks up as before)
-      g.L = L; g.lev = new Int8Array(L.kind.length); g.V = null;
+      g.L = L; g.lev = new Int8Array(L.kind.length); g.see = new Uint8Array(L.kind.length); g.V = null;
       const m = /** @type {Mesh} */ (this.meshes.find((e) => e.grid === g));
       m.n = L.I.length;
       this.room(g, /** @type {Uint8Array} */ (m.use));
@@ -1816,18 +1816,19 @@ export class GroundGL {
   drawGrid(m, lens) {
     const gl = this.gl, g = /** @type {NonNullable<Mesh['grid']>} */ (m.grid), L = g.L, u = /** @type {any} */ (this.u), P = L.P, ix = /** @type {GridIndex} */ (g.ix);
     gridLodPick(L, g.lev, lens, LOD_TOL);
-    if (ix.update(g.lev, (bi) => this.seen(P, bi * 8))) {
+    for (let bi = 0; bi < g.see.length; bi++) g.see[bi] = this.seen(P, bi * 8) ? 1 : 0;
+    if (ix.update(g.lev, g.see)) {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.eb);
-      for (let k = 0; k < ix.up.length; k += 2) gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, ix.up[k] * 4, ix.buf, ix.up[k], ix.up[k + 1] - ix.up[k]);
+      for (let k = 0; k < ix.nUp; k += 2) gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, ix.up[k] * 4, ix.buf, ix.up[k], ix.up[k + 1] - ix.up[k]);
     }
     const groups = ix.groups;
-    if (!groups.length) return;
+    if (!ix.nGroups) return;
     if (g.tA) {
       gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, g.tA); gl.uniform1i(u.gA, 5);
       gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, g.tB); gl.uniform1i(u.gB, 6);
       gl.uniform2f(u.uGridSz, g.nx, g.ny);
     }
-    for (let k = 0; k < groups.length; k += 4) {
+    for (let k = 0; k < ix.nGroups; k += 4) {
       const ub = groups[k + 2];
       gl.uniform4f(u.uUse, ub & 1, (ub >> 1) & 1, (ub >> 2) & 1, (ub >> 3) & 1);
       gl.uniform4f(u.uGrid, g.x0, g.y0, 1 / g.C, groups[k + 3]);
