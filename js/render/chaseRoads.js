@@ -232,28 +232,6 @@ export function inWater(waters, x, y, m = 0) {
 }
 
 /**
- * Whether (x, y) is in open water, or within m of its shore: nobody stands there, and nothing is put up.
- * @param {number[][]} waters as in js/data/osm @param {number} x @param {number} y @param {number} [m]
- */
-export function inWater(waters, x, y, m = 0) {
-  for (const w of waters) {
-    let wet = false;
-    for (let r = 0, i = 1; r < w[0]; r++) {
-      const n = w[i], o = i + 1;
-      for (let k = 0, j = n - 1; k < n; j = k++) {
-        const ax = w[o + 2 * j], ay = w[o + 2 * j + 1], bx = w[o + 2 * k], by = w[o + 2 * k + 1], dx = bx - ax, dy = by - ay;
-        if ((ay > y) !== (by > y) && x < (dx * (y - ay)) / dy + ax) wet = !wet; // (an island's shore: out again)
-        const t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
-        if ((ax + dx * t - x) ** 2 + (ay + dy * t - y) ** 2 < m * m) return true;
-      }
-      i = o + 2 * n;
-    }
-    if (wet) return true;
-  }
-  return false;
-}
-
-/**
  * Open water: a pond or a river as a flat sheet on the land as drawn, darker by its shore, with a wet bank around it and
  * short glints lying across it. (The photograph's dark water, brightened to the grass around it, read as low grass.)
  * @param {number[][]} waters [rings, points of the shore, x0, y0, ..., points of an island, ...]
