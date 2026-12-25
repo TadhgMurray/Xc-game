@@ -491,7 +491,7 @@ export const DECISIONS = {
   fresh: {
     when: (c) => c.tier !== 'pro', p: 0.07, who: A.freshman,
     text: (c, _wk, who) => `${nameOf(c, who)}, a freshman, races everyone on the easy days. Coach hasn't seen it.`,
-    opts: { tell: { label: 'Tell the coach', sub: 'Safer for the team. You\'ll hear about it' }, leave: { label: 'Say nothing', sub: 'It makes a runner, or it ends in an injury' } },
+    opts: { tell: { label: 'Tell the coach', sub: 'Safer for {him}. {He} won\'t like it, at first anyway' }, leave: { label: 'Say nothing', sub: 'It makes a runner, or it ends in an injury you saw coming' } },
     def: 'leave',
     apply: (a, ch, say, _out, c, ev) => {
       A.remember(c, 'easy', ev.who, ch ?? 'leave');
