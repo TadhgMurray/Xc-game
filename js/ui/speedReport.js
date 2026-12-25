@@ -3,6 +3,12 @@
 import { COPY_TEST } from '../render/copyTest.js';
 import { ONE_GL } from '../render/oneGL.js';
 
+const TESTS = {
+  one: 'one copy fewer (copytest=one): no grass tufts or tree shadows',
+  plain: 'no grass tufts or tree shadows (copytest=plain)',
+  gl: 'one copy fewer (copytest=gl): the grass tufts drawn in 3D',
+};
+
 /** @typedef {import('./speedLog.js').SpeedLog} SpeedLog */
 /** what the report says before the frames @typedef {[string, string][]} Facts */
 
@@ -96,7 +102,7 @@ export function factsOf(v) {
     ['Clock step', `${f(clockStep(), 3)} ms`],
     ['Race', `${race.course.name}, ${race.div.short}, ${race.runners.length} runners, ${v.mode}`],
     ['View', `${views}${scenes.length > 1 ? ' (split screen; GPU not timed)' : ''}, ${scene.style}`],
-    ...(COPY_TEST ? [/** @type {[string, string]} */ (['TEST ON', COPY_TEST === 'one' ? 'one copy fewer (copytest=one): no grass tufts or tree shadows' : 'no grass tufts or tree shadows (copytest=plain)'])] : []),
+    ...(COPY_TEST ? [/** @type {[string, string]} */ (['TEST ON', TESTS[COPY_TEST]])] : []),
     ['One WebGL context (?onegl=1)', ONE_GL ? 'ON' : 'off'],
     ['Speed', `${state.speed}x`],
     ['FPS counter', v.showFps ? 'on' : 'off (GPU times need it on)'],
