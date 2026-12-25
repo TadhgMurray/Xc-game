@@ -15,7 +15,7 @@ import { callButtons, callSaid } from './raceCall.js';
 import { hasJumps, jumpCue, tapSaid } from './raceJump.js';
 import { groundButton, hasRolls, letGo, rollSaid } from './raceRoll.js';
 import { statusHtml } from './facts.js';
-import { steady } from './steady.js';
+import { reserveLasts, steady } from './steady.js';
 import { splitScreen } from './splitScreen.js';
 import { nameOf } from './multiNet.js';
 import { ctrlOf } from './screenTypes.js';
@@ -69,7 +69,7 @@ function paceStatus(race, P, assist) {
   if (steady(P, 'blocked', P.blocked, race.t)) return 'Boxed in: move out';
   if (!ctrlOf(P).touched && P.s < 150) return 'Start sprint';
   const cs = race.csNow(P), m = Math.round((P.w / (P.vEq - cs)) * P.v);
-  if (assist !== 'none' && P.vEq > cs * 1.002 && m < race.D - P.s) {
+  if (assist !== 'none' && P.vEq > cs * 1.002 && !reserveLasts(P, m, race.D - P.s)) {
     return `Reserve gone in ${m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m'}`;
   }
   if (ctrlOf(P).auto) return 'Auto-pace';
