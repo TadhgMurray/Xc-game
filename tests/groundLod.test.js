@@ -3,7 +3,7 @@
 // land has no cracks (every side of every triangle is met by another, but around the grid's own edge).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gridLodSteps, gridLodGather, LV } from '../js/render/groundLod.js';
+import { gridLodSteps, GridIndex, LV } from '../js/render/groundLod.js';
 import { drive } from '../js/render/ground.js';
 
 /** a grid of corners, nx by ny, 13 numbers each, rolling with bumps @param {number} nx @param {number} ny @param {number} seed */
@@ -57,6 +57,39 @@ test('each level strays from the full grid no more than it says, and never over 
   assert.ok(coarse > 10, 'coarser levels made');
 });
 
+/** the indices a GridIndex would have drawn @param {GridIndex} ix @returns {number[]} */
+const drawn = (ix) => { const I = []; for (let k = 0; k < ix.groups.length; k += 4) I.push(...ix.buf.subarray(ix.groups[k], ix.groups[k] + ix.groups[k + 1])); return I; };
+
+test('kept from frame to frame, what is drawn is what a fresh list has', () => {
+  const nx = 161, ny = 145, V = grid(nx, ny, 5), L = drive(gridLodSteps(V, { nx, ny, even: [0, 0, nx - 1, ny - 1], draw: () => true, mark: null, B: 16 }));
+  const NB = L.kind.length, use = Uint8Array.from({ length: NB }, (_, k) => 1 + (k % 3));
+  let a = 11;
+  const rnd = () => { a = (a * 1103515245 + 12345) % 2147483648; return a / 2147483648; };
+  const ix = new GridIndex(L, use, 16), lev = new Int8Array(NB), see = new Uint8Array(NB), gpu = new Uint32Array(ix.buf.length);
+  /** the triangles with any size, by group, in order @param {GridIndex} x @param {Uint32Array} b */
+  const tris = (x, b) => {
+    const T = [];
+    for (let k = 0; k < x.groups.length; k += 4) for (let i = x.groups[k]; i < x.groups[k] + x.groups[k + 1]; i += 3) {
+      if (b[i] !== b[i + 1] || b[i] !== b[i + 2]) T.push([x.groups[k + 2], x.groups[k + 3], b[i], b[i + 1], b[i + 2]].join());
+    }
+    return T.sort();
+  };
+  let part = 0;
+  for (let f = 0; f < 400; f++) {
+    const many = f % 90 === 0; // (now and then a cut to somewhere else)
+    for (let bi = 0; bi < NB; bi++) {
+      if (many || rnd() < 0.02) lev[bi] = Math.floor(rnd() * L.nv[bi]);
+      if (many || rnd() < 0.02) see[bi] = rnd() < 0.7 ? 1 : 0;
+    }
+    ix.update(lev, (bi) => see[bi] === 1);
+    for (let k = 0; k < ix.up.length; k += 2) gpu.set(ix.buf.subarray(ix.up[k], ix.up[k + 1]), ix.up[k]);
+    if (ix.up.length > 8) part++;
+    const y = new GridIndex(L, use, 16); y.update(lev, (bi) => see[bi] === 1);
+    assert.deepEqual(tris(ix, gpu), tris(y, y.buf), `frame ${f}`);
+  }
+  assert.ok(part > 50, 'most frames change a part of it');
+});
+
 test('no cracks, whatever level each block is drawn at', () => {
   const nx = 57, ny = 50, V = grid(nx, ny, 3);
   for (const even of [[0, 0, nx - 1, ny - 1], [1, 1, nx - 2, ny - 2]]) {
@@ -64,7 +97,8 @@ test('no cracks, whatever level each block is drawn at', () => {
     const use = new Uint8Array(L.kind.length).fill(1);
     for (let trial = 0; trial < 20; trial++) {
       const lev = Int8Array.from(L.kind, (k, bi) => (k === 1 ? Math.floor(((bi * 7 + trial * 13) % 11) / 11 * L.nv[bi]) : 0));
-      const buf = new Uint32Array(400000), { n } = gridLodGather(L, lev, () => true, use, buf);
+      const ix = new GridIndex(L, use, 16); ix.update(lev, () => true);
+      const buf = drawn(ix), n = buf.length;
       // (each side of each triangle, how many triangles have it: two, or one round the grid's edge)
       /** @type {Map<number, number>} */ const sides = new Map();
       for (let t = 0; t < n; t += 3) for (let c = 0; c < 3; c++) {

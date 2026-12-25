@@ -54,7 +54,7 @@ export class MomentCard {
    * @param {Race} race @param {Runner} P @param {Assist} assist @param {boolean} on
    */
   update(race, P, assist, on) {
-    const m = on && race.moments && !P.done ? P.moment ?? null : null, toGo = race.legEnd(P) - P.s;
+    const m = on && race.moments && !P.done ? (P.moment?.held ? null : P.moment) ?? null : null, toGo = race.legEnd(P) - P.s;
     if (!m || (m.k === 'kick' && assist === 'none' && toGo > 300)) { this.clear(); return; }
     if (this.of !== m || !this.el) {
       this.clear();

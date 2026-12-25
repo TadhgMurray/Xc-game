@@ -11,7 +11,7 @@ import { mudCue } from '../sim/mudLines.js';
 import { jumpCue, tapSaid } from './raceJump.js';
 import { groundButton, rollSaid } from './raceRoll.js';
 import { callButtons, callSaid } from './raceCall.js';
-import { steady } from './steady.js';
+import { reserveLasts, steady } from './steady.js';
 import { targetSpan } from './raceTarget.js';
 import { $, $$, ctrlOf } from './screenTypes.js';
 
@@ -114,7 +114,7 @@ function jumpOrTarget(c, P, st) {
   if (J) st.unshift(`<span class="jump tap">${J.text}</span>`);
   else if (said) st.unshift(`<span class="jump tap ${(P.tap?.dt ?? 0) < 0 ? 'made' : 'missed'}">${said}</span>`);
   else if (roll) st.unshift(`<span class="${roll.bad ? 'warn' : 'jump tap made'}">${roll.text}</span>`);
-  else if (!P.moment) { const t = targetSpan(c.targets); if (t) st.push(t); }
+  else if (!P.moment || P.moment.held) { const t = targetSpan(c.targets); if (t) st.push(t); }
 }
 
 /** down, crowded, or the start @param {Ctx} c @param {Runner} P @param {boolean} autoStart */
@@ -153,21 +153,24 @@ function lasting({ state, race }, key, on, secs) {
 /** the kick, the dip, the reserve @param {Ctx} c @param {Runner} P @param {string[]} st @param {boolean} autoStart @param {number} cs */
 function closing(c, P, st, autoStart, cs) {
   const { race, assist } = c;
-  if (assist === 'full' && race.kickFeasible(P) && race.legEnd(P) - P.s < 900 && !ctrlOf(P).surge && !ctrlOf(P).kick) st.push('<span class="kick">Kick now</span>');
+  // (where the race asks the player to kick, its card says so, and once is enough: sim/moments.js; auto pace isn't asked)
+  const asked = race.moments && !ctrlOf(P).auto;
+  if (assist === 'full' && !asked && race.kickFeasible(P) && race.legEnd(P) - P.s < 900 && !ctrlOf(P).surge && !ctrlOf(P).kick) st.push('<span class="kick">Kick now</span>');
   if (assist !== 'none' && race.D - P.s < 30 && P.dipAt == null && race.runners.some((q) => q !== P && Math.abs(q.s - P.s) < 2.5)) {
     st.push('<span class="kick">It\'s close: tap Dip a stride out</span>');
   }
   if (autoStart) return; // the start sprint eases off by itself at 150 m: no reserve forecast yet
-  if (assist !== 'none' && P.vEq > cs * 1.002) st.push(reserveLine(race, P, cs));
+  if (assist !== 'none' && steady(P, 'spending', P.vEq > cs * 1.002, race.t, c.state.speed)) st.push(reserveLine(race, P, cs));
   else if (lasting(c, 'refill', P.w / P.ph.dprime < 0.98 && !P.bonk, 20)) st.push('<span>Reserve refilling</span>');
 }
 
 /** how far the reserve lasts at this effort @param {Race} race @param {Runner} P @param {number} cs */
 function reserveLine(race, P, cs) {
-  const sec = P.w / (P.vEq - cs), m = Math.round(sec * P.v), left = race.legEnd(P) - P.s;
+  const sec = P.vEq > cs ? P.w / (P.vEq - cs) : 1e5, m = Math.round(sec * P.v), left = race.legEnd(P) - P.s;
   const leg = P.relay?.k, toExchange = !!race.relay && leg !== undefined && leg < race.relay.legs.length - 1;
-  if (m >= left) return `<span>Reserve lasts to the ${toExchange ? 'exchange' : 'finish'}</span>`;
-  return `<span class="${sec < 40 ? 'warn' : ''}">Reserve empty in ${m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m'} at this effort</span>`;
+  if (reserveLasts(P, m, left)) return `<span>Reserve lasts to the ${toExchange ? 'exchange' : 'finish'}</span>`;
+  const n = Math.min(m, left), far = n >= 1000 ? `${(n / 1000).toFixed(1)} km` : `${Math.round(n)} m`;
+  return `<span class="${sec < 40 ? 'warn' : ''}">Reserve empty in ${far} at this effort</span>`;
 }
 
 /** the hill, the barrier, the bend and the wind @param {Ctx} c @param {Runner} P @param {string[]} st */
@@ -175,8 +178,8 @@ function ahead(c, P, st) {
   const { race, assist } = c;
   const h = hillAhead(race.track, P.s);
   if (h) st.unshift(`<span class="${h.up ? 'hill' : 'hill down'}">${h.text}</span>`);
-  const j = steepleCue(race, P, assist); // steeplechase: the next barrier (one countdown to it: the jump's, once that's up)
-  if (j && (j.cls === 'warn' || !jumpCue(race, P, c.state.speed))) st.unshift(`<span class="${j.cls}">${esc(j.text)}</span>`);
+  const j = steepleCue(race, P, assist); // steeplechase: the next barrier (one countdown to it: the jump's, once that's up, and none to one just jumped)
+  if (j && !tapSaid(race, P, c.state.speed) && (j.cls === 'warn' || !jumpCue(race, P, c.state.speed))) st.unshift(`<span class="${j.cls}">${esc(j.text)}</span>`);
   if (steady(P, 'draft', P.draft, race.t, c.state.speed)) st.push('<span>Drafting</span>');
   if (steady(P, 'blocked', P.blocked, race.t, c.state.speed)) st.push('<span class="warn">Boxed in</span>');
   if (P.bonk) st.push('<span class="warn">Blown up, ease off</span>');

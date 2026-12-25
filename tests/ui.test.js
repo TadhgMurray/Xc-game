@@ -45,3 +45,16 @@ test('words that come and go in a crowd hold still', async () => {
   for (let i = 350; i < 400; i++) was = steady(P, 'x', false, i / 30);
   assert.ok(!was, 'over once it is over');
 });
+
+test('the reserve forecast holds still where it only just lasts', async () => {
+  const { reserveLasts } = await import('../js/ui/steady.js');
+  const P = {}, said = [1010, 990, 1020, 960, 1005, 940].map((m) => reserveLasts(P, m, 1000));
+  assert.deepEqual(said, Array(6).fill(true), 'strides either side of it change nothing');
+  assert.equal(reserveLasts(P, 900, 1000), false, 'well short, it says so');
+  assert.equal(reserveLasts(P, 1050, 1000), false);
+  assert.equal(reserveLasts(P, 1100, 1000), true);
+});
+test('the downhill figure says it is for the race', async () => {
+  const { rollSaid } = await import('../js/ui/raceRoll.js');
+  assert.equal(rollSaid({ t: 10 }, { roll: { b: 0.2, s: 1.24, falls: 0, last: 9 }, ctrl: { letgo: false } })?.text, 'Downhills this race: 1.2 s won');
+});

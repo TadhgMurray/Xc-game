@@ -12,16 +12,17 @@
 import { clamp, fmtTime, ordinal } from '../util.js';
 import { shortName } from './athlete.js';
 import { climbsOf } from './climbs.js';
-import { tapLine } from './jumpTiming.js';
+import { jumpAhead, tapLine } from './jumpTiming.js';
 import { callLine } from './packCall.js';
-import { rollLine } from './downhill.js';
+import { canLetGo, rollLine } from './downhill.js';
 
 /** @typedef {import('./types.js').Runner} Runner */
 /** @typedef {import('./race.js').Race} Race */
 /**
  * @typedef {import('./climbs.js').Climb} Climb
  * @typedef {{ k: 'move' | 'pack' | 'kick' | 'hill', who: Runner | null, t: number, until: number, hill?: Climb,
- *   est?: { saved: number, cost: number } }} Moment (hill: the climb ahead; est: what attacking it is worth, and costs)
+ *   est?: { saved: number, cost: number }, held?: boolean }} Moment (hill: the climb ahead; est: what attacking it is worth,
+ *   and costs; held: not asked yet, its time not begun, while your hands are full)
  * @typedef {{ name: string, s: number, crest: number, att: boolean, p0: number | null, p1: number | null, w0: number | null,
  *   w1: number | null, t0: number | null, t1: number | null }} HillRun a climb you were asked about: attacked or run even, the
  *   place, reserve and clock at its foot and over the top
@@ -33,6 +34,8 @@ import { rollLine } from './downhill.js';
 
 /** race seconds to answer a move or a teammate before it's gone */
 export const MOVE_WINDOW = 10, PACK_WINDOW = 12;
+/** a question waits while a jump this near (m) is coming or you're letting go down a hill, this long at most (race seconds) */
+const HOLD_M = 40, HOLD_MAX = 10;
 /** how long you stay with a move you've covered, race seconds */
 const COVER_HOLD = 40;
 /** moves: none in the first 600 m, a minute at least between two asks, eight a race at most */
@@ -58,7 +61,8 @@ export const newTally = () => ({ draft: 0, box: 0, fall: 0, bonkT: 0, kickAt: nu
  */
 export function nextMoment(race, r) {
   const m = r.moment, c = r.ctrl;
-  if (m) {
+  if (m?.held && holding(race, r, m)) return;
+  if (r.moment && m) {
     if (race.t <= m.until && !m.who?.done && !r.done && !c?.auto) return; // (auto pace answers nothing)
     expire(r, m);
   }
@@ -70,6 +74,21 @@ export function nextMoment(race, r) {
     r.moment = { k: 'move', who: o, t: race.t, until: race.t + MOVE_WINDOW };
   } else if (kickDue(race, r, dRem)) r.moment = { k: 'kick', who: null, t: race.t, until: Infinity };
   else if (!hillAsk(race, r, dRem)) packAsk(race, r, dRem);
+  if (r.moment && handsFull(race, r)) r.moment.held = true;
+}
+/** A jump to time coming up, or letting go down a hill. @param {Race} race @param {Runner} r */
+const handsFull = (race, r) => (!!r.ctrl?.letgo && canLetGo(race, r)) || !!jumpAhead(race, r, HOLD_M);
+/**
+ * A question held back: whether it's still waiting. Asked, it has its whole time to be answered; gone before it was asked
+ * (the runner finished, you on auto pace), it was never put to you and counts for nothing.
+ * @param {Race} race @param {Runner} r @param {Moment} m
+ */
+function holding(race, r, m) {
+  if (m.who?.done || r.done || r.ctrl?.auto) { r.moment = null; return false; }
+  const late = race.t - m.t;
+  if (late < HOLD_MAX && handsFull(race, r)) return true;
+  m.held = false; m.t = race.t; m.until += late;
+  return false;
 }
 /**
  * The kick, once: from where the reserve would last a sprint to the line (900 m at most), or
@@ -180,7 +199,7 @@ function packMate(race, r, dRem) {
  */
 export function answerMoment(race, r, yes) {
   const m = r.moment, c = r.ctrl;
-  if (!m || !c) return;
+  if (!m || !c || m.held) return;
   r.moment = null;
   const T = (r.tally ??= newTally()), who = m.who;
   if (m.k === 'move' && who) {

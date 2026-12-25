@@ -196,6 +196,34 @@ export function bldGeom(osm, hz) {
 }
 
 /**
+ * A lane's line in stretches of equal length: a circle around each (x, y, z, r: four numbers of C), a car's place on it
+ * (Traffic.update) and the longest car's reach, and a meter over, inside it.
+ * far: how far off (m a pixel) the largest car is under a pixel. @param {Lane} ln @param {{ len: number, hgt: number }[]} cars
+ */
+function stretches(ln, cars) {
+  const { q, off } = ln, m = q.L.length, T = q.L[m - 1], n = Math.max(1, Math.round(T / 60)), C = new Float64Array(n * 4);
+  const len = cars.reduce((a, c) => Math.max(a, c.len), 0), far = cars.reduce((a, c) => Math.max(a, c.len, 3 * c.hgt), 0);
+  for (let i = 0, k0 = 0; i < n; i++) {
+    const a0 = (T * i) / n - 0.01, a1 = (T * (i + 1)) / n + 0.01;
+    while (k0 < m - 2 && q.L[k0 + 1] < a0) k0++;
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    // (every sample from the one before its start to the one after its end: a car is between two of them, across by the
+    // first one's normal)
+    for (let k = k0; k < m; k++) {
+      for (const j of [k, Math.max(k0, k - 1)]) {
+        const x = q.x[k] + q.nx[j] * off, y = q.y[k] + q.ny[j] * off, z = q.z[k];
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+      }
+      if (q.L[k] > a1) break;
+    }
+    C.set([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + len + 1], i * 4);
+  }
+  return { n, C, far };
+}
+
+/** numbers a car's box */
+export const BOX = 15;
+/**
  * Traffic on the highways' lanes: cars and now and then a truck, each a box with a cab, moving at highway speed;
  * where one is at time t is worked out afresh each frame (so a seek or a replay has them where they'd be).
  * @param {Lane[]} lanes
@@ -221,16 +249,26 @@ export class Traffic {
           c: lorry ? rgb(['#e9e9e6', '#c9c9c4', '#8d2a22', '#2b4f7a'][Math.floor(r * 28) % 4]) : rgb(CARS[Math.floor(H1(li * 7 + Math.round(a), 8) * CARS.length)]), lorry });
       }
     });
-    const n = this.cars.length;
-    this.V = new Float32Array(n * 2 * 20 * S);
-    this.I = new Uint32Array(n * 2 * 30);
-    for (let b = 0; b < n * 2; b++) for (let f = 0; f < 5; f++) {
-      const o = b * 20 + f * 4, k = b * 30 + f * 6;
-      this.I.set([o, o + 1, o + 2, o, o + 2, o + 3], k);
-    }
+    /** a box's record, BOX numbers each (chaseGL.js VS_CAR): its four corners on the ground (x, y), its foot and top, the
+     * way it faces, its color. Most cars are two boxes */
+    this.V = new Float32Array(this.cars.length * 2 * BOX);
+    // each lane's line in stretches of about 60 m, each with a circle around it and its longest car: most of a highway is
+    // out of the picture, and a car there needs no more than which stretch it is on (update)
+    /** @type {{ n: number, C: Float64Array, far: number, at: number }[]} */ this.st = [];
+    let ns = 0;
+    for (const ln of lanes) { const s = stretches(ln, this.cars.filter((c) => c.lane === ln)); this.st.push({ ...s, at: ns }); ns += s.n; }
+    /** whether the lens may see any of each stretch (all the lanes') */ this.see = new Uint8Array(ns).fill(1);
+    /** for each car: where on its lane it starts and how far it goes a second (1: the lane's length), its lane's stretches,
+     * the first of them (a train's coach, away at times: none, looked at itself) */
+    this.where = new Float64Array(this.cars.length * 4);
+    const of = new Map(lanes.map((ln, i) => [ln, this.st[i]]));
+    this.cars.forEach((c, i) => {
+      const s = of.get(c.lane), T = c.lane.q.L[c.lane.q.L.length - 1];
+      if (s) this.where.set([c.at / T, c.v / T, c.gap ? 0 : s.n, s.at], i * 4);
+    });
   }
   /**
-   * every car's boxes at race time t, into V; a car too far off to cover a pixel (cam: the lens, px: its size in
+   * every car's boxes at race time t, into V (how many); a car too far off to cover a pixel (cam: the lens, px: its size in
    * pixels a meter away) is left out, and one the lens can't see (pl: GroundGL.prepFrustum's planes: most of a highway is off
    * to the sides or behind). @param {number} t @param {{ x: number, y: number } | null} [cam] @param {number} [px]
    * @param {Float64Array | null} [pl]
@@ -240,30 +278,27 @@ export class Traffic {
     // (each side's plane's length: a car's middle no further past any than its own length is in view)
     const nl = pl ? Math.hypot(pl[6], pl[7], pl[8]) : 0, nr = pl ? Math.hypot(pl[9], pl[10], pl[11]) : 0;
     let b = 0, o = 0;
-    // (written in place: the arrays a corner made were most of a frame's time)
-    let cr = 0, cg = 0, cb = 0, nx = 0, ny = 0, nz = 0;
-    const put = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => {
-      V[o] = x; V[o + 1] = y; V[o + 2] = z; V[o + 3] = cr; V[o + 4] = cg; V[o + 5] = cb;
-      V[o + 6] = 0; V[o + 7] = 0; V[o + 8] = 0; V[o + 9] = 0; V[o + 10] = nx; V[o + 11] = ny; V[o + 12] = nz + 0.2; o += S;
-    };
-    /** a face: its shade, outward normal, then corners */
-    const face = (/** @type {number[]} */ c, /** @type {number} */ sh, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => {
-      cr = c[0] * sh; cg = c[1] * sh; cb = c[2] * sh; nx = x; ny = y; nz = z;
-    };
     const box = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z, /** @type {number} */ fx,
       /** @type {number} */ fy, /** @type {number} */ l, /** @type {number} */ w, /** @type {number} */ z0, /** @type {number} */ z1,
       /** @type {[number, number, number]} */ c) => {
-      const lx = -fy, ly = fx, hl = l / 2, hw = w / 2, Z0 = z + z0, Z1 = z + z1;
-      const x00 = x - fx * hl - lx * hw, y00 = y - fy * hl - ly * hw, x10 = x + fx * hl - lx * hw, y10 = y + fy * hl - ly * hw;
-      const x11 = x + fx * hl + lx * hw, y11 = y + fy * hl + ly * hw, x01 = x - fx * hl + lx * hw, y01 = y - fy * hl + ly * hw;
-      face(c, 1.12, 0, 0, 1); put(x00, y00, Z1); put(x10, y10, Z1); put(x11, y11, Z1); put(x01, y01, Z1); // top, then the sides
-      face(c, 0.95, fx, fy, 0); put(x10, y10, Z0); put(x11, y11, Z0); put(x11, y11, Z1); put(x10, y10, Z1);
-      face(c, 0.8, -fx, -fy, 0); put(x01, y01, Z0); put(x00, y00, Z0); put(x00, y00, Z1); put(x01, y01, Z1);
-      face(c, 0.9, lx, ly, 0); put(x11, y11, Z0); put(x01, y01, Z0); put(x01, y01, Z1); put(x11, y11, Z1);
-      face(c, 0.75, -lx, -ly, 0); put(x00, y00, Z0); put(x10, y10, Z0); put(x10, y10, Z1); put(x00, y00, Z1);
-      b++;
+      const lx = -fy, ly = fx, hl = l / 2, hw = w / 2;
+      V[o] = x - fx * hl - lx * hw; V[o + 1] = y - fy * hl - ly * hw; V[o + 2] = x + fx * hl - lx * hw; V[o + 3] = y + fy * hl - ly * hw;
+      V[o + 4] = x + fx * hl + lx * hw; V[o + 5] = y + fy * hl + ly * hw; V[o + 6] = x - fx * hl + lx * hw; V[o + 7] = y - fy * hl + ly * hw;
+      V[o + 8] = z + z0; V[o + 9] = z + z1; V[o + 10] = fx; V[o + 11] = fy; V[o + 12] = c[0]; V[o + 13] = c[1]; V[o + 14] = c[2];
+      o += BOX; b++;
     };
-    for (const car of this.cars) {
+    const see = this.see, W = this.where, cars = this.cars, all = !(cam && px && pl);
+    if (all) see.fill(1);
+    else for (const { n, C, far, at } of this.st) for (let i = 0; i < n; i++) {
+      const x = C[i * 4], y = C[i * 4 + 1], z = C[i * 4 + 2], r = C[i * 4 + 3], dx = x - pl[0], dy = y - pl[1], dz = z - pl[2];
+      see[at + i] = far * px < Math.hypot(x - cam.x, y - cam.y) - r || pl[3] * dx + pl[4] * dy + pl[5] * dz < -r || pl[6] * dx + pl[7] * dy + pl[8] * dz < -r * nl
+        || pl[9] * dx + pl[10] * dy + pl[11] * dz < -r * nr ? 0 : 1;
+    }
+    for (let i = 0; i < cars.length; i++) {
+      // (over a thousand cars a frame, a few dozen of them in view)
+      const m = W[i * 4 + 2];
+      if (m) { const u = W[i * 4] + W[i * 4 + 1] * t; if (!see[W[i * 4 + 3] + Math.min(m - 1, Math.floor((u - Math.floor(u)) * m))]) continue; }
+      const car = cars[i];
       const q = car.lane.q, T = q.L[q.L.length - 1];
       let a;
       if (car.gap) { // a train's coach: not drawn while the train is away
