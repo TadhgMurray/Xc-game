@@ -54,6 +54,16 @@ export const CLIMATE = {
   plouay: { rain: 0.45 },
   laeken: { rain: 0.45, snow: 0.05 },
   wollaton: { rain: 0.4, snow: 0.05 },
+  yankton: { rain: 0.2, snow: 0.12 },
+  forestakers: { rain: 0.35, snow: 0.06 },
+  hopkinton: { rain: 0.3, snow: 0.05 },
+  stlawrence: { rain: 0.35, snow: 0.1 },
+  whitetail: { rain: 0.28, snow: 0.1 },
+  riverside: { rain: 0.06 },
+  pomona: { rain: 0.1 },
+  wartburg: { rain: 0.25, snow: 0.08 },
+  lubbock: { rain: 0.08, snow: 0.03 },
+  houghton: { rain: 0.35, snow: 0.08 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -89,6 +99,16 @@ export const SEASON = {
   plouay: [6, 3.3],
   laeken: [7.5, 12.3],
   wollaton: [6.5, 3.2],
+  yankton: [12.5, 11.7],
+  forestakers: [13, 11.0],
+  hopkinton: [13, 11.5],
+  stlawrence: [14, 11.5],
+  whitetail: [14.5, 11.4],
+  riverside: [23, 14],
+  pomona: [21, 13],
+  wartburg: [14, 12],
+  lubbock: [18, 14.5],
+  houghton: [13, 11.5],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)

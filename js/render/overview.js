@@ -48,6 +48,7 @@ function loadAerials(again) {
  * @property {string} [casing]  accepted, not used
  * @property {boolean} [thick]  accepted, not used
  * @property {import('../sim/coachSpot.js').Coach} [coach]  a coach on the course: the spots, and where the coach is
+ * @property {Flag[]} [plan]  the flags of a planned race (js/game/racePlan.js)
  */
 /** @typedef {{ P: (p: Pt) => Pt, at?: (pos: number, lane?: number) => Pt }} Placer */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -736,9 +737,10 @@ export function drawMap(el, courseIn, opts = {}) {
   const pos = (r) => (at ? at(tr.lapPos(Math.max(0, r.s)), r.l) : P(pointAt(path, tr.lapPos(Math.max(0,
     r.s)) / course.lap)));
   mapField(ctx, race, pos, opts.highlightTeam, u);
+  /** @param {number} p */
+  const lp = (p) => (at ? at(p, 0) : P(pointAt(path, p / course.lap)));
+  if (opts.plan) for (const f of opts.plan) { const [x, y] = lp(tr.lapPos(f.s)); flag(ctx, x, y, 12 * u, f.k); }
   if (opts.coach) {
-    /** @param {number} p */
-    const lp = (p) => (at ? at(p, 0) : P(pointAt(path, p / course.lap)));
     mapCoach(ctx, opts.coach, lp, race.teams[opts.coach.teamId]?.colors ?? ['#fff', '#000'], [u, race.t]);
   }
 }
@@ -797,8 +799,10 @@ function mapField(ctx, race, pos, mine, u) {
  * @property {string} [mute]
  * @property {string} [labelInk]
  * @property {import('../sim/coachSpot.js').Coach} [coach]  a coach on the course: where they'll see the runners go by
+ * @property {Flag[]} [plan]  the flags of a planned race
  */
 /** @typedef {{ start: number, end: number, name: string }} Span */
+/** @typedef {import('../game/racePlan.js').Flag} Flag */
 
 /** the profile's distance, heights, surfaces and sections @param {ProfileOpts} opts */
 function profileOf({ track, course: c }) {
@@ -860,7 +864,24 @@ export function drawProfile(el, opts) {
   /** @param {number} e */
   const Y = (e) => pb.top + (pb.base - pb.top) * (1 - (e - pb.lo) / pb.span);
   if (opts.coach) profileCoach(ctx, opts.coach, [X, pb.top, pb.base]);
+  if (opts.plan) for (const f of opts.plan) { const y = Y(elev(f.s)); flag(ctx, X(f.s), y, Math.min(16, Math.max(9, y - 1)), f.k); }
+  if (opts.race?.cuts) profileCuts(ctx, opts.race.cuts, opts.focus?.s ?? 0, [X, H - bottom]);
   if (opts.race) profileField(ctx, opts.race, opts, [X, Y, D]);
+}
+/** a guillotine race's cuts: a red post at each, gray once it's behind you @param {Ctx} ctx @param {import('../sim/guillotine.js').Cut[]} cuts @param {number} at @param {[(s: number) => number, number]} frame */
+function profileCuts(ctx, cuts, at, [X, foot]) {
+  for (const c of cuts) {
+    const x = Math.round(X(c.s));
+    ctx.fillStyle = c.s < at ? '#6b7390' : '#ff4a3a';
+    ctx.fillRect(x - 1, 2, 2, foot - 2); ctx.fillRect(x - 4, 2, 8, 4);
+  }
+}
+/** a planned race's flag on its pole: red for a surge, green for going home @param {Ctx} ctx @param {number} x @param {number} y its foot @param {number} h @param {'surge' | 'home'} k */
+function flag(ctx, x, y, h, k) {
+  const X = Math.round(x), T = Math.round(y - h), w = Math.round(h * 0.6);
+  ctx.fillStyle = '#10131f'; ctx.fillRect(X - 1, T - 1, 3, h + 1); ctx.fillRect(X, T - 1, w + 2, w + 1);
+  ctx.fillStyle = '#fff'; ctx.fillRect(X, T, 1, h);
+  ctx.fillStyle = k === 'home' ? '#35c46a' : '#ff5a3c'; ctx.fillRect(X + 1, T, w, w - 1);
 }
 /**
  * Where the coach stands, on the profile: a flag at each place the runners go by them (on the

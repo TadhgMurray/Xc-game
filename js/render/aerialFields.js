@@ -63,11 +63,18 @@ export function* buildFieldSteps(v, aw, T, venue) {
     const key = Math.floor(X[p] / B) * 65536 + Math.floor(Y[p] / B);
     let c = grid.get(key); if (!c) grid.set(key, (c = [])); c.push(p);
   }
+  /** @type {Map<number, number[][]>} the stretches in each square's 5 by 5 */ const round = new Map();
   for (let k = 0; k < N; k++) {
     if (!(k % 5000)) yield;
     if (!kind[k]) continue;
     const i = k % w, j = (k - i) / w, [x, y] = aw.world(i, j), gx = Math.floor(x / B), gy = Math.floor(y / B);
-    for (let u = -2; u <= 2 && kind[k]; u++) for (let t = -2; t <= 2 && kind[k]; t++) for (const p of grid.get((gx + u) * 65536 + gy + t) ?? []) {
+    const key = gx * 65536 + gy;
+    let near = round.get(key);
+    if (!near) {
+      round.set(key, (near = []));
+      for (let u = -2; u <= 2; u++) for (let t = -2; t <= 2; t++) { const c = grid.get((gx + u) * 65536 + gy + t); if (c) near.push(c); }
+    }
+    for (let n = 0; n < near.length && kind[k]; n++) for (const p of near[n]) {
       if (Math.hypot(X[p] - x, Y[p] - y) < hwL[p] + 2.5) { kind[k] = 0; break; }
     }
   }

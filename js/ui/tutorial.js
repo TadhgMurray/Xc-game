@@ -283,11 +283,24 @@ function onCard(e) {
   if (x === 'skip') finish(T?.st?.last ? 'done' : 'skipped');
   if (x === 'next') next();
 }
+// The week played while the card still pointed at something else: the tour is of the first week, so it goes to the week's
+// report, and it's over once that has been passed by too. (It used to stay, the page dimmed, for as long as it was ignored.)
+/** @param {Partial<Element> | null} tgt */
+function playedOn(tgt) {
+  const b = /** @type {HTMLButtonElement | null | undefined} */ (tgt?.closest?.(PLAY));
+  if (!T || !b || b.disabled || !playButtons().includes(b)) return false;
+  const report = T.tour.steps.findIndex((x) => x.id === 'report');
+  if (T.i >= report) finish('done');
+  else { G.setStep(T.save, report); T.saveFn(); T.shown = -1; setTimeout(() => { if (T) render(); }, 0); }
+  return true;
+}
 // Doing the thing (a focus, Train) moves the tour on. The hub's own click handler re-renders it.
 /** @param {MouseEvent} e */
 function onDocClick(e) {
-  if (!T?.st?.action || !T.root.isConnected) return;
+  if (!T?.st || !T.root.isConnected) return;
   const tgt = /** @type {Partial<Element> | null} */ (e.target);
+  if (T.st.action !== PLAY && playedOn(tgt)) return;
+  if (!T.st.action) return;
   const b = /** @type {HTMLButtonElement | null | undefined} */ (tgt?.closest?.(T.st.action));
   if (!b || b.disabled || !$('#scr-page').contains(b)) return;
   G.setStep(T.save, T.i + 1); T.saveFn();

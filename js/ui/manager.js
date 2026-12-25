@@ -14,6 +14,7 @@ import { CONFERENCES } from '../game/programs.js';
 import { freshness, FOCUS, MILES } from '../game/training.js';
 import { REGIONS } from '../game/schedule.js';
 import * as D from '../game/manager.js';
+import { aheadMeet, leaveMeet } from './aheadMeet.js';
 import { runRace } from './raceScreen.js';
 import { animateRunner, fcText, fcMore } from './career.js';
 import * as TR from './training.js';
@@ -27,6 +28,7 @@ import * as HL from '../game/hsLeague.js';
 import { onPage, ask, q, val, flashHtml, logHtml, segButtons, or, plural, BIG, bandPage, panel, tabBar, tableHtml } from './pageKit.js';
 import { results } from './results.js';
 import { slotPicker } from './slots.js';
+import { runOut } from './runOut.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {import('./pageKit.js').Dynasty} Dynasty */
@@ -264,6 +266,7 @@ function hub(app, d, flash) {
     body: `${tabBar(tabNames(d), UI.tab)}${flash ? flashHtml(flash, ' id="flash" style="border-color:var(--ink);scroll-margin-top:12px"') : ''}<div id="tab-body">${(TABS[UI.tab] ?? historyTab)(d, e, raceWeek, skipped)}</div>`,
   });
   if (flash) q('#flash')?.scrollIntoView({ block: 'nearest' });
+  if (raceWeek && !track) aheadMeet(d, (k) => D.meetSetup(k, /** @type {any} */ (D.current(k)).meet));
   const save = () => D.saveDynasty(d), ctx = mgCtx(d, UI.grp), again = () => hub(app, d);
   onPage({
     sel: 'button, [data-ath]',
@@ -398,6 +401,7 @@ export function checkSeven(app, d, act, meet) {
 }
 /** @param {App} app @param {Dynasty} d @param {string} act @param {XMeet} meet */
 function runMeet(app, d, act, meet) {
+  leaveMeet();
   const rep = D.advanceWeek(d), race = D.buildMeet(d, meet);
   const rec = once(() => {
     const lines = [...D.recordMeet(d, race, meet), ...talkLine(d, race), ...weekLines(rep, d)];
@@ -406,8 +410,8 @@ function runMeet(app, d, act, meet) {
   });
   const after = () => { const { lines, st } = rec(); next(app, d, { title: meet.name, lines }, { raced: true, watched: true, st }); };
   const on = { mode: /** @type {const} */ ('manager'), myTeam: d.team.id, continueLabel: 'Back to the program' };
-  if (act === 'watch') runRace(app, { race, ...on, onEnd: rec, onDone: after, onQuit: () => { race.simulateToEnd(0.25); after(); } });
-  else { race.simulateToEnd(0.25); rec(); results(app, race, { ...on, onContinue: after }); }
+  if (act === 'watch') runRace(app, { race, ...on, onEnd: rec, onDone: after, onQuit: () => { void runOut(app, race).then(after); } });
+  else void runOut(app, race).then(() => { rec(); results(app, race, { ...on, onContinue: after }); });
 }
 
 const RISK = /** @type {const} */ ([[0.02, 'low'], [0.06, 'moderate'], [0.12, 'high'], [Infinity, 'very high']]);
@@ -558,7 +562,7 @@ function teamWorkoutPanel(d) {
   const groups = Object.entries(tw.groups).flatMap(([g, G]) => (G ? [/** @type {const} */ ([g, G])] : []));
   if (!groups.length) return '';
   const grp = (/** @type {readonly [string, TwGroup]} */ [g, G]) => `<span class="label" style="margin-top:8px">${g === 'v' ? 'Varsity' : 'JV'}, ${esc(SESSIONS[G.key].label)}: ${esc(G.line)}</span>${tableHtml(['Runner', [['tempo', 'fartlek'].includes(G.key) ? 'Pace /mi' : 'Avg rep', 'class="r"'], ['vs target', 'class="r"'], 'Felt', ['5K shape', 'class="r"']], G.rows.map(twRow(d)).join(''), 'tw')}`;
-  return panel('', `<div class="fc-h"><h3>Team workouts</h3><span class="muted" style="font-size:14px">Week ${tw.w}</span></div>${groups.map(grp).join('')}`);
+  return panel('', `<div class="fc-h"><h3>Team workouts</h3><span class="muted" style="font-size:14px">${tw.w < 1 ? 'Summer' : `Week ${tw.w}`}</span></div>${groups.map(grp).join('')}`);
 }
 
 /** what the coach has learned of how a runner responds @param {Ath} a */

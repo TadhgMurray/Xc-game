@@ -184,6 +184,7 @@
  * @property {{ to: number, k: number }|null} [hillAtk] attacking a climb, to this meter (moments.js)
  * @property {import('./moments.js').Moment|null} [moment] a question the race is asking the player (moments.js)
  * @property {import('./downhill.js').Rolling} [roll] letting go down the hills: the balance gone and what it won (downhill.js)
+ * @property {import('./guillotine.js').Out} [out] out at a cut, in a guillotine race
  * @property {import('./jumpTiming.js').Tap | null} [tap] the last jump they timed (jumpTiming.js)
  * @property {import('./jumpTiming.js').TapTally} [taps] and all of them
  * @property {import('./packCall.js').PackCall[]} [calls] the calls they made to their team (packCall.js)

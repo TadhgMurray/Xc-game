@@ -44,7 +44,7 @@ test('the road\'s lines are painted on the road, each time around', () => {
   }
 });
 
-test('the bridge over Lot L, the tower and the stands come at their course meters, however far into the race', () => {
+test('what is drawn beside the course comes at its course meters, however far into the race', () => {
   const at = (/** @type {number} */ D, glv = false) => {
     const tr = trackOf(D), v = /** @type {any} */ ({ sc: { track: tr, course }, lap: LAP, X: new Float32Array(LAP).fill(1e6), Y: new Float32Array(LAP), hwL: new Float32Array(LAP),
       cam: { x: 0, y: 0 }, at: () => ({ x: 0, y: 0, tx: 1, ty: 0 }), glv, side: () => [0, 0], sideTo: (/** @type {any} */ _a, /** @type {any} */ _o, /** @type {number[]} */ out) => { if (out) out[0] = out[1] = 0; return out ?? [0, 0]; }, hw: () => 5 });
@@ -58,8 +58,7 @@ test('the bridge over Lot L, the tower and the stands come at their course meter
   for (const D of RACES.slice(2)) {
     const n = at(D);
     assert.deepEqual([...at(D, true)].sort(), [...n].sort(), 'the same kept from frame to frame as made afresh');
-    // (the last lap is whole in every race: everything of the 3-mile's is there, and nothing anywhere else)
-    for (const p of [2596, 3634, 3652, 4251, 4494]) { assert.ok(hs.has(p)); assert.ok(n.has(p), `${D} m: nothing at ${p}`); }
+    // (the stands, the bridge over Lot L and the tower are solids of their own: structures.test.js)
     const extra = [...n.keys()].filter((p) => p > 2 && !hs.has(p));
     assert.deepEqual(extra.slice(0, 5), [], `${D} m: things where the 3-mile has none`);
   }

@@ -23,11 +23,18 @@ import { MomentCard, offersMoments } from './raceMoment.js';
 import { CoachDesk, coachCtrls, coachHow } from './raceCoach.js';
 import { setupCoach } from '../sim/coachSpot.js';
 import { Ghost, Recorder, bestRun, ghostLine, ghostOn, keepRun, offersGhost, setGhost } from '../game/ghost.js';
+import { Tape, offersReplay } from '../game/replay.js';
+import { CourseCoach, coachPick, offersCoach, setCoachPick } from '../game/myCoach.js';
+import { CoachCall, coachPicker } from './myCoach.js';
+import { offersPlan } from '../game/racePlan.js';
+import { PlanSheet } from './racePlan.js';
 import { hasJumps, jumpCue } from './raceJump.js';
 import { hasRolls, letGo, TOP_SPEED } from './raceRoll.js';
 import { callPack, hasCalls } from '../sim/packCall.js';
 import { Targets, offersTargets } from '../game/targets.js';
+import { CutHud, cutBoard, outHtml, stillIn } from './cutHud.js';
 import { Rival, offersRival, pickRival } from '../game/raceRival.js';
+import { runOut } from './runOut.js';
 
 /** @type {{ hold?: boolean, screen?: unknown } | null} the frame-by-frame hook for tools/film.cjs (?film in the URL) */
 const FILM = typeof location !== 'undefined' && /[?&]film\b/.test(location.search) ? ((/** @type {any} */ (globalThis)).__film = { hold: true }) : null;
@@ -60,7 +67,7 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
  *   coach?: { id: string, left: () => number, call?: (type: 'push' | 'settle') => void, intro?: string },
  *   again?: { same: (last: LastRun | null) => void } & Pick<import('./results.js').Again, 'fresh' | 'share' | 'note'>, quitLabel?: string, straight?: boolean, last?: LastRun | null,
  *   onDone?: (race: Race) => void, onQuit?: () => void, continueLabel?: string,
- *   onEnd?: (race: Race) => void }} RaceOpts onEnd: the moment the race is over, before its results (to save it);
+ *   onEnd?: (race: Race) => void, chute?: () => import('./chute.js').Word | null }} RaceOpts chute: a word with a rival after it, if there's one to have; onEnd: the moment the race is over, before its results (to save it);
  * again: the results' Run it again and New field (ui/quick.js), or the race of the day's (ui/daily.js); quitLabel: what leaving the race is called; straight: to the line with no start sheet; last: the ghost is this run
  * @typedef {{ run: import('../game/ghost.js').Run, on: boolean }} LastRun your last run of this very race, and whether its ghost is shown
  */
@@ -162,6 +169,14 @@ export class RaceView {
     this.speedLog = new SpeedLog(); this.pacer = new Pacer(); this.speedLog.listen(); // (the speed report's frames)
     this.oneScene = [this.scene];
     this.setupGhost();
+    this.tape = !this.mp && offersReplay(race) ? new Tape(race, (r) => this.isMine(r)) : null; // (js/game/replay.js)
+    /** you may have a coach out there (js/game/myCoach.js) */ this.coachable = mode === 'player' && !this.mp && race.t === 0 && offersCoach(race);
+    /** @type {CourseCoach | null} */ this.myCoach = null;
+    this.coachCall = new CoachCall(this.root);
+    this.setCoach();
+    /** planning it on the start sheet (js/game/racePlan.js) */ this.planner = mode === 'player' && !this.mp && race.t === 0 && offersPlan(race) ? new PlanSheet(race, this.root) : null;
+    /** @type {import('../game/racePlan.js').RacePlan | null} the plan, once there's one and the race is on */ this.plan = null;
+    this.planCall = new CoachCall(this.root, 'Plan');
     const rv = mode === 'player' && !this.mp && offersRival(race) ? pickRival(race) : null;
     this.rival = rv && new Rival(race, rv); // (js/game/raceRival.js)
     this.scene.rival = rv;
@@ -172,6 +187,7 @@ export class RaceView {
     this._cdTimer = undefined;
     race.moments = offersMoments(race, mode, this.mp); // the race's questions (sim/moments.js)
     this.card = new MomentCard(this.root);
+    this.cutHud = race.cuts ? new CutHud(race, this.root) : null; // (a guillotine race)
     this.mineId = this.myTeam ?? this.P?.teamId ?? null;
     this.hasMine = !!this.mineId && race.runners.filter((r) => r.teamId === this.mineId).length > 1;
     /** @type {ResizeObserver | null} */
@@ -195,6 +211,8 @@ export class RaceView {
       pace: el('c-pace'), rows: el('board-rows'), tick: el('ticker'), prof: el('prof'), mini: el('mini'),
       console: el('console'), wx: $opt('#h-wx', this.root) };
   }
+  /** whose race the replay is @param {Runner} r */
+  isMine(r) { return this.mode === 'player' ? r.isPlayer : r === this.coachR || (this.mode === 'manager' && r.teamId === this.myTeam); }
   attachMulti() {
     const { app, race, root, scene, state, overlay, closeOverlay, setSpeed, end, finishNow, spectate, cleanup, opts } = this;
     this.mp?.attach?.({ app, race, root, scene, state, overlay, closeOverlay, setSpeed, end, finishNow, spectate, cleanup, opts });
@@ -314,6 +332,7 @@ export class RaceView {
   onClick(e) {
     const b = hit(e); if (!b) { this.followRow(e); return; }
     const d = b.dataset;
+    if (this.planner?.click(b, e)) return;
     if (this.desk?.click(b)) { if (d.spot != null && this.race.t === 0) store.set(`harrier.coachSpot.${this.race.course.id}`, Number(d.spot)); return; }
     if (d.sp) this.setSpeed(Number(d.sp));
     if (d.act === 'follow' || d.act === 'auto') this.toggle(d.act);
@@ -322,6 +341,7 @@ export class RaceView {
     if (d.fps) this.pickFps(d.fps);
     if (d.speedrep) copyReport(b, reportText(factsOf(this), this.speedLog));
     if (d.ghost) this.pickGhost(d.ghost);
+    if (d.mycoach != null) this.pickCoach(b, d.mycoach);
     if (d.mo) this.answer(d.mo === 'yes');
     if (d.cam) this.setCam(/** @type {Cam} */ (d.cam));
     if (b.id === 'h-pause') this.togglePause();
@@ -335,6 +355,11 @@ export class RaceView {
   pickAssist(b, a) {
     this.assist = /** @type {Assist} */ (a); store.set('harrier.assist', a); this.applyAssist();
     for (const x of $$('[data-assist]', this.root)) x.classList.toggle('on', x === b);
+  }
+  /** @param {HTMLElement} b @param {string} at */
+  pickCoach(b, at) {
+    setCoachPick(at); this.setCoach();
+    for (const x of $$('[data-mycoach]', this.root)) x.classList.toggle('on', x === b);
   }
   /** @param {string} m */
   pickSteer(m) {
@@ -353,6 +378,12 @@ export class RaceView {
     /** @type {LastRun | null} run again: your last run is the ghost */ this.last = on ? this.opts.last ?? null : null;
     this.best = this.last?.run ?? (on ? bestRun(race) : null);
     this.applyGhost();
+  }
+  /** your coach put where you picked, or nobody there */
+  setCoach() {
+    this.myCoach?.leave();
+    const at = this.coachable ? coachPick() : '';
+    this.myCoach = at ? new CourseCoach(this.race, at) : null;
   }
   applyGhost() {
     this.ghost = this.rec && this.best && this.ghostWanted() ? new Ghost(this.race, this.best, this.last ? 'LAST RUN' : undefined) : null;
@@ -461,6 +492,7 @@ export class RaceView {
       if (toGo < 300) sc += 4; else if (toGo < 800) sc += 1.5;
       if (this.hasMine && r.teamId === this.mineId) sc += 2.5;
       if (i < 3) sc += 1.5;
+      if (this.cutHud) sc += this.cutHud.heat(r);
       if (r === scene.follow) sc += 1.5;
       if (sc > bs) { bs = sc; pick = r; }
     });
@@ -484,6 +516,7 @@ export class RaceView {
   }
   /** @param {Runner} r */
   why(r) {
+    if (r.out) return `out at cut ${r.out.cut.k}, ${ordinal(r.place)}`;
     if (r.done) return `finished ${ordinal(r.place)}, ${fmtTime(r.time)}`;
     if (this.battleGap(r) < 3) return `fighting for ${ordinal(r.curPlace)}`;
     if (this.race.D - r.s < 300) return `${ordinal(r.curPlace)}, closing on the line`;
@@ -502,6 +535,7 @@ export class RaceView {
   }
   feedHtml() {
     const { race } = this, last = race.finishers.slice(-4).reverse(), W0 = race.finishers[0];
+    if (!last.length && race.cuts) return outFeed(race);
     if (!last.length) return `<div class="fr gap">No finishers yet</div>`;
     return last.map((r) => {
       let cls = '';
@@ -515,7 +549,7 @@ export class RaceView {
     const live = race.order.filter((r) => !r.done).length, k = sc.findIndex((x) => x.teamId === mineId);
     return sc.slice(0, 3).map((x, i) => `<span class="${x.teamId === mineId ? 'me' : ''}"><b>${i + 1}</b> ${esc(race.teams[x.teamId].short)} ${x.score}</span>`).join('')
       + (k > 2 ? `<span class="me"><b>${k + 1}</b> ${esc(race.teams[sc[k].teamId].short)} ${sc[k].score}</span>` : '')
-      + `<span class="muted">${race.finishers.length} in, ${live} out</span>`;
+      + `<span class="muted">${race.cuts && !race.finishers.length ? `${stillIn(race)} still in it` : `${race.finishers.length} in, ${live} out`}</span>`;
   }
   spectate = () => {
     this.mp?.spectate?.(); this.state.spectating = true;
@@ -564,7 +598,7 @@ export class RaceView {
   startSequence() {
     if (this.opts.straight) { if (!this.mp?.onGo?.()) this.countdown(); return; } // (run again: you've read the sheet)
     const player = this.mode === 'player';
-    const intro = this.overlay(startHtml(this.race, { brief: this.brief(), how: MODE_HOW[this.mode](this), assist: player ? this.assist : null,
+    const intro = this.overlay(startHtml(this.race, { brief: this.brief(), how: MODE_HOW[this.mode](this), coach: this.coachable ? coachPicker(this.race) : '', plan: this.planner?.html() ?? '', assist: player ? this.assist : null,
       steer: player ? this.steerMode : null, showFps: this.showFps, ghost: this.ghostPick(), sim: !player }));
     intro.onclick = (e) => {
       const o = hit(e, '[data-o]')?.dataset.o; if (!o) return;
@@ -574,6 +608,7 @@ export class RaceView {
   }
   countdown() {
     const { state, root } = this;
+    if (this.planner && !this.plan) this.plan = this.planner.made(!!this.opts.straight);
     clearInterval(this._cdTimer);
     if (FILM) { this.closeOverlay(); state.pendingCountdown = false; state.countdown = 0; state.paused = false; return; } // a film runs on its own clock: no 3, 2, 1 over it
     if (!state.warm) {
@@ -599,23 +634,30 @@ export class RaceView {
     this._cdTimer = t;
   }
   finishNow = () => {
-    if (this.mp?.canFinish && !this.mp.canFinish()) return;
+    if (this.running || (this.mp?.canFinish && !this.mp.canFinish())) return;
     this.state.pendingCountdown = false;
-    this.state.paused = true; autoRest(this.race); this.race.simulateToEnd(0.25); this.end();
+    this.state.paused = true; autoRest(this.race);
+    // (online, at once: the others' games are sent the race as it stands, and never saw it hurried on)
+    if (this.mp?.canFinish) { this.race.simulateToEnd(0.25); this.end(); return; }
+    this.running = true;
+    cancelAnimationFrame(this.state.raf); // (the picture stays: drawing it over and over took most of the time)
+    const { tape } = this;
+    void runOut(this.app, this.race, 0.25, () => { if (tape && !tape.over) tape.note(); }).then(this.end); // (the tape run on too: replay.js)
   };
+  /** the race is being run to its end (finishNow) */ running = false;
   end = () => {
     if (this.state.ended) return;
     this.state.ended = true; this.cleanup(); this.mp?.ended?.();
     const { app, race, mode, myTeam, opts } = this;
     opts.onEnd?.(race);
-    showResults(app, race, { mode, myTeam, focusId: this.coachR?.ath.id, notes: this.notes(), onContinue: opts.onDone, continueLabel: opts.continueLabel, again: opts.again && againButtons(opts.again, this.lastRun()) });
+    showResults(app, race, { mode, myTeam, focusId: this.coachR?.ath.id, notes: this.notes(), tape: this.tape, chute: opts.chute?.(), onContinue: opts.onDone, continueLabel: opts.continueLabel, again: opts.again && againButtons(opts.again, this.lastRun()) });
   };
   /** your run of this race for Run it again's ghost (the one before, when this wasn't run to the line) @returns {LastRun | null} */
   lastRun() { const run = this.rec?.run ?? this.last?.run; return run ? { run, on: this.last?.on ?? true } : null; }
   /** lines of this screen's own for the results */
   notes() {
     const run = this.rec?.run;
-    return [...(this.rival?.lines() ?? []), ...(this.targets?.lines() ?? []), ...(run && this.ghost ? [ghostLine(this.ghost.run, run.T, !!this.last)] : [])];
+    return [...(this.plan?.lines() ?? []), ...(this.rival?.lines() ?? []), ...(this.targets?.lines() ?? []), ...(run && this.ghost ? [ghostLine(this.ghost.run, run.T, !!this.last)] : [])];
   }
   cleanup = () => {
     const { root } = this;
@@ -658,23 +700,29 @@ export class RaceView {
     if (this.showMe) { this.showMe = false; this.boardShowMe(); }
     this.fitConsole();
     state.boardT -= dt;
+    if (state.boardT <= 0) this.tagRoom();
     if (state.boardT <= 0) { state.boardT = 0.25; this.panels(focus); }
     this.where(focus);
     this.setTxt('clock', el.clock, fmtTime(race.t, 0));
     const pf = state.spectating && P ? P : focus;
     this.setTxt('place', el.place, String(pf.done ? pf.place : pf.curPlace));
-    this.setTxt('pace', el.pace, focus.done ? `${shortName(focus.ath)}, ${fmtTime(focus.time)}` : `${focus.isPlayer ? 'Pace' : shortName(focus.ath)} ${this.pace(focus.v)}`);
+    this.setTxt('pace', el.pace, focus.done ? `${shortName(focus.ath)}, ${focus.out ? 'out' : fmtTime(focus.time)}` : `${focus.isPlayer ? 'Pace' : shortName(focus.ath)} ${this.pace(focus.v)}`);
     if (this.mode === 'player' && P && !state.spectating) {
       if (this.mp?.hud) this.mp.hud(dt); else this.playerHud(P);
     }
     this.desk?.update(dt);
+    this.cutHud?.update(P, focus, state.spectating);
+    const quiet = !!P?.done || state.spectating, mine = this.plan && !quiet ? this.plan.text : '';
+    if (this.plan) this.planCall.show(mine);
+    if (this.myCoach) this.coachCall.show(quiet || mine ? '' : this.myCoach.text);
     this.ticker();
   }
   /** @param {Runner} focus */
   where(focus) {
     const { race, el } = this, s = clamp(focus.s, 0, race.D), sec = race.track.sectionAt(s);
     let fin = null;
-    if (focus.done) fin = focus.isPlayer ? 'Finished' : `${shortName(focus.ath)} finished ${ordinal(focus.place)}`;
+    if (focus.out) fin = `Out at cut ${focus.out.cut.k}`;
+    else if (focus.done) fin = focus.isPlayer ? 'Finished' : `${shortName(focus.ath)} finished ${ordinal(focus.place)}`;
     if (race.course.track) { this.lapHud(focus, s, sec.name, fin); return; }
     this.setTxt('sec', el.sec, sec.name);
     const nx = /** @type {{ name: string, start: number } | null} */ (race.track.nextSection(s));
@@ -688,7 +736,7 @@ export class RaceView {
     for (let i = 0; i < N; i++) if (race.splitAt[i] <= s + 0.01) done++;
     const left = N - done;
     let secTxt = left <= 1 ? 'Bell lap' : `Lap ${done + 1} of ${N}`;
-    if (focus.done) secTxt = 'Finished';
+    if (focus.done) secTxt = focus.out ? 'Out' : 'Finished';
     const sp = focus.splits, last = sp.length ? sp[sp.length - 1] - (sp.length > 1 ? sp[sp.length - 2] : 0) : null;
     const part = sp.length === 1 && race.splitAt[0] < race.course.lap - 1 ? `first ${Math.round(realAt(race, race.splitAt[0]))} m` : 'last lap';
     let nextTxt = fin ?? `${secName}${last != null ? `, ${part} ${last.toFixed(1)}` : ''}`;
@@ -712,13 +760,19 @@ export class RaceView {
     scene.insetBottom = ch;
     scene.hideBottom = el.console.offsetWidth >= this.root.clientWidth - 1 ? ch : 0;
   }
+  /** what lies over the picture, for the name tags to keep clear of (scene.js clearOf) */
+  tagRoom() {
+    const o = this.root.getBoundingClientRect();
+    this.scene.covers = $$('.hud-top > *, .board', this.root).map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0)
+      .map((q) => [q.left - o.left, q.top - o.top, q.right - o.left, q.bottom - o.top]);
+  }
   /** @param {Runner} focus */
   panels(focus) {
     const { el, mode, race, myTeam } = this;
     // (the two drawings first: each reads its size off the page, still laid out from the last frame)
     const coach = race.onCourse ?? undefined;
-    drawProfile(el.prof, { track: race.track, race, focus, highlightTeam: myTeam, labels: el.prof.clientWidth > 420, coach });
-    if (el.mini.offsetParent) drawMap(el.mini, race.course, { race, highlightTeam: myTeam, coach });
+    drawProfile(el.prof, { track: race.track, race, focus, highlightTeam: myTeam, labels: el.prof.clientWidth > 420, coach, plan: this.plan?.flags });
+    if (el.mini.offsetParent) drawMap(el.mini, race.course, { race, highlightTeam: myTeam, coach, plan: this.plan?.flags });
     this.board();
     if (el.wx) this.wxChip(el.wx);
     if (mode === 'manager' || mode === 'coach') this.teamList();
@@ -743,7 +797,7 @@ export class RaceView {
   /** the answer to the race's question: a tap on its card, or Y / X @param {boolean} yes */
   answer(yes) { if (this.P && !this.state.paused) this.card.answer(this.race, this.P, yes); }
   board() {
-    const html = boardHtml(this.race, this.state.tab === 'team', this.myTeam ?? this.P?.teamId, this.myTeam, this.rival?.r);
+    const html = this.cutHud ? cutBoard(this.race, this.state.spectating || !this.P || this.cutHud.many ? this.scene.follow : this.P) : boardHtml(this.race, this.state.tab === 'team', this.myTeam ?? this.P?.teamId, this.myTeam, this.rival?.r);
     // (your row put in sight at the start of the next frame, before anything is written: read now, just after the rows
     // were, the page was laid out again there and then, a millisecond or two every quarter second)
     if (this._hud.board !== html) { this._hud.board = html; setHtml(this.el.rows, html); this.showMe = true; }
@@ -892,7 +946,7 @@ export class RaceView {
     const simDt = dt * state.speed, n = Math.max(1, Math.ceil(simDt / 0.1));
     for (let i = 0; i < n && !race.done; i++) {
       race.step(simDt / n);
-      this.rival?.note();
+      this.tape?.note(); this.myCoach?.note(state.speed); this.plan?.note(); this.rival?.note();
       this.targets?.note(this.assist !== 'none');
       if (this.rec?.note() && this.rec.run) keepRun(race, this.rec.run);
     }
@@ -924,7 +978,7 @@ export class RaceView {
   playerDone() {
     const { state, race, P, mp } = this;
     state.playerDoneShown = true;
-    const ov = this.overlay(mp?.doneHtml?.() ?? doneHtml(race, /** @type {Runner} */ (P)));
+    const ov = this.overlay(mp?.doneHtml?.() ?? (P?.out ? outHtml(P) : doneHtml(race, /** @type {Runner} */ (P))));
     ov.style.background = 'rgba(6,7,6,.25)';
     ov.onclick = (e) => {
       const o = hit(e, '[data-o]')?.dataset.o;
@@ -933,6 +987,9 @@ export class RaceView {
     };
   }
 }
+
+/** the last to go out, newest first (a guillotine race, before anyone is home) @param {Race} race */
+const outFeed = (race) => race.standings().filter((r) => r.out).slice(0, 4).map((r) => `<div class="fr ${r.isPlayer ? 'me' : ''}"><span class="p">${r.place}</span><span class="sw" style="background:${r.team?.colors[0] ?? '#888'}"></span><span class="nm">${esc(shortName(r.ath))} <small>${esc(r.team?.short ?? '')}</small></span><span class="t">Cut ${r.out?.cut.k}</span></div>`).join('') || '<div class="fr gap">Nobody out yet</div>';
 
 /** the results' buttons (made here, so they don't hold on to the race's screen)
  * @param {NonNullable<RaceOpts['again']>} again @param {LastRun | null} last */

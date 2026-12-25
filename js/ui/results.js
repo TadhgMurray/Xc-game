@@ -1,6 +1,9 @@
 // Results sheet: the finish, the podium, team scores, splits and a written race report.
 
-import { $, esc, fmtGap, fmtTime, ordinal, fmtPace } from '../util.js';
+import { outHero, outLine } from './cutHud.js';
+import { nth } from '../sim/guillotine.js';
+import { cutReport, keepCuts, yours } from '../game/cutBook.js';
+import { $, esc, closeGap, fmtGap, fmtTime, ordinal, fmtPace } from '../util.js';
 import { eventName, xcDist } from '../data/courses.js';
 import { fullName, shortName } from '../sim/athlete.js';
 import { recordRace, shownCareer } from '../game/records.js';
@@ -18,6 +21,8 @@ import { bandPage, tableHtml } from './pageKit.js';
 import { breakdown, debrief } from '../sim/moments.js';
 import { shoutLines } from '../sim/coachSpot.js';
 import { copyLine } from './copyLine.js';
+import { chuteHtml, chuteClicks } from './chute.js';
+import { decided, decidedText } from '../game/replay.js';
 import { teamStandings, TRACK_POINTS } from '../game/multi.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
@@ -28,7 +33,7 @@ import { teamStandings, TRACK_POINTS } from '../game/multi.js';
 /** @typedef {import('./screenTypes.js').Ratings} Ratings */
 /**
  * @typedef {{ mode?: string, myTeam?: string | null, focusId?: string | null, onContinue?: (race: Race) => void,
- *   continueLabel?: string, notes?: Line[], again?: Again }} ResultsOpts notes: the race screen's own lines (your ghost)
+ *   continueLabel?: string, notes?: Line[], again?: Again, tape?: import('../game/replay.js').Tape | null, chute?: import('./chute.js').Word | null }} ResultsOpts notes: the race screen's own lines (your ghost); tape: the end of it, to replay; chute: a word with a rival
  * @typedef {{ same: () => void, fresh?: () => void, share?: () => string, note?: () => string, ghost: boolean }} Again the same race again (ghost: your
  * last run in it), or a new one like it; the race of the day has a line to copy (share) and says what counted (note) instead
  */
@@ -77,6 +82,7 @@ function winLine(race, W, second) {
 /** @param {Race} race @param {Runner} P */
 function yourLine(race, P) {
   const U = unit(race), trk = race.course.track, kp = P.kmPlace;
+  if (P.out) return outLine(race, P);
   let s = `You ran ${fmtTime(P.time)} for ${ordinal(P.place)}`;
   if (P.falls) {
     const f = P.fallAt?.[0] ?? 0, loc = trk ? `${f} m` : `${(f / 1000).toFixed(1)} km`;
@@ -124,14 +130,14 @@ export function raceReport(race, myTeam = null) {
   const faders = race.events.filter((/** @type {{ type: string }} */ e) => e.type === 'bonk').slice(0, 2)
     .flatMap((e) => race.runners.find((r) => r.ath.id === e.who) ?? []);
   if (faders.length) out.push(`${faders.map((r) => `${shortName(r.ath)} (${ordinal(r.place)})`).join(' and ')} went out too fast.`);
-  const P = race.player;
+  const P = yours(race);
   if (P) {
     out.push(yourLine(race, P));
     const theirs = P !== W && W.jumps ? `, ${shortName(W.ath)} ${W.jumps.lost.toFixed(1)}` : '';
     if (race.steeple && P.jumps) out.push(`The jumps cost you ${P.jumps.lost.toFixed(1)} s${theirs}.`);
-    for (const h of race.humans) if (h !== P && h.time != null) out.push(`${shortName(h.ath)} ran ${fmtTime(h.time)} for ${ordinal(h.place)}.`);
+    for (const h of race.humans) if (h !== P && (h.time != null || h.out)) out.push(h.out ? `${shortName(h.ath)} went out at the ${nth(h.out.cut.k)} cut, ${ordinal(h.place)}.` : `${shortName(h.ath)} ran ${fmtTime(h.time)} for ${ordinal(h.place)}.`);
   }
-  return [...out, ...teamLines(race, myTeam)];
+  return race.cuts ? [...out, ...cutReport(race)] : [...out, ...teamLines(race, myTeam)];
 }
 
 /** @param {Race} race @param {Ratings} rr */
@@ -168,10 +174,10 @@ function paceFn(race, pu) {
 /** @param {Race} race @param {ResultsOpts} o */
 function sheetOf(race, o) {
   const res = race.results(), W = res[0].r, myTeam = o.myTeam ?? null;
-  const P = race.player ?? (o.focusId ? race.runners.find((r) => r.ath.id === o.focusId && r.time != null) ?? null : null);
+  const P = yours(race) ?? (o.focusId ? race.runners.find((r) => r.ath.id === o.focusId && r.time != null) ?? null : null);
   const pu = race.course.country === 'USA' ? 'mi' : 'km';
   let rr = null;
-  try { rr = (race._ratings ??= rateRace(race)); } catch (e) { console.warn('ratings', e); }
+  if (!race.cuts) try { rr = (race._ratings ??= rateRace(race)); } catch (e) { console.warn('ratings', e); }
   const rtOf = (/** @type {Runner} */ r) => rr?.by.get(r.ath.id) ?? null;
   const focus = P ?? (myTeam ? res.find((x) => x.r.teamId === myTeam)?.r : null) ?? W;
   return { race, res, W, P, myTeam, pu, paceOf: paceFn(race, pu), rr, rtOf, myRt: P ? rtOf(P) : null, focus, label: o.continueLabel ?? 'Continue', again: o.again };
@@ -179,19 +185,25 @@ function sheetOf(race, o) {
 /** @typedef {ReturnType<typeof sheetOf>} Sheet */
 
 /** @param {Sheet} S */
-function playerHero({ res, P, W, paceOf, label, myRt, again }) {
+function playerHero({ race, res, P, W, paceOf, label, myRt, again }) {
   const p = /** @type {Runner} */ (P), pt = p.time ?? 0;
-  const ahead = res[1] ? `by ${fmtGap((res[1].r.time ?? 0) - pt)}` : 'on your own';
-  const gap = p.place === 1 ? ahead : `+${fmtGap(pt - (W.time ?? 0))} to ${shortName(W.ath)}`;
+  if (p.out) return outTop(race, p, label, again);
+  const ahead = res[1] ? `by ${closeGap((res[1].r.time ?? 0) - pt)}` : 'on your own';
+  const gap = p.place === 1 ? ahead : `+${closeGap(pt - (W.time ?? 0))} to ${shortName(W.ath)}`;
   /** @type {import('./facts.js').Fact[]} */
   const rt = myRt ? [['Rating', `${myRt.pts}, worth ${flatText(myRt)} on a flat track`]] : [];
   return heroHtml(p.place, sup(p.place), fmtTime(p.time), factsRow([[p.place === 1 ? 'Winner' : 'Behind the winner', gap], ['Average', paceOf(pt)], ...rt]) + againNote(res, p, again), goHtml('res-go', label, again));
+}
+/** out at a cut (a guillotine race) @param {Race} race @param {Runner} p @param {string} label @param {Again} [again] */
+function outTop(race, p, label, again) {
+  const h = outHero(race, p);
+  return heroHtml(p.place, sup(p.place), h.big, h.facts + (again ? `<p class="again-note">${h.note}Run it again: same field, same weather.</p>` : ''), goHtml('res-go', label, again));
 }
 /** Why you'd run it again: how close the next place was. @param {{ r: Runner }[]} res @param {Runner} p @param {Again} [again] */
 function againNote(res, p, again) {
   if (!again) return '';
   if (again.note) return `<p class="again-note">${esc(again.note())}</p>`;
-  const a = res[p.place - 2]?.r, gap = a ? `${fmtGap((p.time ?? 0) - (a.time ?? 0))} s from ${ordinal(p.place - 1)}. ` : '';
+  const a = res[p.place - 2]?.r, gap = a ? `${closeGap((p.time ?? 0) - (a.time ?? 0))} s from ${ordinal(p.place - 1)}. ` : '';
   return `<p class="again-note">${gap}Run it again: same field, same weather${again.ghost ? ', your last run alongside' : ''}.</p>`;
 }
 /**
@@ -202,9 +214,16 @@ function againNote(res, p, again) {
 function playersHero({ paceOf, label, again }, H) {
   const by = [...H].sort((a, b) => (a.place || 1e9) - (b.place || 1e9)), b = by[0];
   /** @type {import('./facts.js').Fact[]} */
-  const facts = by.map((r) => [shortName(r.ath), r.time != null ? `${ordinal(r.place)}, ${fmtTime(r.time)}` : 'Did not finish']);
+  const facts = by.map((r) => [shortName(r.ath), howIn(r)]);
   if (b.time != null) facts.push(['Average', paceOf(b.time)]);
-  return heroHtml(b.place || '—', b.place ? sup(b.place) : '', b.time != null ? fmtTime(b.time) : 'DNF', factsRow(facts), goHtml('res-go', label, again));
+  return heroHtml(b.place || '—', b.place ? sup(b.place) : '', b.out ? `<span class="out-at">Out at cut ${b.out.cut.k}</span>` : timeOr(b), factsRow(facts), goHtml('res-go', label, again));
+}
+/** @param {Runner} r */
+const timeOr = (r) => (r.time != null ? fmtTime(r.time) : 'DNF');
+/** @param {Runner} r */
+function howIn(r) {
+  if (r.out) return `${ordinal(r.place)}, out at cut ${r.out.cut.k}`;
+  return r.time != null ? `${ordinal(r.place)}, ${fmtTime(r.time)}` : 'Did not finish';
 }
 /** @param {Sheet} S */
 function hero(S) {
@@ -225,6 +244,7 @@ const record = /** @type {(race: Race, o: { mode?: string, myTeam: string | null
 function recLines({ race, myTeam, P, myRt }, mode) {
   /** @type {Line[]} */
   let recs = [];
+  if (race.cuts) return keepCuts(race); // (its own list, and no other)
   try { recs = record(race, { mode, myTeam }).lines; } catch (e) { console.warn('records', e); }
   try { if (noteRace(race, { mode }).length) void import('./profile.js').then((m) => m.autoSync()); } catch (e) { console.warn('profiles', e); }
   if (myRt && P && !race.cfg.raceDay && P.isPlayer && P.ath.id === 'me') {
@@ -256,7 +276,7 @@ function teamTable({ race, myTeam, P }) {
  * @param {Sheet} S
  */
 function peopleTeams({ race, P }) {
-  if (!race.multi) return '';
+  if (!race.multi || race.cuts) return '';
   const rows = teamStandings(race), trk = race.course.track;
   if (!rows.length) return '';
   const who = (/** @type {Runner & { pname?: string }} */ r) => `${esc(r.pname ?? shortName(r.ath))} <span class="muted">${r.time != null ? ordinal(r.place) : 'DNF'}</span>`;
@@ -274,9 +294,9 @@ function rowCls({ P, myTeam }, r) {
 function resultRow(S, rivals, { place, r }) {
   const rt = S.rtOf(r);
   const rating = S.rr ? `<td class="r" title="${rt ? esc(`Worth ${flatText(rt)} on a flat track`) : ''}">${rt ? rt.pts : '—'}</td>` : '';
-  const gap = place === 1 ? '' : '+' + fmtGap((r.time ?? 0) - (S.W.time ?? 0));
+  const gap = place === 1 || r.out ? '' : '+' + fmtGap((r.time ?? 0) - (S.W.time ?? 0));
   const riv = rivals.has(r.ath.id) ? ' <span class="tag red">Rival</span>' : '';
-  return `<tr class="${rowCls(S, r)}"><td class="pl">${place}</td><td>${esc(fullName(r.ath))}${riv}</td><td><span class="swatch" style="background:${r.team?.colors[0] ?? '#888'}"></span>${esc(r.team?.name ?? '')}</td><td class="r">${fmtTime(r.time)}</td><td class="r muted opt">${gap}</td>${rating}<td class="r muted opt">${S.paceOf(r.time ?? 0).split('/')[0]}</td></tr>`;
+  return `<tr class="${rowCls(S, r)}"><td class="pl">${place}</td><td>${esc(fullName(r.ath))}${riv}</td><td><span class="swatch" style="background:${r.team?.colors[0] ?? '#888'}"></span>${esc(r.team?.name ?? '')}</td><td class="r">${r.out ? `Cut ${r.out.cut.k}` : fmtTime(r.time)}</td><td class="r muted opt">${gap}</td>${rating}<td class="r muted opt">${r.out ? '' : S.paceOf(r.time ?? 0).split('/')[0]}</td></tr>`;
 }
 /** @param {Sheet} S */
 function fullTable(S) {
@@ -290,7 +310,7 @@ function fullTable(S) {
 
 /** @param {Sheet} S */
 const podium = ({ race, res, P, W, focus }) => `<h3 style="font-size:26px;margin-bottom:10px">Podium</h3>
-  <div class="podium">${res.slice(0, 3).map((x) => `<div class="pd"><b>${esc(fullName(x.r.ath))}</b><span class="muted">${esc(x.r.team?.name ?? '')}</span><div class="num" style="font:700 22px var(--cond)">${fmtTime(x.r.time)}</div></div>`).join('')}</div>
+  <div class="podium">${res.slice(0, 3).map((x) => `<div class="pd"><b>${esc(fullName(x.r.ath))}</b><span class="muted">${esc(x.r.team?.name ?? '')}</span><div class="num" style="font:700 22px var(--cond)">${x.r.out ? `Cut ${x.r.out.cut.k}` : fmtTime(x.r.time)}</div></div>`).join('')}</div>
   <h3 style="font-size:26px;margin:22px 0 4px">${unit(race).title}</h3>
   <p class="muted" style="margin:0 0 6px;font-size:14px"><span class="swatch" style="background:var(--flag)"></span>${esc(P?.isPlayer ? 'You' : shortName(focus.ath))} <span class="swatch" style="background:var(--ink);margin-left:10px"></span>${esc(shortName(W.ath))} (winner)</p>
   <div class="splits-fig" id="splits"></div>`;
@@ -318,9 +338,11 @@ export const raceTitle = (race) => race.meetName || race.course.name;
 /** @param {App} app @param {Race} race @param {ResultsOpts} [o] */
 export function showResults(app, race, o = {}) {
   if (race.relay) { showRelayResults(app, race, o); return; }
-  const S = sheetOf(race, o), recs = [...recLines(S, o.mode), ...(o.notes ?? [])], photo = photoGroup(race);
-  const head = `${factsRow([['Course', race.course.name], ['Where', race.course.place], ['Race', `${race.div.short} ${distLabel(race)}`], ['Finishers', S.res.length], ['Weather', weatherText(race)]])}${S.rr ? `<p class="rate-note">${rateNote(race, S.rr)}</p>` : ''}`;
+  const S = sheetOf(race, o), recs = [...recLines(S, o.mode), ...(o.notes ?? [])], photo = photoGroup(race), tape = o.tape, move = tape ? decided(tape) : null;
+  const head = `${factsRow([['Course', race.course.name], ['Where', race.course.place], ['Race', `${race.div.short} ${distLabel(race)}`], [race.cuts ? 'Starters' : 'Finishers', S.res.length], ['Weather', weatherText(race)]])}${S.rr ? `<p class="rate-note">${rateNote(race, S.rr)}</p>` : ''}`;
   const body = `${hero(S)}
+    ${o.chute ? chuteHtml(o.chute) : ''}
+    ${tape && move ? `<div class="rp-offer"><p><b>${move.won + move.lost ? 'The move that decided it' : 'The finish'}</b> ${esc(decidedText(tape, move))}</p><button class="btn" id="res-replay">Watch it</button></div>` : ''}
     ${photo ? `<div class="photo-finish"><h3 style="font-size:26px;margin-bottom:10px">Photo finish</h3><canvas id="photo"></canvas><p class="muted">${esc(photoCaption(photo))}</p></div>` : ''}
     ${recs.length ? `<div class="rec-lines">${recs.map((x) => `<p class="${x.k === 'good' ? 'good' : ''}">${esc(x.t)}</p>`).join('')}</div>` : ''}
     ${whereHtml(S)}
@@ -329,6 +351,8 @@ export function showResults(app, race, o = {}) {
     <div class="btn-row">${goHtml('res-go2', S.label, o.again)}</div>`;
   bandPage(app, { title: esc(raceTitle(race)), head, body, style: 'display:grid;gap:34px', bandStyle: courseLook(race.course) });
   continueButtons(app, race, o.onContinue, o.again);
+  if (o.chute) chuteClicks(o.chute);
+  if (tape && move) $('#res-replay').onclick = () => { void import('./replay.js').then((m) => m.openReplay($('#scr-page'), tape, move, S.myTeam)); };
   drawSplits($('#splits'), S.focus, S.W, unit(race));
   if (photo) drawPhotoFinish($canvas('#photo'), race, photo);
 }
