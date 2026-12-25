@@ -2,7 +2,7 @@
 
 import { Track } from '../sim/track.js';
 import { buildPlan } from '../sim/plan.js';
-import { clamp } from '../util.js';
+import { startOf } from '../sim/startWidth.js';
 import { aerialWorld } from './aerialWorld.js';
 import { ChaseView } from './chase.js';
 import { GroundGL, landOf } from './chaseGL.js';
@@ -18,7 +18,7 @@ import { treeKindsOf } from './backdrop.js';
  * @returns {Generator<unknown, void>}
  */
 export function* aheadSteps(course, D, n) {
-  const track = new Track(course, D, { startWidth: clamp(16 + n * 0.32, 24, 90) }); // (as Race has it)
+  const track = new Track(course, D, { startWidth: startOf(n) });
   yield;
   const plan = buildPlan(course, track);
   yield;

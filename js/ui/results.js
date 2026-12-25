@@ -1,5 +1,6 @@
 // Results sheet: the finish, the podium, team scores, splits and a written race report.
 
+import { aheadSoon } from './aheadMeet.js';
 import { outHero, outLine } from './cutHud.js';
 import { nth } from '../sim/guillotine.js';
 import { cutReport, keepCuts, yours } from '../game/cutBook.js';
@@ -363,6 +364,7 @@ export function continueButtons(app, race, onContinue, again) {
   const go = () => (onContinue ? onContinue(race) : app.home());
   $('#res-go').onclick = go; $('#res-go2').onclick = go;
   if (!again) return;
+  aheadSoon(() => ({ course: race.course, distance: race.D, n: race.runners.length })); // (its course begun on for the next go)
   const { same, fresh, share } = again;
   for (const b of /** @type {NodeListOf<HTMLElement>} */ (pg.querySelectorAll('[data-again]'))) {
     b.onclick = () => { if (b.dataset.again === 'same') same(); else if (b.dataset.again === 'share') void copyLine(b, share?.() ?? ''); else fresh?.(); };
