@@ -13,12 +13,14 @@ import { courseRating, courseParts, secText, REF5K } from '../sim/rating.js';
 import { hasLidar, LIDAR_CREDIT, loadLidar } from '../render/lidar.js';
 import { warmWorkers } from '../render/buildPool.js';
 import { preloadChase } from '../render/scene.js';
+import { aheadOf, stopAhead } from '../render/ahead.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
 import { eventFit, specialize } from '../sim/trackEvents.js';
 import { playersBlock, onPlayersClick, readNames, localPlayers, localRace, maxLocal, splitOn } from './quickMulti.js';
 import { localHooks } from './multi.js';
+import { sameRace } from '../game/ghost.js';
 import { courseLook } from './look.js';
 import { $, $$, $opt, courseOf, DIVS, newAthlete } from './screenTypes.js';
 import { bandPage, onPage } from './pageKit.js';
@@ -219,6 +221,7 @@ function summary(st, { tier, trk, rel, f }) {
 /** @param {App} app @param {{ course?: string, track?: string }} [preset] */
 export function quickRace(app, preset = {}) {
   const st = quickState(store.get('harrier.quick') ?? {}, preset);
+  let early = 0;
   const render = () => {
     const s = settle(st), { tier, trk, fields, evs, rels, rel } = s, ev = String(st.ev[tier]);
     const seg = (/** @type {string} */ k, /** @type {string} */ label, /** @type {[string | number, string][]} */ opts) => `<div><span class="label">${label}</span><div class="seg" data-k="${k}">${opts.map(([v, txt]) => `<button data-v="${v}" class="${String(v) === String(st[/** @type {keyof QuickState} */ (k)]) ? 'on' : ''}">${txt}</button>`).join('')}</div></div>`;
@@ -244,9 +247,12 @@ export function quickRace(app, preset = {}) {
     paintCourseThumbs();
     $('#q-sum').innerHTML = factsRow(summary(st, s));
     // (a hand on the way to the start line: the course picked is fetched now, if it wasn't when it was picked)
-    const go = $('#q-go'), ahead = () => { if (st.kind !== 'track') ready(st.course); };
+    const go = $('#q-go'), ahead = () => { if (st.kind !== 'track') ready(st); };
     go.addEventListener('pointerenter', ahead, { once: true }); go.addEventListener('focus', ahead, { once: true });
     if (st.kind !== 'track') preloadChase();
+    // (and the course as it stands, the one last raced or just set up, begun once the page has been still a moment)
+    clearTimeout(early);
+    if (st.kind !== 'track') early = window.setTimeout(() => { if (go.offsetParent) ready(st); }, 1200); // (another screen up: not)
   };
   render();
   const page = $('#scr-page'), typed = () => /** @type {HTMLInputElement | null} */ ($opt('#q-name'))?.value ?? '';
@@ -254,11 +260,11 @@ export function quickRace(app, preset = {}) {
     const { nav, course, track, v } = b.dataset, grp = b.closest('[data-k]');
     if (nav === 'home') return app.home();
     if (course || track) { readNames(st, page); st.name = typed().trim() || st.name; }
-    if (course) { st.course = course; ready(course); }
+    if (course) { st.course = course; ready(st); }
     else if (track) st.track = track;
     else {
       readNames(st, page);
-      if (b.id === 'q-go') { st.name = typed().trim() || 'Jordan Reyes'; store.set('harrier.quick', st); return start(app, st); }
+      if (b.id === 'q-go') { st.name = typed().trim() || 'Jordan Reyes'; store.set('harrier.quick', st); clearTimeout(early); return start(app, st); }
       const players = onPlayersClick(st, b);
       if (!players && !(grp instanceof HTMLElement && v)) return;
       st.name = typed() || st.name;
@@ -276,28 +282,49 @@ export function quickRace(app, preset = {}) {
 /**
  * What a race at a cross country course will want before its first picture, on its way as soon as the course is picked
  * rather than once the start sheet is up: the venue's land, trees and photo from the air (lidar.js), the 3D chase
- * modules (scene.js), and the workers the behind view is made on (buildPool.js). @param {string} id
+ * modules (scene.js), the workers the behind view is made on (buildPool.js), and the ground and trees made on them while
+ * the rest of the page is being filled in (ahead.js). @param {QuickState} st
  */
-function ready(id) { loadLidar(id); preloadChase(); warmWorkers(); }
+function ready(st) {
+  const id = st.course, course = courseOf(id), tier = DIVS[st.div].tier;
+  loadLidar(id); preloadChase(); warmWorkers();
+  if (!course || st.players > 1) return;
+  const f = fieldsFor(tier, false, course).find((x) => x.k === st.field) ?? FIELDS[tier][1];
+  aheadOf(/** @type {any} */ (course), raceDistance(course, st.div), f.n * (tier === 'pro' ? 6 : 7));
+}
 
 /** @param {App} app @param {QuickState} st */
 function start(app, st) {
+  stopAhead(); // (the race makes the rest itself)
   const rng = new RNG(), div = DIVS[st.div], tier = div.tier, trk = st.kind === 'track', ev = st.ev[tier];
-  const back = () => quickRace(app, trk ? { track: st.track } : { course: st.course });
-  /** @param {import('./screenTypes.js').Race} race @param {'player' | 'watch'} mode @param {import('./raceScreen.js').Hooks} [multi] */
-  const go = (race, mode, multi) => runRace(app, { race, mode, multi, onDone: back, continueLabel: 'Back to setup', onQuit: back });
   if (trk && isRelay(ev)) {
     const course = /** @type {Course} */ (courseOf(st.track)), L = BASE_LEVEL[tier] + (RELAY_FIELDS[st.field]?.lvl ?? 0) + levelOff(st.level);
     const me = st.role === 'race' ? makeMe(rng, st, L, tier) : null, label = fieldsFor(tier, true, course).find((x) => x.k === st.field)?.label ?? '';
-    go(relayRace({ course, divKey: st.div, relay: String(ev), field: st.field, me, team: yourTeam(tier), leg: Number(st.leg) || 0, goalBy: st.level, meetName: `${course.name} ${label}`.trim() }), me ? 'player' : 'watch');
+    run(app, st, relayRace({ course, divKey: st.div, relay: String(ev), field: st.field, me, team: yourTeam(tier), leg: Number(st.leg) || 0, goalBy: st.level, meetName: `${course.name} ${label}`.trim() }), { same: sameRace });
     return;
   }
-  if (st.role === 'race' && st.players > 1) { const { race, humans } = localRace(st); go(race, 'player', localHooks(race, humans, { split: splitOn(st) })); return; }
-  go(soloRace(rng, st), st.role === 'race' ? 'player' : 'watch');
+  if (st.role === 'race' && st.players > 1) {
+    const { race, humans } = localRace(st), seed = race.cfg.seed;
+    run(app, st, race, { same: () => localRace(st, seed).race, hooks: (r) => localHooks(r, humans, { split: splitOn(st) }) });
+    return;
+  }
+  run(app, st, soloRace(rng, st), { same: sameRace });
+}
+/**
+ * The race on, and from its results the same one again (made by `same`: the same runners, weather and luck), a new field, or the setup page.
+ * @param {App} app @param {QuickState} st @param {import('./screenTypes.js').Race} race
+ * @param {{ same: (race: import('./screenTypes.js').Race) => import('./screenTypes.js').Race, hooks?: (race: Race) => import('./raceScreen.js').Hooks }} how hooks: players on one screen
+ * @param {{ last: import('./raceScreen.js').LastRun | null }} [rerun] run again: to the line with no sheet, your last run for the ghost
+ */
+function run(app, st, race, how, rerun) {
+  const back = () => quickRace(app, st.kind === 'track' ? { track: st.track } : { course: st.course }), mode = st.role === 'race' ? 'player' : 'watch';
+  const again = mode === 'watch' ? undefined : { fresh: () => start(app, st),
+    same: (/** @type {import('./raceScreen.js').LastRun | null} */ last) => run(app, st, how.same(race), how, { last }) };
+  runRace(app, { race, mode, multi: how.hooks?.(race), onDone: back, continueLabel: 'Back to setup', onQuit: back, again, straight: !!rerun, last: rerun?.last });
 }
 
 /** @param {RNG} rng @param {QuickState} st */
-function soloRace(rng, st) {
+export function soloRace(rng, st) {
   const div = DIVS[st.div], tier = div.tier, trk = st.kind === 'track', course = /** @type {Course} */ (courseOf(trk ? st.track : st.course));
   const f = fieldsFor(tier, trk, course).find((x) => x.k === st.field) ?? FIELDS[tier][1], D = trk ? Number(st.ev[tier]) : raceDistance(course, st.div);
   const level = BASE_LEVEL[tier] + f.lvl, nation = tier === 'pro' ? 'USA' : null;
@@ -315,7 +342,7 @@ function soloRace(rng, st) {
     ? trackField(rng, D, tier, { divKey: st.div, nTeams: trackN(f, D, course) - include.length, perTeam: 1, level, include })
     : fieldOf(rng, { divKey: st.div, nTeams: f.n - include.length, level, include });
   const goal = st.role === 'race' ? Math.max(1, Math.ceil(field.entrants.length * GOAL[st.level])) : null;
-  return new Race({ course, divKey: st.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds, scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, goal });
+  return new Race({ course, divKey: st.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds, scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, goal, seed: rng.int(0, 1e9) });
 }
 
 /** @param {RNG} rng @param {number} ev @param {Tier} tier @param {FieldOpts} opts */

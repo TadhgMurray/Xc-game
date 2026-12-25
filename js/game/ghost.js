@@ -80,18 +80,22 @@ export function keepRun(race, run) {
   return true;
 }
 
+/** A finished race made again: the same runners, weather and luck, from the gun (Run it again, ui/quick.js).
+ * @template {Race} T @param {T} race @returns {T} */
+export const sameRace = (race) => new (/** @type {new (cfg: any) => T} */ (race.constructor))(race.cfg);
+
 const KIT = { primary: '#dfeaf6', secondary: '#a9bfd8', style: 'plain', shorts: '#b9cbe0' };
 /** The figure: a runner to the drawing code, and to nothing else. */
 export class Ghost {
-  /** @param {Race} race @param {Run} run */
-  constructor(race, run) {
+  /** @param {Race} race @param {Run} run @param {string} [says] on its tag */
+  constructor(race, run, says = 'YOUR BEST') {
     const P = /** @type {Runner} */ (race.player), look = P.ath.look;
     this.run = run;
     this.pts = [0]; for (const d of run.t) this.pts.push(this.pts[this.pts.length - 1] + d / 100);
     this.gun = P.s; // (from where you start)
     const ath = { ...P.ath, id: 'ghost', look: { ...look, skin: '#d5e2f0', hair: '#b4c7dc', shoes: '#eef4fb', socks: '#eef4fb' } };
     /** @type {import('../render/sceneTypes.js').SceneRunner} */
-    this.r = /** @type {any} */ ({ ghost: true, idx: 9999, ath, team: { id: 'ghost', name: '', colors: [KIT.primary, KIT.secondary], kit: KIT },
+    this.r = /** @type {any} */ ({ ghost: true, says, idx: 9999, ath, team: { id: 'ghost', name: '', colors: [KIT.primary, KIT.secondary], kit: KIT },
       ph: P.ph, phase: 1.7, s: P.s, l: P.l, vl: P.l, v: 0, vEq: P.ph.cs, done: false, fall: null, bonk: false, curPlace: 0 });
   }
   get done() { return this.r.done; }
@@ -117,9 +121,11 @@ export class Ghost {
     return g === 0 ? 'Ghost beside you' : `Ghost ${Math.abs(g)} m ${g > 0 ? 'ahead' : 'behind'}`;
   }
 }
-/** The results' line on it. @param {Run} old @param {number} T your time now @returns {{ k: '' | 'good', t: string }} */
-export function ghostLine(old, T) {
+/** The results' line on it. @param {Run} old @param {number} T your time now @param {boolean} [last] it was your last run,
+ * not your best @returns {{ k: '' | 'good', t: string }} */
+export function ghostLine(old, T, last = false) {
   const d = Math.abs(T - old.T), by = d < 0.05 ? '' : ` by ${d.toFixed(1)} s`;
+  if (last) return T < old.T ? { k: 'good', t: `You beat your last run${by}.` } : { k: '', t: `Your last run beat you${by}: ${fmtTime(old.T)}.` };
   if (T < old.T) return { k: 'good', t: `You beat your ghost${by}. This run is the one to beat now.` };
   return { k: '', t: `Your ghost beat you${by}: ${fmtTime(old.T)} is still the one to beat.` };
 }
