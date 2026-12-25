@@ -3,6 +3,7 @@ globalThis.localStorage ??= /** @type {any} */ ({ getItem: () => null, setItem()
 import assert from 'node:assert/strict';
 const { RNG } = await import('../js/util.js');
 const K = await import('../js/game/career.js'), M = await import('../js/game/manager.js'), CA = await import('../js/game/carryOn.js');
+const W = await import('../js/game/workouts.js');
 const { shortMeet } = await import('../js/game/schedule.js');
 const { HS_TEAMS } = await import('../js/data/names.js');
 let n = 0;
@@ -56,6 +57,20 @@ test('a team: stops for one of the seven, a question or a race', () => {
   let k = 0; CA.carryTeam(a, () => k++);
   for (let i = 0; i < k; i++) { M.advanceWeek(b); M.nextWeek(b); }
   assert.equal(bare(a), bare(b));
+});
+test('a question answered on the results: straight on from there', () => {
+  let asked = 0;
+  for (let s = 1; s < 40 && asked < 4; s++) {
+    const c = clear(make(s), 9), quiet = /** @type {any} */ ({ body: [], events: [], gains: {}, injured: 0 });
+    K.autoPlan(c);
+    if (CA.carryOn(c, () => {}).why !== 'question' || !c.wk.ev?.id) continue;
+    asked++; c.news = []; c.ath.body.flare = null;
+    assert.equal(CA.stopAt(c, quiet, 'ok'), 'question');
+    assert.ok(W.choose(c, Object.keys(W.DECISIONS[c.wk.ev.id].opts)[asked % 2]));
+    assert.equal(CA.stopAt(c, quiet, 'ok'), null, 'nothing left to stop for');
+    assert.ok(CA.offer(CA.nextRace(c), null, 'Hills, 30 miles.')?.label);
+  }
+  assert.equal(asked, 4);
 });
 test('what the results offer', () => {
   assert.equal(shortMeet('Van Cortlandt Invitational'), 'Van Cortlandt');

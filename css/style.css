@@ -192,6 +192,8 @@ input[type=range] { width: 100%; accent-color: var(--flag); height: 28px; }
 .q-picked .ccard { cursor: default; } .q-picked .ccard:hover h4 { text-decoration: none; }
 .q-picked .about { margin: 8px 0 2px; font-size: 14px; line-height: 1.4; color: var(--dim); }
 @media (min-width: 561px) { .q-picked .ccard { flex-direction: row; } .q-picked .ccard .thumb { flex: 1 1 54%; height: auto; min-height: 214px; } .q-picked .ccard .meta { flex: 1 1 46%; padding: 14px 18px 16px; } .q-picked .ccard h4 { font-size: 36px; } }
+.old-school ul { margin: 0 0 14px; padding-left: 20px; }
+.old-saves { display: grid; gap: 10px; margin-bottom: 16px; } .old-saves .btn { display: grid; justify-content: start; gap: 2px; text-align: left; justify-items: start; white-space: normal; } .old-saves small { font-size: 14px; font-weight: 400; }
 /* the regions: a row each, opened to its cards */
 .folds { display: grid; gap: 10px 14px; margin-top: 18px; } .q-courses .folds { margin-top: 0; }
 @media (min-width: 700px) { .folds { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .fold.open { grid-column: 1 / -1; } }
@@ -341,6 +343,8 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .moment .mo-t { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); width: 100%; }
 .moment.mo-pack { border-left-color: #8ec3d4; }
 .moment.mo-pack .mo-t { background: #8ec3d4; }
+.moment.mo-one { border-left-color: #f2c230; }
+.moment.mo-one .mo-t { background: #f2c230; }
 .moment.mo-hill { border-left-color: #c9a15a; }
 .moment.mo-hill .mo-t { background: #c9a15a; }
 .moment.mo-coach { right: auto; left: 12px; width: min(420px, calc(100vw - 24px)); border-left-color: #f2c230; padding-bottom: 8px; max-height: calc(100vh - var(--console-h, 150px) - 120px); overflow-y: auto; }
@@ -587,6 +591,7 @@ body:has(.screen.on .foot-bar) .toast { bottom: 124px; } /* (over the bar at the
 .sched li.now .wk { color: var(--ink); }
 .sched li.done { color: var(--mute); }
 .sched li .rs { font: 700 15px var(--mono); white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) { .sched li .rs { white-space: normal; text-align: right; max-width: 8.5em; } } /* (a long result left the meet's name no room) */
 .sched li .t { font-weight: 600; }
 .sched li .t small { display: block; font-weight: 400; color: var(--mute); font-size: 14px; }
 .log { font-size: 15px; display: grid; gap: 0; background: var(--paper); --bd: var(--quiet); --bw: 2px; }
@@ -684,7 +689,8 @@ body:has(.screen.on .foot-bar) .toast { bottom: 124px; } /* (over the bar at the
 /* ---- manager roster ---- */
 .linkish { appearance: none; border: 0; background: none; padding: 0; font: 600 15px var(--text); color: var(--ink); cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--quiet); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .linkish:hover { text-decoration-color: var(--ink); }
-table.roster select { font: 500 14px var(--text); padding: 4px 6px; min-height: 34px; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); color: var(--ink); }
+table.roster th, table.roster td { padding-left: 4px; padding-right: 4px; }
+table.roster select { width: auto; font: 500 14px var(--text); padding: 4px 1px; min-height: 34px; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); color: var(--ink); }
 table.roster input[type=checkbox], table.roster input[type=radio] { width: 20px; height: 20px; accent-color: var(--sel); }
 table.roster td.stars { font-size: 13px; }
 .btn[disabled] { opacity: .45; cursor: default; }

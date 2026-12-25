@@ -26,7 +26,7 @@ import * as CR from './careerRelay.js';
 import * as RV from './rivals.js';
 import { estimate } from './trackEstimate.js';
 
-export { estimate };
+export { estimate, hurdling };
 
 /**
  * @typedef {import('./career.js').Tier} Tier

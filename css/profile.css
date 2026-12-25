@@ -37,7 +37,8 @@
 .mpc-row > .seg, .mpc-row > .chips, .mpc-row > select { grid-column: 1 / -1; }
 .mpc-who { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .mpc-who b { background: var(--ink); color: #fff; font: 800 15px/1 var(--text); padding: 6px 8px; }
-.mpc-who select, .mpc-who input { flex: 1; min-width: 0; }
+.mpc-who select, .mpc-who input { flex: 1; min-width: min(100%, 6.5em); }
+.mpc-who input { min-width: min(100%, 8em); } /* (a new player's name: on a phone, under the picker it cut short) */
 .mpc-name { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-width: 0; }
 .mpc-name input { min-width: 0; }
 .mpc-small { font-size: 14px; margin: 0; }

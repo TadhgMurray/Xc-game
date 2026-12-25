@@ -80,7 +80,7 @@ function raceDayHtml(need, ents, T, here, panels) {
 export function raceDay(app, T, need, panels) {
   const st = stateOf(T);
   // not racing (injured or resting), or a relay (the computer runs the legs): run it now
-  if (T.c.weekOut || isRelayKey(need.ev)) { simulateNow(app, T, need, { show: false, panels }); return; }
+  if (T.c.weekOut || isRelayKey(need.ev)) { void simulateNow(app, T, need, { show: false, panels }); return; }
   setView('race', T);
   const ents = Object.entries(tc.newInputs(st.def, st.rows, need.g, need.div, { ev: need.ev, sheets: st.sheets })?.ents ?? {});
   /** @type {string | null} */
@@ -97,7 +97,7 @@ export function raceDay(app, T, need, panels) {
     pg.onclick = (e) => {
       const o = hit(e, '[data-o]')?.dataset.o;
       if (o === 'back') { back(); return; }
-      if (o === 'sim') simulateNow(app, T, need, { show: true });
+      if (o === 'sim') void simulateNow(app, T, need, { show: true });
       if (o === 'host') void hostLive(app, T, need);
       if (o !== 'join') return;
       const h = online().find((p) => forNeed(need, p) && p.host);
@@ -124,15 +124,18 @@ export function raceDay(app, T, need, panels) {
  * Run the meet on this device; `show` its results, or go straight on.
  * @param {App} app @param {Team} T @param {Need} need @param {{ show?: boolean, panels?: Flash[] | null }} [o]
  */
-export function simulateNow(app, T, need, { show = true, panels = null } = {}) {
+export async function simulateNow(app, T, need, { show = true, panels = null } = {}) {
   const st = stateOf(T);
   if (st.sheets[needKey(need)]) { screens.step(app, T, panels); return; }
   /** @type {Inputs | null} */
   const inp = tc.newInputs(st.def, st.rows, need.g, need.div, { ev: need.ev, by: T.uid, sheets: st.sheets, players: show ? [T.uid] : [] });
   /** @type {TeamRace | null} */
-  const race = inp && tc.simulate(st.def, inp);
+  const race = inp && tc.computerRace(st.def, inp);
   leaveMeet();
   if (!inp || !race) { app.toast('That meet couldn\'t be run.'); screens.teamPage(app, T, panels); return; }
+  setView('live', T); // (nothing else changes the page behind the card: raceDay looks for others' results, keepFresh for a changed team)
+  await runOut(app, race);
+  setView('team', T);
   TC.addSheet(T, TC.sheetFrom(st.def, inp, race));
   void sync(T);
   if (!show) { screens.step(app, T, panels); return; }
@@ -296,7 +299,7 @@ async function joinLive(app, T, need, host) {
     seatPlayers(T, r, L.pl, { by: i.by, kind, host: false });
     const done = () => { S.close(); finishLive(app, T, i, r, true); };
     // the host left, or this guest did: the host's game finishes the race if it can
-    const cut = () => { S.close(); void hostResult(app, T, i, () => simulateNow(app, T, need, { show: false, panels: [{ title: need.meet.name, lines: [{ t: 'The live race was cut short, so the computer ran it.' }] }] })); };
+    const cut = () => { S.close(); void hostResult(app, T, i, () => void simulateNow(app, T, need, { show: false, panels: [{ title: need.meet.name, lines: [{ t: 'The live race was cut short, so the computer ran it.' }] }] })); };
     runRace(app, { race: r, mode: 'player', myTeam: r.teamMeet.teamId, multi: netHooks(r, S, { host: false, outLabel: 'Back to the team', onLeave: cut }), onDone: done, continueLabel: 'Back to the team', onQuit: cut });
   });
   S.on('hostGone', () => { if (!started) back(`${host.n} left before the start.`); });

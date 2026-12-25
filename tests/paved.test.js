@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const { OPEN, viewOf } = await import('../tools/structures.mjs');
 const { PAVED } = await import('../js/data/paved.js');
 const { bareAt, groundOf, onGround, ownTrack, standsOn, trackAt, trackColor, trackMarks, tracksOf } = await import('../js/render/xcTracks.js');
-const { lidarOf } = await import('../js/render/lidar.js'), { onGrass } = await import('../js/render/dayPlaces.js');
+const { lidarOf } = await import('../js/render/lidar.js'), { fanPlace, onGrass } = await import('../js/render/dayPlaces.js');
 const { onOval, ovalAround } = await import('../js/sim/plan.js');
 
 /** a place: its course, points the ground goes through without a gap, and whether its first and last are on a road the map has
@@ -92,7 +92,7 @@ test('nothing by the course is lost to that ground: tents, buses, fans and stake
       if (id !== 'pomona' && v.stakeOff(s, side)) stakes++;
       if (!v.fanOK(s, side, 1.6)) continue;
       fans++;
-      const at = v.fanSpot(s, side, 1.6);
+      const at = fanPlace(v, s, side, 1.6);
       if (!at) { lost++; continue; }
       const [x, y] = v.side(v.at(at[0]), side * (v.hw(at[0]) + at[1]));
       if (ownTrack(v, x, y)) on++;
