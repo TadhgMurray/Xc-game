@@ -8,8 +8,10 @@ import { DIP_M } from '../sim/race.js';
 import { statusHtml } from './facts.js';
 import { steepleCue } from '../sim/trackEvents.js';
 import { mudCue } from '../sim/mudLines.js';
-import { jumpButton, jumpCue, tapSaid } from './raceJump.js';
+import { jumpCue, tapSaid } from './raceJump.js';
+import { groundButton, rollSaid } from './raceRoll.js';
 import { callButtons, callSaid } from './raceCall.js';
+import { steady } from './steady.js';
 import { targetSpan } from './raceTarget.js';
 import { $, $$, ctrlOf } from './screenTypes.js';
 
@@ -63,7 +65,7 @@ export function playerHud(c, P, root) {
   put('tank', g * 100 + '%', (v) => { $('i', tank).style.width = v; });
   tank.classList.toggle('low', g < 0.35); tank.classList.toggle('empty', g < 0.08);
   put('gas', Math.round(g * 100) + '%', (v) => { $('#c-gas', root).textContent = v; });
-  jumpButton(root, jumpCue(race, P, c.state.speed));
+  groundButton(root, jumpCue(race, P, c.state.speed), race, P, c.state.speed);
   callButtons(root, race, P);
   put('status', statusHtml(status(c, P, cs)), (v) => { st.innerHTML = v; });
   const k = ctrlOf(P), dipNow = !P.done && race.D - P.s < DIP_M && P.dipAt == null;
@@ -108,9 +110,10 @@ function status(c, P, cs) {
 
 /** the jump to time, or how it went; else the small target, unless the race is asking something @param {Ctx} c @param {Runner} P @param {string[]} st */
 function jumpOrTarget(c, P, st) {
-  const sp = c.state.speed, J = jumpCue(c.race, P, sp), said = J ? '' : tapSaid(c.race, P, sp);
+  const sp = c.state.speed, J = jumpCue(c.race, P, sp), said = J ? '' : tapSaid(c.race, P, sp), roll = rollSaid(c.race, P, sp);
   if (J) st.unshift(`<span class="jump tap">${J.text}</span>`);
   else if (said) st.unshift(`<span class="jump tap ${(P.tap?.dt ?? 0) < 0 ? 'made' : 'missed'}">${said}</span>`);
+  else if (roll) st.unshift(`<span class="${roll.bad ? 'warn' : 'jump tap made'}">${roll.text}</span>`);
   else if (!P.moment) { const t = targetSpan(c.targets); if (t) st.push(t); }
 }
 
@@ -119,7 +122,7 @@ function trouble(c, P, autoStart) {
   const { state } = c, st = [];
   state.contact = state.contact * 0.85 + (P.contact ?? 0) * 0.15;
   if (P.fall) st.push('<span class="warn">Down, getting back up</span>');
-  else if (c.assist !== 'none' && state.contact > 0.12) st.push('<span class="warn">Tight in here, find room</span>');
+  else if (steady(P, 'contact', c.assist !== 'none' && state.contact > 0.12, c.race.t, state.speed)) st.push('<span class="warn">Tight in here, find room</span>');
   if (autoStart && !startOver(c, P)) st.push('<span class="kick">Get out fast</span>');
   return st;
 }
@@ -172,21 +175,22 @@ function ahead(c, P, st) {
   const { race, assist } = c;
   const h = hillAhead(race.track, P.s);
   if (h) st.unshift(`<span class="${h.up ? 'hill' : 'hill down'}">${h.text}</span>`);
-  const j = steepleCue(race, P, assist); // steeplechase: the next barrier
-  if (j) st.unshift(`<span class="${j.cls}">${esc(j.text)}</span>`);
-  if (P.draft) st.push('<span>Drafting</span>');
-  if (P.blocked) st.push('<span class="warn">Boxed in</span>');
+  const j = steepleCue(race, P, assist); // steeplechase: the next barrier (one countdown to it: the jump's, once that's up)
+  if (j && (j.cls === 'warn' || !jumpCue(race, P, c.state.speed))) st.unshift(`<span class="${j.cls}">${esc(j.text)}</span>`);
+  if (steady(P, 'draft', P.draft, race.t, c.state.speed)) st.push('<span>Drafting</span>');
+  if (steady(P, 'blocked', P.blocked, race.t, c.state.speed)) st.push('<span class="warn">Boxed in</span>');
   if (P.bonk) st.push('<span class="warn">Blown up, ease off</span>');
   // on a track every bend is the same, so the reminder stops after the first two laps
   if (assist !== 'none' && P.s > 200 && !(race.course.track && P.s > 2 * race.course.lap)) bend(race, P, st);
   wind(c, P, st);
 }
 /** the wind where you are @param {Ctx} c @param {Runner} P @param {string[]} st */
-function wind({ race, assist }, P, st) {
+function wind({ race, assist, state }, P, st) {
+  const draft = steady(P, 'draft', P.draft, race.t, state.speed);
   const w = /** @type {Float32Array} */ (race.track.head)[race.track.idx(P.s)];
   let tuck = assist !== 'none' ? ', tuck in' : '';
-  if (P.draft) tuck = ', tucked in';
-  if (w > 1.2) st.push(`<span class="${P.draft ? '' : 'warn'}">Headwind${tuck}</span>`);
+  if (draft) tuck = ', tucked in';
+  if (w > 1.2) st.push(`<span class="${draft ? '' : 'warn'}">Headwind${tuck}</span>`);
   else if (w < -1.2) st.push('<span>Tailwind</span>');
 }
 

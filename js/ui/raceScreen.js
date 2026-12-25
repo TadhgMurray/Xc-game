@@ -20,6 +20,7 @@ import { CoachDesk, coachCtrls, coachHow } from './raceCoach.js';
 import { setupCoach } from '../sim/coachSpot.js';
 import { Ghost, Recorder, bestRun, ghostLine, ghostOn, keepRun, offersGhost, setGhost } from '../game/ghost.js';
 import { hasJumps, jumpCue } from './raceJump.js';
+import { hasRolls, letGo, TOP_SPEED } from './raceRoll.js';
 import { callPack, hasCalls } from '../sim/packCall.js';
 import { Targets, offersTargets } from '../game/targets.js';
 import { Rival, offersRival, pickRival } from '../game/raceRival.js';
@@ -79,7 +80,7 @@ const KEYS = {
   KeyM: (_v, down) => { if (down) sound.toggle(); },
   KeyN: (_v, down) => { if (down) music.next(); },
   KeyY: (v, down) => { if (down) v.answer(true); },
-  KeyJ: (v, down) => { if (down) v.jump(); },
+  KeyJ: (v, down) => { v.jump(down); },
   KeyT: (v, down) => { if (down) v.callTeam('up'); },
   KeyG: (v, down) => { if (down) v.callTeam('go'); },
   KeyX: (v, down) => { if (down) v.answer(false); },
@@ -92,7 +93,7 @@ const CAM_TAG = { dir: 'Director', team: 'Your team', leader: 'Leader' };
 
 /** @type {Record<Mode, (v: RaceView) => string>} */
 const MODE_CTRLS = {
-  player: (v) => v.mp?.consoleHtml?.() ?? playerCtrls(hasJumps(v.race), !!v.race.player && hasCalls(v.race, v.race.player)),
+  player: (v) => v.mp?.consoleHtml?.() ?? playerCtrls(hasJumps(v.race) || hasRolls(v.race), !!v.race.player && hasCalls(v.race, v.race.player)),
   coach: () => teamCtrls('Call from the side: <b id="calls-left"></b>'),
   manager: (v) => (v.race.onCourse ? coachCtrls(v.race) : teamCtrls('Your runners')),
   watch: (v) => watchCtrls(v.race, v.myTeam),
@@ -224,6 +225,7 @@ export class RaceView {
   /** @param {number} s @param {boolean} [user] */
   setSpeed = (s, user = true) => {
     this.state.speed = s;
+    if (s > TOP_SPEED && this.ctrl?.letgo) this.ctrl.letgo = false;
     if (user) this.state.userSpeedAt = this.race.t;
     for (const b of $$('#speed [data-sp]', this.root)) b.classList.toggle('on', Number(b.dataset.sp) === s);
     this.scene.zoomTarget = clamp(1 - Math.log2(Math.max(1, s)) * 0.03, 0.85, 1);
@@ -252,8 +254,13 @@ export class RaceView {
   /** @param {() => void} fn */
   hold(fn) { fn(); this.release(); this.holdTimer = window.setInterval(fn, 90); }
   release() { window.clearInterval(this.holdTimer); this.holdTimer = undefined; }
-  /** a tap to time the jump ahead (sim/jumpTiming.js), while its button is up */
-  jump() { if (this.ctrl && this.race.player && !this.state.paused && jumpCue(this.race, this.race.player, this.state.speed)) this.ctrl.jump = true; }
+  /** a tap to time the jump ahead (sim/jumpTiming.js), while its button is up; else held, letting go down a hill (sim/downhill.js) */
+  jump(down = true) {
+    const P = this.race.player;
+    if (!this.ctrl || !P) return;
+    if (down && !this.state.paused && jumpCue(this.race, P, this.state.speed)) this.ctrl.jump = true;
+    else letGo(this.race, P, down && !this.state.paused, this.state.speed);
+  }
   /** call your teammates (sim/packCall.js) @param {'up' | 'go'} kind */
   callTeam(kind) { const P = this.race.player; if (this.ctrl && P && !this.state.paused) callPack(this.race, P, kind); }
   tryDip() {
@@ -278,7 +285,7 @@ export class RaceView {
     const a = b.dataset.act;
     if (a === 'up' || a === 'down') this.hold(() => this.effortBy(a === 'up' ? 0.005 : -0.005));
     else if (a === 'surge' && this.ctrl) { this.touch(); this.ctrl.surge = true; this.tryDip(); capture(b, e); }
-    else if (a === 'jump') this.jump();
+    else if (a === 'jump') { this.jump(); capture(b, e); }
     else if (a === 'callup' || a === 'callgo') this.callTeam(a === 'callup' ? 'up' : 'go');
     else if (a === 'left' || a === 'right') { this.steer(a === 'left' ? -1 : 1); capture(b, e); }
   }
@@ -288,6 +295,7 @@ export class RaceView {
     this.release();
     if (e.type === 'pointerleave') return;
     if (this.ctrl?.surge) this.ctrl.surge = false;
+    if (this.ctrl?.letgo) this.jump(false);
     if (this.ctrl?.steer) this.steer(0);
   };
   /** @param {MouseEvent} e */
@@ -504,7 +512,7 @@ export class RaceView {
     return ov;
   };
   closeOverlay = () => { $opt('.overlay', this.root)?.remove(); };
-  controlsSec() { return `<div class="st-sec"><h4>Controls</h4>${this.mp?.keysHtml?.() ?? keysHelp(hasJumps(this.race), !!this.race.player && hasCalls(this.race, this.race.player))}</div>`; }
+  controlsSec() { return `<div class="st-sec"><h4>Controls</h4>${this.mp?.keysHtml?.() ?? keysHelp({ jumps: hasJumps(this.race), rolls: hasRolls(this.race) }, !!this.race.player && hasCalls(this.race, this.race.player))}</div>`; }
   togglePause() {
     const { state, root } = this;
     if (state.ended || state.countdown || $opt('.overlay [data-o=go]', root)) return;

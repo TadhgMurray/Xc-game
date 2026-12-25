@@ -126,7 +126,7 @@ test('the newer courses are calibrated to real winning times', () => {
 // do: no bend so tight that the course's edges fold back on themselves or jump from one meter
 // to the next, which would make runners there skip across the screen.
 test('the re-traced courses have no folds or jumps in their plans', () => {
-  for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'rimrock', 'westwindsor', 'watts', 'agripark', 'mis', 'griak', 'bowdoin', 'wakemed', 'chamberscreek', 'atapuerca']) {
+  for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'rimrock', 'westwindsor', 'watts', 'agripark', 'mis', 'griak', 'bowdoin', 'wakemed', 'chamberscreek', 'capdecouverte', 'atapuerca']) {
     const course = courseById(id), div = ['lehigh', 'panorama', 'tomsawyer', 'rimrock', 'westwindsor', 'watts', 'agripark', 'griak', 'chamberscreek'].includes(id) ? 'colM' : ['woodward', 'detweiller', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'mis', 'bowdoin', 'wakemed'].includes(id) ? 'hsB' : 'proM';
     const f = makeField(new RNG(3), { divKey: div, nTeams: 5, level: 60 });
     const P = new Race({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('pro'), seed: 1, weather: false }).plan;
@@ -270,4 +270,19 @@ test('Chambers Creek: distances, loops, source and times', () => {
   assert.equal(c.features.filter((f) => f.type === 'hay').length, 2, 'the hay bale, once in each 3 km loop');
   assert.ok(Math.abs(champWinner('chamberscreek', 'colM', null, 76) / 1360.2 - 1) < 0.03, 'men 8K (22:40.2 in 2023)');
   assert.ok(Math.abs(champWinner('chamberscreek', 'colW', null, 76) / 1149.7 - 1) < 0.03, 'women 6K (19:09.7 in 2023)');
+});
+
+test("Cap'Découverte: the 2024 French championships' distances, loops and source", () => {
+  const c = courseById('capdecouverte');
+  assert.deepEqual(['proM', 'proW', 'colM', 'colW'].map((d) => raceDistance(c, d)), [9920, 9190, 7690, 5960]);
+  assert.ok(!c.source.approx && c.source.elev.startsWith('IGN LiDAR HD') && c.elev.length * 20 >= c.lap * 0.95);
+  const z = c.elev.map((e) => e[1]);
+  assert.ok(Math.max(...z) - Math.min(...z) > 22, 'down toward the pit and back up');
+  assert.equal(c.s.filter((q) => q[2] === 'Down to the Excavator').length, 3, 'the large loop three times');
+  // the 2024 races (32:33 and 34:20) came after days of rain, in sticky clay, with a national field; the course is set
+  // for an ordinary day, so a world-class field wins faster than that, but not by more than about a tenth
+  for (const [div, real] of /** @type {[string, number][]} */ ([['proM', 1953], ['proW', 2060]])) {
+    const k = champWinner('capdecouverte', div, null, 88) / real;
+    assert.ok(k > 0.89 && k < 0.97, `${div}: ${k.toFixed(3)} of the 2024 winning time`);
+  }
 });

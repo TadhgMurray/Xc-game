@@ -340,11 +340,19 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .cbtn:active { box-shadow: inset 0 4px 0 0 rgba(0, 0, 0, .4); padding: 8px 12px 6px; }
 .cbtn.on { background: var(--paper); color: var(--ink); border-color: var(--paper); box-shadow: inset 0 4px 0 0 rgba(26, 31, 48, .2); }
 .cbtn.on kbd { color: var(--mute); }
-.cbtn.off { visibility: hidden; } .cbtn.now { background: #2f7d3c; border-color: #8fdc8a; } /* (the Jump button: away, and at the takeoff spot) */
-/* the two calls to your team: over the right of the status line, which makes room; on a phone at the ends of the first two rows */
-.ctrls:has(> .btns.team) { position: relative; }
+.cbtn.off { visibility: hidden; } .cbtn.now { background: #2f7d3c; border-color: #8fdc8a; } .cbtn.roll, .cbtn.cbtn.cbtn.cbtn.roll.on { color: #fff; background: linear-gradient(90deg, #35618a var(--gone, 0%), var(--board2) 0); } .cbtn.roll.held, .cbtn.cbtn.cbtn.cbtn.roll.on.held { border-color: #9cc9ee; } .cbtn.roll.over, .cbtn.cbtn.cbtn.cbtn.roll.on.over { background: linear-gradient(90deg, #a8541c var(--gone, 0%), var(--board2) 0); } /* (the Jump button: away, and at the takeoff spot) */
+/* the buttons that come and go (a jump, the two calls to your team): over the right of the status line, which makes room; on a phone among the rest */
+.ctrls:has(.calls) { position: relative; }
 .calls { position: absolute; right: 0; bottom: 0; display: flex; gap: 5px; z-index: 1; }
-.btns.team:has(.calls .cbtn:not(.off)) + .status { margin-right: 208px; }
+.calls .cbtn { padding-left: 8px; padding-right: 8px; } .calls kbd { margin-left: 4px; }
+.btns:has(.calls .cbtn:not(.off)) + .status { margin-right: 186px; } .btns:has(.calls .c-jump:not(.off)) + .status { margin-right: 268px; } .btns:not(.team):has(.calls .cbtn:not(.off)) + .status { margin-right: 86px; }
+/* a narrow desktop or a tablet: tighter buttons and more of the width for them, so they keep to one row and the status line its room */
+@media (min-width: 1001px) and (max-width: 1240px) and (min-height: 521px) {
+  .console:has(.btns) { grid-template-columns: auto minmax(0, 2.1fr) minmax(0, 1fr) 128px; }
+  .btns .cbtn { padding-left: 7px; padding-right: 7px; font-size: 14px; font-variation-settings: "wdth" 76; } .btns .cbtn kbd { margin-left: 3px; font-size: 12px; }
+  .btns [data-act=left], .btns [data-act=right] { min-width: 40px; } .btns .calls kbd { display: none; }
+  .btns.btns:has(.calls .cbtn:not(.off)) + .status { margin-right: 126px; } .btns.btns:has(.calls .c-jump:not(.off)) + .status { margin-right: 182px; } .btns.btns:not(.team):has(.calls .cbtn:not(.off)) + .status { margin-right: 58px; }
+}
 .cbtn.surge { background: var(--flag); border-color: #e0583f; box-shadow: inset 0 -4px 0 0 var(--flag2); }
 .cbtn.surge kbd { color: rgba(255, 255, 255, .85); }
 .cbtn.surge.on { background: var(--paper); color: var(--flag); }
@@ -529,7 +537,7 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
   .ticker { max-width: calc(100vw - 24px); }
   .ticker div:not(:last-child) { display: none; }
   .hud:has(.board:not(.hidden-sm)) .ticker { display: none; }
-  .calls { display: contents; } .btns.team:has(.calls .cbtn:not(.off)) + .status { margin-right: 0; } .calls kbd { display: none; }
+  .calls { display: contents; } .btns.btns.btns:has(.calls .cbtn:not(.off)) + .status { margin-right: 0; } .calls kbd { display: none; }
   .btns.team > *, .btns.team .cbtn { order: 3; padding-left: 9px; padding-right: 9px; } .btns.team [data-act=down], .btns.team [data-act=up] { order: 0; } .btns.team .c-up { order: 1; } .btns.team .surge, .btns.team [data-act=follow] { order: 2; } .btns.team .c-go { order: 2; }
   .hud:has(.moment) .ticker { display: none; }
   .moment { left: 12px; right: 12px; width: auto; }
@@ -789,7 +797,7 @@ table.res td.when { white-space: nowrap; font-size: 14px; }
   .title-wrap::before { height: 6px; }
   .console { grid-template-columns: auto minmax(0, 2.3fr) minmax(0, 1fr); }
   .btns { flex-wrap: nowrap; }
-  .calls { display: contents; } .btns.team:has(.calls .cbtn:not(.off)) + .status { margin-right: 0; }
+  .calls { display: contents; } .btns.btns.btns:has(.calls .cbtn:not(.off)) + .status { margin-right: 0; }
   .ctrls .btns .cbtn { flex: 1 1 auto; min-width: 40px; padding: 4px 5px; font-size: 14px; font-variation-settings: "wdth" 70; }
   .speed { display: grid; grid-template-columns: repeat(3, minmax(40px, 1fr)); }
   .speed .cbtn { min-width: 40px; min-height: 40px; padding: 3px 2px; font-size: 13px; margin: -1px 0 0 -1px; }

@@ -25,7 +25,7 @@ export function callSaid(race, P) {
   if (!c || race.t > c.until + 12) return null;
   const to = callTo(race, P, c);
   if (to != null) return { text: `Team call over: ${c.from} points to ${to}`, news: true };
-  if (race.t - c.t < 6) return { news: true, text: `${c.n === 1 ? 'One teammate' : `${c.n} teammates`} ${c.kind === 'up' ? 'coming up to you' : 'going now'}${P.calls?.length === CALLS ? '' : ', one call left'}` };
+  if (race.t - c.t < 6) return { news: true, text: `${P.calls?.length === CALLS ? `${c.n} teammate${c.n === 1 ? '' : 's'}` : c.n} ${c.kind === 'up' ? 'coming up to you' : 'going now'}${P.calls?.length === CALLS ? '' : ', 1 call left'}` } /* (short, for a phone's one line) */;
   let l = live.get(P);
   if (!l || race.t - l.t >= 1) live.set(P, (l = { t: race.t, n: race.teamScores(true).find((t) => t.teamId === P.teamId)?.score ?? 0 }));
   return { text: `Team ${l.n} points, ${c.from} at your call`, news: false };
