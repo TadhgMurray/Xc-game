@@ -6,7 +6,7 @@ import { once } from './settle.js';
 import { factsRow } from './facts.js';
 import { esc, fmtTime, ordinal } from '../util.js';
 import { ATTRS, TACTICS, ovr, fullName } from '../sim/athlete.js';
-import { eventName } from '../data/courses.js';
+import { eventName, xcDist } from '../data/courses.js';
 import { FOCUS, freshness, siteName, INJURIES, niggleLevel, injuryName } from '../game/training.js';
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
@@ -238,7 +238,7 @@ const xcSchedPanel = (c, e) => panel('Schedule', `<ul class="sched">${c.sched.fi
 /** @param {Career} c */
 function coursePrsPanel(c) {
   const prs = Object.entries(c.prs).map(([k, v]) => { const [cid, d] = k.split(':'); return { name: courseName(cid), d: +d, ...v }; }).sort((x, y) => x.d - y.d || x.time - y.time);
-  return prs.length ? panel('Course records', tableHtml(['Course', ['Dist', 'class="r"'], ['Best', 'class="r"']], prs.map((p) => `<tr><td>${esc(p.name)}</td><td class="r">${(p.d / 1000).toFixed(p.d % 1000 ? 2 : 0)}K</td><td class="r"><b>${fmtTime(p.time)}</b></td></tr>`).join(''), 'res')) : '';
+  return prs.length ? panel('Course records', tableHtml(['Course', ['Dist', 'class="r"'], ['Best', 'class="r"']], prs.map((p) => `<tr><td>${esc(p.name)}</td><td class="r">${xcDist(p.d)}</td><td class="r"><b>${fmtTime(p.time)}</b></td></tr>`).join(''), 'res')) : '';
 }
 /** @param {Career} c */
 const trophyChips = (c) => c.trophies.map((t) => `<span class="trophy ${trophyCls(t.place)}"><i></i>${esc(t.label)}, S${t.s}</span>`).join('');
@@ -495,7 +495,7 @@ function proDecision(app, c) {
 /** @type {Record<import('./screenTypes.js').Tier, string>} */
 const LEVEL = { hs: 'High school', college: 'College', pro: 'Senior' };
 /** @param {HistoryEntry} x */
-function raceCol(x) { if (x.track) return `${esc(eventName(x.event))} (track)`; return x.dist ? `${(x.dist / 1000).toFixed(x.dist % 1000 ? 1 : 0)}K XC` : ''; }
+function raceCol(x) { if (x.track) return `${esc(eventName(x.event))} (track)`; return x.dist ? `${xcDist(x.dist)} XC` : ''; }
 /** @param {App} app @param {Career} c */
 function summary(app, c) {
   if (c.mp) { c.over = true; K.saveCareer(c); } else K.deleteCareer(c.slot); // (only this career's slot: the others stay)
