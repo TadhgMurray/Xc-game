@@ -38,6 +38,8 @@ const srv = http.createServer((q, s) => {
   // --detclock 1: the page's clock counts its own reads (a fiftieth of a microsecond each), not time: whatever is done
   // within a time budget (sprites baked a frame, the view made a few milliseconds at a time) is then the same every run,
   // so two films of the same seed can be compared pixel for pixel
+  // --noworker 1: everything worked out on the page, in its turn (a worker's answer comes a frame sooner or later from run to run)
+  if (opt('noworker', '')) await pg.addInitScript(() => { delete (/** @type {any} */ (globalThis)).Worker; });
   if (opt('detclock', '')) await pg.addInitScript(() => { let c = 0; performance.now = () => (c += 0.02); });
   const errs = [];
   pg.on('pageerror', (e) => errs.push(e.message));
