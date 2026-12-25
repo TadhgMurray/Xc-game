@@ -263,10 +263,11 @@ function trueOvals(course, [cx, cy], lap, n) {
     // (a course traced exactly: its middle found too, as the traced line most of the way around has it; the mean of
     // three quarters of a lap lies off the oval's middle, toward the quarter that's there)
     // (and which way it lies, which the spread of three quarters of a lap doesn't tell either)
-    /** how far the traced line lies off the oval started t round, going d @param {number} t @param {number} d */
-    const off = (t, d) => {
+    /** how far the traced line lies off the oval started t round, going d (no further than it takes to be past most: it
+     * only grows) @param {number} t @param {number} d @param {number} most */
+    const off = (t, d, most) => {
       let e = 0;
-      for (let p = a; p < b; p += 6) { const [x, y] = ov(t + d * (p - k)); e += (x - cx[p]) ** 2 + (y - cy[p]) ** 2; }
+      for (let p = a; p < b && e < most; p += 6) { const o = ov(t + d * (p - k)); e += (o[0] - cx[p]) ** 2 + (o[1] - cy[p]) ** 2; }
       return e;
     };
     for (let pass = 0; pass < (course.exact ? 3 : 1); pass++) {
@@ -279,8 +280,8 @@ function trueOvals(course, [cx, cy], lap, n) {
         for (const d of pass ? [dir] : [1, -1]) {
           let bt = 0, be = Infinity;
           const [lo, hi, st] = pass ? [t0 - 12, t0 + 12, 1] : [0, L, 4];
-          for (let t = lo; t < hi; t += st) { const e = off(t, d); if (e < be) { be = e; bt = t; } }
-          if (!pass) for (let t = bt - 3; t <= bt + 3; t++) { const e = off(t, d); if (e < be) { be = e; bt = t; } }
+          for (let t = lo; t < hi; t += st) { const e = off(t, d, be); if (e < be) { be = e; bt = t; } }
+          if (!pass) for (let t = bt - 3; t <= bt + 3; t++) { const e = off(t, d, be); if (e < be) { be = e; bt = t; } }
           if (be < best) { best = be; tB = ((bt % L) + L) % L; dB = d; thB = tq; }
         }
       }

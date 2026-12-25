@@ -110,6 +110,8 @@ h2, h3, .px { font-family: var(--lcd); font-weight: 400; font-variation-settings
 .bib.cont { grid-column: 1 / -1; --strip: var(--flag2); --pin: rgba(255, 255, 255, .7); background-color: var(--flag); color: #fff; min-height: 66px; }
 .bib.cont .lbl { font-size: 40px; }
 .bib.cont .sub { color: rgba(255, 255, 255, .92); }
+/* the race of the day (ui/daily.js): a line of its own under it */
+.bib.day { grid-column: 1 / -1; --strip: var(--gold); min-height: 56px; }
 
 /* ---------- page header: night sky over a pixel tree line, in the course's colors where there is one ---------- */
 .band, .st-head { position: relative; background: linear-gradient(180deg, #10152a 0 30%, #151b2e 30% 62%, #1b2340 62% 100%); color: #fff; }
@@ -245,7 +247,7 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .iconbtn:active { box-shadow: inset 0 3px 0 0 rgba(0, 0, 0, .45); }
 .iconbtn.on { background: var(--paper); color: var(--ink); box-shadow: inset 0 3px 0 0 rgba(26, 31, 48, .2); }
 .board { position: absolute; top: 66px; right: 12px; width: 300px; background: var(--board); border-radius: 0; font-size: 14px; overflow: hidden; box-shadow: 3px 3px 0 0 #070a14; }
-.board .tabs { display: flex; border-bottom: 2px solid var(--board3); }
+.board .tabs { display: flex; border-bottom: 2px solid var(--board3); position: sticky; top: 0; z-index: 1; background: var(--board); } /* (on a phone the board scrolls: the tabs stay) */
 .board .tabs button { flex: 1; appearance: none; border: 0; background: transparent; color: var(--dim); padding: 8px; font: 700 14px var(--text); cursor: pointer; min-height: 38px; }
 .board .tabs button.on { color: var(--ink); background: var(--paper); }
 .board .rows { padding: 2px 0 4px; }
@@ -266,8 +268,21 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .ticker div:last-child { color: #fff; border-left-color: #fff; }
 .ticker div.ev-player { border-left-color: var(--flag); }
 .ticker div.ev-win { border-left-color: #fff; background: var(--flag); color: #fff; }
+.my-coach .chips { gap: 6px; } .my-coach .chip { padding-inline: 10px; font-size: 14px; } .my-coach p { margin: 6px 0 0; font-size: 14px; }
+/* planning a race on the start sheet (js/ui/racePlan.js) */
+.linkbtn { background: none; border: 0; padding: 10px 0; min-height: 40px; color: inherit; font: 600 15px/1.2 var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.rplan-prof { display: block; width: 100%; padding: 0; border: 3px solid var(--ink); background: #0c0d0c; cursor: crosshair; } .rplan-prof canvas { display: block; width: 100%; height: 84px; }
+.rp-f { padding: 8px 0 2px; font-size: 15px; } .rp-f .chips { gap: 5px; margin-top: 5px; } .rp-f .chip { padding-inline: 10px; font-size: 14px; } .rplan p { margin: 8px 0 0; font-size: 14px; }
+/* your coach's call as you go by (js/ui/myCoach.js): the ticker's place, while it's up; the race's questions come first */
+.coach-call { position: absolute; left: 12px; bottom: calc(var(--console-h, 150px) + 10px); max-width: min(460px, calc(100vw - 24px)); background: var(--board); color: #fff; border-left: 4px solid var(--gold); padding: 7px 12px 8px; font: 600 16px/1.3 var(--text); pointer-events: none; animation: tick .3s steps(3) both; }
+.coach-call b { color: var(--gold); margin-right: 4px; }
+.hud:has(.coach-call) .ticker { display: none; }
+@media (max-height: 520px) { .coach-call { top: 62px; bottom: auto; max-width: min(300px, 36vw); font-size: 14px; } } /* a phone held sideways: up in the corner, clear of your runner */
+@media (max-width: 760px) { .hud:has(.moment) .coach-call, .hud:has(.board:not(.hidden-sm)) .coach-call { display: none; } }
 /* a moment (sim/moments.js): the race asks, above the console on the right; it goes by itself */
 .moment { position: absolute; right: 12px; bottom: calc(var(--console-h, 150px) + 10px); width: min(340px, calc(100vw - 24px)); z-index: 3; background: var(--board); border-left: 4px solid var(--gold); box-shadow: 3px 3px 0 0 #070a14; padding: 8px 10px 10px 12px; animation: tick .3s steps(3) both; }
+/* on a laptop's screen the question reaches the board's last row, whoever is behind you: that row waits */
+@media (min-width: 1001px) and (max-height: 800px) { .hud:has(.moment:not(.mo-coach)) .board .brow.me:nth-child(n+9) ~ .brow { display: none; } }
 .moment p { margin: 0 0 7px; font: 600 15px/1.3 var(--text); }
 .moment p small { color: var(--dim); font-weight: 500; }
 .moment .mo-b { display: flex; gap: 6px; }
@@ -439,6 +454,22 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .res-hero .place { font: 400 clamp(104px, 14vw, 168px)/.72 var(--lcd); letter-spacing: 0; text-shadow: 5px 5px 0 var(--flag); }
 .res-hero .place sup { font: 400 .3em/1 var(--lcd); vertical-align: top; position: relative; top: .1em; margin-left: 4px; text-shadow: none; }
 .res-hero .time { font: 400 clamp(46px, 5.6vw, 68px)/.9 var(--lcd); font-variant-numeric: tabular-nums; color: var(--led); }
+.chute { background: var(--board); color: #fff; padding: 16px 18px 18px; border-left: 6px solid var(--gold); }
+.chute h3 { font-size: 26px; }
+.chute p { margin: 6px 0 12px; }
+.chute p:last-child { margin-bottom: 0; }
+.chute .says { display: flex; flex-wrap: wrap; gap: 10px 12px; }
+.startlist .said { font-style: italic; }
+.rp-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.rp-offer p { margin: 0; flex: 0 1 auto; }
+.rp-offer b { display: block; font: 400 26px/1.1 var(--lcd); }
+.replay { position: fixed; inset: 0; z-index: 20; background: var(--board); }
+.rp-say { position: absolute; left: 12px; top: 12px; margin: 0; max-width: calc(100% - 24px); background: rgba(21, 27, 46, .88); color: #fff; padding: 8px 12px; font-weight: 600; z-index: 2; }
+.rp-say b { color: var(--gold); margin-right: 6px; }
+.rp-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; justify-content: center; gap: 10px; padding: 10px 10px calc(14px + env(safe-area-inset-bottom)); background: var(--board); border-top: 3px solid var(--board3); }
+.rp-bar .btn { padding-inline: 14px; white-space: nowrap; }
+.rp-bar .btn.on { background: var(--flag); color: #fff; }
+.res-hero .again-note { margin: 10px 0 0; color: var(--dim); }
 .res-hero .muted { color: var(--dim); margin-top: 6px; }
 .podium { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; background: var(--paper); padding: 2px 12px; --bw: 2px; }
 .podium .pd { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; border-bottom: 1px dashed #cbbf9e; padding: 8px 0; counter-increment: pd; }
@@ -536,7 +567,7 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
   .bib.cont { min-height: 50px; }
   .bib.cont .lbl { font-size: 30px; }
   .bib .sub { display: none; }
-  .bib.cont .sub:not(:empty) { display: block; font-size: 12px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* (whose save it goes on with) */
+  .bib.cont .sub:not(:empty), .bib.day .sub { display: block; font-size: 12px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* (whose save it goes on with) */
   .board { width: auto; left: 12px; right: 12px; top: auto; bottom: calc(var(--console-h, 150px) + 8px); max-height: 38vh; overflow-y: auto; z-index: 2; }
   .ticker { max-width: calc(100vw - 24px); }
   .ticker div:not(:last-child) { display: none; }
@@ -721,6 +752,7 @@ table.roster td.stars { font-size: 13px; }
 .w-teams .muted { color: var(--dim); }
 @media (max-width: 760px) {
   .w-row { grid-template-columns: 1fr; }
+  .w-now { white-space: normal; min-height: 38px; } /* (two lines' room, so the buttons under it stay put) */
   .w-feed .fr:nth-child(n+3) { display: none; }
 }
 
@@ -738,6 +770,16 @@ table.roster td.stars { font-size: 13px; }
 
 /* ---- records ---- */
 .bib.slim { padding: 7px 18px 6px; }
+.daily { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto; gap: 22px 28px; align-items: start; }
+.daily-map { position: relative; aspect-ratio: 1 / .8; } .daily-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.daily-race h3 { font-size: clamp(34px, 4.4vw, 50px); margin: 0 0 2px; } .daily-race .facts-row { margin: 14px 0 10px; } .daily-race p { margin: 0 0 14px; max-width: 60ch; } .daily-fc { font-size: 15px; }
+.daily-mine { display: grid; gap: 2px; background: var(--hi); padding: 10px 14px 8px; } .daily-mine span { font-weight: 600; font-size: 14px; } .daily-mine b { font: 400 34px/1 var(--lcd); }
+.daily-run { background: var(--board); color: #fff; padding: 14px 20px 12px; text-align: center; box-shadow: 4px 4px 0 0 var(--shade); } .daily-run b { display: block; font: 400 84px/.85 var(--lcd); color: var(--led); } .daily-run span { font-weight: 700; } .daily-run small { display: block; color: var(--dim); }
+.daily-h { font-size: 26px; margin: 0 0 8px; }
+.daily-log { list-style: none; margin: 0; padding: 2px 12px; background: var(--paper); } .daily-log li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 4px 12px; padding: 9px 0; border-bottom: 1px dashed #cbbf9e; } .daily-log li:last-child { border-bottom: 0; } .daily-log small { color: var(--mute); }
+.copy-line { width: 100%; margin-top: 12px; padding: 8px; border: 3px solid var(--ink); border-radius: 0; background: #fff; color: var(--ink); font: 16px/1.35 var(--text); user-select: text; -webkit-user-select: text; }
+@media (max-width: 1000px) { .daily { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); } .daily-run { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 4px 12px; padding: 8px 14px; } .daily-run b { font-size: 48px; } }
+@media (max-width: 560px) { .daily { grid-template-columns: minmax(0, 1fr); } .daily-map { order: 1; } .daily-run { order: 2; } .daily-log li { grid-template-columns: 52px minmax(0, 1fr); } .daily-log b { grid-column: 2; } }
 .rec-lines { display: grid; gap: 0; padding: 0; background: var(--paper); --bw: 2px; }
 .rec-lines p { margin: 0; font-size: 16px; padding: 8px 12px; border-bottom: 1px dashed #cbbf9e; }
 .rec-lines p:last-child { border-bottom: 0; }
@@ -797,18 +839,25 @@ table.res td.when { white-space: nowrap; font-size: 14px; }
   .bib { --dp: 3px; padding: 5px 14px 4px; min-height: 44px; border-top-width: 5px; }
   .bib .lbl { font-size: 22px; }
   .bib .sub { display: none; }
-  .bib.cont { min-height: 46px; }
+  .bib.cont, .bib.day { min-height: 46px; }
+  .bib.cont:has(+ .day), .bib.cont + .day { grid-column: auto; }
   .bib.cont .lbl { font-size: 26px; }
   .title-wrap::before { height: 6px; }
   .console { grid-template-columns: auto minmax(0, 2.3fr) minmax(0, 1fr); }
   .btns { flex-wrap: nowrap; }
   .calls { display: contents; } .btns.btns.btns:has(.calls .cbtn:not(.off)) + .status { margin-right: 0; }
   .ctrls .btns .cbtn { flex: 1 1 auto; min-width: 40px; padding: 4px 5px; font-size: 14px; font-variation-settings: "wdth" 70; }
-  .speed { display: grid; grid-template-columns: repeat(3, minmax(40px, 1fr)); }
+  .ctrls .btns .cbtn { white-space: nowrap; }
+  .speed { display: grid; grid-template-columns: repeat(3, minmax(40px, 1fr)); flex: none; }
+  .prof-box .lbl > span:first-child { overflow-wrap: anywhere; }
   .speed .cbtn { min-width: 40px; min-height: 40px; padding: 3px 2px; font-size: 13px; margin: -1px 0 0 -1px; }
+  /* a coach on the course: two rows of the list at a time (it scrolls), so the pass card has room above the console */
+  .console:has(.coach-ctrls) { grid-template-columns: auto minmax(0, 2fr) minmax(0, 1.2fr); }
+  .coach-ctrls .team-list { max-height: 50px; }
+  .moment.mo-coach { top: 58px; bottom: auto; width: min(420px, 52vw); max-height: calc(100vh - var(--console-h, 150px) - 62px); }
 }
 /* Touch screens have no keyboard: drop the key hints from the race buttons. */
-@media (hover: none) and (pointer: coarse) { .cbtn kbd { display: none; } }
+@media (hover: none) and (pointer: coarse) { .cbtn kbd, .keyhint { display: none; } }
 table.res td.nw { white-space: nowrap; }
 @media (max-width: 560px) { table.res td .tag { padding: 2px 4px; font-size: 13px; } }
 /* Phones: results tables a size smaller, so a time with its PR tag fits beside the event and place. */

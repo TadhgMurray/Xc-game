@@ -390,6 +390,7 @@ export class GroundGL {
   // the sprites' atlas (sprites)
   /** copies of its picture onto the 2D canvas, and flushes, since it was made (js/ui/speedLog.js) */ copies = 0; flushes = 0;
   /** the ground drawn and not yet copied over (only in a test: copyTest.js) */ owed = false;
+  /** the palette pass done here too, a trial (oneGL.js) @type {import('./oneGL.js').OneGL | null} */ one = null;
   atlasSz = 2048; atlasH = 2048; fno = 0; spx = 0; sn = 0;
   /** where the next goes @type {number} */ ax = 4; /** @type {number} */ ay = 0;
   /** @type {{ y0: number, y1: number, on: (HTMLCanvasElement | PixelImage)[] }[]} */ shelves = [];
@@ -844,8 +845,10 @@ export class GroundGL {
     return false;
   }
   /** the pictures since the last flush, drawn over the 2D canvas, each pixel hidden by any ground nearer @param
-   * {CanvasRenderingContext2D} ctx @param {boolean} [skipClear] true for the final flush of a frame (next frame clears all) */
-  flush(ctx, skipClear = false) {
+   * {CanvasRenderingContext2D} ctx @param {boolean} [skipClear] true for the final flush of a frame (next frame clears all)
+   * @param {boolean} [here] they stay here, for the palette pass done here too (oneGL.js) */
+  flush(ctx, skipClear = false, here = false) {
+    if (here && this.one) this.one.owed = true;
     if (!this.sn) { if (this.owed) this.whole(ctx, skipClear); return; }
     this.flushes++;
     const gl = this.gl, W = this.cv.width, H = this.cv.height;
@@ -872,7 +875,7 @@ export class GroundGL {
     const D = this.dirty, x0 = Math.max(0, Math.floor(D[0])), y0 = Math.max(0, Math.floor(D[1]));
     const x1 = Math.min(W, Math.ceil(D[2])), y1 = Math.min(H, Math.ceil(D[3]));
     if (x1 > x0 && y1 > y0) {
-      this.blitGL(ctx, x0, y0, x1 - x0, y1 - y0);
+      if (here && this.one) this.one.keep(x0, y0, x1, y1); else this.blitGL(ctx, x0, y0, x1 - x0, y1 - y0);
       if (skipClear) {
         this.fresh = true;
       } else {
@@ -1230,7 +1233,9 @@ export class GroundGL {
     // the roads and houses around the course (OpenStreetMap), on the land as drawn, and the traffic on the highways
     if (osmJ) {
       const none = [tex.verge, tex.verge, tex.verge, tex.verge];
-      const { R, B } = yield* this.wait(osmJ);
+      const { R, B, W } = yield* this.wait(osmJ);
+      if (W?.water.I.length) this.meshes.push({ ...yield* this.meshSteps(W.water.V, W.water.I, none, [0.0014, 0.025]), near: 900 });
+      if (W?.glint.I.length) this.meshes.push({ ...yield* this.meshSteps(W.glint.V, W.glint.I, none, [0.002, 0.035]), near: 220 });
       if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), near: 650 });
       // (its lines are a few centimeters wide: past a couple of hundred meters under a tenth of a pixel, specks that came
       // and went, and a good part of the triangles drawn; so drawn only nearer than that)

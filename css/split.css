@@ -39,11 +39,12 @@
 /* a sideways phone: the views between the two players' buttons */
 .mp-split.mp-touch .split { left: var(--sw); right: var(--sw); }
 .mp-split.mp-touch .hud-top { background: transparent; }
+.mp-split.mp-touch .hud-where { background: var(--board); } /* (the page's pale sky was behind its white letters) */
 .mp-split.mp-touch .sv-foot { top: 4px; bottom: auto; right: auto; left: 4px; padding: 3px; gap: 6px; border-top: 0; border-left: 4px solid var(--tag, #fff); background: rgba(12, 13, 12, .82); }
 .mp-split.mp-touch .sv-view { min-height: 30px; min-width: 52px; padding: 2px 6px; }
 .mp-split.mp-touch .ticker { left: calc(var(--sw) + 6px); bottom: calc(var(--console-h, 60px) + 4px); top: auto; }
-.mp-split.mp-touch .ticker div { font-size: 13px; padding: 3px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.mp-split.mp-touch .ticker div:not(:last-child) { display: none; } /* one line: the views are small */
+.mp-split.mp-touch .ticker div { font-size: 13px; line-height: 1.25; padding: 3px 8px; max-width: 100%; }
+.mp-split.mp-touch .ticker div:not(:last-child) { display: none; } /* one at a time: the views are small */
 @media (max-width: 1000px), (max-height: 620px) {
   .sv-foot { padding: 4px 8px; gap: 6px; }
   .sv-foot .mp-keys { display: none; }

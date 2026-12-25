@@ -95,7 +95,7 @@ button.wd:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
 .mibars i.x { background: repeating-linear-gradient(45deg, var(--ph) 0 3px, transparent 3px 6px); opacity: .6; }
 .mibars small { position: absolute; top: 100%; left: 0; right: 0; text-align: center; font-size: 13px; color: var(--mute); }
 /* a long season on a phone: every other week's label, so the numbers don't run together */
-@media (max-width: 700px) { .mibars.dense small { font-size: 11px; } .mibars.dense span:nth-child(even) small { display: none; } }
+@media (max-width: 700px) { .splan-row.dense .sp-w:nth-child(even) i { display: none; } .splan-row.dense .sp-w i { left: -6px; right: -6px; } .mibars.dense small { font-size: 11px; } .mibars.dense span:nth-child(even) small { display: none; } }
 .ph-key { display: inline-block; padding: 0 5px; background: var(--ph); color: #fff; font-size: 13px; }
 
 /* ---------- manager: groups, team workouts, people ---------- */

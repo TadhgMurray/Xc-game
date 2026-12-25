@@ -1,6 +1,7 @@
 // The speed report (the pause sheet's settings, beside the FPS counter): the last ten seconds of the race as plain text, for
 // the player to copy and paste to whoever is making the game faster. Nothing is sent anywhere.
 import { COPY_TEST } from '../render/copyTest.js';
+import { ONE_GL } from '../render/oneGL.js';
 
 const TESTS = {
   one: 'one copy fewer (copytest=one): no grass tufts or tree shadows',
@@ -37,7 +38,13 @@ export function reportText(facts, L) {
   line('    sprites made', (k) => L.madeMs[k]); line('  HUD and sound', (k) => L.hud[k]); line('everything else', rest);
   line('GPU, 3D picture', (k) => L.gpu3[k]); line('GPU, palette', (k) => L.gpuP[k]);
   out.push('(everything else: the gap less the page: waiting for the screen, GPU, copies, the browser)', '', 'a frame'.padEnd(20) + ['p50', 'p95', 'p99', 'max'].map((x) => x.padStart(7)).join(''));
+  /** @type {Map<string, number>} */ const ways = new Map();
+  for (const k of R) if (L.way[k]) ways.set(L.way[k], (ways.get(L.way[k]) ?? 0) + 1);
   line('sprites made late', (k) => L.made[k]); line('people drawn', (k) => L.people[k]); line('copies from 3D', (k) => L.copies[k]); line('flushes', (k) => L.flushes[k]);
+  if (ways.size) {
+    const one = ways.get('one') ?? 0, why = [...ways].filter(([w]) => w !== 'one').sort((a, b) => b[1] - a[1]).map(([w, n]) => `${w} ${n}`);
+    out.push('', `In one WebGL context: ${one} of ${R.length} frames${why.length ? `. The usual way: ${why.join(', ')}` : ''}. (Its palette pass is in the 3D picture's GPU time.)`);
+  }
   // --- the slowest
   out.push('', 'The 10 slowest frames (ms):');
   const end = L.at[R[R.length - 1]];
@@ -46,6 +53,7 @@ export function reportText(facts, L) {
     if (!Number.isNaN(L.gpu3[k])) bits.push(`GPU ${f(L.gpu3[k])}`);
     if (!Number.isNaN(L.gpuP[k])) bits.push(`palette ${f(L.gpuP[k])}`);
     const notes = [`${L.made[k]} sprites made (${f(L.madeMs[k])} ms)`, `${L.copies[k]} copies`, `${L.flushes[k]} flushes`, `${L.people[k]} people`];
+    if (L.way[k]) notes.push(L.way[k] === 'one' ? 'one context' : `usual way (${L.way[k]})`);
     if (L.gc[k] || L.drop[k] > 1) notes.push('garbage collection likely' + (L.drop[k] > 1 ? ` (heap down ${f(L.drop[k])} MB)` : ''));
     const a = L.at[k], b = a + L.gap[k];
     for (let i = 0; i < Math.min(L.loafN, L.loafAt.length); i++) if (2 * (Math.min(b, L.loafAt[i] + L.loafMs[i]) - Math.max(a, L.loafAt[i])) > L.loafMs[i]) notes.push(`long frame ${Math.round(L.loafMs[i])} ms (styles and layout ${Math.round(L.loafStyle[i])}${L.loafWhat[i] ? `; ${L.loafWhat[i]}` : ''})`);
@@ -95,6 +103,7 @@ export function factsOf(v) {
     ['Race', `${race.course.name}, ${race.div.short}, ${race.runners.length} runners, ${v.mode}`],
     ['View', `${views}${scenes.length > 1 ? ' (split screen; GPU not timed)' : ''}, ${scene.style}`],
     ...(COPY_TEST ? [/** @type {[string, string]} */ (['TEST ON', TESTS[COPY_TEST]])] : []),
+    ['One WebGL context (?onegl=1)', ONE_GL ? 'ON' : 'off'],
     ['Speed', `${state.speed}x`],
     ['FPS counter', v.showFps ? 'on' : 'off (GPU times need it on)'],
   ];

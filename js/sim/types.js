@@ -223,6 +223,7 @@
  * @property {string} [pid] multiplayer: the player's id
  * @property {string} [pname] multiplayer: the name shown for the player
  * @property {string} [tag] multiplayer: the player's color
+ * @property {string} [says] your ghost: the words on its tag (js/game/ghost.js)
  * @property {string|null} [prof] the stats profile a player's result goes to
  * @property {import('./relay.js').RelayState} [relay] a relay team's slot: its legs and exchanges
  * @property {string|null} [baton] the baton's color, when it's in hand

@@ -5,9 +5,16 @@
  * P: each column of a picture, the first and last rows at least half opaque in it (-1 where none), from its pixels in the
  * box cut [x0, y0, x1, y1) @param {Int16Array} P @param {Uint32Array} px @param {number[]} cut
  */
-function columns(P, px, [x0, y0, x1, y1]) {
-  // (row by row, the way the pixels lie)
-  for (let j = y0, k = 0; j < y1; j++) for (let i = x0; i < x1; i++, k++) if (px[k] >>> 24 >= 128) { if (P[2 * i] < 0) P[2 * i] = j; P[2 * i + 1] = j; }
+function columns(P, px, [x0, y0, x1]) {
+  // (down from the top to the first and up from the bottom to the last: what lies between needn't be looked at)
+  const w = x1 - x0, n = px.length;
+  for (let i = 0; i < w; i++) {
+    let a = i, b = n - w + i;
+    while (a < n && px[a] >>> 24 < 128) a += w;
+    if (a >= n) continue;
+    while (px[b] >>> 24 < 128) b -= w;
+    P[2 * (x0 + i)] = y0 + (a - i) / w; P[2 * (x0 + i) + 1] = y0 + (b - i) / w;
+  }
 }
 
 /**

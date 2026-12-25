@@ -37,7 +37,7 @@ export function packLidar(L) {
   });
   return out;
 }
-/** @param {{ roads: any[][], blds: number[][], rails?: number[][] }} O */
+/** @param {{ roads: any[][], blds: number[][], rails?: number[][], water?: number[][] }} O */
 export function packOsm(O) {
   /** @type {number[]} */ const b = [];
   const u16 = (/** @type {number} */ v) => b.push(v & 255, (v >> 8) & 255);
@@ -51,6 +51,10 @@ export function packOsm(O) {
   for (const [kind, w, flags, ...xy] of O.roads) { b.push(kind.charCodeAt(0)); u16(Math.round(w * 10)); b.push(flags); u16(xy.length / 2); line(xy); }
   for (const [h, ...xy] of O.blds) { u16(Math.round(h * 10)); u16(xy.length / 2); line(xy); }
   for (const [flags, ...xy] of rails) { b.push(flags); u16(xy.length / 2); line(xy); }
+  if (O.water?.length) { // (after all the rest, so a file without any is as it was)
+    u16(O.water.length);
+    for (const w of O.water) { b.push(w[0]); for (let r = 0, i = 1; r < w[0]; r++) { const n = w[i]; u16(n); line(w.slice(i + 1, i + 1 + 2 * n)); i += 1 + 2 * n; } }
+  }
   return Buffer.concat([Buffer.from('OSM1', 'latin1'), Buffer.from(b)]);
 }
 for (const id of args.filter((a) => !a.startsWith('--'))) for (const [dir, key, pack] of /** @type {const} */ ([['lidar', 'LIDAR', packLidar], ['osm', 'OSM', packOsm]])) {

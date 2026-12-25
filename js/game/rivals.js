@@ -16,6 +16,7 @@ import { hsRegion } from './regions.js';
 import { ensureTrainingState } from './training.js';
 import { ratingOf } from './bests.js';
 import { eventName } from '../data/courses.js';
+import { saidText } from './chute.js';
 import * as K from './career.js';
 import * as T from './track.js';
 
@@ -34,7 +35,7 @@ import * as T from './track.js';
  *   commit?: string, gone?: { s: number, why: string }, best?: { pts: number, s: number, meet: string } }} Rival
  * @typedef {{ s: number, m: string, won: boolean, d: number, me: number, th: number, ev?: number, t?: 1 }} LastMeeting
  * @typedef {{ w: number, l: number, nm?: string, tm?: string, k?: 'rival' | 'former' | 'mate', last?: LastMeeting,
- *   best?: { d: number, s: number, m: string, t?: 1 } }} H2H
+ *   best?: { d: number, s: number, m: string, t?: 1 }, said?: import('./chute.js').Said }} H2H said: in the finish chute, last time
  */
 
 export const CAST = 5;
@@ -498,12 +499,12 @@ export function tagRace(c, race) {
     const rv = ids.get(r.ath.id), h = c.h2h[r.ath.id];
     if (!rv) return [];
     return [{ id: r.ath.id, nm: fullName(r.ath), sex: c.sex, style: styleText(rv), w: h?.w ?? 0, l: h?.l ?? 0,
-      last: h?.last ? lastText(c, h, true) : null }];
+      last: h?.last ? lastText(c, h, true) : null, said: saidText(c, r.ath.id, h?.said) }];
   });
   return Object.assign(race, { watch });
 }
 /**
- * @typedef {{ id: string, nm: string, sex: string, style: string, w: number, l: number, last: string | null }} Watch
+ * @typedef {{ id: string, nm: string, sex: string, style: string, w: number, l: number, last: string | null, said?: string }} Watch
  */
 
 /**
@@ -610,6 +611,7 @@ function countMeeting(c, ath, rv, { won, d, me, th, ev, m }) {
   h.nm = fullName(ath); h.tm = (rv ? rv.team : c.team).name;
   if (h.k !== 'former') h.k = rv ? 'rival' : 'mate';
   if (won) h.w++; else h.l++;
+  delete h.said; // (you've met again: what was said has been answered)
   h.last = { s: c.season, m, won, d: +d.toFixed(2), me, th, ...(ev == null ? {} : { ev, ...t }) };
   if (won && d > (h.best?.d ?? -Infinity)) h.best = { d: +d.toFixed(2), s: c.season, m, ...t };
   return h;

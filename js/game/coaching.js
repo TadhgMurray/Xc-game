@@ -479,8 +479,10 @@ export function workoutNotes(d, name) {
   const L = [];
   const v = d.tw?.groups.v;
   if (!v) return L;
-  const best = v.rows.filter((r) => r.tone === 'good' || (r.trend ?? 0) >= 10);
-  const bad = v.rows.filter((r) => r.faded);
+  // (someone who quit this week ran the workout, but is off the roster by the time it's told)
+  const rows = v.rows.filter((r) => d.roster.some((x) => x.id === r.id));
+  const best = rows.filter((r) => r.tone === 'good' || (r.trend ?? 0) >= 10);
+  const bad = rows.filter((r) => r.faded);
   /** @param {WorkoutRow[]} rs */
   const names = (rs) => rs.slice(0, 3).map((r) => name(r.id)).join(', ');
   const what = W.lc(SESSIONS[v.key].label);
