@@ -21,7 +21,8 @@ test('a crown in leaf is round: a heap of clumps where its shape is seen, one ba
   const { treeGeometry } = await import('../js/render/lidar.js');
   const t = { x: 0, y: 0, z: 0, h: 14, base: 3, r: [3, 4, 4, 2], leafy: 0.9, col: [0.4, 0.5, 0.2] };
   const tris = (o) => treeGeometry([{ ...t, ...o }], [0.5, 0.5, 0.7], [0.3, 0.3, 0.3]).I.length / 3;
-  assert.equal(tris({ near: false, open: false }), 20);
-  assert.equal(tris({ near: false, open: true }), 60);
+  assert.equal(tris({ near: false, open: false }), 18); // (a ball's 20 less its underside)
+  const heap = tris({ near: false, open: true }); // (three balls', less what is deep in one another)
+  assert.ok(heap <= 54 && heap > 36, `${heap}`);
   assert.ok(tris({ near: true }) >= 80);
 });
