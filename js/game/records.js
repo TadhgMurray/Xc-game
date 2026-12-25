@@ -221,6 +221,8 @@ const REAL_ROWS = [
   ['cedarville', 'hsB', 5000, 943.2, 'Zach Birdsall (Fairfield)', 'Course record as listed to 2015'],
   ['cedarville', 'hsG', 5000, 1084, 'Amanda Burger (Lakota West)', 'Course record as listed to 2015, set in 2006'],
   ['calvin', 'colM', 8000, 1493.4, 'Tom Goforth (Saginaw Valley State)', 'Winning time, 2018 Knight Invite'],
+  ['pennstate', 'colM', 8369, 1526.9, 'Evan Dorenkamp (Penn State)', 'Winning time, 2021 National Open'],
+  ['pennstate', 'colW', 6000, 1151.2, 'Ceili McCabe (West Virginia)', 'Winning time, 2024 NCAA Mid-Atlantic Regional'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
