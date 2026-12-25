@@ -721,6 +721,7 @@ table.roster td.stars { font-size: 13px; }
 .w-teams .muted { color: var(--dim); }
 @media (max-width: 760px) {
   .w-row { grid-template-columns: 1fr; }
+  .w-now { white-space: normal; min-height: 38px; } /* (two lines' room, so the buttons under it stay put) */
   .w-feed .fr:nth-child(n+3) { display: none; }
 }
 
