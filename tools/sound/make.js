@@ -214,3 +214,26 @@ export function whistle(rnd) {
   for (let i = 0; i < n; i++) { const s = i / RATE, tr = Math.sin(TAU * 38 * s), f = 2750 * (1 + 0.012 * tr); ph += f / RATE; ph2 += (f * 1.19) / RATE; const e = Math.min(1, s / 0.02, (n - i) / RATE / 0.05); o[i] = (Math.sin(TAU * ph) + 0.5 * Math.sin(TAU * ph2) + (rnd() * 2 - 1) * 0.08) * (0.72 + 0.28 * tr) * e; }
   return level([o], 0.2)[0];
 }
+/** one breath through the mouth. hard 0..1: at 0 a steady blow; at 1 the throat's in it, a rasp over a hoarse note
+ * @param {Rnd} rnd @param {boolean} inward @param {number} hard */
+export function breath(rnd, inward, hard) {
+  const n = len(inward ? mix(0.42, 0.3, hard) : mix(0.5, 0.36, hard)), air = new Float32Array(n), out = new Float32Array(n);
+  let rough = 0; for (let i = 0; i < n; i++) { if (!(i & 127)) rough += (rnd() - rough) * 0.5; air[i] = (rnd() * 2 - 1) * (1 - hard * 0.5 * rough); }
+  const r = mix(0.93, 1.07, rnd());
+  // (in, the mouth narrows and it hisses; out, it falls open: "hah")
+  for (const [a, b, q, v] of inward ? [[1250, 1500, 1.6, 0.6], [2300, 2700, 2, 0.6], [4300, 4800, 1.6, 0.3]] : [[820, 640, 2, 1], [1450, 1150, 2.4, 0.75], [2700, 2400, 2, 0.35], [4200, 3600, 1.5, 0.12]]) {
+    const x = filter(Float32Array.from(air), 'bp', (u) => r * mix(a, b, u), q); for (let i = 0; i < n; i++) out[i] += x[i] * v * Math.sqrt(q);
+  }
+  if (hard > 0.5) { // the hoarse note
+    const x = new Float32Array(n), f0 = (inward ? 250 : 135) * r; let ph = 0; for (let i = 0; i < n; i++) { ph += (f0 * (1 - 0.18 * i / n) * (1 + 0.05 * (rnd() - 0.5))) / RATE; if (ph >= 1) ph -= 1; x[i] = (ph < 0.12 ? 1 : -0.13) + (rnd() - 0.5) * 0.5; }
+    filter(x, 'bp', inward ? 900 : 700, 1); for (let i = 0; i < n; i++) out[i] += x[i] * (hard - 0.5) * (inward ? 0.18 : 0.42);
+  }
+  const top = inward ? 0.6 : 0.16; for (let i = 0; i < n; i++) { const u = i / n; out[i] *= u < top ? Math.sin((u / top) * Math.PI / 2) ** 1.4 : Math.cos(((u - top) / (1 - top)) * Math.PI / 2) ** 1.6; }
+  return level([out], inward ? 0.13 : 0.2)[0];
+}
+/** a heartbeat, both its sounds, with enough above 150 Hz for a phone to play some of it @param {Rnd} rnd */
+export function heartbeat(rnd) {
+  const o = new Float32Array(len(0.3));
+  for (const [t, v, f] of [[0.004, 1, 58], [0.125, 0.7, 72]]) { mode(o, { t, f, dec: 0.035, vol: 0.8 * v, drop: 0.25 }); mode(o, { t, f: f * 2.6, dec: 0.022, vol: 0.55 * v, drop: 0.25 }); mode(o, { t, f: f * 4.7, dec: 0.012, vol: 0.3 * v }); puff(o, rnd, { t, lo: 120, hi: 600, up: 0.004, dec: 0.014, vol: 0.15 * v }); }
+  return level([o], 0.2)[0];
+}

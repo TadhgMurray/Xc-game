@@ -48,7 +48,7 @@ const inPage = async (o) => {
     if (k / 60 >= lead) for (let j = 0; j < o.speed; j++) step(1);
     const t0 = performance.now(); sound.update(up()); L?.(up(), k / 60); const c = performance.now() - t0;
     cost += c; worst = Math.max(worst, c);
-    if (k % 60 === 0) { const f = who(); log.push({ t: +race.t.toFixed(1), s: Math.round(f.s), v: +f.v.toFixed(2), place: race.order.indexOf(f) + 1, near: race.runners.filter((r) => r !== f && !r.done && Math.abs(r.s - f.s) < 6).length, terr: race.track.terr[race.track.idx(Math.min(f.s, race.D))] }); }
+    if (k % 60 === 0) { const f = who(); log.push({ t: +race.t.toFixed(1), s: Math.round(f.s), v: +f.v.toFixed(2), left: +(f.w / f.ph.dprime).toFixed(2), place: race.order.indexOf(f) + 1, near: race.runners.filter((r) => r !== f && !r.done && Math.abs(r.s - f.s) < 6).length, terr: race.track.terr[race.track.idx(Math.min(f.s, race.D))] }); }
   };
   for (let k = 1; k < n; k++) off.suspend((k * FR) / SR).then(() => { try { go(k); } catch (e) { console.error(e); } off.resume(); });
   const out = await off.startRendering(), [l, r] = [out.getChannelData(0), out.getChannelData(1)], pcm = new Int16Array(l.length * 2);

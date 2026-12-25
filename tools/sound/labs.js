@@ -141,6 +141,28 @@ export const labs = {
       K.play(bank[(foot ? 4 : 0) + Math.floor(K.rnd() * 4)], g, { v: (0.75 + 0.06 * f.v) * (0.88 + K.rnd() * 0.24) * 0.9 * (trim[under(u.race, f.s)] ?? 1), rate: 0.95 + K.rnd() * 0.1 });
     };
   },
+  /** your breath and your heart as the reserve runs out: the bar on the screen, felt */
+  limit(u) {
+    const K = desk(u), { B } = u; K.mute('breath');
+    const lv = [0, 0.5, 1], B2 = lv.map((h) => ({ i: K.many(4, () => M.breath(K.rnd, true, h)), o: K.many(4, () => M.breath(K.rnd, false, h)) })), beat = K.many(2, () => M.heartbeat(K.rnd));
+    const g = K.gain(1, K.main), heart = K.gain(0, K.main); let puff = null, next = 0, inward = true, hb = 0, done = 0;
+    return (x) => {
+      const f = x.focus, dt = x.dt, left = clamp(f.w / f.ph.dprime, 0, 1), eff = clamp(((f.es ?? f.v) / f.ph.cs - 0.72) / 0.35, 0, 1); if (f.done) done += dt;
+      const want = f.done ? clamp(1 - done / 25, 0.15, 1) : clamp(0.05 + 0.25 * eff + 0.2 * (1 - left) + 0.45 * clamp((0.14 - left) / 0.12, 0, 1) + (f.ctrl?.surge ? 0.1 : 0), 0, 1);
+      puff = puff == null ? want : puff + (want - puff) * clamp(dt / 2, 0, 1);
+      if ((next -= dt) <= 0) {
+        // in and out with their steps: two steps each way easy, then one and a half, then one
+        const step = 1 / (2.55 + 0.13 * f.v), k = f.done ? 1.3 + done / 20 : puff < 0.4 ? 2 : puff < 0.75 ? 1.5 : 1.15, bank = B2[puff < 0.45 ? 0 : puff < 0.78 ? 1 : 2][inward ? 'i' : 'o'];
+        K.play(bank[Math.floor(K.rnd() * 4)], g, { v: 0.08 + 0.5 * puff ** 1.7, rate: 0.96 + K.rnd() * 0.08 }); next = clamp(step * k, 0.3, 0.9); inward = !inward;
+      }
+      // the heart: only over the last eighth of the reserve (it sits at a sixth for half a race: heard then, it would say
+      // nothing), louder to the end, about 3 a second as it is at the limit
+      const h = clamp((0.12 - left) / 0.1, 0, 1) * (f.done ? clamp(1 - done / 12, 0, 1) : 1); K.to(heart.gain, 0.6 * h, 0.3);
+      if ((hb -= dt) <= 0) { if (h > 0.02) K.play(beat[0], heart, { v: 0.9 + K.rnd() * 0.2 }); hb = 60 / (f.done ? 188 - done * 2.2 : 168 + 22 * (1 - left)); }
+      // and the rest of the world a little further off
+      for (const k of ['crowd', 'bits']) K.to(B.mix[k].gain, (k === 'bits' ? 0.9 : 1) * (1 - 0.4 * h), 0.5);
+    };
+  },
   /** the start: a whistle, quiet, the gun and its echo, everyone's feet, the crowd letting go */
   start(u) {
     const K = desk(u), { ac, race, B } = u; K.mute('pack', 'bits'); u.D.ev.gain.value = 0; const out = K.gain(1, u.D.out);
