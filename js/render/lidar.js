@@ -94,6 +94,7 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   ashcreek: () => import('../data/lidar/ashcreek.js'),
   arcade: () => import('../data/lidar/arcade.js'),
   milliken: () => import('../data/lidar/milliken.js'),
+  oahu: () => import('../data/lidar/oahu.js'),
   trentham: () => import('../data/lidar/trentham.js'),
   wakemed: () => import('../data/lidar/wakemed.js'),
   wickham: () => import('../data/lidar/wickham.js'),
@@ -181,6 +182,7 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   ashcreek: () => import('../data/osm/ashcreek.js'),
   arcade: () => import('../data/osm/arcade.js'),
   milliken: () => import('../data/osm/milliken.js'),
+  oahu: () => import('../data/osm/oahu.js'),
   trentham: () => import('../data/osm/trentham.js'),
   wakemed: () => import('../data/osm/wakemed.js'),
   wickham: () => import('../data/osm/wickham.js'),
@@ -208,6 +210,7 @@ export const LIDAR_CREDIT = /** @type {Record<string, string>} */ ({
   wollaton: 'Environment Agency lidar land (OGL, via Mapterhorn), Meta/WRI canopy heights, OpenStreetMap buildings',
   trentham: 'LINZ lidar and aerial photos, Upper Hutt City Council 2021 (CC BY 4.0)',
   wakemed: 'NC OneMap DEM03 lidar land (NC CGIA, www.nconemap.gov) and NAIP photo, Meta/WRI canopy heights, OpenStreetMap buildings',
+  oahu: 'USGS 3DEP LiDAR and USGS aerial photo (The National Map)',
   glendoveer: 'USGS 3DEP 1 m land and NAIP photo, Meta/WRI canopy heights, OpenStreetMap buildings',
 });
 /** whether a venue has land and trees measured from the air @param {string} id */
