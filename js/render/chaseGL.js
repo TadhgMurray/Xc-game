@@ -19,7 +19,7 @@ import { ROPE, inF } from './chaseProps.js';
 import { mtsacFenced, mtsacTrails, coursePaint } from './mtsacProps.js';
 import { lidarOf } from './lidar.js';
 import { Traffic, BOX } from './chaseRoads.js';
-import { gridLodPick, gridLodGather, LV } from './groundLod.js';
+import { gridLodPick, GridIndex } from './groundLod.js';
 import { job, wait, WAIT } from './buildPool.js';
 import { PixelImage } from './pixelImage.js';
 export { PixelImage };
@@ -358,11 +358,11 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
  * grid: a grid of the land drawn coarser far off (gridMesh); solid: closed and wound outward, its far sides not drawn */
 
 /** @typedef {{ L: import('./groundLod.js').GridLod, V: Float32Array | null, mark: Uint8Array, lev: Int8Array, vao: WebGLVertexArrayObject, eb: WebGLBuffer | null,
- * buf: Uint32Array, tA: WebGLTexture | null, tB: WebGLTexture | null, x0: number, y0: number, C: number, nx: number, ny: number,
+ * ix: GridIndex | null, tA: WebGLTexture | null, tB: WebGLTexture | null, x0: number, y0: number, C: number, nx: number, ny: number,
  * o: { nx: number, ny: number, even: number[], mask: Uint8Array | null, B: number } }} Grid
  * a grid of the land drawn coarser far off (gridMesh): its levels, its corners (until the decals are known: mark,
  * the cells something lies on; none if it is to be drawn only in full), each block's level this frame, the indices
- * drawn this frame (eb, buf), the full grid's colors and slopes as textures (uGrid), where its first corner would be
+ * drawn (eb, ix), the full grid's colors and slopes as textures (uGrid), where its first corner would be
  * on its spacing, its spacing; how its levels are made */
 
 export class GroundGL {
@@ -1042,11 +1042,11 @@ export class GroundGL {
     const { vao, eb } = yield* this.vaoOf(V, null);
     const P = L.P, NB = P.length / 8;
     const t = t0 ? yield* this.gridTextures(t0, nx, ny) : null, e = even[0], f = even[1];
-    const grid = { L, V: /** @type {Float32Array | null} */ (t ? V : null), mark: new Uint8Array((nx - 1) * (ny - 1)),
-      lev: new Int8Array(NB), vao, eb, buf: new Uint32Array(0), tA: t?.[0] ?? null, tB: t?.[1] ?? null,
+    /** @type {Grid} */ const grid = { L, V: /** @type {Float32Array | null} */ (t ? V : null), mark: new Uint8Array((nx - 1) * (ny - 1)),
+      lev: new Int8Array(NB), vao, eb, ix: null, tA: t?.[0] ?? null, tB: t?.[1] ?? null,
       x0: V[(f * nx + e) * 13] - e * C, y0: V[(f * nx + e) * 13 + 1] - f * C, C, nx, ny, o: { ...o, B } };
     // (its room for a frame's indices: once its levels are made, gridLevels; now, if it is to be drawn only in full)
-    if (!t) this.room(grid);
+    if (!t) this.room(grid, /** @type {Uint8Array} */ (use));
     return { vao, n: L.I.length, tex, bias, parts: P, use: /** @type {Uint8Array} */ (use), grid };
   }
 
@@ -1088,19 +1088,13 @@ export class GroundGL {
   }
 
   /** room in a grid's buffer of indices for the most a frame can draw: every block at its largest level, and a
-   * filler along each side @param {Grid} g */
-  room(g) {
-    const gl = this.gl, L = g.L, NB = L.kind.length;
-    let most = 0;
-    for (let bi = 0; bi < NB; bi++) {
-      let m = 0;
-      for (let k = 0; k < L.nv[bi]; k++) m = Math.max(m, L.at[(bi * LV + k) * 2 + 1]);
-      most += m + 12 * g.o.B;
-    }
-    g.buf = new Uint32Array(most);
+   * filler along each side @param {Grid} g @param {Uint8Array} use its blocks' tiles (Mesh.use) */
+  room(g, use) {
+    const gl = this.gl;
+    g.ix = new GridIndex(g.L, use, g.o.B);
     gl.bindVertexArray(g.vao);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.eb);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, most * 4, gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.ix.buf.byteLength, gl.DYNAMIC_DRAW);
     gl.bindVertexArray(null);
   }
 
@@ -1212,7 +1206,7 @@ export class GroundGL {
       g.L = L; g.lev = new Int8Array(L.kind.length); g.V = null;
       const m = /** @type {Mesh} */ (this.meshes.find((e) => e.grid === g));
       m.n = L.I.length;
-      this.room(g);
+      this.room(g, /** @type {Uint8Array} */ (m.use));
       yield;
     }
   }
@@ -1796,27 +1790,14 @@ export class GroundGL {
    * (its F in the picture's pixels)
    */
   drawGrid(m, lens) {
-    const gl = this.gl, g = /** @type {NonNullable<Mesh['grid']>} */ (m.grid), L = g.L, u = /** @type {any} */ (this.u), P = L.P;
+    const gl = this.gl, g = /** @type {NonNullable<Mesh['grid']>} */ (m.grid), L = g.L, u = /** @type {any} */ (this.u), P = L.P, ix = /** @type {GridIndex} */ (g.ix);
     gridLodPick(L, g.lev, lens, LOD_TOL);
-    const NB = L.kind.length;
-    if (!g._lastLev || g._lastLev.length !== NB) { g._lastLev = new Int8Array(NB).fill(-2); g._vis = new Uint8Array(NB); g._groups = null; g._n = 0; }
-    let dirty = !g._groups;
-    for (let bi = 0; bi < NB; bi++) {
-      const s = L.kind[bi] >= 0 && this.seen(P, bi * 8) ? 1 : 0;
-      const lv = s ? g.lev[bi] : -1;
-      if (lv !== g._lastLev[bi]) { g._lastLev[bi] = lv; dirty = true; }
-      g._vis[bi] = s;
+    if (ix.update(g.lev, (bi) => this.seen(P, bi * 8))) {
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.eb);
+      for (let k = 0; k < ix.up.length; k += 2) gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, ix.up[k] * 4, ix.buf, ix.up[k], ix.up[k + 1] - ix.up[k]);
     }
-    if (dirty) {
-      const { n, groups } = gridLodGather(L, g.lev, (bi) => g._vis[bi] === 1, /** @type {Uint8Array} */ (m.use), g.buf);
-      g._n = n; g._groups = groups;
-      if (n) {
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.eb);
-        gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, g.buf, 0, n);
-      }
-    }
-    if (!g._n) return;
-    const groups = g._groups;
+    const groups = ix.groups;
+    if (!groups.length) return;
     if (g.tA) {
       gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, g.tA); gl.uniform1i(u.gA, 5);
       gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, g.tB); gl.uniform1i(u.gB, 6);
