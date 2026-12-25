@@ -62,6 +62,7 @@ export const newTally = () => ({ draft: 0, box: 0, fall: 0, bonkT: 0, kickAt: nu
 export function nextMoment(race, r) {
   const m = r.moment, c = r.ctrl;
   if (m?.held && holding(race, r, m)) return;
+  if (m?.k === 'kick' && r.bonk) r.moment = null; // (blown up there's no kick in the legs: offered again if they come back)
   if (r.moment && m) {
     if (race.t <= m.until && !m.who?.done && !r.done && !c?.auto) return; // (auto pace answers nothing)
     expire(r, m);
@@ -72,7 +73,9 @@ export function nextMoment(race, r) {
   if (o) {
     (r.tally ??= newTally()).mt = race.t;
     r.moment = { k: 'move', who: o, t: race.t, until: race.t + MOVE_WINDOW };
-  } else if (kickDue(race, r, dRem)) r.moment = { k: 'kick', who: null, t: race.t, until: Infinity };
+  } else if (kickDue(race, r, dRem)) {
+    if (!r.bonk) r.moment = { k: 'kick', who: null, t: race.t, until: Infinity };
+  }
   else if (!hillAsk(race, r, dRem)) packAsk(race, r, dRem);
   if (r.moment && handsFull(race, r)) r.moment.held = true;
 }
