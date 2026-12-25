@@ -993,6 +993,7 @@ export class Scene {
     return rank;
   }
 
+  /** the ghost's tag is up */ ghostTag = false;
   /** @param {SceneRunner} r @param {number} off @param {number} ease */
   glide(r, off, ease) {
     const o = this.tagLo.get(r), v = o?.seen === this.frameNo - 1 ? o.v + (off - o.v) * ease : off;
@@ -1023,6 +1024,13 @@ export class Scene {
           up++; moved = true; }
       }
       if (many && up > 1) continue;
+      // (your ghost right by you: its tag would only pile up on yours, and the status line has the gap; back once it's
+      // well clear, so it doesn't blink)
+      if (kind === 'ghost') {
+        const room = this.ghostTag ? 2 : 14, near = placed.some((p) => Math.abs(p[0] - x) < (tw + p[2]) / 2 + room && Math.abs(p[1] - (sy - th / 2 - 4)) < th * 2);
+        this.ghostTag = !near;
+        if (near) continue;
+      }
       placed.push([x, y, tw]);
       // stacked labels glide to their slot instead of hopping between slots (kept per view: with
       // a split screen another view has its own tags for the same runner)

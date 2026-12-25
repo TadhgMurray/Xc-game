@@ -62,6 +62,7 @@ export class Targets {
     if (!on || this.cur || race.t < this.next || race.t < this.look || this.done.length >= MOST) return;
     this.look = race.t + 1;
     if (P.done || P.fall || P.bonk || P.moment || P.ctrl?.auto || P.cover || P.hillAtk || P.ctrl?.kick) return;
+    if (P.ctrl?.letgo || (P.roll && race.t - P.roll.last < 3)) return; // (the line is saying how the hill's going: it'd start unseen)
     if (P.s < FROM || race.D - P.s < LAST || P.w < LOW * P.ph.dprime) return;
     this.cur = this.offer(P);
   }
@@ -152,11 +153,11 @@ export class Targets {
   words(g) {
     const P = /** @type {Runner} */ (this.race.player), left = `${Math.max(0, Math.round((g.to - P.s) / 10) * 10)} m left`;
     switch (g.k) {
-      case 'up': return [`Move up ${g.n === 1 ? 'a place' : `${g.n} places`}`, `${g.n > 1 ? `${clamp(g.place - P.curPlace, 0, g.n)} so far, ` : ''}${left}`];
+      case 'up': return [`Move up ${g.n === 1 ? 'a place' : `${g.n} places`}`, `${g.n > 1 ? `${clamp(g.place - P.curPlace, 0, g.n)} up, ` : ''}${left}`];
       case 'rival': return [`Pass ${g.who ? shortName(g.who.ath) : ''}`, left];
       case 'lead': return ['Stay with the leaders', left];
       case 'hold': return ['Let nobody past', left];
-      case 'pace': return [`Average ${this.paceText(g.v)}`, `${P.s - g.from > 40 ? `${this.paceText(this.pace(P)).replace(/ a lap|\/\w+$/, '')} so far, ` : ''}${left}`];
+      case 'pace': return [`Average ${this.paceText(g.v)}`, `${P.s - g.from > 40 ? `at ${this.paceText(this.pace(P)).replace(/ a lap|\/\w+$/, '')}, ` : ''}${left}`];
     }
   }
   /** The results' line. @returns {{ k: '' | 'good', t: string }[]} */
