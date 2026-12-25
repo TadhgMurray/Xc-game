@@ -135,6 +135,7 @@ export class PixelPeople {
     if (!sc.art) throw new Error('PixelPeople: the scene has no art canvas');
     this.art = sc.art;
     this.n = 0; // sprites baked this frame
+    this.shown = 0; // people put down this frame (js/ui/speedLog.js)
     this.bt = 0; // ms spent baking this frame
     this.wait = 0; this.waited = 0; this.big = 0;
     this.f = sc.fine ?? 1;
@@ -179,7 +180,7 @@ export class PixelPeople {
   tick() {
     this.frameNo++;
     if (!this.idle) this.plans.length = 0; // (kept while the spare time asked for hasn't come)
-    this.n = 0; this.ff = 0; this.bt = 0; this.waited = this.wait; this.wait = 0; this.big = 0; this.layer?.reset();
+    this.n = 0; this.shown = 0; this.ff = 0; this.bt = 0; this.waited = this.wait; this.wait = 0; this.big = 0; this.layer?.reset();
     const t = this.sc.opts?.shared?.tick;
     if (t === undefined || this.mem.btTick !== t) { this.mem.btTick = t; this.mem.bt = 0; }
   }
@@ -391,6 +392,7 @@ export class PixelPeople {
    */
   // eslint-disable-next-line max-params -- optional kWant for stand-in size matching
   put(ctx, spr, x, y, kWant = spr.k) {
+    this.shown++;
     const a = this.sc.dpr;
     const ratio = kWant && spr.k ? kWant / spr.k : 1;
     // Never blow up a tiny far sprite across the screen (only intentional tooBig sprites scale past 2.5x).

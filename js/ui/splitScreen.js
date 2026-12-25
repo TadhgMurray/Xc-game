@@ -149,6 +149,7 @@ export function splitScreen({ race, root, scene: main }, locals, { panel, touch 
   const remember = () => { store.set('harrier.splitViews', views.map((v) => v.sc.view)); label(); };
 
   return {
+    /** each player's view */ scenes: views.map((v) => v.sc),
     // the views' WebGL contexts let go of with the race (the palette pass they share among them too)
     cleanup() { for (const v of views) v.sc.dispose(); /** @type {{ gq?: { g?: { dispose(): void } } }} */ (shared).gq?.g?.dispose(); },
     // the race, a view at a time

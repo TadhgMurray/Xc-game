@@ -15,6 +15,7 @@ import { terrainZ } from './aerialTerrain.js';
 import { GROUND_COL } from './aerialWorld.js';
 import { TP, makeTiles, AUTUMN } from './chaseBaked.js';
 import { cached } from './bakeCache.js';
+import { ONE_COPY } from './copyTest.js';
 import { ROPE, inF } from './chaseProps.js';
 import { mtsacFenced, mtsacTrails, coursePaint } from './mtsacProps.js';
 import { lidarOf } from './lidar.js';
@@ -368,6 +369,8 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
 export class GroundGL {
   /** the frustum's planes this frame (prepFrustum) @type {Float64Array | undefined} */ _pl = undefined;
   // the sprites' atlas (sprites)
+  /** copies of its picture onto the 2D canvas, and flushes, since it was made (js/ui/speedLog.js) */ copies = 0; flushes = 0;
+  /** the ground drawn and not yet copied over (only in a test: copyTest.js) */ owed = false;
   atlasSz = 2048; atlasH = 2048; fno = 0; spx = 0; sn = 0;
   /** where the next goes @type {number} */ ax = 4; /** @type {number} */ ay = 0;
   /** @type {{ y0: number, y1: number, on: (HTMLCanvasElement | PixelImage)[] }[]} */ shelves = [];
@@ -772,6 +775,7 @@ export class GroundGL {
    * so yes): if not, what is drawn there on the canvas now can go first. @param {number[] | null} b @param {number} dpr
    */
   covers(b, dpr) {
+    if (this.owed) return true;
     if (!this.sn) return false;
     if (!b) return true;
     const D = this.dirty, x0 = b[0] * dpr, y0 = b[1] * dpr, x1 = b[2] * dpr, y1 = b[3] * dpr;
@@ -796,8 +800,8 @@ export class GroundGL {
   /** the pictures since the last flush, drawn over the 2D canvas, each pixel hidden by any ground nearer @param
    * {CanvasRenderingContext2D} ctx @param {boolean} [skipClear] true for the final flush of a frame (next frame clears all) */
   flush(ctx, skipClear = false) {
-    if (!this.sn) return;
-    this.flushes = (this.flushes ?? 0) + 1; // (tools: how many a frame)
+    if (!this.sn) { if (this.owed) this.whole(ctx, skipClear); return; }
+    this.flushes++;
     const gl = this.gl, W = this.cv.width, H = this.cv.height;
     gl.viewport(0, 0, W, H);
     if (this.fresh) { gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); this.fresh = false; }
@@ -818,6 +822,7 @@ export class GroundGL {
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND);
     // only the part drawn on goes over (the GL picture's rows run bottom up)
+    if (this.owed) { this.dirty = [0, 0, W, H]; this.owed = false; }
     const D = this.dirty, x0 = Math.max(0, Math.floor(D[0])), y0 = Math.max(0, Math.floor(D[1]));
     const x1 = Math.min(W, Math.ceil(D[2])), y1 = Math.min(H, Math.ceil(D[3]));
     if (x1 > x0 && y1 > y0) {
@@ -833,6 +838,13 @@ export class GroundGL {
     this.sn = 0; this.runs.length = 0; this.boxes.length = 0; this.profs.length = 0;
     const D0 = this.dirty; D0[0] = Infinity; D0[1] = Infinity; D0[2] = -Infinity; D0[3] = -Infinity;
   }
+  /** the ground copied over with no sprites on it (copyTest.js) @param {CanvasRenderingContext2D} ctx @param {boolean} last */
+  whole(ctx, last) {
+    const gl = this.gl;
+    this.owed = false; this.blitGL(ctx, 0, 0, this.cv.width, this.cv.height);
+    if (last) { this.fresh = true; return; }
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  }
   /**
    * Copy region [x0, y0, w, h] (top-down canvas pixels) from the WebGL canvas onto ctx.
    * On software WebGL, readPixels into a pure-CPU staging canvas so drawing onto Scene.art
@@ -840,6 +852,7 @@ export class GroundGL {
    * @param {CanvasRenderingContext2D} ctx @param {number} x0 @param {number} y0 @param {number} w @param {number} h
    */
   blitGL(ctx, x0, y0, w, h) {
+    this.copies++;
     if (!this.softGL) {
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
       ctx.drawImage(this.cv, x0, y0, w, h, x0, y0, w, h);
@@ -2041,7 +2054,7 @@ export class GroundGL {
     }
     gl.bindVertexArray(null);
     if (pre) return;
-    this.blitGL(ctx, 0, 0, this.cv.width, this.cv.height);
+    if (ONE_COPY) this.owed = true; else this.blitGL(ctx, 0, 0, this.cv.width, this.cv.height);
     // once there are many, the sprites drawn longest ago give their textures back (never one drawn in the last few
     // frames: at high speed a runner's stride runs through all its frames in a moment, and each was made again)
     if (this.stex && this.spx > 24e6) {
@@ -2052,7 +2065,7 @@ export class GroundGL {
       }
     }
     this.fno++;
-    this.fresh = true; this.sn = 0; this.runs.length = 0; this.boxes.length = 0; this.profs.length = 0;
+    this.fresh = !ONE_COPY; this.sn = 0; this.runs.length = 0; this.boxes.length = 0; this.profs.length = 0;
     const D0 = this.dirty; D0[0] = Infinity; D0[1] = Infinity; D0[2] = -Infinity; D0[3] = -Infinity;
   }
 }

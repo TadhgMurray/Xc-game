@@ -234,3 +234,5 @@ await import('./packCall.test.js');
 await import('./usspell.test.js');
 // regions, divisions and schools: the Nike regions, Division II, III and NAIA, school attributes, old saves
 await import('./schools.test.js');
+// the speed report: the last 600 frames as text (ui/speedLog.js)
+await import('./speedLog.test.js');

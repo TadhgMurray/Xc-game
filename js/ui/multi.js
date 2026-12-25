@@ -228,6 +228,7 @@ export function localHooks(raceIn, _humans, { split = false } = {}) {
     warmUp: () => (L.sv ? L.sv.warmUp() : A(L).scene.warmUp()),
     /** @param {import('./raceScreen.js').ViewKind} v */
     onView: (v) => L.sv?.setAll(v),
+    scenes: () => L.sv?.scenes,
     resize: () => L.sv?.resize(),
   });
 }
