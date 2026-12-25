@@ -17,15 +17,23 @@ import * as K from './career.js';
 export const SAFE = 5, PLACES = 2;
 /** how many race for them, and what it takes out of the legs of everyone who does */
 const FIELD = 9, TIRED = 0.15;
+/** how close to the last place you must be on paper, either way (the depth chart goes by the overall rating, which can leave a
+ * runner 8th who'd be 2nd home: that's no race) */
+const CLOSE = 0.0175;
+/** what a runner is good for today, over a flat 5K @param {Athlete} a */
+const paper = (a) => K.flat5k(a) * (1 - freshness(a));
 
-/** Is there a trial this week? The last training week before the conference meet, once a season, for someone 6th to 9th. @param {Career} c @returns {Offer | null} */
+/** Is there a trial this week? The last training week before the conference meet, once a season, for someone the coach isn't sure of who has a real chance. @param {Career} c @returns {Offer | null} */
 export function trialNow(c) {
   if (c.tier !== 'college' || c.part === 'track' || c.mp || c.phase || c.redshirt || c.trial?.s === c.season) return null;
   const e = c.sched[c.wi], n = c.sched[c.wi + 1];
   if (e?.type !== 'train' || n?.type !== 'meet' || n.meet.key !== 'conf' || c.ath.injury > 0 || c.ath.body.mode === 'rest') return null;
   const chart = K.depthChart(c), spot = chart.findIndex((x) => x.me) + 1;
-  if (spot <= SAFE || spot > SAFE + 4 || chart.length < SAFE + PLACES + 1) return null;
-  return { meet: `the ${n.meet.name}`, safe: chart.slice(0, SAFE).map((x) => x.ath), field: chart.slice(SAFE, SAFE + FIELD).map((x) => x.ath), spot };
+  if (spot <= SAFE || spot > SAFE + FIELD) return null;
+  const others = chart.filter((x) => !x.me).map((x) => x.ath), field = others.slice(SAFE, SAFE + FIELD - 1);
+  const last = field.map(paper).sort((x, y) => x - y).at(PLACES - 1);
+  if (!last || Math.abs(last / paper(c.ath) - 1) > CLOSE) return null;
+  return { meet: `the ${n.meet.name}`, safe: others.slice(0, SAFE), field: [c.ath, ...field], spot };
 }
 
 /** The trial, ready to run: your teammates, on the home course. @param {Career} c @param {Offer} o */

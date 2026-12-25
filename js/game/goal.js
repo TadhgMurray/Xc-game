@@ -20,7 +20,7 @@ import { shortMeet } from './schedule.js';
  */
 
 /** what a race on grass comes to, over your flat time: the middle of many seasons' best (a freshman improves less by the end) */
-const GRASS = 1.014, FIRST = 1.03;
+const GRASS = { hs: 1.014, college: 1.006, pro: 1.006 }, FIRST = 1.03;
 /** a time worth saying aloud: the step it's rounded to, by distance @param {number} D */
 const stepOf = (D) => (D <= 6000 ? 10 : 20);
 /** places people aim for */
@@ -39,7 +39,7 @@ function timeGoal(c) {
   if (!D) return null;
   const last = racesOf(c, c.season - 1).filter((h) => h.dist === D).sort((a, b) => (a.time ?? 0) - (b.time ?? 0)).at(0), step = stepOf(D);
   // (longer than 5K is run slower a mile: the usual 6%)
-  let v = Math.round(flat5k(c.ath) * (D / 5000) ** 1.06 * (c.tier === 'hs' && c.year === 1 ? FIRST : GRASS) / step) * step;
+  let v = Math.round(flat5k(c.ath) * (D / 5000) ** 1.06 * (c.tier === 'hs' && c.year === 1 ? FIRST : GRASS[c.tier]) / step) * step;
   if (last?.time && v >= last.time) v = Math.ceil(last.time / step - 1) * step;
   return { k: 'time', D, v, was: last?.time ? { t: last.time, at: last.meet } : null };
 }
