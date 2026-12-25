@@ -20,6 +20,7 @@ import { ovalOf } from '../data/oval.js';
 import { eventFit, specialize } from '../sim/trackEvents.js';
 import { playersBlock, onPlayersClick, readNames, localPlayers, localRace, maxLocal, splitOn } from './quickMulti.js';
 import { localHooks } from './multi.js';
+import { sameRace } from '../game/ghost.js';
 import { courseLook } from './look.js';
 import { $, $$, $opt, courseOf, DIVS, newAthlete } from './screenTypes.js';
 import { bandPage, onPage } from './pageKit.js';
@@ -296,17 +297,30 @@ function ready(st) {
 function start(app, st) {
   stopAhead(); // (the race makes the rest itself)
   const rng = new RNG(), div = DIVS[st.div], tier = div.tier, trk = st.kind === 'track', ev = st.ev[tier];
-  const back = () => quickRace(app, trk ? { track: st.track } : { course: st.course });
-  /** @param {import('./screenTypes.js').Race} race @param {'player' | 'watch'} mode @param {import('./raceScreen.js').Hooks} [multi] */
-  const go = (race, mode, multi) => runRace(app, { race, mode, multi, onDone: back, continueLabel: 'Back to setup', onQuit: back });
   if (trk && isRelay(ev)) {
     const course = /** @type {Course} */ (courseOf(st.track)), L = BASE_LEVEL[tier] + (RELAY_FIELDS[st.field]?.lvl ?? 0) + levelOff(st.level);
     const me = st.role === 'race' ? makeMe(rng, st, L, tier) : null, label = fieldsFor(tier, true, course).find((x) => x.k === st.field)?.label ?? '';
-    go(relayRace({ course, divKey: st.div, relay: String(ev), field: st.field, me, team: yourTeam(tier), leg: Number(st.leg) || 0, goalBy: st.level, meetName: `${course.name} ${label}`.trim() }), me ? 'player' : 'watch');
+    run(app, st, relayRace({ course, divKey: st.div, relay: String(ev), field: st.field, me, team: yourTeam(tier), leg: Number(st.leg) || 0, goalBy: st.level, meetName: `${course.name} ${label}`.trim() }), { same: sameRace });
     return;
   }
-  if (st.role === 'race' && st.players > 1) { const { race, humans } = localRace(st); go(race, 'player', localHooks(race, humans, { split: splitOn(st) })); return; }
-  go(soloRace(rng, st), st.role === 'race' ? 'player' : 'watch');
+  if (st.role === 'race' && st.players > 1) {
+    const { race, humans } = localRace(st), seed = race.cfg.seed;
+    run(app, st, race, { same: () => localRace(st, seed).race, hooks: (r) => localHooks(r, humans, { split: splitOn(st) }) });
+    return;
+  }
+  run(app, st, soloRace(rng, st), { same: sameRace });
+}
+/**
+ * The race on, and from its results the same one again (made by `same`: the same runners, weather and luck), a new field, or the setup page.
+ * @param {App} app @param {QuickState} st @param {import('./screenTypes.js').Race} race
+ * @param {{ same: (race: import('./screenTypes.js').Race) => import('./screenTypes.js').Race, hooks?: (race: Race) => import('./raceScreen.js').Hooks }} how hooks: players on one screen
+ * @param {{ last: import('./raceScreen.js').LastRun | null }} [rerun] run again: to the line with no sheet, your last run for the ghost
+ */
+function run(app, st, race, how, rerun) {
+  const back = () => quickRace(app, st.kind === 'track' ? { track: st.track } : { course: st.course }), mode = st.role === 'race' ? 'player' : 'watch';
+  const again = mode === 'watch' ? undefined : { fresh: () => start(app, st),
+    same: (/** @type {import('./raceScreen.js').LastRun | null} */ last) => run(app, st, how.same(race), how, { last }) };
+  runRace(app, { race, mode, multi: how.hooks?.(race), onDone: back, continueLabel: 'Back to setup', onQuit: back, again, straight: !!rerun, last: rerun?.last });
 }
 
 /** @param {RNG} rng @param {QuickState} st */
@@ -328,7 +342,7 @@ function soloRace(rng, st) {
     ? trackField(rng, D, tier, { divKey: st.div, nTeams: trackN(f, D, course) - include.length, perTeam: 1, level, include })
     : fieldOf(rng, { divKey: st.div, nTeams: f.n - include.length, level, include });
   const goal = st.role === 'race' ? Math.max(1, Math.ceil(field.entrants.length * GOAL[st.level])) : null;
-  return new Race({ course, divKey: st.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds, scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, goal });
+  return new Race({ course, divKey: st.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds, scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, goal, seed: rng.int(0, 1e9) });
 }
 
 /** @param {RNG} rng @param {number} ev @param {Tier} tier @param {FieldOpts} opts */
