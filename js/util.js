@@ -150,8 +150,21 @@ const HEX2 = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0
 const byte = (x) => HEX2[clamp(Math.round(x), 0, 255)];
 /** @type {(r: number, g: number, b: number) => string} */
 export const rgbToHex = (r, g, b) => '#' + byte(r) + byte(g) + byte(b);
+/** a channel as rgbToHex has it @param {number} x */ const ch = (x) => clamp(Math.round(x), 0, 255);
+/** the '#rrggbb' strings of colors asked for lately, each at a place its number gives (a fixed size: one lost is made again) */
+const HEXK = new Int32Array(8192).fill(-1), /** @type {string[]} */ HEXS = new Array(8192).fill('');
+/** a color of one number as '#rrggbb' @param {number} n */
+function hexOf(n) {
+  const i = (n ^ (n >> 11)) & 8191;
+  if (HEXK[i] !== n) { HEXK[i] = n; HEXS[i] = rgbToHex(n >> 16, (n >> 8) & 255, n & 255); }
+  return HEXS[i];
+}
 /** @param {string} a @param {string} b @param {number} t */
 export function mix(a, b, t) {
+  const x = typeof a === 'string' ? hexInt(a) : -1, y = typeof b === 'string' ? hexInt(b) : -1;
+  if (x >= 0 && y >= 0 && t === t) { // (nearly all of them, a thousand a frame: nothing made but a color not seen lately)
+    return hexOf((ch(lerp(x >> 16, y >> 16, t)) << 16) | (ch(lerp((x >> 8) & 255, (y >> 8) & 255, t)) << 8) | ch(lerp(x & 255, y & 255, t)));
+  }
   const A = rgbOf(a), B = rgbOf(b);
   return rgbToHex(lerp(A[0], B[0], t), lerp(A[1], B[1], t), lerp(A[2], B[2], t));
 }

@@ -3,6 +3,7 @@
 // Drawn at true angles (no vertical stretch), so a flat fen stays flat and the Pennines stand up.
 
 import { clamp, mix } from '../util.js';
+import { PROJ } from './sceneryShared.js';
 import { HORIZONS } from '../data/horizons.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -38,6 +39,8 @@ function visibility(weather, fog) {
   return base * (1 - 0.92 * clamp(fog, 0, 1));
 }
 
+/** a band's ridge on the picture, left to right (room for a point more at either end), kept from band to band */
+const LX = new Float64Array(N + 2), LY = new Float64Array(N + 2);
 /**
  * Draw the skyline, far band first. Each band's ridge runs through its points in screen order,
  * smoothed, and is filled down to just below the horizon, where the tree lines cover it.
@@ -48,30 +51,28 @@ export function drawSkyline(v, F, sky) {
   const vis = visibility(sc.course.weather, wxs?.fog ?? 0) * (th.dry ? 3 : 1), mk = v.mk ?? 1;
   const ox = 50 * mk, oy = -50 * mk, foot = horizon + 6;
   for (let band = 2; band >= 0; band--) {
-    /** @type {[number, number][]} */
-    const line = [];
-    let dSum = 0;
-    for (const [b, e, d] of sky.pts[band]) {
-      const p = v.proj(ox + Math.sin(b) * d, oy + Math.cos(b) * d, v.cam.z + e - sky.z0);
-      if (!p || p.d < 700) continue;
-      line.push([p.x, Math.min(p.y, foot)]); dSum += p.d;
+    const pts = sky.pts[band];
+    let dSum = 0, i0 = 1, i1 = 1; // (the ridge is LX, LY from i0 up to i1)
+    for (let q = 0; q < pts.length; q++) {
+      const b = pts[q][0], d = pts[q][2];
+      if (!v.projTo(ox + Math.sin(b) * d, oy + Math.cos(b) * d, v.cam.z + pts[q][1] - sky.z0) || PROJ[2] < 700) continue;
+      const x = PROJ[0], y = Math.min(PROJ[1], foot);
+      let j = i1++; // (put in where it goes, after any at the same place: they come all but in order)
+      for (; j > 1 && LX[j - 1] > x; j--) { LX[j] = LX[j - 1]; LY[j] = LY[j - 1]; }
+      LX[j] = x; LY[j] = y; dSum += PROJ[2];
     }
-    if (line.length < 2) continue;
-    line.sort((a, b) => a[0] - b[0]);
+    if (i1 - i0 < 2) continue;
     // carry the ends off the edges of the picture so a band never stops short of them
-    if (line[0][0] > 0) line.unshift([-4, line[0][1]]);
-    if (line[line.length - 1][0] < W) line.push([W + 4, line[line.length - 1][1]]);
-    const dMean = dSum / line.length, t = clamp(dMean / vis, 0, 1);
+    if (LX[1] > 0) { i0 = 0; LX[0] = -4; LY[0] = LY[1]; }
+    if (LX[i1 - 1] < W) { LX[i1] = W + 4; LY[i1] = LY[i1 - 1]; i1++; }
+    const dMean = dSum / (i1 - i0), t = clamp(dMean / vis, 0, 1);
     if (t >= 0.98) continue;
     // far hills go blue-gray with distance, as the air between does, never all the way to the sky at the horizon: in
     // its pale cream they were a flat band right across the picture, read as a stripe of sky
     ctx.fillStyle = mix(th.back, mix(haze, th.sky[0], 0.55), clamp(0.12 + 0.75 * Math.sqrt(t), 0, 0.82));
-    ctx.beginPath(); ctx.moveTo(line[0][0], foot); ctx.lineTo(line[0][0], line[0][1]);
-    for (let i = 1; i < line.length - 1; i++) {
-      const [x, y] = line[i], [nx, ny] = line[i + 1];
-      ctx.quadraticCurveTo(x, y, (x + nx) / 2, (y + ny) / 2);
-    }
-    const [lx, ly] = line[line.length - 1];
-    ctx.lineTo(lx, ly); ctx.lineTo(lx, foot); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(LX[i0], foot); ctx.lineTo(LX[i0], LY[i0]);
+    for (let i = i0 + 1; i < i1 - 1; i++) ctx.quadraticCurveTo(LX[i], LY[i], (LX[i] + LX[i + 1]) / 2, (LY[i] + LY[i + 1]) / 2);
+    const lx = LX[i1 - 1];
+    ctx.lineTo(lx, LY[i1 - 1]); ctx.lineTo(lx, foot); ctx.closePath(); ctx.fill();
   }
 }

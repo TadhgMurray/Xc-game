@@ -398,7 +398,7 @@ export class GroundGL {
     this.progT = this.program(VS_T, FS_T, 'tree');
     this.progC = this.program(VS_CAR, FS_CAR, 'car');
     /** @type {WebGLProgram | null} the sprites' program, begun (sprites) */ this.sp0 = this.par ? this.link(SVS, SFS) : null;
-    /** @type {number[] | null} scratch buffer for front-to-back tree piece sorting */ this._sortBuf = null;
+    /** scratch for sorting the trees' pieces front to back @type {Float64Array} */ this._sortBuf = new Float64Array(512);
     /** @type {Mesh[]} */ this.meshes = [];
     /** @type {number[] | null} the fixed grid's corner the trees' squares are counted from (treeMesh) */ this.treeO = null;
     /** @type {{ T: Traffic, vao: WebGLVertexArrayObject, buf: WebGLBuffer | null } | null} the highways' cars */ this.traffic = null;
@@ -1766,13 +1766,14 @@ export class GroundGL {
     const cy = v.cy_, sy_ = v.sy_, cp = v.cp_, sp = v.sp_;
     const kl = v.cx + m, kr = W + m - v.cx, kb = H + m - v.cyS;
     const fx = cy * cp, fy = sy_ * cp, fz = -sp;
-    const pl = (this._pl ??= new Float64Array(15));
+    const pl = (this._pl ??= new Float64Array(17));
     pl[0] = v.cam.x; pl[1] = v.cam.y; pl[2] = v.cam.z;
     pl[3] = fx; pl[4] = fy; pl[5] = fz; // forward (q2)
     pl[6] = sy_ * F + kl * fx; pl[7] = -cy * F + kl * fy; pl[8] = kl * fz; // left
     pl[9] = kr * fx - sy_ * F; pl[10] = kr * fy + cy * F; pl[11] = kr * fz; // right
     const bxy = sp * F + kb * cp;
     pl[12] = cy * bxy; pl[13] = sy_ * bxy; pl[14] = cp * F + kb * fz; // bottom
+    pl[15] = Math.hypot(pl[6], pl[7], pl[8]); pl[16] = Math.hypot(pl[9], pl[10], pl[11]); // how long left's and right's are (out)
   }
   /** whether nothing within r meters of (x, y, z) can be in this frame's picture (behind the lens, or off to a side)
    * @param {number} x @param {number} y @param {number} z @param {number} r */
@@ -1780,8 +1781,8 @@ export class GroundGL {
     const pl = this._pl;
     if (!pl) return false;
     const dx = x - pl[0], dy = y - pl[1], dz = z - pl[2];
-    return pl[3] * dx + pl[4] * dy + pl[5] * dz < -r || pl[6] * dx + pl[7] * dy + pl[8] * dz < -r * Math.hypot(pl[6], pl[7], pl[8])
-      || pl[9] * dx + pl[10] * dy + pl[11] * dz < -r * Math.hypot(pl[9], pl[10], pl[11]);
+    return pl[3] * dx + pl[4] * dy + pl[5] * dz < -r || pl[6] * dx + pl[7] * dy + pl[8] * dz < -r * pl[15]
+      || pl[9] * dx + pl[10] * dy + pl[11] * dz < -r * pl[16];
   }
   seen(P, i) {
     const pl = this._pl;
@@ -1836,23 +1837,24 @@ export class GroundGL {
     const Us = m.use, uUse = /** @type {WebGLUniformLocation | null} */ (pre ? null : this.u?.uUse);
     // For trees (m.lace), sort visible pieces front-to-back so Early-Z rejects occluded woods behind nearer crowns
     if (m.lace) {
-      const list = (this._sortBuf ??= []);
-      list.length = 0;
+      if (this._sortBuf.length < P.length >> 2) this._sortBuf = new Float64Array(P.length >> 2);
+      const list = this._sortBuf; // (two numbers a piece: which, how near)
+      let ln = 0;
       for (let i = 0; i < P.length; i += 8) {
         if (lod && K && O) { // (its square's middle near the lens or not)
-          const key = K[i / 8], d = Math.hypot(O[0] + ((key & 255) + 0.5) * 64 - cam.x, O[1] + ((key >> 8) + 0.5) * 64 - cam.y);
+          const key = K[i / 8], ox = O[0] + ((key & 255) + 0.5) * 64 - cam.x, oy = O[1] + ((key >> 8) + 0.5) * 64 - cam.y, d = Math.sqrt(ox * ox + oy * oy);
           if ((d < TREE_NEAR) !== (lod === 1)) continue;
         }
         const zMin = this.depth(P, i);
         if (maxD && zMin > maxD) continue;
         if (only && (zMin >= SOLID) !== (only === 2)) continue;
-        if (near && Math.hypot(Math.max(P[i + 2] - cam.x, 0, cam.x - P[i + 5]), Math.max(P[i + 3] - cam.y, 0, cam.y - P[i + 6])) > near) continue;
+        if (near && boxOff(P, i, cam) > near) continue;
         if (!this.seen(P, i)) continue;
-        list.push(i, zMin);
+        list[ln++] = i; list[ln++] = zMin;
       }
-      if (!list.length) return;
+      if (!ln) return;
       // Sort by 96m distance ring (front-to-back for Early-Z), then by index offset to coalesce adjacent chunks
-      for (let k = 2; k < list.length; k += 2) {
+      for (let k = 2; k < ln; k += 2) {
         const pi = list[k], pd = list[k + 1], pb = (pd / 96) | 0;
         let j = k - 2;
         while (j >= 0) {
@@ -1864,9 +1866,9 @@ export class GroundGL {
       }
       if (this.md) {
         let cnt = this._mdCnt, off = this._mdOff, dc = 0, a = -1, n = 0;
-        const maxC = list.length >> 1;
+        const maxC = ln >> 1;
         if (cnt.length < maxC) { cnt = this._mdCnt = new Int32Array(maxC); off = this._mdOff = new Int32Array(maxC); }
-        for (let k = 0; k < list.length; k += 2) {
+        for (let k = 0; k < ln; k += 2) {
           const i = list[k], st = P[i], c = P[i + 1];
           if (a >= 0 && a + n === st) { n += c; continue; }
           if (n) { cnt[dc] = n; off[dc] = a * 4; dc++; }
@@ -1878,7 +1880,7 @@ export class GroundGL {
         return;
       }
       let a = -1, n = 0;
-      for (let k = 0; k < list.length; k += 2) {
+      for (let k = 0; k < ln; k += 2) {
         const i = list[k], st = P[i], cnt = P[i + 1];
         if (a >= 0 && a + n === st) { n += cnt; continue; }
         if (n) gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
@@ -1900,7 +1902,7 @@ export class GroundGL {
         dc = 0;
       };
       for (let i = 0; i < P.length; i += 8) {
-        if (near && Math.hypot(Math.max(P[i + 2] - cam.x, 0, cam.x - P[i + 5]), Math.max(P[i + 3] - cam.y, 0, cam.y - P[i + 6])) > near) continue;
+        if (near && boxOff(P, i, cam) > near) continue;
         if (only && (this.depth(P, i) >= SOLID) !== (only === 2)) continue;
         if (!this.seen(P, i)) continue;
         const b = Us ? Us[i >> 3] : 15;
@@ -1919,7 +1921,7 @@ export class GroundGL {
       gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
     };
     for (let i = 0; i < P.length; i += 8) {
-      if (near && Math.hypot(Math.max(P[i + 2] - cam.x, 0, cam.x - P[i + 5]), Math.max(P[i + 3] - cam.y, 0, cam.y - P[i + 6])) > near) continue;
+      if (near && boxOff(P, i, cam) > near) continue;
       if (only && (this.depth(P, i) >= SOLID) !== (only === 2)) continue;
       if (!this.seen(P, i)) continue;
       const b = Us ? Us[i / 8] : 15;
@@ -2091,15 +2093,23 @@ function across(V, I, k, ya, yb) {
   return [lo, hi];
 }
 
+/** how far across the ground a piece's box (P[i + 2 ..]) is from the lens @param {Float32Array} P @param {number} i
+ * @param {{ x: number, y: number }} cam */
+function boxOff(P, i, cam) {
+  const x = Math.max(P[i + 2] - cam.x, 0, cam.x - P[i + 5]), y = Math.max(P[i + 3] - cam.y, 0, cam.y - P[i + 6]);
+  return Math.sqrt(x * x + y * y);
+}
+
 /** @param {string} s @returns {[number, number, number, number] | null} r, g, b (0 to 1), alpha */
 /** @type {Map<string, [number, number, number, number] | null>} */ const COLS = new Map();
 /** the last one asked for */ let lastS = '#000', /** @type {[number, number, number, number] | null} */ lastC = [0, 0, 0, 1];
-/** @param {string} s @returns {[number, number, number, number] | null} r, g, b (0 to 1), alpha (each worked out once) */
+/** what colorOf gives for a '#rrggbb', the one list: read before it is asked again @type {[number, number, number, number]} */ const HEXC = [0.5, 0.5, 0.5, 1];
+/** @param {string} s @returns {[number, number, number, number] | null} r, g, b (0 to 1), alpha */
 function colorOf(s) {
   if (s === lastS) return lastC; // (a thing's shapes mostly come several to a color)
   if (typeof s !== 'string') return null;
   const n = hexInt(s); // (nearly all of them, thousands a second as the haze changes with distance: not kept)
-  if (n >= 0) { lastS = s; return (lastC = [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1]); }
+  if (n >= 0) { const c = HEXC; c[0] = (n >> 16) / 255; c[1] = ((n >> 8) & 255) / 255; c[2] = (n & 255) / 255; lastS = s; return (lastC = c); }
   let c = COLS.get(s);
   if (c === undefined) { c = colorOf1(s); if (COLS.size > 8192) COLS.clear(); COLS.set(s, c); }
   lastS = s; lastC = c;
@@ -2143,6 +2153,7 @@ export class RecCtx {
     this.ok = true; this.d = 1; this.isRec = true;
     /** a thing that lies flat on the ground (a lawn, a track): under the course, over the ground */ this.flat = false;
     /** @type {number[]} the transform, a b c d e f */ this.m = [1, 0, 0, 1, 0, 0];
+    /** getTransform's */ this.tm = { a: 0.5, b: 0.5, c: 0.5, d: 0.5, e: 0.5, f: 0.5 };
     /** @type {any[]} */ this.st = [];
     this.sp = 0;
     this.globalAlpha = 1; /** @type {any} */ this.fillStyle = '#000'; /** @type {any} */ this.strokeStyle = '#000';
@@ -2191,13 +2202,18 @@ export class RecCtx {
     m[0] = s.a; m[1] = s.b; m[2] = s.c; m[3] = s.d; m[4] = s.e; m[5] = s.f;
     this.globalAlpha = s.ga; this.fillStyle = s.fs; this.strokeStyle = s.ss; this.lineWidth = s.lw; this.globalCompositeOperation = s.op;
   }
-  // (a plain object with the matrix's numbers, all that's read of it: a DOMMatrix an item was a lot of garbage a frame)
-  getTransform() { const m = this.m; return /** @type {DOMMatrix} */ (/** @type {unknown} */ ({ a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] })); }
-  /** @param {any[]} a */
-  setTransform(...a) {
-    const m = this.m, o = a.length === 1 ? a[0] : null;
-    if (o) { m[0] = o.a; m[1] = o.b; m[2] = o.c; m[3] = o.d; m[4] = o.e; m[5] = o.f; }
-    else { m[0] = a[0]; m[1] = a[1]; m[2] = a[2]; m[3] = a[3]; m[4] = a[4]; m[5] = a[5]; }
+  // (a plain object with the matrix's numbers, all that's read of it, the one object: read before it is asked again. A
+  // DOMMatrix an item was a lot of garbage a frame)
+  getTransform() {
+    const m = this.m, t = this.tm;
+    t.a = m[0]; t.b = m[1]; t.c = m[2]; t.d = m[3]; t.e = m[4]; t.f = m[5];
+    return /** @type {DOMMatrix} */ (/** @type {unknown} */ (t));
+  }
+  /** @param {any} a a matrix, or its first number @param {number} [b] @param {number} [c] @param {number} [d] @param {number} [e] @param {number} [f] */
+  setTransform(a, b = 0, c = 0, d = 0, e = 0, f = 0) {
+    const m = this.m;
+    if (typeof a === 'object') { m[0] = a.a; m[1] = a.b; m[2] = a.c; m[3] = a.d; m[4] = a.e; m[5] = a.f; }
+    else { m[0] = a; m[1] = b; m[2] = c; m[3] = d; m[4] = e; m[5] = f; }
   }
   resetTransform() { const m = this.m; m[0] = 1; m[1] = 0; m[2] = 0; m[3] = 1; m[4] = 0; m[5] = 0; }
   /** @param {number} a @param {number} b @param {number} c @param {number} d @param {number} e @param {number} f */
@@ -2213,14 +2229,16 @@ export class RecCtx {
   scale(x, y) { this.transform(x, 0, 0, y, 0, 0); }
   /** @param {number} a */
   rotate(a) { const c = Math.cos(a), s = Math.sin(a); this.transform(c, s, -s, c, 0, 0); }
-  /** @param {any} img @param {number[]} a */
-  drawImage(img, ...a) {
+  /** as the canvas's: the picture, then where (2 numbers), where and how big (4), or which part of it, where and how big (8)
+   * @param {any} img @param {number} a0 @param {number} a1 @param {number} [a2] @param {number} [a3] @param {number} [a4]
+   * @param {number} [a5] @param {number} [a6] @param {number} [a7] */
+  // eslint-disable-next-line max-params -- the canvas's own (and a list of them made a call was garbage)
+  drawImage(img, a0, a1, a2, a3, a4, a5 = 0, a6 = 0, a7 = 0) {
     if (!(img instanceof PixelImage)) { this.ok = false; return; } // (only pictures that never change: a sprite)
     const W = img.width, H = img.height;
-    let [sx, sy, sw, sh, dx, dy, dw, dh] = [0, 0, W, H, 0, 0, W, H];
-    if (a.length === 2) [dx, dy] = a;
-    else if (a.length === 4) [dx, dy, dw, dh] = a;
-    else [sx, sy, sw, sh, dx, dy, dw, dh] = a;
+    let sx = 0, sy = 0, sw = W, sh = H, dx = a0, dy = a1, dw = W, dh = H;
+    if (a4 !== undefined) { sx = a0; sy = a1; sw = a2 ?? 0; sh = a3 ?? 0; dx = a4; dy = a5; dw = a6; dh = a7; }
+    else if (a2 !== undefined) { dw = a2; dh = a3 ?? 0; }
     const u0 = sx / W, v0 = sy / H, u1 = (sx + sw) / W, v1 = (sy + sh) / H, m = this.m;
     // (the corners as tp() has them: A, B, C, D)
     const ax = m[0] * dx + m[2] * dy + m[4], ay = m[1] * dx + m[3] * dy + m[5];

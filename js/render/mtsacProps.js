@@ -6,6 +6,7 @@
 
 import { shade } from '../util.js';
 import { rnd as H1 } from './pixelGround.js';
+import { SIDE } from './sceneryShared.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Frame} Frame */
@@ -18,7 +19,10 @@ import { rnd as H1 } from './pixelGround.js';
 /** @param {number} s @param {[number, number][]} spans */
 /** where the course comes onto the Hilmer Lodge Stadium track (lap meters) */
 const TRACK0 = 4457;
-const inSpans = (s, spans) => spans.some(([a, b]) => s >= a && s <= b);
+function inSpans(s, spans) {
+  for (let i = 0; i < spans.length; i++) if (s >= spans[i][0] && s <= spans[i][1]) return true;
+  return false;
+}
 
 // Video-accurate Mt. SAC zones (meters along the 4,828 m 3-mile layout, traced from the HS map of 10/08/24)
 // the Valley Loop is run twice on the one path (LOOP_A to LOOP_A + LOOP the first time), its fences the same both times
@@ -175,76 +179,127 @@ export function xcSpecialSurface(v, F, a, b, d) {
  * @param {View} v @param {Item[]} items @param {number} cs @param {number} sMax */
 export function mtsacItems(v, items, cs, sMax) {
   if (v.sc.course.id !== 'mtsac') return;
-  /** @param {number} s @param {(ctx: Ctx, fog: Fog) => void} draw */
-  const add = (s, draw) => { if (s > cs + 0.3 && s < sMax) items.push({ s, k: 'scn', draw }); };
-  add(2596, (ctx, fog) => drawOverpass(v, ctx, 2596, fog));
-  add(3634, (ctx, fog) => drawSummitTower(v, ctx, 3634, fog));
-  add(3652, (ctx, fog) => drawShade(v, ctx, 3652, fog));
-  add(4251, (ctx, fog) => drawScoreboard(v, ctx, 4251, fog));
-  for (let s = 4494; s <= 4809; s += 75) add(s, (ctx, fog) => drawLightTower(v, ctx, s, fog));
+  const keep = v.glv ? keptOf(v) : null, end = sMax, D = v.sc.track.D;
+  addAll(items, keep ? (keep.marks ??= landmarks(v)) : landmarks(v), cs, sMax);
   // fences, walls and the stands in 2 m lengths, sorted in with the runners and the trees, so
   // what stands behind them is hidden and what stands in front covers them
-  const end = sMax, D = v.sc.track.D;
+  let blkAt = -1, blkFar = false;
   for (let m = Math.max(0, Math.floor(cs / 2) * 2); m < end; m += 2) {
-    const s0 = Math.max(m, cs + 0.4), s1 = m + 2, mid = m + 1;
-    if (s1 <= s0) continue;
+    const s0 = Math.max(m, cs + 0.4), whole = keep && s0 === m; // (the length under the lens is cut shorter every frame)
+    if (m + 2 <= s0) continue;
     // far off (where 8 m of fence is a few pixels) in 8 m lengths, a quarter as many to draw: each the 2 m lengths in a
     // row that would be drawn
-    const blk = Math.floor(m / 8) * 8, farBlk = blk > cs + 8 && far(v, blk + 4, 0) > FAR8;
-    if (farBlk && m === blk) {
-      for (const [side, spans, fence] of /** @type {const} */ ([[-1, WOOD_L, woodFence], [1, WOOD_R, woodFence],
-        [-1, CHAIN_L, chainFence], [1, CHAIN_R, chainFence]])) {
-        let a = -1;
-        for (let q = m; q <= m + 8; q += 2) {
-          const on = q < m + 8 && q + 2 <= end && inSpans(q + 1, spans) && !onOtherStretch(v, q + 1, side);
-          if (on && a < 0) a = q;
-          if (!on && a >= 0) { const f0 = a, f1 = q; add(f0 + 0.01, (ctx, fog) => fence(v, ctx, f0, f1, side, fog)); a = -1; }
-        }
-      }
-    } else if (!farBlk) {
-      for (const [side, spans] of /** @type {const} */ ([[-1, WOOD_L], [1, WOOD_R]])) {
-        if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) add(s0 + 0.01, (ctx, fog) => woodFence(v, ctx, s0, s1, side, fog));
-      }
-      for (const [side, spans] of /** @type {const} */ ([[-1, CHAIN_L], [1, CHAIN_R]])) {
-        if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) add(s0 + 0.01, (ctx, fog) => chainFence(v, ctx, s0, s1, side, fog));
-      }
-    }
-    if (inSpans(mid, GAUNTLET_WALL)) add(s0 + 0.01, (ctx, fog) => gauntletWall(v, ctx, s0, s1, fog));
-    if (inSpans(mid, IRON_L)) add(s0 + 0.01, (ctx, fog) => ironFence(v, ctx, s0, s1, -1, fog));
-    // Hilmer Lodge: the grandstand along the home straight only; around the rest of the oval a low grass berm
-    if (mid >= D - 95 && mid <= D) add(s0 + 0.01, (ctx, fog) => stands(v, ctx, s0, s1, fog));
-    else if (mid >= TRACK0 + 6 && mid < D - 95) add(s0 + 0.01, (ctx, fog) => berm(v, ctx, s0, s1, fog));
-    if (mid >= TRACK0 + 3 && mid <= D) add(s0 + 0.02, (ctx, fog) => trackRail(v, ctx, s0, s1, fog));
+    const blk = Math.floor(m / 8) * 8;
+    if (blk !== blkAt) { blkAt = blk; blkFar = blk > cs + 8 && far(v, blk + 4, 0) > FAR8; }
+    if (!blkFar) addAll(items, whole ? (keep.near[m >> 1] ??= nearFences(v, m, s0)) : nearFences(v, m, s0), cs, sMax);
+    else if (m === blk) addAll(items, keep && m + 8 <= end ? (keep.far[m >> 3] ??= farFences(v, m, end)) : farFences(v, m, end), cs, sMax);
+    addAll(items, whole ? (keep.walls[m >> 1] ??= walls(v, m, s0, D)) : walls(v, m, s0, D), cs, sMax);
   }
   // the fences that stand off the course: the rest of the track's rail, around the training track
   const S = v._S ?? [];
-  if (S.length) for (const [a, b, z, kind] of worldFences(v)) {
-    const f = Math.max(v.ahead(a[0], a[1], 4), v.ahead(b[0], b[1], 4));
-    if (!f) continue;
-    items.push({ s: v.sAtDepth(S, f), d: f, k: 'scn', draw: (ctx, fog) => worldFence(v, ctx, a, b, z, kind, fog) });
+  if (S.length) {
+    const W = worldFences(v);
+    for (let i = 0; i < W.length; i++) {
+      const [a, b] = W[i], f = Math.max(v.ahead(a[0], a[1], 4), v.ahead(b[0], b[1], 4));
+      if (!f) continue;
+      let it = keep?.off[i];
+      if (!it) {
+        it = offFence(v, W[i]);
+        if (keep) keep.off[i] = it;
+      }
+      it.s = v.sAtDepth(S, f); it.d = f; items.push(it);
+    }
   }
   // chaparral: coyote brush, sage and buckwheat dotted over the dry hillsides off the trail
   const s1 = Math.min(sMax, TRACK0);
   for (let m = Math.ceil((cs + 3) / 5) * 5; m < s1; m += 5) {
-    if (inSpans(m, ROAD_LINES)) continue;
-    if (inSpans(m, GAUNTLET_WALL)) { // video 11:20: thick brush and young trees on the left, a planted strip under the wall
-      for (let j = 0; j < 2; j++) {
-        const sm = m + j * 2.5 + H1(m + j, 661) * 2, off = 0.8 + H1(m + j, 662) ** 1.4 * 7, sz = 1.3 + H1(m + j, 663) * 1.6;
-        items.push({ s: sm, k: 'scn', draw: (ctx, fog) => drawShrub(v, ctx, [sm, -1, off, sz, H1(m + j, 664) * 0.66], fog) });
-      }
-      for (let j = 0; j < 3; j++) {
-        const sm = m + j * 1.7 + H1(m + j, 671) * 1.2, sz = 0.35 + H1(m + j, 672) * 0.3;
-        items.push({ s: sm, k: 'scn', draw: (ctx, fog) => drawShrub(v, ctx, [sm, 1, 0.6, sz, 0.34 + H1(m + j, 673) * 0.6], fog) });
-      }
-      continue;
-    }
-    for (const side of [-1, 1]) {
-      const salt = side > 0 ? 610 : 640;
-      if (H1(m, salt) > (inSpans(m, TREE_GROVES) ? 0.25 : 0.6)) continue;
-      const sm = m + H1(m, salt + 1) * 5, off = 1.6 + H1(m, salt + 2) ** 1.6 * 14, sz = 0.6 + H1(m, salt + 3) * 1.1;
-      items.push({ s: sm, k: 'scn', draw: (ctx, fog) => drawShrub(v, ctx, [sm, side, off, sz, H1(m, salt + 4)], fog) });
+    const L = keep ? (keep.shrubs[m / 5] ??= shrubs(v, m)) : shrubs(v, m);
+    for (let i = 0; i < L.length; i++) items.push(L[i]);
+  }
+}
+/** what stands still along Mt. SAC's course, by the length of it: made once and drawn frame after frame (made afresh, some
+ * hundreds of them a frame, they were a good part of its garbage). marks: the landmarks; near: the 2 m lengths of fence,
+ * far: the 8 m ones, walls: the walls, stands, berm and rail; shrubs: every 5 m; off: worldFences'
+ * @typedef {{ marks: Item[] | null, near: Item[][], far: Item[][], walls: Item[][], shrubs: Item[][], off: Item[] }} Kept */
+/** @type {WeakMap<View, Kept>} */ const KEPT = new WeakMap();
+/** @param {View} v @returns {Kept} */
+function keptOf(v) {
+  let k = KEPT.get(v);
+  if (!k) KEPT.set(v, (k = { marks: null, near: [], far: [], walls: [], shrubs: [], off: [] }));
+  return k;
+}
+/** those of a list on the stretch in view @param {Item[]} items @param {Item[]} L @param {number} cs @param {number} sMax */
+function addAll(items, L, cs, sMax) {
+  for (let i = 0; i < L.length; i++) if (L[i].s > cs + 0.3 && L[i].s < sMax) items.push(L[i]);
+}
+/** @param {number} s @param {(ctx: Ctx, fog: Fog) => void} draw @returns {Item} */
+const still = (s, draw) => ({ s, d: 0.5, kept: true, k: 'scn', draw });
+/** @param {View} v @param {[number[], number[], number, string]} w @returns {Item} */
+const offFence = (v, [a, b, z, kind]) => ({ s: 0.5, d: 0.5, k: 'scn', draw: (ctx, fog) => worldFence(v, ctx, a, b, z, kind, fog) });
+/** @param {View} v */
+function landmarks(v) {
+  const L = [still(2596, (ctx, fog) => drawOverpass(v, ctx, 2596, fog)), still(3634, (ctx, fog) => drawSummitTower(v, ctx, 3634, fog)),
+    still(3652, (ctx, fog) => drawShade(v, ctx, 3652, fog)), still(4251, (ctx, fog) => drawScoreboard(v, ctx, 4251, fog))];
+  for (let s = 4494; s <= 4809; s += 75) L.push(still(s, (ctx, fog) => drawLightTower(v, ctx, s, fog)));
+  return L;
+}
+/** the fences from meter m on (from s0, where the lens has passed m), a 2 m length @param {View} v @param {number} m @param {number} s0 */
+function nearFences(v, m, s0) {
+  /** @type {Item[]} */ const L = [];
+  const s1 = m + 2, mid = m + 1;
+  for (const [side, spans] of /** @type {const} */ ([[-1, WOOD_L], [1, WOOD_R]])) {
+    if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) L.push(still(s0 + 0.01, (ctx, fog) => woodFence(v, ctx, s0, s1, side, fog)));
+  }
+  for (const [side, spans] of /** @type {const} */ ([[-1, CHAIN_L], [1, CHAIN_R]])) {
+    if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) L.push(still(s0 + 0.01, (ctx, fog) => chainFence(v, ctx, s0, s1, side, fog)));
+  }
+  return L;
+}
+/** the fences of the 8 m from meter m on, as far as end, the 2 m lengths in a row as one @param {View} v @param {number} m @param {number} end */
+function farFences(v, m, end) {
+  /** @type {Item[]} */ const L = [];
+  for (const [side, spans, fence] of /** @type {const} */ ([[-1, WOOD_L, woodFence], [1, WOOD_R, woodFence],
+    [-1, CHAIN_L, chainFence], [1, CHAIN_R, chainFence]])) {
+    let a = -1;
+    for (let q = m; q <= m + 8; q += 2) {
+      const on = q < m + 8 && q + 2 <= end && inSpans(q + 1, spans) && !onOtherStretch(v, q + 1, side);
+      if (on && a < 0) a = q;
+      if (!on && a >= 0) { const f0 = a, f1 = q; L.push(still(f0 + 0.01, (ctx, fog) => fence(v, ctx, f0, f1, side, fog))); a = -1; }
     }
   }
+  return L;
+}
+/** the walls and all in the 2 m from meter m on (from s0) @param {View} v @param {number} m @param {number} s0 @param {number} D */
+function walls(v, m, s0, D) {
+  /** @type {Item[]} */ const L = [];
+  const s1 = m + 2, mid = m + 1;
+  if (inSpans(mid, GAUNTLET_WALL)) L.push(still(s0 + 0.01, (ctx, fog) => gauntletWall(v, ctx, s0, s1, fog)));
+  if (inSpans(mid, IRON_L)) L.push(still(s0 + 0.01, (ctx, fog) => ironFence(v, ctx, s0, s1, -1, fog)));
+  // Hilmer Lodge: the grandstand along the home straight only; around the rest of the oval a low grass berm
+  if (mid >= D - 95 && mid <= D) L.push(still(s0 + 0.01, (ctx, fog) => stands(v, ctx, s0, s1, fog)));
+  else if (mid >= TRACK0 + 6 && mid < D - 95) L.push(still(s0 + 0.01, (ctx, fog) => berm(v, ctx, s0, s1, fog)));
+  if (mid >= TRACK0 + 3 && mid <= D) L.push(still(s0 + 0.02, (ctx, fog) => trackRail(v, ctx, s0, s1, fog)));
+  return L;
+}
+/** the chaparral of the 5 m from meter m on @param {View} v @param {number} m */
+function shrubs(v, m) {
+  /** @type {Item[]} */ const L = [];
+  /** @param {[number, number, number, number, number]} o */
+  const add = (o) => { const B = shrubOf(o); L.push(still(o[0], (ctx, fog) => drawShrub(v, ctx, B, fog))); };
+  if (inSpans(m, ROAD_LINES)) return L;
+  if (inSpans(m, GAUNTLET_WALL)) { // video 11:20: thick brush and young trees on the left, a planted strip under the wall
+    for (let j = 0; j < 2; j++) {
+      add([m + j * 2.5 + H1(m + j, 661) * 2, -1, 0.8 + H1(m + j, 662) ** 1.4 * 7, 1.3 + H1(m + j, 663) * 1.6, H1(m + j, 664) * 0.66]);
+    }
+    for (let j = 0; j < 3; j++) add([m + j * 1.7 + H1(m + j, 671) * 1.2, 1, 0.6, 0.35 + H1(m + j, 672) * 0.3, 0.34 + H1(m + j, 673) * 0.6]);
+    return L;
+  }
+  for (const side of [-1, 1]) {
+    const salt = side > 0 ? 610 : 640;
+    if (H1(m, salt) > (inSpans(m, TREE_GROVES) ? 0.25 : 0.6)) continue;
+    add([m + H1(m, salt + 1) * 5, side, 1.6 + H1(m, salt + 2) ** 1.6 * 14, 0.6 + H1(m, salt + 3) * 1.1, H1(m, salt + 4)]);
+  }
+  return L;
 }
 
 /**
@@ -294,10 +349,22 @@ export function mtsacGeometry(v) {
 
 const SHRUB = [['#3c4630', '#55603f', '#6f7a52', '#8c9268'], ['#454a34', '#5f6441', '#7c7f57', '#9c9a72'],
   ['#2f3d2c', '#465a3c', '#5f7450', '#7a8a62']];
+/** @typedef {{ s: number, side: number, off: number, sz: number, r: number, L: Float64Array }} Shrub how far along, which
+ * side, meters off the edge, size, a random, and L its outline: three overlapping mounds of their own middles, widths
+ * and heights (one dome cut in columns was a box with a flat top and straight sides) */
+/** @param {[number, number, number, number, number]} o @returns {Shrub} */
+function shrubOf([s, side, off, sz, r]) {
+  const L = new Float64Array(9);
+  for (let n = 0; n < 3; n++) {
+    L[n * 3] = (H1(r * 977 + n, 71) - 0.5) * 0.9; L[n * 3 + 1] = 0.45 + H1(r * 977 + n, 72) * 0.4;
+    L[n * 3 + 2] = n === 0 ? 1 : 0.55 + H1(r * 977 + n, 73) * 0.35;
+  }
+  return { s, side, off, sz, r, L };
+}
+/** a shrub's four colors in the haze */ const SHRUB_FOG = ['', '', '', ''];
 /** A chaparral shrub: a low ragged mound of gray-green, its own shadow at its foot.
- * @param {View} v @param {Ctx} ctx @param {[number, number, number, number, number]} o along, side, meters off the
- *   edge, size, a random @param {Fog} fog */
-function drawShrub(v, ctx, [s, side, off, sz, r], fog) {
+ * @param {View} v @param {Ctx} ctx @param {Shrub} o @param {Fog} fog */
+function drawShrub(v, ctx, { s, side, off, sz, r, L }, fog) {
   const q = v.spot(s), p = v.pt(q, side * (v.hw(s) + off), 0);
   if (!p || p.d < 11) return; // never a wall of leaf blocks right at the lens
   // in whole device pixels, the transform taken off, so cells never blur or seam
@@ -311,16 +378,16 @@ function drawShrub(v, ctx, [s, side, off, sz, r], fog) {
   const sun = v.sc.sunDir || 1, NC = Math.max(4, Math.min(40, Math.round(w / Math.max(1, A)))), cw = w / NC;
   const NR = Math.max(2, Math.round(NC * (h / w))), ch = h / NR;
   const X = (/** @type {number} */ i) => x0 + Math.round(i * cw), Y = (/** @type {number} */ j) => y0 - Math.round(j * ch);
-  const fc = pal.map((c) => fog(c, p.d));
+  const fc = SHRUB_FOG;
+  for (let i = 0; i < 4; i++) fc[i] = fog(pal[i], p.d);
   ctx.fillStyle = fog(shade(pal[0], -0.2), p.d);
   ctx.fillRect(X(Math.round(NC * 0.1)), Y(1), X(Math.round(NC * 0.9)) - X(Math.round(NC * 0.1)), Y(0) - Y(1));
-  // its outline: three overlapping mounds of their own widths and heights (one dome cut in columns was a box with a
-  // flat top and straight sides)
-  const lobes = [0, 1, 2].map((n) => ({ c: (H1(r * 977 + n, 71) - 0.5) * 0.9, w: 0.45 + H1(r * 977 + n, 72) * 0.4,
-    h: n === 0 ? 1 : 0.55 + H1(r * 977 + n, 73) * 0.35 }));
-  const prof = (/** @type {number} */ u) => Math.max(0, ...lobes.map((L) => {
-    const z = (u - L.c) / L.w; return z * z < 1 ? L.h * Math.sqrt(1 - z * z) : 0;
-  }));
+  /** its outline's height at u across it (-1 to 1) @param {number} u */
+  const prof = (u) => {
+    let h = 0;
+    for (let n = 0; n < 9; n += 3) { const z = (u - L[n]) / L[n + 1]; if (z * z < 1) h = Math.max(h, L[n + 2] * Math.sqrt(1 - z * z)); }
+    return h;
+  };
   for (let i = 0; i < NC; i++) {
     const u = (i + 0.5) / NC * 2 - 1, col = Math.round(i * 40 / NC);
     const rows = Math.round(NR * prof(u) * (0.85 + 0.3 * H1(col + r * 97, 77)));
@@ -340,37 +407,56 @@ function drawShrub(v, ctx, [s, side, off, sz, r], fog) {
 
 /** a point beside the course: meter s, off meters from the middle (signed), h up @param {View} v @param {number} s
  * @param {number} off @param {number} h @returns {Vec3} */
-const W3 = (v, s, off, h) => {
-  // (the fences are drawn 2 m at a time the length of the course in view: each corner is worked out once)
-  const model = /** @type {any} */ (v).model;
-  let M = model ? undefined : W3S.get(v);
-  if (!model && !M) W3S.set(v, (M = new Map()));
-  const k = off * 4096 + h, row = M?.get(s), hit = row?.get(k);
-  if (hit) return [hit[0], hit[1], hit[2]];
-  const [x, y] = v.side(v.at(s), off), g = model ? null : v.gnd; // (on the ground where it stands)
-  /** @type {Vec3} */ const p = [x, y, (g ? v.landZ(x, y) : v.z(s)) + h];
-  if (M) {
-    if (M.size > 60000) M.clear();
-    if (row) row.set(k, p); else M.set(s, new Map([[k, p]]));
+const W3 = (v, s, off, h) => w3(v, s, off, h, [0.5, 0.5, 0.5]);
+/** W3, put in out @param {View} v @param {number} s @param {number} off @param {number} h @param {Vec3} out */
+function w3(v, s, off, h, out) {
+  if (/** @type {any} */ (v).model) { v.sideTo(v.at(s), off); out[0] = SIDE[0]; out[1] = SIDE[1]; out[2] = v.z(s) + h; return out; }
+  // (the fences are drawn 2 m at a time the length of the course in view: each corner is worked out once, for as long as
+  // it is in view: a fixed room for 16384 of them, five numbers each. A list of all of them grew all race)
+  let M = W3S.get(v);
+  if (!M || M.G !== v.gnd || M.T !== v.terrain) W3S.set(v, (M = { G: v.gnd, T: v.terrain, P: new Float64Array(16384 * 5).fill(NaN) }));
+  const P = M.P, i = ((Math.imul((s * 64) | 0, 0x9e3779b1) ^ Math.imul((off * 512) | 0, 0x85ebca6b)) >>> 18) * 5;
+  if (P[i] !== s || P[i + 1] !== off) {
+    v.sideTo(v.at(s), off);
+    const x = SIDE[0], y = SIDE[1];
+    P[i] = s; P[i + 1] = off; P[i + 2] = x; P[i + 3] = y; P[i + 4] = v.gnd ? v.landZ(x, y) : v.z(s); // (on the ground where it stands)
   }
-  return [p[0], p[1], p[2]];
-};
-/** @type {WeakMap<object, Map<number, Map<number, Vec3>>>} */ const W3S = new WeakMap();
+  out[0] = P[i + 2]; out[1] = P[i + 3]; out[2] = P[i + 4] + h;
+  return out;
+}
+/** @type {WeakMap<object, { G: any, T: any, P: Float64Array }>} */ const W3S = new WeakMap();
+/** a face's four corners, the one lot of them: drawn (View.poly) before the next is worked out @type {Vec3[]} */
+const FACE = [[0.5, 0.5, 0.5], [0.5, 0.5, 0.5], [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]];
+/** an upright face at height z over world points (ax, ay) and (bx, by), h0 to h1 up, in FACE
+ * @param {number} ax @param {number} ay @param {number} bx @param {number} by @param {number} z @param {number} h0 @param {number} h1 */
+// eslint-disable-next-line max-params -- called hundreds of times a frame
+function face(ax, ay, bx, by, z, h0, h1) {
+  const [A, B, C, E] = FACE;
+  A[0] = ax; A[1] = ay; A[2] = z + h0; B[0] = bx; B[1] = by; B[2] = z + h0;
+  C[0] = bx; C[1] = by; C[2] = z + h1; E[0] = ax; E[1] = ay; E[2] = z + h1;
+  return FACE;
+}
 /** how far off (meters) the fences go in 8 m lengths */
 const FAR8 = 120;
 /** how far the camera is from meter s, off meters out @param {View} v @param {number} s @param {number} off */
-const far = (v, s, off) => { const [x, y] = v.side(v.at(s), off); return Math.hypot(x - v.cam.x, y - v.cam.y); };
+const far = (v, s, off) => { v.sideTo(v.at(s), off); return Math.hypot(SIDE[0] - v.cam.x, SIDE[1] - v.cam.y); };
 /** a face along the course from s0 to s1, from offset o0 to o1 (at both ends), h0 to h1 up
  * @param {View} v @param {number} s0 @param {number} s1 @param {number} o0 @param {number} o1 @param {number} h0
- * @param {number} h1 @returns {Vec3[]} */
-const along = (v, s0, s1, o0, o1, h0, h1) => [W3(v, s0, o0, h0), W3(v, s1, o1, h0), W3(v, s1, o1, h1), W3(v, s0, o0, h1)];
+ * @param {number} h1 @returns {Vec3[]} FACE */
+const along = (v, s0, s1, o0, o1, h0, h1) => {
+  w3(v, s0, o0, h0, FACE[0]); w3(v, s1, o1, h0, FACE[1]); w3(v, s1, o1, h1, FACE[2]); w3(v, s0, o0, h1, FACE[3]);
+  return FACE;
+};
 /** whether a length of fence from (s0, o0) to (s1, o1), h high, is wholly out of the picture: at a bend most are, and each
  * was a few dozen shapes worked out to show nothing @param {View} v @param {number} s0 @param {number} s1
  * @param {number} o0 @param {number} o1 @param {number} h */
-const unseen = (v, s0, s1, o0, o1, h) => /** @type {any} */ (v).model ? false : ballOut(v, W3(v, s0, o0, 0), W3(v, s1, o1, 0), h);
+const unseen = (v, s0, s1, o0, o1, h) => /** @type {any} */ (v).model ? false : ballOut(v, w3(v, s0, o0, 0, FACE[0]), w3(v, s1, o1, 0, FACE[1]), h);
 /** @param {View} v @param {number[]} a @param {number[]} b @param {number} h */
-const ballOut = (v, a, b, h) => !!v.glv && !/** @type {any} */ (v).model && v.glv.out((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + h / 2,
-  Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 2 + h / 2 + 1);
+function ballOut(v, a, b, h) {
+  if (!v.glv || /** @type {any} */ (v).model) return false;
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+  return v.glv.out((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + h / 2, Math.sqrt(dx * dx + dy * dy + dz * dz) / 2 + h / 2 + 1);
+}
 /** a post: a square column w wide at meter s, offset off, from the ground to h, its sides that face the lens
  * @param {View} v @param {Ctx} ctx @param {number} s @param {number} off @param {number} w @param {number} h
  * @param {string} col @param {number} [h0] */
@@ -381,9 +467,8 @@ function post(v, ctx, s, off, w, h, col, h0 = 0) {
     return;
   }
   // the face toward the lens (the near end), then the face toward the course
-  v.poly(ctx, [W3(v, s - r, off - r, h0), W3(v, s - r, off + r, h0), W3(v, s - r, off + r, h), W3(v, s - r, off - r, h)], col);
-  v.poly(ctx, [W3(v, s - r, off - sd * r, h0), W3(v, s + r, off - sd * r, h0), W3(v, s + r, off - sd * r, h),
-    W3(v, s - r, off - sd * r, h)], shade(col, -0.12));
+  v.poly(ctx, along(v, s - r, s - r, off - r, off + r, h0, h), col);
+  v.poly(ctx, along(v, s - r, s + r, off - sd * r, off - sd * r, h0, h), shade(col, -0.12));
 }
 
 /** Two-rail wooden split-rail fence (the Airstrip, Valley Loop, the Saddle and its return, video 0:20-1:10,
@@ -511,41 +596,45 @@ function worldFences(v) {
 /** a length of fence (or a light pole) at world points a to b @param {View} v @param {Ctx} ctx @param {number[]} a
  * @param {number[]} b @param {number} z @param {string} kind @param {Fog} fog */
 function worldFence(v, ctx, a, b, z, kind, fog) {
-  if (ballOut(v, [a[0], a[1], z], [b[0], b[1], z], kind === 'pole' ? 22 : 2.5)) return;
-  const d = Math.hypot(a[0] - v.cam.x, a[1] - v.cam.y);
-  /** @param {number[]} p @param {number} h @returns {Vec3} */
-  const P = (p, h) => [p[0], p[1], z + h];
-  /** a square column at p @param {number[]} p @param {number} w @param {number} h @param {string} col */
-  const col = (p, w, h, col) => {
-    const r = w / 2, box = /** @type {[number, number][]} */ ([[p[0] - r, p[1] - r], [p[0] + r, p[1] - r], [p[0] + r, p[1] + r], [p[0] - r, p[1] + r]]);
-    const rec = /** @type {any} */ (v).box;
-    if (rec) { rec(box, 0, h, col); return; }
-    const cam = v.cam;
-    for (let i = 0; i < 4; i++) {
-      const e = box[i], f = box[(i + 1) % 4], mx = (e[0] + f[0]) / 2 - p[0], my = (e[1] + f[1]) / 2 - p[1];
-      if (mx * (cam.x - p[0]) + my * (cam.y - p[1]) <= 0) continue;
-      v.poly(ctx, [P(e, 0), P(f, 0), P(f, h), P(e, h)], shade(col, i % 2 ? -0.12 : 0));
-    }
-  };
+  const [ax, ay] = a, [bx, by] = b;
+  face(ax, ay, bx, by, z, 0, 0);
+  if (ballOut(v, FACE[0], FACE[1], kind === 'pole' ? 22 : 2.5)) return;
+  const d = Math.hypot(ax - v.cam.x, ay - v.cam.y);
   if (kind === 'pole') {
     const steel = fog('#8a8f94', d);
-    col(a, 0.4, 18, steel);
-    v.poly(ctx, [P([a[0] - 1.6, a[1]], 17.2), P([a[0] + 1.6, a[1]], 17.2), P([a[0] + 1.6, a[1]], 18.6), P([a[0] - 1.6, a[1]], 18.6)], fog('#5d6266', d));
+    column(v, ctx, a, z, 0.4, 18, steel);
+    v.poly(ctx, face(ax - 1.6, ay, ax + 1.6, ay, z, 17.2, 18.6), fog('#5d6266', d));
     return;
   }
   if (kind === 'rail') {
     const iron = fog('#23272c', d);
-    for (const h of [0.55, 1.07]) v.poly(ctx, [P(a, h - 0.04), P(b, h - 0.04), P(b, h + 0.04), P(a, h + 0.04)], iron);
-    col(a, 0.06, 1.12, iron);
+    v.poly(ctx, face(ax, ay, bx, by, z, 0.55 - 0.04, 0.55 + 0.04), iron);
+    v.poly(ctx, face(ax, ay, bx, by, z, 1.07 - 0.04, 1.07 + 0.04), iron);
+    column(v, ctx, a, z, 0.06, 1.12, iron);
     return;
   }
   // chain-link: the mesh hazes what's behind it, a top rail, a post at each end
   const steel = fog('#9aa0a4', d);
   ctx.globalAlpha = 0.35;
-  v.poly(ctx, [P(a, 0), P(b, 0), P(b, 2.4), P(a, 2.4)], fog('#7d8489', d));
+  v.poly(ctx, face(ax, ay, bx, by, z, 0, 2.4), fog('#7d8489', d));
   ctx.globalAlpha = 1;
-  v.poly(ctx, [P(a, 2.36), P(b, 2.36), P(b, 2.44), P(a, 2.44)], steel);
-  col(a, 0.07, 2.45, steel);
+  v.poly(ctx, face(ax, ay, bx, by, z, 2.36, 2.44), steel);
+  column(v, ctx, a, z, 0.07, 2.45, steel);
+}
+/** a square column at world point p, the ground at z, w wide and h high: its sides that face the lens
+ * @param {View} v @param {Ctx} ctx @param {number[]} p @param {number} z @param {number} w @param {number} h @param {string} col */
+// eslint-disable-next-line max-params -- called hundreds of times a frame
+function column(v, ctx, p, z, w, h, col) {
+  const r = w / 2, [x, y] = p, rec = /** @type {any} */ (v).box;
+  if (rec) { rec([[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]], 0, h, col); return; }
+  const cam = v.cam;
+  for (let i = 0; i < 4; i++) {
+    // (corners i and i + 1, around from the low one)
+    const ex = i === 0 || i === 3 ? x - r : x + r, ey = i < 2 ? y - r : y + r, fx = i < 2 ? x + r : x - r, fy = i === 0 || i === 3 ? y - r : y + r;
+    const mx = (ex + fx) / 2 - x, my = (ey + fy) / 2 - y;
+    if (mx * (cam.x - x) + my * (cam.y - y) <= 0) continue;
+    v.poly(ctx, face(ex, ey, fx, fy, z, 0, h), shade(col, i % 2 ? -0.12 : 0));
+  }
 }
 
 /** Goff's Gauntlet: the white retaining wall on the right with the stadium's black iron fence on it (video 11:20).
