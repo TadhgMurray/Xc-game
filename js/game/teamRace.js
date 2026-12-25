@@ -42,6 +42,7 @@ import { at, ATTR } from './netCheck.js';
  * @typedef {import('./teamCareer.js').Row} Row
  * @typedef {import('./teamCareer.js').StepPos} StepPos
  * @typedef {import('./teamCareer.js').TeamPart} TeamPart
+ * @typedef {import('../sim/race.js').RaceConfig} RaceConfig
  * @typedef {import('../sim/race.js').TeamMeet} TeamMeet
  * @typedef {Race & {teamMeet:TeamMeet}} TeamRace a race built from a team's inputs
  * @typedef {import('./career.js').RaceRunner & {done?:boolean, s?:number, ath:{tm?:string}}} Runner
@@ -192,11 +193,19 @@ const humanIds = (inp, uids) => inp.players.filter((u) => uids.includes(u)).map(
 // member's rivals come with them.
 /** @param {TeamDef} def @param {Inputs} inp @returns {TeamRace|null} */
 export function buildTeamRace(def, inp) {
+  const x = teamSetup(def, inp);
+  if (!x) return null;
+  if (inp.ev != null) return buildTrackRace(def, inp, inp.ev, x.pos, x.meet);
+  return Object.assign(new Race(/** @type {RaceConfig} */ (x.cfg)), { teamMeet: { code: def.code, g: inp.g, div: inp.div, teamId: x.teamId } });
+}
+/** a cross country meet's race, all but built (one on the track: only where and when)
+ * @param {TeamDef} def @param {Inputs} inp @returns {{ pos: StepPos, meet: Meet, cfg?: RaceConfig, teamId?: string } | null} */
+export function teamSetup(def, inp) {
   const pos = stepPos(def, inp.g), div = inp.div, sex = DIVS[div].sex, tier = pos.tier;
   if (divOf(tier, sex) !== div) return null;
   const meet = meetAt(def, inp.g, sex);
   if (!meet || !!meet.track !== (inp.ev != null)) return null;
-  if (inp.ev != null) return buildTrackRace(def, inp, inp.ev, pos, meet);
+  if (inp.ev != null) return { pos, meet };
   const course = courseFor(meet.course);
   const level = BASE_LEVEL[tier] + meet.lvl;
   const team = teamFor(def, tier, sex, meet);
@@ -211,14 +220,13 @@ export function buildTeamRace(def, inp) {
   const exclude = [...new Set([team.id, ...include.map((x) => x.team.id), ...(tier === 'pro' ? ['nUSA'] : [])])];
   const nTeams = Math.max(1, (meet.nTeams ?? 0) - nInc);
   const field = makeField(rng, { divKey: div, nTeams, level, region, include, clubs: meet.clubs, exclude, ...opts });
-  const race = new Race({
+  return { pos, meet, teamId: team.id, cfg: {
     course, divKey: div, distance: meet.champDist && sex === 'M' ? 10000 : raceDistance(course, div),
     entrants: field.entrants, teams: field.teams, playerIds: humanIds(inp, uids), scoring: scoringFor(tier),
     meetName: meet.name, forecast: meetForecast(course, def.seed + pos.season * 7919, `${meet.key}:${meet.name}`,
       meetMonth(tier, teamSchedule(def, pos.season, sex, pos.part), meet)),
     seed: inp.seed,
-  });
-  return Object.assign(race, { teamMeet: { code: def.code, g: inp.g, div, teamId: team.id } });
+  } };
 }
 // the team: its members (those unattached on their own), then the computer's teammates
 /** @param {TeamDef} def @param {Inputs} inp @param {{pos:StepPos, team:Team, n:number, uids:string[]}} o */

@@ -120,11 +120,16 @@ const newTrack = (course, D) => new Track(course, D, { startWidth: course.track 
  * leaves on an ordinary day, obstacles and the racing line.
  * @param {Course} course @param {number} dist
  */
-function profile(course, dist) {
+function profile(course, dist) { return whole(profileSteps(course, dist)); }
+/** the same a piece at a time @param {Course} course @param {number} dist @returns {Generator<void, Profile>} */
+function* profileSteps(course, dist) {
   const D = Math.round(dist), key = `${course.id}|${course.lap}|${course.mud}|${course.weather}|${D}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const tr = newTrack(course, D), plan = buildPlan(course, tr), N = tr.D;
+  const tr = newTrack(course, D);
+  yield;
+  const plan = buildPlan(course, tr), N = tr.D;
+  yield;
   tr.setBends(plan);
   /** @type {Profile} */
   const p = {
@@ -289,17 +294,27 @@ function dayKey(day) {
   const mud = day.mud ? 'm' + day.mud.reduce((s, v) => s + v, 0).toFixed(2) : '-';
   return `${winds}|${day.wx ?? 1}|${day.temp}|${wind}|${mud}`;
 }
+/** a generator run to its end @template T @param {Generator<unknown, T>} g @returns {T} */
+function whole(g) {
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
 /**
  * Work over the race at each tabulated ability, on the usual day and on this day.
  * @param {Profile} p @param {Course} course @param {Day|null} day
  */
-function table(p, course, day) {
+const table = (p, course, day) => whole(tableSteps(p, course, day));
+/** the same, an ability a step @param {Profile} p @param {Course} course @param {Day|null} day @returns {Generator<void, Tab>} */
+function* tableSteps(p, course, day) {
   const key = day ? dayKey(day) : 'base', hit = p.tabs.get(key);
   if (hit) return hit;
   let wind = null;
   if (day) wind = day.winds ? windSeq(p, course, day.winds) : windOf(p, course, day.wind);
-  const base = XS.map((x) => work(p, x)), heat = day ? heatOf(day.temp) : 1, wx = day?.wx ?? 1;
-  const dayT = day ? XS.map((x) => work(p, x, { mud: day.mud, heat: heat * wx, wind })) : base;
+  const base = /** @type {number[]} */ ([]), heat = day ? heatOf(day.temp) : 1, wx = day?.wx ?? 1;
+  for (const x of XS) { base.push(work(p, x)); yield; }
+  const dayT = day ? /** @type {number[]} */ ([]) : base;
+  if (day) for (const x of XS) { dayT.push(work(p, x, { mud: day.mud, heat: heat * wx, wind })); yield; }
   /** @type {Tab} */
   const t = { base, day: dayT, wind, heat, wx };
   if (p.tabs.size > 40) p.tabs.clear();
@@ -339,6 +354,17 @@ export function courseRating(c, D) {
     parts.surface = k - 1 - hills - mud - obstacles - bends; // grass and trail against a track
   }
   return { k, sec5k: Math.round((k - 1) * REF5K), pct: (k - 1) * 100, parts, D: p.D };
+}
+
+/**
+ * courseRating(), a piece at a time, for a page that is to stay live meanwhile.
+ * @param {Course|string} c @param {number} D @returns {Generator<void, ReturnType<typeof courseRating>>}
+ */
+export function* courseRatingSteps(c, D) {
+  yield* profileSteps(theCourse(STD_TRACK), 5000);
+  yield* profileSteps(theCourse(STD_TRACK), (yield* profileSteps(theCourse(c), D)).D);
+  yield;
+  return courseRating(c, D);
 }
 
 /**
@@ -477,15 +503,28 @@ function rateFlat(time, course, D, { sex, day, div }) {
 }
 
 /** Ratings for every finisher in a race, with the course and the day. @param {Race|null|undefined} race */
-export function rateRace(race) {
+export const rateRace = (race) => whole(rateRaceSteps(race));
+/** the same a piece at a time (ui/runOut.js: with the race's results it held a slow phone up for half a second)
+ * @param {Race|null|undefined} race */
+export function* rateRaceSteps(race) {
   if (!race || race.relay || !race.finishers.length) return null;
+  yield* profileSteps(theCourse(STD_TRACK), 5000);
+  const p = yield* profileSteps(race.course, race.D);
+  yield* profileSteps(theCourse(STD_TRACK), p.D);
+  yield;
   const sex = race.div.sex, day = raceDay(race), D = race.ev ?? race.D;
+  yield;
+  if (!race.course.track) yield* tableSteps(yield* profileSteps(race.course, D), race.course, day);
   /** @type {Map<string, Rating|null>} */
   const by = new Map();
   for (const r of race.finishers) {
+    if (by.size % 8 === 7) yield;
     if (r.time) by.set(r.ath.id, rate(r.time, { course: race.course, D, sex: r.ath.sex, day, div: race.divKey }));
   }
-  return { course: courseRating(race.course, race.D), cond: conditions(race.course, race.D, day), day, by, sex };
+  yield;
+  const course = courseRating(race.course, race.D);
+  yield;
+  return { course, cond: conditions(race.course, race.D, day), day, by, sex };
 }
 
 // --- words ---------------------------------------------------------------------------

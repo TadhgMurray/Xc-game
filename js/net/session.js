@@ -407,9 +407,10 @@ export class HostSession extends Session {
     if (!later) this.broadcast();
     return { rid: this.lobby.rid, setup: this.lobby.setup, players: this.list().map(({ ping: _p, ...p }) => p) };
   }
-  /** @param {number[]} fin @param {number[]} [cut] a guillotine race's cuts (cutSync.js) */
-  finish(fin, cut) {
-    this.lobby.ph = 'done'; this.lobby.res = { rid: this.lobby.rid, fin, ...(cut?.length ? { cut } : {}) }; this.doneAt = this.now(); this.broadcast();
+  /** @param {number[]} fin @param {number[]} [cut] a guillotine race's cuts (cutSync.js)
+   * @param {import('./skySync.js').Sky} [sky] the weather it had (skySync.js) */
+  finish(fin, cut, sky) {
+    this.lobby.ph = 'done'; this.lobby.res = { rid: this.lobby.rid, fin, ...(cut?.length ? { cut } : {}), ...(sky ? { sky } : {}) }; this.doneAt = this.now(); this.broadcast();
   }
   // back to the lobby for another race: everyone readies up again. The last results stay in
   // the lobby, for a guest who missed them.

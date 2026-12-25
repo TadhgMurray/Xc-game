@@ -126,6 +126,7 @@ await import('./indoor.test.js');
 await import('./indoorEvents.test.js');
 // course data and calibration of the newer courses; race-day weather
 await import('./courses.test.js');
+await import('./laps.test.js');
 await import('./weather.test.js');
 // track events: the 800 in lanes, the mile, the steeplechase
 await import('./events.test.js');
@@ -163,6 +164,7 @@ await import('./flash.test.js');
 await import('./pixelPeople.test.js');
 // the screens' markup helpers: fact rows and the race console's status lines
 await import('./ui.test.js');
+await import('./courseFind.test.js');
 // runner names: the pools, no repeats in a field, no famous runners, old saves keep their names
 await import('./names.test.js');
 // the game's words: no stock phrases or exclamation marks, plain race commentary
@@ -231,8 +233,6 @@ await import('./myCoach.test.js');
 await import('./racePlan.test.js');
 await import('./guillotine.test.js');
 await import('./guillotineNet.test.js');
-// what is built on the courses: closed on every side, on the ground, joined to what it leads to (tools/structures.mjs)
-await import('./structures.test.js');
 // your rival in a race (game/raceRival.js)
 await import('./raceRival.test.js');
 // small targets in a race (game/targets.js)
@@ -253,7 +253,12 @@ await import('./speedLog.test.js');
 await import('./bars.test.js');
 // which of the screen's refreshes are drawn, at 30 to 240 a second (ui/pacer.js)
 await import('./pacer.test.js');
+// what is built on the courses: closed on every side, on the ground, joined to what it leads to (tools/structures.mjs)
+await import('./structures.test.js');
+await import('./treeFoot.test.js');
 // a course begun while its race is being set up (render/ahead.js)
 await import('./ahead.test.js');
 // a race run to its end in slices (ui/runOut.js)
 await import('./runOut.test.js');
+// and an online one, which the others hear of meanwhile (ui/multiNet.js)
+await import('./hold.test.js');

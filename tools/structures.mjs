@@ -32,7 +32,7 @@ export async function viewOf(course, { div = 'colM', meters, teams = 30 } = {}) 
   }
   const f = makeField(new RNG(3), { divKey: div, nTeams: teams });
   const race = new Race({ course, divKey: div, distance: meters ?? raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: 3 });
-  const v = Object.create(ChaseView.prototype), aerial = aerialWorld(course, v);
+  const v = Object.create(ChaseView.prototype), aerial = aerialWorld(course, race.plan);
   v.sc = { race, track: race.track, course, theme: course.theme, treeKinds: [course.theme.trees], follow: race.runners[0], timeScale: 1 };
   Object.assign(v, chasePlan(race.plan), { geom: null, indoor: false, aTrees: new Map(), blocks: [], raised: [], terrain: null, structs: [] });
   v.scn = Object.assign(Object.create(ChaseScenery.prototype), { cv: v, sc: v.sc, seed: hashStr(course.id), th: course.theme, things: null, aerial: aerial ?? undefined });
@@ -56,26 +56,32 @@ const lineOf = (v) => Array.from({ length: Math.floor(v.lap / 20) }, (_, k) => [
 /** the middle of what a structure stands on @param {{ foot: number[][][] }} s */
 const middle = ({ foot }) => { const q = foot.flat(); return [0, 1].map((k) => q.reduce((a, p) => a + p[k], 0) / q.length); };
 
+/** the ground a structure's foot spans: least x, y, greatest x, y @param {{ foot: number[][][] }} s */
+const boxed = ({ foot }) => { const q = foot.flat(), of = (/** @type {number} */ k) => q.map((p) => p[k]); return [Math.min(...of(0)), Math.min(...of(1)), Math.max(...of(0)), Math.max(...of(1))]; };
+
+/** the ground its start takes: a point every 10 m of its first 60 m, and how far the field spreads to each side there @param {any} v @returns {number[][]} */
+const startOf = (v) => Array.from({ length: 7 }, (_, k) => { const a = v.at(k * 10); return [a.x, a.y, v.hw(k * 10)]; });
+
 /** a course's structures, where each is and what is wrong with it, and the course's line @param {any} course @param {{ div?: string, meters?: number }} [o] */
 export async function audit(course, o) {
   const v = await viewOf(course, o), P = placeOf(v, landOf(v));
-  return { L: structuresOf(v).map((s) => { const r = check(s, { ...P, eyes: P.eyesOf(s) }); return { kind: s.kind, name: s.name, r, bad: faults(r), mid: s.foot.length ? middle(s) : null }; }), line: lineOf(v) };
+  return { L: structuresOf(v).map((s) => { const r = check(s, { ...P, eyes: P.eyesOf(s) }); return { kind: s.kind, name: s.name, r, bad: faults(r), mid: s.foot.length ? middle(s) : null, box: s.foot.length ? boxed(s) : null }; }), line: lineOf(v), start: startOf(v) };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const A = process.argv.slice(2), all = A.includes('--all'), jf = A.includes('--json') ? A[A.indexOf('--json') + 1] : null;
-  const ids = A.filter((a, i) => !a.startsWith('--') && A[i - 1] !== '--json'), out = {}, lines = {};
+  const ids = A.filter((a, i) => !a.startsWith('--') && A[i - 1] !== '--json'), out = {}, lines = {}, starts = {};
   let bad = 0, n = 0;
   for (const id of ids.length ? ids : OPEN.map((c) => c.id)) {
     const [name, m] = id.split('@'), c = OPEN.find((q) => q.id === name);
     if (!c) { console.log(`no course ${name}`); bad++; continue; }
-    const { L, line } = await audit(c, m ? { meters: +m } : {}), K = /** @type {Record<string, number[]>} */ ({});
+    const { L, line, start } = await audit(c, m ? { meters: +m } : {}), K = /** @type {Record<string, number[]>} */ ({});
     for (const q of L) { const k = (K[q.kind] ??= [0, 0]); k[0]++; if (q.bad.length) k[1]++; }
     console.log(`${id}: ${Object.entries(K).map(([k, [a, b]]) => `${a} ${k}${b ? ` (${b} at fault)` : ''}`).join(', ') || 'nothing built'}`);
     for (const q of L) if (all || q.bad.length) console.log(`   ${q.name}: ${q.bad.join('; ') || 'whole'}${q.r.at && q.bad.length ? `  [${q.r.at.map((x) => x.toFixed(1)).join(', ')}]` : ''}`);
-    n += L.length; bad += L.filter((q) => q.bad.length).length; out[id] = L; lines[id] = line;
+    n += L.length; bad += L.filter((q) => q.bad.length).length; out[id] = L; lines[id] = line; starts[id] = start;
   }
   console.log(`${n} structures, ${bad} at fault`);
-  if (jf) writeFileSync(jf, JSON.stringify({ out, lines }));
+  if (jf) writeFileSync(jf, JSON.stringify({ out, lines, starts }));
   process.exitCode = bad ? 1 : 0;
 }

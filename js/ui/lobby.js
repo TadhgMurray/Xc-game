@@ -3,13 +3,14 @@
 // public), or join one with a code. Then the lobby, for the host and for guests.
 
 import { esc, store } from '../util.js';
-import { COURSES, TRACKS, DIVISIONS, courseById, eventName } from '../data/courses.js';
+import { COURSES, TRACKS, DIVISIONS, courseById, eventName, raceDistance } from '../data/courses.js';
 import { evShort } from '../data/events.js';
 import { KIT_KEYS } from '../game/multi.js';
 import { makeCode, makePid, cleanCode, cleanName, MAX_ONLINE, PROTO, CHAT_LEN } from '../net/protocol.js';
 import { HostSession, GuestSession, QUIET_MS, noChat } from '../net/session.js';
 import { pickTransport, profileName, openRoom } from '../net/transport.js';
 import { DIR_CODE, Publisher } from '../net/directory.js';
+import { aheadSoon } from './aheadMeet.js';
 import { buildMpRace, raceCheck, CHECKS, cutsIn, eventsFor, fieldSize, onlineFields } from './quickMulti.js';
 import { LEAST, RULES as CUT_RULES, roomFor, rulesText } from '../sim/guillotine.js';
 import { STRENGTHS, LEVELS, quickRace } from './quick.js';
@@ -22,6 +23,7 @@ import { leagueEntry } from './league.js';
 import { loadProfiles, activeProfile } from '../game/profiles.js';
 import { publicId } from './profile.js';
 import { browseRaces, quickJoin } from './browse.js';
+import { findBox, findCourses, foundLine } from './courseFind.js';
 import { onPage, q, val, kitDot, kitButtons, segButtons, or, bandPage } from './pageKit.js';
 import { teamsBlock, editTeams, teamPicker, teamsFact, groupByTeam, moveBox, teamDot, teamsOf } from './lobbyTeams.js';
 
@@ -44,7 +46,7 @@ const LVLS = () => /** @type {{ k: string, label: string }[]} */ (LEVELS);
 const course = (/** @type {string} */ id) => /** @type {NonNullable<ReturnType<typeof courseById>>} */ (courseById(id));
 const OFFLINE = "Online races aren't set up on this copy of the game.", NO_CONNECT = "Couldn't connect. Try again in a moment.";
 
-/** @typedef {{ offs: (() => void)[], watched?: boolean, pubr?: Publisher | null, opening?: boolean, told?: boolean, nameT?: ReturnType<typeof setTimeout>, lnameT?: ReturnType<typeof setTimeout>, armT?: ReturnType<typeof setTimeout>, quick?: string[] | null, lastRid?: number }} SessUI */
+/** @typedef {{ offs: (() => void)[], begun?: string, watched?: boolean, pubr?: Publisher | null, opening?: boolean, told?: boolean, nameT?: ReturnType<typeof setTimeout>, lnameT?: ReturnType<typeof setTimeout>, armT?: ReturnType<typeof setTimeout>, quick?: string[] | null, lastRid?: number }} SessUI */
 /** @type {WeakMap<AnySession, SessUI>} */
 const UI = new WeakMap();
 /** @param {AnySession} S @returns {SessUI} */
@@ -206,6 +208,7 @@ const clearPage = (S) => {
   clearTimeout(u.nameT); clearTimeout(u.lnameT); clearTimeout(u.armT);
   u.nameT = u.lnameT = u.armT = undefined;
   for (const f of u.offs) f();
+  u.begun = undefined;
   u.offs = [];
 };
 /** @param {Session} S */
@@ -398,13 +401,20 @@ function rulesRows(S, s, seg) {
   if (!s.cuts) return rows;
   return `${rows}<div><span class="label">Cuts</span>${seg('cuts', Object.entries(CUT_RULES).map(([k, r]) => [k, r.label]), s.cuts)}<p class="muted mp-small" id="lb-cuts">${cutsLine(s, /** @type {Player[]} */ (S.list()))}</p></div>`;
 }
+/** the courses that fit what's typed in the search, to tap @param {string} find */
+function foundCourses(find) {
+  const found = findCourses(find), all = found ? COURSES.filter((c) => found.has(c.id)) : [], some = all.slice(0, 8);
+  const rest = all.length > some.length ? `<span class="muted mp-small">and ${all.length - some.length} more</span>` : '';
+  return found && !found.size ? `<span class="muted mp-small">${esc(foundLine(find, found))}</span>`
+    : some.map((c) => `<button class="chip" data-v="${c.id}">${esc(c.name)}</button>`).join('') + rest;
+}
 /** @param {HostSession} S */
 function setupHtml(S) {
   const s = setupOf(S.lobby), trk = s.kind === 'track', tier = DIVISIONS[s.div].tier, c = courseById(s.place);
   const seg = (/** @type {string} */ k, /** @type {ReadonlyArray<readonly [string | number, string]>} */ opts, /** @type {string | number} */ on) => `<div class="seg" data-s="${k}">${segButtons(opts, on)}</div>`;
   return `<div class="mp-set">
     <div>${seg('kind', [['xc', 'Cross country'], ['track', 'Track']], trk ? 'track' : 'xc')}</div>
-    <div><label class="label" for="lb-place">${trk ? 'Stadium' : 'Course'}</label><select id="lb-place">${(trk ? TRACKS : COURSES).map((x) => `<option value="${x.id}" ${x.id === s.place ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+    <div><label class="label" for="lb-place">${trk ? 'Stadium' : 'Course'}</label><select id="lb-place">${(trk ? TRACKS : COURSES).map((x) => `<option value="${x.id}" ${x.id === s.place ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>${trk ? '' : `<div class="cfind">${findBox('lb-find')}</div><div class="chips small" data-s="place" id="lb-found"></div>`}</div>
     <div><span class="label">Division</span>${seg('div', Object.entries(DIVISIONS).map(([k, d]) => [k, esc(d.short)]), s.div)}</div>
     ${trk ? `<div><span class="label">Event</span>${seg('ev', eventsFor(tier, c).map((d) => [d, evShort(d)]), s.ev)}</div>` : ''}
     <div><span class="label">Field</span>${seg('field', onlineFields(tier, trk, c).map((f) => [f.k, esc(f.label)]), s.field)}${s.field === 'people' ? '<p class="muted mp-small">No computer runners: just the people here.</p>' : ''}</div>
@@ -509,13 +519,14 @@ function hostLobby(app, S, note = '') {
     });
     list(); waitLine(); chatLines(S.chat, S.pid);
   };
+  const early = () => begin(S, setupOf(S.lobby), /** @type {Player[]} */ (S.list()));
   const T = hostTeams(S, render, list);
   const change = (/** @type {string} */ k, /** @type {string} */ v) => {
     if (k === 'pub') { S.setPublic(v === '1'); syncListing(S); return render(); }
     if (T.seg(k, v)) return;
     S.setSetup(newSetup(setupOf(S.lobby), k, v));
     store.set(MY, { ...mine(), setup: S.lobby.setup });
-    render();
+    render(); early();
   };
   const kick = (/** @type {string} */ pid) => {
     const u = ui(S);
@@ -525,8 +536,8 @@ function hostLobby(app, S, note = '') {
     if (S.kick(pid)) app.toast(`${who ?? 'They'} ${who ? 'is' : 'are'} out of the race.`);
     list();
   };
-  render();
-  pageOn(S, 'players', () => { list(); waitLine(); });
+  render(); early();
+  pageOn(S, 'players', () => { list(); waitLine(); early(); });
   pageOn(S, 'tick', list);
   pageOn(S, 'chat', (/** @type {Chat[]} */ log) => chatLines(log, S.pid));
   pageOn(S, 'yield', () => goLobby(app, S, "Another player has this lobby now, so you're in it as a guest."));
@@ -543,9 +554,14 @@ function hostLobby(app, S, note = '') {
     const t = /** @type {HTMLInputElement} */ (e.target);
     if (t.id === 'lb-place') change('place', t.value); else T.change(t);
   };
+  page.onkeydown = (e) => {
+    if (e.key !== 'Enter' || /** @type {HTMLElement} */ (e.target).id !== 'lb-find') return;
+    e.preventDefault(); q('#lb-found [data-v]')?.click();
+  };
   page.oninput = (e) => {
     const t = /** @type {HTMLInputElement} */ (e.target), u = ui(S);
     if (t.id === 'lb-name') typedName(S, me);
+    if (t.id === 'lb-find') return setHtml(q('#lb-found'), foundCourses(t.value));
     if (T.input(t)) return;
     if (t.id !== 'lb-lname') return;
     clearTimeout(u.lnameT);
@@ -566,6 +582,16 @@ function startHost(app, S) {
   runRace(app, { race, mode: 'player', multi: netHooks(race, S, { host: true, onLeave: leave }), onDone: () => { const L = S.live(); if (L instanceof HostSession) L.reopen(); goLobby(app, S); }, continueLabel: 'Back to the lobby', onQuit: leave });
 }
 
+/** the lobby's race begun on while everyone gets ready, once and again where it's changed
+ * @param {AnySession} S @param {Setup} s @param {Player[]} pl */
+function begin(S, s, pl) {
+  const c = courseById(s.place);
+  if (!c || s.kind === 'track') return;
+  const u = ui(S), n = fieldSize(s, pl), key = [s.place, s.div, n].join();
+  if (key === u.begun) return;
+  u.begun = key;
+  aheadSoon(() => ({ course: c, distance: raceDistance(c, s.div), n }), () => u.begun === key);
+}
 /** @param {Lobby} L @param {string} pid */
 const inRace = (L, pid) => L.pl.some((p) => p.pid === pid);
 /** (someone who came while a race is on isn't among its players: the host doesn't hear them until it's over)
@@ -616,12 +642,12 @@ function guestLobby(app, S, note = '') {
   };
   if (S.saidKicked) { out('The host took you out of that race.'); return; }
   if (S.saidGone) { out(goneLine(String(S.saidGone))); return; }
-  render();
+  render(); if (S.lobby) begin(S, S.lobby.setup, S.lobby.pl);
   let chatOn = S.lobby ? canChat(S.lobby, S.pid) : null;
   pageOn(S, 'lobby', (/** @type {Lobby} */ L) => {
     if (L.ph === 'race' && L.rid !== ui(S).lastRid && inRace(L, S.pid)) { startGuest(app, S, L); return; }
-    if (!q('#lb-players')) { render(); return; }
-    list(L); setHtml(q('#lb-setup'), setupFacts(L.setup, L.pl));
+    if (!q('#lb-players')) { render(); begin(S, L.setup, L.pl); return; }
+    begin(S, L.setup, L.pl); list(L); setHtml(q('#lb-setup'), setupFacts(L.setup, L.pl));
     /** @type {HTMLElement} */ (q('#lb-phase')).textContent = phaseLine(L, S.pid);
     setHtml(q('#lb-watch'), watchBtn(L, S.pid));
     const h = q('.band h2'); if (h) h.textContent = or(L.name, 'In the lobby');

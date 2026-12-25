@@ -5,15 +5,14 @@ import { COURSES, TRACKS, TRACK_EVENTS, eventName, xcDist, courseStats, raceDist
 import { NameBook } from '../sim/naming.js';
 import { Race } from '../sim/race.js';
 import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
-import { drawMap, drawProfile, preloadThumbs } from '../render/overview.js';
+import { drawMap, drawProfile, mapNear, preloadThumbs } from '../render/overview.js';
 import { runRace } from './raceScreen.js';
 import { factsRow } from './facts.js';
 import { RELAYS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, relayEventsFor } from '../sim/relay.js';
-import { courseRating, courseParts, secText, REF5K } from '../sim/rating.js';
-import { hasLidar, LIDAR_CREDIT, loadLidar } from '../render/lidar.js';
-import { warmWorkers } from '../render/buildPool.js';
+import { courseRating, courseRatingSteps, courseParts, secText, REF5K } from '../sim/rating.js';
+import { hasLidar, LIDAR_CREDIT } from '../render/lidar.js';
 import { preloadChase } from '../render/scene.js';
-import { aheadOf, stopAhead } from '../render/ahead.js';
+import { aheadRace } from './aheadMeet.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
@@ -25,6 +24,7 @@ import { CutRace, RULES as CUT_RULES, cutRule, roomFor, rulesText } from '../sim
 import { courseLook } from './look.js';
 import { $, $$, $opt, courseOf, DIVS, newAthlete } from './screenTypes.js';
 import { bandPage, onPage } from './pageKit.js';
+import { findBox, findCourses, foundLine } from './courseFind.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('./screenTypes.js').Tier} Tier */
@@ -56,6 +56,12 @@ const cardRating = (c, divKey) => {
   if (!rated.has(k)) { try { rated.set(k, courseRating(c, D)); } catch (e) { console.warn('course rating', e); rated.set(k, null); } }
   return rated.get(k) ?? null;
 };
+/** the same, a piece at a time @param {Course} c @param {DivKey} divKey */
+function* cardRatingSteps(c, divKey) {
+  const D = raceDistance(c, divKey);
+  if (!rated.has(`${c.id}|${D}`)) { try { yield* courseRatingSteps(c, D); } catch { /* cardRating says */ } }
+  return cardRating(c, divKey);
+}
 /** @param {ReturnType<typeof courseRating> | null} cr */
 const crateHtml = (cr) => (cr ? `<span class="crate" title="Slower than a track, for a 15:00 5K runner"><b>${secText(cr.sec5k)}</b> per 5K</span>` : '');
 /** @param {string} sel @param {DivKey} [divKey] */
@@ -64,6 +70,25 @@ const courseCards = (sel, divKey = 'hsB') => `<div class="courses">${COURSES.map
   // a rating not yet worked out is filled in after the page is up (all of them at once held the page up a second)
   return `<button class="ccard ${c.id === sel ? 'on' : ''}" data-course="${c.id}"><div class="thumb" style="background:${c.theme.grass}"><canvas data-map="${c.id}"></canvas></div><div class="meta"><h4>${esc(c.name)}</h4><div class="where">${esc(c.place)}</div><dl class="stats"><div><dt>Climb</dt><dd>${st.perKm} m/km</dd></div><div><dt>Mud</dt><dd>${Math.round(c.mud * 10)}/10</dd></div><div><dt>Race day</dt><dd>${c.temp}°C</dd></div></dl><div class="stats one" data-crate="${c.id}" data-div="${divKey}">${rated.has(k) ? crateHtml(rated.get(k) ?? null) : ''}</div></div></button>`;
 }).join('')}</div>`;
+/** the search over the cards @param {string} find what's typed */
+const finder = (find) => `<div class="cfind">${findBox('c-find', esc(find))}<span class="muted" id="c-found" role="status"></span></div>`;
+/** only the cards that fit what's typed @param {string} find */
+function sift(find) {
+  const found = findCourses(find), say = $opt('#c-found');
+  for (const b of $$('.ccard[data-course]')) {
+    const was = b.hidden, cv = b.querySelector('canvas');
+    b.hidden = !!found && !found.has(String(b.dataset.course));
+    // (its turn to be painted came while it was put away, which leaves it blank: painted now)
+    if (was && !b.hidden && cv && !cv.width) { delete cv.dataset.painted; thumbObs?.observe(cv); }
+  }
+  if (say) say.textContent = foundLine(find, found);
+}
+/** Enter in the search takes the first course found @param {KeyboardEvent} e @param {HTMLElement} t @param {string} find */
+function firstFound(e, t, find) {
+  if (e.key !== 'Enter' || t.id !== 'c-find' || !find.trim()) return;
+  e.preventDefault();
+  /** @type {HTMLElement | null} */ ($opt('.ccard[data-course]:not([hidden])'))?.click();
+}
 /** one job a moment, so the page stays live while they're done @param {(() => void)[]} jobs */
 let trickleGen = 0;
 /** (a new page's jobs stop the last page's; and none are done once the page is hidden: a race had started over them)
@@ -75,28 +100,45 @@ const trickle = (jobs) => {
 };
 /** @type {IntersectionObserver | null} */
 let thumbObs = null;
+/** what the first scroll of the page does */
+let scrolled = () => {};
 /** the course maps on the cards (lazy-loaded as cards near the viewport) and ratings for visible cards */
 const paintCourseThumbs = () => {
-  thumbObs?.disconnect();
+  thumbObs?.disconnect(); window.removeEventListener('scroll', scrolled, true);
   const cvs = $$('canvas[data-map]');
   /** @type {HTMLElement[]} */ const rateQueue = [];
   let rateTimer = 0;
+  /** the one being worked out @type {{ el: HTMLElement, g: ReturnType<typeof cardRatingSteps> } | null} */ let rating = null;
   const pumpRates = () => {
     rateTimer = 0;
     const t0 = performance.now();
-    while (rateQueue.length && performance.now() - t0 < 8) {
-      const el = rateQueue.shift();
-      if (!el?.isConnected || el.innerHTML) continue;
-      const c = COURSES.find((x) => x.id === el.dataset.crate);
-      if (c) el.innerHTML = crateHtml(cardRating(c, /** @type {DivKey} */ (el.dataset.div)));
+    while ((rating || rateQueue.length) && performance.now() - t0 < 8) {
+      if (!rating) {
+        const el = rateQueue.shift(), c = COURSES.find((x) => x.id === el?.dataset.crate);
+        if (!el?.isConnected || el.innerHTML || !c) continue;
+        rating = { el, g: cardRatingSteps(c, /** @type {DivKey} */ (el.dataset.div)) };
+      }
+      if (!rating.el.isConnected) { rating = null; continue; }
+      const r = rating.g.next();
+      if (r.done) { rating.el.innerHTML = crateHtml(r.value); rating = null; }
     }
-    if (rateQueue.length) rateTimer = window.setTimeout(pumpRates, 16);
+    if (rating || rateQueue.length) rateTimer = window.setTimeout(pumpRates, 16);
   };
+  /** maps to paint, one a task, so the page is up first and stays live @type {(() => void)[]} */ const mapQueue = [];
+  let mapTimer = 0;
+  const pumpMaps = () => { mapTimer = 0; mapQueue.shift()?.(); if (mapQueue.length) mapTimer = window.setTimeout(pumpMaps, 0); };
+  const mapLater = (/** @type {() => void} */ f) => { mapQueue.push(f); if (!mapTimer) mapTimer = window.setTimeout(pumpMaps, 0); };
   const paintOne = (/** @type {HTMLCanvasElement} */ cv) => {
     if (cv.dataset.painted) return true;
     if (!cv.isConnected || !cv.clientWidth || !cv.offsetParent) return false;
     cv.dataset.painted = '1';
-    drawMap(cv, courseOf(String(cv.dataset.map)), { casing: 'rgba(255,255,255,0.55)' });
+    const course = courseOf(String(cv.dataset.map)), opts = { casing: 'rgba(255,255,255,0.55)' };
+    let begun = false;
+    const draw = () => { if (!begun && cv.isConnected) { begun = true; drawMap(cv, course, opts); } };
+    const near = mapNear(cv, course, opts, () => { if (!begun) mapLater(draw); });
+    // (painted before: at once, so a page made again is never seen without them. A photograph on the way is given a moment:
+    // the map drawn in its place was thrown away as it came, and nine of them held the page up over half a second)
+    if (near === 2) draw(); else if (near) mapLater(draw); else setTimeout(() => { if (!begun) mapLater(draw); }, 250);
     const card = cv.closest('.ccard'), el = card?.querySelector('[data-crate]');
     if (el instanceof HTMLElement && !el.innerHTML) {
       rateQueue.push(el);
@@ -111,7 +153,7 @@ const paintCourseThumbs = () => {
         const cv = /** @type {HTMLCanvasElement} */ (e.target);
         if (paintOne(cv)) obs.unobserve(cv);
       }
-    }, { rootMargin: '600px' });
+    }, { root: $('#scr-page'), rootMargin: '600px' }); // (the page is what scrolls: a margin around the window alone counts for nothing inside it)
     for (const cv of cvs) thumbObs.observe(cv);
     // Paint any cards already visible once layout settles (handles screen-switch timing)
     requestAnimationFrame(() => {
@@ -121,9 +163,19 @@ const paintCourseThumbs = () => {
         const r = cv.getBoundingClientRect();
         if (r.width > 0 && r.bottom >= -600 && r.top <= vh + 600 && paintOne(cv)) thumbObs?.unobserve(cv);
       }
-      // Gently prefetch the remaining course thumbnails so scrolling shows images instantly
-      preloadThumbs(cvs.map((cv) => String(cv.dataset.map)));
     });
+    // The rest of the photographs once the page is scrolled, those from here on first, or after a while on it. (They
+    // were all fetched as it opened, 1.5 MB: on a slow phone the race itself was ready 2 to 3 seconds later for them.)
+    let begun = false;
+    const grid = /** @type {HTMLElement | null | undefined} */ (cvs[0]?.closest('.courses')); // (the first card may be put away: sift)
+    const rest = scrolled = () => {
+      if (begun || scrolled !== rest) return;
+      begun = true;
+      const at = Math.max(0, cvs.findIndex((cv) => cv.getBoundingClientRect().bottom > 0));
+      preloadThumbs([...cvs.slice(at), ...cvs.slice(0, at)].map((cv) => String(cv.dataset.map)), () => scrolled === rest && !!grid?.offsetParent);
+    };
+    window.addEventListener('scroll', rest, { once: true, capture: true, passive: true });
+    setTimeout(() => { if (grid?.offsetParent) rest(); }, 6000);
   } else {
     trickle(cvs.map((cv) => () => { paintOne(/** @type {HTMLCanvasElement} */ (cv)); }));
   }
@@ -222,17 +274,22 @@ function summary(st, { tier, trk, rel, f }) {
 /** @param {App} app @param {{ course?: string, track?: string }} [preset] */
 export function quickRace(app, preset = {}) {
   const st = quickState(store.get('harrier.quick') ?? {}, preset);
-  let early = 0;
+  let early = 0, cardsOf = '', find = '';
   const render = () => {
     const s = settle(st), { tier, trk, fields, evs, rels, rel, f } = s, ev = String(st.ev[tier]);
     const seg = (/** @type {string} */ k, /** @type {string} */ label, /** @type {[string | number, string][]} */ opts) => `<div><span class="label">${label}</span><div class="seg" data-k="${k}">${opts.map(([v, txt]) => `<button data-v="${v}" class="${String(v) === String(st[/** @type {keyof QuickState} */ (k)]) ? 'on' : ''}">${txt}</button>`).join('')}</div></div>`;
     const evBtns = (/** @type {(string | number)[]} */ xs, /** @type {(x: any) => string} */ txt, /** @type {(x: any) => string} */ title) => xs.map((d) => `<button data-v="${d}" class="${ev === String(d) ? 'on' : ''}"${title(d)}>${txt(d)}</button>`).join('');
+    // (another course picked, or a setting that says nothing on the cards: the same cards, their maps drawn already)
+    const cards = trk ? 'track' : `xc ${st.div}`, same = cards === cardsOf && app.pageKey === 'quick' && !!$opt('#scr-page.on .courses');
+    cardsOf = cards;
     const strs = Object.entries(STRENGTHS).filter(([, t]) => trk || !t.track);
+    let cardsHtml = '<div class="courses"></div>';
+    if (!same) cardsHtml = trk ? trackCards(st.track) : courseCards(st.course, st.div);
     bandPage(app, {
-      crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Quick race',
+      crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Quick race', keep: same ? '.courses' : '',
       head: '<p class="lead">A one-off race, with everyone starting fresh.</p>', style: 'display:grid;gap:30px', screen: 'quick',
       bandStyle: courseLook(courseOf(trk ? st.track : st.course)),
-      body: `<div><div class="seg" data-k="kind" style="margin-bottom:14px"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div><span class="label">${trk ? 'Stadium' : 'Course'}</span>${trk ? trackCards(st.track) : courseCards(st.course, st.div)}</div>
+      body: `<div><div class="seg" data-k="kind" style="margin-bottom:14px"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div><span class="label">${trk ? 'Stadium' : 'Course'}</span>${trk ? '' : finder(find)}${cardsHtml}</div>
         <div class="grid2">
           <div style="display:grid;gap:18px;align-content:start">${seg('div', 'Division', Object.entries(DIVS).map(([k, d]) => [k, esc(d.short)]))}
             ${trk ? `<div><span class="label">Event</span><div class="seg" data-k="event">${evBtns(evs, evShort, (d) => ` title="${eventName(d)}"`)}</div></div><div><span class="label">Relays</span><div class="seg" data-k="event">${evBtns(rels, relayShort, () => '')}</div></div>` : ''}
@@ -245,7 +302,9 @@ export function quickRace(app, preset = {}) {
             ${rel ? '' : playersBlock(st, trk)}</div></div>
         <div class="q-go"><button class="btn go" id="q-go">To the start line</button><span id="q-sum"></span></div>`,
     });
-    paintCourseThumbs();
+    if (same) for (const b of $$('.ccard')) b.classList.toggle('on', (b.dataset.course ?? b.dataset.track) === (trk ? st.track : st.course));
+    else paintCourseThumbs();
+    if (!trk) sift(find);
     $('#q-sum').innerHTML = factsRow(summary(st, s));
     // (a hand on the way to the start line: the course picked is fetched now, if it wasn't when it was picked)
     const go = $('#q-go'), ahead = () => { if (st.kind !== 'track') ready(st); };
@@ -277,7 +336,7 @@ export function quickRace(app, preset = {}) {
       }
     }
     render();
-  } });
+  }, input: (t) => { if (t.id === 'c-find') sift(find = t.value); }, key: (e, t) => firstFound(e, t, find) });
 }
 
 /**
@@ -288,15 +347,13 @@ export function quickRace(app, preset = {}) {
  */
 function ready(st) {
   const id = st.course, course = courseOf(id), tier = DIVS[st.div].tier;
-  loadLidar(id); preloadChase(); warmWorkers();
-  if (!course || st.players > 1) return;
+  if (!course) return;
   const f = fieldsFor(tier, false, course).find((x) => x.k === st.field) ?? FIELDS[tier][1];
-  aheadOf(/** @type {any} */ (course), raceDistance(course, st.div), f.n * (tier === 'pro' ? 6 : 7));
+  aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) });
 }
 
 /** @param {App} app @param {QuickState} st */
 function start(app, st) {
-  stopAhead(); // (the race makes the rest itself)
   const rng = new RNG(), div = DIVS[st.div], tier = div.tier, trk = st.kind === 'track', ev = st.ev[tier];
   if (trk && isRelay(ev)) {
     const course = /** @type {Course} */ (courseOf(st.track)), L = BASE_LEVEL[tier] + (RELAY_FIELDS[st.field]?.lvl ?? 0) + levelOff(st.level);
@@ -387,6 +444,7 @@ export function trackField(rng, ev, tier, opts) {
 const SURFACE = { grass: '#6f9a45', dirt: '#b38a5c', woods: '#556b3a', mud: '#5b4330', paved: '#8a8a8a', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 /** @param {App} app @param {string} [sel] */
 export function atlas(app, sel = 'vcp') {
+  let find = '';
   const render = () => {
     const c = courseOf(sel);
     if (!c) return;
@@ -412,7 +470,7 @@ export function atlas(app, sel = 'vcp') {
           <div class="muted" style="font-size:14px">${Object.entries(surf).map(([k, v]) => `${/** @type {Record<string, { label: string }>} */ (TERRAIN)[k].label} ${Math.round((v / c.lap) * 100)}%`).join(', ')}</div>
           <div class="btn-row" style="margin-top:18px"><button class="btn go" data-race="${c.id}">Race here</button></div></div></div>
         <div><span class="label">Elevation, one lap</span><div style="background:var(--board);height:190px;position:relative;padding:0"><canvas id="a-prof" style="position:absolute;inset:8px 12px;width:calc(100% - 24px);height:calc(100% - 16px)"></canvas></div></div>
-        <div><span class="label">All courses</span>${courseCards(sel)}</div>`,
+        <div><span class="label">All courses</span>${finder(find)}${courseCards(sel)}</div>`,
     });
     requestAnimationFrame(() => {
       const map = /** @type {HTMLCanvasElement | null} */ ($opt('#a-map'));
@@ -421,11 +479,12 @@ export function atlas(app, sel = 'vcp') {
       if (prof) drawProfile(prof, { course: c, labels: true, axis: true, surface: true, bg: '#0c0d0c' });
     });
     paintCourseThumbs();
+    sift(find);
   };
   render();
   onPage({ click: (b) => {
     if (b.dataset.nav === 'home') app.home();
     else if (b.dataset.race) quickRace(app, { course: b.dataset.race });
     else if (b.dataset.course) { sel = b.dataset.course; render(); window.scrollTo(0, 0); $('#scr-page').scrollTop = 0; }
-  } });
+  }, input: (t) => { if (t.id === 'c-find') sift(find = t.value); }, key: (e, t) => firstFound(e, t, find) });
 }
