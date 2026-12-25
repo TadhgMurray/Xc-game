@@ -62,7 +62,7 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
  *   setGfx?: () => void, hud?: (dt: number) => void, frame?: (dt: number) => void, advance?: (dt: number) => void,
  *   warmUp?: () => boolean, draw?: (dt: number) => void, scenes?: () => Scene[] | undefined, localDone?: () => boolean, doneHtml?: () => string | null,
  *   evText?: (ev: import('../sim/types.js').LogEvent) => string | null | undefined, menu?: () => void, onGo?: () => boolean,
- *   canFinish?: () => boolean, ended?: () => void, spectate?: () => void, cleanup?: () => void, resize?: () => void }} Hooks
+ *   canFinish?: () => boolean, hold?: () => void, ended?: () => void, spectate?: () => void, cleanup?: () => void, resize?: () => void }} Hooks
  * @typedef {{ race: Race, mode?: Mode, myTeam?: string | null, multi?: Hooks | null, speed?: number,
  *   coach?: { id: string, left: () => number, call?: (type: 'push' | 'settle') => void, intro?: string },
  *   again?: { same: (last: LastRun | null) => void } & Pick<import('./results.js').Again, 'fresh' | 'share' | 'note'>, quitLabel?: string, straight?: boolean, last?: LastRun | null,
@@ -637,8 +637,7 @@ export class RaceView {
     if (this.running || (this.mp?.canFinish && !this.mp.canFinish())) return;
     this.state.pendingCountdown = false;
     this.state.paused = true; autoRest(this.race);
-    // (online, at once: the others' games are sent the race as it stands, and never saw it hurried on)
-    if (this.mp?.canFinish) { this.race.simulateToEnd(0.25); this.end(); return; }
+    this.mp?.hold?.(); // (online: the others are told of it as it stands until the results are in)
     this.running = true;
     cancelAnimationFrame(this.state.raf); // (the picture stays: drawing it over and over took most of the time)
     const { tape } = this;
