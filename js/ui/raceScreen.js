@@ -58,8 +58,11 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
  *   canFinish?: () => boolean, ended?: () => void, spectate?: () => void, cleanup?: () => void, resize?: () => void }} Hooks
  * @typedef {{ race: Race, mode?: Mode, myTeam?: string | null, multi?: Hooks | null, speed?: number,
  *   coach?: { id: string, left: () => number, call?: (type: 'push' | 'settle') => void, intro?: string },
+ *   again?: { same: (last: LastRun | null) => void } & Pick<import('./results.js').Again, 'fresh' | 'share' | 'note'>, quitLabel?: string, straight?: boolean, last?: LastRun | null,
  *   onDone?: (race: Race) => void, onQuit?: () => void, continueLabel?: string,
- *   onEnd?: (race: Race) => void }} RaceOpts onEnd: the moment the race is over, before its results (to save it)
+ *   onEnd?: (race: Race) => void }} RaceOpts onEnd: the moment the race is over, before its results (to save it);
+ * again: the results' Run it again and New field (ui/quick.js), or the race of the day's (ui/daily.js); quitLabel: what leaving the race is called; straight: to the line with no start sheet; last: the ghost is this run
+ * @typedef {{ run: import('../game/ghost.js').Run, on: boolean }} LastRun your last run of this very race, and whether its ghost is shown
  */
 
 /** @param {App} app @param {RaceOpts} opts */
@@ -347,19 +350,23 @@ export class RaceView {
   setupGhost() {
     const { race } = this, on = this.mode === 'player' && !this.mp && offersGhost(race);
     this.rec = on ? new Recorder(race) : null;
-    this.best = on ? bestRun(race) : null;
+    /** @type {LastRun | null} run again: your last run is the ghost */ this.last = on ? this.opts.last ?? null : null;
+    this.best = this.last?.run ?? (on ? bestRun(race) : null);
     this.applyGhost();
   }
   applyGhost() {
-    this.ghost = this.rec && this.best && ghostOn() ? new Ghost(this.race, this.best) : null;
+    this.ghost = this.rec && this.best && this.ghostWanted() ? new Ghost(this.race, this.best, this.last ? 'LAST RUN' : undefined) : null;
     this.scene.ghost = this.ghost?.to(this.race.t) ?? null;
   }
+  /** (run again: on till you turn it off for these runs, whatever the setting) */
+  ghostWanted() { return this.last ? this.last.on : ghostOn(); }
   /** @param {string} v */
   pickGhost(v) {
-    setGhost(v === 'on'); this.applyGhost();
+    if (this.last) this.last = { ...this.last, on: v === 'on' }; else setGhost(v === 'on');
+    this.applyGhost();
     for (const x of $$('[data-ghost]', this.root)) x.classList.toggle('on', x.dataset.ghost === v);
   }
-  ghostPick() { return this.rec ? { on: ghostOn(), best: this.best?.T ?? null } : null; }
+  ghostPick() { return this.rec ? { on: this.ghostWanted(), best: this.best?.T ?? null, last: !!this.last } : null; }
   applyFps() {
     const n = $opt('#h-fps', this.root);
     if (n) { n.hidden = !this.showFps; if (!this.showFps) n.textContent = ''; }
@@ -538,6 +545,7 @@ export class RaceView {
     if (!state.paused) { this.closeOverlay(); if (state.playerDoneShown && !state.spectating) this.playerDone(); return; }
     const { race, mode, scene } = this;
     const ov = this.overlay(pauseHtml(race, mode === 'player' ? this.controlsSec() : '', mode === 'player' ? this.steerMode : null, this.showFps, this.ghostPick()));
+    if (this.opts.quitLabel) $('[data-o=quit]', ov).textContent = this.opts.quitLabel;
     ov.onclick = (e) => {
       const o = hit(e, '[data-o]')?.dataset.o;
       if (o === 'resume') this.togglePause();
@@ -554,6 +562,7 @@ export class RaceView {
     return top + (race.watch && race.player ? watchBrief(race, race.player, rv) : '');
   }
   startSequence() {
+    if (this.opts.straight) { if (!this.mp?.onGo?.()) this.countdown(); return; } // (run again: you've read the sheet)
     const player = this.mode === 'player';
     const intro = this.overlay(startHtml(this.race, { brief: this.brief(), how: MODE_HOW[this.mode](this), assist: player ? this.assist : null,
       steer: player ? this.steerMode : null, showFps: this.showFps, ghost: this.ghostPick(), sim: !player }));
@@ -599,12 +608,14 @@ export class RaceView {
     this.state.ended = true; this.cleanup(); this.mp?.ended?.();
     const { app, race, mode, myTeam, opts } = this;
     opts.onEnd?.(race);
-    showResults(app, race, { mode, myTeam, focusId: this.coachR?.ath.id, notes: this.notes(), onContinue: opts.onDone, continueLabel: opts.continueLabel });
+    showResults(app, race, { mode, myTeam, focusId: this.coachR?.ath.id, notes: this.notes(), onContinue: opts.onDone, continueLabel: opts.continueLabel, again: opts.again && againButtons(opts.again, this.lastRun()) });
   };
+  /** your run of this race for Run it again's ghost (the one before, when this wasn't run to the line) @returns {LastRun | null} */
+  lastRun() { const run = this.rec?.run ?? this.last?.run; return run ? { run, on: this.last?.on ?? true } : null; }
   /** lines of this screen's own for the results */
   notes() {
     const run = this.rec?.run;
-    return [...(this.rival?.lines() ?? []), ...(this.targets?.lines() ?? []), ...(run && this.ghost ? [ghostLine(this.ghost.run, run.T)] : [])];
+    return [...(this.rival?.lines() ?? []), ...(this.targets?.lines() ?? []), ...(run && this.ghost ? [ghostLine(this.ghost.run, run.T, !!this.last)] : [])];
   }
   cleanup = () => {
     const { root } = this;
@@ -922,6 +933,10 @@ export class RaceView {
     };
   }
 }
+
+/** the results' buttons (made here, so they don't hold on to the race's screen)
+ * @param {NonNullable<RaceOpts['again']>} again @param {LastRun | null} last */
+const againButtons = (again, last) => ({ ...again, same: () => again.same(last), ghost: !!last?.on });
 
 /** how long (ms) the board stays where you scrolled it before it goes back to your row */
 const BOARD_HOLD = 6000;

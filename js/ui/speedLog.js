@@ -14,7 +14,7 @@ const LONG = 64;
 
 /** What a frame's numbers are read from: a Scene, as much of it as is used. @typedef {{
  *   pp: { n: number, bt: number, shown: number } | null,
- *   gq: { gl: unknown, lost: boolean } | null,
+ *   gq: { gl: unknown, lost: boolean } | null, oneWay?: string,
  *   chase: { glv?: { gl: WebGL2RenderingContext, copies: number, flushes: number, softGL: boolean, lost: boolean } | null } | null }} Seen */
 
 const f32 = () => new Float32Array(ROWS);
@@ -31,6 +31,8 @@ export class SpeedLog {
     this.made = f32(); this.madeMs = f32(); this.people = f32();
     /** copies of the 3D picture onto the 2D canvas, the whole one and each part after it, and flushes of its sprites */
     this.copies = f32(); this.flushes = f32();
+    /** with ?onegl=1, how each was put together: 'one', or why not in the one context (Scene.oneGo); else ''
+     * @type {string[]} */ this.way = Array(ROWS).fill('');
     /** GPU ms: the 3D picture, the palette pass (NaN: not timed) */ this.gpu3 = f32(); this.gpuP = f32();
     /** garbage collected in it, and the MB the heap fell */ this.gc = new Uint8Array(ROWS); this.drop = f32();
     this.copy0 = 0; this.flush0 = 0;
@@ -119,6 +121,7 @@ export class SpeedLog {
       if (g) { copies += g.copies; flushes += g.flushes; }
     }
     this.clock[k] = clock; this.dist[k] = dist; this.speed[k] = speed;
+    this.way[k] = scenes[0].oneWay ?? '';
     this.made[k] = made; this.madeMs[k] = ms; this.people[k] = people;
     // (counted from the view's making: a view made again starts over)
     this.copies[k] = Math.max(0, copies - this.copy0); this.flushes[k] = Math.max(0, flushes - this.flush0);

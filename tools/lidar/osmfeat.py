@@ -19,7 +19,7 @@ Writes OSM = { roads: [[kind, width, flags, x0, y0, x1, y1, ...]], blds: [[heigh
   rails: [[flags, x0, y0, ...]] (only when there are any) }, coordinates rounded to 0.1 m;
 flags: 1 one-way, 2 a bridge (its height from its ends, not the land under it).
 """
-import argparse, json, math
+import os, time, urllib.error, argparse, json, math
 import xml.etree.ElementTree as ET
 import numpy as np
 from scipy.spatial import cKDTree
@@ -184,8 +184,16 @@ def water():
             if t.get('type') == 'multipolygon' and is_w(t): rels[r.get('id')] = [(m.get('ref'), m.get('role')) for m in r.iter('member') if m.get('type') == 'way']
     for rid, ms in rels.items():  # (a river's shore is cut into ways, some of them outside the tiles)
         if all(w in ways and all(n in nodes for n in ways[w][0]) for w, _ in ms): continue
-        q = urllib.request.Request(f'https://api.openstreetmap.org/api/0.6/relation/{rid}/full', headers={'User-Agent': 'harrier-course-tool/1.0'})
-        read(ET.fromstring(urllib.request.urlopen(q, timeout=120).read()))
+        f = os.path.join(os.path.dirname(o.osm[0]) or '.', f'{o.id}.rel{rid}.osm')  # (kept: asked for once)
+        if not os.path.exists(f):
+            q = urllib.request.Request(f'https://api.openstreetmap.org/api/0.6/relation/{rid}/full', headers={'User-Agent': 'harrier-course-tool/1.0'})
+            for k in range(6):
+                try: raw = urllib.request.urlopen(q, timeout=120).read(); break
+                except urllib.error.HTTPError as ex:
+                    if ex.code != 429 or k == 5: raise
+                    time.sleep(20 * (k + 1))
+            open(f, 'wb').write(raw); time.sleep(1)
+        read(ET.parse(f).getroot())
     line = lambda w: LineString([nodes[n] for n in ways[w][0]])
     polys = []
     for w, (refs, t) in ways.items():

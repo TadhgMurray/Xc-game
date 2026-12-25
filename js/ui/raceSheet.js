@@ -167,9 +167,9 @@ export const steerPicker = (cur) => chips('Steering', 'steermode', [['manual', '
 /** Optional live FPS counter in the race HUD. @param {boolean} on */
 export const fpsPicker = (on) => chips('FPS counter', 'fps', [['off', 'Off', 'Hidden'], ['on', 'On', 'Show live FPS and ms']], on ? 'on' : 'off');
 
-/** Your best run here, to race (js/game/ghost.js). @typedef {{ on: boolean, best: number | null }} GhostPick @param {GhostPick} g */
-export const ghostPicker = ({ on, best }) => chips('Ghost', 'ghost', [['off', 'Off', 'Not shown'],
-  ['on', 'On', best == null ? 'Finish here once to set it' : `Race your best here, ${fmtTime(best)}`]], on ? 'on' : 'off');
+/** Your best run here (or your last, on Run it again), to race (js/game/ghost.js). @typedef {{ on: boolean, best: number | null, last?: boolean }} GhostPick @param {GhostPick} g */
+export const ghostPicker = ({ on, best, last = false }) => chips('Ghost', 'ghost', [['off', 'Off', 'Not shown'],
+  ['on', 'On', best == null ? 'Finish here once to set it' : `Race your ${last ? 'last run' : 'best here'}, ${fmtTime(best)}`]], on ? 'on' : 'off');
 
 /** @param {Race} race @param {Runner} P */
 export const doneHtml = (race, P) => `<div class="card done"><h3><span class="lcd">${ordinal(P.place)}</span> <span class="lcd">${fmtTime(P.time)}</span></h3><p>${P.place === 1 ? 'You won.' : `${fmtTime((P.time ?? 0) - (race.results()[0].r.time ?? 0))} behind the winner.`} ${race.runners.length - race.finishers.length} still running.</p>

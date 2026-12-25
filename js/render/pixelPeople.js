@@ -47,7 +47,7 @@ const AHEAD_FRAMES = 180, AHEAD_PX = 6e6;
 const FAN_FRAMES = 300;
 /**
  * A sprite to make ahead: its cache key and size (fine pixels a meter), box, what it is and supersampling.
- * @typedef {{ key: string, k: number, box: number[], spec: Spec, o: { ss: number, cover: number }, guess?: number }} Plan guess: 1 if it is less sure to be wanted
+ * @typedef {{ key: string, k: number, box: number[], spec: Spec, o: { ss: number, cover: number }, guess?: number, near?: boolean }} Plan guess: 1 if it is less sure to be wanted, near: a fan's, near enough to be drawn in full
  */
 /** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], at: number }} Ahead pixels made ahead, and the frame they were made */
 let nextId = 1;
@@ -89,9 +89,17 @@ let wOff = typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefine
 /** jobs sent: who asked, and for which sprite @type {Map<number, { pp: PixelPeople, key: string }>} */
 const jobs = new Map();
 let jobSeq = 0;
+/** which go to the worker first: runners' surest, then the fans near enough to need one of their own (fan: made there and
+ * then if it isn't ready), runners' other ones, the rest of the fans @param {Plan} p */
+const rank = (p) => {
+  if (p.spec.kind === 'b') return p.guess ? 2 : 0;
+  return p.near ? 1 : 3;
+};
 /** at most this many sprites on the worker at once for a view (each well under a millisecond): what is asked for is
  * never long out of date when it is made */
 const IN_FLIGHT = 96;
+/** and so many more of near fans: with the worker full of runners (at 32x it nearly always is) none were asked for */
+const NEAR_MORE = 24;
 /** the worker's script: as the page names it (the build gives it a version: scripts/build.mjs), else beside main.js */
 function spriteWorkerUrl() {
   const el = typeof document !== 'undefined' ? document.getElementById('sprite-worker') : null;
@@ -174,8 +182,8 @@ export class PixelPeople {
     /** @type {Plan[]} the fans this frame will most likely want next, to the worker once it is drawn */
     this.sends = [];
     this.sendQ = false; // (sent once it is drawn)
-    /** @type {Map<number, { k: number, dir: number, code: number }>} each fan's size when last drawn, which way it was
-     * going, and the size and moment of the cheer last planned from */
+    /** @type {Map<number, { k: number, dir: number, code: number, z: number, no: number }>} each fan's size when last
+     * drawn, which way it was going, the size and moment of the cheer last planned from, and 1 / their size in frame no */
     this.fanK = new Map();
     this.frameNo = 0;
   }
@@ -254,7 +262,7 @@ export class PixelPeople {
    */
   plan(plan) {
     const toW = this.toWorker(plan.spec.kind);
-    if (!this.planning(plan.spec.kind) || !this.wanting(plan.key)) return;
+    if (!this.planning(plan.spec.kind, plan.near) || !this.wanting(plan.key)) return;
     // (a fan's to the worker once the frame is drawn, the nearest first; else made here in the page's spare time)
     if (toW) { this.sends.push(plan); if (!this.sendQ) { this.sendQ = true; queueMicrotask(() => this.send()); } return; }
     this.plans.push(plan);
@@ -267,20 +275,20 @@ export class PixelPeople {
   /**
    * whether sprites of this kind are planned this frame: on the worker, while it has room for more; else not while the
    * spare time asked for a frame or more ago hasn't come (a page with none to spare does no more work for it), nor
-   * where there is no asking for it @param {string} kind
+   * where there is no asking for it @param {string} kind @param {boolean} [near] a near fan's
    */
-  planning(kind) {
-    if (this.toWorker(kind)) return this.going.size < IN_FLIGHT;
+  planning(kind, near = false) {
+    if (this.toWorker(kind)) return this.going.size < IN_FLIGHT + (near ? NEAR_MORE : 0);
     return !!globalThis.requestIdleCallback && (!this.idle || this.idleAt === this.frameNo);
   }
   /** this frame's runners and fans to the worker, runners first then nearest first, as many as it has room for */
   send() {
     this.sendQ = false;
     const P = this.sends, w = spriteWorker();
-    P.sort((a, b) => (a.spec.kind === 'b' ? 0 : 1) - (b.spec.kind === 'b' ? 0 : 1) || (a.guess ?? 0) - (b.guess ?? 0) || b.k - a.k);
-    for (let i = 0; w && i < P.length && this.going.size < IN_FLIGHT; i++) {
+    P.sort((a, b) => rank(a) - rank(b) || b.k - a.k);
+    for (let i = 0; w && i < P.length; i++) {
       const p = P[i];
-      if (this.cache.has(p.key) || this.ahead.has(p.key) || this.going.has(p.key)) continue;
+      if (this.going.size >= IN_FLIGHT + (p.near ? NEAR_MORE : 0) || this.cache.has(p.key) || this.ahead.has(p.key) || this.going.has(p.key)) continue;
       const id = ++jobSeq;
       try { w.postMessage({ id, box: p.box, f: this.f, o: p.o, sun: this.sc.sunDir ?? 1, spec: p.spec }); }
       catch { continue; } // (something in it that can't be sent: made here when it's wanted)
@@ -581,24 +589,28 @@ export class PixelPeople {
     if (!spr) return false;
     if (spr === last) last.seen = this.frameNo;
     this.put(ctx, spr, x, y, kTrue);
-    if (!sp.sign && !this.tooBig(kArt)) this.planFan(sp, k, fr, keyAt, specAt);
+    if (!sp.sign && !this.tooBig(kArt)) this.planFan(sp, [k, fr, kTrue], keyAt, specAt);
     return true;
   }
   /**
    * What a fan will want next, planned (as planNext a runner's): the next size the way they're going (the lens coming
    * up on them), and the next moment of their cheer. Not the man with the sign: his board's lettering is the page's.
-   * @param {Fan} sp @param {number} k @param {number} fr @param {(kk: number, at: number) => string} keyAt
+   * @param {Fan} sp @param {number[]} at [k, fr, kTrue] their size, the moment of their cheer, and their size to the pixel
+   * @param {(kk: number, at: number) => string} keyAt
    * @param {(kk: number, at: number) => Spec} specAt
    */
-  planFan(sp, k, fr, keyAt, specAt) {
+  planFan(sp, [k, fr, kTrue], keyAt, specAt) {
     const f = this.f, cheer = sp.cheer > 0.4, code = k * 8 + (cheer ? fr : 0);
     let m = this.fanK.get(sp.seed);
+    // (how much nearer they came since last frame: 1 / size goes evenly, as they stand still)
+    const z = 1 / kTrue, v = m?.no === this.frameNo - 1 ? z - m.z : 0;
+    if (m) { m.z = z; m.no = this.frameNo; }
     if (m?.code === code) return; // (planned already at this size and moment)
     if (!m) {
-      m = { k, dir: 0, code: -1 }; this.fanK.set(sp.seed, m);
+      m = { k, dir: 0, code: -1, z, no: this.frameNo }; this.fanK.set(sp.seed, m);
       if (this.fanK.size > 3000) for (const s of this.fanK.keys()) { this.fanK.delete(s); if (this.fanK.size <= 2400) break; }
     } else if (m.k !== k) { m.dir = Math.sign(k - m.k); m.k = k; }
-    if (!this.planning('f')) return;
+    if (!this.planning('f', (k / f) * sp.h >= 6)) return;
     m.code = code;
     const dir = m.dir;
     const box = (/** @type {number} */ kk) => boxFor(kk, f, 1.5, sp.h + 0.6);
@@ -606,7 +618,16 @@ export class PixelPeople {
     for (let kk = k, i = 0; dir && i < 2; i++) {
       kk = this.nextBand(kk / f, dir) * f;
       if (!(kk > 0) || this.tooBig(kk / f)) break;
-      this.plan({ key: keyAt(kk, fr), k: kk, box: box(kk), spec: specAt(kk, fr), o: this.ss(kk) });
+      this.plan({ key: keyAt(kk, fr), k: kk, box: box(kk), spec: specAt(kk, fr), o: this.ss(kk), near: (kk / f) * sp.h >= 6 });
+    }
+    // (at 32x they come up more than two sizes in a frame or two: the sizes they'll be at then, too)
+    const two = dir > 0 ? this.nextBand(this.nextBand(k / f, 1), 1) * f : 0;
+    for (let n = 2, was = two; two && v < 0 && n <= 4; n++) {
+      const t = z + v * n, kk = t > 0 && !this.tooBig(1 / t / f) ? pband(1 / t / f) * f : 0;
+      if (!kk) break;
+      if (kk <= was) continue;
+      was = kk;
+      this.plan({ key: keyAt(kk, fr), k: kk, box: box(kk), spec: specAt(kk, fr), o: this.ss(kk), near: (kk / f) * sp.h >= 6 });
     }
     // (at 8x and over they hold one moment of it: fan)
     if (cheer && !(this.sc.timeScale >= 8)) this.plan({ key: keyAt(k, (fr + 1) % 6), k, box: box(k), spec: specAt(k, (fr + 1) % 6), o: this.ss(k) });

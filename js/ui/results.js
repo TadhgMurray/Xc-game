@@ -17,6 +17,7 @@ import { teamScores, $canvas } from './screenTypes.js';
 import { bandPage, tableHtml } from './pageKit.js';
 import { breakdown, debrief } from '../sim/moments.js';
 import { shoutLines } from '../sim/coachSpot.js';
+import { copyLine } from './copyLine.js';
 import { teamStandings, TRACK_POINTS } from '../game/multi.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
@@ -27,7 +28,9 @@ import { teamStandings, TRACK_POINTS } from '../game/multi.js';
 /** @typedef {import('./screenTypes.js').Ratings} Ratings */
 /**
  * @typedef {{ mode?: string, myTeam?: string | null, focusId?: string | null, onContinue?: (race: Race) => void,
- *   continueLabel?: string, notes?: Line[] }} ResultsOpts notes: the race screen's own lines (your ghost)
+ *   continueLabel?: string, notes?: Line[], again?: Again }} ResultsOpts notes: the race screen's own lines (your ghost)
+ * @typedef {{ same: () => void, fresh?: () => void, share?: () => string, note?: () => string, ghost: boolean }} Again the same race again (ghost: your
+ * last run in it), or a new one like it; the race of the day has a line to copy (share) and says what counted (note) instead
  */
 
 /** The race opens with part of a lap (a 5000 with 200 m), which is no lap split. @param {Race} race */
@@ -150,8 +153,12 @@ function photoCaption([a, b]) {
   return `${shortName(a.ath)} takes ${ordinal(a.place)} ${by} from ${shortName(b.ath)}. ${shortName(a.ath)} ${finishHow(a)}; ${shortName(b.ath)} ${finishHow(b)}.`;
 }
 
-/** @param {string | number} place @param {string} sup @param {string} big @param {string} facts @param {string} label */
-export const heroHtml = (place, sup, big, facts, label) => `<div class="res-hero"><div class="place">${place}<sup>${sup}</sup></div><div><div class="time">${big}</div>${facts}</div><div class="btn-row"><button class="btn go" id="res-go">${esc(label)}</button></div></div>`;
+/** the way on from the results; after a quick race of your own, Run it again and New field first @param {string} id @param {string} label @param {Again} [again] */
+export const goHtml = (id, label, again) => (again ? '<button class="btn go" data-again="same">Run it again</button>' : '')
+  + (again?.fresh ? '<button class="btn" data-again="fresh">New field</button>' : '') + (again?.share ? '<button class="btn" data-again="share">Copy result</button>' : '')
+  + `<button class="btn${again ? '' : ' go'}" id="${id}">${esc(label)}</button>`;
+/** @param {string | number} place @param {string} sup @param {string} big @param {string} facts @param {string} go its buttons (goHtml) */
+export const heroHtml = (place, sup, big, facts, go) => `<div class="res-hero"><div class="place">${place}<sup>${sup}</sup></div><div><div class="time">${big}</div>${facts}</div><div class="btn-row">${go}</div></div>`;
 
 /** @param {Race} race @param {'mi' | 'km'} pu */
 function paceFn(race, pu) {
@@ -167,30 +174,37 @@ function sheetOf(race, o) {
   try { rr = (race._ratings ??= rateRace(race)); } catch (e) { console.warn('ratings', e); }
   const rtOf = (/** @type {Runner} */ r) => rr?.by.get(r.ath.id) ?? null;
   const focus = P ?? (myTeam ? res.find((x) => x.r.teamId === myTeam)?.r : null) ?? W;
-  return { race, res, W, P, myTeam, pu, paceOf: paceFn(race, pu), rr, rtOf, myRt: P ? rtOf(P) : null, focus, label: o.continueLabel ?? 'Continue' };
+  return { race, res, W, P, myTeam, pu, paceOf: paceFn(race, pu), rr, rtOf, myRt: P ? rtOf(P) : null, focus, label: o.continueLabel ?? 'Continue', again: o.again };
 }
 /** @typedef {ReturnType<typeof sheetOf>} Sheet */
 
 /** @param {Sheet} S */
-function playerHero({ res, P, W, paceOf, label, myRt }) {
+function playerHero({ res, P, W, paceOf, label, myRt, again }) {
   const p = /** @type {Runner} */ (P), pt = p.time ?? 0;
   const ahead = res[1] ? `by ${fmtGap((res[1].r.time ?? 0) - pt)}` : 'on your own';
   const gap = p.place === 1 ? ahead : `+${fmtGap(pt - (W.time ?? 0))} to ${shortName(W.ath)}`;
   /** @type {import('./facts.js').Fact[]} */
   const rt = myRt ? [['Rating', `${myRt.pts}, worth ${flatText(myRt)} on a flat track`]] : [];
-  return heroHtml(p.place, sup(p.place), fmtTime(p.time), factsRow([[p.place === 1 ? 'Winner' : 'Behind the winner', gap], ['Average', paceOf(pt)], ...rt]), label);
+  return heroHtml(p.place, sup(p.place), fmtTime(p.time), factsRow([[p.place === 1 ? 'Winner' : 'Behind the winner', gap], ['Average', paceOf(pt)], ...rt]) + againNote(res, p, again), goHtml('res-go', label, again));
+}
+/** Why you'd run it again: how close the next place was. @param {{ r: Runner }[]} res @param {Runner} p @param {Again} [again] */
+function againNote(res, p, again) {
+  if (!again) return '';
+  if (again.note) return `<p class="again-note">${esc(again.note())}</p>`;
+  const a = res[p.place - 2]?.r, gap = a ? `${fmtGap((p.time ?? 0) - (a.time ?? 0))} s from ${ordinal(p.place - 1)}. ` : '';
+  return `<p class="again-note">${gap}Run it again: same field, same weather${again.ghost ? ', your last run alongside' : ''}.</p>`;
 }
 /**
  * Two or more of you in one race on one screen: each of you, best placed first (only the first
  * player's place and time were shown).
  * @param {Sheet} S @param {Runner[]} H
  */
-function playersHero({ paceOf, label }, H) {
+function playersHero({ paceOf, label, again }, H) {
   const by = [...H].sort((a, b) => (a.place || 1e9) - (b.place || 1e9)), b = by[0];
   /** @type {import('./facts.js').Fact[]} */
   const facts = by.map((r) => [shortName(r.ath), r.time != null ? `${ordinal(r.place)}, ${fmtTime(r.time)}` : 'Did not finish']);
   if (b.time != null) facts.push(['Average', paceOf(b.time)]);
-  return heroHtml(b.place || '—', b.place ? sup(b.place) : '', b.time != null ? fmtTime(b.time) : 'DNF', factsRow(facts), label);
+  return heroHtml(b.place || '—', b.place ? sup(b.place) : '', b.time != null ? fmtTime(b.time) : 'DNF', factsRow(facts), goHtml('res-go', label, again));
 }
 /** @param {Sheet} S */
 function hero(S) {
@@ -201,9 +215,9 @@ function hero(S) {
   if (S.myTeam && teams.length) {
     const m = teams.find((x) => x.teamId === S.myTeam);
     const scorers = m ? m.runners.slice(0, S.race.scoring.scorers).map((/** @type {{ place: number }} */ x) => x.place).join(' ') : '';
-    return heroHtml(m ? m.place : '—', m ? sup(m.place) : '', m ? m.score + ' points' : 'Incomplete team', factsRow([['Team', S.race.teams[S.myTeam].name], ['Scorers', scorers]]), S.label);
+    return heroHtml(m ? m.place : '—', m ? sup(m.place) : '', m ? m.score + ' points' : 'Incomplete team', factsRow([['Team', S.race.teams[S.myTeam].name], ['Scorers', scorers]]), goHtml('res-go', S.label));
   }
-  return heroHtml(1, 'st', fmtTime(S.W.time), factsRow([['Winner', fullName(S.W.ath)], ['Team', S.W.team?.name ?? '']]), S.label);
+  return heroHtml(1, 'st', fmtTime(S.W.time), factsRow([['Winner', fullName(S.W.ath)], ['Team', S.W.team?.name ?? '']]), goHtml('res-go', S.label));
 }
 
 const record = /** @type {(race: Race, o: { mode?: string, myTeam: string | null }) => { lines: Line[] }} */ (recordRace);
@@ -312,18 +326,23 @@ export function showResults(app, race, o = {}) {
     ${whereHtml(S)}
     <div class="grid2">${secHead('Race report', `<div class="report">${raceReport(race, S.myTeam).map((p) => `<p>${esc(p)}</p>`).join('')}</div>`)}<div>${podium(S)}</div></div>
     ${peopleTeams(S)}${teamTable(S)}${fullTable(S)}
-    <div class="btn-row"><button class="btn go" id="res-go2">${esc(S.label)}</button></div>`;
+    <div class="btn-row">${goHtml('res-go2', S.label, o.again)}</div>`;
   bandPage(app, { title: esc(raceTitle(race)), head, body, style: 'display:grid;gap:34px', bandStyle: courseLook(race.course) });
-  continueButtons(app, race, o.onContinue);
+  continueButtons(app, race, o.onContinue, o.again);
   drawSplits($('#splits'), S.focus, S.W, unit(race));
   if (photo) drawPhotoFinish($canvas('#photo'), race, photo);
 }
 
-/** @param {App} app @param {Race} race @param {((race: Race) => void) | undefined} onContinue */
-export function continueButtons(app, race, onContinue) {
+/** @param {App} app @param {Race} race @param {((race: Race) => void) | undefined} onContinue @param {Again} [again] */
+export function continueButtons(app, race, onContinue, again) {
   const pg = $('#scr-page'); pg.onclick = pg.onchange = pg.oninput = null;
   const go = () => (onContinue ? onContinue(race) : app.home());
   $('#res-go').onclick = go; $('#res-go2').onclick = go;
+  if (!again) return;
+  const { same, fresh, share } = again;
+  for (const b of /** @type {NodeListOf<HTMLElement>} */ (pg.querySelectorAll('[data-again]'))) {
+    b.onclick = () => { if (b.dataset.again === 'same') same(); else if (b.dataset.again === 'share') void copyLine(b, share?.() ?? ''); else fresh?.(); };
+  }
 }
 
 /** @param {HTMLElement} box @param {Runner} a @param {Runner} b @param {Unit} U */
