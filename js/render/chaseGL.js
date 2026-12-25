@@ -21,7 +21,7 @@ import { ROPE, inF } from './chaseProps.js';
 import { mtsacFenced, mtsacTrails, coursePaint, stadiumInfield } from './mtsacProps.js';
 import { lidarOf } from './lidar.js';
 import { Traffic, BOX } from './chaseRoads.js';
-import { meshOf } from './solids.js';
+import { joined, meshOfSteps } from './solids.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
 import { GroundHide, sideOf } from './groundHide.js';
 import { job, wait, WAIT } from './buildPool.js';
@@ -390,6 +390,7 @@ export class GroundGL {
   // the sprites' atlas (sprites)
   /** copies of its picture onto the 2D canvas, and flushes, since it was made (js/ui/speedLog.js) */ copies = 0; flushes = 0;
   /** the ground drawn and not yet copied over (only in a test: copyTest.js) */ owed = false;
+  /** the palette pass done here too, a trial (oneGL.js) @type {import('./oneGL.js').OneGL | null} */ one = null;
   atlasSz = 2048; atlasH = 2048; fno = 0; spx = 0; sn = 0;
   /** where the next goes @type {number} */ ax = 4; /** @type {number} */ ay = 0;
   /** @type {{ y0: number, y1: number, on: (HTMLCanvasElement | PixelImage)[] }[]} */ shelves = [];
@@ -844,8 +845,10 @@ export class GroundGL {
     return false;
   }
   /** the pictures since the last flush, drawn over the 2D canvas, each pixel hidden by any ground nearer @param
-   * {CanvasRenderingContext2D} ctx @param {boolean} [skipClear] true for the final flush of a frame (next frame clears all) */
-  flush(ctx, skipClear = false) {
+   * {CanvasRenderingContext2D} ctx @param {boolean} [skipClear] true for the final flush of a frame (next frame clears all)
+   * @param {boolean} [here] they stay here, for the palette pass done here too (oneGL.js) */
+  flush(ctx, skipClear = false, here = false) {
+    if (here && this.one) this.one.owed = true;
     if (!this.sn) { if (this.owed) this.whole(ctx, skipClear); return; }
     this.flushes++;
     const gl = this.gl, W = this.cv.width, H = this.cv.height;
@@ -872,7 +875,7 @@ export class GroundGL {
     const D = this.dirty, x0 = Math.max(0, Math.floor(D[0])), y0 = Math.max(0, Math.floor(D[1]));
     const x1 = Math.min(W, Math.ceil(D[2])), y1 = Math.min(H, Math.ceil(D[3]));
     if (x1 > x0 && y1 > y0) {
-      this.blitGL(ctx, x0, y0, x1 - x0, y1 - y0);
+      if (here && this.one) this.one.keep(x0, y0, x1, y1); else this.blitGL(ctx, x0, y0, x1 - x0, y1 - y0);
       if (skipClear) {
         this.fresh = true;
       } else {
@@ -1197,8 +1200,7 @@ export class GroundGL {
     const v = this.v, sc = v.sc, th = sc.theme, G = /** @type {any} */ (v.gnd);
     // (the worker's jobs first (buildJobs.js), so it works on them while the page makes the rest: how near the ground's
     // corners are to the course, the roads and buildings around it (OpenStreetMap), the trees)
-    const nearJ = this.nearJob(), osm0 = lidarOf(sc.course.id)?.osm, osm = osm0 && { ...osm0, blds: v.houses ?? osm0.blds }; // (its houses, those clear of the course)
-    const osmJ = osm ? this.job('osmGeom', [osm, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }]) : null;
+    const nearJ = this.nearJob(), osmJ = this.osmJob();
     const Lp = lidarOf(sc.course.id), im = Lp?.photo, noPhoto = !im || /** @type {any} */ (globalThis).__noPhoto;
     if (!noPhoto) yield* this.photoTintSteps(); // (first: photoPix, for the trees, changes it)
     const treeJ = yield* this.treeJob();
@@ -1458,6 +1460,13 @@ export class GroundGL {
     // (by lap meters, as X and Y are: a race can start partway around the lap)
     for (let p = 0; p < v.lap; p++) wd[p] = v.terrL[p] === 'woods' ? 1 : 0;
     return this.job('nearField', [{ X: v.X, Y: v.Y, hwL: v.hwL, lap: v.lap, wd }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny }]);
+  }
+
+  /** the roads, water and houses around the course (OpenStreetMap; its houses, those clear of the course) on the ground as
+   * drawn: the job (buildJobs.js osmGeom), or null where there are none */
+  osmJob() {
+    const v = this.v, G = /** @type {Ground} */ (v.gnd), osm = lidarOf(v.sc.course.id)?.osm;
+    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }]) : null;
   }
 
   /** the field's color at a world point, d meters from the course's edge, w of it woods @param {number} x
@@ -1800,7 +1809,7 @@ export class GroundGL {
     const L = this.v.structs ?? [];
     if (!L.length) return;
     for (const fine of [false, true]) {
-      const { V, I } = meshOf(L, fine);
+      const P = this.v.structM, M = P?.M[+fine] ?? null, rest = yield* meshOfSteps(M ? L.slice(P?.n) : L, fine), { V, I } = M ? joined(M, rest) : rest;
       yield;
       if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: fine ? 190 : 1600 });
       yield;

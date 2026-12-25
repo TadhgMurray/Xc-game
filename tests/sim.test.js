@@ -221,6 +221,10 @@ await import('./steer.test.js');
 await import('./woodsGround.test.js');
 // your ghost (game/ghost.js): your best run, drawn and nothing more
 await import('./ghost.test.js');
+// the same race again, against your last run (ui/quick.js)
+await import('./again.test.js');
+// the race of the day (game/daily.js)
+await import('./daily.test.js');
 // your rival in a race (game/raceRival.js)
 await import('./raceRival.test.js');
 // small targets in a race (game/targets.js)
@@ -243,3 +247,5 @@ await import('./bars.test.js');
 await import('./pacer.test.js');
 // what is built on the courses: closed on every side, on the ground, joined to what it leads to (tools/structures.mjs)
 await import('./structures.test.js');
+// a course begun while its race is being set up (render/ahead.js)
+await import('./ahead.test.js');

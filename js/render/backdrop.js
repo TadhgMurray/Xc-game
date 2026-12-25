@@ -317,6 +317,11 @@ function belgrade(k) {
 
 // kinds that are only made-up hills: with the real skyline drawn, they leave nothing of their own
 const HILLS_ONLY = new Set(['mountains', 'mesa', 'crag', 'raceway', 'rolling']);
+/** the kinds of tree a course's theme has @param {{ trees: any, oaks?: boolean }} theme @returns {any[]} */
+export function treeKindsOf(theme) {
+  if (theme.oaks) return ['oak', theme.trees]; // live oaks among them (Mt. SAC's hills)
+  return theme.trees === 'palm' ? ['palm', 'eucalyptus'] : [theme.trees];
+}
 /** The far backdrop tile: a ridge line, then the venue's own skyline, hazing toward the foot.
  * With `realHills`, the made-up ridges are left out (the behind view draws the real ones).
  * @param {Scene} sc @param {number} w @param {number} h @param {string} kind @param {boolean} [realHills]

@@ -24,7 +24,7 @@ const placer = (F) => (u, w, h) => [F.x + F.tx * u + F.ty * w, F.y + F.ty * u - 
 const CONC = '#c4c0b6', CONC_LT = '#d6d3ca', CONC_DK = '#a8a49a', STEEL = '#9aa2a8', WHITE = '#e9e8e4', BRICK = '#9a5a48', GLASS = '#3d4b59';
 
 /**
- * Everything built on the view's course. @param {View} v once its ground, land and buildings are known (ChaseView.plant)
+ * Everything built on the view's course that is there whoever races. @param {View} v once its ground, land and buildings are known (ChaseView.plant)
  * @param {Land} land the ground's height as drawn @returns {Generator<void, import('./solids.js').Structure[]>}
  */
 export function* structureSteps(v, land) {
@@ -40,7 +40,12 @@ export function* structureSteps(v, land) {
     if (f.type === 'mill') mill(S, v, /** @type {any} */ (f), land);
     if (f.type === 'bridge') courseBridge(S, v, /** @type {any} */ (f), land);
   }
-  yield;
+  return S.list;
+}
+/** What the day of the race brings: its tents, buses and cars. Apart from the rest, which is the same whoever races and is
+ * made before the race is (aheadSteps.js). @param {View} v @param {Land} land @returns {Generator<void, import('./solids.js').Structure[]>} */
+export function* dayStructureSteps(v, land) {
+  const S = new Solids();
   for (const [i, t] of (v.scn?.dayThings() ?? []).entries()) { dayThing(S, t, land, i); if (i % 32 === 31) yield; }
   return S.list;
 }
@@ -286,7 +291,7 @@ const SKIN = ['#e0b48e', '#c48a5e', '#8d5a3a', '#f0c8a4'];
  *   rise: number, seats: string[][], salt: number, back?: number, full: number }} o rows in each bank; back: the least height of its top; full: how many of its seats are taken
  * @param {(u: number, w: number) => number} ground
  */
-function rake(S, P, { u: [u0, u1], w0, front, banks, rise, seats, salt, back = 0, full }, ground) {
+function* rake(S, P, { u: [u0, u1], w0, front, banks, rise, seats, salt, back = 0, full }, ground) {
   const T = 0.85, WALK = 2.2, STEP = 1.1, rows = /** @type {{ w: number, h: number, bank: number }[]} */ ([]);
   const depth = banks.reduce((a, n) => a + n * T, 0) + (banks.length - 1) * WALK;
   // high enough that no land shows through its rows
@@ -322,7 +327,8 @@ function rake(S, P, { u: [u0, u1], w0, front, banks, rise, seats, salt, back = 0
   if (banks.length > 1) { const q = rows[banks[0]]; railing(S, [P(u0, q.w + 0.1, q.h), P(u1, q.w + 0.1, q.h)], STEEL); }
   // the seats: a bench a row between the aisles, and the people on it
   const n = Math.max(1, Math.round((u1 - u0) / 11)), sec = (u1 - u0) / n;
-  rows.forEach((q, i) => {
+  for (const [i, q] of rows.entries()) {
+    if (i % 4 === 3) yield;
     for (let k = 0; k < n; k++) {
       const a = u0 + k * sec + 0.65, b = u0 + (k + 1) * sec - 0.65, C = seats[q.bank], parts = C.length > 1 ? 3 : 1;
       for (let j = 0; j < parts; j++) {
@@ -336,7 +342,7 @@ function rake(S, P, { u: [u0, u1], w0, front, banks, rise, seats, salt, back = 0
       }
       if (k && i % 2 === 0) box(S, P, [u0 + k * sec - 0.5, u0 + k * sec + 0.5, q.w + T - 0.32, q.w + T, q.h - 0.02, q.h + r / 2], '#d8c24a', { fine: true });
     }
-  });
+  }
   return { top, w1, front: f, rows };
 }
 /** someone seated: their body and head @param {Solids} S @param {ReturnType<typeof placer>} P @param {number} u @param {number} w
@@ -358,13 +364,13 @@ function person(S, P, u, w, h, key) {
 /** @param {Solids} S @param {View} v @param {Land} land @returns {Generator<void, void>} */
 function* mtsac(S, v, land) {
   const F = lodgeFrame(v), P = placer(F), ground = (/** @type {number} */ u, /** @type {number} */ w) => { const [x, y] = P(u, w, 0); return land(x, y) - F.z; };
-  westStand(S, v, P, ground);
+  yield* westStand(S, v, P, ground);
   yield;
   // the visitors' bleachers across the oval: aluminum benches on a concrete base, set in the bank
   const Q = placer({ x: F.x, y: F.y, tx: -F.tx, ty: -F.ty, z: F.z }), e = clearRun(v, Q, { u: [-81, 52], w: [91, 112] }, 24);
   if (e) {
     S.begin('stand', 'east bleachers');
-    rake(S, Q, { u: e, w0: 91, front: 1.6, banks: [23], rise: 0.4, seats: [['#b9bec2']], salt: 811, full: 0.3 }, (u, w) => ground(-u, -w));
+    yield* rake(S, Q, { u: e, w0: 91, front: 1.6, banks: [23], rise: 0.4, seats: [['#b9bec2']], salt: 811, full: 0.3 }, (u, w) => ground(-u, -w));
   }
   yield;
   // the light masts where they stand, behind the stands (OpenStreetMap's, in the stadium's frame)
@@ -374,7 +380,9 @@ function* mtsac(S, v, land) {
   berm(S, v, land);
   yield;
   footbridge(S, v, land);
-  gauntletWall(S, v, land);
+  yield;
+  yield* gauntletWall(S, v, land);
+  yield;
   // these once, on the lap's last time around, which every race runs (a race meter's place is the same each time)
   const base = v.sc.track.D - v.sc.track.lap;
   summitTower(S, v, land, base + 3634);
@@ -388,14 +396,14 @@ function* mtsac(S, v, land) {
  * canopy over it, on the field house's brick, open to view at its south end where the Gauntlet comes by.
  * @param {Solids} S @param {View} v @param {ReturnType<typeof placer>} P @param {(u: number, w: number) => number} ground
  */
-function westStand(S, v, P, ground) {
+function* westStand(S, v, P, ground) {
   const run = clearRun(v, P, { u: [-53.5, 78], w: [9, 50.5] }, 24);
   if (!run) return;
   const [u0, u1] = run, mid = (u0 + u1) / 2, half = (u1 - u0) / 2, W0 = 30.75, W1 = 50.5;
   S.begin('stand', 'grandstand');
   let hi = -Infinity;
   for (let u = u0; u <= u1; u += 1.5) for (let w = W0; w <= W1; w += 1.5) hi = Math.max(hi, ground(u, w));
-  const { top: D, w1 } = rake(S, P, { u: run, w0: 9, front: 2.6, banks: [9, 13], rise: 0.42, seats: [['#7a2f3c', '#8b8d90', '#7a2f3c'], ['#c3c8cc']], salt: 801, back: hi + 0.9, full: 0.5 }, ground);
+  const { top: D, w1 } = yield* rake(S, P, { u: run, w0: 9, front: 2.6, banks: [9, 13], rise: 0.42, seats: [['#7a2f3c', '#8b8d90', '#7a2f3c'], ['#c3c8cc']], salt: 801, back: hi + 0.9, full: 0.5 }, ground);
   // the field house under and behind it, its deck level with the top row
   const HOUSE = [u0 - 0.3, u1 + 0.3, w1 + 0.1, W1];
   const n0 = S.cur.faces.length, o = P(0, 0, 0), q = P(0, 1, 0);
@@ -486,9 +494,9 @@ function berm(S, v, land) {
 
 /** Goff's Gauntlet's white retaining wall, thick, capped and ended, the stadium's iron fence on it (video 11:20).
  * @param {Solids} S @param {View} v @param {Land} land */
-function gauntletWall(S, v, land) {
+function* gauntletWall(S, v, land) {
   const tr = v.sc.track, base = tr.D - tr.lap, [a, b] = GAUNTLET_WALL[0], iron = '#22262b', O = 1.2;
-  runs(base + a, base + b, 2, (s) => !onStretch(v, s, O, O + 0.4)).forEach((R, i) => {
+  for (const [i, R] of runs(base + a, base + b, 2, (s) => !onStretch(v, s, O, O + 0.4)).entries()) {
     S.begin('wall', `gauntlet wall ${i}`);
     const at = (/** @type {number} */ s, /** @type {number} */ o, /** @type {number} */ h) => { const [x, y] = v.side(v.at(s), v.hw(s) + o); return /** @type {P3} */ ([x, y, land(x, y) + h]); };
     S.loft(R.map((s) => [at(s, O, -0.8), at(s, O, 1.1), at(s, O + 0.35, 1.1), at(s, O + 0.35, -0.8)]), '#dcd8ce');
@@ -496,12 +504,13 @@ function gauntletWall(S, v, land) {
     S.cur.foot.push(/** @type {any} */ ([...R.map((s) => at(s, O - 0.1, 0).slice(0, 2)), ...R.map((s) => at(s, O + 0.9, 0).slice(0, 2)).reverse()]));
     const m = O + 0.17;
     for (let k = 0; k + 1 < R.length; k++) {
+      if (k % 12 === 11) yield;
       for (const h of [1.42, 2.55]) S.beam(at(R[k], m, h), at(R[k + 1], m, h), 0.06, 0.06, iron, true);
       S.beam(at(R[k], m, 1.15), at(R[k], m, 2.7), 0.09, 0.09, iron, true);
       for (let j = 1; j < 8; j++) { const s = R[k] + ((R[k + 1] - R[k]) * j) / 8; S.beam(at(s, m, 1.4), at(s, m, 2.6), 0.035, 0.035, iron, true); }
     }
     S.beam(at(R[R.length - 1], m, 1.15), at(R[R.length - 1], m, 2.7), 0.09, 0.09, iron, true);
-  });
+  }
 }
 
 /**

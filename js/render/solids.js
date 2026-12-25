@@ -146,14 +146,28 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
  * @param {P3} n */
 export const lit = (n) => (n[2] < -0.3 ? 0.62 : 0.9 + 0.1 * (n[0] * 0.5 + n[1] * 0.8) + 0.06 * Math.max(0, n[2]));
 
+/** @typedef {{ V: Float32Array, I: Uint32Array }} Mesh */
 /** The structures' faces as a mesh's corners and triangles: the fine ones, or the rest. @param {Structure[]} list
- * @param {boolean} fine @returns {{ V: Float32Array, I: Uint32Array }} */
+ * @param {boolean} fine @returns {Mesh} */
 export function meshOf(list, fine) {
-  let nv = 0, ni = 0, o = 0, m = 0;
+  const g = meshOfSteps(list, fine);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+/** two meshes as one @param {Mesh} a @param {Mesh} b @returns {Mesh} */
+export function joined(a, b) {
+  const V = new Float32Array(a.V.length + b.V.length), I = new Uint32Array(a.I.length + b.I.length), o = a.V.length / 13;
+  V.set(a.V); V.set(b.V, a.V.length); I.set(a.I);
+  for (let i = 0; i < b.I.length; i++) I[a.I.length + i] = b.I[i] + o;
+  return { V, I };
+}
+/** meshOf, a piece at a time @param {Structure[]} list @param {boolean} fine @returns {Generator<void, Mesh>} */
+export function* meshOfSteps(list, fine) {
+  let nv = 0, ni = 0, o = 0, m = 0, c = 0;
   for (const s of list) for (const f of s.faces) if (f.fine === fine) { nv += f.p.length; ni += 3 * (f.p.length - 2); }
   const V = new Float32Array(nv * 13), I = new Uint32Array(ni);
   for (const s of list) for (const f of s.faces) {
     if (f.fine !== fine) continue;
+    if (++c % 3000 === 0) yield;
     const b = o / 13, k = lit(f.n);
     const r = Math.min(1, f.c[0] * k), g = Math.min(1, f.c[1] * k), bl = Math.min(1, f.c[2] * k);
     for (const q of f.p) {
