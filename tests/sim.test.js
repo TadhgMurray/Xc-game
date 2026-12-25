@@ -252,3 +252,5 @@ await import('./bars.test.js');
 await import('./pacer.test.js');
 // a course begun while its race is being set up (render/ahead.js)
 await import('./ahead.test.js');
+// a race run to its end in slices (ui/runOut.js)
+await import('./runOut.test.js');

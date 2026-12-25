@@ -133,6 +133,21 @@ const SHAPED = 100;
 /** how far v is outside the stretch from a, len long (0 in it) @param {number} v @param {number} a @param {number} len */
 const gapTo = (v, a, len) => (v < a ? a - v : v > a + len ? v - a - len : 0);
 
+/**
+ * How far a tree is from the course's edge, by whichever part of the course that is nearest to: where two laps run side by
+ * side, one can be far wider than the other (the start), and a stem clear of the one stood in the other.
+ * @param {{ X: Arr, Y: Arr, hwL: Arr }} plan @param {{ x: number, y: number }} t @param {{ x: number, y: number, c: number[] }[]} near
+ * the squares about it, G meters, and the lap meters in each @param {number} edge by the nearest meter
+ * @param {{ widest: number, G: number }} o widest: half the course at its widest
+ */
+function edgeOf({ X, Y, hwL }, t, near, edge, { widest, G }) {
+  for (const { x, y, c } of near) {
+    if (Math.hypot(gapTo(t.x, x, G), gapTo(t.y, y, G)) > widest + edge) continue;
+    for (const p of c) edge = Math.min(edge, Math.hypot(X[p] - t.x, Y[p] - t.y) - hwL[p]);
+  }
+  return edge;
+}
+
 export class ChaseView {
   /** @type {Arr} */ X = F0; /** @type {Arr} */ Y = F0; /** @type {Arr} */ TX = F0; /** @type {Arr} */ TY = F0;
   /** @type {Arr} */ K = F0; /** @type {Arr} */ hwL = F0;
@@ -357,6 +372,7 @@ export class ChaseView {
       const k = KEY(Math.floor(X[p] / G), Math.floor(Y[p] / G));
       let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(p);
     }
+    const widest = hwL.reduce((m, w) => Math.max(m, w), 0);
     yield;
     const all = lidarTrees(L), bare = this.sc.theme.trees === 'bare';
     /** @type {number[]} the scrub by the course: x, y, radius, height */ const scrub = [];
@@ -398,7 +414,9 @@ export class ChaseView {
           const d = Math.hypot(a, b); if (d < bd) { bd = d; best = p; }
         }
       }
-      if (best >= 0 && bd < hwL[best] + 1) continue; // its stem on the course
+      let edge = best < 0 ? 1e9 : bd - hwL[best];
+      if (bd < widest + 12) edge = edgeOf(this, t, near, edge, { widest, G });
+      if (edge < 1) continue; // its stem on the course
       // more than 120 m into a wood, fewer (each a little wider): seen that far off and that low, the wood is one roof of leaves
       // either way, and every crown in a forest was millions of triangles
       // (scrub too, all the way out: thinned past 90 m, each clump a little bigger, so a hillside of it reads as one
@@ -408,7 +426,7 @@ export class ChaseView {
       let r = far < 1 ? t.r.map((v) => v * (shrub ? 1.25 : 1.15)) : t.r, base = t.base;
       // a crown out over the course: the runners go under it, so it starts above their heads (low, the lens was in
       // it and the runners behind it); a bush stops at the course's edge
-      const room = best >= 0 ? bd - hwL[best] - 0.3 : 1e9;
+      const room = edge - 0.3;
       if (room < Math.max(...r)) {
         if (shrub) r = r.map((v) => Math.min(v, Math.max(0.6, room)));
         else if (base < 5) base = Math.min(Math.max(base, 5), t.h * 0.6);

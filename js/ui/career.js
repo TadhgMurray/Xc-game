@@ -33,6 +33,7 @@ import {
   niggleCard, rehabCard, bodyPanel, bodySeasonPanel, bodyHist,
 } from './careerPanels.js';
 import { fcText, fcMore, trackMeetHead, eventsPanel, trackSchedPanel, trackRecordsPanel, trackTable, eventPicker, trackMeet, weekCls } from './careerTrack.js';
+import { runOut } from './runOut.js';
 
 export { animateRunner } from './careerCreate.js';
 export { fcText, fcMore } from './careerTrack.js';
@@ -380,10 +381,9 @@ function raceMeet(app, c, meet, live) {
   });
   const after = () => { const { lines, st } = rec(); back(app, c)({ title: meet.name, lines }, st === 'season-end'); };
   const myTeam = K.myTeamForRace(c, meet).id;
-  if (live && race.player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, chute: () => wordAfter(c, race, meet, wi), onDone: after, continueLabel: 'Back to the team', onQuit: () => { race.simulateToEnd(0.25); after(); } }); return; }
+  if (live && race.player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, chute: () => wordAfter(c, race, meet, wi), onDone: after, continueLabel: 'Back to the team', onQuit: () => { void runOut(app, race).then(after); } }); return; }
   if (race.player?.ctrl) race.player.ctrl.auto = true;
-  race.simulateToEnd(0.25); rec();
-  showResults(app, race, { mode: 'player', myTeam, onContinue: after, continueLabel: 'Back to the team' });
+  void runOut(app, race).then(() => { rec(); showResults(app, race, { mode: 'player', myTeam, onContinue: after, continueLabel: 'Back to the team' }); });
 }
 
 /** @param {App} app @param {Career} c */

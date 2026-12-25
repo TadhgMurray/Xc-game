@@ -86,8 +86,9 @@ function start(app, d, race, rerun) {
   const back = () => dailyPage(app), counts = !tryOn(d.day);
   /** @param {{ place: number, time: number | null } | null} P */
   const count = (P) => { if (counts) countTry(d.day, { place: P?.place ?? 0, of: race.runners.length, time: P?.time ?? null }); };
+  // (left while watching the rest come in: your race was run, and counts as it was)
   runRace(app, { race, mode: 'player', onDone: back, continueLabel: 'Back', straight: !!rerun, last: rerun?.last,
-    onEnd: () => count(race.player), onQuit: () => { count(null); back(); }, quitLabel: counts ? 'Leave (it counts as your try)' : undefined,
+    onEnd: () => count(race.player), onQuit: () => { count(race.player?.done ? race.player : null); back(); }, quitLabel: counts ? 'Leave (it counts as your try)' : undefined,
     again: { same: (last) => start(app, d, sameRace(race), { last }), share: () => share(d),
       note: () => { const t = tryOn(d.day); return `${counts ? 'That was your counted try' : `Your counted try today: ${t ? tryText(t) : ''}`}. Run it again as often as you like.`; } } });
 }

@@ -503,6 +503,11 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .modal[hidden] { display: none; }
 .modal .card { background: var(--paper); border-radius: 0; border-top: 8px solid var(--flag); max-width: 560px; width: 100%; padding: 22px 24px; max-height: 90vh; overflow: auto; --sh: 8px 8px 0 0 #070a14; }
 .modal .card h3 { font-size: 40px; margin-bottom: 10px; }
+/* a race being run to its end (ui/runOut.js): the card only once it has taken a moment, so a short one doesn't flash it */
+.modal.running { animation: run-in .12s .15s both; }
+.modal.running .card { max-width: 380px; outline: 0; }
+.modal.running .bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--sel); }
+@keyframes run-in { from { opacity: 0; } }
 /* (taps go through it: over a phone's last button, the week's way on, it was in the way for its few seconds) */
 .toast { pointer-events: none; position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--board); color: #fff; padding: 11px 18px; border-radius: 0; z-index: 60; font-weight: 600; max-width: calc(100vw - 32px); --bd: #070a14; --sh: 5px 5px 0 0 rgba(7, 10, 20, .5); }
 .toast[hidden] { display: none; }

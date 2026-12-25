@@ -112,13 +112,15 @@ function fillSamples(tr, s, count) {
   }
 }
 
-/** Evaluate cost along lateral offset `o` over the pre-fetched scratch samples.
- * @param {Float32Array | null} Lc @param {number} wet @param {number} o @param {number} mudK @param {number} count */
-function evalSamples(Lc, wet, o, mudK, count) {
+/** Evaluate cost along lateral offset `o` over the pre-fetched scratch samples: no further than it takes to cost `most`
+ * (every sample adds to it, so past that it can't be the cheaper line).
+ * @param {Float32Array | null} Lc @param {number} wet @param {number} o @param {number} mudK @param {number} count @param {number} most */
+// eslint-disable-next-line max-params -- called for every line of every bend: no object made
+function evalSamples(Lc, wet, o, mudK, count, most) {
   const co6 = Math.min(8, Math.max(-8, o)) * 0.6;
   const x = stripX(o), b0 = x | 0, f = x - b0, b1 = b0 < MAX_BAND ? b0 + 1 : MAX_BAND;
   let c = 0;
-  for (let t = 0; t < count; t++) {
+  for (let t = 0; t < count && c < most; t++) {
     const lf = S_DET[t] || Math.min(1.12, Math.max(0.88, 1 + S_CURV[t] * co6));
     const cap = S_CAP[t];
     let mud = S_BASE[t];
@@ -138,7 +140,7 @@ function evalSamples(Lc, wet, o, mudK, count) {
 export function lineCost(tr, s, o, mudK, ahead = 40) {
   const count = Math.ceil(ahead / 4);
   fillSamples(tr, s, count);
-  return evalSamples(tr.lines?.c ?? null, tr.wet, o, mudK, count);
+  return evalSamples(tr.lines?.c ?? null, tr.wet, o, mudK, count, Infinity);
 }
 
 /** Shared bend evaluation for bendLines and chooseMudLine.
@@ -147,11 +149,11 @@ function scanBend(tr, i, s, bend, mudK) {
   const w = tr.width[i], wa = Math.min(w, tr.wAhead[i]), half = Math.max(0, wa / 2 - 0.65);
   const dir = bend > 0 ? 1 : -1, inO = -dir * half, Lc = tr.lines?.c ?? null, wet = tr.wet;
   fillSamples(tr, s, 10);
-  const inside = evalSamples(Lc, wet, inO, mudK, 10);
+  const inside = evalSamples(Lc, wet, inO, mudK, 10, Infinity);
   let bestO = inO, bestC = inside;
   const maxM = half * 2;
   for (let k = 0; k < OFFSETS.length && OFFSETS[k] <= maxM; k++) {
-    const o = inO + dir * OFFSETS[k], c = evalSamples(Lc, wet, o, mudK, 10);
+    const o = inO + dir * OFFSETS[k], c = evalSamples(Lc, wet, o, mudK, 10, bestC);
     if (c < bestC) { bestO = o; bestC = c; }
   }
   return { inO, inside, best: { o: bestO, c: bestC }, gain: (inside - bestC) / inside, bend };
