@@ -11,6 +11,7 @@ import { chaseBarrier, standPush } from './steeple.js';
 import { drawInfieldItem, hallBanners, lampGlow } from './trackScenery.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
 import { PixelImage } from './pixelImage.js';
+import { PROJ, SIDE } from './sceneryShared.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Fog} Fog */
@@ -496,23 +497,47 @@ export function stake(v, ctx, it, fog) {
   ctx.beginPath(); ctx.moveTo(p.x, t); ctx.lineTo(p.x + fw, t + 0.08 * p.k + wave); ctx.lineTo(p.x, t + 0.18 * p.k);
   ctx.fill();
 }
+/** a rope's points on the picture, x and y of each of its five @type {number[]} */
+const ROPE_AT = [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5];
+/** where the ropes of the last few hundred meters stand: which each is (s, side), and its five points (x, y, z), a fixed
+ * room for 512 of them a view (they stand still: worked out again every frame, they were the most of a frame's garbage)
+ * @typedef {{ G: any, T: any, K: Float64Array, P: Float64Array }} Ropes @type {WeakMap<object, Ropes>} */
+const ROPES = new WeakMap();
+/** where in its list ropeWorld's last answer starts */ let ROPE_O = 0;
+/** the points of the rope from s on, on one side, in the list given back from ROPE_O
+ * @param {View} v @param {number} s0 @param {number} side */
+function ropeWorld(v, s0, side) {
+  let R = ROPES.get(v);
+  if (!R || R.G !== v.gnd || R.T !== v.terrain) ROPES.set(v, (R = { G: v.gnd, T: v.terrain, K: new Float64Array(1024).fill(NaN), P: new Float64Array(512 * 15) }));
+  const i = (((s0 >> 1) & 255) << 1) | (side > 0 ? 1 : 0), { K, P } = R;
+  ROPE_O = i * 15;
+  if (K[i * 2] === s0 && K[i * 2 + 1] === side) return P;
+  K[i * 2] = s0; K[i * 2 + 1] = side;
+  for (let j = 0, o = i * 15; j < 5; j++, o += 3) {
+    const s = s0 + j * 0.5, u = (((s % STAKE) + STAKE) % STAKE) / STAKE, off = side * v.hw(s);
+    v.sideTo(v.at(s), off);
+    P[o] = SIDE[0]; P[o + 1] = SIDE[1];
+    // (on the ground at the course's edge, as the stakes are)
+    P[o + 2] = v.z(s) + v.bank(s, off) + 0.86 - 0.09 * Math.sin(Math.PI * u);
+  }
+  return P;
+}
 /**
  * Two meters of rope along an edge, sagging between the stakes.
  * @param {View} v @param {Ctx} ctx @param {{ s: number, side: number }} it @param {Fog} fog
  */
 export function rope(v, ctx, it, fog) {
   /** @type {number[]} */
-  const pts = [];
-  let k0 = 0, d0 = 0;
-  for (let t = 0; t <= 2.001; t += 0.5) {
-    const s = it.s + t, u = (((s % STAKE) + STAKE) % STAKE) / STAKE, off = it.side * v.hw(s), [x, y] = v.side(v.at(s), off);
-    // (on the ground at the course's edge, as the stakes are)
-    const p = v.proj(x, y, v.z(s) + v.bank(s, off) + 0.86 - 0.09 * Math.sin(Math.PI * u));
-    if (!p) continue;
-    if (!pts.length) { k0 = p.k; d0 = p.d; }
-    pts.push(p.x, p.y);
+  let pts = ROPE_AT; // (kept from rope to rope: a list grown a point at a time, a rope, was much of a frame's garbage)
+  let k0 = 0, d0 = 0, n = 0;
+  const R = ropeWorld(v, it.s, it.side), o = ROPE_O;
+  for (let i = o; i < o + 15; i += 3) {
+    if (!v.projTo(R[i], R[i + 1], R[i + 2])) continue;
+    if (!n) { k0 = PROJ[3]; d0 = PROJ[2]; }
+    pts[n++] = PROJ[0]; pts[n++] = PROJ[1];
   }
-  if (pts.length < 4) return;
+  if (n < 4) return;
+  if (n < pts.length) pts = pts.slice(0, n);
   // thinner than a pixel, a pixel of it faded as much: at full strength it was a white stripe painted along the edge
   // (near the lens, though, a whole pixel at full strength: faded there, the palette pass broke it into a dotted line)
   const px = 0.016 * k0 * (Math.abs(ctx.getTransform().a) || 1), a0 = ctx.globalAlpha;

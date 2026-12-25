@@ -221,6 +221,15 @@ function stretches(ln, cars) {
   return { n, C, far };
 }
 
+const SHAPE = 8;
+/** a car's two boxes (Traffic.shape): a coach and its roof, a truck and its cab, a car and its windows
+ * @param {{ len: number, wid: number, hgt: number, c: [number, number, number], lorry: boolean, gap?: number }} car @returns {number[]} */
+function shapeOf({ len, wid, hgt, c, lorry, gap }) {
+  if (gap) return [0, len, wid, 0.6, hgt - 0.5, ...c, 0, len * 0.96, wid * 0.8, hgt - 0.5, hgt, ...mixc(c, [0.55, 0.56, 0.58], 0.7)];
+  if (lorry) return [-2, len - 4, wid, 0.5, hgt, ...c, len / 2 - 1.2, 2.4, wid, 0.5, 3.1, ...c.map((v) => v * 0.7)];
+  return [0, len, wid, 0.25, 0.85, ...c, -0.3, len * 0.5, wid * 0.88, 0.85, hgt, ...mixc(c, [0.12, 0.14, 0.17], 0.6)];
+}
+
 /** numbers a car's box */
 export const BOX = 15;
 /**
@@ -231,7 +240,7 @@ export const BOX = 15;
 export class Traffic {
   /** @param {Lane[]} lanes */
   constructor(lanes) {
-    /** @type {{ lane: Lane, at: number, v: number, len: number, wid: number, hgt: number, c: [number, number, number], lorry: boolean, back?: number, gap?: number, c2?: [number, number, number] }[]} */
+    /** @type {{ lane: Lane, at: number, v: number, len: number, wid: number, hgt: number, c: [number, number, number], lorry: boolean, back?: number, gap?: number }[]} */
     this.cars = [];
     lanes.forEach((ln, li) => {
       const T = ln.q.L[ln.q.L.length - 1];
@@ -261,6 +270,8 @@ export class Traffic {
     /** for each car: where on its lane it starts and how far it goes a second (1: the lane's length), its lane's stretches,
      * the first of them (a train's coach, away at times: none, looked at itself) */
     this.where = new Float64Array(this.cars.length * 4);
+    /** for each car's two boxes, along its way from its middle, length, width, foot, top, color: SHAPE numbers each */
+    this.shape = Float64Array.from(this.cars.flatMap(shapeOf));
     const of = new Map(lanes.map((ln, i) => [ln, this.st[i]]));
     this.cars.forEach((c, i) => {
       const s = of.get(c.lane), T = c.lane.q.L[c.lane.q.L.length - 1];
@@ -277,21 +288,13 @@ export class Traffic {
     const V = this.V;
     // (each side's plane's length: a car's middle no further past any than its own length is in view)
     const nl = pl ? Math.hypot(pl[6], pl[7], pl[8]) : 0, nr = pl ? Math.hypot(pl[9], pl[10], pl[11]) : 0;
+    // (nothing is made anew here, and no number handed to a function that may box it: 130 KB of garbage a frame)
     let b = 0, o = 0;
-    const box = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z, /** @type {number} */ fx,
-      /** @type {number} */ fy, /** @type {number} */ l, /** @type {number} */ w, /** @type {number} */ z0, /** @type {number} */ z1,
-      /** @type {[number, number, number]} */ c) => {
-      const lx = -fy, ly = fx, hl = l / 2, hw = w / 2;
-      V[o] = x - fx * hl - lx * hw; V[o + 1] = y - fy * hl - ly * hw; V[o + 2] = x + fx * hl - lx * hw; V[o + 3] = y + fy * hl - ly * hw;
-      V[o + 4] = x + fx * hl + lx * hw; V[o + 5] = y + fy * hl + ly * hw; V[o + 6] = x - fx * hl + lx * hw; V[o + 7] = y - fy * hl + ly * hw;
-      V[o + 8] = z + z0; V[o + 9] = z + z1; V[o + 10] = fx; V[o + 11] = fy; V[o + 12] = c[0]; V[o + 13] = c[1]; V[o + 14] = c[2];
-      o += BOX; b++;
-    };
-    const see = this.see, W = this.where, cars = this.cars, all = !(cam && px && pl);
+    const see = this.see, W = this.where, H = this.shape, cars = this.cars, all = !(cam && px && pl);
     if (all) see.fill(1);
     else for (const { n, C, far, at } of this.st) for (let i = 0; i < n; i++) {
-      const x = C[i * 4], y = C[i * 4 + 1], z = C[i * 4 + 2], r = C[i * 4 + 3], dx = x - pl[0], dy = y - pl[1], dz = z - pl[2];
-      see[at + i] = far * px < Math.hypot(x - cam.x, y - cam.y) - r || pl[3] * dx + pl[4] * dy + pl[5] * dz < -r || pl[6] * dx + pl[7] * dy + pl[8] * dz < -r * nl
+      const x = C[i * 4], y = C[i * 4 + 1], z = C[i * 4 + 2], r = C[i * 4 + 3], dx = x - pl[0], dy = y - pl[1], dz = z - pl[2], ex = x - cam.x, ey = y - cam.y;
+      see[at + i] = far * px < Math.sqrt(ex * ex + ey * ey) - r || pl[3] * dx + pl[4] * dy + pl[5] * dz < -r || pl[6] * dx + pl[7] * dy + pl[8] * dz < -r * nl
         || pl[9] * dx + pl[10] * dy + pl[11] * dz < -r * nr ? 0 : 1;
     }
     for (let i = 0; i < cars.length; i++) {
@@ -309,25 +312,25 @@ export class Traffic {
       let k = Math.min(q.L.length - 2, Math.floor((a / T) * (q.L.length - 1)));
       while (k > 0 && q.L[k] > a) k--;
       while (k < q.L.length - 2 && q.L[k + 1] < a) k++;
-      const f = clamp((a - q.L[k]) / ((q.L[k + 1] - q.L[k]) || 1), 0, 1);
+      const g = (a - q.L[k]) / ((q.L[k + 1] - q.L[k]) || 1), f = Math.min(1, Math.max(0, g));
       const nx = q.nx[k], ny = q.ny[k], fx = ny, fy = -nx; // (along the way: the left normal turned right)
       const x = q.x[k] + (q.x[k + 1] - q.x[k]) * f + nx * car.lane.off, y = q.y[k] + (q.y[k + 1] - q.y[k]) * f + ny * car.lane.off;
       const z = q.z[k] + (q.z[k + 1] - q.z[k]) * f;
-      if (cam && px && Math.max(car.len, 3 * car.hgt) * px < Math.hypot(x - cam.x, y - cam.y)) continue; // (under a pixel: specks)
+      if (cam && px) { // (under a pixel: specks)
+        const ex = x - cam.x, ey = y - cam.y;
+        if (Math.max(car.len, 3 * car.hgt) * px < Math.sqrt(ex * ex + ey * ey)) continue;
+      }
       if (pl) {
         const dx = x - pl[0], dy = y - pl[1], dz = z - pl[2], r = car.len;
         if (pl[3] * dx + pl[4] * dy + pl[5] * dz < -r || pl[6] * dx + pl[7] * dy + pl[8] * dz < -r * nl
           || pl[9] * dx + pl[10] * dy + pl[11] * dz < -r * nr) continue;
       }
-      if (car.gap) {
-        box(x, y, z, fx, fy, car.len, car.wid, 0.6, car.hgt - 0.5, car.c);
-        box(x, y, z, fx, fy, car.len * 0.96, car.wid * 0.8, car.hgt - 0.5, car.hgt, (car.c2 ??= /** @type {[number, number, number]} */ (mixc(car.c, [0.55, 0.56, 0.58], 0.7))));
-      } else if (car.lorry) {
-        box(x - fx * 2, y - fy * 2, z, fx, fy, car.len - 4, car.wid, 0.5, car.hgt, car.c);
-        box(x + fx * (car.len / 2 - 1.2), y + fy * (car.len / 2 - 1.2), z, fx, fy, 2.4, car.wid, 0.5, 3.1, (car.c2 ??= /** @type {[number, number, number]} */ (car.c.map((v) => v * 0.7))));
-      } else {
-        box(x, y, z, fx, fy, car.len, car.wid, 0.25, 0.85, car.c);
-        box(x - fx * 0.3, y - fy * 0.3, z, fx, fy, car.len * 0.5, car.wid * 0.88, 0.85, car.hgt, (car.c2 ??= /** @type {[number, number, number]} */ (mixc(car.c, [0.12, 0.14, 0.17], 0.6))));
+      for (let j = i * 2 * SHAPE, e = j + 2 * SHAPE; j < e; j += SHAPE) {
+        const bx = x + fx * H[j], by = y + fy * H[j], hl = H[j + 1] / 2, hw = H[j + 2] / 2, lx = -fy, ly = fx;
+        V[o] = bx - fx * hl - lx * hw; V[o + 1] = by - fy * hl - ly * hw; V[o + 2] = bx + fx * hl - lx * hw; V[o + 3] = by + fy * hl - ly * hw;
+        V[o + 4] = bx + fx * hl + lx * hw; V[o + 5] = by + fy * hl + ly * hw; V[o + 6] = bx - fx * hl + lx * hw; V[o + 7] = by - fy * hl + ly * hw;
+        V[o + 8] = z + H[j + 3]; V[o + 9] = z + H[j + 4]; V[o + 10] = fx; V[o + 11] = fy; V[o + 12] = H[j + 5]; V[o + 13] = H[j + 6]; V[o + 14] = H[j + 7];
+        o += BOX; b++;
       }
     }
     return b;

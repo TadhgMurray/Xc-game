@@ -374,11 +374,11 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
  * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits);
  * grid: a grid of the land drawn coarser far off (gridMesh); solid: closed and wound outward, its far sides not drawn */
 
-/** @typedef {{ L: import('./groundLod.js').GridLod, V: Float32Array | null, mark: Uint8Array, lev: Int8Array, vao: WebGLVertexArrayObject, eb: WebGLBuffer | null,
+/** @typedef {{ L: import('./groundLod.js').GridLod, V: Float32Array | null, mark: Uint8Array, lev: Int8Array, see: Uint8Array, vao: WebGLVertexArrayObject, eb: WebGLBuffer | null,
  * ix: GridIndex | null, tA: WebGLTexture | null, tB: WebGLTexture | null, x0: number, y0: number, C: number, nx: number, ny: number,
  * o: { nx: number, ny: number, even: number[], mask: Uint8Array | null, B: number } }} Grid
  * a grid of the land drawn coarser far off (gridMesh): its levels, its corners (until the decals are known: mark,
- * the cells something lies on; none if it is to be drawn only in full), each block's level this frame, the indices
+ * the cells something lies on; none if it is to be drawn only in full), each block's level this frame and whether it is seen, the indices
  * drawn (eb, ix), the full grid's colors and slopes as textures (uGrid), where its first corner would be
  * on its spacing, its spacing; how its levels are made */
 
@@ -416,7 +416,7 @@ export class GroundGL {
     this.progT = this.program(VS_T, FS_T, 'tree');
     this.progC = this.program(VS_CAR, FS_CAR, 'car');
     /** @type {WebGLProgram | null} the sprites' program, begun (sprites) */ this.sp0 = this.par ? this.link(SVS, SFS) : null;
-    /** @type {number[] | null} scratch buffer for front-to-back tree piece sorting */ this._sortBuf = null;
+    /** scratch for sorting the trees' pieces front to back @type {Float64Array} */ this._sortBuf = new Float64Array(512);
     /** @type {Mesh[]} */ this.meshes = [];
     /** @type {number[] | null} the fixed grid's corner the trees' squares are counted from (treeMesh) */ this.treeO = null;
     /** @type {{ T: Traffic, vao: WebGLVertexArrayObject, buf: WebGLBuffer | null } | null} the highways' cars */ this.traffic = null;
@@ -463,8 +463,11 @@ export class GroundGL {
       gl.activeTexture(gl.TEXTURE0); gl.uniform1i(su.t, 0);
       gl.bindVertexArray(svao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.sbuf ?? null);
-      gl.bufferData(gl.ARRAY_BUFFER, V, gl.STREAM_DRAW);
-      this.quadIndex(1);
+      // (room at once for more than a frame has been seen to draw, 2,400 shapes: grown in the race it was made anew there)
+      this._sbufCap = SPR * 4 * 4096;
+      gl.bufferData(gl.ARRAY_BUFFER, this._sbufCap * 4, gl.STREAM_DRAW);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, V);
+      this.quadIndex(4096);
       gl.bindTexture(gl.TEXTURE_2D, white); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_INT, 0);
       gl.bindVertexArray(null);
       gl.disable(gl.BLEND);
@@ -567,15 +570,21 @@ export class GroundGL {
     this.shelves = [{ y0: 0, y1: 0, on: [] }];
     /** rows with nothing left on them: down to clean from the newest shelf, and to cleanTop from the top, for once around */
     this.clean = AH; this.cleanTop = 0;
-    this.atlasFBO = null;
+    /** @type {WebGLFramebuffer | null} what wipe draws to (made here, not at the first wipe, during the race) */
+    this.atlasFBO = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.atlasFBO);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, at, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.whiteEntry = { t: at, u0: 0.5 / ASZ, v0: 0.5 / AH, su: 0, sv: 0, f: 0, px: 0, atlas: true };
     this.white = at;
-    /** this flush's vertices */ this.sv = new Float32Array(SPR * 4 * 1024); this.sc = new Uint32Array(this.sv.buffer);
+    /** this flush's vertices */ this.sv = new Float32Array(SPR * 4 * 4096); this.sc = new Uint32Array(this.sv.buffer);
     this.sn = 0;
     /** @type {[WebGLTexture, number, number][]} runs of one texture: it, first pair of triangles, how many */ this.runs = [];
     this.dirty = [Infinity, Infinity, -Infinity, -Infinity];
     this.fresh = true;
-    /** @type {number[]} the pictures waiting, each its box (canvas pixels) */ this.boxes = [];
+    /** the pictures waiting, each its box (canvas pixels): bn numbers of it (kept from batch to batch, as profs is: a
+     * list emptied and grown again each time was much of a frame's garbage) @type {Float64Array} */ this.boxes = new Float64Array(16384);
+    /** @type {number} */ this.bn = 0;
     /** @type {(Int16Array | null)[]} and the rows each column of it is drawn between (null: all of the box) */ this.profs = [];
   }
   /**
@@ -613,11 +622,6 @@ export class GroundGL {
    * @param {number} y0 @param {number} y1 */
   wipe(y0, y1) {
     const gl = this.gl;
-    if (!this.atlasFBO) {
-      this.atlasFBO = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.atlasFBO);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.atlasTex, 0);
-    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.atlasFBO);
     gl.enable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0);
     if (y0 < 2) { gl.scissor(2, y0, this.atlasSz - 2, 2 - y0); gl.clear(gl.COLOR_BUFFER_BIT); y0 = 2; }
@@ -639,20 +643,30 @@ export class GroundGL {
     if (down > this.clean) { this.wipe(this.clean, down); this.clean = down; }
     if (top > this.cleanTop) { this.wipe(this.cleanTop, top); this.cleanTop = top; }
   }
+  /** the box of a sprite with anything drawn in it, onto the texture bound, the whole sprite's corner at x, y (all of its
+   * place is empty) @param {PixelImage} im @param {number} x @param {number} y */
+  sendBox(im, x, y) {
+    const gl = this.gl, p = im.px, w = im.bx1 - im.bx0, at = im.at(im.bx0, im.by0);
+    if (w <= 0) return;
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, im.stride);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, x + im.bx0, y + im.by0, w, im.by1 - im.by0, gl.RGBA, gl.UNSIGNED_BYTE,
+        new Uint8Array(p.buffer, p.byteOffset + at * 4, (p.length - at) * 4));
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+  }
   /** a sprite's texture & atlas UV region, packed into the atlas when it fits @param {HTMLCanvasElement | PixelImage} c */
   spriteEntry(c) {
     const e = this.stex?.get(c);
     if (e) { if (e.f !== this.fno) { e.f = this.fno; if (!e.atlas) { this.stex.delete(c); this.stex.set(c, e); } } return e; }
     const gl = this.gl, w = c.width, h = c.height, ASZ = this.atlasSz, AH = this.atlasH;
-    const px = c instanceof PixelImage ? c.px : null;
+    const im = c instanceof PixelImage ? c : null;
     if (w > 0 && h > 0 && w <= 512 && h <= 512 && this.atlasRoom(w + 1, h + 1)) {
       const x = this.ax, y = this.ay;
       this.ax += w + 1; this.shelves[this.shelves.length - 1].on.push(c);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.atlasTex);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      if (px) gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE,
-          new Uint8Array(px.buffer, px.byteOffset, px.length * 4));
+      // (of a sprite known by its pixels, only the box of what is drawn goes up: its place is empty already, atlasRoom)
+      if (im) this.sendBox(im, x, y);
       else gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, /** @type {HTMLCanvasElement} */ (c));
       const ent = { t: this.atlasTex, u0: x / ASZ, v0: y / AH, su: w / ASZ, sv: h / AH, f: this.fno, px: 0, atlas: true };
       this.stex?.set(c, ent);
@@ -662,8 +676,7 @@ export class GroundGL {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    if (px) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE,
-        new Uint8Array(px.buffer, px.byteOffset, px.length * 4));
+    if (im) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); this.sendBox(im, 0, 0); }
     else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, /** @type {HTMLCanvasElement} */ (c));
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
       [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
@@ -698,6 +711,15 @@ export class GroundGL {
       T.push(x0, y0, 0, 0, x1, y0, 1, 0, x1, y1, 1, 1, x0, y0, 0, 0, x1, y1, 1, 1, x0, y1, 0, 1);
     }
     for (const [col, T] of by) this.push(null, T, rgbOf(col), alpha, d, null);
+  }
+  /** one more picture waiting: its box, and its columns (profs) @param {number} x0 @param {number} y0 @param {number} x1
+   * @param {number} y1 @param {(Int16Array & { h?: number }) | null} prof */
+  box(x0, y0, x1, y1, prof) {
+    const i = /** @type {number} */ (this.bn);
+    let B = /** @type {Float64Array} */ (this.boxes);
+    if (i + 4 > B.length) { const a = new Float64Array(B.length * 2); a.set(B); this.boxes = B = a; }
+    B[i] = x0; B[i + 1] = y0; B[i + 2] = x1; B[i + 3] = y1; this.bn = i + 4;
+    this.profs[i >> 2] = prof;
   }
   /**
    * Triangles standing d from the lens: x, y (canvas pixels), u, v in fours, three a triangle; an image's (or a solid
@@ -736,7 +758,7 @@ export class GroundGL {
     this.sn = o;
     const last = this.runs[this.runs.length - 1], n = o / (SPR * 4) - first;
     if (last && last[0] === tex && last[1] + last[2] === first) last[2] += n; else this.runs.push([tex, first, n]);
-    this.boxes.push(x0, y0, x1, y1); this.profs.push(prof);
+    this.box(x0, y0, x1, y1, prof);
     const D = this.dirty;
     D[0] = Math.min(D[0], x0); D[1] = Math.min(D[1], y0); D[2] = Math.max(D[2], x1); D[3] = Math.max(D[3], y1);
   }
@@ -768,8 +790,8 @@ export class GroundGL {
       if (y < y0) y0 = y; else if (y > y1) y1 = y;
     }
     if (x1 < 0 || y1 < 0 || x0 > this.cv.width || y0 > this.cv.height || !(alpha > 0.003)) return;
-    const ent = this.whiteEntry, D = this.dirty, runs = this.runs, boxes = this.boxes, profs = this.profs, nt = m / 3 - 2; // (triangles)
-    if (!ent || !this.sv || !D || !runs || !boxes || !profs) return; // (made with the atlas, before anything is drawn)
+    const ent = this.whiteEntry, D = this.dirty, runs = this.runs, nt = m / 3 - 2; // (triangles)
+    if (!ent || !this.sv || !D || !runs) return; // (made with the atlas, before anything is drawn)
     const { t: tex, u0, v0 } = ent;
     if (nt < 1) return;
     this.svRoom(((nt + 1) >> 1) * SPR * 4);
@@ -783,7 +805,7 @@ export class GroundGL {
     this.sn = o;
     const last = runs[runs.length - 1], n = o / (SPR * 4) - first;
     if (last && last[0] === tex && last[1] + last[2] === first) last[2] += n; else runs.push([tex, first, n]);
-    boxes.push(x0, y0, x1, y1); profs.push(null);
+    this.box(x0, y0, x1, y1, null);
     if (x0 < D[0]) D[0] = x0; if (y0 < D[1]) D[1] = y0; if (x1 > D[2]) D[2] = x1; if (y1 > D[3]) D[3] = y1;
   }
   /**
@@ -796,8 +818,8 @@ export class GroundGL {
     if (!b) return true;
     const D = this.dirty, x0 = b[0] * dpr, y0 = b[1] * dpr, x1 = b[2] * dpr, y1 = b[3] * dpr;
     if (x1 < D[0] || x0 > D[2] || y1 < D[1] || y0 > D[3]) return false;
-    const B = this.boxes;
-    for (let i = 0; i < B.length; i += 4) {
+    const B = /** @type {Float64Array} */ (this.boxes), n = /** @type {number} */ (this.bn);
+    for (let i = 0; i < n; i += 4) {
       if (x1 < B[i] || x0 > B[i + 2] || y1 < B[i + 1] || y0 > B[i + 3]) continue;
       let P = /** @type {any} */ (this.profs[i >> 2]);
       if (!P) return true;
@@ -851,7 +873,7 @@ export class GroundGL {
         gl.disable(gl.SCISSOR_TEST);
       }
     }
-    this.sn = 0; this.runs.length = 0; this.boxes.length = 0; this.profs.length = 0;
+    this.sn = 0; this.runs.length = 0; this.bn = 0;
     const D0 = this.dirty; D0[0] = Infinity; D0[1] = Infinity; D0[2] = -Infinity; D0[3] = -Infinity;
   }
   /** the ground copied over with no sprites on it (copyTest.js) @param {CanvasRenderingContext2D} ctx @param {boolean} last */
@@ -1072,7 +1094,7 @@ export class GroundGL {
     const P = L.P, NB = P.length / 8;
     const t = t0 ? yield* this.gridTextures(t0, nx, ny) : null, e = even[0], f = even[1];
     /** @type {Grid} */ const grid = { L, V: /** @type {Float32Array | null} */ (t ? V : null), mark: new Uint8Array((nx - 1) * (ny - 1)),
-      lev: new Int8Array(NB), vao, eb, ix: null, tA: t?.[0] ?? null, tB: t?.[1] ?? null,
+      lev: new Int8Array(NB), see: new Uint8Array(NB), vao, eb, ix: null, tA: t?.[0] ?? null, tB: t?.[1] ?? null,
       x0: V[(f * nx + e) * 13] - e * C, y0: V[(f * nx + e) * 13 + 1] - f * C, C, nx, ny, o: { ...o, B } };
     // (its room for a frame's indices: once its levels are made, gridLevels; now, if it is to be drawn only in full)
     if (!t) this.room(grid, /** @type {Uint8Array} */ (use));
@@ -1236,7 +1258,7 @@ export class GroundGL {
     for (const [g, j] of jobs) {
       const { L } = yield* this.wait(j);
       // (the same blocks: the tiles each looks up as before)
-      g.L = L; g.lev = new Int8Array(L.kind.length); g.V = null;
+      g.L = L; g.lev = new Int8Array(L.kind.length); g.see = new Uint8Array(L.kind.length); g.V = null;
       const m = /** @type {Mesh} */ (this.meshes.find((e) => e.grid === g));
       m.n = L.I.length;
       this.room(g, /** @type {Uint8Array} */ (m.use));
@@ -1829,13 +1851,14 @@ export class GroundGL {
     const cy = v.cy_, sy_ = v.sy_, cp = v.cp_, sp = v.sp_;
     const kl = v.cx + m, kr = W + m - v.cx, kb = H + m - v.cyS;
     const fx = cy * cp, fy = sy_ * cp, fz = -sp;
-    const pl = (this._pl ??= new Float64Array(15));
+    const pl = (this._pl ??= new Float64Array(17));
     pl[0] = v.cam.x; pl[1] = v.cam.y; pl[2] = v.cam.z;
     pl[3] = fx; pl[4] = fy; pl[5] = fz; // forward (q2)
     pl[6] = sy_ * F + kl * fx; pl[7] = -cy * F + kl * fy; pl[8] = kl * fz; // left
     pl[9] = kr * fx - sy_ * F; pl[10] = kr * fy + cy * F; pl[11] = kr * fz; // right
     const bxy = sp * F + kb * cp;
     pl[12] = cy * bxy; pl[13] = sy_ * bxy; pl[14] = cp * F + kb * fz; // bottom
+    pl[15] = Math.hypot(pl[6], pl[7], pl[8]); pl[16] = Math.hypot(pl[9], pl[10], pl[11]); // how long left's and right's are (out)
   }
   /** whether nothing within r meters of (x, y, z) can be in this frame's picture (behind the lens, or off to a side)
    * @param {number} x @param {number} y @param {number} z @param {number} r */
@@ -1843,8 +1866,8 @@ export class GroundGL {
     const pl = this._pl;
     if (!pl) return false;
     const dx = x - pl[0], dy = y - pl[1], dz = z - pl[2];
-    return pl[3] * dx + pl[4] * dy + pl[5] * dz < -r || pl[6] * dx + pl[7] * dy + pl[8] * dz < -r * Math.hypot(pl[6], pl[7], pl[8])
-      || pl[9] * dx + pl[10] * dy + pl[11] * dz < -r * Math.hypot(pl[9], pl[10], pl[11]);
+    return pl[3] * dx + pl[4] * dy + pl[5] * dz < -r || pl[6] * dx + pl[7] * dy + pl[8] * dz < -r * pl[15]
+      || pl[9] * dx + pl[10] * dy + pl[11] * dz < -r * pl[16];
   }
   seen(P, i) {
     const pl = this._pl;
@@ -1868,18 +1891,19 @@ export class GroundGL {
   drawGrid(m, lens) {
     const gl = this.gl, g = /** @type {NonNullable<Mesh['grid']>} */ (m.grid), L = g.L, u = /** @type {any} */ (this.u), P = L.P, ix = /** @type {GridIndex} */ (g.ix);
     gridLodPick(L, g.lev, lens, LOD_TOL);
-    if (ix.update(g.lev, (bi) => this.seen(P, bi * 8))) {
+    for (let bi = 0; bi < g.see.length; bi++) g.see[bi] = this.seen(P, bi * 8) ? 1 : 0;
+    if (ix.update(g.lev, g.see)) {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.eb);
-      for (let k = 0; k < ix.up.length; k += 2) gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, ix.up[k] * 4, ix.buf, ix.up[k], ix.up[k + 1] - ix.up[k]);
+      for (let k = 0; k < ix.nUp; k += 2) gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, ix.up[k] * 4, ix.buf, ix.up[k], ix.up[k + 1] - ix.up[k]);
     }
     const groups = ix.groups;
-    if (!groups.length) return;
+    if (!ix.nGroups) return;
     if (g.tA) {
       gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, g.tA); gl.uniform1i(u.gA, 5);
       gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, g.tB); gl.uniform1i(u.gB, 6);
       gl.uniform2f(u.uGridSz, g.nx, g.ny);
     }
-    for (let k = 0; k < groups.length; k += 4) {
+    for (let k = 0; k < ix.nGroups; k += 4) {
       const ub = groups[k + 2];
       gl.uniform4f(u.uUse, ub & 1, (ub >> 1) & 1, (ub >> 2) & 1, (ub >> 3) & 1);
       gl.uniform4f(u.uGrid, g.x0, g.y0, 1 / g.C, groups[k + 3]);
@@ -1899,23 +1923,24 @@ export class GroundGL {
     const Us = m.use, uUse = /** @type {WebGLUniformLocation | null} */ (pre ? null : this.u?.uUse);
     // For trees (m.lace), sort visible pieces front-to-back so Early-Z rejects occluded woods behind nearer crowns
     if (m.lace) {
-      const list = (this._sortBuf ??= []);
-      list.length = 0;
+      if (this._sortBuf.length < P.length >> 2) this._sortBuf = new Float64Array(P.length >> 2);
+      const list = this._sortBuf; // (two numbers a piece: which, how near)
+      let ln = 0;
       for (let i = 0; i < P.length; i += 8) {
         if (lod && K && O) { // (its square's middle near the lens or not)
-          const key = K[i / 8], d = Math.hypot(O[0] + ((key & 255) + 0.5) * 64 - cam.x, O[1] + ((key >> 8) + 0.5) * 64 - cam.y);
+          const key = K[i / 8], ox = O[0] + ((key & 255) + 0.5) * 64 - cam.x, oy = O[1] + ((key >> 8) + 0.5) * 64 - cam.y, d = Math.sqrt(ox * ox + oy * oy);
           if ((d < TREE_NEAR) !== (lod === 1)) continue;
         }
         const zMin = this.depth(P, i);
         if (maxD && zMin > maxD) continue;
         if (only && (zMin >= SOLID) !== (only === 2)) continue;
-        if (near && Math.hypot(Math.max(P[i + 2] - cam.x, 0, cam.x - P[i + 5]), Math.max(P[i + 3] - cam.y, 0, cam.y - P[i + 6])) > near) continue;
+        if (near && boxOff(P, i, cam) > near) continue;
         if (!this.seen(P, i)) continue;
-        list.push(i, zMin);
+        list[ln++] = i; list[ln++] = zMin;
       }
-      if (!list.length) return;
+      if (!ln) return;
       // Sort by 96m distance ring (front-to-back for Early-Z), then by index offset to coalesce adjacent chunks
-      for (let k = 2; k < list.length; k += 2) {
+      for (let k = 2; k < ln; k += 2) {
         const pi = list[k], pd = list[k + 1], pb = (pd / 96) | 0;
         let j = k - 2;
         while (j >= 0) {
@@ -1927,9 +1952,9 @@ export class GroundGL {
       }
       if (this.md) {
         let cnt = this._mdCnt, off = this._mdOff, dc = 0, a = -1, n = 0;
-        const maxC = list.length >> 1;
+        const maxC = ln >> 1;
         if (cnt.length < maxC) { cnt = this._mdCnt = new Int32Array(maxC); off = this._mdOff = new Int32Array(maxC); }
-        for (let k = 0; k < list.length; k += 2) {
+        for (let k = 0; k < ln; k += 2) {
           const i = list[k], st = P[i], c = P[i + 1];
           if (a >= 0 && a + n === st) { n += c; continue; }
           if (n) { cnt[dc] = n; off[dc] = a * 4; dc++; }
@@ -1941,7 +1966,7 @@ export class GroundGL {
         return;
       }
       let a = -1, n = 0;
-      for (let k = 0; k < list.length; k += 2) {
+      for (let k = 0; k < ln; k += 2) {
         const i = list[k], st = P[i], cnt = P[i + 1];
         if (a >= 0 && a + n === st) { n += cnt; continue; }
         if (n) gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
@@ -1963,7 +1988,7 @@ export class GroundGL {
         dc = 0;
       };
       for (let i = 0; i < P.length; i += 8) {
-        if (near && Math.hypot(Math.max(P[i + 2] - cam.x, 0, cam.x - P[i + 5]), Math.max(P[i + 3] - cam.y, 0, cam.y - P[i + 6])) > near) continue;
+        if (near && boxOff(P, i, cam) > near) continue;
         if (only && (this.depth(P, i) >= SOLID) !== (only === 2)) continue;
         if (!this.seen(P, i)) continue;
         const b = Us ? Us[i >> 3] : 15;
@@ -1982,7 +2007,7 @@ export class GroundGL {
       gl.drawElements(mode, n, gl.UNSIGNED_INT, a * 4);
     };
     for (let i = 0; i < P.length; i += 8) {
-      if (near && Math.hypot(Math.max(P[i + 2] - cam.x, 0, cam.x - P[i + 5]), Math.max(P[i + 3] - cam.y, 0, cam.y - P[i + 6])) > near) continue;
+      if (near && boxOff(P, i, cam) > near) continue;
       if (only && (this.depth(P, i) >= SOLID) !== (only === 2)) continue;
       if (!this.seen(P, i)) continue;
       const b = Us ? Us[i / 8] : 15;
@@ -2128,7 +2153,7 @@ export class GroundGL {
       }
     }
     this.fno++;
-    this.fresh = !ONE_COPY; this.sn = 0; this.runs.length = 0; this.boxes.length = 0; this.profs.length = 0;
+    this.fresh = !ONE_COPY; this.sn = 0; this.runs.length = 0; this.bn = 0;
     const D0 = this.dirty; D0[0] = Infinity; D0[1] = Infinity; D0[2] = -Infinity; D0[3] = -Infinity;
   }
 }
@@ -2155,15 +2180,23 @@ function across(V, I, k, ya, yb) {
   return [lo, hi];
 }
 
+/** how far across the ground a piece's box (P[i + 2 ..]) is from the lens @param {Float32Array} P @param {number} i
+ * @param {{ x: number, y: number }} cam */
+function boxOff(P, i, cam) {
+  const x = Math.max(P[i + 2] - cam.x, 0, cam.x - P[i + 5]), y = Math.max(P[i + 3] - cam.y, 0, cam.y - P[i + 6]);
+  return Math.sqrt(x * x + y * y);
+}
+
 /** @param {string} s @returns {[number, number, number, number] | null} r, g, b (0 to 1), alpha */
 /** @type {Map<string, [number, number, number, number] | null>} */ const COLS = new Map();
 /** the last one asked for */ let lastS = '#000', /** @type {[number, number, number, number] | null} */ lastC = [0, 0, 0, 1];
-/** @param {string} s @returns {[number, number, number, number] | null} r, g, b (0 to 1), alpha (each worked out once) */
+/** what colorOf gives for a '#rrggbb', the one list: read before it is asked again @type {[number, number, number, number]} */ const HEXC = [0.5, 0.5, 0.5, 1];
+/** @param {string} s @returns {[number, number, number, number] | null} r, g, b (0 to 1), alpha */
 function colorOf(s) {
   if (s === lastS) return lastC; // (a thing's shapes mostly come several to a color)
   if (typeof s !== 'string') return null;
   const n = hexInt(s); // (nearly all of them, thousands a second as the haze changes with distance: not kept)
-  if (n >= 0) { lastS = s; return (lastC = [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1]); }
+  if (n >= 0) { const c = HEXC; c[0] = (n >> 16) / 255; c[1] = ((n >> 8) & 255) / 255; c[2] = (n & 255) / 255; lastS = s; return (lastC = c); }
   let c = COLS.get(s);
   if (c === undefined) { c = colorOf1(s); if (COLS.size > 8192) COLS.clear(); COLS.set(s, c); }
   lastS = s; lastC = c;
@@ -2207,6 +2240,7 @@ export class RecCtx {
     this.ok = true; this.d = 1; this.isRec = true;
     /** a thing that lies flat on the ground (a lawn, a track): under the course, over the ground */ this.flat = false;
     /** @type {number[]} the transform, a b c d e f */ this.m = [1, 0, 0, 1, 0, 0];
+    /** getTransform's */ this.tm = { a: 0.5, b: 0.5, c: 0.5, d: 0.5, e: 0.5, f: 0.5 };
     /** @type {any[]} */ this.st = [];
     this.sp = 0;
     this.globalAlpha = 1; /** @type {any} */ this.fillStyle = '#000'; /** @type {any} */ this.strokeStyle = '#000';
@@ -2223,7 +2257,7 @@ export class RecCtx {
   /** start a thing d from the lens @param {number} d */
   begin(d) {
     const g = this.g, R = g.runs, M = this.mark;
-    M[0] = g.sn; M[1] = R.length; M[2] = R.length ? R[R.length - 1][2] : 0; M[3] = g.boxes.length; M[4] = g.profs.length;
+    M[0] = g.sn; M[1] = R.length; M[2] = R.length ? R[R.length - 1][2] : 0; M[3] = g.bn;
     const D = /** @type {number[]} */ (M[5]); D[0] = g.dirty[0]; D[1] = g.dirty[1]; D[2] = g.dirty[2]; D[3] = g.dirty[3];
     this.ok = true; this.d = d; this.sp = 0;
     const m = this.m, B = this.base;
@@ -2235,8 +2269,8 @@ export class RecCtx {
   /** done: false if it couldn't all go into the 3D picture (and none of it did) */
   end() {
     if (this.ok && this.globalCompositeOperation === 'source-over') return true;
-    const g = this.g, [sn, nr, last, nb, np, dirty] = this.mark;
-    g.sn = sn; g.runs.length = nr; if (nr) g.runs[nr - 1][2] = last; g.boxes.length = nb; g.profs.length = np;
+    const g = this.g, [sn, nr, last, nb, , dirty] = this.mark;
+    g.sn = sn; g.runs.length = nr; if (nr) g.runs[nr - 1][2] = last; g.bn = nb;
     const D = g.dirty; D[0] = dirty[0]; D[1] = dirty[1]; D[2] = dirty[2]; D[3] = dirty[3];
     return false;
   }
@@ -2255,13 +2289,18 @@ export class RecCtx {
     m[0] = s.a; m[1] = s.b; m[2] = s.c; m[3] = s.d; m[4] = s.e; m[5] = s.f;
     this.globalAlpha = s.ga; this.fillStyle = s.fs; this.strokeStyle = s.ss; this.lineWidth = s.lw; this.globalCompositeOperation = s.op;
   }
-  // (a plain object with the matrix's numbers, all that's read of it: a DOMMatrix an item was a lot of garbage a frame)
-  getTransform() { const m = this.m; return /** @type {DOMMatrix} */ (/** @type {unknown} */ ({ a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] })); }
-  /** @param {any[]} a */
-  setTransform(...a) {
-    const m = this.m, o = a.length === 1 ? a[0] : null;
-    if (o) { m[0] = o.a; m[1] = o.b; m[2] = o.c; m[3] = o.d; m[4] = o.e; m[5] = o.f; }
-    else { m[0] = a[0]; m[1] = a[1]; m[2] = a[2]; m[3] = a[3]; m[4] = a[4]; m[5] = a[5]; }
+  // (a plain object with the matrix's numbers, all that's read of it, the one object: read before it is asked again. A
+  // DOMMatrix an item was a lot of garbage a frame)
+  getTransform() {
+    const m = this.m, t = this.tm;
+    t.a = m[0]; t.b = m[1]; t.c = m[2]; t.d = m[3]; t.e = m[4]; t.f = m[5];
+    return /** @type {DOMMatrix} */ (/** @type {unknown} */ (t));
+  }
+  /** @param {any} a a matrix, or its first number @param {number} [b] @param {number} [c] @param {number} [d] @param {number} [e] @param {number} [f] */
+  setTransform(a, b = 0, c = 0, d = 0, e = 0, f = 0) {
+    const m = this.m;
+    if (typeof a === 'object') { m[0] = a.a; m[1] = a.b; m[2] = a.c; m[3] = a.d; m[4] = a.e; m[5] = a.f; }
+    else { m[0] = a; m[1] = b; m[2] = c; m[3] = d; m[4] = e; m[5] = f; }
   }
   resetTransform() { const m = this.m; m[0] = 1; m[1] = 0; m[2] = 0; m[3] = 1; m[4] = 0; m[5] = 0; }
   /** @param {number} a @param {number} b @param {number} c @param {number} d @param {number} e @param {number} f */
@@ -2277,14 +2316,16 @@ export class RecCtx {
   scale(x, y) { this.transform(x, 0, 0, y, 0, 0); }
   /** @param {number} a */
   rotate(a) { const c = Math.cos(a), s = Math.sin(a); this.transform(c, s, -s, c, 0, 0); }
-  /** @param {any} img @param {number[]} a */
-  drawImage(img, ...a) {
+  /** as the canvas's: the picture, then where (2 numbers), where and how big (4), or which part of it, where and how big (8)
+   * @param {any} img @param {number} a0 @param {number} a1 @param {number} [a2] @param {number} [a3] @param {number} [a4]
+   * @param {number} [a5] @param {number} [a6] @param {number} [a7] */
+  // eslint-disable-next-line max-params -- the canvas's own (and a list of them made a call was garbage)
+  drawImage(img, a0, a1, a2, a3, a4, a5 = 0, a6 = 0, a7 = 0) {
     if (!(img instanceof PixelImage)) { this.ok = false; return; } // (only pictures that never change: a sprite)
     const W = img.width, H = img.height;
-    let [sx, sy, sw, sh, dx, dy, dw, dh] = [0, 0, W, H, 0, 0, W, H];
-    if (a.length === 2) [dx, dy] = a;
-    else if (a.length === 4) [dx, dy, dw, dh] = a;
-    else [sx, sy, sw, sh, dx, dy, dw, dh] = a;
+    let sx = 0, sy = 0, sw = W, sh = H, dx = a0, dy = a1, dw = W, dh = H;
+    if (a4 !== undefined) { sx = a0; sy = a1; sw = a2 ?? 0; sh = a3 ?? 0; dx = a4; dy = a5; dw = a6; dh = a7; }
+    else if (a2 !== undefined) { dw = a2; dh = a3 ?? 0; }
     const u0 = sx / W, v0 = sy / H, u1 = (sx + sw) / W, v1 = (sy + sh) / H, m = this.m;
     // (the corners as tp() has them: A, B, C, D)
     const ax = m[0] * dx + m[2] * dy + m[4], ay = m[1] * dx + m[3] * dy + m[5];

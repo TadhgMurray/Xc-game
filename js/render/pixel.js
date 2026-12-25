@@ -329,14 +329,16 @@ export function outline(px, w, h, k = 0.62) {
 /**
  * outline into out (w * h long, not px): px's first w * h copied into it, and the edge put around them.
  * @template {Uint32Array} T
- * @param {Uint32Array} px @param {number} w @param {number} h @param {T} out @param {number} [k] @returns {T}
+ * With box [x0, y0, x1, y1), only what is in it is read, and out is that box alone, clear to begin with; px is clear just outside it.
+ * @param {Uint32Array} px @param {number} w @param {number} h @param {T} out @param {number} [k] @param {number[] | null} [box] @returns {T}
  */
 // eslint-disable-next-line max-params -- outline's, and where to
-export function outlineInto(px, w, h, out, k = 0.62) {
-  if (out !== px) out.set(px.length === w * h ? px : px.subarray(0, w * h));
+export function outlineInto(px, w, h, out, k = 0.62, box = null) {
+  if (!box && out !== px) out.set(px.length === w * h ? px : px.subarray(0, w * h));
+  const bx0 = box ? box[0] : 0, by0 = box ? box[1] : 0, bx1 = box ? box[2] : w, by1 = box ? box[3] : h;
   const T = inkFor(k), TR = T[0], TG = T[1], TB = T[2];
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
-    if (px[i] >>> 24) continue;
+  for (let y = by0, o = 0; y < by1; y++) for (let x = bx0, i = y * w + x; x < bx1; x++, i++, o++) {
+    if (px[i] >>> 24) { if (box) out[o] = px[i]; continue; }
     // the first of left, right, below and above that is drawn (tried in turn, with no array made a pixel)
     let v = 0;
     if (x > 0 && px[i - 1] >>> 24) v = px[i - 1];
@@ -344,7 +346,7 @@ export function outlineInto(px, w, h, out, k = 0.62) {
     else if (y < h - 1 && px[i + w] >>> 24) v = px[i + w];
     else if (y > 0 && px[i - w] >>> 24) v = px[i - w];
     if (!v) continue;
-    out[i] = (0xff000000 | (TB[(v >> 16) & 255] << 16) | (TG[(v >> 8) & 255] << 8) | TR[v & 255]) >>> 0;
+    out[o] = (0xff000000 | (TB[(v >> 16) & 255] << 16) | (TG[(v >> 8) & 255] << 8) | TR[v & 255]) >>> 0;
   }
   return out;
 }
@@ -400,7 +402,8 @@ function rasterize(w, h, draw, ss) {
   const W = w * ss, H = h * ss;
   if (!scratch || scratch.canvas.width < W || scratch.canvas.height < H) {
     // (on the sprite worker, js/spriteWorker.js, a canvas of its own with no page)
-    const cw = Math.max(W, scratch?.canvas.width ?? 0, 64), ch = Math.max(H, scratch?.canvas.height ?? 0, 64);
+    // (large enough at once for nearly every sprite: grown a sprite at a time it was made anew several times a race)
+    const cw = Math.max(W, scratch?.canvas.width ?? 0, 512), ch = Math.max(H, scratch?.canvas.height ?? 0, 768);
     const c = typeof document === 'undefined' ? new OffscreenCanvas(cw, ch) : document.createElement('canvas');
     c.width = cw; c.height = ch;
     scratch = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true }));

@@ -5,6 +5,8 @@
 import { clamp, shade } from '../util.js';
 
 export const TAU = Math.PI * 2;
+/** where a point across the course is (ChaseView.sideTo): x, y */ export const SIDE = new Float64Array(2);
+/** where a world point is on the picture (ChaseView.projTo): x, y, how far off, pixels a meter */ export const PROJ = new Float64Array(4);
 export const AUTUMN = ['#c8641e', '#d98b2b', '#b8452a', '#e2b13c', '#8a8f3a', '#a8662a', '#c97a2c'];
 
 /**
@@ -224,6 +226,7 @@ export function roundRect(ctx, x, y, w, h, r) {
  * ([from, to, times]), 1 where none says. @param {{ crowdBy?: number[][] }} theme @param {number} m
  */
 export function crowdBy(theme, m) {
-  for (const [a, b, k] of theme.crowdBy ?? []) if (m >= a && m < b) return k;
+  const C = theme.crowdBy;
+  if (C) for (let i = 0; i < C.length; i++) if (m >= C[i][0] && m < C[i][1]) return C[i][2];
   return 1;
 }

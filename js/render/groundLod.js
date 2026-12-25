@@ -284,11 +284,12 @@ export class GridIndex {
     /** each block's place: its first index, how many it has, how many there is room for; its group (-1: not drawn) */
     this.off = new Int32Array(NB); this.len = new Int32Array(NB); this.cap = new Int32Array(NB); this.key = new Int16Array(NB).fill(-1);
     /** each block's level and those next to it, packed, as drawn (-1: not drawn) */ this.sig = new Int32Array(NB).fill(-1);
-    /** the groups' stretches of the buffer @type {(null | { at: number, end: number, max: number, holes: number[] })[]} */
-    this.reg = new Array(32).fill(null);
-    /** what was written since the last update: first, end, ... @type {number[]} */ this.up = [];
-    /** what to draw: first, how many, use, coarse (0, 1), four numbers a group @type {number[]} */ this.groups = [];
-    /** @type {number[]} blocks changed */ this.ch = [];
+    /** the groups' stretches of the buffer @type {{ at: number, end: number, max: number, holes: number[] }[]} max 0: none of it drawn */
+    this.reg = Array.from({ length: 32 }, () => ({ at: 0, end: 0, max: 0, holes: [] }));
+    // (all of fixed size, and counted: nothing is made anew from frame to frame)
+    /** what was written since the last update: first, end, ... */ this.up = new Int32Array(NB * 6 + 64); this.nUp = 0;
+    /** what to draw: first, how many, use, coarse (0, 1), four numbers a group */ this.groups = new Int32Array(32 * 4); this.nGroups = 0;
+    /** blocks changed */ this.ch = new Int32Array(NB); this.nCh = 0;
   }
   /** a block's level and its neighbors', packed @param {Int8Array} lev @param {number} bi */
   sigOf(lev, bi) {
@@ -300,32 +301,34 @@ export class GridIndex {
   /** a block's indices into b at n @param {Int8Array} lev @param {number} bi @param {Uint32Array} b @param {number} n @returns {number} written after */
   write(lev, bi, b, n) {
     const { at, I } = this.L, j = (bi * LV + lev[bi]) * 2;
-    b.set(I.subarray(at[j], at[j] + at[j + 1]), n); n += at[j + 1];
+    for (let i = at[j], e = i + at[j + 1]; i < e; i++) b[n++] = I[i];
     return lev[bi] ? sides(this.L, lev, bi, b, n) : n;
   }
   /**
    * Brought up to this frame: what changed in up, what to draw in groups. @param {Int8Array} lev each block's level
-   * @param {(bi: number) => boolean} seen @returns {boolean} whether anything changed
+   * @param {Uint8Array} seen each block, whether it is seen @returns {boolean} whether anything changed
    */
   update(lev, seen) {
-    const { kind } = this.L, { sig, key, off, len, cap, buf, tmp, reg, ch, up } = this, NB = kind.length;
-    ch.length = up.length = 0;
+    const { kind } = this.L, { sig, key, off, len, cap, buf, tmp, reg, ch } = this, NB = kind.length;
+    this.nUp = 0;
+    let nc = 0;
     for (let bi = 0; bi < NB; bi++) {
-      const s = kind[bi] >= 0 && seen(bi) ? this.sigOf(lev, bi) : -1;
-      if (s !== sig[bi]) { sig[bi] = s; ch.push(bi); }
+      const s = kind[bi] >= 0 && seen[bi] ? this.sigOf(lev, bi) : -1;
+      if (s !== sig[bi]) { sig[bi] = s; ch[nc++] = bi; }
     }
-    if (!ch.length) return false;
-    if (ch.length > NB / 4) return this.fresh(lev);
+    if (!nc) return false;
+    if (nc > NB / 4) return this.fresh(lev);
     // (places given up first, for those that need one)
-    for (const bi of ch) {
-      const k = sig[bi] < 0 ? -1 : (this.use[bi] << 1) | (lev[bi] ? 1 : 0), r = key[bi] < 0 ? null : reg[key[bi]];
-      if (r && k !== key[bi]) this.free(bi, r);
+    for (let c = 0; c < nc; c++) {
+      const bi = ch[c], k = sig[bi] < 0 ? -1 : (this.use[bi] << 1) | (lev[bi] ? 1 : 0), was = key[bi];
+      if (was >= 0 && k !== was) this.free(bi, reg[was]);
       key[bi] = k;
     }
-    for (const bi of ch) {
+    for (let c = 0; c < nc; c++) {
+      const bi = ch[c];
       if (key[bi] < 0) continue;
       const n = this.write(lev, bi, tmp, 0), r = reg[key[bi]];
-      if (!r) return this.fresh(lev);
+      if (!r.max) return this.fresh(lev);
       if (cap[bi] < n) {
         if (cap[bi]) this.free(bi, r);
         let h = 0;
@@ -335,27 +338,30 @@ export class GridIndex {
         cap[bi] = n;
       }
       const o = off[bi], was = len[bi];
-      buf.set(n === tmp.length ? tmp : tmp.subarray(0, n), o);
+      for (let i = 0; i < n; i++) buf[o + i] = tmp[i];
       if (was > n) buf.fill(0, o + n, o + was);
-      len[bi] = n; up.push(o, o + Math.max(n, was));
+      len[bi] = n; this.wrote(o, o + Math.max(n, was));
     }
     let drawn = 0, live = 0;
-    for (const r of reg) if (r) drawn += r.end - r.at;
+    for (const r of reg) drawn += r.end - r.at;
     for (let bi = 0; bi < NB; bi++) live += len[bi];
     if (drawn > live * 1.25 + 3000) return this.fresh(lev);
     this.merge(); this.list();
     return true;
   }
+  /** a stretch of the buffer written @param {number} a @param {number} b its end */
+  wrote(a, b) { if (b > a) { this.up[this.nUp++] = a; this.up[this.nUp++] = b; } }
   /** a block's place given up @param {number} bi @param {{ holes: number[] }} r */
   free(bi, r) {
     const o = this.off[bi], n = this.len[bi];
-    this.buf.fill(0, o, o + n); this.up.push(o, o + n);
+    this.buf.fill(0, o, o + n); this.wrote(o, o + n);
     r.holes.push(o, this.cap[bi]); this.len[bi] = this.cap[bi] = 0;
   }
   /** all of them laid out afresh, a group after another, with a little room after each @param {Int8Array} lev */
   fresh(lev) {
-    const { L, sig, key, off, len, cap, buf, reg, up } = this, NB = sig.length, most = 12 * this.B;
-    up.length = 0; reg.fill(null); len.fill(0); cap.fill(0);
+    const { L, sig, key, off, len, cap, buf, reg } = this, NB = sig.length, most = 12 * this.B;
+    this.nUp = 0; len.fill(0);
+    for (const r of reg) { r.at = r.end = r.max = 0; r.holes.length = 0; } cap.fill(0);
     let need = 0; // (the most the rest can take)
     for (let bi = 0; bi < NB; bi++) {
       key[bi] = sig[bi] < 0 ? -1 : (this.use[bi] << 1) | (lev[bi] ? 1 : 0);
@@ -371,26 +377,36 @@ export class GridIndex {
       }
       if (n === at) continue;
       const max = n + Math.min(((n - at) >> 2) + 3000, buf.length - n - need);
-      reg[g] = { at, end: n, max, holes: [] }; up.push(at, n); n = max;
+      const r = reg[g]; r.at = at; r.end = n; r.max = max; this.wrote(at, n); n = max;
     }
     this.list();
     return true;
   }
   /** what was written, in order, stretches close to each other as one */
   merge() {
-    const { up } = this, R = [];
-    for (let k = 0; k < up.length; k += 2) if (up[k + 1] > up[k]) R.push([up[k], up[k + 1]]);
-    R.sort((a, b) => a[0] - b[0]);
-    up.length = 0;
-    for (const [a, b] of R) {
-      const e = up.length - 1;
-      if (e > 0 && a - up[e] < 1024) up[e] = Math.max(up[e], b); else up.push(a, b);
+    const { up, nUp } = this;
+    for (let k = 2; k < nUp; k += 2) {
+      const a = up[k], b = up[k + 1];
+      let j = k;
+      for (; j > 0 && up[j - 2] > a; j -= 2) { up[j] = up[j - 2]; up[j + 1] = up[j - 1]; }
+      up[j] = a; up[j + 1] = b;
     }
+    let n = 0;
+    for (let k = 0; k < nUp; k += 2) {
+      if (n && up[k] - up[n - 1] < 1024) up[n - 1] = Math.max(up[n - 1], up[k + 1]);
+      else { up[n] = up[k]; up[n + 1] = up[k + 1]; n += 2; }
+    }
+    this.nUp = n;
   }
   /** what to draw */
   list() {
-    this.groups.length = 0;
-    this.reg.forEach((r, g) => { if (r && r.end > r.at) this.groups.push(r.at, r.end - r.at, g >> 1, g & 1); });
+    const G = this.groups;
+    let n = 0;
+    for (let g = 0; g < 32; g++) {
+      const r = this.reg[g];
+      if (r.end > r.at) { G[n++] = r.at; G[n++] = r.end - r.at; G[n++] = g >> 1; G[n++] = g & 1; }
+    }
+    this.nGroups = n;
   }
 }
 
@@ -409,8 +425,7 @@ function sides(L, lev, bi, buf, n) {
     const theirs = nb >= 0 && lev[nb] ? edge[(nb * LV + lev[nb]) * 4 + (e ^ 1)] : 2 ** (len + 1) - 1, mine = edge[own + e];
     if (!(theirs & ~mine)) continue;
     const y0 = e === 1 ? h : 0, x0 = e === 3 ? w : 0, dx = e < 2 ? 1 : 0;
-    const vi = (/** @type {number} */ t) => (Bq + y0 + (1 - dx) * t) * nx + A + x0 + dx * t;
-    n = fill([mine, theirs, len], vi, buf, n);
+    n = fill(mine, theirs & (2 ** (len + 1) - 1), (Bq + y0) * nx + A + x0, dx ? 1 : nx, buf, n);
   }
   return n;
 }
@@ -418,20 +433,21 @@ const DP = [0, 0, -1, 1], DQ = [-1, 1, 0, 0];
 
 /**
  * Along one side: each of this block's stretches (between its corners there, mine), a fan over the other block's
- * corners in between (theirs), len cells long. @param {number[]} side mine, theirs, len @param {(t: number) =>
- * number} vi @param {Uint32Array} buf @param {number} n @returns {number}
+ * corners in between (theirs). @param {number} mine @param {number} theirs none past the side's end
+ * @param {number} v0 the grid's corner the side starts at @param {number} dv and from each to the next
+ * @param {Uint32Array} buf @param {number} n @returns {number}
  */
-function fill(side, vi, buf, n) {
-  const [mine, theirs, len] = side;
+// eslint-disable-next-line max-params -- an array and a function a side were garbage, every frame
+function fill(mine, theirs, v0, dv, buf, n) {
   let s0 = 0, prev = -1;
-  for (let t = 1; t <= len; t++) {
+  for (let t = 1, any = (mine | theirs) >> 1; any; t++, any >>= 1) {
     const m = (mine >> t) & 1;
     if (!m && (theirs >> t) & 1) {
-      if (prev >= 0) { buf[n++] = vi(s0); buf[n++] = vi(prev); buf[n++] = vi(t); }
+      if (prev >= 0) { buf[n++] = v0 + s0 * dv; buf[n++] = v0 + prev * dv; buf[n++] = v0 + t * dv; }
       prev = t;
     }
     if (!m) continue;
-    if (prev >= 0) { buf[n++] = vi(s0); buf[n++] = vi(prev); buf[n++] = vi(t); }
+    if (prev >= 0) { buf[n++] = v0 + s0 * dv; buf[n++] = v0 + prev * dv; buf[n++] = v0 + t * dv; }
     s0 = t; prev = -1;
   }
   return n;

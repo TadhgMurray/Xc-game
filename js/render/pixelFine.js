@@ -299,16 +299,19 @@ const edgeOf = (v, u) => {
 };
 /**
  * shadeSprite (light and shade a fifth each, the light from one side, lx 1 or -1) into out, at least w * h long; px's
- * first w * h are the sprite's pixels (px may be longer). Returns out.
+ * first w * h are the sprite's pixels (px may be longer). With box [x0, y0, x1, y1), only what is in it. Returns out.
  * @template {Uint32Array} T
- * @param {Uint32Array} px @param {number} w @param {number} h @param {number} lx @param {T} out @returns {T}
+ * @param {Uint32Array} px @param {number} w @param {number} h @param {number} lx @param {T} out
+ * @param {number[] | null} [box] @returns {T}
  */
-export function shadeInto(px, w, h, lx, out) {
+// eslint-disable-next-line max-params -- shadeSprite's, and where to
+export function shadeInto(px, w, h, lx, out, box = null) {
   const [wr, wg, wb, cr, cg, cb] = TINT;
   const w1 = w - 1, h1 = h - 1;
-  for (let y = 0, i = 0; y < h; y++) {
+  const bx0 = box ? box[0] : 0, by0 = box ? box[1] : 0, bx1 = box ? box[2] : w, by1 = box ? box[3] : h;
+  for (let y = by0; y < by1; y++) {
     const innerY = y > 0 && y < h1;
-    for (let x = 0; x < w; x++, i++) {
+    for (let x = bx0, i = y * w + x; x < bx1; x++, i++) {
       const v = px[i];
       if (!(v >>> 24)) { out[i] = v; continue; }
       let lit, shade;
