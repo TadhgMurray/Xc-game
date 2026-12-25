@@ -101,6 +101,7 @@ export const CLIMATE = {
   sunwillows: { rain: 0.2, snow: 0.03 },
   lane: { rain: 0.45, snow: 0.01 },
   bartlett: { rain: 0.4, snow: 0.08 },
+  albufeira: { rain: 0.2 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -182,6 +183,7 @@ export const SEASON = {
   sunwillows: [11.3, 11.2],
   lane: [7.5, 11.2],
   bartlett: [12.1, 10.1],
+  albufeira: [6.3, 2.3],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
