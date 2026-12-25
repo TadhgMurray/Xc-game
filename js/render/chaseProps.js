@@ -426,12 +426,26 @@ function stadiumProp(v, ctx, it) {
   drawBoard(ctx, q2.x - w / 2, y1 - h, q2.x + w / 2, y1, q2.y, boardInfo(sc.race), { frame: mix('#3a4048', haze, fd) });
 }
 
+/** where what stands off meters across from the middle at s has its feet: pt()'s point @param {View} v @param {number} s
+ * @param {number} off @returns {Vec3} */
+function standing(v, s, off) {
+  const a = v.at(s), up = v.gnd ? v.xslope(a, off) : v.bank(s, off);
+  v.sideTo(a, off);
+  const x = SIDE[0], y = SIDE[1];
+  return [x, y, v.z(s) + 0 + up];
+}
 /**
  * A fan by the course (the nearest are skipped: beside the lens they'd fill half the screen).
- * @param {View} v @param {Ctx} ctx @param {{ s: number, m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string }} it
+ * @param {View} v @param {Ctx} ctx @param {{ s: number, m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string, kept?: boolean, at3?: Vec3, atG?: any, atT?: any }} it
  */
 export function fan(v, ctx, it) {
-  const sc = v.sc, p = v.pt(spot(v, it.s), it.side * (v.hw(it.s) + it.off));
+  const sc = v.sc;
+  let p = null;
+  if (it.kept) { // (the same one every frame: where they stand, worked out once)
+    if (!it.at3 || it.atG !== v.gnd || it.atT !== v.terrain) { it.at3 = standing(v, it.s, it.side * (v.hw(it.s) + it.off)); it.atG = v.gnd; it.atT = v.terrain; }
+    const a = it.at3;
+    p = v.proj(a[0], a[1], a[2]);
+  } else p = v.pt(spot(v, it.s), it.side * (v.hw(it.s) + it.off));
   // drawn until they leave the picture (dropped at 5.5 m, or once half the view tall, they went in plain sight at its
   // side); only one right at the lens is left out
   if (!p || p.k < 1.2 || p.d < 2.5 || p.x < -p.k * 1.5 || p.x > sc.W + p.k * 1.5) return;
