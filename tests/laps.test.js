@@ -51,6 +51,8 @@ const WATER = /** @type {Record<string, [number, number][]>} */ ({
   glendoveer: [[475, -745], [500, -752], [530, -755], [532, -765], [505, -775], [480, -775], [472, -760]],
   mcalpine: [[60, -975], [180, -862], [255, -910], [258, -930], [130, -1035], [70, -1020]],
 });
+// Mt. SAC's shed, the trailer south of it and the scoreboard, and its training track's light poles (world meters, off the photograph)
+const BUILT = [[481, -297, 503.5, -244], [477, -316, 496, -307.5], [418, -217, 453, -206], ...[[342.1, -369.3], [381.7, -240.5], [431.3, -334.6]].map(([x, y]) => [x - 1, y - 1, x + 1, y + 1])];
 const inside = (/** @type {number[][]} */ Q, /** @type {number} */ x, /** @type {number} */ y) => {
   let o = false;
   for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) if ((Q[i][1] > y) !== (Q[j][1] > y) && x < ((Q[j][0] - Q[i][0]) * (y - Q[i][1])) / (Q[j][1] - Q[i][1]) + Q[i][0]) o = !o;
@@ -66,6 +68,9 @@ test('the way from one lap to the next is over open ground: no wood, building or
     const wet = [...(O.water ?? []).map((/** @type {number[]} */ q) => q.slice(q.length % 2)), ...(WATER[c.id] ? [WATER[c.id].flat()] : [])];
     const pairs = (/** @type {number[]} */ q) => Array.from({ length: q.length >> 1 }, (_, i) => [q[2 * i], q[2 * i + 1]]);
     const solid = [...O.blds.map((/** @type {number[]} */ q) => pairs(q.slice(1))), ...wet.map(pairs)];
+    if (c.id === 'mtsac') for (const [a, b, e, f] of BUILT) for (let i = 0; i < l.m; i++) {
+      assert.ok(Math.hypot(Math.max(a - l.X[i], 0, l.X[i] - e), Math.max(b - l.Y[i], 0, l.Y[i] - f)) > l.of.w / 2, `${c.id}: into the structure at ${a}, ${b}, ${i} m on`);
+    }
     let stems = 0;
     for (let k = 0; k + 8 < T.length; k += 9) {
       if (!T[k + 4]) continue; // (scrub, waist high: cleared from the way)
@@ -76,5 +81,18 @@ test('the way from one lap to the next is over open ground: no wood, building or
       assert.ok(Math.abs(l.K[i]) < 1 / 14, `${c.id}: a bend of ${(1 / Math.abs(l.K[i])).toFixed(0)} m at ${i}`);
       for (const Q of solid) assert.ok(!inside(Q, l.X[i], l.Y[i]), `${c.id}: into a building or water at ${i}`);
     }
+  }
+});
+
+test('no fence stands across the way from one lap to the next at Mt. SAC', async () => {
+  const { worldFences } = await import('../js/render/mtsacProps.js'), { ChaseView } = await import('../js/render/chase.js');
+  const c = XC.find((x) => x.id === 'mtsac'), { tr, P } = made(c, 8000), v = Object.assign(Object.create(ChaseView.prototype), chasePlan(P, true));
+  v.sc = { track: tr, course: c, race: { plan: P } };
+  v.z = () => 0;
+  const F = worldFences(v), l = v.link;
+  assert.ok(F.length > 60);
+  for (const [a, b, , kind] of F) for (const t of [0, 0.5, 1]) for (let i = 0; i < l.m; i++) {
+    const d = Math.hypot(a[0] + (b[0] - a[0]) * t - l.X[i], a[1] + (b[1] - a[1]) * t - l.Y[i]);
+    assert.ok(d > l.of.w / 2, `${kind} ${d.toFixed(1)} m from its middle at ${i}`);
   }
 });

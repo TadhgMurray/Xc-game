@@ -618,7 +618,7 @@ const fenceCache = new WeakMap();
  * way in left open where the Gauntlet comes onto the track; and the chain-link around the training track beside the
  * Gauntlet, with its four light poles. @param {View} v
  */
-function worldFences(v) {
+export function worldFences(v) {
   let out = fenceCache.get(v);
   if (out) return out;
   out = [];
@@ -643,14 +643,16 @@ function worldFences(v) {
   // the training track: a fence around it and a light pole at each corner (corners from the aerial, in map meters)
   const pl = v.placed ?? { k: v.mk, ox: 0, oy: 0 };
   const C = [[306, 294], [391, 249], [441, 344], [351, 379]].map(([mx, my]) => [mx * pl.k + pl.ox, -my * pl.k + pl.oy]);
-  const G = v.gnd;
+  const G = v.gnd, l = v.link;
+  /** open where the way from one lap to the next goes in and out, its gates @param {number[]} p */
+  const gate = (p) => { for (let i = 0; l && i < l.m; i++) if (Math.hypot(l.X[i] - p[0], l.Y[i] - p[1]) < l.of.w / 2 + 1) return true; return false; };
   for (let i = 0; i < 4; i++) {
     const a = C[i], b = C[(i + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.ceil(L / 3);
     for (let k = 0; k < m; k++) {
       const p = [a[0] + ((b[0] - a[0]) * k) / m, a[1] + ((b[1] - a[1]) * k) / m];
       const q = [a[0] + ((b[0] - a[0]) * (k + 1)) / m, a[1] + ((b[1] - a[1]) * (k + 1)) / m];
       const zz = G ? v.landZ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) : z;
-      if (!open(p[0], p[1]) && !open(q[0], q[1])) out.push([p, q, zz, 'chain']);
+      if (![p, q].some((e) => open(e[0], e[1]) || gate(e))) out.push([p, q, zz, 'chain']);
     }
     out.push([a, a, G ? v.landZ(a[0], a[1]) : z, 'pole']);
   }
