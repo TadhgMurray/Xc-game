@@ -46,7 +46,7 @@ const AHEAD_FRAMES = 180, AHEAD_PX = 6e6;
  * A sprite to make ahead: its cache key and size (fine pixels a meter), box, what it is and supersampling.
  * @typedef {{ key: string, k: number, box: number[], spec: Spec, o: { ss: number, cover: number } }} Plan
  */
-/** @typedef {{ px: Uint32Array, pp: Uint32Array, at: number }} Ahead pixels made ahead, and the frame they were made */
+/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], at: number }} Ahead pixels made ahead, and the frame they were made */
 let nextId = 1;
 /** @param {DrawnRunner} r @returns {number} */
 const idOf = (r) => ids.get(r) ?? (ids.set(r, nextId), nextId++);
@@ -99,10 +99,10 @@ function spriteWorker() {
   try {
     worker = new Worker(spriteWorkerUrl(), { type: 'module' });
     worker.onmessage = (e) => {
-      const { id, px, pp, err } = e.data, j = jobs.get(id);
+      const { id, px, pp, cut, err } = e.data, j = jobs.get(id);
       jobs.delete(id);
       if (!j) return;
-      j.pp.got(j.key, err ? null : { px, pp: pp ?? px, at: 0 });
+      j.pp.got(j.key, err ? null : { px, pp: pp ?? px, cut, at: 0 });
     };
     worker.onerror = (e) => { // (it couldn't load or run: sprites baked here, as ever)
       console.warn('sprite worker unavailable', e.message);
@@ -119,11 +119,10 @@ function spriteWorker() {
  */
 function canvasOf(spr) {
   if (spr.canvas) return spr.canvas;
-  const cv = document.createElement('canvas'), px = spr.pp;
+  const cv = document.createElement('canvas'), im = spr.cv, px = im.px;
   cv.width = spr.pw; cv.height = spr.ph;
-  cv.getContext('2d', { willReadFrequently: true })?.putImageData(
-      new ImageData(new Uint8ClampedArray(/** @type {ArrayBuffer} */ (px.buffer), px.byteOffset, px.length * 4), cv.width, cv.height),
-      0, 0);
+  if (px.length) cv.getContext('2d', { willReadFrequently: true })?.putImageData(
+      new ImageData(new Uint8ClampedArray(/** @type {ArrayBuffer} */ (px.buffer), px.byteOffset, px.length * 4), im.stride), im.cx, im.cy);
   return (spr.canvas = cv);
 }
 
@@ -199,11 +198,11 @@ export class PixelPeople {
    * a sprite: the palette's keep already passes over a color it has), looked for only where anything is drawn
    * @param {PixelImage} im
    */
-  keepPx({ px, width: w, bx0, by0, bx1, by1 }) {
-    const q = this.sc.quant;
+  keepPx(im) {
+    const q = this.sc.quant, px = im.px;
     if (!q) return;
     let last = 0;
-    for (let y = by0; y < by1; y++) for (let i = y * w + bx0, e = y * w + bx1; i < e; i++) {
+    for (let y = im.by0; y < im.by1; y++) for (let i = im.at(im.bx0, y), e = i + im.bx1 - im.bx0; i < e; i++) {
       const v = px[i];
       if (v === last || !(v >>> 24)) continue;
       last = v;
@@ -222,11 +221,11 @@ export class PixelPeople {
     // (made ahead in spare time: the same pixels, not drawn again now)
     const got = key ? this.ahead.get(key) : undefined;
     if (got) { this.ahead.delete(key); this.aheadPx -= got.px.length; this.hits++; }
-    const { px, pp } = got ?? this.pixels([wc, hc, ox, oy], draw, o);
+    const { px, pp, cut } = got ?? this.pixels([wc, hc, ox, oy], draw, o);
     // (no canvas until one is wanted (put): the 3D picture's texture goes up from the pixels, so in the chase view most
     // never are, and a canvas with a drawing context each, made and let go many a frame at high speed, was hundreds of
     // megabytes waiting on a collection)
-    const cv = new PixelImage(wc, hc, pp);
+    const cv = new PixelImage(wc, hc, pp, cut);
     this.keepPx(cv);
     const dt = performance.now() - t0;
     this.bt += dt; this.mem.bt = (this.mem.bt ?? 0) + dt;
@@ -235,7 +234,7 @@ export class PixelPeople {
   /**
    * A sprite's pixels (fine) and its proxy's (art pixels): drawn, shaded and outlined, the first two in scratch arrays
    * kept bake to bake, only the outlined pixels kept.
-   * @param {number[]} box @param {DrawFine} draw @param {{ ss: number, cover: number }} o @returns {{ px: Uint32Array, pp: Uint32Array }}
+   * @param {number[]} box @param {DrawFine} draw @param {{ ss: number, cover: number }} o @returns {{ px: Uint32Array, pp: Uint32Array, cut?: number[] }}
    */
   pixels(box, draw, o) { return spritePixels(box, this.f, draw, o, this.sc.sunDir ?? 1); }
   /**

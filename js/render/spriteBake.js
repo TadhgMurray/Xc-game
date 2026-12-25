@@ -32,7 +32,7 @@ function boxOf(px, w, h) {
   const n = w * h;
   let a = 0, b = n - 1;
   while (a < n && !(px[a] >>> 24)) a++;
-  if (a === n) return false;
+  if (a === n) { BOX.fill(0); return false; }
   while (!(px[b] >>> 24)) b--;
   const y0 = Math.floor(a / w), y1 = Math.floor(b / w) + 1;
   let x0 = w, x1 = 0;
@@ -47,22 +47,35 @@ function boxOf(px, w, h) {
   return true;
 }
 
+/** an array done with, its memory given back now where the browser can: left to a collection, the canvas's pixels read each
+ * bake piled up outside the page's heap until a long one came @param {Uint32Array} a */
+function letGo(a) { /** @type {any} */ (a.buffer).transfer?.(0); }
+
 /** a sprite's shaded pixels before their outline, kept from bake to bake */
 let SHADED = new Uint32Array(4096);
 /**
  * A sprite's pixels (fine) and its proxy's (art pixels): drawn, shaded and outlined, the first two in scratch arrays
  * kept bake to bake, only the outlined pixels kept. box [w, h, ox, oy] art pixels, f fine pixels to one.
  * @param {number[]} box @param {number} f @param {DrawFine} draw @param {{ ss: number, cover: number }} o
- * @param {number} sunDir @returns {{ px: Uint32Array, pp: Uint32Array }}
+ * At f 1 the two are one array, of only the box cut [x0, y0, x1, y1) of the picture, the rest being empty: over half of a
+ * runner's or a fan's is, and thousands are kept.
+ * @param {number} sunDir @returns {{ px: Uint32Array, pp: Uint32Array, cut?: number[] }}
  */
 export function spritePixels([wc, hc, ox, oy], f, draw, o, sunDir) {
   const w = wc * f, h = hc * f;
   const { px: raw, own } = bakeTemp(w, h, (/** @type {CanvasRenderingContext2D} */ x) => draw(x, ox * f, oy * f, f), o);
   if (SHADED.length < w * h) SHADED = new Uint32Array(Math.max(w * h, SHADED.length * 2));
   // (only in the box round what is drawn: over half of these pictures is empty)
-  if (!boxOf(raw, w, h)) { const px = own ? raw : new Uint32Array(w * h); return { px, pp: f > 1 ? proxyOf(px, w, h, f) : px }; }
-  shadeInto(raw, w, h, sunDir, SHADED, BOX2);
+  const any = boxOf(raw, w, h);
+  if (f === 1) {
+    if (any) shadeInto(raw, w, h, sunDir, SHADED, BOX2);
+    if (own) letGo(raw);
+    const px = new Uint32Array((BOX[2] - BOX[0]) * (BOX[3] - BOX[1]));
+    if (any) outlineInto(SHADED, w, h, px, undefined, BOX);
+    return { px, pp: px, cut: BOX.slice() };
+  }
+  shadeInto(raw, w, h, sunDir, SHADED);
   // (outlined into the array the canvas was read into, where that is free now and its size: no new one)
-  const px = outlineInto(SHADED, w, h, own ? raw : new Uint32Array(w * h), undefined, BOX);
-  return { px, pp: f > 1 ? proxyOf(px, w, h, f) : px };
+  const px = outlineInto(SHADED, w, h, own ? raw : new Uint32Array(w * h));
+  return { px, pp: proxyOf(px, w, h, f) };
 }
