@@ -1054,6 +1054,22 @@ export class Scene {
   }
 
   /** the ghost's tag is up */ ghostTag = false;
+  /** what lies over the picture (the sign, the buttons, the board): left, top, right, bottom, from raceScreen.js
+   * @type {number[][]} */ covers = [];
+  /**
+   * Where a tag goes so what lies over the picture doesn't cover it: just under that, or null if that is well below
+   * the runner's head (they are behind it themselves). @param {number} x @param {number} y its middle
+   * @param {number} w @param {number} h @param {number} head the runner's head
+   */
+  clearOf(x, y, w, h, head) {
+    for (let k = 0; k < 3; k++) {
+      const c = this.covers.find((q) => x + w / 2 > q[0] && x - w / 2 < q[2] && y + h / 2 > q[1] && y - h / 2 < q[3]);
+      if (!c) return y;
+      y = c[3] + h / 2 + 2;
+      if (y > head + h) return null;
+    }
+    return null;
+  }
   /** @param {SceneRunner} r @param {number} off @param {number} ease */
   glide(r, off, ease) {
     const o = this.tagLo.get(r), v = o?.seen === this.frameNo - 1 ? o.v + (off - o.v) * ease : off;
@@ -1076,28 +1092,28 @@ export class Scene {
       const pos = kind !== 'player' && r === leader ? '1st' : String(r.done ? r.place : r.curPlace);
       const name = kind === 'ghost' ? r.says ?? 'YOUR BEST' : `${pos} · ${shortName(r.ath).toUpperCase()}`, tw = ctx.measureText(name).width + 12;
       const x = r._sx ?? 0, sy = r._sy ?? 0;
+      // (kept on screen; the pointer still points at the runner)
+      const bx = clamp(x, tw / 2 + 4, this.W - tw / 2 - 4), px = clamp(x, bx - tw / 2 + 6, bx + tw / 2 - 6);
+      const over = (/** @type {number} */ at) => placed.find((p) => Math.abs(p[0] - bx) < (tw + p[2]) / 2 + 2 && Math.abs(p[1] - at) < th + 1);
       let y = sy - th / 2 - 4, up = 0;
       // (looked at again after each move: a tag lifted off one could land on another placed before it)
-      for (let moved = true, k = 0; moved && k < 6; k++) {
-        moved = false;
-        for (const p of placed) if (Math.abs(p[0] - x) < (tw + p[2]) / 2 + 2 && Math.abs(p[1] - y) < th + 1) { y = p[1] - th - 3;
-          up++; moved = true; }
-      }
+      for (let p = over(y); p && up < 6; p = over(y)) { y = p[1] - th - 3; up++; }
       if (many && up > 1) continue;
       // (your ghost right by you: its tag would only pile up on yours, and the status line has the gap; back once it's
       // well clear, so it doesn't blink)
       if (kind === 'ghost') {
-        const room = this.ghostTag ? 2 : 14, near = placed.some((p) => Math.abs(p[0] - x) < (tw + p[2]) / 2 + room && Math.abs(p[1] - (sy - th / 2 - 4)) < th * 2);
+        const room = this.ghostTag ? 2 : 14, near = placed.some((p) => Math.abs(p[0] - bx) < (tw + p[2]) / 2 + room && Math.abs(p[1] - (sy - th / 2 - 4)) < th * 2);
         this.ghostTag = !near;
         if (near) continue;
       }
-      placed.push([x, y, tw]);
+      const free = this.clearOf(bx, y, tw, th, sy);
+      if (kind !== 'player' && (free === null || (free !== y && over(free)))) continue; // no room for it clear of the rest
+      y = free ?? y;
+      placed.push([bx, y, tw]);
       // stacked labels glide to their slot instead of hopping between slots (kept per view: with
       // a split screen another view has its own tags for the same runner)
       y = Math.max(sy + this.glide(r, y - sy, ease), th / 2 + 4);
       const [bg, fg] = tagColors(r, kind);
-      // keep the tag on screen; the pointer still points at the runner
-      const bx = clamp(x, tw / 2 + 4, this.W - tw / 2 - 4), px = clamp(x, bx - tw / 2 + 6, bx + tw / 2 - 6);
       ctx.fillStyle = bg; roundRect(ctx, bx - tw / 2, y - th / 2, tw, th, 3); ctx.fill();
       ctx.beginPath(); ctx.moveTo(px - 4, y + th / 2); ctx.lineTo(px + 4, y + th / 2); ctx.lineTo(px, y + th / 2 + 5);
       ctx.fill();
