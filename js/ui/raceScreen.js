@@ -309,7 +309,7 @@ export class RaceView {
   };
   /** @param {MouseEvent} e */
   onClick(e) {
-    const b = hit(e); if (!b) return;
+    const b = hit(e); if (!b) { this.followRow(e); return; }
     const d = b.dataset;
     if (this.desk?.click(b)) { if (d.spot != null && this.race.t === 0) store.set(`harrier.coachSpot.${this.race.course.id}`, Number(d.spot)); return; }
     if (d.sp) this.setSpeed(Number(d.sp));
@@ -388,12 +388,17 @@ export class RaceView {
       else if (r) race.call(r, order);
       state.boardT = 0;
     }
-    const tr = hit(e, '.trow');
-    if (tr && !order) { scene.follow = byId(tr.dataset.rid); if (state.spectating) this.setCam('manual', true); }
     const fr = hit(e, '[data-frid]');
     if (!fr || !state.spectating) return;
     const r = byId(fr.dataset.frid);
     if (r && !r.done) { scene.follow = r; this.setCam('manual', true); }
+  }
+  /** A runner's row in a coach's team list (not its buttons): the camera goes with them. @param {MouseEvent} e */
+  followRow(e) {
+    const id = hit(e, '.trow')?.dataset.rid, r = id && this.race.runners.find((x) => x.ath.id === id);
+    if (!r || r.done) return;
+    this.scene.follow = r;
+    if (this.state.spectating) this.setCam('manual', true);
   }
   /** @param {number} dir */
   cycleCam(dir) {
@@ -749,7 +754,7 @@ export class RaceView {
     const cl = coachR ? $opt('#calls-left', this.root) : null;
     if (cl) cl.textContent = left ? `${left} call${left > 1 ? 's' : ''} left` : 'no calls left';
     const rows = /** @type {HTMLElement[]} */ ([...tl.children]);
-    if (rows.length === mine.length && mine.every((r, k) => rows[k].dataset.rid === r.ath.id && !r.done && !$opt('small', rows[k])
+    if (rows.length === mine.length && mine.every((r, k) => rows[k].dataset.rid === r.ath.id && !!$opt('small', rows[k]) === r.done
         && rows[k].dataset.go === String(this.goNow(r)))) {
       mine.forEach((r, k) => this.teamRowUpdate(rows[k], r, left));
       return;
@@ -764,7 +769,7 @@ export class RaceView {
   teamRowUpdate(row, r, left) {
     const o = this.orderOf(r);
     row.classList.toggle('on', this.scene.follow === r);
-    $('.p', row).textContent = String(this.race.order.indexOf(r) + 1);
+    $('.p', row).textContent = String(r.done ? r.place : this.race.order.indexOf(r) + 1);
     $('.tk i', row).style.width = `${(r.w / r.ph.dprime) * 100}%`;
     for (const bt of /** @type {HTMLButtonElement[]} */ ($$('[data-order]', row))) { bt.classList.toggle('on', o === bt.dataset.order); bt.disabled = !left; }
   }
