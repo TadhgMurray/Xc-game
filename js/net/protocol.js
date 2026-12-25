@@ -4,6 +4,7 @@
 
 import { clamp } from '../util.js';
 import { cleanCuts } from './cutSync.js';
+import { cleanSky } from './skySync.js';
 
 /** @typedef {Record<string, unknown>} Msg */
 /** @typedef {import('../sim/types.js').DivKey} DivKey */
@@ -22,7 +23,7 @@ import { cleanCuts } from './cutSync.js';
  *   prof?: string, ping?: number, tm?: string, tv?: number }} Player */
 /** @typedef {{ i: number, p: string, nm: string, t: string, si: number }} ChatLine */
 /** @typedef {'lobby' | 'race' | 'done'} Phase */
-/** @typedef {{ ph: Phase, pl: Player[], setup: Setup, rid: number, res: { rid: number, fin: number[], cut?: number[] } | null, ck: number,
+/** @typedef {{ ph: Phase, pl: Player[], setup: Setup, rid: number, res: { rid: number, fin: number[], cut?: number[], sky?: import('./skySync.js').Sky } | null, ck: number,
  *   code: string, name: string, pub: boolean, out: string[], chat: ChatLine[], prev?: string }} Lobby */
 /** @typedef {{ auto?: boolean, follow?: boolean, surge?: boolean, touched?: boolean, effort?: number, steer?: number,
  *   base?: number, dialSet?: boolean, dip?: boolean, steerAssist?: boolean }} Ctrl */
@@ -181,6 +182,14 @@ function cleanFin(a, n) {
   return out;
 }
 
+/** the last race's results @param {unknown} r @param {number} rid @returns {Lobby['res']} */
+function cleanRes(r, rid) {
+  const fin = isMsg(r) && int(r.rid, 0, 1e9) === rid ? cleanFin(r.fin, 1000) : null;
+  if (!isMsg(r) || !fin) return null;
+  const cut = cleanCuts(r.cut, 1000), sky = cleanSky(r.sky);
+  return { rid, fin, ...(cut.length ? { cut } : {}), ...(sky ? { sky } : {}) };
+}
+
 /** @param {unknown} m @param {string[]} kits @param {Checks} ok @returns {Lobby | null} */
 export function cleanLobby(m, kits, ok) {
   if (!isMsg(m) || m.v !== PROTO) return null;
@@ -189,11 +198,9 @@ export function cleanLobby(m, kits, ok) {
   if (!ph || !setup) return null;
   const pl = (Array.isArray(m.pl) ? m.pl.slice(0, MAX_ONLINE) : []).map((p) => cleanPlayer(p, kits)).filter((p) => !!p);
   const rid = int(m.rid, 0, 1e9);
-  const fin = isMsg(m.res) && int(m.res.rid, 0, 1e9) === rid ? cleanFin(m.res.fin, 1000) : null;
-  const cut = isMsg(m.res) && fin ? cleanCuts(m.res.cut, 1000) : [];
   const out = Array.isArray(m.out) ? m.out.slice(0, 32).filter(okPid) : [];
   return {
-    ph, pl, setup, rid, res: fin ? { rid, fin, ...(cut.length ? { cut } : {}) } : null, ck: int(m.ck, 0, 1e9),
+    ph, pl, setup, rid, res: cleanRes(m.res, rid), ck: int(m.ck, 0, 1e9),
     code: typeof m.code === 'string' ? m.code.slice(0, 8) : '', name: cleanName(m.name, ''),
     pub: m.pub === true, out, chat: cleanChatLog(m.chat), ...(okPid(m.prev) ? { prev: m.prev } : {}),
   };
