@@ -61,6 +61,17 @@ export function labelSprite(text, col, px, maxW) {
   return img;
 }
 
+/**
+ * Each size of type the labels come in used once, unseen, a size a piece: the first text in a size took the browser 1 to
+ * 5 ms, in the middle of a race as a distance board came up. @returns {(() => void)[]}
+ */
+export const labelSizes = () => Array.from({ length: 15 }, (_, i) => () => {
+  const x = (labelCv ??= document.createElement('canvas')).getContext('2d', { willReadFrequently: true });
+  if (!x) return;
+  x.font = `800 ${8 + i * 4}px ${FONT}`; x.fillText('0123456789 KM START FINISH CUT', 0, 20);
+  x.getImageData(0, 0, 1, 1); // (drawn now, not when next read)
+});
+
 /** where a feature lies: bridges are centered on `at`; roofs and water start there @param {Feature} x */
 const spanOf = (x) =>
     (x.type === 'bridge' ? [x.at - (x.len ?? 20) / 2, x.at + (x.len ?? 20) / 2] : [x.at, x.at + (x.len ?? 15)]);
