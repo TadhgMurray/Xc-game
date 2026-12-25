@@ -7,7 +7,7 @@
 import { clamp, mix, shade, rgba, RNG } from '../util.js';
 import { posterize } from './pixel.js';
 import { bandFill, rnd as H1 } from './pixelGround.js';
-import { cached, cachedSteps } from './bakeCache.js';
+import { cachedSteps } from './bakeCache.js';
 import { drive } from './ground.js';
 import { angDiff } from '../sim/plan.js';
 import { sunGlow, easeTo } from './skyEase.js';
@@ -147,35 +147,39 @@ const litterOf = (th) => {
       ['#6b4a2c', '#8a6238', '#5a3f28', '#9a7444'];
 };
 
+/** the ground detail tiles, all at once (or tileSteps) @param {import('./chase.js').Theme} th @param {boolean} real
+ * @param {number} seed @returns {Record<string, HTMLCanvasElement>} */
+export const makeTiles = (th, real, seed) => drive(tileSteps(th, real, seed));
 /**
  * Ground detail tiles, drawn over a flat base of about the same color (so they can fade out with
  * distance without changing the color of the ground).
- * @param {import('./chase.js').Theme} th @param {boolean} real @param {number} seed @returns {Record<string,
- *   HTMLCanvasElement>}
+ * A tile a step, handed over as it is made.
+ * @param {import('./chase.js').Theme} th @param {boolean} real @param {number} seed
+ * @returns {Generator<HTMLCanvasElement, Record<string, HTMLCanvasElement>>}
  */
-export function makeTiles(th, real, seed) {
+export function* tileSteps(th, real, seed) {
   const R = new RNG(seed), litter = litterOf(th), wood = mix(th.rough, '#2c3a22', 0.45);
   const mud = mix(th.dirt, '#3e2b1d', 0.5), g = th.grass;
-  /** @param {(b: Brush) => void} fn */
-  const T = (fn) => tile(R, real, fn);
+  /** @param {(b: Brush) => void} fn @returns {Generator<HTMLCanvasElement, HTMLCanvasElement>} */
+  const T = function* (fn) { const c = tile(R, real, fn); yield c; return c; };
   /** @param {number} a @param {number} b */
   const by = (a, b) => (real ? a : b);
   const r = th.rough;
   return {
-    verge: T((B) => { // the field: patches of paler and darker grass, clover, bare spots, blades
+    verge: yield* T((B) => { // the field: patches of paler and darker grass, clover, bare spots, blades
       mottle(B, [rgba(mix(r, '#d4cf78', 0.4), by(0.4, 0.32)), rgba(shade(r, -0.22), by(0.4, 0.3)),
           rgba(mix(r, '#3d6b34', 0.3), 0.35)], [by(34, 20), 0.08, 0.26]);
       dots(B, [rgba(mix(r, th.dirt, 0.6), by(0.45, 0.5))], [by(16, 8), 0.02, 0.06, 0.6]);
       clover(B, r, by(14, 9));
       blades(B, r, real ? [1100, 0.035, 0.11, 0.45, 1.3] : [300, 0.05, 0.12, 0.75, 2.2]);
     }),
-    litter: T((B) => { // the woods floor: leaf litter (or needles) on dark earth and moss
+    litter: yield* T((B) => { // the woods floor: leaf litter (or needles) on dark earth and moss
       dots(B, [rgba(shade(th.dirt, -0.25), 0.45), rgba(mix(wood, '#5a7a3a', 0.3), 0.35)], [40, 0.04, 0.1, 0.6]);
       if (th.trees === 'conifer') strands(B, 900, (i) => rgba(litter[i % litter.length], 0.8), [true, 4, 6, 0.6, 1.1]);
       else leaves(B, by(380, 160), litter.map((c) => rgba(c, by(0.85, 0.95))), by(0.035, 0.05));
       blades(B, wood, [by(200, 60), 0.03, 0.08, 0.4, 1.2]);
     }),
-    trample: T((B) => { // the racing line through grass: blades laid flat along it, paler, some bare earth
+    trample: yield* T((B) => { // the racing line through grass: blades laid flat along it, paler, some bare earth
       mottle(B, [rgba(mix(g, '#e6dca0', 0.45), 0.42), rgba(mix(g, th.dirt, 0.55), 0.4), rgba(shade(g, -0.2), 0.32)],
           [by(36, 22), 0.06, 0.22]);
       dots(B, [rgba(mix(g, th.dirt, 0.7), 0.45)], [by(40, 18), 0.015, 0.05, 0.6]);
@@ -183,18 +187,18 @@ export function makeTiles(th, real, seed) {
           [false, 0.03, 0.07, 0.5, by(1.2, 1.8)]);
       blades(B, g, [by(260, 80), 0.02, 0.05, 0.4, 1.1]);
     }),
-    dirt: T((B) => { // a packed earth trail: grit and small stones
+    dirt: yield* T((B) => { // a packed earth trail: grit and small stones
       dots(B, [rgba(shade(th.dirt, -0.3), 0.4), rgba(mix(th.dirt, '#fff4dc', 0.35), 0.35)],
           [by(900, 300), 0.004, 0.014, 0.8]);
       stones(B, th.dirt, by(40, 18));
       if (th.leaves) leaves(B, by(30, 14), litter.map((c) => rgba(c, 0.75)), 0.03);
     }),
-    mud: T((B) => { // churned mud: dark clods, prints pressed in, wet shine
+    mud: yield* T((B) => { // churned mud: dark clods, prints pressed in, wet shine
       dots(B, [rgba(shade(mud, -0.4), 0.45), rgba(mix(mud, '#a08868', 0.3), 0.3)], [by(260, 110), 0.015, 0.06, 0.55]);
       prints(B, mud);
       shine(B, mix(th.sky[1], '#ffffff', 0.3), by(30, 16));
     }),
-    grit: T((B) => dots(B, ['rgba(40,40,40,0.25)', 'rgba(255,255,255,0.25)'], [by(1400, 400), 0.004, 0.012, 0.9])),
+    grit: yield* T((B) => dots(B, ['rgba(40,40,40,0.25)', 'rgba(255,255,255,0.25)'], [by(1400, 400), 0.004, 0.012, 0.9])),
   };
 }
 /** small stones, each with its shadow @param {Brush} B @param {string} b @param {number} n */
@@ -427,19 +431,22 @@ export function treeLines(scn, ctx, W, Hv, horizon) {
 }
 /**
  * The far and near tree lines for a picture Hv high (made once, and kept: bakeCache.js).
- * @param {Scn} scn @param {number} Hv @param {number} [only] just that one of them
+ * @param {Scn} scn @param {number} Hv
  */
-export function lines(scn, Hv, only = -1) {
+export function lines(scn, Hv) {
   const key = `${Math.round(Hv)}`;
-  /** @param {number} i @returns {HTMLCanvasElement & { q: number }} */
-  const mk = (i) => cached(`tl${i}|${scn.bk}|${key}`, () => {
-    const c = i ? makeTreeLine(scn, Hv * 0.075, 0.42, 67) : makeTreeLine(scn, Hv * 0.05, 0.66, 61);
-    if (scn.sc.pixel) posterize(c, i ? 3 : 2);
+  if (scn.tlKey !== key || !scn.tl) { scn.tlKey = key; scn.tl = [drive(lineSteps(scn, Hv, 0)), drive(lineSteps(scn, Hv, 1))]; }
+  return scn.tl;
+}
+/** one of them, a few trees at a time (ChaseScenery.warmSteps: in one go it was half a second on a slow phone)
+ * @param {Scn} scn @param {number} Hv @param {number} i 0 the far one, 1 the near
+ * @returns {Generator<unknown, HTMLCanvasElement & { q: number }>} */
+export function* lineSteps(scn, Hv, i) {
+  return yield* cachedSteps(`tl${i}|${scn.bk}|${Math.round(Hv)}`, function* () {
+    const c = yield* i ? makeTreeLine(scn, Hv * 0.075, 0.42, 67) : makeTreeLine(scn, Hv * 0.05, 0.66, 61);
+    if (scn.sc.pixel) { yield; posterize(c, i ? 3 : 2); }
     return c;
   });
-  if (only >= 0) return [mk(only)];
-  if (scn.tlKey !== key || !scn.tl) { scn.tlKey = key; scn.tl = [mk(0), mk(1)]; }
-  return scn.tl;
 }
 /** @type {Record<string, string[]>} the greens of a far tree line, by kind of tree */
 const GREENS = {
@@ -447,8 +454,9 @@ const GREENS = {
       poplar: ['#6a6a48', '#5f5a48', '#77744e'],
   palm: ['#6b7a4a', '#7d8b6a', '#5e6c46'], eucalyptus: ['#6b7a4a', '#7d8b6a', '#5e6c46'],
 };
-/** @param {Scn} scn @param {number} h @param {number} haze @param {number} salt */
-function makeTreeLine(scn, h, haze, salt) {
+/** @param {Scn} scn @param {number} h @param {number} haze @param {number} salt
+ * @returns {Generator<unknown, HTMLCanvasElement & { q: number }>} */
+function* makeTreeLine(scn, h, haze, salt) {
   const th = scn.th, k = th.trees, hz = th.sky[1], q = Math.min(2, scn.sc.dpr || 1), w = 2400, H = h * 1.6;
   const R = new RNG(scn.seed + salt);
   const { c, x } = canvas(Math.round(w * q), Math.max(1, Math.round(H * q))); // a sliver of view still makes one
@@ -459,7 +467,8 @@ function makeTreeLine(scn, h, haze, salt) {
   const pal = k === 'autumn' ? [...AUTUMN, ...greens] : greens;
   x.fillStyle = tint(pal[0], 0.05); x.fillRect(0, H - h * 0.28, w, h * 0.3);
   // a solid band so the line has no gaps at its foot
-  for (let px = -30; px < w + 30;) {
+  for (let px = -30, n = 1; px < w + 30; n++) {
+    if (n % 6 === 0) yield;
     const r = h * R.range(0.18, 0.42), col = tint(pal[Math.floor(R.next() * pal.length)], R.range(-0.05, 0.05));
     const T = { x, R, real: scn.real, sun: scn.sc.sunDir, px, r, col, h, yb: H, salt, cy: H - h * 0.25 - r * 0.5 +
         Math.sin(px / 170 + salt) * h * 0.12 };

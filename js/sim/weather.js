@@ -88,6 +88,10 @@ export const CLIMATE = {
   stolaf: { rain: 0.2, snow: 0.12 },
   saukie: { rain: 0.26, snow: 0.05 },
   bigspring: { rain: 0.28, snow: 0.04 },
+  ames: { rain: 0.25 },
+  unm: { rain: 0.12 },
+  genesee: { rain: 0.35, snow: 0.05 },
+  fredonia: { rain: 0.4, snow: 0.06 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -156,6 +160,10 @@ export const SEASON = {
   stolaf: [16, 11.5],
   saukie: [14, 11.5],
   bigspring: [12.5, 11.5],
+  ames: [17, 10],
+  unm: [17, 11],
+  genesee: [14, 10],
+  fredonia: [14, 10],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
