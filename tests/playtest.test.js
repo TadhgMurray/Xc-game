@@ -29,3 +29,14 @@ test('who goes with your move reads as a list', () => {
   assert.match(said(2), /^[^,]+ and [^,]+ go with you\.$/);
   assert.match(said(5), /^[^,]+, [^,]+ and 3 more go with you\.$/);
 });
+
+test('a 5000 opens with 200 m, which is never called a lap', async () => {
+  const { raceReport } = await import('../js/ui/results.js');
+  const R = buildMpRace({ kind: 'track', place: 'hayward', div: 'proM', ev: 5000, field: 'inv', weather: 'live', seed: 7 }, HUM);
+  assert.equal(R.splitAt[0], 200, 'the first split is half a lap');
+  R.simulateToEnd(0.6);
+  const you = raceReport(R, null).find((x) => /Laps/.test(x)) ?? '', P = R.humans[0];
+  assert.match(you, / at 200 m/);
+  assert.equal(Number(/Laps ([\d.]+) to/.exec(you)?.[1]), Number((P.splits[1] - P.splits[0]).toFixed(1)), you);
+  assert.ok(!R.events.some((e) => /^200 m:.* lap\.$/.test(e.text)));
+});
