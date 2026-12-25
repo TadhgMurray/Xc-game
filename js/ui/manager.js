@@ -21,6 +21,8 @@ import * as TR from './training.js';
 import * as CA from '../game/carryOn.js';
 import * as CO from '../game/coaching.js';
 import * as CE from '../game/coachEvents.js';
+import { answerRide } from '../game/busHome.js';
+import { busCard } from './busHome.js';
 import * as W from '../game/workouts.js';
 import * as TUT from './tutorial.js';
 import * as TM from '../game/managerTrack.js';
@@ -313,7 +315,8 @@ function hub(app, d, flash) {
 }
 /** @param {Dynasty} d @param {HTMLElement} b */
 function onHubClick(d, b) {
-  const { grp, talk, ease, easeall, summer, ev } = b.dataset;
+  const { grp, talk, ease, easeall, summer, ev, bus } = b.dataset;
+  if (bus) { const l = answerRide(d, /** @type {import('../game/busHome.js').Kind} */ (bus)); if (l) D.note(d, l.t, l.k); return true; }
   if (ev) { answer(d, ev); return true; }
   if (grp) UI.grp = grp === 'jv' ? 'jv' : 'v';
   else if (talk) CO.setTalk(d, CO.talkFor(d) === talk ? null : talk);
@@ -552,7 +555,7 @@ function weekTab(d, e, raceWeek, skipped) {
   const wk = W.buildWeek(plan, { raceWeek: rw, through: plan.through }), notes = d.log.slice(0, 8);
   const grps = [['v', `Varsity, ${d.lineup.length}`], ['jv', `JV, ${d.roster.length - d.lineup.length}`]];
   const r = D.weekRisk(d);
-  return `<div class="hub"><div class="week-card">${TUT.link('manager')}${weekHead(d, e, raceWeek, skipped)}${eventCard(d)}${raceWeek && meet?.champ ? talkCard(d) : ''}${soreCard(d)}
+  return `<div class="hub"><div class="week-card">${TUT.link('manager')}${weekHead(d, e, raceWeek, skipped)}${busCard(d)}${eventCard(d)}${raceWeek && meet?.champ ? talkCard(d) : ''}${soreCard(d)}
     <div class="seg grp-tabs" style="margin-top:14px">${grps.map(([k, l]) => `<button data-grp="${k}" class="${g === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <p class="wk-plan">${esc(TR.planLine(plan))} <span class="muted">${d.auto ? "Coach's plan" : 'Your own plan'}.</span></p>
     ${TR.weekGrid(wk)}${r >= 0.06 ? `<p class="wk-fit warn">${riskLine(d)}</p>` : ''}

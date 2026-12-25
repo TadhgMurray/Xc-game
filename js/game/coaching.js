@@ -260,7 +260,7 @@ export const SUMMERS = {
   big: { label: 'Big miles', sub: 'The biggest base, and the most hurt', from: 0.7, to: 1.2, ease: false, buy: 0, share: 0 },
 };
 /** what each rival gains in a summer week, as their coaches got the same three summers (tools/coachmeas.mjs) */
-export const RIVAL_SUMMER = 0.025;
+export const RIVAL_SUMMER = 0.015;
 /** @param {Team} d */
 const inSummer = (d) => { const e = d.sched.at(d.wi); return !!e && 'summer' in e && !!e.summer; };
 /** The summer the team is on: the one picked, or the slow one; null outside it, or with the coach's plan off. @param {Team} d @returns {SummerKey | null} */

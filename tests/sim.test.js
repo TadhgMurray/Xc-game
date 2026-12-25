@@ -282,3 +282,5 @@ await import('./oldSchool.test.js');
 await import('./summer.test.js');
 // who decides a close team race (sim/moments.js)
 await import('./oneToBeat.test.js');
+// the bus home: a runner has a word after a race that hurt (game/busHome.js)
+await import('./busHome.test.js');
