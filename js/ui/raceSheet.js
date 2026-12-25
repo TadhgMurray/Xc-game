@@ -12,6 +12,7 @@ import { sound } from '../audio.js';
 import { music } from '../music/index.js';
 import { forecastLines, forecastShort } from '../sim/weather.js';
 import { courseLook } from './look.js';
+import { cutBrief } from './cutHud.js';
 
 /** @typedef {import('./screenTypes.js').Race} Race */
 /** @typedef {import('./screenTypes.js').Runner} Runner */
@@ -42,7 +43,7 @@ export function raceHtml(race, unit, ctrls) {
         ${sound.button()}
       </div>
       <div class="board" id="board">
-        <div class="tabs"><button class="on" data-t="ind">${race.relay ? 'Teams' : 'Individuals'}</button>${Object.keys(race.teams).length > 1 && !race.course.track ? '<button data-t="team">Teams</button>' : ''}</div>
+        <div class="tabs"><button class="on" data-t="ind">${race.relay ? 'Teams' : 'Individuals'}</button>${Object.keys(race.teams).length > 1 && !race.course.track && !race.cuts ? '<button data-t="team">Teams</button>' : ''}</div>
         <div class="rows" id="board-rows"></div>
       </div>
       <div class="ticker" id="ticker"></div>
@@ -172,7 +173,7 @@ export const ghostPicker = ({ on, best, last = false }) => chips('Ghost', 'ghost
   ['on', 'On', best == null ? 'Finish here once to set it' : `Race your ${last ? 'last run' : 'best here'}, ${fmtTime(best)}`]], on ? 'on' : 'off');
 
 /** @param {Race} race @param {Runner} P */
-export const doneHtml = (race, P) => `<div class="card done"><h3><span class="lcd">${ordinal(P.place)}</span> <span class="lcd">${fmtTime(P.time)}</span></h3><p>${P.place === 1 ? 'You won.' : `${fmtTime((P.time ?? 0) - (race.results()[0].r.time ?? 0))} behind the winner.`} ${race.runners.length - race.finishers.length} still running.</p>
+export const doneHtml = (race, P) => `<div class="card done"><h3><span class="lcd">${ordinal(P.place)}</span> <span class="lcd">${fmtTime(P.time)}</span></h3><p>${P.place === 1 ? 'You won.' : `${fmtTime((P.time ?? 0) - (race.results()[0].r.time ?? 0))} behind the winner.`} ${race.runners.filter((r) => !r.done).length} still running.</p>
         <div class="btn-row"><button class="btn go" data-o="res">See results</button><button class="btn" data-o="watch">Watch the rest</button></div></div>`;
 
 /** @param {Race} race @param {string} controls the controls section, for a player @param {string | null} [steer] the steering setting, for a player @param {boolean} [showFps] @param {GhostPick | null} [ghost] */
@@ -191,7 +192,7 @@ export function startHtml(race, { brief, how, assist, steer = null, showFps = fa
       <div class="st-head" style="${courseLook(race.course)}"><h3>${esc(race.course.name)}</h3>
         ${factsRow([['Where', race.course.place], ['Race', `${race.div.label}, ${distLabel(race)}`], ['Starters', race.runners.length], ['Weather', race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`]])}</div>
       <div class="st-body">
-        <div>${brief}${race.forecast || note ? `<div class="st-sec"><h4>Course</h4>${race.forecast ? forecastBlock(race.forecast) : ''}${note}</div>` : ''}${plan}</div>
+        <div>${race.cuts ? cutBrief(race) : ''}${brief}${race.forecast || note ? `<div class="st-sec"><h4>Course</h4>${race.forecast ? forecastBlock(race.forecast) : ''}${note}</div>` : ''}${plan}</div>
         <div>${coach}${how}<div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${fpsPicker(showFps)}${sound.panel()}${music.panel()}</div></div>
       </div>
       <div class="st-foot"><button class="btn go" data-o="go">To the line</button>${sim ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`;

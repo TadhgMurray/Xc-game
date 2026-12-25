@@ -24,7 +24,7 @@ const TOGETHER = 5;
 const SEEN = 2.5;
 
 /** One person's race, on a course with somewhere to stand. @param {Race} race */
-export const offersCoach = (race) => !!race.player && race.humans.length === 1 && !race.online && !race.relay && !race.onCourse && courseSpots(race).length > 0;
+export const offersCoach = (race) => !race.cuts && !!race.player && race.humans.length === 1 && !race.online && !race.relay && !race.onCourse && courseSpots(race).length > 0;
 /** the pick: a kind of place, or '' for no coach */
 export const coachPick = () => { const v = store.get(KEY); return typeof v === 'string' ? v : ''; };
 /** @param {string} label */
