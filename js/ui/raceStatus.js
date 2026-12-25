@@ -6,6 +6,8 @@ import { esc, clamp, fmtTime, ordinal, effPct } from '../util.js';
 import { shortName } from '../sim/athlete.js';
 import { DIP_M } from '../sim/race.js';
 import { statusHtml } from './facts.js';
+import { barsOf } from './bars.js';
+import { setHtml, setText } from './patch.js';
 import { steepleCue } from '../sim/trackEvents.js';
 import { mudCue } from '../sim/mudLines.js';
 import { jumpCue, tapSaid } from './raceJump.js';
@@ -53,21 +55,19 @@ export function playerHud(c, P, root) {
   const { race } = c, cs = race.csNow(P);
   const ref = race.effortRef(P); // a relay's 400 or 800 leg: % of the leg's even pace
   const sus = race.sustainable(P) / ref, eff = dialSpeed(P, ref) / ref;
-  const pos = (/** @type {number} */ e) => clamp((e - 0.7) / 0.7, 0, 1) * 100 + '%';
+  const pos = (/** @type {number} */ e) => clamp((e - 0.7) / 0.7, 0, 1);
   // (each written only when it changes: the status line's html set afresh every frame was its nodes made again and the
   // console laid out again, sixty times a second, for the same words)
   const st = $('#c-status', root), m = memo.get(st) ?? /** @type {Record<string, string>} */ (memo.set(st, {}).get(st)), put = (/** @type {string} */ k, /** @type {string} */ v, /** @type {(v: string) => void} */ f) => {
     if (m[k] !== v) { m[k] = v; f(v); } };
-  put('mk', pos(eff), (v) => { $('.gauge .mk', root).style.left = v; });
-  put('sus', pos(sus), (v) => { $('.gauge .sus', root).style.left = v; });
-  put('eff', effPct(eff), (v) => { $('#c-eff', root).textContent = v; });
-  const g = P.w / P.ph.dprime, tank = $('.tank', root);
-  put('tank', g * 100 + '%', (v) => { $('i', tank).style.width = v; });
+  const g = P.w / P.ph.dprime, bars = barsOf(st.parentElement ?? root), { tank } = bars;
+  bars.set(pos(eff), pos(sus), clamp(g, 0, 1));
+  put('eff', effPct(eff), (v) => { setText($('#c-eff', root), v); });
   tank.classList.toggle('low', g < 0.35); tank.classList.toggle('empty', g < 0.08);
-  put('gas', Math.round(g * 100) + '%', (v) => { $('#c-gas', root).textContent = v; });
+  put('gas', Math.round(g * 100) + '%', (v) => { setText($('#c-gas', root), v); });
   groundButton(root, jumpCue(race, P, c.state.speed), race, P, c.state.speed);
   callButtons(root, race, P);
-  put('status', statusHtml(status(c, P, cs)), (v) => { st.innerHTML = v; });
+  put('status', statusHtml(status(c, P, cs)), (v) => { setHtml(st, v); });
   const k = ctrlOf(P), dipNow = !P.done && race.D - P.s < DIP_M && P.dipAt == null;
   for (const b of $$('[data-act=follow]', root)) b.classList.toggle('on', !!k.follow);
   for (const b of $$('[data-act=auto]', root)) b.classList.toggle('on', !!k.auto);

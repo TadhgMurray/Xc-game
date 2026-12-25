@@ -236,3 +236,5 @@ await import('./usspell.test.js');
 await import('./schools.test.js');
 // the speed report: the last 600 frames as text (ui/speedLog.js)
 await import('./speedLog.test.js');
+// the gauge and the tank: written only for a change that shows (ui/bars.js)
+await import('./bars.test.js');
