@@ -79,6 +79,7 @@ export const CLIMATE = {
   bostick: { rain: 0.12 },
   hereford: { rain: 0.25, snow: 0.04 },
   walkingstick: { rain: 0.08, snow: 0.1 },
+  shelby: { rain: 0.25 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -138,6 +139,7 @@ export const SEASON = {
   bostick: [7.5, 11.6],
   hereford: [12.5, 10.5],
   walkingstick: [12.5, 11],
+  shelby: [11, 10],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
