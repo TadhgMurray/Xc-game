@@ -1441,7 +1441,7 @@ export class ChaseView {
       if (!path || it.noClip === true || this.lowest(it) < min) { this.item(it, F); continue; }
       ctx.save(); ctx.clip(path); this.item(it, F); ctx.restore();
     }
-    gl.flush(ctx, true);
+    gl.flush(ctx, true, sc.oneGo());
     ctx.globalAlpha = 1;
   }
   /**
