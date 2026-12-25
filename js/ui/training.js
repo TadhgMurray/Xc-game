@@ -2,6 +2,7 @@
 // of sessions (presets, swaps, mileage), this week's decision, the race-day warm-up, last
 // week's workouts and what the training did.
 
+import { words } from '../game/asks.js';
 import { esc, clamp, fmtTime } from '../util.js';
 import { ATTRS } from '../sim/athlete.js';
 import { FOCUS, MILES } from '../game/training.js';
@@ -189,14 +190,16 @@ function swapSheet(app, ctx, slot, done) {
 // --- this week's decision and the warm-up ----------------------------------------------------
 /** The week in a line: "Threshold, 35 miles." @param {Plan} p */
 export const planLine = (p) => `${PRESET_SHORT[p.focus]}, ${p.miles} miles.`;
+/** "{him}" as this team says it @param {Career} c @param {string} s */
+const fill = (c, s) => { const w = words(c); return s.replace(/\{(\w+)\}/g, (m, k) => w[/** @type {keyof typeof w} */ (k)] ?? m); };
 /** @param {Career} c @param {Week} wk */
 export function decisionCard(c, wk) {
   if (c.ath.injury > 0) return '';
   const ev = W.weekDecision(c, wk);
   if (!ev?.id) return '';
   const D = DECISIONS[ev.id], ch = W.decisionChoice(ev);
-  return `<div class="decide" id="ask"><span class="label">This week</span><p>${esc(D.text(c, wk))}</p>
-    <div class="dopts">${Object.entries(D.opts).map(([k, o]) => `<button class="plan ${ch === k ? 'on' : ''}" data-tr-choose="${k}"><b>${esc(o.label)}${!ev.choice && k === D.def ? ' <small class="muted">(default)</small>' : ''}</b><span>${esc(o.sub)}</span></button>`).join('')}</div></div>`;
+  return `<div class="decide" id="ask"><span class="label">This week</span><p>${esc(D.text(c, wk, ev.who))}</p>
+    <div class="dopts">${Object.entries(D.opts).map(([k, o]) => `<button class="plan ${ch === k ? 'on' : ''}" data-tr-choose="${k}"><b>${esc(o.label)}${!ev.choice && k === D.def ? ' <small class="muted">(default)</small>' : ''}</b><span>${esc(fill(c, o.sub))}</span></button>`).join('')}</div></div>`;
 }
 /** @param {Career} c @param {number} temp */
 export function warmupCard(c, temp) {
