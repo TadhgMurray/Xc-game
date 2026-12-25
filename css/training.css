@@ -63,6 +63,7 @@ button.wd:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
 .dopts .plan { min-height: 0; padding: 8px 10px; }
 .dopts .plan b { font-size: 17px; }
 .dopts .plan small { font: 500 13px var(--text); }
+.summers .plan { display: flex; flex-direction: column; justify-content: flex-start; }
 .decide.warm { border-top: 2px dashed var(--line); background: none; padding: 10px 0 0; }
 
 /* ---------- workouts ---------- */
@@ -122,7 +123,7 @@ button.wd:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
   .sp-w i { font-size: 13px; }
 }
 @media (max-width: 420px) {
-  .dopts { grid-template-columns: minmax(0, 1fr); }
+  .dopts, .dopts.summers { grid-template-columns: minmax(0, 1fr); }
 }
 /* Phones, either way up: thumb-sized plan buttons and session chips */
 @media (max-width: 760px), (max-height: 520px) {

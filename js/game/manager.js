@@ -41,7 +41,7 @@ import { slotsFor } from './slots.js';
  * @typedef {{ events: number[], ievents: number[], prs: Partial<Record<number, TrkPR>>, season: string }} Trk
  * @typedef {{ pts: number, flat: number, ev: number, meet?: string, course?: string, s?: number }} BestRt
  * @typedef {import('./track.js').Ath & { id: string, first: string, last: string, sex: import('./career.js').Sex, yr: number,
- *   load?: Load, scout: number, best?: Partial<Record<string, number>>, trk: Trk, tq: Partial<Record<string, boolean>>,
+ *   load?: Load, eased?: Load, scout: number, best?: Partial<Record<string, number>>, trk: Trk, tq: Partial<Record<string, boolean>>,
  *   th: HistEntry[], hrd: number, tactic: import('../sim/types.js').Tactic, rs?: number, rsUsed?: boolean,
  *   rsYrs?: number, buy: number, pers: import('./coaching.js').Pers, est: number, walk?: boolean,
  *   bestRt?: BestRt | null, sore: string | null, tr?: boolean, from?: string, interest?: number,
@@ -79,9 +79,9 @@ import { slotsFor } from './slots.js';
  *   tw: { s: number, w: number, groups: Partial<Record<import('./coaching.js').Group, import('./coaching.js').GroupSheet>> }
  *     | null, talk?: { key: string, k: import('./coaching.js').TalkKey } | null,
  *   ev?: import('./coachEvents.js').CoachEvent | null, evAt?: string, slot?: string, profile?: string | null,
- *   ran?: { name: string, seasons: number, races: number, wins: number, titles: number, peak: number, best: string[] },
+ *   summer?: { s: number, k: import('./coaching.js').SummerKey }, ran?: { name: string, seasons: number, races: number, wins: number, titles: number, peak: number, best: string[] },
  *   school?: SchoolAdj, schoolNews?: string[] }} Dynasty
- *   ran: the coach's own running career, if they had one (oldSchool.js)
+ *   summer: the one picked, and for which season (coaching.js); ran: the coach's own running career, if they had one (oldSchool.js)
  *   ev: this week's question (coachEvents.js); slot: the save slot it lives in (slots.js); school: how the
  *   school has changed under this coach (facilities, academics, campus life; prestige is d.prestige), reset
  *   on a move; schoolNews: the last off-season's changes, in words
@@ -600,8 +600,9 @@ export function advanceWeek(d) {
     if (d.project === a.id) d.project = null;
   }
   if (rep.quit.length) autoFill(d);
-  // the rest of the league moves too
-  for (const id of Object.keys(d.strength)) d.strength[id] = +(d.strength[id] + rng.normal(0.08, 0.12)).toFixed(2);
+  // the rest of the league moves too (and trains through the summer as sensibly as you may)
+  const lift = CO.summerOf(d) ? CO.RIVAL_SUMMER : 0;
+  for (const id of Object.keys(d.strength)) d.strength[id] = +(d.strength[id] + rng.normal(0.08 + lift, 0.12)).toFixed(2);
   benchInjured(d);
   return rep;
 }
