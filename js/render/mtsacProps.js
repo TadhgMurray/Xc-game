@@ -30,11 +30,16 @@ function inSpans(s, spans) {
  * The course meter, as everything here is placed by, at race meter s. The 3-mile race starts at course meter 0 and the two
  * are the same; the longer ones start partway around the lap to finish where it does, and by race meters the fences,
  * the road's lines, the wall and the stands stood hundreds of meters from their places. Before the start s itself (nothing
- * is there); past the line on from the lap's end. @param {{ lap: number, D: number }} tr @param {number} s
+ * is there), and -1 on the way from one lap to the next; past the line on from the lap's end.
+ * @param {{ lap: number, D: number, linkAt?: (s: number) => number }} tr @param {number} s
  */
-export const mtsacMeter = (tr, s) => (s < 0 || tr.D === tr.lap ? s : s >= tr.D ? tr.lap + s - tr.D : (((s - tr.D) % tr.lap) + tr.lap) % tr.lap);
+export const mtsacMeter = (tr, s) => {
+  if (s < 0 || tr.D === tr.lap) return s;
+  if ((tr.linkAt?.(s) ?? -1) >= 0) return -1;
+  return s >= tr.D ? tr.lap + s - tr.D : (((s - tr.D) % tr.lap) + tr.lap) % tr.lap;
+};
 /** the race meters course meter p comes at, each time around, of those from s0 to s1
- * @param {{ lap: number, D: number }} tr @param {number} p @param {number} s0 @param {number} s1 @returns {number[]} */
+ * @param {{ lap: number, D: number, linkAt?: (s: number) => number }} tr @param {number} p @param {number} s0 @param {number} s1 @returns {number[]} */
 function timesAt(tr, p, s0, s1) {
   const out = [];
   for (let s = tr.D - tr.lap + p; s >= s0; s -= tr.lap) if (s <= s1) out.unshift(s);
@@ -188,7 +193,12 @@ export function coursePaint(v) {
   const tr = v.sc.track, D = tr.D, out = /** @type {[number, number, (s: number) => number, number, string, [number, number] | null][]} */ ([]);
   if (v.sc.course.id !== 'mtsac') return out;
   // (each time around; a race that starts partway along a stretch of road has its lines from the start)
-  const roads = ROAD_LINES.flatMap(([p, q]) => timesAt(tr, p, p - q, D).map((s) => [Math.max(0, s), Math.min(D, s + q - p), p]));
+  const roads = ROAD_LINES.flatMap(([p, q]) => timesAt(tr, p, p - q, D).map((s) => {
+    let a = Math.max(0, s), b = Math.min(D, s + q - p);
+    while (a < b && tr.linkAt?.(a) >= 0) a++; // (only as far as it is run on: a link from one lap to the next goes in place of some)
+    while (b > a && tr.linkAt?.(b - 1) >= 0) b--;
+    return [a, b, p];
+  }).filter(([a, b]) => b > a));
   for (const [a, b, p] of roads) {
     if (p === 4038) { // the lane back up the Airstrip's west side: the road's lane line dashed on its right
       out.push([a, b, (q) => v.hw(q) + 0.15, 0.12, '#ecebe4', [3, 12]]);
@@ -207,9 +217,10 @@ export function xcSpecialSurface(v, F, a, b, d) {
   if (a.terr === 'track') {
     const lineCol = F.fog('#f4f1e8', d);
     ctx.strokeStyle = lineCol;
-    for (let k = 0; k <= 8; k++) {
-      const f = -1 + (k / 4);
-      v.line(ctx, v.pt(a, a.hw * f, 0.03), v.pt(b, b.hw * f, 0.03), k === 0 || k === 8 ? 0.08 : 0.05);
+    const n = v.sc.course.oval400?.lanes ?? 8;
+    for (let k = 0; k <= n; k++) {
+      const f = -1 + ((2 * k) / n);
+      v.line(ctx, v.pt(a, a.hw * f, 0.03), v.pt(b, b.hw * f, 0.03), k === 0 || k === n ? 0.08 : 0.05);
     }
     const curb = [v.edge(a, -a.hw, 0.02), v.edge(b, -b.hw, 0.02), v.edge(b, -b.hw, 0.14), v.edge(a, -a.hw, 0.14)];
     v.poly(ctx, curb, lineCol);
@@ -292,7 +303,7 @@ const offFence = (v, [a, b, z, kind]) => ({ s: 0.5, d: 0.5, k: 'scn', draw: (ctx
 function landmarks(v) {
   const L = /** @type {Item[]} */ ([]), tr = v.sc.track;
   /** the one at course meter p, each time around @param {number} p @param {(v: View, ctx: Ctx, s: number, fog: Fog) => void} draw */
-  const put = (p, draw) => { for (const s of timesAt(tr, p, 0, tr.D)) L.push(still(s, (ctx, fog) => draw(v, ctx, s, fog))); };
+  const put = (p, draw) => { for (const s of timesAt(tr, p, 0, tr.D)) if (!(tr.linkAt?.(s) >= 0)) L.push(still(s, (ctx, fog) => draw(v, ctx, s, fog))); };
   put(2596, drawOverpass); put(3634, drawSummitTower); put(3652, drawShade); put(4251, drawScoreboard);
   for (let p = 4494; p <= 4809; p += 75) if (!standsOnCourse(v, tr.D - tr.lap + p, 17.5, 17.5)) put(p, drawLightTower);
   return L;

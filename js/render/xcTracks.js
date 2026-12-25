@@ -10,13 +10,13 @@ import { onOval, ovalAround } from '../sim/plan.js';
 /** a flat piece of the field: rows of points across it, its color, and what it's made of (0 grass, 1 the track's) @typedef {{ rows: number[][][], col: string | null }} Piece
  * (col null: the track's own surface) */
 
-const LANES = 8, WHITE = '#f1eee6';
+const WHITE = '#f1eee6';
 /** the field inside, by course. pitch: its corners in the oval as the aerial photograph has them, m along
  * the straights from the middle and across; turf: grass from curb to curb as far as this along the way the straights lie (m
  * from the middle), the track's surface past it, with a soccer field marked on it, so long and wide */
 /** @type {Record<string, { pitch?: number[][], turf?: number, lines?: [number, number] }>} */
 const FIELDS = {
-  mtsac: { pitch: [[-58.5, -25.1], [-57.5, 28.6], [57.6, 26.1], [55.7, -27.6]] },
+  mtsac: { pitch: [[-53.9, -26.9], [-55, 27.4], [59.6, 27.4], [59.9, -25.8]] },
   elgoibar: { turf: 51, lines: [92, 60] },
 };
 
@@ -69,16 +69,11 @@ export function trackPieces(v, o) {
  */
 export function trackMarks(v, o) {
   /** @type {Mark[]} */ const out = [];
-  const L = ovalAround(o), R = o.r + o.w / 2, B = Math.PI * R, lane = o.w / LANES, F = FIELDS[v.sc.course.id] ?? {};
-  const n = Math.ceil(L);
+  const L = ovalAround(o), R = o.r + o.w / 2, B = Math.PI * R, F = FIELDS[v.sc.course.id] ?? {};
+  const n = Math.ceil(L), LANES = v.sc.course.oval400?.lanes ?? 8;
+  const lane = o.w / LANES;
   const wide = /** @type {Record<number, number>} */ ({ 0: 0.12, [LANES]: 0.08 });
   for (let k = 0; k <= LANES; k++) out.push([Array.from({ length: n + 1 }, (_, i) => onOval(o, (i / n) * L, k * lane - o.w / 2)), wide[k] ?? 0.05, WHITE]);
-  // (a longer race's plan can bend its finish off the oval, toward the start of the next lap: the lanes go on with the course there)
-  if (o.b >= v.lap - 1 && v.X) {
-    let q = o.a + 25;
-    while (q < o.b && Math.hypot(...onOval(o, o.t0 + o.dir * (q - o.a)).map((c, i) => c - (i ? v.Y : v.X)[q])) < 0.4) q++;
-    for (let k = 0; k <= LANES && q < o.b - 2; k++) out.push([Array.from({ length: Math.floor(o.b) - q + 1 }, (_, i) => [v.X[q + i] + (k * lane - o.w / 2) * v.TY[q + i], v.Y[q + i] - (k * lane - o.w / 2) * v.TX[q + i]]), wide[k] ?? 0.05, WHITE]);
-  }
   // (runners go around with the field on their left, which is the way onOval counts; the home straight is the one the course finishes
   // on, or by the grandstand)
   const fin = v.sc.course.id === 'mtsac' ? L : B + o.str;

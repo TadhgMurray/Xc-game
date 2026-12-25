@@ -8,11 +8,12 @@
 // spacing the whole lap out again shrank loops, Holyrood's 1,500 m lap to 1,067 m, and drew the rest of
 // the lap up to hundreds of meters from its place.) Only the picture uses this; the race runs on the plan as it is.
 
-import { angDiff, wrapper } from '../sim/plan.js';
+import { angDiff, linkOf, wrapper } from '../sim/plan.js';
 
 /** @typedef {Float32Array | Float64Array} Arr */
 /**
- * @typedef {{ lap: number, n: number, open?: boolean, ovals?: import('../sim/plan.js').TrackOval[], X: Arr, Y: Arr, TX: Arr, TY: Arr, K: Arr, hwL: Arr,
+ * @typedef {{ lap: number, n: number, open?: boolean, link?: import('../sim/plan.js').Link, ovals?: import('../sim/plan.js').TrackOval[],
+ *   placed?: { k: number, ox: number, oy: number }, X: Arr, Y: Arr, TX: Arr, TY: Arr, K: Arr, hwL: Arr,
  *   terrL: string[] | ArrayLike<string> }} Plan
  */
 
@@ -62,7 +63,11 @@ export function chasePlan(plan, exact = false) {
  * @returns {Generator<void, Plan>} */
 export function* chasePlanSteps(plan, exact = false) {
   let P = plans.get(plan);
-  if (!P) { P = yield* ease(plan, exact); plans.set(plan, P); }
+  if (!P) {
+    const E = yield* ease(plan, exact);
+    P = E.link && E !== plan ? { ...E, link: linkOf(E, E.link.of) } : E; // (from the eased line to the eased line)
+    plans.set(plan, P);
+  }
   return P;
 }
 

@@ -63,6 +63,11 @@
  * @property {Feature[]} features
  * @property {Landmark[]} landmarks
  * @property {[number, number][]} map the course drawn on a 0-100 map, y down
+ * @property {{ at: [number, number], turn: number, lanes: number, ease: number }} [oval400] the running track the course goes onto, as it was measured: its middle
+ *   (map units), which way its straights lie (radians, world), its lanes, and over how many meters before it the course bends to meet it
+ * @property {{ out: number, back: number, terr: Terrain, w: number, at: [number, number][] }} [link] raced for more than a lap, the way
+ *   from each lap to the next where the course ends away from its start: how far before the finish it leaves the lap and how far after
+ *   the start it joins it (m; it is as long as the two together), its ground and width, and where it goes (map units, evenly spaced)
  * @property {boolean} [exact] traced point for point off a detailed map: laid out as traced, no smoothing of its bends or wiggle
  * @property {{ map: string, elev: string, approx?: boolean }} [source]
  * @property {Theme} theme

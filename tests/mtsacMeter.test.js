@@ -17,7 +17,8 @@ const trackOf = (/** @type {number} */ D) => new Track(course, D, { startWidth: 
 test('a race meter\'s course meter is the lap\'s own, the line the end of the lap', () => {
   for (const D of RACES) {
     const tr = trackOf(D);
-    for (let s = 0; s < D; s += 7) assert.equal(mtsacMeter(tr, s), tr.lapPos(s), `${D} m at ${s}`);
+    // (but on the way from one lap to the next, which is none of the lap's)
+    for (let s = 0; s < D; s += 7) assert.equal(mtsacMeter(tr, s), tr.linkAt(s) >= 0 ? -1 : tr.lapPos(s), `${D} m at ${s}`);
     assert.equal(mtsacMeter(tr, D), LAP); assert.equal(mtsacMeter(tr, D + 5), LAP + 5); assert.equal(mtsacMeter(tr, -5), -5);
   }
 });
@@ -27,6 +28,7 @@ test('the fences, the wall and the track\'s edge stand at the same place on the 
   for (const D of RACES) {
     const tr = trackOf(D);
     for (let s = 0; s < D; s++) {
+      if (tr.linkAt(s) >= 0) { for (const side of [-1, 1]) assert.equal(mtsacEdge(tr, s, side), null, `${D} m, between laps, at ${s}`); continue; }
       const p = tr.lapPos(s);
       for (const side of [-1, 1]) assert.equal(mtsacEdge(tr, s, side), mtsacEdge(hs, p, side), `${D} m at ${s}`);
       assert.equal(mtsacFenced(tr, s), mtsacFenced(hs, p));
@@ -42,7 +44,8 @@ test('the road\'s lines are painted on the road, each time around', () => {
     const lines = coursePaint(v).filter((q) => q[4] === '#e2b430');
     for (const [a, b] of lines) for (let s = Math.ceil(a) + 1; s < b - 1; s++) { on++; assert.equal(tr.terr[tr.idx(s)], 'paved', `${D} m at ${s}`); }
     for (let s = 0; s < D; s++) if (tr.terr[tr.idx(s)] === 'paved') road++;
-    assert.ok(on > road, `${D} m: ${on} m of the two center lines on ${road} m of road`); // (two lines, but on the way back up the Airstrip)
+    // (raced for more than a lap, the link goes in place of some of the road with two)
+    assert.ok(on > road * (tr.link ? 0.8 : 1), `${D} m: ${on} m of the two center lines on ${road} m of road`); // (two lines, but on the way back up the Airstrip)
   }
 });
 
@@ -71,7 +74,7 @@ test('the course drawing\'s surface at a course meter is the one run on there, i
   // (tools/cad.cjs: venueModel.js once looked it up by race meter, wrong for a third of the lap of the longer races)
   for (const D of RACES) {
     const tr = trackOf(D), plan = buildPlan(course, tr);
-    for (let p = 0; p < LAP; p++) if (D - LAP + p >= 0) assert.equal(plan.terrL[p], tr.terr[tr.idx(D - LAP + p)], `${D} m at course meter ${p}`);
+    for (let p = 0; p < LAP; p++) if (D - LAP + p >= 0 && tr.linkAt(D - LAP + p) < 0) assert.equal(plan.terrL[p], tr.terr[tr.idx(D - LAP + p)], `${D} m at course meter ${p}`);
   }
 });
 
@@ -84,7 +87,7 @@ test('the stadium\'s track is a whole 400 m oval, and the course runs on it, in 
     assert.ok(Math.abs(L - Math.PI * o.w - 400) < 1.5, `400 m around at the curb: ${L - Math.PI * o.w}`);
     const ring = trackPieces(v, o).pop()?.rows ?? [];
     assert.ok(near(ring[0][0], ring[ring.length - 1][0]) && near(ring[0][4], ring[ring.length - 1][4]), 'its surface closes');
-    for (const [pts] of trackMarks(v, o).slice(0, 9)) assert.ok(near(pts[0], pts[pts.length - 1]), 'each lane line closes');
+    for (const [pts] of trackMarks(v, o).slice(0, (c.oval400?.lanes ?? 8) + 1)) assert.ok(near(pts[0], pts[pts.length - 1]), 'each lane line closes');
     const last = o.b >= tr.lap - 1 ? o.b : o.b - 60;
     for (let p = o.a + 20; p < last; p++) assert.ok(near(onOval(o, o.t0 + o.dir * (p - o.a)), [P.X[p], P.Y[p]], 0.05), `${c.id} ${D} m: off its track at ${p}`);
   }
@@ -94,7 +97,7 @@ test('the runners keep to the lanes of a running track, in every race, as the be
   for (const [id, races] of /** @type {[string, number[]][]} */ ([['mtsac', [4828, 5000, 6000, 8000, 10000]], ['elgoibar', [2086, 3000, 4000, 5000, 6000, 8000, 10000]]])) {
     const c = courseById(id);
     for (const D of races) for (const w of [30, 90]) {
-      const tr = new Track(c, D, { startWidth: w }), P = buildPlan(c, tr), V = chasePlan(P, true), [o] = P.ovals ?? [], last = o.b - 60; // (from there it turns for the next lap)
+      const tr = new Track(c, D, { startWidth: w }), P = buildPlan(c, tr), V = chasePlan(P, true), [o] = P.ovals ?? [], last = o.b >= tr.lap - 1 ? tr.lap - 1 : o.b - 60; // (from there it turns for the woods)
       const ring = Array.from({ length: 4000 }, (_, i) => onOval(o, (i / 4000) * ovalAround(o)));
       for (let p = Math.ceil(o.a) + 20; p < last; p += 5) {
         const d = Math.min(...ring.map(([x, y]) => Math.hypot(x - V.X[p], y - V.Y[p])));
