@@ -181,7 +181,7 @@ export function* solveGround(pts, { C = 4, pad = 120, base = null, bend = GROUND
     const lam = bend / (c * c), mu = stretch, eps = 1e-6, diag = 20 * lam + 4 * mu + eps;
     for (let q = 0; q < N; q++) D[q] = 1 / (D[q] + diag);
     const Lap = new Float64Array(N);
-    /** out = A r: the points' fit, the bending (the laplacian's square), and a whisker pulling to the mean */
+    /** out = A r: the points' fit, the bending (the laplacian's square), and a whisker pulling to the mean; and r . out */
     const A = (/** @type {Float64Array} */ r, /** @type {Float64Array} */ out) => {
       out.fill(0);
       for (let k = 0; k < n; k++) {
@@ -194,25 +194,39 @@ export function* solveGround(pts, { C = 4, pad = 120, base = null, bend = GROUND
         const end = q + nx - 1;
         for (; q < end; q++) Lap[q] = (r[q - 1] + r[q + 1] + r[q - N1] + r[q + N1] - 4 * r[q]) * lam;
       }
-      for (let j = 1; j < ny; j++) {
-        let q = j * N1 + 1;
-        const end = q + nx - 1;
-        for (; q < end; q++) {
-          const L = Lap[q];
-          out[q] -= 4 * L; out[q - 1] += L; out[q + 1] += L; out[q - N1] += L; out[q + N1] += L;
-        }
-      }
+      // (each corner's sum gathered at once: from the laplacian at the corner before it down the grid, before it along,
+      // its own, after it along and after it down; then the stretching along and down, and the pull: in the very order
+      // they were added when each was spread onto its neighbors, so the same number to the last digit)
+      let dot = 0;
+      const edge = (/** @type {number} */ q, /** @type {number} */ i, /** @type {number} */ j) => {
+        const rq = r[q];
+        let v = out[q];
+        if (j > 0) v += Lap[q - N1];
+        if (i > 0) v += Lap[q - 1];
+        v -= 4 * Lap[q];
+        if (i < nx) v += Lap[q + 1];
+        if (j < ny) v += Lap[q + N1];
+        if (i > 0) v -= mu * (r[q - 1] - rq);
+        if (i < nx) v += mu * (rq - r[q + 1]);
+        if (j > 0) v -= mu * (r[q - N1] - rq);
+        if (j < ny) v += mu * (rq - r[q + N1]);
+        v += eps * rq;
+        out[q] = v; dot += rq * v;
+      };
       for (let j = 0; j <= ny; j++) {
-        let q = j * N1;
-        const end = q + nx;
-        for (; q < end; q++) { const e = mu * (r[q] - r[q + 1]); out[q] += e; out[q + 1] -= e; }
+        const q0 = j * N1;
+        if (!j || j === ny) { for (let i = 0; i <= nx; i++) edge(q0 + i, i, j); continue; }
+        edge(q0, 0, j);
+        let q = q0 + 1, rq = r[q], e0 = mu * (r[q0] - rq), l0 = Lap[q0], l1 = Lap[q];
+        for (const end = q0 + nx; q < end; q++) {
+          const rn = r[q + 1], l2 = Lap[q + 1], e1 = mu * (rq - rn);
+          const v = out[q] + Lap[q - N1] + l0 - 4 * l1 + l2 + Lap[q + N1] - e0 + e1 - mu * (r[q - N1] - rq) + mu * (rq - r[q + N1]) + eps * rq;
+          out[q] = v; dot += rq * v;
+          rq = rn; e0 = e1; l0 = l1; l1 = l2;
+        }
+        edge(q, nx, j);
       }
-      for (let j = 0; j < ny; j++) {
-        let q = j * N1;
-        const end = q + N1;
-        for (; q < end; q++) { const e = mu * (r[q] - r[q + N1]); out[q] += e; out[q + N1] -= e; }
-      }
-      for (let q = 0; q < N; q++) out[q] += eps * r[q];
+      return dot;
     };
     // conjugate gradients, Jacobi-preconditioned
     const r = new Float64Array(N), z = new Float64Array(N), p = new Float64Array(N), Ap = new Float64Array(N);
@@ -225,16 +239,12 @@ export function* solveGround(pts, { C = 4, pad = 120, base = null, bend = GROUND
     const iters = !prev ? 400 : (c === C && N > 40000 ? 24 : 120), stop = 1e-10 * (bn || 1);
     for (let it = 0; it < iters; it++) {
       if (!(it & 3)) yield;
-      A(p, Ap);
-      let pAp = 0;
-      for (let q = 0; q < N; q++) pAp += p[q] * Ap[q];
+      const pAp = A(p, Ap);
       if (!(pAp > 0)) break;
       const al = rz / pAp;
-      let rn = 0;
-      for (let q = 0; q < N; q++) { R[q] += al * p[q]; const rq = r[q] - al * Ap[q]; r[q] = rq; rn += rq * rq; }
+      let rn = 0, rz2 = 0;
+      for (let q = 0; q < N; q++) { R[q] += al * p[q]; const rq = r[q] - al * Ap[q], zq = rq * D[q]; r[q] = rq; rn += rq * rq; z[q] = zq; rz2 += rq * zq; }
       if (rn < stop) break;
-      let rz2 = 0;
-      for (let q = 0; q < N; q++) { const zq = r[q] * D[q]; z[q] = zq; rz2 += r[q] * zq; }
       const be = rz2 / rz; rz = rz2;
       for (let q = 0; q < N; q++) p[q] = z[q] + be * p[q];
     }
@@ -263,20 +273,50 @@ export function agree(T, pairs, open, ease = 40) { return drive(agreeSteps(T, pa
  * @param {number[]} pairs @param {boolean} open @param {number} [ease] @returns {Generator<void, Float64Array>} */
 export function* agreeSteps(T, pairs, open, ease = 40) {
   const n = T.length, W = 1e3, al = ease ** 4 / 16, np = pairs.length / 3;
-  const idx = (/** @type {number} */ p) => (open ? p : ((p % n) + n) % n);
-  /** out = A c: the pairs' disagreement, the bending, and the pull to no change @param {Float64Array} c @param {Float64Array} out */
+  const PP = new Int32Array(np), PQ = new Int32Array(np), PW = new Float64Array(np);
+  for (let k = 0; k < np; k++) { PP[k] = pairs[3 * k]; PQ[k] = pairs[3 * k + 1]; PW[k] = W * pairs[3 * k + 2]; }
+  /** out = A c: the pairs' disagreement, the bending, and the pull to no change; and c . out @param {Float64Array} c
+   * @param {Float64Array} out */
   const A = (c, out) => {
-    for (let p = 0; p < n; p++) out[p] = c[p];
+    out.set(c);
     for (let k = 0; k < np; k++) {
-      const p = pairs[3 * k], q = pairs[3 * k + 1], w = W * pairs[3 * k + 2], e = w * (c[p] - c[q]);
+      const p = PP[k], q = PQ[k], e = PW[k] * (c[p] - c[q]);
       out[p] += e; out[q] -= e;
     }
-    for (let p = 1 - (open ? 0 : 1); p < n - 1 + (open ? 0 : 1); p++) {
-      const a = idx(p - 1), b = idx(p), d = idx(p + 1);
-      if (open && (p < 1 || p > n - 2)) continue;
-      const L = al * (c[a] - 2 * c[b] + c[d]);
-      out[a] += L; out[b] -= 2 * L; out[d] += L;
+    // (the bend at each meter, al (c before - 2 c + c after), is added to the meters either side of it and twice taken
+    // from its own: each meter's three gathered at once, in the order they come going along the course, so the same
+    // number to the last digit. Around a loop the first bend is added to the last meter first)
+    const bend = (/** @type {number} */ a, /** @type {number} */ m, /** @type {number} */ d) => al * (c[a] - 2 * c[m] + c[d]);
+    let dot = 0;
+    if (n < 4) { // (too short for the ends to be apart)
+      for (let p = open ? 1 : 0; p < (open ? n - 1 : n); p++) {
+        const a = (p + n - 1) % n, d = (p + 1) % n, L = bend(a, p, d);
+        out[a] += L; out[p] -= 2 * L; out[d] += L;
+      }
+      for (let i = 0; i < n; i++) dot += c[i] * out[i];
+      return dot;
     }
+    const first = open ? 0 : bend(n - 1, 0, 1), last = open ? 0 : bend(n - 2, n - 1, 0);
+    let before = first, at = bend(0, 1, 2), v = out[0];
+    if (!open) v -= 2 * first;
+    v += at;
+    if (!open) v += last;
+    out[0] = v; dot += c[0] * v;
+    for (let m = 1; m < n - 1; m++) {
+      const after = m < n - 2 ? al * (c[m] - 2 * c[m + 1] + c[m + 2]) : last;
+      v = out[m];
+      if (m > 1 || !open) v += before;
+      v -= 2 * at;
+      if (m < n - 2 || !open) v += after;
+      out[m] = v; dot += c[m] * v;
+      before = at; at = after;
+    }
+    v = out[n - 1];
+    if (!open) v += first;
+    v += before;
+    if (!open) v -= 2 * last;
+    out[n - 1] = v; dot += c[n - 1] * v;
+    return dot;
   };
   const b = new Float64Array(n);
   for (let k = 0; k < np; k++) {
@@ -291,16 +331,12 @@ export function* agreeSteps(T, pairs, open, ease = 40) {
   if (!(bn > 0)) return c;
   for (let it = 0; it < 4000; it++) {
     if (!(it % 32)) yield;
-    A(p, Ap);
-    let pAp = 0;
-    for (let i = 0; i < n; i++) pAp += p[i] * Ap[i];
+    const pAp = A(p, Ap);
     if (!(pAp > 0)) break;
     const a = rz / pAp;
-    let rn = 0;
-    for (let i = 0; i < n; i++) { c[i] += a * p[i]; r[i] -= a * Ap[i]; rn += r[i] * r[i]; }
+    let rn = 0, rz2 = 0;
+    for (let i = 0; i < n; i++) { c[i] += a * p[i]; const ri = r[i] - a * Ap[i], zi = ri / D[i]; r[i] = ri; rn += ri * ri; z[i] = zi; rz2 += ri * zi; }
     if (rn < 1e-14 * bn) break;
-    let rz2 = 0;
-    for (let i = 0; i < n; i++) { z[i] = r[i] / D[i]; rz2 += r[i] * z[i]; }
     const be = rz2 / rz; rz = rz2;
     for (let i = 0; i < n; i++) p[i] = z[i] + be * p[i];
   }

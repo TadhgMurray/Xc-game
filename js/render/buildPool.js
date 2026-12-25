@@ -4,7 +4,7 @@
 // the page on its own clock), or when the answer is wanted at once (sync), the job runs here instead, as it always did:
 // the same numbers either way.
 
-import { JOBS } from './buildJobs.js';
+import { JOBS, PACK } from './buildJobs.js';
 import { driving } from './ground.js';
 
 /** yielded by a making that is waiting on the worker: nothing more to do this frame (GroundGL.more, ChaseView.warmUp) */
@@ -83,7 +83,12 @@ export function job(name, args) {
   const o = driving() ? null : worker(); // (wanted at once: made here when waited on)
   if (o) {
     const id = ++seq;
-    try { o.w.postMessage({ id, name, args }); j.sent = true; o.n++; pend.set(id, Object.assign(j, { at: o })); } catch (e) { console.warn('build job not sent', e); }
+    try {
+      // (what is packed is made for the sending, and moved; the rest is the page's, and copied)
+      const p = PACK[name]?.(args);
+      if (p) o.w.postMessage({ id, name, args: p.args, packed: true }, { transfer: p.move });
+      else o.w.postMessage({ id, name, args });
+      j.sent = true; o.n++; pend.set(id, Object.assign(j, { at: o })); } catch (e) { console.warn('build job not sent', e); }
   }
   return j;
 }
