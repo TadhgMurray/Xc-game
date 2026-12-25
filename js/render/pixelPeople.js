@@ -94,8 +94,11 @@ const sizeOn = (k, v, j) => 1 / Math.max(1e-4, 1 / k + v * j);
 /** whether the runner had this frame of the stride at a size as good as this one, to stand in (held) @param {DrawnRunner} r @param {number} at @param {number} k */
 const covered = (r, at, k) => { const o = lasts.get(r)?.['b' + at]; return !!o?.k && Math.abs(o.k / k - 1) <= 0.12; };
 /** pixels made ahead that nobody took, given back at once (nothing else has them): left to a collection, a pack's, some twenty
- * a frame, brought on a long one every few seconds @param {{ px: Uint32Array, pp: Uint32Array }} a */
-function dropMade(a) { letGo(a.px); if (a.pp !== a.px) letGo(a.pp); }
+ * a frame, brought on a long one every few seconds @param {{ px: Uint32Array, pp: Uint32Array, canvas?: HTMLCanvasElement | ImageBitmap }} a */
+function dropMade(a) {
+  letGo(a.px); if (a.pp !== a.px) letGo(a.pp);
+  if (a.canvas && 'close' in a.canvas) a.canvas.close(); // (the side view's picture, from a worker)
+}
 /** so many more of near fans than the workers' room (crewRoom): with them full of runners (at 32x it nearly always is) none were asked for */
 const NEAR_MORE = 24;
 /**
