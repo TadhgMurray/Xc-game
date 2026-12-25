@@ -3,17 +3,19 @@
 import * as K from './career.js';
 import * as D from './manager.js';
 import * as CE from './coachEvents.js';
+import { rideOf } from './busHome.js';
 import { weekDecision } from './workouts.js';
+import { trialNow } from './trial.js';
 import { shortMeet } from './schedule.js';
 
 /** @typedef {import('./career.js').Career} Career */
 /** @typedef {NonNullable<ReturnType<typeof D.loadDynasty>>} Dynasty */
 /** @typedef {ReturnType<typeof K.advanceWeek>} Report */
 /** Why it stopped: the race is here, the season is over, or something needs you.
- * @typedef {'race' | 'over' | 'injury' | 'sore' | 'healed' | 'letter' | 'question' | 'team'} Why */
+ * @typedef {'race' | 'over' | 'injury' | 'sore' | 'healed' | 'letter' | 'question' | 'team' | 'bus'} Why */
 
 /** What needs you, in words. @type {Partial<Record<Why, string>>} */
-const NEEDS = { injury: 'you\'re hurt', sore: 'something is sore', healed: 'you\'re healthy again', letter: 'there\'s news from a coach', question: 'there\'s a question for you', team: 'one of your runners needs you' };
+const NEEDS = { injury: 'you\'re hurt', sore: 'something is sore', healed: 'you\'re healthy again', letter: 'there\'s news from a coach', question: 'there\'s a question for you', team: 'one of your runners needs you', bus: 'a runner wants a word on the bus home' };
 /** What the week's report says when it stopped before the race ('' when it didn't). @param {Why} why */
 export const stoppedLine = (why) => (NEEDS[why] ? `Stopped early: ${NEEDS[why]}.` : '');
 
@@ -25,6 +27,7 @@ export function stopAt(c, rep, st) {
   if (rep.healed) return 'healed';
   if (bigNews(c)) return 'letter';
   if (raceNow(c)) return 'race';
+  if (trialNow(c)) return 'question';
   const ev = c.ath.injury > 0 ? null : weekDecision(c, K.thisWeek(c));
   return ev?.id && !ev.choice ? 'question' : null;
 }
@@ -33,6 +36,7 @@ export function stopCoach(d, rep, st) {
   if (st === 'season-end') return 'over';
   // (one of the racing seven sore or hurt; on a big team somebody always is, and the report has them all)
   if (rep.fedUp.length || rep.quit.length || [...rep.injuries, ...rep.sore].some((a) => d.lineup.includes(a.id))) return 'team';
+  if (rideOf(d)) return 'bus';
   if (CE.eventOf(d)) return 'question';
   const e = D.current(d);
   return e.type === 'meet' && !D.meetSkipped(d, e) ? 'race' : null;
@@ -88,11 +92,11 @@ export function offer(nx, why, plan) {
   if (why && why !== 'race') return { title, line: `First, ${NEEDS[why]}.` };
   if (!nx.gap) return { title, line: 'Next week.' };
   const between = nx.gap === 1 ? 'One training week first' : `${nx.gap} training weeks first`;
-  return { title, line: `${between}: ${plan.charAt(0).toLowerCase()}${plan.slice(1)}`, more: 'It stops early if something needs you.', label: `Train, and on to ${shortMeet(nx.name)}` };
+  return { title, line: `${between}: ${plan.charAt(0).toLowerCase()}${plan.slice(1)}`, more: 'It stops early if something needs you.', label: `Train, and on to ${shortMeet(nx.name, 22)}` };
 }
 /** The button for the week's bar when more than one week of training is ahead, or no more races. @param {Career | Dynasty} s */
 export function carryLabel(s) {
   const nx = nextRace(s);
-  if (nx) return nx.gap > 1 ? `On to ${shortMeet(nx.name)}` : '';
+  if (nx) return nx.gap > 1 ? `On to ${shortMeet(nx.name, 22)}` : '';
   return s.sched.length - s.wi > 1 ? 'Finish the season' : '';
 }
