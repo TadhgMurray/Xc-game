@@ -13,9 +13,7 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
 /** in the page: one recording, as 16-bit stereo in base64 */
 const inPage = async (o) => {
   let a = o.seed >>> 0;
-  const was = Math.random;
   Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  void was;
   localStorage.setItem('harrier.sound', JSON.stringify({ on: true, vol: o.vol }));
   const SR = 48000, FR = SR / 60, secs = o.secs, off = new OfflineAudioContext(2, Math.ceil(secs * SR), SR);
   globalThis.AudioContext = /** @type {any} */ (function () { return off; });
@@ -75,10 +73,11 @@ exports.record = async (opts) => {
   pg.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.error('page:', m.text()); });
   await pg.route('**/rec.html', (r) => r.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><title>rec</title>' }));
   await pg.goto(`${S.url}rec.html`);
-  const { b64, sr, ...rest } = await pg.evaluate(inPage, o);
-  fs.writeFileSync(o.out, wav(Buffer.from(b64, 'base64'), sr));
-  await pg.close(); S.close();
-  return rest;
+  try {
+    const { b64, sr, ...rest } = await pg.evaluate(inPage, o);
+    fs.writeFileSync(o.out, wav(Buffer.from(b64, 'base64'), sr));
+    return rest;
+  } finally { await pg.close(); S.close(); }
 };
 exports.close = async () => { await br?.close(); br = null; };
 

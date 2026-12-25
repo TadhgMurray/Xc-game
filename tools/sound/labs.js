@@ -130,6 +130,17 @@ export const labs = {
   pack(u) { const K = desk(u); K.mute('pack'); const a = pack(u, K, {}), b = herds(u, K, 0.4); return (x) => { a(x); b(x); }; },
   /** the people by the course, from where they stand */
   fans(u) { const K = desk(u); K.mute('crowd', 'bits'); return fans(u, K); },
+  /** your own feet, each surface told from the next on a phone's speaker too */
+  feet(u) {
+    const K = desk(u); K.mute('feet'); const g = K.gain(0.45, K.main), trim = { gravel: 0.72, woods: 0.85, track: 0.9 }; let half = null, foot = 0;
+    return (x) => {
+      const f = x.focus, h = Math.floor(f.phase / Math.PI), was = half; half = h;
+      if (was == null || h === was || f.v < 0.5) return;
+      const bank = K.feet[under(u.race, f.s)] ?? Object.values(K.feet)[0]; foot ^= 1;
+      // (left and right a hair apart, no two the same; harder the faster they go)
+      K.play(bank[(foot ? 4 : 0) + Math.floor(K.rnd() * 4)], g, { v: (0.75 + 0.06 * f.v) * (0.88 + K.rnd() * 0.24) * 0.9 * (trim[under(u.race, f.s)] ?? 1), rate: 0.95 + K.rnd() * 0.1 });
+    };
+  },
   /** the start: a whistle, quiet, the gun and its echo, everyone's feet, the crowd letting go */
   start(u) {
     const K = desk(u), { ac, race, B } = u; K.mute('pack', 'bits'); u.D.ev.gain.value = 0; const out = K.gain(1, u.D.out);
