@@ -199,7 +199,10 @@ export class HostSession extends Session {
     });
     this.hear(T.input, (d) => {
       const p = this.players.get(d.from), inp = decodeInput(d._bin instanceof Uint8Array ? unpackInput(d._bin) : d);
-      if (!p || inp?.rid !== this.lobby.rid || this.lobby.ph !== 'race') return;
+      if (inp?.rid !== this.lobby.rid || this.lobby.ph !== 'race' || this.out.has(d.from)) return;
+      // (someone who came to watch once it was on has no runner to steer: only that they need the race sent is passed on.
+      // Without it they waited for a start that had been)
+      if (!p) { if (inp.resync) this.emit('input', d.from, inp); return; }
       p.seen = this.now(); this.back(d.from);
       this.emit('input', d.from, inp);
     });

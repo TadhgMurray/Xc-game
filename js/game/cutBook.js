@@ -20,11 +20,14 @@ export function cutBook() {
 /** how many cuts a runner came through @param {Race} race @param {import('../sim/types.js').Runner} r */
 export const cutsLived = (race, r) => (r.out ? r.out.cut.k - 1 : race.cuts?.length ?? 0);
 
+/** your runner: nobody in an online race you only watched (race.player is then the first of those who ran it) @param {Race} race */
+export const yours = (race) => (race.online && !race.localId ? null : race.player);
+
 /** @type {WeakMap<Race, { t: string, k: '' | 'good' }[]>} a race counts once, however often its results are shown */
 const seen = new WeakMap();
 /** Keep a race of yours, and say what it did for your list. @param {Race} race @returns {{ t: string, k: '' | 'good' }[]} */
 export function keepCuts(race) {
-  const was = seen.get(race), P = race.player, rule = race.cfg.cuts;
+  const was = seen.get(race), P = yours(race), rule = race.cfg.cuts;
   if (was) return was;
   if (!P || !rule || !race.cuts || !P.place) return [];
   const book = cutBook(), b = book[rule], lived = cutsLived(race, P), all = race.cuts.length, of = race.runners.length;
