@@ -5,8 +5,7 @@
 // stand by the course in chaseProps.js, the track's scenery in trackScenery.js.
 
 import { COPY_TEST } from './copyTest.js';
-import { clamp, hexInt, mix, shade, RNG } from '../util.js';
-import { drawRope, drawStake, drawStill, stakeAt } from './stillProps.js';
+import { clamp, mix, shade, RNG } from '../util.js';
 import { angDiff } from '../sim/plan.js';
 import { figuresOf } from '../sim/relay.js';
 import { elevAtLap } from '../sim/track.js';
@@ -20,7 +19,7 @@ import { backdrop } from './chaseBaked.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
 import { gateItems } from './cutGate.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, arch, ROPE, EX, inF, dropAt, underBridge,
-  railings, labelSizes, ropeWorld, ROPE_O } from './chaseProps.js';
+  railings, labelSizes } from './chaseProps.js';
 import { drawRunner, dropSun } from './chaseRunner.js';
 import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
 import { coachFan, coachAt } from './coachFigure.js';
@@ -70,21 +69,21 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
  *   L?: { base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, shrub?: boolean } }} Tree L: measured (lidar.js), drawn in 3D */
 /**
  * kept: the 3D view's, the same one every frame (its d is worked out again each time)
- * @typedef {{ kept?: boolean, x3?: number, y3?: number, z3?: number, s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
+ * @typedef {{ kept?: boolean, s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
  */
 /**
  * Something drawn among the runners, far to near.
  * @typedef {Place & ({ k: 'tree', t: Tree } | { k: 'runner', r: Drawn } | { k: 'mast' | 'board', p: number }
- *   | { k: 'fan', m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string } | { k: 'rope', side: number } | { k: 'stake', side: number, at3?: import('./stillProps.js').StakeAt }
+ *   | { k: 'fan', m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string } | { k: 'stake' | 'rope', side: number }
  *   | { k: 'km', n: number } | { k: 'hay' | 'mill', f: Feature }
- *   | { k: 'scn', draw: (ctx: CanvasRenderingContext2D, fog: Fog, it: Place) => void, still?: () => import('./stillProps.js').Still | null, S?: import('./stillProps.js').Still | null }
+ *   | { k: 'scn', draw: (ctx: CanvasRenderingContext2D, fog: Fog, it: Place) => void }
  *   | { k: 'steeple', J: import('./steeple.js').Jump } | { k: 'cage' | 'wbar' } | { k: 'finish' })} Item
  */
 /**
  * One frame's drawing state.
  * @typedef {{ ctx: CanvasRenderingContext2D, W: number, H: number, Hv: number, horizon: number, fog: Fog,
  *   wxs: Weather | undefined, S: Sample[], clip: Float32Array, cs: number, sMax: number, edge: Edge,
- *   dt: number, air?: import('./stillProps.js').Air, landClips?: Map<number, Path2D | null>, landEdges?: (Proj | null)[][] }} Frame
+ *   dt: number, landClips?: Map<number, Path2D | null>, landEdges?: (Proj | null)[][] }} Frame
  */
 
 export { EX }; // vertical exaggeration
@@ -93,7 +92,6 @@ const BACK = 7.5, UP = 2.35, NEAR = 0.35;
 const TURN = 1.1; // the most the camera turns a second (radians, race time)
 const ROLL_FOLLOW = 0.35; // the share of a banked bend's bank (as drawn) the camera rolls with
 const BEHIND_EASE = 30; // meters behind the start line over which the bend the start is on eases out
-const ROPE_C = hexInt(ROPE);
 const ROPE_NEAR = 220; // nearer than this the rope is drawn with the runners
 /** @type {Record<string, string>} */
 const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
@@ -212,7 +210,6 @@ export class ChaseView {
     /** each meter's fan (null: none there), stakes and ropes; for this theme @type {(Item | null | undefined)[]} */ this._fanI = [];
     /** @type {Item[]} */ this._stakeI = [];
     /** @type {Item[]} */ this._ropeI = [];
-    /** the ground and the land those are on @type {any} */ this._onG = null; /** @type {any} */ this._onT = null;
     /** @type {any} */ this._fanTh = null;
     /** @type {{ gl: boolean, sig: number, L: any[] } | undefined} treeItems' list of trees */ this._flatT = undefined;
     /** @type {Map<number, boolean> | undefined} fanOK()'s answers */ this._fanM = undefined;
@@ -1345,16 +1342,6 @@ export class ChaseView {
     }
     return m < 9 ? 0 : m;
   }
-  /** a world polygon into the 3D picture's batch, cut at the near plane, in a color of numbers 0 to 1 (as RecCtx.world)
-   * @param {GroundGL} g @param {Vec3[]} pts @param {number[]} M the canvas's matrix @param {number[]} col @param {number} alpha */
-  cutFan(g, pts, M, col, alpha) {
-    const m = this.nearCut(pts), B = CLIP;
-    for (let i = 0; i < m; i += 3) {
-      const d = B[i + 2], x = this.cx + (B[i] * this.F) / d, y = this.cyS - (B[i + 1] * this.F) / d;
-      B[i] = M[0] * x + M[2] * y + M[4]; B[i + 1] = M[1] * x + M[3] * y + M[5]; B[i + 2] = d - 0.3;
-    }
-    if (m) g.fan(B, m, col, alpha);
-  }
   /**
    * Fill a world polygon, clipped against the near plane. seam: also outline it in its own color
    * by a pixel, so the ground strips meet without a hairline of what's under them at the join.
@@ -1402,7 +1389,7 @@ export class ChaseView {
     const fogK = 0.26 + 0.56 * thick;
     /** @type {Fog} */
     const fog = (col, d) => mix(col, th.sky[1], clamp(d / fogD, 0, 1) * fogK);
-    return { wxs, fogD, fogK, fog, air: { sky: hexInt(th.sky[1]), fogD, fogK } };
+    return { wxs, fogD, fogK, fog };
   }
   /** @param {CanvasRenderingContext2D} ctx @param {number} dt */
   frame(ctx, dt) {
@@ -1424,7 +1411,7 @@ export class ChaseView {
     // a roll of the camera turns the whole picture about the center of view
     if (rolled) { ctx.save(); ctx.translate(this.cx, this.cyS); ctx.rotate(this.roll); ctx.translate(-this.cx,
         -this.cyS); }
-    const { wxs, fogD, fogK, fog, air } = this.haze();
+    const { wxs, fogD, fogK, fog } = this.haze();
     if (this.scn) this.scn.wxs = wxs;
     // the ground goes on until the haze has it all, so it never ends in plain view (a small view of
     // a split screen: less far)
@@ -1435,7 +1422,7 @@ export class ChaseView {
     this._S = S; // for sAtDepth, as things are listed
     /** @type {Frame} */
     const F = { ctx, W, H, Hv, horizon, fog, wxs, S, clip, cs, sMax, edge: (q, off, h = 0) => this.edge(q, off, h),
-        dt, air };
+        dt };
     if (gl) { // the ground in 3D: the land and the whole course at once, each pixel the nearest
       backdrop(this, F, fogD);
       gl.draw(ctx, { fogD, fogK, snow: wxs?.snow ?? 0, ropeNear: ROPE_NEAR });
@@ -1519,11 +1506,6 @@ export class ChaseView {
     for (let i = 0; i < n; i++) {
       const it = items[i];
       if (it.d != null && !it.kept && it.k !== 'runner') { DD[i] = it.d; continue; }
-      if (it.kept) { // (it stands still: where, worked out once)
-        let x3 = it.x3, y3 = it.y3, z3 = it.z3;
-        if (x3 === undefined || y3 === undefined || z3 === undefined) { const a = this.at(it.s); x3 = it.x3 = a.x; y3 = it.y3 = a.y; z3 = it.z3 = this.z(it.s); }
-        DD[i] = it.d = this.csz(x3, y3, z3); continue;
-      }
       const r = it.k === 'runner' ? it.r : null, a = this.at(it.s);
       let x = a.x, y = a.y;
       if (r) { this.sideTo(a, this.laneOf(r)); x = SIDE[0]; y = SIDE[1]; }
@@ -1583,7 +1565,6 @@ export class ChaseView {
       if (o.c) { CROWN[0] = o.x; CROWN[1] = o.y; CROWN[2] = o.w; CROWN[3] = o.h; gl.quad(o.c, CROWN, d - 0.6, a, dpr); }
       if (o.rects.length) gl.rects(o.rects, d - 0.6, a, dpr);
     };
-    const quick = !!sc.pp && !!gl.whiteEntry && (F.air?.sky ?? -1) >= 0 && ctx.globalAlpha === 1;
     for (let i = 0; i < n; i++) {
       const it = items[i];
       if (it.k === 'tree') {
@@ -1606,7 +1587,6 @@ export class ChaseView {
         sc.treeSink = null;
         continue;
       }
-      if (quick && this.still(it, gl, DD[i] - 0.6, /** @type {number[]} */ (rec.base), /** @type {import('./stillProps.js').Air} */ (F.air))) continue;
       // the rest goes in too where all it draws can (sprites, rectangles, shapes), hidden by the ground the same way
       if (it.k !== 'finish' || !this.sc.course.track) {
         rec.begin(DD[i] - 0.6); rec.flat = /** @type {any} */ (it).flat === true;
@@ -1622,17 +1602,6 @@ export class ChaseView {
     }
     gl.flush(ctx, true, sc.oneGo());
     ctx.globalAlpha = 1;
-  }
-  /** a thing that stands still into the 3D picture's batch from the numbers kept of it (stillProps.js); false if it isn't
-   * one, or can't be kept so @param {Item} it @param {GroundGL} g @param {number} d @param {number[]} M @param {import('./stillProps.js').Air} air */
-  still(it, g, d, M, air) {
-    if (it.k === 'rope') { const R = ropeWorld(this, it.s, it.side); drawRope(this, g, R, ROPE_O, ROPE_C, d, M, air); return true; }
-    if (it.k === 'stake') { drawStake(this, g, (it.at3 ??= stakeAt(this, it.s, it.side)), it, d, M, air); return true; }
-    if (it.k !== 'scn' || !it.still) return false;
-    if (it.S === undefined) it.S = it.still();
-    if (!it.S) return false;
-    drawStill(this, g, it.S, M, air);
-    return true;
   }
   /**
    * About where on the picture a runner, a fan, a stake, a length of rope or a distance board is drawn (css pixels, with
@@ -1931,8 +1900,6 @@ export class ChaseView {
    * {number} cs @param {number} sMax
    */
   courseItems(items, cs, sMax) {
-    // (on other ground than what is kept of them was worked out on: made again)
-    if (this._onG !== this.gnd || this._onT !== this.terrain) { this._onG = this.gnd; this._onT = this.terrain; this._ropeI = []; this._stakeI = []; this._fanI = []; }
     const tr = this.sc.track, D = tr.D, bridges = featuresOf(tr, 'bridge'), ropeTo = this.scn?.barrierFrom() ?? D;
     const mtsac = this.sc.course.id === 'mtsac';
     // from just behind the lens: the rope's nearest length, a stake or a fan beside it, is still big at the picture's side

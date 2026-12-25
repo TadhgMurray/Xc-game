@@ -773,14 +773,6 @@ export class GroundGL {
     const D = this.dirty;
     D[0] = Math.min(D[0], x0); D[1] = Math.min(D[1], y0); D[2] = Math.max(D[2], x1); D[3] = Math.max(D[3], y1);
   }
-  /** shapes of one color already written from vertex number `from` on (stillProps.js), up to sn: into their run, in a box
-   * @param {number} from @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1 */
-  solid(from, x0, y0, x1, y1) {
-    const runs = this.runs, D = this.dirty, tex = /** @type {WebGLTexture} */ (this.white), first = from / (SPR * 4), n = (this.sn - from) / (SPR * 4), last = runs[runs.length - 1];
-    if (last && last[0] === tex && last[1] + last[2] === first) last[2] += n; else runs.push([tex, first, n]);
-    this.box(x0, y0, x1, y1, null);
-    if (x0 < D[0]) D[0] = x0; if (y0 < D[1]) D[1] = y0; if (x1 > D[2]) D[2] = x1; if (y1 > D[3]) D[3] = y1;
-  }
   /** room for n more numbers of vertices @param {number} n */
   svRoom(n) {
     let L = this.sv.length;
