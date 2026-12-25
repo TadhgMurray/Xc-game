@@ -143,7 +143,7 @@ Indoors the relays are the 4×400 and DMR for college teams, plus the 4×800 for
 
 **Records book.** Every race you finish in any mode goes in: course records and an all-time top 10 per course or stadium, division and distance, meet records, your personal bests, the real-world mark where it's known (Beatrice Chepkoech's 8:44.32 steeplechase world record at Monaco in 2018, for one) and your career's championship history. The results page says when you've set one. There is also an all-time list by performance rating for each division, across every course and track (see *Course and performance ratings* below).
 
-**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 57 courses, with each course's rating and where its time goes.
+**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 62 courses, with each course's rating and where its time goes.
 
 ## Courses
 
@@ -165,7 +165,7 @@ Course maps traced on OpenStreetMap data © OpenStreetMap contributors (ODbL). E
 
 ## Distances and times
 
-Eighteen more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
+Twenty-three more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
 
 Agri Park in Fayetteville, the University of Arkansas course (Chile Pepper Festival, and the NCAA South Central regionals of 2019, 2023 and 2025), is traced from the 10K map in the official 2023 regional manual, an aerial photo with the route drawn on it, registered on the NAIP photo (1.7 m on average). The 10K is 9.76 km traced, stretched 2.5% to 10 km; its first mile mark falls within about 15 m of the map's, and other places where the map's line changes color within about 100 to 250 m. Beside Drake Street the drawn line runs on the road, so that leg was moved about 12 m onto the grass, by judgment. The 6K and 5K run the last part of the 10K, not the women's own 6K course. A 376 m loop joins the finish to the start. For this course and the four below, what the lidar saw of power lines is taken out of the trees (`build.py --wires`).
 
@@ -202,6 +202,16 @@ Sunken Meadow in Kings Park, New York (Suffolk County championships) is traced f
 Laeken in Brussels (European championships of 2023) is a 1,500 m lap. The official map is a stylized drawing that is not to scale, so the route is traced on the race lines worn into the grass on Belgium's national orthophoto, in the order the map gives them, good to about 10 m. The west turn can't be seen there: it is put where the lap comes to its listed 1,500 m (1,514 m traced, shrunk 0.9%), some 20 m either way. The hairpins are drawn a little rounder than they were. Every race is whole laps here, six for the seniors' 9 km; the real ones mixed in a shorter lap and had their own start. The land is from Flanders' lidar ground model, the trees from Meta/WRI canopy heights.
 
 Wollaton Park in Nottingham, England (UK Inter-Counties championships) is traced from the 2026 course map, the route drawn on a park plan, registered on the lidar ground at the gate, the walled garden, the avenues and the Hall (12 m on average, 26 m at most). The map gives its two laps as 2 km and 3 km, but as drawn they are 1,730 m and 2,472 m, so the men's race (two of each, from the start field) is 9,052 m traced, stretched 10.5% to 10 km: right in place on the ground, long in its distances. The women's 8 km and the shorter races are its last part. No open aerial photo was found, so the course map is drawn from the land and trees. The land is from the Environment Agency's lidar, the trees from Meta/WRI canopy heights. No winning times were found to compare with.
+
+Yankton Trail Park in Sioux Falls, South Dakota (NCAA Division II Central Regional of 2026) is traced from the participant manual's course map, the route painted on an aerial photo, registered on the NAIP photo to 0.6 m. The map doesn't say how many laps a race runs: five for the 10K and three for the 6K are what fit. The 10K is 9,863 m as traced, stretched 1.4%. A 160 m stretch joins the finish to the start and is run only in races longer than 10,000 m. The land and trees are from USGS 3DEP lidar flown in 2020.
+
+Forest Akers East in East Lansing, Michigan (Big Ten championships of 2025) is traced from the course map in the manual of the 2026 NCAA Division III Great Lakes Regional, the route painted on an aerial photo, registered on the NAIP photo to 0.7 m. The map's eleven kilometer and mile marks fall within 60 m of where they should. The 8K is 7,811 m as traced, stretched 2.4%. A 228 m stretch joins the finish to the start and is run only in races longer than 8,000 m. The land and trees are from USGS 3DEP lidar flown in 2019.
+
+Hopkinton Fairgrounds in Contoocook, New Hampshire (NCAA Division III East Regional of 2024) is four laps of 2 km for the 8K, traced from the participant manual's course map, the route in arrows on an aerial photo, registered on the NAIP photo to 0.7 m. The arrows are drawn smoother than the route is run, so it is 7,634 m as traced, stretched 4.8%: good to some 5 m in the open and 10 m in the woods. A 368 m stretch joins the finish to the start and is run only in races longer than 8,000 m. The land and trees are from USGS 3DEP lidar flown in 2017.
+
+St. Lawrence University's Hoffmann course in Canton, New York (NCAA Division III Mideast Regional of 2025) is traced from the participant manual's course map, the route painted on an aerial photo, registered on the NAIP photo to 1 m. The map's four mile marks fall within 90 m of where they should, and the lidar ground under the route follows the height profile printed on the map. Its photo is of 2003: by the ballpark the line goes around sheds and a hedge put up since, up to 11 m outside the map's. The 8K is 7,887 m as traced, stretched 1.4%. A 56 m stretch joins the finish to the start and is run only in races longer than 8,000 m. The land and trees are from USGS 3DEP lidar flown in 2018. The Grasse River is drawn as water.
+
+Whitetail Golf Course in Colfax, Wisconsin (NCAA Division III North Regional of 2023) is traced from the participant manual's course map by Jacob Burandt, the route painted on an aerial photo, registered on the NAIP photo to 0.9 m. The map's eleven kilometer and mile marks fall within 60 m of where they should. The 8K is 7,904 m as traced, stretched 1.2%. A 168 m stretch joins the finish to the start and is run only in races longer than 8,000 m. The land and trees are from USGS 3DEP lidar flown in 2018. Its rows of spruce are drawn as mixed trees.
 
 The distances are the real ones. High school races are 5K, except at Van Cortlandt Park, where they're 2.5 miles (4.02 km), and Mt. SAC, where the course is 2.93 miles. College men run 8K and college women 6K, NCAA nationals are 10K and 6K, and the pros run 10K, except at Parliament Hill, where the English National is 12K for men and 8K for women. Moesgaard and Bathurst use their championship distances: 10.24 km for Aarhus 2019 and 10 km for Bathurst 2023. Belgrade is 10 km on the 2 km lap of the 2024 world championships, and the NCAA courses at Apalachee and Stillwater are 10K and 6K at nationals, like Terre Haute. Crystal Springs is 2.95 miles for high schools; Gans Creek is 10K and 6K at nationals (8K and 6K otherwise); the Paul Short Run at Lehigh is 8K and 6K; Abbotstown uses the 2021 European distances (10 km and 8 km); Itálica is 9.55 km for both races and Elgoibar 9.707 km and 7.62 km, as in 2026. Detweiller Park is 3 miles for high schools and Woodward Park, Belmont Plateau, McAlpine, Dannehl, Hershey and Obetz 5K. Rim Rock and Watts are 10K and 6K for college runners, and West Windsor 8K and 6K (on all three the 6K runs the last 6 km of the longer route). Agri Park is 10K and 6K for college runners. Michigan International Speedway is 5K. Les Bolstad is 8K and 6K. Bowdoin Park is 5K. Atapuerca is 6.821 km for both races. Panorama Farms and Tom Sawyer Park are 10K and 6K at nationals. Kololo uses the 2017 world championship distance, 9.858 km for both races; Fukuoka the 2006 distances, 12 km and 8 km; Bydgoszcz the 2013 laps as re-measured after the race, 11.148 km and 7.488 km; and La Mandria the 2022 European distances as listed in the results, 9.672 km and 7.662 km.
 
@@ -248,6 +258,11 @@ Winning times are calibrated against real races. An average-strength field at a 
 | Sunken Meadow HS, 5K | 15:30 / 17:44 |
 | Laeken 2023, 9 km (in the mud) | 29:11 / 33:18 |
 | Wollaton Park, 10 km / 8 km (a national-strength field) | 29:34 / 26:36 |
+| Yankton Trail Park, 10 km (2026 Division II regional) | 29:56 |
+| Forest Akers East, 8 km / 6 km (2025 Big Ten) | 23:12 / 19:36 |
+| Hopkinton, 8 km / 6 km (2024 Division III regional) | 24:44 / 21:02 |
+| St. Lawrence, 8 km / 6 km (2025 Division III regional) | 24:29 / 20:56 |
+| Whitetail, 6 km (2023 Division III regional) | 20:28 |
 | Kampala 2017, 9.858 km | 27:52 / 31:52 |
 | Fukuoka 2006, 12 km / 8 km | 34:39 / 25:49 |
 | Bydgoszcz 2013, 11.148 km / 7.488 km | 32:11 / 24:14 |
