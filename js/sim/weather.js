@@ -64,6 +64,7 @@ export const CLIMATE = {
   wartburg: { rain: 0.25, snow: 0.08 },
   lubbock: { rain: 0.08, snow: 0.03 },
   houghton: { rain: 0.35, snow: 0.08 },
+  slcrac: { rain: 0.18, snow: 0.08 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -109,6 +110,7 @@ export const SEASON = {
   wartburg: [14, 12],
   lubbock: [18, 14.5],
   houghton: [13, 11.5],
+  slcrac: [14, 11.5],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
