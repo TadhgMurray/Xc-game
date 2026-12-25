@@ -34,6 +34,7 @@ async function onPage(use, bare) {
 /** (in the page) runners of every singlet, from behind and from the side, at many sizes: made here, and by the worker */
 async function compare() {
   const { spritePixels, drawOf } = await import(/** @type {any} */ ('/js/render/spriteBake.js'));
+  const { PixelImage } = await import(/** @type {any} */ ('/js/render/pixelImage.js'));
   const kinds = { page: 0, off: 0 }, get = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = /** @type {any} */ (function (/** @type {any[]} */ ...a) { kinds.page++; return get.apply(/** @type {any} */ (this), /** @type {any} */ (a)); });
   const O = /** @type {any} */ (globalThis).OffscreenCanvas;
@@ -43,7 +44,18 @@ async function compare() {
   const ask = (/** @type {Worker} */ w, /** @type {any} */ m) => new Promise((r, x) => {
     w.onmessage = (e) => (e.data.err ? x(new Error(e.data.err)) : r(e.data)); w.onerror = (e) => x(new Error(e.message)); w.postMessage(m);
   });
-  const out = { n: 0, empty: /** @type {string[]} */ ([]), differ: /** @type {string[]} */ ([]), kinds };
+  const canvas = (/** @type {number} */ w, /** @type {number} */ h) => /** @type {CanvasRenderingContext2D} */ (Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true }));
+  const pictureOf = (/** @type {any} */ a, /** @type {number} */ W, /** @type {number} */ H) => {
+    const x = canvas(W, H), c = a.cut ?? [0, 0, W, H], f = a.px === a.pp ? 1 : 0; // (f 1: only the box cut)
+    x.putImageData(new ImageData(new Uint8ClampedArray(a.pp.buffer, a.pp.byteOffset, a.pp.length * 4), f ? c[2] - c[0] : W), f ? c[0] : 0, f ? c[1] : 0);
+    return x.canvas;
+  };
+  /** over grass, as it is and at a stand-in's size @param {any} pic @param {number} W @param {number} H */
+  const drawn = (pic, W, H) => {
+    const x = canvas(W * 2, H * 3); x.imageSmoothingEnabled = false; x.fillStyle = '#5b8a3c'; x.fillRect(0, 0, W * 2, H * 3); x.drawImage(pic, 0, 0); x.drawImage(pic, 0, H, W * 1.12, H * 1.12);
+    return new Uint32Array(x.getImageData(0, 0, W * 2, H * 3).data.buffer);
+  };
+  const out = { n: 0, pics: 0, empty: /** @type {string[]} */ ([]), differ: /** @type {string[]} */ ([]), kinds };
   let i = 0;
   for (const style of ['plain', 'sash', 'band', 'stripe', 'yoke']) {
     for (const k of [11, 14, 19, 26, 37, 52, 78]) {
@@ -55,7 +67,7 @@ async function compare() {
           const kk = k * f, at = (i * 5) % 16, px = 1 / kk;
           const spec = kind === 'b'
             ? { kind, k: kk, at, look, kit, o: { gloves: false, bonk: false, bib: i % 2 === 0, hurdle: 0, turn: (i % 3) - 1, head: 1.1, px, headband: false } }
-            : { kind, k: kk, at, look, kit, pose: { height: look.height, gait: 1, arm: 1, intensity: 1, lean: 0.07, bonk: 0, walk: 0 }, o: { gloves: false, phase: at / 16, noBib: k < 14, head: 1.15, px, headband: false } };
+            : { kind, k: kk, at, look, kit, pose: { height: look.height, gait: 1, arm: 1, intensity: [1, 1.22, 1.45][i % 3], lean: ((i % 7) - 1) * 0.07, bonk: i % 8 === 1, walk: i % 9 === 2 }, o: { gloves: i % 3 === 1, baton: i % 4 === 1 ? '#e2231a' : undefined, phase: at / 16, noBib: k < 14, head: 1.15, px, headband: i % 6 === 1 } };
           const W = Math.ceil(k * (kind === 'b' ? 0.95 : 1.9)) + 4, H = Math.ceil(k * 2.05) + 4, box = [W, H, Math.ceil(W / 2), H - 2];
           const o = { ss: kk > 24 ? 1 : 2, cover: kk > 24 ? 1 : 2 };
           const a = spritePixels(box, f, drawOf(spec), o, 1), B = await Promise.all(hands.map((w) => ask(w, { id: i, box, f, o, sun: 1, spec })));
@@ -63,6 +75,16 @@ async function compare() {
           out.n++;
           if (a.px.filter((/** @type {number} */ v) => v >>> 24).length < kk * kk * 0.1) out.empty.push(`${kind} ${style} ${k} f${f}`);
           if (B.some((b) => !same(a.px, b.px) || !same(a.pp, b.pp ?? b.px))) out.differ.push(`${kind} ${style} ${k} f${f}`);
+          // (the side view's come with a picture of them to draw: the same on a canvas as one made of the pixels here)
+          if (kind === 's' && B.every((b) => b.pic)) {
+            out.pics++;
+            const mine = drawn(pictureOf(a, W, H), W, H);
+            if (B.some((b) => !same(drawn(b.pic, W, H), mine))) out.differ.push(`picture ${style} ${k} f${f}`);
+            // (and their colors: the ones the page would find in it, in the box of what is drawn)
+            const im = new PixelImage(W, H, a.pp, a.cut), cols = new Set();
+            for (let y = im.by0; y < im.by1; y++) for (let x = im.bx0; x < im.bx1; x++) { const v = a.pp[im.at(x, y)]; if (v >>> 24) cols.add(((v & 255) << 16) | (v & 0xff00) | ((v >> 16) & 255)); }
+            if (B.some((b) => b.cols.length !== cols.size || b.cols.some((/** @type {number} */ c) => !cols.has(c)))) out.differ.push(`colors ${style} ${k} f${f}`);
+          }
         }
       }
     }
@@ -75,6 +97,7 @@ test("a runner's sprite is the same pixels made on the page or on either worker"
   const r = await pg.evaluate(compare);
   assert.equal(r.n, 140); assert.deepEqual(r.empty, [], 'all of them drawn');
   assert.deepEqual(r.differ, []);
+  assert.equal(r.pics, 70, 'and the side view\'s pictures');
 }, false));
 
 test("with no OffscreenCanvas runners are drawn on the page's own canvas, as they were", { skip }, () => onPage(async (pg) => {
