@@ -131,7 +131,7 @@ Indoors the relays are the 4×400 and DMR for college teams, plus the 4×800 for
 
 **Records book.** Every race you finish in any mode goes in: course records and an all-time top 10 per course or stadium, division and distance, meet records, your personal bests, the real-world mark where it's known (Beatrice Chepkoech's 8:44.32 steeplechase world record at Monaco in 2018, for one) and your career's championship history. The results page says when you've set one. There is also an all-time list by performance rating for each division, across every course and track (see *Course and performance ratings* below).
 
-**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 53 courses, with each course's rating and where its time goes.
+**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 54 courses, with each course's rating and where its time goes.
 
 ## Courses
 
@@ -153,7 +153,7 @@ Course maps traced on OpenStreetMap data © OpenStreetMap contributors (ODbL). E
 
 ## Distances and times
 
-Fourteen more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
+Fifteen more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
 
 Agri Park in Fayetteville, the University of Arkansas course (Chile Pepper Festival, and the NCAA South Central regionals of 2019, 2023 and 2025), is traced from the 10K map in the official 2023 regional manual, an aerial photo with the route drawn on it, registered on the NAIP photo (1.7 m on average). The 10K is 9.76 km traced, stretched 2.5% to 10 km; its first mile mark falls within about 15 m of the map's, and other places where the map's line changes color within about 100 to 250 m. Beside Drake Street the drawn line runs on the road, so that leg was moved about 12 m onto the grass, by judgment. The 6K and 5K run the last part of the 10K, not the women's own 6K course. A 376 m loop joins the finish to the start. For this course and the four below, what the lidar saw of power lines is taken out of the trees (`build.py --wires`).
 
@@ -182,6 +182,8 @@ John Hunt Park in Huntsville, Alabama (NCAA South Regional of 2025, NCAA Divisio
 Angel Mounds in Evansville, Indiana (NCAA Great Lakes Regional of 2025) is traced from the course map in the regional's participant manual, a 2 km and a 3 km loop drawn on an aerial photo. The map is mostly field and forest, so it is registered on the NAIP photo at only 19 places (1.4 m on average), checked by eye along the woods and the river bank. As traced the 10K is 9,358 m, stretched 6.9%: the map draws the loops shorter than they are run, so the route is right in shape, but a corner may be off by some tens of meters. The loops are run in the order 2, 2, 3 and 3 km here, not 2, 3, 2 and 3, so that the women's 6K is the last two and starts on the start line. The women's extra spike beside the mound is left out. The land and trees are from USGS 3DEP lidar flown in 2017.
 
 Oatlands in Leesburg, Virginia (Oatlands Invitational) is traced from the meet's 5K map, the route and its mile marks drawn on an aerial photo, registered on the NAIP photo at about 100 places (1.9 m on average). The drawn line is a sketch, up to about 15 m off the race track that is worn into the grass on the photo, so in the open the route follows the worn track. In the woods, and at the start and finish, it follows the map, where it can be some 10 to 15 m off. As traced it is 4,980 m, stretched 0.4% to 5,000 m. The two creek crossings are run as dirt trail, without water. The land and trees are from USGS 3DEP lidar flown in 2022.
+
+Ivey Redmon Park in Kernersville, North Carolina (North Carolina high school championships) is traced from the park's 5K map, two loops drawn on an aerial photo with the mile marks, registered on the 2025 NAIP photo at about 60 places (1.8 m on average). The race track is worn into the grass on that photo, and the route follows it. As traced it is 4,992 m, stretched 0.2% to 5,000 m, and the map's first and second mile marks fall where they should. Some woods northwest of the course were cleared between the lidar (flown for the 2017 survey) and the photo, so a few trees stand in the game that are gone today.
 
 The distances are the real ones. High school races are 5K, except at Van Cortlandt Park, where they're 2.5 miles (4.02 km), and Mt. SAC, where the course is 2.93 miles. College men run 8K and college women 6K, NCAA nationals are 10K and 6K, and the pros run 10K, except at Parliament Hill, where the English National is 12K for men and 8K for women. Moesgaard and Bathurst use their championship distances: 10.24 km for Aarhus 2019 and 10 km for Bathurst 2023. Belgrade is 10 km on the 2 km lap of the 2024 world championships, and the NCAA courses at Apalachee and Stillwater are 10K and 6K at nationals, like Terre Haute. Crystal Springs is 2.95 miles for high schools; Gans Creek is 10K and 6K at nationals (8K and 6K otherwise); the Paul Short Run at Lehigh is 8K and 6K; Abbotstown uses the 2021 European distances (10 km and 8 km); Itálica is 9.55 km for both races and Elgoibar 9.707 km and 7.62 km, as in 2026. Detweiller Park is 3 miles for high schools and Woodward Park, Belmont Plateau, McAlpine, Dannehl, Hershey and Obetz 5K. Rim Rock and Watts are 10K and 6K for college runners, and West Windsor 8K and 6K (on all three the 6K runs the last 6 km of the longer route). Agri Park is 10K and 6K for college runners. Michigan International Speedway is 5K. Les Bolstad is 8K and 6K. Bowdoin Park is 5K. Atapuerca is 6.821 km for both races. Panorama Farms and Tom Sawyer Park are 10K and 6K at nationals. Kololo uses the 2017 world championship distance, 9.858 km for both races; Fukuoka the 2006 distances, 12 km and 8 km; Bydgoszcz the 2013 laps as re-measured after the race, 11.148 km and 7.488 km; and La Mandria the 2022 European distances as listed in the results, 9.672 km and 7.662 km.
 
@@ -224,6 +226,7 @@ Winning times are calibrated against real races. An average-strength field at a 
 | John Hunt Park, college 10K / 6K (a regional-strength field) | 29:02 / 19:35 |
 | Angel Mounds, college 10K / 6K (a regional-strength field) | 29:07 / 19:38 |
 | Oatlands HS, 5K | 15:27 / 17:38 |
+| Ivey Redmon Park HS, 5K | 15:09 / 17:19 |
 | Kampala 2017, 9.858 km | 27:52 / 31:52 |
 | Fukuoka 2006, 12 km / 8 km | 34:39 / 25:49 |
 | Bydgoszcz 2013, 11.148 km / 7.488 km | 32:11 / 24:14 |
