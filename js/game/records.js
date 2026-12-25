@@ -172,6 +172,8 @@ const REAL_ROWS = [
   ['salem', 'colW', 6000, 1260.7, 'Olivia Warr (Washington and Lee)', 'Winning time, 2025 NCAA Division III South Regional'],
   ['lockhaven', 'colM', 8000, 1480.0, 'Matthew Porter (Carnegie Mellon)', 'Winning time, 2023 NCAA Division III Mid-Atlantic Regional'],
   ['lockhaven', 'colW', 6000, 1252.2, 'Sara Stephenson (Johns Hopkins)', 'Winning time, 2023 NCAA Division III Mid-Atlantic Regional'],
+  ['fortdodge', 'hsB', 5000, 894.6, 'Jaden Merrick', 'Winning time, 2025 Iowa high school state meet, Class 4A'],
+  ['fortdodge', 'hsG', 5000, 1061.0, 'Piper Messerly', 'Winning time, 2025 Iowa high school state meet, Class 4A'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
