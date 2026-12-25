@@ -21,4 +21,17 @@ const html = foldsHtml(foldsOf(false), 'course');
 assert.ok(!html.includes('<canvas') && !html.includes('aria-expanded="true"'));
 assert.ok(html.includes(`>${foldsOf(false)[0].list.length} courses<`));
 assert.ok(footBar('Mt. SAC', 'High school boys', '<button id="x">Go</button>').includes('<b>Mt. SAC</b><span>High school boys</span>'));
+// the page opens on the course last picked, raced or not; only a first visit has Van Cortlandt Park
+/** @type {Map<string, string>} */ const kept = new Map(), had = globalThis.localStorage;
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, String(v)); }, removeItem: (k) => { kept.delete(k); } } });
+const { quickState, keepPick } = await import('../js/ui/quick.js'), { store } = await import('../js/util.js');
+const opens = () => quickState(store.get('harrier.quick') ?? {}, {});
+assert.equal(opens().course, 'vcp');
+keepPick({ ...opens(), course: 'mtsac' });
+assert.equal(opens().course, 'mtsac');
+assert.equal(store.get('harrier.quick').name, undefined, 'a name nobody typed is not kept: a first profile would take it');
+store.set('harrier.quick', { ...opens(), name: 'Ana Ruiz', field: 'champ' });
+keepPick({ ...opens(), kind: 'track', track: 'armory' });
+assert.deepEqual([opens().kind, opens().track, opens().course, opens().name, opens().field], ['track', 'armory', 'mtsac', 'Ana Ruiz', 'champ']);
+globalThis.localStorage = had;
 console.log('courseFold: ok');

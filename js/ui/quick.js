@@ -250,7 +250,7 @@ function makeMe(rng, st, L, tier) {
 }
 
 /** @param {Partial<QuickState>} s @param {{ course?: string, track?: string }} preset @returns {QuickState} */
-function quickState(s, preset) {
+export function quickState(s, preset) {
   let kind = preset.track ? 'track' : (s.kind ?? 'xc');
   if (preset.course) kind = 'xc';
   return {
@@ -259,6 +259,8 @@ function quickState(s, preset) {
     name: s.name ?? 'Jordan Reyes', leg: s.leg, players: clamp(Number(s.players) || 1, 1, 4), mp: localPlayers(s.mp), screen: s.screen,
   };
 }
+/** the course picked, so the page opens on it next time, raced or not (the rest is kept once it's raced) @param {QuickState} st */
+export const keepPick = ({ kind, course, track }) => store.set('harrier.quick', { ...(store.get('harrier.quick') ?? {}), kind, course, track });
 /** @param {QuickState} st */
 function settle(st) {
   const tier = DIVS[st.div].tier, trk = st.kind === 'track', tc = courseOf(st.track), fields = fieldsFor(tier, trk, tc), indoor = !!tc?.indoor;
@@ -290,6 +292,7 @@ const besideCourses = typeof ResizeObserver === 'function' ? new ResizeObserver(
 /** @param {App} app @param {{ course?: string, track?: string }} [preset] */
 export function quickRace(app, preset = {}) {
   const st = quickState(store.get('harrier.quick') ?? {}, preset);
+  if (preset.course || preset.track) keepPick(st);
   let early = 0, cardsOf = '', find = '';
   /** the regions opened @type {Set<string>} */ const open = new Set();
   /** @type {ReturnType<typeof courseFolds> | null} */ let folds = null;
@@ -308,7 +311,7 @@ export function quickRace(app, preset = {}) {
       head: '<p class="lead">A one-off race, with everyone starting fresh.</p>', pageCls: 'q-page', screen: 'quick',
       foot: footBar(esc(String(place)), esc(line), '<button class="btn go" id="q-go"><span class="wide">To the start line</span><span class="slim">Start line</span></button>'),
       bandStyle: courseLook(courseOf(trk ? st.track : st.course)),
-      body: `<div class="q-courses">${same ? '' : `<div class="seg" data-k="kind"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div><div class="q-picked"></div>${trk ? '' : finder(find)}${foldsHtml(rows, trk ? 'track' : 'course')}`}</div>
+      body: `<div class="q-courses">${same ? '' : `<div class="seg" data-k="kind"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div><span class="label">${trk ? 'Your stadium' : 'Your course'}</span><div class="q-picked"></div><span class="label q-more">Pick another</span>${trk ? '' : finder(find)}${foldsHtml(rows, trk ? 'track' : 'course')}`}</div>
         <div class="q-set">
           <div style="display:grid;gap:18px;align-content:start">${seg('div', 'Division', Object.entries(DIVS).map(([k, d]) => [k, esc(d.short)]))}
             ${trk ? `<div><span class="label">Event</span><div class="seg" data-k="event">${evBtns(evs, evShort, (d) => ` title="${eventName(d)}"`)}</div></div><div><span class="label">Relays</span><div class="seg" data-k="event">${evBtns(rels, relayShort, () => '')}</div></div>` : ''}
@@ -345,10 +348,11 @@ export function quickRace(app, preset = {}) {
     const { nav, course, track, v, fold } = b.dataset, grp = b.closest('[data-k]');
     if (nav === 'home') return app.home();
     if (fold) return folds?.toggle(fold);
-    if (course || track) { readNames(st, page); st.name = typed().trim() || st.name; }
-    if (course) { st.course = course; ready(st); }
-    else if (track) st.track = track;
-    else {
+    if (course || track) {
+      readNames(st, page); st.name = typed().trim() || st.name;
+      if (course) { st.course = course; ready(st); } else st.track = String(track);
+      keepPick(st);
+    } else {
       readNames(st, page);
       if (b.id === 'q-go') { st.name = typed().trim() || 'Jordan Reyes'; store.set('harrier.quick', st); clearTimeout(early); return start(app, st); }
       const players = onPlayersClick(st, b);
