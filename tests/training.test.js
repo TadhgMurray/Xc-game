@@ -277,13 +277,14 @@ test('manager: varsity and JV train on their own plans and run a team workout', 
   d.plan = { ...d.plan, focus: 'intervals', swaps: {} };
   d.jv = { ...d.jv, focus: 'threshold', swaps: {} };
   while (M.current(d).type === 'meet') M.nextWeek(d);
+  const seven = [...d.lineup]; // (as they trained: one hurt or gone by the week's end is replaced after it)
   const rep = M.advanceWeek(d);
   const tw = d.tw;
   assert.equal(rep.tw, tw);
   assert.equal(tw.groups.v.key, 'vo2');
   assert.equal(tw.groups.jv.key, 'tempo');
   const vIds = new Set(tw.groups.v.rows.map((r) => r.id));
-  for (const id of vIds) assert.ok(d.lineup.includes(id), 'the varsity sheet is the seven');
+  for (const id of vIds) assert.ok(seven.includes(id), 'the varsity sheet is the seven');
   for (const r of tw.groups.v.rows) { assert.ok(r.avg > 150 && r.avg < 260, `1 km in ${r.avg}`); assert.ok(r.fs); assert.ok(r.shape > 800); }
   assert.ok(Array.isArray(CO.workoutNotes(d, (id) => id)));
 });

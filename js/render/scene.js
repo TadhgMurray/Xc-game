@@ -144,7 +144,7 @@ export class Scene {
     /** how this frame's palette pass was done, with ?onegl=1: 'one', or why not in the one context (oneGo) */ this.oneWay = '';
     /** the first art row the page covers (hideClip) */ this.clipRow = Infinity;
     /** @type {string | CanvasGradient} */ this.skyGrad = '';
-    /** @type {HTMLCanvasElement} */ this.backTile;
+    /** @type {HTMLCanvasElement | null} */ this._back = null;
     /** @type {HTMLCanvasElement | null} */ this.backTileChase = null;
     /** @type {HTMLCanvasElement} */ this.cloudTile;
     /** @type {HTMLCanvasElement} */ this.farTreeTile;
@@ -186,7 +186,7 @@ export class Scene {
     if (this.hasRace) { this.resize(true); this.dropChase(); }
   }
   /** the chase view let go of, its WebGL context with it (made again when next wanted) */
-  dropChase() { this.chase?.glv?.dispose(); this.chase = null; if (this.gq) this.gq.twin = null; }
+  dropChase() { this.chase?.dispose(); this.chase = null; if (this.gq) this.gq.twin = null; }
   /** everything holding a WebGL context let go of: the race is over and this scene with it */
   dispose() {
     this.dropChase(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null;
@@ -282,13 +282,8 @@ export class Scene {
     const { W, H, dpr, theme, course } = this;
     this.skyFor = -1;
     // the backdrop is kept for the next race on this course in this style at this size (bakeCache.js)
-    this.backTile = cached(`back|${lookKey(course)}|${this.style}|${this.gfx}|${H}|${dpr}`, () => {
-      let c = makeBackdrop(this, TILE_W, Math.round(H * 0.34),
-        theme.backdrop === 'stadium' ? 'rolling' : theme.backdrop);
-      if (this.gfx === 'real') c = soften(c, 0, theme.sky[1], 0.1);
-      if (this.pixel) flattenScene(c); // flat color, hard edges (pixelGround.js)
-      return c;
-    });
+    // (made when the side view first wants it, or among its other pieces: the behind view mostly has its own)
+    this._back = null;
     // the behind view draws the real hills itself (horizon.js), so its tile keeps only the venue's
     // buildings and trees, not the made-up ridges
     this.backTileChase = !this.opts.sideOnly && skyline(course.id ?? '') ? cached(`backc|${lookKey(course)}|${this.style}|${this.gfx}|${H}|${dpr}`, () => {
@@ -345,6 +340,17 @@ export class Scene {
       v: 700 + Math.random() * 400 }));
     this.flakes = Array.from({ length: live ? 260 : 0 }, () => ({ x: Math.random() * W, y: Math.random() * H,
       r: 1.4 + Math.random() * 2.4, v: 40 + Math.random() * 60, p: Math.random() * TAU }));
+  }
+  /** the side view's backdrop @returns {HTMLCanvasElement} */
+  get backTile() {
+    const { course, theme, H, dpr } = this;
+    return (this._back ??= cached(`back|${lookKey(course)}|${this.style}|${this.gfx}|${H}|${dpr}`, () => {
+      let c = makeBackdrop(this, TILE_W, Math.round(H * 0.34),
+        theme.backdrop === 'stadium' ? 'rolling' : theme.backdrop);
+      if (this.gfx === 'real') c = soften(c, 0, theme.sky[1], 0.1);
+      if (this.pixel) flattenScene(c); // flat color, hard edges (pixelGround.js)
+      return c;
+    }));
   }
   // the pixel style's palette (the views of a split screen share one: the colors kept for
   // people baked in one view are kept in all of them, as they share those people: pixelPeople.js)
@@ -420,7 +426,7 @@ export class Scene {
     /** @type {Generator<void, void> | null} */ let flatG = null;
     const needCloud = !!(this.course.track || this.course.indoor);
     // farLayers in three pieces: the clouds (only track/indoor; XC side view uses S.clouds), the far tree line, then their finish
-    const P = [() => { if (!this.farDone && needCloud) clouds = makeClouds(this, TILE_W, Math.round(this.H * 0.4)); },
+    const P = [() => { void this.backTile; }, () => { if (!this.farDone && needCloud) clouds = makeClouds(this, TILE_W, Math.round(this.H * 0.4)); },
       () => { // (a few dozen of its crowns a piece)
         if (this.farDone) return true;
         const r = (farG ??= farTreeSteps(this, TILE_W, Math.round(this.H * 0.12))).next();

@@ -11,7 +11,9 @@ Writes a JS module (--out) the game loads lazily. Coordinates stay east/north (t
 Trees in this survey are not classified (class 1 holds trees and roofs alike): a cell is leaves and branches
 where many of its pulses came back more than once, roof where almost none did.
 """
-import argparse, base64, json
+import argparse, base64, json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import poles
 import numpy as np
 from scipy import ndimage as ndi
 from skimage.segmentation import watershed
@@ -192,28 +194,8 @@ for q in o.clear:
         up = (ya > trees[:, 1]) != (yb > trees[:, 1])
         inn[up] ^= trees[up, 0] < xa + (trees[up, 1] - ya) * (xb - xa) / (yb - ya)
     trees = trees[~inn]; print('cleared', int(inn.sum()))
-if o.wires:
-    from scipy.spatial import cKDTree
-    tall = trees[trees[:, 3] > 4][:, :2]
-    by = np.array([len(q) - 1 for q in cKDTree(tall).query_ball_point(trees[:, :2], 15)])  # (itself aside)
-    wire = (trees[:, 3] > 9) & (trees[:, 4] >= 0.6 * trees[:, 3]) & (trees[:, 5:9].max(1) < 3.2) & (by <= 3)
-    trees = trees[~wire]; print('wires', int(wire.sum()))
-if o.lines:
-    from scipy.spatial import cKDTree
-    xy, H = trees[:, :2], trees[:, 3]
-    thin = (H > 8) & (trees[:, 4] >= 0.48 * H) & (trees[:, 5:9].max(1) < 3.7)
-    real = np.array([len(q) for q in cKDTree(xy[(H > 4) & ~thin]).query_ball_point(xy, 12)])
-    P = xy[thin]; row = np.zeros(len(P), bool)
-    for i, q in enumerate(cKDTree(P).query_ball_point(P, 60)):
-        d = P[q] - P[i]
-        for u in d[np.hypot(*d.T) > 8]:  # five or more within 1.5 m of one straight line
-            if (np.abs(d @ [-u[1], u[0]]) / np.hypot(*u) < 1.5).sum() >= 5: row[i] = True; break
-    wire = np.zeros(len(trees), bool); wire[thin] = row
-    wire |= thin & (real <= 3)
-    # a pylon or lamp post: alone, narrow, and wider at the arms than below (or taller than any tree so narrow, alone)
-    R = trees[:, 5:9]; alone = np.array([len(q) for q in cKDTree(xy[(H > 4) & ~wire]).query_ball_point(xy, 12)]) <= 2
-    wire |= alone & (H > 9) & (((R.max(1) < 0.2 * H) & (R[:, 2:].max(1) >= 1.3 * R[:, 0])) | ((R.max(1) < 0.16 * H) & (H > 15)))
-    trees = trees[~wire]; print('lines', int(wire.sum()))
+if o.wires: wire = poles.wires(trees); trees = trees[~wire]; print('wires', int(wire.sum()))
+if o.lines: wire = poles.lines(trees); trees = trees[~wire]; print('lines', int(wire.sum()))
 print('kept', len(trees), 'h', np.percentile(trees[:, 3], [10, 50, 90]), 'r', np.percentile(trees[:, 6], [10, 50, 90]))
 
 # ---------------------------------------------------------------- roofs

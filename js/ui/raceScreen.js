@@ -1,6 +1,7 @@
 // The race view: canvas scene + broadcast HUD + controls for the player,
 // coaching calls for the manager, or a plain broadcast to watch.
 
+import { leaveMeet } from './aheadMeet.js';
 import { Lows } from './lows.js';
 import { SpeedLog } from './speedLog.js';
 import { Pacer } from './pacer.js';
@@ -75,6 +76,7 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
 
 /** @param {App} app @param {RaceOpts} opts */
 export function runRace(app, opts) {
+  leaveMeet();
   const v = new RaceView(app, opts);
   return { scene: v.scene, cleanup: v.cleanup };
 }

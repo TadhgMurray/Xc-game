@@ -6,6 +6,7 @@
 // keeps its own uniform. Name tags are drawn afterward at full resolution (scene.js).
 
 import { hexToRgb, mix } from '../util.js';
+import { letGo } from './corners.js';
 
 /** @typedef {'pixel'} Style */
 /** @typedef {import('../util.js').RGB} RGB [r, g, b] */
@@ -434,10 +435,12 @@ export function bakePx(w, h, draw, { ss = 3, cover = 3, line = true } = {}) {
 function rasterize(w, h, draw, ss) {
   const W = w * ss, H = h * ss;
   if (!scratch || scratch.canvas.width < W || scratch.canvas.height < H) {
-    // (on the sprite worker, js/spriteWorker.js, a canvas of its own with no page)
+    // (the same kind of canvas on the page as on the sprite worker, js/spriteWorker.js: a page's own smooths the edge of a
+    // clip and this kind doesn't, so runners' singlets came out differently by where they were made. The page's own where
+    // the browser has no other: there is no worker there either)
     // (large enough at once for nearly every sprite: grown a sprite at a time it was made anew several times a race)
     const cw = Math.max(W, scratch?.canvas.width ?? 0, 512), ch = Math.max(H, scratch?.canvas.height ?? 0, 768);
-    const c = typeof document === 'undefined' ? new OffscreenCanvas(cw, ch) : document.createElement('canvas');
+    const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(cw, ch) : document.createElement('canvas');
     c.width = cw; c.height = ch;
     scratch = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true }));
   }
@@ -461,7 +464,9 @@ export function bakeTemp(w, h, draw, { ss, cover }) {
   const src = rasterize(w, h, draw, ss);
   if (ss === 1) return { px: modeDownInto(src, [w, h, ss, cover], src), own: true }; // (each pixel from its own subpixel)
   if (tmp.length < w * h) tmp = new Uint32Array(Math.max(w * h, tmp.length * 2));
-  return { px: modeDownInto(src, [w, h, ss, cover], tmp), own: false };
+  modeDownInto(src, [w, h, ss, cover], tmp);
+  letGo(src); // (four times a small sprite's own size: left to a collection, they brought on a long one every few seconds)
+  return { px: tmp, own: false };
 }
 
 // --- the run cycle --------------------------------------------------------------------------
