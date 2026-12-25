@@ -203,3 +203,25 @@ test('behind view: every point of a cross country course is drawn where the cour
     }
   }
 });
+
+test("behind view: around Van Cortlandt's two hairpins the camera stays 6.8 m off the runner, wherever they run, and no other course's is touched", () => {
+  for (const course of COURSES) {
+    const race = raceOn(course, 'hsB'), cv = viewOf(race), tr = race.track, f = race.runners[0];
+    cv.sc.follow = f;
+    if (course.id !== 'vcp') {
+      for (let s = 10; s < tr.D; s += 4) assert.equal(cv.held(s), 0, `${course.id} at ${s} m`);
+      continue;
+    }
+    let held = 0;
+    for (const k of [0.06, 0.3, 0.5, 0.7, 0.94]) for (const [a, b] of [[2620, 2665], [2685, 2725]]) {
+      for (let s = a - 30; s < b; s += 0.1) {
+        f.s = s; f.v = 5; f.l = f.vl = tr.widthAt(s) * k; cv.setCamera(0.02);
+        if (s < a) continue;
+        const [x, y] = cv.side(cv.at(s), cv.lat), [ux, uy] = cv.side(cv.at(s - 7.5), cv.lat), d = Math.hypot(cv.cam.x - x, cv.cam.y - y), was = Math.hypot(ux - x, uy - y);
+        assert.ok(d > 6.79, `${d.toFixed(2)} m at ${s.toFixed(1)}, ${k} across`);
+        if (was >= 6.8) assert.ok(Math.abs(d - was) < 1e-6, 'where it was far enough off it is where it was'); else held++;
+      }
+    }
+    assert.ok(held > 200);
+  }
+});
