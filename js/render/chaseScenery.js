@@ -12,7 +12,7 @@
 // All detail is seeded from its place on the course (no flicker); what is the same every frame
 // is drawn once (chaseBaked.js).
 
-import { onGround, trackAt, trackColor } from './xcTracks.js';
+import { onGround, trackAt } from './xcTracks.js';
 import { fanPlace, onGrass } from './dayPlaces.js';
 import { clamp, mix, shade, rgba, RNG, hashStr } from '../util.js';
 import { PxBatch, pxChaseStrip, rnd as H1 } from './pixelGround.js';
@@ -21,6 +21,7 @@ import { AUTUMN, TP, TPPM, makeTiles, tileSteps, skyPanoSteps, lineSteps, treeSp
 import { underTent, barrier, startArch } from './chaseProps.js';
 import { PROJ, SIDE, courseClearGrid } from './sceneryShared.js';
 import { behindTall, tallNear } from './structures.js';
+import { PAVED } from '../data/paved.js';
 import { aerialWorld, pavedGround } from './aerialWorld.js';
 /** @type {WeakMap<object, Vec3[] & { z?: number, cv?: object }>} a tree's shade on the ground */
 const SHADE = new WeakMap();
@@ -738,7 +739,7 @@ export class ChaseScenery {
       X: cv.X, Y: cv.Y, TX: cv.TX, TY: cv.TY, hw: cv.hwL, lap: cv.lap, finish: cv.lapPos(sc.track.D), start: cv.lapPos(0),
       clear: cv.link ? cv.clearOf() : undefined, teams: /** @type {Thing['team'][]} */ (Object.values(sc.race.teams)), seed: this.seed,
       usa: sc.course.country === 'USA', terr: cv.terrL,
-      taken: (x, y) => (!trackColor(cv) && !!trackAt(cv, x, y, 4)) || !!cv.wetAt?.(x, y, 4), // (nor on a running track or its field, nor in a lake; paved.js's own track: onGrass)
+      taken: (x, y) => (!PAVED[sc.course.id]?.oval && !!trackAt(cv, x, y, 4)) || !!cv.wetAt?.(x, y, 4), // (nor on a running track or its field, nor in a lake; paved.js's own track: onGrass)
     }).filter((t) => !built.some((p) => nearHouse(p, t.x, t.y, t.kind === 'bus' ? 6 : 3)));
     return (this.things = onGrass(cv, day, (x, y, m) => built.some((p) => nearHouse(p, x, y, m))));
   }
