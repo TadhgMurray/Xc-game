@@ -205,7 +205,7 @@ export function sideTreeList(sc, s0, s1) {
 function treesAt(sc, m, list) {
   const S = sc.side, tr = sc.track, D = tr.D, top = sc.topDepth, bare = sc.theme.trees === 'bare' || sc.theme.trees === 'poplar';
   const sc0 = clamp(m, 0, D), woods = sc.inWoods(sc0), clump = vn(m / 41, 501) * 0.7 + vn(m / 13, 502) * 0.3;
-  if (hash(m, 11) > treeDensity(woods, bare, clump)) return;
+  if (hash(m, 11) > treeDensity(woods, bare, clump) || tr.terr[tr.idx(sc0)] === 'track') return; // (none on a track's infield)
   const w = tr.widthAt(sc0), depth = woods ? w + 1.2 + hash(m, 12) * 4 : w + 3 + hash(m, 12) * 10;
   if (sc.vd(sc0, depth) > top + 6) return;
   const pool = S.alt && !woods && hash(m, 15) < S.altP ? S.alt : S.main;

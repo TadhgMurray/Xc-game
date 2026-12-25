@@ -62,7 +62,7 @@ export function sideCourse(sc, ctx, a, b) {
   const pts = [];
   for (let m = a - 1; m <= b + 1; m++) {
     const sm = clamp(m, 0, D), i = tr.idx(sm), w = tr.widthAt(sm), t = tr.terr[i];
-    const nat = sc.course.s[tr.sec[i]][4], ln = lineAt(tr, m, w, i); // the trail's natural width here
+    const nat = (sc.course.s[tr.sec[i]]?.[4] ?? tr.link?.w ?? w * 2), ln = lineAt(tr, m, w, i); // the trail's natural width here
     pts.push({ s: m, w, lc: ln.lc, t, mud: ln.mud, k: ln.k, g: tr.grade[i],
         wide: TRAILS.has(t) && t !== 'mud' && w > nat + 3, nat });
   }
