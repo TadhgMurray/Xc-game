@@ -604,7 +604,7 @@ export class ChaseView {
       const k = key(Math.floor(X[p] / CELL), Math.floor(Y[p] / CELL));
       let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(p);
     }
-    /** the cells round the last meter's, those with any of the course in them (a dozen meters in a row share them) @type {number[][]} */
+    /** the cells around the last meter's, those with any of the course in them (a dozen meters in a row share them) @type {number[][]} */
     let near = [], was = NaN;
     for (let p = 0; p < lap; p++) {
       const cx = Math.floor(X[p] / CELL), cy = Math.floor(Y[p] / CELL), cand = [], at = key(cx, cy);
