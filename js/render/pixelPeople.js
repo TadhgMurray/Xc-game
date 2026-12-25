@@ -202,6 +202,8 @@ export class PixelPeople {
     const t = this.sc.opts?.shared?.tick;
     if (t === undefined || this.mem.btTick !== t) { this.mem.btTick = t; this.mem.bt = 0; }
   }
+  /** a frame's room for making sprites again: before the race, when each is made in a step of its own (ChaseView.rehearse) */
+  fresher() { this.n = 0; this.bt = 0; this.mem.bt = 0; this.big = 0; this.wait = 0; this.layer?.reset(); }
   room() { return this.n < 1 || (this.bt < 1.2 && !((this.mem.bt ?? 0) > 2.4)); }
   /** a figure taller than the view (right by the lens) is left to the plain drawing @param {number} kArt */
   tooBig(kArt) { return kArt > this.art.height * 0.8; }
