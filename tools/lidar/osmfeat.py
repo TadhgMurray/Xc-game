@@ -45,6 +45,7 @@ if o.wonly and SEEN.get('merc'): o.merc = True
 breach = o.breach or o.reach; sreach = o.sreach or o.reach
 
 F = json.load(open(o.fit)); lat0, lon0 = F['lat'], F['lon']
+if 'ways' in F: o.merc = False  # geofit.py's own metres (frame.py)
 A = np.array(F['A'], float)
 M = np.linalg.inv(np.vstack([A, [0, 0, 1]]))  # metres east/north -> world
 KX = 111320 * math.cos(math.radians(lat0)); KY = 110540
