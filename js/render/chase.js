@@ -25,7 +25,8 @@ import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems } from './mtsacProps.js';
 import { GROUND_COL } from './aerialWorld.js';
-import { placeBlockSteps, blockItems } from './aerialBuildings.js';
+import { placeBlockSteps } from './aerialBuildings.js';
+import { structureSteps, builtOn, buildsInScrub, clearHouses, structItems } from './structures.js';
 import { buildFieldSteps, fieldItems } from './aerialFields.js';
 import { cleanVenueOfSteps } from './venueModel.js';
 import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
@@ -186,6 +187,9 @@ export class ChaseView {
     /** @type {any} */ this._fanTh = null;
     /** @type {{ gl: boolean, sig: number, L: any[] } | undefined} treeItems' list of trees */ this._flatT = undefined;
     /** @type {Map<number, boolean> | undefined} fanOK()'s answers */ this._fanM = undefined;
+    /** all that is built on the course (structures.js) @type {import('./solids.js').Structure[]} */ this.structs = [];
+    /** the houses around it (OpenStreetMap), those clear of it @type {number[][] | undefined} */ this.houses = undefined;
+    /** whether a map point is in one of them @type {(x: number, y: number) => boolean} */ this.builtAt = () => false;
   }
 
   // ---------------------------------------------------------------- geometry
@@ -286,6 +290,17 @@ export class ChaseView {
       // as the venue's model has it (venueModel.js): no building inside another or half on the field, none half buried
       // in a slope by the course, no tree on the course or in a building
       yield* cleanVenueOfSteps(this);
+    }
+    if (!course.track && !course.indoor) { // all that is built there (structures.js), and no tree standing in any of it
+      const osm = lidarOf(course.id)?.osm;
+      if (osm) { this.houses = clearHouses(this, osm.blds); yield; }
+      this.structs = yield* structureSteps(this, landOf(this));
+      const on = this.builtAt = builtOn(this.structs);
+      yield;
+      buildsInScrub(this, this.structs);
+      yield;
+      for (const [key, ts] of this.aTrees) { const keep = ts.filter((t) => !on(t.x, t.y)); if (keep.length < ts.length) this.aTrees.set(key, keep); }
+      this.buckets = this.buckets.map((b) => (b.some((t) => on(t.x, t.y)) ? b.filter((t) => !on(t.x, t.y)) : b));
     }
   }
   /**
@@ -1725,7 +1740,7 @@ export class ChaseView {
       const tag = this.sc.race.teams[cc.teamId]?.colors[0] ?? '#fff', side = cc.spots[cc.at].side;
       for (const s of coachAt(this.sc.race, cs + 2, sMax)) items.push({ s, k: 'fan', m: 0, side, off: 1.4, who: coach, tag });
     }
-    if (this.blocks.length) blockItems(this, this.blocks, cs, sMax, items); // the venue's buildings
+    if (!this.glv) structItems(this, this.structs, items); // what is built there (in the 3D picture, meshes of its own: chaseGL.js structMesh)
     if (this.fields?.length) fieldItems(this, this.fields, items); // its lawns, tracks and sand
     if (this.terrain && !this.glv) terrainItems(this, this.terrain, items); // its hillsides, in front of what they hide
   }
@@ -1767,7 +1782,7 @@ export class ChaseView {
     if (M.size > 50000) M.clear();
     const c = (this._fanClr ??= courseClearGrid(this.X, this.Y, this.hwL, this.lap, 2));
     const [x, y] = this.side(this.at(s), side * (this.hw(s) + off));
-    const ok = c(x, y, 0.8);
+    const ok = c(x, y, 0.8) && !this.builtAt(x, y); // (nor in a wall or a pier)
     M.set(key, ok);
     return ok;
   }

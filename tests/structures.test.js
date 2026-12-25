@@ -1,0 +1,69 @@
+// Everything built on a course is whole from where the runners are: closed on every side, on the ground, joined to what it
+// leads to, clear of the course (tools/structcheck.mjs measures it). Every course, at the college and the high school
+// distance (a longer race goes over other ground, and its course comes by the same bridge another way), so a new course is
+// held to it too.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { availableParallelism, tmpdir } from 'node:os';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const { raceDistance } = await import('../js/data/courses.js');
+const { Solids } = await import('../js/render/solids.js');
+const { OPEN } = await import('../tools/structures.mjs');
+const { check, faults } = await import('../tools/structcheck.mjs');
+
+const TOOL = fileURLToPath(new URL('../tools/structures.mjs', import.meta.url));
+/** @type {Promise<Record<string, { kind: string, name: string, bad: string[] }[]>> | null} */ let all = null;
+/** every course's structures, measured by as many processes as there are cores (four at most) */
+const audits = () => (all ??= (async () => {
+  const runs = OPEN.flatMap((c) => [...new Set([raceDistance(c, 'colM'), raceDistance(c, 'hsB'), ...(c.id === 'mtsac' ? [5000, 6000, 8000, 10000] : [])])].map((m) => `${c.id}@${m}`));
+  const n = Math.max(1, Math.min(4, availableParallelism())), dir = mkdtempSync(path.join(tmpdir(), 'structures-')), out = {};
+  try {
+    await Promise.all(Array.from({ length: n }, (_, i) => new Promise((done, fail) => {
+      const f = path.join(dir, `${i}.json`), p = spawn(process.execPath, [TOOL, ...runs.filter((_r, k) => k % n === i), '--json', f], { stdio: ['ignore', 'ignore', 'pipe'] });
+      let err = '';
+      p.stderr.on('data', (d) => { err += d; });
+      p.on('error', fail);
+      p.on('close', () => { try { Object.assign(out, JSON.parse(readFileSync(f, 'utf8'))); done(null); } catch { fail(new Error(err || 'no list written')); } });
+    })));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  assert.deepEqual(Object.keys(out).sort(), runs.sort());
+  return out;
+})());
+
+test('every structure on every course is whole, on the ground and joined to what it leads to', async () => {
+  const bad = Object.entries(await audits()).flatMap(([c, L]) => L.filter((q) => q.bad.length).map((q) => `${c} ${q.name}: ${q.bad.join('; ')}`));
+  assert.deepEqual(bad, []);
+});
+
+test('Mt. SAC has its stands, its bridge over Lot L, its tower and its scoreboard in every race', async () => {
+  const A = await audits();
+  for (const m of [raceDistance(/** @type {any} */ (OPEN.find((c) => c.id === 'mtsac')), 'hsB'), 5000, 6000, 8000, 10000]) {
+    const names = new Set(A[`mtsac@${m}`].map((q) => q.name));
+    for (const n of ['grandstand', 'east bleachers', 'footbridge over Lot L', 'gauntlet wall 0', 'summit tower', 'summit shade', 'scoreboard']) assert.ok(names.has(n), `${m} m: no ${n}`);
+  }
+});
+
+test('the check finds an open side, a thing in the air, one in the ground, one in the way and an end that leads nowhere', () => {
+  const place = { land: () => 0, lane: (/** @type {number} */ x) => (x > 20 ? { off: x - 20, z: 0 } : null), eyes: /** @type {[number, number, number][]} */ ([[30, 2, 2.4], [2, -20, 2.4], [2, 30, 2.4], [-20, 2, 2.4]]) };
+  const box = (/** @type {number} */ x, /** @type {number} */ z0, /** @type {number} */ z1) => {
+    const S = new Solids(), s = S.begin('building', 'box');
+    S.prism([[x, 0], [x + 6, 0], [x + 6, 5], [x, 5]], z0, z1, '#888888', '#888888', 0);
+    return { ...s, wound: true };
+  };
+  const wrong = (/** @type {any} */ s) => faults(check(s, place)).join();
+  assert.equal(wrong(box(0, -0.4, 5)), '');
+  // without any one of its walls or its roof
+  const whole = box(0, -0.4, 5);
+  whole.faces.forEach((f, i) => {
+    if (f.p.every((q) => q[2] < 0)) return; // (its floor, in the ground)
+    assert.match(wrong({ ...whole, faces: whole.faces.filter((_, k) => k !== i) }), /open side/);
+  });
+  assert.match(wrong(box(0, 1, 5)), /floats/);
+  assert.match(wrong(box(0, -5, -1)), /over its top/);
+  assert.match(wrong(box(18, -0.4, 5)), /into the course/);
+  assert.match(wrong({ ...whole, ends: [{ p: [3, 0, 6], to: 'ground' }] }), /an end 6\.0 m/);
+});
