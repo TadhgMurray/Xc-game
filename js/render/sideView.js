@@ -11,7 +11,7 @@ import { placeLandmarks } from './landmarks.js';
 import { standAt, standKind, across, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
 import {
   drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, sideTreeList, sideCrowd, sideFurniture,
-  sideCourseItems, sideNear, isXc,
+  sideCourseItems, sideNear, isXc, treeTall, treesAhead,
 } from './sideScenery.js';
 import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
 import { figuresOf } from '../sim/relay.js';
@@ -306,24 +306,16 @@ function grass(sc, ctx, s0, s1) {
 /** trees, the crowd and the furniture behind the course, then the far tape
  * @param {Scene} sc @param {Ctx} ctx @param {number} s0 @param {number} s1 */
 function backObjects(sc, ctx, s0, s1) {
-  const tr = sc.track, D = tr.D, ppm = sc.ppm;
+  const tr = sc.track, D = tr.D;
   /** @type {BackItem[]} */
   const items = [];
   if (isXc(sc)) { items.push(...sideTreeList(sc, s0, s1)); sideCrowd(sc, s0, s1, items); sideFurniture(sc, s0, s1,
-    items); items.push(...sideBuildings(sc, s0, s1)); sideCoach(sc, s0, s1, items); }
+    items); items.push(...sideBuildings(sc, s0, s1)); sideCoach(sc, s0, s1, items); treesAhead(sc, s1); }
   items.sort((a, b) => b.d - a.d);
   for (const it of items) {
     const x = sc.sx(it.s), y = sc.ly(it.s, it.d), dsc = sc.depthScale(sc.vd(it.s, it.d));
     if ('draw' in it) { if (x > -sc.W * 0.3 && x < sc.W * 1.3) it.draw(sc, ctx, x, y, dsc, it); continue; }
-    // in the open a tree is never taller than the picture above its foot: cut off by the top of
-    // the frame, tall palms and eucalyptus left only their trunks standing there like towers
-    // (the title screen's picture is shorter still). The woods keep their canopy overhead.
-    const spr = it.spr;
-    let hpx = it.h * ppm * dsc;
-    // (capped by the picture's height alone: capped by how far below the top its foot stood, a tree grew and shrank
-    // as the land under it rose and fell past the lens)
-    if (!it.woods) hpx = Math.min(hpx, (sc.H - sc.insetBottom) * 0.62);
-    const wpx = hpx * spr.width / spr.height;
+    const spr = it.spr, hpx = treeTall(sc, it), wpx = hpx * spr.width / spr.height;
     if (x + wpx < 0 || x - wpx > sc.W) continue;
     ctx.fillStyle = 'rgba(20,25,15,0.12)';
     ctx.beginPath(); ctx.ellipse(x - sc.sunDir * hpx * 0.1, y, wpx * 0.3, Math.max(2, wpx * 0.04), 0, 0, TAU);
@@ -712,17 +704,18 @@ function runner(sc, ctx, r, dt) {
   const race = sc.race, dep = r.dep ?? 0, x = sc.sx(r.s), y = sc.ly(r.s, dep), look = r.ath.look;
   const kpx = sc.ppm * sc.depthScale(sc.vd(r.s, dep)), { intensity, walk, lean, hop, jp, bonk } = motion(sc, r, dt);
   if (r === sc.ghost) ctx.globalAlpha = GHOST_A; else ring(sc, ctx, r, [x, y], kpx);
-  const pose = jumpLegs(computePose(r.phase, { height: look.height, gait: look.gait, arm: look.arm, intensity, lean,
+  // (worked out only for a runner drawn plainly or in an unusual pose: nearly all are sprites already made)
+  const pose = () => jumpLegs(computePose(r.phase, { height: look.height, gait: look.gait, arm: look.arm, intensity, lean,
     bonk, walk }), jp);
   const down = fallAmount(r, race.t), dx = x + down * 0.35 * kpx, dy = y - hop * kpx, gloves = sc.cold;
   const dip = !down && r.lean ? r.lean * (r.done ? clamp(1 - (race.t - (r.time ?? 0)) / 0.6, 0, 1) : 1) : 0;
   // the pixel style: a baked sprite (pixelPeople.js)
   const o = { phase: r.phase, intensity, lean, bonk, walk, gloves, jp, down, dip };
-  if (!(sc.pixel && sc.pp?.side(ctx, r, dx, dy, kpx, o, () => pose))) {
+  if (!(sc.pixel && sc.pp?.side(ctx, r, dx, dy, kpx, o, pose))) {
     ctx.save(); ctx.translate(dx, dy); ctx.scale(kpx, -kpx);
     if (down) { ctx.translate(0, -0.06 * down); ctx.rotate(-down * 1.45); } // face first, then up through a kneel
     else if (dip > 0) ctx.rotate(-dip * 0.95); // the dip: chest at the line
-    drawRunnerFigure(ctx, pose, look, kitFor(r.team), { gloves, phase: r.phase, noBib: kpx < 14, baton: r.baton });
+    drawRunnerFigure(ctx, pose(), look, kitFor(r.team), { gloves, phase: r.phase, noBib: kpx < 14, baton: r.baton });
     ctx.restore();
   }
   if (r === sc.ghost) ctx.globalAlpha = 1;

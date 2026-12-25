@@ -1,11 +1,11 @@
 // A sprite's pixels from a plain description of it, the same here on the page and on the sprite worker
-// (js/spriteWorker.js): a runner from behind at a frame of the stride and a size, or a fan facing the lens at a
+// (js/spriteWorker.js): a runner from behind or from the side at a frame of the stride and a size, or a fan facing the lens at a
 // moment of their cheer and a size. The page asks the worker for the sprites it will most likely want next
 // (pixelPeople.js plan), and takes them only where it would have baked the very same pixels itself.
 
 import { bakeTemp, outlineInto, phaseOf } from './pixel.js';
 import { proxyOf, shadeInto } from './pixelFine.js';
-import { drawRunnerBack } from './runner.js';
+import { computePose, drawRunnerBack, drawRunnerFigure } from './runner.js';
 import { drawSpectatorFront } from './spectators.js';
 
 /** @typedef {import('./runner.js').BackOpts} BackOpts */
@@ -16,12 +16,15 @@ import { drawSpectatorFront } from './spectators.js';
 /**
  * What a sprite is, in plain numbers and objects (cloned to the worker as they are).
  * @typedef {{ kind: 'b', k: number, at: number, look: Look, kit: Kit, o: BackOpts }
+ *   | { kind: 's', k: number, at: number, look: Look, kit: Kit, pose: Parameters<typeof computePose>[1], o: Parameters<typeof drawRunnerFigure>[4] }
  *   | { kind: 'f', k: number, sp: Fan, tf: number, o: { cold?: boolean } }} Spec
  */
 
 /** the drawing a description stands for @param {Spec} d @returns {DrawFine} */
 export function drawOf(d) {
   if (d.kind === 'b') return (x, X, Y) => drawRunnerBack(x, X, Y, d.k, phaseOf(d.at), d.look, d.kit, d.o);
+  // (from the side: only ever made on the page, whose canvas smooths the edge of the singlet's clip; a worker's doesn't)
+  if (d.kind === 's') return (x, X, Y) => { x.translate(X, Y); x.scale(d.k, -d.k); drawRunnerFigure(x, computePose(phaseOf(d.at), d.pose), d.look, d.kit, d.o); };
   return (x, X, Y) => drawSpectatorFront(x, X, Y, d.k, d.sp, d.tf, d.o);
 }
 

@@ -195,6 +195,8 @@ export class ChaseView {
   /** @type {((x: number, y: number, m: number) => boolean) | undefined} */ _fanClr; // the build, begun a piece at a time (warmUp)
   /** @type {boolean | undefined} */ glWarm;
   /** @type {number | undefined} when the first picture was drawn unseen (warmUp) */ glPre;
+  /** what stands in it is made ready (rehearse) */ rehearsed = false;
+  /** @type {Generator<void, void> | undefined} */ _rh;
 
   /** @param {Scene} scene */
   constructor(scene) {
@@ -883,6 +885,8 @@ export class ChaseView {
     // long on the GPU, the page frozen; this way the 3, 2, 1 goes on meanwhile. (Not waited for where there's no worker,
     // a film: nothing is waited for there)
     if (this.glPre === undefined) { this.glPre = performance.now(); this.preDraw(); return false; }
+    // (and meanwhile all that stands in it made ready, a few milliseconds a call)
+    if (!this.rehearsed) { this.rehearsed = this.rehearse(performance.now()); return false; }
     if (!this.glv || !workerOn() || this.glv.preDone() || performance.now() - this.glPre > 2000) return true;
     waitOff();
     return false;
@@ -892,14 +896,66 @@ export class ChaseView {
   preDraw() {
     const gl = this.glv, sc = this.sc;
     if (!gl || gl.lost) return;
-    const keys = /** @type {const} */ (['lastF', 'cs', 'lat', 'yaw', 'pitch', 'roll', 'cam', 'F', 'cx', 'cyS', 'cy_', 'sy_', 'cp_', 'sp_']);
+    this.asFirst(() => gl.preDraw(sc.ctx, { fogD: 1000, fogK: 0.3, snow: 0, ropeNear: ROPE_NEAR }));
+  }
+  /** f run with the camera where the first frame will have it, and the camera's state put back after @param {() => void} f */
+  asFirst(f) {
+    const sc = this.sc, keys = /** @type {const} */ (['lastF', 'cs', 'lat', 'yaw', 'pitch', 'roll', 'cam', 'F', 'cx', 'cyS', 'cy_', 'sy_', 'cp_', 'sp_',
+      'yawS', 'pitchS', 'snapped']);
     const o = /** @type {any} */ (this), was = keys.map((k) => o[k]);
     try {
       this.setCamera(0);
       this.lens(sc.W, sc.H - sc.insetBottom);
-      if (this.cs != null) gl.preDraw(sc.ctx, { fogD: 1000, fogK: 0.3, snow: 0, ropeNear: ROPE_NEAR });
+      if (this.cs != null) f();
     } catch (e) { console.warn(e); }
     keys.forEach((k, i) => { o[k] = was[i]; });
+  }
+  /**
+   * What stands in the first picture made ready before the gun, as much as fits a few milliseconds from t0: true once
+   * all of it is. The rows of tufts worked out, and each thing drawn once into the 3D picture's list and taken off it
+   * again, so its sprite is made and on the GPU: nothing moves until the gun, so they are the very ones the first
+   * picture asks for. (Made in the first picture, on a phone that was most of half a second of a still page, and for the
+   * second after it the field stood there in plain drawings, a sprite or two made a frame.)
+   * @param {number} t0
+   */
+  rehearse(t0) {
+    const gl = this.glv, sc = this.sc;
+    // (only a race yet to start, in this view: one under way has moved on before it is seen)
+    if (!gl || gl.lost || gl.softGL || !sc.pp || sc.view !== 'chase' || sc.race.t !== 0) return true;
+    let done = false;
+    this.asFirst(() => {
+      if (sc.pixel) this.snap(sc.H - sc.insetBottom);
+      const g = (this._rh ??= this.rehearseSteps(gl));
+      while (!(done = !!g.next().done) && performance.now() - t0 < 16);
+    });
+    if (done) this._rh = undefined;
+    return done || !this._rh;
+  }
+  /** rehearse a thing a step, the camera set as for the first frame @param {GroundGL} gl @returns {Generator<void, void>} */
+  *rehearseSteps(gl) {
+    const sc = this.sc, { W, H } = sc, Hv = H - sc.insetBottom, cs = /** @type {number} */ (this.cs), pp = /** @type {import('./pixelPeople.js').PixelPeople} */ (sc.pp);
+    const sMax = Math.min(cs + (sc.opts.reach ?? 650), sc.track.D + 70);
+    if (this.scn) yield* this.scn.tuftSteps();
+    this.span = [cs - 25, sMax];
+    const S = this.samples(cs, sMax), { clip } = this.crests(S, H), { wxs, fogD, fog } = this.haze();
+    this._S = S;
+    if (this.scn) this.scn.wxs = wxs;
+    const rec = new RecCtx(gl, sc.ctx);
+    /** @type {Frame} */
+    const F = { ctx: /** @type {any} */ (rec), W, H, Hv, horizon: this.cyS - this.F * Math.tan(this.pitch), fog, wxs, S, clip, cs, sMax,
+      edge: (q, off, h = 0) => this.edge(q, off, h), dt: 0 };
+    yield;
+    const items = [...this.itemsFrom(cs, sMax)];
+    yield;
+    if (!sc.course.track) this.othersOn(items, S, cs, sMax, fogD);
+    for (const it of items) {
+      if (it.k === 'finish') continue;
+      pp.fresher();
+      rec.begin(1);
+      sc.treeSink = (o) => { if (o.c) gl.spriteEntry(o.c); };
+      try { this.item(it, F); } finally { sc.treeSink = null; rec.ok = false; rec.end(); }
+      yield;
+    }
   }
   /** the scenery's pictures the first frame needs (the sky a cloud at a time, the tree lines), as many as fit a few
    * milliseconds from t0: true once they're all made. (For a picture this size: the bar below it grows while they are
@@ -1314,6 +1370,17 @@ export class ChaseView {
   }
 
   // ---------------------------------------------------------------- frame
+  /** the weather now, and how far and how much the air pales things */
+  haze() {
+    const sc = this.sc, th = sc.theme, wxs = sc.race.weather?.state(), fogD = fogDistance(wxs, sc.course.weather);
+    // how far the air pales the land at the far edge of the ground: a little on a clear day (the
+    // real hills show beyond it, horizon.js), all but the whole of it in fog
+    const thick = wxs ? clamp(Math.max(wxs.fog, wxs.rain / 0.6), 0, 1) : ({ fog: 1, rain: 0.6 })[sc.course.weather] ?? 0;
+    const fogK = 0.26 + 0.56 * thick;
+    /** @type {Fog} */
+    const fog = (col, d) => mix(col, th.sky[1], clamp(d / fogD, 0, 1) * fogK);
+    return { wxs, fogD, fogK, fog };
+  }
   /** @param {CanvasRenderingContext2D} ctx @param {number} dt */
   frame(ctx, dt) {
     const sc = this.sc;
@@ -1326,7 +1393,7 @@ export class ChaseView {
     }
     if (!this.ready) this.build();
     if (this.glv?.lost) this.glv = null; // (its WebGL context lost: the ground, trees and runners drawn without it)
-    const { W, H, theme: th, track: tr } = sc, Hv = H - sc.insetBottom, f = this.setCamera(dt), cs = this.cs;
+    const { W, H, track: tr } = sc, Hv = H - sc.insetBottom, f = this.setCamera(dt), cs = this.cs;
     if (cs == null) return;
     this.lens(W, Hv);
     if (sc.pixel) this.snap(Hv);
@@ -1334,13 +1401,7 @@ export class ChaseView {
     // a roll of the camera turns the whole picture about the center of view
     if (rolled) { ctx.save(); ctx.translate(this.cx, this.cyS); ctx.rotate(this.roll); ctx.translate(-this.cx,
         -this.cyS); }
-    const wxs = sc.race.weather?.state(), fogD = fogDistance(wxs, sc.course.weather);
-    // how far the air pales the land at the far edge of the ground: a little on a clear day (the
-    // real hills show beyond it, horizon.js), all but the whole of it in fog
-    const thick = wxs ? clamp(Math.max(wxs.fog, wxs.rain / 0.6), 0, 1) : ({ fog: 1, rain: 0.6 })[sc.course.weather] ?? 0;
-    const fogK = 0.26 + 0.56 * thick;
-    /** @type {Fog} */
-    const fog = (col, d) => mix(col, th.sky[1], clamp(d / fogD, 0, 1) * fogK);
+    const { wxs, fogD, fogK, fog } = this.haze();
     if (this.scn) this.scn.wxs = wxs;
     // the ground goes on until the haze has it all, so it never ends in plain view (a small view of
     // a split screen: less far)

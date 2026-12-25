@@ -76,6 +76,11 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   wartburg: () => import('../data/lidar/wartburg.js'),
   lubbock: () => import('../data/lidar/lubbock.js'),
   houghton: () => import('../data/lidar/houghton.js'),
+  slcrac: () => import('../data/lidar/slcrac.js'),
+  rutledge: () => import('../data/lidar/rutledge.js'),
+  dreampark: () => import('../data/lidar/dreampark.js'),
+  kearney: () => import('../data/lidar/kearney.js'),
+  hartranch: () => import('../data/lidar/hartranch.js'),
   trentham: () => import('../data/lidar/trentham.js'),
   wakemed: () => import('../data/lidar/wakemed.js'),
   wickham: () => import('../data/lidar/wickham.js'),
@@ -144,6 +149,11 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   wartburg: () => import('../data/osm/wartburg.js'),
   lubbock: () => import('../data/osm/lubbock.js'),
   houghton: () => import('../data/osm/houghton.js'),
+  slcrac: () => import('../data/osm/slcrac.js'),
+  rutledge: () => import('../data/osm/rutledge.js'),
+  dreampark: () => import('../data/osm/dreampark.js'),
+  kearney: () => import('../data/osm/kearney.js'),
+  hartranch: () => import('../data/osm/hartranch.js'),
   trentham: () => import('../data/osm/trentham.js'),
   wakemed: () => import('../data/osm/wakemed.js'),
   wickham: () => import('../data/osm/wickham.js'),
@@ -623,10 +633,10 @@ export function treeGeometry(trees, sun, bark) {
         starts.push(o);
       }
       if (!t.near && t.stem) {
-        // (standing in the open, its trunk; a crown down to a man's height comes to the ground itself)
+        // (standing in the open, its trunk; only a crown all but on the ground comes down to it, or it was a wedge of leaves)
         let [k, lo] = [0, Infinity];
         cl.forEach(([, , z, rc], q) => { const b = z - rc * sqs[q] * 0.85; if (b < lo) { lo = b; k = q; } });
-        if (lo < 2) for (const i of ICO_LOW) V.a[(starts[k] + i) * 13 + 2] = t.z - 0.2;
+        if (lo < 0.6) for (const i of ICO_LOW) V.a[(starts[k] + i) * 13 + 2] = t.z - 0.2;
         else spike(P(t.x, t.y, -0.4), P(cx(H * 0.9), cy(H * 0.9), H * 0.9), tw * Math.min(2.2, 0.95 / (1 - base / (H * 0.9)))); // (as wide under a high crown)
       }
       // (a far crown's faces deep in another of its clumps are left out: never seen, and they pay for the trunks)
