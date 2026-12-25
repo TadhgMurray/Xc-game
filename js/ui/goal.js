@@ -41,11 +41,11 @@ export function goalPanel(c) {
   const S = G.goalsOf(c), open = S && G.canPick(c), now = G.goalNow(c);
   if (!S || (!now && !open)) return '';
   const word = S.pick ? 'Change it' : 'Pick a goal';
-  return panel('Your goal', `<p>${esc(now || (S.pick ? 'None this season.' : 'A time, a rival or a place to run for this season.'))}</p>${open ? `<button class="btn small" data-act="goal">${word}</button>` : ''}`);
+  return panel('This season\'s goal', `<p>${esc(now || (S.pick ? 'None this season.' : 'A time, a rival or a place to run for this season.'))}</p>${open ? `<button class="btn small" data-act="goal">${word}</button>` : ''}`);
 }
 
 /** How it went, first on the season's last page. @param {Career} c */
 export function goalEndHtml(c) {
   const l = G.goalEnd(c);
-  return l ? panel('Your goal', logHtml([l])) : '';
+  return l ? panel('This season\'s goal', logHtml([l])) : '';
 }

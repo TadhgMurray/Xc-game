@@ -157,7 +157,7 @@ export * from './careerMeet.js';
  * @typedef {{focus:string, miles:number, auto?:boolean, through?:boolean, doubles?:boolean,
  *   swaps?:Partial<Record<string, string>>, strides?: boolean, reps?: Partial<Record<string, number>>}} Plan
  * @typedef {{s:number, w:number, text:string, kind:Mood}} LogLine
- * @typedef {{t:string, k?:Mood}} Line a line of a week's or a race's report
+ * @typedef {{t:string, k?:Mood, w?:number}} Line a line of a week's or a race's report
  * @typedef {{s:number, tier:Tier, title:string, place:number, label:string, team?:boolean, track?:boolean}} Trophy
  * @typedef {import('./rivals.js').Rival} Rival
  * @typedef {import('./track.js').TrackState} TrackState
