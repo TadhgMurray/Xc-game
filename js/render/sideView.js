@@ -356,7 +356,7 @@ function drawTape(sc, ctx, [s0, s1], depthFn0, back) {
   // at Mt. SAC its own fences and walls stand where they are, and the tape only where there are none
   const mtsac = sc.course.id === 'mtsac', side = back ? -1 : 1;
   /** @type {DepthFn} */
-  const depthFn = mtsac ? (s) => (mtsacEdge(s, side) ? null : depthFn0(s)) : depthFn0;
+  const depthFn = mtsac ? (s) => (mtsacEdge(sc.track, s, side) ? null : depthFn0(s)) : depthFn0;
   if (mtsac) sideFences(sc, ctx, [s0, s1], depthFn0, side);
   const ppm = sc.ppm, post = 7, first = Math.floor(s0 / post) * post;
   const col = back ? 'rgba(245,242,232,0.8)' : 'rgba(250,248,240,0.95)', lw = Math.max(1, ppm * 0.035);
@@ -401,7 +401,7 @@ function sideFences(sc, ctx, [s0, s1], depthFn, side) {
     const runs = /** @type {number[][]} */ ([[]]);
     for (let s = Math.floor(s0) - 1; s <= s1 + 1; s += 0.5) {
       const d = depthFn(s);
-      if (d == null || mtsacEdge(s, side) !== kind) { if (runs[runs.length - 1].length) runs.push([]); continue; }
+      if (d == null || mtsacEdge(sc.track, s, side) !== kind) { if (runs[runs.length - 1].length) runs.push([]); continue; }
       runs[runs.length - 1].push(sc.sx(s), sc.ly(s, d) - h * ppm * sc.depthScale(d));
     }
     return runs.filter((r) => r.length >= 4);
@@ -420,7 +420,7 @@ function sideFences(sc, ctx, [s0, s1], depthFn, side) {
   const posts = (kind, every, h, col, w, h0 = 0) => {
     for (let s = Math.ceil(s0 / every) * every; s <= s1 + every; s += every) {
       const d = depthFn(s);
-      if (d == null || mtsacEdge(s, side) !== kind) continue;
+      if (d == null || mtsacEdge(sc.track, s, side) !== kind) continue;
       const k = sc.depthScale(d) * ppm, x = sc.sx(s), y = sc.ly(s, d);
       ctx.fillStyle = col; ctx.fillRect(Math.round(x - (w * k) / 2), Math.round(y - h * k), Math.max(1, Math.round(w * k)),
           Math.round((h - h0) * k));
