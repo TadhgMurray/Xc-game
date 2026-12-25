@@ -23,6 +23,7 @@ ap.add_argument('--step', type=float, default=4.0)
 ap.add_argument('--box', type=float, nargs=4, help='x0 y0 x1 y1 to keep (default: the cloud)')
 ap.add_argument('--source', default='USGS 3DEP airborne LiDAR')
 ap.add_argument('--wires', action='store_true', help='take out what is power lines rather than trees (tall, narrow, nothing in the lower half, few trees by it)')
+ap.add_argument('--lines', action='store_true', help='with --wires: also the wires that pass for neighbors of each other (high, narrow, few real trees by them, or in a straight row), and pylons and lamp posts')
 ap.add_argument('--clear', type=json.loads, default=[], help='JSON [[[x, y], ...], ...]: places with no trees, where stands, fences or parked trucks were taken for them')
 ap.add_argument('--split', action='store_true', help='split crowns too wide for their height (smooth young woods)')
 o = ap.parse_args()
@@ -197,6 +198,22 @@ if o.wires:
     by = np.array([len(q) - 1 for q in cKDTree(tall).query_ball_point(trees[:, :2], 15)])  # (itself aside)
     wire = (trees[:, 3] > 9) & (trees[:, 4] >= 0.6 * trees[:, 3]) & (trees[:, 5:9].max(1) < 3.2) & (by <= 3)
     trees = trees[~wire]; print('wires', int(wire.sum()))
+if o.lines:
+    from scipy.spatial import cKDTree
+    xy, H = trees[:, :2], trees[:, 3]
+    thin = (H > 8) & (trees[:, 4] >= 0.48 * H) & (trees[:, 5:9].max(1) < 3.7)
+    real = np.array([len(q) for q in cKDTree(xy[(H > 4) & ~thin]).query_ball_point(xy, 12)])
+    P = xy[thin]; row = np.zeros(len(P), bool)
+    for i, q in enumerate(cKDTree(P).query_ball_point(P, 60)):
+        d = P[q] - P[i]
+        for u in d[np.hypot(*d.T) > 8]:  # five or more within 1.5 m of one straight line
+            if (np.abs(d @ [-u[1], u[0]]) / np.hypot(*u) < 1.5).sum() >= 5: row[i] = True; break
+    wire = np.zeros(len(trees), bool); wire[thin] = row
+    wire |= thin & (real <= 3)
+    # a pylon or lamp post: alone, narrow, and wider at the arms than below (or taller than any tree so narrow, alone)
+    R = trees[:, 5:9]; alone = np.array([len(q) for q in cKDTree(xy[(H > 4) & ~wire]).query_ball_point(xy, 12)]) <= 2
+    wire |= alone & (H > 9) & (((R.max(1) < 0.2 * H) & (R[:, 2:].max(1) >= 1.3 * R[:, 0])) | ((R.max(1) < 0.16 * H) & (H > 15)))
+    trees = trees[~wire]; print('lines', int(wire.sum()))
 print('kept', len(trees), 'h', np.percentile(trees[:, 3], [10, 50, 90]), 'r', np.percentile(trees[:, 6], [10, 50, 90]))
 
 # ---------------------------------------------------------------- roofs

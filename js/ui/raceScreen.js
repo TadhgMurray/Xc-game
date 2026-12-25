@@ -32,7 +32,7 @@ import { hasJumps, jumpCue } from './raceJump.js';
 import { hasRolls, letGo, TOP_SPEED } from './raceRoll.js';
 import { callPack, hasCalls } from '../sim/packCall.js';
 import { Targets, offersTargets } from '../game/targets.js';
-import { CutHud, cutBoard, outHtml } from './cutHud.js';
+import { CutHud, cutBoard, outHtml, stillIn } from './cutHud.js';
 import { Rival, offersRival, pickRival } from '../game/raceRival.js';
 import { runOut } from './runOut.js';
 
@@ -549,7 +549,7 @@ export class RaceView {
     const live = race.order.filter((r) => !r.done).length, k = sc.findIndex((x) => x.teamId === mineId);
     return sc.slice(0, 3).map((x, i) => `<span class="${x.teamId === mineId ? 'me' : ''}"><b>${i + 1}</b> ${esc(race.teams[x.teamId].short)} ${x.score}</span>`).join('')
       + (k > 2 ? `<span class="me"><b>${k + 1}</b> ${esc(race.teams[sc[k].teamId].short)} ${sc[k].score}</span>` : '')
-      + `<span class="muted">${race.cuts && !race.finishers.length ? `${live} still in it` : `${race.finishers.length} in, ${live} out`}</span>`;
+      + `<span class="muted">${race.cuts && !race.finishers.length ? `${stillIn(race)} still in it` : `${race.finishers.length} in, ${live} out`}</span>`;
   }
   spectate = () => {
     this.mp?.spectate?.(); this.state.spectating = true;
