@@ -215,7 +215,7 @@ const STYLE = { front: 'front-runner', pack: 'pack runner', even: 'even pace', k
 const rivalRow = (r) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short ?? '')}</td><td>${best(r.ath.a)}, ${STYLE[r.tactic] ?? 'own race'}</td></tr>`;
 
 /** a career rival, with your record against them @param {Runner} r @param {NonNullable<Race['watch']>[number]} x */
-const watchRow = (r, x) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short ?? '')}</td><td><span class="tag red">${x.w + x.l ? `${x.w}–${x.l}` : 'Rival'}</span> ${esc(x.style)}${x.last ? `<small>${esc(x.last)}</small>` : ''}</td></tr>`;
+const watchRow = (r, x) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short ?? '')}</td><td><span class="tag red">${x.w + x.l ? `${x.w}–${x.l}` : 'Rival'}</span> ${esc(x.style)}${x.last ? `<small>${esc(x.last)}</small>` : ''}${x.said ? `<small class="said">${esc(x.said)}</small>` : ''}</td></tr>`;
 
 /** Your one rival for this race (js/game/raceRival.js) @param {Race} race @param {Runner} r */
 export function rivalBrief(race, r) {
