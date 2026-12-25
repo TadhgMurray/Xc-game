@@ -74,6 +74,7 @@ export const CLIMATE = {
   colfax: { rain: 0.3, snow: 0.06 },
   salem: { rain: 0.22, snow: 0.02 },
   lockhaven: { rain: 0.28, snow: 0.05 },
+  fortdodge: { rain: 0.2, snow: 0.08 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -128,6 +129,7 @@ export const SEASON = {
   colfax: [14, 10],
   salem: [14, 11],
   lockhaven: [14, 10],
+  fortdodge: [14.5, 9.5],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
