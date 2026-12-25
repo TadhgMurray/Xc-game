@@ -16,9 +16,11 @@ test('one made ahead and never taken is let go of, with the count of what is kep
 });
 
 test('one come back twice is let go of, the first kept; one taken keeps its pixels for good', () => {
-  const pp = people(), a = made(), again = made();
+  const pp = people(), a = made(); let shut = 0;
+  const again = { ...made(), canvas: /** @type {any} */ ({ close() { shut++; } }) };
   pp.got('a', a); pp.got('a', again);
   assert.equal(again.px.length, 0); assert.equal(a.px.length, 6); assert.equal(pp.aheadPx, 6);
+  assert.equal(shut, 1, 'and its picture');
   const s = pp.sprite([2, 3, 1, 2], () => assert.fail('made already'), { ss: 1, cover: 1 }, 'a');
   pp.frameNo += 1000; pp.got('c', made());
   assert.equal(s.px, a.px); assert.equal(s.px.length, 6); assert.equal(pp.aheadPx, 6);
