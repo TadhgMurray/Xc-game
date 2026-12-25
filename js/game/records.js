@@ -198,6 +198,8 @@ const REAL_ROWS = [
   ['stolaf', 'colW', 6000, 1296.4, 'Faith Wehrman (UW-Stevens Point)', 'Winning time, 2026 NCAA Division III North Regional'],
   ['saukie', 'colM', 8000, 1454.2, 'Isaiah Hammerand (Wartburg)', 'Winning time, 2024 NCAA Division III Midwest Regional'],
   ['saukie', 'colW', 6000, 1264.6, 'Lucinda Laughlin (Washington, St. Louis)', 'Winning time, 2026 NCAA Division III Midwest Regional'],
+  ['bigspring', 'colM', 8000, 1516.8, 'Kenny Wanlass (Johns Hopkins)', 'Winning time, 2025 NCAA Division III Mid-Atlantic Regional'],
+  ['bigspring', 'colW', 6000, 1284.5, 'Chloe Bonson (Carnegie Mellon)', 'Winning time, 2025 NCAA Division III Mid-Atlantic Regional'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
