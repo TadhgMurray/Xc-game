@@ -38,10 +38,10 @@ export function seasonSuccess(s, div = 'D1') {
   const why = [];
   let pts = 0;
   const t = s.team ?? null;
-  if (t === 1) { pts += 3; why.push(`the team won the ${champ}`); }
-  else if (t && t <= 4) { pts += 2; why.push(`the team was ${ord(t)} at the ${champ}`); }
+  if (t === 1) { pts += 3; why.push(`the team title at the ${champ}`); }
+  else if (t && t <= 4) { pts += 2; why.push(`${ord(t)} as a team at the ${champ}`); }
   else if (t && t <= 10) { pts += 1; why.push(`a top-ten team finish at the ${champ}`); }
-  else if (t) { pts += 0.5; why.push(`the team ran at the ${champ}`); }
+  else if (t) { pts += 0.5; why.push(`a team place at the ${champ}`); }
   if (s.conf === 1) { pts += 0.5; why.push('a conference team title'); }
   if (s.best === 1) { pts += 1.5; why.push('an individual national champion'); }
   else if ((s.aa ?? 0) > 0) {
