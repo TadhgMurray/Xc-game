@@ -89,7 +89,7 @@ export const FROM_THEM = {
   ],
   leader: [
     'The younger ones are looking at me and I don\'t know what to tell them.',
-    'It\'s quiet back there. I should say something. I don\'t have anything.',
+    'It\'s so quiet back there. I should say something, and I don\'t know what.',
     'I\'m supposed to be the one they follow.',
     'I told them we\'d do it today. I said it out loud.',
   ],
@@ -105,16 +105,16 @@ export const SAY = {
   lift: {
     blew: ['You found out where the edge is. Most people never go and look.', 'You were in that race. I\'d rather have that than safe.', 'It happens to everyone who ever tried to win one.', 'One bad mile. You had two good ones in front of it.'],
     fell: ['You got up and finished. I saw that.', 'That\'s bad luck, and you\'ve had yours for the year.', 'Nobody on this bus would have caught more of them than you did.', 'You were running well before it. Remember that part.'],
-    close: ['Seven people ran today. It wasn\'t you.', 'We don\'t get that close without you.', 'There\'s points all over that course. Don\'t go picking up yours.', 'I\'d send you out there again tomorrow.'],
+    close: ['Seven people ran today, and any one of them could say the same.', 'We don\'t get that close without you.', 'There\'s points all over that course. Don\'t go picking up yours.', 'I\'d send you out there again tomorrow.'],
     faded: ['Everybody has one of these. You\'ve had it now.', 'You finished it, and it was no fun at all. That counts.', 'I\'ve watched you all fall. This isn\'t who you are.', 'You\'ll have forgotten this one by the next one.'],
     flat: ['Some days there\'s nothing there. It isn\'t a reason.', 'One race. I\'ve got two months of you running well.', 'I\'m not worried about you. Don\'t you be.', 'It\'s in there. I\'ve seen it.'],
   },
   push: {
     blew: ['You went out too hard. Next time you run the first mile I give you.', 'You raced the first mile. The race is the last one.', 'You know what you did. So don\'t do it again.', 'Next time, count to a hundred before you pass anybody.'],
     fell: ['Get out wider next time. You were in traffic you didn\'t need.', 'You chased it all back in one go. Take a mile to do it.', 'Eyes up in a crowd. That one\'s on you to fix.', 'You had time to come back, and you panicked. We\'ll work on that.'],
-    close: ['It was yours to get. Next time you get it.', 'Remember that jersey. You\'ll see it again.', 'Everybody in the seven matters. Now you know how much.', 'You had more. I want it before the line, not after.'],
+    close: ['It was yours to get. Next time you get it.', 'Remember that jersey, because you\'ll be seeing it again.', 'Everybody in the seven matters. Now you know how much.', 'You had more. I want it before the line, not after.'],
     faded: ['You let them go. Next time you pick one and you stay.', 'The middle is where you lost it, so the middle is where we work.', 'When it gets hard, that\'s the race starting.', 'I need you to fight for the next one. Can you do that?'],
     flat: ['You weren\'t in it from the gun. I want you in it.', 'You\'re better than that and you know it. Show me.', 'Tell me your plan before the next one, and then run it.', 'That spot in the seven isn\'t a gift.'],
   },
-  rest: ['Take it easy till Wednesday. You\'re tired, that\'s all it is.', 'No watch this week. Just go and run.', 'Your legs are telling you something. Two days easy.', 'Eat, sleep, and skip the strides. That\'s an order.', 'Go jog with the freshmen Monday. Talk about anything else.', 'You\'re done until Tuesday. Go be a person.'],
+  rest: ['Take it easy till Wednesday. You\'re tired, that\'s all it is.', 'Leave the watch at home this week and just go and run.', 'Your legs are telling you something. Two days easy.', 'Eat, sleep, and skip the strides. That\'s an order.', 'Go jog with the freshmen Monday. Talk about anything else.', 'You\'re done until Tuesday, so go be a person for a while.'],
 };
