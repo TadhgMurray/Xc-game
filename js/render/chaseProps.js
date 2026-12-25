@@ -11,6 +11,7 @@ import { chaseBarrier, standPush } from './steeple.js';
 import { drawInfieldItem, hallBanners, lampGlow } from './trackScenery.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
 import { PixelImage } from './pixelImage.js';
+import { SIDE } from './sceneryShared.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Fog} Fog */
@@ -496,23 +497,28 @@ export function stake(v, ctx, it, fog) {
   ctx.beginPath(); ctx.moveTo(p.x, t); ctx.lineTo(p.x + fw, t + 0.08 * p.k + wave); ctx.lineTo(p.x, t + 0.18 * p.k);
   ctx.fill();
 }
+/** a rope's points on the picture, x and y of each of its five @type {number[]} */
+const ROPE_AT = [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5];
 /**
  * Two meters of rope along an edge, sagging between the stakes.
  * @param {View} v @param {Ctx} ctx @param {{ s: number, side: number }} it @param {Fog} fog
  */
 export function rope(v, ctx, it, fog) {
   /** @type {number[]} */
-  const pts = [];
-  let k0 = 0, d0 = 0;
+  let pts = ROPE_AT; // (kept from rope to rope: a list grown a point at a time, a rope, was much of a frame's garbage)
+  let k0 = 0, d0 = 0, n = 0;
   for (let t = 0; t <= 2.001; t += 0.5) {
-    const s = it.s + t, u = (((s % STAKE) + STAKE) % STAKE) / STAKE, off = it.side * v.hw(s), [x, y] = v.side(v.at(s), off);
+    const s = it.s + t, u = (((s % STAKE) + STAKE) % STAKE) / STAKE, off = it.side * v.hw(s), a = v.at(s);
+    v.sideTo(a, off);
+    const x = SIDE[0], y = SIDE[1];
     // (on the ground at the course's edge, as the stakes are)
     const p = v.proj(x, y, v.z(s) + v.bank(s, off) + 0.86 - 0.09 * Math.sin(Math.PI * u));
     if (!p) continue;
-    if (!pts.length) { k0 = p.k; d0 = p.d; }
-    pts.push(p.x, p.y);
+    if (!n) { k0 = p.k; d0 = p.d; }
+    pts[n++] = p.x; pts[n++] = p.y;
   }
-  if (pts.length < 4) return;
+  if (n < 4) return;
+  if (n < pts.length) pts = pts.slice(0, n);
   // thinner than a pixel, a pixel of it faded as much: at full strength it was a white stripe painted along the edge
   // (near the lens, though, a whole pixel at full strength: faded there, the palette pass broke it into a dotted line)
   const px = 0.016 * k0 * (Math.abs(ctx.getTransform().a) || 1), a0 = ctx.globalAlpha;

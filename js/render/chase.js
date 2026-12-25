@@ -19,7 +19,7 @@ import { rnd as H1, pxLine } from './pixelGround.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, arch, ROPE, EX, inF, dropAt, underBridge,
   railings } from './chaseProps.js';
 import { drawRunner } from './chaseRunner.js';
-import { courseClearGrid, crowdBy } from './sceneryShared.js';
+import { SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
 import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems } from './mtsacProps.js';
@@ -429,7 +429,6 @@ export class ChaseView {
    * {At}
    */
   at(s) {
-    if (s === this._atLS) return /** @type {At} */ (this._atLV);
     let K = this._atK, V = this._atV;
     if (!K || !V) {
       K = this._atK = new Float64Array(8192).fill(NaN);
@@ -438,7 +437,6 @@ export class ChaseView {
     const h = ((s * 16) | 0) & 8191;
     let a = K[h] === s ? V[h] : null;
     if (!a) { a = this.atRaw(s); K[h] = s; V[h] = a; }
-    this._atLS = s; this._atLV = a;
     return a;
   }
   /** at(), worked out @param {number} s @returns {At} */
@@ -516,11 +514,18 @@ export class ChaseView {
    * @param {At} a @param {number} off @returns {[number, number]}
    */
   side(a, off) {
+    this.sideTo(a, off);
+    return [SIDE[0], SIDE[1]];
+  }
+  /** side(), its x and y put in SIDE instead of a new pair: read them before anything else is asked (asked for hundreds
+   * of times a frame, the pairs were a good part of its garbage, and clearing that away its slowest frames)
+   * @param {At} a @param {number} off */
+  sideTo(a, off) {
     if (off * a.k < 0) {
       const lim = 0.75 / Math.abs(a.k), u = Math.abs(off), knee = lim * 0.5;
       if (u > knee) off = Math.sign(off) * (knee + (lim - knee) * Math.tanh((u - knee) / (lim - knee)));
     }
-    return [a.x + a.ty * off, a.y - a.tx * off];
+    SIDE[0] = a.x + a.ty * off; SIDE[1] = a.y - a.tx * off;
   }
   /** @param {number} s */
   z(s) {
@@ -541,8 +546,9 @@ export class ChaseView {
   xslope(a, off) {
     const G = this.gnd;
     if (!G) return 0;
-    const [x, y] = off ? this.side(a, off) : [a.x, a.y];
-    return this.landZ(x, y) - groundZ(G, a.x, a.y);
+    if (!off) return this.landZ(a.x, a.y) - groundZ(G, a.x, a.y);
+    this.sideTo(a, off);
+    return this.landZ(SIDE[0], SIDE[1]) - groundZ(G, a.x, a.y);
   }
   /**
    * The pairs of lap meters on different stretches that run over each other (a crossing, a start on the finish
@@ -1016,18 +1022,20 @@ export class ChaseView {
   scr(c) { return [this.cx + (c[0] * this.F) / c[2], this.cyS - (c[1] * this.F) / c[2]]; }
   /** @param {number} x @param {number} y @param {number} z @returns {Proj | null} */
   proj(x, y, z) {
-    const c = this.cs3(x, y, z);
-    return c[2] < NEAR ? null :
-        { x: this.cx + (c[0] * this.F) / c[2], y: this.cyS - (c[1] * this.F) / c[2], d: c[2], k: this.F / c[2] };
+    // (cs3(), worked in place)
+    const dx = x - this.cam.x, dy = y - this.cam.y, dz = z - this.cam.z, fwd = dx * this.cy_ + dy * this.sy_, d = fwd * this.cp_ - dz * this.sp_;
+    return d < NEAR ? null : { x: this.cx + ((dx * this.sy_ - dy * this.cy_) * this.F) / d,
+      y: this.cyS - ((fwd * this.sp_ + dz * this.cp_) * this.F) / d, d, k: this.F / d };
   }
   /**
    * a world point on the course: `off` across q, h above the ground @param {Spot} q @param {number} off @param
    * {number} [h] @returns {Vec3}
    */
   edge(q, off, h = 0) {
-    const e = /** @type {Vec3} */ (/** @type {unknown} */ (this.side(q.a, off))); // (side() makes a new pair: grown in place)
-    e.push(q.z + h + (this.gnd ? this.xslope(q.a, off) : this.bank(q.s ?? 0, off)));
-    return e;
+    // (made whole: a pair grown by a third number is given room for twenty)
+    this.sideTo(q.a, off);
+    const x = SIDE[0], y = SIDE[1];
+    return [x, y, q.z + h + (this.gnd ? this.xslope(q.a, off) : this.bank(q.s ?? 0, off))];
   }
   /**
    * The field's height at (x, y), `off` from the center of a course at height z, hw wide: the course's own height
@@ -1068,7 +1076,11 @@ export class ChaseView {
     return e;
   }
   /** the screen point of edge(q, off, h) @param {Spot} q @param {number} off @param {number} [h] */
-  pt(q, off, h = 0) { const [x, y, z] = this.edge(q, off, h); return this.proj(x, y, z); }
+  pt(q, off, h = 0) {
+    this.sideTo(q.a, off);
+    const x = SIDE[0], y = SIDE[1];
+    return this.proj(x, y, q.z + h + (this.gnd ? this.xslope(q.a, off) : this.bank(q.s ?? 0, off)));
+  }
   /**
    * Append a world polygon to the current path, clipped against the near plane; false if none of it shows.
    * @param {CanvasRenderingContext2D | Path2D} ctx @param {Vec3[]} pts

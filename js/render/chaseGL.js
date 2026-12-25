@@ -498,7 +498,9 @@ export class GroundGL {
     /** @type {[WebGLTexture, number, number][]} runs of one texture: it, first vertex, vertices */ this.runs = [];
     this.dirty = [Infinity, Infinity, -Infinity, -Infinity];
     this.fresh = true;
-    /** @type {number[]} the pictures waiting, each its box (canvas pixels) */ this.boxes = [];
+    /** the pictures waiting, each its box (canvas pixels): bn numbers of it (kept from batch to batch, as profs is: a
+     * list emptied and grown again each time was much of a frame's garbage) @type {Float64Array} */ this.boxes = new Float64Array(16384);
+    /** @type {number} */ this.bn = 0;
     /** @type {(Int16Array | null)[]} and the rows each column of it is drawn between (null: all of the box) */ this.profs = [];
   }
   /**
@@ -622,6 +624,15 @@ export class GroundGL {
     }
     for (const [col, T] of by) this.push(null, T, rgbOf(col), alpha, d, null);
   }
+  /** one more picture waiting: its box, and its columns (profs) @param {number} x0 @param {number} y0 @param {number} x1
+   * @param {number} y1 @param {(Int16Array & { h?: number }) | null} prof */
+  box(x0, y0, x1, y1, prof) {
+    const i = /** @type {number} */ (this.bn);
+    let B = /** @type {Float64Array} */ (this.boxes);
+    if (i + 4 > B.length) { const a = new Float64Array(B.length * 2); a.set(B); this.boxes = B = a; }
+    B[i] = x0; B[i + 1] = y0; B[i + 2] = x1; B[i + 3] = y1; this.bn = i + 4;
+    this.profs[i >> 2] = prof;
+  }
   /**
    * Triangles standing d from the lens: x, y (canvas pixels), u, v in fours, three a triangle; an image's (or a solid
    * color's, with none), tinted c, at alpha. prof: the image's columns (profileOf), when the triangles are it, upright.
@@ -650,7 +661,7 @@ export class GroundGL {
     this.sn = o;
     const last = this.runs[this.runs.length - 1], first = this.sn / SPR - n;
     if (last && last[0] === tex && last[1] + last[2] === first) last[2] += n; else this.runs.push([tex, first, n]);
-    this.boxes.push(x0, y0, x1, y1); this.profs.push(prof);
+    this.box(x0, y0, x1, y1, prof);
     const D = this.dirty;
     D[0] = Math.min(D[0], x0); D[1] = Math.min(D[1], y0); D[2] = Math.max(D[2], x1); D[3] = Math.max(D[3], y1);
   }
@@ -667,9 +678,9 @@ export class GroundGL {
       if (y < y0) y0 = y; else if (y > y1) y1 = y;
     }
     if (x1 < 0 || y1 < 0 || x0 > this.cv.width || y0 > this.cv.height || !(alpha > 0.003)) return;
-    const ent = this.whiteEntry, D = this.dirty, runs = this.runs, boxes = this.boxes, profs = this.profs, n = m - 6; // (corners: three a triangle, a triangle a corner past two)
+    const ent = this.whiteEntry, D = this.dirty, runs = this.runs, n = m - 6; // (corners: three a triangle, a triangle a corner past two)
     let V = this.sv;
-    if (!ent || !V || !D || !runs || !boxes || !profs) return; // (made with the atlas, before anything is drawn)
+    if (!ent || !V || !D || !runs) return; // (made with the atlas, before anything is drawn)
     const { t: tex, u0, v0 } = ent;
     while (this.sn + SPR * n > V.length) { const a = new Float32Array(V.length * 2); a.set(V); this.sv = V = a; }
     const r = c[0], g = c[1], b = c[2], first = this.sn / SPR;
@@ -683,7 +694,7 @@ export class GroundGL {
     this.sn = o;
     const last = runs[runs.length - 1];
     if (last && last[0] === tex && last[1] + last[2] === first) last[2] += n; else runs.push([tex, first, n]);
-    boxes.push(x0, y0, x1, y1); profs.push(null);
+    this.box(x0, y0, x1, y1, null);
     if (x0 < D[0]) D[0] = x0; if (y0 < D[1]) D[1] = y0; if (x1 > D[2]) D[2] = x1; if (y1 > D[3]) D[3] = y1;
   }
   /**
@@ -695,8 +706,8 @@ export class GroundGL {
     if (!b) return true;
     const D = this.dirty, x0 = b[0] * dpr, y0 = b[1] * dpr, x1 = b[2] * dpr, y1 = b[3] * dpr;
     if (x1 < D[0] || x0 > D[2] || y1 < D[1] || y0 > D[3]) return false;
-    const B = this.boxes;
-    for (let i = 0; i < B.length; i += 4) {
+    const B = /** @type {Float64Array} */ (this.boxes), n = /** @type {number} */ (this.bn);
+    for (let i = 0; i < n; i += 4) {
       if (x1 < B[i] || x0 > B[i + 2] || y1 < B[i + 1] || y0 > B[i + 3]) continue;
       let P = /** @type {any} */ (this.profs[i >> 2]);
       if (!P) return true;
@@ -748,7 +759,7 @@ export class GroundGL {
         gl.disable(gl.SCISSOR_TEST);
       }
     }
-    this.sn = 0; this.runs.length = 0; this.boxes.length = 0; this.profs.length = 0;
+    this.sn = 0; this.runs.length = 0; this.bn = 0;
     const D0 = this.dirty; D0[0] = Infinity; D0[1] = Infinity; D0[2] = -Infinity; D0[3] = -Infinity;
   }
   /**
@@ -1984,7 +1995,7 @@ export class GroundGL {
       }
     }
     this.fno++;
-    this.fresh = true; this.sn = 0; this.runs.length = 0; this.boxes.length = 0; this.profs.length = 0;
+    this.fresh = true; this.sn = 0; this.runs.length = 0; this.bn = 0;
     const D0 = this.dirty; D0[0] = Infinity; D0[1] = Infinity; D0[2] = -Infinity; D0[3] = -Infinity;
   }
 }
@@ -2079,7 +2090,7 @@ export class RecCtx {
   /** start a thing d from the lens @param {number} d */
   begin(d) {
     const g = this.g, R = g.runs, M = this.mark;
-    M[0] = g.sn; M[1] = R.length; M[2] = R.length ? R[R.length - 1][2] : 0; M[3] = g.boxes.length; M[4] = g.profs.length;
+    M[0] = g.sn; M[1] = R.length; M[2] = R.length ? R[R.length - 1][2] : 0; M[3] = g.bn;
     const D = /** @type {number[]} */ (M[5]); D[0] = g.dirty[0]; D[1] = g.dirty[1]; D[2] = g.dirty[2]; D[3] = g.dirty[3];
     this.ok = true; this.d = d; this.sp = 0;
     const m = this.m, B = this.base;
@@ -2091,8 +2102,8 @@ export class RecCtx {
   /** done: false if it couldn't all go into the 3D picture (and none of it did) */
   end() {
     if (this.ok && this.globalCompositeOperation === 'source-over') return true;
-    const g = this.g, [sn, nr, last, nb, np, dirty] = this.mark;
-    g.sn = sn; g.runs.length = nr; if (nr) g.runs[nr - 1][2] = last; g.boxes.length = nb; g.profs.length = np;
+    const g = this.g, [sn, nr, last, nb, , dirty] = this.mark;
+    g.sn = sn; g.runs.length = nr; if (nr) g.runs[nr - 1][2] = last; g.bn = nb;
     const D = g.dirty; D[0] = dirty[0]; D[1] = dirty[1]; D[2] = dirty[2]; D[3] = dirty[3];
     return false;
   }
