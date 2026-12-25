@@ -128,6 +128,19 @@ function dailySub() {
 let extrasP = /** @type {Promise<unknown> | null} */ (null);
 const loadExtras = () => (extrasP ??= Promise.all([import('./ui/look.js'), import('./ui/leagueLive.js')]).catch(() => {}));
 
+/** Pages' code, asked for once and kept: a tap on one already here goes straight to it (even code that is here, import()
+ * hands over some tasks later, and behind the title's race those were a third of a second on a slow phone).
+ * @template T @param {() => Promise<T>} load @returns {() => Promise<T>} */
+const kept = (load) => {
+  /** @type {Promise<T> | null} */ let p = null;
+  return () => (p ??= load().catch((/** @type {unknown} */ e) => { p = null; throw e; }));
+};
+const CODE = {
+  quick: kept(() => import('./ui/quick.js')),
+  career: kept(() => loadExtras().then(() => import('./ui/career.js'))),
+  manager: kept(() => loadExtras().then(() => import('./ui/manager.js'))),
+};
+
 /**
  * A save that won't open (damaged, or from a version this one can't read): said so, with a copy to keep and a way
  * to start again. It used to fail without a word, and as the same buttons start a new game, the mode was locked.
@@ -151,14 +164,14 @@ const saveBroke = (key, what) => (/** @type {unknown} */ err) => {
 };
 /** @type {Record<string, (a: typeof app) => void>} */
 const GO = {
-  quick: (a) => { import('./ui/quick.js').then((m) => m.quickRace(a)).catch(loadFailed); },
+  quick: (a) => { CODE.quick().then((m) => m.quickRace(a)).catch(loadFailed); },
   daily: (a) => { import('./ui/daily.js').then((m) => m.dailyPage(a)).catch(loadFailed); },
-  atlas: (a) => { import('./ui/quick.js').then((m) => m.atlas(a)).catch(loadFailed); },
+  atlas: (a) => { CODE.quick().then((m) => m.atlas(a)).catch(loadFailed); },
   multi: (a) => { import('./ui/lobby.js').then((m) => m.multiEntry(a)).catch(loadFailed); },
-  career: (a) => { loadExtras().then(() => import('./ui/career.js')).then((m) => m.careerEntry(a)).catch(saveBroke('harrier.career', 'career')); },
-  careerLast: (a) => { loadExtras().then(() => import('./ui/career.js')).then((m) => m.continueCareer(a)).catch(saveBroke('harrier.career', 'career')); },
-  manager: (a) => { loadExtras().then(() => import('./ui/manager.js')).then((m) => m.managerEntry(a)).catch(saveBroke('harrier.dynasty', 'coaching save')); },
-  managerLast: (a) => { loadExtras().then(() => import('./ui/manager.js')).then((m) => m.continueDynasty(a)).catch(saveBroke('harrier.dynasty', 'coaching save')); },
+  career: (a) => { CODE.career().then((m) => m.careerEntry(a)).catch(saveBroke('harrier.career', 'career')); },
+  careerLast: (a) => { CODE.career().then((m) => m.continueCareer(a)).catch(saveBroke('harrier.career', 'career')); },
+  manager: (a) => { CODE.manager().then((m) => m.managerEntry(a)).catch(saveBroke('harrier.dynasty', 'coaching save')); },
+  managerLast: (a) => { CODE.manager().then((m) => m.continueDynasty(a)).catch(saveBroke('harrier.dynasty', 'coaching save')); },
   // the old coach mode only goes on with a save; a new coach starts with a team
   coach: (a) => { if (!store.get('harrier.coach')) return GO.manager(a); loadExtras().then(() => import('./ui/coach.js')).then((m) => m.coachEntry(a)).catch(saveBroke('harrier.coach', 'coaching save')); },
   music: (a) => { import('./ui/musicPage.js').then((m) => m.musicPage(a)).catch(loadFailed); },
@@ -226,9 +239,9 @@ el('#who').addEventListener('click', (e) => {
 function nextPage() {
   if (!el('#scr-title').classList.contains('on') || /** @type {any} */ (navigator).connection?.saveData) return;
   const k = CONTINUE.find((c) => c.has())?.k, get = () => {
-    if (k === 'careerLast') loadExtras().then(() => import('./ui/career.js')).catch(() => {});
-    else if (k === 'managerLast') loadExtras().then(() => import('./ui/manager.js')).catch(() => {});
-    else import('./ui/quick.js').catch(() => {});
+    if (k === 'careerLast') CODE.career().catch(() => {});
+    else if (k === 'managerLast') CODE.manager().catch(() => {});
+    else CODE.quick().catch(() => {});
   };
   const idle = globalThis.requestIdleCallback;
   if (typeof idle === 'function') idle(get, { timeout: 1000 }); else get();
