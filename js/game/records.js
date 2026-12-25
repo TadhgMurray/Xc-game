@@ -216,6 +216,7 @@ const REAL_ROWS = [
   ['sandersferry', 'hsG', 5000, 1004.1, 'Abby Cheeseman (The Webb School)', 'Fastest state meet time here, 2023'],
   ['ridges', 'hsB', 5000, 903.2, 'Grady Lenn (De Pere)', 'Winning time, 2025 state championships'],
   ['ridges', 'hsG', 5000, 1021.6, 'Aliya Hartman (Bloomer)', 'Division 1 state meet record, 2026'],
+  ['hardwick', 'proM', 12400, 2227, 'Hugo Milner (Derby)', 'Winning time, 2026 English National'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
