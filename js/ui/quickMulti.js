@@ -8,10 +8,11 @@ import { DIVISIONS, TRACK_EVENTS, courseById, raceDistance } from '../data/cours
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { makeAthlete } from '../sim/athlete.js';
 import { Race } from '../sim/race.js';
+import { CutRace } from '../sim/guillotine.js';
 import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
 import { KITS, kitTeam, tagColor, hostTeam, shortScoring } from '../game/multi.js';
 import { gameChecks } from '../net/session.js';
-import { STRENGTHS, LEVELS, fieldsFor, trackN, trackField } from './quick.js';
+import { STRENGTHS, LEVELS, cutsOn, fieldsFor, trackN, trackField } from './quick.js';
 import { gamepads } from './multi.js';
 import { splitFits } from './splitScreen.js';
 import { loadProfiles, activeProfile, profileByName, publicId } from '../game/profiles.js';
@@ -118,9 +119,11 @@ export function buildMpRace(setup, humans) {
       level: lvl, include });
   field.entrants.forEach((e, i) => { if (!/^h\d+$/.test(e.ath.id)) e.ath.id = 'n' + i; });
   const name = course.name;
-  const race = new Race({ course, divKey: setup.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds: humans.map((_, i) => 'h' + i),
+  /** @type {import('../sim/race.js').RaceConfig} */
+  const cfg = { course, divKey: setup.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds: humans.map((_, i) => 'h' + i),
     scoring, meetName: people ? name : `${name} ${f.label}`, raceDay: true, seed: setup.seed,
-    ...(setup.weather === 'settled' ? { weather: false } : {}) });
+    ...(setup.weather === 'settled' ? { weather: false } : {}) };
+  const race = setup.cuts ? new CutRace({ ...cfg, cuts: setup.cuts }) : new Race(cfg);
   for (const r of race.runners) {
     if (!r.isPlayer) continue;
     const h = humans[+r.ath.id.slice(1)];
@@ -243,7 +246,7 @@ export function localRace(s, seed = (Math.random() * 2 ** 31) | 0) {
   const trk = st.kind === 'track', tier = DIVISIONS[st.div].tier;
   /** @type {Setup} */
   const setup = { kind: st.kind, place: trk ? st.track : st.course, div: st.div, ev: trk ? Number(st.ev[tier]) : 0, field: st.field, weather: 'live',
-    seed };
+    seed, ...(cutsOn(st) ? { cuts: st.cuts } : {}) };
   return { race: buildMpRace(setup, humans), humans };
 }
 /** @param {string | undefined} s @param {string} d */

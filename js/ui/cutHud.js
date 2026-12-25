@@ -4,7 +4,7 @@
 
 import { esc, ordinal } from '../util.js';
 import { shortName } from '../sim/athlete.js';
-import { nth, rulesText } from '../sim/guillotine.js';
+import { nth, roomFor, rulesText, whereCut } from '../sim/guillotine.js';
 import { cutsLived } from '../game/cutBook.js';
 import { drawPhotoFinish } from '../render/photofinish.js';
 import { factsRow } from './facts.js';
@@ -37,6 +37,16 @@ export function cutStatus(race, P, st) {
   } else st.unshift(`<span class="cut${near < 300 ? ' near' : ''}">${to}, ${spare ? `in by ${spare}` : 'the last one in'}</span>`, `<span>${c.keep} go on</span>`);
 }
 
+/** The next cut in one short line, for a panel with room for no more: near it, or short of it. @param {Race} race @param {Runner} P */
+export function cutShort(race, P) {
+  const c = asCut(race).nextCut(P), near = c ? c.s - P.s : 0;
+  if (!c || near > 600) return '';
+  if (c.over >= c.keep) return 'The cut has gone';
+  const spare = c.keep - P.curPlace, m = meters(near);
+  if (spare < 0) return `${some(-spare)} short, cut in ${m} m`;
+  return near < 300 ? `Cut in ${m} m, ${spare ? `in by ${spare}` : 'the last one in'}` : '';
+}
+
 /**
  * The board: the runners around you (or the one followed) with the line of the next cut through them, however far off it is.
  * @param {Race} race @param {Runner | null | undefined} f
@@ -54,7 +64,7 @@ export function cutBoard(race, f) {
 /** @param {Race} race @param {Runner} r @param {number} i @param {Runner} P whose gaps they are */
 function row(race, r, i, P) {
   const c = race.cuts ? asCut(race).nextCut(r) : null, gone = !!r.out || (c && (i >= c.keep));
-  return `<div class="brow${r.isPlayer ? ' me' : ''}${gone ? ' gone' : ''}"><span class="p">${i + 1}</span><span class="sw" style="background:${r.team?.colors[0] ?? '#888'}"></span><span class="nm">${esc(shortName(r.ath))}<small>${esc(r.team?.short ?? '')}</small></span><span class="g">${gapTo(r, P)}</span></div>`;
+  return `<div class="brow${r.isPlayer ? ' me' : ''}${gone ? ' gone' : ''}"><span class="p">${i + 1}</span><span class="sw" style="background:${r.team?.colors[0] ?? '#888'}"></span><span class="nm">${esc(r.pname ?? shortName(r.ath))}<small>${esc(r.team?.short ?? '')}</small></span><span class="g">${gapTo(r, P)}</span></div>`;
 }
 /** seconds ahead of you (+) or behind (−) @param {Runner} r @param {Runner} P */
 function gapTo(r, P) {
@@ -69,8 +79,10 @@ function gapTo(r, P) {
 export function cutBrief(race) {
   const C = race.cuts ?? [], rule = race.cfg.cuts, a = C[0], b = C[C.length - 1];
   if (!rule || !a) return '';
-  return `<div class="st-sec brief"><h4>Guillotine</h4><div>${rulesText(race.runners.length, rule)}</div>
-    <p class="muted cut-where">The first is at ${Math.round(a.s)} m, on ${esc(a.name.replace(/^The /, 'the '))}. The last is at ${Math.round(b.s)} m, with ${Math.round(race.D - b.s)} m to go. Red gates mark them.</p></div>`;
+  const where = a.laps ? `The first is with ${esc(a.name)}, the last with ${esc(b.name)}, each at the line as the lap ends.`
+    : `The first is at ${Math.round(a.s)} m, ${esc(whereCut(a))}. The last is at ${Math.round(b.s)} m, with ${Math.round(race.D - b.s)} m to go. Red gates mark them.`;
+  return `<div class="st-sec brief"><h4>Guillotine</h4><div>${rulesText(race.runners.length, rule, roomFor(race.course, race.D))}</div>
+    <p class="muted cut-where">${where}</p></div>`;
 }
 
 /** @param {number} s */
@@ -90,7 +102,7 @@ export function outHero(race, P) {
 /** your race in the report @param {Race} race @param {Runner} P */
 export function outLine(race, P) {
   const o = /** @type {import('../sim/guillotine.js').Out} */ (P.out), best = Math.min(P.place, ...P.kmPlace);
-  return `You went out at the ${nth(o.cut.k)} cut, on ${o.cut.name.replace(/^The /, 'the ')}, ${ordinal(P.place)} of ${race.runners.length}${best < P.place - 3 ? `, after being ${ordinal(best)} at one point` : ''}.`;
+  return `You went out at the ${nth(o.cut.k)} cut, ${whereCut(o.cut)}, ${ordinal(P.place)} of ${race.runners.length}${best < P.place - 3 ? `, after being ${ordinal(best)} at one point` : ''}.`;
 }
 
 /** What comes and goes over the picture. */
@@ -101,15 +113,15 @@ export class CutHud {
     /** @type {HTMLElement | null} */ this.warn = null;
     /** @type {HTMLElement | null} */ this.photo = null;
     this.until = 0; this.seen = 0; // (how many are out: each one new is looked at once, for a photo)
-    this.of = $('#c-of', root); this.ofN = 0;
+    this.of = $opt('#c-of', root); /** several people on one screen: their panels say it */ this.many = race.humans.length > 1 && !race.online; this.ofN = 0;
   }
   /** each frame, before the console is written @param {Runner | null} P @param {Runner} f whoever the camera is on @param {boolean} watching */
   update(P, f, watching) {
     const R = asCut(this.race), me = watching || !P ? f : P, n = R.fieldOf(P ?? f);
-    if (n !== this.ofN) { this.ofN = n; this.of.textContent = `of ${n}`; }
-    this.show(!watching && P && !P.done ? this.short(R, P) : '');
+    if (this.of && n !== this.ofN) { this.ofN = n; this.of.textContent = `of ${n}`; }
+    this.show(!watching && P && !P.done && !this.many ? this.short(R, P) : '');
     // (on a phone the photo would lie over your own runner: there it's for when you're out, or watching)
-    if (this.seen < R.outs.length) this.look(R, me, watching || !!P?.done || window.innerWidth > 1000);
+    if (this.seen < R.outs.length) this.look(R, me, watching || (!this.many && (!!P?.done || window.innerWidth > 1000)));
     if (this.photo && performance.now() > this.until) { this.photo.remove(); this.photo = null; }
   }
   /** how much a runner is worth watching: either side of the line of a cut, close to it @param {Runner} r */
