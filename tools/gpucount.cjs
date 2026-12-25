@@ -222,7 +222,8 @@ function patch(seed) {
 
 (async () => {
   await new Promise((r) => (srv.listening ? r() : srv.once('listening', r)));
-  const b = await chromium.launch(), all = [];
+  // (--canvas gpu, under xvfb-run: 2D canvases drawn the way a GPU draws them, by a software one; headless, the processor draws them)
+  const b = await chromium.launch(opt('canvas', '') === 'gpu' ? { headless: false, channel: 'chromium', args: ['--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--use-gl=angle', '--use-angle=swiftshader'] } : {}), all = [];
   for (const course of opt('course', 'vcp,mtsac,crystal').split(',')) for (const size of opt('size', 'desk,phone').split(',')) {
     const cx = await b.newContext(SIZE[size]), pg = await cx.newPage(), errs = [];
     pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
