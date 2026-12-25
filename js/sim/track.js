@@ -34,14 +34,21 @@ export function gradeFactor(g, upK, downK) {
   return Math.max(0.84, 1 + ge * downK);
 }
 
-/** Elevation at lap meter p, eased between the keypoints. @param {Course} course @param {number} p */
+/** the elevation last asked about, whether its keypoints are in order, and the stretch the answer was in */
+let lastE = /** @type {Course['elev'] | null} */ (null), inOrder = false, lastK = 0;
+/**
+ * Elevation at lap meter p, eased between the keypoints. (Asked for meter after meter: the search goes on from the last
+ * stretch, where p is past its start and so past every stretch before it.) @param {Course} course @param {number} p
+ */
 export function elevAtLap(course, p) {
   const e = course.elev;
-  for (let k = 0; k < e.length - 1; k++) {
-    const [x0, y0] = e[k], [x1, y1] = e[k + 1];
+  if (e !== lastE) { lastE = e; lastK = 0; inOrder = e.every((x, i) => !i || x[0] >= e[i - 1][0]); }
+  for (let k = inOrder && lastK < e.length && p > e[lastK][0] ? lastK : 0; k < e.length - 1; k++) {
+    const x0 = e[k][0], x1 = e[k + 1][0];
     if (p >= x0 && p <= x1) {
+      lastK = k;
       const t = (p - x0) / (x1 - x0 || 1);
-      return lerp(y0, y1, lerp(t, smooth(t), 0.65));
+      return lerp(e[k][1], e[k + 1][1], lerp(t, smooth(t), 0.65));
     }
   }
   return e[e.length - 1][1];

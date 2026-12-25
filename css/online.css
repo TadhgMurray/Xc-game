@@ -77,3 +77,18 @@
 .mp-list.teams li .mp-move + .mp-state { margin-left: 0; }
 .mp-list.teams li .mp-lrow { flex: 1 1 auto; }
 .mp-tpeople { font-size: 14px; line-height: 1.35; }
+
+/* chat over a guillotine race, for those out of it */
+.race-chat { position: absolute; right: 12px; bottom: calc(var(--console-h, 150px) + 10px); z-index: 6; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; width: min(340px, 60vw); pointer-events: none; }
+.race-chat .cbtn, .race-chat input { pointer-events: auto; }
+.race-chat .cbtn { min-height: 40px; flex: none; background: var(--board); }
+.rc-log p { margin: 0 0 3px; background: var(--board); color: #fff; padding: 4px 9px; font: 500 14px/1.3 var(--text); overflow-wrap: anywhere; }
+.rc-log p.me b { color: var(--gold); }
+.rc-say { display: flex; gap: 6px; width: 100%; }
+.rc-say[hidden], .race-chat [data-rc][hidden], .race-chat.read [data-rc] { display: none; }
+.rc-say input { flex: 1 1 auto; min-width: 0; min-height: 40px; font-size: 16px; padding: 4px 10px; }
+@media (max-width: 900px) {
+  .race-chat { gap: 14px; }
+  .hud:has(.race-chat:not(.read)) .ticker { max-width: calc(100vw - 100px); }
+}
+@media (max-width: 700px) { .race-chat { width: calc(100vw - 24px); } .hud:has(.rc-say:not([hidden])) .ticker { display: none; } }

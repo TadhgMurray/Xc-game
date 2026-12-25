@@ -10,6 +10,9 @@ import {
   LOCKSTEP_DT, raceChecksum, encodeLockstepFrame,
 } from '../net/protocol.js';
 import { holdCtrls, hostLockStep, lockStep } from '../net/lockstep.js';
+import { cutsOf, hear, nothingTold, putBack, takeCuts } from '../net/cutSync.js';
+import { outHtml } from './cutHud.js';
+import { raceChat } from './raceChat.js';
 
 /**
  * @typedef {{ effort: number, steer?: number, surge: boolean, follow: boolean, auto: boolean, touched?: boolean,
@@ -19,7 +22,7 @@ import { holdCtrls, hostLockStep, lockStep } from '../net/lockstep.js';
  *   isPlayer?: boolean, s: number, l: number, lt: number, v: number, w: number, vEq: number, target: number,
  *   contact: number, bonks: number, ph: { vmax: number, dprime: number }, done: boolean, place: number, curPlace: number, time: number,
  *   fall: Fall | null, bonk: boolean, blocked: boolean, draft: boolean, lean: number, dipAt: number | null, nj: number,
- *   splits: number[], kmPlace: number[], team?: { short?: string } }} Runner
+ *   splits: number[], kmPlace: number[], team?: { short?: string }, out?: import('../sim/guillotine.js').Out | null }} Runner
  * @typedef {import('../sim/types.js').LogEvent} RaceEvent
  * @typedef {{ churn(a: number, b: number, l: number): void, widthAt(s: number): number, idx(s: number): number,
  *   cost(s: number, ph: Runner['ph'], l: number): number, draftK: number[] }} Track
@@ -27,18 +30,19 @@ import { holdCtrls, hostLockStep, lockStep } from '../net/lockstep.js';
  *   t: number, D: number, done: boolean, localId: string, online?: boolean, track: Track, steeple?: { jumps: { at: number }[] } | null,
  *   splitAt: number[], passT: number[], weather?: { step(dt: number): void }, course: { track?: boolean, country?: string },
  *   step(dt: number): void, log(text: string, type: import('../sim/types.js').LogType, r: Runner): void, standings(): Runner[],
- *   defaultEffort(r: Runner): number }} NetRace
+ *   defaultEffort(r: Runner): number, cuts?: import('../sim/guillotine.js').Cut[] | null }} NetRace
  * @typedef {{ spectating?: boolean, ended?: boolean, paused?: boolean, turnPaused?: boolean, speed: number, countdown?: number }} RaceState
  * @typedef {{ classList: DOMTokenList, appendChild(n: Node): Node, querySelector?: (sel: string) => HTMLElement | null }} Root
  * @typedef {{ root: Root, state: RaceState, app: { toast(s: string): void }, setSpeed(v: number, b: boolean): void,
  *   overlay(html: string): HTMLElement, closeOverlay(): void, end(): void, cleanup(): void }} Api
- * @typedef {{ pid: string, lobby: { rid: number }, on(ev: string, f: (...a: never[]) => void): () => void,
- *   sendSnap(m: unknown): void, sendInput(m: unknown): void, finish(f: unknown): void }} Sess
+ * @typedef {{ pid: string, lobby: { rid: number, chat?: Line[] }, chat?: Line[], say(t: string): boolean, on(ev: string, f: (...a: never[]) => void): () => void,
+ *   sendSnap(m: unknown): void, sendInput(m: unknown): void, finish(f: unknown, cut?: number[]): void }} Sess
+ * @typedef {{ p: string, nm: string, t: string }} Line
  * @typedef {{ host: boolean, onLeave?: () => void, onLobby?: (() => void) | null, outLabel?: string }} NetOpts
  * @typedef {{ attach(a: Api): void, onKey(e: KeyboardEvent): boolean, keysHtml(): string,
  *   evText(ev: RaceEvent): string | null, menu(): void, cleanup(): void, frame?: (dt: number) => void,
  *   canFinish?: () => boolean, doneHtml?: () => string | null, ended?: () => void, onGo?: () => boolean,
- *   advance?: (dt: number) => void }} NetHooks
+ *   advance?: (dt: number) => void, spectate?: () => void }} NetHooks
  * @typedef {{ race: NetRace, S: Sess, host: boolean, onLeave?: () => void, onLobby: (() => void) | null,
  *   outLabel: string, me: Runner | null, rid: number, held: import('../net/lockstep.js').Held[], api: Api | null,
  *   offs: (() => void)[], timers: ReturnType<typeof setInterval>[], H: NetHooks }} Net
@@ -51,7 +55,7 @@ import { holdCtrls, hostLockStep, lockStep } from '../net/lockstep.js';
  * @typedef {LockMode | SnapMode} SyncMode
  * @typedef {{ mode: SyncMode, fin: Map<number, Fin>, started: boolean,
  *   inAcc: number, inQuiet: number, inRepeat: number, lastInput: string, effortSet: boolean,
- *   dipSends: number, passK: Int32Array, gone: boolean, t0: number, snapAt: number }} Guest
+ *   dipSends: number, passK: Int32Array, told: import('../net/cutSync.js').Told, gone: boolean, t0: number, snapAt: number }} Guest
  * @typedef {{ acc: number, simAcc: number, tick: number, q: number, fast: boolean, lastCtrl: Map<number, string>,
  *   changes: LockChange[], snapUntil: number, seq: WeakMap<object, number>, nextSeq: number,
  *   cdSent: number, spSent: number, lastFrameTick: number }} Out
@@ -72,6 +76,8 @@ const every = (fn, ms) => {
 };
 /** @param {{ done: boolean }} race */
 const over = (race) => race.done;
+/** @param {NetRace} race @returns {import('../sim/guillotine.js').CutRace} */
+const asCut = (race) => /** @type {import('../sim/guillotine.js').CutRace} */ (/** @type {unknown} */ (race));
 /** @param {Net} N */
 const A = (N) => /** @type {Api} */ (N.api);
 /** @param {Api} api @param {string} sel */
@@ -105,6 +111,7 @@ export function netHooks(raceIn, session, { host, onLeave, onLobby = null, outLa
       a.root.classList.add('mp-net', host ? 'mp-host' : 'mp-guest');
       a.setSpeed(2, false);
       if (host) attachHost(N); else attachGuest(N);
+      if (race.cuts && !me) chat(N);
       const pb = find(a, '#h-pause'); if (pb) { pb.textContent = 'Leave'; pb.title = 'Leave the race (Esc)'; }
     },
     /** @param {KeyboardEvent} e */
@@ -113,6 +120,7 @@ export function netHooks(raceIn, session, { host, onLeave, onLobby = null, outLa
     /** @param {RaceEvent} ev */
     evText: (ev) => ((ev.type === 'player' && ev.who && ev.who !== race.localId) || (ev.net && (ev.type === 'weather' || ev.type === 'info')) ? null : ev.text),
     menu: () => menu(N),
+    ...(race.cuts ? { spectate: () => chat(N) } : {}),
     cleanup() {
       for (const f of N.offs) f(); N.offs.length = 0;
       for (const t of N.timers) clearInterval(t); N.timers.length = 0;
@@ -121,6 +129,29 @@ export function netHooks(raceIn, session, { host, onLeave, onLobby = null, outLa
     },
   });
   return N.H;
+}
+
+/** @type {WeakSet<Net>} */
+const chatting = new WeakSet();
+/** Chat, for those out of a guillotine race; those only watching it can read it. @param {Net} N */
+function chat(N) {
+  const { S } = N, hud = find(A(N), '.hud');
+  if (!hud || chatting.has(N)) return;
+  chatting.add(N);
+  const box = raceChat(hud, { pid: S.pid, say: N.me ? (t) => S.say(t) : null, toast: (s) => A(N).app.toast(s) });
+  box.lines(S.chat ?? S.lobby.chat ?? []);
+  N.offs.push(S.on('chat', /** @param {Line[]} log */ (log) => { box.lines(log); }), () => { box.remove(); chatting.delete(N); });
+  let last = '';
+  if (!N.host) {
+    N.offs.push(S.on('lobby', /** @param {{ chat?: Line[] }} L */ (L) => {
+      const k = JSON.stringify(L.chat ?? []);
+      if (k !== last) { last = k; box.lines(L.chat ?? []); }
+    }));
+  }
+}
+/** The card when you're out: the host can skip to the results once nobody who plays is left. @param {Net} N @param {boolean} skip */
+function outCard({ me }, skip) {
+  return outHtml(/** @type {import('../sim/types.js').Runner} */ (/** @type {unknown} */ (me)), { skip, note: 'You can watch the rest, follow anyone and chat.' });
 }
 
 /** @param {Net} N */
@@ -195,9 +226,10 @@ function attachHost(N) {
   };
   H.doneHtml = () => {
     const left = race.humans.filter((r) => !r.done && r !== me);
+    if (me?.out) return outCard(N, !left.length);
     return left.length && me ? meCard(me, `Waiting for ${left.map((r) => esc(nameOf(r))).join(', ')}. Results come up when every player is in.`) : null;
   };
-  H.ended = () => { S.finish(finOf(race)); };
+  H.ended = () => { S.finish(finOf(race), race.cuts ? cutsOf(asCut(race)) : undefined); };
 }
 
 /** @param {Net} N @param {Out} out @param {number} cd @param {number} sp */
@@ -208,15 +240,16 @@ function sendSnapshot(N, out, cd, sp) {
     if (n == null) out.seq.set(e, (n = out.nextSeq++));
     return [n, Math.round(e.t * 1000), e.type, e.who ?? '', e.text];
   });
-  const fin = out.q % 5 === 0 ? finOf(race) : finOf({ finishers: race.finishers.filter((r) => r.time > race.t - 4) });
-  S.sendSnap(encodeSnapBin(race, { rid, q: out.q, cd, sp, fin, ev }));
+  const all = out.q % 5 === 0, fin = all ? finOf(race) : finOf({ finishers: race.finishers.filter((r) => r.time > race.t - 4) });
+  S.sendSnap(encodeSnapBin(race, { rid, q: out.q, cd, sp, fin, ev, cut: race.cuts ? cutsOf(asCut(race), all) : null }));
 }
 
 /** @param {Net} N @param {Out} out @param {number} dt */
 function hostSend(N, out, dt) {
   const { race } = N, api = A(N), st = api.state;
   out.acc += dt * 1000;
-  if (!out.fast && race.humans.every((r) => r.done) && !race.done) {
+  // (with every player out of a guillotine race it goes on at its pace: they may be watching, and the host can skip)
+  if (!out.fast && !race.done && race.humans.every((r) => r.done) && !race.humans.every((r) => r.out)) {
     out.fast = true;
     if (st.speed < 8) api.setSpeed(8, false);
   }
@@ -254,13 +287,13 @@ function attachGuest(N) {
   const G = {
     mode: { kind: 'lockstep', tick: 0, hostTick: -1, cd: 0, sp: 0, acc: 0, changes: new Map(), ck: new Map() },
     fin: new Map(), started: false, inAcc: 0, inQuiet: 0, inRepeat: 0, lastInput: '', effortSet: false, dipSends: 0,
-    passK: new Int32Array(race.runners.length).fill(-1), gone: false, t0: performance.now(), snapAt: 0,
+    passK: new Int32Array(race.runners.length).fill(-1), told: nothingTold(), gone: false, t0: performance.now(), snapAt: 0,
   };
   api.state.paused = true;
   N.offs.push(S.on('snap', /** @param {unknown} m */ (m) => { onWire(N, G, m); }));
-  N.offs.push(S.on('lobby', /** @param {{ rid: number, ph: string, res?: { fin: number[] } }} L */ (L) => {
+  N.offs.push(S.on('lobby', /** @param {{ rid: number, ph: string, res?: { fin: number[], cut?: number[] } }} L */ (L) => {
     if (race.done || G.gone || (L.rid === rid && L.ph === 'race')) return;
-    if (L.rid === rid && L.res) { setFin(G, L.res.fin); finishAll(race, G); }
+    if (L.rid === rid && L.res) { setFin(G, L.res.fin); hear(G.told, L.res.cut ?? []); finishAll(race, G); }
     if (!over(race) && (L.rid !== rid || !L.res)) {
       called(N, G, 'The race is over', 'The host\'s game has moved on from this race. Here\'s how it stood.', true);
     }
@@ -283,7 +316,7 @@ function attachGuest(N) {
   }
   H.onGo = () => { api.closeOverlay(); if (!G.started) waiting(N, G); return true; };
   H.canFinish = () => { api.app.toast('The race ends when the host\'s race ends.'); return false; };
-  H.doneHtml = () => me && meCard(me, 'Results come up when the race is over.');
+  H.doneHtml = () => (me?.out ? outCard(N, false) : null) ?? (me && meCard(me, 'Results come up when the race is over.'));
   H.advance = (dt) => { advance(N, G, dt); };
 }
 
@@ -316,6 +349,7 @@ function onSnapFrame(N, G, mode, s) {
   const snap = /** @type {Snap} */ ({ ...s, at: (G.snapAt = performance.now()) });
   mode.buf.push(snap); if (mode.buf.length > 40) mode.buf.shift();
   if (s.f) setFin(G, s.f);
+  if (N.race.cuts) { hear(G.told, s.c); putBack(asCut(N.race), G.told, (r) => readFlags(s.r[r.idx * PER + 4]).done, s.t); }
   for (const e of s.ev) {
     if (e.seq <= mode.lastSeq) continue;
     mode.lastSeq = e.seq;
@@ -453,6 +487,7 @@ function place(N, G, sp) {
   const { race, me } = N, prevT = race.t;
   race.t = Math.max(race.t, sp.playT);
   for (const x of race.runners) placeOne(race, G, x, sp);
+  if (race.cuts) takeCuts(asCut(race), G.told);
   if (me) {
     const T = race.track, s = Math.max(0, me.s);
     me.vEq = me.v * T.cost(s, me.ph, me.l - T.widthAt(s) / 2) * (me.draft ? T.draftK[T.idx(s)] : 1);
@@ -510,7 +545,8 @@ function tally(race, G, x, i, prevT) {
 function finishAll(race, G) {
   for (const x of race.runners) { const F = G.fin.get(x.idx); if (F && !x.done) finish(race, x, F); }
   race.finishers.sort((p, q) => p.place - q.place);
-  if (race.finishers.length === race.runners.length) race.done = true;
+  if (race.cuts) { race.t = Math.max(race.t, ...[...G.told.outs.values()].map((o) => o.t)); takeCuts(asCut(race), G.told); }
+  if (race.runners.every((r) => r.done)) race.done = true;
 }
 
 /** @param {Net} N @param {Guest} G @param {number} dt */
@@ -551,6 +587,7 @@ function hostLeft(N, G, lobbyOn) {
 
 /** @param {NetRace} race @param {Runner} r */
 function toGo(race, r) {
+  if (r.out) return `Out at cut ${r.out.cut.k}`;
   if (r.done) return fmtTime(r.time);
   const m = race.D - r.s;
   if (race.course.track) return `${Math.max(0, Math.round(m))} m to go`;

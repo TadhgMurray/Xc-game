@@ -667,6 +667,12 @@ export const meetForecastFor = (d, meet) =>
 
 /** @param {Dynasty} d @param {DMeet} meet */
 export function buildMeet(d, meet) {
+  const race = new Race(meetSetup(d, meet));
+  race.tallyTeam(d.team.id); // for the results page: each runner's race in a line (sim/moments.js)
+  return race;
+}
+/** the race, all but built: who runs, where and how far @param {Dynasty} d @param {DMeet} meet */
+export function meetSetup(d, meet) {
   const rng = new RNG(d.seed + d.season * 1013 + d.wi * 37 + 3);
   const divKey = divOf(d), course = courseFor(meet.course);
   const dist = meet.champDist && d.sex === 'M' ? 10000 : raceDistance(course, divKey);
@@ -687,10 +693,8 @@ export function buildMeet(d, meet) {
     region: local ? d.region : null, strength: d.strength, best, include: [{ team: d.team, athletes: seven, extra }],
     exclude: [d.team.id], ...opts });
   const field = makeField(rng, cfg);
-  const race = new Race({ course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: [],
-    scoring: scoringFor(d.tier), meetName: meet.name, forecast: meetForecastFor(d, meet) ?? undefined });
-  race.tallyTeam(d.team.id); // for the results page: each runner's race in a line (sim/moments.js)
-  return race;
+  return { course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: [],
+    scoring: scoringFor(d.tier), meetName: meet.name, forecast: meetForecastFor(d, meet) ?? undefined };
 }
 /**
  * High school: who's at the meet. The early meets draw on the state and the region; the

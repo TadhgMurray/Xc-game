@@ -2,7 +2,7 @@
 
 import { outHero, outLine } from './cutHud.js';
 import { nth } from '../sim/guillotine.js';
-import { cutReport, keepCuts } from '../game/cutBook.js';
+import { cutReport, keepCuts, yours } from '../game/cutBook.js';
 import { $, esc, fmtGap, fmtTime, ordinal, fmtPace } from '../util.js';
 import { eventName, xcDist } from '../data/courses.js';
 import { fullName, shortName } from '../sim/athlete.js';
@@ -130,7 +130,7 @@ export function raceReport(race, myTeam = null) {
   const faders = race.events.filter((/** @type {{ type: string }} */ e) => e.type === 'bonk').slice(0, 2)
     .flatMap((e) => race.runners.find((r) => r.ath.id === e.who) ?? []);
   if (faders.length) out.push(`${faders.map((r) => `${shortName(r.ath)} (${ordinal(r.place)})`).join(' and ')} went out too fast.`);
-  const P = race.player;
+  const P = yours(race);
   if (P) {
     out.push(yourLine(race, P));
     const theirs = P !== W && W.jumps ? `, ${shortName(W.ath)} ${W.jumps.lost.toFixed(1)}` : '';
@@ -174,7 +174,7 @@ function paceFn(race, pu) {
 /** @param {Race} race @param {ResultsOpts} o */
 function sheetOf(race, o) {
   const res = race.results(), W = res[0].r, myTeam = o.myTeam ?? null;
-  const P = race.player ?? (o.focusId ? race.runners.find((r) => r.ath.id === o.focusId && r.time != null) ?? null : null);
+  const P = yours(race) ?? (o.focusId ? race.runners.find((r) => r.ath.id === o.focusId && r.time != null) ?? null : null);
   const pu = race.course.country === 'USA' ? 'mi' : 'km';
   let rr = null;
   if (!race.cuts) try { rr = (race._ratings ??= rateRace(race)); } catch (e) { console.warn('ratings', e); }

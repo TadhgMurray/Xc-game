@@ -47,7 +47,10 @@ export function newsFor(race, P) {
     const s = secs((live[k].s - P.s) / v);
     out.gap = n > 1 ? `Group of ${n}, ${s} up.` : `${nameOf(live[k])} is ${s} up.`;
     if (k - n < 0) out.gap = n > 1 ? `The leaders are ${s} up, ${n} of them.` : `${nameOf(live[k])} leads, ${s} up.`;
-  } else if (k < 0 && i > 0) out.gap = `You're ${ordinal(i + 1)}, and you're with the leaders.`;
+  } else if (k < 0 && i > 0) { // (nobody's away: well back in it, how far to the front)
+    const s = (live[0].s - P.s) / v;
+    out.gap = i < 10 && s < SEEN ? `You're ${ordinal(i + 1)}, and you're with the leaders.` : `You're ${ordinal(i + 1)}. It's all one pack, ${secs(s)} to the front.`;
+  }
   const weak = (/** @type {Runner} */ r) => r.bonk || r.w < 0.15 * r.ph.dprime;
   const ahead = live.slice(Math.max(0, i - 8), Math.max(0, i)).reverse().find((r) => weak(r) && r.teamId !== P.teamId && r.s - P.s < 80);
   if (ahead) out.hurt = `${nameOf(ahead)} is hurting. Go get ${him}.`;
