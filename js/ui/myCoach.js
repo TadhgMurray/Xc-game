@@ -16,8 +16,8 @@ export function coachPicker(race) {
 }
 
 export class CoachCall {
-  /** @param {HTMLElement} root the race screen */
-  constructor(root) { this.root = root; this.text = ''; /** @type {HTMLElement | null} */ this.el = null; }
+  /** @param {HTMLElement} root the race screen @param {string} [who] whose words they are */
+  constructor(root, who = 'Coach') { this.root = root; this.who = who; this.text = ''; /** @type {HTMLElement | null} */ this.el = null; }
   /** @param {string} text '' for nothing */
   show(text) {
     if (text === this.text) return;
@@ -25,7 +25,7 @@ export class CoachCall {
     this.el?.remove(); this.el = null;
     if (!text) return;
     const el = document.createElement('div');
-    el.className = 'coach-call'; el.innerHTML = `<b>Coach</b> ${esc(text)}`;
+    el.className = 'coach-call'; el.innerHTML = `<b>${this.who}</b> ${esc(text)}`;
     $('.hud', this.root).appendChild(el); this.el = el;
   }
 }
