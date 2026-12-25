@@ -4,7 +4,8 @@
 // overhead steel truss pedestrian bridge, Gateway Parking Structure, Reservoir Hill radio tower,
 // and video-accurate tree groves.
 
-import { shade } from '../util.js';
+import { clamp, hexInt, shade } from '../util.js';
+import { PixelImage } from './pixelImage.js';
 import { rnd as H1 } from './pixelGround.js';
 import { SIDE } from './sceneryShared.js';
 import { onOval, ovalAround } from '../sim/plan.js';
@@ -400,11 +401,12 @@ export function mtsacGeometry(v) {
 
 const SHRUB = [['#3c4630', '#55603f', '#6f7a52', '#8c9268'], ['#454a34', '#5f6441', '#7c7f57', '#9c9a72'],
   ['#2f3d2c', '#465a3c', '#5f7450', '#7a8a62']];
-/** @typedef {{ s: number, side: number, off: number, sz: number, r: number, L: Float64Array }} Shrub how far along, which
+/** @typedef {{ s: number, side: number, off: number, sz: number, r: number, L: Float64Array,
+ * pic?: { nc: number, nr: number, sun: number, im: PixelImage } }} Shrub pic: its picture as last drawn (shrubPic); how far along, which
  * side, meters off the edge, size, a random, and L its outline: three overlapping mounds of their own middles, widths
  * and heights (one dome cut in columns was a box with a flat top and straight sides) */
 /** @param {[number, number, number, number, number]} o @returns {Shrub} */
-function shrubOf([s, side, off, sz, r]) {
+export function shrubOf([s, side, off, sz, r]) {
   const L = new Float64Array(9);
   for (let n = 0; n < 3; n++) {
     L[n * 3] = (H1(r * 977 + n, 71) - 0.5) * 0.9; L[n * 3 + 1] = 0.45 + H1(r * 977 + n, 72) * 0.4;
@@ -412,10 +414,43 @@ function shrubOf([s, side, off, sz, r]) {
   }
   return { s, side, off, sz, r, L };
 }
+/** how many cells high a shrub is at column i of NC, its rows NR of them @param {Shrub} o @param {number} i @param {number} NC @param {number} NR */
+function rowsOf({ r, L }, i, NC, NR) {
+  const u = (i + 0.5) / NC * 2 - 1;
+  let h = 0; // (its outline's height at u across it, -1 to 1)
+  for (let n = 0; n < 9; n += 3) { const z = (u - L[n]) / L[n + 1]; if (z * z < 1) h = Math.max(h, L[n + 2] * Math.sqrt(1 - z * z)); }
+  return Math.round(NR * h * (0.85 + 0.3 * H1(Math.round(i * 40 / NC) + r * 97, 77)));
+}
+/** which of its four colors the cell j up column i is @param {number} r @param {number} i @param {number} j @param {number} rows
+ * @param {number} NC @param {number} sun */
+// eslint-disable-next-line max-params -- called a few hundred times a shrub
+function cellOf(r, i, j, rows, NC, sun) {
+  const t = (j + 0.5) / Math.max(1, rows), row = Math.round(j * 40 / NC), col = Math.round(i * 40 / NC);
+  const lit = ((i + 0.5) / NC * 2 - 1) * sun * 0.9 + t * 1.3 + (H1((col >> 1) * 31 + (row >> 1), 78 + r) - 0.5) * 0.7;
+  return Math.max(0, Math.min(3, Math.round(0.6 + lit)));
+}
+/** a color as a pixel @param {string} c */
+const px = (c) => { const n = hexInt(c); return ((n >> 16) | (n & 0xff00) | ((n & 255) << 16) | 0xff000000) >>> 0; };
+/** a shrub's picture, a pixel a cell, in its own colors @param {Shrub} o @param {number} NC @param {number} NR @param {number} sun */
+function shrubPic(o, NC, NR, sun) {
+  const R = Array.from({ length: NC }, (_, i) => rowsOf(o, i, NC, NR)), H = Math.max(1, ...R), P = new Uint32Array(NC * H);
+  const pal = SHRUB[Math.floor(o.r * 3)], C = pal.map(px), foot = px(shade(pal[0], -0.2));
+  for (let i = Math.round(NC * 0.1); i < Math.round(NC * 0.9); i++) P[(H - 1) * NC + i] = foot;
+  for (let i = 0; i < NC; i++) for (let j = 0; j < R[i]; j++) P[(H - 1 - j) * NC + i] = C[cellOf(o.r, i, j, R[i], NC, sun)];
+  return { nc: NC, nr: NR, sun, im: new PixelImage(NC, H, P) };
+}
+/** whether none of the first n edges of cells c pixels wide is within a hair of a pixel's middle, where the graphics card
+ * could put the pixel in the other cell @param {number} c @param {number} n */
+function clear(c, n) {
+  const t = 0.002 + 0.002 * c;
+  for (let i = 1; i <= n; i++) { const e = i * c, f = e - Math.floor(e) - 0.5; if (f > -t && f < t) return false; }
+  return true;
+}
 /** a shrub's four colors in the haze */ const SHRUB_FOG = ['', '', '', ''];
 /** A chaparral shrub: a low ragged mound of gray-green, its own shadow at its foot.
  * @param {View} v @param {Ctx} ctx @param {Shrub} o @param {Fog} fog */
-function drawShrub(v, ctx, { s, side, off, sz, r, L }, fog) {
+export function drawShrub(v, ctx, o, fog) {
+  const { s, side, off, sz, r } = o;
   const q = v.spot(s), p = v.pt(q, side * (v.hw(s) + off), 0);
   if (!p || p.d < 11) return; // never a wall of leaf blocks right at the lens
   // in whole device pixels, the transform taken off, so cells never blur or seam
@@ -423,30 +458,29 @@ function drawShrub(v, ctx, { s, side, off, sz, r, L }, fog) {
   const k = p.k * A, w = Math.max(1, sz * 1.5 * k), h = Math.max(1, sz * 0.95 * k), pal = SHRUB[Math.floor(r * 3)];
   const x0 = Math.round(m.a * p.x + m.e - w / 2), y0 = Math.round(m.d * p.y + m.f);
   if (x0 + w + 2 < 0 || x0 - 2 > ctx.canvas.width) return; // (off to the side)
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   // a fixed grid of cells scaled to the shrub, so its pattern never reshuffles as it comes nearer;
   // up close the cells stay small rather than growing into blocks
   const sun = v.sc.sunDir || 1, NC = Math.max(4, Math.min(40, Math.round(w / Math.max(1, A)))), cw = w / NC;
-  const NR = Math.max(2, Math.round(NC * (h / w))), ch = h / NR;
+  const NR = Math.max(2, Math.round(NC * (h / w))), ch = h / NR, rec = /** @type {any} */ (ctx);
+  // into the 3D picture as one picture, a pixel a cell, kept while it has as many cells (each cell's edges fall on the
+  // same pixels as drawn a cell at a time below, but where one is all but on the middle of a pixel: then as below)
+  if (rec.isRec && v.glv?.hazed && v.glv.hazed.sky >= 0 && clear(cw, NC) && clear(ch, NR * 1.15 + 1)) {
+    if (o.pic?.nc !== NC || o.pic.nr !== NR || o.pic.sun !== sun) o.pic = shrubPic(o, NC, NR, sun);
+    const H = o.pic.im.height * ch, wi = Math.round(w), hi = Math.round(H); // (its edges on whole pixels, where a cell's are)
+    if (wi && hi) rec.hazed(o.pic.im, x0, y0 - hi, wi, hi, wi / w, 1 - hi / H, clamp(p.d / (fog.D ?? 1), 0, 1) * (fog.K ?? 0));
+    return;
+  }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   const X = (/** @type {number} */ i) => x0 + Math.round(i * cw), Y = (/** @type {number} */ j) => y0 - Math.round(j * ch);
   const fc = SHRUB_FOG;
   for (let i = 0; i < 4; i++) fc[i] = fog(pal[i], p.d);
   ctx.fillStyle = fog(shade(pal[0], -0.2), p.d);
   ctx.fillRect(X(Math.round(NC * 0.1)), Y(1), X(Math.round(NC * 0.9)) - X(Math.round(NC * 0.1)), Y(0) - Y(1));
-  /** its outline's height at u across it (-1 to 1) @param {number} u */
-  const prof = (u) => {
-    let h = 0;
-    for (let n = 0; n < 9; n += 3) { const z = (u - L[n]) / L[n + 1]; if (z * z < 1) h = Math.max(h, L[n + 2] * Math.sqrt(1 - z * z)); }
-    return h;
-  };
   for (let i = 0; i < NC; i++) {
-    const u = (i + 0.5) / NC * 2 - 1, col = Math.round(i * 40 / NC);
-    const rows = Math.round(NR * prof(u) * (0.85 + 0.3 * H1(col + r * 97, 77)));
+    const rows = rowsOf(o, i, NC, NR);
     let j0 = 0, c0 = -1; // (cells of one color in a column drawn as one)
     for (let j = 0; j < rows; j++) {
-      const t = (j + 0.5) / Math.max(1, rows), row = Math.round(j * 40 / NC);
-      const lit = u * sun * 0.9 + t * 1.3 + (H1((col >> 1) * 31 + (row >> 1), 78 + r) - 0.5) * 0.7;
-      const cc = Math.max(0, Math.min(3, Math.round(0.6 + lit)));
+      const cc = cellOf(r, i, j, rows, NC, sun);
       if (cc === c0) continue;
       if (c0 >= 0) { ctx.fillStyle = fc[c0]; ctx.fillRect(X(i), Y(j), X(i + 1) - X(i), Y(j0) - Y(j)); }
       c0 = cc; j0 = j;

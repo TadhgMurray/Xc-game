@@ -262,3 +262,5 @@ await import('./ahead.test.js');
 await import('./runOut.test.js');
 // and an online one, which the others hear of meanwhile (ui/multiNet.js)
 await import('./hold.test.js');
+// what stands still in the behind view, drawn by the graphics card (render/mtsacProps.js)
+await import('./still.test.js');

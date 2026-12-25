@@ -15,6 +15,7 @@
 // On a page not a whole number of art pixels wide the last column of them is only part covered, and holds something of the frame
 // before in the usual way; the palette pass, which looks at a pixel's neighbors, can carry that one column in. Those two are
 // counted apart.
+// --ways N --off NAME: the same, of the finished picture with GroundGL's NAME set to null (first) and as it is.
 //
 // The page is told it has a GPU, so it takes the way players' machines go (as perf.cjs does), and its WebGL calls are
 // really made. Every triangle sent for the ground and the sprites is read back from its buffers and drawn again here, in
@@ -243,14 +244,15 @@ function patch(seed) {
       k = 0; for (let i = 0; i < 40; i++) { S.filmStep(0); await nap(); }
     }, seed);
     if (+opt('ways', 0)) {
-      const r = await pg.evaluate(async ({ N, part }) => {
+      const r = await pg.evaluate(async ({ N, part, off }) => {
         const S = globalThis.__film.screen, sc = S.scene, race = S.race, D = race.track.D, nap = () => new Promise((r) => setTimeout(r, 0));
-        const v = sc.chase, f = () => sc.follow ?? race.player, out = { n: 0, px: 0, worst: 0, frames: 0, control: 0, edge: 0, at: [], ways: {}, copies: [0, 0], faded: 0, top: 0 };
+        const v = sc.chase, g = v.glv, part0 = off ? g[off] : null; if (off && !part0) throw new Error(`GroundGL has no ${off}`);
+        const f = () => sc.follow ?? race.player, out = { n: 0, px: 0, worst: 0, frames: 0, control: 0, edge: 0, at: [], ways: {}, copies: [0, 0], faded: 0, top: 0 };
         const rc = document.createElement('canvas'), rx = rc.getContext('2d', { willReadFrequently: true }), go = sc.oneGo;
         // (a sprite see-through is where two ways of laying it over the ground could round apart: how many there were)
         const push = v.glv.push; v.glv.push = function (...a) { if (a[3] < 1) out.faded++; return push.apply(this, a); };
         let cam = null, ord = []; const shot = (one) => {
-          if (one) delete sc.oneGo; else sc.oneGo = () => { sc.oneWay = 'off'; return false; };
+          if (off) g[off] = one ? part0 : null; else if (one) delete sc.oneGo; else sc.oneGo = () => { sc.oneWay = 'off'; return false; };
           Object.assign(v, cam); race.runners.forEach((r, i) => { r._ord = ord[i]; }); globalThis.__reseed(7); const c0 = v.glv.copies; S.draw(0); out.copies[+one] += v.glv.copies - c0; if (one) out.ways[sc.oneWay] = (out.ways[sc.oneWay] ?? 0) + 1;
           rc.width = sc.cv.width; rc.height = sc.cv.height; rx.drawImage(sc.cv, 0, 0); return new Uint32Array(rx.getImageData(0, 0, rc.width, rc.height).data.buffer);
         };
@@ -264,9 +266,9 @@ function patch(seed) {
           for (const [x, y] of [[a, b], [c, d]]) { const e0 = out.edge, m = diff(x, y); out.inEdge = (out.inEdge ?? 0) + out.edge - e0; out.frames++; out.px += x.length; out.n += m; out.worst = Math.max(out.worst, m); if (m) out.at.push([Math.round(f().s), m]); }
           await nap();
         }
-        delete sc.oneGo; delete v.glv.push; return out;
-      }, { N: +opt('ways', 0), part: opt('part', '0,1').split(',').map(Number) });
-      console.log(`${course} ${size}: ${r.frames} pictures the usual way and in one context: ${r.n} of ${r.px} pixels differ${r.n ? ` (by up to ${r.top}; ${r.inEdge} of them in the last two columns of art pixels), most ${r.worst} in one: ${JSON.stringify(r.at.slice(0, 12))}` : ''}; the usual way twice: ${r.control}; went ${JSON.stringify(r.ways)}; copies ${r.copies.join(' and ')}; see-through shapes ${r.faded}`);
+        delete sc.oneGo; delete v.glv.push; if (off) g[off] = part0; return out;
+      }, { N: +opt('ways', 0), off: opt('off', ''), part: opt('part', '0,1').split(',').map(Number) });
+      console.log(`${course} ${size}: ${r.frames} pictures ${opt('off', '') ? `without ${opt('off', '')} and with it` : 'the usual way and in one context'}: ${r.n} of ${r.px} pixels differ${r.n ? ` (by up to ${r.top}; ${r.inEdge} of them in the last two columns of art pixels), most ${r.worst} in one: ${JSON.stringify(r.at.slice(0, 12))}` : ''}; the usual way twice: ${r.control}; went ${JSON.stringify(r.ways)}; copies ${r.copies.join(' and ')}; see-through shapes ${r.faded}`);
       if (errs.length) console.log(`PAGE ERRORS (${course}): ${[...new Set(errs)].slice(0, 5).join(' | ')}`);
       await cx.close(); continue;
     }

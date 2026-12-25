@@ -5,7 +5,7 @@
 // stand by the course in chaseProps.js, the track's scenery in trackScenery.js.
 
 import { COPY_TEST } from './copyTest.js';
-import { clamp, mix, shade, RNG } from '../util.js';
+import { clamp, hexInt, mix, shade, RNG } from '../util.js';
 import { angDiff } from '../sim/plan.js';
 import { figuresOf } from '../sim/relay.js';
 import { elevAtLap } from '../sim/track.js';
@@ -47,7 +47,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
 // ---------------------------------------------------------------- types
 /** @typedef {import('./chasePlan.js').Arr} Arr */
 /** @typedef {[number, number, number]} Vec3 */
-/** @typedef {(col: string, d: number) => string} Fog */
+/** @typedef {((col: string, d: number) => string) & { D?: number, K?: number }} Fog */
 /** @typedef {{ x: number, y: number, tx: number, ty: number, k: number }} At a point on the course and its heading */
 /** @typedef {{ x: number, y: number, d: number, k: number }} Proj on screen: d its depth, k pixels a meter there */
 /** @typedef {{ a: At, z: number, s?: number }} Spot a point on the course, and the ground height there */
@@ -1389,6 +1389,8 @@ export class ChaseView {
     const fogK = 0.26 + 0.56 * thick;
     /** @type {Fog} */
     const fog = (col, d) => mix(col, th.sky[1], clamp(d / fogD, 0, 1) * fogK);
+    fog.D = fogD; fog.K = fogK; // (for what the shader pales: GroundGL.hazed)
+    if (this.glv?.hazed) this.glv.hazed.sky = hexInt(th.sky[1]);
     return { wxs, fogD, fogK, fog };
   }
   /** @param {CanvasRenderingContext2D} ctx @param {number} dt */

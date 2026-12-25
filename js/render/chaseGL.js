@@ -354,13 +354,17 @@ void main() {
 const SFS = `#version 300 es
 precision highp float;
 in vec2 vUV; in vec4 vC;
-uniform sampler2D t;
+uniform sampler2D t; uniform vec3 uSky;
 out vec4 o;
 void main() {
   vec4 c = texture(t, vUV);
   if (c.a < 0.5) discard;
+  // (HAZED and how much haze, for its alpha: a solid picture in its own colors, each paled into the sky here as mix() does)
+  if (vC.a > 1.5) { o = vec4(floor(mix(c.rgb * 255.0, uSky, vC.a - 2.0) + 0.5) / 255.0, 1.0); return; }
   o = vec4(c.rgb / c.a * vC.rgb, 1.0) * vC.a;
 }`;
+/** added to how much a picture is paled into the sky (0 to 1), as its alpha: the haze is then the shader's (SFS) */
+export const HAZED = 2;
 const SPR = 7; // numbers a sprite vertex: x, y, u, v, one over its distance, alpha, and its color (r, g, b: four bytes)
 /** Two triangles sharing an edge (nearly every shape is made of them: a rectangle, a fan) go as their four corners, once
  * each, drawn by a list of indices that never changes; a lone triangle as four, its last twice. */
@@ -392,6 +396,8 @@ export class GroundGL {
   // the sprites' atlas (sprites)
   /** copies of its picture onto the 2D canvas, and flushes, since it was made (js/ui/speedLog.js) */ copies = 0; flushes = 0;
   /** the ground drawn and not yet copied over (only in a test: copyTest.js) */ owed = false;
+  /** pictures paled by the shader (HAZED; null: each thing's colors worked out on the page, to compare: tools/gpucount.cjs)
+   * @type {{ sky: number } | null} sky: the haze's color (hexInt), this frame's */ hazed = { sky: 0 };
   /** the palette pass done here too, a trial (oneGL.js) @type {import('./oneGL.js').OneGL | null} */ one = null;
   atlasSz = 2048; atlasH = 2048; fno = 0; spx = 0; sn = 0;
   /** where the next goes @type {number} */ ax = 4; /** @type {number} */ ay = 0;
@@ -540,7 +546,7 @@ export class GroundGL {
   sprites() {
     const gl = this.gl, p = this.linked(this.sp0 ?? this.link(SVS, SFS));
     this.sprog = p;
-    this.su = { uSize: gl.getUniformLocation(p, 'uSize'), t: gl.getUniformLocation(p, 't') };
+    this.su = { uSize: gl.getUniformLocation(p, 'uSize'), t: gl.getUniformLocation(p, 't'), uSky: gl.getUniformLocation(p, 'uSky') };
     gl.useProgram(p); gl.uniform1f(gl.getUniformLocation(p, 'uB'), 255);
     this.svao = /** @type {WebGLVertexArrayObject} */ (gl.createVertexArray());
     gl.bindVertexArray(this.svao);
@@ -860,6 +866,7 @@ export class GroundGL {
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform2f(this.su.uSize, W, H);
+    { const k = this.hazed?.sky ?? 0; gl.uniform3f(this.su.uSky, k >> 16, (k >> 8) & 255, k & 255); }
     gl.activeTexture(gl.TEXTURE0); gl.uniform1i(this.su.t, 0);
     gl.bindVertexArray(this.svao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.sbuf);
@@ -2347,6 +2354,17 @@ export class RecCtx {
     T[0] = ax; T[1] = ay; T[2] = u0; T[3] = v0; T[4] = bx; T[5] = by; T[6] = u1; T[7] = v0; T[8] = cx; T[9] = cy; T[10] = u1; T[11] = v1;
     T[12] = ax; T[13] = ay; T[14] = u0; T[15] = v0; T[16] = cx; T[17] = cy; T[18] = u1; T[19] = v1; T[20] = qx; T[21] = qy; T[22] = u0; T[23] = v1;
     this.g.push(img, T, WHITE, this.globalAlpha, this.d, upright ? /** @type {any} */ (img) : null, null, 24);
+  }
+  /** a picture of solid colors, in the haze as if each of them were (HAZED): its left, top, width and height in canvas
+   * pixels (whole ones), how far across the picture its right side is and how far down its top (1 and 0, or a hair off), and
+   * how much haze @param {PixelImage} img @param {number} x @param {number} y @param {number} w @param {number} h
+   * @param {number} u @param {number} v @param {number} k */
+  // eslint-disable-next-line max-params -- called hundreds of times a frame
+  hazed(img, x, y, w, h, u, v, k) {
+    const T = TS, x1 = x + w, y1 = y + h;
+    T[0] = x; T[1] = y; T[2] = 0; T[3] = v; T[4] = x1; T[5] = y; T[6] = u; T[7] = v; T[8] = x1; T[9] = y1; T[10] = u; T[11] = 1;
+    T[12] = x; T[13] = y; T[14] = 0; T[15] = v; T[16] = x1; T[17] = y1; T[18] = u; T[19] = 1; T[20] = x; T[21] = y1; T[22] = 0; T[23] = 1;
+    this.g.push(img, T, WHITE, HAZED + k, this.d, /** @type {any} */ (img), null, 24);
   }
   /** @param {number} x @param {number} y @param {number} w @param {number} h */
   fillRect(x, y, w, h) {
