@@ -24,7 +24,6 @@ import { drawSpectatorFront } from './spectators.js';
 /** the drawing a description stands for @param {Spec} d @returns {DrawFine} */
 export function drawOf(d) {
   if (d.kind === 'b') return (x, X, Y) => drawRunnerBack(x, X, Y, d.k, phaseOf(d.at), d.look, d.kit, d.o);
-  // (from the side: only ever made on the page so far)
   if (d.kind === 's') return (x, X, Y) => { x.translate(X, Y); x.scale(d.k, -d.k); drawRunnerFigure(x, computePose(phaseOf(d.at), d.pose), d.look, d.kit, d.o); };
   return (x, X, Y) => drawSpectatorFront(x, X, Y, d.k, d.sp, d.tf, d.o);
 }
