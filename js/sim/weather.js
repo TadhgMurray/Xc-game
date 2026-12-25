@@ -158,7 +158,7 @@ export const SEASON = {
   colfax: [10.2, 11.5],
   salem: [14, 11],
   lockhaven: [12.9, 11.5],
-  fortdodge: [14.5, 9.5],
+  fortdodge: [15.6, 11],
   wingate: [11.5, 11],
   bostick: [7.5, 11.6],
   hereford: [12.5, 10.5],
