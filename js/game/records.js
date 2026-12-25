@@ -158,6 +158,8 @@ const REAL_ROWS = [
   ['slcrac', 'colW', 6000, 1146.6, 'Jane Hedengren (BYU)', 'Winning time, 2025 NCAA Division I Mountain Regional'],
   ['rutledge', 'colM', 10000, 1744.3, 'William Amponsah (West Texas A&M)', 'Winning time, 2023 NCAA Division II Championships'],
   ['rutledge', 'colW', 6000, 1170.1, 'Lindsay Cunningham (Winona State)', 'Winning time, 2023 NCAA Division II Championships'],
+  ['dreampark', 'colM', 8000, 1485.1, 'Peter LaRochelle (Haverford)', 'Winning time, 2023 NCAA Division III Metro Regional'],
+  ['dreampark', 'colW', 6000, 1301.9, 'Dale Leonard (Ramapo)', 'Winning time, 2023 NCAA Division III Metro Regional'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
