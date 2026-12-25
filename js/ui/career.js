@@ -417,7 +417,7 @@ function trialCard(c) {
 function runTrial(app, c, live) {
   const o = TL.trialNow(c);
   if (!o) { hub(app, c); return; }
-  const race = TL.buildTrial(c, o), rec = once(() => TL.recordTrial(c, o, race, live ? 'run' : 'sim'));
+  const race = TL.buildTrial(c, o), rec = once(() => TL.recordTrial(c, o, /** @type {any} */ (race), live ? 'run' : 'sim'));
   const onDone = () => { hub(app, c, { title: 'Time trial', lines: [rec()] }); }, on = { mode: /** @type {const} */ ('player'), myTeam: c.team.id, continueLabel: 'Back to the team' };
   if (live) { runRace(app, { race, ...on, onEnd: rec, onDone, onQuit: () => { void runOut(app, race).then(onDone); } }); return; }
   if (race.player?.ctrl) race.player.ctrl.auto = true;
@@ -427,8 +427,11 @@ function runTrial(app, c, live) {
 const onward = (app, c) => (c.mp ? undefined : (/** @type {Flash} */ race) => trainWeeks(app, c, true, race));
 /** What the results offer once the race is saved: the next one. @param {App} app @param {Career} c @param {ReturnType<typeof K.advanceWeek>} rep the race's week @param {string} st @param {Flash} race @returns {import('./results.js').NextUp} */
 function nextUp(app, c, rep, st, race) {
-  const o = c.mp ? null : CA.offer(CA.nextRace(c), CA.stopAt(c, rep, st), TR.planLine(c.plan));
-  return o && { ...o, go: () => trainWeeks(app, c, true, race) };
+  const why = CA.stopAt(c, rep, st), o = c.mp ? null : CA.offer(CA.nextRace(c), why, TR.planLine(c.plan));
+  if (!o) return null;
+  // (the week's question can be answered there and then; a time trial is run from the team's page)
+  const ask = why === 'question' && !TL.trialNow(c) ? TR.decisionCard(c, K.thisWeek(c)) : '';
+  return { ...o, go: () => trainWeeks(app, c, true, race), ask, pick: (b) => { WO.choose(c, b.dataset.trChoose ?? ''); K.saveCareer(c); } };
 }
 /** @param {App} app @param {Career} c @param {Meet} meet @param {boolean} live */
 function raceMeet(app, c, meet, live) {

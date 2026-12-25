@@ -175,6 +175,12 @@ table.h2h td small { font-size: 13px; }
   .band:has(.me-card) { padding-top: 10px; } .band-in:has(> .me-card) canvas.sprite { display: none; }
 }
 
+/* a question over the bar, on the results */
+.foot-ask { max-width: 1240px; max-height: 52vh; overflow: auto; margin: 0 auto 10px; color: var(--ink); }
+.foot-ask .decide { margin: 0; }
+#res-ask, .asking #res-ask { display: none; }
+@media (max-width: 760px), (max-height: 520px) { #res-ask { display: block; } .foot-bar:not(.asking) .foot-ask { display: none; } }
+
 /* the season's goal (ui/goal.js) */
 .goals { display: grid; gap: 12px; }
 .goals .plan { padding: 14px 16px; }
