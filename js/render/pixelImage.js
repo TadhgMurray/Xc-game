@@ -23,5 +23,17 @@ export class PixelImage {
     P.h = h;
     columns(P, px, w, h);
     this.prof = P;
+    // the box of what is drawn in it (columns bx0 to bx1, rows by0 to by1, the last of each not in it; bx1 0 if nothing
+    // is): over half a runner's or a fan's picture is empty around them, and only this need go to the GPU
+    let x0 = w, x1 = 0, y0 = h, y1 = 0;
+    for (let i = 0; i < w; i++) {
+      const t = P[2 * i];
+      if (t < 0) continue;
+      if (x0 === w) x0 = i;
+      x1 = i + 1;
+      if (t < y0) y0 = t;
+      if (P[2 * i + 1] >= y1) y1 = P[2 * i + 1] + 1;
+    }
+    this.bx0 = x0; this.bx1 = x1; this.by0 = y0; this.by1 = y1;
   }
 }
