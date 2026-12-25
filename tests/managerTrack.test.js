@@ -325,9 +325,11 @@ test('coach: saves from before job moves load with a reputation and a one-job ca
   assert.equal(M.loadDynasty().phase, 'recruit');
 });
 
-test('manager: a track meet simulated from the week page, a slice at a time behind the card, is the meet run in one go', async () => {
+test('manager: a track meet simulated from the week page, a slice at a time behind the card, is the meet run in one go', async (t) => {
   const MT = await import('../js/ui/managerTrack.js');
-  globalThis.window ??= { addEventListener() {}, removeEventListener() {} };
+  const win = globalThis.window, keep = Math.random;
+  t.after(() => { globalThis.window = win; Math.random = keep; });
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
   const bar = { style: {} }, m = { dataset: {}, classList: { add() {}, remove() {} }, querySelector: () => bar, firstElementChild: { focus() {} } };
   const app = { modal: () => m, closeModal() {} };
   const a = dyn({ tier: 'hs', sex: 'M', region: 'Northeast', team: HS_TEAMS.Northeast[0] });
@@ -338,7 +340,7 @@ test('manager: a track meet simulated from the week page, a slice at a time behi
     const e = M.current(a);
     M.advanceWeek(a); M.advanceWeek(b);
     if (e.type === 'meet' && !M.meetSkipped(a, e)) {
-      const keep = Math.random, seed = () => { const r = new RNG(50 + meets); Math.random = () => r.next(); }; // (a race's own seed is drawn as it is made)
+      const seed = () => { const r = new RNG(50 + meets); Math.random = () => r.next(); }; // (a race's own seed is drawn as it is made)
       seed(); const one = TM.simMeet(a, e.meet, 0.4);
       seed(); const cut = await MT.simMeet(app, b, M.current(b).meet); Math.random = keep;
       assert.deepEqual(cut, one); meets++;
