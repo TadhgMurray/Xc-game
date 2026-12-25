@@ -9,7 +9,7 @@
 // ground's own grid is the venue's land (aerialTerrain.js) where it has one, and past that the edge of the grid
 // carried on out to the haze.
 
-import { clamp, mix, shade } from '../util.js';
+import { clamp, hexInt, mix } from '../util.js';
 import { groundZ, gridZ, meshZ, drive } from './ground.js';
 import { terrainZ } from './aerialTerrain.js';
 import { GROUND_COL } from './aerialWorld.js';
@@ -653,6 +653,38 @@ export class GroundGL {
     this.boxes.push(x0, y0, x1, y1); this.profs.push(prof);
     const D = this.dirty;
     D[0] = Math.min(D[0], x0); D[1] = Math.min(D[1], y0); D[2] = Math.max(D[2], x1); D[3] = Math.max(D[3], y1);
+  }
+  /**
+   * A flat shape of one color, as push of its triangles (each its first corner and two next to each other), straight from
+   * its corners: x, y and distance each, m numbers of X.
+   * @param {ArrayLike<number>} X @param {number} m @param {ArrayLike<number>} c @param {number} alpha
+   */
+  fan(X, m, c, alpha) {
+    let x0 = X[0], y0 = X[1], x1 = x0, y1 = y0;
+    for (let i = 3; i < m; i += 3) {
+      const x = X[i], y = X[i + 1];
+      if (x < x0) x0 = x; else if (x > x1) x1 = x;
+      if (y < y0) y0 = y; else if (y > y1) y1 = y;
+    }
+    if (x1 < 0 || y1 < 0 || x0 > this.cv.width || y0 > this.cv.height || !(alpha > 0.003)) return;
+    const ent = this.whiteEntry, D = this.dirty, runs = this.runs, boxes = this.boxes, profs = this.profs, n = m - 6; // (corners: three a triangle, a triangle a corner past two)
+    let V = this.sv;
+    if (!ent || !V || !D || !runs || !boxes || !profs) return; // (made with the atlas, before anything is drawn)
+    const { t: tex, u0, v0 } = ent;
+    while (this.sn + SPR * n > V.length) { const a = new Float32Array(V.length * 2); a.set(V); this.sv = V = a; }
+    const r = c[0], g = c[1], b = c[2], first = this.sn / SPR;
+    let o = this.sn;
+    for (let i = 3; i + 5 < m; i += 3) for (let k = 0; k < 3; k++) {
+      const j = k ? i + (k - 1) * 3 : 0;
+      V[o] = X[j]; V[o + 1] = X[j + 1]; V[o + 2] = u0; V[o + 3] = v0; V[o + 4] = r; V[o + 5] = g; V[o + 6] = b; V[o + 7] = alpha;
+      V[o + 8] = 1 / Math.max(X[j + 2], NEAR);
+      o += SPR;
+    }
+    this.sn = o;
+    const last = runs[runs.length - 1];
+    if (last && last[0] === tex && last[1] + last[2] === first) last[2] += n; else runs.push([tex, first, n]);
+    boxes.push(x0, y0, x1, y1); profs.push(null);
+    if (x0 < D[0]) D[0] = x0; if (y0 < D[1]) D[1] = y0; if (x1 > D[2]) D[2] = x1; if (y1 > D[3]) D[3] = y1;
   }
   /**
    * Whether anything waiting to go over the canvas covers a box (css pixels, as the canvas is drawn; null: not known,
@@ -1939,20 +1971,16 @@ function across(V, I, k, ya, yb) {
 function colorOf(s) {
   if (s === lastS) return lastC; // (a thing's shapes mostly come several to a color)
   if (typeof s !== 'string') return null;
+  const n = hexInt(s); // (nearly all of them, thousands a second as the haze changes with distance: not kept)
+  if (n >= 0) { lastS = s; return (lastC = [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1]); }
   let c = COLS.get(s);
   if (c === undefined) { c = colorOf1(s); if (COLS.size > 8192) COLS.clear(); COLS.set(s, c); }
   lastS = s; lastC = c;
   return c;
 }
-/** each hex digit's value by its character code */ const HEX = new Uint8Array(128);
-for (let i = 0; i < 16; i++) for (const c of [i.toString(16), i.toString(16).toUpperCase()]) HEX[c.charCodeAt(0)] = i;
 /** @param {string} s @returns {[number, number, number, number] | null} */
 function colorOf1(s) {
   if (s[0] === '#') {
-    if (s.length === 7) { // (nearly all of them, thousands a second as the haze changes with distance)
-      const at = (/** @type {number} */ i) => HEX[s.charCodeAt(i)] * 16 + HEX[s.charCodeAt(i + 1)];
-      return [at(1) / 255, at(3) / 255, at(5) / 255, 1];
-    }
     const h = s.length === 4 ? [...s.slice(1)].map((c) => c + c).join('') : s.slice(1, 7);
     const n = parseInt(h, 16);
     return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, s.length === 9 ? parseInt(s.slice(7), 16) / 255 : 1];
@@ -2141,19 +2169,11 @@ export class RecCtx {
     const c = colorOf(col);
     if (!c) { this.ok = false; return; }
     const M = this.m, flat = this.flat, X = PX;
-    room((m / 3) * 12);
-    const T = TS, Ds = DS;
     for (let i = 0; i < m; i += 3) {
       const d = B[i + 2], x = cx + (B[i] * F) / d, y = cy - (B[i + 1] * F) / d;
       X[i] = M[0] * x + M[2] * y + M[4]; X[i + 1] = M[1] * x + M[3] * y + M[5]; X[i + 2] = flat ? d * (1 - 0.0012) - 0.015 : d - 0.3;
     }
-    let n = 0, nd = 0;
-    for (let i = 3; i + 5 < m; i += 3) {
-      T[n] = X[0]; T[n + 1] = X[1]; T[n + 2] = 0; T[n + 3] = 0; T[n + 4] = X[i]; T[n + 5] = X[i + 1]; T[n + 6] = 0; T[n + 7] = 0;
-      T[n + 8] = X[i + 3]; T[n + 9] = X[i + 4]; T[n + 10] = 0; T[n + 11] = 0; n += 12;
-      Ds[nd] = X[2]; Ds[nd + 1] = X[i + 2]; Ds[nd + 2] = X[i + 5]; nd += 3;
-    }
-    this.g.push(null, T, c, this.globalAlpha * c[3], this.d, null, Ds, n);
+    this.g.fan(X, m, c, this.globalAlpha * c[3]);
   }
   /** @param {any} [path] */
   fill(path) {
