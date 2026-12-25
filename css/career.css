@@ -174,3 +174,10 @@ table.h2h td small { font-size: 13px; }
 @media (max-height: 520px) {
   .band:has(.me-card) { padding-top: 10px; } .band-in:has(> .me-card) canvas.sprite { display: none; }
 }
+
+/* the season's goal (ui/goal.js) */
+.goals { display: grid; gap: 12px; }
+.goals .plan { padding: 14px 16px; }
+.goals .plan b { font-size: 21px; }
+.goals .plan span { font-size: 16px; }
+.bye { margin: 0; padding: 9px 0; border-top: 1px dashed var(--quiet); }
