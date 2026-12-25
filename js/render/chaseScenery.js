@@ -234,6 +234,26 @@ export class ChaseScenery {
     out.x = x; out.y = y; out.ux = ux; out.uy = uy; out.vx = vx; out.vy = vy; out.d = d; out.k = k; out.s = s; out.off = off;
     return out;
   }
+  /** basis(m, off, 0.4, out)'s d, k and vy (the rest left as it was), for the tufts' rows: left, middle and right of each
+   * (g 0, 1, 2), its points on the ground kept while the row is near @param {number} m @param {number} g @param {number} off @param {any} out */
+  rowBasis(m, g, off, out) {
+    const cv = this.cv, K = (this._rowAt ??= { G: null, T: null, P: new Float64Array(256 * 3 * 10).fill(NaN) }), P = K.P, o = ((m & 255) * 3 + g) * 10;
+    if (K.G !== cv.gnd || K.T !== cv.terrain) { K.G = cv.gnd; K.T = cv.terrain; P.fill(NaN); }
+    if (P[o] !== m) {
+      const A = cv.at(m), B = cv.at(m + 1), z0 = cv.z(m), z1 = cv.z(m + 1), land = !!cv.terrain, hA = land ? cv.hw(m) : 0;
+      P[o] = m;
+      for (let i = 0; i < 3; i++) {
+        const f = i === 1 ? off + 1 : off, q = o + 1 + i * 3;
+        cv.sideTo(i === 2 ? B : A, f); const x = SIDE[0], y = SIDE[1];
+        P[q] = x; P[q + 1] = y; P[q + 2] = cv.fieldZ(x, y, i === 2 ? z1 : z0, f, i === 2 && land ? cv.hw(m + 1) : hA);
+      }
+    }
+    if (!cv.projTo(P[o + 1], P[o + 2], P[o + 3]) || PROJ[2] < 0.4) return null;
+    const y = PROJ[1], d = PROJ[2], k = PROJ[3];
+    if (!cv.projTo(P[o + 4], P[o + 5], P[o + 6]) || !cv.projTo(P[o + 7], P[o + 8], P[o + 9])) return null;
+    out.vy = PROJ[1] - y; out.d = d; out.k = k;
+    return out;
+  }
   /** the ground at s, off m across, as it is drawn (as basis() puts it) @param {number} s @param {number} off
    * @returns {[number, number, number]} */
   groundXYZ(s, off) {
@@ -772,14 +792,18 @@ export class ChaseScenery {
     for (let mm = Math.ceil(cs + 4); mm < Math.min(sMax, D + 30); mm++) {
       const i = tr.idx(clamp(mm, 0, D - 1)), fin = D - mm < 320, hot = mm < 140 || fin || tr.grade[i] > 0.04;
       if (!hot || tr.terr[i] === 'woods' || tr.terr[i] === 'track') continue;
-      const rows = fin ? 3 + Number(D - mm < 150) : 2;
+      const rows = fin ? 3 + Number(D - mm < 150) : 2, K = this.cv.glv ? this.cv._crowdI : null;
+      const had = K?.[mm]; // (in the 3D view the same ones every frame: worked out once)
+      if (had) { for (let r = 0; r < had.length; r++) list.push(had[r]); continue; }
+      const n0 = list.length;
       for (let r = 1; r < rows; r++) {
         const salt = mm * 5 + r;
         if (H1(salt, 721) > this.th.crowd * (fin ? 0.45 : 0.19)) continue;
-        const it = /** @type {const} */ ({ s: mm + H1(salt, 722), k: 'fan', m: mm * 7 + r * 3, side: H1(salt, 723) < 0.5 ? -1 : 1, off: 1.2 +
+        const it = /** @type {const} */ ({ s: mm + H1(salt, 722), kept: !!K, k: 'fan', m: mm * 7 + r * 3, side: H1(salt, 723) < 0.5 ? -1 : 1, off: 1.2 +
             r * 0.8 + H1(salt, 724) * 0.5 });
         if (this.cv.fanOK(it.s, it.side, it.off)) list.push(it);
       }
+      if (K) K[mm] = list.slice(n0);
     }
   }
   /** the course is roped from the start to here; after it, barriers */
@@ -802,7 +826,7 @@ export class ChaseScenery {
     // from just behind the lens (looking down a hill or around a bend, ground a meter or two ahead is well up the
     // picture at the sides): each tuft is kept or dropped by where it lands, not by its row
     for (let m = Math.ceil(cs - 2); m < cs + 80; m++) {
-      const mid = this.basis(m, 0, 0.4, MID);
+      const mid = this.rowBasis(m, 1, 0, MID);
       if (!mid || mid.k < 1.2) continue;
       const keep = clamp((mid.k - 4) / (real ? 30 : 45), 0, 1);
       if (keep <= 0 && !th.dry) continue;
@@ -835,7 +859,7 @@ export class ChaseScenery {
           continue;
         }
         const g = V[o + 10], r = V[o + 6] * k;
-        if (Number.isNaN(vy[g])) vy[g] = (this.basis(m, (g - 1) * (cv.hw(m) + 3), 0.4, MID2) ?? mid).vy;
+        if (Number.isNaN(vy[g])) vy[g] = (this.rowBasis(m, g, (g - 1) * (cv.hw(m) + 3), MID2) ?? mid).vy;
         const v = vy[g];
         if (kind < 7) { // a leaf (filled, so closed without saying so: closePath was a tenth of the whole frame's time)
           const e = V[o + 13], ca = B[e] * r, sa = B[e + 1] * r, sq = clamp(Math.abs(v) / Math.max(1, k) * 2, 0.35, 0.8);
@@ -865,7 +889,7 @@ export class ChaseScenery {
   *tuftSteps() {
     const cv = this.cv, th = this.th, cs = cv.cs ?? 0, D = this.sc.track.D, tr = this.sc.track;
     for (let m = Math.ceil(cs - 2); m < cs + 80; m++) {
-      const mid = this.basis(m, 0, 0.4, MID);
+      const mid = this.rowBasis(m, 1, 0, MID);
       if (!mid || mid.k < 1.2 || (!th.dry && mid.k <= 4)) continue;
       const i = tr.idx(clamp(m, 0, D - 1)), onT = m > D - 1 && tr.terr[i] !== 'track' ? 'grass' : tr.terr[i];
       if (mid.k <= 4 && (onT === 'track' || onT === 'paved')) continue;

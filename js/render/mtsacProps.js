@@ -4,12 +4,13 @@
 // overhead steel truss pedestrian bridge, Gateway Parking Structure, Reservoir Hill radio tower,
 // and video-accurate tree groves.
 
-import { shade } from '../util.js';
+import { hexInt, shade } from '../util.js';
 import { rnd as H1 } from './pixelGround.js';
 import { SIDE } from './sceneryShared.js';
 import { onOval, ovalAround } from '../sim/plan.js';
 import { onLink, trackAt } from './xcTracks.js';
-import { record, veil } from './stillProps.js';
+import { drawCells, record, veil } from './stillProps.js';
+import { standing } from './chaseProps.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Frame} Frame */
@@ -342,7 +343,9 @@ function shrubs(v, m, base) {
     const [x, y] = v.side(v.at(o[0]), o[1] * (v.hw(o[0]) + o[2]));
     if (v.builtAt?.(x, y)) return; // (none growing through a wall)
     if (trackAt(v, x, y, 2) || onLink(v, x, y, 0.5)) return;
-    const B = shrubOf(o); L.push(still(o[0], (ctx, fog) => drawShrub(v, ctx, B, fog)));
+    const B = shrubOf(o), it = still(o[0], (ctx, fog) => drawShrub(v, ctx, B, fog));
+    if (it.k === 'scn') it.quick = (g, d, M, air) => quickShrub(v, g, B, d, M, air);
+    L.push(it);
   };
   if (inSpans(m, ROAD_LINES)) return L;
   if (inSpans(m, GAUNTLET_WALL)) { // video 11:20: thick brush and young trees on the left, a planted strip under the wall
@@ -403,9 +406,10 @@ export function mtsacGeometry(v) {
   return out;
 }
 
+/** each shrub kind's shadow, then its four colors, as numbers (quickShrub) @type {number[][]} */ let SHRUB_N = [];
 const SHRUB = [['#3c4630', '#55603f', '#6f7a52', '#8c9268'], ['#454a34', '#5f6441', '#7c7f57', '#9c9a72'],
   ['#2f3d2c', '#465a3c', '#5f7450', '#7a8a62']];
-/** @typedef {{ s: number, side: number, off: number, sz: number, r: number, L: Float64Array }} Shrub how far along, which
+/** @typedef {{ s: number, side: number, off: number, sz: number, r: number, L: Float64Array, at?: Vec3, cells?: import('./stillProps.js').Cells }} Shrub how far along, which
  * side, meters off the edge, size, a random, and L its outline: three overlapping mounds of their own middles, widths
  * and heights (one dome cut in columns was a box with a flat top and straight sides) */
 /** @param {[number, number, number, number, number]} o @returns {Shrub} */
@@ -438,6 +442,32 @@ function drawShrub(v, ctx, { s, side, off, sz, r, L }, fog) {
   for (let i = 0; i < 4; i++) fc[i] = fog(pal[i], p.d);
   ctx.fillStyle = fog(shade(pal[0], -0.2), p.d);
   ctx.fillRect(X(Math.round(NC * 0.1)), Y(1), X(Math.round(NC * 0.9)) - X(Math.round(NC * 0.1)), Y(0) - Y(1));
+  shrubCells(NC, NR, r, L, sun, (i, j1, j0, c) => { ctx.fillStyle = fc[c]; ctx.fillRect(X(i), Y(j1), X(i + 1) - X(i), Y(j0) - Y(j1)); });
+  ctx.restore();
+}
+/** drawShrub into the 3D picture's batch: its cells kept until it is seen in more or fewer of them
+ * @param {View} v @param {import('./chaseGL.js').GroundGL} g @param {Shrub} o @param {number} d @param {number[]} M @param {import('./stillProps.js').Air} air */
+// eslint-disable-next-line max-params -- a couple of hundred times a frame
+function quickShrub(v, g, o, d, M, air) {
+  const a = (o.at ??= standing(v, o.s, o.side * (v.hw(o.s) + o.off))), p = v.proj(a[0], a[1], a[2]);
+  if (!p || p.d < 11) return;
+  const A = Math.abs(M[0]) || 1, k = p.k * A, w = Math.max(1, o.sz * 1.5 * k), h = Math.max(1, o.sz * 0.95 * k);
+  const x0 = Math.round(M[0] * p.x + M[4] - w / 2), y0 = Math.round(M[3] * p.y + M[5]);
+  if (x0 + w + 2 < 0 || x0 - 2 > g.cv.width) return;
+  const sun = v.sc.sunDir || 1, NC = Math.max(4, Math.min(40, Math.round(w / Math.max(1, A)))), NR = Math.max(2, Math.round(NC * (h / w)));
+  let C = o.cells;
+  if (!C || C.NC !== NC || C.NR !== NR || C.sun !== sun) {
+    /** @type {number[]} */ const L = [Math.round(NC * 0.1), Math.round(NC * 0.9), 1, 0, 0];
+    shrubCells(NC, NR, o.r, o.L, sun, (i, j1, j0, c) => { L.push(i, i + 1, j1, j0, c + 1); });
+    C = o.cells = { NC, NR, sun, L: Uint8Array.from(L) };
+  }
+  if (!SHRUB_N.length) SHRUB_N = SHRUB.map((P) => [shade(P[0], -0.2), ...P].map(hexInt));
+  drawCells(g, C, x0, y0, w / NC, h / NR, SHRUB_N[Math.floor(o.r * 3)], p.d, d, air);
+}
+/** a shrub's cells: those of one color in a column as one, from row j0 up to j1 (its column, those two, and which color)
+ * @param {number} NC @param {number} NR @param {number} r @param {Float64Array} L @param {number} sun @param {(i: number, j1: number, j0: number, c: number) => void} cell */
+// eslint-disable-next-line max-params -- drawShrub's own numbers
+function shrubCells(NC, NR, r, L, sun, cell) {
   /** its outline's height at u across it (-1 to 1) @param {number} u */
   const prof = (u) => {
     let h = 0;
@@ -453,12 +483,11 @@ function drawShrub(v, ctx, { s, side, off, sz, r, L }, fog) {
       const lit = u * sun * 0.9 + t * 1.3 + (H1((col >> 1) * 31 + (row >> 1), 78 + r) - 0.5) * 0.7;
       const cc = Math.max(0, Math.min(3, Math.round(0.6 + lit)));
       if (cc === c0) continue;
-      if (c0 >= 0) { ctx.fillStyle = fc[c0]; ctx.fillRect(X(i), Y(j), X(i + 1) - X(i), Y(j0) - Y(j)); }
+      if (c0 >= 0) cell(i, j, j0, c0);
       c0 = cc; j0 = j;
     }
-    if (c0 >= 0) { ctx.fillStyle = fc[c0]; ctx.fillRect(X(i), Y(rows), X(i + 1) - X(i), Y(j0) - Y(rows)); }
+    if (c0 >= 0) cell(i, rows, j0, c0);
   }
-  ctx.restore();
 }
 
 /** a point beside the course: meter s, off meters from the middle (signed), h up @param {View} v @param {number} s
