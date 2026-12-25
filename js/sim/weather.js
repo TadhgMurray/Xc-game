@@ -96,6 +96,10 @@ export const CLIMATE = {
   harkness: { rain: 0.28, snow: 0.02 },
   sandersferry: { rain: 0.25 },
   ridges: { rain: 0.28, snow: 0.08 },
+  oldsettlers: { rain: 0.12 },
+  penrose: { rain: 0.08, snow: 0.08 },
+  sunwillows: { rain: 0.2, snow: 0.03 },
+  lane: { rain: 0.45, snow: 0.01 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -172,6 +176,10 @@ export const SEASON = {
   harkness: [12, 11.5],
   sandersferry: [11.5, 11.2],
   ridges: [14.5, 11],
+  oldsettlers: [10, 11],
+  penrose: [11.3, 11],
+  sunwillows: [11.3, 11.2],
+  lane: [7.5, 11.2],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
