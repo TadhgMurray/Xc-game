@@ -196,17 +196,18 @@ export class PixelPeople {
   keep(cols) { const q = this.sc.quant; if (q) for (const c of cols) q.keep(c); }
   /**
    * each opaque color of a sprite's pixels kept, first seen first (as keep(spriteColors(px)), with no set of them made
-   * a sprite: the palette's keep already passes over a color it has) @param {Uint32Array} px
+   * a sprite: the palette's keep already passes over a color it has), looked for only where anything is drawn
+   * @param {PixelImage} im
    */
-  keepPx(px) {
+  keepPx({ px, width: w, bx0, by0, bx1, by1 }) {
     const q = this.sc.quant;
     if (!q) return;
-    let last = -1;
-    for (let i = 0; i < px.length; i++) {
+    let last = 0;
+    for (let y = by0; y < by1; y++) for (let i = y * w + bx0, e = y * w + bx1; i < e; i++) {
       const v = px[i];
-      if (!(v >>> 24)) continue;
-      const c = ((v & 255) << 16) | (v & 0xff00) | ((v >> 16) & 255);
-      if (c !== last) { last = c; q.keep(c); }
+      if (v === last || !(v >>> 24)) continue;
+      last = v;
+      q.keep(((v & 255) << 16) | (v & 0xff00) | ((v >> 16) & 255));
     }
   }
 
@@ -222,11 +223,11 @@ export class PixelPeople {
     const got = key ? this.ahead.get(key) : undefined;
     if (got) { this.ahead.delete(key); this.aheadPx -= got.px.length; this.hits++; }
     const { px, pp } = got ?? this.pixels([wc, hc, ox, oy], draw, o);
-    this.keepPx(pp);
     // (no canvas until one is wanted (put): the 3D picture's texture goes up from the pixels, so in the chase view most
     // never are, and a canvas with a drawing context each, made and let go many a frame at high speed, was hundreds of
     // megabytes waiting on a collection)
     const cv = new PixelImage(wc, hc, pp);
+    this.keepPx(cv);
     const dt = performance.now() - t0;
     this.bt += dt; this.mem.bt = (this.mem.bt ?? 0) + dt;
     return { px, w, h, pp, pw: wc, ph: hc, cv, ox, oy, size: w * h + wc * hc };
