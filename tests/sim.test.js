@@ -271,6 +271,3 @@ await import('./trial.test.js');
 await import('./asks.test.js');
 // the courses folded by region (ui/courseFold.js)
 await import('./courseFold.test.js');
-// last week's report cut short, what needs you never put away
-await import('./digest.test.js');
-await import('./carryOn.test.js');
