@@ -23,11 +23,14 @@ export class SteadyPeople {
     /** those cut up (cut) @type {number[]} */ this.rects = []; this.cells = new Uint8Array(0);
     /** someone is held, and the art pixel they are on */ this.held = false; this.cx = 0; this.cy = 0;
     /** @type {WeakMap<object, { x: number, y: number, no: number }>} how many art pixels each was from the one held, and in which frame */ this.on = new WeakMap();
-    this.no = 0; this.a = 1; /** where the last placed go, CSS pixels @type {[number, number]} */ this.at = [0, 0];
+    this.no = 0; this.a = 1; /** the picture turned about (tx, ty), CSS pixels, by an angle of cosine c and sine s */ this.c = 1; this.s = 0; this.tx = 0; this.ty = 0;
+    /** where the last placed go, CSS pixels @type {[number, number]} */ this.at = [0, 0];
   }
-  /** a frame begun: where on it the one followed is, CSS pixels, a art pixels to each (null: nobody held)
-   * @param {{ x: number, y: number } | null | undefined} p @param {number} a */
-  hold(p, a) {
+  /** a frame begun: where on it the one followed is, CSS pixels, a art pixels to each (null: nobody held). On a
+   * banked track the picture is turned by roll about (tx, ty): everything told of here is before that, as it is drawn
+   * @param {{ x: number, y: number } | null | undefined} p @param {number} a @param {{ roll: number, cx: number, cyS: number }} [v] */
+  hold(p, a, v) {
+    const roll = v?.roll ?? 0; this.c = Math.cos(roll); this.s = Math.sin(roll); this.tx = v?.cx ?? 0; this.ty = v?.cyS ?? 0;
     this.boxes.length = 0; this.no++; this.a = a; this.held = !!p;
     const X = p ? p.x * a : 0, Y = p ? p.y * a : 0;
     this.cx = Math.round(X); this.cy = Math.round(Y); this.x = X - this.cx; this.y = Y - this.cy;
@@ -49,8 +52,13 @@ export class SteadyPeople {
    * @param {number} x @param {number} y @param {number} k @param {number} [tx] @param {number} [ty] */
   add(x, y, k, tx = 0, ty = 0) {
     if (!this.x && !this.y) return;
-    const w = 0.62 * k;
-    this.boxes.push(x - w + Math.min(0, tx), y - 2.15 * k + Math.min(0, ty), x + w + Math.max(0, tx), y + 0.25 * k + Math.max(0, ty));
+    const w = 0.62 * k, { c, s } = this;
+    const l = x - w + Math.min(0, tx), r = x + w + Math.max(0, tx), t = y - 2.15 * k + Math.min(0, ty), b = y + 0.25 * k + Math.max(0, ty);
+    if (!s) { this.boxes.push(l, t, r, b); return; }
+    // (turned with the picture, and the box that holds it)
+    const mx = (l + r) / 2 - this.tx, my = (t + b) / 2 - this.ty, hw = ((r - l) * c + (b - t) * Math.abs(s)) / 2, hh = ((b - t) * c + (r - l) * Math.abs(s)) / 2;
+    const X = this.tx + mx * c - my * s, Y = this.ty + mx * s + my * c;
+    this.boxes.push(X - hw, Y - hh, X + hw, Y + hh);
   }
   /** The parts of the picture with people in, put on screen again where they belong: img at (dx, dy), w by h, is there
    * already; A device pixels an art pixel, sub the camera's fraction of one (device pixels), css device pixels a CSS one.
@@ -58,9 +66,9 @@ export class SteadyPeople {
    * @param {CanvasRenderingContext2D} out @param {HTMLCanvasElement} img
    * @param {{ dx: number, dy: number, w: number, h: number, A: number, sub: number[], css: number }} o */
   blit(out, img, { dx, dy, w, h, A, sub, css }) {
-    const px = Math.round(sub[0] + this.x * A), py = Math.round(sub[1] + this.y * A);
+    const { c, s } = this, px = Math.round(sub[0] + (this.x * c - this.y * s) * A), py = Math.round(sub[1] + (this.x * s + this.y * c) * A);
     if (this.boxes.length && (px !== dx || py !== dy)) {
-      const W = Math.round(w / A), n = this.cut(W, Math.round(h / A), px, py, css, A), R = this.rects, f = img.width / W; // (f: finer people, pixelFine.js)
+      const W = Math.round(w / A), n = this.cut(W, Math.round(h / A), { px, py, css, A }), R = this.rects, f = img.width / W; // (f: finer people, pixelFine.js)
       for (let i = 0; i < n; i += 4) {
         const x = R[i], y = R[i + 1], cw = R[i + 2] - x, ch = R[i + 3] - y;
         out.drawImage(img, x * f, y * f, cw * f, ch * f, px + x * A, py + y * A, cw * A, ch * A);
@@ -71,8 +79,8 @@ export class SteadyPeople {
   /** the boxes grown out to cells of CELL art pixels, and those cut into rectangles that don't overlap: runs along each row,
    * a run the same as one in the row above added to it. In this.rects, art pixels of the picture (W by H, its corner at
    * device pixel (px, py)): left, top, right, bottom in fours. How many numbers
-   * @param {number} W @param {number} H @param {number} px @param {number} py @param {number} css @param {number} A */
-  cut(W, H, px, py, css, A) {
+   * @param {number} W @param {number} H @param {{ px: number, py: number, css: number, A: number }} o */
+  cut(W, H, { px, py, css, A }) {
     const B = this.boxes, cw = Math.ceil(W / CELL), ch = Math.ceil(H / CELL), R = this.rects, C = CELL * A;
     if (this.cells.length < cw * ch) this.cells = new Uint8Array(cw * ch); else this.cells.fill(0, 0, cw * ch);
     const M = this.cells;
