@@ -806,6 +806,30 @@ export class GroundGL {
     const D = this.dirty;
     D[0] = Math.min(D[0], x0); D[1] = Math.min(D[1], y0); D[2] = Math.max(D[2], x1); D[3] = Math.max(D[3], y1);
   }
+  /**
+   * An upright rectangle standing d from the lens, x0, y0 to x1, y1 (canvas pixels): all of a picture, or (with none) a solid
+   * color, tinted c. As push() of its two triangles, to the last bit, straight from its corners: most of what goes in is one.
+   * @param {HTMLCanvasElement | PixelImage | null} img @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1
+   * @param {ArrayLike<number>} c @param {number} alpha @param {number} d @param {(Int16Array & { h?: number }) | null} prof
+   */
+  // eslint-disable-next-line max-params -- a few hundred a frame: no object made to carry them
+  upright(img, x0, y0, x1, y1, c, alpha, d, prof) {
+    if (x1 < 0 || y1 < 0 || x0 > this.cv.width || y0 > this.cv.height || !(alpha > 0.003)) return;
+    const ent = img ? this.spriteEntry(img) : /** @type {Entry} */ (this.whiteEntry), tex = ent.t ?? this.atlasTex;
+    const u0 = ent.u0, v0 = ent.v0, u1 = u0 + ent.su, v1 = v0 + ent.sv, b0 = ent.b0, b1 = ent.b1, z1 = 1 / Math.max(d, NEAR), col = pack(c);
+    this.svRoom(SPR * 4);
+    const V = this.sv, C = this.sc, first = this.sn / (SPR * 4), D = this.dirty, runs = this.runs, last = runs[runs.length - 1];
+    let o = this.sn;
+    for (let q = 0; q < 4; q++, o += SPR) {
+      const r = q === 1 || q === 2, f = q > 1;
+      V[o] = r ? x1 : x0; V[o + 1] = f ? y1 : y0; V[o + 2] = r ? u1 : u0; V[o + 3] = f ? v1 : v0;
+      V[o + 4] = z1; V[o + 5] = alpha; C[o + 6] = col; C[o + 7] = b0; C[o + 8] = b1;
+    }
+    this.sn = o;
+    if (last && last[0] === tex && last[1] + last[2] === first) last[2]++; else runs.push([tex, first, 1]);
+    this.box(x0, y0, x1, y1, prof);
+    if (x0 < D[0]) D[0] = x0; if (y0 < D[1]) D[1] = y0; if (x1 > D[2]) D[2] = x1; if (y1 > D[3]) D[3] = y1;
+  }
   /** room for n more numbers of vertices @param {number} n */
   svRoom(n) {
     let L = this.sv.length;
@@ -2412,7 +2436,12 @@ export class RecCtx {
     let sx = 0, sy = 0, sw = W, sh = H, dx = a0, dy = a1, dw = W, dh = H;
     if (a4 !== undefined) { sx = a0; sy = a1; sw = a2 ?? 0; sh = a3 ?? 0; dx = a4; dy = a5; dw = a6; dh = a7; }
     else if (a2 !== undefined) { dw = a2; dh = a3 ?? 0; }
-    const u0 = sx / W, v0 = sy / H, u1 = (sx + sw) / W, v1 = (sy + sh) / H, m = this.m;
+    const m = this.m;
+    if (!m[1] && !m[2] && m[0] > 0 && m[3] > 0 && dw > 0 && dh > 0 && sx === 0 && sy === 0 && sw === W && sh === H) {
+      this.g.upright(img, m[0] * dx + m[4], m[3] * dy + m[5], m[0] * (dx + dw) + m[4], m[3] * (dy + dh) + m[5], WHITE, this.globalAlpha, this.d, /** @type {any} */ (img));
+      return;
+    }
+    const u0 = sx / W, v0 = sy / H, u1 = (sx + sw) / W, v1 = (sy + sh) / H;
     // (the corners as tp() has them: A, B, C, D)
     const ax = m[0] * dx + m[2] * dy + m[4], ay = m[1] * dx + m[3] * dy + m[5];
     const bx = m[0] * (dx + dw) + m[2] * dy + m[4], by = m[1] * (dx + dw) + m[3] * dy + m[5];
@@ -2428,6 +2457,7 @@ export class RecCtx {
     const c = colorOf(this.fillStyle);
     if (!c) { this.ok = false; return; }
     const m = this.m, ax = m[0] * x + m[2] * y + m[4], ay = m[1] * x + m[3] * y + m[5];
+    if (!m[1] && !m[2] && m[0] > 0 && m[3] > 0 && w > 0 && h > 0) { this.g.upright(null, ax, ay, ax + m[0] * w, ay + m[3] * h, c, this.globalAlpha * c[3], this.d, null); return; }
     const bx = ax + m[0] * w, by = ay + m[1] * w, dx = ax + m[2] * h, dy = ay + m[3] * h, cx = bx + m[2] * h, cy = by + m[3] * h;
     const T = TS;
     T[0] = ax; T[1] = ay; T[2] = 0; T[3] = 0; T[4] = bx; T[5] = by; T[6] = 0; T[7] = 0; T[8] = cx; T[9] = cy; T[10] = 0; T[11] = 0;
