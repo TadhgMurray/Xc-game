@@ -139,6 +139,7 @@ const REAL_ROWS = [
   ['laeken', 'proW', 9000, 2020, 'Karoline Bjerkeli Grøvdal (Norway)', 'European champion, 2023'],
   ['sunkenmeadow', 'hsB', 5000, 932.3, 'John Gregorek (St. Anthony\'s)', 'Course record'],
   ['sunkenmeadow', 'hsG', 5000, 1012.97, 'Katelyn Tuohy (North Rockland)', 'Course record'],
+  ['yankton', 'colM', 10000, 1806.8, 'Dylan Sprecker (Pittsburg State)', 'Winning time, 2026 NCAA Division II Central Regional'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
