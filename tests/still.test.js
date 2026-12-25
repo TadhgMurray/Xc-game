@@ -9,6 +9,7 @@ const { hexInt, mix, shade } = await import('../js/util.js');
 const { GroundGL, RecCtx } = await import('../js/render/chaseGL.js');
 const { ChaseView } = await import('../js/render/chase.js');
 const { VEIL, darker, drawKept, keep, veil } = await import('../js/render/kept.js');
+const { edgeQuick, rope, stake } = await import('../js/render/chaseProps.js');
 
 const SKY = '#c9d8e6', D = 850, K = 0.26;
 const fog = Object.assign((c, d) => mix(c, SKY, Math.min(1, d / D) * K), { D, K });
@@ -44,7 +45,7 @@ test('a shrub drawn as one picture is the shrub drawn a cell at a time', () => {
 function shapes() {
   const g = Object.create(GroundGL.prototype), sv = new Float32Array(1024);
   return Object.assign(g, { sv, sc: new Uint32Array(sv.buffer), sn: 0, runs: [], dirty: [1e9, 1e9, -1e9, -1e9], boxes: new Float64Array(64), bn: 0, bm: 0, profs: [],
-    whiteEntry: { t: 'white', u0: 0.25, v0: 0.5 }, cv: { width: 1280, height: 720 }, hazed: { sky: hexInt(SKY) } });
+    whiteEntry: { t: 'white', u0: 0.25, v0: 0.5, su: 0, sv: 0 }, cv: { width: 1280, height: 720 }, hazed: { sky: hexInt(SKY) } });
 }
 
 test('a thing kept as its faces goes into the picture as drawing it does, to the last bit', () => {
@@ -87,4 +88,24 @@ test("what can't be kept as faces isn't", () => {
   assert.equal(keep(v, (w, c) => { at(w); w.poly(c, Q.slice(1), '#102030'); }), null, 'three corners');
   assert.equal(keep(v, (w, c) => { w.poly(c, Q, '#102030'); }), null, 'no place to measure its haze from');
   assert.equal(keep(v, () => { /* */ }), null, 'nothing');
+});
+
+test('a stake, its flag and a length of rope go in as drawing them does, to the last bit', () => {
+  let drawn = 0, flags = 0;
+  for (let n = 0; n < 1200; n++) {
+    const s = (n % 40) * 2, side = n % 2 ? 1 : -1, r = 0.2 + (n % 50) * 2.3, dpr = [1, 1.5, 2][n % 3], M = [dpr, 0, 0, dpr, 0, 0], turn = 0.02 * (n % 23) - 0.2;
+    const v = Object.assign(Object.create(ChaseView.prototype), { cam: { x: s - r, y: Math.sin(n), z: 2.1 + (n % 5) * 0.4 }, cy_: Math.cos(turn), sy_: Math.sin(turn), cp_: Math.cos(0.12), sp_: Math.sin(0.12),
+      F: 610.5, cx: 426.5, cyS: 190.25, gnd: {}, terrain: null, sc: { pp: {}, time: n * 0.13 }, hw: () => 3.2, z: (/** @type {number} */ q) => Math.sin(q / 9), xslope: () => 0.05,
+      at: (/** @type {number} */ q) => ({ x: q, y: 0, tx: 1, ty: 0, k: 0 }) });
+    for (const it of [{ k: 'stake', s, side }, { k: 'rope', s, side }]) {
+      const A = shapes(), B = shapes(), ctx = new RecCtx(A, /** @type {any} */ ({ canvas: A.cv, globalAlpha: 1 }));
+      ctx.base = M; ctx.begin(r); (it.k === 'stake' ? stake : rope)(v, /** @type {any} */ (ctx), /** @type {any} */ (it), fog);
+      assert.ok(edgeQuick(B, v, it, r, fog, M), 'it goes straight in');
+      assert.deepEqual([...B.sc.subarray(0, B.sn)], [...A.sc.subarray(0, A.sn)], `${it.k} ${n}`);
+      assert.deepEqual([B.runs, B.dirty], [A.runs, A.dirty], `${it.k} ${n}`);
+      if (B.sn) drawn++;
+      if (it.k === 'stake' && B.sn > 28) flags++;
+    }
+  }
+  assert.ok(drawn > 1500 && flags > 100, `${drawn} drawn, ${flags} flags`);
 });

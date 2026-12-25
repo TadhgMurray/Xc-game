@@ -116,3 +116,115 @@ export function drawKept(g, v, K, fog, M) {
   if (X0 < D[0]) D[0] = X0; if (Y0 < D[1]) D[1] = Y0; if (X1 > D[2]) D[2] = X1; if (Y1 > D[3]) D[3] = Y1;
   return true;
 }
+
+/** where a still thing stands: on the course's middle at its meter, or (stakes) at its edge. ks, kG, kT: what that was worked
+ * out for @typedef {{ s: number, side?: number, ks?: number, kG?: any, kT?: any, ax?: number, ay?: number, az?: number, ex?: number, ey?: number, ez?: number }} Placed */
+/** whether what was worked out for a thing still holds; if not, its place on the course's middle is worked out again
+ * @param {View} v @param {Placed} it */
+export function placed(v, it) {
+  if (it.ks === it.s && it.kG === v.gnd && it.kT === v.terrain) return;
+  const a = v.at(it.s);
+  it.ks = it.s; it.kG = v.gnd; it.kT = v.terrain; it.ax = a.x; it.ay = a.y; it.az = v.z(it.s); it.ex = NaN;
+}
+
+/** a color d meters off, paled as fog() pales it, as the 3D picture packs it @param {number} c @param {number} d
+ * @param {number} sky @param {{ D?: number, K?: number }} fog */
+function hazy(c, d, sky, fog) {
+  const m = mixInt(c, sky, clamp(d / (fog.D ?? 1), 0, 1) * (fog.K ?? 0));
+  return ((m >> 16) | (m & 0xff00) | ((m & 255) << 16) | 0xff000000) >>> 0;
+}
+/** shapes' corners on their way into the list: four, x, y each, a shape */ const QUADS = new Float64Array(32);
+/** shape i's corners @param {number} i @param {number} a @param {number} b @param {number} c @param {number} d @param {number} e @param {number} f
+ * @param {number} g @param {number} h */
+// eslint-disable-next-line max-params -- written in place, hundreds of times a frame
+const corners = (i, a, b, c, d, e, f, g, h) => { const Q = QUADS, o = i * 8; Q[o] = a; Q[o + 1] = b; Q[o + 2] = c; Q[o + 3] = d; Q[o + 4] = e; Q[o + 5] = f; Q[o + 6] = g; Q[o + 7] = h; };
+
+/** whether the 3D picture can take a stake or a rope straight (the pixel style's, whole pixels wide)
+ * @param {GroundGL} g @param {View} v @param {{ D?: number }} fog */
+const direct = (g, v, fog) => !!(g.hazed && g.whiteEntry && g.sv && g.runs && g.dirty && fog.D && v.sc.pp);
+
+const POLE = hexInt('#ece8de');
+/**
+ * A stake of the rope's, and its flag, as chaseProps.js stake() draws them: false if it has to. dd: how far off it is sorted
+ * @param {GroundGL} g @param {View} v @param {Placed & { side: number, flag?: number }} it @param {number} dd @param {{ D?: number, K?: number }} fog
+ * @param {ArrayLike<number>} M the canvas's matrix @param {(s: number) => number} flagOf a stake's flag's color (-1: it has none)
+ */
+export function drawStake(g, v, it, dd, fog, M, flagOf) {
+  if (!direct(g, v, fog)) return false;
+  placed(v, it);
+  if (Number.isNaN(it.ex)) {
+    const q = { a: v.at(it.s), z: v.z(it.s), s: it.s }, [x, y, z] = v.edge(q, it.side * v.hw(it.s), 0);
+    it.ex = x; it.ey = y; it.ez = z; it.flag = flagOf(it.s);
+  }
+  const X = /** @type {number} */ (it.ex), Y = /** @type {number} */ (it.ey), Z = /** @type {number} */ (it.ez);
+  if (g.out(X, Y, Z, 2)) return true;
+  const { cam, F } = v, dx = X - cam.x, dy = Y - cam.y, dz = Z - cam.z, fwd = dx * v.cy_ + dy * v.sy_, d = fwd * v.cp_ - dz * v.sp_;
+  if (d < NEAR) return true;
+  const k = F / d;
+  if (k < 1.5) return true;
+  const px = v.cx + ((dx * v.sy_ - dy * v.cy_) * F) / d, py = v.cyS - ((fwd * v.sp_ + dz * v.cp_) * F) / d, sky = /** @type {{ sky: number }} */ (g.hazed).sky;
+  const w = clamp(0.028 * k, 1, 5), n = Math.max(1, Math.round(w * (Math.abs(M[0]) || 1)));
+  const x = Math.round(M[0] * px + M[4]) - (n >> 1), yb = Math.round(M[3] * py + M[5]), yt = Math.round(M[3] * (py - 0.95 * k) + M[5]), y1 = yt + Math.max(1, yb - yt);
+  corners(0, x, yt, x + n, yt, x + n, y1, x, y1);
+  strip(g, 1, hazy(POLE, d, sky, fog), 1, dd);
+  if (/** @type {number} */ (it.flag) < 0) return true;
+  const t = py - 0.95 * k, fw = 0.26 * k * -it.side, wave = Math.sin(v.sc.time * 5 + it.s) * 0.03 * k;
+  const ax = M[0] * px + M[2] * t + M[4], ay = M[1] * px + M[3] * t + M[5], bx = px + fw, by = t + 0.08 * k + wave, cy = t + 0.18 * k;
+  const ex = M[0] * px + M[2] * cy + M[4], ey = M[1] * px + M[3] * cy + M[5];
+  corners(0, ax, ay, M[0] * bx + M[2] * by + M[4], M[1] * bx + M[3] * by + M[5], ex, ey, ex, ey);
+  strip(g, 1, hazy(/** @type {number} */ (it.flag), d, sky, fog), 1, dd);
+  return true;
+}
+
+/**
+ * Two meters of the rope, as chaseProps.js rope() and pxLine draw them: false if they have to. R, o: its five points
+ * (ropeWorld), and where in R; c: its color @param {GroundGL} g @param {View} v @param {ArrayLike<number>} R @param {number} o @param {number} c
+ * @param {number} dd @param {{ D?: number, K?: number }} fog @param {ArrayLike<number>} M
+ */
+// eslint-disable-next-line max-params -- called some dozens of times a frame
+export function drawRope(g, v, R, o, c, dd, fog, M) {
+  if (!direct(g, v, fog)) return false;
+  if (g.out(R[o + 6], R[o + 7], R[o + 8], 3)) return true;
+  const { cam, F, cy_: cy, sy_: sy, cp_: cp, sp_: sp } = v, P = ROPE_PX;
+  let n = 0, k0 = 0, d0 = 0;
+  for (let i = o; i < o + 15; i += 3) {
+    const dx = R[i] - cam.x, dy = R[i + 1] - cam.y, dz = R[i + 2] - cam.z, fwd = dx * cy + dy * sy, d = fwd * cp - dz * sp;
+    if (d < NEAR) continue;
+    if (!n) { k0 = F / d; d0 = d; }
+    P[n++] = v.cx + ((dx * sy - dy * cy) * F) / d; P[n++] = v.cyS - ((fwd * sp + dz * cp) * F) / d;
+  }
+  if (n < 4) return true;
+  const A = Math.abs(M[0]) || 1, px = 0.016 * k0 * A, a = px < 1 ? Math.max(0.18, px, clamp((45 - d0) / 25, 0, 1)) : 1;
+  const w = Math.max(1, Math.round(0.016 * k0 * A)), h = w / 2, c0 = h - (w >> 1), col = hazy(c, d0, /** @type {{ sky: number }} */ (g.hazed).sky, fog);
+  let X0 = 0, Y0 = 0;
+  for (let i = 0; i < n; i += 2) {
+    const X1 = Math.round(M[0] * P[i] + M[4]) + c0, Y1 = Math.round(M[3] * P[i + 1] + M[5]) + c0;
+    if (i) {
+      const flat = Math.abs(X1 - X0) >= Math.abs(Y1 - Y0), ox = flat ? 0 : h, oy = flat ? h : 0;
+      const ex = flat ? h * Math.sign(X1 - X0 || 1) : 0, ey = flat ? 0 : h * Math.sign(Y1 - Y0 || 1);
+      const a0 = X0 - ex, b0 = Y0 - ey, a1 = X1 + ex, b1 = Y1 + ey;
+      corners(i / 2 - 1, a0 - ox, b0 - oy, a1 - ox, b1 - oy, a1 + ox, b1 + oy, a0 + ox, b0 + oy);
+    }
+    X0 = X1; Y0 = Y1;
+  }
+  strip(g, n / 2 - 1, col, a, dd);
+  return true;
+}
+/** a rope's points on the picture */ const ROPE_PX = new Float64Array(10);
+/** the first n of QUADS into the 3D picture's list, in one color at one distance, in or out of the picture together (GroundGL.push)
+ * @param {GroundGL} g @param {number} n @param {number} col @param {number} a @param {number} d */
+function strip(g, n, col, a, d) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < n * 8; i += 2) { const x = QUADS[i], y = QUADS[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0 || y1 < 0 || x0 > g.cv.width || y0 > g.cv.height || !(a > 0.003)) return;
+  const { t: tex, u0, v0 } = /** @type {NonNullable<GroundGL['whiteEntry']>} */ (g.whiteEntry), runs = /** @type {any[]} */ (g.runs), D = /** @type {number[]} */ (g.dirty);
+  g.svRoom(n * 4 * SPR);
+  const V = /** @type {Float32Array} */ (g.sv), U = g.sc, z1 = 1 / Math.max(d, NEAR), first = g.sn / (SPR * 4);
+  let o = g.sn;
+  for (let i = 0; i < n * 8; i += 2, o += SPR) { V[o] = QUADS[i]; V[o + 1] = QUADS[i + 1]; V[o + 2] = u0; V[o + 3] = v0; V[o + 4] = z1; V[o + 5] = a; U[o + 6] = col; }
+  g.sn = o;
+  const last = runs[runs.length - 1];
+  if (last && last[0] === tex && last[1] + last[2] === first) last[2] += n; else runs.push([tex, first, n]);
+  g.box(x0, y0, x1, y1, null);
+  if (x0 < D[0]) D[0] = x0; if (y0 < D[1]) D[1] = y0; if (x1 > D[2]) D[2] = x1; if (y1 > D[3]) D[3] = y1;
+}
