@@ -473,10 +473,10 @@ const ROPE_AT = [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5];
  * room for 512 of them a view (they stand still: worked out again every frame, they were the most of a frame's garbage)
  * @typedef {{ G: any, T: any, K: Float64Array, P: Float64Array }} Ropes @type {WeakMap<object, Ropes>} */
 const ROPES = new WeakMap();
-/** where in its list ropeWorld's last answer starts */ let ROPE_O = 0;
+/** where in its list ropeWorld's last answer starts */ export let ROPE_O = 0;
 /** the points of the rope from s on, on one side, in the list given back from ROPE_O
  * @param {View} v @param {number} s0 @param {number} side */
-function ropeWorld(v, s0, side) {
+export function ropeWorld(v, s0, side) {
   let R = ROPES.get(v);
   if (!R || R.G !== v.gnd || R.T !== v.terrain) ROPES.set(v, (R = { G: v.gnd, T: v.terrain, K: new Float64Array(1024).fill(NaN), P: new Float64Array(512 * 15) }));
   const i = (((s0 >> 1) & 255) << 1) | (side > 0 ? 1 : 0), { K, P } = R;
