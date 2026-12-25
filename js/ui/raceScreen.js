@@ -804,7 +804,11 @@ export class RaceView {
   playerHud(P) { playerHud(this, P, this.root); this.card.update(this.race, P, this.assist, !this.state.spectating);
   }
   /** the answer to the race's question: a tap on its card, or Y / X @param {boolean} yes */
-  answer(yes) { if (this.P && !this.state.paused) this.card.answer(this.race, this.P, yes); }
+  answer(yes) {
+    if (!this.P || this.state.paused) return;
+    const one = this.card.answer(this.race, this.P, yes);
+    if (one && this.rival) { this.rival = new Rival(this.race, one); this.scene.rival = one; } // (one runner to beat at a time, and now it's them)
+  }
   board() {
     const html = this.cutHud ? cutBoard(this.race, this.state.spectating || !this.P || this.cutHud.many ? this.scene.follow : this.P) : boardHtml(this.race, this.state.tab === 'team', this.myTeam ?? this.P?.teamId, this.myTeam, this.rival?.r);
     // (your row put in sight at the start of the next frame, before anything is written: read now, just after the rows

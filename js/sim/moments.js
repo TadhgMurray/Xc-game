@@ -15,20 +15,24 @@ import { climbsOf } from './climbs.js';
 import { jumpAhead, tapLine } from './jumpTiming.js';
 import { callLine } from './packCall.js';
 import { canLetGo, rollLine } from './downhill.js';
+import { scoreTeams } from './scoring.js';
 
 /** @typedef {import('./types.js').Runner} Runner */
 /** @typedef {import('./race.js').Race} Race */
 /**
  * @typedef {import('./climbs.js').Climb} Climb
- * @typedef {{ k: 'move' | 'pack' | 'kick' | 'hill', who: Runner | null, t: number, until: number, hill?: Climb,
- *   est?: { saved: number, cost: number }, held?: boolean }} Moment (hill: the climb ahead; est: what attacking it is worth,
+ * @typedef {{ k: 'move' | 'pack' | 'kick' | 'hill' | 'one', who: Runner | null, t: number, until: number, hill?: Climb,
+ *   est?: { saved: number, cost: number }, held?: boolean, one?: One }} Moment (hill: the climb ahead; est: what attacking it is worth,
  *   and costs; held: not asked yet, its time not begun, while your hands are full)
+ * @typedef {{ n: number, gap: number, over: string, to: number }} One the runner who decides the team race: which of their
+ *   team's runners (their fifth), how far ahead, the team yours would go by, and to what place
  * @typedef {{ name: string, s: number, crest: number, att: boolean, p0: number | null, p1: number | null, w0: number | null,
  *   w1: number | null, t0: number | null, t1: number | null }} HillRun a climb you were asked about: attacked or run even, the
  *   place, reserve and clock at its foot and over the top
  * @typedef {{ draft: number, box: number, fall: number, bonkT: number, kickAt: number | null, dry: number | null, off: number,
  *   wEnd: number | null, moves: { id: string, went: boolean, s: number }[], pack: { id: string, s: number, place: number }[],
- *   go: number | null, asked: string[], mt: number, hills: HillRun[], ht: number }} Tally (mt: when the last move was offered;
+ *   go: number | null, asked: string[], mt: number, hills: HillRun[], ht: number,
+ *   one?: { id: string, went: boolean, s: number, over: string } }} Tally (one: the one to beat, if you were asked; mt: when the last move was offered;
  *   ht: the last climb)
  */
 
@@ -36,6 +40,10 @@ import { canLetGo, rollLine } from './downhill.js';
 export const MOVE_WINDOW = 10, PACK_WINDOW = 12;
 /** a question waits while a jump this near (m) is coming or you're letting go down a hill, this long at most (race seconds) */
 const HOLD_M = 40, HOLD_MAX = 10;
+/** the one to beat: asked between these parts of the race, about someone this far ahead (m), and how much quicker than them you go */
+const ONE_FROM = 0.5, ONE_TO = 0.85, ONE_NEAR = 6, ONE_FAR = 60, ONE_K = 1.04;
+/** asked only with this much of the tank left, and the chase is given up at this much, so there's a finish left in you */
+const ONE_TANK = 0.3, ONE_LEFT = 0.15;
 /** how long you stay with a move you've covered, race seconds */
 const COVER_HOLD = 40;
 /** moves: none in the first 600 m, a minute at least between two asks, eight a race at most */
@@ -77,6 +85,7 @@ export function nextMoment(race, r) {
     if (!r.bonk) r.moment = { k: 'kick', who: null, t: race.t, until: Infinity };
   }
   else if (!hillAsk(race, r, dRem)) packAsk(race, r, dRem);
+  if (r.moment && r.moment.k !== 'kick') oneInstead(race, r, r.moment, dRem);
   if (r.moment && handsFull(race, r)) r.moment.held = true;
 }
 /** A jump to time coming up, or letting go down a hill. @param {Race} race @param {Runner} r */
@@ -108,6 +117,47 @@ function packAsk(race, r, dRem) {
     r.moment = { k: 'pack', who: q, t: race.t, until: race.t + PACK_WINDOW };
   }
 }
+// --- the one to beat: who decides a close team race ----------------------------------------------
+/**
+ * A question about to be asked gives way, once a race, to the one that settles the team race, when it is that close: the
+ * nearest runner ahead whose place, taken from them, puts your team past the one in front of it, unless you're catching them
+ * as it is. So it's never one more.
+ * @param {Race} race @param {Runner} r @param {Moment} m @param {number} dRem
+ */
+function oneInstead(race, r, m, dRem) {
+  const T = (r.tally ??= newTally()), f = race.legFrac(r);
+  if (T.one || race.course.track || race.relay || f < ONE_FROM || f > ONE_TO || r.w < r.ph.dprime * ONE_TANK) return;
+  const x = decider(race, r, dRem);
+  if (!x) return;
+  T.one = { id: x.who.ath.id, went: false, s: r.s, over: x.one.over };
+  r.moment = { k: 'one', who: x.who, t: race.t, until: race.t + PACK_WINDOW, one: x.one };
+  if (m.k === 'move') r.coverSeen = undefined; // (the move wasn't put to you)
+}
+/** Whether you'd be by them before the line at the rate you've closed since the last split. @param {Runner} r @param {Runner} o @param {number} gap @param {number} dRem */
+function catching(r, o, gap, dRem) {
+  const i = Math.min(r.splits.length, o.splits.length) - 1, was = i < 0 ? null : (r.splits[i] - o.splits[i]) * r.v, run = r.s - (i + 1) * 1000;
+  return was != null && run > 100 && ((was - gap) / run) * dRem > gap;
+}
+/**
+ * Who decides it, as the race stands. @param {Race} race @param {Runner} r @param {number} dRem
+ * @returns {{ who: Runner, one: One } | null}
+ */
+export function decider(race, r, dRem) {
+  const now = race.standings(), at = now.indexOf(r), S = scoreTeams(now, race.scoring), i = S.findIndex((t) => t.teamId === r.teamId);
+  if (i < 1 || at < 1) return null;
+  const up = S[i - 1].teamId;
+  for (let j = at - 1; j >= 0; j--) {
+    const o = now[j], gap = o.s - r.s;
+    if (o.done || gap > ONE_FAR || gap > dRem / 28) return null; // (further than there's time to close)
+    if (gap < ONE_NEAR || o.teamId === r.teamId || o.fall) continue;
+    const then = [...now.slice(0, j), r, ...now.slice(j, at), ...now.slice(at + 1)], P = scoreTeams(then, race.scoring);
+    const to = P.findIndex((t) => t.teamId === r.teamId);
+    if (to >= i || P.findIndex((t) => t.teamId === up) < to || catching(r, o, gap, dRem)) continue;
+    return { who: o, one: { n: now.slice(0, j + 1).filter((q) => q.teamId === o.teamId).length, gap, over: up, to: to + 1 } };
+  }
+  return null;
+}
+
 /** A moment that ran out unanswered. @param {Runner} r @param {Moment} m */
 function expire(r, m) {
   r.moment = null;
@@ -211,6 +261,12 @@ export function answerMoment(race, r, yes) {
     r.cover = { who, until: race.t + COVER_HOLD };
     c.follow = false; c.touched = true;
     race.log(`You go with ${shortName(who.ath)}.`, 'player', r);
+  } else if (m.k === 'one' && who) {
+    if (T.one) T.one.went = yes;
+    if (!yes || who.done) return;
+    r.cover = { who, until: Infinity, from: who.s - r.s };
+    c.follow = false; c.touched = true;
+    race.log(`You go after ${shortName(who.ath)}.`, 'player', r);
   } else if (m.k === 'pack' && who) {
     if (!yes || who.done) return;
     who.packLeader = r.ath.id;
@@ -238,14 +294,15 @@ export function holdPlayerCover(race, r) {
   const cv = r.cover;
   if (!cv) return null;
   const o = cv.who, gap = o.s - r.s;
-  const spent = r.w < r.ph.dprime * 0.1;
-  if (race.t > cv.until || o.done || gap > 30 || gap < -3 || spent) {
+  const one = cv.from != null, spent = r.w < r.ph.dprime * (one ? ONE_LEFT : 0.1); // (the one to beat: from further back, and until you're by)
+  if (race.t > cv.until || o.done || gap > Math.max(30, (cv.from ?? 0) + 15) || gap < -3 || spent) {
     r.cover = null;
-    if (spent && !o.done) race.log(`You can't hold ${shortName(o.ath)}.`, 'player', r);
+    if (one && gap < -3) race.log(`You're past ${shortName(o.ath)}.`, 'player', r);
+    if (spent && !o.done) race.log(`You can't ${one ? 'catch' : 'hold'} ${shortName(o.ath)}.`, 'player', r);
     return null;
   }
   let k = 1.0;
-  if (gap > 3) k = 1.035; else if (gap > 1.2) k = 1.01;
+  if (one) k = ONE_K; else if (gap > 3) k = 1.035; else if (gap > 1.2) k = 1.01;
   return Math.min(r.ph.vmax, o.v * race.track.cost(r.s, r.ph) * k);
 }
 
@@ -344,6 +401,19 @@ function moveLines(race, r, T) {
   return out;
 }
 
+/** The one to beat: whether you went, and what became of the two of you and the two teams. @param {Race} race @param {Runner} r @param {Tally} T */
+function oneLine(race, r, T) {
+  const x = T.one, o = x && byId(race, x.id);
+  if (!x || o?.time == null || r.time == null) return null;
+  const S = race.teamScores(), mine = S.find((t) => t.teamId === r.teamId), them = S.find((t) => t.teamId === x.over);
+  if (!mine || !them) return null;
+  const won = r.time < o.time, ahead = mine.place < them.place, d = Math.abs(mine.score - them.score), nm = shortName(o.ath);
+  let you = `you ran your own race, and ${nm} ${won ? 'came back to you' : 'stayed ahead'}`;
+  if (x.went) you = won ? `you went after ${nm} and won it` : `you went after ${nm}, who stayed ahead`;
+  const side = ahead ? 'behind' : 'ahead of', by = d ? `${many(d, 'point')} ${side}` : `level on points, but ${side}`;
+  return { t: `The team race: ${you}. ${race.teams?.[x.over]?.name ?? 'The other team'} finished ${by} you.`, k: ahead ? 'good' : won ? '' : 'bad' };
+}
+
 /** The climbs you were asked about: attacked or run even, places made up them and the reserve it took. @param {Race} race @param {Tally} T */
 function hillLines(race, T) {
   return T.hills.filter((h) => h.p0 != null && h.p1 != null).slice(0, 3).map((h) => {
@@ -371,7 +441,7 @@ export function breakdown(race, r) {
   if (T.box >= 1) out.push({ t: `Boxed in, you lost about ${Math.round(T.box)} s: steer out (◀ ▶) to find room.`, k: 'bad' });
   if (T.fall >= 1) out.push({ t: `${(r.falls ?? 0) > 1 ? 'Your falls' : 'Your fall'} cost about ${Math.round(T.fall)} s.`, k: 'bad' });
   if (r.bonks) out.push({ t: `You blew up${r.bonks > 1 ? ` ${r.bonks} times` : ''} and ran ${Math.round(T.bonkT)} s on empty, and each time cost you 2% for the rest of the race.`, k: 'bad' });
-  out.push(callLine(r), tapLine(r), rollLine(r), kickLine(race, r, T), ...moveLines(race, r, T), ...hillLines(race, T));
+  out.push(callLine(r), tapLine(r), rollLine(r), kickLine(race, r, T), oneLine(race, r, T), ...moveLines(race, r, T), ...hillLines(race, T));
   for (const p of T.pack) {
     const q = byId(race, p.id);
     if (q?.time != null) out.push({ t: `${shortName(q.ath)} came with you at ${at(race, p.s)} in ${ordinal(p.place)} and finished ${ordinal(q.place)}.`, k: q.place < p.place ? 'good' : '' });

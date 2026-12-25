@@ -343,6 +343,8 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .moment .mo-t { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); width: 100%; }
 .moment.mo-pack { border-left-color: #8ec3d4; }
 .moment.mo-pack .mo-t { background: #8ec3d4; }
+.moment.mo-one { border-left-color: #f2c230; }
+.moment.mo-one .mo-t { background: #f2c230; }
 .moment.mo-hill { border-left-color: #c9a15a; }
 .moment.mo-hill .mo-t { background: #c9a15a; }
 .moment.mo-coach { right: auto; left: 12px; width: min(420px, calc(100vw - 24px)); border-left-color: #f2c230; padding-bottom: 8px; max-height: calc(100vh - var(--console-h, 150px) - 120px); overflow-y: auto; }
