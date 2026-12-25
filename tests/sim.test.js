@@ -262,3 +262,5 @@ await import('./ahead.test.js');
 await import('./runOut.test.js');
 // and an online one, which the others hear of meanwhile (ui/multiNet.js)
 await import('./hold.test.js');
+// last week's report cut short, what needs you never put away
+await import('./digest.test.js');
