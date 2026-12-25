@@ -58,4 +58,4 @@ export function foundLine(q, found) {
   return `${found.size} of ${COURSES.length} courses`;
 }
 /** the box itself @param {string} id @param {string} q what's in it, made safe */
-export const findBox = (id, q = '') => `<input type="search" id="${id}" value="${q}" placeholder="Name, state, country or meet" aria-label="Search for a course" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">`;
+export const findBox = (id, q = '') => `<input type="search" id="${id}" value="${q}" placeholder="Search by name, state or meet" aria-label="Search for a course" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">`;
