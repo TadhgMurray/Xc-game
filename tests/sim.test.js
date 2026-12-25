@@ -258,6 +258,7 @@ await import('./bars.test.js');
 await import('./pacer.test.js');
 // what is built on the courses: closed on every side, on the ground, joined to what it leads to (tools/structures.mjs)
 await import('./structures.test.js');
+await import('./paved.test.js');
 await import('./treeFoot.test.js');
 // a course begun while its race is being set up (render/ahead.js)
 await import('./ahead.test.js');
@@ -265,3 +266,5 @@ await import('./ahead.test.js');
 await import('./runOut.test.js');
 // and an online one, which the others hear of meanwhile (ui/multiNet.js)
 await import('./hold.test.js');
+// the courses folded by region (ui/courseFold.js)
+await import('./courseFold.test.js');
