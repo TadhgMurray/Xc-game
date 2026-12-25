@@ -186,6 +186,8 @@ const REAL_ROWS = [
   ['shelby', 'colW', 6000, 1223.2, 'Maria Mitchell (Lee)', 'Winning time, 2025 Gulf South Conference Championships'],
   ['ashcreek', 'colM', 10000, 1766.3, 'Damian Garcia (Chico State)', 'Winning time, 2025 NCAA Division II West Regional'],
   ['ashcreek', 'colW', 6000, 1229.3, 'Bethany Mapes (Biola)', 'Winning time, 2025 NCAA Division II West Regional'],
+  ['arcade', 'colM', 10000, 1717.6, 'Solomon Kipchoge (Washington State)', 'Winning time, 2026 NCAA West Regional'],
+  ['arcade', 'colW', 6000, 1135.6, 'Diana Cherotich (Oregon)', 'Winning time, 2026 NCAA West Regional'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
