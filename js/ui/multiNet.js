@@ -41,7 +41,7 @@ import { raceChat } from './raceChat.js';
  * @typedef {{ host: boolean, onLeave?: () => void, onLobby?: (() => void) | null, outLabel?: string }} NetOpts
  * @typedef {{ attach(a: Api): void, onKey(e: KeyboardEvent): boolean, keysHtml(): string,
  *   evText(ev: RaceEvent): string | null, menu(): void, cleanup(): void, frame?: (dt: number) => void,
- *   canFinish?: () => boolean, doneHtml?: () => string | null, ended?: () => void, onGo?: () => boolean,
+ *   canFinish?: () => boolean, hold?: () => void, doneHtml?: () => string | null, ended?: () => void, onGo?: () => boolean,
  *   advance?: (dt: number) => void, spectate?: () => void }} NetHooks
  * @typedef {{ race: NetRace, S: Sess, host: boolean, onLeave?: () => void, onLobby: (() => void) | null,
  *   outLabel: string, me: Runner | null, rid: number, held: import('../net/lockstep.js').Held[], api: Api | null,
@@ -58,7 +58,7 @@ import { raceChat } from './raceChat.js';
  *   dipSends: number, passK: Int32Array, told: import('../net/cutSync.js').Told, gone: boolean, t0: number, snapAt: number }} Guest
  * @typedef {{ acc: number, simAcc: number, tick: number, q: number, fast: boolean, lastCtrl: Map<number, string>,
  *   changes: LockChange[], snapUntil: number, seq: WeakMap<object, number>, nextSeq: number,
- *   cdSent: number, spSent: number, lastFrameTick: number }} Out
+ *   cdSent: number, spSent: number, lastFrameTick: number, still?: number }} Out
  */
 
 /** @param {{ pname?: string, ath: { first: string, last: string, mono?: boolean } }} r */
@@ -192,7 +192,7 @@ function attachHost(N) {
     seq: new WeakMap(), nextSeq: 1, cdSent: -1, spSent: -1, lastFrameTick: -1,
   };
   N.offs.push(S.on('input', /** @param {string} pid @param {import('../net/protocol.js').Input} inp */ (pid, inp) => {
-    if (inp.rid !== rid) return;
+    if (inp.rid !== rid || out.still != null) return;
     if (inp.resync) out.snapUntil = performance.now() + 2000;
     const r = byPid.get(pid); if (r && r !== me) applyInput(race, r, inp);
   }));
@@ -212,7 +212,7 @@ function attachHost(N) {
     if (now - rafAt < 400 || api.state.ended) return;
     const wall = Math.min(2, (now - from) / 1000);
     hostStepLockstep(N, out, wall); hostSend(N, out, wall);
-    if (over(race)) api.end();
+    if (over(race) && out.still == null) api.end();
   }, BG_MS));
   N.timers.push(every(() => {
     const b = find(api, '.overlay [data-o=go]');
@@ -224,6 +224,9 @@ function attachHost(N) {
     if (left) api.app.toast(left === 1 ? 'One player is still running.' : `${left} players are still running.`);
     return !left;
   };
+  // (run on to its end in slices, runOut.js: until the results go out the others hear of it as it stood, every BG_MS. Silent
+  // that long the host would be taken for gone; told of the race hurried on, theirs would seem to have parted from it)
+  H.hold = () => { out.still = raceChecksum(race); };
   H.doneHtml = () => {
     const left = race.humans.filter((r) => !r.done && r !== me);
     if (me?.out) return outCard(N, !left.length);
@@ -249,7 +252,7 @@ function hostSend(N, out, dt) {
   const { race } = N, api = A(N), st = api.state;
   out.acc += dt * 1000;
   // (with every player out of a guillotine race it goes on at its pace: they may be watching, and the host can skip)
-  if (!out.fast && !race.done && race.humans.every((r) => r.done) && !race.humans.every((r) => r.out)) {
+  if (!out.fast && out.still == null && !race.done && race.humans.every((r) => r.done) && !race.humans.every((r) => r.out)) {
     out.fast = true;
     if (st.speed < 8) api.setSpeed(8, false);
   }
@@ -263,11 +266,11 @@ function emitHostFrame(N, out, cd, sp) {
   const { race, S, rid } = N, sayCs = out.q % 10 === 1;
   const cdOut = sayCs || cd !== out.cdSent ? cd : null, spOut = sayCs || sp !== out.spSent ? sp : null;
   out.cdSent = cd; out.spSent = sp;
-  S.sendSnap(encodeLockstepFrame({ rid, tick: out.tick, cd: cdOut, sp: spOut, ck: raceChecksum(race), changes: out.changes }));
+  S.sendSnap(encodeLockstepFrame({ rid, tick: out.tick, cd: cdOut, sp: spOut, ck: out.still ?? raceChecksum(race), changes: out.changes }));
   const cut = out.lastFrameTick;
   if (out.changes.length) out.changes = out.changes.filter((c) => c.tick > cut);
   out.lastFrameTick = out.tick;
-  if (performance.now() < out.snapUntil) sendSnapshot(N, out, cd, sp);
+  if (out.still == null && performance.now() < out.snapUntil) sendSnapshot(N, out, cd, sp);
   if (out.q % 10 === 0) { const pb = find(A(N), '#h-pause'); if (pb && pb.textContent !== 'Leave') pb.textContent = 'Leave'; }
 }
 
