@@ -246,11 +246,6 @@ function ovalCol(sun) {
   if (OVAL.sun !== sun) { OVAL.sun = sun; OVAL.col = `rgba(15,20,10,${(0.22 * (1 - sun)).toFixed(3)})`; }
   return OVAL.col;
 }
-/** @param {number} sun */
-function ovalCol(sun) {
-  if (OVAL.sun !== sun) { OVAL.sun = sun; OVAL.col = `rgba(15,20,10,${(0.22 * (1 - sun)).toFixed(3)})`; }
-  return OVAL.col;
-}
 /**
  * shadow and ring under a runner @param {Scene} sc @param {Ctx} ctx @param {Runner} r @param {{ x: number, y: number,
  * k: number, fade: number, sun: number }} at sun: how much of the shadow the sun has cast already (sunShadow)
