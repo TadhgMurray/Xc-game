@@ -5,6 +5,7 @@ import { clamp } from '../util.js';
 import { angDiff } from '../sim/plan.js';
 import { drawRunnerBack, kitFor, fallAmount, turnOf } from './runner.js';
 import { jumpPose, hurdleAmount, hayHop } from './steeple.js';
+import { VIEW } from './viewOpts.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Scene} Scene */
@@ -44,7 +45,8 @@ export function drawRunner(v, F, r, s) {
   // kept until it leaves the picture, but for one right at the lens (dropped at 3.6 m, or once half the view tall, a
   // runner went in plain sight at its side)
   if (!focus && p.d < 1.8) return;
-  const fade = focus ? 1 : fadeFor(v.focusP, p);
+  let fade = focus ? 1 : fadeFor(v.focusP, p);
+  if (VIEW.see && !focus) fade = seeFade(v, r, p, F.dt);
   if (p.k > 4.5 && r !== sc.ghost) {
     const onHay = sc.hays.length > 0 && sc.hays.some((hb) => Math.abs(r.s - hb.at) < 0.3);
     const base = onHay || hop !== 0 ? v.pt(q, off, onHay ? 0.5 : 0) : p;
@@ -185,7 +187,7 @@ function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
     // the pixel style: a baked sprite, always solid (a see-through runner read as a glitch, two
     // figures smeared into each other); from off to one side, or around a bend, three-quarter on
     if (a0 !== 1) ctx.globalAlpha = 1;
-    if (r === sc.ghost) ctx.globalAlpha = GHOST_A;
+    if (r === sc.ghost) ctx.globalAlpha = GHOST_A; else if (VIEW.see && covers) ctx.globalAlpha = fade; // (asked for: the race's settings)
     const [wx, wy] = v.side(q.a, off);
     const ang = angDiff(Math.atan2(q.a.ty, q.a.tx), Math.atan2(wy - v.cam.y, wx - v.cam.x));
     opts.turn = turnOf(ang, p.k);
@@ -207,10 +209,28 @@ function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
  */
 function fadeFor(F, p) {
   if (!F || p.d >= F.d - 0.3) return 1;
+  return 1 - 0.45 * clamp((coverOf(F, p) - 0.12) / 0.45, 0, 1);
+}
+/** how much of the runner followed (at F) one nearer (at p) hides @param {Proj} F @param {Proj} p */
+function coverOf(F, p) {
   const ox = Math.min(p.x + 0.24 * p.k, F.x + 0.24 * F.k) - Math.max(p.x - 0.24 * p.k, F.x - 0.24 * F.k);
   const oy = Math.min(p.y, F.y) - Math.max(p.y - 1.8 * p.k, F.y - 1.8 * F.k);
-  const cover = ox > 0 && oy > 0 ? (ox * oy) / (0.48 * 1.8 * F.k * F.k) : 0;
-  return 1 - 0.45 * clamp((cover - 0.12) / 0.45, 0, 1);
+  return ox > 0 && oy > 0 ? (ox * oy) / (0.48 * 1.8 * F.k * F.k) : 0;
+}
+/** how solid a runner right in front of yours is left, with "see-through" on, and how long (s) they take to get there */
+const SEE_A = 0.36, SEE_S = 0.28;
+/**
+ * The same with "Runners in front: see-through" on: further, and eased in and out, so nobody blinks as the pack sways.
+ * @param {View} v @param {Runner} r @param {Proj} p @param {number} dt
+ */
+export function seeFade(v, r, p, dt) {
+  const F = v.focusP, to = F && p.d < F.d - 0.3 && r !== v.sc.ghost ? 1 - (1 - SEE_A) * clamp((coverOf(F, p) - 0.04) / 0.26, 0, 1) : 1;
+  const was = v.seen.get(r) ?? 1;
+  if (was === 1 && to === 1) return 1;
+  let now = was + (to - was) * (1 - Math.exp(-dt / SEE_S));
+  if (to === 1 && now > 0.99) now = 1;
+  v.seen.set(r, now);
+  return now;
 }
 /** @param {number} sun */
 function ovalCol(sun) {

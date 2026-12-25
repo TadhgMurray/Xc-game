@@ -1,5 +1,6 @@
 // The speed report (the pause sheet's settings, beside the FPS counter): the last ten seconds of the race as plain text, for
 // the player to copy and paste to whoever is making the game faster. Nothing is sent anywhere.
+import { VIEW } from '../render/viewOpts.js';
 import { COPY_TEST } from '../render/copyTest.js';
 import { ONE_GL } from '../render/oneGL.js';
 import { crewSize } from '../render/spriteCrew.js';
@@ -101,6 +102,7 @@ export function factsOf(v) {
     ['One WebGL context (?onegl=1)', ONE_GL ? 'ON' : 'off'],
     ['Sprite workers (?twocrew=1)', String(crewSize())],
     ['Speed', `${state.speed}x`],
+    ['Behind view', `runners in front ${VIEW.see ? 'see-through' : 'solid'}, camera ${VIEW.high ? 'high' : 'normal'}`],
     ['FPS counter', v.showFps ? 'on' : 'off (GPU times need it on)'],
   ];
 }
