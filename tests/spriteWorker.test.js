@@ -38,8 +38,9 @@ async function compare() {
   HTMLCanvasElement.prototype.getContext = /** @type {any} */ (function (/** @type {any[]} */ ...a) { kinds.page++; return get.apply(/** @type {any} */ (this), /** @type {any} */ (a)); });
   const O = /** @type {any} */ (globalThis).OffscreenCanvas;
   if (O) { const g = O.prototype.getContext; O.prototype.getContext = function (/** @type {any[]} */ ...a) { kinds.off++; return g.apply(this, a); }; }
-  const w = new Worker('/js/spriteWorker.js', { type: 'module' });
-  const ask = (/** @type {any} */ m) => new Promise((r, x) => {
+  // (two of them, as with ?twocrew=1: each makes every one)
+  const hands = [1, 2].map(() => new Worker('/js/spriteWorker.js', { type: 'module' }));
+  const ask = (/** @type {Worker} */ w, /** @type {any} */ m) => new Promise((r, x) => {
     w.onmessage = (e) => (e.data.err ? x(new Error(e.data.err)) : r(e.data)); w.onerror = (e) => x(new Error(e.message)); w.postMessage(m);
   });
   const out = { n: 0, empty: /** @type {string[]} */ ([]), differ: /** @type {string[]} */ ([]), kinds };
@@ -57,11 +58,11 @@ async function compare() {
             : { kind, k: kk, at, look, kit, pose: { height: look.height, gait: 1, arm: 1, intensity: 1, lean: 0.07, bonk: 0, walk: 0 }, o: { gloves: false, phase: at / 16, noBib: k < 14, head: 1.15, px, headband: false } };
           const W = Math.ceil(k * (kind === 'b' ? 0.95 : 1.9)) + 4, H = Math.ceil(k * 2.05) + 4, box = [W, H, Math.ceil(W / 2), H - 2];
           const o = { ss: kk > 24 ? 1 : 2, cover: kk > 24 ? 1 : 2 };
-          const a = spritePixels(box, f, drawOf(spec), o, 1), b = await ask({ id: i, box, f, o, sun: 1, spec });
-          const bpp = b.pp ?? b.px, same = (/** @type {Uint32Array} */ p, /** @type {Uint32Array} */ q) => p.length === q.length && p.every((v, j) => v === q[j]);
+          const a = spritePixels(box, f, drawOf(spec), o, 1), B = await Promise.all(hands.map((w) => ask(w, { id: i, box, f, o, sun: 1, spec })));
+          const same = (/** @type {Uint32Array} */ p, /** @type {Uint32Array} */ q) => p.length === q.length && p.every((v, j) => v === q[j]);
           out.n++;
           if (a.px.filter((/** @type {number} */ v) => v >>> 24).length < kk * kk * 0.1) out.empty.push(`${kind} ${style} ${k} f${f}`);
-          if (!same(a.px, b.px) || !same(a.pp, bpp)) out.differ.push(`${kind} ${style} ${k} f${f}`);
+          if (B.some((b) => !same(a.px, b.px) || !same(a.pp, b.pp ?? b.px))) out.differ.push(`${kind} ${style} ${k} f${f}`);
         }
       }
     }
@@ -70,7 +71,7 @@ async function compare() {
 }
 
 const skip = chromium ? false : 'no Playwright here';
-test("a runner's sprite is the same pixels made on the page or on the worker", { skip }, () => onPage(async (pg) => {
+test("a runner's sprite is the same pixels made on the page or on either worker", { skip }, () => onPage(async (pg) => {
   const r = await pg.evaluate(compare);
   assert.equal(r.n, 140); assert.deepEqual(r.empty, [], 'all of them drawn');
   assert.deepEqual(r.differ, []);
