@@ -2,6 +2,7 @@
 // the course and its features, the runners, and what passes in front of the lens. The scene
 // (scene.js) owns the camera and the projection (sx, gy, ly); these draw with it.
 
+import { trackColor } from './xcTracks.js';
 import { sideCoach } from './coachFigure.js';
 import { clamp, mix, shade, rgba } from '../util.js';
 import { computePose, drawRunnerFigure, drawSpectator, kitFor, fallAmount } from './runner.js';
@@ -281,7 +282,7 @@ function xcTrackGround(sc, ctx, s0, s1) {
     poly(ctx, '#9a9b96', x0, sc.ly(m, -12), x1, sc.ly(m + 1, -12), x1, sc.ly(m + 1, -0.2), x0, sc.ly(m, -0.2));
   }
   if (!any) return;
-  ctx.fillStyle = '#b05a40'; ctx.fill(far);
+  ctx.fillStyle = trackColor({ sc }) ?? '#b05a40'; ctx.fill(far);
   ctx.fillStyle = '#ddd6cc'; ctx.fill(marks);
 }
 
@@ -474,7 +475,7 @@ function surfaceColor(sc, i, graded = true) {
   const col = {
     grass: th.grass, dirt: th.dirt, woods: mix(th.dirt, '#3d3326', 0.25), mud: mix(th.dirt, '#4a3526', 0.45),
     paved: sc.course.id === 'cinque' ? '#9b9184' : '#7f7d78', gravel: '#a39a8a', sand: '#d8c39a',
-    track: sc.course.surface ?? '#b5523b',
+    track: sc.course.surface ?? trackColor({ sc }) ?? '#b5523b',
   };
   let c = col[t] ?? th.grass;
   const mud = tr.goingAt(i)?.firm ?? tr.mudAt(i); // mud lines: the ground beside the churned line
