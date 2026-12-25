@@ -4,7 +4,7 @@ import { esc } from '../util.js';
 import { KITS, kitOf } from '../game/multi.js';
 
 /** @typedef {import('./screenTypes.js').App} App the app object from main.js */
-/** @typedef {{ t: string, k?: string }} Line a line of a log: text and an optional tone class */
+/** @typedef {{ t: string, k?: string, w?: number, brief?: string }} Line a line of a log: text and an optional tone class (w, brief: digest.js) */
 /** @typedef {{ title: string, lines: Line[] }} Flash what just happened, shown at the top of a page */
 
 // The saves, as their own modules load them (their shapes are theirs).

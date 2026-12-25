@@ -1,6 +1,7 @@
 // The race screen's markup (raceScreen.js): the HUD and its consoles, the start sheet with
 // the briefing, the pause sheet, and the card when you're over the line.
 
+import { VIEW } from '../render/viewOpts.js';
 import { speedPicker } from './speedReport.js';
 import { esc, closeGap, fmtGap, fmtTime, ordinal } from '../util.js';
 import { teamScores } from './screenTypes.js';
@@ -168,6 +169,10 @@ export const steerPicker = (cur) => chips('Steering', 'steermode', [['manual', '
 /** Optional live FPS counter in the race HUD. @param {boolean} on */
 export const fpsPicker = (on) => chips('FPS counter', 'fps', [['off', 'Off', 'Hidden'], ['on', 'On', 'Show live FPS and ms']], on ? 'on' : 'off');
 
+/** How the behind view looks (render/viewOpts.js) */
+export const viewPickers = () => chips('Runners in front', 'front', [['solid', 'Solid', 'As they are'], ['see', 'See-through', 'Those hiding you, from behind']], VIEW.see ? 'see' : 'solid')
+  + chips('Camera', 'camheight', [['normal', 'Normal', 'Just over the pack'], ['high', 'High', 'Looks down on it, from behind']], VIEW.high ? 'high' : 'normal');
+
 /** Your best run here (or your last, on Run it again), to race (js/game/ghost.js). @typedef {{ on: boolean, best: number | null, last?: boolean }} GhostPick @param {GhostPick} g */
 export const ghostPicker = ({ on, best, last = false }) => chips('Ghost', 'ghost', [['off', 'Off', 'Not shown'],
   ['on', 'On', best == null ? 'Finish here once to set it' : `Race your ${last ? 'last run' : 'best here'}, ${fmtTime(best)}`]], on ? 'on' : 'off');
@@ -180,7 +185,7 @@ export const doneHtml = (race, P) => `<div class="card done"><h3><span class="lc
 
 /** @param {Race} race @param {string} controls the controls section, for a player @param {string | null} [steer] the steering setting, for a player @param {boolean} [showFps] @param {GhostPick | null} [ghost] */
 export const pauseHtml = (race, controls, steer = null, showFps = false, ghost = null) => `<div class="card sheetc"><div class="st-head"><h3>Paused</h3>${factsRow([['Clock', fmtTime(race.t, 0)], ['Race', `${race.div.short} ${distLabel(race)}`], ['Where', race.course.name]])}</div>
-        <div class="st-body">${controls}<div class="st-sec"><h4>Settings</h4>${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${fpsPicker(showFps)}${speedPicker()}${sound.panel()}${music.panel()}</div></div>
+        <div class="st-body">${controls}<div class="st-sec"><h4>Settings</h4>${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${viewPickers()}${fpsPicker(showFps)}${speedPicker()}${sound.panel()}${music.panel()}</div></div>
         <div class="st-foot"><button class="btn go" data-o="resume">Resume</button><button class="btn" data-o="sim">Sim to finish</button><button class="btn ghost" data-o="quit">Leave race</button><button class="report-link" data-o="report">Report a problem</button></div></div>`;
 
 /**
@@ -195,7 +200,7 @@ export function startHtml(race, { brief, how, assist, steer = null, showFps = fa
         ${factsRow([['Where', race.course.place], ['Race', `${race.div.label}, ${distLabel(race)}`], ['Starters', race.runners.length], ['Weather', race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`]])}</div>
       <div class="st-body">
         <div>${race.cuts ? cutBrief(race) : ''}${brief}${race.forecast || note ? `<div class="st-sec"><h4>Course</h4>${race.forecast ? forecastBlock(race.forecast) : ''}${note}</div>` : ''}${plan}</div>
-        <div>${coach}${how}<div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${fpsPicker(showFps)}${sound.panel()}${music.panel()}</div></div>
+        <div>${coach}${how}<div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${viewPickers()}${fpsPicker(showFps)}${sound.panel()}${music.panel()}</div></div>
       </div>
       <div class="st-foot"><button class="btn go" data-o="go">To the line</button>${sim ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`;
 }
