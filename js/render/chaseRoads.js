@@ -4,6 +4,7 @@
 // normal, 13 floats.
 
 import { clamp } from '../util.js';
+import { Corners } from './corners.js';
 import { rnd as H1 } from './pixelGround.js';
 
 const S = 13;
@@ -78,13 +79,13 @@ function thin(q) {
  * @returns {{ road: { V: Float32Array, I: Uint32Array }, paint: { V: Float32Array, I: Uint32Array }, lanes: Lane[] }}
  */
 export function roadGeom(osm, hz) {
-  /** @type {number[]} */ const V = [];
+  const V = new Corners();
   /** @type {number[]} */ const I = [];
-  /** @type {number[]} */ const PV = [];
+  const PV = new Corners();
   /** @type {number[]} */ const PI = [];
   /** @type {Lane[]} */ const lanes = [];
   /** a strip along a sampled line between two offsets from its middle, onto (V, I) @param {ReturnType<typeof sample>} q
-   * @param {number} o0 @param {number} o1 @param {[number, number, number]} c @param {number} lift @param {number[]} VV
+   * @param {number} o0 @param {number} o1 @param {[number, number, number]} c @param {number} lift @param {Corners} VV
    * @param {number[]} II @param {number[] | null} dash [on, period] meters */
   const strip = (q, o0, o1, c, lift, VV, II, dash = null) => {
     let prev = -1;
@@ -125,7 +126,7 @@ export function roadGeom(osm, hz) {
     // a train now and then on a long enough line
     if (q.L[q.L.length - 1] > 600) lanes.push({ q: q0, off: 0, fast: false, i: lanes.length, train: true });
   }
-  return { road: { V: Float32Array.from(V), I: Uint32Array.from(I) }, paint: { V: Float32Array.from(PV), I: Uint32Array.from(PI) }, lanes };
+  return { road: { V: V.done(), I: new Uint32Array(I) }, paint: { V: PV.done(), I: new Uint32Array(PI) }, lanes };
 }
 
 /** @typedef {{ q: ReturnType<typeof sample>, off: number, fast: boolean, i: number, train?: boolean }} Lane a highway lane: its road's
@@ -137,7 +138,7 @@ export function roadGeom(osm, hz) {
  * @returns {{ V: Float32Array, I: Uint32Array }}
  */
 export function bldGeom(osm, hz) {
-  /** @type {number[]} */ const V = [];
+  const V = new Corners();
   /** @type {number[]} */ const I = [];
   osm.blds.forEach((b, n) => {
     const h = b[0], m = (b.length - 1) / 2, /** @type {number[]} */ px = [], /** @type {number[]} */ py = [];
@@ -192,7 +193,7 @@ export function bldGeom(osm, hz) {
       I.push(apex, o, o + 1);
     }
   });
-  return { V: Float32Array.from(V), I: Uint32Array.from(I) };
+  return { V: V.done(), I: new Uint32Array(I) };
 }
 
 /**

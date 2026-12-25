@@ -5,6 +5,8 @@
 // In the behind view the trees are 3D crowns in the one depth-tested picture with the ground (chaseGL.js treeMesh),
 // so a crown is never cut by a sprite's edge and hides, and is hidden by, the land and other crowns pixel by pixel.
 
+import { Corners } from './corners.js';
+
 /** @typedef {{ roads: any[][], blds: number[][], rails?: number[][] }} OsmFeat the roads, buildings and railroads around a venue (js/data/osm, tools/lidar/osmfeat.py) */
 /** @typedef {{ x0: number, y0: number, z0: number, step: number, nx: number, ny: number, H: Float32Array,
  *   T: Int16Array, nt: number, photo: HTMLCanvasElement | HTMLImageElement | null, bytes: Blob | null,
@@ -413,7 +415,7 @@ const ICO2 = (() => {
  * @returns {{ V: Float32Array, I: Uint32Array, L: Uint32Array }}
  */
 export function treeGeometry(trees, sun, bark) {
-  /** @type {number[]} */ const V = [];
+  const V = new Corners(Math.max(256, trees.length * 12));
   /** @type {number[]} */ const I = [];
   /** @type {number[]} */ const L = [];
   const vtx = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z, /** @type {number[]} */ c, /** @type {number} */ fill,
@@ -581,7 +583,7 @@ export function treeGeometry(trees, sun, bark) {
       I.push(a, b, c, b, d, c);
     }
   });
-  return { V: Float32Array.from(V), I: Uint32Array.from(I), L: Uint32Array.from(L) };
+  return { V: V.done(), I: new Uint32Array(I), L: new Uint32Array(L) };
 }
 /** @param {number} v @param {number} a @param {number} b */
 function clampN(v, a, b) { return v < a ? a : v > b ? b : v; }
