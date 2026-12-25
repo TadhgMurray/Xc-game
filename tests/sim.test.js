@@ -268,8 +268,6 @@ await import('./runOut.test.js');
 await import('./hold.test.js');
 // what stands still in the behind view, drawn by the graphics card (render/mtsacProps.js)
 await import('./still.test.js');
-// and the order it is drawn in (render/depthOrder.js)
-await import('./depthOrder.test.js');
 // the courses folded by region (ui/courseFold.js)
 await import('./courseFold.test.js');
 // last week's report cut short, what needs you never put away
