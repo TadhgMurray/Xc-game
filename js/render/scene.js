@@ -186,7 +186,7 @@ export class Scene {
     if (this.hasRace) { this.resize(true); this.dropChase(); }
   }
   /** the chase view let go of, its WebGL context with it (made again when next wanted) */
-  dropChase() { this.chase?.glv?.dispose(); this.chase = null; if (this.gq) this.gq.twin = null; }
+  dropChase() { this.chase?.dispose(); this.chase = null; if (this.gq) this.gq.twin = null; }
   /** everything holding a WebGL context let go of: the race is over and this scene with it */
   dispose() {
     this.dropChase(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null;

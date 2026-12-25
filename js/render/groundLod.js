@@ -14,6 +14,8 @@
 // Colors, tiles' weights and light come from the full grid where each pixel falls (the shader: GroundGL uGrid), so
 // only the land's height changes, by a fraction of a pixel.
 
+import { grown, trim } from './corners.js';
+
 /**
  * @typedef {{ nbx: number, nby: number, bx: number[], by: number[], nx: number, kind: Int8Array, I: Uint32Array,
  *   at: Int32Array, nv: Uint8Array, err: Float32Array, edge: Uint32Array, P: Float32Array }} GridLod
@@ -143,7 +145,7 @@ class Work {
     for (let i = 0; i < nsq * 3; i += 3) {
       const x = sq[i], y = sq[i + 1], s = sq[i + 2], p = (Bq + y) * nx + A + x, q = p + s * nx, o = y * W + x;
       // (room for the two triangles, and for a filler at every corner of its four sides)
-      if (this.n + 6 + 12 * s > this.I.length) { const I = new Uint32Array(this.I.length * 2); I.set(this.I); this.I = I; }
+      if (this.n + 6 + 12 * s > this.I.length) { this.I = grown(this.I, this.I.length * 2); }
       const I = this.I;
       let n = this.n;
       I[n++] = p; I[n++] = p + s; I[n++] = q; I[n++] = p + s; I[n++] = q + s; I[n++] = q;
@@ -200,7 +202,7 @@ export function* gridLodSteps(V, o) {
     for (let p = 0; p < nbx; p++) block(L, K, o, q * nbx + p);
     yield;
   }
-  L.I = K.I.slice(0, K.n);
+  L.I = trim(K.I, K.n);
   return L;
 }
 
