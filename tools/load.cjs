@@ -6,7 +6,7 @@
 //
 // --root dist: the built game (npm run build first), its files the size the real server sends; or a checkout (--root .).
 // The player is in a hurry: course, "To the start line" and "To the line" each clicked as soon as they're there
-// (--read N: reads the start sheet N ms first). --cpu slows the page's own thread only: Chrome has no way to slow a
+// (--read N: reads the start sheet N ms first; --pick N: N ms on the page after the course is clicked, and timed from there). --cpu slows the page's own thread only: Chrome has no way to slow a
 // worker, so what the workers make comes sooner here than on a phone that slow. The GPU's drawing isn't made (perf.cjs).
 // course>sheet: the click to the start sheet up; >warm: to the view ready; >gun: to the race off (the 3, 2, 1 is 1.95 s of it).
 const { chromium } = require('playwright');
@@ -41,14 +41,14 @@ const { opt, serve, patch, q, sums } = require('./pagekit.cjs');
     const cdp = await pg.context().newCDPSession(pg);
     if (top) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 250 }); await cdp.send('Profiler.start'); }
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
-    const T = await pg.evaluate(async ([course, read]) => {
+    const T = await pg.evaluate(async ([course, read, pick]) => {
       const nap = (ms) => new Promise((r) => setTimeout(r, ms)), get = async (s) => { let e; while (!(e = document.querySelector(s))) await nap(4); return e; };
-      const t0 = performance.now(); (await get(`[data-course=${course}]`)).click(); await nap(1);
+      (await get(`[data-course=${course}]`)).click(); await nap(1 + pick); const t0 = performance.now();
       (await get('#q-go')).click(); const go = await get('#scr-race [data-o=go]'), sheet = performance.now() - t0;
       await nap(1 + read); go.click();
       while (!globalThis.__L.gun) await nap(50);
       return { t0, sheet, warm: performance.getEntriesByName('harrier-warm')[0].startTime - t0, gun: globalThis.__L.gun - t0 };
-    }, [course, +opt('read', 0)]);
+    }, [course, +opt('read', 0), +opt('pick', 0)]);
     if (top) { const { profile } = await cdp.send('Profiler.stop'), s = sums(profile, (x) => !/^\((idle|program)/.test(x[0])); globalThis.prof = s; if (after) { await cdp.send('Profiler.start'); } }
     await pg.waitForTimeout(after);
     const s2 = top && after ? sums((await cdp.send('Profiler.stop')).profile, (x) => !/^\((idle|program)/.test(x[0])) : null;
@@ -58,6 +58,7 @@ const { opt, serve, patch, q, sums } = require('./pagekit.cjs');
     console.log(`${course.padEnd(10)} ${view.padEnd(5)} ${String(cpu).padStart(2)}x | ${kb(0, n0).padStart(8)} ${kb(n0, n1).padStart(8)} ${kb(n1).padStart(8)} | ${p(T.sheet, 5)} ${p(T.warm)} ${p(T.gun)} | ${p(sum(pre), 8)} ${p(Math.max(0, ...pre), 8)} | ${String(fr.length).padStart(5)} ${p(q(fr, 0.5), 5, 1)} ${p(q(fr, 0.95), 5, 1)} ${p(q(fr, 0.99), 5, 1)} ${p(Math.max(0, ...fr), 5)} ${p(fr.filter((x) => x > 33).length, 5)} ${p(fr.filter((x) => x > 100).length, 5)} | ${p(post.length, 4)} ${p(sum(post))}`);
     if (+opt('files', 0)) for (const [nm, x, y] of [['title', 0, n0], ['menu', n0, n1], ['race', n1, undefined]]) console.log(`  ${nm}: ` + S.log.slice(x, y).sort((a, c) => c.n - a.n).slice(0, 12).map((f) => `${f.p.slice(1)} ${(f.n / 1024).toFixed(0)}`).join(', '));
     if (+opt('jobs', 0)) console.log(L.jobs.filter((j) => j[1] >= T.t0 - 5000).map(([n, a, z, , c = 0]) => `  ${(a - T.t0).toFixed(0).padStart(6)} ${z ? `+${(z - a).toFixed(0)}`.padStart(6) : '      '}  ${n}${c ? `, ${c.toFixed(1)} ms to send` : ''}`).join('\n'));
+    if (+opt('pick', 0)) { const m = L.task.filter(([t]) => t >= T.t0 - opt('pick', 0) && t < T.t0).map((x) => x[1]); console.log(`  the page being set up: ${m.length} long tasks (over 50 ms), ${sum(m).toFixed(0)} ms in all, the longest ${Math.max(0, ...m).toFixed(0)}`); }
     if (top) for (const [nm, s] of [['to the gun', globalThis.prof], ['after it', s2]]) if (s) for (const k of ['self', 'tot']) console.log(`-- ${nm}, ${k} (ms)\n` + [...s[k]].sort((x, y) => y[1] - x[1]).slice(0, k === 'tot' ? top * 2 : top).map(([f, v]) => `  ${v.toFixed(0).padStart(6)}  ${f}`).join('\n'));
     if (errs.length) console.log('PAGE ERRORS: ' + [...new Set(errs)].slice(0, 5).join(' | '));
     await pg.context().close();
