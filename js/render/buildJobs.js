@@ -8,7 +8,7 @@ import { clamp } from '../util.js';
 import { solveGround, agreeSteps, meshZ } from './ground.js';
 import { gridLodSteps } from './groundLod.js';
 import { treeGeometry } from './lidar.js';
-import { roadGeom, bldGeom } from './chaseRoads.js';
+import { roadGeom, bldGeom, waterGeom } from './chaseRoads.js';
 
 const S = 13; // numbers a corner (chaseGL.js)
 
@@ -175,13 +175,13 @@ export function* nearField({ X, Y, hwL, lap, wd }, G) {
 /**
  * The roads and buildings around the course (chaseRoads.js) on the one ground as its mesh is drawn.
  * @param {import('./lidar.js').OsmFeat} osm @param {import('./ground.js').Ground} G
- * @returns {Generator<void, { R: ReturnType<typeof roadGeom>, B: ReturnType<typeof bldGeom> }>}
+ * @returns {Generator<void, { R: ReturnType<typeof roadGeom>, B: ReturnType<typeof bldGeom>, W: ReturnType<typeof waterGeom> | null }>}
  */
 export function* osmGeom(osm, G) {
   const hz = (/** @type {number} */ x, /** @type {number} */ y) => meshZ(G, x, y);
   const R = roadGeom(osm, hz);
   yield;
-  return { R, B: bldGeom(osm, hz) };
+  return { R, B: bldGeom(osm, hz), W: osm.water?.length ? waterGeom(osm.water, hz) : null };
 }
 
 /**
@@ -263,12 +263,12 @@ function unpackRows(a) {
 export const PACK = {
   treeMeshes: ([ts, ...r]) => { const a = packTrees(ts); return { args: [a, ...r], move: [a.buffer] }; },
   osmGeom: ([osm, ...r]) => {
-    const roads = packRows(osm.roads.map((/** @type {any[]} */ x) => x.slice(1))), blds = packRows(osm.blds), rails = osm.rails ? packRows(osm.rails) : null;
-    return { args: [{ kinds: osm.roads.map((/** @type {any[]} */ x) => x[0]), roads, blds, rails }, ...r], move: [roads.buffer, blds.buffer, ...(rails ? [rails.buffer] : [])] };
+    const roads = packRows(osm.roads.map((/** @type {any[]} */ x) => x.slice(1))), blds = packRows(osm.blds), rails = osm.rails ? packRows(osm.rails) : null, water = osm.water ? packRows(osm.water) : null;
+    return { args: [{ kinds: osm.roads.map((/** @type {any[]} */ x) => x[0]), roads, blds, rails, water }, ...r], move: [roads, blds, rails, water].flatMap((x) => (x ? [x.buffer] : [])) };
   },
 };
 /** and as they were (on the worker) @type {Record<string, (a: any[]) => any[]>} */
 export const UNPACK = {
   treeMeshes: ([a, ...r]) => [unpackTrees(a), ...r],
-  osmGeom: ([p, ...r]) => [{ roads: unpackRows(p.roads).map((x, i) => [p.kinds[i], ...x]), blds: unpackRows(p.blds), ...(p.rails ? { rails: unpackRows(p.rails) } : {}) }, ...r],
+  osmGeom: ([p, ...r]) => [{ roads: unpackRows(p.roads).map((x, i) => [p.kinds[i], ...x]), blds: unpackRows(p.blds), ...(p.rails ? { rails: unpackRows(p.rails) } : {}), ...(p.water ? { water: unpackRows(p.water) } : {}) }, ...r],
 };
