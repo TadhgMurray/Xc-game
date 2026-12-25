@@ -441,6 +441,7 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .res-hero .place { font: 400 clamp(104px, 14vw, 168px)/.72 var(--lcd); letter-spacing: 0; text-shadow: 5px 5px 0 var(--flag); }
 .res-hero .place sup { font: 400 .3em/1 var(--lcd); vertical-align: top; position: relative; top: .1em; margin-left: 4px; text-shadow: none; }
 .res-hero .time { font: 400 clamp(46px, 5.6vw, 68px)/.9 var(--lcd); font-variant-numeric: tabular-nums; color: var(--led); }
+.res-hero .again-note { margin: 10px 0 0; color: var(--dim); }
 .res-hero .muted { color: var(--dim); margin-top: 6px; }
 .podium { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; background: var(--paper); padding: 2px 12px; --bw: 2px; }
 .podium .pd { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; border-bottom: 1px dashed #cbbf9e; padding: 8px 0; counter-increment: pd; }

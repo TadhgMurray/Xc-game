@@ -1014,7 +1014,7 @@ export class Scene {
     const tags = [...this.tagged(s0, s1)].sort((a, b) => Number(!!b[0].isPlayer) - Number(!!a[0].isPlayer));
     for (const [r, kind] of tags) {
       const pos = kind !== 'player' && r === leader ? '1st' : String(r.done ? r.place : r.curPlace);
-      const name = kind === 'ghost' ? 'YOUR BEST' : `${pos} · ${shortName(r.ath).toUpperCase()}`, tw = ctx.measureText(name).width + 12;
+      const name = kind === 'ghost' ? r.says ?? 'YOUR BEST' : `${pos} · ${shortName(r.ath).toUpperCase()}`, tw = ctx.measureText(name).width + 12;
       const x = r._sx ?? 0, sy = r._sy ?? 0;
       let y = sy - th / 2 - 4, up = 0;
       // (looked at again after each move: a tag lifted off one could land on another placed before it)
