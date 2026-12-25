@@ -9,7 +9,8 @@
 // ground's own grid is the venue's land (aerialTerrain.js) where it has one, and past that the edge of the grid
 // carried on out to the haze.
 
-import { clamp, hexInt, mix } from '../util.js';
+import { clamp, hexInt, mix, shade } from '../util.js';
+import { rnd as H1 } from './pixelGround.js';
 import { groundZ, gridZ, meshZ, drive } from './ground.js';
 import { terrainZ } from './aerialTerrain.js';
 import { GROUND_COL } from './aerialWorld.js';
@@ -17,7 +18,7 @@ import { TP, makeTiles, AUTUMN } from './chaseBaked.js';
 import { cached } from './bakeCache.js';
 import { ONE_COPY } from './copyTest.js';
 import { ROPE, inF } from './chaseProps.js';
-import { mtsacFenced, mtsacTrails, coursePaint } from './mtsacProps.js';
+import { mtsacFenced, mtsacTrails, coursePaint, stadiumInfield } from './mtsacProps.js';
 import { lidarOf } from './lidar.js';
 import { Traffic, BOX } from './chaseRoads.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
@@ -110,9 +111,24 @@ layout(location = 1) in vec3 aC;
 layout(location = 2) in vec4 aW;
 layout(location = 3) in vec3 aN;
 uniform vec3 uCam; uniform vec4 uRot; uniform vec4 uLens; uniform vec2 uSize; uniform vec2 uBias;
+uniform vec4 uThin; // thin lines on a surface (paintMesh): the surface's color, and on (1) or off (0)
 out vec3 vC; out vec4 vW; out vec2 vT; out float vD; out vec3 vN; out vec3 vP;
 void main() {
-  vec3 d = aP - uCam;
+  vec3 P = aP, C = aC, N = aN;
+  if (uThin.w > 0.0) {
+    // a line a few centimeters wide (aN: which way its edge is, and half its width) is under a pixel from a couple of
+    // dozen meters off, and was drawn as dots, wherever a pixel's middle happened to fall on it: so it's never drawn
+    // under a pixel wide, and is as much paler as it is drawn wider, until it's the track's own color
+    vec3 e = aP - uCam;
+    float z = max(e.x * uRot.x + e.y * uRot.y, 0.5), f = uLens.z * uLens.w / z, g = f * max(-e.z, 0.3) / z;
+    float nr = aN.x * uRot.y - aN.y * uRot.x, nf = aN.x * uRot.x + aN.y * uRot.y;
+    float r = e.x * uRot.y - e.y * uRot.x, w = aN.z * 2.0, px = 1.1 * length(vec2(f * (nf + nr * r / z), g * nr)) / (f * g); // (a pixel's width across the line, in meters)
+    float s = min(w / px, 1.0);
+    P.xy += aN.xy * (clamp(px, w, 1.0) - w) * 0.5;
+    C = mix(uThin.rgb, aC, s * smoothstep(0.12, 0.35, s));
+    N = vec3(0.0, 0.0, 1.0);
+  }
+  vec3 d = P - uCam;
   float fwd = d.x * uRot.x + d.y * uRot.y;
   float c0 = d.x * uRot.y - d.y * uRot.x;
   float c1 = fwd * uRot.w + d.z * uRot.z;
@@ -127,7 +143,7 @@ void main() {
   }
   gl_Position = vec4((uLens.x * kx - 1.0) * c2 + uLens.z * kx * c0, (1.0 - uLens.y * ky) * c2 + uLens.z * ky * c1,
     zClip, c2);
-  vC = aC; vW = aW; vT = aP.xy / ${TP.toFixed(1)}; vD = c2; vN = aN; vP = aP;
+  vC = C; vW = aW; vT = P.xy / ${TP.toFixed(1)}; vD = c2; vN = N; vP = P;
 }`;
 // Solid terrain/course/roads/buildings pass: NO discard, NO uLace branch, NO gl_FragDepth -> full Early-Z.
 const FS = `#version 300 es
@@ -352,7 +368,7 @@ const byte = (/** @type {number} */ v) => (v <= 0 ? 0 : v >= 1 ? 255 : (v * 255 
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean,
- * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number,
+ * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[],
  * parts: Float32Array, grid?: Grid, solid?: boolean }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box around them: x0, y0,
  * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits);
@@ -972,7 +988,7 @@ export class GroundGL {
       return;
     }
     /** @type {Record<string, WebGLUniformLocation | null>} */ this.u = {};
-    for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 't0', 't1', 't2', 't3', 'tP',
+    for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uThin', 'uSky', 'uFog', 'uSun', 'uSnowC', 't0', 't1', 't2', 't3', 'tP',
       'uPh', 'uPg', 'uUse', 'uGrid', 'uGridSz', 'gA', 'gB']) {
       this.u[k] = gl.getUniformLocation(p, k);
     }
@@ -1199,13 +1215,17 @@ export class GroundGL {
     yield;
     // (its grass in the ground's own grain: in the trampled grass's, lighter, the course was a fifth brighter than the
     // field around it, a pale band with hard edges)
+    const field = yield* this.infieldMesh([tex.verge, tex.dirt, tex.mud, tex.grit]); // (under the course)
+    if (field) this.meshes.push(field);
     this.meshes.push(yield* this.courseMesh([tex.verge, tex.dirt, tex.mud, tex.grit]));
     yield;
     const trails = mtsacTrails(v);
     if (trails.length) this.meshes.push(yield* this.trailMesh(trails, [tex.trample, tex.dirt, tex.mud, tex.grit]));
     yield;
-    const paint = yield* this.paintMesh([tex.trample, tex.dirt, tex.mud, tex.grit]);
-    if (paint) this.meshes.push(paint);
+    for (const thin of [false, true]) {
+      const paint = yield* this.paintMesh([tex.trample, tex.dirt, tex.mud, tex.grit], thin);
+      if (paint) this.meshes.push(paint);
+    }
     // the roads and houses around the course (OpenStreetMap), on the land as drawn, and the traffic on the highways
     if (osmJ) {
       const none = [tex.verge, tex.verge, tex.verge, tex.verge];
@@ -1552,29 +1572,72 @@ export class GroundGL {
 
   /**
    * The paint on the course (mtsacProps.js coursePaint): a track's lane lines, a road's center lines, curbs and dashes,
-   * each a thin flat strip just over the course. @param {WebGLTexture[]} tex
+   * each a thin flat strip just over the course. @param {WebGLTexture[]} tex @param {boolean} thin those that pale into
+   * the track far off (the shader's uThin), or the rest
    */
-  *paintMesh(tex) {
+  *paintMesh(tex, thin) {
     const v = this.v, G = /** @type {Ground} */ (v.gnd), D = v.sc.track.D;
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
-    for (const [s0, s1, off, w, col, dash] of coursePaint(v)) {
+    for (const [s0, s1, off, w, col, dash, pales] of coursePaint(v)) {
+      if (!!pales !== thin) continue;
       const c = rgb(col);
       let prev = -1;
       for (let s = s0; s <= s1; s += 0.5) {
         const on = !dash || (s - s0) % dash[1] < dash[0];
         if (!on || s < 0 || s > D) { prev = -1; continue; }
         const a = v.at(s), o = off(s), k = V.length / 13;
-        for (const e of [-w / 2, w / 2]) {
-          const [x, y] = v.side(a, o + e);
-          V.push(x, y, meshZ(G, x, y) + 0.01, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1);
+        const L = v.side(a, o - w / 2), Q = v.side(a, o + w / 2), nx = (Q[0] - L[0]) / w, ny = (Q[1] - L[1]) / w;
+        for (const [[x, y], e] of /** @type {[number[], number][]} */ ([[L, -1], [Q, 1]])) {
+          V.push(x, y, meshZ(G, x, y) + 0.01, c[0], c[1], c[2], 0, 0, 0, 0, ...(thin ? [nx * e, ny * e, w / 2] : [0, 0, 1]));
         }
         if (prev >= 0) I.push(prev, prev + 1, k, prev + 1, k + 1, k);
         prev = k;
       }
     }
     if (!I.length) return null;
-    return yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.004, 0.08]);
+    const m = yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.004, 0.08]);
+    return thin ? { ...m, thin: rgb(SURF.track), near: 260 } : m; // (past that it's all the track's color)
+  }
+
+  /** The ground inside a stadium's oval (mtsacProps.js stadiumInfield), on the land as drawn @param {WebGLTexture[]} tex */
+  *infieldMesh(tex) {
+    const v = this.v, G = v.gnd, F = stadiumInfield(v);
+    if (!F || !G) return null;
+    /** @type {number[]} */ const V = [];
+    /** @type {number[]} */ const I = [];
+    /** rows of points about four meters apart (as the ground's are), joined up @param {number} rows @param {(t: number) => number[][]} ends a row's two
+     * ends @param {string} col @param {number[]} w its tiles @param {number} up */
+    const sheet = (rows, ends, col, w, up) => {
+      const base = V.length / 13, N = 18;
+      for (let j = 0; j <= rows; j++) {
+        const [a, b] = ends(j / rows);
+        for (let i = 0; i <= N; i++) {
+          const x = a[0] + ((b[0] - a[0]) * i) / N, y = a[1] + ((b[1] - a[1]) * i) / N;
+          const c = rgb(shade(col, (H1(Math.round(x), Math.round(y)) - 0.5) * 0.05));
+          V.push(x, y, meshZ(G, x, y) + up, ...c, ...w, 0, 0, 1);
+          if (!i || !j) continue;
+          const p = base + j * (N + 1) + i, q = p - N - 1;
+          I.push(q - 1, q, p - 1, q, p, p - 1);
+        }
+      }
+    };
+    let y0 = Infinity, y1 = -Infinity;
+    for (const [, y] of F.red) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    sheet(Math.ceil((y1 - y0) / 4), (t) => { // (rows closer together at the oval's ends, where its edge turns fastest)
+      const y = clamp(y0 + (y1 - y0) * (0.5 - Math.cos(Math.PI * t) / 2), y0 + 0.01, y1 - 0.01);
+      let a = Infinity, b = -Infinity;
+      F.red.forEach(([px, py], k) => {
+        const [qx, qy] = F.red[(k + 1) % F.red.length];
+        if ((py > y) === (qy > y)) return;
+        const x = px + ((qx - px) * (y - py)) / (qy - py);
+        a = Math.min(a, x); b = Math.max(b, x);
+      });
+      return [[a, y], [b, y]];
+    }, SURF.track, [0, 0, 0, 0.5], 0);
+    const [A, B, C, D] = F.pitch, at = (/** @type {number[]} */ p, /** @type {number[]} */ q, /** @type {number} */ t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    sheet(29, (t) => [at(A, D, t), at(B, C, t)], GROUND_COL.lawn ?? '#5d8a38', [0.25, 0, 0, 0], 0.01);
+    return yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.002, 0.03]);
   }
 
   /**
@@ -2061,6 +2124,7 @@ export class GroundGL {
       }
       useSolid();
       gl.uniform2f(u.uBias, m.bias[0], m.bias[1]);
+      gl.uniform4f(u.uThin, m.thin?.[0] ?? 0, m.thin?.[1] ?? 0, m.thin?.[2] ?? 0, m.thin ? 1 : 0);
       gl.uniform4f(u.uPg, m.photo && ph ? ph.k : 0, ph?.g[0] ?? 1, ph?.g[1] ?? 1, ph?.g[2] ?? 1);
       m.tex.forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[`t${k}`], k); });
       if (m.solid) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
