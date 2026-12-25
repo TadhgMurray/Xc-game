@@ -42,17 +42,30 @@ test('nobody held (a banked track, whose picture is turned): everyone where they
   assert.equal(st.boxes.length, 0);
 });
 
-test('only the parts of the picture with people in are put on again, inside it', () => {
-  const st = new SteadyPeople(), rects = [], drawn = [];
-  const out = { save() {}, restore() {}, beginPath() {}, clip() {}, rect: (...r) => rects.push(r), drawImage: (_, ...r) => drawn.push(r) };
-  const on = { dx: 1, dy: 0, w: 1281, h: 720, A, sub: [1.2, 0], css: 1 };
-  st.hold({ x: 641, y: 300 }, a); // a third of an art pixel short of a whole one
-  st.add(641, 300, 100); st.add(-5, 300, 100);
-  st.blit(/** @type {any} */ (out), /** @type {any} */ ({}), on);
-  assert.equal(drawn.length, 1);
-  assert.deepEqual(drawn[0], [0, 0, 1281, 720]); // 1.2 less a pixel
-  assert.equal(rects.length, 2);
-  for (const [x, y, w, h] of rects) assert.ok(x >= 1 && y >= 0 && x + w <= 1281 && y + h <= 720 && Number.isInteger(x) && Number.isInteger(w));
+test('the rectangles put on again cover everyone, never overlap, and take whole art pixels to whole screen pixels', () => {
+  const st = new SteadyPeople(), W = 427, H = 240;
+  let a1 = 5; const rnd = () => (a1 = (a1 * 16807) % 2147483647) / 2147483647;
+  for (let round = 0; round < 60; round++) {
+    const drawn = [], out = { drawImage: (_, ...r) => drawn.push(r) }, sub = [rnd() * 3 - 1.5, rnd() * 3 - 1.5];
+    st.hold({ x: 640 + rnd(), y: 300 + rnd() }, a);
+    for (let i = 0; i < (round % 3 ? 84 : 210); i++) st.add(rnd() * 1400 - 60, rnd() * 800 - 40, 20 + rnd() * 90, rnd() * 80 - 40, rnd() * 20);
+    const px = Math.round(sub[0] + st.x * A), py = Math.round(sub[1] + st.y * A), boxes = st.boxes.slice();
+    const on = { dx: Math.round(sub[0]), dy: Math.round(sub[1]), w: W * A, h: H * A, A, sub, css: 1 };
+    st.blit(/** @type {any} */ (out), /** @type {any} */ ({ width: W }), on);
+    if (px === on.dx && py === on.dy) { assert.equal(drawn.length, 0); continue; }
+    const seen = new Uint8Array(W * H);
+    for (const [x, y, w, h, X, Y, WW, HH] of drawn) {
+      assert.ok(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= W && y + h <= H);
+      for (const v of [x, y, w, h, X, Y, WW, HH]) assert.ok(Number.isInteger(v));
+      assert.deepEqual([X, Y, WW, HH], [px + x * A, py + y * A, w * A, h * A]);
+      for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) assert.equal(seen[j * W + i]++, 0, 'drawn twice');
+    }
+    for (let k = 0; k < boxes.length; k += 4) {
+      for (let y = Math.max(0, Math.floor((boxes[k + 1] - py) / A)); y < Math.min(H, (boxes[k + 3] - py) / A); y++) {
+        for (let x = Math.max(0, Math.floor((boxes[k] - px) / A)); x < Math.min(W, (boxes[k + 2] - px) / A); x++) assert.equal(seen[y * W + x], 1, 'someone left out');
+      }
+    }
+  }
 });
 
 test('after a long frame the race makes up its time at half as fast again, and loses none of it', () => {
