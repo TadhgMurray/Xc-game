@@ -230,7 +230,8 @@ function nextPage() {
     else if (k === 'managerLast') loadExtras().then(() => import('./ui/manager.js')).catch(() => {});
     else import('./ui/quick.js').catch(() => {});
   };
-  if (typeof requestIdleCallback === 'function') requestIdleCallback(get, { timeout: 1000 }); else get();
+  const idle = globalThis.requestIdleCallback;
+  if (typeof idle === 'function') idle(get, { timeout: 1000 }); else get();
 }
 
 // --- attract mode: a real race, simulated live behind the menu --------------
