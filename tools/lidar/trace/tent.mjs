@@ -1,0 +1,5 @@
+const R='/home/user/Xc-game/js/';const {RNG,hashStr}=await import(R+'util.js');const {courseById,raceDistance}=await import(R+'data/courses.js');const {Race}=await import(R+'sim/race.js');const {makeField,scoringFor}=await import(R+'game/fields.js');const {raceDayLayout}=await import(R+'render/chaseScenery.js');
+const c=courseById(process.argv[2]);const f=makeField(new RNG(5),{divKey:'hsB',nTeams:8});const r=new Race({course:c,divKey:'hsB',distance:raceDistance(c,'hsB'),entrants:f.entrants,teams:f.teams,scoring:scoringFor('hs'),seed:5});const p=r.plan,lap=r.track.lap,L=s=>(((r.track.offset+s)%lap)+lap)%lap;
+const g={X:p.X,Y:p.Y,TX:p.TX,TY:p.TY,hw:p.hwL,lap,finish:L(r.track.D),start:L(0),teams:Object.values(r.teams),seed:hashStr(c.id),usa:c.country==='USA'};
+for(const t of raceDayLayout(g)){let n=1e9,k=0;for(let q=0;q<lap;q++){const d=Math.hypot(g.X[q]-t.x,g.Y[q]-t.y)-g.hw[q];if(d<n){n=d;k=q}}if(n<t.margin-0.7)console.log(t.kind,'p',t.p,'near',k,n.toFixed(2),'margin',t.margin,'hw',[...g.hw.slice(k-6,k+7)].map(v=>v.toFixed(1)).join(' '))}
+console.log('start',g.start,'finish',g.finish,lap)
