@@ -4,13 +4,12 @@
 // overhead steel truss pedestrian bridge, Gateway Parking Structure, Reservoir Hill radio tower,
 // and video-accurate tree groves.
 
-import { clamp, hexInt, shade } from '../util.js';
-import { PixelImage } from './pixelImage.js';
+import { hexInt, shade } from '../util.js';
 import { rnd as H1 } from './pixelGround.js';
 import { PROJ, SIDE } from './sceneryShared.js';
 import { onOval, ovalAround } from '../sim/plan.js';
-import { onLink, trackAt } from './xcTracks.js';
-import { VEIL, darker, veil } from './kept.js';
+import { onGround, onLink, trackAt } from './xcTracks.js';
+import { VEIL, darker, drawCells, veil } from './kept.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Frame} Frame */
@@ -341,7 +340,7 @@ function shrubs(v, m, base) {
   const add = (o) => {
     const [x, y] = v.side(v.at(o[0]), o[1] * (v.hw(o[0]) + o[2]));
     if (v.builtAt?.(x, y)) return; // (none growing through a wall)
-    if (trackAt(v, x, y, 2) || onLink(v, x, y, 0.5)) return;
+    if (trackAt(v, x, y, 2) || onLink(v, x, y, 0.5) || onGround(v, x, y)) return;
     const B = shrubOf(o); L.push(still(o[0], (ctx, fog) => drawShrub(v, ctx, B, fog)));
   };
   if (inSpans(m, ROAD_LINES)) return L;
@@ -405,8 +404,9 @@ export function mtsacGeometry(v) {
 
 const SHRUB = [['#3c4630', '#55603f', '#6f7a52', '#8c9268'], ['#454a34', '#5f6441', '#7c7f57', '#9c9a72'],
   ['#2f3d2c', '#465a3c', '#5f7450', '#7a8a62']];
+/** each one's colors as numbers, and its foot's */ const SHRUB_INT = SHRUB.map((p) => [...p, shade(p[0], -0.2)].map(hexInt));
 /** @typedef {{ s: number, side: number, off: number, sz: number, r: number, L: Float64Array,
- * pic?: { nc: number, nr: number, sun: number, im: PixelImage }, at?: { G: any, T: any, x: number, y: number, z: number } }} Shrub at: where it stands (G, T: on which ground); pic: its picture as last drawn (shrubPic); how far along, which
+ * cells?: { nc: number, nr: number, sun: number, C: Uint8Array }, at?: { G: any, T: any, x: number, y: number, z: number } }} Shrub at: where it stands (G, T: on which ground); cells: its cells as last drawn (shrubCells); how far along, which
  * side, meters off the edge, size, a random, and L its outline: three overlapping mounds of their own middles, widths
  * and heights (one dome cut in columns was a box with a flat top and straight sides) */
 /** @param {[number, number, number, number, number]} o @returns {Shrub} */
@@ -433,22 +433,22 @@ function cellOf(r, i, j, rows, NC, sun) {
   const lit = ((i + 0.5) / NC * 2 - 1) * sun * 0.9 + t * 1.3 + (H1((col >> 1) * 31 + (row >> 1), 78 + r) - 0.5) * 0.7;
   return Math.max(0, Math.min(3, Math.round(0.6 + lit)));
 }
-/** a color as a pixel @param {string} c */
-const px = (c) => { const n = hexInt(c); return ((n >> 16) | (n & 0xff00) | ((n & 255) << 16) | 0xff000000) >>> 0; };
-/** a shrub's picture, a pixel a cell, in its own colors @param {Shrub} o @param {number} NC @param {number} NR @param {number} sun */
-function shrubPic(o, NC, NR, sun) {
-  const R = Array.from({ length: NC }, (_, i) => rowsOf(o, i, NC, NR)), H = Math.max(1, ...R), P = new Uint32Array(NC * H);
-  const pal = SHRUB[Math.floor(o.r * 3)], C = pal.map(px), foot = px(shade(pal[0], -0.2));
-  for (let i = Math.round(NC * 0.1); i < Math.round(NC * 0.9); i++) P[(H - 1) * NC + i] = foot;
-  for (let i = 0; i < NC; i++) for (let j = 0; j < R[i]; j++) P[(H - 1 - j) * NC + i] = C[cellOf(o.r, i, j, R[i], NC, sun)];
-  return { nc: NC, nr: NR, sun, im: new PixelImage(NC, H, P) };
-}
-/** whether none of the first n edges of cells c pixels wide is within a hair of a pixel's middle, where the graphics card
- * could put the pixel in the other cell @param {number} c @param {number} n */
-function clear(c, n) {
-  const t = 0.002 + 0.002 * c;
-  for (let i = 1; i <= n; i++) { const e = i * c, f = e - Math.floor(e) - 0.5; if (f > -t && f < t) return false; }
-  return true;
+/** a shrub's cells as rectangles (kept.js drawCells): its foot, then up each column those of one color as one
+ * @param {Shrub} o @param {number} NC @param {number} NR @param {number} sun */
+function shrubCells(o, NC, NR, sun) {
+  const C = [4, Math.round(NC * 0.1), Math.round(NC * 0.9), 0, 1];
+  for (let i = 0; i < NC; i++) {
+    const rows = rowsOf(o, i, NC, NR);
+    let j0 = 0, c0 = -1;
+    for (let j = 0; j < rows; j++) {
+      const c = cellOf(o.r, i, j, rows, NC, sun);
+      if (c === c0) continue;
+      if (c0 >= 0) C.push(c0, i, i + 1, j0, j);
+      c0 = c; j0 = j;
+    }
+    if (c0 >= 0) C.push(c0, i, i + 1, j0, rows);
+  }
+  return Uint8Array.from(C);
 }
 /** a shrub's four colors in the haze */ const SHRUB_FOG = ['', '', '', ''];
 /** A chaparral shrub: a low ragged mound of gray-green, its own shadow at its foot.
@@ -470,13 +470,10 @@ export function drawShrub(v, ctx, o, fog) {
   // up close the cells stay small rather than growing into blocks
   const sun = v.sc.sunDir || 1, NC = Math.max(4, Math.min(40, Math.round(w / Math.max(1, A)))), cw = w / NC;
   const NR = Math.max(2, Math.round(NC * (h / w))), ch = h / NR, rec = /** @type {any} */ (ctx);
-  // into the 3D picture as one picture, a pixel a cell, kept while it has as many cells (each cell's edges fall on the
-  // same pixels as drawn a cell at a time below, but where one is all but on the middle of a pixel: then as below)
-  if (rec.isRec && v.glv?.hazed && v.glv.hazed.sky >= 0 && clear(cw, NC) && clear(ch, NR * 1.15 + 1)) {
-    if (o.pic?.nc !== NC || o.pic.nr !== NR || o.pic.sun !== sun) o.pic = shrubPic(o, NC, NR, sun);
-    const H = o.pic.im.height * ch, wi = Math.round(w), hi = Math.round(H); // (its edges on whole pixels, where a cell's are)
-    if (wi && hi) rec.hazed(o.pic.im, x0, y0 - hi, wi, hi, wi / w, 1 - hi / H, clamp(p.d / (fog.D ?? 1), 0, 1) * (fog.K ?? 0));
-    return;
+  // straight into the 3D picture, which cells it has worked out once while it has as many (kept.js)
+  if (rec.isRec && v.glv?.kept) {
+    if (o.cells?.nc !== NC || o.cells.nr !== NR || o.cells.sun !== sun) o.cells = { nc: NC, nr: NR, sun, C: shrubCells(o, NC, NR, sun) };
+    if (drawCells(rec.g, o.cells.C, SHRUB_INT[Math.floor(r * 3)], { x: x0, y: y0, cw, ch, d: p.d, dd: rec.d }, fog)) return;
   }
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   const X = (/** @type {number} */ i) => x0 + Math.round(i * cw), Y = (/** @type {number} */ j) => y0 - Math.round(j * ch);

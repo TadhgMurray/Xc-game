@@ -5,10 +5,11 @@
 // same order, so the picture is the same to the pixel (tools/gpucount.cjs --ways 9 --off kept).
 
 import { clamp, hexInt, mixInt } from '../util.js';
+import { SPR } from './chaseGL.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chaseGL.js').GroundGL} GroundGL */
-/** the lens's near plane (chase.js's), and numbers a shape's corner (chaseGL.js's SPR) */ const NEAR = 0.35, SPR = 7;
+/** the lens's near plane (chase.js's) */ const NEAR = 0.35;
 /** an alpha that goes by how far off the thing is, for ctx.globalAlpha while a thing is kept (chain-link's) */
 export const VEIL = -1;
 /** VEIL's alpha d meters off @param {number} d */
@@ -75,7 +76,7 @@ export function keep(v, draw) {
  */
 export function drawKept(g, v, K, fog, M) {
   if (g.out(K.x, K.y, K.z, K.r)) return true;
-  const { cam, cy_: cy, sy_: sy, cp_: cp, sp_: sp, F, cx, cyS } = v, { P, C, A, cull, cols } = K, n = C.length, sky = g.hazed?.sky ?? -1;
+  const { cam, cy_: cy, sy_: sy, cp_: cp, sp_: sp, F, cx, cyS } = v, { P, C, A, cull, cols } = K, n = C.length, sky = g.kept?.sky ?? -1;
   const ent = g.whiteEntry, D = g.dirty, runs = g.runs;
   if (sky < 0 || !fog.D || !ent || !g.sv || !D || !runs) return false;
   const { x: camX, y: camY, z: camZ } = cam;
@@ -141,7 +142,7 @@ const corners = (i, a, b, c, d, e, f, g, h) => { const Q = QUADS, o = i * 8; Q[o
 
 /** whether the 3D picture can take a stake or a rope straight (the pixel style's, whole pixels wide)
  * @param {GroundGL} g @param {View} v @param {{ D?: number }} fog */
-const direct = (g, v, fog) => !!(g.hazed && g.whiteEntry && g.sv && g.runs && g.dirty && fog.D && v.sc.pp);
+const direct = (g, v, fog) => !!(g.kept && g.whiteEntry && g.sv && g.runs && g.dirty && fog.D && v.sc.pp);
 
 const POLE = hexInt('#ece8de');
 /**
@@ -162,7 +163,7 @@ export function drawStake(g, v, it, dd, fog, M, flagOf) {
   if (d < NEAR) return true;
   const k = F / d;
   if (k < 1.5) return true;
-  const px = v.cx + ((dx * v.sy_ - dy * v.cy_) * F) / d, py = v.cyS - ((fwd * v.sp_ + dz * v.cp_) * F) / d, sky = /** @type {{ sky: number }} */ (g.hazed).sky;
+  const px = v.cx + ((dx * v.sy_ - dy * v.cy_) * F) / d, py = v.cyS - ((fwd * v.sp_ + dz * v.cp_) * F) / d, sky = /** @type {{ sky: number }} */ (g.kept).sky;
   const w = clamp(0.028 * k, 1, 5), n = Math.max(1, Math.round(w * (Math.abs(M[0]) || 1)));
   const x = Math.round(M[0] * px + M[4]) - (n >> 1), yb = Math.round(M[3] * py + M[5]), yt = Math.round(M[3] * (py - 0.95 * k) + M[5]), y1 = yt + Math.max(1, yb - yt);
   corners(0, x, yt, x + n, yt, x + n, y1, x, y1);
@@ -195,7 +196,7 @@ export function drawRope(g, v, R, o, c, dd, fog, M) {
   }
   if (n < 4) return true;
   const A = Math.abs(M[0]) || 1, px = 0.016 * k0 * A, a = px < 1 ? Math.max(0.18, px, clamp((45 - d0) / 25, 0, 1)) : 1;
-  const w = Math.max(1, Math.round(0.016 * k0 * A)), h = w / 2, c0 = h - (w >> 1), col = hazy(c, d0, /** @type {{ sky: number }} */ (g.hazed).sky, fog);
+  const w = Math.max(1, Math.round(0.016 * k0 * A)), h = w / 2, c0 = h - (w >> 1), col = hazy(c, d0, /** @type {{ sky: number }} */ (g.kept).sky, fog);
   let X0 = 0, Y0 = 0;
   for (let i = 0; i < n; i += 2) {
     const X1 = Math.round(M[0] * P[i] + M[4]) + c0, Y1 = Math.round(M[3] * P[i + 1] + M[5]) + c0;
@@ -227,4 +228,33 @@ function strip(g, n, col, a, d) {
   if (last && last[0] === tex && last[1] + last[2] === first) last[2] += n; else runs.push([tex, first, n]);
   g.box(x0, y0, x1, y1, null);
   if (x0 < D[0]) D[0] = x0; if (y0 < D[1]) D[1] = y0; if (x1 > D[2]) D[2] = x1; if (y1 > D[3]) D[3] = y1;
+}
+
+/** a drawing's colors in the haze, as many as it has */ const CELL_COL = new Uint32Array(8);
+/**
+ * A drawing made of cells of solid color (a shrub), straight into the 3D picture as RecCtx.fillRect puts them there, one by one: false if it
+ * can't. C: five numbers a rectangle, its color's place in pal, and its cells, left, right, bottom, top (cells up from its foot)
+ * @param {GroundGL} g @param {ArrayLike<number>} C @param {number[]} pal @param {{ x: number, y: number, cw: number, ch: number, d: number, dd: number }} at
+ * its left and its foot (pixels), a cell's width and height, how far off it is, and that as it is sorted @param {{ D?: number, K?: number }} fog
+ */
+export function drawCells(g, C, pal, at, fog) {
+  const ent = g.whiteEntry, D = g.dirty, runs = g.runs;
+  if (!g.kept || !ent || !g.sv || !D || !runs || !fog.D) return false;
+  for (let i = 0; i < pal.length; i++) CELL_COL[i] = hazy(pal[i], at.d, g.kept.sky, fog);
+  g.svRoom((C.length / 5) * 4 * SPR);
+  const V = g.sv, U = g.sc, W = g.cv.width, H = g.cv.height, { t: tex, u0, v0 } = ent, z1 = 1 / Math.max(at.dd, NEAR), first = g.sn / (SPR * 4), { x, y, cw, ch } = at;
+  let o = g.sn, X0 = Infinity, Y0 = Infinity, X1 = -Infinity, Y1 = -Infinity;
+  for (let i = 0; i < C.length; i += 5) {
+    const col = CELL_COL[C[i]], x0 = x + Math.round(C[i + 1] * cw), x1 = x + Math.round(C[i + 2] * cw), y1 = y - Math.round(C[i + 3] * ch), y0 = y - Math.round(C[i + 4] * ch);
+    if (x1 < 0 || y1 < 0 || x0 > W || y0 > H) continue;
+    for (let q = 0; q < 4; q++, o += SPR) { V[o] = q === 1 || q === 2 ? x1 : x0; V[o + 1] = q < 2 ? y0 : y1; V[o + 2] = u0; V[o + 3] = v0; V[o + 4] = z1; V[o + 5] = 1; U[o + 6] = col; }
+    if (x0 < X0) X0 = x0; if (y0 < Y0) Y0 = y0; if (x1 > X1) X1 = x1; if (y1 > Y1) Y1 = y1;
+  }
+  if (o === g.sn) return true;
+  g.sn = o;
+  const last = runs[runs.length - 1], n = o / (SPR * 4) - first;
+  if (last && last[0] === tex && last[1] + last[2] === first) last[2] += n; else runs.push([tex, first, n]);
+  g.box(X0, Y0, X1, Y1, null);
+  if (X0 < D[0]) D[0] = X0; if (Y0 < D[1]) D[1] = Y0; if (X1 > D[2]) D[2] = X1; if (Y1 > D[3]) D[3] = Y1;
+  return true;
 }
