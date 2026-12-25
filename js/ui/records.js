@@ -96,7 +96,7 @@ function lists(dv, { top, meets, rated, cname, fm }) {
 /** Guillotine races, a list of their own: nothing here until you've run one. */
 function cutList() {
   const b = Object.entries(cutBook());
-  return b.length ? `<div>${h3('Guillotine races', table(['Rules', ['Races', 'class="r"'], ['Wins', 'class="r"'], ['Best place', 'class="r"'], ['Most cuts survived', 'class="r"']],
+  return b.length ? `<div>${h3('Guillotine races', table(['Rules', ['Races', 'class="r"'], ['Wins', 'class="r"'], ['Best place', 'class="r"'], ['Cuts survived', 'class="r"']],
     b.map(([k, t]) => (t ? `<tr><td>${CUT_RULES[/** @type {import('../sim/guillotine.js').CutRule} */ (k)].label}</td><td class="r">${t.n}</td><td class="r">${t.wins}</td><td class="r"><b>${ordinal(t.best)}</b> <small class="muted">of ${t.of}</small></td><td class="r">${t.cuts} of ${t.all}</td></tr>` : '')), ''))}</div>` : '';
 }
 
