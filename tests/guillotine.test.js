@@ -3,7 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const mem = new Map();
-globalThis.localStorage ??= /** @type {any} */ ({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => { mem.set(k, String(v)); }, removeItem: (k) => { mem.delete(k); } });
+const OWN = /** @type {any} */ ({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => { mem.set(k, String(v)); }, removeItem: (k) => { mem.delete(k); } });
+globalThis.localStorage ??= OWN;
+/** this file's own store for one test, whatever another file run with it has set (sim.test.js) @param {any} t */
+const ownStore = (t) => { const was = globalThis.localStorage; globalThis.localStorage = OWN; mem.clear(); t.after(() => { globalThis.localStorage = was; }); };
 const { CutRace, cutSizes, roomFor, rulesText, placeCuts } = await import('../js/sim/guillotine.js');
 const { RNG, hashStr } = await import('../js/util.js');
 const { COURSES } = await import('../js/data/courses.js');
@@ -155,8 +158,8 @@ test('guillotine: several people on one screen, and the last one in', async () =
   assert.equal(lastIn(race, L), L[0]); assert.equal(viewTarget(race, L, L[1]), L[0]);
 });
 
-test('guillotine: no records, ratings, bests or ghosts, only a list of its own', () => {
-  mem.clear();
+test('guillotine: no records, ratings, bests or ghosts, only a list of its own', (t) => {
+  ownStore(t);
   const race = cutRace(9); race.simulateToEnd(0.25);
   const P = race.player;
   assert.equal(offersGhost(race), false); assert.deepEqual(recordRace(race).lines, []); assert.deepEqual(noteRace(race), []);
@@ -183,4 +186,28 @@ test('guillotine: those a cut has gone without are not counted as in it still', 
   const c = race.cuts[0];
   for (let i = 0; i < 40 && c.over < 84; i++) { race.step(0.25); if (race.runners.filter((r) => !r.done).length > c.keep) { late++; assert.equal(stillIn(race), c.keep); } }
   assert.ok(late, 'some were still on their way to the line');
+});
+
+test('guillotine: several on one screen: a line that fits a narrow panel, first when it matters, and the winner is who won', async (t) => {
+  const { cutShort, cutPress } = await import('../js/ui/cutHud.js'), { buildMpRace, fieldSize } = await import('../js/ui/quickMulti.js');
+  const setup = /** @type {any} */ ({ kind: 'xc', place: 'mtsac', div: 'hsB', ev: 0, field: 'dual', weather: 'live', seed: 3, cuts: 'standard' });
+  const people = ['red', 'blue'].map((kit, i) => ({ pid: `local${i}`, name: `Person ${i ? 'B' : 'A'}`, kit, level: 'star', str: 'allround' }));
+  const race = /** @type {any} */ (buildMpRace(setup, people));
+  assert.equal(fieldSize(setup, people), race.runners.length);
+  const said = new Set();
+  while (!race.done) {
+    race.step(0.25);
+    const list = race.standings(); // (a runner a cut has gone without has the place on the board that the panel says)
+    assert.equal(new Set(list).size, race.runners.length);
+    for (const r of race.runners) {
+      if (race.beaten(r)) assert.ok(Math.abs(list.indexOf(r) + 1 - r.curPlace) <= 1);
+      const c = race.nextCut(r), short = cutShort(race, r), press = cutPress(race, r);
+      if (short) said.add(short);
+      if (press) assert.ok(r.curPlace > c.keep && c.s - r.s < 250 && press === short);
+    }
+  }
+  assert.ok([...said].some((s) => /^\d+ short, \d+ m$/.test(s)) && [...said].some((s) => /^In by \d+, \d+ m$/.test(s)));
+  assert.ok([...said].every((s) => s.length <= 18), [...said].find((s) => s.length > 18));
+  ownStore(t);
+  assert.match(keepCuts(race)[0].t, /^P\. A, your first guillotine /);
 });

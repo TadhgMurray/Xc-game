@@ -33,6 +33,7 @@ import { hasRolls, letGo, TOP_SPEED } from './raceRoll.js';
 import { callPack, hasCalls } from '../sim/packCall.js';
 import { Targets, offersTargets } from '../game/targets.js';
 import { CutHud, cutBoard, outHtml, stillIn } from './cutHud.js';
+import { yours } from '../game/cutBook.js';
 import { Rival, offersRival, pickRival } from '../game/raceRival.js';
 import { runOut } from './runOut.js';
 
@@ -62,7 +63,7 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
  *   setGfx?: () => void, hud?: (dt: number) => void, frame?: (dt: number) => void, advance?: (dt: number) => void,
  *   warmUp?: () => boolean, draw?: (dt: number) => void, scenes?: () => Scene[] | undefined, localDone?: () => boolean, doneHtml?: () => string | null,
  *   evText?: (ev: import('../sim/types.js').LogEvent) => string | null | undefined, menu?: () => void, onGo?: () => boolean,
- *   canFinish?: () => boolean, ended?: () => void, spectate?: () => void, cleanup?: () => void, resize?: () => void }} Hooks
+ *   canFinish?: () => boolean, hold?: () => void, ended?: () => void, spectate?: () => void, cleanup?: () => void, resize?: () => void }} Hooks
  * @typedef {{ race: Race, mode?: Mode, myTeam?: string | null, multi?: Hooks | null, speed?: number,
  *   coach?: { id: string, left: () => number, call?: (type: 'push' | 'settle') => void, intro?: string },
  *   again?: { same: (last: LastRun | null) => void } & Pick<import('./results.js').Again, 'fresh' | 'share' | 'note'>, quitLabel?: string, straight?: boolean, last?: LastRun | null,
@@ -135,7 +136,7 @@ export class RaceView {
     /** @type {'mi' | 'km'} */
     this.unit = race.course.country === 'USA' ? 'mi' : 'km';
     /** @type {Runner | null} */
-    this.P = race.player;
+    this.P = yours(race); // (nobody, in an online race you only watch)
     this.mp = opts.multi ?? null;
     // a team you coach: you're out on the course, at one spot (sim/coachSpot.js); a track meet keeps the calls from the side
     if (mode === 'manager' && this.myTeam && !race.onCourse && race.t === 0) setupCoach(race, this.myTeam, store.get(`harrier.coachSpot.${race.course.id}`) ?? undefined);
@@ -637,8 +638,7 @@ export class RaceView {
     if (this.running || (this.mp?.canFinish && !this.mp.canFinish())) return;
     this.state.pendingCountdown = false;
     this.state.paused = true; autoRest(this.race);
-    // (online, at once: the others' games are sent the race as it stands, and never saw it hurried on)
-    if (this.mp?.canFinish) { this.race.simulateToEnd(0.25); this.end(); return; }
+    this.mp?.hold?.(); // (online: the others are told of it as it stands until the results are in)
     this.running = true;
     cancelAnimationFrame(this.state.raf); // (the picture stays: drawing it over and over took most of the time)
     const { tape } = this;

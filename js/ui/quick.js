@@ -18,7 +18,7 @@ import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
 import { eventFit, specialize } from '../sim/trackEvents.js';
-import { playersBlock, onPlayersClick, readNames, localPlayers, localRace, maxLocal, splitOn } from './quickMulti.js';
+import { playersBlock, onPlayersClick, readNames, localPlayers, localRace, maxLocal, splitOn, fieldSize } from './quickMulti.js';
 import { localHooks } from './multi.js';
 import { sameRace } from '../game/ghost.js';
 import { CutRace, RULES as CUT_RULES, cutRule, roomFor, rulesText } from '../sim/guillotine.js';
@@ -336,6 +336,10 @@ export const NATIONS = 14;
 /** what the rules come to with this field @param {QuickState} st @param {Field} f */
 const cutsHint = (st, f) => {
   const { tier } = DIVS[st.div], trk = st.kind === 'track', me = st.role === 'race' ? st.players : 0;
+  if (me > 1) {
+    const s = { kind: st.kind, place: trk ? st.track : st.course, div: st.div, ev: trk ? Number(st.ev[tier]) : 0, field: st.field, weather: /** @type {const} */ ('live'), seed: 0 };
+    return rulesText(fieldSize(s, st.mp.slice(0, me)), st.cuts ?? 'standard', roomOn(st));
+  }
   let n = trk ? trackN(f, Number(st.ev[tier]), courseOf(st.track)) : f.n * (tier === 'pro' ? 6 : 7);
   if (trk && tier === 'pro') n = Math.min(n, NATIONS + me); // (one from each nation there is, and you)
   return rulesText(n, st.cuts ?? 'standard', roomOn(st));

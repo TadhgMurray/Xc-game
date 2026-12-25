@@ -13,6 +13,7 @@ import { makePid } from '../net/protocol.js';
 import { raceCheck } from './quickMulti.js';
 import { netHooks } from './multi.js';
 import { runRace, autoRest } from './raceScreen.js';
+import { runOut } from './runOut.js';
 import { showResults } from './results.js';
 import { $, $opt, hit, courseOf, DIVS } from './screenTypes.js';
 import { bandPage } from './pageKit.js';
@@ -250,8 +251,9 @@ async function hostLive(app, T, need) {
     const info = S.start((Math.random() * 2 ** 31) | 0);
     seatPlayers(T, r, /** @type {Player[]} */ (info.players), { by: T.uid, kind, host: true });
     const after = () => { S.reopen(); S.close(); setPresence({ host: null }); finishLive(app, T, i, r); };
-    const onLeave = () => { autoRest(r); r.simulateToEnd(0.25); S.close(); setPresence({ host: null }); finishLive(app, T, i, r); };
-    runRace(app, { race: r, mode: 'player', myTeam: r.teamMeet.teamId, multi: netHooks(r, S, { host: true, outLabel: 'Back to the team', onLeave }), onDone: after, continueLabel: 'Back to the team', onQuit: () => { r.simulateToEnd(0.25); after(); } });
+    // (closed only once it is run: from then a guest waits just so long for the result, hostResult)
+    const onLeave = () => { autoRest(r); void runOut(app, r).then(() => { S.close(); setPresence({ host: null }); finishLive(app, T, i, r); }); };
+    runRace(app, { race: r, mode: 'player', myTeam: r.teamMeet.teamId, multi: netHooks(r, S, { host: true, outLabel: 'Back to the team', onLeave }), onDone: after, continueLabel: 'Back to the team', onQuit: () => { void runOut(app, r).then(after); } });
   }
 }
 

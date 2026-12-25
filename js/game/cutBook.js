@@ -39,6 +39,8 @@ export function keepCuts(race) {
   const best = !b || P.place < b.best;
   book[rule] = { n: (b?.n ?? 0) + 1, wins: (b?.wins ?? 0) + Number(P.place === 1), best: best ? P.place : b.best, of: best ? of : b.of,
     cuts: Math.max(b?.cuts ?? 0, lived), all: b && b.cuts >= lived ? b.all : all };
+  // (several of you on one screen: the list is player 1's, so it says who it's talking to)
+  if (race.humans.length > 1 && !race.online) for (const x of out) x.t = `${shortName(P.ath)}, ${x.t[0].toLowerCase()}${x.t.slice(1)}`;
   store.set(KEY, book); seen.set(race, out);
   return out;
 }
