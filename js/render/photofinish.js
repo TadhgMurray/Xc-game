@@ -98,23 +98,28 @@ export function drawPhotoFinish(canvas, race, group) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
   ctx.drawImage(art, 0, 0, aw * D, ah * D);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  // time scale: a tick every hundredth, labeled every five
+  // time scale: a tick every hundredth, labeled every five (or ten, or more, where they'd run together)
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, 22);
   ctx.font = '600 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const room = ctx.measureText(fmtTime(tMax, 2)).width + 8;
+  const every = [5, 10, 20, 50, 100].find((n) => xOf(0) - xOf(n / 100) >= room) ?? 200;
   for (let t = Math.ceil(tMin * 100) / 100; t <= tMax; t += 0.01) {
-    const x = Math.round(xOf(t)), big = Math.round(t * 100) % 5 === 0;
+    const x = Math.round(xOf(t)), big = Math.round(t * 100) % every === 0;
     ctx.fillStyle = big ? '#fff' : 'rgba(255,255,255,0.5)'; ctx.fillRect(x, 16 - (big ? 6 : 3), 1, big ? 6 : 3);
     if (big) ctx.fillText(fmtTime(t, 2), x, 8);
   }
+  let mid = 0; // the middle of the lowest label: the note under the picture takes the other side
   for (const { r, y, x } of at) {
     // their crossing time: a hairline through the torso
     ctx.fillStyle = r.isPlayer ? '#e2231a' : 'rgba(255,214,77,0.9)'; ctx.fillRect(Math.round(x), 22, 1, H - 22);
     ctx.font = '700 12px "Barlow Condensed", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     const lab = `${r.place} · ${shortName(r.ath)} · ${fmtTime(r.time, 2)}`;
     const tw = ctx.measureText(lab).width + 8, lx = clamp(x + 4, 2, W - tw - 2);
+    mid = lx + tw / 2;
     ctx.fillStyle = r.isPlayer ? '#e2231a' : 'rgba(0,0,0,0.7)'; ctx.fillRect(lx, y + 2, tw, 16);
     ctx.fillStyle = '#fff'; ctx.fillText(lab, lx + 4, y + 14);
   }
-  ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = '600 11px "Barlow Condensed", sans-serif'; ctx.textAlign = 'right';
-  ctx.fillText('← later · earlier →', W - 8, H - 8);
+  ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = '600 11px "Barlow Condensed", sans-serif'; const left = mid > W / 2;
+  ctx.textAlign = left ? 'left' : 'right';
+  ctx.fillText('← later · earlier →', left ? 8 : W - 8, H - 8);
 }
