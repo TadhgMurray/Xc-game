@@ -56,7 +56,7 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
  * @typedef {{ cam: Cam | null, camT: number, pickT: number, spectating: boolean, speed: number, paused: boolean, acc: number,
  *   lastEv: number, raf: number, ended: boolean, autoSlowed: boolean, boardT: number, panel: number, wordT: number, pressed: number, tab: string, playerDoneShown: boolean,
  *   userSpeedAt: number, countdown: number, pendingCountdown?: boolean, contact: number, viewBefore?: string, wxText?: string, ch?: number,
- *   startOver?: boolean, roomT?: number | null, lasting?: Partial<Record<string, number>>, warm?: boolean, raceMade?: boolean, warmMarked?: boolean, doneAt?: number,
+ *   startOver?: boolean, roomT?: number | null, lasting?: Partial<Record<string, number>>, warm?: boolean, drawn?: boolean, raceMade?: boolean, warmMarked?: boolean, doneAt?: number,
  *   turnPaused?: boolean }} State
  * @typedef {{ app: App, race: Race, root: HTMLElement, scene: RaceScene, state: State, overlay: (html: string) => HTMLElement,
  *   closeOverlay: () => void, setSpeed: (s: number, user?: boolean) => void, end: () => void, finishNow: () => void,
@@ -64,11 +64,7 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
  * @typedef {{ attach?: (api: HookApi) => void, consoleHtml?: () => string, keysHtml?: () => string,
  *   onKey?: (e: KeyboardEvent) => boolean, pointer?: (e: PointerEvent) => boolean, onView?: (v: ViewKind) => void,
  *   setGfx?: () => void, hud?: (dt: number, words: boolean) => void, frame?: (dt: number) => void, advance?: (dt: number) => void,
-<<<<<<< HEAD
  *   between?: () => void, drawn?: () => void, warmUp?: () => boolean, draw?: (dt: number) => void, scenes?: () => Scene[] | undefined, localDone?: () => boolean, doneHtml?: () => string | null,
-=======
- *   warmUp?: () => boolean, draw?: (dt: number) => void, scenes?: () => Scene[] | undefined, localDone?: () => boolean, doneHtml?: () => string | null,
->>>>>>> origin/main
  *   evText?: (ev: import('../sim/types.js').LogEvent) => string | null | undefined, menu?: () => void, onGo?: () => boolean,
  *   canFinish?: () => boolean, hold?: () => void, ended?: () => void, spectate?: () => void, cleanup?: () => void, resize?: () => void }} Hooks
  * @typedef {{ race: Race, mode?: Mode, myTeam?: string | null, multi?: Hooks | null, speed?: number,
