@@ -177,6 +177,7 @@ export class RaceView {
     this.roOn = false;
     /** @type {Record<string, string>} */
     this._hud = {};
+    this.boardHeld = -Infinity;
     this.showMe = false; // (your row on the board to be put in sight: board, hud)
     this.el = this.bindElements();
     this.listen();
@@ -216,6 +217,8 @@ export class RaceView {
     root.onpointerup = this.onPointerUp;
     root.onpointercancel = this.onPointerUp;
     root.onclick = (e) => this.onClick(e);
+    const bd = $('#board', root), held = () => { this.boardHeld = performance.now(); };
+    bd.addEventListener('touchmove', held, { passive: true }); bd.addEventListener('wheel', held, { passive: true });
     if (window.innerWidth < 760 || window.innerHeight < 520) $('#board', root).classList.add('hidden-sm');
   }
   /** @param {ViewKind} v @param {boolean} [pick] */
@@ -731,6 +734,7 @@ export class RaceView {
   }
   /** On a phone the board scrolls: keep your own row in sight (those rows are there to show where you are). */
   boardShowMe() {
+    if (performance.now() - this.boardHeld < BOARD_HOLD) return; // (you've just scrolled it yourself: left where you put it)
     const bd = this.el.rows.closest('.board'), me = this.el.rows.querySelector('.brow.me');
     if (!(bd instanceof HTMLElement) || !(me instanceof HTMLElement) || bd.scrollHeight <= bd.clientHeight + 1) return;
     const b = bd.getBoundingClientRect(), m = me.getBoundingClientRect();
@@ -914,6 +918,8 @@ export class RaceView {
   }
 }
 
+/** how long (ms) the board stays where you scrolled it before it goes back to your row */
+const BOARD_HOLD = 6000;
 /** the most real time (s) of the race a frame moves on, and the most owed to later frames (raceScreen.paced) */
 const SIM_FRAME = 0.05, SIM_OWED = 0.25;
 /** @param {Mode} mode @param {number} [speed] @returns {State} */
