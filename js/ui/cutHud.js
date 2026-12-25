@@ -87,11 +87,11 @@ export function cutBrief(race) {
 
 /** @param {number} s */
 const behind = (s) => (s < 0.01 ? 'less than a hundredth' : `${s.toFixed(s < 0.1 ? 2 : 1)} s`);
-/** The card when you're out. @param {Runner} P */
-export function outHtml(P) {
+/** The card when you're out. @param {Runner} P @param {{ skip?: boolean, note?: string }} [o2] skip: the results can be had now; note: a line more (online) */
+export function outHtml(P, { skip = true, note = '' } = {}) {
   const o = /** @type {import('../sim/guillotine.js').Out} */ (P.out);
-  return `<div class="card done"><h3><span class="lcd">${ordinal(P.place)}</span></h3><p>You're out at the ${nth(o.cut.k)} cut, ${behind(o.gap)} behind the last to go on. ${o.cut.keep} go on.</p>
-        <div class="btn-row"><button class="btn go" data-o="watch">Watch the rest</button><button class="btn" data-o="res">See results</button></div></div>`;
+  return `<div class="card done"><h3><span class="lcd">${ordinal(P.place)}</span></h3><p>You're out at the ${nth(o.cut.k)} cut, ${behind(o.gap)} behind the last to go on. ${o.cut.keep} go on.</p>${note ? `<p>${note}</p>` : ''}
+        <div class="btn-row"><button class="btn go" data-o="watch">Watch the rest</button>${skip ? '<button class="btn" data-o="res">See results</button>' : ''}</div></div>`;
 }
 /** The top of the results when you went out: the facts under it, and what to run it again for. @param {Race} race @param {Runner} P */
 export function outHero(race, P) {
