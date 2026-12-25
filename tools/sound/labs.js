@@ -70,9 +70,11 @@ export function fansOf(race) {
   }
   return F;
 }
+/** how close it is, 0..1: the nearest runner ahead or behind, a stride away or ten meters @param {any} race @param {any} f */
+const tight = (race, f) => { let d = 99; for (const r of race.runners) if (r !== f && !r.done) d = Math.min(d, Math.abs(r.s - f.s)); return Math.exp(-d / 3.5); };
 /** the crowd where it stands: the talk and the cheering on each side as loud as the people there are near, and one here and
  * there who shouts, claps or rings as you go by @param {any} u @param {any} K */
-function fans({ race, ac, B }, K) {
+function fans({ race, ac, B }, K, { close = 0 } = {}) {
   const F = fansOf(race), tr = race.track, S = Array.from({ length: 7 }, () => K.strip()), V = B.srcs.map((s) => s.buffer).filter((b) => b.sampleRate === 22050), murmur = V[0];
   const shouts = M.SHOUT_KINDS.flatMap((k) => [0, 1, 0, 1].map((h) => M.shout(k, K.rnd, !!h))), roarB = K.buf(M.roar(K.rnd, shouts, { secs: 7, voices: 60 })), clapB = K.buf(M.applause(K.rnd, 45, 6));
   const bank = { shout: shouts.map((x) => K.buf([x])), clap: K.many(6, () => M.clapper(K.rnd)), bell: K.many(5, () => M.cowbell(K.rnd)) };
@@ -84,7 +86,7 @@ function fans({ race, ac, B }, K) {
     const f = u.focus, s = f.s, toGo = race.D - s, now = ac.currentTime;
     // how worked up they are: the run-in, a kick, a runner right beside you
     const duel = race.runners.some((r) => r !== f && !r.done && Math.abs(r.s - s) < 1.5);
-    const want = f.done ? 0.7 * clamp(1 - (race.t - f.time) / 14, 0, 1) + 0.2 : clamp(0.16 + (toGo < 400 ? 0.55 * (1 - toGo / 400) + 0.15 : 0) + (duel ? 0.12 : 0) + (u.P?.ctrl?.surge && toGo < 900 ? 0.15 : 0), 0, 1);
+    const want = f.done ? 0.7 * clamp(1 - (race.t - f.time) / 14, 0, 1) + 0.2 : clamp(0.16 + (toGo < 400 ? 0.55 * (1 - toGo / 400) + 0.15 : 0) + (duel ? 0.12 : 0) + (u.P?.ctrl?.surge && toGo < 900 ? 0.15 : 0) + close * tight(race, f) * clamp((420 - toGo) / 300, 0, 1), 0, 1);
     heat += (want - heat) * clamp(u.dt / 0.8, 0, 1);
     for (const x of S) if (x.busy > now) { const p = spot(x.fan); K.to(x.g.gain, p.v * x.vol, 0.05); K.to(x.p.pan, p.pan, 0.05); K.to(x.f.frequency, p.cut, 0.05); }
     if ((wait -= u.dt) <= 0 && u.speed < 4) for (let m = Math.floor(s) + 4; m < s + 13; m++) {
@@ -161,5 +163,36 @@ export const labs = {
       }
       a(x); b(x);
     };
+  },
+  /** the last 400: the crowd as loud as the race is close */
+  last400(u) { const K = desk(u); K.main.gain.value = 0.72; K.mute('crowd', 'bits'); return fans(u, K, { close: 0.5 }); },
+  /** over the line: everyone near you gets their breath back, and the rest come in */
+  chute(u) {
+    const K = desk(u), { race } = u; K.mute('crowd', 'bits', 'breath', 'pack', 'feet');
+    const crowd = fans(u, K), near = pack(u, K, { vol: 0.9 }), H = [0.5, 1].map((h) => ({ i: K.many(4, () => M.breath(K.rnd, true, h)), o: K.many(5, () => M.breath(K.rnd, false, h)) }));
+    const mine = K.kit.strip(K.main), S = Array.from({ length: 6 }, () => Object.assign(K.kit.strip(K.main), { next: 0, inward: false })), feet = K.many(4, () => scale(M.footfall('grass', K.rnd), 0.42)); mine.g.gain.value = 1;
+    let half = 0, tick = 1; const me = { next: 0.2, inward: false };
+    /** someone bent over with their hands on their knees: quick and hoarse at first, slowing over half a minute */
+    const gasp = (r, o, to, dt, race) => { if ((o.next -= dt) > 0) return; const c = r.done ? clamp((race.t - r.time) / 32, 0, 1) : 0; const b = H[c < 0.3 ? 1 : 0][o.inward ? 'i' : 'o']; K.kit.play(b[Math.floor(K.rnd() * b.length)], to, (0.92 + ((r.idx * 29) % 19) / 110) * (1 - 0.06 * c)); o.next = (0.36 + 0.55 * c) * (0.92 + K.rnd() * 0.16); o.inward = !o.inward; };
+    return (x) => {
+      crowd(x); near(x); const f = x.focus, h = Math.floor(f.phase / Math.PI); if (h !== half) { half = h; if (f.v > 0.4) K.kit.play(feet[h & 3], K.main); }
+      mine.g.gain.value = f.done ? 0.55 * (1 - 0.6 * clamp((race.t - f.time) / 32, 0, 1)) : 0.4; gasp(f, me, mine.g, x.dt, race);
+      if ((tick += x.dt) > 0.1) {
+        tick = 0; const L = race.runners.filter((r) => r !== f && r.done && Math.abs(r.s - f.s) < 9 && race.t - r.time < 40).sort((a, b) => b.time - a.time).slice(0, S.length);
+        S.forEach((s, i) => { const r = L[i], was = s.who; s.who = r ?? null; if (!r) { s.g.gain.setTargetAtTime(0, u.ac.currentTime, 0.1); return; } const ds = r.s - f.s, dl = r.l - f.l, d = Math.hypot(ds, dl); K.kit.place(s, 0.42 / (1 + (d / 3) ** 1.5), clamp(dl / Math.hypot(dl, ds * 0.6, 0.8), -1, 1) * 0.9, 9000 / (1 + d / 5), was !== s.who); });
+      }
+      for (const s of S) if (s.who) gasp(s.who, s, s.g, x.dt, race);
+    };
+  },
+  /** the announcer over the finish field, no words in it: nearer as you are */
+  announcer(u) {
+    const K = desk(u), f = u.ac.createBiquadFilter(), g = K.gain(0, K.main); f.type = 'lowpass'; f.connect(g); K.loop(K.buf(M.announcer(K.rnd, 11)), f); let t = 1;
+    return (x) => { if ((t += x.dt) < 0.2) return; t = 0; const d = Math.max(0, u.race.D - x.focus.s); K.to(g.gain, 2.2 / (1 + (d / 170) ** 1.5), 0.4); K.to(f.frequency, 700 + 2600 / (1 + d / 160), 0.4); };
+  },
+  /** music under the race: the game's own, turned down, and out of the way of the gun, the bell and the line */
+  async music(u) {
+    const { Soundtrack } = await import('../../js/music/soundtrack.js'), { ac, race } = u, d = Date.now; Date.now = () => 4242; const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3; comp.connect(ac.destination);
+    const low = ac.createGain(); low.gain.value = 0.42; low.connect(comp); const st = new Soundtrack(ac, low); st.setScene('race', 0.45); Date.now = d; st.playing = true; st.vol = 0.5; st.next = 0.05; st.out.gain.setTargetAtTime(0.5 * 0.55, 0, 0.4); let fin = false;
+    return (x) => { const f = x.focus, toGo = race.D - f.s; let v = 0.45 + 0.3 * clamp(f.s / race.D, 0, 1); if (toGo < 600) v = Math.max(v, 0.85); if (toGo < 250) v = 1; st.intensity(v); if (f.done && !fin) { fin = true; st.duck(2); } while (st.next < ac.currentTime + 0.14) { st.tick(st.next); st.next += 15 / st.song.bpm; } };
   },
 };
