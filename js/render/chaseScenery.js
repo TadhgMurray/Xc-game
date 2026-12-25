@@ -719,7 +719,7 @@ export class ChaseScenery {
       X: cv.X, Y: cv.Y, TX: cv.TX, TY: cv.TY, hw: cv.hwL, lap: cv.lap, finish: cv.lapPos(sc.track.D), start: cv.lapPos(0),
       clear: cv.link ? cv.clearOf() : undefined, teams: /** @type {Thing['team'][]} */ (Object.values(sc.race.teams)), seed: this.seed,
       usa: sc.course.country === 'USA', terr: cv.terrL,
-      taken: (x, y) => !!trackAt(cv, x, y, 4), // (nor on a running track or its field)
+      taken: (x, y) => !!trackAt(cv, x, y, 4) || !!cv.wetAt?.(x, y, 4), // (nor on a running track or its field, nor in a lake)
     }).filter((t) => !built.some((p) => nearHouse(p, t.x, t.y, t.kind === 'bus' ? 6 : 3))));
   }
   /**
