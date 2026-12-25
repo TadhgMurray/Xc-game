@@ -1657,7 +1657,7 @@ export class ChaseView {
     xcSpecialSurface(this, F, a, b, d);
     this.lying(F, a, b);
     for (const s0 of [0, D]) if (a.s <= s0 && b.s > s0) this.whiteLine(F, s0, this.hw(s0 - 0.5), '#f4f1e8');
-    const fenced = a.terr === 'track' || (this.sc.course.id === 'mtsac' && mtsacFenced(a.s));
+    const fenced = a.terr === 'track' || (this.sc.course.id === 'mtsac' && mtsacFenced(tr, a.s));
     if (inF(featuresOf(tr, 'bridge'), a.s)) railings(this, F, a, b);
     // far off, the rope along the edges is a hairline; nearer it is drawn with the runners
     else if (!fenced && a.s > F.cs + ROPE_NEAR) {
@@ -1713,7 +1713,7 @@ export class ChaseView {
     for (let mm = Math.ceil(cs - 3); mm < sMax && mm <= D + 40; mm++) {
       if (mm < 0) continue;
       this.fanAt(items, mm, bridges);
-      const fenced = tr.terr[tr.idx(clamp(mm, 0, D - 1))] === 'track' || (mtsac && mtsacFenced(mm));
+      const fenced = tr.terr[tr.idx(clamp(mm, 0, D - 1))] === 'track' || (mtsac && mtsacFenced(tr, mm));
       // the rope in 2 m lengths, sorted with the runners so it passes behind and in front of them properly
       const rope = !fenced && mm % 2 === 0 && mm < Math.min(D, ropeTo) - 2 && mm < cs + ROPE_NEAR && !inF(bridges, mm, 1) &&
           !inF(bridges, mm + 2, 1);
@@ -1751,7 +1751,7 @@ export class ChaseView {
     const sc = this.sc, tr = sc.track, D = tr.D, i = tr.idx(clamp(mm, 0, D - 1));
     if (tr.terr[i] === 'track') return;
     const dens = sc.theme.crowd * 0.24 * (mm < 150 || D - mm < 350 ? 3 : 1) * (tr.grade[i] > 0.04 ? 2.2 : 1) *
-        (tr.terr[i] === 'woods' ? 0.35 : 1) * crowdBy(sc.theme, mm);
+        (tr.terr[i] === 'woods' ? 0.35 : 1) * crowdBy(sc.theme, tr.lapPos(mm));
     const it = /** @type {const} */ ({ s: mm + H1(mm, 23), k: 'fan', m: mm, side: H1(mm, 31) < 0.5 ? -1 : 1, off: 1.1 + H1(mm, 22) * 2.2 }); // (a little back from the rope, not on it)
     if (H1(mm, 21) < dens && !inF(bridges, mm, 4) && this.fanOK(it.s, it.side, it.off)) items.push(it);
   }
