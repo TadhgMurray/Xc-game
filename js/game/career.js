@@ -22,6 +22,7 @@ import * as T from './track.js';
 import { rateHistory } from './bests.js';
 import * as RV from './rivals.js';
 import { goodbyes } from './goal.js';
+import { settle } from './proLife.js';
 import { partHonors, honorText } from './awards.js';
 import { markNew as markTour } from './tutorial.js';
 import { endInjury, calmBody, trainMode } from './careerWeek.js';
@@ -108,6 +109,8 @@ export * from './careerMeet.js';
  * @property {string} [needs] the meet whose qualifying this one needs
  * @property {Qualify} [qualify]
  * @property {boolean} [open]
+ * @property {'strong'|'weak'|'home'} [purse] a race a pro chose: its prize money, and what it does for them (proLife.js)
+ * @property {string} [rather] the bigger meet the same weekend
  * @property {'region'|'conf'|'best'|'home'} [pool]
  * @property {string} [region]
  * @property {string} [host]
@@ -183,6 +186,7 @@ export * from './careerMeet.js';
  * @property {Team} team
  * @property {Athlete[]} mates
  * @property {import('./trial.js').Trial} [trial] the season's race for the last places on the team
+ * @property {import('./proLife.js').Winter} [pro] a pro's winter: races, contract and money
  * @property {import('./goal.js').SeasonGoal} [goal] your own goal for the season
  * @property {{ s: number, list: import('./goal.js').Bye[] }} [byes] the seniors who left before season s
  * @property {Record<string, string>} coaches college coaches' names, by program
@@ -695,6 +699,7 @@ export const pollRank = (c, id = c.prog) => collegePoll(c).find((r) => r.id === 
 // and the rivals' marks from the races you didn't see.
 /** @param {Career} c */
 export function endPart(c) {
+  settle(c);
   RV.endPart(c);
   const hon = partHonors(c, c.season, c.part === 'track' ? trackPart(c) : 'xc');
   if (hon.length) note(c, `Honors: ${hon.map((h) => honorText(h)).join('; ')}.`, 'good');
