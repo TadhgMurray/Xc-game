@@ -221,6 +221,10 @@ await import('./steer.test.js');
 await import('./woodsGround.test.js');
 // your ghost (game/ghost.js): your best run, drawn and nothing more
 await import('./ghost.test.js');
+// the same race again, against your last run (ui/quick.js)
+await import('./again.test.js');
+// the race of the day (game/daily.js)
+await import('./daily.test.js');
 // your rival in a race (game/raceRival.js)
 await import('./raceRival.test.js');
 // small targets in a race (game/targets.js)
@@ -241,3 +245,5 @@ await import('./speedLog.test.js');
 await import('./bars.test.js');
 // which of the screen's refreshes are drawn, at 30 to 240 a second (ui/pacer.js)
 await import('./pacer.test.js');
+// a course begun while its race is being set up (render/ahead.js)
+await import('./ahead.test.js');

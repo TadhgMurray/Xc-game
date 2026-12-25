@@ -84,3 +84,35 @@ test('speed report: GPU times go to the frame they were asked in, never waited o
     assert.ok(gl.asked <= 4 + 8);
   } finally { globalThis.WebGL2RenderingContext = was; }
 });
+
+test('speed report: with one WebGL context asked for, how many frames went that way, and why the rest did not', () => {
+  const L = new SpeedLog(), v = /** @type {any} */ (view());
+  for (let i = 0; i < 21; i++) { v.oneWay = i < 15 ? 'one' : i < 18 ? 'weather' : 'faded runner'; frame(L, 1000 + i * 16 + (i > 16 ? 9 : 0), v); }
+  const s = reportText([], L);
+  assert.match(s, /In one WebGL context: 15 of 20 frames\. The usual way: weather 3, faded runner 2\./);
+  assert.match(s, /people, one context/); assert.match(s, /people, usual way \(weather\)/);
+  L.dispose();
+  const M = new SpeedLog(), w = view();
+  frame(M, 1000, w); frame(M, 1016, w);
+  assert.doesNotMatch(reportText([], M), /WebGL context|usual way/, 'not asked for: nothing said');
+  M.dispose();
+});
+
+test('speed report: a frame whose palette pass was in the 3D picture\'s context gives no time for it apart', () => {
+  let now = 0;
+  const gl = () => { const done = new Map(); return Object.assign(Object.create(globalThis.WebGL2RenderingContext?.prototype ?? {}), {
+    getExtension: () => ({ TIME_ELAPSED_EXT: 1, GPU_DISJOINT_EXT: 2 }), createQuery: () => ({}), beginQuery: (/** @type {any} */ _, /** @type {any} */ q) => done.set(q, now), endQuery: () => {},
+    getParameter: () => false, getQueryParameter: (/** @type {any} */ q, /** @type {number} */ k) => (k === 3 ? true : 5e6 + done.get(q)), QUERY_RESULT_AVAILABLE: 3, QUERY_RESULT: 4 }); };
+  const was = globalThis.WebGL2RenderingContext;
+  // @ts-expect-error -- only its name is asked of it
+  if (!was) globalThis.WebGL2RenderingContext = class {};
+  try {
+    const log = { n: 0, gpu3: new Float32Array(9).fill(NaN), gpuP: new Float32Array(9).fill(NaN) }, T = new GpuTimer(log);
+    const s = /** @type {any} */ ({ chase: { glv: { lost: false, gl: gl() } }, gq: { lost: false, gl: gl() }, oneWay: 'one' });
+    T.begin(s); T.end(); log.n = 1; s.oneWay = 'weather'; now = 1;
+    T.begin(s); T.end(); log.n = 2; T.begin(s); T.end();
+    assert.ok(log.gpu3[0] > 0 && log.gpu3[1] > 0, 'the 3D picture timed in both');
+    assert.ok(Number.isNaN(log.gpuP[0]), 'the first palette pass was not on its own');
+    assert.ok(log.gpuP[1] > 0);
+  } finally { if (!was) delete (/** @type {any} */ (globalThis)).WebGL2RenderingContext; }
+});

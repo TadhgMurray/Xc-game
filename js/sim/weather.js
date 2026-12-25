@@ -44,6 +44,7 @@ export const CLIMATE = {
   atapuerca: { rain: 0.25, snow: 0.04 },
   wakemed: { rain: 0.18 },
   wickham: { rain: 0.2, snow: 0.02 },
+  sunkenmeadow: { rain: 0.22 },
   chamberscreek: { rain: 0.5, snow: 0.02 },
   johnhunt: { rain: 0.3 },
   angelmounds: { rain: 0.32, snow: 0.04 },
@@ -51,6 +52,8 @@ export const CLIMATE = {
   iveyredmon: { rain: 0.18 },
   capdecouverte: { rain: 0.32, snow: 0.02 },
   plouay: { rain: 0.45 },
+  laeken: { rain: 0.45, snow: 0.05 },
+  wollaton: { rain: 0.4, snow: 0.05 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -76,6 +79,7 @@ export const SEASON = {
   atapuerca: [8.5, 10.9],
   wakemed: [10.5, 10.1],
   wickham: [12.5, 11.1],
+  sunkenmeadow: [12, 10.9],
   chamberscreek: [7.5, 11.2],
   johnhunt: [10.8, 11.5],
   angelmounds: [12.8, 11.5],
@@ -83,6 +87,8 @@ export const SEASON = {
   iveyredmon: [11.5, 11],
   capdecouverte: [8.5, 3.3],
   plouay: [6, 3.3],
+  laeken: [7.5, 12.3],
+  wollaton: [6.5, 3.2],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)

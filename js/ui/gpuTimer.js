@@ -23,17 +23,23 @@ export class GpuTimer {
   constructor(log) {
     this.log = log;
     /** @type {Ctx | null} */ this.a = null; /** @type {Ctx | null} */ this.b = null;
+    /** @type {import('./speedLog.js').Seen | null} the one being timed */ this.scene = null;
   }
   /** before a frame is drawn @param {import('./speedLog.js').Seen} scene */
   begin(scene) {
     const g = scene.chase?.glv, p = scene.gq;
+    this.scene = scene;
     this.a = this.of(this.a, g && !g.lost ? g.gl : null, this.log.gpu3);
     this.b = this.of(this.b, p && !p.lost ? /** @type {WebGL2RenderingContext} */ (p.gl) : null, this.log.gpuP);
     this.ask(this.a); this.ask(this.b);
   }
   /** after it */
-  end() { this.close(this.a); this.close(this.b); }
-  dispose() { this.a = null; this.b = null; }
+  end() {
+    // (the palette pass done in the 3D picture's context, oneGL.js: it's in that time, and this one's is of nothing)
+    if (this.b?.on && this.scene?.oneWay === 'one') this.b.row[this.b.head % OUT] = -Infinity;
+    this.close(this.a); this.close(this.b);
+  }
+  dispose() { this.a = null; this.b = null; this.scene = null; }
   /** the context timed: made again when the view's is @param {Ctx | null} c @param {WebGL2RenderingContext | null} gl @param {Float32Array} col */
   of(c, gl, col) { return !gl ? null : c?.gl === gl ? c : new Ctx(gl, col); }
   /** @param {Ctx | null} c */
