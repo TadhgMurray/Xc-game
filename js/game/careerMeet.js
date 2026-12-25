@@ -18,6 +18,7 @@ import {
 } from './career.js';
 import { applyRaceHurt, injure, wks, B } from './careerWeek.js';
 import { meetMonth } from './schedule.js';
+import { raced } from './proLife.js';
 
 /**
  * @typedef {import('./career.js').Career} Career
@@ -248,7 +249,7 @@ export function recordMeet(c, race, meet) {
   if (P) {
     ranRace(c, race, meet, P, { entry, out });
     afterRace(c, race, P, tRes, out);
-    out.lines.push(...rvLines);
+    out.lines.push(...rvLines, ...raced(c, meet, race.D));
     if (meet.champ) champLines(c, meet, P.place);
   } else {
     entry.place = null; entry.why = c.raceWhy ?? 'injured';
