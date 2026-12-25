@@ -19,7 +19,7 @@
 // --swap DIR [--places 6]: only js/render/chaseGL.js of the two compared, DIR's and this folder's, in one page: at some places along the
 // race the same still frame is drawn over and over, the two files' methods in turns. Nothing is stepped or baked, so it tells a
 // tenth of a millisecond where two runs of a race can't, but says nothing of pauses or of the sprites made.
-// It also says whether the two hand the card the very same numbers. globalThis.__here is true while this folder's are in: to see what
+// (Two that lay a corner out differently, spriteCorner.js, can't be swapped: tools/pairs.cjs.) It also says whether the two hand the card the very same numbers. globalThis.__here is true while this folder's are in: to see what
 // anything costs at most, in any file, put 'if (globalThis.__here) return;' at its top for a while and run --swap . (a function's own
 // time in --profile can be several times what doing away with it saves: 1.3 ms of push and colorOf cut there were 0.02 ms here).
 //
@@ -184,7 +184,7 @@ function slowest(P, title, n) {
                 globalThis.__reseed(9); S.draw(0); delete g.flush;
               }
               const [x, y] = sent, eq = (a, b) => (typeof a === 'string' ? a === b : a.length === b?.length && a.every((v, i) => v === b[i]));
-              corners += x.reduce((t, v) => t + (typeof v === 'string' ? 0 : v.length / 36), 0); const same = (p, q) => p.length === q.length && p.every((v, i) => eq(v, q[i]));
+              corners += x.reduce((t, v) => t + (typeof v === 'string' ? 0 : v.length / 24), 0); const same = (p, q) => p.length === q.length && p.every((v, i) => eq(v, q[i]));
               if (!same(x, again)) unsteady++; else if (!same(x, y)) differ++;
               for (let r = 0; r < 24; r++) {
                 const which = (r + (r >> 1)) & 1; put(D[which]);

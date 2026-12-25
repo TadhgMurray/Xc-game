@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GroundGL } from '../js/render/chaseGL.js';
 import { PixelImage } from '../js/render/pixelImage.js';
+import { ROWS, SPR } from '../js/render/spriteCorner.js';
 
 const SZ = 256;
 const atlas = () => ({ atlasSz: SZ, atlasH: SZ, clean: SZ, cleanTop: 0, ax: 4, ay: 1, sn: 0, fno: 0, shelves: [{ y0: 1, y1: 1, on: /** @type {any[]} */ ([]) }], 
@@ -89,4 +90,20 @@ test('two views side by side each keep a sprite\'s place; one let go of is sent 
   for (let k = 3; k < 40; k++) { const v = bare(k); v.g.spriteEntry(c); v.g.dispose(); } // (races one after another)
   let n = 0; for (let e = /** @type {any} */ (c)._gpu; e; e = e.next) n++;
   assert.ok(n <= 4, `${n} places kept`);
+});
+
+test('each corner sent says which row of the list its sprite has, and a flat shape has the white one', () => {
+  const { g } = bare(1), c = sprite(), W = 1 / 1024;
+  Object.assign(g, { cv: { width: 300, height: 300 }, sv: new Float32Array(SPR * 4 * 2), rows: new Float32Array(ROWS * 8), rn: 1, runs: [], dirty: [0, 0, 0, 0], boxes: new Float64Array(4), bn: 0, bm: 0, profs: [],
+    whiteEntry: { t: null, u0: W, v0: W, su: 0, sv: 0 } });
+  g.sc = new Uint32Array(g.sv.buffer);
+  const box = [10, 20, 0, 0, 50, 20, 1, 0, 50, 80, 1, 1, 10, 20, 0, 0, 50, 80, 1, 1, 10, 80, 0, 1];
+  g.push(null, box, [1, 0, 0], 1, 5); g.push(/** @type {any} */ (c), box, [1, 1, 1], 0.5, 5); g.fan([10, 20, 5, 50, 20, 5, 50, 80, 5], 9, [1, 0, 0], 1);
+  assert.equal(g.sn, 3 * 4 * SPR); assert.deepEqual(g.runs.map((/** @type {any[]} */ r) => r.slice(1)), [[0, 3]], 'one run: flat shapes and sprites together');
+  const at = Array.from({ length: 12 }, (_, k) => g.sc[k * SPR + 5]);
+  assert.deepEqual(at, [0, 0, 0, 0, 4, 5, 6, 7, 0, 0, 0, 0]);
+  assert.deepEqual([...g.rows.slice(8, 12)].map((x) => x * 512), [4 - 12, 1 - 30, 44 - 12, 61 - 30], 'where its whole picture would be');
+  assert.deepEqual([...g.rows.slice(12, 16)], [4, 1, 14, 21], 'its box');
+  for (let k = 0; k < ROWS; k++) g.row(g.spriteEntry(c), 0, 0, 1, 1); // (more than there is room for: made longer, what is there kept)
+  assert.deepEqual([...g.rows.slice(12, 16)], [4, 1, 14, 21]); assert.equal(g.rows.length, ROWS * 16);
 });
