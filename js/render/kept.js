@@ -5,7 +5,7 @@
 // same order, so the picture is the same to the pixel (tools/gpucount.cjs --ways 9 --off kept).
 
 import { clamp, hexInt, mixInt } from '../util.js';
-import { SPR } from './spriteCorner.js';
+import { ALL0, ALL1, SPR } from './spriteCorner.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chaseGL.js').GroundGL} GroundGL */
@@ -77,8 +77,8 @@ export function keep(v, draw) {
 export function drawKept(g, v, K, fog, M) {
   if (g.out(K.x, K.y, K.z, K.r)) return true;
   const { cam, cy_: cy, sy_: sy, cp_: cp, sp_: sp, F, cx, cyS } = v, { P, C, A, cull, cols } = K, n = C.length, sky = g.kept?.sky ?? -1;
-  const ent = g.whiteEntry, D = g.dirty, runs = g.runs;
-  if (sky < 0 || !fog.D || !ent || !g.sv || !D || !runs) return false;
+  const ent = g.whiteEntry, tex = g.atlasTex, D = g.dirty, runs = g.runs;
+  if (sky < 0 || !fog.D || !ent || !tex || !g.sv || !D || !runs) return false;
   const { x: camX, y: camY, z: camZ } = cam;
   // (is any of it near the lens? a ball that isn't is asked no more)
   const near = (K.x - camX) * cy * cp + (K.y - camY) * sy * cp - (K.z - camZ) * sp - K.r < NEAR;
@@ -90,7 +90,7 @@ export function drawKept(g, v, K, fog, M) {
     COL[i] = ((c >> 16) | (c & 0xff00) | ((c & 255) << 16) | 0xff000000) >>> 0;
   }
   g.svRoom(n * 4 * SPR);
-  const V = g.sv, U = g.sc, W = g.cv.width, H = g.cv.height, { t: tex, u0, v0 } = ent, first = g.sn / (SPR * 4);
+  const V = g.sv, U = g.sc, W = g.cv.width, H = g.cv.height, { u0, v0 } = ent, first = g.sn / (SPR * 4);
   const m0 = M[0], m1 = M[1], m2 = M[2], m3 = M[3], m4 = M[4], m5 = M[5];
   let o = g.sn, X0 = Infinity, Y0 = Infinity, X1 = -Infinity, Y1 = -Infinity;
   for (let i = 0; i < n; i++) {
@@ -103,7 +103,7 @@ export function drawKept(g, v, K, fog, M) {
       const x = cx + ((dx * sy - dy * cy) * F) / d, y = cyS - ((fwd * sp + dz * cp) * F) / d;
       const X = m0 * x + m2 * y + m4, Y = m1 * x + m3 * y + m5, dd = d - 0.3;
       if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y;
-      V[o] = X; V[o + 1] = Y; V[o + 2] = u0; V[o + 3] = v0; V[o + 4] = 1 / (dd > NEAR ? dd : NEAR); V[o + 5] = a; U[o + 6] = col;
+      V[o] = X; V[o + 1] = Y; V[o + 2] = u0; V[o + 3] = v0; V[o + 4] = 1 / (dd > NEAR ? dd : NEAR); V[o + 5] = a; U[o + 6] = col; U[o + 7] = ALL0; U[o + 8] = ALL1;
       o += SPR;
     }
     if (x1 < 0 || y1 < 0 || x0 > W || y0 > H) { o = at; continue; } // (off the picture)
@@ -148,7 +148,7 @@ const corners = (i, a, b, c, d, e, f, g, h) => { const Q = QUADS, o = i * 8; Q[o
 
 /** whether the 3D picture can take a stake or a rope straight (the pixel style's, whole pixels wide)
  * @param {GroundGL} g @param {View} v @param {{ D?: number }} fog */
-const direct = (g, v, fog) => !!(g.kept && g.whiteEntry && g.sv && g.runs && g.dirty && fog.D && v.sc.pp);
+const direct = (g, v, fog) => !!(g.kept && g.whiteEntry && g.atlasTex && g.sv && g.runs && g.dirty && fog.D && v.sc.pp);
 
 const POLE = hexInt('#ece8de');
 /**
@@ -224,11 +224,11 @@ function strip(g, n, col, a, d) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (let i = 0; i < n * 8; i += 2) { const x = QUADS[i], y = QUADS[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (x1 < 0 || y1 < 0 || x0 > g.cv.width || y0 > g.cv.height || !(a > 0.003)) return;
-  const { t: tex, u0, v0 } = /** @type {NonNullable<GroundGL['whiteEntry']>} */ (g.whiteEntry), runs = /** @type {any[]} */ (g.runs), D = /** @type {number[]} */ (g.dirty);
+  const tex = g.atlasTex, { u0, v0 } = /** @type {NonNullable<GroundGL['whiteEntry']>} */ (g.whiteEntry), runs = /** @type {any[]} */ (g.runs), D = /** @type {number[]} */ (g.dirty);
   g.svRoom(n * 4 * SPR);
   const V = /** @type {Float32Array} */ (g.sv), U = g.sc, z1 = 1 / Math.max(d, NEAR), first = g.sn / (SPR * 4);
   let o = g.sn;
-  for (let i = 0; i < n * 8; i += 2, o += SPR) { V[o] = QUADS[i]; V[o + 1] = QUADS[i + 1]; V[o + 2] = u0; V[o + 3] = v0; V[o + 4] = z1; V[o + 5] = a; U[o + 6] = col; }
+  for (let i = 0; i < n * 8; i += 2, o += SPR) { V[o] = QUADS[i]; V[o + 1] = QUADS[i + 1]; V[o + 2] = u0; V[o + 3] = v0; V[o + 4] = z1; V[o + 5] = a; U[o + 6] = col; U[o + 7] = ALL0; U[o + 8] = ALL1; }
   g.sn = o;
   const last = runs[runs.length - 1];
   if (last && last[0] === tex && last[1] + last[2] === first) last[2] += n; else runs.push([tex, first, n]);
@@ -244,16 +244,16 @@ function strip(g, n, col, a, d) {
  * its left and its foot (pixels), a cell's width and height, how far off it is, and that as it is sorted @param {{ D?: number, K?: number }} fog
  */
 export function drawCells(g, C, pal, at, fog) {
-  const ent = g.whiteEntry, D = g.dirty, runs = g.runs;
-  if (!g.kept || !ent || !g.sv || !D || !runs || !fog.D) return false;
+  const ent = g.whiteEntry, tex = g.atlasTex, D = g.dirty, runs = g.runs;
+  if (!g.kept || !ent || !tex || !g.sv || !D || !runs || !fog.D) return false;
   for (let i = 0; i < pal.length; i++) CELL_COL[i] = hazy(pal[i], at.d, g.kept.sky, fog);
   g.svRoom((C.length / 5) * 4 * SPR);
-  const V = g.sv, U = g.sc, W = g.cv.width, H = g.cv.height, { t: tex, u0, v0 } = ent, z1 = 1 / Math.max(at.dd, NEAR), first = g.sn / (SPR * 4), { x, y, cw, ch } = at;
+  const V = g.sv, U = g.sc, W = g.cv.width, H = g.cv.height, { u0, v0 } = ent, z1 = 1 / Math.max(at.dd, NEAR), first = g.sn / (SPR * 4), { x, y, cw, ch } = at;
   let o = g.sn, X0 = Infinity, Y0 = Infinity, X1 = -Infinity, Y1 = -Infinity;
   for (let i = 0; i < C.length; i += 5) {
     const col = CELL_COL[C[i]], x0 = x + Math.round(C[i + 1] * cw), x1 = x + Math.round(C[i + 2] * cw), y1 = y - Math.round(C[i + 3] * ch), y0 = y - Math.round(C[i + 4] * ch);
     if (x1 < 0 || y1 < 0 || x0 > W || y0 > H) continue;
-    for (let q = 0; q < 4; q++, o += SPR) { V[o] = q === 1 || q === 2 ? x1 : x0; V[o + 1] = q < 2 ? y0 : y1; V[o + 2] = u0; V[o + 3] = v0; V[o + 4] = z1; V[o + 5] = 1; U[o + 6] = col; }
+    for (let q = 0; q < 4; q++, o += SPR) { V[o] = q === 1 || q === 2 ? x1 : x0; V[o + 1] = q < 2 ? y0 : y1; V[o + 2] = u0; V[o + 3] = v0; V[o + 4] = z1; V[o + 5] = 1; U[o + 6] = col; U[o + 7] = ALL0; U[o + 8] = ALL1; }
     if (x0 < X0) X0 = x0; if (y0 < Y0) Y0 = y0; if (x1 > X1) X1 = x1; if (y1 > Y1) Y1 = y1;
   }
   if (o === g.sn) return true;

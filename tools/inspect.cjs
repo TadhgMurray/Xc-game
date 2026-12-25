@@ -13,7 +13,7 @@
 // Writes OUT/<course>/f-<clip>-<frame>.png, OUT/<course>/report.json, a picture of each problem marked
 // (OUT/<course>/bad-*.png), OUT/sheet-<course>.png (one frame a clip, problems marked) and OUT/report.md; prints a
 // line per course. Exits 1 if any course has a problem.
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'), { find } = require('./pagekit.cjs');
 const http = require('http'), fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 
 const A = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(Boolean).map((s) => { const [k, ...v] = s.trim().split(/\s+/); return [k, v]; }));
@@ -84,7 +84,7 @@ async function inspectCourse(b, port, course) {
   pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await pg.goto(`http://127.0.0.1:${port}/?film${opt('q', '')}`); await pg.waitForTimeout(400);
   await pg.evaluate(() => { localStorage.setItem('harrier.viewPick', JSON.stringify('chase')); localStorage.setItem('harrier.view', JSON.stringify('chase')); localStorage.removeItem('harrier.quick'); });
-  await pg.click('[data-go=quick]'); await pg.waitForTimeout(300);
+  await pg.click('[data-go=quick]'); await find(pg, course); await pg.waitForTimeout(300);
   await pg.click(`[data-course=${course}]`);
   await pg.evaluate(() => globalThis.__reseed(1));
   await pg.click('#q-go'); await pg.waitForTimeout(400);

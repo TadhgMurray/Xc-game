@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 globalThis.localStorage ??= { getItem: () => null, setItem() { /* */ }, removeItem() { /* */ } };
 const { drawShrub, shrubOf } = await import('../js/render/mtsacProps.js');
 const { hexInt, mix, shade } = await import('../js/util.js');
+const { ALL0, ALL1, SPR } = await import('../js/render/spriteCorner.js');
 const { GroundGL, RecCtx } = await import('../js/render/chaseGL.js');
 const { ChaseView } = await import('../js/render/chase.js');
 const { VEIL, darker, drawKept, keep, veil } = await import('../js/render/kept.js');
@@ -18,7 +19,7 @@ const fog = Object.assign((c, d) => mix(c, SKY, Math.min(1, d / D) * K), { D, K 
 function shapes() {
   const g = Object.create(GroundGL.prototype), sv = new Float32Array(1024);
   return Object.assign(g, { sv, sc: new Uint32Array(sv.buffer), sn: 0, runs: [], dirty: [1e9, 1e9, -1e9, -1e9], boxes: new Float64Array(64), bn: 0, bm: 0, profs: [],
-    whiteEntry: { t: 'white', u0: 0.25, v0: 0.5, su: 0, sv: 0 }, cv: { width: 1280, height: 720 }, kept: { sky: hexInt(SKY) } });
+    atlasTex: 'white', whiteEntry: { t: null, b0: ALL0, b1: ALL1, u0: 0.25, v0: 0.5, su: 0, sv: 0 }, cv: { width: 1280, height: 720 }, kept: { sky: hexInt(SKY) } });
 }
 
 test('a thing kept as its faces goes into the picture as drawing it does, to the last bit', () => {
@@ -77,7 +78,7 @@ test('a stake, its flag and a length of rope go in as drawing them does, to the 
       assert.deepEqual([...B.sc.subarray(0, B.sn)], [...A.sc.subarray(0, A.sn)], `${it.k} ${n}`);
       assert.deepEqual([B.runs, B.dirty], [A.runs, A.dirty], `${it.k} ${n}`);
       if (B.sn) drawn++;
-      if (it.k === 'stake' && B.sn > 28) flags++;
+      if (it.k === 'stake' && B.sn > SPR * 4) flags++;
     }
   }
   assert.ok(drawn > 1500 && flags > 100, `${drawn} drawn, ${flags} flags`);

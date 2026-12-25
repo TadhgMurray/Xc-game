@@ -7,7 +7,7 @@
 // stepping); --every N: instead one still every N race seconds to the finish (a whole-race sweep).
 // --field 200: a championship field of 210 (the quick race's own else).
 // Writes out/f-000.png..., then runs tools/filmcheck.py over them (contact sheet, flicker map, crops).
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'), { find } = require('./pagekit.cjs');
 const http = require('http'), fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 
 const A = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(Boolean).map((s) => { const [k, ...v] = s.trim().split(/\s+/); return [k, v]; }));
@@ -47,11 +47,10 @@ const srv = http.createServer((q, s) => {
   await pg.goto(`http://127.0.0.1:${port}/?film`); await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(500);
   await pg.evaluate((v) => { localStorage.setItem('harrier.viewPick', JSON.stringify(v)); localStorage.setItem('harrier.view', JSON.stringify(v)); localStorage.removeItem('harrier.quick'); }, view);
   if (opt('field', '') === '200') await pg.evaluate((c) => localStorage.setItem('harrier.quick', JSON.stringify({ kind: 'xc', course: c, div: 'colM', field: 'champ' })), course);
-  await pg.click('[data-go=quick]'); await pg.waitForSelector('[data-course], [data-track]', { timeout: 20000 }); await pg.waitForTimeout(300);
+  await pg.click('[data-go=quick]'); await find(pg, course); await pg.waitForTimeout(300);
   // (a track: the menu's Track tab, then the venue)
-  await pg.waitForSelector('[data-course]');
   if (await pg.locator(`[data-course=${course}]`).count()) await pg.click(`[data-course=${course}]`);
-  else { await pg.click('[data-k=kind] [data-v=track]'); await pg.waitForTimeout(200); await pg.click(`[data-track=${course}]`); }
+  else { await pg.click('[data-k=kind] [data-v=track]'); await pg.waitForTimeout(200); for (const f of await pg.$$('.fold-h')) await f.click(); await pg.click(`[data-track=${course}]`); }
   // (reseeded in the same task as each click: the menu's own race, running behind it, uses up a varying share between)
   const click = (sel) => pg.evaluate(([sel, n]) => { globalThis.__reseed(n); /** @type {HTMLElement} */ (document.querySelector(sel)).click(); }, [sel, +opt('seed', 1)]);
   await click('#q-go'); await pg.waitForSelector('[data-o=go]'); await pg.waitForTimeout(400);
@@ -141,7 +140,7 @@ const srv = http.createServer((q, s) => {
       const { usedSize } = await cdp.send('Runtime.getHeapUsage');
       const info = await pg.evaluate(() => { const S = globalThis.__film.screen, sc = S.scene, g = sc.chase?.glv;
         return { t: Math.round(S.race.t), sprites: sc.pp?.cache.size, spritePx: Math.round((sc.pp?.mem.px ?? 0) / 1e6),
-          tex: g?.stex?.size, texPx: Math.round((g?.spx ?? 0) / 1e6), dom: document.getElementsByTagName('*').length }; });
+          tex: g?.shelves?.reduce((n, s) => n + s.on.length, g.own?.size ?? 0), texPx: Math.round((g?.spx ?? 0) / 1e6), dom: document.getElementsByTagName('*').length }; });
       console.log(`heap ${(usedSize / 1e6).toFixed(1)} MB`, JSON.stringify(info));
     }
     await b.close(); srv.close(); return;
