@@ -218,6 +218,8 @@ const REAL_ROWS = [
   ['ridges', 'hsG', 5000, 1021.6, 'Aliya Hartman (Bloomer)', 'Division 1 state meet record, 2026'],
   ['oldsettlers', 'hsB', 5000, 876.3, 'Ruel Newberry (Denton Guyer)', 'Winning time, 2026 state championships'],
   ['oldsettlers', 'hsG', 5000, 1005.7, 'Macy Wingard (Denton Braswell)', 'Winning time, 2025 state championships'],
+  ['penrose', 'hsB', 5000, 902.1, 'Aiden Le Roux (Cheyenne Mountain)', 'Winning time, 2024 state championships'],
+  ['penrose', 'hsG', 5000, 1014.7, 'Addison Ritzenhein (Niwot)', 'State meet record, 2024'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
