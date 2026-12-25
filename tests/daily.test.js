@@ -19,7 +19,7 @@ test('daily: the day is the one in UTC', () => {
 
 test('daily: every course comes around, none soon again, and all are real', () => {
   const days = range(400).map((d) => D.courseOn(d));
-  for (const id of D.POOL.flatMap((p) => p[1])) { assert.ok(courseById(id), id); assert.ok(days.slice(0, D.POOL[0][1].length).includes(id), id); }
+  for (const id of D.POOL.flatMap((p) => p[1])) { assert.ok(courseById(id), id); assert.ok(days.slice(0, 150).includes(id), id); }
   days.forEach((id, i) => assert.ok(!days.slice(Math.max(0, i - 10), i).includes(id), `${id} back too soon on day ${i}`));
 });
 
@@ -29,7 +29,8 @@ test('daily: a course that joins later changes no day before it', () => {
   const after = range(200).slice(90).map((d) => D.courseOn(d, more));
   assert.ok(after.includes('newone') && after.includes('newtwo'));
   // the first hundred days, as they went out: if this fails, a day people have raced (or will) has moved
-  assert.equal(hashStr(range(100).map((d) => D.courseOn(d)).join()), 3198043363);
+  assert.equal(hashStr(range(28).map((d) => D.courseOn(d)).join()), 2819369139, 'to January 21, 2027');
+  assert.equal(hashStr(range(100).map((d) => D.courseOn(d)).join()), 1552743601, 'with the three that joined on January 22');
 });
 
 test('daily: the same race whatever your name is, and the same result run the same way', () => {
