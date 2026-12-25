@@ -34,7 +34,6 @@ export class SpeedLog {
     /** GPU ms: the 3D picture, the palette pass (NaN: not timed) */ this.gpu3 = f32(); this.gpuP = f32();
     /** garbage collected in it, and the MB the heap fell */ this.gc = new Uint8Array(ROWS); this.drop = f32();
     this.copy0 = 0; this.flush0 = 0;
-    /** frames of a screen faster than 60 a second, passed over (raceScreen.tick) */ this.passed = 0;
     // long tasks and long frames, as the browser reports them (few: only ones over 50 ms)
     this.longN = 0; this.longAt = new Float64Array(LONG); this.longMs = new Float32Array(LONG);
     this.loafN = 0; this.loafAt = new Float64Array(LONG); this.loafMs = new Float32Array(LONG);

@@ -239,3 +239,5 @@ await import('./schools.test.js');
 await import('./speedLog.test.js');
 // the gauge and the tank: written only for a change that shows (ui/bars.js)
 await import('./bars.test.js');
+// which of the screen's refreshes are drawn, at 30 to 240 a second (ui/pacer.js)
+await import('./pacer.test.js');

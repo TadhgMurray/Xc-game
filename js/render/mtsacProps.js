@@ -179,11 +179,12 @@ export function xcSpecialVerge(v, F, a, b, { d, vw }) {
 /**
  * The paint on the course as lines along it, for the 3D ground (chaseGL.js): the stadium track's lane lines, the
  * roads' center lines and curb, and the dashed lane line beside the way back up the Airstrip (video 10:50). Each is
- * [from, to (race meters), offset across (m, + right) at s, width (m), color, dash: [on, every] meters or null].
- * @param {View} v @returns {[number, number, (s: number) => number, number, string, [number, number] | null][]}
+ * [from, to (race meters), offset across (m, + right) at s, width (m), color, dash: [on, every] meters or null, whether
+ * it pales into the track far off (chaseGL.js paintMesh)].
+ * @param {View} v @returns {[number, number, (s: number) => number, number, string, [number, number] | null, boolean?][]}
  */
 export function coursePaint(v) {
-  const tr = v.sc.track, D = tr.D, out = /** @type {[number, number, (s: number) => number, number, string, [number, number] | null][]} */ ([]);
+  const tr = v.sc.track, D = tr.D, out = /** @type {[number, number, (s: number) => number, number, string, [number, number] | null, boolean?][]} */ ([]);
   // a track run at the end of any course: eight lanes, the inside and outside lines wider
   let t0 = -1;
   for (let s = 0; s <= D; s++) {
@@ -191,7 +192,7 @@ export function coursePaint(v) {
     if (on && t0 < 0) t0 = s;
     if ((!on || s === D) && t0 >= 0) {
       const t1 = s;
-      for (let k = 0; k <= 8; k++) out.push([t0, t1, (q) => v.hw(q) * (-1 + k / 4), k === 0 || k === 8 ? 0.08 : 0.05, '#f1eee6', null]);
+      for (let k = 0; k <= 8; k++) out.push([t0, t1, (q) => v.hw(q) * (-1 + k / 4), k === 0 || k === 8 ? 0.08 : 0.05, '#f1eee6', null, true]);
       t0 = -1;
     }
   }
@@ -207,6 +208,26 @@ export function coursePaint(v) {
     out.push([a, b, (q) => v.hw(q) - 0.1, 0.14, '#b83a32', null]);
   }
   return out;
+}
+
+/**
+ * The ground inside Hilmer Lodge Stadium's oval, as the aerial photograph has it: a grass pitch, the red of the track all
+ * around it. The red is everything inside the course's inner edge (and 2 m under it: the course is drawn over it), closed where the course doesn't go (from the finish
+ * around to where it comes onto the track). The pitch is the photograph's, 13 m south of where it lies there: the course's
+ * oval is that much south of the real one. Null at any other course. @param {View} v
+ * @returns {{ red: number[][], pitch: number[][] } | null} each in world points, the pitch its four corners in turn
+ */
+export function stadiumInfield(v) {
+  if (v.sc.course.id !== 'mtsac') return null;
+  /** @type {number[][]} */ const red = [];
+  const end = Math.floor(v.sc.track.D);
+  for (let s = TRACK0 + 3; s <= end; s += 3) red.push(v.side(v.at(s), 2 - v.hw(s)));
+  const a = red[red.length - 1], b = red[0], c = [a[0], b[1] + 2]; // (straight on down the home straight, and around)
+  for (let k = 1; k < 12; k++) {
+    const t = k / 12, u = 1 - t;
+    red.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]);
+  }
+  return { red, pitch: [[419.3, -68], [473, -70.1], [468.2, -185.1], [414.5, -182.1]] };
 }
 
 /** Course-surface overlays: 8-lane track markings & inner curb on track-finish sections, plus Mt. SAC roads & fences.

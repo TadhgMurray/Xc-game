@@ -19,7 +19,7 @@ import { drawOf, spritePixels } from './spriteBake.js';
  * A baked sprite: fine pixels, the proxy as the 3D picture draws it (cv) and its canvas once one is wanted, the origin
  * (art pixels) and the size it was baked for (k, fine pixels a meter).
  * @typedef {import('./pixelFine.js').FineSprite & { cv: PixelImage, canvas?: HTMLCanvasElement, ox: number, oy: number,
- *   size: number, k?: number }} Sprite
+ *   size: number, k?: number, seen?: number }} Sprite seen: the frame a fan's was last drawn
  */
 /** @typedef {{ cache: Map<string, Sprite>, px: number, bt?: number, btTick?: number }} Shared */
 /**
@@ -43,6 +43,8 @@ const ids = new WeakMap(), lasts = new WeakMap();
 const sizes = new WeakMap();
 /** sprites made ahead are kept this many frames for whoever wanted them, and no more than this many pixels of them */
 const AHEAD_FRAMES = 180, AHEAD_PX = 6e6;
+/** a fan's last sprite is let go once it hasn't been drawn for this many frames */
+const FAN_FRAMES = 300;
 /**
  * A sprite to make ahead: its cache key and size (fine pixels a meter), box, what it is and supersampling.
  * @typedef {{ key: string, k: number, box: number[], spec: Spec, o: { ss: number, cover: number }, guess?: number }} Plan guess: 1 if it is less sure to be wanted
@@ -150,6 +152,7 @@ export class PixelPeople {
     this.layer = this.f > 1 ? new FineLayer(this.art.width, this.art.height, this.f) : null;
     /** @type {Map<number, Sprite>} the last sprite of each fan */
     this.fans = new Map();
+    /** @type {Map<number, Sprite>} the side view's crowd's, the same */ this.crowds = new Map();
     /** @type {Map<number, Sprite>} the last fan baked at each size: stands in for a fan with none yet, once this frame's
      * fans are made */
     this.fanAt = new Map();
@@ -181,6 +184,9 @@ export class PixelPeople {
   // between them, and each still gets one).
   tick() {
     this.frameNo++;
+    // (the fans gone by, the longest ago first: kept for the whole race, their pictures came to 9 to 21 MB by its end. One
+    // come upon again is far off, where a picture of them near by is no stand-in)
+    for (const [s, spr] of this.fans) { if (this.frameNo - (spr.seen ?? 0) < FAN_FRAMES) break; this.fans.delete(s); }
     if (!this.idle) this.plans.length = 0; // (kept while the spare time asked for hasn't come)
     this.n = 0; this.shown = 0; this.ff = 0; this.bt = 0; this.waited = this.wait; this.wait = 0; this.big = 0; this.layer?.reset();
     const t = this.sc.opts?.shared?.tick;
@@ -566,13 +572,14 @@ export class PixelPeople {
     const canBake = (nearFan && !last) || this.bt < 2.5;
     let spr = had || canBake ? this.get(key, make, canBake) : null;
     if (spr) {
-      spr.k = k;
+      spr.k = k; spr.seen = this.frameNo;
       if (!had) this.ff++;
       this.fans.delete(sp.seed); this.fans.set(sp.seed, spr); this.fanAt.set(k, spr);
       // the fans seen longest ago are let go (all at once, every fan was made again)
       if (this.fans.size > 3000) for (const s of this.fans.keys()) { this.fans.delete(s); if (this.fans.size <= 2400) break; }
     } else spr = last ?? (nearFan ? null : this.fanAt.get(k)) ?? null;
     if (!spr) return false;
+    if (spr === last) last.seen = this.frameNo;
     this.put(ctx, spr, x, y, kTrue);
     if (!sp.sign && !this.tooBig(kArt)) this.planFan(sp, k, fr, keyAt, specAt);
     return true;
@@ -616,14 +623,14 @@ export class PixelPeople {
     if (kArt * sp.h < 3) return false;
     const k = (this.tooBig(kArt) ? pband(this.art.height * 0.78) : pband(kArt)) * f;
     const front = sp.h * s >= 20, cold = !!this.sc.cold, ck = `c${key}|${k}|${front ? 1 : 0}|${cold ? 1 : 0}`;
-    let last = this.fans.get(-1 - key);
+    let last = this.crowds.get(key);
     if (last && Math.abs((last.k ?? 0) / k - 1) > 0.3) last = undefined;
     const had = this.cache.has(ck), canBake = this.bt < 2.5;
     let spr = had || canBake ? this.get(ck, () => this.sprite(boxFor(k, f, 1.5, sp.h + 0.75), (x, X, Y) => {
       if (front) drawSpectatorFront(x, X, Y, k, sp, t, { cold });
       else drawSpectator(x, X, Y, k, sp, t);
     }, this.ss(k)), canBake) : null;
-    if (spr) { spr.k = k; this.fans.set(-1 - key, spr); this.fanAt.set(k, spr); } else spr = last ?? this.fanAt.get(k) ?? null;
+    if (spr) { spr.k = k; this.crowds.set(key, spr); this.fanAt.set(k, spr); } else spr = last ?? this.fanAt.get(k) ?? null;
     if (!spr) return false;
     this.put(ctx, spr, x, y, kTrue);
     return true;

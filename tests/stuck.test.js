@@ -52,7 +52,7 @@ test('stuck: a frame that throws in the HUD keeps the race loop going, so the ra
   try {
     const v = Object.create(RaceView.prototype);
     Object.assign(v, {
-      lastFrame: 0, mp: null, P: null,
+      lastFrame: 0, pacer: { due: () => true }, mp: null, P: null,
       state: { paused: false, warm: true, speed: 4, ended: false, playerDoneShown: false },
       race: { done: true, t: 1000, order: [{}] },
       scene: { view: 'side' },
