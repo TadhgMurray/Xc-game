@@ -24,13 +24,17 @@ let ghostC = null;
 /** how solid your ghost is drawn (js/game/ghost.js) */
 export const GHOST_A = 0.6;
 
+/** where the runner being drawn is: written over for each, never kept @type {any} */
+const SPOT = { a: null, z: 0, s: 0 };
+/** the plain shadow's shade, made again only when the sun's share of it changes */
+const OVAL = { sun: -1, col: '' };
 /**
  * A runner from behind at s.
  * @param {View} v @param {Frame} F @param {Runner} r @param {number} s
  */
 export function drawRunner(v, F, r, s) {
-  const sc = v.sc, q = v.spot(s), off = v.laneOf(r);
-  q.s = s;
+  const sc = v.sc, q = SPOT, off = v.laneOf(r);
+  q.a = v.at(s); q.z = v.zOn(s); q.s = s;
   const jp = sc.race.steeple ? jumpPose(sc.race, r) : null;
   const hop = jp ? Math.max(-0.15, jp.h) : hayHop(sc.hays, r.s), p = v.pt(q, off, hop);
   // a barrier, or the water jump
@@ -167,7 +171,7 @@ function stride(sc, r, dt) {
  * @param {{ s: number, q: Spot, off: number, hop: number, p: Proj, fade: number, hurdle: number }} o
  */
 function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
-  const sc = v.sc, opts = { gloves: sc.cold, bonk: !!r.bonk && !r.done, bib: r.isPlayer, baton: r.baton, hurdle };
+  const sc = v.sc, opts = { turn: 0, gloves: sc.cold, bonk: !!r.bonk && !r.done, bib: r.isPlayer, baton: r.baton, hurdle };
   const down = fallAmount(r, sc.race.t), lean = v.bankLean(s, q, off, hop, p);
   const xform = !!(lean || down);
   if (xform) {
@@ -186,9 +190,9 @@ function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
     if (r === sc.ghost) ctx.globalAlpha = GHOST_A; else if (VIEW.see && covers) ctx.globalAlpha = fade; // (asked for: the race's settings)
     const [wx, wy] = v.side(q.a, off);
     const ang = angDiff(Math.atan2(q.a.ty, q.a.tx), Math.atan2(wy - v.cam.y, wx - v.cam.x));
-    const turn = turnOf(ang, p.k);
-    if (!sc.pp.back(ctx, r, p.x, p.y, p.k, { ...opts, turn }, ang)) drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look,
-        kitFor(r.team), opts);
+    opts.turn = turnOf(ang, p.k);
+    if (!sc.pp.back(ctx, r, p.x, p.y, p.k, opts, ang)) drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look,
+        kitFor(r.team), { ...opts, turn: 0 }); // (this one never was turned)
   } else if (covers) ghost(sc, ctx, r, p, { fade, opts });
   else {
     ctx.globalAlpha = r === sc.ghost ? GHOST_A : haze;
@@ -228,13 +232,18 @@ export function seeFade(v, r, p, dt) {
   v.seen.set(r, now);
   return now;
 }
+/** @param {number} sun */
+function ovalCol(sun) {
+  if (OVAL.sun !== sun) { OVAL.sun = sun; OVAL.col = `rgba(15,20,10,${(0.22 * (1 - sun)).toFixed(3)})`; }
+  return OVAL.col;
+}
 /**
  * shadow and ring under a runner @param {Scene} sc @param {Ctx} ctx @param {Runner} r @param {{ x: number, y: number,
  * k: number, fade: number, sun: number }} at sun: how much of the shadow the sun has cast already (sunShadow)
  */
 function shadow(sc, ctx, r, { x, y, k, fade, sun }) {
   if (ctx.globalAlpha !== fade) ctx.globalAlpha = fade;
-  if (sun < 1) { ctx.fillStyle = `rgba(15,20,10,${(0.22 * (1 - sun)).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(x, y, 0.32 * k, 0.07 * k, 0, 0, TAU); ctx.fill(); }
+  if (sun < 1) { ctx.fillStyle = ovalCol(sun); ctx.beginPath(); ctx.ellipse(x, y, 0.32 * k, 0.07 * k, 0, 0, TAU); ctx.fill(); }
   if (r.isPlayer || (sc.highlightTeam && r.teamId === sc.highlightTeam)) {
     ctx.strokeStyle = r.isPlayer ? (r.tag ?? '#e2231a') : 'rgba(255,255,255,0.85)';
     ctx.lineWidth = Math.max(1.5, 0.05 * k);

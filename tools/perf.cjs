@@ -12,6 +12,9 @@
 // for one. --vs DIR times the game in that folder too (a git worktree of main, say), the two taking turns run by run: the
 // machine's own speed drifts by half over some minutes, so two versions timed one after the other can't be compared.
 //
+// --vs also gives the second folder's frames less the first's as differences between the two runs of each pair, with the error
+// of their mean: a median of runs hides a pause, so for that use --runs 1 and more seeds.
+//
 // --seeds N: N races (seeds --seed and up), --runs of each, their frames taken together. A bend with the pack bunched makes
 // three times the sprites of one with it strung out, so one race says little about bends. Every run of a seed is the same
 // race, and a line says so if one wasn't (the two checkouts' races then differ: their sim does).
@@ -102,7 +105,7 @@ function slowest(P, title, n) {
 
 (async () => {
   await new Promise((r) => (srv.listening ? r() : srv.once('listening', r)));
-  const url = `http://127.0.0.1:${srv.address().port}/?film&worker`, all = [], T0 = Date.now();
+  const url = `http://127.0.0.1:${srv.address().port}/?film&worker`, all = [], pairs = new Map(), T0 = Date.now();
   const b = await chromium.launch({ args: ['--enable-precise-memory-info'] });
   console.log(`${roots.map((r, i) => `${roots.length > 1 ? `${'AB'[i]}: ` : ''}${r}`).join('\n')}\n${N} frames each${runs > 1 ? `, each frame the ${+opt('best', 0) ? 'best' : 'median'} of ${runs} runs` : ''}. Page time only (ms); no GPU time.\n`);
   console.log('course    scenario      runners    p50    p95    p99    max   >8ms  | worst: sim  draw   hud  | bakes/f max  tex KB/f max   newTex  draws  tris k  late/f    MB  MB/f');
@@ -174,6 +177,7 @@ function slowest(P, title, n) {
       if (errs.length) console.log(`PAGE ERRORS (${course}): ${[...new Set(errs)].slice(0, 5).join(' | ')}`);
       await pg.context().close();
     }
+    if (roots.length > 1) for (const s of S) { const [A1, B1] = roots.map((x) => got.get(x + s.k)); pairs.set(`${course} ${s.k}`, A1.map((x, i) => [x, B1[i]].map((y) => Object.assign(y.R, { mb: y.mb })))); }
     for (const s of S) for (const [ri, from] of roots.entries()) {
       const ALL = []; // (each race's frames, each the median of its runs, one race after another; i: which of its race's)
       for (let sd = seed0; sd < seed0 + seeds; sd++) {
@@ -199,6 +203,12 @@ function slowest(P, title, n) {
         for (const x of W.slice(0, nWorst)) console.log(`      ${x.ms.toFixed(1)} ms: sim ${x.sim.toFixed(1)}, draw ${x.draw.toFixed(1)} (sprites ${x.bt.toFixed(1)}), hud ${x.hud.toFixed(1)}; ${x.bakes} bakes, ${x.tex} uploads ${(x.texB / 1024).toFixed(0)} KB (palette ${(x.lut / 1024).toFixed(0)}), ${x.newTex} new textures${x.reset ? ', atlas emptied' : ''}, ${x.draws} draws; frame ${x.i}, ${x.t} s, ${x.s} m`);
       }
     }
+  }
+  // --vs: the second less the first, race by race (the first run of each two, then the next): the mean of those, and its error
+  if (roots.length > 1) for (const [k, P] of pairs) {
+    const st = (f) => { const d = P.map(([a, b]) => f(b) - f(a)), m = d.reduce((x, y) => x + y, 0) / d.length, v = d.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(1, d.length - 1); return `${m >= 0 ? '+' : ''}${m.toFixed(2)} (error ${d.length > 1 ? Math.sqrt(v / d.length).toFixed(2) : '?'})`; };
+    const mean = (R) => R.reduce((x, y) => x + y.ms, 0) / R.length, top = (R, p) => mean([...R].sort((x, y) => y.ms - x.ms).slice(0, Math.ceil(R.length * p)));
+    console.log(`B less A, ${k}, ${P.length} pairs, ms: all frames ${st(mean)}, slowest 5% ${st((R) => top(R, 0.05))}, slowest 1% ${st((R) => top(R, 0.01))}, middle frame ${st((R) => q(R.map((x) => x.ms), 0.5))}, frames over 8 ms ${st((R) => R.filter((x) => x.ms > 8).length)}; MB ${st((R) => R.mb)}`);
   }
   if (opt('json', '')) fs.writeFileSync(opt('json', ''), JSON.stringify(all));
   console.log(`\n${((Date.now() - T0) / 1000).toFixed(0)} s`);

@@ -138,7 +138,7 @@ const srv = http.createServer((q, s) => {
       const { usedSize } = await cdp.send('Runtime.getHeapUsage');
       const info = await pg.evaluate(() => { const S = globalThis.__film.screen, sc = S.scene, g = sc.chase?.glv;
         return { t: Math.round(S.race.t), sprites: sc.pp?.cache.size, spritePx: Math.round((sc.pp?.mem.px ?? 0) / 1e6),
-          tex: g?.stex?.size, texPx: Math.round((g?.spx ?? 0) / 1e6), dom: document.getElementsByTagName('*').length }; });
+          tex: g?.shelves?.reduce((n, s) => n + s.on.length, g.own?.size ?? 0), texPx: Math.round((g?.spx ?? 0) / 1e6), dom: document.getElementsByTagName('*').length }; });
       console.log(`heap ${(usedSize / 1e6).toFixed(1)} MB`, JSON.stringify(info));
     }
     await b.close(); srv.close(); return;
