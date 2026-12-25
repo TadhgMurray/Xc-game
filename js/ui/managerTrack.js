@@ -17,6 +17,7 @@ import { factsRow } from './facts.js';
 import { runRace } from './raceScreen.js';
 import { onPage, q, flashHtml, logHtml, or, plural, BIG, bandPage, panel, tableHtml } from './pageKit.js';
 import { results } from './results.js';
+import { runOut, runOutAll } from './runOut.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {import('./pageKit.js').Dynasty} Dynasty */
@@ -155,12 +156,14 @@ export function meetDay(app, d, { lines0 = [], done }) {
     if (k) {
       const race = build(k);
       if (!race) return again();
-      if (b.dataset.watch) return runRace(app, { race, ...on, onEnd: () => rec(race), onDone: () => after(race), onQuit: () => { race.simulateToEnd(0.25); after(race); } });
-      race.simulateToEnd(0.25); rec(race); return results(app, race, { ...on, onContinue: () => after(race) });
+      if (b.dataset.watch) return runRace(app, { race, ...on, onEnd: () => rec(race), onDone: () => after(race), onQuit: () => { void runOut(app, race).then(() => after(race)); } });
+      void runOut(app, race).then(() => { rec(race); results(app, race, { ...on, onContinue: () => after(race) }); });
+      return;
     }
     if (b.dataset.x === 'rest') {
-      for (const r of left) { const race = build(r.k); if (race) { race.simulateToEnd(0.4); log.push(...TM.recordRace(d, meet, race)); } }
-      D.saveDynasty(d); return again();
+      void runOutAll(app, left.map((r) => () => build(r.k)), 0.4, (race) => { log.push(...TM.recordRace(d, meet, race)); })
+        .then(() => { D.saveDynasty(d); again(); });
+      return;
     }
     if (b.dataset.x === 'finish') { const lines = [...TM.finishMeet(d, meet), ...log, ...lines0], st = D.nextWeek(d); D.saveDynasty(d); done(lines, st); }
   } });

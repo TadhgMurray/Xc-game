@@ -770,6 +770,7 @@ export class Race {
     for (let j = j0; j < j1; j++) {
       if (j === i || soaDone[j]) continue;
       const ahead = soaS[j] - rs, ds = ahead < 0 ? -ahead : ahead;
+      if (ahead >= 1.4 || ahead <= -0.75) continue; // (out of reach of all below)
       const dl = rl - soaL[j], adl = dl < 0 ? -dl : dl;
       if (ds < 0.75 && adl < 0.6) {
         const sgn = dl !== 0 ? Math.sign(dl) : Math.sign(ridx - soaIdx[j]);
@@ -997,8 +998,10 @@ export class Race {
   }
 
   // --- results -----------------------------------------------------------
-  simulateToEnd(dt = 0.4) {
-    for (let guard = 0; !this.done && guard < 40000; guard++) this.step(dt);
+  simulateToEnd(dt = 0.4) { for (const g = this.endSteps(dt); !g.next().done;); }
+  /** the same a step at a time, for a page that has other things to do meanwhile (ui/runOut.js) @param {number} dt */
+  *endSteps(dt) {
+    for (let guard = 0; !this.done && guard < 40000; guard++) { this.step(dt); yield; }
   }
 
   results() {

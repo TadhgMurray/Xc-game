@@ -33,6 +33,7 @@ import { hasRolls, letGo, TOP_SPEED } from './raceRoll.js';
 import { callPack, hasCalls } from '../sim/packCall.js';
 import { Targets, offersTargets } from '../game/targets.js';
 import { Rival, offersRival, pickRival } from '../game/raceRival.js';
+import { runOut } from './runOut.js';
 
 /** @type {{ hold?: boolean, screen?: unknown } | null} the frame-by-frame hook for tools/film.cjs (?film in the URL) */
 const FILM = typeof location !== 'undefined' && /[?&]film\b/.test(location.search) ? ((/** @type {any} */ (globalThis)).__film = { hold: true }) : null;
@@ -628,10 +629,17 @@ export class RaceView {
     this._cdTimer = t;
   }
   finishNow = () => {
-    if (this.mp?.canFinish && !this.mp.canFinish()) return;
+    if (this.running || (this.mp?.canFinish && !this.mp.canFinish())) return;
     this.state.pendingCountdown = false;
-    this.state.paused = true; autoRest(this.race); this.tape?.runOn(0.25); this.race.simulateToEnd(0.25); this.end();
+    this.state.paused = true; autoRest(this.race);
+    // (online, at once: the others' games are sent the race as it stands, and never saw it hurried on)
+    if (this.mp?.canFinish) { this.race.simulateToEnd(0.25); this.end(); return; }
+    this.running = true;
+    cancelAnimationFrame(this.state.raf); // (the picture stays: drawing it over and over took most of the time)
+    const { tape } = this;
+    void runOut(this.app, this.race, 0.25, () => { if (tape && !tape.over) tape.note(); }).then(this.end); // (the tape run on too: replay.js)
   };
+  /** the race is being run to its end (finishNow) */ running = false;
   end = () => {
     if (this.state.ended) return;
     this.state.ended = true; this.cleanup(); this.mp?.ended?.();
