@@ -20,6 +20,7 @@ export const POOL = [
     'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'rimrock', 'westwindsor',
     'watts', 'agripark', 'mis', 'griak', 'bowdoin', 'atapuerca', 'wakemed', 'chamberscreek', 'capdecouverte',
     'wickham', 'plouay', 'trentham', 'johnhunt', 'angelmounds', 'oatlands', 'iveyredmon']],
+  [20840, ['laeken', 'sunkenmeadow', 'wollaton']], // from January 22, 2027
 ];
 const REST = 10; // a course isn't back within this many days
 
