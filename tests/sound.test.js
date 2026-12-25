@@ -66,3 +66,13 @@ test('the crowd\'s voices are the same every time, in range, and loop without a 
     assert.ok(top > 0.5 && top <= 1, `its peak: ${top}`); assert.ok(Math.abs(x[0] - x[x.length - 1]) <= step, 'a step at the join');
   });
 });
+test('a race opened while the crowd\'s voices are still being made has its crowd', async () => {
+  globalThis.AudioContext = /** @type {any} */ (Ctx);
+  const { sound } = await import('../js/audio.js?again'), K = await kinds();
+  const open = () => { const race = K.t1500(3); sound.begin(race); sound.unlock(); sound.update({ race, focus: race.player, P: race.player }); return sound._debug().sess.beds.srcs; };
+  const first = open(), n = first.length, second = open();
+  assert.equal(second.length, n, 'the voices were ready at once: this test tests nothing');
+  for (let k = 0; k < 400 && second.length === n; k++) await new Promise((r) => { setTimeout(r, 25); });
+  assert.equal(second.length, n + 4); assert.equal(first.length, n);
+  sound.end(true);
+});
