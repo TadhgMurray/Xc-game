@@ -841,6 +841,18 @@ export class ChaseScenery {
     ctx.fillStyle = shade(th.dirt, -0.12); ctx.fill(P[7]);
     ctx.fillStyle = mix(th.dirt, '#fff2d6', 0.12); ctx.fill(P[8]);
   }
+  /** the rows tufts() will ask for from here, worked out a row a step @returns {Generator<void, void>} */
+  *tuftSteps() {
+    const cv = this.cv, th = this.th, cs = cv.cs ?? 0, D = this.sc.track.D, tr = this.sc.track;
+    for (let m = Math.ceil(cs - 2); m < cs + 80; m++) {
+      const mid = this.basis(m, 0, 0.4, MID);
+      if (!mid || mid.k < 1.2 || (!th.dry && mid.k <= 4)) continue;
+      const i = tr.idx(clamp(m, 0, D - 1)), onT = m > D - 1 && tr.terr[i] !== 'track' ? 'grass' : tr.terr[i];
+      if (mid.k <= 4 && (onT === 'track' || onT === 'paved')) continue;
+      this.tuftRow(m, onT);
+      yield;
+    }
+  }
   /**
    * What stands in meter m's row (onT: the going there): kept for the rows near the lens, made again if the ground they
    * stand on is another. @param {number} m @param {string} onT @returns {TuftRow}

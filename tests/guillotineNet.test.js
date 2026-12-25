@@ -4,7 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const mem = new Map();
-globalThis.localStorage ??= /** @type {any} */ ({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => { mem.set(k, String(v)); }, removeItem: (k) => { mem.delete(k); } });
+const OWN = /** @type {any} */ ({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => { mem.set(k, String(v)); }, removeItem: (k) => { mem.delete(k); } });
+globalThis.localStorage ??= OWN;
+/** this file's own store for one test, whatever another file run with it has set (sim.test.js) @param {any} t */
+const ownStore = (t) => { const was = globalThis.localStorage; globalThis.localStorage = OWN; mem.clear(); t.after(() => { globalThis.localStorage = was; }); };
 const { buildMpRace, raceCheck, cutsIn, fieldSize } = await import('../js/ui/quickMulti.js');
 const { netHooks } = await import('../js/ui/multiNet.js');
 const { keepCuts, cutBook } = await import('../js/game/cutBook.js');
@@ -92,9 +95,9 @@ test('guillotine online: a guest, one who was away and came back, and one who ca
   assert.ok(before[1].outs.some(([idx, , at]) => at !== exact.get(idx)) && before[2].outs.some(([idx, , at]) => at !== exact.get(idx)), 'and the other two were told');
 });
 
-test('guillotine online: watching one adds nothing to your list; running one does', () => {
+test('guillotine online: watching one adds nothing to your list; running one does', (t) => {
   const { guests } = online({ ...SETUP, field: 'people' });
-  mem.clear();
+  ownStore(t);
   assert.deepEqual(keepCuts(guests[2].race), []); assert.equal(cutBook().standard, undefined);
   assert.equal(keepCuts(guests[0].race).length, 1); assert.equal(cutBook().standard?.n, 1);
 });

@@ -32,7 +32,7 @@ export async function viewOf(course, { div = 'colM', meters, teams = 30 } = {}) 
   }
   const f = makeField(new RNG(3), { divKey: div, nTeams: teams });
   const race = new Race({ course, divKey: div, distance: meters ?? raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: 3 });
-  const v = Object.create(ChaseView.prototype), aerial = aerialWorld(course, v);
+  const v = Object.create(ChaseView.prototype), aerial = aerialWorld(course, race.plan);
   v.sc = { race, track: race.track, course, theme: course.theme, treeKinds: [course.theme.trees], follow: race.runners[0], timeScale: 1 };
   Object.assign(v, chasePlan(race.plan), { geom: null, indoor: false, aTrees: new Map(), blocks: [], raised: [], terrain: null, structs: [] });
   v.scn = Object.assign(Object.create(ChaseScenery.prototype), { cv: v, sc: v.sc, seed: hashStr(course.id), th: course.theme, things: null, aerial: aerial ?? undefined });
