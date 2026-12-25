@@ -5,7 +5,7 @@
 // same order, so the picture is the same to the pixel (tools/gpucount.cjs --ways 9 --off kept).
 
 import { clamp, hexInt, mixInt } from '../util.js';
-import { SPR } from './chaseGL.js';
+import { SPR } from './spriteCorner.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chaseGL.js').GroundGL} GroundGL */
@@ -116,6 +116,12 @@ export function drawKept(g, v, K, fog, M) {
   g.box(X0, Y0, X1, Y1, null);
   if (X0 < D[0]) D[0] = X0; if (Y0 < D[1]) D[1] = Y0; if (X1 > D[2]) D[2] = X1; if (Y1 > D[3]) D[3] = Y1;
   return true;
+}
+
+/** What was kept for a stretch now behind the lens let go: the course is run one way, so it isn't asked for again (and is made again if it is).
+ * L: the list, i: the first of it still in view, n: how many before that @param {any[]} L @param {number} i @param {number} n */
+export function letGo(L, i, n) {
+  for (let k = Math.max(0, i - n); k < i; k++) if (L[k]) L[k] = undefined;
 }
 
 /** where a still thing stands: on the course's middle at its meter, or (stakes) at its edge. ks, kG, kT: what that was worked

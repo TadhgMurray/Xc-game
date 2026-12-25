@@ -9,7 +9,7 @@ import { rnd as H1 } from './pixelGround.js';
 import { PROJ, SIDE } from './sceneryShared.js';
 import { onOval, ovalAround } from '../sim/plan.js';
 import { onGround, onLink, trackAt } from './xcTracks.js';
-import { VEIL, darker, drawCells, veil } from './kept.js';
+import { VEIL, darker, drawCells, letGo, veil } from './kept.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Frame} Frame */
@@ -241,6 +241,7 @@ export function mtsacItems(v, items, cs, sMax) {
   // fences, walls and the stands in 2 m lengths, sorted in with the runners and the trees, so
   // what stands behind them is hidden and what stands in front covers them
   let blkAt = -1, blkFar = false;
+  if (keep) { const i = Math.max(0, Math.floor(cs / 2) - 5); letGo(keep.near, i, 16); letGo(keep.walls, i, 16); letGo(keep.far, i >> 2, 8); }
   for (let m = Math.max(0, Math.floor(cs / 2) * 2); m < end; m += 2) {
     const s0 = Math.max(m, cs + 0.4), whole = keep && s0 === m; // (the length under the lens is cut shorter every frame)
     if (m + 2 <= s0) continue;
@@ -248,6 +249,7 @@ export function mtsacItems(v, items, cs, sMax) {
     // row that would be drawn
     const blk = Math.floor(m / 8) * 8;
     if (blk !== blkAt) { blkAt = blk; blkFar = blk > cs + 8 && far(v, blk + 4, 0) > FAR8; }
+    if (keep && !blkFar && m === blk) keep.far[m >> 3] = undefined; // (near enough to be drawn in its 2 m lengths from here on)
     if (!blkFar) addAll(items, whole ? (keep.near[m >> 1] ??= stay(nearFences(v, m, s0))) : nearFences(v, m, s0), cs, sMax);
     else if (m === blk) addAll(items, keep && m + 8 <= end ? (keep.far[m >> 3] ??= stay(farFences(v, m, end))) : farFences(v, m, end), cs, sMax);
     addAll(items, whole ? (keep.walls[m >> 1] ??= stay(walls(v, m, s0))) : walls(v, m, s0), cs, sMax);
@@ -258,7 +260,7 @@ export function mtsacItems(v, items, cs, sMax) {
     const W = worldFences(v);
     for (let i = 0; i < W.length; i++) {
       const [a, b] = W[i], f = Math.max(v.ahead(a[0], a[1], 4), v.ahead(b[0], b[1], 4));
-      if (!f) continue;
+      if (!f) { if (keep?.off[i]) keep.off[i] = undefined; continue; }
       let it = keep?.off[i];
       if (!it) {
         it = offFence(v, W[i]);
@@ -271,6 +273,7 @@ export function mtsacItems(v, items, cs, sMax) {
   // (lap by lap, each shrub kept by its course meter, so it is the same one every time around)
   for (let base = tr.D - tr.lap, k = 0; base > cs - tr.lap; base -= tr.lap, k += 1000) {
     const p1 = Math.min(sMax - base, TRACK0), p0 = base ? Math.max(cs - base, -3) : cs;
+    if (keep && p0 > 0) letGo(keep.shrubs, k + Math.max(0, Math.ceil((p0 + 3) / 5) - 3), 8);
     for (let p = Math.ceil((p0 + 3) / 5) * 5; p < p1; p += 5) {
       const L = keep ? (keep.shrubs[k + p / 5] ??= shrubs(v, p, base)) : shrubs(v, p, base);
       for (let i = 0; i < L.length; i++) items.push(L[i]);
@@ -280,7 +283,7 @@ export function mtsacItems(v, items, cs, sMax) {
 /** what stands still along Mt. SAC's course, by the length of it: made once and drawn frame after frame (made afresh, some
  * hundreds of them a frame, they were a good part of its garbage). near: the 2 m lengths of fence,
  * far: the 8 m ones, walls: the iron fence and the rail; shrubs: every 5 m; off: worldFences'; G, T: the ground and the land they stand on
- * @typedef {{ G: any, T: any, near: Item[][], far: Item[][], walls: Item[][], shrubs: Item[][], off: Item[] }} Kept */
+ * @typedef {{ G: any, T: any, near: Item[][], far: (Item[] | undefined)[], walls: Item[][], shrubs: Item[][], off: (Item | undefined)[] }} Kept */
 /** @type {WeakMap<View, Kept>} */ const KEPT = new WeakMap();
 /** @param {View} v @returns {Kept} */
 function keptOf(v) {
@@ -500,11 +503,11 @@ export function drawShrub(v, ctx, o, fog) {
 function w3(v, s, off, h, out) {
   if (/** @type {any} */ (v).model) { v.sideTo(v.at(s), off); out[0] = SIDE[0]; out[1] = SIDE[1]; out[2] = v.z(s) + h; return out; }
   // (the fences are drawn 2 m at a time the length of the course in view: each corner is worked out once, for as long as
-  // it is in view: a fixed room for 16384 of them, five numbers each. A list of all of them grew all race)
+  // it is in view: a fixed room for 1024 of them, five numbers each (most fences are kept as faces: kept.js). A list of all of them grew all race)
   const own = keeps(v) ?? v;
   let M = W3S.get(own);
-  if (!M || M.G !== v.gnd || M.T !== v.terrain) W3S.set(own, (M = { G: v.gnd, T: v.terrain, P: new Float64Array(16384 * 5).fill(NaN) }));
-  const P = M.P, i = ((Math.imul((s * 64) | 0, 0x9e3779b1) ^ Math.imul((off * 512) | 0, 0x85ebca6b)) >>> 18) * 5;
+  if (!M || M.G !== v.gnd || M.T !== v.terrain) W3S.set(own, (M = { G: v.gnd, T: v.terrain, P: new Float64Array(1024 * 5).fill(NaN) }));
+  const P = M.P, i = ((Math.imul((s * 64) | 0, 0x9e3779b1) ^ Math.imul((off * 512) | 0, 0x85ebca6b)) >>> 22) * 5;
   if (P[i] !== s || P[i + 1] !== off) {
     v.sideTo(v.at(s), off);
     const x = SIDE[0], y = SIDE[1];

@@ -5,7 +5,7 @@
 // stand by the course in chaseProps.js, the track's scenery in trackScenery.js.
 
 import { COPY_TEST } from './copyTest.js';
-import { drawKept, keep, placed } from './kept.js';
+import { drawKept, keep, letGo, placed } from './kept.js';
 import { clamp, hexInt, mix, shade, RNG } from '../util.js';
 import { angDiff } from '../sim/plan.js';
 import { figuresOf } from '../sim/relay.js';
@@ -1916,6 +1916,7 @@ export class ChaseView {
     const tr = this.sc.track, D = tr.D, bridges = featuresOf(tr, 'bridge'), ropeTo = this.scn?.barrierFrom() ?? D;
     const mtsac = this.sc.course.id === 'mtsac';
     // from just behind the lens: the rope's nearest length, a stake or a fan beside it, is still big at the picture's side
+    { const q = Math.max(0, Math.ceil(cs - 3) - 10) * 2; letGo(this._stakeI, q, 48); letGo(this._ropeI, q, 48); }
     for (let mm = Math.ceil(cs - 3); mm < sMax && mm <= D + 40; mm++) {
       if (mm < 0) continue;
       this.fanAt(items, mm, bridges);

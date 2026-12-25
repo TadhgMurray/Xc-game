@@ -9,6 +9,7 @@
 // ground's own grid is the venue's land (aerialTerrain.js) where it has one, and past that the edge of the grid
 // carried on out to the haze.
 
+import { SPR } from './spriteCorner.js';
 import { clamp, hexInt, mix, shade } from '../util.js';
 import { rnd as H1 } from './pixelGround.js';
 import { groundZ, gridZ, meshZ, drive } from './ground.js';
@@ -363,7 +364,6 @@ void main() {
   if (c.a < 0.5) discard;
   o = vec4(c.rgb / c.a * vC.rgb, 1.0) * vC.a;
 }`;
-export const SPR = 7; // numbers a sprite vertex: x, y, u, v, one over its distance, alpha, and its color (r, g, b: four bytes)
 /** Two triangles sharing an edge (nearly every shape is made of them: a rectangle, a fan) go as their four corners, once
  * each, drawn by a list of indices that never changes; a lone triangle as four, its last twice. */
 const QUAD = [0, 1, 2, 0, 2, 3];
