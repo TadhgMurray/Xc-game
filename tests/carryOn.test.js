@@ -3,6 +3,7 @@ globalThis.localStorage ??= /** @type {any} */ ({ getItem: () => null, setItem()
 import assert from 'node:assert/strict';
 const { RNG } = await import('../js/util.js');
 const K = await import('../js/game/career.js'), M = await import('../js/game/manager.js'), CA = await import('../js/game/carryOn.js');
+const { shortMeet } = await import('../js/game/schedule.js');
 const { HS_TEAMS } = await import('../js/data/names.js');
 let n = 0;
 const test = (name, f) => { f(); n++; console.log('ok', name); };
@@ -57,9 +58,9 @@ test('a team: stops for one of the seven, a question or a race', () => {
   assert.equal(bare(a), bare(b));
 });
 test('what the results offer', () => {
-  assert.equal(CA.shortMeet('Van Cortlandt Invitational'), 'Van Cortlandt');
-  assert.equal(CA.shortMeet('State championship'), 'State');
-  assert.equal(CA.shortMeet('NCAA Northeast First Round'), 'the First Round');
+  assert.equal(shortMeet('Van Cortlandt Invitational'), 'Van Cortlandt');
+  assert.equal(shortMeet('State championship'), 'State');
+  assert.equal(shortMeet('NCAA Northeast First Round'), 'the First Round');
   const nx = { name: 'State championship', week: 9, gap: 1 };
   assert.deepEqual(CA.offer(nx, null, 'Threshold, 35 miles.')?.label, 'Train, and on to State');
   assert.equal(CA.offer(nx, 'question', '')?.label, undefined, 'back to the team first');

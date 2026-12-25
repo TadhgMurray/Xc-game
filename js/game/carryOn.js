@@ -4,6 +4,7 @@ import * as K from './career.js';
 import * as D from './manager.js';
 import * as CE from './coachEvents.js';
 import { weekDecision } from './workouts.js';
+import { shortMeet } from './schedule.js';
 
 /** @typedef {import('./career.js').Career} Career */
 /** @typedef {NonNullable<ReturnType<typeof D.loadDynasty>>} Dynasty */
@@ -74,14 +75,6 @@ export function nextRace(s, from = s.wi) {
   const skipped = 'ath' in s ? (/** @type {any} */ e) => K.meetSkipped(s, e) : (/** @type {any} */ e) => D.meetSkipped(s, e);
   const i = s.sched.findIndex((e, k) => k >= from && e.type === 'meet' && !skipped(e)), e = s.sched[i];
   return e?.type === 'meet' ? { name: e.meet.name, week: e.week, gap: i - from } : null;
-}
-/** @type {[RegExp, string][]} */
-const SHORT = [[/^Season opener$/, 'the opener'], [/^(Conference|League) (indoor )?championship$/, 'the conference'], [/^State (indoor )?championship$/, 'State'], [/^National championship$/, 'Nationals'],
-  [/^NCAA .*First Round$|^First Round$/, 'the First Round'], [/^NCAA /, 'NCAAs'], [/regional$/i, 'the regional'], [/^Sectional$/, 'the sectional'], [/^World Championships$/, 'Worlds'], [/ (Indoor )?(Invitational|Classic|Championships?|Challenge)$/i, '']];
-/** a meet's name for a button: "Van Cortlandt", "State" @param {string} name */
-export function shortMeet(name) {
-  const by = SHORT.find(([re]) => re.test(name)), t = by ? by[1] || name.replace(by[0], '') : name;
-  return t.length > 22 ? 'the next race' : t;
 }
 /**
  * What the results of a race offer: the next one, and a button that trains the weeks before it. The race must be saved and
