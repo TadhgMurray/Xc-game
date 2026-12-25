@@ -276,3 +276,5 @@ await import('./trial.test.js');
 await import('./asks.test.js');
 // the courses folded by region (ui/courseFold.js)
 await import('./courseFold.test.js');
+// a runner retires, and their old high school wants a coach (game/oldSchool.js)
+await import('./oldSchool.test.js');

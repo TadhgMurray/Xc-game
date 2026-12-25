@@ -595,6 +595,7 @@ const LEVEL = { hs: 'High school', college: 'College', pro: 'Senior' };
 function raceCol(x) { if (x.track) return `${esc(eventName(x.event))} (track)`; return x.dist ? `${xcDist(x.dist)} XC` : ''; }
 /** @param {App} app @param {Career} c */
 function summary(app, c) {
+  const job = !c.mp && (c.tier === 'pro' || c.phase === 'pro-decision'); // (run to the end, not given up)
   if (c.mp) { c.over = true; K.saveCareer(c); } else K.deleteCareer(c.slot); // (only this career's slot: the others stay)
   const peak = Math.max(c.peak ?? 0, ovr(roundA(c.ath))), h = c.history.filter((x) => x.place);
   const wins = h.filter((x) => x.place === 1).length, titles = c.trophies.filter((t) => t.place === 1);
@@ -602,7 +603,8 @@ function summary(app, c) {
   bandPage(app, {
     crumbs: '<span class="tag">Career complete</span>', title: esc(fullName(c.ath)),
     head: `<p class="lead">${plural(c.season, 'season')}, ${plural(h.length, 'race')}, ${plural(wins, 'win')}, ${plural(titles.length, 'title')}, peak ${peak} OVR</p>`, style: 'display:grid;gap:24px',
-    body: `<div class="chips">${trophyChips(c) || '<span class="muted">No championship podiums.</span>'}</div>${honorsPanel(c)}${bestsPanel(c, { all: true })}${trackRecordsPanel(c, { all: true })}${panel('Head to head', h2hTable(c))}${bodySeasonPanel(c, bodyHist(c).filter((x) => x.kind === 'injury'), 'Injury history', { career: true })}${tableHtml(['Season', 'Level', 'Meet', 'Race', ['Place', 'class="r"'], ['Time', 'class="r"']], rows, 'res')}<div class="btn-row">${c.mp ? '<button class="btn go" data-x="mp">Continue</button>' : '<button class="btn go" data-x="new">Start a new career</button><button class="btn" data-x="menu">Menu</button>'}</div>`,
+    body: `${job ? '<div id="old-school"></div>' : ''}<div class="chips">${trophyChips(c) || '<span class="muted">No championship podiums.</span>'}</div>${honorsPanel(c)}${bestsPanel(c, { all: true })}${trackRecordsPanel(c, { all: true })}${panel('Head to head', h2hTable(c))}${bodySeasonPanel(c, bodyHist(c).filter((x) => x.kind === 'injury'), 'Injury history', { career: true })}${tableHtml(['Season', 'Level', 'Meet', 'Race', ['Place', 'class="r"'], ['Time', 'class="r"']], rows, 'res')}<div class="btn-row">${c.mp ? '<button class="btn go" data-x="mp">Continue</button>' : '<button class="btn go" data-x="new">Start a new career</button><button class="btn" data-x="menu">Menu</button>'}</div>`,
   });
-  onPage({ sel: '[data-x]', click: (b) => { const x = b.dataset.x; if (x === 'mp') return hub(app, c); if (x === 'new') startCareer(app); else app.home(); } });
+  onPage({ sel: '[data-x]', click: (b) => { const x = b.dataset.x; if (x === 'mp') return hub(app, c); if (x === 'new') startCareer(app); else if (x === 'menu') app.home(); } });
+  if (job) import('./oldSchool.js').then((m) => m.offerOldSchool(app, c, $('#old-school'))).catch((e) => console.warn('old school', e));
 }
