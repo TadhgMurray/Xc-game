@@ -15,3 +15,17 @@ export function steady(P, key, now, t, speed = 1) {
   else if (t - k.since >= (now ? IN : OUT) * speed) { k.on = now; k.since = t; }
   return k.on;
 }
+
+/** how far past the balance point the reserve's forecast goes, either way, before it's said the other way about */
+const BAND = 0.08;
+/** @type {WeakMap<Runner, boolean>} */
+const lasting = new WeakMap();
+/**
+ * Whether the reserve lasts to the line, held still where it only just does or doesn't: there the forecast crossed back
+ * and forth with every stride. @param {Runner} P @param {number} m how far it lasts at this effort @param {number} left how far there is to go
+ */
+export function reserveLasts(P, m, left) {
+  const was = lasting.get(P), now = was == null ? m >= left : m >= left * (was ? 1 - BAND : 1 + BAND);
+  if (now !== was) lasting.set(P, now);
+  return now;
+}
