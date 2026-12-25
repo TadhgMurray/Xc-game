@@ -9,6 +9,7 @@ const { hexInt, mix, shade } = await import('../js/util.js');
 const { GroundGL, RecCtx } = await import('../js/render/chaseGL.js');
 const { ChaseView } = await import('../js/render/chase.js');
 const { VEIL, darker, drawKept, keep, veil } = await import('../js/render/kept.js');
+const { PROJ } = await import('../js/render/sceneryShared.js');
 const { edgeQuick, rope, stake } = await import('../js/render/chaseProps.js');
 
 const SKY = '#c9d8e6', D = 850, K = 0.26;
@@ -32,7 +33,7 @@ test('a shrub drawn as one picture is the shrub drawn a cell at a time', () => {
   let whole = 0, all = 0;
   for (let n = 0; n < 400; n++) {
     const d = 11 + (n % 40) * 9.37, k = 900 / d, dpr = n % 3 ? 1 : 2, o = shrubOf([n, n % 2 ? 1 : -1, 2, 0.4 + (n % 17) * 0.1, (n * 0.6180339) % 1]);
-    const v = { spot: () => ({}), hw: () => 3, pt: () => ({ x: 300.3 + n * 0.37, y: 400.7 + n * 0.21, k, d }), sc: { sunDir: n % 5 ? 1 : -1 }, glv: { hazed: { sky: hexInt(SKY) } } };
+    const v = { spot: () => ({}), hw: () => 3, edge: () => [0, 0, 0], projTo: () => { PROJ[0] = 300.3 + n * 0.37; PROJ[1] = 400.7 + n * 0.21; PROJ[2] = d; PROJ[3] = k; return true; }, sc: { sunDir: n % 5 ? 1 : -1 }, glv: { hazed: { sky: hexInt(SKY) } } };
     const A = canvas(false, dpr), B = canvas(true, dpr);
     drawShrub(v, A, o, fog); drawShrub(v, B, o, fog);
     assert.deepEqual([...B.px].sort(), [...A.px].sort(), `shrub ${n}, ${d.toFixed(1)} m off`);

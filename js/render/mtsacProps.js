@@ -7,7 +7,7 @@
 import { clamp, hexInt, shade } from '../util.js';
 import { PixelImage } from './pixelImage.js';
 import { rnd as H1 } from './pixelGround.js';
-import { SIDE } from './sceneryShared.js';
+import { PROJ, SIDE } from './sceneryShared.js';
 import { onOval, ovalAround } from '../sim/plan.js';
 import { onLink, trackAt } from './xcTracks.js';
 import { VEIL, darker, veil } from './kept.js';
@@ -406,7 +406,7 @@ export function mtsacGeometry(v) {
 const SHRUB = [['#3c4630', '#55603f', '#6f7a52', '#8c9268'], ['#454a34', '#5f6441', '#7c7f57', '#9c9a72'],
   ['#2f3d2c', '#465a3c', '#5f7450', '#7a8a62']];
 /** @typedef {{ s: number, side: number, off: number, sz: number, r: number, L: Float64Array,
- * pic?: { nc: number, nr: number, sun: number, im: PixelImage } }} Shrub pic: its picture as last drawn (shrubPic); how far along, which
+ * pic?: { nc: number, nr: number, sun: number, im: PixelImage }, at?: { G: any, T: any, x: number, y: number, z: number } }} Shrub at: where it stands (G, T: on which ground); pic: its picture as last drawn (shrubPic); how far along, which
  * side, meters off the edge, size, a random, and L its outline: three overlapping mounds of their own middles, widths
  * and heights (one dome cut in columns was a box with a flat top and straight sides) */
 /** @param {[number, number, number, number, number]} o @returns {Shrub} */
@@ -455,8 +455,12 @@ function clear(c, n) {
  * @param {View} v @param {Ctx} ctx @param {Shrub} o @param {Fog} fog */
 export function drawShrub(v, ctx, o, fog) {
   const { s, side, off, sz, r } = o;
-  const q = v.spot(s), p = v.pt(q, side * (v.hw(s) + off), 0);
-  if (!p || p.d < 11) return; // never a wall of leaf blocks right at the lens
+  let A0 = o.at;
+  if (!A0 || A0.G !== v.gnd || A0.T !== v.terrain) { const [x, y, z] = v.edge(v.spot(s), side * (v.hw(s) + off), 0); A0 = o.at = { G: v.gnd, T: v.terrain, x, y, z }; }
+  if (/** @type {any} */ (ctx).isRec && v.glv?.kept && v.glv.out(A0.x, A0.y, A0.z, sz * 1.5 + 1)) return;
+  if (!v.projTo(A0.x, A0.y, A0.z)) return;
+  const p = { x: PROJ[0], y: PROJ[1], d: PROJ[2], k: PROJ[3] };
+  if (p.d < 11) return; // never a wall of leaf blocks right at the lens
   // in whole device pixels, the transform taken off, so cells never blur or seam
   const m = ctx.getTransform(), A = Math.abs(m.a) || 1;
   const k = p.k * A, w = Math.max(1, sz * 1.5 * k), h = Math.max(1, sz * 0.95 * k), pal = SHRUB[Math.floor(r * 3)];
