@@ -821,7 +821,7 @@ table.res td.when { white-space: nowrap; font-size: 14px; }
   .btns { flex-wrap: nowrap; }
   .calls { display: contents; } .btns.btns.btns:has(.calls .cbtn:not(.off)) + .status { margin-right: 0; }
   .ctrls .btns .cbtn { flex: 1 1 auto; min-width: 40px; padding: 4px 5px; font-size: 14px; font-variation-settings: "wdth" 70; }
-  .ctrls .btns .cbtn:is([data-act=down], [data-act=up]) { white-space: nowrap; }
+  .ctrls .btns .cbtn { white-space: nowrap; }
   .speed { display: grid; grid-template-columns: repeat(3, minmax(40px, 1fr)); flex: none; }
   .prof-box .lbl > span:first-child { overflow-wrap: anywhere; }
   .speed .cbtn { min-width: 40px; min-height: 40px; padding: 3px 2px; font-size: 13px; margin: -1px 0 0 -1px; }
