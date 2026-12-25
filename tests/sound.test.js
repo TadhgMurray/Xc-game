@@ -15,6 +15,7 @@ class Ctx {
   sampleRate = 8000; state = 'running'; destination = node();
   get currentTime() { return now; }
   createGain() { return node(); } createBiquadFilter() { return node(); } createStereoPanner() { return node(); } createDynamicsCompressor() { return node(); }
+  createWaveShaper() { return node(); }
   createOscillator() { return source(); } createBufferSource() { return source(); }
   createBuffer(/** @type {number} */ _c, /** @type {number} */ n, /** @type {number} */ sr) { const d = new Float32Array(n); return { length: n, sampleRate: sr, duration: n / sr, getChannelData: () => d }; }
   resume() { return Promise.resolve(); } suspend() { return Promise.resolve(); }
@@ -75,4 +76,10 @@ test('a race opened while the crowd\'s voices are still being made has its crowd
   for (let k = 0; k < 400 && second.length === n; k++) await new Promise((r) => { setTimeout(r, 25); });
   assert.equal(second.length, n + 4); assert.equal(first.length, n);
   sound.end(true);
+});
+test('the loudest tops are rounded off, never cut flat, and all below them is left alone', async () => {
+  const { TOPS, topsCurve } = await import('../js/audio.js'), c = topsCurve(), at = (/** @type {number} */ x) => { const p = ((x / TOPS.over + 1) / 2) * (c.length - 1), i = Math.min(c.length - 2, Math.floor(p)); return c[i] + (c[i + 1] - c[i]) * (p - i); };
+  for (let x = -TOPS.from; x <= TOPS.from; x += 0.0137) assert.ok(Math.abs(at(x) - x) < 1e-6, `${x} became ${at(x)}`);
+  for (let i = 1; i < c.length; i++) assert.ok(c[i] >= c[i - 1]);
+  assert.ok(c[c.length - 1] < 1 && at(1.5) > 0.95);
 });

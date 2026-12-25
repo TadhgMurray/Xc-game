@@ -92,6 +92,15 @@ const AC = () => {
   return g.AudioContext ?? g.webkitAudioContext;
 };
 
+/** what goes out: as it is up to `from`, and above that rounded off below 1. A curve's input ends at 1, so it's read at a
+ * fraction of the level, 1 / over */
+export const TOPS = { from: 0.8, over: 4, n: 8001 };
+/** the curve, its points falling on 0 and on `from` so that all below is left exactly alone */
+export function topsCurve() {
+  const { from, over, n } = TOPS, c = new Float32Array(n), room = 0.99 - from;
+  for (let i = 0; i < n; i++) { const x = ((i / (n - 1)) * 2 - 1) * over, v = Math.abs(x); c[i] = v <= from + 1e-9 ? x : Math.sign(x) * (from + room * Math.tanh((v - from) / room)); }
+  return c;
+}
 function ctx() {
   if (ac || broken) return ac;
   try {
@@ -101,7 +110,9 @@ function ctx() {
     comp.threshold.value = -12; comp.knee.value = 8; comp.ratio.value = 4; comp.attack.value = 0.004;
       comp.release.value = 0.2;
     out = a.createGain(); out.gain.value = outLevel();
-    out.connect(comp); comp.connect(a.destination);
+    // (last, the tops rounded off: at full volume the gun went past what can be played, and was cut flat)
+    const fit = a.createGain(), round = a.createWaveShaper(); fit.gain.value = 1 / TOPS.over; round.curve = topsCurve();
+    out.connect(comp); comp.connect(fit); fit.connect(round); round.connect(a.destination);
     evOut = a.createGain(); evOut.gain.value = LEVELS.events; evOut.connect(out);
     bufs = makeBuffers(a);
     ac = a;
