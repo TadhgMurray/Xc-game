@@ -447,8 +447,11 @@ export class GroundGL {
       gl.activeTexture(gl.TEXTURE0); gl.uniform1i(su.t, 0);
       gl.bindVertexArray(svao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.sbuf ?? null);
-      gl.bufferData(gl.ARRAY_BUFFER, V, gl.STREAM_DRAW);
-      this.quadIndex(1);
+      // (room at once for more than a frame has been seen to draw, 2,400 shapes: grown in the race it was made anew there)
+      this._sbufCap = SPR * 4 * 4096;
+      gl.bufferData(gl.ARRAY_BUFFER, this._sbufCap * 4, gl.STREAM_DRAW);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, V);
+      this.quadIndex(4096);
       gl.bindTexture(gl.TEXTURE_2D, white); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_INT, 0);
       gl.bindVertexArray(null);
       gl.disable(gl.BLEND);
@@ -551,10 +554,14 @@ export class GroundGL {
     this.shelves = [{ y0: 0, y1: 0, on: [] }];
     /** rows with nothing left on them: down to clean from the newest shelf, and to cleanTop from the top, for once around */
     this.clean = AH; this.cleanTop = 0;
-    this.atlasFBO = null;
+    /** @type {WebGLFramebuffer | null} what wipe draws to (made here, not at the first wipe, during the race) */
+    this.atlasFBO = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.atlasFBO);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, at, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.whiteEntry = { t: at, u0: 0.5 / ASZ, v0: 0.5 / AH, su: 0, sv: 0, f: 0, px: 0, atlas: true };
     this.white = at;
-    /** this flush's vertices */ this.sv = new Float32Array(SPR * 4 * 1024); this.sc = new Uint32Array(this.sv.buffer);
+    /** this flush's vertices */ this.sv = new Float32Array(SPR * 4 * 4096); this.sc = new Uint32Array(this.sv.buffer);
     this.sn = 0;
     /** @type {[WebGLTexture, number, number][]} runs of one texture: it, first pair of triangles, how many */ this.runs = [];
     this.dirty = [Infinity, Infinity, -Infinity, -Infinity];
@@ -599,11 +606,6 @@ export class GroundGL {
    * @param {number} y0 @param {number} y1 */
   wipe(y0, y1) {
     const gl = this.gl;
-    if (!this.atlasFBO) {
-      this.atlasFBO = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.atlasFBO);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.atlasTex, 0);
-    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.atlasFBO);
     gl.enable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0);
     if (y0 < 2) { gl.scissor(2, y0, this.atlasSz - 2, 2 - y0); gl.clear(gl.COLOR_BUFFER_BIT); y0 = 2; }
@@ -625,20 +627,30 @@ export class GroundGL {
     if (down > this.clean) { this.wipe(this.clean, down); this.clean = down; }
     if (top > this.cleanTop) { this.wipe(this.cleanTop, top); this.cleanTop = top; }
   }
+  /** the box of a sprite with anything drawn in it, onto the texture bound, the whole sprite's corner at x, y (all of its
+   * place is empty) @param {PixelImage} im @param {number} x @param {number} y */
+  sendBox(im, x, y) {
+    const gl = this.gl, p = im.px, w = im.bx1 - im.bx0, at = im.at(im.bx0, im.by0);
+    if (w <= 0) return;
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, im.stride);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, x + im.bx0, y + im.by0, w, im.by1 - im.by0, gl.RGBA, gl.UNSIGNED_BYTE,
+        new Uint8Array(p.buffer, p.byteOffset + at * 4, (p.length - at) * 4));
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+  }
   /** a sprite's texture & atlas UV region, packed into the atlas when it fits @param {HTMLCanvasElement | PixelImage} c */
   spriteEntry(c) {
     const e = this.stex?.get(c);
     if (e) { if (e.f !== this.fno) { e.f = this.fno; if (!e.atlas) { this.stex.delete(c); this.stex.set(c, e); } } return e; }
     const gl = this.gl, w = c.width, h = c.height, ASZ = this.atlasSz, AH = this.atlasH;
-    const px = c instanceof PixelImage ? c.px : null;
+    const im = c instanceof PixelImage ? c : null;
     if (w > 0 && h > 0 && w <= 512 && h <= 512 && this.atlasRoom(w + 1, h + 1)) {
       const x = this.ax, y = this.ay;
       this.ax += w + 1; this.shelves[this.shelves.length - 1].on.push(c);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.atlasTex);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      if (px) gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE,
-          new Uint8Array(px.buffer, px.byteOffset, px.length * 4));
+      // (of a sprite known by its pixels, only the box of what is drawn goes up: its place is empty already, atlasRoom)
+      if (im) this.sendBox(im, x, y);
       else gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, /** @type {HTMLCanvasElement} */ (c));
       const ent = { t: this.atlasTex, u0: x / ASZ, v0: y / AH, su: w / ASZ, sv: h / AH, f: this.fno, px: 0, atlas: true };
       this.stex?.set(c, ent);
@@ -648,8 +660,7 @@ export class GroundGL {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    if (px) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE,
-        new Uint8Array(px.buffer, px.byteOffset, px.length * 4));
+    if (im) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); this.sendBox(im, 0, 0); }
     else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, /** @type {HTMLCanvasElement} */ (c));
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
       [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);

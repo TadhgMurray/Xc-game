@@ -38,18 +38,20 @@ import { drawOf, spritePixels } from './spriteBake.js';
 
 /** runner -> an id for sprite keys, and the sprites they last had by frame of the stride */
 const ids = new WeakMap(), lasts = new WeakMap();
-/** @type {WeakMap<DrawnRunner, number>} the size each runner was last drawn at from behind */
+/** @type {WeakMap<DrawnRunner, { t: number, v: number }>} the size each runner was last drawn at from behind, and its growth a frame */
 const sizes = new WeakMap();
 /** sprites made ahead are kept this many frames for whoever wanted them, and no more than this many pixels of them */
 const AHEAD_FRAMES = 180, AHEAD_PX = 6e6;
 /**
  * A sprite to make ahead: its cache key and size (fine pixels a meter), box, what it is and supersampling.
- * @typedef {{ key: string, k: number, box: number[], spec: Spec, o: { ss: number, cover: number } }} Plan
+ * @typedef {{ key: string, k: number, box: number[], spec: Spec, o: { ss: number, cover: number }, guess?: number }} Plan guess: 1 if it is less sure to be wanted
  */
-/** @typedef {{ px: Uint32Array, pp: Uint32Array, at: number }} Ahead pixels made ahead, and the frame they were made */
+/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], at: number }} Ahead pixels made ahead, and the frame they were made */
 let nextId = 1;
 /** @param {DrawnRunner} r @returns {number} */
 const idOf = (r) => ids.get(r) ?? (ids.set(r, nextId), nextId++);
+/** a runner's next size is planned for this many frames on */
+const SOON = 6;
 /** some runners wear a headband in their second uniform color (not with a cap) @param {DrawnRunner} r */
 /**
  * Runner sprite sizes come in 12% steps (half as many bakes as the scenery's 6%); each is put
@@ -86,7 +88,7 @@ const jobs = new Map();
 let jobSeq = 0;
 /** at most this many sprites on the worker at once for a view (each well under a millisecond): what is asked for is
  * never long out of date when it is made */
-const IN_FLIGHT = 48;
+const IN_FLIGHT = 96;
 /** the worker's script: as the page names it (the build gives it a version: scripts/build.mjs), else beside main.js */
 function spriteWorkerUrl() {
   const el = typeof document !== 'undefined' ? document.getElementById('sprite-worker') : null;
@@ -99,10 +101,10 @@ function spriteWorker() {
   try {
     worker = new Worker(spriteWorkerUrl(), { type: 'module' });
     worker.onmessage = (e) => {
-      const { id, px, pp, err } = e.data, j = jobs.get(id);
+      const { id, px, pp, cut, err } = e.data, j = jobs.get(id);
       jobs.delete(id);
       if (!j) return;
-      j.pp.got(j.key, err ? null : { px, pp: pp ?? px, at: 0 });
+      j.pp.got(j.key, err ? null : { px, pp: pp ?? px, cut, at: 0 });
     };
     worker.onerror = (e) => { // (it couldn't load or run: sprites baked here, as ever)
       console.warn('sprite worker unavailable', e.message);
@@ -119,11 +121,10 @@ function spriteWorker() {
  */
 function canvasOf(spr) {
   if (spr.canvas) return spr.canvas;
-  const cv = document.createElement('canvas'), px = spr.pp;
+  const cv = document.createElement('canvas'), im = spr.cv, px = im.px;
   cv.width = spr.pw; cv.height = spr.ph;
-  cv.getContext('2d', { willReadFrequently: true })?.putImageData(
-      new ImageData(new Uint8ClampedArray(/** @type {ArrayBuffer} */ (px.buffer), px.byteOffset, px.length * 4), cv.width, cv.height),
-      0, 0);
+  if (px.length) cv.getContext('2d', { willReadFrequently: true })?.putImageData(
+      new ImageData(new Uint8ClampedArray(/** @type {ArrayBuffer} */ (px.buffer), px.byteOffset, px.length * 4), im.stride), im.cx, im.cy);
   return (spr.canvas = cv);
 }
 
@@ -196,17 +197,18 @@ export class PixelPeople {
   keep(cols) { const q = this.sc.quant; if (q) for (const c of cols) q.keep(c); }
   /**
    * each opaque color of a sprite's pixels kept, first seen first (as keep(spriteColors(px)), with no set of them made
-   * a sprite: the palette's keep already passes over a color it has) @param {Uint32Array} px
+   * a sprite: the palette's keep already passes over a color it has), looked for only where anything is drawn
+   * @param {PixelImage} im
    */
-  keepPx(px) {
-    const q = this.sc.quant;
+  keepPx(im) {
+    const q = this.sc.quant, px = im.px;
     if (!q) return;
-    let last = -1;
-    for (let i = 0; i < px.length; i++) {
+    let last = 0;
+    for (let y = im.by0; y < im.by1; y++) for (let i = im.at(im.bx0, y), e = i + im.bx1 - im.bx0; i < e; i++) {
       const v = px[i];
-      if (!(v >>> 24)) continue;
-      const c = ((v & 255) << 16) | (v & 0xff00) | ((v >> 16) & 255);
-      if (c !== last) { last = c; q.keep(c); }
+      if (v === last || !(v >>> 24)) continue;
+      last = v;
+      q.keep(((v & 255) << 16) | (v & 0xff00) | ((v >> 16) & 255));
     }
   }
 
@@ -221,12 +223,12 @@ export class PixelPeople {
     // (made ahead in spare time: the same pixels, not drawn again now)
     const got = key ? this.ahead.get(key) : undefined;
     if (got) { this.ahead.delete(key); this.aheadPx -= got.px.length; this.hits++; }
-    const { px, pp } = got ?? this.pixels([wc, hc, ox, oy], draw, o);
-    this.keepPx(pp);
+    const { px, pp, cut } = got ?? this.pixels([wc, hc, ox, oy], draw, o);
     // (no canvas until one is wanted (put): the 3D picture's texture goes up from the pixels, so in the chase view most
     // never are, and a canvas with a drawing context each, made and let go many a frame at high speed, was hundreds of
     // megabytes waiting on a collection)
-    const cv = new PixelImage(wc, hc, pp);
+    const cv = new PixelImage(wc, hc, pp, cut);
+    this.keepPx(cv);
     const dt = performance.now() - t0;
     this.bt += dt; this.mem.bt = (this.mem.bt ?? 0) + dt;
     return { px, w, h, pp, pw: wc, ph: hc, cv, ox, oy, size: w * h + wc * hc };
@@ -234,7 +236,7 @@ export class PixelPeople {
   /**
    * A sprite's pixels (fine) and its proxy's (art pixels): drawn, shaded and outlined, the first two in scratch arrays
    * kept bake to bake, only the outlined pixels kept.
-   * @param {number[]} box @param {DrawFine} draw @param {{ ss: number, cover: number }} o @returns {{ px: Uint32Array, pp: Uint32Array }}
+   * @param {number[]} box @param {DrawFine} draw @param {{ ss: number, cover: number }} o @returns {{ px: Uint32Array, pp: Uint32Array, cut?: number[] }}
    */
   pixels(box, draw, o) { return spritePixels(box, this.f, draw, o, this.sc.sunDir ?? 1); }
   /**
@@ -268,7 +270,7 @@ export class PixelPeople {
   send() {
     this.sendQ = false;
     const P = this.sends, w = spriteWorker();
-    P.sort((a, b) => (a.spec.kind === 'b' ? 0 : 1) - (b.spec.kind === 'b' ? 0 : 1) || b.k - a.k);
+    P.sort((a, b) => (a.spec.kind === 'b' ? 0 : 1) - (b.spec.kind === 'b' ? 0 : 1) || (a.guess ?? 0) - (b.guess ?? 0) || b.k - a.k);
     for (let i = 0; w && i < P.length && this.going.size < IN_FLIGHT; i++) {
       const p = P[i];
       if (this.cache.has(p.key) || this.ahead.has(p.key) || this.going.has(p.key)) continue;
@@ -493,22 +495,27 @@ export class PixelPeople {
     return true;
   }
   /**
-   * What a runner seen from behind will want next, planned: the next frame of the stride, at this size and at the next
-   * size the way they're going. @param {DrawnRunner} r @param {number[]} at [k, fr] their size and frame now
+   * What a runner seen from behind will want next, planned: the next two frames of the stride at this size, and, if
+   * they are about to be another size (by how fast they have been growing or shrinking), at that one too. The worker's
+   * sprites come back a frame or two after they are asked for, so one planned a single frame ahead came too late.
+   * @param {DrawnRunner} r @param {number[]} at [k, fr, kTrue] their size and frame now, and their size to the pixel
    * @param {(at: number, kk: number) => string} keyAt @param {(at: number, kk: number) => Spec} specAt
    */
-  planNext(r, [k, fr], keyAt, specAt) {
-    // (at 16x and over the stride goes two frames at a time (back): the frame after this one is never asked for)
-    const f = this.f, nx = (fr + ((this.sc.timeScale ?? 1) >= 16 ? 2 : 1)) % 8, was = sizes.get(r), dir = was === undefined || was === k ? 0 : Math.sign(k - was);
-    sizes.set(r, k);
+  planNext(r, [k, fr, kTrue], keyAt, specAt) {
+    const f = this.f, was = sizes.get(r);
+    // (how much they grow a frame, smoothed; a jump is a cut of the camera, not growth)
+    if (was) { const d = kTrue - was.t; was.v = was.v * 0.7 + (Math.abs(d) < was.t * 0.1 ? d : 0) * 0.3; was.t = kTrue; }
+    else sizes.set(r, { t: kTrue, v: 0 });
     if (!this.planning('b')) return;
-    const next = (/** @type {number} */ kk) => {
-      const key = keyAt(nx, kk);
-      if (this.wanting(key)) this.plan({ key, k: kk, box: boxFor(kk, f, 0.95, 2.05), spec: specAt(nx, kk), o: this.ss(kk) });
+    // (at 16x and over the stride goes two frames at a time (back): the frame after this one is never asked for)
+    const by = (this.sc.timeScale ?? 1) >= 16 ? 2 : 1, n1 = (fr + by) % 8, n2 = (fr + 2 * by) % 8;
+    const next = (/** @type {number} */ at, /** @type {number} */ kk, /** @type {number} */ guess) => {
+      const key = keyAt(at, kk);
+      if (this.wanting(key)) this.plan({ key, k: kk, box: boxFor(kk, f, 0.95, 2.05), spec: specAt(at, kk), o: this.ss(kk), guess });
     };
-    next(k);
-    const k2 = dir ? this.nextBand(k / f, dir) * f : 0;
-    if (k2 > 0 && !this.tooBig(k2 / f)) next(k2);
+    next(n1, k, 0); next(n2, k, 1);
+    const soon = (kTrue + (was?.v ?? 0) * SOON) / f, k2 = soon < 1 || this.tooBig(soon) ? k : pband(soon) * f;
+    if (k2 !== k) { next(n1, k2, 0); next(n2, k2, 1); next(fr, k2, 1); }
   }
   /** the size band (art pixels a meter) next after kb going up (dir 1) or down (-1) @param {number} kb @param {number} dir */
   nextBand(kb, dir) {
@@ -644,7 +651,7 @@ export class PixelPeople {
     const spr = odd ? (this.fresh(make) ?? make()) : this.held(r, { view: 'b', fr, k, key, teamKey, queue }, make);
     if (!spr) return false;
     this.put(ctx, spr, x, y, kTrue);
-    if (!odd && !this.tooBig(kTrue / f)) this.planNext(r, [k, fr], keyAt, specAt);
+    if (!odd && !this.tooBig(kTrue / f)) this.planNext(r, [k, fr, kTrue], keyAt, specAt);
     // before the gun (the start sheet up), the rest of the stride is made, so the start has
     // nothing new to make all at once
     if (!odd && this.sc.race?.t === 0 && this.bt < 4) {

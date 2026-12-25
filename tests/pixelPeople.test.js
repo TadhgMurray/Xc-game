@@ -4,7 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { fineFactor, proxyOf, FineLayer, blend, shadeSprite } = await import('../js/render/pixelFine.js');
+const { PixelImage } = await import('../js/render/pixelImage.js');
+const { fineFactor, proxyOf, FineLayer, blend, shadeSprite, shadeInto } = await import('../js/render/pixelFine.js');
 
 const OP = (r, g, b) => (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
 const RED = OP(200, 30, 30), SKIN = OP(220, 170, 130), GRASS = OP(60, 120, 50), TAPE = OP(240, 240, 240), BLUE = OP(30, 40, 200);
@@ -217,6 +218,20 @@ test('pixel people: the quick sprite passes give exactly what the plain ones gav
     for (const lx of [1, -1]) assert.deepEqual(shadeSprite(px, w, h, lx), shadeRef(px, w, h, lx), `shade ${w}x${h} ${lx}`);
     assert.deepEqual(P.outlineInto(new Uint32Array([...px, 5, 6]), w, h, new Uint32Array(w * h).fill(3)), outlineRef(px, w, h));
     assert.deepEqual(P.outline(px, w, h), outlineRef(px, w, h));
+    // (in only the box round what is drawn, as the sprites are made: the same there, in an array of the box alone)
+    const xs = [], ys = [];
+    for (let i = 0; i < px.length; i++) if (px[i]) { xs.push(i % w); ys.push(Math.floor(i / w)); }
+    if (xs.length) {
+      const grow = (/** @type {number} */ m) => [Math.max(0, Math.min(...xs) - m), Math.max(0, Math.min(...ys) - m), Math.min(w, Math.max(...xs) + 1 + m), Math.min(h, Math.max(...ys) + 1 + m)];
+      const [x0, y0, x1, y1] = grow(1), full = outlineRef(shadeRef(px, w, h, 1), w, h);
+      const lit = shadeInto(px, w, h, 1, new Uint32Array(w * h).fill(0xff123456), grow(2));
+      const cut = P.outlineInto(lit, w, h, new Uint32Array((x1 - x0) * (y1 - y0)), undefined, [x0, y0, x1, y1]);
+      const im = new PixelImage(w, h, cut, [x0, y0, x1, y1]), whole = new PixelImage(w, h, full);
+      const back = new Uint32Array(w * h);
+      for (let y = im.by0; y < im.by1; y++) for (let x = im.bx0; x < im.bx1; x++) back[y * w + x] = im.px[im.at(x, y)];
+      assert.deepEqual(back, full); assert.deepEqual(im.prof, whole.prof);
+      assert.deepEqual([im.bx0, im.by0, im.bx1, im.by1], [whole.bx0, whole.by0, whole.bx1, whole.by1]);
+    }
     for (const f of [2, 3]) {
       const fx = Uint32Array.from({ length: w * f * h * f }, pick);
       assert.deepEqual(proxyOf(fx, w * f, h * f, f), proxyRef(fx, w * f, h * f, f));

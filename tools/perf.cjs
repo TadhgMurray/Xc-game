@@ -2,7 +2,7 @@
 //
 //   node tools/perf.cjs [--course vcp,mtsac,crystal] [--only bend84,fast200x32] [--frames 240] [--root .] [--seed 1]
 //                       [--runs 1] [--vs checkout] [--json out.json] [--worst 3] [--cpu 1] [--profile 12]
-//                       [--seeds 1] [--best 1]
+//                       [--seeds 1]
 //
 // --worst N: the N longest frames of each, taken apart; --profile N: the N functions taking most of the slowest twentieth of
 // the frames (and of all of them); --cpu N: the page's processor slowed N times (Chrome's own throttling).
@@ -20,20 +20,19 @@
 // and the game takes another way round there. So the page is told it has a GPU (the way players' machines go), and every
 // call that would draw or copy a picture on the GPU is counted and not made. What is left is the page's own time: the
 // race, the sprites baked, the lists made, garbage collected. GPU time is NOT measured; draw calls, triangles and bytes
-// sent up stand in for it. The page's own time varies from run to run: --runs N keeps each frame's median, and with --best 1
-// each frame's shortest: what the frame itself takes, with what the machine was doing besides left out. (On a shared
-// machine a sum that always takes 12 ms had a p99 of 15 to 17: most of one run's slowest frames are not slow in the next.
-// For a change to the slowest frames, --runs 3 --best 1. A pause for garbage that comes in another frame each run is left
-// out too, so look at the median, or MB/f, for those.)
-//
-// MB/f: what the page's script makes and drops a frame, on average (the frames a collection came in left out).
+// sent up stand in for it. The page's own time varies from run to run: --runs N keeps each frame's median (--best 1:
+// its quickest, which leaves out most of what the machine itself was doing). late: sprites made on the page because the worker's
+// weren't back; MB: arrays held outside the page's heap at the end of the frames (one run's, no collection forced);
+// MB/f: what the script makes on the heap a frame, on average (the frames a collection came in left out). On a shared machine a
+// sum that always takes 12 ms had a p99 of 15 to 17, so for a change to the slowest frames use --runs 3 --best 1; a pause for
+// garbage that comes in another frame each run is left out by that, too.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 
 const A = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(Boolean).map((s) => { const [k, ...v] = s.trim().split(/\s+/); return [k, v.join(' ')]; }));
 const opt = (k, d) => (k in A ? A[k] : d);
 const roots = [opt('vs', ''), opt('root', path.join(__dirname, '..'))].filter(Boolean).map((r) => path.resolve(r)), seed0 = +opt('seed', 1), seeds = +opt('seeds', 1), N = +opt('frames', 240), runs = +opt('runs', 1);
-const courses = opt('course', 'vcp,mtsac,crystal').split(','), only = opt('only', '').split(',').filter(Boolean), nWorst = +opt('worst', 0), best = +opt('best', 0);
+const courses = opt('course', 'vcp,mtsac,crystal').split(','), only = opt('only', '').split(',').filter(Boolean), nWorst = +opt('worst', 0);
 /** field: the quick race's division and field; at: 'start', 'bend' or race seconds; speed */
 const SCEN = [
   { k: 'start84', n: 84, at: 'start', speed: 1 }, { k: 'fast84x8', n: 84, at: 100, speed: 8 }, { k: 'fast84x16', n: 84, at: 100, speed: 16 },
@@ -77,7 +76,7 @@ function patch(seed) {
   // (numbers sent up are really sent: copying them is the page's own time; a canvas sent up is the GPU's)
   const size = (x) => (x?.byteLength ?? (x?.width ? x.width * x.height * 4 : 0));
   const canvas = (x) => x instanceof HTMLCanvasElement;
-  for (const k of ['texImage2D', 'texSubImage2D']) G[k] = function (...v) { const x = v[v.length - 1]; if (k === 'texSubImage2D' && v[4] === 512 && v[2] === 0) K.lut += size(x); K.tex++; K.texB += canvas(x) ? 0 : size(x); if (!(K.stub && canvas(x))) o[k].apply(this, v); };
+  for (const k of ['texImage2D', 'texSubImage2D']) G[k] = function (...v) { const x = v[v.length - 1]; if (k === 'texSubImage2D' && v[4] === 512 && v[2] === 0) K.lut += size(x); K.tex++; K.texB += canvas(x) ? 0 : v.length === 9 && k === 'texSubImage2D' && v[6] === 6408 ? v[4] * v[5] * 4 : size(x); if (!(K.stub && canvas(x))) o[k].apply(this, v); };
   for (const k of ['bufferData', 'bufferSubData']) G[k] = function (...v) { const x = v.find((y) => ArrayBuffer.isView(y)); if (x) K.buf += v[4] ? v[4] * x.BYTES_PER_ELEMENT : x.byteLength; o[k].apply(this, v); };
   const C = CanvasRenderingContext2D.prototype, di = C.drawImage, isGL = new WeakSet(), gc = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (t, ...r) { if (/webgl/.test(t)) isGL.add(this); return gc.call(this, t, ...r); };
@@ -103,8 +102,8 @@ function slowest(P, title, n) {
   await new Promise((r) => (srv.listening ? r() : srv.once('listening', r)));
   const url = `http://127.0.0.1:${srv.address().port}/?film&worker`, all = [], T0 = Date.now();
   const b = await chromium.launch({ args: ['--enable-precise-memory-info'] });
-  console.log(`${roots.map((r, i) => `${roots.length > 1 ? `${'AB'[i]}: ` : ''}${r}`).join('\n')}\n${N} frames each${runs > 1 ? `, each frame the ${best ? 'shortest' : 'median'} of ${runs} runs` : ''}. Page time only (ms); no GPU time.\n`);
-  console.log('course    scenario     runners    p50    p95    p99    max   >8ms  | worst: sim  draw   hud  | bakes/f max  tex KB/f max   newTex  draws  tris k   MB/f');
+  console.log(`${roots.map((r, i) => `${roots.length > 1 ? `${'AB'[i]}: ` : ''}${r}`).join('\n')}\n${N} frames each${runs > 1 ? `, each frame the ${+opt('best', 0) ? 'best' : 'median'} of ${runs} runs` : ''}. Page time only (ms); no GPU time.\n`);
+  console.log('course    scenario     runners    p50    p95    p99    max   >8ms  | worst: sim  draw   hud  | bakes/f max  tex KB/f max   newTex  draws  tris k  late/f    MB  MB/f');
   for (const course of courses) for (const n of [84, 200]) {
     const S = SCEN.filter((s) => s.n === n); if (!S.length) continue;
     const got = new Map(roots.flatMap((r) => S.map((s) => [r + s.k, []]))); let field = 0;
@@ -153,20 +152,22 @@ function slowest(P, title, n) {
           if (at !== 'start') for (let i = 0; i < 45; i++) { S.filmStep(1 / 60); await nap(); }
           const T = { sim: 0, draw: 0, hud: 0 }, w = {};
           for (const [k, m] of [['sim', 'advance'], ['draw', 'draw'], ['hud', 'hud']]) { w[m] = S[m]; S[m] = function (...a) { const t = performance.now(); w[m].apply(S, a); T[k] += performance.now() - t; }; }
-          const R = [];
+          const R = []; let hits = sc.pp.hits;
           for (let i = 0; i < N && !race.done; i++) {
             await nap();
             T.sim = T.draw = T.hud = 0; for (const k of ['draws', 'tris', 'tex', 'texB', 'lut', 'newTex', 'buf', 'blits']) K[k] = 0;
             const g = sc.chase?.glv, ay = g ? g.ay * 4096 + g.ax : 0, heap = performance.memory.usedJSHeapSize, t0 = performance.now();
             S.filmStep(1 / 60);
             const ms = performance.now() - t0, made = performance.memory.usedJSHeapSize - heap;
-            R.push({ pack: race.runners.reduce((t, r) => t + r.s, 0), ms, made, ...T, bakes: sc.pp.n, bt: sc.pp.bt, hits: sc.pp.hits, draws: K.draws, tris: K.tris, tex: K.tex, texB: K.texB, lut: K.lut, newTex: K.newTex, buf: K.buf, blits: K.blits, reset: g && g.ay * 4096 + g.ax < ay ? 1 : 0, s: Math.round(f().s), t: +race.t.toFixed(1) });
+            R.push({ pack: race.runners.reduce((t, r) => t + r.s, 0), ms, made, ...T, bakes: sc.pp.n, bt: sc.pp.bt, late: sc.pp.n - (sc.pp.hits - hits), draws: K.draws, tris: K.tris, tex: K.tex, texB: K.texB, lut: K.lut, newTex: K.newTex, buf: K.buf, blits: K.blits, reset: g && g.ay * 4096 + g.ax < ay ? 1 : 0, s: Math.round(f().s), t: +race.t.toFixed(1) });
+            hits = sc.pp.hits;
           }
           for (const m of Object.keys(w)) S[m] = w[m];
           return { R, bend: at === 'bend' ? globalThis.__bend : null };
         }, { at: s.at, speed: s.speed, N });
         if (pc) { slowest((await pc.send('Profiler.stop')).profile, `${course} ${s.k}`, fr.R.length); await pc.detach(); }
-        got.get(root + s.k).push({ seed, R: fr.R }); s.bend = fr.bend;
+        const hp = await pg.context().newCDPSession(pg), use = await hp.send('Runtime.getHeapUsage'); await hp.detach();
+        got.get(root + s.k).push({ seed, R: fr.R, mb: (use.backingStorageSize ?? 0) / 1048576 }); s.bend = fr.bend;
       }
       if (errs.length) console.log(`PAGE ERRORS (${course}): ${[...new Set(errs)].slice(0, 5).join(' | ')}`);
       await pg.context().close();
@@ -175,7 +176,7 @@ function slowest(P, title, n) {
       const F = []; // (each race's frames, each the median of its runs, one race after another)
       for (let sd = seed0; sd < seed0 + seeds; sd++) {
         const rs = got.get(from + s.k).filter((r) => r.seed === sd).map((r) => r.R), n1 = Math.min(...rs.map((r) => r.length));
-        for (let i = 0; i < n1; i++) { const x = rs.map((r) => r[i]).sort((p, q) => p.ms - q.ms); F.push(x[best ? 0 : (x.length - 1) >> 1]); }
+        for (let i = 0; i < n1; i++) { const x = rs.map((r) => r[i]).sort((p, q) => p.ms - q.ms); F.push(x[+opt('best', 0) ? 0 : (x.length - 1) >> 1]); }
         // the same race in every run, or the times can't be compared: where all the runners are at the last frame
         const all1 = roots.flatMap((q) => got.get(q + s.k)).filter((r) => r.seed === sd).map((r) => r.R[r.R.length - 1].pack);
         if (ri === 0 && new Set(all1).size > 1) console.log(`NOT THE SAME RACE in every run: ${course} ${s.k}, seed ${sd}`);
@@ -184,10 +185,10 @@ function slowest(P, title, n) {
       const ms = F.map((x) => x.ms), avg = (k) => F.reduce((t, x) => t + x[k], 0) / len, max = (k) => Math.max(...F.map((x) => x[k]));
       const M = F.filter((x) => x.made > 0), made = M.reduce((t, x) => t + x.made, 0) / Math.max(1, M.length) / 1048576;
       const W = [...F].sort((x, y) => y.ms - x.ms), slow = W.slice(0, Math.max(3, Math.ceil(len / 100))), wa = (k) => slow.reduce((t, x) => t + x[k], 0) / slow.length;
-      const r = { course, root: from, scenario: s.k, runners: field, frames: len, p50: q(ms, 0.5), p95: q(ms, 0.95), p99: q(ms, 0.99), max: W[0].ms, over8: ms.filter((x) => x > 8).length, bend: s.bend, bakes: avg('bakes'), bakesMax: max('bakes'), texB: avg('texB'), texBMax: max('texB'), newTex: F.reduce((t, x) => t + x.newTex, 0), draws: avg('draws'), tris: avg('tris'), made, frames_: F };
+      const r = { course, root: from, scenario: s.k, runners: field, frames: len, p50: q(ms, 0.5), p95: q(ms, 0.95), p99: q(ms, 0.99), max: W[0].ms, over8: ms.filter((x) => x > 8).length, bend: s.bend, bakes: avg('bakes'), bakesMax: max('bakes'), late: avg('late'), mb: got.get(from + s.k).reduce((t, x) => t + x.mb, 0) / got.get(from + s.k).length, texB: avg('texB'), texBMax: max('texB'), newTex: F.reduce((t, x) => t + x.newTex, 0), draws: avg('draws'), tris: avg('tris'), made, frames_: F };
       all.push(r);
       const p = (x, n = 6, d = 1) => x.toFixed(d).padStart(n);
-      console.log(`${(roots.length > 1 ? `${course} ${'AB'[ri]}` : course).padEnd(9)} ${s.k.padEnd(12)} ${String(field).padStart(6)} ${p(r.p50, 7)} ${p(r.p95)} ${p(r.p99)} ${p(r.max)} ${String(r.over8).padStart(6)}  | ${p(wa('sim'), 9)} ${p(wa('draw'), 5)} ${p(wa('hud'), 5)}  | ${p(r.bakes, 5)} ${p(r.bakesMax, 4, 0)}   ${p(r.texB / 1024, 6, 0)} ${p(r.texBMax / 1024, 6, 0)}   ${String(r.newTex).padStart(6)} ${p(r.draws, 6, 0)} ${p(r.tris / 1000, 6, 0)} ${p(r.made, 6, 2)}${s.bend ? `   (${s.bend[1]} degrees at ${s.bend[0]} m)` : ''}`);
+      console.log(`${(roots.length > 1 ? `${course} ${'AB'[ri]}` : course).padEnd(9)} ${s.k.padEnd(12)} ${String(field).padStart(6)} ${p(r.p50, 7)} ${p(r.p95)} ${p(r.p99)} ${p(r.max)} ${String(r.over8).padStart(6)}  | ${p(wa('sim'), 9)} ${p(wa('draw'), 5)} ${p(wa('hud'), 5)}  | ${p(r.bakes, 5)} ${p(r.bakesMax, 4, 0)}   ${p(r.texB / 1024, 6, 0)} ${p(r.texBMax / 1024, 6, 0)}   ${String(r.newTex).padStart(6)} ${p(r.draws, 6, 0)} ${p(r.tris / 1000, 6, 0)} ${p(r.late, 7)} ${p(r.mb, 5, 0)} ${p(r.made, 5, 2)}${s.bend ? `   (${s.bend[1]} degrees at ${s.bend[0]} m)` : ''}`);
       for (const x of W.slice(0, nWorst)) console.log(`      ${x.ms.toFixed(1)} ms: sim ${x.sim.toFixed(1)}, draw ${x.draw.toFixed(1)} (sprites ${x.bt.toFixed(1)}), hud ${x.hud.toFixed(1)}; ${x.bakes} bakes, ${x.tex} uploads ${(x.texB / 1024).toFixed(0)} KB (palette ${(x.lut / 1024).toFixed(0)}), ${x.newTex} new textures${x.reset ? ', atlas emptied' : ''}, ${x.draws} draws; frame ${F.indexOf(x)}, ${x.t} s, ${x.s} m`);
     }
   }
