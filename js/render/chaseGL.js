@@ -18,7 +18,7 @@ import { cached } from './bakeCache.js';
 import { ROPE, inF } from './chaseProps.js';
 import { mtsacFenced, mtsacTrails, coursePaint } from './mtsacProps.js';
 import { lidarOf } from './lidar.js';
-import { Traffic } from './chaseRoads.js';
+import { Traffic, BOX } from './chaseRoads.js';
 import { gridLodPick, gridLodGather, LV } from './groundLod.js';
 import { job, wait, WAIT } from './buildPool.js';
 import { PixelImage } from './pixelImage.js';
@@ -213,6 +213,50 @@ in vec3 vCol;
 out vec4 o;
 void main() { o = vec4(vCol, 1.0); }`;
 
+// The highways' cars: a box each (chaseRoads.js Traffic: its corners on the ground, foot and top, the way it faces, its
+// color), its corners placed here, so a box sends 60 bytes a frame and not twenty corners of 52. Colored as FS colors plain ground.
+const VS_CAR = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 aV;
+layout(location = 1) in vec4 aA;
+layout(location = 2) in vec4 aB;
+layout(location = 3) in vec4 aZF;
+layout(location = 4) in vec3 aC;
+uniform vec3 uCam; uniform vec4 uRot; uniform vec4 uLens; uniform vec2 uSize;
+out vec3 vC; out float vD; out vec3 vN;
+void main() {
+  vec2 q = aV.x < 0.5 ? aA.xy : aV.x < 1.5 ? aA.zw : aV.x < 2.5 ? aB.xy : aB.zw, f = aZF.zw;
+  vec3 d = vec3(q, aV.y < 0.5 ? aZF.x : aZF.y) - uCam;
+  float fwd = d.x * uRot.x + d.y * uRot.y;
+  float c0 = d.x * uRot.y - d.y * uRot.x;
+  float c1 = fwd * uRot.w + d.z * uRot.z;
+  float c2 = fwd * uRot.z - d.z * uRot.w;
+  float kx = 2.0 * uLens.w / uSize.x, ky = 2.0 * uLens.w / uSize.y;
+  gl_Position = vec4((uLens.x * kx - 1.0) * c2 + uLens.z * kx * c0, (1.0 - uLens.y * ky) * c2 + uLens.z * ky * c1,
+    c2 * ${Z_A} - ${Z_B}, c2);
+  vD = c2;
+  if (aV.z < 0.5) { vC = aC * 1.12; vN = vec3(0.0, 0.0, 1.2); }
+  else if (aV.z < 1.5) { vC = aC * 0.95; vN = vec3(f, 0.2); }
+  else if (aV.z < 2.5) { vC = aC * 0.8; vN = vec3(-f, 0.2); }
+  else if (aV.z < 3.5) { vC = aC * 0.9; vN = vec3(-f.y, f.x, 0.2); }
+  else { vC = aC * 0.75; vN = vec3(f.y, -f.x, 0.2); }
+}`;
+const FS_CAR = `#version 300 es
+precision highp float;
+in vec3 vC; in float vD; in vec3 vN;
+uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSun; uniform vec3 uSnowC;
+out vec4 o;
+void main() {
+  vec3 c = vC, n = normalize(vN);
+  float k = clamp((dot(n, uSun) - uSun.z) * 0.9, -0.14, 0.14);
+  c = k > 0.0 ? mix(c, vec3(1.0), k) : c * (1.0 + k);
+  c = mix(c, uSnowC, uFog.z);
+  c = mix(c, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y);
+  o = vec4(c, 1.0);
+}`;
+/** a car's box: its top, front, back, left and right, each four corners (0 to 3 on the ground, 4 more: at its top) */
+const CAR = [[4, 5, 6, 7], [1, 2, 6, 5], [3, 0, 4, 7], [2, 3, 7, 6], [0, 1, 5, 4]];
+
 // Alpha-tested pass (near/mid trees < SOLID and rope): no gl_FragDepth so Early-Z test still rejects occluded pixels.
 const FS_LACE = `#version 300 es
 precision highp float;
@@ -343,6 +387,7 @@ export class GroundGL {
     this.prog = this.program(VS, FS, 'solid');
     this.progL = this.program(VS, FS_LACE, 'lace');
     this.progT = this.program(VS_T, FS_T, 'tree');
+    this.progC = this.program(VS_CAR, FS_CAR, 'car');
     /** @type {WebGLProgram | null} the sprites' program, begun (sprites) */ this.sp0 = this.par ? this.link(SVS, SFS) : null;
     /** @type {number[] | null} scratch buffer for front-to-back tree piece sorting */ this._sortBuf = null;
     /** @type {Mesh[]} */ this.meshes = [];
@@ -825,13 +870,13 @@ export class GroundGL {
   }
   /** whether a program begun by link is done compiling and linking (always, where that can't be asked) @param {WebGLProgram} p */
   done(p) { return !this.par || !!this.gl.getProgramParameter(p, this.par.COMPLETION_STATUS_KHR); }
-  /** @param {string} vs @param {string} fs @param {'solid' | 'lace' | 'tree'} [kind] */
+  /** @param {string} vs @param {string} fs @param {'solid' | 'lace' | 'tree' | 'car'} [kind] */
   program(vs, fs, kind = 'solid') {
     const p = this.link(vs, fs);
     if (!this.par) this.uniforms(this.linked(p), kind); // (else once it's done: linkSteps)
     return p;
   }
-  /** the ground's program's uniforms, once it's linked @param {WebGLProgram} p @param {'solid' | 'lace' | 'tree'} [kind] */
+  /** the ground's program's uniforms, once it's linked @param {WebGLProgram} p @param {'solid' | 'lace' | 'tree' | 'car'} [kind] */
   uniforms(p, kind = 'solid') {
     const gl = this.gl;
     if (kind === 'lace') {
@@ -841,10 +886,11 @@ export class GroundGL {
       }
       return;
     }
-    if (kind === 'tree') {
-      /** @type {Record<string, WebGLUniformLocation | null>} */ this.uT = {};
+    if (kind === 'tree' || kind === 'car') {
+      /** @type {Record<string, WebGLUniformLocation | null>} */ const U = {};
+      if (kind === 'tree') this.uT = U; else this.uCar = U;
       for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uSky', 'uFog', 'uSun', 'uSnowC']) {
-        this.uT[k] = gl.getUniformLocation(p, k);
+        U[k] = gl.getUniformLocation(p, k);
       }
       return;
     }
@@ -885,11 +931,12 @@ export class GroundGL {
    */
   *linkSteps() {
     if (!this.par) return true;
-    while (!this.done(this.prog) || !this.done(this.progL) || !this.done(this.progT)) yield WAIT;
+    while (!this.done(this.prog) || !this.done(this.progL) || !this.done(this.progT) || !this.done(this.progC)) yield WAIT;
     try {
       this.uniforms(this.linked(this.prog), 'solid');
       this.uniforms(this.linked(this.progL), 'lace');
       this.uniforms(this.linked(this.progT), 'tree');
+      this.uniforms(this.linked(this.progC), 'car');
     } catch (e) { console.warn('3D ground unavailable', e); this.lost = true; return false; }
     return true;
   }
@@ -1133,21 +1180,22 @@ export class GroundGL {
     }
   }
 
-  /** the traffic's mesh: one buffer, filled afresh each frame @param {Traffic} T */
+  /** the traffic's mesh: one box's corners (which corner, foot or top, which face), and a buffer of the boxes, filled afresh
+   * each frame @param {Traffic} T */
   trafficMesh(T) {
     const gl = this.gl, vao = /** @type {WebGLVertexArrayObject} */ (gl.createVertexArray());
     gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(CAR.flatMap((f, k) => f.flatMap((c) => [c & 3, c >> 2, k]))), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0);
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, T.V.byteLength, gl.DYNAMIC_DRAW);
-    for (const [name, n, off] of /** @type {[string, number, number][]} */ ([['aP', 3, 0], ['aC', 3, 3], ['aW', 4, 6], ['aN', 3, 10]])) {
-      const loc = gl.getAttribLocation(this.prog, name);
-      if (loc < 0) continue;
-      gl.enableVertexAttribArray(loc);
-      gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 13 * 4, off * 4);
+    for (const [loc, n, off] of [[1, 4, 0], [2, 4, 4], [3, 4, 8], [4, 3, 12]]) {
+      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, BOX * 4, off * 4); gl.vertexAttribDivisor(loc, 1);
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, T.I, gl.STATIC_DRAW);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(CAR.flatMap((_, f) => [0, 1, 2, 0, 2, 3].map((k) => f * 4 + k))), gl.STATIC_DRAW);
     gl.bindVertexArray(null);
     return { T, vao, buf };
   }
@@ -1961,15 +2009,16 @@ export class GroundGL {
     gl.disable(gl.CULL_FACE);
     const tf = this.traffic;
     if (tf) { // the cars where they are now (the race's clock)
-      useSolid();
       const nb = tf.T.update(sc.race?.t ?? 0, cam, v.F * dpr, this._pl);
-      gl.uniform4fv(u.uUse, ALL); gl.uniform2f(u.uBias, 0, 0); gl.uniform4f(u.uPg, 0, 1, 1, 1);
-      gl.uniform4f(u.uGrid, 0, 0, 0, 0);
-      gl.depthMask(true);
-      gl.bindVertexArray(tf.vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, tf.buf);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, tf.T.V, 0, nb * 20 * 13);
-      gl.drawElements(gl.TRIANGLES, nb * 30, gl.UNSIGNED_INT, 0);
+      if (nb) {
+        gl.useProgram(this.progC);
+        setCommon(/** @type {Record<string, WebGLUniformLocation | null>} */ (this.uCar));
+        gl.depthMask(true);
+        gl.bindVertexArray(tf.vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, tf.buf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, tf.T.V, 0, nb * BOX);
+        gl.drawElementsInstanced(gl.TRIANGLES, 30, gl.UNSIGNED_BYTE, 0, nb);
+      }
     }
     gl.bindVertexArray(null);
     if (pre) return;

@@ -53,10 +53,11 @@ function patch(seed) {
   try { localStorage.setItem('harrier.steer', JSON.stringify('assist')); } catch { /* */ }
   const K = (globalThis.__K = { stub: false, draws: 0, tris: 0, tex: 0, texB: 0, lut: 0, newTex: 0, buf: 0, blits: 0 });
   const G = WebGL2RenderingContext.prototype, o = {};
-  for (const k of ['getParameter', 'getExtension', 'drawElements', 'drawArrays', 'texImage2D', 'texSubImage2D', 'bufferData', 'bufferSubData', 'clear', 'readPixels', 'createTexture', 'flush']) o[k] = G[k];
+  for (const k of ['getParameter', 'getExtension', 'drawElements', 'drawElementsInstanced', 'drawArrays', 'texImage2D', 'texSubImage2D', 'bufferData', 'bufferSubData', 'clear', 'readPixels', 'createTexture', 'flush']) o[k] = G[k];
   G.getParameter = function (p) { return p === 0x9246 || p === 0x1f01 ? 'A GPU (tools/perf.cjs)' : o.getParameter.call(this, p); };
   const count = (mode, n) => { K.draws++; K.tris += mode === 4 ? n / 3 : 0; };
   G.drawElements = function (m, n, t, f) { count(m, n); if (!K.stub) o.drawElements.call(this, m, n, t, f); };
+  G.drawElementsInstanced = function (m, n, t, f, c) { count(m, n * c); if (!K.stub) o.drawElementsInstanced.call(this, m, n, t, f, c); };
   G.drawArrays = function (m, f, n) { count(m, n); if (!K.stub) o.drawArrays.call(this, m, f, n); };
   G.clear = function (b) { if (!K.stub) o.clear.call(this, b); };
   G.flush = function () { if (!K.stub) o.flush.call(this); };
