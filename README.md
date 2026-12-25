@@ -143,7 +143,7 @@ Indoors the relays are the 4×400 and DMR for college teams, plus the 4×800 for
 
 **Records book.** Every race you finish in any mode goes in: course records and an all-time top 10 per course or stadium, division and distance, meet records, your personal bests, the real-world mark where it's known (Beatrice Chepkoech's 8:44.32 steeplechase world record at Monaco in 2018, for one) and your career's championship history. The results page says when you've set one. There is also an all-time list by performance rating for each division, across every course and track (see *Course and performance ratings* below).
 
-**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 85 courses, with each course's rating and where its time goes.
+**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 86 courses, with each course's rating and where its time goes.
 
 ## Courses
 
@@ -167,7 +167,7 @@ Course maps traced on OpenStreetMap data © OpenStreetMap contributors (ODbL). E
 
 ## Distances and times
 
-Forty-six more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
+Forty-seven more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
 
 Agri Park in Fayetteville, the University of Arkansas course (Chile Pepper Festival, and the NCAA South Central regionals of 2019, 2023 and 2025), is traced from the 10K map in the official 2023 regional manual, an aerial photo with the route drawn on it, registered on the NAIP photo (1.7 m on average). The 10K is 9.76 km traced, stretched 2.5% to 10 km; its first mile mark falls within about 15 m of the map's, and other places where the map's line changes color within about 100 to 250 m. Beside Drake Street the drawn line runs on the road, so that leg was moved about 12 m onto the grass, by judgment. The 6K and 5K run the last part of the 10K, not the women's own 6K course. A 376 m loop joins the finish to the start. For this course and the four below, what the lidar saw of power lines is taken out of the trees (`build.py --wires`).
 
@@ -261,6 +261,8 @@ Arcade Creek in Sacramento, California (NCAA Division I West Regional of 2025 an
 
 The Roger Milliken Center in Spartanburg, South Carolina (NCAA Division III Championships of 2025) follows the order of the championship course map, painted on an aerial photo that registers on the NAIP photo to 1 m, along the mown arboretum trails that show on the photo. The crossing back to the second loop and the finish are from the map alone, threaded between the trees in the lidar. The 8K is 7,684 m as traced, stretched 4.1%, and the map's labels for miles 1, 3 and 4 fall within 50 m of where they should. Its label for mile 2 is 110 to 170 m early. High school races are 2.5 miles, as a 5K would start on the bank of a pond. A 153 m stretch joins the finish to the start and is run only in races longer than 8,000 m. The land and trees are from USGS 3DEP lidar flown in early 2020.
 
+Central Oahu Regional Park in Waipahu, Hawaii (Hawaii state championships of 2023 and 2025) is traced from the HHSAA's course map, the route on an aerial photo, registered on the USGS photo to 1 m. The 5K is 5,095 m as traced, shortened 1.9%, and the map's first two miles change color within 90 m of where they should. A 205 m stretch joins the finish to the start and is run only in races longer than 5,000 m. The land and trees are from USGS 3DEP lidar flown in 2020.
+
 The distances are the real ones. High school races are 5K, except at Van Cortlandt Park, where they're 2.5 miles (4.02 km), and Mt. SAC, where the course is 2.93 miles. College men run 8K and college women 6K, NCAA nationals are 10K and 6K, and the pros run 10K, except at Parliament Hill, where the English National is 12K for men and 8K for women. Moesgaard and Bathurst use their championship distances: 10.24 km for Aarhus 2019 and 10 km for Bathurst 2023. Belgrade is 10 km on the 2 km lap of the 2024 world championships, and the NCAA courses at Apalachee and Stillwater are 10K and 6K at nationals, like Terre Haute. Crystal Springs is 2.95 miles for high schools; Gans Creek is 10K and 6K at nationals (8K and 6K otherwise); the Paul Short Run at Lehigh is 8K and 6K; Abbotstown uses the 2021 European distances (10 km and 8 km); Itálica is 9.55 km for both races and Elgoibar 9.707 km and 7.62 km, as in 2026. Detweiller Park is 3 miles for high schools and Woodward Park, Belmont Plateau, McAlpine, Dannehl, Hershey and Obetz 5K. Rim Rock and Watts are 10K and 6K for college runners, and West Windsor 8K and 6K (on all three the 6K runs the last 6 km of the longer route). Agri Park is 10K and 6K for college runners. Michigan International Speedway is 5K. Les Bolstad is 8K and 6K. Bowdoin Park is 5K. Atapuerca is 6.821 km for both races. Panorama Farms and Tom Sawyer Park are 10K and 6K at nationals. Kololo uses the 2017 world championship distance, 9.858 km for both races; Fukuoka the 2006 distances, 12 km and 8 km; Bydgoszcz the 2013 laps as re-measured after the race, 11.148 km and 7.488 km; and La Mandria the 2022 European distances as listed in the results, 9.672 km and 7.662 km.
 
 Winning times are calibrated against real races. An average-strength field at a championship should land close to real results:
@@ -334,6 +336,7 @@ Winning times are calibrated against real races. An average-strength field at a 
 | Ash Creek Preserve, Monmouth, 10 km / 6 km (2025 Division II regional) | 30:34 / 20:39 |
 | Arcade Creek, Sacramento, 10 km / 6 km (2026 Division I West Regional) | 28:18 / 19:06 |
 | Roger Milliken Center, Spartanburg, 8 km / 6 km (2025 Division III championships) | 24:13 / 20:41 |
+| Central Oahu Regional Park, 5 km (2025 Hawaii state championships) | 15:33 / 17:47 |
 | Kampala 2017, 9.858 km | 27:52 / 31:52 |
 | Fukuoka 2006, 12 km / 8 km | 34:39 / 25:49 |
 | Bydgoszcz 2013, 11.148 km / 7.488 km | 32:11 / 24:14 |
