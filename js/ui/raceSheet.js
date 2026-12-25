@@ -1,6 +1,7 @@
 // The race screen's markup (raceScreen.js): the HUD and its consoles, the start sheet with
 // the briefing, the pause sheet, and the card when you're over the line.
 
+import { speedPicker } from './speedReport.js';
 import { esc, fmtGap, fmtTime, ordinal } from '../util.js';
 import { teamScores } from './screenTypes.js';
 import { shortName } from '../sim/athlete.js';
@@ -176,7 +177,7 @@ export const doneHtml = (race, P) => `<div class="card done"><h3><span class="lc
 
 /** @param {Race} race @param {string} controls the controls section, for a player @param {string | null} [steer] the steering setting, for a player @param {boolean} [showFps] @param {GhostPick | null} [ghost] */
 export const pauseHtml = (race, controls, steer = null, showFps = false, ghost = null) => `<div class="card sheetc"><div class="st-head"><h3>Paused</h3>${factsRow([['Clock', fmtTime(race.t, 0)], ['Race', `${race.div.short} ${distLabel(race)}`], ['Where', race.course.name]])}</div>
-        <div class="st-body">${controls}<div class="st-sec"><h4>Settings</h4>${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${fpsPicker(showFps)}${sound.panel()}${music.panel()}</div></div>
+        <div class="st-body">${controls}<div class="st-sec"><h4>Settings</h4>${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${fpsPicker(showFps)}${speedPicker()}${sound.panel()}${music.panel()}</div></div>
         <div class="st-foot"><button class="btn go" data-o="resume">Resume</button><button class="btn" data-o="sim">Sim to finish</button><button class="btn ghost" data-o="quit">Leave race</button><button class="report-link" data-o="report">Report a problem</button></div></div>`;
 
 /**
