@@ -1,6 +1,7 @@
 // The track season in a career (career.js): the meet heading on the hub, your events and the
 // qualifying lists, the schedule and records, picking events, and racing a meet's events.
 
+import { wordAfter } from './chute.js';
 import { once } from './settle.js';
 import { esc, fmtTime, ordinal } from '../util.js';
 import { fullName } from '../sim/athlete.js';
@@ -208,7 +209,7 @@ function raceEvent(app, c, meet, { ev, live, lines, next }) {
   const race = relay ? T.buildTrackRace(c, meet, ev) : K.applyRaceHurt(c, T.buildTrackRace(c, meet, ev)), hurt = c.raceHurt;
   let label = 'Back to training';
   if (nx != null) label = isRelayKey(nx) ? `On to the ${evShort(nx)}` : `On to the ${eventName(nx)}`;
-  const myTeam = T.meetInProgress(c, meet)?.unattached ? 'open' : c.team.id;
+  const wi = c.wi, myTeam = T.meetInProgress(c, meet)?.unattached ? 'open' : c.team.id;
   const rec = once(() => {
     const out = /** @type {{ lines: string[], pr?: boolean, form?: { sec: number } | null }} */ (T.recordTrackRace(c, race, meet, ev));
     const P = race.runners.find((/** @type {{ ath: { id: string } }} */ x) => x.ath.id === 'me');
@@ -219,7 +220,7 @@ function raceEvent(app, c, meet, { ev, live, lines, next }) {
     K.saveCareer(c);
   });
   const done = () => { rec(); next(); };
-  if (live && race.player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, onDone: done, continueLabel: label, onQuit: () => { race.simulateToEnd(0.25); done(); } }); return; }
+  if (live && race.player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, chute: () => wordAfter(c, race, meet, wi), onDone: done, continueLabel: label, onQuit: () => { race.simulateToEnd(0.25); done(); } }); return; }
   if (race.player?.ctrl) race.player.ctrl.auto = true;
   race.simulateToEnd(0.25); rec();
   showResults(app, race, { mode: 'player', myTeam, onContinue: done, continueLabel: label });

@@ -443,6 +443,12 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .res-hero .place { font: 400 clamp(104px, 14vw, 168px)/.72 var(--lcd); letter-spacing: 0; text-shadow: 5px 5px 0 var(--flag); }
 .res-hero .place sup { font: 400 .3em/1 var(--lcd); vertical-align: top; position: relative; top: .1em; margin-left: 4px; text-shadow: none; }
 .res-hero .time { font: 400 clamp(46px, 5.6vw, 68px)/.9 var(--lcd); font-variant-numeric: tabular-nums; color: var(--led); }
+.chute { background: var(--board); color: #fff; padding: 16px 18px 18px; border-left: 6px solid var(--gold); }
+.chute h3 { font-size: 26px; }
+.chute p { margin: 6px 0 12px; }
+.chute p:last-child { margin-bottom: 0; }
+.chute .says { display: flex; flex-wrap: wrap; gap: 10px 12px; }
+.startlist .said { font-style: italic; }
 .rp-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
 .rp-offer p { margin: 0; flex: 0 1 auto; }
 .rp-offer b { display: block; font: 400 26px/1.1 var(--lcd); }
