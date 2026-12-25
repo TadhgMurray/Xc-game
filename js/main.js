@@ -109,8 +109,17 @@ function renderMenu() {
   const menu = store.get('harrier.coach') && cont?.k !== 'coach' ? [...MENU.slice(0, 2), OLD_COACH, ...MENU.slice(2)] : MENU;
   el('#menu').innerHTML = `
     ${cont ? bib(cont.k, cont.t, esc(cont.sub?.() ?? ''), 'bib cont') : ''}
+    ${bib('daily', 'Race of the day', 'One race, the same for everyone', 'bib day')}
     ${menu.map(([k, t, sub]) => bib(k, t, sub)).join('\n    ')}
     <button class="report-link" data-go="report">Report a problem</button>`;
+  dailySub();
+}
+/** the race of the day's line on its button: the course, or how you did today and your days in a row */
+function dailySub() {
+  Promise.all([import('./game/daily.js'), import('./data/courses.js')]).then(([D, C]) => {
+    const today = D.dayOf(), t = D.tryOn(today), run = D.streak(today), sub = $('#menu [data-go=daily] .sub');
+    if (sub) sub.textContent = `${C.courseById(D.courseOn(today))?.name ?? ''}${t ? `: ${D.tryText(t)}` : ', the same for everyone'}${run > 1 ? `. ${run} days in a row` : ''}`;
+  }).catch((e) => console.warn('race of the day', e));
 }
 /** Lazy-load side-effect UI modules once needed (pixel portraits and live league races). */
 let extrasP = /** @type {Promise<unknown> | null} */ (null);
@@ -140,6 +149,7 @@ const saveBroke = (key, what) => (/** @type {unknown} */ err) => {
 /** @type {Record<string, (a: typeof app) => void>} */
 const GO = {
   quick: (a) => { import('./ui/quick.js').then((m) => m.quickRace(a)).catch(loadFailed); },
+  daily: (a) => { import('./ui/daily.js').then((m) => m.dailyPage(a)).catch(loadFailed); },
   atlas: (a) => { import('./ui/quick.js').then((m) => m.atlas(a)).catch(loadFailed); },
   multi: (a) => { import('./ui/lobby.js').then((m) => m.multiEntry(a)).catch(loadFailed); },
   career: (a) => { loadExtras().then(() => import('./ui/career.js')).then((m) => m.careerEntry(a)).catch(saveBroke('harrier.career', 'career')); },

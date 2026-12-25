@@ -58,10 +58,10 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
  *   canFinish?: () => boolean, ended?: () => void, spectate?: () => void, cleanup?: () => void, resize?: () => void }} Hooks
  * @typedef {{ race: Race, mode?: Mode, myTeam?: string | null, multi?: Hooks | null, speed?: number,
  *   coach?: { id: string, left: () => number, call?: (type: 'push' | 'settle') => void, intro?: string },
- *   again?: { same: (last: LastRun | null) => void, fresh: () => void }, straight?: boolean, last?: LastRun | null,
+ *   again?: { same: (last: LastRun | null) => void } & Pick<import('./results.js').Again, 'fresh' | 'share' | 'note'>, quitLabel?: string, straight?: boolean, last?: LastRun | null,
  *   onDone?: (race: Race) => void, onQuit?: () => void, continueLabel?: string,
  *   onEnd?: (race: Race) => void }} RaceOpts onEnd: the moment the race is over, before its results (to save it);
- * again: the results' Run it again and New field (ui/quick.js); straight: to the line with no start sheet; last: the ghost is this run
+ * again: the results' Run it again and New field (ui/quick.js), or the race of the day's (ui/daily.js); quitLabel: what leaving the race is called; straight: to the line with no start sheet; last: the ghost is this run
  * @typedef {{ run: import('../game/ghost.js').Run, on: boolean }} LastRun your last run of this very race, and whether its ghost is shown
  */
 
@@ -545,6 +545,7 @@ export class RaceView {
     if (!state.paused) { this.closeOverlay(); if (state.playerDoneShown && !state.spectating) this.playerDone(); return; }
     const { race, mode, scene } = this;
     const ov = this.overlay(pauseHtml(race, mode === 'player' ? this.controlsSec() : '', mode === 'player' ? this.steerMode : null, this.showFps, this.ghostPick()));
+    if (this.opts.quitLabel) $('[data-o=quit]', ov).textContent = this.opts.quitLabel;
     ov.onclick = (e) => {
       const o = hit(e, '[data-o]')?.dataset.o;
       if (o === 'resume') this.togglePause();
@@ -935,7 +936,7 @@ export class RaceView {
 
 /** the results' buttons (made here, so they don't hold on to the race's screen)
  * @param {NonNullable<RaceOpts['again']>} again @param {LastRun | null} last */
-const againButtons = (again, last) => ({ same: () => again.same(last), fresh: again.fresh, ghost: !!last?.on });
+const againButtons = (again, last) => ({ ...again, same: () => again.same(last), ghost: !!last?.on });
 
 /** how long (ms) the board stays where you scrolled it before it goes back to your row */
 const BOARD_HOLD = 6000;
