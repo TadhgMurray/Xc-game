@@ -43,3 +43,14 @@ test('several, each made when its turn comes, and one that fails lets go of the 
   await assert.rejects(runOutAll(app, [() => { throw new Error('no'); }], 0.5), /no/);
   assert.ok(!app.open && !app.m.dataset.lock && !app.on.size);
 });
+
+test('the tape of a race run on in slices is the one run on in one go', async () => {
+  const { Tape } = await import('../js/game/replay.js');
+  const a = race('vcp', 'hsB', 12, 6), b = race('vcp', 'hsB', 12, 6), of = (r) => new Tape(r, (x) => x === r.runners[5]), A = of(a), B = of(b);
+  for (let i = 0; i < 40; i++) { a.step(0.25); A.note(); b.step(0.25); B.note(); }
+  A.runOn(0.25); a.simulateToEnd(0.25);
+  await runOut(page(), b, 0.25, () => { if (!B.over) B.note(); });
+  assert.ok(A.over && B.over && A.n > 100);
+  for (const k of ['t', 'n', 'p', 'wx']) assert.deepEqual(B[k], A[k], k);
+  assert.deepEqual(out(b), out(a));
+});

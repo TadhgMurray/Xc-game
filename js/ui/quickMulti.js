@@ -227,8 +227,8 @@ export function onPlayersClick(st, b) {
   QS(st).mp[Number(g.dataset.pi)][/** @type {keyof Local} */ (g.dataset.pk)] = b.dataset.v;
   return true;
 }
-/** the race for the quick race screen when two or more share it @param {object} s */
-export function localRace(s) {
+/** the race for the quick race screen when two or more share it @param {object} s @param {number} [seed] (the same race again) */
+export function localRace(s, seed = (Math.random() * 2 ** 31) | 0) {
   const st = QS(s);
   // player 1 is whoever is playing; anyone else whose name is a profile on this device races as it
   const pst = loadProfiles(), used = new Set();
@@ -243,7 +243,7 @@ export function localRace(s) {
   const trk = st.kind === 'track', tier = DIVISIONS[st.div].tier;
   /** @type {Setup} */
   const setup = { kind: st.kind, place: trk ? st.track : st.course, div: st.div, ev: trk ? Number(st.ev[tier]) : 0, field: st.field, weather: 'live',
-    seed: (Math.random() * 2 ** 31) | 0 };
+    seed };
   return { race: buildMpRace(setup, humans), humans };
 }
 /** @param {string | undefined} s @param {string} d */

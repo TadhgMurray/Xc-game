@@ -1,6 +1,6 @@
 // Count what a graphics card has to do for a frame of the behind view. Nothing is timed: this is for a machine with no GPU.
 //
-//   node tools/gpucount.cjs [--course vcp,mtsac,crystal] [--size desk,phone] [--only start200,bend200,fast200x16]
+//   node tools/gpucount.cjs [--course vcp,mtsac,crystal] [--size desk,phone,full,odd] [--only start200,bend200,fast200x16]
 //                           [--frames 3] [--root .] [--seed 1] [--json out.json] [--shots dir] [--detail 1]
 //   node tools/gpucount.cjs --compare dirA dirB
 //   node tools/gpucount.cjs --sweep 60 --off hide [--course ...] [--size ...] [--part 0,1]
@@ -9,6 +9,12 @@
 // with GroundGL's NAME (something that leaves out work) set to null, and the pixels that differ are counted. Unlike two runs
 // compared, nothing else can differ. For a phone and a desktop's picture, and with the lens looking a little off each way.
 // The places are spread evenly from the start to 3 s past the line. --part 0.25,0.5: only that stretch of the race.
+//
+// --ways N --query '&onegl=1': at N places along each race, the finished picture drawn the usual way and in one WebGL context
+// (js/render/oneGL.js), and the pixels that differ; the usual way is drawn twice as well, to show the frame repeats itself.
+// On a page not a whole number of art pixels wide the last column of them is only part covered, and holds something of the frame
+// before in the usual way; the palette pass, which looks at a pixel's neighbors, can carry that one column in. Those two are
+// counted apart.
 //
 // The page is told it has a GPU, so it takes the way players' machines go (as perf.cjs does), and its WebGL calls are
 // really made. Every triangle sent for the ground and the sprites is read back from its buffers and drawn again here, in
@@ -43,7 +49,9 @@ const A = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(
 const opt = (k, d) => (k in A ? A[k] : d);
 const root = path.resolve(opt('root', path.join(__dirname, '..'))), seed = +opt('seed', 1), N = +opt('frames', 3), shots = opt('shots', '');
 if (shots) fs.mkdirSync(shots, { recursive: true });
-const SIZE = { desk: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }, phone: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true } };
+const SIZE = { desk: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }, phone: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },
+  // (a page a whole number of art pixels wide, as phone is and desk is not; and a phone that is not)
+  full: { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 }, odd: { viewport: { width: 915, height: 412 }, deviceScaleFactor: 2.625, hasTouch: true, isMobile: true } };
 const only = opt('only', '').split(',').filter(Boolean);
 const SCEN = [{ k: 'start200', at: 'start', speed: 1 }, { k: 'fast200x16', at: 100, speed: 16 }, { k: 'bend200', at: 'bend', speed: 2 }].filter((s) => !only.length || only.includes(s.k));
 
@@ -214,7 +222,8 @@ function patch(seed) {
 
 (async () => {
   await new Promise((r) => (srv.listening ? r() : srv.once('listening', r)));
-  const b = await chromium.launch(), all = [];
+  // (--canvas gpu, under xvfb-run: 2D canvases drawn the way a GPU draws them, by a software one; headless, the processor draws them)
+  const b = await chromium.launch(opt('canvas', '') === 'gpu' ? { headless: false, channel: 'chromium', args: ['--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--use-gl=angle', '--use-angle=swiftshader'] } : {}), all = [];
   for (const course of opt('course', 'vcp,mtsac,crystal').split(',')) for (const size of opt('size', 'desk,phone').split(',')) {
     const cx = await b.newContext(SIZE[size]), pg = await cx.newPage(), errs = [];
     pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
@@ -233,6 +242,34 @@ function patch(seed) {
       if (!S.state.warm) throw new Error('never warm');
       k = 0; for (let i = 0; i < 40; i++) { S.filmStep(0); await nap(); }
     }, seed);
+    if (+opt('ways', 0)) {
+      const r = await pg.evaluate(async ({ N, part }) => {
+        const S = globalThis.__film.screen, sc = S.scene, race = S.race, D = race.track.D, nap = () => new Promise((r) => setTimeout(r, 0));
+        const v = sc.chase, f = () => sc.follow ?? race.player, out = { n: 0, px: 0, worst: 0, frames: 0, control: 0, edge: 0, at: [], ways: {}, copies: [0, 0], faded: 0, top: 0 };
+        const rc = document.createElement('canvas'), rx = rc.getContext('2d', { willReadFrequently: true }), go = sc.oneGo;
+        // (a sprite see-through is where two ways of laying it over the ground could round apart: how many there were)
+        const push = v.glv.push; v.glv.push = function (...a) { if (a[3] < 1) out.faded++; return push.apply(this, a); };
+        let cam = null, ord = []; const shot = (one) => {
+          if (one) delete sc.oneGo; else sc.oneGo = () => { sc.oneWay = 'off'; return false; };
+          Object.assign(v, cam); race.runners.forEach((r, i) => { r._ord = ord[i]; }); globalThis.__reseed(7); const c0 = v.glv.copies; S.draw(0); out.copies[+one] += v.glv.copies - c0; if (one) out.ways[sc.oneWay] = (out.ways[sc.oneWay] ?? 0) + 1;
+          rc.width = sc.cv.width; rc.height = sc.cv.height; rx.drawImage(sc.cv, 0, 0); return new Uint32Array(rx.getImageData(0, 0, rc.width, rc.height).data.buffer);
+        };
+        const diff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) { n++; if (i % rc.width >= rc.width - 2 * sc.artPx - 1) out.edge++; for (const s of [0, 8, 16]) out.top = Math.max(out.top, Math.abs(((a[i] >> s) & 255) - ((b[i] >> s) & 255))); } return n; };
+        for (let k = 0; k < N; k++) {
+          const to = (part[0] + ((k + 0.5) / N) * (part[1] - part[0])) * D; let n = 0; S.state.speed = 1; while (f().s < to && !race.done && !f().done && n++ < 40000) S.filmStep(0.1, true);
+          if (race.done) break;
+          for (let i = 0; i < 12; i++) S.filmStep(1 / 30);
+          cam = { yaw: v.yaw, pitch: v.pitch, lat: v.lat, roll: v.roll }; ord = race.runners.map((r) => r._ord); for (let i = 0; i < 40; i++) shot(false); // (a shadow eases onto its slope a step a draw: at rest)
+          const a = shot(false), b = shot(true), c = shot(false), d = shot(true), top = out.top; out.control += diff(a, c); out.top = top;
+          for (const [x, y] of [[a, b], [c, d]]) { const e0 = out.edge, m = diff(x, y); out.inEdge = (out.inEdge ?? 0) + out.edge - e0; out.frames++; out.px += x.length; out.n += m; out.worst = Math.max(out.worst, m); if (m) out.at.push([Math.round(f().s), m]); }
+          await nap();
+        }
+        delete sc.oneGo; delete v.glv.push; return out;
+      }, { N: +opt('ways', 0), part: opt('part', '0,1').split(',').map(Number) });
+      console.log(`${course} ${size}: ${r.frames} pictures the usual way and in one context: ${r.n} of ${r.px} pixels differ${r.n ? ` (by up to ${r.top}; ${r.inEdge} of them in the last two columns of art pixels), most ${r.worst} in one: ${JSON.stringify(r.at.slice(0, 12))}` : ''}; the usual way twice: ${r.control}; went ${JSON.stringify(r.ways)}; copies ${r.copies.join(' and ')}; see-through shapes ${r.faded}`);
+      if (errs.length) console.log(`PAGE ERRORS (${course}): ${[...new Set(errs)].slice(0, 5).join(' | ')}`);
+      await cx.close(); continue;
+    }
     if (+opt('sweep', 0)) {
       const r = await pg.evaluate(async ({ N, off, part }) => {
         const S = globalThis.__film.screen, sc = S.scene, race = S.race, D = race.track.D, nap = () => new Promise((r) => setTimeout(r, 0));

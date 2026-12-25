@@ -28,8 +28,9 @@ export function runShare(race) {
  * locked, as when a save is being mended: Back and Escape leave it be), so what follows finds the page as it was.
  * @template {Race} R @param {Modals} app @param {(() => R | null)[]} races each made when its turn comes (null: none to run)
  * @param {number} dt @param {(race: R, i: number) => void} [each] after each is run
+ * @param {() => void} [note] after every step
  */
-export async function runOutAll(app, races, dt, each) {
+export async function runOutAll(app, races, dt, each, note) {
   const m = app.modal('<h3>Running the race</h3><div class="meter"><div class="bar"><i></i></div></div>');
   const bar = /** @type {HTMLElement} */ (m.querySelector('i')), card = /** @type {HTMLElement} */ (m.firstElementChild);
   const keys = (/** @type {Event} */ e) => { e.preventDefault(); e.stopImmediatePropagation(); };
@@ -43,7 +44,7 @@ export async function runOutAll(app, races, dt, each) {
       if (!race) continue;
       for (let g = race.endSteps(dt), end = false; !end;) {
         const t0 = performance.now();
-        while (!(end = !!g.next().done) && performance.now() - t0 < SLICE);
+        while (!(end = !!g.next().done)) { note?.(); if (performance.now() - t0 >= SLICE) break; }
         if (end || t0 - moved > MOVE) { moved = t0; bar.style.width = `${(((i + runShare(race)) / races.length) * 100).toFixed(1)}%`; }
         if (!end) await breathe();
       }
@@ -54,5 +55,5 @@ export async function runOutAll(app, races, dt, each) {
     m.classList.remove('running'); delete m.dataset.lock; app.closeModal();
   }
 }
-/** one race run to its end @param {Modals} app @param {Race} race @param {number} [dt] */
-export const runOut = (app, race, dt = 0.25) => runOutAll(app, [() => race], dt);
+/** one race run to its end @param {Modals} app @param {Race} race @param {number} [dt] @param {() => void} [note] after every step */
+export const runOut = (app, race, dt = 0.25, note = undefined) => runOutAll(app, [() => race], dt, undefined, note);

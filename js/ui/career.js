@@ -18,6 +18,7 @@ import { showResults } from './results.js';
 import { bestsPanel } from './bests.js';
 import { bestResult } from '../game/bests.js';
 import * as TR from './training.js';
+import { wordAfter } from './chute.js';
 import { rivalsPanel, rivalsHere, partHonorsPanel, honorsPanel, rivalsPage, h2hTable } from './rivals.js';
 import * as TUT from './tutorial.js';
 import { setCareerOwner } from '../game/profiles.js';
@@ -368,7 +369,7 @@ function placeLines(c, race) {
 }
 /** @param {App} app @param {Career} c @param {Meet} meet @param {boolean} live */
 function raceMeet(app, c, meet, live) {
-  const rep = K.advanceWeek(c), race = /** @type {Race} */ (K.buildMeet(c, meet));
+  const rep = K.advanceWeek(c), race = /** @type {Race} */ (K.buildMeet(c, meet)), wi = c.wi;
   const rec = once(() => {
     const out = /** @type {{ lines: string[], form?: { sec: number } | null }} */ (K.recordMeet(c, race, meet));
     const P = race.runners.find((/** @type {import('./screenTypes.js').Runner} */ x) => x.ath.id === 'me');
@@ -380,7 +381,7 @@ function raceMeet(app, c, meet, live) {
   });
   const after = () => { const { lines, st } = rec(); back(app, c)({ title: meet.name, lines }, st === 'season-end'); };
   const myTeam = K.myTeamForRace(c, meet).id;
-  if (live && race.player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, onDone: after, continueLabel: 'Back to the team', onQuit: () => { void runOut(app, race).then(after); } }); return; }
+  if (live && race.player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, chute: () => wordAfter(c, race, meet, wi), onDone: after, continueLabel: 'Back to the team', onQuit: () => { void runOut(app, race).then(after); } }); return; }
   if (race.player?.ctrl) race.player.ctrl.auto = true;
   void runOut(app, race).then(() => { rec(); showResults(app, race, { mode: 'player', myTeam, onContinue: after, continueLabel: 'Back to the team' }); });
 }

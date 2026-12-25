@@ -8,6 +8,7 @@ import { lightClouds, soften, lightLeak } from './realism.js';
 import { roundRect } from './runner.js';
 import { shortName } from '../sim/athlete.js';
 import { GpuQuant, gpuQuantOk } from './gpuQuant.js';
+import { ONE_GL, OneGL } from './oneGL.js';
 import { standKind, trackProps, makeStandTile } from './stadium.js';
 import { ovalOf, bankLift, acrossOn, trackWidth } from '../data/oval.js';
 import { buildSide, sideSteps } from './sideScenery.js';
@@ -71,6 +72,10 @@ const TILE_W = 2200;
 /** @typedef {Record<string, number | undefined>} Table */
 const DROPS = /** @type {Table} */ ({ rain: 220, drizzle: 90 }), CALM_RAIN = /** @type {Table} */ ({ rain: 0.55,
   drizzle: 0.22 });
+/** the tint of a hot course */
+const HEAT = 'rgba(255,200,120,0.06)';
+/** and of a dark sky @param {number} dark */
+const gloom = (dark) => `rgba(36,44,54,${(dark * 0.42).toFixed(3)})`;
 const RAIN_SHARE = /** @type {Table} */ ({ snow: 0, sleet: 0.5 }); // of the rain falling as rain
 
 /** @param {HTMLCanvasElement} c @param {CanvasRenderingContext2DSettings} [o] */
@@ -136,6 +141,8 @@ export class Scene {
     /** @type {Quantizer | null} */ this.quant = null;
     /** @type {GpuQuant | null} */ this.gq = null;
     /** @type {unknown} */ this.quantFor = null;
+    /** how this frame's palette pass was done, with ?onegl=1: 'one', or why not in the one context (oneGo) */ this.oneWay = '';
+    /** the first art row the page covers (hideClip) */ this.clipRow = Infinity;
     /** @type {string | CanvasGradient} */ this.skyGrad = '';
     /** @type {HTMLCanvasElement} */ this.backTile;
     /** @type {HTMLCanvasElement | null} */ this.backTileChase = null;
@@ -179,7 +186,7 @@ export class Scene {
     if (this.hasRace) { this.resize(true); this.dropChase(); }
   }
   /** the chase view let go of, its WebGL context with it (made again when next wanted) */
-  dropChase() { this.chase?.glv?.dispose(); this.chase = null; }
+  dropChase() { this.chase?.glv?.dispose(); this.chase = null; if (this.gq) this.gq.twin = null; }
   /** everything holding a WebGL context let go of: the race is over and this scene with it */
   dispose() {
     this.dropChase(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null;
@@ -561,7 +568,8 @@ export class Scene {
   /** @param {Ctx} ctx */
   hideClip(ctx) {
     const y = Math.ceil((this.H - this.hideBottom) * this.dpr + 1) / this.dpr;
-    if (this.hideBottom <= 0 || y >= this.H) return false;
+    this.clipRow = this.hideBottom <= 0 || y >= this.H ? Infinity : Math.round(y * this.dpr);
+    if (this.clipRow === Infinity) return false;
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, this.W, y); ctx.clip();
     return true;
   }
@@ -582,7 +590,9 @@ export class Scene {
     // (the 3D view's course alongside the palette's table: its meshes are mostly made on a worker meanwhile)
     if (this.view === 'chase') {
       const ch = this.ensureChase();
-      return !!ch && ch.warmUp() && lut;
+      if (!ch || !ch.warmUp() || !lut) return false;
+      if (ONE_GL && this.art) this.oneMade()?.show(this.art); // (run once unseen, as the usual pass is)
+      return true;
     }
     if (!lut) return false;
     if (this.sideDone) return true;
@@ -596,12 +606,42 @@ export class Scene {
     return false;
   }
 
+  // the palette pass done in the 3D ground's own WebGL context, a trial (oneGL.js)
+  /** it, made if it can be @returns {OneGL | null} */
+  oneMade() {
+    const g = this.chase?.glv, q = this.gq;
+    if (g?.lost !== false || g.softGL || !q?.gl2 || q.lost || !q.built || this.opts.shared || !this.pixel || this.pp?.layer) return null;
+    if (g.one && g.one.from === q) return g.one;
+    g.one = null;
+    try { g.one = new OneGL(g, q); g.one.tables(this.lastCol(), this.flatWeather() ?? []); } catch (e) { console.warn('one WebGL context unavailable', e); }
+    return g.one;
+  }
+  /** how much of the last column of art pixels is on the page: 0 if all of it */
+  lastCol() { const w = (this.W * this.dpr) % 1; return w < 1e-6 || w > 1 - 1e-6 ? 0 : w; }
+  /** whether this frame's palette pass is done there, its sprites and all it needs being ready but for them: the ground is
+   * drawn (ChaseView.glItems). Why not, if not, is left in this.oneWay for the speed report. */
+  oneGo() {
+    if (!ONE_GL) return false;
+    const one = this.oneMade(), tints = one ? this.flatWeather() : null;
+    if (!one) this.oneWay = this.opts.shared ? 'split screen' : 'not to be had here';
+    else if (!tints) this.oneWay = 'weather';
+    // (with nothing of the page covered its last column and row are drawn another way: not worth its own table)
+    else if (this.clipRow === Infinity && (this.lastCol() > 0 || (this.H * this.dpr) % 1 > 1e-6)) this.oneWay = 'page not whole art pixels';
+    else {
+      one.tables(this.lastCol(), tints);
+      this.oneWay = 'one'; one.clip = Math.min(this.clipRow, one.g.cv.height);
+      return true;
+    }
+    return false;
+  }
+
   // ---------------------------------------------------------------- frame
   /** @param {number} dt */
   frame(dt) {
     dt = Math.max(0, dt); // never a step back in time
     this.dtLast = dt;
     if (!this.hasRace) return;
+    if (ONE_GL) this.oneWay = this.view === 'chase' ? 'no 3D picture' : 'side view';
     this.time += dt;
     this.frameNo++;
     const { ctx, dpr } = this;
@@ -621,7 +661,7 @@ export class Scene {
       const hid = this.hideClip(ctx);
       this.sub = [0, 0];
       ch.frame(ctx, dt);
-      this.drawWeather(ctx, dt);
+      if (this.oneWay !== 'one') this.drawWeather(ctx, dt); // (there's none but flat tints, then, and they're put on there)
       if (hid) ctx.restore();
       ch.unsnap();
       this.finish(ctx, ch.s0 ?? 0, ch.s1 ?? 0, dt);
@@ -706,7 +746,16 @@ export class Scene {
     const { W, H, art, pp, quant } = this;
     if (this.gq?.lost) { this.gq = null; if (this.opts.shared?.gq) this.opts.shared.gq = null; } // (its context lost: done below instead)
     if (art && pp && quant && this.gq) { // the palette pass + optional fine-pixel runners on GPU (gpuQuant.js)
-      const L = pp.layer, hasFine = !!(L && L.recs.length);
+      const L = pp.layer, hasFine = !!(L && L.recs.length), g3 = this.chase?.glv, one = g3?.one;
+      if (one?.owed && this.view === 'chase') { // (all but the art canvas is there already: oneGL.js)
+        const out = this.out, A = this.artPx;
+        one.show(art);
+        out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
+        this.blit(out, one.g.cv, art.width * A, art.height * A);
+        out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
+        this.drawLabels(out, s0, s1, dt);
+        return;
+      }
       if (!hasFine) {
         const out = this.out, A = this.artPx, g = this.gq.render(art);
         out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
@@ -892,18 +941,30 @@ export class Scene {
   // weather now; without it (track races), the venue's usual sky.
   /** @param {Ctx} ctx @param {number} dt */
   drawWeather(ctx, dt) {
-    const { W, H } = this, wx = this.course.weather, st = this.race.weather?.state();
-    const dark = st ? st.dark : Number(this.wet) * 0.2; // a darker sky under heavy cloud and rain
-    if (dark > 0.02) { ctx.fillStyle = `rgba(36,44,54,${(dark * 0.42).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
-    this.fog(ctx, st ? st.fog : Number(wx === 'fog'));
-    // rain: as many streaks as it's raining, slanting with the wind; sleet is half rain
-    const rain = st ? st.rain * (RAIN_SHARE[st.kind] ?? 1) : CALM_RAIN[wx] ?? 0;
-    const n = Math.min(this.rain.length, Math.round(rain * 420));
+    const { W, H } = this, { st, dark, fog, rain, n } = this.sky();
+    if (dark > 0.02) { ctx.fillStyle = gloom(dark); ctx.fillRect(0, 0, W, H); }
+    this.fog(ctx, fog);
     if (n > 0) this.rainfall(ctx, dt, n, rain, st);
     // snow and sleet: flakes drifting on the wind
     if (st?.snowing && this.flakes.length) this.snowfall(ctx, dt, st);
-    if (this.theme.heat && (!st || st.rain < 0.1)) { ctx.fillStyle = 'rgba(255,200,120,0.06)'; ctx.fillRect(0, 0, W,
-      H); }
+    if (this.theme.heat && (!st || st.rain < 0.1)) { ctx.fillStyle = HEAT; ctx.fillRect(0, 0, W, H); }
+  }
+  /** the weather over the picture now */
+  sky() {
+    const wx = this.course.weather, st = this.race.weather?.state();
+    // rain: as many streaks as it's raining, slanting with the wind; sleet is half rain
+    const rain = st ? st.rain * (RAIN_SHARE[st.kind] ?? 1) : CALM_RAIN[wx] ?? 0;
+    return { st, rain, n: Math.min(this.rain.length, Math.round(rain * 420)), fog: st ? st.fog : Number(wx === 'fog'),
+      dark: st ? st.dark : Number(this.wet) * 0.2 }; // a darker sky under heavy cloud and rain
+  }
+  /** the colors drawWeather would lay flat over the whole picture, in order, if that is all it would do; else null */
+  flatWeather() {
+    const { st, dark, fog, n } = this.sky();
+    if (fog > 0.02 || n > 0 || (st?.snowing && this.flakes.length)) return null;
+    const T = [];
+    if (dark > 0.02) T.push(gloom(dark));
+    if (this.theme.heat && (!st || st.rain < 0.1)) T.push(HEAT);
+    return T;
   }
 
   /** @param {Ctx} ctx @param {number} fog */
@@ -999,6 +1060,22 @@ export class Scene {
   }
 
   /** the ghost's tag is up */ ghostTag = false;
+  /** what lies over the picture (the sign, the buttons, the board): left, top, right, bottom, from raceScreen.js
+   * @type {number[][]} */ covers = [];
+  /**
+   * Where a tag goes so what lies over the picture doesn't cover it: just under that, or null if that is well below
+   * the runner's head (they are behind it themselves). @param {number} x @param {number} y its middle
+   * @param {number} w @param {number} h @param {number} head the runner's head
+   */
+  clearOf(x, y, w, h, head) {
+    for (let k = 0; k < 3; k++) {
+      const c = this.covers.find((q) => x + w / 2 > q[0] && x - w / 2 < q[2] && y + h / 2 > q[1] && y - h / 2 < q[3]);
+      if (!c) return y;
+      y = c[3] + h / 2 + 2;
+      if (y > head + h) return null;
+    }
+    return null;
+  }
   /** @param {SceneRunner} r @param {number} off @param {number} ease */
   glide(r, off, ease) {
     const o = this.tagLo.get(r), v = o?.seen === this.frameNo - 1 ? o.v + (off - o.v) * ease : off;
@@ -1019,30 +1096,30 @@ export class Scene {
     const tags = [...this.tagged(s0, s1)].sort((a, b) => Number(!!b[0].isPlayer) - Number(!!a[0].isPlayer));
     for (const [r, kind] of tags) {
       const pos = kind !== 'player' && r === leader ? '1st' : String(r.done ? r.place : r.curPlace);
-      const name = kind === 'ghost' ? 'YOUR BEST' : `${pos} · ${shortName(r.ath).toUpperCase()}`, tw = ctx.measureText(name).width + 12;
+      const name = kind === 'ghost' ? r.says ?? 'YOUR BEST' : `${pos} · ${shortName(r.ath).toUpperCase()}`, tw = ctx.measureText(name).width + 12;
       const x = r._sx ?? 0, sy = r._sy ?? 0;
+      // (kept on screen; the pointer still points at the runner)
+      const bx = clamp(x, tw / 2 + 4, this.W - tw / 2 - 4), px = clamp(x, bx - tw / 2 + 6, bx + tw / 2 - 6);
+      const over = (/** @type {number} */ at) => placed.find((p) => Math.abs(p[0] - bx) < (tw + p[2]) / 2 + 2 && Math.abs(p[1] - at) < th + 1);
       let y = sy - th / 2 - 4, up = 0;
       // (looked at again after each move: a tag lifted off one could land on another placed before it)
-      for (let moved = true, k = 0; moved && k < 6; k++) {
-        moved = false;
-        for (const p of placed) if (Math.abs(p[0] - x) < (tw + p[2]) / 2 + 2 && Math.abs(p[1] - y) < th + 1) { y = p[1] - th - 3;
-          up++; moved = true; }
-      }
+      for (let p = over(y); p && up < 6; p = over(y)) { y = p[1] - th - 3; up++; }
       if (many && up > 1) continue;
       // (your ghost right by you: its tag would only pile up on yours, and the status line has the gap; back once it's
       // well clear, so it doesn't blink)
       if (kind === 'ghost') {
-        const room = this.ghostTag ? 2 : 14, near = placed.some((p) => Math.abs(p[0] - x) < (tw + p[2]) / 2 + room && Math.abs(p[1] - (sy - th / 2 - 4)) < th * 2);
+        const room = this.ghostTag ? 2 : 14, near = placed.some((p) => Math.abs(p[0] - bx) < (tw + p[2]) / 2 + room && Math.abs(p[1] - (sy - th / 2 - 4)) < th * 2);
         this.ghostTag = !near;
         if (near) continue;
       }
-      placed.push([x, y, tw]);
+      const free = this.clearOf(bx, Math.max(y, th / 2 + 4), tw, th, sy);
+      if (kind !== 'player' && (free === null || over(free))) continue; // no room for it clear of the rest
+      y = free ?? y;
+      placed.push([bx, y, tw]);
       // stacked labels glide to their slot instead of hopping between slots (kept per view: with
       // a split screen another view has its own tags for the same runner)
       y = Math.max(sy + this.glide(r, y - sy, ease), th / 2 + 4);
       const [bg, fg] = tagColors(r, kind);
-      // keep the tag on screen; the pointer still points at the runner
-      const bx = clamp(x, tw / 2 + 4, this.W - tw / 2 - 4), px = clamp(x, bx - tw / 2 + 6, bx + tw / 2 - 6);
       ctx.fillStyle = bg; roundRect(ctx, bx - tw / 2, y - th / 2, tw, th, 3); ctx.fill();
       ctx.beginPath(); ctx.moveTo(px - 4, y + th / 2); ctx.lineTo(px + 4, y + th / 2); ctx.lineTo(px, y + th / 2 + 5);
       ctx.fill();

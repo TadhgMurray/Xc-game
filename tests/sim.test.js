@@ -221,6 +221,14 @@ await import('./steer.test.js');
 await import('./woodsGround.test.js');
 // your ghost (game/ghost.js): your best run, drawn and nothing more
 await import('./ghost.test.js');
+// the same race again, against your last run (ui/quick.js)
+await import('./again.test.js');
+// the race of the day (game/daily.js)
+await import('./daily.test.js');
+await import('./replay.test.js');
+await import('./chute.test.js');
+await import('./myCoach.test.js');
+await import('./racePlan.test.js');
 // your rival in a race (game/raceRival.js)
 await import('./raceRival.test.js');
 // small targets in a race (game/targets.js)
