@@ -73,19 +73,3 @@ test('a kept fence goes in as its drawing puts it, the lens ahead of it, beside 
   }
   assert.ok(SIDE);
 });
-
-test('Mt. SAC\'s brush goes in as its drawing puts it, at every size it is seen at', async () => {
-  const { mtsacItems } = await import('../js/render/mtsacProps.js'), { courseById } = await import('../js/data/courses.js'), { Track } = await import('../js/sim/track.js');
-  const course = courseById('mtsac'), track = new Track(course, 4828), v = view(0, 0, 2.3, 0.02, 0.05), n = track.lap;
-  Object.assign(v, { lap: n, X: new Float32Array(n).fill(1e6), Y: new Float32Array(n), hwL: new Float32Array(n), ahead: () => 0, landZ: () => 0, spot: (/** @type {number} */ s) => ({ a: v.at(s), z: v.z(s), s }) });
-  Object.assign(v.sc, { track, course, race: { plan: { ovals: [] } } });
-  /** @type {any[]} */ const items = [];
-  mtsacItems(v, items, 1200, 1500);
-  const L = items.filter((q) => q.quick);
-  assert.ok(L.length > 20, `${L.length} shrubs`);
-  for (const M of MATS.slice(0, 2)) for (const q of L) for (const far of [9, 14, 30, 31, 80, 260]) {
-    v.cam.x = q.s - far;
-    const g = batch(); q.quick(g, far - 0.6, M, AIR);
-    same(through(v, M, far - 0.6, (c) => q.draw(c, fog)), g, `shrub at ${q.s.toFixed(1)} from ${far} m`);
-  }
-});

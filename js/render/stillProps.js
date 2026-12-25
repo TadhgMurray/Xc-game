@@ -211,38 +211,3 @@ export function drawStake(v, g, S, it, d, M, A) {
   if (x1 < 0 || y2 < 0 || x0 > W || y0 > H) return;
   const o = g.sn; g.sn = put4(g, o, p, z, 1, pack(hazed(A, S.flag, dd))); g.solid(o, x0, y0, x1, y2);
 }
-
-/** a pattern of cells NC across and NR up (sun: lit from which side): five numbers a rectangle: its columns from and to, its
- * rows' top and foot, its color @typedef {{ NC: number, NR: number, sun: number, L: Uint8Array }} Cells */
-/** the cells' column edges and row edges on the picture */ const CX = new Float64Array(64), CY = new Float64Array(64);
-/** its colors in the haze */ const CC = new Float64Array(8);
-/**
- * A pattern of cells (Mt. SAC's brush) into the batch, its low corner at x0, y0, each cell cw by ch, in whole canvas pixels.
- * @param {GroundGL} g @param {Cells} K @param {number} x0 @param {number} y0 @param {number} cw @param {number} ch
- * @param {number[]} col @param {number} far how much air it is seen through @param {number} d how far off it stands @param {Air} A
- */
-// eslint-disable-next-line max-params -- a couple of hundred times a frame
-export function drawCells(g, K, x0, y0, cw, ch, col, far, d, A) {
-  const w = g.whiteEntry, L = K.L, n = L.length, W = g.cv.width, H = g.cv.height;
-  if (!w) return;
-  // (up to a row over its height: its outline is ragged)
-  let top = 1;
-  for (let i = 2; i < n; i += 5) if (L[i] > top) top = L[i];
-  for (let i = 0; i <= K.NC; i++) CX[i] = x0 + Math.round(i * cw);
-  for (let j = 0; j <= top; j++) CY[j] = y0 - Math.round(j * ch);
-  for (let i = 0; i < col.length; i++) CC[i] = pack(hazed(A, col[i], far));
-  g.svRoom((n / 5) * SPR * 4);
-  const V = g.sv, C = g.sc, first = g.sn, z = 1 / Math.max(d, NEAR), u0 = w.u0, v0 = w.v0;
-  let o = first, X0 = Infinity, Y0 = Infinity, X1 = -Infinity, Y1 = -Infinity;
-  for (let i = 0; i < n; i += 5) {
-    const xl = CX[L[i]], xr = CX[L[i + 1]], yt = CY[L[i + 2]], yb = CY[L[i + 3]], c = CC[L[i + 4]];
-    if (xr < 0 || yb < 0 || xl > W || yt > H) continue;
-    if (xl < X0) X0 = xl; if (xr > X1) X1 = xr; if (yt < Y0) Y0 = yt; if (yb > Y1) Y1 = yb;
-    V[o] = xl; V[o + 1] = yt; V[o + 2] = u0; V[o + 3] = v0; V[o + 4] = z; V[o + 5] = 1; C[o + 6] = c;
-    V[o + 7] = xr; V[o + 8] = yt; V[o + 9] = u0; V[o + 10] = v0; V[o + 11] = z; V[o + 12] = 1; C[o + 13] = c;
-    V[o + 14] = xr; V[o + 15] = yb; V[o + 16] = u0; V[o + 17] = v0; V[o + 18] = z; V[o + 19] = 1; C[o + 20] = c;
-    V[o + 21] = xl; V[o + 22] = yb; V[o + 23] = u0; V[o + 24] = v0; V[o + 25] = z; V[o + 26] = 1; C[o + 27] = c;
-    o += 28;
-  }
-  if (o > first) { g.sn = o; g.solid(first, X0, Y0, X1, Y1); }
-}

@@ -75,9 +75,9 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
 /**
  * Something drawn among the runners, far to near.
  * @typedef {Place & ({ k: 'tree', t: Tree } | { k: 'runner', r: Drawn } | { k: 'mast' | 'board', p: number }
- *   | { k: 'fan', at3?: Vec3, m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string } | { k: 'rope', side: number } | { k: 'stake', side: number, at3?: import('./stillProps.js').StakeAt }
+ *   | { k: 'fan', m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string } | { k: 'rope', side: number } | { k: 'stake', side: number, at3?: import('./stillProps.js').StakeAt }
  *   | { k: 'km', n: number } | { k: 'hay' | 'mill', f: Feature }
- *   | { k: 'scn', draw: (ctx: CanvasRenderingContext2D, fog: Fog, it: Place) => void, quick?: (g: GroundGL, d: number, M: number[], air: import('./stillProps.js').Air) => void, still?: () => import('./stillProps.js').Still | null, S?: import('./stillProps.js').Still | null }
+ *   | { k: 'scn', draw: (ctx: CanvasRenderingContext2D, fog: Fog, it: Place) => void, still?: () => import('./stillProps.js').Still | null, S?: import('./stillProps.js').Still | null }
  *   | { k: 'steeple', J: import('./steeple.js').Jump } | { k: 'cage' | 'wbar' } | { k: 'finish' })} Item
  */
 /**
@@ -212,7 +212,6 @@ export class ChaseView {
     /** each meter's fan (null: none there), stakes and ropes; for this theme @type {(Item | null | undefined)[]} */ this._fanI = [];
     /** @type {Item[]} */ this._stakeI = [];
     /** @type {Item[]} */ this._ropeI = [];
-    /** each meter's deeper crowd (ChaseScenery.crowds) @type {(Item[] | undefined)[]} */ this._crowdI = [];
     /** the ground and the land those are on @type {any} */ this._onG = null; /** @type {any} */ this._onT = null;
     /** @type {any} */ this._fanTh = null;
     /** @type {{ gl: boolean, sig: number, L: any[] } | undefined} treeItems' list of trees */ this._flatT = undefined;
@@ -1629,9 +1628,7 @@ export class ChaseView {
   still(it, g, d, M, air) {
     if (it.k === 'rope') { const R = ropeWorld(this, it.s, it.side); drawRope(this, g, R, ROPE_O, ROPE_C, d, M, air); return true; }
     if (it.k === 'stake') { drawStake(this, g, (it.at3 ??= stakeAt(this, it.s, it.side)), it, d, M, air); return true; }
-    if (it.k !== 'scn') return false;
-    if (it.quick) { it.quick(g, d, M, air); return true; }
-    if (!it.still) return false;
+    if (it.k !== 'scn' || !it.still) return false;
     if (it.S === undefined) it.S = it.still();
     if (!it.S) return false;
     drawStill(this, g, it.S, M, air);
@@ -1935,7 +1932,7 @@ export class ChaseView {
    */
   courseItems(items, cs, sMax) {
     // (on other ground than what is kept of them was worked out on: made again)
-    if (this._onG !== this.gnd || this._onT !== this.terrain) { this._onG = this.gnd; this._onT = this.terrain; this._ropeI = []; this._stakeI = []; this._fanI = []; this._crowdI = []; }
+    if (this._onG !== this.gnd || this._onT !== this.terrain) { this._onG = this.gnd; this._onT = this.terrain; this._ropeI = []; this._stakeI = []; this._fanI = []; }
     const tr = this.sc.track, D = tr.D, bridges = featuresOf(tr, 'bridge'), ropeTo = this.scn?.barrierFrom() ?? D;
     const mtsac = this.sc.course.id === 'mtsac';
     // from just behind the lens: the rope's nearest length, a stake or a fan beside it, is still big at the picture's side
@@ -1964,7 +1961,7 @@ export class ChaseView {
    */
   fanAt(items, mm, bridges) {
     if (this.glv) { // (the same fan at a meter every frame: worked out once)
-      if (this._fanTh !== this.sc.theme) { this._fanTh = this.sc.theme; this._fanI = []; this._crowdI = []; }
+      if (this._fanTh !== this.sc.theme) { this._fanTh = this.sc.theme; this._fanI = []; }
       let it = this._fanI[mm];
       if (it === undefined) {
         /** @type {Item[]} */ const one = [];
