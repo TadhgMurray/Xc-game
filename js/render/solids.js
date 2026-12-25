@@ -13,10 +13,13 @@
  */
 /** @typedef {string | ((k: number) => string)} Col a color, or one for each side of a loft */
 
-/** @param {string} hex @returns {[number, number, number]} */
+/** the colors read so far (a stand's crowd is thousands of faces in a few dozen) @type {Map<string, [number, number, number]>} */
+const RGB = new Map();
+/** @param {string} hex @returns {[number, number, number]} shared: not to be written to */
 export function rgbOf(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  let c = RGB.get(hex);
+  if (!c) { const n = parseInt(hex.slice(1), 16); RGB.set(hex, (c = [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255])); }
+  return c;
 }
 
 /** a polygon's normal times twice its area (Newell's) @param {P3[]} p @returns {P3} */
@@ -79,7 +82,7 @@ export class Solids {
   /** a face, wound as given (what lies on a solid's side: a window, a stripe) @param {P3[]} p @param {string | number[]} col
    * @param {boolean} [fine] @param {boolean} [decal] */
   face(p, col, fine = false, decal = true) {
-    const n = areaNormal(p), d = Math.hypot(...n);
+    const n = areaNormal(p), d = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
     if (d < 1e-7) return;
     this.cur.faces.push({ p, c: typeof col === 'string' ? rgbOf(col) : col, fine, n: [n[0] / d, n[1] / d, n[2] / d], decal });
   }
@@ -92,11 +95,12 @@ export class Solids {
   loft(R, col, { cap, fine = false, bare = 0 } = {}) {
     const n = R[0].length, /** @type {[P3[], string][]} */ F = [], of = typeof col === 'string' ? () => col : col;
     for (let i = 0; i + 1 < R.length; i++) for (let k = 0; k < n; k++) {
-      const a = R[i][k], b = R[i][(k + 1) % n], c = R[i + 1][(k + 1) % n], d = R[i + 1][k], q = [a, b, c, d].filter((p, j, L) => !same(p, L[(j + 1) % L.length]));
+      const a = R[i][k], b = R[i][(k + 1) % n], c = R[i + 1][(k + 1) % n], d = R[i + 1][k];
+      const q = same(a, b) || same(b, c) || same(c, d) || same(d, a) ? [a, b, c, d].filter((p, j, L) => !same(p, L[(j + 1) % 4])) : [a, b, c, d];
       if (q.length < 3) continue;
       // (four corners not in one plane: two triangles, so each is drawn and lit as it lies)
       if (q.length === 4) {
-        const m = areaNormal(q), l = Math.hypot(...m) || 1, e = Math.abs((c[0] - a[0]) * m[0] + (c[1] - a[1]) * m[1] + (c[2] - a[2]) * m[2]) / l
+        const m = areaNormal(q), l = Math.sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]) || 1, e = Math.abs((c[0] - a[0]) * m[0] + (c[1] - a[1]) * m[1] + (c[2] - a[2]) * m[2]) / l
           + Math.abs((d[0] - b[0]) * m[0] + (d[1] - b[1]) * m[1] + (d[2] - b[2]) * m[2]) / l + Math.abs((b[0] - a[0]) * m[0] + (b[1] - a[1]) * m[1] + (b[2] - a[2]) * m[2]) / l;
         if (e > 0.01) { F.push([[a, b, c], of(k)], [[a, c, d], of(k)]); continue; }
       }
@@ -108,7 +112,8 @@ export class Solids {
     const o = R[0][0];
     let vol = 0;
     for (const [p] of F) for (let k = 1; k + 1 < p.length; k++) {
-      const [ax, ay, az] = sub(p[0], o), [bx, by, bz] = sub(p[k], o), [cx, cy, cz] = sub(p[k + 1], o);
+      const a = p[0], b = p[k], c = p[k + 1], ax = a[0] - o[0], ay = a[1] - o[1], az = a[2] - o[2];
+      const bx = b[0] - o[0], by = b[1] - o[1], bz = b[2] - o[2], cx = c[0] - o[0], cy = c[1] - o[1], cz = c[2] - o[2];
       vol += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx);
     }
     if (bare) F.splice(F.length - 2, bare);
@@ -144,27 +149,27 @@ export const lit = (n) => (n[2] < -0.3 ? 0.62 : 0.9 + 0.1 * (n[0] * 0.5 + n[1] *
 /** The structures' faces as a mesh's corners and triangles: the fine ones, or the rest. @param {Structure[]} list
  * @param {boolean} fine @returns {{ V: Float32Array, I: Uint32Array }} */
 export function meshOf(list, fine) {
-  let nv = 0;
-  for (const s of list) for (const f of s.faces) if (f.fine === fine) nv += f.p.length;
-  const V = new Float32Array(nv * 13), /** @type {number[]} */ I = [];
-  let o = 0;
+  let nv = 0, ni = 0, o = 0, m = 0;
+  for (const s of list) for (const f of s.faces) if (f.fine === fine) { nv += f.p.length; ni += 3 * (f.p.length - 2); }
+  const V = new Float32Array(nv * 13), I = new Uint32Array(ni);
   for (const s of list) for (const f of s.faces) {
     if (f.fine !== fine) continue;
     const b = o / 13, k = lit(f.n);
-    for (const [x, y, z] of f.p) {
-      V[o] = x; V[o + 1] = y; V[o + 2] = z; V[o + 3] = Math.min(1, f.c[0] * k); V[o + 4] = Math.min(1, f.c[1] * k); V[o + 5] = Math.min(1, f.c[2] * k);
+    const r = Math.min(1, f.c[0] * k), g = Math.min(1, f.c[1] * k), bl = Math.min(1, f.c[2] * k);
+    for (const q of f.p) {
+      V[o] = q[0]; V[o + 1] = q[1]; V[o + 2] = q[2]; V[o + 3] = r; V[o + 4] = g; V[o + 5] = bl;
       V[o + 10] = f.n[0]; V[o + 11] = f.n[1]; V[o + 12] = f.n[2];
       o += 13;
     }
-    if (f.p.length === 4 && convex(f)) I.push(b, b + 1, b + 2, b, b + 2, b + 3);
-    else for (const t of triangles(f.p)) I.push(b + t);
+    if (f.p.length === 4 && convex(f)) { I[m] = b; I[m + 1] = b + 1; I[m + 2] = b + 2; I[m + 3] = b; I[m + 4] = b + 2; I[m + 5] = b + 3; m += 6; }
+    else for (const t of triangles(f.p)) I[m++] = b + t;
   }
-  return { V, I: Uint32Array.from(I) };
+  return { V, I: I.slice(0, m) };
 }
 /** @param {Face} f */
 function convex({ p, n }) {
   for (let i = 0; i < 4; i++) {
-    const a = p[i], b = p[(i + 1) % 4], c = p[(i + 2) % 4], [ux, uy, uz] = sub(b, a), [vx, vy, vz] = sub(c, b);
+    const a = p[i], b = p[(i + 1) % 4], c = p[(i + 2) % 4], ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - b[0], vy = c[1] - b[1], vz = c[2] - b[2];
     if ((uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] < -1e-9) return false;
   }
   return true;

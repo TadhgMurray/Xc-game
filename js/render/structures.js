@@ -64,8 +64,14 @@ export function buildsInScrub(v, list) {
   if (S) for (let j = 0; j < S.ny; j++) H.set(S.H.subarray(j * S.nx, (j + 1) * S.nx), (j + S.y0 - y0) * nx + S.x0 - x0);
   const put = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ h) => { const k = Math.floor(y - y0) * nx + Math.floor(x - x0); if (H[k] < h) H[k] = h; };
   for (const { p, h } of F) {
-    const X = p.map((q) => q[0]), Y = p.map((q) => q[1]);
-    for (let y = Math.floor(min(Y)) + 0.5; y < max(Y); y++) for (let x = Math.floor(min(X)) + 0.5; x < max(X); x++) if (inside(p, x, y)) put(x, y, h);
+    // (a row at a time: between each two sides it crosses)
+    const Y = p.map((q) => q[1]), by = max(Y);
+    for (let y = Math.floor(min(Y)) + 0.5; y < by; y++) {
+      /** @type {number[]} */ const C = [];
+      for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y)) C.push(((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]);
+      C.sort((a, b) => a - b);
+      for (let i = 0; i + 1 < C.length; i += 2) for (let x = Math.ceil(C[i] - 0.5) + 0.5; x < C[i + 1]; x++) put(x, y, h);
+    }
     p.forEach(([x, y], i) => { const q = p[(i + 1) % p.length], n = Math.ceil(Math.hypot(q[0] - x, q[1] - y) * 2) || 1; for (let k = 0; k < n; k++) put(x + ((q[0] - x) * k) / n, y + ((q[1] - y) * k) / n, h); });
   }
   v.scrub = { x0, y0, nx, ny, H };
@@ -75,7 +81,17 @@ export function buildsInScrub(v, list) {
  * a few meters out) was a wall across the way. @param {View} v @param {number[][]} blds @returns {number[][]} */
 export function clearHouses(v, blds) {
   const clear = v.clearOf(), { X, Y, hwL, lap } = v;
+  // (most are nowhere near it: the 64 m squares it comes within a square of)
+  /** @type {Set<number>} */ const by = new Set(), sq = (/** @type {number} */ x, /** @type {number} */ y) => Math.floor(x / 64) * 100003 + Math.floor(y / 64);
+  for (let p = 0; p < lap; p += 8) for (const i of [-64, 0, 64]) for (const j of [-64, 0, 64]) by.add(sq(X[p] + i, Y[p] + j));
   return blds.filter((b) => {
+    let far = true, big = 0;
+    for (let k = 1; k + 1 < b.length && far; k += 2) {
+      const e = k + 3 < b.length ? k + 2 : 1, n = Math.ceil(Math.max(Math.abs(b[e] - b[k]), Math.abs(b[e + 1] - b[k + 1])) / 60) || 1;
+      big = Math.max(big, Math.abs(b[k] - b[1]), Math.abs(b[k + 1] - b[2]));
+      for (let i = 0; i < n; i++) if (by.has(sq(b[k] + ((b[e] - b[k]) * i) / n, b[k + 1] + ((b[e + 1] - b[k + 1]) * i) / n))) far = false;
+    }
+    if (far && big < 120) return true; // (a bigger one could be all around it)
     const p = /** @type {[number, number][]} */ ([]);
     for (let k = 1; k + 1 < b.length; k += 2) p.push([b[k], b[k + 1]]);
     for (let i = 0; i < p.length; i++) {
@@ -242,13 +258,16 @@ function lodgeFrame(v) {
  * (raced further than a lap the course swings the stadium over the Gauntlet) @param {View} v @param {ReturnType<typeof placer>} P
  * @param {Span} at @param {number} min @returns {[number, number] | null} */
 function clearRun(v, P, { u: [u0, u1], w: [w0, w1] }, min) {
-  const { X, Y, hwL, lap } = v, N = Math.ceil((u1 - u0) / 3), ok = [];
+  const { X, Y, hwL, lap } = v, N = Math.ceil((u1 - u0) / 3), ok = [], near = [];
+  // (only the course's meters that come near it)
+  const [mx, my] = P((u0 + u1) / 2, (w0 + w1) / 2, 0), reach = Math.hypot(u1 - u0, w1 - w0) / 2 + 3;
+  for (let p = 0; p < lap; p += 2) if ((X[p] - mx) ** 2 + (Y[p] - my) ** 2 < (hwL[p] + reach) ** 2) near.push(p);
   for (let i = 0; i < N; i++) {
     const u = u0 + ((i + 0.5) * (u1 - u0)) / N;
     let c = true;
     for (let w = w0; w <= w1 + 1.9 && c; w += 2) {
       const [x, y] = P(u, Math.min(w, w1), 0);
-      for (let p = 0; p < lap && c; p += 2) if ((X[p] - x) ** 2 + (Y[p] - y) ** 2 < (hwL[p] + 2.5) ** 2) c = false;
+      for (const p of near) if ((X[p] - x) ** 2 + (Y[p] - y) ** 2 < (hwL[p] + 2.5) ** 2) c = false;
     }
     ok.push(c);
   }
