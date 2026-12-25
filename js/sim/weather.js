@@ -59,6 +59,7 @@ export const CLIMATE = {
   hopkinton: { rain: 0.3, snow: 0.05 },
   stlawrence: { rain: 0.35, snow: 0.1 },
   whitetail: { rain: 0.28, snow: 0.1 },
+  riverside: { rain: 0.06 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -99,6 +100,7 @@ export const SEASON = {
   hopkinton: [13, 11.5],
   stlawrence: [14, 11.5],
   whitetail: [14.5, 11.4],
+  riverside: [23, 14],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
