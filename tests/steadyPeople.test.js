@@ -34,7 +34,7 @@ test('one running level with you, right between two art pixels, does not go to a
   assert.equal(gaps.size, 1);
 });
 
-test('nobody held (a banked track, whose picture is turned): everyone where they are', () => {
+test('nobody held: everyone where they are', () => {
   const st = new SteadyPeople();
   st.hold(null, a);
   assert.deepEqual([...st.place({}, 10.4, 20.7)], [10.4, 20.7]);
@@ -66,6 +66,25 @@ test('the rectangles put on again cover everyone, never overlap, and take whole 
       }
     }
   }
+});
+
+test('on a banked track, the picture turned, the one you follow is still where they should be, and in a box put on again', () => {
+  const st = new SteadyPeople(), me = {}, W = 427, H = 240;
+  let on = 0;
+  for (let i = 0; i < 300; i++) {
+    const roll = 0.12 * Math.sin(i / 40), v = { roll, cx: 640, cyS: 300 }, c = Math.cos(roll), s = Math.sin(roll);
+    const sub = [((i * 0.37) % 3) - 1.5, ((i * 0.23) % 3) - 1.5], x = 700 + Math.sin(i / 9) * 20, y = 520 + i * 0.01;
+    const turn = (/** @type {number} */ X, /** @type {number} */ Y) => [640 + (X - 640) * c - (Y - 300) * s, 300 + (X - 640) * s + (Y - 300) * c];
+    st.hold({ x, y }, a, v);
+    const [px, py] = [...st.place(me, x, y)], drawn = [], [tx, ty] = turn(x, y), [ax, ay] = turn(px, py);
+    st.add(px, py, 90);
+    st.blit(/** @type {any} */ ({ drawImage: (_, ...r) => drawn.push(r) }), /** @type {any} */ ({ width: W }), { dx: Math.round(sub[0]), dy: Math.round(sub[1]), w: W * A, h: H * A, A, sub, css: 1 });
+    const at = drawn.find(([X, Y, w, h]) => ax >= X * A && ax < (X + w) * A && ay >= Y * A && ay < (Y + h) * A);
+    const [sx, sy] = at ? [at[4] - at[0] * A, at[5] - at[1] * A] : [Math.round(sub[0]), Math.round(sub[1])];
+    if (at) on++; else assert.equal(drawn.length, 0);
+    assert.ok(Math.abs(ax + sx - tx - sub[0]) < 0.51 && Math.abs(ay + sy - ty - sub[1]) < 0.51, `${ax + sx - tx - sub[0]}, ${ay + sy - ty - sub[1]}`);
+  }
+  assert.ok(on > 150);
 });
 
 test('after a long frame the race makes up its time at half as fast again, and loses none of it', () => {
