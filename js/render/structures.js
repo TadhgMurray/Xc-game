@@ -10,8 +10,7 @@ import { Solids, lit } from './solids.js';
 import { rnd as H1 } from './pixelGround.js';
 import { kitFor } from './runner.js';
 import { GAUNTLET_WALL, RAIL, TRACK0, onStretch } from './mtsacProps.js';
-import { trackAt } from './xcTracks.js';
-import { onOval } from '../sim/plan.js';
+import { alongside, onLink, trackAt } from './xcTracks.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./solids.js').P3} P3 */
@@ -126,6 +125,7 @@ export function clearRoads(v, roads, land) {
       const m = Math.ceil(Math.hypot(r[k + 2] - r[k], r[k + 3] - r[k + 1]) / 4) || 1;
       for (let i = 0; i <= m; i++) {
         const x = r[k] + ((r[k + 2] - r[k]) * i) / m, y = r[k + 1] + ((r[k + 3] - r[k + 1]) * i) / m;
+        if (onLink(v, x, y, 5)) return [...r.slice(0, 2), r[2] & ~2, ...r.slice(3)];
         for (let p = 0; p < v.lap; p += 2) if (alongside(v, p, x, y, 5) > 0 && Math.max(z0, z1) - land(v.X[p], v.Y[p]) < 3) return [...r.slice(0, 2), r[2] & ~2, ...r.slice(3)];
       }
     }
@@ -136,7 +136,7 @@ export function clearRoads(v, roads, land) {
 /** The houses around a course (OpenStreetMap) that stand clear of it: one mapped over it (a finish tent, a stand, a footprint
  * a few meters out) was a wall across the way. @param {View} v @param {number[][]} blds @returns {number[][]} */
 export function clearHouses(v, blds) {
-  const clear = v.clearOf(), { X, Y, hwL, lap } = v;
+  const clear = v.clearOf(), { X, Y, hwL, n: lap } = v.ways();
   // (most are nowhere near it: the 64 m squares it comes within a square of)
   /** @type {Set<number>} */ const by = new Set(), sq = (/** @type {number} */ x, /** @type {number} */ y) => Math.floor(x / 64) * 100003 + Math.floor(y / 64);
   for (let p = 0; p < lap; p += 8) for (const i of [-64, 0, 64]) for (const j of [-64, 0, 64]) by.add(sq(X[p] + i, Y[p] + j));
@@ -331,28 +331,9 @@ function building(S, b, land, name) {
  * footprints (OpenStreetMap ways 1224943225 and 1224943224) are in it, so they stand by the track in every race, the
  * longer ones' stadium swung around with it. @param {View} v @returns {Frame} */
 function lodgeFrame(v) {
-  const s = v.sc.track.D - 48, a = v.at(s), o = v.sc.race.plan?.ovals?.[0];
-  // (a longer race's line is bent away from the track toward its start: by the track's own straight, then, not by the line)
-  if (o && Math.abs(a.tx * o.ux + a.ty * o.uy) < 0.9) {
-    const B = Math.PI * (o.r + o.w / 2), [E, W] = [B + o.str / 2, 2 * B + 1.5 * o.str].sort((p, q) => onOval(o, q)[0] - onOval(o, p)[0]);
-    // (its grandstand is on the west side; E: the middle of the east straight)
-    const [x, y] = onOval(o, W), [ex, ey] = onOval(o, E), l = Math.hypot(ex - x, ey - y);
-    return { x, y, tx: (ey - y) / l, ty: -(ex - x) / l, z: v.z(s) };
-  }
+  const s = v.sc.track.D - 48, a = v.at(s);
   return { x: a.x, y: a.y, tx: a.tx, ty: a.ty, z: v.z(s) };
 }
-/**
- * How far inside the course's edge (and m more) a point is, by the course's lap meter p; under 0: outside. Square to its
- * way: a big race's start is 80 m across, and by the distance alone it reached as far back behind the line, where nobody
- * runs, so what stands there was left out. (10 m behind the line are kept clear.)
- * @param {{ X: ArrayLike<number>, Y: ArrayLike<number>, TX: ArrayLike<number>, TY: ArrayLike<number>, hwL: ArrayLike<number>, sc: { track: { offset: number } } }} v
- * @param {number} p @param {number} x @param {number} y @param {number} m
- */
-export function alongside(v, p, x, y, m) {
-  const dx = x - v.X[p], dy = y - v.Y[p], tx = v.TX[p], ty = v.TY[p], l = dx * tx + dy * ty;
-  return l > 2.5 + m || l < -(p - v.sc.track.offset >= 0 && p - v.sc.track.offset < 2 ? 10 : 2.5 + m) ? -1 : v.hwL[p] + m - Math.abs(dx * ty - dy * tx);
-}
-
 /** the longest stretch of u0..u1 (at least `min`) whose ground, out from w0 to w1, no stretch of the course comes over
  * (raced further than a lap the course swings the stadium over the Gauntlet) @param {View} v @param {ReturnType<typeof placer>} P
  * @param {Span} at @param {number} min @returns {[number, number] | null} */
@@ -365,7 +346,7 @@ function clearRun(v, P, { u: [u0, u1], w: [w0, w1] }, min) {
   const clearAt = (/** @type {number} */ u) => {
     for (let w = w0; w <= w1 + 1.9; w += 2) {
       const [x, y] = P(u, Math.min(w, w1), 0);
-      if (trackAt(v, x, y, 2) || near.some((p) => alongside(v, p, x, y, 2.5) > 0)) return false;
+      if (onLink(v, x, y, 2.5) || trackAt(v, x, y, 2) || near.some((p) => alongside(v, p, x, y, 2.5) > 0)) return false;
     }
     return true;
   };
@@ -598,11 +579,11 @@ function berm(S, v, land) {
   // (where the course bends to the right so sharply that the bank's back would fold over itself, none)
   const opens = (/** @type {number} */ s) => { const [ax, ay] = v.side(v.at(s - 1), v.hw(s) + 17), [bx, by] = v.side(v.at(s + 1), v.hw(s) + 17), t = v.at(s); return (bx - ax) * t.tx + (by - ay) * t.ty > 0.6; };
   const free = (/** @type {number} */ s) => [3.5, 5.5, 8, 10.5, 13, 15, 17].every((o) => { const [x, y] = v.side(v.at(s), v.hw(s) + o); return clear(x, y, 1.5) && !built(x, y); }) && opens(s);
-  runs(base + TRACK0 + 6, tr.D - 96, 2, free).forEach((R, i) => {
+  runs(base + TRACK0 + 6, tr.D - 106, 2, free).forEach((R, i) => {
     if (R.length < 5) return;
     S.begin('berm', `berm ${i}`);
     const sec = R.map((s, k) => {
-      const e = Math.min(1, Math.min(k, R.length - 1 - k) / 6), a = v.at(s), at = (/** @type {number} */ o, /** @type {number} */ h) => { const [x, y] = v.side(a, v.hw(s) + o); return /** @type {P3} */ ([x, y, land(x, y) + h]); };
+      const e = Math.max(0.3, Math.min(1, Math.min(k, R.length - 1 - k) / 6)), a = v.at(s), at = (/** @type {number} */ o, /** @type {number} */ h) => { const [x, y] = v.side(a, v.hw(s) + o); return /** @type {P3} */ ([x, y, land(x, y) + h]); };
       return [at(3.5, -1), at(3.5, 0.1 + 0.8 * e), at(3.8, 0.1 + 0.8 * e), at(5.3, 0.1 + 1.3 * e), at(6.8, 0.1 + 1.6 * e), at(8.4, 0.1 + 1.9 * e), at(10, 0.1 + 2.1 * e), at(12.5, 0.1 + 1.9 * e), at(14.7, 0.05 + e), at(17, -0.05), at(17, -1)];
     });
     S.cur.foot.push(/** @type {any} */ ([...sec.map((q) => [q[0][0], q[0][1]]), ...sec.map((q) => [q[9][0], q[9][1]]).reverse()]));
@@ -616,7 +597,9 @@ function* gauntletWall(S, v, land) {
   const tr = v.sc.track, base = tr.D - tr.lap, [a, b] = GAUNTLET_WALL[0], iron = '#22262b', O = 1.2;
   // (it ends at the running track's edge, not out in its lanes)
   const ends = (/** @type {number} */ s) => { const [x, y] = v.side(v.at(s), v.hw(s) + O); return !!trackAt(v, x, y, RAIL); };
-  for (const [i, R] of runs(base + a, base + b, 2, (s) => !onStretch(v, s, O, O + 0.4) && !ends(s)).entries()) {
+  // (and is open where the way from one lap to the next leaves the Gauntlet)
+  const gate = (/** @type {number} */ s) => { const [x, y] = v.side(v.at(s), v.hw(s) + O); return onLink(v, x, y, 1); };
+  for (const [i, R] of runs(base + a, base + b, 2, (s) => !onStretch(v, s, O, O + 0.4) && !ends(s) && !gate(s)).entries()) {
     S.begin('wall', `gauntlet wall ${i}`);
     const at = (/** @type {number} */ s, /** @type {number} */ o, /** @type {number} */ h) => { const [x, y] = v.side(v.at(s), v.hw(s) + o); return /** @type {P3} */ ([x, y, land(x, y) + h]); };
     S.loft(R.map((s) => [at(s, O, -0.8), at(s, O, 1.1), at(s, O + 0.35, 1.1), at(s, O + 0.35, -0.8)]), '#dcd8ce');

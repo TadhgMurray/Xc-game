@@ -154,6 +154,8 @@ export class ChaseView {
   /** @type {Arr} */ X = F0; /** @type {Arr} */ Y = F0; /** @type {Arr} */ TX = F0; /** @type {Arr} */ TY = F0;
   /** @type {Arr} */ K = F0; /** @type {Arr} */ hwL = F0;
   /** @type {ArrayLike<string>} */ terrL = [];
+  /** the way from one lap to the next, in a race that has one @type {import('../sim/plan.js').Link | undefined} */ link;
+  /** @type {{ X: Arr, Y: Arr, hwL: Arr, n: number, of: (i: number) => number } | undefined} ways' answer */ _ways;
   /** @type {Map<number, number[]> | undefined} ropeCrosses' answers */ _ropeX;
   /** @type {Map<number, number[]> | undefined} lap meters by 12 m cell, for ropeCrosses */ _ropeGrid;
   /** the camera's own yaw and pitch while a frame is drawn from art-grid copies of them */
@@ -247,7 +249,20 @@ export class ChaseView {
   }
 
   /** a test of whether a map point is clear of the course by `margin` (a coarse grid of the course) */
-  clearOf() { return courseClearGrid(this.X, this.Y, this.hwL, this.lap, 2); }
+  clearOf() { const w = this.ways(); return courseClearGrid(w.X, w.Y, w.hwL, w.n, 2); }
+  /**
+   * All the ground the race goes over: the lap, a point a meter, then the link from each lap to the next, if there is one.
+   * of(i): point i's lap meter.
+   */
+  ways() {
+    if (this._ways) return this._ways;
+    const { X, Y, hwL, lap, link: l } = this;
+    if (!l) return (this._ways = { X, Y, hwL, n: lap, of: (i) => i });
+    const n = lap + l.m, W = { X: new Float32Array(n), Y: new Float32Array(n), hwL: new Float32Array(n) };
+    for (let p = 0; p < lap; p++) { W.X[p] = X[p]; W.Y[p] = Y[p]; W.hwL[p] = hwL[p]; }
+    W.X.set(l.X, lap); W.Y.set(l.Y, lap); W.hwL.set(l.hw, lap);
+    return (this._ways = { ...W, n, of: (i) => (i < lap ? i : (l.a + i - lap) % lap) });
+  }
   /** Where the mills stand (this.millSide) and the trees (this.buckets, by lap position, 8 m a bucket). */
   plant() { for (const g of [this.plantSteps(), this.builtSteps(), this.daySteps()]) drive(g); }
   /** plant, a piece at a time @returns {Generator<unknown, void>} */
@@ -358,7 +373,7 @@ export class ChaseView {
     const L = lidarOf(this.sc.course.id);
     if (L) { yield* this.plantLidar(L); return; }
     const aw = /** @type {import('./aerialWorld.js').AerialWorld} */ (this.scn?.aerial), sc = this.sc;
-    const { X, Y, hwL, lap } = this, G = 30, grid = new Map(), REACH = 700, NG = Math.ceil(REACH / G);
+    const { X, Y, hwL, n: lap, of } = this.ways(), G = 30, grid = new Map(), REACH = 700, NG = Math.ceil(REACH / G);
     const KEY = (/** @type {number} */ gx, /** @type {number} */ gy) => (gx + 4096) * 8192 + gy + 4096;
     for (let p = 0; p < lap; p += 3) {
       const k = KEY(Math.floor(X[p] / G), Math.floor(Y[p] / G));
@@ -393,8 +408,8 @@ export class ChaseView {
         cx = X[best] + (cx - X[best]) * k; cy = Y[best] + (cy - Y[best]) * k;
         if (!clear(cx, cy, 1.5)) continue;
       }
-      const z = this.gnd ? this.landZ(cx, cy) : this.terrain ? terrainZ(this.terrain, cx, cy) : elevLap(best) * EX; // on the land where it stands
-      const t = { p: best, x: cx, y: cy, z, h, kind, v: Math.floor(R(4) * 6) }, key = this.aKey(cx, cy);
+      const z = this.gnd ? this.landZ(cx, cy) : this.terrain ? terrainZ(this.terrain, cx, cy) : elevLap(of(best)) * EX; // on the land where it stands
+      const t = { p: of(best), x: cx, y: cy, z, h, kind, v: Math.floor(R(4) * 6) }, key = this.aKey(cx, cy);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(t);
     }
   }
@@ -405,13 +420,14 @@ export class ChaseView {
    * @param {import('./lidar.js').Lidar} L @returns {Generator<void, void>}
    */
   *plantLidar(L) {
-    const { X, Y, hwL, lap } = this, G = 30, grid = new Map();
+    const { X, Y, hwL, n: lap, of } = this.ways(), G = 30, grid = new Map();
     const KEY = (/** @type {number} */ gx, /** @type {number} */ gy) => (gx + 4096) * 8192 + gy + 4096;
     for (let p = 0; p < lap; p += 2) {
       const k = KEY(Math.floor(X[p] / G), Math.floor(Y[p] / G));
       let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(p);
     }
-    const widest = hwL.reduce((m, w) => Math.max(m, w), 0);
+    let widest = 0;
+    for (const w of hwL) widest = Math.max(widest, w);
     yield;
     const all = lidarTrees(L), bare = this.sc.theme.trees === 'bare';
     /** @type {number[]} the scrub by the course: x, y, radius, height */ const scrub = [];
@@ -454,7 +470,7 @@ export class ChaseView {
         }
       }
       let edge = best < 0 ? 1e9 : bd - hwL[best];
-      if (bd < widest + 12) edge = edgeOf(this, t, near, edge, { widest, G });
+      if (bd < widest + 12) edge = edgeOf({ X, Y, hwL }, t, near, edge, { widest, G });
       if (edge < 1) continue; // its stem on the course
       if (trackAt(this, t.x, t.y, 1.5)) continue; // or on the running track it goes onto, or the field inside
       // more than 120 m into a wood, fewer (each a little wider): seen that far off and that low, the wood is one roof of leaves
@@ -471,7 +487,7 @@ export class ChaseView {
         if (shrub) r = r.map((v) => Math.min(v, Math.max(0.6, room)));
         else if (base < 5) base = Math.min(Math.max(base, 5), t.h * 0.6);
       } else if (!shrub) ({ base, r } = fullCrown(this.sc.theme.trees, t.h, base, r, i));
-      const p = best >= 0 ? best : 0, z = this.gnd ? this.landZ(t.x, t.y) : 0, sides = shrub ? 0 : open(t);
+      const p = best >= 0 ? of(best) : 0, z = this.gnd ? this.landZ(t.x, t.y) : 0, sides = shrub ? 0 : open(t);
       const tree = { p, x: t.x, y: t.y, z, h: t.h, kind: this.sc.treeKinds[i % this.sc.treeKinds.length], v: i % 6,
         L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), open: sides > 0 && best >= 0 && bd < SHAPED, stem: sides > 1, shrub } }; // (stem: with woods on three sides, its crown is the wood's edge)
       const key = this.aKey(t.x, t.y);
@@ -550,10 +566,12 @@ export class ChaseView {
       const a = this.at(D - 1), d = s - (D - 1);
       return { x: a.x + a.tx * d, y: a.y + a.ty * d, tx: a.tx, ty: a.ty, k: 0 };
     }
-    const p = this.lapPos(s), i = Math.floor(p), j = (i + 1) % this.lap, f = p - i, { X, Y, TX, TY } = this;
+    const l = this.link, q = l ? this.sc.track.linkAt(s) : -1, onLink = !!l && q >= 0;
+    const p = onLink ? q : this.lapPos(s), i = Math.floor(p), j = onLink ? Math.min(i + 1, l.m - 1) : (i + 1) % this.lap, f = p - i;
+    const { X, Y, TX, TY, K } = onLink ? l : this;
     const tx = TX[i] + (TX[j] - TX[i]) * f, ty = TY[i] + (TY[j] - TY[i]) * f, L = Math.hypot(tx, ty) || 1;
-    return { x: X[i] + (X[j] - X[i]) * f, y: Y[i] + (Y[j] - Y[i]) * f, tx: tx / L, ty: ty / L, k: this.K[i] +
-        (this.K[j] - this.K[i]) * f };
+    return { x: X[i] + (X[j] - X[i]) * f, y: Y[i] + (Y[j] - Y[i]) * f, tx: tx / L, ty: ty / L, k: K[i] +
+        (K[j] - K[i]) * f };
   }
   /**
    * Whether the course ends somewhere other than where it starts (Mt. SAC: off the airstrip, home in the
@@ -633,7 +651,7 @@ export class ChaseView {
   z(s) {
     const tr = this.sc.track, G = this.gnd;
     if (!G) return tr.elevAt(clamp(s, 0, tr.D)) * EX;
-    if (s < 0 || (s > tr.D - 1 && this.openEnd())) { const a = this.at(s); return groundZ(G, a.x, a.y); }
+    if (s < 0 || (s > tr.D - 1 && this.openEnd()) || (this.link && tr.linkAt(s) >= 0)) { const a = this.at(s); return groundZ(G, a.x, a.y); }
     const p = this.lapPos(s), i = Math.floor(p), t = p - i, Z = this.zc, L = this.lap;
     return Z[i % L] * (1 - t) + Z[(i + 1) % L] * t;
   }
@@ -1932,7 +1950,7 @@ export class ChaseView {
     const M = (this._fanM ??= new Map()), key = s * 4 + side + off * 1e6, got = M.get(key);
     if (got != null) return got;
     if (M.size > 50000) M.clear();
-    const c = (this._fanClr ??= courseClearGrid(this.X, this.Y, this.hwL, this.lap, 2));
+    const c = (this._fanClr ??= this.clearOf());
     const [x, y] = this.side(this.at(s), side * (this.hw(s) + off));
     const on = this.builtAt, ok = c(x, y, 0.8) && trackAt(this, x, y) !== 'track' && !on(x, y) && !on(x - 0.5, y) && !on(x + 0.5, y) && !on(x, y - 0.5) && !on(x, y + 0.5); // (nor on a running track, off the stretch raced, nor in a wall or a pier, or a shoulder in it)
     M.set(key, ok);
@@ -1962,10 +1980,10 @@ export class ChaseView {
     const C = (this._ropeX ??= new Map()), key = mm * 2 + (side > 0 ? 1 : 0);
     let r = C.get(key);
     if (r) return r;
-    const { X, Y, TX, TY, hwL, lap } = this, CELL = 12, open = !!this.openEnd();
+    const { TX, TY, lap, link } = this, { X, Y, hwL, n, of } = this.ways(), CELL = 12, open = !!this.openEnd();
     if (!this._ropeGrid) {
       const g = (this._ropeGrid = new Map());
-      for (let q = 0; q < lap; q++) {
+      for (let q = 0; q < n; q++) {
         const k = Math.floor(X[q] / CELL) * 100003 + Math.floor(Y[q] / CELL);
         let c = g.get(k); if (!c) g.set(k, (c = [])); c.push(q);
       }
@@ -1974,17 +1992,17 @@ export class ChaseView {
     const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), L1 = Math.hypot(a.tx, a.ty) || 1;
     r = [];
     for (let u = -2; u <= 2; u++) for (let t = -2; t <= 2; t++) for (const q of this._ropeGrid.get((cx + u) * 100003 + cy + t) ?? []) {
-      const gap = Math.abs(p - q);
-      if ((open ? gap : Math.min(gap, lap - gap)) < 60) continue;
+      const m = of(q), gap = Math.abs(p - m);
+      if ((open && !link ? gap : Math.min(gap, lap - gap)) < 60) continue;
       // (on it, or near enough its edge that the rope would stand across its way in: its drawn width can be more than
       // its own, the start's wide funnel)
       const d = Math.hypot(X[q] - x, Y[q] - y);
       if (d >= hwL[q] + 1.5) continue;
-      const L2 = Math.hypot(TX[q], TY[q]) || 1;
-      if (Math.abs((a.tx * TX[q] + a.ty * TY[q]) / (L1 * L2)) < 0.7) r.push(q);
+      const ux = q < lap ? TX[q] : link?.TX[q - lap] ?? 1, uy = q < lap ? TY[q] : link?.TY[q - lap] ?? 0, L2 = Math.hypot(ux, uy) || 1;
+      if (Math.abs((a.tx * ux + a.ty * uy) / (L1 * L2)) < 0.7) r.push(m);
       // and one well inside another's way at a shallow angle (a wide start's funnel over the path back past it):
       // never there, whichever is being run (a rope shared by legs side by side lies on their edges, not inside)
-      else if (d < hwL[q] - 1.5) { r.push(q); /** @type {any} */ (r).inside = true; }
+      else if (d < hwL[q] - 1.5) { r.push(m); /** @type {any} */ (r).inside = true; }
     }
     C.set(key, r);
     return r;

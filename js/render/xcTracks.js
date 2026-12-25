@@ -10,13 +10,13 @@ import { onOval, ovalAround } from '../sim/plan.js';
 /** a flat piece of the field: rows of points across it, its color, and what it's made of (0 grass, 1 the track's) @typedef {{ rows: number[][][], col: string | null }} Piece
  * (col null: the track's own surface) */
 
-const LANES = 8, WHITE = '#f1eee6';
+const WHITE = '#f1eee6';
 /** the field inside, by course. pitch: its corners in the oval as the aerial photograph has them, m along
  * the straights from the middle and across; turf: grass from curb to curb as far as this along the way the straights lie (m
  * from the middle), the track's surface past it, with a soccer field marked on it, so long and wide */
 /** @type {Record<string, { pitch?: number[][], turf?: number, lines?: [number, number] }>} */
 const FIELDS = {
-  mtsac: { pitch: [[-58.5, -25.1], [-57.5, 28.6], [57.6, 26.1], [55.7, -27.6]] },
+  mtsac: { pitch: [[-53.9, -26.9], [-55, 27.4], [59.6, 27.4], [59.9, -25.8]] },
   elgoibar: { turf: 51, lines: [92, 60] },
 };
 
@@ -69,25 +69,11 @@ export function trackPieces(v, o) {
  */
 export function trackMarks(v, o) {
   /** @type {Mark[]} */ const out = [];
-  const L = ovalAround(o), R = o.r + o.w / 2, B = Math.PI * R, lane = o.w / LANES, F = FIELDS[v.sc.course.id] ?? {};
-  const n = Math.ceil(L);
+  const L = ovalAround(o), R = o.r + o.w / 2, B = Math.PI * R, F = FIELDS[v.sc.course.id] ?? {};
+  const n = Math.ceil(L), LANES = v.sc.course.oval400?.lanes ?? 8;
+  const lane = o.w / LANES;
   const wide = /** @type {Record<number, number>} */ ({ 0: 0.12, [LANES]: 0.08 });
-  // (a longer race's plan can bend its finish off the oval, toward the start of the next lap: the lanes go on with the course
-  // there, and the oval's own stop at its edge)
-  /** @type {number[]} */ const off = [];
-  if (o.b >= v.lap - 1 && v.X) {
-    let q = o.a + 25;
-    while (q < o.b && Math.hypot(...onOval(o, o.t0 + o.dir * (q - o.a)).map((c, i) => c - (i ? v.Y : v.X)[q])) < 0.4) q++;
-    for (; q < o.b; q++) off.push(q);
-  }
-  const under = (/** @type {number[]} */ [x, y]) => off.some((q) => { const dx = x - v.X[q], dy = y - v.Y[q]; return Math.abs(dx * v.TX[q] + dy * v.TY[q]) < 0.8 && Math.abs(dx * v.TY[q] - dy * v.TX[q]) < o.w / 2; });
-  for (let k = 0; k <= LANES; k++) {
-    /** @type {number[][]} */ let P = [];
-    const put = () => { if (P.length > 1) out.push([P, wide[k] ?? 0.05, WHITE]); P = []; };
-    for (let i = 0; i <= n; i++) { const p = onOval(o, (i / n) * L, k * lane - o.w / 2); if (off.length > 2 && under(p)) put(); else P.push(p); }
-    put();
-    if (off.length > 2) out.push([off.map((q) => [v.X[q] + (k * lane - o.w / 2) * v.TY[q], v.Y[q] - (k * lane - o.w / 2) * v.TX[q]]), wide[k] ?? 0.05, WHITE]);
-  }
+  for (let k = 0; k <= LANES; k++) out.push([Array.from({ length: n + 1 }, (_, i) => onOval(o, (i / n) * L, k * lane - o.w / 2)), wide[k] ?? 0.05, WHITE]);
   // (runners go around with the field on their left, which is the way onOval counts; the home straight is the one the course finishes
   // on, or by the grandstand)
   const fin = v.sc.course.id === 'mtsac' ? L : B + o.str;
@@ -110,4 +96,23 @@ export function trackMarks(v, o) {
     for (const e of [-1, 1]) line([[(e * a) / 2, -20.15], [e * (a / 2 - 16.5), -20.15], [e * (a / 2 - 16.5), 20.15], [(e * a) / 2, 20.15]]);
   }
   return out;
+}
+
+/**
+ * How far inside the course's edge (and m more) a point is, by the course's lap meter p; under 0: outside. Square to its
+ * way: a big race's start is 80 m across, and by the distance alone it reached as far back behind the line, where nobody
+ * runs, so what stands there was left out. (10 m behind the line are kept clear.)
+ * @param {{ X: ArrayLike<number>, Y: ArrayLike<number>, TX: ArrayLike<number>, TY: ArrayLike<number>, hwL: ArrayLike<number>, sc: { track: { offset: number } } }} v
+ * @param {number} p @param {number} x @param {number} y @param {number} m
+ */
+export function alongside(v, p, x, y, m) {
+  const dx = x - v.X[p], dy = y - v.Y[p], tx = v.TX[p], ty = v.TY[p], l = dx * tx + dy * ty;
+  return l > 2.5 + m || l < -(p - v.sc.track.offset >= 0 && p - v.sc.track.offset < 2 ? 10 : 2.5 + m) ? -1 : v.hwL[p] + m - Math.abs(dx * ty - dy * tx);
+}
+
+/** whether a point is on the way from one lap to the next, or within m of it @param {View} v @param {number} x @param {number} y @param {number} m */
+export function onLink(v, x, y, m) {
+  const l = v.link, w = l && { ...l, hwL: l.hw, sc: { track: { offset: v.sc.track.linkAt(0) } } };
+  for (let i = 0; w && i < w.m; i++) if (alongside(w, i, x, y, m) > 0) return true;
+  return false;
 }
