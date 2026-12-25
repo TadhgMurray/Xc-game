@@ -394,7 +394,13 @@ function* rake(S, P, { u: [u0, u1], w0, front, banks, rise, seats, salt, back = 
     });
     return { prof, h };
   };
-  const need = (/** @type {number} */ w) => { let g = -Infinity; for (let u = u0; u <= u1; u += 4) g = Math.max(g, ground(u, w)); return g + 0.3; };
+  /** (the rows stand as far back however high they are: measured once) @type {Map<number, number>} */ const G = new Map();
+  const need = (/** @type {number} */ w) => {
+    let g = G.get(w);
+    if (g === undefined) { g = -Infinity; for (let u = u0; u <= u1; u += 4) g = Math.max(g, ground(u, w)); G.set(w, g += 0.3); }
+    return g;
+  };
+  yield;
   let f = front, r = rise;
   for (let k = 0; k < 300; k++) {
     const { h } = lay(f, r), low = rows.findIndex((q) => Math.max(need(q.w), need(q.w + T)) > q.h);
@@ -402,8 +408,10 @@ function* rake(S, P, { u: [u0, u1], w0, front, banks, rise, seats, salt, back = 
     if (r < 0.75 && (low < 0 || low > 3)) r += 0.01; else f += 0.1;
   }
   const { prof, h: top } = lay(f, r), w1 = w0 + depth;
+  yield;
   S.cur.foot.push([[u0, w0], [u1, w0], [u1, w1], [u0, w1]].map(([u, w]) => { const p = P(u, w, 0); return [p[0], p[1]]; }));
   drawn(S, P, u0, u1, [...prof, [w1, base]], (k) => (k === 0 ? CONC_LT : k % 2 ? CONC : CONC_DK), { cap: CONC });
+  yield;
   // a wall up each side, over the rows' ends, and along the back
   const side = [[w0 - 0.1, base], [w0 - 0.1, f + 1]];
   let rowAt = 0;
@@ -473,6 +481,7 @@ function* mtsac(S, v, land) {
   for (const [u, w] of [[-5, 53.5], [31.5, 53.5], [84, 33], [-60, 26], [71, -114], [-55, -114], [32, -114], [-14, -114]]) {
     if (clearRun(v, P, { u: [u - 1.5, u + 1.5], w: [w - 1.5, w + 1.5] }, 2)) mast(S, P, u, w, ground(u, w), 34, [Math.sign(12 - u) * 0.3, -Math.sign(w)]);
   }
+  yield;
   berm(S, v, land);
   yield;
   footbridge(S, v, land);
@@ -497,6 +506,7 @@ function* westStand(S, v, P, ground) {
   if (!run) return;
   const [u0, u1] = run, mid = (u0 + u1) / 2, half = (u1 - u0) / 2, W0 = 30.75, W1 = 50.5;
   S.begin('stand', 'grandstand');
+  yield;
   let hi = -Infinity, lo = -2;
   for (let u = u0; u <= u1; u += 1.5) for (let w = W0; w <= W1; w += 1.5) { const g = ground(u, w); hi = Math.max(hi, g); lo = Math.min(lo, g - 0.6); }
   const { top: D, w1 } = yield* rake(S, P, { u: run, w0: 9, front: 2.6, banks: [9, 13], rise: 0.42, seats: [['#7a2f3c', '#8b8d90', '#7a2f3c'], ['#c3c8cc']], salt: 801, back: hi + 0.9, full: 0.5 }, ground);
