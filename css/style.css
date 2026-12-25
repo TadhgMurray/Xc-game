@@ -443,6 +443,15 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .res-hero .place { font: 400 clamp(104px, 14vw, 168px)/.72 var(--lcd); letter-spacing: 0; text-shadow: 5px 5px 0 var(--flag); }
 .res-hero .place sup { font: 400 .3em/1 var(--lcd); vertical-align: top; position: relative; top: .1em; margin-left: 4px; text-shadow: none; }
 .res-hero .time { font: 400 clamp(46px, 5.6vw, 68px)/.9 var(--lcd); font-variant-numeric: tabular-nums; color: var(--led); }
+.rp-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.rp-offer p { margin: 0; flex: 0 1 auto; }
+.rp-offer b { display: block; font: 400 26px/1.1 var(--lcd); }
+.replay { position: fixed; inset: 0; z-index: 20; background: var(--board); }
+.rp-say { position: absolute; left: 12px; top: 12px; margin: 0; max-width: calc(100% - 24px); background: rgba(21, 27, 46, .88); color: #fff; padding: 8px 12px; font-weight: 600; z-index: 2; }
+.rp-say b { color: var(--gold); margin-right: 6px; }
+.rp-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; justify-content: center; gap: 10px; padding: 10px 10px calc(14px + env(safe-area-inset-bottom)); background: var(--board); border-top: 3px solid var(--board3); }
+.rp-bar .btn { padding-inline: 14px; white-space: nowrap; }
+.rp-bar .btn.on { background: var(--flag); color: #fff; }
 .res-hero .again-note { margin: 10px 0 0; color: var(--dim); }
 .res-hero .muted { color: var(--dim); margin-top: 6px; }
 .podium { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; background: var(--paper); padding: 2px 12px; --bw: 2px; }
