@@ -321,7 +321,7 @@ export const PHASES = {
  * @typedef {{ season: number, part?: string, wi: number, sched: SchedEntry[], qual?: Partial<Record<string, unknown>>, wk?: unknown, ath?: Ath }} WPlanner
  * @typedef {WPlanner & { ath: Ath, tier: Tier, year: number, plan: Plan, mates?: Ath[], coached?: boolean, sex?: string, weeks?: number,
  *   seed: number, track?: { events?: number[], ievents?: number[], season?: string }, rivals?: { ath: Ath, team: { name: string } }[],
- *   history?: HistRow[], raceForm?: { fat: number } | null, raceWarm?: { k: string, eff: number, temp: number } | null }} WCareer
+ *   history?: HistRow[], pro?: object, raceForm?: { fat: number } | null, raceWarm?: { k: string, eff: number, temp: number } | null }} WCareer
  * @typedef {{ s: number, key: string, meet: string, form?: number | null }} HistRow
  */
 
@@ -532,7 +532,7 @@ export const DECISIONS = {
     apply: (a, ch, say) => { if (ch === 'follow') a.morale += 0.03; else { a.morale -= 0.02; say('Coach let it go, but noticed.'); } },
   },
   altitude: {
-    when: (c) => c.tier === 'pro' && c.part !== 'track',
+    when: (c) => c.tier === 'pro' && c.part !== 'track' && !c.pro, // (a pro who runs their own winter pays for a camp)
     p: 0.07,
     text: () => 'Your group is off to Flagstaff for altitude.',
     opts: { go: { label: 'Go to altitude', sub: 'Bigger gains, hard first week' }, stay: { label: 'Stay home', sub: '' } },
