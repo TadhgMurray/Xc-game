@@ -558,7 +558,7 @@ function teamWorkoutPanel(d) {
   const groups = Object.entries(tw.groups).flatMap(([g, G]) => (G ? [/** @type {const} */ ([g, G])] : []));
   if (!groups.length) return '';
   const grp = (/** @type {readonly [string, TwGroup]} */ [g, G]) => `<span class="label" style="margin-top:8px">${g === 'v' ? 'Varsity' : 'JV'}, ${esc(SESSIONS[G.key].label)}: ${esc(G.line)}</span>${tableHtml(['Runner', [['tempo', 'fartlek'].includes(G.key) ? 'Pace /mi' : 'Avg rep', 'class="r"'], ['vs target', 'class="r"'], 'Felt', ['5K shape', 'class="r"']], G.rows.map(twRow(d)).join(''), 'tw')}`;
-  return panel('', `<div class="fc-h"><h3>Team workouts</h3><span class="muted" style="font-size:14px">Week ${tw.w}</span></div>${groups.map(grp).join('')}`);
+  return panel('', `<div class="fc-h"><h3>Team workouts</h3><span class="muted" style="font-size:14px">${tw.w < 1 ? 'Summer' : `Week ${tw.w}`}</span></div>${groups.map(grp).join('')}`);
 }
 
 /** what the coach has learned of how a runner responds @param {Ath} a */
