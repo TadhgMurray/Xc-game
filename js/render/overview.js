@@ -708,6 +708,21 @@ const bases = new WeakMap();
 /** @type {Map<string, any>} the same, by what was painted */
 const baseByKey = new Map();
 
+/** what a map's static part is kept under, on a canvas W x H at dpr @param {MapCourse} course @param {number} W @param {number} H
+ * @param {number} dpr @param {MapOpts} opts @param {unknown} ph its photograph, if that has come */
+const baseKey = (course, W, H, dpr, opts, ph) => `${course.id}|${W}|${H}|${dpr}|${!!opts.labels}|${!!opts.race}|${course.map.length}|${opts.casing ?? ''}|${ph ? 1 : 0}|${AERIAL_IDS.has(course.id) && aerialMod ? 1 : 0}`;
+/**
+ * How near a card's map is to being drawn: 2, painted before at this size (it only has to be copied); 1, all there to be
+ * painted; 0, its photograph on the way (asked for now if it wasn't), and `come` called when it is here.
+ * @param {HTMLCanvasElement} cv @param {unknown} courseIn @param {MapOpts} opts @param {() => void} come
+ */
+export function mapNear(cv, courseIn, opts, come) {
+  const course = /** @type {MapCourse} */ (courseIn), ph = photoOf(course.id, come, true);
+  if (PHOTO_MAPS[course.id] && !ph && photos.get(course.id) !== null) return 0;
+  const { W, H } = setupCanvas(cv);
+  return baseByKey.has(baseKey(course, W, H, cv.width / Math.max(1, W), opts, ph)) ? 2 : 1;
+}
+
 // Map: the course on an orienteering-style map; with a race, runners as dots on top.
 /** @param {Element | null} el @param {unknown} courseIn @param {MapOpts} [opts] */
 export function drawMap(el, courseIn, opts = {}) {
@@ -717,7 +732,7 @@ export function drawMap(el, courseIn, opts = {}) {
   const ph = photoOf(course.id, () => { if (cv.isConnected) drawMap(cv, course, opts); }, !opts.race);
   const aer = AERIAL_IDS.has(course.id);
   if (!ph && aer && !aerialMod) loadAerials(() => { if (cv.isConnected) drawMap(cv, course, opts); });
-  const key = `${course.id}|${W}|${H}|${dpr}|${!!opts.labels}|${!!opts.race}|${course.map.length}|${opts.casing ?? ''}|${ph ? 1 : 0}|${aer && aerialMod ? 1 : 0}`;
+  const key = baseKey(course, W, H, dpr, opts, ph);
   let base = bases.get(cv);
   if (base?.key !== key) {
     // painted once for any canvas of the same size (a menu re-rendered makes new canvases)

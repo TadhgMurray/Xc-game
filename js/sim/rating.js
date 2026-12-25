@@ -121,10 +121,20 @@ const newTrack = (course, D) => new Track(course, D, { startWidth: course.track 
  * @param {Course} course @param {number} dist
  */
 function profile(course, dist) {
+  const g = profileSteps(course, dist);
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+/** the same a piece at a time @param {Course} course @param {number} dist @returns {Generator<void, Profile>} */
+function* profileSteps(course, dist) {
   const D = Math.round(dist), key = `${course.id}|${course.lap}|${course.mud}|${course.weather}|${D}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const tr = newTrack(course, D), plan = buildPlan(course, tr), N = tr.D;
+  const tr = newTrack(course, D);
+  yield;
+  const plan = buildPlan(course, tr), N = tr.D;
+  yield;
   tr.setBends(plan);
   /** @type {Profile} */
   const p = {
@@ -339,6 +349,17 @@ export function courseRating(c, D) {
     parts.surface = k - 1 - hills - mud - obstacles - bends; // grass and trail against a track
   }
   return { k, sec5k: Math.round((k - 1) * REF5K), pct: (k - 1) * 100, parts, D: p.D };
+}
+
+/**
+ * courseRating(), a piece at a time, for a page that is to stay live meanwhile.
+ * @param {Course|string} c @param {number} D @returns {Generator<void, ReturnType<typeof courseRating>>}
+ */
+export function* courseRatingSteps(c, D) {
+  yield* profileSteps(theCourse(STD_TRACK), 5000);
+  yield* profileSteps(theCourse(STD_TRACK), (yield* profileSteps(theCourse(c), D)).D);
+  yield;
+  return courseRating(c, D);
 }
 
 /**
