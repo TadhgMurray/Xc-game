@@ -206,6 +206,8 @@ const REAL_ROWS = [
   ['unm', 'colW', 6000, 1148.3, 'Pamela Kosgei (New Mexico)', 'Winning time, 2026 NCAA Mountain Regional'],
   ['genesee', 'colM', 8000, 1451.7, 'Ryan Hagan (SUNY Geneseo)', 'Winning time, 2025 NCAA Division III Niagara Regional'],
   ['genesee', 'colW', 6000, 1298.2, 'Ann Brennan (SUNY Geneseo)', 'Winning time, 2025 NCAA Division III Niagara Regional'],
+  ['fredonia', 'colM', 8000, 1473.8, 'Emerson Comer (SUNY Geneseo)', 'Winning time, 2026 NCAA Division III Niagara Regional'],
+  ['fredonia', 'colW', 6000, 1262.8, 'Kathryn Arbegast (RIT)', 'Winning time, 2026 NCAA Division III Niagara Regional'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
