@@ -6,6 +6,7 @@ import { angDiff } from '../sim/plan.js';
 import { drawRunnerBack, kitFor, fallAmount, turnOf } from './runner.js';
 import { STEADY_K } from './steadyPeople.js';
 import { jumpPose, hurdleAmount, hayHop } from './steeple.js';
+import { VIEW } from './viewOpts.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Scene} Scene */
@@ -24,13 +25,17 @@ let ghostC = null;
 /** how solid your ghost is drawn (js/game/ghost.js) */
 export const GHOST_A = 0.6;
 
+/** where the runner being drawn is: written over for each, never kept @type {any} */
+const SPOT = { a: null, z: 0, s: 0 };
+/** the plain shadow's shade, made again only when the sun's share of it changes */
+const OVAL = { sun: -1, col: '' };
 /**
  * A runner from behind at s.
  * @param {View} v @param {Frame} F @param {Runner} r @param {number} s
  */
 export function drawRunner(v, F, r, s) {
-  const sc = v.sc, q = v.spot(s), off = v.laneOf(r);
-  q.s = s;
+  const sc = v.sc, q = SPOT, off = v.laneOf(r);
+  q.a = v.at(s); q.z = v.zOn(s); q.s = s;
   const jp = sc.race.steeple ? jumpPose(sc.race, r) : null;
   const hop = jp ? Math.max(-0.15, jp.h) : hayHop(sc.hays, r.s), p = v.pt(q, off, hop);
   // a barrier, or the water jump
@@ -45,7 +50,8 @@ export function drawRunner(v, F, r, s) {
   // kept until it leaves the picture, but for one right at the lens (dropped at 3.6 m, or once half the view tall, a
   // runner went in plain sight at its side)
   if (!focus && p.d < 1.8) return;
-  const fade = focus ? 1 : fadeFor(v.focusP, p);
+  let fade = focus ? 1 : fadeFor(v.focusP, p);
+  if (VIEW.see && !focus) fade = seeFade(v, r, p, F.dt);
   if (p.k > 4.5 && r !== sc.ghost) {
     const onHay = sc.hays.length > 0 && sc.hays.some((hb) => Math.abs(r.s - hb.at) < 0.3);
     const base = onHay || hop !== 0 ? v.pt(q, off, onHay ? 0.5 : 0) : p;
@@ -174,7 +180,7 @@ function stride(sc, r, dt) {
  * @param {{ s: number, q: Spot, off: number, hop: number, p: Proj, fade: number, hurdle: number }} o
  */
 function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
-  const sc = v.sc, opts = { gloves: sc.cold, bonk: !!r.bonk && !r.done, bib: r.isPlayer, baton: r.baton, hurdle };
+  const sc = v.sc, opts = { turn: 0, gloves: sc.cold, bonk: !!r.bonk && !r.done, bib: r.isPlayer, baton: r.baton, hurdle };
   const down = fallAmount(r, sc.race.t), lean = v.bankLean(s, q, off, hop, p);
   const xform = !!(lean || down);
   if (xform) {
@@ -190,12 +196,12 @@ function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
     // the pixel style: a baked sprite, always solid (a see-through runner read as a glitch, two
     // figures smeared into each other); from off to one side, or around a bend, three-quarter on
     if (a0 !== 1) ctx.globalAlpha = 1;
-    if (r === sc.ghost) ctx.globalAlpha = GHOST_A;
+    if (r === sc.ghost) ctx.globalAlpha = GHOST_A; else if (VIEW.see && covers) ctx.globalAlpha = fade; // (asked for: the race's settings)
     const [wx, wy] = v.side(q.a, off);
     const ang = angDiff(Math.atan2(q.a.ty, q.a.tx), Math.atan2(wy - v.cam.y, wx - v.cam.x));
-    const turn = turnOf(ang, p.k);
-    if (!sc.pp.back(ctx, r, p.x, p.y, p.k, { ...opts, turn }, ang)) drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look,
-        kitFor(r.team), opts);
+    opts.turn = turnOf(ang, p.k);
+    if (!sc.pp.back(ctx, r, p.x, p.y, p.k, opts, ang)) drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look,
+        kitFor(r.team), { ...opts, turn: 0 }); // (this one never was turned)
   } else if (covers) ghost(sc, ctx, r, p, { fade, opts });
   else {
     ctx.globalAlpha = r === sc.ghost ? GHOST_A : haze;
@@ -212,10 +218,33 @@ function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
  */
 function fadeFor(F, p) {
   if (!F || p.d >= F.d - 0.3) return 1;
+  return 1 - 0.45 * clamp((coverOf(F, p) - 0.12) / 0.45, 0, 1);
+}
+/** how much of the runner followed (at F) one nearer (at p) hides @param {Proj} F @param {Proj} p */
+function coverOf(F, p) {
   const ox = Math.min(p.x + 0.24 * p.k, F.x + 0.24 * F.k) - Math.max(p.x - 0.24 * p.k, F.x - 0.24 * F.k);
   const oy = Math.min(p.y, F.y) - Math.max(p.y - 1.8 * p.k, F.y - 1.8 * F.k);
-  const cover = ox > 0 && oy > 0 ? (ox * oy) / (0.48 * 1.8 * F.k * F.k) : 0;
-  return 1 - 0.45 * clamp((cover - 0.12) / 0.45, 0, 1);
+  return ox > 0 && oy > 0 ? (ox * oy) / (0.48 * 1.8 * F.k * F.k) : 0;
+}
+/** how solid a runner right in front of yours is left, with "see-through" on, and how long (s) they take to get there */
+const SEE_A = 0.36, SEE_S = 0.28;
+/**
+ * The same with "Runners in front: see-through" on: further, and eased in and out, so nobody blinks as the pack sways.
+ * @param {View} v @param {Runner} r @param {Proj} p @param {number} dt
+ */
+export function seeFade(v, r, p, dt) {
+  const F = v.focusP, to = F && p.d < F.d - 0.3 && r !== v.sc.ghost ? 1 - (1 - SEE_A) * clamp((coverOf(F, p) - 0.04) / 0.26, 0, 1) : 1;
+  const was = v.seen.get(r) ?? 1;
+  if (was === 1 && to === 1) return 1;
+  let now = was + (to - was) * (1 - Math.exp(-dt / SEE_S));
+  if (to === 1 && now > 0.99) now = 1;
+  v.seen.set(r, now);
+  return now;
+}
+/** @param {number} sun */
+function ovalCol(sun) {
+  if (OVAL.sun !== sun) { OVAL.sun = sun; OVAL.col = `rgba(15,20,10,${(0.22 * (1 - sun)).toFixed(3)})`; }
+  return OVAL.col;
 }
 /**
  * shadow and ring under a runner @param {Scene} sc @param {Ctx} ctx @param {Runner} r @param {{ x: number, y: number,
@@ -223,7 +252,7 @@ function fadeFor(F, p) {
  */
 function shadow(sc, ctx, r, { x, y, k, fade, sun }) {
   if (ctx.globalAlpha !== fade) ctx.globalAlpha = fade;
-  if (sun < 1) { ctx.fillStyle = `rgba(15,20,10,${(0.22 * (1 - sun)).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(x, y, 0.32 * k, 0.07 * k, 0, 0, TAU); ctx.fill(); }
+  if (sun < 1) { ctx.fillStyle = ovalCol(sun); ctx.beginPath(); ctx.ellipse(x, y, 0.32 * k, 0.07 * k, 0, 0, TAU); ctx.fill(); }
   if (r.isPlayer || (sc.highlightTeam && r.teamId === sc.highlightTeam)) {
     ctx.strokeStyle = r.isPlayer ? (r.tag ?? '#e2231a') : 'rgba(255,255,255,0.85)';
     ctx.lineWidth = Math.max(1.5, 0.05 * k);

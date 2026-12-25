@@ -10,6 +10,7 @@ import { siteName } from '../game/training.js';
 import * as K from '../game/career.js';
 import * as T from '../game/track.js';
 import * as I from '../game/indoor.js';
+import * as CA from '../game/carryOn.js';
 import { isRelayKey, relayLine } from '../game/careerRelay.js';
 import { evShort } from '../data/events.js';
 import { runRace } from './raceScreen.js';
@@ -17,7 +18,7 @@ import { forecastShort, forecastLines } from '../sim/weather.js';
 import { showResults } from './results.js';
 import { $, hit } from './screenTypes.js';
 import { sgn, gainLines, newsLines } from './careerPanels.js';
-import { bandPage, panel, tableHtml, logHtml, onPage, BIG } from './pageKit.js';
+import { bandPage, panel, tableHtml, logHtml, onPage, BIG, plural } from './pageKit.js';
 import { runOut } from './runOut.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
@@ -183,27 +184,36 @@ function finishK(t) { if (/through to|national team|First Round standard/.test(t
 /** @param {string} t @param {{ form?: { sec: number } | null }} out */
 function raceK(t, out) { if (/^PR|^Season best|^You beat|fastest split on that leg/.test(t)) return 'good'; if (!/^Race-day form/.test(t)) return ''; return (out.form?.sec ?? -1) >= 0 ? 'good' : 'bad'; }
 
-/** @param {App} app @param {Career} c @param {Meet} meet @param {boolean} live @param {(flash: Flash, over: boolean) => void} after */
-export function trackMeet(app, c, meet, live, after) {
+/** @param {App} app @param {Career} c @param {Meet} meet @param {boolean} live @param {{ after: (flash: Flash, over: boolean) => void, on?: (flash: Flash) => void }} o on: straight on to the next race, when nothing needs you */
+export function trackMeet(app, c, meet, live, { after, on }) {
   /** @type {Line[]} */
   const lines = [];
-  if (!T.meetInProgress(c, meet)) { const rep = K.advanceWeek(c); T.beginMeet(c, meet); K.saveCareer(c); lines.push(...gainLines(rep)); }
+  let carry = false;
+  /** @type {ReturnType<typeof K.advanceWeek> | null} */ let week = null;
+  if (!T.meetInProgress(c, meet)) { const rep = week = K.advanceWeek(c); T.beginMeet(c, meet); K.saveCareer(c); lines.push(...gainLines(rep)); }
   const finish = () => {
     const out = /** @type {{ lines: string[] }} */ (T.finishTrackMeet(c, meet));
     lines.push(...out.lines.map((t) => ({ t, k: finishK(t) })));
     const st = K.nextWeek(c); K.saveCareer(c); lines.push(...newsLines(c.news));
+    if (carry && on && week && !CA.stopAt(c, week, st)) { on({ title: meet.name, lines }); return; }
     after({ title: meet.name, lines }, st === 'season-end');
   };
   const run = (/** @type {boolean} */ go) => {
     const ev = T.nextEvent(c, meet);
     if (ev == null) return finish();
-    raceEvent(app, c, meet, { ev, live: go, lines, next: () => (T.nextEvent(c, meet) != null ? between(app, meet, c, lines, run) : finish()) });
+    // (the meet isn't wrapped up until its last race's results are left: a round you have to qualify for isn't offered yet)
+    const up = () => {
+      const nx = T.nextEvent(c, meet) == null && !meet.qualify && on && week ? CA.nextRace(c, c.wi + 1) : null;
+      const o = nx?.gap ? CA.offer(nx, null, '') : null;
+      return o && { ...o, line: `${plural(nx?.gap ?? 1, 'training week')} first.`, go: () => { carry = true; finish(); } };
+    };
+    raceEvent(app, c, meet, { ev, live: go, lines, up, next: () => (T.nextEvent(c, meet) != null ? between(app, meet, c, lines, run) : finish()) });
   };
   run(live);
 }
 
-/** @param {App} app @param {Career} c @param {Meet} meet @param {{ ev: Ev, live: boolean, lines: Line[], next: () => void }} o */
-function raceEvent(app, c, meet, { ev, live, lines, next }) {
+/** @param {App} app @param {Career} c @param {Meet} meet @param {{ ev: Ev, live: boolean, lines: Line[], up: () => import('./results.js').NextUp, next: () => void }} o */
+function raceEvent(app, c, meet, { ev, live, lines, up, next }) {
   const cur = T.meetInProgress(c, meet);
   if (!cur) throw new Error('the meet has not begun');
   const nx = cur.events.at(cur.events.indexOf(ev) + 1), relay = isRelayKey(ev);
@@ -221,9 +231,9 @@ function raceEvent(app, c, meet, { ev, live, lines, next }) {
     K.saveCareer(c);
   });
   const done = () => { rec(); next(); };
-  if (live && race.player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, chute: () => wordAfter(c, race, meet, wi), onDone: done, continueLabel: label, onQuit: () => { void runOut(app, race).then(done); } }); return; }
+  if (live && race.player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, chute: () => wordAfter(c, race, meet, wi), next: up, onDone: done, continueLabel: label, onQuit: () => { void runOut(app, race).then(done); } }); return; }
   if (race.player?.ctrl) race.player.ctrl.auto = true;
-  void runOut(app, race).then(() => { rec(); showResults(app, race, { mode: 'player', myTeam, onContinue: done, continueLabel: label }); });
+  void runOut(app, race).then(() => { rec(); showResults(app, race, { mode: 'player', myTeam, next: up, onContinue: done, continueLabel: label }); });
 }
 
 /** @param {App} app @param {Meet} meet @param {Career} c @param {Line[]} lines @param {(live: boolean) => void} run */
