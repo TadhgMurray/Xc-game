@@ -22,6 +22,7 @@ import { gateItems } from './cutGate.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, arch, ROPE, EX, inF, dropAt, underBridge,
   railings, labelSizes, edgeQuick } from './chaseProps.js';
 import { drawRunner, dropSun } from './chaseRunner.js';
+import { VIEW } from './viewOpts.js';
 import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
 import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
@@ -91,6 +92,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
 export { EX }; // vertical exaggeration
 const PITCH_FOLLOW = 0.35; // how much the camera tilts with the slope ahead (1 = fully, which flattens hills)
 const BACK = 7.5, UP = 2.35, NEAR = 0.35;
+const HIGH = 3.8, HIGH_DIP = 1.25; // the camera set to high (viewOpts.js): how far up, and how much lower it looks, so your runner stays in the picture
 const TURN = 1.1; // the most the camera turns a second (radians, race time)
 const ROLL_FOLLOW = 0.35; // the share of a banked bend's bank (as drawn) the camera rolls with
 const BEHIND_EASE = 30; // meters behind the start line over which the bend the start is on eases out
@@ -190,6 +192,7 @@ export class ChaseView {
   mk = 1;
   /** by the lap meter each is at @type {Map<number, number>} */ millSide = new Map();
   /** @type {Proj | null} */ focusP = null;
+  /** how solid each runner in front is just now, with see-through on (chaseRunner.js seeFade) @type {WeakMap<Drawn, number>} */ seen = new WeakMap();
   /** @type {Record<string, HTMLCanvasElement[]> | null} */ spr = null;
   /** @type {number | undefined} */ glowE; // the sun's glow, eased
   /** @type {ReturnType<ChaseView['makeBehind']> | undefined} */ _behind;
@@ -845,8 +848,8 @@ export class ChaseView {
     const ease = (rate) => 1 - Math.exp(-dt * rate * Math.max(1, sc.timeScale || 1));
     if (jump) this.lat = latT; else this.lat += (latT - this.lat) * ease(3);
     const [cx, cy] = this.side(this.at(cs), this.lat), [lx, ly] = this.side(this.at(f.s + 12), this.lat);
-    const camZ = Math.max(this.z(cs), this.z(f.s) - 0.4) + UP + this.bank(cs, this.lat) * 0.8;
-    const lzFlat = camZ - UP + 0.85, lz = lzFlat + (this.z(f.s + 12) + 0.85 - lzFlat) * PITCH_FOLLOW;
+    const hi = VIEW.high, up = hi ? HIGH : UP, camZ = Math.max(this.z(cs), this.z(f.s) - 0.4) + up + this.bank(cs, this.lat) * 0.8;
+    const lzFlat = camZ - up + (hi ? 0.85 - HIGH_DIP : 0.85), lz = lzFlat + (this.z(f.s + 12) + 0.85 - (hi ? HIGH_DIP : 0) - lzFlat) * PITCH_FOLLOW;
     const [fx, fy] = this.side(this.at(f.s), this.lat);
     const toF = Math.atan2(fy - cy, fx - cx), toLook = Math.atan2(ly - cy, lx - cx);
     const yawT = toF + clamp(angDiff(toLook, toF), -0.22, 0.22);
@@ -1414,6 +1417,8 @@ export class ChaseView {
     this.lens(W, Hv);
     if (sc.pixel) this.snap(Hv);
     const horizon = this.cyS - this.F * Math.tan(this.pitch), rolled = Math.abs(this.roll) > 1e-4;
+    // (a rolled picture's art pixels lie across the runners': nothing to line up)
+    sc.steady.hold(sc.pixel && !rolled ? this.pt(this.spot(f.s), this.laneOf(f)) : null, sc.dpr);
     // a roll of the camera turns the whole picture about the center of view
     if (rolled) { ctx.save(); ctx.translate(this.cx, this.cyS); ctx.rotate(this.roll); ctx.translate(-this.cx,
         -this.cyS); }
@@ -1448,6 +1453,7 @@ export class ChaseView {
     }
     if (!sc.course.track) this.othersOn(items, S, cs, sMax, fogD);
     if (gl) {
+      if (VIEW.see) this.focusOn(f);
       this.glItems(F, items, Math.min(sc.opts.reach ?? 1500, 3000));
       if (rolled) this.unroll(ctx);
       this.s0 = cs; this.s1 = sMax; return;
@@ -1456,8 +1462,7 @@ export class ChaseView {
     // sorts there) far to near by their own depth, else a near hillside could be painted over by the land behind it
     items.sort((a, b) => (b.at ?? b.s) - (a.at ?? a.s) || (b.d ?? 0) - (a.d ?? 0));
     // where the runner we follow sits on screen: anyone between them and the lens who covers them fades out
-    const fp = this.pt({ a: this.at(f.s), z: this.z(f.s), s: f.s }, this.laneOf(f));
-    this.focusP = fp && { x: fp.x, y: fp.y, k: fp.k, d: fp.d };
+    this.focusOn(f);
     if (this.scn) { // the trees' shadows lie on the ground, under everything that stands on it
       const sh = [];
       for (const it of items) if (it.k === 'tree') {
@@ -1901,6 +1906,11 @@ export class ChaseView {
       if (this.glv) this.runnerItem(items, r); else items.push({ s: r.s, k: 'runner', r });
     }
     return items;
+  }
+  /** where the runner followed is on screen, for those who cover them @param {Drawn} f */
+  focusOn(f) {
+    const fp = this.pt({ a: this.at(f.s), z: this.z(f.s), s: f.s }, this.laneOf(f));
+    this.focusP = fp && { x: fp.x, y: fp.y, k: fp.k, d: fp.d };
   }
   /** a runner among the 3D view's items (glItems gives it its d) @param {Item[]} items @param {Drawn} r */
   runnerItem(items, r) {
