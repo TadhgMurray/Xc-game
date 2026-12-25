@@ -19,9 +19,12 @@ import { showResults } from './results.js';
 import { bestsPanel } from './bests.js';
 import { bestResult } from '../game/bests.js';
 import * as TR from './training.js';
+import * as WO from '../game/workouts.js';
+import { digestHtml, fold, wireFolds, weekBar, offSight } from './digest.js';
 import { wordAfter } from './chute.js';
 import { rivalsPanel, rivalsHere, partHonorsPanel, honorsPanel, rivalsPage, h2hTable } from './rivals.js';
 import * as TUT from './tutorial.js';
+import { active as tutOn } from '../game/tutorial.js';
 import { setCareerOwner } from '../game/profiles.js';
 import { setBookCareer } from '../game/records.js';
 import { $, $$, $opt, hit, courseOf, DIVS, teamScores } from './screenTypes.js';
@@ -29,7 +32,7 @@ import { onPage, ask, bandPage, panel, tableHtml, BIG, plural } from './pageKit.
 import { createCareer } from './careerCreate.js';
 import { slotPicker } from './slots.js';
 import {
-  stars, potStars, pct, sgn, wks, newsLines, roundA, WHY_SHORT, trophyCls, flashPanel, meter, formGuide, formChart,
+  stars, potStars, pct, sgn, wks, newsLines, roundA, WHY_SHORT, trophyCls, meter, formGuide, formChart,
   selectionLine, recruitPanel, programPanel, pollPanel, riskLine, nextMeetLine, gainLines, healthMeter, hurtLine,
   niggleCard, rehabCard, bodyPanel, bodySeasonPanel, bodyHist,
 } from './careerPanels.js';
@@ -156,8 +159,9 @@ function weekOf(c) {
 function bandHtml(c, W) {
   const a = c.ath, divKey = /** @type {DivKey} */ (K.divFor(c.tier, c.sex));
   return `<div class="band"><div class="band-in" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end">
-    <div><div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">${esc(K.classLabel(c))}</span></div>
+    <div><div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">${esc(K.classLabel(c))}<span class="phone">, week ${W.e.week} of ${c.sched[c.sched.length - 1].week}</span></span></div>
       <h2>${esc(fullName(a))}</h2>
+      <p class="lead phone">${esc(c.team.name)}</p>
       ${factsRow([['Team', c.team.name], ['Division', DIVS[divKey].label], W.prog && ['Conference', conferenceOf(W.prog).name], ['Season', `${c.season}${W.trk ? ', track' : ''}`], ['Week', `${W.e.week} of ${c.sched[c.sched.length - 1].week}`], ['Age', a.age], ['Flat 5K', `about ${fmtTime(K.flat5k(a), 0)}`]])}
     </div>
     <div class="me-card"><canvas class="sprite" data-sprite="career" aria-hidden="true"></canvas>
@@ -202,23 +206,40 @@ function weekButtons(c, W, mp) {
   return `<button class="btn dark" data-act="train" ${BIG}>${label}</button>${W.nextMeet && W.nextMeet.week > W.e.week + 1 && !c.mp ? `<button class="btn" data-act="train-to">Train to week ${W.nextMeet.week}</button>` : ''}`;
 }
 
+/** a risk worth saying outside the plan @param {ReturnType<typeof K.weekRisk>} r */
+const risky = (r) => !!r && (r.p >= 0.02 || (r.ahead ?? 0) >= 0.5);
+/**
+ * What waits for you, each a tap from it, for the bar at the bottom ('' when nothing does).
+ * @param {Career} c @param {Week} W
+ */
+function weekNote(c, W) {
+  const to = (/** @type {string} */ sel, /** @type {string} */ t) => `<button type="button" class="foot-to" data-to="${sel}">${esc(t)}</button>`;
+  if (W.pending === 'rehab') return to('#rehab', 'Pick a rehab plan first');
+  if (W.pending) return to('#niggle', `Decide about your ${siteName(c.ath, c.ath.body.flare?.site)} first`);
+  const ev = c.ath.injury > 0 ? null : WO.weekDecision(c, K.thisWeek(c)), un = c.tier === 'hs' ? R.unread(c) : 0;
+  const L = [ev?.id && !ev.choice ? to('#ask', 'A question for you') : '', un ? `<button type="button" class="foot-to" data-act="recruit">${plural(un, 'new letter')}</button>` : ''].filter(Boolean);
+  return L.join('');
+}
 /** @param {Career} c @param {Week} W @param {Flash | null | undefined} flash @param {Turn | null} mp */
 function weekCard(c, W, flash, mp) {
-  const a = c.ath, { meet, raceWeek, trk, sq, pending, cp, prog, onPlan } = W, ready = freshness(a), hs = healthMeter(c);
+  const a = c.ath, { meet, raceWeek, trk, sq, cp, prog, onPlan } = W, ready = freshness(a), hs = healthMeter(c);
   // (a cross country meet's own forecast: the time of year's temperature, not the course's usual)
   const wk = K.thisWeek(c), temp = raceWeek && meet ? (trk ? null : K.meetForecastFor(c, meet)?.temp) ?? (trk ? T.venueCourse(meet) : courseOf(meet.course))?.temp ?? 12 : null;
   const collegeCoach = cp && prog ? { why: `Coach ${coachName(prog)}'s plan. ${PHIL[prog.phil].label}: ${PHIL[prog.phil].sub}` } : null;
   const coachHtml = cp && prog ? `<div class="coachplan ${onPlan ? 'on' : ''}"><span>Coach ${esc(coachName(prog))}'s plan: <b>${esc(FOCI[cp.focus].label)}, ${cp.miles} mi</b>${onPlan ? ' <span class="tag green">Following</span>' : ''}<small class="muted">${onPlan ? '' : esc(PHIL[prog.phil].label)}</small></span>${onPlan ? '' : '<button class="btn small" data-act="coach">Use this plan</button>'}</div>` : '';
-  const pend = pending ? `<p class="selline out" style="margin-top:14px">${pending === 'rehab' ? 'Pick a rehab plan first.' : `Decide about your ${esc(siteName(a, a.body.flare?.site))} first.`}</p>` : '';
-  return `${mp?.head ?? ''}${flash ? flashPanel(flash, ' id="flash" style="border-color:var(--ink);scroll-margin-top:12px"') : ''}
+  const facts = `<div class="meters">${meter('Fitness', a.fitness, 1.1)}${meter('Fatigue', a.fatigue, 1.4, a.fatigue > 0.9)}${meter('Readiness now', ready + 0.045, 0.075, ready < 0, (ready >= 0 ? '+' : '') + (ready * 100).toFixed(1) + '%')}${meter('Morale', a.morale, 1)}${meter('Health', hs.v, 1, hs.warn, hs.txt)}</div>`;
+  const form = `<div id="formbox">${formGuide(c, W.e, raceWeek)}</div>`, risk = K.weekRisk(c), mine = cp ? !onPlan : !c.plan.auto, whose = cp && prog ? `Coach ${coachName(prog)}'s plan` : "Coach's plan";
+  // (what needs you comes first: a sore leg, an injury, the week's question; how the week is made up is behind a button)
+  return `${mp?.head ?? ''}${flash ? digestHtml(flash) : ''}
     <div class="week-card">
       ${TUT.link('career')}${weekHead(c, W)}
-      ${sq && meet && !trk ? selectionLine(c, sq, meet) : ''}${raceWeek && meet ? rivalsHere(c, meet) : ''}${raceWeek && meet && (trk ? W.tRuns : sq?.runs) ? hurtLine(c, meet) : ''}
-      <div class="meters">${meter('Fitness', a.fitness, 1.1)}${meter('Fatigue', a.fatigue, 1.4, a.fatigue > 0.9)}${meter('Readiness now', ready + 0.045, 0.075, ready < 0, (ready >= 0 ? '+' : '') + (ready * 100).toFixed(1) + '%')}${meter('Morale', a.morale, 1)}${meter('Health', hs.v, 1, hs.warn, hs.txt)}</div>
-      ${rehabCard(c)}${niggleCard(c)}<div id="formbox">${formGuide(c, W.e, raceWeek)}</div>
-      ${coachHtml}${TR.decisionCard(c, wk)}${W.iRace && temp !== null ? TR.warmupCard(c, temp) : ''}${planCard(c, wk, { raceWeek, champ: !!meet?.champ, injured: a.injury > 0, collegeCoach })}
-      <div class="muted" style="font-size:14px" id="risk">${riskLine(K.weekRisk(c))}</div>${pend}
-      <div class="btn-row ${pending ? 'pending' : ''}" style="margin-top:16px">${weekButtons(c, W, mp)}</div>
+      ${sq && meet && !trk ? selectionLine(c, sq, meet) : ''}${rehabCard(c)}${niggleCard(c)}${raceWeek && meet && (trk ? W.tRuns : sq?.runs) ? hurtLine(c, meet) : ''}
+      ${TR.decisionCard(c, wk)}${raceWeek && meet ? rivalsHere(c, meet) : ''}${raceWeek ? form : ''}${W.iRace && temp !== null ? TR.warmupCard(c, temp) : ''}
+      <p class="wk-plan">${esc(TR.planLine(c.plan))} <span class="muted">${esc(mine ? 'Your own plan' : whose)}.</span></p>
+      ${TR.weekGrid(wk)}
+      <p class="wk-fit">Fit <b>${pct(a.fitness, 1.1)}</b>, tired <b${a.fatigue > 0.9 ? ' class="warn"' : ''}>${pct(a.fatigue, 1.4)}</b>, <span${hs.warn ? ' class="warn"' : ''}>${esc(hs.txt[0].toLowerCase() + hs.txt.slice(1))}</span>.${risky(risk) ? ` <span class="warn">${esc(riskLine(risk))}</span>` : ''}</p>
+      ${fold('plan', 'Change the week', `${facts}${raceWeek ? '' : form}${coachHtml}${planCard(c, wk, { raceWeek, champ: !!meet?.champ, injured: a.injury > 0, collegeCoach })}
+      <div class="muted" style="font-size:14px" id="risk">${riskLine(risk)}</div>`, tutOn(c))}
     </div>
     <div><h3 style="font-size:24px;margin-bottom:8px">Diary</h3><div class="log">${c.log.slice(0, 9).map((l) => `<p class="${l.kind}">${esc(l.text)} <span class="muted" style="font-size:13px">S${l.s}${l.w ? ` W${l.w}` : ''}</span></p>`).join('')}</div></div>`;
 }
@@ -228,6 +249,7 @@ function ratingsPanel(a) {
   const r = (/** @type {keyof import('../sim/types.js').Ratings} */ k) => Math.round(a.a[k]);
   return panel('', `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h3>Ratings</h3><span class="stars" title="Potential">${stars(potStars(a))}</span></div>
     <div class="ratings">${ATTRS.map((x) => `<div class="rating" title="${esc(x.tip)}"><span>${x.label}</span><span class="bar"><i style="width:${r(x.k)}%"></i></span><span class="v">${r(x.k)}</span></div>`).join('')}</div>
+    <p class="muted phone" style="font-size:14px;margin:10px 0 0">Age ${a.age}, a flat 5K in about ${fmtTime(K.flat5k(a), 0)}.</p>
     <p class="muted" style="font-size:14px;margin:10px 0 0">Racing style: ${TACTIC[a.tactic].label} <button class="btn small ghost" data-act="tactic" style="margin-left:6px">Change</button></p>`);
 }
 /** @param {Career} c @param {K.MeetEntry} x @param {SchedEntry} e */
@@ -263,10 +285,10 @@ export function hub(app, c, flash, mp = null) {
   if (!mp && !c.mp && hubExtra) mp = hubExtra(app, c) ?? null;
   setCareerOwner(c.profile); setBookCareer(c); K.autoPlan(c);
   const W = weekOf(c);
-  app.page(`${bandHtml(c, W)}<div class="page"><div class="page-in hub"><div style="display:grid;gap:22px;align-content:start">${weekCard(c, W, flash, mp)}</div><div style="display:grid;gap:22px;align-content:start">${sideHtml(c, W)}</div></div></div>`, 'career-hub');
+  app.page(`${bandHtml(c, W)}<div class="page"><div class="page-in hub"><div style="display:grid;gap:22px;align-content:start">${weekCard(c, W, flash, mp)}</div><div class="${offSight()}" style="display:grid;gap:22px;align-content:start">${sideHtml(c, W)}</div></div></div>${weekBar(W.raceWeek && W.meet ? W.meet.name : 'Training week', weekNote(c, W), W.raceWeek ? '' : nextMeetLine(c), weekButtons(c, W, mp))}`, 'career-hub');
   if (flash) $opt('#flash')?.scrollIntoView({ block: 'nearest' });
-  if (W.pending) $$('.btn-row.pending button[data-act]').forEach((b) => { /** @type {HTMLButtonElement} */ (b).disabled = true; b.title = 'Decide about the injury or niggle first'; });
-  wireHub(app, c, W, mp);
+  if (W.pending) $$('.foot-b button[data-act]').forEach((b) => { /** @type {HTMLButtonElement} */ (b).disabled = true; b.title = 'Decide about the injury or niggle first'; });
+  wireHub(app, c, W, mp); wireFolds($('#scr-page'));
   if (W.iRace && !W.trk && !c.mp && !mp?.allWeeks) aheadMeet(c, (k) => K.meetSetup(k, meetOf(weekOf(k))));
   TUT.onHub(app, c, 'career', () => K.saveCareer(c));
 }
@@ -287,6 +309,7 @@ function wireHub(app, c, W, mp) {
     },
     click: (b) => {
       if (b.dataset.nav === 'home') return app.home();
+      if (b.dataset.to) return void $opt(b.dataset.to)?.scrollIntoView({ block: 'center' });
       if (TR.onClick(app, ctx, b, () => hub(app, c), { save })) return;
       const { niggle, rehab, act } = b.dataset;
       if (niggle) { if (isNiggleMode(niggle)) K.setNiggleMode(c, niggle); return hub(app, c); }
@@ -338,20 +361,20 @@ function tacticModal(app, c) {
 /** @param {App} app @param {Career} c @param {boolean} toMeet */
 function trainWeeks(app, c, toMeet) {
   const a = c.ath, f0 = { fit: a.fitness, fat: a.fatigue };
-  /** @type {{ gains: Record<string, number>, lines: Line[], news: string[], weeks: number, injured: number, healed: boolean, wlines: Line[], lastSrc: import('../game/careerWeek.js').WeekReport['src'] }} */
-  const acc = { gains: {}, lines: [], news: [], weeks: 0, injured: 0, healed: false, wlines: [], lastSrc: undefined };
+  /** @type {{ gains: Record<string, number>, lines: Line[], news: string[], weeks: number, injured: number, healed: boolean, wlines: Line[], lastSrc: import('../game/careerWeek.js').WeekReport['src'], ran: import('../game/workouts.js').Workout[] | undefined }} */
+  const acc = { gains: {}, lines: [], news: [], weeks: 0, injured: 0, healed: false, wlines: [], lastSrc: undefined, ran: undefined };
   let st;
   do {
-    const rep = K.advanceWeek(c); acc.weeks++; acc.wlines = TR.reportLines(c, rep); acc.lastSrc = rep.src;
+    const rep = K.advanceWeek(c); acc.weeks++; acc.wlines = TR.reportLines(c, rep); acc.lastSrc = rep.src; acc.ran = rep.workouts;
     for (const [k, v] of Object.entries(rep.gains)) acc.gains[k] = (acc.gains[k] ?? 0) + v;
-    for (const t of rep.events) acc.lines.push({ t });
-    acc.lines.push(...(rep.body ?? []));
+    for (const t of rep.events) acc.lines.push({ t, w: toMeet ? 1 : 2 });
+    acc.lines.push(...(rep.body ?? []).map((l) => ({ ...l, w: 3 })));
     if (rep.injured) acc.injured = rep.injured;
     acc.healed ||= !!rep.healed;
     st = K.nextWeek(c); acc.news.push(...(c.news ?? []));
   } while (toMeet && st === 'ok' && !acc.injured && !acc.healed && !c.ath.body.flare && K.weekNow(c).type !== 'meet');
   K.saveCareer(c);
-  const out = [...acc.wlines, ...gainLines({ gains: acc.gains, injured: 0, events: [], src: acc.weeks === 1 ? acc.lastSrc : undefined }), { t: `Fitness ${pct(f0.fit, 1.1)} → ${pct(a.fitness, 1.1)}, fatigue ${pct(f0.fat, 1.4)} → ${pct(a.fatigue, 1.4)}.`, k: a.fitness >= f0.fit ? 'good' : '' }, ...acc.lines, ...newsLines(acc.news)];
+  const out = [...acc.wlines, ...gainLines({ gains: acc.gains, injured: 0, events: [], workouts: acc.ran, src: acc.weeks === 1 ? acc.lastSrc : undefined }), { t: `Fitness ${pct(f0.fit, 1.1)} → ${pct(a.fitness, 1.1)}, fatigue ${pct(f0.fat, 1.4)} → ${pct(a.fatigue, 1.4)}.`, k: a.fitness >= f0.fit ? 'good' : '' }, ...acc.lines, ...newsLines(acc.news)];
   if (st === 'season-end') { seasonEnd(app, c, { title: 'Season over', lines: out }); return; }
   hub(app, c, { title: acc.weeks > 1 ? `${acc.weeks} weeks of training` : 'Week done', lines: out });
 }
@@ -365,7 +388,7 @@ function xcK(t, out) {
 /** @param {Career} c @param {Race} race @returns {Line[]} */
 function placeLines(c, race) {
   const P = race.runners.find((/** @type {import('./screenTypes.js').Runner} */ x) => x.ath.id === 'me');
-  if (P) return [{ t: `${ordinal(P.place)} of ${race.runners.length} in ${fmtTime(P.time)}.`, k: P.place <= 3 ? 'good' : '' }];
+  if (P) return [{ t: `${ordinal(P.place)} of ${race.runners.length} in ${fmtTime(P.time)}.`, w: 2.6, k: P.place <= 3 ? 'good' : '' }];
   const tl = c.tier === 'college' ? teamScores(race).find((t) => t.teamId === c.team.id) : null;
   return tl ? [{ t: `${c.team.name} placed ${ordinal(tl.place)} of ${teamScores(race).length} teams.` }] : [];
 }
@@ -452,7 +475,7 @@ function seasonEnd(app, c, flash) {
   bandPage(app, {
     crumbs: `${c.mp ? '' : '<button class="btn ghost small" id="s-menu">← Menu</button>'}<span class="tag">${esc(K.classLabel(c))}</span>`,
     title: seasonTitle(c, { trk, toTrack, indoor }), head: `<p class="lead">${esc(c.team.name)}, ${esc(fullName(c.ath))}</p>`, style: 'display:grid;gap:24px',
-    body: `${flash ? flashPanel(flash) : ''}${trk ? trackTable(rows) : xcTable(rows)}${line ? `<p>${line}</p>` : ''}${partHonorsPanel(c, c.season, part)}${bestsPanel(c, { season: true, part })}${bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries and niggles')}${trk ? trackRecordsPanel(c) : ''}<div class="btn-row">${seasonButtons(toIndoor, toTrack, indoor, nextLabelOf(c))}</div>`,
+    body: `${flash ? digestHtml(flash) : ''}${trk ? trackTable(rows) : xcTable(rows)}${line ? `<p>${line}</p>` : ''}${partHonorsPanel(c, c.season, part)}${bestsPanel(c, { season: true, part })}${bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries and niggles')}${trk ? trackRecordsPanel(c) : ''}<div class="btn-row">${seasonButtons(toIndoor, toTrack, indoor, nextLabelOf(c))}</div>`,
   });
   const goNext = once(() => nextSeason(app, c));
   const goTrack = once(() => eventPicker(app, c, { indoor: false, onDone: () => (c.wi < c.sched.length ? hub(app, c, { title: 'The track season', lines: [{ t: `${T.seasonEvents(c).map(eventName).join(' and ')}.`, k: 'good' }] }) : careerScreen(app, c)) }));

@@ -25,7 +25,9 @@ import * as TUT from './tutorial.js';
 import * as TM from '../game/managerTrack.js';
 import * as MT from './managerTrack.js';
 import * as HL from '../game/hsLeague.js';
-import { onPage, ask, q, val, flashHtml, logHtml, segButtons, or, plural, BIG, bandPage, panel, tabBar, tableHtml } from './pageKit.js';
+import { digestHtml, fold, wireFolds, weekBar, offSight } from './digest.js';
+import { active as tutOn } from '../game/tutorial.js';
+import { onPage, ask, q, val, logHtml, segButtons, or, plural, BIG, bandPage, panel, tabBar, tableHtml } from './pageKit.js';
 import { results } from './results.js';
 import { slotPicker } from './slots.js';
 import { runOut } from './runOut.js';
@@ -259,12 +261,19 @@ function hub(app, d, flash) {
   const rank = D.poll(d).findIndex((x) => 'me' in x) + 1, track = TM.inTrack(d);
   /** @type {import('./facts.js').Fact[]} */
   const facts = [['Division', DIVS[D.divOf(d)].label], ['Coach', d.coach], ...(d.tier === 'hs' ? [/** @type {import('./facts.js').Fact} */ (['State rank', ordinal(D.stateRank(d))])] : []), ['National rank', rank ? ordinal(rank) : 'Unranked'], ['Prestige', d.prestige], track ? ['Season', MT.partWord(d)] : ['Goal', d.goal.text]];
+  let standing = rank ? `${ordinal(rank)} in the country` : 'Unranked';
+  if (d.tier === 'hs') standing = `${ordinal(D.stateRank(d))} in the state`;
+  let title = D.inSummer(d) ? 'Summer training' : 'Training week';
+  const meet = raceWeek ? D.meetOf(e) : null;
+  if (meet) title = meet.name;
   bandPage(app, {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">${D.inSummer(d) ? `Summer before season ${d.season}, ${plural(-e.week, 'week')} to go` : `Season ${d.season}, week ${e.week}`}</span>${track ? `<span>${MT.partWord(d)}</span>` : ''}`,
     title: `<span class="swatch" style="background:${d.team.colors[0]};width:.62em;height:.62em;vertical-align:.02em;margin-right:.25em;border:2px solid #fff"></span>${esc(d.team.name)}`,
-    head: factsRow(facts), style: 'display:grid;gap:22px', screen: 'mgr-hub',
-    body: `${tabBar(tabNames(d), UI.tab)}${flash ? flashHtml(flash, ' id="flash" style="border-color:var(--ink);scroll-margin-top:12px"') : ''}<div id="tab-body">${(TABS[UI.tab] ?? historyTab)(d, e, raceWeek, skipped)}</div>`,
+    head: `<p class="lead phone">${standing}. ${esc(track ? `${MT.partWord(d)} season.` : d.goal.text)}</p><div class="mg-facts">${factsRow(facts)}</div>`, style: 'display:grid;gap:22px', screen: 'mgr-hub',
+    body: `${tabBar(tabNames(d), UI.tab)}${flash ? digestHtml(flash) : ''}<div id="tab-body">${(TABS[UI.tab] ?? historyTab)(d, e, raceWeek, skipped)}</div>${UI.tab === 'week' ? `<div class="phone">${panel('Program', factsRow(facts))}</div>` : ''}`,
+    foot: weekBar(title, weekNote(d, meet), '', weekButtons(d, raceWeek)),
   });
+  wireFolds(document);
   if (flash) q('#flash')?.scrollIntoView({ block: 'nearest' });
   if (raceWeek && !track) aheadMeet(d, (k) => D.meetSetup(k, /** @type {any} */ (D.current(k)).meet));
   const save = () => D.saveDynasty(d), ctx = mgCtx(d, UI.grp), again = () => hub(app, d);
@@ -286,6 +295,7 @@ function hub(app, d, flash) {
     click: (b, ev) => {
       if (b.dataset.nav === 'home') return app.home();
       if (b.dataset.tab) { UI.tab = b.dataset.tab; return again(); }
+      if (b.dataset.to) { if (UI.tab !== 'week') { UI.tab = 'week'; again(); } return q(b.dataset.to)?.scrollIntoView({ block: 'center' }); }
       if (TR.onClick(app, ctx, b, again, { save })) return;
       if (MT.onEntryClick(d, b)) { save(); return again(); }
       if (onHubClick(d, b)) { save(); return again(); }
@@ -429,13 +439,13 @@ function talkLine(d, race) {
   return [{ t: `${up.length ? `${up.join(', ')} ran lifted by the talk` : 'The talk did little'}${dn.length ? `. ${dn.join(', ')} tightened up` : ''}.`, k: dn.length > up.length ? 'bad' : 'good' }];
 }
 /** @typedef {Record<'sore' | 'settled' | 'freelance' | 'risers' | 'injuries' | 'returns' | 'fedUp' | 'quit', Ath[] | undefined>} Rep */
-/** @type {[keyof Rep, (a: Ath) => string, string][]} */
+/** (the last: how much it matters, ui/digest.js) @type {[keyof Rep, (a: Ath) => string, string, number][]} */
 const REP_LINES = [
-  ['sore', (a) => `${fullName(a)} has a sore ${a.sore}.`, 'bad'],
-  ['settled', (a) => `${fullName(a)} is fine again.`, 'good'],
-  ['freelance', (a) => `${fullName(a)} ran the easy days too fast again.`, 'bad'],
-  ['fedUp', (a) => `${fullName(a)} is fed up with the training. Ease off or they may quit.`, 'bad'],
-  ['quit', (a) => `${fullName(a)} quit the team.`, 'bad'],
+  ['sore', (a) => `${fullName(a)} has a sore ${a.sore}.`, 'bad', 3],
+  ['settled', (a) => `${fullName(a)} is fine again.`, 'good', 1],
+  ['freelance', (a) => `${fullName(a)} ran the easy days too fast again.`, 'bad', 1],
+  ['fedUp', (a) => `${fullName(a)} is fed up with the training. Ease off or they may quit.`, 'bad', 3],
+  ['quit', (a) => `${fullName(a)} quit the team.`, 'bad', 3],
 ];
 /**
  * The summer's bad news, once each: a line that came up week after week (a freelancer running the
@@ -456,10 +466,13 @@ export function summerLines(lines, weeks) {
 /** @param {Rep} rep @param {Dynasty} d @returns {Line[]} */
 function weekLines(rep, d) {
   /** @type {Line[]} */
-  const L = [...CO.workoutNotes(d, (/** @type {string} */ id) => fullName(D.rosterAth(d, id)))];
-  for (const [k, t, tone] of REP_LINES) for (const a of rep[k] ?? []) L.push({ t: t(a), k: tone });
+  const L = CO.workoutNotes(d, (/** @type {string} */ id) => fullName(D.rosterAth(d, id))).map((/** @type {Line} */ l) => ({ ...l, w: 0 }));
+  // (several sore at once are one line)
+  const sore = rep.sore ?? [], many = sore.length > 1;
+  if (many) L.push({ t: `Sore: ${sore.map((a) => `${shortName(a)} (${a.sore})`).join(', ')}.`, k: 'bad', w: 3 });
+  for (const [k, t, tone, w] of REP_LINES) if (k !== 'sore' || !many) for (const a of rep[k] ?? []) L.push({ t: t(a), k: tone, w });
   const risers = rep.risers ?? [];
-  if (risers.length) L.push({ t: `Improving: ${risers.slice(0, 6).map(shortName).join(', ')}${risers.length > 6 ? ` and ${risers.length - 6} more` : ''}.`, k: 'good' });
+  if (risers.length) L.push({ t: `Improving: ${risers.slice(0, 6).map(shortName).join(', ')}${risers.length > 6 ? ` and ${risers.length - 6} more` : ''}.`, k: 'good', w: 2 });
   for (const a of rep.injuries ?? []) L.push({ t: `${fullName(a)} is hurt, out ${plural(a.injury, 'week')}.`, k: 'bad' });
   for (const a of rep.returns ?? []) L.push({ t: `${fullName(a)} is back.`, k: 'good' });
   L.push(.../** @type {{ news?: Line[] }} */ (/** @type {unknown} */ (rep)).news ?? []);
@@ -498,6 +511,12 @@ function weekButtons(d, raceWeek) {
   if (raceWeek) return `<button class="btn go" data-act="watch" ${BIG}>Coach the race</button><button class="btn" data-act="sim">Simulate it</button>`;
   return `<button class="btn dark" data-act="train" ${BIG}>Train this week</button>${D.inSummer(d) ? '<button class="btn" data-act="summer">Train through the summer</button>' : ''}`;
 }
+/** What waits for you this week, each a tap from it, for the bar at the bottom ('' when nothing does). @param {Dynasty} d @param {XMeet | null} meet the week's, if you race it */
+function weekNote(d, meet) {
+  const to = (/** @type {string} */ sel, /** @type {string} */ t) => `<button type="button" class="foot-to" data-to="${sel}">${t}</button>`;
+  const sore = d.roster.filter((/** @type {Ath} */ a) => a.sore && !a.injury && a.load !== 'easy').length, ev = CE.eventOf(d);
+  return `${ev && CE.eventCard(d, ev) ? to('#ask', 'A question for you') : ''}${sore ? to('#sore', `${sore} sore`) : ''}${meet?.champ && !CO.talkFor(d) ? to('#talk', 'Team talk') : ''}`;
+}
 /** @param {Dynasty} d */
 function sevenPanel(d) {
   const seven = sevenOf(d), avg = seven.length ? seven.reduce((s, a) => s + freshness(a), 0) / seven.length : 0;
@@ -509,10 +528,14 @@ function weekTab(d, e, raceWeek, skipped) {
   const meet = D.meetOf(e), g = UI.grp, v = g === 'v', plan = CO.planOf(d, g), rw = raceWeek && v;
   const wk = W.buildWeek(plan, { raceWeek: rw, through: plan.through }), notes = d.log.slice(0, 8);
   const grps = [['v', `Varsity, ${d.lineup.length}`], ['jv', `JV, ${d.roster.length - d.lineup.length}`]];
+  const r = D.weekRisk(d);
   return `<div class="hub"><div class="week-card">${TUT.link('manager')}${weekHead(d, e, raceWeek, skipped)}${eventCard(d)}${raceWeek && meet?.champ ? talkCard(d) : ''}${soreCard(d)}
-    <div class="tplan" style="margin-top:14px">${TR.seasonStrip(d)}<div class="seg grp-tabs">${grps.map(([k, l]) => `<button data-grp="${k}" class="${g === k ? 'on' : ''}">${l}</button>`).join('')}</div>${TR.planEditor(mgCtx(d, g), wk, { raceWeek: rw, champ: !!meet?.champ, label: v ? "The racing seven's week" : "Everyone else's week" })}</div>
-    <div class="muted" style="font-size:14px" id="risk">${riskLine(d)}</div><div class="btn-row" style="margin-top:16px">${weekButtons(d, raceWeek)}</div></div>
-    <div style="display:grid;gap:18px;align-content:start">${TM.inTrack(d) ? MT.entriesPanel(d) + MT.listPanel(d) : ''}${sevenPanel(d)}${teamWorkoutPanel(d)}<div><h3 style="font-size:22px;margin-bottom:8px">Notebook</h3>${logHtml(notes.map((/** @type {{ kind: string, text: string }} */ l) => ({ t: l.text, k: l.kind })))}</div></div></div>`;
+    <div class="seg grp-tabs" style="margin-top:14px">${grps.map(([k, l]) => `<button data-grp="${k}" class="${g === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <p class="wk-plan">${esc(TR.planLine(plan))} <span class="muted">${d.auto ? "Coach's plan" : 'Your own plan'}.</span></p>
+    ${TR.weekGrid(wk)}${r >= 0.06 ? `<p class="wk-fit warn">${riskLine(d)}</p>` : ''}
+    ${fold('team', 'Change the week', `<div class="tplan">${TR.seasonStrip(d)}${TR.planEditor(mgCtx(d, g), wk, { raceWeek: rw, champ: !!meet?.champ, label: v ? "The racing seven's week" : "Everyone else's week" })}</div>
+    <div class="muted" style="font-size:14px" id="risk">${riskLine(d)}</div>`, tutOn(d))}</div>
+    <div class="${offSight()}" style="display:grid;gap:18px;align-content:start">${TM.inTrack(d) ? MT.entriesPanel(d) + MT.listPanel(d) : ''}${sevenPanel(d)}${teamWorkoutPanel(d)}<div><h3 style="font-size:22px;margin-bottom:8px">Notebook</h3>${logHtml(notes.map((/** @type {{ kind: string, text: string }} */ l) => ({ t: l.text, k: l.kind })))}</div></div></div>`;
 }
 
 /** @param {Ath} a */
@@ -529,20 +552,20 @@ function talkCard(d) {
   const n = new Map();
   for (const a of sevenOf(d)) n.set(a.pers, (n.get(a.pers) ?? 0) + 1);
   const mix = [...n].map(([p, c]) => { const P = /** @type {Pers} */ (PERS[p]); return `${c} ${c > 1 ? P.many : P.label.toLowerCase()}`; }).join(', ');
-  return `<div class="decide"><span class="label">Team talk</span><p>${esc(mix)}</p><div class="dopts three">${Object.entries(TALKS).map(([t, o]) => `<button class="plan ${k === t ? 'on' : ''}" data-talk="${t}"><b>${esc(o.label)}</b><span>${esc(o.sub)}</span></button>`).join('')}</div></div>`;
+  return `<div class="decide" id="talk"><span class="label">Team talk</span><p>${esc(mix)}</p><div class="dopts three">${Object.entries(TALKS).map(([t, o]) => `<button class="plan ${k === t ? 'on' : ''}" data-talk="${t}"><b>${esc(o.label)}</b><span>${esc(o.sub)}</span></button>`).join('')}</div></div>`;
 }
 /** This week's question (game/coachEvents.js): two answers, and leaving it is a no. @param {Dynasty} d */
 function eventCard(d) {
   const ev = CE.eventOf(d), c = ev && CE.eventCard(d, ev);
   if (!c) return '';
   const opt = (/** @type {string} */ k, /** @type {[string, string]} */ [b, sub]) => `<button class="plan" data-ev="${k}"><b>${esc(b)}</b><span>${esc(sub)}</span></button>`;
-  return `<div class="decide"><span class="label">${esc(c.label)}</span><p>${esc(c.text)} <span class="muted">Leave it and it's a no.</span></p><div class="dopts">${opt('yes', c.yes)}${opt('no', c.no)}</div></div>`;
+  return `<div class="decide" id="ask"><span class="label">${esc(c.label)}</span><p>${esc(c.text)} <span class="muted">Leave it and it's a no.</span></p><div class="dopts">${opt('yes', c.yes)}${opt('no', c.no)}</div></div>`;
 }
 /** @param {Dynasty} d */
 function soreCard(d) {
   const sore = d.roster.filter((/** @type {Ath} */ a) => a.sore && !a.injury);
   if (!sore.length) return '';
-  return `<div class="decide"><span class="label">Sore runners</span>${sore.map((/** @type {Ath} */ a) => `<div class="sore-row"><span><b>${esc(fullName(a))}</b>, sore ${esc(a.sore)}</span><button class="btn small ${a.load === 'easy' ? 'dark' : ''}" data-ease="${a.id}">${a.load === 'easy' ? 'Easing off ✓' : 'Ease off'}</button></div>`).join('')}</div>`;
+  return `<div class="decide" id="sore"><span class="label">Sore runners</span>${sore.map((/** @type {Ath} */ a) => `<div class="sore-row"><span><b>${esc(fullName(a))}</b>, sore ${esc(a.sore)}</span><button class="btn small ${a.load === 'easy' ? 'dark' : ''}" data-ease="${a.id}">${a.load === 'easy' ? 'Easing off ✓' : 'Ease off'}</button></div>`).join('')}</div>`;
 }
 /** @typedef {import('../game/coaching.js').WorkoutRow} TwRow */
 /** @typedef {import('../game/coaching.js').GroupSheet} TwGroup */
