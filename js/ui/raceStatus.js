@@ -117,7 +117,10 @@ function status(c, P, cs) {
   if (ctrlOf(P).auto) st.push('<span>Auto-pace</span>');
   if (ctrlOf(P).follow) st.push('<span>Following</span>');
   // a moment answered (sim/moments.js): the move you went with, the kick
-  if (P.cover && !ctrlOf(P).auto) st.unshift(`<span class="kick">With ${esc(shortName(P.cover.who.ath))}'s move</span>`);
+  if (P.cover && !ctrlOf(P).auto) {
+    const nm = esc(shortName(P.cover.who.ath));
+    st.unshift(`<span class="kick">${P.cover.from == null ? `With ${nm}'s move` : `Going after ${nm}`}</span>`);
+  }
   if (ctrlOf(P).kick) st.unshift('<span class="kick">Kicking for home, Ease to stop</span>');
   return st;
 }

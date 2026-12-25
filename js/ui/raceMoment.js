@@ -2,7 +2,7 @@
 // what's happening, yes (Y) and no (X), and a bar for the time left. It goes by itself when the
 // moment passes; nothing waits on it.
 
-import { esc, clamp } from '../util.js';
+import { esc, clamp, ordinal } from '../util.js';
 import { shortName } from '../sim/athlete.js';
 import { answerMoment } from '../sim/moments.js';
 import { $, $opt } from './screenTypes.js';
@@ -23,6 +23,12 @@ const him = (a) => (a.sex === 'F' ? 'her' : 'him');
 /** @param {string} yes @param {string} no */
 const btns = (yes, no) => `<div class="mo-b"><button class="cbtn on" data-mo="yes">${yes}<kbd>Y</kbd></button><button class="cbtn" data-mo="no">${no}<kbd>X</kbd></button></div>`;
 
+const NTH = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'];
+/** the one to beat: who decides the team race @param {import('../sim/moments.js').One} x @param {Runner} o */
+function oneText(x, o) {
+  const team = esc(o.team?.name ?? 'Their'), whose = o.team ? `${team}'${team.endsWith('s') ? '' : 's'}` : team, n = NTH.at(x.n - 1), man = o.ath.sex === 'F' ? 'woman' : 'man';
+  return `<b>${whose} ${n && x.n > 0 ? `${n} ${man}` : 'runner'}</b> is ${Math.max(5, Math.round(x.gap / 5) * 5)} m ahead.<br>Pass ${esc(shortName(o.ath))} and your team goes up to ${ordinal(x.to)}.`;
+}
 /** @param {Moment} m @param {Runner} P @param {Assist} assist */
 function cardHtml(m, P, assist) {
   const o = m.who, nm = o ? `<b>${esc(shortName(o.ath))}</b>` : '';
@@ -35,6 +41,7 @@ function cardHtml(m, P, assist) {
     const cost = e && assist !== 'none' ? `<small>Attacking it: about ${Math.max(1, Math.round(e.saved))} s quicker up it, for ${Math.max(1, Math.round(e.cost * 100))}% of your reserve.</small>` : '';
     return `<p><b>${esc(h.name)}</b> ahead: ${Math.round(h.len / 10) * 10} m, up ${Math.round(h.rise)} m.${cost ? `<br>${cost}` : ''}</p>${btns('Attack it', 'Run it even')}<i class="mo-t"></i>`;
   }
+  if (m.k === 'one' && o && m.one) return `<p>${oneText(m.one, o)}</p>${btns(`Go and get ${him(o.ath)}`, 'Own race')}<i class="mo-t"></i>`;
   if (m.k === 'pack' && o) return `<p>Teammate ${nm} is on your shoulder.</p>${btns(`Bring ${him(o.ath)}`, 'Own race')}<i class="mo-t"></i>`;
   const why = assist === 'full' ? ', and your reserve lasts a sprint from here' : '';
   return `<p><span class="mo-d"></span> m to go${why}.</p>${btns('Kick for home', 'Not yet')}`;
@@ -79,10 +86,12 @@ export class MomentCard {
     if (this.wide) { this.a = a; this.b = b; }
     bar.style.width = `${left * 100}%`;
   }
-  /** A tap or Y (yes) or X (no), while the card is up. @param {Race} race @param {Runner} P @param {boolean} yes */
+  /** A tap or Y (yes) or X (no), while the card is up. Who you've gone after, if it was the one to beat. @param {Race} race @param {Runner} P @param {boolean} yes @returns {Runner | null} */
   answer(race, P, yes) {
-    if (!P.moment || !this.el) return;
+    const m = P.moment;
+    if (!m || !this.el) return null;
     answerMoment(race, P, yes);
     this.clear();
+    return m.k === 'one' && yes ? m.who : null;
   }
 }

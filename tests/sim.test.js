@@ -235,6 +235,7 @@ await import('./guillotine.test.js');
 await import('./sameRace.test.js');
 await import('./raceWarm.test.js');
 await import('./hudTurn.test.js');
+await import('./between.test.js');
 await import('./guillotineNet.test.js');
 // your rival in a race (game/raceRival.js)
 await import('./raceRival.test.js');
@@ -270,6 +271,20 @@ await import('./hold.test.js');
 await import('./still.test.js');
 // the courses folded by region (ui/courseFold.js)
 await import('./courseFold.test.js');
+// a runner retires, and their old high school wants a coach (game/oldSchool.js)
+await import('./oldSchool.test.js');
+// a coaching summer: three to pick from, and everyone who is sore eased off at once (game/coaching.js)
+await import('./summer.test.js');
+// who decides a close team race (sim/moments.js)
+await import('./oneToBeat.test.js');
+// the bus home: a runner has a word after a race that hurt (game/busHome.js)
+await import('./busHome.test.js');
 // last week's report cut short, what needs you never put away
 await import('./digest.test.js');
 await import('./carryOn.test.js');
+await import('./goal.test.js');
+await import('./trial.test.js');
+await import('./asks.test.js');
+await import('./proLife.test.js');
+// the courses folded by region (ui/courseFold.js)
+await import('./courseFold.test.js');
