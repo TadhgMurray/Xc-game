@@ -13,7 +13,7 @@ import { placeLandmarks } from './landmarks.js';
 import { trackProps } from './stadium.js';
 import { ovalOf, bankLift, bankAmount } from '../data/oval.js';
 import { chaseGround, chaseItems, runnerShift } from './steeple.js';
-import { ChaseScenery } from './chaseScenery.js';
+import { ChaseScenery, groundTiles } from './chaseScenery.js';
 import { chasePlanSteps } from './chasePlan.js';
 import { backdrop } from './chaseBaked.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
@@ -238,6 +238,7 @@ export class ChaseView {
     if (this.indoor) this.hall = this.buildHall();
     this.lms = placeLandmarks(course, this);
     yield;
+    if (!course.track) yield* groundTiles(sc);
     this.scn = course.track ? null : new ChaseScenery(this); // cross country: ground, sky and race-day scenery
     // the track's trees (cross country trees are the scenery's own)
     if (this.scn) yield* this.scn.loadTreeSteps(sc.treeKinds);
@@ -883,11 +884,11 @@ export class ChaseView {
         const r = g.next();
         if (r.done) { this._bs = undefined; break; }
         // (waiting on the worker: the sky and the tree lines meanwhile, which don't need what it makes)
-        if (r.value === WAIT) { this.warmScn(t0); break; }
+        if (r.value === WAIT) { this.warmScn(t0, 40); break; } // (nothing else to do this frame: most of it)
       }
       return false;
     }
-    if (this.scn && !this.warmScn(performance.now())) return false;
+    if (this.scn && !this.warmScn(performance.now(), 24)) return false;
     if (!this.glWarm) { // the 3D ground's meshes, before the first frame
       this.glWarm = this.glOn(true)?.more(20) ?? true;
       if (this.glWarm) restWorkers();
@@ -972,15 +973,15 @@ export class ChaseView {
   /** the scenery's pictures the first frame needs (the sky a cloud at a time, the tree lines), as many as fit a few
    * milliseconds from t0: true once they're all made. (For a picture this size: the bar below it grows while they are
    * being made, with a team's runners in it, and what was made for the old size the first frame made again, at once.)
-   * @param {number} t0 */
-  warmScn(t0) {
+   * @param {number} t0 @param {number} [ms] how many */
+  warmScn(t0, ms = 16) {
     const sc = this.sc, scn = this.scn, Hv = sc.H - sc.insetBottom, size = `${sc.W}:${Hv}`;
     if (!scn) return true;
     const last = /** @type {string | undefined} */ (this.warmFor);
     if (last !== size) { this.warmFor = size; this.warmed = false; scn.warmG = undefined; }
     if (this.warmed) return true;
     this.lens(sc.W, Hv);
-    while (!(this.warmed = scn.warm(Hv)) && performance.now() - t0 < 16);
+    while (!(this.warmed = scn.warm(Hv)) && performance.now() - t0 < ms);
     return this.warmed;
   }
   /** the lens for a picture W wide with Hv of it in view, aimed by setCamera @param {number} W @param {number} Hv */

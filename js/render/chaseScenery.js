@@ -12,14 +12,12 @@
 // All detail is seeded from its place on the course (no flicker); what is the same every frame
 // is drawn once (chaseBaked.js).
 
-import { GRASS_GL } from './copyTest.js';
-import { grassOf } from './grassGL.js';
 import { onGround, trackAt, trackColor } from './xcTracks.js';
 import { onGrass } from './dayPlaces.js';
 import { clamp, mix, shade, rgba, RNG, hashStr } from '../util.js';
 import { PxBatch, pxChaseStrip, rnd as H1 } from './pixelGround.js';
-import { cached, lookKey } from './bakeCache.js';
-import { AUTUMN, TP, TPPM, makeTiles, skyPanoSteps, lines, treeSprites, treeSpriteSteps } from './chaseBaked.js';
+import { cached, cachedSteps, lookKey } from './bakeCache.js';
+import { AUTUMN, TP, TPPM, makeTiles, tileSteps, skyPanoSteps, lineSteps, treeSprites, treeSpriteSteps } from './chaseBaked.js';
 import { underTent, barrier, startArch } from './chaseProps.js';
 import { PROJ, SIDE, courseClearGrid } from './sceneryShared.js';
 import { behindTall, tallNear } from './structures.js';
@@ -144,6 +142,23 @@ export function raceDayLayout(g) {
   return things;
 }
 
+/** what's baked for a course and style is kept under @param {View['sc']} sc */
+const bakedKey = (sc) => `${lookKey(sc.course)}|${sc.style}|${sc.gfx}|${sc.dpr}`;
+/** the ground's tiles for it made ahead, one a step, each put on the picture's own canvas as a pattern once, unseen: a tile
+ * is only painted when first used, and the lot at once was a sixth of a second on a slow phone
+ * @param {View['sc']} sc @returns {Generator<unknown, void>} */
+export function* groundTiles(sc) {
+  yield* cachedSteps(`tiles|${bakedKey(sc)}`, function* () {
+    const g = tileSteps(sc.theme, sc.gfx === 'real', hashStr(sc.course.id));
+    for (;;) {
+      const n = g.next();
+      if (n.done) return n.value;
+      sc.ctx.createPattern(n.value, 'repeat');
+      yield;
+    }
+  });
+}
+
 /** tufts()'s bases, kept from row to row @type {Basis} */ const MID = { x: 0.5, y: 0.5, ux: 0.5, uy: 0.5, vx: 0.5, vy: 0.5, d: 0.5, k: 0.5, s: 0.5, off: 0.5 };
 /** @type {Basis} */ const MID2 = { ...MID };
 const VY = new Float64Array(3);
@@ -180,7 +195,7 @@ export class ChaseScenery {
     /** the venue's ground from above, where it has a map of it */
     this.aerial = aerialWorld(sc.course, sc.race.plan);
     // what's baked once for a course and style, and kept for the next race there (bakeCache.js)
-    this.bk = `${lookKey(sc.course)}|${sc.style}|${sc.gfx}|${sc.dpr}`;
+    this.bk = bakedKey(sc);
     const T = cached(`tiles|${this.bk}`, () => makeTiles(this.th, this.real, this.seed));
     /** @type {Record<string, CanvasPattern>} */ this.pat = {};
     for (const k in T) this.pat[k] = /** @type {CanvasPattern} */ (sc.ctx.createPattern(T[k], 'repeat'));
@@ -631,7 +646,7 @@ export class ChaseScenery {
     for (let k = 1; k <= 3; k++) {
       this.warmK = k;
       if (k === 1 && this.sc.course.weather !== 'fog') yield* skyPanoSteps(this, this.cv.F, Hv);
-      else lines(this, Hv, k === 3 ? 1 : 0);
+      else yield* lineSteps(this, Hv, k === 3 ? 1 : 0);
       yield;
     }
     this.warmK = 4;
@@ -782,8 +797,6 @@ export class ChaseScenery {
   tufts(ctx, clipY) {
     const cv = this.cv, th = this.th, cs = cv.cs ?? 0, D = this.sc.track.D, real = this.real, W = this.sc.W, tr = this.sc.track;
     const P = [new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()];
-    const G = GRASS_GL && cv.glv ? grassOf(cv.glv) : null;
-    G?.begin(ctx);
     let lw = 1;
     const tall = tallNear(cv.tall, cv.cam, 80); // (most often none)
     const { x: camX, y: camY, z: camZ } = cv.cam, { cy_, sy_, cp_, sp_, F, cx, cyS } = cv;
@@ -817,7 +830,6 @@ export class ChaseScenery {
           let e = V[o + 13];
           for (let j = 0; j < nb; j++, e += 3) {
             const lean = B[e] * L * 0.7 + B[e + 1] * L * 0.3, bx = x + (j - nb / 2) * 0.012 * kt;
-            if (G) { G.mark(kind, 0, bx, y, bx + lean * 0.3, y - L * 0.6, bx + lean, y - L * B[e + 2]); continue; }
             path.moveTo(bx, y);
             path.quadraticCurveTo(bx + lean * 0.3, y - L * 0.6, bx + lean, y - L * B[e + 2]);
           }
@@ -828,23 +840,15 @@ export class ChaseScenery {
         const v = vy[g];
         if (kind < 7) { // a leaf (filled, so closed without saying so: closePath was a tenth of the whole frame's time)
           const e = V[o + 13], ca = B[e] * r, sa = B[e + 1] * r, sq = clamp(Math.abs(v) / Math.max(1, k) * 2, 0.35, 0.8);
-          if (G) { G.mark(kind, 1, x + ca, y + sa * sq, x - sa * 0.45, y + ca * 0.45 * sq, x - ca, y - sa * sq, x + sa * 0.45, y - ca * 0.45 * sq); continue; }
           path.moveTo(x + ca, y + sa * sq); path.lineTo(x - sa * 0.45, y + ca * 0.45 * sq); path.lineTo(x - ca, y - sa * sq);
           path.lineTo(x + sa * 0.45, y - ca * 0.45 * sq);
         } else { // a clod or a stone, its shadow side
-          if (G) { G.stone(kind, x, y, r, r * clamp(Math.abs(v) / Math.max(1, k) * 2.2, 0.3, 0.7)); continue; }
           path.moveTo(x + r, y); // a new subpath, or it joins the last stone with a line
           path.ellipse(x, y, r, r * clamp(Math.abs(v) / Math.max(1, k) * 2.2, 0.3, 0.7), 0, 0, TAU);
         }
       }
     }
     const g = th.rough;
-    if (G) {
-      ctx.lineWidth = lw * (real ? 1 : 1.5); // (never under an art pixel: scene.js artCanvas)
-      G.draw([shade(g, real ? -0.17 : -0.2), shade(g, -0.1), mix(g, '#f1edc0', 0.3), mix(g, '#d9c26a', 0.5), '#8a5a2c', '#b07a36', '#6e4a2a',
-        shade(th.dirt, -0.12), mix(th.dirt, '#fff2d6', 0.12)], ctx.lineWidth);
-      return;
-    }
     ctx.lineCap = 'round'; ctx.lineWidth = lw * (real ? 1 : 1.5);
     // half see-through, so each takes the ground's own color under it (solid, in the theme's one grass color, over the
     // photograph's ground they read as dark specks, dirt scattered on the grass)

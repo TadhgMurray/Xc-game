@@ -23,6 +23,7 @@ import { leagueEntry } from './league.js';
 import { loadProfiles, activeProfile } from '../game/profiles.js';
 import { publicId } from './profile.js';
 import { browseRaces, quickJoin } from './browse.js';
+import { findBox, findCourses, foundLine } from './courseFind.js';
 import { onPage, q, val, kitDot, kitButtons, segButtons, or, bandPage } from './pageKit.js';
 import { teamsBlock, editTeams, teamPicker, teamsFact, groupByTeam, moveBox, teamDot, teamsOf } from './lobbyTeams.js';
 
@@ -400,13 +401,20 @@ function rulesRows(S, s, seg) {
   if (!s.cuts) return rows;
   return `${rows}<div><span class="label">Cuts</span>${seg('cuts', Object.entries(CUT_RULES).map(([k, r]) => [k, r.label]), s.cuts)}<p class="muted mp-small" id="lb-cuts">${cutsLine(s, /** @type {Player[]} */ (S.list()))}</p></div>`;
 }
+/** the courses that fit what's typed in the search, to tap @param {string} find */
+function foundCourses(find) {
+  const found = findCourses(find), all = found ? COURSES.filter((c) => found.has(c.id)) : [], some = all.slice(0, 8);
+  const rest = all.length > some.length ? `<span class="muted mp-small">and ${all.length - some.length} more</span>` : '';
+  return found && !found.size ? `<span class="muted mp-small">${esc(foundLine(find, found))}</span>`
+    : some.map((c) => `<button class="chip" data-v="${c.id}">${esc(c.name)}</button>`).join('') + rest;
+}
 /** @param {HostSession} S */
 function setupHtml(S) {
   const s = setupOf(S.lobby), trk = s.kind === 'track', tier = DIVISIONS[s.div].tier, c = courseById(s.place);
   const seg = (/** @type {string} */ k, /** @type {ReadonlyArray<readonly [string | number, string]>} */ opts, /** @type {string | number} */ on) => `<div class="seg" data-s="${k}">${segButtons(opts, on)}</div>`;
   return `<div class="mp-set">
     <div>${seg('kind', [['xc', 'Cross country'], ['track', 'Track']], trk ? 'track' : 'xc')}</div>
-    <div><label class="label" for="lb-place">${trk ? 'Stadium' : 'Course'}</label><select id="lb-place">${(trk ? TRACKS : COURSES).map((x) => `<option value="${x.id}" ${x.id === s.place ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+    <div><label class="label" for="lb-place">${trk ? 'Stadium' : 'Course'}</label><select id="lb-place">${(trk ? TRACKS : COURSES).map((x) => `<option value="${x.id}" ${x.id === s.place ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>${trk ? '' : `<div class="cfind">${findBox('lb-find')}</div><div class="chips small" data-s="place" id="lb-found"></div>`}</div>
     <div><span class="label">Division</span>${seg('div', Object.entries(DIVISIONS).map(([k, d]) => [k, esc(d.short)]), s.div)}</div>
     ${trk ? `<div><span class="label">Event</span>${seg('ev', eventsFor(tier, c).map((d) => [d, evShort(d)]), s.ev)}</div>` : ''}
     <div><span class="label">Field</span>${seg('field', onlineFields(tier, trk, c).map((f) => [f.k, esc(f.label)]), s.field)}${s.field === 'people' ? '<p class="muted mp-small">No computer runners: just the people here.</p>' : ''}</div>
@@ -546,9 +554,14 @@ function hostLobby(app, S, note = '') {
     const t = /** @type {HTMLInputElement} */ (e.target);
     if (t.id === 'lb-place') change('place', t.value); else T.change(t);
   };
+  page.onkeydown = (e) => {
+    if (e.key !== 'Enter' || /** @type {HTMLElement} */ (e.target).id !== 'lb-find') return;
+    e.preventDefault(); q('#lb-found [data-v]')?.click();
+  };
   page.oninput = (e) => {
     const t = /** @type {HTMLInputElement} */ (e.target), u = ui(S);
     if (t.id === 'lb-name') typedName(S, me);
+    if (t.id === 'lb-find') return setHtml(q('#lb-found'), foundCourses(t.value));
     if (T.input(t)) return;
     if (t.id !== 'lb-lname') return;
     clearTimeout(u.lnameT);

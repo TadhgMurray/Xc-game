@@ -164,6 +164,7 @@ await import('./flash.test.js');
 await import('./pixelPeople.test.js');
 // the screens' markup helpers: fact rows and the race console's status lines
 await import('./ui.test.js');
+await import('./courseFind.test.js');
 // runner names: the pools, no repeats in a field, no famous runners, old saves keep their names
 await import('./names.test.js');
 // the game's words: no stock phrases or exclamation marks, plain race commentary
