@@ -8,7 +8,7 @@ import { clamp } from '../util.js';
 import { solveGround, agreeSteps, meshZ } from './ground.js';
 import { gridLodSteps } from './groundLod.js';
 import { treeGeometry } from './lidar.js';
-import { roadGeom, bldGeom } from './chaseRoads.js';
+import { roadGeom, bldGeom, waterGeom } from './chaseRoads.js';
 
 const S = 13; // numbers a corner (chaseGL.js)
 
@@ -170,13 +170,13 @@ export function* nearField({ X, Y, hwL, lap, wd }, G) {
 /**
  * The roads and buildings around the course (chaseRoads.js) on the one ground as its mesh is drawn.
  * @param {import('./lidar.js').OsmFeat} osm @param {import('./ground.js').Ground} G
- * @returns {Generator<void, { R: ReturnType<typeof roadGeom>, B: ReturnType<typeof bldGeom> }>}
+ * @returns {Generator<void, { R: ReturnType<typeof roadGeom>, B: ReturnType<typeof bldGeom>, W: ReturnType<typeof waterGeom> | null }>}
  */
 export function* osmGeom(osm, G) {
   const hz = (/** @type {number} */ x, /** @type {number} */ y) => meshZ(G, x, y);
   const R = roadGeom(osm, hz);
   yield;
-  return { R, B: bldGeom(osm, hz) };
+  return { R, B: bldGeom(osm, hz), W: osm.water?.length ? waterGeom(osm.water, hz) : null };
 }
 
 /**
