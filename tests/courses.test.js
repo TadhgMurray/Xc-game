@@ -126,7 +126,7 @@ test('the newer courses are calibrated to real winning times', () => {
 // do: no bend so tight that the course's edges fold back on themselves or jump from one meter
 // to the next, which would make runners there skip across the screen.
 test('the re-traced courses have no folds or jumps in their plans', () => {
-  for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'rimrock', 'westwindsor', 'watts', 'agripark', 'mis', 'griak', 'bowdoin', 'wakemed', 'chamberscreek', 'capdecouverte', 'wickham', 'plouay', 'atapuerca']) {
+  for (const id of ['lehigh', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'rimrock', 'westwindsor', 'watts', 'agripark', 'mis', 'griak', 'bowdoin', 'wakemed', 'chamberscreek', 'capdecouverte', 'wickham', 'plouay', 'trentham', 'atapuerca']) {
     const course = courseById(id), div = ['lehigh', 'panorama', 'tomsawyer', 'rimrock', 'westwindsor', 'watts', 'agripark', 'griak', 'chamberscreek'].includes(id) ? 'colM' : ['woodward', 'detweiller', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'mis', 'bowdoin', 'wakemed', 'wickham'].includes(id) ? 'hsB' : 'proM';
     const f = makeField(new RNG(3), { divKey: div, nTeams: 5, level: 60 });
     const P = new Race({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('pro'), seed: 1, weather: false }).plan;
@@ -303,4 +303,16 @@ test("Plouay: the 2018 French championships' distances, loops and source", () =>
   // the 2018 race (33:38) was run in steady rain and mud; the course is set for an ordinary day
   const k = champWinner('plouay', 'proM', null, 88) / 2018;
   assert.ok(k > 0.89 && k < 0.97, `${k.toFixed(3)} of the 2018 winning time`);
+});
+
+test("Trentham: the 2026 New Zealand Secondary Schools loop, whole laps only", () => {
+  const c = courseById('trentham');
+  assert.equal(c.lap, 2000);
+  for (const d of ['hsB', 'hsG', 'colM', 'colW', 'proM', 'proW']) assert.equal(raceDistance(c, d) % 2000, 0, `${d} starts on the start line`);
+  assert.deepEqual(['hsB', 'hsG'].map((d) => raceDistance(c, d)), [6000, 4000]);
+  assert.ok(!c.source.approx && c.source.elev === 'LINZ lidar 2021');
+  for (const [d, t] of [['hsB', 1187], ['hsG', 898]]) { // the 2026 winners, 19:47 and 14:58
+    const k = champWinner('trentham', d, null, 63) / t;
+    assert.ok(k > 0.93 && k < 1.02, `${d}: ${k.toFixed(3)} of the 2026 winning time`);
+  }
 });
