@@ -43,6 +43,7 @@ export const CLIMATE = {
   bowdoin: { rain: 0.25, snow: 0.05 },
   atapuerca: { rain: 0.25, snow: 0.04 },
   wakemed: { rain: 0.18 },
+  wickham: { rain: 0.2, snow: 0.02 },
   chamberscreek: { rain: 0.5, snow: 0.02 },
   capdecouverte: { rain: 0.32, snow: 0.02 },
 };
@@ -68,6 +69,7 @@ export const SEASON = {
   bowdoin: [13, 10.9],
   atapuerca: [8.5, 10.9],
   wakemed: [10.5, 10.1],
+  wickham: [12.5, 11.1],
   chamberscreek: [7.5, 11.2],
   capdecouverte: [8.5, 3.3],
 };
