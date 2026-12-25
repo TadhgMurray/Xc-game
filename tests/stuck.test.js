@@ -179,7 +179,12 @@ test('stuck: careers played at random always have a way on, week after week, sea
 // ---------------------------------------------------------------- the coach's week
 const M = await import('../js/game/manager.js');
 const MT = await import('../js/game/managerTrack.js');
-const { checkSeven } = await import('../js/ui/manager.js');
+const { checkSeven, schedResult } = await import('../js/ui/manager.js');
+test('coach: a track championship on the schedule gives the place, the teams and the points (it called the teams points)', () => {
+  assert.equal(schedResult({ teamPlace: 1, of: 17, score: 43, n: 9, prs: 2 }, true, false), '1st / 17, 43 pts, 2 PRs');
+  assert.equal(schedResult({ teamPlace: null, of: 0, score: null, n: 9, prs: 1 }, true, false), '9 races, 1 PR');
+  assert.equal(schedResult({ teamPlace: 3, of: 12, score: 88 }, false, false), '3rd / 12, 88 pts');
+});
 const { COLLEGES } = await import('../js/data/names.js');
 
 test('stuck: a coach whose seven are hurt is asked to fix it (not a toast that leaves Coach the race doing nothing)', () => {
