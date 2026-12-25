@@ -268,6 +268,12 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .ticker div:last-child { color: #fff; border-left-color: #fff; }
 .ticker div.ev-player { border-left-color: var(--flag); }
 .ticker div.ev-win { border-left-color: #fff; background: var(--flag); color: #fff; }
+.my-coach .chips { gap: 6px; } .my-coach .chip { padding-inline: 10px; font-size: 14px; } .my-coach p { margin: 6px 0 0; font-size: 14px; }
+/* your coach's call as you go by (js/ui/myCoach.js): the ticker's place, while it's up; the race's questions come first */
+.coach-call { position: absolute; left: 12px; bottom: calc(var(--console-h, 150px) + 10px); max-width: min(460px, calc(100vw - 24px)); background: var(--board); color: #fff; border-left: 4px solid var(--gold); padding: 7px 12px 8px; font: 600 16px/1.3 var(--text); pointer-events: none; animation: tick .3s steps(3) both; }
+.coach-call b { color: var(--gold); margin-right: 4px; }
+.hud:has(.coach-call) .ticker { display: none; }
+@media (max-width: 760px) { .hud:has(.moment) .coach-call, .hud:has(.board:not(.hidden-sm)) .coach-call { display: none; } }
 /* a moment (sim/moments.js): the race asks, above the console on the right; it goes by itself */
 .moment { position: absolute; right: 12px; bottom: calc(var(--console-h, 150px) + 10px); width: min(340px, calc(100vw - 24px)); z-index: 3; background: var(--board); border-left: 4px solid var(--gold); box-shadow: 3px 3px 0 0 #070a14; padding: 8px 10px 10px 12px; animation: tick .3s steps(3) both; }
 /* on a laptop's screen the question reaches the board's last row, whoever is behind you: that row waits */
