@@ -27,7 +27,7 @@
 // sum that always takes 12 ms had a p99 of 15 to 17, so for a change to the slowest frames use --runs 3 --best 1; a pause for
 // garbage that comes in another frame each run is left out by that, too.
 // The first 100 frames have a row of their own (1st), and the row after it is the rest's; under 200 frames there is one row.
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'), { find } = require('./pagekit.cjs');
 const http = require('http'), fs = require('fs'), path = require('path');
 
 const A = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(Boolean).map((s) => { const [k, ...v] = s.trim().split(/\s+/); return [k, v.join(' ')]; }));
@@ -118,7 +118,7 @@ function slowest(P, title, n) {
       await pg.addInitScript(patch, seed);
       await pg.addInitScript(([q]) => { for (const [k, v] of Object.entries({ viewPick: 'chase', view: 'chase', quick: q })) localStorage.setItem(`harrier.${k}`, JSON.stringify(v)); }, [{ kind: 'xc', course, ...FIELD[n] }]);
       await pg.goto(url); await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(300);
-      await pg.click('[data-go=quick]'); await pg.waitForSelector(`[data-course=${course}]`, { timeout: 20000 });
+      await pg.click('[data-go=quick]'); await find(pg, course); await pg.waitForSelector(`[data-course=${course}]`, { timeout: 20000 });
       await pg.click(`[data-course=${course}]`);
       const click = (sel) => pg.evaluate(([sel, n]) => { globalThis.__reseed(n); document.querySelector(sel).click(); }, [sel, seed]);
       await click('#q-go'); await pg.waitForSelector('[data-o=go]'); await pg.waitForTimeout(300); await click('[data-o=go]');
