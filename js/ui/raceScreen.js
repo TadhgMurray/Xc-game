@@ -63,7 +63,7 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
  * @typedef {{ attach?: (api: HookApi) => void, consoleHtml?: () => string, keysHtml?: () => string,
  *   onKey?: (e: KeyboardEvent) => boolean, pointer?: (e: PointerEvent) => boolean, onView?: (v: ViewKind) => void,
  *   setGfx?: () => void, hud?: (dt: number, words: boolean) => void, frame?: (dt: number) => void, advance?: (dt: number) => void,
- *   warmUp?: () => boolean, draw?: (dt: number) => void, scenes?: () => Scene[] | undefined, localDone?: () => boolean, doneHtml?: () => string | null,
+ *   between?: () => void, drawn?: () => void, warmUp?: () => boolean, draw?: (dt: number) => void, scenes?: () => Scene[] | undefined, localDone?: () => boolean, doneHtml?: () => string | null,
  *   evText?: (ev: import('../sim/types.js').LogEvent) => string | null | undefined, menu?: () => void, onGo?: () => boolean,
  *   canFinish?: () => boolean, hold?: () => void, ended?: () => void, spectate?: () => void, cleanup?: () => void, resize?: () => void }} Hooks
  * @typedef {{ race: Race, mode?: Mode, myTeam?: string | null, multi?: Hooks | null, speed?: number,
@@ -891,7 +891,7 @@ export class RaceView {
       this.speedLog.mark(this.speedLog.sim);
     } catch (e) { console.error(e); }
     scene.timeScale = state.paused ? 0 : state.speed;
-    try { this.draw(dt); this.logDrawn(); } catch (e) { console.error(e); }
+    try { mp?.between?.(); this.draw(dt); this.logDrawn(); } catch (e) { console.error(e); } finally { mp?.drawn?.(); } // (online: between.js)
     try { this.hud(dt); } catch (e) { console.error(e); }
     if (this.showFps) {
       this._fpsN++;

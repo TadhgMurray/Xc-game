@@ -235,6 +235,7 @@ await import('./guillotine.test.js');
 await import('./sameRace.test.js');
 await import('./raceWarm.test.js');
 await import('./hudTurn.test.js');
+await import('./between.test.js');
 await import('./guillotineNet.test.js');
 // your rival in a race (game/raceRival.js)
 await import('./raceRival.test.js');
