@@ -19,7 +19,7 @@ import { sound } from '../audio.js';
 import { music } from '../music/index.js';
 import { openReport } from './report.js';
 import { $, $opt, $$, $canvas, hit, teamScores } from './screenTypes.js';
-import { playerHud } from './raceStatus.js';
+import { playerHud, pressed } from './raceStatus.js';
 import { setHtml, setText } from './patch.js';
 import { MomentCard, offersMoments } from './raceMoment.js';
 import { CoachDesk, coachCtrls, coachHow } from './raceCoach.js';
@@ -38,6 +38,7 @@ import { CutHud, cutBoard, outHtml, stillIn } from './cutHud.js';
 import { yours } from '../game/cutBook.js';
 import { Rival, offersRival, pickRival } from '../game/raceRival.js';
 import { runOut } from './runOut.js';
+import { raceWarmer } from './raceWarm.js';
 
 /** @type {{ hold?: boolean, screen?: unknown } | null} the frame-by-frame hook for tools/film.cjs (?film in the URL) */
 const FILM = typeof location !== 'undefined' && /[?&]film\b/.test(location.search) ? ((/** @type {any} */ (globalThis)).__film = { hold: true }) : null;
@@ -53,16 +54,16 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
 /** @typedef {'full' | 'hints' | 'none'} Assist */
 /**
  * @typedef {{ cam: Cam | null, camT: number, pickT: number, spectating: boolean, speed: number, paused: boolean, acc: number,
- *   lastEv: number, raf: number, ended: boolean, autoSlowed: boolean, boardT: number, tab: string, playerDoneShown: boolean,
+ *   lastEv: number, raf: number, ended: boolean, autoSlowed: boolean, boardT: number, panel: number, wordT: number, pressed: number, tab: string, playerDoneShown: boolean,
  *   userSpeedAt: number, countdown: number, pendingCountdown?: boolean, contact: number, viewBefore?: string, wxText?: string, ch?: number,
- *   startOver?: boolean, roomT?: number | null, lasting?: Partial<Record<string, number>>, warm?: boolean, warmMarked?: boolean, doneAt?: number,
+ *   startOver?: boolean, roomT?: number | null, lasting?: Partial<Record<string, number>>, warm?: boolean, raceMade?: boolean, warmMarked?: boolean, doneAt?: number,
  *   turnPaused?: boolean }} State
  * @typedef {{ app: App, race: Race, root: HTMLElement, scene: RaceScene, state: State, overlay: (html: string) => HTMLElement,
  *   closeOverlay: () => void, setSpeed: (s: number, user?: boolean) => void, end: () => void, finishNow: () => void,
  *   spectate: () => void, cleanup: () => void, opts: RaceOpts }} HookApi
  * @typedef {{ attach?: (api: HookApi) => void, consoleHtml?: () => string, keysHtml?: () => string,
  *   onKey?: (e: KeyboardEvent) => boolean, pointer?: (e: PointerEvent) => boolean, onView?: (v: ViewKind) => void,
- *   setGfx?: () => void, hud?: (dt: number) => void, frame?: (dt: number) => void, advance?: (dt: number) => void,
+ *   setGfx?: () => void, hud?: (dt: number, words: boolean) => void, frame?: (dt: number) => void, advance?: (dt: number) => void,
  *   warmUp?: () => boolean, draw?: (dt: number) => void, scenes?: () => Scene[] | undefined, localDone?: () => boolean, doneHtml?: () => string | null,
  *   evText?: (ev: import('../sim/types.js').LogEvent) => string | null | undefined, menu?: () => void, onGo?: () => boolean,
  *   canFinish?: () => boolean, hold?: () => void, ended?: () => void, spectate?: () => void, cleanup?: () => void, resize?: () => void }} Hooks
@@ -170,7 +171,7 @@ export class RaceView {
     this.showFps = store.get('harrier.fps') === 'on';
     this._fpsN = 0; this._fpsT = this.lastFrame; this.lows = new Lows();
     this.applyFps();
-    this.speedLog = new SpeedLog(); this.pacer = new Pacer(); this.speedLog.listen(); // (the speed report's frames)
+    this.warmRace = raceWarmer(this.race); this.speedLog = new SpeedLog(); this.pacer = new Pacer(); this.speedLog.listen(); // (the speed report's frames)
     this.oneScene = [this.scene];
     this.setupGhost();
     this.tape = !this.mp && offersReplay(race) ? new Tape(race, (r) => this.isMine(r)) : null; // (js/game/replay.js)
@@ -201,6 +202,7 @@ export class RaceView {
     /** @type {Record<string, string>} */
     this._hud = {};
     this.boardHeld = -Infinity;
+    /** @type {Runner | null} whom the HUD's words were last about */ this.wordsOf = null;
     this.showMe = false; // (your row on the board to be put in sight: board, hud)
     this.el = this.bindElements();
     this.listen();
@@ -708,16 +710,16 @@ export class RaceView {
     // there and then (a millisecond or two, each quarter second the board and the course's profile were redrawn)
     if (this.showMe) { this.showMe = false; this.boardShowMe(); }
     this.fitConsole();
-    state.boardT -= dt;
-    if (state.boardT <= 0) this.tagRoom();
-    if (state.boardT <= 0) { state.boardT = 0.25; this.panels(focus); }
-    this.where(focus);
-    this.setTxt('clock', el.clock, fmtTime(race.t, 0));
-    const pf = state.spectating && P ? P : focus;
-    this.setTxt('place', el.place, String(pf.done ? pf.place : pf.curPlace));
-    this.setTxt('pace', el.pace, focus.done ? `${shortName(focus.ath)}, ${focus.out ? 'out' : fmtTime(focus.time)}` : `${focus.isPlayer ? 'Pace' : shortName(focus.ath)} ${this.pace(focus.v)}`);
+    const words = this.hudTurn(dt, focus);
+    if (words) {
+      this.where(focus);
+      this.setTxt('clock', el.clock, fmtTime(race.t, 0));
+      const pf = state.spectating && P ? P : focus;
+      this.setTxt('place', el.place, String(pf.done ? pf.place : pf.curPlace));
+      this.setTxt('pace', el.pace, focus.done ? `${shortName(focus.ath)}, ${focus.out ? 'out' : fmtTime(focus.time)}` : `${focus.isPlayer ? 'Pace' : shortName(focus.ath)} ${this.pace(focus.v)}`);
+    }
     if (this.mode === 'player' && P && !state.spectating) {
-      if (this.mp?.hud) this.mp.hud(dt); else this.playerHud(P);
+      if (this.mp?.hud) this.mp.hud(dt, words); else this.playerHud(P, words);
     }
     this.desk?.update(dt);
     this.cutHud?.update(P, focus, state.spectating);
@@ -725,6 +727,23 @@ export class RaceView {
     if (this.plan) this.planCall.show(mine);
     if (this.myCoach) this.coachCall.show(quiet || mine ? '' : this.myCoach.text);
     this.ticker();
+  }
+  /**
+   * Whose turn it is. One word changed has the browser lay out and paint all that lies over the picture again, several times
+   * what writing it takes, and at speed some word changed every frame. So the words are written together, ten times a second,
+   * or at once when something is pressed or somebody finishes; and each panel is drawn in a frame of its own, without them.
+   * @param {number} dt @param {Runner} focus @returns {boolean} the words' turn
+   */
+  hudTurn(dt, focus) {
+    const { state } = this;
+    state.boardT -= dt; state.wordT -= dt;
+    if (state.boardT <= 0) { state.boardT = 0.25; state.panel = 0; }
+    const panel = state.panel < PANELS;
+    if (panel) this.panels(focus, state.panel++);
+    const now = (this.P?.ctrl ? pressed(this.P) : 0) * 2 + (focus.done ? 1 : 0), news = now !== state.pressed || focus !== this.wordsOf;
+    if (!news && state.wordT > (panel ? -WORDS : 0)) return false;
+    state.pressed = now; state.wordT = WORDS; this.wordsOf = focus;
+    return true;
   }
   /** @param {Runner} focus */
   where(focus) {
@@ -775,14 +794,14 @@ export class RaceView {
     this.scene.covers = $$('.hud-top > *, .board', this.root).map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0)
       .map((q) => [q.left - o.left, q.top - o.top, q.right - o.left, q.bottom - o.top]);
   }
-  /** @param {Runner} focus */
-  panels(focus) {
-    const { el, mode, race, myTeam } = this;
-    // (the two drawings first: each reads its size off the page, still laid out from the last frame)
-    const coach = race.onCourse ?? undefined;
-    drawProfile(el.prof, { track: race.track, race, focus, highlightTeam: myTeam, labels: el.prof.clientWidth > 420, coach, plan: this.plan?.flags });
-    if (el.mini.offsetParent) drawMap(el.mini, race.course, { race, highlightTeam: myTeam, coach, plan: this.plan?.flags });
-    this.board();
+  /** @param {Runner} focus @param {number} k which: one of PANELS */
+  panels(focus, k) {
+    const { el, mode, race, myTeam } = this, coach = race.onCourse ?? undefined;
+    if (k === 0) { this.tagRoom(); this.board(); }
+    // (the two drawings each read their size off the page, still laid out from the last frame)
+    if (k === 1) drawProfile(el.prof, { track: race.track, race, focus, highlightTeam: myTeam, labels: el.prof.clientWidth > 420, coach, plan: this.plan?.flags });
+    if (k === 2 && el.mini.offsetParent) drawMap(el.mini, race.course, { race, highlightTeam: myTeam, coach, plan: this.plan?.flags });
+    if (k < 3) return;
     if (el.wx) this.wxChip(el.wx);
     if (mode === 'manager' || mode === 'coach') this.teamList();
     if (this.state.spectating) this.spectateHud();
@@ -800,11 +819,15 @@ export class RaceView {
       setTimeout(() => d.remove(), 9000);
     }
   }
-  /** @param {Runner} P */
-  playerHud(P) { playerHud(this, P, this.root); this.card.update(this.race, P, this.assist, !this.state.spectating);
+  /** @param {Runner} P @param {boolean} words */
+  playerHud(P, words) { playerHud(this, P, this.root, words); this.card.update(this.race, P, this.assist, !this.state.spectating);
   }
   /** the answer to the race's question: a tap on its card, or Y / X @param {boolean} yes */
-  answer(yes) { if (this.P && !this.state.paused) this.card.answer(this.race, this.P, yes); }
+  answer(yes) {
+    if (!this.P || this.state.paused) return;
+    const one = this.card.answer(this.race, this.P, yes);
+    if (one && this.rival) { this.rival = new Rival(this.race, one); this.scene.rival = one; } // (one runner to beat at a time, and now it's them)
+  }
   board() {
     const html = this.cutHud ? cutBoard(this.race, this.state.spectating || !this.P || this.cutHud.many ? this.scene.follow : this.P) : boardHtml(this.race, this.state.tab === 'team', this.myTeam ?? this.P?.teamId, this.myTeam, this.rival?.r);
     // (your row put in sight at the start of the next frame, before anything is written: read now, just after the rows
@@ -961,6 +984,7 @@ export class RaceView {
     // before the player clicks "To the line"; stop immediately when waiting on a worker/GPU.
     const sheet = !!$opt('.sheetc', this.root);
     if (!state.warm) {
+      if (sheet && !state.raceMade) { state.raceMade = true; this.warmRace(0); } // (making it is one long piece: here, where frames are full)
       const t0 = performance.now(), lim = FILM ? 20000 : (sheet || state.paused ? 24 : 20);
       while (!(state.warm = warmUp()) && performance.now() - t0 < lim && !waitedSince(t0));
     }
@@ -968,6 +992,10 @@ export class RaceView {
     if (!state.warm) {
       if (ld) ld.hidden = sheet;
       return;
+    }
+    if ((state.paused || FILM) && !this.race.t) { // (the race's own code, before the gun: raceWarm.js)
+      const ms = state.countdown ? 3 : 8;
+      this.warmRace(FILM ? 20000 : ms);
     }
     if (ld && !ld.hidden) ld.hidden = true;
     if (!state.warmMarked) { state.warmMarked = true; globalThis.performance?.mark?.('harrier-warm'); } // (for tools timing the way in)
@@ -999,6 +1027,8 @@ const againButtons = (again, last) => ({ ...again, same: () => again.same(last),
 
 /** how long (ms) the board stays where you scrolled it before it goes back to your row */
 const BOARD_HOLD = 6000;
+/** the HUD's turns (hudTurn): how long between two writings of its words (s), and how many panels there are, a frame for each */
+const WORDS = 0.1, PANELS = 4;
 /** the most real time (s) of the race a frame moves on, and the most owed to later frames (paced) */
 const SIM_FRAME = 0.05, SIM_OWED = 0.25;
 /** and how many times its own time a frame moves it on, at most, making that up */
@@ -1018,7 +1048,7 @@ export function paced(state, dt) {
 /** @param {Mode} mode @param {number} [speed] @returns {State} */
 const initState = (mode, speed) => ({ cam: mode === 'watch' ? 'dir' : null, camT: 0, pickT: 0, spectating: mode === 'watch',
   speed: speed ?? (mode === 'player' ? 2 : 4), paused: true, acc: 0, lastEv: 0, raf: 0, ended: false, autoSlowed: false,
-  boardT: 0, tab: 'ind', playerDoneShown: false, userSpeedAt: 0, countdown: 0, pendingCountdown: false, contact: 0 });
+  boardT: 0, panel: 0, wordT: 0, pressed: -1, tab: 'ind', playerDoneShown: false, userSpeedAt: 0, countdown: 0, pendingCountdown: false, contact: 0 });
 /** @param {HTMLElement} b @param {PointerEvent} e */
 const capture = (b, e) => { if ('setPointerCapture' in b) b.setPointerCapture(e.pointerId); };
 

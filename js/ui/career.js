@@ -274,10 +274,26 @@ function coursePrsPanel(c) {
 /** @param {Career} c */
 const trophyChips = (c) => c.trophies.map((t) => `<span class="trophy ${trophyCls(t.place)}"><i></i>${esc(t.label)}, S${t.s}</span>`).join('');
 
+// A new runner's track events are picked by a time trial at every one of them, for a panel well down the page: a third of
+// the wait for the first hub. It comes a moment after the page, a trial at a time (before any tap: wireHub).
+/** @param {Career} c */
+const recordsLate = (c) => !c.track && c.part !== 'track';
+/** @param {Career} c */
+async function lateRecords(c) {
+  const el = $opt('#trk-late'), pause = () => new Promise((/** @type {(v?: unknown) => void} */ ok) => { setTimeout(ok, 30); });
+  if (!el) return;
+  const ath = { ...c.ath, hrd: c.ath.hrd ?? T.hurdling(c.ath) }; // (as ensureTrack has them)
+  for (const ev of T.eventsFor(c, false)) {
+    await pause();
+    if (!el.isConnected || c.track) break;
+    T.estimate(c, ev, ath); // (kept, for the panel)
+  }
+  if (el.isConnected) el.outerHTML = trackRecordsPanel(c);
+}
 /** @param {Career} c @param {Week} W */
 const sideHtml = (c, { prog, trk, e }) => `${proPanel(c)}${goalPanel(c)}${bodyPanel(c)}${formChart(c)}${TR.workoutPanel(c)}${TR.progressPanel(c)}
   ${trk ? eventsPanel(c) : ''}${c.tier === 'hs' ? recruitPanel(c) : ''}${prog ? programPanel(c, prog) : ''}${ratingsPanel(c.ath)}
-  ${trk ? trackSchedPanel(c, e) : xcSchedPanel(c, e)}${prog && !trk ? pollPanel(c) : ''}${rivalsPanel(c)}${bestsPanel(c)}${trackRecordsPanel(c)}${coursePrsPanel(c)}
+  ${trk ? trackSchedPanel(c, e) : xcSchedPanel(c, e)}${prog && !trk ? pollPanel(c) : ''}${rivalsPanel(c)}${bestsPanel(c)}${recordsLate(c) ? '<div id="trk-late"></div>' : trackRecordsPanel(c)}${coursePrsPanel(c)}
   ${c.trophies.length ? panel('Trophy case', `<div class="chips">${trophyChips(c)}</div>`) : ''}${honorsPanel(c)}
   ${c.mp && c.tier !== 'pro' ? '' : `<div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button></div>`}`;
 
@@ -295,6 +311,7 @@ export function hub(app, c, flash, mp = null) {
   if (flash) $opt('#flash')?.scrollIntoView({ block: 'nearest' });
   if (W.pending) $$('.foot-b button[data-act]').forEach((b) => { /** @type {HTMLButtonElement} */ (b).disabled = true; b.title = 'Decide about the injury or niggle first'; });
   wireHub(app, c, W, mp); wireFolds($('#scr-page'));
+  void lateRecords(c);
   if (W.iRace && !W.trk && !c.mp && !mp?.allWeeks) aheadMeet(c, (k) => K.meetSetup(k, meetOf(weekOf(k))));
   TUT.onHub(app, c, 'career', () => K.saveCareer(c));
 }
@@ -302,6 +319,7 @@ export function hub(app, c, flash, mp = null) {
 /** @param {App} app @param {Career} c @param {Week} W @param {Turn | null} mp */
 function wireHub(app, c, W, mp) {
   const save = () => K.saveCareer(c), ctx = careerCtx(c, { autoFn: () => K.autoPlan(c) });
+  const picked = () => { if (!c.track) T.ensureTrack(c); }; // (a new runner's track events, before anything trains them: lateRecords)
   onPage({
     input: (t) => {
       if (t.id !== 'miles') return;
@@ -311,9 +329,11 @@ function wireHub(app, c, W, mp) {
       $('#formbox').innerHTML = formGuide(c, W.e, W.raceWeek);
     },
     change: (t) => {
+      picked();
       if (t.id === 'miles') { save(); hub(app, c); } else if (TR.onChange(ctx, t, { save })) hub(app, c);
     },
     click: (b) => {
+      picked();
       if (b.dataset.nav === 'home') return app.home();
       if (b.dataset.to) return void $opt(b.dataset.to)?.scrollIntoView({ block: 'center' });
       if (TR.onClick(app, ctx, b, () => hub(app, c), { save })) return;
@@ -581,6 +601,7 @@ const LEVEL = { hs: 'High school', college: 'College', pro: 'Senior' };
 function raceCol(x) { if (x.track) return `${esc(eventName(x.event))} (track)`; return x.dist ? `${xcDist(x.dist)} XC` : ''; }
 /** @param {App} app @param {Career} c */
 function summary(app, c) {
+  const job = !c.mp && (c.tier === 'pro' || c.phase === 'pro-decision'); // (run to the end, not given up)
   if (c.mp) { c.over = true; K.saveCareer(c); } else K.deleteCareer(c.slot); // (only this career's slot: the others stay)
   const peak = Math.max(c.peak ?? 0, ovr(roundA(c.ath))), h = c.history.filter((x) => x.place);
   const wins = h.filter((x) => x.place === 1).length, titles = c.trophies.filter((t) => t.place === 1);
@@ -588,7 +609,8 @@ function summary(app, c) {
   bandPage(app, {
     crumbs: '<span class="tag">Career complete</span>', title: esc(fullName(c.ath)),
     head: `<p class="lead">${plural(c.season, 'season')}, ${plural(h.length, 'race')}, ${plural(wins, 'win')}, ${plural(titles.length, 'title')}, peak ${peak} OVR</p>`, style: 'display:grid;gap:24px',
-    body: `<div class="chips">${trophyChips(c) || '<span class="muted">No championship podiums.</span>'}</div>${honorsPanel(c)}${bestsPanel(c, { all: true })}${trackRecordsPanel(c, { all: true })}${panel('Head to head', h2hTable(c))}${bodySeasonPanel(c, bodyHist(c).filter((x) => x.kind === 'injury'), 'Injury history', { career: true })}${tableHtml(['Season', 'Level', 'Meet', 'Race', ['Place', 'class="r"'], ['Time', 'class="r"']], rows, 'res')}<div class="btn-row">${c.mp ? '<button class="btn go" data-x="mp">Continue</button>' : '<button class="btn go" data-x="new">Start a new career</button><button class="btn" data-x="menu">Menu</button>'}</div>`,
+    body: `${job ? '<div id="old-school"></div>' : ''}<div class="chips">${trophyChips(c) || '<span class="muted">No championship podiums.</span>'}</div>${honorsPanel(c)}${bestsPanel(c, { all: true })}${trackRecordsPanel(c, { all: true })}${panel('Head to head', h2hTable(c))}${bodySeasonPanel(c, bodyHist(c).filter((x) => x.kind === 'injury'), 'Injury history', { career: true })}${tableHtml(['Season', 'Level', 'Meet', 'Race', ['Place', 'class="r"'], ['Time', 'class="r"']], rows, 'res')}<div class="btn-row">${c.mp ? '<button class="btn go" data-x="mp">Continue</button>' : '<button class="btn go" data-x="new">Start a new career</button><button class="btn" data-x="menu">Menu</button>'}</div>`,
   });
-  onPage({ sel: '[data-x]', click: (b) => { const x = b.dataset.x; if (x === 'mp') return hub(app, c); if (x === 'new') startCareer(app); else app.home(); } });
+  onPage({ sel: '[data-x]', click: (b) => { const x = b.dataset.x; if (x === 'mp') return hub(app, c); if (x === 'new') startCareer(app); else if (x === 'menu') app.home(); } });
+  if (job) import('./oldSchool.js').then((m) => m.offerOldSchool(app, c, $('#old-school'))).catch((e) => console.warn('old school', e));
 }

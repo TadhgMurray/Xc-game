@@ -3,6 +3,7 @@
 import * as K from './career.js';
 import * as D from './manager.js';
 import * as CE from './coachEvents.js';
+import { rideOf } from './busHome.js';
 import { weekDecision } from './workouts.js';
 import { trialNow } from './trial.js';
 import { shortMeet } from './schedule.js';
@@ -11,10 +12,10 @@ import { shortMeet } from './schedule.js';
 /** @typedef {NonNullable<ReturnType<typeof D.loadDynasty>>} Dynasty */
 /** @typedef {ReturnType<typeof K.advanceWeek>} Report */
 /** Why it stopped: the race is here, the season is over, or something needs you.
- * @typedef {'race' | 'over' | 'injury' | 'sore' | 'healed' | 'letter' | 'question' | 'team'} Why */
+ * @typedef {'race' | 'over' | 'injury' | 'sore' | 'healed' | 'letter' | 'question' | 'team' | 'bus'} Why */
 
 /** What needs you, in words. @type {Partial<Record<Why, string>>} */
-const NEEDS = { injury: 'you\'re hurt', sore: 'something is sore', healed: 'you\'re healthy again', letter: 'there\'s news from a coach', question: 'there\'s a question for you', team: 'one of your runners needs you' };
+const NEEDS = { injury: 'you\'re hurt', sore: 'something is sore', healed: 'you\'re healthy again', letter: 'there\'s news from a coach', question: 'there\'s a question for you', team: 'one of your runners needs you', bus: 'a runner wants a word on the bus home' };
 /** What the week's report says when it stopped before the race ('' when it didn't). @param {Why} why */
 export const stoppedLine = (why) => (NEEDS[why] ? `Stopped early: ${NEEDS[why]}.` : '');
 
@@ -35,6 +36,7 @@ export function stopCoach(d, rep, st) {
   if (st === 'season-end') return 'over';
   // (one of the racing seven sore or hurt; on a big team somebody always is, and the report has them all)
   if (rep.fedUp.length || rep.quit.length || [...rep.injuries, ...rep.sore].some((a) => d.lineup.includes(a.id))) return 'team';
+  if (rideOf(d)) return 'bus';
   if (CE.eventOf(d)) return 'question';
   const e = D.current(d);
   return e.type === 'meet' && !D.meetSkipped(d, e) ? 'race' : null;

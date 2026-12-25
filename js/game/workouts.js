@@ -445,7 +445,7 @@ function heaviestSite(a) {
 /** @typedef {(t: string, k?: Mood) => void} Say */
 /** @typedef {{ when: (c: WCareer, wk: Week) => boolean, p: number, text: (c: WCareer, wk: Week, who?: string) => string,
  *   opts: Record<string, { label: string, sub: string }>, def: string, who?: (c: WCareer) => string | undefined,
- *   apply: (a: Ath, ch: string | null, say: Say, out: Workout[], on: { c: WCareer, ev: WeekEvent }) => void }} Decision
+ *   apply: (a: Ath, ch: string | null, say: Say, out: Workout[], c: WCareer, ev: WeekEvent) => void }} Decision
  * `who`: the person it's about (no such person, no question) */
 /** @satisfies {Record<string, Decision>} */
 export const DECISIONS = {
@@ -468,7 +468,7 @@ export const DECISIONS = {
     text: (_c, wk) => `Coach asks how your legs are. They're heavy, with ${aSess(wk.days[1].s)} on Tuesday and ${aSess(wk.days[3].s)} on Thursday.`,
     opts: { push: { label: 'Say they\'re fine', sub: 'You gain from both, and race on more tired legs' }, ease: { label: 'Tell the truth', sub: 'You lose Thursday\'s session' } },
     def: 'push',
-    apply: (a, ch, say, _out, { c }) => {
+    apply: (a, ch, say, _out, c) => {
       if (ch === 'push') { a.fatigue += 0.04; liftEnd(a, 0.1); heaviestSite(a); A.remember(c, 'fine', 'me', 'push'); say('You got both sessions done on heavy legs. Endurance +0.1.'); }
       else { a.fatigue = Math.max(0, a.fatigue - 0.03); say('You eased off on Thursday and feel fresher for it.', 'good'); }
     },
@@ -481,10 +481,10 @@ export const DECISIONS = {
     },
     opts: { with: { label: 'Run Thursday together', sub: 'You lose your hard session. A better race for {him}' }, own: { label: 'Do your own session', sub: 'You\'re sharper. {He}\'s on {his} own' } },
     def: 'own',
-    apply: (_a, ch, say, _out, { c, ev }) => {
+    apply: (_a, ch, say, _out, c, ev) => {
       const m = A.mateOf(c, ev.who);
       if (!m) return;
-      A.remember(c, 'lift', m.id, ch ?? 'own');
+      A.remember(c, 'lift', m.id, ch ?? 'own', A.spotOf(c, m));
       if (ch === 'with') say(`You ran Thursday with ${fullName(m)}, and gave up your own session.`);
     },
   },
@@ -493,7 +493,7 @@ export const DECISIONS = {
     text: (c, _wk, who) => `${nameOf(c, who)}, a freshman, races everyone on the easy days. Coach hasn't seen it.`,
     opts: { tell: { label: 'Tell the coach', sub: 'Safer for the team. You\'ll hear about it' }, leave: { label: 'Say nothing', sub: 'It makes a runner, or it ends in an injury' } },
     def: 'leave',
-    apply: (a, ch, say, _out, { c, ev }) => {
+    apply: (a, ch, say, _out, c, ev) => {
       A.remember(c, 'easy', ev.who, ch ?? 'leave');
       if (ch === 'tell') { a.morale -= 0.04; say(`Coach had a word with ${nameOf(c, ev.who)}, who knows it was you.`); }
     },
@@ -503,7 +503,7 @@ export const DECISIONS = {
     text: (c, _wk, who) => { const r = c.rivals?.find((x) => x.ath.id === who); return r ? `${fullName(r.ath)} of ${r.team.name} asks if you want to do Sunday's long run together.` : ''; },
     opts: { go: { label: 'Run it together', sub: 'A hard one. It makes you both better' }, solo: { label: 'Run with your team', sub: 'Easier legs, and no help to a rival' } },
     def: 'solo',
-    apply: (a, ch, say, _out, { c, ev }) => {
+    apply: (a, ch, say, _out, c, ev) => {
       const r = c.rivals?.find((x) => x.ath.id === ev.who);
       if (ch !== 'go' || !r) return;
       liftEnd(a, 0.2); a.fatigue += 0.06; r.ath.a.end = Math.min(99, r.ath.a.end + 0.4);
@@ -645,7 +645,7 @@ export function careerWeek(c, { week, train, rng, report, mode = 'train' }) {
   const out = ran ? keySessions(c, ran, { rng, f }, ev?.id === 'group' && ch === 'join') : [];
   /** @type {Say} */ const say = (t, k = '') => { report.body.push({ t, k }); };
   A.askWeek(c, (t, k = '') => { report.body.push({ t, k, w: 2.4 }); });
-  if (ev) DECISIONS[ev.id].apply(a, ch, say, out, { c, ev });
+  if (ev) DECISIONS[ev.id].apply(a, ch, say, out, c, ev);
   a.morale = clamp(a.morale, 0, 1);
   logWorkouts(c, w, out, wkNo);
   addGains(c, w, train, train && mode !== 'rest' ? week : null);
