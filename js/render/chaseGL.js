@@ -569,6 +569,7 @@ export class GroundGL {
     /** the pictures waiting, each its box (canvas pixels): bn numbers of it (kept from batch to batch, as profs is: a
      * list emptied and grown again each time was much of a frame's garbage) @type {Float64Array} */ this.boxes = new Float64Array(16384);
     /** @type {number} */ this.bn = 0;
+    /** the most of boxes in use since the last batch (noBoxes) @type {number} */ this.bm = 0;
     /** @type {(Int16Array | null)[]} and the rows each column of it is drawn between (null: all of the box) */ this.profs = [];
   }
   /**
@@ -704,7 +705,11 @@ export class GroundGL {
     if (i + 4 > B.length) { const a = new Float64Array(B.length * 2); a.set(B); this.boxes = B = a; }
     B[i] = x0; B[i + 1] = y0; B[i + 2] = x1; B[i + 3] = y1; this.bn = i + 4;
     this.profs[i >> 2] = prof;
+    if (i + 4 > /** @type {number} */ (this.bm)) this.bm = i + 4;
   }
+  /** none waiting (profs' pictures let go of: left in the list, a busy frame's sprites, up to 27 MB of them, were kept
+   * until a frame as busy came) */
+  noBoxes() { this.profs?.fill(null, 0, /** @type {number} */ (this.bm) >> 2); this.bn = 0; this.bm = 0; }
   /**
    * Triangles standing d from the lens: x, y (canvas pixels), u, v in fours, three a triangle; an image's (or a solid
    * color's, with none), tinted c, at alpha. prof: the image's columns (profileOf), when the triangles are it, upright.
@@ -857,7 +862,7 @@ export class GroundGL {
         gl.disable(gl.SCISSOR_TEST);
       }
     }
-    this.sn = 0; this.runs.length = 0; this.bn = 0;
+    this.sn = 0; this.runs.length = 0; this.noBoxes();
     const D0 = this.dirty; D0[0] = Infinity; D0[1] = Infinity; D0[2] = -Infinity; D0[3] = -Infinity;
   }
   /** the ground copied over with no sprites on it (copyTest.js) @param {CanvasRenderingContext2D} ctx @param {boolean} last */
@@ -2089,7 +2094,7 @@ export class GroundGL {
       }
     }
     this.fno++;
-    this.fresh = !ONE_COPY; this.sn = 0; this.runs.length = 0; this.bn = 0;
+    this.fresh = !ONE_COPY; this.sn = 0; this.runs.length = 0; this.noBoxes();
     const D0 = this.dirty; D0[0] = Infinity; D0[1] = Infinity; D0[2] = -Infinity; D0[3] = -Infinity;
   }
 }
