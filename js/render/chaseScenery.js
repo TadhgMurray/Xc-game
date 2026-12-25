@@ -13,7 +13,7 @@
 // is drawn once (chaseBaked.js).
 
 import { onGround, trackAt, trackColor } from './xcTracks.js';
-import { onGrass } from './dayPlaces.js';
+import { fanPlace, onGrass } from './dayPlaces.js';
 import { clamp, mix, shade, rgba, RNG, hashStr } from '../util.js';
 import { PxBatch, pxChaseStrip, rnd as H1 } from './pixelGround.js';
 import { cached, cachedSteps, lookKey } from './bakeCache.js';
@@ -176,6 +176,7 @@ export class ChaseScenery {
   /** @type {Generator<unknown, void> | undefined} what warm makes, under way */ warmG;
   /** @type {{ a: Sample, b: Sample, o: Near } | null} */ pend = null;
   /** @type {Thing[] | null} */ things = null;
+  /** the deep crowd by the meter, for a theme @type {{ th: unknown, at: Map<number, Item[]> } | undefined} */ _crowd;
   /** @type {string | null} */ skyKey = null;
   /** @type {{ c: HTMLCanvasElement, q: number } | null} */ pano = null;
   /** @type {string | null} */ tlKey = null;
@@ -770,18 +771,26 @@ export class ChaseScenery {
    * {number} sMax
    */
   crowds(list, cs, sMax) {
-    const tr = this.sc.track, D = tr.D;
-    for (let mm = Math.ceil(cs + 4); mm < Math.min(sMax, D + 30); mm++) {
-      const i = tr.idx(clamp(mm, 0, D - 1)), fin = D - mm < 320, hot = mm < 140 || fin || tr.grade[i] > 0.04;
-      if (!hot || tr.terr[i] === 'woods' || tr.terr[i] === 'track') continue;
-      const rows = fin ? 3 + Number(D - mm < 150) : 2;
-      for (let r = 1; r < rows; r++) {
-        const salt = mm * 5 + r;
-        if (H1(salt, 721) > this.th.crowd * (fin ? 0.45 : 0.19)) continue;
-        const side = H1(salt, 723) < 0.5 ? -1 : 1, at = this.cv.fanSpot(mm + H1(salt, 722), side, 1.2 + r * 0.8 + H1(salt, 724) * 0.5);
-        if (at) list.push({ s: at[0], k: 'fan', m: mm * 7 + r * 3, side, off: at[1] });
-      }
+    const C = this._crowd?.th === this.th ? this._crowd.at : (this._crowd = { th: this.th, at: new Map() }).at;
+    for (let mm = Math.ceil(cs + 4); mm < Math.min(sMax, this.sc.track.D + 30); mm++) {
+      let L = C.get(mm); // (the same fans at a meter every frame: worked out once, for the 3D view)
+      if (!L) { L = this.crowdAt(mm); if (this.cv.glv) C.set(mm, L); }
+      for (const it of L) list.push(it);
     }
+  }
+  /** the deep crowd's fans at meter mm @param {number} mm @returns {Item[]} */
+  crowdAt(mm) {
+    const tr = this.sc.track, D = tr.D, i = tr.idx(clamp(mm, 0, D - 1)), fin = D - mm < 320, hot = mm < 140 || fin || tr.grade[i] > 0.04;
+    if (!hot || tr.terr[i] === 'woods' || tr.terr[i] === 'track') return [];
+    const rows = fin ? 3 + Number(D - mm < 150) : 2;
+    /** @type {Item[]} */ const L = [];
+    for (let r = 1; r < rows; r++) {
+      const salt = mm * 5 + r;
+      if (H1(salt, 721) > this.th.crowd * (fin ? 0.45 : 0.19)) continue;
+      const side = H1(salt, 723) < 0.5 ? -1 : 1, at = fanPlace(this.cv, mm + H1(salt, 722), side, 1.2 + r * 0.8 + H1(salt, 724) * 0.5);
+      if (at) L.push({ s: at[0], k: 'fan', m: mm * 7 + r * 3, side, off: at[1], ...(this.cv.glv ? { kept: true } : {}) });
+    }
+    return L;
   }
   /** the course is roped from the start to here; after it, barriers */
   barrierFrom() { return this.sc.track.D - 150; }
