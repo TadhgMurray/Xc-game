@@ -31,10 +31,10 @@ function entries() {
   if (index) return index;
   index = new Map();
   for (const c of COURSES) {
-    const state = c.country === 'USA' ? STATE[c.place.split(', ').pop() ?? ''] ?? '' : '';
-    const names = more(words(`${c.id} ${c.name} ${c.place} ${c.region ?? ''} ${state} ${c.country} ${COUNTRY[c.country] ?? ''}`));
-    const div = [...c.meets.matchAll(/Division (I{1,3})\b/g)].map((m) => `D${m[1].length}`).join(' ');
-    index.set(c.id, { names, whole: words(c.name).join(''), all: [...names, ...more(words(`${c.meets} ${div}`))] });
+    const state = c.country === 'USA' ? STATE[(c.place ?? '').split(', ').pop() ?? ''] ?? '' : '';
+    const names = more(words(`${c.id} ${c.name} ${c.place ?? ''} ${c.region ?? ''} ${state} ${c.country ?? ''} ${COUNTRY[c.country ?? ''] ?? ''}`));
+    const div = [...(c.meets ?? '').matchAll(/Division (I{1,3})\b/g)].map((m) => `D${m[1].length}`).join(' ');
+    index.set(c.id, { names, whole: words(c.name).join(''), all: [...names, ...more(words(`${c.meets ?? ''} ${div}`))] });
   }
   return index;
 }
