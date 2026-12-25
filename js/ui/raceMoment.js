@@ -46,8 +46,11 @@ export class MomentCard {
     this.root = root;
     /** @type {HTMLElement | null} */ this.el = null;
     /** @type {Moment | null} */ this.of = null;
+    /** where the card's inside begins, how wide it is, and the pixels its time bar ends on */ this.x0 = 0; this.wide = 0; this.a = -1; this.b = -1;
+    const known = (/** @type {ResizeObserverEntry[]} */ [{ target: e }]) => { this.x0 = e.getBoundingClientRect().left + e.clientLeft; this.wide = e.clientWidth; this.a = -1; };
+    this.ro = typeof ResizeObserver === 'function' ? new ResizeObserver(known) : null;
   }
-  clear() { this.el?.remove(); this.el = null; this.of = null; }
+  clear() { if (this.el) this.ro?.disconnect(); this.el?.remove(); this.el = null; this.of = null; }
   /**
    * Show the player's moment, if any. With no assists the kick isn't offered from as far out as
    * the reserve would last (that would say so), only from 300 m.
@@ -62,11 +65,19 @@ export class MomentCard {
       el.className = `moment mo-${m.k}`;
       el.innerHTML = cardHtml(m, P, assist);
       $('.hud', this.root).appendChild(el);
-      this.el = el; this.of = m;
+      this.el = el; this.of = m; this.wide = 0;
+      this.ro?.disconnect(); this.ro?.observe(el);
     }
     const bar = $opt('.mo-t', this.el), d = $opt('.mo-d', this.el), m10 = String(Math.round(toGo / 10) * 10);
-    if (bar && isFinite(m.until)) bar.style.width = `${clamp((m.until - race.t) / (m.until - m.t), 0, 1) * 100}%`;
+    if (bar && isFinite(m.until)) this.time(bar, clamp((m.until - race.t) / (m.until - m.t), 0, 1));
     if (d && d.textContent !== m10) d.textContent = m10;
+  }
+  /** the time left, written only once its bar is a pixel shorter (as bars.js) @param {HTMLElement} bar @param {number} left 0 to 1 */
+  time(bar, left) {
+    const x = this.x0 + Math.floor(left * this.wide * 64) / 64, a = Math.round(x * (globalThis.devicePixelRatio || 1)), b = Math.round(x);
+    if (this.wide && a === this.a && b === this.b) return;
+    if (this.wide) { this.a = a; this.b = b; }
+    bar.style.width = `${left * 100}%`;
   }
   /** A tap or Y (yes) or X (no), while the card is up. @param {Race} race @param {Runner} P @param {boolean} yes */
   answer(race, P, yes) {

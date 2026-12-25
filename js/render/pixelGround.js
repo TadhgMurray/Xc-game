@@ -474,7 +474,7 @@ let PXT = new Float64Array(1024);
  */
 export function pxLine(ctx, pts, col, w) {
   const m = ctx.getTransform(), A = Math.abs(m.a) || 1, n = Math.max(1, Math.round(w * A));
-  const rec = /** @type {any} */ (ctx).isRec, sq = [];
+  const rec = /** @type {any} */ (ctx).isRec;
   if (rec) { // the stand-in for the canvas that puts it in the 3D picture: a strip n pixels thick a segment, which it
     // draws in whole pixels anyway (a square a pixel was hundreds of them a rope, every frame)
     // (into a scratch array kept from line to line, its numbers handed on: an array a line was much of a frame's garbage)
@@ -498,6 +498,7 @@ export function pxLine(ctx, pts, col, w) {
     const f = ctx.fillStyle; ctx.fillStyle = col; /** @type {any} */ (ctx).fillTris(T, k); ctx.fillStyle = f;
     return;
   }
+  /** @type {number[][]} */ const sq = [];
   const path = rec ? { rect: (/** @type {number[]} */ ...r) => sq.push(r) } : new Path2D();
   let X0 = 0, Y0 = 0;
   for (let i = 0; i < pts.length; i += 2) {

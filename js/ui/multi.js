@@ -15,6 +15,8 @@ import { callButtons, callSaid } from './raceCall.js';
 import { hasJumps, jumpCue, tapSaid } from './raceJump.js';
 import { groundButton, hasRolls, letGo, rollSaid } from './raceRoll.js';
 import { statusHtml } from './facts.js';
+import { barsOf } from './bars.js';
+import { setHtml, setText } from './patch.js';
 import { reserveLasts, steady } from './steady.js';
 import { splitScreen } from './splitScreen.js';
 import { nameOf } from './multiNet.js';
@@ -317,24 +319,24 @@ function hudOne(L, i, assist) {
   const { race } = L, P = L.locals[i], el = A(L).root.querySelector(`.mp-pl[data-pi="${i}"]`); if (!el) return;
   /** @param {string} sel */
   const at = (sel) => /** @type {HTMLElement} */ (el.querySelector(sel));
-  const g = gaugeOf(race, P), pos = (/** @type {number} */ x) => clamp((x - 0.7) / 0.7, 0, 1) * 100 + '%';
-  at('.mp-place').textContent = P.done ? ordinal(P.place) : ordinal(P.curPlace);
-  at('.gauge .mk').style.left = pos(g.eff);
-  at('.gauge .sus').style.left = pos(g.sus);
-  at('.mp-eff').textContent = effPct(g.eff);
-  const tank = at('.tank');
-  /** @type {HTMLElement} */ (tank.querySelector('i')).style.width = g.gas * 100 + '%';
+  const g = gaugeOf(race, P), pos = (/** @type {number} */ x) => clamp((x - 0.7) / 0.7, 0, 1);
+  /** (written only when it differs) @param {string} sel @param {string} v */
+  const put = (sel, v) => { const e = at(sel); if (e.textContent !== v) setText(e, v); };
+  put('.mp-place', ordinal(P.done ? P.place : P.curPlace));
+  put('.mp-eff', effPct(g.eff));
+  const bars = barsOf(/** @type {HTMLElement} */ (el)), { tank } = bars;
+  bars.set(pos(g.eff), pos(g.sus), clamp(g.gas, 0, 1));
   tank.classList.toggle('low', g.gas < 0.35); tank.classList.toggle('empty', g.gas < 0.08);
-  at('.mp-gas').textContent = Math.round(g.gas * 100) + '%';
+  put('.mp-gas', Math.round(g.gas * 100) + '%');
   const m = L.msgs[i], cue = jumpCue(race, P), jt = cue?.text ?? (tapSaid(race, P) || (rollSaid(race, P)?.text ?? '')); // (a jump to time comes first: sim/jumpTiming.js)
   const st = jt || (m && m.until > performance.now() ? m.text : callSaid(race, P)?.text ?? shortStatus(race, P, assist)), se = at('.mp-st');
-  if (se.dataset.t !== st) { se.dataset.t = st; se.innerHTML = st ? statusHtml([`<span>${esc(st)}</span>`]) : ''; }
+  if (se.dataset.t !== st) { se.dataset.t = st; setHtml(se, st ? statusHtml([`<span>${esc(st)}</span>`]) : ''); }
   el.classList.toggle('done', P.done);
   for (const b of el.querySelectorAll('[data-mact=follow]')) b.classList.toggle('on', ctrlOf(P).follow);
   groundButton(/** @type {HTMLElement} */ (el), cue, race, P);
   callButtons(/** @type {HTMLElement} */ (el), race, P);
   const dip = !P.done && race.D - P.s < DIP_M && P.dipAt == null;
-  for (const b of el.querySelectorAll('[data-mact=surge]')) b.textContent = dip ? 'Dip' : 'Surge';
+  for (const b of el.querySelectorAll('[data-mact=surge]')) if (b.textContent !== (dip ? 'Dip' : 'Surge')) b.textContent = dip ? 'Dip' : 'Surge';
 }
 
 /** @param {Local} L */
