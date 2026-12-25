@@ -299,7 +299,7 @@ export class ChaseView {
       yield;
       buildsInScrub(this, this.structs);
       yield;
-      for (const [key, ts] of this.aTrees) { const keep = ts.filter((t) => !on(t.x, t.y)); if (keep.length < ts.length) this.aTrees.set(key, keep); }
+      for (const [key, ts] of this.aTrees ?? []) { const keep = ts.filter((t) => !on(t.x, t.y)); if (keep.length < ts.length) this.aTrees.set(key, keep); }
       this.buckets = this.buckets.map((b) => (b.some((t) => on(t.x, t.y)) ? b.filter((t) => !on(t.x, t.y)) : b));
     }
   }

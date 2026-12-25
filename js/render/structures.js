@@ -233,7 +233,7 @@ function building(S, b, land, name) {
 // ---------------------------------------------------------------- Mt. SAC
 /** Hilmer Lodge Stadium's own frame: the home straight 48 m before the line, ahead the way it is run. Its stands' real
  * footprints (OpenStreetMap ways 1224943225 and 1224943224) are in it, so they stand by the track in every race, the
- * longer ones' stadium swung round with it. @param {View} v @returns {Frame} */
+ * longer ones' stadium swung around with it. @param {View} v @returns {Frame} */
 function lodgeFrame(v) {
   const s = v.sc.track.D - 48, a = v.at(s);
   return { x: a.x, y: a.y, tx: a.tx, ty: a.ty, z: v.z(s) };
@@ -605,7 +605,7 @@ function mill(S, v, f, land) {
   const ends = (/** @type {number[][]} */ prof, /** @type {number} */ e) => [-e, e].map((u) => prof.map(([w, h]) => Q(u, w, h)));
   S.loft(ends([[0, g - 0.6], [0, Hw], [Wd / 2, Hr], [Wd, Hw], [Wd, g - 0.6]], L), '#cbb797');
   S.loft(ends([[-0.12, g - 0.6], [-0.12, 1.2], [Wd + 0.12, 1.2], [Wd + 0.12, g - 0.6]], L + 0.12), '#93836a');
-  const k = (Hr - Hw) / (Wd / 2), e = 0.6; // the roof: a slab on each slope, out past the walls all round
+  const k = (Hr - Hw) / (Wd / 2), e = 0.6; // the roof: a slab on each slope, out past the walls all around
   S.loft(ends([[-e, Hw - e * k + 0.05], [Wd / 2, Hr + 0.05], [Wd + e, Hw - e * k + 0.05], [Wd + e, Hw - e * k + 0.35], [Wd / 2, Hr + 0.4], [-e, Hw - e * k + 0.35]], L + 0.5), '#9a4b31', { cap: '#7c3a26' });
   /** what lies on a wall @param {(a: number, h: number) => P3} on @param {number[]} b @param {string} c @param {boolean} flip */
   const lie = (on, [a0, a1, h0, h1], c, flip) => { const q = [on(a0, h0), on(a1, h0), on(a1, h1), on(a0, h1)]; S.face(flip ? q.reverse() : q, c); };
