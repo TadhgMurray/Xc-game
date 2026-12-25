@@ -2,6 +2,8 @@
 // that says how far along it is. The steps are the ones Race.simulateToEnd takes, in the same order and of the same
 // length, and a race draws only on its own random numbers, so every result is the same to the last digit.
 
+import { rateRaceSteps } from '../sim/rating.js';
+
 /** @typedef {import('../sim/race.js').Race} Race */
 /** @typedef {{ modal: (html: string) => HTMLElement, closeModal: () => void }} Modals the part of the app used here */
 
@@ -16,6 +18,12 @@ const breathe = () => new Promise((/** @type {(v?: unknown) => void} */ go) => {
   c.port2.postMessage(0);
 });
 
+/** the card on the screen: a frame drawn with it (or a moment gone, where none are: a page put away) */
+const shown = () => new Promise((/** @type {(v?: unknown) => void} */ go) => {
+  setTimeout(go, 60);
+  globalThis.requestAnimationFrame?.(() => { void breathe().then(go); });
+});
+
 /** how much of a race is run: its runners' way along it, on average @param {Race} race */
 export function runShare(race) {
   let s = 0;
@@ -27,7 +35,7 @@ export function runShare(race) {
  * Races run to their ends one after another, dt seconds a step. Nothing else can be pressed meanwhile (the card is
  * locked, as when a save is being mended: Back and Escape leave it be), so what follows finds the page as it was.
  * @template {Race} R @param {Modals} app @param {(() => R | null)[]} races each made when its turn comes (null: none to run)
- * @param {number} dt @param {(race: R, i: number) => void} [each] after each is run
+ * @param {number} dt @param {(race: R, i: number) => void | Promise<void>} [each] after each is run
  * @param {() => void} [note] after every step
  */
 export async function runOutAll(app, races, dt, each, note) {
@@ -39,6 +47,7 @@ export async function runOutAll(app, races, dt, each, note) {
   for (const k of ['keydown', 'keyup']) window.addEventListener(k, keys, true);
   let moved = -Infinity;
   try {
+    await shown();
     for (let i = 0; i < races.length; i++) {
       const race = races[i]();
       if (!race) continue;
@@ -48,12 +57,28 @@ export async function runOutAll(app, races, dt, each, note) {
         if (end || t0 - moved > MOVE) { moved = t0; bar.style.width = `${(((i + runShare(race)) / races.length) * 100).toFixed(1)}%`; }
         if (!end) await breathe();
       }
-      each?.(race, i);
+      await each?.(race, i);
     }
   } finally {
     for (const k of ['keydown', 'keyup']) window.removeEventListener(k, keys, true);
     m.classList.remove('running'); delete m.dataset.lock; app.closeModal();
   }
 }
-/** one race run to its end @param {Modals} app @param {Race} race @param {number} [dt] @param {() => void} [note] after every step */
-export const runOut = (app, race, dt = 0.25, note = undefined) => runOutAll(app, [() => race], dt, undefined, note);
+/** its field's ratings, a slice at a time (the bar is full: a moment more of it), as its results will have them (a cut
+ * race's have none) @param {Race} race */
+async function rateIn(race) {
+  if (!race.done || race._ratings || race.cuts) return;
+  try {
+    const g = rateRaceSteps(race);
+    for (;;) {
+      const t0 = performance.now();
+      let r = g.next();
+      while (!r.done && performance.now() - t0 < SLICE) r = g.next();
+      if (r.done) { race._ratings = r.value; return; }
+      await breathe();
+    }
+  } catch (e) { console.warn('ratings', e); } // (as where they are shown: results.js)
+}
+/** one race run to its end, and rated @param {Modals} app
+ * @param {Race | (() => Race)} race or what makes it, once the card is up @param {number} [dt] @param {() => void} [note] after every step */
+export const runOut = (app, race, dt = 0.25, note = undefined) => runOutAll(app, [typeof race === 'function' ? race : () => race], dt, rateIn, note);
