@@ -1328,8 +1328,9 @@ export class GroundGL {
    * the ground's corners, worked out by the worker (buildJobs.js nearField): the job.
    */
   nearJob() {
-    const v = this.v, G = /** @type {Ground} */ (v.gnd), tr = v.sc.track, wd = new Uint8Array(v.lap);
-    for (let p = 0; p < v.lap; p++) wd[p] = tr.terr[tr.idx(clamp(p, 0, tr.D - 1))] === 'woods' ? 1 : 0; // (the lap's meters: the terrain of the first lap's)
+    const v = this.v, G = /** @type {Ground} */ (v.gnd), wd = new Uint8Array(v.lap);
+    // (by lap meters, as X and Y are: a race can start partway around the lap)
+    for (let p = 0; p < v.lap; p++) wd[p] = v.terrL[p] === 'woods' ? 1 : 0;
     return this.job('nearField', [{ X: v.X, Y: v.Y, hwL: v.hwL, lap: v.lap, wd }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny }]);
   }
 
@@ -1520,11 +1521,42 @@ export class GroundGL {
     return yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.002, 0.03]);
   }
 
+  /**
+   * Every 2 m of the course from s0 to s1, how much it lies on a stretch of another width, 0 to 1 (eased in over 20 m).
+   * @param {number} s0 @param {number} s1 @returns {Generator<void, Float32Array>}
+   */
+  *overlaps(s0, s1) {
+    const v = this.v, { X, Y, hwL, lap } = v, n = Math.ceil((s1 - s0) / 2) + 1, on = new Float32Array(n), CELL = 50;
+    /** @type {Map<number, number[]>} */ const grid = new Map();
+    const key = (/** @type {number} */ x, /** @type {number} */ y) => Math.floor(x / CELL) * 65536 + Math.floor(y / CELL);
+    let top = 0;
+    for (let p = 0; p < lap; p += 3) {
+      const k = key(X[p], Y[p]), g = grid.get(k);
+      if (g) g.push(p); else grid.set(k, [p]);
+      top = Math.max(top, hwL[p]);
+    }
+    yield;
+    for (let i = 0; i < n; i++) {
+      if (i && !(i % 1000)) yield;
+      const s = s0 + i * 2, hw = v.hw(s), a = v.at(s), lp = v.lapPos(s), R = hw + top;
+      search: for (let x = a.x - R; x < a.x + R + CELL; x += CELL) for (let y = a.y - R; y < a.y + R + CELL; y += CELL) {
+        for (const p of grid.get(key(x, y)) ?? []) {
+          const ds = Math.abs(p - lp), h = hwL[p];
+          if (Math.min(ds, lap - ds) < 60 + hw + h || Math.abs(h - hw) < 3) continue;
+          if (Math.hypot(X[p] - a.x, Y[p] - a.y) < hw + h) { on[i] = 1; break search; }
+        }
+      }
+    }
+    for (let i = 1; i < n; i++) on[i] = Math.max(on[i], on[i - 1] - 0.1);
+    for (let i = n - 2; i >= 0; i--) on[i] = Math.max(on[i], on[i + 1] - 0.1);
+    return on;
+  }
+
   /** The course: its surface across its width, on the ground, the whole of it @param {WebGLTexture[]} tex */
   *courseMesh(tex) {
     const v = this.v, sc = v.sc, th = sc.theme, tr = sc.track, D = tr.D, G = /** @type {Ground} */ (v.gnd);
     const open = !!v.openEnd(), s0 = open ? -40 : 0, s1 = open ? D + 70 : v.lap;
-    const OFF = [-1, -0.5, 0, 0.5, 1], n = OFF.length, wet = sc.lying ?? 0;
+    const wet = sc.lying ?? 0;
     const lawn = th.dry && v.scn?.aerial ? GROUND_COL.lawn ?? th.grass : mix(th.grass, '#d9cf9a', 0.12);
     const mudC = mix(th.dirt, '#3e2b1d', 0.5), water = tr.features.filter((f) => f.type === 'water');
     // the grass the course crosses colored as the ground around it is (from the aerial photograph, as the ground's
@@ -1560,10 +1592,20 @@ export class GroundGL {
       V.push(x, y, z, c[0], c[1], c[2], w[0], w[1], w[2], w[3],
           -(groundZ(G, x + e, y) - groundZ(G, x - e, y)) / (2 * e), -(groundZ(G, x, y + e) - groundZ(G, x, y - e)) / (2 * e), 1);
     };
-    let rows = 0;
-    for (let s = s0; ; ) {
+    // Where a stretch lies on another much wider or narrower than it (a later lap over the wide start field), how much
+    // of it does, 0 to 1. There the ground's color is taken every couple of meters across, and the course's own light
+    // and dark, meter by meter, kept to its worn line: with a wide field's five colors ten meters apart, and each
+    // stretch shaded for itself, the narrow one's sides were straight lines across the field.
+    const over = yield* this.overlaps(s0, s1);
+    let rows = 0, n = 0, prev = 0;
+    for (let s = s0, again = false; ; ) {
       if (rows && !(rows % 120)) yield; // (a couple of hundred meters a step)
       const a = v.at(s), hw = v.hw(s), i = tr.idx(clamp(s, 0, D - 1)), terr = s > D - 1 ? 'grass' : tr.terr[i];
+      const ov = over[Math.round((s - s0) / 2)] ?? 0, half = ov && terr === 'grass' ? Math.max(2, Math.ceil(hw / 2.4)) : 2;
+      // (a row with more or fewer points than the last: the last strip ends on its own number, and the next starts here)
+      /** @type {number} */ const nn = again || !rows ? half * 2 + 1 : n;
+      const OFF = Array.from({ length: nn }, (_, k) => (k * 2) / (nn - 1) - 1);
+      const start = V.length / 13;
       const go = tr.goingAt(i), rut = go ? go.rut : tr.mudAt(i);
       const m = clamp(rut + (terr === 'grass' ? wet * 0.4 : 0), 0, 1);
       let base = SURF[terr] ?? th.dirt;
@@ -1584,7 +1626,10 @@ export class GroundGL {
         let col = base;
         /** @type {number[]} */ let w;
         if (terr === 'grass') {
-          if (lawnHere) col = sh(grassAt(x, y, 1 - line * 0.5, s));
+          if (lawnHere) {
+            const g = grassAt(x, y, 1 - line * 0.5, s);
+            col = ov ? mix(sh(g), g, ov * (1 - line)) : sh(g);
+          }
           col = mix(mix(col, '#e6dca0', 0.12 * line), mudC, m * 0.6 * line);
           w = [1 - m * 0.7 * line, 0, m * 0.7 * line, 0];
         } else if (terr === 'woods' || terr === 'dirt') {
@@ -1594,11 +1639,13 @@ export class GroundGL {
         else w = [0, 0, 0, 1];
         vert(x, y, rgb(col), w);
       }
-      if (rows) for (let k = 0; k + 1 < n; k++) {
-        const p = (rows - 1) * n + k, q = rows * n + k;
+      if (rows && !again) for (let k = 0; k + 1 < nn; k++) {
+        const p = prev + k, q = start + k;
         I.push(p, p + 1, q, p + 1, q + 1, q);
       }
-      rows++;
+      rows++; prev = start; n = nn;
+      again = !again && nn !== half * 2 + 1;
+      if (again) continue;
       if (s >= s1 - 1e-6) break;
       s = Math.min(s1, s + 2);
     }

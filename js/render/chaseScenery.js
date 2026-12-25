@@ -16,7 +16,7 @@ import { clamp, mix, shade, rgba, RNG, hashStr } from '../util.js';
 import { PxBatch, pxChaseStrip, rnd as H1 } from './pixelGround.js';
 import { cached, lookKey } from './bakeCache.js';
 import { AUTUMN, TP, TPPM, makeTiles, skyPanoSteps, lines, treeSprites, treeSpriteSteps } from './chaseBaked.js';
-import { thing, barrier, arch } from './chaseProps.js';
+import { thing, barrier, startArch } from './chaseProps.js';
 import { courseClearGrid } from './sceneryShared.js';
 import { aerialWorld, pavedGround } from './aerialWorld.js';
 /** @type {WeakMap<object, Vec3[] & { z?: number, cv?: object }>} a tree's shade on the ground */
@@ -705,7 +705,7 @@ export class ChaseScenery {
       for (const side of [-1, 1]) list.push({ s: mm, k: 'scn', draw: (ctx, fog) => barrier(cv, ctx, mm, side, fog) });
     }
     if (cs < 0 && sMax > 0) list.push(
-        { s: 0, k: 'scn', draw: (ctx, fog) => arch(cv, ctx, 0, ['START', '#1f4f9e'], fog) });
+        { s: 0, k: 'scn', draw: (ctx, fog) => startArch(cv, ctx, fog) });
   }
   /**
    * crowds several deep on the hills and in the last few hundred meters @param {Item[]} list @param {number} cs @param
