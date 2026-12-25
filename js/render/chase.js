@@ -5,7 +5,8 @@
 // stand by the course in chaseProps.js, the track's scenery in trackScenery.js.
 
 import { COPY_TEST } from './copyTest.js';
-import { drawKept, keep, letGo, placed } from './kept.js';
+import { drawKept, keep, letGo } from './kept.js';
+import { DepthOrder } from './depthOrder.js';
 import { clamp, hexInt, mix, shade, RNG } from '../util.js';
 import { angDiff } from '../sim/plan.js';
 import { figuresOf } from '../sim/relay.js';
@@ -72,7 +73,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
  *   L?: { base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, shrub?: boolean } }} Tree L: measured (lidar.js), drawn in 3D */
 /**
  * kept: the 3D view's, the same one every frame (its d is worked out again each time)
- * @typedef {{ kept?: boolean, ax?: number, ay?: number, az?: number, s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
+ * @typedef {{ kept?: boolean, s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
  */
 /**
  * Something drawn among the runners, far to near.
@@ -110,10 +111,6 @@ const depthOf = (a, b) => (a.c ?? b.c)?.d ?? 1;
  * @type {number[]} */
 const CPS = [], /** @type {number[]} */ CLIP = [];
 
-/** what glItems sorts, one a thing drawn, kept from frame to frame
- * @type {{ d: number, run: boolean, ord: number, it: Item | null }[]} */
-const ORDER = [];
-/** the same ones, in order @type {typeof ORDER} */ const SORTED = [];
 /** how far off each of glItems' items is */ let FAR_AT = new Float64Array(4096);
 /** where a tree's crown goes (glItems) */ const CROWN = [0.5, 0.5, 0.5, 0.5];
 
@@ -162,6 +159,10 @@ export class ChaseView {
   /** the way from one lap to the next, in a race that has one @type {import('../sim/plan.js').Link | undefined} */ link;
   /** @type {{ X: Arr, Y: Arr, hwL: Arr, n: number, of: (i: number) => number } | undefined} ways' answer */ _ways;
   /** @type {number[][] | undefined} ropeCrosses' answers */ _ropeX;
+  /** what stands there, far to near (glItems) */ _order = new DepthOrder();
+  /** fans, stakes and rope by the meter, as listed last, and for how long that holds (alongItems)
+   * @type {{ a: number, b: number, c: number, from: number, till: number, th: unknown, scn: unknown, L: Item[] } | undefined} */ _along;
+  /** how far the camera can go before a rope is taken down or put up (ropeCut) */ _cutTill = Infinity;
   /** @type {Map<number, boolean> | undefined} stakeOff's answers */ _stakeX;
   /** @type {Map<number, number[]> | undefined} lap meters by 12 m cell, for ropeCrosses */ _ropeGrid;
   /** the camera's own yaw and pitch while a frame is drawn from art-grid copies of them */
@@ -1508,42 +1509,10 @@ export class ChaseView {
       }
       return occ0.clipFor(d);
     } };
-    // (how far off each is, side by side with the list: read off the items themselves, a dozen shapes of them, a number
-    // is an object made each time)
     const n = items.length;
     if (FAR_AT.length < n) FAR_AT = new Float64Array(n * 2);
-    const DD = FAR_AT;
-    for (let i = 0; i < n; i++) {
-      const it = items[i];
-      if (it.d != null && !it.kept && it.k !== 'runner') { DD[i] = it.d; continue; }
-      if (it.kept) { placed(this, it); const w = /** @type {any} */ (it); DD[i] = it.d = this.csz(w.ax, w.ay, w.az); continue; } // (it stands where it stood)
-      const r = it.k === 'runner' ? it.r : null, a = this.at(it.s);
-      let x = a.x, y = a.y;
-      if (r) { this.sideTo(a, this.laneOf(r)); x = SIDE[0]; y = SIDE[1]; }
-      DD[i] = it.d = this.csz(x, y, this.z(it.s));
-    }
-    // runners side by side keep last frame's order until one is clearly the nearer: at all but the same depth they
-    // swapped which was in front every few frames as they swayed across the course
-    // (sorted as plain numbers of one shape, kept from frame to frame: the items are of a dozen shapes, and reading
-    // their distances some thousands of times a frame was most of the sort)
-    const O = ORDER;
-    while (O.length < items.length) O.push({ d: 0, run: false, ord: -1, it: null });
-    const Q = SORTED; Q.length = items.length;
-    for (let i = 0; i < Q.length; i++) Q[i] = O[i];
-    for (let i = 0; i < Q.length; i++) {
-      const it = items[i], q = Q[i], run = it.k === 'runner';
-      q.d = DD[i]; q.run = run; q.ord = run ? /** @type {any} */ (it.r)._ord ?? -1 : -1; q.it = it;
-    }
-    Q.sort((a, b) => {
-      const dd = b.d - a.d;
-      if (a.run && b.run && Math.abs(dd) < 0.35 && a.ord >= 0 && b.ord >= 0 && a.ord !== b.ord) return a.ord - b.ord;
-      return dd > 0 ? 1 : dd < 0 ? -1 : 0; // (which way is all a sort asks: a fraction given back was an object each time)
-    });
-    for (let k = 0; k < Q.length; k++) {
-      const q = Q[k], it = /** @type {Item} */ (q.it);
-      items[k] = it; q.it = null; DD[k] = q.d;
-      if (it.k === 'runner') /** @type {any} */ (it.r)._ord = k;
-    }
+    const DD = FAR_AT; // (how far off each is, side by side with the list: read off the items, a dozen shapes of them, a number is an object made each time)
+    this._order.sort(this, items, DD);
     const far = n ? DD[0] : 0;
     if (this.scn && !COPY_TEST) { // the trees' shadows lie on the ground, under everything that stands on it
       if ((this.scn.wxs?.fog ?? 0) <= 0.5) for (let i = 0; i < n; i++) {
@@ -1918,14 +1887,23 @@ export class ChaseView {
     it.s = r.s; items.push(it);
   }
   /**
-   * Fans, the rope and its stakes, km boards, mills and bales on a cross country course. @param {Item[]} items @param
-   * {number} cs @param {number} sMax
+   * along()'s list, kept while the camera is on the same meter (what is on it goes by whole meters) and no rope is taken
+   * down or put up. @param {number} cs @param {number} sMax @param {Feature[]} bridges @param {number} ropeTo
    */
-  courseItems(items, cs, sMax) {
-    const tr = this.sc.track, D = tr.D, bridges = featuresOf(tr, 'bridge'), ropeTo = this.scn?.barrierFrom() ?? D;
-    const mtsac = this.sc.course.id === 'mtsac';
+  alongItems(cs, sMax, bridges, ropeTo) {
+    const a = Math.ceil(cs - 3), b = Math.ceil(sMax), c = Math.ceil(cs + ROPE_NEAR), th = this.sc.theme, K = this._along;
+    if (K && K.a === a && K.b === b && K.c === c && cs >= K.from && cs < K.till && K.th === th && K.scn === this.scn) return K.L;
+    /** @type {Item[]} */ const L = [];
+    this._cutTill = Infinity;
+    this.along(L, cs, sMax, bridges, ropeTo);
+    this._along = { a, b, c, from: cs, till: this._cutTill - 1e-6, th, scn: this.scn, L };
+    return L;
+  }
+  /** fans, stakes and rope by the meter @param {Item[]} items @param {number} cs @param {number} sMax @param {Feature[]} bridges @param {number} ropeTo */
+  along(items, cs, sMax, bridges, ropeTo) {
+    const tr = this.sc.track, D = tr.D, mtsac = this.sc.course.id === 'mtsac';
     // from just behind the lens: the rope's nearest length, a stake or a fan beside it, is still big at the picture's side
-    { const q = Math.max(0, Math.ceil(cs - 3) - 10) * 2; letGo(this._stakeI, q, 48); letGo(this._ropeI, q, 48); }
+    if (this.glv) { const q = Math.max(0, Math.ceil(cs - 3) - 10) * 2; letGo(this._stakeI, q, 48); letGo(this._ropeI, q, 48); }
     for (let mm = Math.ceil(cs - 3); mm < sMax && mm <= D + 40; mm++) {
       if (mm < 0) continue;
       this.fanAt(items, mm, bridges);
@@ -1935,6 +1913,15 @@ export class ChaseView {
           !inF(bridges, mm + 2, 1);
       this.edgeItems(items, mm, !fenced && mm % 6 === 0 && mm < ropeTo && !inF(bridges, mm, 1), rope);
     }
+  }
+  /**
+   * Fans, the rope and its stakes, km boards, mills and bales on a cross country course. @param {Item[]} items @param
+   * {number} cs @param {number} sMax
+   */
+  courseItems(items, cs, sMax) {
+    const tr = this.sc.track, D = tr.D, bridges = featuresOf(tr, 'bridge'), ropeTo = this.scn?.barrierFrom() ?? D;
+    if (this.glv) { const L = this.alongItems(cs, sMax, bridges, ropeTo); for (let i = 0; i < L.length; i++) items.push(L[i]); }
+    else this.along(items, cs, sMax, bridges, ropeTo);
     this.featureItems(items, cs, sMax);
     const coach = coachFan(this.sc.race), cc = this.sc.race.onCourse; // the coach, if you're one, by the tape
     if (coach && cc?.at != null) {
@@ -2079,7 +2066,9 @@ export class ChaseView {
     for (const q of xs) {
       // each time the race passes lap meter q
       // (the field there before it reaches this rope: this is the later stretch, the one the field runs across)
-      for (let t = q - off + Math.ceil((lo - (q - off)) / lap) * lap; t <= hi; t += lap) if (t <= mm - 60) return true;
+      let t = q - off + Math.ceil((lo - (q - off)) / lap) * lap;
+      for (; t <= hi; t += lap) if (t <= mm - 60) { this._cutTill = Math.min(this._cutTill, t + 25); return true; }
+      if (t <= mm - 60) this._cutTill = Math.min(this._cutTill, t - ROPE_NEAR - 10);
     }
     return false;
   }

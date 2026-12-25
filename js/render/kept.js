@@ -124,15 +124,8 @@ export function letGo(L, i, n) {
   for (let k = Math.max(0, i - n); k < i; k++) if (L[k]) L[k] = undefined;
 }
 
-/** where a still thing stands: on the course's middle at its meter, or (stakes) at its edge. ks, kG, kT: what that was worked
- * out for @typedef {{ s: number, side?: number, ks?: number, kG?: any, kT?: any, ax?: number, ay?: number, az?: number, ex?: number, ey?: number, ez?: number }} Placed */
-/** whether what was worked out for a thing still holds; if not, its place on the course's middle is worked out again
- * @param {View} v @param {Placed} it */
-export function placed(v, it) {
-  if (it.ks === it.s && it.kG === v.gnd && it.kT === v.terrain) return;
-  const a = v.at(it.s);
-  it.ks = it.s; it.kG = v.gnd; it.kT = v.terrain; it.ax = a.x; it.ay = a.y; it.az = v.z(it.s); it.ex = NaN;
-}
+/** a thing at the course's edge, and where that is (ex, ey, ez), worked out for meter ks on the ground kG and the land kT
+ * @typedef {{ s: number, side?: number, ks?: number, kG?: any, kT?: any, ex?: number, ey?: number, ez?: number }} Placed */
 
 /** a color d meters off, paled as fog() pales it, as the 3D picture packs it @param {number} c @param {number} d
  * @param {number} sky @param {{ D?: number, K?: number }} fog */
@@ -158,8 +151,8 @@ const POLE = hexInt('#ece8de');
  */
 export function drawStake(g, v, it, dd, fog, M, flagOf) {
   if (!direct(g, v, fog)) return false;
-  placed(v, it);
-  if (Number.isNaN(it.ex)) {
+  if (it.ks !== it.s || it.kG !== v.gnd || it.kT !== v.terrain) {
+    it.ks = it.s; it.kG = v.gnd; it.kT = v.terrain;
     const q = { a: v.at(it.s), z: v.z(it.s), s: it.s }, [x, y, z] = v.edge(q, it.side * v.hw(it.s), 0);
     it.ex = x; it.ey = y; it.ez = z; it.flag = flagOf(it.s);
   }
