@@ -42,7 +42,7 @@ async function compare() {
   // (two of them, as with ?twocrew=1: each makes every one)
   const hands = [1, 2].map(() => new Worker('/js/spriteWorker.js', { type: 'module' }));
   const ask = (/** @type {Worker} */ w, /** @type {any} */ m) => new Promise((r, x) => {
-    w.onmessage = (e) => (e.data.err ? x(new Error(e.data.err)) : r(e.data)); w.onerror = (e) => x(new Error(e.message)); w.postMessage(m);
+    w.onmessage = (e) => { const [a] = e.data; if (a.err) x(new Error(a.err)); else r(a); }; w.onerror = (e) => x(new Error(e.message)); w.postMessage([m]);
   });
   const canvas = (/** @type {number} */ w, /** @type {number} */ h) => /** @type {CanvasRenderingContext2D} */ (Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true }));
   const pictureOf = (/** @type {any} */ a, /** @type {number} */ W, /** @type {number} */ H) => {
@@ -98,6 +98,41 @@ test("a runner's sprite is the same pixels made on the page or on either worker"
   assert.equal(r.n, 140); assert.deepEqual(r.empty, [], 'all of them drawn');
   assert.deepEqual(r.differ, []);
   assert.equal(r.pics, 70, 'and the side view\'s pictures');
+}, false));
+
+/** (in the page) sixty asked for in one message, one of them nonsense: each back once, as it would be alone, in how many messages */
+async function lots() {
+  const ask = (/** @type {number} */ k) => ({ box: [k + 4, k * 2 + 8, (k + 4) >> 1, k * 2 + 6], f: 1, o: { ss: 1, cover: 1 }, sun: 1, spec: { kind: 'b', k, at: k % 16,
+    look: { height: 1.7, skin: '#c68642', hair: '#2b1b10', hairStyle: 'short', shoe: '#f2f2f2', sock: '#ffffff' }, kit: { primary: '#232d4b', secondary: '#f84c1e', style: 'plain', shorts: '#131929' },
+    o: { gloves: false, bonk: false, bib: true, hurdle: 0, turn: 0, head: 1.1, px: 1 / k, headband: false } } });
+  const w = new Worker('/js/spriteWorker.js', { type: 'module' }), sum = (/** @type {any} */ a) => (a.err ? 'bad' : a.px.reduce((/** @type {number} */ s, /** @type {number} */ v) => (Math.imul(s, 31) + v) | 0, a.px.length));
+  const go = (/** @type {any[]} */ Q) => new Promise((r, x) => {
+    const got = /** @type {any[]} */ ([]); let msgs = 0;
+    w.onerror = (e) => x(new Error(e.message));
+    w.onmessage = (e) => { msgs++; got.push(...e.data); if (got.length >= Q.length) r({ msgs, got: got.map((a) => [a.id, sum(a)]) }); };
+    w.postMessage(Q);
+  });
+  const Q = Array.from({ length: 60 }, (_, i) => (i === 30 ? { id: i, box: [8, 8, 4, 6], f: 1, o: {}, sun: 1, spec: null } : { id: i, ...ask(14 + i) }));
+  const all = /** @type {any} */ (await go(Q)), one = [];
+  for (const q of Q) one.push(.../** @type {any} */ (await go([q])).got);
+  return { all, one };
+}
+test('many asked for at once come back each once, the same as alone, in far fewer messages', { skip }, () => onPage(async (pg) => {
+  const { all, one } = await pg.evaluate(lots);
+  assert.deepEqual(all.got, one); assert.equal(one[30][1], 'bad'); assert.equal(new Set(one.map((/** @type {any} */ a) => a[1])).size, 60);
+  assert.ok(all.msgs < 45, `${all.msgs} messages`);
+}, false));
+
+test("the crowd's voices made on their worker are the ones made on the page", { skip }, () => onPage(async (pg) => {
+  const r = await pg.evaluate(async () => {
+    const { crowdSamples } = await import(/** @type {any} */ ('/js/voices.js')), V = crowdSamples();
+    let a = V.next(); while (!a.done) a = V.next();
+    const w = new Worker('/js/voiceWorker.js', { type: 'module' });
+    const b = await new Promise((r, x) => { w.onmessage = (e) => r(e.data); w.onerror = (e) => x(new Error(e.message)); });
+    return { n: b.map((/** @type {any} */ s) => s.length), same: a.value.every((/** @type {any} */ s, /** @type {number} */ i) => s.every((/** @type {number} */ v, /** @type {number} */ j) => v === b[i][j])), loud: a.value.map((/** @type {any} */ s) => Math.max(...s.map(Math.abs))) };
+  });
+  assert.deepEqual(r.n, [88200, 88200]); assert.ok(r.same);
+  assert.ok(Math.abs(r.loud[0] - 0.8) < 1e-3 && Math.abs(r.loud[1] - 0.9) < 1e-3, String(r.loud));
 }, false));
 
 test("with no OffscreenCanvas runners are drawn on the page's own canvas, as they were", { skip }, () => onPage(async (pg) => {
