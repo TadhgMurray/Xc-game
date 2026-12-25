@@ -21,6 +21,7 @@ import * as R from './recruiting.js';
 import * as T from './track.js';
 import { rateHistory } from './bests.js';
 import * as RV from './rivals.js';
+import { goodbyes } from './goal.js';
 import { partHonors, honorText } from './awards.js';
 import { markNew as markTour } from './tutorial.js';
 import { endInjury, calmBody, trainMode } from './careerWeek.js';
@@ -181,6 +182,8 @@ export * from './careerMeet.js';
  * @property {Part} part
  * @property {Team} team
  * @property {Athlete[]} mates
+ * @property {import('./goal.js').SeasonGoal} [goal] your own goal for the season
+ * @property {{ s: number, list: import('./goal.js').Bye[] }} [byes] the seniors who left before season s
  * @property {Record<string, string>} coaches college coaches' names, by program
  * @property {Plan} plan
  * @property {SchedEntry[]} sched
@@ -764,6 +767,7 @@ function turnover(c, rng) {
   for (const m of c.mates) { offseasonGrowth(m, rng); m.yr = (m.yr ?? 1) + 1; }
   if (c.tier === 'pro') return;
   const leaving = c.mates.filter((m) => (m.yr ?? 0) > 4), p = program(c);
+  c.byes = { s: c.season, list: goodbyes(c, leaving, [...c.mates].sort((x, y) => ovr(y.a) - ovr(x.a)).at(0)) };
   const fresh = p
     ? asAthletes(programFreshmen(rng, p, c.sex, leaving.length, [c.ath, ...c.mates]))
     : makeMates(rng, c, leaving.length).map((m) => Object.assign(m, { yr: 1, age: 14 })); // (freshmen, all of them)
