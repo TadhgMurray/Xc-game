@@ -864,9 +864,9 @@ export class RaceView {
     const { state, race, scene, mp, P } = this;
     // ?film (tools/film.cjs): the page is driven a frame at a time by filmStep, never by the clock
     if (FILM) { FILM.screen = this; if (FILM.hold) { this.lastFrame = now; state.raf = requestAnimationFrame(this.frame); return; } }
-    // (on a screen faster than 100 a second, every second or third refresh: pacer.js)
+    // (on a screen faster than 100 a second, maybe only every second or third refresh: pacer.js)
     if (!this.pacer.due(now)) { state.raf = requestAnimationFrame(this.frame); return; }
-    const dt = Math.min(0.1, (now - this.lastFrame) / 1000);
+    const t0 = performance.now(), dt = Math.min(0.1, (now - this.lastFrame) / 1000);
     // what the picture moves on by: as much as the race does, or its cameras ran ahead of it in a long frame and fell
     // behind in the ones that made it up
     let seen = dt;
@@ -896,6 +896,7 @@ export class RaceView {
       }
     }
     try { sound.update({ race, focus: scene.follow ?? P ?? race.order[0], P, speed: state.speed, paused: state.paused && race.t > 0, view: scene.view, dt }); this.speedLog.mark(this.speedLog.hud); } catch (e) { console.error(e); }
+    this.pacer.done(performance.now() - t0);
     if (this.afterFrame(now)) state.raf = requestAnimationFrame(this.frame);
   }
   /**
