@@ -153,6 +153,7 @@ const REAL_ROWS = [
   ['pomona', 'colW', 6000, 1288, 'Alison Mueller-Hickler (Colorado College)', 'Winning time, 2025 NCAA Division III West Regional'],
   ['wartburg', 'colM', 8000, 1449.7, 'Christopher Collet (Wartburg)', 'Winning time, 2023 NCAA Division III Midwest Regional'],
   ['wartburg', 'colW', 6000, 1251.6, 'Lexi Brown (Wartburg)', 'Winning time, 2023 NCAA Division III Midwest Regional'],
+  ['lubbock', 'colM', 10000, 1770.1, 'Dawson Gunn (Colorado Mines)', 'Winning time, 2026 NCAA Division II South Central Regional'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
