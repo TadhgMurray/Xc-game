@@ -82,3 +82,36 @@ test('none on auto pace, with the assists off, in a sprint, or with someone else
   assert.equal(offersTargets({ player: P, humans: [P, P], D: 5000 }), false);
   assert.ok(TOUCH > 5);
 });
+
+test('going with a move calls off a pace or a place, for nothing; staying with the leaders goes on', () => {
+  const race = makeRace('vcp', 1), P = race.player, who = race.runners.find((r) => r !== P);
+  while (P.s < 700) { P.ctrl.touched = true; race.step(0.1); }
+  const g = { from: P.s, to: P.s + 400, t0: race.t, place: P.curPlace, n: 1, v: 5, who: null, res: null, at: 0 };
+  for (const k of ['pace', 'up', 'hold', 'rival', 'lead']) {
+    const T = new Targets(race);
+    T.cur = { ...g, k, who: k === 'rival' ? race.order.find((q) => q.s > P.s + 2) ?? who : null };
+    if (k === 'lead') P.s = race.order[0].s; // (up with them)
+    P.cover = { who, until: race.t + 40 };
+    T.judge(T.cur, P);
+    P.cover = null;
+    assert.equal(!!T.cur, k === 'lead', k);
+    assert.equal(T.done.length, 0, 'neither made nor missed');
+  }
+});
+test('none that is as good as made: the last to pass is not alongside, and holding your pace is no way to make most of them', () => {
+  let n = 0, made = 0;
+  for (const [id, seed, k] of [['vcp', 1, 2], ['vcp', 2, 20], ['vcp', 3, 9], ['mtsac', 3, 9], ['mtsac', 6, 20], ['mtsac', 7, 33]]) {
+    const race = makeRace(id, seed, k), P = race.player, T = new Targets(race);
+    let last = null;
+    while (!race.done && race.t < 4000) {
+      P.ctrl.touched = true; if (P.s > 200) P.ctrl.effort = (race.sustainable(P) * 0.99) / race.effortRef(P);
+      race.step(0.1); T.note();
+      if (T.cur && T.cur !== last && !T.cur.res) {
+        last = T.cur;
+        if (last.k === 'up') assert.ok(race.order[P.curPlace - 1 - last.n].s - P.s > 4.5, 'not alongside');
+      }
+    }
+    for (const g of T.done.filter((x) => x.k === 'up')) { n++; if (g.res === 'made') made++; assert.ok(g.at - g.t0 > 5, `made in ${g.at - g.t0} s`); }
+  }
+  assert.ok(n >= 4 && made / n < 0.6, `${made} of ${n} made by doing nothing`);
+});

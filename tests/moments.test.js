@@ -211,3 +211,31 @@ test('breakdown: a steady slide is not "held your place"', () => {
   assert.ok(!/held your place/.test(L), L);
   assert.ok(/slipped back/.test(L), L);
 });
+
+test('moments: a question waits for a jump or a hill, keeps its whole time, and is never lost', () => {
+  // hay bales every so often, the player leaving everything alone or letting go wherever they can
+  let held = 0;
+  for (const letgo of [false, true]) for (const seed of [1, 2, 3]) {
+    const race = playerRace(seed), P = race.player;
+    race.track.features = [...race.track.features, ...Array.from({ length: 30 }, (_, i) => ({ type: 'hay', at: 700 + i * 130, s0: 0, s1: 0 }))].filter((f, i, a) => f.type !== 'hay' || a.indexOf(f) === i);
+    let m0 = null, was = false;
+    for (let g = 0; !race.done && g < 20000; g++) {
+      if (P.s > 150) P.ctrl.letgo = letgo;
+      race.step(0.25);
+      const m = P.moment;
+      if (m && m !== m0) { m0 = m; was = !!m.held; if (was) { held++; m.at0 = race.t; m.len = m.until - m.t; MO.answerMoment(race, P, true); assert.equal(P.moment, m, 'no answer before it is asked'); } }
+      if (m && was && !m.held) {
+        was = false;
+        assert.ok(race.t - m.at0 <= 10.5, `held ${race.t - m.at0} s`);
+        if (isFinite(m.until)) assert.ok(Math.abs(m.until - m.t - m.len) < 0.01 && Math.abs(m.t - race.t) < 0.3, 'its whole time to answer');
+      }
+    }
+  }
+  assert.ok(held >= 3, `${held} waited`);
+});
+test('moments: with nothing pressed the race is the same to the last hundredth, questions or none', () => {
+  for (const seed of [1, 2, 3]) {
+    const t = [false, true].map((on) => { const race = playerRace(seed, on); runWith(race, () => null); return race.results().map((x) => `${x.r.idx} ${x.r.time}`).join(); });
+    assert.equal(t[1], t[0]);
+  }
+});
