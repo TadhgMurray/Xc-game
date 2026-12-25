@@ -38,7 +38,7 @@ import { cleanVenueOfSteps } from './venueModel.js';
 import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
 import { drive, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
 import { job, restWorkers, wait, WAIT, waitOff, workerOn } from './buildPool.js';
-import { takePlanted } from './planted.js';
+import { takePlanted, takePlanting } from './planted.js';
 import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
 import { lidarOf, lidarPending, lidarTrees } from './lidar.js';
@@ -282,8 +282,11 @@ export class ChaseView {
   *plantSteps() {
     const sc = this.sc, tr = sc.track, course = sc.course, lap = tr.lap, { X, Y, TX, TY, hwL } = this;
     // (planted while the race was being set up: the same, already made)
-    const had = course.track ? null : takePlanted({ plan: sc.race.plan, land: lidarOf(course.id), theme: sc.theme, kinds: sc.treeKinds, track: tr });
+    const from = { plan: sc.race.plan, land: lidarOf(course.id), theme: sc.theme, kinds: sc.treeKinds, track: tr };
+    const had = course.track ? null : takePlanted(from);
     if (had) { Object.assign(this, had); return; }
+    const begun = course.track ? null : takePlanting(from); // (or part of the way there: the rest of it)
+    if (begun) { yield* begun.run; Object.assign(this, begun.made()); return; }
     const clear = this.clearOf();
     /** a point d out to `side` of the course at p @param {number} p @param {number} side @param {number} d */
     const out = (p, side, d) => [X[p] + TY[p] * side * d, Y[p] - TX[p] * side * d];
