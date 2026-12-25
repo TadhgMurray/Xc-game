@@ -94,6 +94,7 @@ export const CLIMATE = {
   fredonia: { rain: 0.4, snow: 0.06 },
   fortvan: { rain: 0.6, snow: 0.01 },
   harkness: { rain: 0.28, snow: 0.02 },
+  sandersferry: { rain: 0.25 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -168,6 +169,7 @@ export const SEASON = {
   fredonia: [14, 10],
   fortvan: [8.5, 11.7],
   harkness: [12, 11.5],
+  sandersferry: [11.5, 11.2],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
