@@ -78,12 +78,21 @@ export function courseClearGrid(X, Y, hw, lap, radius = 2) {
     if (!bucket) { bucket = []; grid.set(k, bucket); }
     bucket.push(p);
   }
+  /** for each square asked about, the course's points in it and those around it: most have none
+   * @type {Map<number, number[]>} */ const about = new Map();
+  /** @param {number} cx @param {number} cy */
+  const gather = (cx, cy) => {
+    const all = /** @type {number[]} */ ([]);
+    for (let i = -radius; i <= radius; i++) for (let j = -radius; j <= radius; j++) all.push(...grid.get(key(cx + i, cy + j)) ?? []);
+    about.set(key(cx, cy), all);
+    return all;
+  };
   /** @param {number} x @param {number} y @param {number} margin */
   return (x, y, margin) => {
     const cx = Math.floor(x / cell), cy = Math.floor(y / cell);
-    for (let i = -radius; i <= radius; i++) for (let j = -radius; j <= radius; j++) {
-      const list = grid.get(key(cx + i, cy + j));
-      if (list?.some((p) => Math.hypot(X[p] - x, Y[p] - y) < hw[p] + margin)) return false;
+    for (const p of about.get(key(cx, cy)) ?? gather(cx, cy)) {
+      const dx = X[p] - x, dy = Y[p] - y, r = hw[p] + margin;
+      if (Math.abs(dx) < r && Math.abs(dy) < r && Math.hypot(dx, dy) < r) return false;
     }
     return true;
   };
