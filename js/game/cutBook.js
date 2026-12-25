@@ -3,7 +3,7 @@
 
 import { store, ordinal } from '../util.js';
 import { shortName } from '../sim/athlete.js';
-import { nth } from '../sim/guillotine.js';
+import { nth, whereCut } from '../sim/guillotine.js';
 
 /** @typedef {import('../sim/race.js').Race} Race */
 /** @typedef {{ n: number, wins: number, best: number, of: number, cuts: number, all: number }} Tally races, wins, the best place and the field it was in, the most cuts lived through and how many there were */
@@ -46,5 +46,5 @@ export function cutReport(race) {
   if (!a?.cut.last) return [];
   const left = race.runners.length - all.length;
   return [`${all.length} went out over ${race.cuts?.length} cuts, and ${left} raced for the win.`,
-    `The closest was the ${nth(a.cut.k)} cut, on ${a.cut.name.replace(/^The /, 'the ')}: ${shortName(a.cut.last.ath)} went on and ${shortName(a.r.ath)} was out, ${a.gap < 0.01 ? 'less than a hundredth' : `${a.gap.toFixed(2)} s`} behind.`];
+    `The closest was the ${nth(a.cut.k)} cut, ${whereCut(a.cut)}: ${shortName(a.cut.last.ath)} went on and ${shortName(a.r.ath)} was out, ${a.gap < 0.01 ? 'less than a hundredth' : `${a.gap.toFixed(2)} s`} behind.`];
 }

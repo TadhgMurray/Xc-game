@@ -1,6 +1,7 @@
 // Results sheet: the finish, the podium, team scores, splits and a written race report.
 
 import { outHero, outLine } from './cutHud.js';
+import { nth } from '../sim/guillotine.js';
 import { cutReport, keepCuts } from '../game/cutBook.js';
 import { $, esc, fmtGap, fmtTime, ordinal, fmtPace } from '../util.js';
 import { eventName, xcDist } from '../data/courses.js';
@@ -134,7 +135,7 @@ export function raceReport(race, myTeam = null) {
     out.push(yourLine(race, P));
     const theirs = P !== W && W.jumps ? `, ${shortName(W.ath)} ${W.jumps.lost.toFixed(1)}` : '';
     if (race.steeple && P.jumps) out.push(`The jumps cost you ${P.jumps.lost.toFixed(1)} s${theirs}.`);
-    for (const h of race.humans) if (h !== P && h.time != null) out.push(`${shortName(h.ath)} ran ${fmtTime(h.time)} for ${ordinal(h.place)}.`);
+    for (const h of race.humans) if (h !== P && (h.time != null || h.out)) out.push(h.out ? `${shortName(h.ath)} went out at the ${nth(h.out.cut.k)} cut, ${ordinal(h.place)}.` : `${shortName(h.ath)} ran ${fmtTime(h.time)} for ${ordinal(h.place)}.`);
   }
   return race.cuts ? [...out, ...cutReport(race)] : [...out, ...teamLines(race, myTeam)];
 }
@@ -213,9 +214,16 @@ function againNote(res, p, again) {
 function playersHero({ paceOf, label, again }, H) {
   const by = [...H].sort((a, b) => (a.place || 1e9) - (b.place || 1e9)), b = by[0];
   /** @type {import('./facts.js').Fact[]} */
-  const facts = by.map((r) => [shortName(r.ath), r.time != null ? `${ordinal(r.place)}, ${fmtTime(r.time)}` : 'Did not finish']);
+  const facts = by.map((r) => [shortName(r.ath), howIn(r)]);
   if (b.time != null) facts.push(['Average', paceOf(b.time)]);
-  return heroHtml(b.place || '—', b.place ? sup(b.place) : '', b.time != null ? fmtTime(b.time) : 'DNF', factsRow(facts), goHtml('res-go', label, again));
+  return heroHtml(b.place || '—', b.place ? sup(b.place) : '', b.out ? `<span class="out-at">Out at cut ${b.out.cut.k}</span>` : timeOr(b), factsRow(facts), goHtml('res-go', label, again));
+}
+/** @param {Runner} r */
+const timeOr = (r) => (r.time != null ? fmtTime(r.time) : 'DNF');
+/** @param {Runner} r */
+function howIn(r) {
+  if (r.out) return `${ordinal(r.place)}, out at cut ${r.out.cut.k}`;
+  return r.time != null ? `${ordinal(r.place)}, ${fmtTime(r.time)}` : 'Did not finish';
 }
 /** @param {Sheet} S */
 function hero(S) {
@@ -268,7 +276,7 @@ function teamTable({ race, myTeam, P }) {
  * @param {Sheet} S
  */
 function peopleTeams({ race, P }) {
-  if (!race.multi) return '';
+  if (!race.multi || race.cuts) return '';
   const rows = teamStandings(race), trk = race.course.track;
   if (!rows.length) return '';
   const who = (/** @type {Runner & { pname?: string }} */ r) => `${esc(r.pname ?? shortName(r.ath))} <span class="muted">${r.time != null ? ordinal(r.place) : 'DNF'}</span>`;
