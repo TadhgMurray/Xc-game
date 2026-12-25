@@ -10,6 +10,7 @@ import { bake, frameOf, phaseOf } from './pixel.js';
 import { FineLayer } from './pixelFine.js';
 import { PixelImage } from './pixelImage.js';
 import { drawOf, spritePixels } from './spriteBake.js';
+import { crewLook, crewMake, crewOn, crewRoom } from './spriteCrew.js';
 
 /** @typedef {import('./runner.js').Pose} Pose */
 /** @typedef {import('./runner.js').BackOpts} BackOpts */
@@ -26,7 +27,7 @@ import { drawOf, spritePixels } from './spriteBake.js';
  * What of the scene the people need; opts.shared is a split screen's shared store.
  * @typedef {{ timeScale: number, race?: { t: number } | null, fine?: number, dpr: number, sunDir?: number, cold?: boolean, follow?: unknown,
  *   art: { width: number, height: number } | null, quant?: { keep(c: number): void } | null,
- *   opts?: { shared?: { tick?: number, people?: Record<number, Shared> } } }} PeopleScene
+ *   opts?: { shared?: { tick?: number, people?: Record<number, Shared> }, sideOnly?: boolean } }} PeopleScene
  */
 /**
  * The side view's pose: phase, how hard they run, lean; jp over a barrier, down fallen, dip at the line.
@@ -78,58 +79,14 @@ const boxFor = (k, f, wide, tall) => {
   return [wc, hc, Math.ceil(wc / 2), hc - 2];
 };
 
-// --- the sprite worker (js/spriteWorker.js): the runners and fans most likely wanted next, made off the page's thread,
-// so a frame at speed (the crowd going by, each fan baked at size after size as the lens comes up on them) bakes less
-// of its own. None where there are no workers or no canvas for one, nor with ?noworker, nor in a film (tools/film.cjs
-// drives the page on its own clock; ?worker, or ?spriteworker for this one alone, films with it all the same). What it
-// makes is taken only where the very sprite would have been baked here anyway: what is drawn is the same: page
-// and worker draw on the same kind of canvas (pixel.js rasterize; tests/spriteWorker.test.js).
-const Q = typeof location !== 'undefined' ? location.search : '';
-// (nor on a machine of two or three cores: there the worker took its time from the page and the 3D picture)
-let wOff = typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || /[?&]noworker\b/.test(Q)
-  || ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2) < 4
-  || (/[?&]film\b/.test(Q) && !/[?&](sprite)?worker\b/.test(Q));
-/** @type {Worker | null} */ let worker = null;
-/** jobs sent: who asked, and for which sprite @type {Map<number, { pp: PixelPeople, key: string }>} */
-const jobs = new Map();
-let jobSeq = 0;
-/** which go to the worker first: runners' surest, then the fans near enough to need one of their own (fan: made there and
+/** which go to the workers (spriteCrew.js) first: runners' surest, then the fans near enough to need one of their own (fan: made there and
  * then if it isn't ready), runners' other ones, the rest of the fans @param {Plan} p */
 const rank = (p) => {
   if (p.spec.kind === 'b') return p.guess ? 2 : 0;
   return p.near ? 1 : 3;
 };
-/** at most this many sprites on the worker at once for a view (each well under a millisecond): what is asked for is
- * never long out of date when it is made */
-const IN_FLIGHT = 96;
-/** and so many more of near fans: with the worker full of runners (at 32x it nearly always is) none were asked for */
+/** so many more of near fans than the workers' room (crewRoom): with them full of runners (at 32x it nearly always is) none were asked for */
 const NEAR_MORE = 24;
-/** the worker's script: as the page names it (the build gives it a version: scripts/build.mjs), else beside main.js */
-function spriteWorkerUrl() {
-  const el = typeof document !== 'undefined' ? document.getElementById('sprite-worker') : null;
-  return new URL(el?.getAttribute('href') ?? 'js/spriteWorker.js', typeof document !== 'undefined' ? document.baseURI : location.href);
-}
-/** the worker, started the first time it's wanted; null if there can be none @returns {Worker | null} */
-function spriteWorker() {
-  if (wOff) return null;
-  if (worker) return worker;
-  try {
-    worker = new Worker(spriteWorkerUrl(), { type: 'module' });
-    worker.onmessage = (e) => {
-      const { id, px, pp, cut, err } = e.data, j = jobs.get(id);
-      jobs.delete(id);
-      if (!j) return;
-      j.pp.got(j.key, err ? null : { px, pp: pp ?? px, cut, at: 0 });
-    };
-    worker.onerror = (e) => { // (it couldn't load or run: sprites baked here, as ever)
-      console.warn('sprite worker unavailable', e.message);
-      wOff = true; worker?.terminate(); worker = null;
-      for (const j of jobs.values()) j.pp.got(j.key, null);
-      jobs.clear();
-    };
-  } catch (e) { console.warn('sprite worker unavailable', e); wOff = true; worker = null; }
-  return worker;
-}
 /**
  * a sprite's proxy on a canvas, made the first time it is drawn on a canvas (the 3D picture's texture goes up from the
  * pixels, so in the chase view most never are) @param {Pick<Sprite, 'canvas' | 'cv' | 'pw' | 'ph'>} spr @returns {HTMLCanvasElement}
@@ -196,6 +153,7 @@ export class PixelPeople {
   // between them, and each still gets one).
   tick() {
     this.frameNo++;
+    crewLook();
     // (the fans gone by, the longest ago first: kept for the whole race, their pictures came to 9 to 21 MB by its end. One
     // come upon again is far off, where a picture of them near by is no stand-in)
     for (const [s, spr] of this.fans) { if (this.frameNo - (spr.seen ?? 0) < FAN_FRAMES) break; this.fans.delete(s); }
@@ -276,29 +234,28 @@ export class PixelPeople {
   }
   /** whether a sprite is neither made nor being made @param {string} key */
   wanting(key) { return !this.cache.has(key) && !this.ahead.has(key) && !this.going.has(key); }
-  /** whether sprites of this kind ('b' a runner, 'f' a fan) are made on the worker @param {string} kind */
-  toWorker(kind) { return (kind === 'f' || kind === 'b') && !!spriteWorker(); }
+  /** whether sprites of this kind ('b' a runner, 'f' a fan) are made on the workers (none started for the menu's race) @param {string} kind */
+  toWorker(kind) { return (kind === 'f' || kind === 'b') && !this.sc.opts?.sideOnly && crewOn(); }
   /**
    * whether sprites of this kind are planned this frame: on the worker, while it has room for more; else not while the
    * spare time asked for a frame or more ago hasn't come (a page with none to spare does no more work for it), nor
    * where there is no asking for it @param {string} kind @param {boolean} [near] a near fan's
    */
   planning(kind, near = false) {
-    if (this.toWorker(kind)) return this.going.size < IN_FLIGHT + (near ? NEAR_MORE : 0);
+    if (this.toWorker(kind)) return this.going.size < crewRoom() + (near ? NEAR_MORE : 0);
     return !!globalThis.requestIdleCallback && (!this.idle || this.idleAt === this.frameNo);
   }
   /** this frame's runners and fans to the worker, runners first then nearest first, as many as it has room for */
   send() {
     this.sendQ = false;
-    const P = this.sends, w = spriteWorker();
+    const P = this.sends;
     P.sort((a, b) => rank(a) - rank(b) || b.k - a.k);
-    for (let i = 0; w && i < P.length; i++) {
+    for (let i = 0; i < P.length; i++) {
       const p = P[i];
-      if (this.going.size >= IN_FLIGHT + (p.near ? NEAR_MORE : 0) || this.cache.has(p.key) || this.ahead.has(p.key) || this.going.has(p.key)) continue;
-      const id = ++jobSeq;
-      try { w.postMessage({ id, box: p.box, f: this.f, o: p.o, sun: this.sc.sunDir ?? 1, spec: p.spec }); }
-      catch { continue; } // (something in it that can't be sent: made here when it's wanted)
-      jobs.set(id, { pp: this, key: p.key }); this.going.add(p.key);
+      if (this.going.size >= crewRoom() + (p.near ? NEAR_MORE : 0) || this.cache.has(p.key) || this.ahead.has(p.key) || this.going.has(p.key)) continue;
+      // (one that can't be sent is made here when it's wanted)
+      if (crewMake({ box: p.box, f: this.f, o: p.o, sun: this.sc.sunDir ?? 1, spec: p.spec },
+        (a) => this.got(p.key, a && { ...a, at: 0 }))) this.going.add(p.key);
     }
     P.length = 0;
   }
