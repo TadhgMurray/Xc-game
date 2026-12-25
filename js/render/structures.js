@@ -493,17 +493,14 @@ function gauntletWall(S, v, land) {
 function footbridge(S, v, land) {
   const at = v.sc.track.D - v.sc.track.lap + 2596, half = 1.4, top = 5.35;
   // (raced further than a lap, the course is joined into a loop and other stretches of it come close by: the bridge then
-  // stands at the nearest place with room for it, and with no bank to its path where there's room only for its stairs)
+  // stands at the nearest place with room for its stairs; a bank to its path on each side with room for one)
   const place = (/** @type {number} */ s) => { const a = v.at(s); return { x: a.x, y: a.y, tx: a.tx, ty: a.ty, z: v.z(s) }; };
-  let s = -1, banks = true;
-  for (const bank of [true, false]) {
-    for (let d = 0; d <= 80 && s < 0; d += 4) for (const q of [at + d, at - d]) {
-      const Q = placer(place(q)), L = Math.max(9.4, v.hw(q) + 3);
-      if (s < 0 && [-1, 1].every((sd) => clearRun(v, Q, { u: [-15, 2], w: sd < 0 ? [-L - 3.1, -L + 1] : [L - 1, L + 3.1] }, 16.9)
-        && (!bank || clearRun(v, Q, { u: [-5, 5], w: sd < 0 ? [-L - 27, -L] : [L, L + 27] }, 9.9)))) { s = q; banks = bank; }
-    }
-    if (s >= 0) break;
-  }
+  const room = (/** @type {number} */ q, /** @type {number} */ sd, /** @type {[number, number]} */ u, /** @type {number} */ w0, /** @type {number} */ w1) => {
+    const L = Math.max(9.4, v.hw(q) + 3);
+    return !!clearRun(v, placer(place(q)), { u, w: sd < 0 ? [-L - w1, -L - w0] : [L + w0, L + w1] }, u[1] - u[0] - 0.1);
+  };
+  let s = -1;
+  for (let d = 0; d <= 80 && s < 0; d += 4) for (const q of [at + d, at - d]) if (s < 0 && [-1, 1].every((sd) => room(q, sd, [-15, 2], 0.5, 3.1))) s = q;
   if (s < 0) return;
   const F = place(s), z = F.z, P = placer(F), L = Math.max(9.4, v.hw(s) + 3);
   const ground = (/** @type {number} */ u, /** @type {number} */ w) => { const [x, y] = P(u, w, 0); return land(x, y) - z; };
@@ -532,6 +529,7 @@ function footbridge(S, v, land) {
     const w = sd * (L + 1.65), f = stair(S, P, { u: -1.8, w, du: -1, dw: 0, top, wide: 2, base: g }, ground);
     S.cur.ends.push({ p: P(f[0] - 0.2, f[1], f[2]), to: 'ground' });
     cover([[-1.8, w - 1.4], [-1.8, w + 1.4], [f[0] - 1, w + 1.4], [f[0] - 1, w - 1.4]]);
+    const banks = room(s, sd, [-5, 5], 0, 27);
     railing(S, [P(1.7, sd * (L + 0.3), top), P(1.7, sd * (L + 3), top), ...(banks ? [] : [P(-1.7, sd * (L + 3), top)])], STEEL);
     if (!banks) continue;
     // the bank the path comes down on, one in four, its sides grassed, to where it meets the ground
