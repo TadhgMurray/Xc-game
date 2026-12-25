@@ -33,7 +33,8 @@ import { teamStandings, TRACK_POINTS } from '../game/multi.js';
 /** @typedef {import('./screenTypes.js').TeamScore} TeamScore */
 /** @typedef {import('./screenTypes.js').Ratings} Ratings */
 /**
- * @typedef {{ title: string, line: string, more?: string, label?: string, go: () => void } | null} NextUp the next race, for the bar at the foot (game/carryOn.js offer)
+ * @typedef {{ title: string, line: string, more?: string, label?: string, go: () => void,
+ *   ask?: string, pick?: (b: HTMLElement) => void } | null} NextUp the next race, for the bar at the foot (game/carryOn.js offer); ask: a question to answer first, its card over the bar
  * @typedef {{ next?: () => NextUp, mode?: string, myTeam?: string | null, focusId?: string | null, onContinue?: (race: Race) => void,
  *   continueLabel?: string, notes?: Line[], again?: Again, tape?: import('../game/replay.js').Tape | null, chute?: import('./chute.js').Word | null }} ResultsOpts notes: the race screen's own lines (your ghost); tape: the end of it, to replay; chute: a word with a rival
  * @typedef {{ same: () => void, fresh?: () => void, share?: () => string, note?: () => string, ghost: boolean }} Again the same race again (ghost: your
@@ -338,8 +339,27 @@ function whereHtml({ race, P, myTeam }) {
 export const raceTitle = (race) => race.meetName || race.course.name;
 
 /** @param {NonNullable<NextUp>} up @param {string} back */
-const nextBar = (up, back) => footBar(esc(up.title), `<span class="wk-note ask">${esc(up.line)}${up.more ? ` <i class="wide">${esc(up.more)}</i>` : ''}</span>`,
-  `${up.label ? `<button class="btn go" id="res-next">${esc(up.label)}</button>` : ''}<button class="btn" id="res-go3">${back}</button>`);
+const nextBar = (up, back) => footBar(esc(up.title), `<span class="wk-note ask">${esc(up.ask ? 'Answer it, and you can go straight on.' : up.line)}${up.more ? ` <i class="wide">${esc(up.more)}</i>` : ''}</span>`,
+  `${up.ask ? '<button class="btn go" id="res-ask">Answer a question</button>' : ''}${up.label ? `<button class="btn go" id="res-next">${esc(up.label)}</button>` : ''}<button class="btn" id="res-go3">${back}</button>`).replace('>', () => `>${up.ask ? `<div class="foot-ask">${up.ask}</div>` : ''}`);
+/** The bar's buttons, and the question's: once it's answered, the way on. @param {NonNullable<NextUp>} up @param {ResultsOpts} o @param {string} back */
+function nextClicks(up, o, back) {
+  $('#res-go3').onclick = $('#res-go').onclick;
+  const b = $opt('#res-next'), ask = $opt('.foot-ask');
+  if (b) b.onclick = up.go;
+  // (on a small screen the card would lie over your time: it opens from the bar)
+  const open = $opt('#res-ask');
+  if (open) open.onclick = () => { $('.foot-bar').classList.add('asking'); };
+  if (ask) ask.onclick = (e) => {
+    const x = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('button'));
+    if (!x) return;
+    up.pick?.(x);
+    const now = o.next?.();
+    if (!now) { $('#res-go').click(); return; }
+    /** @type {HTMLElement} */ ($('.foot-bar')).outerHTML = nextBar(now, back);
+    nextClicks(now, o, back);
+    ($opt('#res-next') ?? $('#res-go3')).focus({ preventScroll: true });
+  };
+}
 /** @param {App} app @param {Race} race @param {ResultsOpts} [o] */
 export function showResults(app, race, o = {}) {
   if (race.relay) { showRelayResults(app, race, o); return; }
@@ -357,10 +377,7 @@ export function showResults(app, race, o = {}) {
   const up = o.next?.();
   bandPage(app, { title: esc(raceTitle(race)), head, body, style: 'display:grid;gap:34px', bandStyle: courseLook(race.course), foot: up ? nextBar(up, S.label) : '' });
   continueButtons(app, race, o.onContinue, o.again);
-  if (up) {
-    $('#res-go3').onclick = $('#res-go').onclick;
-    const b = $opt('#res-next'); if (b) b.onclick = up.go;
-  }
+  if (up) nextClicks(up, o, S.label);
   if (o.chute) chuteClicks(o.chute);
   if (tape && move) $('#res-replay').onclick = () => { void import('./replay.js').then((m) => m.openReplay($('#scr-page'), tape, move, S.myTeam)); };
   drawSplits($('#splits'), S.focus, S.W, unit(race));

@@ -359,10 +359,15 @@ function relayRace(def, inp, { ev, legs, pos, meet, team, course }) {
 // the computer runs everyone
 /** @param {TeamDef} def @param {Inputs} inp */
 export function simulate(def, inp) {
+  const race = computerRace(def, inp);
+  race?.simulateToEnd(0.25);
+  return race;
+}
+/** the race with the computer running everyone, not yet run (run it 0.25 s a step, as simulate does)
+ * @param {TeamDef} def @param {Inputs} inp @returns {TeamRace|null} */
+export function computerRace(def, inp) {
   const race = buildTeamRace(def, inp);
-  if (!race) return null;
-  for (const r of race.humans) if (r.ctrl) r.ctrl.auto = true;
-  race.simulateToEnd(0.25);
+  for (const r of race?.humans ?? []) if (r.ctrl) r.ctrl.auto = true;
   return race;
 }
 // who got through to the next round: the team, an at-large place, or on their own

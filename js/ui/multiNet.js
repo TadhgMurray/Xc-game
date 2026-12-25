@@ -2,6 +2,7 @@
 // lockstep and broadcasts 7-byte frames; guests run the same race locally, falling back
 // to binary delta snapshots only on late join or checksum drift.
 
+import { Between } from './between.js';
 import { esc, clamp, lerp, fmtTime, ordinal } from '../util.js';
 import { shortName } from '../sim/athlete.js';
 import { or } from './pageKit.js';
@@ -43,10 +44,10 @@ import { raceChat } from './raceChat.js';
  * @typedef {{ attach(a: Api): void, onKey(e: KeyboardEvent): boolean, keysHtml(): string,
  *   evText(ev: RaceEvent): string | null, menu(): void, cleanup(): void, frame?: (dt: number) => void,
  *   canFinish?: () => boolean, hold?: () => void, doneHtml?: () => string | null, ended?: () => void, onGo?: () => boolean,
- *   advance?: (dt: number) => void, spectate?: () => void }} NetHooks
+ *   advance?: (dt: number) => void, between?: () => void, drawn?: () => void, spectate?: () => void }} NetHooks
  * @typedef {{ race: NetRace, S: Sess, host: boolean, onLeave?: () => void, onLobby: (() => void) | null,
  *   outLabel: string, me: Runner | null, rid: number, held: import('../net/lockstep.js').Held[], api: Api | null,
- *   offs: (() => void)[], timers: ReturnType<typeof setInterval>[], H: NetHooks }} Net
+ *   offs: (() => void)[], timers: ReturnType<typeof setInterval>[], H: NetHooks, mid: Between }} Net
  * @typedef {import('../net/protocol.js').LockChange} LockChange
  * @typedef {import('../net/protocol.js').SnapData & { at: number }} Snap
  * @typedef {{ time: number, place: number }} Fin
@@ -101,10 +102,11 @@ export function netHooks(raceIn, session, { host, onLeave, onLobby = null, outLa
   const N = {
     race, S, host, onLeave, onLobby, outLabel, me, rid: S.lobby.rid,
     held: holdCtrls(/** @type {import('../net/lockstep.js').LockRace} */ (/** @type {unknown} */ (race))),
-    api: null, offs: [], timers: [], H: /** @type {NetHooks} */ ({}),
+    api: null, offs: [], timers: [], H: /** @type {NetHooks} */ ({}), mid: new Between(race),
   };
   if (me) race.localId = me.ath.id;
   race.online = true;
+  N.H.drawn = () => { N.mid.back(); };
   Object.assign(N.H, {
     /** @param {Api} a */
     attach(a) {
@@ -178,7 +180,7 @@ function hostStepLockstep(N, out, wallDt) {
   out.simAcc += wallDt * st.speed;
   for (let steps = 0; out.simAcc >= LOCKSTEP_DT && !over(race) && steps < 40; steps++) {
     out.simAcc -= LOCKSTEP_DT;
-    out.tick++;
+    out.tick++; N.mid.tick();
     hostLockStep(/** @type {import('../net/lockstep.js').LockRace} */ (/** @type {unknown} */ (race)), N.held, N.rid, out);
   }
 }
@@ -207,6 +209,7 @@ function attachHost(N) {
   }));
   let rafAt = performance.now(), bgAt = rafAt, goLeft = AUTO_GO_S;
   H.advance = (dt) => { hostStepLockstep(N, out, dt); };
+  H.between = () => { N.mid.put(out.simAcc / LOCKSTEP_DT); };
   H.frame = (dt) => { rafAt = performance.now(); hostSend(N, out, dt); };
   N.timers.push(every(() => {
     const now = performance.now(), from = Math.max(bgAt, rafAt); bgAt = now;
@@ -322,6 +325,7 @@ function attachGuest(N) {
   H.canFinish = () => { api.app.toast('The race ends when the host\'s race ends.'); return false; };
   H.doneHtml = () => (me?.out ? outCard(N, false) : null) ?? (me && meCard(me, 'Results come up when the race is over.'));
   H.advance = (dt) => { advance(N, G, dt); };
+  H.between = () => { if (G.mode.kind === 'lockstep') N.mid.put(G.mode.acc / LOCKSTEP_DT); }; // (from snapshots it's between them already)
 }
 
 /** @param {Guest} G @param {number[]} f */
@@ -414,7 +418,7 @@ function guestWait(N, G) {
 /** @param {Net} N @param {Guest} G @param {LockMode} mode */
 function stepLockTick(N, G, mode) {
   const { race } = N;
-  mode.acc -= LOCKSTEP_DT; mode.tick++;
+  mode.acc -= LOCKSTEP_DT; mode.tick++; N.mid.tick();
   const chs = mode.changes.get(mode.tick);
   if (chs) mode.changes.delete(mode.tick);
   lockStep(/** @type {import('../net/lockstep.js').LockRace} */ (/** @type {unknown} */ (race)), N.held, N.rid, chs);
