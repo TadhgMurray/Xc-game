@@ -3,7 +3,7 @@
 
 import { clamp } from '../util.js';
 import { angDiff } from '../sim/plan.js';
-import { drawRunnerBack, kitFor, fallAmount } from './runner.js';
+import { drawRunnerBack, kitFor, fallAmount, turnOf } from './runner.js';
 import { jumpPose, hurdleAmount, hayHop } from './steeple.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -74,6 +74,8 @@ export function sunClear(sc) {
   if (!st) return sc.course.weather === 'clear' ? 1 : 0;
   return clamp(1 - st.dark / 0.15, 0, 1) * clamp(1 - st.fog * 2, 0, 1);
 }
+/** the last frame let go of (the view is done with): it held the view, and so its whole land, until the next was drawn */
+export function dropSun() { SUN.of = null; }
 /** @param {View} v @param {Frame} F */
 function sunNow(v, F) {
   const az = v.sc.theme.sun[0] * TAU + Math.PI, ex = Math.cos(az), ey = Math.sin(az), k = sunClear(v.sc);
@@ -182,8 +184,8 @@ function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
     if (r === sc.ghost) ctx.globalAlpha = GHOST_A;
     const [wx, wy] = v.side(q.a, off);
     const ang = angDiff(Math.atan2(q.a.ty, q.a.tx), Math.atan2(wy - v.cam.y, wx - v.cam.x));
-    const turn = p.k < 24 ? 0 : Math.round(clamp(ang / 0.45, -1, 1));
-    if (!sc.pp.back(ctx, r, p.x, p.y, p.k, { ...opts, turn })) drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look,
+    const turn = turnOf(ang, p.k);
+    if (!sc.pp.back(ctx, r, p.x, p.y, p.k, { ...opts, turn }, ang)) drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look,
         kitFor(r.team), opts);
   } else if (covers) ghost(sc, ctx, r, p, { fade, opts });
   else {

@@ -5,6 +5,7 @@
 // numbers either way.
 
 import { clamp } from '../util.js';
+import { letGo } from './corners.js';
 import { solveGround, agreeSteps, meshZ } from './ground.js';
 import { gridLodSteps } from './groundLod.js';
 import { treeGeometry } from './lidar.js';
@@ -109,8 +110,8 @@ export function* treeMeshes(trees, sun, bark, O, part = 0) {
     const { V, I, L } = treeGeometry(ts, sun, bark), origin = lod ? O : null;
     yield;
     // (as GroundGL.mesh makes them: bias none, so triangles free; lines free only on the fixed grid)
-    if (I.length) { out.push({ V, prim: 3, lod, r: yield* parts(V, I, 3, true, origin) }); yield; }
-    if (L.length) { out.push({ V, prim: 2, lod, r: yield* parts(V, L, 2, !!origin, origin) }); yield; }
+    if (I.length) { out.push({ V, prim: 3, lod, r: yield* parts(V, I, 3, true, origin) }); letGo(I); yield; }
+    if (L.length) { out.push({ V, prim: 2, lod, r: yield* parts(V, L, 2, !!origin, origin) }); letGo(L); yield; }
   }
   return out;
 }

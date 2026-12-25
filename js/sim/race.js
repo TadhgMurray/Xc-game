@@ -3,6 +3,7 @@
 // Hills, mud, heat and drafting change the metabolic cost of a given speed (track.js).
 // Narrow sections physically box runners in, so position matters.
 
+import { startOf } from './startWidth.js';
 import { DIVISIONS, VENUE_WIND } from '../data/courses.js';
 import { clamp, lerp, RNG, smooth, ordinal, fmtTime, goalText, hashStr } from '../util.js';
 import { physiology, trackPhysiology, dayFormRoll, shortName } from './athlete.js';
@@ -153,7 +154,7 @@ export class Race {
     // the 800's lanes, the mile's fraction, the steeple
     const evPlan = eventPlan(course, distance, { relay: !!cfg.relay });
     // a track start is a waterfall across the lanes
-    const startWidth = course.track ? course.s[0][4] : clamp(16 + n * 0.32, 24, 90);
+    const startWidth = course.track ? course.s[0][4] : startOf(n);
     this.track = new Track(course, evPlan ? evPlan.D : distance, { startWidth });
     this.D = this.track.D;
     // where the course goes on the ground: bends make the inside line shorter

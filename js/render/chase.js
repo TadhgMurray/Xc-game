@@ -20,20 +20,21 @@ import { rnd as H1, pxLine } from './pixelGround.js';
 import { gateItems } from './cutGate.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, arch, ROPE, EX, inF, dropAt, underBridge,
   railings, labelSizes } from './chaseProps.js';
-import { drawRunner } from './chaseRunner.js';
+import { drawRunner, dropSun } from './chaseRunner.js';
 import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
 import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems } from './mtsacProps.js';
 import { GROUND_COL } from './aerialWorld.js';
 import { trackAt } from './xcTracks.js';
+import { inWater } from './chaseRoads.js';
 import { placeBlockSteps } from './aerialBuildings.js';
 import { structureSteps, dayStructureSteps, builtOn, buildsInScrub, clearHouses, clearRoads, structItems } from './structures.js';
 import { buildFieldSteps, fieldItems } from './aerialFields.js';
 import { cleanVenueOfSteps } from './venueModel.js';
 import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
 import { drive, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
-import { job, wait, WAIT, waitOff, workerOn } from './buildPool.js';
+import { job, restWorkers, wait, WAIT, waitOff, workerOn } from './buildPool.js';
 import { takePlanted } from './planted.js';
 import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
@@ -864,6 +865,8 @@ export class ChaseView {
     this.cam = { x: cx, y: cy, z: camZ };
     return f;
   }
+  /** done with: its WebGL context let go of, and what outside it still held it */
+  dispose() { this.glv?.dispose(); dropSun(); }
   /** the labels' sizes of type made ready, a piece each (Scene.prewarm) */
   labelSizes() { return labelSizes(); }
   /** Scene.warmUp: one piece of what the first frame needs a call; true once done */
@@ -882,7 +885,11 @@ export class ChaseView {
       return false;
     }
     if (this.scn && !this.warmScn(performance.now())) return false;
-    if (!this.glWarm) { this.glWarm = this.glOn(true)?.more(20) ?? true; return false; } // the 3D ground's meshes, before the first frame
+    if (!this.glWarm) { // the 3D ground's meshes, before the first frame
+      this.glWarm = this.glOn(true)?.more(20) ?? true;
+      if (this.glWarm) restWorkers();
+      return false;
+    }
     // then its first picture drawn unseen, and waited for while the GPU makes it (preDraw): the first frame waited as
     // long on the GPU, the page frozen; this way the 3, 2, 1 goes on meanwhile. (Not waited for where there's no worker,
     // a film: nothing is waited for there)
@@ -1112,7 +1119,7 @@ export class ChaseView {
       let sig = this.aTrees.size; for (const cell of this.aTrees.values()) sig += cell.length * 4099; // (made over several frames)
       if (!this._flatT || this._flatT.gl !== gl || this._flatT.sig !== sig) {
         /** @type {any[]} */ const L = [];
-        for (const cell of this.aTrees.values()) for (const t of cell) if (!(t.L && gl)) L.push(t);
+        for (const cell of this.aTrees.values()) for (const t of cell) if (t.h && !(t.L && gl)) L.push(t);
         this._flatT = { gl, sig, L };
       }
       for (const t of this._flatT.L) {
@@ -1940,6 +1947,8 @@ export class ChaseView {
     const it = /** @type {const} */ ({ s: mm + H1(mm, 23), k: 'fan', m: mm, side: H1(mm, 31) < 0.5 ? -1 : 1, off: 1.1 + H1(mm, 22) * 2.2 }); // (a little back from the rope, not on it)
     if (H1(mm, 21) < dens && !inF(bridges, mm, 4) && this.fanOK(it.s, it.side, it.off)) items.push(it);
   }
+  /** whether open water is at (x, y), or within m of it @param {number} x @param {number} y @param {number} m */
+  wetAt(x, y, m) { const W = lidarOf(this.sc.course.id)?.osm?.water; return !!W && inWater(W, x, y, m); }
   /**
    * Whether a fan off to `side` of the course at s, `off` past its edge, stands clear of the course: where two
    * stretches run side by side, one beside the one stretch stood on the other.
@@ -1952,7 +1961,7 @@ export class ChaseView {
     if (M.size > 50000) M.clear();
     const c = (this._fanClr ??= this.clearOf());
     const [x, y] = this.side(this.at(s), side * (this.hw(s) + off));
-    const on = this.builtAt, ok = c(x, y, 0.8) && trackAt(this, x, y) !== 'track' && !on(x, y) && !on(x - 0.5, y) && !on(x + 0.5, y) && !on(x, y - 0.5) && !on(x, y + 0.5); // (nor on a running track, off the stretch raced, nor in a wall or a pier, or a shoulder in it)
+    const on = this.builtAt, ok = c(x, y, 0.8) && trackAt(this, x, y) !== 'track' && !this.wetAt(x, y, 0.8) && !on(x, y) && !on(x - 0.5, y) && !on(x + 0.5, y) && !on(x, y - 0.5) && !on(x, y + 0.5); // (nor on a running track, off the stretch raced, nor in a wall or a pier, or a shoulder in it)
     M.set(key, ok);
     return ok;
   }

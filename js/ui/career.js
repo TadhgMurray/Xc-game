@@ -267,7 +267,7 @@ export function hub(app, c, flash, mp = null) {
   if (flash) $opt('#flash')?.scrollIntoView({ block: 'nearest' });
   if (W.pending) $$('.btn-row.pending button[data-act]').forEach((b) => { /** @type {HTMLButtonElement} */ (b).disabled = true; b.title = 'Decide about the injury or niggle first'; });
   wireHub(app, c, W, mp);
-  if (W.iRace && !W.trk && !mp && !c.mp) aheadMeet(c, (k) => K.meetSetup(k, meetOf(weekOf(k))));
+  if (W.iRace && !W.trk && !c.mp && !mp?.allWeeks) aheadMeet(c, (k) => K.meetSetup(k, meetOf(weekOf(k))));
   TUT.onHub(app, c, 'career', () => K.saveCareer(c));
 }
 

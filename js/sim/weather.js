@@ -70,6 +70,28 @@ export const CLIMATE = {
   dreampark: { rain: 0.3 },
   kearney: { rain: 0.16, snow: 0.04 },
   hartranch: { rain: 0.12, snow: 0.12 },
+  ohiontr: { rain: 0.28, snow: 0.05 },
+  colfax: { rain: 0.3, snow: 0.06 },
+  salem: { rain: 0.22, snow: 0.02 },
+  lockhaven: { rain: 0.28, snow: 0.05 },
+  fortdodge: { rain: 0.2, snow: 0.08 },
+  wingate: { rain: 0.2 },
+  bostick: { rain: 0.12 },
+  hereford: { rain: 0.25, snow: 0.04 },
+  walkingstick: { rain: 0.08, snow: 0.1 },
+  shelby: { rain: 0.25 },
+  ashcreek: { rain: 0.5, snow: 0.01 },
+  arcade: { rain: 0.15 },
+  milliken: { rain: 0.25, snow: 0.01 },
+  oahu: { rain: 0.2 },
+  carleton: { rain: 0.18, snow: 0.18 },
+  stolaf: { rain: 0.2, snow: 0.12 },
+  saukie: { rain: 0.26, snow: 0.05 },
+  bigspring: { rain: 0.28, snow: 0.04 },
+  ames: { rain: 0.25 },
+  unm: { rain: 0.12 },
+  genesee: { rain: 0.35, snow: 0.05 },
+  fredonia: { rain: 0.4, snow: 0.06 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -120,6 +142,28 @@ export const SEASON = {
   dreampark: [11, 11.5],
   kearney: [14, 10.5],
   hartranch: [14, 10.5],
+  ohiontr: [14, 10],
+  colfax: [14, 10],
+  salem: [14, 11],
+  lockhaven: [14, 10],
+  fortdodge: [14.5, 9.5],
+  wingate: [11.5, 11],
+  bostick: [7.5, 11.6],
+  hereford: [12.5, 10.5],
+  walkingstick: [12.5, 11],
+  shelby: [11, 10],
+  ashcreek: [8, 11],
+  arcade: [13, 11],
+  milliken: [11, 11],
+  oahu: [5, 10],
+  carleton: [16, 11.7],
+  stolaf: [16, 11.5],
+  saukie: [14, 11.5],
+  bigspring: [12.5, 11.5],
+  ames: [17, 10],
+  unm: [17, 11],
+  genesee: [14, 10],
+  fredonia: [14, 10],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
@@ -347,13 +391,15 @@ export class LiveWeather {
     this.said = [];
     /** @type {number|undefined} */
     this.rainFrom = undefined;
+    /** @type {number|undefined} the fraction run, as an online host told it with its results (js/net/skySync.js) */
+    this.led = undefined;
     this.windT = 0; this.eT = 0; this.wetE = this.wet; this.windE = { ...this.wind };
     // the race's average weather, for rating the results (rating.js raceDay)
     this.acc = { t: 0, wet: 0, wx: 0, heat: 0 };
     this.apply(true, 0);
   }
   /** fraction of the race the leader has run */
-  lead() { let m = 0; for (const r of this.race.runners) if (r.s > m) m = r.s; return clamp(m / this.race.D, 0, 1); }
+  lead() { if (this.led != null) return this.led; let m = 0; for (const r of this.race.runners) if (r.s > m) m = r.s; return clamp(m / this.race.D, 0, 1); }
   get frozen() { return this.kind === 'snow' || this.kind === 'sleet'; }
   /** @param {number} dt */
   step(dt) {

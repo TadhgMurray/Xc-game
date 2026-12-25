@@ -1,0 +1,90 @@
+// The sprite workers (js/spriteWorker.js) as the page sees them: started when a race first wants a sprite made ahead, each
+// order to the one with the least to do. One that fails, or never answers, is let go and what it had is given back, to be
+// asked for again or made on the page; the other carries on, and with none left the page makes every sprite itself.
+//
+// The runners and fans most likely wanted next are made there, off the page's thread, so a frame at speed (the crowd going
+// by, each fan baked at size after size as the lens comes up on them) bakes less of its own. None where there are no workers
+// or no canvas for one, nor with ?noworker, nor in a film (tools/film.cjs drives the page on its own clock; ?worker, or
+// ?spriteworker for these alone, films with them all the same). What they make is taken only where the very sprite would
+// have been baked here anyway, and what is drawn is the same: page and workers draw on the same kind of canvas (pixel.js
+// rasterize; tests/spriteWorker.test.js).
+
+/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], canvas?: ImageBitmap, cols?: number[] }} Made canvas: a side view's
+ * runner, ready to be drawn, and cols: its colors, 0xRRGGBB */
+/** @typedef {(a: Made | null) => void} Done called once for each order: its pixels, or null if it couldn't be made there */
+/** a worker, the orders it has yet to send back, and since when (ms) and for how many frames it has had some and said nothing
+ * @typedef {{ w: Worker, jobs: Map<number, Done>, since: number, looks: number }} Hand */
+
+const Q = typeof location !== 'undefined' ? location.search : '';
+const CORES = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2;
+// (nor on a machine of two or three cores: there the worker took its time from the page and the 3D picture)
+const OFF = typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || /[?&]noworker\b/.test(Q) || CORES < 4
+  || (/[?&]film\b/.test(Q) && !/[?&](sprite)?worker\b/.test(Q));
+/** how many: one; two only where the address asks for it (?twocrew=1) and there are 6 cores or more. A trial: with two
+ * fewer sprites come late at 8x and up, but on a 4-core machine frame times were no better, and it holds some 90 MB more. To be on for
+ * everyone it wants a speed report from a machine with the cores for it (the report says how many there are) */
+const HANDS = CORES < 6 || !/[?&]twocrew=1\b/.test(Q) ? 1 : 2;
+/** at most this many sprites on each at once (each well under a millisecond): what is asked for is never long out of date
+ * when it is made */
+const EACH = 96;
+/** silent this long, and for this many of the page's frames, with orders waiting: it isn't going to answer. (Frames too: a
+ * page left in the background draws none, and hears nothing.) */
+const SILENT_MS = 8000, SILENT_FRAMES = 240;
+/** @type {Hand[] | null} */ let crew = null;
+let seq = 0;
+
+/** the worker's script: as the page names it (the build gives it a version: scripts/build.mjs), else beside main.js */
+function scriptUrl() {
+  const el = typeof document !== 'undefined' ? document.getElementById('sprite-worker') : null;
+  return new URL(el?.getAttribute('href') ?? 'js/spriteWorker.js', typeof document !== 'undefined' ? document.baseURI : location.href);
+}
+/** a worker let go, its orders given back @param {Hand} h @param {unknown} why */
+function letGo(h, why) {
+  if (!crew?.includes(h)) return;
+  console.warn('sprite worker unavailable', why);
+  crew = crew.filter((q) => q !== h);
+  h.w.terminate();
+  for (const done of h.jobs.values()) done(null);
+  h.jobs.clear();
+}
+/** @returns {Hand} */
+function hire() {
+  /** @type {Hand} */
+  const h = { w: new Worker(scriptUrl(), { type: 'module' }), jobs: new Map(), since: 0, looks: 0 };
+  h.w.onmessage = (e) => {
+    const { id, px, pp, cut, pic, cols, err } = e.data, done = h.jobs.get(id);
+    h.jobs.delete(id); h.since = Date.now(); h.looks = 0;
+    done?.(err ? null : { px, pp: pp ?? px, cut, canvas: pic ?? undefined, cols: cols ?? undefined });
+  };
+  h.w.onerror = (e) => letGo(h, e.message);
+  return h;
+}
+/** how many are at work now, for the speed report */
+export const crewSize = () => crew?.length ?? 0;
+/** whether there are any, started the first time it's asked */
+export function crewOn() {
+  if (OFF) return false;
+  if (!crew) {
+    crew = [];
+    try { while (crew.length < HANDS) crew.push(hire()); } catch (e) { console.warn('sprite worker unavailable', e); }
+  }
+  return crew.length > 0;
+}
+/** the most sprites to have on order at once */
+export const crewRoom = () => EACH * (crew?.length ?? 0);
+/** once a frame: one that has stopped answering let go */
+export function crewLook() {
+  for (const h of crew ?? []) {
+    if (h.jobs.size && ++h.looks > SILENT_FRAMES && Date.now() - h.since > SILENT_MS) letGo(h, 'no answer');
+  }
+}
+/** a sprite asked of the one with the least to do; false if it can't be @param {object} what @param {Done} done */
+export function crewMake(what, done) {
+  if (!crewOn() || !crew) return false;
+  const h = crew.reduce((a, b) => (b.jobs.size < a.jobs.size ? b : a)), id = ++seq;
+  try { h.w.postMessage({ id, ...what }); }
+  catch { return false; } // (something in it that can't be sent)
+  if (!h.jobs.size) { h.since = Date.now(); h.looks = 0; }
+  h.jobs.set(id, done);
+  return true;
+}
