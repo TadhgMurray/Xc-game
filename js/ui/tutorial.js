@@ -42,10 +42,8 @@ const inWeek = (sel) => $$(`#scr-page .week-card ${sel}`);
 const one = (sel) => () => inWeek(sel).slice(0, 1);
 const PLAY = ['train', 'train-to', 'race', 'sim', 't-race', 't-sim', 't-rest', 'watch'].map((a) => `[data-act="${a}"]`).join(', ');
 // the buttons that play the week (Train, Race it, Simulate...)
-const playButtons = () => inWeek('.btn-row').slice(-1).flatMap((r) => $$('button', r));
-const lastRow = () => inWeek('.btn-row').slice(-1);
-/** @param {RegExp} re */
-const linesLike = (re) => $$('#flash .log p').filter((p) => re.test(p.textContent));
+const lastRow = () => $$('#scr-page .foot-b');
+const playButtons = () => lastRow().flatMap((r) => $$('button', r));
 const flash = () => $$('#flash');
 const FOCUS_LABEL = /** @type {Record<string, { label: string } | undefined>} */ (FOCUS);
 
@@ -86,7 +84,7 @@ const CAREER = [
     at: [() => [...inWeek('.tp-miles'), ...$$('#risk')], one('.tp-miles')],
   }) },
   { id: 'train', make: () => {
-    const train = inWeek('[data-act="train"]').at(0);
+    const train = $$('#scr-page .foot-bar [data-act="train"]').at(0);
     return {
       title: train ? 'Train the week' : 'Race week',
       html: train ? `Press <b>${esc(train.textContent.trim())}</b>.` : 'Race it or sim it.',
@@ -97,7 +95,7 @@ const CAREER = [
   { id: 'report', make: () => ($opt('#flash') ? {
     title: "The week's report",
     html: 'What you ran this week and what it did to your ratings.',
-    at: [flash, () => [...linesLike(/^Training gains/), ...linesLike(/^Fitness \d/)], () => linesLike(/^Fitness \d/)],
+    at: [flash, () => $$('#flash > .log')],
   } : null) },
   { id: 'season', make: () => (inWeek('.splan').length ? {
     title: 'The season plan',
@@ -142,7 +140,7 @@ const MANAGER = [
   } },
   { id: 'talks', make: talksStep },
   { id: 'train', make: () => {
-    const train = inWeek('[data-act="train"]').length > 0;
+    const train = $$('#scr-page .foot-bar [data-act="train"]').length > 0;
     return {
       title: train ? 'Train the week' : 'Meet week',
       html: train ? 'Press <b>Train this week</b>.' : 'Coach it live or sim it.',
@@ -153,7 +151,7 @@ const MANAGER = [
   { id: 'report', make: () => ($opt('#flash') ? {
     title: "The week's report",
     html: 'How the week went. If someone is sore, give them an easier week next.',
-    at: [flash, () => $$('#flash .log p').slice(0, 3), () => $$('#flash h3')], last: true,
+    at: [flash, () => $$('#flash > .log'), () => $$('#flash h3')], last: true,
   } : null) },
 ];
 
@@ -351,7 +349,7 @@ function frame() {
   if (!list.length) { T.root.hidden = true; return; }
   // the best target that fits on screen with the card above or below it
   const els = list.find((c) => union(c).h + GAP + main.h + 2 * M <= vh) ?? list[list.length - 1];
-  const R = scrollTo(T, union(els), main, vh);
+  const R = els[0].closest('.foot-bar') ? union(els) : scrollTo(T, union(els), main, vh); // (the bar doesn't scroll)
   place(T, R, main, vw, vh);
 }
 /** Scroll the page to make room for the target and the card; where the target is then. @param {Running} t @param {Rect} R @param {Size} main @param {number} vh */

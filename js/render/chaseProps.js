@@ -434,13 +434,14 @@ function standing(v, s, off) {
 }
 /**
  * A fan by the course (the nearest are skipped: beside the lens they'd fill half the screen).
- * @param {View} v @param {Ctx} ctx @param {{ s: number, m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string, kept?: boolean, at3?: Vec3 }} it
+ * @param {View} v @param {Ctx} ctx @param {{ s: number, m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string, kept?: boolean, at3?: Vec3, atG?: any, atT?: any }} it
  */
 export function fan(v, ctx, it) {
   const sc = v.sc;
   let p = null;
   if (it.kept) { // (the same one every frame: where they stand, worked out once)
-    const a = (it.at3 ??= standing(v, it.s, it.side * (v.hw(it.s) + it.off)));
+    if (!it.at3 || it.atG !== v.gnd || it.atT !== v.terrain) { it.at3 = standing(v, it.s, it.side * (v.hw(it.s) + it.off)); it.atG = v.gnd; it.atT = v.terrain; }
+    const a = it.at3;
     p = v.proj(a[0], a[1], a[2]);
   } else p = v.pt(spot(v, it.s), it.side * (v.hw(it.s) + it.off));
   // drawn until they leave the picture (dropped at 5.5 m, or once half the view tall, they went in plain sight at its

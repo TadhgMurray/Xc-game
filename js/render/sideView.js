@@ -704,7 +704,9 @@ function motion(sc, r, dt) {
 
 /** @param {Scene} sc @param {Ctx} ctx @param {Drawn} r @param {number} dt */
 function runner(sc, ctx, r, dt) {
-  const race = sc.race, dep = r.dep ?? 0, x = sc.sx(r.s), y = sc.ly(r.s, dep), look = r.ath.look;
+  // (put down where the one followed lands on a whole art pixel: steadyPeople.js)
+  const st = sc.steady, dep = r.dep ?? 0, x0 = sc.sx(r.s), y0 = sc.ly(r.s, dep), [x, y] = st.place(r, x0, y0);
+  const race = sc.race, look = r.ath.look;
   const kpx = sc.ppm * sc.depthScale(sc.vd(r.s, dep)), { intensity, walk, lean, leanIn, hop, jp, bonk } = motion(sc, r, dt);
   if (r === sc.ghost) ctx.globalAlpha = GHOST_A; else ring(sc, ctx, r, [x, y], kpx);
   // (worked out only for a runner drawn plainly or in an unusual pose: nearly all are sprites already made)
@@ -722,7 +724,8 @@ function runner(sc, ctx, r, dt) {
     ctx.restore();
   }
   if (r === sc.ghost) ctx.globalAlpha = 1;
-  r._sx = x; r._sy = y - ((look.height + 0.25) * (1 - down * 0.75) + hop) * kpx;
+  st.add(dx, dy, kpx);
+  r._sx = x0; r._sy = y0 - ((look.height + 0.25) * (1 - down * 0.75) + hop) * kpx;
   if (!r.done && r !== sc.ghost && Math.abs(x - sc.W / 2) < sc.W * 0.6) kick(sc, r, dt);
 }
 
