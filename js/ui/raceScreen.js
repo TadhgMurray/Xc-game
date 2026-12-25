@@ -33,6 +33,7 @@ import { hasRolls, letGo, TOP_SPEED } from './raceRoll.js';
 import { callPack, hasCalls } from '../sim/packCall.js';
 import { Targets, offersTargets } from '../game/targets.js';
 import { CutHud, cutBoard, outHtml, stillIn } from './cutHud.js';
+import { yours } from '../game/cutBook.js';
 import { Rival, offersRival, pickRival } from '../game/raceRival.js';
 import { runOut } from './runOut.js';
 
@@ -135,7 +136,7 @@ export class RaceView {
     /** @type {'mi' | 'km'} */
     this.unit = race.course.country === 'USA' ? 'mi' : 'km';
     /** @type {Runner | null} */
-    this.P = race.player;
+    this.P = yours(race); // (nobody, in an online race you only watch)
     this.mp = opts.multi ?? null;
     // a team you coach: you're out on the course, at one spot (sim/coachSpot.js); a track meet keeps the calls from the side
     if (mode === 'manager' && this.myTeam && !race.onCourse && race.t === 0) setupCoach(race, this.myTeam, store.get(`harrier.coachSpot.${race.course.id}`) ?? undefined);

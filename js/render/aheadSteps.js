@@ -28,7 +28,7 @@ export function* aheadSteps(course, D, n) {
   v.sc = { course, track, race: { plan, track }, theme: course.theme, treeKinds: treeKindsOf(course.theme) };
   v.scn = { aerial: aerialWorld(course, plan) };
   let was = { ...v };
-  const news = () => { /** @type {Record<string, any>} */ const o = {}; for (const k in v) if (Object.hasOwn(v, k) && v[k] !== was[k]) o[k] = v[k]; was = { ...v }; return o; };
+  const news = () => { const o = /** @type {Record<string, any>} */ ({}); for (const k in v) if (Object.hasOwn(v, k) && v[k] !== was[k]) o[k] = v[k]; was = { ...v }; return o; };
   yield* v.plantSteps();
   // (handed over as soon as it is planted, and each further part once whole: the race may start at any moment)
   /** @type {Record<string, any>} */ const made = { aTrees: v.aTrees, ...news() };
