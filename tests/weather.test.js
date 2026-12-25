@@ -131,6 +131,7 @@ const NORMALS = {
   genesee: [-3.2, 22.4], // Rochester Gtr Intl Ap, NY (USW00014768)
   fredonia: [-2.3, 22.3], // Fredonia, NY (USC00303033)
   cedarville: [-1.0, 23.4], // Xenia 6 Sse, OH (USC00339361)
+  calvin: [-4.6, 21.8], // East Grand Rapids, MI (USC00202375)
 };
 test('every venue has a believable year: its warmest and coldest months', () => {
   const odd = { belgrade: 'its race day was a 24 °C one in March', fortdodge: 'its month is not checked yet' };

@@ -97,6 +97,7 @@ export const CLIMATE = {
   sandersferry: { rain: 0.25 },
   ridges: { rain: 0.28, snow: 0.08 },
   cedarville: { rain: 0.27, snow: 0 },
+  calvin: { rain: 0.33, snow: 0 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -174,6 +175,7 @@ export const SEASON = {
   sandersferry: [11.5, 11.2],
   ridges: [14.5, 11],
   cedarville: [12.2, 10.1],
+  calvin: [13.2, 10.1],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
