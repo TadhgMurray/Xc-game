@@ -195,6 +195,8 @@ export function bldGeom(osm, hz) {
   return { V: Float32Array.from(V), I: Uint32Array.from(I) };
 }
 
+/** numbers a car's box */
+export const BOX = 15;
 /**
  * Traffic on the highways' lanes: cars and now and then a truck, each a box with a cab, moving at highway speed;
  * where one is at time t is worked out afresh each frame (so a seek or a replay has them where they'd be).
@@ -221,16 +223,12 @@ export class Traffic {
           c: lorry ? rgb(['#e9e9e6', '#c9c9c4', '#8d2a22', '#2b4f7a'][Math.floor(r * 28) % 4]) : rgb(CARS[Math.floor(H1(li * 7 + Math.round(a), 8) * CARS.length)]), lorry });
       }
     });
-    const n = this.cars.length;
-    this.V = new Float32Array(n * 2 * 20 * S);
-    this.I = new Uint32Array(n * 2 * 30);
-    for (let b = 0; b < n * 2; b++) for (let f = 0; f < 5; f++) {
-      const o = b * 20 + f * 4, k = b * 30 + f * 6;
-      this.I.set([o, o + 1, o + 2, o, o + 2, o + 3], k);
-    }
+    /** a box's record, BOX numbers each (chaseGL.js VS_CAR): its four corners on the ground (x, y), its foot and top, the
+     * way it faces, its color. Most cars are two boxes */
+    this.V = new Float32Array(this.cars.length * 2 * BOX);
   }
   /**
-   * every car's boxes at race time t, into V; a car too far off to cover a pixel (cam: the lens, px: its size in
+   * every car's boxes at race time t, into V (how many); a car too far off to cover a pixel (cam: the lens, px: its size in
    * pixels a meter away) is left out, and one the lens can't see (pl: GroundGL.prepFrustum's planes: most of a highway is off
    * to the sides or behind). @param {number} t @param {{ x: number, y: number } | null} [cam] @param {number} [px]
    * @param {Float64Array | null} [pl]
@@ -240,28 +238,14 @@ export class Traffic {
     // (each side's plane's length: a car's middle no further past any than its own length is in view)
     const nl = pl ? Math.hypot(pl[6], pl[7], pl[8]) : 0, nr = pl ? Math.hypot(pl[9], pl[10], pl[11]) : 0;
     let b = 0, o = 0;
-    // (written in place: the arrays a corner made were most of a frame's time)
-    let cr = 0, cg = 0, cb = 0, nx = 0, ny = 0, nz = 0;
-    const put = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => {
-      V[o] = x; V[o + 1] = y; V[o + 2] = z; V[o + 3] = cr; V[o + 4] = cg; V[o + 5] = cb;
-      V[o + 6] = 0; V[o + 7] = 0; V[o + 8] = 0; V[o + 9] = 0; V[o + 10] = nx; V[o + 11] = ny; V[o + 12] = nz + 0.2; o += S;
-    };
-    /** a face: its shade, outward normal, then corners */
-    const face = (/** @type {number[]} */ c, /** @type {number} */ sh, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => {
-      cr = c[0] * sh; cg = c[1] * sh; cb = c[2] * sh; nx = x; ny = y; nz = z;
-    };
     const box = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z, /** @type {number} */ fx,
       /** @type {number} */ fy, /** @type {number} */ l, /** @type {number} */ w, /** @type {number} */ z0, /** @type {number} */ z1,
       /** @type {[number, number, number]} */ c) => {
-      const lx = -fy, ly = fx, hl = l / 2, hw = w / 2, Z0 = z + z0, Z1 = z + z1;
-      const x00 = x - fx * hl - lx * hw, y00 = y - fy * hl - ly * hw, x10 = x + fx * hl - lx * hw, y10 = y + fy * hl - ly * hw;
-      const x11 = x + fx * hl + lx * hw, y11 = y + fy * hl + ly * hw, x01 = x - fx * hl + lx * hw, y01 = y - fy * hl + ly * hw;
-      face(c, 1.12, 0, 0, 1); put(x00, y00, Z1); put(x10, y10, Z1); put(x11, y11, Z1); put(x01, y01, Z1); // top, then the sides
-      face(c, 0.95, fx, fy, 0); put(x10, y10, Z0); put(x11, y11, Z0); put(x11, y11, Z1); put(x10, y10, Z1);
-      face(c, 0.8, -fx, -fy, 0); put(x01, y01, Z0); put(x00, y00, Z0); put(x00, y00, Z1); put(x01, y01, Z1);
-      face(c, 0.9, lx, ly, 0); put(x11, y11, Z0); put(x01, y01, Z0); put(x01, y01, Z1); put(x11, y11, Z1);
-      face(c, 0.75, -lx, -ly, 0); put(x00, y00, Z0); put(x10, y10, Z0); put(x10, y10, Z1); put(x00, y00, Z1);
-      b++;
+      const lx = -fy, ly = fx, hl = l / 2, hw = w / 2;
+      V[o] = x - fx * hl - lx * hw; V[o + 1] = y - fy * hl - ly * hw; V[o + 2] = x + fx * hl - lx * hw; V[o + 3] = y + fy * hl - ly * hw;
+      V[o + 4] = x + fx * hl + lx * hw; V[o + 5] = y + fy * hl + ly * hw; V[o + 6] = x - fx * hl + lx * hw; V[o + 7] = y - fy * hl + ly * hw;
+      V[o + 8] = z + z0; V[o + 9] = z + z1; V[o + 10] = fx; V[o + 11] = fy; V[o + 12] = c[0]; V[o + 13] = c[1]; V[o + 14] = c[2];
+      o += BOX; b++;
     };
     for (const car of this.cars) {
       const q = car.lane.q, T = q.L[q.L.length - 1];
