@@ -13,6 +13,7 @@ import path from 'node:path';
 const { raceDistance } = await import('../js/data/courses.js');
 const { Solids } = await import('../js/render/solids.js');
 const { OPEN, viewOf } = await import('../tools/structures.mjs');
+const { alongside, behindTall, tallNear } = await import('../js/render/structures.js');
 const { check, faults } = await import('../tools/structcheck.mjs');
 
 const TOOL = fileURLToPath(new URL('../tools/structures.mjs', import.meta.url));
@@ -89,4 +90,15 @@ test('the check finds an open side, a thing in the air, one in the ground, one i
   assert.match(wrong(box(0, -5, -1)), /over its top/);
   assert.match(wrong(box(18, -0.4, 5)), /into the course/);
   assert.match(wrong({ ...whole, ends: [{ p: [3, 0, 6], to: 'ground' }] }), /an end 6\.0 m/);
+});
+
+test('grass beyond a pier is not drawn over it, and a wide start reaches to its sides, not back behind its line', () => {
+  /** @type {any} */ const pier = { p: [[10, -2], [14, -2], [14, 2], [10, 2]], x0: 10, x1: 14, y0: -2, y1: 2, top: 4 }, lens = { x: 0, y: 0, z: 2.4 };
+  assert.ok(behindTall([pier], lens, 40, 1, 0), 'far beyond it');
+  assert.ok(!behindTall([pier], lens, 8, 0, 0), 'before it');
+  assert.ok(!behindTall([pier], lens, 40, 20, 0), 'beside it');
+  assert.ok(!behindTall([{ ...pier, top: 0.3 }], lens, 40, 1, 0), 'seen over a low one');
+  assert.deepEqual([tallNear([pier], lens, 80).length, tallNear([pier], { x: 300, y: 0 }, 80).length], [1, 0]);
+  const start = { X: [0], Y: [0], TX: [1], TY: [0], hwL: [40], sc: { track: { offset: 0 } } };
+  assert.deepEqual([[0, 35], [-8, 35], [-20, 0], [0, 45]].map(([x, y]) => alongside(start, 0, x, y, 0) > 0), [true, true, false, false]);
 });

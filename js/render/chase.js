@@ -195,6 +195,7 @@ export class ChaseView {
     /** the houses around it (OpenStreetMap), those clear of it @type {number[][] | undefined} */ this.houses = undefined;
     /** and the roads (clearRoads) @type {any[][] | undefined} */ this.roads = undefined;
     /** whether a map point is in one of them @type {(x: number, y: number) => boolean} */ this.builtAt = () => false;
+    /** the solid ones close by the course (structures.js behindTall) @type {import('./structures.js').Tall[] | undefined} */ this.tall = undefined;
     /** whether what is built there is made (builtSteps) */ this.stood = false;
     /** the meshes of what is built there, made before the race (aheadSteps.js), of the first so many of structs
      * @type {{ n: number, M: import('./solids.js').Mesh[] } | null} */ this.structM = null;
@@ -1843,7 +1844,7 @@ export class ChaseView {
     if (M.size > 50000) M.clear();
     const c = (this._fanClr ??= courseClearGrid(this.X, this.Y, this.hwL, this.lap, 2));
     const [x, y] = this.side(this.at(s), side * (this.hw(s) + off));
-    const ok = c(x, y, 0.8) && !this.builtAt(x, y); // (nor in a wall or a pier)
+    const on = this.builtAt, ok = c(x, y, 0.8) && !on(x, y) && !on(x - 0.5, y) && !on(x + 0.5, y) && !on(x, y - 0.5) && !on(x, y + 0.5); // (nor in a wall or a pier, or a shoulder in it)
     M.set(key, ok);
     return ok;
   }

@@ -18,6 +18,7 @@ import { cached, lookKey } from './bakeCache.js';
 import { AUTUMN, TP, TPPM, makeTiles, skyPanoSteps, lines, treeSprites, treeSpriteSteps } from './chaseBaked.js';
 import { underTent, barrier, startArch } from './chaseProps.js';
 import { PROJ, SIDE, courseClearGrid } from './sceneryShared.js';
+import { behindTall, tallNear } from './structures.js';
 import { aerialWorld, pavedGround } from './aerialWorld.js';
 /** @type {WeakMap<object, Vec3[] & { z?: number, cv?: object }>} a tree's shade on the ground */
 const SHADE = new WeakMap();
@@ -776,6 +777,7 @@ export class ChaseScenery {
     const cv = this.cv, th = this.th, cs = cv.cs ?? 0, D = this.sc.track.D, real = this.real, W = this.sc.W, tr = this.sc.track;
     const P = [new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()];
     let lw = 1;
+    const tall = tallNear(cv.tall, cv.cam, 80); // (most often none)
     const { x: camX, y: camY, z: camZ } = cv.cam, { cy_, sy_, cp_, sp_, F, cx, cyS } = cv;
     // from just behind the lens (looking down a hill or around a bend, ground a meter or two ahead is well up the
     // picture at the sides): each tuft is kept or dropped by where it lands, not by its row
@@ -798,6 +800,7 @@ export class ChaseScenery {
         if (d < NEAR) continue;
         const x = cx + ((dx * sy_ - dy * cy_) * F) / d, y = cyS - ((fwd * sp_ + dz * cp_) * F) / d;
         if (y > cy || y < -40 || x < -20 || x > W + 20) continue;
+        if (tall.length && behindTall(tall, cv.cam, V[o + 2], V[o + 3], V[o + 4])) continue;
         if (V[o + 8] && this.hidByScrub(V[o + 2], V[o + 3], V[o + 11], V[o + 8])) continue;
         const k = F / d, kind = V[o + 5], path = P[kind];
         this.probe?.(m + V[o + 9], V[o + 12], x, y, k); // (tools/groundcheck.mjs: where each lands, against the ground drawn there)

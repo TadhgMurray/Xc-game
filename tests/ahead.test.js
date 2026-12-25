@@ -43,7 +43,7 @@ const plain = (k, x) => (k !== 'raised' ? x : x.map((r) => {
 const built = (v) => ({ structs: v.structs, houses: v.houses, at: v.buckets.flat().slice(0, 400).concat(v.structs.flatMap((q) => q.foot.flat().map(([x, y]) => ({ x: x + 0.3, y: y + 0.3 })))).map((t) => v.builtAt(t.x, t.y)) });
 /** the arguments of the job for the roads and houses, as a view's ground asks for it @param {any} v */
 const osmArgs = (v) => { const g = Object.create(GroundGL.prototype); g.v = v; g.job = (_n, a) => a; return g.osmJob(); };
-const KEYS = ['roads', 'houses', 'gnd', 'zc', 'aTrees', 'buckets', 'millSide', 'terrain', 'blocks', 'fields', 'raised', 'scrub', 'fieldLift', 'fieldKind'];
+const KEYS = ['tall', 'roads', 'houses', 'gnd', 'zc', 'aTrees', 'buckets', 'millSide', 'terrain', 'blocks', 'fields', 'raised', 'scrub', 'fieldLift', 'fieldKind'];
 
 for (const id of ['vcp', 'mtsac', 'lavern']) test(`${id}: planted ahead, the race's view gets just what it would have made`, async () => {
   const course = COURSES.find((c) => c.id === id);

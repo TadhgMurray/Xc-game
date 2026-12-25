@@ -50,6 +50,36 @@ export function* dayStructureSteps(v, land) {
   return S.list;
 }
 
+/** what is open under its top: grass beyond it shows */
+const SEEN_THROUGH = new Set(['tent', 'light mast', 'tower', 'shade', 'scoreboard']);
+/** @typedef {{ p: [number, number][], x0: number, x1: number, y0: number, y1: number, top: number }} Tall the ground something solid covers, its bounds, and the height of its top */
+/** @param {[number, number][]} p @param {import('./solids.js').Structure} s @returns {Tall} */
+function tallOf(p, s) {
+  let [x0, x1, y0, y1, top] = [Infinity, -Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, y] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  for (const f of s.faces) if (!f.fine && !f.decal) for (const q of f.p) if (q[2] > top && q[0] > x0 - 0.3 && q[0] < x1 + 0.3 && q[1] > y0 - 0.3 && q[1] < y1 + 0.3) top = q[2];
+  return { p, x0, x1, y0, y1, top };
+}
+/** those of them within reach of the lens @param {Tall[] | undefined} T @param {{ x: number, y: number }} c @param {number} reach */
+export const tallNear = (T, c, reach) => (T ?? []).filter((t) => t.x0 < c.x + reach && t.x1 > c.x - reach && t.y0 < c.y + reach && t.y1 > c.y - reach);
+/**
+ * Whether one of them stands between the lens c and a spot on the ground (the grass is drawn over the 3D picture: all
+ * that lay beyond a pier showed through it). @param {Tall[]} T @param {{ x: number, y: number, z: number }} c @param {number} x @param {number} y @param {number} z
+ */
+export function behindTall(T, c, x, y, z) {
+  const dx = x - c.x, dy = y - c.y;
+  for (const { p, x0, x1, y0, y1, top } of T) {
+    if ((x < x0 && c.x < x0) || (x > x1 && c.x > x1) || (y < y0 && c.y < y0) || (y > y1 && c.y > y1)) continue;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const ex = p[i][0] - p[j][0], ey = p[i][1] - p[j][1], q = dx * ey - dy * ex;
+      if (Math.abs(q) < 1e-9) continue;
+      const ax = p[j][0] - c.x, ay = p[j][1] - c.y, t = (ax * ey - ay * ex) / q, u = (ax * dy - ay * dx) / q;
+      if (t > 0 && t < 1 && u >= 0 && u <= 1 && c.z + (z - c.z) * t < top) return true;
+    }
+  }
+  return false;
+}
+
 /**
  * How tall what is built by the course stands, a meter at a time, put in with the scrub (ChaseView.scrub): the tufts of
  * grass are drawn over the 3D picture, and one in a wall or behind it showed through. @param {View} v
@@ -60,8 +90,9 @@ export function buildsInScrub(v, list) {
     const q = p[(i + 1) % p.length], n = Math.ceil(Math.hypot(q[0] - x, q[1] - y) / 4);
     for (let k = 0; k <= n; k++) if (!clear(x + ((q[0] - x) * k) / (n || 1), y + ((q[1] - y) * k) / (n || 1), 9)) return true;
     return false;
-  })).map((p) => ({ p, h: s.kind === 'wall' ? 12 : 40 })));
+  })).map((p) => ({ p, h: s.kind === 'wall' ? 12 : 40, s })));
   if (!F.length) return;
+  v.tall = [...v.tall ?? [], ...F.filter(({ s }) => !SEEN_THROUGH.has(s.kind)).map(({ p, s }) => tallOf(p, s))];
   const S = v.scrub, xs = F.flatMap(({ p }) => p.map((q) => q[0])), ys = F.flatMap(({ p }) => p.map((q) => q[1]));
   const min = (/** @type {number[]} */ a) => a.reduce((m, q) => Math.min(m, q), Infinity), max = (/** @type {number[]} */ a) => a.reduce((m, q) => Math.max(m, q), -Infinity);
   const x0 = Math.floor(Math.min(min(xs) - 2, S?.x0 ?? Infinity)), y0 = Math.floor(Math.min(min(ys) - 2, S?.y0 ?? Infinity));
