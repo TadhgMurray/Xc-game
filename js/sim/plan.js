@@ -341,7 +341,10 @@ function trueOvals(course, [cx, cy], lap, n, placed) {
     let th = 0.5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(th), uy = Math.sin(th);
     const str = 84.39, R = 36.8 + w / 2, L = 2 * str + 2 * Math.PI * R;
     /** the oval's point t meters around from the start of the far end's bend @param {number} t @returns {[number, number]} */
-    const ov = (t) => {
+    const ov = (t) => { flat(t, UV, 0); const u = UV[0], v = UV[1]; return [mx + u * ux - v * uy, my + u * uy + v * ux]; };
+    const UV = new Float64Array(2);
+    /** the same before it is turned and set down, into S at i @param {number} t @param {Float64Array} S @param {number} i */
+    const flat = (t, S, i) => {
       t = ((t % L) + L) % L;
       let u, v;
       if (t < Math.PI * R) { const q = t / R - Math.PI / 2; u = str / 2 + R * Math.cos(q); v = R * Math.sin(q); }
@@ -349,7 +352,7 @@ function trueOvals(course, [cx, cy], lap, n, placed) {
       else if (t < 2 * Math.PI * R + str) { const q = (t - Math.PI * R - str) / R + Math.PI / 2; u = -str / 2 + R *
           Math.cos(q); v = R * Math.sin(q); }
       else { u = -str / 2 + (t - 2 * Math.PI * R - str); v = -R; }
-      return [mx + u * ux - v * uy, my + u * uy + v * ux];
+      S[i] = u; S[i + 1] = v;
     };
     // the way around and starting point that lie closest to the traced line all the way around
     const k = a;
@@ -359,10 +362,18 @@ function trueOvals(course, [cx, cy], lap, n, placed) {
     /** how far the traced line lies off the oval started t round, going d (no further than it takes to be past most: it
      * only grows) @param {number} t @param {number} d @param {number} most */
     const off = (t, d, most) => {
+      const known = seen[d > 0 ? 0 : 1], S = known.get(t) ?? new Float64Array(2 * Math.ceil(N / 6)).fill(NaN);
+      if (!known.has(t)) known.set(t, S);
       let e = 0;
-      for (let p = a; p < b && e < most; p += 6) { const o = ov(t + d * (p - k)); e += (o[0] - cx[p]) ** 2 + (o[1] - cy[p]) ** 2; }
+      for (let p = a, i = 0; p < b && e < most; p += 6, i += 2) {
+        if (Number.isNaN(S[i])) flat(t + d * (p - k), S, i);
+        const u = S[i], v = S[i + 1];
+        e += (mx + u * ux - v * uy - cx[p]) ** 2 + (my + u * uy + v * ux - cy[p]) ** 2;
+      }
       return e;
     };
+    /** the points off() asks for, before the oval is turned and set down: the same at each of the angles tried @type {Map<number, Float64Array>[]} */
+    const seen = [new Map(), new Map()];
     for (let pass = 0; pass < (course.exact ? 3 : 1); pass++) {
       let best = Infinity, thB = th, tB = t0, dB = dir;
       const ths = course.exact ? Array.from({ length: 41 }, (_, i) => th + (i - 20) * (pass ? 0.005 : 0.03)) : [th];

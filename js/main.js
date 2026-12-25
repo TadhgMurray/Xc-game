@@ -37,12 +37,15 @@ const app = {
   },
   // Render a page. Re-rendering the same view (same key) keeps the scroll position
   // and keyboard focus, so changing a setting doesn't throw you back to the top.
-  /** @param {string} html @param {string | null} [key] */
-  page(html, key = null) {
+  // `keep`: the part of the page (a selector) that is to be the very elements it was, not made again.
+  /** @param {string} html @param {string | null} [key] @param {string} [keep] */
+  page(html, key = null, keep = '') {
     const p = el('#scr-page'), same = key != null && key === this.pageKey && p.classList.contains('on'),
       top = p.scrollTop;
     const fsel = same ? focusSelector(document.activeElement, p) : null;
+    const kept = same && keep ? p.querySelector(keep) : null;
     p.innerHTML = html;
+    if (kept) p.querySelector(keep)?.replaceWith(kept);
     this.pageKey = key;
     this.show('page');
     p.scrollTop = same ? top : 0;
@@ -218,6 +221,18 @@ el('#who').addEventListener('click', (e) => {
   if (b) { loadExtras(); loadProfile().then((m) => m.onWho(app, b, () => renderMenu())).catch(loadFailed); }
 });
 
+/** the code of the page most likely asked for next, fetched once the title has its picture and nothing else to do (not
+ * where the visitor's browser is saving data): after the tap it was over half the wait for the page on a phone */
+function nextPage() {
+  if (!el('#scr-title').classList.contains('on') || /** @type {any} */ (navigator).connection?.saveData) return;
+  const k = CONTINUE.find((c) => c.has())?.k, get = () => {
+    if (k === 'careerLast') loadExtras().then(() => import('./ui/career.js')).catch(() => {});
+    else if (k === 'managerLast') loadExtras().then(() => import('./ui/manager.js')).catch(() => {});
+    else import('./ui/quick.js').catch(() => {});
+  };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(get, { timeout: 1000 }); else get();
+}
+
 // --- attract mode: a real race, simulated live behind the menu --------------
 /** @type {Record<import('./sim/types.js').DivKey, import('./sim/types.js').Tier>} */
 const TIER_OF = { proM: 'pro', proW: 'pro', colM: 'college', colW: 'college', hsB: 'hs', hsG: 'hs' };
@@ -305,6 +320,7 @@ const attract = {
     for (let i = 0; i < n && !race.done; i++) race.step(simDt / n);
     scene.timeScale = 1.5;
     scene.frame(dt);
+    if (!this.shown) setTimeout(nextPage, 500);
     this.shown = true;
     this.fadeOut(scene.cv, dt);
     this.age += dt;

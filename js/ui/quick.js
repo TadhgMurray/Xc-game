@@ -5,11 +5,11 @@ import { COURSES, TRACKS, TRACK_EVENTS, eventName, xcDist, courseStats, raceDist
 import { NameBook } from '../sim/naming.js';
 import { Race } from '../sim/race.js';
 import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
-import { drawMap, drawProfile, preloadThumbs } from '../render/overview.js';
+import { drawMap, drawProfile, mapNear, preloadThumbs } from '../render/overview.js';
 import { runRace } from './raceScreen.js';
 import { factsRow } from './facts.js';
 import { RELAYS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, relayEventsFor } from '../sim/relay.js';
-import { courseRating, courseParts, secText, REF5K } from '../sim/rating.js';
+import { courseRating, courseRatingSteps, courseParts, secText, REF5K } from '../sim/rating.js';
 import { hasLidar, LIDAR_CREDIT } from '../render/lidar.js';
 import { preloadChase } from '../render/scene.js';
 import { aheadRace } from './aheadMeet.js';
@@ -55,6 +55,12 @@ const cardRating = (c, divKey) => {
   if (!rated.has(k)) { try { rated.set(k, courseRating(c, D)); } catch (e) { console.warn('course rating', e); rated.set(k, null); } }
   return rated.get(k) ?? null;
 };
+/** the same, a piece at a time @param {Course} c @param {DivKey} divKey */
+function* cardRatingSteps(c, divKey) {
+  const D = raceDistance(c, divKey);
+  if (!rated.has(`${c.id}|${D}`)) { try { yield* courseRatingSteps(c, D); } catch { /* cardRating says */ } }
+  return cardRating(c, divKey);
+}
 /** @param {ReturnType<typeof courseRating> | null} cr */
 const crateHtml = (cr) => (cr ? `<span class="crate" title="Slower than a track, for a 15:00 5K runner"><b>${secText(cr.sec5k)}</b> per 5K</span>` : '');
 /** @param {string} sel @param {DivKey} [divKey] */
@@ -82,22 +88,37 @@ const paintCourseThumbs = () => {
   const cvs = $$('canvas[data-map]');
   /** @type {HTMLElement[]} */ const rateQueue = [];
   let rateTimer = 0;
+  /** the one being worked out @type {{ el: HTMLElement, g: ReturnType<typeof cardRatingSteps> } | null} */ let rating = null;
   const pumpRates = () => {
     rateTimer = 0;
     const t0 = performance.now();
-    while (rateQueue.length && performance.now() - t0 < 8) {
-      const el = rateQueue.shift();
-      if (!el?.isConnected || el.innerHTML) continue;
-      const c = COURSES.find((x) => x.id === el.dataset.crate);
-      if (c) el.innerHTML = crateHtml(cardRating(c, /** @type {DivKey} */ (el.dataset.div)));
+    while ((rating || rateQueue.length) && performance.now() - t0 < 8) {
+      if (!rating) {
+        const el = rateQueue.shift(), c = COURSES.find((x) => x.id === el?.dataset.crate);
+        if (!el?.isConnected || el.innerHTML || !c) continue;
+        rating = { el, g: cardRatingSteps(c, /** @type {DivKey} */ (el.dataset.div)) };
+      }
+      if (!rating.el.isConnected) { rating = null; continue; }
+      const r = rating.g.next();
+      if (r.done) { rating.el.innerHTML = crateHtml(r.value); rating = null; }
     }
-    if (rateQueue.length) rateTimer = window.setTimeout(pumpRates, 16);
+    if (rating || rateQueue.length) rateTimer = window.setTimeout(pumpRates, 16);
   };
+  /** maps to paint, one a task, so the page is up first and stays live @type {(() => void)[]} */ const mapQueue = [];
+  let mapTimer = 0;
+  const pumpMaps = () => { mapTimer = 0; mapQueue.shift()?.(); if (mapQueue.length) mapTimer = window.setTimeout(pumpMaps, 0); };
+  const mapLater = (/** @type {() => void} */ f) => { mapQueue.push(f); if (!mapTimer) mapTimer = window.setTimeout(pumpMaps, 0); };
   const paintOne = (/** @type {HTMLCanvasElement} */ cv) => {
     if (cv.dataset.painted) return true;
     if (!cv.isConnected || !cv.clientWidth || !cv.offsetParent) return false;
     cv.dataset.painted = '1';
-    drawMap(cv, courseOf(String(cv.dataset.map)), { casing: 'rgba(255,255,255,0.55)' });
+    const course = courseOf(String(cv.dataset.map)), opts = { casing: 'rgba(255,255,255,0.55)' };
+    let begun = false;
+    const draw = () => { if (!begun && cv.isConnected) { begun = true; drawMap(cv, course, opts); } };
+    const near = mapNear(cv, course, opts, () => { if (!begun) mapLater(draw); });
+    // (painted before: at once, so a page made again is never seen without them. A photograph on the way is given a moment:
+    // the map drawn in its place was thrown away as it came, and nine of them held the page up over half a second)
+    if (near === 2) draw(); else if (near) mapLater(draw); else setTimeout(() => { if (!begun) mapLater(draw); }, 250);
     const card = cv.closest('.ccard'), el = card?.querySelector('[data-crate]');
     if (el instanceof HTMLElement && !el.innerHTML) {
       rateQueue.push(el);
@@ -112,7 +133,7 @@ const paintCourseThumbs = () => {
         const cv = /** @type {HTMLCanvasElement} */ (e.target);
         if (paintOne(cv)) obs.unobserve(cv);
       }
-    }, { rootMargin: '600px' });
+    }, { root: $('#scr-page'), rootMargin: '600px' }); // (the page is what scrolls: a margin around the window alone counts for nothing inside it)
     for (const cv of cvs) thumbObs.observe(cv);
     // Paint any cards already visible once layout settles (handles screen-switch timing)
     requestAnimationFrame(() => {
@@ -232,17 +253,22 @@ function summary(st, { tier, trk, rel, f }) {
 /** @param {App} app @param {{ course?: string, track?: string }} [preset] */
 export function quickRace(app, preset = {}) {
   const st = quickState(store.get('harrier.quick') ?? {}, preset);
-  let early = 0;
+  let early = 0, cardsOf = '';
   const render = () => {
     const s = settle(st), { tier, trk, fields, evs, rels, rel, f } = s, ev = String(st.ev[tier]);
     const seg = (/** @type {string} */ k, /** @type {string} */ label, /** @type {[string | number, string][]} */ opts) => `<div><span class="label">${label}</span><div class="seg" data-k="${k}">${opts.map(([v, txt]) => `<button data-v="${v}" class="${String(v) === String(st[/** @type {keyof QuickState} */ (k)]) ? 'on' : ''}">${txt}</button>`).join('')}</div></div>`;
     const evBtns = (/** @type {(string | number)[]} */ xs, /** @type {(x: any) => string} */ txt, /** @type {(x: any) => string} */ title) => xs.map((d) => `<button data-v="${d}" class="${ev === String(d) ? 'on' : ''}"${title(d)}>${txt(d)}</button>`).join('');
+    // (another course picked, or a setting that says nothing on the cards: the same cards, their maps drawn already)
+    const cards = trk ? 'track' : `xc ${st.div}`, same = cards === cardsOf && app.pageKey === 'quick' && !!$opt('#scr-page.on .courses');
+    cardsOf = cards;
     const strs = Object.entries(STRENGTHS).filter(([, t]) => trk || !t.track);
+    let cardsHtml = '<div class="courses"></div>';
+    if (!same) cardsHtml = trk ? trackCards(st.track) : courseCards(st.course, st.div);
     bandPage(app, {
-      crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Quick race',
+      crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Quick race', keep: same ? '.courses' : '',
       head: '<p class="lead">A one-off race, with everyone starting fresh.</p>', style: 'display:grid;gap:30px', screen: 'quick',
       bandStyle: courseLook(courseOf(trk ? st.track : st.course)),
-      body: `<div><div class="seg" data-k="kind" style="margin-bottom:14px"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div><span class="label">${trk ? 'Stadium' : 'Course'}</span>${trk ? trackCards(st.track) : courseCards(st.course, st.div)}</div>
+      body: `<div><div class="seg" data-k="kind" style="margin-bottom:14px"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div><span class="label">${trk ? 'Stadium' : 'Course'}</span>${cardsHtml}</div>
         <div class="grid2">
           <div style="display:grid;gap:18px;align-content:start">${seg('div', 'Division', Object.entries(DIVS).map(([k, d]) => [k, esc(d.short)]))}
             ${trk ? `<div><span class="label">Event</span><div class="seg" data-k="event">${evBtns(evs, evShort, (d) => ` title="${eventName(d)}"`)}</div></div><div><span class="label">Relays</span><div class="seg" data-k="event">${evBtns(rels, relayShort, () => '')}</div></div>` : ''}
@@ -255,7 +281,8 @@ export function quickRace(app, preset = {}) {
             ${rel ? '' : playersBlock(st, trk)}</div></div>
         <div class="q-go"><button class="btn go" id="q-go">To the start line</button><span id="q-sum"></span></div>`,
     });
-    paintCourseThumbs();
+    if (same) for (const b of $$('.ccard')) b.classList.toggle('on', (b.dataset.course ?? b.dataset.track) === (trk ? st.track : st.course));
+    else paintCourseThumbs();
     $('#q-sum').innerHTML = factsRow(summary(st, s));
     // (a hand on the way to the start line: the course picked is fetched now, if it wasn't when it was picked)
     const go = $('#q-go'), ahead = () => { if (st.kind !== 'track') ready(st); };
