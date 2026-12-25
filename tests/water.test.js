@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { waterGeom } from '../js/render/chaseRoads.js';
+import { PACK, UNPACK } from '../js/render/buildJobs.js';
 import { buildPlan } from '../js/sim/plan.js';
 import { Track } from '../js/sim/track.js';
 import { courseById } from '../js/data/courses.js';
@@ -45,5 +46,13 @@ for (const { id, W } of wet) test(`water: ${id} runs clear of it`, () => {
       assert.ok(Math.sqrt(d) > 4.5, `the shore ${Math.sqrt(d).toFixed(1)} m from the course's middle`);
     }
     i += 1 + 2 * n;
+  }
+});
+
+test('water: what the build worker is sent keeps every part of a map: roads, buildings, rails and water', () => {
+  const osm = { roads: [['road', 6, 0, 0, 50, 0], ['path', 2, 0, 9, 50, 9]], blds: [[8, 0, 0, 10, 0, 10, 10]], rails: [[1, 2, 3, 4]], water: [[1, 4, 0, 0, 60, 0, 60, 40, 0, 40]] };
+  for (const o of [osm, { roads: osm.roads, blds: osm.blds }]) {
+    const p = PACK.osmGeom([o, 7]), got = UNPACK.osmGeom(structuredClone(p.args, { transfer: p.move }));
+    assert.deepEqual(got, [o, 7]);
   }
 });
