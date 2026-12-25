@@ -8,6 +8,7 @@
 
 import { Race } from './race.js';
 import { shortName } from './athlete.js';
+import { isSteeple } from '../data/events.js';
 import { clamp, ordinal } from '../util.js';
 
 /** @typedef {import('./types.js').Runner} Runner */
@@ -15,35 +16,41 @@ import { clamp, ordinal } from '../util.js';
 /**
  * keep: how many go on; from: how many come to it; s: where, in meters; narrow: where a narrow stretch before it
  * begins (0: there's none); name: the ground it's on; over: how many are over it; last: the last to go on, at lastT
- * @typedef {{ k: number, keep: number, from: number, s: number, narrow: number, name: string, over: number, last: Runner | null, lastT: number }} Cut
+ * @typedef {{ k: number, keep: number, from: number, s: number, narrow: number, name: string, laps: number, over: number, last: Runner | null, lastT: number }} Cut
  */
 /** out at a cut: which one, when, and how long (s) after the last to go on @typedef {{ cut: Cut, t: number, gap: number }} Out */
 /** @typedef {import('./race.js').RaceConfig & { cuts: CutRule }} CutConfig */
 
 /** the share that goes on, and how many race for the win: in a full field, and in one of ten or fewer (by: how many a small field loses at a time)
- * @type {Record<CutRule, { label: string, part: number, left: number, few: number, by: number, says: string }>} */
+ * @type {Record<CutRule, { label: string, part: number, left: number, few: number, by: number, mid: number, says: string }>} */
 export const RULES = {
-  gentle: { label: 'Gentle', part: 0.75, left: 8, few: 5, by: 1, says: 'last quarter' },
-  standard: { label: 'Standard', part: 0.67, left: 5, few: 3, by: 1, says: 'last third' },
-  brutal: { label: 'Brutal', part: 0.5, left: 3, few: 2, by: 2, says: 'last half' },
+  gentle: { label: 'Gentle', part: 0.75, left: 8, few: 5, by: 1, mid: 2, says: 'last quarter' },
+  standard: { label: 'Standard', part: 0.67, left: 5, few: 3, by: 1, mid: 2, says: 'last third' },
+  brutal: { label: 'Brutal', part: 0.5, left: 3, few: 2, by: 2, mid: 3, says: 'last half' },
 };
+/** @param {unknown} x @returns {CutRule | null} */
+export const cutRule = (x) => (x === 'gentle' || x === 'standard' || x === 'brutal' ? x : null);
 /** the fewest that can race this way */
 export const LEAST = 4;
 
-/** How many go on from each cut. @param {number} n starters @param {CutRule} rule @returns {number[]} */
-export function cutSizes(n, rule) {
+/** How many go on from each cut. @param {number} n starters @param {CutRule} rule @param {number} [most] the most cuts there's room for @returns {number[]} */
+export function cutSizes(n, rule, most = 99) {
+  for (let more = 0; ; more++) { const k = sizes(n, rule, more); if (k.length <= most || more > n) return k; }
+}
+/** @param {number} n @param {CutRule} rule @param {number} more out at each than the rule says, where there's no room for its cuts @returns {number[]} */
+function sizes(n, rule, more) {
   const R = RULES[rule], few = n <= 10, left = Math.min(few ? R.few : R.left, Math.max(2, n - 2)), out = [];
   // (a third of a small field is too few to share the danger: those go by ones and twos)
-  const by = n < 20 ? Math.max(few ? R.by : 2, Math.ceil((n - left) / 8)) : 0;
+  const by = n < 20 ? Math.max(few ? R.by : R.mid, Math.ceil((n - left) / 8)) + more : 0;
   for (let k = n; k > left;) {
-    k = Math.max(left, by ? k - by : Math.min(k - 1, Math.round(k * R.part)));
+    k = Math.max(left, by ? k - by : Math.min(k - 1, Math.round(k * R.part)) - more);
     out.push(k);
   }
   return out;
 }
-/** the rules in a line: "7 cuts, the last third out at each. 5 race for the win." @param {number} n @param {CutRule} rule */
-export function rulesText(n, rule) {
-  const k = cutSizes(n, rule), out = n - k[0];
+/** the rules in a line: "7 cuts, the last third out at each. 5 race for the win." @param {number} n @param {CutRule} rule @param {number} [most] */
+export function rulesText(n, rule, most) {
+  const k = cutSizes(n, rule, most), out = n - k[0];
   const who = n < 20 ? `${out === 1 ? 'one runner' : `${out} runners`} out at each` : `the ${RULES[rule].says} out at each`;
   return `${k.length} cut${k.length === 1 ? '' : 's'}, ${who}. ${k[k.length - 1]} race for the win.`;
 }
@@ -53,14 +60,37 @@ const CLEAR = 25, ROOM = 6, SHIFT = 100;
 /** a narrow stretch is under this (m) wide; looked for this far back from a cut */
 const TIGHT = 4.6, BACK = 400;
 
+/** On a track the cuts are at the line as a lap ends, a lap or so (at least 300 m) apart, the last with one to go: how far apart. @param {{ lap: number }} course */
+const apart = ({ lap }) => lap * Math.max(1, Math.round(400 / lap));
+/** how early the first can be, as a part of the race: on a track of few laps sooner */
+const FIRST = 0.24, SOONEST = 0.15;
+/** The most cuts a race has room for: on the track the laps decide, and one under 3000 m or with barriers has none.
+ * @param {{ track?: unknown, lap: number }} course @param {number} D */
+export function roomFor(course, D) {
+  if (!course.track) return 99;
+  return D < 3000 || isSteeple(D) ? 0 : Math.floor((D * (1 - SOONEST)) / apart(course));
+}
+/** where a cut is, for a sentence: "on Back Hills", "with 3 laps to go" @param {Cut} c */
+export const whereCut = (c) => (c.laps ? `with ${c.name}` : `on ${c.name.replace(/^The /, 'the ')}`);
+
+/** @param {Race} race @param {number[]} keep @returns {Cut[]} */
+function lapCuts({ D, course, runners }, keep) {
+  const u = apart(course), m = keep.length, step = Math.max(1, m > 1 ? Math.floor((Math.floor((D * (1 - FIRST)) / u) - 1) / (m - 1)) : 1);
+  return keep.map((k, i) => {
+    const back = u * (1 + step * (m - 1 - i)), laps = Math.round(back / course.lap);
+    return { k: i + 1, keep: k, from: i ? keep[i - 1] : runners.length, s: D - back, narrow: 0, name: `${laps} lap${laps === 1 ? '' : 's'} to go`, laps, over: 0, last: null, lastT: 0 };
+  });
+}
+
 /** Where the cuts fall: the first about a quarter in, the last with some 800 m to go, the rest evenly between.
  * @param {Race} race @param {CutRule} rule @returns {Cut[]} */
 export function placeCuts(race, rule) {
-  const { D, track } = race, n = race.runners.length, keep = cutSizes(n, rule), m = keep.length;
-  const a = 0.24 * D, b = D - Math.min(800, 0.16 * D), step = m > 1 ? (b - a) / (m - 1) : 0, most = Math.min(SHIFT, m > 1 ? step / 4 : SHIFT);
+  const { D, track } = race, n = race.runners.length, keep = cutSizes(n, rule, roomFor(race.course, D)), m = keep.length;
+  if (race.course.track) return lapCuts(race, keep);
+  const a = FIRST * D, b = D - Math.min(800, 0.16 * D), step = m > 1 ? (b - a) / (m - 1) : 0, most = Math.min(SHIFT, m > 1 ? step / 4 : SHIFT);
   return keep.map((k, i) => {
     const s = clearSpot(race, m > 1 ? a + step * i : (a + b) / 2, most);
-    return { k: i + 1, keep: k, from: i ? keep[i - 1] : n, s, narrow: narrowBefore(race, s), name: track.sectionAt(s).name, over: 0, last: null, lastT: 0 };
+    return { k: i + 1, keep: k, from: i ? keep[i - 1] : n, s, narrow: narrowBefore(race, s), name: track.sectionAt(s).name, laps: 0, over: 0, last: null, lastT: 0 };
   });
 }
 /** @param {Race} race @param {number} at @param {number} most */
@@ -109,7 +139,7 @@ export class CutRace extends Race {
     /** @type {Runner[]} out at a cut, in the order they went */ this.outs = [];
     /** @type {Uint8Array} each runner's next cut */ this.at = new Uint8Array(this.runners.length);
     /** @type {{ r: Runner, t: number }[]} over a cut in this step */ this.crossed = [];
-    this.log(rulesText(this.runners.length, cfg.cuts), 'info');
+    this.log(rulesText(this.runners.length, cfg.cuts, roomFor(this.course, this.D)), 'info');
   }
   get cuts() { return this._cuts; }
   /** The next cut for a runner, or null after the last. @param {Runner} r */

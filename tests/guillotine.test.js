@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const mem = new Map();
 globalThis.localStorage ??= /** @type {any} */ ({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => { mem.set(k, String(v)); }, removeItem: (k) => { mem.delete(k); } });
-const { CutRace, cutSizes, rulesText, placeCuts } = await import('../js/sim/guillotine.js');
+const { CutRace, cutSizes, roomFor, rulesText, placeCuts } = await import('../js/sim/guillotine.js');
 const { RNG, hashStr } = await import('../js/util.js');
 const { COURSES } = await import('../js/data/courses.js');
 const { Race } = await import('../js/sim/race.js');
@@ -118,6 +118,41 @@ test('guillotine: they don\'t run through each other to make a cut', () => {
     const a = most(make(Race, seed, { id, me: null })), b = most(cutRace(seed, { id, me: null }));
     assert.ok(b <= a * 1.3, `${id} ${seed}: ${b} in 2 m, ${a} in an ordinary race`);
   }
+});
+
+test('guillotine: on a track, at the line as a lap ends, and only where there are laps for it', async () => {
+  const { courseById } = await import('../js/data/courses.js'), { trackField } = await import('../js/ui/quick.js');
+  assert.deepEqual([800, 1600, 3200, 5000, 10000, 3001, 2001].map((D) => roomFor(courseById('hayward'), D)), [0, 0, 6, 10, 21, 0, 0]);
+  for (const id of ['hayward', 'armory']) for (const D of [3000, 3200, 5000, 10000]) for (const n of [8, 12, 16, 24]) for (const cuts of /** @type {const} */ (['gentle', 'standard', 'brutal'])) {
+    const course = courseById(id), f = trackField(new RNG(n), D, 'college', { divKey: 'colM', nTeams: n, perTeam: 1, level: 60, include: [] });
+    const race = new CutRace({ course, divKey: 'colM', distance: D, entrants: f.entrants, teams: f.teams, seed: 1, playerIds: [], cuts }), C = race.cuts;
+    assert.ok(C.length >= 2, `${id} ${D} ${n} ${cuts}`);
+    C.forEach((c, i) => {
+      const laps = (D - c.s) / course.lap;
+      assert.equal(laps, Math.round(laps)); assert.equal(c.name, `${laps} lap${laps === 1 ? '' : 's'} to go`);
+      assert.ok(c.s >= (i ? C[i - 1].s + 299 : D * 0.14) && c.keep < c.from, `${id} ${D} ${n} ${cuts}: ${C.map((x) => x.s)}`);
+    });
+    if (D === 3200 && id === 'hayward') {
+      if (n === 8 && cuts === 'standard') assert.deepEqual(C.map((c) => c.s), [1200, 1600, 2000, 2400, 2800]);
+      race.simulateToEnd(0.1);
+      assert.equal(race.finishers.length, C[C.length - 1].keep); assert.equal(race.results().length, race.runners.length);
+    }
+  }
+});
+
+test('guillotine: several people on one screen, and the last one in', async () => {
+  const { buildMpRace } = await import('../js/ui/quickMulti.js'), { lastIn, viewTarget } = await import('../js/ui/splitScreen.js');
+  const setup = { kind: 'xc', place: 'vcp', div: 'hsB', ev: 0, field: 'inv', weather: 'live', seed: 7 };
+  const who = ['red', 'blue', 'gold'].map((kit, i) => ({ pid: `local${i}`, name: `P ${i}`, kit, level: 'star', str: 'allround' }));
+  assert.equal(buildMpRace(setup, who).cuts, null);
+  const race = buildMpRace({ ...setup, cuts: 'brutal' }, who), L = race.humans;
+  assert.equal(race.cuts.length, 5); assert.equal(L.length, 3);
+  L.forEach((P, i) => { P.ctrl.touched = true; P.ctrl.auto = i === 0; P.ctrl.effort = 0.8; });
+  assert.equal(lastIn(race, L), null);
+  while (!(L[1].out && L[2].out)) race.step(0.1);
+  assert.equal(lastIn(race, L), null); // (they see where they came first)
+  const t = race.t; while (race.t < t + 4.2) race.step(0.1);
+  assert.equal(lastIn(race, L), L[0]); assert.equal(viewTarget(race, L, L[1]), L[0]);
 });
 
 test('guillotine: no records, ratings, bests or ghosts, only a list of its own', () => {
