@@ -29,7 +29,7 @@ const WARN = 250, CLOSE = 0.1, PHOTO = 2200;
 export function cutStatus(race, P, st) {
   const R = asCut(race), c = R.nextCut(P);
   if (!c) { if (!P.done && race.D - P.s > 400) st.push(`<span class="cut">No more cuts, ${race.cuts?.at(-1)?.keep} race for the win</span>`); return; }
-  if (c.over >= c.keep) { st.unshift('<span class="warn">The cut has gone, you\'re out at the line</span>'); return; }
+  if (c.over >= c.keep) { st.unshift('<span class="warn">The cut has gone, you\'re out</span>'); return; }
   const near = c.s - P.s, spare = c.keep - P.curPlace, to = `Cut in ${meters(near)} m`;
   if (spare < 0) {
     const last = race.order[c.keep - 1];
@@ -75,6 +75,16 @@ function gapTo(r, P) {
   return Math.abs(g) < 0.05 ? '0.0' : `${g < 0 ? '−' : '+'}${Math.abs(g).toFixed(1)}`;
 }
 
+/** how many are in it still: not those a cut has gone without, on their way to its line @param {Race} race */
+export function stillIn(race) {
+  const R = asCut(race);
+  let n = 0;
+  for (const r of race.runners) { const c = R.nextCut(r); if (!r.done && !(c && c.over >= c.keep)) n++; }
+  return n;
+}
+
+/** what it asks of you */
+const HOW = "Get up in the field before the first cut: an even pace from the start is often too far back. Auto-pace goes for the cuts for you. A pace you set yourself doesn't change for them.";
 /** The start sheet's section: the rules in a line, and where. @param {Race} race */
 export function cutBrief(race) {
   const C = race.cuts ?? [], rule = race.cfg.cuts, a = C[0], b = C[C.length - 1];
@@ -82,7 +92,7 @@ export function cutBrief(race) {
   const where = a.laps ? `The first is with ${esc(a.name)}, the last with ${esc(b.name)}, each at the line as the lap ends.`
     : `The first is at ${Math.round(a.s)} m, ${esc(whereCut(a))}. The last is at ${Math.round(b.s)} m, with ${Math.round(race.D - b.s)} m to go. Red gates mark them.`;
   return `<div class="st-sec brief"><h4>Guillotine</h4><div>${rulesText(race.runners.length, rule, roomFor(race.course, race.D))}</div>
-    <p class="muted cut-where">${where}</p></div>`;
+    <p class="muted cut-where">${where}</p>${race.player ? `<p class="muted cut-where">${HOW}</p>` : ''}</div>`;
 }
 
 /** @param {number} s */

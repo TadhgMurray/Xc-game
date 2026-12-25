@@ -175,3 +175,12 @@ test('guillotine on a track: a gate is up only on the lap that ends with its cut
   const up = (/** @type {number} */ cs) => { const L = /** @type {any[]} */ ([]); gateItems(v, L, cs, cs + 1500); return L.map((it) => it.s); };
   assert.deepEqual([395, 790, 801, 1195, 1590, 1990, 2005].map(up), [[], [], [1200], [1200], [], [2000], [2400]]);
 });
+
+test('guillotine: those a cut has gone without are not counted as in it still', async () => {
+  const { stillIn } = await import('../js/ui/cutHud.js'), race = cutRace(11);
+  let late = 0;
+  while (!race.outs.length) race.step(0.25);
+  const c = race.cuts[0];
+  for (let i = 0; i < 40 && c.over < 84; i++) { race.step(0.25); if (race.runners.filter((r) => !r.done).length > c.keep) { late++; assert.equal(stillIn(race), c.keep); } }
+  assert.ok(late, 'some were still on their way to the line');
+});
