@@ -6,6 +6,7 @@
 // keeps its own uniform. Name tags are drawn afterward at full resolution (scene.js).
 
 import { hexToRgb, mix } from '../util.js';
+import { letGo } from './corners.js';
 
 /** @typedef {'pixel'} Style */
 /** @typedef {import('../util.js').RGB} RGB [r, g, b] */
@@ -463,7 +464,9 @@ export function bakeTemp(w, h, draw, { ss, cover }) {
   const src = rasterize(w, h, draw, ss);
   if (ss === 1) return { px: modeDownInto(src, [w, h, ss, cover], src), own: true }; // (each pixel from its own subpixel)
   if (tmp.length < w * h) tmp = new Uint32Array(Math.max(w * h, tmp.length * 2));
-  return { px: modeDownInto(src, [w, h, ss, cover], tmp), own: false };
+  modeDownInto(src, [w, h, ss, cover], tmp);
+  letGo(src); // (four times a small sprite's own size: left to a collection, they brought on a long one every few seconds)
+  return { px: tmp, own: false };
 }
 
 // --- the run cycle --------------------------------------------------------------------------

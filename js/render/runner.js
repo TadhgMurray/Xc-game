@@ -319,6 +319,10 @@ function drawHead(ctx, [x, y, r], look, kit, opts) {
  */
 /** @typedef {{ hx: number, kneeY: number, kx: number, fx: number, fy: number, L: number, side: number }} BackLeg */
 
+/** which way a runner from behind is drawn turned (-1, 0, 1): ang how far they face from the lens's line (radians), k their
+ * size (CSS pixels a meter); too small to tell, none @param {number} ang @param {number} k */
+export const turnOf = (ang, k) => (k < 24 ? 0 : Math.round(clamp(ang / 0.45, -1, 1)));
+
 /**
  * Runner seen from behind, for the chase camera. x, y = point on the ground between the feet;
  * s = pixels per meter. Drawn in meters with y pointing down.
