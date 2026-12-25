@@ -12,6 +12,7 @@
 // All detail is seeded from its place on the course (no flicker); what is the same every frame
 // is drawn once (chaseBaked.js).
 
+import { trackAt } from './xcTracks.js';
 import { clamp, mix, shade, rgba, RNG, hashStr } from '../util.js';
 import { PxBatch, pxChaseStrip, rnd as H1 } from './pixelGround.js';
 import { cached, lookKey } from './bakeCache.js';
@@ -110,12 +111,12 @@ function nearHouse(p, x, y, m) {
 /**
  * @param {{ X: ArrayLike<number>, Y: ArrayLike<number>, TX: ArrayLike<number>, TY: ArrayLike<number>,
  *   hw: ArrayLike<number>, lap: number, finish: number, start: number, teams?: Thing['team'][], seed?: number,
- *   usa?: boolean, terr?: ArrayLike<string> }} g
+ *   usa?: boolean, terr?: ArrayLike<string>, clear?: (x: number, y: number, m: number) => boolean }} g
  * @returns {Thing[]}
  */
 export function raceDayLayout(g) {
   const { X, Y, TX, TY, hw, lap, terr } = g, R = new RNG(((g.seed ?? 0) | 0) + 91), teams = g.teams ?? [];
-  const clear = courseClearGrid(X, Y, hw, lap, 3);
+  const clear = g.clear ?? courseClearGrid(X, Y, hw, lap, 3);
   /** @type {Thing[]} */ const things = [];
   /** @param {number} p0 @param {number} p1 @param {Thing['kind']} kind @param {number} dist @param {number} gap */
   const row = (p0, p1, kind, dist, gap) => {
@@ -715,7 +716,7 @@ export class ChaseScenery {
     const built = [...(cv.houses ?? []).map((b) => b.slice(1)), ...(cv.blocks ?? []).map((b) => b.pts.flat())];
     return (this.things = raceDayLayout({
       X: cv.X, Y: cv.Y, TX: cv.TX, TY: cv.TY, hw: cv.hwL, lap: cv.lap, finish: cv.lapPos(sc.track.D), start: cv.lapPos(0),
-      teams: /** @type {Thing['team'][]} */ (Object.values(sc.race.teams)), seed: this.seed,
+      clear: cv.link ? cv.clearOf() : undefined, teams: /** @type {Thing['team'][]} */ (Object.values(sc.race.teams)), seed: this.seed,
       usa: sc.course.country === 'USA', terr: cv.terrL,
     }).filter((t) => !built.some((p) => nearHouse(p, t.x, t.y, t.kind === 'bus' ? 6 : 3))));
   }
@@ -943,6 +944,7 @@ export class ChaseScenery {
     // (bases) strayed off it by a meter or more where the ground bends across a wide field or a hillside, and around
     // a bend (the course's sides squeezed on its inside), so tufts stood in the air or sank into the ground there
     const [x, y, z] = this.groundXYZ(s, off);
+    if (trackAt(cv, x, y) === 'track') { T.nb = b0; return; } // (nor on the rest of a running track)
     const V = T.V, o = T.n++ * TUFT;
     V[o] = keep; V[o + 1] = minK; V[o + 2] = x; V[o + 3] = y; V[o + 4] = z; V[o + 5] = kind; V[o + 6] = size; V[o + 7] = tall;
     V[o + 8] = scrub; V[o + 9] = dv; V[o + 10] = i; V[o + 11] = cv.z(s); V[o + 12] = off; V[o + 13] = b0; V[o + 14] = nb;

@@ -238,24 +238,59 @@ function courseKind(r, s, l, g) {
 
 // --- the side view ------------------------------------------------------------------------
 /**
+ * A place in the field where a mark may lie: its slot c (half meters across), the draw r it lies there by if under how
+ * thick marks are (th, less far off and in snow), where it is, what it is, and its own two draws.
+ * @typedef {{ c: number, r: number, s: number, ll: number, th: number, kind: Kind, u: number, v: number }} Place
+ */
+/** @typedef {{ w: number, lo: number, hi: number, L: Place[] }} FieldMeter one meter's places, for slots lo to hi */
+/** each side view's meters worked out so far @type {WeakMap<object, { of: unknown, m: Map<number, FieldMeter> }>} */
+const FIELD = new WeakMap();
+/** a view's meters, at most max of them (the oldest go first: those behind) @param {SideScene} sc @param {number} max */
+function keptField(sc, max) {
+  let K = FIELD.get(sc);
+  if (K?.of !== sc.track) FIELD.set(sc, (K = { of: sc.track, m: new Map() }));
+  for (const k of K.m.keys()) { if (K.m.size <= max) break; K.m.delete(k); }
+  return K.m;
+}
+/**
+ * The places of meter m from slot c0 to c1, worked out once: the same every frame, whatever the camera does, and most
+ * slots never hold a mark. @param {SideScene} sc @param {Map<number, FieldMeter>} K @param {number} m @param {number} c0 @param {number} c1
+ */
+function fieldAt(sc, K, m, c0, c1) {
+  const had = K.get(m);
+  if (had && had.lo <= c0 && had.hi >= c1) return had;
+  const tr = sc.track, sm = clamp(m, 0, tr.D), w = tr.widthAt(sm), woods = sc.inWoods(sm), leaves = !!sc.theme.leaves;
+  // (some to spare: the camera rises and falls)
+  const lo = Math.min(c0 - 6, had?.lo ?? c0), hi = Math.max(c1 + 6, had?.hi ?? c1);
+  /** @type {Place[]} */ const L = [];
+  for (let c = lo; c < hi; c++) {
+    const l = c / 2;
+    if (l > -0.5 && l < w + 0.4) continue;
+    const key = m * 4099 + c, r = rnd(key, 1), s = m + rnd(key, 2), ll = l + rnd(key, 3) * 0.5, th = (woods ? 0.7 : 0.6) * thick(s, ll);
+    if (r <= th) L.push({ c, r, s, ll, th, kind: fieldKind(rnd(key, 4), s, ll, woods, leaves, !!sc.theme.dry), u: rnd(key, 5), v: rnd(key, 6) });
+  }
+  const F = { w, lo, hi, L };
+  K.set(m, F);
+  return F;
+}
+
+/**
  * The field either side of the course, from the bottom of the screen to the far edge. @param {SideScene} sc @param
  * {CanvasRenderingContext2D} ctx @param {number} s0 @param {number} s1
  */
 export function pxFieldSide(sc, ctx, s0, s1) {
-  const a = sc.dpr, tr = sc.track, top = sc.topDepth, B = new PxBatch(), leaves = !!sc.theme.leaves;
-  const snow = clamp(sc.race.weather?.state().snow ?? 0, 0, 1);
+  const a = sc.dpr, top = sc.topDepth, B = new PxBatch(), snow = clamp(sc.race.weather?.state().snow ?? 0, 0, 1);
+  const K = keptField(sc, Math.max(260, (s1 - s0) * 2));
   for (let m = Math.floor(s0); m < s1; m++) {
-    const sm = clamp(m, 0, tr.D), w = tr.widthAt(sm), woods = sc.inWoods(sm);
     const yTop = Math.min(sc.gy(m) - top * sc.dpm, sc.farTreeBase + 2) * a;
-    for (let c = (-Math.ceil((sc.H - sc.gy(m)) / sc.dpm) - 1) * 2; c < top * 2; c++) {
-      const l = c / 2;
-      if (l > -0.5 && l < w + 0.4) continue;
-      const key = m * 4099 + c, far = l > 0 ? clamp((l - w) / (top - w + 1), 0, 1) : 0;
-      const s = m + rnd(key, 2), ll = l + rnd(key, 3) * 0.5;
-      if (rnd(key, 1) > (woods ? 0.7 : 0.6) * thick(s, ll) * (1 - far * 0.75) * (1 - snow * 0.8)) continue;
-      const p = { X: Math.round(sc.sx(s) * a), Y: Math.round(sc.ly(s, ll) * a), u: rnd(key, 5), v: rnd(key, 6),
-          big: far < 0.45 };
-      if (p.Y >= yTop + 1) mark(B, sc.theme, fieldKind(rnd(key, 4), s, ll, woods, leaves, !!sc.theme.dry), p);
+    const c0 = (-Math.ceil((sc.H - sc.gy(m)) / sc.dpm) - 1) * 2, { w, L } = fieldAt(sc, K, m, c0, Math.ceil(top * 2));
+    for (const { c, r, s, ll, th, kind, u, v } of L) {
+      if (c < c0) continue;
+      if (c >= top * 2) break;
+      const l = c / 2, far = l > 0 ? clamp((l - w) / (top - w + 1), 0, 1) : 0;
+      if (r > th * (1 - far * 0.75) * (1 - snow * 0.8)) continue;
+      const p = { X: Math.round(sc.sx(s) * a), Y: Math.round(sc.ly(s, ll) * a), u, v, big: far < 0.45 };
+      if (p.Y >= yTop + 1) mark(B, sc.theme, kind, p);
     }
   }
   B.draw(ctx, a);

@@ -497,11 +497,16 @@ export class Scene {
     if (this.treeMs >= cap) this.treeBig = true;
     const t0 = performance.now();
     /** @type {PixelPeople} */ (this.pp).n += b > 120 ? 2 : 1;
+    const c = this.bandTree(spr, b);
+    this.treeMs = Math.max(0, this.treeMs) + performance.now() - t0;
+    return c;
+  }
+  /** a tree drawn for size band b, and kept @param {TreeSprite} spr @param {number} b */
+  bandTree(spr, b) {
     // all the trees' redrawn sizes together are kept to about 12 million pixels
     if (this.treePx > 12e6) { for (const o of this.treeMaps) o.clear(); this.treeMaps.clear(); this.treePx = 0; }
-    const c = pixelTree(spr.plan, b, this.sunDir);
+    const m = (spr.bands ??= new Map()), c = pixelTree(/** @type {TreePlan} */ (spr.plan), b, this.sunDir);
     m.set(b, c); this.treeMaps.add(m); this.treePx += c.width * c.height;
-    this.treeMs = Math.max(0, this.treeMs) + performance.now() - t0;
     return c;
   }
   /**
