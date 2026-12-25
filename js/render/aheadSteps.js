@@ -27,17 +27,22 @@ export function* aheadSteps(course, D, n) {
     yield* chasePlanSteps(plan, !!course.exact));
   v.sc = { course, track, race: { plan, track }, theme: course.theme, treeKinds: treeKindsOf(course.theme) };
   v.scn = { aerial: aerialWorld(course, plan) };
-  const was = { ...v };
+  let was = { ...v };
+  const news = () => { /** @type {Record<string, any>} */ const o = {}; for (const k in v) if (Object.hasOwn(v, k) && v[k] !== was[k]) o[k] = v[k]; was = { ...v }; return o; };
   yield* v.plantSteps();
-  /** @type {Record<string, any>} */ const made = { aTrees: v.aTrees };
-  for (const k in v) if (Object.hasOwn(v, k) && v[k] !== was[k]) made[k] = v[k];
+  // (handed over as soon as it is planted, and each further part once whole: the race may start at any moment)
+  /** @type {Record<string, any>} */ const made = { aTrees: v.aTrees, ...news() };
   keepPlanted({ plan, land: lidarOf(course.id), theme: course.theme, kinds: v.sc.treeKinds, track }, made);
-  const gl = Object.create(GroundGL.prototype), G = v.gnd;
-  if (!G) return;
-  gl.v = v; gl._pix = undefined; gl.land = landOf(v);
-  gl.nearJob();
-  gl.osmJob();
-  yield;
+  const gl = Object.create(GroundGL.prototype);
+  if (v.gnd) {
+    gl.v = v; gl._pix = undefined; gl.land = landOf(v);
+    gl.nearJob();
+    gl.osmJob();
+    yield;
+  }
+  yield* v.builtSteps();
+  Object.assign(made, news());
+  if (!v.gnd) return;
   yield* gl.treeJob();
   // what is built there, as meshes (last: the workers' jobs are longer)
   const L = v.structs ?? [];

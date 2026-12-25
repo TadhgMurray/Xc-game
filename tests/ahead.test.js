@@ -23,13 +23,14 @@ const race = (course, divKey, nTeams) => {
   const f = makeField(new RNG(5), { divKey, nTeams });
   return new Race({ course, divKey, distance: raceDistance(course, divKey), entrants: f.entrants, teams: f.teams, seed: 5 });
 };
-/** a race's own view, planted */
-const planted = (course, r) => {
+/** a race's own view, planted, and with what is built there (whole) */
+const planted = (course, r, whole = true) => {
   const v = Object.create(ChaseView.prototype);
   Object.assign(v, { gnd: null, open: null, aTrees: new Map(), blocks: [], raised: [], fields: [], geom: null, indoor: false }, chasePlan(r.plan, !!course.exact));
   v.sc = { course, track: r.track, race: r, theme: course.theme, treeKinds: treeKindsOf(course.theme) };
   v.scn = { aerial: aerialWorld(course, r.plan) };
   for (const _ of v.plantSteps());
+  if (whole) for (const _ of v.builtSteps());
   return v;
 };
 const from = (course, r) => ({ plan: r.plan, land: lidarOf(course.id), theme: course.theme, kinds: treeKindsOf(course.theme), track: r.track });
@@ -70,6 +71,24 @@ for (const id of ['vcp', 'mtsac', 'lavern']) test(`${id}: planted ahead, the rac
   }
   assert.deepEqual(built(g), built(own)); assert.deepEqual([g.scrub, g.aTrees, g.buckets], [own.scrub, own.aTrees, own.buckets]);
   assert.equal(takePlanted(from(course, r)), null, 'once');
+  // the race starting while that is still being made: at any step, what is taken is the course planted, and the view makes the rest
+  const N = [...aheadSteps(course, r.track.D, r.runners.length)].length;
+  takePlanted(from(course, r));
+  let parts = 0;
+  for (const at of [0.3, 0.45, 0.6, 0.75, 0.9].map((q) => Math.floor(N * q))) {
+    const G = aheadSteps(course, r.track.D, r.runners.length);
+    let left = at;
+    while (left-- > 0) G.next();
+    const part = takePlanted(from(course, r));
+    if (!part) continue;
+    if (!part.stood) parts++;
+    const w = Object.assign(Object.create(ChaseView.prototype), chasePlan(r.plan, !!course.exact), { sc: own.sc, scn: { aerial: own.scn.aerial } }, part);
+    for (const _ of w.builtSteps());
+    const o = planted(course, r);
+    assert.deepEqual(built(w), built(o), `stopped at step ${at} of ${N}`);
+    assert.deepEqual([w.scrub, w.aTrees, w.buckets], [o.scrub, o.aTrees, o.buckets]);
+  }
+  assert.ok(parts, 'stopped before all was made');
   // a wider field, another distance: not what this race would have made
   for (const [div, n] of [['hsB', 30], ['colM', 12]]) {
     for (const _ of aheadSteps(course, r.track.D, r.runners.length));

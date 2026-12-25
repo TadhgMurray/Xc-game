@@ -194,6 +194,7 @@ export class ChaseView {
     /** all that is built on the course (structures.js) @type {import('./solids.js').Structure[]} */ this.structs = [];
     /** the houses around it (OpenStreetMap), those clear of it @type {number[][] | undefined} */ this.houses = undefined;
     /** whether a map point is in one of them @type {(x: number, y: number) => boolean} */ this.builtAt = () => false;
+    /** whether what is built there is made (builtSteps) */ this.stood = false;
     /** the meshes of what is built there, made before the race (aheadSteps.js), of the first so many of structs
      * @type {{ n: number, M: import('./solids.js').Mesh[] } | null} */ this.structM = null;
   }
@@ -218,6 +219,7 @@ export class ChaseView {
         [kd, Array.from({ length: 6 }, (_, i) => sc.makeTree(kd, new RNG(sc.seed + i * 17), 360))]));
     yield;
     yield* this.plantSteps();
+    yield* this.builtSteps();
     yield* this.daySteps();
     if (course.track) this.props = trackProps(course); // masts and the scoreboard
     this.ready = true;
@@ -226,7 +228,7 @@ export class ChaseView {
   /** a test of whether a map point is clear of the course by `margin` (a coarse grid of the course) */
   clearOf() { return courseClearGrid(this.X, this.Y, this.hwL, this.lap, 2); }
   /** Where the mills stand (this.millSide) and the trees (this.buckets, by lap position, 8 m a bucket). */
-  plant() { drive(this.plantSteps()); drive(this.daySteps()); }
+  plant() { for (const g of [this.plantSteps(), this.builtSteps(), this.daySteps()]) drive(g); }
   /** plant, a piece at a time @returns {Generator<unknown, void>} */
   *plantSteps() {
     const sc = this.sc, tr = sc.track, course = sc.course, lap = tr.lap, { X, Y, TX, TY, hwL } = this;
@@ -299,11 +301,15 @@ export class ChaseView {
       // in a slope by the course, no tree on the course or in a building
       yield* cleanVenueOfSteps(this);
     }
-    if (!course.track && !course.indoor) { // all that is built there (structures.js), and no tree standing in any of it
-      const osm = lidarOf(course.id)?.osm;
-      if (osm) { this.houses = clearHouses(this, osm.blds); yield; }
-      yield* this.standSteps(yield* structureSteps(this, landOf(this)));
-    }
+    const osm = !course.track && !course.indoor ? lidarOf(course.id)?.osm : null;
+    if (osm) this.houses = clearHouses(this, osm.blds);
+  }
+  /** all that is built there (structures.js), once it is planted, if that wasn't done ahead of the race @returns {Generator<unknown, void>} */
+  *builtSteps() {
+    const { course } = this.sc;
+    if (course.track || course.indoor || this.stood) return;
+    yield* this.standSteps(yield* structureSteps(this, landOf(this)));
+    this.stood = true;
   }
   /** what the race itself puts by the course (its teams' tents, the buses and cars), once it is planted @returns {Generator<unknown, void>} */
   *daySteps() {
