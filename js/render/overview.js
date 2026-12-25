@@ -865,7 +865,16 @@ export function drawProfile(el, opts) {
   const Y = (e) => pb.top + (pb.base - pb.top) * (1 - (e - pb.lo) / pb.span);
   if (opts.coach) profileCoach(ctx, opts.coach, [X, pb.top, pb.base]);
   if (opts.plan) for (const f of opts.plan) { const y = Y(elev(f.s)); flag(ctx, X(f.s), y, Math.min(16, Math.max(9, y - 1)), f.k); }
+  if (opts.race?.cuts) profileCuts(ctx, opts.race.cuts, opts.focus?.s ?? 0, [X, H - bottom]);
   if (opts.race) profileField(ctx, opts.race, opts, [X, Y, D]);
+}
+/** a guillotine race's cuts: a red post at each, gray once it's behind you @param {Ctx} ctx @param {import('../sim/guillotine.js').Cut[]} cuts @param {number} at @param {[(s: number) => number, number]} frame */
+function profileCuts(ctx, cuts, at, [X, foot]) {
+  for (const c of cuts) {
+    const x = Math.round(X(c.s));
+    ctx.fillStyle = c.s < at ? '#6b7390' : '#ff4a3a';
+    ctx.fillRect(x - 1, 2, 2, foot - 2); ctx.fillRect(x - 4, 2, 8, 4);
+  }
 }
 /** a planned race's flag on its pole: red for a surge, green for going home @param {Ctx} ctx @param {number} x @param {number} y its foot @param {number} h @param {'surge' | 'home'} k */
 function flag(ctx, x, y, h, k) {

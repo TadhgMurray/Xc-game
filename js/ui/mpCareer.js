@@ -17,6 +17,7 @@ import { splitOn } from './quickMulti.js';
 import { setBookCareer } from '../game/records.js';
 import { onPage, ask, q, kitDot, flashHtml, segButtons, or, BIG, bandPage, tableHtml } from './pageKit.js';
 import { results } from './results.js';
+import { runOut } from './runOut.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {import('./pageKit.js').Flash} Flash */
@@ -233,8 +234,8 @@ function go(app, g, { grp, meet, keys, live }) {
   });
   const after = () => handover(app, g, rec());
   /** @type {import('./raceScreen.js').RaceOpts} */
-  const opts = { race, mode: 'player', myTeam, onEnd: rec, onDone: after, continueLabel: 'Back to the team', onQuit: () => { race.simulateToEnd(0.25); after(); } };
+  const opts = { race, mode: 'player', myTeam, onEnd: rec, onDone: after, continueLabel: 'Back to the team', onQuit: () => { void runOut(app, race).then(after); } };
   if (live && humans.length > 1) runRace(app, { ...opts, multi: localHooks(race, humans, { split: splitOn({ screen: quickSaved().screen }) }) });
   else if (live && humans.length === 1) { race.localId = humans[0].ath.id; runRace(app, opts); }
-  else { for (const r of humans) if (r.ctrl) r.ctrl.auto = true; race.simulateToEnd(0.25); rec(); results(app, race, { mode: 'player', myTeam, onContinue: after, continueLabel: 'Back to the team' }); }
+  else { for (const r of humans) if (r.ctrl) r.ctrl.auto = true; void runOut(app, race).then(() => { rec(); results(app, race, { mode: 'player', myTeam, onContinue: after, continueLabel: 'Back to the team' }); }); }
 }

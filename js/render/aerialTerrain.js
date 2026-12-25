@@ -5,7 +5,7 @@
 // back near itself (the stadium seen from the Return Airstrip, Reservoir Hill from the Valley Loop)
 // the far stretch, its stands and its finish arch hung in the sky with nothing under them.
 
-import { shade, mix, hexToRgb, rgbToHex } from '../util.js';
+import { shade, mix, mixInt, hexInt, hexOf, hexToRgb, rgbToHex } from '../util.js';
 import { GROUND_COL } from './aerialWorld.js';
 import { rnd as H1 } from './pixelGround.js';
 import { DEMS } from '../data/aerialDem.js';
@@ -112,6 +112,18 @@ export function* buildTerrainSteps(v, aw, zLap, rough, gnd = null) {
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
     if (!i && !(j & 3)) yield;
     const x = x0 + i * C, y = y0 + j * C, gx = Math.floor(x / B), gy = Math.floor(y / B);
+    // how much of the venue's one ground this corner is: all of it, most often, and then only how far the course is matters
+    const e = gnd ? Math.min(x - gnd.x0, gnd.x0 + gnd.nx * gnd.C - x, y - gnd.y0, gnd.y0 + gnd.ny * gnd.C - y) : 0;
+    const kg = Math.max(0, Math.min(1, e / 60));
+    if (gnd && kg === 1) {
+      let dn = Infinity;
+      for (let t = -5; t <= 5; t++) for (let u = -5; u <= 5; u++) {
+        const c = grid[(gy + t - by0) * bnx + gx + u - bx0];
+        if (c) for (const p of c) { const d2 = (X[p] - x) ** 2 + (Y[p] - y) ** 2; if (d2 < dn) dn = d2; }
+      }
+      DN[j * (nx + 1) + i] = Math.sqrt(dn); Z[j * (nx + 1) + i] = groundZ(gnd, x, y);
+      continue;
+    }
     // the heights of the course around it, the nearest counting most; far from any of it, the venue's mean
     let w = 1 / 250 ** 2, s = zMean * w, dn = Infinity, w2 = 1e-30, s2 = 0, pn = -1;
     for (let t = -5; t <= 5; t++) for (let u = -5; u <= 5; u++) {
@@ -137,10 +149,7 @@ export function* buildTerrainSteps(v, aw, zLap, rough, gnd = null) {
     // stands as high as it does (and there's no step where the easing ends)
     const ease = Math.max(0, Math.min(1, (140 - Math.sqrt(dn)) / 100));
     Z[j * (nx + 1) + i] = zRaw <= zc + lim ? zRaw : zRaw - (zRaw - zc - lim) * 0.7 * ease;
-    if (gnd) {
-      const e = Math.min(x - gnd.x0, gnd.x0 + gnd.nx * gnd.C - x, y - gnd.y0, gnd.y0 + gnd.ny * gnd.C - y), k = Math.max(0, Math.min(1, e / 60));
-      if (k > 0) Z[j * (nx + 1) + i] += (groundZ(gnd, x, y) - Z[j * (nx + 1) + i]) * k;
-    }
+    if (gnd && kg > 0) Z[j * (nx + 1) + i] += (groundZ(gnd, x, y) - Z[j * (nx + 1) + i]) * kg;
   }
   // a cell's color: what most of the map under it is, a shade either way so the land isn't one flat sheet
   /** @type {string[]} */ const own = new Array(nx * ny);
@@ -175,7 +184,8 @@ export function* buildTerrainSteps(v, aw, zLap, rough, gnd = null) {
   };
   // far off, the land's color spread over 5 by 5 cells: cell by cell it was stripes of gold and
   // olive across each far hillside
-  /** @type {string[][]} */ const col = new Array(nx * ny);
+  // (colors as numbers from here on: thousands of cells, ten steps each)
+  const col = new Int32Array(nx * ny * FAR), byte = (/** @type {number} */ q) => Math.max(0, Math.min(255, Math.round(q)));
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     if (!i && !(j & 7)) yield;
     let r = 0, g = 0, b = 0, w = 0;
@@ -185,26 +195,30 @@ export function* buildTerrainSteps(v, aw, zLap, rough, gnd = null) {
       const q = (c * nx + a) * 3, kw = 3 - Math.max(Math.abs(u), Math.abs(t));
       r += land[q] * kw; g += land[q + 1] * kw; b += land[q + 2] * kw; w += kw;
     }
-    const k = j * nx + i, far = rgbToHex(r / w, g / w, b / w), lit = light(i, j);
+    const k = j * nx + i, far = (byte(r / w) << 16) | (byte(g / w) << 8) | byte(b / w), lit = light(i, j);
     // a field or a grove is half the land around it even close by: its own color alone, square by square, was a
     // hillside of hard-edged blocks; a parking lot or the track keeps more of its own
-    const k0 = made[k] ? 0.3 : 0.55;
-    col[k] = Array.from({ length: FAR }, (_, s) => shade(mix(own[k], far, k0 + (1 - k0) * s / (FAR - 1)), lit));
+    const k0 = made[k] ? 0.3 : 0.55, me = hexInt(own[k]), to = lit < 0 ? 0 : 0xffffff, by = Math.abs(lit);
+    for (let s = 0; s < FAR; s++) col[k * FAR + s] = mixInt(mixInt(me, far, k0 + (1 - k0) * s / (FAR - 1)), to, by);
   }
   // and each cell's color as the 3 by 3 round it: cell by cell, a far hillside was a stack of flat slabs
+  // (kept as numbers too, for the pieces a middle-distance cell is shaded in between its corners)
   /** @type {string[][]} */ const soft = new Array(nx * ny);
+  const RGB = new Uint8Array(nx * ny * FAR * 3);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     if (!i && !(j & 7)) yield;
-    soft[j * nx + i] = Array.from({ length: FAR }, (_, s) => {
+    /** @type {string[]} */ const own = (soft[j * nx + i] = []);
+    for (let s = 0; s < FAR; s++) {
       let r = 0, g = 0, b = 0, w = 0;
       for (let t = -1; t <= 1; t++) for (let u = -1; u <= 1; u++) {
         const a = i + u, c = j + t;
         if (a < 0 || c < 0 || a >= nx || c >= ny) continue;
-        const [cr, cg, cb] = hexToRgb(col[c * nx + a][s]), kw = u || t ? 1 : 2;
-        r += cr * kw; g += cg * kw; b += cb * kw; w += kw;
+        const q = col[(c * nx + a) * FAR + s], kw = u || t ? 1 : 2;
+        r += (q >> 16) * kw; g += ((q >> 8) & 255) * kw; b += (q & 255) * kw; w += kw;
       }
-      return rgbToHex(r / w, g / w, b / w);
-    });
+      const o = ((j * nx + i) * FAR + s) * 3;
+      own.push(hexOf(((RGB[o] = byte(r / w)) << 16) | ((RGB[o + 1] = byte(g / w)) << 8) | (RGB[o + 2] = byte(b / w))));
+    }
   }
   // the cells well clear of the course (not under its shoulder), which may stand up in front of what is behind them
   const off = new Uint8Array(nx * ny);
@@ -220,14 +234,10 @@ export function* buildTerrainSteps(v, aw, zLap, rough, gnd = null) {
     let r = 0, g = 0, b = 0, w = 0;
     for (const [a, c] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) {
       if (a < 0 || c < 0 || a >= nx || c >= ny) continue;
-      const [cr, cg, cb] = hexToRgb(col[c * nx + a][0]); r += cr; g += cg; b += cb; w++;
+      const q = col[(c * nx + a) * FAR]; r += q >> 16; g += (q >> 8) & 255; b += q & 255; w++;
     }
     CR.set([r / w, g / w, b / w], (j * N1 + i) * 3);
   }
-  // the far colors as numbers, for the pieces a middle-distance cell is shaded in between its corners
-  const RGB = new Uint8Array(nx * ny * FAR * 3);
-  yield;
-  for (let k = 0; k < nx * ny; k++) for (let s = 0; s < FAR; s++) RGB.set(hexToRgb(soft[k][s]), (k * FAR + s) * 3);
   return { x0, y0, C, nx, ny, Z, col: soft, off, CR, RGB, gnd };
 }
 

@@ -12,7 +12,7 @@ import { shortName } from '../sim/athlete.js';
 export const RIVAL_COLOR = '#f2c230';
 
 /** Only where you're the one person racing, and not a relay. @param {Race} race */
-export const offersRival = (race) => !!race.player && race.humans.length === 1 && !race.online && !race.relay && race.runners.length > 1;
+export const offersRival = (race) => !race.cuts && !!race.player && race.humans.length === 1 && !race.online && !race.relay && race.runners.length > 1;
 
 /** Who (no dice: the race's own must fall as they would). @param {Race} race @returns {Runner | null} */
 export function pickRival(race) {
