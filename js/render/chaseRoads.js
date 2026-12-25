@@ -196,12 +196,25 @@ function bridge(S, q, o, e, hz) {
   if (e.land[1]) { s.ends.push({ p: at(m - 1, 0, 0), to: 'ground', r: o + 10 }); post(T - 0.8, 0.8); }
 }
 
+/** each water's box: x from, to, y from, to @type {WeakMap<number[], number[]>} */
+const wetBox = new WeakMap();
+/** @param {number[]} w */
+function boxOf(w) {
+  const b = [Infinity, -Infinity, Infinity, -Infinity];
+  for (let i = 2; i < 2 + 2 * w[1]; i += 2) { // (the first ring is the shore, the rest islands in it)
+    b[0] = Math.min(b[0], w[i]); b[1] = Math.max(b[1], w[i]); b[2] = Math.min(b[2], w[i + 1]); b[3] = Math.max(b[3], w[i + 1]);
+  }
+  wetBox.set(w, b);
+  return b;
+}
 /**
  * Whether (x, y) is in open water, or within m of its shore: nobody stands there, and nothing is put up.
  * @param {number[][]} waters as in js/data/osm @param {number} x @param {number} y @param {number} [m]
  */
 export function inWater(waters, x, y, m = 0) {
   for (const w of waters) {
+    const b = wetBox.get(w) ?? boxOf(w);
+    if (x < b[0] - m || x > b[1] + m || y < b[2] - m || y > b[3] + m) continue;
     let wet = false;
     for (let r = 0, i = 1; r < w[0]; r++) {
       const n = w[i], o = i + 1;
