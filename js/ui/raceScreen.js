@@ -3,6 +3,7 @@
 
 import { Lows } from './lows.js';
 import { SpeedLog } from './speedLog.js';
+import { Pacer } from './pacer.js';
 import { copyReport, factsOf, reportText } from './speedReport.js';
 import { esc, clamp, fmtGap, fmtTime, fmtPace, ordinal, store } from '../util.js';
 import { Scene } from '../render/scene.js';
@@ -155,7 +156,7 @@ export class RaceView {
     this.showFps = store.get('harrier.fps') === 'on';
     this._fpsN = 0; this._fpsT = this.lastFrame; this.lows = new Lows();
     this.applyFps();
-    this.speedLog = new SpeedLog(); this.speedLog.listen(); // (the speed report's frames)
+    this.speedLog = new SpeedLog(); this.pacer = new Pacer(); this.speedLog.listen(); // (the speed report's frames)
     this.oneScene = [this.scene];
     this.setupGhost();
     const rv = mode === 'player' && !this.mp && offersRival(race) ? pickRival(race) : null;
@@ -780,9 +781,8 @@ export class RaceView {
     const { state, race, scene, mp, P } = this;
     // ?film (tools/film.cjs): the page is driven a frame at a time by filmStep, never by the clock
     if (FILM) { FILM.screen = this; if (FILM.hold) { this.lastFrame = now; state.raf = requestAnimationFrame(this.frame); return; } }
-    // on a screen faster than 60 a second (120 Hz phones and laptops), every other one: twice the work for nothing
-    // to see, and a frame that took more than its 8 ms made the picture judder
-    if (now - this.lastFrame < 10 && now >= this.lastFrame) { this.speedLog.passed++; state.raf = requestAnimationFrame(this.frame); return; }
+    // (on a screen faster than 100 a second, every second or third refresh: pacer.js)
+    if (!this.pacer.due(now)) { state.raf = requestAnimationFrame(this.frame); return; }
     const dt = Math.min(0.1, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
     // one bad frame (a view squeezed to nothing mid-rotation, a HUD line that threw) mustn't end the loop: with it went the

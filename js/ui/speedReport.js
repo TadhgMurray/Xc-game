@@ -20,7 +20,7 @@ export function reportText(facts, L) {
   const gaps = R.map((k) => L.gap[k]), over = (/** @type {number} */ ms) => gaps.filter((g) => g > ms).length;
   const total = gaps.reduce((a, b) => a + b, 0);
   out.push(`Last ${R.length} frames, ${f(total / 1000)} s: ${f((1000 * R.length) / total)} frames a second. Over 20 ms: ${over(20)}, over 34: ${over(34)}, over 50: ${over(50)}, over 100: ${over(100)}.`,
-    `Screen refreshes passed over (a screen faster than 60 a second): ${L.passed} this race`, '',
+    '',
     `${'ms a frame'.padEnd(20)}${['p50', 'p95', 'p99', 'max'].map((x) => x.padStart(7)).join('')}`);
   /** @param {string} name @param {(k: number) => number} of */
   const line = (name, of) => {
@@ -81,6 +81,7 @@ export function factsOf(v) {
     ['Browser', String(n.userAgent)],
     ['System', [u ? `${u.platform}${u.mobile ? ', mobile' : ''}` : n.platform, n.hardwareConcurrency && `${n.hardwareConcurrency} cores`, n.deviceMemory && `${n.deviceMemory} GB or more`].filter(Boolean).join(', ')],
     ['Screen', `${off.screen?.width}x${off.screen?.height}, page ${off.innerWidth}x${off.innerHeight}, pixel ratio ${off.devicePixelRatio}`],
+    ['Refreshes', v.pacer.text()],
     ['Canvas', scenes.map((s) => `${s.cv.width}x${s.cv.height}, art ${s.art?.width ?? '-'}x${s.art?.height ?? '-'}, fine ${s.fine}`).join('; ')],
     ['WebGL', rendererOf(g?.gl ?? s0.gq?.gl)],
     ['Software path', `${soft}; palette pass on the ${s0.gq ? 'GPU' : 'processor'}`],
