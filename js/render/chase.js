@@ -160,7 +160,6 @@ export class ChaseView {
   /** @type {{ X: Arr, Y: Arr, hwL: Arr, n: number, of: (i: number) => number } | undefined} ways' answer */ _ways;
   /** @type {Map<number, number[]> | undefined} ropeCrosses' answers */ _ropeX;
   /** @type {Map<number, boolean> | undefined} stakeOff's answers */ _stakeX;
-  /** @type {Map<number, [number, number] | null> | undefined} fanSpot's answers */ _fanAt;
   /** @type {Map<number, number[]> | undefined} lap meters by 12 m cell, for ropeCrosses */ _ropeGrid;
   /** the camera's own yaw and pitch while a frame is drawn from art-grid copies of them */
   yawS = 0; pitchS = 0; snapped = false;
@@ -211,8 +210,8 @@ export class ChaseView {
      * the trees', the first of them in use @type {any[]} */ this._treeI = [];
     /** the runners' @type {WeakMap<object, any>} */ this._runI = new WeakMap();
     /** each meter's fan (null: none there), stakes and ropes; for this theme @type {(Item | null | undefined)[]} */ this._fanI = [];
-    /** @type {Item[]} */ this._stakeI = [];
-    /** @type {Item[]} */ this._ropeI = [];
+    /** @type {(Item | null | undefined)[]} */ this._stakeI = [];
+    /** @type {(Item | null | undefined)[]} */ this._ropeI = [];
     /** @type {any} */ this._fanTh = null;
     /** @type {{ gl: boolean, sig: number, L: any[] } | undefined} treeItems' list of trees */ this._flatT = undefined;
     /** @type {Map<number, boolean> | undefined} fanOK()'s answers */ this._fanM = undefined;
@@ -1949,15 +1948,8 @@ export class ChaseView {
     const dens = sc.theme.crowd * 0.24 * (mm < 150 || D - mm < 350 ? 3 : 1) * (tr.grade[i] > 0.04 ? 2.2 : 1) *
         (tr.terr[i] === 'woods' ? 0.35 : 1) * crowdBy(sc.theme, tr.lapPos(mm));
     if (H1(mm, 21) >= dens || inF(bridges, mm, 4)) return;
-    const side = H1(mm, 31) < 0.5 ? -1 : 1, at = this.fanSpot(mm + H1(mm, 23), side, 1.1 + H1(mm, 22) * 2.2); // (a little back from the rope, not on it)
+    const side = H1(mm, 31) < 0.5 ? -1 : 1, at = fanPlace(this, mm + H1(mm, 23), side, 1.1 + H1(mm, 22) * 2.2); // (a little back from the rope, not on it)
     if (at) items.push({ s: at[0], k: 'fan', m: mm, side, off: at[1] });
-  }
-  /** where a fan stands (dayPlaces.js fanPlace), kept @param {number} s @param {number} side @param {number} off */
-  fanSpot(s, side, off) {
-    const M = (this._fanAt ??= new Map()), key = s * 4 + side + off * 1e6;
-    let r = M.get(key);
-    if (r === undefined) { if (M.size > 50000) M.clear(); M.set(key, r = fanPlace(this, s, side, off)); }
-    return r;
   }
   /** whether open water is at (x, y), or within m of it @param {number} x @param {number} y @param {number} m */
   wetAt(x, y, m) { const W = lidarOf(this.sc.course.id)?.osm?.water; return !!W && inWater(W, x, y, m); }
@@ -1995,8 +1987,22 @@ export class ChaseView {
     if (stake || rope) for (let side = -1; side <= 1; side += 2) {
       if ( this.ropeCut(mm, side) || (rope && this.ropeCut(mm + 2, side))) continue;
       const q = mm * 2 + (side > 0 ? 1 : 0);
-      if (stake && !(this.glv && this.stakeOff(mm, side))) items.push(this.glv ? (this._stakeI[q] ??= { s: mm, d: 0.5, kept: true, k: 'stake', side }) : { s: mm, k: 'stake', side });
-      if (rope && !(this.glv && this.ropeOff(mm, side))) items.push(this.glv ? (this._ropeI[q] ??= { s: mm, d: 0.5, kept: true, k: 'rope', side }) : { s: mm, k: 'rope', side });
+      if (!this.glv) {
+        if (stake) items.push({ s: mm, k: 'stake', side });
+        if (rope) items.push({ s: mm, k: 'rope', side });
+        continue;
+      }
+      // (the same ones every frame, worked out once: null where there is none)
+      if (stake) {
+        let it = this._stakeI[q];
+        if (it === undefined) it = this._stakeI[q] = this.stakeOff(mm, side) ? null : { s: mm, d: 0.5, kept: true, k: 'stake', side };
+        if (it) items.push(it);
+      }
+      if (rope) {
+        let it = this._ropeI[q];
+        if (it === undefined) it = this._ropeI[q] = this.ropeOff(mm, side) ? null : { s: mm, d: 0.5, kept: true, k: 'rope', side };
+        if (it) items.push(it);
+      }
     }
     if (mm % 1000 === 0 && mm > 0 && mm < this.sc.track.D) items.push({ s: mm, k: 'km', n: mm / 1000 });
   }
