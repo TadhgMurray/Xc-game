@@ -5,7 +5,9 @@
 // In the behind view the trees are 3D crowns in the one depth-tested picture with the ground (chaseGL.js treeMesh),
 // so a crown is never cut by a sprite's edge and hides, and is hidden by, the land and other crowns pixel by pixel.
 
-/** @typedef {{ roads: any[][], blds: number[][], rails?: number[][] }} OsmFeat the roads, buildings and railroads around a venue (js/data/osm, tools/lidar/osmfeat.py) */
+import { Corners } from './corners.js';
+
+/** @typedef {{ roads: any[][], blds: number[][], rails?: number[][], water?: number[][] }} OsmFeat the roads, buildings, railroads and open water around a venue (js/data/osm, tools/lidar/osmfeat.py) */
 /** @typedef {{ x0: number, y0: number, z0: number, step: number, nx: number, ny: number, H: Float32Array,
  *   T: Int16Array, nt: number, photo: HTMLCanvasElement | HTMLImageElement | null, bytes: Blob | null,
  *   box: [number, number, number, number], osm: OsmFeat | null }} Lidar
@@ -56,6 +58,10 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   watts: () => import('../data/lidar/watts.js'),
   atapuerca: () => import('../data/lidar/atapuerca.js'),
   chamberscreek: () => import('../data/lidar/chamberscreek.js'),
+  johnhunt: () => import('../data/lidar/johnhunt.js'),
+  angelmounds: () => import('../data/lidar/angelmounds.js'),
+  oatlands: () => import('../data/lidar/oatlands.js'),
+  iveyredmon: () => import('../data/lidar/iveyredmon.js'),
   capdecouverte: () => import('../data/lidar/capdecouverte.js'),
   plouay: () => import('../data/lidar/plouay.js'),
   trentham: () => import('../data/lidar/trentham.js'),
@@ -107,6 +113,10 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   watts: () => import('../data/osm/watts.js'),
   atapuerca: () => import('../data/osm/atapuerca.js'),
   chamberscreek: () => import('../data/osm/chamberscreek.js'),
+  johnhunt: () => import('../data/osm/johnhunt.js'),
+  angelmounds: () => import('../data/osm/angelmounds.js'),
+  oatlands: () => import('../data/osm/oatlands.js'),
+  iveyredmon: () => import('../data/osm/iveyredmon.js'),
   capdecouverte: () => import('../data/osm/capdecouverte.js'),
   plouay: () => import('../data/osm/plouay.js'),
   trentham: () => import('../data/osm/trentham.js'),
@@ -269,7 +279,20 @@ function decodeOsmBin(u) {
     }
     rails[i] = row;
   }
-  return rails.length ? { roads, blds, rails } : { roads, blds };
+  /** @type {number[][]} */ const water = [];
+  if (p + 1 < u.length) { // (ponds and rivers, where a venue has them)
+    const n = dv.getUint16(p, true); p += 2;
+    for (let i = 0; i < n; i++) {
+      const rings = u[p++], row = [rings];
+      for (let r = 0; r < rings; r++) {
+        const npts = dv.getUint16(p, true); p += 2; row.push(npts);
+        let px = 0, py = 0;
+        for (let j = 0; j < npts; j++) { px += readVar(); py += readVar(); row.push(px / 10, py / 10); }
+      }
+      water.push(row);
+    }
+  }
+  return { roads, blds, ...(rails.length ? { rails } : null), ...(water.length ? { water } : null) };
 }
 const canBin = () => typeof fetch === 'function' && typeof DecompressionStream === 'function' && typeof document !== 'undefined';
 
@@ -413,7 +436,7 @@ const ICO2 = (() => {
  * @returns {{ V: Float32Array, I: Uint32Array, L: Uint32Array }}
  */
 export function treeGeometry(trees, sun, bark) {
-  /** @type {number[]} */ const V = [];
+  const V = new Corners(Math.max(256, trees.length * 12));
   /** @type {number[]} */ const I = [];
   /** @type {number[]} */ const L = [];
   const vtx = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z, /** @type {number[]} */ c, /** @type {number} */ fill,
@@ -581,7 +604,7 @@ export function treeGeometry(trees, sun, bark) {
       I.push(a, b, c, b, d, c);
     }
   });
-  return { V: Float32Array.from(V), I: Uint32Array.from(I), L: Uint32Array.from(L) };
+  return { V: V.done(), I: new Uint32Array(I), L: new Uint32Array(L) };
 }
 /** @param {number} v @param {number} a @param {number} b */
 function clampN(v, a, b) { return v < a ? a : v > b ? b : v; }
