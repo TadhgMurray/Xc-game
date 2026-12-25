@@ -14,6 +14,7 @@ import { CONFERENCES } from '../game/programs.js';
 import { freshness, FOCUS, MILES } from '../game/training.js';
 import { REGIONS } from '../game/schedule.js';
 import * as D from '../game/manager.js';
+import { aheadMeet, leaveMeet } from './aheadMeet.js';
 import { runRace } from './raceScreen.js';
 import { animateRunner, fcText, fcMore } from './career.js';
 import * as TR from './training.js';
@@ -265,6 +266,7 @@ function hub(app, d, flash) {
     body: `${tabBar(tabNames(d), UI.tab)}${flash ? flashHtml(flash, ' id="flash" style="border-color:var(--ink);scroll-margin-top:12px"') : ''}<div id="tab-body">${(TABS[UI.tab] ?? historyTab)(d, e, raceWeek, skipped)}</div>`,
   });
   if (flash) q('#flash')?.scrollIntoView({ block: 'nearest' });
+  if (raceWeek && !track) aheadMeet(d, (k) => D.meetSetup(k, /** @type {any} */ (D.current(k)).meet));
   const save = () => D.saveDynasty(d), ctx = mgCtx(d, UI.grp), again = () => hub(app, d);
   onPage({
     sel: 'button, [data-ath]',
@@ -399,6 +401,7 @@ export function checkSeven(app, d, act, meet) {
 }
 /** @param {App} app @param {Dynasty} d @param {string} act @param {XMeet} meet */
 function runMeet(app, d, act, meet) {
+  leaveMeet();
   const rep = D.advanceWeek(d), race = D.buildMeet(d, meet);
   const rec = once(() => {
     const lines = [...D.recordMeet(d, race, meet), ...talkLine(d, race), ...weekLines(rep, d)];

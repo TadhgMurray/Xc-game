@@ -106,3 +106,39 @@ test('a job begun early is taken only by the very same one', () => {
   assert.notEqual(job('nearField', b()), j, 'once');
   assert.ok(!same({ a: 1 }, { b: 1 }) && !same([1, 2], [1]) && !same(null, {}) && same('x', 'x'));
 });
+
+test('the elevation asked for meter after meter is the one found by searching from the start', async () => {
+  const { elevAtLap } = await import('../js/sim/track.js'), { COURSES } = await import('../js/data/courses.js');
+  const { lerp, smooth } = await import('../js/util.js');
+  const plain = (e, p) => {
+    for (let k = 0; k < e.length - 1; k++) if (p >= e[k][0] && p <= e[k + 1][0]) {
+      const t = (p - e[k][0]) / (e[k + 1][0] - e[k][0] || 1);
+      return lerp(e[k][1], e[k + 1][1], lerp(t, smooth(t), 0.65));
+    }
+    return e[e.length - 1][1];
+  };
+  // (forward, at the keypoints themselves, back, and out of order: a step up at one place, and a list that isn't sorted)
+  const odd = [[[0, 1], [5, 2], [5, 4], [9, 3]], [[0, 1], [6, 5], [3, 2], [9, 7]], [[0, 3]]].map((elev) => ({ elev, lap: 9 }));
+  for (const c of [...COURSES, ...odd]) {
+    const P = [...c.elev.map((x) => x[0]), -1, c.lap + 1];
+    for (let p = 0; p <= c.lap; p += 3.7) P.push(p);
+    for (let p = c.lap; p > 0; p -= 61.3) P.push(p);
+    for (const p of P) assert.ok(Object.is(elevAtLap(/** @type {any} */ (c), p), plain(c.elev, p)), `${p}`);
+  }
+});
+
+test('a meet counted on a copy is the race then run, and the career is left alone', async () => {
+  globalThis.localStorage ??= /** @type {any} */ ({ getItem: () => null, setItem() {}, removeItem() {} });
+  const K = await import('../js/game/career.js'), { HS_TEAMS } = await import('../js/data/names.js');
+  const c = K.newCareer({ first: 'T', last: 'R', sex: 'M', region: 'Midwest', school: HS_TEAMS.Midwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack' });
+  let n = 0;
+  for (let w = 0; w < 20 && n < 3; w++) {
+    const e = K.current(c), meet = K.meetSkipped(c, e) ? null : K.meetOf(e), was = JSON.stringify(c);
+    const m = meet && !meet.track ? K.meetSetup(structuredClone(c), meet) : null;
+    assert.equal(JSON.stringify(c), was);
+    K.advanceWeek(c);
+    if (m && meet) { const r = K.buildMeet(c, meet); n++; assert.deepEqual([r.course.id, r.track.D, r.runners.length], [m.course.id, m.distance, m.entrants.length]); }
+    K.nextWeek(c);
+  }
+  assert.equal(n, 3);
+});
