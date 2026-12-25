@@ -79,6 +79,7 @@ test('stuck: the pace arrow is drawn over the effort mark, so on the pace it sti
 globalThis.localStorage ??= { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } };
 const { RNG } = await import('../js/util.js');
 const K = await import('../js/game/career.js');
+const CA = await import('../js/game/carryOn.js');
 const T = await import('../js/game/track.js');
 const R = await import('../js/game/recruiting.js');
 const { HS_TEAMS } = await import('../js/data/names.js');
@@ -127,7 +128,7 @@ function hubStep(c, rng, why) {
   const meet = W.meet;
   switch (act) {
     case 'train': K.advanceWeek(c); return K.nextWeek(c);
-    case 'train-to': { let st; do { K.advanceWeek(c); st = K.nextWeek(c); } while (st === 'ok' && !c.ath.body.flare && K.weekNow(c).type !== 'meet'); return st; }
+    case 'train-to': return CA.carryOn(c, () => {}).st;
     case 'race': case 'sim': { K.advanceWeek(c); const race = K.buildMeet(c, meet); K.recordMeet(c, sim(race), meet); return K.nextWeek(c); }
     case 't-race': case 't-sim': return trackMeet(c, meet, rng.next() < 0.15 ? 1 : Infinity);
     case 't-rest': { K.advanceWeek(c); T.beginMeet(c, meet); T.finishTrackMeet(c, meet); return K.nextWeek(c); }

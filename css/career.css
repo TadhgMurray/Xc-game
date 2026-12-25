@@ -158,6 +158,7 @@ table.h2h td small { font-size: 13px; }
 .wk-plan { margin: 12px 0 8px; font-weight: 600; }
 .wk-plan .muted { font-weight: 400; }
 .wk-fit { margin: 10px 0 0; font-size: 16px; line-height: 1.4; }
+.foot-t i { font-style: normal; }
 .warn { color: var(--flag); font-weight: 600; }
 .phone { display: none; }
 .foot-to { appearance: none; background: none; border: 0; padding: 4px 16px 4px 0; color: #ffd75e; font: 600 15px/1.2 var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
