@@ -1,0 +1,61 @@
+// What a runner from behind is about to want, asked of the sprite worker in time (js/render/pixelPeople.js planNext, send):
+// the way they're about to be turned, the size as they come nearer, asked for again where there was no room, and those
+// with nothing to stand in for them first.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+/** @type {any[]} */ const got = [];
+const G = /** @type {any} */ (globalThis);
+G.Worker = class { postMessage(/** @type {any} */ m) { got.push(m); } terminate() {} };
+G.OffscreenCanvas = class {};
+G.location = { search: '', href: 'http://x/' };
+Object.defineProperty(globalThis, 'navigator', { value: { hardwareConcurrency: 8 }, configurable: true });
+const { PixelPeople } = await import('../js/render/pixelPeople.js');
+const { turnOf } = await import('../js/render/runner.js');
+
+const people = (timeScale = 4) => new PixelPeople(/** @type {any} */ ({ timeScale, dpr: 1, fine: 1, art: { width: 800, height: 600 } }));
+/** a frame of one runner drawn: size k, true size t, angle a; what was asked for by it @param {any} pp @param {any} r @param {{ k: number, t: number, a?: number, fr?: number, bonk?: number }} o */
+function draw(pp, r, { k, t, a = 0, fr = 0, bonk = 0 }) {
+  pp.tick();
+  const keyAt = (/** @type {number} */ at, /** @type {number} */ kk, /** @type {number} */ tn) => `b${r.id}|${kk}|${at}|${tn}`;
+  pp.planNext(r, [k, fr, t, turnOf(a, t), a, bonk], keyAt, (/** @type {number} */ at, /** @type {number} */ kk) => ({ kind: 'b', k: kk, at }));
+  const keys = pp.sends.map((/** @type {any} */ p) => p.key); pp.send();
+  return keys;
+}
+const runner = (id = 1) => ({ id, phase: 0 });
+
+test('how a runner is turned: a third each way, and not at all when small', () => {
+  assert.deepEqual([-0.6, -0.2, 0, 0.2, 0.24, 2].map((a) => turnOf(a, 40) + 0), [-1, 0, 0, 0, 1, 1]);
+  assert.equal(turnOf(2, 23.9), 0);
+});
+
+test('coming round a bend: asked for turned before they are, and the rest of the stride once they are', () => {
+  const pp = people(), r = runner(), first = [];
+  for (let i = 0, a = 0; i < 14; i++, a += 0.012) first.push(...draw(pp, r, { k: 40, t: 40, a }));
+  assert.ok(turnOf(0.012 * 13, 40) === 0 && first.includes('b1|40|0|1') && first.includes('b1|40|1|1'), 'turned, while still straight');
+  const s = people(), q = runner(2);
+  draw(s, q, { k: 40, t: 40, a: 0 });
+  assert.deepEqual(draw(s, q, { k: 40, t: 40, a: 0 }), [], 'nothing new: nothing asked');
+  assert.ok(draw(s, q, { k: 40, t: 40, a: 1 }).includes('b2|40|1|1'), 'a turn all at once is planned from, too');
+});
+
+test('no room at the worker: asked for again the next frame, not taken as asked', () => {
+  const pp = people(), r = runner(3);
+  for (let i = 0; i < 96; i++) pp.going.add(`x${i}`);
+  pp.planning = () => true; // (there was room when it was planned; others took it)
+  const want = draw(pp, r, { k: 40, t: 40 });
+  assert.ok(want.length && !want.some((/** @type {string} */ k) => pp.going.has(k)));
+  pp.going.clear();
+  assert.deepEqual(draw(pp, r, { k: 40, t: 40 }), want);
+  assert.ok(want.every((/** @type {string} */ k) => pp.going.has(k)));
+});
+
+test('the worker is asked first for those with nothing to stand in', () => {
+  const pp = people(), n = got.length, spec = (/** @type {number} */ id) => ({ kind: 'b', id });
+  pp.sends.push(.../** @type {any[]} */ ([
+    { key: 'a', k: 90, spec: spec(1), guess: 0, held: true }, { key: 'b', k: 50, spec: spec(2), guess: 1 },
+    { key: 'c', k: 20, spec: spec(3), guess: 0, held: false }, { key: 'd', k: 70, spec: { kind: 'f', id: 4 }, near: true },
+    { key: 'e', k: 95, spec: spec(5), guess: 1, held: true }]));
+  pp.send();
+  assert.deepEqual(got.slice(n).map((m) => m.spec.id), [3, 4, 1, 2, 5]);
+});

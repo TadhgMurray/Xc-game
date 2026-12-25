@@ -11,7 +11,9 @@ Writes a JS module (--out) the game loads lazily. Coordinates stay east/north (t
 Trees in this survey are not classified (class 1 holds trees and roofs alike): a cell is leaves and branches
 where many of its pulses came back more than once, roof where almost none did.
 """
-import argparse, base64, json
+import argparse, base64, json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import poles
 import numpy as np
 from scipy import ndimage as ndi
 from skimage.segmentation import watershed
@@ -23,6 +25,7 @@ ap.add_argument('--step', type=float, default=4.0)
 ap.add_argument('--box', type=float, nargs=4, help='x0 y0 x1 y1 to keep (default: the cloud)')
 ap.add_argument('--source', default='USGS 3DEP airborne LiDAR')
 ap.add_argument('--wires', action='store_true', help='take out what is power lines rather than trees (tall, narrow, nothing in the lower half, few trees by it)')
+ap.add_argument('--lines', action='store_true', help='with --wires: also the wires that pass for neighbors of each other (high, narrow, few real trees by them, or in a straight row), and pylons and lamp posts')
 ap.add_argument('--clear', type=json.loads, default=[], help='JSON [[[x, y], ...], ...]: places with no trees, where stands, fences or parked trucks were taken for them')
 ap.add_argument('--split', action='store_true', help='split crowns too wide for their height (smooth young woods)')
 o = ap.parse_args()
@@ -191,12 +194,8 @@ for q in o.clear:
         up = (ya > trees[:, 1]) != (yb > trees[:, 1])
         inn[up] ^= trees[up, 0] < xa + (trees[up, 1] - ya) * (xb - xa) / (yb - ya)
     trees = trees[~inn]; print('cleared', int(inn.sum()))
-if o.wires:
-    from scipy.spatial import cKDTree
-    tall = trees[trees[:, 3] > 4][:, :2]
-    by = np.array([len(q) - 1 for q in cKDTree(tall).query_ball_point(trees[:, :2], 15)])  # (itself aside)
-    wire = (trees[:, 3] > 9) & (trees[:, 4] >= 0.6 * trees[:, 3]) & (trees[:, 5:9].max(1) < 3.2) & (by <= 3)
-    trees = trees[~wire]; print('wires', int(wire.sum()))
+if o.wires: wire = poles.wires(trees); trees = trees[~wire]; print('wires', int(wire.sum()))
+if o.lines: wire = poles.lines(trees); trees = trees[~wire]; print('lines', int(wire.sum()))
 print('kept', len(trees), 'h', np.percentile(trees[:, 3], [10, 50, 90]), 'r', np.percentile(trees[:, 6], [10, 50, 90]))
 
 # ---------------------------------------------------------------- roofs

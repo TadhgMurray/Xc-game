@@ -5,6 +5,7 @@
 
 import { WAIT, ahead, dropEarly, workerOn } from './buildPool.js';
 import { dropPlanted } from './planted.js';
+import { startOf } from '../sim/startWidth.js';
 
 /** @typedef {import('./chase.js').Course} Course */
 
@@ -20,7 +21,7 @@ const spare = (f) => {
  * course begun is let go. @param {Course} course @param {number} D @param {number} n
  */
 export function aheadOf(course, D, n) {
-  const key = `${course.id}|${D}|${n}`;
+  const key = `${course.id}|${D}|${startOf(n)}`;
   if (key === now || !workerOn()) return;
   stopAhead(); dropEarly(); dropPlanted();
   now = key;

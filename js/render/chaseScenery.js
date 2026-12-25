@@ -12,10 +12,11 @@
 // All detail is seeded from its place on the course (no flicker); what is the same every frame
 // is drawn once (chaseBaked.js).
 
+import { trackAt } from './xcTracks.js';
 import { clamp, mix, shade, rgba, RNG, hashStr } from '../util.js';
 import { PxBatch, pxChaseStrip, rnd as H1 } from './pixelGround.js';
-import { cached, lookKey } from './bakeCache.js';
-import { AUTUMN, TP, TPPM, makeTiles, skyPanoSteps, lines, treeSprites, treeSpriteSteps } from './chaseBaked.js';
+import { cached, cachedSteps, lookKey } from './bakeCache.js';
+import { AUTUMN, TP, TPPM, makeTiles, tileSteps, skyPanoSteps, lineSteps, treeSprites, treeSpriteSteps } from './chaseBaked.js';
 import { underTent, barrier, startArch } from './chaseProps.js';
 import { PROJ, SIDE, courseClearGrid } from './sceneryShared.js';
 import { behindTall, tallNear } from './structures.js';
@@ -110,12 +111,13 @@ function nearHouse(p, x, y, m) {
 /**
  * @param {{ X: ArrayLike<number>, Y: ArrayLike<number>, TX: ArrayLike<number>, TY: ArrayLike<number>,
  *   hw: ArrayLike<number>, lap: number, finish: number, start: number, teams?: Thing['team'][], seed?: number,
- *   usa?: boolean, terr?: ArrayLike<string> }} g
+ *   usa?: boolean, terr?: ArrayLike<string>, clear?: (x: number, y: number, m: number) => boolean,
+ *   taken?: (x: number, y: number) => boolean }} g taken: ground where nothing of the day's is put up
  * @returns {Thing[]}
  */
 export function raceDayLayout(g) {
   const { X, Y, TX, TY, hw, lap, terr } = g, R = new RNG(((g.seed ?? 0) | 0) + 91), teams = g.teams ?? [];
-  const clear = courseClearGrid(X, Y, hw, lap, 3);
+  const clear = g.clear ?? courseClearGrid(X, Y, hw, lap, 3);
   /** @type {Thing[]} */ const things = [];
   /** @param {number} p0 @param {number} p1 @param {Thing['kind']} kind @param {number} dist @param {number} gap */
   const row = (p0, p1, kind, dist, gap) => {
@@ -125,7 +127,7 @@ export function raceDayLayout(g) {
         const q = ((Math.round(p) % lap) + lap) % lap, d = hw[q] + dist + R.range(-1.5, 1.5);
         if (terr?.[q] === 'track') continue;
         const x = X[q] + TY[q] * side * d, y = Y[q] - TX[q] * side * d;
-        if (!clear(x, y, dist * 0.6)) continue;
+        if (!clear(x, y, dist * 0.6) || g.taken?.(x, y)) continue;
         const team = teams.length ? teams[Math.floor(R.next() * teams.length)] : null;
         things.push({ p: q, x, y, tx: TX[q], ty: TY[q], side, kind, team, seed: R.int(0, 1e6), margin: dist * 0.6 });
         placed++;
@@ -137,6 +139,23 @@ export function raceDayLayout(g) {
   row(g.start - 60, g.start + 90, 'tent', 16, 4.2);
   row(g.start - 160, g.start + 40, g.usa ? 'bus' : 'car', 46, g.usa ? 13.5 : 3.2);
   return things;
+}
+
+/** what's baked for a course and style is kept under @param {View['sc']} sc */
+const bakedKey = (sc) => `${lookKey(sc.course)}|${sc.style}|${sc.gfx}|${sc.dpr}`;
+/** the ground's tiles for it made ahead, one a step, each put on the picture's own canvas as a pattern once, unseen: a tile
+ * is only painted when first used, and the lot at once was a sixth of a second on a slow phone
+ * @param {View['sc']} sc @returns {Generator<unknown, void>} */
+export function* groundTiles(sc) {
+  yield* cachedSteps(`tiles|${bakedKey(sc)}`, function* () {
+    const g = tileSteps(sc.theme, sc.gfx === 'real', hashStr(sc.course.id));
+    for (;;) {
+      const n = g.next();
+      if (n.done) return n.value;
+      sc.ctx.createPattern(n.value, 'repeat');
+      yield;
+    }
+  });
 }
 
 /** tufts()'s bases, kept from row to row @type {Basis} */ const MID = { x: 0.5, y: 0.5, ux: 0.5, uy: 0.5, vx: 0.5, vy: 0.5, d: 0.5, k: 0.5, s: 0.5, off: 0.5 };
@@ -175,7 +194,7 @@ export class ChaseScenery {
     /** the venue's ground from above, where it has a map of it */
     this.aerial = aerialWorld(sc.course, sc.race.plan);
     // what's baked once for a course and style, and kept for the next race there (bakeCache.js)
-    this.bk = `${lookKey(sc.course)}|${sc.style}|${sc.gfx}|${sc.dpr}`;
+    this.bk = bakedKey(sc);
     const T = cached(`tiles|${this.bk}`, () => makeTiles(this.th, this.real, this.seed));
     /** @type {Record<string, CanvasPattern>} */ this.pat = {};
     for (const k in T) this.pat[k] = /** @type {CanvasPattern} */ (sc.ctx.createPattern(T[k], 'repeat'));
@@ -626,7 +645,7 @@ export class ChaseScenery {
     for (let k = 1; k <= 3; k++) {
       this.warmK = k;
       if (k === 1 && this.sc.course.weather !== 'fog') yield* skyPanoSteps(this, this.cv.F, Hv);
-      else lines(this, Hv, k === 3 ? 1 : 0);
+      else yield* lineSteps(this, Hv, k === 3 ? 1 : 0);
       yield;
     }
     this.warmK = 4;
@@ -715,8 +734,9 @@ export class ChaseScenery {
     const built = [...(cv.houses ?? []).map((b) => b.slice(1)), ...(cv.blocks ?? []).map((b) => b.pts.flat())];
     return (this.things = raceDayLayout({
       X: cv.X, Y: cv.Y, TX: cv.TX, TY: cv.TY, hw: cv.hwL, lap: cv.lap, finish: cv.lapPos(sc.track.D), start: cv.lapPos(0),
-      teams: /** @type {Thing['team'][]} */ (Object.values(sc.race.teams)), seed: this.seed,
+      clear: cv.link ? cv.clearOf() : undefined, teams: /** @type {Thing['team'][]} */ (Object.values(sc.race.teams)), seed: this.seed,
       usa: sc.course.country === 'USA', terr: cv.terrL,
+      taken: (x, y) => !!trackAt(cv, x, y, 4) || !!cv.wetAt?.(x, y, 4), // (nor on a running track or its field, nor in a lake)
     }).filter((t) => !built.some((p) => nearHouse(p, t.x, t.y, t.kind === 'bus' ? 6 : 3))));
   }
   /**
@@ -841,6 +861,18 @@ export class ChaseScenery {
     ctx.fillStyle = shade(th.dirt, -0.12); ctx.fill(P[7]);
     ctx.fillStyle = mix(th.dirt, '#fff2d6', 0.12); ctx.fill(P[8]);
   }
+  /** the rows tufts() will ask for from here, worked out a row a step @returns {Generator<void, void>} */
+  *tuftSteps() {
+    const cv = this.cv, th = this.th, cs = cv.cs ?? 0, D = this.sc.track.D, tr = this.sc.track;
+    for (let m = Math.ceil(cs - 2); m < cs + 80; m++) {
+      const mid = this.basis(m, 0, 0.4, MID);
+      if (!mid || mid.k < 1.2 || (!th.dry && mid.k <= 4)) continue;
+      const i = tr.idx(clamp(m, 0, D - 1)), onT = m > D - 1 && tr.terr[i] !== 'track' ? 'grass' : tr.terr[i];
+      if (mid.k <= 4 && (onT === 'track' || onT === 'paved')) continue;
+      this.tuftRow(m, onT);
+      yield;
+    }
+  }
   /**
    * What stands in meter m's row (onT: the going there): kept for the rows near the lens, made again if the ground they
    * stand on is another. @param {number} m @param {string} onT @returns {TuftRow}
@@ -931,6 +963,7 @@ export class ChaseScenery {
     // (bases) strayed off it by a meter or more where the ground bends across a wide field or a hillside, and around
     // a bend (the course's sides squeezed on its inside), so tufts stood in the air or sank into the ground there
     const [x, y, z] = this.groundXYZ(s, off);
+    if (trackAt(cv, x, y) === 'track') { T.nb = b0; return; } // (nor on the rest of a running track)
     const V = T.V, o = T.n++ * TUFT;
     V[o] = keep; V[o + 1] = minK; V[o + 2] = x; V[o + 3] = y; V[o + 4] = z; V[o + 5] = kind; V[o + 6] = size; V[o + 7] = tall;
     V[o + 8] = scrub; V[o + 9] = dv; V[o + 10] = i; V[o + 11] = cv.z(s); V[o + 12] = off; V[o + 13] = b0; V[o + 14] = nb;

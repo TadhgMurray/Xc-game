@@ -1,9 +1,10 @@
 // Results sheet: the finish, the podium, team scores, splits and a written race report.
 
+import { aheadSoon } from './aheadMeet.js';
 import { outHero, outLine } from './cutHud.js';
 import { nth } from '../sim/guillotine.js';
 import { cutReport, keepCuts, yours } from '../game/cutBook.js';
-import { $, esc, fmtGap, fmtTime, ordinal, fmtPace } from '../util.js';
+import { $, esc, closeGap, fmtGap, fmtTime, ordinal, fmtPace } from '../util.js';
 import { eventName, xcDist } from '../data/courses.js';
 import { fullName, shortName } from '../sim/athlete.js';
 import { recordRace, shownCareer } from '../game/records.js';
@@ -188,8 +189,8 @@ function sheetOf(race, o) {
 function playerHero({ race, res, P, W, paceOf, label, myRt, again }) {
   const p = /** @type {Runner} */ (P), pt = p.time ?? 0;
   if (p.out) return outTop(race, p, label, again);
-  const ahead = res[1] ? `by ${fmtGap((res[1].r.time ?? 0) - pt)}` : 'on your own';
-  const gap = p.place === 1 ? ahead : `+${fmtGap(pt - (W.time ?? 0))} to ${shortName(W.ath)}`;
+  const ahead = res[1] ? `by ${closeGap((res[1].r.time ?? 0) - pt)}` : 'on your own';
+  const gap = p.place === 1 ? ahead : `+${closeGap(pt - (W.time ?? 0))} to ${shortName(W.ath)}`;
   /** @type {import('./facts.js').Fact[]} */
   const rt = myRt ? [['Rating', `${myRt.pts}, worth ${flatText(myRt)} on a flat track`]] : [];
   return heroHtml(p.place, sup(p.place), fmtTime(p.time), factsRow([[p.place === 1 ? 'Winner' : 'Behind the winner', gap], ['Average', paceOf(pt)], ...rt]) + againNote(res, p, again), goHtml('res-go', label, again));
@@ -203,7 +204,7 @@ function outTop(race, p, label, again) {
 function againNote(res, p, again) {
   if (!again) return '';
   if (again.note) return `<p class="again-note">${esc(again.note())}</p>`;
-  const a = res[p.place - 2]?.r, gap = a ? `${fmtGap((p.time ?? 0) - (a.time ?? 0))} s from ${ordinal(p.place - 1)}. ` : '';
+  const a = res[p.place - 2]?.r, gap = a ? `${closeGap((p.time ?? 0) - (a.time ?? 0))} s from ${ordinal(p.place - 1)}. ` : '';
   return `<p class="again-note">${gap}Run it again: same field, same weather${again.ghost ? ', your last run alongside' : ''}.</p>`;
 }
 /**
@@ -363,6 +364,7 @@ export function continueButtons(app, race, onContinue, again) {
   const go = () => (onContinue ? onContinue(race) : app.home());
   $('#res-go').onclick = go; $('#res-go2').onclick = go;
   if (!again) return;
+  aheadSoon(() => ({ course: race.course, distance: race.D, n: race.runners.length })); // (its course begun on for the next go)
   const { same, fresh, share } = again;
   for (const b of /** @type {NodeListOf<HTMLElement>} */ (pg.querySelectorAll('[data-again]'))) {
     b.onclick = () => { if (b.dataset.again === 'same') same(); else if (b.dataset.again === 'share') void copyLine(b, share?.() ?? ''); else fresh?.(); };

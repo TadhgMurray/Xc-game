@@ -62,6 +62,8 @@ export const goalText = (g) => (g === 1 ? 'win' : `top ${g}`);
 /** how far behind the winner someone finished: 5.9, 1:05.9 (no 0: in front of the seconds alone) @param {number} sec
  * @param {number} [dec] decimals */
 export const fmtGap = (sec, dec = 1) => (sec < 60 - 0.5 / 10 ** dec ? Math.max(0, sec).toFixed(dec) : fmtTime(sec, dec));
+/** the same in words that count: under a tenth in hundredths, never none @param {number} sec */
+export const closeGap = (sec) => (sec <= 0.09 ? (Math.max(1, Math.ceil(sec * 100 - 1e-6)) / 100).toFixed(2) : fmtGap(sec));
 // an effort as the dial shows it: whole percents, with the half steps the buttons move in
 /** @param {number} e */
 export const effPct = (e) =>

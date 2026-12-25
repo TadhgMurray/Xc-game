@@ -21,6 +21,8 @@ export const POOL = [
     'watts', 'agripark', 'mis', 'griak', 'bowdoin', 'atapuerca', 'wakemed', 'chamberscreek', 'capdecouverte',
     'wickham', 'plouay', 'trentham', 'johnhunt', 'angelmounds', 'oatlands', 'iveyredmon']],
   [20840, ['laeken', 'sunkenmeadow', 'wollaton']], // from January 22, 2027
+  [20852, ['yankton', 'forestakers', 'hopkinton', 'stlawrence', 'whitetail', 'riverside', 'pomona', 'wartburg', 'lubbock',
+    'houghton', 'slcrac', 'rutledge', 'dreampark', 'kearney', 'hartranch']], // from February 3, 2027
 ];
 const REST = 10; // a course isn't back within this many days
 

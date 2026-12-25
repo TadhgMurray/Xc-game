@@ -226,8 +226,13 @@ export class CutRace extends Race {
     return w > 0.12 ? tgt * SPRINT : tgt;
   }
 
+  /** a cut has gone without them, and they are on their way to its line @param {Runner} r */
+  beaten(r) { const c = this.nextCut(r); return !r.done && !!c && c.over >= c.keep; }
+  /** (a runner a cut has gone without comes behind those already out at it) */
   standings() {
-    return this.finishers.filter((f) => f.place).sort((a, b) => a.place - b.place).concat(this.order.filter((r) => !r.done), [...this.outs].sort((a, b) => a.place - b.place));
+    const at = (/** @type {Runner} */ r) => (r.out ? r.place : r.curPlace), live = this.order.filter((r) => !r.done);
+    return this.finishers.filter((f) => f.place).sort((a, b) => a.place - b.place)
+      .concat(live.filter((r) => !this.beaten(r)), [...live.filter((r) => this.beaten(r)), ...this.outs].sort((a, b) => at(a) - at(b)));
   }
   results() {
     return [...super.results().map((x) => x.r), ...[...this.outs].sort((a, b) => a.place - b.place)].map((r, i) => ({ place: i + 1, r }));

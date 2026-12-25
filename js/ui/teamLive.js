@@ -12,7 +12,9 @@ import { HostSession, GuestSession } from '../net/session.js';
 import { makePid } from '../net/protocol.js';
 import { raceCheck } from './quickMulti.js';
 import { netHooks } from './multi.js';
+import { aheadSoon, coming, leaveMeet } from './aheadMeet.js';
 import { runRace, autoRest } from './raceScreen.js';
+import { runOut } from './runOut.js';
 import { showResults } from './results.js';
 import { $, $opt, hit, courseOf, DIVS } from './screenTypes.js';
 import { bandPage } from './pageKit.js';
@@ -105,6 +107,10 @@ export function raceDay(app, T, need, panels) {
   void watchRoom(T, { g: need.g, div: need.div, ev: need.ev ?? null, host: null });
   if (net.room) net.room.onChange = render;
   render();
+  if (need.ev == null) aheadSoon(() => {
+    const i = tc.newInputs(st.def, st.rows, need.g, need.div, { sheets: st.sheets }), cfg = i && tc.teamSetup(st.def, i)?.cfg;
+    return cfg ? coming(cfg) : null;
+  });
   // someone else may run it meanwhile: their sheet arrives with the next read
   stopPoll();
   net.poll = window.setInterval(async () => {
@@ -125,6 +131,7 @@ export function simulateNow(app, T, need, { show = true, panels = null } = {}) {
   const inp = tc.newInputs(st.def, st.rows, need.g, need.div, { ev: need.ev, by: T.uid, sheets: st.sheets, players: show ? [T.uid] : [] });
   /** @type {TeamRace | null} */
   const race = inp && tc.simulate(st.def, inp);
+  leaveMeet();
   if (!inp || !race) { app.toast('That meet couldn\'t be run.'); screens.teamPage(app, T, panels); return; }
   TC.addSheet(T, TC.sheetFrom(st.def, inp, race));
   void sync(T);
@@ -250,8 +257,9 @@ async function hostLive(app, T, need) {
     const info = S.start((Math.random() * 2 ** 31) | 0);
     seatPlayers(T, r, /** @type {Player[]} */ (info.players), { by: T.uid, kind, host: true });
     const after = () => { S.reopen(); S.close(); setPresence({ host: null }); finishLive(app, T, i, r); };
-    const onLeave = () => { autoRest(r); r.simulateToEnd(0.25); S.close(); setPresence({ host: null }); finishLive(app, T, i, r); };
-    runRace(app, { race: r, mode: 'player', myTeam: r.teamMeet.teamId, multi: netHooks(r, S, { host: true, outLabel: 'Back to the team', onLeave }), onDone: after, continueLabel: 'Back to the team', onQuit: () => { r.simulateToEnd(0.25); after(); } });
+    // (closed only once it is run: from then a guest waits just so long for the result, hostResult)
+    const onLeave = () => { autoRest(r); void runOut(app, r).then(() => { S.close(); setPresence({ host: null }); finishLive(app, T, i, r); }); };
+    runRace(app, { race: r, mode: 'player', myTeam: r.teamMeet.teamId, multi: netHooks(r, S, { host: true, outLabel: 'Back to the team', onLeave }), onDone: after, continueLabel: 'Back to the team', onQuit: () => { void runOut(app, r).then(after); } });
   }
 }
 

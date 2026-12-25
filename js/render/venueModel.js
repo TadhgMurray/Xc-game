@@ -650,6 +650,7 @@ export function buildVenueModel(v) {
   // the trees: a trunk and a crown, on the ground where they stand
   n0 = M.n;
   for (const ts of v.aTrees?.values() ?? []) for (const t of ts) {
+    if (!t.h) continue;
     const z = G(t.x, t.y), r = Math.max(0.12, t.h * 0.03), cr = t.h * 0.32;
     M.prism([[t.x - r, t.y - r], [t.x + r, t.y - r], [t.x + r, t.y + r], [t.x - r, t.y + r]], z - 0.3, z + t.h * 0.45, rgb('#5a4630'), id);
     closed.add(id); id++; // the trunk, then the crown: each closed

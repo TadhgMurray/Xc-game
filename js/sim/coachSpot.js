@@ -111,7 +111,7 @@ export function courseSpots(race) {
   if (cl[1]) want.push({ label: 'Hill 2', name: `Foot of the climb, ${cl[1].name}`, s: cl[1].foot - 15 });
   /** @type {Spot[]} */
   const out = [];
-  const loop = !plan.open;
+  const loop = !plan.open || !!plan.link;
   for (const w of want) {
     const p = Math.round(tr.lapPos(clamp(w.s, 0, D)));
     const at = stand(race, p);
@@ -144,7 +144,7 @@ function stand(race, p) {
 /** The race meters where the field passes lap meter p. @param {Race} race @param {number} p */
 function passesAt(race, p) {
   const tr = race.track, lap = tr.lap, out = [];
-  for (let s = p - tr.offset; s <= race.D - 30; s += lap) if (s >= 60) out.push(s);
+  for (let s = p - tr.offset; s <= race.D - 30; s += lap) if (s >= 60 && tr.linkAt(s) < 0) out.push(s);
   return out;
 }
 

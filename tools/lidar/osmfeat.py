@@ -35,8 +35,13 @@ ap.add_argument('--clear', type=float, default=8, help='buildings: keep this cle
 ap.add_argument('--rclear', type=float, default=3, help='roads, railways: keep their edge this clear of the course line (m)')
 ap.add_argument('--water', type=float, default=0, help='ponds, lakes and rivers within this of the course too (m; 0: none, as the courses before Plouay)')
 ap.add_argument('--wclear', type=float, default=6, help='water: keep its edge this clear of the course line (m)')
+ap.add_argument('--wonly', action='store_true', help='only the water: added to the --out there is, its roads and buildings left as they are')
 ap.add_argument('--merc', action='store_true', help='the fit is in fetch.py\'s metres (local web mercator), as a fit made from the course\'s own lat/lon is')
 o = ap.parse_args()
+# what was seen on the aerial photographs (water.json): 'not', a point in each water mapped where the photograph has none (woods, a
+# dry basin); 'add', shores drawn from the photograph in place of those; 'merc', the fit is one of fetch.py's metres
+SEEN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'water.json'))).get(o.id, {})
+if o.wonly and SEEN.get('merc'): o.merc = True
 breach = o.breach or o.reach; sreach = o.sreach or o.reach
 
 F = json.load(open(o.fit)); lat0, lon0 = F['lat'], F['lon']
@@ -169,7 +174,7 @@ for f in o.osm:
 def water():
     """the open water within --water of the course: [[rings, n0, x0, y0, ... (its shore), n1, ... (an island)], ...]"""
     import urllib.request
-    from shapely.geometry import LineString, Polygon, box
+    from shapely.geometry import LineString, Point, Polygon, box
     from shapely.ops import polygonize, unary_union
     is_w = lambda t: (t.get('natural') == 'water' or t.get('waterway') in ('riverbank', 'dock') or t.get('landuse') in ('reservoir', 'basin')) \
         and t.get('intermittent') != 'yes' and t.get('tunnel') in (None, 'no') and t.get('covered') != 'yes' and t.get('water') not in ('wastewater', 'fountain')
@@ -203,7 +208,9 @@ def water():
         outer = unary_union(list(polygonize(unary_union([line(w) for w, r in ms if r != 'inner'] or [LineString()]))))
         inner = unary_union(list(polygonize(unary_union([line(w) for w, r in ms if r == 'inner'] or [LineString()]))))
         polys.append(outer.difference(inner))
-    crs = LineString(np.c_[P['X'], P['Y']]).simplify(0.5)
+    # (the course and its ways between laps: a new line wherever the points jump)
+    xy = np.c_[P['X'], P['Y']]; cut = np.flatnonzero(np.hypot(*np.diff(xy, axis=0).T) > 5) + 1
+    crs = unary_union([LineString(q).simplify(0.5) for q in np.split(xy, cut) if len(q) > 1])
     b = crs.bounds; W = o.water; area = box(b[0] - W, b[1] - W, b[2] + W, b[3] + W)
     # the sea: the box cut along the coastline; the side to the right of the way's own direction is water
     shore = [line(w) for w, (refs, t) in ways.items() if t.get('natural') == 'coastline' and all(n in nodes for n in refs)]
@@ -219,7 +226,6 @@ def water():
                 for k in range(40):
                     a = c.interpolate((k + 0.5) / 40 * L); z = c.interpolate((k + 0.5) / 40 * L + 0.5)
                     if g.exterior.distance(a) < 0.05:
-                        from shapely.geometry import Point
                         dx, dy = z.x - a.x, z.y - a.y; d = math.hypot(dx, dy) or 1
                         side += 1 if g.contains(Point(a.x + dy / d * 0.5, a.y - dx / d * 0.5)) else -1
             if side > 0: polys.append(g)
@@ -228,21 +234,29 @@ def water():
     res = []
     for g in getattr(u, 'geoms', [u]):
         if g.is_empty or g.area < 60: continue
+        if any(g.contains(Point(q)) for q in SEEN.get('not', [])): continue
         rings = [g.exterior] + [r for r in g.interiors if Polygon(r).area > 25]; e = [len(rings)]
         for r in rings: c = list(r.coords)[:-1]; e += [len(c)] + r1(c)
         res.append(e)
-    return res
+    return res + [[1, len(a) // 2] + a for a in SEEN.get('add', [])]
 
 
-out = dict(roads=roads, blds=blds)
-if rails: out['rails'] = rails
+head = None
+if o.wonly:
+    head, out = open(o.out).read().split('export const OSM = '); out = json.loads(out.rstrip().rstrip(';')); out.pop('water', None)
+    head = ''.join(l for l in head.splitlines(True) if not l.startswith('// water:')); roads, blds, rails = out['roads'], out['blds'], out.get('rails', [])
+else:
+    out = dict(roads=roads, blds=blds)
+    if rails: out['rails'] = rails
 if o.water:
     out['water'] = water(); print(o.id, 'waters', len(out['water']), 'shore points', sum((len(w) - 1 - w[0]) // 2 for w in out['water']))
 with open(o.out, 'w') as f:
-    f.write(f"// {o.id}: the roads and buildings round the course from OpenStreetMap (ODbL, (c) OpenStreetMap contributors),\n")
-    f.write("// in the game's world metres (tools/lidar/osmfeat.py; do not edit). roads: [kind (m motorway, l slip road, p main road,\n")
-    f.write("// s street), width (m), flags (1 one-way, 2 bridge), x0, y0, x1, y1, ...]; blds: [walls' height (m), x0, y0, ...]")
-    f.write(";\n// rails: [flags (2 bridge), x0, y0, ...].\n" if rails else ".\n")
+    if head: f.write(head)
+    else: f.write(f"// {o.id}: the roads and buildings round the course from OpenStreetMap (ODbL, (c) OpenStreetMap contributors),\n")
+    if not head:
+        f.write("// in the game's world metres (tools/lidar/osmfeat.py; do not edit). roads: [kind (m motorway, l slip road, p main road,\n")
+        f.write("// s street), width (m), flags (1 one-way, 2 bridge), x0, y0, x1, y1, ...]; blds: [walls' height (m), x0, y0, ...]")
+        f.write(";\n// rails: [flags (2 bridge), x0, y0, ...].\n" if rails else ".\n")
     if out.get('water'): f.write('// water: [rings, points of the shore, x0, y0, ..., points of an island, x0, y0, ...].\n')
     f.write("export const OSM = " + json.dumps(out, separators=(',', ':')) + ";\n")
 print(o.id, 'roads', len(roads), 'buildings', len(blds), 'rails', len(rails))
