@@ -19,6 +19,7 @@ import { pxFieldSide, pxCourseSide, bandFill, pxLine } from './pixelGround.js';
 import { sunIn, easeTo } from './skyEase.js';
 import { AUTUMN, disc, poly, polyline } from './backdrop.js';
 import { drawFeatures } from './sideFeatures.js';
+import { sideGates } from './cutGate.js';
 import { mtsacEdge } from './mtsacProps.js';
 import { sideMapGround, sideBuildings } from './sideAerial.js';
 
@@ -53,6 +54,7 @@ export function drawSide(sc, ctx, s0, s1, dt) {
   if (isXc(sc)) sideShadows(sc, ctx, s0, s1);
   drawWet(sc, ctx, s0, s1);
   drawFeatures(sc, ctx, s0, s1, 'back');
+  sideGates(sc, ctx, s0, s1, 'back');
   drawRunners(sc, ctx, s0, s1, dt);
   // the front shoulder: a soft bank of grass below the course edge, and the near tape
   if (!sc.course.track) {
@@ -64,6 +66,7 @@ export function drawSide(sc, ctx, s0, s1, dt) {
   }
   drawTape(sc, ctx, [s0, s1], (s) => (sc.onBridge(s, 2) ? null : -0.25), false);
   drawFeatures(sc, ctx, s0, s1, 'front');
+  sideGates(sc, ctx, s0, s1, 'front');
   foreground(sc, ctx, s0, s1);
 }
 

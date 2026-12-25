@@ -21,7 +21,7 @@ export const N = 100;
 
 /** Only a race of your own: one of you, on this screen, and not a relay or over barriers (it would run through them).
  * @param {Race} race */
-export const offersGhost = (race) => !!race.player && race.humans.length === 1 && !race.online && !race.relay && !race.steeple;
+export const offersGhost = (race) => !race.cuts && !!race.player && race.humans.length === 1 && !race.online && !race.relay && !race.steeple;
 export const ghostOn = () => store.get('harrier.ghost') === 'on';
 /** @param {boolean} on */
 export const setGhost = (on) => store.set('harrier.ghost', on ? 'on' : 'off');

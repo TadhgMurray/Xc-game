@@ -38,7 +38,7 @@ let labelCv = null;
  * without triggering fillText / mid-frame WebGL flushes.
  * @param {string} text @param {string} col @param {number} px @param {number} maxW
  */
-function labelSprite(text, col, px, maxW) {
+export function labelSprite(text, col, px, maxW) {
   const fsz = Math.max(8, Math.min(64, Math.round(px / 4) * 4));
   const key = `${text}|${col}|${fsz}|${Math.round(maxW / fsz * 10)}`;
   let img = LABEL_IMGS.get(key);
