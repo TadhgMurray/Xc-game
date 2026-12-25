@@ -809,6 +809,10 @@ table.res td.when { white-space: nowrap; font-size: 14px; }
   .ctrls .btns .cbtn { flex: 1 1 auto; min-width: 40px; padding: 4px 5px; font-size: 14px; font-variation-settings: "wdth" 70; }
   .speed { display: grid; grid-template-columns: repeat(3, minmax(40px, 1fr)); }
   .speed .cbtn { min-width: 40px; min-height: 40px; padding: 3px 2px; font-size: 13px; margin: -1px 0 0 -1px; }
+  /* a coach on the course: two rows of the list at a time (it scrolls), so the pass card has room above the console */
+  .console:has(.coach-ctrls) { grid-template-columns: auto minmax(0, 2fr) minmax(0, 1.2fr); }
+  .coach-ctrls .team-list { max-height: 50px; }
+  .moment.mo-coach { top: 58px; bottom: auto; width: min(420px, 52vw); max-height: calc(100vh - var(--console-h, 150px) - 62px); }
 }
 /* Touch screens have no keyboard: drop the key hints from the race buttons. */
 @media (hover: none) and (pointer: coarse) { .cbtn kbd, .keyhint { display: none; } }
