@@ -75,7 +75,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
 /**
  * Something drawn among the runners, far to near.
  * @typedef {Place & ({ k: 'tree', t: Tree } | { k: 'runner', r: Drawn } | { k: 'mast' | 'board', p: number }
- *   | { k: 'fan', m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string } | { k: 'stake' | 'rope', side: number }
+ *   | { k: 'fan', at3?: Vec3, m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string } | { k: 'stake' | 'rope', side: number }
  *   | { k: 'km', n: number } | { k: 'hay' | 'mill', f: Feature }
  *   | { k: 'scn', draw: (ctx: CanvasRenderingContext2D, fog: Fog, it: Place) => void }
  *   | { k: 'steeple', J: import('./steeple.js').Jump } | { k: 'cage' | 'wbar' } | { k: 'finish' })} Item
@@ -213,7 +213,8 @@ export class ChaseView {
     /** each meter's fan (null: none there), stakes and ropes; for this theme @type {(Item | null | undefined)[]} */ this._fanI = [];
     /** @type {Item[]} */ this._stakeI = [];
     /** @type {Item[]} */ this._ropeI = [];
-    /** @type {any} */ this._fanTh = null;
+    /** @type {any} */ this._fanTh = null; /** @type {any} */ this._fanG = null; /** @type {any} */ this._fanT = null;
+    /** each meter's deeper crowd (ChaseScenery.crowds) @type {(Item[] | undefined)[]} */ this._crowdI = [];
     /** @type {{ gl: boolean, sig: number, L: any[] } | undefined} treeItems' list of trees */ this._flatT = undefined;
     /** @type {Map<number, boolean> | undefined} fanOK()'s answers */ this._fanM = undefined;
     /** all that is built on the course (structures.js) @type {import('./solids.js').Structure[]} */ this.structs = [];
@@ -1931,7 +1932,9 @@ export class ChaseView {
    */
   fanAt(items, mm, bridges) {
     if (this.glv) { // (the same fan at a meter every frame: worked out once)
-      if (this._fanTh !== this.sc.theme) { this._fanTh = this.sc.theme; this._fanI = []; }
+      if (this._fanTh !== this.sc.theme || this._fanG !== this.gnd || this._fanT !== this.terrain) {
+        this._fanTh = this.sc.theme; this._fanG = this.gnd; this._fanT = this.terrain; this._fanI = []; this._crowdI = [];
+      }
       let it = this._fanI[mm];
       if (it === undefined) {
         /** @type {Item[]} */ const one = [];

@@ -770,17 +770,21 @@ export class ChaseScenery {
    * {number} sMax
    */
   crowds(list, cs, sMax) {
-    const tr = this.sc.track, D = tr.D;
+    const tr = this.sc.track, D = tr.D, K = this.cv.glv ? this.cv._crowdI : null;
     for (let mm = Math.ceil(cs + 4); mm < Math.min(sMax, D + 30); mm++) {
+      const had = K && mm >= 0 ? K[mm] : undefined; // (in the 3D view the same ones every frame: worked out once)
+      if (had) { for (let r = 0; r < had.length; r++) list.push(had[r]); continue; }
+      const n0 = list.length;
       const i = tr.idx(clamp(mm, 0, D - 1)), fin = D - mm < 320, hot = mm < 140 || fin || tr.grade[i] > 0.04;
-      if (!hot || tr.terr[i] === 'woods' || tr.terr[i] === 'track') continue;
+      if (!hot || tr.terr[i] === 'woods' || tr.terr[i] === 'track') { if (K && mm >= 0) K[mm] = NOBODY; continue; }
       const rows = fin ? 3 + Number(D - mm < 150) : 2;
       for (let r = 1; r < rows; r++) {
         const salt = mm * 5 + r;
         if (H1(salt, 721) > this.th.crowd * (fin ? 0.45 : 0.19)) continue;
         const side = H1(salt, 723) < 0.5 ? -1 : 1, at = this.cv.fanSpot(mm + H1(salt, 722), side, 1.2 + r * 0.8 + H1(salt, 724) * 0.5);
-        if (at) list.push({ s: at[0], k: 'fan', m: mm * 7 + r * 3, side, off: at[1] });
+        if (at) list.push({ s: at[0], kept: !!K && mm >= 0, k: 'fan', m: mm * 7 + r * 3, side, off: at[1] });
       }
+      if (K && mm >= 0) K[mm] = list.slice(n0);
     }
   }
   /** the course is roped from the start to here; after it, barriers */
@@ -978,6 +982,7 @@ export class ChaseScenery {
  * across, and its shape: where in B it starts, and how many blades. (The lists may be longer than what is in them.)
  * @typedef {{ m: number, V: number[], B: number[], n: number, nb: number }} TuftRow
  */
+/** a meter with no crowd @type {any[]} */ const NOBODY = [];
 const TUFT = 15, STEP = [0, 35, 80, 150], NEAR = 0.35; // (NEAR: chase.js's)
 /** about how tall a tuft stands (m), for whether a bush hides it @param {any} th @param {boolean} on @param {string} onT
  * @param {string | null} g @param {number} edge */
