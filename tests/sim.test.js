@@ -258,3 +258,5 @@ await import('./treeFoot.test.js');
 await import('./ahead.test.js');
 // a race run to its end in slices (ui/runOut.js)
 await import('./runOut.test.js');
+// and an online one, which the others hear of meanwhile (ui/multiNet.js)
+await import('./hold.test.js');

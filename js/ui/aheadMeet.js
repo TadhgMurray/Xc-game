@@ -6,8 +6,10 @@ import { aheadOf, stopAhead } from '../render/ahead.js';
 import { warmWorkers } from '../render/buildPool.js';
 import { loadLidar } from '../render/lidar.js';
 import { preloadChase } from '../render/scene.js';
+import { courseRating } from '../sim/rating.js';
 
 /** ms on the page before anything is begun: weeks clicked through cost nothing */ const STAY = 500;
+/** and before the course is rated for the start sheet (kept: rating.js), once the rest has been seen to */ const RATE = 2500;
 /** @type {ReturnType<typeof setTimeout> | undefined} */ let timer;
 
 /**
@@ -23,6 +25,7 @@ export function aheadMeet(c, setup) {
       const { course, distance, entrants } = setup(structuredClone(c));
       loadLidar(course.id); preloadChase(); warmWorkers();
       aheadOf(/** @type {any} */ (course), distance, entrants.length);
+      timer = setTimeout(() => { if (page.isConnected) courseRating(/** @type {any} */ (course), distance); }, RATE);
     } catch (e) { console.warn('meet not begun early', e); }
   }, STAY);
 }

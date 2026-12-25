@@ -2,7 +2,7 @@
 // the briefing, the pause sheet, and the card when you're over the line.
 
 import { speedPicker } from './speedReport.js';
-import { esc, fmtGap, fmtTime, ordinal } from '../util.js';
+import { esc, closeGap, fmtGap, fmtTime, ordinal } from '../util.js';
 import { teamScores } from './screenTypes.js';
 import { shortName } from '../sim/athlete.js';
 import { distLabel } from './results.js';
@@ -172,8 +172,10 @@ export const fpsPicker = (on) => chips('FPS counter', 'fps', [['off', 'Off', 'Hi
 export const ghostPicker = ({ on, best, last = false }) => chips('Ghost', 'ghost', [['off', 'Off', 'Not shown'],
   ['on', 'On', best == null ? 'Finish here once to set it' : `Race your ${last ? 'last run' : 'best here'}, ${fmtTime(best)}`]], on ? 'on' : 'off');
 
+/** @param {number} s */
+const behindBy = (s) => (s <= 0.09 ? `${closeGap(s)} s` : fmtTime(s));
 /** @param {Race} race @param {Runner} P */
-export const doneHtml = (race, P) => `<div class="card done"><h3><span class="lcd">${ordinal(P.place)}</span> <span class="lcd">${fmtTime(P.time)}</span></h3><p>${P.place === 1 ? 'You won.' : `${fmtTime((P.time ?? 0) - (race.results()[0].r.time ?? 0))} behind the winner.`} ${race.runners.filter((r) => !r.done).length} still running.</p>
+export const doneHtml = (race, P) => `<div class="card done"><h3><span class="lcd">${ordinal(P.place)}</span> <span class="lcd">${fmtTime(P.time)}</span></h3><p>${P.place === 1 ? 'You won.' : `${behindBy((P.time ?? 0) - (race.results()[0].r.time ?? 0))} behind the winner.`} ${race.runners.filter((r) => !r.done).length} still running.</p>
         <div class="btn-row"><button class="btn go" data-o="res">See results</button><button class="btn" data-o="watch">Watch the rest</button></div></div>`;
 
 /** @param {Race} race @param {string} controls the controls section, for a player @param {string | null} [steer] the steering setting, for a player @param {boolean} [showFps] @param {GhostPick | null} [ghost] */

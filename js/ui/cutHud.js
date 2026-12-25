@@ -29,7 +29,7 @@ const WARN = 250, CLOSE = 0.1, PHOTO = 2200;
 export function cutStatus(race, P, st) {
   const R = asCut(race), c = R.nextCut(P);
   if (!c) { if (!P.done && race.D - P.s > 400) st.push(`<span class="cut">No more cuts, ${race.cuts?.at(-1)?.keep} race for the win</span>`); return; }
-  if (c.over >= c.keep) { st.unshift('<span class="warn">The cut has gone, you\'re out at the line</span>'); return; }
+  if (c.over >= c.keep) { st.unshift('<span class="warn">The cut has gone, you\'re out</span>'); return; }
   const near = c.s - P.s, spare = c.keep - P.curPlace, to = `Cut in ${meters(near)} m`;
   if (spare < 0) {
     const last = race.order[c.keep - 1];
@@ -37,14 +37,19 @@ export function cutStatus(race, P, st) {
   } else st.unshift(`<span class="cut${near < 300 ? ' near' : ''}">${to}, ${spare ? `in by ${spare}` : 'the last one in'}</span>`, `<span>${c.keep} go on</span>`);
 }
 
-/** The next cut in one short line, for a panel with room for no more: near it, or short of it. @param {Race} race @param {Runner} P */
+/** The next cut in one short line, for a panel with room for no more (a quarter of a laptop's width): near it, or short of it. @param {Race} race @param {Runner} P */
 export function cutShort(race, P) {
   const c = asCut(race).nextCut(P), near = c ? c.s - P.s : 0;
   if (!c || near > 600) return '';
   if (c.over >= c.keep) return 'The cut has gone';
   const spare = c.keep - P.curPlace, m = meters(near);
-  if (spare < 0) return `${some(-spare)} short, cut in ${m} m`;
-  return near < 300 ? `Cut in ${m} m, ${spare ? `in by ${spare}` : 'the last one in'}` : '';
+  if (spare < 0) return `${-spare} short, ${m} m`;
+  return near < 300 ? `${spare ? `In by ${spare}` : 'Last one in'}, ${m} m` : '';
+}
+/** the same when it can't wait for anything else a panel has to say: short, and close to it @param {Race} race @param {Runner} P */
+export function cutPress(race, P) {
+  const c = race.cuts ? asCut(race).nextCut(P) : null;
+  return c && c.over < c.keep && P.curPlace > c.keep && c.s - P.s < WARN ? cutShort(race, P) : null;
 }
 
 /**
@@ -75,6 +80,16 @@ function gapTo(r, P) {
   return Math.abs(g) < 0.05 ? '0.0' : `${g < 0 ? '−' : '+'}${Math.abs(g).toFixed(1)}`;
 }
 
+/** how many are in it still: not those a cut has gone without, on their way to its line @param {Race} race */
+export function stillIn(race) {
+  const R = asCut(race);
+  let n = 0;
+  for (const r of race.runners) if (!r.done && !R.beaten(r)) n++;
+  return n;
+}
+
+/** what it asks of you */
+const HOW = "Get up in the field before the first cut: an even pace from the start is often too far back. Auto-pace goes for the cuts for you. A pace you set yourself doesn't change for them.";
 /** The start sheet's section: the rules in a line, and where. @param {Race} race */
 export function cutBrief(race) {
   const C = race.cuts ?? [], rule = race.cfg.cuts, a = C[0], b = C[C.length - 1];
@@ -82,7 +97,7 @@ export function cutBrief(race) {
   const where = a.laps ? `The first is with ${esc(a.name)}, the last with ${esc(b.name)}, each at the line as the lap ends.`
     : `The first is at ${Math.round(a.s)} m, ${esc(whereCut(a))}. The last is at ${Math.round(b.s)} m, with ${Math.round(race.D - b.s)} m to go. Red gates mark them.`;
   return `<div class="st-sec brief"><h4>Guillotine</h4><div>${rulesText(race.runners.length, rule, roomFor(race.course, race.D))}</div>
-    <p class="muted cut-where">${where}</p></div>`;
+    <p class="muted cut-where">${where}</p>${race.player ? `<p class="muted cut-where">${HOW}</p>` : ''}</div>`;
 }
 
 /** @param {number} s */
@@ -117,7 +132,7 @@ export class CutHud {
   }
   /** each frame, before the console is written @param {Runner | null} P @param {Runner} f whoever the camera is on @param {boolean} watching */
   update(P, f, watching) {
-    const R = asCut(this.race), me = watching || !P ? f : P, n = R.fieldOf(P ?? f);
+    const R = asCut(this.race), me = watching || !P ? f : P, n = R.fieldOf(watching && P ? P : f); // (of the same one as the big place beside it)
     if (this.of && n !== this.ofN) { this.ofN = n; this.of.textContent = `of ${n}`; }
     this.show(!watching && P && !P.done && !this.many ? this.short(R, P) : '');
     // (on a phone the photo would lie over your own runner: there it's for when you're out, or watching)
