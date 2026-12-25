@@ -20,6 +20,7 @@ import { bestsPanel } from './bests.js';
 import { bestResult } from '../game/bests.js';
 import * as TR from './training.js';
 import * as WO from '../game/workouts.js';
+import * as CA from '../game/carryOn.js';
 import { digestHtml, fold, wireFolds, weekBar, offSight } from './digest.js';
 import { wordAfter } from './chute.js';
 import { rivalsPanel, rivalsHere, partHonorsPanel, honorsPanel, rivalsPage, h2hTable } from './rivals.js';
@@ -202,8 +203,8 @@ function weekButtons(c, W, mp) {
   }
   if (W.raceWeek && W.sq?.runs) return `<button class="btn go" data-act="race" ${BIG}>Race it</button><button class="btn" data-act="sim">Simulate the race</button>`;
   if (W.raceWeek) return `<button class="btn dark" data-act="sim">${outLabel(a, W.outWhy, ['Watch from the side (injured)', 'Watch from the side (resting)', 'Watch the team race'])}</button>`;
-  const label = outLabel(a, W.outWhy, ['Rehab this week', 'Rest this week', a.body.mode === 'cross' ? 'Cross-train this week' : 'Train this week']);
-  return `<button class="btn dark" data-act="train" ${BIG}>${label}</button>${W.nextMeet && W.nextMeet.week > W.e.week + 1 && !c.mp ? `<button class="btn" data-act="train-to">Train to week ${W.nextMeet.week}</button>` : ''}`;
+  const to = c.mp ? '' : CA.carryLabel(c), label = outLabel(a, W.outWhy, ['Rehab this week', 'Rest this week', a.body.mode === 'cross' ? 'Cross-train this week' : 'Train this week']);
+  return `<button class="btn dark" data-act="train" ${BIG}>${label}</button>${to ? `<button class="btn" data-act="train-to">${esc(to)}</button>` : ''}`;
 }
 
 /** a risk worth saying outside the plan @param {ReturnType<typeof K.weekRisk>} r */
@@ -325,8 +326,8 @@ const ACTS = new Map(Object.entries({
   'back-early': (app, c) => backEarly(app, c),
   h2h: (app, c) => rivalsPage(app, c, () => hub(app, c)),
   recruit: (app, c) => board(app, c, { back: () => hub(app, c) }),
-  't-race': (app, c, W) => trackMeet(app, c, meetOf(W), true, back(app, c)),
-  't-sim': (app, c, W) => trackMeet(app, c, meetOf(W), false, back(app, c)),
+  't-race': (app, c, W) => trackMeet(app, c, meetOf(W), true, { after: back(app, c), on: onward(app, c) }),
+  't-sim': (app, c, W) => trackMeet(app, c, meetOf(W), false, { after: back(app, c), on: onward(app, c) }),
   't-rest': restMeet,
   't-events': (app, c) => eventPicker(app, c, { modal: true, onDone: () => hub(app, c) }),
   coach: (app, c) => { c.plan.auto = true; K.autoPlan(c); K.saveCareer(c); hub(app, c); },
@@ -358,25 +359,29 @@ function tacticModal(app, c) {
   m.onclick = (e2) => { const t = hit(e2, '[data-t]'); if (e2.target === m) app.closeModal(); if (!t) return; a.tactic = isTactic(t.dataset.t) ? t.dataset.t : a.tactic; K.saveCareer(c); app.closeModal(); hub(app, c); };
 }
 
-/** @param {App} app @param {Career} c @param {boolean} toMeet */
-function trainWeeks(app, c, toMeet) {
+/** @param {App} app @param {Career} c @param {boolean} toMeet on to the next race (game/carryOn.js) @param {Flash} [race] the race just run, to go in the same report */
+function trainWeeks(app, c, toMeet, race) {
   const a = c.ath, f0 = { fit: a.fitness, fat: a.fatigue };
-  /** @type {{ gains: Record<string, number>, lines: Line[], news: string[], weeks: number, injured: number, healed: boolean, wlines: Line[], lastSrc: import('../game/careerWeek.js').WeekReport['src'], ran: import('../game/workouts.js').Workout[] | undefined }} */
-  const acc = { gains: {}, lines: [], news: [], weeks: 0, injured: 0, healed: false, wlines: [], lastSrc: undefined, ran: undefined };
-  let st;
-  do {
-    const rep = K.advanceWeek(c); acc.weeks++; acc.wlines = TR.reportLines(c, rep); acc.lastSrc = rep.src; acc.ran = rep.workouts;
-    for (const [k, v] of Object.entries(rep.gains)) acc.gains[k] = (acc.gains[k] ?? 0) + v;
-    for (const t of rep.events) acc.lines.push({ t, w: toMeet ? 1 : 2 });
-    acc.lines.push(...(rep.body ?? []).map((l) => ({ ...l, w: 3 })));
-    if (rep.injured) acc.injured = rep.injured;
-    acc.healed ||= !!rep.healed;
-    st = K.nextWeek(c); acc.news.push(...(c.news ?? []));
-  } while (toMeet && st === 'ok' && !acc.injured && !acc.healed && !c.ath.body.flare && K.weekNow(c).type !== 'meet');
+  /** @type {Record<string, number>} */ const gains = {};
+  /** @type {Line[]} */ const lines = [];
+  /** @type {ReturnType<typeof K.advanceWeek>[]} */ const reps = [];
+  /** @type {string[]} */ const news = [];
+  const each = (/** @type {ReturnType<typeof K.advanceWeek>} */ rep) => {
+    reps.push(rep); news.push(...(c.news ?? []));
+    for (const [k, v] of Object.entries(rep.gains)) gains[k] = (gains[k] ?? 0) + v;
+    lines.push(...rep.events.map((t) => ({ t, w: toMeet ? 1 : 2 })), ...rep.body.map((l) => ({ ...l, w: 3 })));
+  };
+  const one = () => { const rep = K.advanceWeek(c), st = K.nextWeek(c); each(rep); return { st, why: /** @type {const} */ ('race') }; };
+  const { st, why } = toMeet ? CA.carryOn(c, each) : one();
   K.saveCareer(c);
-  const out = [...acc.wlines, ...gainLines({ gains: acc.gains, injured: 0, events: [], workouts: acc.ran, src: acc.weeks === 1 ? acc.lastSrc : undefined }), { t: `Fitness ${pct(f0.fit, 1.1)} → ${pct(a.fitness, 1.1)}, fatigue ${pct(f0.fat, 1.4)} → ${pct(a.fatigue, 1.4)}.`, k: a.fitness >= f0.fit ? 'good' : '' }, ...acc.lines, ...newsLines(acc.news)];
+  const last = reps[reps.length - 1], n = reps.length, early = CA.stoppedLine(why);
+  const got = gainLines({ gains, injured: 0, events: [], workouts: last.workouts, src: n === 1 ? last.src : undefined });
+  if (race) for (const l of got) { l.t = `Training: ${l.t}`; if (l.brief) l.brief = `Training: ${l.brief}`; } // (the race's own are above)
+  const out = [...(race?.lines ?? []), ...(early ? [{ t: early, w: 3 }] : []), ...TR.reportLines(c, last), ...got,
+    { t: `Fitness ${pct(f0.fit, 1.1)} → ${pct(a.fitness, 1.1)}, fatigue ${pct(f0.fat, 1.4)} → ${pct(a.fatigue, 1.4)}.`, k: a.fitness >= f0.fit ? 'good' : '' }, ...lines, ...newsLines(news)];
   if (st === 'season-end') { seasonEnd(app, c, { title: 'Season over', lines: out }); return; }
-  hub(app, c, { title: acc.weeks > 1 ? `${acc.weeks} weeks of training` : 'Week done', lines: out });
+  const title = n > 1 ? `${n} weeks of training` : 'Week done';
+  hub(app, c, { title: race ? `${race.title}, and ${n > 1 ? `${n} weeks` : 'a week'} of training` : title, lines: out });
 }
 
 /** @param {string} t @param {{ form?: { sec: number } | null }} out */
@@ -391,6 +396,13 @@ function placeLines(c, race) {
   if (P) return [{ t: `${ordinal(P.place)} of ${race.runners.length} in ${fmtTime(P.time)}.`, w: 2.6, k: P.place <= 3 ? 'good' : '' }];
   const tl = c.tier === 'college' ? teamScores(race).find((t) => t.teamId === c.team.id) : null;
   return tl ? [{ t: `${c.team.name} placed ${ordinal(tl.place)} of ${teamScores(race).length} teams.` }] : [];
+}
+/** From a track meet straight on to the next (not in a shared career). @param {App} app @param {Career} c */
+const onward = (app, c) => (c.mp ? undefined : (/** @type {Flash} */ race) => trainWeeks(app, c, true, race));
+/** What the results offer once the race is saved: the next one. @param {App} app @param {Career} c @param {ReturnType<typeof K.advanceWeek>} rep the race's week @param {string} st @param {Flash} race @returns {import('./results.js').NextUp} */
+function nextUp(app, c, rep, st, race) {
+  const o = c.mp ? null : CA.offer(CA.nextRace(c), CA.stopAt(c, rep, st), TR.planLine(c.plan));
+  return o && { ...o, go: () => trainWeeks(app, c, true, race) };
 }
 /** @param {App} app @param {Career} c @param {Meet} meet @param {boolean} live */
 function raceMeet(app, c, meet, live) {
@@ -408,13 +420,14 @@ function raceMeet(app, c, meet, live) {
     return { lines, st };
   });
   const after = () => { const { lines, st } = rec(); back(app, c)({ title: meet.name, lines }, st === 'season-end'); };
+  const next = () => nextUp(app, c, rep, rec().st, { title: meet.name, lines: rec().lines });
   const myTeam = K.myTeamForRace(c, meet).id;
   const sim = (/** @type {Race} */ r) => { if (r.player?.ctrl) r.player.ctrl.auto = true; return r; };
-  const shows = () => { rec(); showResults(app, race, { mode: 'player', myTeam, onContinue: after, continueLabel: 'Back to the team' }); };
+  const shows = () => { rec(); showResults(app, race, { mode: 'player', myTeam, next, onContinue: after, continueLabel: 'Back to the team' }); };
   // (only simulated: made once the card that says so is up, not before)
   if (!live) { void runOut(app, () => sim(make())).then(shows); return; }
   const { player } = make(), wi = c.wi;
-  if (player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, chute: () => wordAfter(c, race, meet, wi), onDone: after, continueLabel: 'Back to the team', onQuit: () => { void runOut(app, race).then(after); } }); return; }
+  if (player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, chute: () => wordAfter(c, race, meet, wi), next, onDone: after, continueLabel: 'Back to the team', onQuit: () => { void runOut(app, race).then(after); } }); return; }
   void runOut(app, sim(race)).then(shows);
 }
 

@@ -18,6 +18,7 @@ import { aheadMeet, leaveMeet } from './aheadMeet.js';
 import { runRace } from './raceScreen.js';
 import { animateRunner, fcText, fcMore } from './career.js';
 import * as TR from './training.js';
+import * as CA from '../game/carryOn.js';
 import * as CO from '../game/coaching.js';
 import * as CE from '../game/coachEvents.js';
 import * as W from '../game/workouts.js';
@@ -368,6 +369,7 @@ function onPlanBar(app, d, b) {
 function onAct(app, d, act, meet) {
   if (act === 'auto') { D.autoLineup(d); D.saveDynasty(d); return hub(app, d, { title: 'Lineup set', lines: [] }); }
   if (act === 'train') return next(app, d, { title: 'Week done', lines: weekLines(D.advanceWeek(d), d) });
+  if (act === 'train-to') return trainOn(app, d);
   if (act === 'summer') { // every summer week left, then into the season
     /** @type {Line[]} */ const lines = [];
     let n = 0;
@@ -381,6 +383,15 @@ function onAct(app, d, act, meet) {
   if (act === 'meet') { const rep = D.advanceWeek(d); TM.beginMeet(d, meet); D.saveDynasty(d); return meetDay(app, d, weekLines(rep, d)); }
   if (act === 'simmeet') { const rep = D.advanceWeek(d); return next(app, d, { title: meet.name, lines: [...TM.simMeet(d, meet, 0.4), ...weekLines(rep, d)] }, { raced: true }); }
   if (act === 'watch' || act === 'sim') return checkSeven(app, d, act, meet);
+}
+/** On to the next race, or until a runner needs you (game/carryOn.js). @param {App} app @param {Dynasty} d @param {Flash} [race] the race just run, to go in the same report */
+function trainOn(app, d, race) {
+  /** @type {Line[]} */ const lines = [];
+  let n = 0;
+  const { st, why } = CA.carryTeam(d, (rep) => { lines.push(...weekLines(rep, d)); n++; }), early = CA.stoppedLine(why);
+  D.saveDynasty(d);
+  const weeks = n > 1 ? `${n} weeks` : 'a week', title = race ? `${race.title}, and ${weeks} of training` : `${n > 1 ? weeks : 'One week'} of training`;
+  next(app, d, { title, lines: [...(race?.lines ?? []), ...(early ? [{ t: early, w: 3 }] : []), ...lines] }, { st, watched: true, raced: !!race });
 }
 /** (exported for tests/stuck.test.js) @param {App} app @param {Dynasty} d @param {string} act @param {XMeet} meet */
 export function checkSeven(app, d, act, meet) {
@@ -418,8 +429,12 @@ function runMeet(app, d, act, meet) {
     const st = D.nextWeek(d); D.saveDynasty(d);
     return { lines, st };
   });
+  const up = () => {
+    const { lines, st } = rec(), o = CA.offer(st === 'season-end' ? null : CA.nextRace(d), CA.stopCoach(d, rep, st), TR.planLine(CO.planOf(d, 'v')));
+    return o && { ...o, go: () => trainOn(app, d, { title: meet.name, lines }) };
+  };
   const after = () => { const { lines, st } = rec(); next(app, d, { title: meet.name, lines }, { raced: true, watched: true, st }); };
-  const on = { mode: /** @type {const} */ ('manager'), myTeam: d.team.id, continueLabel: 'Back to the program' };
+  const on = { mode: /** @type {const} */ ('manager'), myTeam: d.team.id, continueLabel: 'Back to the program', next: up };
   if (act === 'watch') runRace(app, { race, ...on, onEnd: rec, onDone: after, onQuit: () => { void runOut(app, race).then(after); } });
   else void runOut(app, race).then(() => { rec(); results(app, race, { ...on, onContinue: after }); });
 }
@@ -509,7 +524,10 @@ function weekHead(d, e, raceWeek, skipped) {
 function weekButtons(d, raceWeek) {
   if (raceWeek && TM.inTrack(d)) return `<button class="btn go" data-act="meet" ${BIG}>Go to the meet</button><button class="btn" data-act="simmeet">Simulate it</button>`;
   if (raceWeek) return `<button class="btn go" data-act="watch" ${BIG}>Coach the race</button><button class="btn" data-act="sim">Simulate it</button>`;
-  return `<button class="btn dark" data-act="train" ${BIG}>Train this week</button>${D.inSummer(d) ? '<button class="btn" data-act="summer">Train through the summer</button>' : ''}`;
+  const to = D.inSummer(d) ? '' : CA.carryLabel(d);
+  let more = to ? `<button class="btn" data-act="train-to">${esc(to)}</button>` : '';
+  if (D.inSummer(d)) more = '<button class="btn" data-act="summer">Train through the summer</button>';
+  return `<button class="btn dark" data-act="train" ${BIG}>Train this week</button>${more}`;
 }
 /** What waits for you this week, each a tap from it, for the bar at the bottom ('' when nothing does). @param {Dynasty} d @param {XMeet | null} meet the week's, if you race it */
 function weekNote(d, meet) {

@@ -264,3 +264,4 @@ await import('./runOut.test.js');
 await import('./hold.test.js');
 // last week's report cut short, what needs you never put away
 await import('./digest.test.js');
+await import('./carryOn.test.js');
