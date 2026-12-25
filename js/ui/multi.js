@@ -16,6 +16,7 @@ import { hasJumps, jumpCue, tapSaid } from './raceJump.js';
 import { groundButton, hasRolls, letGo, rollSaid } from './raceRoll.js';
 import { statusHtml } from './facts.js';
 import { barsOf } from './bars.js';
+import { pressed } from './raceStatus.js';
 import { setHtml, setText } from './patch.js';
 import { reserveLasts, steady } from './steady.js';
 import { splitScreen } from './splitScreen.js';
@@ -203,10 +204,10 @@ export function localHooks(raceIn, _humans, { split = false } = {}) {
     pointer: (e) => pointer(L, e),
     /** @param {number} dt */
     frame(dt) { frame(L, dt); },
-    /** @param {number} dt */
-    hud(dt) {
+    /** @param {number} dt @param {boolean} words */
+    hud(dt, words) {
       const assist = assistOf(L);
-      for (let i = 0; i < n; i++) hudOne(L, i, assist);
+      for (let i = 0; i < n; i++) hudOne(L, i, assist, words);
       L.sv?.hud(dt);
     },
     keysHtml: () => keysHtml(L),
@@ -318,21 +319,24 @@ function frame(L, dt) {
   checkTurn(L);
 }
 
-/** @param {Local} L @param {number} i @param {string} assist */
-function hudOne(L, i, assist) {
-  const { race } = L, P = L.locals[i], el = A(L).root.querySelector(`.mp-pl[data-pi="${i}"]`); if (!el) return;
+/** @param {Local} L @param {number} i @param {string} assist @param {boolean} words */
+function hudOne(L, i, assist, words) {
+  const { race } = L, P = L.locals[i], el = /** @type {HTMLElement | null} */ (A(L).root.querySelector(`.mp-pl[data-pi="${i}"]`)); if (!el) return;
   /** @param {string} sel */
   const at = (sel) => /** @type {HTMLElement} */ (el.querySelector(sel));
   const g = gaugeOf(race, P), pos = (/** @type {number} */ x) => clamp((x - 0.7) / 0.7, 0, 1);
   /** (written only when it differs) @param {string} sel @param {string} v */
   const put = (sel, v) => { const e = at(sel); if (e.textContent !== v) setText(e, v); };
-  put('.mp-place', ordinal(P.done ? P.place : P.curPlace));
-  put('.mp-eff', effPct(g.eff));
   const bars = barsOf(/** @type {HTMLElement} */ (el)), { tank } = bars;
   bars.set(pos(g.eff), pos(g.sus), clamp(g.gas, 0, 1));
   tank.classList.toggle('low', g.gas < 0.35); tank.classList.toggle('empty', g.gas < 0.08);
+  const cue = jumpCue(race, P), was = `${pressed(P)}${cue ? ' jump' : ''}`;
+  if (!words && !cue && el.dataset.was === was) return; // (the words ten times a second, or at a press: raceScreen.js hudTurn)
+  el.dataset.was = was;
+  put('.mp-place', ordinal(P.done ? P.place : P.curPlace));
+  put('.mp-eff', effPct(g.eff));
   put('.mp-gas', Math.round(g.gas * 100) + '%');
-  const m = L.msgs[i], cue = jumpCue(race, P), jt = cue?.text ?? (tapSaid(race, P) || (rollSaid(race, P)?.text ?? '')); // (a jump to time comes first: sim/jumpTiming.js)
+  const m = L.msgs[i], jt = cue?.text ?? (tapSaid(race, P) || (rollSaid(race, P)?.text ?? '')); // (a jump to time comes first: sim/jumpTiming.js)
   const st = jt || (cutPress(race, P) ?? (m && m.until > performance.now() ? m.text : callSaid(race, P)?.text ?? shortStatus(race, P, assist))), se = at('.mp-st');
   if (se.dataset.t !== st) { se.dataset.t = st; setHtml(se, st ? statusHtml([`<span${/^\d+ short/.test(st) ? ' class="warn"' : ''}>${esc(st)}</span>`]) : ''); }
   el.classList.toggle('done', P.done);
