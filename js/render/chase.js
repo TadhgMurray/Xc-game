@@ -4,7 +4,7 @@
 // the way old road-racing games did it. Cross country scenery is in chaseScenery.js, things that
 // stand by the course in chaseProps.js, the track's scenery in trackScenery.js.
 
-import { COPY_TEST } from './copyTest.js';
+import { COPY_TEST, GRASS_GL } from './copyTest.js';
 import { clamp, mix, shade, RNG } from '../util.js';
 import { angDiff } from '../sim/plan.js';
 import { figuresOf } from '../sim/relay.js';
@@ -1234,7 +1234,7 @@ export class ChaseView {
     if (gl) { // the ground in 3D: the land and the whole course at once, each pixel the nearest
       backdrop(this, F, fogD);
       gl.draw(ctx, { fogD, fogK, snow: wxs?.snow ?? 0, ropeNear: ROPE_NEAR });
-      if (this.scn && !COPY_TEST) this.scn.tufts(ctx, (s) => clip[sIndex(S, s)]);
+      if (this.scn && (!COPY_TEST || GRASS_GL)) this.scn.tufts(ctx, (s) => clip[sIndex(S, s)]);
     } else this.ground(F, fogD);
     const G = { S, clip, low, by };
     // the rest of the course where it comes back near: the far side of a loop, an out-and-back
@@ -1342,11 +1342,12 @@ export class ChaseView {
       if (it.k === 'runner') /** @type {any} */ (it.r)._ord = k;
     }
     const far = n ? DD[0] : 0;
-    if (this.scn && !COPY_TEST) { // the trees' shadows lie on the ground, under everything that stands on it
+    if (this.scn && (!COPY_TEST || GRASS_GL)) { // the trees' shadows lie on the ground, under everything that stands on it
       if ((this.scn.wxs?.fog ?? 0) <= 0.5) for (let i = 0; i < n; i++) {
         const it = items[i];
         if (it.k !== 'tree' || !(DD[i] < 120)) continue;
         const { path } = occ.clipFor(DD[i]);
+        if (GRASS_GL) this.glv?.flush(ctx); // (on the canvas, so the ground under it first)
         if (path) { ctx.save(); ctx.clip(path); }
         this.scn.shadows(ctx, [{ t: it.t, z: it.z ?? it.t.z, d: DD[i], cy: F.H }]);
         if (path) ctx.restore();
