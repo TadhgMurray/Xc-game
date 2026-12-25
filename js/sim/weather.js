@@ -53,6 +53,7 @@ export const CLIMATE = {
   capdecouverte: { rain: 0.32, snow: 0.02 },
   plouay: { rain: 0.45 },
   laeken: { rain: 0.45, snow: 0.05 },
+  wollaton: { rain: 0.4, snow: 0.05 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -87,6 +88,7 @@ export const SEASON = {
   capdecouverte: [8.5, 3.3],
   plouay: [6, 3.3],
   laeken: [7.5, 12.3],
+  wollaton: [6.5, 3.2],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
