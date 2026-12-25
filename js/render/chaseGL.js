@@ -18,7 +18,8 @@ import { TP, makeTiles, AUTUMN } from './chaseBaked.js';
 import { cached } from './bakeCache.js';
 import { ONE_COPY } from './copyTest.js';
 import { ROPE, inF } from './chaseProps.js';
-import { mtsacFenced, mtsacTrails, coursePaint, stadiumInfield } from './mtsacProps.js';
+import { mtsacFenced, mtsacTrails, coursePaint } from './mtsacProps.js';
+import { trackAt, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
 import { lidarOf } from './lidar.js';
 import { Traffic, BOX } from './chaseRoads.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
@@ -1220,17 +1221,15 @@ export class GroundGL {
     yield;
     // (its grass in the ground's own grain: in the trampled grass's, lighter, the course was a fifth brighter than the
     // field around it, a pale band with hard edges)
-    const field = yield* this.infieldMesh([tex.verge, tex.dirt, tex.mud, tex.grit]); // (under the course)
-    if (field) this.meshes.push(field);
     this.meshes.push(yield* this.courseMesh([tex.verge, tex.dirt, tex.mud, tex.grit]));
+    for (const o of tracksOf(v)) this.meshes.push(yield* this.ovalMesh(o, [tex.verge, tex.dirt, tex.mud, tex.grit])); // (over the course, which ends at its edge)
     yield;
     const trails = mtsacTrails(v);
     if (trails.length) this.meshes.push(yield* this.trailMesh(trails, [tex.trample, tex.dirt, tex.mud, tex.grit]));
     yield;
-    for (const thin of [false, true]) {
-      const paint = yield* this.paintMesh([tex.trample, tex.dirt, tex.mud, tex.grit], thin);
-      if (paint) this.meshes.push(paint);
-    }
+    const paint = yield* this.paintMesh([tex.trample, tex.dirt, tex.mud, tex.grit]);
+    if (paint) this.meshes.push(paint);
+    for (const o of tracksOf(v)) this.meshes.push(yield* this.marksMesh(o, [tex.trample, tex.dirt, tex.mud, tex.grit]));
     // the roads and houses around the course (OpenStreetMap), on the land as drawn, and the traffic on the highways
     if (osmJ) {
       const none = [tex.verge, tex.verge, tex.verge, tex.verge];
@@ -1581,73 +1580,69 @@ export class GroundGL {
   }
 
   /**
-   * The paint on the course (mtsacProps.js coursePaint): a track's lane lines, a road's center lines, curbs and dashes,
-   * each a thin flat strip just over the course. @param {WebGLTexture[]} tex @param {boolean} thin those that pale into
-   * the track far off (the shader's uThin), or the rest
+   * The paint on the course (mtsacProps.js coursePaint): a road's center lines, curbs and dashes, each a thin flat strip
+   * just over the course. @param {WebGLTexture[]} tex
    */
-  *paintMesh(tex, thin) {
+  *paintMesh(tex) {
     const v = this.v, G = /** @type {Ground} */ (v.gnd), D = v.sc.track.D;
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
-    for (const [s0, s1, off, w, col, dash, pales] of coursePaint(v)) {
-      if (!!pales !== thin) continue;
+    for (const [s0, s1, off, w, col, dash] of coursePaint(v)) {
       const c = rgb(col);
       let prev = -1;
       for (let s = s0; s <= s1; s += 0.5) {
         const on = !dash || (s - s0) % dash[1] < dash[0];
         if (!on || s < 0 || s > D) { prev = -1; continue; }
         const a = v.at(s), o = off(s), k = V.length / 13;
-        const L = v.side(a, o - w / 2), Q = v.side(a, o + w / 2), nx = (Q[0] - L[0]) / w, ny = (Q[1] - L[1]) / w;
-        for (const [[x, y], e] of /** @type {[number[], number][]} */ ([[L, -1], [Q, 1]])) {
-          V.push(x, y, meshZ(G, x, y) + 0.01, c[0], c[1], c[2], 0, 0, 0, 0, ...(thin ? [nx * e, ny * e, w / 2] : [0, 0, 1]));
-        }
+        for (const [x, y] of [v.side(a, o - w / 2), v.side(a, o + w / 2)]) V.push(x, y, meshZ(G, x, y) + 0.01, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1);
         if (prev >= 0) I.push(prev, prev + 1, k, prev + 1, k + 1, k);
         prev = k;
       }
     }
     if (!I.length) return null;
-    const m = yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.004, 0.08]);
-    return thin ? { ...m, thin: rgb(SURF.track), near: 260 } : m; // (past that it's all the track's color)
+    return yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.004, 0.08]);
   }
 
-  /** The ground inside a stadium's oval (mtsacProps.js stadiumInfield), on the land as drawn @param {WebGLTexture[]} tex */
-  *infieldMesh(tex) {
-    const v = this.v, G = v.gnd, F = stadiumInfield(v);
-    if (!F || !G) return null;
+  /** A running track's surface all the way around, and the field inside it (xcTracks.js trackPieces), on the land as drawn
+   * @param {import('../sim/plan.js').TrackOval} o @param {WebGLTexture[]} tex */
+  *ovalMesh(o, tex) {
+    const v = this.v, G = /** @type {any} */ (v.gnd), turf = GROUND_COL.lawn ?? '#5d8a38';
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
-    /** rows of points about four meters apart (as the ground's are), joined up @param {number} rows @param {(t: number) => number[][]} ends a row's two
-     * ends @param {string} col @param {number[]} w its tiles @param {number} up */
-    const sheet = (rows, ends, col, w, up) => {
-      const base = V.length / 13, N = 18;
-      for (let j = 0; j <= rows; j++) {
-        const [a, b] = ends(j / rows);
-        for (let i = 0; i <= N; i++) {
-          const x = a[0] + ((b[0] - a[0]) * i) / N, y = a[1] + ((b[1] - a[1]) * i) / N;
-          const c = rgb(shade(col, (H1(Math.round(x), Math.round(y)) - 0.5) * 0.05));
-          V.push(x, y, meshZ(G, x, y) + up, ...c, ...w, 0, 0, 1);
-          if (!i || !j) continue;
-          const p = base + j * (N + 1) + i, q = p - N - 1;
-          I.push(q - 1, q, p - 1, q, p, p - 1);
+    trackPieces(v, o).forEach(({ rows, col }, up) => { // (each a hair over the one before)
+      const base = V.length / 13, N = rows[0].length, w = col ? [0.25, 0, 0, 0] : [0, 0, 0, 1];
+      rows.forEach((row, j) => row.forEach(([x, y], i) => {
+        const c = rgb(shade(col ? turf : SURF.track, col ? (H1(Math.round(x), Math.round(y)) - 0.5) * 0.05 : 0));
+        V.push(x, y, meshZ(G, x, y) + up * 0.005, ...c, ...w, 0, 0, 1);
+        if (!i || !j) return;
+        const p = base + j * N + i, q = p - N;
+        I.push(q - 1, q, p - 1, q, p, p - 1);
+      }));
+    });
+    yield;
+    return yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.03, 0.3]);
+  }
+
+  /** A running track's lines (xcTracks.js trackMarks), over the course; each pales into the track far off (the shader's
+   * uThin), and past 260 m it's all the track's color. @param {import('../sim/plan.js').TrackOval} o @param {WebGLTexture[]} tex */
+  *marksMesh(o, tex) {
+    const v = this.v, G = /** @type {any} */ (v.gnd);
+    /** @type {number[]} */ const V = [];
+    /** @type {number[]} */ const I = [];
+    for (const [P, w, col] of trackMarks(v, o)) {
+      const c = rgb(col);
+      P.forEach(([x, y], i) => {
+        const [ax, ay] = P[Math.max(0, i - 1)], [bx, by] = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(bx - ax, by - ay) || 1;
+        const nx = (by - ay) / l, ny = (ax - bx) / l, k = V.length / 13;
+        for (const e of [-1, 1]) {
+          const px = x + (nx * e * w) / 2, py = y + (ny * e * w) / 2;
+          V.push(px, py, meshZ(G, px, py) + 0.01, c[0], c[1], c[2], 0, 0, 0, 0, nx * e, ny * e, w / 2);
         }
-      }
-    };
-    let y0 = Infinity, y1 = -Infinity;
-    for (const [, y] of F.red) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    sheet(Math.ceil((y1 - y0) / 4), (t) => { // (rows closer together at the oval's ends, where its edge turns fastest)
-      const y = clamp(y0 + (y1 - y0) * (0.5 - Math.cos(Math.PI * t) / 2), y0 + 0.01, y1 - 0.01);
-      let a = Infinity, b = -Infinity;
-      F.red.forEach(([px, py], k) => {
-        const [qx, qy] = F.red[(k + 1) % F.red.length];
-        if ((py > y) === (qy > y)) return;
-        const x = px + ((qx - px) * (y - py)) / (qy - py);
-        a = Math.min(a, x); b = Math.max(b, x);
+        if (i) I.push(k - 2, k - 1, k, k - 1, k + 1, k);
       });
-      return [[a, y], [b, y]];
-    }, SURF.track, [0, 0, 0, 0.5], 0);
-    const [A, B, C, D] = F.pitch, at = (/** @type {number[]} */ p, /** @type {number[]} */ q, /** @type {number} */ t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-    sheet(29, (t) => [at(A, D, t), at(B, C, t)], GROUND_COL.lawn ?? '#5d8a38', [0.25, 0, 0, 0], 0.01);
-    return yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.002, 0.03]);
+    }
+    yield;
+    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.004, 0.08]), thin: rgb(SURF.track), near: 260 };
   }
 
   /**
@@ -1713,8 +1708,11 @@ export class GroundGL {
     };
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
+    // (what lies under a whole running track isn't drawn: ovalMesh goes over it)
+    const oval = tracksOf(v).length > 0, under = /** @type {boolean[]} */ ([]);
     /** @param {number} x @param {number} y @param {number[]} c @param {number[]} w */
     const vert = (x, y, c, w) => {
+      if (oval) under.push(trackAt(v, x, y, -0.1) !== null);
       // (on the ground as its mesh is drawn, straight between its corners: on the smooth ground's curve the ground
       // came up through it in patches wherever that bulged under the straight)
       const e = 1, z = meshZ(G, x, y);
@@ -1770,6 +1768,7 @@ export class GroundGL {
       }
       if (rows && !again) for (let k = 0; k + 1 < nn; k++) {
         const p = prev + k, q = start + k;
+        if (oval && under[p] && under[p + 1] && under[q] && under[q + 1]) continue;
         I.push(p, p + 1, q, p + 1, q + 1, q);
       }
       rows++; prev = start; n = nn;

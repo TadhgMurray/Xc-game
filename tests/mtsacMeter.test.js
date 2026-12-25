@@ -3,11 +3,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { COURSES } = await import('../js/data/courses.js');
+const { COURSES, courseById } = await import('../js/data/courses.js');
 const { Track } = await import('../js/sim/track.js');
-const { mtsacMeter, mtsacEdge, mtsacFenced, mtsacItems, coursePaint, stadiumInfield } = await import('../js/render/mtsacProps.js');
+const { tracksOf, trackPieces, trackMarks } = await import('../js/render/xcTracks.js');
+const { mtsacMeter, mtsacEdge, mtsacFenced, mtsacItems, coursePaint } = await import('../js/render/mtsacProps.js');
 
-const { buildPlan } = await import('../js/sim/plan.js');
+const { chasePlan } = await import('../js/render/chasePlan.js');
+const { buildPlan, onOval, ovalAround } = await import('../js/sim/plan.js');
 
 const course = /** @type {any} */ (COURSES.find((c) => c.id === 'mtsac')), LAP = 4828, RACES = [4828, 5000, 6000, 8000, 10000];
 const trackOf = (/** @type {number} */ D) => new Track(course, D, { startWidth: 50 });
@@ -73,16 +75,31 @@ test('the course drawing\'s surface at a course meter is the one run on there, i
   }
 });
 
-test('the red ground inside the stadium\'s oval is the oval\'s, not the hills\', in every race', () => {
-  // (worked out by race meters, it once took in most of the course in the races of more than a lap)
-  for (const D of RACES) {
-    const tr = trackOf(D), P = buildPlan(course, tr);
-    const at = (/** @type {number} */ s) => { const p = tr.lapPos(s); return { x: P.X[p], y: P.Y[p], tx: P.TX[p], ty: P.TY[p] }; };
-    const v = /** @type {any} */ ({ sc: { track: tr, course }, hw: () => 5, at, side: (/** @type {any} */ a, /** @type {number} */ o) => [a.x + a.ty * o, a.y - a.tx * o] });
-    const red = /** @type {any} */ (stadiumInfield(v)).red;
-    for (const k of [0, 1]) {
-      const q = red.map((/** @type {number[]} */ r) => r[k]), size = Math.max(...q) - Math.min(...q);
-      assert.ok(size > 60 && size < 260, `${D} m: ${Math.round(size)} m across`);
+test('the stadium\'s track is a whole 400 m oval, and the course runs on it, in every race', () => {
+  // (only the stretch raced was drawn: 371 m of it, its ends 52 m apart)
+  for (const [c, races] of /** @type {const} */ ([[course, RACES], [courseById('elgoibar'), [2086, 7620, 9707]]])) for (const D of races) {
+    const tr = new Track(c, D), P = buildPlan(c, tr), v = /** @type {any} */ ({ sc: { track: tr, course: c, race: { plan: P } } });
+    const [o] = tracksOf(v), L = ovalAround(o), near = (/** @type {number[]} */ a, /** @type {number[]} */ b, e = 0.01) => Math.hypot(a[0] - b[0], a[1] - b[1]) < e;
+    assert.equal(tracksOf(v).length, 1);
+    assert.ok(Math.abs(L - Math.PI * o.w - 400) < 1.5, `400 m around at the curb: ${L - Math.PI * o.w}`);
+    const ring = trackPieces(v, o).pop()?.rows ?? [];
+    assert.ok(near(ring[0][0], ring[ring.length - 1][0]) && near(ring[0][4], ring[ring.length - 1][4]), 'its surface closes');
+    for (const [pts] of trackMarks(v, o).slice(0, 9)) assert.ok(near(pts[0], pts[pts.length - 1]), 'each lane line closes');
+    const last = o.b >= tr.lap - 1 ? o.b : o.b - 60;
+    for (let p = o.a + 20; p < last; p++) assert.ok(near(onOval(o, o.t0 + o.dir * (p - o.a)), [P.X[p], P.Y[p]], 0.05), `${c.id} ${D} m: off its track at ${p}`);
+  }
+});
+
+test('the runners keep to the lanes of a running track, in every race, as the behind view draws them', () => {
+  for (const [id, races] of /** @type {[string, number[]][]} */ ([['mtsac', [4828, 5000, 6000, 8000, 10000]], ['elgoibar', [2086, 3000, 4000, 5000, 6000, 8000, 10000]]])) {
+    const c = courseById(id);
+    for (const D of races) for (const w of [30, 90]) {
+      const tr = new Track(c, D, { startWidth: w }), P = buildPlan(c, tr), V = chasePlan(P, true), [o] = P.ovals ?? [], last = o.b - 60; // (from there it turns for the next lap)
+      const ring = Array.from({ length: 4000 }, (_, i) => onOval(o, (i / 4000) * ovalAround(o)));
+      for (let p = Math.ceil(o.a) + 20; p < last; p += 5) {
+        const d = Math.min(...ring.map(([x, y]) => Math.hypot(x - V.X[p], y - V.Y[p])));
+        assert.ok(d < 0.3, `${id} ${D} m: ${d.toFixed(1)} m off its lanes at ${p}`);
+      }
     }
   }
 });

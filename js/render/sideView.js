@@ -255,17 +255,31 @@ function ground(sc, ctx, s0, s1) {
   if (!sc.pixel) grass(sc, ctx, s0, s1); // (the pixel style has its own tufts)
 }
 
-/** Where a cross country course finishes on a track: the infield's mown turf beyond it, the gray apron before it.
+/** Where a cross country course is on a track: the infield's mown turf beyond it and the far side of the oval across it (as in a
+ * track race: trackScenery.js's sideFar), the gray apron before it.
  * @param {Scene} sc @param {Ctx} ctx @param {number} s0 @param {number} s1 */
 function xcTrackGround(sc, ctx, s0, s1) {
+  const far = new Path2D(), marks = new Path2D(); // (its surface and lines across the infield, each one fill)
+  let any = false;
   const tr = sc.track, D = tr.D, top = sc.topDepth;
   for (let m = Math.floor(s0) - 1; m < s1 + 1; m++) {
     if (tr.terr[tr.idx(clamp(m, 0, D))] !== 'track') continue;
     const w0 = tr.widthAt(clamp(m, 0, D)), w1 = tr.widthAt(clamp(m + 1, 0, D)), x0 = sc.sx(m) - 0.5, x1 = sc.sx(m + 1) + 0.5;
     const stripe = Math.floor(m / 6) % 2 ? '#4f8436' : '#4a7c34';
     poly(ctx, stripe, x0, sc.ly(m, w0 + 0.2), x1, sc.ly(m + 1, w1 + 0.2), x1, sc.ly(m + 1, top), x0, sc.ly(m, top));
+    // the far side: a share of what turf the picture has room for (this camera sees only a few meters past the course)
+    const k0 = sc.ly(m, w0), k1 = sc.ly(m + 1, w1), h0 = k0 - sc.gy(m) + top * sc.dpm, h1 = k1 - sc.gy(m + 1) + top * sc.dpm;
+    const band = (/** @type {Path2D} */ P, /** @type {number} */ f0, /** @type {number} */ f1, px = 0) => {
+      P.moveTo(x0, k0 - h0 * f0); P.lineTo(x1, k1 - h1 * f0); P.lineTo(x1, k1 - h1 * f1 - px); P.lineTo(x0, k0 - h0 * f1 - px); P.closePath();
+    };
+    band(far, 0.62, 0.92);
+    for (const f of [0.62, 0.77, 0.92]) band(marks, f, f, f < 0.7 ? 1.5 : 1);
+    any = true;
     poly(ctx, '#9a9b96', x0, sc.ly(m, -12), x1, sc.ly(m + 1, -12), x1, sc.ly(m + 1, -0.2), x0, sc.ly(m, -0.2));
   }
+  if (!any) return;
+  ctx.fillStyle = '#b05a40'; ctx.fill(far);
+  ctx.fillStyle = '#ddd6cc'; ctx.fill(marks);
 }
 
 /** rough-grass strokes beyond the tapes @param {Scene} sc @param {Ctx} ctx @param {number} s0 @param {number} s1 */

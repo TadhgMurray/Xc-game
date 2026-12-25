@@ -25,6 +25,7 @@ import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems } from './mtsacProps.js';
 import { GROUND_COL } from './aerialWorld.js';
+import { trackAt } from './xcTracks.js';
 import { placeBlockSteps, blockItems } from './aerialBuildings.js';
 import { buildFieldSteps, fieldItems } from './aerialFields.js';
 import { cleanVenueOfSteps } from './venueModel.js';
@@ -416,6 +417,7 @@ export class ChaseView {
       let edge = best < 0 ? 1e9 : bd - hwL[best];
       if (bd < widest + 12) edge = edgeOf(this, t, near, edge, { widest, G });
       if (edge < 1) continue; // its stem on the course
+      if (trackAt(this, t.x, t.y, 1.5)) continue; // or on the running track it goes onto, or the field inside
       // more than 120 m into a wood, fewer (each a little wider): seen that far off and that low, the wood is one roof of leaves
       // either way, and every crown in a forest was millions of triangles
       // (scrub too, all the way out: thinned past 90 m, each clump a little bigger, so a hillside of it reads as one
@@ -1826,7 +1828,7 @@ export class ChaseView {
     if (M.size > 50000) M.clear();
     const c = (this._fanClr ??= courseClearGrid(this.X, this.Y, this.hwL, this.lap, 2));
     const [x, y] = this.side(this.at(s), side * (this.hw(s) + off));
-    const ok = c(x, y, 0.8);
+    const ok = c(x, y, 0.8) && trackAt(this, x, y) !== 'track'; // (nor on a running track, off the stretch raced)
     M.set(key, ok);
     return ok;
   }
