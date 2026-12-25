@@ -62,6 +62,7 @@ export const CLIMATE = {
   riverside: { rain: 0.06 },
   pomona: { rain: 0.1 },
   wartburg: { rain: 0.25, snow: 0.08 },
+  lubbock: { rain: 0.08, snow: 0.03 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -105,6 +106,7 @@ export const SEASON = {
   riverside: [23, 14],
   pomona: [21, 13],
   wartburg: [14, 12],
+  lubbock: [18, 14.5],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
