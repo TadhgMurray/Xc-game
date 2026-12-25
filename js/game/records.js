@@ -168,6 +168,8 @@ const REAL_ROWS = [
   ['ohiontr', 'hsG', 5000, 1089.43, 'Lainey Studebaker (Centerville)', 'Ohio Division I champion, 2014'],
   ['colfax', 'colM', 10000, 1733.7, 'Evans Kurui (Washington State)', 'Winning time, 2024 NCAA Division I West Regional'],
   ['colfax', 'colW', 6000, 1157.1, 'Amy Bunnage (Stanford)', 'Winning time, 2024 NCAA Division I West Regional'],
+  ['salem', 'colM', 8000, 1455.2, 'Alex Jordan (Lynchburg)', 'Winning time, 2025 NCAA Division III South Regional'],
+  ['salem', 'colW', 6000, 1260.7, 'Olivia Warr (Washington and Lee)', 'Winning time, 2025 NCAA Division III South Regional'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
