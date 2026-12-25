@@ -93,6 +93,7 @@ export const CLIMATE = {
   genesee: { rain: 0.35, snow: 0.05 },
   fredonia: { rain: 0.4, snow: 0.06 },
   fortvan: { rain: 0.6, snow: 0.01 },
+  harkness: { rain: 0.28, snow: 0.02 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -166,6 +167,7 @@ export const SEASON = {
   genesee: [14, 10],
   fredonia: [14, 10],
   fortvan: [8.5, 11.7],
+  harkness: [12, 11.5],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
