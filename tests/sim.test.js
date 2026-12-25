@@ -287,3 +287,5 @@ await import('./trial.test.js');
 await import('./asks.test.js');
 // the courses folded by region (ui/courseFold.js)
 await import('./courseFold.test.js');
+// the race's sound (audio.js)
+await import('./sound.test.js');
