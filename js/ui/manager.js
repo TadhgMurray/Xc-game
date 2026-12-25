@@ -316,7 +316,7 @@ function hub(app, d, flash) {
 /** @param {Dynasty} d @param {HTMLElement} b */
 function onHubClick(d, b) {
   const { grp, talk, ease, easeall, summer, ev, bus } = b.dataset;
-  if (bus) { const l = answerRide(d, /** @type {import('../game/busHome.js').Kind} */ (bus)); if (l) D.note(d, l.t, l.k); return true; }
+  if (bus) { said(d, bus); return true; }
   if (ev) { answer(d, ev); return true; }
   if (grp) UI.grp = grp === 'jv' ? 'jv' : 'v';
   else if (talk) CO.setTalk(d, CO.talkFor(d) === talk ? null : talk);
@@ -439,7 +439,7 @@ function runMeet(app, d, act, meet) {
   });
   const up = () => {
     const { lines, st } = rec(), why = CA.stopCoach(d, rep, st), o = CA.offer(st === 'season-end' ? null : CA.nextRace(d), why, TR.planLine(CO.planOf(d, 'v')));
-    return o && { ...o, go: () => trainOn(app, d, { title: meet.name, lines }), ask: why === 'question' ? eventCard(d) : '', pick: (/** @type {HTMLElement} */ b) => { answer(d, b.dataset.ev); D.saveDynasty(d); } };
+    return o && { ...o, go: () => trainOn(app, d, { title: meet.name, lines }), ask: why === 'question' ? eventCard(d) : why === 'bus' ? busCard(d) : '', pick: (/** @type {HTMLElement} */ b) => { if (b.dataset.bus) said(d, b.dataset.bus); else answer(d, b.dataset.ev); D.saveDynasty(d); } };
   };
   const after = () => { const { lines, st } = rec(); next(app, d, { title: meet.name, lines }, { raced: true, watched: true, st }); };
   const on = { mode: /** @type {const} */ ('manager'), myTeam: d.team.id, continueLabel: 'Back to the program', next: up };
@@ -582,6 +582,8 @@ function talkCard(d) {
 }
 /** @param {Dynasty} d @param {string | undefined} ev yes or no, to this week's question */
 function answer(d, ev) { const l = CE.answerEvent(d, ev === 'yes'); if (l) D.note(d, l.t, l.k ?? ''); }
+/** What you told a runner on the bus home. @param {Dynasty} d @param {string} k */
+function said(d, k) { const l = answerRide(d, /** @type {import('../game/busHome.js').Kind} */ (k)); if (l) D.note(d, l.t, l.k); }
 /** This week's question (game/coachEvents.js): two answers, and leaving it is a no. @param {Dynasty} d */
 function eventCard(d) {
   const ev = CE.eventOf(d), c = ev && CE.eventCard(d, ev);
