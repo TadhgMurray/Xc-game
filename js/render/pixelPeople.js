@@ -78,12 +78,12 @@ const boxFor = (k, f, wide, tall) => {
   return [wc, hc, Math.ceil(wc / 2), hc - 2];
 };
 
-// --- the sprite worker (js/spriteWorker.js): the fans the crowd will most likely want next, made off the page's thread,
+// --- the sprite worker (js/spriteWorker.js): the runners and fans most likely wanted next, made off the page's thread,
 // so a frame at speed (the crowd going by, each fan baked at size after size as the lens comes up on them) bakes less
 // of its own. None where there are no workers or no canvas for one, nor with ?noworker, nor in a film (tools/film.cjs
 // drives the page on its own clock; ?worker, or ?spriteworker for this one alone, films with it all the same). What it
-// makes is taken only where the very sprite would have been baked here anyway: what is drawn is the same. (Not the
-// runners: their singlets are drawn through a clip, and a worker's canvas puts a clip's edge pixels down differently.)
+// makes is taken only where the very sprite would have been baked here anyway: what is drawn is the same: page
+// and worker draw on the same kind of canvas (pixel.js rasterize; tests/spriteWorker.test.js).
 const Q = typeof location !== 'undefined' ? location.search : '';
 // (nor on a machine of two or three cores: there the worker took its time from the page and the 3D picture)
 let wOff = typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || /[?&]noworker\b/.test(Q)
