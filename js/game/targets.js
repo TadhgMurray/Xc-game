@@ -30,7 +30,7 @@ export const SHOWN = 8;
 export const TOUCH = 15;
 
 /** A race of your own, long enough to have a middle. @param {Race} race */
-export const offersTargets = (race) => !!race.player && race.humans.length === 1 && !race.online && !race.relay && race.D >= 2400;
+export const offersTargets = (race) => !race.cuts && !!race.player && race.humans.length === 1 && !race.online && !race.relay && race.D >= 2400;
 
 /** the flat meters the ground from a to b is worth to a runner @param {Race} race @param {Runner} r @param {number} a @param {number} b */
 function worth(race, r, a, b) {

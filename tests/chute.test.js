@@ -7,7 +7,7 @@ const K = await import('../js/game/career.js');
 const RV = await import('../js/game/rivals.js');
 const C = await import('../js/game/chute.js');
 const { HS_TEAMS } = await import('../js/data/names.js');
-const make = () => K.newCareer({ first: 'Test', last: 'Runner', sex: 'F', region: 'Northeast', school: HS_TEAMS.Northeast[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack' });
+const make = () => K.newCareer({ first: 'Test', last: 'Runner', sex: 'F', region: 'Northeast', school: HS_TEAMS.Northeast[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: 4 });
 /** a race with you and rival i, d seconds apart @param {any} c @param {number} d @param {number} [i] */
 const race = (c, d, i = 0) => /** @type {any} */ ({ course: {}, teamScores: () => [], runners: [{ ath: { ...c.ath, id: 'me' }, time: 1100, place: d > 0 ? 4 : 5 },
   { ath: c.rivals[i].ath, time: 1100 + d, place: d > 0 ? 5 : 4 }, { ath: { id: 'x', first: 'A', last: 'B' }, time: 1100.1, place: 9 }] });
