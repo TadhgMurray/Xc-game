@@ -4,6 +4,7 @@
 // the way old road-racing games did it. Cross country scenery is in chaseScenery.js, things that
 // stand by the course in chaseProps.js, the track's scenery in trackScenery.js.
 
+import { COPY_TEST } from './copyTest.js';
 import { clamp, mix, shade, RNG } from '../util.js';
 import { angDiff } from '../sim/plan.js';
 import { figuresOf } from '../sim/relay.js';
@@ -1184,7 +1185,7 @@ export class ChaseView {
     if (gl) { // the ground in 3D: the land and the whole course at once, each pixel the nearest
       backdrop(this, F, fogD);
       gl.draw(ctx, { fogD, fogK, snow: wxs?.snow ?? 0, ropeNear: ROPE_NEAR });
-      if (this.scn) this.scn.tufts(ctx, (s) => clip[sIndex(S, s)]);
+      if (this.scn && !COPY_TEST) this.scn.tufts(ctx, (s) => clip[sIndex(S, s)]);
     } else this.ground(F, fogD);
     const G = { S, clip, low, by };
     // the rest of the course where it comes back near: the far side of a loop, an out-and-back
@@ -1283,7 +1284,7 @@ export class ChaseView {
       if (it.k === 'runner') /** @type {any} */ (it.r)._ord = k;
     }
     const far = items.length ? (items[0].d ?? 0) : 0;
-    if (this.scn) { // the trees' shadows lie on the ground, under everything that stands on it
+    if (this.scn && !COPY_TEST) { // the trees' shadows lie on the ground, under everything that stands on it
       if ((this.scn.wxs?.fog ?? 0) <= 0.5) for (const it of items) if (it.k === 'tree' && (it.d ?? 1e9) < 120) {
         const { path } = occ.clipFor(/** @type {number} */ (it.d));
         if (path) { ctx.save(); ctx.clip(path); }
