@@ -371,7 +371,7 @@ Winning times are calibrated against real races. An average-strength field at a 
 | SUNY Fredonia, 8 km / 6 km (2026 Division III Niagara Regional) | 24:21 / 20:44 |
 | Fort Vancouver, 8 km / 6 km (2026 NAIA National Championships) | 24:22 / 20:47 |
 | Harkness Memorial State Park, 8 km / 6 km (2024 Division III Mideast Regional) | 24:15 / 20:35 |
-| Sanders Ferry Park, 5 km (2023 Tennessee state championships) | 15:12 / 17:21 |
+| Sanders Ferry Park, 5 km (2023 Tennessee state championships) | 15:11 / 17:21 |
 | The Ridges, Wisconsin Rapids, 5 km (2025 Wisconsin state championships) | 15:20 / 17:33 |
 | Kampala 2017, 9.858 km | 27:52 / 31:52 |
 | Fukuoka 2006, 12 km / 8 km | 34:39 / 25:49 |
