@@ -1,5 +1,5 @@
-// What stands in the behind view, in order far to near, kept from frame to frame (render/depthOrder.js): the same as sorted
-// afresh. And the fans, stakes and rope listed once a meter (chase.js alongItems): the same as listed every frame.
+// What stands in the behind view, in order far to near, each thing's place kept from frame to frame (render/depthOrder.js): the
+// same as placed and sorted afresh. And the fans, stakes and rope listed once a meter (chase.js alongItems): the same as listed every frame.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -12,7 +12,7 @@ const { SIDE } = await import('../js/render/sceneryShared.js');
 const view = () => ({ gnd: {}, terrain: null, cam: { x: 0, y: 0, z: 2 }, cy_: 1, sy_: 0, cp_: 1, sp_: 0, at: (/** @type {number} */ s) => ({ x: s, y: 0 }), z: () => 0,
   laneOf: (/** @type {any} */ r) => r.l, sideTo(/** @type {any} */ a, /** @type {number} */ off) { SIDE[0] = a.x; SIDE[1] = off; } });
 
-test('kept from frame to frame, the order is the one a sort of the whole list gives', () => {
+test('with places kept from frame to frame, the order is the one worked out afresh', () => {
   const v = view(), O = new DepthOrder(), D = new Float64Array(2000), still = Array.from({ length: 900 }, (_, i) => ({ k: i % 3 ? 'stake' : 'fan', kept: true, s: Math.floor(i / 2) * 1.5, d: 0.5 }));
   const run = Array.from({ length: 60 }, (_, i) => ({ k: 'runner', s: 0, r: { l: i % 5, s0: 10 + (i * 7) % 23, v: 5 + ((i * 13) % 17) / 40, _ord: undefined } }));
   let seen = 0;
@@ -25,19 +25,16 @@ test('kept from frame to frame, the order is the one a sort of the whole list gi
     // the old way: a stable sort by how far, runners within 0.35 m as they were
     const far = (/** @type {any} */ it) => { if (it.k === 'tree') return it.d; const y = it.k === 'runner' ? it.r.l : 0; return ((it.s - cs) * v.cy_ + y * v.sy_) * v.cp_ - (v.z() - 2) * v.sp_; };
     const was = new Map(run.map((it) => [it, it.r._ord ?? -1])), d = new Map(list.map((it) => [it, far(it)]));
+    const S = [...list].sort((a, b) => {
+      const dd = d.get(b) - d.get(a), oa = was.get(/** @type {any} */ (a)) ?? -1, ob = was.get(/** @type {any} */ (b)) ?? -1;
+      if (oa >= 0 && ob >= 0 && oa !== ob && Math.abs(dd) < 0.35) { seen++; return oa - ob; }
+      return dd > 0 ? 1 : dd < 0 ? -1 : 0;
+    });
     const got = [...list]; O.sort(/** @type {any} */ (v), /** @type {any} */ (got), D);
-    assert.equal(new Set(got).size, list.length, 'each once');
-    got.forEach((it, k) => { assert.equal(D[k], d.get(it), `how far (${f})`); if (it.k === 'runner') assert.equal(/** @type {any} */ (it).r._ord, k); });
-    const place = new Map(list.map((it, i) => [it, i]));
-    const R = got.filter((it) => it.k === 'runner');
-    for (let k = 1; k < R.length; k++) { // (no two runners next to each other the wrong way around)
-      const a = R[k - 1], b = R[k], dd = d.get(b) - d.get(a), oa = was.get(/** @type {any} */ (a)) ?? -1, ob = was.get(/** @type {any} */ (b)) ?? -1;
-      if (oa >= 0 && ob >= 0 && Math.abs(dd) < 0.35) { assert.ok(oa < ob, `runners as they were (${f})`); seen++; }
-      else assert.ok(dd < 0 || (dd === 0 && place.get(a) < place.get(b)), `far to near (${f}, ${k})`);
-    }
-    // (and all the rest, the very list a sort gives)
-    const S = list.filter((it) => it.k !== 'runner').sort((a, b) => d.get(b) - d.get(a));
-    assert.deepEqual(got.filter((it) => it.k !== 'runner').map((it) => place.get(it)), S.map((it) => place.get(it)));
+    got.forEach((it, k) => {
+      assert.ok(it === S[k], `the same order (${f}, ${k})`); assert.equal(D[k], d.get(it), `how far (${f})`);
+      if (it.k === 'runner') assert.equal(/** @type {any} */ (it).r._ord, k);
+    });
   }
   assert.ok(seen > 1000, `${seen} pairs of runners side by side`);
   assert.ok(O.L.length + O.free.length < 1000, 'notes are used again');
@@ -47,6 +44,17 @@ test('a thing listed twice is there twice', () => {
   const v = view(), O = new DepthOrder(), D = new Float64Array(9), a = { k: 'fan', kept: true, s: 5 }, b = { k: 'fan', kept: true, s: 9 };
   for (let i = 0; i < 3; i++) { const L = /** @type {any[]} */ ([a, b, a]); O.sort(/** @type {any} */ (v), L, D); assert.deepEqual(L, [b, a, a]); }
   const L = /** @type {any[]} */ ([a, b]); O.sort(/** @type {any} */ (v), L, D); assert.deepEqual(L, [b, a]);
+});
+
+test('two views that list the same things each keep their own order', () => {
+  const v = view(), w = view(), A = new DepthOrder(), B = new DepthOrder(), D = new Float64Array(9);
+  const a = { k: 'gate', s: 5 }, b = { k: 'gate', s: 9 }, c = { k: 'gate', s: 12 };
+  w.cy_ = -1; // (the other looks back)
+  for (let i = 0; i < 6; i++) {
+    const L = /** @type {any[]} */ (i % 3 ? [a, b, c] : [a, c]), M = /** @type {any[]} */ (i % 2 ? [b, a] : [c, b, a]);
+    A.sort(/** @type {any} */ (v), L, D); assert.deepEqual(L, i % 3 ? [c, b, a] : [c, a]);
+    B.sort(/** @type {any} */ (w), M, D); assert.deepEqual(M, i % 2 ? [a, b] : [a, b, c]);
+  }
 });
 
 test('fans, stakes and rope listed once a meter are the ones listed every frame', () => {
