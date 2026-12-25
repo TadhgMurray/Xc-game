@@ -355,13 +355,15 @@ export class LiveWeather {
     this.said = [];
     /** @type {number|undefined} */
     this.rainFrom = undefined;
+    /** @type {number|undefined} the fraction run, as an online host told it with its results (js/net/skySync.js) */
+    this.led = undefined;
     this.windT = 0; this.eT = 0; this.wetE = this.wet; this.windE = { ...this.wind };
     // the race's average weather, for rating the results (rating.js raceDay)
     this.acc = { t: 0, wet: 0, wx: 0, heat: 0 };
     this.apply(true, 0);
   }
   /** fraction of the race the leader has run */
-  lead() { let m = 0; for (const r of this.race.runners) if (r.s > m) m = r.s; return clamp(m / this.race.D, 0, 1); }
+  lead() { if (this.led != null) return this.led; let m = 0; for (const r of this.race.runners) if (r.s > m) m = r.s; return clamp(m / this.race.D, 0, 1); }
   get frozen() { return this.kind === 'snow' || this.kind === 'sleet'; }
   /** @param {number} dt */
   step(dt) {

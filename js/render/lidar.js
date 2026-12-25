@@ -427,7 +427,7 @@ export function lidarIn(L, x, y) {
 }
 
 /** @typedef {{ x: number, y: number, h: number, base: number, r: [number, number, number, number] }} LTree */
-/** every tree, as measured @param {Lidar} L @returns {LTree[]} */
+/** every tree, as measured (one with no height isn't there: tools/lidar/poles.py) @param {Lidar} L @returns {LTree[]} */
 export function lidarTrees(L) {
   const T = L.T, out = [];
   for (let k = 0; k < L.nt; k++) {
@@ -524,6 +524,7 @@ export function treeGeometry(trees, sun, bark) {
   const line = (a, b) => { L.push(vtx(a[0], a[1], a[2], twig, 1), vtx(b[0], b[1], b[2], twig, 1)); };
 
   trees.forEach((t, k) => {
+    if (!t.h) return; // (a pole the laser took for a tree: its row stays, so the others keep their places, and so their looks)
     let ctr = 0; const R = () => hh(k * 7919 + ctr++, 4242);
     if (t.shrub) {
       // scrub: a few low rounded clumps sitting on the ground, no stem, in leaf whatever the season (coyote brush,

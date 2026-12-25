@@ -186,12 +186,19 @@ function asMe(grp, x, fn) {
 /** @param {Player[]} grp */
 const restore = (grp) => { for (const y of grp) y.c.ath.id = 'me'; };
 
+/** @param {Player[]} rest the group but for its first */
+const moreOf = (rest) => rest.map((x) => ({ c: x.c, rng: new RNG(x.c.seed + x.c.season * 1009 + x.c.wi * 31 + 7) }));
+/** the group's race, all but built, on copies of the careers @param {Player[]} grp @param {Meet} meet */
+export function sharedSetup(grp, meet) {
+  const own = grp.map((y) => ({ ...y, c: structuredClone(y.c) })), [lead, ...rest] = own;
+  return asMe(own, lead, () => K.meetSetup(lead.c, meet, { more: moreOf(rest) }));
+}
 // The race for a group (after each has had K.advanceWeek). The players are runners 'h' + slot,
 // with their name tags, profiles and uniforms.
 /** @param {Player[]} grp @param {Meet} meet */
 export function buildShared(grp, meet) {
   const [lead, ...rest] = grp;
-  const more = rest.map((x) => ({ c: x.c, rng: new RNG(x.c.seed + x.c.season * 1009 + x.c.wi * 31 + 7) }));
+  const more = moreOf(rest);
   /** @type {SharedRace} */
   let race;
   try {

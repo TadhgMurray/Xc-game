@@ -72,8 +72,8 @@ if __name__ == '__main__':
             if d.min() < 0.3: bad[d.argmin()] = True
         print(id, 'trees', len(t), 'out', int(bad.sum()))
         if '--write' in a and bad.any():
-            # (the game draws a tree's color and shape by its place in the list, so the others get new ones)
-            q = base64.b64encode(raw[~bad].tobytes()).decode()
-            s = s[:m.start(1)] + q + s[m.end(1):]
-            s, n = re.subn(r'"nt": \d+', f'"nt": {len(raw) - int(bad.sum())}', s, count=1); assert n == 1, id
+            # (the game draws a tree's color and shape by its place in the list, so a cleared one keeps its row, with no
+            # height: the game passes it over (js/render/lidar.js treeGeometry), and the others look as they did)
+            raw = raw.copy(); raw[np.ix_(bad, [3, 5, 6, 7, 8])] = 0
+            s = s[:m.start(1)] + base64.b64encode(raw.tobytes()).decode() + s[m.end(1):]
             open(f, 'w').write(s)
