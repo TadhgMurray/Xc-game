@@ -6,6 +6,7 @@
 //   sunk: how far the land comes up through its top
 //   cross: how far into the course's way it reaches, lower than a runner's head and a bit
 //   ends: how far each end of what carries a path is from what it leads to
+import { alongside } from '../js/render/structures.js';
 import { triangles } from '../js/render/solids.js';
 
 /** @typedef {[number, number, number]} P3 */
@@ -182,13 +183,13 @@ export function faults(r) {
 
 /** a view's ground, course and lenses as check() wants them @param {any} v @param {(x: number, y: number) => number} land */
 export function placeOf(v, land) {
-  const G = new Map(), { X, Y, hwL, lap } = v;
-  for (let p = 0; p < lap; p++) { const k = Math.floor(X[p] / 16) * 100003 + Math.floor(Y[p] / 16); let L = G.get(k); if (!L) G.set(k, (L = [])); L.push(p); }
+  const G = new Map(), { X, Y, lap } = v, C = 48; // (as far as the widest start reaches to each side)
+  for (let p = 0; p < lap; p++) { const k = Math.floor(X[p] / C) * 100003 + Math.floor(Y[p] / C); let L = G.get(k); if (!L) G.set(k, (L = [])); L.push(p); }
   const zc = (p) => (v.zc ? v.zc[p] : land(X[p], Y[p]));
   const lane = (x, y) => {
     let best = null;
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of G.get((Math.floor(x / 16) + i) * 100003 + Math.floor(y / 16) + j) ?? []) {
-      const o = hwL[p] - Math.hypot(X[p] - x, Y[p] - y);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of G.get((Math.floor(x / C) + i) * 100003 + Math.floor(y / C) + j) ?? []) {
+      const o = alongside(v, p, x, y, 0);
       if (o > 0 && (!best || o > best.off)) best = { off: o, z: zc(p) };
     }
     return best;

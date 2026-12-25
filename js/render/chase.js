@@ -26,7 +26,7 @@ import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfield
 import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems } from './mtsacProps.js';
 import { GROUND_COL } from './aerialWorld.js';
 import { placeBlockSteps } from './aerialBuildings.js';
-import { structureSteps, dayStructureSteps, builtOn, buildsInScrub, clearHouses, structItems } from './structures.js';
+import { structureSteps, dayStructureSteps, builtOn, buildsInScrub, clearHouses, clearRoads, structItems } from './structures.js';
 import { buildFieldSteps, fieldItems } from './aerialFields.js';
 import { cleanVenueOfSteps } from './venueModel.js';
 import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
@@ -164,7 +164,7 @@ export class ChaseView {
   /** @type {import('./aerialFields.js').Raised[]} a venue's raised fields, by aerialFields.js */ raised = [];
   /** @type {{ k: number, ox: number, oy: number } | undefined} */ placed;
   mk = 1;
-  /** @type {Map<Feature, number>} */ millSide = new Map();
+  /** by the lap meter each is at @type {Map<number, number>} */ millSide = new Map();
   /** @type {Proj | null} */ focusP = null;
   /** @type {Record<string, HTMLCanvasElement[]> | null} */ spr = null;
   /** @type {number | undefined} */ glowE; // the sun's glow, eased
@@ -193,6 +193,7 @@ export class ChaseView {
     /** @type {Map<number, boolean> | undefined} fanOK()'s answers */ this._fanM = undefined;
     /** all that is built on the course (structures.js) @type {import('./solids.js').Structure[]} */ this.structs = [];
     /** the houses around it (OpenStreetMap), those clear of it @type {number[][] | undefined} */ this.houses = undefined;
+    /** and the roads (clearRoads) @type {any[][] | undefined} */ this.roads = undefined;
     /** whether a map point is in one of them @type {(x: number, y: number) => boolean} */ this.builtAt = () => false;
     /** whether what is built there is made (builtSteps) */ this.stood = false;
     /** the meshes of what is built there, made before the race (aheadSteps.js), of the first so many of structs
@@ -248,7 +249,7 @@ export class ChaseView {
       const ok = (sd) => [0, 6, 12].every((o) =>
           { const r = (p + o) % lap, [x, y] = out(r, sd, hwL[r] + 10); return clear(x, y, 4); });
       const side = ok(1) || !ok(-1) ? 1 : -1;
-      this.millSide.set(f, side);
+      this.millSide.set(p, side);
       millAt.push(out(q, side, hwL[q] + 10));
     }
     this.buckets = Array.from({ length: Math.ceil(lap / 8) + 1 }, () => []);
@@ -302,7 +303,7 @@ export class ChaseView {
       yield* cleanVenueOfSteps(this);
     }
     const osm = !course.track && !course.indoor ? lidarOf(course.id)?.osm : null;
-    if (osm) this.houses = clearHouses(this, osm.blds);
+    if (osm) { this.houses = clearHouses(this, osm.blds); this.roads = clearRoads(this, osm.roads, landOf(this)); }
   }
   /** all that is built there (structures.js), once it is planted, if that wasn't done ahead of the race @returns {Generator<unknown, void>} */
   *builtSteps() {

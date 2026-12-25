@@ -82,6 +82,24 @@ export function buildsInScrub(v, list) {
   v.scrub = { x0, y0, nx, ny, H };
 }
 
+/** The roads around a course (OpenStreetMap), a bridge of theirs that would stand in its way (a big race's start can be 80 m
+ * across) laid on the ground instead. @param {View} v @param {any[][]} roads [kind, lanes, bits (2: a bridge), x, y, ...]
+ * @param {(x: number, y: number) => number} land @returns {any[][]} */
+export function clearRoads(v, roads, land) {
+  return roads.map((r) => {
+    if (!(r[2] & 2)) return r;
+    const n = r.length, z0 = land(r[3], r[4]), z1 = land(r[n - 2], r[n - 1]);
+    for (let k = 3; k + 3 < n; k += 2) {
+      const m = Math.ceil(Math.hypot(r[k + 2] - r[k], r[k + 3] - r[k + 1]) / 4) || 1;
+      for (let i = 0; i <= m; i++) {
+        const x = r[k] + ((r[k + 2] - r[k]) * i) / m, y = r[k + 1] + ((r[k + 3] - r[k + 1]) * i) / m;
+        for (let p = 0; p < v.lap; p += 2) if (alongside(v, p, x, y, 5) > 0 && Math.max(z0, z1) - land(v.X[p], v.Y[p]) < 3) return [...r.slice(0, 2), r[2] & ~2, ...r.slice(3)];
+      }
+    }
+    return r;
+  });
+}
+
 /** The houses around a course (OpenStreetMap) that stand clear of it: one mapped over it (a finish tent, a stand, a footprint
  * a few meters out) was a wall across the way. @param {View} v @param {number[][]} blds @returns {number[][]} */
 export function clearHouses(v, blds) {
@@ -283,6 +301,18 @@ function lodgeFrame(v) {
   const s = v.sc.track.D - 48, a = v.at(s);
   return { x: a.x, y: a.y, tx: a.tx, ty: a.ty, z: v.z(s) };
 }
+/**
+ * How far inside the course's edge (and m more) a point is, by the course's lap meter p; under 0: outside. Square to its
+ * way: a big race's start is 80 m across, and by the distance alone it reached as far back behind the line, where nobody
+ * runs, so what stands there was left out. (10 m behind the line are kept clear.)
+ * @param {{ X: ArrayLike<number>, Y: ArrayLike<number>, TX: ArrayLike<number>, TY: ArrayLike<number>, hwL: ArrayLike<number>, sc: { track: { offset: number } } }} v
+ * @param {number} p @param {number} x @param {number} y @param {number} m
+ */
+export function alongside(v, p, x, y, m) {
+  const dx = x - v.X[p], dy = y - v.Y[p], tx = v.TX[p], ty = v.TY[p], l = dx * tx + dy * ty;
+  return l > 2.5 + m || l < -(p - v.sc.track.offset >= 0 && p - v.sc.track.offset < 2 ? 10 : 2.5 + m) ? -1 : v.hwL[p] + m - Math.abs(dx * ty - dy * tx);
+}
+
 /** the longest stretch of u0..u1 (at least `min`) whose ground, out from w0 to w1, no stretch of the course comes over
  * (raced further than a lap the course swings the stadium over the Gauntlet) @param {View} v @param {ReturnType<typeof placer>} P
  * @param {Span} at @param {number} min @returns {[number, number] | null} */
@@ -296,7 +326,7 @@ function clearRun(v, P, { u: [u0, u1], w: [w0, w1] }, min) {
     let c = true;
     for (let w = w0; w <= w1 + 1.9 && c; w += 2) {
       const [x, y] = P(u, Math.min(w, w1), 0);
-      for (const p of near) if ((X[p] - x) ** 2 + (Y[p] - y) ** 2 < (hwL[p] + 2.5) ** 2) c = false;
+      for (const p of near) if (alongside(v, p, x, y, 2.5) > 0) c = false;
     }
     ok.push(c);
   }
@@ -318,11 +348,14 @@ const SKIN = ['#e0b48e', '#c48a5e', '#8d5a3a', '#f0c8a4'];
 function* rake(S, P, { u: [u0, u1], w0, front, banks, rise, seats, salt, back = 0, full }, ground) {
   const T = 0.85, WALK = 2.2, STEP = 1.1, rows = /** @type {{ w: number, h: number, bank: number }[]} */ ([]);
   const depth = banks.reduce((a, n) => a + n * T, 0) + (banks.length - 1) * WALK;
+  // (its foot in the lowest ground it stands on)
+  let base = -1.5;
+  for (let u = u0; u < u1 + 4; u += 4) for (let w = w0; w < w0 + depth + 4; w += 4) base = Math.min(base, ground(Math.min(u, u1), Math.min(w, w0 + depth)) - 0.5);
   // high enough that no land shows through its rows
   /** @param {number} f @param {number} r */
   const lay = (f, r) => {
     rows.length = 0;
-    const prof = [[w0, -1.5], [w0, f]];
+    const prof = [[w0, base], [w0, f]];
     let w = w0, h = f;
     banks.forEach((n, b) => {
       if (b) { w += WALK; prof.push([w, h]); h += STEP; prof.push([w, h]); }
@@ -339,16 +372,16 @@ function* rake(S, P, { u: [u0, u1], w0, front, banks, rise, seats, salt, back = 
   }
   const { prof, h: top } = lay(f, r), w1 = w0 + depth;
   S.cur.foot.push([[u0, w0], [u1, w0], [u1, w1], [u0, w1]].map(([u, w]) => { const p = P(u, w, 0); return [p[0], p[1]]; }));
-  drawn(S, P, u0, u1, [...prof, [w1, -1.5]], (k) => (k === 0 ? CONC_LT : k % 2 ? CONC : CONC_DK), { cap: CONC });
+  drawn(S, P, u0, u1, [...prof, [w1, base]], (k) => (k === 0 ? CONC_LT : k % 2 ? CONC : CONC_DK), { cap: CONC });
   // a wall up each side, over the rows' ends, and along the back
-  const side = [[w0 - 0.1, -1.5], [w0 - 0.1, f + 1]];
+  const side = [[w0 - 0.1, base], [w0 - 0.1, f + 1]];
   let rowAt = 0;
   banks.forEach((n, b) => { const a = rows[rowAt], z = rows[rowAt + n - 1]; if (b) side.push([a.w, a.h + 1]); side.push([z.w + T, z.h + 1]); rowAt += n; });
-  side.push([w1 + 0.15, top + 1], [w1 + 0.15, -1.5]);
+  side.push([w1 + 0.15, top + 1], [w1 + 0.15, base]);
   for (const u of [u0 - 0.3, u1]) drawn(S, P, u, u + 0.3, side, CONC_LT);
   const cap = side.slice(1, -1), over = (/** @type {number} */ w) => { let k = 0; while (k < cap.length - 2 && cap[k + 1][0] < w) k++; const [a, b] = [cap[k], cap[k + 1]]; return a[1] + ((b[1] - a[1]) * clamp(w - a[0], 0, b[0] - a[0])) / (b[0] - a[0] || 1); };
   for (const [u, sg] of [[u0 - 0.3, -1], [u1 + 0.3, 1]]) {
-    joints(S, (w, h, o) => P(u + sg * o, w, h), w0 - 0.1, w1 + 0.15, -1.5, (w) => over(w) - 0.25);
+    joints(S, (w, h, o) => P(u + sg * o, w, h), w0 - 0.1, w1 + 0.15, base, (w) => over(w) - 0.25);
     for (let k = 0; k + 1 < cap.length; k++) { // its coping, a paler edge along the top
       const [a, b] = [cap[k], cap[k + 1]], q = [[a[0], a[1] - 0.25], [b[0], b[1] - 0.25], b, a].map(([w, h]) => P(u + sg * 0.03, w, h));
       S.face(sg > 0 ? q.reverse() : q, WHITE);
@@ -433,13 +466,13 @@ function* westStand(S, v, P, ground) {
   if (!run) return;
   const [u0, u1] = run, mid = (u0 + u1) / 2, half = (u1 - u0) / 2, W0 = 30.75, W1 = 50.5;
   S.begin('stand', 'grandstand');
-  let hi = -Infinity;
-  for (let u = u0; u <= u1; u += 1.5) for (let w = W0; w <= W1; w += 1.5) hi = Math.max(hi, ground(u, w));
+  let hi = -Infinity, lo = -2;
+  for (let u = u0; u <= u1; u += 1.5) for (let w = W0; w <= W1; w += 1.5) { const g = ground(u, w); hi = Math.max(hi, g); lo = Math.min(lo, g - 0.6); }
   const { top: D, w1 } = yield* rake(S, P, { u: run, w0: 9, front: 2.6, banks: [9, 13], rise: 0.42, seats: [['#7a2f3c', '#8b8d90', '#7a2f3c'], ['#c3c8cc']], salt: 801, back: hi + 0.9, full: 0.5 }, ground);
   // the field house under and behind it, its deck level with the top row
   const HOUSE = [u0 - 0.3, u1 + 0.3, w1 + 0.1, W1];
   const n0 = S.cur.faces.length, o = P(0, 0, 0), q = P(0, 1, 0);
-  box(S, P, [...HOUSE, -2, D - 0.7], BRICK, { top: CONC });
+  box(S, P, [...HOUSE, lo, D - 0.7], BRICK, { top: CONC });
   // (less its side against the stand's back, never seen: without a graphics card it was drawn over the seats)
   S.cur.faces = S.cur.faces.filter((f, k) => k < n0 || (q[0] - o[0]) * f.n[0] + (q[1] - o[1]) * f.n[1] > -0.9);
   box(S, P, [HOUSE[0] - 0.25, HOUSE[1] + 0.25, w1 + 0.1, W1 + 0.25, D - 0.75, D], CONC_LT);
@@ -559,8 +592,11 @@ function footbridge(S, v, land) {
     const L = Math.max(9.4, v.hw(q) + 3);
     return !!clearRun(v, placer(place(q)), { u, w: sd < 0 ? [-L - w1, -L - w0] : [L + w0, L + w1] }, u[1] - u[0] - 0.1);
   };
+  // which way a side's stair goes down: back the way the runners come, or on, or (2) straight out from the road, where a
+  // big race's start is on that ground
+  const way = (/** @type {number} */ q, /** @type {number} */ sd) => (room(q, sd, [-15, 2], 0.5, 3.1) ? -1 : room(q, sd, [-2, 15], 0.5, 3.1) ? 1 : room(q, sd, [-1.5, 1.5], 0.5, 14) ? 2 : 0);
   let s = -1;
-  for (let d = 0; d <= 80 && s < 0; d += 4) for (const q of [at + d, at - d]) if (s < 0 && [-1, 1].every((sd) => room(q, sd, [-15, 2], 0.5, 3.1))) s = q;
+  for (let d = 0; d <= 80 && s < 0; d += 4) for (const q of [at + d, at - d]) if (s < 0 && way(q, -1) && way(q, 1)) s = q;
   if (s < 0) return;
   const F = place(s), z = F.z, P = placer(F), L = Math.max(9.4, v.hw(s) + 3);
   const ground = (/** @type {number} */ u, /** @type {number} */ w) => { const [x, y] = P(u, w, 0); return land(x, y) - z; };
@@ -587,12 +623,13 @@ function footbridge(S, v, land) {
     joints(S, (a, h, o) => P(a, sd * (L - 1 - o), h), -1.7, 1.7, g, () => top - 0.4);
     box(S, P, [-1.8, 1.8, Math.min(sd * (L + 0.2), sd * (L + 3.1)), Math.max(sd * (L + 0.2), sd * (L + 3.1)), top - 0.4, top], CONC_LT, { top: path });
     cover([[-1.8, sd * (L - 1)], [1.8, sd * (L - 1)], [1.8, sd * (L + 3.1)], [-1.8, sd * (L + 3.1)]]);
-    // the stair, beside the road, back the way the runners come
-    const w = sd * (L + 1.65), f = stair(S, P, { u: -1.8, w, du: -1, dw: 0, top, wide: 2, base: g }, ground);
-    S.cur.ends.push({ p: P(f[0] - 0.2, f[1], f[2]), to: 'ground' });
-    cover([[-1.8, w - 1.4], [-1.8, w + 1.4], [f[0] - 1, w + 1.4], [f[0] - 1, w - 1.4]]);
-    const banks = room(s, sd, [-5, 5], 0, 27);
-    railing(S, [P(1.7, sd * (L + 0.3), top), P(1.7, sd * (L + 3), top), ...(banks ? [] : [P(-1.7, sd * (L + 3), top)])], STEEL);
+    // the stair, beside the road
+    const to = way(s, sd), go = to === 2 ? 0 : to, w = sd * (L + 1.65), f = stair(S, P, go ? { u: 1.8 * go, w, du: go, dw: 0, top, wide: 2, base: g } : { u: 0, w: sd * (L + 3.1), du: 0, dw: sd, top, wide: 2, base: g }, ground);
+    S.cur.ends.push({ p: P(f[0] + 0.2 * go, f[1] + (go ? 0 : 0.2 * sd), f[2]), to: 'ground' });
+    cover(go ? [[1.8 * go, w - 1.4], [1.8 * go, w + 1.4], [f[0] + go, w + 1.4], [f[0] + go, w - 1.4]] : [[-1.4, w], [1.4, w], [1.4, f[1] + sd], [-1.4, f[1] + sd]]);
+    const banks = !!go && room(s, sd, [-5, 5], 0, 27);
+    if (!go) for (const e of [-1.7, 1.7]) railing(S, [P(e, sd * (L + 0.3), top), P(e, sd * (L + 3), top)], STEEL);
+    else railing(S, [P(-1.7 * go, sd * (L + 0.3), top), P(-1.7 * go, sd * (L + 3), top), ...(banks ? [] : [P(1.7 * go, sd * (L + 3), top)])], STEEL);
     if (!banks) continue;
     // the bank the path comes down on, one in four, its sides grassed, to where it meets the ground
     /** @type {number[][]} */ const T = [];
@@ -630,7 +667,11 @@ function summitTower(S, v, land, s) {
 /** The shade shelter by the tower (video 9:30): a flat roof on four posts, 8 m by 4. @param {Solids} S @param {View} v
  * @param {Land} land @param {number} s */
 function shadeRoof(S, v, land, s) {
-  const a = v.at(s), off = [9, 14, 20, -9, -14, -20].find((o) => clearRun(v, placer({ ...a, z: 0 }), { u: [-5, 5], w: [Math.sign(o) * v.hw(s) + o - 2.4, Math.sign(o) * v.hw(s) + o + 2.4] }, 9.9));
+  let a = v.at(s);
+  const spot = () => [9, 14, 20, -9, -14, -20, 30, -30, 42, -42].find((o) => clearRun(v, placer({ ...a, z: 0 }), { u: [-5, 5], w: [Math.sign(o) * v.hw(s) + o - 2.4, Math.sign(o) * v.hw(s) + o + 2.4] }, 9.9));
+  let off = spot();
+  // (raced from up there, its start is all the summit: behind the line)
+  if (!off && s > 25) { s -= 25; a = v.at(s); off = spot(); }
   if (!off) return;
   const [x, y] = v.side(a, Math.sign(off) * v.hw(s) + off), P0 = placer({ x, y, tx: a.tx, ty: a.ty, z: 0 }), g = [];
   for (const u of [-4, 4]) for (const w of [-2, 2]) { const p = P0(u, w, 0); g.push(land(p[0], p[1])); }
@@ -666,8 +707,8 @@ function scoreboard(S, v, land, s) {
  * windows and a door, a tiled roof with its two slopes, eaves and gables. @param {Solids} S @param {View} v
  * @param {{ at: number }} f @param {Land} land */
 function mill(S, v, f, land) {
-  const F = millFrame(v, f), P = placer(F), L = 7.5, Wd = 9, Hw = 6.5, Hr = 9.6, sd = F.side;
-  const Q = (/** @type {number} */ u, /** @type {number} */ w, /** @type {number} */ h) => P(u, sd * w, h);
+  const F = millFrame(v, f), L = 7.5, Wd = 9, Hw = 6.5, Hr = 9.6, sd = F.side;
+  const P = placer(F), Q = (/** @type {number} */ u, /** @type {number} */ w, /** @type {number} */ h) => P(u, sd * w, h);
   let g = 0;
   for (const u of [-L, 0, L]) for (const w of [0, Wd]) { const p = Q(u, w, 0); g = Math.min(g, land(p[0], p[1]) - F.z); }
   S.begin('mill', `mill@${f.at}`).foot.push([[-L, 0], [L, 0], [L, Wd], [-L, Wd]].map(([u, w]) => { const p = Q(u, w, 0); return [p[0], p[1]]; }));
@@ -690,8 +731,11 @@ function mill(S, v, f, land) {
 }
 /** where a mill stands, and which side of the course @param {View} v @param {{ at: number }} f @returns {Frame & { side: number }} */
 export function millFrame(v, f) {
-  const side = v.millSide.get(/** @type {any} */ (f)) ?? 1, s0 = f.at + 2, c = v.at(s0), o = side * (v.hw(s0) + 5.5);
-  return { x: c.x + c.ty * o, y: c.y - c.tx * o, tx: c.tx, ty: c.ty, z: v.z(s0) - 0.3, side };
+  const side = v.millSide.get(Math.round(v.lapPos(f.at))) ?? 1, s0 = f.at + 2, c = v.at(s0), o = side * (v.hw(s0) + 5.5);
+  const F = { x: c.x + c.ty * o, y: c.y - c.tx * o, tx: c.tx, ty: c.ty, z: v.z(s0) - 0.3, side };
+  // (up a slope, set as high as its uphill side needs: its stone foot was under the bank there)
+  if (v.gnd) for (const u of [-7.5, 0, 7.5]) for (const w of [0, 9]) { const p = placer(F)(u, side * w, 0); F.z = Math.max(F.z, v.landZ(p[0], p[1]) - 0.9); }
+  return F;
 }
 
 /** A bridge the course runs over: a stone parapet with a rail over it along each edge (what passes under goes in behind it, Traffic.under), all of its length (it is centered on `at`,

@@ -1466,7 +1466,7 @@ export class GroundGL {
    * drawn: the job (buildJobs.js osmGeom), or null where there are none */
   osmJob() {
     const v = this.v, G = /** @type {Ground} */ (v.gnd), osm = lidarOf(v.sc.course.id)?.osm;
-    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }]) : null;
+    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }]) : null;
   }
 
   /** the field's color at a world point, d meters from the course's edge, w of it woods @param {number} x

@@ -20,8 +20,9 @@ import { check, faults, placeOf } from './structcheck.mjs';
 /** the cross country courses */
 export const OPEN = COURSES.filter((c) => !c.track && !c.indoor);
 
-/** a course's behind view with all that stands on it, no page needed @param {any} course @param {{ div?: string, meters?: number }} [o] */
-export async function viewOf(course, { div = 'colM', meters } = {}) {
+/** a course's behind view with all that stands on it, no page needed @param {any} course @param {{ div?: string, meters?: number, teams?: number }} [o]
+ *   teams: 30, the biggest field there is: the more runners, the wider the start, and what it sweeps over */
+export async function viewOf(course, { div = 'colM', meters, teams = 30 } = {}) {
   const warn = console.warn;
   if (hasLidar(course.id)) {
     console.warn = () => { /* the aerial photo, which there is no page for */ };
@@ -29,7 +30,7 @@ export async function viewOf(course, { div = 'colM', meters } = {}) {
     for (let i = 0; i < 3000 && lidarPending(course.id); i++) await new Promise((r) => setTimeout(r, 5));
     console.warn = warn;
   }
-  const f = makeField(new RNG(3), { divKey: div, nTeams: 8 });
+  const f = makeField(new RNG(3), { divKey: div, nTeams: teams });
   const race = new Race({ course, divKey: div, distance: meters ?? raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: 3 });
   const v = Object.create(ChaseView.prototype), aerial = aerialWorld(course, v);
   v.sc = { race, track: race.track, course, theme: course.theme, treeKinds: [course.theme.trees], follow: race.runners[0], timeScale: 1 };
@@ -45,7 +46,7 @@ export function structuresOf(v) {
   const near = (/** @type {number[]} */ xy, /** @type {number} */ m) => { for (let k = 0; k + 1 < xy.length; k += 2) for (let p = 0; p < v.lap; p += 8) if (Math.hypot(v.X[p] - xy[k], v.Y[p] - xy[k + 1]) < m) return true; return false; };
   if (osm) {
     (v.houses ?? []).forEach((b) => { const i = osm.blds.indexOf(b); if (near(b.slice(1), 250)) L.push({ ...bldSolids([b], land, i)[0], name: `house ${i}`, wound: true }); });
-    osm.roads.forEach((r, i) => { if ((r[2] & 2) && near(r.slice(3), 400)) for (const s of roadGeom({ roads: [r] }, land).bridges) L.push({ ...s, name: `road bridge ${i}`, wound: true }); });
+    (v.roads ?? osm.roads).forEach((r, i) => { if ((r[2] & 2) && near(r.slice(3), 400)) for (const s of roadGeom({ roads: [r] }, land).bridges) L.push({ ...s, name: `road bridge ${i}`, wound: true }); });
   }
   return L;
 }

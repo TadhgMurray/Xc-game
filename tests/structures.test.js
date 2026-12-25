@@ -12,7 +12,7 @@ import path from 'node:path';
 
 const { raceDistance } = await import('../js/data/courses.js');
 const { Solids } = await import('../js/render/solids.js');
-const { OPEN } = await import('../tools/structures.mjs');
+const { OPEN, viewOf } = await import('../tools/structures.mjs');
 const { check, faults } = await import('../tools/structcheck.mjs');
 
 const TOOL = fileURLToPath(new URL('../tools/structures.mjs', import.meta.url));
@@ -44,16 +44,19 @@ test('Mt. SAC has its stands, its bridge over Lot L, its tower and its scoreboar
   const A = await audits();
   for (const m of [raceDistance(/** @type {any} */ (OPEN.find((c) => c.id === 'mtsac')), 'hsB'), 5000, 6000, 8000, 10000]) {
     const names = new Set(A[`mtsac@${m}`].map((q) => q.name));
-    for (const n of ['grandstand', 'east bleachers', 'footbridge over Lot L', 'gauntlet wall 0', 'summit tower', 'summit shade', 'scoreboard']) assert.ok(names.has(n), `${m} m: no ${n}`);
+    // (the biggest field's 10K starts on the ground the bleachers stand on)
+    for (const n of ['grandstand', 'east bleachers', 'footbridge over Lot L', 'gauntlet wall 0', 'summit tower', 'summit shade', 'scoreboard']) assert.ok(names.has(n) || (m === 10000 && n === 'east bleachers'), `${m} m: no ${n}`);
   }
+  const few = await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === 'mtsac')), { meters: 10000, teams: 8 });
+  assert.ok(few.structs.some((/** @type {any} */ q) => q.name === 'east bleachers'), 'a small field leaves them room');
 });
 
 /** What of B stands off its place in A (the same course raced over another distance): further from where one of its kind
- * stands there than the course's own line has moved, and 3 m. (Not the houses and road bridges around it: they stand where
+ * stands there than the course's own line has moved, and 3 m. (Not the buildings and road bridges around it: they stand where
  * the map has them, and only those near the line are listed.) @param {any[]} A @param {any[]} B @param {number[][]} la @param {number[][]} lb */
 function strayed(A, B, la, lb) {
   const moved = Math.max(...la.map(([x, y], i) => Math.hypot(lb[i][0] - x, lb[i][1] - y))) * 1.1 + 3;
-  return B.filter((q) => q.mid && !/^(house|road bridge) /.test(q.name) && !A.some((a) => a.kind === q.kind && a.mid && Math.hypot(a.mid[0] - q.mid[0], a.mid[1] - q.mid[1]) <= moved)).map((q) => q.name);
+  return B.filter((q) => q.mid && !/^(house|road bridge|building) /.test(q.name) && !A.some((a) => a.kind === q.kind && a.mid && Math.hypot(a.mid[0] - q.mid[0], a.mid[1] - q.mid[1]) <= moved)).map((q) => q.name);
 }
 test('every structure stands in the same place whatever the distance raced', async () => {
   const A = await audits(), bad = [];
