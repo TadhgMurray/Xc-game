@@ -181,15 +181,18 @@ export class GpuQuant {
     this.lut = new Uint8Array(512 * 512 * 4);
     this.built = false; this.dirty = false; /** @type {number | undefined} */ this.bAt = undefined;
     this.lutUp = false;
-    // the table's rows a new sprite color changed since the last upload (only those go up: the span from the first to
-    // the last of them was often most of the table, half a megabyte a frame while new sprites were being made)
-    this.rowDirty = new Uint8Array(512); this.rows = /** @type {number[]} */ ([]);
+    /** the table's cells new sprite colors changed since they last went up (x, y each): set to "leave it" on the GPU by a
+     * point each (syncLut). Sent as rows of the table, they were up to 400 KB a frame while new sprites were being made */
+    this.cells = new Uint16Array(512); this.nCells = 0;
+    /** @type {WebGLProgram | null} */ this.prC = null; /** @type {WebGLBuffer | null} */ this.cellBuf = null;
+    /** @type {WebGLFramebuffer | null} */ this.lutFBO = null;
     q.onKeep = (rgb) => { // a sprite's color: its cell is left as it is
       if (!this.built) return; // build() reads keepBits at the end
       const i = cellOf(rgb) * 4;
       if (this.lut[i + 3]) {
-        this.lut[i + 3] = 0; const y = i >> 11; // (a row: 512 cells of 4)
-        if (!this.rowDirty[y]) { this.rowDirty[y] = 1; this.rows.push(y); }
+        this.lut[i + 3] = 0;
+        if (this.nCells * 2 === this.cells.length) { const was = this.cells; this.cells = new Uint16Array(was.length * 2); this.cells.set(was); }
+        this.cells[this.nCells * 2] = (i >> 2) & 511; this.cells[this.nCells++ * 2 + 1] = i >> 11; // (a row: 512 cells of 4)
         this.dirty = true;
       }
     };
@@ -216,26 +219,47 @@ export class GpuQuant {
     this.built = true; this.dirty = true; this.lutUp = false; // (all of it goes up)
     return true;
   }
-  /** Upload any dirty palette LUT rows to texture unit 1. */
+  /** the table on the GPU as it is here: all of it once, then the cells changed. The art pass's program, buffer and
+   * canvas are bound after it, as render has them. */
   syncLut() {
     if (!this.dirty) return;
     const gl = this.gl;
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    if (!this.lutUp) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 512, 512, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.lut); this.lutUp = true; }
-    else {
-      const R = this.rows.sort((a, b) => a - b);
-      for (let k = 0; k < R.length;) {
-        let e = k;
-        while (e + 1 < R.length && R[e + 1] <= R[e] + 8) e++;
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, R[k], 512, R[e] - R[k] + 1, gl.RGBA, gl.UNSIGNED_BYTE,
-            this.lut.subarray(R[k] * 2048, (R[e] + 1) * 2048));
-        k = e + 1;
-      }
-    }
-    for (const y of this.rows) this.rowDirty[y] = 0;
-    this.rows.length = 0;
+    if (!this.lutUp) {
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 512, 512, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.lut); this.lutUp = true;
+    } else if (this.nCells) this.drawCells();
+    this.nCells = 0;
     this.dirty = false;
+  }
+  /** the cells changed drawn onto the table, a point each: only their alpha, to 0 */
+  drawCells() {
+    const gl = this.gl, V = this.cells.subarray(0, this.nCells * 2);
+    if (!this.prC) {
+      const pr = (this.prC = /** @type {WebGLProgram} */ (gl.createProgram()));
+      gl.attachShader(pr, this.sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_PointSize=1.0;gl_Position=vec4((p+0.5)/256.0-1.0,0.0,1.0);}'));
+      gl.attachShader(pr, this.sh(gl.FRAGMENT_SHADER, 'void main(){gl_FragColor=vec4(0.0);}'));
+      gl.bindAttribLocation(pr, 1, 'p'); // (0: the art pass's triangle's)
+      gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('cells link');
+      this.cellBuf = gl.createBuffer(); this.lutFBO = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.lutFBO);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.lutTex, 0);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.lutFBO);
+    gl.viewport(0, 0, 512, 512);
+    gl.useProgram(this.prC);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.cellBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, V, gl.STREAM_DRAW);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.UNSIGNED_SHORT, false, 0, 0);
+    gl.colorMask(false, false, false, true);
+    gl.drawArrays(gl.POINTS, 0, this.nCells);
+    gl.colorMask(true, true, true, true);
+    gl.disableVertexAttribArray(1);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.useProgram(this.pr);
   }
   /**
    * The pass run once, unseen, before the first frame (Scene.warmUp): its first run (the shaders made ready for it, the
