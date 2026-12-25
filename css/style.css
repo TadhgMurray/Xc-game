@@ -268,6 +268,17 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .ticker div:last-child { color: #fff; border-left-color: #fff; }
 .ticker div.ev-player { border-left-color: var(--flag); }
 .ticker div.ev-win { border-left-color: #fff; background: var(--flag); color: #fff; }
+.my-coach .chips { gap: 6px; } .my-coach .chip { padding-inline: 10px; font-size: 14px; } .my-coach p { margin: 6px 0 0; font-size: 14px; }
+/* planning a race on the start sheet (js/ui/racePlan.js) */
+.linkbtn { background: none; border: 0; padding: 10px 0; min-height: 40px; color: inherit; font: 600 15px/1.2 var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.rplan-prof { display: block; width: 100%; padding: 0; border: 3px solid var(--ink); background: #0c0d0c; cursor: crosshair; } .rplan-prof canvas { display: block; width: 100%; height: 84px; }
+.rp-f { padding: 8px 0 2px; font-size: 15px; } .rp-f .chips { gap: 5px; margin-top: 5px; } .rp-f .chip { padding-inline: 10px; font-size: 14px; } .rplan p { margin: 8px 0 0; font-size: 14px; }
+/* your coach's call as you go by (js/ui/myCoach.js): the ticker's place, while it's up; the race's questions come first */
+.coach-call { position: absolute; left: 12px; bottom: calc(var(--console-h, 150px) + 10px); max-width: min(460px, calc(100vw - 24px)); background: var(--board); color: #fff; border-left: 4px solid var(--gold); padding: 7px 12px 8px; font: 600 16px/1.3 var(--text); pointer-events: none; animation: tick .3s steps(3) both; }
+.coach-call b { color: var(--gold); margin-right: 4px; }
+.hud:has(.coach-call) .ticker { display: none; }
+@media (max-height: 520px) { .coach-call { top: 62px; bottom: auto; max-width: min(300px, 36vw); font-size: 14px; } } /* a phone held sideways: up in the corner, clear of your runner */
+@media (max-width: 760px) { .hud:has(.moment) .coach-call, .hud:has(.board:not(.hidden-sm)) .coach-call { display: none; } }
 /* a moment (sim/moments.js): the race asks, above the console on the right; it goes by itself */
 .moment { position: absolute; right: 12px; bottom: calc(var(--console-h, 150px) + 10px); width: min(340px, calc(100vw - 24px)); z-index: 3; background: var(--board); border-left: 4px solid var(--gold); box-shadow: 3px 3px 0 0 #070a14; padding: 8px 10px 10px 12px; animation: tick .3s steps(3) both; }
 /* on a laptop's screen the question reaches the board's last row, whoever is behind you: that row waits */
@@ -443,6 +454,21 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .res-hero .place { font: 400 clamp(104px, 14vw, 168px)/.72 var(--lcd); letter-spacing: 0; text-shadow: 5px 5px 0 var(--flag); }
 .res-hero .place sup { font: 400 .3em/1 var(--lcd); vertical-align: top; position: relative; top: .1em; margin-left: 4px; text-shadow: none; }
 .res-hero .time { font: 400 clamp(46px, 5.6vw, 68px)/.9 var(--lcd); font-variant-numeric: tabular-nums; color: var(--led); }
+.chute { background: var(--board); color: #fff; padding: 16px 18px 18px; border-left: 6px solid var(--gold); }
+.chute h3 { font-size: 26px; }
+.chute p { margin: 6px 0 12px; }
+.chute p:last-child { margin-bottom: 0; }
+.chute .says { display: flex; flex-wrap: wrap; gap: 10px 12px; }
+.startlist .said { font-style: italic; }
+.rp-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.rp-offer p { margin: 0; flex: 0 1 auto; }
+.rp-offer b { display: block; font: 400 26px/1.1 var(--lcd); }
+.replay { position: fixed; inset: 0; z-index: 20; background: var(--board); }
+.rp-say { position: absolute; left: 12px; top: 12px; margin: 0; max-width: calc(100% - 24px); background: rgba(21, 27, 46, .88); color: #fff; padding: 8px 12px; font-weight: 600; z-index: 2; }
+.rp-say b { color: var(--gold); margin-right: 6px; }
+.rp-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; justify-content: center; gap: 10px; padding: 10px 10px calc(14px + env(safe-area-inset-bottom)); background: var(--board); border-top: 3px solid var(--board3); }
+.rp-bar .btn { padding-inline: 14px; white-space: nowrap; }
+.rp-bar .btn.on { background: var(--flag); color: #fff; }
 .res-hero .again-note { margin: 10px 0 0; color: var(--dim); }
 .res-hero .muted { color: var(--dim); margin-top: 6px; }
 .podium { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; background: var(--paper); padding: 2px 12px; --bw: 2px; }

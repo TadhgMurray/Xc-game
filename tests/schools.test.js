@@ -135,7 +135,7 @@ test('school attributes: success raises them, failure lets prestige slip, and ev
   const adj = {};
   const title = S.schoolSeason(adj, { name: 'Test U', prestige: 70, facilities: 1, season: { team: 1, conf: 1, best: 3, aa: 3 } });
   assert.ok(title.dp >= 2, 'a national title: prestige up two or three');
-  assert.ok(title.lines.some((t) => /prestige rose from 70/.test(t) && /won the NCAA Championships/.test(t)), title.lines.join(' | '));
+  assert.ok(title.lines.some((t) => /prestige rose from 70/.test(t) && /the team title at the NCAA Championships/.test(t)), title.lines.join(' | '));
   assert.equal(title.da, 1); assert.equal(title.dl, 1);
   assert.ok(title.lines.some((t) => /academics and campus life up/.test(t)));
   // success banked toward facilities: an upgrade once there's enough

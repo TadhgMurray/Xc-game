@@ -236,3 +236,16 @@ test('coach mode: a name is made over years, not four seasons, and calls wear th
   assert.ok(gains[0] > 0 && gains.every((g, i) => i === 0 || g < gains[i - 1]), `call gains ${gains}`);
   assert.ok(p.interest < 0.4, `six calls: ${p.interest}`);
 });
+
+test('coach mode: a runner who quits in a workout week is left out of its notes, and the week moves on', async () => {
+  const CO = await import('../js/game/coaching.js');
+  const row = (id, o) => ({ id, avg: 70, target: 70, feel: '', fs: '', tone: '', faded: 0, shape: null, trend: null, ...o });
+  const rows = [row('a', { tone: 'good' }), row('gone', { tone: 'good' }), row('b', { faded: 1 }), row('gone2', { faded: 1 })];
+  const d = /** @type {any} */ ({ roster: [{ id: 'a' }, { id: 'b' }], tw: { s: 1, w: 2, groups: { v: { key: 'vo2', rows } } } });
+  // the page's own lookup: a name not on the roster throws
+  const name = (id) => { assert.ok(d.roster.some((x) => x.id === id), `${id} is not on the roster`); return id; };
+  const out = CO.workoutNotes(d, name).map((l) => l.t);
+  assert.equal(out.length, 2);
+  assert.match(out[0], /: a was flying\.$/);
+  assert.equal(out[1], 'b faded on Tuesday.');
+});

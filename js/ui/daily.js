@@ -6,6 +6,7 @@ import { forecastLines, forecastShort } from '../sim/weather.js';
 import { drawMap } from '../render/overview.js';
 import { preloadChase } from '../render/scene.js';
 import { warmWorkers } from '../render/buildPool.js';
+import { aheadOf, stopAhead } from '../render/ahead.js';
 import { loadLidar } from '../render/lidar.js';
 import { countTry, dailyOn, dayName, dayOf, dayStart, shareText, streak, tries, tryOn, tryText } from '../game/daily.js';
 import { sameRace } from '../game/ghost.js';
@@ -55,6 +56,7 @@ export function dailyPage(app) {
   if (!c) { app.home(); return; }
   const race = dailyRace(d), mine = tryOn(today), run = streak(today), { days, best } = tries(), before = days.filter((x) => x[0] !== today).slice(0, 7);
   loadLidar(c.id); preloadChase(); warmWorkers();
+  aheadOf(/** @type {any} */ (c), race.D, race.runners.length); // (its ground begun while you read)
   const fc = race.forecast;
   bandPage(app, {
     crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Race of the day', screen: 'daily', style: 'display:grid;gap:30px', bandStyle: courseLook(c),
@@ -80,6 +82,7 @@ export function dailyPage(app) {
 
 /** @param {App} app @param {Daily} d @param {Race} race @param {{ last: LastRun | null }} [rerun] */
 function start(app, d, race, rerun) {
+  stopAhead(); // (the race makes the rest itself)
   const back = () => dailyPage(app), counts = !tryOn(d.day);
   /** @param {{ place: number, time: number | null } | null} P */
   const count = (P) => { if (counts) countTry(d.day, { place: P?.place ?? 0, of: race.runners.length, time: P?.time ?? null }); };
