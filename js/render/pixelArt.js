@@ -51,6 +51,8 @@ class Pix {
     this.w = Math.max(1, Math.ceil(w));
     this.h = Math.max(1, Math.ceil(h));
     this.d = new Uint32Array(this.w * this.h);
+    /** @type {Uint16Array | undefined} the last thick line over each pixel, by its number (line) */ this.by = undefined;
+    this.nBy = 0;
   }
   /** @param {number} x @param {number} y @param {number} c */
   set(x, y, c) { x |= 0; y |= 0; if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.d[y * this.w + x] = c; }
@@ -62,13 +64,23 @@ class Pix {
    */
   line([x0, y0, x1, y1], wd, col) {
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))), r = wd / 2;
-    const at = typeof col === 'function' ? col : () => col;
-    for (let i = 0; i <= n; i++) {
+    const at = typeof col === 'function' ? col : () => col, { w, h, d } = this;
+    if (wd <= 1.2) {
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, x = Math.round(x0 + (x1 - x0) * t), y = Math.round(y0 + (y1 - y0) * t);
+        if (x >= 0 && y >= 0 && x < w && y < h) d[y * w + x] = at(x, y, 0);
+      }
+      return;
+    }
+    // from the last of it back, a pixel once painted left: what painting it all in order ends as, each shaded once
+    const by = (this.by ??= new Uint16Array(w * h)), id = ++this.nBy, a = Math.floor(-r), b = Math.ceil(r), r2 = r * r + 0.3;
+    for (let i = n; i >= 0; i--) {
       const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
-      if (wd <= 1.2) { this.set(Math.round(x), Math.round(y), at(Math.round(x), Math.round(y), 0)); continue; }
-      for (let dx = Math.floor(-r); dx <= Math.ceil(r); dx++) for (let dy = Math.floor(-r); dy <= Math.ceil(r); dy++) {
-        const px = Math.round(x + dx), py = Math.round(y + dy);
-        if (dx * dx + dy * dy <= r * r + 0.3) this.set(px, py, at(px, py, clamp(dx / Math.max(0.5, r), -1, 1)));
+      for (let dx = b; dx >= a; dx--) for (let dy = b; dy >= a; dy--) {
+        if (dx * dx + dy * dy > r2) continue;
+        const px = Math.round(x + dx), py = Math.round(y + dy), k = py * w + px;
+        if (px < 0 || py < 0 || px >= w || py >= h || by[k] === id) continue;
+        by[k] = id; d[k] = at(px, py, clamp(dx / Math.max(0.5, r), -1, 1));
       }
     }
   }
@@ -85,7 +97,9 @@ class Pix {
     const { w, h, d } = this, out = d.slice();
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x;
-      if (d[i] && ((!this.get(x - sx, y) && sx) || !this.get(x, y - sy))) out[i] = dark;
+      if (!d[i]) continue;
+      const a = x - sx, b = y - sy;
+      if ((sx && (a < 0 || a >= w || !d[y * w + a])) || b < 0 || b >= h || !d[b * w + x]) out[i] = dark;
     }
     this.d = out;
   }
@@ -278,6 +292,11 @@ function limbsOf(px, P, barkAt, twig) {
   }
 }
 
+/** the end of hash() (sceneryShared.js): its three numbers already mixed and added @param {number} v */
+function hash3(v) {
+  v = Math.imul(v ^ (v >>> 13), 1274126177); v ^= v >>> 16;
+  return (v >>> 0) / 4294967296;
+}
 /**
  * The crown: clumps from the front back (a pixel once written is left, the same picture as
  * painting them back to front), then sky through the holes with a branch in the bigger gaps.
@@ -292,26 +311,55 @@ function crown(px, P, sunDir) {
       i) => ({ x: X(q[0]), y: Y(q[1]), r: Math.max(1.2, q[2] * h), i,
           s: ((q[0] - P.cx) * lx - (q[1] - ccy) * ly) / crx }));
   clumps.sort((a, b) => b.s - a.s);
-  const done = new Uint8Array(w * h), sy = P.kind === 'eucalyptus' ? 1.3 : 1.08;
+  // (thousands of pixels a tree, and several trees a frame at speed: the hashes of a row's and a pixel's place are
+  // worked out here, as hash() has them, and a sine only where the edge could still go either way; skip: from a pixel
+  // painted, how far on the next one that may not be is, 0 for one not painted)
+  const skip = new Uint16Array(w * h), out = px.d, sy = P.kind === 'eucalyptus' ? 1.3 : 1.08, salt = P.salt;
+  const cx0 = X(P.cx), cy0 = Y(ccy), wide = crx * h;
+  const s0 = Math.imul(salt, 2246822519), s5 = Math.imul(salt + 5, 2246822519), s6 = Math.imul(salt + 6, 2246822519);
   for (const c of clumps) {
-    const pal = hash(c.i, 3, P.salt) < P.altK ? colB : colA, ph = hash(c.i, 4, P.salt) * TAU;
+    const pal = hash(c.i, 3, salt) < P.altK ? colB : colA, ph = hash(c.i, 4, salt) * TAU, r = c.r;
+    const cp = Math.cos(ph), sp = Math.sin(ph), cp2 = Math.cos(ph * 2), sp2 = Math.sin(ph * 2);
     // the ragged edge only needs working out in a ring: well inside is leaf, well outside isn't
-    const rIn = Math.max(0, c.r * 0.74 - 0.55), rOut = c.r * 1.26 + 0.55;
-    /** is (x, y) past the clump's ragged edge? @param {number} d2 @param {number[]} p [x, y, dx, dy] */
-    const ragged = (d2, [x, y, dx, dy]) => {
-      const a = Math.atan2(dy, dx);
-      const rr = c.r * (1 + 0.16 * Math.sin(a * 5 + ph) + 0.1 * Math.sin(a * 9 + ph * 2)) + (hash(x, y,
-          P.salt) - 0.5) * 1.1;
-      return d2 > rr * rr;
-    };
-    for (let y = Math.max(0, Math.floor(c.y - c.r * 1.25)); y <= Math.min(h - 1, c.y + c.r * 1.25); y++) {
-      for (let x = Math.max(0, Math.floor(c.x - c.r * 1.25)); x <= Math.min(w - 1, c.x + c.r * 1.25); x++) {
-        const dx = x - c.x, dy = (y - c.y) * sy, d2 = dx * dx + dy * dy;
-        if (done[y * w + x] || d2 > rOut * rOut || (d2 > rIn * rIn && ragged(d2, [x, y, dx, dy]))) continue;
-        const loc = (dx * lx + dy * ly) / c.r, cr = ((x - X(P.cx)) * lx + (y - Y(ccy)) * ly) / (crx * h);
-        let t = 2.1 + loc * 1.25 + cr * 0.9 + (hash(x >> 1, y >> 1, P.salt + 5) - 0.5) * 0.7 + b2(x, y) * 0.55;
-        if (hash(x, y, P.salt + 6) < 0.05) t += 1.2; // a leaf catching the light
-        px.set(x, y, pal[clamp(Math.round(t), 0, 4)]); done[y * w + x] = 1;
+    const rIn = Math.max(0, r * 0.74 - 0.55), rOut = r * 1.26 + 0.55, in2 = rIn * rIn, out2 = rOut * rOut;
+    const x0 = Math.max(0, Math.floor(c.x - r * 1.25)), x1 = Math.min(w - 1, c.x + r * 1.25);
+    for (let y = Math.max(0, Math.floor(c.y - r * 1.25)); y <= Math.min(h - 1, c.y + r * 1.25); y++) {
+      const dy = (y - c.y) * sy, dy2 = dy * dy, row = y * w, hy = Math.imul(y, 668265263);
+      const hy5 = (Math.imul(y >> 1, 668265263) + s5) | 0, crY = (y - cy0) * ly, locY = dy * ly;
+      if (dy2 > out2) continue;
+      for (let x = x0; x <= x1; x++) {
+        const on = skip[row + x];
+        if (on) {
+          let e = x + on;
+          while (e <= x1 && skip[row + e]) e += skip[row + e];
+          skip[row + x] = e - x;
+          if (e > x1) break;
+          x = e;
+        }
+        const dx = x - c.x, d2 = dx * dx + dy2;
+        if (d2 > out2) continue;
+        const hx = (Math.imul(x, 374761393) + hy) | 0;
+        if (d2 > in2) {
+          const e = (hash3((hx + s0) | 0) - 0.5) * 1.1, d = Math.sqrt(d2);
+          if (d > r * 1.2601 + e) continue;
+          if (d > r * 0.7399 + e) {
+            // the sines of 5 and 9 times the angle by multiplying its cosine and sine up: as good but for the last
+            // digits, so what is that close to the edge is worked out the long way
+            const c1 = dx / d, s1 = dy / d, c2 = c1 * c1 - s1 * s1, s2 = 2 * c1 * s1, c4 = c2 * c2 - s2 * s2, s4 = 2 * c2 * s2;
+            const c8 = c4 * c4 - s4 * s4, s8 = 2 * c4 * s4;
+            const q = r * (1 + 0.16 * ((s4 * c1 + c4 * s1) * cp + (c4 * c1 - s4 * s1) * sp) +
+              0.1 * ((s8 * c1 + c8 * s1) * cp2 + (c8 * c1 - s8 * s1) * sp2)) + e;
+            if (d > q + 1e-6) continue;
+            if (d > q - 1e-6) {
+              const a = Math.atan2(dy, dx), rr = r * (1 + 0.16 * Math.sin(a * 5 + ph) + 0.1 * Math.sin(a * 9 + ph * 2)) + e;
+              if (d2 > rr * rr) continue;
+            }
+          }
+        }
+        const loc = (dx * lx + locY) / r, cr = ((x - cx0) * lx + crY) / wide;
+        let t = 2.1 + loc * 1.25 + cr * 0.9 + (hash3((Math.imul(x >> 1, 374761393) + hy5) | 0) - 0.5) * 0.7 + b2(x, y) * 0.55;
+        if (hash3((hx + s6) | 0) < 0.05) t += 1.2; // a leaf catching the light
+        out[row + x] = pal[clamp(Math.round(t), 0, 4)]; skip[row + x] = 1;
       }
     }
   }

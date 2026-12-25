@@ -322,6 +322,26 @@ test('lobby chat: one short clean line at a time, never during a race, and a los
   g.setMe({ ready: true }); H.start(2);
   now += 5000;
   assert.ok(!g.say('mid race') && !H.say('mid race'));
+  // (but in a guillotine race those out of it have the rest to watch, and can talk)
+  H.reopen(); H.setSetup({ ...SETUP, cuts: 'standard' }); g.setMe({ ready: true }); H.start(3);
+  now += 5000;
+  assert.ok(g.say('good luck')); assert.equal(H.chat.at(-1).t, 'good luck'); assert.equal(g.lobby.chat.at(-1).t, 'good luck');
+  now += 5000;
+  assert.ok(H.say('and you')); assert.equal(g.lobby.chat.at(-1).t, 'and you');
+});
+
+test('someone who comes to watch once a race is on can ask the host for it, and do nothing else', () => {
+  const net = memNet(); now = 1000;
+  const H = host(net), g = guest(net, 'g1');
+  tickAll(H, g); g.setMe({ ready: true });
+  const { rid } = H.start(5), heard = [];
+  H.on('input', (pid, inp) => heard.push([pid, inp.resync]));
+  const w = guest(net, 'late'); tickAll(H, w);
+  w.sendInput(P.encodeInput(rid, { surge: true }));
+  assert.deepEqual(heard, []);
+  w.sendInput(P.encodeInput(rid, { resync: true }));
+  assert.deepEqual(heard, [['late', true]]);
+  assert.ok(!H.list().some((p) => p.pid === 'late'), 'and is not in the race');
 });
 
 test('each player has a connection dot: a round trip, or quiet', () => {
@@ -420,6 +440,21 @@ test('races with only the people in them: no computer runners, team scores by un
   // an older game that doesn't know the field builds another race, and the check says so
   const old = buildMpRace({ ...SETUP, field: 'inv' }, H(2, ['red', 'blue']));
   assert.notEqual(raceCheck(old), raceCheck(two));
+});
+
+test('several called Player 1: told apart, and the same on every device', () => {
+  const net = memNet(), P1 = (/** @type {string} */ name = 'Player 1') => ({ me: { name, kit: 'blue' } });
+  const H = host(net, 'hhhh', P1()), a = guest(net, 'aaaa', P1()), b = guest(net, 'bbbb', P1('Player 2')), c = guest(net, 'cccc', P1());
+  pass(4000, H, a, b, c);
+  const names = (/** @type {{ pid: string, name: string }[]} */ l) => l.map((p) => p.pid + ' ' + p.name).sort();
+  const want = ['aaaa Player 3', 'bbbb Player 2', 'cccc Player 4', 'hhhh Player 1'];
+  assert.deepEqual(names(H.list()), want);
+  for (const g of [a, b, c]) assert.deepEqual(names(g.lobby.pl), want);
+  let sent = 0; const say = H.changed.bind(H); H.changed = () => { sent++; say(); };
+  pass(4000, H, a, b, c); assert.equal(sent, 0, 'nothing said again while nobody changes');
+  c.say('hello'); pass(2000, H, a, b, c); assert.equal(H.chat.at(-1).nm, 'Player 4');
+  c.setMe({ name: 'Cara' }); a.setMe({ ready: true }); b.setMe({ ready: true }); c.setMe({ ready: true }); pass(3000, H, a, b, c);
+  assert.deepEqual(names(H.start(7).players), ['aaaa Player 3', 'bbbb Player 2', 'cccc Cara', 'hhhh Player 1']);
 });
 
 for (const [kind, start] of RELAYS) test(`${kind}: the relay: a directory room takes more people than a race room, and lists only those with a listing`, { skip: typeof WebSocket !== 'function' && 'no WebSocket in this Node' }, async () => {

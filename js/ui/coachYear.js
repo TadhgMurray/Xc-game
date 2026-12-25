@@ -16,6 +16,7 @@ import * as CR from '../game/careerRelay.js';
 import { onPage, lineHtml, logHtml, plural, BIG, or, bandPage, panel } from './pageKit.js';
 import { sgn } from './careerPanels.js';
 import { results } from './results.js';
+import { runOut } from './runOut.js';
 
 export { sgn };
 
@@ -88,11 +89,11 @@ function raceDay(app, g, job, nav) {
 function go(app, g, { race, e, plan, watch }, nav) {
   e.lastPlan = plan.k;
   const rc = C.prepRace(g, race, plan), after = () => afterRace(app, g, race, nav);
-  if (!watch) { race.simulateToEnd(0.25); settleRace(g, race); return results(app, race, { mode: 'coach', focusId: 'me', onContinue: after, continueLabel: 'Continue' }); }
+  if (!watch) { void runOut(app, race).then(() => { settleRace(g, race); results(app, race, { mode: 'coach', focusId: 'me', onContinue: after, continueLabel: 'Continue' }); }); return; }
   if (!rc) throw new Error('nobody to coach in this race');
   const who = plan.k === 'follow' && rc.plan.whoName ? ` ${rc.plan.whoName}` : '';
   const coach = { id: 'me', left: () => rc.calls, call: (/** @type {'push' | 'settle'} */ type) => C.callOrder(g, race, type), intro: `${shortName(e.c.ath)}, ${PLANS[plan.k].label.toLowerCase()}${who}. ${C.CALLS} calls.` };
-  runRace(app, { race, mode: 'coach', coach, onEnd: () => settleRace(g, race), onDone: after, continueLabel: 'Continue', onQuit: () => { race.simulateToEnd(0.25); after(); } });
+  runRace(app, { race, mode: 'coach', coach, onEnd: () => settleRace(g, race), onDone: after, continueLabel: 'Continue', onQuit: () => { void runOut(app, race).then(after); } });
 }
 /** @param {App} app @param {Coach} g @param {{ job: import('../game/coach.js').Job, race: CoachRace }} o @param {Nav} nav */
 function relayDay(app, g, { job, race }, nav) {
@@ -105,8 +106,8 @@ function relayDay(app, g, { job, race }, nav) {
       <div class="btn-row"><button class="btn go" data-go="watch" ${BIG}>Watch the relay</button><button class="btn" data-go="sim">Simulate it</button></div>`,
   });
   onPage({ sel: '[data-go]', click: (b) => {
-    if (b.dataset.go === 'watch') runRace(app, { race, onEnd: () => settleRace(g, race), onDone: after, continueLabel: 'Continue', onQuit: () => { race.simulateToEnd(0.25); after(); } });
-    else { race.simulateToEnd(0.25); settleRace(g, race); results(app, race, { onContinue: after, continueLabel: 'Continue' }); }
+    if (b.dataset.go === 'watch') runRace(app, { race, onEnd: () => settleRace(g, race), onDone: after, continueLabel: 'Continue', onQuit: () => { void runOut(app, race).then(after); } });
+    else void runOut(app, race).then(() => { settleRace(g, race); results(app, race, { onContinue: after, continueLabel: 'Continue' }); });
   } });
 }
 /** @param {App} app @param {Coach} g @param {CoachRace} race @param {Nav} nav */

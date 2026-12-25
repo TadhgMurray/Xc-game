@@ -322,7 +322,7 @@ export const setCareerOwner = (id) => { careerOwner = (id ?? '') || null; };
  * @param {{ mode?: string, device?: string | null, at?: number }} [o]
  */
 export function noteRace(race, { mode = 'quick', device = null, at = now() } = {}) {
-  if (!race || race._prof) return [];
+  if (!race || race._prof || race.cuts) return [];
   race._prof = true;
   const humans = race.runners.filter((r) => r.isPlayer && r.time != null && r.place);
   if (!humans.length) return [];

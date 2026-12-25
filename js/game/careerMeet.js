@@ -157,6 +157,13 @@ function fieldOpts(c, meet) {
 export function buildMeet(c, meet, { more = [], players = [] } = {}) {
   // your next event (see track.js)
   if (meet.track) return W.applyWarmup(c, applyRaceHurt(c, T.buildTrackRace(c, meet)));
+  return W.applyWarmup(c, applyRaceHurt(c, RV.tagRace(c, Object.assign(new Race(meetSetup(c, meet, { more, players })), { cseed: c.seed }))));
+}
+/**
+ * A cross country meet's race, all but built: who runs, where and how far.
+ * @param {Career} c @param {Meet} meet @param {{more?:{c:Career, rng:RNG}[], players?:string[]}} [o]
+ */
+export function meetSetup(c, meet, { more = [], players = [] } = {}) {
   const rng = new RNG(c.seed + c.season * 1009 + c.wi * 31 + 7);
   const divKey = divFor(c.tier, c.sex), course = courseFor(meet.course);
   const dist = meet.champDist && c.sex === 'M' ? 10000 : raceDistance(course, divKey);
@@ -168,11 +175,10 @@ export function buildMeet(c, meet, { more = [], players = [] } = {}) {
   addRivals(c, meet, include, rng, { divKey, level, strength: opts.strength ?? null, myTeam: team, more });
   hooks.field?.(c, meet, include, { divKey, team }); // friends in a league (league.js)
   const field = makeField(rng, { divKey, level, ...fieldShape(c, meet, include), ...opts });
-  const race = new Race({
+  return {
     course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: humans,
     scoring: scoringFor(c.tier), meetName: meet.name, forecast: meetForecastFor(c, meet) ?? undefined,
-  });
-  return W.applyWarmup(c, applyRaceHurt(c, RV.tagRace(c, Object.assign(race, { cseed: c.seed }))));
+  };
 }
 
 // how many more teams, from where, and who is already in

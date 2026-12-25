@@ -366,15 +366,18 @@ export function outline(px, w, h, k = 0.62) {
 export function outlineInto(px, w, h, out, k = 0.62, box = null) {
   if (!box && out !== px) out.set(px.length === w * h ? px : px.subarray(0, w * h));
   const bx0 = box ? box[0] : 0, by0 = box ? box[1] : 0, bx1 = box ? box[2] : w, by1 = box ? box[3] : h;
-  const T = inkFor(k), TR = T[0], TG = T[1], TB = T[2];
+  const T = inkFor(k), TR = T[0], TG = T[1], TB = T[2], w1 = w - 1, h1 = h - 1;
   for (let y = by0, o = 0; y < by1; y++) for (let x = bx0, i = y * w + x; x < bx1; x++, i++, o++) {
-    if (px[i] >>> 24) { if (box) out[o] = px[i]; continue; }
+    const p = px[i];
+    if (p >>> 24) { if (box) out[o] = p; continue; }
     // the first of left, right, below and above that is drawn (tried in turn, with no array made a pixel)
+    const l = x > 0 ? px[i - 1] : 0, r = x < w1 ? px[i + 1] : 0, d = y < h1 ? px[i + w] : 0, u = y > 0 ? px[i - w] : 0;
+    if (!(l | r | d | u)) continue; // (nothing by it, as by most)
     let v = 0;
-    if (x > 0 && px[i - 1] >>> 24) v = px[i - 1];
-    else if (x < w - 1 && px[i + 1] >>> 24) v = px[i + 1];
-    else if (y < h - 1 && px[i + w] >>> 24) v = px[i + w];
-    else if (y > 0 && px[i - w] >>> 24) v = px[i - w];
+    if (l >>> 24) v = l;
+    else if (r >>> 24) v = r;
+    else if (d >>> 24) v = d;
+    else if (u >>> 24) v = u;
     if (!v) continue;
     out[o] = (0xff000000 | (TB[(v >> 16) & 255] << 16) | (TG[(v >> 8) & 255] << 8) | TR[v & 255]) >>> 0;
   }

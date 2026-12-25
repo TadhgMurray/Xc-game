@@ -49,8 +49,8 @@ test('a one-person race runs exactly as it did before multiplayer', () => {
   // dry courses (Mt. SAC as re-laid with its start and finish apart, Balboa as two laps of the Foot Locker nationals loop, Mt. SAC's stadium a true oval,
   // its Valley Loop and Saddle trails as narrow as they are, its line laid on the 2022 NAIP aerial photo, the stadium flat,
   // the Valley Loop run twice on the one path and the way back up the Airstrip a narrow lane down its side, the start
-  // funnelled to the Valley Loop's width by the Airstrip's end)
-  assert.deepEqual(scripted('mtsac', 'hsG', 13), { sum: 87573.299, pt: 1276.046, pp: 50 });
+  // funnelled to the Valley Loop's width by the Airstrip's end, its stadium's track moved 16 m north to where it is)
+  assert.deepEqual(scripted('mtsac', 'hsG', 13), { sum: 87504.131, pt: 1270.18, pp: 46 });
   assert.deepEqual(scripted('balboa', 'colM', 14), { sum: 109113.031, pt: 1559.766, pp: 36 });
 });
 

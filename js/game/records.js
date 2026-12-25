@@ -139,6 +139,31 @@ const REAL_ROWS = [
   ['laeken', 'proW', 9000, 2020, 'Karoline Bjerkeli Grøvdal (Norway)', 'European champion, 2023'],
   ['sunkenmeadow', 'hsB', 5000, 932.3, 'John Gregorek (St. Anthony\'s)', 'Course record'],
   ['sunkenmeadow', 'hsG', 5000, 1012.97, 'Katelyn Tuohy (North Rockland)', 'Course record'],
+  ['yankton', 'colM', 10000, 1806.8, 'Dylan Sprecker (Pittsburg State)', 'Winning time, 2026 NCAA Division II Central Regional'],
+  ['forestakers', 'colM', 8000, 1391.6, 'Abdel Laadjel (Oregon)', 'Winning time, 2025 Big Ten Championships'],
+  ['forestakers', 'colW', 6000, 1171.3, 'Diana Cherotich (Oregon)', 'Winning time, 2025 Big Ten Championships'],
+  ['hopkinton', 'colM', 8000, 1475.22, 'Jake Velazquez (Keene State)', 'Winning time, 2024 NCAA Division III East Regional'],
+  ['hopkinton', 'colW', 6000, 1303.4, 'Rachel Brennan (Gordon)', 'Winning time, 2024 NCAA Division III East Regional'],
+  ['stlawrence', 'colM', 8000, 1505.5, 'Nathan Tassey (Roger Williams)', 'Winning time, 2025 NCAA Division III Mideast Regional'],
+  ['stlawrence', 'colW', 6000, 1281.6, 'Audrey Maclean (Middlebury)', 'Winning time, 2025 NCAA Division III Mideast Regional'],
+  ['whitetail', 'colW', 6000, 1242.2, 'Fiona Smith (St. Benedict)', 'Winning time, 2023 NCAA Division III North Regional'],
+  ['riverside', 'colM', 8000, 1463, 'James Settles (Colorado College)', 'Winning time, 2023 NCAA Division III West Regional'],
+  ['riverside', 'colW', 6000, 1292.8, 'Natalie Bitetti (Claremont-Mudd-Scripps)', 'Winning time, 2023 NCAA Division III West Regional'],
+  ['pomona', 'colM', 8000, 1490, 'Will Shuflit (Colorado College)', 'Winning time, 2025 NCAA Division III West Regional'],
+  ['pomona', 'colW', 6000, 1288, 'Alison Mueller-Hickler (Colorado College)', 'Winning time, 2025 NCAA Division III West Regional'],
+  ['wartburg', 'colM', 8000, 1449.7, 'Christopher Collet (Wartburg)', 'Winning time, 2023 NCAA Division III Midwest Regional'],
+  ['wartburg', 'colW', 6000, 1251.6, 'Lexi Brown (Wartburg)', 'Winning time, 2023 NCAA Division III Midwest Regional'],
+  ['lubbock', 'colM', 10000, 1770.1, 'Dawson Gunn (Colorado Mines)', 'Winning time, 2026 NCAA Division II South Central Regional'],
+  ['slcrac', 'colM', 10000, 1785.3, 'Habtom Samuel (New Mexico)', 'Winning time, 2025 NCAA Division I Mountain Regional'],
+  ['slcrac', 'colW', 6000, 1146.6, 'Jane Hedengren (BYU)', 'Winning time, 2025 NCAA Division I Mountain Regional'],
+  ['rutledge', 'colM', 10000, 1744.3, 'William Amponsah (West Texas A&M)', 'Winning time, 2023 NCAA Division II Championships'],
+  ['rutledge', 'colW', 6000, 1170.1, 'Lindsay Cunningham (Winona State)', 'Winning time, 2023 NCAA Division II Championships'],
+  ['dreampark', 'colM', 8000, 1485.1, 'Peter LaRochelle (Haverford)', 'Winning time, 2023 NCAA Division III Metro Regional'],
+  ['dreampark', 'colW', 6000, 1301.9, 'Dale Leonard (Ramapo)', 'Winning time, 2023 NCAA Division III Metro Regional'],
+  ['kearney', 'hsB', 5000, 892.01, 'Juan Gonzalez (Fremont)', 'Nebraska Class A champion, 2024'],
+  ['kearney', 'hsG', 5000, 1116.4, 'Abigail Burger (Kearney)', 'Nebraska Class A champion, 2024'],
+  ['hartranch', 'hsB', 5000, 893.9, 'Cole Reilly (Washington)', 'South Dakota Class AA champion, 2026'],
+  ['hartranch', 'hsG', 5000, 1026.5, 'Brianna Reilly (Harrisburg)', 'South Dakota Class AA champion, 2026'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
@@ -297,7 +322,7 @@ export function recordRace(race, opts = {}) {
   /** @type {Recorded} */
   const out = { lines: [] };
   race._records = out;
-  if (race.relay) return out;
+  if (race.relay || race.cuts) return out; // (a guillotine race: its own list, game/cutBook.js)
   const res = race.results().filter((x) => x.r.time != null && isFinite(x.r.time));
   if (!res.length) return out;
   const book = loadBook();

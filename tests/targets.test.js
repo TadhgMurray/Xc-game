@@ -100,7 +100,9 @@ test('going with a move calls off a pace or a place, for nothing; staying with t
 });
 test('none that is as good as made: the last to pass is not alongside, and holding your pace is no way to make most of them', () => {
   let n = 0, made = 0;
-  for (const [id, seed, k] of [['vcp', 1, 2], ['vcp', 2, 20], ['vcp', 3, 9], ['mtsac', 3, 9], ['mtsac', 6, 20], ['mtsac', 7, 33]]) {
+  // (enough races that it is how it goes and not the luck of a few: under half are made so, on either course)
+  const RUNS = ['vcp', 'mtsac'].flatMap((id) => [1, 2, 3, 4].flatMap((seed) => [2, 9, 20].map((k) => /** @type {const} */ ([id, seed, k]))));
+  for (const [id, seed, k] of RUNS) {
     const race = makeRace(id, seed, k), P = race.player, T = new Targets(race);
     let last = null;
     while (!race.done && race.t < 4000) {

@@ -48,6 +48,7 @@ function loadAerials(again) {
  * @property {string} [casing]  accepted, not used
  * @property {boolean} [thick]  accepted, not used
  * @property {import('../sim/coachSpot.js').Coach} [coach]  a coach on the course: the spots, and where the coach is
+ * @property {Flag[]} [plan]  the flags of a planned race (js/game/racePlan.js)
  */
 /** @typedef {{ P: (p: Pt) => Pt, at?: (pos: number, lane?: number) => Pt }} Placer */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -609,18 +610,22 @@ function photoOf(id, again, prio = false) {
   }
   return null;
 }
-/** Prefetch course thumbnail images in gentle batches so scrolling reveals loaded art immediately. @param {string[]} ids */
-export function preloadThumbs(ids) {
+/**
+ * The course cards' photographs fetched a few at a time, in the order given, so they are there when their cards are
+ * scrolled to; a card on screen asks for its own at once, and waits behind no more than these few.
+ * @param {string[]} ids @param {() => boolean} live false once they aren't wanted (the page has gone: a race is loading)
+ */
+export function preloadThumbs(ids, live) {
   if (typeof Image === 'undefined') return;
   const queue = ids.filter((id) => PHOTO_MAPS[id] && photos.get(id) === undefined);
-  if (!queue.length) return;
-  let i = 0;
+  /** @type {string[]} */ let going = [];
   const pump = () => {
-    const end = Math.min(queue.length, i + 6);
-    for (; i < end; i++) photoOf(queue[i]);
-    if (i < queue.length) setTimeout(pump, 60);
+    if (!live()) return;
+    going = going.filter((id) => { const im = photos.get(id); return im && !decoded.has(im); });
+    while (going.length < 4 && queue.length) { const id = /** @type {string} */ (queue.shift()); if (photos.get(id) === undefined) { photoOf(id); going.push(id); } }
+    if (queue.length) setTimeout(pump, 50);
   };
-  setTimeout(pump, 40);
+  pump();
 }
 /** venues whose card picture is a map drawn from their LiDAR (land shaded, contours, each tree), no photo being free */
 const RELIEF = new Set(['abbotstown', 'belgrade', 'fukuoka', 'holyrood', 'kololo', 'moesgaard', 'parliament']);
@@ -731,14 +736,25 @@ export function drawMap(el, courseIn, opts = {}) {
   const race = opts.race;
   if (!race) return;
   const { P, at } = base, path = coursePath(course), tr = race.track, u = W < 100 ? 0.75 : 1;
+  // the way from one lap to the next
+  const link = race.plan?.link, pl = race.plan?.placed;
+  const onLink = (/** @type {number} */ i) => (link && pl ? P([(link.X[i] - pl.ox) / pl.k, (pl.oy - link.Y[i]) / pl.k]) : P([0, 0]));
+  if (link) {
+    ctx.lineCap = 'round'; ctx.setLineDash([3 * u, 3.5 * u]); ctx.strokeStyle = '#f5a428'; ctx.lineWidth = 1.8 * u;
+    trace(ctx, 60, (i) => onLink(Math.round((i / 60) * (link.m - 1)))); ctx.stroke(); ctx.setLineDash([]);
+  }
   // on a track, runners sit in their lanes on the drawn oval
   /** @param {Runner} r */
-  const pos = (r) => (at ? at(tr.lapPos(Math.max(0, r.s)), r.l) : P(pointAt(path, tr.lapPos(Math.max(0,
-    r.s)) / course.lap)));
+  const pos = (r) => {
+    const s = Math.max(0, r.s), q = link ? tr.linkAt(s) : -1;
+    if (at) return at(tr.lapPos(s), r.l);
+    return link && q >= 0 ? onLink(Math.min(link.m - 1, Math.round(q))) : P(pointAt(path, tr.lapPos(s) / course.lap));
+  };
   mapField(ctx, race, pos, opts.highlightTeam, u);
+  /** @param {number} p */
+  const lp = (p) => (at ? at(p, 0) : P(pointAt(path, p / course.lap)));
+  if (opts.plan) for (const f of opts.plan) { const [x, y] = pos(/** @type {Runner} */ ({ s: f.s, l: 0 })); flag(ctx, x, y, 12 * u, f.k); }
   if (opts.coach) {
-    /** @param {number} p */
-    const lp = (p) => (at ? at(p, 0) : P(pointAt(path, p / course.lap)));
     mapCoach(ctx, opts.coach, lp, race.teams[opts.coach.teamId]?.colors ?? ['#fff', '#000'], [u, race.t]);
   }
 }
@@ -797,8 +813,10 @@ function mapField(ctx, race, pos, mine, u) {
  * @property {string} [mute]
  * @property {string} [labelInk]
  * @property {import('../sim/coachSpot.js').Coach} [coach]  a coach on the course: where they'll see the runners go by
+ * @property {Flag[]} [plan]  the flags of a planned race
  */
 /** @typedef {{ start: number, end: number, name: string }} Span */
+/** @typedef {import('../game/racePlan.js').Flag} Flag */
 
 /** the profile's distance, heights, surfaces and sections @param {ProfileOpts} opts */
 function profileOf({ track, course: c }) {
@@ -860,7 +878,24 @@ export function drawProfile(el, opts) {
   /** @param {number} e */
   const Y = (e) => pb.top + (pb.base - pb.top) * (1 - (e - pb.lo) / pb.span);
   if (opts.coach) profileCoach(ctx, opts.coach, [X, pb.top, pb.base]);
+  if (opts.plan) for (const f of opts.plan) { const y = Y(elev(f.s)); flag(ctx, X(f.s), y, Math.min(16, Math.max(9, y - 1)), f.k); }
+  if (opts.race?.cuts) profileCuts(ctx, opts.race.cuts, opts.focus?.s ?? 0, [X, H - bottom]);
   if (opts.race) profileField(ctx, opts.race, opts, [X, Y, D]);
+}
+/** a guillotine race's cuts: a red post at each, gray once it's behind you @param {Ctx} ctx @param {import('../sim/guillotine.js').Cut[]} cuts @param {number} at @param {[(s: number) => number, number]} frame */
+function profileCuts(ctx, cuts, at, [X, foot]) {
+  for (const c of cuts) {
+    const x = Math.round(X(c.s));
+    ctx.fillStyle = c.s < at ? '#6b7390' : '#ff4a3a';
+    ctx.fillRect(x - 1, 2, 2, foot - 2); ctx.fillRect(x - 4, 2, 8, 4);
+  }
+}
+/** a planned race's flag on its pole: red for a surge, green for going home @param {Ctx} ctx @param {number} x @param {number} y its foot @param {number} h @param {'surge' | 'home'} k */
+function flag(ctx, x, y, h, k) {
+  const X = Math.round(x), T = Math.round(y - h), w = Math.round(h * 0.6);
+  ctx.fillStyle = '#10131f'; ctx.fillRect(X - 1, T - 1, 3, h + 1); ctx.fillRect(X, T - 1, w + 2, w + 1);
+  ctx.fillStyle = '#fff'; ctx.fillRect(X, T, 1, h);
+  ctx.fillStyle = k === 'home' ? '#35c46a' : '#ff5a3c'; ctx.fillRect(X + 1, T, w, w - 1);
 }
 /**
  * Where the coach stands, on the profile: a flag at each place the runners go by them (on the

@@ -153,7 +153,7 @@ function cloudDeck(sc, x, [R, w, h], rain) {
  * through. Hazed less than the far line, more than the trees beside the course.
  * @param {XcScene} sc @param {SideState} S @param {number} w @param {number} h
  */
-export function makeMidTrees(sc, S, w, h) {
+export function* midTreeSteps(sc, S, w, h) {
   const [c, x] = sc.canvas(w, h), R = new RNG(sc.seed + 77), th = sc.theme, kind = th.trees;
   const fogK = S.sky === 'fog' ? 0.55 : 0.3;
   /** @type {MidTree} */
@@ -172,6 +172,7 @@ export function makeMidTrees(sc, S, w, h) {
     const r = h * R.range(0.05, 0.11);
     x.beginPath(); x.ellipse(px, h, r * 1.6, r, 0, Math.PI, TAU); x.fill();
   }
+  let n = 0;
   for (let px = 0; px < w; px += R.range(7, 15)) {
     const cv = Math.min(cov(px), cov(px + w)) * 0.5 + 0.5 * cov(px); // fade toward the seam
     if (cv < open && !R.chance(0.08)) continue;
@@ -179,6 +180,7 @@ export function makeMidTrees(sc, S, w, h) {
     const k2 = R.chance(0.1) && kind !== 'palm' ? odd : R.pick(kinds);
     const seed = R.int(0, 1e9);
     wrap(x, w, () => { T.R = new RNG(seed); midTree(T, px, ht, k2); });
+    if (++n % 8 === 0) yield;
   }
   return S.real ? blurCopy(S, c, 0.5 * sc.dpr) : c;
 }

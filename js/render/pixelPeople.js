@@ -5,7 +5,7 @@
 // the same figures as the other styles (runner.js), so falls, dips, hills and barriers still
 // read. Unusual poses (a fall, a dip, a barrier) are baked fresh each frame.
 
-import { computePose, drawRunnerFigure, drawRunnerBack, drawSpectator, drawSpectatorFront, kitFor } from './runner.js';
+import { drawRunnerFigure, drawRunnerBack, drawSpectator, drawSpectatorFront, kitFor } from './runner.js';
 import { bake, frameOf, phaseOf } from './pixel.js';
 import { FineLayer } from './pixelFine.js';
 import { PixelImage } from './pixelImage.js';
@@ -38,9 +38,11 @@ import { drawOf, spritePixels } from './spriteBake.js';
 
 /** runner -> an id for sprite keys, and the sprites they last had by frame of the stride */
 const ids = new WeakMap(), lasts = new WeakMap();
-/** @type {WeakMap<DrawnRunner, { t: number, v: number, code: number }>} the size each runner was last drawn at from behind,
- * its growth a frame, and the sizes and stride frame last planned from */
+/** @type {WeakMap<DrawnRunner, { t: number, v: number, code: number, p: number, w: number }>} the size each runner was last drawn at from behind,
+ * its growth a frame, the sizes and stride frame last planned from, and its stride then and how far that goes a frame */
 const sizes = new WeakMap();
+/** @type {WeakMap<DrawnRunner, string>} the side view's sprite each runner's next ones were last planned from */
+const sides = new WeakMap();
 /** sprites made ahead are kept this many frames for whoever wanted them, and no more than this many pixels of them */
 const AHEAD_FRAMES = 180, AHEAD_PX = 6e6;
 /** a fan's last sprite is let go once it hasn't been drawn for this many frames */
@@ -49,12 +51,14 @@ const FAN_FRAMES = 300;
  * A sprite to make ahead: its cache key and size (fine pixels a meter), box, what it is and supersampling.
  * @typedef {{ key: string, k: number, box: number[], spec: Spec, o: { ss: number, cover: number }, guess?: number, near?: boolean }} Plan guess: 1 if it is less sure to be wanted, near: a fan's, near enough to be drawn in full
  */
-/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], at: number }} Ahead pixels made ahead, and the frame they were made */
+/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], at: number, canvas?: HTMLCanvasElement }} Ahead pixels made ahead (and their canvas, the side view's), and the frame they were made */
 let nextId = 1;
 /** @param {DrawnRunner} r @returns {number} */
 const idOf = (r) => ids.get(r) ?? (ids.set(r, nextId), nextId++);
 /** a runner's next size is planned for this many frames on */
 const SOON = 6;
+/** the stride a frame (radians: 8 poses are a whole one) over which poses are planned frame by frame, and so many frames on */
+const FAST = Math.PI / 8, AHEAD_BY = 4;
 /** some runners wear a headband in their second uniform color (not with a cap) @param {DrawnRunner} r */
 /**
  * Runner sprite sizes come in 12% steps (half as many bakes as the scenery's 6%); each is put
@@ -128,7 +132,7 @@ function spriteWorker() {
 }
 /**
  * a sprite's proxy on a canvas, made the first time it is drawn on a canvas (the 3D picture's texture goes up from the
- * pixels, so in the chase view most never are) @param {Sprite} spr @returns {HTMLCanvasElement}
+ * pixels, so in the chase view most never are) @param {Pick<Sprite, 'canvas' | 'cv' | 'pw' | 'ph'>} spr @returns {HTMLCanvasElement}
  */
 function canvasOf(spr) {
   if (spr.canvas) return spr.canvas;
@@ -200,6 +204,8 @@ export class PixelPeople {
     const t = this.sc.opts?.shared?.tick;
     if (t === undefined || this.mem.btTick !== t) { this.mem.btTick = t; this.mem.bt = 0; }
   }
+  /** a frame's room for making sprites again: before the race, when each is made in a step of its own (ChaseView.rehearse) */
+  fresher() { this.n = 0; this.bt = 0; this.mem.bt = 0; this.big = 0; this.wait = 0; this.layer?.reset(); }
   room() { return this.n < 1 || (this.bt < 1.2 && !((this.mem.bt ?? 0) > 2.4)); }
   /** a figure taller than the view (right by the lens) is left to the plain drawing @param {number} kArt */
   tooBig(kArt) { return kArt > this.art.height * 0.8; }
@@ -246,7 +252,7 @@ export class PixelPeople {
     this.keepPx(cv);
     const dt = performance.now() - t0;
     this.bt += dt; this.mem.bt = (this.mem.bt ?? 0) + dt;
-    return { px, w, h, pp, pw: wc, ph: hc, cv, ox, oy, size: w * h + wc * hc };
+    return { px, w, h, pp, pw: wc, ph: hc, cv, canvas: got?.canvas, ox, oy, size: w * h + wc * hc };
   }
   /**
    * A sprite's pixels (fine) and its proxy's (art pixels): drawn, shaded and outlined, the first two in scratch arrays
@@ -324,6 +330,8 @@ export class PixelPeople {
       if (this.cache.has(p.key) || this.ahead.has(p.key)) continue;
       const a = /** @type {Ahead} */ (this.pixels(p.box, drawOf(p.spec), p.o));
       a.at = this.frameNo;
+      // (the side view puts its sprites on a canvas: made ahead too)
+      if (p.spec.kind === 's') a.canvas = canvasOf({ pw: p.box[0], ph: p.box[1], cv: new PixelImage(p.box[0], p.box[1], a.pp, a.cut) });
       this.ahead.set(p.key, a); this.aheadPx += a.px.length;
     }
     P.length = 0;
@@ -488,25 +496,40 @@ export class PixelPeople {
     if (o.intensity > 1.3) sprint = 1.45;
     else if (o.intensity > 1.08) sprint = 1.22;
     const leanB = Math.round(o.lean / 0.07) * 0.07, down = o.down ?? 0, dip = o.dip ?? 0;
+    const head = 1.12 + Math.max(0, Math.min(0.13, (40 - k) / 150));
+    /** @param {number} at the stride frame @returns {Spec} */
+    const specAt = (at) => ({ kind: 's', k, at, look, kit,
+      pose: { height: look.height, gait: look.gait, arm: look.arm ?? 1, intensity: sprint, lean: leanB, bonk: o.bonk, walk: o.walk },
+      o: { gloves: o.gloves, phase: phaseOf(at), noBib: k < 14, baton: r.baton, head, px: 1 / k, headband: headband(r) } });
     const make = () => {
-      const pose = odd ? poseFn() : computePose(phaseOf(fr),
-          { height: look.height, gait: look.gait, arm: look.arm ?? 1, intensity: sprint, lean: leanB, bonk: o.bonk,
-              walk: o.walk });
+      if (!odd) return this.sprite(boxFor(k, f, 1.8, 2.4), drawOf(specAt(fr)), this.ss(k), key);
+      const pose = poseFn();
       return this.sprite(boxFor(k, f, down ? 4.2 : 1.8, 2.4), (x, X, Y) => {
         x.translate(X, Y); x.scale(k, -k);
         if (down) { x.translate(0, -0.06 * down); x.rotate(-down * 1.45); } else if (dip) x.rotate(-dip * 0.95);
-        const head = 1.12 + Math.max(0, Math.min(0.13, (40 - k) / 150));
         drawRunnerFigure(x, pose, look, kit,
-            { gloves: o.gloves, phase: odd ? o.phase : phaseOf(fr), noBib: k < 14, baton: r.baton, head, px: 1 / k,
+            { gloves: o.gloves, phase: o.phase, noBib: k < 14, baton: r.baton, head, px: 1 / k,
                 headband: headband(r) });
       }, this.ss(k));
     };
     const flags = `${o.bonk ? 1 : 0}${o.walk ? 1 : 0}${o.gloves ? 1 : 0}`;
-    const key = `s${idOf(r)}|${k}|${fr}|${leanB.toFixed(2)}|${sprint}|${flags}|${r.baton ?? ''}`;
+    const pre = `s${idOf(r)}|${k}|`, post = `|${leanB.toFixed(2)}|${sprint}|${flags}|${r.baton ?? ''}`, key = pre + fr + post;
     const teamKey = `${kit.primary}|${kit.secondary}`;
+    // (made ahead: taken whatever room this frame has left, there is nothing left to make)
+    const got = !odd && this.ahead.has(key) ? this.get(key, make, true) : null;
+    if (got) got.k = k;
     const spr = odd ? (this.fresh(make) ?? make()) : this.held(r, { view: 's', fr, k, key, teamKey }, make);
     if (!spr) return false;
     this.put(ctx, spr, x, y, kTrue);
+    // (made in the page's spare time: this one, where another stood in for it, and the next two frames of their stride)
+    if (!odd && (sides.get(r) !== key || !this.cache.has(key)) && this.planning('s')) {
+      sides.set(r, key);
+      const by = this.sc.timeScale >= 16 ? 2 : 1;
+      for (let j = 0; j < 3; j++) {
+        const at = (fr + j * by) % 8, next = pre + at + post;
+        if (this.wanting(next)) this.plan({ key: next, k: k / (j + 1), box: boxFor(k, f, 1.8, 2.4), spec: specAt(at), o: this.ss(k) });
+      }
+    }
     return true;
   }
   /**
@@ -521,8 +544,11 @@ export class PixelPeople {
     let was = sizes.get(r);
     // (how much they grow a frame, smoothed; a jump is a cut of the camera, not growth)
     if (was) { const d = kTrue - was.t; was.v = was.v * 0.7 + (Math.abs(d) < was.t * 0.1 ? d : 0) * 0.3; was.t = kTrue; }
-    else sizes.set(r, (was = { t: kTrue, v: 0, code: -1 }));
+    else sizes.set(r, (was = { t: kTrue, v: 0, code: -1, p: r.phase, w: 0 }));
+    // (how far on the stride goes a frame, smoothed; less than nothing or most of a stride is a jump)
+    { const d = r.phase - was.p; was.p = r.phase; if (d > 0 && d < 5) was.w = was.w ? was.w * 0.7 + d * 0.3 : d; }
     if (!this.planning('b')) return;
+    if (was.w > FAST) { this.planFast([r.phase, was.w], [k, kTrue, was.v], keyAt, specAt); return; }
     // (at 16x and over the stride goes two frames at a time (back): the frame after this one is never asked for)
     const by = (this.sc.timeScale ?? 1) >= 16 ? 2 : 1, n1 = (fr + by) % 8, n2 = (fr + 2 * by) % 8;
     const soon = (kTrue + was.v * SOON) / f, k2 = soon < 1 || this.tooBig(soon) ? k : pband(soon) * f;
@@ -537,6 +563,20 @@ export class PixelPeople {
     };
     next(n1, k, 0); next(n2, k, 1);
     if (k2 !== k) { next(n1, k2, 0); next(n2, k2, 1); next(fr, k2, 1); }
+  }
+  /**
+   * planNext at speed, when a runner is at another pose nearly every frame and passes some by: the pose and the size
+   * they'll be at in each of the next few frames, and no others
+   * @param {number[]} stride the phase and how far it goes a frame @param {number[]} size the size drawn at, the true one and its growth a frame
+   * @param {(at: number, kk: number) => string} keyAt @param {(at: number, kk: number) => Spec} specAt
+   */
+  planFast([phase, w], [k, kTrue, v], keyAt, specAt) {
+    const f = this.f, two = this.sc.timeScale >= 16;
+    for (let j = 1; j <= AHEAD_BY; j++) {
+      const raw = frameOf(phase + w * j), at = two ? raw & ~1 : raw, s = (kTrue + v * j) / f;
+      const kk = s < 1 || this.tooBig(s) ? k : pband(s) * f, key = keyAt(at, kk);
+      if (this.wanting(key)) this.plan({ key, k: kk, box: boxFor(kk, f, 0.95, 2.05), spec: specAt(at, kk), o: this.ss(kk), guess: j > 2 ? 1 : 0 });
+    }
   }
   /** the size band (art pixels a meter) next after kb going up (dir 1) or down (-1) @param {number} kb @param {number} dir */
   nextBand(kb, dir) {

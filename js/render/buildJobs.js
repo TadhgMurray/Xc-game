@@ -9,6 +9,7 @@ import { solveGround, agreeSteps, meshZ } from './ground.js';
 import { gridLodSteps } from './groundLod.js';
 import { treeGeometry } from './lidar.js';
 import { roadGeom, bldGeom, waterGeom } from './chaseRoads.js';
+import { meshOf } from './solids.js';
 
 const S = 13; // numbers a corner (chaseGL.js)
 
@@ -175,13 +176,14 @@ export function* nearField({ X, Y, hwL, lap, wd }, G) {
 /**
  * The roads and buildings around the course (chaseRoads.js) on the one ground as its mesh is drawn.
  * @param {import('./lidar.js').OsmFeat} osm @param {import('./ground.js').Ground} G
- * @returns {Generator<void, { R: ReturnType<typeof roadGeom>, B: ReturnType<typeof bldGeom>, W: ReturnType<typeof waterGeom> | null }>}
+ * @returns {Generator<void, { R: Pick<ReturnType<typeof roadGeom>, 'road' | 'paint' | 'lanes'> & { held: ReturnType<typeof meshOf> }, B: ReturnType<typeof bldGeom>, W: ReturnType<typeof waterGeom> | null }>}
+ *   held: what the bridges are, as a mesh
  */
 export function* osmGeom(osm, G) {
   const hz = (/** @type {number} */ x, /** @type {number} */ y) => meshZ(G, x, y);
-  const R = roadGeom(osm, hz);
+  const { road, paint, lanes, bridges } = roadGeom(osm, hz);
   yield;
-  return { R, B: bldGeom(osm, hz), W: osm.water?.length ? waterGeom(osm.water, hz) : null };
+  return { R: { road, paint, lanes, held: meshOf(bridges, false) }, B: bldGeom(osm, hz), W: osm.water?.length ? waterGeom(osm.water, hz) : null };
 }
 
 /**
@@ -217,7 +219,7 @@ export const JOBS = /** @type {Record<string, (...a: any[]) => Generator<unknown
 /** those the worker makes its own way (async) */
 export const ASYNC = /** @type {Record<string, (...a: any[]) => Promise<any>>} */ ({ photoBytes: photoPixels });
 
-const TN = 17; // numbers a tree (packTrees)
+const TN = 18; // numbers a tree (packTrees)
 /** @param {import('./lidar.js').TreeIn[]} ts */
 function packTrees(ts) {
   const a = new Float64Array(ts.length * TN);
@@ -226,7 +228,7 @@ function packTrees(ts) {
     a[o] = t.x; a[o + 1] = t.y; a[o + 2] = t.z; a[o + 3] = t.h; a[o + 4] = t.base;
     a[o + 5] = t.r[0]; a[o + 6] = t.r[1]; a[o + 7] = t.r[2]; a[o + 8] = t.r[3];
     a[o + 9] = t.near ? 1 : 0; a[o + 10] = t.open ? 1 : 0; a[o + 11] = t.shrub ? 1 : 0; a[o + 12] = t.oak ? 1 : 0;
-    a[o + 13] = t.leafy; a[o + 14] = t.col[0]; a[o + 15] = t.col[1]; a[o + 16] = t.col[2];
+    a[o + 13] = t.leafy; a[o + 14] = t.col[0]; a[o + 15] = t.col[1]; a[o + 16] = t.col[2]; a[o + 17] = t.stem ? 1 : 0;
     o += TN;
   }
   return a;
@@ -236,7 +238,7 @@ function unpackTrees(a) {
   const ts = [];
   for (let o = 0; o < a.length; o += TN) {
     ts.push({ x: a[o], y: a[o + 1], z: a[o + 2], h: a[o + 3], base: a[o + 4], r: /** @type {[number, number, number, number]} */ ([a[o + 5], a[o + 6], a[o + 7], a[o + 8]]),
-      near: !!a[o + 9], open: !!a[o + 10], shrub: !!a[o + 11], oak: !!a[o + 12], leafy: a[o + 13],
+      near: !!a[o + 9], open: !!a[o + 10], stem: !!a[o + 17], shrub: !!a[o + 11], oak: !!a[o + 12], leafy: a[o + 13],
       col: /** @type {[number, number, number]} */ ([a[o + 14], a[o + 15], a[o + 16]]) });
   }
   return ts;

@@ -19,6 +19,7 @@ import { barsOf } from './bars.js';
 import { setHtml, setText } from './patch.js';
 import { reserveLasts, steady } from './steady.js';
 import { splitScreen } from './splitScreen.js';
+import { cutShort, cutPress } from './cutHud.js';
 import { nameOf } from './multiNet.js';
 import { ctrlOf } from './screenTypes.js';
 
@@ -58,9 +59,12 @@ function gaugeOf(race, P) {
 // the one thing worth saying to this player right now, shortest first
 /** @param {Race} race @param {Runner} P @param {string} assist */
 function shortStatus(race, P, assist) {
+  if (P.out) return `Out at cut ${P.out.cut.k}, ${ordinal(P.place)}`;
   if (P.done) return `Finished ${ordinal(P.place)}, ${fmtTime(P.time)}`;
   if (P.fall) return 'Down, getting back up';
   if (P.bonk) return 'Blown up: ease off';
+  const cut = race.cuts ? cutShort(race, P) : '';
+  if (cut) return cut;
   if (assist !== 'none' && race.D - P.s < 25 && P.dipAt == null
     && race.runners.some((q) => q !== P && Math.abs(q.s - P.s) < 2.5)) return 'Close: dip at the line';
   if (assist === 'full' && race.kickFeasible(P) && race.legEnd(P) - P.s < 900 && !ctrlOf(P).surge) return 'Kick now';
@@ -329,8 +333,8 @@ function hudOne(L, i, assist) {
   tank.classList.toggle('low', g.gas < 0.35); tank.classList.toggle('empty', g.gas < 0.08);
   put('.mp-gas', Math.round(g.gas * 100) + '%');
   const m = L.msgs[i], cue = jumpCue(race, P), jt = cue?.text ?? (tapSaid(race, P) || (rollSaid(race, P)?.text ?? '')); // (a jump to time comes first: sim/jumpTiming.js)
-  const st = jt || (m && m.until > performance.now() ? m.text : callSaid(race, P)?.text ?? shortStatus(race, P, assist)), se = at('.mp-st');
-  if (se.dataset.t !== st) { se.dataset.t = st; setHtml(se, st ? statusHtml([`<span>${esc(st)}</span>`]) : ''); }
+  const st = jt || (cutPress(race, P) ?? (m && m.until > performance.now() ? m.text : callSaid(race, P)?.text ?? shortStatus(race, P, assist))), se = at('.mp-st');
+  if (se.dataset.t !== st) { se.dataset.t = st; setHtml(se, st ? statusHtml([`<span${/^\d+ short/.test(st) ? ' class="warn"' : ''}>${esc(st)}</span>`]) : ''); }
   el.classList.toggle('done', P.done);
   for (const b of el.querySelectorAll('[data-mact=follow]')) b.classList.toggle('on', ctrlOf(P).follow);
   groundButton(/** @type {HTMLElement} */ (el), cue, race, P);
@@ -363,12 +367,11 @@ function keysHtml(L) {
 
 /** @param {Race} race @param {Runner[]} locals */
 function doneHtml(race, locals) {
-  const W = race.results().at(0)?.r;
   const rows = locals.map((P) => `<p class="mp-fin"><b style="background:${P.tag}">${esc(nameOf(P))}</b> \
-<span class="lcd">${ordinal(P.place)}</span> <span class="lcd">${fmtTime(P.time)}</span>\
-${P === W ? ' Won it.' : ''}</p>`);
-  const out = race.runners.length - race.finishers.length;
-  return `<div class="card done"><h3>Everyone's in</h3>${rows.join('')}<p>${out} still out on the course.</p>
+<span class="lcd">${ordinal(P.place)}</span> <span class="lcd">${P.out ? `Out at cut ${P.out.cut.k}` : fmtTime(P.time)}</span>\
+${P.place === 1 ? ' Won it.' : ''}</p>`);
+  const out = race.runners.filter((r) => !r.done).length, home = locals.some((P) => !P.out);
+  return `<div class="card done"><h3>${home ? 'Everyone\'s in' : 'You\'re all out'}</h3>${rows.join('')}<p>${race.cuts ? `${out} still running` : `${out} still out on the course`}.</p>
         <div class="btn-row"><button class="btn go" data-o="res">See results</button>\
 <button class="btn" data-o="watch">Watch the rest</button></div></div>`;
 }
