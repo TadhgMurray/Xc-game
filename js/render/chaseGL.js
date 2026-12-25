@@ -416,6 +416,8 @@ export class GroundGL {
   // the sprites' atlas (sprites)
   /** copies of its picture onto the 2D canvas, and flushes, since it was made (js/ui/speedLog.js) */ copies = 0; flushes = 0;
   /** the ground drawn and not yet copied over (only in a test: copyTest.js) */ owed = false;
+  /** what stands still drawn from its faces, worked out once (kept.js; null: drawn afresh, to compare) sky: the haze's color
+   * (hexInt), this frame's @type {{ sky: number } | null} */ kept = { sky: 0 };
   /** the palette pass done here too, a trial (oneGL.js) @type {import('./oneGL.js').OneGL | null} */ one = null;
   /** its number (Entry of) */ id = ++made;
   atlasSz = 2048; atlasH = 2048; fno = 0; spx = 0; sn = 0;

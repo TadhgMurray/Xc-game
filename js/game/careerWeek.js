@@ -9,9 +9,10 @@ import * as Body from './training.js';
 import * as W from './workouts.js';
 import * as R from './recruiting.js';
 import { isIndoor } from './indoor.js';
+import { lifeWeek, therapyCost, pay } from './proLife.js';
 import { CULTURE, distanceFromHome, lifeMorale } from './programs.js';
 import {
-  note, saveCareer, current, program, progMods, thisWeek, coachPlanFor, autoPlan, copyAth, proOffer, endPart,
+  note, saveCareer, current, program, progMods, thisWeek, coachPlanFor, autoPlan, copyAth, proOffer, endPart, meetSkipped,
 } from './career.js';
 
 /**
@@ -58,7 +59,7 @@ const bodyOf = (a) => B.ensureBody(a);
  * @typedef {{gains:Record<string, number>, injured:number, events:string[], body:import('./career.js').Line[],
  *   src?:import('./training.js').WeekResult['src'], injury?:Injury, healed?:boolean, coach?:boolean, fit?:number[], fat?:number[],
  *   workouts?:import('./workouts.js').Workout[], rival?:string}} WeekReport
- * @typedef {{p:number, t:string, f:(a:Athlete) => void, k:Mood, tiers?:Tier[], need?:(a:Athlete) => boolean}} WeekEvent
+ * @typedef {{p:number, t:string, f:(a:Athlete) => void, k:Mood, tiers?:Tier[], camp?:boolean, need?:(a:Athlete) => boolean}} WeekEvent
  */
 /** @param {number} d @returns {(a:Athlete) => void} */
 const cheer = (d) => (a) => { a.morale = clamp(a.morale + d, 0, 1); };
@@ -80,7 +81,7 @@ const EVENTS = [
   },
   {
     p: 0.025, t: 'You spent the week training at altitude.', f: (a) => { Body.liftEnd(a, 0.5); a.fatigue += 0.1; }, k: 'good',
-    tiers: ['pro'],
+    tiers: ['pro'], camp: true,
   },
   { p: 0.03, t: 'The local paper ran a profile on you.', f: cheer(0.06), k: 'good', need: (a) => ovr(a.a) > 66 },
 ];
@@ -105,9 +106,13 @@ export function advanceWeek(c) {
   else trainedWeek(c, rng, mods, report);
   if (a.injury > 0 && !report.workouts) W.careerWeek(c, { week: thisWeek(c), train: null, rng, report, mode: 'rest' });
   report.fit = [before.fit, a.fitness]; report.fat = [before.fat, a.fatigue];
-  const ev = EVENTS.find((x) => (!x.tiers || x.tiers.includes(c.tier)) && (!x.need || x.need(a)) && rng.chance(x.p));
+  // (a pro who runs their own winter pays for a camp instead of being sent to one)
+  const own = !!c.pro && c.part !== 'track';
+  const ev = EVENTS.find((x) => !(own && x.camp) && (!x.tiers || x.tiers.includes(c.tier)) && (!x.need || x.need(a)) && rng.chance(x.p));
   if (ev) { ev.f(a); note(c, ev.t, ev.k); report.events.push(ev.t); }
   collegeLife(c, cp, report);
+  const e = current(c);
+  lifeWeek(c, e?.type === 'meet' && !c.weekOut && !meetSkipped(c, e) ? e.meet : null);
   a.fatigue = clamp(a.fatigue, 0, 1.6); a.fitness = clamp(a.fitness, 0, 1.3); a.morale = clamp(a.morale, 0, 1);
   // (indoor weeks marked: the indoor and outdoor calendars both count from week 1, and the form chart finds races by week)
   const t = c.part === 'track' ? { t: /** @type {const} */ (1), ...(isIndoor(c) ? { i: /** @type {const} */ (1) } : {}) } : {};
@@ -285,7 +290,7 @@ function rehab(c, report) {
     const cost = physioCost(c);
     a.morale = clamp(a.morale - cost.morale, 0, 1);
     a.fatigue = clamp(a.fatigue + cost.fat, 0, 1.6);
-    if (cost.cash) b.spent = (b.spent ?? 0) + cost.cash;
+    if (cost.cash) { b.spent = (b.spent ?? 0) + cost.cash; pay(c, cost.cash); }
   }
   inj.plans = { ...inj.plans, [plan]: (inj.plans?.[plan] ?? 0) + 1 };
   B.rehabWeek(a, { tier: c.tier, miles: c.plan.miles });
@@ -519,6 +524,8 @@ export function returnEarly(c) {
 // What physical therapy costs: a week's campus-job (or part-time job) pay before you turn pro, money after.
 /** @param {Career} c */
 export function physioCost(c) {
+  const own = therapyCost(c);
+  if (own) return own;
   if (c.tier !== 'pro') return { text: 'extra shifts at your job, so more tired', cash: 0, morale: 0.03, fat: 0.04 };
   if (proOffer(c).sponsored) return { text: '$450 a week, half paid by your club', cash: 225, morale: 0.01, fat: 0 };
   return { text: '$450 a week', cash: 450, morale: 0.04, fat: 0 };
