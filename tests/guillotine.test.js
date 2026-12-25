@@ -184,3 +184,27 @@ test('guillotine: those a cut has gone without are not counted as in it still', 
   for (let i = 0; i < 40 && c.over < 84; i++) { race.step(0.25); if (race.runners.filter((r) => !r.done).length > c.keep) { late++; assert.equal(stillIn(race), c.keep); } }
   assert.ok(late, 'some were still on their way to the line');
 });
+
+test('guillotine: several on one screen: a line that fits a narrow panel, first when it matters, and the winner is who won', async () => {
+  const { cutShort, cutPress } = await import('../js/ui/cutHud.js'), { buildMpRace, fieldSize } = await import('../js/ui/quickMulti.js');
+  const setup = /** @type {any} */ ({ kind: 'xc', place: 'mtsac', div: 'hsB', ev: 0, field: 'dual', weather: 'live', seed: 3, cuts: 'standard' });
+  const people = ['red', 'blue'].map((kit, i) => ({ pid: `local${i}`, name: `Person ${i ? 'B' : 'A'}`, kit, level: 'star', str: 'allround' }));
+  const race = /** @type {any} */ (buildMpRace(setup, people));
+  assert.equal(fieldSize(setup, people), race.runners.length);
+  const said = new Set();
+  while (!race.done) {
+    race.step(0.25);
+    const list = race.standings(); // (a runner a cut has gone without has the place on the board that the panel says)
+    assert.equal(new Set(list).size, race.runners.length);
+    for (const r of race.runners) {
+      if (race.beaten(r)) assert.ok(Math.abs(list.indexOf(r) + 1 - r.curPlace) <= 1);
+      const c = race.nextCut(r), short = cutShort(race, r), press = cutPress(race, r);
+      if (short) said.add(short);
+      if (press) assert.ok(r.curPlace > c.keep && c.s - r.s < 250 && press === short);
+    }
+  }
+  assert.ok([...said].some((s) => /^\d+ short, \d+ m$/.test(s)) && [...said].some((s) => /^In by \d+, \d+ m$/.test(s)));
+  assert.ok([...said].every((s) => s.length <= 18), [...said].find((s) => s.length > 18));
+  mem.clear();
+  assert.match(keepCuts(race)[0].t, /^P\. A, your first guillotine /);
+});
