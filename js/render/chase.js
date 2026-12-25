@@ -19,7 +19,7 @@ import { backdrop } from './chaseBaked.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
 import { gateItems } from './cutGate.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, arch, ROPE, EX, inF, dropAt, underBridge,
-  railings } from './chaseProps.js';
+  railings, labelSizes } from './chaseProps.js';
 import { drawRunner } from './chaseRunner.js';
 import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
 import { coachFan, coachAt } from './coachFigure.js';
@@ -864,6 +864,8 @@ export class ChaseView {
     this.cam = { x: cx, y: cy, z: camZ };
     return f;
   }
+  /** the labels' sizes of type made ready, a piece each (Scene.prewarm) */
+  labelSizes() { return labelSizes(); }
   /** Scene.warmUp: one piece of what the first frame needs a call; true once done */
   warmUp() {
     const sc = this.sc;
