@@ -18,8 +18,8 @@ async function crew(cores, search = '') {
 }
 const answer = (/** @type {any} */ w) => { const m = w.got.shift(); w.onmessage({ data: { id: m.id, px: [m.v], pp: null, cut: null } }); };
 
-test('one worker below 6 cores or where the browser does not say, two from 6, none below 4 or in a film', async () => {
-  for (const [cores, want, search] of /** @type {[number | undefined, number, string?][]} */ ([[2, 0], [undefined, 0], [4, 1], [5, 1], [6, 2], [16, 2], [16, 0, '?noworker'], [16, 0, '?film'], [16, 2, '?film&worker']])) {
+test('one worker from 4 cores, two only when asked for and from 6, none below 4, where the browser does not say, or in a film', async () => {
+  for (const [cores, want, search] of /** @type {[number | undefined, number, string?][]} */ ([[2, 0], [undefined, 0], [4, 1], [16, 1], [5, 1, '?twocrew=1'], [6, 2, '?twocrew=1'], [16, 2, '?twocrew=1'], [16, 0, '?noworker'], [16, 0, '?film'], [16, 1, '?film&worker']])) {
     const c = await crew(cores, search);
     assert.equal(c.W.length, 0, 'none before one is asked for');
     assert.equal(c.crewOn(), want > 0); assert.equal(c.W.length, want, `${cores} cores ${search ?? ''}`);
@@ -28,7 +28,7 @@ test('one worker below 6 cores or where the browser does not say, two from 6, no
 });
 
 test('an order goes to the worker with the least to do, and each is answered once', async () => {
-  const c = await crew(8), out = /** @type {number[]} */ ([]);
+  const c = await crew(8, '?twocrew=1'), out = /** @type {number[]} */ ([]);
   for (let v = 0; v < 6; v++) assert.ok(c.crewMake({ v }, (/** @type {any} */ a) => out.push(a.px[0])));
   assert.deepEqual(c.W.map((w) => w.got.length), [3, 3]);
   answer(c.W[1]); answer(c.W[1]);
@@ -39,7 +39,7 @@ test('an order goes to the worker with the least to do, and each is answered onc
 });
 
 test('one fails: what it had is given back and the other carries on; both fail: none, and none started again', async () => {
-  const c = await crew(8), back = /** @type {any[]} */ ([]);
+  const c = await crew(8, '?twocrew=1'), back = /** @type {any[]} */ ([]);
   for (let v = 0; v < 4; v++) c.crewMake({ v }, (/** @type {any} */ a) => back.push([v, a && a.px[0]]));
   c.W[0].onerror({ message: 'broken' });
   assert.deepEqual(back, [[0, null], [2, null]]); assert.ok(c.W[0].off && !c.W[1].off);
@@ -53,7 +53,7 @@ test('one fails: what it had is given back and the other carries on; both fail: 
 });
 
 test('one that never answers is let go after 8 seconds of frames; one that is only slow, idle or in the background is not', async () => {
-  const c = await crew(8), back = /** @type {any[]} */ ([]);
+  const c = await crew(8, '?twocrew=1'), back = /** @type {any[]} */ ([]);
   c.crewMake({ v: 0 }, (/** @type {any} */ a) => back.push(a)); c.crewMake({ v: 1 }, () => {});
   const frames = (/** @type {number} */ k, ms = 16) => { for (let i = 0; i < k; i++) { now += ms; c.crewLook(); } };
   now += 60000; frames(10); assert.equal(c.crewRoom(), 192, 'a minute in the background, then drawn again');

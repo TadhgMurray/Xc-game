@@ -38,7 +38,7 @@ async function compare() {
   HTMLCanvasElement.prototype.getContext = /** @type {any} */ (function (/** @type {any[]} */ ...a) { kinds.page++; return get.apply(/** @type {any} */ (this), /** @type {any} */ (a)); });
   const O = /** @type {any} */ (globalThis).OffscreenCanvas;
   if (O) { const g = O.prototype.getContext; O.prototype.getContext = function (/** @type {any[]} */ ...a) { kinds.off++; return g.apply(this, a); }; }
-  // (two of them, as from 6 cores up: each makes every one)
+  // (two of them, as with ?twocrew=1: each makes every one)
   const hands = [1, 2].map(() => new Worker('/js/spriteWorker.js', { type: 'module' }));
   const ask = (/** @type {Worker} */ w, /** @type {any} */ m) => new Promise((r, x) => {
     w.onmessage = (e) => (e.data.err ? x(new Error(e.data.err)) : r(e.data)); w.onerror = (e) => x(new Error(e.message)); w.postMessage(m);

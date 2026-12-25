@@ -19,8 +19,10 @@ const CORES = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency
 // (nor on a machine of two or three cores: there the worker took its time from the page and the 3D picture)
 const OFF = typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || /[?&]noworker\b/.test(Q) || CORES < 4
   || (/[?&]film\b/.test(Q) && !/[?&](sprite)?worker\b/.test(Q));
-/** how many: a second where there are cores to spare, since at 8x and up a pack wants more made ahead than one can make */
-const HANDS = CORES < 6 ? 1 : 2;
+/** how many: one; two only where the address asks for it (?twocrew=1) and there are 6 cores or more. A trial: with two
+ * fewer sprites come late at 8x and up, but on a 4-core machine frame times were no better, and it holds some 90 MB more. To be on for
+ * everyone it wants a speed report from a machine with the cores for it (the report says how many there are) */
+const HANDS = CORES < 6 || !/[?&]twocrew=1\b/.test(Q) ? 1 : 2;
 /** at most this many sprites on each at once (each well under a millisecond): what is asked for is never long out of date
  * when it is made */
 const EACH = 96;
@@ -56,6 +58,8 @@ function hire() {
   h.w.onerror = (e) => letGo(h, e.message);
   return h;
 }
+/** how many are at work now, for the speed report */
+export const crewSize = () => crew?.length ?? 0;
 /** whether there are any, started the first time it's asked */
 export function crewOn() {
   if (OFF) return false;
