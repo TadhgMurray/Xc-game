@@ -37,14 +37,19 @@ export function cutStatus(race, P, st) {
   } else st.unshift(`<span class="cut${near < 300 ? ' near' : ''}">${to}, ${spare ? `in by ${spare}` : 'the last one in'}</span>`, `<span>${c.keep} go on</span>`);
 }
 
-/** The next cut in one short line, for a panel with room for no more: near it, or short of it. @param {Race} race @param {Runner} P */
+/** The next cut in one short line, for a panel with room for no more (a quarter of a laptop's width): near it, or short of it. @param {Race} race @param {Runner} P */
 export function cutShort(race, P) {
   const c = asCut(race).nextCut(P), near = c ? c.s - P.s : 0;
   if (!c || near > 600) return '';
   if (c.over >= c.keep) return 'The cut has gone';
   const spare = c.keep - P.curPlace, m = meters(near);
-  if (spare < 0) return `${some(-spare)} short, cut in ${m} m`;
-  return near < 300 ? `Cut in ${m} m, ${spare ? `in by ${spare}` : 'the last one in'}` : '';
+  if (spare < 0) return `${-spare} short, ${m} m`;
+  return near < 300 ? `${spare ? `In by ${spare}` : 'Last one in'}, ${m} m` : '';
+}
+/** the same when it can't wait for anything else a panel has to say: short, and close to it @param {Race} race @param {Runner} P */
+export function cutPress(race, P) {
+  const c = race.cuts ? asCut(race).nextCut(P) : null;
+  return c && c.over < c.keep && P.curPlace > c.keep && c.s - P.s < WARN ? cutShort(race, P) : null;
 }
 
 /**
@@ -79,7 +84,7 @@ function gapTo(r, P) {
 export function stillIn(race) {
   const R = asCut(race);
   let n = 0;
-  for (const r of race.runners) { const c = R.nextCut(r); if (!r.done && !(c && c.over >= c.keep)) n++; }
+  for (const r of race.runners) if (!r.done && !R.beaten(r)) n++;
   return n;
 }
 
@@ -127,7 +132,7 @@ export class CutHud {
   }
   /** each frame, before the console is written @param {Runner | null} P @param {Runner} f whoever the camera is on @param {boolean} watching */
   update(P, f, watching) {
-    const R = asCut(this.race), me = watching || !P ? f : P, n = R.fieldOf(P ?? f);
+    const R = asCut(this.race), me = watching || !P ? f : P, n = R.fieldOf(watching && P ? P : f); // (of the same one as the big place beside it)
     if (this.of && n !== this.ofN) { this.ofN = n; this.of.textContent = `of ${n}`; }
     this.show(!watching && P && !P.done && !this.many ? this.short(R, P) : '');
     // (on a phone the photo would lie over your own runner: there it's for when you're out, or watching)
