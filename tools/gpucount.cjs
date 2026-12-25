@@ -3,11 +3,12 @@
 //   node tools/gpucount.cjs [--course vcp,mtsac,crystal] [--size desk,phone] [--only start200,bend200,fast200x16]
 //                           [--frames 3] [--root .] [--seed 1] [--json out.json] [--shots dir] [--detail 1]
 //   node tools/gpucount.cjs --compare dirA dirB
-//   node tools/gpucount.cjs --sweep 60 --off hide [--course ...] [--size ...]
+//   node tools/gpucount.cjs --sweep 60 --off hide [--course ...] [--size ...] [--part 0,1]
 //
 // --sweep N --off NAME: nothing counted; at N places along each race the 3D ground is drawn twice in the same page, as it is and
 // with GroundGL's NAME (something that leaves out work) set to null, and the pixels that differ are counted. Unlike two runs
 // compared, nothing else can differ. For a phone and a desktop's picture, and with the lens looking a little off each way.
+// The places are spread evenly from the start to 3 s past the line. --part 0.25,0.5: only that stretch of the race.
 //
 // The page is told it has a GPU, so it takes the way players' machines go (as perf.cjs does), and its WebGL calls are
 // really made. Every triangle sent for the ground and the sprites is read back from its buffers and drawn again here, in
@@ -233,7 +234,7 @@ function patch(seed) {
       k = 0; for (let i = 0; i < 40; i++) { S.filmStep(0); await nap(); }
     }, seed);
     if (+opt('sweep', 0)) {
-      const r = await pg.evaluate(async ({ N, off }) => {
+      const r = await pg.evaluate(async ({ N, off, part }) => {
         const S = globalThis.__film.screen, sc = S.scene, race = S.race, D = race.track.D, nap = () => new Promise((r) => setTimeout(r, 0));
         const g = sc.chase.glv, gl = g.gl, o0 = g.draw, f = () => sc.follow ?? race.player, out = { n: 0, px: 0, worst: 0, frames: 0, at: [], skip: 0 };
         if (!(off in g)) return { missing: 1 };
@@ -249,14 +250,17 @@ function patch(seed) {
           [v.cy_, v.sy_] = was; o0.call(this, ctx, o);
         };
         for (let k = 0; k < N; k++) {
-          const to = (k / N) * (D - 60); let n = 0; S.state.speed = 1; while (f().s < to && !race.done && n++ < 40000) S.filmStep(0.1, true);
+          const to = (part[0] + ((k + 1) / N) * (part[1] - part[0])) * D; let n = 0; S.state.speed = 1; while (f().s < to && !race.done && !f().done && n++ < 40000) S.filmStep(0.1, true);
           if (race.done) break;
           const d = g.draw; g.draw = o0; for (let i = 0; i < 12; i++) S.filmStep(1 / 30); g.draw = d;
-          S.filmStep(1 / 60); await nap();
+          S.filmStep(1 / 60); out.to = Math.round(f().s); await nap();
         }
-        delete g.draw; return out;
-      }, { N: +opt('sweep', 0), off: opt('off', 'hide') });
-      console.log(`${course} ${size}: ${r.missing ? 'NO SUCH THING' : `${r.frames} pictures with and without ${opt('off', 'hide')}: ${r.n} of ${r.px} pixels differ${r.n ? `, most ${r.worst} in one: ${JSON.stringify(r.at.slice(0, 12))}` : ''}`}`);
+        if (part[1] === 1) { // over the line and on
+          const d = g.draw; for (let i = 0; i < 6 && !race.done && sc.view === 'chase'; i++) { g.draw = o0; for (let j = 0; j < 15; j++) S.filmStep(1 / 30); g.draw = d; S.filmStep(1 / 60); out.past = (out.past ?? 0) + 1; await nap(); }
+        }
+        delete g.draw; return { ...out, D: Math.round(D), lap: race.course?.lap ?? sc.course?.lap };
+      }, { N: +opt('sweep', 0), off: opt('off', 'hide'), part: opt('part', '0,1').split(',').map(Number) });
+      console.log(`${course} ${size}: ${r.missing ? 'NO SUCH THING' : `${r.frames} pictures with and without ${opt('off', 'hide')}: ${r.n} of ${r.px} pixels differ (to ${r.to} m of ${r.D}, lap ${r.lap}, ${r.past ?? 0} past the line)${r.n ? `, most ${r.worst} in one: ${JSON.stringify(r.at.slice(0, 12))}` : ''}`}`);
       if (errs.length) console.log(`PAGE ERRORS (${course}): ${[...new Set(errs)].slice(0, 5).join(' | ')}`);
       await cx.close(); continue;
     }
