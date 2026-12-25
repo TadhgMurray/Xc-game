@@ -9,6 +9,7 @@ import { drawRunnerFigure, drawRunnerBack, drawSpectator, drawSpectatorFront, ki
 import { bake, frameOf, phaseOf } from './pixel.js';
 import { FineLayer } from './pixelFine.js';
 import { PixelImage } from './pixelImage.js';
+import { letGo } from './corners.js';
 import { drawOf, spritePixels } from './spriteBake.js';
 import { crewLook, crewMake, crewOn, crewRoom } from './spriteCrew.js';
 
@@ -91,6 +92,9 @@ const rank = (p) => {
 const sizeOn = (k, v, j) => 1 / Math.max(1e-4, 1 / k + v * j);
 /** whether the runner had this frame of the stride at a size as good as this one, to stand in (held) @param {DrawnRunner} r @param {number} at @param {number} k */
 const covered = (r, at, k) => { const o = lasts.get(r)?.['b' + at]; return !!o?.k && Math.abs(o.k / k - 1) <= 0.12; };
+/** pixels made ahead that nobody took, given back at once (nothing else has them): left to a collection, a pack's, some twenty
+ * a frame, brought on a long one every few seconds @param {{ px: Uint32Array, pp: Uint32Array }} a */
+function dropMade(a) { letGo(a.px); if (a.pp !== a.px) letGo(a.pp); }
 /** so many more of near fans than the workers' room (crewRoom): with them full of runners (at 32x it nearly always is) none were asked for */
 const NEAR_MORE = 24;
 /**
@@ -271,7 +275,8 @@ export class PixelPeople {
    * @param {Ahead | null} a */
   got(key, a) {
     this.going.delete(key);
-    if (!a || this.cache.has(key) || this.ahead.has(key)) return;
+    if (!a) return;
+    if (this.cache.has(key) || this.ahead.has(key)) { dropMade(a); return; }
     this.trimAhead();
     a.at = this.frameNo;
     this.ahead.set(key, a); this.aheadPx += a.px.length;
@@ -280,7 +285,7 @@ export class PixelPeople {
   trimAhead() {
     for (const [k, a] of this.ahead) {
       if (this.frameNo - a.at < AHEAD_FRAMES && this.aheadPx <= AHEAD_PX) break;
-      this.ahead.delete(k); this.aheadPx -= a.px.length;
+      this.ahead.delete(k); this.aheadPx -= a.px.length; dropMade(a);
     }
   }
   /** the planned sprites made, the nearest runners' first, while the page has time to spare @param {IdleDeadline} d */
