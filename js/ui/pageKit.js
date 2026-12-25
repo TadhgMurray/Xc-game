@@ -99,14 +99,14 @@ export const or = (s, d) => (s ? String(s) : d);
 
 /** Standard band-header + page-body shell shared by menu/hub screens.
  * @param {App} app
- * @param {{ crumbs?: string, title: string, titleCls?: string, head?: string, body: string, pageCls?: string, screen?: string, style?: string, bandStyle?: string }} o */
-export function bandPage(app, { crumbs = '', title, titleCls = '', head = '', body, pageCls = '', screen = '', style = '', bandStyle = '' }) {
+ * @param {{ crumbs?: string, title: string, titleCls?: string, head?: string, body: string, pageCls?: string, screen?: string, style?: string, bandStyle?: string, keep?: string }} o keep: a part kept as it is (main.js page) */
+export function bandPage(app, { crumbs = '', title, titleCls = '', head = '', body, pageCls = '', screen = '', style = '', bandStyle = '', keep = '' }) {
   app.page(`
     <div class="band"${bandStyle ? ` style="${bandStyle}"` : ''}><div class="band-in">
       ${crumbs ? `<div class="crumbs">${crumbs}</div>` : ''}
       <h2${titleCls ? ` class="${titleCls}"` : ''}>${title}</h2>${head}
     </div></div>
-    <div class="page"><div class="page-in${pageCls ? ' ' + pageCls : ''}"${style ? ` style="${style}"` : ''}>${body}</div></div>`, screen);
+    <div class="page"><div class="page-in${pageCls ? ' ' + pageCls : ''}"${style ? ` style="${style}"` : ''}>${body}</div></div>`, screen, keep);
 }
 /** @param {string} title @param {string} body @param {string} [attrs] */
 export const panel = (title, body, attrs = '') => `<div class="panel"${attrs}>${title ? `<h3>${title}</h3>` : ''}${body}</div>`;

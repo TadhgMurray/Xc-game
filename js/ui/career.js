@@ -372,7 +372,9 @@ function placeLines(c, race) {
 /** @param {App} app @param {Career} c @param {Meet} meet @param {boolean} live */
 function raceMeet(app, c, meet, live) {
   leaveMeet();
-  const rep = K.advanceWeek(c), race = /** @type {Race} */ (K.buildMeet(c, meet)), wi = c.wi;
+  /** @type {ReturnType<typeof K.advanceWeek>} */ let rep;
+  let race = /** @type {Race} */ (/** @type {unknown} */ (null)); // (made by make)
+  const make = () => { rep = K.advanceWeek(c); race = /** @type {Race} */ (K.buildMeet(c, meet)); return race; };
   const rec = once(() => {
     const out = /** @type {{ lines: string[], form?: { sec: number } | null }} */ (K.recordMeet(c, race, meet));
     const P = race.runners.find((/** @type {import('./screenTypes.js').Runner} */ x) => x.ath.id === 'me');
@@ -384,9 +386,13 @@ function raceMeet(app, c, meet, live) {
   });
   const after = () => { const { lines, st } = rec(); back(app, c)({ title: meet.name, lines }, st === 'season-end'); };
   const myTeam = K.myTeamForRace(c, meet).id;
-  if (live && race.player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, chute: () => wordAfter(c, race, meet, wi), onDone: after, continueLabel: 'Back to the team', onQuit: () => { void runOut(app, race).then(after); } }); return; }
-  if (race.player?.ctrl) race.player.ctrl.auto = true;
-  void runOut(app, race).then(() => { rec(); showResults(app, race, { mode: 'player', myTeam, onContinue: after, continueLabel: 'Back to the team' }); });
+  const sim = (/** @type {Race} */ r) => { if (r.player?.ctrl) r.player.ctrl.auto = true; return r; };
+  const shows = () => { rec(); showResults(app, race, { mode: 'player', myTeam, onContinue: after, continueLabel: 'Back to the team' }); };
+  // (only simulated: made once the card that says so is up, not before)
+  if (!live) { void runOut(app, () => sim(make())).then(shows); return; }
+  const { player } = make(), wi = c.wi;
+  if (player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, chute: () => wordAfter(c, race, meet, wi), onDone: after, continueLabel: 'Back to the team', onQuit: () => { void runOut(app, race).then(after); } }); return; }
+  void runOut(app, sim(race)).then(shows);
 }
 
 /** @param {App} app @param {Career} c */
