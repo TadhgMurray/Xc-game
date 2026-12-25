@@ -845,12 +845,17 @@ export class ChaseView {
     keys.forEach((k, i) => { o[k] = was[i]; });
   }
   /** the scenery's pictures the first frame needs (the sky a cloud at a time, the tree lines), as many as fit a few
-   * milliseconds from t0: true once they're all made @param {number} t0 */
+   * milliseconds from t0: true once they're all made. (For a picture this size: the bar below it grows while they are
+   * being made, with a team's runners in it, and what was made for the old size the first frame made again, at once.)
+   * @param {number} t0 */
   warmScn(t0) {
-    const sc = this.sc, scn = this.scn;
-    if (!scn || this.warmed) return true;
-    this.lens(sc.W, sc.H - sc.insetBottom);
-    while (!(this.warmed = scn.warm(sc.H - sc.insetBottom)) && performance.now() - t0 < 16);
+    const sc = this.sc, scn = this.scn, Hv = sc.H - sc.insetBottom, size = `${sc.W}:${Hv}`;
+    if (!scn) return true;
+    const last = /** @type {string | undefined} */ (this.warmFor);
+    if (last !== size) { this.warmFor = size; this.warmed = false; scn.warmG = undefined; }
+    if (this.warmed) return true;
+    this.lens(sc.W, Hv);
+    while (!(this.warmed = scn.warm(Hv)) && performance.now() - t0 < 16);
     return this.warmed;
   }
   /** the lens for a picture W wide with Hv of it in view, aimed by setCamera @param {number} W @param {number} Hv */
