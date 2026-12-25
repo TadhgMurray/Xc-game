@@ -59,14 +59,15 @@ test('the races you accept are the ones on the calendar', () => {
 test('the money adds up, and you can\'t spend what you don\'t have', () => {
   const c = at(3, 2, { saved: 1000 });
   assert.equal(P.toSpend(c), 24000);
-  assert.ok(P.toggleBuy(c, 'camp') && P.toggleBuy(c, 'therapy') && P.toggleBuy(c, 'early'));
-  assert.equal(P.left(c), 8000);
+  assert.ok(P.toggleBuy(c, 'camp') && P.toggleBuy(c, 'early'));
+  assert.equal(P.left(c), 4000);
+  assert.equal(P.toggleBuy(c, 'therapy'), false, 'two of the three on this contract');
   P.toggleBuy(c, 'early'); P.startWinter(c);
   ran(c, strong(c), 1); ran(c, 'trials', 2); P.settle(c);
-  assert.equal(c.pro.end.left, 1000 + 35000 - 12000 - 13000 + 5000 + 2000);
+  assert.equal(c.pro.end.left, 1000 + 35000 - 12000 - 15000 + 5000 + 2000);
   const left = c.pro.end.left; P.settle(c); assert.equal(c.pro.end.left, left, 'once');
   const poor = at(4, 1); assert.equal(P.toSpend(poor), 3000);
-  assert.equal(P.toggleBuy(poor, 'camp'), false); assert.ok(P.toggleBuy(poor, 'early'));
+  assert.equal(P.toggleBuy(poor, 'camp'), false); assert.equal(P.toggleBuy(poor, 'early'), false, 'the smallest contract alone pays for none');
   assert.equal(P.toSpend(at(5, 0)), 0, 'a job pays for your living, and no more');
 });
 test('do what they ask and it grows, miss it and it goes down a step', () => {
