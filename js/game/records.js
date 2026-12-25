@@ -135,6 +135,8 @@ const REAL_ROWS = [
   ['oatlands', 'hsG', 5000, 1077, 'Bethany Graham', 'Winning time, 2019 Oatlands Invitational'],
   ['iveyredmon', 'hsB', 5000, 905.45, 'Noah Valyo (Athens Drive)', 'Course record, 2023 NCHSAA 4A championships'],
   ['iveyredmon', 'hsG', 5000, 1014.06, 'Mary Bonner Dalton (Myers Park)', 'Course record, 2023 NCHSAA 4A championships'],
+  ['laeken', 'proM', 9000, 1817, 'Yann Schrub (France)', 'European champion, 2023'],
+  ['laeken', 'proW', 9000, 2020, 'Karoline Bjerkeli Grøvdal (Norway)', 'European champion, 2023'],
   ['sunkenmeadow', 'hsB', 5000, 932.3, 'John Gregorek (St. Anthony\'s)', 'Course record'],
   ['sunkenmeadow', 'hsG', 5000, 1012.97, 'Katelyn Tuohy (North Rockland)', 'Course record'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
