@@ -714,6 +714,24 @@ export function barrier(v, ctx, s, side, fog) {
 }
 
 /**
+ * The start's arch. The race begins with the camera a few meters behind it, so it fades out as a leg or the banner comes
+ * within ARCH_FAR meters, and is gone by ARCH_NEAR: beside the lens, a leg filled a side of the picture.
+ * @param {View} v @param {Ctx} ctx @param {Fog} fog
+ */
+export function startArch(v, ctx, fog) {
+  const q = spot(v, 0), hw = v.hw(-0.5) + 0.7, L = v.edge(q, -hw), R = v.edge(q, hw), c = v.cam;
+  // (the nearest point, on the ground, of the line from leg to leg: the banner is over it)
+  const dx = R[0] - L[0], dy = R[1] - L[1], u = clamp(((c.x - L[0]) * dx + (c.y - L[1]) * dy) / (dx * dx + dy * dy), 0, 1);
+  const k = clamp((Math.hypot(L[0] + dx * u - c.x, L[1] + dy * u - c.y) - ARCH_NEAR) / (ARCH_FAR - ARCH_NEAR), 0, 1);
+  if (!k) return;
+  const a0 = ctx.globalAlpha;
+  ctx.globalAlpha = a0 * k;
+  arch(v, ctx, 0, ['START', '#1f4f9e'], fog);
+  ctx.globalAlpha = a0;
+}
+const ARCH_NEAR = 5.5, ARCH_FAR = 9;
+
+/**
  * An inflatable arch over the course, a banner across the top.
  * @param {View} v @param {Ctx} ctx @param {number} s @param {[string, string]} sign [text, color] @param {Fog} fog
  */
