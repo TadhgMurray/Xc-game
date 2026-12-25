@@ -30,9 +30,11 @@ import { teamStandings, TRACK_POINTS } from '../game/multi.js';
  *   continueLabel?: string, notes?: Line[] }} ResultsOpts notes: the race screen's own lines (your ghost)
  */
 
+/** The race opens with part of a lap (a 5000 with 200 m), which is no lap split. @param {Race} race */
+const partLap = (race) => race.splitAt[0] < race.course.lap * 0.9;
 /** @param {Race} race */
 const unit = (race) => (race.course.track
-  ? { lap: true, first: 'the first lap', title: 'Lap splits', none: 'No full laps.', drop: race.splitAt[0] < 150 ? 1 : 0 }
+  ? { lap: true, first: partLap(race) ? `${Math.round(race.splitAt[0])} m` : 'the first lap', title: 'Lap splits', none: 'No full laps.', drop: partLap(race) ? 1 : 0 }
   : { lap: false, first: '1K', title: 'Kilometer splits', none: 'No full kilometers.', drop: 0 });
 /** @typedef {ReturnType<typeof unit>} Unit */
 
@@ -335,7 +337,8 @@ function drawSplits(box, a, b, U) {
     const n = Math.max(A.length, B.length), ml = 46, mr = 12, mt = 10, mb = 26;
     const X = (/** @type {number} */ i) => ml + (n === 1 ? (Wd - ml - mr) / 2 : (i / (n - 1)) * (Wd - ml - mr));
     const Y = (/** @type {number} */ v) => mt + ((v - lo) / (hi - lo)) * (H - mt - mb);
-    const stp = (hi - lo > (U.lap ? 12 : 40) ? 2 : 1) * (U.lap ? 1 : 5);
+    // a step that leaves each label room for its line
+    const stp = [1, 2, 5, 10, 15, 30, 60].find((v) => v >= g && ((H - mt - mb) * v) / (hi - lo) >= 15) ?? 120;
     const ticks = Array.from({ length: Math.floor((hi - lo) / stp) + 1 }, (_, k) => lo + k * stp);
     /** @param {number[]} arr @param {string} c @param {number} w */
     const line = (arr, c, w) => `<polyline fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" points="${arr.map((v, i) => `${X(i)},${Y(v)}`).join(' ')}"/>` + arr.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="${c}"/>`).join('');
