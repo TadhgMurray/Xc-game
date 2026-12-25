@@ -3,16 +3,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GroundGL } from '../js/render/chaseGL.js';
+import { PixelImage } from '../js/render/pixelImage.js';
 
 const SZ = 256;
-const atlas = () => ({ atlasSz: SZ, atlasH: SZ, clean: SZ, cleanTop: 0, ax: 4, ay: 0, sn: 0, fno: 0, shelves: [{ y0: 0, y1: 0, on: /** @type {any[]} */ ([]) }], stex: new Map(),
+const atlas = () => ({ atlasSz: SZ, atlasH: SZ, clean: SZ, cleanTop: 0, ax: 4, ay: 1, sn: 0, fno: 0, shelves: [{ y0: 1, y1: 1, on: /** @type {any[]} */ ([]) }], 
+  /** those still on it */ get here() { return this.shelves.flatMap((s) => s.on.filter((e) => e.live)); },
   atlasRoom: GroundGL.prototype.atlasRoom, dropShelves: GroundGL.prototype.dropShelves, atlasAhead: GroundGL.prototype.atlasAhead, wipe() {} });
 /** a sprite put on it, as spriteEntry does: false if there was no room @param {any} A @param {number} w @param {number} h */
 function put(A, w, h) {
   if (!A.atlasRoom(w + 1, h + 1)) return false;
-  const c = { w, h };
-  A.stex.set(c, { x: A.ax, y: A.ay, w, h, f: A.fno, atlas: true });
-  A.ax += w + 1; A.shelves[A.shelves.length - 1].on.push(c); A.sn += 54;
+  A.shelves[A.shelves.length - 1].on.push({ x: A.ax, y: A.ay, w, h, f: A.fno, live: true });
+  A.ax += w + 1; A.sn += 54;
   return true;
 }
 const clash = (/** @type {any} */ a, /** @type {any} */ b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -22,11 +23,11 @@ test('sprites on the atlas never overlap, whatever sizes come, and go a few at a
   const rnd = () => ((r = (r * 1103515245 + 12345) % 2147483648) / 2147483648);
   for (let k = 0; k < 4000; k++) {
     A.fno++; A.sn = 0; // (a frame each, so all of them may go)
-    const had = A.stex.size;
+    const had = A.here.length;
     assert.ok(put(A, 3 + Math.floor(rnd() * 24), 5 + Math.floor(rnd() * 50)));
-    most = Math.max(most, had + 1 - A.stex.size);
-    const E = [...A.stex.values()], e = E[E.length - 1];
-    assert.ok(e.x >= 0 && e.y >= 0 && e.x + e.w <= SZ && e.y + e.h <= SZ, 'inside it');
+    most = Math.max(most, had + 1 - A.here.length);
+    const E = [...A.here], e = E[E.length - 1];
+    assert.ok(e.x >= 1 && e.y >= 1 && e.x + e.w < SZ && e.y + e.h < SZ, 'inside it, a pixel left free all around');
     assert.ok(!(e.x < 2 && e.y < 2), 'not over the white square');
     for (const o of E) if (o !== e) assert.ok(!clash(e, o), `sprite ${k} over another`);
   }
@@ -37,7 +38,7 @@ test('a sprite waiting to be drawn is never written over', () => {
   const A = atlas(); let n = 0;
   while (put(A, 20, 40)) assert.ok(++n < 1000);
   assert.ok(n > 40, `${n} fitted`);
-  assert.equal(A.stex.size, n, 'none let go');
+  assert.equal(A.here.length, n, 'none let go');
   A.sn = 0; // (drawn)
   assert.ok(put(A, 20, 40));
 });
@@ -47,9 +48,45 @@ test('with rows let go ahead each frame, a frame\'s new sprites always find room
   for (let fr = 0; fr < 400; fr++) {
     A.atlasAhead(); A.fno++; A.sn = 0;
     // (what is in view: every sprite on it seen again before the new ones come)
-    for (const e of A.stex.values()) e.f = A.fno;
+    for (const e of A.here) e.f = A.fno;
     A.sn = 54;
     for (let k = 0; k < 40; k++) assert.ok(put(A, 20 + (k * 7 + fr) % 12, 30 + (k * 5 + fr) % 20), `frame ${fr}, sprite ${k}`);
   }
-  assert.ok(A.stex.size > 200, `only ${A.stex.size} kept`);
+  assert.ok(A.here.length > 200, `only ${A.here.length} kept`);
+});
+
+/** a GroundGL with nothing but its atlas, its WebGL calls written down @param {number} id */
+function bare(id) {
+  const sent = /** @type {any[][]} */ ([]);
+  const gl = new Proxy({}, { get: (_, k) => (k === 'texSubImage2D' ? (/** @type {any[]} */ ...a) => sent.push(a) : k === 'createTexture' ? () => ({}) : typeof k === 'string' && /^[A-Z]/.test(k) ? 1 : () => {}) });
+  const g = Object.assign(Object.create(GroundGL.prototype), { gl, id, lost: true, atlasSz: 512, atlasH: 512, clean: 512, cleanTop: 0, ax: 4, ay: 1, sn: 0, fno: 0, spx: 0,
+    shelves: [{ y0: 1, y1: 1, on: [] }], own: new Map(), atlasTex: {} });
+  return { g, sent };
+}
+/** a sprite 40 by 60, drawn on only in the 10 by 20 box at 12, 30 */
+function sprite() {
+  const px = new Uint32Array(40 * 60);
+  for (let y = 30; y < 50; y++) px.fill(0xff112233, y * 40 + 12, y * 40 + 22);
+  return new PixelImage(40, 60, px);
+}
+
+test('a sprite takes only the room of what is drawn in it, and is found where its whole picture would be', () => {
+  const { g, sent } = bare(1), c = sprite(), e = g.spriteEntry(c);
+  assert.deepEqual(sent[0].slice(2, 6), [4, 1, 10, 20], 'its box, at the first free place');
+  assert.equal(g.ax, 4 + 11, 'a pixel left after it');
+  assert.deepEqual([e.u0 * 512, e.v0 * 512, e.su * 512, e.sv * 512], [4 - 12, 1 - 30, 40, 60]);
+  assert.deepEqual([e.b0 & 0xffff, e.b0 >>> 16, e.b1 & 0xffff, e.b1 >>> 16], [4, 1, 14, 21]);
+  assert.equal(g.spriteEntry(c), e); assert.equal(sent.length, 1, 'sent once');
+});
+
+test('two views side by side each keep a sprite\'s place; one let go of is sent again, and not remembered', () => {
+  const a = bare(1), b = bare(2), c = sprite();
+  const ea = a.g.spriteEntry(c), eb = b.g.spriteEntry(c);
+  assert.equal(a.g.spriteEntry(c), ea); assert.equal(b.g.spriteEntry(c), eb);
+  assert.deepEqual([a.sent.length, b.sent.length], [1, 1]);
+  a.g.dropShelves(1); a.g.shelves.push({ y0: 1, y1: 1, on: [] });
+  assert.notEqual(a.g.spriteEntry(c), ea); assert.equal(b.g.spriteEntry(c), eb);
+  for (let k = 3; k < 40; k++) { const v = bare(k); v.g.spriteEntry(c); v.g.dispose(); } // (races one after another)
+  let n = 0; for (let e = /** @type {any} */ (c)._gpu; e; e = e.next) n++;
+  assert.ok(n <= 4, `${n} places kept`);
 });

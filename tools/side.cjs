@@ -7,7 +7,7 @@
 // The race is the same every run (Math.random seeded), a sixtieth of a second a frame. --runs N: each frame its quickest
 // of N runs. --vs DIR: that checkout timed too, turn and turn about. sim: the race's steps, of each frame's time.
 const { chromium } = require('playwright');
-const { opt, serve, patch, q, sums } = require('./pagekit.cjs');
+const { opt, serve, patch, q, sums, find } = require('./pagekit.cjs');
 const N = +opt('frames', 180), runs = +opt('runs', 1), top = +opt('profile', 0), seed = +opt('seed', 1), cpu = +opt('cpu', 1);
 const roots = [opt('vs', ''), opt('root', '.')].filter(Boolean), only = opt('only', 'start,1,8,16,32').split(',');
 (async () => {
@@ -23,7 +23,7 @@ const roots = [opt('vs', ''), opt('root', '.')].filter(Boolean), only = opt('onl
       await pg.addInitScript(patch, [seed, false]);
       await pg.addInitScript(([v, qk]) => { for (const [k, x] of Object.entries({ steer: 'assist', viewPick: v, view: v, quick: qk })) localStorage.setItem(`harrier.${k}`, JSON.stringify(x)); },
         [opt('view', 'side'), { kind: 'xc', course, ...(n > 100 ? { div: 'colM', field: 'champ' } : { div: 'hsB', field: 'inv' }), ...(split ? { players: 2, screen: 'split' } : {}) }]);
-      await pg.goto(`${srv[side].url}?film&worker`); await pg.waitForSelector('[data-go=quick]'); await pg.click('[data-go=quick]'); await pg.waitForSelector(`[data-course=${course}]`);
+      await pg.goto(`${srv[side].url}?film&worker`); await pg.waitForSelector('[data-go=quick]'); await pg.click('[data-go=quick]'); await find(pg, course); await pg.waitForSelector(`[data-course=${course}]`);
       const click = (s) => pg.evaluate(([s, n]) => { globalThis.__reseed(n); document.querySelector(s).click(); }, [s, seed]);
       await click('#q-go'); await pg.waitForSelector('#scr-race [data-o=go]'); await click('#scr-race [data-o=go]');
       await pg.waitForFunction(() => globalThis.__film?.screen);

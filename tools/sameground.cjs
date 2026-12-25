@@ -2,7 +2,7 @@
 // through the page PICK ms after its course is picked: the ground's tint (GroundGL.photoTint), and a hash of the meshes sent to
 // the GPU, to compare between waits and between checkouts (the race's own draws seeded).
 const root = process.argv[2], course = process.argv[3], picks = process.argv.slice(4).map(Number);
-const { serve, patch } = require('./pagekit.cjs'), { chromium } = require('playwright');
+const { serve, patch, find } = require('./pagekit.cjs'), { chromium } = require('playwright');
 (async () => {
   const s = await serve(root), b = await chromium.launch();
   await Promise.all(picks.map(async (pick) => {
@@ -19,7 +19,7 @@ const { serve, patch } = require('./pagekit.cjs'), { chromium } = require('playw
     await pg.goto(s.url); await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(600);
     await pg.evaluate(async () => { const { GroundGL } = await import('/js/render/chaseGL.js'), P = GroundGL.prototype, o = P.photoTintSteps; globalThis.__t = [];
       P.photoTintSteps = function* () { const r = yield* o.call(this); globalThis.__t.push((this.gl ? 'race ' : 'early ') + r.map((x) => x.toFixed(9)).join(' ')); return r; }; });
-    await pg.click('[data-go=quick]'); await pg.click(`[data-course=${course}]`); await pg.waitForTimeout(1 + pick);
+    await pg.click('[data-go=quick]'); await find(pg, course); await pg.click(`[data-course=${course}]`); await pg.waitForTimeout(1 + pick);
     await pg.evaluate(() => { globalThis.__on = 1; globalThis.__reseed(5); document.querySelector('#q-go').click(); });  await pg.click('#scr-race [data-o=go]');
     await pg.waitForFunction(() => performance.getEntriesByName('harrier-warm').length, null, { timeout: 60000 });
     const r = await pg.evaluate(() => ({ t: globalThis.__t, b: globalThis.__H.buf.sort(), x: globalThis.__H.tex.sort() }));

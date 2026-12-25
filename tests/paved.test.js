@@ -1,0 +1,104 @@
+// The ground at a venue past its course (js/data/paved.js): a running track is there all the way around, and a road, a path
+// or a lot the course runs along or over goes on to where it really goes. Fifteen places, each held to it. And nothing by
+// the course is lost to it: as many tents, buses, cars, fans and stakes as without it. Imported by sim.test.js.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const { OPEN, viewOf } = await import('../tools/structures.mjs');
+const { PAVED } = await import('../js/data/paved.js');
+const { bareAt, groundOf, onGround, ownTrack, standsOn, trackAt, trackColor, trackMarks, tracksOf } = await import('../js/render/xcTracks.js');
+const { lidarOf } = await import('../js/render/lidar.js'), { fanPlace, onGrass } = await import('../js/render/dayPlaces.js');
+const { onOval, ovalAround } = await import('../js/sim/plan.js');
+
+/** a place: its course, points the ground goes through without a gap, and whether its first and last are on a road the map has
+ * @type {[string, string, number[][], [boolean, boolean]?][]} */
+const PLACES = [
+  ['the speedway, all the way around', 'mis', [[314, -299], [215, -586], [188, -910], [250, -1198], [510, -1308], [757, -1010], [893, -452], [918, -247], [797, -50], [599, -17], [406, -170], [314, -299]]],
+  ['Pomona, its high jump apron', 'pomona', [[316, -131], [328, -131]]],
+  ['Woodward, the lake road', 'woodward', [[449.2, -736.8], [400, -764], [370, -811], [309.1, -1036.1]], [true, true]],
+  ['Woodward, down the road', 'woodward', [[738.2, -51.1], [767.5, -84], [780, -138], [810.4, -189.6]], [true, true]],
+  ["Holyrood, Queen's Drive", 'holyrood', [[239.4, -396.8], [330, -397.1]], [true, true]],
+  ['Mt. SAC, the Airstrip', 'mtsac', [[186, -142], [237.6, -228], [300, -342], [359, -454]]],
+  ['Mt. SAC, the lot by it', 'mtsac', [[350, -418], [390, -390]]],
+  ['McAlpine, by the lake', 'mcalpine', [[52, -973], [30, -1003], [-4, -1041], [-48, -1063]]],
+  ['McAlpine, the greenway', 'mcalpine', [[180.2, -582], [163, -620.5], [131, -680], [92, -762]]],
+  ['Balboa, Upas Street', 'balboa', [[626.8, 5], [690, 7], [750.5, 3.6]], [true, true]],
+  ['Cinque Mulini, the farm lane', 'cinque', [[237, -177.4], [278, -147]], [true, true]],
+  ['Wartburg, the side street', 'wartburg', [[24, -141.4], [-12, -129.5], [-42.5, -121], [-44, -92]], [true, false]],
+  ["Bowdoin, the park's drive", 'bowdoin', [[591.4, -417.7], [607, -425.3]], [true, true]],
+  ['Bowdoin, the turn south', 'bowdoin', [[588.5, -419], [589, -445], [566, -526]]],
+  ['Itálica, the long street', 'italica', [[384, -226], [378, -335], [376.5, -567]]],
+  ['Itálica, the street it joins', 'italica', [[290.5, -333], [290.5, -616]]],
+  ['Houghton, the gravel path', 'houghton', [[272, -678], [340, -715], [400, -741], [446, -756.4]]],
+  ['Hart Ranch, the campground', 'hartranch', [[620.5, -355], [638, -302.6], [685, -331], [707, -365]]],
+  ['Hart Ranch, the finish', 'hartranch', [[203, -267.4], [170, -274]]],
+];
+/** a venue's view; only the last one kept, as the game keeps the maps of only the last few (lidar.js), its lakes with them
+ * @type {{ id: string, v: Promise<any> } | null} */ let last = null;
+const view = (/** @type {string} */ id) => (last?.id === id ? last : (last = { id, v: viewOf(OPEN.find((c) => c.id === id), { teams: 8 }) })).v;
+/** how far a point is from the middle of the nearest road the map has @param {number[][]} roads @param {number[]} p */
+const toRoad = (roads, [x, y]) => Math.min(...roads.flatMap((q) => Array.from({ length: Math.max(0, (q.length - 5) / 2) }, (_, i) => {
+  const [a, b, c, d] = q.slice(3 + 2 * i), u = c - a, w = d - b, t = Math.max(0, Math.min(1, ((x - a) * u + (y - b) * w) / (u * u + w * w || 1)));
+  return Math.hypot(a + t * u - x, b + t * w - y);
+})));
+
+test('a road, a path or a lot past the course goes on to where it really goes, at each of its places', async () => {
+  assert.deepEqual([...new Set(PLACES.map((p) => p[1]))].sort(), Object.keys(PAVED).sort(), 'every venue in paved.js is held to it');
+  for (const [name, id, pts, joins = [false, false]] of PLACES) {
+    const v = await view(id), four = groundOf(v);
+    // each of its points is on one piece of ground, and that piece has no row more than 12 m from the one before
+    for (const [x, y] of pts) assert.ok(onGround(v, x, y, 1), `${name}: ground at ${x}, ${y}`);
+    for (const { rows } of four) rows.slice(1).forEach((r, i) => r.forEach((p, k) => assert.ok(Math.hypot(p[0] - rows[i][k][0], p[1] - rows[i][k][1]) < 12, `${name}: a gap at ${p}`)));
+    const mid = (/** @type {number[]} */ p) => four.map(({ rows }) => rows.some((r, i) => i > 0 && [r, rows[i - 1]].some((q) => Math.hypot((q[0][0] + q[q.length - 1][0]) / 2 - p[0], (q[0][1] + q[q.length - 1][1]) / 2 - p[1]) < Math.hypot(q[0][0] - q[q.length - 1][0], q[0][1] - q[q.length - 1][1]) / 2 + 5)));
+    const through = pts.map(mid).reduce((a, b) => a.map((q, i) => q && b[i]));
+    assert.ok(through.includes(true), `${name}: one piece from end to end`);
+    const roads = v.roads ?? lidarOf(id)?.osm?.roads ?? [];
+    joins.forEach((j, k) => { if (j) assert.ok(toRoad(roads, pts[k ? pts.length - 1 : 0]) < 1.5, `${name}: it meets the map's road`); });
+  }
+});
+
+test("Pomona's track is whole, blue and lined", async () => {
+  const v = await view('pomona'), o = tracksOf(v)[0], L = ovalAround(o), one = 2 * (o.str + Math.PI * (o.r + 0.3)), G = PAVED.pomona;
+  assert.equal(tracksOf(v).length, 1);
+  assert.ok(Math.abs(one - 400) < 3, `${one.toFixed(0)} m around in lane one`);
+  for (let t = 0; t < L; t += 5) for (const off of [-4.5, 0, 4.5]) { const [x, y] = onOval(o, t, off); assert.equal(trackAt(v, x, y), 'track', `at ${t} m around`); assert.ok(ownTrack(v, x, y)); }
+  assert.equal(trackAt(v, o.x, o.y), null, 'the grass inside is left as it is');
+  assert.equal(trackColor(v), '#4d7fae');
+  for (const c of OPEN) if (c.id !== 'pomona') assert.equal(trackColor({ sc: { course: c } }), null, `${c.id} keeps its own color`);
+  assert.ok(trackMarks(v, o).length >= 9, 'its lanes are painted');
+  for (const [a, b] of G.bare ?? []) for (const p of [a, b]) assert.ok(bareAt(v, p));
+});
+
+test('nothing by the course is lost to that ground: tents, buses, fans and stakes', async () => {
+  for (const id of Object.keys(PAVED)) {
+    const v = await view(id), T = v.scn.dayThings();
+    const kept = PAVED[id];
+    delete PAVED[id]; // (as they stand without it)
+    v.scn.things = null;
+    const was = v.scn.dayThings();
+    PAVED[id] = kept; v.scn.things = T;
+    const kinds = (/** @type {any[]} */ L) => L.map((t) => t.kind).sort().join();
+    if (id !== 'pomona') assert.equal(kinds(T), kinds(was), `${id}: as many of each`);
+    else assert.ok(T.length >= was.length, 'pomona: no fewer');
+    const clear = v.clearOf();
+    for (const t of T) {
+      const w = t.kind === 'bus' ? 6 : 3;
+      assert.ok(!standsOn(v, t.x, t.y, w), `${id}: a ${t.kind} on the road at ${t.x.toFixed()}, ${t.y.toFixed()}`);
+      assert.ok(clear(t.x, t.y, w) && !v.wetAt(t.x, t.y, 1), `${id}: a ${t.kind} on the course or in water`);
+    }
+    assert.equal(onGrass(v, was, () => false).length, was.length);
+    let fans = 0, lost = 0, on = 0, stakes = 0;
+    for (let s = 1; s < v.sc.track.D - 1; s += 3) for (const side of [-1, 1]) {
+      if (id !== 'pomona' && v.stakeOff(s, side)) stakes++;
+      if (!v.fanOK(s, side, 1.6)) continue;
+      fans++;
+      const at = fanPlace(v, s, side, 1.6);
+      if (!at) { lost++; continue; }
+      const [x, y] = v.side(v.at(at[0]), side * (v.hw(at[0]) + at[1]));
+      if (ownTrack(v, x, y)) on++;
+    }
+    assert.ok(fans > 500, `${id}: ${fans} places for fans`);
+    assert.deepEqual([on, stakes], [0, 0], `${id}: fans on the track, stakes left out`);
+    assert.ok(lost <= fans * 0.03, `${id}: ${lost} of ${fans} fans lost`);
+  }
+});

@@ -13,6 +13,7 @@ import { standKind, trackProps, makeStandTile } from './stadium.js';
 import { ovalOf, bankLift, acrossOn, trackWidth } from '../data/oval.js';
 import { buildSide, sideSteps } from './sideScenery.js';
 import { styleFrom, artScale, scenePalette, Quantizer, snapEdges } from './pixel.js';
+import { SteadyPeople } from './steadyPeople.js';
 import { PixelPeople } from './pixelPeople.js';
 // (pixelFine.js: people on a finer grid than the art, no longer used here)
 import { cached, lookKey } from './bakeCache.js';
@@ -134,6 +135,7 @@ export class Scene {
     /** @type {import('./sceneTypes.js').SceneFeature[]} */ this.hays = [];
     /** @type {[number, number]} the art canvas's offset on screen, in device pixels (blit) */
     this.sub = [0, 0];
+    /** the runners held still on the screen */ this.steady = new SteadyPeople();
     this.W = 0; this.H = 0; this.dpr = 1; this.devDpr = 1; this.artPx = 1; this.fine = 1; this.basePpm = 0;
     this.baseY = 0; this.horizonY = 0; this.farTreeBase = 0; this.topDepth = 0; this.skyFor = -1;
     /** @type {HTMLCanvasElement | null} */ this.art = null;
@@ -680,6 +682,7 @@ export class Scene {
     }
     this.sideLayers();
     const [s0, s1] = this.camera(dt);
+    this.steady.hold(null, 1);
     // the pixel style scrolls in whole art pixels, like a pixel-art game: the camera is drawn
     // from a copy snapped to the art grid, and eases on from where it really is
     const camRaw = this.camS, elevRaw = this.camElev;
@@ -699,6 +702,10 @@ export class Scene {
       const sky = ctx.createLinearGradient(0, 0, 0, this.horizonY + Hv * 0.1);
       sky.addColorStop(0, this.theme.sky[0]); sky.addColorStop(1, this.theme.sky[1]);
       this.skyGrad = sky;
+    }
+    if (this.pixel) {
+      const f = this.follow ?? this.race.player ?? this.race.leader;
+      this.steady.hold({ x: this.sx(f.s), y: this.ly(f.s, f.dep ?? 0) }, dpr);
     }
     const hid = this.hideClip(ctx);
     drawSide(this, ctx, s0, s1, dt);
@@ -819,6 +826,7 @@ export class Scene {
     if (dy > 0) out.drawImage(img, 0, 0, iw, 1, dx, 0, w, dy);
     if (dy < 0) out.drawImage(img, 0, ih - 1, iw, 1, dx, h + dy, w, -dy);
     out.drawImage(img, dx, dy, w, h);
+    if (out === this.out) this.steady.blit(out, img, { dx, dy, w, h, A: this.artPx, sub: this.sub, css: this.devDpr });
   }
 
   // ---------------------------------------------------------------- projection
@@ -1108,7 +1116,8 @@ export class Scene {
     for (const [r, kind] of tags) {
       const pos = kind !== 'player' && r === leader ? '1st' : String(r.done ? r.place : r.curPlace);
       const name = kind === 'ghost' ? r.says ?? 'YOUR BEST' : `${pos} · ${shortName(r.ath).toUpperCase()}`, tw = ctx.measureText(name).width + 12;
-      const x = r._sx ?? 0, sy = r._sy ?? 0;
+      // (they are where the picture has them before its shift)
+      const x = (r._sx ?? 0) + this.sub[0] / this.devDpr, sy = (r._sy ?? 0) + this.sub[1] / this.devDpr;
       // (kept on screen; the pointer still points at the runner)
       const bx = clamp(x, tw / 2 + 4, this.W - tw / 2 - 4), px = clamp(x, bx - tw / 2 + 6, bx + tw / 2 - 6);
       const over = (/** @type {number} */ at) => placed.find((p) => Math.abs(p[0] - bx) < (tw + p[2]) / 2 + 2 && Math.abs(p[1] - at) < th + 1);

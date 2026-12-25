@@ -14,6 +14,8 @@ const { COURSES, TRACKS, raceDistance } = await import('../js/data/courses.js');
 const { Race } = await import('../js/sim/race.js');
 const { makeField, scoringFor } = await import('../js/game/fields.js');
 const { ChaseView } = await import('../js/render/chase.js');
+const { VIEW } = await import('../js/render/viewOpts.js');
+const { seeFade } = await import('../js/render/chaseRunner.js');
 const { chasePlan } = await import('../js/render/chasePlan.js');
 const { ovalOf } = await import('../js/data/oval.js');
 const { angDiff, buildPlan } = await import('../js/sim/plan.js');
@@ -128,6 +130,34 @@ test('behind view: the camera runs smoothly from the gun around the sharpest ben
   const bad = [];
   for (const course of COURSES) bad.push(...check(course, ['hsB', 'colM']));
   assert.deepEqual(bad, []);
+});
+
+test('behind view: and with the camera set to high, your runner still whole in the picture', () => {
+  const bad = [];
+  VIEW.high = true;
+  try {
+    for (const id of ['mtsac', 'vcp', 'holmdel', 'crystal']) {
+      const course = COURSES.find((c) => c.id === id);
+      bad.push(...check(course, ['hsB']));
+      const race = raceOn(course, 'hsB'), cv = viewOf(race), f = race.runners[0];
+      for (let k = 0; k < 400; k++) race.step(0.1);
+      cv.sc.follow = f; cv.cs = null; cv.setCamera(1 / FPS); cv.lens(W, Hv);
+      const low = cv.proj(...cv.side(cv.at(f.s), 0), cv.z(f.s)), head = cv.proj(...cv.side(cv.at(f.s), 0), cv.z(f.s) + 1.8);
+      if (!(low.y < Hv && head.y > 0)) bad.push(`${id}: feet at ${low.y.toFixed(0)}, head at ${head.y.toFixed(0)} of ${Hv}`);
+    }
+  } finally { VIEW.high = false; }
+  assert.deepEqual(bad, []);
+});
+
+test('behind view: see-through runners fade in and out softly, and only those in front of yours', () => {
+  const v = { seen: new WeakMap(), focusP: { x: 200, y: 300, k: 60, d: 8 }, sc: {} }, r = {}, dt = 1 / 60;
+  const on = { x: 203, y: 330, k: 80, d: 5 }, beside = { x: 330, y: 330, k: 80, d: 5 }, behind = { x: 200, y: 290, k: 50, d: 9 };
+  assert.equal(seeFade(v, r, beside, dt), 1); assert.equal(seeFade(v, r, behind, dt), 1);
+  let was = 1;
+  for (let k = 0; k < 90; k++) { const a = seeFade(v, r, on, dt); assert.ok(a <= was && was - a < 0.05, `a jump from ${was} to ${a}`); was = a; }
+  assert.ok(was > 0.3 && was < 0.42, `${was}`);
+  for (let k = 0; k < 120; k++) { const a = seeFade(v, r, beside, dt); assert.ok(a >= was && a - was < 0.05); was = a; }
+  assert.equal(was, 1);
 });
 
 test('behind view: the camera runs smoothly from the gun, every track', () => {
