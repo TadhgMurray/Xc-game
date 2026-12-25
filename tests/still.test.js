@@ -105,6 +105,7 @@ test('an upright rectangle or picture goes in as its two triangles do, to the la
   const with_ = (/** @type {boolean} */ quick, /** @type {number[]} */ M, /** @type {(c: any) => void} */ draw, /** @type {number} */ d) => {
     const g = shapes(), c = new RecCtx(g, /** @type {any} */ ({ canvas: g.cv, globalAlpha: 1 }));
     g.spriteEntry = () => ({ t: null, u0: 341 / 2048, v0: 77 / 4096, su: 12 / 2048, sv: 20 / 4096, b0: 5, b1: 9 });
+    g.rows = new Float32Array(64); g.rn = 1;
     if (!quick) g.upright = (/** @type {any[]} */ ...a) => { // (as it went: two triangles)
       const [im, x0, y0, x1, y1, col, al, dd, prof] = a, e = im ? 1 : 0;
       g.push(im, [x0, y0, 0, 0, x1, y0, e, 0, x1, y1, e, e, x0, y0, 0, 0, x1, y1, e, e, x0, y1, 0, e], col, al, dd, prof);
@@ -119,6 +120,7 @@ test('an upright rectangle or picture goes in as its two triangles do, to the la
     const A = with_(false, M, draw, 0.1 + i), B = with_(true, M, draw, 0.1 + i);
     assert.equal(B.sn, A.sn); if (B.sn) some++;
     assert.deepEqual([...B.sc.subarray(0, B.sn)], [...A.sc.subarray(0, A.sn)]);
+    assert.deepEqual([B.rn, [...B.rows]], [A.rn, [...A.rows]]);
     assert.deepEqual([B.runs, B.dirty, B.bn, [...B.boxes.subarray(0, B.bn)]], [A.runs, A.dirty, A.bn, [...A.boxes.subarray(0, A.bn)]]);
   }
   assert.ok(some > 200);

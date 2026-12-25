@@ -147,7 +147,7 @@ function patch(seed) {
     if (kind === 'sprite') {
       // (which attribute is number 0 is the linker's to say: the corners start at 0 of each SPR)
       for (let k = first; k < first + n; k += 3) {
-        for (let t = 0; t < 3; t++) { const p = I[k + t] * stride; uniq.add(I[k + t]); X[t] = V[p]; Y[t] = V[p + 1]; I3[t] = V[p + 4]; }
+        for (let t = 0; t < 3; t++) { const p = I[k + t] * stride; uniq.add(I[k + t]); X[t] = V[p]; Y[t] = V[p + 1]; I3[t] = V[p + 2]; }
         if (X[0] === X[2] && Y[0] === Y[2] || X[1] === X[2] && Y[1] === Y[2]) { none++; continue; }
         const r = raster(S, -1, false, S.spr); if (!r) none++; else if (r === 1) hid++;
       }
