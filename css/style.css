@@ -587,6 +587,7 @@ body:has(.screen.on .foot-bar) .toast { bottom: 124px; } /* (over the bar at the
 .sched li.now .wk { color: var(--ink); }
 .sched li.done { color: var(--mute); }
 .sched li .rs { font: 700 15px var(--mono); white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) { .sched li .rs { white-space: normal; text-align: right; max-width: 8.5em; } } /* (a long result left the meet's name no room) */
 .sched li .t { font-weight: 600; }
 .sched li .t small { display: block; font-weight: 400; color: var(--mute); font-size: 14px; }
 .log { font-size: 15px; display: grid; gap: 0; background: var(--paper); --bd: var(--quiet); --bw: 2px; }
@@ -684,7 +685,8 @@ body:has(.screen.on .foot-bar) .toast { bottom: 124px; } /* (over the bar at the
 /* ---- manager roster ---- */
 .linkish { appearance: none; border: 0; background: none; padding: 0; font: 600 15px var(--text); color: var(--ink); cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--quiet); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .linkish:hover { text-decoration-color: var(--ink); }
-table.roster select { font: 500 14px var(--text); padding: 4px 6px; min-height: 34px; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); color: var(--ink); }
+table.roster th, table.roster td { padding-left: 4px; padding-right: 4px; }
+table.roster select { width: auto; font: 500 14px var(--text); padding: 4px 1px; min-height: 34px; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); color: var(--ink); }
 table.roster input[type=checkbox], table.roster input[type=radio] { width: 20px; height: 20px; accent-color: var(--sel); }
 table.roster td.stars { font-size: 13px; }
 .btn[disabled] { opacity: .45; cursor: default; }
