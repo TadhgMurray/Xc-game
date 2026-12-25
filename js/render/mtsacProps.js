@@ -8,7 +8,7 @@ import { shade } from '../util.js';
 import { rnd as H1 } from './pixelGround.js';
 import { SIDE } from './sceneryShared.js';
 import { onOval, ovalAround } from '../sim/plan.js';
-import { trackAt } from './xcTracks.js';
+import { onLink, trackAt } from './xcTracks.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Frame} Frame */
@@ -30,11 +30,16 @@ function inSpans(s, spans) {
  * The course meter, as everything here is placed by, at race meter s. The 3-mile race starts at course meter 0 and the two
  * are the same; the longer ones start partway around the lap to finish where it does, and by race meters the fences,
  * the road's lines, the wall and the stands stood hundreds of meters from their places. Before the start s itself (nothing
- * is there); past the line on from the lap's end. @param {{ lap: number, D: number }} tr @param {number} s
+ * is there), and -1 on the way from one lap to the next; past the line on from the lap's end.
+ * @param {{ lap: number, D: number, linkAt?: (s: number) => number }} tr @param {number} s
  */
-export const mtsacMeter = (tr, s) => (s < 0 || tr.D === tr.lap ? s : s >= tr.D ? tr.lap + s - tr.D : (((s - tr.D) % tr.lap) + tr.lap) % tr.lap);
+export const mtsacMeter = (tr, s) => {
+  if (s < 0 || tr.D === tr.lap) return s;
+  if ((tr.linkAt?.(s) ?? -1) >= 0) return -1;
+  return s >= tr.D ? tr.lap + s - tr.D : (((s - tr.D) % tr.lap) + tr.lap) % tr.lap;
+};
 /** the race meters course meter p comes at, each time around, of those from s0 to s1
- * @param {{ lap: number, D: number }} tr @param {number} p @param {number} s0 @param {number} s1 @returns {number[]} */
+ * @param {{ lap: number, D: number, linkAt?: (s: number) => number }} tr @param {number} p @param {number} s0 @param {number} s1 @returns {number[]} */
 function timesAt(tr, p, s0, s1) {
   const out = [];
   for (let s = tr.D - tr.lap + p; s >= s0; s -= tr.lap) if (s <= s1) out.unshift(s);
@@ -185,7 +190,12 @@ export function coursePaint(v) {
   const tr = v.sc.track, D = tr.D, out = /** @type {[number, number, (s: number) => number, number, string, [number, number] | null][]} */ ([]);
   if (v.sc.course.id !== 'mtsac') return out;
   // (each time around; a race that starts partway along a stretch of road has its lines from the start)
-  const roads = ROAD_LINES.flatMap(([p, q]) => timesAt(tr, p, p - q, D).map((s) => [Math.max(0, s), Math.min(D, s + q - p), p]));
+  const roads = ROAD_LINES.flatMap(([p, q]) => timesAt(tr, p, p - q, D).map((s) => {
+    let a = Math.max(0, s), b = Math.min(D, s + q - p);
+    while (a < b && tr.linkAt?.(a) >= 0) a++; // (only as far as it is run on: a link from one lap to the next goes in place of some)
+    while (b > a && tr.linkAt?.(b - 1) >= 0) b--;
+    return [a, b, p];
+  }).filter(([a, b]) => b > a));
   for (const [a, b, p] of roads) {
     if (p === 4038) { // the lane back up the Airstrip's west side: the road's lane line dashed on its right
       out.push([a, b, (q) => v.hw(q) + 0.15, 0.12, '#ecebe4', [3, 12]]);
@@ -204,9 +214,10 @@ export function xcSpecialSurface(v, F, a, b, d) {
   if (a.terr === 'track') {
     const lineCol = F.fog('#f4f1e8', d);
     ctx.strokeStyle = lineCol;
-    for (let k = 0; k <= 8; k++) {
-      const f = -1 + (k / 4);
-      v.line(ctx, v.pt(a, a.hw * f, 0.03), v.pt(b, b.hw * f, 0.03), k === 0 || k === 8 ? 0.08 : 0.05);
+    const n = v.sc.course.oval400?.lanes ?? 8;
+    for (let k = 0; k <= n; k++) {
+      const f = -1 + ((2 * k) / n);
+      v.line(ctx, v.pt(a, a.hw * f, 0.03), v.pt(b, b.hw * f, 0.03), k === 0 || k === n ? 0.08 : 0.05);
     }
     const curb = [v.edge(a, -a.hw, 0.02), v.edge(b, -b.hw, 0.02), v.edge(b, -b.hw, 0.14), v.edge(a, -a.hw, 0.14)];
     v.poly(ctx, curb, lineCol);
@@ -597,14 +608,16 @@ export function worldFences(v) {
   // the training track: a fence around it and a light pole at each corner (corners from the aerial, in map meters)
   const pl = v.placed ?? { k: v.mk, ox: 0, oy: 0 };
   const C = [[306, 294], [391, 249], [441, 344], [351, 379]].map(([mx, my]) => [mx * pl.k + pl.ox, -my * pl.k + pl.oy]);
-  const G = v.gnd;
+  const G = v.gnd, l = v.link;
+  /** open where the way from one lap to the next goes in and out, its gates @param {number[]} p */
+  const gate = (p) => !!l && onLink(v, p[0], p[1], 1);
   for (let i = 0; i < 4; i++) {
     const a = C[i], b = C[(i + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.ceil(L / 3);
     for (let k = 0; k < m; k++) {
       const p = [a[0] + ((b[0] - a[0]) * k) / m, a[1] + ((b[1] - a[1]) * k) / m];
       const q = [a[0] + ((b[0] - a[0]) * (k + 1)) / m, a[1] + ((b[1] - a[1]) * (k + 1)) / m];
       const zz = G ? v.landZ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) : z;
-      if (!open(p[0], p[1]) && !open(q[0], q[1])) out.push([p, q, zz, 'chain']);
+      if (![p, q].some((e) => open(e[0], e[1]) || gate(e))) out.push([p, q, zz, 'chain']);
     }
     out.push([a, a, G ? v.landZ(a[0], a[1]) : z, 'pole']);
   }

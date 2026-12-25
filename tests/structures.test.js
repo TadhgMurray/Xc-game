@@ -13,7 +13,7 @@ import path from 'node:path';
 const { raceDistance } = await import('../js/data/courses.js');
 const { Solids } = await import('../js/render/solids.js');
 const { OPEN, viewOf } = await import('../tools/structures.mjs');
-const { alongside, behindTall, tallNear } = await import('../js/render/structures.js');
+const { behindTall, tallNear } = await import('../js/render/structures.js'), { alongside } = await import('../js/render/xcTracks.js');
 const { check, faults } = await import('../tools/structcheck.mjs');
 
 const TOOL = fileURLToPath(new URL('../tools/structures.mjs', import.meta.url));

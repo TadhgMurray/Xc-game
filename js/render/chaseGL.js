@@ -1455,10 +1455,10 @@ export class GroundGL {
    * the ground's corners, worked out by the worker (buildJobs.js nearField): the job.
    */
   nearJob() {
-    const v = this.v, G = /** @type {Ground} */ (v.gnd), wd = new Uint8Array(v.lap);
+    const v = this.v, G = /** @type {Ground} */ (v.gnd), { X, Y, hwL, n } = v.ways(), wd = new Uint8Array(n);
     // (by lap meters, as X and Y are: a race can start partway around the lap)
     for (let p = 0; p < v.lap; p++) wd[p] = v.terrL[p] === 'woods' ? 1 : 0;
-    return this.job('nearField', [{ X: v.X, Y: v.Y, hwL: v.hwL, lap: v.lap, wd }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny }]);
+    return this.job('nearField', [{ X, Y, hwL, lap: n, wd }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny }]);
   }
 
   /** the roads, water and houses around the course (OpenStreetMap; its houses, those clear of the course) on the ground as

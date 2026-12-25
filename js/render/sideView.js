@@ -529,13 +529,13 @@ function drawCourse(sc, ctx, s0, s1) {
 /** The lane lines of a track a cross country course finishes on, and the white curb inside lane one (the far edge).
  * @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b */
 function xcTrackLanes(sc, ctx, a, b) {
-  const tr = sc.track, D = tr.D;
+  const tr = sc.track, D = tr.D, LANES = sc.course.oval400?.lanes ?? 8;
   for (let m = a; m < b; m++) {
     const i = tr.idx(clamp(m, 0, D)), j = tr.idx(clamp(m + 1, 0, D));
     if (tr.terr[i] !== 'track' || tr.terr[j] !== 'track') continue;
     const w0 = tr.widthAt(clamp(m, 0, D)), w1 = tr.widthAt(clamp(m + 1, 0, D)), x0 = sc.sx(m) - 0.5, x1 = sc.sx(m + 1) + 0.5;
-    for (let k = 0; k <= 8; k++) {
-      const l0 = (w0 * k) / 8, l1 = (w1 * k) / 8, t = k === 8 ? 0.12 : 0.05;
+    for (let k = 0; k <= LANES; k++) {
+      const l0 = (w0 * k) / LANES, l1 = (w1 * k) / LANES, t = k === LANES ? 0.12 : 0.05;
       poly(ctx, '#f1ede3', x0, sc.ly(m, l0 - t), x1, sc.ly(m + 1, l1 - t), x1, sc.ly(m + 1, l1 + t), x0, sc.ly(m, l0 + t));
     }
   }
