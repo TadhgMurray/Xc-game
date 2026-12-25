@@ -16,6 +16,12 @@ const { HS_TEAMS, COLLEGES } = await import('../js/data/names.js');
 const DT = 0.6;
 const make = (o = {}) => K.newCareer({ first: 'Test', last: 'Runner', sex: 'M', region: 'Midwest', school: HS_TEAMS.Midwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', ...o });
 const copy = (x) => JSON.parse(JSON.stringify(x));
+// a new career draws its seed (and its races theirs) from Math.random: seed it, so a test runs the same every time
+const seeded = (seed, fn) => {
+  const g = new RNG(seed), r0 = Math.random;
+  Math.random = () => g.next();
+  try { return fn(); } finally { Math.random = r0; }
+};
 function playWeek(c) {
   const e = K.current(c);
   K.advanceWeek(c);
@@ -216,7 +222,7 @@ test("coach's plan over a season: gains stay realistic and nothing breaks", () =
   assert.ok(g && typeof g === 'object');
 });
 
-test('peaking: the race you peaked for gets a verdict', () => {
+test('peaking: the race you peaked for gets a verdict', () => seeded(1, () => {
   const c = make();
   const T = W.targetMeet(c);
   let line = null, other = null;
@@ -231,6 +237,19 @@ test('peaking: the race you peaked for gets a verdict', () => {
   }
   assert.equal(other, null, 'only the target race is reviewed');
   assert.ok(line && /peak/.test(line.t), line?.t);
+}));
+
+test('peaking: qualify, and the plan and its one verdict move on to the next race', () => {
+  const c = make({ seed: 1 });
+  const at = (key) => K.current({ ...c, wi: c.sched.findIndex((e) => e.meet?.key === key) }).meet;
+  c.history = [['conf', 0.004], ['state', 0.009], ['regional', 0.012]].map(([key, form]) => ({ s: c.season, key, form, meet: at(key).name }));
+  const got = () => ['conf', 'state', 'regional'].filter((k) => W.peakLine(c, at(k)));
+  c.qual = { state: false };
+  assert.deepEqual(got(), ['state'], 'out at State: State was the one');
+  c.qual = { state: true };
+  assert.deepEqual(got(), ['regional'], 'through to the regional: that is the race now');
+  W.setTarget(c, 'state');
+  assert.deepEqual(got(), ['state'], 'your own pick stays');
 });
 
 // --- team coaching ----------------------------------------------------------------------
