@@ -9,6 +9,7 @@
 // same weather and the rest of the race's randomness is untouched.
 
 import { clamp } from '../util.js';
+import { wayAt } from './plan.js';
 
 /** @typedef {import('./types.js').Course} Course */
 /** @typedef {import('./types.js').Forecast} Forecast */
@@ -463,7 +464,7 @@ export class LiveWeather {
       if (x.end - x.start < 150 || x.terrain === 'woods' || x.end < s0 + 50) continue;
       let h = 0, n = 0;
       for (let i = x.start; i < x.end; i += 10) {
-        const p = (tr.offset + i) % tr.lap | 0, tx = P.TX[p], ty = P.TY[p], L = Math.hypot(tx, ty) || 1;
+        const [tx, ty] = wayAt(P, tr, i), L = Math.hypot(tx, ty) || 1;
         h += -(wx * tx + wy * ty) / L; n++;
       }
       h /= Math.max(1, n);

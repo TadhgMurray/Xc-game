@@ -6,7 +6,7 @@
 //   sunk: how far the land comes up through its top
 //   cross: how far into the course's way it reaches, lower than a runner's head and a bit
 //   ends: how far each end of what carries a path is from what it leads to
-import { alongside } from '../js/render/structures.js';
+import { alongside } from '../js/render/xcTracks.js';
 import { triangles } from '../js/render/solids.js';
 
 /** @typedef {[number, number, number]} P3 */
@@ -192,6 +192,9 @@ export function placeOf(v, land) {
       const o = alongside(v, p, x, y, 0);
       if (o > 0 && (!best || o > best.off)) best = { off: o, z: zc(p) };
     }
+    // (and on the way from one lap to the next)
+    const l = v.link, w = l && { ...l, hwL: l.hw, sc: { track: { offset: v.sc.track.linkAt(0) } } };
+    for (let i = 0; w && i < w.m; i++) { const o = alongside(w, i, x, y, 0); if (o > 0 && (!best || o > best.off)) best = { off: o, z: land(l.X[i], l.Y[i]) }; }
     return best;
   };
   /** the lenses that may see a structure: on the course, within 160 m of it, a dozen at most */

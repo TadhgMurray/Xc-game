@@ -75,9 +75,11 @@ const trickle = (jobs) => {
 };
 /** @type {IntersectionObserver | null} */
 let thumbObs = null;
+/** what the first scroll of the page does */
+let scrolled = () => {};
 /** the course maps on the cards (lazy-loaded as cards near the viewport) and ratings for visible cards */
 const paintCourseThumbs = () => {
-  thumbObs?.disconnect();
+  thumbObs?.disconnect(); window.removeEventListener('scroll', scrolled, true);
   const cvs = $$('canvas[data-map]');
   /** @type {HTMLElement[]} */ const rateQueue = [];
   let rateTimer = 0;
@@ -121,9 +123,18 @@ const paintCourseThumbs = () => {
         const r = cv.getBoundingClientRect();
         if (r.width > 0 && r.bottom >= -600 && r.top <= vh + 600 && paintOne(cv)) thumbObs?.unobserve(cv);
       }
-      // Gently prefetch the remaining course thumbnails so scrolling shows images instantly
-      preloadThumbs(cvs.map((cv) => String(cv.dataset.map)));
     });
+    // The rest of the photographs once the page is scrolled, those from here on first, or after a while on it. (They
+    // were all fetched as it opened, 1.5 MB: on a slow phone the race itself was ready 2 to 3 seconds later for them.)
+    let begun = false;
+    const rest = scrolled = () => {
+      if (begun || scrolled !== rest) return;
+      begun = true;
+      const at = Math.max(0, cvs.findIndex((cv) => cv.getBoundingClientRect().bottom > 0));
+      preloadThumbs([...cvs.slice(at), ...cvs.slice(0, at)].map((cv) => String(cv.dataset.map)), () => scrolled === rest && !!cvs[0]?.offsetParent);
+    };
+    window.addEventListener('scroll', rest, { once: true, capture: true, passive: true });
+    setTimeout(() => { if (cvs[0]?.offsetParent) rest(); }, 6000);
   } else {
     trickle(cvs.map((cv) => () => { paintOne(/** @type {HTMLCanvasElement} */ (cv)); }));
   }

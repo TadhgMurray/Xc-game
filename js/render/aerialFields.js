@@ -58,7 +58,7 @@ export function* buildFieldSteps(v, aw, T, venue) {
   v.fieldLift = lift.slice(); v.fieldKind = kind.slice(); // for the side view (sideAerial.js)
   for (let k = 0; k < N; k++) if (lift[k]) { kind[k] = 0; lift[k] = 0; } // drawn whole, below (drawRaised)
   // not on the course or just beside it: the field stops at its shoulder
-  const { X, Y, hwL, lap } = v, B = 12, grid = new Map();
+  const { X, Y, hwL, n: lap } = v.ways(), B = 12, grid = new Map();
   for (let p = 0; p < lap; p += 2) {
     const key = Math.floor(X[p] / B) * 65536 + Math.floor(Y[p] / B);
     let c = grid.get(key); if (!c) grid.set(key, (c = [])); c.push(p);
@@ -217,7 +217,7 @@ function raisedField(v, aw, T, kind, ci, cj, up, ring) {
   let a0 = q(L.map((p) => p[0]), 0.03) - pad, a1 = q(L.map((p) => p[0]), 0.97) + pad;
   let b0 = q(L.map((p) => p[1]), 0.03) - pad, b1 = q(L.map((p) => p[1]), 0.97) + pad;
   // clear of the course: each bit of course in its box pushes the nearest side back
-  const { X, Y, hwL, lap } = v;
+  const { X, Y, hwL, n: lap } = v.ways();
   // (each judged against the box as it was, or a road along one end creeps in along a side)
   const [A0, A1, B0, B1] = [a0, a1, b0, b1];
   for (let p = 0; p < lap; p += 2) {

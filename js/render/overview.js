@@ -610,18 +610,22 @@ function photoOf(id, again, prio = false) {
   }
   return null;
 }
-/** Prefetch course thumbnail images in gentle batches so scrolling reveals loaded art immediately. @param {string[]} ids */
-export function preloadThumbs(ids) {
+/**
+ * The course cards' photographs fetched a few at a time, in the order given, so they are there when their cards are
+ * scrolled to; a card on screen asks for its own at once, and waits behind no more than these few.
+ * @param {string[]} ids @param {() => boolean} live false once they aren't wanted (the page has gone: a race is loading)
+ */
+export function preloadThumbs(ids, live) {
   if (typeof Image === 'undefined') return;
   const queue = ids.filter((id) => PHOTO_MAPS[id] && photos.get(id) === undefined);
-  if (!queue.length) return;
-  let i = 0;
+  /** @type {string[]} */ let going = [];
   const pump = () => {
-    const end = Math.min(queue.length, i + 6);
-    for (; i < end; i++) photoOf(queue[i]);
-    if (i < queue.length) setTimeout(pump, 60);
+    if (!live()) return;
+    going = going.filter((id) => { const im = photos.get(id); return im && !decoded.has(im); });
+    while (going.length < 4 && queue.length) { const id = /** @type {string} */ (queue.shift()); if (photos.get(id) === undefined) { photoOf(id); going.push(id); } }
+    if (queue.length) setTimeout(pump, 50);
   };
-  setTimeout(pump, 40);
+  pump();
 }
 /** venues whose card picture is a map drawn from their LiDAR (land shaded, contours, each tree), no photo being free */
 const RELIEF = new Set(['abbotstown', 'belgrade', 'fukuoka', 'holyrood', 'kololo', 'moesgaard', 'parliament']);
@@ -732,14 +736,24 @@ export function drawMap(el, courseIn, opts = {}) {
   const race = opts.race;
   if (!race) return;
   const { P, at } = base, path = coursePath(course), tr = race.track, u = W < 100 ? 0.75 : 1;
+  // the way from one lap to the next
+  const link = race.plan?.link, pl = race.plan?.placed;
+  const onLink = (/** @type {number} */ i) => (link && pl ? P([(link.X[i] - pl.ox) / pl.k, (pl.oy - link.Y[i]) / pl.k]) : P([0, 0]));
+  if (link) {
+    ctx.lineCap = 'round'; ctx.setLineDash([3 * u, 3.5 * u]); ctx.strokeStyle = '#f5a428'; ctx.lineWidth = 1.8 * u;
+    trace(ctx, 60, (i) => onLink(Math.round((i / 60) * (link.m - 1)))); ctx.stroke(); ctx.setLineDash([]);
+  }
   // on a track, runners sit in their lanes on the drawn oval
   /** @param {Runner} r */
-  const pos = (r) => (at ? at(tr.lapPos(Math.max(0, r.s)), r.l) : P(pointAt(path, tr.lapPos(Math.max(0,
-    r.s)) / course.lap)));
+  const pos = (r) => {
+    const s = Math.max(0, r.s), q = link ? tr.linkAt(s) : -1;
+    if (at) return at(tr.lapPos(s), r.l);
+    return link && q >= 0 ? onLink(Math.min(link.m - 1, Math.round(q))) : P(pointAt(path, tr.lapPos(s) / course.lap));
+  };
   mapField(ctx, race, pos, opts.highlightTeam, u);
   /** @param {number} p */
   const lp = (p) => (at ? at(p, 0) : P(pointAt(path, p / course.lap)));
-  if (opts.plan) for (const f of opts.plan) { const [x, y] = lp(tr.lapPos(f.s)); flag(ctx, x, y, 12 * u, f.k); }
+  if (opts.plan) for (const f of opts.plan) { const [x, y] = pos(/** @type {Runner} */ ({ s: f.s, l: 0 })); flag(ctx, x, y, 12 * u, f.k); }
   if (opts.coach) {
     mapCoach(ctx, opts.coach, lp, race.teams[opts.coach.teamId]?.colors ?? ['#fff', '#000'], [u, race.t]);
   }
