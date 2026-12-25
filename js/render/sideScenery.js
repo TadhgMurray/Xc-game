@@ -199,7 +199,7 @@ export function sideTreeList(sc, s0, s1) {
   const list = [];
   for (let m = Math.floor((s0 - 34) / 3) * 3; m < s1 + 14; m += 3) {
     const sc0 = clamp(m, 0, D), woods = sc.inWoods(sc0), clump = vn(m / 41, 501) * 0.7 + vn(m / 13, 502) * 0.3;
-    if (hash(m, 11) > treeDensity(woods, bare, clump)) continue;
+    if (hash(m, 11) > treeDensity(woods, bare, clump) || tr.terr[tr.idx(sc0)] === 'track') continue; // (none on a track's infield)
     const w = tr.widthAt(sc0), depth = woods ? w + 1.2 + hash(m, 12) * 4 : w + 3 + hash(m, 12) * 10;
     if (sc.vd(sc0, depth) > top + 6) continue;
     const pool = S.alt && !woods && hash(m, 15) < S.altP ? S.alt : S.main;
