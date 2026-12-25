@@ -2,6 +2,7 @@
 // the player to copy and paste to whoever is making the game faster. Nothing is sent anywhere.
 import { COPY_TEST } from '../render/copyTest.js';
 import { ONE_GL } from '../render/oneGL.js';
+import { crewSize } from '../render/spriteCrew.js';
 
 /** @typedef {import('./speedLog.js').SpeedLog} SpeedLog */
 /** what the report says before the frames @typedef {[string, string][]} Facts */
@@ -98,6 +99,7 @@ export function factsOf(v) {
     ['View', `${views}${scenes.length > 1 ? ' (split screen; GPU not timed)' : ''}, ${scene.style}`],
     ...(COPY_TEST ? [/** @type {[string, string]} */ (['TEST ON', COPY_TEST === 'one' ? 'one copy fewer (copytest=one): no grass tufts or tree shadows' : 'no grass tufts or tree shadows (copytest=plain)'])] : []),
     ['One WebGL context (?onegl=1)', ONE_GL ? 'ON' : 'off'],
+    ['Sprite workers (?twocrew=1)', String(crewSize())],
     ['Speed', `${state.speed}x`],
     ['FPS counter', v.showFps ? 'on' : 'off (GPU times need it on)'],
   ];

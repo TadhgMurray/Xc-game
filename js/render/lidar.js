@@ -97,6 +97,7 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
 /** the venues whose roads and buildings around the course are drawn (OpenStreetMap), each its data module */
 const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ ({
   crystal: () => import('../data/osm/crystal.js'),
+  lavern: () => import('../data/osm/lavern.js'),
   glendoveer: () => import('../data/osm/glendoveer.js'),
   khp: () => import('../data/osm/khp.js'),
   lehigh: () => import('../data/osm/lehigh.js'),
