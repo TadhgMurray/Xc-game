@@ -278,3 +278,5 @@ await import('./asks.test.js');
 await import('./courseFold.test.js');
 // a runner retires, and their old high school wants a coach (game/oldSchool.js)
 await import('./oldSchool.test.js');
+// a coaching summer: three to pick from, and everyone who is sore eased off at once (game/coaching.js)
+await import('./summer.test.js');

@@ -2,7 +2,7 @@
 // seven, and the JV), the coach's plan, team workouts, personalities and buy-in, sore runners,
 // team talks and a development project. Bought-in runners get up to +15% from training.
 
-import { clamp, hashStr, fmtTime } from '../util.js';
+import { clamp, hashStr, fmtTime, RNG } from '../util.js';
 import { FOCUS, MILES, freshness, trainWeek } from './training.js';
 import * as W from './workouts.js';
 
@@ -20,7 +20,6 @@ import * as W from './workouts.js';
 /**
  * @typedef {import('./manager.js').Dynasty} Team the team save
  * @typedef {{ settled: TeamRunner[], freelance: TeamRunner[], sore: TeamRunner[], fedUp: TeamRunner[], quit: TeamRunner[] }} WeekReport
- * @typedef {import('../util.js').RNG} RNG
  * @typedef {{ avg: number, target?: number, feel: unknown, tone: string, faded?: number, shape?: number,
  *   trend?: number, used: number }} WorkoutResult
  */
@@ -247,6 +246,69 @@ const TRACK_PLAN = { base: ['base', 'threshold'], build: ['track', 'intervals'],
   hold: ['track', 'threshold'] };
 /** @type {Record<Phase, number>} */
 const PHASE_MILES = { base: 1, build: 1, sharpen: 0.85, taper: 0.65, hold: 0.8 };
+// --- the summer --------------------------------------------------------------------------
+/** @typedef {'slow' | 'caps' | 'big'} SummerKey */
+/**
+ * The three summers. from, to: the varsity's miles in the first week and the last, against the level's usual; step: the most
+ * a week may be over a runner's last three (a runner back from a week off doesn't go straight to the full miles; none: they
+ * do); ease: whoever is sore backs off by themselves; buy: buy-in a week; share: how much more of the plan they run.
+ * @type {Record<SummerKey, { label: string, sub: string, from: number, to: number, step?: number, ease: boolean, buy: number, share: number }>}
+ */
+export const SUMMERS = {
+  slow: { label: 'Build slowly', sub: 'Safest', from: 0.6, to: 1, step: 1.15, ease: true, buy: 0, share: 0 },
+  caps: { label: 'The captains\' summer', sub: 'They run together: more buy-in', from: 0.55, to: 0.9, step: 1.2, ease: true, buy: 0.008, share: 0.03 },
+  big: { label: 'Big miles', sub: 'The biggest base, and the most hurt', from: 0.7, to: 1.2, ease: false, buy: 0, share: 0 },
+};
+/** what each rival gains in a summer week, as their coaches got the same three summers (tools/coachmeas.mjs) */
+export const RIVAL_SUMMER = 0.025;
+/** @param {Team} d */
+const inSummer = (d) => { const e = d.sched.at(d.wi); return !!e && 'summer' in e && !!e.summer; };
+/** The summer the team is on: the one picked, or the slow one; null outside it, or with the coach's plan off. @param {Team} d @returns {SummerKey | null} */
+export function summerOf(d) {
+  if (!d.auto || !inSummer(d)) return null;
+  return d.summer?.s === d.season && d.summer.k in SUMMERS ? d.summer.k : 'slow';
+}
+/** @param {Team} d @param {SummerKey} k */
+export function pickSummer(d, k) {
+  if (!(k in SUMMERS) || !inSummer(d)) return false;
+  d.summer = { s: d.season, k }; d.auto = true;
+  applyTeamAuto(d);
+  return true;
+}
+/** The varsity's miles as a summer starts and ends. @param {Team} d @param {SummerKey} k @returns {[number, number]} */
+export const summerMiles = (d, k) => [summerMi(d, k, 'v', SUMMER_WEEKS), summerMi(d, k, 'v', 1)];
+const SUMMER_WEEKS = 10;
+/** @param {Team} d @param {SummerKey} k @param {Group} g @param {number} left weeks to the season */
+function summerMi(d, k, g, left) {
+  const S = SUMMERS[k], f = S.from + (S.to - S.from) * clamp(1 - (left - 1) / (SUMMER_WEEKS - 1), 0, 1);
+  return Math.round((MILES[d.tier].def * (g === 'jv' ? 0.85 : 1) * f) / 5) * 5;
+}
+/** Ease off everyone who is sore, until they're right again. How many were eased. @param {Team} d */
+export function easeSore(d) {
+  const sore = d.roster.filter((a) => a.sore && !a.injury && a.load !== 'easy');
+  for (const a of sore) easeOff(a, true);
+  return sore.length;
+}
+/** One runner eased off, or back to what they were on. @param {TeamRunner} a @param {boolean} on */
+export function easeOff(a, on) {
+  if (on) { a.eased = a.load ?? 'normal'; a.load = 'easy'; } else { a.load = a.eased === 'push' ? 'push' : 'normal'; delete a.eased; }
+}
+/**
+ * How many would be sore or hurt when the season starts, on one of the summers: what's left of it run a few times over on
+ * copies, with luck of its own. @param {Team} d @param {SummerKey} k @param {number} [n]
+ */
+export function summerGuess(d, k, n = 6) {
+  let out = 0;
+  for (let i = 0; i < n; i++) {
+    const rng = new RNG(hashStr(`${d.seed}:${d.season}:${d.wi}:summer:${i}`));
+    const t = /** @type {Team} */ ({ ...d, auto: true, summer: { s: d.season, k }, plan: newPlan('base', 0), jv: newPlan('base', 0),
+      roster: d.roster.map((a) => ({ ...a, a: { ...a.a }, miHist: [...(a.miHist ?? [])], ...(a.plan ? { plan: { ...a.plan } } : {}) })) });
+    for (applyTeamAuto(t); inSummer(t); t.wi++, applyTeamAuto(t)) for (const a of t.roster) runnerWeek(t, a, { rng, raceWeek: false, rep: { settled: [], freelance: [], sore: [], fedUp: [], quit: [] } });
+    out += t.roster.filter((a) => a.sore || a.injury > 0).length / n;
+  }
+  return Math.round(out);
+}
+
 /** @param {Team} d @returns {Phase} */
 export function teamPhase(d) { const e = d.sched.at(d.wi); return e ? W.phaseAt(d, e.week) : 'base'; }
 /** @param {Team} d @param {Group} g @returns {Plan | null} */
@@ -255,7 +317,7 @@ function teamCoach(d, g) {
   if (!e) return null;
   const M = MILES[d.tier];
   if ('summer' in e && e.summer) { // the summer: base miles, building to the usual, hills at the end
-    const left = -e.week, mi = Math.round((M.def * (g === 'jv' ? 0.85 : 1) * (0.6 + 0.4 * (1 - left / 10))) / 5) * 5;
+    const left = -e.week, mi = summerMi(d, summerOf(d) ?? 'slow', g, left);
     const group = d.roster.filter((a) => groupOf(d, a) === g && !a.injury);
     const tired = group.length > 0 && group.reduce((s, a) => s + a.fatigue, 0) / group.length > 1.1;
     const focus = left <= 3 ? 'hills' : 'base';
@@ -283,6 +345,8 @@ export function applyTeamAuto(d) {
   }
   // anyone well short of their group's miles (back from injury, a lazy summer, new) builds back up to it
   for (const a of d.roster) if (!a.plan && !a.injury && jumpOf(a, planOf(d, groupOf(d, a)).miles) > 1.3) buildUp(d, a);
+  const S = summerOf(d);
+  if (S && SUMMERS[S].ease) easeSore(d);
   return true;
 }
 
@@ -310,11 +374,11 @@ export function jumpOf(a, miles) {
 const extraQ = (plan) => (plan.strides ? 0.03 : 0) + (plan.swaps?.k1 === 'dthresh' || plan.swaps?.k2 === 'dthresh' ? 0.05 : 0);
 /**
  * How much of a summer plan a high schooler runs on their own: the bought-in and the gritty most of it,
- * the rest less, some weeks nothing. @param {TeamRunner} a @param {RNG} rng
+ * the rest less, some weeks nothing. @param {TeamRunner} a @param {RNG} rng @param {number} [more] a summer that gets more out of them
  */
-function summerShare(a, rng) {
+function summerShare(a, rng, more = 0) {
   if (rng.chance(clamp(0.2 - a.buy * 0.15, 0.03, 0.2))) return 0.2; // a week away, or just didn't
-  return clamp(0.45 + a.buy * 0.45 + ((a.grit ?? 1) - 1) * 0.25 + rng.normal(0, 0.08), 0.15, 1.05);
+  return clamp(0.45 + more + a.buy * 0.45 + ((a.grit ?? 1) - 1) * 0.25 + rng.normal(0, 0.08), 0.15, 1.05);
 }
 /**
  * Too much, too hard: a runner pushed past what they'll take may quit, each by their own grit. A warning
@@ -347,16 +411,19 @@ export function runnerWeek(d, a, { rng, raceWeek, rep, fac = 1, life = 0 }) {
   const g = groupOf(d, a), plan = planFor(d, a), own = !!a.plan;
   const races = raceWeek && g === 'v';
   const wk = W.buildWeek(plan, { raceWeek: races, through: plan.through && races });
-  const comp = summer && d.tier === 'hs' ? summerShare(a, rng) : 1;
-  const miles = Math.round(wk.miles * LOAD[a.load ?? 'normal'] * comp);
+  const sk = summerOf(d), S = sk && SUMMERS[sk], comp = summer && d.tier === 'hs' ? summerShare(a, rng, S?.share) : 1;
+  let miles = Math.round(wk.miles * LOAD[a.load ?? 'normal'] * comp);
+  if (S?.step) { const h = (a.miHist ?? []).slice(-3), was = h.reduce((s, x) => s + x, 0) / (h.length || 1); miles = Math.min(miles, Math.max(8, Math.floor(was * S.step))); }
   // a sore runner kept on full training is likelier to get hurt; easing off settles it
-  if (a.sore && a.load === 'easy') { rep.settled.push(a); a.sore = null; }
+  const mended = !!a.sore && a.load === 'easy';
+  if (mended) { rep.settled.push(a); a.sore = null; }
   // more than their base can take: each runner's body by its own measure
   const jump = jumpOf(a, miles), riskMul = fac * (a.sore ? 2.5 : 1) * (1 + (Math.max(0, jump - 1.25) * 3) / (a.dur ?? 1));
   const devMul = buyMul(a) * (d.project === a.id ? 1.3 : 1);
   const was = a.injury;
   const r = trainWeek(a, { focus: plan.focus, miles, tier: d.tier, rng, week: wk, devMul, riskMul });
   if (r.injured) a.sore = null;
+  if (S?.buy) a.buy = clamp(a.buy + S.buy, 0.05, 1);
   if (!was) W.sharpenWeek(a, wk);
   if (!was && !a.injury) { // the week's work, as a stimulus: done tired or half-hearted, it's worth less
     const tired = 1 - clamp((a.fatigue - 0.85) * 0.9, 0, 0.25);
@@ -374,6 +441,7 @@ export function runnerWeek(d, a, { rng, raceWeek, rep, fac = 1, life = 0 }) {
   buyWeek(d, a, plan, raceWeek, g);
   if (life) a.morale = clamp(a.morale + life, 0.1, 1);
   rampOn(d, a);
+  if (mended && a.eased) easeOff(a, false); // the easy week done, and right again: back on what they were on
   return { r, wk, g: own ? 'own' : g };
 }
 

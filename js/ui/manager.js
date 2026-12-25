@@ -308,16 +308,19 @@ function hub(app, d, flash) {
       if (b.dataset.act) onAct(app, d, b.dataset.act, D.meetOf(e));
     },
   });
+  guessSummers(d);
   TUT.onHub(app, d, 'manager', save);
 }
 /** @param {Dynasty} d @param {HTMLElement} b */
 function onHubClick(d, b) {
-  const { grp, talk, ease, ev } = b.dataset;
+  const { grp, talk, ease, easeall, summer, ev } = b.dataset;
   if (ev) { answer(d, ev); return true; }
   if (grp) UI.grp = grp === 'jv' ? 'jv' : 'v';
   else if (talk) CO.setTalk(d, CO.talkFor(d) === talk ? null : talk);
-  else if (ease) { const a = D.rosterAth(d, ease); a.load = a.load === 'easy' ? 'normal' : 'easy'; }
-  return !!(grp ?? talk ?? ease);
+  else if (ease) { const a = D.rosterAth(d, ease); CO.easeOff(a, a.load !== 'easy'); }
+  else if (easeall) CO.easeSore(d);
+  else if (summer) CO.pickSummer(d, /** @type {import('../game/coaching.js').SummerKey} */ (summer));
+  return !!(grp ?? talk ?? ease ?? easeall ?? summer);
 }
 /** @param {App} app @param {Dynasty} d @param {HTMLInputElement} t */
 function onRosterChange(app, d, t) {
@@ -583,11 +586,42 @@ function eventCard(d) {
   const opt = (/** @type {string} */ k, /** @type {[string, string]} */ [b, sub]) => `<button class="plan" data-ev="${k}"><b>${esc(b)}</b><span>${esc(sub)}</span></button>`;
   return `<div class="decide" id="ask"><span class="label">${esc(c.label)}</span><p>${esc(c.text)} <span class="muted">Leave it and it's a no.</span></p><div class="dopts">${opt('yes', c.yes)}${opt('no', c.no)}</div></div>`;
 }
+/** what each summer would come to, by team, week and summer: worked out once (guessSummers) @type {Map<string, number>} */
+const GUESS = new Map();
+/** @param {Dynasty} d @param {string} k */
+const guessKey = (d, k) => `${d.seed}:${d.season}:${d.wi}:${d.roster.length}:${d.roster.filter((a) => a.load === 'easy').length}:${k}`;
+/** @param {Dynasty} d @param {number | undefined} n */
+const guessText = (d, n) => (n === undefined ? '' : `${n ? `About ${n}` : 'None'} of ${d.roster.length} sore or hurt by week 1`);
+/** the summer: three to pick from (game/coaching.js SUMMERS) @param {Dynasty} d */
+function summerCard(d) {
+  if (!D.inSummer(d)) return '';
+  const on = CO.summerOf(d), opt = (/** @type {[string, (typeof CO.SUMMERS)['slow']]} */ [k0, s]) => {
+    const k = /** @type {import('../game/coaching.js').SummerKey} */ (k0), [from, to] = CO.summerMiles(d, k);
+    return `<button class="plan ${on === k ? 'on' : ''}" data-summer="${k}"><b>${esc(s.label)}</b><span>${esc(s.sub)}</span><span>${from} up to ${to} miles</span><span class="guess" data-guess="${k}">${guessText(d, GUESS.get(guessKey(d, k)))}</span></button>`;
+  };
+  return `<div class="decide"><span class="label">Pick a summer</span>${on ? '' : '<p class="muted">You set the miles yourself just now. Picking one puts the coach\'s plan back on.</p>'}<div class="dopts three summers">${Object.entries(CO.SUMMERS).map(opt).join('')}</div></div>`;
+}
+/** The numbers on the summers, filled in once the page is up, one a moment. @param {Dynasty} d */
+function guessSummers(d) {
+  const el = /** @type {HTMLElement | undefined} */ ([...document.querySelectorAll('[data-guess]')].find((x) => !x.textContent));
+  if (!el) return;
+  setTimeout(() => {
+    if (!el.isConnected) return;
+    const k = /** @type {import('../game/coaching.js').SummerKey} */ (el.dataset.guess), n = CO.summerGuess(d, k);
+    GUESS.set(guessKey(d, k), n); el.textContent = guessText(d, n);
+    guessSummers(d);
+  }, 60);
+}
 /** @param {Dynasty} d */
 function soreCard(d) {
-  const sore = d.roster.filter((/** @type {Ath} */ a) => a.sore && !a.injury);
-  if (!sore.length) return '';
-  return `<div class="decide" id="sore"><span class="label">Sore runners</span>${sore.map((/** @type {Ath} */ a) => `<div class="sore-row"><span><b>${esc(fullName(a))}</b>, sore ${esc(a.sore)}</span><button class="btn small ${a.load === 'easy' ? 'dark' : ''}" data-ease="${a.id}">${a.load === 'easy' ? 'Easing off ✓' : 'Ease off'}</button></div>`).join('')}</div>`;
+  const sore = d.roster.filter((/** @type {Ath} */ a) => a.sore && !a.injury), left = sore.filter((a) => a.load !== 'easy').length;
+  if (!sore.length) return summerCard(d);
+  const all = `<button class="btn ${left ? 'go' : ''}" data-easeall="1" ${left ? '' : 'disabled'}>${left ? `Ease off all ${left}` : 'All easing off ✓'}</button>`;
+  return summerCard(d) + soreList(sore, sore.length > 1 ? all : '');
+}
+/** @param {Ath[]} sore @param {string} all the button for all of them */
+function soreList(sore, all) {
+  return `<div class="decide" id="sore"><span class="label">Sore runners</span>${sore.map((/** @type {Ath} */ a) => `<div class="sore-row"><span><b>${esc(fullName(a))}</b>, sore ${esc(a.sore)}</span><button class="btn small ${a.load === 'easy' ? 'dark' : ''}" data-ease="${a.id}">${a.load === 'easy' ? 'Easing off ✓' : 'Ease off'}</button></div>`).join('')}${all ? `<div class="btn-row" style="margin-top:12px">${all}</div>` : ''}</div>`;
 }
 /** @typedef {import('../game/coaching.js').WorkoutRow} TwRow */
 /** @typedef {import('../game/coaching.js').GroupSheet} TwGroup */
