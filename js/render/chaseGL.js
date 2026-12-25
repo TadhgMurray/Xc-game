@@ -447,8 +447,11 @@ export class GroundGL {
       gl.activeTexture(gl.TEXTURE0); gl.uniform1i(su.t, 0);
       gl.bindVertexArray(svao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.sbuf ?? null);
-      gl.bufferData(gl.ARRAY_BUFFER, V, gl.STREAM_DRAW);
-      this.quadIndex(1);
+      // (room at once for more than a frame has been seen to draw, 2,400 shapes: grown in the race it was made anew there)
+      this._sbufCap = SPR * 4 * 4096;
+      gl.bufferData(gl.ARRAY_BUFFER, this._sbufCap * 4, gl.STREAM_DRAW);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, V);
+      this.quadIndex(4096);
       gl.bindTexture(gl.TEXTURE_2D, white); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_INT, 0);
       gl.bindVertexArray(null);
       gl.disable(gl.BLEND);
@@ -551,10 +554,14 @@ export class GroundGL {
     this.shelves = [{ y0: 0, y1: 0, on: [] }];
     /** rows with nothing left on them: down to clean from the newest shelf, and to cleanTop from the top, for once around */
     this.clean = AH; this.cleanTop = 0;
-    this.atlasFBO = null;
+    /** @type {WebGLFramebuffer | null} what wipe draws to (made here, not at the first wipe, during the race) */
+    this.atlasFBO = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.atlasFBO);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, at, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.whiteEntry = { t: at, u0: 0.5 / ASZ, v0: 0.5 / AH, su: 0, sv: 0, f: 0, px: 0, atlas: true };
     this.white = at;
-    /** this flush's vertices */ this.sv = new Float32Array(SPR * 4 * 1024); this.sc = new Uint32Array(this.sv.buffer);
+    /** this flush's vertices */ this.sv = new Float32Array(SPR * 4 * 4096); this.sc = new Uint32Array(this.sv.buffer);
     this.sn = 0;
     /** @type {[WebGLTexture, number, number][]} runs of one texture: it, first pair of triangles, how many */ this.runs = [];
     this.dirty = [Infinity, Infinity, -Infinity, -Infinity];
@@ -597,11 +604,6 @@ export class GroundGL {
    * @param {number} y0 @param {number} y1 */
   wipe(y0, y1) {
     const gl = this.gl;
-    if (!this.atlasFBO) {
-      this.atlasFBO = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.atlasFBO);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.atlasTex, 0);
-    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.atlasFBO);
     gl.enable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0);
     if (y0 < 2) { gl.scissor(2, y0, this.atlasSz - 2, 2 - y0); gl.clear(gl.COLOR_BUFFER_BIT); y0 = 2; }
