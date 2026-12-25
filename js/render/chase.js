@@ -132,6 +132,21 @@ const SHAPED = 100;
 /** how far v is outside the stretch from a, len long (0 in it) @param {number} v @param {number} a @param {number} len */
 const gapTo = (v, a, len) => (v < a ? a - v : v > a + len ? v - a - len : 0);
 
+/**
+ * How far a tree is from the course's edge, by whichever part of the course that is nearest to: where two laps run side by
+ * side, one can be far wider than the other (the start), and a stem clear of the one stood in the other.
+ * @param {{ X: Arr, Y: Arr, hwL: Arr }} plan @param {{ x: number, y: number }} t @param {{ x: number, y: number, c: number[] }[]} near
+ * the squares about it, G meters, and the lap meters in each @param {number} edge by the nearest meter
+ * @param {{ widest: number, G: number }} o widest: half the course at its widest
+ */
+function edgeOf({ X, Y, hwL }, t, near, edge, { widest, G }) {
+  for (const { x, y, c } of near) {
+    if (Math.hypot(gapTo(t.x, x, G), gapTo(t.y, y, G)) > widest + edge) continue;
+    for (const p of c) edge = Math.min(edge, Math.hypot(X[p] - t.x, Y[p] - t.y) - hwL[p]);
+  }
+  return edge;
+}
+
 export class ChaseView {
   /** @type {Arr} */ X = F0; /** @type {Arr} */ Y = F0; /** @type {Arr} */ TX = F0; /** @type {Arr} */ TY = F0;
   /** @type {Arr} */ K = F0; /** @type {Arr} */ hwL = F0;
@@ -356,8 +371,7 @@ export class ChaseView {
       const k = KEY(Math.floor(X[p] / G), Math.floor(Y[p] / G));
       let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(p);
     }
-    let widest = 0;
-    for (const w of hwL) if (w > widest) widest = w;
+    const widest = hwL.reduce((m, w) => Math.max(m, w), 0);
     yield;
     const all = lidarTrees(L), bare = this.sc.theme.trees === 'bare';
     /** @type {number[]} the scrub by the course: x, y, radius, height */ const scrub = [];
@@ -399,13 +413,8 @@ export class ChaseView {
           const d = Math.hypot(a, b); if (d < bd) { bd = d; best = p; }
         }
       }
-      // how far it is from the course's edge, by whichever part of the course that is nearest to: where two laps run side by
-      // side, one can be far wider than the other (the start), and a stem clear of the one stood in the other
-      let edge = best >= 0 ? bd - hwL[best] : 1e9;
-      if (bd < widest + 12) for (const { x, y, c } of near) {
-        if (Math.hypot(gapTo(t.x, x, G), gapTo(t.y, y, G)) > widest + edge) continue;
-        for (const p of c) edge = Math.min(edge, Math.hypot(X[p] - t.x, Y[p] - t.y) - hwL[p]);
-      }
+      let edge = best < 0 ? 1e9 : bd - hwL[best];
+      if (bd < widest + 12) edge = edgeOf(this, t, near, edge, { widest, G });
       if (edge < 1) continue; // its stem on the course
       // more than 120 m into a wood, fewer (each a little wider): seen that far off and that low, the wood is one roof of leaves
       // either way, and every crown in a forest was millions of triangles
