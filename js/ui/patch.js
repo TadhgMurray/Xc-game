@@ -19,30 +19,6 @@ export function setHtml(e, html) {
   tpl.innerHTML = '';
 }
 
-/** @type {WeakMap<Element, string[]>} what each board's rows were last made from */
-const rowsOf = new WeakMap();
-/** setHtml for the board, whose rows are each a div.brow: only those that differ from last time are read and compared
- * @param {Element} e @param {string} html */
-export function setRows(e, html) {
-  const rows = html.split(/(?=<div class="brow)/), was = rowsOf.get(e), n = rows.length;
-  rowsOf.set(e, rows);
-  if (was?.length !== n || e.childNodes.length !== n) { setHtml(e, html); return; }
-  const at = rows.flatMap((r, i) => (r === was[i] ? [] : [i]));
-  tpl ??= document.createElement('template');
-  tpl.innerHTML = at.map((i) => rows[i]).join('');
-  const to = [...tpl.content.childNodes], now = at.map((i) => e.childNodes[i]);
-  if (to.length !== at.length) { setHtml(e, html); return; } // (a row that isn't one div)
-  to.forEach((b, k) => one(now[k], b));
-  tpl.innerHTML = '';
-}
-
-/** a made as b, itself if it can stay @param {ChildNode} a @param {ChildNode} b */
-function one(a, b) {
-  if (a.nodeName !== b.nodeName) a.replaceWith(b);
-  else if (a.nodeType === 1) { attrs(/** @type {Element} */ (a), /** @type {Element} */ (b)); same(/** @type {Element} */ (a), /** @type {Element} */ (b)); }
-  else if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue;
-}
-
 /** e's children made as those of `to` @param {Element} e @param {ParentNode} to */
 function same(e, to) {
   let a = e.firstChild, b = to.firstChild;
@@ -50,7 +26,9 @@ function same(e, to) {
     const next = b.nextSibling;
     if (!a) { e.appendChild(b); b = next; continue; }
     const after = a.nextSibling;
-    one(a, b);
+    if (a.nodeName !== b.nodeName) e.replaceChild(b, a);
+    else if (a.nodeType === 1) { attrs(/** @type {Element} */ (a), /** @type {Element} */ (b)); same(/** @type {Element} */ (a), /** @type {Element} */ (b)); }
+    else if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue;
     a = after; b = next;
   }
   while (a) { const after = a.nextSibling; a.remove(); a = after; }

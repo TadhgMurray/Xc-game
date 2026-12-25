@@ -136,6 +136,8 @@ export function takeDial(race, r) {
 
 /** how readily each tactic covers a move, before the late-race default @type {Record<string, number>} */
 const COVER_STYLE = { pack: 0.75, front: 0.85, even: 0.15 };
+/** across the course from everyone: where a neighbor who has finished is put */
+const FAR = 1e9;
 
 export class Race {
   /** @param {RaceConfig} cfg */
@@ -198,11 +200,13 @@ export class Race {
     for (let i = 0; i < this.runners.length; i++) this._byId.set(this.runners[i].ath.id, this.runners[i]);
     this.order = [...this.runners];
     const rn = this.runners.length;
-    this._soaS = new Float64Array(rn);
-    this._soaL = new Float64Array(rn);
-    this._soaV = new Float64Array(rn);
-    this._soaDone = new Uint8Array(rn);
-    this._soaFall = new Uint8Array(rn);
+    this._soaS = new Float64Array(rn); this._soaL = new Float64Array(rn); this._soaV = new Float64Array(rn);
+    /** where each was as the step began: in order */ this._soa0 = new Float64Array(rn);
+    /** by runner: their place in the order, and who they last drafted */ this._rank = new Int32Array(rn); this._near = new Int32Array(rn);
+    /** the furthest anyone has gone this step */ this._adv = 0;
+    /** who is picking up the pace (moveAhead), and how many */ this._up = new Uint8Array(rn); this._ups = 0;
+    /** in the middle of a step: the arrays by place are as the runners are */ this._in = false;
+    this._soaDone = new Uint8Array(rn); this._soaFall = new Uint8Array(rn);
     this._soaIdx = new Int32Array(rn);
     this.passT = new Float32Array(Math.ceil(this.D / 5) + 3).fill(-1);
     this.splitAt = splitPoints(course, this.track);
@@ -373,7 +377,7 @@ export class Race {
     const ph = r.ph, cs = this.csNow(r), dRem = this.legEnd(r) - r.s; // relay hook: to the end of the leg
     let tgt;
     if (r.s - this.legStart(r) < 180 + ph.startBoost * 40) tgt = cs * ph.startBoost * START_PUSH[r.tactic];
-    else if (this.kickFeasible(r) && dRem < 900) tgt = ph.vmax;
+    else if (dRem < 900 && this.kickFeasible(r)) tgt = ph.vmax;
     else if (r.order?.type === 'go' && dRem < GO_M) tgt = ph.vmax; // the coach says go: all of it, whatever's left
     else tgt = this.cruise(r, dRem);
     if (isShortEv(this.ev)) tgt = pace800(this, r, tgt);
@@ -467,6 +471,11 @@ export class Race {
     const ord = this.order, cp = r.curPlace - 1;
     let j = (cp >= 0 && ord[cp] === r ? cp : ord.indexOf(r)) - 1;
     const rs = r.s, rv = r.v * 1.03;
+    if (this._in) { // (every decision looked at everyone within 25 m, a hundred in a big pack, and hardly ever is anyone surging)
+      if (!this._ups) return null;
+      const s = this._soaS, up = this._up;
+      while (j >= 0 && !up[j] && s[j] - rs <= 25) j--;
+    }
     for (; j >= 0; j--) {
       const o = ord[j], ds = o.s - rs;
       if (ds > 25) return null;
@@ -549,24 +558,30 @@ export class Race {
       while (j >= 0 && o[j].s < xs) { o[j + 1] = o[j]; j--; }
       o[j + 1] = x;
     }
-    const soaS = this._soaS, soaL = this._soaL, soaV = this._soaV;
-    const soaDone = this._soaDone, soaFall = this._soaFall, soaIdx = this._soaIdx;
+    const soaS = this._soaS, soaL = this._soaL, soaV = this._soaV, soa0 = this._soa0;
+    const soaDone = this._soaDone, soaFall = this._soaFall, soaIdx = this._soaIdx, rank = this._rank, up = this._up;
+    let ups = 0;
     for (let i = 0; i < n; i++) {
       const r = o[i];
-      soaS[i] = r.s; soaL[i] = r.l; soaV[i] = r.v;
-      soaDone[i] = r.done ? 1 : 0; soaFall[i] = r.fall ? 1 : 0; soaIdx[i] = r.idx;
+      const fast = !r.done && r.vEq > (r.es ?? r.vEq) * 1.05;
+      soaS[i] = soa0[i] = r.s; soaL[i] = r.done ? FAR : r.l; soaV[i] = r.v; up[i] = fast ? 1 : 0; if (fast) ups++;
+      soaDone[i] = r.done ? 1 : 0; soaFall[i] = r.fall ? 1 : 0; soaIdx[i] = r.idx; rank[r.idx] = i;
     }
+    this._adv = 0; this._ups = ups; this._in = true;
     for (let i = 0; i < n; i++) {
       const r = o[i];
       if (r.done) {
         this.coast(r, dt);
-        soaS[i] = r.s; soaL[i] = r.l; soaV[i] = r.v;
+        soaS[i] = r.s; soaV[i] = r.v;
       } else {
         this.stepRunner(r, i, dt);
-        soaS[i] = r.s; soaL[i] = r.l; soaV[i] = r.v;
+        const fast = !r.done && r.vEq > (r.es ?? r.vEq) * 1.05 ? 1 : 0;
+        soaS[i] = r.s; soaL[i] = r.done ? FAR : r.l; soaV[i] = r.v; this._ups += fast - up[i]; up[i] = fast;
         soaDone[i] = r.done ? 1 : 0; soaFall[i] = r.fall ? 1 : 0;
       }
+      if (soaS[i] - soa0[i] > this._adv) this._adv = soaS[i] - soa0[i];
     }
+    this._in = false;
     this.t += dt;
     if (this.onCourse) coachStep(this);
     // settle finish order by exact time
@@ -588,20 +603,29 @@ export class Race {
   /** One runner's step. @param {Runner} r @param {number} i place in the order @param {number} dt */
   stepRunner(r, i, dt) {
     const tr = this.track;
-    const soaS = this._soaS, soaL = this._soaL, soaV = this._soaV, soaDone = this._soaDone;
+    const soaS = this._soaS, soaL = this._soaL, soaV = this._soaV, soaIdx = this._soaIdx;
     r.curPlace = i + 1;
     const rs = r.s, rl = r.l;
     const w = tr.widthAt(rs);
     // SoA neighbor scan: unboxed TypedArrays in L1 cache
-    let frontV = -1, fds = 9, draft = false;
+    // In a big pack three dozen are within 3 m, so it looks no further than it must. Whoever is further on began the step no
+    // nearer than this one did (soa0, in order) and nobody goes backward, so once there's a draft, and they are too far on to be
+    // the nearest in the way, none of them changes anything. The draft is most often the last step's: looked at first.
+    let frontV = -1, fds = 1.05, draft = false;
+    const soa0 = this._soa0, near = this._near;
+    const h = this._rank[near[r.idx]];
+    if (h < i && soa0[h] + this._adv - rs < 3) {
+      const ds = soaS[h] - rs;
+      draft = Math.abs(soaL[h] - rl) < 0.9 && ds > 0.4 && ds < 2.8;
+    }
     for (let j = i - 1; j >= 0; j--) {
+      if (draft && soa0[j] - rs >= fds) break;
       const ds = soaS[j] - rs;
       if (ds > 3) break;
-      if (soaDone[j]) continue;
-      const ql = soaL[j];
-      const dl = ql > rl ? ql - rl : rl - ql;
-      if (dl < 0.58 && ds < 1.05 && ds < fds) { frontV = soaV[j]; fds = ds; }
-      if (dl < 0.9 && ds > 0.4 && ds < 2.8) draft = true;
+      const dl = Math.abs(soaL[j] - rl);
+      if (dl >= 0.9) continue; // (nor anyone who has finished: FAR)
+      if (dl < 0.58 && ds < fds) { frontV = soaV[j]; fds = ds; }
+      if (!draft && ds > 0.4 && ds < 2.8) { draft = true; near[r.idx] = soaIdx[j]; }
     }
     const cs = this.accelerate(r, dt);
     const sPos = rs > 0 ? rs : 0;
@@ -766,17 +790,19 @@ export class Race {
   jostle(r, i, w, dt) {
     const lo = this._lo, hi = this._hi;
     const soaS = this._soaS, soaL = this._soaL, soaV = this._soaV;
-    const soaDone = this._soaDone, soaFall = this._soaFall, soaIdx = this._soaIdx;
+    const soaFall = this._soaFall, soaIdx = this._soaIdx;
+    soaL[i] = FAR; // (not a neighbor of their own; put back once they've moved)
     const n = soaS.length, steer = r.ctrl?.steer ?? 0;
     const rs = r.s, rl = r.l, rv = r.v, ridx = r.idx;
     let push = 0, contact = 0, pile = 0;
     const j0 = i > 4 ? i - 4 : 0, j1 = i + 5 < n ? i + 5 : n;
     for (let j = j0; j < j1; j++) {
-      if (j === i || soaDone[j]) continue;
-      const ahead = soaS[j] - rs, ds = ahead < 0 ? -ahead : ahead;
-      if (ahead >= 1.4 || ahead <= -0.75) continue; // (out of reach of all below)
-      const dl = rl - soaL[j], adl = dl < 0 ? -dl : dl;
-      if (ds < 0.75 && adl < 0.6) {
+      const dl = rl - soaL[j], adl = Math.abs(dl), ahead = soaS[j] - rs;
+      // out of reach of all below, to a side, ahead or behind: asked at once, for as three questions the processor guessed
+      // wrong at one of them for most neighbors, and that was most of what this cost
+      if (Math.max(adl - 0.6, ahead - 1.4, -0.75 - ahead) >= 0) continue;
+      const ds = Math.abs(ahead);
+      if (ds < 0.75) {
         const sgn = dl !== 0 ? Math.sign(dl) : Math.sign(ridx - soaIdx[j]);
         push += sgn * (0.6 - adl) * 2.2;
         const into = steer && Math.sign(steer) === -Math.sign(dl) ? 2.5 : 1;

@@ -5,7 +5,8 @@
 // stand by the course in chaseProps.js, the track's scenery in trackScenery.js.
 
 import { COPY_TEST } from './copyTest.js';
-import { clamp, mix, shade, RNG } from '../util.js';
+import { drawKept, keep, letGo, placed } from './kept.js';
+import { clamp, hexInt, mix, shade, RNG } from '../util.js';
 import { angDiff } from '../sim/plan.js';
 import { figuresOf } from '../sim/relay.js';
 import { elevAtLap } from '../sim/track.js';
@@ -19,7 +20,7 @@ import { backdrop } from './chaseBaked.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
 import { gateItems } from './cutGate.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, arch, ROPE, EX, inF, dropAt, underBridge,
-  railings, labelSizes } from './chaseProps.js';
+  railings, labelSizes, edgeQuick } from './chaseProps.js';
 import { drawRunner, dropSun } from './chaseRunner.js';
 import { VIEW } from './viewOpts.js';
 import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
@@ -49,7 +50,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
 // ---------------------------------------------------------------- types
 /** @typedef {import('./chasePlan.js').Arr} Arr */
 /** @typedef {[number, number, number]} Vec3 */
-/** @typedef {(col: string, d: number) => string} Fog */
+/** @typedef {((col: string, d: number) => string) & { D?: number, K?: number }} Fog */
 /** @typedef {{ x: number, y: number, tx: number, ty: number, k: number }} At a point on the course and its heading */
 /** @typedef {{ x: number, y: number, d: number, k: number }} Proj on screen: d its depth, k pixels a meter there */
 /** @typedef {{ a: At, z: number, s?: number }} Spot a point on the course, and the ground height there */
@@ -71,14 +72,14 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
  *   L?: { base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, shrub?: boolean } }} Tree L: measured (lidar.js), drawn in 3D */
 /**
  * kept: the 3D view's, the same one every frame (its d is worked out again each time)
- * @typedef {{ kept?: boolean, s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
+ * @typedef {{ kept?: boolean, ax?: number, ay?: number, az?: number, s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
  */
 /**
  * Something drawn among the runners, far to near.
  * @typedef {Place & ({ k: 'tree', t: Tree } | { k: 'runner', r: Drawn } | { k: 'mast' | 'board', p: number }
  *   | { k: 'fan', m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string } | { k: 'stake' | 'rope', side: number }
  *   | { k: 'km', n: number } | { k: 'hay' | 'mill', f: Feature }
- *   | { k: 'scn', draw: (ctx: CanvasRenderingContext2D, fog: Fog, it: Place) => void }
+ *   | { k: 'scn', draw: (ctx: CanvasRenderingContext2D, fog: Fog, it?: any, w?: any) => void }
  *   | { k: 'steeple', J: import('./steeple.js').Jump } | { k: 'cage' | 'wbar' } | { k: 'finish' })} Item
  */
 /**
@@ -164,7 +165,7 @@ export class ChaseView {
   /** @type {ArrayLike<string>} */ terrL = [];
   /** the way from one lap to the next, in a race that has one @type {import('../sim/plan.js').Link | undefined} */ link;
   /** @type {{ X: Arr, Y: Arr, hwL: Arr, n: number, of: (i: number) => number } | undefined} ways' answer */ _ways;
-  /** @type {Map<number, number[]> | undefined} ropeCrosses' answers */ _ropeX;
+  /** @type {number[][] | undefined} ropeCrosses' answers */ _ropeX;
   /** @type {Map<number, boolean> | undefined} stakeOff's answers */ _stakeX;
   /** @type {Map<number, number[]> | undefined} lap meters by 12 m cell, for ropeCrosses */ _ropeGrid;
   /** the camera's own yaw and pitch while a frame is drawn from art-grid copies of them */
@@ -1416,6 +1417,8 @@ export class ChaseView {
     const fogK = 0.26 + 0.56 * thick;
     /** @type {Fog} */
     const fog = (col, d) => mix(col, th.sky[1], clamp(d / fogD, 0, 1) * fogK);
+    fog.D = fogD; fog.K = fogK; // (for what is paled as numbers: kept.js)
+    if (this.glv?.kept) this.glv.kept.sky = hexInt(th.sky[1]);
     return { wxs, fogD, fogK, fog };
   }
   /** @param {CanvasRenderingContext2D} ctx @param {number} dt */
@@ -1535,6 +1538,7 @@ export class ChaseView {
     for (let i = 0; i < n; i++) {
       const it = items[i];
       if (it.d != null && !it.kept && it.k !== 'runner') { DD[i] = it.d; continue; }
+      if (it.kept) { placed(this, it); const w = /** @type {any} */ (it); DD[i] = it.d = this.csz(w.ax, w.ay, w.az); continue; } // (it stands where it stood)
       const r = it.k === 'runner' ? it.r : null, a = this.at(it.s);
       let x = a.x, y = a.y;
       if (r) { this.sideTo(a, this.laneOf(r)); x = SIDE[0]; y = SIDE[1]; }
@@ -1617,6 +1621,12 @@ export class ChaseView {
         continue;
       }
       // the rest goes in too where all it draws can (sprites, rectangles, shapes), hidden by the ground the same way
+      const K = /** @type {any} */ (it);
+      if (K.faces && gl.kept) { // (what stands still, its faces worked out once: kept.js)
+        if (K.faces === true) K.faces = keep(this, (w, c, fg) => K.draw(c, fg, it, w));
+        if (K.faces && drawKept(gl, this, K.faces, F.fog, rec.base)) continue;
+      }
+      if ((it.k === 'stake' || it.k === 'rope') && gl.kept && edgeQuick(gl, this, it, DD[i] - 0.6, F.fog, rec.base)) continue;
       if (it.k !== 'finish' || !this.sc.course.track) {
         rec.begin(DD[i] - 0.6); rec.flat = /** @type {any} */ (it).flat === true;
         this.item(it, F3);
@@ -1937,6 +1947,7 @@ export class ChaseView {
     const tr = this.sc.track, D = tr.D, bridges = featuresOf(tr, 'bridge'), ropeTo = this.scn?.barrierFrom() ?? D;
     const mtsac = this.sc.course.id === 'mtsac';
     // from just behind the lens: the rope's nearest length, a stake or a fan beside it, is still big at the picture's side
+    { const q = Math.max(0, Math.ceil(cs - 3) - 10) * 2; letGo(this._stakeI, q, 48); letGo(this._ropeI, q, 48); }
     for (let mm = Math.ceil(cs - 3); mm < sMax && mm <= D + 40; mm++) {
       if (mm < 0) continue;
       this.fanAt(items, mm, bridges);
@@ -2046,8 +2057,8 @@ export class ChaseView {
    */
   ropeCrosses(mm, side) {
     if (!this.gnd || mm < 0 || mm > this.sc.track.D) return [];
-    const C = (this._ropeX ??= new Map()), key = mm * 2 + (side > 0 ? 1 : 0);
-    let r = C.get(key);
+    const C = (this._ropeX ??= []), key = mm * 2 + (side > 0 ? 1 : 0);
+    let r = C[key];
     if (r) return r;
     const { TX, TY, lap, link } = this, { X, Y, hwL, n, of } = this.ways(), CELL = 12, open = !!this.openEnd();
     if (!this._ropeGrid) {
@@ -2073,7 +2084,7 @@ export class ChaseView {
       // never there, whichever is being run (a rope shared by legs side by side lies on their edges, not inside)
       else if (d < hwL[q] - 1.5) { r.push(m); /** @type {any} */ (r).inside = true; }
     }
-    C.set(key, r);
+    C[key] = r;
     return r;
   }
   /**

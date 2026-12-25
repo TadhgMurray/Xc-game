@@ -15,6 +15,7 @@
 // On a page not a whole number of art pixels wide the last column of them is only part covered, and holds something of the frame
 // before in the usual way; the palette pass, which looks at a pixel's neighbors, can carry that one column in. Those two are
 // counted apart.
+// --ways N --off NAME: the same, of the finished picture with GroundGL's NAME set to null (first) and as it is.
 //
 // --ways N --whole 1 [--speed 2] [--query '&worker']: the same, of the sprites on the atlas as they are (only the box of each that
 // has anything in it) against each with the empty pixels around it, drawn from the same frame and from the same place there.
@@ -246,14 +247,15 @@ function patch(seed) {
       k = 0; for (let i = 0; i < 40; i++) { S.filmStep(0); await nap(); }
     }, seed);
     if (+opt('ways', 0)) {
-      const r = await pg.evaluate(async ({ N, part, whole, speed }) => {
+      const r = await pg.evaluate(async ({ N, part, whole, speed, off }) => {
         const S = globalThis.__film.screen, sc = S.scene, race = S.race, D = race.track.D, nap = () => new Promise((r) => setTimeout(r, 0));
-        const v = sc.chase, f = () => sc.follow ?? race.player, out = { n: 0, px: 0, worst: 0, frames: 0, control: 0, edge: 0, at: [], ways: {}, copies: [0, 0], faded: 0, top: 0 };
+        const v = sc.chase, g = v.glv, part0 = off ? g[off] : null; if (off && !part0) throw new Error(`GroundGL has no ${off}`);
+        const f = () => sc.follow ?? race.player, out = { n: 0, px: 0, worst: 0, frames: 0, control: 0, edge: 0, at: [], ways: {}, copies: [0, 0], faded: 0, top: 0 };
         const rc = document.createElement('canvas'), rx = rc.getContext('2d', { willReadFrequently: true }), go = sc.oneGo;
         // (a sprite see-through is where two ways of laying it over the ground could round apart: how many there were)
         const push = v.glv.push; v.glv.push = function (...a) { if (a[3] < 1) out.faded++; return push.apply(this, a); };
         // (--whole: the sprites on the atlas as they are, against each on it with all the empty pixels around it, no box to keep to)
-        const g = v.glv, en = g.spriteEntry, full = new WeakMap(); let trimmed = 0;
+        const en = g.spriteEntry, full = new WeakMap(); let trimmed = 0;
         const entryWhole = (c) => {
           let w = full.get(c); if (!w) { w = c; if (!c.px) { w = document.createElement('canvas'); w.width = c.width; w.height = c.height; w.getContext('2d').drawImage(c, 0, 0); }
             if (c.px) { const q = new Uint32Array(c.width * c.height); for (let y = c.by0; y < c.by1; y++) for (let x = c.bx0; x < c.bx1; x++) q[y * c.width + x] = c.px[c.at(x, y)];
@@ -272,7 +274,7 @@ function patch(seed) {
         const move = () => { for (const o of g.shelves) for (const e of o.on) e.live = false; for (let i = (Math.random() * 7) | 0; i >= 0; i--) { g.sn = 0; g.atlasRoom(2000, 400); g.ax += 2000; } if (g.atlasRoom(700, 3)) g.ax += (Math.random() * 700) | 0; };
         let cam = null, ord = []; const shot = (one, same = false) => {
           if (whole) { if (same) { spoil(); g.spriteEntry = entryHere; } else if (one) delete g.spriteEntry; else g.spriteEntry = entryWhole; }
-          else if (one) delete sc.oneGo; else sc.oneGo = () => { sc.oneWay = 'off'; return false; };
+          else if (off) g[off] = one ? part0 : null; else if (one) delete sc.oneGo; else sc.oneGo = () => { sc.oneWay = 'off'; return false; };
           Object.assign(v, cam); race.runners.forEach((r, i) => { r._ord = ord[i]; }); globalThis.__reseed(7); const c0 = v.glv.copies; S.draw(0); out.copies[+one] += v.glv.copies - c0; if (one) out.ways[sc.oneWay] = (out.ways[sc.oneWay] ?? 0) + 1;
           rc.width = sc.cv.width; rc.height = sc.cv.height; rx.drawImage(sc.cv, 0, 0); return new Uint32Array(rx.getImageData(0, 0, rc.width, rc.height).data.buffer);
         };
@@ -289,9 +291,9 @@ function patch(seed) {
           for (const [x, y] of [[a, b], [c, d]]) { const e0 = out.edge, m = diff(x, y); out.inEdge = (out.inEdge ?? 0) + out.edge - e0; out.frames++; out.px += x.length; out.n += m; out.worst = Math.max(out.worst, m); if (m) out.at.push([Math.round(f().s), m]); }
           await nap();
         }
-        delete sc.oneGo; delete g.push; delete g.spriteEntry; out.trimmed = trimmed; return out;
-      }, { N: +opt('ways', 0), whole: !!opt('whole', ''), speed: +opt('speed', 1), part: opt('part', '0,1').split(',').map(Number) });
-      console.log(`${course} ${size}: ${r.frames} pictures ${opt('whole', '') ? `(${r.trimmed} sprites, ${opt('speed', 1)}x) with whole sprites on the atlas and trimmed ones` : 'the usual way and in one context'}: ${r.n} of ${r.px} pixels differ${r.n ? ` (by up to ${r.top}; ${r.inEdge} of them in the last two columns of art pixels), most ${r.worst} in one: ${JSON.stringify(r.at.slice(0, 12))}` : ''}${opt('whole', '') ? `; ${r.boxed} drawn by their boxes with pink around them; trimmed as the game does it, so elsewhere on the atlas, ${r.moved} in ${r.frames / 2}; whole ones moved elsewhere` : '; the usual way twice'}: ${r.control}${r.never ? `; LEFT OUT, never at rest: ${r.never}` : ''}; went ${JSON.stringify(r.ways)}; copies ${r.copies.join(' and ')}; see-through shapes ${r.faded}`);
+        delete sc.oneGo; delete g.push; delete g.spriteEntry; if (off) g[off] = part0; out.trimmed = trimmed; return out;
+      }, { N: +opt('ways', 0), off: opt('off', ''), whole: !!opt('whole', ''), speed: +opt('speed', 1), part: opt('part', '0,1').split(',').map(Number) });
+      console.log(`${course} ${size}: ${r.frames} pictures ${opt('whole', '') ? `(${r.trimmed} sprites, ${opt('speed', 1)}x) with whole sprites on the atlas and trimmed ones` : opt('off', '') ? `without ${opt('off', '')} and with it` : 'the usual way and in one context'}: ${r.n} of ${r.px} pixels differ${r.n ? ` (by up to ${r.top}; ${r.inEdge} of them in the last two columns of art pixels), most ${r.worst} in one: ${JSON.stringify(r.at.slice(0, 12))}` : ''}${opt('whole', '') ? `; ${r.boxed} drawn by their boxes with pink around them; trimmed as the game does it, so elsewhere on the atlas, ${r.moved} in ${r.frames / 2}; whole ones moved elsewhere` : '; the usual way twice'}: ${r.control}${r.never ? `; LEFT OUT, never at rest: ${r.never}` : ''}; went ${JSON.stringify(r.ways)}; copies ${r.copies.join(' and ')}; see-through shapes ${r.faded}`);
       if (errs.length) console.log(`PAGE ERRORS (${course}): ${[...new Set(errs)].slice(0, 5).join(' | ')}`);
       await cx.close(); continue;
     }
