@@ -610,18 +610,22 @@ function photoOf(id, again, prio = false) {
   }
   return null;
 }
-/** Prefetch course thumbnail images in gentle batches so scrolling reveals loaded art immediately. @param {string[]} ids */
-export function preloadThumbs(ids) {
+/**
+ * The course cards' photographs fetched a few at a time, in the order given, so they are there when their cards are
+ * scrolled to; a card on screen asks for its own at once, and waits behind no more than these few.
+ * @param {string[]} ids @param {() => boolean} live false once they aren't wanted (the page has gone: a race is loading)
+ */
+export function preloadThumbs(ids, live) {
   if (typeof Image === 'undefined') return;
   const queue = ids.filter((id) => PHOTO_MAPS[id] && photos.get(id) === undefined);
-  if (!queue.length) return;
-  let i = 0;
+  /** @type {string[]} */ let going = [];
   const pump = () => {
-    const end = Math.min(queue.length, i + 6);
-    for (; i < end; i++) photoOf(queue[i]);
-    if (i < queue.length) setTimeout(pump, 60);
+    if (!live()) return;
+    going = going.filter((id) => { const im = photos.get(id); return im && !decoded.has(im); });
+    while (going.length < 4 && queue.length) { const id = /** @type {string} */ (queue.shift()); if (photos.get(id) === undefined) { photoOf(id); going.push(id); } }
+    if (queue.length) setTimeout(pump, 50);
   };
-  setTimeout(pump, 40);
+  pump();
 }
 /** venues whose card picture is a map drawn from their LiDAR (land shaded, contours, each tree), no photo being free */
 const RELIEF = new Set(['abbotstown', 'belgrade', 'fukuoka', 'holyrood', 'kololo', 'moesgaard', 'parliament']);
