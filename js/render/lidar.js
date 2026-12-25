@@ -623,10 +623,10 @@ export function treeGeometry(trees, sun, bark) {
         starts.push(o);
       }
       if (!t.near && t.stem) {
-        // (standing in the open, its trunk; a crown down to a man's height comes to the ground itself)
+        // (standing in the open, its trunk; only a crown all but on the ground comes down to it, or it was a wedge of leaves)
         let [k, lo] = [0, Infinity];
         cl.forEach(([, , z, rc], q) => { const b = z - rc * sqs[q] * 0.85; if (b < lo) { lo = b; k = q; } });
-        if (lo < 2) for (const i of ICO_LOW) V.a[(starts[k] + i) * 13 + 2] = t.z - 0.2;
+        if (lo < 0.6) for (const i of ICO_LOW) V.a[(starts[k] + i) * 13 + 2] = t.z - 0.2;
         else spike(P(t.x, t.y, -0.4), P(cx(H * 0.9), cy(H * 0.9), H * 0.9), tw * Math.min(2.2, 0.95 / (1 - base / (H * 0.9)))); // (as wide under a high crown)
       }
       // (a far crown's faces deep in another of its clumps are left out: never seen, and they pay for the trunks)
