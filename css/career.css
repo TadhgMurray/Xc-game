@@ -147,3 +147,43 @@ table.h2h td small { font-size: 13px; }
 .slot-line { font-weight: 700; }
 .slot-when { font-size: 14px; margin-top: 6px !important; }
 .slot-act { margin-top: 14px; }
+
+/* ---------- the week on one screen (js/ui/digest.js, pageKit footBar) ---------- */
+.offs > * { content-visibility: auto; contain-intrinsic-size: auto 320px; }
+.fold > summary { display: inline-flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; margin-top: 12px; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: "▾"; }
+.fold[open] > summary::after { content: "▴"; }
+.fold > .log, .fold-in { margin-top: 14px; }
+.wk-plan { margin: 12px 0 8px; font-weight: 600; }
+.wk-plan .muted { font-weight: 400; }
+.wk-fit { margin: 10px 0 0; font-size: 16px; line-height: 1.4; }
+.foot-t i { font-style: normal; }
+.warn { color: var(--flag); font-weight: 600; }
+.phone { display: none; }
+.foot-to { appearance: none; background: none; border: 0; padding: 4px 16px 4px 0; color: #ffd75e; font: 600 15px/1.2 var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+.foot-bar .btn.dark { background: var(--flag); }
+@media (max-width: 760px) {
+  .phone { display: block; } .tag > .phone { display: inline; }
+  .mg-facts, .band-in:has(> .me-card) .facts-row, .band-in:has(> .me-card) canvas.sprite { display: none; }
+  /* the week's buttons across the whole bar; over them, only what waits for you */
+  .foot-in:has(.wk-note) { flex-direction: column; align-items: stretch; gap: 6px; }
+  .foot-in:has(.wk-note) .foot-t b, .foot-t:has(.wk-note:not(.ask)) { display: none; }
+  .foot-in:has(.wk-note) .btn { flex: 1 1 auto; }
+}
+@media (max-height: 520px) {
+  .band:has(.me-card) { padding-top: 10px; } .band-in:has(> .me-card) canvas.sprite { display: none; }
+}
+
+/* a question over the bar, on the results */
+.foot-ask { max-width: 1240px; max-height: 52vh; overflow: auto; margin: 0 auto 10px; color: var(--ink); }
+.foot-ask .decide { margin: 0; }
+#res-ask, .asking #res-ask { display: none; }
+@media (max-width: 760px), (max-height: 520px) { #res-ask { display: block; } .foot-bar:not(.asking) .foot-ask { display: none; } }
+
+/* the season's goal (ui/goal.js) */
+.goals { display: grid; gap: 12px; }
+.goals .plan { padding: 14px 16px; }
+.goals .plan b { font-size: 21px; }
+.goals .plan span { font-size: 16px; }
+.bye { margin: 0; padding: 9px 0; border-top: 1px dashed var(--quiet); }

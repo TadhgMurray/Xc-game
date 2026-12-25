@@ -47,7 +47,7 @@ if (cmp > 0) {
   process.exit(bad || miss || !F.length ? 1 : 0);
 }
 
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'), { find } = require('./pagekit.cjs');
 const A = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(Boolean).map((s) => { const [k, ...v] = s.trim().split(/\s+/); return [k, v.join(' ')]; }));
 const opt = (k, d) => (k in A ? A[k] : d);
 const root = path.resolve(opt('root', path.join(__dirname, '..'))), seed = +opt('seed', 1), N = +opt('frames', 3), shots = opt('shots', '');
@@ -235,7 +235,7 @@ function patch(seed) {
     await pg.goto(`http://127.0.0.1:${srv.address().port}/?film${opt('query', '')}`);
     await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(300);
     const click = (sel) => pg.evaluate(([sel, n]) => { globalThis.__reseed(n); document.querySelector(sel).click(); }, [sel, seed]);
-    await click('[data-go=quick]'); await pg.waitForSelector(`[data-course=${course}]`, { timeout: 20000 }); await click(`[data-course=${course}]`); await pg.waitForTimeout(300);
+    await click('[data-go=quick]'); await find(pg, course); await pg.waitForSelector(`[data-course=${course}]`, { timeout: 20000 }); await click(`[data-course=${course}]`); await pg.waitForTimeout(300);
     await click('#q-go'); await pg.waitForSelector('[data-o=go]'); await pg.waitForTimeout(300); await click('[data-o=go]');
     await pg.waitForFunction(() => globalThis.__film?.screen, null, { timeout: 20000 });
     await pg.evaluate(async (seed) => {

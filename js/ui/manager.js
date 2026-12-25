@@ -18,14 +18,19 @@ import { aheadMeet, leaveMeet } from './aheadMeet.js';
 import { runRace } from './raceScreen.js';
 import { animateRunner, fcText, fcMore } from './career.js';
 import * as TR from './training.js';
+import * as CA from '../game/carryOn.js';
 import * as CO from '../game/coaching.js';
 import * as CE from '../game/coachEvents.js';
+import { answerRide, rideOf } from '../game/busHome.js';
+import { busCard } from './busHome.js';
 import * as W from '../game/workouts.js';
 import * as TUT from './tutorial.js';
 import * as TM from '../game/managerTrack.js';
 import * as MT from './managerTrack.js';
 import * as HL from '../game/hsLeague.js';
-import { onPage, ask, q, val, flashHtml, logHtml, segButtons, or, plural, BIG, bandPage, panel, tabBar, tableHtml } from './pageKit.js';
+import { digestHtml, fold, wireFolds, weekBar, offSight } from './digest.js';
+import { active as tutOn } from '../game/tutorial.js';
+import { onPage, ask, q, val, logHtml, segButtons, or, plural, BIG, bandPage, panel, tabBar, tableHtml } from './pageKit.js';
 import { results } from './results.js';
 import { slotPicker } from './slots.js';
 import { runOut } from './runOut.js';
@@ -77,6 +82,8 @@ export function continueDynasty(app) {
   if (!s || !D.dynastySlots.activate(s.id)) { managerEntry(app); return; }
   openDynasty(app);
 }
+/** a team just taken over by a runner who has retired (oldSchool.js) @param {App} app @param {Dynasty} d @param {Flash} flash */
+export function tookOver(app, d, flash) { UI.tab = 'week'; hub(app, d, flash); }
 /** the program being coached, or an error for the menu to report (main.js) @param {App} app */
 function openDynasty(app) {
   const d = D.loadDynasty();
@@ -259,12 +266,19 @@ function hub(app, d, flash) {
   const rank = D.poll(d).findIndex((x) => 'me' in x) + 1, track = TM.inTrack(d);
   /** @type {import('./facts.js').Fact[]} */
   const facts = [['Division', DIVS[D.divOf(d)].label], ['Coach', d.coach], ...(d.tier === 'hs' ? [/** @type {import('./facts.js').Fact} */ (['State rank', ordinal(D.stateRank(d))])] : []), ['National rank', rank ? ordinal(rank) : 'Unranked'], ['Prestige', d.prestige], track ? ['Season', MT.partWord(d)] : ['Goal', d.goal.text]];
+  let standing = rank ? `${ordinal(rank)} in the country` : 'Unranked';
+  if (d.tier === 'hs') standing = `${ordinal(D.stateRank(d))} in the state`;
+  let title = D.inSummer(d) ? 'Summer training' : 'Training week';
+  const meet = raceWeek ? D.meetOf(e) : null;
+  if (meet) title = meet.name;
   bandPage(app, {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">${D.inSummer(d) ? `Summer before season ${d.season}, ${plural(-e.week, 'week')} to go` : `Season ${d.season}, week ${e.week}`}</span>${track ? `<span>${MT.partWord(d)}</span>` : ''}`,
     title: `<span class="swatch" style="background:${d.team.colors[0]};width:.62em;height:.62em;vertical-align:.02em;margin-right:.25em;border:2px solid #fff"></span>${esc(d.team.name)}`,
-    head: factsRow(facts), style: 'display:grid;gap:22px', screen: 'mgr-hub',
-    body: `${tabBar(tabNames(d), UI.tab)}${flash ? flashHtml(flash, ' id="flash" style="border-color:var(--ink);scroll-margin-top:12px"') : ''}<div id="tab-body">${(TABS[UI.tab] ?? historyTab)(d, e, raceWeek, skipped)}</div>`,
+    head: `<p class="lead phone">${standing}. ${esc(track ? `${MT.partWord(d)} season.` : d.goal.text)}</p><div class="mg-facts">${factsRow(facts)}</div>`, style: 'display:grid;gap:22px', screen: 'mgr-hub',
+    body: `${tabBar(tabNames(d), UI.tab)}${flash ? digestHtml(flash) : ''}<div id="tab-body">${(TABS[UI.tab] ?? historyTab)(d, e, raceWeek, skipped)}</div>${UI.tab === 'week' ? `<div class="phone">${panel('Program', factsRow(facts))}</div>` : ''}`,
+    foot: weekBar(title, weekNote(d, meet), '', weekButtons(d, raceWeek)),
   });
+  wireFolds(document);
   if (flash) q('#flash')?.scrollIntoView({ block: 'nearest' });
   if (raceWeek && !track) aheadMeet(d, (k) => D.meetSetup(k, /** @type {any} */ (D.current(k)).meet));
   const save = () => D.saveDynasty(d), ctx = mgCtx(d, UI.grp), again = () => hub(app, d);
@@ -286,6 +300,7 @@ function hub(app, d, flash) {
     click: (b, ev) => {
       if (b.dataset.nav === 'home') return app.home();
       if (b.dataset.tab) { UI.tab = b.dataset.tab; return again(); }
+      if (b.dataset.to) { if (UI.tab !== 'week') { UI.tab = 'week'; again(); } return q(b.dataset.to)?.scrollIntoView({ block: 'center' }); }
       if (TR.onClick(app, ctx, b, again, { save })) return;
       if (MT.onEntryClick(d, b)) { save(); return again(); }
       if (onHubClick(d, b)) { save(); return again(); }
@@ -295,16 +310,20 @@ function hub(app, d, flash) {
       if (b.dataset.act) onAct(app, d, b.dataset.act, D.meetOf(e));
     },
   });
+  guessSummers(d);
   TUT.onHub(app, d, 'manager', save);
 }
 /** @param {Dynasty} d @param {HTMLElement} b */
 function onHubClick(d, b) {
-  const { grp, talk, ease, ev } = b.dataset;
-  if (ev) { const l = CE.answerEvent(d, ev === 'yes'); if (l) D.note(d, l.t, l.k ?? ''); return true; }
+  const { grp, talk, ease, easeall, summer, ev, bus } = b.dataset;
+  if (bus) { said(d, bus); return true; }
+  if (ev) { answer(d, ev); return true; }
   if (grp) UI.grp = grp === 'jv' ? 'jv' : 'v';
   else if (talk) CO.setTalk(d, CO.talkFor(d) === talk ? null : talk);
-  else if (ease) { const a = D.rosterAth(d, ease); a.load = a.load === 'easy' ? 'normal' : 'easy'; }
-  return !!(grp ?? talk ?? ease);
+  else if (ease) { const a = D.rosterAth(d, ease); CO.easeOff(a, a.load !== 'easy'); }
+  else if (easeall) CO.easeSore(d);
+  else if (summer) CO.pickSummer(d, /** @type {import('../game/coaching.js').SummerKey} */ (summer));
+  return !!(grp ?? talk ?? ease ?? easeall ?? summer);
 }
 /** @param {App} app @param {Dynasty} d @param {HTMLInputElement} t */
 function onRosterChange(app, d, t) {
@@ -356,8 +375,9 @@ function onPlanBar(app, d, b) {
 }
 /** @param {App} app @param {Dynasty} d @param {string} act @param {XMeet | null} meet */
 function onAct(app, d, act, meet) {
-  if (act === 'auto') { D.autoLineup(d); D.saveDynasty(d); return hub(app, d, { title: 'Lineup set', lines: [] }); }
+  if (act === 'auto') { D.autoLineup(d); D.saveDynasty(d); hub(app, d); return app.toast('Lineup set.'); } // (a card at the top took a phone's page a screen up from the seven it had set)
   if (act === 'train') return next(app, d, { title: 'Week done', lines: weekLines(D.advanceWeek(d), d) });
+  if (act === 'train-to') return trainOn(app, d);
   if (act === 'summer') { // every summer week left, then into the season
     /** @type {Line[]} */ const lines = [];
     let n = 0;
@@ -369,8 +389,17 @@ function onAct(app, d, act, meet) {
   if (act === 'quit') return ask(app, `<h3>Retire from coaching?</h3><p>This ends your coaching career here and deletes the save.${D.dynastySlots.list().length > 1 ? ' Your other programs stay.' : ''}</p>`, ['Retire', 'Keep coaching'], () => { D.deleteDynasty(d.slot); app.home(); });
   if (!meet) return;
   if (act === 'meet') { const rep = D.advanceWeek(d); TM.beginMeet(d, meet); D.saveDynasty(d); return meetDay(app, d, weekLines(rep, d)); }
-  if (act === 'simmeet') { const rep = D.advanceWeek(d); return next(app, d, { title: meet.name, lines: [...TM.simMeet(d, meet, 0.4), ...weekLines(rep, d)] }, { raced: true }); }
+  if (act === 'simmeet') { const rep = D.advanceWeek(d); void MT.simMeet(app, d, meet).then((lines) => next(app, d, { title: meet.name, lines: [...lines, ...weekLines(rep, d)] }, { raced: true })); return; }
   if (act === 'watch' || act === 'sim') return checkSeven(app, d, act, meet);
+}
+/** On to the next race, or until a runner needs you (game/carryOn.js). @param {App} app @param {Dynasty} d @param {Flash} [race] the race just run, to go in the same report */
+function trainOn(app, d, race) {
+  /** @type {Line[]} */ const lines = [];
+  let n = 0;
+  const { st, why } = CA.carryTeam(d, (rep) => { lines.push(...weekLines(rep, d)); n++; }), early = CA.stoppedLine(why);
+  D.saveDynasty(d);
+  const weeks = n > 1 ? `${n} weeks` : 'a week', title = race ? `${race.title}, and ${weeks} of training` : `${n > 1 ? weeks : 'One week'} of training`;
+  next(app, d, { title, lines: [...(race?.lines ?? []), ...(early ? [{ t: early, w: 3 }] : []), ...lines] }, { st, watched: true, raced: !!race });
 }
 /** (exported for tests/stuck.test.js) @param {App} app @param {Dynasty} d @param {string} act @param {XMeet} meet */
 export function checkSeven(app, d, act, meet) {
@@ -408,8 +437,12 @@ function runMeet(app, d, act, meet) {
     const st = D.nextWeek(d); D.saveDynasty(d);
     return { lines, st };
   });
+  const up = () => {
+    const { lines, st } = rec(), why = CA.stopCoach(d, rep, st), o = CA.offer(st === 'season-end' ? null : CA.nextRace(d), why, TR.planLine(CO.planOf(d, 'v')));
+    return o && { ...o, go: () => trainOn(app, d, { title: meet.name, lines }), ask: why === 'question' ? eventCard(d) : why === 'bus' ? busCard(d) : '', pick: (/** @type {HTMLElement} */ b) => { if (b.dataset.bus) said(d, b.dataset.bus); else answer(d, b.dataset.ev); D.saveDynasty(d); } };
+  };
   const after = () => { const { lines, st } = rec(); next(app, d, { title: meet.name, lines }, { raced: true, watched: true, st }); };
-  const on = { mode: /** @type {const} */ ('manager'), myTeam: d.team.id, continueLabel: 'Back to the program' };
+  const on = { mode: /** @type {const} */ ('manager'), myTeam: d.team.id, continueLabel: 'Back to the program', next: up };
   if (act === 'watch') runRace(app, { race, ...on, onEnd: rec, onDone: after, onQuit: () => { void runOut(app, race).then(after); } });
   else void runOut(app, race).then(() => { rec(); results(app, race, { ...on, onContinue: after }); });
 }
@@ -429,13 +462,13 @@ function talkLine(d, race) {
   return [{ t: `${up.length ? `${up.join(', ')} ran lifted by the talk` : 'The talk did little'}${dn.length ? `. ${dn.join(', ')} tightened up` : ''}.`, k: dn.length > up.length ? 'bad' : 'good' }];
 }
 /** @typedef {Record<'sore' | 'settled' | 'freelance' | 'risers' | 'injuries' | 'returns' | 'fedUp' | 'quit', Ath[] | undefined>} Rep */
-/** @type {[keyof Rep, (a: Ath) => string, string][]} */
+/** (the last: how much it matters, ui/digest.js) @type {[keyof Rep, (a: Ath) => string, string, number][]} */
 const REP_LINES = [
-  ['sore', (a) => `${fullName(a)} has a sore ${a.sore}.`, 'bad'],
-  ['settled', (a) => `${fullName(a)} is fine again.`, 'good'],
-  ['freelance', (a) => `${fullName(a)} ran the easy days too fast again.`, 'bad'],
-  ['fedUp', (a) => `${fullName(a)} is fed up with the training. Ease off or they may quit.`, 'bad'],
-  ['quit', (a) => `${fullName(a)} quit the team.`, 'bad'],
+  ['sore', (a) => `${fullName(a)} has a sore ${a.sore}.`, 'bad', 3],
+  ['settled', (a) => `${fullName(a)} is fine again.`, 'good', 1],
+  ['freelance', (a) => `${fullName(a)} ran the easy days too fast again.`, 'bad', 1],
+  ['fedUp', (a) => `${fullName(a)} is fed up with the training. Ease off or they may quit.`, 'bad', 3],
+  ['quit', (a) => `${fullName(a)} quit the team.`, 'bad', 3],
 ];
 /**
  * The summer's bad news, once each: a line that came up week after week (a freelancer running the
@@ -456,10 +489,13 @@ export function summerLines(lines, weeks) {
 /** @param {Rep} rep @param {Dynasty} d @returns {Line[]} */
 function weekLines(rep, d) {
   /** @type {Line[]} */
-  const L = [...CO.workoutNotes(d, (/** @type {string} */ id) => fullName(D.rosterAth(d, id)))];
-  for (const [k, t, tone] of REP_LINES) for (const a of rep[k] ?? []) L.push({ t: t(a), k: tone });
+  const L = CO.workoutNotes(d, (/** @type {string} */ id) => fullName(D.rosterAth(d, id))).map((/** @type {Line} */ l) => ({ ...l, w: 0 }));
+  // (several sore at once are one line)
+  const sore = rep.sore ?? [], many = sore.length > 1;
+  if (many) L.push({ t: `Sore: ${sore.map((a) => `${shortName(a)} (${a.sore})`).join(', ')}.`, k: 'bad', w: 3 });
+  for (const [k, t, tone, w] of REP_LINES) if (k !== 'sore' || !many) for (const a of rep[k] ?? []) L.push({ t: t(a), k: tone, w });
   const risers = rep.risers ?? [];
-  if (risers.length) L.push({ t: `Improving: ${risers.slice(0, 6).map(shortName).join(', ')}${risers.length > 6 ? ` and ${risers.length - 6} more` : ''}.`, k: 'good' });
+  if (risers.length) L.push({ t: `Improving: ${risers.slice(0, 6).map(shortName).join(', ')}${risers.length > 6 ? ` and ${risers.length - 6} more` : ''}.`, k: 'good', w: 2 });
   for (const a of rep.injuries ?? []) L.push({ t: `${fullName(a)} is hurt, out ${plural(a.injury, 'week')}.`, k: 'bad' });
   for (const a of rep.returns ?? []) L.push({ t: `${fullName(a)} is back.`, k: 'good' });
   L.push(.../** @type {{ news?: Line[] }} */ (/** @type {unknown} */ (rep)).news ?? []);
@@ -496,7 +532,16 @@ function weekHead(d, e, raceWeek, skipped) {
 function weekButtons(d, raceWeek) {
   if (raceWeek && TM.inTrack(d)) return `<button class="btn go" data-act="meet" ${BIG}>Go to the meet</button><button class="btn" data-act="simmeet">Simulate it</button>`;
   if (raceWeek) return `<button class="btn go" data-act="watch" ${BIG}>Coach the race</button><button class="btn" data-act="sim">Simulate it</button>`;
-  return `<button class="btn dark" data-act="train" ${BIG}>Train this week</button>${D.inSummer(d) ? '<button class="btn" data-act="summer">Train through the summer</button>' : ''}`;
+  const to = D.inSummer(d) ? '' : CA.carryLabel(d);
+  let more = to ? `<button class="btn" data-act="train-to">${esc(to)}</button>` : '';
+  if (D.inSummer(d)) more = '<button class="btn" data-act="summer">Train through the summer</button>';
+  return `<button class="btn dark" data-act="train" ${BIG}>Train this week</button>${more}`;
+}
+/** What waits for you this week, each a tap from it, for the bar at the bottom ('' when nothing does). @param {Dynasty} d @param {XMeet | null} meet the week's, if you race it */
+function weekNote(d, meet) {
+  const to = (/** @type {string} */ sel, /** @type {string} */ t) => `<button type="button" class="foot-to" data-to="${sel}">${t}</button>`;
+  const sore = d.roster.filter((/** @type {Ath} */ a) => a.sore && !a.injury && a.load !== 'easy').length, ev = CE.eventOf(d);
+  return `${rideOf(d) ? to('#bus', 'A word on the bus') : ''}${ev && CE.eventCard(d, ev) ? to('#ask', 'A question for you') : ''}${sore ? to('#sore', `${sore} sore`) : ''}${meet?.champ && !CO.talkFor(d) ? to('#talk', 'Team talk') : ''}`;
 }
 /** @param {Dynasty} d */
 function sevenPanel(d) {
@@ -509,10 +554,14 @@ function weekTab(d, e, raceWeek, skipped) {
   const meet = D.meetOf(e), g = UI.grp, v = g === 'v', plan = CO.planOf(d, g), rw = raceWeek && v;
   const wk = W.buildWeek(plan, { raceWeek: rw, through: plan.through }), notes = d.log.slice(0, 8);
   const grps = [['v', `Varsity, ${d.lineup.length}`], ['jv', `JV, ${d.roster.length - d.lineup.length}`]];
-  return `<div class="hub"><div class="week-card">${TUT.link('manager')}${weekHead(d, e, raceWeek, skipped)}${eventCard(d)}${raceWeek && meet?.champ ? talkCard(d) : ''}${soreCard(d)}
-    <div class="tplan" style="margin-top:14px">${TR.seasonStrip(d)}<div class="seg grp-tabs">${grps.map(([k, l]) => `<button data-grp="${k}" class="${g === k ? 'on' : ''}">${l}</button>`).join('')}</div>${TR.planEditor(mgCtx(d, g), wk, { raceWeek: rw, champ: !!meet?.champ, label: v ? "The racing seven's week" : "Everyone else's week" })}</div>
-    <div class="muted" style="font-size:14px" id="risk">${riskLine(d)}</div><div class="btn-row" style="margin-top:16px">${weekButtons(d, raceWeek)}</div></div>
-    <div style="display:grid;gap:18px;align-content:start">${TM.inTrack(d) ? MT.entriesPanel(d) + MT.listPanel(d) : ''}${sevenPanel(d)}${teamWorkoutPanel(d)}<div><h3 style="font-size:22px;margin-bottom:8px">Notebook</h3>${logHtml(notes.map((/** @type {{ kind: string, text: string }} */ l) => ({ t: l.text, k: l.kind })))}</div></div></div>`;
+  const r = D.weekRisk(d);
+  return `<div class="hub"><div class="week-card">${TUT.link('manager')}${weekHead(d, e, raceWeek, skipped)}${busCard(d)}${eventCard(d)}${raceWeek && meet?.champ ? talkCard(d) : ''}${soreCard(d)}
+    <div class="seg grp-tabs" style="margin-top:14px">${grps.map(([k, l]) => `<button data-grp="${k}" class="${g === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <p class="wk-plan">${esc(TR.planLine(plan))} <span class="muted">${d.auto ? "Coach's plan" : 'Your own plan'}.</span></p>
+    ${TR.weekGrid(wk)}${r >= 0.06 ? `<p class="wk-fit warn">${riskLine(d)}</p>` : ''}
+    ${fold('team', 'Change the week', `<div class="tplan">${TR.seasonStrip(d)}${TR.planEditor(mgCtx(d, g), wk, { raceWeek: rw, champ: !!meet?.champ, label: v ? "The racing seven's week" : "Everyone else's week" })}</div>
+    <div class="muted" style="font-size:14px" id="risk">${riskLine(d)}</div>`, tutOn(d))}</div>
+    <div class="${offSight()}" style="display:grid;gap:18px;align-content:start">${TM.inTrack(d) ? MT.entriesPanel(d) + MT.listPanel(d) : ''}${sevenPanel(d)}${teamWorkoutPanel(d)}<div><h3 style="font-size:22px;margin-bottom:8px">Notebook</h3>${logHtml(notes.map((/** @type {{ kind: string, text: string }} */ l) => ({ t: l.text, k: l.kind })))}</div></div></div>`;
 }
 
 /** @param {Ath} a */
@@ -529,20 +578,60 @@ function talkCard(d) {
   const n = new Map();
   for (const a of sevenOf(d)) n.set(a.pers, (n.get(a.pers) ?? 0) + 1);
   const mix = [...n].map(([p, c]) => { const P = /** @type {Pers} */ (PERS[p]); return `${c} ${c > 1 ? P.many : P.label.toLowerCase()}`; }).join(', ');
-  return `<div class="decide"><span class="label">Team talk</span><p>${esc(mix)}</p><div class="dopts three">${Object.entries(TALKS).map(([t, o]) => `<button class="plan ${k === t ? 'on' : ''}" data-talk="${t}"><b>${esc(o.label)}</b><span>${esc(o.sub)}</span></button>`).join('')}</div></div>`;
+  return `<div class="decide" id="talk"><span class="label">Team talk</span><p>${esc(mix)}</p><div class="dopts three">${Object.entries(TALKS).map(([t, o]) => `<button class="plan ${k === t ? 'on' : ''}" data-talk="${t}"><b>${esc(o.label)}</b><span>${esc(o.sub)}</span></button>`).join('')}</div></div>`;
 }
+/** @param {Dynasty} d @param {string | undefined} ev yes or no, to this week's question */
+function answer(d, ev) { const l = CE.answerEvent(d, ev === 'yes'); if (l) D.note(d, l.t, l.k ?? ''); }
+/** What you told a runner on the bus home. @param {Dynasty} d @param {string} k */
+function said(d, k) { const l = answerRide(d, /** @type {import('../game/busHome.js').Kind} */ (k)); if (l) D.note(d, l.t, l.k); }
 /** This week's question (game/coachEvents.js): two answers, and leaving it is a no. @param {Dynasty} d */
 function eventCard(d) {
   const ev = CE.eventOf(d), c = ev && CE.eventCard(d, ev);
   if (!c) return '';
   const opt = (/** @type {string} */ k, /** @type {[string, string]} */ [b, sub]) => `<button class="plan" data-ev="${k}"><b>${esc(b)}</b><span>${esc(sub)}</span></button>`;
-  return `<div class="decide"><span class="label">${esc(c.label)}</span><p>${esc(c.text)} <span class="muted">Leave it and it's a no.</span></p><div class="dopts">${opt('yes', c.yes)}${opt('no', c.no)}</div></div>`;
+  return `<div class="decide" id="ask"><span class="label">${esc(c.label)}</span><p>${esc(c.text)} <span class="muted">Leave it and it's a no.</span></p><div class="dopts">${opt('yes', c.yes)}${opt('no', c.no)}</div></div>`;
+}
+/** what each summer would come to, by team, week and summer: worked out once (guessSummers) @type {Map<string, number>} */
+const GUESS = new Map();
+/** @param {Dynasty} d @param {string} k */
+const guessKey = (d, k) => `${d.seed}:${d.season}:${d.wi}:${d.roster.length}:${d.roster.filter((a) => a.load === 'easy').length}:${k}`;
+/** @param {Dynasty} d @param {number | undefined} n */
+const guessText = (d, n) => (n === undefined ? '' : `${n ? `About ${n}` : 'None'} of ${d.roster.length} sore or hurt by week 1`);
+/** the summer: three to pick from (game/coaching.js SUMMERS) @param {Dynasty} d */
+function summerCard(d) {
+  if (!D.inSummer(d)) return '';
+  const on = CO.summerOf(d), opt = (/** @type {[string, (typeof CO.SUMMERS)['slow']]} */ [k0, s]) => {
+    const k = /** @type {import('../game/coaching.js').SummerKey} */ (k0), [from, to] = CO.summerMiles(d, k);
+    return `<button class="plan ${on === k ? 'on' : ''}" data-summer="${k}"><b>${esc(s.label)}</b><span>${esc(s.sub)}</span><span>${from} up to ${to} miles</span><span class="guess" data-guess="${k}">${guessText(d, GUESS.get(guessKey(d, k)))}</span></button>`;
+  };
+  return `<div class="decide"><span class="label">Pick a summer</span>${on ? '' : '<p class="muted">You set the miles yourself just now. Picking one puts the coach\'s plan back on.</p>'}<div class="dopts three summers">${Object.entries(CO.SUMMERS).map(opt).join('')}</div></div>`;
+}
+/** The numbers on the summers, filled in once the page is up, a few milliseconds' work at a time. @param {Dynasty} d */
+function guessSummers(d) {
+  const el = /** @type {HTMLElement | undefined} */ ([...document.querySelectorAll('[data-guess]')].find((x) => !x.textContent));
+  if (!el) return;
+  const k = /** @type {import('../game/coaching.js').SummerKey} */ (el.dataset.guess), key = guessKey(d, k);
+  let sum = 0, i = 0;
+  const step = () => {
+    if (!el.isConnected || guessKey(d, k) !== key) return;
+    sum += CO.summerOnce(d, k, i++);
+    if (i < CO.GUESSES) { setTimeout(step, 20); return; }
+    const n = Math.round(sum / CO.GUESSES);
+    GUESS.set(key, n); el.textContent = guessText(d, n);
+    guessSummers(d);
+  };
+  setTimeout(step, 40);
 }
 /** @param {Dynasty} d */
 function soreCard(d) {
-  const sore = d.roster.filter((/** @type {Ath} */ a) => a.sore && !a.injury);
-  if (!sore.length) return '';
-  return `<div class="decide"><span class="label">Sore runners</span>${sore.map((/** @type {Ath} */ a) => `<div class="sore-row"><span><b>${esc(fullName(a))}</b>, sore ${esc(a.sore)}</span><button class="btn small ${a.load === 'easy' ? 'dark' : ''}" data-ease="${a.id}">${a.load === 'easy' ? 'Easing off ✓' : 'Ease off'}</button></div>`).join('')}</div>`;
+  const sore = d.roster.filter((/** @type {Ath} */ a) => a.sore && !a.injury), left = sore.filter((a) => a.load !== 'easy').length;
+  if (!sore.length) return summerCard(d);
+  const all = `<button class="btn ${left ? 'go' : ''}" data-easeall="1" ${left ? '' : 'disabled'}>${left ? `Ease off all ${left}` : 'All easing off ✓'}</button>`;
+  return summerCard(d) + soreList(sore, sore.length > 1 ? all : '');
+}
+/** @param {Ath[]} sore @param {string} all the button for all of them */
+function soreList(sore, all) {
+  return `<div class="decide" id="sore"><span class="label">Sore runners</span>${sore.map((/** @type {Ath} */ a) => `<div class="sore-row"><span><b>${esc(fullName(a))}</b>, sore ${esc(a.sore)}</span><button class="btn small ${a.load === 'easy' ? 'dark' : ''}" data-ease="${a.id}">${a.load === 'easy' ? 'Easing off ✓' : 'Ease off'}</button></div>`).join('')}${all ? `<div class="btn-row" style="margin-top:12px">${all}</div>` : ''}</div>`;
 }
 /** @typedef {import('../game/coaching.js').WorkoutRow} TwRow */
 /** @typedef {import('../game/coaching.js').GroupSheet} TwGroup */
@@ -650,10 +739,10 @@ function when(w, now) { if (w === now) return 'now'; return w < now ? 'done' : '
 const meetsOf = (d) => d.sched.flatMap((x) => (x.type === 'meet' ? [x] : []));
 /** @typedef {import('../game/manager.js').Result} Res */
 /** @param {Res | undefined} r @param {boolean} trk @param {boolean} sk */
-function schedResult(r, trk, sk) {
+export function schedResult(r, trk, sk) {
   if (!r) { if (!sk) return ''; return trk ? 'Not entered' : 'DNQ'; }
   if (!trk) return r.teamPlace ? `${ordinal(r.teamPlace)} / ${r.of}, ${r.score} pts` : 'No score';
-  const base = r.teamPlace ? `${ordinal(r.teamPlace)} / ${r.of} pts` : plural(r.n ?? 0, 'race');
+  const base = r.teamPlace ? `${ordinal(r.teamPlace)} / ${r.of}, ${r.score} pts` : plural(r.n ?? 0, 'race');
   return `${base}${r.prs ? `, ${r.prs} PR${r.prs > 1 ? 's' : ''}` : ''}`;
 }
 /** @param {Dynasty} d */
@@ -696,10 +785,15 @@ function careerPanel(d) {
   const rows = d.career.map((s) => `<p style="margin:0 0 8px">${sw(s, 14)} <b>${esc(s.name)}</b>, ${esc(TIER_WORD[s.tier].toLowerCase())}<br><span class="muted" style="font-size:14px">${when(s)}, ${plural(n(s), 'season')}${s.why ? `, ${esc(s.why)}` : ''}</span></p>`).join('');
   return panel(`Coaching career: ${esc(d.coach)}`, `${rows}<p class="muted" style="margin:0;font-size:14px">Reputation ${d.rep}. Good seasons bring job offers between seasons.</p>`);
 }
+/** the coach's own running, from the career they retired from (game/oldSchool.js) @param {Dynasty} d */
+function ranPanel(d) {
+  const r = d.ran;
+  return r ? panel(`As a runner: ${esc(r.name)}`, `<p style="margin:0 0 8px">${plural(r.seasons, 'season')}, ${plural(r.races, 'race')}, ${plural(r.wins, 'win')}, ${plural(r.titles, 'title')}, peak ${r.peak} OVR</p>${r.best.length ? `<div class="chips">${r.best.map((x) => `<span class="chip">${esc(x)}</span>`).join('')}</div>` : ''}`) : '';
+}
 /** @param {NonNullable<Dynasty['hist']>[number]} h */
 const seasonLine = (h) => `<p style="margin:0 0 8px"><b>Season ${h.s}</b>${h.team ? `, ${esc(h.team)}` : ''}, final rank ${h.rank ? ordinal(h.rank) : 'unranked'}, ${h.met ? '<span class="tag green">Goal met</span>' : '<span class="tag">Goal missed</span>'}<br><span class="muted" style="font-size:14px">${h.rows.map((r) => `${esc(r.meet)} ${r.place ? ordinal(r.place) : '—'}`).join(', ')}</span></p>`;
 /** @param {Dynasty} d */
 function historyTab(d) {
   const hist = d.hist ?? [];
-  return `<div class="grid2" style="align-items:start">${careerPanel(d)}${MT.schoolPanel(d, true)}${d.trophies.length ? panel('Trophy case', `<div class="chips">${d.trophies.map(trophy).join('')}</div>`) : ''}${MT.honorsPanel(d)}${MT.recordsPanel(d)}${panel('Seasons', hist.length ? hist.map(seasonLine).join('') : '<p class="muted">First season.</p>')}</div><div class="btn-row" style="margin-top:20px"><button class="btn small ghost" data-act="quit">Retire from coaching</button></div>`;
+  return `<div class="grid2" style="align-items:start">${careerPanel(d)}${ranPanel(d)}${MT.schoolPanel(d, true)}${d.trophies.length ? panel('Trophy case', `<div class="chips">${d.trophies.map(trophy).join('')}</div>`) : ''}${MT.honorsPanel(d)}${MT.recordsPanel(d)}${panel('Seasons', hist.length ? hist.map(seasonLine).join('') : '<p class="muted">First season.</p>')}</div><div class="btn-row" style="margin-top:20px"><button class="btn small ghost" data-act="quit">Retire from coaching</button></div>`;
 }

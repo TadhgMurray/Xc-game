@@ -426,3 +426,12 @@ function smallCareerSchedule(prog, season, sex = null) {
     }),
   ];
 }
+
+/** @type {[RegExp, string][]} */
+const SHORT = [[/^Season opener$/, 'the opener'], [/^(Conference|League) (indoor )?championship$/, 'the conference'], [/^State (indoor )?championship$/, 'State'], [/^National championship$/, 'Nationals'],
+  [/^NCAA .*First Round$|^First Round$/, 'the First Round'], [/^NCAA /, 'NCAAs'], [/regional$/i, 'the regional'], [/^Sectional$/, 'the sectional'], [/^World Championships$/, 'Worlds'], [/ (Indoor )?(Invitational|Classic|Championships?|Challenge)$/i, '']];
+/** a meet's short name: "Van Cortlandt", "State" @param {string} name @param {number} [max] the longest a button has room for */
+export function shortMeet(name, max = 99) {
+  const by = SHORT.find(([re]) => re.test(name)), t = by ? by[1] || name.replace(by[0], '') : name;
+  return t.length > max ? 'the next race' : t;
+}

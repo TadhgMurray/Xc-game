@@ -12,7 +12,8 @@
 // All detail is seeded from its place on the course (no flicker); what is the same every frame
 // is drawn once (chaseBaked.js).
 
-import { trackAt } from './xcTracks.js';
+import { onGround, trackAt, trackColor } from './xcTracks.js';
+import { fanPlace, onGrass } from './dayPlaces.js';
 import { clamp, mix, shade, rgba, RNG, hashStr } from '../util.js';
 import { PxBatch, pxChaseStrip, rnd as H1 } from './pixelGround.js';
 import { cached, cachedSteps, lookKey } from './bakeCache.js';
@@ -175,6 +176,7 @@ export class ChaseScenery {
   /** @type {Generator<unknown, void> | undefined} what warm makes, under way */ warmG;
   /** @type {{ a: Sample, b: Sample, o: Near } | null} */ pend = null;
   /** @type {Thing[] | null} */ things = null;
+  /** the deep crowd by the meter, for a theme @type {{ th: unknown, at: Map<number, Item[]> } | undefined} */ _crowd;
   /** @type {string | null} */ skyKey = null;
   /** @type {{ c: HTMLCanvasElement, q: number } | null} */ pano = null;
   /** @type {string | null} */ tlKey = null;
@@ -732,12 +734,13 @@ export class ChaseScenery {
     if (this.things) return this.things;
     // (none where a house or one of the venue's buildings stands)
     const built = [...(cv.houses ?? []).map((b) => b.slice(1)), ...(cv.blocks ?? []).map((b) => b.pts.flat())];
-    return (this.things = raceDayLayout({
+    const day = raceDayLayout({
       X: cv.X, Y: cv.Y, TX: cv.TX, TY: cv.TY, hw: cv.hwL, lap: cv.lap, finish: cv.lapPos(sc.track.D), start: cv.lapPos(0),
       clear: cv.link ? cv.clearOf() : undefined, teams: /** @type {Thing['team'][]} */ (Object.values(sc.race.teams)), seed: this.seed,
       usa: sc.course.country === 'USA', terr: cv.terrL,
-      taken: (x, y) => !!trackAt(cv, x, y, 4) || !!cv.wetAt?.(x, y, 4), // (nor on a running track or its field, nor in a lake)
-    }).filter((t) => !built.some((p) => nearHouse(p, t.x, t.y, t.kind === 'bus' ? 6 : 3))));
+      taken: (x, y) => (!trackColor(cv) && !!trackAt(cv, x, y, 4)) || !!cv.wetAt?.(x, y, 4), // (nor on a running track or its field, nor in a lake; paved.js's own track: onGrass)
+    }).filter((t) => !built.some((p) => nearHouse(p, t.x, t.y, t.kind === 'bus' ? 6 : 3)));
+    return (this.things = onGrass(cv, day, (x, y, m) => built.some((p) => nearHouse(p, x, y, m))));
   }
   /**
    * Add this frame's race-day things to chase.js's list of items (sorted far to near there): tents,
@@ -768,19 +771,26 @@ export class ChaseScenery {
    * {number} sMax
    */
   crowds(list, cs, sMax) {
-    const tr = this.sc.track, D = tr.D;
-    for (let mm = Math.ceil(cs + 4); mm < Math.min(sMax, D + 30); mm++) {
-      const i = tr.idx(clamp(mm, 0, D - 1)), fin = D - mm < 320, hot = mm < 140 || fin || tr.grade[i] > 0.04;
-      if (!hot || tr.terr[i] === 'woods' || tr.terr[i] === 'track') continue;
-      const rows = fin ? 3 + Number(D - mm < 150) : 2;
-      for (let r = 1; r < rows; r++) {
-        const salt = mm * 5 + r;
-        if (H1(salt, 721) > this.th.crowd * (fin ? 0.45 : 0.19)) continue;
-        const it = /** @type {const} */ ({ s: mm + H1(salt, 722), k: 'fan', m: mm * 7 + r * 3, side: H1(salt, 723) < 0.5 ? -1 : 1, off: 1.2 +
-            r * 0.8 + H1(salt, 724) * 0.5 });
-        if (this.cv.fanOK(it.s, it.side, it.off)) list.push(it);
-      }
+    const C = this._crowd?.th === this.th ? this._crowd.at : (this._crowd = { th: this.th, at: new Map() }).at;
+    for (let mm = Math.ceil(cs + 4); mm < Math.min(sMax, this.sc.track.D + 30); mm++) {
+      let L = C.get(mm); // (the same fans at a meter every frame: worked out once, for the 3D view)
+      if (!L) { L = this.crowdAt(mm); if (this.cv.glv) C.set(mm, L); }
+      for (const it of L) list.push(it);
     }
+  }
+  /** the deep crowd's fans at meter mm @param {number} mm @returns {Item[]} */
+  crowdAt(mm) {
+    const tr = this.sc.track, D = tr.D, i = tr.idx(clamp(mm, 0, D - 1)), fin = D - mm < 320, hot = mm < 140 || fin || tr.grade[i] > 0.04;
+    if (!hot || tr.terr[i] === 'woods' || tr.terr[i] === 'track') return [];
+    const rows = fin ? 3 + Number(D - mm < 150) : 2;
+    /** @type {Item[]} */ const L = [];
+    for (let r = 1; r < rows; r++) {
+      const salt = mm * 5 + r;
+      if (H1(salt, 721) > this.th.crowd * (fin ? 0.45 : 0.19)) continue;
+      const side = H1(salt, 723) < 0.5 ? -1 : 1, at = fanPlace(this.cv, mm + H1(salt, 722), side, 1.2 + r * 0.8 + H1(salt, 724) * 0.5);
+      if (at) L.push({ s: at[0], k: 'fan', m: mm * 7 + r * 3, side, off: at[1], ...(this.cv.glv ? { kept: true } : {}) });
+    }
+    return L;
   }
   /** the course is roped from the start to here; after it, barriers */
   barrierFrom() { return this.sc.track.D - 150; }
@@ -963,7 +973,7 @@ export class ChaseScenery {
     // (bases) strayed off it by a meter or more where the ground bends across a wide field or a hillside, and around
     // a bend (the course's sides squeezed on its inside), so tufts stood in the air or sank into the ground there
     const [x, y, z] = this.groundXYZ(s, off);
-    if (trackAt(cv, x, y) === 'track') { T.nb = b0; return; } // (nor on the rest of a running track)
+    if (trackAt(cv, x, y) === 'track' || onGround(cv, x, y)) { T.nb = b0; return; } // (nor on the rest of a running track)
     const V = T.V, o = T.n++ * TUFT;
     V[o] = keep; V[o + 1] = minK; V[o + 2] = x; V[o + 3] = y; V[o + 4] = z; V[o + 5] = kind; V[o + 6] = size; V[o + 7] = tall;
     V[o + 8] = scrub; V[o + 9] = dv; V[o + 10] = i; V[o + 11] = cv.z(s); V[o + 12] = off; V[o + 13] = b0; V[o + 14] = nb;

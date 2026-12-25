@@ -115,3 +115,34 @@ test('the career meet preview shows the forecast the race then uses; tracks have
   const t = new Race({ course: TRACKS[0], divKey: 'colM', distance: 5000, entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: 1 });
   assert.ok(!t.weather);
 });
+
+// Coldest and warmest month's mean temperature, °C: NOAA's U.S. Climate Normals 1991-2020, the nearest
+// station with all twelve months
+const NORMALS = {
+  riverside: [13.4, 26.8], // Riverside Citrus Exp, CA (USC00047473)
+  pomona: [12.3, 25.3], // Pomona/Fairplex, CA (USC00047050)
+  wartburg: [-8.8, 22.3], // Tripoli, IA (USC00138339)
+  lubbock: [5.7, 27.3], // Lubbock Wfo, TX (USC00415409)
+  ohiontr: [-1.2, 23.7], // Newark Heath Ap, OH (USW00004858)
+  colfax: [-0.6, 19.8], // Pullman 2 Nw, WA (USC00456789)
+  lockhaven: [-3.0, 22.8], // Lock Haven Sewage Plt, PA (USC00365109)
+  ames: [-6.8, 22.9], // Ames Muni Ap, IA (USW00094989)
+  unm: [2.7, 26.1], // Albuquerque Intl Ap, NM (USW00023050)
+  genesee: [-3.2, 22.4], // Rochester Gtr Intl Ap, NY (USW00014768)
+  fredonia: [-2.3, 22.3], // Fredonia, NY (USC00303033)
+};
+test('every venue has a believable year: its warmest and coldest months', () => {
+  const odd = { belgrade: 'its race day was a 24 °C one in March', fortdodge: 'its month is not checked yet' };
+  for (const [id, [swing, month]] of Object.entries(W.SEASON)) {
+    const c = courseById(id), jul = W.seasonTemp(c, 7.65), jan = W.seasonTemp(c, 1.65);
+    const hot = Math.max(jul, jan), cold = Math.min(jul, jan);
+    assert.ok(month >= 1 && month < 13, `${id}: month ${month}`);
+    assert.ok(Math.abs(swing) <= 16, `${id}: swing ${swing}`);
+    if (!(id in odd)) assert.ok(hot > 13.5 && hot < 34 && cold > -15, `${id}: ${cold.toFixed(1)} to ${hot.toFixed(1)} °C`);
+    const n = NORMALS[id];
+    if (!n) continue;
+    assert.ok(Math.abs(swing - (n[1] - n[0]) / 2) < 0.2, `${id}: swing ${swing} against ${n}`);
+    // race days are run in the daytime, so a venue's year may sit a little above the monthly means
+    assert.ok(hot - n[1] > -1 && hot - n[1] < 8 && cold - n[0] > -1 && cold - n[0] < 8, `${id}: ${cold.toFixed(1)} to ${hot.toFixed(1)} against ${n}`);
+  }
+});

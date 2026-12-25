@@ -200,7 +200,7 @@
  * @property {number} contact
  * @property {number} lean
  * @property {number|null} [wPrev]
- * @property {{ who: Runner, until: number }|null} [cover]
+ * @property {{ who: Runner, until: number, from?: number }|null} [cover]
  * @property {string} [coverSeen]
  * @property {number} [coverT]
  * @property {number} [moveSaid]

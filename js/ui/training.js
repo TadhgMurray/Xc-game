@@ -2,12 +2,14 @@
 // of sessions (presets, swaps, mileage), this week's decision, the race-day warm-up, last
 // week's workouts and what the training did.
 
+import { words } from '../game/asks.js';
 import { esc, clamp, fmtTime } from '../util.js';
 import { ATTRS } from '../sim/athlete.js';
 import { FOCUS, MILES } from '../game/training.js';
 import * as W from '../game/workouts.js';
 import { evMeters, evShort, isSteeple } from '../data/events.js';
 import { hit, or } from './pageKit.js';
+export const { aimOf, throughLine } = W;
 export const peakLine = W.peakLine; // the race-flash review after the race you peaked for
 
 /** @typedef {import('./pageKit.js').App} App */
@@ -90,8 +92,8 @@ function targetPicker(app, c, done) {
 }
 
 // --- the week ------------------------------------------------------------------------------
-/** The seven days, then the key sessions with their targets. @param {Week} wk @param {PlanCtx} ctx */
-function weekGrid(wk, { ath, est, event }) {
+/** The seven days. @param {Week} wk */
+export function weekGrid(wk) {
   const cells = wk.days.map((d, i) => {
     const S = SESSIONS[d.s], slot = i === 3 && wk.raceWeek && !wk.through ? null : KEY_DAYS[i] ?? null;
     let cls = isKey(d.s) ? 'key' : '';
@@ -99,15 +101,19 @@ function weekGrid(wk, { ath, est, event }) {
     const tag = slot ? 'button' : 'div';
     return `<${tag} class="wd ${cls}" ${slot ? `data-tr-slot="${slot}" aria-label="${esc(SLOT_NAME[slot])}: ${esc(S.label)}. Tap to swap."` : ''}><span class="d">${d.day}</span><b>${esc(S.short)}</b><small>${d.mi ? `${d.mi} mi` : '—'}</small></${tag}>`;
   }).join('');
+  return `<div class="wgrid">${cells}</div>`;
+}
+/** The key sessions, with their targets. @param {Week} wk @param {PlanCtx} ctx */
+function weekKeys(wk, { ath, est, event }) {
   const keys = wk.days.filter((d) => isKey(d.s)).map((d) => {
     const t = ath && est ? W.targetText(ath, est, d.s, event) : '';
     return `<li><b>${d.day}</b> ${esc(SESSIONS[d.s].label)}: ${esc(W.sessionDetail(d.s, event))}${t ? ` <span class="tgt">${esc(t)}</span>` : ''}</li>`;
   }).join('');
-  return `<div class="wgrid">${cells}</div>${keys ? `<ul class="wkeys">${keys}</ul>` : ''}`;
+  return keys ? `<ul class="wkeys">${keys}</ul>` : '';
 }
 
 /**
- * A plan editor: the coach's-plan switch, the week type, the seven days and the mileage.
+ * A plan editor: the coach's-plan switch, the week type, the key days and the mileage (the seven days are weekGrid).
  * @param {PlanCtx} ctx @param {Week} wk
  * @param {{ raceWeek: boolean, champ: boolean, injured?: boolean, label?: string }} o
  */
@@ -119,7 +125,7 @@ export function planEditor(ctx, wk, { raceWeek, champ, injured = false, label = 
       <button class="chip auto ${auto ? 'on' : ''}" data-tr="auto" aria-pressed="${auto}">${auto ? '✓ ' : ''}Coach's plan</button></div>
     ${auto && ctx.why ? `<p class="muted tp-why">${esc(ctx.why)}</p>` : ''}
     <div class="presets" role="group" aria-label="Week type">${Object.keys(PRESETS).filter((k) => k !== 'track' || ctx.part === 'track').map((k) => `<button class="chip ${presetOn(k)}" data-tr-preset="${k}" title="${esc(PRESETS[k]?.why)}">${PRESET_SHORT[k]}</button>`).join('')}</div>
-    ${weekGrid(wk, ctx)}
+    ${weekKeys(wk, ctx)}
     <div class="tp-miles">
       <label class="label" for="miles">Weekly mileage: <b id="mi-v">${p.miles} mi</b></label>
       <input type="range" id="miles" min="${M.min}" max="${M.max}" step="5" value="${p.miles}">
@@ -182,14 +188,18 @@ function swapSheet(app, ctx, slot, done) {
 }
 
 // --- this week's decision and the warm-up ----------------------------------------------------
+/** The week in a line: "Threshold, 35 miles." @param {Plan} p */
+export const planLine = (p) => `${PRESET_SHORT[p.focus]}, ${p.miles} miles.`;
+/** "{him}" as this team says it @param {Career} c @param {string} s */
+const fill = (c, s) => { const w = words(c); return s.replace(/\{(\w+)\}/g, (m, k) => w[/** @type {keyof typeof w} */ (k)] ?? m); };
 /** @param {Career} c @param {Week} wk */
 export function decisionCard(c, wk) {
   if (c.ath.injury > 0) return '';
   const ev = W.weekDecision(c, wk);
   if (!ev?.id) return '';
   const D = DECISIONS[ev.id], ch = W.decisionChoice(ev);
-  return `<div class="decide"><span class="label">This week</span><p>${esc(D.text(c, wk))}</p>
-    <div class="dopts">${Object.entries(D.opts).map(([k, o]) => `<button class="plan ${ch === k ? 'on' : ''}" data-tr-choose="${k}"><b>${esc(o.label)}${!ev.choice && k === D.def ? ' <small class="muted">(default)</small>' : ''}</b><span>${esc(o.sub)}</span></button>`).join('')}</div></div>`;
+  return `<div class="decide" id="ask"><span class="label">This week</span><p>${esc(D.text(c, wk, ev.who))}</p>
+    <div class="dopts">${Object.entries(D.opts).map(([k, o]) => `<button class="plan ${ch === k ? 'on' : ''}" data-tr-choose="${k}"><b>${esc(o.label)}${!ev.choice && k === D.def ? ' <small class="muted">(default)</small>' : ''}</b><span>${esc(fill(c, o.sub))}</span></button>`).join('')}</div></div>`;
 }
 /** @param {Career} c @param {number} temp */
 export function warmupCard(c, temp) {
@@ -320,11 +330,21 @@ export function reportLines(c, rep) {
   /** @type {Line[]} */
   const L = [];
   for (const r of rep.workouts ?? []) {
-    L.push({ t: `${r.day}, ${W.workoutLine(r)} ${r.feel}`, k: r.tone === 'bad' ? 'bad' : '' });
-    if (r.shape) L.push({ t: W.shapeLine(r, c.ath, ev), k: (r.trend ?? 0) > 0 ? 'good' : '' });
+    L.push({ t: `${r.day}, ${W.workoutLine(r)} ${r.feel}`, k: r.tone === 'bad' ? 'bad' : '', w: 0 });
+    if (r.shape) L.push({ t: W.shapeLine(r, c.ath, ev), k: (r.trend ?? 0) > 0 ? 'good' : '', w: 0 });
   }
-  if (rep.rival) L.push({ t: rep.rival });
+  if (rep.rival) L.push({ t: rep.rival, w: 0 });
   return L;
+}
+/**
+ * The same in short, with the shape a workout showed: "Endurance +0.7, Hills +0.4. In 16:58 5K shape, 6 s quicker."
+ * @param {{ gains?: Record<string, number>, workouts?: Workout[] }} rep
+ */
+export function gainBrief(rep) {
+  const g = Object.entries(rep.gains ?? {}).filter(([, v]) => v >= 0.05).sort((x, y) => y[1] - x[1]).slice(0, 3);
+  const r = rep.workouts?.find((x) => x.shape), d = Math.round(r?.trend ?? 0);
+  const by = d ? `, ${Math.abs(d)} s ${d > 0 ? 'quicker' : 'slower'}` : '';
+  return [g.length ? `${g.map(([k, v]) => `${ATTR[k]} +${v.toFixed(1)}`).join(', ')}.` : '', r?.shape ? `In ${fmtTime(r.shape, 0)} 5K shape${by}.` : ''].filter(Boolean).join(' ');
 }
 /**
  * "Training gains: Endurance +0.7 (long run, mileage), Hills +0.4 (hill repeats)."

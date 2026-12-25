@@ -230,17 +230,18 @@ export function nextMeetLine(c) {
 /**
  * What a week (or weeks) did: a week's report, or the sum of several.
  * @typedef {{ gains: Record<string, number>, injured: number, events: string[], injury?: unknown, body?: Line[],
- *   src?: import('../game/careerWeek.js').WeekReport['src'] }} WeekReport
+ *   src?: import('../game/careerWeek.js').WeekReport['src'], workouts?: import('../game/workouts.js').Workout[] }} WeekReport
  * @param {WeekReport} rep @returns {Line[]}
  */
 export function gainLines(rep) {
   /** @type {Line[]} */
   const lines = [];
   const gt = TR.gainText(rep);
-  if (gt) lines.push({ t: gt, k: 'good' });
+  const brief = TR.gainBrief(rep);
+  if (gt || brief) lines.push({ t: gt ?? brief, k: 'good', brief, w: 2.2 });
   if (rep.injured && !rep.injury) lines.push({ t: `Injured for ${wks(rep.injured)}.`, k: 'bad' });
-  for (const l of rep.body ?? []) lines.push(l);
-  for (const t of rep.events) lines.push({ t });
+  for (const l of rep.body ?? []) lines.push({ ...l, w: 3 });
+  for (const t of rep.events) lines.push({ t, w: 2 });
   return lines;
 }
 

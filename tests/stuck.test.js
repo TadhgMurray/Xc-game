@@ -52,7 +52,7 @@ test('stuck: a frame that throws in the HUD keeps the race loop going, so the ra
   try {
     const v = Object.create(RaceView.prototype);
     Object.assign(v, {
-      lastFrame: 0, pacer: { due: () => true }, mp: null, P: null,
+      lastFrame: 0, pacer: { due: () => true, done() {} }, mp: null, P: null,
       state: { paused: false, warm: true, speed: 4, ended: false, playerDoneShown: false },
       race: { done: true, t: 1000, order: [{}] },
       scene: { view: 'side' },
@@ -79,6 +79,7 @@ test('stuck: the pace arrow is drawn over the effort mark, so on the pace it sti
 globalThis.localStorage ??= { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } };
 const { RNG } = await import('../js/util.js');
 const K = await import('../js/game/career.js');
+const CA = await import('../js/game/carryOn.js');
 const T = await import('../js/game/track.js');
 const R = await import('../js/game/recruiting.js');
 const { HS_TEAMS } = await import('../js/data/names.js');
@@ -127,7 +128,7 @@ function hubStep(c, rng, why) {
   const meet = W.meet;
   switch (act) {
     case 'train': K.advanceWeek(c); return K.nextWeek(c);
-    case 'train-to': { let st; do { K.advanceWeek(c); st = K.nextWeek(c); } while (st === 'ok' && !c.ath.body.flare && K.weekNow(c).type !== 'meet'); return st; }
+    case 'train-to': return CA.carryOn(c, () => {}).st;
     case 'race': case 'sim': { K.advanceWeek(c); const race = K.buildMeet(c, meet); K.recordMeet(c, sim(race), meet); return K.nextWeek(c); }
     case 't-race': case 't-sim': return trackMeet(c, meet, rng.next() < 0.15 ? 1 : Infinity);
     case 't-rest': { K.advanceWeek(c); T.beginMeet(c, meet); T.finishTrackMeet(c, meet); return K.nextWeek(c); }
@@ -179,7 +180,12 @@ test('stuck: careers played at random always have a way on, week after week, sea
 // ---------------------------------------------------------------- the coach's week
 const M = await import('../js/game/manager.js');
 const MT = await import('../js/game/managerTrack.js');
-const { checkSeven } = await import('../js/ui/manager.js');
+const { checkSeven, schedResult } = await import('../js/ui/manager.js');
+test('coach: a track championship on the schedule gives the place, the teams and the points (it called the teams points)', () => {
+  assert.equal(schedResult({ teamPlace: 1, of: 17, score: 43, n: 9, prs: 2 }, true, false), '1st / 17, 43 pts, 2 PRs');
+  assert.equal(schedResult({ teamPlace: null, of: 0, score: null, n: 9, prs: 1 }, true, false), '9 races, 1 PR');
+  assert.equal(schedResult({ teamPlace: 3, of: 12, score: 88 }, false, false), '3rd / 12, 88 pts');
+});
 const { COLLEGES } = await import('../js/data/names.js');
 
 test('stuck: a coach whose seven are hurt is asked to fix it (not a toast that leaves Coach the race doing nothing)', () => {

@@ -19,9 +19,9 @@ import { cached } from './bakeCache.js';
 import { ONE_COPY } from './copyTest.js';
 import { ROPE, inF } from './chaseProps.js';
 import { mtsacFenced, mtsacTrails, coursePaint } from './mtsacProps.js';
-import { trackAt, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
+import { bareAt, groundOf, onGround, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
 import { lidarOf } from './lidar.js';
-import { Traffic, BOX } from './chaseRoads.js';
+import { Traffic, BOX, ROAD } from './chaseRoads.js';
 import { joined, meshOfSteps } from './solids.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
 import { GroundHide, sideOf } from './groundHide.js';
@@ -48,6 +48,8 @@ const PHOTO_UP = 4 << 20;
 const SOLID = 145;
 /** @type {Record<string, string>} */
 const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
+/** how paved.js's ground is laid: its share of layMesh's four textures, and a color of its own @type {Record<string, [number[], string?]>} */
+const LAID = { road: [[0, 0, 0, 0], ROAD.asphalt], dirt: [[0, 1, 0, 0]], paved: [[0, 0, 0, 1]] };
 
 /** @type {Map<string, [number, number, number]>} */ const RGB = new Map();
 const WHITE = [1, 1, 1], ALL = [1, 1, 1, 1];
@@ -1257,7 +1259,11 @@ export class GroundGL {
     yield;
     // (its grass in the ground's own grain: in the trampled grass's, lighter, the course was a fifth brighter than the
     // field around it, a pale band with hard edges)
-    this.meshes.push(yield* this.courseMesh([tex.verge, tex.dirt, tex.mud, tex.grit]));
+    const lay = [tex.verge, tex.dirt, tex.mud, tex.grit], under = yield* this.layMesh(false, lay);
+    if (under) this.meshes.push(under);
+    this.meshes.push(yield* this.courseMesh(lay));
+    const over = yield* this.layMesh(true, lay);
+    if (over) this.meshes.push(over);
     for (const o of tracksOf(v)) this.meshes.push(yield* this.ovalMesh(o, [tex.verge, tex.dirt, tex.mud, tex.grit])); // (over the course, which ends at its edge)
     yield;
     const trails = mtsacTrails(v);
@@ -1455,8 +1461,8 @@ export class GroundGL {
       return { x: t.x, y: t.y, z: this.land(t.x, t.y), h: t.h, base: t.L.base, r: t.L.r, near: t.L.near, open: t.L.open, stem: !!t.L.stem, shrub: !!t.L.shrub,
         leafy: oak ? 0.8 : bare ? 0.45 : 0.9, col: t.L.shrub ? scrubCol(i, pc) : col, oak };
     };
-    // (500 a step: 1500 were a long task)
-    for (let i = 0; i < list.length; i++) { trees.push(one(list[i], i)); if (!((i + 1) % 500)) yield; }
+    // (500 a step: 1500 were a long task; none standing on a road or a path of paved.js's)
+    for (let i = 0; i < list.length; i++) { if (!onGround(v, list[i].x, list[i].y, 0.5)) trees.push(one(list[i], i)); if (!((i + 1) % 500)) yield; }
     // the trees by the course grown in full (limbs, branches, twigs) only in the squares of land near the lens, their
     // crowns' shapes alone past them; the rest are crowns' shapes everywhere. A square switches whole, at TREE_NEAR
     // meters, where a twig is less than a pixel: nothing seen changes
@@ -1648,6 +1654,45 @@ export class GroundGL {
     return yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.004, 0.08]);
   }
 
+  /** The venue's other ground (data/paved.js: a road or a path past where the course leaves it, a speedway), what lies under
+   * the course or what lies over it, on the land as drawn @param {boolean} over @param {WebGLTexture[]} tex */
+  *layMesh(over, tex) {
+    const v = this.v, G = /** @type {any} */ (v.gnd), L = groundOf(v).filter(({ g }) => !!g.over === over);
+    if (!L.length) return null;
+    /** @type {number[]} */ const V = [];
+    /** @type {number[]} */ const I = [];
+    const sh = (/** @type {number} */ x, /** @type {number} */ y, /** @type {string} */ c) => rgb(shade(c, (H1(Math.round(x / 7), Math.round(y / 7)) - 0.5) * 0.025));
+    let up = 0;
+    for (const { rows, g } of L) {
+      const road = g.surf === 'road', [w, own] = LAID[g.surf] ?? LAID.paved, col = g.col ?? own ?? SURF[g.surf] ?? v.sc.theme.dirt;
+      /** a strip of the rows' points @param {number[][][]} R @param {string} c */
+      const strip = (R, c) => {
+        const base = V.length / 13, N = R[0].length;
+        R.forEach((row, j) => row.forEach(([x, y], i) => {
+          V.push(x, y, meshZ(G, x, y) + up * 0.004, ...(road ? rgb(c) : sh(x, y, c)), ...w, 0, 0, 1);
+          if (!i || !j) return;
+          const p = base + j * N + i, q = p - N;
+          I.push(q - 1, q, p - 1, q, p, p - 1);
+        }));
+      };
+      if (road) for (const e of [0, 1]) strip(rows.map((r) => {
+        const a = r[e ? r.length - 1 : 0], b = r[e ? r.length - 2 : 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, o = [a[0] + ((a[0] - b[0]) * 0.8) / l, a[1] + ((a[1] - b[1]) * 0.8) / l];
+        return e ? [a, o] : [o, a];
+      }), ROAD.shoulder);
+      strip(rows, col);
+      up++;
+    }
+    // (the start and finish lines again, where it lies over them)
+    if (over) for (const sl of v.openEnd() ? [0, v.sc.track.D] : [0]) {
+      const a = v.at(sl), b = V.length / 13, hw = v.hw(Math.max(0, sl - 0.5));
+      if (!onGround(v, a.x, a.y, 1)) continue;
+      for (const ds of [0, 0.25]) for (let k = 0; k <= 6; k++) { const [x, y] = v.side(v.at(sl + ds), (k / 3 - 1) * hw); V.push(x, y, meshZ(G, x, y) + 0.03, ...rgb('#f4f1e8'), 0, 0, 0, 0, 0, 0, 1); }
+      for (let k = 0; k < 6; k++) I.push(b + k, b + k + 1, b + k + 7, b + k + 1, b + k + 8, b + k + 7);
+    }
+    yield;
+    return yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.03, 0.3]);
+  }
+
   /** A running track's surface all the way around, and the field inside it (xcTracks.js trackPieces), on the land as drawn
    * @param {import('../sim/plan.js').TrackOval} o @param {WebGLTexture[]} tex */
   *ovalMesh(o, tex) {
@@ -1657,7 +1702,7 @@ export class GroundGL {
     trackPieces(v, o).forEach(({ rows, col }, up) => { // (each a hair over the one before)
       const base = V.length / 13, N = rows[0].length, w = col ? [0.25, 0, 0, 0] : [0, 0, 0, 1];
       rows.forEach((row, j) => row.forEach(([x, y], i) => {
-        const c = rgb(shade(col ? turf : SURF.track, col ? (H1(Math.round(x), Math.round(y)) - 0.5) * 0.05 : 0));
+        const c = rgb(shade(col ? turf : trackColor(v) ?? SURF.track, col ? (H1(Math.round(x), Math.round(y)) - 0.5) * 0.05 : 0));
         V.push(x, y, meshZ(G, x, y) + up * 0.005, ...c, ...w, 0, 0, 1);
         if (!i || !j) return;
         const p = base + j * N + i, q = p - N;
@@ -1687,7 +1732,7 @@ export class GroundGL {
       });
     }
     yield;
-    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.004, 0.08]), thin: rgb(SURF.track), near: 260 };
+    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.004, 0.08]), thin: rgb(trackColor(v) ?? SURF.track), near: 260 };
   }
 
   /**
@@ -1772,7 +1817,7 @@ export class GroundGL {
     let rows = 0, n = 0, prev = 0;
     for (let s = s0, again = false; ; ) {
       if (rows && !(rows % 120)) yield; // (a couple of hundred meters a step)
-      const a = v.at(s), hw = v.hw(s), i = tr.idx(clamp(s, 0, D - 1)), terr = s > D - 1 ? 'grass' : tr.terr[i];
+      const a = v.at(s), hw = v.hw(s), i = tr.idx(clamp(s, 0, D - 1)), terr = s > D - 1 || bareAt(v, (i + tr.offset) % v.lap) ? 'grass' : tr.terr[i];
       const ov = over[Math.round((s - s0) / 2)] ?? 0, half = ov && terr === 'grass' ? Math.max(2, Math.ceil(hw / 2.4)) : 2;
       // (a row with more or fewer points than the last: the last strip ends on its own number, and the next starts here)
       /** @type {number} */ const nn = again || !rows ? half * 2 + 1 : n;
@@ -1869,7 +1914,7 @@ export class GroundGL {
       let prev = -1;
       for (let s = 0; s < Math.min(D, ropeTo) - 2; s += 2) {
         const terr = tr.terr[tr.idx(clamp(s, 0, D - 1))];
-        if (terr === 'track' || (mtsac && mtsacFenced(tr, s)) || inF(bridges, s, 1) || v.ropeCrosses(s, side).length) { prev = -1; continue; }
+        if (terr === 'track' || (mtsac && mtsacFenced(tr, s)) || inF(bridges, s, 1) || v.ropeCrosses(s, side).length || v.ropeOff(s, side)) { prev = -1; continue; }
         const [x, y] = v.side(v.at(s), side * v.hw(s)), k = V.length / 13;
         V.push(x, y, groundZ(G, x, y) + 0.8, c[0], c[1], c[2], v.lapPos(s), 0, 0, 0, 0, 0, 1);
         if (prev >= 0) I.push(prev, k);

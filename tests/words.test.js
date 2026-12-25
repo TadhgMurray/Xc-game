@@ -167,7 +167,7 @@ test('words: heavy legs name the sessions with an article only where it takes on
   const W = await import('../js/game/workouts.js');
   const { seasonSuccess } = await import('../js/game/schools.js');
   const say = (a, b) => W.DECISIONS.heavy.text(/** @type {any} */ (null), /** @type {any} */ ({ days: [0, { s: a }, 0, { s: b }] }));
-  assert.equal(say('tempo', 'cruise'), 'Your legs are heavy, with a tempo run on Tuesday and cruise intervals on Thursday.');
+  assert.equal(say('tempo', 'cruise'), 'Coach asks how your legs are. They\'re heavy, with a tempo run on Tuesday and cruise intervals on Thursday.');
   assert.match(say('racepace', 'hills'), /with race-pace reps on Tuesday and hill repeats on Thursday/);
   const why = (team) => seasonSuccess({ team, conf: null, best: null }).why[0];
   assert.equal(why(1), 'the team title at the NCAA Championships');

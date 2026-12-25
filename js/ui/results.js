@@ -17,8 +17,8 @@ import { bestNote } from '../game/bests.js';
 import { evMeters } from '../data/events.js';
 import { watchLines } from '../game/rivals.js';
 import { courseLook } from './look.js';
-import { teamScores, $canvas } from './screenTypes.js';
-import { bandPage, tableHtml } from './pageKit.js';
+import { teamScores, $canvas, $opt } from './screenTypes.js';
+import { bandPage, tableHtml, footBar } from './pageKit.js';
 import { breakdown, debrief } from '../sim/moments.js';
 import { shoutLines } from '../sim/coachSpot.js';
 import { copyLine } from './copyLine.js';
@@ -33,7 +33,9 @@ import { teamStandings, TRACK_POINTS } from '../game/multi.js';
 /** @typedef {import('./screenTypes.js').TeamScore} TeamScore */
 /** @typedef {import('./screenTypes.js').Ratings} Ratings */
 /**
- * @typedef {{ mode?: string, myTeam?: string | null, focusId?: string | null, onContinue?: (race: Race) => void,
+ * @typedef {{ title: string, line: string, more?: string, label?: string, go: () => void,
+ *   ask?: string, pick?: (b: HTMLElement) => void } | null} NextUp the next race, for the bar at the foot (game/carryOn.js offer); ask: a question to answer first, its card over the bar
+ * @typedef {{ next?: () => NextUp, mode?: string, myTeam?: string | null, focusId?: string | null, onContinue?: (race: Race) => void,
  *   continueLabel?: string, notes?: Line[], again?: Again, tape?: import('../game/replay.js').Tape | null, chute?: import('./chute.js').Word | null }} ResultsOpts notes: the race screen's own lines (your ghost); tape: the end of it, to replay; chute: a word with a rival
  * @typedef {{ same: () => void, fresh?: () => void, share?: () => string, note?: () => string, ghost: boolean }} Again the same race again (ghost: your
  * last run in it), or a new one like it; the race of the day has a line to copy (share) and says what counted (note) instead
@@ -336,6 +338,28 @@ function whereHtml({ race, P, myTeam }) {
 /** @param {Race} race */
 export const raceTitle = (race) => race.meetName || race.course.name;
 
+/** @param {NonNullable<NextUp>} up @param {string} back */
+const nextBar = (up, back) => footBar(esc(up.title), `<span class="wk-note ask">${esc(up.ask ? 'Answer it, and you can go straight on.' : up.line)}${up.more ? ` <i class="wide">${esc(up.more)}</i>` : ''}</span>`,
+  `${up.ask ? '<button class="btn go" id="res-ask">Answer a question</button>' : ''}${up.label ? `<button class="btn go" id="res-next">${esc(up.label)}</button>` : ''}<button class="btn" id="res-go3">${back}</button>`).replace('>', () => `>${up.ask ? `<div class="foot-ask">${up.ask}</div>` : ''}`);
+/** The bar's buttons, and the question's: once it's answered, the way on. @param {NonNullable<NextUp>} up @param {ResultsOpts} o @param {string} back */
+function nextClicks(up, o, back) {
+  $('#res-go3').onclick = $('#res-go').onclick;
+  const b = $opt('#res-next'), ask = $opt('.foot-ask');
+  if (b) b.onclick = up.go;
+  // (on a small screen the card would lie over your time: it opens from the bar)
+  const open = $opt('#res-ask');
+  if (open) open.onclick = () => { $('.foot-bar').classList.add('asking'); };
+  if (ask) ask.onclick = (e) => {
+    const x = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('button'));
+    if (!x) return;
+    up.pick?.(x);
+    const now = o.next?.();
+    if (!now) { $('#res-go').click(); return; }
+    /** @type {HTMLElement} */ ($('.foot-bar')).outerHTML = nextBar(now, back);
+    nextClicks(now, o, back);
+    ($opt('#res-next') ?? $('#res-go3')).focus({ preventScroll: true });
+  };
+}
 /** @param {App} app @param {Race} race @param {ResultsOpts} [o] */
 export function showResults(app, race, o = {}) {
   if (race.relay) { showRelayResults(app, race, o); return; }
@@ -350,8 +374,10 @@ export function showResults(app, race, o = {}) {
     <div class="grid2">${secHead('Race report', `<div class="report">${raceReport(race, S.myTeam).map((p) => `<p>${esc(p)}</p>`).join('')}</div>`)}<div>${podium(S)}</div></div>
     ${peopleTeams(S)}${teamTable(S)}${fullTable(S)}
     <div class="btn-row">${goHtml('res-go2', S.label, o.again)}</div>`;
-  bandPage(app, { title: esc(raceTitle(race)), head, body, style: 'display:grid;gap:34px', bandStyle: courseLook(race.course) });
+  const up = o.next?.();
+  bandPage(app, { title: esc(raceTitle(race)), head, body, style: 'display:grid;gap:34px', bandStyle: courseLook(race.course), foot: up ? nextBar(up, S.label) : '' });
   continueButtons(app, race, o.onContinue, o.again);
+  if (up) nextClicks(up, o, S.label);
   if (o.chute) chuteClicks(o.chute);
   if (tape && move) $('#res-replay').onclick = () => { void import('./replay.js').then((m) => m.openReplay($('#scr-page'), tape, move, S.myTeam)); };
   drawSplits($('#splits'), S.focus, S.W, unit(race));
