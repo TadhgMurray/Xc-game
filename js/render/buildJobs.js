@@ -8,7 +8,7 @@ import { clamp } from '../util.js';
 import { solveGround, agreeSteps, meshZ } from './ground.js';
 import { gridLodSteps } from './groundLod.js';
 import { treeGeometry } from './lidar.js';
-import { roadGeom, bldGeom } from './chaseRoads.js';
+import { roadGeom, bldGeom, waterGeom } from './chaseRoads.js';
 
 const S = 13; // numbers a corner (chaseGL.js)
 
@@ -20,37 +20,37 @@ const S = 13; // numbers a corner (chaseGL.js)
  */
 export function pieces(V, I, prim, free, origin = /** @type {number[] | null} */ (null)) {
   const nT = Math.floor(I.length / prim);
-  /** @type {number[]} each primitive's piece */ let key = [];
-  const order = Uint32Array.from({ length: nT }, (_, t) => t);
+  /** each primitive's piece */ const key = new Int32Array(nT);
+  /** the primitives in their pieces' order (null: as they come) @type {Uint32Array | null} */ let order = null;
   if (free && nT) {
     const TS = 64;
     let x0 = Infinity, y0 = Infinity;
     if (origin) [x0, y0] = origin;
-    else for (let k = 0; k < I.length; k++) { x0 = Math.min(x0, V[I[k] * S]); y0 = Math.min(y0, V[I[k] * S + 1]); }
+    else for (let k = 0; k < I.length; k++) { const o = I[k] * S; if (V[o] < x0) x0 = V[o]; if (V[o + 1] < y0) y0 = V[o + 1]; }
     // (the skirt out to the haze: its own pieces, by where its first corner is clamped to)
-    const cx = new Float64Array(nT), cy = new Float64Array(nT);
+    const at = new Uint32Array(65537);
     for (let t = 0; t < nT; t++) {
       let sx = 0, sy = 0;
       for (let e = 0; e < prim; e++) { const o = I[t * prim + e] * S; sx += V[o]; sy += V[o + 1]; }
-      cx[t] = sx / prim; cy[t] = sy / prim;
+      const kx = Math.max(0, Math.min(255, Math.floor((sx / prim - x0) / TS))), ky = Math.max(0, Math.min(255, Math.floor((sy / prim - y0) / TS)));
+      at[(key[t] = ky * 256 + kx) + 1]++;
     }
-    const kx = (/** @type {number} */ t) => Math.max(0, Math.min(255, Math.floor((cx[t] - x0) / TS)));
-    const ky = (/** @type {number} */ t) => Math.max(0, Math.min(255, Math.floor((cy[t] - y0) / TS)));
-    key = Array.from({ length: nT }, (_, t) => ky(t) * 256 + kx(t));
-    order.sort((a, b) => key[a] - key[b] || a - b);
-  } else key = Array.from({ length: nT }, (_, t) => Math.floor((t * prim) / 768));
+    // (counted into place: those of one piece as they come)
+    for (let k = 0; k < 65536; k++) at[k + 1] += at[k];
+    order = new Uint32Array(nT);
+    for (let t = 0; t < nT; t++) order[at[key[t]]++] = t;
+  } else for (let t = 0; t < nT; t++) key[t] = Math.floor((t * prim) / 768);
   const J = new Uint32Array(nT * prim), P = [], K = [];
   let start = 0;
   for (let r = 0; r < nT; r++) {
-    const t = order[r];
+    const t = order ? order[r] : r;
     for (let e = 0; e < prim; e++) J[r * prim + e] = I[t * prim + e];
-    const last = r === nT - 1 || key[order[r + 1]] !== key[t];
+    const last = r === nT - 1 || key[order ? order[r + 1] : r + 1] !== key[t];
     if (!last) continue;
     let a = Infinity, b = Infinity, c = Infinity, d = -Infinity, f = -Infinity, g = -Infinity;
     for (let k = start * prim; k < (r + 1) * prim; k++) {
-      const o = J[k] * S;
-      a = Math.min(a, V[o]); b = Math.min(b, V[o + 1]); c = Math.min(c, V[o + 2]);
-      d = Math.max(d, V[o]); f = Math.max(f, V[o + 1]); g = Math.max(g, V[o + 2]);
+      const o = J[k] * S, x = V[o], y = V[o + 1], z = V[o + 2];
+      if (x < a) a = x; if (x > d) d = x; if (y < b) b = y; if (y > f) f = y; if (z < c) c = z; if (z > g) g = z;
     }
     P.push(start * prim, (r + 1 - start) * prim, a, b, c - 1, d, f, g + 3); // (a little room: banks, the rope's lift)
     K.push(key[t]);
@@ -159,9 +159,14 @@ export function* nearField({ X, Y, hwL, lap, wd }, G) {
     const i0 = Math.max(0, Math.floor((x - R - G.x0) / G.C)), i1 = Math.min(G.nx, Math.ceil((x + R - G.x0) / G.C));
     const j0 = Math.max(0, Math.floor((y - R - G.y0) / G.C)), j1 = Math.min(G.ny, Math.ceil((y + R - G.y0) / G.C));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const q = j * N + i, d = Math.hypot(G.x0 + i * G.C - x, G.y0 + j * G.C - y) - hw;
+      const q = j * N + i, dx = G.x0 + i * G.C - x, dy = G.y0 + j * G.C - y, far = dx * dx + dy * dy, w = wd[p];
+      // (most corners in reach are nearer another meter, and past the woods' edge: only those that may not be are
+      // measured, with room for the rounding)
+      const lim = Math.max(0, dist[q] + hw) + 1e-3, lw = Math.max(0, 42 + hw) + 1e-3;
+      if (far > lim * lim && (!w || far > lw * lw)) continue;
+      const d = Math.hypot(dx, dy) - hw;
       if (d < dist[q]) dist[q] = d;
-      if (wd[p]) woods[q] = Math.max(woods[q], clamp(1 - (d - 24) / 18, 0, 1));
+      if (w) woods[q] = Math.max(woods[q], clamp(1 - (d - 24) / 18, 0, 1));
     }
   }
   return { dist, woods };
@@ -170,13 +175,13 @@ export function* nearField({ X, Y, hwL, lap, wd }, G) {
 /**
  * The roads and buildings around the course (chaseRoads.js) on the one ground as its mesh is drawn.
  * @param {import('./lidar.js').OsmFeat} osm @param {import('./ground.js').Ground} G
- * @returns {Generator<void, { R: ReturnType<typeof roadGeom>, B: ReturnType<typeof bldGeom> }>}
+ * @returns {Generator<void, { R: ReturnType<typeof roadGeom>, B: ReturnType<typeof bldGeom>, W: ReturnType<typeof waterGeom> | null }>}
  */
 export function* osmGeom(osm, G) {
   const hz = (/** @type {number} */ x, /** @type {number} */ y) => meshZ(G, x, y);
   const R = roadGeom(osm, hz);
   yield;
-  return { R, B: bldGeom(osm, hz) };
+  return { R, B: bldGeom(osm, hz), W: osm.water?.length ? waterGeom(osm.water, hz) : null };
 }
 
 /**
@@ -211,3 +216,59 @@ export const JOBS = /** @type {Record<string, (...a: any[]) => Generator<unknown
 });
 /** those the worker makes its own way (async) */
 export const ASYNC = /** @type {Record<string, (...a: any[]) => Promise<any>>} */ ({ photoBytes: photoPixels });
+
+const TN = 17; // numbers a tree (packTrees)
+/** @param {import('./lidar.js').TreeIn[]} ts */
+function packTrees(ts) {
+  const a = new Float64Array(ts.length * TN);
+  let o = 0;
+  for (const t of ts) {
+    a[o] = t.x; a[o + 1] = t.y; a[o + 2] = t.z; a[o + 3] = t.h; a[o + 4] = t.base;
+    a[o + 5] = t.r[0]; a[o + 6] = t.r[1]; a[o + 7] = t.r[2]; a[o + 8] = t.r[3];
+    a[o + 9] = t.near ? 1 : 0; a[o + 10] = t.open ? 1 : 0; a[o + 11] = t.shrub ? 1 : 0; a[o + 12] = t.oak ? 1 : 0;
+    a[o + 13] = t.leafy; a[o + 14] = t.col[0]; a[o + 15] = t.col[1]; a[o + 16] = t.col[2];
+    o += TN;
+  }
+  return a;
+}
+/** @param {Float64Array} a @returns {import('./lidar.js').TreeIn[]} */
+function unpackTrees(a) {
+  const ts = [];
+  for (let o = 0; o < a.length; o += TN) {
+    ts.push({ x: a[o], y: a[o + 1], z: a[o + 2], h: a[o + 3], base: a[o + 4], r: /** @type {[number, number, number, number]} */ ([a[o + 5], a[o + 6], a[o + 7], a[o + 8]]),
+      near: !!a[o + 9], open: !!a[o + 10], shrub: !!a[o + 11], oak: !!a[o + 12], leafy: a[o + 13],
+      col: /** @type {[number, number, number]} */ ([a[o + 14], a[o + 15], a[o + 16]]) });
+  }
+  return ts;
+}
+/** rows of numbers as one array: how many rows, each one's length, then all their numbers @param {number[][]} rows */
+function packRows(rows) {
+  let n = 1 + rows.length;
+  for (const r of rows) n += r.length;
+  const a = new Float64Array(n);
+  a[0] = rows.length;
+  let o = 1 + rows.length;
+  for (let i = 0; i < rows.length; i++) { const r = rows[i]; a[1 + i] = r.length; for (let k = 0; k < r.length; k++) a[o++] = r[k]; }
+  return a;
+}
+/** @param {Float64Array} a @returns {number[][]} */
+function unpackRows(a) {
+  const n = a[0], rows = [];
+  for (let i = 0, o = 1 + n; i < n; i++) { rows.push(Array.from(a.subarray(o, o + a[1 + i]))); o += a[1 + i]; }
+  return rows;
+}
+/** The jobs whose thousands of small objects are sent to the worker as arrays of numbers, moved to it: copied as they
+ * are, one by one, they held the page up (buildPool.js job). move: the arrays made here for it
+ * @type {Record<string, (a: any[]) => { args: any[], move: ArrayBuffer[] }>} */
+export const PACK = {
+  treeMeshes: ([ts, ...r]) => { const a = packTrees(ts); return { args: [a, ...r], move: [a.buffer] }; },
+  osmGeom: ([osm, ...r]) => {
+    const roads = packRows(osm.roads.map((/** @type {any[]} */ x) => x.slice(1))), blds = packRows(osm.blds), rails = osm.rails ? packRows(osm.rails) : null, water = osm.water ? packRows(osm.water) : null;
+    return { args: [{ kinds: osm.roads.map((/** @type {any[]} */ x) => x[0]), roads, blds, rails, water }, ...r], move: [roads, blds, rails, water].flatMap((x) => (x ? [x.buffer] : [])) };
+  },
+};
+/** and as they were (on the worker) @type {Record<string, (a: any[]) => any[]>} */
+export const UNPACK = {
+  treeMeshes: ([a, ...r]) => [unpackTrees(a), ...r],
+  osmGeom: ([p, ...r]) => [{ roads: unpackRows(p.roads).map((x, i) => [p.kinds[i], ...x]), blds: unpackRows(p.blds), ...(p.rails ? { rails: unpackRows(p.rails) } : {}), ...(p.water ? { water: unpackRows(p.water) } : {}) }, ...r],
+};
