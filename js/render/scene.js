@@ -1046,8 +1046,8 @@ export class Scene {
         this.ghostTag = !near;
         if (near) continue;
       }
-      const free = this.clearOf(bx, y, tw, th, sy);
-      if (kind !== 'player' && (free === null || (free !== y && over(free)))) continue; // no room for it clear of the rest
+      const free = this.clearOf(bx, Math.max(y, th / 2 + 4), tw, th, sy);
+      if (kind !== 'player' && (free === null || over(free))) continue; // no room for it clear of the rest
       y = free ?? y;
       placed.push([bx, y, tw]);
       // stacked labels glide to their slot instead of hopping between slots (kept per view: with
