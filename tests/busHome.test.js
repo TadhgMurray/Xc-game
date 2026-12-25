@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 globalThis.localStorage ??= { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } };
 const M = await import('../js/game/manager.js'), B = await import('../js/game/busHome.js'), W = await import('../js/data/busWords.js');
 const { HS_TEAMS } = await import('../js/data/names.js'), { RNG } = await import('../js/util.js'), { busCard } = await import('../js/ui/busHome.js');
-const CE = await import('../js/game/coachEvents.js');
+const CE = await import('../js/game/coachEvents.js'), CA = await import('../js/game/carryOn.js');
 
 const k = Math.random, r = new RNG(77); Math.random = () => r.next();
 const base = M.newDynasty({ tier: 'hs', sex: 'M', region: 'Northeast', team: HS_TEAMS.Northeast[0], build: 'contender', coach: 'T' }); Math.random = k;
@@ -65,6 +65,7 @@ test('the bus home: nothing is said twice in years, and a card is fit to print',
 });
 test('the bus home: no coach question the same week, and a save without any of it loads', () => {
   const d = fresh(); talk(d); d.wi--; M.nextWeek(d); assert.equal(CE.eventOf(d), null); assert.ok(B.rideOf(d));
+  assert.equal(CA.stopCoach(d, { fedUp: [], quit: [], injuries: [], sore: [] }, 'ok'), 'bus', 'carrying on to the next race stops for them');
   M.saveDynasty(d); assert.ok(B.rideOf(M.loadDynasty()));
   delete d.bus; M.saveDynasty(d); const back = M.loadDynasty(); assert.equal(B.rideOf(back), null); assert.equal(B.turnedOut(back), null); assert.equal(busCard(back), '');
 });

@@ -21,7 +21,7 @@ import * as TR from './training.js';
 import * as CA from '../game/carryOn.js';
 import * as CO from '../game/coaching.js';
 import * as CE from '../game/coachEvents.js';
-import { answerRide } from '../game/busHome.js';
+import { answerRide, rideOf } from '../game/busHome.js';
 import { busCard } from './busHome.js';
 import * as W from '../game/workouts.js';
 import * as TUT from './tutorial.js';
@@ -541,7 +541,7 @@ function weekButtons(d, raceWeek) {
 function weekNote(d, meet) {
   const to = (/** @type {string} */ sel, /** @type {string} */ t) => `<button type="button" class="foot-to" data-to="${sel}">${t}</button>`;
   const sore = d.roster.filter((/** @type {Ath} */ a) => a.sore && !a.injury && a.load !== 'easy').length, ev = CE.eventOf(d);
-  return `${ev && CE.eventCard(d, ev) ? to('#ask', 'A question for you') : ''}${sore ? to('#sore', `${sore} sore`) : ''}${meet?.champ && !CO.talkFor(d) ? to('#talk', 'Team talk') : ''}`;
+  return `${rideOf(d) ? to('#bus', 'A word on the bus') : ''}${ev && CE.eventCard(d, ev) ? to('#ask', 'A question for you') : ''}${sore ? to('#sore', `${sore} sore`) : ''}${meet?.champ && !CO.talkFor(d) ? to('#talk', 'Team talk') : ''}`;
 }
 /** @param {Dynasty} d */
 function sevenPanel(d) {
