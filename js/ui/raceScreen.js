@@ -1,6 +1,7 @@
 // The race view: canvas scene + broadcast HUD + controls for the player,
 // coaching calls for the manager, or a plain broadcast to watch.
 
+import { setView } from '../render/viewOpts.js';
 import { leaveMeet } from './aheadMeet.js';
 import { Lows } from './lows.js';
 import { SpeedLog } from './speedLog.js';
@@ -69,7 +70,7 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
  *   coach?: { id: string, left: () => number, call?: (type: 'push' | 'settle') => void, intro?: string },
  *   again?: { same: (last: LastRun | null) => void } & Pick<import('./results.js').Again, 'fresh' | 'share' | 'note'>, quitLabel?: string, straight?: boolean, last?: LastRun | null,
  *   onDone?: (race: Race) => void, onQuit?: () => void, continueLabel?: string,
- *   onEnd?: (race: Race) => void, chute?: () => import('./chute.js').Word | null }} RaceOpts chute: a word with a rival after it, if there's one to have; onEnd: the moment the race is over, before its results (to save it);
+ *   next?: () => import('./results.js').NextUp, onEnd?: (race: Race) => void, chute?: () => import('./chute.js').Word | null }} RaceOpts chute: a word with a rival after it, if there's one to have; next: the race after it, for the results' bar; onEnd: the moment the race is over, before its results (to save it);
  * again: the results' Run it again and New field (ui/quick.js), or the race of the day's (ui/daily.js); quitLabel: what leaving the race is called; straight: to the line with no start sheet; last: the ghost is this run
  * @typedef {{ run: import('../game/ghost.js').Run, on: boolean }} LastRun your last run of this very race, and whether its ghost is shown
  */
@@ -342,6 +343,7 @@ export class RaceView {
     if (d.assist) this.pickAssist(b, d.assist);
     if (d.steermode) this.pickSteer(d.steermode);
     if (d.fps) this.pickFps(d.fps);
+    if (d.front || d.camheight) this.pickView(b, d.front ? 'front' : 'camHeight', d.front ?? d.camheight ?? '');
     if (d.speedrep) copyReport(b, reportText(factsOf(this), this.speedLog));
     if (d.ghost) this.pickGhost(d.ghost);
     if (d.mycoach != null) this.pickCoach(b, d.mycoach);
@@ -368,6 +370,11 @@ export class RaceView {
   pickSteer(m) {
     this.steerMode = m === 'assist' ? 'assist' : 'manual'; store.set('harrier.steer', this.steerMode); this.applySteer();
     for (const x of $$('[data-steermode]', this.root)) x.classList.toggle('on', x.dataset.steermode === this.steerMode);
+  }
+  /** how the behind view looks (render/viewOpts.js) @param {HTMLElement} b @param {'front' | 'camHeight'} k @param {string} v */
+  pickView(b, k, v) {
+    setView(k, v);
+    for (const x of $$('.chip', b.parentElement ?? b)) x.classList.toggle('on', x === b);
   }
   /** @param {string} v */
   pickFps(v) {
@@ -652,7 +659,7 @@ export class RaceView {
     this.state.ended = true; this.cleanup(); this.mp?.ended?.();
     const { app, race, mode, myTeam, opts } = this;
     opts.onEnd?.(race);
-    showResults(app, race, { mode, myTeam, focusId: this.coachR?.ath.id, notes: this.notes(), tape: this.tape, chute: opts.chute?.(), onContinue: opts.onDone, continueLabel: opts.continueLabel, again: opts.again && againButtons(opts.again, this.lastRun()) });
+    showResults(app, race, { mode, myTeam, focusId: this.coachR?.ath.id, notes: this.notes(), tape: this.tape, chute: opts.chute?.(), next: opts.next, onContinue: opts.onDone, continueLabel: opts.continueLabel, again: opts.again && againButtons(opts.again, this.lastRun()) });
   };
   /** your run of this race for Run it again's ghost (the one before, when this wasn't run to the line) @returns {LastRun | null} */
   lastRun() { const run = this.rec?.run ?? this.last?.run; return run ? { run, on: this.last?.on ?? true } : null; }
@@ -857,22 +864,25 @@ export class RaceView {
     const { state, race, scene, mp, P } = this;
     // ?film (tools/film.cjs): the page is driven a frame at a time by filmStep, never by the clock
     if (FILM) { FILM.screen = this; if (FILM.hold) { this.lastFrame = now; state.raf = requestAnimationFrame(this.frame); return; } }
-    // (on a screen faster than 100 a second, every second or third refresh: pacer.js)
+    // (on a screen faster than 100 a second, maybe only every second or third refresh: pacer.js)
     if (!this.pacer.due(now)) { state.raf = requestAnimationFrame(this.frame); return; }
-    const dt = Math.min(0.1, (now - this.lastFrame) / 1000);
+    const t0 = performance.now(), dt = Math.min(0.1, (now - this.lastFrame) / 1000);
+    // what the picture moves on by: as much as the race does, or its cameras ran ahead of it in a long frame and fell
+    // behind in the ones that made it up
+    let seen = dt;
     this.lastFrame = now;
     // one bad frame (a view squeezed to nothing mid-rotation, a HUD line that threw) mustn't end the loop: with it went the
     // race's end, and with that the way on to the results (a race left frozen, with no button to go on)
     try {
       this.logStart(now);
       if (mp?.advance) mp.advance(dt);
-      else if (!state.paused && !race.done && state.warm) this.advance(this.paced(dt)); // (held at the gun until the view is ready)
+      else if (!state.paused && !race.done && state.warm) this.advance((seen = paced(state, dt))); // (held at the gun until the view is ready)
       else state.acc = 0;
       mp?.frame?.(dt);
       this.speedLog.mark(this.speedLog.sim);
     } catch (e) { console.error(e); }
     scene.timeScale = state.paused ? 0 : state.speed;
-    try { this.draw(dt); this.logDrawn(); } catch (e) { console.error(e); }
+    try { this.draw(seen); this.logDrawn(); } catch (e) { console.error(e); }
     try { this.hud(dt); } catch (e) { console.error(e); }
     if (this.showFps) {
       this._fpsN++;
@@ -886,18 +896,8 @@ export class RaceView {
       }
     }
     try { sound.update({ race, focus: scene.follow ?? P ?? race.order[0], P, speed: state.speed, paused: state.paused && race.t > 0, view: scene.view, dt }); this.speedLog.mark(this.speedLog.hud); } catch (e) { console.error(e); }
+    this.pacer.done(performance.now() - t0);
     if (this.afterFrame(now)) state.raf = requestAnimationFrame(this.frame);
-  }
-  /**
-   * How much of the race a frame moves on: its own time, but no more than SIM_FRAME of it, the rest owed and made up
-   * over the next frames (never more than SIM_OWED owed). At 32x a frame the page took long over (a hitch, a camera
-   * cut's new sprites) moved the race on three seconds at once, a jump on screen and more new sprites again the next
-   * frame; now it catches up over a few. @param {number} dt
-   */
-  paced(dt) {
-    const { state } = this, want = state.acc + dt, take = Math.min(want, SIM_FRAME);
-    state.acc = Math.min(want - take, SIM_OWED);
-    return take;
   }
   /**
    * One frame of exactly dt seconds at the race's speed (tools/film.cjs); seek runs the race on
@@ -999,8 +999,22 @@ const againButtons = (again, last) => ({ ...again, same: () => again.same(last),
 
 /** how long (ms) the board stays where you scrolled it before it goes back to your row */
 const BOARD_HOLD = 6000;
-/** the most real time (s) of the race a frame moves on, and the most owed to later frames (raceScreen.paced) */
+/** the most real time (s) of the race a frame moves on, and the most owed to later frames (paced) */
 const SIM_FRAME = 0.05, SIM_OWED = 0.25;
+/** and how many times its own time a frame moves it on, at most, making that up */
+const CATCH = 1.5;
+/**
+ * How much of the race a frame moves on: its own time, but no more than SIM_FRAME of it, the rest owed and made up
+ * over the next frames (never more than SIM_OWED owed). At 32x a frame the page took long over (a hitch, a camera
+ * cut's new sprites) moved the race on three seconds at once, a jump on screen and more new sprites again the next
+ * frame; now it catches up over a few, no more than CATCH as fast as it runs (at three times as fast the field shot
+ * forward for a moment after each long frame). @param {{ acc: number }} state @param {number} dt
+ */
+export function paced(state, dt) {
+  const want = state.acc + dt, take = Math.min(want, SIM_FRAME, dt * CATCH);
+  state.acc = Math.min(want - take, SIM_OWED);
+  return take;
+}
 /** @param {Mode} mode @param {number} [speed] @returns {State} */
 const initState = (mode, speed) => ({ cam: mode === 'watch' ? 'dir' : null, camT: 0, pickT: 0, spectating: mode === 'watch',
   speed: speed ?? (mode === 'player' ? 2 : 4), paused: true, acc: 0, lastEv: 0, raf: 0, ended: false, autoSlowed: false,

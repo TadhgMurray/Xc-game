@@ -2,6 +2,7 @@
 // the course and its features, the runners, and what passes in front of the lens. The scene
 // (scene.js) owns the camera and the projection (sx, gy, ly); these draw with it.
 
+import { trackColor } from './xcTracks.js';
 import { sideCoach } from './coachFigure.js';
 import { clamp, mix, shade, rgba } from '../util.js';
 import { computePose, drawRunnerFigure, drawSpectator, kitFor, fallAmount } from './runner.js';
@@ -281,7 +282,7 @@ function xcTrackGround(sc, ctx, s0, s1) {
     poly(ctx, '#9a9b96', x0, sc.ly(m, -12), x1, sc.ly(m + 1, -12), x1, sc.ly(m + 1, -0.2), x0, sc.ly(m, -0.2));
   }
   if (!any) return;
-  ctx.fillStyle = '#b05a40'; ctx.fill(far);
+  ctx.fillStyle = trackColor({ sc }) ?? '#b05a40'; ctx.fill(far);
   ctx.fillStyle = '#ddd6cc'; ctx.fill(marks);
 }
 
@@ -474,7 +475,7 @@ function surfaceColor(sc, i, graded = true) {
   const col = {
     grass: th.grass, dirt: th.dirt, woods: mix(th.dirt, '#3d3326', 0.25), mud: mix(th.dirt, '#4a3526', 0.45),
     paved: sc.course.id === 'cinque' ? '#9b9184' : '#7f7d78', gravel: '#a39a8a', sand: '#d8c39a',
-    track: sc.course.surface ?? '#b5523b',
+    track: sc.course.surface ?? trackColor({ sc }) ?? '#b5523b',
   };
   let c = col[t] ?? th.grass;
   const mud = tr.goingAt(i)?.firm ?? tr.mudAt(i); // mud lines: the ground beside the churned line
@@ -703,7 +704,9 @@ function motion(sc, r, dt) {
 
 /** @param {Scene} sc @param {Ctx} ctx @param {Drawn} r @param {number} dt */
 function runner(sc, ctx, r, dt) {
-  const race = sc.race, dep = r.dep ?? 0, x = sc.sx(r.s), y = sc.ly(r.s, dep), look = r.ath.look;
+  // (put down where the one followed lands on a whole art pixel: steadyPeople.js)
+  const st = sc.steady, dep = r.dep ?? 0, x0 = sc.sx(r.s), y0 = sc.ly(r.s, dep), [x, y] = st.place(r, x0, y0);
+  const race = sc.race, look = r.ath.look;
   const kpx = sc.ppm * sc.depthScale(sc.vd(r.s, dep)), { intensity, walk, lean, leanIn, hop, jp, bonk } = motion(sc, r, dt);
   if (r === sc.ghost) ctx.globalAlpha = GHOST_A; else ring(sc, ctx, r, [x, y], kpx);
   // (worked out only for a runner drawn plainly or in an unusual pose: nearly all are sprites already made)
@@ -721,7 +724,8 @@ function runner(sc, ctx, r, dt) {
     ctx.restore();
   }
   if (r === sc.ghost) ctx.globalAlpha = 1;
-  r._sx = x; r._sy = y - ((look.height + 0.25) * (1 - down * 0.75) + hop) * kpx;
+  st.add(dx, dy, kpx);
+  r._sx = x0; r._sy = y0 - ((look.height + 0.25) * (1 - down * 0.75) + hop) * kpx;
   if (!r.done && r !== sc.ghost && Math.abs(x - sc.W / 2) < sc.W * 0.6) kick(sc, r, dt);
 }
 

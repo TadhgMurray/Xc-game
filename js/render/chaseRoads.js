@@ -10,6 +10,8 @@ import { Solids, meshOf } from './solids.js';
 
 const S = 13;
 const ASPHALT = { m: '#55585b', l: '#5c5f62', p: '#5f6164', s: '#696a6b' };
+/** a street's asphalt and its shoulders, for the roads of paved.js */
+export const ROAD = { asphalt: ASPHALT.s, shoulder: '#7a7a76' };
 const WALLS = ['#cbbd9f', '#b59c7a', '#d9cdb5', '#a7967c', '#c4ab84', '#9a958a', '#bfae94', '#c9c2b2', '#8f9a92'];
 const ROOFS = ['#6f5446', '#5b5c60', '#7d6352', '#4b4e54', '#8a6b55', '#67625c'];
 const CARS = ['#e9e9e6', '#1d1f22', '#8e9296', '#b8bcbf', '#7d1d1d', '#24365a', '#e3e0d6', '#3b3f44', '#5d6f7d', '#a33a2a'];
@@ -109,7 +111,7 @@ export function roadGeom(osm, hz) {
   };
   const B = new Solids(), ends = bridgeEnds([...osm.roads.map((r) => ({ on: !!(r[2] & 2), xy: r.slice(3) })), ...(osm.rails ?? []).map((r) => ({ on: !!(r[0] & 2), xy: r.slice(1) }))], hz);
   let way = 0;
-  const white = rgb('#e8e6de'), yellow = rgb('#d9b23a'), shoulder = rgb('#7a7a76');
+  const white = rgb('#e8e6de'), yellow = rgb('#d9b23a'), shoulder = rgb(ROAD.shoulder);
   for (const r of osm.roads) {
     const [kind, w, flags] = r, xy = r.slice(3), e = ends[way++], q0 = sample(xy, !!(flags & 2), hz, e, w / 2 + 1.1), q = thin(q0), hw = w / 2;
     if (e) bridge(B, q, hw + 1.1, e, hz);

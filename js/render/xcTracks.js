@@ -3,6 +3,7 @@
 // inside. Still things, made once.
 
 import { onOval, ovalAround } from '../sim/plan.js';
+import { PAVED } from '../data/paved.js';
 
 /** @typedef {import('../sim/plan.js').TrackOval} TrackOval */
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -21,7 +22,17 @@ const FIELDS = {
 };
 
 /** the tracks of a race's course @param {View} v @returns {TrackOval[]} */
-export const tracksOf = (v) => (v.sc.course.track ? [] : v.sc.race?.plan?.ovals ?? []);
+export const tracksOf = (v) => {
+  if (v.sc.course.track) return [];
+  const own = v.sc.race?.plan?.ovals ?? [], more = OVALS[v.sc.course.id];
+  return more ? [...own, more] : own;
+};
+/** the ones there are at a venue whose race runs only a bit of them (paved.js), as if the course went onto them
+ * @type {Record<string, TrackOval>} */
+const OVALS = Object.fromEntries(Object.entries(PAVED).flatMap(([id, { oval: o }]) => (o
+  ? [[id, { x: o.at[0], y: o.at[1], ux: o.u[0], uy: o.u[1], str: o.str, r: o.r, w: o.w, a: 0, b: 0, t0: 0, dir: 1 }]] : [])));
+/** a course's track's color, if not the usual red @param {{ sc: { course: { id: string } } }} v */
+export const trackColor = (v) => PAVED[v.sc.course.id]?.oval?.col ?? null;
 
 /** What a running track has at a world point: its surface, the turf inside, or null, neither; its surface taken to be this much
  * wider (m). @param {View} v @param {number} x @param {number} y @param {number} [more] @returns {'track' | 'turf' | null} */
@@ -30,6 +41,7 @@ export function trackAt(v, x, y, more = 0) {
     const a = (x - o.x) * o.ux + (y - o.y) * o.uy, b = (y - o.y) * o.ux - (x - o.x) * o.uy;
     const d = Math.hypot(Math.max(0, Math.abs(a) - o.str / 2), b) - o.r;
     if (d > o.w + more) continue;
+    if (d < 0 && o === OVALS[v.sc.course.id]) continue; // (the field inside left as the ground is)
     const F = FIELDS[v.sc.course.id];
     let green = a < (F?.turf ?? -1e9);
     if (F?.pitch) green = Math.abs(a) < 58 && Math.abs(b) < 27;
@@ -54,9 +66,9 @@ export function trackPieces(v, o) {
     });
   };
   /** @type {Piece[]} */ const out = [];
-  const cut = Math.min(end, F.turf ?? -end);
+  const cut = Math.min(end, F.turf ?? -end), whole = o !== OVALS[v.sc.course.id];
   if (cut > -end) out.push({ rows: field(-end, cut), col: 'turf' });
-  if (cut < end) out.push({ rows: field(cut, end), col: null });
+  if (whole && cut < end) out.push({ rows: field(cut, end), col: null });
   if (F.pitch) { const [A, B, C, D] = F.pitch.map(([p, q]) => from(o, p, q)), a = row(A, D, 29), b = row(B, C, 29); out.push({ rows: a.map((p, i) => row(p, b[i], 18)), col: 'turf' }); }
   const n = Math.ceil(L / 2);
   out.push({ rows: Array.from({ length: n + 1 }, (_, i) => Array.from({ length: 5 }, (_u, k) => onOval(o, (i / n) * L, (k / 4 - 0.5) * o.w))), col: null });
@@ -70,7 +82,7 @@ export function trackPieces(v, o) {
 export function trackMarks(v, o) {
   /** @type {Mark[]} */ const out = [];
   const L = ovalAround(o), R = o.r + o.w / 2, B = Math.PI * R, F = FIELDS[v.sc.course.id] ?? {};
-  const n = Math.ceil(L), LANES = v.sc.course.oval400?.lanes ?? 8;
+  const n = Math.ceil(L), LANES = v.sc.course.oval400?.lanes ?? PAVED[v.sc.course.id]?.oval?.lanes ?? 8;
   const lane = o.w / LANES;
   const wide = /** @type {Record<number, number>} */ ({ 0: 0.12, [LANES]: 0.08 });
   for (let k = 0; k <= LANES; k++) out.push([Array.from({ length: n + 1 }, (_, i) => onOval(o, (i / n) * L, k * lane - o.w / 2)), wide[k] ?? 0.05, WHITE]);
@@ -116,3 +128,99 @@ export function onLink(v, x, y, m) {
   for (let i = 0; w && i < w.m; i++) if (alongside(w, i, x, y, m) > 0) return true;
   return false;
 }
+
+/** a strip or band of a venue's other ground (paved.js) as rows of points across it, one every few meters
+ * @typedef {{ rows: number[][][], g: import('../data/paved.js').Ground }} Laid */
+/** @type {Map<string, Laid[]>} */ const LAID = new Map();
+/** a venue's other ground, laid out (once) @param {View} v @returns {Laid[]} */
+export function groundOf(v) {
+  const id = v.sc.course.id, got = LAID.get(id);
+  if (got) return got;
+  const out = (PAVED[id]?.ground ?? []).map((g) => {
+    /** @type {number[][][]} */ let rows;
+    if (g.way) {
+      const P = smooth(g.way, !!g.ring), N = P.length, wide = Math.max(...g.way.map((p) => p[2])), n = Math.max(2, Math.ceil(wide / 5));
+      rows = P.map(([x, y, w], i) => {
+        const a = P[g.ring ? (i + N - 2) % (N - 1) : Math.max(0, i - 1)], b = P[g.ring ? (i + 1) % (N - 1) : Math.min(N - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, o = g.ring ? 0 : -w / 2; // (to its left)
+        return row([x + nx * o, y + ny * o], [x + nx * (o + w), y + ny * (o + w)], n);
+      });
+    } else {
+      const [A, B] = /** @type {[number[][], number[][]]} */ (g.band);
+      rows = [];
+      for (let i = 0; i + 1 < A.length; i++) {
+        const n = Math.max(1, Math.ceil(Math.max(Math.hypot(A[i + 1][0] - A[i][0], A[i + 1][1] - A[i][1]), Math.hypot(B[i + 1][0] - B[i][0], B[i + 1][1] - B[i][1])) / 5));
+        const m = Math.max(2, Math.ceil(Math.max(...A.map((p, k) => Math.hypot(p[0] - B[k][0], p[1] - B[k][1]))) / 6)), a = row(A[i], A[i + 1], n), b = row(B[i], B[i + 1], n);
+        for (let k = i ? 1 : 0; k <= n; k++) rows.push(row(a[k], b[k], m));
+      }
+    }
+    return { rows, g };
+  });
+  LAID.set(id, out);
+  return out;
+}
+
+/** a line of points [x, y, width] with a point every 4 m or so, curved through them @param {number[][]} P @param {boolean} ring */
+function smooth(P, ring) {
+  const N = P.length, at = (/** @type {number} */ i) => P[ring ? (i + N) % N : Math.max(0, Math.min(N - 1, i))];
+  /** @type {number[][]} */ const out = [];
+  for (let i = 0; i < (ring ? N : N - 1); i++) {
+    const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], n = Math.max(1, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / 4));
+    for (let k = 0; k < n; k++) {
+      const t = k / n;
+      out.push([0, 1, 2].map((j) => (j === 2 ? b[2] + (c[2] - b[2]) * t
+        : 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t))));
+    }
+  }
+  out.push(ring ? [...out[0]] : [...P[N - 1]]);
+  return out;
+}
+
+/** the four-sided pieces of a venue's other ground by the 16 m square, a meter to spare: a tuft asks about its place as it's
+ * planted, and a speedway is a thousand pieces @type {Map<string, Map<number, number[][][]>>} */
+const SQUARES = new Map();
+const SQ = 16, sq = (/** @type {number} */ a, /** @type {number} */ b) => (a + 4096) * 8192 + b + 4096;
+/** @param {View} v */
+function squaresOf(v) {
+  const id = v.sc.course.id, got = SQUARES.get(id);
+  if (got) return got;
+  /** @type {Map<number, number[][][]>} */ const M = new Map();
+  const four = groundOf(v).flatMap(({ rows }) => rows.slice(1).map((b, i) => [rows[i][0], rows[i][b.length - 1], b[b.length - 1], b[0]]));
+  for (const q of four) {
+    const lo = (/** @type {number} */ k) => Math.floor((Math.min(...q.map((p) => p[k])) - 1) / SQ), hi = (/** @type {number} */ k) => Math.floor((Math.max(...q.map((p) => p[k])) + 1) / SQ);
+    for (let x = lo(0); x <= hi(0); x++) for (let y = lo(1); y <= hi(1); y++) { const k = sq(x, y); M.set(k, [...M.get(k) ?? [], q]); }
+  }
+  SQUARES.set(id, M);
+  return M;
+}
+/** whether a point is on a venue's other ground, or within m of it (a meter at the most)
+ * @param {View} v @param {number} x @param {number} y @param {number} [m] */
+export const onGround = (v, x, y, m = 0) => squaresOf(v).get(sq(Math.floor(x / SQ), Math.floor(y / SQ)))?.some((q) => inFour(q, x, y, m)) ?? false;
+/** whether something r meters around standing at a point would be on a venue's other ground or its track (paved.js): a tent, a
+ * bus, a fan @param {View} v @param {number} x @param {number} y @param {number} r */
+export function standsOn(v, x, y, r) {
+  if (!PAVED[v.sc.course.id]) return false;
+  if (trackAt(v, x, y, r) === 'track' || onGround(v, x, y, 1)) return true;
+  for (let q = 1; q <= r; q++) for (let k = 0; k < 8; k++) if (onGround(v, x + q * Math.cos((k * Math.PI) / 4), y + q * Math.sin((k * Math.PI) / 4))) return true;
+  return false;
+}
+/** whether a point is on a venue's own marked running surface (paved.js): its oval, a chute, the high jump's apron
+ * @param {View} v @param {number} x @param {number} y */
+export const ownTrack = (v, x, y) => {
+  const id = v.sc.course.id;
+  return (!!OVALS[id] && trackAt(v, x, y) === 'track') || (onGround(v, x, y) && groundOf(v).some(({ rows, g }) => g.surf === 'track' && rows.some((b, i) => i > 0 && inFour([rows[i - 1][0], rows[i - 1][b.length - 1], b[b.length - 1], b[0]], x, y, 0))));
+};
+/** whether a point is in a four-sided piece, or within m of an edge of it @param {number[][]} q @param {number} x @param {number} y @param {number} m */
+function inFour(q, x, y, m) {
+  let s = 0; // (of its four sides, how many it's to the left of, less how many to the right)
+  for (let k = 0; k < 4; k++) {
+    const [px, py] = q[k], ux = q[(k + 1) % 4][0] - px, uy = q[(k + 1) % 4][1] - py;
+    s += ux * (y - py) - uy * (x - px) > 0 ? 1 : -1;
+    if (!m) continue;
+    const t = Math.max(0, Math.min(1, ((x - px) * ux + (y - py) * uy) / (ux * ux + uy * uy || 1)));
+    if (Math.hypot(x - px - t * ux, y - py - t * uy) < m) return true;
+  }
+  return Math.abs(s) === 4;
+}
+/** whether the course at its meter p (of the lap) is drawn as the ground it lies on (paved.js bare) @param {View} v @param {number} p */
+export const bareAt = (v, p) => PAVED[v.sc.course.id]?.bare?.some(([a, b]) => p >= a && p <= b) ?? false;
