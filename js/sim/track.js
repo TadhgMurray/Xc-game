@@ -112,6 +112,7 @@ export class Track {
     /** @type {Wind|null} */
     this.wind = null;
     /** @type {Float32Array|null} */ this.tcost0 = null;
+    /** @type {{ plan: Plan, a: Float64Array } | null} */ this._windOn = null;
     /** @type {Float32Array|null} */ this.mud0 = null;
     /** @type {Float32Array|null} */ this.passes = null;
 
@@ -176,8 +177,16 @@ export class Track {
     this.E = new Float32Array(N);
     this.refreshE();
     this.lines = base.hasChurn ? initLines(this.churnCap, this.lap) : null;
+    /** each race meter's place on the lap (worked out for every runner's every step, the remainders cost more than the rest) */
+    this.lapAt = this.lapMeters(N);
   }
 
+  /** @param {number} N */
+  lapMeters(N) {
+    const lap = this.lapI || Math.round(this.lap), off = this.offset, a = Number.isInteger(off) ? new Int32Array(N) : new Float64Array(N);
+    for (let i = 0; i < N; i++) a[i] = (((off + i) % lap) + lap) % lap;
+    return a;
+  }
   /**
    * Each meter's ground from the course's sections: the going, how far it can churn, its cost;
    * the raw elevation and width to smooth.
@@ -398,18 +407,32 @@ export class Track {
     const rk = wet > 0 ? 1 + 1.5 * Math.min(1, wet) : 1;
     const cw = wet > 0 ? 1 + 0.8 * wet : 1;
     const dry = wet <= 0;
-    const churnCap = this.churnCap, mudness = this.mudness, off = this.offset, lines = this.lines;
+    const churnCap = this.churnCap, mudness = this.mudness, lines = this.lines, lapAt = this.lapAt;
     for (let m = m0; m <= e; m++) {
       if (!churnCap[m]) continue;
       // rain makes it go faster
-      const p = (off + m) % lap, n = ++passes[p];
+      const p = lapAt[m], n = ++passes[p];
       const x = dry && n < 2048 ? EXP_300[n] : 1 - Math.exp((-n / 300) * rk);
-      for (let i = (((p - off) % lap) + lap) % lap; i < N; i += lap) {
+      let i0 = m; // (the same place on the first lap)
+      while (i0 >= lap) i0 -= lap;
+      for (let i = i0; i < N; i += lap) {
         const v = mud0[i] + churnCap[i] * x * cw;
         mudness[i] = v < 1 ? v : 1;
       }
       if (lines && o != null) churnStrip(this, lines, m, o);
     }
+  }
+  /** What the wind meets at each meter, the same all race: the course's direction (x, y, and how long that is), and how
+   * open it is. (The wind turns some 20 times in a race, and working this out again held up a frame each time.)
+   * @param {Plan} plan @param {number} N */
+  windMeters(plan, N) {
+    const a = new Float64Array(N * 4), lap = this.lap, off = this.offset, TX = plan.TX, TY = plan.TY, terr = this.terr, width = this.width;
+    for (let i = 0, k = 0; i < N; i++, k += 4) {
+      const p = (off + i) % lap | 0, w = plan.link ? wayAt(plan, this, i) : null, tx = w ? w[0] : TX[p], ty = w ? w[1] : TY[p];
+      a[k] = tx; a[k + 1] = ty; a[k + 2] = Math.hypot(tx, ty) || 1;
+      a[k + 3] = EXPOSURE[terr[i]] * (width[i] > 12 ? 1 : 0.85);
+    }
+    return a;
   }
   /**
    * Wind: a headwind costs the runner at the front more, and makes a draft worth more.
@@ -421,23 +444,20 @@ export class Track {
     // the wind can change mid-race (weather.js): always start again from the still-air costs
     const t0 = (this.tcost0 ??= Float32Array.from(this.tcost));
     this.tcost.set(t0);
-    this.head.fill(0); this.draftK.fill(1 - 0.75 * AIR);
     if (wind && wind.speed >= 0.2) {
       const wx = Math.cos(wind.to), wy = Math.sin(wind.to), v = 5;
-      const N = this.D + 2, lap = this.lap, off = this.offset;
-      const TX = plan.TX, TY = plan.TY, terr = this.terr, width = this.width;
-      const head = this.head, tcost = this.tcost, draftK = this.draftK, ws = wind.speed;
-      for (let i = 0; i < N; i++) {
-        const p = (off + i) % lap | 0, w = plan.link ? wayAt(plan, this, i) : null, tx = w ? w[0] : TX[p], ty = w ? w[1] : TY[p], L = Math.hypot(tx, ty) || 1;
-        const expo = EXPOSURE[terr[i]] * (width[i] > 12 ? 1 : 0.85);
-        let h = (-(wx * tx + wy * ty) / L) * ws * expo;
+      const N = this.D + 2, head = this.head, tcost = this.tcost, draftK = this.draftK, ws = wind.speed;
+      if (this._windOn?.plan !== plan) this._windOn = { plan, a: this.windMeters(plan, N) };
+      const a = this._windOn.a;
+      for (let i = 0, k = 0; i < N; i++, k += 4) {
+        let h = (-(wx * a[k] + wy * a[k + 1]) / a[k + 2]) * ws * a[k + 3];
         if (h < -v * 0.6) h = -v * 0.6; else if (h > v) h = v;
         head[i] = h;
         const q = ((v + h) / v) ** 2, solo = 1 + AIR * (q - 1);
         tcost[i] = t0[i] * solo;
         draftK[i] = (solo - 0.75 * AIR * q) / solo;
       }
-    }
+    } else { this.head.fill(0); this.draftK.fill(1 - 0.75 * AIR); }
     this.refreshE();
   }
 }

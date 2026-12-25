@@ -21,6 +21,8 @@ import * as TR from './training.js';
 import * as CA from '../game/carryOn.js';
 import * as CO from '../game/coaching.js';
 import * as CE from '../game/coachEvents.js';
+import { answerRide, rideOf } from '../game/busHome.js';
+import { busCard } from './busHome.js';
 import * as W from '../game/workouts.js';
 import * as TUT from './tutorial.js';
 import * as TM from '../game/managerTrack.js';
@@ -80,6 +82,8 @@ export function continueDynasty(app) {
   if (!s || !D.dynastySlots.activate(s.id)) { managerEntry(app); return; }
   openDynasty(app);
 }
+/** a team just taken over by a runner who has retired (oldSchool.js) @param {App} app @param {Dynasty} d @param {Flash} flash */
+export function tookOver(app, d, flash) { UI.tab = 'week'; hub(app, d, flash); }
 /** the program being coached, or an error for the menu to report (main.js) @param {App} app */
 function openDynasty(app) {
   const d = D.loadDynasty();
@@ -306,16 +310,20 @@ function hub(app, d, flash) {
       if (b.dataset.act) onAct(app, d, b.dataset.act, D.meetOf(e));
     },
   });
+  guessSummers(d);
   TUT.onHub(app, d, 'manager', save);
 }
 /** @param {Dynasty} d @param {HTMLElement} b */
 function onHubClick(d, b) {
-  const { grp, talk, ease, ev } = b.dataset;
-  if (ev) { const l = CE.answerEvent(d, ev === 'yes'); if (l) D.note(d, l.t, l.k ?? ''); return true; }
+  const { grp, talk, ease, easeall, summer, ev, bus } = b.dataset;
+  if (bus) { said(d, bus); return true; }
+  if (ev) { answer(d, ev); return true; }
   if (grp) UI.grp = grp === 'jv' ? 'jv' : 'v';
   else if (talk) CO.setTalk(d, CO.talkFor(d) === talk ? null : talk);
-  else if (ease) { const a = D.rosterAth(d, ease); a.load = a.load === 'easy' ? 'normal' : 'easy'; }
-  return !!(grp ?? talk ?? ease);
+  else if (ease) { const a = D.rosterAth(d, ease); CO.easeOff(a, a.load !== 'easy'); }
+  else if (easeall) CO.easeSore(d);
+  else if (summer) CO.pickSummer(d, /** @type {import('../game/coaching.js').SummerKey} */ (summer));
+  return !!(grp ?? talk ?? ease ?? easeall ?? summer);
 }
 /** @param {App} app @param {Dynasty} d @param {HTMLInputElement} t */
 function onRosterChange(app, d, t) {
@@ -430,8 +438,8 @@ function runMeet(app, d, act, meet) {
     return { lines, st };
   });
   const up = () => {
-    const { lines, st } = rec(), o = CA.offer(st === 'season-end' ? null : CA.nextRace(d), CA.stopCoach(d, rep, st), TR.planLine(CO.planOf(d, 'v')));
-    return o && { ...o, go: () => trainOn(app, d, { title: meet.name, lines }) };
+    const { lines, st } = rec(), why = CA.stopCoach(d, rep, st), o = CA.offer(st === 'season-end' ? null : CA.nextRace(d), why, TR.planLine(CO.planOf(d, 'v')));
+    return o && { ...o, go: () => trainOn(app, d, { title: meet.name, lines }), ask: why === 'question' ? eventCard(d) : why === 'bus' ? busCard(d) : '', pick: (/** @type {HTMLElement} */ b) => { if (b.dataset.bus) said(d, b.dataset.bus); else answer(d, b.dataset.ev); D.saveDynasty(d); } };
   };
   const after = () => { const { lines, st } = rec(); next(app, d, { title: meet.name, lines }, { raced: true, watched: true, st }); };
   const on = { mode: /** @type {const} */ ('manager'), myTeam: d.team.id, continueLabel: 'Back to the program', next: up };
@@ -533,7 +541,7 @@ function weekButtons(d, raceWeek) {
 function weekNote(d, meet) {
   const to = (/** @type {string} */ sel, /** @type {string} */ t) => `<button type="button" class="foot-to" data-to="${sel}">${t}</button>`;
   const sore = d.roster.filter((/** @type {Ath} */ a) => a.sore && !a.injury && a.load !== 'easy').length, ev = CE.eventOf(d);
-  return `${ev && CE.eventCard(d, ev) ? to('#ask', 'A question for you') : ''}${sore ? to('#sore', `${sore} sore`) : ''}${meet?.champ && !CO.talkFor(d) ? to('#talk', 'Team talk') : ''}`;
+  return `${rideOf(d) ? to('#bus', 'A word on the bus') : ''}${ev && CE.eventCard(d, ev) ? to('#ask', 'A question for you') : ''}${sore ? to('#sore', `${sore} sore`) : ''}${meet?.champ && !CO.talkFor(d) ? to('#talk', 'Team talk') : ''}`;
 }
 /** @param {Dynasty} d */
 function sevenPanel(d) {
@@ -547,7 +555,7 @@ function weekTab(d, e, raceWeek, skipped) {
   const wk = W.buildWeek(plan, { raceWeek: rw, through: plan.through }), notes = d.log.slice(0, 8);
   const grps = [['v', `Varsity, ${d.lineup.length}`], ['jv', `JV, ${d.roster.length - d.lineup.length}`]];
   const r = D.weekRisk(d);
-  return `<div class="hub"><div class="week-card">${TUT.link('manager')}${weekHead(d, e, raceWeek, skipped)}${eventCard(d)}${raceWeek && meet?.champ ? talkCard(d) : ''}${soreCard(d)}
+  return `<div class="hub"><div class="week-card">${TUT.link('manager')}${weekHead(d, e, raceWeek, skipped)}${busCard(d)}${eventCard(d)}${raceWeek && meet?.champ ? talkCard(d) : ''}${soreCard(d)}
     <div class="seg grp-tabs" style="margin-top:14px">${grps.map(([k, l]) => `<button data-grp="${k}" class="${g === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <p class="wk-plan">${esc(TR.planLine(plan))} <span class="muted">${d.auto ? "Coach's plan" : 'Your own plan'}.</span></p>
     ${TR.weekGrid(wk)}${r >= 0.06 ? `<p class="wk-fit warn">${riskLine(d)}</p>` : ''}
@@ -572,6 +580,10 @@ function talkCard(d) {
   const mix = [...n].map(([p, c]) => { const P = /** @type {Pers} */ (PERS[p]); return `${c} ${c > 1 ? P.many : P.label.toLowerCase()}`; }).join(', ');
   return `<div class="decide" id="talk"><span class="label">Team talk</span><p>${esc(mix)}</p><div class="dopts three">${Object.entries(TALKS).map(([t, o]) => `<button class="plan ${k === t ? 'on' : ''}" data-talk="${t}"><b>${esc(o.label)}</b><span>${esc(o.sub)}</span></button>`).join('')}</div></div>`;
 }
+/** @param {Dynasty} d @param {string | undefined} ev yes or no, to this week's question */
+function answer(d, ev) { const l = CE.answerEvent(d, ev === 'yes'); if (l) D.note(d, l.t, l.k ?? ''); }
+/** What you told a runner on the bus home. @param {Dynasty} d @param {string} k */
+function said(d, k) { const l = answerRide(d, /** @type {import('../game/busHome.js').Kind} */ (k)); if (l) D.note(d, l.t, l.k); }
 /** This week's question (game/coachEvents.js): two answers, and leaving it is a no. @param {Dynasty} d */
 function eventCard(d) {
   const ev = CE.eventOf(d), c = ev && CE.eventCard(d, ev);
@@ -579,11 +591,47 @@ function eventCard(d) {
   const opt = (/** @type {string} */ k, /** @type {[string, string]} */ [b, sub]) => `<button class="plan" data-ev="${k}"><b>${esc(b)}</b><span>${esc(sub)}</span></button>`;
   return `<div class="decide" id="ask"><span class="label">${esc(c.label)}</span><p>${esc(c.text)} <span class="muted">Leave it and it's a no.</span></p><div class="dopts">${opt('yes', c.yes)}${opt('no', c.no)}</div></div>`;
 }
+/** what each summer would come to, by team, week and summer: worked out once (guessSummers) @type {Map<string, number>} */
+const GUESS = new Map();
+/** @param {Dynasty} d @param {string} k */
+const guessKey = (d, k) => `${d.seed}:${d.season}:${d.wi}:${d.roster.length}:${d.roster.filter((a) => a.load === 'easy').length}:${k}`;
+/** @param {Dynasty} d @param {number | undefined} n */
+const guessText = (d, n) => (n === undefined ? '' : `${n ? `About ${n}` : 'None'} of ${d.roster.length} sore or hurt by week 1`);
+/** the summer: three to pick from (game/coaching.js SUMMERS) @param {Dynasty} d */
+function summerCard(d) {
+  if (!D.inSummer(d)) return '';
+  const on = CO.summerOf(d), opt = (/** @type {[string, (typeof CO.SUMMERS)['slow']]} */ [k0, s]) => {
+    const k = /** @type {import('../game/coaching.js').SummerKey} */ (k0), [from, to] = CO.summerMiles(d, k);
+    return `<button class="plan ${on === k ? 'on' : ''}" data-summer="${k}"><b>${esc(s.label)}</b><span>${esc(s.sub)}</span><span>${from} up to ${to} miles</span><span class="guess" data-guess="${k}">${guessText(d, GUESS.get(guessKey(d, k)))}</span></button>`;
+  };
+  return `<div class="decide"><span class="label">Pick a summer</span>${on ? '' : '<p class="muted">You set the miles yourself just now. Picking one puts the coach\'s plan back on.</p>'}<div class="dopts three summers">${Object.entries(CO.SUMMERS).map(opt).join('')}</div></div>`;
+}
+/** The numbers on the summers, filled in once the page is up, a few milliseconds' work at a time. @param {Dynasty} d */
+function guessSummers(d) {
+  const el = /** @type {HTMLElement | undefined} */ ([...document.querySelectorAll('[data-guess]')].find((x) => !x.textContent));
+  if (!el) return;
+  const k = /** @type {import('../game/coaching.js').SummerKey} */ (el.dataset.guess), key = guessKey(d, k);
+  let sum = 0, i = 0;
+  const step = () => {
+    if (!el.isConnected || guessKey(d, k) !== key) return;
+    sum += CO.summerOnce(d, k, i++);
+    if (i < CO.GUESSES) { setTimeout(step, 20); return; }
+    const n = Math.round(sum / CO.GUESSES);
+    GUESS.set(key, n); el.textContent = guessText(d, n);
+    guessSummers(d);
+  };
+  setTimeout(step, 40);
+}
 /** @param {Dynasty} d */
 function soreCard(d) {
-  const sore = d.roster.filter((/** @type {Ath} */ a) => a.sore && !a.injury);
-  if (!sore.length) return '';
-  return `<div class="decide" id="sore"><span class="label">Sore runners</span>${sore.map((/** @type {Ath} */ a) => `<div class="sore-row"><span><b>${esc(fullName(a))}</b>, sore ${esc(a.sore)}</span><button class="btn small ${a.load === 'easy' ? 'dark' : ''}" data-ease="${a.id}">${a.load === 'easy' ? 'Easing off ✓' : 'Ease off'}</button></div>`).join('')}</div>`;
+  const sore = d.roster.filter((/** @type {Ath} */ a) => a.sore && !a.injury), left = sore.filter((a) => a.load !== 'easy').length;
+  if (!sore.length) return summerCard(d);
+  const all = `<button class="btn ${left ? 'go' : ''}" data-easeall="1" ${left ? '' : 'disabled'}>${left ? `Ease off all ${left}` : 'All easing off ✓'}</button>`;
+  return summerCard(d) + soreList(sore, sore.length > 1 ? all : '');
+}
+/** @param {Ath[]} sore @param {string} all the button for all of them */
+function soreList(sore, all) {
+  return `<div class="decide" id="sore"><span class="label">Sore runners</span>${sore.map((/** @type {Ath} */ a) => `<div class="sore-row"><span><b>${esc(fullName(a))}</b>, sore ${esc(a.sore)}</span><button class="btn small ${a.load === 'easy' ? 'dark' : ''}" data-ease="${a.id}">${a.load === 'easy' ? 'Easing off ✓' : 'Ease off'}</button></div>`).join('')}${all ? `<div class="btn-row" style="margin-top:12px">${all}</div>` : ''}</div>`;
 }
 /** @typedef {import('../game/coaching.js').WorkoutRow} TwRow */
 /** @typedef {import('../game/coaching.js').GroupSheet} TwGroup */
@@ -737,10 +785,15 @@ function careerPanel(d) {
   const rows = d.career.map((s) => `<p style="margin:0 0 8px">${sw(s, 14)} <b>${esc(s.name)}</b>, ${esc(TIER_WORD[s.tier].toLowerCase())}<br><span class="muted" style="font-size:14px">${when(s)}, ${plural(n(s), 'season')}${s.why ? `, ${esc(s.why)}` : ''}</span></p>`).join('');
   return panel(`Coaching career: ${esc(d.coach)}`, `${rows}<p class="muted" style="margin:0;font-size:14px">Reputation ${d.rep}. Good seasons bring job offers between seasons.</p>`);
 }
+/** the coach's own running, from the career they retired from (game/oldSchool.js) @param {Dynasty} d */
+function ranPanel(d) {
+  const r = d.ran;
+  return r ? panel(`As a runner: ${esc(r.name)}`, `<p style="margin:0 0 8px">${plural(r.seasons, 'season')}, ${plural(r.races, 'race')}, ${plural(r.wins, 'win')}, ${plural(r.titles, 'title')}, peak ${r.peak} OVR</p>${r.best.length ? `<div class="chips">${r.best.map((x) => `<span class="chip">${esc(x)}</span>`).join('')}</div>` : ''}`) : '';
+}
 /** @param {NonNullable<Dynasty['hist']>[number]} h */
 const seasonLine = (h) => `<p style="margin:0 0 8px"><b>Season ${h.s}</b>${h.team ? `, ${esc(h.team)}` : ''}, final rank ${h.rank ? ordinal(h.rank) : 'unranked'}, ${h.met ? '<span class="tag green">Goal met</span>' : '<span class="tag">Goal missed</span>'}<br><span class="muted" style="font-size:14px">${h.rows.map((r) => `${esc(r.meet)} ${r.place ? ordinal(r.place) : '—'}`).join(', ')}</span></p>`;
 /** @param {Dynasty} d */
 function historyTab(d) {
   const hist = d.hist ?? [];
-  return `<div class="grid2" style="align-items:start">${careerPanel(d)}${MT.schoolPanel(d, true)}${d.trophies.length ? panel('Trophy case', `<div class="chips">${d.trophies.map(trophy).join('')}</div>`) : ''}${MT.honorsPanel(d)}${MT.recordsPanel(d)}${panel('Seasons', hist.length ? hist.map(seasonLine).join('') : '<p class="muted">First season.</p>')}</div><div class="btn-row" style="margin-top:20px"><button class="btn small ghost" data-act="quit">Retire from coaching</button></div>`;
+  return `<div class="grid2" style="align-items:start">${careerPanel(d)}${ranPanel(d)}${MT.schoolPanel(d, true)}${d.trophies.length ? panel('Trophy case', `<div class="chips">${d.trophies.map(trophy).join('')}</div>`) : ''}${MT.honorsPanel(d)}${MT.recordsPanel(d)}${panel('Seasons', hist.length ? hist.map(seasonLine).join('') : '<p class="muted">First season.</p>')}</div><div class="btn-row" style="margin-top:20px"><button class="btn small ghost" data-act="quit">Retire from coaching</button></div>`;
 }
