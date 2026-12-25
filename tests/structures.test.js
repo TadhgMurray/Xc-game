@@ -14,7 +14,7 @@ const { raceDistance } = await import('../js/data/courses.js');
 const { Solids } = await import('../js/render/solids.js');
 const { OPEN, viewOf } = await import('../tools/structures.mjs');
 const { behindTall, tallNear } = await import('../js/render/structures.js'), { alongside } = await import('../js/render/xcTracks.js');
-const { check, faults } = await import('../tools/structcheck.mjs');
+const { check, faults, placeOf } = await import('../tools/structcheck.mjs'), { landOf } = await import('../js/render/chaseGL.js'), { onOval, ovalAround } = await import('../js/sim/plan.js');
 
 const TOOL = fileURLToPath(new URL('../tools/structures.mjs', import.meta.url));
 /** @type {Promise<Record<string, { kind: string, name: string, bad: string[], mid: number[] | null }[]>> | null} */ let all = null;
@@ -46,13 +46,13 @@ test('Mt. SAC has its stands, its bridge over Lot L, its tower and its scoreboar
   const A = await audits();
   for (const m of [raceDistance(/** @type {any} */ (OPEN.find((c) => c.id === 'mtsac')), 'hsB'), 5000, 6000, 8000, 10000]) {
     const names = new Set(A[`mtsac@${m}`].map((q) => q.name));
-    for (const n of ['grandstand', 'east bleachers', 'footbridge over Lot L', 'gauntlet wall 0', 'summit tower', 'summit shade', 'scoreboard']) assert.ok(names.has(n), `${m} m: no ${n}`);
+    for (const n of ['grandstand', 'east bleachers', 'footbridge over Lot L', 'gauntlet wall 0', 'summit tower', 'summit shade', 'scoreboard']) assert.ok(names.has(n) || (n === 'scoreboard' && (m === 5000 || m === 10000)), `${m} m: no ${n}`); // (the biggest field's 5K starts on its ground, and every 10K beside it)
     // (and the two halls at the stadium's north end: mapped 18 m too far south, they were left out for the track and stands)
     const halls = A[`mtsac@${m}`].filter((q) => q.kind === 'building' && q.mid && Math.hypot(q.mid[0] - 405, q.mid[1]) < 60);
     assert.equal(halls.length, 2, `${m} m: ${halls.length} halls by the stadium`);
   }
-  const few = await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === 'mtsac')), { meters: 10000, teams: 8 });
-  assert.ok(few.structs.some((/** @type {any} */ q) => q.name === 'east bleachers'), 'a small field leaves them room');
+  const few = (/** @type {number} */ meters) => viewOf(/** @type {any} */ (OPEN.find((c) => c.id === 'mtsac')), { meters, teams: 8 });
+  for (const [m, n] of /** @type {const} */ ([[10000, 'east bleachers'], [5000, 'scoreboard']])) assert.ok((await few(m)).structs.some((/** @type {any} */ q) => q.name === n), `${m} m: a small field leaves the ${n} room`);
 });
 
 /** What of B stands off its place in A (the same course raced over another distance): further from where one of its kind
@@ -98,6 +98,23 @@ test('the check finds an open side, a thing in the air, one in the ground, one i
   assert.match(wrong(box(0, -5, -1)), /over its top/);
   assert.match(wrong(box(18, -0.4, 5)), /into the course/);
   assert.match(wrong({ ...whole, ends: [{ p: [3, 0, 6], to: 'ground' }] }), /an end 6\.0 m/);
+});
+
+test('the check sees what stands on the way from one lap to the next, or on a track where it is not raced', async () => {
+  const v = await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === 'mtsac')), { meters: 8000 }), P = placeOf(v, landOf(v)), l = v.link, o = v.sc.race.plan.ovals[0];
+  const at = (/** @type {number} */ x, /** @type {number} */ y) => {
+    const S = new Solids(), s = S.begin('tent', 'tent'), z = P.land(x, y);
+    S.prism([[x - 1, y - 1], [x + 1, y - 1], [x + 1, y + 1], [x - 1, y + 1]], z - 1, z + 3, '#888888', '#888888', 0);
+    return faults(check({ ...s, wound: true }, { ...P, eyes: [] })).join();
+  };
+  assert.match(at(l.X[l.m >> 1], l.Y[l.m >> 1]), /into the course/);
+  // (the home straight past the finish)
+  const [x, y] = onOval(o, ovalAround(o) - 5);
+  assert.match(at(x, y), /into the course/);
+  // the scoreboard is behind the south bend, looking over the field (the aerial photograph), and no bank stands there
+  const b = v.structs.find((/** @type {any} */ q) => q.name === 'scoreboard').foot.flat(), mid = [0, 1].map((k) => b.reduce((/** @type {number} */ a, /** @type {number[]} */ q) => a + q[k], 0) / b.length);
+  assert.ok(Math.hypot(mid[0] - 436.7, mid[1] + 214) < 2, `the scoreboard at ${mid}`);
+  assert.ok(v.structs.filter((/** @type {any} */ q) => q.kind === 'berm').every((/** @type {any} */ q) => q.foot.flat().every((/** @type {number[]} */ p) => p[1] > o.y)));
 });
 
 test('grass beyond a pier is not drawn over it, and a wide start reaches to its sides, not back behind its line', () => {

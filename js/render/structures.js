@@ -485,7 +485,7 @@ function* mtsac(S, v, land) {
   const base = v.sc.track.D - v.sc.track.lap;
   summitTower(S, v, land, base + 3634);
   shadeRoof(S, v, land, base + 3652);
-  scoreboard(S, v, land, base + 4251);
+  scoreboard(S, v, land);
 }
 
 /**
@@ -572,13 +572,15 @@ function runs(a, b, step, on) {
   return out;
 }
 
-/** The grass bank around the rest of the oval behind its curb wall, down to the ground at its back and its ends.
+/** The grass bank around the oval's north bend behind its curb wall, down to the ground at its back and its ends (the south
+ * bend has a concrete apron: the aerial photograph).
  * @param {Solids} S @param {View} v @param {Land} land */
 function berm(S, v, land) {
   const tr = v.sc.track, base = tr.D - tr.lap, built = builtOn(S.list), clear = v.clearOf(), GRASS = '#adb866';
   // (where the course bends to the right so sharply that the bank's back would fold over itself, none)
   const opens = (/** @type {number} */ s) => { const [ax, ay] = v.side(v.at(s - 1), v.hw(s) + 17), [bx, by] = v.side(v.at(s + 1), v.hw(s) + 17), t = v.at(s); return (bx - ax) * t.tx + (by - ay) * t.ty > 0.6; };
-  const free = (/** @type {number} */ s) => [3.5, 5.5, 8, 10.5, 13, 15, 17].every((o) => { const [x, y] = v.side(v.at(s), v.hw(s) + o); return clear(x, y, 1.5) && !built(x, y); }) && opens(s);
+  const F = lodgeFrame(v), north = (/** @type {number} */ s) => { const a = v.at(s); return (a.x - F.x) * F.tx + (a.y - F.y) * F.ty < 0; };
+  const free = (/** @type {number} */ s) => [3.5, 5.5, 8, 10.5, 13, 15, 17].every((o) => { const [x, y] = v.side(v.at(s), v.hw(s) + o); return clear(x, y, 1.5) && !built(x, y); }) && opens(s) && north(s);
   runs(base + TRACK0 + 6, tr.D - 106, 2, free).forEach((R, i) => {
     if (R.length < 5) return;
     S.begin('berm', `berm ${i}`);
@@ -720,24 +722,27 @@ function shadeRoof(S, v, land, s) {
   box(S, P, [-4.3, 4.3, -2.3, 2.3, 2.6, 2.8], '#3b4046');
 }
 
-/** The stadium's scoreboard by the Return Airstrip (video 11:10): a cabinet with its back and sides, on two legs
- * braced behind, set in the ground. @param {Solids} S @param {View} v @param {Land} land @param {number} s */
-function scoreboard(S, v, land, s) {
-  // (on the runners' right, or where another stretch of course is in its way, further out or on their left)
-  const a = v.at(s), off = [14, 20, 26, -14, -20, -26].find((o) => clearRun(v, placer({ ...a, z: 0 }), { u: [-2, 4], w: [Math.sign(o) * v.hw(s) + o - 6.5, Math.sign(o) * v.hw(s) + o + 6.5] }, 5.9));
-  if (!off) return;
-  const [x, y] = v.side(a, Math.sign(off) * v.hw(s) + off), P0 = placer({ x, y, tx: a.tx, ty: a.ty, z: 0 });
-  const g = (/** @type {number} */ u, /** @type {number} */ w) => { const p = P0(u, w, 0); return land(p[0], p[1]); }, z = land(x, y), P = placer({ x, y, tx: a.tx, ty: a.ty, z });
-  S.begin('scoreboard', 'scoreboard').foot.push([[-1, -6.2], [3, -6.2], [3, 6.2], [-1, 6.2]].map(([u, w]) => { const p = P(u, w, 0); return [p[0], p[1]]; }));
-  for (const w of [-4.4, 4.4]) {
-    box(S, P, [0.1, 1.1, w - 0.4, w + 0.4, Math.min(g(0, w), g(1, w)) - z - 0.8, 8], '#c9c6bd');
-    S.beam(P(2.4, w, g(2.4, w) - z - 0.3), P(1, w, 6.4), 0.3, 0.3, '#a9a69d');
+/** The scoreboard behind the oval's south bend, its face to the field: 31 m wide on its legs (the aerial
+ * photograph). None where the race starts over its ground: a 10K,
+ * and the biggest fields' 5K.
+ * @param {Solids} S @param {View} v @param {Land} land */
+function scoreboard(S, v, land) {
+  const F = lodgeFrame(v), [x, y] = placer(F)(108.4, -40.2, 0), at = { x, y, tx: F.tx, ty: F.ty }, P0 = placer({ ...at, z: 0 });
+  if (!clearRun(v, P0, { u: [-1, 2.8], w: [-15.7, 15.7] }, 3.7)) return;
+  const g = (/** @type {number} */ u, /** @type {number} */ w) => { const p = P0(u, w, 0); return land(p[0], p[1]); }, z = land(x, y), P = placer({ ...at, z });
+  S.begin('scoreboard', 'scoreboard').foot.push([[-1, -15.7], [3, -15.7], [3, 15.7], [-1, 15.7]].map(([u, w]) => { const p = P(u, w, 0); return [p[0], p[1]]; }));
+  for (const w of [-13.2, -4.4, 4.4, 13.2]) {
+    box(S, P, [0.1, 1.1, w - 0.4, w + 0.4, Math.min(g(0, w), g(1, w)) - z - 0.8, 6], '#c9c6bd');
+    S.beam(P(2.4, w, g(2.4, w) - z - 0.3), P(1, w, 5), 0.3, 0.3, '#a9a69d');
   }
-  box(S, P, [0, 1.2, -6, 6, 7.6, 16], '#eceae4');
-  S.face([P(-0.1, -5.3, 8.4), P(-0.1, 5.3, 8.4), P(-0.1, 5.3, 15.2), P(-0.1, -5.3, 15.2)], '#1a2230');
-  S.face([P(-0.18, -4.6, 13.6), P(-0.18, 4.6, 13.6), P(-0.18, 4.6, 14.7), P(-0.18, -4.6, 14.7)], '#7a2f3c');
-  for (const w of [-4.6, 1.2]) S.face([P(-0.18, w, 9.6), P(-0.18, w + 3.4, 9.6), P(-0.18, w + 3.4, 12.4), P(-0.18, w, 12.4)], '#2d3a4e');
-  for (let w = -5; w < 5.5; w += 2.5) box(S, P, [1.15, 1.35, w - 0.1, w + 0.1, 7.7, 15.9], '#b5b2a8', { fine: true });
+  box(S, P, [0, 1.2, -15.5, 15.5, 5.6, 14], '#eceae4');
+  // the screen in the middle, the clock and the scores to each side of it, the school's name along the top
+  const panel = (/** @type {number[]} */ [w0, w1, h0, h1], /** @type {number} */ u, /** @type {string} */ col) => S.face([P(u, w0, h0), P(u, w1, h0), P(u, w1, h1), P(u, w0, h1)], col);
+  panel([-14.9, 14.9, 6.3, 13.3], -0.1, '#1a2230');
+  panel([-14.2, 14.2, 12, 12.9], -0.18, '#7a2f3c');
+  panel([-6.6, 6.6, 6.9, 11.4], -0.18, '#2d3a4e');
+  for (const e of [-1, 1]) for (const w of [8, 11.8]) panel([Math.min(e * w, e * (w + 2.8)), Math.max(e * w, e * (w + 2.8)), 7.6, 10.4], -0.18, '#2d3a4e');
+  for (let w = -15; w < 15.3; w += 5) box(S, P, [1.15, 1.35, w - 0.1, w + 0.1, 5.7, 13.9], '#b5b2a8', { fine: true });
 }
 
 // ---------------------------------------------------------------- the rest of the courses
