@@ -23,7 +23,9 @@ export function gateItems(v, items, cs, sMax) {
     m = { cuts, list: cuts.map((c) => /** @type {Item} */ ({ s: c.s, k: 'scn', draw: (ctx, fog) => gate(v, ctx, c, fog) })) };
     made.set(v, m);
   }
-  for (const it of m.list) if (it.s > cs + 1 && it.s < sMax) { it.d = undefined; items.push(it); } // (how far off it is: worked out afresh)
+  // (on a track only on the lap that ends with the cut: the line is the same place every lap, and more than one is in sight)
+  const { course } = v.sc.race, far = course.track ? Math.min(sMax, cs + course.lap) : sMax;
+  for (const it of m.list) if (it.s > cs + 1 && it.s < far) { it.d = undefined; items.push(it); } // (how far off it is: worked out afresh)
 }
 /** @param {View} v @param {Ctx} ctx @param {Cut} c @param {import('./chase.js').Fog} fog */
 function gate(v, ctx, c, fog) {
