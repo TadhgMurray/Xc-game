@@ -13,6 +13,7 @@ import * as R from '../game/recruiting.js';
 import * as T from '../game/track.js';
 import { conferenceOf, PHILOSOPHY, scholLabel, coachOf } from '../game/programs.js';
 import { recruitingBoard, offseasonScreen } from './recruiting.js';
+import { aheadMeet, leaveMeet } from './aheadMeet.js';
 import { runRace } from './raceScreen.js';
 import { showResults } from './results.js';
 import { bestsPanel } from './bests.js';
@@ -266,6 +267,7 @@ export function hub(app, c, flash, mp = null) {
   if (flash) $opt('#flash')?.scrollIntoView({ block: 'nearest' });
   if (W.pending) $$('.btn-row.pending button[data-act]').forEach((b) => { /** @type {HTMLButtonElement} */ (b).disabled = true; b.title = 'Decide about the injury or niggle first'; });
   wireHub(app, c, W, mp);
+  if (W.iRace && !W.trk && !mp && !c.mp) aheadMeet(c, (k) => K.meetSetup(k, meetOf(weekOf(k))));
   TUT.onHub(app, c, 'career', () => K.saveCareer(c));
 }
 
@@ -369,6 +371,7 @@ function placeLines(c, race) {
 }
 /** @param {App} app @param {Career} c @param {Meet} meet @param {boolean} live */
 function raceMeet(app, c, meet, live) {
+  leaveMeet();
   const rep = K.advanceWeek(c), race = /** @type {Race} */ (K.buildMeet(c, meet)), wi = c.wi;
   const rec = once(() => {
     const out = /** @type {{ lines: string[], form?: { sec: number } | null }} */ (K.recordMeet(c, race, meet));
