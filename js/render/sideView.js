@@ -693,16 +693,18 @@ function motion(sc, r, dt) {
   const race = sc.race, tr = sc.track, intensity = r.vEq / r.ph.cs, walk = r.done && r.v < 2.6;
   const g = tr.grade[tr.idx(clamp(r.s, 0, tr.D))], cad = walk ? 0.9 : 0.55 + r.v * 0.18 + clamp(g, 0, 0.2) * 1.6;
   if (r.v > 0.05 || !race.t) sc.stride(r, dt * cad * TAU * Math.min(sc.timeScale, 2.5) * (r.v > 0.05 ? 1 : 0));
-  const lean = walk ? 0.03 : 0.12 + clamp(g * 2.6, -0.12, 0.34) + (intensity > 1.2 ? 0.05 : 0) - (r.bonk ? 0.05 : 0);
+  const leanOn = (/** @type {number} */ gr) => (walk ? 0.03 : 0.12 + clamp(gr * 2.6, -0.12, 0.34) + (intensity > 1.2 ? 0.05 : 0) - (r.bonk ? 0.05 : 0));
+  const lean = leanOn(g), go = r.v * sc.timeScale * dt; // (how they'll lean n frames on, by the slope there)
+  const leanIn = (/** @type {number} */ n) => leanOn(tr.grade[tr.idx(clamp(r.s + go * n, 0, tr.D))]);
   const jp = race.steeple ? jumpPose(race, r) : null; // over a barrier, or into the water
   if (jp) splashFx(sc, r, jp);
-  return { intensity, walk, lean, hop: jp ? jp.h : hayHop(sc.hays, r.s), jp, bonk: r.bonk && !r.done };
+  return { intensity, walk, lean, leanIn, hop: jp ? jp.h : hayHop(sc.hays, r.s), jp, bonk: r.bonk && !r.done };
 }
 
 /** @param {Scene} sc @param {Ctx} ctx @param {Drawn} r @param {number} dt */
 function runner(sc, ctx, r, dt) {
   const race = sc.race, dep = r.dep ?? 0, x = sc.sx(r.s), y = sc.ly(r.s, dep), look = r.ath.look;
-  const kpx = sc.ppm * sc.depthScale(sc.vd(r.s, dep)), { intensity, walk, lean, hop, jp, bonk } = motion(sc, r, dt);
+  const kpx = sc.ppm * sc.depthScale(sc.vd(r.s, dep)), { intensity, walk, lean, leanIn, hop, jp, bonk } = motion(sc, r, dt);
   if (r === sc.ghost) ctx.globalAlpha = GHOST_A; else ring(sc, ctx, r, [x, y], kpx);
   // (worked out only for a runner drawn plainly or in an unusual pose: nearly all are sprites already made)
   const pose = () => jumpLegs(computePose(r.phase, { height: look.height, gait: look.gait, arm: look.arm, intensity, lean,
@@ -710,7 +712,7 @@ function runner(sc, ctx, r, dt) {
   const down = fallAmount(r, race.t), dx = x + down * 0.35 * kpx, dy = y - hop * kpx, gloves = sc.cold;
   const dip = !down && r.lean ? r.lean * (r.done ? clamp(1 - (race.t - (r.time ?? 0)) / 0.6, 0, 1) : 1) : 0;
   // the pixel style: a baked sprite (pixelPeople.js)
-  const o = { phase: r.phase, intensity, lean, bonk, walk, gloves, jp, down, dip };
+  const o = { phase: r.phase, intensity, lean, leanIn, bonk, walk, gloves, jp, down, dip };
   if (!(sc.pixel && sc.pp?.side(ctx, r, dx, dy, kpx, o, pose))) {
     ctx.save(); ctx.translate(dx, dy); ctx.scale(kpx, -kpx);
     if (down) { ctx.translate(0, -0.06 * down); ctx.rotate(-down * 1.45); } // face first, then up through a kneel

@@ -9,7 +9,8 @@
 // have been baked here anyway, and what is drawn is the same: page and workers draw on the same kind of canvas (pixel.js
 // rasterize; tests/spriteWorker.test.js).
 
-/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[] }} Made */
+/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], canvas?: ImageBitmap, cols?: number[] }} Made canvas: a side view's
+ * runner, ready to be drawn, and cols: its colors, 0xRRGGBB */
 /** @typedef {(a: Made | null) => void} Done called once for each order: its pixels, or null if it couldn't be made there */
 /** a worker, the orders it has yet to send back, and since when (ms) and for how many frames it has had some and said nothing
  * @typedef {{ w: Worker, jobs: Map<number, Done>, since: number, looks: number }} Hand */
@@ -51,9 +52,9 @@ function hire() {
   /** @type {Hand} */
   const h = { w: new Worker(scriptUrl(), { type: 'module' }), jobs: new Map(), since: 0, looks: 0 };
   h.w.onmessage = (e) => {
-    const { id, px, pp, cut, err } = e.data, done = h.jobs.get(id);
+    const { id, px, pp, cut, pic, cols, err } = e.data, done = h.jobs.get(id);
     h.jobs.delete(id); h.since = Date.now(); h.looks = 0;
-    done?.(err ? null : { px, pp: pp ?? px, cut });
+    done?.(err ? null : { px, pp: pp ?? px, cut, canvas: pic ?? undefined, cols: cols ?? undefined });
   };
   h.w.onerror = (e) => letGo(h, e.message);
   return h;
