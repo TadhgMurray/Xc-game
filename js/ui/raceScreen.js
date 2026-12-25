@@ -1,6 +1,7 @@
 // The race view: canvas scene + broadcast HUD + controls for the player,
 // coaching calls for the manager, or a plain broadcast to watch.
 
+import { setView } from '../render/viewOpts.js';
 import { leaveMeet } from './aheadMeet.js';
 import { Lows } from './lows.js';
 import { SpeedLog } from './speedLog.js';
@@ -342,6 +343,7 @@ export class RaceView {
     if (d.assist) this.pickAssist(b, d.assist);
     if (d.steermode) this.pickSteer(d.steermode);
     if (d.fps) this.pickFps(d.fps);
+    if (d.front || d.camheight) this.pickView(b, d.front ? 'front' : 'camHeight', d.front ?? d.camheight ?? '');
     if (d.speedrep) copyReport(b, reportText(factsOf(this), this.speedLog));
     if (d.ghost) this.pickGhost(d.ghost);
     if (d.mycoach != null) this.pickCoach(b, d.mycoach);
@@ -368,6 +370,11 @@ export class RaceView {
   pickSteer(m) {
     this.steerMode = m === 'assist' ? 'assist' : 'manual'; store.set('harrier.steer', this.steerMode); this.applySteer();
     for (const x of $$('[data-steermode]', this.root)) x.classList.toggle('on', x.dataset.steermode === this.steerMode);
+  }
+  /** how the behind view looks (render/viewOpts.js) @param {HTMLElement} b @param {'front' | 'camHeight'} k @param {string} v */
+  pickView(b, k, v) {
+    setView(k, v);
+    for (const x of $$('.chip', b.parentElement ?? b)) x.classList.toggle('on', x === b);
   }
   /** @param {string} v */
   pickFps(v) {
