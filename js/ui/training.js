@@ -8,6 +8,7 @@ import { FOCUS, MILES } from '../game/training.js';
 import * as W from '../game/workouts.js';
 import { evMeters, evShort, isSteeple } from '../data/events.js';
 import { hit, or } from './pageKit.js';
+export const { aimOf, throughLine } = W;
 export const peakLine = W.peakLine; // the race-flash review after the race you peaked for
 
 /** @typedef {import('./pageKit.js').App} App */

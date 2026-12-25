@@ -411,10 +411,11 @@ function raceMeet(app, c, meet, live) {
   let race = /** @type {Race} */ (/** @type {unknown} */ (null)); // (made by make)
   const make = () => { rep = K.advanceWeek(c); race = /** @type {Race} */ (K.buildMeet(c, meet)); return race; };
   const rec = once(() => {
+    const aim = TR.aimOf(c);
     const out = /** @type {{ lines: string[], form?: { sec: number } | null }} */ (K.recordMeet(c, race, meet));
     const P = race.runners.find((/** @type {import('./screenTypes.js').Runner} */ x) => x.ath.id === 'me');
     const wl = P ? TR.warmLine(c, race.D, (/** @type {number} */ f, /** @type {number} */ d) => K.formSeconds(f, d, c.sex, c.tier)) : null;
-    const peak = TR.peakLine(c, meet);
+    const peak = TR.peakLine(c, meet) ?? TR.throughLine(c, meet, aim);
     const lines = [...placeLines(c, race), ...out.lines.map((t) => ({ t, k: xcK(t, out) })), ...(wl ? [wl] : []), ...(peak ? [peak] : []), ...gainLines(rep), ...TR.reportLines(c, rep)];
     const st = K.nextWeek(c); K.saveCareer(c); lines.push(...newsLines(c.news));
     return { lines, st };
