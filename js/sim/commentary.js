@@ -269,7 +269,7 @@ function moveCalls(race) {
     if (P.done || race.t - (P.moveSaid ?? -99) <= 30) continue;
     P.moveSaid = race.t;
     const n = m.yes.length;
-    const who = m.yes.slice(0, 2).map((x) => shortName(x.ath)).join(' and ') + (n > 2 ? ` and ${n - 2} more` : '');
+    const two = m.yes.slice(0, 2).map((x) => shortName(x.ath)), who = n > 2 ? `${two.join(', ')} and ${n - 2} more` : two.join(' and ');
     if (n) race.log(`${who} ${n > 1 ? 'go' : 'goes'} with you.`, 'player', P);
     else if (m.no) race.log('Nobody goes with you, so you have a gap.', 'player', P);
   }
