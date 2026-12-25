@@ -216,8 +216,9 @@ function setupPage(app, st, backLabel) {
       ${schoolPicker(st, cPr)}</div>
       <div><span class="label">Program</span><div class="plan-grid">${builds}</div></div>
       <button class="btn go" id="m-go" style="font-size:22px;min-height:54px;justify-self:start">Take the job</button></div>
-      <div style="overflow:hidden;height:340px;position:relative;background:${team.colors[0]}"><canvas id="m-prev" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
-      <div style="position:absolute;left:18px;top:16px;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.4)"><div style="font:800 40px/1 var(--cond)">${esc(team.name)}</div><div style="opacity:.85">${isHS ? esc(st.region) + ', ' : esc(CONFS[pickT[7]].short) + ', ' + esc(SCHOOL_DIVS[cDiv(pickT)].short) + ' '}${esc(DIVS[div].label)}</div></div></div></div>`,
+      <div style="overflow:hidden;height:340px;display:flex;flex-direction:column;background:${team.colors[0]}">
+      <div style="padding:16px 18px 0;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.4)"><div style="font:800 40px/1 var(--cond)">${esc(team.name)}</div><div style="opacity:.85">${isHS ? esc(st.region) + ', ' : esc(CONFS[pickT[7]].short) + ', ' + esc(SCHOOL_DIVS[cDiv(pickT)].short) + ' '}${esc(DIVS[div].label)}</div></div>
+      <div style="flex:1;min-height:0;position:relative"><canvas id="m-prev" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div></div></div>`,
   });
   const look = { skin: '#b57a50', hair: '#2e211a', hairStyle: F ? 'pony' : 'short', height: F ? 1.66 : 1.78, shoe: '#ffffff', sock: '#ffffff' };
   animateRunner(/** @type {HTMLCanvasElement} */ (q('#m-prev')), () => ({ look }), () => team, team.colors[0]);
