@@ -67,7 +67,7 @@ function moneyPage(app, c, onDone) {
     body: panel(pay ? 'What they want by spring' : 'How to earn one', deal(c))
       + panel('Your money', `<p>${money} What you don't spend is saved for next winter.</p>${have < cheapest ? '<p class="muted">Not enough for a camp, therapy or early flights yet. Prize money can change that.</p>'
         : `<div class="goals">${buys.map((k) => card(`data-buy="${k}"`, w.buy.includes(k), `${P.BUYS[k].label}, ${P.usd(P.BUYS[k].cost)}`, P.BUYS[k].sub, !P.canBuy(c, k))).join('')}</div>`}`),
-    foot: footBar(`${P.usd(rest)} left`, w.buy.length ? esc(w.buy.map((k) => P.BUYS[k].label).join(', ')) : 'Nothing bought',
+    foot: footBar(`${P.usd(rest)} left`, w.buy.length ? `Paid: ${w.buy.map((k) => P.BUYS[k].short).join(', ')}` : 'Nothing bought',
       '<button class="btn" id="pro-back">Races</button><button class="btn go" id="pro-start">Start the winter</button>'),
   });
   onPage({ click: (b) => {
