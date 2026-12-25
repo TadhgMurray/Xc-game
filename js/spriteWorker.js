@@ -1,5 +1,5 @@
-// Sprites made ahead off the page's thread (render/spriteBake.js): a description in, its pixels back, moved rather
-// than copied. Drawn on a canvas of the worker's own, the same way the page draws them.
+// Sprites made ahead off the page's thread (render/spriteBake.js): descriptions in, their pixels back, a few
+// milliseconds' worth to a message, moved rather than copied. Drawn on a canvas of the worker's own, the same way the page draws them.
 
 import { PixelImage } from './render/pixelImage.js';
 import { drawOf, spritePixels } from './render/spriteBake.js';
@@ -25,14 +25,24 @@ function colors([w, h], px, cut) {
   return [...seen];
 }
 
+/** how long (ms) it makes sprites for before it sends back those made */
+const LOT = 4;
 globalThis.onmessage = (/** @type {MessageEvent} */ e) => {
-  const { id, box, f, o, sun, spec } = e.data;
-  try {
-    const { px, pp, cut } = spritePixels(box, f, drawOf(spec), o, sun);
-    // (px is an array of its own, or the one the canvas was read into: never shared with the next bake; pp is px at f 1)
-    const side = spec.kind === 's', pic = side ? picture(box, pp, cut) : null, cols = side ? colors(box, pp, cut) : null, T = pp === px ? [px.buffer] : [px.buffer, pp.buffer];
-    globalThis.postMessage({ id, px, pp: pp === px ? null : pp, cut, pic, cols }, { transfer: pic ? [...T, pic] : T });
-  } catch (err) {
-    globalThis.postMessage({ id, err: String(/** @type {any} */ (err)?.stack ?? err) });
+  /** @type {object[]} */ let made = [];
+  /** @type {Transferable[]} */ let T = [];
+  let t0 = performance.now();
+  const send = () => { if (made.length) globalThis.postMessage(made, { transfer: T }); made = []; T = []; t0 = performance.now(); };
+  for (const { id, box, f, o, sun, spec } of e.data) {
+    try {
+      const { px, pp, cut } = spritePixels(box, f, drawOf(spec), o, sun);
+      // (px is an array of its own, or the one the canvas was read into: never shared with the next bake; pp is px at f 1)
+      const side = spec.kind === 's', pic = side ? picture(box, pp, cut) : null, cols = side ? colors(box, pp, cut) : null;
+      made.push({ id, px, pp: pp === px ? null : pp, cut, pic, cols });
+      T.push(px.buffer); if (pp !== px) T.push(pp.buffer); if (pic) T.push(pic);
+    } catch (err) {
+      made.push({ id, err: String(/** @type {any} */ (err)?.stack ?? err) });
+    }
+    if (performance.now() - t0 > LOT) send();
   }
+  send();
 };
