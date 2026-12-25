@@ -3,6 +3,7 @@
 // moment of their cheer and a size. The page asks the worker for the sprites it will most likely want next
 // (pixelPeople.js plan), and takes them only where it would have baked the very same pixels itself.
 
+import { letGo } from './corners.js';
 import { bakeTemp, outlineInto, phaseOf } from './pixel.js';
 import { proxyOf, shadeInto } from './pixelFine.js';
 import { computePose, drawRunnerBack, drawRunnerFigure } from './runner.js';
@@ -23,7 +24,6 @@ import { drawSpectatorFront } from './spectators.js';
 /** the drawing a description stands for @param {Spec} d @returns {DrawFine} */
 export function drawOf(d) {
   if (d.kind === 'b') return (x, X, Y) => drawRunnerBack(x, X, Y, d.k, phaseOf(d.at), d.look, d.kit, d.o);
-  // (from the side: only ever made on the page, whose canvas smooths the edge of the singlet's clip; a worker's doesn't)
   if (d.kind === 's') return (x, X, Y) => { x.translate(X, Y); x.scale(d.k, -d.k); drawRunnerFigure(x, computePose(phaseOf(d.at), d.pose), d.look, d.kit, d.o); };
   return (x, X, Y) => drawSpectatorFront(x, X, Y, d.k, d.sp, d.tf, d.o);
 }
@@ -50,10 +50,6 @@ function boxOf(px, w, h) {
   return true;
 }
 
-/** an array done with, its memory given back now where the browser can: left to a collection, the canvas's pixels read each
- * bake piled up outside the page's heap until a long one came @param {Uint32Array} a */
-function letGo(a) { /** @type {any} */ (a.buffer).transfer?.(0); }
-
 /** a sprite's shaded pixels before their outline, kept from bake to bake */
 let SHADED = new Uint32Array(4096);
 /**
@@ -72,7 +68,7 @@ export function spritePixels([wc, hc, ox, oy], f, draw, o, sunDir) {
   const any = boxOf(raw, w, h);
   if (f === 1) {
     if (any) shadeInto(raw, w, h, sunDir, SHADED, BOX2);
-    if (own) letGo(raw);
+    if (own) letGo(raw); // (left to a collection, the canvas's pixels read each bake piled up until a long one came)
     const px = new Uint32Array((BOX[2] - BOX[0]) * (BOX[3] - BOX[1]));
     if (any) outlineInto(SHADED, w, h, px, undefined, BOX);
     return { px, pp: px, cut: BOX.slice() };
