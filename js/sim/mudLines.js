@@ -27,10 +27,7 @@ export function initLines(churnCap, lap) {
 }
 
 /** @param {Track} tr @param {number} i */
-const lapP = (tr, i) => {
-  const lap = tr.lapI || Math.round(tr.lap);
-  return (((tr.offset + i) % lap) + lap) % lap;
-};
+const lapP = (tr, i) => tr.lapAt[i];
 /** @param {number} o meters right of the middle */
 const stripX = (o) => Math.min(MAX_BAND, Math.max(0, o / STRIP + HALF_BANDS_MINUS));
 
