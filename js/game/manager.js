@@ -79,7 +79,9 @@ import { slotsFor } from './slots.js';
  *   tw: { s: number, w: number, groups: Partial<Record<import('./coaching.js').Group, import('./coaching.js').GroupSheet>> }
  *     | null, talk?: { key: string, k: import('./coaching.js').TalkKey } | null,
  *   ev?: import('./coachEvents.js').CoachEvent | null, evAt?: string, slot?: string, profile?: string | null,
+ *   ran?: { name: string, seasons: number, races: number, wins: number, titles: number, peak: number, best: string[] },
  *   school?: SchoolAdj, schoolNews?: string[] }} Dynasty
+ *   ran: the coach's own running career, if they had one (oldSchool.js)
  *   ev: this week's question (coachEvents.js); slot: the save slot it lives in (slots.js); school: how the
  *   school has changed under this coach (facilities, academics, campus life; prestige is d.prestige), reset
  *   on a move; schoolNews: the last off-season's changes, in words

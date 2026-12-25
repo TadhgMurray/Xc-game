@@ -222,7 +222,7 @@ export function honorsPanel(d) {
 /** @param {Dynasty} d */
 export function recordsPanel(d) {
   const list = TM.recordList(d);
-  const rows = list.map((r) => `<tr><td>${esc(r.label)}</td><td class="r num">${fmtTime(r.time, r.part === 'xc' ? 1 : 2)}</td><td>${esc(r.name)}</td><td class="opt muted">S${r.s}, ${esc(r.meet)}</td></tr>`).join('');
+  const rows = list.map((r) => `<tr><td>${esc(r.label)}</td><td class="r num">${fmtTime(r.time, r.part === 'xc' ? 1 : 2)}</td><td>${esc(r.name)}</td><td class="opt muted">${r.s ? `S${r.s}` : 'As a runner'}, ${esc(r.meet)}</td></tr>`).join('');
   return panel('Program records', list.length ? tableHtml(['Event', ['Mark', 'class="r"'], 'Who', ['When', 'class="opt"']], rows, 'res') : '<p class="muted">Set as you race.</p>');
 }
 /** @typedef {{ w: number, l: number, last?: { won: boolean, meet: string } }} H2H */

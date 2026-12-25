@@ -194,6 +194,7 @@ export * from './careerMeet.js';
  * @property {Rival[]} rivals
  * @property {import('./chute.js').Spoken} [chute] what you've said in the finish chute this season
  * @property {Rival[]} exRivals
+ * @property {{name:string, short:string, mate?:{first:string, last:string}}} [from] the high school you left (oldSchool.js)
  * @property {{s:number, w:number, t?:1, i?:1, fit:number, fat:number, f:number}[]} formHist
  * @property {string[]} news
  * @property {Phase|null} [phase]
@@ -827,6 +828,9 @@ function joinProgram(c, p0, schol) {
 export function goToCollege(c, offer) {
   const p = progById(offer?.progId ?? offer?.pid ?? offer?.id) ?? PROGRAMS[PROGRAMS.length - 1];
   const sch = offer?.schol ?? scholOf(offer?.scholarship ?? '');
+  // the high school, kept: it asks for you when you stop running (oldSchool.js)
+  const mate = [...c.mates].sort((a, b) => ovr(b.a) - ovr(a.a))[0];
+  c.from = { name: c.team.name, short: c.team.short, ...(mate ? { mate: { first: mate.first, last: mate.last } } : {}) };
   c.tier = 'college'; c.year = 1; c.season++;
   c.colSeasons = 0; c.redshirt = false; c.rsUsed = false; c.transfers = 0;
   joinProgram(c, p, sch);
