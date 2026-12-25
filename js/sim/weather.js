@@ -67,6 +67,7 @@ export const CLIMATE = {
   slcrac: { rain: 0.18, snow: 0.08 },
   rutledge: { rain: 0.25 },
   dreampark: { rain: 0.3 },
+  kearney: { rain: 0.16, snow: 0.04 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -115,6 +116,7 @@ export const SEASON = {
   slcrac: [14, 11.5],
   rutledge: [12, 11.5],
   dreampark: [11, 11.5],
+  kearney: [14, 10.5],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
