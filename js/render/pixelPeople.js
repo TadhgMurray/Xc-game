@@ -5,7 +5,7 @@
 // the same figures as the other styles (runner.js), so falls, dips, hills and barriers still
 // read. Unusual poses (a fall, a dip, a barrier) are baked fresh each frame.
 
-import { computePose, drawRunnerFigure, drawRunnerBack, drawSpectator, drawSpectatorFront, kitFor } from './runner.js';
+import { drawRunnerFigure, drawRunnerBack, drawSpectator, drawSpectatorFront, kitFor } from './runner.js';
 import { bake, frameOf, phaseOf } from './pixel.js';
 import { FineLayer } from './pixelFine.js';
 import { PixelImage } from './pixelImage.js';
@@ -41,6 +41,8 @@ const ids = new WeakMap(), lasts = new WeakMap();
 /** @type {WeakMap<DrawnRunner, { t: number, v: number, code: number, p: number, w: number }>} the size each runner was last drawn at from behind,
  * its growth a frame, the sizes and stride frame last planned from, and its stride then and how far that goes a frame */
 const sizes = new WeakMap();
+/** @type {WeakMap<DrawnRunner, string>} the side view's sprite each runner's next ones were last planned from */
+const sides = new WeakMap();
 /** sprites made ahead are kept this many frames for whoever wanted them, and no more than this many pixels of them */
 const AHEAD_FRAMES = 180, AHEAD_PX = 6e6;
 /** a fan's last sprite is let go once it hasn't been drawn for this many frames */
@@ -49,7 +51,7 @@ const FAN_FRAMES = 300;
  * A sprite to make ahead: its cache key and size (fine pixels a meter), box, what it is and supersampling.
  * @typedef {{ key: string, k: number, box: number[], spec: Spec, o: { ss: number, cover: number }, guess?: number, near?: boolean }} Plan guess: 1 if it is less sure to be wanted, near: a fan's, near enough to be drawn in full
  */
-/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], at: number }} Ahead pixels made ahead, and the frame they were made */
+/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], at: number, canvas?: HTMLCanvasElement }} Ahead pixels made ahead (and their canvas, the side view's), and the frame they were made */
 let nextId = 1;
 /** @param {DrawnRunner} r @returns {number} */
 const idOf = (r) => ids.get(r) ?? (ids.set(r, nextId), nextId++);
@@ -130,7 +132,7 @@ function spriteWorker() {
 }
 /**
  * a sprite's proxy on a canvas, made the first time it is drawn on a canvas (the 3D picture's texture goes up from the
- * pixels, so in the chase view most never are) @param {Sprite} spr @returns {HTMLCanvasElement}
+ * pixels, so in the chase view most never are) @param {Pick<Sprite, 'canvas' | 'cv' | 'pw' | 'ph'>} spr @returns {HTMLCanvasElement}
  */
 function canvasOf(spr) {
   if (spr.canvas) return spr.canvas;
@@ -248,7 +250,7 @@ export class PixelPeople {
     this.keepPx(cv);
     const dt = performance.now() - t0;
     this.bt += dt; this.mem.bt = (this.mem.bt ?? 0) + dt;
-    return { px, w, h, pp, pw: wc, ph: hc, cv, ox, oy, size: w * h + wc * hc };
+    return { px, w, h, pp, pw: wc, ph: hc, cv, canvas: got?.canvas, ox, oy, size: w * h + wc * hc };
   }
   /**
    * A sprite's pixels (fine) and its proxy's (art pixels): drawn, shaded and outlined, the first two in scratch arrays
@@ -326,6 +328,8 @@ export class PixelPeople {
       if (this.cache.has(p.key) || this.ahead.has(p.key)) continue;
       const a = /** @type {Ahead} */ (this.pixels(p.box, drawOf(p.spec), p.o));
       a.at = this.frameNo;
+      // (the side view puts its sprites on a canvas: made ahead too)
+      if (p.spec.kind === 's') a.canvas = canvasOf({ pw: p.box[0], ph: p.box[1], cv: new PixelImage(p.box[0], p.box[1], a.pp, a.cut) });
       this.ahead.set(p.key, a); this.aheadPx += a.px.length;
     }
     P.length = 0;
@@ -490,25 +494,40 @@ export class PixelPeople {
     if (o.intensity > 1.3) sprint = 1.45;
     else if (o.intensity > 1.08) sprint = 1.22;
     const leanB = Math.round(o.lean / 0.07) * 0.07, down = o.down ?? 0, dip = o.dip ?? 0;
+    const head = 1.12 + Math.max(0, Math.min(0.13, (40 - k) / 150));
+    /** @param {number} at the stride frame @returns {Spec} */
+    const specAt = (at) => ({ kind: 's', k, at, look, kit,
+      pose: { height: look.height, gait: look.gait, arm: look.arm ?? 1, intensity: sprint, lean: leanB, bonk: o.bonk, walk: o.walk },
+      o: { gloves: o.gloves, phase: phaseOf(at), noBib: k < 14, baton: r.baton, head, px: 1 / k, headband: headband(r) } });
     const make = () => {
-      const pose = odd ? poseFn() : computePose(phaseOf(fr),
-          { height: look.height, gait: look.gait, arm: look.arm ?? 1, intensity: sprint, lean: leanB, bonk: o.bonk,
-              walk: o.walk });
+      if (!odd) return this.sprite(boxFor(k, f, 1.8, 2.4), drawOf(specAt(fr)), this.ss(k), key);
+      const pose = poseFn();
       return this.sprite(boxFor(k, f, down ? 4.2 : 1.8, 2.4), (x, X, Y) => {
         x.translate(X, Y); x.scale(k, -k);
         if (down) { x.translate(0, -0.06 * down); x.rotate(-down * 1.45); } else if (dip) x.rotate(-dip * 0.95);
-        const head = 1.12 + Math.max(0, Math.min(0.13, (40 - k) / 150));
         drawRunnerFigure(x, pose, look, kit,
-            { gloves: o.gloves, phase: odd ? o.phase : phaseOf(fr), noBib: k < 14, baton: r.baton, head, px: 1 / k,
+            { gloves: o.gloves, phase: o.phase, noBib: k < 14, baton: r.baton, head, px: 1 / k,
                 headband: headband(r) });
       }, this.ss(k));
     };
     const flags = `${o.bonk ? 1 : 0}${o.walk ? 1 : 0}${o.gloves ? 1 : 0}`;
-    const key = `s${idOf(r)}|${k}|${fr}|${leanB.toFixed(2)}|${sprint}|${flags}|${r.baton ?? ''}`;
+    const pre = `s${idOf(r)}|${k}|`, post = `|${leanB.toFixed(2)}|${sprint}|${flags}|${r.baton ?? ''}`, key = pre + fr + post;
     const teamKey = `${kit.primary}|${kit.secondary}`;
+    // (made ahead: taken whatever room this frame has left, there is nothing left to make)
+    const got = !odd && this.ahead.has(key) ? this.get(key, make, true) : null;
+    if (got) got.k = k;
     const spr = odd ? (this.fresh(make) ?? make()) : this.held(r, { view: 's', fr, k, key, teamKey }, make);
     if (!spr) return false;
     this.put(ctx, spr, x, y, kTrue);
+    // (made in the page's spare time: this one, where another stood in for it, and the next two frames of their stride)
+    if (!odd && (sides.get(r) !== key || !this.cache.has(key)) && this.planning('s')) {
+      sides.set(r, key);
+      const by = this.sc.timeScale >= 16 ? 2 : 1;
+      for (let j = 0; j < 3; j++) {
+        const at = (fr + j * by) % 8, next = pre + at + post;
+        if (this.wanting(next)) this.plan({ key: next, k: k / (j + 1), box: boxFor(k, f, 1.8, 2.4), spec: specAt(at), o: this.ss(k) });
+      }
+    }
     return true;
   }
   /**
