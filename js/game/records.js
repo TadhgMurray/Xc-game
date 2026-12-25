@@ -194,6 +194,8 @@ const REAL_ROWS = [
   ['oahu', 'hsG', 5000, 1083, 'Sadie Krueger (Moanalua)', 'Winning time, 2025 Hawaii state championships'],
   ['carleton', 'colM', 8000, 1417, 'Logan Murphy (UW-Stevens Point)', 'Winning time, 2026 NCAA Division III Championships'],
   ['carleton', 'colW', 6000, 1204.8, 'Haley Schoenegge (Vassar)', 'Winning time, 2026 NCAA Division III Championships'],
+  ['stolaf', 'colM', 8000, 1467.5, 'Mateo Alvarado Venegas (UW-Stevens Point)', 'Winning time, 2026 NCAA Division III North Regional'],
+  ['stolaf', 'colW', 6000, 1296.4, 'Faith Wehrman (UW-Stevens Point)', 'Winning time, 2026 NCAA Division III North Regional'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
