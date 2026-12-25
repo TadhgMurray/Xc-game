@@ -223,6 +223,8 @@ const REAL_ROWS = [
   ['calvin', 'colM', 8000, 1493.4, 'Tom Goforth (Saginaw Valley State)', 'Winning time, 2018 Knight Invite'],
   ['pennstate', 'colM', 8369, 1526.9, 'Evan Dorenkamp (Penn State)', 'Winning time, 2021 National Open'],
   ['pennstate', 'colW', 6000, 1151.2, 'Ceili McCabe (West Virginia)', 'Winning time, 2024 NCAA Mid-Atlantic Regional'],
+  ['thetford', 'hsB', 5020, 953.1, 'Sean Gray (Portsmouth, RI)', 'New England champion, 2025'],
+  ['thetford', 'hsG', 5020, 1109.3, 'Maddy Lane (Hopkinton, NH)', 'New England champion, 2025'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],

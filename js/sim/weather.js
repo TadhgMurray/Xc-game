@@ -98,6 +98,7 @@ export const CLIMATE = {
   ridges: { rain: 0.28, snow: 0.08 },
   cedarville: { rain: 0.27, snow: 0 },
   calvin: { rain: 0.33, snow: 0 },
+  thetford: { rain: 0.36, snow: 0.03 },
   pennstate: { rain: 0.33, snow: 0.01 },
   trentham: { rain: 0.4 },
 };
@@ -177,6 +178,7 @@ export const SEASON = {
   ridges: [14.5, 11],
   cedarville: [12.2, 10.1],
   calvin: [13.2, 10.1],
+  thetford: [14.3, 10.8],
   pennstate: [12.5, 10.5],
   trentham: [-4.7, 6.7],
 };
