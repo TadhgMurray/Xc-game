@@ -9,6 +9,7 @@ import { solveGround, agreeSteps, meshZ } from './ground.js';
 import { gridLodSteps } from './groundLod.js';
 import { treeGeometry } from './lidar.js';
 import { roadGeom, bldGeom, waterGeom } from './chaseRoads.js';
+import { meshOf } from './solids.js';
 
 const S = 13; // numbers a corner (chaseGL.js)
 
@@ -175,13 +176,14 @@ export function* nearField({ X, Y, hwL, lap, wd }, G) {
 /**
  * The roads and buildings around the course (chaseRoads.js) on the one ground as its mesh is drawn.
  * @param {import('./lidar.js').OsmFeat} osm @param {import('./ground.js').Ground} G
- * @returns {Generator<void, { R: ReturnType<typeof roadGeom>, B: ReturnType<typeof bldGeom>, W: ReturnType<typeof waterGeom> | null }>}
+ * @returns {Generator<void, { R: Pick<ReturnType<typeof roadGeom>, 'road' | 'paint' | 'lanes'> & { held: ReturnType<typeof meshOf> }, B: ReturnType<typeof bldGeom>, W: ReturnType<typeof waterGeom> | null }>}
+ *   held: what the bridges are, as a mesh
  */
 export function* osmGeom(osm, G) {
   const hz = (/** @type {number} */ x, /** @type {number} */ y) => meshZ(G, x, y);
-  const R = roadGeom(osm, hz);
+  const { road, paint, lanes, bridges } = roadGeom(osm, hz);
   yield;
-  return { R, B: bldGeom(osm, hz), W: osm.water?.length ? waterGeom(osm.water, hz) : null };
+  return { R: { road, paint, lanes, held: meshOf(bridges, false) }, B: bldGeom(osm, hz), W: osm.water?.length ? waterGeom(osm.water, hz) : null };
 }
 
 /**

@@ -100,6 +100,8 @@ const early = [];
 let EARLY = false;
 /** f run, the jobs it starts kept for whoever asks for the same job next @template T @param {() => T} f @returns {T} */
 export function ahead(f) { EARLY = true; try { return f(); } finally { EARLY = false; } }
+/** the jobs kept (for the tests) */
+export const jobs = () => early;
 /** the jobs kept let go */
 export const dropEarly = () => { early.length = 0; };
 /** whether two jobs' arguments are the same, number for number @param {any} a @param {any} b @returns {boolean} */

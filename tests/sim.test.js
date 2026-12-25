@@ -249,6 +249,8 @@ await import('./speedLog.test.js');
 await import('./bars.test.js');
 // which of the screen's refreshes are drawn, at 30 to 240 a second (ui/pacer.js)
 await import('./pacer.test.js');
+// what is built on the courses: closed on every side, on the ground, joined to what it leads to (tools/structures.mjs)
+await import('./structures.test.js');
 // a course begun while its race is being set up (render/ahead.js)
 await import('./ahead.test.js');
 // a race run to its end in slices (ui/runOut.js)
