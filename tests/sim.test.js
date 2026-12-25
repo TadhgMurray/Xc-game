@@ -280,3 +280,5 @@ await import('./courseFold.test.js');
 await import('./oldSchool.test.js');
 // a coaching summer: three to pick from, and everyone who is sore eased off at once (game/coaching.js)
 await import('./summer.test.js');
+// who decides a close team race (sim/moments.js)
+await import('./oneToBeat.test.js');

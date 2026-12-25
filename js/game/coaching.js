@@ -413,7 +413,7 @@ export function runnerWeek(d, a, { rng, raceWeek, rep, fac = 1, life = 0 }) {
   const wk = W.buildWeek(plan, { raceWeek: races, through: plan.through && races });
   const sk = summerOf(d), S = sk && SUMMERS[sk], comp = summer && d.tier === 'hs' ? summerShare(a, rng, S?.share) : 1;
   let miles = Math.round(wk.miles * LOAD[a.load ?? 'normal'] * comp);
-  if (S?.step) { const h = (a.miHist ?? []).slice(-3), was = h.reduce((s, x) => s + x, 0) / (h.length || 1); miles = Math.min(miles, Math.max(8, Math.floor(was * S.step))); }
+  if (S?.step) { const h = (a.miHist ?? []).slice(-3), was = h.reduce((s, x) => s + x, 0) / Math.max(1, h.length); miles = Math.min(miles, Math.max(8, Math.floor(was * S.step))); }
   // a sore runner kept on full training is likelier to get hurt; easing off settles it
   const mended = !!a.sore && a.load === 'easy';
   if (mended) { rep.settled.push(a); a.sore = null; }
