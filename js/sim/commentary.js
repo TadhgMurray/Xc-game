@@ -256,7 +256,8 @@ function playerSplits(race, L, { k, lab, partial }) {
   for (const P of race.humans) {
     if (P.done || !P.splits[k - 1]) continue;
     const gap = P.splits[k - 1] - st;
-    const down = P === L ? leadBy(race, L) : gap < 0.5 ? 'with the leaders' : `${gap < 10 ? gap.toFixed(1) : Math.round(gap)} s down`;
+    let down = `${gap < 10 ? gap.toFixed(1) : Math.round(gap)} s down`;
+    if (P === L) down = leadBy(race, L); else if (gap < 0.5) down = 'with the leaders';
     const t = (P.splits[k - 1] - (k > 1 ? P.splits[k - 2] : 0)).toFixed(1);
     let lap = '';
     if (trk) lap = partial && k === 1 ? `, in ${t}` : `, ${t} lap`; // (a 5000's first split is 200 m, not a lap)
