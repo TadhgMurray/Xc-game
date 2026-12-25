@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 const { COURSES } = await import('../js/data/courses.js');
 const { Track } = await import('../js/sim/track.js');
-const { mtsacMeter, mtsacEdge, mtsacFenced, mtsacItems, coursePaint } = await import('../js/render/mtsacProps.js');
+const { mtsacMeter, mtsacEdge, mtsacFenced, mtsacItems, coursePaint, stadiumInfield } = await import('../js/render/mtsacProps.js');
 
 const { buildPlan } = await import('../js/sim/plan.js');
 
@@ -69,5 +69,19 @@ test('the course drawing\'s surface at a course meter is the one run on there, i
   for (const D of RACES) {
     const tr = trackOf(D), plan = buildPlan(course, tr);
     for (let p = 0; p < LAP; p++) if (D - LAP + p >= 0) assert.equal(plan.terrL[p], tr.terr[tr.idx(D - LAP + p)], `${D} m at course meter ${p}`);
+  }
+});
+
+test('the red ground inside the stadium\'s oval is the oval\'s, not the hills\', in every race', () => {
+  // (worked out by race meters, it once took in most of the course in the races of more than a lap)
+  for (const D of RACES) {
+    const tr = trackOf(D), P = buildPlan(course, tr);
+    const at = (/** @type {number} */ s) => { const p = tr.lapPos(s); return { x: P.X[p], y: P.Y[p], tx: P.TX[p], ty: P.TY[p] }; };
+    const v = /** @type {any} */ ({ sc: { track: tr, course }, hw: () => 5, at, side: (/** @type {any} */ a, /** @type {number} */ o) => [a.x + a.ty * o, a.y - a.tx * o] });
+    const red = /** @type {any} */ (stadiumInfield(v)).red;
+    for (const k of [0, 1]) {
+      const q = red.map((/** @type {number[]} */ r) => r[k]), size = Math.max(...q) - Math.min(...q);
+      assert.ok(size > 60 && size < 260, `${D} m: ${Math.round(size)} m across`);
+    }
   }
 });

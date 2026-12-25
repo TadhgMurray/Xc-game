@@ -217,8 +217,9 @@ export function coursePaint(v) {
 export function stadiumInfield(v) {
   if (v.sc.course.id !== 'mtsac') return null;
   /** @type {number[][]} */ const red = [];
-  const end = Math.floor(v.sc.track.D);
-  for (let s = TRACK0 + 3; s <= end; s += 3) red.push(v.side(v.at(s), 2 - v.hw(s)));
+  // (by course meters, on the last lap: by race meters a race of more than a lap had most of the hills inside its oval)
+  const tr = v.sc.track, base = tr.D - tr.lap, end = Math.floor(tr.lap);
+  for (let p = TRACK0 + 3; p <= end; p += 3) red.push(v.side(v.at(base + p), 2 - v.hw(base + p)));
   const a = red[red.length - 1], b = red[0], c = [a[0], b[1] + 2]; // (straight on down the home straight, and around)
   for (let k = 1; k < 12; k++) {
     const t = k / 12, u = 1 - t;

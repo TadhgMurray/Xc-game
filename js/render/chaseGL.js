@@ -23,6 +23,7 @@ import { lidarOf } from './lidar.js';
 import { Traffic, BOX } from './chaseRoads.js';
 import { meshOf } from './solids.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
+import { GroundHide, sideOf } from './groundHide.js';
 import { job, wait, WAIT } from './buildPool.js';
 import { PixelImage } from './pixelImage.js';
 export { PixelImage };
@@ -385,6 +386,7 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
 
 export class GroundGL {
   /** the frustum's planes this frame (prepFrustum) @type {Float64Array | undefined} */ _pl = undefined;
+  /** what the ground hides this frame @type {GroundHide | null} */ hide = null;
   // the sprites' atlas (sprites)
   /** copies of its picture onto the 2D canvas, and flushes, since it was made (js/ui/speedLog.js) */ copies = 0; flushes = 0;
   /** the ground drawn and not yet copied over (only in a test: copyTest.js) */ owed = false;
@@ -1247,6 +1249,9 @@ export class GroundGL {
     if (rope) this.meshes.push(rope);
     yield;
     yield* this.gridLevels();
+    const hide = new GroundHide(G, v.terrain ? 15 : 0); // (the ground as groundMesh draws it)
+    yield* hide.steps();
+    this.hide = hide;
   }
 
   /** the land's coarser levels, now that where things lie on it is known (and the venue's land: not over the one
@@ -1845,6 +1850,7 @@ export class GroundGL {
     pl[9] = kr * fx - sy_ * F; pl[10] = kr * fy + cy * F; pl[11] = kr * fz; // right
     const bxy = sp * F + kb * cp;
     pl[12] = cy * bxy; pl[13] = sy_ * bxy; pl[14] = cp * F + kb * fz; // bottom
+    if (this.hide) this.hide.frame(v.cam, cy, sy_, sideOf(Math.max(kl, kr) / F, cp, sp), F * v.sc.dpr, LOD_TOL);
     pl[15] = Math.hypot(pl[6], pl[7], pl[8]); pl[16] = Math.hypot(pl[9], pl[10], pl[11]); // how long left's and right's are (out)
   }
   /** whether nothing within r meters of (x, y, z) can be in this frame's picture (behind the lens, or off to a side)
@@ -1878,7 +1884,7 @@ export class GroundGL {
   drawGrid(m, lens) {
     const gl = this.gl, g = /** @type {NonNullable<Mesh['grid']>} */ (m.grid), L = g.L, u = /** @type {any} */ (this.u), P = L.P, ix = /** @type {GridIndex} */ (g.ix);
     gridLodPick(L, g.lev, lens, LOD_TOL);
-    for (let bi = 0; bi < g.see.length; bi++) g.see[bi] = this.seen(P, bi * 8) ? 1 : 0;
+    for (let bi = 0; bi < g.see.length; bi++) g.see[bi] = this.seen(P, bi * 8) && !this.hid(P, bi * 8, 0, 0) ? 1 : 0;
     if (ix.update(g.lev, g.see)) {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.eb);
       for (let k = 0; k < ix.nUp; k += 2) gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, ix.up[k] * 4, ix.buf, ix.up[k], ix.up[k + 1] - ix.up[k]);
@@ -1905,6 +1911,7 @@ export class GroundGL {
    */
   drawParts(m, only, pre = false, maxD = 0) {
     const v = this.v, gl = this.gl, cam = v.cam;
+    const [b0, b1] = m.bias;
     const P = m.parts, mode = m.lines || m.wire ? gl.LINES : gl.TRIANGLES, lod = m.lod, K = m.keys, O = this.treeO, near = m.near ?? 0;
     // (pieces drawn together only if they look up the same tiles)
     const Us = m.use, uUse = /** @type {WebGLUniformLocation | null} */ (pre ? null : this.u?.uUse);
@@ -1922,7 +1929,7 @@ export class GroundGL {
         if (maxD && zMin > maxD) continue;
         if (only && (zMin >= SOLID) !== (only === 2)) continue;
         if (near && boxOff(P, i, cam) > near) continue;
-        if (!this.seen(P, i)) continue;
+        if (!this.seen(P, i) || this.hid(P, i, b0, b1)) continue;
         list[ln++] = i; list[ln++] = zMin;
       }
       if (!ln) return;
@@ -1977,7 +1984,7 @@ export class GroundGL {
       for (let i = 0; i < P.length; i += 8) {
         if (near && boxOff(P, i, cam) > near) continue;
         if (only && (this.depth(P, i) >= SOLID) !== (only === 2)) continue;
-        if (!this.seen(P, i)) continue;
+        if (!this.seen(P, i) || this.hid(P, i, b0, b1)) continue;
         const b = Us ? Us[i >> 3] : 15;
         if (ub >= 0 && b !== ub) flushMD();
         ub = b;
@@ -1996,7 +2003,7 @@ export class GroundGL {
     for (let i = 0; i < P.length; i += 8) {
       if (near && boxOff(P, i, cam) > near) continue;
       if (only && (this.depth(P, i) >= SOLID) !== (only === 2)) continue;
-      if (!this.seen(P, i)) continue;
+      if (!this.seen(P, i) || this.hid(P, i, b0, b1)) continue;
       const b = Us ? Us[i / 8] : 15;
       if (a >= 0 && a + n === P[i] && b === ub) { n += P[i + 1]; continue; }
       if (n) go();
@@ -2004,6 +2011,9 @@ export class GroundGL {
     }
     if (n) go();
   }
+  /** whether the ground in front of a piece's box hides all of it (groundHide.js), drawn as much nearer as its mesh is (bias)
+   * @param {Float32Array} P @param {number} i @param {number} b0 @param {number} b1 */
+  hid(P, i, b0, b1) { return !!this.hide && this.hide.hidden(P, i + 2, b0, b1); }
   /** how far in front of the lens a piece's box's nearest corner is (P[i + 2 ..]) @param {Float32Array} P @param {number} i */
   depth(P, i) {
     const pl = this._pl;
