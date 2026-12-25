@@ -87,4 +87,8 @@
 .rc-say { display: flex; gap: 6px; width: 100%; }
 .rc-say[hidden], .race-chat [data-rc][hidden], .race-chat.read [data-rc] { display: none; }
 .rc-say input { flex: 1 1 auto; min-width: 0; min-height: 40px; font-size: 16px; padding: 4px 10px; }
-@media (max-width: 700px) { .race-chat { width: calc(100vw - 24px); } }
+@media (max-width: 900px) {
+  .race-chat { gap: 14px; }
+  .hud:has(.race-chat:not(.read)) .ticker { max-width: calc(100vw - 100px); }
+}
+@media (max-width: 700px) { .race-chat { width: calc(100vw - 24px); } .hud:has(.rc-say:not([hidden])) .ticker { display: none; } }

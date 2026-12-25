@@ -150,10 +150,8 @@ function chat(N) {
   }
 }
 /** The card when you're out: the host can skip to the results once nobody who plays is left. @param {Net} N @param {boolean} skip */
-function outCard({ race, me }, skip) {
-  const left = race.humans.filter((r) => !r.done).map((r) => esc(nameOf(r)));
-  const who = left.length ? `Still in it: ${left.join(', ')}.` : 'Every player is out.';
-  return outHtml(/** @type {import('../sim/types.js').Runner} */ (/** @type {unknown} */ (me)), { skip, note: `${who} You can watch, follow anyone and chat.` });
+function outCard({ me }, skip) {
+  return outHtml(/** @type {import('../sim/types.js').Runner} */ (/** @type {unknown} */ (me)), { skip, note: 'You can watch the rest, follow anyone and chat.' });
 }
 
 /** @param {Net} N */
