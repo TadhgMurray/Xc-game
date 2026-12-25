@@ -64,7 +64,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
 /** @typedef {import('./scene.js').Scene} Scene the scene the view draws for */
 /** @typedef {ReturnType<import('../sim/weather.js').LiveWeather['state']>} Weather the live weather */
 /** @typedef {{ p: number, x: number, y: number, z: number, h: number, kind: string, v: number,
- *   L?: { base: number, r: number[], near: boolean, open?: boolean, shrub?: boolean } }} Tree L: measured (lidar.js), drawn in 3D */
+ *   L?: { base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, shrub?: boolean } }} Tree L: measured (lidar.js), drawn in 3D */
 /**
  * kept: the 3D view's, the same one every frame (its d is worked out again each time)
  * @typedef {{ kept?: boolean, s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
@@ -416,9 +416,9 @@ export class ChaseView {
     // seen whole, one inside a wood is a piece of its roof
     /** @type {Map<number, number>} */ const stand = new Map(), sq = (/** @type {number} */ v) => Math.floor(v / 12);
     for (const t of all) if (t.base !== 0) { const k = KEY(sq(t.x), sq(t.y)); stand.set(k, (stand.get(k) ?? 0) + 1); }
-    const seen = (/** @type {{ x: number, y: number }} */ t) => {
+    const open = (/** @type {{ x: number, y: number }} */ t) => { // (on how many of its four sides)
       const a = sq(t.x), b = sq(t.y);
-      return !stand.has(KEY(a - 1, b)) || !stand.has(KEY(a + 1, b)) || !stand.has(KEY(a, b - 1)) || !stand.has(KEY(a, b + 1));
+      return Number(!stand.has(KEY(a - 1, b))) + Number(!stand.has(KEY(a + 1, b))) + Number(!stand.has(KEY(a, b - 1))) + Number(!stand.has(KEY(a, b + 1)));
     };
     /** @type {Map<number, { x: number, y: number, c: number[] }[]>} */ const round = new Map();
     for (let i = 0; i < all.length; i++) {
@@ -467,9 +467,9 @@ export class ChaseView {
         if (shrub) r = r.map((v) => Math.min(v, Math.max(0.6, room)));
         else if (base < 5) base = Math.min(Math.max(base, 5), t.h * 0.6);
       } else if (!shrub) ({ base, r } = fullCrown(this.sc.theme.trees, t.h, base, r, i));
-      const p = best >= 0 ? best : 0, z = this.gnd ? this.landZ(t.x, t.y) : 0;
+      const p = best >= 0 ? best : 0, z = this.gnd ? this.landZ(t.x, t.y) : 0, sides = shrub ? 0 : open(t);
       const tree = { p, x: t.x, y: t.y, z, h: t.h, kind: this.sc.treeKinds[i % this.sc.treeKinds.length], v: i % 6,
-        L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), open: !shrub && best >= 0 && bd < SHAPED && seen(t), shrub } };
+        L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), open: sides > 0 && best >= 0 && bd < SHAPED, stem: sides > 1, shrub } }; // (stem: with woods on three sides, its crown is the wood's edge)
       const key = this.aKey(t.x, t.y);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(tree);
       if (shrub && bd < 90) scrub.push(t.x, t.y, Math.max(...r) * 0.85, t.h);
