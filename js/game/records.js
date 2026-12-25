@@ -180,6 +180,8 @@ const REAL_ROWS = [
   ['bostick', 'colW', 6000, 1079.6, 'Parker Valby (Florida)', 'Winning time, 2023 NCAA Division I South Regional'],
   ['hereford', 'hsB', 4828, 969.3, 'Frankie Kelly', 'Winning time, 2025 Maryland state meet, Class 4A'],
   ['hereford', 'hsG', 4828, 1131.1, 'Madeline Quirion', 'Fastest girls\' champion, 2025 Maryland state meet'],
+  ['walkingstick', 'colM', 10000, 1784.9, 'Weldon Chebon (New Mexico Highlands)', 'Winning time, 2025 NCAA Division II South Central Regional'],
+  ['walkingstick', 'colW', 6000, 1206.2, 'Tristian Spence (Adams State)', 'Winning time, 2025 NCAA Division II South Central Regional'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
