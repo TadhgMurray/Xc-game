@@ -311,7 +311,7 @@ function hub(app, d, flash) {
 /** @param {Dynasty} d @param {HTMLElement} b */
 function onHubClick(d, b) {
   const { grp, talk, ease, ev } = b.dataset;
-  if (ev) { const l = CE.answerEvent(d, ev === 'yes'); if (l) D.note(d, l.t, l.k ?? ''); return true; }
+  if (ev) { answer(d, ev); return true; }
   if (grp) UI.grp = grp === 'jv' ? 'jv' : 'v';
   else if (talk) CO.setTalk(d, CO.talkFor(d) === talk ? null : talk);
   else if (ease) { const a = D.rosterAth(d, ease); a.load = a.load === 'easy' ? 'normal' : 'easy'; }
@@ -430,8 +430,8 @@ function runMeet(app, d, act, meet) {
     return { lines, st };
   });
   const up = () => {
-    const { lines, st } = rec(), o = CA.offer(st === 'season-end' ? null : CA.nextRace(d), CA.stopCoach(d, rep, st), TR.planLine(CO.planOf(d, 'v')));
-    return o && { ...o, go: () => trainOn(app, d, { title: meet.name, lines }) };
+    const { lines, st } = rec(), why = CA.stopCoach(d, rep, st), o = CA.offer(st === 'season-end' ? null : CA.nextRace(d), why, TR.planLine(CO.planOf(d, 'v')));
+    return o && { ...o, go: () => trainOn(app, d, { title: meet.name, lines }), ask: why === 'question' ? eventCard(d) : '', pick: (/** @type {HTMLElement} */ b) => { answer(d, b.dataset.ev); D.saveDynasty(d); } };
   };
   const after = () => { const { lines, st } = rec(); next(app, d, { title: meet.name, lines }, { raced: true, watched: true, st }); };
   const on = { mode: /** @type {const} */ ('manager'), myTeam: d.team.id, continueLabel: 'Back to the program', next: up };
@@ -572,6 +572,8 @@ function talkCard(d) {
   const mix = [...n].map(([p, c]) => { const P = /** @type {Pers} */ (PERS[p]); return `${c} ${c > 1 ? P.many : P.label.toLowerCase()}`; }).join(', ');
   return `<div class="decide" id="talk"><span class="label">Team talk</span><p>${esc(mix)}</p><div class="dopts three">${Object.entries(TALKS).map(([t, o]) => `<button class="plan ${k === t ? 'on' : ''}" data-talk="${t}"><b>${esc(o.label)}</b><span>${esc(o.sub)}</span></button>`).join('')}</div></div>`;
 }
+/** @param {Dynasty} d @param {string | undefined} ev yes or no, to this week's question */
+function answer(d, ev) { const l = CE.answerEvent(d, ev === 'yes'); if (l) D.note(d, l.t, l.k ?? ''); }
 /** This week's question (game/coachEvents.js): two answers, and leaving it is a no. @param {Dynasty} d */
 function eventCard(d) {
   const ev = CE.eventOf(d), c = ev && CE.eventCard(d, ev);
