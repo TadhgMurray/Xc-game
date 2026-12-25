@@ -81,6 +81,7 @@ export const CLIMATE = {
   walkingstick: { rain: 0.08, snow: 0.1 },
   shelby: { rain: 0.25 },
   ashcreek: { rain: 0.5, snow: 0.01 },
+  arcade: { rain: 0.15 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -142,6 +143,7 @@ export const SEASON = {
   walkingstick: [12.5, 11],
   shelby: [11, 10],
   ashcreek: [8, 11],
+  arcade: [13, 11],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
