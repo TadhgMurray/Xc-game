@@ -21,6 +21,9 @@ const FROM = 500, LAST = 950, GAP = 40, MOST = 6;
 const NEAR = 220, FAR = 620;
 /** the share of the reserve left that a target may ask for; none is offered below LOW of the tank */
 const SHARE = 0.3, LOW = 0.35;
+/** what makes a target worth asking: the last of those to pass is at least this far ahead (alongside, a stride would do
+ * it), and a pace asked is no more than this much slower than you're going now */
+const AHEAD = 5, SLACK = 1.02;
 /** how long how it went stays up, race seconds */
 export const SHOWN = 8;
 /** with the leaders: this near the front, m */
@@ -73,6 +76,8 @@ export class Targets {
     const { race } = this;
     // down, blown up, or handed to auto pace: off, and it counts for nothing
     if (P.fall || P.bonk || P.ctrl?.auto || P.done) { this.cur = null; this.next = race.t + GAP; return; }
+    // going with a move, the pace is theirs and not yours to set: a pace or a place asked of you is off, for nothing
+    if (P.cover && g.k !== 'lead') { this.cur = null; this.next = race.t + GAP; return; }
     const there = P.s >= g.to;
     if (g.k === 'up' && P.curPlace <= g.place - g.n) this.end(g, 'made');
     else if (g.k === 'rival' && g.who && P.s > g.who.s + 1) this.end(g, 'made');
@@ -100,7 +105,7 @@ export class Targets {
     /** @type {Target} */
     const g = { k: 'up', from: P.s, to, t0: race.t, place: P.curPlace, n: 0, v: 0, who: null, res: null, at: 0 };
     /** @type {Record<Kind, () => Target | null>} */
-    const kinds = { rival: () => this.rivalT(P, g, best), up: () => this.upT(P, g, best), lead: () => this.leadT(P, g, best), pace: () => this.paceT(P, g, L, best), hold: () => this.holdT(P, g, best, L) };
+    const kinds = { rival: () => this.rivalT(P, g, best, L), up: () => this.upT(P, g, best, L), lead: () => this.leadT(P, g, best, L), pace: () => this.paceT(P, g, L, best), hold: () => this.holdT(P, g, best, L) };
     // your rival and the leaders come first, when there's something in it; the rest take turns, by where you are and not
     // by the race's dice; never the last kind again
     const rest = /** @type {Kind[]} */ (['up', 'pace', 'hold']), i0 = hashStr(`${race.course.id}:${P.ath.id}:${Math.round(P.s)}`) % 3, last = this.done.at(-1)?.k;
@@ -115,26 +120,33 @@ export class Targets {
     const { race } = this;
     return race.order.slice(Math.max(0, P.curPlace - 13), Math.max(0, P.curPlace - 1)).filter((q) => q !== P && !q.done && q.s > P.s && q.s - P.s < 40 && theirs(race, q, g.to) > best + 1.5);
   }
-  /** @param {Runner} P @param {Target} g @param {number} best @returns {Target | null} */
-  upT(P, g, best) {
-    const n = Math.min(3, Math.floor(this.catchable(P, g, best).length * 0.6 + 0.4));
-    return n > 0 ? { ...g, k: 'up', n } : null;
+  /** Whether going on as you are would take you by a runner by there. @param {Runner} P @param {Runner} q @param {Target} g @param {number} L */
+  anyway(P, q, g, L) { return theirs(this.race, q, g.to) > L / P.vEq; }
+  /** Places to make up: not those your pace now would bring you, nor ones a stride would. @param {Runner} P @param {Target} g
+   * @param {number} best @param {number} L @returns {Target | null} */
+  upT(P, g, best, L) {
+    const { race } = this, n = Math.min(3, Math.floor(this.catchable(P, g, best).length * 0.6 + 0.4));
+    if (n < 1 || race.order[P.curPlace - 1 - n].s - P.s < AHEAD) return null;
+    const near = race.order.slice(Math.max(0, P.curPlace - 13), P.curPlace - 1).filter((q) => q.s - P.s < 40);
+    return near.filter((q) => this.anyway(P, q, g, L)).length < n ? { ...g, k: 'up', n } : null;
   }
-  /** @param {Runner} P @param {Target} g @param {number} best @returns {Target | null} */
-  rivalT(P, g, best) {
+  /** @param {Runner} P @param {Target} g @param {number} best @param {number} L @returns {Target | null} */
+  rivalT(P, g, best, L) {
     const q = this.rival;
-    return q && !this.done.some((x) => x.k === 'rival' && x.res === 'made') && this.catchable(P, g, best).includes(q) ? { ...g, k: 'rival', who: q } : null;
+    if (!q || q.s - P.s < AHEAD || this.anyway(P, q, g, L)) return null;
+    return !this.done.some((x) => x.k === 'rival' && x.res === 'made') && this.catchable(P, g, best).includes(q) ? { ...g, k: 'rival', who: q } : null;
   }
-  /** @param {Runner} P @param {Target} g @param {number} best @returns {Target | null} */
-  leadT(P, g, best) {
+  /** (not when you're the quicker already) @param {Runner} P @param {Target} g @param {number} best @param {number} len @returns {Target | null} */
+  leadT(P, g, best, len) {
     const L = this.race.order[0];
-    return P.curPlace > 1 && !L.done && L.s - P.s < TOUCH * 0.6 && theirs(this.race, L, g.to) > best + 1 ? { ...g, k: 'lead', who: L } : null;
+    return P.curPlace > 1 && !L.done && L.s - P.s < TOUCH * 0.6 && theirs(this.race, L, g.to) > best + 1 && !this.anyway(P, L, g, len) ? { ...g, k: 'lead', who: L } : null;
   }
   /** A touch quicker than an even race from here, in whole seconds. @param {Runner} P @param {Target} g @param {number} L @param {number} best @returns {Target | null} */
   paceT(P, g, L, best) {
     const { race } = this, t = Math.max(L / (race.sustainable(P) * 1.012), best * 1.04), len = g.to - P.s;
     const road = race.course.country === 'USA' ? 1609.344 : 1000, unit = race.course.track ? race.lapReal ?? race.course.lap : road;
-    return { ...g, k: 'pace', v: unit / Math.ceil(unit / (len / t)) };
+    const v = unit / Math.ceil(unit / (len / t));
+    return len / v > (L / P.vEq) * SLACK ? null : { ...g, k: 'pace', v }; // (well inside it already: nothing to do)
   }
   /** Nobody by: someone close behind who's going to, as you're running now, and none of them out of your range.
    * @param {Runner} P @param {Target} g @param {number} best @param {number} L @returns {Target | null} */

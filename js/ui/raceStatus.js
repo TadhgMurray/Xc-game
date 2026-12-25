@@ -114,7 +114,7 @@ function jumpOrTarget(c, P, st) {
   if (J) st.unshift(`<span class="jump tap">${J.text}</span>`);
   else if (said) st.unshift(`<span class="jump tap ${(P.tap?.dt ?? 0) < 0 ? 'made' : 'missed'}">${said}</span>`);
   else if (roll) st.unshift(`<span class="${roll.bad ? 'warn' : 'jump tap made'}">${roll.text}</span>`);
-  else if (!P.moment) { const t = targetSpan(c.targets); if (t) st.push(t); }
+  else if (!P.moment || P.moment.held) { const t = targetSpan(c.targets); if (t) st.push(t); }
 }
 
 /** down, crowded, or the start @param {Ctx} c @param {Runner} P @param {boolean} autoStart */
