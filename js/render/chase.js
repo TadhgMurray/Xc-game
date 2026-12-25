@@ -128,6 +128,9 @@ export function fullCrown(kind, h, base, r, i) {
 /** a tree this far from the course at its nearest is one round crown: its clumps can't be made out, m */
 const SHAPED = 100;
 
+/** how far v is outside the stretch from a, len long (0 in it) @param {number} v @param {number} a @param {number} len */
+const gapTo = (v, a, len) => (v < a ? a - v : v > a + len ? v - a - len : 0);
+
 export class ChaseView {
   /** @type {Arr} */ X = F0; /** @type {Arr} */ Y = F0; /** @type {Arr} */ TX = F0; /** @type {Arr} */ TY = F0;
   /** @type {Arr} */ K = F0; /** @type {Arr} */ hwL = F0;
@@ -362,13 +365,35 @@ export class ChaseView {
       const a = sq(t.x), b = sq(t.y);
       return !stand.has(KEY(a - 1, b)) || !stand.has(KEY(a + 1, b)) || !stand.has(KEY(a, b - 1)) || !stand.has(KEY(a, b + 1));
     };
+    /** @type {Map<number, { x: number, y: number, c: number[] }[]>} */ const round = new Map();
     for (let i = 0; i < all.length; i++) {
       if (!(i % 50)) yield;
       const t = all[i], gx = Math.floor(t.x / G), gy = Math.floor(t.y / G);
       let best = -1, bd = 1e9;
-      for (let u = -4; u <= 4; u++) for (let w = -4; w <= 4; w++) {
-        const c = grid.get(KEY(gx + u, gy + w)); if (!c) continue;
-        for (const p of c) { const d = Math.hypot(X[p] - t.x, Y[p] - t.y); if (d < bd) { bd = d; best = p; } }
+      // the nearest meter of it within four squares: the squares near a tree's own with any of the course in them are found
+      // once for all the trees in it. First how near any of it is, squared; then only the meters about that near are
+      // measured: the first of them in the squares' order, as when every one was.
+      const kt = KEY(gx, gy);
+      let near = round.get(kt);
+      if (!near) {
+        round.set(kt, (near = []));
+        for (let u = -4; u <= 4; u++) for (let w = -4; w <= 4; w++) { const c = grid.get(KEY(gx + u, gy + w)); if (c) near.push({ x: (gx + u) * G, y: (gy + w) * G, c }); }
+      }
+      let lim = Infinity;
+      for (const { x, y, c } of near) {
+        const ex = gapTo(t.x, x, G), ey = gapTo(t.y, y, G);
+        if (ex * ex + ey * ey > lim) continue;
+        for (const p of c) { const a = X[p] - t.x, b = Y[p] - t.y, d = a * a + b * b; if (d < lim) lim = d; }
+      }
+      lim = lim * (1 + 1e-9) + 1e-9; // (room for the rounding of the two ways of measuring)
+      for (const { x, y, c } of near) {
+        const ex = gapTo(t.x, x, G), ey = gapTo(t.y, y, G);
+        if (ex * ex + ey * ey > lim) continue;
+        for (const p of c) {
+          const a = X[p] - t.x, b = Y[p] - t.y;
+          if (a * a + b * b > lim) continue;
+          const d = Math.hypot(a, b); if (d < bd) { bd = d; best = p; }
+        }
       }
       if (best >= 0 && bd < hwL[best] + 1) continue; // its stem on the course
       // more than 120 m into a wood, fewer (each a little wider): seen that far off and that low, the wood is one roof of leaves
@@ -1658,7 +1683,7 @@ export class ChaseView {
     xcSpecialSurface(this, F, a, b, d);
     this.lying(F, a, b);
     for (const s0 of [0, D]) if (a.s <= s0 && b.s > s0) this.whiteLine(F, s0, this.hw(s0 - 0.5), '#f4f1e8');
-    const fenced = a.terr === 'track' || (this.sc.course.id === 'mtsac' && mtsacFenced(a.s));
+    const fenced = a.terr === 'track' || (this.sc.course.id === 'mtsac' && mtsacFenced(tr, a.s));
     if (inF(featuresOf(tr, 'bridge'), a.s)) railings(this, F, a, b);
     // far off, the rope along the edges is a hairline; nearer it is drawn with the runners
     else if (!fenced && a.s > F.cs + ROPE_NEAR) {
@@ -1714,7 +1739,7 @@ export class ChaseView {
     for (let mm = Math.ceil(cs - 3); mm < sMax && mm <= D + 40; mm++) {
       if (mm < 0) continue;
       this.fanAt(items, mm, bridges);
-      const fenced = tr.terr[tr.idx(clamp(mm, 0, D - 1))] === 'track' || (mtsac && mtsacFenced(mm));
+      const fenced = tr.terr[tr.idx(clamp(mm, 0, D - 1))] === 'track' || (mtsac && mtsacFenced(tr, mm));
       // the rope in 2 m lengths, sorted with the runners so it passes behind and in front of them properly
       const rope = !fenced && mm % 2 === 0 && mm < Math.min(D, ropeTo) - 2 && mm < cs + ROPE_NEAR && !inF(bridges, mm, 1) &&
           !inF(bridges, mm + 2, 1);
@@ -1752,7 +1777,7 @@ export class ChaseView {
     const sc = this.sc, tr = sc.track, D = tr.D, i = tr.idx(clamp(mm, 0, D - 1));
     if (tr.terr[i] === 'track') return;
     const dens = sc.theme.crowd * 0.24 * (mm < 150 || D - mm < 350 ? 3 : 1) * (tr.grade[i] > 0.04 ? 2.2 : 1) *
-        (tr.terr[i] === 'woods' ? 0.35 : 1) * crowdBy(sc.theme, mm);
+        (tr.terr[i] === 'woods' ? 0.35 : 1) * crowdBy(sc.theme, tr.lapPos(mm));
     const it = /** @type {const} */ ({ s: mm + H1(mm, 23), k: 'fan', m: mm, side: H1(mm, 31) < 0.5 ? -1 : 1, off: 1.1 + H1(mm, 22) * 2.2 }); // (a little back from the rope, not on it)
     if (H1(mm, 21) < dens && !inF(bridges, mm, 4) && this.fanOK(it.s, it.side, it.off)) items.push(it);
   }

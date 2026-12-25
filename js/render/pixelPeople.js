@@ -566,7 +566,10 @@ export class PixelPeople {
     // box with a hand
     if (last && ((last.k ?? 0) * sp.h < 10) !== (k * sp.h < 10)) last = undefined;
     const had = this.cache.has(key), nearFan = kArt * sp.h >= 6;
-    const canBake = this.bt < (nearFan && !last ? 4.0 : 2.5);
+    // (one near enough to make out, with no picture to stand in, is made whatever the frame has spent: left to the plain
+    // drawing they flashed without outlines, and what is drawn plain can't go into the 3D picture, so it was copied to
+    // the canvas once more, up to three times a frame where a pack was bunched)
+    const canBake = (nearFan && !last) || this.bt < 2.5;
     let spr = had || canBake ? this.get(key, make, canBake) : null;
     if (spr) {
       spr.k = k; spr.seen = this.frameNo;
