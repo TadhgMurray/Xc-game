@@ -379,7 +379,10 @@ function westStand(S, v, P, ground) {
   const { top: D, w1 } = rake(S, P, { u: run, w0: 9, front: 2.6, banks: [9, 13], rise: 0.42, seats: [['#7a2f3c', '#8b8d90', '#7a2f3c'], ['#c3c8cc']], salt: 801, back: hi + 0.9, full: 0.5 }, ground);
   // the field house under and behind it, its deck level with the top row
   const HOUSE = [u0 - 0.3, u1 + 0.3, w1 + 0.1, W1];
+  const n0 = S.cur.faces.length, o = P(0, 0, 0), q = P(0, 1, 0);
   box(S, P, [...HOUSE, -2, D - 0.7], BRICK, { top: CONC });
+  // (less its side against the stand's back, never seen: without a graphics card it was drawn over the seats)
+  S.cur.faces = S.cur.faces.filter((f, k) => k < n0 || (q[0] - o[0]) * f.n[0] + (q[1] - o[1]) * f.n[1] > -0.9);
   box(S, P, [HOUSE[0] - 0.25, HOUSE[1] + 0.25, w1 + 0.1, W1 + 0.25, D - 0.75, D], CONC_LT);
   S.cur.foot.push([[HOUSE[0], w1], [HOUSE[1], w1], [HOUSE[1], W1], [HOUSE[0], W1]].map(([u, w]) => { const p = P(u, w, 0); return [p[0], p[1]]; }));
   railing(S, [P(HOUSE[0], w1 + 0.5, D), P(HOUSE[0], W1, D), P(HOUSE[1], W1, D), P(HOUSE[1], w1 + 3.6, D)], STEEL);
@@ -446,7 +449,7 @@ function runs(a, b, step, on) {
 /** The grass bank around the rest of the oval behind its curb wall, down to the ground at its back and its ends.
  * @param {Solids} S @param {View} v @param {Land} land */
 function berm(S, v, land) {
-  const tr = v.sc.track, base = tr.D - tr.lap, built = builtOn(S.list), clear = v.clearOf(), GRASS = '#8f9a55';
+  const tr = v.sc.track, base = tr.D - tr.lap, built = builtOn(S.list), clear = v.clearOf(), GRASS = '#adb866';
   // (where the course bends to the right so sharply that the bank's back would fold over itself, none)
   const opens = (/** @type {number} */ s) => { const [ax, ay] = v.side(v.at(s - 1), v.hw(s) + 17), [bx, by] = v.side(v.at(s + 1), v.hw(s) + 17), t = v.at(s); return (bx - ax) * t.tx + (by - ay) * t.ty > 0.6; };
   const free = (/** @type {number} */ s) => [3.5, 5.5, 8, 10.5, 13, 15, 17].every((o) => { const [x, y] = v.side(v.at(s), v.hw(s) + o); return clear(x, y, 1.5) && !built(x, y); }) && opens(s);
