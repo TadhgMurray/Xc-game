@@ -21,6 +21,8 @@ import * as R from './recruiting.js';
 import * as T from './track.js';
 import { rateHistory } from './bests.js';
 import * as RV from './rivals.js';
+import { goodbyes } from './goal.js';
+import { settle } from './proLife.js';
 import { partHonors, honorText } from './awards.js';
 import { markNew as markTour } from './tutorial.js';
 import { endInjury, calmBody, trainMode } from './careerWeek.js';
@@ -107,6 +109,8 @@ export * from './careerMeet.js';
  * @property {string} [needs] the meet whose qualifying this one needs
  * @property {Qualify} [qualify]
  * @property {boolean} [open]
+ * @property {'strong'|'weak'|'home'} [purse] a race a pro chose: its prize money, and what it does for them (proLife.js)
+ * @property {string} [rather] the bigger meet the same weekend
  * @property {'region'|'conf'|'best'|'home'} [pool]
  * @property {string} [region]
  * @property {string} [host]
@@ -156,7 +160,7 @@ export * from './careerMeet.js';
  * @typedef {{focus:string, miles:number, auto?:boolean, through?:boolean, doubles?:boolean,
  *   swaps?:Partial<Record<string, string>>, strides?: boolean, reps?: Partial<Record<string, number>>}} Plan
  * @typedef {{s:number, w:number, text:string, kind:Mood}} LogLine
- * @typedef {{t:string, k?:Mood}} Line a line of a week's or a race's report
+ * @typedef {{t:string, k?:Mood, w?:number}} Line a line of a week's or a race's report
  * @typedef {{s:number, tier:Tier, title:string, place:number, label:string, team?:boolean, track?:boolean}} Trophy
  * @typedef {import('./rivals.js').Rival} Rival
  * @typedef {import('./track.js').TrackState} TrackState
@@ -181,6 +185,10 @@ export * from './careerMeet.js';
  * @property {Part} part
  * @property {Team} team
  * @property {Athlete[]} mates
+ * @property {import('./trial.js').Trial} [trial] the season's race for the last places on the team
+ * @property {import('./proLife.js').Winter} [pro] a pro's winter: races, contract and money
+ * @property {import('./goal.js').SeasonGoal} [goal] your own goal for the season
+ * @property {{ s: number, list: import('./goal.js').Bye[] }} [byes] the seniors who left before season s
  * @property {Record<string, string>} coaches college coaches' names, by program
  * @property {Plan} plan
  * @property {SchedEntry[]} sched
@@ -194,6 +202,7 @@ export * from './careerMeet.js';
  * @property {Rival[]} rivals
  * @property {import('./chute.js').Spoken} [chute] what you've said in the finish chute this season
  * @property {Rival[]} exRivals
+ * @property {{name:string, short:string, mate?:{first:string, last:string}}} [from] the high school you left (oldSchool.js)
  * @property {{s:number, w:number, t?:1, i?:1, fit:number, fat:number, f:number}[]} formHist
  * @property {string[]} news
  * @property {Phase|null} [phase]
@@ -615,7 +624,10 @@ const selScore = (a) => ovr(a.a) + freshness(a) * 120;
 export function depthChart(c) {
   const list = c.mates.filter((m) => !m.injury).map((m) => ({ ath: m, me: false, sc: selScore(m) }));
   if (!c.ath.injury && !c.redshirt) list.push({ ath: c.ath, me: true, sc: selScore(c.ath) });
-  return list.sort((x, y) => y.sc - x.sc);
+  list.sort((x, y) => y.sc - x.sc);
+  const T = c.trial, seven = T?.s === c.season && c.part !== 'track' ? T.seven : null; // (a time trial settled it: trial.js)
+  if (seven) list.sort((x, y) => Number(seven.includes(y.ath.id)) - Number(seven.includes(x.ath.id)));
+  return list;
 }
 /** @param {Career} c */
 export function mySpot(c) { const i = depthChart(c).findIndex((x) => x.me); return i < 0 ? null : i + 1; }
@@ -687,6 +699,7 @@ export const pollRank = (c, id = c.prog) => collegePoll(c).find((r) => r.id === 
 // and the rivals' marks from the races you didn't see.
 /** @param {Career} c */
 export function endPart(c) {
+  settle(c);
   RV.endPart(c);
   const hon = partHonors(c, c.season, c.part === 'track' ? trackPart(c) : 'xc');
   if (hon.length) note(c, `Honors: ${hon.map((h) => honorText(h)).join('; ')}.`, 'good');
@@ -764,6 +777,7 @@ function turnover(c, rng) {
   for (const m of c.mates) { offseasonGrowth(m, rng); m.yr = (m.yr ?? 1) + 1; }
   if (c.tier === 'pro') return;
   const leaving = c.mates.filter((m) => (m.yr ?? 0) > 4), p = program(c);
+  c.byes = { s: c.season, list: goodbyes(c, leaving, [...c.mates].sort((x, y) => ovr(y.a) - ovr(x.a)).at(0)) };
   const fresh = p
     ? asAthletes(programFreshmen(rng, p, c.sex, leaving.length, [c.ath, ...c.mates]))
     : makeMates(rng, c, leaving.length).map((m) => Object.assign(m, { yr: 1, age: 14 })); // (freshmen, all of them)
@@ -827,6 +841,9 @@ function joinProgram(c, p0, schol) {
 export function goToCollege(c, offer) {
   const p = progById(offer?.progId ?? offer?.pid ?? offer?.id) ?? PROGRAMS[PROGRAMS.length - 1];
   const sch = offer?.schol ?? scholOf(offer?.scholarship ?? '');
+  // the high school, kept: it asks for you when you stop running (oldSchool.js)
+  const mate = [...c.mates].sort((a, b) => ovr(b.a) - ovr(a.a))[0];
+  c.from = { name: c.team.name, short: c.team.short, ...(mate ? { mate: { first: mate.first, last: mate.last } } : {}) };
   c.tier = 'college'; c.year = 1; c.season++;
   c.colSeasons = 0; c.redshirt = false; c.rsUsed = false; c.transfers = 0;
   joinProgram(c, p, sch);

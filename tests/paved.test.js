@@ -64,7 +64,7 @@ test("Pomona's track is whole, blue and lined", async () => {
   for (let t = 0; t < L; t += 5) for (const off of [-4.5, 0, 4.5]) { const [x, y] = onOval(o, t, off); assert.equal(trackAt(v, x, y), 'track', `at ${t} m around`); assert.ok(ownTrack(v, x, y)); }
   assert.equal(trackAt(v, o.x, o.y), null, 'the grass inside is left as it is');
   assert.equal(trackColor(v), '#4d7fae');
-  for (const c of OPEN) if (c.id !== 'pomona') assert.equal(trackColor({ sc: { course: c } }), null, `${c.id} keeps its own color`);
+  for (const c of OPEN) if (c.id !== 'pomona') assert.equal(trackColor({ sc: { course: c } }), c.oval400?.col ?? null, `${c.id} keeps its own color`);
   assert.ok(trackMarks(v, o).length >= 9, 'its lanes are painted');
   for (const [a, b] of G.bare ?? []) for (const p of [a, b]) assert.ok(bareAt(v, p));
 });

@@ -66,7 +66,9 @@ class ReplayView {
     this.raf = requestAnimationFrame(this.tick);
     if (FILM?.hold || !this.pacer.due(now)) return;
     const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now;
+    const t0 = performance.now();
     this.step(dt);
+    this.pacer.done(performance.now() - t0);
   };
   /** @param {number} dt */
   step(dt) {

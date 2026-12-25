@@ -8,6 +8,7 @@ import { Race, meetForecast } from '../sim/race.js';
 import { makeField, BASE_LEVEL, scoringFor } from './fields.js';
 import { freshness, formLabel } from './training.js';
 import * as W from './workouts.js';
+import { askLift, askRace } from './asks.js';
 import { confMembers, regionPrefer, divOf } from './programs.js';
 import * as T from './track.js';
 import { ratingOf, ratingLines } from './bests.js';
@@ -17,6 +18,7 @@ import {
 } from './career.js';
 import { applyRaceHurt, injure, wks, B } from './careerWeek.js';
 import { meetMonth } from './schedule.js';
+import { raced } from './proLife.js';
 
 /**
  * @typedef {import('./career.js').Career} Career
@@ -157,7 +159,9 @@ function fieldOpts(c, meet) {
 export function buildMeet(c, meet, { more = [], players = [] } = {}) {
   // your next event (see track.js)
   if (meet.track) return W.applyWarmup(c, applyRaceHurt(c, T.buildTrackRace(c, meet)));
-  return W.applyWarmup(c, applyRaceHurt(c, RV.tagRace(c, Object.assign(new Race(meetSetup(c, meet, { more, players })), { cseed: c.seed }))));
+  const race = new Race(meetSetup(c, meet, { more, players }));
+  for (const x of [c, ...more.map((o) => o.c)]) askLift(x, race);
+  return W.applyWarmup(c, applyRaceHurt(c, RV.tagRace(c, Object.assign(race, { cseed: c.seed }))));
 }
 /**
  * A cross country meet's race, all but built: who runs, where and how far.
@@ -245,12 +249,13 @@ export function recordMeet(c, race, meet) {
   if (P) {
     ranRace(c, race, meet, P, { entry, out });
     afterRace(c, race, P, tRes, out);
-    out.lines.push(...rvLines);
+    out.lines.push(...rvLines, ...raced(c, meet, race.D));
     if (meet.champ) champLines(c, meet, P.place);
   } else {
     entry.place = null; entry.why = c.raceWhy ?? 'injured';
     out.lines.push(WHY_LINE[entry.why] || WHY_LINE.injured);
   }
+  out.lines.push(...askRace(c, race));
   if (meet.champ && tRes?.place === 1) {
     c.trophies.push({
       s: c.season, tier: c.tier, title: meet.name, place: 1, team: true, label: `Team title, ${meet.name}`,

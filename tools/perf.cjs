@@ -4,6 +4,7 @@
 //                       [--runs 1] [--vs checkout] [--json out.json] [--worst 3] [--cpu 1] [--profile 12]
 //                       [--seeds 1]
 //
+// --profile N --lines chaseGL.js,chase.js: and the N lines of those files that took most.
 // --worst N: the N longest frames of each, taken apart; --profile N: the N functions taking most of the slowest twentieth of
 // the frames (and of all of them); --cpu N: the page's processor slowed N times (Chrome's own throttling).
 //
@@ -11,6 +12,16 @@
 // is the same every run (Math.random seeded), driven a sixtieth of a second a frame, a frame each time the page is asked
 // for one. --vs DIR times the game in that folder too (a git worktree of main, say), the two taking turns run by run: the
 // machine's own speed drifts by half over some minutes, so two versions timed one after the other can't be compared.
+//
+// --vs also gives the second folder's frames less the first's as differences between the two runs of each pair, with the error
+// of their mean: a median of runs hides a pause, so for that use --runs 1 and more seeds.
+//
+// --swap DIR [--places 6]: only js/render/chaseGL.js of the two compared, DIR's and this folder's, in one page: at some places along the
+// race the same still frame is drawn over and over, the two files' methods in turns. Nothing is stepped or baked, so it tells a
+// tenth of a millisecond where two runs of a race can't, but says nothing of pauses or of the sprites made.
+// (Two that lay a corner out differently, spriteCorner.js, can't be swapped: tools/pairs.cjs.) It also says whether the two hand the card the very same numbers. globalThis.__here is true while this folder's are in: to see what
+// anything costs at most, in any file, put 'if (globalThis.__here) return;' at its top for a while and run --swap . (a function's own
+// time in --profile can be several times what doing away with it saves: 1.3 ms of push and colorOf cut there were 0.02 ms here).
 //
 // --seeds N: N races (seeds --seed and up), --runs of each, their frames taken together. A bend with the pack bunched makes
 // three times the sprites of one with it strung out, so one race says little about bends. Every run of a seed is the same
@@ -27,7 +38,7 @@
 // sum that always takes 12 ms had a p99 of 15 to 17, so for a change to the slowest frames use --runs 3 --best 1; a pause for
 // garbage that comes in another frame each run is left out by that, too.
 // The first 100 frames have a row of their own (1st), and the row after it is the rest's; under 200 frames there is one row.
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'), { find } = require('./pagekit.cjs');
 const http = require('http'), fs = require('fs'), path = require('path');
 
 const A = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(Boolean).map((s) => { const [k, ...v] = s.trim().split(/\s+/); return [k, v.join(' ')]; }));
@@ -48,8 +59,8 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 let root = roots[0]; // (what the server hands out now)
 const srv = http.createServer((q, s) => {
   let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html';
-  const f = path.join(root, p);
-  if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end(); }
+  const from = /\?swap/.test(q.url) ? path.resolve(opt('swap', '.')) : root, f = path.join(from, p);
+  if (!f.startsWith(from) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end(); }
   s.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(s);
 }).listen(0, '127.0.0.1');
 
@@ -97,12 +108,19 @@ function slowest(P, title, n) {
   const F = fr.slice(-n), top = +opt('profile', 0), sl = [...F].sort((a, b) => b.t - a.t).slice(0, Math.ceil(F.length / 20));
   const sum = (L) => { const self = new Map(), tot = new Map(); for (const f of L) for (const [st, d] of f.s) { self.set(st[0], (self.get(st[0]) ?? 0) + d / L.length); for (const k of new Set(st)) tot.set(k, (tot.get(k) ?? 0) + d / L.length); } return { self, tot }; };
   const a = sum(sl), z = sum(F);
+  // --lines chaseGL.js,chase.js: which lines of those files the samples fell on (all frames), ms a frame
+  if (opt('lines', '')) {
+    const want = opt('lines', '').split(','), L = new Map(), per = P.timeDeltas.reduce((t, d) => t + d, 0) / 1000 / P.samples.length;
+    for (const x of P.nodes) { const f = x.callFrame.url.split('/').pop(); if (want.includes(f)) for (const t of x.positionTicks ?? []) { const k = `${f}:${t.line}`; L.set(k, (L.get(k) ?? 0) + (t.ticks * per) / fr.length); } }
+    const src = {}, text = (k) => { const [f, n] = k.split(':'); src[f] ??= (() => { const u = P.nodes.find((x) => x.callFrame.url.endsWith('/' + f)).callFrame.url; return fs.readFileSync(path.join(root, new URL(u).pathname), 'utf8').split('\n'); })(); return (src[f][n - 1] ?? '').trim().slice(0, 130); };
+    console.log(`-- ${title}, lines: ms a frame\n` + [...L].sort((x, y) => y[1] - x[1]).slice(0, top).map(([k, v]) => `   ${v.toFixed(3)}  ${k}  ${text(k)}`).join('\n'));
+  }
   for (const k of ['self', 'tot']) console.log(`-- ${title}, ${k}: ms a frame, slowest ${sl.length} | all ${F.length}\n` + [...a[k]].sort((x, y) => y[1] - x[1]).slice(0, k === 'tot' ? top * 2 : top).map(([nm, v]) => `   ${v.toFixed(2).padStart(6)} | ${(z[k].get(nm) ?? 0).toFixed(2).padStart(6)}  ${nm}`).join('\n'));
 }
 
 (async () => {
   await new Promise((r) => (srv.listening ? r() : srv.once('listening', r)));
-  const url = `http://127.0.0.1:${srv.address().port}/?film&worker`, all = [], T0 = Date.now();
+  const url = `http://127.0.0.1:${srv.address().port}/?film&worker`, all = [], pairs = new Map(), T0 = Date.now();
   const b = await chromium.launch({ args: ['--enable-precise-memory-info'] });
   console.log(`${roots.map((r, i) => `${roots.length > 1 ? `${'AB'[i]}: ` : ''}${r}`).join('\n')}\n${N} frames each${runs > 1 ? `, each frame the ${+opt('best', 0) ? 'best' : 'median'} of ${runs} runs` : ''}. Page time only (ms); no GPU time.\n`);
   console.log('course    scenario      runners    p50    p95    p99    max   >8ms  | worst: sim  draw   hud  | bakes/f max  tex KB/f max   newTex  draws  tris k  late/f    MB  MB/f');
@@ -118,7 +136,7 @@ function slowest(P, title, n) {
       await pg.addInitScript(patch, seed);
       await pg.addInitScript(([q]) => { for (const [k, v] of Object.entries({ viewPick: 'chase', view: 'chase', quick: q })) localStorage.setItem(`harrier.${k}`, JSON.stringify(v)); }, [{ kind: 'xc', course, ...FIELD[n] }]);
       await pg.goto(url); await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(300);
-      await pg.click('[data-go=quick]'); await pg.waitForSelector(`[data-course=${course}]`, { timeout: 20000 });
+      await pg.click('[data-go=quick]'); await find(pg, course); await pg.waitForSelector(`[data-course=${course}]`, { timeout: 20000 });
       await pg.click(`[data-course=${course}]`);
       const click = (sel) => pg.evaluate(([sel, n]) => { globalThis.__reseed(n); document.querySelector(sel).click(); }, [sel, seed]);
       await click('#q-go'); await pg.waitForSelector('[data-o=go]'); await pg.waitForTimeout(300); await click('[data-o=go]');
@@ -141,7 +159,7 @@ function slowest(P, title, n) {
       for (const s of S) {
         const pc = +opt('profile', 0) ? await pg.context().newCDPSession(pg) : null;
         if (pc) { await pc.send('Profiler.enable'); await pc.send('Profiler.setSamplingInterval', { interval: 100 }); await pc.send('Profiler.start'); }
-        const fr = await pg.evaluate(async ({ at, speed, N }) => {
+        const fr = await pg.evaluate(async ({ at, speed, N, swap, places }) => {
           const S = globalThis.__film.screen, K = globalThis.__K, sc = S.scene, race = S.race, tr = race.track, nap = () => new Promise((r) => requestAnimationFrame(r));
           const f = () => sc.follow ?? race.player, seek = (ok) => { S.state.speed = 1; let n = 0; while (!ok() && !race.done && n++ < 40000) S.filmStep(0.1, true); };
           if (at === 'bend') { // the most the course turns within 40 m, somewhere ahead
@@ -152,6 +170,32 @@ function slowest(P, title, n) {
           } else if (at !== 'start') seek(() => race.t >= at);
           S.state.speed = speed; S.state.autoSlowed = true;
           if (at !== 'start') for (let i = 0; i < 45; i++) { S.filmStep(1 / 60); await nap(); }
+          if (swap) {
+            const old = await import('/js/render/chaseGL.js?swap'), now = await import('/js/render/chaseGL.js'), C = ['RecCtx', 'GroundGL'], out = []; let corners = 0, differ = 0, unsteady = 0;
+            const of = (M) => C.map((k) => Object.getOwnPropertyDescriptors(M[k].prototype)), D = [of(old), of(now)], put = (d) => { globalThis.__here = d === D[1]; C.forEach((k, i) => Object.defineProperties(now[k].prototype, d[i])); };
+            for (let p = 0; p < places; p++) {
+              if (p) for (let i = 0; i < 45; i++) { S.filmStep(1 / 60); await nap(); }
+              const got = [[], []], sent = [[], []], g = sc.chase.glv;
+              for (let i = 0; i < 30; i++) { S.draw(0); await nap(); } // (till the sprites asked for have come)
+              const again = [];
+              for (const [which, to] of [[0, sent[0]], [1, sent[1]], [0, again]]) { // (what each hands the card for the frame: every corner's numbers, and the runs and the box they are drawn in)
+                put(D[which]); for (let i = 0; i < 4; i++) { globalThis.__reseed(i); S.draw(0); }
+                g.flush = function (...a) { if (this.sn) to.push(new Uint8Array(this.sv.buffer.slice(this.sv.byteOffset, this.sv.byteOffset + this.sn * 4)), JSON.stringify([this.runs.map((x) => x.slice(1)), [...this.dirty]])); return now.GroundGL.prototype.flush.apply(this, a); };
+                globalThis.__reseed(9); S.draw(0); delete g.flush;
+              }
+              const [x, y] = sent, eq = (a, b) => (typeof a === 'string' ? a === b : a.length === b?.length && a.every((v, i) => v === b[i]));
+              corners += x.reduce((t, v) => t + (typeof v === 'string' ? 0 : v.length / 24), 0); const same = (p, q) => p.length === q.length && p.every((v, i) => eq(v, q[i]));
+              if (!same(x, again)) unsteady++; else if (!same(x, y)) differ++;
+              for (let r = 0; r < 24; r++) {
+                const which = (r + (r >> 1)) & 1; put(D[which]);
+                const L = []; for (let i = 0; i < 36; i++) { if (i % 6 === 0) await nap(); const t = performance.now(); S.draw(0); if (i >= 12) L.push(performance.now() - t); }
+                L.sort((a, b) => a - b); got[which].push(L[L.length >> 1]);
+              }
+              out.push(got);
+            }
+            put(D[1]);
+            return { swap: out, corners, differ, unsteady };
+          }
           const T = { sim: 0, draw: 0, hud: 0 }, w = {};
           for (const [k, m] of [['sim', 'advance'], ['draw', 'draw'], ['hud', 'hud']]) { w[m] = S[m]; S[m] = function (...a) { const t = performance.now(); w[m].apply(S, a); T[k] += performance.now() - t; }; }
           const R = []; let hits = sc.pp.hits;
@@ -166,7 +210,12 @@ function slowest(P, title, n) {
           }
           for (const m of Object.keys(w)) S[m] = w[m];
           return { R, bend: at === 'bend' ? globalThis.__bend : null };
-        }, { at: s.at, speed: s.speed, N });
+        }, { at: s.at, speed: s.speed, N, swap: 'swap' in A, places: +opt('places', 6) });
+        if (fr.swap) {
+          const M = (v) => v.reduce((t, x) => t + x, 0) / v.length, d = fr.swap.flatMap(([a, b]) => a.map((x, i) => b[i] - x)), m = M(d), e = Math.sqrt(M(d.map((x) => (x - m) ** 2)) / (d.length - 1));
+          console.log(`${course} ${s.k}, a still frame drawn, ms, ${fr.swap.length} places: ${fr.swap.map(([a, b]) => `${M(a).toFixed(2)} > ${M(b).toFixed(2)}`).join(', ')}\n  here less ${opt('swap', '')}: ${m >= 0 ? '+' : ''}${m.toFixed(3)} (error ${e.toFixed(3)}). ${fr.corners} corners sent, ${fr.differ ? `NOT THE SAME at ${fr.differ} places` : 'the same in both to the bit'}${fr.unsteady ? ` (${fr.unsteady} places not counted: the frame didn\'t repeat itself)` : ''}`);
+          continue;
+        }
         if (pc) { slowest((await pc.send('Profiler.stop')).profile, `${course} ${s.k}`, fr.R.length); await pc.detach(); }
         const hp = await pg.context().newCDPSession(pg), use = await hp.send('Runtime.getHeapUsage'); await hp.detach();
         got.get(root + s.k).push({ seed, R: fr.R, mb: (use.backingStorageSize ?? 0) / 1048576 }); s.bend = fr.bend;
@@ -174,6 +223,8 @@ function slowest(P, title, n) {
       if (errs.length) console.log(`PAGE ERRORS (${course}): ${[...new Set(errs)].slice(0, 5).join(' | ')}`);
       await pg.context().close();
     }
+    if ('swap' in A) continue;
+    if (roots.length > 1) for (const s of S) { const [A1, B1] = roots.map((x) => got.get(x + s.k)); pairs.set(`${course} ${s.k}`, A1.map((x, i) => [x, B1[i]].map((y) => Object.assign(y.R, { mb: y.mb })))); }
     for (const s of S) for (const [ri, from] of roots.entries()) {
       const ALL = []; // (each race's frames, each the median of its runs, one race after another; i: which of its race's)
       for (let sd = seed0; sd < seed0 + seeds; sd++) {
@@ -199,6 +250,13 @@ function slowest(P, title, n) {
         for (const x of W.slice(0, nWorst)) console.log(`      ${x.ms.toFixed(1)} ms: sim ${x.sim.toFixed(1)}, draw ${x.draw.toFixed(1)} (sprites ${x.bt.toFixed(1)}), hud ${x.hud.toFixed(1)}; ${x.bakes} bakes, ${x.tex} uploads ${(x.texB / 1024).toFixed(0)} KB (palette ${(x.lut / 1024).toFixed(0)}), ${x.newTex} new textures${x.reset ? ', atlas emptied' : ''}, ${x.draws} draws; frame ${x.i}, ${x.t} s, ${x.s} m`);
       }
     }
+  }
+  // --vs: the second less the first, race by race (the first run of each two, then the next): the mean of those, and its error
+  if ('swap' in A) { await b.close(); srv.close(); return; }
+  if (roots.length > 1) for (const [k, P] of pairs) {
+    const st = (f) => { const d = P.map(([a, b]) => f(b) - f(a)), m = d.reduce((x, y) => x + y, 0) / d.length, v = d.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(1, d.length - 1); return `${m >= 0 ? '+' : ''}${m.toFixed(2)} (error ${d.length > 1 ? Math.sqrt(v / d.length).toFixed(2) : '?'})`; };
+    const mean = (R) => R.reduce((x, y) => x + y.ms, 0) / R.length, top = (R, p) => mean([...R].sort((x, y) => y.ms - x.ms).slice(0, Math.ceil(R.length * p)));
+    console.log(`B less A, ${k}, ${P.length} pairs, ms: all frames ${st(mean)}, slowest 5% ${st((R) => top(R, 0.05))}, slowest 1% ${st((R) => top(R, 0.01))}, middle frame ${st((R) => q(R.map((x) => x.ms), 0.5))}, frames over 8 ms ${st((R) => R.filter((x) => x.ms > 8).length)}; MB ${st((R) => R.mb)}`);
   }
   if (opt('json', '')) fs.writeFileSync(opt('json', ''), JSON.stringify(all));
   console.log(`\n${((Date.now() - T0) / 1000).toFixed(0)} s`);

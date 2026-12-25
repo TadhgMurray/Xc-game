@@ -252,6 +252,22 @@ test('peaking: qualify, and the plan and its one verdict move on to the next rac
   assert.deepEqual(got(), ['state'], 'your own pick stays');
 });
 
+test('peaking: through at State, and it says how State went, once', () => {
+  const c = make({ seed: 1 }), at = (key) => K.current({ ...c, wi: c.sched.findIndex((e) => e.meet?.key === key) }).meet;
+  const season = (state) => { c.history = [['conf', 0.004], ['state', state]].map(([key, form]) => ({ s: c.season, key, form, meet: at(key).name })); };
+  c.qual = {}; season(0.009);
+  const aim = W.aimOf(c);
+  assert.equal(aim, 'state');
+  c.qual = { state: true };
+  assert.equal(W.peakLine(c, at('state')), null);
+  assert.match(W.throughLine(c, at('state'), aim)?.t ?? '', /^You were ready for State, \+0\.9% on the day/);
+  season(-0.004);
+  assert.match(W.throughLine(c, at('state'), aim)?.t ?? '', /^You weren't at your sharpest for State/);
+  assert.equal(W.throughLine(c, at('conf'), aim), null, 'only the race you peaked for');
+  c.qual = { state: false };
+  assert.equal(W.throughLine(c, at('state'), aim), null, 'out at State: the season\'s own verdict says it');
+});
+
 // --- team coaching ----------------------------------------------------------------------
 const dyn = (o = {}) => M.newDynasty({ tier: 'college', sex: 'F', team: COLLEGES[3], build: 'contender', coach: 'Coach Test', ...o });
 

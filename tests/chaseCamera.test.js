@@ -14,6 +14,8 @@ const { COURSES, TRACKS, raceDistance } = await import('../js/data/courses.js');
 const { Race } = await import('../js/sim/race.js');
 const { makeField, scoringFor } = await import('../js/game/fields.js');
 const { ChaseView } = await import('../js/render/chase.js');
+const { VIEW } = await import('../js/render/viewOpts.js');
+const { seeFade } = await import('../js/render/chaseRunner.js');
 const { chasePlan } = await import('../js/render/chasePlan.js');
 const { ovalOf } = await import('../js/data/oval.js');
 const { angDiff, buildPlan } = await import('../js/sim/plan.js');
@@ -130,6 +132,34 @@ test('behind view: the camera runs smoothly from the gun around the sharpest ben
   assert.deepEqual(bad, []);
 });
 
+test('behind view: and with the camera set to high, your runner still whole in the picture', () => {
+  const bad = [];
+  VIEW.high = true;
+  try {
+    for (const id of ['mtsac', 'vcp', 'holmdel', 'crystal']) {
+      const course = COURSES.find((c) => c.id === id);
+      bad.push(...check(course, ['hsB']));
+      const race = raceOn(course, 'hsB'), cv = viewOf(race), f = race.runners[0];
+      for (let k = 0; k < 400; k++) race.step(0.1);
+      cv.sc.follow = f; cv.cs = null; cv.setCamera(1 / FPS); cv.lens(W, Hv);
+      const low = cv.proj(...cv.side(cv.at(f.s), 0), cv.z(f.s)), head = cv.proj(...cv.side(cv.at(f.s), 0), cv.z(f.s) + 1.8);
+      if (!(low.y < Hv && head.y > 0)) bad.push(`${id}: feet at ${low.y.toFixed(0)}, head at ${head.y.toFixed(0)} of ${Hv}`);
+    }
+  } finally { VIEW.high = false; }
+  assert.deepEqual(bad, []);
+});
+
+test('behind view: see-through runners fade in and out softly, and only those in front of yours', () => {
+  const v = { seen: new WeakMap(), focusP: { x: 200, y: 300, k: 60, d: 8 }, sc: {} }, r = {}, dt = 1 / 60;
+  const on = { x: 203, y: 330, k: 80, d: 5 }, beside = { x: 330, y: 330, k: 80, d: 5 }, behind = { x: 200, y: 290, k: 50, d: 9 };
+  assert.equal(seeFade(v, r, beside, dt), 1); assert.equal(seeFade(v, r, behind, dt), 1);
+  let was = 1;
+  for (let k = 0; k < 90; k++) { const a = seeFade(v, r, on, dt); assert.ok(a <= was && was - a < 0.05, `a jump from ${was} to ${a}`); was = a; }
+  assert.ok(was > 0.3 && was < 0.42, `${was}`);
+  for (let k = 0; k < 120; k++) { const a = seeFade(v, r, beside, dt); assert.ok(a >= was && a - was < 0.05); was = a; }
+  assert.equal(was, 1);
+});
+
 test('behind view: the camera runs smoothly from the gun, every track', () => {
   const bad = [];
   for (const course of TRACKS) bad.push(...check(course, ['colM'], 'start'));
@@ -170,6 +200,28 @@ test('behind view: every point of a cross country course is drawn where the cour
       }
       assert.ok(far < 15 + gap / 2, `${name}: drawn ${far.toFixed(0)} m from its place at ${at} m of the lap`);
       assert.ok(Math.abs(len - L) < L * 0.035, `${name}: a lap of ${L} m drawn ${len.toFixed(0)} m long`);
+    }
+  }
+});
+
+test('behind view: the camera is never nearer the runner than 6.8 m around a bend, from either edge of every cross country course, comes to that smoothly and only ever straight back; tracks are as they were', () => {
+  for (const course of [...COURSES, ...TRACKS]) {
+    const race = raceOn(course, 'hsB'), cv = viewOf(race), tr = race.track, f = race.runners[0];
+    cv.sc.follow = f;
+    for (const k of [0.06, 0.5, 0.94]) {
+      let last = null, step = 0; // how fast it closes in on them, m a meter run
+      for (let s = 12; s < tr.D - 1; s += 0.25) {
+        f.s = s; f.v = 5; f.l = f.vl = tr.widthAt(s) * k; cv.setCamera(0.05);
+        const [x, y] = cv.side(cv.at(s), cv.lat), [ux, uy] = cv.side(cv.at(s - 7.5), cv.lat), at = `${course.id} at ${s} m, ${k} across`;
+        const d = Math.hypot(cv.cam.x - x, cv.cam.y - y), was = Math.hypot(ux - x, uy - y);
+        if (course.track) { assert.ok(Math.abs(d - was) < 1e-6, at); continue; }
+        assert.ok(d > 6.7999 && d >= was - 1e-6, `${at}: ${d.toFixed(2)} m off`);
+        if (was >= 7.4) assert.ok(d - was < 1e-6, `${at}: moved, though far enough off`);
+        else if (was >= 6.8) assert.ok(d - was < 0.151, `${at}: moved ${(d - was).toFixed(2)} m`);
+        if (was > 0.1) assert.ok(Math.abs(angDiff(Math.atan2(cv.cam.y - y, cv.cam.x - x), Math.atan2(uy - y, ux - x))) < 1e-6, `${at}: seen from another side`);
+        if (last) { const v = d - last.d, w = was - last.was; if (last.v != null) step = Math.max(step, Math.abs(v - last.v) - Math.abs(w - last.w)); last = { d, was, v, w }; } else last = { d, was };
+      }
+      assert.ok(step < 0.05, `${course.id}, ${k} across: it stops with a jolt, ${step.toFixed(3)}`);
     }
   }
 });

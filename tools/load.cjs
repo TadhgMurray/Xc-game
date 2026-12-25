@@ -10,7 +10,7 @@
 // worker, so what the workers make comes sooner here than on a phone that slow. The GPU's drawing isn't made (perf.cjs).
 // course>sheet: the click to the start sheet up; >warm: to the view ready; >gun: to the race off (the 3, 2, 1 is 1.95 s of it).
 const { chromium } = require('playwright');
-const { opt, serve, patch, q, sums } = require('./pagekit.cjs');
+const { opt, serve, patch, q, sums, find } = require('./pagekit.cjs');
 (async () => {
   const S = await serve(opt('root', 'dist'), { mbps: +opt('mbps', 0), rtt: +opt('rtt', 0) }), b = await chromium.launch();
   const cpus = opt('cpu', '4').split(',').map(Number), views = opt('view', 'chase').split(','), runs = +opt('runs', 1), after = +opt('after', 20) * 1000, top = +opt('profile', 0);
@@ -36,7 +36,7 @@ const { opt, serve, patch, q, sums } = require('./pagekit.cjs');
     S.log.length = 0;
     await pg.goto(S.url); await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(1200);
     const n0 = S.log.length;
-    await pg.click('[data-go=quick]'); await pg.waitForSelector(`[data-course=${course}]`); await pg.waitForTimeout(1500);
+    await pg.click('[data-go=quick]'); await find(pg, course); await pg.waitForSelector(`[data-course=${course}]`); await pg.waitForTimeout(1500);
     const n1 = S.log.length;
     const cdp = await pg.context().newCDPSession(pg);
     if (top) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 250 }); await cdp.send('Profiler.start'); }
