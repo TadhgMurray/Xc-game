@@ -21,6 +21,7 @@ import { ROPE, inF } from './chaseProps.js';
 import { mtsacFenced, mtsacTrails, coursePaint, stadiumInfield } from './mtsacProps.js';
 import { lidarOf } from './lidar.js';
 import { Traffic, BOX } from './chaseRoads.js';
+import { joined, meshOfSteps } from './solids.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
 import { GroundHide, sideOf } from './groundHide.js';
 import { job, wait, WAIT } from './buildPool.js';
@@ -1199,8 +1200,7 @@ export class GroundGL {
     const v = this.v, sc = v.sc, th = sc.theme, G = /** @type {any} */ (v.gnd);
     // (the worker's jobs first (buildJobs.js), so it works on them while the page makes the rest: how near the ground's
     // corners are to the course, the roads and buildings around it (OpenStreetMap), the trees)
-    const nearJ = this.nearJob(), osm = lidarOf(sc.course.id)?.osm;
-    const osmJ = osm ? this.job('osmGeom', [osm, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }]) : null;
+    const nearJ = this.nearJob(), osmJ = this.osmJob();
     const Lp = lidarOf(sc.course.id), im = Lp?.photo, noPhoto = !im || /** @type {any} */ (globalThis).__noPhoto;
     if (!noPhoto) yield* this.photoTintSteps(); // (first: photoPix, for the trees, changes it)
     const treeJ = yield* this.treeJob();
@@ -1242,14 +1242,13 @@ export class GroundGL {
       // and went, and a good part of the triangles drawn; so drawn only nearer than that)
       if (R.paint.I.length) this.meshes.push({ ...yield* this.meshSteps(R.paint.V, R.paint.I, none, [0.0026, 0.045]), near: 260 });
       yield;
-      // (each a closed box wound outward but for its foot, under the ground: its far sides never show)
+      // (each closed, wound outward: its far sides never show; and the bridges the roads are on)
+      if (R.held.I.length) this.meshes.push({ ...yield* this.meshSteps(R.held.V, R.held.I, none, [0, 0]), solid: true, near: 650 });
       if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: 550 });
-      if (R.lanes.length) this.traffic = this.trafficMesh(new Traffic(R.lanes));
+      if (R.lanes.length) { const clear = v.clearOf(); this.traffic = this.trafficMesh(new Traffic(R.lanes, (x, y) => !clear(x, y, 0.8))); }
     }
     for (const m of treeMeshes) this.meshes.push(m);
-    const rails = yield* this.railMesh(tex.grit);
-    if (rails) this.meshes.push(rails);
-    yield;
+    yield* this.structMesh(tex.grit); // the stands, bridges, buildings, tents
     const rope = yield* this.ropeMesh([tex.verge, tex.verge, tex.verge, tex.verge]);
     if (rope) this.meshes.push(rope);
     yield;
@@ -1461,6 +1460,13 @@ export class GroundGL {
     // (by lap meters, as X and Y are: a race can start partway around the lap)
     for (let p = 0; p < v.lap; p++) wd[p] = v.terrL[p] === 'woods' ? 1 : 0;
     return this.job('nearField', [{ X: v.X, Y: v.Y, hwL: v.hwL, lap: v.lap, wd }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny }]);
+  }
+
+  /** the roads, water and houses around the course (OpenStreetMap; its houses, those clear of the course) on the ground as
+   * drawn: the job (buildJobs.js osmGeom), or null where there are none */
+  osmJob() {
+    const v = this.v, G = /** @type {Ground} */ (v.gnd), osm = lidarOf(v.sc.course.id)?.osm;
+    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }]) : null;
   }
 
   /** the field's color at a world point, d meters from the course's edge, w of it woods @param {number} x
@@ -1795,37 +1801,19 @@ export class GroundGL {
   }
 
   /**
-   * A bridge's curbs, posts and rails, either side. @param {WebGLTexture} grit
+   * All that is built on the course (structures.js), as closed solids wound outward, so the card skips their far sides:
+   * their walls and roofs seen from afar, their rails, seats and people from near. Made once and never touched again.
+   * @param {WebGLTexture} grit @returns {Generator<unknown, void>}
    */
-  *railMesh(grit) {
-    const v = this.v, tr = v.sc.track, G = /** @type {Ground} */ (v.gnd), bridges = tr.features.filter((f) => f.type === 'bridge');
-    if (!bridges.length) return null;
-    /** @type {number[]} */ const V = [];
-    /** @type {number[]} */ const I = [];
-    const curb = rgb('#b5b3aa'), rail = rgb('#33403b');
-    /** a quad from four world points @param {number[][]} P @param {number[]} c */
-    const quad = (P, c) => {
-      const b = V.length / 13;
-      for (const [x, y, z] of P) V.push(x, y, z, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1);
-      I.push(b, b + 1, b + 2, b, b + 2, b + 3);
-    };
-    /** @param {number} s @param {number} off @param {number} h */
-    const at = (s, off, h) => { const [x, y] = v.side(v.at(s), off); return [x, y, groundZ(G, x, y) + h]; };
-    for (const f of bridges) {
-      const len = /** @type {number} */ (f.len ?? 0);
-      for (const side of [-1, 1]) {
-        for (let s = f.at; s < f.at + len; s += 1) {
-          const e = Math.min(f.at + len, s + 1), o0 = side * v.hw(s), o1 = side * v.hw(e);
-          quad([at(s, o0, 0), at(e, o1, 0), at(e, o1, 0.22), at(s, o0, 0.22)], curb);
-          for (const [h, w] of [[1.1, 0.07], [0.62, 0.035]]) quad([at(s, o0, h - w / 2), at(e, o1, h - w / 2), at(e, o1, h + w / 2), at(s, o0, h + w / 2)], rail);
-        }
-        for (let s = Math.ceil(f.at / 2.5) * 2.5; s <= f.at + len; s += 2.5) {
-          const o = side * v.hw(s);
-          quad([at(s, o - 0.03, 0.2), at(s, o + 0.03, 0.2), at(s, o + 0.03, 1.12), at(s, o - 0.03, 1.12)], rail);
-        }
-      }
+  *structMesh(grit) {
+    const L = this.v.structs ?? [];
+    if (!L.length) return;
+    for (const fine of [false, true]) {
+      const P = this.v.structM, M = P?.M[+fine] ?? null, rest = yield* meshOfSteps(M ? L.slice(P?.n) : L, fine), { V, I } = M ? joined(M, rest) : rest;
+      yield;
+      if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: fine ? 190 : 1600 });
+      yield;
     }
-    return yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), [grit, grit, grit, grit], [0, 0]);
   }
 
   /**

@@ -231,6 +231,8 @@ await import('./myCoach.test.js');
 await import('./racePlan.test.js');
 await import('./guillotine.test.js');
 await import('./guillotineNet.test.js');
+// what is built on the courses: closed on every side, on the ground, joined to what it leads to (tools/structures.mjs)
+await import('./structures.test.js');
 // your rival in a race (game/raceRival.js)
 await import('./raceRival.test.js');
 // small targets in a race (game/targets.js)
