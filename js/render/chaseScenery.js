@@ -17,7 +17,7 @@ import { PxBatch, pxChaseStrip, rnd as H1 } from './pixelGround.js';
 import { cached, lookKey } from './bakeCache.js';
 import { AUTUMN, TP, TPPM, makeTiles, skyPanoSteps, lines, treeSprites, treeSpriteSteps } from './chaseBaked.js';
 import { thing, barrier, startArch } from './chaseProps.js';
-import { courseClearGrid } from './sceneryShared.js';
+import { SIDE, courseClearGrid } from './sceneryShared.js';
 import { aerialWorld, pavedGround } from './aerialWorld.js';
 /** @type {WeakMap<object, Vec3[] & { z?: number, cv?: object }>} a tree's shade on the ground */
 const SHADE = new WeakMap();
@@ -124,6 +124,8 @@ export function raceDayLayout(g) {
   return things;
 }
 
+/** how far toward the lens from a tuft it is looked for a bush (hidByScrub), meters */
+const SCRUB_AT = [0.8, 1.6, 2.6, 4];
 export class ChaseScenery {
   /** @type {Weather | undefined} */ wxs = undefined;
   /** @type {((s: number, off: number, x: number, y: number, k: number) => void) | undefined} each grass tuft's spot and
@@ -178,7 +180,10 @@ export class ChaseScenery {
    */
   basis(s, off, near = NEAR_BASIS) {
     const cv = this.cv, A = cv.at(s), B = cv.at(s + 1), z0 = cv.z(s), z1 = cv.z(s + 1);
-    const [x0, y0] = cv.side(A, off), [x1, y1] = cv.side(A, off + 1), [x2, y2] = cv.side(B, off), land = !!cv.terrain, hA = land ? cv.hw(s) : 0;
+    cv.sideTo(A, off); const x0 = SIDE[0], y0 = SIDE[1];
+    cv.sideTo(A, off + 1); const x1 = SIDE[0], y1 = SIDE[1];
+    cv.sideTo(B, off); const x2 = SIDE[0], y2 = SIDE[1];
+    const land = !!cv.terrain, hA = land ? cv.hw(s) : 0;
     // on the ground as it is drawn there (fieldZ): at the course's own height, a tuft beside it across a hillside hung
     // in the air over the downhill side
     const p = cv.proj(x0, y0, cv.fieldZ(x0, y0, z0, off, hA)); if (!p || p.d < near) return null;
@@ -832,12 +837,15 @@ export class ChaseScenery {
    * the line from the lens to the tuft's top where it stands). @param {number} s @param {number} off @param {number} th
    */
   hidByScrub(s, off, th) {
-    const cv = this.cv, [x, y] = cv.side(cv.at(s), off);
+    const cv = this.cv;
+    cv.sideTo(cv.at(s), off);
+    const x = SIDE[0], y = SIDE[1];
     if (cv.scrubAt(x, y) > 0) return true;
     const c = cv.cam, dx = c.x - x, dy = c.y - y, D = Math.hypot(dx, dy);
     if (D < 1.5) return false;
     const camH = Math.max(0.5, c.z - cv.z(s)), ux = dx / D, uy = dy / D;
-    for (const a of [0.8, 1.6, 2.6, 4]) {
+    for (let i = 0; i < 4; i++) {
+      const a = SCRUB_AT[i];
       if (a >= D - 0.5) break;
       const h = cv.scrubAt(x + ux * a, y + uy * a);
       if (h > 0 && h > th + (camH - th) * (a / D)) return true;

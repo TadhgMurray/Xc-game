@@ -5,6 +5,7 @@
 import { clamp, shade } from '../util.js';
 
 export const TAU = Math.PI * 2;
+/** where a point across the course is (ChaseView.sideTo): x, y */ export const SIDE = new Float64Array(2);
 export const AUTUMN = ['#c8641e', '#d98b2b', '#b8452a', '#e2b13c', '#8a8f3a', '#a8662a', '#c97a2c'];
 
 /**
