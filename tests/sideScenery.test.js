@@ -14,7 +14,7 @@ function fakeScene({ D = 5000, us = false, crowd = 3, runners = [] } = {}) {
     course: { name: 'Test Park', weather: 'overcast' },
     theme: { crowd },
     topDepth: 11.6,
-    track: { D, grade, idx: (s) => Math.round(s), widthAt: () => 8 },
+    track: { D, grade, idx: (s) => Math.round(s), lapPos: (s) => s, widthAt: () => 8 },
     race: { runners },
     side: { us, teams: [{ colors: ['#123456', '#ffffff'] }] },
     inWoods: () => false,
