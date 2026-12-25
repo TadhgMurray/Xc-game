@@ -51,8 +51,15 @@ function dialSpeed(P, ref) {
 
 /** @type {WeakMap<HTMLElement, Record<string, string>>} what playerHud last wrote, by the console's status line (made again with the console) */
 const memo = new WeakMap();
-/** The gauge, the tank, the status line and the buttons. @param {Ctx} c @param {Runner} P @param {HTMLElement} root */
-export function playerHud(c, P, root) {
+/** what a press changes, and what can't wait to be said, as a number: another one, and the words are written at once @param {Runner} P */
+export function pressed(P) {
+  const k = ctrlOf(P);
+  return (k.follow ? 1 : 0) + (k.auto ? 2 : 0) + (k.surge ? 4 : 0) + (k.kick ? 8 : 0) + (k.touched ? 16 : 0) + (k.letgo ? 32 : 0) + (P.done ? 64 : 0)
+    + (P.fall ? 128 : 0) + (P.cover ? 256 : 0) + (P.dipAt != null ? 512 : 0) + (P.calls?.length ?? 0) * 1024;
+}
+/** The gauge, the tank, the status line and the buttons. @param {Ctx} c @param {Runner} P @param {HTMLElement} root
+ * @param {boolean} [words] false: only what moves, and a jump to time (raceScreen.js hudTurn) */
+export function playerHud(c, P, root, words = true) {
   const { race } = c, cs = race.csNow(P);
   const ref = race.effortRef(P); // a relay's 400 or 800 leg: % of the leg's even pace
   const sus = race.sustainable(P) / ref, eff = dialSpeed(P, ref) / ref;
@@ -63,10 +70,14 @@ export function playerHud(c, P, root) {
     if (m[k] !== v) { m[k] = v; f(v); } };
   const g = P.w / P.ph.dprime, bars = barsOf(st.parentElement ?? root), { tank } = bars;
   bars.set(pos(eff), pos(sus), clamp(g, 0, 1));
+  c.state.contact = c.state.contact * 0.85 + (P.contact ?? 0) * 0.15;
+  const cue = jumpCue(race, P, c.state.speed);
+  if (!words && !cue && !m.cue) return;
+  m.cue = cue ? '1' : ''; // (and once more when it has gone)
   put('eff', effPct(eff), (v) => { setText($('#c-eff', root), v); });
   tank.classList.toggle('low', g < 0.35); tank.classList.toggle('empty', g < 0.08);
   put('gas', Math.round(g * 100) + '%', (v) => { setText($('#c-gas', root), v); });
-  groundButton(root, jumpCue(race, P, c.state.speed), race, P, c.state.speed);
+  groundButton(root, cue, race, P, c.state.speed);
   callButtons(root, race, P);
   put('status', statusHtml(status(c, P, cs)), (v) => { setHtml(st, v); });
   const k = ctrlOf(P), dipNow = !P.done && race.D - P.s < DIP_M && P.dipAt == null;
@@ -126,7 +137,6 @@ function jumpOrTarget(c, P, st) {
 /** down, crowded, or the start @param {Ctx} c @param {Runner} P @param {boolean} autoStart */
 function trouble(c, P, autoStart) {
   const { state } = c, st = [];
-  state.contact = state.contact * 0.85 + (P.contact ?? 0) * 0.15;
   if (P.fall) st.push('<span class="warn">Down, getting back up</span>');
   else if (steady(P, 'contact', c.assist !== 'none' && state.contact > 0.12, c.race.t, state.speed)) st.push('<span class="warn">Tight in here, find room</span>');
   if (autoStart && !startOver(c, P)) st.push('<span class="kick">Get out fast</span>');

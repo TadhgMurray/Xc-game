@@ -88,6 +88,11 @@ test('team careers: a meet run on one device is recorded the same by every membe
   const race = TC.simulate(st.def, inp);
   const sheet = TC.sheetFrom(st.def, inp, race);
   assert.equal(sheet.of, race.runners.length);
+  // run a slice at a time, as the race day page does (js/ui/teamLive.js simulateNow), it is the same race
+  const cut = TC.computerRace(st.def, inp);
+  for (const g = cut.endSteps(0.25); !g.next().done;);
+  assert.deepEqual(TC.sheetFrom(st.def, inp, cut), sheet);
+  assert.deepEqual(cut.runners.map((r) => [r.time, r.place, r.s, r.l]), race.runners.map((r) => [r.time, r.place, r.s, r.l]));
   assert.ok(sheet.m.ua && sheet.m.ub && sheet.tp >= 1);
   // the same inputs make the same race on any device
   assert.equal(raceCheck(TC.buildTeamRace(st.def, TC.cleanInputs(wire(inp)))), raceCheck(race));

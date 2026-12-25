@@ -163,6 +163,25 @@ export function* groundTiles(sc) {
 /** tufts()'s bases, kept from row to row @type {Basis} */ const MID = { x: 0.5, y: 0.5, ux: 0.5, uy: 0.5, vx: 0.5, vy: 0.5, d: 0.5, k: 0.5, s: 0.5, off: 0.5 };
 /** @type {Basis} */ const MID2 = { ...MID };
 const VY = new Float64Array(3);
+/**
+ * Which of a row's tufts are drawn when it is seen k big (keep: how thick they stand at that size), by where each starts in V, in
+ * V's order: kept until one more would be, since most of a far row's are not. @param {TuftRow} T
+ * @param {number} k @param {number} keep @returns {number[]}
+ */
+export function tuftsSeen(T, k, keep) {
+  if (k >= T.at && k < T.nextK && keep >= T.keep && keep < T.nextKeep) return T.L;
+  const { V, L } = T;
+  let c = 0, nk = Infinity, nq = Infinity;
+  for (let q = 0, o = 0; q < T.n; q++, o += TUFT) {
+    const v = V[o];
+    if (v > keep) { if (v < nq) nq = v; continue; }
+    if (v >= 0 && keep <= 0) { nq = Number.MIN_VALUE; continue; }
+    if (k < V[o + 1]) { if (V[o + 1] < nk) nk = V[o + 1]; continue; }
+    L[c++] = o;
+  }
+  L.length = c; T.at = k; T.keep = keep; T.nextK = nk; T.nextKeep = nq;
+  return L;
+}
 /** how far toward the lens from a tuft it is looked for a bush (hidByScrub), meters */
 const SCRUB_AT = [0.8, 1.6, 2.6, 4];
 export class ChaseScenery {
@@ -237,6 +256,28 @@ export class ChaseScenery {
     out.x = x; out.y = y; out.ux = ux; out.uy = uy; out.vx = vx; out.vy = vy; out.d = d; out.k = k; out.s = s; out.off = off;
     return out;
   }
+  /** basis(m, off, 0.4, out)'s d, k and vy (the rest left as it was), for the tufts' rows: left, middle and right of each
+   * (g 0, 1, 2), its points on the ground kept while the row is near @param {number} m @param {number} g @param {number} off
+   * @param {Basis} out @returns {Basis | null} */
+  rowBasis(m, g, off, out) {
+    const cv = this.cv, K = (this._rowAt ??= { G: null, T: null, P: new Float64Array(256 * 3 * 10).fill(NaN) }), P = K.P, o = ((m & 255) * 3 + g) * 10;
+    if (K.G !== cv.gnd || K.T !== cv.terrain) { K.G = cv.gnd; K.T = cv.terrain; P.fill(NaN); }
+    if (P[o] !== m) {
+      const A = cv.at(m), B = cv.at(m + 1), z0 = cv.z(m), z1 = cv.z(m + 1), land = !!cv.terrain, hA = land ? cv.hw(m) : 0;
+      P[o] = m;
+      for (let i = 0; i < 3; i++) {
+        const f = i === 1 ? off + 1 : off, q = o + 1 + i * 3;
+        cv.sideTo(i === 2 ? B : A, f); const x = SIDE[0], y = SIDE[1];
+        P[q] = x; P[q + 1] = y; P[q + 2] = cv.fieldZ(x, y, i === 2 ? z1 : z0, f, i === 2 && land ? cv.hw(m + 1) : hA);
+      }
+    }
+    if (!cv.projTo(P[o + 1], P[o + 2], P[o + 3]) || PROJ[2] < 0.4) return null;
+    const y = PROJ[1], d = PROJ[2], k = PROJ[3];
+    if (!cv.projTo(P[o + 4], P[o + 5], P[o + 6]) || !cv.projTo(P[o + 7], P[o + 8], P[o + 9])) return null;
+    out.vy = PROJ[1] - y; out.d = d; out.k = k;
+    return out;
+  }
+  /** @type {{ G: any, T: any, P: Float64Array } | undefined} */ _rowAt;
   /** the ground at s, off m across, as it is drawn (as basis() puts it) @param {number} s @param {number} off
    * @returns {[number, number, number]} */
   groundXYZ(s, off) {
@@ -813,19 +854,18 @@ export class ChaseScenery {
     // from just behind the lens (looking down a hill or around a bend, ground a meter or two ahead is well up the
     // picture at the sides): each tuft is kept or dropped by where it lands, not by its row
     for (let m = Math.ceil(cs - 2); m < cs + 80; m++) {
-      const mid = this.basis(m, 0, 0.4, MID);
+      const mid = this.rowBasis(m, 1, 0, MID);
       if (!mid || mid.k < 1.2) continue;
       const keep = clamp((mid.k - 4) / (real ? 30 : 45), 0, 1);
       if (keep <= 0 && !th.dry) continue;
       const i = tr.idx(clamp(m, 0, D - 1)), onT = m > D - 1 && tr.terr[i] !== 'track' ? 'grass' : tr.terr[i];
       if (keep <= 0 && (onT === 'track' || onT === 'paved')) continue;
-      const cy = clipY(m), { V, B, n } = this.tuftRow(m, onT);
+      const cy = clipY(m), T = this.tuftRow(m, onT), { V, B } = T, L = tuftsSeen(T, mid.k, keep), n = L.length;
       lw = Math.max(1, 0.013 * mid.k);
       /** how steeply the ground is seen left, middle and right, where something needs it (NaN: not asked yet) */
       const vy = VY; vy[0] = NaN; vy[1] = mid.vy; vy[2] = NaN;
       for (let q = 0; q < n; q++) {
-        const o = q * TUFT;
-        if (V[o] > keep || (V[o] >= 0 && keep <= 0) || mid.k < V[o + 1]) continue;
+        const o = L[q];
         // (cv.proj, worked in place)
         const dx = V[o + 2] - camX, dy = V[o + 3] - camY, dz = V[o + 4] - camZ, fwd = dx * cy_ + dy * sy_, d = fwd * cp_ - dz * sp_;
         if (d < NEAR) continue;
@@ -836,17 +876,17 @@ export class ChaseScenery {
         const k = F / d, kind = V[o + 5], path = P[kind];
         this.probe?.(m + V[o + 9], V[o + 12], x, y, k); // (tools/groundcheck.mjs: where each lands, against the ground drawn there)
         if (kind < 4) { // blades (V + 6: how tall, B: each blade's lean, twice, and its top)
-          const kt = k * V[o + 7], L = V[o + 6] * kt, nb = V[o + 14];
+          const kt = k * V[o + 7], H = V[o + 6] * kt, nb = V[o + 14];
           let e = V[o + 13];
           for (let j = 0; j < nb; j++, e += 3) {
-            const lean = B[e] * L * 0.7 + B[e + 1] * L * 0.3, bx = x + (j - nb / 2) * 0.012 * kt;
+            const lean = B[e] * H * 0.7 + B[e + 1] * H * 0.3, bx = x + (j - nb / 2) * 0.012 * kt;
             path.moveTo(bx, y);
-            path.quadraticCurveTo(bx + lean * 0.3, y - L * 0.6, bx + lean, y - L * B[e + 2]);
+            path.quadraticCurveTo(bx + lean * 0.3, y - H * 0.6, bx + lean, y - H * B[e + 2]);
           }
           continue;
         }
         const g = V[o + 10], r = V[o + 6] * k;
-        if (Number.isNaN(vy[g])) vy[g] = (this.basis(m, (g - 1) * (cv.hw(m) + 3), 0.4, MID2) ?? mid).vy;
+        if (Number.isNaN(vy[g])) vy[g] = (this.rowBasis(m, g, (g - 1) * (cv.hw(m) + 3), MID2) ?? mid).vy;
         const v = vy[g];
         if (kind < 7) { // a leaf (filled, so closed without saying so: closePath was a tenth of the whole frame's time)
           const e = V[o + 13], ca = B[e] * r, sa = B[e + 1] * r, sq = clamp(Math.abs(v) / Math.max(1, k) * 2, 0.35, 0.8);
@@ -876,7 +916,7 @@ export class ChaseScenery {
   *tuftSteps() {
     const cv = this.cv, th = this.th, cs = cv.cs ?? 0, D = this.sc.track.D, tr = this.sc.track;
     for (let m = Math.ceil(cs - 2); m < cs + 80; m++) {
-      const mid = this.basis(m, 0, 0.4, MID);
+      const mid = this.rowBasis(m, 1, 0, MID);
       if (!mid || mid.k < 1.2 || (!th.dry && mid.k <= 4)) continue;
       const i = tr.idx(clamp(m, 0, D - 1)), onT = m > D - 1 && tr.terr[i] !== 'track' ? 'grass' : tr.terr[i];
       if (mid.k <= 4 && (onT === 'track' || onT === 'paved')) continue;
@@ -897,8 +937,8 @@ export class ChaseScenery {
     const hw = cv.hw(m), aw = this.aerial, at = aw ? cv.at(m) : null;
     // (in the lists of the row that was here before: new ones for the rows coming into view, a few kilobytes each and
     // kept for seconds, were the most of what the collector's long pauses had to clear)
-    /** @type {TuftRow} */ const T = had ?? { m, V: [], B: [], n: 0, nb: 0 };
-    T.m = m; T.n = 0; T.nb = 0;
+    /** @type {TuftRow} */ const T = had ?? { m, V: [], B: [], n: 0, nb: 0, L: [], at: NaN, keep: 0, nextK: 0, nextKeep: 0 };
+    T.m = m; T.n = 0; T.nb = 0; T.at = NaN;
     // what the land is beside the course there (a venue's aerial): no straw on a road, a parking lot or a lawn
     const land = at && aw ? (/** @type {number} */ off) => { const [x, y] = cv.side(at, off); return aw.kindM(x, y); } : undefined;
     const lo = -(hw + 6), hi = hw + 6;
@@ -912,6 +952,28 @@ export class ChaseScenery {
     }
     return (K.R[m & 255] = T);
   }
+  /** whether any scrub is within reach of hidByScrub() from (x, y): looked for in blocks of 4 m by 4, each asked once
+   * @param {number} x @param {number} y */
+  scrubNear(x, y) {
+    const S = this.cv.scrub;
+    if (!S) return false;
+    let N = this._scrubN;
+    const w = (S.nx >> 2) + 1, h = (S.ny >> 2) + 1;
+    if (!N || N.S !== S) N = this._scrubN = { S, on: new Uint8Array(w * h) }; // (0: not asked, 1: none, 2: some)
+    const i0 = Math.max(0, Math.floor(x - S.x0 - 4.01) >> 2), i1 = Math.min(w - 1, Math.floor(x - S.x0 + 4.01) >> 2);
+    const j0 = Math.max(0, Math.floor(y - S.y0 - 4.01) >> 2), j1 = Math.min(h - 1, Math.floor(y - S.y0 + 4.01) >> 2);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      let q = N.on[j * w + i];
+      if (!q) {
+        q = 1;
+        for (let b = j * 4; b < Math.min(S.ny, j * 4 + 4); b++) for (let a = i * 4; a < Math.min(S.nx, i * 4 + 4); a++) if (S.H[b * S.nx + a] > 0) q = 2;
+        N.on[j * w + i] = q;
+      }
+      if (q === 2) return true;
+    }
+    return false;
+  }
+  /** @type {{ S: any, on: Uint8Array } | undefined} */ _scrubN;
   /**
    * Whether a tuft at (x, y), where the course is zs high, is in a bush or behind one from the lens (a bush taller than
    * the line from the lens to the tuft's top where it stands). (Its place as tuft() worked it out: worked out again
@@ -977,7 +1039,7 @@ export class ChaseScenery {
     if (trackAt(cv, x, y) === 'track' || onGround(cv, x, y)) { T.nb = b0; return; } // (nor on the rest of a running track)
     const V = T.V, o = T.n++ * TUFT;
     V[o] = keep; V[o + 1] = minK; V[o + 2] = x; V[o + 3] = y; V[o + 4] = z; V[o + 5] = kind; V[o + 6] = size; V[o + 7] = tall;
-    V[o + 8] = scrub; V[o + 9] = dv; V[o + 10] = i; V[o + 11] = cv.z(s); V[o + 12] = off; V[o + 13] = b0; V[o + 14] = nb;
+    V[o + 8] = scrub && this.scrubNear(x, y) ? scrub : 0; V[o + 9] = dv; V[o + 10] = i; V[o + 11] = cv.z(s); V[o + 12] = off; V[o + 13] = b0; V[o + 14] = nb;
   }
 }
 /**
@@ -986,7 +1048,8 @@ export class ChaseScenery {
  * 4 to 6 a leaf by color, 7, 8 a clod, a stone), its size, how tall the grass is, how tall for the scrub to hide it (0:
  * no scrub), how far into the meter, which side of the course (0, 1, 2), how high the course is there, how far
  * across, and its shape: where in B it starts, and how many blades. (The lists may be longer than what is in them.)
- * @typedef {{ m: number, V: number[], B: number[], n: number, nb: number }} TuftRow
+ * @typedef {{ m: number, V: number[], B: number[], n: number, nb: number, L: number[], at: number, keep: number,
+ *   nextK: number, nextKeep: number }} TuftRow (L to nextKeep: tuftsSeen's)
  */
 const TUFT = 15, STEP = [0, 35, 80, 150], NEAR = 0.35; // (NEAR: chase.js's)
 /** about how tall a tuft stands (m), for whether a bush hides it @param {any} th @param {boolean} on @param {string} onT

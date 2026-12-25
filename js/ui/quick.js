@@ -113,8 +113,11 @@ const paintCourseThumbs = () => {
   /** @type {HTMLElement[]} */ const rateQueue = [];
   let rateTimer = 0;
   /** the one being worked out @type {{ el: HTMLElement, g: ReturnType<typeof cardRatingSteps> } | null} */ let rating = null;
+  // (none of it under a race: the first cards' ratings took a third of its first seconds, for a page nobody could see)
+  const away = () => !$('#scr-page').classList.contains('on');
   const pumpRates = () => {
     rateTimer = 0;
+    if (away() && cvs[0]?.isConnected) { rateTimer = window.setTimeout(pumpRates, 500); return; }
     const t0 = performance.now();
     while ((rating || rateQueue.length) && performance.now() - t0 < 8) {
       if (!rating) {
@@ -130,7 +133,7 @@ const paintCourseThumbs = () => {
   };
   /** maps to paint, one a task, so the page is up first and stays live @type {(() => void)[]} */ const mapQueue = [];
   let mapTimer = 0;
-  const pumpMaps = () => { mapTimer = 0; mapQueue.shift()?.(); if (mapQueue.length) mapTimer = window.setTimeout(pumpMaps, 0); };
+  const pumpMaps = () => { mapTimer = 0; if (away() && cvs[0]?.isConnected) { mapTimer = window.setTimeout(pumpMaps, 500); return; } mapQueue.shift()?.(); if (mapQueue.length) mapTimer = window.setTimeout(pumpMaps, 0); };
   const mapLater = (/** @type {() => void} */ f) => { mapQueue.push(f); if (!mapTimer) mapTimer = window.setTimeout(pumpMaps, 0); };
   const paintOne = (/** @type {HTMLCanvasElement} */ cv) => {
     if (cv.dataset.painted) return true;

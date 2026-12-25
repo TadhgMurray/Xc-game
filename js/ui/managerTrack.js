@@ -129,6 +129,19 @@ function pointsFact(d, meet, tm) {
   const i = pts.findIndex(([id]) => id === d.team.id);
   return ['Distance points', i >= 0 ? `${ordinal(i + 1)}, ${pts[i][1]}` : 'None yet'];
 }
+/** a race of the meet, or null (nobody to run it) and it is done @param {Dynasty} d @param {Meet} meet @param {MeetNow} tm @param {string} k */
+const buildOne = (d, meet, tm, k) => { const race = TM.buildRace(d, meet, k); if (!race) tm.done[k] = { rows: [] }; return race; };
+/** the races left, run by the computer behind the card and recorded, what they say put in the log
+ * @param {App} app @param {Dynasty} d @param {Meet} meet @param {MeetNow} tm @param {Line[]} log */
+const runRest = (app, d, meet, tm, log) => runOutAll(app, tm.races.filter((r) => !tm.done[r.k]).map((r) => () => buildOne(d, meet, tm, r.k)), 0.4,
+  (race) => { log.push(...TM.recordRace(d, meet, race)); });
+/** the whole meet run by the computer, as TM.simMeet runs it, with the page its turns @param {App} app @param {Dynasty} d @param {Meet} meet @returns {Promise<Line[]>} */
+export async function simMeet(app, d, meet) {
+  /** @type {Line[]} */
+  const log = [];
+  await runRest(app, d, meet, TM.beginMeet(d, meet), log);
+  return [...TM.finishMeet(d, meet), ...log];
+}
 /** @param {App} app @param {Dynasty} d @param {{ lines0?: Line[], done: (lines: Line[], st: string) => void }} o */
 export function meetDay(app, d, { lines0 = [], done }) {
   const e = D.current(d), meet = D.meetOf(e);
@@ -149,7 +162,7 @@ export function meetDay(app, d, { lines0 = [], done }) {
     saved.add(race); log.push(...TM.recordRace(d, meet, race)); D.saveDynasty(d);
   };
   const after = (/** @type {NonNullable<ReturnType<typeof TM.buildRace>>} */ race) => { rec(race); again(); };
-  const build = (/** @type {string} */ k) => { const race = TM.buildRace(d, meet, k); if (!race) tm.done[k] = { rows: [] }; return race; };
+  const build = (/** @type {string} */ k) => buildOne(d, meet, tm, k);
   const on = { mode: /** @type {const} */ ('manager'), myTeam: d.team.id, continueLabel: 'Back to the meet' };
   onPage({ click: (b) => {
     const k = b.dataset.watch ?? b.dataset.sim;
@@ -161,8 +174,7 @@ export function meetDay(app, d, { lines0 = [], done }) {
       return;
     }
     if (b.dataset.x === 'rest') {
-      void runOutAll(app, left.map((r) => () => build(r.k)), 0.4, (race) => { log.push(...TM.recordRace(d, meet, race)); })
-        .then(() => { D.saveDynasty(d); again(); });
+      void runRest(app, d, meet, tm, log).then(() => { D.saveDynasty(d); again(); });
       return;
     }
     if (b.dataset.x === 'finish') { const lines = [...TM.finishMeet(d, meet), ...log, ...lines0], st = D.nextWeek(d); D.saveDynasty(d); done(lines, st); }

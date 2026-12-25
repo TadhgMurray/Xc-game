@@ -21,6 +21,10 @@ import { bestResult } from '../game/bests.js';
 import * as TR from './training.js';
 import * as WO from '../game/workouts.js';
 import * as CA from '../game/carryOn.js';
+import * as TL from '../game/trial.js';
+import { goalPage, goalPanel, goalEndHtml } from './goal.js';
+import { winterPages, proPanel, proEndHtml } from './proLife.js';
+import * as PL from '../game/proLife.js';
 import { digestHtml, fold, wireFolds, weekBar, offSight } from './digest.js';
 import { wordAfter } from './chute.js';
 import { rivalsPanel, rivalsHere, partHonorsPanel, honorsPanel, rivalsPage, h2hTable } from './rivals.js';
@@ -113,6 +117,7 @@ const PHASE_SCREEN = { recruit: signingDay, offseason, portal: offseason, 'pro-d
 export function careerScreen(app, c) {
   const fn = c.phase ? PHASE_SCREEN[c.phase] : undefined;
   if (fn) { fn(app, c); return; }
+  if (PL.pending(c)) { winterPages(app, c, () => hub(app, c)); return; }
   (c.wi >= c.sched.length ? seasonEnd : hub)(app, c);
 }
 /** @param {App} app @param {Career} c */
@@ -218,7 +223,7 @@ function weekNote(c, W) {
   if (W.pending === 'rehab') return to('#rehab', 'Pick a rehab plan first');
   if (W.pending) return to('#niggle', `Decide about your ${siteName(c.ath, c.ath.body.flare?.site)} first`);
   const ev = c.ath.injury > 0 ? null : WO.weekDecision(c, K.thisWeek(c)), un = c.tier === 'hs' ? R.unread(c) : 0;
-  const L = [ev?.id && !ev.choice ? to('#ask', 'A question for you') : '', un ? `<button type="button" class="foot-to" data-act="recruit">${plural(un, 'new letter')}</button>` : ''].filter(Boolean);
+  const L = [TL.trialNow(c) ? to('#trial', 'A place on the team is open') : '', ev?.id && !ev.choice ? to('#ask', 'A question for you') : '', un ? `<button type="button" class="foot-to" data-act="recruit">${plural(un, 'new letter')}</button>` : ''].filter(Boolean);
   return L.join('');
 }
 /** @param {Career} c @param {Week} W @param {Flash | null | undefined} flash @param {Turn | null} mp */
@@ -235,7 +240,7 @@ function weekCard(c, W, flash, mp) {
     <div class="week-card">
       ${TUT.link('career')}${weekHead(c, W)}
       ${sq && meet && !trk ? selectionLine(c, sq, meet) : ''}${rehabCard(c)}${niggleCard(c)}${raceWeek && meet && (trk ? W.tRuns : sq?.runs) ? hurtLine(c, meet) : ''}
-      ${TR.decisionCard(c, wk)}${raceWeek && meet ? rivalsHere(c, meet) : ''}${raceWeek ? form : ''}${W.iRace && temp !== null ? TR.warmupCard(c, temp) : ''}
+      ${trialCard(c)}${TR.decisionCard(c, wk)}${raceWeek && meet ? rivalsHere(c, meet) : ''}${raceWeek ? form : ''}${W.iRace && temp !== null ? TR.warmupCard(c, temp) : ''}
       <p class="wk-plan">${esc(TR.planLine(c.plan))} <span class="muted">${esc(mine ? 'Your own plan' : whose)}.</span></p>
       ${TR.weekGrid(wk)}
       <p class="wk-fit">Fit <b>${pct(a.fitness, 1.1)}</b>, tired <b${a.fatigue > 0.9 ? ' class="warn"' : ''}>${pct(a.fatigue, 1.4)}</b>, <span${hs.warn ? ' class="warn"' : ''}>${esc(hs.txt[0].toLowerCase() + hs.txt.slice(1))}</span>.${risky(risk) ? ` <span class="warn">${esc(riskLine(risk))}</span>` : ''}</p>
@@ -269,10 +274,26 @@ function coursePrsPanel(c) {
 /** @param {Career} c */
 const trophyChips = (c) => c.trophies.map((t) => `<span class="trophy ${trophyCls(t.place)}"><i></i>${esc(t.label)}, S${t.s}</span>`).join('');
 
+// A new runner's track events are picked by a time trial at every one of them, for a panel well down the page: a third of
+// the wait for the first hub. It comes a moment after the page, a trial at a time (before any tap: wireHub).
+/** @param {Career} c */
+const recordsLate = (c) => !c.track && c.part !== 'track';
+/** @param {Career} c */
+async function lateRecords(c) {
+  const el = $opt('#trk-late'), pause = () => new Promise((/** @type {(v?: unknown) => void} */ ok) => { setTimeout(ok, 30); });
+  if (!el) return;
+  const ath = { ...c.ath, hrd: c.ath.hrd ?? T.hurdling(c.ath) }; // (as ensureTrack has them)
+  for (const ev of T.eventsFor(c, false)) {
+    await pause();
+    if (!el.isConnected || c.track) break;
+    T.estimate(c, ev, ath); // (kept, for the panel)
+  }
+  if (el.isConnected) el.outerHTML = trackRecordsPanel(c);
+}
 /** @param {Career} c @param {Week} W */
-const sideHtml = (c, { prog, trk, e }) => `${bodyPanel(c)}${formChart(c)}${TR.workoutPanel(c)}${TR.progressPanel(c)}
+const sideHtml = (c, { prog, trk, e }) => `${proPanel(c)}${goalPanel(c)}${bodyPanel(c)}${formChart(c)}${TR.workoutPanel(c)}${TR.progressPanel(c)}
   ${trk ? eventsPanel(c) : ''}${c.tier === 'hs' ? recruitPanel(c) : ''}${prog ? programPanel(c, prog) : ''}${ratingsPanel(c.ath)}
-  ${trk ? trackSchedPanel(c, e) : xcSchedPanel(c, e)}${prog && !trk ? pollPanel(c) : ''}${rivalsPanel(c)}${bestsPanel(c)}${trackRecordsPanel(c)}${coursePrsPanel(c)}
+  ${trk ? trackSchedPanel(c, e) : xcSchedPanel(c, e)}${prog && !trk ? pollPanel(c) : ''}${rivalsPanel(c)}${bestsPanel(c)}${recordsLate(c) ? '<div id="trk-late"></div>' : trackRecordsPanel(c)}${coursePrsPanel(c)}
   ${c.trophies.length ? panel('Trophy case', `<div class="chips">${trophyChips(c)}</div>`) : ''}${honorsPanel(c)}
   ${c.mp && c.tier !== 'pro' ? '' : `<div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button></div>`}`;
 
@@ -290,6 +311,7 @@ export function hub(app, c, flash, mp = null) {
   if (flash) $opt('#flash')?.scrollIntoView({ block: 'nearest' });
   if (W.pending) $$('.foot-b button[data-act]').forEach((b) => { /** @type {HTMLButtonElement} */ (b).disabled = true; b.title = 'Decide about the injury or niggle first'; });
   wireHub(app, c, W, mp); wireFolds($('#scr-page'));
+  void lateRecords(c);
   if (W.iRace && !W.trk && !c.mp && !mp?.allWeeks) aheadMeet(c, (k) => K.meetSetup(k, meetOf(weekOf(k))));
   TUT.onHub(app, c, 'career', () => K.saveCareer(c));
 }
@@ -297,6 +319,7 @@ export function hub(app, c, flash, mp = null) {
 /** @param {App} app @param {Career} c @param {Week} W @param {Turn | null} mp */
 function wireHub(app, c, W, mp) {
   const save = () => K.saveCareer(c), ctx = careerCtx(c, { autoFn: () => K.autoPlan(c) });
+  const picked = () => { if (!c.track) T.ensureTrack(c); }; // (a new runner's track events, before anything trains them: lateRecords)
   onPage({
     input: (t) => {
       if (t.id !== 'miles') return;
@@ -306,9 +329,11 @@ function wireHub(app, c, W, mp) {
       $('#formbox').innerHTML = formGuide(c, W.e, W.raceWeek);
     },
     change: (t) => {
+      picked();
       if (t.id === 'miles') { save(); hub(app, c); } else if (TR.onChange(ctx, t, { save })) hub(app, c);
     },
     click: (b) => {
+      picked();
       if (b.dataset.nav === 'home') return app.home();
       if (b.dataset.to) return void $opt(b.dataset.to)?.scrollIntoView({ block: 'center' });
       if (TR.onClick(app, ctx, b, () => hub(app, c), { save })) return;
@@ -324,6 +349,10 @@ function wireHub(app, c, W, mp) {
 /** @type {Map<string, (app: App, c: Career, W: Week) => void>} */
 const ACTS = new Map(Object.entries({
   'back-early': (app, c) => backEarly(app, c),
+  'trial-run': (app, c) => runTrial(app, c, true),
+  'trial-sim': (app, c) => runTrial(app, c, false),
+  'trial-coach': (app, c) => { TL.coachPicks(c); hub(app, c); },
+  goal: (app, c) => goalPage(app, c, () => hub(app, c)),
   h2h: (app, c) => rivalsPage(app, c, () => hub(app, c)),
   recruit: (app, c) => board(app, c, { back: () => hub(app, c) }),
   't-race': (app, c, W) => trackMeet(app, c, meetOf(W), true, { after: back(app, c), on: onward(app, c) }),
@@ -397,12 +426,35 @@ function placeLines(c, race) {
   const tl = c.tier === 'college' ? teamScores(race).find((t) => t.teamId === c.team.id) : null;
   return tl ? [{ t: `${c.team.name} placed ${ordinal(tl.place)} of ${teamScores(race).length} teams.` }] : [];
 }
+const NUM = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+/** The season's race for the last places on the team, when there is one (game/trial.js). @param {Career} c */
+function trialCard(c) {
+  const o = TL.trialNow(c);
+  if (!o) return '';
+  const names = o.field.filter((a) => a !== c.ath).slice(0, 3).map((a) => a.last), as = o.spot <= TL.SAFE + TL.PLACES ? `you're in, ${ordinal(o.spot)}` : `you're out, ${ordinal(o.spot)}`;
+  const opt = (/** @type {string} */ k, /** @type {string} */ b, /** @type {string} */ s) => `<button class="plan" data-act="trial-${k}"><b>${b}</b><span>${s}</span></button>`;
+  return `<div class="decide" id="trial"><span class="label">Time trial</span><p>Two places are left for ${esc(o.meet)}, and ${NUM[o.field.length] ?? o.field.length} of you want them. First two home on Wednesday are in. ${esc(names.join(', '))} will be there.</p>
+    <div class="dopts three">${opt('run', 'Run it', '5K at home. It leaves you a little tired for the meet.')}${opt('sim', 'Simulate it', 'The same race, without you steering.')}${opt('coach', 'Let the coach decide', `As it stands ${as}.`)}</div></div>`;
+}
+/** @param {App} app @param {Career} c @param {boolean} live */
+function runTrial(app, c, live) {
+  const o = TL.trialNow(c);
+  if (!o) { hub(app, c); return; }
+  const race = TL.buildTrial(c, o), rec = once(() => TL.recordTrial(c, o, /** @type {any} */ (race), live ? 'run' : 'sim'));
+  const onDone = () => { hub(app, c, { title: 'Time trial', lines: [rec()] }); }, on = { mode: /** @type {const} */ ('player'), myTeam: c.team.id, continueLabel: 'Back to the team' };
+  if (live) { runRace(app, { race, ...on, onEnd: rec, onDone, onQuit: () => { void runOut(app, race).then(onDone); } }); return; }
+  if (race.player?.ctrl) race.player.ctrl.auto = true;
+  void runOut(app, race).then(() => { rec(); showResults(app, race, { ...on, onContinue: onDone }); });
+}
 /** From a track meet straight on to the next (not in a shared career). @param {App} app @param {Career} c */
 const onward = (app, c) => (c.mp ? undefined : (/** @type {Flash} */ race) => trainWeeks(app, c, true, race));
 /** What the results offer once the race is saved: the next one. @param {App} app @param {Career} c @param {ReturnType<typeof K.advanceWeek>} rep the race's week @param {string} st @param {Flash} race @returns {import('./results.js').NextUp} */
 function nextUp(app, c, rep, st, race) {
-  const o = c.mp ? null : CA.offer(CA.nextRace(c), CA.stopAt(c, rep, st), TR.planLine(c.plan));
-  return o && { ...o, go: () => trainWeeks(app, c, true, race) };
+  const why = CA.stopAt(c, rep, st), o = c.mp ? null : CA.offer(CA.nextRace(c), why, TR.planLine(c.plan));
+  if (!o) return null;
+  // (the week's question can be answered there and then; a time trial is run from the team's page)
+  const ask = why === 'question' && !TL.trialNow(c) ? TR.decisionCard(c, K.thisWeek(c)) : '';
+  return { ...o, go: () => trainWeeks(app, c, true, race), ask, pick: (b) => { WO.choose(c, b.dataset.trChoose ?? ''); K.saveCareer(c); } };
 }
 /** @param {App} app @param {Career} c @param {Meet} meet @param {boolean} live */
 function raceMeet(app, c, meet, live) {
@@ -489,7 +541,7 @@ function seasonEnd(app, c, flash) {
   bandPage(app, {
     crumbs: `${c.mp ? '' : '<button class="btn ghost small" id="s-menu">← Menu</button>'}<span class="tag">${esc(K.classLabel(c))}</span>`,
     title: seasonTitle(c, { trk, toTrack, indoor }), head: `<p class="lead">${esc(c.team.name)}, ${esc(fullName(c.ath))}</p>`, style: 'display:grid;gap:24px',
-    body: `${flash ? digestHtml(flash) : ''}${trk ? trackTable(rows) : xcTable(rows)}${line ? `<p>${line}</p>` : ''}${partHonorsPanel(c, c.season, part)}${bestsPanel(c, { season: true, part })}${bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries and niggles')}${trk ? trackRecordsPanel(c) : ''}<div class="btn-row">${seasonButtons(toIndoor, toTrack, indoor, nextLabelOf(c))}</div>`,
+    body: `${trk ? '' : proEndHtml(c) + goalEndHtml(c)}${flash ? digestHtml(flash) : ''}${trk ? trackTable(rows) : xcTable(rows)}${line ? `<p>${line}</p>` : ''}${partHonorsPanel(c, c.season, part)}${bestsPanel(c, { season: true, part })}${bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries and niggles')}${trk ? trackRecordsPanel(c) : ''}<div class="btn-row">${seasonButtons(toIndoor, toTrack, indoor, nextLabelOf(c))}</div>`,
   });
   const goNext = once(() => nextSeason(app, c));
   const goTrack = once(() => eventPicker(app, c, { indoor: false, onDone: () => (c.wi < c.sched.length ? hub(app, c, { title: 'The track season', lines: [{ t: `${T.seasonEvents(c).map(eventName).join(' and ')}.`, k: 'good' }] }) : careerScreen(app, c)) }));
@@ -499,6 +551,7 @@ function seasonEnd(app, c, flash) {
     if (b.id === 's-track' && toTrack) return goTrack();
     if (b.id === 's-indoor' && toIndoor) return goIndoor();
     if (b.id === 's-next') return goNext();
+    if (b.dataset.offer && PL.answerOffer(c, b.dataset.offer)) { K.saveCareer(c); seasonEnd(app, c, flash); }
   } });
 }
 /** @param {App} app @param {Career} c */
@@ -506,7 +559,10 @@ function nextSeason(app, c) {
   const before = roundA(c.ath), st = K.endSeason(c); K.saveCareer(c);
   if (PHASE_SCREEN[st]) { PHASE_SCREEN[st](app, c); return; }
   const after = roundA(c.ath), ch = ATTRS.map((x) => /** @type {[string, number]} */ ([x.label, after[x.k] - before[x.k]])).filter(([, d]) => d !== 0);
-  hub(app, c, { title: 'Off-season', lines: [{ t: ch.length ? `Over the winter: ${ch.map(([l, d]) => `${l} ${d > 0 ? '+' : ''}${d}`).join(', ')}.` : 'No change over the winter.', k: 'good' }, ...newsLines(c.news)] });
+  const flash = { title: 'Off-season', lines: [{ t: ch.length ? `Over the winter: ${ch.map(([l, d]) => `${l} ${d > 0 ? '+' : ''}${d}`).join(', ')}.` : 'No change over the winter.', k: 'good' }, ...newsLines(c.news.filter((t) => !/^\d+ teammates? graduated/.test(t)))] }; // (they get their goodbye on the next page)
+  // (a pro's winter has two pages of its own; the goal is a button on the hub)
+  if (PL.newWinter(c)) { K.saveCareer(c); winterPages(app, c, () => hub(app, c, flash)); return; }
+  goalPage(app, c, () => hub(app, c, flash));
 }
 /** @param {Career} c */
 function seasonLine(c) {
@@ -526,7 +582,7 @@ function signingDay(app, c) {
   } });
 }
 /** @param {App} app @param {Career} c */
-function offseason(app, c) { offseasonScreen(app, c, { onDone: (/** @type {Flash} */ flash) => hub(app, c, flash) }); }
+function offseason(app, c) { offseasonScreen(app, c, { onDone: (/** @type {Flash} */ flash) => goalPage(app, c, () => hub(app, c, flash)) }); }
 
 /** @param {App} app @param {Career} c */
 function proDecision(app, c) {
@@ -536,7 +592,7 @@ function proDecision(app, c) {
     head: `<p class="lead">${o.sponsored ? 'A pro club wants you.' : 'No money, but you can still race.'}</p>`,
     body: `<div class="btn-row"><button class="btn go" data-x="pro" ${BIG}>${o.sponsored ? 'Sign and turn pro' : 'Keep running, unsponsored'}</button><button class="btn" data-x="retire">Retire</button></div>`,
   });
-  onPage({ sel: '[data-x]', click: (b) => { if (b.dataset.x === 'pro') { K.turnPro(c); hub(app, c); } else summary(app, c); } });
+  onPage({ sel: '[data-x]', click: (b) => { if (b.dataset.x === 'pro') { K.turnPro(c); PL.newWinter(c); K.saveCareer(c); careerScreen(app, c); } else summary(app, c); } });
 }
 
 /** @type {Record<import('./screenTypes.js').Tier, string>} */

@@ -233,6 +233,10 @@ await import('./chute.test.js');
 await import('./myCoach.test.js');
 await import('./racePlan.test.js');
 await import('./guillotine.test.js');
+await import('./sameRace.test.js');
+await import('./raceWarm.test.js');
+await import('./hudTurn.test.js');
+await import('./between.test.js');
 await import('./guillotineNet.test.js');
 // your rival in a race (game/raceRival.js)
 await import('./raceRival.test.js');
@@ -264,6 +268,8 @@ await import('./ahead.test.js');
 await import('./runOut.test.js');
 // and an online one, which the others hear of meanwhile (ui/multiNet.js)
 await import('./hold.test.js');
+// what stands still in the behind view, drawn by the graphics card (render/mtsacProps.js)
+await import('./still.test.js');
 // the courses folded by region (ui/courseFold.js)
 await import('./courseFold.test.js');
 // a runner retires, and their old high school wants a coach (game/oldSchool.js)
@@ -277,3 +283,9 @@ await import('./busHome.test.js');
 // last week's report cut short, what needs you never put away
 await import('./digest.test.js');
 await import('./carryOn.test.js');
+await import('./goal.test.js');
+await import('./trial.test.js');
+await import('./asks.test.js');
+await import('./proLife.test.js');
+// the courses folded by region (ui/courseFold.js)
+await import('./courseFold.test.js');

@@ -9,6 +9,7 @@
 // ground's own grid is the venue's land (aerialTerrain.js) where it has one, and past that the edge of the grid
 // carried on out to the haze.
 
+import { ALL0, ALL1, SPR, corner } from './spriteCorner.js';
 import { clamp, hexInt, mix, shade } from '../util.js';
 import { rnd as H1 } from './pixelGround.js';
 import { groundZ, gridZ, meshZ, drive } from './ground.js';
@@ -366,13 +367,6 @@ void main() {
   if (c.a < 0.5 || any(lessThan(vUV, vB.xy)) || any(greaterThan(vUV, vB.zw))) discard;
   o = vec4(c.rgb / c.a * vC.rgb, 1.0) * vC.a;
 }`;
-// numbers a sprite vertex: x, y, u, v, one over its distance, alpha, its color (r, g, b: four bytes), and the box of its
-// texture it has anything in (texels, x0, y0, x1, y1: two bytes each)
-const SPR = 9;
-/** a corner of such a box as four bytes @param {number} x @param {number} y */
-const corner = (x, y) => ((x & 0xffff) | (y << 16)) >>> 0;
-/** a box with no end: all of a texture */
-const ALL0 = corner(-32768, -32768), ALL1 = corner(32767, 32767);
 /** Two triangles sharing an edge (nearly every shape is made of them: a rectangle, a fan) go as their four corners, once
  * each, drawn by a list of indices that never changes; a lone triangle as four, its last twice. */
 const QUAD = [0, 1, 2, 0, 2, 3];
@@ -418,6 +412,8 @@ export class GroundGL {
   // the sprites' atlas (sprites)
   /** copies of its picture onto the 2D canvas, and flushes, since it was made (js/ui/speedLog.js) */ copies = 0; flushes = 0;
   /** the ground drawn and not yet copied over (only in a test: copyTest.js) */ owed = false;
+  /** what stands still drawn from its faces, worked out once (kept.js; null: drawn afresh, to compare) sky: the haze's color
+   * (hexInt), this frame's @type {{ sky: number } | null} */ kept = { sky: 0 };
   /** the palette pass done here too, a trial (oneGL.js) @type {import('./oneGL.js').OneGL | null} */ one = null;
   /** its number (Entry of) */ id = ++made;
   atlasSz = 2048; atlasH = 2048; fno = 0; spx = 0; sn = 0;

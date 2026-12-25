@@ -5,6 +5,7 @@ import * as D from './manager.js';
 import * as CE from './coachEvents.js';
 import { rideOf } from './busHome.js';
 import { weekDecision } from './workouts.js';
+import { trialNow } from './trial.js';
 import { shortMeet } from './schedule.js';
 
 /** @typedef {import('./career.js').Career} Career */
@@ -26,6 +27,7 @@ export function stopAt(c, rep, st) {
   if (rep.healed) return 'healed';
   if (bigNews(c)) return 'letter';
   if (raceNow(c)) return 'race';
+  if (trialNow(c)) return 'question';
   const ev = c.ath.injury > 0 ? null : weekDecision(c, K.thisWeek(c));
   return ev?.id && !ev.choice ? 'question' : null;
 }
@@ -90,11 +92,11 @@ export function offer(nx, why, plan) {
   if (why && why !== 'race') return { title, line: `First, ${NEEDS[why]}.` };
   if (!nx.gap) return { title, line: 'Next week.' };
   const between = nx.gap === 1 ? 'One training week first' : `${nx.gap} training weeks first`;
-  return { title, line: `${between}: ${plan.charAt(0).toLowerCase()}${plan.slice(1)}`, more: 'It stops early if something needs you.', label: `Train, and on to ${shortMeet(nx.name)}` };
+  return { title, line: `${between}: ${plan.charAt(0).toLowerCase()}${plan.slice(1)}`, more: 'It stops early if something needs you.', label: `Train, and on to ${shortMeet(nx.name, 22)}` };
 }
 /** The button for the week's bar when more than one week of training is ahead, or no more races. @param {Career | Dynasty} s */
 export function carryLabel(s) {
   const nx = nextRace(s);
-  if (nx) return nx.gap > 1 ? `On to ${shortMeet(nx.name)}` : '';
+  if (nx) return nx.gap > 1 ? `On to ${shortMeet(nx.name, 22)}` : '';
   return s.sched.length - s.wi > 1 ? 'Finish the season' : '';
 }
