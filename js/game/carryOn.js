@@ -90,11 +90,11 @@ export function offer(nx, why, plan) {
   if (why && why !== 'race') return { title, line: `First, ${NEEDS[why]}.` };
   if (!nx.gap) return { title, line: 'Next week.' };
   const between = nx.gap === 1 ? 'One training week first' : `${nx.gap} training weeks first`;
-  return { title, line: `${between}: ${plan.charAt(0).toLowerCase()}${plan.slice(1)}`, more: 'It stops early if something needs you.', label: `Train, and on to ${shortMeet(nx.name)}` };
+  return { title, line: `${between}: ${plan.charAt(0).toLowerCase()}${plan.slice(1)}`, more: 'It stops early if something needs you.', label: `Train, and on to ${shortMeet(nx.name, 22)}` };
 }
 /** The button for the week's bar when more than one week of training is ahead, or no more races. @param {Career | Dynasty} s */
 export function carryLabel(s) {
   const nx = nextRace(s);
-  if (nx) return nx.gap > 1 ? `On to ${shortMeet(nx.name)}` : '';
+  if (nx) return nx.gap > 1 ? `On to ${shortMeet(nx.name, 22)}` : '';
   return s.sched.length - s.wi > 1 ? 'Finish the season' : '';
 }
