@@ -350,8 +350,13 @@ export class Track {
     for (let i = 0; i < secs.length; i++) if (s >= secs[i].start && s < secs[i].end) return secs[i];
     return secs[secs.length - 1];
   }
-  /** @param {number} s */
-  nextSection(s) { return this.sections[this.sections.indexOf(this.sectionAt(s)) + 1] ?? null; }
+  /** the next stretch by another name (a lap can end and begin on the same one: the Playstead, the Flats) @param {number} s */
+  nextSection(s) {
+    const S = this.sections, here = this.sectionAt(s);
+    let i = S.indexOf(here) + 1;
+    while (S[i]?.name === here.name) i++;
+    return S[i] ?? null;
+  }
   /** @param {number} s */
   lapPos(s) { return (this.offset + clamp(s, 0, this.D)) % this.lap; }
   /**

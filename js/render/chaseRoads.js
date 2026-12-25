@@ -4,6 +4,7 @@
 // normal, 13 floats.
 
 import { clamp } from '../util.js';
+import { Corners } from './corners.js';
 import { rnd as H1 } from './pixelGround.js';
 
 const S = 13;
@@ -78,13 +79,13 @@ function thin(q) {
  * @returns {{ road: { V: Float32Array, I: Uint32Array }, paint: { V: Float32Array, I: Uint32Array }, lanes: Lane[] }}
  */
 export function roadGeom(osm, hz) {
-  /** @type {number[]} */ const V = [];
+  const V = new Corners();
   /** @type {number[]} */ const I = [];
-  /** @type {number[]} */ const PV = [];
+  const PV = new Corners();
   /** @type {number[]} */ const PI = [];
   /** @type {Lane[]} */ const lanes = [];
   /** a strip along a sampled line between two offsets from its middle, onto (V, I) @param {ReturnType<typeof sample>} q
-   * @param {number} o0 @param {number} o1 @param {[number, number, number]} c @param {number} lift @param {number[]} VV
+   * @param {number} o0 @param {number} o1 @param {[number, number, number]} c @param {number} lift @param {Corners} VV
    * @param {number[]} II @param {number[] | null} dash [on, period] meters */
   const strip = (q, o0, o1, c, lift, VV, II, dash = null) => {
     let prev = -1;
@@ -125,7 +126,97 @@ export function roadGeom(osm, hz) {
     // a train now and then on a long enough line
     if (q.L[q.L.length - 1] > 600) lanes.push({ q: q0, off: 0, fast: false, i: lanes.length, train: true });
   }
-  return { road: { V: Float32Array.from(V), I: Uint32Array.from(I) }, paint: { V: Float32Array.from(PV), I: Uint32Array.from(PI) }, lanes };
+  return { road: { V: V.done(), I: new Uint32Array(I) }, paint: { V: PV.done(), I: new Uint32Array(PI) }, lanes };
+}
+
+/**
+ * Open water: a pond or a river as a flat sheet on the land as drawn, darker by its shore, with a wet bank around it and
+ * short glints lying across it. (The photograph's dark water, brightened to the grass around it, read as low grass.)
+ * @param {number[][]} waters [rings, points of the shore, x0, y0, ..., points of an island, ...]
+ * @param {(x: number, y: number) => number} hz
+ * @returns {{ water: { V: Float32Array, I: Uint32Array }, glint: { V: Float32Array, I: Uint32Array } }}
+ */
+export function waterGeom(waters, hz) {
+  /** @type {number[]} */ const V = [];
+  /** @type {number[]} */ const I = [];
+  /** @type {number[]} */ const GV = [];
+  /** @type {number[]} */ const GI = [];
+  const deep = rgb('#54707f'), pale = rgb('#7f98a3'), bank = rgb('#5e5642'), lit = rgb('#b4c6cc');
+  waters.forEach((w, id) => {
+    /** @type {number[][]} */ const E = []; // the shore's edges, each from its lower end up
+    /** @type {number[]} */ const zs = [];
+    /** @type {number[][]} */ const rings = [];
+    let y0 = Infinity, y1 = -Infinity;
+    for (let r = 0, i = 1; r < w[0]; r++) {
+      const n = w[i], q = w.slice(i + 1, i + 1 + 2 * n); i += 1 + 2 * n; rings.push(q);
+      for (let k = 0; k < n; k++) {
+        const j = (k + 1) % n, a = [q[2 * k], q[2 * k + 1]], b = [q[2 * j], q[2 * j + 1]];
+        zs.push(hz(a[0], a[1])); y0 = Math.min(y0, a[1]); y1 = Math.max(y1, a[1]);
+        if (a[1] !== b[1]) E.push(a[1] < b[1] ? [...a, ...b] : [...b, ...a]);
+      }
+    }
+    // the stretches of water across at a height y, west to east
+    const across = (/** @type {number} */ y) => E.filter((e) => e[1] <= y && e[3] > y).map((e) => e[0] + ((e[2] - e[0]) * (y - e[1])) / (e[3] - e[1])).sort((a, b) => a - b);
+    // still water is one level: its middle's, a little up; a river's runs down with the land
+    /** @type {number[]} */ const inner = [];
+    const st = Math.max(3, (y1 - y0) / 40);
+    for (let y = y0 + st / 2; y < y1; y += st) { const X = across(y); for (let k = 0; k + 1 < X.length; k += 2) for (const f of [0.25, 0.5, 0.75]) inner.push(hz(X[k] + (X[k + 1] - X[k]) * f, y)); }
+    inner.sort((a, b) => a - b);
+    const mid = inner[inner.length >> 1] ?? 0, still = inner.length > 0 && inner[Math.floor(inner.length * 0.85)] - inner[Math.floor(inner.length * 0.15)] < 0.5;
+    const level = (/** @type {number} */ x, /** @type {number} */ y) => (still ? mid + 0.05 : hz(x, y) + 0.04);
+    /** @param {number} x @param {number} y @returns {number} */
+    const put = (x, y) => {
+      const t = clamp(0.5 + 0.35 * Math.sin(x * 0.09 + 1.7 * Math.sin(y * 0.05)) + 0.3 * (H1(Math.round(x), Math.round(y)) - 0.5), 0, 1);
+      V.push(x, y, level(x, y), ...deep.map((d, i) => d + (pale[i] - d) * t), 0, 0, 0, 0, 0, 0, 1);
+      return V.length / S - 1;
+    };
+    const ys = [...new Set(E.flatMap((e) => [e[1], e[3]]))];
+    // (a wide river's pieces bigger, its glints fewer: the Ohio past Angel Mounds was 53,000 triangles)
+    let area = 0;
+    for (const q of rings) { const n = q.length / 2; let a = 0; for (let k = 0; k < n; k++) { const j = (k + 1) % n; a += q[2 * k] * q[2 * j + 1] - q[2 * j] * q[2 * k + 1]; } area += (Math.abs(a) / 2) * (q === rings[0] ? 1 : -1); }
+    const step = clamp(Math.sqrt(area) / 25, 6, 30), sparse = Math.min(1, 60000 / Math.max(1, area));
+    for (let y = Math.ceil(y0 / step) * step; y < y1; y += step) ys.push(y);
+    ys.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < ys.length; k++) {
+      const a = ys[k], b = ys[k + 1];
+      if (b - a < 0.02) continue;
+      const m = (a + b) / 2, on = E.filter((e) => e[1] <= m && e[3] > m).map((e) => {
+        const at = (/** @type {number} */ y) => e[0] + ((e[2] - e[0]) * (y - e[1])) / (e[3] - e[1]);
+        return [at(m), at(a), at(b)];
+      }).sort((p, q) => p[0] - q[0]);
+      for (let j = 0; j + 1 < on.length; j += 2) {
+        const L = on[j], R = on[j + 1], n = still ? 1 + Math.floor((R[0] - L[0]) / 40) : 1 + Math.floor((R[0] - L[0]) / (step * 1.6));
+        let p0 = -1, p1 = -1;
+        for (let f = 0; f <= n; f++) {
+          const u = f / n, c0 = put(L[1] + (R[1] - L[1]) * u, a), c1 = put(L[2] + (R[2] - L[2]) * u, b);
+          if (f) I.push(p0, c0, c1, p0, c1, p1);
+          p0 = c0; p1 = c1;
+        }
+        // glints
+        const g = Math.floor(((b - a) * (R[0] - L[0]) * sparse) / 30 + H1(k * 31 + j, id + 5));
+        for (let t = 0; t < g; t++) {
+          const s = k * 97 + j * 13 + t * 7, y = a + (b - a) * H1(s, id + 11), len = 0.8 + 2.6 * H1(s, id + 12) ** 2, u = H1(s, id + 13), h = 0.07 + 0.08 * H1(s, id + 14);
+          const xa = L[0] + (R[0] - L[0]) * u;
+          if (xa + len > R[0] - 0.5 || xa < L[0] + 0.5) continue;
+          const o = GV.length / S, c = lit.map((v, i) => v + (pale[i] - v) * 0.6 * H1(s, id + 15));
+          for (const [x, yy] of [[xa, y - h], [xa + len, y - h], [xa + len, y + h], [xa, y + h]]) GV.push(x, yy, level(x, yy), c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1);
+          GI.push(o, o + 1, o + 2, o, o + 2, o + 3);
+        }
+      }
+    }
+    // the bank: a strip of wet earth along the shore, half of it under the water's edge
+    for (const q of rings) {
+      const n = q.length / 2;
+      let prev = -1;
+      for (let k = 0; k <= n; k++) {
+        const i = k % n, a = (i + n - 1) % n, b = (i + 1) % n, dx = q[2 * b] - q[2 * a], dy = q[2 * b + 1] - q[2 * a + 1], d = Math.hypot(dx, dy) || 1, o = V.length / S;
+        for (const f of [-0.35, 0.35]) { const x = q[2 * i] - (dy / d) * f, y = q[2 * i + 1] + (dx / d) * f; V.push(x, y, Math.max(level(x, y), hz(x, y)) + 0.01, ...bank, 0, 0, 0, 0, 0, 0, 1); }
+        if (prev >= 0) I.push(prev, prev + 1, o, prev + 1, o + 1, o);
+        prev = o;
+      }
+    }
+  });
+  return { water: { V: Float32Array.from(V), I: Uint32Array.from(I) }, glint: { V: Float32Array.from(GV), I: Uint32Array.from(GI) } };
 }
 
 /** @typedef {{ q: ReturnType<typeof sample>, off: number, fast: boolean, i: number, train?: boolean }} Lane a highway lane: its road's
@@ -137,7 +228,7 @@ export function roadGeom(osm, hz) {
  * @returns {{ V: Float32Array, I: Uint32Array }}
  */
 export function bldGeom(osm, hz) {
-  /** @type {number[]} */ const V = [];
+  const V = new Corners();
   /** @type {number[]} */ const I = [];
   osm.blds.forEach((b, n) => {
     const h = b[0], m = (b.length - 1) / 2, /** @type {number[]} */ px = [], /** @type {number[]} */ py = [];
@@ -192,7 +283,7 @@ export function bldGeom(osm, hz) {
       I.push(apex, o, o + 1);
     }
   });
-  return { V: Float32Array.from(V), I: Uint32Array.from(I) };
+  return { V: V.done(), I: new Uint32Array(I) };
 }
 
 /**

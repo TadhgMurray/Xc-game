@@ -608,7 +608,7 @@ export const sound = {
       + `<button class="chip" data-snd-toggle>${on ? 'Mute' : 'Unmute'}</button>`
       + `<input type="range" min="0" max="100" step="1" value="${Math.round(vol * 100)}"`
       + ' data-snd-vol aria-label="Volume">'
-      + '<small>M mutes</small></div>';
+      + '<small class="keyhint">M mutes</small></div>';
   },
 
   // A race opens: remember it and wait for update() calls.
