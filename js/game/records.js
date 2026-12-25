@@ -131,6 +131,8 @@ const REAL_ROWS = [
   ['johnhunt', 'hsG', 5000, 963.93, 'Natalie Cook (Flower Mound)', 'Winning time, 2021 RunningLane Championships'],
   ['angelmounds', 'colM', 10000, 1782.8, 'Nickson Kogei (Cincinnati)', 'Winning time, 2025 NCAA Great Lakes Regional'],
   ['angelmounds', 'colW', 6000, 1177.97, 'Amaya Aramini (Notre Dame)', 'Course record, 2025 NCAA Great Lakes Regional'],
+  ['oatlands', 'hsB', 5000, 916, 'Louis Colson (Thomas Edison)', 'Meet record, 2013 Oatlands Invitational'],
+  ['oatlands', 'hsG', 5000, 1077, 'Bethany Graham', 'Winning time, 2019 Oatlands Invitational'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
