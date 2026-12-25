@@ -30,7 +30,8 @@ test('daily: a course that joins later changes no day before it', () => {
   assert.ok(after.includes('newone') && after.includes('newtwo'));
   // the first hundred days, as they went out: if this fails, a day people have raced (or will) has moved
   assert.equal(hashStr(range(28).map((d) => D.courseOn(d)).join()), 2819369139, 'to January 21, 2027');
-  assert.equal(hashStr(range(100).map((d) => D.courseOn(d)).join()), 1552743601, 'with the three that joined on January 22');
+  assert.equal(hashStr(range(40).map((d) => D.courseOn(d)).join()), 2609991053, 'with the three that joined on January 22, to February 2');
+  assert.equal(hashStr(range(100).map((d) => D.courseOn(d)).join()), 2396679409, 'with the fifteen that joined on February 3');
 });
 
 test('daily: the same race whatever your name is, and the same result run the same way', () => {

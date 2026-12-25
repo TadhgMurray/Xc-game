@@ -111,7 +111,8 @@ function nearHouse(p, x, y, m) {
 /**
  * @param {{ X: ArrayLike<number>, Y: ArrayLike<number>, TX: ArrayLike<number>, TY: ArrayLike<number>,
  *   hw: ArrayLike<number>, lap: number, finish: number, start: number, teams?: Thing['team'][], seed?: number,
- *   usa?: boolean, terr?: ArrayLike<string>, clear?: (x: number, y: number, m: number) => boolean }} g
+ *   usa?: boolean, terr?: ArrayLike<string>, clear?: (x: number, y: number, m: number) => boolean,
+ *   taken?: (x: number, y: number) => boolean }} g taken: ground where nothing of the day's is put up
  * @returns {Thing[]}
  */
 export function raceDayLayout(g) {
@@ -126,7 +127,7 @@ export function raceDayLayout(g) {
         const q = ((Math.round(p) % lap) + lap) % lap, d = hw[q] + dist + R.range(-1.5, 1.5);
         if (terr?.[q] === 'track') continue;
         const x = X[q] + TY[q] * side * d, y = Y[q] - TX[q] * side * d;
-        if (!clear(x, y, dist * 0.6)) continue;
+        if (!clear(x, y, dist * 0.6) || g.taken?.(x, y)) continue;
         const team = teams.length ? teams[Math.floor(R.next() * teams.length)] : null;
         things.push({ p: q, x, y, tx: TX[q], ty: TY[q], side, kind, team, seed: R.int(0, 1e6), margin: dist * 0.6 });
         placed++;
@@ -718,6 +719,7 @@ export class ChaseScenery {
       X: cv.X, Y: cv.Y, TX: cv.TX, TY: cv.TY, hw: cv.hwL, lap: cv.lap, finish: cv.lapPos(sc.track.D), start: cv.lapPos(0),
       clear: cv.link ? cv.clearOf() : undefined, teams: /** @type {Thing['team'][]} */ (Object.values(sc.race.teams)), seed: this.seed,
       usa: sc.course.country === 'USA', terr: cv.terrL,
+      taken: (x, y) => !!trackAt(cv, x, y, 4), // (nor on a running track or its field)
     }).filter((t) => !built.some((p) => nearHouse(p, t.x, t.y, t.kind === 'bus' ? 6 : 3))));
   }
   /**

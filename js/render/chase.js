@@ -1112,7 +1112,7 @@ export class ChaseView {
       let sig = this.aTrees.size; for (const cell of this.aTrees.values()) sig += cell.length * 4099; // (made over several frames)
       if (!this._flatT || this._flatT.gl !== gl || this._flatT.sig !== sig) {
         /** @type {any[]} */ const L = [];
-        for (const cell of this.aTrees.values()) for (const t of cell) if (!(t.L && gl)) L.push(t);
+        for (const cell of this.aTrees.values()) for (const t of cell) if (t.h && !(t.L && gl)) L.push(t);
         this._flatT = { gl, sig, L };
       }
       for (const t of this._flatT.L) {
