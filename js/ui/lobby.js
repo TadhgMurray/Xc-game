@@ -3,13 +3,14 @@
 // public), or join one with a code. Then the lobby, for the host and for guests.
 
 import { esc, store } from '../util.js';
-import { COURSES, TRACKS, DIVISIONS, courseById, eventName } from '../data/courses.js';
+import { COURSES, TRACKS, DIVISIONS, courseById, eventName, raceDistance } from '../data/courses.js';
 import { evShort } from '../data/events.js';
 import { KIT_KEYS } from '../game/multi.js';
 import { makeCode, makePid, cleanCode, cleanName, MAX_ONLINE, PROTO, CHAT_LEN } from '../net/protocol.js';
 import { HostSession, GuestSession, QUIET_MS, noChat } from '../net/session.js';
 import { pickTransport, profileName, openRoom } from '../net/transport.js';
 import { DIR_CODE, Publisher } from '../net/directory.js';
+import { aheadSoon } from './aheadMeet.js';
 import { buildMpRace, raceCheck, CHECKS, cutsIn, eventsFor, fieldSize, onlineFields } from './quickMulti.js';
 import { LEAST, RULES as CUT_RULES, roomFor, rulesText } from '../sim/guillotine.js';
 import { STRENGTHS, LEVELS, quickRace } from './quick.js';
@@ -44,7 +45,7 @@ const LVLS = () => /** @type {{ k: string, label: string }[]} */ (LEVELS);
 const course = (/** @type {string} */ id) => /** @type {NonNullable<ReturnType<typeof courseById>>} */ (courseById(id));
 const OFFLINE = "Online races aren't set up on this copy of the game.", NO_CONNECT = "Couldn't connect. Try again in a moment.";
 
-/** @typedef {{ offs: (() => void)[], watched?: boolean, pubr?: Publisher | null, opening?: boolean, told?: boolean, nameT?: ReturnType<typeof setTimeout>, lnameT?: ReturnType<typeof setTimeout>, armT?: ReturnType<typeof setTimeout>, quick?: string[] | null, lastRid?: number }} SessUI */
+/** @typedef {{ offs: (() => void)[], begun?: string, watched?: boolean, pubr?: Publisher | null, opening?: boolean, told?: boolean, nameT?: ReturnType<typeof setTimeout>, lnameT?: ReturnType<typeof setTimeout>, armT?: ReturnType<typeof setTimeout>, quick?: string[] | null, lastRid?: number }} SessUI */
 /** @type {WeakMap<AnySession, SessUI>} */
 const UI = new WeakMap();
 /** @param {AnySession} S @returns {SessUI} */
@@ -206,6 +207,7 @@ const clearPage = (S) => {
   clearTimeout(u.nameT); clearTimeout(u.lnameT); clearTimeout(u.armT);
   u.nameT = u.lnameT = u.armT = undefined;
   for (const f of u.offs) f();
+  u.begun = undefined;
   u.offs = [];
 };
 /** @param {Session} S */
@@ -509,13 +511,14 @@ function hostLobby(app, S, note = '') {
     });
     list(); waitLine(); chatLines(S.chat, S.pid);
   };
+  const early = () => begin(S, setupOf(S.lobby), /** @type {Player[]} */ (S.list()));
   const T = hostTeams(S, render, list);
   const change = (/** @type {string} */ k, /** @type {string} */ v) => {
     if (k === 'pub') { S.setPublic(v === '1'); syncListing(S); return render(); }
     if (T.seg(k, v)) return;
     S.setSetup(newSetup(setupOf(S.lobby), k, v));
     store.set(MY, { ...mine(), setup: S.lobby.setup });
-    render();
+    render(); early();
   };
   const kick = (/** @type {string} */ pid) => {
     const u = ui(S);
@@ -525,8 +528,8 @@ function hostLobby(app, S, note = '') {
     if (S.kick(pid)) app.toast(`${who ?? 'They'} ${who ? 'is' : 'are'} out of the race.`);
     list();
   };
-  render();
-  pageOn(S, 'players', () => { list(); waitLine(); });
+  render(); early();
+  pageOn(S, 'players', () => { list(); waitLine(); early(); });
   pageOn(S, 'tick', list);
   pageOn(S, 'chat', (/** @type {Chat[]} */ log) => chatLines(log, S.pid));
   pageOn(S, 'yield', () => goLobby(app, S, "Another player has this lobby now, so you're in it as a guest."));
@@ -566,6 +569,16 @@ function startHost(app, S) {
   runRace(app, { race, mode: 'player', multi: netHooks(race, S, { host: true, onLeave: leave }), onDone: () => { const L = S.live(); if (L instanceof HostSession) L.reopen(); goLobby(app, S); }, continueLabel: 'Back to the lobby', onQuit: leave });
 }
 
+/** the lobby's race begun on while everyone gets ready, once and again where it's changed
+ * @param {AnySession} S @param {Setup} s @param {Player[]} pl */
+function begin(S, s, pl) {
+  const c = courseById(s.place);
+  if (!c || s.kind === 'track') return;
+  const u = ui(S), n = fieldSize(s, pl), key = [s.place, s.div, n].join();
+  if (key === u.begun) return;
+  u.begun = key;
+  aheadSoon(() => ({ course: c, distance: raceDistance(c, s.div), n }), () => u.begun === key);
+}
 /** @param {Lobby} L @param {string} pid */
 const inRace = (L, pid) => L.pl.some((p) => p.pid === pid);
 /** (someone who came while a race is on isn't among its players: the host doesn't hear them until it's over)
@@ -616,12 +629,12 @@ function guestLobby(app, S, note = '') {
   };
   if (S.saidKicked) { out('The host took you out of that race.'); return; }
   if (S.saidGone) { out(goneLine(String(S.saidGone))); return; }
-  render();
+  render(); if (S.lobby) begin(S, S.lobby.setup, S.lobby.pl);
   let chatOn = S.lobby ? canChat(S.lobby, S.pid) : null;
   pageOn(S, 'lobby', (/** @type {Lobby} */ L) => {
     if (L.ph === 'race' && L.rid !== ui(S).lastRid && inRace(L, S.pid)) { startGuest(app, S, L); return; }
-    if (!q('#lb-players')) { render(); return; }
-    list(L); setHtml(q('#lb-setup'), setupFacts(L.setup, L.pl));
+    if (!q('#lb-players')) { render(); begin(S, L.setup, L.pl); return; }
+    begin(S, L.setup, L.pl); list(L); setHtml(q('#lb-setup'), setupFacts(L.setup, L.pl));
     /** @type {HTMLElement} */ (q('#lb-phase')).textContent = phaseLine(L, S.pid);
     setHtml(q('#lb-watch'), watchBtn(L, S.pid));
     const h = q('.band h2'); if (h) h.textContent = or(L.name, 'In the lobby');

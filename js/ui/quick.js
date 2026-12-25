@@ -10,10 +10,9 @@ import { runRace } from './raceScreen.js';
 import { factsRow } from './facts.js';
 import { RELAYS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, relayEventsFor } from '../sim/relay.js';
 import { courseRating, courseParts, secText, REF5K } from '../sim/rating.js';
-import { hasLidar, LIDAR_CREDIT, loadLidar } from '../render/lidar.js';
-import { warmWorkers } from '../render/buildPool.js';
+import { hasLidar, LIDAR_CREDIT } from '../render/lidar.js';
 import { preloadChase } from '../render/scene.js';
-import { aheadOf, stopAhead } from '../render/ahead.js';
+import { aheadRace } from './aheadMeet.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
@@ -299,15 +298,13 @@ export function quickRace(app, preset = {}) {
  */
 function ready(st) {
   const id = st.course, course = courseOf(id), tier = DIVS[st.div].tier;
-  loadLidar(id); preloadChase(); warmWorkers();
-  if (!course || st.players > 1) return;
+  if (!course) return;
   const f = fieldsFor(tier, false, course).find((x) => x.k === st.field) ?? FIELDS[tier][1];
-  aheadOf(/** @type {any} */ (course), raceDistance(course, st.div), f.n * (tier === 'pro' ? 6 : 7));
+  aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) });
 }
 
 /** @param {App} app @param {QuickState} st */
 function start(app, st) {
-  stopAhead(); // (the race makes the rest itself)
   const rng = new RNG(), div = DIVS[st.div], tier = div.tier, trk = st.kind === 'track', ev = st.ev[tier];
   if (trk && isRelay(ev)) {
     const course = /** @type {Course} */ (courseOf(st.track)), L = BASE_LEVEL[tier] + (RELAY_FIELDS[st.field]?.lvl ?? 0) + levelOff(st.level);
