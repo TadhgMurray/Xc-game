@@ -58,6 +58,7 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   chamberscreek: () => import('../data/lidar/chamberscreek.js'),
   capdecouverte: () => import('../data/lidar/capdecouverte.js'),
   plouay: () => import('../data/lidar/plouay.js'),
+  trentham: () => import('../data/lidar/trentham.js'),
   wakemed: () => import('../data/lidar/wakemed.js'),
   wickham: () => import('../data/lidar/wickham.js'),
   bowdoin: () => import('../data/lidar/bowdoin.js'),
@@ -108,6 +109,7 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   chamberscreek: () => import('../data/osm/chamberscreek.js'),
   capdecouverte: () => import('../data/osm/capdecouverte.js'),
   plouay: () => import('../data/osm/plouay.js'),
+  trentham: () => import('../data/osm/trentham.js'),
   wakemed: () => import('../data/osm/wakemed.js'),
   wickham: () => import('../data/osm/wickham.js'),
   bowdoin: () => import('../data/osm/bowdoin.js'),
@@ -129,6 +131,7 @@ export const LIDAR_CREDIT = /** @type {Record<string, string>} */ ({
   atapuerca: 'IGN MDT05 land and PNOA orthophoto (CC BY 4.0 scne.es), Meta/WRI canopy heights, OpenStreetMap buildings',
   capdecouverte: 'IGN LiDAR HD and BD ORTHO (Etalab 2.0 open license, geoservices.ign.fr)',
   plouay: 'IGN LiDAR HD and BD ORTHO (Etalab 2.0 open license, geoservices.ign.fr)',
+  trentham: 'LINZ lidar and aerial photos, Upper Hutt City Council 2021 (CC BY 4.0)',
   wakemed: 'NC OneMap DEM03 lidar land (NC CGIA, www.nconemap.gov) and NAIP photo, Meta/WRI canopy heights, OpenStreetMap buildings',
   glendoveer: 'USGS 3DEP 1 m land and NAIP photo, Meta/WRI canopy heights, OpenStreetMap buildings',
 });
