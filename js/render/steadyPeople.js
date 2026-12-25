@@ -12,12 +12,15 @@
 export const STEADY_K = 20;
 /** how far past a whole art pixel a runner goes before the next is theirs: at a half, one just between two went to and fro */
 const STAY = 0.7;
+/** the grid the parts of the picture are cut on, art pixels */
+const CELL = 4;
 
 export class SteadyPeople {
   constructor() {
     /** how far the one followed is past a whole art pixel, art pixels: everyone is drawn this much back... */ this.x = 0; this.y = 0;
     /** ...and the picture around them put on screen this much on @type {number[]} left, top, right, bottom in fours, CSS pixels */
     this.boxes = [];
+    /** those cut up (cut) @type {number[]} */ this.rects = []; this.cells = new Uint8Array(0);
     /** someone is held, and the art pixel they are on */ this.held = false; this.cx = 0; this.cy = 0;
     /** @type {WeakMap<object, { x: number, y: number, no: number }>} how many art pixels each was from the one held, and in which frame */ this.on = new WeakMap();
     this.no = 0; this.a = 1; /** where the last placed go, CSS pixels @type {[number, number]} */ this.at = [0, 0];
@@ -49,21 +52,52 @@ export class SteadyPeople {
     const w = 0.62 * k;
     this.boxes.push(x - w + Math.min(0, tx), y - 2.15 * k + Math.min(0, ty), x + w + Math.max(0, tx), y + 0.25 * k + Math.max(0, ty));
   }
-  /** the parts of the picture with people in, put on screen again where they belong: img at (dx, dy), w by h, is there
-   * already; A device pixels an art pixel, sub the camera's fraction of one (device pixels), css device pixels a CSS one
-   * @param {CanvasRenderingContext2D} out @param {CanvasImageSource} img
+  /** The parts of the picture with people in, put on screen again where they belong: img at (dx, dy), w by h, is there
+   * already; A device pixels an art pixel, sub the camera's fraction of one (device pixels), css device pixels a CSS one.
+   * One small draw a rectangle, none over another: a clip to all of them cost a graphics card three whole screens more.
+   * @param {CanvasRenderingContext2D} out @param {HTMLCanvasElement} img
    * @param {{ dx: number, dy: number, w: number, h: number, A: number, sub: number[], css: number }} o */
   blit(out, img, { dx, dy, w, h, A, sub, css }) {
-    const B = this.boxes, px = Math.round(sub[0] + this.x * A), py = Math.round(sub[1] + this.y * A);
-    if (!B.length || (px === dx && py === dy)) return;
-    out.save(); out.beginPath();
-    for (let i = 0; i < B.length; i += 4) {
-      // (whole screen pixels, and inside the picture: its own edge rows are stretched over what the shift uncovers)
-      const x0 = Math.max(Math.floor(B[i] * css), dx, px), y0 = Math.max(Math.floor(B[i + 1] * css), dy, py);
-      const x1 = Math.min(Math.ceil(B[i + 2] * css), dx + w, px + w), y1 = Math.min(Math.ceil(B[i + 3] * css), dy + h, py + h);
-      if (x1 > x0 && y1 > y0) out.rect(x0, y0, x1 - x0, y1 - y0);
+    const px = Math.round(sub[0] + this.x * A), py = Math.round(sub[1] + this.y * A);
+    if (this.boxes.length && (px !== dx || py !== dy)) {
+      const W = Math.round(w / A), n = this.cut(W, Math.round(h / A), px, py, css, A), R = this.rects, f = img.width / W; // (f: finer people, pixelFine.js)
+      for (let i = 0; i < n; i += 4) {
+        const x = R[i], y = R[i + 1], cw = R[i + 2] - x, ch = R[i + 3] - y;
+        out.drawImage(img, x * f, y * f, cw * f, ch * f, px + x * A, py + y * A, cw * A, ch * A);
+      }
     }
-    out.clip(); out.drawImage(img, px, py, w, h); out.restore();
-    B.length = 0;
+    this.boxes.length = 0;
+  }
+  /** the boxes grown out to cells of CELL art pixels, and those cut into rectangles that don't overlap: runs along each row,
+   * a run the same as one in the row above added to it. In this.rects, art pixels of the picture (W by H, its corner at
+   * device pixel (px, py)): left, top, right, bottom in fours. How many numbers
+   * @param {number} W @param {number} H @param {number} px @param {number} py @param {number} css @param {number} A */
+  cut(W, H, px, py, css, A) {
+    const B = this.boxes, cw = Math.ceil(W / CELL), ch = Math.ceil(H / CELL), R = this.rects, C = CELL * A;
+    if (this.cells.length < cw * ch) this.cells = new Uint8Array(cw * ch); else this.cells.fill(0, 0, cw * ch);
+    const M = this.cells;
+    let top = ch, end = 0;
+    for (let i = 0; i < B.length; i += 4) {
+      const x0 = Math.max(0, Math.floor((B[i] * css - px) / C)), x1 = Math.min(cw, Math.ceil((B[i + 2] * css - px) / C));
+      const y0 = Math.max(0, Math.floor((B[i + 1] * css - py) / C)), y1 = Math.min(ch, Math.ceil((B[i + 3] * css - py) / C));
+      if (x1 <= x0 || y1 <= y0) continue;
+      for (let y = y0; y < y1; y++) M.fill(1, y * cw + x0, y * cw + x1);
+      top = Math.min(top, y0); end = Math.max(end, y1);
+    }
+    let n = 0, open = 0; // (open: the first rectangle that may reach the row above's foot)
+    for (let y = top; y < end; y++) {
+      const from = n;
+      for (let x = 0; x < cw; x++) {
+        if (!M[y * cw + x]) continue;
+        const x0 = x;
+        while (x < cw && M[y * cw + x]) x++;
+        const l = x0 * CELL, r = Math.min(W, x * CELL), t = y * CELL, b = Math.min(H, t + CELL);
+        let k = open;
+        while (k < from && !(R[k + 3] === t && R[k] === l && R[k + 2] === r)) k += 4;
+        if (k < from) R[k + 3] = b; else { R[n] = l; R[n + 1] = t; R[n + 2] = r; R[n + 3] = b; n += 4; }
+      }
+      while (open < n && R[open + 3] <= y * CELL) open += 4;
+    }
+    return n;
   }
 }
