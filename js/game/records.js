@@ -130,6 +130,8 @@ const REAL_ROWS = [
   ['chamberscreek', 'proM', 10000, 1868.6, 'Kenneth Rooks', 'Winning time, 2024 USATF Club Championships'],
   ['wakemed', 'hsB', 5000, 863.26, 'Keegan Smith (Knoxville Catholic)', 'Winning time, Nike Cross Southeast 2024'],
   ['wakemed', 'hsG', 5000, 962.1, 'Irene Riggs (Morgantown)', 'Winning time, Nike Cross Southeast 2022'],
+  ['wickham', 'hsB', 5000, 898, 'Alex Ostberg (Darien)', 'Course record, 2014 State Open'],
+  ['wickham', 'hsG', 5000, 1059, 'Kate Wiser (Pomperaug)', 'Course record, 2019'],
   ['bowdoin', 'hsB', 5000, 909.6, 'Bocelli Howland-Vlahakis (Phillips Exeter)', 'Course record, Nike Cross Northeast 2026'],
   ['bowdoin', 'hsG', 5000, 1020.6, 'Blair Bartlett (Lawrenceville)', 'Winning time, Nike Cross Northeast 2025'],
   ['atapuerca', 'proM', 6821, 1205, 'Mathew Kipsang (Kenya)', 'Winning time, Cross de Atapuerca 2025'],
