@@ -395,8 +395,13 @@ export class Scene {
     if ((this.race?.t ?? 0) > 0 && this.dtLast > 0.1) return;
     if ((this.race?.t ?? 0) > 0 && this.dtLast > 0.04 && (this.frameNo % 8 !== 0)) return;
     if (this.view === 'chase') {
-      const q = (this.pwQ ??= this.sidePieces()), f = q[0];
-      if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)
+      // (before the gun the picture stands still, 3-2-1 aside, and a slow phone draws it a dozen times: all it has time for, so
+      // few pieces are left to lengthen the race's own frames)
+      const q = (this.pwQ ??= this.sidePieces()), still = (this.race?.t ?? 0) === 0, t0 = performance.now();
+      do {
+        const f = q[0];
+        if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)
+      } while (still && !this.pwDone && performance.now() - t0 < 48);
     } else if (this.ensureChase()?.warmUp()) this.pwDone = true;
   }
   /** sideLayers in pieces, a tree at a time (a piece that returns false has more to do: called again) @returns {(() => void | boolean)[]} */
@@ -427,9 +432,10 @@ export class Scene {
       if (!this.sideDone) (this.sprites[k] ??= []).push(this.makeTree(k, new RNG(this.seed + i * 17), hPx));
     });
     // the side view's layers, a piece a frame (sideSteps), started once the trees are made
-    /** @type {(() => void)[] | null} */ let steps = null;
-    for (let i = 0; i < 11; i++) P.push(() => { if (!this.sideDone) { steps ??= sideSteps(this); steps.shift()?.(); } });
-    P.push(() => { if (!this.sideDone) while (steps?.length) steps.shift()?.(); });
+    /** @type {(() => void | boolean)[] | null} */ let steps = null;
+    const step = () => { if (steps?.[0]?.() === false) return false; steps?.shift(); return true; };
+    for (let i = 0; i < 11; i++) P.push(() => { if (this.sideDone) return true; steps ??= sideSteps(this); return step(); });
+    P.push(() => { if (!this.sideDone) while (steps?.length) step(); });
     P.push(() => { // (a tile a piece)
       if (this.sideDone) return true;
       if (this.pixel && !(flatG ??= flattenSideSteps(this.side)).next().done) return false;
