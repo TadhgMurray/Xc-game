@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 /** @type {any[]} */ const sent = [];
 const G = /** @type {any} */ (globalThis);
-G.Worker = class { postMessage(/** @type {any} */ m) { sent.push(m); } terminate() {} };
+G.Worker = class { postMessage(/** @type {any[]} */ Q) { sent.push(...Q); } terminate() {} };
 G.OffscreenCanvas = class {};
 G.location = { search: '', href: 'http://x/' };
 Object.defineProperty(globalThis, 'navigator', { value: { hardwareConcurrency: 8 }, configurable: true });
@@ -32,15 +32,15 @@ test('one name while they look the same, and it is found again; another when spe
   assert.deepEqual(names(pp, r, {}), [], 'as they were: the first one still');
 });
 
-test('an order is worked out when there is room for it, as they are drawn then', () => {
+test('an order is worked out when there is room for it, as they are drawn then', async () => {
   const pp = people(), r = runner();
   names(pp, r, { bonk: true, gloves: true });
   const P = pp.sends.slice(), n = sent.length;
   assert.ok(P.length && P.every((p) => !p.spec && !p.box));
   for (let i = 0; i < 96; i++) pp.going.add(`x${i}`);
-  pp.send();
+  pp.send(); await Promise.resolve();
   assert.equal(sent.length, n); assert.ok(P.every((p) => !p.spec), 'no room: nothing worked out');
-  pp.going.clear(); names(pp, r, { bonk: true, gloves: true }); pp.send();
+  pp.going.clear(); names(pp, r, { bonk: true, gloves: true }); pp.send(); await Promise.resolve(); // (sent together, once all are asked for)
   const m = sent.slice(n);
   assert.equal(m.length, P.length);
   for (const { spec, box, o } of m) { assert.equal(spec.kind, 'b'); assert.equal(spec.o.bonk, true); assert.equal(spec.o.gloves, true); assert.equal(spec.o.head, 1.1); assert.equal(box.length, 4); assert.ok(o.ss); }

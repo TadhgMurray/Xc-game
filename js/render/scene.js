@@ -878,8 +878,18 @@ export class Scene {
     return this.track.features.some((f) => f.type === 'roof' && s >= f.at && s < f.at + (f.len ?? 0));
   }
 
-  /** the spectator standing at meter m @param {number} m @returns {Fan} */
+  /** the spectator standing at meter m: the same one each time, kept while the weather and the race are (worked out again
+   * every frame, a crowd of them was a good part of its garbage) @param {number} m @returns {Fan} */
   fan(m) {
+    let K = this._fans;
+    if (!K || K.cold !== this.cold || K.wet !== this.wet || K.race !== this.race) K = this._fans = { cold: this.cold, wet: this.wet, race: this.race, M: new Map() };
+    let f = K.M.get(m);
+    if (!f) { if (K.M.size > 6000) K.M.clear(); K.M.set(m, (f = this.fanNew(m))); }
+    return f;
+  }
+  /** @type {{ cold: any, wet: any, race: any, M: Map<number, Fan> } | undefined} */ _fans;
+  /** fan(), worked out @param {number} m @returns {Fan} */
+  fanNew(m) {
     // one in a few hundred wears nothing but a sign
     if (H1(m, 41) < 0.004) return { h: 1.72 + H1(m, 24) * 0.15, coat: '#c9a46a', pants: '#c9a46a', skin:
       ['#f1c9a5', '#d19a6e', '#8d5a3b', '#e5b48f', '#5a3624'][Math.floor(H1(m, 27) * 5)], hat: null, umbrella: null,
