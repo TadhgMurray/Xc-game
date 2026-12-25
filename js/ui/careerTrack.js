@@ -17,6 +17,7 @@ import { showResults } from './results.js';
 import { $, hit } from './screenTypes.js';
 import { sgn, gainLines, newsLines } from './careerPanels.js';
 import { bandPage, panel, tableHtml, logHtml, onPage, BIG } from './pageKit.js';
+import { runOut } from './runOut.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('./screenTypes.js').Career} Career */
@@ -219,10 +220,9 @@ function raceEvent(app, c, meet, { ev, live, lines, next }) {
     K.saveCareer(c);
   });
   const done = () => { rec(); next(); };
-  if (live && race.player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, onDone: done, continueLabel: label, onQuit: () => { race.simulateToEnd(0.25); done(); } }); return; }
+  if (live && race.player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, onDone: done, continueLabel: label, onQuit: () => { void runOut(app, race).then(done); } }); return; }
   if (race.player?.ctrl) race.player.ctrl.auto = true;
-  race.simulateToEnd(0.25); rec();
-  showResults(app, race, { mode: 'player', myTeam, onContinue: done, continueLabel: label });
+  void runOut(app, race).then(() => { rec(); showResults(app, race, { mode: 'player', myTeam, onContinue: done, continueLabel: label }); });
 }
 
 /** @param {App} app @param {Meet} meet @param {Career} c @param {Line[]} lines @param {(live: boolean) => void} run */

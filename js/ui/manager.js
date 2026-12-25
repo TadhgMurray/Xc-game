@@ -27,6 +27,7 @@ import * as HL from '../game/hsLeague.js';
 import { onPage, ask, q, val, flashHtml, logHtml, segButtons, or, plural, BIG, bandPage, panel, tabBar, tableHtml } from './pageKit.js';
 import { results } from './results.js';
 import { slotPicker } from './slots.js';
+import { runOut } from './runOut.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {import('./pageKit.js').Dynasty} Dynasty */
@@ -406,8 +407,8 @@ function runMeet(app, d, act, meet) {
   });
   const after = () => { const { lines, st } = rec(); next(app, d, { title: meet.name, lines }, { raced: true, watched: true, st }); };
   const on = { mode: /** @type {const} */ ('manager'), myTeam: d.team.id, continueLabel: 'Back to the program' };
-  if (act === 'watch') runRace(app, { race, ...on, onEnd: rec, onDone: after, onQuit: () => { race.simulateToEnd(0.25); after(); } });
-  else { race.simulateToEnd(0.25); rec(); results(app, race, { ...on, onContinue: after }); }
+  if (act === 'watch') runRace(app, { race, ...on, onEnd: rec, onDone: after, onQuit: () => { void runOut(app, race).then(after); } });
+  else void runOut(app, race).then(() => { rec(); results(app, race, { ...on, onContinue: after }); });
 }
 
 const RISK = /** @type {const} */ ([[0.02, 'low'], [0.06, 'moderate'], [0.12, 'high'], [Infinity, 'very high']]);
