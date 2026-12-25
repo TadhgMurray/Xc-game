@@ -687,6 +687,7 @@ export class RaceView {
     if (this.showMe) { this.showMe = false; this.boardShowMe(); }
     this.fitConsole();
     state.boardT -= dt;
+    if (state.boardT <= 0) this.tagRoom();
     if (state.boardT <= 0) { state.boardT = 0.25; this.panels(focus); }
     this.where(focus);
     this.setTxt('clock', el.clock, fmtTime(race.t, 0));
@@ -743,6 +744,12 @@ export class RaceView {
     if (ch !== state.ch) { state.ch = ch; document.documentElement.style.setProperty('--console-h', ch + 'px'); }
     scene.insetBottom = ch;
     scene.hideBottom = el.console.offsetWidth >= this.root.clientWidth - 1 ? ch : 0;
+  }
+  /** what lies over the picture, for the name tags to keep clear of (scene.js clearOf) */
+  tagRoom() {
+    const o = this.root.getBoundingClientRect();
+    this.scene.covers = $$('.hud-top > *, .board', this.root).map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0)
+      .map((q) => [q.left - o.left, q.top - o.top, q.right - o.left, q.bottom - o.top]);
   }
   /** @param {Runner} focus */
   panels(focus) {

@@ -38,5 +38,7 @@ export function* aheadSteps(course, D, n) {
   gl.nearJob();
   if (osm) job('osmGeom', [osm, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }]);
   yield;
-  yield* gl.treeJob();
+  // (not where there is a photograph: the trees are colored from it, and drawn small for them it would be drawn by a shade
+  // differently for the ground's own color after: GroundGL.photoTint)
+  if (!lidarOf(course.id)?.photo) yield* gl.treeJob();
 }

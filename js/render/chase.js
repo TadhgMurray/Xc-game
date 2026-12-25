@@ -604,11 +604,19 @@ export class ChaseView {
       const k = key(Math.floor(X[p] / CELL), Math.floor(Y[p] / CELL));
       let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(p);
     }
+    /** the cells around the last meter's, those with any of the course in them (a dozen meters in a row share them) @type {number[][]} */
+    let near = [], was = NaN;
     for (let p = 0; p < lap; p++) {
-      const cx = Math.floor(X[p] / CELL), cy = Math.floor(Y[p] / CELL), cand = [];
-      for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) for (const q of grid.get(key(cx + a, cy + b)) ?? []) {
-        const gap = Math.abs(p - q);
+      const cx = Math.floor(X[p] / CELL), cy = Math.floor(Y[p] / CELL), cand = [], at = key(cx, cy);
+      if (at !== was) {
+        was = at; near = [];
+        for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) { const c = grid.get(key(cx + a, cy + b)); if (c) near.push(c); }
+      }
+      for (const c of near) for (let i = 0; i < c.length; i++) {
+        const q = c[i], gap = Math.abs(p - q);
         if (q <= p || (open ? gap : Math.min(gap, lap - gap)) < 60) continue;
+        const dx = X[p] - X[q], dy = Y[p] - Y[q], m = Math.max(hwL[p], hwL[q]);
+        if (dx * dx + dy * dy > m * m * 1.000001) continue; // (well apart: no need of the exact distance)
         // one's center on the other's surface: a crossing, or two stretches run as one. (Legs side by side, their
         // edges touching, may stand at different heights, a bank between them: the ground tilts their edges to meet.)
         const r = Math.max(hwL[p], hwL[q]), d = Math.hypot(X[p] - X[q], Y[p] - Y[q]);
