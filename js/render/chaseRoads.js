@@ -197,6 +197,28 @@ function bridge(S, q, o, e, hz) {
 }
 
 /**
+ * Whether (x, y) is in open water, or within m of its shore: nobody stands there, and nothing is put up.
+ * @param {number[][]} waters as in js/data/osm @param {number} x @param {number} y @param {number} [m]
+ */
+export function inWater(waters, x, y, m = 0) {
+  for (const w of waters) {
+    let wet = false;
+    for (let r = 0, i = 1; r < w[0]; r++) {
+      const n = w[i], o = i + 1;
+      for (let k = 0, j = n - 1; k < n; j = k++) {
+        const ax = w[o + 2 * j], ay = w[o + 2 * j + 1], bx = w[o + 2 * k], by = w[o + 2 * k + 1], dx = bx - ax, dy = by - ay;
+        if ((ay > y) !== (by > y) && x < (dx * (y - ay)) / dy + ax) wet = !wet; // (an island's shore: out again)
+        const t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+        if ((ax + dx * t - x) ** 2 + (ay + dy * t - y) ** 2 < m * m) return true;
+      }
+      i = o + 2 * n;
+    }
+    if (wet) return true;
+  }
+  return false;
+}
+
+/**
  * Open water: a pond or a river as a flat sheet on the land as drawn, darker by its shore, with a wet bank around it and
  * short glints lying across it. (The photograph's dark water, brightened to the grass around it, read as low grass.)
  * @param {number[][]} waters [rings, points of the shore, x0, y0, ..., points of an island, ...]
@@ -230,7 +252,10 @@ export function waterGeom(waters, hz) {
     for (let y = y0 + st / 2; y < y1; y += st) { const X = across(y); for (let k = 0; k + 1 < X.length; k += 2) for (const f of [0.25, 0.5, 0.75]) inner.push(hz(X[k] + (X[k + 1] - X[k]) * f, y)); }
     inner.sort((a, b) => a - b);
     const mid = inner[inner.length >> 1] ?? 0, still = inner.length > 0 && inner[Math.floor(inner.length * 0.85)] - inner[Math.floor(inner.length * 0.15)] < 0.5;
-    const level = (/** @type {number} */ x, /** @type {number} */ y) => (still ? mid + 0.05 : hz(x, y) + 0.04);
+    // (the ground is fitted to the course, and a course by a lake lifts the lake's bed under it by up to half a meter: level
+    // water there was under the grass. Its edge goes up with the ground, by no more than that; and 15 cm over it, for the
+    // bumps between its corners.)
+    const level = (/** @type {number} */ x, /** @type {number} */ y) => (still ? Math.max(mid, Math.min(hz(x, y), mid + 0.5)) : hz(x, y)) + 0.15;
     /** @param {number} x @param {number} y @returns {number} */
     const put = (x, y) => {
       const t = clamp(0.5 + 0.35 * Math.sin(x * 0.09 + 1.7 * Math.sin(y * 0.05)) + 0.3 * (H1(Math.round(x), Math.round(y)) - 0.5), 0, 1);
