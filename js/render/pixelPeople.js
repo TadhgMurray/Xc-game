@@ -38,8 +38,8 @@ import { drawOf, spritePixels } from './spriteBake.js';
 
 /** runner -> an id for sprite keys, and the sprites they last had by frame of the stride */
 const ids = new WeakMap(), lasts = new WeakMap();
-/** @type {WeakMap<DrawnRunner, { t: number, v: number, code: number }>} the size each runner was last drawn at from behind,
- * its growth a frame, and the sizes and stride frame last planned from */
+/** @type {WeakMap<DrawnRunner, { t: number, v: number, code: number, p: number, w: number }>} the size each runner was last drawn at from behind,
+ * its growth a frame, the sizes and stride frame last planned from, and its stride then and how far that goes a frame */
 const sizes = new WeakMap();
 /** sprites made ahead are kept this many frames for whoever wanted them, and no more than this many pixels of them */
 const AHEAD_FRAMES = 180, AHEAD_PX = 6e6;
@@ -55,6 +55,8 @@ let nextId = 1;
 const idOf = (r) => ids.get(r) ?? (ids.set(r, nextId), nextId++);
 /** a runner's next size is planned for this many frames on */
 const SOON = 6;
+/** the stride a frame (radians: 8 poses are a whole one) over which poses are planned frame by frame, and so many frames on */
+const FAST = Math.PI / 8, AHEAD_BY = 4;
 /** some runners wear a headband in their second uniform color (not with a cap) @param {DrawnRunner} r */
 /**
  * Runner sprite sizes come in 12% steps (half as many bakes as the scenery's 6%); each is put
@@ -521,8 +523,11 @@ export class PixelPeople {
     let was = sizes.get(r);
     // (how much they grow a frame, smoothed; a jump is a cut of the camera, not growth)
     if (was) { const d = kTrue - was.t; was.v = was.v * 0.7 + (Math.abs(d) < was.t * 0.1 ? d : 0) * 0.3; was.t = kTrue; }
-    else sizes.set(r, (was = { t: kTrue, v: 0, code: -1 }));
+    else sizes.set(r, (was = { t: kTrue, v: 0, code: -1, p: r.phase, w: 0 }));
+    // (how far on the stride goes a frame, smoothed; less than nothing or most of a stride is a jump)
+    { const d = r.phase - was.p; was.p = r.phase; if (d > 0 && d < 5) was.w = was.w ? was.w * 0.7 + d * 0.3 : d; }
     if (!this.planning('b')) return;
+    if (was.w > FAST) { this.planFast([r.phase, was.w], [k, kTrue, was.v], keyAt, specAt); return; }
     // (at 16x and over the stride goes two frames at a time (back): the frame after this one is never asked for)
     const by = (this.sc.timeScale ?? 1) >= 16 ? 2 : 1, n1 = (fr + by) % 8, n2 = (fr + 2 * by) % 8;
     const soon = (kTrue + was.v * SOON) / f, k2 = soon < 1 || this.tooBig(soon) ? k : pband(soon) * f;
@@ -537,6 +542,20 @@ export class PixelPeople {
     };
     next(n1, k, 0); next(n2, k, 1);
     if (k2 !== k) { next(n1, k2, 0); next(n2, k2, 1); next(fr, k2, 1); }
+  }
+  /**
+   * planNext at speed, when a runner is at another pose nearly every frame and passes some by: the pose and the size
+   * they'll be at in each of the next few frames, and no others
+   * @param {number[]} stride the phase and how far it goes a frame @param {number[]} size the size drawn at, the true one and its growth a frame
+   * @param {(at: number, kk: number) => string} keyAt @param {(at: number, kk: number) => Spec} specAt
+   */
+  planFast([phase, w], [k, kTrue, v], keyAt, specAt) {
+    const f = this.f, two = this.sc.timeScale >= 16;
+    for (let j = 1; j <= AHEAD_BY; j++) {
+      const raw = frameOf(phase + w * j), at = two ? raw & ~1 : raw, s = (kTrue + v * j) / f;
+      const kk = s < 1 || this.tooBig(s) ? k : pband(s) * f, key = keyAt(at, kk);
+      if (this.wanting(key)) this.plan({ key, k: kk, box: boxFor(kk, f, 0.95, 2.05), spec: specAt(at, kk), o: this.ss(kk), guess: j > 2 ? 1 : 0 });
+    }
   }
   /** the size band (art pixels a meter) next after kb going up (dir 1) or down (-1) @param {number} kb @param {number} dir */
   nextBand(kb, dir) {
