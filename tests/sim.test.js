@@ -126,6 +126,7 @@ await import('./indoor.test.js');
 await import('./indoorEvents.test.js');
 // course data and calibration of the newer courses; race-day weather
 await import('./courses.test.js');
+await import('./laps.test.js');
 await import('./weather.test.js');
 // track events: the 800 in lanes, the mile, the steeplechase
 await import('./events.test.js');
@@ -251,3 +252,5 @@ await import('./bars.test.js');
 await import('./pacer.test.js');
 // a course begun while its race is being set up (render/ahead.js)
 await import('./ahead.test.js');
+// a race run to its end in slices (ui/runOut.js)
+await import('./runOut.test.js');

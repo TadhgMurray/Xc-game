@@ -9,6 +9,7 @@
 // same weather and the rest of the race's randomness is untouched.
 
 import { clamp } from '../util.js';
+import { wayAt } from './plan.js';
 
 /** @typedef {import('./types.js').Course} Course */
 /** @typedef {import('./types.js').Forecast} Forecast */
@@ -54,6 +55,11 @@ export const CLIMATE = {
   plouay: { rain: 0.45 },
   laeken: { rain: 0.45, snow: 0.05 },
   wollaton: { rain: 0.4, snow: 0.05 },
+  yankton: { rain: 0.2, snow: 0.12 },
+  forestakers: { rain: 0.35, snow: 0.06 },
+  hopkinton: { rain: 0.3, snow: 0.05 },
+  stlawrence: { rain: 0.35, snow: 0.1 },
+  whitetail: { rain: 0.28, snow: 0.1 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -89,6 +95,11 @@ export const SEASON = {
   plouay: [6, 3.3],
   laeken: [7.5, 12.3],
   wollaton: [6.5, 3.2],
+  yankton: [12.5, 11.7],
+  forestakers: [13, 11.0],
+  hopkinton: [13, 11.5],
+  stlawrence: [14, 11.5],
+  whitetail: [14.5, 11.4],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
@@ -425,7 +436,7 @@ export class LiveWeather {
       if (x.end - x.start < 150 || x.terrain === 'woods' || x.end < s0 + 50) continue;
       let h = 0, n = 0;
       for (let i = x.start; i < x.end; i += 10) {
-        const p = (tr.offset + i) % tr.lap | 0, tx = P.TX[p], ty = P.TY[p], L = Math.hypot(tx, ty) || 1;
+        const [tx, ty] = wayAt(P, tr, i), L = Math.hypot(tx, ty) || 1;
         h += -(wx * tx + wy * ty) / L; n++;
       }
       h /= Math.max(1, n);

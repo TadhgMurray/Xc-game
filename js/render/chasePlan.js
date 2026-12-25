@@ -8,11 +8,12 @@
 // spacing the whole lap out again shrank loops, Holyrood's 1,500 m lap to 1,067 m, and drew the rest of
 // the lap up to hundreds of meters from its place.) Only the picture uses this; the race runs on the plan as it is.
 
-import { angDiff, wrapper } from '../sim/plan.js';
+import { angDiff, linkOf, wrapper } from '../sim/plan.js';
 
 /** @typedef {Float32Array | Float64Array} Arr */
 /**
- * @typedef {{ lap: number, n: number, open?: boolean, X: Arr, Y: Arr, TX: Arr, TY: Arr, K: Arr, hwL: Arr,
+ * @typedef {{ lap: number, n: number, open?: boolean, link?: import('../sim/plan.js').Link, ovals?: import('../sim/plan.js').TrackOval[],
+ *   placed?: { k: number, ox: number, oy: number }, X: Arr, Y: Arr, TX: Arr, TY: Arr, K: Arr, hwL: Arr,
  *   terrL: string[] | ArrayLike<string> }} Plan
  */
 
@@ -62,7 +63,11 @@ export function chasePlan(plan, exact = false) {
  * @returns {Generator<void, Plan>} */
 export function* chasePlanSteps(plan, exact = false) {
   let P = plans.get(plan);
-  if (!P) { P = yield* ease(plan, exact); plans.set(plan, P); }
+  if (!P) {
+    const E = yield* ease(plan, exact);
+    P = E.link && E !== plan ? { ...E, link: linkOf(E, E.link.of) } : E; // (from the eased line to the eased line)
+    plans.set(plan, P);
+  }
   return P;
 }
 
@@ -76,15 +81,18 @@ const CAP = 14, CAP_TRACED = 12;
 /**
  * The stretches of the lap to open out: around each bend that's too tight, far enough either side for the line to
  * leave its place and come back to it gently. From a up to b (past the lap's end where one runs over the finish).
- * @param {Uint8Array} tight @param {Arr} hwL @param {boolean} open @returns {[number, number][]}
+ * @param {Uint8Array} tight @param {Arr} hwL @param {boolean} open @param {{ a: number, b: number }[]} [ovals]
+ * @returns {[number, number][]}
  */
-function stretches(tight, hwL, open) {
+function stretches(tight, hwL, open, ovals = []) {
   const lap = tight.length, near = new Uint8Array(lap);
   for (let p = 0; p < lap; p++) {
     if (!tight[p]) continue;
     const R = Math.round(60 + hwL[p] * 3);
     for (let q = p - R; q <= p + R; q++) if (!open || (q >= 0 && q < lap)) near[((q % lap) + lap) % lap] = 1;
   }
+  // (never on a running track: its bends are as they are, and the runners keep to its lanes)
+  for (const o of ovals) near.fill(0, Math.ceil(o.a), Math.min(lap, Math.floor(o.b) + 1));
   let from = 0;
   if (!open) {
     from = near.indexOf(0);
@@ -195,9 +203,10 @@ function* ease(from, traced) {
   const plan = bridged(from), { lap, n, hwL, K } = plan, open = !!plan.open;
   const tight = new Uint8Array(lap);
   for (let p = 0; p < lap; p++) tight[p] = over(K, hwL, p, traced) > 0 ? 1 : 0;
+  for (const o of plan.ovals ?? []) tight.fill(0, Math.ceil(o.a), Math.min(lap, Math.floor(o.b) + 1));
   if (!tight.includes(1)) return plan;
   const X = Float32Array.from(plan.X), Y = Float32Array.from(plan.Y);
-  for (const [a, b] of stretches(tight, hwL, open)) {
+  for (const [a, b] of stretches(tight, hwL, open, plan.ovals)) {
     const m = Math.floor((b - a) / H) + 1;
     if (m < 8) continue;
     const x0 = new Float64Array(m), y0 = new Float64Array(m), kMax = new Float64Array(m);

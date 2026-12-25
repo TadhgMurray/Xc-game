@@ -5,6 +5,7 @@
 import { TERRAIN } from '../data/courses.js';
 import { clamp, lerp, smooth } from '../util.js';
 import { ovalOf, turnCost } from '../data/oval.js';
+import { wayAt } from './plan.js';
 import { initLines, churnStrip, mudAtO, going } from './mudLines.js';
 
 /** @typedef {import('./types.js').Course} Course */
@@ -78,7 +79,7 @@ for (let i = 0; i < 2048; i++) EXP_300[i] = 1 - Math.exp(-i / 300);
  * layout shares it) and then by everything else the base is built from. A course made from
  * another (a fieldhouse from a banked arena, a venue) with different sections, elevation,
  * features or oval misses, and so does a change of weather or going.
- * @type {WeakMap<object, Map<string, TrackBase & { src: object[] }>>}
+ * @type {WeakMap<object, Map<string, TrackBase & { src: (object | undefined)[] }>>}
  */
 const TRACK_CACHE = new WeakMap();
 
@@ -91,6 +92,8 @@ export class Track {
     this.lap = course.lap;
     this.lapI = Math.round(this.lap);
     this.offset = (this.lap - (this.D % this.lap)) % this.lap;
+    /** the way from one lap to the next (plan.js Link), in a race that has one */
+    this.link = course.link && this.D > this.lap ? course.link : null;
     const N = this.D + 2;
     this.chute = 10; // the finish funnels into a chute about 10 m wide over the last 200 m
     this.wet = 0; this.wxK = 1;
@@ -110,7 +113,7 @@ export class Track {
     let byKey = TRACK_CACHE.get(course.s);
     if (!byKey) TRACK_CACHE.set(course.s, (byKey = new Map()));
     let base = byKey.get(key);
-    if (base && (base.src[0] !== course.elev || base.src[1] !== course.features)) base = undefined;
+    if (base && (base.src[0] !== course.elev || base.src[1] !== course.features || base.src[2] !== course.link)) base = undefined;
     if (!base) {
       this.sec = new Uint8Array(N);
       /** @type {Terrain[]} */
@@ -150,7 +153,7 @@ export class Track {
         sec: this.sec, terr: this.terr, mudness: Float32Array.from(this.mudness), churnCap: this.churnCap,
         tcost: Float32Array.from(this.tcost), soak: this.soak, elev: this.elev, width: this.width,
         wAhead: this.wAhead, grade: this.grade, obst: this.obst, features: this.features, sections: this.sections,
-        minE, maxE, hasChurn, src: [course.elev, course.features],
+        minE, maxE, hasChurn, src: [course.elev, course.features, course.link],
       };
       if (byKey.size > 32) byKey.clear();
       byKey.set(key, base);
@@ -177,11 +180,14 @@ export class Track {
     const course = this.course, lap = this.lap;
     const elev = new Float32Array(N), width = new Float32Array(N);
     const rain = course.weather === 'rain' || course.weather === 'drizzle' ? 0.12 : 0;
-    const ov = course.oval ? ovalOf(course) : null;
+    const ov = course.oval ? ovalOf(course) : null, link = this.link;
+    const e0 = link ? elevAtLap(course, lap - link.out) : 0, e1 = link ? elevAtLap(course, link.back) : 0;
     for (let i = 0; i < N; i++) {
-      const p = (this.offset + i) % lap, k = sectionAtLap(course, p), sx = course.s[k], T = TERRAIN[sx[3]];
-      elev[i] = elevAtLap(course, p);
-      this.sec[i] = k; this.terr[i] = sx[3]; width[i] = sx[4];
+      const p = (this.offset + i) % lap, q = this.linkAt(i), k = link && q >= 0 ? course.s.length : sectionAtLap(course, p);
+      // (from one lap to the next: evenly up or down, on its own ground)
+      const terr = link && q >= 0 ? link.terr : course.s[k][3], T = TERRAIN[terr];
+      elev[i] = link && q >= 0 ? lerp(e0, e1, q / (link.out + link.back)) : elevAtLap(course, p);
+      this.sec[i] = k; this.terr[i] = terr; width[i] = link && q >= 0 ? link.w : course.s[k][4];
       const soft = T.mudBase > 0 && !T.track;
       this.mudness[i] = clamp(course.mud * T.mudBase + (T.mudBase > 0 ? rain : 0), 0, 1);
       this.churnCap[i] = soft ? clamp((course.mud + rain) * 0.6, 0, 0.45) * Math.min(1, T.mudBase * 2) : 0;
@@ -232,10 +238,21 @@ export class Track {
       const k = this.sec[i], cur = runs.at(-1);
       if (cur?.k === k) continue;
       if (cur) cur.end = i;
-      runs.push({ k, start: i, end: N - 1, name: this.course.s[k][2], terrain: this.course.s[k][3] });
+      runs.push({ k, start: i, end: N - 1, name: this.course.s[k]?.[2] ?? 'Round to the Next Lap', terrain: this.terr[i] });
     }
     runs[runs.length - 1].end = this.D;
     return runs.filter((x) => x.start < this.D);
+  }
+  /**
+   * How far along the link race meter s is (m), or -1: on the lap itself, as all of it is before the link and after, and the start of a
+   * race that starts where the lap does and the end of the last lap are. @param {number} s
+   */
+  linkAt(s) {
+    const l = this.link;
+    if (!l || s < 0 || s >= this.D - l.out) return -1;
+    const p = (this.offset + s) % this.lap, a = this.lap - l.out;
+    if (p >= a) return p - a;
+    return p < l.back && s > p ? p + l.out : -1;
   }
   /** @param {number} s */
   idx(s) { return (s <= 0 ? 0 : Math.min(this.D1, s | 0)); }
@@ -323,7 +340,7 @@ export class Track {
    */
   setBends(plan) {
     const N = this.D + 2, lap = this.lap, off = this.offset, K = plan.K, curv = this.curv, bendAhead = this.bendAhead;
-    for (let i = 0; i < N; i++) curv[i] = K[(off + i) % lap | 0];
+    for (let i = 0; i < N; i++) curv[i] = plan.link ? wayAt(plan, this, i)[2] : K[(off + i) % lap | 0];
     let sum = 0;
     for (let i = N - 1; i >= 0; i--) {
       sum += curv[i];
@@ -404,7 +421,7 @@ export class Track {
       const TX = plan.TX, TY = plan.TY, terr = this.terr, width = this.width;
       const head = this.head, tcost = this.tcost, draftK = this.draftK, ws = wind.speed;
       for (let i = 0; i < N; i++) {
-        const p = (off + i) % lap | 0, tx = TX[p], ty = TY[p], L = Math.hypot(tx, ty) || 1;
+        const p = (off + i) % lap | 0, w = plan.link ? wayAt(plan, this, i) : null, tx = w ? w[0] : TX[p], ty = w ? w[1] : TY[p], L = Math.hypot(tx, ty) || 1;
         const expo = EXPOSURE[terr[i]] * (width[i] > 12 ? 1 : 0.85);
         let h = (-(wx * tx + wy * ty) / L) * ws * expo;
         if (h < -v * 0.6) h = -v * 0.6; else if (h > v) h = v;

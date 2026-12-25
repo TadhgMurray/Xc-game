@@ -55,8 +55,12 @@ export function* placeBlockSteps(v, at, list, zAt) {
 /** whether the course (as wide as it's drawn) reaches inside the footprint or within m meters of its edge
  * @param {View} v @param {[number, number][]} pts @param {number} m */
 function nearCourse(v, pts, m) {
-  const { X, Y, lap } = v;
-  for (let p = 0; p < lap; p += 2) if (inside(pts, X[p], Y[p]) || edgeDist(pts, X[p], Y[p]) < v.hwL[p] + m) return true;
+  const { X, Y, hwL, n } = v.ways();
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  // (most of the course is nowhere near the box the footprint fits in)
+  const far = (/** @type {number} */ p, /** @type {number} */ r) => X[p] < x0 - r || X[p] > x1 + r || Y[p] < y0 - r || Y[p] > y1 + r;
+  for (let p = 0; p < n; p += 2) if (!far(p, hwL[p] + m + 0.01)) if (inside(pts, X[p], Y[p]) || edgeDist(pts, X[p], Y[p]) < hwL[p] + m) return true;
   return false;
 }
 

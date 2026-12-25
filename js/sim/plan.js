@@ -9,16 +9,25 @@
 import { clamp, RNG, hashStr } from '../util.js';
 import { coursePath, pointAt } from '../render/overview.js';
 import { ovalOf, ovalPoint } from '../data/oval.js';
+import { Track } from './track.js';
 
 /** @typedef {import('./types.js').Course} Course */
 /** @typedef {import('./types.js').Terrain} Terrain */
 /**
  * @typedef {{ lap: number, n: number, open?: boolean, X: Float32Array, Y: Float32Array, TX: Float32Array, TY: Float32Array,
- *   K: Float32Array, hwL: Float32Array, terrL: Terrain[], mk: number, placed?: { k: number, ox: number, oy: number }, ovals?: TrackOval[] }} Plan
+ *   K: Float32Array, hwL: Float32Array, terrL: Terrain[], mk: number, placed?: { k: number, ox: number, oy: number }, ovals?: TrackOval[], link?: Link }} Plan
  * n points (a lap and one); X, Y: the center line (m); TX, TY: unit direction; K: signed curvature
  * (left positive); hwL: the widest half-width at each lap meter; terrL: its ground; mk: meters per map unit;
+ * link: in a race of more than a lap over a course that ends away from its start, the way from one lap to the next;
  * ovals: the running tracks the course goes onto, whole;
  * placed: where a map point (mx, my) lands, at (mx * k + ox, -my * k + oy).
+ */
+
+/**
+ * The way from one lap to the next: it leaves the lap at lap meter a and joins the next at b, as long as the end and the start
+ * of the lap it goes in place of, so every race meter is still the same lap meter. Its points, one a meter (m of them, the
+ * first on the lap at a, the last at b), their direction and bend, and the course's own word for it.
+ * @typedef {{ a: number, b: number, m: number, X: Float32Array, Y: Float32Array, TX: Float32Array, TY: Float32Array, K: Float32Array, of: NonNullable<Course['link']> }} Link
  */
 
 /**
@@ -117,6 +126,7 @@ const PLAN_CACHE = new WeakMap();
  * @returns {Plan}
  */
 export function buildPlan(course, tr) {
+  if (tr.D > tr.lap && !course.track && !course.oval) return longPlan(course, tr);
   const key = `${tr.D}:${tr.lap}:${Math.round(tr.width[0] * 100)}:${course.oval ? JSON.stringify(course.oval) : ''}`;
   let byKey = PLAN_CACHE.get(course.map);
   if (!byKey) PLAN_CACHE.set(course.map, (byKey = new Map()));
@@ -137,7 +147,7 @@ export function buildPlan(course, tr) {
   // jitter of the trace is smoothed out, and its trails don't wiggle
   const exact = !!course.exact, placed = { k: mk, ox: 0, oy: 0 };
   const [cx, cy] = course.oval ? ovalLine(course, n) : resample(...smoothLoop(bx, by, hwL, lap, open, exact), lap, n, open, exact, placed);
-  const ovals = course.track ? [] : trueOvals(course, [cx, cy], lap, n);
+  const ovals = course.track ? [] : trueOvals(course, [cx, cy], lap, n, placed);
   // trails wiggle (the amplitude blurred so they ease in and out of it); the track doesn't
   let amp = new Float32Array(n);
   if (!course.track && !exact) amp = open ? openBlur(ampRaw, n, () => 30, false) : loopBlur(ampRaw, n, lap, () => 30);
@@ -163,6 +173,77 @@ export function buildPlan(course, tr) {
   if (byKey.size > 32) byKey.clear();
   byKey.set(key, plan);
   return plan;
+}
+
+/**
+ * A race of more than one lap over a cross country course: every lap on the line of the course as it's raced once around,
+ * and where that ends away from its start, a link from each lap to the next (the last runs on to the finish).
+ * (It was smoothed as a loop, its finish pulled around to its start: up to 194 m from the ground, trees and stands beside it.)
+ * @param {Course} course @param {{ lap: number, D: number, offset: number, width: ArrayLike<number> }} tr @returns {Plan}
+ */
+function longPlan(course, tr) {
+  const key = `${tr.D}:${tr.lap}:${Math.round(tr.width[0] * 100)}`;
+  let byKey = PLAN_CACHE.get(course.map);
+  if (!byKey) PLAN_CACHE.set(course.map, (byKey = new Map()));
+  const hit = byKey.get(key);
+  if (hit?.src === course.s) return hit;
+  const once = buildPlan(course, new Track(course, Math.floor(tr.lap), { startWidth: tr.width[0] })), { hwL } = widths(course, tr, once.n);
+  /** @type {Plan & { src: object }} */
+  const plan = { ...once, hwL, src: course.s };
+  if (once.open && course.link) plan.link = linkOf(plan, course.link);
+  byKey.set(key, plan);
+  return plan;
+}
+
+/**
+ * The link of a plan: a smooth line from where it leaves the lap, through its course's points, to where it joins the next.
+ * @param {{ lap: number, X: ArrayLike<number>, Y: ArrayLike<number>, TX: ArrayLike<number>, TY: ArrayLike<number>, placed?: Plan['placed'] }} P
+ * @param {NonNullable<Course['link']>} of @returns {Link}
+ */
+export function linkOf({ lap, X, Y, TX, TY, placed = { k: 1, ox: 0, oy: 0 } }, of) {
+  const a = Math.floor(lap) - of.out, b = of.back, len = of.out + of.back, m = len + 1, n = of.at.length + 1, h = len / n, N = 4 * len;
+  // a cubic spline through the points, setting off and coming in the way the course heads there
+  const spline = (/** @type {number[]} */ q, /** @type {number} */ s0, /** @type {number} */ s1) => {
+    const d = new Float64Array(n + 1), c = new Float64Array(n + 1);
+    d[0] = s0;
+    for (let i = 1; i < n; i++) { const w = 1 / (4 - c[i - 1]); c[i] = w; d[i] = ((3 * (q[i + 1] - q[i - 1])) / h - d[i - 1]) * w; }
+    d[n] = s1;
+    for (let i = n - 1; i > 0; i--) d[i] -= c[i] * d[i + 1];
+    return Float64Array.from({ length: N + 1 }, (_, j) => {
+      const u = (j / N) * n, i = Math.min(n - 1, Math.floor(u)), t = u - i, t2 = t * t, t3 = t2 * t;
+      return (2 * t3 - 3 * t2 + 1) * q[i] + (t3 - 2 * t2 + t) * h * d[i] + (3 * t2 - 2 * t3) * q[i + 1] + (t3 - t2) * h * d[i + 1];
+    });
+  };
+  const px = spline([X[a], ...of.at.map((p) => p[0] * placed.k + placed.ox), X[b]], TX[a], TX[b]);
+  const py = spline([Y[a], ...of.at.map((p) => placed.oy - p[1] * placed.k), Y[b]], TY[a], TY[b]);
+  const cum = new Float64Array(N + 1);
+  for (let i = 1; i <= N; i++) cum[i] = cum[i - 1] + Math.hypot(px[i] - px[i - 1], py[i] - py[i - 1]);
+  const [x, y, tx, ty, K] = [0, 0, 0, 0, 0].map(() => new Float32Array(m));
+  for (let i = 0, j = 0; i < m; i++) {
+    const t = (i / len) * cum[N];
+    while (j < N - 1 && cum[j + 1] < t) j++;
+    const f = clamp((t - cum[j]) / Math.max(1e-9, cum[j + 1] - cum[j]), 0, 1);
+    x[i] = px[j] + (px[j + 1] - px[j]) * f; y[i] = py[j] + (py[j + 1] - py[j]) * f;
+  }
+  for (let i = 0; i < m; i++) {
+    const p = Math.max(0, i - 2), q = Math.min(m - 1, i + 2), L = Math.hypot(x[q] - x[p], y[q] - y[p]) || 1;
+    tx[i] = (x[q] - x[p]) / L; ty[i] = (y[q] - y[p]) / L;
+  }
+  tx[0] = TX[a]; ty[0] = TY[a]; tx[len] = TX[b]; ty[len] = TY[b];
+  for (let i = 0; i < m; i++) {
+    const p = Math.max(0, i - 5), q = Math.min(len, i + 5);
+    K[i] = angDiff(Math.atan2(ty[q], tx[q]), Math.atan2(ty[p], tx[p])) / (q - p);
+  }
+  return { a, b, m, X: x, Y: y, TX: tx, TY: ty, K, of };
+}
+
+/** The way the course heads at race meter s, and how it bends there. @param {Plan} plan
+ * @param {{ offset: number, linkAt: (s: number) => number }} tr @param {number} s @returns {[number, number, number]} */
+export function wayAt(plan, tr, s) {
+  const l = plan.link, q = l ? tr.linkAt(s) : -1;
+  if (l && q >= 0) { const i = Math.min(l.m - 1, q | 0); return [l.TX[i], l.TY[i], l.K[i]]; }
+  const p = (tr.offset + s) % plan.lap | 0;
+  return [plan.TX[p], plan.TY[p], plan.K[p]];
 }
 
 /**
@@ -225,15 +306,24 @@ function ovalLine(course, n) {
   return [bx, by];
 }
 
+/** The line moved so that its point a is at `to`, eased into over the `ease` meters before a.
+ * @param {[Float32Array, Float32Array]} line @param {number} a @param {[number, number]} to @param {number} ease */
+function bendTo([cx, cy], a, to, ease) {
+  const dx = to[0] - cx[a], dy = to[1] - cy[a];
+  for (let p = Math.max(0, a - ease); p < cx.length; p++) { const q = Math.min(1, (p - a + ease) / ease), e = q * q * (3 - 2 * q); cx[p] += dx * e; cy[p] += dy * e; }
+}
+
 /**
  * A cross country course that runs onto a track (Mt. SAC's finish in Hilmer Lodge Stadium) gets a
  * true 400 m oval there: two 84.39 m straights and two half circles, laid where the traced line
  * goes around, the course's center line as far out from the curb as it is wide. A traced line of
  * map points wobbled through the bends and kinked on the straights. Eased in from the trail.
  * @param {Course} course @param {[Float32Array, Float32Array]} line @param {number} lap @param {number} n
+ * @param {{ k: number, ox: number, oy: number }} placed where a map point lands
  * @returns {TrackOval[]} each oval whole, as it lies on the ground
  */
-function trueOvals(course, [cx, cy], lap, n) {
+// eslint-disable-next-line max-params -- the line, how long it is, and where its map lies
+function trueOvals(course, [cx, cy], lap, n, placed) {
   /** @type {TrackOval[]} */ const out = [];
   for (const [a0, b0, , terr, w] of course.s) {
     if (terr !== 'track' || b0 - a0 < 120) continue;
@@ -260,9 +350,8 @@ function trueOvals(course, [cx, cy], lap, n) {
     // the way around and starting point that lie closest to the traced line all the way around
     const k = a;
     let t0 = 0, dir = 1;
-    // (a course traced exactly: its middle found too, as the traced line most of the way around has it; the mean of
-    // three quarters of a lap lies off the oval's middle, toward the quarter that's there)
-    // (and which way it lies, which the spread of three quarters of a lap doesn't tell either)
+    // (a course traced exactly: its middle found too, and which way it lies, as the traced line most of the way around has
+    // them: three quarters of a lap's mean and spread lie toward the quarter that's there)
     /** how far the traced line lies off the oval started t round, going d (no further than it takes to be past most: it
      * only grows) @param {number} t @param {number} d @param {number} most */
     const off = (t, d, most) => {
@@ -295,6 +384,13 @@ function trueOvals(course, [cx, cy], lap, n) {
     // a finish on the track is where a straight ends (the finish line at the end of the home straight)
     // (a course traced exactly keeps the oval where the map has it, as it best fits)
     if (course.exact) {
+      const real = course.oval400;
+      if (real) { // where the track itself was measured: the course moved onto it, the trail in bent to meet it
+        mx = real.at[0] * placed.k + placed.ox; my = -real.at[1] * placed.k + placed.oy; ux = Math.cos(real.turn); uy = Math.sin(real.turn);
+        const ends = [Math.PI * R + str, L].map((te) => (((te - dir * (lap - a)) % L) + L) % L), far = (/** @type {number} */ t) => Math.min(Math.abs(t - t0), L - Math.abs(t - t0));
+        t0 = far(ends[0]) < far(ends[1]) ? ends[0] : ends[1];
+        bendTo([cx, cy], a, ov(t0), real.ease);
+      }
       out.push({ x: mx, y: my, ux, uy, str, r: R - w / 2, w, a, b, t0, dir });
       easeOval(cx, cy, [a, b], (p) => ov(t0 + dir * (p - k)), b0 >= lap - 1);
       continue;

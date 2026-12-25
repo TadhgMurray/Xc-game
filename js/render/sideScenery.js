@@ -8,7 +8,7 @@
 
 import { clamp, mix, shade, rgba, RNG } from '../util.js';
 import { TAU, hash, vn } from './sceneryShared.js';
-import { hazeCopy, makeClouds, makeMidTrees, makeCanopy, makeBlobs, makeShadow, makeLitter,
+import { hazeCopy, makeClouds, midTreeSteps, makeCanopy, makeBlobs, makeShadow, makeLitter,
     softBlob } from './sideSky.js';
 import { makeClusters } from './sideCamp.js';
 import { mown } from './sideCourse.js';
@@ -56,10 +56,11 @@ export function skyKind(sc) {
 
 // ------------------------------------------------------------------ build (once per layout)
 /** @param {import('./scene.js').Scene} sc */
-export function buildSide(sc) { for (const step of sideSteps(sc)) step(); }
+export function buildSide(sc) { for (const step of sideSteps(sc)) while (step() === false); }
 /**
  * buildSide a piece at a time (Scene.prewarm makes the side view in the background, a piece a
- * frame, while the behind view is on show). @param {XcScene} sc @returns {(() => void)[]}
+ * frame, while the behind view is on show); one that returns false has more to do: called again.
+ * @param {XcScene} sc @returns {(() => void | boolean)[]}
  */
 export function sideSteps(sc) {
   const { H, theme: th, course } = sc;
@@ -74,11 +75,16 @@ export function sideSteps(sc) {
   });
   const xc = Object.assign(sc, { side: S });
   const kinds = sc.treeKinds, hPx = Math.round(sc.basePpm * 13 * sc.dpr);
+  /** @type {Generator<void, HTMLCanvasElement> | null} */ let mid = null;
   const alt = th.trees === 'conifer' || th.trees === 'poplar' ? 'bare' : null;
   return [
     () => { S.clouds = makeClouds(xc, S, 2200, Math.round(H * 0.42)); },
     () => { S.far = hazeCopy(sc.farTreeTile, cool, sky === 'fog' ? 0.35 : 0.2); },
-    () => { S.mid = makeMidTrees(xc, S, 2200, Math.round(H * 0.17)); },
+    () => { // (a few of its trees a piece)
+      const r = (mid ??= midTreeSteps(xc, S, 2200, Math.round(H * 0.17))).next();
+      if (r.done) S.mid = r.value;
+      return !!r.done;
+    },
     () => { S.blobs = makeBlobs(xc, S); },
     () => { S.litter = th.leaves ? [0, 1, 2].map((i) => makeLitter(xc, i)) : null; },
     () => { S.shadow = sky === 'clear' ? [0, 1].map((i) => makeShadow(xc, S, i)) : null; },
