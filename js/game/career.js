@@ -182,6 +182,7 @@ export * from './careerMeet.js';
  * @property {Part} part
  * @property {Team} team
  * @property {Athlete[]} mates
+ * @property {import('./trial.js').Trial} [trial] the season's race for the last places on the team
  * @property {import('./goal.js').SeasonGoal} [goal] your own goal for the season
  * @property {{ s: number, list: import('./goal.js').Bye[] }} [byes] the seniors who left before season s
  * @property {Record<string, string>} coaches college coaches' names, by program
@@ -618,7 +619,10 @@ const selScore = (a) => ovr(a.a) + freshness(a) * 120;
 export function depthChart(c) {
   const list = c.mates.filter((m) => !m.injury).map((m) => ({ ath: m, me: false, sc: selScore(m) }));
   if (!c.ath.injury && !c.redshirt) list.push({ ath: c.ath, me: true, sc: selScore(c.ath) });
-  return list.sort((x, y) => y.sc - x.sc);
+  list.sort((x, y) => y.sc - x.sc);
+  const T = c.trial, seven = T?.s === c.season && c.part !== 'track' ? T.seven : null; // (a time trial settled it: trial.js)
+  if (seven) list.sort((x, y) => Number(seven.includes(y.ath.id)) - Number(seven.includes(x.ath.id)));
+  return list;
 }
 /** @param {Career} c */
 export function mySpot(c) { const i = depthChart(c).findIndex((x) => x.me); return i < 0 ? null : i + 1; }

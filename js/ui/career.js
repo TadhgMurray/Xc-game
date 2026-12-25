@@ -21,6 +21,7 @@ import { bestResult } from '../game/bests.js';
 import * as TR from './training.js';
 import * as WO from '../game/workouts.js';
 import * as CA from '../game/carryOn.js';
+import * as TL from '../game/trial.js';
 import { goalPage, goalPanel, goalEndHtml } from './goal.js';
 import { digestHtml, fold, wireFolds, weekBar, offSight } from './digest.js';
 import { wordAfter } from './chute.js';
@@ -219,7 +220,7 @@ function weekNote(c, W) {
   if (W.pending === 'rehab') return to('#rehab', 'Pick a rehab plan first');
   if (W.pending) return to('#niggle', `Decide about your ${siteName(c.ath, c.ath.body.flare?.site)} first`);
   const ev = c.ath.injury > 0 ? null : WO.weekDecision(c, K.thisWeek(c)), un = c.tier === 'hs' ? R.unread(c) : 0;
-  const L = [ev?.id && !ev.choice ? to('#ask', 'A question for you') : '', un ? `<button type="button" class="foot-to" data-act="recruit">${plural(un, 'new letter')}</button>` : ''].filter(Boolean);
+  const L = [TL.trialNow(c) ? to('#trial', 'A place on the team is open') : '', ev?.id && !ev.choice ? to('#ask', 'A question for you') : '', un ? `<button type="button" class="foot-to" data-act="recruit">${plural(un, 'new letter')}</button>` : ''].filter(Boolean);
   return L.join('');
 }
 /** @param {Career} c @param {Week} W @param {Flash | null | undefined} flash @param {Turn | null} mp */
@@ -236,7 +237,7 @@ function weekCard(c, W, flash, mp) {
     <div class="week-card">
       ${TUT.link('career')}${weekHead(c, W)}
       ${sq && meet && !trk ? selectionLine(c, sq, meet) : ''}${rehabCard(c)}${niggleCard(c)}${raceWeek && meet && (trk ? W.tRuns : sq?.runs) ? hurtLine(c, meet) : ''}
-      ${TR.decisionCard(c, wk)}${raceWeek && meet ? rivalsHere(c, meet) : ''}${raceWeek ? form : ''}${W.iRace && temp !== null ? TR.warmupCard(c, temp) : ''}
+      ${trialCard(c)}${TR.decisionCard(c, wk)}${raceWeek && meet ? rivalsHere(c, meet) : ''}${raceWeek ? form : ''}${W.iRace && temp !== null ? TR.warmupCard(c, temp) : ''}
       <p class="wk-plan">${esc(TR.planLine(c.plan))} <span class="muted">${esc(mine ? 'Your own plan' : whose)}.</span></p>
       ${TR.weekGrid(wk)}
       <p class="wk-fit">Fit <b>${pct(a.fitness, 1.1)}</b>, tired <b${a.fatigue > 0.9 ? ' class="warn"' : ''}>${pct(a.fatigue, 1.4)}</b>, <span${hs.warn ? ' class="warn"' : ''}>${esc(hs.txt[0].toLowerCase() + hs.txt.slice(1))}</span>.${risky(risk) ? ` <span class="warn">${esc(riskLine(risk))}</span>` : ''}</p>
@@ -325,6 +326,9 @@ function wireHub(app, c, W, mp) {
 /** @type {Map<string, (app: App, c: Career, W: Week) => void>} */
 const ACTS = new Map(Object.entries({
   'back-early': (app, c) => backEarly(app, c),
+  'trial-run': (app, c) => runTrial(app, c, true),
+  'trial-sim': (app, c) => runTrial(app, c, false),
+  'trial-coach': (app, c) => { TL.coachPicks(c); hub(app, c); },
   goal: (app, c) => goalPage(app, c, () => hub(app, c)),
   h2h: (app, c) => rivalsPage(app, c, () => hub(app, c)),
   recruit: (app, c) => board(app, c, { back: () => hub(app, c) }),
@@ -398,6 +402,26 @@ function placeLines(c, race) {
   if (P) return [{ t: `${ordinal(P.place)} of ${race.runners.length} in ${fmtTime(P.time)}.`, w: 2.6, k: P.place <= 3 ? 'good' : '' }];
   const tl = c.tier === 'college' ? teamScores(race).find((t) => t.teamId === c.team.id) : null;
   return tl ? [{ t: `${c.team.name} placed ${ordinal(tl.place)} of ${teamScores(race).length} teams.` }] : [];
+}
+const NUM = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+/** The season's race for the last places on the team, when there is one (game/trial.js). @param {Career} c */
+function trialCard(c) {
+  const o = TL.trialNow(c);
+  if (!o) return '';
+  const names = o.field.filter((a) => a !== c.ath).slice(0, 3).map((a) => a.last), as = o.spot <= TL.SAFE + TL.PLACES ? `you're in, ${ordinal(o.spot)}` : `you're out, ${ordinal(o.spot)}`;
+  const opt = (/** @type {string} */ k, /** @type {string} */ b, /** @type {string} */ s) => `<button class="plan" data-act="trial-${k}"><b>${b}</b><span>${s}</span></button>`;
+  return `<div class="decide" id="trial"><span class="label">Time trial</span><p>Two places are left for ${esc(o.meet)}, and ${NUM[o.field.length] ?? o.field.length} of you want them. First two home on Wednesday are in. ${esc(names.join(', '))} will be there.</p>
+    <div class="dopts three">${opt('run', 'Run it', '5K at home. It leaves you a little tired for the meet.')}${opt('sim', 'Simulate it', 'The same race, without you steering.')}${opt('coach', 'Let the coach decide', `As it stands ${as}.`)}</div></div>`;
+}
+/** @param {App} app @param {Career} c @param {boolean} live */
+function runTrial(app, c, live) {
+  const o = TL.trialNow(c);
+  if (!o) { hub(app, c); return; }
+  const race = TL.buildTrial(c, o), rec = once(() => TL.recordTrial(c, o, race, live ? 'run' : 'sim'));
+  const onDone = () => { hub(app, c, { title: 'Time trial', lines: [rec()] }); }, on = { mode: /** @type {const} */ ('player'), myTeam: c.team.id, continueLabel: 'Back to the team' };
+  if (live) { runRace(app, { race, ...on, onEnd: rec, onDone, onQuit: () => { void runOut(app, race).then(onDone); } }); return; }
+  if (race.player?.ctrl) race.player.ctrl.auto = true;
+  void runOut(app, race).then(() => { rec(); showResults(app, race, { ...on, onContinue: onDone }); });
 }
 /** From a track meet straight on to the next (not in a shared career). @param {App} app @param {Career} c */
 const onward = (app, c) => (c.mp ? undefined : (/** @type {Flash} */ race) => trainWeeks(app, c, true, race));

@@ -267,3 +267,4 @@ await import('./hold.test.js');
 await import('./digest.test.js');
 await import('./carryOn.test.js');
 await import('./goal.test.js');
+await import('./trial.test.js');

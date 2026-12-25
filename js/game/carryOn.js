@@ -4,6 +4,7 @@ import * as K from './career.js';
 import * as D from './manager.js';
 import * as CE from './coachEvents.js';
 import { weekDecision } from './workouts.js';
+import { trialNow } from './trial.js';
 import { shortMeet } from './schedule.js';
 
 /** @typedef {import('./career.js').Career} Career */
@@ -25,6 +26,7 @@ export function stopAt(c, rep, st) {
   if (rep.healed) return 'healed';
   if (bigNews(c)) return 'letter';
   if (raceNow(c)) return 'race';
+  if (trialNow(c)) return 'question';
   const ev = c.ath.injury > 0 ? null : weekDecision(c, K.thisWeek(c));
   return ev?.id && !ev.choice ? 'question' : null;
 }
