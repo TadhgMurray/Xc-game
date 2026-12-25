@@ -20,7 +20,7 @@ import { rnd as H1, pxLine } from './pixelGround.js';
 import { gateItems } from './cutGate.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, arch, ROPE, EX, inF, dropAt, underBridge,
   railings, labelSizes } from './chaseProps.js';
-import { drawRunner } from './chaseRunner.js';
+import { drawRunner, dropSun } from './chaseRunner.js';
 import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
 import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
@@ -33,7 +33,7 @@ import { buildFieldSteps, fieldItems } from './aerialFields.js';
 import { cleanVenueOfSteps } from './venueModel.js';
 import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
 import { drive, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
-import { job, wait, WAIT, waitOff, workerOn } from './buildPool.js';
+import { job, restWorkers, wait, WAIT, waitOff, workerOn } from './buildPool.js';
 import { takePlanted } from './planted.js';
 import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
@@ -864,6 +864,8 @@ export class ChaseView {
     this.cam = { x: cx, y: cy, z: camZ };
     return f;
   }
+  /** done with: its WebGL context let go of, and what outside it still held it */
+  dispose() { this.glv?.dispose(); dropSun(); }
   /** the labels' sizes of type made ready, a piece each (Scene.prewarm) */
   labelSizes() { return labelSizes(); }
   /** Scene.warmUp: one piece of what the first frame needs a call; true once done */
@@ -882,7 +884,11 @@ export class ChaseView {
       return false;
     }
     if (this.scn && !this.warmScn(performance.now())) return false;
-    if (!this.glWarm) { this.glWarm = this.glOn(true)?.more(20) ?? true; return false; } // the 3D ground's meshes, before the first frame
+    if (!this.glWarm) { // the 3D ground's meshes, before the first frame
+      this.glWarm = this.glOn(true)?.more(20) ?? true;
+      if (this.glWarm) restWorkers();
+      return false;
+    }
     // then its first picture drawn unseen, and waited for while the GPU makes it (preDraw): the first frame waited as
     // long on the GPU, the page frozen; this way the 3, 2, 1 goes on meanwhile. (Not waited for where there's no worker,
     // a film: nothing is waited for there)

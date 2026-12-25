@@ -25,6 +25,7 @@ import { Traffic, BOX } from './chaseRoads.js';
 import { joined, meshOfSteps } from './solids.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
 import { GroundHide, sideOf } from './groundHide.js';
+import { letGo } from './corners.js';
 import { job, wait, WAIT } from './buildPool.js';
 import { PixelImage } from './pixelImage.js';
 export { PixelImage };
@@ -1443,10 +1444,13 @@ export class GroundGL {
     /** @type {Float32Array | null} */ let last = null;
     /** @type {WebGLBuffer | null} */ let vb = null;
     for (const j of js) for (const g of /** @type {{ V: Float32Array, prim: number, lod: 0 | 1 | 2, r: any }[]} */ (yield* this.wait(j))) {
+      if (last && last !== g.V) letGo(last);
       const m = /** @type {Mesh & { vb: WebGLBuffer }} */ (yield* this.meshOf(g.V, g.r, [], [0, 0], g.V === last ? vb : null));
       last = g.V; vb = m.vb;
+      letGo(g.r.I); // (up on the GPU now, as its corners are: nothing here reads them again)
       out.push({ ...m, lace: true, ...(g.prim === 2 ? { wire: true } : {}), ...(g.lod ? { lod: g.lod } : {}) });
     }
+    letGo(last);
     return out;
   }
 
