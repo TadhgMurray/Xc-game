@@ -2,6 +2,8 @@
 // coaching calls for the manager, or a plain broadcast to watch.
 
 import { Lows } from './lows.js';
+import { SpeedLog } from './speedLog.js';
+import { copyReport, factsOf, reportText } from './speedReport.js';
 import { esc, clamp, fmtGap, fmtTime, fmtPace, ordinal, store } from '../util.js';
 import { Scene } from '../render/scene.js';
 import { waitedSince } from '../render/buildPool.js';
@@ -49,7 +51,7 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
  * @typedef {{ attach?: (api: HookApi) => void, consoleHtml?: () => string, keysHtml?: () => string,
  *   onKey?: (e: KeyboardEvent) => boolean, pointer?: (e: PointerEvent) => boolean, onView?: (v: ViewKind) => void,
  *   setGfx?: () => void, hud?: (dt: number) => void, frame?: (dt: number) => void, advance?: (dt: number) => void,
- *   warmUp?: () => boolean, draw?: (dt: number) => void, localDone?: () => boolean, doneHtml?: () => string | null,
+ *   warmUp?: () => boolean, draw?: (dt: number) => void, scenes?: () => Scene[] | undefined, localDone?: () => boolean, doneHtml?: () => string | null,
  *   evText?: (ev: import('../sim/types.js').LogEvent) => string | null | undefined, menu?: () => void, onGo?: () => boolean,
  *   canFinish?: () => boolean, ended?: () => void, spectate?: () => void, cleanup?: () => void, resize?: () => void }} Hooks
  * @typedef {{ race: Race, mode?: Mode, myTeam?: string | null, multi?: Hooks | null, speed?: number,
@@ -152,6 +154,8 @@ export class RaceView {
     this.showFps = store.get('harrier.fps') === 'on';
     this._fpsN = 0; this._fpsT = this.lastFrame; this.lows = new Lows();
     this.applyFps();
+    this.speedLog = new SpeedLog(); this.speedLog.listen(); // (the speed report's frames)
+    this.oneScene = [this.scene];
     this.setupGhost();
     const rv = mode === 'player' && !this.mp && offersRival(race) ? pickRival(race) : null;
     this.rival = rv && new Rival(race, rv); // (js/game/raceRival.js)
@@ -308,6 +312,7 @@ export class RaceView {
     if (d.assist) this.pickAssist(b, d.assist);
     if (d.steermode) this.pickSteer(d.steermode);
     if (d.fps) this.pickFps(d.fps);
+    if (d.speedrep) copyReport(b, reportText(factsOf(this), this.speedLog));
     if (d.ghost) this.pickGhost(d.ghost);
     if (d.mo) this.answer(d.mo === 'yes');
     if (d.cam) this.setCam(/** @type {Cam} */ (d.cam));
@@ -599,7 +604,7 @@ export class RaceView {
     document.removeEventListener('visibilitychange', this.onHide);
     window.removeEventListener('keyup', this.onKey);
     window.removeEventListener('resize', this.onResize);
-    this.ro?.disconnect();
+    this.ro?.disconnect(); this.speedLog.dispose();
     root.onpointerdown = root.onpointerup = root.onpointercancel = root.onclick = null;
     this.release(); this.mp?.cleanup?.();
     this.scene.dispose?.(); // (its WebGL contexts let go of now: a browser allows only so many)
@@ -776,19 +781,21 @@ export class RaceView {
     if (FILM) { FILM.screen = this; if (FILM.hold) { this.lastFrame = now; state.raf = requestAnimationFrame(this.frame); return; } }
     // on a screen faster than 60 a second (120 Hz phones and laptops), every other one: twice the work for nothing
     // to see, and a frame that took more than its 8 ms made the picture judder
-    if (now - this.lastFrame < 10 && now >= this.lastFrame) { state.raf = requestAnimationFrame(this.frame); return; }
+    if (now - this.lastFrame < 10 && now >= this.lastFrame) { this.speedLog.passed++; state.raf = requestAnimationFrame(this.frame); return; }
     const dt = Math.min(0.1, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
     // one bad frame (a view squeezed to nothing mid-rotation, a HUD line that threw) mustn't end the loop: with it went the
     // race's end, and with that the way on to the results (a race left frozen, with no button to go on)
     try {
+      this.logStart(now);
       if (mp?.advance) mp.advance(dt);
       else if (!state.paused && !race.done && state.warm) this.advance(this.paced(dt)); // (held at the gun until the view is ready)
       else state.acc = 0;
       mp?.frame?.(dt);
+      this.speedLog.mark(this.speedLog.sim);
     } catch (e) { console.error(e); }
     scene.timeScale = state.paused ? 0 : state.speed;
-    try { this.draw(dt); } catch (e) { console.error(e); }
+    try { this.draw(dt); this.logDrawn(); } catch (e) { console.error(e); }
     try { this.hud(dt); } catch (e) { console.error(e); }
     if (this.showFps) {
       this._fpsN++;
@@ -801,7 +808,7 @@ export class RaceView {
         this._fpsN = 0; this._fpsT = now;
       }
     }
-    try { sound.update({ race, focus: scene.follow ?? P ?? race.order[0], P, speed: state.speed, paused: state.paused && race.t > 0, view: scene.view, dt }); } catch (e) { console.error(e); }
+    try { sound.update({ race, focus: scene.follow ?? P ?? race.order[0], P, speed: state.speed, paused: state.paused && race.t > 0, view: scene.view, dt }); this.speedLog.mark(this.speedLog.hud); } catch (e) { console.error(e); }
     if (this.afterFrame(now)) state.raf = requestAnimationFrame(this.frame);
   }
   /**
@@ -822,10 +829,27 @@ export class RaceView {
   filmStep(dt, seek = false) {
     const { state, race, scene } = this;
     state.paused = false; // (a headless page counts as hidden, and pauses)
+    if (!seek) this.logStart(performance.now());
     if (!race.done) this.advance(dt);
     if (seek) return;
+    this.speedLog.mark(this.speedLog.sim);
     scene.timeScale = state.speed;
-    this.draw(dt); this.hud(dt);
+    this.draw(dt); this.logDrawn(); this.hud(dt);
+    this.speedLog.mark(this.speedLog.hud);
+  }
+  /** every view on the screen: one, or a split screen's */
+  scenes() { return this.mp?.scenes?.() ?? this.oneScene; }
+  /** the speed report's frame begun, while the race runs (speedLog.js); the GPU timed only with the FPS counter on
+   * @param {number} now */
+  logStart(now) {
+    const { state, race, speedLog: L } = this;
+    if (state.paused || !state.warm || race.done) { L.stop(); return; }
+    L.start(now, this.scenes());
+  }
+  /** ...and drawn */
+  logDrawn() {
+    const L = this.speedLog, r = this.scene.follow ?? this.P;
+    L.mark(L.draw); L.note(this.race.t, r?.s ?? 0, this.state.speed, this.scenes());
   }
   /** @param {number} now */
   afterFrame(now) {
@@ -871,7 +895,9 @@ export class RaceView {
     if (ld && !ld.hidden) ld.hidden = true;
     if (!state.warmMarked) { state.warmMarked = true; globalThis.performance?.mark?.('harrier-warm'); } // (for tools timing the way in)
     this.ghost?.to(this.race.t);
-    if (mp?.draw) mp.draw(state.paused ? 0 : dt); else scene.frame(state.paused ? 0 : dt);
+    const timed = this.showFps && this.speedLog.open && this.scenes() === this.oneScene;
+    if (timed) this.speedLog.timer.begin(scene);
+    try { if (mp?.draw) mp.draw(state.paused ? 0 : dt); else scene.frame(state.paused ? 0 : dt); } finally { if (timed) this.speedLog.timer.end(); }
     if (state.pendingCountdown) this.countdown();
   }
   playerDone() {

@@ -332,6 +332,7 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
 export class GroundGL {
   /** the frustum's planes this frame (prepFrustum) @type {Float64Array | undefined} */ _pl = undefined;
   // the sprites' atlas (sprites)
+  /** copies of its picture onto the 2D canvas, and flushes, since it was made (js/ui/speedLog.js) */ copies = 0; flushes = 0;
   atlasSz = 2048; atlasH = 2048; fno = 0; spx = 0; sn = 0;
   /** where the next goes @type {number} */ ax = 4; /** @type {number} */ ay = 0;
   /** @type {{ y0: number, y1: number, on: (HTMLCanvasElement | PixelImage)[] }[]} */ shelves = [];
@@ -732,7 +733,7 @@ export class GroundGL {
    * {CanvasRenderingContext2D} ctx @param {boolean} [skipClear] true for the final flush of a frame (next frame clears all) */
   flush(ctx, skipClear = false) {
     if (!this.sn) return;
-    this.flushes = (this.flushes ?? 0) + 1; // (tools: how many a frame)
+    this.flushes++;
     const gl = this.gl, W = this.cv.width, H = this.cv.height;
     gl.viewport(0, 0, W, H);
     if (this.fresh) { gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); this.fresh = false; }
@@ -774,6 +775,7 @@ export class GroundGL {
    * @param {CanvasRenderingContext2D} ctx @param {number} x0 @param {number} y0 @param {number} w @param {number} h
    */
   blitGL(ctx, x0, y0, w, h) {
+    this.copies++;
     if (!this.softGL) {
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
       ctx.drawImage(this.cv, x0, y0, w, h, x0, y0, w, h);
