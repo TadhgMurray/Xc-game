@@ -8,7 +8,7 @@ import { shade } from '../util.js';
 import { rnd as H1 } from './pixelGround.js';
 import { SIDE } from './sceneryShared.js';
 import { onOval, ovalAround } from '../sim/plan.js';
-import { onLink, trackAt } from './xcTracks.js';
+import { onGround, onLink, trackAt } from './xcTracks.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Frame} Frame */
@@ -336,7 +336,7 @@ function shrubs(v, m, base) {
   const add = (o) => {
     const [x, y] = v.side(v.at(o[0]), o[1] * (v.hw(o[0]) + o[2]));
     if (v.builtAt?.(x, y)) return; // (none growing through a wall)
-    if (trackAt(v, x, y, 2) || onLink(v, x, y, 0.5)) return;
+    if (trackAt(v, x, y, 2) || onLink(v, x, y, 0.5) || onGround(v, x, y)) return;
     const B = shrubOf(o); L.push(still(o[0], (ctx, fog) => drawShrub(v, ctx, B, fog)));
   };
   if (inSpans(m, ROAD_LINES)) return L;

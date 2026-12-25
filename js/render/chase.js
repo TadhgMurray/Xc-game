@@ -26,7 +26,8 @@ import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems } from './mtsacProps.js';
 import { GROUND_COL } from './aerialWorld.js';
-import { trackAt } from './xcTracks.js';
+import { ownTrack, trackAt, trackColor } from './xcTracks.js';
+import { fanPlace } from './dayPlaces.js';
 import { inWater } from './chaseRoads.js';
 import { placeBlockSteps } from './aerialBuildings.js';
 import { structureSteps, dayStructureSteps, builtOn, buildsInScrub, clearHouses, clearRoads, structItems } from './structures.js';
@@ -158,6 +159,8 @@ export class ChaseView {
   /** the way from one lap to the next, in a race that has one @type {import('../sim/plan.js').Link | undefined} */ link;
   /** @type {{ X: Arr, Y: Arr, hwL: Arr, n: number, of: (i: number) => number } | undefined} ways' answer */ _ways;
   /** @type {Map<number, number[]> | undefined} ropeCrosses' answers */ _ropeX;
+  /** @type {Map<number, boolean> | undefined} stakeOff's answers */ _stakeX;
+  /** @type {Map<number, [number, number] | null> | undefined} fanSpot's answers */ _fanAt;
   /** @type {Map<number, number[]> | undefined} lap meters by 12 m cell, for ropeCrosses */ _ropeGrid;
   /** the camera's own yaw and pitch while a frame is drawn from art-grid copies of them */
   yawS = 0; pitchS = 0; snapped = false;
@@ -1840,7 +1843,7 @@ export class ChaseView {
   /** One strip of a cross country course. @param {Frame} F @param {Sample} a @param {Sample} b */
   courseStrip(F, a, b) {
     const { ctx } = F, th = this.sc.theme, tr = this.sc.track, D = tr.D, d = depthOf(a, b);
-    let col = SURF[a.terr] ?? th.dirt;
+    let col = (a.terr === 'track' ? trackColor(this) : null) ?? SURF[a.terr] ?? th.dirt;
     if (a.terr === 'grass') col = th.dry && this.scn?.aerial ? GROUND_COL.lawn ?? th.grass : mix(th.grass, '#d9cf9a', 0.12); // a watered lawn in a dry venue
     if (a.terr === 'mud') col = mix(th.dirt, '#3e2b1d', 0.5);
     col = shade(this.scn?.courseColor(a, col) ?? col, this.gradeShade(a.g));
@@ -1945,8 +1948,16 @@ export class ChaseView {
     if (tr.terr[i] === 'track') return;
     const dens = sc.theme.crowd * 0.24 * (mm < 150 || D - mm < 350 ? 3 : 1) * (tr.grade[i] > 0.04 ? 2.2 : 1) *
         (tr.terr[i] === 'woods' ? 0.35 : 1) * crowdBy(sc.theme, tr.lapPos(mm));
-    const it = /** @type {const} */ ({ s: mm + H1(mm, 23), k: 'fan', m: mm, side: H1(mm, 31) < 0.5 ? -1 : 1, off: 1.1 + H1(mm, 22) * 2.2 }); // (a little back from the rope, not on it)
-    if (H1(mm, 21) < dens && !inF(bridges, mm, 4) && this.fanOK(it.s, it.side, it.off)) items.push(it);
+    if (H1(mm, 21) >= dens || inF(bridges, mm, 4)) return;
+    const side = H1(mm, 31) < 0.5 ? -1 : 1, at = this.fanSpot(mm + H1(mm, 23), side, 1.1 + H1(mm, 22) * 2.2); // (a little back from the rope, not on it)
+    if (at) items.push({ s: at[0], k: 'fan', m: mm, side, off: at[1] });
+  }
+  /** where a fan stands (dayPlaces.js fanPlace), kept @param {number} s @param {number} side @param {number} off */
+  fanSpot(s, side, off) {
+    const M = (this._fanAt ??= new Map()), key = s * 4 + side + off * 1e6;
+    let r = M.get(key);
+    if (r === undefined) { if (M.size > 50000) M.clear(); M.set(key, r = fanPlace(this, s, side, off)); }
+    return r;
   }
   /** whether open water is at (x, y), or within m of it @param {number} x @param {number} y @param {number} m */
   wetAt(x, y, m) { const W = lidarOf(this.sc.course.id)?.osm?.water; return !!W && inWater(W, x, y, m); }
@@ -1962,10 +1973,20 @@ export class ChaseView {
     if (M.size > 50000) M.clear();
     const c = (this._fanClr ??= this.clearOf());
     const [x, y] = this.side(this.at(s), side * (this.hw(s) + off));
-    const on = this.builtAt, ok = c(x, y, 0.8) && trackAt(this, x, y) !== 'track' && !this.wetAt(x, y, 0.8) && !on(x, y) && !on(x - 0.5, y) && !on(x + 0.5, y) && !on(x, y - 0.5) && !on(x, y + 0.5); // (nor on a running track, off the stretch raced, nor in a wall or a pier, or a shoulder in it)
+    const on = this.builtAt, ok = c(x, y, 0.8) && (trackAt(this, x, y) !== 'track' || ownTrack(this, x, y)) && !this.wetAt(x, y, 0.8) && !on(x, y) && !on(x - 0.5, y) && !on(x + 0.5, y) && !on(x, y - 0.5) && !on(x, y + 0.5); // (nor on a running track, off the stretch raced, nor in a wall or a pier, or a shoulder in it)
     M.set(key, ok);
     return ok;
   }
+  /** whether the stake at meter mm on one side would be driven into a venue's marked running track (paved.js)
+   * @param {number} mm @param {number} side */
+  stakeOff(mm, side) {
+    const C = (this._stakeX ??= new Map()), q = mm * 2 + (side > 0 ? 1 : 0);
+    let r = C.get(q);
+    if (r === undefined) { const [x, y] = this.side(this.at(mm), side * this.hw(mm)); C.set(q, r = ownTrack(this, x, y)); }
+    return r;
+  }
+  /** whether the rope there has neither the stake before it nor the one after @param {number} mm @param {number} side */
+  ropeOff(mm, side) { const m = mm - (mm % 6); return this.stakeOff(m, side) && this.stakeOff(m + 6, side); }
   /**
    * Stakes and rope on both edges at meter mm, and a km board. @param {Item[]} items @param {number} mm
    * @param {boolean} stake @param {boolean} rope
@@ -1974,8 +1995,8 @@ export class ChaseView {
     if (stake || rope) for (let side = -1; side <= 1; side += 2) {
       if ( this.ropeCut(mm, side) || (rope && this.ropeCut(mm + 2, side))) continue;
       const q = mm * 2 + (side > 0 ? 1 : 0);
-      if (stake) items.push(this.glv ? (this._stakeI[q] ??= { s: mm, d: 0.5, kept: true, k: 'stake', side }) : { s: mm, k: 'stake', side });
-      if (rope) items.push(this.glv ? (this._ropeI[q] ??= { s: mm, d: 0.5, kept: true, k: 'rope', side }) : { s: mm, k: 'rope', side });
+      if (stake && !(this.glv && this.stakeOff(mm, side))) items.push(this.glv ? (this._stakeI[q] ??= { s: mm, d: 0.5, kept: true, k: 'stake', side }) : { s: mm, k: 'stake', side });
+      if (rope && !(this.glv && this.ropeOff(mm, side))) items.push(this.glv ? (this._ropeI[q] ??= { s: mm, d: 0.5, kept: true, k: 'rope', side }) : { s: mm, k: 'rope', side });
     }
     if (mm % 1000 === 0 && mm > 0 && mm < this.sc.track.D) items.push({ s: mm, k: 'km', n: mm / 1000 });
   }
@@ -2070,7 +2091,7 @@ export class ChaseView {
     const paint = (g) => {
       if (g.length < 2) return;
       const terr = tr.terr[tr.idx(g[0].s)], dm = g.reduce((t, e) => t + e.d, 0) / g.length;
-      let col = SURF[terr] ?? th.dirt;
+      let col = (terr === 'track' ? trackColor(this) : null) ?? SURF[terr] ?? th.dirt;
       if (terr === 'grass') col = mix(th.grass, '#d9cf9a', 0.12);
       // the hillside it lies on, down to the near ground's line at its depth, and its shoulder: without them a stretch
       // up a hill floated in the sky on nothing
