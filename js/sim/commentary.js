@@ -252,7 +252,9 @@ function playerSplits(race, L, { k, lab, partial }) {
     if (P.done || !P.splits[k - 1]) continue;
     const gap = P.splits[k - 1] - st;
     const down = gap < 0.5 ? 'with the leaders' : `${gap < 10 ? gap.toFixed(1) : Math.round(gap)} s down`;
-    const lap = trk ? `, ${(P.splits[k - 1] - (k > 1 ? P.splits[k - 2] : 0)).toFixed(1)} lap` : '';
+    const t = (P.splits[k - 1] - (k > 1 ? P.splits[k - 2] : 0)).toFixed(1);
+    let lap = '';
+    if (trk) lap = partial && k === 1 ? `, in ${t}` : `, ${t} lap`; // (a 5000's first split is 200 m, not a lap)
     const at = trk && !partial && !race.relay ? `Lap ${k}` : lab;
     race.log(`${at}: you're ${ordinal(P.curPlace)}, ${down}${lap}.`, 'player', P);
   }
