@@ -431,6 +431,8 @@ const hard = (s) => !!sess(s)?.key && s !== 'strides' && s !== 'easy';
 export const lc = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 /** @param {SessionKey} s */
 const sessName = (s) => lc(SESSIONS[s].label);
+/** with its article, if it takes one: "a tempo run", "hill repeats" @param {SessionKey} s */
+const aSess = (s) => `${/s$/.test(SESSIONS[s].label) ? '' : 'a '}${sessName(s)}`;
 /** @param {Ath} a */
 function heaviestSite(a) {
   /** @type {Partial<Record<string, number>>} */ const load = a.body?.load ?? {};
@@ -460,7 +462,7 @@ export const DECISIONS = {
   heavy: {
     when: (c, wk) => c.ath.fatigue > 0.8 && hard(wk.days[3].s) && !wk.raceWeek,
     p: 0.6,
-    text: (_c, wk) => `Your legs are heavy, and there's a ${sessName(wk.days[1].s)} on Tuesday and a ${sessName(wk.days[3].s)} on Thursday.`,
+    text: (_c, wk) => `Your legs are heavy, with ${aSess(wk.days[1].s)} on Tuesday and ${aSess(wk.days[3].s)} on Thursday.`,
     opts: { push: { label: 'Do both sessions', sub: 'More fatigue' }, ease: { label: 'Ease off Thursday', sub: 'Lose a session' } },
     def: 'push',
     apply: (a, ch, say) => {
