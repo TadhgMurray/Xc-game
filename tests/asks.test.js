@@ -27,7 +27,7 @@ test('run Thursday with a teammate: your session goes, they race better, and it 
   const run = { ath: { id: who }, teamId: 't', time: 1200 }, race = { runners: [run], results: () => [{ r: run }] };
   A.askLift(c, race);
   assert.ok(run.csPen < 0);
-  assert.match(A.askRace(c, race)[0], /1st on the team, up from \dth\. She says she owes you one\./);
+  assert.match(A.askRace(c, race)[0], /about 14 s better for Thursday, and was 1st on the team\. She says she owes you one\./);
   assert.deepEqual(A.later(c).map((x) => x.k), ['owed']);
   const got = [], e = c.ath.a.end;
   for (let i = 0; i < 40 && !got.length; i++) { c.weeks = (c.weeks ?? 0) + 1; c.wi = i % 9; A.askWeek(c, (t) => got.push(t)); }

@@ -8,9 +8,8 @@ import { liftEnd } from './training.js';
 /** @typedef {import('./career.js').Athlete} Ath */
 /** @typedef {import('./workouts.js').WCareer} WCareer */
 /** @typedef {import('./workouts.js').Say} Say */
-/** Something still to come: what about, whose, your answer, and the season and week (all told) it was given. `spot`: where
- * they stood on the team.
- * @typedef {{ k: 'lift' | 'rival' | 'easy' | 'owed' | 'fine', who: string, ch: string, s: number, at: number, spot?: number }} Later */
+/** Something still to come: what about, whose, your answer, and the season and week (all told) it was given.
+ * @typedef {{ k: 'lift' | 'rival' | 'easy' | 'owed' | 'fine', who: string, ch: string, s: number, at: number }} Later */
 /** @typedef {{ order: { ath: { id: string } }[], runners: { ath: { id: string }, teamId?: string, csPen?: number }[],
  *   results: () => { r: { ath: { id: string }, teamId?: string, time?: number | null } }[] }} RaceLike */
 
@@ -25,11 +24,11 @@ export const words = (c) => (c.sex === 'F' ? { he: 'she', He: 'She', him: 'her',
 /** What's still to come. @param {WCareer} c @returns {Later[]} */
 export function later(c) {
   const w = /** @type {{ later?: Later[] }} */ (c.wk ??= {});
-  return (w.later = Array.isArray(w.later) ? w.later.filter((x) => x && x.s === c.season) : []);
+  return (w.later = Array.isArray(w.later) ? w.later.filter((x) => x?.s === c.season) : []);
 }
-/** @param {WCareer} c @param {Later['k']} k @param {string | undefined} who @param {string} ch @param {number} [spot] */
-export function remember(c, k, who, ch, spot) {
-  if (who) later(c).push({ k, who, ch, s: c.season, at: c.weeks ?? 0, ...(spot ? { spot } : {}) });
+/** @param {WCareer} c @param {Later['k']} k @param {string | undefined} who @param {string} ch */
+export function remember(c, k, who, ch) {
+  if (who) later(c).push({ k, who, ch, s: c.season, at: c.weeks ?? 0 });
 }
 /** @param {WCareer} c @param {string | undefined} id */
 export const mateOf = (c, id) => (c.mates ?? []).find((m) => m.id === id);
@@ -108,9 +107,9 @@ export function askRace(c, race) {
     if (x.k === 'lift') {
       const m = mateOf(c, x.who);
       if (!m) continue;
-      const p = 1 + res.slice(0, i).filter((y) => y.r.teamId === r.teamId).length, d = (x.spot ?? p) - p;
-      const how = d > 0 ? `, up from ${ordinal(x.spot ?? p)}` : d < 0 ? `, down from ${ordinal(x.spot ?? p)}` : ', about where you\'d expect';
-      out.push(`${fullName(m)} ran ${fmtTime(r.time, 0)} and was ${ordinal(p)} on the team${how}.${x.ch === 'with' ? ` ${W.He} says ${W.he} owes you one.` : ''}`);
+      const p = 1 + res.slice(0, i).filter((y) => y.r.teamId === r.teamId).length, t = fmtTime(r.time, 0), place = `was ${ordinal(p)} on the team`;
+      out.push(x.ch === 'with' ? `${fullName(m)} ran ${t}, about ${Math.round(r.time * LIFT)} s better for Thursday, and ${place}. ${W.He} says ${W.he} owes you one.`
+        : `${fullName(m)} ran ${t} on ${W.his} own and ${place}.`);
       if (x.ch === 'with') keep.push({ k: 'owed', who: x.who, ch: '', s: c.season, at: c.weeks ?? 0 });
     } else {
       const rv = c.rivals?.find((y) => y.ath.id === x.who), me = at('me');
