@@ -299,10 +299,12 @@ const edgeOf = (v, u) => {
 };
 /**
  * shadeSprite (light and shade a fifth each, the light from one side, lx 1 or -1) into out, at least w * h long; px's
- * first w * h are the sprite's pixels (px may be longer). Returns out.
+ * first w * h are the sprite's pixels (px may be longer). With box [x0, y0, x1, y1), only what is in it. Returns out.
  * @template {Uint32Array} T
- * @param {Uint32Array} px @param {number} w @param {number} h @param {number} lx @param {T} out @returns {T}
+ * @param {Uint32Array} px @param {number} w @param {number} h @param {number} lx @param {T} out
+ * @param {number[] | null} [box] @returns {T}
  */
+// eslint-disable-next-line max-params -- shadeSprite's, and where to
 export function shadeInto(px, w, h, lx, out, box = null) {
   const [wr, wg, wb, cr, cg, cb] = TINT;
   const w1 = w - 1, h1 = h - 1;

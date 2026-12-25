@@ -329,7 +329,7 @@ export function outline(px, w, h, k = 0.62) {
 /**
  * outline into out (w * h long, not px): px's first w * h copied into it, and the edge put around them.
  * @template {Uint32Array} T
- * With box [x0, y0, x1, y1), only what is in it is read and written: out is clear outside it, and so is px where the box is grown by one.
+ * With box [x0, y0, x1, y1), only what is in it is read, and out is that box alone, clear to begin with; px is clear just outside it.
  * @param {Uint32Array} px @param {number} w @param {number} h @param {T} out @param {number} [k] @param {number[] | null} [box] @returns {T}
  */
 // eslint-disable-next-line max-params -- outline's, and where to
@@ -337,8 +337,8 @@ export function outlineInto(px, w, h, out, k = 0.62, box = null) {
   if (!box && out !== px) out.set(px.length === w * h ? px : px.subarray(0, w * h));
   const bx0 = box ? box[0] : 0, by0 = box ? box[1] : 0, bx1 = box ? box[2] : w, by1 = box ? box[3] : h;
   const T = inkFor(k), TR = T[0], TG = T[1], TB = T[2];
-  for (let y = by0; y < by1; y++) for (let x = bx0, i = y * w + x; x < bx1; x++, i++) {
-    if (px[i] >>> 24) { if (box) out[i] = px[i]; continue; }
+  for (let y = by0, o = 0; y < by1; y++) for (let x = bx0, i = y * w + x; x < bx1; x++, i++, o++) {
+    if (px[i] >>> 24) { if (box) out[o] = px[i]; continue; }
     // the first of left, right, below and above that is drawn (tried in turn, with no array made a pixel)
     let v = 0;
     if (x > 0 && px[i - 1] >>> 24) v = px[i - 1];
@@ -346,7 +346,7 @@ export function outlineInto(px, w, h, out, k = 0.62, box = null) {
     else if (y < h - 1 && px[i + w] >>> 24) v = px[i + w];
     else if (y > 0 && px[i - w] >>> 24) v = px[i - w];
     if (!v) continue;
-    out[i] = (0xff000000 | (TB[(v >> 16) & 255] << 16) | (TG[(v >> 8) & 255] << 8) | TR[v & 255]) >>> 0;
+    out[o] = (0xff000000 | (TB[(v >> 16) & 255] << 16) | (TG[(v >> 8) & 255] << 8) | TR[v & 255]) >>> 0;
   }
   return out;
 }
