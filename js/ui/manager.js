@@ -367,7 +367,7 @@ function onPlanBar(app, d, b) {
 }
 /** @param {App} app @param {Dynasty} d @param {string} act @param {XMeet | null} meet */
 function onAct(app, d, act, meet) {
-  if (act === 'auto') { D.autoLineup(d); D.saveDynasty(d); return hub(app, d, { title: 'Lineup set', lines: [] }); }
+  if (act === 'auto') { D.autoLineup(d); D.saveDynasty(d); hub(app, d); return app.toast('Lineup set.'); } // (a card at the top took a phone's page a screen up from the seven it had set)
   if (act === 'train') return next(app, d, { title: 'Week done', lines: weekLines(D.advanceWeek(d), d) });
   if (act === 'train-to') return trainOn(app, d);
   if (act === 'summer') { // every summer week left, then into the season
@@ -381,7 +381,7 @@ function onAct(app, d, act, meet) {
   if (act === 'quit') return ask(app, `<h3>Retire from coaching?</h3><p>This ends your coaching career here and deletes the save.${D.dynastySlots.list().length > 1 ? ' Your other programs stay.' : ''}</p>`, ['Retire', 'Keep coaching'], () => { D.deleteDynasty(d.slot); app.home(); });
   if (!meet) return;
   if (act === 'meet') { const rep = D.advanceWeek(d); TM.beginMeet(d, meet); D.saveDynasty(d); return meetDay(app, d, weekLines(rep, d)); }
-  if (act === 'simmeet') { const rep = D.advanceWeek(d); return next(app, d, { title: meet.name, lines: [...TM.simMeet(d, meet, 0.4), ...weekLines(rep, d)] }, { raced: true }); }
+  if (act === 'simmeet') { const rep = D.advanceWeek(d); void MT.simMeet(app, d, meet).then((lines) => next(app, d, { title: meet.name, lines: [...lines, ...weekLines(rep, d)] }, { raced: true })); return; }
   if (act === 'watch' || act === 'sim') return checkSeven(app, d, act, meet);
 }
 /** On to the next race, or until a runner needs you (game/carryOn.js). @param {App} app @param {Dynasty} d @param {Flash} [race] the race just run, to go in the same report */
@@ -691,10 +691,10 @@ function when(w, now) { if (w === now) return 'now'; return w < now ? 'done' : '
 const meetsOf = (d) => d.sched.flatMap((x) => (x.type === 'meet' ? [x] : []));
 /** @typedef {import('../game/manager.js').Result} Res */
 /** @param {Res | undefined} r @param {boolean} trk @param {boolean} sk */
-function schedResult(r, trk, sk) {
+export function schedResult(r, trk, sk) {
   if (!r) { if (!sk) return ''; return trk ? 'Not entered' : 'DNQ'; }
   if (!trk) return r.teamPlace ? `${ordinal(r.teamPlace)} / ${r.of}, ${r.score} pts` : 'No score';
-  const base = r.teamPlace ? `${ordinal(r.teamPlace)} / ${r.of} pts` : plural(r.n ?? 0, 'race');
+  const base = r.teamPlace ? `${ordinal(r.teamPlace)} / ${r.of}, ${r.score} pts` : plural(r.n ?? 0, 'race');
   return `${base}${r.prs ? `, ${r.prs} PR${r.prs > 1 ? 's' : ''}` : ''}`;
 }
 /** @param {Dynasty} d */
