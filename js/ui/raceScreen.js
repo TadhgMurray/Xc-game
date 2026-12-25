@@ -17,6 +17,7 @@ import { music } from '../music/index.js';
 import { openReport } from './report.js';
 import { $, $opt, $$, $canvas, hit, teamScores } from './screenTypes.js';
 import { playerHud } from './raceStatus.js';
+import { setHtml, setText } from './patch.js';
 import { MomentCard, offersMoments } from './raceMoment.js';
 import { CoachDesk, coachCtrls, coachHow } from './raceCoach.js';
 import { setupCoach } from '../sim/coachSpot.js';
@@ -628,7 +629,7 @@ export class RaceView {
     if (changed) { wx.classList.remove('flash'); void wx.offsetWidth; wx.classList.add('flash'); }
   }
   /** @param {string} k @param {HTMLElement} node @param {string} v */
-  setTxt(k, node, v) { if (this._hud[k] !== v) { this._hud[k] = v; node.textContent = v; } }
+  setTxt(k, node, v) { if (this._hud[k] !== v) { this._hud[k] = v; setText(node, v); } }
   /** @param {number} dt */
   hud(dt) {
     const { race, el, state, P } = this, focus = this.scene.follow ?? P ?? race.order[0];
@@ -725,7 +726,7 @@ export class RaceView {
     const html = boardHtml(this.race, this.state.tab === 'team', this.myTeam ?? this.P?.teamId, this.myTeam, this.rival?.r);
     // (your row put in sight at the start of the next frame, before anything is written: read now, just after the rows
     // were, the page was laid out again there and then, a millisecond or two every quarter second)
-    if (this._hud.board !== html) { this._hud.board = html; this.el.rows.innerHTML = html; this.showMe = true; }
+    if (this._hud.board !== html) { this._hud.board = html; setHtml(this.el.rows, html); this.showMe = true; }
   }
   /** On a phone the board scrolls: keep your own row in sight (those rows are there to show where you are). */
   boardShowMe() {

@@ -325,11 +325,13 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 /* effort: easy / threshold / burning, in blocks like a lamp bar */
 .gauge { position: relative; height: 18px; border-radius: 0; background: linear-gradient(to right, #2f7d4c 0 45%, #d9a800 45% 57%, #d8461f 57% 78%, #c0170f 78%); }
 .gauge::after, .tank::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(2.5% - 2px), var(--board) calc(2.5% - 2px) 2.5%); pointer-events: none; }
-.gauge .mk { position: absolute; top: -4px; bottom: -4px; width: 5px; margin-left: -2px; background: #fff; border-radius: 0; box-shadow: 0 0 0 2px var(--board); transition: left .15s; z-index: 1; }
+.gauge .mk { position: absolute; top: -4px; bottom: -4px; width: 5px; margin-left: -2px; background: #fff; border-radius: 0; box-shadow: 0 0 0 2px var(--board); z-index: 1; }
+/* the marks and the tank's fill are moved by js/ui/bars.js; a long step glides */
+.gauge .mk.glide { transition: left .15s; } .gauge .sus.glide { transition: left .3s; } .tank i.glide { transition: width .2s, background .3s; }
 /* the pace arrow over the effort mark: on the pace (where the dial starts, and where you want it) the mark hid it */
-.gauge .sus { position: absolute; top: -8px; width: 0; height: 0; margin-left: -6px; border: 6px solid transparent; border-top-color: #7dffb0; border-bottom: 0; transition: left .3s; z-index: 2; }
+.gauge .sus { position: absolute; top: -8px; width: 0; height: 0; margin-left: -6px; border: 6px solid transparent; border-top-color: #7dffb0; border-bottom: 0; z-index: 2; }
 .tank { position: relative; height: 18px; border-radius: 0; background: var(--board2); overflow: hidden; }
-.tank i { position: absolute; inset: 0 auto 0 0; background: #fff; transition: width .2s, background .3s; }
+.tank i { position: absolute; inset: 0 auto 0 0; background: #fff; transition: background .3s; }
 .tank.low i { background: var(--gold); }
 .tank.empty i { background: var(--flag); }
 .btns { display: flex; flex-wrap: wrap; gap: 5px; }
