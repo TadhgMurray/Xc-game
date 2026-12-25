@@ -20,7 +20,7 @@ import { music } from '../music/index.js';
 import { openReport } from './report.js';
 import { $, $opt, $$, $canvas, hit, teamScores } from './screenTypes.js';
 import { playerHud } from './raceStatus.js';
-import { setHtml, setText } from './patch.js';
+import { setRows, setText } from './patch.js';
 import { MomentCard, offersMoments } from './raceMoment.js';
 import { CoachDesk, coachCtrls, coachHow } from './raceCoach.js';
 import { setupCoach } from '../sim/coachSpot.js';
@@ -709,8 +709,8 @@ export class RaceView {
     if (this.showMe) { this.showMe = false; this.boardShowMe(); }
     this.fitConsole();
     state.boardT -= dt;
-    if (state.boardT <= 0) this.tagRoom();
-    if (state.boardT <= 0) { state.boardT = 0.25; this.panels(focus); }
+    if (state.boardT <= 0) { state.boardT = 0.25; this.tagRoom(); this.panel = 0; }
+    if (this.panel < 3) this.panels(focus);
     this.where(focus);
     this.setTxt('clock', el.clock, fmtTime(race.t, 0));
     const pf = state.spectating && P ? P : focus;
@@ -775,17 +775,30 @@ export class RaceView {
     this.scene.covers = $$('.hud-top > *, .board', this.root).map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0)
       .map((q) => [q.left - o.left, q.top - o.top, q.right - o.left, q.bottom - o.top]);
   }
-  /** @param {Runner} focus */
+  /** which of the panels is next (3: none till the next quarter second); all three in the first frame */
+  panel = 0; panelsShown = false;
+  /** The board, the course's profile and its map, four times a second: one of them a frame. All in one, that frame took a
+   * quarter longer than those either side of it, and with them came the words' layout and the drawings' paint
+   * @param {Runner} focus */
   panels(focus) {
-    const { el, mode, race, myTeam } = this;
-    // (the two drawings first: each reads its size off the page, still laid out from the last frame)
-    const coach = race.onCourse ?? undefined;
-    drawProfile(el.prof, { track: race.track, race, focus, highlightTeam: myTeam, labels: el.prof.clientWidth > 420, coach, plan: this.plan?.flags });
-    if (el.mini.offsetParent) drawMap(el.mini, race.course, { race, highlightTeam: myTeam, coach, plan: this.plan?.flags });
-    this.board();
-    if (el.wx) this.wxChip(el.wx);
-    if (mode === 'manager' || mode === 'coach') this.teamList();
-    if (this.state.spectating) this.spectateHud();
+    const { mode } = this, all = !this.panelsShown;
+    this.panelsShown = true;
+    // (the two drawings before the board: each reads its size off the page, still laid out from the last frame)
+    if (all || this.panel === 1) this.drawings(focus, 'prof');
+    if (all || this.panel === 2) this.drawings(focus, 'mini');
+    if (all || this.panel === 0) {
+      this.board();
+      if (this.el.wx) this.wxChip(this.el.wx);
+      if (mode === 'manager' || mode === 'coach') this.teamList();
+      if (this.state.spectating) this.spectateHud();
+    }
+    this.panel = all ? 3 : this.panel + 1;
+  }
+  /** @param {Runner} focus @param {'prof' | 'mini'} which */
+  drawings(focus, which) {
+    const { el, race, myTeam } = this, coach = race.onCourse ?? undefined, plan = this.plan?.flags;
+    if (which === 'prof') drawProfile(el.prof, { track: race.track, race, focus, highlightTeam: myTeam, labels: el.prof.clientWidth > 420, coach, plan });
+    else if (el.mini.offsetParent) drawMap(el.mini, race.course, { race, highlightTeam: myTeam, coach, plan });
   }
   ticker() {
     const { race, state, el } = this;
@@ -809,7 +822,7 @@ export class RaceView {
     const html = this.cutHud ? cutBoard(this.race, this.state.spectating || !this.P || this.cutHud.many ? this.scene.follow : this.P) : boardHtml(this.race, this.state.tab === 'team', this.myTeam ?? this.P?.teamId, this.myTeam, this.rival?.r);
     // (your row put in sight at the start of the next frame, before anything is written: read now, just after the rows
     // were, the page was laid out again there and then, a millisecond or two every quarter second)
-    if (this._hud.board !== html) { this._hud.board = html; setHtml(this.el.rows, html); this.showMe = true; }
+    if (this._hud.board !== html) { this._hud.board = html; setRows(this.el.rows, html); this.showMe = true; }
   }
   /** On a phone the board scrolls: keep your own row in sight (those rows are there to show where you are). */
   boardShowMe() {
