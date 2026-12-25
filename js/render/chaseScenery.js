@@ -764,7 +764,7 @@ export class ChaseScenery {
       if (keep <= 0 && !th.dry) continue;
       const i = tr.idx(clamp(m, 0, D - 1)), onT = m > D - 1 && tr.terr[i] !== 'track' ? 'grass' : tr.terr[i];
       if (keep <= 0 && (onT === 'track' || onT === 'paved')) continue;
-      const cy = clipY(m), { V, off, B, n } = this.tuftRow(m, onT);
+      const cy = clipY(m), { V, B, n } = this.tuftRow(m, onT);
       lw = Math.max(1, 0.013 * mid.k);
       /** how steeply the ground is seen left, middle and right, where something needs it (NaN: not asked yet) */
       const vy = VY; vy[0] = NaN; vy[1] = mid.vy; vy[2] = NaN;
@@ -778,13 +778,14 @@ export class ChaseScenery {
         if (y > cy || y < -40 || x < -20 || x > W + 20) continue;
         if (V[o + 8] && this.hidByScrub(V[o + 2], V[o + 3], V[o + 11], V[o + 8])) continue;
         const k = F / d, kind = V[o + 5], path = P[kind];
-        this.probe?.(m + V[o + 9], off[q], x, y, k); // (tools/groundcheck.mjs: where each lands, against the ground drawn there)
+        this.probe?.(m + V[o + 9], V[o + 12], x, y, k); // (tools/groundcheck.mjs: where each lands, against the ground drawn there)
         if (kind < 4) { // blades (V + 6: how tall, B: each blade's lean, twice, and its top)
-          const kt = k * V[o + 7], L = V[o + 6] * kt, nb = B[q].length / 3;
-          for (let j = 0; j < nb; j++) {
-            const lean = B[q][j * 3] * L * 0.7 + B[q][j * 3 + 1] * L * 0.3, bx = x + (j - nb / 2) * 0.012 * kt;
+          const kt = k * V[o + 7], L = V[o + 6] * kt, nb = V[o + 14];
+          let e = V[o + 13];
+          for (let j = 0; j < nb; j++, e += 3) {
+            const lean = B[e] * L * 0.7 + B[e + 1] * L * 0.3, bx = x + (j - nb / 2) * 0.012 * kt;
             path.moveTo(bx, y);
-            path.quadraticCurveTo(bx + lean * 0.3, y - L * 0.6, bx + lean, y - L * B[q][j * 3 + 2]);
+            path.quadraticCurveTo(bx + lean * 0.3, y - L * 0.6, bx + lean, y - L * B[e + 2]);
           }
           continue;
         }
@@ -792,7 +793,7 @@ export class ChaseScenery {
         if (Number.isNaN(vy[g])) vy[g] = (this.basis(m, (g - 1) * (cv.hw(m) + 3), 0.4, MID2) ?? mid).vy;
         const v = vy[g];
         if (kind < 7) { // a leaf (filled, so closed without saying so: closePath was a tenth of the whole frame's time)
-          const ca = B[q][0] * r, sa = B[q][1] * r, sq = clamp(Math.abs(v) / Math.max(1, k) * 2, 0.35, 0.8);
+          const e = V[o + 13], ca = B[e] * r, sa = B[e + 1] * r, sq = clamp(Math.abs(v) / Math.max(1, k) * 2, 0.35, 0.8);
           path.moveTo(x + ca, y + sa * sq); path.lineTo(x - sa * 0.45, y + ca * 0.45 * sq); path.lineTo(x - ca, y - sa * sq);
           path.lineTo(x + sa * 0.45, y - ca * 0.45 * sq);
         } else { // a clod or a stone, its shadow side
@@ -826,20 +827,21 @@ export class ChaseScenery {
     const had = K.R[m & 255];
     if (had && had.m === m) return had;
     const hw = cv.hw(m), aw = this.aerial, at = aw ? cv.at(m) : null;
-    /** @type {TuftRow} */ const T = { m, V: new Float64Array(0), off: [], B: [], n: 0 };
-    /** @type {number[]} */ const V = [];
+    // (in the lists of the row that was here before: new ones for the rows coming into view, a few kilobytes each and
+    // kept for seconds, were the most of what the collector's long pauses had to clear)
+    /** @type {TuftRow} */ const T = had ?? { m, V: [], B: [], n: 0, nb: 0 };
+    T.m = m; T.n = 0; T.nb = 0;
     // what the land is beside the course there (a venue's aerial): no straw on a road, a parking lot or a lawn
     const land = at && aw ? (/** @type {number} */ off) => { const [x, y] = cv.side(at, off); return aw.kindM(x, y); } : undefined;
     const lo = -(hw + 6), hi = hw + 6;
     for (let u = Math.floor(lo); u < hi; u++) {
       const cell = (m * 211 + u + 4096) * 4;
-      for (let j = 0; j < 4; j++) this.tuft(T, V, cell + j, { hw, onT, land, at: u, keep: H1(cell, 811), minK: j ? STEP[j] * (0.6 + 0.8 * H1(cell + j, 899)) : 0 });
+      for (let j = 0; j < 4; j++) this.tuft(T, cell + j, { hw, onT, land, at: u, keep: H1(cell, 811), minK: j ? STEP[j] * (0.6 + 0.8 * H1(cell + j, 899)) : 0 });
     }
     // a dry country's trail runs between banks of straw-colored grass, thick right to its edge
     if (th.dry && onT !== 'track' && onT !== 'paved') {
-      for (let j = 0; j < 16; j++) this.tuft(T, V, 90000 + m * 16 + j, { hw, onT, land, edge: j % 2 ? 1 : -1, keep: -1, minK: 0 });
+      for (let j = 0; j < 16; j++) this.tuft(T, 90000 + m * 16 + j, { hw, onT, land, edge: j % 2 ? 1 : -1, keep: -1, minK: 0 });
     }
-    T.V = Float64Array.from(V); T.n = T.off.length;
     return (K.R[m & 255] = T);
   }
   /**
@@ -864,11 +866,11 @@ export class ChaseScenery {
   }
   /**
    * One tuft of blades, a fallen leaf, or a clod or stone, into its meter's row (none where nothing stands).
-   * @param {TuftRow} T @param {number[]} V its numbers, being made @param {number} salt
+   * @param {TuftRow} T @param {number} salt
    * @param {{ hw: number, onT: string, edge?: number, land?: (off: number) => string | null, at?: number, keep: number,
    *   minK: number }} o at: in the meter across from here; keep, minK: drawn once the row is seen this big
    */
-  tuft(T, V, salt, { hw, onT, edge = 0, land, at, keep, minK }) {
+  tuft(T, salt, { hw, onT, edge = 0, land, at, keep, minK }) {
     // (the edge's straw from a little off the course's edge: from right on it, the tall blades leaned in over the course)
     const off = edge ? edge * (hw + 0.4 + H1(salt, 801) ** 1.5 * 5.5) : at !== undefined ? at + H1(salt, 801) : (H1(salt, 801) * 2 - 1) * (hw + 6);
     const on = Math.abs(off) < hw, t = on ? onT : 'grass';
@@ -886,31 +888,38 @@ export class ChaseScenery {
     // fallen leaves, blown out of the woods: the fall's, and the bare trees' of a November race
     const fall = this.th.trees === 'bare' || this.th.trees === 'autumn' || this.th.leaves;
     let kind, size;
-    /** @type {number[]} */ const B = [];
+    const B = T.B, b0 = T.nb; // (its shape from here on)
+    let nb = 0;
     if (fall && t !== 'paved' && H1(salt, 812) < (on ? 0.22 : 0.3)) {
       const a = H1(salt, 814) * TAU;
-      kind = 4 + rank(H1(salt, 815), [0.45, 0.75]); size = 0.035 + H1(salt, 813) * 0.04; B.push(Math.cos(a), Math.sin(a));
+      kind = 4 + rank(H1(salt, 815), [0.45, 0.75]); size = 0.035 + H1(salt, 813) * 0.04; B[b0] = Math.cos(a); B[b0 + 1] = Math.sin(a); T.nb = b0 + 2;
     } else if (t === 'grass' || t === 'woods' || (t === 'dirt' && !on)) { // three to five blades fanning out
       kind = rank(h2, [0.22, 0.72, 0.9]); size = 0.05 + h2 * 0.09;
-      const n = 3 + Math.floor(H1(salt, 804) * 3);
-      for (let q = 0; q < n; q++) B.push(q / (n - 1) - 0.5, H1(salt + q, 805) - 0.5, 0.75 + 0.25 * H1(salt + q, 807));
+      nb = 3 + Math.floor(H1(salt, 804) * 3);
+      for (let q = 0, e = b0; q < nb; q++, e += 3) {
+        B[e] = q / (nb - 1) - 0.5; B[e + 1] = H1(salt + q, 805) - 0.5; B[e + 2] = 0.75 + 0.25 * H1(salt + q, 807);
+      }
+      T.nb = b0 + nb * 3;
     } else if (t !== 'paved' && H1(salt, 809) < 0.25) { kind = h2 < 0.5 ? 7 : 8; size = 0.02 + h2 * 0.035; } // now and then a clod or a stone
     else return;
     // each put exactly where its spot of ground is drawn: the straight-line map from three points across the course
     // (bases) strayed off it by a meter or more where the ground bends across a wide field or a hillside, and around
     // a bend (the course's sides squeezed on its inside), so tufts stood in the air or sank into the ground there
     const [x, y, z] = this.groundXYZ(s, off);
-    V.push(keep, minK, x, y, z, kind, size, tall, scrub, dv, i, cv.z(s)); T.off.push(off); T.B.push(B);
+    const V = T.V, o = T.n++ * TUFT;
+    V[o] = keep; V[o + 1] = minK; V[o + 2] = x; V[o + 3] = y; V[o + 4] = z; V[o + 5] = kind; V[o + 6] = size; V[o + 7] = tall;
+    V[o + 8] = scrub; V[o + 9] = dv; V[o + 10] = i; V[o + 11] = cv.z(s); V[o + 12] = off; V[o + 13] = b0; V[o + 14] = nb;
   }
 }
 /**
  * What stands in a meter of the course (tuftRow): m the meter, n how many things; TUFT numbers each in V: shown once the
  * row's density is this (-1: always) and its scale this, where it stands (x, y, z), what it is (0 to 3 blades by color,
  * 4 to 6 a leaf by color, 7, 8 a clod, a stone), its size, how tall the grass is, how tall for the scrub to hide it (0:
- * no scrub), how far into the meter, which side of the course (0, 1, 2), and how high the course is there; off, how far across; B, its shape.
- * @typedef {{ m: number, V: Float64Array, off: number[], B: number[][], n: number }} TuftRow
+ * no scrub), how far into the meter, which side of the course (0, 1, 2), how high the course is there, how far
+ * across, and its shape: where in B it starts, and how many blades. (The lists may be longer than what is in them.)
+ * @typedef {{ m: number, V: number[], B: number[], n: number, nb: number }} TuftRow
  */
-const TUFT = 12, STEP = [0, 35, 80, 150], NEAR = 0.35; // (NEAR: chase.js's)
+const TUFT = 15, STEP = [0, 35, 80, 150], NEAR = 0.35; // (NEAR: chase.js's)
 /** about how tall a tuft stands (m), for whether a bush hides it @param {any} th @param {boolean} on @param {string} onT
  * @param {string | null} g @param {number} edge */
 const tall0 = (th, on, onT, g, edge) => (th.dry && !on && onT !== 'track' && g !== 'lawn' ? (edge ? 0.6 : 0.5) : 0.2);
