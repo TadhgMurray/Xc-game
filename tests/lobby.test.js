@@ -322,6 +322,12 @@ test('lobby chat: one short clean line at a time, never during a race, and a los
   g.setMe({ ready: true }); H.start(2);
   now += 5000;
   assert.ok(!g.say('mid race') && !H.say('mid race'));
+  // (but in a guillotine race those out of it have the rest to watch, and can talk)
+  H.reopen(); H.setSetup({ ...SETUP, cuts: 'standard' }); g.setMe({ ready: true }); H.start(3);
+  now += 5000;
+  assert.ok(g.say('good luck')); assert.equal(H.chat.at(-1).t, 'good luck'); assert.equal(g.lobby.chat.at(-1).t, 'good luck');
+  now += 5000;
+  assert.ok(H.say('and you')); assert.equal(g.lobby.chat.at(-1).t, 'and you');
 });
 
 test('each player has a connection dot: a round trip, or quiet', () => {
