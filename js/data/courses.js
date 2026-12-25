@@ -258,7 +258,7 @@ export const VENUE_WIND = {
   ganscreek: 4,
   abbotstown: 5, italica: 2, elgoibar: 1.5, panorama: 3, tomsawyer: 3.5, woodward: 1.5, detweiller: 4.5, kololo: 2.5,
   fukuoka: 4, belmont: 3, mcalpine: 2, dannehl: 4.5,
-  hershey: 3, obetz: 4.5, rimrock: 5, westwindsor: 4, watts: 4.5, agripark: 3.5, mis: 4.5, griak: 3.5, bowdoin: 3, atapuerca: 4.5, wakemed: 2.5, wickham: 3, sunkenmeadow: 3.5, chamberscreek: 4, johnhunt: 3, angelmounds: 3.5, oatlands: 3, iveyredmon: 3, capdecouverte: 3.5, plouay: 4, laeken: 4, wollaton: 4, yankton: 5, forestakers: 3.5, hopkinton: 3, stlawrence: 3.5, whitetail: 3.5, riverside: 3, trentham: 4,
+  hershey: 3, obetz: 4.5, rimrock: 5, westwindsor: 4, watts: 4.5, agripark: 3.5, mis: 4.5, griak: 3.5, bowdoin: 3, atapuerca: 4.5, wakemed: 2.5, wickham: 3, sunkenmeadow: 3.5, chamberscreek: 4, johnhunt: 3, angelmounds: 3.5, oatlands: 3, iveyredmon: 3, capdecouverte: 3.5, plouay: 4, laeken: 4, wollaton: 4, yankton: 5, forestakers: 3.5, hopkinton: 3, stlawrence: 3.5, whitetail: 3.5, riverside: 3, pomona: 1.5, trentham: 4,
   bydgoszcz: 4, mandria: 1.5, hayward: 2, drake: 5, hilmer: 2, franklinfield: 3, myers: 3.5, stanford: 2, arcadia: 1.5,
   icahn: 4,
   bislett: 2, louis2: 1.5, letzigrund: 1.5,
