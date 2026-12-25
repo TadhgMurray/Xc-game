@@ -176,7 +176,7 @@ function ahead(c, P, st) {
   const h = hillAhead(race.track, P.s);
   if (h) st.unshift(`<span class="${h.up ? 'hill' : 'hill down'}">${h.text}</span>`);
   const j = steepleCue(race, P, assist); // steeplechase: the next barrier (one countdown to it: the jump's, once that's up, and none to one just jumped)
-  if (j && (j.cls === 'warn' || !(jumpCue(race, P, c.state.speed) || tapSaid(race, P, c.state.speed)))) st.unshift(`<span class="${j.cls}">${esc(j.text)}</span>`);
+  if (j && !tapSaid(race, P, c.state.speed) && (j.cls === 'warn' || !jumpCue(race, P, c.state.speed))) st.unshift(`<span class="${j.cls}">${esc(j.text)}</span>`);
   if (steady(P, 'draft', P.draft, race.t, c.state.speed)) st.push('<span>Drafting</span>');
   if (steady(P, 'blocked', P.blocked, race.t, c.state.speed)) st.push('<span class="warn">Boxed in</span>');
   if (P.bonk) st.push('<span class="warn">Blown up, ease off</span>');
