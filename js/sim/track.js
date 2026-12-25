@@ -115,6 +115,7 @@ export class Track {
     /** @type {{ plan: Plan, a: Float64Array } | null} */ this._windOn = null;
     /** @type {Float32Array|null} */ this.mud0 = null;
     /** @type {Float32Array|null} */ this.passes = null;
+    /** @type {import('./climbs.js').Climb[]|null} */ this._climbs = null;
 
     const key = [this.D, Math.round(startWidth * 100), course.lap, course.weather, course.mud, course.rough ?? 1, course.funnel ?? 520,
       course.oval ? JSON.stringify(course.oval) : ''].join(':');
@@ -166,12 +167,13 @@ export class Track {
       if (byKey.size > 32) byKey.clear();
       byKey.set(key, base);
     } else {
-      // a cached base: the read-only arrays shared, the ones a race changes copied
-      this.sec = base.sec; this.terr = base.terr; this.churnCap = base.churnCap; this.soak = base.soak;
+      // a cached base: the read-only arrays shared, the ones a race changes copied. (In the order they are made above: in
+      // another, the browser takes the two for different kinds of thing, and code made fast for one is thrown away at the other)
+      this.sec = base.sec; this.terr = base.terr; this.mudness = Float32Array.from(base.mudness); this.churnCap = base.churnCap;
+      this.tcost = Float32Array.from(base.tcost); this.soak = base.soak;
       this.elev = base.elev; this.width = base.width; this.wAhead = base.wAhead; this.grade = base.grade;
       this.obst = base.obst; this.features = base.features; this.sections = base.sections;
       this.minE = base.minE; this.maxE = base.maxE;
-      this.mudness = Float32Array.from(base.mudness); this.tcost = Float32Array.from(base.tcost);
     }
     // equivalent-distance integral for a reference runner (used for AI pacing)
     this.E = new Float32Array(N);

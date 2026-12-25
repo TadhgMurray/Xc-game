@@ -239,6 +239,7 @@
  * @property {number} [dep] drawing: depth from the near tape this frame
  * @property {number|null} [_sx] drawing: screen position of the head this frame
  * @property {number} [_sy]
+ * @property {number} [_ord] drawing: their place in the order things were drawn last frame
  * @property {number} [_stT] drawing: the shared tick the stride last moved on
  */
 

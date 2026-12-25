@@ -134,6 +134,11 @@ export function takeDial(race, r) {
   c.dialSet = true; c.auto = false; c.follow = false; c.kick = false; r.cover = null; r.hillAtk = null; // the dial is yours again
 }
 
+/** a runner's controls, nothing pressed: all they ever hold named at once (added one by one as keys were first pressed, they were a
+ * different kind of thing to the browser each time, and code made fast for the last was thrown away) @returns {import('./types.js').Ctrl} */
+export const newCtrl = () => ({ auto: false, effort: 1.0, surge: false, follow: false, touched: undefined, dialSet: undefined, base: undefined,
+  steer: undefined, dip: undefined, held: undefined, kick: undefined, steerAssist: undefined, jump: undefined, letgo: undefined });
+
 /** how readily each tactic covers a move, before the late-race default @type {Record<string, number>} */
 const COVER_STYLE = { pack: 0.75, front: 0.85, even: 0.15 };
 /** across the course from everyone: where a neighbor who has finished is put */
@@ -264,7 +269,7 @@ export class Race {
       blocked: false, draft: false, bonk: false, bonkLogged: false,
       done: false, time: null, place: 0, splits: [], kmPlace: [],
       phase: this.rng.range(0, Math.PI * 2), hop: 0,
-      ctrl: isPlayer ? { auto: false, effort: 1.0, surge: false, follow: false } : null,
+      ctrl: isPlayer ? newCtrl() : null,
       order: null, packLeader: e.packLeader ?? null,
       curPlace: i + 1, contact: 0, lean: 0,
       es: undefined, wPrev: undefined, mudO: null, cover: null, coverSeen: undefined, coverT: undefined,
@@ -272,6 +277,11 @@ export class Race {
       csPen: undefined, bonks: undefined, dipAt: undefined, dipLate: undefined, dive: undefined,
       finL: undefined, photo: undefined, moveSaid: undefined, ref800: undefined, accK: undefined,
       moment: null, kickNo: undefined, tally: isPlayer ? newTally() : undefined, tuck: null, tuckOn: null, hillAtk: null, lift: null,
+      // what the pictures keep on them. (Named here, not added as each was first drawn: with one or another missing they were four
+      // kinds of thing to the browser, none of them the kind the race's code was made fast for before the gun, raceWarm.js)
+      vl: undefined, dep: undefined, _ord: undefined, _sx: undefined, _sy: undefined, _stT: undefined,
+      // your steering and your way down a hill; a guillotine race's and a steeplechase's
+      steerT: undefined, roll: undefined, out: undefined, nj: undefined, jmp: undefined, jumps: undefined, wet: undefined, blindJump: undefined, blindLogT: undefined, jumpFalls: undefined, tap: undefined, taps: undefined,
     };
   }
 
