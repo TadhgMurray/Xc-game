@@ -14,6 +14,7 @@
 
 import { GRASS_GL } from './copyTest.js';
 import { grassOf } from './grassGL.js';
+import { trackAt } from './xcTracks.js';
 import { clamp, mix, shade, rgba, RNG, hashStr } from '../util.js';
 import { PxBatch, pxChaseStrip, rnd as H1 } from './pixelGround.js';
 import { cached, lookKey } from './bakeCache.js';
@@ -919,6 +920,7 @@ export class ChaseScenery {
     // (bases) strayed off it by a meter or more where the ground bends across a wide field or a hillside, and around
     // a bend (the course's sides squeezed on its inside), so tufts stood in the air or sank into the ground there
     const [x, y, z] = this.groundXYZ(s, off);
+    if (trackAt(cv, x, y) === 'track') { T.nb = b0; return; } // (nor on the rest of a running track)
     const V = T.V, o = T.n++ * TUFT;
     V[o] = keep; V[o + 1] = minK; V[o + 2] = x; V[o + 3] = y; V[o + 4] = z; V[o + 5] = kind; V[o + 6] = size; V[o + 7] = tall;
     V[o + 8] = scrub; V[o + 9] = dv; V[o + 10] = i; V[o + 11] = cv.z(s); V[o + 12] = off; V[o + 13] = b0; V[o + 14] = nb;

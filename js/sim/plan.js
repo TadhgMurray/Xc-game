@@ -14,10 +14,18 @@ import { ovalOf, ovalPoint } from '../data/oval.js';
 /** @typedef {import('./types.js').Terrain} Terrain */
 /**
  * @typedef {{ lap: number, n: number, open?: boolean, X: Float32Array, Y: Float32Array, TX: Float32Array, TY: Float32Array,
- *   K: Float32Array, hwL: Float32Array, terrL: Terrain[], mk: number, placed?: { k: number, ox: number, oy: number } }} Plan
+ *   K: Float32Array, hwL: Float32Array, terrL: Terrain[], mk: number, placed?: { k: number, ox: number, oy: number }, ovals?: TrackOval[] }} Plan
  * n points (a lap and one); X, Y: the center line (m); TX, TY: unit direction; K: signed curvature
  * (left positive); hwL: the widest half-width at each lap meter; terrL: its ground; mk: meters per map unit;
+ * ovals: the running tracks the course goes onto, whole;
  * placed: where a map point (mx, my) lands, at (mx * k + ox, -my * k + oy).
+ */
+
+/**
+ * A 400 m running track the course goes onto: its middle x, y; ux, uy: the way its straights lie; str: a straight's
+ * length; r: a bend's radius at the curb; w: the track's width; the course is on it from lap meter a to b, at a t0
+ * meters around it (onOval), going up (dir 1) or down (-1).
+ * @typedef {{ x: number, y: number, ux: number, uy: number, str: number, r: number, w: number, a: number, b: number, t0: number, dir: number }} TrackOval
  */
 
 const TAU = Math.PI * 2;
@@ -129,7 +137,7 @@ export function buildPlan(course, tr) {
   // jitter of the trace is smoothed out, and its trails don't wiggle
   const exact = !!course.exact, placed = { k: mk, ox: 0, oy: 0 };
   const [cx, cy] = course.oval ? ovalLine(course, n) : resample(...smoothLoop(bx, by, hwL, lap, open, exact), lap, n, open, exact, placed);
-  if (!course.track) trueOvals(course, [cx, cy], lap, n);
+  const ovals = course.track ? [] : trueOvals(course, [cx, cy], lap, n);
   // trails wiggle (the amplitude blurred so they ease in and out of it); the track doesn't
   let amp = new Float32Array(n);
   if (!course.track && !exact) amp = open ? openBlur(ampRaw, n, () => 30, false) : loopBlur(ampRaw, n, lap, () => 30);
@@ -151,7 +159,7 @@ export function buildPlan(course, tr) {
     Kr[p] = angDiff(Math.atan2(TY[b], TX[b]), Math.atan2(TY[a], TX[a])) / 10;
   }
   const K = open ? openBlur(Kr, n, () => 8, false) : loopBlur(Kr, n, lap, () => 8);
-  const plan = { lap, n, open, X, Y, TX, TY, K, hwL, terrL, mk, placed, src: course.s };
+  const plan = { lap, n, open, X, Y, TX, TY, K, hwL, terrL, mk, placed, ovals, src: course.s };
   if (byKey.size > 32) byKey.clear();
   byKey.set(key, plan);
   return plan;
@@ -223,8 +231,10 @@ function ovalLine(course, n) {
  * goes around, the course's center line as far out from the curb as it is wide. A traced line of
  * map points wobbled through the bends and kinked on the straights. Eased in from the trail.
  * @param {Course} course @param {[Float32Array, Float32Array]} line @param {number} lap @param {number} n
+ * @returns {TrackOval[]} each oval whole, as it lies on the ground
  */
 function trueOvals(course, [cx, cy], lap, n) {
+  /** @type {TrackOval[]} */ const out = [];
   for (const [a0, b0, , terr, w] of course.s) {
     if (terr !== 'track' || b0 - a0 < 120) continue;
     const a = Math.max(0, Math.ceil(a0)), b = Math.min(n - 1, Math.floor(b0)), N = b - a;
@@ -283,7 +293,11 @@ function trueOvals(course, [cx, cy], lap, n) {
     }
     // a finish on the track is where a straight ends (the finish line at the end of the home straight)
     // (a course traced exactly keeps the oval where the map has it, as it best fits)
-    if (course.exact) { easeOval(cx, cy, [a, b], (p) => ov(t0 + dir * (p - k)), b0 >= lap - 1); continue; }
+    if (course.exact) {
+      out.push({ x: mx, y: my, ux, uy, str, r: R - w / 2, w, a, b, t0, dir });
+      easeOval(cx, cy, [a, b], (p) => ov(t0 + dir * (p - k)), b0 >= lap - 1);
+      continue;
+    }
     if (b0 >= lap - 1) {
       const ends = [Math.PI * R + str, L].map((te) => (((te - dir * (b - a)) % L) + L) % L);
       /** @param {number} t */
@@ -296,6 +310,7 @@ function trueOvals(course, [cx, cy], lap, n) {
     const phi = Math.atan2(cy[a + 3] - cy[i0], cx[a + 3] - cx[i0]) - Math.atan2(ay - by, ax - bx);
     const c = Math.cos(phi), sn = Math.sin(phi), px = cx[a], py = cy[a];
     const end = b0 >= lap - 1; // the finish: nothing after it to ease back to
+    out.push({ x: px + (mx - ox) * c - (my - oy) * sn, y: py + (mx - ox) * sn + (my - oy) * c, ux: ux * c - uy * sn, uy: ux * sn + uy * c, str, r: R - w / 2, w, a, b, t0, dir });
     for (let p = a; p <= b; p++) {
       const [x0, y0] = ov(t0 + dir * (p - a)), x = px + (x0 - ox) * c - (y0 - oy) * sn, y = py + (x0 - ox) * sn + (y0 - oy) * c;
       let e = Math.min(1, (p - a) / 8);
@@ -304,7 +319,25 @@ function trueOvals(course, [cx, cy], lap, n) {
       cx[p] += (x - cx[p]) * e; cy[p] += (y - cy[p]) * e;
     }
   }
+  return out;
 }
+
+/**
+ * The point t meters around a course's running track (measured down its middle), off meters out from the middle: the
+ * far end's bend first, then the straight, the near bend and the other straight. @param {TrackOval} o @param {number} t @param {number} [off]
+ * @returns {[number, number]}
+ */
+export function onOval({ x, y, ux, uy, str, r, w }, t, off = 0) {
+  const R = r + w / 2, B = Math.PI * R, L = 2 * (str + B), q = ((t % L) + L) % L, d = R + off;
+  let u, v;
+  if (q < B) { u = str / 2 + d * Math.sin(q / R); v = -d * Math.cos(q / R); }
+  else if (q < B + str) { u = str / 2 - (q - B); v = d; }
+  else if (q < 2 * B + str) { const k = (q - B - str) / R; u = -str / 2 - d * Math.sin(k); v = d * Math.cos(k); }
+  else { u = q - 2 * B - 1.5 * str; v = -d; }
+  return [x + u * ux - v * uy, y + u * uy + v * ux];
+}
+/** all the way around it, down its middle (m) @param {TrackOval} o */
+export const ovalAround = (o) => 2 * (o.str + Math.PI * (o.r + o.w / 2));
 
 /**
  * The traced line moved onto the oval between a and b, eased in from the trail over 20 m (and back
