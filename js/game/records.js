@@ -144,6 +144,8 @@ const REAL_ROWS = [
   ['forestakers', 'colW', 6000, 1171.3, 'Diana Cherotich (Oregon)', 'Winning time, 2025 Big Ten Championships'],
   ['hopkinton', 'colM', 8000, 1475.22, 'Jake Velazquez (Keene State)', 'Winning time, 2024 NCAA Division III East Regional'],
   ['hopkinton', 'colW', 6000, 1303.4, 'Rachel Brennan (Gordon)', 'Winning time, 2024 NCAA Division III East Regional'],
+  ['stlawrence', 'colM', 8000, 1505.5, 'Nathan Tassey (Roger Williams)', 'Winning time, 2025 NCAA Division III Mideast Regional'],
+  ['stlawrence', 'colW', 6000, 1281.6, 'Audrey Maclean (Middlebury)', 'Winning time, 2025 NCAA Division III Mideast Regional'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
