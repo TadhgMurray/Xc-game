@@ -16,7 +16,8 @@ const { OPEN } = await import('../tools/structures.mjs');
 const { check, faults } = await import('../tools/structcheck.mjs');
 
 const TOOL = fileURLToPath(new URL('../tools/structures.mjs', import.meta.url));
-/** @type {Promise<Record<string, { kind: string, name: string, bad: string[] }[]>> | null} */ let all = null;
+/** @type {Promise<Record<string, { kind: string, name: string, bad: string[], mid: number[] | null }[]>> | null} */ let all = null;
+/** each course's line at each distance @type {Record<string, number[][]>} */ const LINES = {};
 /** every course's structures, measured by as many processes as there are cores (four at most) */
 const audits = () => (all ??= (async () => {
   const runs = OPEN.flatMap((c) => [...new Set([raceDistance(c, 'colM'), raceDistance(c, 'hsB'), ...(c.id === 'mtsac' ? [5000, 6000, 8000, 10000] : [])])].map((m) => `${c.id}@${m}`));
@@ -27,7 +28,7 @@ const audits = () => (all ??= (async () => {
       let err = '';
       p.stderr.on('data', (d) => { err += d; });
       p.on('error', fail);
-      p.on('close', () => { try { Object.assign(out, JSON.parse(readFileSync(f, 'utf8'))); done(null); } catch { fail(new Error(err || 'no list written')); } });
+      p.on('close', () => { try { const r = JSON.parse(readFileSync(f, 'utf8')); Object.assign(out, r.out); Object.assign(LINES, r.lines); done(null); } catch { fail(new Error(err || 'no list written')); } });
     })));
   } finally { rmSync(dir, { recursive: true, force: true }); }
   assert.deepEqual(Object.keys(out).sort(), runs.sort());
@@ -45,6 +46,25 @@ test('Mt. SAC has its stands, its bridge over Lot L, its tower and its scoreboar
     const names = new Set(A[`mtsac@${m}`].map((q) => q.name));
     for (const n of ['grandstand', 'east bleachers', 'footbridge over Lot L', 'gauntlet wall 0', 'summit tower', 'summit shade', 'scoreboard']) assert.ok(names.has(n), `${m} m: no ${n}`);
   }
+});
+
+/** What of B stands off its place in A (the same course raced over another distance): further from where one of its kind
+ * stands there than the course's own line has moved, and 3 m. (Not the houses and road bridges around it: they stand where
+ * the map has them, and only those near the line are listed.) @param {any[]} A @param {any[]} B @param {number[][]} la @param {number[][]} lb */
+function strayed(A, B, la, lb) {
+  const moved = Math.max(...la.map(([x, y], i) => Math.hypot(lb[i][0] - x, lb[i][1] - y))) * 1.1 + 3;
+  return B.filter((q) => q.mid && !/^(house|road bridge) /.test(q.name) && !A.some((a) => a.kind === q.kind && a.mid && Math.hypot(a.mid[0] - q.mid[0], a.mid[1] - q.mid[1]) <= moved)).map((q) => q.name);
+}
+test('every structure stands in the same place whatever the distance raced', async () => {
+  const A = await audits(), bad = [];
+  for (const c of OPEN) {
+    // (by the high school race: its line is the true one, where a longer race's is bent to join its finish to its start)
+    const first = `${c.id}@${raceDistance(c, 'hsB')}`;
+    for (const k of Object.keys(A).filter((q) => q !== first && q.startsWith(`${c.id}@`))) for (const [a, b] of [[first, k], [k, first]]) for (const n of strayed(A[a], A[b], LINES[a], LINES[b])) bad.push(`${b}: ${n} is not where it is in ${a}`);
+  }
+  assert.deepEqual(bad, []);
+  const one = (/** @type {number} */ x) => [{ kind: 'stand', name: 'stand', mid: [x, 0] }], line = [[0, 0], [20, 0]];
+  assert.deepEqual([strayed(one(0), one(2), line, line), strayed(one(0), one(1600), line, line)], [[], ['stand']]);
 });
 
 test('the check finds an open side, a thing in the air, one in the ground, one in the way and an end that leads nowhere', () => {
