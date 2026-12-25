@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 const { COURSES, courseById } = await import('../js/data/courses.js');
 const { Track } = await import('../js/sim/track.js');
 const { tracksOf, trackPieces, trackMarks } = await import('../js/render/xcTracks.js');
+const { SIDE } = await import('../js/render/sceneryShared.js');
 const { mtsacMeter, mtsacEdge, mtsacFenced, mtsacItems, coursePaint } = await import('../js/render/mtsacProps.js');
 
 const { chasePlan } = await import('../js/render/chasePlan.js');
@@ -52,7 +53,7 @@ test('the road\'s lines are painted on the road, each time around', () => {
 test('what is drawn beside the course comes at its course meters, however far into the race', () => {
   const at = (/** @type {number} */ D, glv = false) => {
     const tr = trackOf(D), v = /** @type {any} */ ({ sc: { track: tr, course }, lap: LAP, X: new Float32Array(LAP).fill(1e6), Y: new Float32Array(LAP), hwL: new Float32Array(LAP),
-      cam: { x: 0, y: 0 }, at: () => ({ x: 0, y: 0, tx: 1, ty: 0 }), glv, side: () => [0, 0], sideTo: (/** @type {any} */ _a, /** @type {any} */ _o, /** @type {number[]} */ out) => { if (out) out[0] = out[1] = 0; return out ?? [0, 0]; }, hw: () => 5 });
+      cam: { x: 0, y: 0 }, at: () => ({ x: 0, y: 0, tx: 1, ty: 0 }), glv, side: () => [0, 0], sideTo: (/** @type {any} */ _a, /** @type {any} */ _o, /** @type {number[]} */ out) => { out ??= SIDE; out[0] = out[1] = 0; return out; }, hw: () => 5 });
     /** @type {Map<number, number>} */ const n = new Map();
     /** @type {any[]} */ const items = [];
     mtsacItems(v, items, -1, D);
