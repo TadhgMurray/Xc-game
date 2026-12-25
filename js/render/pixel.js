@@ -400,7 +400,8 @@ function rasterize(w, h, draw, ss) {
   const W = w * ss, H = h * ss;
   if (!scratch || scratch.canvas.width < W || scratch.canvas.height < H) {
     // (on the sprite worker, js/spriteWorker.js, a canvas of its own with no page)
-    const cw = Math.max(W, scratch?.canvas.width ?? 0, 64), ch = Math.max(H, scratch?.canvas.height ?? 0, 64);
+    // (large enough at once for nearly every sprite: grown a sprite at a time it was made anew several times a race)
+    const cw = Math.max(W, scratch?.canvas.width ?? 0, 512), ch = Math.max(H, scratch?.canvas.height ?? 0, 768);
     const c = typeof document === 'undefined' ? new OffscreenCanvas(cw, ch) : document.createElement('canvas');
     c.width = cw; c.height = ch;
     scratch = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true }));

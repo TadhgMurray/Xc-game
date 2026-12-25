@@ -183,7 +183,7 @@ export class GpuQuant {
     this.lutUp = false;
     /** the table's cells new sprite colors changed since they last went up (x, y each): set to "leave it" on the GPU by a
      * point each (syncLut). Sent as rows of the table, they were up to 400 KB a frame while new sprites were being made */
-    this.cells = new Uint16Array(512); this.nCells = 0;
+    this.cells = new Uint16Array(8192); this.nCells = 0;
     /** @type {WebGLProgram | null} */ this.prC = null; /** @type {WebGLBuffer | null} */ this.cellBuf = null;
     /** @type {WebGLFramebuffer | null} */ this.lutFBO = null;
     q.onKeep = (rgb) => { // a sprite's color: its cell is left as it is
@@ -271,6 +271,9 @@ export class GpuQuant {
   warm(art) {
     this.pre = true;
     this.render(art);
+    // (and the cells' program, else made during the race, at the first sprite with a color of its own: a point past the
+    // table's edge, which changes nothing)
+    this.cells[0] = 512; this.cells[1] = 0; this.nCells = 1; this.drawCells(); this.nCells = 0;
     this.gl.flush();
   }
   /**
