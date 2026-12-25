@@ -320,13 +320,15 @@ void main() {
 // the ground in front of them
 const SVS = `#version 300 es
 precision highp float;
-in vec2 aXY; in vec2 aUV; in vec4 aC; in float aZ;
-uniform vec2 uSize;
+in vec2 aXY; in vec2 aUV; in vec2 aZA; in vec4 aC;
+uniform vec2 uSize; uniform float uB;
 out vec2 vUV; out vec4 vC;
 void main() {
-  // aZ is 1 / d, so perspective NDC depth (Z_A - Z_B * aZ) interpolates linearly in screen space with zero bowing
-  gl_Position = vec4(aXY.x / uSize.x * 2.0 - 1.0, 1.0 - aXY.y / uSize.y * 2.0, ${Z_A} - ${Z_B} * aZ, 1.0);
-  vUV = aUV; vC = aC;
+  // aZA.x is 1 / d, so perspective NDC depth (Z_A - Z_B * aZ) interpolates linearly in screen space with zero bowing
+  gl_Position = vec4(aXY.x / uSize.x * 2.0 - 1.0, 1.0 - aXY.y / uSize.y * 2.0, ${Z_A} - ${Z_B} * aZA.x, 1.0);
+  // (divided by a uniform, 255: a constant, or the attribute normalized, is a multiplication that lands a hair off n / 255,
+  // and a see-through shape's pixel, rounded, then came out a level apart)
+  vUV = aUV; vC = vec4(aC.rgb / uB, aZA.y);
 }`;
 const SFS = `#version 300 es
 precision highp float;
@@ -338,7 +340,13 @@ void main() {
   if (c.a < 0.5) discard;
   o = vec4(c.rgb / c.a * vC.rgb, 1.0) * vC.a;
 }`;
-const SPR = 9; // floats a sprite vertex: x, y, u, v, r, g, b, a, one over its distance
+const SPR = 7; // numbers a sprite vertex: x, y, u, v, one over its distance, alpha, and its color (r, g, b: four bytes)
+/** Two triangles sharing an edge (nearly every shape is made of them: a rectangle, a fan) go as their four corners, once
+ * each, drawn by a list of indices that never changes; a lone triangle as four, its last twice. */
+const QUAD = [0, 1, 2, 0, 2, 3];
+/** a color as four bytes (every one is of 0 to 255 to begin with: rgbOf, colorOf) @param {ArrayLike<number>} c */
+const pack = (c) => (byte(c[0]) | (byte(c[1]) << 8) | (byte(c[2]) << 16) | 0xff000000) >>> 0;
+const byte = (/** @type {number} */ v) => (v <= 0 ? 0 : v >= 1 ? 255 : (v * 255 + 0.5) | 0);
 /** the log depth a distance d is tested at (as the fragment shader's) @param {number} d */
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
@@ -425,8 +433,9 @@ export class GroundGL {
     this.draw(ctx, o, true);
     const { sprog, su, svao, white } = this;
     if (sprog && su && svao && white) { // (a square of the white picture, as flush draws: then cleared, as the first flush clears)
-      const gl = this.gl, W = this.cv.width, H = this.cv.height, V = new Float32Array(SPR * 6);
-      [[0, 0], [8, 0], [0, 8], [8, 0], [8, 8], [0, 8]].forEach(([x, y], k) => V.set([x, y, 0, 0, 1, 1, 1, 1, 1], k * SPR));
+      const gl = this.gl, W = this.cv.width, H = this.cv.height, V = new Float32Array(SPR * 4);
+      [[0, 0], [8, 0], [8, 8], [0, 8]].forEach(([x, y], k) => V.set([x, y, 0, 0, 1, 1], k * SPR));
+      new Uint32Array(V.buffer).forEach((_, k, U) => { if (k % SPR === 6) U[k] = 0xffffffff; });
       gl.viewport(0, 0, W, H);
       gl.useProgram(sprog);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
@@ -436,7 +445,8 @@ export class GroundGL {
       gl.bindVertexArray(svao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.sbuf ?? null);
       gl.bufferData(gl.ARRAY_BUFFER, V, gl.STREAM_DRAW);
-      gl.bindTexture(gl.TEXTURE_2D, white); gl.drawArrays(gl.TRIANGLES, 0, 6);
+      this.quadIndex(1);
+      gl.bindTexture(gl.TEXTURE_2D, white); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_INT, 0);
       gl.bindVertexArray(null);
       gl.disable(gl.BLEND);
       gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -503,15 +513,18 @@ export class GroundGL {
     const gl = this.gl, p = this.linked(this.sp0 ?? this.link(SVS, SFS));
     this.sprog = p;
     this.su = { uSize: gl.getUniformLocation(p, 'uSize'), t: gl.getUniformLocation(p, 't') };
+    gl.useProgram(p); gl.uniform1f(gl.getUniformLocation(p, 'uB'), 255);
     this.svao = /** @type {WebGLVertexArrayObject} */ (gl.createVertexArray());
     gl.bindVertexArray(this.svao);
     this.sbuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.sbuf);
-    for (const [name, n, off] of /** @type {[string, number, number][]} */ ([['aXY', 2, 0], ['aUV', 2, 2], ['aC', 4, 4], ['aZ', 1, 8]])) {
+    for (const [name, n, off] of /** @type {[string, number, number][]} */ ([['aXY', 2, 0], ['aUV', 2, 2], ['aZA', 2, 4], ['aC', 4, 6]])) {
       const loc = gl.getAttribLocation(p, name);
       gl.enableVertexAttribArray(loc);
-      gl.vertexAttribPointer(loc, n, gl.FLOAT, false, SPR * 4, off * 4);
+      gl.vertexAttribPointer(loc, n, name === 'aC' ? gl.UNSIGNED_BYTE : gl.FLOAT, false, SPR * 4, off * 4);
     }
+    /** the list of indices (QUAD, for as many as a flush has needed) */ this.sib = gl.createBuffer(); this._sibN = 0;
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.sib);
     gl.bindVertexArray(null);
     /** @type {Map<HTMLCanvasElement | PixelImage, { t: WebGLTexture, u0: number, v0: number, su: number, sv: number, f: number, px: number, atlas: boolean }>} */
     this.stex = new Map();
@@ -538,9 +551,9 @@ export class GroundGL {
     this.atlasFBO = null;
     this.whiteEntry = { t: at, u0: 0.5 / ASZ, v0: 0.5 / AH, su: 0, sv: 0, f: 0, px: 0, atlas: true };
     this.white = at;
-    /** this flush's vertices */ this.sv = new Float32Array(SPR * 6 * 512);
+    /** this flush's vertices */ this.sv = new Float32Array(SPR * 4 * 1024); this.sc = new Uint32Array(this.sv.buffer);
     this.sn = 0;
-    /** @type {[WebGLTexture, number, number][]} runs of one texture: it, first vertex, vertices */ this.runs = [];
+    /** @type {[WebGLTexture, number, number][]} runs of one texture: it, first pair of triangles, how many */ this.runs = [];
     this.dirty = [Infinity, Infinity, -Infinity, -Infinity];
     this.fresh = true;
     /** @type {number[]} the pictures waiting, each its box (canvas pixels) */ this.boxes = [];
@@ -683,21 +696,45 @@ export class GroundGL {
     const W = this.cv.width, H = this.cv.height;
     if (x1 < 0 || y1 < 0 || x0 > W || y0 > H || !(alpha > 0.003)) return;
     const ent = img ? this.spriteEntry(img) : this.whiteEntry, tex = ent.t;
-    const u0 = ent.u0, v0 = ent.v0, su = ent.su, sv = ent.sv, n = nT / 4;
-    while (this.sn + SPR * n > this.sv.length) { const a = new Float32Array(this.sv.length * 2); a.set(this.sv); this.sv = a; }
-    const V = this.sv, r = c[0], g = c[1], b = c[2], z1 = 1 / Math.max(d, NEAR);
+    const u0 = ent.u0, v0 = ent.v0, su = ent.su, sv = ent.sv, z1 = 1 / Math.max(d, NEAR), col = pack(c), first = this.sn / (SPR * 4);
+    this.svRoom((nT / 12) * SPR * 4);
+    const V = this.sv, C = this.sc;
     let o = this.sn;
-    for (let i = 0; i < nT; i += 4) { // (written in place: an array made a corner was most of this, a frame)
-      V[o] = T[i]; V[o + 1] = T[i + 1]; V[o + 2] = u0 + T[i + 2] * su; V[o + 3] = v0 + T[i + 3] * sv;
-      V[o + 4] = r; V[o + 5] = g; V[o + 6] = b; V[o + 7] = alpha; V[o + 8] = Ds ? 1 / Math.max(Ds[i / 4], NEAR) : z1;
-      o += SPR;
+    for (let i = 0; i < nT;) { // (written in place: an array made a corner was most of this, a frame)
+      const j = i + 12, k = i >> 2;
+      // (the next triangle on this one's first and last corners: one more corner, else this one's last again)
+      const two = j < nT && T[j] === T[i] && T[j + 1] === T[i + 1] && T[j + 4] === T[i + 8] && T[j + 5] === T[i + 9]
+        && T[j + 2] === T[i + 2] && T[j + 3] === T[i + 3] && T[j + 6] === T[i + 10] && T[j + 7] === T[i + 11]
+        && (!Ds || (Ds[k + 3] === Ds[k] && Ds[k + 4] === Ds[k + 2]));
+      for (let q = 0; q < 4; q++) {
+        const e = q < 3 ? i + q * 4 : two ? i + 20 : i + 8;
+        V[o] = T[e]; V[o + 1] = T[e + 1]; V[o + 2] = u0 + T[e + 2] * su; V[o + 3] = v0 + T[e + 3] * sv;
+        V[o + 4] = Ds ? 1 / Math.max(Ds[e >> 2], NEAR) : z1; V[o + 5] = alpha; C[o + 6] = col;
+        o += SPR;
+      }
+      i += two ? 24 : 12;
     }
     this.sn = o;
-    const last = this.runs[this.runs.length - 1], first = this.sn / SPR - n;
+    const last = this.runs[this.runs.length - 1], n = o / (SPR * 4) - first;
     if (last && last[0] === tex && last[1] + last[2] === first) last[2] += n; else this.runs.push([tex, first, n]);
     this.boxes.push(x0, y0, x1, y1); this.profs.push(prof);
     const D = this.dirty;
     D[0] = Math.min(D[0], x0); D[1] = Math.min(D[1], y0); D[2] = Math.max(D[2], x1); D[3] = Math.max(D[3], y1);
+  }
+  /** room for n more numbers of vertices @param {number} n */
+  svRoom(n) {
+    let L = this.sv.length;
+    if (this.sn + n <= L) return;
+    while (this.sn + n > L) L *= 2;
+    // (copied as the bytes they are: a color's four, read as a float, need not come back the same)
+    const C = new Uint32Array(L); C.set(this.sc); this.sc = C; this.sv = new Float32Array(C.buffer);
+  }
+  /** the list of indices long enough for n pairs of triangles (its VAO bound) @param {number} n */
+  quadIndex(n) {
+    if (this._sibN >= n) return;
+    const gl = this.gl, m = Math.max(n, this._sibN * 2, 2048), I = new Uint32Array(m * 6);
+    for (let k = 0; k < I.length; k++) I[k] = ((k / 6) | 0) * 4 + QUAD[k % 6];
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW); this._sibN = m;
   }
   /**
    * A flat shape of one color, as push of its triangles (each its first corner and two next to each other), straight from
@@ -712,21 +749,20 @@ export class GroundGL {
       if (y < y0) y0 = y; else if (y > y1) y1 = y;
     }
     if (x1 < 0 || y1 < 0 || x0 > this.cv.width || y0 > this.cv.height || !(alpha > 0.003)) return;
-    const ent = this.whiteEntry, D = this.dirty, runs = this.runs, boxes = this.boxes, profs = this.profs, n = m - 6; // (corners: three a triangle, a triangle a corner past two)
-    let V = this.sv;
-    if (!ent || !V || !D || !runs || !boxes || !profs) return; // (made with the atlas, before anything is drawn)
+    const ent = this.whiteEntry, D = this.dirty, runs = this.runs, boxes = this.boxes, profs = this.profs, nt = m / 3 - 2; // (triangles)
+    if (!ent || !this.sv || !D || !runs || !boxes || !profs) return; // (made with the atlas, before anything is drawn)
     const { t: tex, u0, v0 } = ent;
-    while (this.sn + SPR * n > V.length) { const a = new Float32Array(V.length * 2); a.set(V); this.sv = V = a; }
-    const r = c[0], g = c[1], b = c[2], first = this.sn / SPR;
+    if (nt < 1) return;
+    this.svRoom(((nt + 1) >> 1) * SPR * 4);
+    const V = this.sv, C = this.sc, col = pack(c), first = this.sn / (SPR * 4);
     let o = this.sn;
-    for (let i = 3; i + 5 < m; i += 3) for (let k = 0; k < 3; k++) {
-      const j = k ? i + (k - 1) * 3 : 0;
-      V[o] = X[j]; V[o + 1] = X[j + 1]; V[o + 2] = u0; V[o + 3] = v0; V[o + 4] = r; V[o + 5] = g; V[o + 6] = b; V[o + 7] = alpha;
-      V[o + 8] = 1 / Math.max(X[j + 2], NEAR);
+    for (let i = 3; i + 5 < m; i += 6) for (let k = 0; k < 4; k++) { // (two triangles at a time: its first corner, and three next to each other)
+      const j = k ? Math.min(i + (k - 1) * 3, m - 3) : 0;
+      V[o] = X[j]; V[o + 1] = X[j + 1]; V[o + 2] = u0; V[o + 3] = v0; V[o + 4] = 1 / Math.max(X[j + 2], NEAR); V[o + 5] = alpha; C[o + 6] = col;
       o += SPR;
     }
     this.sn = o;
-    const last = runs[runs.length - 1];
+    const last = runs[runs.length - 1], n = o / (SPR * 4) - first;
     if (last && last[0] === tex && last[1] + last[2] === first) last[2] += n; else runs.push([tex, first, n]);
     boxes.push(x0, y0, x1, y1); profs.push(null);
     if (x0 < D[0]) D[0] = x0; if (y0 < D[1]) D[1] = y0; if (x1 > D[2]) D[2] = x1; if (y1 > D[3]) D[3] = y1;
@@ -776,8 +812,9 @@ export class GroundGL {
       this._sbufCap = Math.max(this.sn, (this._sbufCap ?? 0) * 2, 16384);
       gl.bufferData(gl.ARRAY_BUFFER, this._sbufCap * 4, gl.STREAM_DRAW);
     }
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.sv, 0, this.sn);
-    for (const [t, f, n] of this.runs) { gl.bindTexture(gl.TEXTURE_2D, t); gl.drawArrays(gl.TRIANGLES, f, n); }
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.sc, 0, this.sn);
+    this.quadIndex(this.sn / (SPR * 4));
+    for (const [t, f, n] of this.runs) { gl.bindTexture(gl.TEXTURE_2D, t); gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_INT, f * 24); }
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND);
     // only the part drawn on goes over (the GL picture's rows run bottom up)
