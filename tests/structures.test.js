@@ -47,6 +47,9 @@ test('Mt. SAC has its stands, its bridge over Lot L, its tower and its scoreboar
   for (const m of [raceDistance(/** @type {any} */ (OPEN.find((c) => c.id === 'mtsac')), 'hsB'), 5000, 6000, 8000, 10000]) {
     const names = new Set(A[`mtsac@${m}`].map((q) => q.name));
     for (const n of ['grandstand', 'east bleachers', 'footbridge over Lot L', 'gauntlet wall 0', 'summit tower', 'summit shade', 'scoreboard']) assert.ok(names.has(n), `${m} m: no ${n}`);
+    // (and the two halls at the stadium's north end: mapped 18 m too far south, they were left out for the track and stands)
+    const halls = A[`mtsac@${m}`].filter((q) => q.kind === 'building' && q.mid && Math.hypot(q.mid[0] - 405, q.mid[1]) < 60);
+    assert.equal(halls.length, 2, `${m} m: ${halls.length} halls by the stadium`);
   }
   const few = await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === 'mtsac')), { meters: 10000, teams: 8 });
   assert.ok(few.structs.some((/** @type {any} */ q) => q.name === 'east bleachers'), 'a small field leaves them room');
