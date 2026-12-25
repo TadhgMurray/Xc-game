@@ -273,3 +273,6 @@ await import('./summer.test.js');
 await import('./oneToBeat.test.js');
 // the bus home: a runner has a word after a race that hurt (game/busHome.js)
 await import('./busHome.test.js');
+// last week's report cut short, what needs you never put away
+await import('./digest.test.js');
+await import('./carryOn.test.js');

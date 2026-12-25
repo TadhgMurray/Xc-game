@@ -2,6 +2,7 @@
 
 import { clamp, RNG, fmtTime } from '../util.js';
 import { eventName } from '../data/courses.js';
+import { shortMeet } from './schedule.js';
 import { physiology, fullName } from '../sim/athlete.js';
 import { FOCUS, MILES, freshness, isObj, liftEnd } from './training.js';
 
@@ -715,4 +716,19 @@ export function peakLine(c, meet) {
   if ((c.raceForm?.fat ?? a.fatigue) > 0.75) miss = 'You came in tired.';
   if ((a.stale ?? 0) >= 0.25) miss = 'Too much race pace left you flat.';
   return { t: `That wasn't your peak. You were sharper at ${best.meet}. ${miss}`, k: 'bad' };
+}
+/** the key of the race you're peaking for (ask before the race is recorded: qualifying moves it on) @param {WCareer} c */
+export const aimOf = (c) => targetMeet(c)?.meet.key ?? null;
+/**
+ * You peaked for this race and it sent you on to the next (State, then the regional): how it went, in words of its own,
+ * since the season's one verdict is still to come.
+ * @param {WCareer} c @param {{ key: string, name: string }} meet @param {string | null} aim aimOf, before the race @returns {Line | null}
+ */
+export function throughLine(c, meet, aim) {
+  const T = targetMeet(c), me = (c.history ?? []).filter((h) => h.s === c.season && h.form != null), here = me.find((h) => h.key === meet.key);
+  if (aim !== meet.key || !T || T.meet.key === aim || !here || me.length < 2) return null;
+  const form = here.form ?? 0, at = shortMeet(meet.name), on = shortMeet(T.meet.name);
+  const best = Math.max(...me.filter((h) => h !== here).map((h) => h.form ?? 0));
+  if (form >= best - 0.001) return { t: `You were ready for ${at}, ${form >= 0 ? '+' : ''}${(form * 100).toFixed(1)}% on the day, and you're through. Now hold it for ${on}.`, k: 'good' };
+  return { t: `You weren't at your sharpest for ${at}, but you're through. There's time to be ready for ${on}.` };
 }
