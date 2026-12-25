@@ -21,11 +21,11 @@ const ODDS = 0.5, REST = 2;
 /** what there is to say, by how it went. @type {Record<'won' | 'lost', Record<'kind' | 'bold', string[]>>} */
 export const LINES = {
   won: {
-    kind: ['Good race.', 'You made me work for that.', "I couldn't have run that alone.", 'I thought you had me.', 'You pulled me along out there.', 'That was all I had.', 'Great run. Really.', "Let's cool down together.", 'You were tough today.', "I hope we get to do that again."],
+    kind: ['Good race.', 'You made me work for that.', "I couldn't have run that alone.", 'I thought you had me.', 'You pulled me along out there.', 'That was all I had.', 'That was a great run.', "Let's cool down together.", 'You were tough today.', "I hope we get to do that again."],
     bold: ['See you next time.', "I had one more gear.", 'I heard you coming.', "Don't let me get that close again.", 'I was waiting for you to go.', 'That one was mine from the last turn.', "I'll be ready for you next time too.", 'You went too early.', 'Try me again.', 'I never doubted it.'],
   },
   lost: {
-    kind: ['Good race.', 'You earned that.', 'Too strong at the end.', 'I had nothing left. Well run.', 'You pulled me to that time.', 'That was fun, right up to the end.', 'Great finish.', "Let's cool down together.", 'You were the better one today.', 'Thanks for the tow.'],
+    kind: ['Good race.', 'You earned that.', 'Too strong at the end.', 'I had nothing left for you.', 'You pulled me to that time.', 'That was fun, right up to the end.', 'Great finish.', "Let's cool down together.", 'You were the better one today.', 'Thanks for the tow.'],
     bold: ["I'll get you next time.", 'Ten more meters.', "I'm closer than I was.", 'Enjoy it while it lasts.', 'I know where to go now.', "Next time I go first.", "That's the last one you get.", 'I let you go too soon.', 'You felt me there.', "I'm not done with you."],
   },
 };
@@ -62,14 +62,14 @@ export function speak(c, x, k) {
   const t = k === 'none' ? '' : x.say.find((o) => o.k === k)?.t ?? '', was = spoken(c), h = (c.h2h[x.id] ??= { w: 0, l: 0 });
   h.said = { k, t, s: c.season };
   c.chute = { s: c.season, wi: x.wi, used: t ? [...was.used, t] : was.used };
-  const he = c.sex === 'F' ? 'She' : 'He', o = TOOK[k];
+  const he = c.sex === 'F' ? 'she' : 'he', o = TOOK[k];
   return o[Math.floor(draw(c.seed, c.season, x.wi, x.id, k) * o.length)].replaceAll('NAME', x.nm).replaceAll('HE', he);
 }
 /** @type {Record<Tone, string[]>} */
 const TOOK = {
   kind: ['NAME nods and holds out a hand.', 'NAME smiles, still out of breath.', '"You too," says NAME.'],
-  bold: ['NAME looks at you for a second and walks on.', '"We\'ll see," says NAME.', 'NAME laughs. HE will remember that.'],
-  none: ['You both stand there with your hands on your knees.', 'NAME looks over. You look at the grass.', 'You walk off. HE walks off.'],
+  bold: ['NAME looks at you for a second and walks on.', '"We\'ll see," says NAME.', 'NAME laughs, but HE will remember that.'],
+  none: ['You both stand there with your hands on your knees.', 'NAME looks over. You look at the grass.', 'You go one way and NAME goes the other.'],
 };
 /** @type {Record<Tone, string[]>} */
 const BACK = {
