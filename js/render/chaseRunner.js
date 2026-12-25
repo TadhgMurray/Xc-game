@@ -4,6 +4,7 @@
 import { clamp } from '../util.js';
 import { angDiff } from '../sim/plan.js';
 import { drawRunnerBack, kitFor, fallAmount, turnOf } from './runner.js';
+import { STEADY_K } from './steadyPeople.js';
 import { jumpPose, hurdleAmount, hayHop } from './steeple.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -34,8 +35,12 @@ export function drawRunner(v, F, r, s) {
   const hop = jp ? Math.max(-0.15, jp.h) : hayHop(sc.hays, r.s), p = v.pt(q, off, hop);
   // a barrier, or the water jump
   if (!p) return;
+  // (put down where the one followed lands on a whole art pixel: steadyPeople.js)
+  const st = p.k >= STEADY_K ? sc.steady : null, at = st?.place(r, p.x, p.y), hx = at ? p.x - at[0] : 0, hy = at ? p.y - at[1] : 0;
+  p.x -= hx; p.y -= hy;
   stride(sc, r, F.dt);
   const focus = r === v.lastF || !!r.isPlayer;
+  SHADE[0] = SHADE[1] = 0;
   if (p.x < -p.k || p.x > sc.W + p.k) return; // off screen
   // kept until it leaves the picture, but for one right at the lens (dropped at 3.6 m, or once half the view tall, a
   // runner went in plain sight at its side)
@@ -44,9 +49,11 @@ export function drawRunner(v, F, r, s) {
   if (p.k > 4.5 && r !== sc.ghost) {
     const onHay = sc.hays.length > 0 && sc.hays.some((hb) => Math.abs(r.s - hb.at) < 0.3);
     const base = onHay || hop !== 0 ? v.pt(q, off, onHay ? 0.5 : 0) : p;
+    if (base && base !== p) { base.x -= hx; base.y -= hy; }
     if (base) shadow(sc, F.ctx, r, { x: base.x, y: base.y, k: p.k, fade, sun: r.fall ? 0 : sunShadow(v, F, r, q, base) });
   }
   figure(v, F.ctx, r, { s, q, off, hop, p, fade, hurdle: hurdleAmount(jp) });
+  if (st) { st.add(p.x, p.y, p.k, SHADE[0], SHADE[1]); r._sx = p.x + hx; r._sy = (r._sy ?? 0) + hy; }
 }
 /** smaller than this on screen (pixels to the meter), a runner's shadow is the plain oval */
 const SUN_K = 16;
@@ -67,6 +74,7 @@ const FULL = fan(TRUNK), FEW = new Float64Array([...fan([[0.5, -0.15], [0.6, -0.
 /** a shadow's corners on the screen, x, y, 0, 0 in fours, three a triangle: the two legs' and the trunk's; and the legs'
  * along and across, in pairs */
 const ST = new Float64Array(24 * 2 + FULL.length * 2), LEGS = new Float64Array(24);
+/** how far the shadow just thrown goes across the screen, CSS pixels */ const SHADE = [0, 0];
 /** how clear the sun is: 1 in a clear sky, 0 under cloud, in rain or fog, or indoors @param {Scene} sc */
 export function sunClear(sc) {
   if (sc.course.indoor) return 0;
@@ -103,6 +111,7 @@ function sunShadow(v, F, r, q, foot) {
   const ax = v.cx + (cx + A[0] * L + Z[0] * dz) * tk - foot.x, ay = v.cyS - (cy + A[1] * L + Z[1] * dz) * tk - foot.y;
   const bx = v.cx + (cx + B[0]) * sk - foot.x, by = v.cyS - (cy + B[1]) * sk - foot.y;
   const { ctx } = F, sw = Math.sin(r.phase) * 0.17;
+  SHADE[0] = ax; SHADE[1] = ay;
   if (/** @type {any} */ (ctx).isRec) {
     const M = /** @type {any} */ (ctx).m, X = M[0] * foot.x + M[2] * foot.y + M[4], Y = M[1] * foot.x + M[3] * foot.y + M[5];
     const aX = M[0] * ax + M[2] * ay, aY = M[1] * ax + M[3] * ay, bX = M[0] * bx + M[2] * by, bY = M[1] * bx + M[3] * by;

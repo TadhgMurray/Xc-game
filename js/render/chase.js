@@ -1408,6 +1408,8 @@ export class ChaseView {
     this.lens(W, Hv);
     if (sc.pixel) this.snap(Hv);
     const horizon = this.cyS - this.F * Math.tan(this.pitch), rolled = Math.abs(this.roll) > 1e-4;
+    // (a rolled picture's art pixels lie across the runners': nothing to line up)
+    sc.steady.hold(sc.pixel && !rolled ? this.pt(this.spot(f.s), this.laneOf(f)) : null, sc.dpr);
     // a roll of the camera turns the whole picture about the center of view
     if (rolled) { ctx.save(); ctx.translate(this.cx, this.cyS); ctx.rotate(this.roll); ctx.translate(-this.cx,
         -this.cyS); }
