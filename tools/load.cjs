@@ -17,7 +17,7 @@ const { opt, serve, patch, q, sums } = require('./pagekit.cjs');
   console.log(`${opt('root', 'dist')}, ${opt('mbps', 0) === 0 ? 'no limit on the link' : `${opt('mbps')} Mbit/s`}\ncourse     view  cpu | title KB  menu KB  race KB | sheet   warm    gun | page busy to the gun, longest task | first ${after / 1000} s: frames p50  p95  p99  max  >33ms  >100ms | long tasks n, sum`);
   for (const course of opt('course', 'vcp').split(',')) for (const view of views) for (const cpu of cpus) for (let r = 0; r < runs; r++) {
     const pg = await (await b.newContext({ viewport: { width: +opt('w', 844), height: +opt('h', 390) }, deviceScaleFactor: +opt('dpr', 3), hasTouch: true, isMobile: true })).newPage();
-    const errs = []; pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_|404/.test(m.text())) errs.push(m.text()); });
+    const errs = []; pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => { if ((m.type() === 'error' && !/ERR_|404/.test(m.text())) || /^build /.test(m.text())) errs.push(m.text()); });
     await pg.route(/googleapis|gstatic/, (x) => x.abort());
     await pg.addInitScript(patch, [1, true]);
     await pg.addInitScript(([v, f]) => {
@@ -27,7 +27,7 @@ const { opt, serve, patch, q, sums } = require('./pagekit.cjs');
       const W = globalThis.Worker, J = (L.jobs = []);
       globalThis.Worker = class extends W {
         constructor(u, o) { super(u, o); this.b = /build/.test(String(u)); if (this.b) { J.push(['a worker started', performance.now(), 0]); this.addEventListener('message', (e) => { const j = J.find((x) => x[3] === e.data.id); if (j) j[2] = performance.now(); }); } }
-        postMessage(m, ...r) { if (this.b) J.push([m.name, performance.now(), 0, m.id]); super.postMessage(m, ...r); }
+        postMessage(m, ...r) { if (this.b) J.push([m.name, performance.now(), 0, m.id]); const t = performance.now(); super.postMessage(m, ...r); if (this.b) J.at(-1)[4] = performance.now() - t; }
       };
       const raf = globalThis.requestAnimationFrame.bind(globalThis); let cd = false;
       globalThis.requestAnimationFrame = (f) => raf((t) => { const t0 = performance.now(); f(t); L.fr.push([t0, performance.now() - t0]); });
@@ -57,7 +57,7 @@ const { opt, serve, patch, q, sums } = require('./pagekit.cjs');
     const kb = (a, z) => (sum(S.log.slice(a, z).map((x) => x.n)) / 1024).toFixed(0), p = (x, n = 6, d = 0) => x.toFixed(d).padStart(n);
     console.log(`${course.padEnd(10)} ${view.padEnd(5)} ${String(cpu).padStart(2)}x | ${kb(0, n0).padStart(8)} ${kb(n0, n1).padStart(8)} ${kb(n1).padStart(8)} | ${p(T.sheet, 5)} ${p(T.warm)} ${p(T.gun)} | ${p(sum(pre), 8)} ${p(Math.max(0, ...pre), 8)} | ${String(fr.length).padStart(5)} ${p(q(fr, 0.5), 5, 1)} ${p(q(fr, 0.95), 5, 1)} ${p(q(fr, 0.99), 5, 1)} ${p(Math.max(0, ...fr), 5)} ${p(fr.filter((x) => x > 33).length, 5)} ${p(fr.filter((x) => x > 100).length, 5)} | ${p(post.length, 4)} ${p(sum(post))}`);
     if (+opt('files', 0)) for (const [nm, x, y] of [['title', 0, n0], ['menu', n0, n1], ['race', n1, undefined]]) console.log(`  ${nm}: ` + S.log.slice(x, y).sort((a, c) => c.n - a.n).slice(0, 12).map((f) => `${f.p.slice(1)} ${(f.n / 1024).toFixed(0)}`).join(', '));
-    if (+opt('jobs', 0)) console.log(L.jobs.filter((j) => j[1] >= T.t0 - 5000).map(([n, a, z]) => `  ${(a - T.t0).toFixed(0).padStart(6)} ${z ? `+${(z - a).toFixed(0)}`.padStart(6) : '      '}  ${n}`).join('\n'));
+    if (+opt('jobs', 0)) console.log(L.jobs.filter((j) => j[1] >= T.t0 - 5000).map(([n, a, z, , c = 0]) => `  ${(a - T.t0).toFixed(0).padStart(6)} ${z ? `+${(z - a).toFixed(0)}`.padStart(6) : '      '}  ${n}${c ? `, ${c.toFixed(1)} ms to send` : ''}`).join('\n'));
     if (top) for (const [nm, s] of [['to the gun', globalThis.prof], ['after it', s2]]) if (s) for (const k of ['self', 'tot']) console.log(`-- ${nm}, ${k} (ms)\n` + [...s[k]].sort((x, y) => y[1] - x[1]).slice(0, k === 'tot' ? top * 2 : top).map(([f, v]) => `  ${v.toFixed(0).padStart(6)}  ${f}`).join('\n'));
     if (errs.length) console.log('PAGE ERRORS: ' + [...new Set(errs)].slice(0, 5).join(' | '));
     await pg.context().close();
