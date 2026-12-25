@@ -148,7 +148,17 @@ h2, h3, .px { font-family: var(--lcd); font-weight: 400; font-variation-settings
 .facts-row dd { margin: 0; font-weight: 600; font-size: 16px; line-height: 1.3; }
 .band .facts-row > div, .st-head .facts-row > div, .res-hero .facts-row > div { border-color: var(--board3); }
 .band .facts-row dt, .st-head .facts-row dt, .res-hero .facts-row dt { color: var(--dim); }
-/* the quick race go line: the main thing on the setup page */
+/* the bar at the foot of a page: what's next and its button, in sight however far down you are (ui/pageKit.js footBar) */
+.foot-bar { position: sticky; bottom: 0; z-index: 2; background: var(--board); color: #fff; border-top: 4px solid var(--flag); padding: 10px max(4vw, 16px) calc(10px + env(safe-area-inset-bottom)); }
+.foot-in { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.foot-t b { display: block; font-size: 18px; line-height: 1.2; } .foot-t span { display: block; font-size: 15px; line-height: 1.3; color: var(--dim); }
+.foot-bar .btn { flex: none; font-size: 19px; min-height: 48px; }
+.foot-bar .slim { display: none; } .foot-b { flex: none; display: flex; gap: 10px; }
+.sheet:has(> .foot-bar) { scroll-padding-bottom: 84px; } /* (what's jumped to, or tabbed to, isn't left under it) */
+.page:has(+ .foot-bar) { padding-bottom: 36px; }
+@media (max-width: 560px) { .foot-bar .wide { display: none; } .foot-bar .slim { display: inline; } .foot-t b { font-size: 16px; } .foot-t span { font-size: 14px; } }
+@media (max-height: 520px) { .foot-bar { border-top-width: 3px; padding-top: 3px; padding-bottom: calc(3px + env(safe-area-inset-bottom)); } .foot-bar .btn { min-height: 40px; font-size: 17px; } .foot-t b { font-size: 16px; } .foot-t span { font-size: 14px; } }
+/* the box a page ends on, with its button */
 .q-go { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 16px 18px; background: var(--paper); --sh: 6px 6px 0 0 var(--ink); }
 .q-go .btn.go { font-size: 21px; min-height: 54px; padding: 10px 30px 12px; }
 .q-go .facts-row { margin: 0; }
