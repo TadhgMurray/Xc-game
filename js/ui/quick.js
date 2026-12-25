@@ -13,6 +13,7 @@ import { courseRating, courseParts, secText, REF5K } from '../sim/rating.js';
 import { hasLidar, LIDAR_CREDIT, loadLidar } from '../render/lidar.js';
 import { warmWorkers } from '../render/buildPool.js';
 import { preloadChase } from '../render/scene.js';
+import { aheadOf, stopAhead } from '../render/ahead.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
@@ -220,6 +221,7 @@ function summary(st, { tier, trk, rel, f }) {
 /** @param {App} app @param {{ course?: string, track?: string }} [preset] */
 export function quickRace(app, preset = {}) {
   const st = quickState(store.get('harrier.quick') ?? {}, preset);
+  let early = 0;
   const render = () => {
     const s = settle(st), { tier, trk, fields, evs, rels, rel } = s, ev = String(st.ev[tier]);
     const seg = (/** @type {string} */ k, /** @type {string} */ label, /** @type {[string | number, string][]} */ opts) => `<div><span class="label">${label}</span><div class="seg" data-k="${k}">${opts.map(([v, txt]) => `<button data-v="${v}" class="${String(v) === String(st[/** @type {keyof QuickState} */ (k)]) ? 'on' : ''}">${txt}</button>`).join('')}</div></div>`;
@@ -245,9 +247,12 @@ export function quickRace(app, preset = {}) {
     paintCourseThumbs();
     $('#q-sum').innerHTML = factsRow(summary(st, s));
     // (a hand on the way to the start line: the course picked is fetched now, if it wasn't when it was picked)
-    const go = $('#q-go'), ahead = () => { if (st.kind !== 'track') ready(st.course); };
+    const go = $('#q-go'), ahead = () => { if (st.kind !== 'track') ready(st); };
     go.addEventListener('pointerenter', ahead, { once: true }); go.addEventListener('focus', ahead, { once: true });
     if (st.kind !== 'track') preloadChase();
+    // (and the course as it stands, the one last raced or just set up, begun once the page has been still a moment)
+    clearTimeout(early);
+    if (st.kind !== 'track') early = window.setTimeout(() => { if (go.offsetParent) ready(st); }, 1200); // (another screen up: not)
   };
   render();
   const page = $('#scr-page'), typed = () => /** @type {HTMLInputElement | null} */ ($opt('#q-name'))?.value ?? '';
@@ -255,11 +260,11 @@ export function quickRace(app, preset = {}) {
     const { nav, course, track, v } = b.dataset, grp = b.closest('[data-k]');
     if (nav === 'home') return app.home();
     if (course || track) { readNames(st, page); st.name = typed().trim() || st.name; }
-    if (course) { st.course = course; ready(course); }
+    if (course) { st.course = course; ready(st); }
     else if (track) st.track = track;
     else {
       readNames(st, page);
-      if (b.id === 'q-go') { st.name = typed().trim() || 'Jordan Reyes'; store.set('harrier.quick', st); return start(app, st); }
+      if (b.id === 'q-go') { st.name = typed().trim() || 'Jordan Reyes'; store.set('harrier.quick', st); clearTimeout(early); return start(app, st); }
       const players = onPlayersClick(st, b);
       if (!players && !(grp instanceof HTMLElement && v)) return;
       st.name = typed() || st.name;
@@ -277,12 +282,20 @@ export function quickRace(app, preset = {}) {
 /**
  * What a race at a cross country course will want before its first picture, on its way as soon as the course is picked
  * rather than once the start sheet is up: the venue's land, trees and photo from the air (lidar.js), the 3D chase
- * modules (scene.js), and the workers the behind view is made on (buildPool.js). @param {string} id
+ * modules (scene.js), the workers the behind view is made on (buildPool.js), and the ground and trees made on them while
+ * the rest of the page is being filled in (ahead.js). @param {QuickState} st
  */
-function ready(id) { loadLidar(id); preloadChase(); warmWorkers(); }
+function ready(st) {
+  const id = st.course, course = courseOf(id), tier = DIVS[st.div].tier;
+  loadLidar(id); preloadChase(); warmWorkers();
+  if (!course || st.players > 1) return;
+  const f = fieldsFor(tier, false, course).find((x) => x.k === st.field) ?? FIELDS[tier][1];
+  aheadOf(/** @type {any} */ (course), raceDistance(course, st.div), f.n * (tier === 'pro' ? 6 : 7));
+}
 
 /** @param {App} app @param {QuickState} st */
 function start(app, st) {
+  stopAhead(); // (the race makes the rest itself)
   const rng = new RNG(), div = DIVS[st.div], tier = div.tier, trk = st.kind === 'track', ev = st.ev[tier];
   if (trk && isRelay(ev)) {
     const course = /** @type {Course} */ (courseOf(st.track)), L = BASE_LEVEL[tier] + (RELAY_FIELDS[st.field]?.lvl ?? 0) + levelOff(st.level);
