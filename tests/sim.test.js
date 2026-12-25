@@ -143,6 +143,7 @@ await import('./calibration.test.js');
 await import('./polish.test.js');
 // the cross country side view's scenery: sky, furniture and crowd placement
 await import('./sideScenery.test.js');
+await import('./mtsacMeter.test.js');
 // the behind view's race-day scenery: tents and vehicles clear of the course, the same every time
 await import('./chaseScenery.test.js');
 // trees in the behind view stand on the ground, never cut off by ground beyond them
@@ -236,3 +237,7 @@ await import('./usspell.test.js');
 await import('./schools.test.js');
 // the speed report: the last 600 frames as text (ui/speedLog.js)
 await import('./speedLog.test.js');
+// the gauge and the tank: written only for a change that shows (ui/bars.js)
+await import('./bars.test.js');
+// which of the screen's refreshes are drawn, at 30 to 240 a second (ui/pacer.js)
+await import('./pacer.test.js');

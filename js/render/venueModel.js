@@ -253,7 +253,7 @@ function groundOf(v, near) {
  * @param {View} v @param {ReturnType<typeof courseIndex>} near
  */
 function materialOf(v, near) {
-  const aw = /** @type {import('./aerialWorld.js').AerialWorld} */ (v.scn?.aerial), tr = v.sc.track, { lap } = v, hwL = smoothHw(v);
+  const aw = /** @type {import('./aerialWorld.js').AerialWorld} */ (v.scn?.aerial), { lap } = v, hwL = smoothHw(v);
   const rough = v.sc.theme.rough ?? LAND, f = v.raised?.[0];
   const kinds = aw ? smoothKinds(aw, near) : null;
   /** the map's kind of ground at a point: the class whose smoothed field is strongest there @param {number} x @param {number} y */
@@ -302,7 +302,7 @@ function materialOf(v, near) {
     const [e00, p00] = eAt(gi, gj), [e10] = eAt(gi + 1, gj), [e01] = eAt(gi, gj + 1), [e11] = eAt(gi + 1, gj + 1);
     const e = (e00 * (1 - a) + e10 * a) * (1 - b) + (e01 * (1 - a) + e11 * a) * b;
     if (e <= 0 && p00 >= 0) {
-      const t = /** @type {keyof typeof COURSE_COL} */ (tr.terr[tr.idx(Math.min(tr.D - 1, Math.round(p00)))] ?? 'grass');
+      const t = /** @type {keyof typeof COURSE_COL} */ (v.terrL[Math.min(lap - 1, Math.round(p00))] ?? 'grass');
       return rgb(COURSE_COL[t] ?? COURSE_COL.grass);
     }
     if (e <= Math.max(0.2, px * 0.9) && p00 >= 0) return rgb('#efeee8'); // its edge, a line as a plan draws it, never under a pixel

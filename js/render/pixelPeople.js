@@ -38,7 +38,8 @@ import { drawOf, spritePixels } from './spriteBake.js';
 
 /** runner -> an id for sprite keys, and the sprites they last had by frame of the stride */
 const ids = new WeakMap(), lasts = new WeakMap();
-/** @type {WeakMap<DrawnRunner, { t: number, v: number }>} the size each runner was last drawn at from behind, and its growth a frame */
+/** @type {WeakMap<DrawnRunner, { t: number, v: number, code: number }>} the size each runner was last drawn at from behind,
+ * its growth a frame, and the sizes and stride frame last planned from */
 const sizes = new WeakMap();
 /** sprites made ahead are kept this many frames for whoever wanted them, and no more than this many pixels of them */
 const AHEAD_FRAMES = 180, AHEAD_PX = 6e6;
@@ -508,19 +509,25 @@ export class PixelPeople {
    * @param {(at: number, kk: number) => string} keyAt @param {(at: number, kk: number) => Spec} specAt
    */
   planNext(r, [k, fr, kTrue], keyAt, specAt) {
-    const f = this.f, was = sizes.get(r);
+    const f = this.f;
+    let was = sizes.get(r);
     // (how much they grow a frame, smoothed; a jump is a cut of the camera, not growth)
     if (was) { const d = kTrue - was.t; was.v = was.v * 0.7 + (Math.abs(d) < was.t * 0.1 ? d : 0) * 0.3; was.t = kTrue; }
-    else sizes.set(r, { t: kTrue, v: 0 });
+    else sizes.set(r, (was = { t: kTrue, v: 0, code: -1 }));
     if (!this.planning('b')) return;
     // (at 16x and over the stride goes two frames at a time (back): the frame after this one is never asked for)
     const by = (this.sc.timeScale ?? 1) >= 16 ? 2 : 1, n1 = (fr + by) % 8, n2 = (fr + 2 * by) % 8;
+    const soon = (kTrue + was.v * SOON) / f, k2 = soon < 1 || this.tooBig(soon) ? k : pband(soon) * f;
+    // (planned already from this frame of the stride at these sizes: five names made and looked up a runner, every
+    // frame, were most of a millisecond in a slow one)
+    const code = (k * 8192 + k2) * 16 + fr + (by - 1) * 8;
+    if (was.code === code) return;
+    was.code = code;
     const next = (/** @type {number} */ at, /** @type {number} */ kk, /** @type {number} */ guess) => {
       const key = keyAt(at, kk);
       if (this.wanting(key)) this.plan({ key, k: kk, box: boxFor(kk, f, 0.95, 2.05), spec: specAt(at, kk), o: this.ss(kk), guess });
     };
     next(n1, k, 0); next(n2, k, 1);
-    const soon = (kTrue + (was?.v ?? 0) * SOON) / f, k2 = soon < 1 || this.tooBig(soon) ? k : pband(soon) * f;
     if (k2 !== k) { next(n1, k2, 0); next(n2, k2, 1); next(fr, k2, 1); }
   }
   /** the size band (art pixels a meter) next after kb going up (dir 1) or down (-1) @param {number} kb @param {number} dir */

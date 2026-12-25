@@ -16,12 +16,27 @@ import { SIDE } from './sceneryShared.js';
 /** @typedef {CanvasRenderingContext2D} Ctx */
 /** @typedef {[number, number, number]} Vec3 */
 
-/** @param {number} s @param {[number, number][]} spans */
 /** where the course comes onto the Hilmer Lodge Stadium track (lap meters) */
 const TRACK0 = 4457;
+/** @param {number} s @param {[number, number][]} spans */
 function inSpans(s, spans) {
   for (let i = 0; i < spans.length; i++) if (s >= spans[i][0] && s <= spans[i][1]) return true;
   return false;
+}
+
+/**
+ * The course meter, as everything here is placed by, at race meter s. The 3-mile race starts at course meter 0 and the two
+ * are the same; the longer ones start partway around the lap to finish where it does, and by race meters the fences,
+ * the road's lines, the wall and the stands stood hundreds of meters from their places. Before the start s itself (nothing
+ * is there); past the line on from the lap's end. @param {{ lap: number, D: number }} tr @param {number} s
+ */
+export const mtsacMeter = (tr, s) => (s < 0 || tr.D === tr.lap ? s : s >= tr.D ? tr.lap + s - tr.D : (((s - tr.D) % tr.lap) + tr.lap) % tr.lap);
+/** the race meters course meter p comes at, each time around, of those from s0 to s1
+ * @param {{ lap: number, D: number }} tr @param {number} p @param {number} s0 @param {number} s1 @returns {number[]} */
+function timesAt(tr, p, s0, s1) {
+  const out = [];
+  for (let s = tr.D - tr.lap + p; s >= s0; s -= tr.lap) if (s <= s1) out.unshift(s);
+  return out;
 }
 
 // Video-accurate Mt. SAC zones (meters along the 4,828 m 3-mile layout, traced from the HS map of 10/08/24)
@@ -44,22 +59,61 @@ const TREE_GROVES = /** @type {[number, number][]} */ ([[0, 159], [1299, 1760], 
 /** @type {WeakMap<object, Map<number, boolean>>} */
 const crossCache = new WeakMap();
 /**
- * Whether the fence at meter m on one side would stand on another stretch of the course (the Valley Loop's fence ran
+ * Whether the fence at race meter m on one side would stand on another stretch of the course (the Valley Loop's fence ran
  * straight across the start's wide straight, which the loop crosses). @param {View} v @param {number} m @param {number} side
  */
 function onOtherStretch(v, m, side) {
   let c = crossCache.get(v);
   if (!c) crossCache.set(v, (c = new Map()));
-  const k = Math.round(m / 2) * 2 + (side > 0 ? 0.5 : 0);
+  const cm = mtsacMeter(v.sc.track, m), k = Math.round(cm / 2) * 2 + (side > 0 ? 0.5 : 0);
   let hit = c.get(k);
   if (hit === undefined) {
     const [x, y] = v.side(v.at(m), side * (v.hw(m) + 0.5)), { X, Y, hwL, lap } = v;
     hit = false;
     for (let p = 0; p < lap && !hit; p += 2) {
-      if (Math.abs(p - m) < 40) continue;
+      if (Math.abs(p - cm) < 40) continue;
       // (the Valley Loop's second time round is the same stretch as its first)
-      if (Math.min(p, m) >= LOOP_A - 20 && Math.max(p, m) <= LOOP_A + 2 * LOOP + 20 && Math.abs(Math.abs(p - m) - LOOP) < 40) continue;
+      if (Math.min(p, cm) >= LOOP_A - 20 && Math.max(p, cm) <= LOOP_A + 2 * LOOP + 20 && Math.abs(Math.abs(p - cm) - LOOP) < 40) continue;
       if (Math.hypot(X[p] - x, Y[p] - y) < hwL[p] + 0.5) hit = true;
+    }
+    c.set(k, hit);
+  }
+  return hit;
+}
+
+/** @type {WeakMap<object, Map<number, boolean>>} */
+const standCache = new WeakMap();
+/**
+ * Whether what stands from off0 to off1 meters past the course's right edge at race meter s would stand on another
+ * stretch of the course: raced further than a lap, the course is joined up into a loop (plan.js), which swings the
+ * stadium over Goff's Gauntlet, and the stands were a wall across it.
+ * @param {View} v @param {number} s @param {number} off0 @param {number} off1
+ */
+function standsOnCourse(v, s, off0, off1) {
+  const tr = v.sc.track;
+  if (tr.D <= tr.lap) return false; // (run as it lies on the map: nothing meets)
+  let c = standCache.get(tr);
+  if (!c) { // (all of it worked out at the first frame, before the gun, not as the stadium comes into view)
+    standCache.set(tr, (c = new Map()));
+    const base = tr.D - tr.lap;
+    for (let p = GAUNTLET_WALL[0][0]; p <= tr.lap; p++) {
+      if (inSpans(p, GAUNTLET_WALL)) standsOnCourse(v, base + p, 1.2, 1.2);
+      if (p < TRACK0) continue;
+      if (p < tr.lap - 95) standsOnCourse(v, base + p, 3.5, 13.5); else standsOnCourse(v, base + p, 3.5, 17.5);
+      standsOnCourse(v, base + p, RAIL, RAIL);
+    }
+  }
+  const cm = mtsacMeter(tr, s), k = Math.round(cm) * 64 + Math.round(off1);
+  let hit = c.get(k);
+  if (hit === undefined) {
+    const { X, Y, hwL, lap } = v, a = v.at(s);
+    hit = false;
+    for (let o = off0; o <= off1 + 1 && !hit; o += 2) {
+      const [x, y] = v.side(a, v.hw(s) + o);
+      for (let p = 0; p < lap && !hit; p += 2) {
+        const q = Math.abs(p - cm);
+        if (Math.min(q, lap - q) >= 40 && (X[p] - x) ** 2 + (Y[p] - y) ** 2 < (hwL[p] + 1.5) ** 2) hit = true;
+      }
     }
     c.set(k, hit);
   }
@@ -86,17 +140,19 @@ export function mtsacTreeTries(p) {
   return []; // exposed Switchbacks ridge, Reservoir Hill, Return Airstrip, Gauntlet
 }
 
-/** Whether Mt. SAC has a permanent fence/wall at meter mm (suppresses generic XC ropes/stakes).
- * @param {number} mm */
-export function mtsacFenced(mm) {
+/** Whether Mt. SAC has a permanent fence/wall at race meter s (suppresses generic XC ropes/stakes).
+ * @param {{ lap: number, D: number }} tr @param {number} s */
+export function mtsacFenced(tr, s) {
+  const mm = mtsacMeter(tr, s);
   return mm >= TRACK0 || inSpans(mm, WOOD_L) || inSpans(mm, WOOD_R) || inSpans(mm, CHAIN_L) || inSpans(mm, CHAIN_R)
     || inSpans(mm, GAUNTLET_WALL) || inSpans(mm, IRON_L);
 }
 
-/** What edges Mt. SAC's course at meter mm on one side (-1 the runner's left, 1 the right): a wood fence, chain-link,
- * the Gauntlet's wall, the track's curb, or null for the usual tape. @param {number} mm @param {number} side
+/** What edges Mt. SAC's course at race meter s on one side (-1 the runner's left, 1 the right): a wood fence, chain-link,
+ * the Gauntlet's wall, the track's curb, or null for the usual tape. @param {{ lap: number, D: number }} tr @param {number} s @param {number} side
  * @returns {'wood' | 'chain' | 'wall' | 'track' | null} */
-export function mtsacEdge(mm, side) {
+export function mtsacEdge(tr, s, side) {
+  const mm = mtsacMeter(tr, s);
   if (mm >= TRACK0) return 'track';
   if (inSpans(mm, side < 0 ? WOOD_L : WOOD_R)) return 'wood';
   if (inSpans(mm, side < 0 ? CHAIN_L : CHAIN_R)) return 'chain';
@@ -123,11 +179,12 @@ export function xcSpecialVerge(v, F, a, b, { d, vw }) {
 /**
  * The paint on the course as lines along it, for the 3D ground (chaseGL.js): the stadium track's lane lines, the
  * roads' center lines and curb, and the dashed lane line beside the way back up the Airstrip (video 10:50). Each is
- * [from, to (race meters), offset across (m, + right) at s, width (m), color, dash: [on, every] meters or null].
- * @param {View} v @returns {[number, number, (s: number) => number, number, string, [number, number] | null][]}
+ * [from, to (race meters), offset across (m, + right) at s, width (m), color, dash: [on, every] meters or null, whether
+ * it pales into the track far off (chaseGL.js paintMesh)].
+ * @param {View} v @returns {[number, number, (s: number) => number, number, string, [number, number] | null, boolean?][]}
  */
 export function coursePaint(v) {
-  const tr = v.sc.track, D = tr.D, out = /** @type {[number, number, (s: number) => number, number, string, [number, number] | null][]} */ ([]);
+  const tr = v.sc.track, D = tr.D, out = /** @type {[number, number, (s: number) => number, number, string, [number, number] | null, boolean?][]} */ ([]);
   // a track run at the end of any course: eight lanes, the inside and outside lines wider
   let t0 = -1;
   for (let s = 0; s <= D; s++) {
@@ -135,13 +192,15 @@ export function coursePaint(v) {
     if (on && t0 < 0) t0 = s;
     if ((!on || s === D) && t0 >= 0) {
       const t1 = s;
-      for (let k = 0; k <= 8; k++) out.push([t0, t1, (q) => v.hw(q) * (-1 + k / 4), k === 0 || k === 8 ? 0.08 : 0.05, '#f1eee6', null]);
+      for (let k = 0; k <= 8; k++) out.push([t0, t1, (q) => v.hw(q) * (-1 + k / 4), k === 0 || k === 8 ? 0.08 : 0.05, '#f1eee6', null, true]);
       t0 = -1;
     }
   }
   if (v.sc.course.id !== 'mtsac') return out;
-  for (const [a, b] of ROAD_LINES) {
-    if (a === 4038) { // the lane back up the Airstrip's west side: the road's lane line dashed on its right
+  // (each time around; a race that starts partway along a stretch of road has its lines from the start)
+  const roads = ROAD_LINES.flatMap(([p, q]) => timesAt(tr, p, p - q, D).map((s) => [Math.max(0, s), Math.min(D, s + q - p), p]));
+  for (const [a, b, p] of roads) {
+    if (p === 4038) { // the lane back up the Airstrip's west side: the road's lane line dashed on its right
       out.push([a, b, (q) => v.hw(q) + 0.15, 0.12, '#ecebe4', [3, 12]]);
       continue;
     }
@@ -149,6 +208,27 @@ export function coursePaint(v) {
     out.push([a, b, (q) => v.hw(q) - 0.1, 0.14, '#b83a32', null]);
   }
   return out;
+}
+
+/**
+ * The ground inside Hilmer Lodge Stadium's oval, as the aerial photograph has it: a grass pitch, the red of the track all
+ * around it. The red is everything inside the course's inner edge (and 2 m under it: the course is drawn over it), closed where the course doesn't go (from the finish
+ * around to where it comes onto the track). The pitch is the photograph's, 13 m south of where it lies there: the course's
+ * oval is that much south of the real one. Null at any other course. @param {View} v
+ * @returns {{ red: number[][], pitch: number[][] } | null} each in world points, the pitch its four corners in turn
+ */
+export function stadiumInfield(v) {
+  if (v.sc.course.id !== 'mtsac') return null;
+  /** @type {number[][]} */ const red = [];
+  // (by course meters, on the last lap: by race meters a race of more than a lap had most of the hills inside its oval)
+  const tr = v.sc.track, base = tr.D - tr.lap, end = Math.floor(tr.lap);
+  for (let p = TRACK0 + 3; p <= end; p += 3) red.push(v.side(v.at(base + p), 2 - v.hw(base + p)));
+  const a = red[red.length - 1], b = red[0], c = [a[0], b[1] + 2]; // (straight on down the home straight, and around)
+  for (let k = 1; k < 12; k++) {
+    const t = k / 12, u = 1 - t;
+    red.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]);
+  }
+  return { red, pitch: [[419.3, -68], [473, -70.1], [468.2, -185.1], [414.5, -182.1]] };
 }
 
 /** Course-surface overlays: 8-lane track markings & inner curb on track-finish sections, plus Mt. SAC roads & fences.
@@ -167,7 +247,7 @@ export function xcSpecialSurface(v, F, a, b, d) {
     return;
   }
   if (v.sc.course.id !== 'mtsac') return;
-  if (inSpans(a.s, ROAD_LINES)) {
+  if (inSpans(mtsacMeter(v.sc.track, a.s), ROAD_LINES)) {
     ctx.strokeStyle = F.fog('#e5b832', d);
     for (const o of [-0.14, 0.14]) v.line(ctx, v.pt(a, o, 0.03), v.pt(b, o, 0.03), 0.1);
     ctx.strokeStyle = F.fog('#b83a32', d);
@@ -179,7 +259,7 @@ export function xcSpecialSurface(v, F, a, b, d) {
  * @param {View} v @param {Item[]} items @param {number} cs @param {number} sMax */
 export function mtsacItems(v, items, cs, sMax) {
   if (v.sc.course.id !== 'mtsac') return;
-  const keep = v.glv ? keptOf(v) : null, end = sMax, D = v.sc.track.D;
+  const keep = v.glv ? keptOf(v) : null, end = sMax, tr = v.sc.track;
   addAll(items, keep ? (keep.marks ??= landmarks(v)) : landmarks(v), cs, sMax);
   // fences, walls and the stands in 2 m lengths, sorted in with the runners and the trees, so
   // what stands behind them is hidden and what stands in front covers them
@@ -193,7 +273,7 @@ export function mtsacItems(v, items, cs, sMax) {
     if (blk !== blkAt) { blkAt = blk; blkFar = blk > cs + 8 && far(v, blk + 4, 0) > FAR8; }
     if (!blkFar) addAll(items, whole ? (keep.near[m >> 1] ??= nearFences(v, m, s0)) : nearFences(v, m, s0), cs, sMax);
     else if (m === blk) addAll(items, keep && m + 8 <= end ? (keep.far[m >> 3] ??= farFences(v, m, end)) : farFences(v, m, end), cs, sMax);
-    addAll(items, whole ? (keep.walls[m >> 1] ??= walls(v, m, s0, D)) : walls(v, m, s0, D), cs, sMax);
+    addAll(items, whole ? (keep.walls[m >> 1] ??= walls(v, m, s0)) : walls(v, m, s0), cs, sMax);
   }
   // the fences that stand off the course: the rest of the track's rail, around the training track
   const S = v._S ?? [];
@@ -211,10 +291,13 @@ export function mtsacItems(v, items, cs, sMax) {
     }
   }
   // chaparral: coyote brush, sage and buckwheat dotted over the dry hillsides off the trail
-  const s1 = Math.min(sMax, TRACK0);
-  for (let m = Math.ceil((cs + 3) / 5) * 5; m < s1; m += 5) {
-    const L = keep ? (keep.shrubs[m / 5] ??= shrubs(v, m)) : shrubs(v, m);
-    for (let i = 0; i < L.length; i++) items.push(L[i]);
+  // (lap by lap, each shrub kept by its course meter, so it is the same one every time around)
+  for (let base = tr.D - tr.lap, k = 0; base > cs - tr.lap; base -= tr.lap, k += 1000) {
+    const p1 = Math.min(sMax - base, TRACK0), p0 = base ? Math.max(cs - base, -3) : cs;
+    for (let p = Math.ceil((p0 + 3) / 5) * 5; p < p1; p += 5) {
+      const L = keep ? (keep.shrubs[k + p / 5] ??= shrubs(v, p, base)) : shrubs(v, p, base);
+      for (let i = 0; i < L.length; i++) items.push(L[i]);
+    }
   }
 }
 /** what stands still along Mt. SAC's course, by the length of it: made once and drawn frame after frame (made afresh, some
@@ -238,20 +321,22 @@ const still = (s, draw) => ({ s, d: 0.5, kept: true, k: 'scn', draw });
 const offFence = (v, [a, b, z, kind]) => ({ s: 0.5, d: 0.5, k: 'scn', draw: (ctx, fog) => worldFence(v, ctx, a, b, z, kind, fog) });
 /** @param {View} v */
 function landmarks(v) {
-  const L = [still(2596, (ctx, fog) => drawOverpass(v, ctx, 2596, fog)), still(3634, (ctx, fog) => drawSummitTower(v, ctx, 3634, fog)),
-    still(3652, (ctx, fog) => drawShade(v, ctx, 3652, fog)), still(4251, (ctx, fog) => drawScoreboard(v, ctx, 4251, fog))];
-  for (let s = 4494; s <= 4809; s += 75) L.push(still(s, (ctx, fog) => drawLightTower(v, ctx, s, fog)));
+  const L = /** @type {Item[]} */ ([]), tr = v.sc.track;
+  /** the one at course meter p, each time around @param {number} p @param {(v: View, ctx: Ctx, s: number, fog: Fog) => void} draw */
+  const put = (p, draw) => { for (const s of timesAt(tr, p, 0, tr.D)) L.push(still(s, (ctx, fog) => draw(v, ctx, s, fog))); };
+  put(2596, drawOverpass); put(3634, drawSummitTower); put(3652, drawShade); put(4251, drawScoreboard);
+  for (let p = 4494; p <= 4809; p += 75) if (!standsOnCourse(v, tr.D - tr.lap + p, 17.5, 17.5)) put(p, drawLightTower);
   return L;
 }
 /** the fences from meter m on (from s0, where the lens has passed m), a 2 m length @param {View} v @param {number} m @param {number} s0 */
 function nearFences(v, m, s0) {
   /** @type {Item[]} */ const L = [];
-  const s1 = m + 2, mid = m + 1;
+  const s1 = m + 2, at = m + 1, mid = mtsacMeter(v.sc.track, at);
   for (const [side, spans] of /** @type {const} */ ([[-1, WOOD_L], [1, WOOD_R]])) {
-    if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) L.push(still(s0 + 0.01, (ctx, fog) => woodFence(v, ctx, s0, s1, side, fog)));
+    if (inSpans(mid, spans) && !onOtherStretch(v, at, side)) L.push(still(s0 + 0.01, (ctx, fog) => woodFence(v, ctx, s0, s1, side, fog)));
   }
   for (const [side, spans] of /** @type {const} */ ([[-1, CHAIN_L], [1, CHAIN_R]])) {
-    if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) L.push(still(s0 + 0.01, (ctx, fog) => chainFence(v, ctx, s0, s1, side, fog)));
+    if (inSpans(mid, spans) && !onOtherStretch(v, at, side)) L.push(still(s0 + 0.01, (ctx, fog) => chainFence(v, ctx, s0, s1, side, fog)));
   }
   return L;
 }
@@ -262,42 +347,42 @@ function farFences(v, m, end) {
     [-1, CHAIN_L, chainFence], [1, CHAIN_R, chainFence]])) {
     let a = -1;
     for (let q = m; q <= m + 8; q += 2) {
-      const on = q < m + 8 && q + 2 <= end && inSpans(q + 1, spans) && !onOtherStretch(v, q + 1, side);
+      const on = q < m + 8 && q + 2 <= end && inSpans(mtsacMeter(v.sc.track, q + 1), spans) && !onOtherStretch(v, q + 1, side);
       if (on && a < 0) a = q;
       if (!on && a >= 0) { const f0 = a, f1 = q; L.push(still(f0 + 0.01, (ctx, fog) => fence(v, ctx, f0, f1, side, fog))); a = -1; }
     }
   }
   return L;
 }
-/** the walls and all in the 2 m from meter m on (from s0) @param {View} v @param {number} m @param {number} s0 @param {number} D */
-function walls(v, m, s0, D) {
+/** the walls and all in the 2 m from meter m on (from s0) @param {View} v @param {number} m @param {number} s0 */
+function walls(v, m, s0) {
   /** @type {Item[]} */ const L = [];
-  const s1 = m + 2, mid = m + 1;
-  if (inSpans(mid, GAUNTLET_WALL)) L.push(still(s0 + 0.01, (ctx, fog) => gauntletWall(v, ctx, s0, s1, fog)));
+  const s1 = m + 2, at = m + 1, tr = v.sc.track, L0 = tr.lap, mid = mtsacMeter(tr, at);
+  if (inSpans(mid, GAUNTLET_WALL) && !standsOnCourse(v, at, 1.2, 1.2)) L.push(still(s0 + 0.01, (ctx, fog) => gauntletWall(v, ctx, s0, s1, fog)));
   if (inSpans(mid, IRON_L)) L.push(still(s0 + 0.01, (ctx, fog) => ironFence(v, ctx, s0, s1, -1, fog)));
   // Hilmer Lodge: the grandstand along the home straight only; around the rest of the oval a low grass berm
-  if (mid >= D - 95 && mid <= D) L.push(still(s0 + 0.01, (ctx, fog) => stands(v, ctx, s0, s1, fog)));
-  else if (mid >= TRACK0 + 6 && mid < D - 95) L.push(still(s0 + 0.01, (ctx, fog) => berm(v, ctx, s0, s1, fog)));
-  if (mid >= TRACK0 + 3 && mid <= D) L.push(still(s0 + 0.02, (ctx, fog) => trackRail(v, ctx, s0, s1, fog)));
+  if (mid >= L0 - 95 && mid <= L0) { if (!standsOnCourse(v, at, 3.5, 17.5)) L.push(still(s0 + 0.01, (ctx, fog) => stands(v, ctx, s0, s1, fog))); }
+  else if (mid >= TRACK0 + 6 && mid < L0 - 95 && !standsOnCourse(v, at, 3.5, 13.5)) L.push(still(s0 + 0.01, (ctx, fog) => berm(v, ctx, s0, s1, fog)));
+  if (mid >= TRACK0 + 3 && mid <= L0 && !standsOnCourse(v, at, RAIL, RAIL)) L.push(still(s0 + 0.02, (ctx, fog) => trackRail(v, ctx, s0, s1, fog)));
   return L;
 }
-/** the chaparral of the 5 m from meter m on @param {View} v @param {number} m */
-function shrubs(v, m) {
+/** the chaparral of the 5 m from course meter m on, course meter 0 at race meter base @param {View} v @param {number} m @param {number} base */
+function shrubs(v, m, base) {
   /** @type {Item[]} */ const L = [];
   /** @param {[number, number, number, number, number]} o */
   const add = (o) => { const B = shrubOf(o); L.push(still(o[0], (ctx, fog) => drawShrub(v, ctx, B, fog))); };
   if (inSpans(m, ROAD_LINES)) return L;
   if (inSpans(m, GAUNTLET_WALL)) { // video 11:20: thick brush and young trees on the left, a planted strip under the wall
     for (let j = 0; j < 2; j++) {
-      add([m + j * 2.5 + H1(m + j, 661) * 2, -1, 0.8 + H1(m + j, 662) ** 1.4 * 7, 1.3 + H1(m + j, 663) * 1.6, H1(m + j, 664) * 0.66]);
+      add([base + m + j * 2.5 + H1(m + j, 661) * 2, -1, 0.8 + H1(m + j, 662) ** 1.4 * 7, 1.3 + H1(m + j, 663) * 1.6, H1(m + j, 664) * 0.66]);
     }
-    for (let j = 0; j < 3; j++) add([m + j * 1.7 + H1(m + j, 671) * 1.2, 1, 0.6, 0.35 + H1(m + j, 672) * 0.3, 0.34 + H1(m + j, 673) * 0.6]);
+    for (let j = 0; j < 3; j++) add([base + m + j * 1.7 + H1(m + j, 671) * 1.2, 1, 0.6, 0.35 + H1(m + j, 672) * 0.3, 0.34 + H1(m + j, 673) * 0.6]);
     return L;
   }
   for (const side of [-1, 1]) {
     const salt = side > 0 ? 610 : 640;
     if (H1(m, salt) > (inSpans(m, TREE_GROVES) ? 0.25 : 0.6)) continue;
-    add([m + H1(m, salt + 1) * 5, side, 1.6 + H1(m, salt + 2) ** 1.6 * 14, 0.6 + H1(m, salt + 3) * 1.1, H1(m, salt + 4)]);
+    add([base + m + H1(m, salt + 1) * 5, side, 1.6 + H1(m, salt + 2) ** 1.6 * 14, 0.6 + H1(m, salt + 3) * 1.1, H1(m, salt + 4)]);
   }
   return L;
 }
@@ -320,28 +405,29 @@ export function mtsacGeometry(v) {
   rec.line = () => { /* lines are not solid */ };
   rec.box = (/** @type {[number, number][]} */ box, /** @type {number} */ h0, /** @type {number} */ h, /** @type {string} */ col) =>
     out.push({ box, h0, h, col });
-  const fog = (/** @type {string} */ c) => c, D = v.sc.track.D;
+  // (one lap, the last, which every race of a lap or more runs whole: base its course meter 0)
+  const fog = (/** @type {string} */ c) => c, tr = v.sc.track, L = tr.lap, base = tr.D - L;
   /** @param {number} s */
   const at = (s) => { const a = v.at(s); rec.cam = { x: a.x, y: a.y, z: 1e4 }; };
-  at(2596); drawOverpass(rec, ctx, 2596, fog);
-  at(3634); drawSummitTower(rec, ctx, 3634, fog);
-  at(3652); drawShade(rec, ctx, 3652, fog);
-  at(4251); drawScoreboard(rec, ctx, 4251, fog);
-  for (let s = 4494; s <= 4809; s += 75) { at(s); drawLightTower(rec, ctx, s, fog); }
-  for (let m = 0; m < D; m += 2) {
-    const s0 = m, s1 = m + 2, mid = m + 1;
-    at(mid);
+  for (const [p, draw] of /** @type {const} */ ([[2596, drawOverpass], [3634, drawSummitTower], [3652, drawShade], [4251, drawScoreboard]])) {
+    at(base + p); draw(rec, ctx, base + p, fog);
+  }
+  for (let p = 4494; p <= 4809; p += 75) { at(base + p); drawLightTower(rec, ctx, base + p, fog); }
+  for (let m = 0; m < L; m += 2) {
+    const s0 = base + m, s1 = s0 + 2, mid = m + 1;
+    if (s0 < 0) continue;
+    at(base + mid);
     for (const [side, spans] of /** @type {const} */ ([[-1, WOOD_L], [1, WOOD_R]])) {
-      if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) woodFence(rec, ctx, s0, s1, side, fog);
+      if (inSpans(mid, spans) && !onOtherStretch(v, base + mid, side)) woodFence(rec, ctx, s0, s1, side, fog);
     }
     for (const [side, spans] of /** @type {const} */ ([[-1, CHAIN_L], [1, CHAIN_R]])) {
-      if (inSpans(mid, spans) && !onOtherStretch(v, mid, side)) chainFence(rec, ctx, s0, s1, side, fog);
+      if (inSpans(mid, spans) && !onOtherStretch(v, base + mid, side)) chainFence(rec, ctx, s0, s1, side, fog);
     }
     if (inSpans(mid, GAUNTLET_WALL)) gauntletWall(rec, ctx, s0, s1, fog);
     if (inSpans(mid, IRON_L)) ironFence(rec, ctx, s0, s1, -1, fog);
-    if (mid >= D - 95 && mid <= D) stands(rec, ctx, s0, s1, fog);
-    else if (mid >= TRACK0 + 6 && mid < D - 95) berm(rec, ctx, s0, s1, fog);
-    if (mid >= TRACK0 + 3 && mid <= D) trackRail(rec, ctx, s0, s1, fog);
+    if (mid >= L - 95 && mid <= L) stands(rec, ctx, s0, s1, fog);
+    else if (mid >= TRACK0 + 6 && mid < L - 95) berm(rec, ctx, s0, s1, fog);
+    if (mid >= TRACK0 + 3 && mid <= L) trackRail(rec, ctx, s0, s1, fog);
   }
   for (const [a, b, z, kind] of worldFences(v)) worldFence(rec, ctx, a, b, z, kind, fog);
   return out;
@@ -550,8 +636,8 @@ function worldFences(v) {
   let out = fenceCache.get(v);
   if (out) return out;
   out = [];
-  const D = v.sc.track.D, Q = [], z = v.z(D);
-  for (let s = TRACK0 + 2; s <= D; s += 2) Q.push(v.side(v.at(s), v.hw(s) + RAIL));
+  const D = v.sc.track.D, t0 = D - v.sc.track.lap + TRACK0, Q = [], z = v.z(D); // (t0: onto the track, race meters)
+  for (let s = t0 + 2; s <= D; s += 2) Q.push(v.side(v.at(s), v.hw(s) + RAIL));
   // the oval's middle: halfway between each rail point and the one farthest from it
   let cx = 0, cy = 0, n = 0;
   for (let i = 0; i < Q.length; i += 8) {
@@ -562,9 +648,9 @@ function worldFences(v) {
   cx /= n; cy /= n;
   /** where the course runs (the Gauntlet into the stadium, and around the track): the rail stops short of it */
   const open = (/** @type {number} */ x, /** @type {number} */ y) => {
-    for (let s = TRACK0 - 80; s <= D; s += 1) {
+    for (let s = t0 - (D > v.sc.track.lap ? 240 : 80); s <= D; s += 1) { // (raced further than a lap, the whole Gauntlet: standsOnCourse)
       const a = v.at(s);
-      if (Math.hypot(a.x - x, a.y - y) < v.hw(s) + (s < TRACK0 + 4 ? 1.2 : RAIL - 0.3)) return true;
+      if (Math.hypot(a.x - x, a.y - y) < v.hw(s) + (s < t0 + 4 ? 1.2 : RAIL - 0.3)) return true;
     }
     return false;
   };
