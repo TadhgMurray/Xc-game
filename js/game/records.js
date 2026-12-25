@@ -164,6 +164,8 @@ const REAL_ROWS = [
   ['kearney', 'hsG', 5000, 1116.4, 'Abigail Burger (Kearney)', 'Nebraska Class A champion, 2024'],
   ['hartranch', 'hsB', 5000, 893.9, 'Cole Reilly (Washington)', 'South Dakota Class AA champion, 2026'],
   ['hartranch', 'hsG', 5000, 1026.5, 'Brianna Reilly (Harrisburg)', 'South Dakota Class AA champion, 2026'],
+  ['ohiontr', 'hsB', 5000, 934.53, 'Michael Vitucci (Cincinnati St. Xavier)', 'Ohio Division I champion, 2014'],
+  ['ohiontr', 'hsG', 5000, 1089.43, 'Lainey Studebaker (Centerville)', 'Ohio Division I champion, 2014'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],

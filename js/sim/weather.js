@@ -70,6 +70,7 @@ export const CLIMATE = {
   dreampark: { rain: 0.3 },
   kearney: { rain: 0.16, snow: 0.04 },
   hartranch: { rain: 0.12, snow: 0.12 },
+  ohiontr: { rain: 0.28, snow: 0.05 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -120,6 +121,7 @@ export const SEASON = {
   dreampark: [11, 11.5],
   kearney: [14, 10.5],
   hartranch: [14, 10.5],
+  ohiontr: [14, 10],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
