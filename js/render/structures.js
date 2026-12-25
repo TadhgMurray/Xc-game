@@ -9,7 +9,9 @@ import { clamp, shade } from '../util.js';
 import { Solids, lit } from './solids.js';
 import { rnd as H1 } from './pixelGround.js';
 import { kitFor } from './runner.js';
-import { GAUNTLET_WALL, TRACK0, onStretch } from './mtsacProps.js';
+import { GAUNTLET_WALL, RAIL, TRACK0, onStretch } from './mtsacProps.js';
+import { trackAt } from './xcTracks.js';
+import { onOval } from '../sim/plan.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./solids.js').P3} P3 */
@@ -329,7 +331,14 @@ function building(S, b, land, name) {
  * footprints (OpenStreetMap ways 1224943225 and 1224943224) are in it, so they stand by the track in every race, the
  * longer ones' stadium swung around with it. @param {View} v @returns {Frame} */
 function lodgeFrame(v) {
-  const s = v.sc.track.D - 48, a = v.at(s);
+  const s = v.sc.track.D - 48, a = v.at(s), o = v.sc.race.plan?.ovals?.[0];
+  // (a longer race's line is bent away from the track toward its start: by the track's own straight, then, not by the line)
+  if (o && Math.abs(a.tx * o.ux + a.ty * o.uy) < 0.9) {
+    const B = Math.PI * (o.r + o.w / 2), [E, W] = [B + o.str / 2, 2 * B + 1.5 * o.str].sort((p, q) => onOval(o, q)[0] - onOval(o, p)[0]);
+    // (its grandstand is on the west side; E: the middle of the east straight)
+    const [x, y] = onOval(o, W), [ex, ey] = onOval(o, E), l = Math.hypot(ex - x, ey - y);
+    return { x, y, tx: (ey - y) / l, ty: -(ex - x) / l, z: v.z(s) };
+  }
   return { x: a.x, y: a.y, tx: a.tx, ty: a.ty, z: v.z(s) };
 }
 /**
@@ -348,18 +357,21 @@ export function alongside(v, p, x, y, m) {
  * (raced further than a lap the course swings the stadium over the Gauntlet) @param {View} v @param {ReturnType<typeof placer>} P
  * @param {Span} at @param {number} min @returns {[number, number] | null} */
 function clearRun(v, P, { u: [u0, u1], w: [w0, w1] }, min) {
-  const { X, Y, hwL, lap } = v, N = Math.ceil((u1 - u0) / 3), ok = [], near = [];
+  const { X, Y, hwL, lap } = v, N = Math.ceil((u1 - u0) / 3), ok = /** @type {boolean[]} */ ([]), near = /** @type {number[]} */ ([]);
   // (only the course's meters that come near it)
   const [mx, my] = P((u0 + u1) / 2, (w0 + w1) / 2, 0), reach = Math.hypot(u1 - u0, w1 - w0) / 2 + 3;
   for (let p = 0; p < lap; p += 2) if ((X[p] - mx) ** 2 + (Y[p] - my) ** 2 < (hwL[p] + reach) ** 2) near.push(p);
-  for (let i = 0; i < N; i++) {
-    const u = u0 + ((i + 0.5) * (u1 - u0)) / N;
-    let c = true;
-    for (let w = w0; w <= w1 + 1.9 && c; w += 2) {
+  // (nor over the rest of its running track, which a longer race's stadium swings away from)
+  const clearAt = (/** @type {number} */ u) => {
+    for (let w = w0; w <= w1 + 1.9; w += 2) {
       const [x, y] = P(u, Math.min(w, w1), 0);
-      for (const p of near) if (alongside(v, p, x, y, 2.5) > 0) c = false;
+      if (trackAt(v, x, y, 2) || near.some((p) => alongside(v, p, x, y, 2.5) > 0)) return false;
     }
-    ok.push(c);
+    return true;
+  };
+  // (a piece at both of its ends, and its middle)
+  for (let i = 0; i < N; i++) {
+    ok.push([0, 0.5, 1].every((k) => clearAt(u0 + ((i + k) * (u1 - u0)) / N)));
   }
   let best = [0, 0], a = -1;
   for (let i = 0; i <= N; i++) { if (ok[i] && a < 0) a = i; if (!ok[i] && a >= 0) { if (i - a > best[1] - best[0]) best = [a, i]; a = -1; } }
@@ -471,10 +483,10 @@ function* mtsac(S, v, land) {
   yield* westStand(S, v, P, ground);
   yield;
   // the visitors' bleachers across the oval: aluminum benches on a concrete base, set in the bank
-  const Q = placer({ x: F.x, y: F.y, tx: -F.tx, ty: -F.ty, z: F.z }), e = clearRun(v, Q, { u: [-81, 52], w: [91, 112] }, 24);
+  const Q = placer({ x: F.x, y: F.y, tx: -F.tx, ty: -F.ty, z: F.z }), e = clearRun(v, Q, { u: [-81, 52], w: [93, 113] }, 12);
   if (e) {
     S.begin('stand', 'east bleachers');
-    yield* rake(S, Q, { u: e, w0: 91, front: 1.6, banks: [23], rise: 0.4, seats: [['#b9bec2']], salt: 811, full: 0.3 }, (u, w) => ground(-u, -w));
+    yield* rake(S, Q, { u: e, w0: 93, front: 1.6, banks: [23], rise: 0.4, seats: [['#b9bec2']], salt: 811, full: 0.3 }, (u, w) => ground(-u, -w));
   }
   yield;
   // the light masts where they stand, behind the stands (OpenStreetMap's, in the stadium's frame)
@@ -602,7 +614,9 @@ function berm(S, v, land) {
  * @param {Solids} S @param {View} v @param {Land} land */
 function* gauntletWall(S, v, land) {
   const tr = v.sc.track, base = tr.D - tr.lap, [a, b] = GAUNTLET_WALL[0], iron = '#22262b', O = 1.2;
-  for (const [i, R] of runs(base + a, base + b, 2, (s) => !onStretch(v, s, O, O + 0.4)).entries()) {
+  // (it ends at the running track's edge, not out in its lanes)
+  const ends = (/** @type {number} */ s) => { const [x, y] = v.side(v.at(s), v.hw(s) + O); return !!trackAt(v, x, y, RAIL); };
+  for (const [i, R] of runs(base + a, base + b, 2, (s) => !onStretch(v, s, O, O + 0.4) && !ends(s)).entries()) {
     S.begin('wall', `gauntlet wall ${i}`);
     const at = (/** @type {number} */ s, /** @type {number} */ o, /** @type {number} */ h) => { const [x, y] = v.side(v.at(s), v.hw(s) + o); return /** @type {P3} */ ([x, y, land(x, y) + h]); };
     S.loft(R.map((s) => [at(s, O, -0.8), at(s, O, 1.1), at(s, O + 0.35, 1.1), at(s, O + 0.35, -0.8)]), '#dcd8ce');
