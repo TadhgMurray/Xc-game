@@ -18,6 +18,8 @@ import { liftEnd } from './training.js';
 const LIFT = 0.012, PACED = 0.12;
 /** a favor comes back this often a week, from the second week on */
 const RETURN = 0.3;
+/** a freshman you told the coach about thanks you for it this often */
+const CAME_ROUND = 0.65;
 
 /** @param {{ sex?: string }} c */
 export const words = (c) => (c.sex === 'F' ? { he: 'she', He: 'She', him: 'her', his: 'her' } : { he: 'he', He: 'He', him: 'him', his: 'his' });
@@ -72,12 +74,14 @@ export function askWeek(c, say) {
     if (n < 2) return true;
     if (x.ch === 'tell') {
       m.a.end = Math.min(99, m.a.end + 0.8);
-      say(`${fullName(m)} has settled down and is running well. ${W.He}'s talking to you again.`, 'good');
-      c.ath.morale += 0.02;
+      if (rng.chance(CAME_ROUND)) {
+        say(`${fullName(m)} has settled down and is running well. ${W.He} thanked you, and you run the easy days together now, properly easy.`, 'good');
+        c.ath.morale += 0.08; c.ath.fatigue = Math.max(0, c.ath.fatigue - 0.05);
+      } else say(`${fullName(m)} has settled down and is running well, but still isn't talking to you.`);
     } else if (rng.chance(0.55)) {
       m.injury = 3;
-      say(`${fullName(m)} is hurt, three weeks out. ${W.He} never did slow down on the easy days.`);
-      c.ath.morale -= 0.02;
+      say(`${fullName(m)} is hurt, three weeks out. ${W.He} never did slow down on the easy days, and you knew.`, 'bad');
+      c.ath.morale -= 0.05;
     } else {
       m.a.end = Math.min(99, m.a.end + 1.8);
       say(`${fullName(m)} is flying. All those quick easy days did ${W.him} good.`, 'good');
