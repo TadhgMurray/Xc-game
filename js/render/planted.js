@@ -9,6 +9,8 @@ import { same } from './buildPool.js';
 let kept = null;
 /** @param {From} from @param {Record<string, any>} made what planting set on the view */
 export function keepPlanted(from, made) { kept = { ...from, made }; }
+/** whether one is kept (for the tests) */
+export const isPlanted = () => !!kept;
 export function dropPlanted() { kept = null; }
 /** what was planted ahead, if it was from the very same, for the one who asks (once) @param {From} o @returns {Record<string, any> | null} */
 export function takePlanted(o) {

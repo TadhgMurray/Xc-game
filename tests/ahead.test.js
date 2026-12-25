@@ -9,7 +9,7 @@ const { Race } = await import('../js/sim/race.js');
 const { makeField } = await import('../js/game/fields.js');
 const { ahead, dropEarly, job, jobs, same } = await import('../js/render/buildPool.js');
 const { aheadSteps } = await import('../js/render/aheadSteps.js');
-const { dropPlanted, takePlanted } = await import('../js/render/planted.js');
+const { dropPlanted, isPlanted, takePlanted } = await import('../js/render/planted.js');
 const { ChaseView } = await import('../js/render/chase.js');
 const { chasePlan } = await import('../js/render/chasePlan.js');
 const { aerialWorld } = await import('../js/render/aerialWorld.js');
@@ -72,20 +72,17 @@ for (const id of ['vcp', 'mtsac', 'lavern']) test(`${id}: planted ahead, the rac
   assert.deepEqual(built(g), built(own)); assert.deepEqual([g.scrub, g.aTrees, g.buckets], [own.scrub, own.aTrees, own.buckets]);
   assert.equal(takePlanted(from(course, r)), null, 'once');
   // the race starting while that is still being made: at any step, what is taken is the course planted, and the view makes the rest
-  const N = [...aheadSteps(course, r.track.D, r.runners.length)].length;
-  takePlanted(from(course, r));
   let parts = 0;
-  for (const at of [0.3, 0.45, 0.6, 0.75, 0.9].map((q) => Math.floor(N * q))) {
+  for (const past of [0, 1, 3, 6]) { // steps past the one it is handed over at
     const G = aheadSteps(course, r.track.D, r.runners.length);
-    let left = at;
-    while (left-- > 0) G.next();
+    while (!isPlanted()) G.next();
+    for (let k = 0; k < past; k++) G.next();
     const part = takePlanted(from(course, r));
-    if (!part) continue;
     if (!part.stood) parts++;
     const w = Object.assign(Object.create(ChaseView.prototype), chasePlan(r.plan, !!course.exact), { sc: own.sc, scn: { aerial: own.scn.aerial } }, part);
     for (const _ of w.builtSteps());
     const o = planted(course, r);
-    assert.deepEqual(built(w), built(o), `stopped at step ${at} of ${N}`);
+    assert.deepEqual(built(w), built(o), `stopped ${past} steps on`);
     assert.deepEqual([w.scrub, w.aTrees, w.buckets], [o.scrub, o.aTrees, o.buckets]);
   }
   assert.ok(parts, 'stopped before all was made');
