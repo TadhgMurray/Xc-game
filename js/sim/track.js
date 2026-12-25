@@ -245,7 +245,7 @@ export class Track {
       const k = this.sec[i], cur = runs.at(-1);
       if (cur?.k === k) continue;
       if (cur) cur.end = i;
-      runs.push({ k, start: i, end: N - 1, name: this.course.s[k]?.[2] ?? 'Round to the Next Lap', terrain: this.terr[i] });
+      runs.push({ k, start: i, end: N - 1, name: this.course.s[k]?.[2] ?? 'Around to the Next Lap', terrain: this.terr[i] });
     }
     runs[runs.length - 1].end = this.D;
     return runs.filter((x) => x.start < this.D);
