@@ -1800,7 +1800,7 @@ export class GroundGL {
     for (const fine of [false, true]) {
       const { V, I } = meshOf(L, fine);
       yield;
-      if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: fine ? 260 : 1600 });
+      if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: fine ? 190 : 1600 });
       yield;
     }
   }

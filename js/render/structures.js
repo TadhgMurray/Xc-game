@@ -172,17 +172,17 @@ function railing(S, pts, col, { h = 1.05, gap = 2.4, bars = [1, 0.55], t = 0.06 
  * @param {(u: number, w: number) => number} ground heights in the frame @returns {[number, number, number]} where its foot is
  */
 function stair(S, P, { u, w, du, dw, top, to, wide, run = 0.42, base }, ground) {
-  const RISE = 0.26, /** @type {number[][]} */ prof = [[0, top]];
+  const RISE = 0.26, /** @type {number[][]} */ prof = [[-0.2, top], [0, top]]; // (its top set back into what it leads down from)
   let t = 0, h = top;
   for (let i = 0; i < 120; i++) {
     const g = to ?? ground(u + du * (t + run), w + dw * (t + run));
     if (h - RISE <= g + 0.05) break;
     h -= RISE; prof.push([t, h], [t + run, h]); t += run;
   }
-  prof.push([t, base], [0, base]);
+  prof.push([t, base], [-0.2, base]);
   // (across it: square to the way it goes)
   const ring = (/** @type {number} */ e) => prof.map(([d, z]) => P(u + du * d - dw * e, w + dw * d + du * e, z));
-  S.loft([ring(-wide / 2), ring(wide / 2)], (k) => (k % 2 || k > prof.length - 4 ? CONC : CONC_LT), { cap: CONC_DK });
+  S.loft([ring(-wide / 2), ring(wide / 2)], (k) => (k % 2 === 0 || k > prof.length - 4 ? CONC : CONC_LT), { cap: CONC_DK });
   for (const e of [-wide / 2 + 0.08, wide / 2 - 0.08]) {
     const q = (/** @type {number} */ d, /** @type {number} */ z) => P(u + du * d - dw * e, w + dw * d + du * e, z);
     railing(S, [q(0.1, top), q(Math.max(0.3, t - run / 2), h)], STEEL);
@@ -325,9 +325,15 @@ function rake(S, P, { u: [u0, u1], w0, front, banks, rise, seats, salt, back = 0
 // eslint-disable-next-line max-params -- where they sit
 function person(S, P, u, w, h, key) {
   const shirt = SHIRTS[Math.floor(H1(key, 63) * SHIRTS.length)], skin = SKIN[Math.floor(H1(key, 64) * SKIN.length)];
-  const ring = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ z) => [[-a, -b], [a, -b], [a, b], [-a, b]].map(([i, j]) => P(u + i, w + j, h + z));
-  S.loft([ring(0.2, 0.14, 0), ring(0.23, 0.13, 0.52)], shirt, { fine: true });
-  S.loft([ring(0.1, 0.1, 0.52), ring(0.1, 0.1, 0.78)], skin, { fine: true });
+  // (what shows from the course: the front and sides, and the top of the head; the row behind hides the rest)
+  const part = (/** @type {number} */ a0, /** @type {number} */ a1, /** @type {number} */ b, /** @type {number} */ z0, /** @type {number} */ z1, /** @type {string} */ c) => {
+    const q = (/** @type {number} */ i, /** @type {number} */ j, /** @type {number} */ z) => P(u + i, w + j, h + z);
+    S.face([q(-a0, -b, z0), q(a0, -b, z0), q(a1, -b, z1), q(-a1, -b, z1)].reverse(), c, true);
+    S.face([q(a0, -b, z0), q(a0, b, z0), q(a1, b, z1), q(a1, -b, z1)].reverse(), c, true); S.face([q(-a0, b, z0), q(-a0, -b, z0), q(-a1, -b, z1), q(-a1, b, z1)].reverse(), c, true);
+    if (z1 > 0.6) S.face([q(-a1, -b, z1), q(a1, -b, z1), q(a1, b, z1), q(-a1, b, z1)].reverse(), c, true);
+  };
+  part(0.2, 0.23, 0.13, 0, 0.52, shirt);
+  part(0.1, 0.1, 0.1, 0.52, 0.78, skin);
 }
 
 /** @param {Solids} S @param {View} v @param {Land} land @returns {Generator<void, void>} */
