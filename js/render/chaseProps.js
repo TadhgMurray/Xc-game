@@ -5,13 +5,14 @@
 
 import { clamp, mix, shade, rgba, fmtTime } from '../util.js';
 import { standAt, standKind, drawMast, drawBoard, boardInfo } from './stadium.js';
-import { drawSpectatorFront, kitFor } from './runner.js';
+import { drawSpectatorFront } from './runner.js';
 import { coachMark } from './coachFigure.js';
 import { chaseBarrier, standPush } from './steeple.js';
 import { drawInfieldItem, hallBanners, lampGlow } from './trackScenery.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
 import { PixelImage } from './pixelImage.js';
 import { PROJ, SIDE } from './sceneryShared.js';
+import { millFrame } from './structures.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Fog} Fog */
@@ -37,7 +38,7 @@ let labelCv = null;
  * without triggering fillText / mid-frame WebGL flushes.
  * @param {string} text @param {string} col @param {number} px @param {number} maxW
  */
-function labelSprite(text, col, px, maxW) {
+export function labelSprite(text, col, px, maxW) {
   const fsz = Math.max(8, Math.min(64, Math.round(px / 4) * 4));
   const key = `${text}|${col}|${fsz}|${Math.round(maxW / fsz * 10)}`;
   let img = LABEL_IMGS.get(key);
@@ -59,6 +60,17 @@ function labelSprite(text, col, px, maxW) {
   LABEL_IMGS.set(key, img);
   return img;
 }
+
+/**
+ * Each size of type the labels come in used once, unseen, a size a piece: the first text in a size took the browser 1 to
+ * 5 ms, in the middle of a race as a distance board came up. @returns {(() => void)[]}
+ */
+export const labelSizes = () => Array.from({ length: 15 }, (_, i) => () => {
+  const x = (labelCv ??= document.createElement('canvas')).getContext('2d', { willReadFrequently: true });
+  if (!x) return;
+  x.font = `800 ${8 + i * 4}px ${FONT}`; x.fillText('0123456789 KM START FINISH CUT', 0, 20);
+  x.getImageData(0, 0, 1, 1); // (drawn now, not when next read)
+});
 
 /** where a feature lies: bridges are centered on `at`; roofs and water start there @param {Feature} x */
 const spanOf = (x) =>
@@ -286,58 +298,16 @@ function baleDetail(ctx, i, fr, tp, wpx) {
 }
 
 /**
- * An old mill beside the course: plastered walls on a stone base, a tiled roof, and a water wheel
- * turning in its race. It stands square to the course, close enough to pass under its eaves.
- * @param {View} v @param {Ctx} ctx @param {Feature} f @param {Fog} fog
+ * The water wheel of an old mill beside the course (the mill itself: structures.js), and its race. @param {View} v @param {Ctx} ctx
+ * @param {Feature} f @param {Fog} fog
  */
 export function mill(v, ctx, f, fog) {
-  const side = v.millSide.get(f) ?? 1, s0 = f.at + 2, c = v.at(s0), z0 = v.z(s0) - 0.3, o0 = v.hw(s0) + 5.5;
-  const L = 15, Wd = 9, Hw = 6.5, Hr = 9.6;
+  const F = millFrame(v, f);
   /** @param {number} u @param {number} w @param {number} h @returns {Vec3} */
-  const P = (u, w, h) => [c.x + c.tx * u + c.ty * side * (o0 + w), c.y + c.ty * u - c.tx * side * (o0 + w), z0 + h];
-  const dx = v.cam.x - c.x, dy = v.cam.y - c.y, cu = dx * c.tx + dy * c.ty, cv = (dx * c.ty - dy * c.tx) * side - o0;
-  const d = v.proj(...P(0, 0, 3))?.d ?? 12, wallS = fog('#b7a383', d), win = fog('#3a3530', d), roofD =
-      fog('#7c3a26', d);
-  /** @param {number[][]} pts @param {string} col */
-  const quad = (pts, col) => v.poly(ctx, pts.map(([u, w, h]) => P(u, w, h)), col);
-  /**
-   * a box face across u (an end) or along w = -0.03 (the front) @param {number} u0 @param {number} u1 @param {number}
-   * h0 @param {number} h1
-   */
-  const front = (u0, u1, h0, h1, w = -0.03) => [[u0, w, h0], [u1, w, h0], [u1, w, h1], [u0, w, h1]];
-  /** @param {number} u */
-  const endFace = (u) => {
-    const face = (/** @type {number} */ w0, /** @type {number} */ w1, /** @type {number} */ h0,
-        /** @type {number} */ h1) => [[u, w0, h0], [u, w1, h0], [u, w1, h1], [u, w0, h1]];
-    quad(face(0, Wd, 0, Hw), wallS);
-    quad(face(0, Wd, 0, 1.1), fog('#8a7a62', d));
-    quad([[u, 0, Hw], [u, Wd, Hw], [u, Wd / 2, Hr]], wallS);
-    quad(face(3.3, 5.1, 0, 2.5), win);
-    quad(face(3.7, 5.0, 3.8, 5.2), win);
-  };
-  if (cu < -L / 2) endFace(-L / 2);
-  if (cu > L / 2) endFace(L / 2);
-  if (cv < 0) { // the long wall facing the course
-    quad(front(-L / 2, L / 2, 0, Hw, 0), fog('#d3c09f', d));
-    quad(front(-L / 2, L / 2, 0, 1.2, 0), fog('#9c8a70', d));
-    for (const u of [-6, -3, 0]) {
-        quad(front(u - 0.1, u + 1.3, 3.5, 5.3, -0.02), fog('#ece4d2', d)); quad(front(u, u + 1.2, 3.6, 5.2), win); }
-    quad(front(-4.6, -3.2, 0, 2.4), fog('#5b4632', d));
-    quad(front(-1.5, -0.3, 1.5, 2.7), win);
-    quad([[2, -1.6, 0.03], [7.5, -1.6, 0.03], [7.5, 0, 0.03], [2, 0, 0.03]], fog('#3f504e', d)); // the mill race
-    millWheel(v, ctx, P, fog('#4b3b2b', d));
-  }
-  // the roof slope toward the course, with rows of tiles; seen from below, the eave's shadow
-  const eave = [-L / 2 - 0.4, L / 2 + 0.4];
-  if (v.cam.z - z0 > Hw + (cv * (Hr - Hw)) / (Wd / 2)) {
-    quad([[eave[0], -0.5, Hw - 0.35], [eave[1], -0.5, Hw - 0.35], [eave[1], Wd / 2, Hr], [eave[0], Wd / 2, Hr]],
-        fog('#9a4b31', d));
-    for (const t of [0.25, 0.5, 0.75]) {
-      const w = -0.5 + t * (Wd / 2 + 0.5), h = Hw - 0.35 + t * (Hr - Hw + 0.35);
-      quad([[eave[0], w, h], [eave[1], w, h], [eave[1], w + 0.12, h + 0.09], [eave[0], w + 0.12, h + 0.09]], roofD);
-    }
-  } else if (cv < 0) quad(
-      [[eave[0], -0.5, Hw - 0.35], [eave[1], -0.5, Hw - 0.35], [eave[1], 0, Hw], [eave[0], 0, Hw]], roofD);
+  const P = (u, w, h) => [F.x + F.tx * u + F.ty * F.side * w, F.y + F.ty * u - F.tx * F.side * w, F.z + h];
+  const d = v.proj(...P(0, 0, 3))?.d ?? 12;
+  v.poly(ctx, [P(2, -1.6, 0.33), P(7.5, -1.6, 0.33), P(7.5, -0.2, 0.33), P(2, -0.2, 0.33)], fog('#3f504e', d)); // the mill race
+  millWheel(v, ctx, P, fog('#4b3b2b', d));
 }
 /**
  * the mill's water wheel, turning @param {View} v @param {Ctx} ctx @param {(u: number, w: number, h: number) => Vec3}
@@ -598,118 +568,20 @@ export function kmBox(v, s) {
 
 // ------------------------------------------------------------ race day
 /** @typedef {import('./chaseScenery.js').Thing} Thing */
-/** @typedef {{ side: string, end: string, top: string }} BoxColors */
 /**
- * A box on the ground: center (x, y), long axis (ax, ay), size [length, width, z0, z1]; the faces
- * toward the camera, shaded by the light.
- * @param {View} v @param {Ctx} ctx @param {{ x: number, y: number, ax: number, ay: number }} at
- * @param {[number, number, number, number]} size @param {{ cols: BoxColors, fog: Fog, d: number }} o
+ * What is under a team's tent (the tent: structures.js): its shade on the ground and a couple of people.
+ * @param {View} v @param {Ctx} ctx @param {Thing} t @param {number} s where it's sorted: the ground's height there, with no land
  */
-function box(v, ctx, { x, y, ax, ay }, [L, Wd, z0, z1], { cols, fog, d }) {
-  const nx = ay, ny = -ax, hl = L / 2, hw = Wd / 2, cam = v.cam, sunAz = v.sc.theme.sun[0] * TAU;
-  /** @param {number} u @param {number} w @param {number} z @returns {Vec3} */
-  const C = (u, w, z) => [x + ax * u + nx * w, y + ay * u + ny * w, z];
-  /** @type {[number, number, number, number, string][]} [u, w] of the face's center, its normal, its color */
-  const faces = [[0, -hw, -nx, -ny, cols.side], [0, hw, nx, ny, cols.side], [-hl, 0, -ax, -ay, cols.end],
-      [hl, 0, ax, ay, cols.end]];
-  for (const [u, w, nX, nY, col] of faces) {
-    if ((cam.x - (x + ax * u + nx * w)) * nX + (cam.y - (y + ay * u + ny * w)) * nY <= 0) continue;
-    const du = u ? 0 : hl, dw = u ? hw : 0; // its half extents along the face
-    const pts = [C(u - du, w - dw, z0), C(u + du, w + dw, z0), C(u + du, w + dw, z1), C(u - du, w - dw, z1)];
-    v.poly(ctx, pts, fog(shade(col, (nX * Math.cos(sunAz) + nY * Math.sin(sunAz)) * 0.12 - 0.04), d));
-  }
-  if (cam.z > z1) v.poly(ctx, [C(-hl, -hw, z1), C(hl, -hw, z1), C(hl, hw, z1), C(-hl, hw, z1)], fog(cols.top, d));
-  return C;
-}
-
-/**
- * A race-day thing (a team tent, a bus or a car), standing on the ground where it is (or at s's height, with no
- * ground: s is wherever along the course it's sorted, which changes as another stretch comes nearer).
- * @param {View} v @param {Ctx} ctx @param {Thing} t @param {number} s @param {Fog} fog
- */
-export function thing(v, ctx, t, s, fog) {
+export function underTent(v, ctx, t, s) {
   const z = v.gnd ? v.landZ(t.x, t.y) : v.z(s), p = v.proj(t.x, t.y, z);
   if (!p || p.d < 3 || p.k < 0.25 || p.x < -12 * p.k || p.x > v.sc.W + 12 * p.k) return;
-  const d = p.d, at = { x: t.x, y: t.y, ax: t.tx, ay: t.ty };
-  switch (t.kind) {
-    case 'tent': return tent(v, ctx, t, { z, k: p.k, d, fog });
-    case 'bus': { // a yellow school bus, side on to the field
-      const yel = '#f0b416';
-      const C = box(v, ctx, at, [11, 2.5, z + 0.35, z + 3],
-          { cols: { side: yel, end: shade(yel, -0.05), top: '#e8e4d8' }, fog, d });
-      if (p.k > 0.8) busWindows(v, ctx, t, C, { z, d, fog });
-      return;
-    }
-    case 'car': { // parked nose in, in a row
-      const cols = ['#c8ccd0', '#2b2f36', '#8a1c22', '#1f3f6e', '#e8e8e4', '#5a6068', '#2f5a3a'];
-      const col = cols[Math.floor(H1(t.seed, 5) * cols.length)];
-      box(v, ctx, { ...at, ax: -t.ty, ay: t.tx }, [4.4, 1.8, z + 0.2, z + 0.95],
-          { cols: { side: col, end: shade(col, -0.08), top: shade(col, 0.08) }, fog, d });
-      box(v, ctx, { x: t.x - t.ty * 0.2, y: t.y + t.tx * 0.2, ax: -t.ty, ay: t.tx }, [2.4, 1.6, z + 0.95, z + 1.45],
-        { cols: { side: '#323a42', end: '#2a3138', top: shade(col, 0.05) }, fog, d });
-    }
-  }
-}
-/**
- * The bus's windows and its rubbing strip, on the sides the camera sees.
- * @param {View} v @param {Ctx} ctx @param {Thing} t @param {(u: number, w: number, z: number) => Vec3} C @param {{ z:
- *   number, d: number, fog: Fog }} o
- */
-function busWindows(v, ctx, t, C, { z, d, fog }) {
-  const ax = t.tx, ay = t.ty;
-  for (const w of [-1.26, 1.26]) {
-    if ((v.cam.x - (t.x + ay * w)) * ay * w + (v.cam.y - (t.y - ax * w)) * -ax * w <= 0) continue;
-    const s = w * 1.01;
-    v.poly(ctx, [C(-4.8, s, z + 1.75), C(4.6, s, z + 1.75), C(4.6, s, z + 2.55), C(-4.8, s, z + 2.55)],
-        fog('#2a3036', d));
-    v.poly(ctx, [C(-5.5, s, z + 1.2), C(5.5, s, z + 1.2), C(5.5, s, z + 1.3), C(-5.5, s, z + 1.3)], fog('#1b1b1b', d));
-  }
-}
-/**
- * A pop-up canopy in team colors: shade beneath, a couple of people, four legs, a peaked roof and
- * a valance with the team's color band.
- * @param {View} v @param {Ctx} ctx @param {Thing} t @param {{ z: number, k: number, d: number, fog: Fog }} o
- */
-function tent(v, ctx, t, { z, k, d, fog }) {
-  const kit = t.team ? kitFor(t.team) : { primary: '#2f5c9e', secondary: '#ffffff' }, col = kit.primary;
-  const ax = t.tx, ay = t.ty, nx = ay, ny = -ax, h = 1.5, cam = v.cam, sunAz = v.sc.theme.sun[0] * TAU;
-  const lx = Math.cos(sunAz), ly = Math.sin(sunAz);
+  const h = 1.5;
   /** @param {number} u @param {number} w @param {number} zz @returns {Vec3} */
-  const C = (u, w, zz) => [t.x + ax * u + nx * w, t.y + ay * u + ny * w, z + zz];
-  /** @param {number} zz */
-  const square = (zz) => [C(-h, -h, zz), C(h, -h, zz), C(h, h, zz), C(-h, h, zz)];
-  v.poly(ctx, square(0.02), 'rgba(15,22,10,0.28)');
-  if (k > 6) for (let i = 0; i < 2; i++) {
+  const C = (u, w, zz) => [t.x + t.tx * u + t.ty * w, t.y + t.ty * u - t.tx * w, z + zz];
+  v.poly(ctx, [C(-h, -h, 0.02), C(h, -h, 0.02), C(h, h, 0.02), C(-h, h, 0.02)], 'rgba(15,22,10,0.28)');
+  if (p.k > 6) for (let i = 0; i < 2; i++) {
     const q = v.proj(...C((H1(t.seed, i + 1) - 0.5) * 2, (H1(t.seed, i + 3) - 0.5) * 2, 0));
     if (q) spectator(v, ctx, q, v.sc.fan((t.seed % 100000) + i));
-  }
-  ctx.strokeStyle = fog('#d8d8d4', d); ctx.lineWidth = Math.max(1, 0.05 * k); ctx.beginPath();
-  for (const [u, w] of [[-h, -h], [h, -h], [h, h], [-h, h]]) {
-    const a = v.proj(...C(u, w, 0)), b = v.proj(...C(u, w, 2.1));
-    if (a && b) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
-  }
-  ctx.stroke();
-  if (cam.z < z + 2.4) v.poly(ctx, square(2.4), fog(shade(col, -0.45), d)); // the underside in shadow
-  const top = C(0, 0, 3.15);
-  /** @type {[number[], number[], number, number][]} */
-  const sides = [[[-h, -h], [h, -h], -nx, -ny], [[h, -h], [h, h], ax, ay], [[h, h], [-h, h], nx, ny],
-      [[-h, h], [-h, -h], -ax, -ay]];
-  for (const [[u0, v0], [u1, v1], fx, fy] of sides) { // a roof face is seen when the camera is above its plane
-    const c0 = C(u0, v0, 2.4), c1 = C(u1, v1, 2.4), m = [0, 1, 2].map((i) => (c0[i] + c1[i] + top[i]) / 3);
-    const n = [fx * 0.75, fy * 0.75, 1.5 / 2.1];
-    if ((cam.x - m[0]) * n[0] + (cam.y - m[1]) * n[1] + (cam.z - m[2]) * n[2] <= 0) continue;
-    v.poly(ctx, [c0, c1, top], fog(shade(col, (fx * lx + fy * ly) * 0.14 + 0.04), d));
-  }
-  const val = sides.map(([[u0, v0], [u1, v1], fx, fy]) =>
-      ({ q: [C(u0, v0, 2.1), C(u1, v1, 2.1), C(u1, v1, 2.4), C(u0, v0, 2.4)], fx, fy,
-    dist: Math.hypot(t.x + fx * h - cam.x, t.y + fy * h - cam.y) }));
-  val.sort((a, b) => b.dist - a.dist);
-  for (const { q, fx, fy } of val) {
-    if (!v.poly(ctx, q, fog(shade(col, (fx * lx + fy * ly) * 0.1 - 0.05), d)) || k <= 3) continue;
-    const [a0, a1, a2, a3] = q;
-    /** @param {Vec3} A @param {Vec3} B @param {number} f @returns {Vec3} */
-    const mid = (A, B, f) => [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, A[2] + (B[2] - A[2]) * f];
-    v.poly(ctx, [mid(a0, a3, 0.38), mid(a1, a2, 0.38), mid(a1, a2, 0.62), mid(a0, a3, 0.62)], fog(kit.secondary, d));
   }
 }
 

@@ -15,6 +15,7 @@ import { groundButton, rollSaid } from './raceRoll.js';
 import { callButtons, callSaid } from './raceCall.js';
 import { reserveLasts, steady } from './steady.js';
 import { targetSpan } from './raceTarget.js';
+import { cutStatus } from './cutHud.js';
 import { $, $$, ctrlOf } from './screenTypes.js';
 
 /** @typedef {import('./screenTypes.js').Race} Race */
@@ -82,6 +83,7 @@ export function playerHud(c, P, root) {
 /** @param {Ctx} c @param {Runner} P @param {number} cs critical speed now @returns {string[]} */
 function status(c, P, cs) {
   const rs = c.race.relayStatus?.(P); // relays: whose leg it is
+  if (P.out) return [`<span>Out at cut ${P.out.cut.k}, ${ordinal(P.place)}</span>`];
   if (P.done) return [`<span>Finished ${ordinal(P.place)} in ${fmtTime(P.time)}</span>`];
   if (rs?.teammate) return [`<span class="${rs.cls}">${esc(rs.text)}</span>`];
   const autoStart = !ctrlOf(P).touched && P.s < 150; // the automatic start sprint, until you take over
@@ -100,6 +102,7 @@ function status(c, P, cs) {
     st.push(`<span class="riv ${k.k}">${gap > 0 ? '▲' : '▼'} ${esc(shortName(o.ath))} ${Math.abs(gap).toFixed(0)} m, ${k.label.toLowerCase()}</span>`);
   }
   jumpOrTarget(c, P, st);
+  if (c.race.cuts && !autoStart) cutStatus(c.race, P, st);
   if (ctrlOf(P).auto) st.push('<span>Auto-pace</span>');
   if (ctrlOf(P).follow) st.push('<span>Following</span>');
   // a moment answered (sim/moments.js): the move you went with, the kick

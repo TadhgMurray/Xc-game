@@ -8,7 +8,8 @@
 
 import { clamp, mix, shade, rgba, RNG } from '../util.js';
 import { TAU, hash, vn } from './sceneryShared.js';
-import { hazeCopy, makeClouds, makeMidTrees, makeCanopy, makeBlobs, makeShadow, makeLitter,
+import { treeBand } from './pixelArt.js';
+import { hazeCopy, makeClouds, midTreeSteps, makeCanopy, makeBlobs, makeShadow, makeLitter,
     softBlob } from './sideSky.js';
 import { makeClusters } from './sideCamp.js';
 import { mown } from './sideCourse.js';
@@ -30,7 +31,7 @@ export { sideCrowd, sideFurniture, sideCourseItems } from './sideCrowd.js';
  *   blobs: Record<import('./sideSky.js').BlobKind, HTMLCanvasElement[]>, litter: HTMLCanvasElement[] | null,
  *   shadow: HTMLCanvasElement[] | null, clusters: import('./sideCamp.js').Cluster[], canopy: HTMLCanvasElement | null,
  *   canopyPat?: CanvasPattern | null, soil: HTMLCanvasElement[], main: HTMLCanvasElement[],
- *   alt: HTMLCanvasElement[] | null, altP: number, treeFrame?: number, treeList?: TreeItem[], protos?: Fan[],
+ *   alt: HTMLCanvasElement[] | null, altP: number, treeNext?: number, treeQ?: [HTMLCanvasElement, number][], treeIdle?: boolean, treeFrame?: number, treeList?: TreeItem[], protos?: Fan[],
  *   fanCache?: Map<number, import('./sideCrowd.js').FanSprite>, fanPpm: number }} SideState
  */
 /** The scene, as the cross country side view uses it: with its side state built. @typedef {import('./scene.js').Scene & { side: SideState }} XcScene */
@@ -56,10 +57,11 @@ export function skyKind(sc) {
 
 // ------------------------------------------------------------------ build (once per layout)
 /** @param {import('./scene.js').Scene} sc */
-export function buildSide(sc) { for (const step of sideSteps(sc)) step(); }
+export function buildSide(sc) { for (const step of sideSteps(sc)) while (step() === false); }
 /**
  * buildSide a piece at a time (Scene.prewarm makes the side view in the background, a piece a
- * frame, while the behind view is on show). @param {XcScene} sc @returns {(() => void)[]}
+ * frame, while the behind view is on show); one that returns false has more to do: called again.
+ * @param {XcScene} sc @returns {(() => void | boolean)[]}
  */
 export function sideSteps(sc) {
   const { H, theme: th, course } = sc;
@@ -74,11 +76,16 @@ export function sideSteps(sc) {
   });
   const xc = Object.assign(sc, { side: S });
   const kinds = sc.treeKinds, hPx = Math.round(sc.basePpm * 13 * sc.dpr);
+  /** @type {Generator<void, HTMLCanvasElement> | null} */ let mid = null;
   const alt = th.trees === 'conifer' || th.trees === 'poplar' ? 'bare' : null;
   return [
     () => { S.clouds = makeClouds(xc, S, 2200, Math.round(H * 0.42)); },
     () => { S.far = hazeCopy(sc.farTreeTile, cool, sky === 'fog' ? 0.35 : 0.2); },
-    () => { S.mid = makeMidTrees(xc, S, 2200, Math.round(H * 0.17)); },
+    () => { // (a few of its trees a piece)
+      const r = (mid ??= midTreeSteps(xc, S, 2200, Math.round(H * 0.17))).next();
+      if (r.done) S.mid = r.value;
+      return !!r.done;
+    },
     () => { S.blobs = makeBlobs(xc, S); },
     () => { S.litter = th.leaves ? [0, 1, 2].map((i) => makeLitter(xc, i)) : null; },
     () => { S.shadow = sky === 'clear' ? [0, 1].map((i) => makeShadow(xc, S, i)) : null; },
@@ -188,23 +195,63 @@ export function canopyDepth(sc, s0, s1) {
 export function sideTreeList(sc, s0, s1) {
   const S = sc.side;
   if (S.treeFrame === sc.frameNo && S.treeList) return S.treeList;
-  const tr = sc.track, D = tr.D, top = sc.topDepth, bare = sc.theme.trees === 'bare' || sc.theme.trees === 'poplar';
   /** @type {TreeItem[]} */
   const list = [];
-  for (let m = Math.floor((s0 - 34) / 3) * 3; m < s1 + 14; m += 3) {
-    const sc0 = clamp(m, 0, D), woods = sc.inWoods(sc0), clump = vn(m / 41, 501) * 0.7 + vn(m / 13, 502) * 0.3;
-    if (hash(m, 11) > treeDensity(woods, bare, clump)) continue;
-    const w = tr.widthAt(sc0), depth = woods ? w + 1.2 + hash(m, 12) * 4 : w + 3 + hash(m, 12) * 10;
-    if (sc.vd(sc0, depth) > top + 6) continue;
-    const pool = S.alt && !woods && hash(m, 15) < S.altP ? S.alt : S.main;
-    const h = (woods ? 13 : 6.5 + clump * 6) + hash(m, 14) * 6.5, spr = pool[Math.floor(hash(m, 16) * pool.length)];
-    /** @type {TreeItem} */
-    const t = { type: 'tree', s: m + hash(m, 13) * 3, d: depth, h, spr, woods };
-    if (onGround(sc, t, w)) list.push(t);
-    if (woods) woodsRows(sc, [m, sc0, w], list);
-  }
+  for (let m = Math.floor((s0 - 34) / 3) * 3; m < s1 + 14; m += 3) treesAt(sc, m, list);
   S.treeFrame = sc.frameNo; S.treeList = list;
   return list;
+}
+/** the trees of the three meters from m on @param {XcScene} sc @param {number} m @param {TreeItem[]} list */
+function treesAt(sc, m, list) {
+  const S = sc.side, tr = sc.track, D = tr.D, top = sc.topDepth, bare = sc.theme.trees === 'bare' || sc.theme.trees === 'poplar';
+  const sc0 = clamp(m, 0, D), woods = sc.inWoods(sc0), clump = vn(m / 41, 501) * 0.7 + vn(m / 13, 502) * 0.3;
+  if (hash(m, 11) > treeDensity(woods, bare, clump) || tr.terr[tr.idx(sc0)] === 'track') return; // (none on a track's infield)
+  const w = tr.widthAt(sc0), depth = woods ? w + 1.2 + hash(m, 12) * 4 : w + 3 + hash(m, 12) * 10;
+  if (sc.vd(sc0, depth) > top + 6) return;
+  const pool = S.alt && !woods && hash(m, 15) < S.altP ? S.alt : S.main;
+  const h = (woods ? 13 : 6.5 + clump * 6) + hash(m, 14) * 6.5, spr = pool[Math.floor(hash(m, 16) * pool.length)];
+  /** @type {TreeItem} */
+  const t = { type: 'tree', s: m + hash(m, 13) * 3, d: depth, h, spr, woods };
+  if (onGround(sc, t, w)) list.push(t);
+  if (woods) woodsRows(sc, [m, sc0, w], list);
+}
+/** how tall a tree is drawn (CSS pixels) @param {import('./scene.js').Scene} sc @param {{ s: number, d: number, h: number, woods: boolean }} t */
+export function treeTall(sc, t) {
+  const h = t.h * sc.ppm * sc.depthScale(sc.vd(t.s, t.d));
+  // in the open a tree is never taller than the picture above its foot: cut off by the top of
+  // the frame, tall palms and eucalyptus left only their trunks standing there like towers
+  // (the title screen's picture is shorter still). The woods keep their canopy overhead.
+  // (capped by the picture's height alone: capped by how far below the top its foot stood, a tree grew and shrank
+  // as the land under it rose and fell past the lens)
+  return t.woods ? h : Math.min(h, (sc.H - sc.insetBottom) * 0.62);
+}
+/**
+ * The trees about to come into view, drawn at the size they will be in the page's spare time: made as they came in, a
+ * frame waited 1 to 3 ms for them. A tree not ready by then is made there as ever, so the picture is the same.
+ * @param {XcScene} sc @param {number} s1 the far end of the view
+ */
+export function treesAhead(sc, s1) {
+  const S = sc.side, H = sc.art?.height ?? 0, from = Math.floor((s1 + 14) / 3) * 3, Q = (S.treeQ ??= []);
+  if (!sc.pixel || !H || !globalThis.requestIdleCallback) return;
+  let m = S.treeNext ?? from;
+  if (m < from || m > from + 90) m = from; // (the camera cut to somewhere else)
+  /** @type {TreeItem[]} */ const list = [];
+  for (const end = Math.min(from + 60, m + 24); m < end; m += 3) treesAt(sc, m, list);
+  S.treeNext = m;
+  for (const t of list) {
+    const h = treeTall(sc, t) * sc.dpr, b = treeBand(h > H * 1.4 ? h / 2 : h), spr = /** @type {any} */ (t.spr);
+    if (spr.plan && h <= 3.2 * H && !spr.bands?.has(b)) Q.push([spr, b]);
+  }
+  if (!Q.length || S.treeIdle) return;
+  S.treeIdle = true;
+  globalThis.requestIdleCallback((d) => {
+    S.treeIdle = false;
+    while (Q.length && d.timeRemaining() > 3 && sc.side === S) {
+      const [spr, b] = /** @type {[any, number]} */ (Q.shift());
+      if (!spr.bands?.has(b)) sc.bandTree(spr, b);
+    }
+    if (Q.length > 40) Q.splice(0, Q.length - 40); // (no time to spare: the oldest are in view by now)
+  });
 }
 /**
  * How likely a tree is: thick in the woods, in copses elsewhere. @param {boolean} woods @param {boolean} bare

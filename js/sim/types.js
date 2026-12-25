@@ -63,6 +63,11 @@
  * @property {Feature[]} features
  * @property {Landmark[]} landmarks
  * @property {[number, number][]} map the course drawn on a 0-100 map, y down
+ * @property {{ at: [number, number], turn: number, lanes: number, ease: number }} [oval400] the running track the course goes onto, as it was measured: its middle
+ *   (map units), which way its straights lie (radians, world), its lanes, and over how many meters before it the course bends to meet it
+ * @property {{ out: number, back: number, terr: Terrain, w: number, at: [number, number][] }} [link] raced for more than a lap, the way
+ *   from each lap to the next where the course ends away from its start: how far before the finish it leaves the lap and how far after
+ *   the start it joins it (m; it is as long as the two together), its ground and width, and where it goes (map units, evenly spaced)
  * @property {boolean} [exact] traced point for point off a detailed map: laid out as traced, no smoothing of its bends or wiggle
  * @property {{ map: string, elev: string, approx?: boolean }} [source]
  * @property {Theme} theme
@@ -184,6 +189,7 @@
  * @property {{ to: number, k: number }|null} [hillAtk] attacking a climb, to this meter (moments.js)
  * @property {import('./moments.js').Moment|null} [moment] a question the race is asking the player (moments.js)
  * @property {import('./downhill.js').Rolling} [roll] letting go down the hills: the balance gone and what it won (downhill.js)
+ * @property {import('./guillotine.js').Out} [out] out at a cut, in a guillotine race
  * @property {import('./jumpTiming.js').Tap | null} [tap] the last jump they timed (jumpTiming.js)
  * @property {import('./jumpTiming.js').TapTally} [taps] and all of them
  * @property {import('./packCall.js').PackCall[]} [calls] the calls they made to their team (packCall.js)
@@ -223,6 +229,7 @@
  * @property {string} [pid] multiplayer: the player's id
  * @property {string} [pname] multiplayer: the name shown for the player
  * @property {string} [tag] multiplayer: the player's color
+ * @property {string} [says] your ghost: the words on its tag (js/game/ghost.js)
  * @property {string|null} [prof] the stats profile a player's result goes to
  * @property {import('./relay.js').RelayState} [relay] a relay team's slot: its legs and exchanges
  * @property {string|null} [baton] the baton's color, when it's in hand

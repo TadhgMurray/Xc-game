@@ -22,6 +22,7 @@ const MAX = Math.max(1, Math.min(2, ((typeof navigator !== 'undefined' && naviga
 const PATIENCE = 30000;
 /** @type {{ w: Worker, n: number }[]} the workers, and how many jobs each has */ const ws = [];
 /** @type {Map<number, Job & { at: { n: number } }>} */ const pend = new Map();
+/** the view made: each worker let go once it has nothing on hand (restWorkers) */ let resting = false;
 let seq = 0;
 
 /** the worker's script: as the page names it (the build gives it a version: scripts/build.mjs), else beside main.js */
@@ -42,6 +43,7 @@ function fail(/** @type {unknown} */ e) {
 /** a worker for the next job: the one with fewest on hand, or a new one if they're all busy @returns {{ w: Worker, n: number } | null} */
 function worker() {
   if (off) return null;
+  resting = false;
   const free = ws.reduce((a, o) => (!a || o.n < a.n ? o : a), /** @type {{ w: Worker, n: number } | null} */ (null));
   if (free && (!free.n || ws.length >= MAX)) return free;
   return spawn();
@@ -54,6 +56,7 @@ function spawn() {
       const { id, r, err } = e.data, j = pend.get(id);
       if (!j) return;
       pend.delete(id); j.at.n--;
+      if (resting) letIdleGo();
       if (err) { j.sent = false; console.warn('build job failed on the worker, made in the page', err); return; }
       j.value = r; j.done = true;
     };
@@ -70,7 +73,18 @@ function spawn() {
  * nothing waits on it, not after the first job is sent.
  */
 export function warmWorkers() {
+  resting = false;
   while (!off && ws.length < MAX) if (!spawn()) break;
+}
+
+/**
+ * A race's behind view made: the workers let go, each once it has answered what it was asked. Kept, they held on to what
+ * they had made it with all race long (a worker with nothing to do collects no garbage): up to 280 MB at Van Cortlandt.
+ * The next course picked starts them again (warmWorkers), or the next job does.
+ */
+export function restWorkers() { resting = true; letIdleGo(); }
+function letIdleGo() {
+  for (let i = ws.length - 1; i >= 0; i--) if (!ws[i].n) ws.splice(i, 1)[0].w.terminate();
 }
 
 /**
@@ -79,6 +93,8 @@ export function warmWorkers() {
  * @returns {Job}
  */
 export function job(name, args) {
+  const k = early.findIndex((j) => j.name === name && same(j.args, args));
+  if (k >= 0) { const [j] = early.splice(k, 1); j.t0 = performance.now(); return j; }
   /** @type {Job} */ const j = { name, args, done: false, sent: false, t0: performance.now() };
   const o = driving() ? null : worker(); // (wanted at once: made here when waited on)
   if (o) {
@@ -90,7 +106,29 @@ export function job(name, args) {
       else o.w.postMessage({ id, name, args });
       j.sent = true; o.n++; pend.set(id, Object.assign(j, { at: o })); } catch (e) { console.warn('build job not sent', e); }
   }
+  if (EARLY) { early.push(j); if (early.length > 8) early.shift(); }
   return j;
+}
+/** jobs started before the race that may want them (groundAhead.js), kept till one asks for the very same @type {Job[]} */
+const early = [];
+let EARLY = false;
+/** f run, the jobs it starts kept for whoever asks for the same job next @template T @param {() => T} f @returns {T} */
+export function ahead(f) { EARLY = true; try { return f(); } finally { EARLY = false; } }
+/** the jobs kept (for the tests) */
+export const jobs = () => early;
+/** the jobs kept let go */
+export const dropEarly = () => { early.length = 0; };
+/** whether two jobs' arguments are the same, number for number @param {any} a @param {any} b @returns {boolean} */
+export function same(a, b) {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || a.constructor !== b.constructor) return false;
+  if (typeof a.length === 'number') { // (an array, plain or typed)
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if ((a[i] !== b[i] || a[i] === 0) && !same(a[i], b[i])) return false; // (0 is not -0)
+    return true;
+  }
+  const ks = Object.keys(a);
+  return ks.length === Object.keys(b).length && ks.every((k) => k in b && same(a[k], b[k]));
 }
 
 /**

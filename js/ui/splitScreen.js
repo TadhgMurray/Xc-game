@@ -51,9 +51,19 @@ export function splitGrid(n, w, h) {
  * @param {{ t: number }} race @param {Runner[]} locals @param {Runner} P
  */
 export function viewTarget(race, locals, P) {
-  if (!P.done || race.t - (P.time ?? 0) < 4) return P;
+  if (!P.done || race.t - (P.time ?? P.out?.t ?? 0) < 4) return P;
   const run = locals.filter((q) => !q.done);
   return run.length ? run.reduce((a, b) => (b.s > a.s ? b : a)) : P;
+}
+
+/**
+ * In a guillotine race, the one player left in it once the others have been out a few seconds: they get the whole
+ * screen. (Two who raced for the win keep their views.) @param {Race} race @param {Runner[]} locals
+ */
+export function lastIn(race, locals) {
+  if (!race.cuts) return null;
+  const on = locals.filter((q) => !q.done);
+  return on.length === 1 && locals.every((q) => q === on[0] || (q.out && race.t - q.out.t >= 4)) ? on[0] : null;
 }
 
 /** @param {Runner} r */
@@ -69,7 +79,8 @@ function info(cell, race) {
   /** @param {Runner} r @param {number} i */
   const row = (r, i) => {
     let g = i === 0 ? fmtTime(race.t, 0) : '+' + race.gapAt(r).toFixed(1);
-    if (r.done) g = i === 0 ? fmtTime(r.time) : '+' + fmtGap((r.time ?? 0) - (W0?.time ?? 0));
+    if (r.out) g = `Cut ${r.out.cut.k}`;
+    else if (r.done) g = i === 0 ? fmtTime(r.time) : '+' + fmtGap((r.time ?? 0) - (W0?.time ?? 0));
     const me = r.isPlayer;
     return `<div class="brow ${me ? 'me' : ''}" style="${me ? `--tag:${r.tag}` : ''}"><span class="p">${i + 1}</span><span class="sw" style="background:${me ? r.tag : r.team?.colors[0] ?? '#888'}"></span><span class="nm">${esc(me ? nameOf(r) : shortName(r.ath))}<small>${esc(r.team?.short ?? '')}</small></span><span class="g">${g}</span></div>`;
   };
@@ -85,6 +96,28 @@ function splitBox(locals, panel, touch) {
       <button class="cbtn sv-view" data-sview="${i}" title="This view: from behind or from the side"></button></div></div>`).join('')
     + (n === 3 ? '<div class="sv sv-info"><canvas class="sv-map"></canvas><div class="sv-rows"></div></div>' : '');
   return box;
+}
+
+/**
+ * The last one in: the one picture underneath made ready a piece at a time, then shown in place of the views.
+ * @template {{ P: Runner, cell: HTMLElement, sc: Scene }} V
+ * @param {{ race: Race, locals: Runner[], views: V[], main: Scene, box: HTMLElement, root: HTMLElement }} o @param {number} tick @returns {V | null}
+ */
+function readySolo({ race, locals, views, main, box, root }, tick) {
+  const P = lastIn(race, locals), v = P && views.find((x) => x.P === P);
+  if (!v) return null;
+  main.view = v.sc.view; main.follow = P;
+  if (tick % 3 || !main.warmUp()) return null;
+  box.classList.add('solo'); root.classList.add('mp-solo'); v.cell.classList.add('on');
+  return v;
+}
+
+/** a view's place (on a touch screen) and whose race it shows, when that's not its player's @param {{ P: Runner, cell: HTMLElement, sc: Scene }} v @param {boolean} touch */
+function placeAndWatch({ P, cell, sc }, touch) {
+  const e = $('.sv-place', cell), s = ordinal(P.done ? P.place : P.curPlace), f = sc.follow, away = f && f !== P;
+  if (touch && e.textContent !== s) e.textContent = s;
+  cell.classList.toggle('watching', !!away);
+  cell.dataset.watch = away ? `Watching ${nameOf(f)}` : '';
 }
 
 /** the grid for the space there is, under the top bar @param {HTMLElement} box @param {HTMLElement} root @param {string} th @param {number} n */
@@ -131,9 +164,11 @@ export function splitScreen({ race, root, scene: main }, locals, { panel, touch 
   });
   const infoCell = $opt('.sv-info', box);
   let t = 0;
+  /** @type {typeof views[number] | null} the one with the whole screen */ let solo = null;
   // the grid again, then each view's size and what its panel covers
   const layout = () => {
     grid();
+    if (solo) { main.insetBottom = touch ? 0 : solo.foot.offsetHeight; main.hideBottom = main.insetBottom; return; }
     for (const v of views) {
       v.sc.resize();
       const fh = touch ? 0 : v.foot.offsetHeight; // (on a touch screen it's a small tag in the corner)
@@ -146,16 +181,17 @@ export function splitScreen({ race, root, scene: main }, locals, { panel, touch 
   label();
 
   // what a view needs is made when it's first drawn
-  const remember = () => { store.set('harrier.splitViews', views.map((v) => v.sc.view)); label(); };
+  const remember = () => { if (solo) main.view = solo.sc.view; store.set('harrier.splitViews', views.map((v) => v.sc.view)); label(); };
 
   return {
-    /** each player's view */ scenes: views.map((v) => v.sc),
+    /** each player's view */ get scenes() { return solo ? [main] : views.map((v) => v.sc); },
     // the views' WebGL contexts let go of with the race (the palette pass they share among them too)
     cleanup() { for (const v of views) v.sc.dispose(); /** @type {{ gq?: { g?: { dispose(): void } } }} */ (shared).gq?.g?.dispose(); },
     // the race, a view at a time
     /** @param {number} dt */
     draw(dt) {
       shared.tick++;
+      if (solo) { main.frame(dt); return; }
       for (const v of views) {
         const sc = v.sc;
         if (sc.style !== main.style) { sc.useStyle(main.style); sc.resize(true); sc.dropChase(); }
@@ -163,6 +199,7 @@ export function splitScreen({ race, root, scene: main }, locals, { panel, touch 
         sc.follow = viewTarget(race, locals, v.P);
         sc.frame(dt);
       }
+      if (race.cuts && (solo = readySolo({ race, locals, views, main, box, root }, shared.tick))) layout();
     },
     // the first frame's pictures, a piece a call, view by view
     warmUp: () => views.every((v) => v.sc.warmUp()),
@@ -173,13 +210,7 @@ export function splitScreen({ race, root, scene: main }, locals, { panel, touch 
       t = 0.25;
       layout(); // a panel that grew, a turned tablet
       label();
-      for (const v of views) {
-        const P = v.P, e = $('.sv-place', v.cell), s = ordinal(P.done ? P.place : P.curPlace);
-        if (touch && e.textContent !== s) e.textContent = s;
-        const f = v.sc.follow, away = f && f !== P;
-        v.cell.classList.toggle('watching', !!away);
-        v.cell.dataset.watch = away ? `Watching ${nameOf(f)}` : '';
-      }
+      for (const v of views) placeAndWatch(v, touch);
       if (infoCell) info(infoCell, race);
     },
     /** @param {number} i */
@@ -195,7 +226,8 @@ export function splitScreen({ race, root, scene: main }, locals, { panel, touch 
     remove() {
       box.remove();
       if (speed && speedHome && speed.parentElement !== speedHome) speedHome.appendChild(speed);
-      root.classList.remove('mp-split');
+      root.classList.remove('mp-split', 'mp-solo');
+      if (solo) main.insetBottom = main.hideBottom = 0;
       main.resize(true);
     },
   };

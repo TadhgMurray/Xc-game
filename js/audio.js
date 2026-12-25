@@ -450,7 +450,7 @@ const glide = (param, v, tc = 0.3) => { try { param.setTargetAtTime(v, A().curre
 function events(S, race, P, dt) {
   if (!S.gun && race.t > 0) { S.gun = true; if (race.t < 3) { gun(); music.duck(1); } }
   if (race.course.track && !S.bell && race.bellRung) { S.bell = true; bell(); music.duck(2); }
-  if (P && !S.pDone && P.done) { S.pDone = true; finishBeep(true); S.cheer = 1; music.duck(1.5); }
+  if (P && !S.pDone && P.done) { S.pDone = true; finishBeep(!P.out); if (!P.out) S.cheer = 1; music.duck(1.5); } // (out at a cut: no cheer)
   if (!S.wDone && race.finishers.length) {
     S.wDone = true;
     if (P !== race.finishers[0]) { finishBeep(false); S.cheer = Math.max(S.cheer, 0.6); }

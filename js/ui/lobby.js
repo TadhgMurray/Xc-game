@@ -3,14 +3,16 @@
 // public), or join one with a code. Then the lobby, for the host and for guests.
 
 import { esc, store } from '../util.js';
-import { COURSES, TRACKS, DIVISIONS, courseById, eventName } from '../data/courses.js';
+import { COURSES, TRACKS, DIVISIONS, courseById, eventName, raceDistance } from '../data/courses.js';
 import { evShort } from '../data/events.js';
 import { KIT_KEYS } from '../game/multi.js';
 import { makeCode, makePid, cleanCode, cleanName, MAX_ONLINE, PROTO, CHAT_LEN } from '../net/protocol.js';
-import { HostSession, GuestSession, QUIET_MS } from '../net/session.js';
+import { HostSession, GuestSession, QUIET_MS, noChat } from '../net/session.js';
 import { pickTransport, profileName, openRoom } from '../net/transport.js';
 import { DIR_CODE, Publisher } from '../net/directory.js';
-import { buildMpRace, raceCheck, CHECKS, eventsFor, onlineFields } from './quickMulti.js';
+import { aheadSoon } from './aheadMeet.js';
+import { buildMpRace, raceCheck, CHECKS, cutsIn, eventsFor, fieldSize, onlineFields } from './quickMulti.js';
+import { LEAST, RULES as CUT_RULES, roomFor, rulesText } from '../sim/guillotine.js';
 import { STRENGTHS, LEVELS, quickRace } from './quick.js';
 import { runRace } from './raceScreen.js';
 import { netHooks } from './multi.js';
@@ -43,7 +45,7 @@ const LVLS = () => /** @type {{ k: string, label: string }[]} */ (LEVELS);
 const course = (/** @type {string} */ id) => /** @type {NonNullable<ReturnType<typeof courseById>>} */ (courseById(id));
 const OFFLINE = "Online races aren't set up on this copy of the game.", NO_CONNECT = "Couldn't connect. Try again in a moment.";
 
-/** @typedef {{ offs: (() => void)[], watched?: boolean, pubr?: Publisher | null, opening?: boolean, told?: boolean, nameT?: ReturnType<typeof setTimeout>, lnameT?: ReturnType<typeof setTimeout>, armT?: ReturnType<typeof setTimeout>, quick?: string[] | null, lastRid?: number }} SessUI */
+/** @typedef {{ offs: (() => void)[], begun?: string, watched?: boolean, pubr?: Publisher | null, opening?: boolean, told?: boolean, nameT?: ReturnType<typeof setTimeout>, lnameT?: ReturnType<typeof setTimeout>, armT?: ReturnType<typeof setTimeout>, quick?: string[] | null, lastRid?: number }} SessUI */
 /** @type {WeakMap<AnySession, SessUI>} */
 const UI = new WeakMap();
 /** @param {AnySession} S @returns {SessUI} */
@@ -205,6 +207,7 @@ const clearPage = (S) => {
   clearTimeout(u.nameT); clearTimeout(u.lnameT); clearTimeout(u.armT);
   u.nameT = u.lnameT = u.armT = undefined;
   for (const f of u.offs) f();
+  u.begun = undefined;
   u.offs = [];
 };
 /** @param {Session} S */
@@ -313,23 +316,33 @@ function pingDot(ms) {
 function stateOf(p) { if (p.host) return ['host', 'Host']; return p.ready ? ['ready', 'Ready'] : ['', 'Not ready']; }
 /**
  * @param {Player[]} list @param {string} myPid
- * @param {{ kick?: boolean, hostPing?: number | null, arm?: string | null, teams?: Team[], move?: boolean }} [o]
+ * @param {{ kick?: boolean, hostPing?: number | null, arm?: string | null, teams?: Team[], move?: boolean, alone?: boolean }} [o] alone: a guillotine race, with no teams
  */
-function playersList(list, myPid, { kick = false, hostPing = null, arm = null, teams = [], move = false } = {}) {
+function playersList(list, myPid, { kick = false, hostPing = null, arm = null, teams = [], move = false, alone = false } = {}) {
   const ready = list.filter((p) => p.ready).length;
   const dot = (/** @type {Player} */ p) => { const t = teams.length ? teams.find((x) => x.id === p.tm) ?? teams[0] : null; return t ? teamDot(t) : kitDot(p.kit); };
   const li = (/** @type {Player} */ p) => {
     const [cls, word] = stateOf(p), out = `Take ${esc(p.name)} out of the race`;
     return `<li class="${p.pid === myPid ? 'me' : ''}">${pingDot(p.host ? hostPing : p.ping)}${dot(p)}<span class="mp-lrow"><b>${esc(p.name)}</b><small>${esc(lvlLabel(p.level))}, ${esc(STRS()[p.str]?.label ?? '')}</small></span>${move && teams.length > 1 ? moveBox(p, teams) : ''}<span class="mp-state ${cls}">${word}</span>${kick && !p.host ? `<button class="mp-kick${arm === p.pid ? ' arm' : ''}" data-kick="${esc(p.pid)}" title="${out}" aria-label="${out}">${arm === p.pid ? 'Out?' : '✕'}</button>` : ''}</li>`;
   };
-  const how = teams.length ? 'Everyone races for their team.' : 'Runners in the same uniform race as one team.';
+  let how = teams.length ? 'Everyone races for their team.' : 'Runners in the same uniform race as one team.';
+  if (alone) how = 'Everyone races alone: no team scores.';
   return `<ul class="mp-list${teams.length ? ' teams' : ''}">${groupByTeam(list, teams, li)}</ul><p class="muted mp-small">${list.length} of ${MAX_ONLINE} places taken, ${ready} ready. ${how}</p>`;
 }
-/** @param {Setup} s */
-function setupFacts(s) {
+/** the rules of a guillotine race in a line, for those here now @param {Setup} s @param {Player[]} pl */
+function cutsLine(s, pl) {
+  const rule = cutsIn(s), n = fieldSize(s, pl), c = courseById(s.place);
+  if (!rule || !c) return '';
+  if (n < LEAST) return `It takes ${LEAST} to race this way: ${LEAST - n} more.`;
+  return `${rulesText(n, rule, roomFor(c, s.kind === 'track' ? s.ev : 5000))} Whoever is out can watch the rest and chat.`;
+}
+/** @param {Setup} s @param {Player[]} pl */
+function setupFacts(s, pl) {
+  const rule = cutsIn(s);
   const c = course(s.place), D = DIVISIONS[s.div], trk = s.kind === 'track';
   const fl = onlineFields(D.tier, trk, courseById(s.place)).find((x) => x.k === s.field)?.label ?? '';
-  return factsRow([[trk ? 'Stadium' : 'Course', c.name], ['Race', `${D.label}${trk ? `, ${eventName(s.ev)}` : ''}`], ['Field', fl], ...(trk ? [] : [/** @type {import('./facts.js').Fact} */ (['Weather', s.weather === 'settled' ? 'Settled' : 'Could change'])]), ['Teams', teamsFact(s)]]);
+  return factsRow([[trk ? 'Stadium' : 'Course', c.name], ['Race', `${D.label}${trk ? `, ${eventName(s.ev)}` : ''}`], ['Field', fl], ...(trk ? [] : [/** @type {import('./facts.js').Fact} */ (['Weather', s.weather === 'settled' ? 'Settled' : 'Could change'])]),
+    rule ? ['Rules', `Guillotine, ${CUT_RULES[rule].label}`] : ['Teams', teamsFact(s)]]) + (rule ? `<p class="mp-rules">${cutsLine(s, pl)}</p>` : '');
 }
 /** @param {Session} S */
 function codeBlock(S) {
@@ -379,6 +392,14 @@ function typedName(S, me) {
   u.nameT = setTimeout(() => { if (S.closed) return; saveMe(me); S.setMe(me); }, 400);
 }
 
+/** ordinary or guillotine, and how hard the cuts are: where there's room for them @param {HostSession} S @param {Setup} s
+ * @param {(k: string, opts: ReadonlyArray<readonly [string, string]>, on: string) => string} seg */
+function rulesRows(S, s, seg) {
+  if (!cutsIn({ ...s, cuts: 'standard' })) return '';
+  const rows = `<div><span class="label">Rules</span>${seg('rules', [['race', 'Ordinary race'], ['cuts', 'Guillotine']], s.cuts ? 'cuts' : 'race')}</div>`;
+  if (!s.cuts) return rows;
+  return `${rows}<div><span class="label">Cuts</span>${seg('cuts', Object.entries(CUT_RULES).map(([k, r]) => [k, r.label]), s.cuts)}<p class="muted mp-small" id="lb-cuts">${cutsLine(s, /** @type {Player[]} */ (S.list()))}</p></div>`;
+}
 /** @param {HostSession} S */
 function setupHtml(S) {
   const s = setupOf(S.lobby), trk = s.kind === 'track', tier = DIVISIONS[s.div].tier, c = courseById(s.place);
@@ -389,7 +410,8 @@ function setupHtml(S) {
     <div><span class="label">Division</span>${seg('div', Object.entries(DIVISIONS).map(([k, d]) => [k, esc(d.short)]), s.div)}</div>
     ${trk ? `<div><span class="label">Event</span>${seg('ev', eventsFor(tier, c).map((d) => [d, evShort(d)]), s.ev)}</div>` : ''}
     <div><span class="label">Field</span>${seg('field', onlineFields(tier, trk, c).map((f) => [f.k, esc(f.label)]), s.field)}${s.field === 'people' ? '<p class="muted mp-small">No computer runners: just the people here.</p>' : ''}</div>
-    ${teamsBlock(s, tier)}
+    ${rulesRows(S, s, seg)}
+    ${cutsIn(s) ? '' : teamsBlock(s, tier)}
     ${trk ? '' : `<div><span class="label">Weather</span>${seg('weather', [['live', 'Could change'], ['settled', 'Settled']], s.weather === 'settled' ? 'settled' : 'live')}</div>`}
     <div><span class="label">Who can join</span>${seg('pub', [['0', 'With the code'], ['1', 'Anyone']], S.lobby.pub ? '1' : '0')}<p class="muted mp-small">${S.lobby.pub ? 'Your race is in the list of open races.' : 'Only people with the code or the link can join.'}</p></div>
     <div><label class="label" for="lb-lname">Race name</label><input type="text" id="lb-lname" maxlength="24" autocomplete="off" value="${esc(S.lobby.name)}" placeholder="${esc(`${meOf(S).name}'s race`)}"></div>
@@ -400,6 +422,7 @@ function newSetup(cur, k, v) {
   const s = { ...cur };
   if (k === 'kind') { s.kind = v === 'track' ? 'track' : 'xc'; s.place = v === 'track' ? 'hayward' : 'vcp'; }
   else if (k === 'ev') s.ev = +v;
+  else if (k === 'rules') { if (v === 'cuts') s.cuts = 'standard'; else delete s.cuts; }
   else Object.assign(s, { [k]: v });
   if (s.kind !== 'track') s.ev = 0;
   else {
@@ -464,13 +487,16 @@ function hostLobby(app, S, note = '') {
   let arm = null;
   const list = () => {
     const teams = teamsOf(S.lobby.setup), open = S.lobby.ph !== 'race';
-    setHtml(q('#lb-players'), playersList(/** @type {Player[]} */ (S.list()), S.pid, { kick: open, arm, teams, move: open }));
+    setHtml(q('#lb-players'), playersList(/** @type {Player[]} */ (S.list()), S.pid, { kick: open, arm, teams, move: open, alone: !!cutsIn(setupOf(S.lobby)) }));
+    setHtml(q('#lb-cuts'), cutsLine(setupOf(S.lobby), /** @type {Player[]} */ (S.list())));
     setHtml(q('#lb-myteam'), teamPicker(teams, S.me.tm, false));
   };
   const waitLine = () => {
-    const ok = S.allReady(), w = q('#lb-wait'), go = /** @type {HTMLButtonElement | null} */ (q('#lb-start')), n = S.list().length;
+    const s = setupOf(S.lobby), short = !!cutsIn(s) && fieldSize(s, /** @type {Player[]} */ (S.list())) < LEAST;
+    const ok = S.allReady() && !short, w = q('#lb-wait'), go = /** @type {HTMLButtonElement | null} */ (q('#lb-start')), n = S.list().length;
     if (go) go.disabled = !ok;
     let t = 'Waiting for everyone to be ready.';
+    if (short) t = `A guillotine race takes ${LEAST} or more.`;
     if (ok) t = n > 1 ? 'Everyone is ready.' : 'Nobody else yet. You can start on your own, or wait.';
     if (w) w.textContent = t;
   };
@@ -480,18 +506,19 @@ function hostLobby(app, S, note = '') {
       head: codeBlock(S), pageCls: 'mp-lobby', screen: 'mp-host',
       body: `<p class="mp-note" id="lb-note"${note ? '' : ' hidden'}>${esc(note)}</p>
         <div class="grid2"><div><h3>The race</h3>${setupHtml(S)}</div><div><h3>Runners</h3><div id="lb-players"></div><div id="lb-myteam"></div><div id="lb-me">${meEditor(me, false, !!teamsOf(S.lobby.setup).length)}</div></div></div>
-        ${chatBlock(S.lobby.ph !== 'race')}
+        ${chatBlock(!noChat(S.lobby))}
         <div class="q-go"><button class="btn go" id="lb-start">${S.lobby.rid ? 'Race again' : 'Start the race'}</button><span id="lb-wait" class="muted"></span></div>`,
     });
     list(); waitLine(); chatLines(S.chat, S.pid);
   };
+  const early = () => begin(S, setupOf(S.lobby), /** @type {Player[]} */ (S.list()));
   const T = hostTeams(S, render, list);
   const change = (/** @type {string} */ k, /** @type {string} */ v) => {
     if (k === 'pub') { S.setPublic(v === '1'); syncListing(S); return render(); }
     if (T.seg(k, v)) return;
     S.setSetup(newSetup(setupOf(S.lobby), k, v));
     store.set(MY, { ...mine(), setup: S.lobby.setup });
-    render();
+    render(); early();
   };
   const kick = (/** @type {string} */ pid) => {
     const u = ui(S);
@@ -501,8 +528,8 @@ function hostLobby(app, S, note = '') {
     if (S.kick(pid)) app.toast(`${who ?? 'They'} ${who ? 'is' : 'are'} out of the race.`);
     list();
   };
-  render();
-  pageOn(S, 'players', () => { list(); waitLine(); });
+  render(); early();
+  pageOn(S, 'players', () => { list(); waitLine(); early(); });
   pageOn(S, 'tick', list);
   pageOn(S, 'chat', (/** @type {Chat[]} */ log) => chatLines(log, S.pid));
   pageOn(S, 'yield', () => goLobby(app, S, "Another player has this lobby now, so you're in it as a guest."));
@@ -513,7 +540,7 @@ function hostLobby(app, S, note = '') {
     const g = /** @type {HTMLElement | null} */ (b.closest('[data-s]'));
     if (g && b.dataset.v) return change(String(g.dataset.s), b.dataset.v);
     if (meClick(me, b)) { saveMe(me); S.setMe(me); setMe(me); return; }
-    if (b.id === 'lb-start' && S.allReady()) { readName(me); S.setMe(me); startHost(app, S); }
+    if (b.id === 'lb-start' && !(/** @type {HTMLButtonElement} */ (b).disabled) && S.allReady()) { readName(me); S.setMe(me); startHost(app, S); }
   });
   page.onchange = (e) => {
     const t = /** @type {HTMLInputElement} */ (e.target);
@@ -542,8 +569,21 @@ function startHost(app, S) {
   runRace(app, { race, mode: 'player', multi: netHooks(race, S, { host: true, onLeave: leave }), onDone: () => { const L = S.live(); if (L instanceof HostSession) L.reopen(); goLobby(app, S); }, continueLabel: 'Back to the lobby', onQuit: leave });
 }
 
+/** the lobby's race begun on while everyone gets ready, once and again where it's changed
+ * @param {AnySession} S @param {Setup} s @param {Player[]} pl */
+function begin(S, s, pl) {
+  const c = courseById(s.place);
+  if (!c || s.kind === 'track') return;
+  const u = ui(S), n = fieldSize(s, pl), key = [s.place, s.div, n].join();
+  if (key === u.begun) return;
+  u.begun = key;
+  aheadSoon(() => ({ course: c, distance: raceDistance(c, s.div), n }), () => u.begun === key);
+}
 /** @param {Lobby} L @param {string} pid */
 const inRace = (L, pid) => L.pl.some((p) => p.pid === pid);
+/** (someone who came while a race is on isn't among its players: the host doesn't hear them until it's over)
+ * @param {Lobby} L @param {string} pid */
+const canChat = (L, pid) => L.ph !== 'race' || (!noChat(L) && inRace(L, pid));
 /** @param {Lobby} L @param {string} pid */
 const watchBtn = (L, pid) => (L.ph === 'race' && !inRace(L, pid) ? '<button class="btn" data-o="watch">Watch the race</button>' : '');
 /** @param {Lobby} L @param {string} pid */
@@ -564,7 +604,7 @@ function guestLobby(app, S, note = '') {
   S.setMe(me);
   const list = (/** @type {Lobby} */ L) => {
     const teams = teamsOf(L.setup);
-    setHtml(q('#lb-players'), playersList(L.pl, S.pid, { teams, hostPing: S.now() - S.hostSeen > QUIET_MS ? -1 : (L.pl.find((p) => p.pid === S.pid)?.ping ?? null) }));
+    setHtml(q('#lb-players'), playersList(L.pl, S.pid, { teams, alone: !!cutsIn(L.setup), hostPing: S.now() - S.hostSeen > QUIET_MS ? -1 : (L.pl.find((p) => p.pid === S.pid)?.ping ?? null) }));
     setHtml(q('#lb-myteam'), teamPicker(teams, S.me.tm, me.ready || L.ph === 'race'));
     const kr = /** @type {HTMLElement | null} */ (q('#lb-me .mp-kitrow')); if (kr) kr.hidden = !!teams.length;
   };
@@ -574,9 +614,9 @@ function guestLobby(app, S, note = '') {
       crumbs: '<button class="btn ghost small" data-o="leave">← Leave</button>', title: L ? esc(or(L.name, 'In the lobby')) : 'Joining',
       head: codeBlock(S), pageCls: 'mp-lobby', screen: 'mp-guest',
       body: `<p class="mp-note" id="lb-note"${note ? '' : ' hidden'}>${esc(note)}</p>
-        ${L ? `<div class="grid2"><div><h3>The race</h3><div id="lb-setup">${setupFacts(L.setup)}</div><p class="muted" id="lb-phase">${phaseLine(L, S.pid)}</p><div id="lb-watch">${watchBtn(L, S.pid)}</div></div>
+        ${L ? `<div class="grid2"><div><h3>The race</h3><div id="lb-setup">${setupFacts(L.setup, L.pl)}</div><p class="muted" id="lb-phase">${phaseLine(L, S.pid)}</p><div id="lb-watch">${watchBtn(L, S.pid)}</div></div>
           <div><h3>Runners</h3><div id="lb-players"></div><div id="lb-myteam"></div><div id="lb-me">${meEditor(me, me.ready, !!teamsOf(L.setup).length)}</div></div></div>
-          ${chatBlock(L.ph !== 'race')}<div class="q-go"><button class="btn go ${me.ready ? 'on' : ''}" id="lb-ready">${readyLabel(me, L)}</button></div>`
+          ${chatBlock(canChat(L, S.pid))}<div class="q-go"><button class="btn go ${me.ready ? 'on' : ''}" id="lb-ready">${readyLabel(me, L)}</button></div>`
         : `<p class="mp-wait-line"><span class="mp-spin"></span>Looking for race <b>${esc(S.code)}</b>…</p>`}`,
     });
     if (L) { list(L); chatLines(L.chat, S.pid); }
@@ -589,16 +629,16 @@ function guestLobby(app, S, note = '') {
   };
   if (S.saidKicked) { out('The host took you out of that race.'); return; }
   if (S.saidGone) { out(goneLine(String(S.saidGone))); return; }
-  render();
-  let chatOn = S.lobby ? S.lobby.ph !== 'race' : null;
+  render(); if (S.lobby) begin(S, S.lobby.setup, S.lobby.pl);
+  let chatOn = S.lobby ? canChat(S.lobby, S.pid) : null;
   pageOn(S, 'lobby', (/** @type {Lobby} */ L) => {
     if (L.ph === 'race' && L.rid !== ui(S).lastRid && inRace(L, S.pid)) { startGuest(app, S, L); return; }
-    if (!q('#lb-players')) { render(); return; }
-    list(L); setHtml(q('#lb-setup'), setupFacts(L.setup));
+    if (!q('#lb-players')) { render(); begin(S, L.setup, L.pl); return; }
+    begin(S, L.setup, L.pl); list(L); setHtml(q('#lb-setup'), setupFacts(L.setup, L.pl));
     /** @type {HTMLElement} */ (q('#lb-phase')).textContent = phaseLine(L, S.pid);
     setHtml(q('#lb-watch'), watchBtn(L, S.pid));
     const h = q('.band h2'); if (h) h.textContent = or(L.name, 'In the lobby');
-    if (chatOn !== (L.ph !== 'race')) { chatOn = L.ph !== 'race'; const c = q('.mp-chat'); if (c) c.outerHTML = chatBlock(chatOn); }
+    if (chatOn !== canChat(L, S.pid)) { chatOn = canChat(L, S.pid); const c = q('.mp-chat'); if (c) c.outerHTML = chatBlock(chatOn); }
     chatLines(L.chat, S.pid);
   });
   pageOn(S, 'handoff', (/** @type {{ name: string }} */ { name }) => setNote(`${name} has left. The next player is taking the race over.`));

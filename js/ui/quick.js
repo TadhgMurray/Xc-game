@@ -10,15 +10,17 @@ import { runRace } from './raceScreen.js';
 import { factsRow } from './facts.js';
 import { RELAYS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, relayEventsFor } from '../sim/relay.js';
 import { courseRating, courseParts, secText, REF5K } from '../sim/rating.js';
-import { hasLidar, LIDAR_CREDIT, loadLidar } from '../render/lidar.js';
-import { warmWorkers } from '../render/buildPool.js';
+import { hasLidar, LIDAR_CREDIT } from '../render/lidar.js';
 import { preloadChase } from '../render/scene.js';
+import { aheadRace } from './aheadMeet.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
 import { eventFit, specialize } from '../sim/trackEvents.js';
-import { playersBlock, onPlayersClick, readNames, localPlayers, localRace, maxLocal, splitOn } from './quickMulti.js';
+import { playersBlock, onPlayersClick, readNames, localPlayers, localRace, maxLocal, splitOn, fieldSize } from './quickMulti.js';
 import { localHooks } from './multi.js';
+import { sameRace } from '../game/ghost.js';
+import { CutRace, RULES as CUT_RULES, cutRule, roomFor, rulesText } from '../sim/guillotine.js';
 import { courseLook } from './look.js';
 import { $, $$, $opt, courseOf, DIVS, newAthlete } from './screenTypes.js';
 import { bandPage, onPage } from './pageKit.js';
@@ -36,7 +38,7 @@ import { bandPage, onPage } from './pageKit.js';
 /**
  * @typedef {{ kind: 'xc' | 'track', track: string, course: string, ev: Partial<Record<Tier, number | string>>, div: DivKey,
  *   field: FieldKey, role: 'race' | 'watch', level: Level, str: string, name: string, leg?: number | string, players: number,
- *   mp: ReturnType<typeof localPlayers>, screen?: string }} QuickState
+ *   mp: ReturnType<typeof localPlayers>, screen?: string, rules?: 'race' | 'cuts', cuts?: import('../sim/guillotine.js').CutRule }} QuickState
  */
 /** @typedef {{ team: Team, athletes: NewAthlete[] }} Entry */
 /** @typedef {{ divKey: DivKey, nTeams: number, level?: number, include?: Entry[], perTeam?: number, avoid?: NewAthlete[], event?: number }} FieldOpts */
@@ -72,9 +74,11 @@ const trickle = (jobs) => {
 };
 /** @type {IntersectionObserver | null} */
 let thumbObs = null;
+/** what the first scroll of the page does */
+let scrolled = () => {};
 /** the course maps on the cards (lazy-loaded as cards near the viewport) and ratings for visible cards */
 const paintCourseThumbs = () => {
-  thumbObs?.disconnect();
+  thumbObs?.disconnect(); window.removeEventListener('scroll', scrolled, true);
   const cvs = $$('canvas[data-map]');
   /** @type {HTMLElement[]} */ const rateQueue = [];
   let rateTimer = 0;
@@ -118,9 +122,18 @@ const paintCourseThumbs = () => {
         const r = cv.getBoundingClientRect();
         if (r.width > 0 && r.bottom >= -600 && r.top <= vh + 600 && paintOne(cv)) thumbObs?.unobserve(cv);
       }
-      // Gently prefetch the remaining course thumbnails so scrolling shows images instantly
-      preloadThumbs(cvs.map((cv) => String(cv.dataset.map)));
     });
+    // The rest of the photographs once the page is scrolled, those from here on first, or after a while on it. (They
+    // were all fetched as it opened, 1.5 MB: on a slow phone the race itself was ready 2 to 3 seconds later for them.)
+    let begun = false;
+    const rest = scrolled = () => {
+      if (begun || scrolled !== rest) return;
+      begun = true;
+      const at = Math.max(0, cvs.findIndex((cv) => cv.getBoundingClientRect().bottom > 0));
+      preloadThumbs([...cvs.slice(at), ...cvs.slice(0, at)].map((cv) => String(cv.dataset.map)), () => scrolled === rest && !!cvs[0]?.offsetParent);
+    };
+    window.addEventListener('scroll', rest, { once: true, capture: true, passive: true });
+    setTimeout(() => { if (cvs[0]?.offsetParent) rest(); }, 6000);
   } else {
     trickle(cvs.map((cv) => () => { paintOne(/** @type {HTMLCanvasElement} */ (cv)); }));
   }
@@ -189,7 +202,7 @@ function quickState(s, preset) {
   if (preset.course) kind = 'xc';
   return {
     kind, track: preset.track ?? s.track ?? 'hayward', ev: s.ev ?? {}, course: preset.course ?? s.course ?? 'vcp', div: s.div ?? 'hsB',
-    field: s.field ?? 'inv', role: s.role ?? 'race', level: s.level ?? 'star', str: s.str && s.str in STRENGTHS ? s.str : 'allround',
+    field: s.field ?? 'inv', role: s.role ?? 'race', rules: s.rules === 'cuts' ? 'cuts' : 'race', cuts: cutRule(s.cuts) ?? 'standard', level: s.level ?? 'star', str: s.str && s.str in STRENGTHS ? s.str : 'allround',
     name: s.name ?? 'Jordan Reyes', leg: s.leg, players: clamp(Number(s.players) || 1, 1, 4), mp: localPlayers(s.mp), screen: s.screen,
   };
 }
@@ -219,8 +232,9 @@ function summary(st, { tier, trk, rel, f }) {
 /** @param {App} app @param {{ course?: string, track?: string }} [preset] */
 export function quickRace(app, preset = {}) {
   const st = quickState(store.get('harrier.quick') ?? {}, preset);
+  let early = 0;
   const render = () => {
-    const s = settle(st), { tier, trk, fields, evs, rels, rel } = s, ev = String(st.ev[tier]);
+    const s = settle(st), { tier, trk, fields, evs, rels, rel, f } = s, ev = String(st.ev[tier]);
     const seg = (/** @type {string} */ k, /** @type {string} */ label, /** @type {[string | number, string][]} */ opts) => `<div><span class="label">${label}</span><div class="seg" data-k="${k}">${opts.map(([v, txt]) => `<button data-v="${v}" class="${String(v) === String(st[/** @type {keyof QuickState} */ (k)]) ? 'on' : ''}">${txt}</button>`).join('')}</div></div>`;
     const evBtns = (/** @type {(string | number)[]} */ xs, /** @type {(x: any) => string} */ txt, /** @type {(x: any) => string} */ title) => xs.map((d) => `<button data-v="${d}" class="${ev === String(d) ? 'on' : ''}"${title(d)}>${txt(d)}</button>`).join('');
     const strs = Object.entries(STRENGTHS).filter(([, t]) => trk || !t.track);
@@ -232,7 +246,7 @@ export function quickRace(app, preset = {}) {
         <div class="grid2">
           <div style="display:grid;gap:18px;align-content:start">${seg('div', 'Division', Object.entries(DIVS).map(([k, d]) => [k, esc(d.short)]))}
             ${trk ? `<div><span class="label">Event</span><div class="seg" data-k="event">${evBtns(evs, evShort, (d) => ` title="${eventName(d)}"`)}</div></div><div><span class="label">Relays</span><div class="seg" data-k="event">${evBtns(rels, relayShort, () => '')}</div></div>` : ''}
-            ${seg('field', 'Field', fields.map((f) => [f.k, esc(f.label)]))}${seg('role', 'You', [['race', 'Race it'], ['watch', 'Watch it']])}</div>
+            ${seg('field', 'Field', fields.map((f) => [f.k, esc(f.label)]))}${roomOn(st) ? `<div>${seg('rules', 'Rules', [['race', 'Ordinary race'], ['cuts', 'Guillotine']])}</div>` : ''}${cutsOn(st) ? `<div>${seg('cuts', 'Cuts', Object.entries(CUT_RULES).map(([k, r]) => [k, r.label]))}<p class="muted q-rules">${cutsHint(st, f)}</p></div>` : ''}${seg('role', 'You', [['race', 'Race it'], ['watch', 'Watch it']])}</div>
           <div style="display:grid;gap:18px;align-content:start;${st.role === 'watch' ? 'opacity:.4;pointer-events:none' : ''}">
             ${rel ? seg('leg', 'Your leg', rel.legs.map((d, k) => [k, `Leg ${k + 1}, ${d} m`])) : ''}
             <div><label class="label" for="q-name">Runner name</label><input type="text" id="q-name" value="${esc(st.name)}" maxlength="28" autocomplete="off"></div>
@@ -244,9 +258,12 @@ export function quickRace(app, preset = {}) {
     paintCourseThumbs();
     $('#q-sum').innerHTML = factsRow(summary(st, s));
     // (a hand on the way to the start line: the course picked is fetched now, if it wasn't when it was picked)
-    const go = $('#q-go'), ahead = () => { if (st.kind !== 'track') ready(st.course); };
+    const go = $('#q-go'), ahead = () => { if (st.kind !== 'track') ready(st); };
     go.addEventListener('pointerenter', ahead, { once: true }); go.addEventListener('focus', ahead, { once: true });
     if (st.kind !== 'track') preloadChase();
+    // (and the course as it stands, the one last raced or just set up, begun once the page has been still a moment)
+    clearTimeout(early);
+    if (st.kind !== 'track') early = window.setTimeout(() => { if (go.offsetParent) ready(st); }, 1200); // (another screen up: not)
   };
   render();
   const page = $('#scr-page'), typed = () => /** @type {HTMLInputElement | null} */ ($opt('#q-name'))?.value ?? '';
@@ -254,11 +271,11 @@ export function quickRace(app, preset = {}) {
     const { nav, course, track, v } = b.dataset, grp = b.closest('[data-k]');
     if (nav === 'home') return app.home();
     if (course || track) { readNames(st, page); st.name = typed().trim() || st.name; }
-    if (course) { st.course = course; ready(course); }
+    if (course) { st.course = course; ready(st); }
     else if (track) st.track = track;
     else {
       readNames(st, page);
-      if (b.id === 'q-go') { st.name = typed().trim() || 'Jordan Reyes'; store.set('harrier.quick', st); return start(app, st); }
+      if (b.id === 'q-go') { st.name = typed().trim() || 'Jordan Reyes'; store.set('harrier.quick', st); clearTimeout(early); return start(app, st); }
       const players = onPlayersClick(st, b);
       if (!players && !(grp instanceof HTMLElement && v)) return;
       st.name = typed() || st.name;
@@ -276,28 +293,68 @@ export function quickRace(app, preset = {}) {
 /**
  * What a race at a cross country course will want before its first picture, on its way as soon as the course is picked
  * rather than once the start sheet is up: the venue's land, trees and photo from the air (lidar.js), the 3D chase
- * modules (scene.js), and the workers the behind view is made on (buildPool.js). @param {string} id
+ * modules (scene.js), the workers the behind view is made on (buildPool.js), and the ground and trees made on them while
+ * the rest of the page is being filled in (ahead.js). @param {QuickState} st
  */
-function ready(id) { loadLidar(id); preloadChase(); warmWorkers(); }
+function ready(st) {
+  const id = st.course, course = courseOf(id), tier = DIVS[st.div].tier;
+  if (!course) return;
+  const f = fieldsFor(tier, false, course).find((x) => x.k === st.field) ?? FIELDS[tier][1];
+  aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) });
+}
 
 /** @param {App} app @param {QuickState} st */
 function start(app, st) {
   const rng = new RNG(), div = DIVS[st.div], tier = div.tier, trk = st.kind === 'track', ev = st.ev[tier];
-  const back = () => quickRace(app, trk ? { track: st.track } : { course: st.course });
-  /** @param {import('./screenTypes.js').Race} race @param {'player' | 'watch'} mode @param {import('./raceScreen.js').Hooks} [multi] */
-  const go = (race, mode, multi) => runRace(app, { race, mode, multi, onDone: back, continueLabel: 'Back to setup', onQuit: back });
   if (trk && isRelay(ev)) {
     const course = /** @type {Course} */ (courseOf(st.track)), L = BASE_LEVEL[tier] + (RELAY_FIELDS[st.field]?.lvl ?? 0) + levelOff(st.level);
     const me = st.role === 'race' ? makeMe(rng, st, L, tier) : null, label = fieldsFor(tier, true, course).find((x) => x.k === st.field)?.label ?? '';
-    go(relayRace({ course, divKey: st.div, relay: String(ev), field: st.field, me, team: yourTeam(tier), leg: Number(st.leg) || 0, goalBy: st.level, meetName: `${course.name} ${label}`.trim() }), me ? 'player' : 'watch');
+    run(app, st, relayRace({ course, divKey: st.div, relay: String(ev), field: st.field, me, team: yourTeam(tier), leg: Number(st.leg) || 0, goalBy: st.level, meetName: `${course.name} ${label}`.trim() }), { same: sameRace });
     return;
   }
-  if (st.role === 'race' && st.players > 1) { const { race, humans } = localRace(st); go(race, 'player', localHooks(race, humans, { split: splitOn(st) })); return; }
-  go(soloRace(rng, st), st.role === 'race' ? 'player' : 'watch');
+  if (st.role === 'race' && st.players > 1) {
+    const { race, humans } = localRace(st), seed = race.cfg.seed;
+    run(app, st, race, { same: () => localRace(st, seed).race, hooks: (r) => localHooks(r, humans, { split: splitOn(st) }) });
+    return;
+  }
+  run(app, st, soloRace(rng, st), { same: sameRace });
+}
+/**
+ * The race on, and from its results the same one again (made by `same`: the same runners, weather and luck), a new field, or the setup page.
+ * @param {App} app @param {QuickState} st @param {import('./screenTypes.js').Race} race
+ * @param {{ same: (race: import('./screenTypes.js').Race) => import('./screenTypes.js').Race, hooks?: (race: Race) => import('./raceScreen.js').Hooks }} how hooks: players on one screen
+ * @param {{ last: import('./raceScreen.js').LastRun | null }} [rerun] run again: to the line with no sheet, your last run for the ghost
+ */
+function run(app, st, race, how, rerun) {
+  const back = () => quickRace(app, st.kind === 'track' ? { track: st.track } : { course: st.course }), mode = st.role === 'race' ? 'player' : 'watch';
+  const again = mode === 'watch' ? undefined : { fresh: () => start(app, st),
+    same: (/** @type {import('./raceScreen.js').LastRun | null} */ last) => run(app, st, how.same(race), how, { last }) };
+  runRace(app, { race, mode, multi: how.hooks?.(race), onDone: back, continueLabel: 'Back to setup', onQuit: back, again, straight: !!rerun, last: rerun?.last });
 }
 
+/** how many cuts there's room for: none in a relay, a steeple or a short race on the track @param {QuickState} st */
+const roomOn = (st) => {
+  const trk = st.kind === 'track', c = courseOf(trk ? st.track : st.course), ev = st.ev[DIVS[st.div].tier];
+  return !c || (trk && isRelay(ev)) ? 0 : roomFor(c, trk ? Number(ev) : 5000);
+};
+/** a guillotine race (sim/guillotine.js) @param {QuickState} st */
+export const cutsOn = (st) => st.rules === 'cuts' && roomOn(st) > 0;
+/** the nations a pro track field is picked from */
+export const NATIONS = 14;
+/** what the rules come to with this field @param {QuickState} st @param {Field} f */
+const cutsHint = (st, f) => {
+  const { tier } = DIVS[st.div], trk = st.kind === 'track', me = st.role === 'race' ? st.players : 0;
+  if (me > 1) {
+    const s = { kind: st.kind, place: trk ? st.track : st.course, div: st.div, ev: trk ? Number(st.ev[tier]) : 0, field: st.field, weather: /** @type {const} */ ('live'), seed: 0 };
+    return rulesText(fieldSize(s, st.mp.slice(0, me)), st.cuts ?? 'standard', roomOn(st));
+  }
+  let n = trk ? trackN(f, Number(st.ev[tier]), courseOf(st.track)) : f.n * (tier === 'pro' ? 6 : 7);
+  if (trk && tier === 'pro') n = Math.min(n, NATIONS + me); // (one from each nation there is, and you)
+  return rulesText(n, st.cuts ?? 'standard', roomOn(st));
+};
+
 /** @param {RNG} rng @param {QuickState} st */
-function soloRace(rng, st) {
+export function soloRace(rng, st) {
   const div = DIVS[st.div], tier = div.tier, trk = st.kind === 'track', course = /** @type {Course} */ (courseOf(trk ? st.track : st.course));
   const f = fieldsFor(tier, trk, course).find((x) => x.k === st.field) ?? FIELDS[tier][1], D = trk ? Number(st.ev[tier]) : raceDistance(course, st.div);
   const level = BASE_LEVEL[tier] + f.lvl, nation = tier === 'pro' ? 'USA' : null;
@@ -315,7 +372,9 @@ function soloRace(rng, st) {
     ? trackField(rng, D, tier, { divKey: st.div, nTeams: trackN(f, D, course) - include.length, perTeam: 1, level, include })
     : fieldOf(rng, { divKey: st.div, nTeams: f.n - include.length, level, include });
   const goal = st.role === 'race' ? Math.max(1, Math.ceil(field.entrants.length * GOAL[st.level])) : null;
-  return new Race({ course, divKey: st.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds, scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, goal });
+  /** @type {import('../sim/race.js').RaceConfig} */
+  const cfg = { course, divKey: st.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds, scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, goal, seed: rng.int(0, 1e9) };
+  return cutsOn(st) ? new CutRace({ ...cfg, goal: null, cuts: st.cuts ?? 'standard' }) : new Race(cfg);
 }
 
 /** @param {RNG} rng @param {number} ev @param {Tier} tier @param {FieldOpts} opts */

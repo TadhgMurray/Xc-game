@@ -3,6 +3,8 @@
 // stateless compact binary snapshots (self-contained, zero state, ~6x smaller than JSON).
 
 import { clamp } from '../util.js';
+import { cleanCuts } from './cutSync.js';
+import { cleanSky } from './skySync.js';
 
 /** @typedef {Record<string, unknown>} Msg */
 /** @typedef {import('../sim/types.js').DivKey} DivKey */
@@ -14,14 +16,14 @@ import { clamp } from '../util.js';
 /** The race's settings. teams: the host's teams (none: teams by uniform, as before). fill: false to leave
  * short teams short and score them on what they have (absent: fill them with computer runners).
  * @typedef {{ kind: 'xc' | 'track', place: string, div: DivKey, ev: number, field: string,
- *   weather: 'settled' | 'live', seed: number, teams?: Team[], fill?: false }} Setup */
+ *   weather: 'settled' | 'live', seed: number, teams?: Team[], fill?: false, cuts?: import('../sim/guillotine.js').CutRule }} Setup cuts: a guillotine race */
 /** tm: the player's team (one of setup.teams), tv: how many times it has been set, so the host's move
  * and the player's own pick don't undo each other (the higher wins)
  * @typedef {{ pid: string, name: string, kit: string, level: string, str: string, ready: boolean, host: boolean,
  *   prof?: string, ping?: number, tm?: string, tv?: number }} Player */
 /** @typedef {{ i: number, p: string, nm: string, t: string, si: number }} ChatLine */
 /** @typedef {'lobby' | 'race' | 'done'} Phase */
-/** @typedef {{ ph: Phase, pl: Player[], setup: Setup, rid: number, res: { rid: number, fin: number[] } | null, ck: number,
+/** @typedef {{ ph: Phase, pl: Player[], setup: Setup, rid: number, res: { rid: number, fin: number[], cut?: number[], sky?: import('./skySync.js').Sky } | null, ck: number,
  *   code: string, name: string, pub: boolean, out: string[], chat: ChatLine[], prev?: string }} Lobby */
 /** @typedef {{ auto?: boolean, follow?: boolean, surge?: boolean, touched?: boolean, effort?: number, steer?: number,
  *   base?: number, dialSet?: boolean, dip?: boolean, steerAssist?: boolean }} Ctrl */
@@ -32,7 +34,7 @@ import { clamp } from '../util.js';
  *   touched: boolean, contact: number, bonks: number }} HumanSnap */
 /** @typedef {{ seq: number, t: number, type: string, who: string | null, text: string }} EventSnap */
 /** @typedef {{ rid: number, q: number, t: number, cd: number, sp: number, r: Float64Array,
- *   h: HumanSnap[], f: number[] | null, ev: EventSnap[] }} SnapData */
+ *   h: HumanSnap[], f: number[] | null, ev: EventSnap[], c: number[] }} SnapData c: a guillotine race's cuts (cutSync.js) */
 /** @typedef {{ tick: number, idx: number, effort: number, sw: number, steer: number }} LockChange */
 /** @typedef {{ rid: number, tick: number, cd: number | null, sp: number | null, ck: number,
  *   changes: LockChange[] }} LockFrame */
@@ -43,6 +45,7 @@ export const TOPICS = { lobby: 'lobby', hello: 'hello', input: 'input', snap: 's
 export const LEVEL_KEYS = ['varsity', 'star', 'phenom'];
 export const STRENGTH_KEYS = ['allround', 'kicker', 'grinder', 'climber', 'mudder', 'steepler'];
 export const FIELD_KEYS = ['dual', 'inv', 'champ', 'people'];
+export const CUT_KEYS = /** @type {const} */ (['gentle', 'standard', 'brutal']);
 export const CHAT_LEN = 80;
 export const CHAT_KEEP = 12;
 export const MAX_ONLINE = 64;
@@ -157,11 +160,11 @@ export function cleanSetup(s, ok) {
   if (!(kind === 'track' ? ok.track(place) : ok.course(place)) || !ok.div(s.div)) return null;
   const div = s.div, ev = kind === 'track' ? int(s.ev, 0, 20000) : 0;
   if (kind === 'track' && !ok.event(div, place, ev)) return null;
-  const teams = cleanTeams(s.teams);
+  const teams = cleanTeams(s.teams), cuts = oneOf(s.cuts, CUT_KEYS, null);
   return {
     kind, place, div, ev, field: oneOf(s.field, FIELD_KEYS, 'inv'),
     weather: s.weather === 'settled' ? 'settled' : 'live', seed: int(s.seed, 0, 2 ** 31 - 1, 1),
-    ...(teams.length ? { teams } : {}), ...(s.fill === false ? { fill: false } : {}),
+    ...(teams.length ? { teams } : {}), ...(s.fill === false ? { fill: false } : {}), ...(cuts ? { cuts } : {}),
   };
 }
 
@@ -179,6 +182,14 @@ function cleanFin(a, n) {
   return out;
 }
 
+/** the last race's results @param {unknown} r @param {number} rid @returns {Lobby['res']} */
+function cleanRes(r, rid) {
+  const fin = isMsg(r) && int(r.rid, 0, 1e9) === rid ? cleanFin(r.fin, 1000) : null;
+  if (!isMsg(r) || !fin) return null;
+  const cut = cleanCuts(r.cut, 1000), sky = cleanSky(r.sky);
+  return { rid, fin, ...(cut.length ? { cut } : {}), ...(sky ? { sky } : {}) };
+}
+
 /** @param {unknown} m @param {string[]} kits @param {Checks} ok @returns {Lobby | null} */
 export function cleanLobby(m, kits, ok) {
   if (!isMsg(m) || m.v !== PROTO) return null;
@@ -187,10 +198,9 @@ export function cleanLobby(m, kits, ok) {
   if (!ph || !setup) return null;
   const pl = (Array.isArray(m.pl) ? m.pl.slice(0, MAX_ONLINE) : []).map((p) => cleanPlayer(p, kits)).filter((p) => !!p);
   const rid = int(m.rid, 0, 1e9);
-  const fin = isMsg(m.res) && int(m.res.rid, 0, 1e9) === rid ? cleanFin(m.res.fin, 1000) : null;
   const out = Array.isArray(m.out) ? m.out.slice(0, 32).filter(okPid) : [];
   return {
-    ph, pl, setup, rid, res: fin ? { rid, fin } : null, ck: int(m.ck, 0, 1e9),
+    ph, pl, setup, rid, res: cleanRes(m.res, rid), ck: int(m.ck, 0, 1e9),
     code: typeof m.code === 'string' ? m.code.slice(0, 8) : '', name: cleanName(m.name, ''),
     pub: m.pub === true, out, chat: cleanChatLog(m.chat), ...(okPid(m.prev) ? { prev: m.prev } : {}),
   };
@@ -309,8 +319,8 @@ class BinReader {
 }
 
 // --- stateless compact binary snapshot (fallback for late join / drift) -----------------
-/** @param {BinWriter} W @param {number[]} h @param {number[] | null} fin @param {unknown[] | null} ev */
-function writeExtras(W, h, fin, ev) {
+/** @param {BinWriter} W @param {number[]} h @param {number[] | null} fin @param {unknown[] | null} ev @param {number[] | null} cut */
+function writeExtras(W, h, fin, ev, cut) {
   if (h.length) {
     W.uv(h.length / HPER);
     for (let i = 0; i < h.length; i += HPER) {
@@ -325,15 +335,16 @@ function writeExtras(W, h, fin, ev) {
       W.uv(a[0]); W.uv(a[1]); W.str(String(a[2])); W.str(String(a[3])); W.str(String(a[4]));
     }
   }
+  if (cut) { W.uv(cut.length); for (const v of cut) W.uv(v); }
 }
 
 /** Encode a self-contained compact binary snapshot (no persistent state needed).
  * @param {{ runners: NetRunner[], humans: NetRunner[], t: number }} race
- * @param {{ rid: number, q: number, cd?: number, sp?: number, fin?: number[] | null, ev?: unknown[] }} o */
+ * @param {{ rid: number, q: number, cd?: number, sp?: number, fin?: number[] | null, ev?: unknown[], cut?: number[] | null }} o */
 export function encodeSnapBin(race, o) {
-  const h = packHumans(race.humans), fin = o.fin?.length ? o.fin : null, ev = o.ev?.length ? o.ev : null;
+  const h = packHumans(race.humans), fin = o.fin?.length ? o.fin : null, ev = o.ev?.length ? o.ev : null, cut = o.cut?.length ? o.cut : null;
   const W = new BinWriter(race.runners.length * 8 + 64);
-  W.u8(SNAP_MAGIC); W.u8(Number(!!h.length) | (Number(!!fin) << 1) | (Number(!!ev) << 2));
+  W.u8(SNAP_MAGIC); W.u8(Number(!!h.length) | (Number(!!fin) << 1) | (Number(!!ev) << 2) | (Number(!!cut) << 3));
   W.uv(o.rid); W.uv(o.q); W.uv(Math.round(race.t * 1000)); W.u8(o.cd ?? 0); W.uv(Math.round((o.sp ?? 0) * 100));
   let ps = 0, pl = 0, pv = 0;
   for (const x of race.runners) {
@@ -343,7 +354,7 @@ export function encodeSnapBin(race, o) {
     W.uv(x.ctrl ? runnerFlags(x) : (runnerFlags(x) & F_VIS));
     ps = cs; pl = cl; pv = cv;
   }
-  writeExtras(W, h, fin, ev);
+  writeExtras(W, h, fin, ev, cut);
   return W.finish();
 }
 
@@ -364,7 +375,15 @@ function readExtras(R, n, hdr) {
   }
   const f = hdr & 2 ? readFinBin(R, n) : null;
   const ev = hdr & 4 ? readEventsBin(R) : [];
-  return ev && (!(hdr & 2) || f) ? { h, f, ev } : null;
+  const c = hdr & 8 ? readCutsBin(R, n) : [];
+  return ev && c && (!(hdr & 2) || f) ? { h, f, ev, c } : null;
+}
+/** @param {BinReader} R @param {number} n */
+function readCutsBin(R, n) {
+  const m = R.uv(), a = [];
+  if (R.isBad() || m > (n + 32) * 4) return null;
+  for (let i = 0; i < m; i++) a.push(R.uv());
+  return R.isBad() ? null : cleanCuts(a, n);
 }
 /** @param {BinReader} R @param {number} n */
 function readFinBin(R, n) {

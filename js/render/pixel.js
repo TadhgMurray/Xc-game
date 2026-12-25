@@ -6,6 +6,7 @@
 // keeps its own uniform. Name tags are drawn afterward at full resolution (scene.js).
 
 import { hexToRgb, mix } from '../util.js';
+import { letGo } from './corners.js';
 
 /** @typedef {'pixel'} Style */
 /** @typedef {import('../util.js').RGB} RGB [r, g, b] */
@@ -366,15 +367,18 @@ export function outline(px, w, h, k = 0.62) {
 export function outlineInto(px, w, h, out, k = 0.62, box = null) {
   if (!box && out !== px) out.set(px.length === w * h ? px : px.subarray(0, w * h));
   const bx0 = box ? box[0] : 0, by0 = box ? box[1] : 0, bx1 = box ? box[2] : w, by1 = box ? box[3] : h;
-  const T = inkFor(k), TR = T[0], TG = T[1], TB = T[2];
+  const T = inkFor(k), TR = T[0], TG = T[1], TB = T[2], w1 = w - 1, h1 = h - 1;
   for (let y = by0, o = 0; y < by1; y++) for (let x = bx0, i = y * w + x; x < bx1; x++, i++, o++) {
-    if (px[i] >>> 24) { if (box) out[o] = px[i]; continue; }
+    const p = px[i];
+    if (p >>> 24) { if (box) out[o] = p; continue; }
     // the first of left, right, below and above that is drawn (tried in turn, with no array made a pixel)
+    const l = x > 0 ? px[i - 1] : 0, r = x < w1 ? px[i + 1] : 0, d = y < h1 ? px[i + w] : 0, u = y > 0 ? px[i - w] : 0;
+    if (!(l | r | d | u)) continue; // (nothing by it, as by most)
     let v = 0;
-    if (x > 0 && px[i - 1] >>> 24) v = px[i - 1];
-    else if (x < w - 1 && px[i + 1] >>> 24) v = px[i + 1];
-    else if (y < h - 1 && px[i + w] >>> 24) v = px[i + w];
-    else if (y > 0 && px[i - w] >>> 24) v = px[i - w];
+    if (l >>> 24) v = l;
+    else if (r >>> 24) v = r;
+    else if (d >>> 24) v = d;
+    else if (u >>> 24) v = u;
     if (!v) continue;
     out[o] = (0xff000000 | (TB[(v >> 16) & 255] << 16) | (TG[(v >> 8) & 255] << 8) | TR[v & 255]) >>> 0;
   }
@@ -431,10 +435,12 @@ export function bakePx(w, h, draw, { ss = 3, cover = 3, line = true } = {}) {
 function rasterize(w, h, draw, ss) {
   const W = w * ss, H = h * ss;
   if (!scratch || scratch.canvas.width < W || scratch.canvas.height < H) {
-    // (on the sprite worker, js/spriteWorker.js, a canvas of its own with no page)
+    // (the same kind of canvas on the page as on the sprite worker, js/spriteWorker.js: a page's own smooths the edge of a
+    // clip and this kind doesn't, so runners' singlets came out differently by where they were made. The page's own where
+    // the browser has no other: there is no worker there either)
     // (large enough at once for nearly every sprite: grown a sprite at a time it was made anew several times a race)
     const cw = Math.max(W, scratch?.canvas.width ?? 0, 512), ch = Math.max(H, scratch?.canvas.height ?? 0, 768);
-    const c = typeof document === 'undefined' ? new OffscreenCanvas(cw, ch) : document.createElement('canvas');
+    const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(cw, ch) : document.createElement('canvas');
     c.width = cw; c.height = ch;
     scratch = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true }));
   }
@@ -458,7 +464,9 @@ export function bakeTemp(w, h, draw, { ss, cover }) {
   const src = rasterize(w, h, draw, ss);
   if (ss === 1) return { px: modeDownInto(src, [w, h, ss, cover], src), own: true }; // (each pixel from its own subpixel)
   if (tmp.length < w * h) tmp = new Uint32Array(Math.max(w * h, tmp.length * 2));
-  return { px: modeDownInto(src, [w, h, ss, cover], tmp), own: false };
+  modeDownInto(src, [w, h, ss, cover], tmp);
+  letGo(src); // (four times a small sprite's own size: left to a collection, they brought on a long one every few seconds)
+  return { px: tmp, own: false };
 }
 
 // --- the run cycle --------------------------------------------------------------------------

@@ -5,7 +5,7 @@
 // In the behind view the trees are 3D crowns in the one depth-tested picture with the ground (chaseGL.js treeMesh),
 // so a crown is never cut by a sprite's edge and hides, and is hidden by, the land and other crowns pixel by pixel.
 
-import { Corners } from './corners.js';
+import { Corners, Indices } from './corners.js';
 
 /** @typedef {{ roads: any[][], blds: number[][], rails?: number[][], water?: number[][] }} OsmFeat the roads, buildings, railroads and open water around a venue (js/data/osm, tools/lidar/osmfeat.py) */
 /** @typedef {{ x0: number, y0: number, z0: number, step: number, nx: number, ny: number, H: Float32Array,
@@ -64,9 +64,45 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   iveyredmon: () => import('../data/lidar/iveyredmon.js'),
   capdecouverte: () => import('../data/lidar/capdecouverte.js'),
   plouay: () => import('../data/lidar/plouay.js'),
+  laeken: () => import('../data/lidar/laeken.js'),
+  wollaton: () => import('../data/lidar/wollaton.js'),
+  yankton: () => import('../data/lidar/yankton.js'),
+  forestakers: () => import('../data/lidar/forestakers.js'),
+  hopkinton: () => import('../data/lidar/hopkinton.js'),
+  stlawrence: () => import('../data/lidar/stlawrence.js'),
+  whitetail: () => import('../data/lidar/whitetail.js'),
+  riverside: () => import('../data/lidar/riverside.js'),
+  pomona: () => import('../data/lidar/pomona.js'),
+  wartburg: () => import('../data/lidar/wartburg.js'),
+  lubbock: () => import('../data/lidar/lubbock.js'),
+  houghton: () => import('../data/lidar/houghton.js'),
+  slcrac: () => import('../data/lidar/slcrac.js'),
+  rutledge: () => import('../data/lidar/rutledge.js'),
+  dreampark: () => import('../data/lidar/dreampark.js'),
+  kearney: () => import('../data/lidar/kearney.js'),
+  hartranch: () => import('../data/lidar/hartranch.js'),
+  ohiontr: () => import('../data/lidar/ohiontr.js'),
+  colfax: () => import('../data/lidar/colfax.js'),
+  salem: () => import('../data/lidar/salem.js'),
+  lockhaven: () => import('../data/lidar/lockhaven.js'),
+  fortdodge: () => import('../data/lidar/fortdodge.js'),
+  wingate: () => import('../data/lidar/wingate.js'),
+  bostick: () => import('../data/lidar/bostick.js'),
+  hereford: () => import('../data/lidar/hereford.js'),
+  walkingstick: () => import('../data/lidar/walkingstick.js'),
+  shelby: () => import('../data/lidar/shelby.js'),
+  ashcreek: () => import('../data/lidar/ashcreek.js'),
+  arcade: () => import('../data/lidar/arcade.js'),
+  milliken: () => import('../data/lidar/milliken.js'),
+  oahu: () => import('../data/lidar/oahu.js'),
+  carleton: () => import('../data/lidar/carleton.js'),
+  stolaf: () => import('../data/lidar/stolaf.js'),
+  saukie: () => import('../data/lidar/saukie.js'),
+  bigspring: () => import('../data/lidar/bigspring.js'),
   trentham: () => import('../data/lidar/trentham.js'),
   wakemed: () => import('../data/lidar/wakemed.js'),
   wickham: () => import('../data/lidar/wickham.js'),
+  sunkenmeadow: () => import('../data/lidar/sunkenmeadow.js'),
   bowdoin: () => import('../data/lidar/bowdoin.js'),
   griak: () => import('../data/lidar/griak.js'),
   mis: () => import('../data/lidar/mis.js'),
@@ -75,6 +111,7 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
 /** the venues whose roads and buildings around the course are drawn (OpenStreetMap), each its data module */
 const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ ({
   crystal: () => import('../data/osm/crystal.js'),
+  lavern: () => import('../data/osm/lavern.js'),
   glendoveer: () => import('../data/osm/glendoveer.js'),
   khp: () => import('../data/osm/khp.js'),
   lehigh: () => import('../data/osm/lehigh.js'),
@@ -119,9 +156,45 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   iveyredmon: () => import('../data/osm/iveyredmon.js'),
   capdecouverte: () => import('../data/osm/capdecouverte.js'),
   plouay: () => import('../data/osm/plouay.js'),
+  laeken: () => import('../data/osm/laeken.js'),
+  wollaton: () => import('../data/osm/wollaton.js'),
+  yankton: () => import('../data/osm/yankton.js'),
+  forestakers: () => import('../data/osm/forestakers.js'),
+  hopkinton: () => import('../data/osm/hopkinton.js'),
+  stlawrence: () => import('../data/osm/stlawrence.js'),
+  whitetail: () => import('../data/osm/whitetail.js'),
+  riverside: () => import('../data/osm/riverside.js'),
+  pomona: () => import('../data/osm/pomona.js'),
+  wartburg: () => import('../data/osm/wartburg.js'),
+  lubbock: () => import('../data/osm/lubbock.js'),
+  houghton: () => import('../data/osm/houghton.js'),
+  slcrac: () => import('../data/osm/slcrac.js'),
+  rutledge: () => import('../data/osm/rutledge.js'),
+  dreampark: () => import('../data/osm/dreampark.js'),
+  kearney: () => import('../data/osm/kearney.js'),
+  hartranch: () => import('../data/osm/hartranch.js'),
+  ohiontr: () => import('../data/osm/ohiontr.js'),
+  colfax: () => import('../data/osm/colfax.js'),
+  salem: () => import('../data/osm/salem.js'),
+  lockhaven: () => import('../data/osm/lockhaven.js'),
+  fortdodge: () => import('../data/osm/fortdodge.js'),
+  wingate: () => import('../data/osm/wingate.js'),
+  bostick: () => import('../data/osm/bostick.js'),
+  hereford: () => import('../data/osm/hereford.js'),
+  walkingstick: () => import('../data/osm/walkingstick.js'),
+  shelby: () => import('../data/osm/shelby.js'),
+  ashcreek: () => import('../data/osm/ashcreek.js'),
+  arcade: () => import('../data/osm/arcade.js'),
+  milliken: () => import('../data/osm/milliken.js'),
+  oahu: () => import('../data/osm/oahu.js'),
+  carleton: () => import('../data/osm/carleton.js'),
+  stolaf: () => import('../data/osm/stolaf.js'),
+  saukie: () => import('../data/osm/saukie.js'),
+  bigspring: () => import('../data/osm/bigspring.js'),
   trentham: () => import('../data/osm/trentham.js'),
   wakemed: () => import('../data/osm/wakemed.js'),
   wickham: () => import('../data/osm/wickham.js'),
+  sunkenmeadow: () => import('../data/osm/sunkenmeadow.js'),
   bowdoin: () => import('../data/osm/bowdoin.js'),
   griak: () => import('../data/osm/griak.js'),
   mis: () => import('../data/osm/mis.js'),
@@ -141,8 +214,11 @@ export const LIDAR_CREDIT = /** @type {Record<string, string>} */ ({
   atapuerca: 'IGN MDT05 land and PNOA orthophoto (CC BY 4.0 scne.es), Meta/WRI canopy heights, OpenStreetMap buildings',
   capdecouverte: 'IGN LiDAR HD and BD ORTHO (Etalab 2.0 open license, geoservices.ign.fr)',
   plouay: 'IGN LiDAR HD and BD ORTHO (Etalab 2.0 open license, geoservices.ign.fr)',
+  laeken: 'Digitaal Hoogtemodel Vlaanderen II land (via Mapterhorn) and NGI/IGN Belgium orthophoto (open license), Meta/WRI canopy heights, OpenStreetMap buildings',
+  wollaton: 'Environment Agency lidar land (OGL, via Mapterhorn), Meta/WRI canopy heights, OpenStreetMap buildings',
   trentham: 'LINZ lidar and aerial photos, Upper Hutt City Council 2021 (CC BY 4.0)',
   wakemed: 'NC OneMap DEM03 lidar land (NC CGIA, www.nconemap.gov) and NAIP photo, Meta/WRI canopy heights, OpenStreetMap buildings',
+  oahu: 'USGS 3DEP LiDAR and USGS aerial photo (The National Map)',
   glendoveer: 'USGS 3DEP 1 m land and NAIP photo, Meta/WRI canopy heights, OpenStreetMap buildings',
 });
 /** whether a venue has land and trees measured from the air @param {string} id */
@@ -151,7 +227,7 @@ export const hasLidar = (id) => id in HAS;
 const OLDBOX = /** @type {Record<string, [number, number, number, number]>} */ ({ lavern: [-900, -1190, 370, 470] });
 
 /** venues with land and trees but no aerial photo (none free to use): not asked for, so there's no failed request */
-const NO_PHOTO = new Set(['abbotstown', 'belgrade', 'holyrood', 'kololo', 'moesgaard', 'parliament']);
+const NO_PHOTO = new Set(['abbotstown', 'belgrade', 'holyrood', 'kololo', 'moesgaard', 'parliament', 'wollaton']);
 
 /** @type {Map<string, Lidar | null>} */ const DONE = new Map();
 /** @type {Map<string, Promise<void>>} */ const PEND = new Map();
@@ -381,7 +457,7 @@ export function lidarIn(L, x, y) {
 }
 
 /** @typedef {{ x: number, y: number, h: number, base: number, r: [number, number, number, number] }} LTree */
-/** every tree, as measured @param {Lidar} L @returns {LTree[]} */
+/** every tree, as measured (one with no height isn't there: tools/lidar/poles.py) @param {Lidar} L @returns {LTree[]} */
 export function lidarTrees(L) {
   const T = L.T, out = [];
   for (let k = 0; k < L.nt; k++) {
@@ -397,9 +473,9 @@ export function lidarTrees(L) {
 const hh = (a, b) => (Math.imul((a * 374761393 + b * 668265263) ^ 0x5bd1e995, 2246822519) >>> 0) / 4294967296;
 
 /**
- * @typedef {{ x: number, y: number, z: number, h: number, base: number, r: number[], near: boolean, open?: boolean, leafy: number,
+ * @typedef {{ x: number, y: number, z: number, h: number, base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, leafy: number,
  *   col: [number, number, number], oak?: boolean, shrub?: boolean }} TreeIn near: beside the course, grown in full;
- *   open: in the open or at a wood's edge, so its crown's shape is seen
+ *   open: in the open or at a wood's edge, so its crown's shape is seen; stem: so its trunk is, however far off
  */
 const UP = [0, 0, 1];
 // an icosahedron: a clump of leaves' ball
@@ -410,6 +486,8 @@ const ICO = (() => {
 })();
 const ICO_F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
   [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+/** its two lowest corners; and its faces but the two that lie flattest underneath */
+const ICO_LOW = [6, 7], ICO_UP = ICO_F.filter((f) => f.reduce((z, i) => z + ICO[i][2], 0) > -2.2);
 /** the icosahedron once subdivided (42 corners): a near clump of scrub, round rather than faceted */
 const ICO2 = (() => {
   const v = ICO.map((p) => [...p]), F = [], mid = new Map();
@@ -437,8 +515,7 @@ const ICO2 = (() => {
  */
 export function treeGeometry(trees, sun, bark) {
   const V = new Corners(Math.max(256, trees.length * 12));
-  /** @type {number[]} */ const I = [];
-  /** @type {number[]} */ const L = [];
+  const I = new Indices(Math.max(256, trees.length * 24)), L = new Indices(256);
   const vtx = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z, /** @type {number[]} */ c, /** @type {number} */ fill,
     leaf = 0, f = 0, n = UP) => {
     V.push(x, y, z, c[0], c[1], c[2], fill, leaf, f, 0, n[0], n[1], n[2]);
@@ -460,12 +537,23 @@ export function treeGeometry(trees, sun, bark) {
       vtx(a[0] + nx * ra, a[1] + ny * ra, a[2] + nz * ra, c, 1);
       vtx(b[0] + nx * rb, b[1] + ny * rb, b[2] + nz * rb, c, 1);
     }
-    for (let s = 0; s < 3; s++) { const p = o + s * 2, q = o + ((s + 1) % 3) * 2; I.push(p, q, p + 1, q, q + 1, p + 1); }
+    for (let s = 0; s < 3; s++) { const p = o + s * 2, q = o + ((s + 1) % 3) * 2; I.three(p, q, p + 1); I.three(q, q + 1, p + 1); }
+  };
+  /** a far tree's trunk: three sides to a point up in its crown (a crown on nothing hung in the sky over a hilltop) @param {number[]} a @param {number[]} b @param {number} r */
+  const spike = (a, b, r) => {
+    const o = V.length / 13;
+    for (let s = 0; s < 3; s++) {
+      const an = (s / 3) * Math.PI * 2, ca = Math.cos(an), sa = Math.sin(an), lit = 0.7 + 0.45 * Math.max(0, ca * sun[0] + sa * sun[1]);
+      vtx(a[0] + ca * r, a[1] + sa * r, a[2], [bark[0] * lit, bark[1] * lit, bark[2] * lit], 1);
+    }
+    const top = vtx(b[0], b[1], b[2], bark, 1);
+    for (let s = 0; s < 3; s++) I.three(o + s, o + ((s + 1) % 3), top); // (wound outward: far off, backs are passed over)
   };
   /** a twig, a pixel wide @param {number[]} a @param {number[]} b */
-  const line = (a, b) => { L.push(vtx(a[0], a[1], a[2], twig, 1), vtx(b[0], b[1], b[2], twig, 1)); };
+  const line = (a, b) => { L.two(vtx(a[0], a[1], a[2], twig, 1), vtx(b[0], b[1], b[2], twig, 1)); };
 
   trees.forEach((t, k) => {
+    if (!t.h) return; // (a pole the laser took for a tree: its row stays, so the others keep their places, and so their looks)
     let ctr = 0; const R = () => hh(k * 7919 + ctr++, 4242);
     if (t.shrub) {
       // scrub: a few low rounded clumps sitting on the ground, no stem, in leaf whatever the season (coyote brush,
@@ -487,7 +575,7 @@ export function treeGeometry(trees, sun, bark) {
           // (sunk a little into the ground: no gap of light under it on a slope)
           vtx(x + px, y + py, t.z + hz * 0.8 + pz - 0.12, col, 0.97, 1, clampN(0.5 + uz * 0.5, 0, 1), [ux / nl, uy / nl, uz * 1.4 / nl]);
         }
-        for (const [p, q, r] of shape.F) I.push(o + p, o + q, o + r);
+        for (const [p, q, r] of shape.F) I.three(o + p, o + q, o + r);
       }
       return;
     }
@@ -569,8 +657,9 @@ export function treeGeometry(trees, sun, bark) {
         const az = a0 + i * 2.39996 + (R() - 0.5) * 0.6, off = Math.max(0, er - rc * 0.85);
         cl.push([cx(z) + Math.cos(az) * off, cy(z) + Math.sin(az) * off, z, rc]);
       }
-      for (const [x, y, z, rc] of cl) {
-        const o = V.length / 13, sq = n === 1 ? Math.max(0.85, (CH * 0.52) / Math.max(0.5, rc)) : 0.85 + R() * 0.15;
+      const sqs = cl.map(() => 0), starts = /** @type {number[]} */ ([]);
+      for (const [q0, [x, y, z, rc]] of cl.entries()) {
+        const o = V.length / 13, sq = sqs[q0] = n === 1 ? Math.max(0.85, (CH * 0.52) / Math.max(0.5, rc)) : 0.85 + R() * 0.15;
         for (const [ux, uy, uz] of ICO) {
           const j = 1 - rough + 2 * rough * R(), px = ux * rc * j, py = uy * rc * j, pz = uz * rc * j * sq;
           // the normal: the ball's, leaned to the whole crown's (one light side, one shade side to the tree)
@@ -579,7 +668,20 @@ export function treeGeometry(trees, sun, bark) {
           const f = clampN((z + pz - base) / CH, 0, 1);
           vtx(x + px, y + py, t.z + z + pz, t.col, fill, 1, f, [nx, ny, nz]);
         }
-        for (const [p, q, r] of ICO_F) I.push(o + p, o + q, o + r);
+        starts.push(o);
+      }
+      if (!t.near && t.stem) {
+        // (standing in the open, its trunk; only a crown all but on the ground comes down to it, or it was a wedge of leaves)
+        let [k, lo] = [0, Infinity];
+        cl.forEach(([, , z, rc], q) => { const b = z - rc * sqs[q] * 0.85; if (b < lo) { lo = b; k = q; } });
+        if (lo < 0.6) for (const i of ICO_LOW) V.a[(starts[k] + i) * 13 + 2] = t.z - 0.2;
+        else spike(P(t.x, t.y, -0.4), P(cx(H * 0.9), cy(H * 0.9), H * 0.9), tw * Math.min(2.2, 0.95 / (1 - base / (H * 0.9)))); // (as wide under a high crown)
+      }
+      // (a far crown's faces deep in another of its clumps are left out: never seen, and they pay for the trunks)
+      // (nor, inside a wood, a crown's underside, over the ones below it)
+      for (const [k0, o] of starts.entries()) for (const [p, q, r] of (t.near || t.stem) ? ICO_F : ICO_UP) {
+        if (!t.near && n > 1 && cl.some(([x, y, z, rc], k1) => k1 !== k0 && [p, q, r].every((i) => within(V.a, (o + i) * 13, x, y, t.z + z, rc * DEEP, sqs[k1])))) continue;
+        I.three(o + p, o + q, o + r);
       }
       return;
     }
@@ -598,13 +700,18 @@ export function treeGeometry(trees, sun, bark) {
       }
     }
     const midv = vtx(cx(base), cy(base), t.z + base + CH * 0.06, [t.col[0] * 0.55, t.col[1] * 0.55, t.col[2] * 0.55], fill);
-    for (let s = 0; s < seg; s++) I.push(midv, c0 + ((s + 1) % seg), c0 + s);
+    for (let s = 0; s < seg; s++) I.three(midv, c0 + ((s + 1) % seg), c0 + s);
     for (let j = 0; j < rings; j++) for (let s = 0; s < seg; s++) {
       const a = c0 + j * seg + s, b = c0 + j * seg + ((s + 1) % seg), c = a + seg, d = b + seg;
-      I.push(a, b, c, b, d, c);
+      I.three(a, b, c); I.three(b, d, c);
     }
   });
-  return { V: V.done(), I: new Uint32Array(I), L: new Uint32Array(L) };
+  return { V: V.done(), I: I.done(), L: L.done() };
 }
+/** how much of a clump's radius is solid whatever its roughness: a many-sided ball's flats are at 0.79 of it, its corners pulled in to 0.86 */
+const DEEP = 0.68;
+/** whether the corner at V[o] is in a ball r wide at (x, y, z), sq as tall as wide @param {Float32Array} V */
+// eslint-disable-next-line max-params -- a corner and a ball
+function within(V, o, x, y, z, r, sq) { return (V[o] - x) ** 2 + (V[o + 1] - y) ** 2 + ((V[o + 2] - z) / sq) ** 2 < r * r; }
 /** @param {number} v @param {number} a @param {number} b */
 function clampN(v, a, b) { return v < a ? a : v > b ? b : v; }

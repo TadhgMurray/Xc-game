@@ -99,29 +99,36 @@ export function* cleanVenueSteps(v, near, G0) {
     for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }
     return Math.abs(a / 2);
   };
+  /** each one's bounds, and its spots (samplePoly), worked out once and only where asked for */
+  const box = B.map((b) => boxOf(b.pts)), fBox = f && boxOf(f.top);
+  /** @type {ReturnType<typeof samplePoly>[]} */ const spots = [], spotsOf = (/** @type {number} */ i) => (spots[i] ??= samplePoly(/** @type {[number, number][]} */ (B[i].pts)));
   const drop = new Set();
   const order = [...B.keys()].sort((a, b) => area(B[b].pts) - area(B[a].pts));
   for (const [k, i] of order.entries()) {
-    if (!(k % 2)) yield;
-    const b = B[i], pts = /** @type {[number, number][]} */ (b.pts), sp = samplePoly(pts);
-    if (order.slice(0, k).some((j) => !drop.has(j) && (sp.some(([x, y]) => inPoly(B[j].pts, x, y)) ||
-        samplePoly(B[j].pts).some(([x, y]) => inPoly(pts, x, y))))) { drop.add(i); notes.push(`a building inside a bigger one: left out`); continue; }
-    if (f && sp.some(([x, y]) => inPoly(f.top, x, y)) && !pts.every(([x, y]) => inPoly(f.top, x, y))) {
+    yield;
+    const b = B[i], pts = /** @type {[number, number][]} */ (b.pts), sp = spotsOf(i);
+    if (order.slice(0, k).some((j) => !drop.has(j) && meet(box[i], box[j]) && (sp.some(([x, y]) => inBox(box[j], x, y) && inPoly(B[j].pts, x, y)) ||
+        spotsOf(j).some(([x, y]) => inBox(box[i], x, y) && inPoly(pts, x, y))))) { drop.add(i); notes.push(`a building inside a bigger one: left out`); continue; }
+    if (f && fBox && meet(box[i], fBox) && sp.some(([x, y]) => inPoly(f.top, x, y)) && !pts.every(([x, y]) => inPoly(f.top, x, y))) {
       drop.add(i); notes.push(`a building half on the raised field: left out`); continue;
     }
     // so near the course its pad can't be graded (the course keeps its own height), on a slope: it would be half buried
-    const nb = Math.min(...sp.map(([x, y]) => near(x, y, 30)?.[1] ?? 99)), zs = sp.map(([x, y]) => G0(x, y));
-    if (nb < 24 && Math.max(...zs) - Math.min(...zs) > 1) { drop.add(i); notes.push(`a building on a steep slope by the course: left out`); }
+    let by = false, lo = Infinity, hi = -Infinity;
+    for (let q = 0; q < sp.length && !by; q++) { if (q % 60 === 59) yield; by = (near(sp[q][0], sp[q][1], 30)?.[1] ?? 99) < 24; }
+    if (!by) continue;
+    for (const [q, [x, y]] of sp.entries()) { if (q % 60 === 59) yield; const z = G0(x, y); lo = Math.min(lo, z); hi = Math.max(hi, z); }
+    if (hi - lo > 1) { drop.add(i); notes.push(`a building on a steep slope by the course: left out`); }
   }
   if (v.blocks) v.blocks = B.filter((_, i) => !drop.has(i));
+  const stay = B.flatMap((b, i) => (drop.has(i) ? [] : [{ pts: b.pts, q: box[i] }]));
   let trees = 0;
-  let cells = 0;
+  let seen = 0;
   for (const [key, ts] of v.aTrees ?? []) {
-    if (!(++cells % 16)) yield;
+    if ((seen += ts.length) > 400) { seen = 0; yield; }
     const keep = ts.filter((t) => {
       const n = near(t.x, t.y, 30);
-      return !((n && n[1] < v.hwL[Math.min(v.lap - 1, Math.round(n[0]))] + 0.8) || (f && inPoly(f.top, t.x, t.y)) ||
-        (v.blocks ?? []).some((b) => inPoly(b.pts, t.x, t.y)));
+      return !((n && n[1] < v.hwL[Math.min(v.lap - 1, Math.round(n[0]))] + 0.8) || (f && fBox && inBox(fBox, t.x, t.y) && inPoly(f.top, t.x, t.y)) ||
+        stay.some((b) => inBox(b.q, t.x, t.y) && inPoly(b.pts, t.x, t.y)));
     });
     trees += ts.length - keep.length;
     if (keep.length < ts.length) v.aTrees.set(key, keep);
@@ -129,6 +136,17 @@ export function* cleanVenueSteps(v, near, G0) {
   if (trees) notes.push(`${trees} trees on the course, the field or in a building: left out`);
   return notes;
 }
+
+/** a shape's bounds, x then y (nothing outside them is in it: inPoly) @param {number[][]} pts @returns {[number, number, number, number]} */
+function boxOf(pts) {
+  let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  return [x0, x1, y0, y1];
+}
+/** @param {number[]} b @param {number} x @param {number} y */
+const inBox = (b, x, y) => x >= b[0] && x <= b[1] && y >= b[2] && y <= b[3];
+/** @param {number[]} a @param {number[]} b */
+const meet = (a, b) => a[0] <= b[1] && b[0] <= a[1] && a[2] <= b[3] && b[2] <= a[3];
 
 /** cleanVenue() for the view, as it sets the venue up (chase.js) @param {View} v */
 export function cleanVenueOf(v) { const near = courseIndex(v); return cleanVenue(v, near, groundOf(v, near)); }
@@ -632,6 +650,7 @@ export function buildVenueModel(v) {
   // the trees: a trunk and a crown, on the ground where they stand
   n0 = M.n;
   for (const ts of v.aTrees?.values() ?? []) for (const t of ts) {
+    if (!t.h) continue;
     const z = G(t.x, t.y), r = Math.max(0.12, t.h * 0.03), cr = t.h * 0.32;
     M.prism([[t.x - r, t.y - r], [t.x + r, t.y - r], [t.x + r, t.y + r], [t.x - r, t.y + r]], z - 0.3, z + t.h * 0.45, rgb('#5a4630'), id);
     closed.add(id); id++; // the trunk, then the crown: each closed

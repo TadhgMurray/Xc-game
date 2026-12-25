@@ -14,6 +14,8 @@
 // Colors, tiles' weights and light come from the full grid where each pixel falls (the shader: GroundGL uGrid), so
 // only the land's height changes, by a fraction of a pixel.
 
+import { grown, trim } from './corners.js';
+
 /**
  * @typedef {{ nbx: number, nby: number, bx: number[], by: number[], nx: number, kind: Int8Array, I: Uint32Array,
  *   at: Int32Array, nv: Uint8Array, err: Float32Array, edge: Uint32Array, P: Float32Array }} GridLod
@@ -43,116 +45,142 @@ function cuts(n, e0, e1, B) {
 }
 
 /**
- * A block's squares, how far each strays from the full grid (e: at any of its corners; over: how far over it, at
- * the corners of the cells something lies on), each worked out once.
+ * A block worked on, its numbers in arrays used over and over (a grid has a thousand blocks and more, each made at up to
+ * twelve levels): its corners' heights, which of its cells are drawn, which corners something lies by, and its squares.
  */
-class Quad {
-  /** @param {Float32Array} V @param {number} nx @param {number[]} at the block's first cell, and its size (a power of two)
-   * @param {(a: number, b: number) => boolean} has whether a cell is drawn here @param {Uint8Array | null} mark cells something lies on */
-  constructor(V, nx, at, has, mark) {
-    this.V = V; this.nx = nx; this.A = at[0]; this.Bq = at[1]; this.B = at[2]; this.has = has; this.mark = mark;
-    /** @type {Map<number, { e: number, over: number, full: boolean }>} */ this.m = new Map();
+class Work {
+  /** @param {Float32Array} V @param {number} nx @param {number} ny @param {number} B a block's size (a power of two) */
+  constructor(V, nx, ny, B) {
+    this.V = V; this.nx = nx; this.ny = ny; this.B = B; this.W = B + 1;
+    this.z = new Float64Array(this.W * this.W); this.by = new Uint8Array(this.W * this.W);
+    // a square's measures, worked out once each: how far it strays from the full grid at any of its corners (e), and
+    // how far over it at the corners of the cells something lies on (over); the squares of a size one after another from at[s]
+    /** @type {number[]} */ this.at = [];
+    let n = 0;
+    for (let s = B; s >= 1; s >>= 1) { this.at[s] = n; n += (B / s) ** 2; }
+    this.e = new Float64Array(n); this.over = new Float64Array(n); this.full = new Uint8Array(n); this.has = new Uint8Array(n);
+    /** a level's squares, x, y, s each from the block's first cell */ this.sq = new Int32Array(B * B * 3); this.nsq = 0; this.err = 0;
+    this.used = new Uint8Array(0);
+    /** every level's indices so far */ this.I = new Uint32Array(1 << 16); this.n = 0;
   }
-  /** @param {number} a @param {number} b */
-  z(a, b) { return this.V[(b * this.nx + a) * S + 2]; }
-  /** a square's measures @param {number} x @param {number} y its first cell, from the block's @param {number} s */
-  get(x, y, s) {
-    const k = (s * 64 + y) * 64 + x;
-    let r = this.m.get(k);
-    if (!r) { r = this.measure(x, y, s); this.m.set(k, r); }
-    return r;
+  /** a block taken up: which of its cells are drawn @param {number[]} blk A, Bq, w, h @param {(a: number, b: number) => boolean} draw */
+  cells([A, Bq, w, h], draw) {
+    const { B, full, at } = this;
+    this.has.fill(0);
+    const c = at[1];
+    for (let y = 0; y < B; y++) for (let x = 0; x < B; x++) full[c + y * B + x] = x < w && y < h && draw(A + x, Bq + y) ? 1 : 0;
+    for (let s = 2; s <= B; s *= 2) {
+      const m = B / s, k = at[s], f = at[s / 2], g = m * 2;
+      for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) {
+        const o = f + y * 2 * g + x * 2;
+        full[k + y * m + x] = full[o] & full[o + 1] & full[o + g] & full[o + g + 1];
+      }
+    }
+  }
+  /** its corners' heights, and which something lies by (a cell round one marked, across the block's edge too: something
+   * lying up to it there) @param {number[]} blk @param {Uint8Array | null} mark */
+  heights([A, Bq], mark) {
+    const { V, nx, ny, W, z, by } = this, cx = nx - 1, cy = mark ? mark.length / cx : 0;
+    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+      const a = A + x, b = Bq + y;
+      z[y * W + x] = a < nx && b < ny ? V[(b * nx + a) * S + 2] : 0;
+      by[y * W + x] = mark && ((b > 0 && b <= cy && ((a > 0 && a <= cx && mark[(b - 1) * cx + a - 1]) || (a < cx && mark[(b - 1) * cx + a]))) ||
+        (b < cy && ((a > 0 && a <= cx && mark[b * cx + a - 1]) || (a < cx && mark[b * cx + a])))) ? 1 : 0;
+    }
+  }
+  /** a square's measures, into e and over at k @param {number} x @param {number} y @param {number} s @param {number} k */
+  measure(x, y, s, k) {
+    const { z, by, W } = this, o = y * W + x, z00 = z[o], z10 = z[o + s], z01 = z[o + s * W], z11 = z[o + s * W + s];
+    const dx0 = z10 - z00, dy0 = z01 - z00, dx1 = z01 - z11, dy1 = z10 - z11;
+    let e = 0, over = 0;
+    for (let b = 0; b <= s; b++) {
+      const w = b / s, r = o + b * W;
+      for (let a = 0; a <= s; a++) {
+        const u = a / s, d = (u + w <= 1 ? z00 + u * dx0 + w * dy0 : z11 + (1 - u) * dx1 + (1 - w) * dy1) - z[r + a];
+        if (d > e) e = d; else if (-d > e) e = -d;
+        if (d > over && by[r + a]) over = d;
+      }
+    }
+    this.e[k] = e; this.over[k] = over; this.has[k] = 1;
+  }
+  /** the squares drawn at a level (eps: how far one may stray; under 0 the full grid, cell by cell), into sq, and how
+   * far they stray, err @param {number} eps */
+  level(eps) { this.nsq = 0; this.err = 0; this.go(0, 0, this.B, eps); }
+  /** @param {number} x @param {number} y @param {number} s @param {number} eps */
+  go(x, y, s, eps) {
+    const k = this.at[s] + (y / s) * (this.B / s) + x / s;
+    if (s === 1) { if (this.full[k]) this.put(x, y, 1); return; }
+    if (eps >= 0 && this.full[k]) {
+      if (!this.has[k]) this.measure(x, y, s, k);
+      if (this.e[k] <= eps && this.over[k] <= 1e-4) { this.put(x, y, s); if (this.e[k] > this.err) this.err = this.e[k]; return; }
+    }
+    const h = s / 2;
+    this.go(x, y, h, eps); this.go(x + h, y, h, eps); this.go(x, y + h, h, eps); this.go(x + h, y + h, h, eps);
   }
   /** @param {number} x @param {number} y @param {number} s */
-  measure(x, y, s) {
-    const A = this.A + x, Bq = this.Bq + y, mark = this.mark, cx = this.nx - 1;
-    let full = true;
-    for (let b = Bq; b < Bq + s && full; b++) for (let a = A; a < A + s; a++) if (!this.has(a, b)) { full = false; break; }
-    if (!full || s === 1) return { e: 0, over: 0, full };
-    const z00 = this.z(A, Bq), z10 = this.z(A + s, Bq), z01 = this.z(A, Bq + s), z11 = this.z(A + s, Bq + s);
-    let e = 0, over = 0;
-    for (let b = Bq; b <= Bq + s; b++) for (let a = A; a <= A + s; a++) {
-      const u = (a - A) / s, w = (b - Bq) / s;
-      const d = (u + w <= 1 ? z00 + u * (z10 - z00) + w * (z01 - z00) : z11 + (1 - u) * (z01 - z11) + (1 - w) * (z10 - z11)) - this.z(a, b);
-      if (Math.abs(d) > e) e = Math.abs(d);
-      // (a corner of a cell something lies on)
-      if (d > over && mark && cornerMarked(mark, cx, mark.length / cx, a, b)) over = d;
-    }
-    return { e, over, full };
+  put(x, y, s) {
+    const o = this.nsq++ * 3;
+    if (o >= this.sq.length) { const q = new Int32Array(this.sq.length * 2 + 3); q.set(this.sq); this.sq = q; }
+    this.sq[o] = x; this.sq[o + 1] = y; this.sq[o + 2] = s;
+  }
+  /** a block not on the grid's spacing: its cells drawn, one by one @param {number[]} blk A, Bq, w, h
+   * @param {(a: number, b: number) => boolean} draw */
+  cellsOf([A, Bq, w, h], draw) {
+    this.nsq = 0; this.err = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (draw(A + x, Bq + y)) this.put(x, y, 1);
   }
   /**
-   * The squares drawn at a level (eps: how far one may stray), each [x, y, s] from the block's first cell, and how
-   * far they stray. @param {number} eps @returns {{ sq: number[][], err: number }}
+   * The squares' triangles (as indices into the grid's corners), onto I: two a square, and the fillers where a square's
+   * side meets smaller squares' corners inside the block; which corners along each side of the block it has into edge at
+   * j. @param {number[]} blk the block's first cell, and its size in cells (A, Bq, w, h) @param {Uint32Array} edge @param {number} j
    */
-  level(eps) {
-    /** @type {number[][]} */ const sq = [];
-    let err = 0;
-    const go = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ s) => {
-      // (the full grid: no square larger than a cell measured)
-      const r = s > 1 && eps < 0 ? NONE : this.get(x, y, s);
-      if (r.full && (s === 1 || (r.e <= eps && r.over <= 1e-4))) { sq.push([x, y, s]); err = Math.max(err, r.e); return; }
-      if (s === 1) return;
-      const h = s / 2;
-      go(x, y, h); go(x + h, y, h); go(x, y + h, h); go(x + h, y + h, h);
-    };
-    go(0, 0, this.B);
-    return { sq, err };
-  }
-}
-
-/** a square drawn as smaller ones whatever it is */
-const NONE = { e: Infinity, over: Infinity, full: false };
-
-/** is a cell round corner c marked (one each side of a square's edge too: something lying up to it there) @param
- * {Uint8Array} mark @param {number} cx cells across @param {number} cy cells down @param {number} a @param {number} b */
-function cornerMarked(mark, cx, cy, a, b) {
-  for (let j = Math.max(0, b - 1); j <= Math.min(cy - 1, b); j++) {
-    for (let i = Math.max(0, a - 1); i <= Math.min(cx - 1, a); i++) if (mark[j * cx + i]) return true;
-  }
-  return false;
-}
-
-/**
- * A level's triangles (as indices into the grid's corners): two a square, and the fillers where a square's side
- * meets smaller squares' corners inside the block; and which corners along each side of the block it has.
- * @param {number[][]} sq @param {number} nx @param {number[]} blk the block's first cell, and its size in cells (A, Bq, w, h)
- * @returns {{ I: number[], edge: number[] }}
- */
-function triangles(sq, nx, blk) {
-  const [A, Bq, w, h] = blk, W = w + 1, used = new Uint8Array(W * (h + 1)), I = [];
-  for (const [x, y, s] of sq) for (const [i, j] of [[x, y], [x + s, y], [x, y + s], [x + s, y + s]]) used[j * W + i] = 1;
-  const vi = (/** @type {number} */ x, /** @type {number} */ y) => (Bq + y) * nx + A + x;
-  for (const [x, y, s] of sq) {
-    const p = vi(x, y), q = vi(x, y + s);
-    I.push(p, p + s, q, p + s, q + s, q);
-    if (s === 1) continue;
-    // its sides (not the block's own: those are filled as drawn, against the next block's level)
-    for (const [x0, y0, dx, out] of /** @type {[number, number, number, boolean][]} */ ([
-      [x, y, 1, y === 0], [x, y + s, 1, y + s === h], [x, y, 0, x === 0], [x + s, y, 0, x + s === w]])) {
-      if (!out) fan(I, s, (t) => used[(y0 + (1 - dx) * t) * W + x0 + dx * t] === 1, (t) => vi(x0 + dx * t, y0 + (1 - dx) * t));
+  triangles([A, Bq, w, h], edge, j) {
+    const { sq, nsq, nx } = this, W = w + 1, size = W * (h + 1);
+    if (this.used.length < size) this.used = new Uint8Array(size); else this.used.fill(0, 0, size);
+    const used = this.used;
+    for (let i = 0; i < nsq * 3; i += 3) {
+      const o = sq[i + 1] * W + sq[i], s = sq[i + 2];
+      used[o] = used[o + s] = used[o + s * W] = used[o + s * W + s] = 1;
     }
+    for (let i = 0; i < nsq * 3; i += 3) {
+      const x = sq[i], y = sq[i + 1], s = sq[i + 2], p = (Bq + y) * nx + A + x, q = p + s * nx, o = y * W + x;
+      // (room for the two triangles, and for a filler at every corner of its four sides)
+      if (this.n + 6 + 12 * s > this.I.length) { this.I = grown(this.I, this.I.length * 2); }
+      const I = this.I;
+      let n = this.n;
+      I[n++] = p; I[n++] = p + s; I[n++] = q; I[n++] = p + s; I[n++] = q + s; I[n++] = q;
+      this.n = n;
+      if (s === 1) continue;
+      // its sides (not the block's own: those are filled as drawn, against the next block's level)
+      if (y !== 0) this.fan(s, o, 1, p, 1);
+      if (y + s !== h) this.fan(s, o + s * W, 1, q, 1);
+      if (x !== 0) this.fan(s, o, W, p, nx);
+      if (x + s !== w) this.fan(s, o + s, W, p + s, nx);
+    }
+    const bits = (/** @type {number} */ n, /** @type {number} */ o, /** @type {number} */ d) => {
+      let m = 0;
+      for (let t = 0; t <= n; t++) if (used[o + t * d]) m |= 1 << t;
+      return m;
+    };
+    edge[j] = bits(w, 0, 1); edge[j + 1] = bits(w, h * W, 1); edge[j + 2] = bits(h, 0, W); edge[j + 3] = bits(h, w, W);
   }
-  const bits = (/** @type {number} */ n, /** @type {(t: number) => number} */ at) => {
-    let m = 0;
-    for (let t = 0; t <= n; t++) if (used[at(t)]) m |= 1 << t;
-    return m;
-  };
-  const edge = [bits(w, (t) => t), bits(w, (t) => h * W + t), bits(h, (t) => t * W), bits(h, (t) => t * W + w)];
-  return { I, edge };
-}
-
-/**
- * Fill between a side of s cells and the corners on it in between (on: whether its corner t is one): a fan from its
- * first corner over them. @param {number[]} I out @param {number} s @param {(t: number) => boolean} on
- * @param {(t: number) => number} vi the grid's corner at t along it
- */
-function fan(I, s, on, vi) {
-  let prev = -1;
-  for (let t = 1; t < s; t++) {
-    if (!on(t)) continue;
-    if (prev > 0) I.push(vi(0), vi(prev), vi(t));
-    prev = t;
+  /**
+   * Fill between a side of s cells and the corners on it in between: a fan from its first corner over them.
+   * @param {number} s @param {number} o its first corner in used, d on from one to the next @param {number} d
+   * @param {number} v its first corner in the grid, e on from one to the next @param {number} e
+   */
+  // eslint-disable-next-line max-params -- a side, both ways it is numbered
+  fan(s, o, d, v, e) {
+    const { used, I } = this;
+    let prev = -1, n = this.n;
+    for (let t = 1; t < s; t++) {
+      if (!used[o + t * d]) continue;
+      if (prev > 0) { I[n++] = v; I[n++] = v + prev * e; I[n++] = v + t * e; }
+      prev = t;
+    }
+    if (prev > 0) { I[n++] = v; I[n++] = v + prev * e; I[n++] = v + s * e; }
+    this.n = n;
   }
-  if (prev > 0) I.push(vi(0), vi(prev), vi(s));
 }
 
 /**
@@ -169,68 +197,62 @@ export function* gridLodSteps(V, o) {
   const bx = cuts(cx, even[0], even[2], B), by = cuts(ny - 1, even[1], even[3], B), nbx = bx.length - 1, nby = by.length - 1, NB = nbx * nby;
   const L = { nbx, nby, bx, by, nx, kind: new Int8Array(NB), I: new Uint32Array(0), at: new Int32Array(NB * LV * 2), nv: new Uint8Array(NB),
     err: new Float32Array(NB * LV), edge: new Uint32Array(NB * LV * 4), P: new Float32Array(NB * 8) };
-  /** @type {Uint32Array[]} */ const chunks = [];
-  let base = 0;
+  const K = new Work(V, nx, ny, B);
   for (let q = 0; q < nby; q++) {
-    /** @type {number[]} */ const I = [];
-    for (let p = 0; p < nbx; p++) block(L, V, o, q * nbx + p, { I, base });
-    chunks.push(Uint32Array.from(I)); base += I.length;
+    for (let p = 0; p < nbx; p++) block(L, K, o, q * nbx + p);
     yield;
   }
-  L.I = new Uint32Array(base);
-  for (let k = 0, o2 = 0; k < chunks.length; o2 += chunks[k].length, k++) L.I.set(chunks[k], o2);
+  L.I = trim(K.I, K.n);
   return L;
 }
 
 /**
- * One block's levels, into L and out.I. @param {GridLod} L @param {Float32Array} V
- * @param {Parameters<typeof gridLodSteps>[1]} o @param {number} bi @param {{ I: number[], base: number }} out
+ * One block's levels, into L and K.I. @param {GridLod} L @param {Work} K
+ * @param {Parameters<typeof gridLodSteps>[1]} o @param {number} bi
  */
-function block(L, V, o, bi, out) {
-  const { nbx, bx, by, nx, at, err, edge, nv, kind, P } = L, { even, draw, mark, B } = o, I = out.I;
-  const p = bi % nbx, q = (bi - p) / nbx, A = bx[p], Bq = by[q], w = bx[p + 1] - A, h = by[q + 1] - Bq;
-  const box = boxOf(V, nx, [A, Bq, w, h], draw);
-  P.set([out.base + I.length, 0, ...box], bi * 8);
+function block(L, K, o, bi) {
+  const { nbx, bx, by, nx, at, err, edge, nv, kind, P } = L, { even, draw, mark, B } = o;
+  const p = bi % nbx, q = (bi - p) / nbx, A = bx[p], Bq = by[q], w = bx[p + 1] - A, h = by[q + 1] - Bq, blk = [A, Bq, w, h];
+  const box = boxOf(K.V, nx, blk, draw);
+  P.set([K.n, 0, ...box], bi * 8);
   const regular = A >= even[0] && A < even[2] && Bq >= even[1] && Bq < even[3] && w <= B && h <= B;
   if (box[0] === Infinity) { kind[bi] = -1; return; }
   kind[bi] = regular ? 1 : 0;
-  const has = (/** @type {number} */ a, /** @type {number} */ b) => a < A + w && b < Bq + h && draw(a, b);
-  const quad = new Quad(V, nx, [A, Bq, regular ? B : 1], has, mark);
-  let last = '';
+  if (regular) { K.cells(blk, draw); if (!o.full) K.heights(blk, mark); }
+  let lastN = -1, lastErr = -1;
   for (let k = 0; k < (regular && !o.full ? LV : 1); k++) {
     // (a block not on the grid's spacing: its cells one by one)
-    const lv = regular ? quad.level(EPS[k]) : { sq: cellsOf([A, Bq, w, h], draw), err: 0 };
-    const T = triangles(lv.sq, nx, [A, Bq, w, h]), sig = `${T.I.length}|${lv.err}`;
-    if (sig === last) continue; // (no coarser than the one before)
-    last = sig;
-    const j = bi * LV + nv[bi]++;
-    at[j * 2] = out.base + I.length; at[j * 2 + 1] = T.I.length; err[j] = lv.err;
-    edge.set(T.edge, j * 4);
-    for (const x of T.I) I.push(x);
-    if (lv.sq.length === 1) break; // (one square: none coarser)
+    if (regular) K.level(EPS[k]); else K.cellsOf(blk, draw);
+    const n0 = K.n, j = bi * LV + nv[bi];
+    K.triangles(blk, SIDES, 0);
+    if (K.n - n0 === lastN && K.err === lastErr) { K.n = n0; continue; } // (no coarser than the one before)
+    lastN = K.n - n0; lastErr = K.err;
+    nv[bi]++;
+    at[j * 2] = n0; at[j * 2 + 1] = lastN; err[j] = lastErr;
+    edge.set(SIDES, j * 4);
+    if (K.nsq === 1) break; // (one square: none coarser)
   }
   P[bi * 8 + 1] = at[bi * LV * 2 + 1];
 }
-
-/** a block's cells drawn, one by one, as squares from its first cell @param {number[]} blk A, Bq, w, h
- * @param {(a: number, b: number) => boolean} draw */
-function cellsOf(blk, draw) {
-  const [A, Bq, w, h] = blk;
-  /** @type {number[][]} */ const sq = [];
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (draw(A + x, Bq + y)) sq.push([x, y, 1]);
-  return sq;
-}
+/** a level's sides, before it is known to be kept */
+const SIDES = new Uint32Array(4);
 
 /** the box around a block's cells drawn (x0, y0, z0, x1, y1, z1, with the room Mesh.parts has), x0 Infinity if none
  * @param {Float32Array} V @param {number} nx @param {number[]} blk A, Bq, w, h @param {(a: number, b: number) => boolean} draw */
 function boxOf(V, nx, blk, draw) {
   const [A, Bq, w, h] = blk;
   let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
-  for (let b = Bq; b < Bq + h; b++) for (let a = A; a < A + w; a++) {
-    if (!draw(a, b)) continue;
-    for (const c of [b * nx + a, b * nx + a + 1, (b + 1) * nx + a, (b + 1) * nx + a + 1]) {
-      const x = V[c * S], y = V[c * S + 1], z = V[c * S + 2];
-      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+  const one = (/** @type {number} */ c) => {
+    const x = V[c * S], y = V[c * S + 1], z = V[c * S + 2];
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+  };
+  for (let b = Bq; b < Bq + h; b++) {
+    let was = -2; // (the last cell drawn in this row: its right-hand corners are this one's left)
+    for (let a = A; a < A + w; a++) {
+      if (!draw(a, b)) continue;
+      const c = b * nx + a;
+      if (was !== a - 1) { one(c); one(c + nx); }
+      one(c + 1); one(c + nx + 1); was = a;
     }
   }
   return [x0, y0, z0 - 1, x1, y1, z1 + 3];

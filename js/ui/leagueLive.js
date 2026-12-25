@@ -24,6 +24,7 @@ import { whoAmI } from '../net/account.js';
 import { CHECKS, raceCheck } from './quickMulti.js';
 import { netHooks } from './multi.js';
 import { runRace, autoRest } from './raceScreen.js';
+import { runOut } from './runOut.js';
 import { hub, careerScreen, setHubExtra } from './career.js';
 import { autoSync } from './profile.js';
 import { onPage, q, or, BIG, bandPage } from './pageKit.js';
@@ -371,9 +372,9 @@ async function hostLive(app, c, friend) {
     if (Q?.ctrl && !g?.ready) Q.ctrl.auto = true; // their game never got the race: the computer runs for them
     R.live = true; R.league = true;
     const after = () => { S.reopen(); quit(); finishLive(app, c, R, meet); };
-    const onLeave = () => { autoRest(R); R.simulateToEnd(0.25); quit(); finishLive(app, c, R, meet); };
+    const onLeave = () => { autoRest(R); void runOut(app, R).then(() => { quit(); finishLive(app, c, R, meet); }); };
     runRace(app, { race: R, mode: 'player', myTeam: K.myTeamForRace(c, meet).id, multi: netHooks(R, S, { host: true, outLabel: 'Back to your career', onLeave }),
-      onDone: after, continueLabel: 'Back to the team', onQuit: () => { R.simulateToEnd(0.25); after(); } });
+      onDone: after, continueLabel: 'Back to the team', onQuit: () => { void runOut(app, R).then(after); } });
   }
 }
 /** the live race is over: record it in the career, either side @param {App} app @param {Career} c @param {LiveRace} race @param {Meet} meet */
@@ -445,12 +446,13 @@ function soloAfter(app, c, meet) {
   /** @type {LiveRace} */
   const race = K.buildMeet(c, meet);
   if (race.player?.ctrl) race.player.ctrl.auto = true;
-  race.simulateToEnd(0.25);
-  /** @type {{ lines: string[] }} */
-  const out = K.recordMeet(c, race, meet);
-  const st = K.nextWeek(c);
-  K.saveCareer(c);
-  const lines = [{ t: 'The live race was cut short, so your meet was run without them.' }, ...out.lines.map((t) => ({ t }))];
-  if (st === 'season-end') careerScreen(app, c);
-  else backToHub(app, c, meet.name, lines);
+  void runOut(app, race).then(() => {
+    /** @type {{ lines: string[] }} */
+    const out = K.recordMeet(c, race, meet);
+    const st = K.nextWeek(c);
+    K.saveCareer(c);
+    const lines = [{ t: 'The live race was cut short, so your meet was run without them.' }, ...out.lines.map((t) => ({ t }))];
+    if (st === 'season-end') careerScreen(app, c);
+    else backToHub(app, c, meet.name, lines);
+  });
 }

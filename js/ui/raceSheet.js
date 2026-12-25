@@ -2,7 +2,7 @@
 // the briefing, the pause sheet, and the card when you're over the line.
 
 import { speedPicker } from './speedReport.js';
-import { esc, fmtGap, fmtTime, ordinal } from '../util.js';
+import { esc, closeGap, fmtGap, fmtTime, ordinal } from '../util.js';
 import { teamScores } from './screenTypes.js';
 import { shortName } from '../sim/athlete.js';
 import { distLabel } from './results.js';
@@ -12,6 +12,7 @@ import { sound } from '../audio.js';
 import { music } from '../music/index.js';
 import { forecastLines, forecastShort } from '../sim/weather.js';
 import { courseLook } from './look.js';
+import { cutBrief } from './cutHud.js';
 
 /** @typedef {import('./screenTypes.js').Race} Race */
 /** @typedef {import('./screenTypes.js').Runner} Runner */
@@ -42,7 +43,7 @@ export function raceHtml(race, unit, ctrls) {
         ${sound.button()}
       </div>
       <div class="board" id="board">
-        <div class="tabs"><button class="on" data-t="ind">${race.relay ? 'Teams' : 'Individuals'}</button>${Object.keys(race.teams).length > 1 && !race.course.track ? '<button data-t="team">Teams</button>' : ''}</div>
+        <div class="tabs"><button class="on" data-t="ind">${race.relay ? 'Teams' : 'Individuals'}</button>${Object.keys(race.teams).length > 1 && !race.course.track && !race.cuts ? '<button data-t="team">Teams</button>' : ''}</div>
         <div class="rows" id="board-rows"></div>
       </div>
       <div class="ticker" id="ticker"></div>
@@ -167,12 +168,14 @@ export const steerPicker = (cur) => chips('Steering', 'steermode', [['manual', '
 /** Optional live FPS counter in the race HUD. @param {boolean} on */
 export const fpsPicker = (on) => chips('FPS counter', 'fps', [['off', 'Off', 'Hidden'], ['on', 'On', 'Show live FPS and ms']], on ? 'on' : 'off');
 
-/** Your best run here, to race (js/game/ghost.js). @typedef {{ on: boolean, best: number | null }} GhostPick @param {GhostPick} g */
-export const ghostPicker = ({ on, best }) => chips('Ghost', 'ghost', [['off', 'Off', 'Not shown'],
-  ['on', 'On', best == null ? 'Finish here once to set it' : `Race your best here, ${fmtTime(best)}`]], on ? 'on' : 'off');
+/** Your best run here (or your last, on Run it again), to race (js/game/ghost.js). @typedef {{ on: boolean, best: number | null, last?: boolean }} GhostPick @param {GhostPick} g */
+export const ghostPicker = ({ on, best, last = false }) => chips('Ghost', 'ghost', [['off', 'Off', 'Not shown'],
+  ['on', 'On', best == null ? 'Finish here once to set it' : `Race your ${last ? 'last run' : 'best here'}, ${fmtTime(best)}`]], on ? 'on' : 'off');
 
+/** @param {number} s */
+const behindBy = (s) => (s <= 0.09 ? `${closeGap(s)} s` : fmtTime(s));
 /** @param {Race} race @param {Runner} P */
-export const doneHtml = (race, P) => `<div class="card done"><h3><span class="lcd">${ordinal(P.place)}</span> <span class="lcd">${fmtTime(P.time)}</span></h3><p>${P.place === 1 ? 'You won.' : `${fmtTime((P.time ?? 0) - (race.results()[0].r.time ?? 0))} behind the winner.`} ${race.runners.length - race.finishers.length} still running.</p>
+export const doneHtml = (race, P) => `<div class="card done"><h3><span class="lcd">${ordinal(P.place)}</span> <span class="lcd">${fmtTime(P.time)}</span></h3><p>${P.place === 1 ? 'You won.' : `${behindBy((P.time ?? 0) - (race.results()[0].r.time ?? 0))} behind the winner.`} ${race.runners.filter((r) => !r.done).length} still running.</p>
         <div class="btn-row"><button class="btn go" data-o="res">See results</button><button class="btn" data-o="watch">Watch the rest</button></div></div>`;
 
 /** @param {Race} race @param {string} controls the controls section, for a player @param {string | null} [steer] the steering setting, for a player @param {boolean} [showFps] @param {GhostPick | null} [ghost] */
@@ -182,17 +185,17 @@ export const pauseHtml = (race, controls, steer = null, showFps = false, ghost =
 
 /**
  * The start sheet: the race in a header strip, what to know on the left, how to run it on the right.
- * @param {Race} race @param {{ brief: string, how: string, assist: string | null, steer?: string | null, showFps?: boolean, ghost?: GhostPick | null, sim: boolean }} o
+ * @param {Race} race @param {{ brief: string, how: string, assist: string | null, steer?: string | null, showFps?: boolean, ghost?: GhostPick | null, sim: boolean, coach?: string, plan?: string }} o coach: the pick of your coach's place; plan: planning the race
  * assist: the assist picker's choice, for a player; steer: the steering setting, for a player
  */
-export function startHtml(race, { brief, how, assist, steer = null, showFps = false, ghost = null, sim }) {
+export function startHtml(race, { brief, how, assist, steer = null, showFps = false, ghost = null, sim, coach = '', plan = '' }) {
   const note = courseNote(race);
   return `<div class="card sheetc">
       <div class="st-head" style="${courseLook(race.course)}"><h3>${esc(race.course.name)}</h3>
         ${factsRow([['Where', race.course.place], ['Race', `${race.div.label}, ${distLabel(race)}`], ['Starters', race.runners.length], ['Weather', race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`]])}</div>
       <div class="st-body">
-        <div>${brief}${race.forecast || note ? `<div class="st-sec"><h4>Course</h4>${race.forecast ? forecastBlock(race.forecast) : ''}${note}</div>` : ''}</div>
-        <div>${how}<div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${fpsPicker(showFps)}${sound.panel()}${music.panel()}</div></div>
+        <div>${race.cuts ? cutBrief(race) : ''}${brief}${race.forecast || note ? `<div class="st-sec"><h4>Course</h4>${race.forecast ? forecastBlock(race.forecast) : ''}${note}</div>` : ''}${plan}</div>
+        <div>${coach}${how}<div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${fpsPicker(showFps)}${sound.panel()}${music.panel()}</div></div>
       </div>
       <div class="st-foot"><button class="btn go" data-o="go">To the line</button>${sim ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`;
 }
@@ -215,7 +218,7 @@ const STYLE = { front: 'front-runner', pack: 'pack runner', even: 'even pace', k
 const rivalRow = (r) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short ?? '')}</td><td>${best(r.ath.a)}, ${STYLE[r.tactic] ?? 'own race'}</td></tr>`;
 
 /** a career rival, with your record against them @param {Runner} r @param {NonNullable<Race['watch']>[number]} x */
-const watchRow = (r, x) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short ?? '')}</td><td><span class="tag red">${x.w + x.l ? `${x.w}–${x.l}` : 'Rival'}</span> ${esc(x.style)}${x.last ? `<small>${esc(x.last)}</small>` : ''}</td></tr>`;
+const watchRow = (r, x) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short ?? '')}</td><td><span class="tag red">${x.w + x.l ? `${x.w}–${x.l}` : 'Rival'}</span> ${esc(x.style)}${x.last ? `<small>${esc(x.last)}</small>` : ''}${x.said ? `<small class="said">${esc(x.said)}</small>` : ''}</td></tr>`;
 
 /** Your one rival for this race (js/game/raceRival.js) @param {Race} race @param {Runner} r */
 export function rivalBrief(race, r) {

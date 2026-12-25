@@ -1,0 +1,66 @@
+// The sprite workers as the page sees them (js/render/spriteCrew.js), with workers of the test's own: how many, who gets an
+// order, and what happens when one fails or never answers.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+let n = 0, now = 1000;
+/** a crew of its own on a machine of so many cores @param {number | undefined} cores @param {string} [search] */
+async function crew(cores, search = '') {
+  /** @type {any[]} */ const W = [];
+  const G = /** @type {any} */ (globalThis);
+  G.Worker = class { constructor() { this.got = []; this.off = false; W.push(this); } postMessage(/** @type {any} */ m) { if (m.bad) throw new Error('not cloneable'); this.got.push(m); } terminate() { this.off = true; } };
+  G.OffscreenCanvas = class {};
+  G.location = { search, href: 'http://x/' };
+  Object.defineProperty(globalThis, 'navigator', { value: { hardwareConcurrency: cores }, configurable: true });
+  Date.now = () => now;
+  console.warn = () => {};
+  return { W, ...await import(`../js/render/spriteCrew.js?${++n}`) };
+}
+const answer = (/** @type {any} */ w) => { const m = w.got.shift(); w.onmessage({ data: { id: m.id, px: [m.v], pp: null, cut: null } }); };
+
+test('one worker from 4 cores, two only when asked for and from 6, none below 4, where the browser does not say, or in a film', async () => {
+  for (const [cores, want, search] of /** @type {[number | undefined, number, string?][]} */ ([[2, 0], [undefined, 0], [4, 1], [16, 1], [5, 1, '?twocrew=1'], [6, 2, '?twocrew=1'], [16, 2, '?twocrew=1'], [16, 0, '?noworker'], [16, 0, '?film'], [16, 1, '?film&worker']])) {
+    const c = await crew(cores, search);
+    assert.equal(c.W.length, 0, 'none before one is asked for');
+    assert.equal(c.crewOn(), want > 0); assert.equal(c.W.length, want, `${cores} cores ${search ?? ''}`);
+    assert.equal(c.crewRoom(), 96 * want);
+  }
+});
+
+test('an order goes to the worker with the least to do, and each is answered once', async () => {
+  const c = await crew(8, '?twocrew=1'), out = /** @type {number[]} */ ([]);
+  for (let v = 0; v < 6; v++) assert.ok(c.crewMake({ v }, (/** @type {any} */ a) => out.push(a.px[0])));
+  assert.deepEqual(c.W.map((w) => w.got.length), [3, 3]);
+  answer(c.W[1]); answer(c.W[1]);
+  c.crewMake({ v: 6 }, () => {}); c.crewMake({ v: 7 }, () => {});
+  assert.deepEqual(c.W.map((w) => w.got.length), [3, 3], 'to the one that had sent two back');
+  assert.deepEqual(out, [1, 3]);
+  assert.equal(c.crewMake({ bad: true }, () => assert.fail('never sent')), false);
+});
+
+test('one fails: what it had is given back and the other carries on; both fail: none, and none started again', async () => {
+  const c = await crew(8, '?twocrew=1'), back = /** @type {any[]} */ ([]);
+  for (let v = 0; v < 4; v++) c.crewMake({ v }, (/** @type {any} */ a) => back.push([v, a && a.px[0]]));
+  c.W[0].onerror({ message: 'broken' });
+  assert.deepEqual(back, [[0, null], [2, null]]); assert.ok(c.W[0].off && !c.W[1].off);
+  assert.ok(c.crewOn()); assert.equal(c.crewRoom(), 96);
+  answer(c.W[1]); assert.deepEqual(back[2], [1, 1]);
+  c.crewMake({ v: 9 }, () => {}); assert.equal(c.W[1].got.length, 2);
+  c.W[1].onerror({ message: 'broken' });
+  assert.deepEqual(back[3], [3, null]);
+  assert.equal(c.crewOn(), false); assert.equal(c.crewRoom(), 0); assert.equal(c.crewMake({ v: 1 }, () => {}), false);
+  assert.equal(c.W.length, 2);
+});
+
+test('one that never answers is let go after 8 seconds of frames; one that is only slow, idle or in the background is not', async () => {
+  const c = await crew(8, '?twocrew=1'), back = /** @type {any[]} */ ([]);
+  c.crewMake({ v: 0 }, (/** @type {any} */ a) => back.push(a)); c.crewMake({ v: 1 }, () => {});
+  const frames = (/** @type {number} */ k, ms = 16) => { for (let i = 0; i < k; i++) { now += ms; c.crewLook(); } };
+  now += 60000; frames(10); assert.equal(c.crewRoom(), 192, 'a minute in the background, then drawn again');
+  answer(c.W[1]); frames(300); // (the second has nothing to do from here)
+  assert.deepEqual(back, [null]); assert.ok(c.W[0].off); assert.equal(c.crewRoom(), 96);
+  frames(2000); assert.equal(c.crewRoom(), 96, 'idle is not silent');
+  c.crewMake({ v: 2 }, () => {}); c.crewMake({ v: 3 }, () => {});
+  frames(400); answer(c.W[1]); frames(400);
+  assert.equal(c.crewRoom(), 96, 'slow, but it answers');
+});

@@ -11,7 +11,7 @@ import { placeLandmarks } from './landmarks.js';
 import { standAt, standKind, across, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
 import {
   drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, sideTreeList, sideCrowd, sideFurniture,
-  sideCourseItems, sideNear, isXc,
+  sideCourseItems, sideNear, isXc, treeTall, treesAhead,
 } from './sideScenery.js';
 import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
 import { figuresOf } from '../sim/relay.js';
@@ -19,6 +19,7 @@ import { pxFieldSide, pxCourseSide, bandFill, pxLine } from './pixelGround.js';
 import { sunIn, easeTo } from './skyEase.js';
 import { AUTUMN, disc, poly, polyline } from './backdrop.js';
 import { drawFeatures } from './sideFeatures.js';
+import { sideGates } from './cutGate.js';
 import { mtsacEdge } from './mtsacProps.js';
 import { sideMapGround, sideBuildings } from './sideAerial.js';
 
@@ -53,6 +54,7 @@ export function drawSide(sc, ctx, s0, s1, dt) {
   if (isXc(sc)) sideShadows(sc, ctx, s0, s1);
   drawWet(sc, ctx, s0, s1);
   drawFeatures(sc, ctx, s0, s1, 'back');
+  sideGates(sc, ctx, s0, s1, 'back');
   drawRunners(sc, ctx, s0, s1, dt);
   // the front shoulder: a soft bank of grass below the course edge, and the near tape
   if (!sc.course.track) {
@@ -64,6 +66,7 @@ export function drawSide(sc, ctx, s0, s1, dt) {
   }
   drawTape(sc, ctx, [s0, s1], (s) => (sc.onBridge(s, 2) ? null : -0.25), false);
   drawFeatures(sc, ctx, s0, s1, 'front');
+  sideGates(sc, ctx, s0, s1, 'front');
   foreground(sc, ctx, s0, s1);
 }
 
@@ -255,17 +258,31 @@ function ground(sc, ctx, s0, s1) {
   if (!sc.pixel) grass(sc, ctx, s0, s1); // (the pixel style has its own tufts)
 }
 
-/** Where a cross country course finishes on a track: the infield's mown turf beyond it, the gray apron before it.
+/** Where a cross country course is on a track: the infield's mown turf beyond it and the far side of the oval across it (as in a
+ * track race: trackScenery.js's sideFar), the gray apron before it.
  * @param {Scene} sc @param {Ctx} ctx @param {number} s0 @param {number} s1 */
 function xcTrackGround(sc, ctx, s0, s1) {
+  const far = new Path2D(), marks = new Path2D(); // (its surface and lines across the infield, each one fill)
+  let any = false;
   const tr = sc.track, D = tr.D, top = sc.topDepth;
   for (let m = Math.floor(s0) - 1; m < s1 + 1; m++) {
     if (tr.terr[tr.idx(clamp(m, 0, D))] !== 'track') continue;
     const w0 = tr.widthAt(clamp(m, 0, D)), w1 = tr.widthAt(clamp(m + 1, 0, D)), x0 = sc.sx(m) - 0.5, x1 = sc.sx(m + 1) + 0.5;
     const stripe = Math.floor(m / 6) % 2 ? '#4f8436' : '#4a7c34';
     poly(ctx, stripe, x0, sc.ly(m, w0 + 0.2), x1, sc.ly(m + 1, w1 + 0.2), x1, sc.ly(m + 1, top), x0, sc.ly(m, top));
+    // the far side: a share of what turf the picture has room for (this camera sees only a few meters past the course)
+    const k0 = sc.ly(m, w0), k1 = sc.ly(m + 1, w1), h0 = k0 - sc.gy(m) + top * sc.dpm, h1 = k1 - sc.gy(m + 1) + top * sc.dpm;
+    const band = (/** @type {Path2D} */ P, /** @type {number} */ f0, /** @type {number} */ f1, px = 0) => {
+      P.moveTo(x0, k0 - h0 * f0); P.lineTo(x1, k1 - h1 * f0); P.lineTo(x1, k1 - h1 * f1 - px); P.lineTo(x0, k0 - h0 * f1 - px); P.closePath();
+    };
+    band(far, 0.62, 0.92);
+    for (const f of [0.62, 0.77, 0.92]) band(marks, f, f, f < 0.7 ? 1.5 : 1);
+    any = true;
     poly(ctx, '#9a9b96', x0, sc.ly(m, -12), x1, sc.ly(m + 1, -12), x1, sc.ly(m + 1, -0.2), x0, sc.ly(m, -0.2));
   }
+  if (!any) return;
+  ctx.fillStyle = '#b05a40'; ctx.fill(far);
+  ctx.fillStyle = '#ddd6cc'; ctx.fill(marks);
 }
 
 /** rough-grass strokes beyond the tapes @param {Scene} sc @param {Ctx} ctx @param {number} s0 @param {number} s1 */
@@ -289,24 +306,16 @@ function grass(sc, ctx, s0, s1) {
 /** trees, the crowd and the furniture behind the course, then the far tape
  * @param {Scene} sc @param {Ctx} ctx @param {number} s0 @param {number} s1 */
 function backObjects(sc, ctx, s0, s1) {
-  const tr = sc.track, D = tr.D, ppm = sc.ppm;
+  const tr = sc.track, D = tr.D;
   /** @type {BackItem[]} */
   const items = [];
   if (isXc(sc)) { items.push(...sideTreeList(sc, s0, s1)); sideCrowd(sc, s0, s1, items); sideFurniture(sc, s0, s1,
-    items); items.push(...sideBuildings(sc, s0, s1)); sideCoach(sc, s0, s1, items); }
+    items); items.push(...sideBuildings(sc, s0, s1)); sideCoach(sc, s0, s1, items); treesAhead(sc, s1); }
   items.sort((a, b) => b.d - a.d);
   for (const it of items) {
     const x = sc.sx(it.s), y = sc.ly(it.s, it.d), dsc = sc.depthScale(sc.vd(it.s, it.d));
     if ('draw' in it) { if (x > -sc.W * 0.3 && x < sc.W * 1.3) it.draw(sc, ctx, x, y, dsc, it); continue; }
-    // in the open a tree is never taller than the picture above its foot: cut off by the top of
-    // the frame, tall palms and eucalyptus left only their trunks standing there like towers
-    // (the title screen's picture is shorter still). The woods keep their canopy overhead.
-    const spr = it.spr;
-    let hpx = it.h * ppm * dsc;
-    // (capped by the picture's height alone: capped by how far below the top its foot stood, a tree grew and shrank
-    // as the land under it rose and fell past the lens)
-    if (!it.woods) hpx = Math.min(hpx, (sc.H - sc.insetBottom) * 0.62);
-    const wpx = hpx * spr.width / spr.height;
+    const spr = it.spr, hpx = treeTall(sc, it), wpx = hpx * spr.width / spr.height;
     if (x + wpx < 0 || x - wpx > sc.W) continue;
     ctx.fillStyle = 'rgba(20,25,15,0.12)';
     ctx.beginPath(); ctx.ellipse(x - sc.sunDir * hpx * 0.1, y, wpx * 0.3, Math.max(2, wpx * 0.04), 0, 0, TAU);
@@ -512,13 +521,13 @@ function drawCourse(sc, ctx, s0, s1) {
 /** The lane lines of a track a cross country course finishes on, and the white curb inside lane one (the far edge).
  * @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b */
 function xcTrackLanes(sc, ctx, a, b) {
-  const tr = sc.track, D = tr.D;
+  const tr = sc.track, D = tr.D, LANES = sc.course.oval400?.lanes ?? 8;
   for (let m = a; m < b; m++) {
     const i = tr.idx(clamp(m, 0, D)), j = tr.idx(clamp(m + 1, 0, D));
     if (tr.terr[i] !== 'track' || tr.terr[j] !== 'track') continue;
     const w0 = tr.widthAt(clamp(m, 0, D)), w1 = tr.widthAt(clamp(m + 1, 0, D)), x0 = sc.sx(m) - 0.5, x1 = sc.sx(m + 1) + 0.5;
-    for (let k = 0; k <= 8; k++) {
-      const l0 = (w0 * k) / 8, l1 = (w1 * k) / 8, t = k === 8 ? 0.12 : 0.05;
+    for (let k = 0; k <= LANES; k++) {
+      const l0 = (w0 * k) / LANES, l1 = (w1 * k) / LANES, t = k === LANES ? 0.12 : 0.05;
       poly(ctx, '#f1ede3', x0, sc.ly(m, l0 - t), x1, sc.ly(m + 1, l1 - t), x1, sc.ly(m + 1, l1 + t), x0, sc.ly(m, l0 + t));
     }
   }
@@ -684,28 +693,31 @@ function motion(sc, r, dt) {
   const race = sc.race, tr = sc.track, intensity = r.vEq / r.ph.cs, walk = r.done && r.v < 2.6;
   const g = tr.grade[tr.idx(clamp(r.s, 0, tr.D))], cad = walk ? 0.9 : 0.55 + r.v * 0.18 + clamp(g, 0, 0.2) * 1.6;
   if (r.v > 0.05 || !race.t) sc.stride(r, dt * cad * TAU * Math.min(sc.timeScale, 2.5) * (r.v > 0.05 ? 1 : 0));
-  const lean = walk ? 0.03 : 0.12 + clamp(g * 2.6, -0.12, 0.34) + (intensity > 1.2 ? 0.05 : 0) - (r.bonk ? 0.05 : 0);
+  const leanOn = (/** @type {number} */ gr) => (walk ? 0.03 : 0.12 + clamp(gr * 2.6, -0.12, 0.34) + (intensity > 1.2 ? 0.05 : 0) - (r.bonk ? 0.05 : 0));
+  const lean = leanOn(g), go = r.v * sc.timeScale * dt; // (how they'll lean n frames on, by the slope there)
+  const leanIn = (/** @type {number} */ n) => leanOn(tr.grade[tr.idx(clamp(r.s + go * n, 0, tr.D))]);
   const jp = race.steeple ? jumpPose(race, r) : null; // over a barrier, or into the water
   if (jp) splashFx(sc, r, jp);
-  return { intensity, walk, lean, hop: jp ? jp.h : hayHop(sc.hays, r.s), jp, bonk: r.bonk && !r.done };
+  return { intensity, walk, lean, leanIn, hop: jp ? jp.h : hayHop(sc.hays, r.s), jp, bonk: r.bonk && !r.done };
 }
 
 /** @param {Scene} sc @param {Ctx} ctx @param {Drawn} r @param {number} dt */
 function runner(sc, ctx, r, dt) {
   const race = sc.race, dep = r.dep ?? 0, x = sc.sx(r.s), y = sc.ly(r.s, dep), look = r.ath.look;
-  const kpx = sc.ppm * sc.depthScale(sc.vd(r.s, dep)), { intensity, walk, lean, hop, jp, bonk } = motion(sc, r, dt);
+  const kpx = sc.ppm * sc.depthScale(sc.vd(r.s, dep)), { intensity, walk, lean, leanIn, hop, jp, bonk } = motion(sc, r, dt);
   if (r === sc.ghost) ctx.globalAlpha = GHOST_A; else ring(sc, ctx, r, [x, y], kpx);
-  const pose = jumpLegs(computePose(r.phase, { height: look.height, gait: look.gait, arm: look.arm, intensity, lean,
+  // (worked out only for a runner drawn plainly or in an unusual pose: nearly all are sprites already made)
+  const pose = () => jumpLegs(computePose(r.phase, { height: look.height, gait: look.gait, arm: look.arm, intensity, lean,
     bonk, walk }), jp);
   const down = fallAmount(r, race.t), dx = x + down * 0.35 * kpx, dy = y - hop * kpx, gloves = sc.cold;
   const dip = !down && r.lean ? r.lean * (r.done ? clamp(1 - (race.t - (r.time ?? 0)) / 0.6, 0, 1) : 1) : 0;
   // the pixel style: a baked sprite (pixelPeople.js)
-  const o = { phase: r.phase, intensity, lean, bonk, walk, gloves, jp, down, dip };
-  if (!(sc.pixel && sc.pp?.side(ctx, r, dx, dy, kpx, o, () => pose))) {
+  const o = { phase: r.phase, intensity, lean, leanIn, bonk, walk, gloves, jp, down, dip };
+  if (!(sc.pixel && sc.pp?.side(ctx, r, dx, dy, kpx, o, pose))) {
     ctx.save(); ctx.translate(dx, dy); ctx.scale(kpx, -kpx);
     if (down) { ctx.translate(0, -0.06 * down); ctx.rotate(-down * 1.45); } // face first, then up through a kneel
     else if (dip > 0) ctx.rotate(-dip * 0.95); // the dip: chest at the line
-    drawRunnerFigure(ctx, pose, look, kitFor(r.team), { gloves, phase: r.phase, noBib: kpx < 14, baton: r.baton });
+    drawRunnerFigure(ctx, pose(), look, kitFor(r.team), { gloves, phase: r.phase, noBib: kpx < 14, baton: r.baton });
     ctx.restore();
   }
   if (r === sc.ghost) ctx.globalAlpha = 1;
