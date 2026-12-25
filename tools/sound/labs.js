@@ -1,6 +1,7 @@
 // Ideas for the race's sound that aren't in the game: rec.cjs --lab name plays one over the real race in place of what
 // the game has, so the two can be heard side by side. Nothing here is loaded by the game.
 import * as M from './make.js';
+import { Kit, Near } from './kit.js';
 import { H1 } from '../../js/render/sideView.js';
 
 const clamp = (/** @type {number} */ x, /** @type {number} */ a, /** @type {number} */ b) => Math.max(a, Math.min(b, x));
@@ -11,7 +12,7 @@ function desk({ race, ac, B, D }) {
   const rnd = M.rngOf(77), many = (/** @type {number} */ n, /** @type {() => Float32Array} */ f) => Array.from({ length: n }, () => buf([f()]));
   const buf = (/** @type {Float32Array[]} */ xs) => { const b = ac.createBuffer(xs.length, xs[0].length, M.RATE); xs.forEach((x, i) => b.getChannelData(i).set(x)); return b; };
   const kinds = [...new Set(/** @type {string[]} */ ([...race.track.terr].map((t) => (t in KIND ? KIND[t] : t))))];
-  const feet = Object.fromEntries(kinds.map((k) => [k, many(8, () => M.footfall(k, rnd))]));
+  const feet = Object.fromEntries(kinds.map((k) => [k, many(8, () => scale(M.footfall(k, rnd), 0.8 + rnd() * 0.4))]));
   const gain = (v, to) => { const g = ac.createGain(); g.gain.value = v; g.connect(to); return g; };
   const main = gain(1, B.amb), ev = gain(1, D.ev);
   /** a channel: how loud, how dull, how far left or right; made once, used again */
@@ -20,7 +21,7 @@ function desk({ race, ac, B, D }) {
   const loop = (b, to, off = 0) => { const s = ac.createBufferSource(); s.buffer = b; s.loop = true; s.connect(to); s.start(0, off); return s; };
   const to = (param, v, tc = 0.08) => param.setTargetAtTime(v, ac.currentTime, tc);
   const mute = (...gs) => { for (const g of gs) { if (g === 'events') { for (const x of D.evGame ?? []) x.disconnect(); } else B.mix[g].gain.value = 0; } };
-  return { rnd, buf, many, feet, kinds, gain, main, ev, strip, play, loop, to, mute };
+  return { kit: new Kit(ac), rnd, buf, many, feet, kinds, gain, main, ev, strip, play, loop, to, mute };
 }
 /** @type {Record<string, string>} */ const KIND = {};
 /** what's underfoot at s @param {any} race @param {number} s */
@@ -28,35 +29,15 @@ const under = (race, s) => { const tr = race.track, i = tr.idx(clamp(s, 0, race.
 
 /** the runners around you: the nearest eight each a channel of their own, stepping when their own feet land, from where they are.
  * One who comes up from behind has their breath heard too @param {any} u @param {any} K @param {{ vol?: number }} [o] */
-function pack({ race, ac, B }, K, { vol = 1 } = {}) {
-  const N = 8, S = Array.from({ length: N }, () => K.strip()), breaths = K.many(6, () => breathOut(K.rnd));
-  return (u) => {
-    const f = u.focus, near = [];
-    for (const r of race.runners) {
-      if (r === f || r.done || r.v < 0.5) continue;
-      const ds = r.s - f.s; if (ds > 14 || ds < -14) continue;
-      const dl = r.l - f.l, d = Math.hypot(ds, dl), closing = ds < 0 ? clamp((r.v - f.v) / 0.4, 0, 1) : 0;
-      near.push({ r, ds, dl, d, closing, key: d - closing * 4 - (ds < 0 ? 1 : 0) });
-    }
-    near.sort((a, b) => a.key - b.key); near.length = Math.min(near.length, N);
-    const want = new Map(near.map((n) => [n.r, n]));
-    for (const s of S) if (s.who && !want.has(s.who)) { s.who = null; K.to(s.g.gain, 0, 0.05); }
-    for (const n of near) {
-      let s = S.find((x) => x.who === n.r); const fresh = !s;
-      if (!s) { s = S.find((x) => !x.who); if (!s) continue; s.who = n.r; s.half = Math.floor(n.r.phase / Math.PI); s.n = 0; }
-      // someone level with you is right at your shoulder: hard over; far ahead or behind they come in to the middle
-      const pan = clamp(n.dl / Math.hypot(n.dl, n.ds * 0.45, 0.7), -1, 1) * 0.92, back = n.ds < -0.5;
-      const v = vol * 0.5 * (1 + 0.5 * n.closing) / (1 + (n.d / 2.6) ** 1.6), cut = back ? 5200 / (1 + -n.ds / 5) : 15000 / (1 + n.ds / 9);
-      if (fresh) { s.g.gain.setValueAtTime(v, ac.currentTime); s.p.pan.setValueAtTime(pan, ac.currentTime); s.f.frequency.setValueAtTime(cut, ac.currentTime); } else { K.to(s.g.gain, v); K.to(s.p.pan, pan); K.to(s.f.frequency, cut); }
-      const half = Math.floor(n.r.phase / Math.PI);
-      if (half === s.half) continue;
-      s.half = half; s.n++;
-      const bank = K.feet[under(race, n.r.s)] ?? Object.values(K.feet)[0];
-      K.play(bank[Math.floor(K.rnd() * bank.length)], s.g, { v: 0.8 + K.rnd() * 0.4, rate: 0.92 + ((n.r.idx * 37) % 17) / 100 });
-      if (n.d < 5 && back && s.n % 4 === 0) K.play(breaths[n.r.idx % 6], s.g, { v: 0.55, rate: 0.95 + ((n.r.idx * 13) % 11) / 100 });
-    }
-  };
+function pack({ race }, K, { vol = 1 } = {}) {
+  const near = new Near(K.kit, K.main, { vol: 0.5 * vol }), breaths = K.many(6, () => scale(breathOut(K.rnd), 0.55));
+  return (u) => near.frame(race, u.focus, u.dt, (r, s) => {
+    const bank = K.feet[under(race, r.s)] ?? Object.values(K.feet)[0];
+    K.kit.play(bank[Math.floor(K.rnd() * bank.length)], s.g, 0.92 + ((r.idx * 37) % 17) / 100);
+    if (s.near && s.back && s.n % 4 === 0) K.kit.play(breaths[r.idx % 6], s.g, 0.95 + ((r.idx * 13) % 11) / 100);
+  });
 }
+const scale = (/** @type {Float32Array} */ x, /** @type {number} */ k) => { for (let i = 0; i < x.length; i++) x[i] *= k; return x; };
 /** a runner's breath out, heard from close by @param {M.Rnd} rnd */
 function breathOut(rnd) {
   const n = Math.floor(M.RATE * 0.5), mk = (f, q, v) => { const x = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / n; x[i] = (rnd() * 2 - 1) * v * Math.min(1, t / 0.12) * (1 - t) ** 1.8; } return M.filter(x, 'bp', f, q); };
@@ -67,13 +48,13 @@ function breathOut(rnd) {
 /** all the feet you can't pick out: as many as are near, as fast as they're going @param {any} u @param {any} K @param {number} vol */
 function herds({ race }, K, vol) {
   const H = {}; for (const k of K.kinds) { const g = K.gain(0, K.main); K.loop(K.buf(M.herd(k, K.rnd, { secs: 5, perSec: 420 })), g); H[k] = g; }
-  let t = 0;
+  let t = 1; const by = new Float64Array(K.kinds.length);
   return (u) => {
-    if ((t += u.dt) < 0.1) return; t = 0;
-    const f = u.focus, by = {};
-    for (const r of race.runners) { if (r.v < 0.4 || r.done) continue; const ds = r.s - f.s, w = clamp(r.v / 5, 0, 1.2) / (1 + (ds / (ds > 0 ? 16 : 11)) ** 2), k = under(race, r.s); by[k] = (by[k] ?? 0) + w; }
+    if ((t += u.dt) < 0.2) return; t = 0; by.fill(0);
+    const f = u.focus;
+    for (const r of race.runners) { if (r.v < 0.4 || r.done) continue; const ds = r.s - f.s; if (ds > 90 || ds < -60) continue; const q = ds / (ds > 0 ? 16 : 11), i = K.kinds.indexOf(under(race, r.s)); if (i >= 0) by[i] += Math.min(1.2, r.v / 5) / (1 + q * q); }
     // (as loud as the square root of how many: twice the feet is 3 dB)
-    for (const k of K.kinds) K.to(H[k].gain, vol * Math.sqrt(Math.max(0, (by[k] ?? 0) - 5) / 140), 0.25);
+    K.kinds.forEach((k, i) => K.to(H[k].gain, vol * Math.sqrt(Math.max(0, by[i] - 5) / 140), 0.25));
   };
 }
 
