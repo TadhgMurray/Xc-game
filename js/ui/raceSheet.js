@@ -182,17 +182,17 @@ export const pauseHtml = (race, controls, steer = null, showFps = false, ghost =
 
 /**
  * The start sheet: the race in a header strip, what to know on the left, how to run it on the right.
- * @param {Race} race @param {{ brief: string, how: string, assist: string | null, steer?: string | null, showFps?: boolean, ghost?: GhostPick | null, sim: boolean }} o
+ * @param {Race} race @param {{ brief: string, how: string, assist: string | null, steer?: string | null, showFps?: boolean, ghost?: GhostPick | null, sim: boolean, coach?: string, plan?: string }} o coach: the pick of your coach's place; plan: planning the race
  * assist: the assist picker's choice, for a player; steer: the steering setting, for a player
  */
-export function startHtml(race, { brief, how, assist, steer = null, showFps = false, ghost = null, sim }) {
+export function startHtml(race, { brief, how, assist, steer = null, showFps = false, ghost = null, sim, coach = '', plan = '' }) {
   const note = courseNote(race);
   return `<div class="card sheetc">
       <div class="st-head" style="${courseLook(race.course)}"><h3>${esc(race.course.name)}</h3>
         ${factsRow([['Where', race.course.place], ['Race', `${race.div.label}, ${distLabel(race)}`], ['Starters', race.runners.length], ['Weather', race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`]])}</div>
       <div class="st-body">
-        <div>${brief}${race.forecast || note ? `<div class="st-sec"><h4>Course</h4>${race.forecast ? forecastBlock(race.forecast) : ''}${note}</div>` : ''}</div>
-        <div>${how}<div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${fpsPicker(showFps)}${sound.panel()}${music.panel()}</div></div>
+        <div>${brief}${race.forecast || note ? `<div class="st-sec"><h4>Course</h4>${race.forecast ? forecastBlock(race.forecast) : ''}${note}</div>` : ''}${plan}</div>
+        <div>${coach}${how}<div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${fpsPicker(showFps)}${sound.panel()}${music.panel()}</div></div>
       </div>
       <div class="st-foot"><button class="btn go" data-o="go">To the line</button>${sim ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`;
 }
@@ -215,7 +215,7 @@ const STYLE = { front: 'front-runner', pack: 'pack runner', even: 'even pace', k
 const rivalRow = (r) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short ?? '')}</td><td>${best(r.ath.a)}, ${STYLE[r.tactic] ?? 'own race'}</td></tr>`;
 
 /** a career rival, with your record against them @param {Runner} r @param {NonNullable<Race['watch']>[number]} x */
-const watchRow = (r, x) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short ?? '')}</td><td><span class="tag red">${x.w + x.l ? `${x.w}–${x.l}` : 'Rival'}</span> ${esc(x.style)}${x.last ? `<small>${esc(x.last)}</small>` : ''}</td></tr>`;
+const watchRow = (r, x) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short ?? '')}</td><td><span class="tag red">${x.w + x.l ? `${x.w}–${x.l}` : 'Rival'}</span> ${esc(x.style)}${x.last ? `<small>${esc(x.last)}</small>` : ''}${x.said ? `<small class="said">${esc(x.said)}</small>` : ''}</td></tr>`;
 
 /** Your one rival for this race (js/game/raceRival.js) @param {Race} race @param {Runner} r */
 export function rivalBrief(race, r) {

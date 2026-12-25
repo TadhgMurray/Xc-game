@@ -18,6 +18,8 @@ import { bandPage, tableHtml } from './pageKit.js';
 import { breakdown, debrief } from '../sim/moments.js';
 import { shoutLines } from '../sim/coachSpot.js';
 import { copyLine } from './copyLine.js';
+import { chuteHtml, chuteClicks } from './chute.js';
+import { decided, decidedText } from '../game/replay.js';
 import { teamStandings, TRACK_POINTS } from '../game/multi.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
@@ -28,7 +30,7 @@ import { teamStandings, TRACK_POINTS } from '../game/multi.js';
 /** @typedef {import('./screenTypes.js').Ratings} Ratings */
 /**
  * @typedef {{ mode?: string, myTeam?: string | null, focusId?: string | null, onContinue?: (race: Race) => void,
- *   continueLabel?: string, notes?: Line[], again?: Again }} ResultsOpts notes: the race screen's own lines (your ghost)
+ *   continueLabel?: string, notes?: Line[], again?: Again, tape?: import('../game/replay.js').Tape | null, chute?: import('./chute.js').Word | null }} ResultsOpts notes: the race screen's own lines (your ghost); tape: the end of it, to replay; chute: a word with a rival
  * @typedef {{ same: () => void, fresh?: () => void, share?: () => string, note?: () => string, ghost: boolean }} Again the same race again (ghost: your
  * last run in it), or a new one like it; the race of the day has a line to copy (share) and says what counted (note) instead
  */
@@ -318,9 +320,11 @@ export const raceTitle = (race) => race.meetName || race.course.name;
 /** @param {App} app @param {Race} race @param {ResultsOpts} [o] */
 export function showResults(app, race, o = {}) {
   if (race.relay) { showRelayResults(app, race, o); return; }
-  const S = sheetOf(race, o), recs = [...recLines(S, o.mode), ...(o.notes ?? [])], photo = photoGroup(race);
+  const S = sheetOf(race, o), recs = [...recLines(S, o.mode), ...(o.notes ?? [])], photo = photoGroup(race), tape = o.tape, move = tape ? decided(tape) : null;
   const head = `${factsRow([['Course', race.course.name], ['Where', race.course.place], ['Race', `${race.div.short} ${distLabel(race)}`], ['Finishers', S.res.length], ['Weather', weatherText(race)]])}${S.rr ? `<p class="rate-note">${rateNote(race, S.rr)}</p>` : ''}`;
   const body = `${hero(S)}
+    ${o.chute ? chuteHtml(o.chute) : ''}
+    ${tape && move ? `<div class="rp-offer"><p><b>${move.won + move.lost ? 'The move that decided it' : 'The finish'}</b> ${esc(decidedText(tape, move))}</p><button class="btn" id="res-replay">Watch it</button></div>` : ''}
     ${photo ? `<div class="photo-finish"><h3 style="font-size:26px;margin-bottom:10px">Photo finish</h3><canvas id="photo"></canvas><p class="muted">${esc(photoCaption(photo))}</p></div>` : ''}
     ${recs.length ? `<div class="rec-lines">${recs.map((x) => `<p class="${x.k === 'good' ? 'good' : ''}">${esc(x.t)}</p>`).join('')}</div>` : ''}
     ${whereHtml(S)}
@@ -329,6 +333,8 @@ export function showResults(app, race, o = {}) {
     <div class="btn-row">${goHtml('res-go2', S.label, o.again)}</div>`;
   bandPage(app, { title: esc(raceTitle(race)), head, body, style: 'display:grid;gap:34px', bandStyle: courseLook(race.course) });
   continueButtons(app, race, o.onContinue, o.again);
+  if (o.chute) chuteClicks(o.chute);
+  if (tape && move) $('#res-replay').onclick = () => { void import('./replay.js').then((m) => m.openReplay($('#scr-page'), tape, move, S.myTeam)); };
   drawSplits($('#splits'), S.focus, S.W, unit(race));
   if (photo) drawPhotoFinish($canvas('#photo'), race, photo);
 }

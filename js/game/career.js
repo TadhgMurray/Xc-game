@@ -192,6 +192,7 @@ export * from './careerMeet.js';
  * @property {LogLine[]} log
  * @property {Record<string, import('./rivals.js').H2H | undefined>} h2h
  * @property {Rival[]} rivals
+ * @property {import('./chute.js').Spoken} [chute] what you've said in the finish chute this season
  * @property {Rival[]} exRivals
  * @property {{s:number, w:number, t?:1, i?:1, fit:number, fat:number, f:number}[]} formHist
  * @property {string[]} news

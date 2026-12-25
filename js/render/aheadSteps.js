@@ -43,7 +43,9 @@ export function* aheadSteps(course, D, n) {
   yield* v.builtSteps();
   Object.assign(made, news());
   if (!v.gnd) return;
-  yield* gl.treeJob();
+  // (not where there is a photograph: the trees are colored from it, and drawn small for them it would be drawn by a shade
+  // differently for the ground's own color after: GroundGL.photoTint)
+  if (!lidarOf(course.id)?.photo) yield* gl.treeJob();
   // what is built there, as meshes (last: the workers' jobs are longer)
   const L = v.structs ?? [];
   if (L.length) made.structM = { n: L.length, M: [yield* meshOfSteps(L, false), yield* meshOfSteps(L, true)] };

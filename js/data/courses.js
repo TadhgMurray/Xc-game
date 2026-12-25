@@ -55,7 +55,8 @@ export const TRACK_EVENTS = {
 /** @param {number} D */
 export function xcDist(D) {
   if (D % 1000 === 0) return `${D / 1000}K`;
-  const mi = D / 1609.344, r = Math.round(mi * 100) / 100;
+  // (a course laid out in miles: 2.5, 3 or Crystal Springs' 2.95. Any hundredth had Plouay's 10,010 m as 6.22 mi)
+  const mi = D / 1609.344, r = Math.round(mi * 20) / 20;
   if (Math.abs(mi - r) < 0.001) return `${r} mi`;
   return `${(D / 1000).toFixed(2)} km`;
 }
