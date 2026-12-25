@@ -332,7 +332,7 @@ const roomOn = (st) => {
 /** a guillotine race (sim/guillotine.js) @param {QuickState} st */
 export const cutsOn = (st) => st.rules === 'cuts' && roomOn(st) > 0;
 /** the nations a pro track field is picked from */
-const NATIONS = 14;
+export const NATIONS = 14;
 /** what the rules come to with this field @param {QuickState} st @param {Field} f */
 const cutsHint = (st, f) => {
   const { tier } = DIVS[st.div], trk = st.kind === 'track', me = st.role === 'race' ? st.players : 0;

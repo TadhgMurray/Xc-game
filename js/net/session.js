@@ -60,6 +60,8 @@ import { PROTO, TOPICS, cleanPlayer, cleanLobby, cleanSetup, cleanName, cleanCha
  *   manual?: boolean }} SessionOpts */
 
 const T = TOPICS;
+/** no chat while a race is on, but for a guillotine race: those out of it have the rest to watch @param {{ ph: string, setup: Setup } | null} L */
+export const noChat = (L) => L?.ph === 'race' && !L.setup.cuts;
 // HELLO_MS: how often each side speaks. GONE_MS: a racer this quiet goes on auto-pace.
 // HOST_GONE_MS: a host this quiet has gone. LOBBY_DROP_MS: a guest this quiet leaves the lobby.
 export const HELLO_MS = 1000, GONE_MS = 5000, HOST_GONE_MS = 6500, LOBBY_DROP_MS = 9000;
@@ -240,12 +242,12 @@ export class HostSession extends Session {
     const had = this.players.get(p.pid), now = this.now(), racing = this.lobby.ph === 'race';
     if (had) this.measure(had, d, now);
     else if (this.players.size >= MAX_ONLINE || racing) { if (racing) this._needFull = true; return; }
-    if (had && racing) { had.seen = now; this.back(p.pid); return; }
+    if (had && racing) { had.seen = now; this.back(p.pid); this.hearSay(had, d.say, now); return; }
     // the player's own pick of team stands unless the host has moved them since (a higher tv)
     if (had && (had.tv ?? 0) > (p.tv ?? 0)) Object.assign(p, { tm: had.tm, tv: had.tv });
     const entry = had ? Object.assign(had, p, { seen: now }) : { ...p, seen: now };
     this.players.set(p.pid, entry);
-    if (d.say) this.hearSay(entry, d.say, now);
+    this.hearSay(entry, d.say, now);
     if (!had || this.lastSaid.get(p.pid) !== key(p)) this.changed();
   }
   /** who a hello is from, unless the host has taken them out @param {Msg & { from: string }} d */
@@ -274,7 +276,7 @@ export class HostSession extends Session {
   }
   /** @param {Heard} p @param {unknown} say @param {number} now */
   hearSay(p, say, now) {
-    if (!say || typeof say !== 'object' || this.lobby.ph === 'race') return;
+    if (!say || typeof say !== 'object' || noChat(this.lobby)) return;
     const { i, t: text } = /** @type {Msg} */ (say);
     if (typeof i !== 'number' || !Number.isInteger(i)) return;
     if (i <= (p.sayI ?? 0) || now - (p.sayAt ?? -1e12) < CHAT_GAP_MS) return;
@@ -292,7 +294,7 @@ export class HostSession extends Session {
   /** @param {string} text */
   say(text) {
     const t = cleanChat(text), now = this.now();
-    if (!t || this.lobby.ph === 'race' || now - (this.sayAt ?? -1e12) < CHAT_GAP_MS) return false;
+    if (!t || noChat(this.lobby) || now - (this.sayAt ?? -1e12) < CHAT_GAP_MS) return false;
     this.sayAt = now; this.addChat(this.pid, this.me.name, t);
     return true;
   }
@@ -400,9 +402,9 @@ export class HostSession extends Session {
     if (!later) this.broadcast();
     return { rid: this.lobby.rid, setup: this.lobby.setup, players: this.list().map(({ ping: _p, ...p }) => p) };
   }
-  /** @param {number[]} fin */
-  finish(fin) {
-    this.lobby.ph = 'done'; this.lobby.res = { rid: this.lobby.rid, fin }; this.doneAt = this.now(); this.broadcast();
+  /** @param {number[]} fin @param {number[]} [cut] a guillotine race's cuts (cutSync.js) */
+  finish(fin, cut) {
+    this.lobby.ph = 'done'; this.lobby.res = { rid: this.lobby.rid, fin, ...(cut?.length ? { cut } : {}) }; this.doneAt = this.now(); this.broadcast();
   }
   // back to the lobby for another race: everyone readies up again. The last results stay in
   // the lobby, for a guest who missed them.
@@ -625,7 +627,7 @@ export class GuestSession extends Session {
   /** @param {string} text */
   say(text) {
     const t = cleanChat(text), now = this.now();
-    if (!t || this.lobby?.ph === 'race' || now - (this.sayAt ?? -1e12) < CHAT_GAP_MS) return false;
+    if (!t || noChat(this.lobby) || now - (this.sayAt ?? -1e12) < CHAT_GAP_MS) return false;
     this.sayAt = now; this.pending = { i: ++this.sayN, t, k: 0 };
     this.hello();
     return true;
