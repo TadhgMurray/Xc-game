@@ -23,7 +23,7 @@ import { QUOTES, FROM_THEM, SAY } from '../data/busWords.js';
 
 /** how often a race that hurt brings someone over */
 const CHANCE = 0.6;
-/** lines kept so none comes round again soon, and runners who have had their turn */
+/** lines kept so none is heard again soon, and runners who have had their turn */
 const USED = 100, TURN = 3;
 
 /** @typedef {{ mo?: number, buy?: number, t: string }} Fx */

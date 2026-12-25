@@ -410,8 +410,10 @@ function oneLine(race, r, T) {
   const won = r.time < o.time, ahead = mine.place < them.place, d = Math.abs(mine.score - them.score), nm = shortName(o.ath);
   let you = `you ran your own race, and ${nm} ${won ? 'came back to you' : 'stayed ahead'}`;
   if (x.went) you = won ? `you went after ${nm} and won it` : `you went after ${nm}, who stayed ahead`;
+  let k = won ? '' : 'bad';
+  if (ahead) k = 'good';
   const side = ahead ? 'behind' : 'ahead of', by = d ? `${many(d, 'point')} ${side}` : `level on points, but ${side}`;
-  return { t: `The team race: ${you}. ${race.teams?.[x.over]?.name ?? 'The other team'} finished ${by} you.`, k: ahead ? 'good' : won ? '' : 'bad' };
+  return { t: `The team race: ${you}. ${race.teams?.[x.over]?.name ?? 'The other team'} finished ${by} you.`, k };
 }
 
 /** The climbs you were asked about: attacked or run even, places made up them and the reserve it took. @param {Race} race @param {Tally} T */
