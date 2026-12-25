@@ -15,6 +15,7 @@ import { terrainZ } from './aerialTerrain.js';
 import { GROUND_COL } from './aerialWorld.js';
 import { TP, makeTiles, AUTUMN } from './chaseBaked.js';
 import { cached } from './bakeCache.js';
+import { ONE_COPY } from './copyTest.js';
 import { ROPE, inF } from './chaseProps.js';
 import { mtsacFenced, mtsacTrails, coursePaint } from './mtsacProps.js';
 import { lidarOf } from './lidar.js';
@@ -357,11 +358,11 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
  * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits);
  * grid: a grid of the land drawn coarser far off (gridMesh); solid: closed and wound outward, its far sides not drawn */
 
-/** @typedef {{ L: import('./groundLod.js').GridLod, V: Float32Array | null, mark: Uint8Array, lev: Int8Array, vao: WebGLVertexArrayObject, eb: WebGLBuffer | null,
+/** @typedef {{ L: import('./groundLod.js').GridLod, V: Float32Array | null, mark: Uint8Array, lev: Int8Array, see: Uint8Array, vao: WebGLVertexArrayObject, eb: WebGLBuffer | null,
  * ix: GridIndex | null, tA: WebGLTexture | null, tB: WebGLTexture | null, x0: number, y0: number, C: number, nx: number, ny: number,
  * o: { nx: number, ny: number, even: number[], mask: Uint8Array | null, B: number } }} Grid
  * a grid of the land drawn coarser far off (gridMesh): its levels, its corners (until the decals are known: mark,
- * the cells something lies on; none if it is to be drawn only in full), each block's level this frame, the indices
+ * the cells something lies on; none if it is to be drawn only in full), each block's level this frame and whether it is seen, the indices
  * drawn (eb, ix), the full grid's colors and slopes as textures (uGrid), where its first corner would be
  * on its spacing, its spacing; how its levels are made */
 
@@ -369,6 +370,7 @@ export class GroundGL {
   /** the frustum's planes this frame (prepFrustum) @type {Float64Array | undefined} */ _pl = undefined;
   // the sprites' atlas (sprites)
   /** copies of its picture onto the 2D canvas, and flushes, since it was made (js/ui/speedLog.js) */ copies = 0; flushes = 0;
+  /** the ground drawn and not yet copied over (only in a test: copyTest.js) */ owed = false;
   atlasSz = 2048; atlasH = 2048; fno = 0; spx = 0; sn = 0;
   /** where the next goes @type {number} */ ax = 4; /** @type {number} */ ay = 0;
   /** @type {{ y0: number, y1: number, on: (HTMLCanvasElement | PixelImage)[] }[]} */ shelves = [];
@@ -784,6 +786,7 @@ export class GroundGL {
    * so yes): if not, what is drawn there on the canvas now can go first. @param {number[] | null} b @param {number} dpr
    */
   covers(b, dpr) {
+    if (this.owed) return true;
     if (!this.sn) return false;
     if (!b) return true;
     const D = this.dirty, x0 = b[0] * dpr, y0 = b[1] * dpr, x1 = b[2] * dpr, y1 = b[3] * dpr;
@@ -808,7 +811,7 @@ export class GroundGL {
   /** the pictures since the last flush, drawn over the 2D canvas, each pixel hidden by any ground nearer @param
    * {CanvasRenderingContext2D} ctx @param {boolean} [skipClear] true for the final flush of a frame (next frame clears all) */
   flush(ctx, skipClear = false) {
-    if (!this.sn) return;
+    if (!this.sn) { if (this.owed) this.whole(ctx, skipClear); return; }
     this.flushes++;
     const gl = this.gl, W = this.cv.width, H = this.cv.height;
     gl.viewport(0, 0, W, H);
@@ -830,6 +833,7 @@ export class GroundGL {
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND);
     // only the part drawn on goes over (the GL picture's rows run bottom up)
+    if (this.owed) { this.dirty = [0, 0, W, H]; this.owed = false; }
     const D = this.dirty, x0 = Math.max(0, Math.floor(D[0])), y0 = Math.max(0, Math.floor(D[1]));
     const x1 = Math.min(W, Math.ceil(D[2])), y1 = Math.min(H, Math.ceil(D[3]));
     if (x1 > x0 && y1 > y0) {
@@ -844,6 +848,13 @@ export class GroundGL {
     }
     this.sn = 0; this.runs.length = 0; this.bn = 0;
     const D0 = this.dirty; D0[0] = Infinity; D0[1] = Infinity; D0[2] = -Infinity; D0[3] = -Infinity;
+  }
+  /** the ground copied over with no sprites on it (copyTest.js) @param {CanvasRenderingContext2D} ctx @param {boolean} last */
+  whole(ctx, last) {
+    const gl = this.gl;
+    this.owed = false; this.blitGL(ctx, 0, 0, this.cv.width, this.cv.height);
+    if (last) { this.fresh = true; return; }
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
   }
   /**
    * Copy region [x0, y0, w, h] (top-down canvas pixels) from the WebGL canvas onto ctx.
@@ -1056,7 +1067,7 @@ export class GroundGL {
     const P = L.P, NB = P.length / 8;
     const t = t0 ? yield* this.gridTextures(t0, nx, ny) : null, e = even[0], f = even[1];
     /** @type {Grid} */ const grid = { L, V: /** @type {Float32Array | null} */ (t ? V : null), mark: new Uint8Array((nx - 1) * (ny - 1)),
-      lev: new Int8Array(NB), vao, eb, ix: null, tA: t?.[0] ?? null, tB: t?.[1] ?? null,
+      lev: new Int8Array(NB), see: new Uint8Array(NB), vao, eb, ix: null, tA: t?.[0] ?? null, tB: t?.[1] ?? null,
       x0: V[(f * nx + e) * 13] - e * C, y0: V[(f * nx + e) * 13 + 1] - f * C, C, nx, ny, o: { ...o, B } };
     // (its room for a frame's indices: once its levels are made, gridLevels; now, if it is to be drawn only in full)
     if (!t) this.room(grid, /** @type {Uint8Array} */ (use));
@@ -1216,7 +1227,7 @@ export class GroundGL {
     for (const [g, j] of jobs) {
       const { L } = yield* this.wait(j);
       // (the same blocks: the tiles each looks up as before)
-      g.L = L; g.lev = new Int8Array(L.kind.length); g.V = null;
+      g.L = L; g.lev = new Int8Array(L.kind.length); g.see = new Uint8Array(L.kind.length); g.V = null;
       const m = /** @type {Mesh} */ (this.meshes.find((e) => e.grid === g));
       m.n = L.I.length;
       this.room(g, /** @type {Uint8Array} */ (m.use));
@@ -1806,18 +1817,19 @@ export class GroundGL {
   drawGrid(m, lens) {
     const gl = this.gl, g = /** @type {NonNullable<Mesh['grid']>} */ (m.grid), L = g.L, u = /** @type {any} */ (this.u), P = L.P, ix = /** @type {GridIndex} */ (g.ix);
     gridLodPick(L, g.lev, lens, LOD_TOL);
-    if (ix.update(g.lev, (bi) => this.seen(P, bi * 8))) {
+    for (let bi = 0; bi < g.see.length; bi++) g.see[bi] = this.seen(P, bi * 8) ? 1 : 0;
+    if (ix.update(g.lev, g.see)) {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.eb);
-      for (let k = 0; k < ix.up.length; k += 2) gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, ix.up[k] * 4, ix.buf, ix.up[k], ix.up[k + 1] - ix.up[k]);
+      for (let k = 0; k < ix.nUp; k += 2) gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, ix.up[k] * 4, ix.buf, ix.up[k], ix.up[k + 1] - ix.up[k]);
     }
     const groups = ix.groups;
-    if (!groups.length) return;
+    if (!ix.nGroups) return;
     if (g.tA) {
       gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, g.tA); gl.uniform1i(u.gA, 5);
       gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, g.tB); gl.uniform1i(u.gB, 6);
       gl.uniform2f(u.uGridSz, g.nx, g.ny);
     }
-    for (let k = 0; k < groups.length; k += 4) {
+    for (let k = 0; k < ix.nGroups; k += 4) {
       const ub = groups[k + 2];
       gl.uniform4f(u.uUse, ub & 1, (ub >> 1) & 1, (ub >> 2) & 1, (ub >> 3) & 1);
       gl.uniform4f(u.uGrid, g.x0, g.y0, 1 / g.C, groups[k + 3]);
@@ -2055,7 +2067,7 @@ export class GroundGL {
     }
     gl.bindVertexArray(null);
     if (pre) return;
-    this.blitGL(ctx, 0, 0, this.cv.width, this.cv.height);
+    if (ONE_COPY) this.owed = true; else this.blitGL(ctx, 0, 0, this.cv.width, this.cv.height);
     // once there are many, the sprites drawn longest ago give their textures back (never one drawn in the last few
     // frames: at high speed a runner's stride runs through all its frames in a moment, and each was made again)
     if (this.stex && this.spx > 24e6) {
@@ -2066,7 +2078,7 @@ export class GroundGL {
       }
     }
     this.fno++;
-    this.fresh = true; this.sn = 0; this.runs.length = 0; this.bn = 0;
+    this.fresh = !ONE_COPY; this.sn = 0; this.runs.length = 0; this.bn = 0;
     const D0 = this.dirty; D0[0] = Infinity; D0[1] = Infinity; D0[2] = -Infinity; D0[3] = -Infinity;
   }
 }

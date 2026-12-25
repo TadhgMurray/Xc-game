@@ -234,7 +234,7 @@ export class GpuQuant {
   }
   /** the cells changed drawn onto the table, a point each: only their alpha, to 0 */
   drawCells() {
-    const gl = this.gl, V = this.cells.subarray(0, this.nCells * 2);
+    const gl = this.gl, n = this.nCells;
     if (!this.prC) {
       const pr = (this.prC = /** @type {WebGLProgram} */ (gl.createProgram()));
       gl.attachShader(pr, this.sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_PointSize=1.0;gl_Position=vec4((p+0.5)/256.0-1.0,0.0,1.0);}'));
@@ -250,10 +250,11 @@ export class GpuQuant {
     gl.viewport(0, 0, 512, 512);
     gl.useProgram(this.prC);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.cellBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, V, gl.STREAM_DRAW);
+    if (this.gl2) /** @type {WebGL2RenderingContext} */ (/** @type {unknown} */ (gl)).bufferData(gl.ARRAY_BUFFER, this.cells, gl.STREAM_DRAW, 0, n * 2);
+    else gl.bufferData(gl.ARRAY_BUFFER, this.cells.subarray(0, n * 2), gl.STREAM_DRAW);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.UNSIGNED_SHORT, false, 0, 0);
     gl.colorMask(false, false, false, true);
-    gl.drawArrays(gl.POINTS, 0, this.nCells);
+    gl.drawArrays(gl.POINTS, 0, n);
     gl.colorMask(true, true, true, true);
     gl.disableVertexAttribArray(1);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);

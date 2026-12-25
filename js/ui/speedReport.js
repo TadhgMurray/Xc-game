@@ -1,5 +1,6 @@
 // The speed report (the pause sheet's settings, beside the FPS counter): the last ten seconds of the race as plain text, for
 // the player to copy and paste to whoever is making the game faster. Nothing is sent anywhere.
+import { COPY_TEST } from '../render/copyTest.js';
 
 /** @typedef {import('./speedLog.js').SpeedLog} SpeedLog */
 /** what the report says before the frames @typedef {[string, string][]} Facts */
@@ -86,6 +87,7 @@ export function factsOf(v) {
     ['Clock step', `${f(clockStep(), 3)} ms`],
     ['Race', `${race.course.name}, ${race.div.short}, ${race.runners.length} runners, ${v.mode}`],
     ['View', `${views}${scenes.length > 1 ? ' (split screen; GPU not timed)' : ''}, ${scene.style}`],
+    ...(COPY_TEST ? [/** @type {[string, string]} */ (['TEST ON', COPY_TEST === 'one' ? 'one copy fewer (copytest=one): no grass tufts or tree shadows' : 'no grass tufts or tree shadows (copytest=plain)'])] : []),
     ['Speed', `${state.speed}x`],
     ['FPS counter', v.showFps ? 'on' : 'off (GPU times need it on)'],
   ];
