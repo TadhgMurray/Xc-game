@@ -241,3 +241,5 @@ await import('./speedLog.test.js');
 await import('./bars.test.js');
 // which of the screen's refreshes are drawn, at 30 to 240 a second (ui/pacer.js)
 await import('./pacer.test.js');
+// a course begun while its race is being set up (render/ahead.js)
+await import('./ahead.test.js');

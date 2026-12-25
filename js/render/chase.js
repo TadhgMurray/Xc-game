@@ -31,6 +31,7 @@ import { cleanVenueOfSteps } from './venueModel.js';
 import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
 import { drive, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
 import { job, wait, WAIT, waitOff, workerOn } from './buildPool.js';
+import { takePlanted } from './planted.js';
 import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
 import { lidarOf, lidarPending, lidarTrees } from './lidar.js';
@@ -222,6 +223,9 @@ export class ChaseView {
   /** plant, a piece at a time @returns {Generator<unknown, void>} */
   *plantSteps() {
     const sc = this.sc, tr = sc.track, course = sc.course, lap = tr.lap, { X, Y, TX, TY, hwL } = this;
+    // (planted while the race was being set up: the same, already made)
+    const had = course.track ? null : takePlanted({ plan: sc.race.plan, land: lidarOf(course.id), theme: sc.theme, kinds: sc.treeKinds, track: tr });
+    if (had) { Object.assign(this, had); return; }
     const clear = this.clearOf();
     /** a point d out to `side` of the course at p @param {number} p @param {number} side @param {number} d */
     const out = (p, side, d) => [X[p] + TY[p] * side * d, Y[p] - TX[p] * side * d];
@@ -239,9 +243,7 @@ export class ChaseView {
       millAt.push(out(q, side, hwL[q] + 10));
     }
     this.buckets = Array.from({ length: Math.ceil(lap / 8) + 1 }, () => []);
-    /** @param {number} p */
-    // (a race shorter than an open route runs only its end: the rest of the route keeps the course's own heights)
-    const elevRaw = (p) => { const i = Math.round((((p - tr.offset) % lap) + lap) % lap); return i <= tr.D ? tr.elev[i] : elevAtLap(course, p); };
+    const elevRaw = (/** @type {number} */ p) => this.elevRaw(p);
     if (!course.track) yield* this.buildGroundSteps(elevRaw);
     yield;
     /** the height of lap point p as drawn (the ground's under it), over EX @param {number} p */
@@ -631,6 +633,12 @@ export class ChaseView {
    * @param {(p: number) => number} elevRaw the profile's height at lap meter p (unexaggerated)
    */
   buildGround(elevRaw) { drive(this.buildGroundSteps(elevRaw)); }
+  /** the course's own height at lap meter p (a race shorter than an open route runs only its end: the rest of the route
+   * keeps the course's own heights) @param {number} p */
+  elevRaw(p) {
+    const tr = this.sc.track, lap = tr.lap, i = Math.round((((p - tr.offset) % lap) + lap) % lap);
+    return i <= tr.D ? tr.elev[i] : elevAtLap(this.sc.course, p);
+  }
   /** buildGround, a piece at a time @param {(p: number) => number} elevRaw @returns {Generator<unknown, void>} */
   *buildGroundSteps(elevRaw) {
     const { X, Y, TX, TY, K, hwL, lap } = this, tr = this.sc.track, open = this.openEnd();

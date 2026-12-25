@@ -18,7 +18,7 @@ import { cached, lookKey } from './bakeCache.js';
 import { skyline } from './horizon.js';
 import { treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
 import { flattenScene, flattenFar, flattenSide, flattenSideSteps, PxBatch } from './pixelGround.js';
-import { AUTUMN, makeBackdrop, makeClouds, makeFarTrees, farTreeSteps, cartoonTree } from './backdrop.js';
+import { AUTUMN, treeKindsOf, makeBackdrop, makeClouds, makeFarTrees, farTreeSteps, cartoonTree } from './backdrop.js';
 import { drawSide, H1, TAU } from './sideView.js';
 
 /** @type {(typeof import('./chase.js').ChaseView) | null} */
@@ -308,8 +308,7 @@ export class Scene {
     this.farDone = this.sideDone = false; this._sq = undefined;
     this.pwQ = null; this.pwDone = false; // the other view, made in the background (prewarm)
     this.side = null;
-    this.treeKinds = theme.trees === 'palm' ? ['palm', 'eucalyptus'] : [theme.trees];
-    if (theme.oaks) this.treeKinds = ['oak', theme.trees]; // live oaks among them (Mt. SAC's hills)
+    this.treeKinds = treeKindsOf(theme);
     const sameQ = this.quant && this.quantFor === course && !this.opts.shared;
     if (!sameQ) { this.quant = this.quantizer(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null; this.quantFor = course; }
     if (!this.gq && this.quant && gpuQuantOk()) {
