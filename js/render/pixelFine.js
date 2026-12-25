@@ -316,23 +316,11 @@ export function shadeInto(px, w, h, lx, out, box = null) {
       if (!(v >>> 24)) { out[i] = v; continue; }
       let lit, shade;
       if (innerY && x > 0 && x < w1) {
-        const vr = v & 255, vg = (v >>> 8) & 255, vb = (v >>> 16) & 255;
-        let u = px[i + lx];
-        let dr = vr - (u & 255), dg = vg - ((u >>> 8) & 255), db = vb - ((u >>> 16) & 255);
-        lit = !(u >>> 24) || 2 * dr * dr + 4 * dg * dg + 3 * db * db > 3000;
-        if (!lit) {
-          u = px[i - w];
-          dr = vr - (u & 255); dg = vg - ((u >>> 8) & 255); db = vb - ((u >>> 16) & 255);
-          lit = !(u >>> 24) || 2 * dr * dr + 4 * dg * dg + 3 * db * db > 3000;
-        }
-        u = px[i - lx];
-        dr = vr - (u & 255); dg = vg - ((u >>> 8) & 255); db = vb - ((u >>> 16) & 255);
-        shade = !(u >>> 24) || 2 * dr * dr + 4 * dg * dg + 3 * db * db > 3000;
-        if (!shade) {
-          u = px[i + w];
-          dr = vr - (u & 255); dg = vg - ((u >>> 8) & 255); db = vb - ((u >>> 16) & 255);
-          shade = !(u >>> 24) || 2 * dr * dr + 4 * dg * dg + 3 * db * db > 3000;
-        }
+        const a = px[i + lx], b = px[i - w], c = px[i - lx], d = px[i + w];
+        // (inside a patch of one color, as most are: neither)
+        if (a === v && b === v && c === v && d === v) { out[i] = v; continue; }
+        lit = (a !== v && edgeOf(v, a)) || (b !== v && edgeOf(v, b));
+        shade = (c !== v && edgeOf(v, c)) || (d !== v && edgeOf(v, d));
       } else {
         const xl = x + lx, xs = x - lx;
         lit = edgeOf(v, xl >= 0 && xl < w ? px[i + lx] : 0) || edgeOf(v, y > 0 ? px[i - w] : 0);
