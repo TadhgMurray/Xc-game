@@ -98,3 +98,20 @@ test('no stretch of a course goes by a working name', async () => {
   const { COURSES } = await import('../js/data/courses.js');
   for (const c of COURSES) for (const x of c.s ?? []) assert.ok(!/\b[A-Z]{4,}\b/.test(x[2]), `${c.id}: ${x[2]}`);
 });
+
+test("a question on a phone doesn't hide what your coach calls, or your plan's reminder", async () => {
+  // (at the foot of a climb the hill's question is always up: the call was readable for half a second of its twelve)
+  const { readFileSync } = await import('node:fs'), css = readFileSync(new URL('../css/style.css', import.meta.url), 'utf8');
+  const hid = [...css.matchAll(/([^{}]*\.coach-call[^{}]*)\{([^}]*)\}/g)].filter((m) => /display:\s*none/.test(m[2]) && /\.coach-call\s*(,|$)/.test(m[1].trim()));
+  assert.ok(hid.length, 'an open board does'); for (const m of hid) assert.doesNotMatch(m[1], /\.moment/);
+});
+
+test("your coach doesn't tell you you're with the leaders from the back of a big pack", async () => {
+  const { newsFor } = await import('../js/game/myCoach.js');
+  const R = race(), P = R.humans[0];
+  for (let i = 0; i < 200; i++) R.step(0.1);
+  // the whole field two meters apart, you 75th and then 3rd
+  const say = (/** @type {number} */ n) => { const o = R.runners.filter((r) => r !== P); o.splice(n - 1, 0, P); o.forEach((r, i) => { r.s = 900 - i * 2; r.v = 5; }); R.order = o; return newsFor(R, P).gap; };
+  assert.equal(say(75), "You're 75th. It's all one pack, 30 seconds to the front.");
+  assert.equal(say(3), "You're 3rd, and you're with the leaders.");
+});

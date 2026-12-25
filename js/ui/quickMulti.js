@@ -8,11 +8,11 @@ import { DIVISIONS, TRACK_EVENTS, courseById, raceDistance } from '../data/cours
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { makeAthlete } from '../sim/athlete.js';
 import { Race } from '../sim/race.js';
-import { CutRace } from '../sim/guillotine.js';
+import { CutRace, LEAST, roomFor } from '../sim/guillotine.js';
 import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
 import { KITS, kitTeam, tagColor, hostTeam, shortScoring } from '../game/multi.js';
 import { gameChecks } from '../net/session.js';
-import { STRENGTHS, LEVELS, cutsOn, fieldsFor, trackN, trackField } from './quick.js';
+import { STRENGTHS, LEVELS, NATIONS, cutsOn, fieldsFor, trackN, trackField } from './quick.js';
 import { gamepads } from './multi.js';
 import { splitFits } from './splitScreen.js';
 import { loadProfiles, activeProfile, profileByName, publicId } from '../game/profiles.js';
@@ -91,6 +91,24 @@ function kitTeams(rng, humans, { div, tier, trk, people, lvl, teams, fill }) {
     return { team: T ? hostTeam(T) : kitTeam(k, tier), athletes: [...aths, ...mates], people: aths.length };
   });
 }
+/** the rules of a guillotine race, or null for an ordinary one: also where there's no room for the cuts @param {Setup} s */
+export function cutsIn(s) {
+  const c = courseById(s.place);
+  return s.cuts && c && roomFor(c, s.kind === 'track' ? s.ev : 5000) > 0 ? s.cuts : null;
+}
+/** how many will race, without making the field @param {Setup} s @param {{ kit: string, tm?: string }[]} humans */
+export function fieldSize(s, humans) {
+  const { tier } = DIVISIONS[s.div], trk = s.kind === 'track', course = courseById(s.place), n = humans.length;
+  if (s.field === 'people') return n;
+  const fields = fieldsFor(tier, trk, course), f = fields.find((x) => x.k === s.field) ?? fields[1];
+  if (trk) { const N = trackN(f, s.ev, course); return Math.max(n, tier === 'pro' ? Math.min(N, NATIONS + n) : N); }
+  /** @type {Map<string, number>} */
+  const teams = new Map(), per = tier === 'pro' ? 6 : 7;
+  for (const h of humans) { const k = teamKey(/** @type {Human} */ (h), s.teams ?? []); teams.set(k, (teams.get(k) ?? 0) + 1); }
+  let sum = Math.max(1, f.n - teams.size) * per;
+  for (const k of teams.values()) sum += s.fill === false ? k : Math.max(k, per);
+  return sum;
+}
 /**
  * The race from the settings and the people in it, the same on every machine. `humans` are in
  * the host's order: player i is runner 'h' + i; everyone else is 'n' + their entry number.
@@ -123,7 +141,7 @@ export function buildMpRace(setup, humans) {
   const cfg = { course, divKey: setup.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds: humans.map((_, i) => 'h' + i),
     scoring, meetName: people ? name : `${name} ${f.label}`, raceDay: true, seed: setup.seed,
     ...(setup.weather === 'settled' ? { weather: false } : {}) };
-  const race = setup.cuts ? new CutRace({ ...cfg, cuts: setup.cuts }) : new Race(cfg);
+  const race = cutsIn(setup) && field.entrants.length >= LEAST ? new CutRace({ ...cfg, cuts: setup.cuts ?? 'standard' }) : new Race(cfg);
   for (const r of race.runners) {
     if (!r.isPlayer) continue;
     const h = humans[+r.ath.id.slice(1)];
@@ -145,9 +163,10 @@ function teamNote(teams, sc, base, trk) {
 }
 /**
  * a fingerprint of a built race, so a guest can tell they built the same one as the host
- * @param {{ runners: { ath: { first: string, last: string, a: { end: number } }, teamId: string }[] }} race
+ * (an ordinary race's as it always was; one with cuts differs, so an older game that doesn't know of them says so)
+ * @param {{ runners: { ath: { first: string, last: string, a: { end: number } }, teamId: string }[], cuts?: { keep: number }[] | null }} race
  */
-export const raceCheck = (race) => hashStr(race.runners.map((r) => `${r.ath.first}${r.ath.last}${r.teamId}${r.ath.a.end}`).join('|')) % 1e9;
+export const raceCheck = (race) => hashStr(race.runners.map((r) => `${r.ath.first}${r.ath.last}${r.teamId}${r.ath.a.end}`).join('|') + (race.cuts ? `|${race.cuts.map((c) => c.keep).join()}` : '')) % 1e9;
 
 // --- the quick race screen: more than one player on this screen ----------------------------
 export const DEFAULT_NAMES = ['Jordan Reyes', 'Casey Morgan', 'Riley Shaw', 'Jamie Park'];
