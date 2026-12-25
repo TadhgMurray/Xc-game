@@ -278,7 +278,11 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .coach-call b { color: var(--gold); margin-right: 4px; }
 .hud:has(.coach-call) .ticker { display: none; }
 @media (max-height: 520px) { .coach-call { top: 62px; bottom: auto; max-width: min(300px, 36vw); font-size: 14px; } } /* a phone held sideways: up in the corner, clear of your runner */
-@media (max-width: 760px) { .hud:has(.moment) .coach-call, .hud:has(.board:not(.hidden-sm)) .coach-call { display: none; } }
+@media (max-width: 760px) {
+  .hud:has(.moment) .coach-call { top: 60px; bottom: auto; left: 10px; right: 62px; max-width: none; z-index: 2; font-size: 14px; } /* a question has its place: up over the place names, clear of your runner */
+  .hud:has(.moment):has(.coach-call):has(.board.hidden-sm) .hud-where { visibility: hidden; }
+  .hud:has(.board:not(.hidden-sm)) .coach-call { display: none; }
+}
 /* a guillotine race (js/ui/cutHud.js): the line on the board, the warning short of a cut, the photo of a close one */
 .brow.cut { display: flex; justify-content: space-between; background: var(--flag); color: #fff; font: 700 14px/1 var(--text); min-height: 22px; } .brow.gone { opacity: .62; }
 .cut-warn { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--console-h, 150px) + 12px); background: var(--flag); color: #fff; padding: 8px 16px; font: 700 17px/1.2 var(--text); white-space: nowrap; pointer-events: none; z-index: 2; }
