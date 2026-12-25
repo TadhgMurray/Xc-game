@@ -24,6 +24,7 @@ import { CutRace, RULES as CUT_RULES, cutRule, roomFor, rulesText } from '../sim
 import { courseLook } from './look.js';
 import { $, $$, $opt, courseOf, DIVS, newAthlete } from './screenTypes.js';
 import { bandPage, onPage } from './pageKit.js';
+import { findBox, findCourses, foundLine } from './courseFind.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('./screenTypes.js').Tier} Tier */
@@ -69,6 +70,25 @@ const courseCards = (sel, divKey = 'hsB') => `<div class="courses">${COURSES.map
   // a rating not yet worked out is filled in after the page is up (all of them at once held the page up a second)
   return `<button class="ccard ${c.id === sel ? 'on' : ''}" data-course="${c.id}"><div class="thumb" style="background:${c.theme.grass}"><canvas data-map="${c.id}"></canvas></div><div class="meta"><h4>${esc(c.name)}</h4><div class="where">${esc(c.place)}</div><dl class="stats"><div><dt>Climb</dt><dd>${st.perKm} m/km</dd></div><div><dt>Mud</dt><dd>${Math.round(c.mud * 10)}/10</dd></div><div><dt>Race day</dt><dd>${c.temp}°C</dd></div></dl><div class="stats one" data-crate="${c.id}" data-div="${divKey}">${rated.has(k) ? crateHtml(rated.get(k) ?? null) : ''}</div></div></button>`;
 }).join('')}</div>`;
+/** the search over the cards @param {string} find what's typed */
+const finder = (find) => `<div class="cfind">${findBox('c-find', esc(find))}<span class="muted" id="c-found" role="status"></span></div>`;
+/** only the cards that fit what's typed @param {string} find */
+function sift(find) {
+  const found = findCourses(find), say = $opt('#c-found');
+  for (const b of $$('.ccard[data-course]')) {
+    const was = b.hidden, cv = b.querySelector('canvas');
+    b.hidden = !!found && !found.has(String(b.dataset.course));
+    // (its turn to be painted came while it was put away, which leaves it blank: painted now)
+    if (was && !b.hidden && cv && !cv.width) { delete cv.dataset.painted; thumbObs?.observe(cv); }
+  }
+  if (say) say.textContent = foundLine(find, found);
+}
+/** Enter in the search takes the first course found @param {KeyboardEvent} e @param {HTMLElement} t @param {string} find */
+function firstFound(e, t, find) {
+  if (e.key !== 'Enter' || t.id !== 'c-find' || !find.trim()) return;
+  e.preventDefault();
+  /** @type {HTMLElement | null} */ ($opt('.ccard[data-course]:not([hidden])'))?.click();
+}
 /** one job a moment, so the page stays live while they're done @param {(() => void)[]} jobs */
 let trickleGen = 0;
 /** (a new page's jobs stop the last page's; and none are done once the page is hidden: a race had started over them)
@@ -147,14 +167,15 @@ const paintCourseThumbs = () => {
     // The rest of the photographs once the page is scrolled, those from here on first, or after a while on it. (They
     // were all fetched as it opened, 1.5 MB: on a slow phone the race itself was ready 2 to 3 seconds later for them.)
     let begun = false;
+    const grid = /** @type {HTMLElement | null | undefined} */ (cvs[0]?.closest('.courses')); // (the first card may be put away: sift)
     const rest = scrolled = () => {
       if (begun || scrolled !== rest) return;
       begun = true;
       const at = Math.max(0, cvs.findIndex((cv) => cv.getBoundingClientRect().bottom > 0));
-      preloadThumbs([...cvs.slice(at), ...cvs.slice(0, at)].map((cv) => String(cv.dataset.map)), () => scrolled === rest && !!cvs[0]?.offsetParent);
+      preloadThumbs([...cvs.slice(at), ...cvs.slice(0, at)].map((cv) => String(cv.dataset.map)), () => scrolled === rest && !!grid?.offsetParent);
     };
     window.addEventListener('scroll', rest, { once: true, capture: true, passive: true });
-    setTimeout(() => { if (cvs[0]?.offsetParent) rest(); }, 6000);
+    setTimeout(() => { if (grid?.offsetParent) rest(); }, 6000);
   } else {
     trickle(cvs.map((cv) => () => { paintOne(/** @type {HTMLCanvasElement} */ (cv)); }));
   }
@@ -253,7 +274,7 @@ function summary(st, { tier, trk, rel, f }) {
 /** @param {App} app @param {{ course?: string, track?: string }} [preset] */
 export function quickRace(app, preset = {}) {
   const st = quickState(store.get('harrier.quick') ?? {}, preset);
-  let early = 0, cardsOf = '';
+  let early = 0, cardsOf = '', find = '';
   const render = () => {
     const s = settle(st), { tier, trk, fields, evs, rels, rel, f } = s, ev = String(st.ev[tier]);
     const seg = (/** @type {string} */ k, /** @type {string} */ label, /** @type {[string | number, string][]} */ opts) => `<div><span class="label">${label}</span><div class="seg" data-k="${k}">${opts.map(([v, txt]) => `<button data-v="${v}" class="${String(v) === String(st[/** @type {keyof QuickState} */ (k)]) ? 'on' : ''}">${txt}</button>`).join('')}</div></div>`;
@@ -268,7 +289,7 @@ export function quickRace(app, preset = {}) {
       crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Quick race', keep: same ? '.courses' : '',
       head: '<p class="lead">A one-off race, with everyone starting fresh.</p>', style: 'display:grid;gap:30px', screen: 'quick',
       bandStyle: courseLook(courseOf(trk ? st.track : st.course)),
-      body: `<div><div class="seg" data-k="kind" style="margin-bottom:14px"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div><span class="label">${trk ? 'Stadium' : 'Course'}</span>${cardsHtml}</div>
+      body: `<div><div class="seg" data-k="kind" style="margin-bottom:14px"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div><span class="label">${trk ? 'Stadium' : 'Course'}</span>${trk ? '' : finder(find)}${cardsHtml}</div>
         <div class="grid2">
           <div style="display:grid;gap:18px;align-content:start">${seg('div', 'Division', Object.entries(DIVS).map(([k, d]) => [k, esc(d.short)]))}
             ${trk ? `<div><span class="label">Event</span><div class="seg" data-k="event">${evBtns(evs, evShort, (d) => ` title="${eventName(d)}"`)}</div></div><div><span class="label">Relays</span><div class="seg" data-k="event">${evBtns(rels, relayShort, () => '')}</div></div>` : ''}
@@ -283,6 +304,7 @@ export function quickRace(app, preset = {}) {
     });
     if (same) for (const b of $$('.ccard')) b.classList.toggle('on', (b.dataset.course ?? b.dataset.track) === (trk ? st.track : st.course));
     else paintCourseThumbs();
+    if (!trk) sift(find);
     $('#q-sum').innerHTML = factsRow(summary(st, s));
     // (a hand on the way to the start line: the course picked is fetched now, if it wasn't when it was picked)
     const go = $('#q-go'), ahead = () => { if (st.kind !== 'track') ready(st); };
@@ -314,7 +336,7 @@ export function quickRace(app, preset = {}) {
       }
     }
     render();
-  } });
+  }, input: (t) => { if (t.id === 'c-find') sift(find = t.value); }, key: (e, t) => firstFound(e, t, find) });
 }
 
 /**
@@ -422,6 +444,7 @@ export function trackField(rng, ev, tier, opts) {
 const SURFACE = { grass: '#6f9a45', dirt: '#b38a5c', woods: '#556b3a', mud: '#5b4330', paved: '#8a8a8a', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 /** @param {App} app @param {string} [sel] */
 export function atlas(app, sel = 'vcp') {
+  let find = '';
   const render = () => {
     const c = courseOf(sel);
     if (!c) return;
@@ -447,7 +470,7 @@ export function atlas(app, sel = 'vcp') {
           <div class="muted" style="font-size:14px">${Object.entries(surf).map(([k, v]) => `${/** @type {Record<string, { label: string }>} */ (TERRAIN)[k].label} ${Math.round((v / c.lap) * 100)}%`).join(', ')}</div>
           <div class="btn-row" style="margin-top:18px"><button class="btn go" data-race="${c.id}">Race here</button></div></div></div>
         <div><span class="label">Elevation, one lap</span><div style="background:var(--board);height:190px;position:relative;padding:0"><canvas id="a-prof" style="position:absolute;inset:8px 12px;width:calc(100% - 24px);height:calc(100% - 16px)"></canvas></div></div>
-        <div><span class="label">All courses</span>${courseCards(sel)}</div>`,
+        <div><span class="label">All courses</span>${finder(find)}${courseCards(sel)}</div>`,
     });
     requestAnimationFrame(() => {
       const map = /** @type {HTMLCanvasElement | null} */ ($opt('#a-map'));
@@ -456,11 +479,12 @@ export function atlas(app, sel = 'vcp') {
       if (prof) drawProfile(prof, { course: c, labels: true, axis: true, surface: true, bg: '#0c0d0c' });
     });
     paintCourseThumbs();
+    sift(find);
   };
   render();
   onPage({ click: (b) => {
     if (b.dataset.nav === 'home') app.home();
     else if (b.dataset.race) quickRace(app, { course: b.dataset.race });
     else if (b.dataset.course) { sel = b.dataset.course; render(); window.scrollTo(0, 0); $('#scr-page').scrollTop = 0; }
-  } });
+  }, input: (t) => { if (t.id === 'c-find') sift(find = t.value); }, key: (e, t) => firstFound(e, t, find) });
 }
