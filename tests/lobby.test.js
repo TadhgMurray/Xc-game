@@ -442,6 +442,21 @@ test('races with only the people in them: no computer runners, team scores by un
   assert.notEqual(raceCheck(old), raceCheck(two));
 });
 
+test('several called Player 1: told apart, and the same on every device', () => {
+  const net = memNet(), P1 = (/** @type {string} */ name = 'Player 1') => ({ me: { name, kit: 'blue' } });
+  const H = host(net, 'hhhh', P1()), a = guest(net, 'aaaa', P1()), b = guest(net, 'bbbb', P1('Player 2')), c = guest(net, 'cccc', P1());
+  pass(4000, H, a, b, c);
+  const names = (/** @type {{ pid: string, name: string }[]} */ l) => l.map((p) => p.pid + ' ' + p.name).sort();
+  const want = ['aaaa Player 3', 'bbbb Player 2', 'cccc Player 4', 'hhhh Player 1'];
+  assert.deepEqual(names(H.list()), want);
+  for (const g of [a, b, c]) assert.deepEqual(names(g.lobby.pl), want);
+  let sent = 0; const say = H.changed.bind(H); H.changed = () => { sent++; say(); };
+  pass(4000, H, a, b, c); assert.equal(sent, 0, 'nothing said again while nobody changes');
+  c.say('hello'); pass(2000, H, a, b, c); assert.equal(H.chat.at(-1).nm, 'Player 4');
+  c.setMe({ name: 'Cara' }); a.setMe({ ready: true }); b.setMe({ ready: true }); c.setMe({ ready: true }); pass(3000, H, a, b, c);
+  assert.deepEqual(names(H.start(7).players), ['aaaa Player 3', 'bbbb Player 2', 'cccc Cara', 'hhhh Player 1']);
+});
+
 for (const [kind, start] of RELAYS) test(`${kind}: the relay: a directory room takes more people than a race room, and lists only those with a listing`, { skip: typeof WebSocket !== 'function' && 'no WebSocket in this Node' }, async () => {
   const relay = await start({ port: 0, host: '127.0.0.1', maxRoom: 3, dirEveryMs: 50 });
   const url = `ws://127.0.0.1:${relay.port}`;
