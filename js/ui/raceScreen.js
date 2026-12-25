@@ -728,7 +728,7 @@ export class RaceView {
     for (let i = 0; i < N; i++) if (race.splitAt[i] <= s + 0.01) done++;
     const left = N - done;
     let secTxt = left <= 1 ? 'Bell lap' : `Lap ${done + 1} of ${N}`;
-    if (focus.done) secTxt = 'Finished';
+    if (focus.done) secTxt = focus.out ? 'Out' : 'Finished';
     const sp = focus.splits, last = sp.length ? sp[sp.length - 1] - (sp.length > 1 ? sp[sp.length - 2] : 0) : null;
     const part = sp.length === 1 && race.splitAt[0] < race.course.lap - 1 ? `first ${Math.round(realAt(race, race.splitAt[0]))} m` : 'last lap';
     let nextTxt = fin ?? `${secName}${last != null ? `, ${part} ${last.toFixed(1)}` : ''}`;
@@ -789,7 +789,7 @@ export class RaceView {
   /** the answer to the race's question: a tap on its card, or Y / X @param {boolean} yes */
   answer(yes) { if (this.P && !this.state.paused) this.card.answer(this.race, this.P, yes); }
   board() {
-    const html = this.cutHud ? cutBoard(this.race, this.state.spectating || !this.P ? this.scene.follow : this.P) : boardHtml(this.race, this.state.tab === 'team', this.myTeam ?? this.P?.teamId, this.myTeam, this.rival?.r);
+    const html = this.cutHud ? cutBoard(this.race, this.state.spectating || !this.P || this.cutHud.many ? this.scene.follow : this.P) : boardHtml(this.race, this.state.tab === 'team', this.myTeam ?? this.P?.teamId, this.myTeam, this.rival?.r);
     // (your row put in sight at the start of the next frame, before anything is written: read now, just after the rows
     // were, the page was laid out again there and then, a millisecond or two every quarter second)
     if (this._hud.board !== html) { this._hud.board = html; setHtml(this.el.rows, html); this.showMe = true; }

@@ -21,7 +21,7 @@ import { eventFit, specialize } from '../sim/trackEvents.js';
 import { playersBlock, onPlayersClick, readNames, localPlayers, localRace, maxLocal, splitOn } from './quickMulti.js';
 import { localHooks } from './multi.js';
 import { sameRace } from '../game/ghost.js';
-import { CutRace, rulesText } from '../sim/guillotine.js';
+import { CutRace, RULES as CUT_RULES, cutRule, roomFor, rulesText } from '../sim/guillotine.js';
 import { courseLook } from './look.js';
 import { $, $$, $opt, courseOf, DIVS, newAthlete } from './screenTypes.js';
 import { bandPage, onPage } from './pageKit.js';
@@ -39,7 +39,7 @@ import { bandPage, onPage } from './pageKit.js';
 /**
  * @typedef {{ kind: 'xc' | 'track', track: string, course: string, ev: Partial<Record<Tier, number | string>>, div: DivKey,
  *   field: FieldKey, role: 'race' | 'watch', level: Level, str: string, name: string, leg?: number | string, players: number,
- *   mp: ReturnType<typeof localPlayers>, screen?: string, rules?: 'race' | 'cuts' }} QuickState
+ *   mp: ReturnType<typeof localPlayers>, screen?: string, rules?: 'race' | 'cuts', cuts?: import('../sim/guillotine.js').CutRule }} QuickState
  */
 /** @typedef {{ team: Team, athletes: NewAthlete[] }} Entry */
 /** @typedef {{ divKey: DivKey, nTeams: number, level?: number, include?: Entry[], perTeam?: number, avoid?: NewAthlete[], event?: number }} FieldOpts */
@@ -192,7 +192,7 @@ function quickState(s, preset) {
   if (preset.course) kind = 'xc';
   return {
     kind, track: preset.track ?? s.track ?? 'hayward', ev: s.ev ?? {}, course: preset.course ?? s.course ?? 'vcp', div: s.div ?? 'hsB',
-    field: s.field ?? 'inv', role: s.role ?? 'race', rules: s.rules === 'cuts' ? 'cuts' : 'race', level: s.level ?? 'star', str: s.str && s.str in STRENGTHS ? s.str : 'allround',
+    field: s.field ?? 'inv', role: s.role ?? 'race', rules: s.rules === 'cuts' ? 'cuts' : 'race', cuts: cutRule(s.cuts) ?? 'standard', level: s.level ?? 'star', str: s.str && s.str in STRENGTHS ? s.str : 'allround',
     name: s.name ?? 'Jordan Reyes', leg: s.leg, players: clamp(Number(s.players) || 1, 1, 4), mp: localPlayers(s.mp), screen: s.screen,
   };
 }
@@ -236,7 +236,7 @@ export function quickRace(app, preset = {}) {
         <div class="grid2">
           <div style="display:grid;gap:18px;align-content:start">${seg('div', 'Division', Object.entries(DIVS).map(([k, d]) => [k, esc(d.short)]))}
             ${trk ? `<div><span class="label">Event</span><div class="seg" data-k="event">${evBtns(evs, evShort, (d) => ` title="${eventName(d)}"`)}</div></div><div><span class="label">Relays</span><div class="seg" data-k="event">${evBtns(rels, relayShort, () => '')}</div></div>` : ''}
-            ${seg('field', 'Field', fields.map((f) => [f.k, esc(f.label)]))}${trk ? '' : `<div>${seg('rules', 'Rules', [['race', 'Ordinary race'], ['cuts', 'Guillotine']])}${st.rules === 'cuts' ? `<p class="muted q-rules">${cutsHint(st, f)}</p>` : ''}</div>`}${seg('role', 'You', [['race', 'Race it'], ['watch', 'Watch it']])}</div>
+            ${seg('field', 'Field', fields.map((f) => [f.k, esc(f.label)]))}${roomOn(st) ? `<div>${seg('rules', 'Rules', [['race', 'Ordinary race'], ['cuts', 'Guillotine']])}</div>` : ''}${cutsOn(st) ? `<div>${seg('cuts', 'Cuts', Object.entries(CUT_RULES).map(([k, r]) => [k, r.label]))}<p class="muted q-rules">${cutsHint(st, f)}</p></div>` : ''}${seg('role', 'You', [['race', 'Race it'], ['watch', 'Watch it']])}</div>
           <div style="display:grid;gap:18px;align-content:start;${st.role === 'watch' ? 'opacity:.4;pointer-events:none' : ''}">
             ${rel ? seg('leg', 'Your leg', rel.legs.map((d, k) => [k, `Leg ${k + 1}, ${d} m`])) : ''}
             <div><label class="label" for="q-name">Runner name</label><input type="text" id="q-name" value="${esc(st.name)}" maxlength="28" autocomplete="off"></div>
@@ -324,10 +324,22 @@ function run(app, st, race, how, rerun) {
   runRace(app, { race, mode, multi: how.hooks?.(race), onDone: back, continueLabel: 'Back to setup', onQuit: back, again, straight: !!rerun, last: rerun?.last });
 }
 
-/** a guillotine race (sim/guillotine.js): one of you, cross country @param {QuickState} st */
-const cutsOn = (st) => st.rules === 'cuts' && st.kind === 'xc' && !(st.players > 1);
+/** how many cuts there's room for: none in a relay, a steeple or a short race on the track @param {QuickState} st */
+const roomOn = (st) => {
+  const trk = st.kind === 'track', c = courseOf(trk ? st.track : st.course), ev = st.ev[DIVS[st.div].tier];
+  return !c || (trk && isRelay(ev)) ? 0 : roomFor(c, trk ? Number(ev) : 5000);
+};
+/** a guillotine race (sim/guillotine.js) @param {QuickState} st */
+export const cutsOn = (st) => st.rules === 'cuts' && roomOn(st) > 0;
+/** the nations a pro track field is picked from */
+const NATIONS = 14;
 /** what the rules come to with this field @param {QuickState} st @param {Field} f */
-const cutsHint = (st, f) => (st.players > 1 ? 'For one player for now: this will be an ordinary race.' : rulesText(f.n * (DIVS[st.div].tier === 'pro' ? 6 : 7), 'standard'));
+const cutsHint = (st, f) => {
+  const { tier } = DIVS[st.div], trk = st.kind === 'track', me = st.role === 'race' ? st.players : 0;
+  let n = trk ? trackN(f, Number(st.ev[tier]), courseOf(st.track)) : f.n * (tier === 'pro' ? 6 : 7);
+  if (trk && tier === 'pro') n = Math.min(n, NATIONS + me); // (one from each nation there is, and you)
+  return rulesText(n, st.cuts ?? 'standard', roomOn(st));
+};
 
 /** @param {RNG} rng @param {QuickState} st */
 export function soloRace(rng, st) {
@@ -350,7 +362,7 @@ export function soloRace(rng, st) {
   const goal = st.role === 'race' ? Math.max(1, Math.ceil(field.entrants.length * GOAL[st.level])) : null;
   /** @type {import('../sim/race.js').RaceConfig} */
   const cfg = { course, divKey: st.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds, scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, goal, seed: rng.int(0, 1e9) };
-  return cutsOn(st) ? new CutRace({ ...cfg, goal: null, cuts: 'standard' }) : new Race(cfg);
+  return cutsOn(st) ? new CutRace({ ...cfg, goal: null, cuts: st.cuts ?? 'standard' }) : new Race(cfg);
 }
 
 /** @param {RNG} rng @param {number} ev @param {Tier} tier @param {FieldOpts} opts */

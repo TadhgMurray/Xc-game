@@ -14,7 +14,7 @@ import { clamp } from '../util.js';
 /** The race's settings. teams: the host's teams (none: teams by uniform, as before). fill: false to leave
  * short teams short and score them on what they have (absent: fill them with computer runners).
  * @typedef {{ kind: 'xc' | 'track', place: string, div: DivKey, ev: number, field: string,
- *   weather: 'settled' | 'live', seed: number, teams?: Team[], fill?: false }} Setup */
+ *   weather: 'settled' | 'live', seed: number, teams?: Team[], fill?: false, cuts?: import('../sim/guillotine.js').CutRule }} Setup cuts: a guillotine race */
 /** tm: the player's team (one of setup.teams), tv: how many times it has been set, so the host's move
  * and the player's own pick don't undo each other (the higher wins)
  * @typedef {{ pid: string, name: string, kit: string, level: string, str: string, ready: boolean, host: boolean,
