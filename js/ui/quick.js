@@ -311,7 +311,7 @@ function run(app, st, race, how, rerun) {
 }
 
 /** @param {RNG} rng @param {QuickState} st */
-function soloRace(rng, st) {
+export function soloRace(rng, st) {
   const div = DIVS[st.div], tier = div.tier, trk = st.kind === 'track', course = /** @type {Course} */ (courseOf(trk ? st.track : st.course));
   const f = fieldsFor(tier, trk, course).find((x) => x.k === st.field) ?? FIELDS[tier][1], D = trk ? Number(st.ev[tier]) : raceDistance(course, st.div);
   const level = BASE_LEVEL[tier] + f.lvl, nation = tier === 'pro' ? 'USA' : null;

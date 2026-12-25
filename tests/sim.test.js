@@ -223,6 +223,8 @@ await import('./woodsGround.test.js');
 await import('./ghost.test.js');
 // the same race again, against your last run (ui/quick.js)
 await import('./again.test.js');
+// the race of the day (game/daily.js)
+await import('./daily.test.js');
 // your rival in a race (game/raceRival.js)
 await import('./raceRival.test.js');
 // small targets in a race (game/targets.js)

@@ -17,6 +17,7 @@ import { teamScores, $canvas } from './screenTypes.js';
 import { bandPage, tableHtml } from './pageKit.js';
 import { breakdown, debrief } from '../sim/moments.js';
 import { shoutLines } from '../sim/coachSpot.js';
+import { copyLine } from './copyLine.js';
 import { teamStandings, TRACK_POINTS } from '../game/multi.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
@@ -28,7 +29,8 @@ import { teamStandings, TRACK_POINTS } from '../game/multi.js';
 /**
  * @typedef {{ mode?: string, myTeam?: string | null, focusId?: string | null, onContinue?: (race: Race) => void,
  *   continueLabel?: string, notes?: Line[], again?: Again }} ResultsOpts notes: the race screen's own lines (your ghost)
- * @typedef {{ same: () => void, fresh: () => void, ghost: boolean }} Again the same race again (ghost: your last run in it), or a new one like it
+ * @typedef {{ same: () => void, fresh?: () => void, share?: () => string, note?: () => string, ghost: boolean }} Again the same race again (ghost: your
+ * last run in it), or a new one like it; the race of the day has a line to copy (share) and says what counted (note) instead
  */
 
 /** The race opens with part of a lap (a 5000 with 200 m), which is no lap split. @param {Race} race */
@@ -152,7 +154,8 @@ function photoCaption([a, b]) {
 }
 
 /** the way on from the results; after a quick race of your own, Run it again and New field first @param {string} id @param {string} label @param {Again} [again] */
-export const goHtml = (id, label, again) => (again ? '<button class="btn go" data-again="same">Run it again</button><button class="btn" data-again="fresh">New field</button>' : '')
+export const goHtml = (id, label, again) => (again ? '<button class="btn go" data-again="same">Run it again</button>' : '')
+  + (again?.fresh ? '<button class="btn" data-again="fresh">New field</button>' : '') + (again?.share ? '<button class="btn" data-again="share">Copy result</button>' : '')
   + `<button class="btn${again ? '' : ' go'}" id="${id}">${esc(label)}</button>`;
 /** @param {string | number} place @param {string} sup @param {string} big @param {string} facts @param {string} go its buttons (goHtml) */
 export const heroHtml = (place, sup, big, facts, go) => `<div class="res-hero"><div class="place">${place}<sup>${sup}</sup></div><div><div class="time">${big}</div>${facts}</div><div class="btn-row">${go}</div></div>`;
@@ -187,6 +190,7 @@ function playerHero({ res, P, W, paceOf, label, myRt, again }) {
 /** Why you'd run it again: how close the next place was. @param {{ r: Runner }[]} res @param {Runner} p @param {Again} [again] */
 function againNote(res, p, again) {
   if (!again) return '';
+  if (again.note) return `<p class="again-note">${esc(again.note())}</p>`;
   const a = res[p.place - 2]?.r, gap = a ? `${fmtGap((p.time ?? 0) - (a.time ?? 0))} s from ${ordinal(p.place - 1)}. ` : '';
   return `<p class="again-note">${gap}Run it again: same field, same weather${again.ghost ? ', your last run alongside' : ''}.</p>`;
 }
@@ -334,7 +338,11 @@ export function continueButtons(app, race, onContinue, again) {
   const pg = $('#scr-page'); pg.onclick = pg.onchange = pg.oninput = null;
   const go = () => (onContinue ? onContinue(race) : app.home());
   $('#res-go').onclick = go; $('#res-go2').onclick = go;
-  if (again) for (const b of /** @type {NodeListOf<HTMLElement>} */ (pg.querySelectorAll('[data-again]'))) b.onclick = b.dataset.again === 'same' ? again.same : again.fresh;
+  if (!again) return;
+  const { same, fresh, share } = again;
+  for (const b of /** @type {NodeListOf<HTMLElement>} */ (pg.querySelectorAll('[data-again]'))) {
+    b.onclick = () => { if (b.dataset.again === 'same') same(); else if (b.dataset.again === 'share') void copyLine(b, share?.() ?? ''); else fresh?.(); };
+  }
 }
 
 /** @param {HTMLElement} box @param {Runner} a @param {Runner} b @param {Unit} U */
