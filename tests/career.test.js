@@ -373,7 +373,13 @@ const loads = (c) => ({ ...c.ath.body.load });
 // a week of training without the race (the body only; quick)
 function trainOnly(c, n = 1) { for (let i = 0; i < n; i++) { K.advanceWeek(c); c.wi = Math.min(c.wi + 1, c.sched.length - 1); } }
 
-test('body: niggles build up from mileage jumps and intensity, and warn before they injure', () => {
+// a new career draws its seed (and its races theirs) from Math.random: seed it, so a test runs the same every time
+const seeded = (seed, fn) => {
+  const g = new RNG(seed), r0 = Math.random;
+  Math.random = () => g.next();
+  try { return fn(); } finally { Math.random = r0; }
+};
+test('body: niggles build up from mileage jumps and intensity, and warn before they injure', () => seeded(1, () => {
   // a sensible plan stays quiet
   const calm = make();
   trainOnly(calm, 6);
@@ -401,7 +407,7 @@ test('body: niggles build up from mileage jumps and intensity, and warn before t
   const I = B.INJURIES[inj.type];
   assert.ok(inj.total >= I.min && inj.total <= I.max, `${inj.type}: ${inj.total} weeks is within ${I.min}-${I.max}`);
   assert.ok(b.hist.some((h) => h.kind === 'niggle' && h.choice === 'train') && b.hist.some((h) => h.kind === 'injury'), 'history keeps the flare, the choice and the injury');
-});
+}));
 
 test('body: racing loads it too: downhills, hard ground, spikes and back-to-back weeks', () => {
   const g = (id) => K.courseGround(courseById(id));

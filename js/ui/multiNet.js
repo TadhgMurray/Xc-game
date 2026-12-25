@@ -11,6 +11,7 @@ import {
 } from '../net/protocol.js';
 import { holdCtrls, hostLockStep, lockStep } from '../net/lockstep.js';
 import { cutsOf, hear, nothingTold, putBack, takeCuts } from '../net/cutSync.js';
+import { skyOf, takeSky } from '../net/skySync.js';
 import { outHtml } from './cutHud.js';
 import { raceChat } from './raceChat.js';
 
@@ -36,7 +37,7 @@ import { raceChat } from './raceChat.js';
  * @typedef {{ root: Root, state: RaceState, app: { toast(s: string): void }, setSpeed(v: number, b: boolean): void,
  *   overlay(html: string): HTMLElement, closeOverlay(): void, end(): void, cleanup(): void }} Api
  * @typedef {{ pid: string, lobby: { rid: number, chat?: Line[] }, chat?: Line[], say(t: string): boolean, on(ev: string, f: (...a: never[]) => void): () => void,
- *   sendSnap(m: unknown): void, sendInput(m: unknown): void, finish(f: unknown, cut?: number[]): void }} Sess
+ *   sendSnap(m: unknown): void, sendInput(m: unknown): void, finish(f: unknown, cut?: number[], sky?: import('../net/skySync.js').Sky): void }} Sess
  * @typedef {{ p: string, nm: string, t: string }} Line
  * @typedef {{ host: boolean, onLeave?: () => void, onLobby?: (() => void) | null, outLabel?: string }} NetOpts
  * @typedef {{ attach(a: Api): void, onKey(e: KeyboardEvent): boolean, keysHtml(): string,
@@ -232,7 +233,7 @@ function attachHost(N) {
     if (me?.out) return outCard(N, !left.length);
     return left.length && me ? meCard(me, `Waiting for ${left.map((r) => esc(nameOf(r))).join(', ')}. Results come up when every player is in.`) : null;
   };
-  H.ended = () => { S.finish(finOf(race), race.cuts ? cutsOf(asCut(race)) : undefined); };
+  H.ended = () => { S.finish(finOf(race), race.cuts ? cutsOf(asCut(race)) : undefined, skyOf(race)); };
 }
 
 /** @param {Net} N @param {Out} out @param {number} cd @param {number} sp */
@@ -294,9 +295,9 @@ function attachGuest(N) {
   };
   api.state.paused = true;
   N.offs.push(S.on('snap', /** @param {unknown} m */ (m) => { onWire(N, G, m); }));
-  N.offs.push(S.on('lobby', /** @param {{ rid: number, ph: string, res?: { fin: number[], cut?: number[] } }} L */ (L) => {
+  N.offs.push(S.on('lobby', /** @param {{ rid: number, ph: string, res?: { fin: number[], cut?: number[], sky?: import('../net/skySync.js').Sky } }} L */ (L) => {
     if (race.done || G.gone || (L.rid === rid && L.ph === 'race')) return;
-    if (L.rid === rid && L.res) { setFin(G, L.res.fin); hear(G.told, L.res.cut ?? []); finishAll(race, G); }
+    if (L.rid === rid && L.res) { setFin(G, L.res.fin); hear(G.told, L.res.cut ?? []); finishAll(race, G); takeSky(race, L.res.sky); }
     if (!over(race) && (L.rid !== rid || !L.res)) {
       called(N, G, 'The race is over', 'The host\'s game has moved on from this race. Here\'s how it stood.', true);
     }
