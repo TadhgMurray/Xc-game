@@ -128,8 +128,8 @@ test('the newer courses are calibrated to real winning times', () => {
 // do: no bend so tight that the course's edges fold back on themselves or jump from one meter
 // to the next, which would make runners there skip across the screen.
 test('the re-traced courses have no folds or jumps in their plans', () => {
-  for (const id of ['lehigh', 'highland', 'gcsu', 'bourbon', 'belfast', 'harlow', 'ggp', 'monu', 'pierce', 'gardner', 'goddard', 'masterson', 'polegreen', 'toka', 'ashton', 'reno', 'oaklawn', 'killens', 'ponaganset', 'oakville', 'queensbury', 'stanfordgc', 'eagle', 'mciver', 'pocatello', 'cedarville', 'calvin', 'pennstate', 'thetford', 'casper', 'lisbon', 'wood', 'toro', 'nrc', 'cave', 'albufeira', 'bartlett', 'lane', 'sunwillows', 'penrose', 'oldsettlers', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'rimrock', 'westwindsor', 'watts', 'agripark', 'mis', 'griak', 'bowdoin', 'wakemed', 'chamberscreek', 'capdecouverte', 'wickham', 'plouay', 'trentham', 'johnhunt', 'angelmounds', 'oatlands', 'iveyredmon', 'sunkenmeadow', 'laeken', 'wollaton', 'yankton', 'forestakers', 'hopkinton', 'stlawrence', 'whitetail', 'riverside', 'pomona', 'wartburg', 'lubbock', 'houghton', 'slcrac', 'rutledge', 'dreampark', 'kearney', 'hartranch', 'ohiontr', 'colfax', 'salem', 'lockhaven', 'fortdodge', 'wingate', 'bostick', 'hereford', 'walkingstick', 'shelby', 'ashcreek', 'arcade', 'milliken', 'oahu', 'carleton', 'stolaf', 'saukie', 'bigspring', 'ames', 'unm', 'genesee', 'fredonia', 'fortvan', 'harkness', 'sandersferry', 'ridges', 'hardwick', 'stromlo', 'falkirk', 'atapuerca', 'principia', 'devens', 'stjames', 'bethpage', 'ungxc', 'deerfield', 'rvxc', 'silvercreek']) {
-    const course = courseById(id), div = ['lehigh', 'gcsu', 'highland', 'bourbon', 'belfast', 'masterson', 'polegreen', 'gardner', 'goddard', 'killens', 'ponaganset', 'oakville', 'queensbury', 'mciver', 'stanfordgc', 'eagle', 'pocatello', 'cedarville', 'calvin', 'pennstate', 'thetford', 'casper', 'wood', 'toro', 'panorama', 'tomsawyer', 'rimrock', 'westwindsor', 'watts', 'agripark', 'griak', 'chamberscreek', 'stromlo', 'harkness', 'fortvan', 'fredonia', 'genesee', 'unm', 'ames', 'bigspring', 'saukie', 'stolaf', 'carleton', 'milliken', 'arcade', 'ashcreek', 'shelby', 'walkingstick', 'bostick', 'wingate', 'lockhaven', 'salem', 'colfax', 'dreampark', 'rutledge', 'slcrac', 'houghton', 'lubbock', 'wartburg', 'pomona', 'riverside', 'whitetail', 'stlawrence', 'hopkinton', 'forestakers', 'yankton', 'angelmounds', 'johnhunt', 'principia', 'stjames', 'bethpage', 'ungxc', 'silvercreek'].includes(id) ? 'colM' : ['woodward', 'harlow', 'ggp', 'monu', 'pierce', 'toka', 'reno', 'oaklawn', 'nrc', 'cave', 'bartlett', 'lane', 'sunwillows', 'penrose', 'oldsettlers', 'detweiller', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'mis', 'bowdoin', 'wakemed', 'wickham', 'ridges', 'sandersferry', 'oahu', 'hereford', 'fortdodge', 'ohiontr', 'hartranch', 'kearney', 'sunkenmeadow', 'iveyredmon', 'oatlands', 'devens', 'deerfield', 'rvxc'].includes(id) ? 'hsB' : 'proM';
+  for (const id of ['lehigh', 'ungxc', 'deerfield', 'rvxc', 'silvercreek', 'massey', 'spa', 'hagley', 'barge', 'highland', 'gcsu', 'bourbon', 'belfast', 'harlow', 'ggp', 'monu', 'pierce', 'gardner', 'goddard', 'masterson', 'polegreen', 'toka', 'ashton', 'reno', 'oaklawn', 'killens', 'ponaganset', 'oakville', 'queensbury', 'stanfordgc', 'eagle', 'mciver', 'pocatello', 'cedarville', 'calvin', 'pennstate', 'thetford', 'casper', 'lisbon', 'wood', 'toro', 'nrc', 'cave', 'albufeira', 'bartlett', 'lane', 'sunwillows', 'penrose', 'oldsettlers', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'rimrock', 'westwindsor', 'watts', 'agripark', 'mis', 'griak', 'bowdoin', 'wakemed', 'chamberscreek', 'capdecouverte', 'wickham', 'plouay', 'trentham', 'johnhunt', 'angelmounds', 'oatlands', 'iveyredmon', 'sunkenmeadow', 'laeken', 'wollaton', 'yankton', 'forestakers', 'hopkinton', 'stlawrence', 'whitetail', 'riverside', 'pomona', 'wartburg', 'lubbock', 'houghton', 'slcrac', 'rutledge', 'dreampark', 'kearney', 'hartranch', 'ohiontr', 'colfax', 'salem', 'lockhaven', 'fortdodge', 'wingate', 'bostick', 'hereford', 'walkingstick', 'shelby', 'ashcreek', 'arcade', 'milliken', 'oahu', 'carleton', 'stolaf', 'saukie', 'bigspring', 'ames', 'unm', 'genesee', 'fredonia', 'fortvan', 'harkness', 'sandersferry', 'ridges', 'hardwick', 'stromlo', 'falkirk', 'atapuerca', 'principia', 'devens', 'stjames', 'bethpage']) {
+    const course = courseById(id), div = ['lehigh', 'ungxc', 'silvercreek', 'deerfield', 'rvxc', 'gcsu', 'highland', 'bourbon', 'belfast', 'masterson', 'polegreen', 'gardner', 'goddard', 'killens', 'ponaganset', 'oakville', 'queensbury', 'mciver', 'stanfordgc', 'eagle', 'pocatello', 'cedarville', 'calvin', 'pennstate', 'thetford', 'casper', 'wood', 'toro', 'panorama', 'tomsawyer', 'rimrock', 'westwindsor', 'watts', 'agripark', 'griak', 'chamberscreek', 'stromlo', 'harkness', 'fortvan', 'fredonia', 'genesee', 'unm', 'ames', 'bigspring', 'saukie', 'stolaf', 'carleton', 'milliken', 'arcade', 'ashcreek', 'shelby', 'walkingstick', 'bostick', 'wingate', 'lockhaven', 'salem', 'colfax', 'dreampark', 'rutledge', 'slcrac', 'houghton', 'lubbock', 'wartburg', 'pomona', 'riverside', 'whitetail', 'stlawrence', 'hopkinton', 'forestakers', 'yankton', 'angelmounds', 'johnhunt', 'principia', 'stjames', 'bethpage'].includes(id) ? 'colM' : ['woodward', 'massey', 'barge', 'harlow', 'ggp', 'monu', 'pierce', 'toka', 'reno', 'oaklawn', 'nrc', 'cave', 'bartlett', 'lane', 'sunwillows', 'penrose', 'oldsettlers', 'detweiller', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'mis', 'bowdoin', 'wakemed', 'wickham', 'ridges', 'sandersferry', 'oahu', 'hereford', 'fortdodge', 'ohiontr', 'hartranch', 'kearney', 'sunkenmeadow', 'iveyredmon', 'oatlands', 'devens'].includes(id) ? 'hsB' : 'proM';
     const f = makeField(new RNG(3), { divKey: div, nTeams: 5, level: 60 });
     const P = new Race({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('pro'), seed: 1, weather: false }).plan;
     let kmax = 0;
@@ -1132,6 +1132,37 @@ test('Troy Howard Middle School: distances, source and times', () => {
   assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
   assert.ok(Math.abs(champWinner('belfast', 'hsB', null, 68) / 903.74 - 1) < 0.03, 'boys (15:03.7 in 2026)');
   assert.ok(Math.abs(champWinner('belfast', 'hsG', null, 74) / 1002.1 - 1) < 0.03, 'girls (16:42.1 in 2026)');
+});
+
+test('Barge Park: distances, source and times', () => {
+  const c = courseById('barge');
+  assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [8000, 6000, 6000]);
+  assert.ok(!c.source.approx && c.source.elev === 'LINZ lidar 2024' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('barge', 'hsB', null, 70) / 1148 - 1) < 0.05, 'boys 6K (19:08.0 in 2025)');
+  assert.ok(Math.abs(champWinner('barge', 'hsG', null, 70) / 874 - 1) < 0.05, 'girls 4K (14:34.0 in 2025)');
+});
+
+test('Hagley Park: distances, source and times', () => {
+  const c = courseById('hagley');
+  assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [10000, 6000, 6000]);
+  assert.ok(!c.source.approx && c.source.elev === 'LINZ lidar 2020' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('hagley', 'proM', null, 70) / 1877 - 1) < 0.05, 'men 10K (31:17.0 in 2025)');
+  assert.ok(Math.abs(champWinner('hagley', 'proW', null, 70) / 2139 - 1) < 0.05, 'women 10K (35:39.0 in 2025)');
+});
+
+test('Spa Thermal Park: distances, source and times', () => {
+  const c = courseById('spa');
+  assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [9000, 6000, 6000]);
+  assert.ok(!c.source.approx && c.source.elev === 'LINZ lidar 2021' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('spa', 'proM', null, 66) / 1694.2 - 1) < 0.05, 'men 9K (28:14.2 in 2026)');
+});
+
+test('Massey University: distances, source and times', () => {
+  const c = courseById('massey');
+  assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [8000, 6000, 6000]);
+  assert.ok(!c.source.approx && c.source.elev === 'LINZ lidar 2018' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('massey', 'hsB', null, 69) / 1142 - 1) < 0.05, 'boys 6K (19:02.0 in 2023)');
+  assert.ok(Math.abs(champWinner('massey', 'hsG', null, 69) / 851 - 1) < 0.05, 'girls 4K (14:11.0 in 2023)');
 });
 
 test('North Georgia, Gainesville Campus: distances, source and times', () => {

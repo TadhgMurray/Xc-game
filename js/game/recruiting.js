@@ -3,7 +3,7 @@
 
 import { RNG, clamp, hashStr, fmtTime, ordinal } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
-import { courseById, eventName } from '../data/courses.js';
+import { courseById, eventIn, eventName } from '../data/courses.js';
 import { programsFor, prestigeOf, isLocal, programById, programTeam, conferenceOf, PHILOSOPHY, CULTURE,
   distanceFromHome,
   scholLabel, scholFor, programRoster, projectedSpot, seasonStrengths, nationalRank, coachOf, DIVISIONS, divOf, climateOf,
@@ -233,7 +233,7 @@ function pitch(c, entry) {
   const best = c.history.filter((h) => h.tier === 'hs' && ptsOf(h) != null)
     .sort((a, b) => (ptsOf(b) ?? 0) - (ptsOf(a) ?? 0)).at(0);
   if (best && (ptsOf(best) ?? 0) >= 1) {
-    const ev = best.track ? ` in the ${eventName(best.event)}` : '';
+    const ev = best.track ? ` in the ${eventIn(best.event)}` : '';
     return `Saw your ${ordinal(best.place ?? 0)}${ev} at the ${best.meet}.`;
   }
   const tr = bestTrack(c);

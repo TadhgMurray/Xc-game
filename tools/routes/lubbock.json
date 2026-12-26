@@ -1,0 +1,6 @@
+{"id":"lubbock","lap":10252,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"Short Turn":{"terrain":"grass","width":8,"from":4948,"to":5211,"length":60,"map":[[60.51,40.47],[60.21,39.64],[60.4,38.78],[60.89,38.05],[61.66,37.63],[62.53,37.69],[63.24,38.22],[63.67,38.99],[63.9,40.15],[63.89,41.64]],"elev":[[0,994.2],[20,994.2],[40,994.5],[60,994.8]]}},
+"races":{
+"10000":{"who":"college men","official":10000.0,"run":[["lap",252,10252]],"length":10000,"source":"2026 NCAA Division II South Central regional manual, 6K and 10K course maps"},
+"6000":{"who":"college women","official":6000.0,"run":[["lap",252,700],["lap",4162,4948],["Short Turn"],["lap",5211,8151],["Short Turn"],["lap",8414,10252]],"length":6133,"source":"2026 NCAA Division II South Central regional manual, 6K and 10K course maps","note":"The 6K map is a drawing: the short turn is placed from its height against the finish, good to about 25 m."}}}

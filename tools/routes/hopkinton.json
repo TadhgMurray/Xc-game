@@ -1,0 +1,6 @@
+{"id":"hopkinton","lap":8368,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"8000":{"who":"college men (4 laps of 2K)","official":8000.0,"run":[["lap",368,8368]],"length":8000,"source":"2024 NCAA Division III East regional manual and 2025 Division II regional manual course maps (2K laps)"},
+"6000":{"who":"college women (3 laps of 2K)","official":6000.0,"run":[["lap",368,1500],["lap",3499,8368]],"length":6001,"source":"2024 NCAA Division III East regional manual and 2025 Division II regional manual course maps (2K laps)"}}}

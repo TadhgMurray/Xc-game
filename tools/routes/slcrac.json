@@ -1,0 +1,6 @@
+{"id":"slcrac","lap":10092,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"Short of the Pond":{"terrain":"grass","width":9,"from":1160,"to":1849,"length":85,"map":[[64.47,43.21],[63.66,42.19],[62.66,41.34],[61.57,41.0],[59.77,41.01],[56.17,41.09],[54.22,41.28],[53.34,41.7],[52.8,42.5],[52.67,43.31]],"elev":[[0,1284.5],[20,1284.5],[40,1284.8],[60,1284.7],[80,1284.4],[85,1284.4]]}},
+"races":{
+"10000":{"who":"college men (4 laps)","official":10000.0,"run":[["lap",92,10092]],"length":10000,"source":"2025 NCAA Division I regional manual course map (men 4 laps around the pond, women 3 laps short of it)"},
+"6000":{"who":"college women (3 laps short of the pond)","official":6000.0,"run":[["lap",92,1160],["Short of the Pond"],["lap",1849,3683],["Short of the Pond"],["lap",4372,6206],["Short of the Pond"],["lap",6895,7400],["lap",9923,10092]],"length":5666,"source":"2025 NCAA Division I regional manual course map (men 4 laps around the pond, women 3 laps short of it)"}}}
