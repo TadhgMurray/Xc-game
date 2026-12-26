@@ -162,9 +162,9 @@ export const CLIMATE = {
   saxton: { rain: 0.27 },
   agrodome: { rain: 0.37 },
   ascot: { rain: 0.27 },
-  blueriver: { rain: 0.3 },
-  cottonwood: { rain: 0.2 },
   timpanogos: { rain: 0.22, snow: 0.05 },
+  cottonwood: { rain: 0.2 },
+  blueriver: { rain: 0.3 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -307,9 +307,9 @@ export const SEASON = {
   saxton: [-5.3, 6.6],
   agrodome: [-5.1, 6.6],
   ascot: [-5.5, 6.5],
-  blueriver: [11.5, 12.8],
-  cottonwood: [19.4, 10.6],
-  timpanogos: [12.1, 12.9],
+  timpanogos: [12.9, 11.4],
+  cottonwood: [10.6, 11.4],
+  blueriver: [12.8, 10.8],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)

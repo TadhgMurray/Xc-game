@@ -1227,3 +1227,28 @@ test('Ascot Park: distances, source and times', () => {
   assert.ok(!c.source.approx && c.source.elev === 'LINZ lidar 2020' && c.elev.length * 20 >= c.lap * 0.95);
   assert.ok(Math.abs(champWinner('ascot', 'hsB', null, 73) / 1077 - 1) < 0.05, 'boys 6K (17:57.0 in 2024)');
 });
+
+test('Blue River: distances, source and times', () => {
+  const c = courseById('blueriver');
+  assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [8000, 6000, 5000]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('blueriver', 'hsB', null, 58) / 930 - 1) < 0.05, 'boys 5K (15:30.0 in 2025)');
+  assert.ok(Math.abs(champWinner('blueriver', 'hsG', null, 58) / 1035.1 - 1) < 0.05, 'girls 5K (17:15.1 in 2025)');
+});
+
+test('Timpanogos Golf Club: distances, source and times', () => {
+  const c = courseById('timpanogos');
+  assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [10000, 6000, 5000]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('timpanogos', 'colM', null, 69) / 1779.6 - 1) < 0.05, 'men 10K (29:39.6 in 2021)');
+  assert.ok(Math.abs(champWinner('timpanogos', 'colW', null, 69) / 1217.9 - 1) < 0.05, 'women 6K (20:17.9 in 2021)');
+});
+
+test('Cottonwood Creek: distances, source and times', () => {
+  const c = courseById('cottonwood');
+  assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [10000, 6000, 5000]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('cottonwood', 'colM', null, 64) / 1810.4 - 1) < 0.05, 'men 10K (30:10.4 in 2021)');
+  assert.ok(Math.abs(champWinner('cottonwood', 'colW', null, 64) / 1199.3 - 1) < 0.05, 'women 6K (19:59.3 in 2021)');
+  assert.ok(Math.abs(champWinner('cottonwood', 'hsB', null, 64) / 966.3 - 1) < 0.09, 'boys 5K (16:06.3 in 2024)');
+});

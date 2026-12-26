@@ -18140,13 +18140,13 @@ export const XC_COURSES_2 = [
   {
     id: 'timpanogos', exact: true, name: 'Timpanogos Golf Club', place: 'Provo, Utah', country: 'USA', region: 'Mountain',
     blurb: 'Brigham Young\'s home course, on flat ground between the freeway and Utah Lake with the Wasatch standing over it. Each 2 km lap goes around one lake, over beside the canal and back between two more, and at 4,500 feet nobody gets the air back.',
-    meets: 'NCAA Mountain Regional (2021); BYU Autumn Classic',
+    meets: 'NCAA Mountain Regional (2021); Brigham Young home meets',
     // the 2 km loop of the 2021 NCAA Mountain Regional, from the course map in the meet's manual, a line on an aerial photo,
     // registered on the NAIP photo to 1.1 m. The women ran it three times and the men five. The painted line is as wide as a
     // street and runs over two bunkers and a pond's edge, and here the course keeps to the grass beside them. It is 2110 m as
     // traced, shortened 5.2% to the 2 km the map gives. The lap starts where the finish leaves it; tools/routes/timpanogos.json
     // has each race's own start and finish
-    lap: 2000, dist: { hs: 5000, colM: 10000, colW: 6000, proM: 10000, proW: 6000 }, rough: 1.0, mud: 0.15, temp: 6, weather: 'clear',
+    lap: 2000, dist: { hs: 5000, colM: 10000, colW: 6000, proM: 10000, proW: 6000 }, rough: 1.0, mud: 0.15, temp: 9, weather: 'clear',
     elev: [[0, 1354.0], [20, 1353.9], [40, 1354.0], [60, 1354.2], [80, 1354.3], [100, 1354.1], [120, 1354.1], [140, 1354.1], [160, 1354.5], [180, 1354.4],
       [200, 1354.1], [220, 1354.0], [240, 1354.2], [260, 1354.0], [280, 1353.7], [300, 1354.0], [320, 1354.2], [340, 1354.3], [360, 1354.2], [380, 1354.3],
       [400, 1354.3], [420, 1354.3], [440, 1354.5], [460, 1354.6], [480, 1354.7], [500, 1354.7], [520, 1354.8], [540, 1355.0], [560, 1355.2], [580, 1355.1],
@@ -18204,7 +18204,7 @@ export const XC_COURSES_2 = [
     // registered on the NAIP photo to 1.1 m. The line passes through eight clumps of trees, and here it goes around them. It is
     // 5220 m as traced, shortened 1.3% here. The men ran the loop, then the loop again with a cut at 3 km, then the last kilometer
     // around the pond; tools/routes/cottonwood.json has each race
-    lap: 5150, dist: { hs: 5000, colM: 10000, colW: 6000, proM: 10000, proW: 6000 }, rough: 1.0, mud: 0.2, temp: 13, weather: 'clear',
+    lap: 5150, dist: { hs: 5000, colM: 10000, colW: 6000, proM: 10000, proW: 6000 }, rough: 1.0, mud: 0.2, temp: 16, weather: 'clear',
     elev: [[0, 164.5], [20, 164.3], [40, 164.0], [60, 163.6], [80, 163.3], [100, 163.1], [120, 163.0], [140, 162.5], [160, 162.0], [180, 161.6],
       [200, 161.0], [220, 160.8], [240, 160.9], [260, 160.9], [280, 160.9], [300, 160.8], [320, 160.9], [340, 161.1], [360, 161.6], [380, 162.2],
       [400, 162.4], [420, 161.9], [440, 161.4], [460, 160.8], [480, 160.4], [500, 160.2], [520, 159.8], [540, 160.2], [560, 160.5], [580, 160.3],
