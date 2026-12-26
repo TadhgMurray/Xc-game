@@ -675,10 +675,15 @@ export class RaceView {
     this.running = true;
     cancelAnimationFrame(this.state.raf); // (the picture stays: drawing it over and over took most of the time)
     const { tape } = this;
-    void runOut(this.app, this.race, 0.25, () => { if (tape && !tape.over) tape.note(); }).then(this.end); // (the tape run on too: replay.js)
+    // (then the move that decided it, and the page's parts, before the card goes: all in the frame the results opened in, they stopped it)
+    let told = false;
+    const ready = () => { if (told) return this.rehearse(); told = true; (this.sheet ??= resultsAhead(this.race, tape))(Infinity); return true; };
+    void runOut(this.app, this.race, 0.25, () => { if (tape && !tape.over) tape.note(); }, ready).then(this.end); // (the tape run on too: replay.js)
   };
   /** its results made ahead (runOut.js) @type {ReturnType<typeof resultsAhead> | undefined} */ sheet;
-  /** its page's parts laid out unseen, one a frame (results.js) @type {ReturnType<typeof rehearseResults> | undefined} */ trial; trials = 0; tried = false;
+  /** its page's parts laid out unseen, one a frame (results.js) @type {ReturnType<typeof rehearseResults> | undefined} */ trial; tried = false;
+  /** one more of them: false once they all are */
+  rehearse() { return (this.trial ??= rehearseResults(this.race, { mode: this.mode, myTeam: this.myTeam, focusId: this.coachR?.ath.id }))(); }
   /** the race is being run to its end (finishNow) */ running = false;
   /** it made ready between the frames */ pump = new WarmPump();
   end = () => {
@@ -929,6 +934,8 @@ export class RaceView {
     // behind in the ones that made it up
     let seen = dt;
     this.lastFrame = now;
+    // (time for its results: with no more of the race drawn first, never to be seen, in the frame they open in)
+    if (!mp && this.timeUp(now)) { this.end(); return; }
     // one bad frame (a view squeezed to nothing mid-rotation, a HUD line that threw) mustn't end the loop: with it went the
     // race's end, and with that the way on to the results (a race left frozen, with no button to go on)
     try {
@@ -987,16 +994,17 @@ export class RaceView {
     const L = this.speedLog, r = this.scene.follow ?? this.P;
     L.mark(L.draw); L.note(this.race.t, r?.s ?? 0, this.state.speed, this.scenes());
   }
+  /** the race has been over long enough for its results @param {number} now */
+  timeUp(now) { const { doneAt, ended } = this.state; return doneAt != null && !ended && now - doneAt > 1800; }
   /** @param {number} now */
   afterFrame(now) {
     const { state, race, mp, P } = this;
     if ((mp?.localDone ? mp.localDone() : P?.done) && !state.playerDoneShown) this.playerDone();
     if (race.done && !state.ended) {
       state.doneAt ??= now;
-      if (now - state.doneAt > 1800) { this.end(); return false; }
+      if (this.timeUp(now)) { this.end(); return false; }
       if (!(this.sheet ??= resultsAhead(race, this.tape))(4)) return true;
-      this.trial ??= rehearseResults(race, { mode: this.mode, myTeam: this.myTeam, focusId: this.coachR?.ath.id });
-      if (!this.tried) { this.tried = ++this.trials > 9; this.trial(this.tried); } // (its parts, one a frame, and put away)
+      if (!this.tried) this.tried = !this.rehearse(); // (its page's parts, one a frame)
     }
     return true;
   }
