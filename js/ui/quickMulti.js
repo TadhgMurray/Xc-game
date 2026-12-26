@@ -204,12 +204,10 @@ const QS = (st) => /** @type {QuickState} */ (st);
 function playersNote(n, max, split) {
   const touch = touchDevice();
   if (n === 1) {
-    return max < 3 ? 'Two can share a keyboard. Three or four need a controller each: plug one in and press a button.'
-      : 'Two can share a keyboard; players 3 and 4 use controllers.';
+    return max < 3 ? 'Players 3 and 4 need a controller.' : '';
   }
-  if (split) return `A view each, following your own runner.${touch ? ' Hold the phone sideways, though the views are small on a phone.' : ''}`;
-  return touch ? 'One picture, following whoever of you is in front. Two on one screen works with the phone held sideways.'
-    : 'You share one picture, and the camera follows whoever of you is in front.';
+  if (split) return touch ? 'Hold the phone sideways; the views are small.' : '';
+  return `The camera follows whoever is in front.${touch ? ' Hold the phone sideways.' : ''}`;
 }
 /** an extra player's row @param {QuickState} st @param {boolean} trk */
 const playerRow = (st, trk) => (/** @type {Local} */ p, /** @type {number} */ i) => {
@@ -239,7 +237,7 @@ class="${n === k ? 'on' : ''}" ${k > max ? 'disabled title="Plug in a controller
 ${segButtons([['shared', 'Shared view'], ['split', 'Split screen']], split ? 'split' : 'shared')}</div>` : ''}
     <div class="muted" style="font-size:14px;margin-top:6px">${playersNote(n, max, split)}</div></div>
     ${n > 1 ? `<div class="mp-rows">${st.mp.slice(0, n).map(playerRow(st, trk)).join('')}<div class="muted" style="font-size:14px">\
-Runners in the same uniform race as one team.</div></div>` : ''}`;
+Same uniform, same team.</div></div>` : ''}`;
 }
 /** read the typed names back before a re-render @param {object} st @param {ParentNode} root */
 export function readNames(st, root) {

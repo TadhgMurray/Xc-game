@@ -50,7 +50,7 @@ test('the one to beat: going closes the gap and gives up with something left; th
     let again = 0;
     while (!race.done) { race.step(0.25); if (P.moment?.k === 'one') again++; }
     assert.equal(again, 0, 'once a race');
-    assert.ok(MO.breakdown(race, P).some((l) => /^The team race: you went after /.test(l.t)));
+    assert.ok(MO.breakdown(race, P).some((l) => /^You went after /.test(l.t)));
   }
   assert.ok(closed >= found.length - 1, `${closed} of ${found.length}`);
 });
@@ -59,5 +59,5 @@ test('the one to beat: left alone, nothing changes for you, and it is your own r
   assert.equal(P.moment?.k, 'one', 'the same race asks the same again');
   while (!race.done) race.step(0.25);
   assert.equal(P.tally.one.went, false);
-  assert.ok(MO.breakdown(race, P).some((l) => /^The team race: you ran your own race/.test(l.t)));
+  assert.ok(MO.breakdown(race, P).some((l) => /^You ran your own race/.test(l.t)));
 });

@@ -436,7 +436,7 @@ export function forecastLines(fc, _course) {
       'barely any wind' : `wind ${Math.round(fc.wind.speed)} m/s from the ${windFrom(fc.wind.to)}`;
   const fz = fc.pFrozen >= 0.3 ? ' It could fall as snow.' : '';
   const pRain = fc.pRain ?? 0;
-  let rain = 'No rain is forecast.';
+  let rain = 'No rain in the forecast.';
   if (fc.rain0 > 0) rain = `${pct(fc.pHeavier ?? 0)} chance it gets heavier, ${pct(fc.pEase ?? 0)} it clears.${fz}`;
   else if (pRain >= 0.05) {
     const when = fc.window[0] < 0.3 ? 'early' : 'late', how = fc.peak > 0.55 ? ', maybe heavy' : '';
@@ -453,9 +453,9 @@ export function forecastLines(fc, _course) {
 }
 /** @param {number} g */
 function groundLine(g) {
-  if (g > 0.18) return 'It\'s soft and heavy underfoot.';
-  if (g > 0.06) return 'It\'s a little soft underfoot.';
-  return g < -0.12 ? 'It\'s firm and fast underfoot.' : 'Underfoot it\'s about as usual.';
+  if (g > 0.18) return 'The footing is soft and heavy.';
+  if (g > 0.06) return 'The footing is a little soft.';
+  return g < -0.12 ? 'The footing is firm and fast.' : 'The footing is about normal.';
 }
 /** @param {Forecast} fc */
 export function forecastShort(fc) {

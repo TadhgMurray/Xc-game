@@ -89,7 +89,7 @@ export function stillIn(race) {
 }
 
 /** what it asks of you */
-const HOW = "Get up in the field before the first cut: an even pace from the start is often too far back. Auto-pace goes for the cuts for you. A pace you set yourself doesn't change for them.";
+const HOW = "Get up in the field before the first cut. An even pace from the start often leaves you too far back. Auto-pace runs for the cuts. A pace you set yourself won't.";
 /** The start sheet's section: the rules in a line, and where. @param {Race} race */
 export function cutBrief(race) {
   const C = race.cuts ?? [], rule = race.cfg.cuts, a = C[0], b = C[C.length - 1];
