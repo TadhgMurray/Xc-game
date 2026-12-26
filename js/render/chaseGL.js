@@ -2028,7 +2028,12 @@ export class GroundGL {
       if (!q) return ref;
       const c = q.map((u, k) => u * pg[k]), l = lum(c), m = clamp(l, rL * 0.86, rL * 1.18) / Math.max(l, 0.01);
       const h = (/** @type {number} */ u) => Math.round(clamp(u * m, 0, 1) * 255).toString(16).padStart(2, '0');
-      const own = bare ? photoOwn(q, l / Math.max(rL, 0.01)) : 1;
+      // (a tree's shade in the photograph is blue: lifted to the grass's own light it was a teal or blue course. Left
+      // out the more, the bluer than the grass itself it is, against its green and its red both: dark but green, or
+      // dry and brown, it stays)
+      const r = rgb(ref), over = (/** @type {number} */ k, /** @type {number} */ least, /** @type {number} */ w) =>
+        clamp((c[2] / Math.max(c[k], 0.01) - Math.max(r[2] / Math.max(r[k], 0.01), least)) / w, 0, 1);
+      const own = bare ? photoOwn(q, l / Math.max(rL, 0.01)) : 1 - Math.min(over(1, 0.58, 0.06), over(0, 0.74, 0.1));
       return mix(`#${h(c[0])}${h(c[1])}${h(c[2])}`, ref, 1 - 0.85 * own);
     };
     /** @type {number[]} */ const V = [];
