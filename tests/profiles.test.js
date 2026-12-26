@@ -8,7 +8,8 @@ const K = await import('../js/game/career.js');
 const { HS_TEAMS } = await import('../js/data/names.js');
 const { buildMpRace } = await import('../js/ui/quickMulti.js');
 
-const LS = globalThis.localStorage;
+// (the storage there is now, not the one there was as this file loaded: run with the others, one of them may put its own in between)
+const LS = { getItem: (/** @type {string} */ k) => globalThis.localStorage.getItem(k), setItem: (/** @type {string} */ k, /** @type {string} */ v) => globalThis.localStorage.setItem(k, v), removeItem: (/** @type {string} */ k) => globalThis.localStorage.removeItem(k) };
 const keep = {};
 const stash = () => { for (const k of ['harrier.profiles', 'harrier.career', 'harrier.records', 'harrier.coach', 'harrier.dynasty']) { keep[k] = LS.getItem(k); LS.removeItem(k); } };
 const unstash = () => { for (const [k, v] of Object.entries(keep)) v == null ? LS.removeItem(k) : LS.setItem(k, v); };
