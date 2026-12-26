@@ -1,6 +1,6 @@
 // A last season you announce, and the page a finished career leaves behind (game/pastRunners.js).
-const S = /** @type {Record<string, string>} */ ({});
-globalThis.localStorage = /** @type {any} */ ({ getItem: (k) => S[k] ?? null, setItem(k, v) { S[k] = String(v); }, removeItem(k) { delete S[k]; }, key: (i) => Object.keys(S)[i] ?? null, get length() { return Object.keys(S).length; } });
+globalThis.localStorage ??= /** @type {any} */ ({ s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } });
+const LS = globalThis.localStorage; // (the one the whole run shares: a new one here left the other tests writing to the old)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { RNG } = await import('../js/util.js');
@@ -44,7 +44,7 @@ test('who comes to watch is who the save knows, and nobody is made up', () => {
 });
 
 test('the page keeps every result in a few kilobytes, and only true things', () => {
-  for (const k of Object.keys(S)) delete S[k];
+  LS.removeItem('harrier.past');
   const c = pro(); c.ath.age = 27; P.sayLast(c);
   const { past, kept } = P.keepRunner(c); assert.ok(kept);
   assert.equal(past.res.length, c.history.length); assert.equal(past.wins, 1); assert.equal(past.titles, 1); assert.ok(past.said);
@@ -61,7 +61,7 @@ test('the page keeps every result in a few kilobytes, and only true things', () 
 });
 
 test('odd things in the list are passed over', () => {
-  S['harrier.past'] = JSON.stringify([null, 3, { id: 'x' }, P.pastOf(pro())]); assert.equal(P.pastRunners().length, 1);
-  S['harrier.past'] = '{"a":1}'; assert.deepEqual(P.pastRunners(), []);
-  S['harrier.past'] = 'not json'; assert.deepEqual(P.pastRunners(), []);
+  LS.setItem('harrier.past', JSON.stringify([null, 3, { id: 'x' }, P.pastOf(pro())])); assert.equal(P.pastRunners().length, 1);
+  LS.setItem('harrier.past', '{"a":1}'); assert.deepEqual(P.pastRunners(), []);
+  LS.setItem('harrier.past', 'not json'); assert.deepEqual(P.pastRunners(), []);
 });

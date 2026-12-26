@@ -216,7 +216,8 @@ test('team careers on claude.ai: each member writes only their own document; the
   const A = await import('../js/net/account.js');
   const TS = await import('../js/net/teamStore.js');
   const before = globalThis.window;
-  globalThis.window = { claude: { use: async (n) => (n === 'db' ? db : n === 'user' ? user : null) } };
+  // (the full run loads other pages' scripts meanwhile: without the listener one of them stops the run, and the rest never runs)
+  globalThis.window = { addEventListener() {}, claude: { use: async (n) => (n === 'db' ? db : n === 'user' ? user : null) } };
   try {
     uid = 'u_ana'; A.resetBackend();
     const code = await TS.newTeamCode(() => 'TEAM22');
