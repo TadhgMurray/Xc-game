@@ -271,7 +271,7 @@ function hub(app, d, flash) {
   bandPage(app, {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">${D.inSummer(d) ? `Summer before season ${d.season}, ${plural(-e.week, 'week')} to go` : `Season ${d.season}, week ${e.week}`}</span>${track ? `<span>${MT.partWord(d)}</span>` : ''}`,
     title: `<span class="swatch" style="background:${d.team.colors[0]};width:.62em;height:.62em;vertical-align:.02em;margin-right:.25em;border:2px solid #fff"></span>${esc(d.team.name)}`,
-    head: `<p class="lead phone">${standing}. ${esc(track ? `${MT.partWord(d)} season.` : d.goal.text)}</p><div class="mg-facts">${factsRow(facts)}</div>`, style: 'display:grid;gap:22px', screen: 'mgr-hub',
+    head: `<p class="lead phone">${standing}.${track ? '' : ` ${esc(d.goal.text)}`}</p><div class="mg-facts">${factsRow(facts)}</div>`, style: 'display:grid;gap:22px', screen: 'mgr-hub',
     body: `${tabBar(tabNames(d), UI.tab)}${flash ? digestHtml(flash) : ''}<div id="tab-body">${(TABS[UI.tab] ?? historyTab)(d, e, raceWeek, skipped)}</div>${UI.tab === 'week' ? `<div class="phone">${panel('Program', factsRow(facts.filter((f) => f[0] !== 'Goal' && f[0] !== (d.tier === 'hs' ? 'State rank' : 'National rank'))))}</div>` : ''}`,
     foot: weekBar(title, weekNote(d, meet), '', weekButtons(d, raceWeek)),
   });
