@@ -2,7 +2,7 @@
 // distance, the all-time list by rating, meet records and personal bests, from every race finished
 // in any mode. Kept in localStorage; championship history is read from the career save.
 
-import { store, fmtTime, ordinal } from '../util.js';
+import { store, fmtTime, ordinal, gapS } from '../util.js';
 import { DIVISIONS, COURSES, TRACKS, TRACK_EVENTS, courseById, eventIn, eventName, raceDistance,
   xcDist } from '../data/courses.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
@@ -588,8 +588,8 @@ function courseRecords({ race, book, out, res, trk, D, div, venue, date, where, 
     return;
   }
   if (W.time < prev.t - 0.005) {
-    const by = (prev.t - W.time).toFixed(1);
-    out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} s under ${whose(race, prev, W)} mark.` });
+    const by = gapS(prev.t - W.time);
+    out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} under ${whose(race, prev, W)} mark.` });
     out.record = true;
   }
   const P = yours(race);
@@ -659,7 +659,7 @@ function personalBest(x, P) {
   }
   if (!best || P.time < best.t - 0.005) {
     out.pb = true;
-    const by = best ? `by ${(best.t - P.time).toFixed(1)} s` : 'your first';
+    const by = best ? `by ${gapS(best.t - P.time)}` : 'your first';
     out.lines.push({ k: 'good', t: `PR. ${fm(P.time)} for ${thing}, ${by}.` });
   } else out.lines.push({ k: '', t: `PR still ${fm(best.t)}.` });
   const rt = rr?.by.get(P.ath.id);

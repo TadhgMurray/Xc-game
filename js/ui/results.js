@@ -4,7 +4,7 @@ import { aheadSoon } from './aheadMeet.js';
 import { outHero, outLine } from './cutHud.js';
 import { nth } from '../sim/guillotine.js';
 import { cutReport, keepCuts, yours } from '../game/cutBook.js';
-import { $, $$, esc, closeGap, fmtGap, fmtTime, ordinal, fmtPace } from '../util.js';
+import { $, $$, esc, closeGap, fmtGap, fmtTime, ordinal, fmtPace, gapS } from '../util.js';
 import { eventName, xcDist } from '../data/courses.js';
 import { fullName, shortName } from '../sim/athlete.js';
 import { numberIn } from '../net/here.js';
@@ -71,7 +71,7 @@ export const secHead = (title, body) => `<div><h3 style="font-size:26px;margin-b
 function winHow(margin, hasSecond) {
   if (!hasSecond) return 'running alone';
   if (margin < 1) return 'in a sprint';
-  return margin < 15 ? `by ${margin.toFixed(1)} s` : `by ${Math.round(margin)} s`;
+  return margin < 15 ? `by ${gapS(margin)}` : `by ${gapS(Math.round(margin), 0)}`;
 }
 /** @param {Race} race @param {Runner} W @param {Runner | undefined} second */
 function winLine(race, W, second) {
