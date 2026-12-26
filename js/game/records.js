@@ -282,6 +282,8 @@ const REAL_ROWS = [
   ['gardner', 'hsG', 5000, 1107, 'Grace Connolly (Natick)', 'Massachusetts Division I champion, 2016'],
   ['goddard', 'hsB', 5000, 897.7, 'Devan Kipyego (St. Raphael)', 'Ocean State Invitational, 2022'],
   ['goddard', 'hsG', 5000, 966.87, 'Katelyn Tuohy (North Rockland)', 'Ocean State Invitational, 2018'],
+  ['masterson', 'colM', 8000, 1422.1, 'Jacob Thomson (Kentucky)', 'Bluegrass Invitational, 2017'],
+  ['masterson', 'colW', 5000, 1002.1, 'Katy Kunc (Kentucky)', 'Bluegrass Invitational, 2017'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],

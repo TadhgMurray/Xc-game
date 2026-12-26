@@ -145,6 +145,7 @@ const NORMALS = {
   queensbury: [-7.4, 21.3], // Glens Falls Farm, NY (USC00303284)
   gardner: [-5.5, 20.9], // Ashburnham, MA (USC00190190)
   goddard: [-1.0, 23.6], // Providence T. F. Green, RI (USW00014765)
+  masterson: [1.1, 24.8], // Lexington Bluegrass Airport, KY (USW00093820)
 };
 test('every venue has a believable year: its warmest and coldest months', () => {
   const odd = { belgrade: 'its race day was a 24 °C one in March' };
