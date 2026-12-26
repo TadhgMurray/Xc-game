@@ -118,7 +118,7 @@ export function ropesOf(v) {
   /** @type {any[]} */ const things = [], trees = new Set([...(v.aTrees?.values() ?? [])].flat().concat((v.buckets ?? []).flat()));
   for (const t of trees) { const shrub = !!t.L?.shrub, q = passes(W, t.x, t.y).find((p) => p.deep > (shrub ? 0.3 : 0.1)); if (q) things.push({ s: q.t, side: 0, what: shrub ? 'bush' : 'tree', deep: q.deep }); }
   for (const t of v.scn.dayThings()) { const q = passes(W, t.x, t.y, 1.5)[0]; if (q) things.push({ s: q.t, side: 0, what: t.kind, deep: q.deep }); }
-  for (let k = 1000; k < D; k += 1000) { const [sd, o] = v.kmPlace(k), [x, y] = v.side(v.at(k), sd * (v.hw(k) + o)), q = passes(W, x, y).find((p) => p.deep > 0 && Math.abs(p.t - k) < 800); if (q) things.push({ s: k, side: sd, what: 'km board', deep: q?.deep ?? o, t: q?.t }); }
+  for (let k = 1000; k < D; k += 1000) { const [sd, o, late] = v.kmPlace(k), [x, y] = v.side(v.at(k), sd * (v.hw(k) + o)), q = passes(W, x, y).find((p) => p.deep > EDGE && !(late && p.t <= R.after + 3)); if (q) things.push({ s: k, side: sd, what: 'km board', deep: q?.deep ?? o, t: q?.t }); }
   return { D, ms, n: R.n, late: R.n - R.n0, inWay: places(inWay), gaps: places(gaps), loose, fans: places(fans), fence: places(fence), things, why };
 }
 const drive = (/** @type {Generator<void, any>} */ g) => { for (;;) { const r = g.next(); if (r.done) return r.value; } };

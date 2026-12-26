@@ -228,6 +228,7 @@ export class ChaseView {
     /** each meter's fan (null: none there), for this theme @type {(Item | null | undefined)[]} */ this._fanI = [];
     /** the rope's lengths and stakes, five a span @type {(Item | undefined)[]} */ this._ropeI = [];
     /** whether those over the start's ground are up (ropesUp) @type {boolean | undefined} */ this._laid = undefined;
+    /** the meters of the distance boards put up with them @type {number[] | undefined} */ this._kmLate = undefined;
     /** the ground they were set on @type {unknown} */ this._ropeG = undefined; /** @type {unknown} */ this._ropeT = undefined;
     /** @type {any} */ this._fanTh = null;
     /** @type {{ gl: boolean, sig: number, L: any[], I: any[] } | undefined} treeItems' list of trees, and each one's item */ this._flatT = undefined;
@@ -2069,13 +2070,13 @@ export class ChaseView {
    * (or, always in it, before the race is back there) @param {import('./ropes.js').Ropes} R */
   ropesUp(R) {
     const cs = this.cs ?? 0, first = this._laid === undefined;
-    if (R.n === R.n0) return true;
     if (this._laid && cs > R.after) return true;
     this._laid = false;
     if (cs <= R.after || this.sc.race.runners.some((r) => !r.done && !r.out && r.s < R.after + 3)) return false;
     if (!first) {
       const { M, S, n0, n } = R, gl = this.glv;
-      let next = Infinity, seen = false;
+      const km = (this._kmLate ??= Array.from({ length: Math.floor(this.sc.track.D / 1000) }, (_, k) => (k + 1) * 1000).filter((k) => this.kmPlace(k)[2])); // (the distance boards on that ground too)
+      let next = km.find((k) => k > cs) ?? Infinity, seen = false;
       for (let i = n0; i < n; i++) {
         const o = i * 3, dx = M[o] - this.cam.x, dy = M[o + 1] - this.cam.y;
         if (S[i * 2] > cs && S[i * 2] < next) next = S[i * 2];
@@ -2099,15 +2100,20 @@ export class ChaseView {
     const it = { s: Math.round(S[i * 2 + (q === 5 ? 1 : 0)]), d: 0.5, kept: true, side: side[i], pl };
     return q > 3 ? { ...it, k: 'stake' } : { ...it, k: 'rope', P, o: a, st };
   }
-  /** where the distance board at race meter s stands: by the way, on its left if there's room, clear of every stretch
-   * @param {number} s @returns {[number, number]} its side and how far past the edge */
+  /** where the distance board at race meter s stands: by the way, on its left if there's room, clear of every stretch: failing that
+   * put up once the field has gone from the start's ground, or right by the edge, where nobody runs
+   * @param {number} s @returns {[number, number, boolean?]} its side, how far past the edge, whether it's put up later (ropesUp) */
   kmPlace(s) {
     const C = (this._kmX ??= new Map()), had = C.get(s), R = this.ropes, a = this.at(s), hw = this.hw(s);
     if (had || !R) return had ?? [-1, 0.6];
-    /** @type {[number, number]} */ let to = [-1, 0.6];
-    find: for (let o = 0.6; o < 12; o += 0.5) for (const sd of [-1, 1]) {
+    /** @type {[number, number, boolean?]} */ let to = [-1, 0.6];
+    let most = -Infinity;
+    find: for (const late of [false, true]) for (let o = late ? 0.1 : 0.6; o < 12; o += 0.5) for (const sd of [-1, 1]) {
       const [x, y] = this.side(a, sd * (hw + o));
-      if (R.clear(x, y) && !this.builtAt(x, y) && !this.wetAt(x, y, 0.5)) { to = [sd, o]; break find; }
+      if (this.builtAt(x, y) || this.wetAt(x, y, 0.5)) continue;
+      const room = R.clear(x, y, late);
+      if (room > 0.5) { to = [sd, o, late]; break find; }
+      if (late && room > most) { most = room; to = [sd, o, late]; }
     }
     C.set(s, to);
     return to;
