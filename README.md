@@ -143,7 +143,7 @@ Indoors the relays are the 4×400 and DMR for college teams, plus the 4×800 for
 
 **Records book.** Every race you finish in any mode goes in: course records and an all-time top 10 per course or stadium, division and distance, meet records, your personal bests, the real-world mark where it's known (Beatrice Chepkoech's 8:44.32 steeplechase world record at Monaco in 2018, for one) and your career's championship history. The results page says when you've set one. There is also an all-time list by performance rating for each division, across every course and track (see *Course and performance ratings* below).
 
-**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 144 courses, with each course's rating and where its time goes.
+**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 148 courses, with each course's rating and where its time goes.
 
 ## Courses
 
@@ -167,7 +167,7 @@ Course maps traced on OpenStreetMap data © OpenStreetMap contributors (ODbL). E
 
 ## Distances and times
 
-A hundred and five more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
+A hundred and nine more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
 
 Agri Park in Fayetteville, the University of Arkansas course (Chile Pepper Festival, and the NCAA South Central regionals of 2019, 2023 and 2025), is traced from the 10K map in the official 2023 regional manual, an aerial photo with the route drawn on it, registered on the NAIP photo (1.7 m on average). The 10K is 9.76 km traced, stretched 2.5% to 10 km; its first mile mark falls within about 15 m of the map's, and other places where the map's line changes color within about 100 to 250 m. Beside Drake Street the drawn line runs on the road, so that leg was moved about 12 m onto the grass, by judgment. The 6K and 5K run the last part of the 10K, not the women's own 6K course. A 376 m loop joins the finish to the start. For this course and the four below, what the lidar saw of power lines is taken out of the trees (`build.py --wires`).
 
@@ -373,6 +373,14 @@ Masterson Station Park in Lexington, Kentucky (Bluegrass Invitational) is the me
 
 Pole Green Park in Mechanicsville, Virginia (2023 and 2024 USATF Cross Country Championships, Atlantic 10 Championships) is the championships' 2 km loop from the Collegiate Running Association and University of Richmond's map, which gives 4K, 6K and 8K as two, three and four laps and marks every kilometer, registered on the NAIP photo to 2 m. With its turns eased the 8K here is 7,831 m, stretched 2.2%, and every kilometer mark falls within 35 m of where it should. College and pro men run 8,000 m, women 6,000 and high school 4,000; the nationals' senior races are 10 km there, and here run the 8K and 6K. A 272 m stretch joins the finish to the start and is run only in races longer than that. The land and trees are from USGS 3DEP lidar (the USGS_LPC_VA_Sandy_2014_LAS_2015 survey).
 
+Pierce College in Woodland Hills, California (Los Angeles City Section championships) is from the course map used for the 2023 finals, colored lines on an aerial photo with a mark every quarter mile. The map was matched to the NAIP photo, where every trail shows, and the line follows the trails themselves. It is 4,605 m as traced, stretched 4.8% to 3 miles, evenly from mark to mark. The land and trees are from USGS 3DEP lidar.
+
+Monument Valley Park in Colorado Springs (Colorado high school regionals, USATF Region 10 Junior Olympics) is from USATF Colorado's course map for the 2026 regional, each kilometer in its own color on an aerial photo. The map was matched to the NAIP photo at 512 places to 1.1 m. It is 4,960 m as traced, stretched 0.8% to 5 km, and the map's 2, 3 and 4 km marks fall within 50 m; its first kilometer comes out about 120 m long. The high school regionals join the same trails in a different order. The land and trees are from USGS 3DEP lidar flown in 2018.
+
+Golden Gate Park in San Francisco (USATF National Club Championships 2015 and 2022) is from USATF Pacific's map of the 2015 women's 6 km, each part in its own color on an aerial photo. The map was matched to the NAIP photo at 263 places to 1.2 m. It is 6,063 m as traced, 1.0% over 6 km. Longer races go around again, where the real 10 km skips the start and the first lap of the Polo Field. The land and trees are from USGS 3DEP lidar flown in 2010, its heights brought to sea level from the 2018 scan.
+
+Harlow Platts in Boulder (USATF Masters 5 km championships 2022 and 2024) is from the organizers' own course map, a tilted aerial view with an arrow every few meters. It was pinned to the NAIP photo at 36 landmarks, and leaving out any one of them moves the line there by 5 m on average and 12 m at most. It is 4,799 m as traced, stretched 4.2% to 5 km, and the 1, 2 and 3 mile marks all come out 3 to 4% early, so the stretch is even. The real winners were masters runners, so the game's side of the row below is a strong high school race. The land and trees are from USGS 3DEP lidar flown in 2020.
+
 Hippodrome Joseph Desjoyaux at Saint-Galmier, France (French championships of 2017) is traced from the official course plan, a drawing over a base map. The plan's trotting track, stretched sideways, was fitted to the one on the IGN photo: 3 m at the middle, 8 m at the 90th percentile, 14 m at worst. As traced, the start is 805 m (830 on the plan), the small loop 1,376 (1,350), the middle loop 1,916 (1,800) and the large loop 2,407 (2,220): the plan draws its bends a little wide. The whole is shortened 2.8% to the real 10,220 m, the hairpins are opened to a 7 m radius, and the logs laid for the race are not drawn. The shorter races are its last part, where the real ones all left from the start field. A 275 m stretch joins the finish to the start and is run only in races longer than 10,220 m. The land and trees are from IGN's laser scan (LiDAR HD, July 2022) and the photo is IGN's BD ORTHO. No winning time was found to check it against.
 
 Hippodrome Roberty at Le Pontet, beside Avignon, France (French championships of 2014) is traced from the official course plan, drawn over an aerial view and fitted to the IGN photo on the turf track, the roads and two roundabouts: 3 m at the middle, 5 m at the 90th percentile, 9 m at worst. In the wood and along the tree rows the line is moved to clear the trunks in the laser scan. The men ran a small loop, a middle loop and three large ones. The loops as drawn are longer than the lengths written on the plan (the large one 2,814 m, 2,500 written), and the whole is shortened 5.2% to the real 11,900 m. The hairpins are opened to a 7 m radius, and the mounds and logs are not drawn. The shorter races are its last part, where the real ones all left from the start field. A 123 m stretch joins the finish to the start and is run only in races longer than 11,900 m. The land and trees are from IGN's laser scan (LiDAR HD, October 2021) and the photo is IGN's BD ORTHO. No winning time was found to check it against.
@@ -508,6 +516,10 @@ Winning times are calibrated against real races. An average-strength field at a 
 | Goddard Memorial State Park, 5 km (Ocean State Invitational, 2022 and 2018) | 14:54 / 16:02 |
 | Masterson Station Park, 8 km and 5 km (2017 Bluegrass Invitational) | 23:46 / 16:38 |
 | Pole Green Park, 8 km and 6 km (2024 USATF championships, under 20) | 23:58 / 20:50 |
+| Pierce College, 3 miles (2019 Los Angeles City Section championships) | 15:29 / 17:44 |
+| Monument Valley Park, 5 km (2026 Colorado Class 4A regionals) | 14:59 / 17:05 |
+| Golden Gate Park, 10 km and 6 km (2015 USATF Club Championships) | 29:05 / 19:21 |
+| Harlow Platts, 5 km (2024 USATF Masters championships) | 15:31 / 17:45 |
 | Hippodrome Joseph Desjoyaux, Saint-Galmier, 10.22 km / 8.42 km (2017 French championships) | 29:51 / 27:44 |
 | Hippodrome Roberty, Le Pontet, 11.9 km / 6.9 km (2014 French championships) | 35:50 / 23:20 |
 | Hippodrome de la Plage, Hyères, 10.117 km / 8.087 km (2015 European championships) | 28:53 / 26:03 |
