@@ -59,12 +59,14 @@ export function lightOf(course, weather, hour) {
     exposure: k.exposure, glow: k.glow, shafts: 0, grade: null, long: k.long, lamps: hour === 'night' && !course.indoor, park: litCourse(course) ? 0.75 : 0,
   };
 }
-/** mist lying at daybreak: on a cool, still, damp morning; none in a dry country @param {any} course @param {any} weather */
+/** Mist lying at daybreak, now and then and for a reason: fog is forecast, or the ground is damper than usual there and the morning is clear, cool and still.
+ * None in rain, on a track or in a dry country. @param {any} course @param {any} weather */
 function mist(course, weather) {
   const fc = weather?.fc;
+  if (course.track || course.theme.dry || fc?.rain0 > 0) return 0;
   if ((fc?.sky ?? course.weather) === 'fog') return 1;
-  if (course.theme.dry || course.track) return 0;
-  return clamp((15 - (fc?.temp ?? course.temp)) / 6, 0, 1) * clamp((4.5 - (fc?.wind?.speed ?? 2)) / 2, 0, 1);
+  if (!fc || fc.sky !== 'clear' || fc.ground <= 0 || fc.temp >= 16 || fc.wind.speed >= 2.5) return 0;
+  return clamp(0.5 + (16 - fc.temp) / 12, 0.5, 1);
 }
 
 /** a lamp every so many meters, on one side and then the other */ export const GAP = 24;

@@ -73,3 +73,12 @@ test('lamps stand all along the way, at the same places each time around', () =>
   const spots = new Set(L.filter((x) => x.s < race.D).map((x) => Math.floor(lap[x.s] / 24)));
   assert.ok(spots.size <= Math.ceil(Math.max(...lap) / 24) + 1);
 });
+test('mist lies only on a morning with a reason for it', () => {
+  const vcp = courseById('vcp'), fc = { sky: 'clear', rain0: 0, ground: 0.1, temp: 8, wind: { speed: 1, to: 0 } };
+  const low = (/** @type {object} */ o, hour = /** @type {any} */ ('morning'), c = vcp) => lightOf(c, { fc: { ...fc, ...o } }, hour).fog.low;
+  assert.ok(low({}) > 0.5);
+  assert.equal(low({ sky: 'fog', ground: -0.1, temp: 20 }), 1);
+  for (const o of [{ temp: 18 }, { ground: -0.1 }, { wind: { speed: 3, to: 0 } }, { sky: 'overcast' }, { rain0: 0.3 }, { sky: 'fog', rain0: 0.3 }]) assert.equal(low(o), 0, JSON.stringify(o));
+  for (const h of ['day', 'evening', 'night']) assert.equal(low({ sky: 'fog' }, h), 0, h);
+  assert.equal(low({ sky: 'fog' }, 'morning', courseById('hayward')), 0);
+});
