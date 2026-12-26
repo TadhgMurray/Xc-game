@@ -480,14 +480,14 @@ export class GroundGL {
     if (!this.lost) { this.lost = true; this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
   }
   /** the rest of the meshes, at once */
-  finish() { if (this.pend) { drive(this.pend); this.pend = null; if (!this.lost) this.sprites(); } }
+  finish() { if (this.pend) { drive(this.pend); this.pend = null; if (!this.lost) this.spritesOr(); } }
   /** a few milliseconds more of them: true once they're all made (none more this call once they wait on the worker)
    * @param {number} [ms] */
   more(ms = 8) {
     const t0 = performance.now();
     while (this.pend && performance.now() - t0 < ms) {
       const r = this.pend.next();
-      if (r.done) { this.pend = null; if (!this.lost) this.sprites(); } else if (r.value === WAIT) break;
+      if (r.done) { this.pend = null; if (!this.lost) this.spritesOr(); } else if (r.value === WAIT) break;
     }
     return !this.pend;
   }
@@ -675,6 +675,17 @@ export class GroundGL {
     /** @type {number} */ this.bn = 0;
     /** the most of boxes in use since the last batch (noBoxes) @type {number} */ this.bm = 0;
     /** @type {(Int16Array | null)[]} and the rows each column of it is drawn between (null: all of the box) */ this.profs = [];
+  }
+  /** sprites; where their program or a texture of theirs can't be made on this card, all of this let go of, and the view goes on
+   * without it as it does when a context is lost (an error left to fly here stopped the race from ever being ready) */
+  spritesOr() {
+    try {
+      const gl = this.gl;
+      for (let i = 0; i < 8 && gl.getError(); i++); // (any before are not theirs)
+      this.sprites(); this.sendRows();
+      const e = gl.getError();
+      if (e) throw new Error(`the sprites' textures: ${e}`);
+    } catch (e) { console.warn('3D ground unavailable', e); this.dispose(); }
   }
   /**
    * Room on the atlas for w by h pixels: this.ax, this.ay is where, on the newest shelf or a new one after it. The atlas
