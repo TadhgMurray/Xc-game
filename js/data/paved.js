@@ -109,6 +109,7 @@ export const PAVED = {
   osage: { more: () => import('./paved/osage.js') },
   bluesky: { more: () => import('./paved/bluesky.js') },
   youthtowne: { more: () => import('./paved/youthtowne.js') },
+  liu: { more: () => import('./paved/liu.js') },
 };
 
 /** a venue's other ground, fetched once (lidar.js, along with its land) @param {string} id */
