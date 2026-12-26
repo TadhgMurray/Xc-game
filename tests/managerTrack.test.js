@@ -381,3 +381,9 @@ test('manager: a recruit who committed in the season is on the team, not up for 
     assert.ok(!d.prospects.some((x) => x.id === p.id), 'and off the list');
   }
 });
+
+test('manager: a college rival from the region is not called a state rival', () => {
+  assert.equal(TM.rivalKind({ tier: 'college' }, 'region'), 'Regional rival');
+  assert.equal(TM.rivalKind({ tier: 'hs' }, 'region'), 'State rival');
+  assert.equal(TM.rivalKind({ tier: 'hs' }, 'league'), 'League rival');
+});
