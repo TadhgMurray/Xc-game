@@ -56,3 +56,9 @@ test('the health line and the injury panel give the same weeks', async () => {
   assert.equal(healthMeter(/** @type {any} */ ({ ath })).txt, `Out, ${weeksOut(/** @type {any} */ (ath))} wk`);
   assert.notEqual(weeksOut(/** @type {any} */ (ath)), 5, 'therapy is quicker than rest');
 });
+
+test('an injury is never 100.0% sure', async () => {
+  const { riskLine } = await import('../js/ui/careerPanels.js');
+  assert.equal(riskLine({ p: 1 }), 'Injury risk this week: very high (over 99%).');
+  assert.equal(riskLine({ p: 0.135 }), 'Injury risk this week: very high (13.5%).');
+});
