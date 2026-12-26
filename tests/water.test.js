@@ -92,6 +92,18 @@ test('water: none on the planks of a bridge over it, all of it either side', () 
   for (let k = 0; k < I.length; k += 3) { const x = (V[13 * I[k]] + V[13 * I[k + 1]] + V[13 * I[k + 2]]) / 3; assert.ok(Math.abs(x) > 1.6, `over the planks at ${x}`); }
 });
 
+test('water: a river running downhill is one sheet, with no slit between its rows', () => {
+  const w = [1, 9, 0, 0, 90, 5, 170, -8, 172, 9, 120, 14, 118, 60, 104, 61, 100, 21, 3, 17], hz = (/** @type {number} */ x, /** @type {number} */ y) => 0.03 * x + 1.5 * Math.sin(x / 9) * Math.cos(y / 7);
+  const { water: { V, I } } = waterGeom([w], hz), deep = I.length - 9 * 6; // (its bank's nine lengths last)
+  /** @type {Map<string, number>} */ const E = new Map(), at = (/** @type {number} */ i) => `${V[13 * i].toFixed(2)},${V[13 * i + 1].toFixed(2)}`;
+  for (let k = 0; k < deep; k += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const p = at(I[k + a]), q = at(I[k + b]); if (p !== q) { const e = p < q ? `${p}|${q}` : `${q}|${p}`; E.set(e, (E.get(e) ?? 0) + 1); } }
+  // an edge of one triangle only is on the shore
+  for (const [e, n] of E) if (n === 1) {
+    const [x, y, u, v] = e.split(/[,|]/).map(Number), mx = (x + u) / 2, my = (y + v) / 2;
+    assert.ok(inWater([w], mx, my, 0.05) && ![0, 1, 2, 3].every((k) => inWater([w], mx + 0.1 * Math.cos(k * 1.571), my + 0.1 * Math.sin(k * 1.571))), `a slit at ${e}`);
+  }
+});
+
 test('water: who may stand where', () => {
   const w = [[2, 4, 0, 0, 60, 0, 60, 40, 0, 40, 4, 20, 10, 20, 20, 30, 20, 30, 10]];
   assert.ok(inWater(w, 5, 5));
