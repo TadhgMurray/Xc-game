@@ -50,7 +50,8 @@ export function whoCame(c) {
 /** Is this meet the last one there will be, and of what? '' when it isn't. @param {Career} c @param {{ key: string } | null | undefined} meet @param {boolean} more a later meet this part of the season */
 export function lastRace(c, meet, more) {
   if (!meet || more || !isLast(c)) return '';
-  return c.part === 'track' ? 'Your last track meet' : 'Your last cross country race';
+  if (c.part !== 'track') return 'Your last cross country race';
+  return c.track?.season === 'indoor' ? 'Your last indoor meet' : 'Your last track meet';
 }
 
 // --- the page that stays -----------------------------------------------------------

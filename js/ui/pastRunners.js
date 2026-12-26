@@ -13,8 +13,9 @@ const STYLE = 'display:grid;gap:24px';
 export function lastPanel(c) {
   if (!P.isLast(c) || c.phase) return '';
   const left = c.sched.slice(c.wi).filter((e) => e.type === 'meet').length;
+  const track = c.track?.season === 'indoor' ? 'indoor meet' : 'track meet', kind = c.part === 'track' ? track : 'cross country meet'; // (this part of the season's: there's more to come)
   const why = P.canUnsay(c) ? '' : 'You turn 36 after it and have to stop.';
-  return panel('Your last season', `${left || why ? `<p>${left ? `${plural(left, c.part === 'track' ? 'track meet' : 'meet')} left. ` : ''}${why}</p>` : ''}
+  return panel('Your last season', `${left || why ? `<p>${left ? `${plural(left, kind)} left. ` : ''}${why}</p>` : ''}
     ${P.canUnsay(c) ? '<div class="btn-row"><button class="btn small" data-act="unsay">I\'ve changed my mind</button></div>' : ''}`);
 }
 
