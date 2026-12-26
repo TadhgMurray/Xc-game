@@ -54,7 +54,8 @@ export function askWeek(c, say) {
   const list = later(c), now = c.weeks ?? 0, W = words(c);
   if (!list.length) return;
   const rng = new RNG((c.seed || 1) + c.season * 613 + c.wi * 97 + 11);
-  c.wk = { ...(/** @type {object} */ (c.wk)), later: list.filter((x) => {
+  // (put in the record as it is: the week being trained holds on to it, and a new one lost what it wrote after this)
+  const left = list.filter((x) => {
     const m = mateOf(c, x.who), n = now - x.at;
     if (x.k === 'fine') {
       if (n < 1) return true;
@@ -88,7 +89,8 @@ export function askWeek(c, say) {
       c.ath.morale += 0.02;
     }
     return false;
-  }) };
+  });
+  /** @type {{ later?: Later[] }} */ (c.wk).later = left;
 }
 
 /** Before a race: a teammate you ran with goes better. @template {RaceLike} R @param {WCareer} c @param {R} race @returns {R} */
@@ -123,6 +125,6 @@ export function askRace(c, race) {
       out.push(`${fullName(rv.ath)} finished ${g} s ${i < me ? 'ahead of' : 'behind'} you, after that Sunday run together.`);
     }
   }
-  c.wk = { ...(/** @type {object} */ (c.wk)), later: keep };
+  /** @type {{ later?: Later[] }} */ (c.wk).later = keep;
   return out;
 }
