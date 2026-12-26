@@ -495,6 +495,8 @@ function contextOf(race, o) {
  *   entry: (r: Runner, place: number) => Mark, fm: (t: number) => string, who: (r: Runner) => string }} Rec
  */
 
+/** The runner this screen's person ran; nobody, for one who only watched an online race (its first player isn't them). @param {Race} race */
+const yours = (race) => (race.online && !race.localId ? null : race.player);
 /**
  * Record a finished race. Returns lines for the results screen. Safe to call more than once.
  * @param {Race} race
@@ -539,7 +541,8 @@ export function recordRace(race, opts = {}) {
   courseRecords(x);
   ratedRecords(x);
   meetRecord(x);
-  if (race.player?.time != null) personalBest(x, /** @type {Runner & { time: number }} */ (race.player));
+  const P = yours(race);
+  if (P?.time != null) personalBest(x, /** @type {Runner & { time: number }} */ (P));
   saveBook(book);
   return out;
 }
@@ -566,7 +569,7 @@ function courseRecords({ race, book, out, res, trk, D, div, venue, date, where, 
     out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} s under ${whose(race, prev)} mark.` });
     out.record = true;
   }
-  const P = race.player;
+  const P = yours(race);
   if (P?.time == null) return;
   // ranked among the player's own times in the book (the fastest is the personal best's line)
   const mine = merged.filter((e) => e.me);
@@ -594,7 +597,7 @@ function ratedRecords({ race, book, out, res, trk, D, div, venue, date, where, m
 }
 
 /** Whose mark was beaten: yours, by name, when you're in this race (it said 'under Jordan Reyes's mark' to Jordan Reyes). @param {Race} race @param {{ n: string, me?: 0 | 1 }} m */
-const whose = (race, m) => (m.me && race.player && m.n === fullName(race.player.ath) ? 'your' : `${m.n}'s`);
+const whose = (race, m) => { const P = yours(race); return m.me && P && m.n === fullName(P.ath) ? 'your' : `${m.n}'s`; };
 /** @param {Rec} x */
 function meetRecord({ race, book, out, D, div, venue, W, entry, fm, who }) {
   if (!race.meetName) return;
