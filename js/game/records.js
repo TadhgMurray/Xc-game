@@ -234,6 +234,8 @@ const REAL_ROWS = [
   ['hardwick', 'proM', 12400, 2227, 'Hugo Milner (Derby)', 'Winning time, 2026 English National'],
   ['challans', 'proM', 9840, 1727, 'Félix Bour (France)', 'French champion, 2025'],
   ['challans', 'proW', 8990, 1864, 'Léonie Périault (France)', 'French champion, 2025'],
+  ['lemans', 'proM', 11645, 2278, 'Othmane El Goumri (Morocco)', 'Winning time, 2016 French championships'],
+  ['lemans', 'proW', 7385, 1645, 'Clémence Calvin (France)', 'French champion, 2016'],
   ['falkirk', 'proM', 10000, 1841, 'Jamie Crowe (Central AC)', 'Winning time, 2026 Scottish National'],
   ['falkirk', 'proW', 10000, 2100, 'Laura Muir (Dundee Hawkhill Harriers)', 'Winning time, 2026 Scottish National'],
   ['stromlo', 'proM', 10000, 1766, 'Jack Rayner (Australia)', 'Course best, 2023'],
