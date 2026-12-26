@@ -274,6 +274,7 @@ function recLines({ race, myTeam, P, myRt }, mode) {
       // the race is usually in the history already (recorded before the sheet shows): not a best to beat
       const self = [...c.history].reverse().find((h) => h.rating?.pts === myRt.pts && h.time != null && Math.abs(h.time - (P.time ?? 0)) < 0.01) ?? null;
       const b = bestNote(c, myRt.pts, c.season, self); recs.unshift({ k: b.k, t: b.t.replace(/^Season best (?=\d)/, 'Season best rating ') });
+      recs.unshift(...(self?.firsts?.split('\n') ?? []).map((t) => ({ k: 'good', t }))); // (you made the seven, a minute broken: game/varsity.js)
     }
   }
   try { recs.push(...watchLines(race).map((/** @type {{ won: boolean, t: string }} */ x) => ({ k: x.won ? 'good' : '', t: x.t }))); } catch (e) { console.warn('rivals', e); }

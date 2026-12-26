@@ -98,6 +98,7 @@ export function advanceWeek(c) {
   // whether you can race this week is decided before the week's training (which counts injuries down or adds one)
   c.weekOut = outThisWeek(c);
   c.weekInjured = !!c.weekOut;
+  c.weekHurt = c.weekOut ? null : hurtPenalty(c); // (and what you'd race it on: the week's training may be what puts you out again)
   c.peak = Math.max(c.peak ?? 0, Math.round(ovr(a.a)));
   const before = { fit: a.fitness, fat: a.fatigue }, ran = !c.weekOut && trainMode(c) === 'run';
   const cp = coachPlanFor(c);
@@ -336,7 +337,8 @@ export function injure(c, type, rng, o = {}) {
   const a = c.ath, b = bodyOf(a);
   if (type === 'ankle') b.ankleSide = rng.chance(0.5) ? 'left' : 'right';
   let weeks = B.injuryWeeks(type, sev, rng);
-  if (re) weeks = Math.min(B.INJURIES[type].max, weeks + 1); // it goes again, and takes a little longer
+  // it goes again, and takes longer: a little, or all the weeks you skipped and one more
+  if (re) weeks = Math.max(Math.min(B.INJURIES[type].max, weeks + 1), againFor(type, b.back?.early ?? 0));
   const side = sideOf(b, site), id = `${c.season}.${c.part}.${c.wi}.${type}`;
   /** @type {Injury} */
   const inj = {
@@ -535,6 +537,23 @@ export function physioCost(c) {
   return { text: '$450 a week', cash: 450, morale: 0.04, fat: 0 };
 }
 
+/** What coming back `n` weeks early costs in a race: a real choice, not a free one. @param {number} n */
+export const earlyPen = (n) => 0.012 + 0.008 * Math.min(4, n);
+/** the least it puts you out for if it goes again: the weeks you skipped and one more, up to the longest it can be @param {string} type @param {number} n */
+const againFor = (type, n) => (n ? Math.max(n, Math.min(n + 1, (B.INJURIES[type] ?? B.INJURIES.knock).max)) : 0);
+/** What coming back now would mean, as the page would then say it: the chance it goes again the first week, how much slower you'd
+ * race, and how long you'd be out at least. @param {Career} c */
+export function backNow(c) {
+  const inj = c.ath.body.inj, early = c.ath.injury;
+  if (!inj || !(early > 0)) return null;
+  const x = structuredClone({ ...c, results: {} });
+  endInjury(x, { early });
+  if (x.plan.auto) autoPlan(x);
+  return { p: weekRisk(x)?.p ?? 0, pen: hurtPenalty(x)?.pen ?? 0, out: againFor(inj.type, early) };
+}
+/** and for how many weeks after it: until it would have healed @param {number} n */
+const slowFor = (n) => Math.max(2, n);
+
 // --- racing hurt -------------------------------------------------------------------
 // A small cut to your critical speed when you race on a sore site, or in the first races back.
 /** @param {Career} c */
@@ -549,12 +568,12 @@ export function hurtPenalty(c) {
     why.push(`a ${B.NIGGLE_WORD[w.level]} ${B.siteName(a, w.site)} (${w.level} of 5)`);
   }
   const bk = b.back;
-  if (bk && sinceBack(c, bk) <= 2) {
-    pen += 0.004 + 0.003 * Math.min(3, bk.early || 0);
+  if (bk && sinceBack(c, bk) <= slowFor(bk.early || 0)) {
+    pen += bk.early ? earlyPen(bk.early) : 0.004;
     const L = B.injuryName(bk.type);
     why.push(bk.early ? `the ${L} you came back from ${wks(bk.said ?? bk.early)} early` : `legs just back from ${L}`);
   }
-  pen = Math.min(0.015, pen);
+  pen = Math.min(bk?.early ? 0.05 : 0.015, pen);
   return pen > 0 ? { pen: +pen.toFixed(4), why } : null;
 }
 /** @template {RaceLike | null} R @param {Career} c @param {R} race @returns {R} */
@@ -562,7 +581,7 @@ export function applyRaceHurt(c, race) {
   if (race && 'relay' in race && race.relay) return race;
   const P = race?.runners.find((r) => r.isPlayer && r.ath.id === 'me');
   c.raceHurt = null;
-  const h = P && hurtPenalty(c);
+  const h = P && (c.ath.injury > 0 ? c.weekHurt : hurtPenalty(c));
   if (!race || !P || !h) return race;
   P.csPen = (P.csPen ?? 0) + h.pen;
   c.raceHurt = { pen: h.pen, why: h.why, s: c.season, wi: c.wi };

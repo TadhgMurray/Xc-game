@@ -17,6 +17,7 @@ import { ensureTrainingState } from './training.js';
 import { ratingOf } from './bests.js';
 import { eventName } from '../data/courses.js';
 import { saidText } from './chute.js';
+import { inJv } from './varsity.js';
 import * as K from './career.js';
 import * as T from './track.js';
 
@@ -287,12 +288,13 @@ function refill(c, rng, added, news) {
 /**
  * Off to college. Some high school rivals stop; the rest go where they signed, and one may sign with a school in your
  * conference. New rivals fill the cast, one at least in your conference.
- * @param {Career} c @param {import('./programs.js').Program} p
+ * @param {Career} c @param {import('./programs.js').Program} p @param {boolean} [pro] from racing for money: your rivals there stay
  */
-export function toCollege(c, p) {
+export function toCollege(c, p, pro = false) {
   const rng = new RNG(hashStr(c.seed + ':rvcol:' + c.season));
   /** @type {string[]} */
   const news = [];
+  if (pro) for (const rv of [...active(c)]) retire(c, rv, 'still a pro');
   for (const rv of [...active(c)]) if (rng.chance(0.15)) { retire(c, rv, 'stopped running');
     news.push(`${fullName(rv.ath)} won't run in college.`); }
   const conf = confMembers(p, c.sex).filter((id) => id !== p.id);
@@ -325,11 +327,13 @@ export function toCollege(c, p) {
 
 /**
  * Turning pro. Many college rivals stop; the rest race for US clubs, and runners from abroad join. @param {Career} c
+ * @param {boolean} [hs] straight from high school: your rivals there go to college
  */
-export function toPro(c) {
+export function toPro(c, hs = false) {
   const rng = new RNG(hashStr(c.seed + ':rvpro:' + c.season));
   /** @type {string[]} */
   const news = [];
+  if (hs) for (const rv of [...active(c)]) retire(c, rv, 'went to college');
   [...active(c)].sort((x, y) => meetings(c, y) - meetings(c, x)).forEach((rv, i) => {
     if (i >= 3 || rng.chance(0.3)) { retire(c, rv, 'stopped running');
       news.push(`${fullName(rv.ath)} has retired.`); return; }
@@ -420,7 +424,7 @@ function teamIn(c, rv, meet) {
  */
 export function attending(c, meet) {
   const rule = RULES[c.tier][meet.key];
-  if (!rule) return [];
+  if (!rule || inJv(c, meet)) return []; // (they're in the varsity race)
   // a college rival in another division meets you only at open meets, never at a championship
   const mine = c.tier === 'college' ? divOf(programById(c.prog) ?? programById(c.team.id)) : null;
   const closed = !!meet.champ || !!rule.need || !!rule.same || ['conf', 'tconf', 'iconf', 'regional', 'nationals', 'prenats'].includes(meet.key);

@@ -76,7 +76,7 @@ export function randomLook(rng, sex, nation, origin = null) {
 /**
  * @typedef {{ sex?: 'M'|'F', level?: number, spread?: number, nation?: string|null, age?: number,
  *   first?: string|null, last?: string|null, tactic?: Tactic, region?: string|null, tier?: string|null,
- *   book?: import('./naming.js').NameBook|null }} AthleteOpts
+ *   book?: import('./naming.js').NameBook|null, min?: number }} AthleteOpts
  */
 
 /**
@@ -87,10 +87,10 @@ export function randomLook(rng, sex, nation, origin = null) {
  */
 export function makeAthlete(rng, {
   sex = 'M', level = 55, spread = 9, nation = null, age = 16, first, last, tactic, region = null, tier = null,
-  book = null,
+  book = null, min = 20,
 } = {}) {
-  const end = clamp(Math.round(rng.normal(level, spread * 0.55)), 20, 99);
-  const near = (bias = 0, sd = 9) => clamp(Math.round(rng.normal(end + bias, sd)), 15, 99);
+  const end = clamp(Math.round(rng.normal(level, spread * 0.55)), min, 99);
+  const near = (bias = 0, sd = 9) => clamp(Math.round(rng.normal(end + bias, sd)), Math.min(15, min), 99);
   const a = { end, spd: near(-4, 11), hil: near(-3, 10), mud: near(-6, 12), kck: near(-5, 12), iq: near(-8, 12),
       con: near(-6, 11) };
   const t = tactic ?? naturalTactic(rng, a);
@@ -136,6 +136,7 @@ export function physiology(ath, { dayForm = 0, freshness = 0 } = {}) {
     noise: 0.05 - 0.00045 * a.iq,
     startBoost: 1.16 - 0.0006 * a.iq,
     hill: a.hil,
+    kick: 0, kickM: 0, kicker: 0, kickKind: undefined, kickBase: 0,
   };
 }
 
@@ -150,6 +151,81 @@ export function trackPhysiology(ph, ath, div) {
   ph.dprime *= clamp(1 - (ath.a.end - 62) * 0.005, 0.85, 1);
   const T = div?.track;
   if (T) { ph.cs *= T.cs; ph.dprime *= T.dprime; }
+  return ph;
+}
+
+/**
+ * The kick of a race, by its distance (a relay's: the leg's): where it comes in, meters from the line; how big it is, meters
+ * of reserve, and how much bigger for a point of Kick; how much of the tank runners also have left for it;
+ * and how much more what's saved is worth for a point of Kick (kickIn).
+ * @typedef {{ m: number, base: number, slope: number, eff: number, keep: number, saved: number }} Kick
+ * @param {number} D @param {boolean} track @returns {Kick | null}
+ */
+export function kickOf(D, track) {
+  if (D >= (track ? 2000 : 1600)) return track ? KICKS.long : KICKS.xc;
+  if (!track || D < 800) return null;
+  return D >= 1200 ? KICKS.mile : KICKS.two;
+}
+/** @type {Record<'xc' | 'long' | 'mile' | 'two', Kick>} set so times are what they were, and 10 more Kick is worth a second or so in a pro race */
+const KICKS = {
+  xc: { m: 600, base: 26, slope: 0.05, eff: 0, keep: 0.9, saved: 0.11 },
+  long: { m: 600, base: 18, slope: 0.05, eff: 0, keep: 0.5, saved: 0.06 },
+  mile: { m: 400, base: 9, slope: 0.12, eff: 0.002, keep: 0.2, saved: 0 },
+  two: { m: 200, base: 4, slope: 0.2, eff: 0.004, keep: 0, saved: 0 },
+};
+/**
+ * Not everybody's kick is the same: a real kicker's is short and very fast, a strength runner has little of one, and most have
+ * the usual one. By their Kick beside their Endurance, so it's theirs for life unless training moves the one past the other.
+ * m: where it comes in, of the usual; big: how big, of the usual.
+ * @typedef {'fast' | 'usual' | 'small'} KickKind @type {Record<KickKind, { m: number, big: number }>}
+ */
+export const KINDS = { fast: { m: 2 / 3, big: 1.35 }, usual: { m: 1, big: 1 }, small: { m: 1, big: 0.5 } };
+/** @param {{ a: Ratings }} ath @returns {KickKind} */
+export function kickKind(ath) {
+  const d = ath.a.kck - ath.a.end;
+  if (d > 6) return 'fast';
+  return d < -12 ? 'small' : 'usual';
+}
+/** what's saved for the kick, of the tank, that's worth the same to everybody */
+const SAVED = 0.17;
+/** the kick you can use, of what's left of it: the bigger it is, the more it needs in the tank under it @param {number} kick @param {number} w both in meters @param {number} base */
+export const usableKick = (kick, w, base) => Math.min(kick, 0.75 * base + Math.max(0, w));
+/**
+ * As the kick comes in: a kicker gets more out of what they've saved, and someone with a poor kick less, so sitting in suits
+ * the one and running it out of the other's legs suits the other. (Level at the SAVED part of the tank, so on the whole it gains nobody
+ * anything.) @param {Physiology} ph @param {number} w meters left in the tank
+ */
+export function kickIn(ph, w) {
+  ph.kickEff *= clamp(1 - (ph.kicker ?? 0) * clamp(w / ph.dprime - SAVED, -0.2, 0.2), 0.6, 1.4);
+}
+/** a kind of kick before the word @param {KickKind} [kind] */
+export const kindWord = (kind) => (kind && kind !== 'usual' ? `${kind} kick` : 'kick');
+/** @param {number} k the part of it they have @param {KickKind} [kind] @returns {string} */
+export function kickWord(k, kind) {
+  if (k > 0.85) return `Your ${kindWord(kind)} is in`;
+  if (k > 0.6) return 'Most of your kick left';
+  if (k > 0.4) return 'Half a kick left';
+  return k > 0.15 ? 'A little kick left' : 'No kick left';
+}
+/** all the reserve a runner has: the tank, and the kick on the end of it @param {{ ph: { dprime: number, kick?: number } }} r */
+export const wholeReserve = (r) => r.ph.dprime + (r.ph.kick || 0);
+/**
+ * Every runner keeps a kick: a second, smaller reserve nobody can touch before the end of the race, bigger the better their
+ * Kick, and of their own kind (kickKind). It comes out of the ordinary tank as big as it is for someone with the Kick that usually
+ * goes with their Endurance, so times stay where they are: a better kicker gains by it and a poorer one pays, and one with
+ * little of a kick has the rest of it to run on all the way. What's left in the tank is worth more to a kicker in there too, so it pays
+ * them to save some. (With the one tank an even pace was the best plan for everybody, and whoever ran it well had nothing left
+ * to finish with.)
+ * @param {Physiology} ph @param {{ a: Ratings }} ath @param {Kick} K
+ */
+export function kickPhysiology(ph, ath, K) {
+  const more = ath.a.kck - (ath.a.end - 5);
+  const kind = kickKind(ath), base = K.base * KINDS[kind].big;
+  ph.kickKind = kind; ph.kickBase = base;
+  ph.kickM = Math.round(K.m * KINDS[kind].m / 50) * 50; ph.kicker = K.saved * more;
+  ph.kick = clamp(base + K.slope * more, 0.3 * base, 1.8 * base);
+  ph.dprime -= base;
+  ph.kickEff = clamp(ph.kickEff - K.eff * more, 0.7, 1.3);
   return ph;
 }
 
