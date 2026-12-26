@@ -254,7 +254,7 @@ function riskLevel(r) {
 export function riskLine(wr) {
   if (!wr) return 'Injured.';
   const up = wr.up && wr.up.to >= 1.5 ? ` ${cap(wr.up.name)} goes to ${niggleLevel(wr.up.to)} of 5.` : '';
-  if (wr.p > 0) return `Injury risk this week: ${riskLevel(wr.p)} (${(wr.p * 100).toFixed(1)}%).${up}`;
+  if (wr.p > 0) return `Injury risk this week: ${riskLevel(wr.p)} (${wr.p > 0.99 ? 'over 99' : (wr.p * 100).toFixed(1)}%).${up}`;
   // nothing can give way this week: an injury always comes after a niggle flares (3 of 5)
   const ahead = wr.ahead ?? 0;
   const next = ahead >= 0.9 ? ' Keep this plan and an injury is likely within four weeks.'
