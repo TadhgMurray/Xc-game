@@ -104,6 +104,7 @@ export const CLIMATE = {
   penrose: { rain: 0.08, snow: 0.08 },
   sunwillows: { rain: 0.2, snow: 0.03 },
   lane: { rain: 0.45, snow: 0.01 },
+  principia: { rain: 0.3, snow: 0 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -188,6 +189,7 @@ export const SEASON = {
   penrose: [11.3, 11],
   sunwillows: [11.3, 11.2],
   lane: [7.5, 11.2],
+  principia: [13.3, 11.6],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)

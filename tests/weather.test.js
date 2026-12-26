@@ -135,6 +135,7 @@ const NORMALS = {
   calvin: [-4.6, 21.8], // East Grand Rapids, MI (USC00202375)
   pennstate: [-2.7, 22.3], // State College, PA (USC00368449)
   thetford: [-7.9, 20.8], // Union Village Dam, VT (USC00438556)
+  principia: [-0.7, 25.9], // St Charles Co Ap, MO (USW00053904)
 };
 test('every venue has a believable year: its warmest and coldest months', () => {
   const odd = { belgrade: 'its race day was a 24 °C one in March' };

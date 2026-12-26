@@ -233,6 +233,8 @@ const REAL_ROWS = [
   ['sunwillows', 'hsG', 5000, 1086.4, 'Aubrey Wilems (Eastlake)', '4A winning time, 2025 state championships'],
   ['lane', 'hsB', 5000, 893.3, 'Yosuke Shibata (South Eugene)', 'Winning time, 2026 state championships'],
   ['lane', 'hsG', 5000, 1017.6, 'Ellery Lincoln (Lincoln)', 'Girls state meet record, 2026'],
+  ['principia', 'colM', 8000, 1443.6, 'Darin Lau (Wisconsin-Eau Claire)', 'NCAA Division III champion, 2017'],
+  ['principia', 'colW', 6000, 1239.2, 'Khia Kurtenbach (Chicago)', 'NCAA Division III champion, 2017'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
