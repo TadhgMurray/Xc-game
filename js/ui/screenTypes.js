@@ -11,7 +11,7 @@ import { makeAthlete } from '../sim/athlete.js';
  * The page shell from js/main.js.
  * @typedef {{
  *   show(name: string): void, page(html: string, key?: string | null, keep?: string): void, home(): void, pageKey?: string | null,
- *   modal(html: string): HTMLElement, closeModal(): void, toast(msg: string, ms?: number): void,
+ *   modal(html: string): HTMLElement, closeModal(): void, toast(msg: string, ms?: number): void, loadFailed(err: unknown): void,
  * }} App
  */
 
