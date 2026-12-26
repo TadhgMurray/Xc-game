@@ -57,6 +57,7 @@ export const KNOWN = {
 
 /** the ends that are wrong and wait to be mended: take each off as it is @type {Record<string, [number, number, string][]>} */
 export const TO_MEND = {
+  oakville: [[324, -787, 'a road end near the line'], [324, -810, 'a road end near the line'], [324, -828, 'a road end near the line'], [543, -91, 'a road end near the line']],
   stanfordgc: [[421, -495, 'not looked at yet'], [433, -432, 'not looked at yet']],
   devens: [[9, -502, 'the road beside the course'], [20, -457, 'the road beside the course']],
   casper: [[929, -546, 'the street beside the course'], [925, -555, 'the street beside the course'], [914, -605, 'the street beside the course'], [913, -614, 'the street beside the course'],
