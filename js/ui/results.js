@@ -81,7 +81,9 @@ function winLine(race, W, second) {
   const lastLead = [...leads].reverse().find((e) => e.who === W.ath.id);
   const wn = W.ath.sex === 'F' ? 'She' : 'He', kp = W.kmPlace, lastKp = kp[kp.length - 1];
   let s = `${fullName(W.ath)}${W.team ? ` (${W.team.name})` : ''} won in ${fmtTime(W.time)} ${how}.`;
-  if (lastLead) s += ` ${wn} took the lead for good${lastLead.where ? ` ${onStretch(lastLead.where)}` : ''} at ${fmtTime(lastLead.t, 0)}.`;
+  // (a lap in, "at the start" is the place and not the gun: it read as "took the lead for good at the start at 1:21")
+  const on = lastLead?.where ? onStretch(lastLead.where) : '';
+  if (lastLead) s += ` ${wn} took the lead for good${on && !(on === 'at the start' && lastLead.t > 20) ? ` ${on}` : ''} at ${fmtTime(lastLead.t, 0)}.`;
   else if (!leads.some((e) => e.who !== W.ath.id) && kp.every((/** @type {number} */ p) => p === 1)) s += ` ${wn} led all the way.`;
   else if (kp.length && lastKp > 1) s += ` ${wn} was ${ordinal(lastKp)} at the ${race.course.track ? 'last lap' : 'last marker'}.`;
   return s;
@@ -104,8 +106,10 @@ function yourLine(race, P) {
   }
   const sp = legs(P).slice(U.drop);
   if (sp.length >= 2) {
-    const f = sp[0], l = sp[sp.length - 1];
-    s += (trk ? `. Laps ${f.toFixed(1)} to ${l.toFixed(1)}` : `. Kilometers ${fmtTime(f, 0)} to ${fmtTime(l, 0)}`) + (l < f ? ', negative split' : '');
+    // (the quickest and the slowest: the first and the last hid slow laps between them. A negative split is a quicker half,
+    // not only a quicker last lap)
+    const f = Math.min(...sp), l = Math.max(...sp), h = sp.length >> 1, half = (/** @type {number[]} */ x) => x.reduce((a, b) => a + b, 0);
+    s += (trk ? `. Laps ${f.toFixed(1)} to ${l.toFixed(1)}` : `. Kilometers ${fmtTime(f, 0)} to ${fmtTime(l, 0)}`) + (half(sp.slice(-h)) < half(sp.slice(0, h)) ? ', negative split' : '');
   }
   return s + '.';
 }
