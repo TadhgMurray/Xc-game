@@ -217,3 +217,10 @@ test('names: a college coach keeps the name a save first showed', () => {
   const later = K.migrateCareer(JSON.parse(JSON.stringify(back)));
   assert.deepEqual(later.coaches, back.coaches);
 });
+
+test('a player who gave no name is Player 1 on the board too, not P. 1', async () => {
+  const { shortName } = await import('../js/sim/athlete.js');
+  assert.equal(shortName({ first: 'Player', last: '1' }), 'Player 1');
+  assert.equal(shortName({ first: 'Player', last: 'Reyes' }), 'P. Reyes');
+  assert.equal(shortName({ first: 'Ana', last: 'Ruiz' }), 'A. Ruiz');
+});

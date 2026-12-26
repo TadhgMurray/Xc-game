@@ -17,7 +17,7 @@ import { AskLine, limitSpeeds, speedRules } from './netSpeed.js';
 import { cutsOf, hear, nothingTold, putBack, takeCuts } from '../net/cutSync.js';
 import { skyOf, takeSky } from '../net/skySync.js';
 import { outHtml } from './cutHud.js';
-import { padHelp } from './raceSheet.js';
+import { keysHelp, onTouch, padHelp } from './raceSheet.js';
 import { hasJumps } from './raceJump.js';
 import { hasRolls } from './raceRoll.js';
 import { hasCalls } from '../sim/packCall.js';
@@ -148,7 +148,11 @@ export function netHooks(raceIn, session, { host, onLeave, onLobby = null, outLa
       if (k) N.H.askSpeed?.(NET_SPEEDS[Number(k[1]) - 1]);
       return !!k;
     },
-    keysHtml: () => `${padHelp({ jumps: hasJumps(run), rolls: hasRolls(run) }, !!me && hasCalls(run, /** @type {any} */ (me)), false)}<div class="keys k">${KEYS.map(([k, t]) => `<kbd>${k}</kbd><span>${t}</span>`).join('')}</div>`,
+    keysHtml: () => {
+      const ground = { jumps: hasJumps(run), rolls: hasRolls(run) }, team = !!me && hasCalls(run, /** @type {any} */ (me));
+      if (onTouch()) return `${keysHelp(ground, team, false)}<p class="muted">Leaving doesn't pause the race. The others are still running.</p>`;
+      return `${padHelp(ground, team, false)}<div class="keys k">${KEYS.map(([k, t]) => `<kbd>${k}</kbd><span>${t}</span>`).join('')}</div>`;
+    },
     /** @param {RaceEvent} ev */
     evText: (ev) => ((ev.type === 'player' && ev.who && ev.who !== race.localId) || (ev.net && (ev.type === 'weather' || ev.type === 'info')) ? null : ev.text),
     menu: () => menu(N),
