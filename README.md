@@ -612,8 +612,8 @@ Winning times are calibrated against real races. An average-strength field at a 
 | Cottonwood Creek, 10 km, 6 km and 5 km (2021 NCAA South Central Regional; 2024 TAPPS) | 28:11 / 18:59 / 13:37 |
 | The Abbey, 10 km and 6 km (2021 NCAA Division II Championships) | 29:52 / 20:12 |
 | Amend Park, 10 km and 6 km (2024 NCAA Division II West Regional) | 30:20 / 20:15 |
-| Choctaw Trails, 8 km, 6 km, boys and girls 5 km (2024 NCAA Division III South Regional; 2026 MHSAA) | 25:44 / 21:55 / 15:37 / 17:47 |
-| The Course Spokane Valley, 8 km, 6 km and 5 km (2025 West Coast Conference; 2026 NXR Northwest) | 23:33 / 20:00 / 14:16 |
+| Choctaw Trails, 8 km, 6 km, boys and girls 5 km (2024 NCAA Division III South Regional; 2026 MHSAA) | 24:31 / 21:39 / 15:28 / 18:30 |
+| The Course Spokane Valley, 8 km, 6 km and 5 km (2025 West Coast Conference; 2026 NXR Northwest) | 22:29 / 19:37 / 14:23 |
 | Kampala 2017, 9.858 km | 27:52 / 31:52 |
 | Fukuoka 2006, 12 km / 8 km | 34:39 / 25:49 |
 | Bydgoszcz 2013, 11.148 km / 7.488 km | 32:11 / 24:14 |
