@@ -21,9 +21,15 @@ const HARD = new Set(['paved', 'gravel', 'track']);
 
 /** the ends left as they are: so in the real place, as its aerial photo shows, or as good as can be @type {Record<string, [number, number, string][]>} */
 export const KNOWN = {
+  amend: [[416, -179, 'the edge of a parking lot'], [601, -179, 'the edge of a parking lot'], [210, -371, 'the edge of a parking lot'], [32, -531, 'the edge of a parking lot'],
+    [181, -322, "the edge of the pavilion's plaza"], [245, -358, 'the walk meets the wall around the turf field']],
+  spokane: [[392, -107, 'the gravel road by the railroad ends at the top of the course'], [383, -267, 'the park path ends at a lookout over the course'], [178, -218, 'the gravel path ends at the finish line']],
   vcp: [[979, -1225, 'the parkway: what is missing lies on the course itself'], [1042, -1231, 'the parkway: what is missing lies on the course itself'],
     [1178, -1224, 'the parkway: what is missing lies on the course itself']],
   khp: [[958, -665, 'a lane on the map that the photo does not show']],
+  grahamcreek: [[328, -335, 'the track fades into the mown field'], [39, -147, 'an apron onto the field'], [181, -154, 'an apron onto the field'], [377, -147, 'an apron onto the field'], [-8, -174, 'the walk ends at the park building']],
+  flagstaff: [[555, -863, 'the walk ends at a hut']],
+  osu: [[917, -464, 'a street end between houses, at the fence']],
   hyeres: [[497, -335, "a street end at the track's fence"]],
   fanshawe: [[329, -13, 'the cart path ends at a tee'], [603, -274, 'the cart path ends on the fairway'], [659, -340, 'the cart path ends in the trees'], [634, -418, 'the cart path ends on the fairway'],
     [656, -538, 'the cart path ends on the fairway'], [603, -484, 'the cart path ends on the fairway'],
@@ -50,7 +56,6 @@ export const KNOWN = {
   lubbock: [[534, -429, 'the track fades out']],
   bigspring: [[234, -388, 'a driveway']],
   moesgaard: [[324, -618, 'the avenue leads to the museum, which the game does not have']],
-  osu: [[1000, -514, 'a dead end street']],
   bowdoin: [[369, -450, 'the end of a parking lot'], [442, 15, 'a track in the woods'], [476, -13, 'a track in the woods'], [540, -94, 'the dirt path is the same road'], [541, -100, 'the dirt path is the same road']],
   bostick: [[735, -189, 'a driveway']],
   ashcreek: [[538, -218, 'a dead end street']],
@@ -107,13 +112,13 @@ export function looseEnds(v) {
   const onCourse = (d, p) => d < 3 && (HARD.has(terrL[p]) || terrL[p] === 'dirt');
   for (const r of [...roads, ...rails]) {
     const { q, s } = r, n = q.length, ends = [[q[s], q[s + 1]], [q[n - 2], q[n - 1]]];
-    if (r.kind === 't' || r.kind === 'u') continue; // (a path worn away to nothing, chaseRoads.js; a footbridge the course runs on)
+    if (r.kind === 't' || r.kind === 'b' || r.kind === 'u') continue; // (a path worn away to nothing, chaseRoads.js; a creek's dry bed; a footbridge the course runs on)
     if (Math.hypot(ends[0][0] - ends[1][0], ends[0][1] - ends[1][1]) < MEETS) continue; // (a loop closes on itself)
     ends.forEach(([x, y], e) => {
       const [d, p] = off(x, y);
       if (d > (r.on ? FAR : NEAR)) return;
       const m = next(r, x, y, r.rail), own = e ? away(q.slice(0, n - 4), s, x, y) : away(q, s + 4, x, y);
-      if (m < MEETS || own < 1 || onGround(v, x, y, 1) || onCourse(d, p)) return;
+      if (m < MEETS || own < 1 || onGround(v, x, y, 1) || onCourse(d, p) || (r.kind === 'f' && d < r.w / 2 + 2)) return; // (a footbridge comes out onto the course)
       out.push({ what: r.on ? 'bridge' : r.rail ? 'rail' : 'road', x: Math.round(x), y: Math.round(y), off: Math.round(d), next: Math.round(m), kind: String(r.kind) });
     });
   }

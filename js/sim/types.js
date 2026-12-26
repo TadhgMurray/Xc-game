@@ -29,7 +29,7 @@
  * How a venue looks.
  * @typedef {{ sky: [string, string], sun: [number, number, string], backdrop: string, back: string,
  *   trees: TreeKind, grass: string, rough: string, dirt: string, crowd: number, leaves?: boolean,
- *   heat?: boolean, dry?: boolean, oaks?: boolean, breath?: boolean, board?: number, lights?: boolean, roof?: 'barrel'|'flat',
+ *   heat?: boolean, dry?: boolean, oaks?: boolean, pines?: boolean, breath?: boolean, board?: number, lights?: boolean, roof?: 'barrel'|'flat',
  *   crowdBy?: number[][] }} Theme
  */
 

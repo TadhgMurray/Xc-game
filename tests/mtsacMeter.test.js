@@ -13,6 +13,7 @@ const { mtsacMeter, mtsacEdge, mtsacFenced, mtsacItems, coursePaint } = await im
 const { chasePlan } = await import('../js/render/chasePlan.js');
 const { buildPlan, onOval, ovalAround } = await import('../js/sim/plan.js');
 
+await (await import('../js/data/paved.js')).moreGround('mtsac');
 const course = /** @type {any} */ (COURSES.find((c) => c.id === 'mtsac')), LAP = 4828, RACES = [4828, 5000, 6000, 8000, 10000];
 const trackOf = (/** @type {number} */ D) => new Track(course, D, { startWidth: 50 });
 

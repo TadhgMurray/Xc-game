@@ -116,7 +116,7 @@ export function trackRecordsPanel(c, { all = false } = {}) {
     if (all) col3 = String(r.n);
     return `<tr><td>${esc(eventName(r.ev))}</td><td class="r"><b>${r.pr ? markT(r.pr.time) : '—'}</b></td><td class="r">${col3}</td><td>${r.pr ? `<small>${esc(r.pr.meet)}, ${LVL[r.pr.tier] ?? ''} S${r.pr.s}</small>` : '<small class="muted">no race yet</small>'}</td></tr>`;
   }).join('');
-  return panel('Track records', `${rows.length ? tableHtml(['Event', ['PR', 'class="r"'], [all ? 'Races' : 'Season best', 'class="r"'], 'Set at'], trs, 'res') : ''}
+  return panel('Track records', `${rows.length ? tableHtml(['Event', ['PR', 'class="r"'], [all ? 'Races' : 'Season best', 'class="r wr"'], 'Set at'], trs, 'res') : ''}
     ${hist.length ? `<details class="roster-peek" ${all ? 'open' : ''}><summary>Track results (${hist.length})</summary><ul class="sched">${hist.slice(all ? 0 : -8).reverse().map((h) => `<li><span class="wk">S${h.s}</span><span class="t">${esc(h.meet)}<small>${esc(eventName(h.event))}, ${esc(h.venue ?? '')}</small></span><span class="rs">${ordinal(h.place ?? 0)}, ${markT(h.time)}${h.pr ? ' <span class="tag green">PR</span>' : ''}${h.relay && h.split ? `<br><small>leg ${markT(h.split)}</small>` : ''}</span></li>`).join('')}</ul></details>` : ''}`);
 }
 
@@ -128,8 +128,8 @@ function markCell(h) {
   return `${markT(h.time)}${tag}${h.relay && h.split ? `<br><small class="muted">your leg ${markT(h.split)}</small>` : ''}`;
 }
 /** @param {HistoryEntry[]} rows */
-export const trackTable = (rows) => tableHtml([['Wk', 'class="opt"'], 'Meet', 'Event', ['Place', 'class="r"'], ['Time', 'class="r"'], ['Form', 'class="r opt"']],
-  rows.map((h) => `<tr><td class="opt">${h.week}</td><td>${esc(h.meet)}<br><small class="muted">${esc(h.venue ?? '')}</small></td><td class="nw">${esc(eventName(String(h.event)))}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : whyTrack(h.why)}</td><td class="r">${markCell(h)}</td><td class="r opt">${h.form != null ? sgn(h.form) : '—'}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No races this season.</td></tr>', 'res');
+export const trackTable = (rows) => tableHtml([['Wk', 'class="opt"'], 'Meet', ['Event', 'class="opt"'], ['Place', 'class="r"'], ['Time', 'class="r"'], ['Form', 'class="r opt"']],
+  rows.map((h) => `<tr><td class="opt">${h.week}</td><td>${esc(h.meet)}<br><b class="opt-in">${esc(eventName(String(h.event)))}</b><small class="muted">${esc(h.venue ?? '')}</small></td><td class="nw opt">${esc(eventName(String(h.event)))}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : whyTrack(h.why)}</td><td class="r">${markCell(h)}</td><td class="r opt">${h.form != null ? sgn(h.form) : '—'}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No races this season.</td></tr>', 'res');
 
 const STD = { indoor: { hs: 'state indoor standard', college: 'NCAA Indoor standard', pro: 'national-class mark' }, outdoor: { hs: 'state standard', college: 'NCAA First Round standard', pro: 'national-class mark' } };
 
@@ -174,7 +174,7 @@ export function eventPicker(app, c, { modal = false, onDone, indoor = T.isIndoor
 }
 
 /** @param {string} t */
-function finishK(t) { if (/through to|national team|(First Round|Qualifier) standard/.test(t)) return 'good'; return /^No season best|Not enough/.test(t) ? 'bad' : ''; }
+function finishK(t) { if (/through to|national team|^Under the .* standard/.test(t)) return 'good'; return /^No season best|Not enough/.test(t) ? 'bad' : ''; }
 /** @param {string} t @param {{ form?: { sec: number } | null }} out */
 function raceK(t, out) { if (/^PR|^Season best|^You beat|fastest split on that leg/.test(t)) return 'good'; if (!/^Race-day form/.test(t)) return ''; return (out.form?.sec ?? -1) >= 0 ? 'good' : 'bad'; }
 

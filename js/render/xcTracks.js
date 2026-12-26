@@ -142,7 +142,9 @@ export function onLink(v, x, y, m) {
 export function groundOf(v) {
   const id = v.sc.course.id, got = LAID.get(id);
   if (got) return got;
-  const out = (PAVED[id]?.ground ?? []).map((g) => {
+  const at = PAVED[id];
+  if (at?.more && !at.ground) return []; // (still on its way)
+  const out = (at?.ground ?? []).map((g) => {
     /** @type {number[][][]} */ let rows;
     if (g.way) {
       const P = smooth(g.way, !!g.ring), N = P.length, wide = Math.max(...g.way.map((p) => p[2])), n = Math.max(2, Math.ceil(wide / 5));
@@ -214,7 +216,7 @@ function squaresOf(v) {
     const lo = (/** @type {number} */ k) => Math.floor((Math.min(...q.map((p) => p[k])) - 1) / SQ), hi = (/** @type {number} */ k) => Math.floor((Math.max(...q.map((p) => p[k])) + 1) / SQ);
     for (let x = lo(0); x <= hi(0); x++) for (let y = lo(1); y <= hi(1); y++) { const k = sq(x, y); M.set(k, [...M.get(k) ?? [], q]); }
   }
-  SQUARES.set(id, M);
+  if (LAID.has(id)) SQUARES.set(id, M);
   return M;
 }
 /** whether a point is on a venue's other ground, or within m of it (a meter at the most)

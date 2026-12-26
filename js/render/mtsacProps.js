@@ -208,7 +208,8 @@ export function xcSpecialVerge(v, F, a, b, { d, vw }) {
  */
 export function coursePaint(v) {
   if (v.sc.course.id !== 'mtsac') return [];
-  const R = groundOf(v)[0].rows;
+  const R = groundOf(v)[0]?.rows;
+  if (!R) return []; // (its paving didn't load: none to paint)
   /** a line along the road: how far across it, 0 to 1 from the first side given, and meters past that; from the first row to
    * where it gets to y @param {number} f @param {number} o @param {number} y */
   const along = (f, o, y) => {

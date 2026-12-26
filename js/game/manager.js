@@ -2,7 +2,7 @@
 // season. Roster, lineup, training, meets, rankings, graduation and recruiting, and between
 // seasons job offers from other programs: a coach can move schools, or up to college.
 
-import { RNG, hashStr, clamp, store, fmtTime, ordinal } from '../util.js';
+import { RNG, hashStr, clamp, store, fmtTime, ordinal, stop } from '../util.js';
 import { makeAthlete, ovr, dayFormRoll, fullName, shortName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
 import { Race, meetForecast } from '../sim/race.js';
@@ -56,7 +56,7 @@ import { shape5k } from './workouts.js';
  * @typedef {{ time: number, name: string, s: number, meet: string }} Rec
  * @typedef {{ s: number, week: number, meet: string, key: string, course: string, teamPlace: number | null, of: number,
  *   score: number | null, top: { name: string, place: number, ev?: number } | null, part?: string, track?: boolean,
- *   n?: number, prs?: number }} Result
+ *   n?: number, prs?: number, relay?: { key: string, place: number } }} Result
  * @typedef {{ w: number, l: number, last?: { s: number, meet: string, won: boolean } }} H2H
  * @typedef {{ s: number, part: Part, id: string | null, name: string, label: string, kind: string,
  *   meet?: string | null, place?: number | null, ev?: number | null, pts?: number, tier?: string }} Honor
@@ -449,7 +449,7 @@ export function newDynasty({ tier, sex, region, team, build, coach }) {
   ensureCareer(d);
   startSeason(d);
   for (const a of d.roster) CO.buildUp(d, a);
-  note(d, `${d.coach} takes over at ${t.name}. ${BUILDS[build].sub}.`, 'good');
+  note(d, `${d.coach} takes over at ${stop(t.name)} ${BUILDS[build].sub}.`, 'good');
   markTour(d); // a brand new program gets the training tour
   saveDynasty(d);
   return d;
@@ -481,7 +481,7 @@ function seasonGoal(d) {
   d.preRank = rk;
   const champ = d.tier === 'hs' ? 'State championship' : DIVISIONS[divNow(d)].champ;
   const place = rk > 0 ? GOALS.find(([lim]) => rk <= lim)?.[1] : undefined;
-  const text = place === 1 ? `Win the ${champ}.` : `Top ${place} at the ${champ}.`;
+  const text = place === 1 ? `Win the ${champ}.` : `Top ${place === 4 ? 'four' : 'ten'} at the ${champ}.`;
   d.goal = place ? { key: d.tier === 'hs' ? 'state' : 'nationals', place, text }
     : { key: 'conf', place: 3, text: 'Finish top three at the conference championship.' };
   if (d.tier === 'hs') d.goal = hsGoal(d, rk);
@@ -650,7 +650,7 @@ function shapeLine(d, before) {
   const dir = (/** @type {number} */ x) => (x === 0 ? 'no change' : `${Math.abs(x)} s ${x > 0 ? 'quicker' : 'slower'}`);
   let k = '';
   if (W !== 0) k = W > 0 ? 'good' : 'bad';
-  return { t: `The seven's 5K shape: ${fmtTime(now / n, 0)} on average, ${W || A ? `${dir(W)} this week, ${dir(A)}` : 'no change this week or'} since the season began.`, k };
+  return { t: `The seven's 5K shape: ${fmtTime(now / n, 0)} on average${W || A ? `, ${dir(W)} this week, ${dir(A)} since the season began` : ''}.`, k };
 }
 /** An injured runner falls out of the seven automatically. @param {Dynasty} d */
 function benchInjured(d) {
@@ -936,7 +936,7 @@ export function beginOffseason(d) {
   d.grads = grads.map((a) => ({ name: fullName(a), ovr: ovr(a.a) }));
   d.left = left.map((a) => ({ name: fullName(a), ovr: ovr(a.a) }));
   const joined = d.tier === 'college' ? joinCommits(d) : [];
-  const left0 = (d.prospects ?? []).filter((p) => !p.gone && !p.committed);
+  const left0 = (d.prospects ?? []).filter((p) => !p.gone && !p.committed && !joined.includes(p));
   d.prospects = d.tier === 'college' ? [...left0, ...makeProspects(d, rng, true, true)] : makeProspects(d, rng);
   d.points = d.tier === 'college' ? 6 : 4;
   if (joined.length) note(d, `${joined.map(fullName).join(', ')} ${joined.length > 1 ? 'join' : 'joins'} the team.`, 'good');
@@ -1095,7 +1095,7 @@ function recruitWeek(d, rng) {
     // a commit needs an offer, real interest, and a place still open next year
     if (p.offered && openNext(d) > 0 && (p.interest ?? 0) > 0.62 && rng.chance(((p.interest ?? 0) - 0.55) * 0.22)) {
       p.committed = true;
-      out.push({ t: `${fullName(p)} has committed to ${d.team.name}.`, k: 'good' });
+      out.push({ t: `${fullName(p)} has committed to ${stop(d.team.name)}`, k: 'good' });
       note(d, `${fullName(p)} committed.`, 'good');
       continue;
     }
@@ -1284,7 +1284,7 @@ export function jobMarket(d, rev, rng) {
 /** Turn the offers down and stay on (not after a sacking). @param {Dynasty} d */
 export function stayPut(d) {
   if (d.phase !== 'jobs' || d.jobs?.fired) return false;
-  if (d.jobs?.offers.length) note(d, `${d.coach} turned down ${d.jobs.offers.map((o) => o.name).join(', ')} to stay at ${d.team.name}.`);
+  if (d.jobs?.offers.length) note(d, `${d.coach} turned down ${d.jobs.offers.map((o) => o.name).join(', ')} to stay at ${stop(d.team.name)}`);
   d.jobs = null; d.phase = 'recruit';
   saveDynasty(d);
   return true;

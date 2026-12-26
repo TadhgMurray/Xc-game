@@ -9,6 +9,8 @@ import { statesLine } from '../game/regions.js';
 import { hsSchool } from '../game/schools.js';
 import { facilitiesLabel } from '../game/programs.js';
 import * as K from '../game/career.js';
+import { loadLeagues } from '../game/league.js';
+import { runnerName } from '../game/profiles.js';
 import { frameOf } from '../render/pixel.js';
 import { runnerFrames } from './look.js';
 import { $, $opt, hit, courseOf } from './screenTypes.js';
@@ -141,7 +143,7 @@ function createHtml(st, backLabel = 'Menu') {
  */
 export function createCareer(app, start, back) {
   /** @type {Choice} */
-  const st = { first: 'Jordan', last: 'Reyes', sex: 'M', region: 'Northeast', school: 0, archetype: 'balanced', talent: 'prospect', tactic: 'pack', look: { skin: '#d19a6e', hair: '#2e211a', hairStyle: 'short', height: 1.78, shoe: '#ff5a36', sock: '#ffffff', gait: 1, arm: 1 } };
+  const st = { ...(loadLeagues().list.length ? runnerName() : { first: 'Jordan', last: 'Reyes' }), sex: 'M', region: 'Northeast', school: 0, archetype: 'balanced', talent: 'prospect', tactic: 'pack', look: { skin: '#d19a6e', hair: '#2e211a', hairStyle: 'short', height: 1.78, shoe: '#ff5a36', sock: '#ffffff', gait: 1, arm: 1 } };
   const teamOf = () => { const t = SCHOOLS[st.region][st.school]; return { id: 'preview' + t[1], name: t[0], short: t[1], colors: [t[2], t[3]], kitStyle: /** @type {const} */ ('sash') }; };
   const render = () => {
     app.page(createHtml(st, back ? 'Saved careers' : 'Menu'), 'career-create');
