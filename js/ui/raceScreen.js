@@ -127,7 +127,7 @@ const MODE_CTRLS = {
 /** @type {Record<Mode, (v: RaceView) => string>} */
 const MODE_HOW = {
   player: (v) => v.controlsSec(),
-  manager: (v) => v.race.onCourse ? coachHow(v.race) : '<div class="st-sec"><h4>Your runners</h4><p style="margin:0 0 8px">Tap a name to follow them. You can tell a runner to <b>Push</b> for 75 s, or to <b>Settle</b>. In the last 1200 m Push becomes <b>Go</b>: they kick for the line from there, on whatever their reserve (the bar) holds.</p></div>',
+  manager: (v) => v.race.onCourse ? coachHow(v.race) : '<div class="st-sec"><h4>Your runners</h4><p style="margin:0 0 8px">Tap a name to follow them. You can tell a runner to <b>Push</b> for 75 s, or to <b>Settle</b>. In the last 1200 m Push becomes <b>Go</b>, and they kick for the line with whatever reserve (the bar) they have left.</p></div>',
   coach: (v) => `<div class="st-sec"><h4>From the side</h4><p style="margin:0 0 8px">${esc(v.opts.coach?.intro ?? '')}</p></div>`,
   watch: () => '',
 };
@@ -609,9 +609,10 @@ export class RaceView {
   brief() {
     const { race } = this;
     if (this.mode !== 'player') return '';
-    const rv = this.rival?.r ?? null, top = rv ? rivalBrief(race, rv) : '';
-    if (race.cfg.raceDay) return top + briefing(race, rv);
-    return top + (race.watch && race.player ? watchBrief(race, race.player, rv) : '');
+    const rv = this.rival?.r ?? null;
+    if (race.cfg.raceDay) return briefing(race, rv);
+    if (race.watch && race.player) return watchBrief(race, race.player, rv);
+    return rv ? rivalBrief(race, rv) : '';
   }
   startSequence() {
     if (this.opts.straight) { if (!this.mp?.onGo?.()) this.countdown(); return; } // (run again: you've read the sheet)

@@ -1,0 +1,10 @@
+{"id":"lemans","lap":11859,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"Left at the Bridge":{"terrain":"grass","width":10,"from":1832,"to":506,"length":33,"map":[[46.82,40.7],[45.72,40.47],[43.96,40.29],[41.89,39.96],[41.57,39.95]],"elev":[[0,50.4],[20,50.4],[33,50.5]]},
+"Short Way Around":{"terrain":"grass","width":8,"from":2055,"to":2625,"length":66,"map":[[14.56,41.41],[14.17,39.34],[13.67,38.33],[12.9,37.76],[11.95,37.75],[11.15,38.29],[9.94,39.81],[8.43,41.92]],"elev":[[0,51.1],[20,51.3],[40,51.2],[60,50.8],[66,50.7]]}},
+"races":{
+"11645":{"who":"men","official":11645.0,"run":[["lap",214,1050],["lap",1050,3158],["lap",1050,3158],["lap",1050,3158],["lap",1050,3158],["lap",1050,3158],["lap",11588,11859]],"length":11649,"source":"2016 French championships, athle.fr schedule and course map","note":"G G G G G"},
+"7385":{"who":"women, U20 men","official":7385.0,"run":[["lap",214,1050],["lap",1050,3158],["lap",1050,3158],["lap",1050,3158],["lap",11588,11859]],"length":7432,"source":"2016 French championships, athle.fr schedule and course map","note":"G G G"},
+"5255":{"who":"U20 women","official":5255.0,"run":[["lap",214,1050],["lap",1050,3158],["lap",1050,3158],["lap",11588,11859]],"length":5324,"source":"2016 French championships, athle.fr schedule and course map","note":"G G"},
+"5775":{"who":"U18 boys","official":5775.0,"run":[["lap",214,1050],["lap",1050,1832],["Left at the Bridge"],["lap",506,1050],["lap",1050,1832],["Left at the Bridge"],["lap",506,1050],["lap",1050,3158],["lap",11588,11859]],"length":5933,"source":"2016 French championships, athle.fr schedule and course map","note":"P P G"},
+"4175":{"who":"U18 girls","official":4175.0,"run":[["lap",214,1050],["lap",1050,2055],["Short Way Around"],["lap",2625,3158],["lap",1050,2055],["Short Way Around"],["lap",2625,3158],["lap",11588,11859]],"length":4316,"source":"2016 French championships, athle.fr schedule and course map","note":"M M"}}}

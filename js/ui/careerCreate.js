@@ -87,8 +87,7 @@ export function animateRunner(cv, getAth, getTeam, bg = '#0f3d2e') {
 function hsLine(short) {
   const h = hsSchool(short);
   const prog = h.prestige >= 70 ? 'Strong program' : h.prestige >= 56 ? 'Solid program' : 'Small program';
-  return `${prog} (prestige ${h.prestige}): ${h.prestige >= 63 ? 'a stronger team around you' : 'you may be its best runner'}. `
-    + `Facilities: ${facilitiesLabel(h.facilities).toLowerCase()}${h.facilities >= 3 ? ' (fewer injuries)' : ''}.`;
+  return `${prog} (prestige ${h.prestige}). Facilities ${facilitiesLabel(h.facilities).toLowerCase()}${h.facilities >= 3 ? ' (fewer injuries)' : ''}.`;
 }
 
 /** @param {Choice} st @param {string} [backLabel] where the back button goes */
@@ -102,7 +101,6 @@ function createHtml(st, backLabel = 'Menu') {
       <div class="band"><div class="band-in">
         <div class="crumbs"><button class="btn ghost small" data-nav="home">← ${backLabel}</button></div>
         <h2>New career</h2>
-        <p class="lead">Four years of high school, four of college, then the pros.</p>
       </div></div>
       <div class="page"><div class="page-in">
         <div class="grid2" style="align-items:start">

@@ -47,7 +47,7 @@ export const indoorEvents = (c) => INDOOR_EVENTS[c.tier];
 // why there is no indoor season, in a line for the season-end page
 /** @param {CalOf} c */
 export function noIndoorWhy(c) {
-  if (c.tier === 'hs') return `No winter track in the ${c.region}.`;
+  if (c.tier === 'hs') return `No winter track in ${c.region === 'California' ? '' : 'the '}${c.region}.`;
   if (c.tier !== 'college') return '';
   return `${conferenceOf(K.program(c) ?? PROGRAMS[0]).short} has no indoor season.`;
 }

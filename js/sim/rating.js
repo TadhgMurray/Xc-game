@@ -25,6 +25,7 @@
 // 400 is 17:40 and 200 is 19:32.
 
 import { Track, gradeFactor } from './race.js';
+import { routed } from './route.js';
 import { buildPlan } from './plan.js';
 import { physiology, trackPhysiology } from './athlete.js';
 import { courseById, DIVISIONS, eventName } from '../data/courses.js';
@@ -123,6 +124,7 @@ const newTrack = (course, D) => new Track(course, D, { startWidth: course.track 
 function profile(course, dist) { return whole(profileSteps(course, dist)); }
 /** the same a piece at a time @param {Course} course @param {number} dist @returns {Generator<void, Profile>} */
 function* profileSteps(course, dist) {
+  course = routed(course, dist);
   const D = Math.round(dist), key = `${course.id}|${course.lap}|${course.mud}|${course.weather}|${D}`;
   const hit = cache.get(key);
   if (hit) return hit;
@@ -574,4 +576,4 @@ export function dayParts(cond, day) {
   return bits;
 }
 /** "14:52 for 5000 m" @param {{ flat: number, ev: number }} rt */
-export const flatText = (rt) => `${fmtTime(rt.flat, rt.ev < 3000 ? 1 : 0)} for ${eventName(rt.ev)}`;
+export const flatText = (rt) => `${fmtTime(rt.flat, rt.ev < 3000 ? 1 : 0)} for ${eventName(rt.ev).replace(/^(2 )?mile$/i, (m) => `the ${m.toLowerCase()}`)}`;

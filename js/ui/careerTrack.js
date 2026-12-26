@@ -43,7 +43,7 @@ const whyTrack = (/** @type {string | undefined} */ why) => (why ? WHY_TRACK[why
 /** @param {import('../sim/types.js').Forecast | null | undefined} fc @param {{ temp: number, weather: string }} course */
 export const fcText = (fc, course) => (fc ? esc(forecastShort(fc)) : `${course.temp}°C, ${esc(course.weather)}`);
 /** @param {import('../sim/types.js').Forecast | null | undefined} fc @param {unknown} course */
-export const fcMore = (fc, course) => (fc ? `<div class="mp-fc muted">${forecastLines(fc, course).slice(1).map(esc).join(' ')}</div>` : '');
+export const fcMore = (fc, course) => { const more = fc ? forecastLines(fc, course).slice(1) : []; return more.length ? `<div class="mp-fc muted">${more.map(esc).join(' ')}</div>` : ''; };
 
 /** @param {Career} c @param {string | undefined} why */
 function outLine(c, why) {
@@ -57,15 +57,15 @@ export function trackMeetHead(c, meet, en, going) {
   if (!cur) throw new Error('no entry for this meet');
   const done = going ? going.events.filter((ev) => going.done[ev]) : [], evs = cur.events.filter((ev) => !isRelayKey(ev));
   const relay = 'relay' in cur ? cur.relay : null, rel = relay && !going?.done[relay.key] ? ` Then ${relayLine(relay)}.` : '';
-  let line;
+  let line = '', set = '';
   if (!evs.length) line = outLine(c, en?.why);
   else if (going && done.length) {
     const next = T.nextEvent(c, meet);
     line = `${done.map((ev) => { const d = /** @type {Done} */ (going.done[ev]); return `${evShort(ev)} done: ${d.place ? `${ordinal(d.place)} in ${markT(d.time)}` : 'DNS'}`; }).join('; ')}. ${nextLine(next, going)}`;
-  } else line = (evs.length > 1 ? `${evs.map(eventName).join(', then ')}.` : `${eventName(evs[0])}.`) + rel;
+  } else set = (evs.length > 1 ? `${evs.map(eventName).join(', then ')}.` : `${eventName(evs[0])}.`) + rel;
   let tag = meet.big ? ', <span class="tag">Invitational</span>' : '';
-  if (meet.champ) tag = ', <span class="tag red">Championship</span>';
-  return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)}, ${course.temp}°C, ${esc(course.weather)}${tag}${meet.needs ? ', <span class="tag">Qualifiers only</span>' : ''}</p><p class="selline ${evs.length ? '' : 'out'}">${esc(line)}</p>`;
+  if (meet.champ) tag = ' <span class="tag red">Championship</span>';
+  return `<h3>${esc(meet.name)}</h3><p class="wk-where">${set ? `<b>${esc(set)}</b> ` : ''}${esc(course.name)}, ${esc(course.place)}, ${course.temp}°C, ${esc(course.weather)}${tag}${meet.needs ? ' <span class="tag">Qualifiers only</span>' : ''}</p>${line ? `<p class="selline ${evs.length ? '' : 'out'}">${esc(line)}</p>` : ''}`;
 }
 
 /** @param {Ev | null | undefined} next @param {Going} going */
@@ -131,15 +131,6 @@ function markCell(h) {
 export const trackTable = (rows) => tableHtml([['Wk', 'class="opt"'], 'Meet', 'Event', ['Place', 'class="r"'], ['Time', 'class="r"'], ['Form', 'class="r opt"']],
   rows.map((h) => `<tr><td class="opt">${h.week}</td><td>${esc(h.meet)}<br><small class="muted">${esc(h.venue ?? '')}</small></td><td class="nw">${esc(eventName(String(h.event)))}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : whyTrack(h.why)}</td><td class="r">${markCell(h)}</td><td class="r opt">${h.form != null ? sgn(h.form) : '—'}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No races this season.</td></tr>', 'res');
 
-/** @param {Career} c */
-function indoorLead(c) {
-  if (c.tier === 'hs') return `An opener, ${c.region === 'Northeast' ? 'Millrose' : 'an invitational'}, league, state, then New Balance Nationals in Boston.`;
-  return c.tier === 'college' ? `Tyson, Valentine, conference, then ${isD1(c) ? 'NCAA Indoors' : 'nationals'} at Fayetteville.` : 'Grand Prix, Millrose, Valentine, then US Indoors.';
-}
-/** @param {Career} c */
-const isD1 = (c) => divOf(K.program(c)) === 'D1';
-/** @type {Record<import('./screenTypes.js').Tier, string>} */
-const OUTDOOR = { hs: 'league, sectional, state and nationals at Hayward', college: 'conference, the First Round and NCAAs at Hayward', pro: 'Mt. SAC, Drake, Pre and US champs' };
 const STD = { indoor: { hs: 'state indoor standard', college: 'NCAA Indoor standard', pro: 'national-class mark' }, outdoor: { hs: 'state standard', college: 'NCAA First Round standard', pro: 'national-class mark' } };
 
 /** @param {Career} c @param {ReturnType<typeof T.eventOutlook>} outlook @param {number[]} pick @param {boolean} indoor */
@@ -174,7 +165,7 @@ export function eventPicker(app, c, { modal = false, onDone, indoor = T.isIndoor
   }
   const render = () => bandPage(app, {
     crumbs: `<span class="tag">${esc(K.classLabel(c))}</span><span style="opacity:.85">${esc(fullName(c.ath))}, ${esc(c.team.name)}</span>`,
-    title: indoor ? 'The indoor season' : 'The track season', head: `<p class="lead">${indoor ? indoorLead(c) : `Invitationals, relays, then ${c.tier === 'college' && !isD1(c) ? 'conference, the qualifier and nationals at Hayward' : OUTDOOR[c.tier]}.`}</p>`,
+    title: indoor ? 'The indoor season' : 'The track season',
     style: 'display:grid;gap:18px', screen: 'career-track',
     body: `${pickerBody(c, outlook, pick, indoor)}<div class="btn-row"><button class="btn go" data-ok="1" ${BIG}>Start</button></div>`,
   });
