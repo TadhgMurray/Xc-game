@@ -515,9 +515,8 @@ export const BOX = 15;
  * @param {Lane[]} lanes
  */
 export class Traffic {
-  /** @param {Lane[]} lanes @param {(x: number, y: number) => boolean} [covered] whether the course is over a point: what
-   * goes there is under its bridge, not driven through the runners */
-  constructor(lanes, covered) {
+  /** @param {Lane[]} lanes */
+  constructor(lanes) {
     /** @type {{ lane: Lane, at: number, v: number, len: number, wid: number, hgt: number, c: [number, number, number], lorry: boolean, back?: number, gap?: number }[]} */
     this.cars = [];
     lanes.forEach((ln, li) => {
@@ -540,15 +539,6 @@ export class Traffic {
      * way it faces, its color. Most cars are two boxes */
     this.V = new Float32Array(this.cars.length * 2 * BOX);
     /** for each lane, where along it the course goes over it: from, to, ... @type {Map<Lane, number[]>} */ this.under = new Map();
-    if (covered) for (const ln of lanes) {
-      const { x, y, nx, ny, L } = ln.q, U = /** @type {number[]} */ ([]);
-      for (let k = 0; k + 1 < L.length; k++) for (let a = L[k]; a < L[k + 1]; a++) {
-        const f = (a - L[k]) / (L[k + 1] - L[k]);
-        if (!covered(x[k] + (x[k + 1] - x[k]) * f + nx[k] * ln.off, y[k] + (y[k + 1] - y[k]) * f + ny[k] * ln.off)) continue;
-        if (U.length && a - U[U.length - 1] < 3) U[U.length - 1] = a; else U.push(a, a);
-      }
-      if (U.length) this.under.set(ln, U);
-    }
     // each lane's line in stretches of about 60 m, each with a circle around it and its longest car: most of a highway is
     // out of the picture, and a car there needs no more than which stretch it is on (update)
     /** @type {{ n: number, C: Float64Array, far: number, at: number }[]} */ this.st = [];
@@ -565,6 +555,23 @@ export class Traffic {
       const s = of.get(c.lane), T = c.lane.q.L[c.lane.q.L.length - 1];
       if (s) this.where.set([c.at / T, c.v / T, c.gap ? 0 : s.n, s.at], i * 4);
     });
+  }
+  /**
+   * Where the course goes over each lane, some of it a step: what drives there is under its bridge, not driven through the runners.
+   * @param {Lane[]} lanes @param {(x: number, y: number) => boolean} covered whether the course is over a point @returns {Generator<void, void>}
+   */
+  *underSteps(lanes, covered) {
+    let n = 0;
+    for (const ln of lanes) {
+      const { x, y, nx, ny, L } = ln.q, U = /** @type {number[]} */ ([]);
+      for (let k = 0; k + 1 < L.length; k++) for (let a = L[k]; a < L[k + 1]; a++) {
+        if (!(++n % 2000)) yield;
+        const f = (a - L[k]) / (L[k + 1] - L[k]);
+        if (!covered(x[k] + (x[k + 1] - x[k]) * f + nx[k] * ln.off, y[k] + (y[k + 1] - y[k]) * f + ny[k] * ln.off)) continue;
+        if (U.length && a - U[U.length - 1] < 3) U[U.length - 1] = a; else U.push(a, a);
+      }
+      if (U.length) this.under.set(ln, U);
+    }
   }
   /**
    * every car's boxes at race time t, into V (how many); a car too far off to cover a pixel (cam: the lens, px: its size in

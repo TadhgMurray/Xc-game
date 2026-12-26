@@ -31,6 +31,17 @@ test('the first so many of a row are the tufts the canvas would draw, however ne
   }
 });
 
+test('those first seen at the same size stay in the order they were made', () => {
+  for (const n of [0, 1, 300, 1200]) {
+    const T = rowOf(n, 7), /** @type {any} */ S = sorted();
+    for (let o = 0; o < n * TUFT; o += TUFT) { T.V[o + 1] = Math.round(T.V[o + 1] / 40) * 40; if (T.V[o] > 0) T.V[o] = Math.round(T.V[o] * 5) / 5; }
+    const at = (/** @type {number} */ o) => (T.V[o] < 0 ? T.V[o + 1] : Math.max(T.V[o + 1], 4 + 45 * T.V[o]));
+    tuftOrder(T, S, 45);
+    const want = Array.from({ length: n }, (_, i) => i * TUFT).sort((a, b) => at(a) - at(b));
+    assert.deepEqual(S.order, want); assert.deepEqual(S.K, want.map(at));
+  }
+});
+
 test('each blade is sent where it stands, as tall and leaning as the canvas has it', () => {
   const T = rowOf(120, 5), /** @type {any} */ S = sorted();
   tuftOrder(T, S, 45);

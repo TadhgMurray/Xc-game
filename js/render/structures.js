@@ -123,9 +123,14 @@ export function buildsInScrub(v, list) {
 
 /** The roads around a course (OpenStreetMap), a bridge of theirs that would stand in its way (a big race's start can be 80 m
  * across) laid on the ground instead. @param {View} v @param {any[][]} roads [kind, lanes, bits (2: a bridge), x, y, ...]
- * @param {(x: number, y: number) => number} land @returns {any[][]} */
-export function clearRoads(v, roads, land) {
-  return roads.map((r) => {
+ * @param {(x: number, y: number) => number} land @returns {Generator<void, any[][]>} a road a step */
+export function* clearRoads(v, roads, land) {
+  /** @type {any[][]} */ const out = [];
+  // (the way is far from most of a road: how far off, at most, a point can be and still count as alongside it)
+  let far = 0; for (let p = 0; p < v.lap; p++) far = Math.max(far, v.hwL[p]);
+  const F2 = (far + 8) ** 2 + 14 ** 2;
+  /** @param {any[]} r */
+  const one = (r) => {
     if (!(r[2] & 2)) return r;
     const n = r.length, z0 = land(r[3], r[4]), z1 = land(r[n - 2], r[n - 1]);
     for (let k = 3; k + 3 < n; k += 2) {
@@ -133,11 +138,13 @@ export function clearRoads(v, roads, land) {
       for (let i = 0; i <= m; i++) {
         const x = r[k] + ((r[k + 2] - r[k]) * i) / m, y = r[k + 1] + ((r[k + 3] - r[k + 1]) * i) / m;
         if (onLink(v, x, y, 5)) return [...r.slice(0, 2), r[2] & ~2, ...r.slice(3)];
-        for (let p = 0; p < v.lap; p += 2) if (alongside(v, p, x, y, 5) > 0 && Math.max(z0, z1) - land(v.X[p], v.Y[p]) < 3) return [...r.slice(0, 2), r[2] & ~2, ...r.slice(3)];
+        for (let p = 0; p < v.lap; p += 2) if ((x - v.X[p]) ** 2 + (y - v.Y[p]) ** 2 < F2 && alongside(v, p, x, y, 5) > 0 && Math.max(z0, z1) - land(v.X[p], v.Y[p]) < 3) return [...r.slice(0, 2), r[2] & ~2, ...r.slice(3)];
       }
     }
     return r;
-  });
+  };
+  for (const r of roads) { out.push(one(r)); if (r[2] & 2) yield; }
+  return out;
 }
 
 /** The houses around a course (OpenStreetMap) that stand clear of it: one mapped over it (a finish tent, a stand, a footprint
