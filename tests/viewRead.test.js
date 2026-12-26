@@ -191,6 +191,37 @@ test('one worker has the view before its race, in it, and for the next over that
   });
 });
 
+test('a career\'s race: its whole view is begun on the worker while the week is read, and the race takes that one', { skip: !chromium && 'no browser here', timeout: 200000 }, async () => {
+  await onPage('', async (pg) => {
+    await pg.addInitScript(() => {
+      Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 });
+      const told = /** @type {any} */ (globalThis).told = /** @type {any[]} */ ([]), post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (/** @type {any} */ m, /** @type {any} */ ...a) { if (['open', 'start', 'race', 'on', 'draw'].includes(m?.k) && told.length < 40) told.push(m.k + (m.early ? ' early' : '')); return post.call(this, m, ...a); };
+    });
+    await pg.reload();
+    await pg.evaluate(async () => {
+      const [K, { HS_TEAMS }] = await Promise.all(['/js/game/career.js', '/js/data/names.js'].map((p) => import(/** @type {any} */ (p))));
+      K.saveCareer(K.newCareer({ first: 'Jo', last: 'Reyes', sex: 'M', region: 'Midwest', school: HS_TEAMS.Midwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: 4 }));
+    });
+    await pg.goto(new URL('index.html', pg.url()).href);
+    await pg.click('#menu [data-go=career]');
+    // (weeks gone by till there is a race)
+    await pg.waitForFunction(() => {
+      const on = (/** @type {any} */ e) => e?.offsetParent && !e.disabled;
+      if (on(document.querySelector('[data-act=race]'))) return true;
+      const B = [...document.querySelectorAll('button')].filter(on), b = B.find((x) => /^(continue|next week|no thanks|close|ok)/i.test(x.innerText.trim())) ?? B.find((x) => x.dataset.act === 'train');
+      b?.click();
+      return false;
+    }, null, { polling: 80, timeout: 60000 });
+    const told = () => pg.evaluate(() => /** @type {any} */ (globalThis).told);
+    await pg.waitForFunction(() => /** @type {any} */ (globalThis).told.includes('start early'), null, { timeout: 30000 });
+    await pg.click('[data-act=race]'); await pg.click('#scr-race [data-o=go]');
+    await pg.waitForFunction(() => /** @type {any} */ (globalThis).told.includes('draw'), null, { timeout: 90000 });
+    const T = (await told()).filter((/** @type {string} */ k) => k !== 'draw');
+    assert.deepEqual(T, ['open', 'start early', 'race', 'on'], 'one view, taken by its race');
+  });
+});
+
 test('a replay opened over the results lets the next race\'s worker go, and closed, has it begun again', { skip: !chromium && 'no browser here', timeout: 120000 }, async () => {
   await onPage('', async (pg) => {
     await pg.addInitScript(() => { Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 }); });
