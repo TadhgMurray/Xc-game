@@ -39,6 +39,8 @@ function relayOf(race) {
   return { res, R, legs, P, W: res[0]?.r, mine };
 }
 
+/** a relay's name inside a sentence @param {string} n */
+const low = (n) => n.replace(/^D(?=istance)/, 'd');
 /** @param {Race} race @returns {string[]} */
 export function relayReport(race) {
   const { res, R, legs, W } = relayOf(race);
@@ -48,7 +50,7 @@ export function relayReport(race) {
   let how = `by ${margin.toFixed(1)} seconds`;
   if (margin < 0.5) how = 'at the line';
   else if (margin < 3) how = `by ${margin.toFixed(2)} seconds`;
-  const out = [`${W.team?.name ?? 'The winners'} won the ${R.name.replace(/^D(?=istance)/, 'd')} in ${fmtTime(W.time ?? 0)} ${how}, ${shortName(W.ath)} on the anchor.`];
+  const out = [`${W.team?.name ?? 'The winners'} won the ${low(R.name)} in ${fmtTime(W.time ?? 0)} ${how}, ${shortName(W.ath)} on the anchor.`];
   // the fastest split on each leg
   const fl = R.legs.flatMap((_d, k) => {
     const best = res.map(({ r }) => ({ r, t: legs(r)[k] })).filter((x) => x.t != null)
@@ -89,7 +91,7 @@ export function showRelayResults(app, race, { onContinue, continueLabel = 'Conti
   const report = relayReport(race).map((p) => `<p>${esc(p)}</p>`).join('');
   bandPage(app, {
     title: esc(raceTitle(race)),
-    head: `<p class="lead">${esc([name, where].filter(Boolean).join(', '))}.<br>${esc(`${raceDiv(race.div)} ${R.name}, ${res.length} teams. ${weatherText(race)}.`)}</p>`,
+    head: `<p class="lead">${esc([name, where].filter(Boolean).join(', '))}.<br>${esc(`${raceDiv(race.div)} ${low(R.name)}, ${res.length} teams. ${weatherText(race)}.`)}</p>`,
     bandStyle: courseLook(race.course),
     body: `<div class="res-2"><div>${hero}
       ${secHead(P?.time ? 'Your team' : 'The winners', tableHtml(['Leg', 'Runner', ['Split', 'class="r"'], ['On the leg', 'class="r"']], own, 'res'))}
