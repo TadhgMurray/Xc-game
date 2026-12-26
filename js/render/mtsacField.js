@@ -19,11 +19,11 @@ const EDGE = [[278, -281], [289, -262], [357, -223], [383, -240], [436, -321], [
 export const DECK = 5.35;
 const FROM = 4.2, BANK = 3;
 
-/** how far a point is outside the track's edge (0 inside) @param {number} x @param {number} y */
-function outside(x, y) {
+/** how far a point is outside an outline, the track's edge or another (0 inside) @param {number} x @param {number} y @param {[number, number][]} E */
+function outside(x, y, E = EDGE) {
   let d = Infinity, inn = false;
-  for (let i = 0, j = EDGE.length - 1; i < EDGE.length; j = i++) {
-    const [ax, ay] = EDGE[j], [bx, by] = EDGE[i], ux = bx - ax, uy = by - ay, t = clamp(((x - ax) * ux + (y - ay) * uy) / (ux * ux + uy * uy), 0, 1);
+  for (let i = 0, j = E.length - 1; i < E.length; j = i++) {
+    const [ax, ay] = E[j], [bx, by] = E[i], ux = bx - ax, uy = by - ay, t = clamp(((x - ax) * ux + (y - ay) * uy) / (ux * ux + uy * uy), 0, 1);
     d = Math.min(d, Math.hypot(ax + ux * t - x, ay + uy * t - y));
     if ((ay > y) !== (by > y) && x < (ux * (y - ay)) / uy + ax) inn = !inn;
   }
@@ -93,5 +93,26 @@ export function raiseTrack(v, G) {
     for (const k of [q - 1, q + 1, q - N, q + N]) if (!seen.has(k)) { seen.add(k); todo.push(k); }
   }
 }
+
+/** the campus by the course, from the avenue to the wall by the trail: the ground there is all built on, level @type {[number, number][]} */
+const CAMPUS = [[118, 68], [-20, -5], [-32, -92], [36, -148], [118, -92], [165, -108], [262, -264], [298, -248], [336, -212], [338, -176], [352, -160], [352, 55], [330, 74]];
+/** the land's heights as drawn: 1.8 times over, from the height the course has beside it */
+const HIGH = 1.8, LOW = 2.6;
+/**
+ * The campus's ground as the scan has it (tools/lidar/regrade.py). Fitted to the course's profile it bent to that over some 60 m,
+ * and the level decks and courts by it stood in a slope. Picture only: by the course it is left as it is.
+ * @param {View} v @param {import('./ground.js').Ground} G @param {(x: number, y: number) => number} dem
+ */
+export function levelCampus(v, G, dem) {
+  const w = v.ways(), N = G.nx + 1, P = /** @type {number[]} */ ([]);
+  for (let p = 0; p < w.n; p += 2) if (w.X[p] > -60 && w.X[p] < 440 && w.Y[p] > -330 && w.Y[p] < 90) P.push(w.X[p], w.Y[p], w.hwL[p]);
+  for (let j = Math.max(0, Math.floor((-280 - G.y0) / G.C)); j <= Math.min(G.ny, (85 - G.y0) / G.C); j++) for (let i = Math.max(0, Math.floor((-45 - G.x0) / G.C)); i <= Math.min(G.nx, (365 - G.x0) / G.C); i++) {
+    const x = G.x0 + i * G.C, y = G.y0 + j * G.C, o = outside(x, y, CAMPUS);
+    if (o >= 12) continue;
+    let d = Infinity;
+    for (let k = 0; k < P.length; k += 3) d = Math.min(d, Math.hypot(P[k] - x, P[k + 1] - y) - P[k + 2]);
+    G.Z[j * N + i] += (dem(x, y) * HIGH - LOW - G.Z[j * N + i]) * clamp((d - 2.5) / 5, 0, 1) * (1 - o / 12);
+  }
+}
 /** the shapes these are worked out from, as numbers (what the ground is kept under: groundStore.js) */
-export const RAISED = [...EDGE.flat(), FROM];
+export const RAISED = [...EDGE.flat(), FROM, ...CAMPUS.flat(), HIGH, LOW];
