@@ -19,6 +19,7 @@ import {
 } from './career.js';
 import { applyRaceHurt, injure, wks, B } from './careerWeek.js';
 import { meetForecastFor } from './weekWeather.js';
+import { awardFor } from './ceremony.js';
 export { meetForecastFor };
 import { raced } from './proLife.js';
 import { JV_FIELD, inJv, jvTeam, madeSeven, minuteLine, raceName } from './varsity.js';
@@ -178,7 +179,7 @@ export function meetSetup(c, meet, { more = [], players = [] } = {}) {
   const field = makeField(rng, { divKey, level, ...fieldShape(c, meet, include), ...opts, ...(jv ? { wide: jv.wide, floor: jv.floor } : {}) });
   return {
     course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: humans,
-    scoring: scoringFor(c.tier), meetName: raceName(meet, !!jv), forecast: meetForecastFor(c, meet) ?? undefined,
+    scoring: scoringFor(c.tier), meetName: raceName(meet, !!jv), award: jv ? null : awardFor('c', c, meet), forecast: meetForecastFor(c, meet) ?? undefined,
   };
 }
 

@@ -26,7 +26,7 @@ export const PART_NAME = { xc: 'Cross country', indoor: 'Indoor track', outdoor:
 
 const DL = ['tpre', 'tbislett', 'tnyc', 'tmonaco', 'tzurich'];
 /** @type {[Tier, string[], number, number, string, HonorKind][]} tier, meet keys, places from–to, honor */
-const RULES = [
+export const RULES = [
   ['hs', ['conf'], 1, 7, 'All-League, first team', 'league'],
   ['hs', ['conf'], 8, 14, 'All-League, second team', 'league'],
   ['hs', ['tconf', 'iconf'], 1, 3, 'All-League', 'league'],
@@ -59,6 +59,17 @@ const divLabel = (label, meet) => {
 };
 
 /**
+ * The honors a meet gives, by place: its rows of RULES, a division's own where it differs (the coaches' association's: Division III
+ * names 35 All-Region, NAIA track the first eight only). @param {Tier} tier @param {string} key @param {string | null} [meet] its name
+ * @returns {{ from: number, to: number, label: string, kind: HonorKind }[]}
+ */
+export function honorsAt(tier, key, meet) {
+  const naia = /^NAIA/.test(meet ?? ''), d3 = /\bDivision III\b/.test(meet ?? '');
+  return RULES.filter(([t, keys, from]) => t === tier && keys.includes(key) && !(naia && from === 9))
+    .map(([, , from, to, label, kind]) => ({ from, to: d3 && label === 'All-Region' ? 35 : to, label: divLabel(naia ? label.replace(', first team', '') : label, meet), kind }));
+}
+
+/**
  * The honors for one part of one season.
  * @param {HonoredCareer} c
  * @param {number} s
@@ -71,10 +82,10 @@ export function partHonors(c, s, part) {
   const out = [];
   for (const h of rows) {
     const place = h.place ?? 0;
-    for (const [tier, keys, from, to, label, kind] of RULES) {
-      if (h.tier !== tier || !keys.includes(h.key) || place < from || place > to) continue;
+    for (const { from, to, label, kind } of honorsAt(h.tier, h.key, h.meet)) {
+      if (place < from || place > to) continue;
       const medal = h.key === 'worlds' ? `${MEDAL[place - 1]} ` : '';
-      out.push({ s, part, tier, label: divLabel(label, h.meet).replace(/medal$/, `${medal}medal`), kind, meet: h.meet, place,
+      out.push({ s, part, tier: h.tier, label: label.replace(/medal$/, `${medal}medal`), kind, meet: h.meet, place,
         ev: h.track ? h.event : null });
     }
   }

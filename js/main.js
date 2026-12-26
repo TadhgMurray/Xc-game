@@ -242,7 +242,7 @@ window.addEventListener('popstate', () => {
     again(); return;
   }
   const back = [.../** @type {NodeListOf<HTMLElement>} */ (on.querySelectorAll('button, a'))]
-    .find((b) => b.offsetParent && /^\s*←/.test(b.textContent ?? ''));
+    .find((b) => b.offsetParent && (b.dataset.ca === 'skip' || /^\s*←/.test(b.textContent ?? '')));
   back?.click();
   if (!el('#scr-title').classList.contains('on')) again();
 });

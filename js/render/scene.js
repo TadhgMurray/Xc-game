@@ -171,6 +171,7 @@ export class Scene {
     /** @type {SceneRunner | null} the one to beat, tagged (js/game/raceRival.js) */ this.rival = null;
     /** @type {number | null} */ this.fixedS = null;
     /** @type {import('./chase.js').ChaseView | null} */ this.chase = null;
+    /** the award ceremony standing in it, with its own camera @type {import('./ceremony.js').Stage | null} */ this.staged = null;
     /** @type {import('./sideScenery.js').SideState | null} */ this.side = null;
     /** @type {Record<string, number>} */ this.kindW = {};
     /** @type {number | null} */ this.sunE = null;
@@ -886,6 +887,7 @@ export class Scene {
       this.sub = [0, 0];
       ch.frame(ctx, dt);
       if (this.oneWay !== 'one') this.drawWeather(ctx, dt); // (there's none but flat tints, then, and they're put on there)
+      this.staged?.draw(ctx, dt);
       if (hid) ctx.restore();
       ch.unsnap();
       this.finish(ctx, ch.s0 ?? 0, ch.s1 ?? 0, dt);
@@ -1342,6 +1344,7 @@ export class Scene {
 
   /** the name tags over the runners @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} [dt] */
   drawLabels(ctx, s0, s1, dt = 0.016) {
+    if (this.staged) return;
     const race = this.race, many = race.humans.length > 4,
       leader = race.order.some((r) => r.done) ? null : race.order[0];
     ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
