@@ -240,7 +240,7 @@ export function snapEdges(img) {
     snapBuf = new Uint8ClampedArray(nBytes);
     snapBuf32 = new Uint32Array(snapBuf.buffer);
   }
-  const src = snapBuf, src32 = snapBuf32;
+  const src32 = snapBuf32;
   const dst32 = new Uint32Array(d.buffer, d.byteOffset, W * H);
   src32.set(dst32);
   for (let y = 1; y < H - 1; y++) {

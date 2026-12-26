@@ -11,7 +11,7 @@ import { okName, shownName } from '../js/game/okName.js';
 import { accountId, deviceId, playerNumbers } from '../server/numbers.mjs';
 import { dailyRace } from '../js/ui/daily.js';
 import { sameRunnerRace } from '../js/ui/sameRunner.js';
-import { dailyOn, dayOf } from '../js/game/daily.js';
+import { dailyOn, dayOf, dayStart } from '../js/game/daily.js';
 
 const { startRelay } = await import('../server/relay.mjs');
 const all = await kinds();
@@ -34,7 +34,8 @@ async function server(dir) {
   const board = async (b, me = '') => (await call('GET', `marks?b=${encodeURIComponent(b)}&me=${me}`)).body;
   const sent = async (b, x) => {
     const r = await call('POST', 'marks', { b, ...x });
-    for (let i = 0; r.body.s === 'wait' && i < 300; i++) { r.body.s = (await call('GET', `marks/run?me=${r.body.id}&b=${encodeURIComponent(b)}`)).body.s; await new Promise((f) => setTimeout(f, 50)); }
+    // (as long as the server takes: it gives up on a run itself after 90 s, and checks at a low priority, behind any other tests)
+    for (const t0 = performance.now(); r.body.s === 'wait' && performance.now() - t0 < 200e3;) { r.body.s = (await call('GET', `marks/run?me=${r.body.id}&b=${encodeURIComponent(b)}`)).body.s; await new Promise((f) => setTimeout(f, 50)); }
     return r;
   };
   return { R, call, board, sent };
@@ -79,15 +80,19 @@ test('a run is checked, listed, bettered, renamed and taken down', async () => {
   } finally { await S.R.close(); fs.rmSync(dir, { recursive: true }); }
 });
 test('the race of the day: the day makes the race, and the first try stands', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harrier-marks-')), S = await server(dir), day = dayOf();
+  // (always the same day, 5000 m with 84 runners: today's own can be 8000 m with 210, which takes many times as long to check)
+  const day = 20814, real = Date.now, off = dayStart(day) + 12 * 36e5 - real();
+  Date.now = () => real() + off;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harrier-marks-')), S = await server(dir);
   try {
+    assert.equal(dayOf(), day);
     const mk = (p) => run(dailyRace(dailyOn(day), 'Zed Zed'), p).l, a = mk(0.95), z = mk(1), b = dayKey(day);
     const [r, s] = [await S.sent(b, { key: KEYS[0], name: 'Ana', day, l: a }), await S.sent(b, { key: KEYS[1], name: 'Ben', day, l: z })];
     assert.equal(r.body.s, 'ok'); assert.equal(s.body.s, 'ok');
     assert.equal((await S.sent(b, { key: KEYS[0], name: 'Ana', day, l: z })).body.s, 'own');
     const B = await S.board(b, r.body.id); assert.equal(B.of, 2); assert.equal(B.me, 2); assert.deepEqual(B.rows.map((x) => x.n), ['Ben', 'Ana']);
     assert.equal((await S.sent(dayKey(day - 3), { key: KEYS[2], name: 'Cy', day: day - 3, l: z })).status, 400);
-  } finally { await S.R.close(); fs.rmSync(dir, { recursive: true }); }
+  } finally { Date.now = real; await S.R.close(); fs.rmSync(dir, { recursive: true }); }
 });
 test('Same runner: the board makes the race, whoever runs it', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harrier-same-')), S = await server(dir);

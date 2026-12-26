@@ -134,7 +134,7 @@ function jobs(app, d, grads) {
   const last = d.hist?.at(-1), sign = J.delta > 0 ? '+' : '';
   const verdict = J.fired ? `<p class="lead"><b>${esc(d.team.name)} let you go.</b> Pick your next job.</p>`
     : '';
-  const season = last ? `Season ${last.s}: ${last.rank ? `ranked ${ordinal(last.rank)}` : 'unranked'}, goal ${last.met ? 'met' : 'missed'}. ` : '';
+  const season = last ? `Season ${last.s}: ${ranked(last)}, goal ${last.met ? 'met' : 'missed'}. ` : '';
   bandPage(app, {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">Off-season ${d.season}</span>`,
     title: J.fired ? 'Let go' : 'Job offers', head: verdict, style: 'display:grid;gap:18px', screen: 'mgr-jobs',
@@ -791,8 +791,13 @@ function ranPanel(d) {
   const r = d.ran;
   return r ? panel(`As a runner: ${esc(r.name)}`, `<p style="margin:0 0 8px">${plural(r.seasons, 'season')}, ${plural(r.races, 'race')}, ${plural(r.wins, 'win')}, ${plural(r.titles, 'title')}, peak ${r.peak} OVR</p>${r.best.length ? `<div class="chips">${r.best.map((x) => `<span class="chip">${esc(x)}</span>`).join('')}</div>` : ''}`) : '';
 }
+/**
+ * The ranking you left a season with: after track it isn't the one cross country ended on.
+ * @param {NonNullable<Dynasty['hist']>[number]} h
+ */
+export const ranked = (h) => `${h.rank ? `ranked ${ordinal(h.rank)}` : 'unranked'}${h.trk ? ' after track' : ''}`;
 /** @param {NonNullable<Dynasty['hist']>[number]} h */
-const seasonLine = (h) => `<p style="margin:0 0 8px"><b>Season ${h.s}</b>${h.team ? `, ${esc(h.team)}` : ''}, ${h.rank ? `ranked ${ordinal(h.rank)}` : 'unranked'}, ${h.met ? '<span class="tag green">Goal met</span>' : '<span class="tag">Goal missed</span>'}<br><span class="muted" style="font-size:14px">${h.rows.map((r) => `${esc(r.meet)} ${r.place ? ordinal(r.place) : '—'}`).join(', ')}</span></p>`;
+const seasonLine = (h) => `<p style="margin:0 0 8px"><b>Season ${h.s}</b>${h.team ? `, ${esc(h.team)}` : ''}, ${ranked(h)}, ${h.met ? '<span class="tag green">Goal met</span>' : '<span class="tag">Goal missed</span>'}<br><span class="muted" style="font-size:14px">${h.rows.map((r) => `${esc(r.meet)} ${r.place ? ordinal(r.place) : '—'}`).join(', ')}</span></p>`;
 /** @param {Dynasty} d */
 function historyTab(d) {
   const hist = d.hist ?? [];

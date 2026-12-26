@@ -129,6 +129,7 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   grahamcreek: () => import('../data/lidar/grahamcreek.js'),
   osage: () => import('../data/lidar/osage.js'),
   bluesky: () => import('../data/lidar/bluesky.js'),
+  youthtowne: () => import('../data/lidar/youthtowne.js'),
   getafe: () => import('../data/lidar/getafe.js'),
   almodovar: () => import('../data/lidar/almodovar.js'),
   fanshawe: () => import('../data/lidar/fanshawe.js'),
@@ -189,6 +190,10 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   amend: () => import('../data/lidar/amend.js'),
   choctaw: () => import('../data/lidar/choctaw.js'),
   spokane: () => import('../data/lidar/spokane.js'),
+  natchitoches: () => import('../data/lidar/natchitoches.js'),
+  parkhurst: () => import('../data/lidar/parkhurst.js'),
+  cabell: () => import('../data/lidar/cabell.js'),
+  hpa: () => import('../data/lidar/hpa.js'),
   trentham: () => import('../data/lidar/trentham.js'),
   wakemed: () => import('../data/lidar/wakemed.js'),
   wickham: () => import('../data/lidar/wickham.js'),
@@ -310,6 +315,7 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   grahamcreek: () => import('../data/osm/grahamcreek.js'),
   osage: () => import('../data/osm/osage.js'),
   bluesky: () => import('../data/osm/bluesky.js'),
+  youthtowne: () => import('../data/osm/youthtowne.js'),
   getafe: () => import('../data/osm/getafe.js'),
   almodovar: () => import('../data/osm/almodovar.js'),
   fanshawe: () => import('../data/osm/fanshawe.js'),
@@ -370,6 +376,10 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   amend: () => import('../data/osm/amend.js'),
   choctaw: () => import('../data/osm/choctaw.js'),
   spokane: () => import('../data/osm/spokane.js'),
+  natchitoches: () => import('../data/osm/natchitoches.js'),
+  parkhurst: () => import('../data/osm/parkhurst.js'),
+  cabell: () => import('../data/osm/cabell.js'),
+  hpa: () => import('../data/osm/hpa.js'),
   trentham: () => import('../data/osm/trentham.js'),
   wakemed: () => import('../data/osm/wakemed.js'),
   wickham: () => import('../data/osm/wickham.js'),
@@ -914,8 +924,8 @@ export function treeGeometry(trees, sun, bark) {
 }
 /** how much of a clump's radius is solid whatever its roughness: a many-sided ball's flats are at 0.79 of it, its corners pulled in to 0.86 */
 const DEEP = 0.68;
-/** whether the corner at V[o] is in a ball r wide at (x, y, z), sq as tall as wide @param {Float32Array} V */
-// eslint-disable-next-line max-params -- a corner and a ball
-function within(V, o, x, y, z, r, sq) { return (V[o] - x) ** 2 + (V[o + 1] - y) ** 2 + ((V[o + 2] - z) / sq) ** 2 < r * r; }
+/** whether the corner at V[o] is in a ball r wide at (x, y, z), sq as tall as wide @param {Float32Array} V @param {number} o
+ * @param {number} x @param {number} y @param {number} z @param {number} r @param {number} sq */
+function within(V, o, x, y, z, r, sq) { return (V[o] - x) ** 2 + (V[o + 1] - y) ** 2 + ((V[o + 2] - z) / sq) ** 2 < r * r; } // eslint-disable-line max-params -- a corner and a ball
 /** @param {number} v @param {number} a @param {number} b */
 function clampN(v, a, b) { return v < a ? a : v > b ? b : v; }

@@ -77,7 +77,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
  *   L?: { base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, shrub?: boolean } }} Tree L: measured (lidar.js), drawn in 3D */
 /**
  * kept: the 3D view's, the same one every frame (its d is worked out again each time)
- * @typedef {{ kept?: boolean, ax?: number, ay?: number, az?: number, s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
+ * @typedef {{ kept?: boolean, ax?: number, ay?: number, az?: number, s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, flat?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
  */
 /**
  * Something drawn among the runners, far to near.
@@ -181,7 +181,8 @@ export class ChaseView {
   yawS = 0; pitchS = 0; snapped = false;
   /** @type {boolean | null} openEnd's answer */ open = null;
   /** @type {[number, number] | null} the stretch of course in view this frame, from behind the camera to sMax */ span = null;
-  lap = 1; /** @type {import('./ground.js').Ground | null} cross country: the one ground everything stands on */ gnd = null;
+  lap = 1;
+  /** @type {import('./ground.js').Ground | null} cross country: the one ground everything stands on */ gnd = null;
   /** @type {Float32Array} the ground's height under the center of each lap meter */ zc = F0;
   /** @type {GroundGL | null | undefined} cross country: the ground drawn in 3D (null: not available here) */ glv;
   yaw = 0; pitch = 0; roll = 0; lat = 0; F = 1; cx = 0; cyS = 0; cy_ = 1; sy_ = 0; cp_ = 1; sp_ = 0;
@@ -1224,6 +1225,7 @@ export class ChaseView {
     const lat = Math.abs(dx * this.sy_ - dy * this.cy_);
     return lat > fwd * (this.sc.W / 2 / this.F) * 1.05 + m ? 0 : fwd;
   }
+  /** the trees by the course up to sMax, onto items @param {number} cs @param {number} sMax @param {Item[]} [items] */
   treeItems(cs, sMax, items = []) {
     if (this.aTrees?.size) { // a venue with a map: its trees by where the camera looks
       const S = this._S ?? [];
@@ -1509,7 +1511,7 @@ export class ChaseView {
     const sc = this.sc, th = sc.theme, wxs = sc.race.weather?.state(), fogD = fogDistance(wxs, sc.course.weather);
     // how far the air pales the land at the far edge of the ground: a little on a clear day (the
     // real hills show beyond it, horizon.js), all but the whole of it in fog
-    const thick = wxs ? clamp(Math.max(wxs.fog, wxs.rain / 0.6), 0, 1) : ({ fog: 1, rain: 0.6 })[sc.course.weather] ?? 0;
+    const thick = wxs ? clamp(Math.max(wxs.fog, wxs.rain / 0.6), 0, 1) : (/** @type {Partial<Record<string, number>>} */ ({ fog: 1, rain: 0.6 }))[sc.course.weather] ?? 0;
     const fogK = 0.26 + 0.56 * thick;
     /** @type {Fog} */
     const fog = (col, d) => mix(col, th.sky[1], clamp(d / fogD, 0, 1) * fogK);
@@ -1687,13 +1689,13 @@ export class ChaseView {
     // the trees go into the 3D picture, at their own distance, hidden pixel by pixel by any ground in front; the rest is
     // drawn on the canvas, between batches of trees, far to near
     const gl = /** @type {GroundGL} */ (this.glv), sc = this.sc, dpr = ctx.getTransform().a || 1;
-    const rec = this._rec?.g === gl ? this._rec : (this._rec = new RecCtx(gl, ctx)), F3 = { ...F, ctx: /** @type {any} */ (rec) };
+    /** @type {RecCtx} */ const rec = /** @type {any} */ (this)._rec?.g === gl ? /** @type {any} */ (this)._rec : (/** @type {any} */ (this)._rec = new RecCtx(gl, ctx)), F3 = { ...F, ctx: /** @type {any} */ (rec) };
     rec.real = ctx;
     { const t = ctx.getTransform(); rec.base = [t.a, t.b, t.c, t.d, t.e, t.f]; } // (the same for every item: read once)
     // the runner followed: a tree between the lens and them, in the middle of the picture, isn't drawn (it stood
     // in front of the camera for seconds at a time in the woods, the picture all trunk and leaves)
     const f = this.lastF, fp = f ? this.side(this.at(f.s), this.laneOf(f)) : null;
-    const dF = fp ? this.cs3(fp[0], fp[1], this.z(f.s))[2] : -1;
+    const dF = fp ? this.cs3(fp[0], fp[1], this.z(/** @type {Runner} */ (f).s))[2] : -1;
     // the tree being drawn: how far off, how much of it shows, and that for its size (null: not worked out yet)
     let d = 0, fade = 1, /** @type {number | null} */ big = null;
     /** @type {NonNullable<Scene['treeSink']>} */

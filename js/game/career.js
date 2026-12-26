@@ -28,6 +28,7 @@ import { settle } from './proLife.js';
 import { partHonors, honorText } from './awards.js';
 import { markNew as markTour } from './tutorial.js';
 import { endInjury, calmBody, trainMode } from './careerWeek.js';
+import { squadFor } from './careerMeet.js';
 import { packRow, packResults, unpackResults } from './savePack.js';
 import { slotsFor } from './slots.js';
 
@@ -80,7 +81,7 @@ export * from './careerMeet.js';
  * @property {{site:string, level:number, s:number, wi:number}|null} flare a site waiting on a decision
  * @property {BodyEvent[]} hist
  * @property {Injury|null} inj
- * @property {{site:string|null, type:string, early:number, said?:number, s:number, part:Part, wi:number}|null} [back]
+ * @property {{site:string|null, type:string, early:number, said?:number, s:number, part:Part, wi:number, at?:number}|null} [back] (at: the career's week it was)
  * @property {Part|null} [part]
  * @property {string} [ankleSide]
  * @property {number} [spent]
@@ -613,8 +614,13 @@ export function thisWeek(c, plan = c.plan) {
     raceWeek: !!meet && !meetSkipped(c, meet), through: !!plan.through && !meet?.meet.champ,
   });
   if (plan !== c.plan) return wk;
-  W.weekDecision(c, wk);
+  W.weekDecision(c, wk, () => racingNext(c));
   return W.decidedWeek(c, wk);
+}
+/** Who races with you this week or next, whichever comes first. @param {Career} c @returns {string[]} */
+function racingNext(c) {
+  const e = [c.sched[c.wi], c.sched[c.wi + 1]].find((x) => x?.type === 'meet' && !meetSkipped(c, x));
+  return e?.type === 'meet' ? squadFor(c, e.meet, { injured: false }).athletes.map((a) => a.id) : [];
 }
 // Follow the coach's plan this week, if you've chosen to (`plan.auto`).
 /** @param {Career} c */
