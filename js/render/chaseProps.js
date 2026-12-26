@@ -467,6 +467,7 @@ export function fan(v, ctx, it) {
   // drawn until they leave the picture (dropped at 5.5 m, or once half the view tall, they went in plain sight at its
   // side); only one right at the lens is left out
   if (!p || p.k < 1.2 || p.d < 2.5 || p.x < -p.k * 1.5 || p.x > sc.W + p.k * 1.5) return;
+  if (sc.staged && p.d < sc.staged.depth) return; // (at an award ceremony, in front of its stage: only their legs would show under it)
   // (no fading as they come up beside the lens: they stay solid till they leave the picture)
   spectator(v, ctx, p, it.who ?? sc.fan(it.m));
   if (it.tag) coachMark(ctx, p.x, p.y, p.k, it.tag); // the coach: you

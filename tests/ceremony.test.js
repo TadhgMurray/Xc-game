@@ -27,16 +27,15 @@ const TEN = '10 9 8 7 6 5 4 3 2 1';
 const inState = (st) => schools().find((s) => s.state === st)?.id;
 
 test('ceremony: called up from the last honored to the winner, in tens and then alone, then the teams, then everyone', () => {
-  assert.equal(said(at('college', 'nationals', 200)), `40-31 30-21 20-11 ${TEN} T4 T3 T2 T1 all`);
-  assert.equal(said(at('college', 'regional', 200)), `25-21 20-11 ${TEN} T2 T1 all`);
-  assert.equal(said(at('college', 'regional', 200, { meet: 'Division III Midwest Regional' })), `35-31 30-21 20-11 ${TEN} T2 T1 all`);
+  assert.equal(said(at('college', 'nationals', 200)), `40-31 30-21 20-16 15-11 ${TEN} T4 T3 T2 T1 all`);
+  assert.equal(said(at('college', 'regional', 200)), '1 T1'); // (All-Region is an honor the results give: the meet has a trophy for the winner and one for the team)
   assert.equal(said(at('hs', 'conf', 80)), '14-8 7-4 3 2 1 T1 all');
-  assert.equal(said(at('college', 'tncaa', 16, { track: true })), '16-9 8 7 6 5 4 3 2 1 all');
+  assert.equal(said(at('college', 'tncaa', 16, { track: true })), '8 7 6 5 4 3 2 1 all');
   assert.equal(said(at('college', 'tncaa', 16, { track: true, meet: 'NAIA Outdoor Championships' })), '8 7 6 5 4 3 2 1 all');
   assert.equal(said(at('pro', 'worlds', 90)), '3 2 1 T3 T2 T1 all');
   assert.equal(said(at('pro', 'tzurich', 12, { track: true })), '3 2 1 all');
   assert.equal(said(at('hs', 'mtsac', 150, { big: true })), '3 2 1 all');
-  assert.equal(said(at('college', 'nationals', 33)), `33-31 30-21 20-11 ${TEN} T4 T3 T2 T1 all`); // (no more than ran)
+  assert.equal(said(at('college', 'nationals', 33)), `33-25 24-16 15-11 ${TEN} T4 T3 T2 T1 all`); // (no more than ran)
 });
 test('ceremony: none at a meet that gives nothing, for a relay, or with fewer than three home', () => {
   for (const [tier, key] of [['hs', 'dual'], ['hs', 'sectional'], ['hs', 'tsect'], ['college', 'tregional'], ['pro', 'xx']]) assert.equal(awardOf(tier, { key }), null, key);
@@ -56,10 +55,9 @@ test('ceremony: a state calls up as many as it gives medals to, and only the All
   for (const [st, v] of Object.entries(STATE_MEDALS)) assert.ok((st === 'NY' || Object.values(STATES).flat().some(([c2]) => c2 === st)) && v.length === 2 && v.every((n) => n >= 0 && n <= 40), st);
 });
 test('ceremony: those called up are the ones the awards name, at every championship', () => {
-  for (const [tier, key, track] of [['hs', 'nationals'], ['college', 'conf'], ['college', 'regional'], ['college', 'nationals'], ['hs', 'tconf', true], ['college', 'tncaa', true], ['college', 'incaa', true], ['hs', 'tnats', true]]) {
+  for (const [tier, key, track] of [['hs', 'nationals'], ['college', 'conf'], ['college', 'nationals'], ['hs', 'tconf', true], ['hs', 'tnats', true]]) {
     const c = at(tier, key, 120, { track: !!track }), most = Math.max(...honorsAt(tier, key).map((x) => x.to)), h = (place) => partHonors(/** @type {any} */ ({ history: [{ s: 1, tier, key, meet: 'A meet', place, track, part: 'outdoor', event: 1500 }] }), 1, track ? 'outdoor' : 'xc');
-    assert.equal(c.n, most, key);
-    if (key !== 'incaa') { assert.ok(h(most).length, key); assert.equal(h(most + 1).length, 0, key); }
+    assert.equal(c.n, most, key); assert.ok(h(most).length, key); assert.equal(h(most + 1).length, 0, key);
   }
 });
 test('ceremony: your own moment is your place, a coach\'s his team\'s trophy; nobody of yours up there: none', () => {
@@ -76,15 +74,27 @@ test('ceremony: its picture is kept with the season the meet is in', () => {
   assert.equal(awardFor('c', { tier: 'college', team: { id: 'x' }, seed: 5, season: 3 }, { key: 'conf' }).keep, 'c5:3');
   assert.equal(awardFor('d', { tier: 'college', team: { id: 'x' }, seed: 5, season: 3 }, { key: 'dual' }), null);
 });
-test('ceremony: everyone has a spot of their own, those behind higher up, on a wide screen and a narrow one', () => {
-  for (const n of [3, 5, 8, 10, 14, 15, 21, 25, 35, 40]) for (const narrow of [false, true]) {
-    const { at: L, steps, w } = stand(n, narrow);
-    assert.equal(L.length, n);
-    for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(L[i][0] - L[j][0], L[i][1] - L[j][1]) > 0.55, `${n}: ${i} and ${j}`);
-    for (const a of L.slice(3)) for (const b of L.slice(3)) if (a[1] < b[1] - 0.3) assert.ok(a[2] > b[2], `${n}: one behind another is no higher`);
-    assert.ok(Math.max(...L.map(([x]) => Math.abs(x))) * 2 < w); assert.ok(w < (narrow ? 5 : 10.5), `${n}: ${w} m wide`);
-    for (const [x, y, h] of L.slice(3)) if (h) assert.ok(steps.some((s) => Math.abs(s.h - h) < 1e-9 && Math.abs(x - s.x) < s.w / 2 && Math.abs(y - s.y) < 0.1), `${n}: no step under one`);
+test('ceremony: over the country all of them stand in one straight line in order, the winner between the second and the third; on a track the first three on the podium', () => {
+  for (let n = 1; n <= 40; n++) {
+    const L = stand(n), x = L.map((a) => a[0]);
+    assert.equal(L.length, n); assert.ok(L.every(([, y, z]) => y === 0 && z === 0), `${n}: one behind or over another`);
+    const S = [...x].sort((a, b) => a - b); for (let i = 1; i < n; i++) assert.ok(S[i] - S[i - 1] > 0.6, `${n}: ${i}`);
+    assert.ok(Math.abs(S[0] + S[n - 1]) < 1e-9);
+    if (n > 2) assert.ok(x[1] < x[0] && x[0] < x[2]);
+    for (let i = 3; i < n; i++) assert.ok(x[i] > x[i - 1]);
   }
+  for (const n of [3, 6, 8, 9]) {
+    const L = stand(n, true); assert.ok(L[0][2] > L[1][2] && L[1][2] > L[2][2]); assert.ok(L.slice(3).every((a) => a[2] === 0));
+    for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(L[i][0] - L[j][0], L[i][1] - L[j][1]) > 0.6, `${n}: ${i} and ${j}`);
+  }
+});
+test('ceremony: the stage and what is given are the real meets\' own', () => {
+  const set = (tier, key, o) => at(tier, key, 60, o).set;
+  assert.deepEqual(set('college', 'nationals'), { stage: 'ncaa', wood: 15, wing: 0 });
+  assert.deepEqual(set('college', 'nationals', { meet: 'NAIA Championships' }), { stage: 'line', wood: 0, wing: 0 });
+  assert.deepEqual(set('college', 'regional'), { stage: 'line', wood: 1, wing: 0 });
+  assert.deepEqual(set('hs', 'nationals'), { stage: 'nxn', wood: 0, wing: 3 });
+  assert.equal(set('hs', 'state').stage, 'line'); assert.equal(set('pro', 'worlds').stage, 'steps'); assert.equal(set('college', 'tncaa', { track: true }).stage, 'steps');
 });
 test('ceremony: a real race with an award runs as it does without one', () => {
   const run = (award) => {

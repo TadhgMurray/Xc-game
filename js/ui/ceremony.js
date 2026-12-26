@@ -18,7 +18,7 @@ import { $, $canvas } from './screenTypes.js';
 /** @typedef {import('../game/ceremony.js').Yours & { coach?: boolean }} Yours */
 
 /** how long each call stays up by itself, s (the last picture stays) */
-const STAY = { one: 3.4, group: 6, team: 4.6, all: Infinity };
+const STAY = { one: 3.4, group: 6, team: 4.6, all: 0 };
 /** the longest piece of it made at a time while the results are read, ms; and nothing for so long after the page was moved */ const PIECE = 6, HOLD = 180;
 const METALS = ['var(--gold)', 'var(--silver)', 'var(--bronze)'];
 /** the film tools' page (?film): driven a frame at a time by its step, never by the clock */
@@ -84,9 +84,9 @@ class CeremonyView {
     if (!key || i < 0) return true;
     if (!stage.ahead(ms, i)) return false;
     const c = this.C.calls[i], { base, head } = stage.room(c.k === 'group'), T = c.k === 'team' ? this.C.teams.find((t) => t.place === c.place) : null;
-    stage.show(i); scene.frame(0);
+    stage.show(i, true); scene.frame(0);
     void keepPhoto(photoKey(key, this.race.course), this.cv, [head / 2 / scene.H, Math.min(1, base / scene.H + 0.07)], line(this.race.meetName, T ? `${ordinal(T.place)}, ${T.name}` : ordinal(stage.you)));
-    stage.show(this.i);
+    stage.show(this.i, true);
     return true;
   }
   /** its picture is taken */ kept = false;
@@ -162,7 +162,7 @@ class CeremonyView {
     scene.frame(dt);
     stage.ahead(4); // (the next call's, while this one is up)
     this.t += dt;
-    if (this.t >= STAY[this.C.calls[this.i].k]) this.to(this.i + 1);
+    if (this.i < this.C.calls.length - 1 && this.t >= STAY[this.C.calls[this.i].k]) this.to(this.i + 1);
   }
   close() {
     cancelAnimationFrame(this.raf); this.root.onclick = null;
