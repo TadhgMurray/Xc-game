@@ -547,4 +547,5 @@ liu 8000 b2v121b47vuv 6 2 8 0 -4 0
 bucknell 5000 k1bufv7jqiwg 18 10 8 0 -6 5
 bucknell 6000 k1bufv1nlvlph 18 11 8 0 -5 5
 bucknell 8000 k1bufv1vzwwzl 19 11 8 0 -5 5
+brookside 4828 ikamd210ww7wp 7 4 2 0 -4 5
 `;
