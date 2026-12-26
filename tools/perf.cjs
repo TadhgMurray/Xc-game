@@ -6,7 +6,9 @@
 //
 // --profile N --lines chaseGL.js,chase.js: and the N lines of those files that took most.
 // --worst N: the N longest frames of each, taken apart; --profile N: the N functions taking most of the slowest twentieth of
-// the frames (and of all of them); --cpu N: the page's processor slowed N times (Chrome's own throttling).
+// the frames (and of all of them); --cpu N: the page's processor slowed N times (Chrome's own throttling). That slows the page's
+// own thread and nothing else: the workers (sprites, builds) go on at full speed, so what they make comes sooner than it
+// would on a slow machine (the same loop: 120 ms on the page at --cpu 4, 28 in a worker).
 //
 // For each course and field (84 and 200-odd runners): the start crush, the sharpest bend, and 8x, 16x and 32x. The race
 // is the same every run (Math.random seeded), driven a sixtieth of a second a frame, a frame each time the page is asked
