@@ -408,7 +408,7 @@ function injuryLi(h, career) {
   return `<li><span class="wk">${career ? `S${h.s}` : `W${h.w}`}</span><span class="t"><b>${esc(INJ[h.type]?.label ?? 'Injury')}</b>${h.site ? ` (${esc(where(h))})` : ''}${h.re ? ', again' : ''}<small>${cause}${out}${ctx}</small></span><span class="rs"><span class="tag red">${h.out ?? h.weeks} wk</span></span></li>`;
 }
 /** @param {BodyEvent} h */
-const niggleLi = (h) => `<li><span class="wk">W${h.w}</span><span class="t">${esc(cap(where(h)))} ${esc(NIGGLE_WORD[h.level] || 'sore')} (${h.level} of 5)<small>${h.why?.length ? `From ${esc(becauseOf(h.why))}. ` : ''}${h.choice ? `You ${CHOICE[h.choice]}.` : 'No decision recorded.'}</small></span><span class="rs"><span class="tag">Niggle</span></span></li>`;
+const niggleLi = (h) => `<li><span class="wk">W${h.w}</span><span class="t">${esc(cap(where(h)))} ${esc(NIGGLE_WORD[h.level] || 'sore')} (${h.level} of 5)<small>${h.why?.length ? `From ${esc(becauseOf(h.why))}. ` : ''}${h.choice ? `You ${CHOICE[h.choice]}.` : 'You changed nothing.'}</small></span><span class="rs"><span class="tag">Niggle</span></span></li>`;
 /** @param {Career} c @param {BodyEvent[]} list @param {string} title @param {{ career?: boolean }} [o] */
 export function bodySeasonPanel(c, list, title, { career = false } = {}) {
   if (!list.length) return career ? '' : panel(esc(title), '<p class="muted" style="margin:0">No injuries, and nothing worse than a sore spot.</p>');
