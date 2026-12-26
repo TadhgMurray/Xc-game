@@ -25,9 +25,13 @@ import * as TL from '../game/trial.js';
 import { goalPage, goalPanel, goalEndHtml } from './goal.js';
 import { winterPages, proPanel, proEndHtml, proPage } from './proLife.js';
 import * as PL from '../game/proLife.js';
+import * as PR from '../game/pastRunners.js';
+import { endPanels, lastPanel, wirePast } from './pastRunners.js';
+import { todoPage, todoPanel } from './stillToDo.js';
+import { askNow } from '../game/stillToDo.js';
 import { digestHtml, fold, wireFolds, weekBar, offSight } from './digest.js';
 import { wordAfter } from './chute.js';
-import { rivalsPanel, rivalsHere, partHonorsPanel, honorsPanel, rivalsPage, h2hTable } from './rivals.js';
+import { rivalsPanel, rivalsHere, partHonorsPanel, honorsPanel, rivalsPage } from './rivals.js';
 import * as TUT from './tutorial.js';
 import { active as tutOn } from '../game/tutorial.js';
 import { setCareerOwner } from '../game/profiles.js';
@@ -117,8 +121,13 @@ const PHASE_SCREEN = { recruit: signingDay, offseason, portal: offseason, 'pro-d
 export function careerScreen(app, c) {
   const fn = c.phase ? PHASE_SCREEN[c.phase] : undefined;
   if (fn) { fn(app, c); return; }
-  if (PL.pending(c)) { winterPages(app, c, () => hub(app, c)); return; }
+  if (PL.pending(c)) { winter(app, c, () => hub(app, c)); return; }
   (c.wi >= c.sched.length ? seasonEnd : hub)(app, c);
+}
+/** A pro's winter begins: what's still to do, when it's time to ask, then the races and the money. @param {App} app @param {Career} c @param {() => void} done */
+function winter(app, c, done) {
+  const pages = () => winterPages(app, c, done);
+  if (askNow(c)) todoPage(app, c, pages); else pages();
 }
 /** @param {App} app @param {Career} c */
 const back = (app, c) => (/** @type {Flash} */ flash, /** @type {boolean} */ over) => (over ? seasonEnd : hub)(app, c, flash);
@@ -177,12 +186,13 @@ function bandHtml(c, W) {
 
 /** @param {Career} c @param {Week} W */
 function weekHead(c, W) {
-  const meet = W.meet;
+  const meet = W.meet, end = W.raceWeek ? PR.lastRace(c, meet, !!W.nextMeet) : '';
   if (!meet) return `<h3>${W.trk && c.wi < 2 ? 'Winter training' : 'Training week'}</h3><p style="margin:4px 0 0" class="muted">${nextMeetLine(c)}</p>`;
-  if (W.trk && W.raceWeek) return trackMeetHead(c, meet, W.ten, W.going);
+  const said = end ? `<p class="selline"><b>${end}.</b> ${esc(PR.whoCame(c))}</p>` : '';
+  if (W.trk && W.raceWeek) return trackMeetHead(c, meet, W.ten, W.going) + said;
   if (W.raceWeek) {
     const course = courseAt(meet.course), fc = K.meetForecastFor(c, meet);
-    return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(course.place)}` : ''}, ${meet.nTeams} teams, ${fcText(fc, course ?? { temp: 12, weather: 'clear' })}${meet.champ ? ', <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? `, <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''}</p>${course ? fcMore(fc, course) : ''}`;
+    return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(course.place)}` : ''}, ${meet.nTeams} teams, ${fcText(fc, course ?? { temp: 12, weather: 'clear' })}${meet.champ ? ', <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? `, <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''}</p>${course ? fcMore(fc, course) : ''}` + said;
   }
   return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0" class="muted">Not qualified. Training week.</p>`;
 }
@@ -291,11 +301,11 @@ async function lateRecords(c) {
   if (el.isConnected) el.outerHTML = trackRecordsPanel(c);
 }
 /** @param {Career} c @param {Week} W */
-const sideHtml = (c, { prog, trk, e }) => `${proPanel(c)}${goalPanel(c)}${bodyPanel(c)}${formChart(c)}${TR.workoutPanel(c)}${TR.progressPanel(c)}
+const sideHtml = (c, { prog, trk, e }) => `${lastPanel(c)}${proPanel(c)}${todoPanel(c)}${goalPanel(c)}${bodyPanel(c)}${formChart(c)}${TR.workoutPanel(c)}${TR.progressPanel(c)}
   ${trk ? eventsPanel(c) : ''}${c.tier === 'hs' ? recruitPanel(c) : ''}${prog ? programPanel(c, prog) : ''}${ratingsPanel(c.ath)}
   ${trk ? trackSchedPanel(c, e) : xcSchedPanel(c, e)}${prog && !trk ? pollPanel(c) : ''}${rivalsPanel(c)}${bestsPanel(c)}${recordsLate(c) ? '<div id="trk-late"></div>' : trackRecordsPanel(c)}${coursePrsPanel(c)}
   ${c.trophies.length ? panel('Trophy case', `<div class="chips">${trophyChips(c)}</div>`) : ''}${honorsPanel(c)}
-  ${c.mp && c.tier !== 'pro' ? '' : `<div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button></div>`}`;
+  ${c.mp && c.tier !== 'pro' ? '' : `<div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button>${PR.canSay(c) ? '<button class="btn small ghost" data-act="say-last">Make this your last season</button>' : ''}</div>`}`;
 
 /** The hub's week and its buttons, for tests/stuck.test.js (every week has a way on). */
 export const hubParts = { weekOf, weekButtons, pendingOf, acts: () => [...ACTS.keys()] };
@@ -352,6 +362,7 @@ const ACTS = new Map(Object.entries({
   'trial-run': (app, c) => runTrial(app, c, true),
   'trial-sim': (app, c) => runTrial(app, c, false),
   'trial-coach': (app, c) => { TL.coachPicks(c); hub(app, c); },
+  todo: (app, c) => todoPage(app, c, () => hub(app, c), true),
   goal: (app, c) => goalPage(app, c, () => hub(app, c)),
   h2h: (app, c) => rivalsPage(app, c, () => hub(app, c)),
   recruit: (app, c) => board(app, c, { back: () => hub(app, c) }),
@@ -367,6 +378,11 @@ const ACTS = new Map(Object.entries({
   race: (app, c, W) => raceMeet(app, c, meetOf(W), true),
   sim: (app, c, W) => raceMeet(app, c, meetOf(W), false),
   tactic: tacticModal,
+  'say-last': (app, c) => ask(app, '<h3>Make this your last season?</h3><p>You race it to the end, and then your career is over. You can change your mind until then.</p>', ['My last season', 'Not yet'], () => {
+    if (PR.sayLast(c)) K.note(c, 'You said this season would be your last.', '');
+    K.saveCareer(c); hub(app, c, { title: 'Your last season', lines: [{ t: `The word is out at ${c.team.name}.` }] });
+  }),
+  unsay: (app, c) => { if (PR.unsay(c)) K.note(c, 'You changed your mind, and you keep running.', 'good'); K.saveCareer(c); hub(app, c); },
   retire: (app, c) => (c.tier === 'pro' ? askRetire(app, c, () => summary(app, c)) : askAbandon(app, c)),
 }));
 
@@ -508,6 +524,7 @@ function seasonTitle(c, { trk, toTrack, indoor }) {
 }
 /** @param {Career} c */
 function nextLabelOf(c) {
+  if (PR.isLast(c)) return 'Finish your career';
   if (c.tier === 'hs' && c.year === 4) return 'Signing day';
   return c.tier === 'college' && (c.colSeasons ?? 0) + (c.redshirt ? 0 : 1) >= 4 ? 'What comes next' : 'Into the off-season';
 }
@@ -558,7 +575,7 @@ function nextSeason(app, c) {
   const after = roundA(c.ath), ch = ATTRS.map((x) => /** @type {[string, number]} */ ([x.label, after[x.k] - before[x.k]])).filter(([, d]) => d !== 0);
   const flash = { title: 'Off-season', lines: [{ t: ch.length ? `Over the winter: ${ch.map(([l, d]) => `${l} ${d > 0 ? '+' : ''}${d}`).join(', ')}.` : 'No change over the winter.', k: 'good' }, ...newsLines(c.news.filter((t) => !/^\d+ teammates? graduated/.test(t)))] }; // (they get their goodbye on the next page)
   // (a pro's winter has two pages of its own; the goal is a button on the hub)
-  if (PL.newWinter(c)) { K.saveCareer(c); winterPages(app, c, () => hub(app, c, flash)); return; }
+  if (PL.newWinter(c)) { K.saveCareer(c); winter(app, c, () => hub(app, c, flash)); return; }
   goalPage(app, c, () => hub(app, c, flash));
 }
 /** @param {Career} c */
@@ -584,7 +601,7 @@ function offseason(app, c) { offseasonScreen(app, c, { onDone: (/** @type {Flash
 const others = () => (K.careerSlots.list().length > 1 ? ' Your other careers stay.' : '');
 /** The end of a career: asked first, since the save goes with it (a shared career's stays). @param {App} app @param {Career} c @param {() => void} yes */
 export function askRetire(app, c, yes) {
-  const gone = c.mp ? 'Your career ends here.' : `Your career ends here, and this deletes the save for good. You see how it went one last time.${others()}`;
+  const gone = c.mp ? 'Your career ends here. Your page is kept under Past runners on the menu.' : `Your career ends here, and this deletes the save for good. Your page stays under Past runners on the menu, with every result.${others()}`;
   ask(app, `<h3>Hang up the spikes?</h3><p>${gone}</p>`, ['Retire', 'Keep going'], yes);
 }
 /** @param {App} app @param {Career} c */
@@ -597,22 +614,16 @@ function proDecision(app, c) {
   onPage({ sel: '[data-x]', click: (b) => { if (b.dataset.x === 'pro') { K.turnPro(c); PL.newWinter(c); K.saveCareer(c); careerScreen(app, c); } else askRetire(app, c, () => summary(app, c)); } });
 }
 
-/** @type {Record<import('./screenTypes.js').Tier, string>} */
-const LEVEL = { hs: 'High school', college: 'College', pro: 'Senior' };
-/** @param {HistoryEntry} x */
-function raceCol(x) { if (x.track) return `${esc(eventName(x.event))} (track)`; return x.dist ? `${xcDist(x.dist)} XC` : ''; }
-/** @param {App} app @param {Career} c */
+/** The end: the save goes, and the career's page stays (game/pastRunners.js). @param {App} app @param {Career} c */
 function summary(app, c) {
-  const job = !c.mp && (c.tier === 'pro' || c.phase === 'pro-decision'); // (run to the end, not given up)
   if (c.mp) { c.over = true; K.saveCareer(c); } else K.deleteCareer(c.slot); // (only this career's slot: the others stay)
-  const peak = Math.max(c.peak ?? 0, ovr(roundA(c.ath))), h = c.history.filter((x) => x.place);
-  const wins = h.filter((x) => x.place === 1).length, titles = c.trophies.filter((t) => t.place === 1);
-  const rows = c.history.map((x) => `<tr><td>${x.s}</td><td>${LEVEL[x.tier]}</td><td>${esc(x.meet)}</td><td>${raceCol(x)}</td><td class="r">${x.place ? ordinal(x.place) + ' / ' + x.of : 'DNS'}</td><td class="r">${x.time ? fmtTime(x.time, x.track ? 2 : 1) : '—'}</td></tr>`).join('');
+  const { past, kept } = PR.keepRunner(c);
   bandPage(app, {
-    crumbs: '<span class="tag">Career complete</span>', title: esc(fullName(c.ath)),
-    head: `<p class="lead">${plural(c.season, 'season')}, ${plural(h.length, 'race')}, ${plural(wins, 'win')}, ${plural(titles.length, 'title')}, peak ${peak} OVR</p>`, style: 'display:grid;gap:24px',
-    body: `${job ? '<div id="old-school"></div>' : ''}<div class="chips">${trophyChips(c) || '<span class="muted">No championship podiums.</span>'}</div>${honorsPanel(c)}${bestsPanel(c, { all: true })}${trackRecordsPanel(c, { all: true })}${panel('Head to head', h2hTable(c))}${bodySeasonPanel(c, bodyHist(c).filter((x) => x.kind === 'injury'), 'Injury history', { career: true })}${tableHtml(['Season', 'Level', 'Meet', 'Race', ['Place', 'class="r"'], ['Time', 'class="r"']], rows, 'res')}<div class="btn-row">${c.mp ? '<button class="btn go" data-x="mp">Continue</button>' : '<button class="btn go" data-x="new">Start a new career</button><button class="btn" data-x="menu">Menu</button>'}</div>`,
+    crumbs: '<span class="tag">Career complete</span>', title: esc(fullName(c.ath)), head: `<p class="lead">${esc(PR.pastLine(past))}</p>`, style: 'display:grid;gap:24px',
+    body: `${c.mp ? '' : '<div id="old-school"></div>'}${endPanels(past, kept)}${bestsPanel(c, { all: true })}${bodySeasonPanel(c, bodyHist(c).filter((x) => x.kind === 'injury'), 'Injury history', { career: true })}
+      <div class="btn-row">${c.mp ? '<button class="btn go" data-x="mp">Continue</button>' : '<button class="btn go" data-x="new">New runner</button><button class="btn" data-x="menu">Menu</button>'}</div>`,
   });
+  wirePast(past);
   onPage({ sel: '[data-x]', click: (b) => { const x = b.dataset.x; if (x === 'mp') return hub(app, c); if (x === 'new') startCareer(app); else if (x === 'menu') app.home(); } });
-  if (job) import('./oldSchool.js').then((m) => m.offerOldSchool(app, c, $('#old-school'))).catch((e) => console.warn('old school', e));
+  if (!c.mp) import('./oldSchool.js').then((m) => m.offerOldSchool(app, c, $('#old-school'))).catch((e) => console.warn('old school', e));
 }

@@ -54,3 +54,12 @@ test('the tape of a race run on in slices is the one run on in one go', async ()
   for (const k of ['t', 'n', 'p', 'wx']) assert.deepEqual(B[k], A[k], k);
   assert.deepEqual(out(b), out(a));
 });
+
+test('the results made ahead, a little a frame, are the ones they would have been', async () => {
+  const { Tape, decided, decidedOnce } = await import('../js/game/replay.js'), { rateRace } = await import('../js/sim/rating.js'), { resultsAhead } = await import('../js/ui/runOut.js');
+  const r = race('mtsac', 'hsB', 12, 6), T = new Tape(r, (x) => x === r.runners[5]); T.runOn(0.25); r.simulateToEnd(0.25);
+  const go = resultsAhead(r, T); let n = 0;
+  while (!r._ratings) { go(0.01); assert.ok(++n < 5000); }
+  assert.ok(n > 5, `${n} frames`); for (let i = 0; i < 3; i++) go(1);
+  assert.deepEqual(r._ratings, rateRace(r)); assert.ok(decided(T)); assert.deepEqual(decidedOnce(T), decided(T));
+});

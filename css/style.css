@@ -112,6 +112,7 @@ h2, h3, .px { font-family: var(--lcd); font-weight: 400; font-variation-settings
 .bib.cont .sub { color: rgba(255, 255, 255, .92); }
 /* the race of the day (ui/daily.js): a line of its own under it */
 .bib.day { grid-column: 1 / -1; --strip: var(--gold); min-height: 56px; }
+.bib.wide { grid-column: 1 / -1; }
 
 /* ---------- page header: night sky over a pixel tree line, in the course's colors where there is one ---------- */
 .band, .st-head { position: relative; background: linear-gradient(180deg, #10152a 0 30%, #151b2e 30% 62%, #1b2340 62% 100%); color: #fff; }
@@ -234,6 +235,7 @@ input[type=range] { width: 100%; accent-color: var(--flag); height: 28px; }
 
 /* tables: the printed meet results sheet. Monospaced columns, ruled with dashes, your line in highlighter */
 .tbl-wrap { overflow-x: auto; background: var(--paper); --bw: 2px; }
+.full-res { content-visibility: auto; contain-intrinsic-size: auto calc(var(--rows) * 33px + 80px); }
 table.res { width: 100%; border-collapse: collapse; font: 14px/1.35 var(--mono); font-variant-numeric: tabular-nums; background: var(--paper); }
 table.res th { text-align: left; font: 700 12px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .04em; color: var(--ink); padding: 7px 8px 6px; background: var(--chalk); border-bottom: 2px solid var(--ink); white-space: nowrap; }
 table.res td { padding: 6px 8px; border-bottom: 1px dashed #cbbf9e; vertical-align: middle; }

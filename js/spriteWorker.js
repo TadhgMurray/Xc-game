@@ -30,10 +30,10 @@ function colors(im) {
 /** how long (ms) it makes sprites for before it sends back those made */
 const LOT = 4;
 globalThis.onmessage = (/** @type {MessageEvent} */ e) => {
-  /** @type {object[]} */ let made = [];
+  /** @type {any[]} (the first says how long, ms, the lot took: took) */ let made = [];
   /** @type {Transferable[]} */ let T = [];
   let t0 = performance.now();
-  const send = () => { if (made.length) globalThis.postMessage(made, { transfer: T }); made = []; T = []; t0 = performance.now(); };
+  const send = () => { if (made.length) { made[0].took = performance.now() - t0; globalThis.postMessage(made, { transfer: T }); } made = []; T = []; t0 = performance.now(); };
   for (const { id, box, f, o, sun, spec } of e.data) {
     try {
       const { px, pp, cut } = spritePixels(box, f, drawOf(spec), o, sun);

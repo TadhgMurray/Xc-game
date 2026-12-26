@@ -33,6 +33,8 @@ const PLACES = [
   ['Hart Ranch, the campground', 'hartranch', [[620.5, -355], [638, -302.6], [685, -331], [707, -365]]],
   ['Hart Ranch, the finish', 'hartranch', [[203, -267.4], [170, -274]]],
   ['Itálica, the avenue', 'italica', [[681.7, -218.9], [680.4, -136.3], [681.2, -64], [682.4, 16.1]], [true, true]],
+  ['Le Mans, the lane behind the stands', 'lemans', [[367, -467.4], [340, -474.8], [294.9, -486.6], [207.5, -512.7], [85.8, -549.3]], [true, false]],
+  ['Montauban, the lane behind the track', 'montauban', [[330.6, -471.6], [318.6, -493], [281.5, -545], [250.8, -580.8], [235, -599.6]], [true, true]],
   ['Fredonia, Ring Road at the start', 'fredonia', [[14.3, -157.4], [66.6, -132], [86.8, -122.1]], [true, true]],
   ['Fredonia, Ring Road by the woods', 'fredonia', [[308, -122.1], [346.6, -141.3], [389.6, -162.8]], [true, true]],
   ['Ivey Redmon, Beeson Road', 'iveyredmon', [[714.4, -290.1], [708.1, -372.3], [701.6, -523.8]], [true, true]],
@@ -49,6 +51,13 @@ const PLACES = [
   ['Fort Vancouver, the park road', 'fortvan', [[118, -514], [140.8, -442.7], [192.6, -355.6], [354.1, -385]]],
   ['Harkness, the drive', 'harkness', [[148.3, 291.8], [336.8, -186.4]]],
   ['Harkness, the farm track', 'harkness', [[588.1, -133.9], [471.6, -170.9]]],
+  ["Trentham, the bridge into the parking lot's lane", 'trentham', [[361.9, -531], [314.3, -485.4], [255, -424.5]], [true, false]],
+  ['Detweiller, the highway', 'detweiller', [[524.3, -549.2], [524.9, -640], [519.8, -736.6]], [true, true]],
+  ['Detweiller, the park road', 'detweiller', [[314, -13.9], [300.5, -22.6], [287.7, -32.4]], [true, true]],
+  ['Great Park, the promenade', 'wood', [[100, -561], [500, -564], [800, -569.5], [1100, -568], [1284, -650]]],
+  ['Great Park, the walk by the stadium', 'wood', [[944, -566], [969, -487], [958, -318]]],
+  ['Great Park, the walk south', 'wood', [[939, -600], [942, -900]]],
+  ['Sun Willows, the roundabout', 'sunwillows', [[62, -482.9], [69.2, -474.1], [78.3, -478.2]], [true, true]],
 ];
 /** a venue's view; only the last one kept, as the game keeps the maps of only the last few (lidar.js), its lakes with them
  * @type {{ id: string, v: Promise<any> } | null} */ let last = null;

@@ -313,7 +313,7 @@ function collegeSchedOpts(d) {
   if (!prog) throw new Error(`no program ${d.team.id}`);
   const div = progDiv(prog), { prefer, near } = regionField(d, prog);
   return { teamMode: true, conf: conferenceOf(prog), confTeams: confMembers(prog, d.sex).length,
-    regionTeams: new Set([...prefer, ...near, d.team.id]).size, div, dreg: prog.dreg };
+    regionTeams: new Set([...prefer, ...near, d.team.id]).size, div, dreg: prog.dreg, own: prog.home };
 }
 /** The program's regional field: its NCAA region (Division II and III: the division's region), and the nearby ones.
  * @param {Dynasty} d @param {import('./programs.js').Program} prog */

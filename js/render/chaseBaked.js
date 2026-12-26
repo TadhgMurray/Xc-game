@@ -293,7 +293,31 @@ export function sky(scn, ctx, W, Hv, horizon) {
  * then scaled once to screen pixels, so each frame is a plain copy at whole pixels.
  * @param {Scn} scn @param {number} F @param {number} Hv
  */
-export function skyPano(scn, F, Hv) { return drive(skyPanoSteps(scn, F, Hv)); }
+export function skyPano(scn, F, Hv) {
+  const key = `${Math.round(F)}:${Math.round(Hv)}`, P = scn.pano;
+  if (scn.skyKey === key && P) return P;
+  if (P && standsIn(scn.skyKey, key) && !later(scn, 'sky', key, () => skyPanoSteps(scn, F, Hv))) return P;
+  return drive(skyPanoSteps(scn, F, Hv));
+}
+/**
+ * The picture's height changed in a race (the bar below it grew by a row): the sky and the tree lines for it made a few
+ * milliseconds a frame, with those of the old height drawn until they're ready. All in one frame they froze the race for
+ * 0.3 s, and 1.9 s on a computer four times slower. True once made (and kept: bakeCache.js).
+ * @param {Scn} scn @param {'sky' | 'lines'} what @param {string} key @param {() => Generator<unknown, unknown>} make
+ */
+function later(scn, what, key, make) {
+  const L = scn.later;
+  if (L[what]?.key !== key) L[what] = { key, g: make() };
+  const g = /** @type {{ g: Generator<unknown, unknown> }} */ (L[what]).g, t0 = performance.now();
+  do if (g.next().done) { L[what] = undefined; return true; } while (performance.now() - t0 < 3);
+  return false;
+}
+/** whether two sizes (F:Hv, or Hv) are near enough for the one's pictures to stand in for the other's a moment
+ * @param {string | null} a @param {string} b */
+function standsIn(a, b) {
+  const q = b.split(':');
+  return !!a && a.split(':').every((v, i) => Math.abs(+v - +q[i]) < 0.25 * +q[i]);
+}
 /** skyPano a piece at a time: a cloud a step (ChaseScenery.warm) @param {Scn} scn @param {number} F @param {number} Hv
  * @returns {Generator<unknown, { c: HTMLCanvasElement, q: number }>} */
 export function* skyPanoSteps(scn, F, Hv) {
@@ -435,9 +459,14 @@ export function treeLines(scn, ctx, W, Hv, horizon) {
  */
 export function lines(scn, Hv) {
   const key = `${Math.round(Hv)}`;
-  if (scn.tlKey !== key || !scn.tl) { scn.tlKey = key; scn.tl = [drive(lineSteps(scn, Hv, 0)), drive(lineSteps(scn, Hv, 1))]; }
-  return scn.tl;
+  if (scn.tlKey === key && scn.tl) return scn.tl;
+  // (after the sky, not both in a frame)
+  if (scn.tl && standsIn(scn.tlKey, key) && (scn.later.sky || !later(scn, 'lines', key, () => bothLines(scn, Hv)))) return scn.tl;
+  scn.tlKey = key;
+  return (scn.tl = drive(bothLines(scn, Hv)));
 }
+/** @param {Scn} scn @param {number} Hv @returns {Generator<unknown, (HTMLCanvasElement & { q: number })[]>} */
+function* bothLines(scn, Hv) { return [yield* lineSteps(scn, Hv, 0), yield* lineSteps(scn, Hv, 1)]; }
 /** one of them, a few trees at a time (ChaseScenery.warmSteps: in one go it was half a second on a slow phone)
  * @param {Scn} scn @param {number} Hv @param {number} i 0 the far one, 1 the near
  * @returns {Generator<unknown, HTMLCanvasElement & { q: number }>} */

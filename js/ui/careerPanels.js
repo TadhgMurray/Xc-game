@@ -49,7 +49,7 @@ const fitPct = (f) => Math.round((Math.abs(f) / 1.1) * 100);
 /** @param {number} n */
 export const wks = (n) => plural(n, 'week');
 /** @param {string[] | null | undefined} news @returns {Line[]} */
-export const newsLines = (news) => (news ?? []).map((t) => ({ t, k: /offered|committed|qualif/i.test(t) ? 'good' : '' }));
+export const newsLines = (news) => (news ?? []).map((t) => ({ t, k: /offered|committed|qualif|^You did it/i.test(t) ? 'good' : '' }));
 /** ratings, rounded @param {Athlete} ath */
 export const roundA = (ath) => {
   const r = { ...ath.a };
@@ -167,7 +167,7 @@ function squadText(c, sq, meet, spot) {
   return sq.why === 'redshirt' ? 'Redshirting.' : `You're out: #${spot}, and seven run.${ranText(c)}`;
 }
 /** @param {Career} c @param {Squad} sq @param {Meet} meet */
-export const selectionLine = (c, sq, meet) => (c.tier === 'college' ? `<p class="selline ${sq.runs ? '' : 'out'}">${esc(squadText(c, sq, meet, K.mySpot(c)))}</p>${picked(c, sq) ? pickTable(c) : ''}` : '');
+export const selectionLine = (c, sq, meet) => (meet.guest && sq.runs ? '<p class="selline">The countries of Europe race for the title. You run as a guest, on no team.</p>' : c.tier === 'college' ? `<p class="selline ${sq.runs ? '' : 'out'}">${esc(squadText(c, sq, meet, K.mySpot(c)))}</p>${picked(c, sq) ? pickTable(c) : ''}` : '');
 /** Whether the coach's order is what decides it. @param {Career} c @param {Squad} sq */
 function picked(c, sq) { return !sq.indiv && !sq.unattached && (sq.runs || sq.why === 'not-selected') && !(c.trial?.s === c.season && c.trial.seven); }
 

@@ -69,12 +69,18 @@ export function dist2(a, b) {
 export function scenePalette(theme, course = {}) {
   /** @type {RGB[]} */
   const P = [];
-  /** @param {RGB} rgb */
-  const add = (rgb) => { if (!P.some((q) => dist2(q, rgb) < 60)) P.push(rgb); };
+  /** @param {RGB} rgb @param {number} [near] how close to one already there is too close */
+  const add = (rgb, near = 60) => { if (!P.some((q) => dist2(q, rgb) < near)) P.push(rgb); };
   /** @type {[string, number, number?, number?][]} */
   const ramps = [[theme.grass, 9], [theme.rough, 9], [theme.dirt, 9], [mix(theme.dirt, '#3e2b1d', 0.5), 7],
     [theme.back, 7, 0.6, 0.5], [mix(theme.back, theme.sky[1], 0.5), 5, 0.5, 0.5]];
-  for (const [h, n, d, l] of ramps) ramp(h, n, d, l).forEach(add);
+  for (const [h, n, d, l] of ramps) ramp(h, n, d, l).forEach((c) => add(c));
+  // the ground's shades close together: with nine of them, light falling a little more or less on a field went from one
+  // shade to the next at a hard edge, in dark and light patches no real grass has
+  const ground = [theme.grass, theme.rough, theme.dirt, mix(theme.dirt, '#3e2b1d', 0.5), mix(theme.grass, theme.rough, 0.5),
+    mix(theme.rough, theme.dirt, 0.5)];
+  if (course.surface) ground.push(course.surface, mix(course.surface, theme.grass, 0.5));
+  for (const h of ground) ramp(h, 33).forEach((c) => add(c, 14));
   for (let i = 0; i <= 6; i++) add(hexToRgb(mix(theme.sky[0], theme.sky[1], i / 6)));
   // the sky as it is drawn (chaseBaked.js sky(): from a darker top through the middle to a paler foot), and that with
   // the sun's glow and the clouds' white over it: snapped to the nearest of the few sky colors above, the glow and the
@@ -86,11 +92,11 @@ export function scenePalette(theme, course = {}) {
     for (const [w, a] of [['#ffffff', 0], ['#fffae6', 0.2], ['#fffae6', 0.45], ['#ffffff', 0.3], ['#ffffff', 0.6], ['#c8ccd4', 0.4]])
       add(hexToRgb(mix(c, /** @type {string} */ (w), /** @type {number} */ (a))));
   }
-  ramp(theme.sky[0], 5, 0.55, 0.5).forEach(add);
-  ramp(mix(theme.sky[1], '#ffffff', 0.5), 5, 0.55, 0.6).forEach(add);
-  for (const [h, n] of NATURAL) ramp(h, n).forEach(add);
-  if (course.surface) ramp(course.surface, 7).forEach(add);
-  if (course.indoor) ramp('#30333a', 7, 0.7, 0.8).forEach(add);
+  ramp(theme.sky[0], 5, 0.55, 0.5).forEach((c) => add(c));
+  ramp(mix(theme.sky[1], '#ffffff', 0.5), 5, 0.55, 0.6).forEach((c) => add(c));
+  for (const [h, n] of NATURAL) ramp(h, n).forEach((c) => add(c));
+  if (course.surface) ramp(course.surface, 7).forEach((c) => add(c));
+  if (course.indoor) ramp('#30333a', 7, 0.7, 0.8).forEach((c) => add(c));
   for (const g of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.88, 0.96]) {
     add([Math.round(20 + g * 230), Math.round(20 + g * 228), Math.round(22 + g * 222)]);
   }

@@ -24,9 +24,14 @@ const OFF = typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefin
  * fewer sprites come late at 8x and up, but on a 4-core machine frame times were no better, and it holds some 90 MB more. To be on for
  * everyone it wants a speed report from a machine with the cores for it (the report says how many there are) */
 const HANDS = CORES < 6 || !/[?&]twocrew=1\b/.test(Q) ? 1 : 2;
-/** at most this many sprites on each at once (each well under a millisecond): what is asked for is never long out of date
- * when it is made */
-const EACH = 96;
+/** how many sprites each may have on order at once: as many as it makes in LEAD of the page's frames, so what is asked for is never
+ * long out of date when it is made, but at least EACH and at most MOST. (It was always EACH: on a slow page, 20 frames a second, a worker
+ * stood idle four fifths of the time while the page made what there had been no room to ask for) */
+const EACH = 96, MOST = 400, LEAD = 2;
+/** ms a sprite and ms a frame of late, smoothed */ let took = 0.36, frame = 17;
+/** when the last frame was */ let lookedAt = 0;
+/** @param {number} frame ms @param {number} took ms a sprite */
+export const roomFor = (frame, took) => Math.max(EACH, Math.min(MOST, Math.round((LEAD * frame) / Math.max(took, 0.01))));
 /** silent this long, and for this many of the page's frames, with orders waiting: it isn't going to answer. (Frames too: a
  * page left in the background draws none, and hears nothing.) */
 const SILENT_MS = 8000, SILENT_FRAMES = 240;
@@ -53,6 +58,7 @@ function hire() {
   const h = { w: new Worker(scriptUrl(), { type: 'module' }), out: [], jobs: new Map(), since: 0, looks: 0 };
   h.w.onmessage = (e) => {
     h.since = Date.now(); h.looks = 0;
+    if (e.data[0]?.took >= 0) took += (e.data[0].took / e.data.length - took) * 0.1;
     for (const { id, px, pp, cut, pic, cols, prof, err } of e.data) {
       const done = h.jobs.get(id);
       h.jobs.delete(id);
@@ -74,9 +80,12 @@ export function crewOn() {
   return crew.length > 0;
 }
 /** the most sprites to have on order at once */
-export const crewRoom = () => EACH * (crew?.length ?? 0);
+export const crewRoom = () => roomFor(frame, took) * (crew?.length ?? 0);
 /** once a frame: one that has stopped answering let go */
 export function crewLook() {
+  const now = Date.now(), d = now - lookedAt;
+  lookedAt = now;
+  if (d < 250) frame += (d - frame) * 0.1; // (longer: a pause, or a page that was in the background)
   for (const h of crew ?? []) {
     if (h.jobs.size && ++h.looks > SILENT_FRAMES && Date.now() - h.since > SILENT_MS) letGo(h, 'no answer');
   }

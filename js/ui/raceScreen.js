@@ -38,7 +38,7 @@ import { Targets, offersTargets } from '../game/targets.js';
 import { CutHud, cutBoard, outHtml, stillIn } from './cutHud.js';
 import { yours } from '../game/cutBook.js';
 import { Rival, offersRival, pickRival } from '../game/raceRival.js';
-import { runOut } from './runOut.js';
+import { resultsAhead, runOut } from './runOut.js';
 import { raceWarmer } from './raceWarm.js';
 
 /** @type {{ hold?: boolean, screen?: unknown } | null} the frame-by-frame hook for tools/film.cjs (?film in the URL) */
@@ -657,12 +657,14 @@ export class RaceView {
     const { tape } = this;
     void runOut(this.app, this.race, 0.25, () => { if (tape && !tape.over) tape.note(); }).then(this.end); // (the tape run on too: replay.js)
   };
+  /** its results made ahead (runOut.js) @type {ReturnType<typeof resultsAhead> | undefined} */ sheet;
   /** the race is being run to its end (finishNow) */ running = false;
   /** it made ready between the frames */ pump = new WarmPump();
   end = () => {
     if (this.state.ended) return;
     this.state.ended = true; this.cleanup(); this.mp?.ended?.();
     const { app, race, mode, myTeam, opts } = this;
+    if (race.done) this.sheet?.(Infinity); // (what is left of it: slow frames may not have got through)
     opts.onEnd?.(race);
     showResults(app, race, { mode, myTeam, focusId: this.coachR?.ath.id, notes: this.notes(), tape: this.tape, chute: opts.chute?.(), next: opts.next, onContinue: opts.onDone, continueLabel: opts.continueLabel, again: opts.again && againButtons(opts.again, this.lastRun()) });
   };
@@ -959,7 +961,11 @@ export class RaceView {
   afterFrame(now) {
     const { state, race, mp, P } = this;
     if ((mp?.localDone ? mp.localDone() : P?.done) && !state.playerDoneShown) this.playerDone();
-    if (race.done && !state.ended) { state.doneAt ??= now; if (now - state.doneAt > 1800) { this.end(); return false; } }
+    if (race.done && !state.ended) {
+      state.doneAt ??= now;
+      if (now - state.doneAt > 1800) { this.end(); return false; }
+      (this.sheet ??= resultsAhead(race, this.tape))(4);
+    }
     return true;
   }
   /** @param {number} dt */

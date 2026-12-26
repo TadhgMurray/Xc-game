@@ -6,7 +6,7 @@ import { NameBook } from '../sim/naming.js';
 import { HS_TEAMS } from '../data/names.js';
 import { clubFor, realClubs } from './clubs.js';
 import { BASE_LEVEL, teamFromTuple } from './fields.js';
-import { seasonSchedule, collegeCareerSchedule, DRIFT } from './schedule.js';
+import { seasonSchedule, collegeCareerSchedule, fixFields, DRIFT } from './schedule.js';
 import {
   trainWeek, freshness, offseasonGrowth, MILES, ensureTrainingState, FOCUS, formLabel, ensureBody,
 } from './training.js';
@@ -117,6 +117,8 @@ export * from './careerMeet.js';
  * @property {string} [host]
  * @property {boolean} [champDist]
  * @property {boolean} [clubs]
+ * @property {'europe' | 'england'} [from] whose teams race it, when it's one place's (fields.js)
+ * @property {boolean} [guest] a race you run as a guest, on no team
  * @property {boolean} [track]
  * @property {boolean} [indoor]
  * @property {boolean} [double]
@@ -232,6 +234,9 @@ export * from './careerMeet.js';
  * @property {number} [fragile]
  * @property {TrackState} [track]
  * @property {boolean} [over]
+ * @property {import('./stillToDo.js').Chase} [chase] what a pro is chasing (stillToDo.js)
+ * @property {{t:string, s:number}[]} [chased] what they chased and did
+ * @property {number} [last] the season you've said is your last (pastRunners.js)
  * @property {string|null} [profile]
  * @property {number} [joinedAt]
  * @property {string} [slot] the save slot it lives in (slots.js)
@@ -400,7 +405,7 @@ export function migrateCareer(raw) {
     migrateBodies(c, s);
     if (c.tier === 'pro') realClubs(c, c.pro?.lvl ?? proOffer(c).step); // saves from before the clubs were real ones
     R.ensureRecruit(c);
-    if (!Array.isArray(s.sched) || !c.sched.length) { c.part = 'xc'; c.sched = freshSchedule(c); } // (before the track's state, which reads it)
+    if (!Array.isArray(s.sched) || !c.sched.length) { c.part = 'xc'; c.sched = freshSchedule(c); } else if (c.tier === 'pro') fixFields(c.sched); // (before the track's state, which reads it)
     T.ensureTrack(c); // saves from before the track season have none
     rateHistory(c.history, c.sex); // saves from before performance ratings
     // ids of the fictional schools of earlier versions become real programs
@@ -794,7 +799,7 @@ function decision(c) {
   if (c.tier === 'hs' && c.year >= 4) { c.news.push(...R.signingDay(c)); return 'recruit'; }
   if (c.tier === 'college' && !c.redshirt) c.colSeasons = (c.colSeasons ?? c.year - 1) + 1;
   if (c.tier === 'college' && (c.colSeasons ?? 0) >= 4) return 'pro-decision';
-  return c.tier === 'pro' && c.ath.age >= 36 ? 'retire' : null;
+  return c.tier === 'pro' && (c.ath.age >= 36 || c.last === c.season) ? 'retire' : null; // (or you said it was your last: pastRunners.js)
 }
 // teammates grow a year; seniors graduate and freshmen arrive
 /** @param {Career} c @param {RNG} rng */
