@@ -9,7 +9,7 @@
 //
 //   GET  /api/marks?b=<board>&me=<id>     a board: rows, how many, your place
 //   POST /api/marks   { key, name, b, o | day, l }   a run      { id, s: 'wait' | 'slow' | 'own' }
-//   GET  /api/marks/run?me=<id>&b=<board>            how it went  { s: 'wait' | 'ok' | 'no' | '' }
+//   GET  /api/marks/run?me=<id>&b=<board>            how it went  { s: 'wait' | 'ok' | 'no' | '', no: your number }
 //   POST /api/marks/name { key, name }    listed under another name
 //   POST /api/marks/clear { key }         all your marks taken down
 import crypto from 'node:crypto';
@@ -19,6 +19,7 @@ import { Worker } from 'node:worker_threads';
 import { anyRoute, boardKey, dayKey, faster, keeps, okKey } from '../js/game/boards.js';
 import { ENGINE } from '../js/sim/engine.js';
 import { okSent } from '../js/game/markCheck.js';
+import { accountId, deviceId } from './numbers.mjs';
 import { okName, shownName } from '../js/game/okName.js';
 
 const QUEUE = 300, EACH = 3, BOARDS = 6000, SHOWN = 100;
@@ -26,7 +27,7 @@ const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const isId = (s) => typeof s === 'string' && /^[ad][0-9a-f]{16}$/.test(s);
 const today = (t) => Math.floor(t / 864e5);
 
-export function marksApi({ dir, now, limited, log, changed, slow = 90e3, perHour = 30 }) {
+export function marksApi({ dir, numbers, now, limited, log, changed, slow = 90e3, perHour = 30 }) {
   const at = (...p) => path.join(dir, 'marks', ...p);
   for (const d of ['boards', 'by', 'queue']) fs.mkdirSync(at(d), { recursive: true });
   const read = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
@@ -89,6 +90,7 @@ export function marksApi({ dir, now, limited, log, changed, slow = 90e3, perHour
     const out = [...B.rows.filter((r) => r.id !== row.id), row].sort(faster), cut = out.splice(keeps(key));
     B.rows = out; save(B);
     const P = who(row.id);
+    numbers.give(row.id);
     write(byFile(row.id), { n: row.n, boards: [...new Set([...P.boards, key])] });
     for (const r of cut) { const p = who(r.id); write(byFile(r.id), { ...p, boards: p.boards.filter((k) => k !== key) }); }
   }
@@ -110,7 +112,8 @@ export function marksApi({ dir, now, limited, log, changed, slow = 90e3, perHour
     if (i >= SHOWN) shown.push(rows[i]);
     const stem = key[0] === 'x' ? key.split('|') : null;
     const Ds = stem ? [...new Set([...boards.values()].flatMap((b) => { const p = b.key.split('|'); return b.rows.length && p[0] === 'x' && p[1] === stem[1] && p[3] === stem[3] ? [+p[4]] : []; }))] : [];
-    return { rows: shown, of: rows.length, me: i < 0 ? null : i + 1, old: mine.filter((k) => k !== key).map((k) => boards.get(k).rows.slice(0, 10)).filter((r) => r.length), Ds };
+    const told = (l) => l.map((r) => ({ ...r, no: numbers.of(r.id) }));
+    return { rows: told(shown), of: rows.length, me: i < 0 ? null : i + 1, old: mine.filter((k) => k !== key).map((k) => told(boards.get(k).rows.slice(0, 10))).filter((r) => r.length), Ds };
   }
   function send(b, id, ip) {
     const s = Number.isInteger(b.day) ? { day: b.day, l: b.l } : { o: b.o, l: b.l };
@@ -132,9 +135,9 @@ export function marksApi({ dir, now, limited, log, changed, slow = 90e3, perHour
   }
   /** who is asking: their account, or the key their game holds */
   function idOf(b, uid) {
-    const own = typeof b.key === 'string' && /^[0-9a-f]{32,64}$/.test(b.key) ? 'd' + sha('mark ' + b.key).slice(0, 16) : null;
+    const own = deviceId(b.key);
     if (!uid) return own;
-    const id = 'a' + sha('mark ' + uid).slice(0, 16);
+    const id = accountId(uid);
     // signed in since: what they had set comes along
     if (own && fs.existsSync(byFile(own))) {
       const P = who(own), rows = P.boards.flatMap((k) => (boards.get(k)?.rows ?? []).filter((r) => r.id === own).map((r) => [k, r]));
@@ -152,7 +155,7 @@ export function marksApi({ dir, now, limited, log, changed, slow = 90e3, perHour
         const key = q('b'), me = q('me');
         if (!okKey(key)) return [400, { error: 'No such board.' }];
         if (p === '/api/marks') return [200, board(key, me)];
-        if (p === '/api/marks/run') return [200, { s: isId(me) ? said.get(me + key) ?? '' : '' }];
+        if (p === '/api/marks/run') return [200, isId(me) ? { s: said.get(me + key) ?? '', no: numbers.of(me) } : { s: '' }];
         return null;
       }
       if (M !== 'POST' || !/^\/api\/marks(\/name|\/clear)?$/.test(p)) return null;

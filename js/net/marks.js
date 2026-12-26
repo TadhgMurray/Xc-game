@@ -9,14 +9,14 @@ import { activeProfile } from '../game/profiles.js';
 import { keeps } from '../game/boards.js';
 
 /** @typedef {import('../game/boards.js').Board} Board */
-/** on: marks are sent (null: not asked yet); key: known only to this game; id: what the boards call you
- * @typedef {{ on: boolean | null, name: string, key: string, id: string }} Mine */
+/** on: marks are sent (null: not asked yet); key: known only to this game; id: what the boards call you; no: your number, once you have one
+ * @typedef {{ on: boolean | null, name: string, key: string, id: string, no: number }} Mine */
 const KEY = 'harrier.marks';
 
 /** whoever is playing @returns {Mine} */
 export function mine() {
   const m = /** @type {any} */ (store.get(KEY))?.[activeProfile().id];
-  return { on: typeof m?.on === 'boolean' ? m.on : null, name: String(m?.name ?? activeProfile().name.replace(/^Player \d+$/, '')).slice(0, 24), key: String(m?.key ?? ''), id: String(m?.id ?? '') };
+  return { on: typeof m?.on === 'boolean' ? m.on : null, name: String(m?.name ?? activeProfile().name.replace(/^Player \d+$/, '')).slice(0, 24), key: String(m?.key ?? ''), id: String(m?.id ?? ''), no: Number(m?.no) || 0 };
 }
 /** @param {Partial<Mine>} x */
 export function keepMine(x) {
@@ -31,7 +31,7 @@ export const hasBoards = () => !claudeUse() && !!accountBase();
 const server = async () => { const b = await backend(); if (b.kind === null) resetBackend(); return b.kind === 'relay' ? b : null; }; // (asked again the next time)
 
 /** @param {any} r @returns {import('../game/boards.js').Row | null} */
-const row = (r) => (typeof r?.t === 'number' && r.t > 0 ? { id: String(r.id ?? ''), n: String(r.n ?? '').slice(0, 24), rn: String(r.rn ?? '').slice(0, 24), r: Number.isFinite(r.r) ? r.r : null, t: r.t, d: String(r.d ?? '').slice(0, 10), e: Number(r.e) || 0 } : null);
+const row = (r) => (typeof r?.t === 'number' && r.t > 0 ? { id: String(r.id ?? ''), n: String(r.n ?? '').slice(0, 24), rn: String(r.rn ?? '').slice(0, 24), r: Number.isFinite(r.r) ? r.r : null, t: r.t, d: String(r.d ?? '').slice(0, 10), e: Number(r.e) || 0, no: Number(r.no) || 0 } : null);
 /** @param {unknown} a */
 const rows = (a) => (Array.isArray(a) ? a.map(row).filter((x) => x !== null) : []);
 /** A board, or null when it can't be had. @param {string} key @returns {Promise<Board | null>} */
@@ -40,6 +40,8 @@ export async function board(key) {
     const s = await server();
     if (!s) return null;
     const b = /** @type {any} */ (await api(s, 'GET', `marks?b=${encodeURIComponent(key)}&me=${encodeURIComponent(mine().id)}`));
+    const no = rows(b.rows).find((r) => r.id === mine().id)?.no;
+    if (no && no !== mine().no) keepMine({ no });
     return { rows: rows(b.rows), of: Number(b.of) || 0, me: Number(b.me) || null, old: Array.isArray(b.old) ? b.old.map(rows) : [], Ds: Array.isArray(b.Ds) ? b.Ds.filter(Number.isFinite) : [] };
   } catch { return null; }
 }
@@ -58,12 +60,13 @@ export async function sendMark(key, s) {
   if (!b) return '';
   const r = await api(b, 'POST', 'marks', { key: m.key, name: m.name, b: key, ...s }), id = String(r.id);
   keepMine({ id });
-  let how = String(r.s ?? '');
-  for (let i = 0; how === 'wait' && i < 40; i++) {
+  /** @type {any} */ let was = r;
+  for (let i = 0; was.s === 'wait' && i < 40; i++) {
     await new Promise((f) => setTimeout(f, 700 + i * 200));
-    how = String((await api(b, 'GET', `marks/run?me=${id}&b=${encodeURIComponent(key)}`)).s ?? '');
+    was = await api(b, 'GET', `marks/run?me=${id}&b=${encodeURIComponent(key)}`);
   }
-  return how;
+  if (was.no > 0) keepMine({ no: Number(was.no) });
+  return String(was.s ?? '');
 }
 /** Listed under another name from now on. @param {string} name */
 export async function renameMarks(name) {

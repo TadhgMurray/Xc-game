@@ -8,18 +8,19 @@
 //   profiles/<uid>.json   each person's profile and stats, as the game sends it
 //   leagues/<code>.json   a league: members, each member's athlete entry and results
 //   teams/<code>.json     a team career: owner, members and each member's row
+//   numbers.json          every player's own number (server/numbers.mjs)
 //   marks/                all players' records (server/marks.mjs, with its own calls: /api/marks)
 // Every write goes to a temporary file first and is then renamed over the old one.
 //
 // HTTP API (JSON in and out; send the token as "Authorization: Bearer <token>"):
 //   GET  /api/hello                        { accounts: true }
-//   POST /api/signup   { user, pass }      { token, uid, user }
-//   POST /api/signin   { user, pass }      { token, uid, user }
+//   POST /api/signup   { user, pass, key? } { token, uid, user, no }   (key: the one their records are under, whose number they keep)
+//   POST /api/signin   { user, pass }      { token, uid, user, no }
 //   POST /api/signout                      { ok }
-//   GET  /api/me                           { uid, user }
+//   GET  /api/me                           { uid, user, no }
 //   GET  /api/profile                      { profile }      (null before the first save)
 //   PUT  /api/profile  { profile }         { ok }
-//   GET  /api/names?ids=u1,u2              { names: { u1: 'user', ... } }
+//   GET  /api/names?ids=u1,u2              { names: { u1: 'user', ... }, nos: { u1: 1000, ... } }
 //   POST /api/leagues  { name }            { code }
 //   POST /api/leagues/<code>/join          { ok }
 //   GET  /api/leagues/<code>               { code, name, owner, members, entries, results }
@@ -35,6 +36,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { marksApi } from './marks.mjs';
+import { accountId, deviceId, playerNumbers } from './numbers.mjs';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 
@@ -76,6 +78,8 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
   };
   const users = read(file('users.json'), { byName: {}, users: {} });
   const tokens = read(file('tokens.json'), {});
+  const numbers = playerNumbers(dir, Object.entries(users.users).map(([uid, u]) => ({ uid, created: u.created ?? 0 })));
+  const noOf = (uid) => numbers.of(accountId(uid));
   const saveUsers = () => write(file('users.json'), users);
   const saveTokens = () => write(file('tokens.json'), tokens);
   // forget tokens that have run out
@@ -125,8 +129,10 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
     users.users[uid] = { user, salt: salt.toString('hex'), hash: hash.toString('hex'), created: now() };
     users.byName[user] = uid;
     saveUsers();
+    numbers.move(deviceId(body.key), accountId(uid));
+    const no = numbers.give(accountId(uid));
     log('signup', user);
-    return [201, { token: newToken(uid), uid, user }];
+    return [201, { token: newToken(uid), uid, user, no }];
   }
   async function signin(body, ip) {
     const user = String(body.user || '').trim().toLowerCase(), pass = String(body.pass ?? '');
@@ -137,24 +143,24 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
     const got = await scrypt(pass.slice(0, 200), salt);
     const want = u ? Buffer.from(u.hash, 'hex') : crypto.randomBytes(64);
     if (!u || !crypto.timingSafeEqual(got, want)) return [401, { error: 'Wrong username or password.' }];
-    return [200, { token: newToken(uid), uid, user: u.user }];
+    return [200, { token: newToken(uid), uid, user: u.user, no: noOf(uid) }];
   }
 
-  const marks = marksApi({ dir, now, limited, log, changed: () => respCache.clear() }); // all players' records
+  const marks = marksApi({ dir, numbers, now, limited, log, changed: () => respCache.clear() }); // all players' records
   async function route(req, url, body, ip) {
     const p = url.pathname.replace(/\/+$/, ''), M = req.method;
     if (p === '/api/hello' && M === 'GET') return [200, { accounts: true }];
     if (p === '/api/signup' && M === 'POST') return signup(body, ip);
     if (p === '/api/signin' && M === 'POST') return signin(body, ip);
     if (p === '/api/names' && M === 'GET') {
-      const ids = String(url.searchParams.get('ids') || '').split(',').filter(okUid).slice(0, 100);
-      return [200, { names: Object.fromEntries(ids.filter((id) => users.users[id]).map((id) => [id, users.users[id].user])) }];
+      const ids = String(url.searchParams.get('ids') || '').split(',').filter(okUid).slice(0, 100).filter((id) => users.users[id]);
+      return [200, { names: Object.fromEntries(ids.map((id) => [id, users.users[id].user])), nos: Object.fromEntries(ids.map((id) => [id, noOf(id)])) }];
     }
     const me = who(req);
     if (p.startsWith('/api/marks')) return marks.route(p, M, url, body, ip, me?.uid ?? null) ?? [404, { error: 'Not found.' }];
     if (!me) return [401, { error: 'Sign in first.' }];
     if (p === '/api/signout' && M === 'POST') { delete tokens[me.key]; saveTokens(); return [200, { ok: true }]; }
-    if (p === '/api/me' && M === 'GET') return [200, { uid: me.uid, user: me.user }];
+    if (p === '/api/me' && M === 'GET') return [200, { uid: me.uid, user: me.user, no: noOf(me.uid) }];
     if (p === '/api/profile' && M === 'GET') return [200, { profile: read(file('profiles', me.uid + '.json'), null) }];
     if (p === '/api/profile' && M === 'PUT') {
       const prof = body.profile;

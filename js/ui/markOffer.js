@@ -11,7 +11,7 @@ import { okName, shownName } from '../game/okName.js';
 /** the name asked for, checked: '' and it says so in the box @param {HTMLInputElement} box */
 export function nameIn(box) {
   const n = shownName(box.value), ok = !!n && okName(n);
-  box.setCustomValidity(ok ? '' : (n && 'Pick another name.') || 'A name, please.');
+  box.setCustomValidity(ok ? '' : (n && 'Pick another name.') || 'Enter a name.');
   if (!ok) box.reportValidity();
   return ok ? n : '';
 }
@@ -29,7 +29,7 @@ export async function offerMark(el, { race, o, l, day }) {
     if (typeof how !== 'string') { line(how instanceof Error ? how.message : 'It couldn\'t be sent.'); return; }
     const now = how === 'ok' ? await board(key) : null;
     if (how === 'ok') line(`${ordinal(now?.me ?? pl)} of all players.`);
-    else line(how === 'wait' ? `${where}, once the run is checked.` : "The run couldn't be checked, so it isn't listed.");
+    else line(how === 'wait' ? `${where}, once the run is checked.` : "Couldn't check the run, so it isn't listed.");
   };
   if (m.on) { await send(); return; }
   el.innerHTML = `<p class="good">${where}</p><form class="mark-ask"><label class="label" for="mk-name">Put it up as</label><input type="text" id="mk-name" maxlength="24" autocomplete="off" value="${esc(m.name)}"><button class="btn go">Put it up</button><button class="btn ghost" type="button" data-no>No, thanks</button></form>`;

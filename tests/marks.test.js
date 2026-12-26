@@ -8,6 +8,7 @@ import { kinds } from './raceKinds.mjs';
 import { RunRecorder, whole, stepsIn, TICK } from '../js/game/runLog.js';
 import { boardKey, dayKey, keyOfRace, okKey, anyRoute, routeOf } from '../js/game/boards.js';
 import { okName, shownName } from '../js/game/okName.js';
+import { accountId, deviceId, playerNumbers } from '../server/numbers.mjs';
 import { dailyRace } from '../js/ui/daily.js';
 import { dailyOn, dayOf } from '../js/game/daily.js';
 
@@ -62,13 +63,17 @@ test('a run is checked, listed, bettered, renamed and taken down', async () => {
     assert.equal((await S.sent(boardKey('vcp', 'hsB', 5000), { key: KEYS[1], name: 'Ben', ...fast })).status, 400);
     for (const bad of [{ name: '' }, { name: 'h1tler' }, { key: 'x' }, { l: null }, { o: { ...fast.o, c: '../x' } }]) assert.equal((await S.sent(b, { key: KEYS[1], name: 'Ben', ...fast, ...bad })).status, 400);
     assert.equal((await S.board(b)).of, 1);
-    // it's all there after a restart, and signing in brings it along
+    // it's all there after a restart, and signing up brings it along, with the player's number
+    assert.equal(B.rows[0].no, 1000);
     await S.R.close(); S = await server(dir);
-    const token = (await S.call('POST', 'signup', { user: 'ana', pass: 'longenough' })).body.token;
+    const up = (await S.call('POST', 'signup', { user: 'ana', pass: 'longenough', key: KEYS[0] })).body, token = up.token;
+    assert.equal(up.no, 1000);
+    assert.equal((await S.call('POST', 'signup', { user: 'ben', pass: 'longenough', key: KEYS[0] })).body.no, 1001); // (a key's number goes once)
     const named = await S.call('POST', 'marks/name', { key: KEYS[0], name: 'Ana Two' }, token);
-    B = await S.board(b, named.body.id); assert.equal(B.me, 1); assert.equal(B.of, 1); assert.equal(B.rows[0].n, 'Ana Two');
+    B = await S.board(b, named.body.id); assert.equal(B.me, 1); assert.equal(B.of, 1); assert.equal(B.rows[0].n, 'Ana Two'); assert.equal(B.rows[0].no, 1000);
     await S.call('POST', 'marks/clear', { key: KEYS[0] }, token);
     assert.equal((await S.board(b)).of, 0);
+    assert.equal((await S.call('GET', 'me', null, token)).body.no, 1000); // (taking marks down gives no number away)
     assert.ok(!fs.readdirSync(path.join(dir, 'marks', 'by')).length); assert.ok(!fs.readdirSync(path.join(dir, 'marks', 'queue')).length);
   } finally { await S.R.close(); fs.rmSync(dir, { recursive: true }); }
 });
@@ -91,4 +96,20 @@ test('boards and names', () => {
   for (const n of ['Jordan Reyes', 'Dick Van Dyke', 'Nazir', 'Pornchai', 'Harshit', 'Nigeria', 'Cassandra', 'Therapist', 'Kikelomo', 'Dickinson', 'José', '李雷', 'Hancock', 'A J']) assert.ok(okName(n), n);
   for (const n of ['fuckyou', 'F.U.C.K', 'n1gger', 'niggggger', 'xXfaggotXx', 'a nazi', 'b1tch', 'c u n t']) assert.ok(!okName(n), n);
   assert.equal(shownName(' <i>Ana</i>\u202e  "x" '), 'iAnai x');
+});
+
+test('player numbers: in the order they signed up, never twice, and there after a restart', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harrier-numbers-'));
+  try {
+    const old = [{ uid: 'ulate', created: 20 }, { uid: 'uearly', created: 10 }];
+    let N = playerNumbers(dir, old);
+    assert.equal(N.of(accountId('uearly')), 1000); assert.equal(N.of(accountId('ulate')), 1001);
+    const d = deviceId(KEYS[0]); assert.equal(N.give(d), 1002); assert.equal(N.give(d), 1002);
+    N.move(d, accountId('unew')); assert.equal(N.of(accountId('unew')), 1002); assert.equal(N.of(d), 0);
+    N.move(d, accountId('ulate')); assert.equal(N.of(accountId('ulate')), 1001);
+    N = playerNumbers(dir, old);
+    assert.equal(N.of(accountId('unew')), 1002); assert.equal(N.give(d), 1003);
+    fs.writeFileSync(path.join(dir, 'numbers.json'), '{');
+    assert.throws(() => playerNumbers(dir, old)); // (rather that than numbers given twice)
+  } finally { fs.rmSync(dir, { recursive: true }); }
 });

@@ -9,7 +9,7 @@ import { DIVISIONS, courseById } from '../data/courses.js';
 import { hashStr } from '../util.js';
 
 /** A row: who, and by which of their runners, how good a run it was, the time and the day; e: the engine it
- * was run on (sim/engine.js), older ones said to be. @typedef {{ id: string, n: string, rn: string, r: number | null, t: number, d: string, e: number }} Row */
+ * was run on (sim/engine.js), older ones said to be; no: the player's number. @typedef {{ id: string, n: string, rn: string, r: number | null, t: number, d: string, e: number, no?: number }} Row */
 /** rows: the best, in order; of: how many; me: your place, if it is on the board; old: the same race on the course's older routes; Ds: distances run here
  * @typedef {{ rows: Row[], of: number, me: number | null, old: Row[][], Ds: number[] }} Board */
 

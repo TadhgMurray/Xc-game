@@ -137,7 +137,7 @@ export function recordsPage(app) {
     screen: 'records', style: 'display:grid;gap:28px',
     crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>',
     title: 'Records',
-    body: (off ? '<p class="muted">No connection, so these are your own.</p>' : '') + (st.all ? allBody(st, off) : body(st)),
+    body: (off ? '<p class="muted">No connection, so here are your own.</p>' : '') + (st.all ? allBody(st, off) : body(st)),
   });
   render();
   onPage({
