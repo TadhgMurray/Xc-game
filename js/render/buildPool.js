@@ -59,6 +59,7 @@ function spawn() {
       if (resting) letIdleGo();
       if (err) { j.sent = false; console.warn('build job failed on the worker, made in the page', err); return; }
       j.value = r; j.done = true;
+      heard?.();
     };
     o.w.onerror = (e) => { e.preventDefault?.(); fail(e.message || 'error'); };
     o.w.onmessageerror = (e) => fail(e);
@@ -142,6 +143,9 @@ export function* wait(j) {
   j.sent = false;
   return yield* JOBS[j.name](...j.args);
 }
+/** told of each answer (warmPump.js) @type {(() => void) | null} */ let heard = null;
+/** f called at each answer from a worker, or nothing any more @param {(() => void) | null} f */
+export const onAnswer = (f) => { heard = f; };
 let WAITED = -Infinity;
 /** whether a making waited on the worker since t (performance.now()): no use spinning on it (raceScreen.js) @param {number} t */
 export const waitedSince = (t) => WAITED >= t;
