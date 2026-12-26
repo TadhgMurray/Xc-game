@@ -1810,12 +1810,22 @@ export class ChaseView {
     else chaseTrackGrain(this, ctx, F.cs); // the rubber grain close to the camera
   }
   /**
+   * Where the ground and what stands on it are cut off for the nearer ground at y. On a track, all of it drawn on the canvas, at
+   * the foot of that row of art pixels: a cut inside one is soft on a page and hard on a worker (softClip.js), which drew the far
+   * straight's line half as high, with bits missing. @param {CanvasRenderingContext2D} ctx @param {number} y
+   */
+  cutAt(ctx, y) {
+    if (!this.sc.course.track) return y;
+    const k = ctx.getTransform().d;
+    return Math.ceil(y * k - 0.02) / k;
+  }
+  /**
    * An item, clipped at the line cy; no clip where nothing it draws reaches the line (most things:
    * a clip costs as much as a tree).
    * @param {Frame} F @param {Item} it @param {number} cy
    */
   clipped(F, it, cy) {
-    const { ctx, W, H } = F, free = cy >= H || it.noClip === true || this.lowest(it) < cy;
+    const { ctx, W, H } = F, free = (cy = this.cutAt(F.ctx, cy)) >= H || it.noClip === true || this.lowest(it) < cy;
     if (!free) { ctx.save(); ctx.beginPath(); ctx.rect(-W, -H, 3 * W, cy + H); ctx.clip(); }
     this.item(it, F);
     if (!free) ctx.restore();
@@ -1904,7 +1914,7 @@ export class ChaseView {
     for (let j = S.length - 2; j >= 0; j--) {
       const a = S[j], b = S[j + 1];
       if (!a.c && !b.c && a.s > F.cs + 2) continue;
-      const cy = clip[j];
+      const cy = this.cutAt(ctx, clip[j]);
       if (cy < H) { ctx.save(); ctx.beginPath(); ctx.rect(-W, -H, 3 * W, cy + H); ctx.clip(); }
       if (trk) this.trackStrip(F, a, b); else this.courseStrip(F, a, b);
       if (cy < H) ctx.restore();

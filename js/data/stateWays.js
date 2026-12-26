@@ -1,0 +1,65 @@
+// How a runner gets to State in each state, for a career: only the numbers. Made by tools/stateways.mjs from js/data/stateMeets.js,
+// which has the sources and says what each number means. Don't edit it here.
+// top, teams, indiv: how many go on from one meet of a round ([least, most] where it goes by section; null: not known). any: the
+// first runners go on whether or not their team does. max: the time lets in this many more, the next to finish.
+
+/** @typedef {number | number[] | null} Many */
+/** @typedef {{ name: string, teams: Many, indiv: Many, any?: number }} XcRound */
+/** @typedef {{ name: string, top: Many | Record<string, number> }} TrackRound */
+/** @typedef {{ use: string, max?: number, hsB?: Record<string, number>, hsG?: Record<string, number> }} Std */
+/** @typedef {{ course: string | null, xc: { cls: string | null, rounds: XcRound[] } | null,
+ *   tf: { cls: string | null, rounds: TrackRound[], std?: Std, wild?: number, list?: number } | null }} StateWay */
+
+export const STATE_WAYS = /** @type {Record<string, StateWay>} */ ({
+  AL: {course:'oakville',xc:{cls:'6A',rounds:[{name:'Section',teams:4,indiv:6}]},tf:{cls:'7A',rounds:[{name:'Section',top:5}],std:{use:'both',hsB:{800:125,1600:285,3200:630},hsG:{800:150,1600:345,3200:765}},wild:4}},
+  AK: {course:'bartlett',xc:{cls:'Division I',rounds:[{name:'Region',teams:[1,4],indiv:[10,15],any:1}]},tf:{cls:'Division I',rounds:[{name:'Region',top:1}],wild:12}},
+  AZ: {course:'cave',xc:{cls:'Division I',rounds:[{name:'Sectional',teams:null,indiv:7}]},tf:{cls:'Division I',rounds:[{name:'State Qualifying Meets',top:null},{name:'Division Championships',top:null}],list:18}},
+  AR: {course:'oaklawn',xc:{cls:'6A',rounds:[]},tf:{cls:'6A',rounds:[{name:'Conference',top:8}],std:{use:'also',hsB:{800:116,1600:258.68,3200:567.28},hsG:{800:139.91,1600:307.08,3200:672.92}}}},
+  CA: {course:'woodward',xc:{cls:'Division I',rounds:[{name:'Section Finals',teams:[1,7],indiv:[0,5]}]},tf:{cls:null,rounds:[{name:'Section Finals',top:[3,6]}],std:{use:'also',hsB:{800:113.13,1600:251.75,3200:542.48},hsG:{800:131.7,1600:292.04,3200:629.42}}}},
+  CO: {course:'penrose',xc:{cls:'5A',rounds:[{name:'Regional',teams:4,indiv:15,any:1}]},tf:{cls:'5A',rounds:[],list:18}},
+  CT: {course:'wickham',xc:{cls:'LL',rounds:[{name:'Class championship',teams:2,indiv:12,any:1}]},tf:{cls:'LL',rounds:[{name:'Class championship',top:3}],std:{use:'both',hsB:{800:125.74,1600:280.24,3200:610.24},hsG:{800:151.24,1600:341.24,3200:745.24}},wild:12}},
+  DE: {course:'killens',xc:null,tf:null},
+  DC: {course:null,xc:{cls:null,rounds:[]},tf:{cls:null,rounds:[],std:{use:'only',hsB:{800:132.99,1600:294.99,3200:659.99},hsG:{800:170.99,1600:359.99,3200:779.99}}}},
+  FL: {course:'apalachee',xc:{cls:'4A',rounds:[{name:'District',teams:8,indiv:4},{name:'Regional',teams:8,indiv:4}]},tf:{cls:'4A',rounds:[{name:'District',top:2},{name:'Regional',top:2}],wild:10}},
+  GA: {course:null,xc:{cls:'6A',rounds:[{name:'Sectional',teams:12,indiv:20,any:1}]},tf:{cls:'6A',rounds:[{name:'Region',top:4},{name:'Sectional',top:8}]}},
+  HI: {course:'hpa',xc:{cls:null,rounds:[{name:'League championship',teams:null,indiv:null}]},tf:{cls:null,rounds:[{name:'League meets',top:null}],std:{use:'only',hsB:{800:125.4,1600:275.73,3200:615.71},hsG:{800:149.6,1600:324.99,3200:720.12}},list:24}},
+  ID: {course:'pocatello',xc:{cls:'6A',rounds:[{name:'District',teams:null,indiv:null}]},tf:{cls:'6A',rounds:[{name:'District',top:[2,8]}],wild:2}},
+  IL: {course:'detweiller',xc:{cls:'3A',rounds:[{name:'Regional',teams:6,indiv:5},{name:'Sectional',teams:7,indiv:10}]},tf:{cls:'3A',rounds:[{name:'Sectional',top:2}],std:{use:'also',hsB:{800:117.33,1600:260.94,3200:563.14},hsG:{800:138.35,1600:310.51,3200:671.19}}}},
+  IN: {course:'lavern',xc:{cls:null,rounds:[{name:'Sectional',teams:5,indiv:15},{name:'Regional',teams:5,indiv:15}]},tf:{cls:null,rounds:[{name:'Sectional',top:3},{name:'Regional',top:3}]}},
+  IA: {course:'fortdodge',xc:{cls:'4A',rounds:[{name:'State qualifier',teams:3,indiv:15,any:1}]},tf:{cls:'4A',rounds:[{name:'State qualifier',top:2}],wild:12}},
+  KS: {course:'rimrock',xc:{cls:'6A',rounds:[{name:'Sub-state',teams:3,indiv:15,any:1}]},tf:{cls:'6A',rounds:[{name:'Regional',top:3}],wild:6}},
+  KY: {course:'khp',xc:{cls:'3A',rounds:[{name:'Region',teams:[1,6],indiv:5}]},tf:{cls:'3A',rounds:[{name:'Region',top:2}],wild:10}},
+  LA: {course:'natchitoches',xc:{cls:'Division I',rounds:[{name:'Regional',teams:8,indiv:25,any:1}]},tf:{cls:'Division I',rounds:[{name:'District',top:4},{name:'Regional',top:3}]}},
+  ME: {course:'belfast',xc:{cls:'A',rounds:[{name:'Regional',teams:null,indiv:30,any:1}]},tf:{cls:'A',rounds:[],std:{use:'only',hsB:{800:125,1600:278,3200:610},hsG:{800:150,1600:340,3200:750}}}},
+  MD: {course:'hereford',xc:{cls:'4A',rounds:[{name:'Region',teams:[1,7],indiv:null,any:1}]},tf:{cls:'4A',rounds:[{name:'Region',top:2}],std:{use:'also',hsB:{800:119.26,1600:266.98,3200:592.23},hsG:{800:140.83,1600:316.57,3200:699.86}},wild:8}},
+  MA: {course:'devens',xc:{cls:'Division 1',rounds:[{name:'Divisional Championship',teams:7,indiv:10}]},tf:{cls:'Division 1',rounds:[{name:'Divisional Championship',top:1}],list:32}},
+  MI: {course:'mis',xc:{cls:'Division 1',rounds:[{name:'Regional',teams:3,indiv:15,any:1}]},tf:{cls:'Division 1',rounds:[{name:'Regional',top:2}],std:{use:'also',hsB:{800:117.7,1600:263,3200:575},hsG:{800:139,1600:309,3200:680}}}},
+  MN: {course:null,xc:{cls:'AAA',rounds:[{name:'Section',teams:2,indiv:6}]},tf:{cls:'AAA',rounds:[{name:'Section',top:2}],std:{use:'also',hsB:{800:115.97,1600:261.77,3200:562.38},hsG:{800:133.78,1600:302.07,3200:659.88}}}},
+  MS: {course:'choctaw',xc:{cls:'7A',rounds:[]},tf:{cls:'7A',rounds:[{name:'Region',top:4},{name:'North/South State',top:4}],std:{use:'both',hsB:{3200:630},hsG:{3200:775}}}},
+  MO: {course:'ganscreek',xc:{cls:'5',rounds:[{name:'District',teams:4,indiv:30,any:1}]},tf:{cls:'5',rounds:[{name:'District',top:4},{name:'Sectional',top:4}]}},
+  MT: {course:'amend',xc:{cls:'AA',rounds:[]},tf:{cls:'AA',rounds:[{name:'Divisional',top:8}],std:{use:'also',hsB:{800:120,1600:270,3200:590},hsG:{800:144,1600:323,3200:710}}}},
+  NE: {course:'kearney',xc:{cls:'A',rounds:[{name:'District',teams:3,indiv:15,any:1}]},tf:{cls:'A',rounds:[{name:'District',top:4}],wild:8}},
+  NV: {course:'reno',xc:{cls:'5A',rounds:[{name:'Regional',teams:null,indiv:null}]},tf:{cls:'5A',rounds:[{name:'Regional',top:null}]}},
+  NH: {course:'hopkinton',xc:{cls:'Division I',rounds:[{name:'Division Championship',teams:4,indiv:25,any:1}]},tf:{cls:'Division I',rounds:[{name:'Division Championship',top:1}]}},
+  NJ: {course:'holmdel',xc:{cls:'Group 4',rounds:[{name:'State Sectional',teams:5,indiv:15,any:1},{name:'State Group Championships',teams:1,indiv:10,any:1}]},tf:{cls:'Group 4',rounds:[{name:'State Sectional',top:6},{name:'State Group Championships',top:2}],wild:18}},
+  NM: {course:null,xc:{cls:'5A',rounds:[{name:'District',teams:3,indiv:3}]},tf:{cls:'5A',rounds:[{name:'District',top:2}],std:{use:'also',hsB:{800:118.5,1600:266,3200:586},hsG:{800:143,1600:325,3200:716}}}},
+  NY: {course:'queensbury',xc:{cls:'Class A',rounds:[{name:'Section championship',teams:1,indiv:5}]},tf:{cls:'Class A',rounds:[{name:'Section qualifier',top:1}],std:{use:'also',max:1,hsB:{800:114.73,1600:255.87,3200:549.15},hsG:{800:130.75,1600:294.63,3200:635.69}}}},
+  NC: {course:'iveyredmon',xc:{cls:'8A',rounds:[{name:'Regional',teams:6,indiv:7}]},tf:{cls:'8A',rounds:[{name:'Regional',top:6}],wild:4}},
+  ND: {course:'parkhurst',xc:{cls:'A',rounds:[]},tf:{cls:'A',rounds:[{name:'Region',top:6}],std:{use:'also',hsB:{800:121,1600:275,3200:605},hsG:{800:145,1600:330,3200:725}}}},
+  OH: {course:'obetz',xc:{cls:'Division I',rounds:[{name:'Regional',teams:[5,9],indiv:[10,18]}]},tf:{cls:'Division I',rounds:[{name:'District',top:4},{name:'Regional',top:5}],wild:3}},
+  OK: {course:'nrc',xc:{cls:'6A',rounds:[{name:'Regional',teams:7,indiv:7}]},tf:{cls:'6A',rounds:[{name:'Regional',top:3}],wild:4}},
+  OR: {course:'lane',xc:{cls:'6A',rounds:[{name:'District',teams:2,indiv:14,any:1}]},tf:{cls:'6A',rounds:[{name:'District',top:2}],std:{use:'also',hsB:{800:114.91,1600:251.7,3200:537.07},hsG:{800:134.73,1600:292.24,3200:636.66}},wild:2}},
+  PA: {course:'bigspring',xc:{cls:'3A',rounds:[{name:'District Championship',teams:[1,6],indiv:[5,30]}]},tf:{cls:'3A',rounds:[{name:'District Championship',top:[1,5]}],std:{use:'also',hsB:{800:116.5,1600:259,3200:566},hsG:{800:136.87,1600:303.81,3200:661.42}}}},
+  RI: {course:'ponaganset',xc:{cls:null,rounds:[{name:'Class Meet',teams:null,indiv:null}]},tf:{cls:null,rounds:[],list:18}},
+  SC: {course:null,xc:{cls:'5A',rounds:[{name:'State Qualifier',teams:8,indiv:20,any:1}]},tf:{cls:'5A',rounds:[{name:'Region',top:4},{name:'Upper/Lower State',top:null}],std:{use:'both',hsB:{1600:345,3200:870},hsG:{1600:450,3200:960}}}},
+  SD: {course:'hartranch',xc:{cls:'AA',rounds:[]},tf:{cls:'AA',rounds:[],list:24}},
+  TN: {course:'shelby',xc:{cls:'Division I Class AAA',rounds:[{name:'Region',teams:4,indiv:5}]},tf:{cls:'Division I Class AAA',rounds:[{name:'Sectional',top:4}]}},
+  TX: {course:'oldsettlers',xc:{cls:'6A',rounds:[{name:'District',teams:3,indiv:10,any:1},{name:'Regional',teams:4,indiv:10}]},tf:{cls:'6A',rounds:[{name:'District',top:4},{name:'Area',top:4},{name:'Regional',top:2}],wild:1}},
+  UT: {course:null,xc:{cls:'6A',rounds:[]},tf:{cls:'6A',rounds:[{name:'Region',top:1}],std:{use:'also',hsB:{800:116.05,1600:257.23,3200:561.31},hsG:{800:137.88,1600:306.02,3200:670.7}}}},
+  VT: {course:'thetford',xc:{cls:'Division I',rounds:[]},tf:null},
+  VA: {course:'oatlands',xc:{cls:'6',rounds:[{name:'Region',teams:3,indiv:5}]},tf:{cls:'6',rounds:[{name:'Region',top:4}]}},
+  WA: {course:'sunwillows',xc:{cls:'4A',rounds:[{name:'District',teams:[2,7],indiv:[14,49],any:1}]},tf:{cls:'4A',rounds:[{name:'League',top:null},{name:'District',top:null}],std:{use:'also',hsB:{800:118.17,1600:255.38,3200:556.94},hsG:{800:135.66,1600:300.49,3200:656.77}}}},
+  WV: {course:'cabell',xc:{cls:'AAAA',rounds:[{name:'Regional',teams:6,indiv:10}]},tf:{cls:'AAAA',rounds:[{name:'Regional',top:null}]}},
+  WI: {course:'ridges',xc:{cls:'Division 1',rounds:[{name:'Sectional',teams:2,indiv:5}]},tf:{cls:'Division 1',rounds:[{name:'Regional',top:3},{name:'Sectional',top:3}]}},
+  WY: {course:'casper',xc:{cls:'4A',rounds:[]},tf:{cls:'4A',rounds:[{name:'Regional',top:8}],std:{use:'also',hsB:{800:119.11,1600:268.58,3200:591.65},hsG:{800:141.76,1600:319.23,3200:699.46}}}},
+});

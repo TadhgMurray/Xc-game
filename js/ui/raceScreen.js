@@ -70,7 +70,7 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
  * @typedef {{ attach?: (api: HookApi) => void, consoleHtml?: () => string, keysHtml?: () => string,
  *   onKey?: (e: KeyboardEvent) => boolean, pointer?: (e: PointerEvent) => boolean, onView?: (v: ViewKind) => void, askSpeed?: (v: number) => void,
  *   setGfx?: () => void, hud?: (dt: number, words: boolean) => void, frame?: (dt: number) => void, advance?: (dt: number) => void,
- *   between?: () => void, drawn?: () => void, oneView?: boolean, warmUp?: () => boolean, draw?: (dt: number) => void, scenes?: () => Scene[] | undefined, localDone?: () => boolean, doneHtml?: () => string | null,
+ *   between?: () => void, drawn?: () => void, oneView?: boolean, warmUp?: () => boolean, draw?: (dt: number) => void, scenes?: () => Scene[] | undefined, hand?: () => import('./viewHand.js').SplitHand | null, localDone?: () => boolean, doneHtml?: () => string | null,
  *   evText?: (ev: import('../sim/types.js').LogEvent) => string | null | undefined, menu?: () => void, onGo?: () => boolean,
  *   canFinish?: () => boolean, hold?: () => void, ended?: () => void, spectate?: () => void, cleanup?: () => void, resize?: () => void }} Hooks
  * @typedef {{ race: Race, mode?: Mode, myTeam?: string | null, multi?: Hooks | null, speed?: number,
@@ -205,7 +205,7 @@ export class RaceView {
     this.applyFps();
     this.warmRace = raceWarmer(this.race); this.speedLog = new SpeedLog(); this.pacer = new Pacer(); this.speedLog.listen(); // (the speed report's frames)
     this.oneScene = [this.scene];
-    /** the behind view drawn on a worker */ this.hand = ahead ? null : viewHand(this.scene, alone, far);
+    /** the picture drawn on a worker @type {import('./viewHand.js').ViewHand | import('./viewHand.js').SplitHand | null} */ this.hand = ahead ? null : viewHand(this.scene, alone, far);
     if (ahead) dropAhead();
     /** the picture of one that failed @type {HTMLCanvasElement | null} */ this.stood = null;
     if (this.hand) this.hand.late = () => {
@@ -264,6 +264,7 @@ export class RaceView {
   attachMulti() {
     const { app, race, root, scene, state, overlay, closeOverlay, setSpeed, end, finishNow, spectate, cleanup, opts } = this;
     this.mp?.attach?.({ app, race, root, scene, state, overlay, closeOverlay, setSpeed, end, finishNow, spectate, cleanup, opts });
+    this.hand ??= this.mp?.hand?.() ?? null; // (a split screen's views, drawn there)
   }
   followMine() {
     const { race, scene, myTeam, opts } = this;
@@ -1107,18 +1108,21 @@ export class RaceView {
       const ms = state.countdown ? 3 : 8;
       this.warmRace(FILM ? 20000 : ms);
     }
-    if (ld && !ld.hidden) ld.hidden = true;
     if (!state.warmMarked) { state.warmMarked = true; globalThis.performance?.mark?.('harrier-warm'); } // (for tools timing the way in)
     this.ghost?.to(this.race.t);
     const timed = this.showFps && this.speedLog.open && this.scenes() === this.oneScene;
     if (timed) this.speedLog.timer.begin(scene);
     try { if (mp?.draw) mp.draw(state.paused ? 0 : dt); else if (!this.hand?.draw(state.paused ? 0 : dt)) scene.frame(state.paused ? 0 : dt); } finally { if (timed) this.speedLog.timer.end(); }
     if (this.stood) { this.stood.remove(); this.stood = null; }
-    if (!state.drawn) { state.drawn = true; this.root.classList.add('drawn'); } // (the loading colors under it, put away)
+    // (the loading colors under it, and the word on them, put away: once the worker's third picture is drawn, not once its first is
+    // asked for, or there was nothing to see for as long as that took to be up, half a second at worst: it says so before the GPU is done)
+    if (!state.drawn && !(this.hand?.on && this.hand.n < 3)) { state.drawn = true; this.root.classList.add('drawn'); }
+    if (ld && this.hand?.on && this.hand.cv && !state.drawn && ld.nextSibling !== this.hand.cv) { ld.style.zIndex = 'auto'; this.hand.cv.before(ld); } // (under its picture)
+    if (ld) { const h = state.drawn || sheet; if (ld.hidden !== h) ld.hidden = h; }
     if (state.pendingCountdown) this.countdown();
   }
   /** the worker let go of mid-race: the page's own view made, the last picture left standing meanwhile (and the race, but for one online) */
-  dropHand() { this.stood = this.hand?.cv ?? null; this.hand = null; this.state.warm = false; this.pump.done = false; }
+  dropHand() { if (this.hand?.made) { this.hand = null; return; } this.stood = this.hand?.cv ?? null; this.hand = null; this.state.warm = false; this.pump.done = false; }
   playerDone() {
     const { state, race, P, mp } = this;
     state.playerDoneShown = true;

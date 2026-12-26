@@ -481,6 +481,7 @@ export function bldSolids(blds, hz, first = 0, way = null, px = Infinity) {
       const tx = ex / d, ty = ey / d, q = 0.06, zf = Math.max(zs[k], zs[(k + 1) % m]);
       const quad = (/** @type {number} */ a0, /** @type {number} */ a1, /** @type {number} */ z0, /** @type {number} */ z1, /** @type {number[]} */ cc) =>
         S.face([[a0, z0], [a1, z0], [a1, z1], [a0, z1]].map(([a, z]) => /** @type {[number, number, number]} */ ([ax + tx * a + nx * q, ay + ty * a + ny * q, z])), cc);
+      if (d < 0.4) continue; // (a jog in the wall: its trim would lie against the next one)
       const foot = Math.min(zs[k], zs[(k + 1) % m]) - 0.1;
       if (!tiny(2 * (zf + 0.35 - foot))) quad(0, d, foot, zf + 0.35, wc.map((v) => v * 0.62));
       if (flat && near && use !== GLASSHOUSE) quad(0, d, zt - 0.4, zt, wc.map((v) => Math.min(1, v * 1.1 + 0.04))); // (a flat roof's edge)
