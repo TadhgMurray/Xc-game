@@ -114,11 +114,15 @@ const friendsHere = () => [...watch.peers.values()].flat().filter((p) => p.e && 
 
 // the week card's line about friends at this meet
 setHubExtra((/** @type {App} */ app, /** @type {Career} */ c) => {
-  watchMeet(c); autoSync();
+  watchMeet(c); void autoSync().then(() => watch.onChange?.()); // (a friend may have run this meet since)
   if (!LG.loadLeagues().list.length) return null;
   const paint = () => {
-    const el = q('#lg-live');
-    if (!el) return;
+    const el = q('#lg-live'), was = q('#lg-in');
+    if (!el || !was) return;
+    // (told before the race, not after: it is in the table already)
+    const meet = meetKey(c) ? K.meetOf(K.current(c)) : null, got = meet ? LG.alreadyIn(c, meet) : [];
+    was.hidden = !got.length;
+    was.innerHTML = got.map(({ n, r }) => `League: already decided against <b>${esc(n)}</b>, you ${r.me < r.th ? 'won' : 'lost'}${r.d < 0.05 ? ' on the line' : ` by ${r.d.toFixed(1)} s`}.`).join('<br>');
     const f = friendsHere().at(0);
     el.hidden = !f;
     if (f) el.innerHTML = `<span><b>${esc(f.n)}</b> from your league is at this meet right now.</span><button class="btn small go" \
@@ -127,7 +131,7 @@ data-act="lg-live">${f.host ? 'Join their live race' : 'Race it live together'}<
   watch.onChange = paint;
   setTimeout(paint, 0);
   return {
-    head: '<div id="lg-live" class="lg-live" hidden></div>',
+    head: '<div id="lg-live" class="lg-live" hidden></div>', atMeet: '<p id="lg-in" class="wk-where" hidden></p>',
     /** @param {string | undefined} act */
     onAct(act) {
       if (act !== 'lg-live') return false;
