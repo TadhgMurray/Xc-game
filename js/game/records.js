@@ -2,7 +2,7 @@
 // distance, the all-time list by rating, meet records and personal bests, from every race finished
 // in any mode. Kept in localStorage; championship history is read from the career save.
 
-import { store, fmtTime, ordinal } from '../util.js';
+import { store, byGap, fmtTime, ordinal } from '../util.js';
 import { DIVISIONS, COURSES, TRACKS, TRACK_EVENTS, courseById, eventIn, eventName, raceDistance,
   xcDist } from '../data/courses.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
@@ -663,7 +663,7 @@ function personalBest(x, P) {
   }
   if (!best || P.time < best.t - 0.005) {
     out.pb = true;
-    const by = best ? `by ${(best.t - P.time).toFixed(1)} s` : 'your first';
+    const by = best ? `by ${byGap(best.t - P.time)}` : 'your first';
     out.lines.push({ k: 'good', t: `PR. ${fm(P.time)} for ${thing}, ${by}.` });
   } else out.lines.push({ k: '', t: `PR still ${fm(best.t)}.` });
   const rt = rr?.by.get(P.ath.id);
