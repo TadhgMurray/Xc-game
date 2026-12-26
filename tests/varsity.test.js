@@ -41,6 +41,12 @@ test('jv: a slow freshman beats somebody in it, and its conference race is no co
   const c = make(23); assert.ok(!G.goalsOf(c).opts.some((o) => o.k === 'place'), 'no top ten at conference to want');
 });
 
+test('jv: it loads the legs as any race does', () => {
+  const c = make(23), m = meet(c, 'dual'), sum = () => Object.values(c.ath.body.load).reduce((s, v) => s + v, 0);
+  K.advanceWeek(c); const was = sum(); run(c, m); assert.ok(c.history.at(-1).jv); K.nextWeek(c);
+  assert.ok(sum() > was + 0.5, `${was} to ${sum()}`);
+});
+
 test('making the seven is said once, by a runner who has raced JV', () => {
   const c = make(23); run(c, meet(c, 'dual')); assert.equal(c.seven, undefined);
   for (const q of Object.keys(c.ath.a)) c.ath.a[q] += 45;
