@@ -58,7 +58,7 @@ export function newsFor(race, P) {
   if (T.length > 1 && t >= 0) {
     const by = Math.abs(T[t].score - (T[t ? t - 1 : 1].score)), pts = `${by} point${by === 1 ? '' : 's'}`;
     if (by) out.team = t ? `The team is ${ordinal(t + 1)}, ${pts} off ${ordinal(t)}.` : `The team leads by ${pts}.`;
-    else out.team = `The team is level on points for ${ordinal(Math.max(1, t))}.`;
+    else out.team = `The team is tied for ${ordinal(Math.max(1, t))}.`;
   }
   const b = live[i + 1], g = b ? (P.s - b.s) / v : 0;
   if (g > 4) out.back = `Nobody within ${secs(Math.floor(g))} behind you.`;

@@ -84,7 +84,7 @@ test('moments: going with a move holds his pace, bringing a teammate makes you t
   assert.ok(closing > 0, 'went after him');
   if (packed) assert.equal(packed.packLeader, P.ath.id);
   const lines = MO.breakdown(race, P).map((x) => x.t).join('\n');
-  assert.match(lines, /Moves: you went with/);
+  assert.match(lines, /You went with \d+ moves? and let/);
 });
 
 test('moments: the dial takes back over from a covered move or the kick', async () => {
@@ -203,12 +203,12 @@ test('moments: "not yet" to an early kick is asked again in the last 200 m', () 
   assert.ok(again >= 1, 'an early kick was offered');
 });
 
-test('breakdown: a steady slide is not "held your place"', () => {
+test('breakdown: a steady slide is not "still in your place"', () => {
   const race = { course: { track: false }, D: 8000, splitAt: [1000, 2000, 3000, 4000, 5000, 6000, 7000], csNow: () => 5 };
   const r = { kmPlace: [10, 12, 14, 16, 18, 20, 22], place: 24, time: 1500, ph: { vmax: 7, kickEff: 1, dprime: 300 }, bonks: 0,
     tally: MO.newTally(), ath: { id: 'x' } };
   const L = MO.breakdown(race, r).map((x) => x.t).join(' ');
-  assert.ok(!/held your place/.test(L), L);
+  assert.ok(!/and still /.test(L), L);
   assert.ok(/slipped back/.test(L), L);
 });
 
