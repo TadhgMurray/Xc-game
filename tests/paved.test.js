@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 const { OPEN, viewOf } = await import('../tools/structures.mjs');
 const { courseById } = await import('../js/data/courses.js');
-const { PAVED } = await import('../js/data/paved.js');
+const { PAVED } = await import('../js/data/paved.js'), { ROUTES } = await import('../js/data/routes.js'), { routed } = await import('../js/sim/route.js');
 const { bareAt, groundOf, onGround, ownTrack, standsOn, trackAt, trackColor, trackMarks, tracksOf } = await import('../js/render/xcTracks.js');
 const { lidarOf } = await import('../js/render/lidar.js'), { fanPlace, onGrass } = await import('../js/render/dayPlaces.js');
 const { photoOwn } = await import('../js/render/chaseGL.js');
@@ -148,6 +148,21 @@ test('what is drawn bare starts on the lap, in order', () => {
   }
 });
 
+test('a race on a real route is drawn bare on the same ground as the lap is', () => {
+  let n = 0;
+  for (const [id, { bare }] of Object.entries(PAVED)) if (bare) {
+    const base = courseById(id);
+    for (const [a, b] of bare) for (const p of [a, (a + b) / 2, b]) assert.ok(bareAt({ sc: { course: base } }, p), `${id}: bare at ${p}`);
+    for (const D of Object.keys(ROUTES[id]?.races ?? {}).map(Number)) {
+      const course = routed(base, D), of = course.route?.of;
+      if (!of) continue;
+      n++;
+      for (let i = 0; i < D; i++) assert.equal(bareAt({ sc: { course } }, i), bare.some(([a, b]) => of[i] >= a && of[i] <= b), `${id} ${D}: at ${i}, the lap's ${of[i]}`);
+    }
+  }
+  assert.ok(n > 10, `${n} races`);
+});
+
 test("Pomona's track is whole, blue and lined", async () => {
   const v = await view('pomona'), o = tracksOf(v)[0], L = ovalAround(o), one = 2 * (o.str + Math.PI * (o.r + 0.3)), G = PAVED.pomona;
   assert.equal(tracksOf(v).length, 1);
@@ -157,7 +172,7 @@ test("Pomona's track is whole, blue and lined", async () => {
   assert.equal(trackColor(v), '#4d7fae');
   for (const c of OPEN) if (c.id !== 'pomona') assert.equal(trackColor({ sc: { course: c } }), c.oval400?.col ?? null, `${c.id} keeps its own color`);
   assert.ok(trackMarks(v, o).length >= 9, 'its lanes are painted');
-  for (const [a, b] of G.bare ?? []) for (const p of [a, b]) assert.ok(bareAt(v, p));
+  for (const [a, b] of G.bare ?? []) for (const p of [a, b]) assert.ok(bareAt({ sc: { course: courseById('pomona') } }, p));
 });
 
 test('nothing by the course is lost to that ground: tents, buses, fans and stakes', async () => {
