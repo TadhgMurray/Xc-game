@@ -92,7 +92,7 @@ function stand(S, land, a, b, sg, name, box) {
 }
 /** @param {P3} p @returns {P2} */
 const xy = (p) => [p[0], p[1]];
-/** the lines run round it, in meters over the ground: above, between and below its two bands of windows */
+/** the lines run around it, in meters over the ground: above, between and below its two bands of windows */
 const LINES = [1.65, 2.05, 2.8, 3.55, 4.6, 5.45, 5.85, 6.35];
 /** where its windows are, out from the middle to each side: one, then in twos and threes */
 const PANES = [6.2, 11.6, 13.6, 19, 21, 26.4, 28.2, 30, 35, 36.8, 41.6, 43.4, 48, 52];
